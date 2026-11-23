@@ -95,7 +95,8 @@ const { chromium } = require('playwright');
         const f = await api.charLoad(c.id);
         r.push([f.name, (f.data.equip || []).map(e => e.name + '×' + e.qty)]);
       }
-      return JSON.stringify(r);
+      // по имени: два сохранения подряд могут получить одну метку времени, и порядок charList не определен
+      return JSON.stringify(r.sort((a, b) => a[0].localeCompare(b[0])));
     }),
     '|',
     await p.textContent('#toast')
