@@ -1,3 +1,4 @@
+import { G$ } from './reg.js';
 import { $, BACKDROPS, HTM, SH_KEYS, allThemes, bgCss, esc, h, icon, setBg, setTheme, sheetTheme, shrinkImg, toast } from './util.js';
 // Боковая панель листа: открывается справа поверх листа и показывает одно из двух —
 // панель персонажа (щелчок по портрету в шапке листа): быстрая смена схемы, фона и портрета, переходы к разделам;
@@ -101,6 +102,8 @@ function initSide({ state, go, render, TABS }) {
       // щелчок по названию с описанием: описание открывается в панели; кнопки и поля работают как раньше
       const tip = t.closest('#view [data-tip]');
       if (tip && tip.dataset.tip && !t.closest('button, input, select, textarea, a, label, summary')) {
+        // описание — попап рядом с названием (полная запись компендиума, если она нашлась)
+        if (G$.InfoPop && G$.InfoPop.showFor(t, e.clientX, e.clientY)) return mode === 'info' ? close() : undefined;
         // название без приписок: у записи без русского имени берется текст до заметок, счетчиков и кнопок
         const nm = tip.querySelector('.nm2'),
           bare = () => {

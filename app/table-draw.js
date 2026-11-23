@@ -115,7 +115,7 @@ function makeDraw(T) {
     TS.ctx.lineCap = 'round';
     TS.ctx.lineJoin = 'round';
     if (d.type === 'text') {
-      TS.ctx.font = `600 ${d.size || 28}px "Cormorant Unicase", serif`;
+      TS.ctx.font = `600 ${d.size || 28}px ${cvFont()}`;
       TS.ctx.textBaseline = 'top';
       TS.ctx.fillText(d.text || 'Текст', d.pts[0][0], d.pts[0][1]);
     } else {
@@ -275,7 +275,7 @@ function makeDraw(T) {
       TS.ctx.restore();
     } else {
       TS.ctx.fillStyle = '#e9eff1';
-      TS.ctx.font = `600 ${s * 0.32}px "Cormorant Unicase", serif`;
+      TS.ctx.font = `600 ${s * 0.32}px ${cvFont()}`;
       TS.ctx.textAlign = 'center';
       TS.ctx.textBaseline = 'middle';
       TS.ctx.fillText(

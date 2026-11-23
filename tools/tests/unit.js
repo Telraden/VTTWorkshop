@@ -211,8 +211,8 @@ b`,
       `\n\t\\ \` \$ \x41 \u0416 \u{1F600} \'`
     );
     eq(
-      'Шрифты приложения по умолчанию — Times New Roman',
-      [UT.UI_FONT_DEF.ui, UT.UI_FONT_DEF.head, UT.UI_FONT_DEF.body].every(f => f.startsWith('"Times New Roman"')),
+      'Шрифты приложения по умолчанию — Roboto',
+      [UT.UI_FONT_DEF.ui, UT.UI_FONT_DEF.head, UT.UI_FONT_DEF.body].every(f => f.startsWith('"Roboto"')),
       true
     );
     // ---------- боезапас: перезарядка и типы боеприпасов (Basic Set, с. 270, 277, 279–280, 373) ----------

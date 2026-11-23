@@ -902,6 +902,25 @@ PF2.book = S => {
     })
   );
   (L.ancestries || []).forEach(t => o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: PF2.ru(t.id, t.name), text: t.desc }));
+  (L.heritages || []).forEach(t =>
+    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: t.name + ' (наследие)', text: t.desc || '', raw: t })
+  );
+  (L.backgrounds || []).forEach(t =>
+    o.push({
+      ...P,
+      id: t.id,
+      ref: 'pf2/' + t.id,
+      type: 'rule',
+      name: t.name + ' (предыстория)',
+      props: [
+        ['Навыки', (t.skills || []).map(s => (PF2.SK[s] || [s])[0]).join(', ')],
+        ['Знания', (t.lore || []).join(', ')],
+        ['Черта', (t.feat || []).join(', ')],
+      ],
+      text: t.desc || '',
+      raw: t,
+    })
+  );
   return o;
 };
 PF2.checks = (S, d) => {

@@ -123,6 +123,36 @@ function imagesStartup() {
   }
 }
 const safeId = id => String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+// Семейства шрифтов, установленных в системе (для выбора шрифта интерфейса, листа и блоков шаблона).
+// Windows: семейства из .NET InstalledFontCollection (те же имена, что видит браузер); Linux: fc-list. Считается один раз.
+let FONTS = null;
+function fontFamilies() {
+  if (FONTS) return FONTS;
+  const { execFileSync } = require('child_process');
+  const run = (cmd, args) => {
+    try {
+      return execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+    } catch (e) {
+      return '';
+    }
+  };
+  const txt =
+    process.platform === 'win32'
+      ? run('powershell.exe', [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }',
+        ])
+      : run('fc-list', [':', 'family']);
+  const out = new Set(
+    txt
+      .split(/\r?\n/)
+      .map(l => l.split(',')[0].trim())
+      .filter(Boolean)
+  );
+  return (FONTS = [...out].sort((a, b) => a.localeCompare(b)));
+}
 
 function listSystems() {
   const out = [];
@@ -557,6 +587,7 @@ app.whenReady().then(() => {
     if (playerWin && !playerWin.isDestroyed()) playerWin.webContents.send('table:data', data);
   });
   ipcMain.handle('app:dataDir', () => DATA);
+  ipcMain.handle('app:fonts', () => fontFamilies());
   ipcMain.handle('app:openData', () => shell.openPath(DATA));
   // библиотека иконок: файлы в userData/icons/<раздел>/, список в index.json
   const ICO = path.join(DATA, 'icons'),

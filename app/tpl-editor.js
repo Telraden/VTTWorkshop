@@ -1,4 +1,4 @@
-import { $, $$, HTM, THEMES, clone, esc, h, icon, toast, uid } from './util.js';
+import { $, $$, HTM, THEMES, clone, esc, fontChoices, h, icon, toast, uid } from './util.js';
 // Визуальный редактор шаблона листа: палитра, холст и сетка, перетаскивание и размер блоков, свойства, вкладки, меню правого щелчка, библиотека шаблонов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из tpl.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEditor(X) {
@@ -89,6 +89,14 @@ function makeEditor(X) {
           { k: 'bg', l: 'Цвет фона', t: 'color' },
           { k: 'color', l: 'Цвет текста', t: 'color' },
           { k: 'fs', l: 'Размер текста, %', t: 'number', d: 100 },
+          // шрифт блока: любой встроенный или установленный; кавычки одинарные — значение уходит в атрибуты value и style
+          {
+            k: 'font',
+            l: 'Шрифт',
+            t: 'select',
+            o: [['', 'Как у листа'], ...fontChoices().map(([f, n]) => [f.replace(/"/g, "'").replace(/[<>&]/g, ''), esc(n)])],
+            d: '',
+          },
           {
             k: 'align',
             l: 'Выравнивание',

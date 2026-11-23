@@ -1,6 +1,7 @@
 import { G$ } from './reg.js';
 import { $, $$, HTM, askText, cleanChar, clone, esc, icon, setTheme, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
+import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
@@ -19,6 +20,68 @@ async function home(v) {
   await Lore.ensure();
   const cbooks = Lore.books().filter(b => b.kind === 'campaign'),
     camps = [...new Set([...cbooks.map(b => b.name), ...list.map(c => c.campaign)].filter(Boolean))].sort();
+  // дата в игре у кампаний: общий календарь (kv cal:<id кампании>) и календарь системы кампании
+  const CAMP_CAL = {},
+    SYS_CAL = {};
+  await Promise.all(
+    cbooks.map(async b => {
+      CAMP_CAL[b.id] = await api.kvGet('cal:' + b.id, null);
+      if (b.sys && !SYS_CAL[b.sys]) SYS_CAL[b.sys] = Campaign.calendarOf(await api.sysGet(b.sys));
+    })
+  );
+  const calK = B => (B.sys && SYS_CAL[B.sys]) || Campaign.calendarOf(null);
+  // задать дату кампании: она ложится в общий календарь и в календарь каждого персонажа кампании
+  const setCampDate = async (B, t) => {
+    for (const key of new Set(['cal:' + B.id, 'cal:' + B.name])) await api.kvSet(key, t);
+    CAMP_CAL[B.id] = t;
+    for (const x of list.filter(c => c.campId === B.id || c.campaign === B.name)) {
+      const c = await api.charLoad(x.id);
+      if (!c) continue;
+      const old = c.calendar || {};
+      c.calShared = true;
+      c.calendar = { ...old, y: t.y, m: t.m, d: t.d, h: t.h, stamp: t.stamp, log: old.log || [] };
+      delete c.calendar.wshift;
+      await api.charSave(c);
+    }
+  };
+  const dateDlg = async B => {
+    const S = B.sys ? await api.sysGet(B.sys) : null,
+      K = Campaign.calendarOf(S),
+      t0 = CAMP_CAL[B.id] || { ...K.start, h: K.start.h ?? 8 };
+    const box = Rules.modal(
+      HTM`<h2>Дата в игре: ${esc(B.name)}</h2><p class="muted">Одна дата на всех персонажей кампании: календарь каждого станет общим и покажет \
+        эту дату. Дальше время, пропущенное у одного персонажа, идет у всех.</p>
+        <div class="row gap"><label class="f">День<input type="number" min="1" data-cd="d" value="${t0.d}" style="width:5rem"></label>\
+        <label class="f">Месяц<select data-cd="m">${K.months
+          .map((m, i) => `<option value="${i}"${i === t0.m ? ' selected' : ''}>${esc(m[0])}</option>`)
+          .join('')}</select></label>\
+        <label class="f">Год${K.era ? ' (' + esc(K.era) + ')' : ''}<input type="number" data-cd="y" value="${t0.y}" style="width:7rem"></label>\
+        <label class="f">Час<input type="number" min="0" max="23" data-cd="h" value="${t0.h}" style="width:5rem"></label></div>
+        ${
+          B.sys
+            ? ''
+            : '<p class="muted small">Система кампании не задана — календарь обычный. Свой календарь сеттинга (например, тамриэльский) будет, когда у кампании появится система.</p>'
+        }
+        <div class="row gap"><button type="button" class="btn" data-cdok="1">Сохранить дату</button></div>`
+    );
+    box.onclick = async ev => {
+      if (!ev.target.closest('[data-cdok]')) return;
+      const g = k => Number($(`[data-cd="${k}"]`, box).value),
+        m = Math.max(0, Math.min(K.months.length - 1, g('m') || 0)),
+        t = {
+          y: g('y') || 1,
+          m,
+          d: Math.max(1, Math.min(K.months[m][1], g('d') || 1)),
+          h: Math.max(0, Math.min(23, g('h') || 0)),
+          log: [],
+          stamp: Date.now(),
+        };
+      await setCampDate(B, t);
+      $('#mdl').remove();
+      toast(`Дата кампании «${B.name}»: ${Campaign.dateText(K, t)}`);
+      render();
+    };
+  };
   // вкладка кампании: система, персонажи, свой стол, хроника и лор
   const hub = () => {
     const k = homeState.camp;
@@ -39,7 +102,13 @@ async function home(v) {
           : ''
       }\
       </div>
-      \
+      ${
+        B
+          ? HTM`<div class="row gap small"><span>Дата в игре: <b>${
+              CAMP_CAL[B.id] ? esc(Campaign.dateText(calK(B), CAMP_CAL[B.id])) : 'не задана'
+            }</b></span><button type="button" class="btn ghost sm" data-hdate="${B.id}">Задать дату</button></div>`
+          : ''
+      }\
       <div class="row gap">${
         B
           ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Персонаж кампании</button><button type="button" class="btn ghost sm" data-htable="${B.id}\
@@ -225,9 +294,16 @@ async function home(v) {
     if (b.dataset.cnew) {
       const n = await askText('Название кампании');
       if (!n) return;
-      if (!Lore.byName(n.trim())) Lore.newCampaign(n.trim());
+      const nb = Lore.byName(n.trim()) ? null : Lore.newCampaign(n.trim());
       homeState.camp = n.trim();
-      return render();
+      await render();
+      // новая кампания: сразу предложить дату в игре (окно можно закрыть — дата задается позже кнопкой «Задать дату»)
+      if (nb) await dateDlg(nb);
+      return;
+    }
+    if (b.dataset.hdate) {
+      const B = Lore.book(b.dataset.hdate);
+      return B ? dateDlg(B) : undefined;
     }
     if (b.dataset.hmk) {
       Lore.newCampaign(b.dataset.hmk);

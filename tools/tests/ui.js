@@ -18,10 +18,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await p.waitForTimeout(1200);
   ok('В окне нет отладочных имен модулей', await p.evaluate(() => typeof window.Table === 'undefined' && typeof window.VTT === 'object'));
-  ok(
-    'Шрифт приложения по умолчанию — Times New Roman',
-    /^"?Times New Roman/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily))
-  );
+  ok('Шрифт приложения по умолчанию — Roboto', /^"?Roboto/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily)));
   const bad = async () => /Что-то пошло не так/.test((await p.textContent('#toast').catch(() => '')) || '');
   const SYS = ['fom2', 'gurps4', 'avpp', 'dnd2024', 'pf2e'];
   for (const sys of SYS) {

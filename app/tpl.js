@@ -459,6 +459,11 @@ const Tpl = (() => {
     if (p.color) st.push(`color:${p.color}`);
     if (p.fs && Number(p.fs) !== 100) st.push(`font-size:${p.fs}%`);
     if (p.align) st.push(`text-align:${p.align}`);
+    // свой шрифт блока: и сам блок, и его заголовки, подписи и текст (они берут шрифт из этих переменных)
+    if (p.font) {
+      const f = String(p.font).replace(/["<>;{}]/g, '');
+      st.push(`font-family:${f}`, ...['--serif', '--font-display', '--body', '--font-body', '--font', '--font-ui'].map(v => `${v}:${f}`));
+    }
     const U = G$.UI || {},
       fold = !edit && !noFold && ((U.fold || {})[U.cid] || []).includes(it.id);
     const cls = ['w', 'w-' + it.type, frame ? 'framed' : '', p.hideTitle ? 'notitle' : '', edit ? 'ed' : '', fold ? 'folded' : ''].join(

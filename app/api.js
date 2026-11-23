@@ -296,6 +296,15 @@ import { G$ } from './reg.js';
     async dataDir() {
       return 'память браузера';
     },
+    // установленные шрифты: в браузере — через Local Font Access, если он разрешен, иначе пусто
+    async fonts() {
+      try {
+        if (!window.queryLocalFonts) return [];
+        return [...new Set((await window.queryLocalFonts()).map(f => f.family))].sort((a, b) => a.localeCompare(b));
+      } catch (e) {
+        return [];
+      }
+    },
     async openData() {
       return null;
     },

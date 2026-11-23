@@ -108,7 +108,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.031i', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.031j', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -451,6 +451,8 @@ async function newChar(sysId, camp) {
     portrait: '',
     theme: 'sea-night',
     data: E.blank(sys),
+    // в создании: лист откроется только без нарушений правил (см. charView)
+    wiz: true,
     items: [],
     attacks: [],
     texts: DEFAULT_TEXTS(),
@@ -516,9 +518,35 @@ async function charView(v) {
   c.token = c.token || blankToken();
   c.fields = c.fields || {};
   ensureTpl(c, S);
-  if (c.calShared && (c.campaign || c.campId)) {
+  // общий календарь кампании: у персонажа кампании он включен, пока его не выключили на листе (calShared === false)
+  if (c.calShared !== false && (c.campaign || c.campId)) {
     const sh = await api.kvGet(calKeyOf(c), null);
-    if (sh && (sh.stamp || 0) > ((c.calendar || {}).stamp || 0)) c.calendar = sh;
+    if (sh && (sh.stamp || 0) > ((c.calendar || {}).stamp || 0)) {
+      c.calendar = sh;
+      c.calShared = true;
+    }
+  }
+  // Персонаж в создании (c.wiz): лист открывается только без нарушений правил — очки, пределы, специализации, требования.
+  // Иначе остается мастер на первом шаге с нарушением. Первый выход на лист снимает признак; дальше проверка не мешает.
+  if (c.wiz && state.tab === 'sheet') {
+    const fails = E.validate(S, c.data, c).filter(x => !x.ok);
+    if (fails.length) {
+      state.tab = 'wizard';
+      const st = (fails.find(x => x.step && x.step !== 'done') || fails[0]).step;
+      if (st) state.step = st;
+      toast(
+        'Лист откроется, когда персонаж собран по правилам. Не выполнено: ' +
+          fails
+            .slice(0, 3)
+            .map(x => x.text)
+            .join('; ') +
+          (fails.length > 3 ? ` и еще ${fails.length - 3}` : ''),
+        'bad'
+      );
+    } else {
+      delete c.wiz;
+      await api.charSave(c);
+    }
   }
   setTheme(['sheet', 'layout'].includes(state.tab) ? c.theme : null, c.colors);
   setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim);

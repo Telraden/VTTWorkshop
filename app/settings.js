@@ -2,12 +2,13 @@ import { G$ } from './reg.js';
 import {
   HTM,
   $,
-  SH_FONTS,
   UI_KEYS,
   appTheme,
   applyUiColors,
   askText,
   esc,
+  fontChoices,
+  fontName,
   icon,
   setTheme,
   toast,
@@ -33,22 +34,28 @@ function about(v) {
     sm" data-uimode="dark">Темная</button>\
     <button type="button" class="btn${dark ? ' ghost' : ''} sm" data-uimode="light">Светлая</button></div>
     <h3>Шрифты приложения</h3>\
-    <p class="muted">По умолчанию везде Times New Roman. Листы персонажей берут эти же шрифты, пока у персонажа не заданы свои (вкладка «Экспорт» → «Оформление»).</p>
-    <div class="row gap">${[
-      ['ui', 'Интерфейс и числа'],
-      ['head', 'Заголовки'],
-      ['body', 'Текст'],
-    ]
-      .map(
-        ([k, n]) =>
-          HTM`<label class="f">${n}<select data-uif="${k}">${[
-            ...SH_FONTS.slice(1),
-            ['theme', 'Как в оформлении (Inter, Cormorant Unicase, Alegreya)'],
-          ]
-            .map(([v, t]) => `<option value="${esc(v)}"${uiFonts()[k] === v ? ' selected' : ''}>${esc(t)}</option>`)
-            .join('')}</select></label>`
-      )
-      .join('')}<button type="button" class="btn ghost sm" data-uifreset="1">Вернуть Times New Roman</button></div>
+    <p class="muted">По умолчанию везде Roboto. Здесь можно выбрать любой шрифт из встроенных и установленных на компьютере. Листы персонажей берут \
+    эти же шрифты, пока у персонажа не заданы свои (вкладка «Экспорт» → «Оформление»).</p>
+    ${(() => {
+      const F = uiFonts(),
+        same = F.ui === F.head && F.head === F.body ? F.ui : '',
+        list = [...fontChoices(), ['theme', 'Как в оформлении (Inter, Cormorant Unicase, Alegreya)']],
+        opts = cur =>
+          (cur && !list.some(x => x[0] === cur) ? [[cur, fontName(cur)], ...list] : list)
+            .map(([v, t]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(t)}</option>`)
+            .join('');
+      return HTM`<div class="row gap"><label class="f">Шрифт всего приложения<select data-uifall="1">${
+        same ? '' : '<option value="" selected>Разные (настроены по отдельности)</option>'
+      }${opts(same)}</select></label>\
+        <button type="button" class="btn ghost sm" data-uifreset="1">Вернуть Roboto</button></div>\
+        <details class="pickbox"><summary>По отдельности: интерфейс, заголовки, текст</summary><div class="row gap">${[
+          ['ui', 'Интерфейс и числа'],
+          ['head', 'Заголовки'],
+          ['body', 'Текст'],
+        ]
+          .map(([k, n]) => `<label class="f">${n}<select data-uif="${k}">${opts(F[k])}</select></label>`)
+          .join('')}</div></details>`;
+    })()}
     <h3>Свои цвета интерфейса</h3>\
     <p class="muted">Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки (подсветка, рамки, наведение) подбираются сами. Цвета \
     листа персонажа настраиваются у персонажа во вкладке «Экспорт» → «Оформление».</p>
@@ -138,9 +145,15 @@ function about(v) {
       api.kvSet('rollConfirm', t.checked);
       return toast(t.checked ? 'Броски с листа теперь с подтверждением' : 'Броски без подтверждения');
     }
+    if (t.dataset.uifall) {
+      if (!t.value) return;
+      uiFonts({ ui: t.value, head: t.value, body: t.value });
+      return about(v);
+    }
     if (t.dataset.uif) {
       uiFonts({ ...uiFonts(), [t.dataset.uif]: t.value });
-      return toast('Шрифт приложения изменен');
+      toast('Шрифт приложения изменен');
+      return about(v);
     }
     if (t.dataset.uic) {
       const c = uiColors() || {};
@@ -161,7 +174,7 @@ function about(v) {
     if (!b) return;
     if (b.dataset.uifreset) {
       uiFonts(null);
-      toast('Шрифты приложения: Times New Roman');
+      toast('Шрифт приложения: Roboto');
       return about(v);
     }
     if (b.dataset.uimode) {

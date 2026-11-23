@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('api', {
   backupMake: inv('bak:make'),
   backupRestore: inv('bak:restore'),
   dataDir: inv('app:dataDir'),
+  fonts: inv('app:fonts'),
   openData: inv('app:openData'),
   tableOpenPlayer: inv('table:player'),
   tablePush: d => ipcRenderer.send('table:push', d),

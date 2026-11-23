@@ -630,7 +630,17 @@ const Campaign = (() => {
       },
     ],
   });
-  return { bind, onClick, onInput, stamp, fmt, cal, skip };
+  // календарь системы (или обычный) и дата текстом — для даты кампании на главной, без привязки к персонажу
+  const calendarOf = sys => (sys && sys.calendar) || GREG;
+  function dateText(K, t) {
+    const yd = K.months.reduce((a, m) => a + m[1], 0);
+    let n = (t.y - 1) * yd;
+    for (let i = 0; i < t.m; i++) n += K.months[i][1];
+    n += t.d - 1;
+    const w = K.week[(((n + (K.weekShift || 0) + (t.wshift || 0)) % K.week.length) + K.week.length) % K.week.length];
+    return `${w}, ${t.d} ${K.months[t.m][0]}${K.era ? ' ' + K.era : ''} ${t.y} · ${String(t.h).padStart(2, '0')}:00`;
+  }
+  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText };
 })();
 
 export { Campaign };

@@ -797,6 +797,24 @@ DND.book = S => {
       text: t.traits.map(x => x.name + '. ' + x.desc).join('\n'),
     })
   );
+  (L.backgrounds || []).forEach(t =>
+    o.push({
+      ...P,
+      id: t.id,
+      ref: 'dnd/' + t.id,
+      type: 'rule',
+      name: DND.ru(t.id, t.name) + ' (предыстория)',
+      props: [
+        ['Характеристики', (t.abil || []).map(a => DND.ABR[a] || a).join(', ')],
+        ['Навыки', (t.skills || []).map(s => DND.RU[s] || s).join(', ')],
+        ['Инструменты', (t.tools || []).join(', ')],
+        ['Черта', ((L.feats || []).find(f => f.id === t.feat) || {}).name || t.feat || ''],
+        ['Снаряжение', (t.equip || []).join('; ')],
+      ],
+      text: '',
+      raw: t,
+    })
+  );
   return o;
 };
 DND.checks = (S, d) => {

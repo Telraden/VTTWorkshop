@@ -624,6 +624,9 @@ async function wizard(root, S, c, save, rerender) {
       return rerender();
     }
     if (ds.ginfo) {
+      // описание — попап рядом с кнопкой (то же, что по правому щелчку на строке)
+      const r = b.getBoundingClientRect();
+      if (G$.InfoPop && G$.InfoPop.showFor(b, r.left, r.bottom - 8)) return;
       const x = ['traits', 'skills', 'spells', 'equipment'].map(k => (L[k] || []).find(y => y.id === ds.ginfo)).find(Boolean);
       if (!x) return;
       const a = about(S, x);

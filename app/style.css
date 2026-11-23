@@ -165,8 +165,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
 .lay .row.gap { margin-bottom: .4rem; flex-wrap: nowrap; }
 
 /* кубы, уведомления */
-.toast { position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%) translateY(150%); background: var(--pan2); border: 1px solid var(--ln); border-radius: 8px; padding: .55rem 1rem; transition: transform .2s; z-index: 50; visibility: hidden; }
-.toast.show { transform: translateX(-50%); visibility: visible; } .toast.bad { border-color: var(--bad); }
+.toast { position: fixed; bottom: 1.2rem; left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); transform: translateY(150%); background: var(--pan2); border: 1px solid var(--ln); border-radius: 8px; padding: .55rem 1rem; transition: transform .2s; z-index: 50; visibility: hidden; }
+.toast.show { transform: none; visibility: visible; } .toast.bad { border-color: var(--bad); }
 .dice { position: fixed; right: 1.2rem; bottom: 1.2rem; width: 290px; background: var(--pan); border: 1px solid var(--ac); border-radius: 12px; padding: 1rem; z-index: 40; box-shadow: 0 10px 30px #0008; display: grid; gap: .5rem; }
 .dice[hidden] { display: none; }
 .dice-t { font: 600 1.05rem var(--serif); } .dice-f { display: flex; gap: .4rem; }
@@ -654,7 +654,7 @@ textarea.ed-in { resize: vertical; margin-top: .3rem; } .ed-h1 { font-family: va
 .wz-body { min-width: 0; } .pb-wrap { max-width: 100%; }
 
 /* корзина модификаторов */
-.bsk-b{font:600 12px/1 var(--f-ui,Inter,sans-serif);min-width:34px;font-variant-numeric:tabular-nums}
+.bsk-b{font:600 12px/1 var(--font-ui,Roboto,sans-serif);min-width:34px;font-variant-numeric:tabular-nums}
 .bsk-b.on{color:var(--ac);border-color:var(--ac)}
 .bsk{position:fixed;right:12px;top:54px;z-index:60;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:grid;gap:8px}
 .bsk-h{display:flex;justify-content:space-between;align-items:center}
@@ -935,7 +935,12 @@ body.dense .tiles .sys small { display: none; } body.dense .tiles .sys { align-i
 body.dense .sgrid.tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .45rem; }
 body.dense .wz-s { padding: .4rem .6rem; } body.dense .g-buyrow > button { padding: .3rem .5rem; }
 /* всплывающее описание */
-.tip { position: fixed; z-index: 1000; max-width: min(30rem, calc(100vw - 16px)); padding: .5rem .7rem; background: var(--c-panel-3, var(--pan2)); color: var(--c-text, var(--tx)); border: 1px solid var(--ln2); border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font-size: .85rem; line-height: 1.4; pointer-events: none; white-space: pre-line; }
+.tip { position: fixed; z-index: 1000; max-width: min(30rem, calc(100vw - 16px)); padding: .55rem .75rem; background: var(--c-panel-3, var(--pan2)); color: var(--c-text, var(--tx)); border: 1px solid var(--ln2); border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font: 400 .95rem/1.5 var(--font-ui); letter-spacing: 0; pointer-events: none; white-space: pre-line; }
+/* попап описания (правый щелчок, кнопка «i»): без transform — дробный сдвиг размывает текст */
+.ipop { position: fixed; z-index: 1001; width: min(28rem, calc(100vw - 16px)); max-height: min(70vh, 36rem); display: flex; flex-direction: column; background: var(--c-panel-1, var(--pan)); color: var(--c-text, var(--tx)); border: 1px solid var(--c-turquoise, var(--ac)); border-radius: var(--r-md); box-shadow: 0 12px 36px rgba(0, 0, 0, .6); font: 400 .95rem/1.5 var(--font-ui); letter-spacing: 0; }
+.ipop-h { display: flex; align-items: flex-start; gap: .5rem; padding: .6rem .75rem .45rem; border-bottom: 1px solid var(--ln); } .ipop-h > div { flex: 1; min-width: 0; } .ipop-h b { display: block; font: 600 1.05rem/1.3 var(--font-ui); color: var(--c-turquoise, var(--ac)); } .ipop-h small { display: block; color: var(--mu); font-size: .85rem; }
+.ipop-b { padding: .5rem .75rem .7rem; overflow: auto; } .ipop-b p { margin: .35rem 0; } .ipop-k { color: var(--mu); font-size: .85rem; margin-top: 0 !important; } .ipop-b h5 { margin: .7rem 0 .25rem; font: 600 .9rem var(--font-ui); color: var(--mu); }
+.ipop-t { width: 100%; border-collapse: collapse; font-size: .9rem; margin: .3rem 0; } .ipop-t th { text-align: left; color: var(--mu); font-weight: 500; padding: .15rem .5rem .15rem 0; vertical-align: top; white-space: nowrap; } .ipop-t td { padding: .15rem 0; vertical-align: top; } .ipop-w th, .ipop-w td { padding-right: .5rem; border-bottom: 1px solid var(--ln); }
 td[data-tip]:not([data-tip=""]) .nm2 > span, td[data-tip]:not([data-tip=""]) { text-decoration: underline dotted color-mix(in srgb, var(--mu) 60%, transparent); text-underline-offset: 3px; }
 td[data-tip]:not([data-tip=""]) .nm2 > small { text-decoration: none; }
 /* боковая панель «Добавить»: отделена от листа цветом и тенью, список и карточка — разные плашки, строки в одну-две линии */
@@ -1101,15 +1106,15 @@ body.exported.has-bg .w { background: color-mix(in srgb, var(--sh-panel, #0e1a26
 }
 
 /* карточка описания: попап по центру окна */
-.ch-side.ch-pop { top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 24px)); max-height: min(70vh, 640px); border-color: var(--c-turquoise); box-shadow: 0 0 0 100vmax rgba(2, 6, 10, .45), 0 18px 50px rgba(0, 0, 0, .6); }
+.ch-side.ch-pop { top: 0; left: 0; right: 0; bottom: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - 24px)); max-height: min(70vh, 640px); border-color: var(--c-turquoise); box-shadow: 0 0 0 100vmax rgba(2, 6, 10, .45), 0 18px 50px rgba(0, 0, 0, .6); }
 .ch-pop .chs-body h3 { font-size: 1.2rem; }
 
 .sh-pins button { display: inline-flex; gap: .4rem; align-items: baseline; } .sh-pins button b { color: var(--ac); }
 
 .help-l { margin: .2rem 0 .8rem; padding-left: 1.2rem; display: grid; gap: .3rem; } #helpBtn { font-weight: 700; }
 /* корзина модификаторов: крупная кнопка на левом краю окна, ее панель открывается рядом */
-#bskBtn { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 45; width: 58px; height: 64px; min-width: 0; padding: 0; display: grid; place-items: center; font: 700 1.15rem/1 var(--font-ui, Inter, sans-serif); border-radius: 0 14px 14px 0; border: 1px solid var(--c-line-strong); border-left: 0; background: var(--c-panel-2); color: var(--c-text); box-shadow: 4px 6px 18px rgba(0, 0, 0, .4); }
-#bskBtn::after { content: 'поправки'; position: absolute; bottom: 6px; left: 0; right: 0; font: 500 .56rem/1 var(--font-ui, Inter, sans-serif); letter-spacing: .03em; text-transform: uppercase; color: var(--c-text-2); text-align: center; }
+#bskBtn { position: fixed; left: 0; top: calc(50% - 32px); z-index: 45; width: 58px; height: 64px; min-width: 0; padding: 0; display: grid; place-items: center; font: 700 1.15rem/1 var(--font-ui, Roboto, sans-serif); border-radius: 0 14px 14px 0; border: 1px solid var(--c-line-strong); border-left: 0; background: var(--c-panel-2); color: var(--c-text); box-shadow: 4px 6px 18px rgba(0, 0, 0, .4); }
+#bskBtn::after { content: 'поправки'; position: absolute; bottom: 6px; left: 0; right: 0; font: 500 .62rem/1 var(--font-ui, Roboto, sans-serif); letter-spacing: .02em; text-transform: uppercase; color: var(--c-text-2); text-align: center; }
 #bskBtn { padding-bottom: 12px; }
 #bskBtn:hover { border-color: var(--c-turquoise); color: var(--c-turquoise); }
 #bskBtn.on { background: color-mix(in srgb, var(--c-turquoise) 18%, var(--c-panel-2)); border-color: var(--c-turquoise); color: var(--c-turquoise); }

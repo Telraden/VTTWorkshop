@@ -4,6 +4,7 @@ import {
   $$,
   HTM,
   SH_FONTS,
+  fontChoices,
   SH_KEYS,
   USER_THEMES,
   allThemes,
@@ -130,7 +131,7 @@ function exportTab(root, c, S, E, save) {
     <button type="button" class="btn ghost sm" data-colreset="1">Сбросить свои цвета</button><button type="button" class="btn ghost sm" data-colsave="1">Сохранить \
     как новую тему</button>\
     </div>
-    <h3>Шрифты и кегли</h3><p class="muted">Только для этого персонажа: на экране, в PDF и печати. Пустое — как в теме.</p>
+    <h3>Шрифты и кегли</h3><p class="muted">Только для этого персонажа: на экране, в PDF и печати. «Как в приложении» — шрифт из настроек (по умолчанию Roboto). Шрифт отдельного блока задается в редакторе шаблона.</p>
     <div class="fontgrid">${[
       ['head', 'Заголовки'],
       ['body', 'Текст и описания'],
@@ -138,10 +139,12 @@ function exportTab(root, c, S, E, save) {
     ]
       .map(([k, n]) => {
         const v = (c.font || {})[k] || '';
-        return HTM`<label class="f">${n}<select data-fnt="${k}">${SH_FONTS.map(
-          ([f, nm]) => `<option value="${esc(f)}"${f === v ? ' selected' : ''} style="font-family:${esc(f || 'inherit')}">${nm}</option>`
+        const L = [SH_FONTS[0], ...fontChoices()];
+        return HTM`<label class="f">${n}<select data-fnt="${k}">${L.map(
+          ([f, nm]) =>
+            `<option value="${esc(f)}"${f === v ? ' selected' : ''} style="font-family:${esc(f || 'inherit')}">${esc(nm)}</option>`
         ).join('')}\
-          ${v && !SH_FONTS.some(x => x[0] === v) ? `<option value="${esc(v)}" selected>${esc(fontName(v))}</option>` : ''}<option \
+          ${v && !L.some(x => x[0] === v) ? `<option value="${esc(v)}" selected>${esc(fontName(v))}</option>` : ''}<option \
           value="__own">Свой шрифт…</option>\
           </select></label>`;
       })

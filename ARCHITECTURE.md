@@ -105,7 +105,7 @@
 | `gurps-combat.js` | `engine-gurps.js` | `conds.js` |
 | `gurps-units.js` | `engine-gurps.js` | — |
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
-| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js` |
+| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js`, `ui-common.js` |
 | `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `conds.js`, `rules.js` |
 | `conds.js` | `util.js` | `rules.js` |
 | `engine-dnd.js` | `util.js`, `conds.js` | `shop.js`, `rules.js` |
@@ -146,9 +146,9 @@
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
 | `settings.js` | `util.js`, `icons.js` | `u-dice.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
-| `side-panel.js` | `util.js` | — |
+| `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
-| `home.js` | `util.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
+| `home.js` | `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
 | `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js` | `u-themes.js`, `settings.js` |
 <!-- deps:end -->
 
@@ -168,6 +168,13 @@
 - `side-panel.js` — панель справа от листа: режимы `char` (персонаж), `look` (оформление), `info` (описание записи по щелчку на элементе с `data-tip`).
 - Готовые схемы (`PRESET_THEMES`) и фоны (`BACKDROPS`) — в `u-themes.js`; фон персонажа — `c.bg` (`g:<id>` или картинка), затемнение — `c.bgDim`; применяется `setBg()` только на вкладке листа.
 - HTML-файл листа (`sheet-export.js`): встроенный скрипт без зависимостей — вкладки, счетчики `.ex-step` (хранение в `localStorage` браузера по id персонажа), броски по элементам `.roll`, карточка описаний.
+
+## Попап описания, шрифты, создание персонажа (0.031j)
+
+- Попап описания — `makeInfo` в `ui-common.js`, в реестре `G$.InfoPop` (`showFor(элемент, x, y)`, `show(html, x, y)`, `close`). Правый щелчок на документе ищет строку (кнопка-карточка, пункт списка, строка таблицы), затем запись компендиума `Rules.elements(state.sys)`: сначала по значениям data-атрибутов строки (id записи библиотеки), потом по названию (русское, английское, без уточнения в скобках). Нет записи — показывается `data-tip`. Список записей кэшируется на 30 секунд.
+- Шрифты: по умолчанию Roboto (`UI_FONT_DEF` в `u-themes.js`, файлы в `app/assets/fonts`). `fontChoices()` — встроенные и обычные шрифты плюс установленные в системе (`api.fonts()` → `app:fonts` в `main.js`: на Windows — `InstalledFontCollection` через PowerShell, на Linux — `fc-list`). Свой шрифт блока шаблона — `it.p.font`; `tpl.js` ставит его блоку и переменным шрифтов внутри блока.
+- Персонаж в создании несет `c.wiz`: `charView` не открывает лист, пока `E.validate` дает нарушения, и переводит в мастер на шаг с первым нарушением; без нарушений признак снимается.
+- Дата кампании: `kv cal:<id кампании>` (и `cal:<название>` для персонажей, привязанных только по названию). У персонажа кампании общий календарь включен, пока `calShared !== false`. `Campaign.calendarOf(sys)` и `Campaign.dateText(K, t)` — календарь системы и дата текстом без привязки к персонажу.
 
 ## Части больших модулей
 

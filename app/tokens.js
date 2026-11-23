@@ -107,7 +107,7 @@ const Tokens = (() => {
     frame: '',
     label: '',
     lc: '#e6f6f4',
-    lf: '', // шрифт подписи: '' — Cormorant Unicase
+    lf: '', // шрифт подписи: '' — Roboto (шрифт приложения по умолчанию)
     size: 512,
     name: '',
     ro: 1,
@@ -272,7 +272,7 @@ const Tokens = (() => {
       const h = 64,
         y = SZ - h - 18;
       g.save();
-      g.font = `600 ${Math.min(38, 640 / Math.max(6, S.label.length))}px "${S.lf || 'Cormorant Unicase'}", Georgia, serif`;
+      g.font = `600 ${Math.min(38, 640 / Math.max(6, S.label.length))}px "${S.lf || 'Roboto'}", "Segoe UI", sans-serif`;
       const tw = Math.min(SZ - 40, g.measureText(S.label).width + 56);
       g.fillStyle = S.c2;
       g.strokeStyle = S.c1;
@@ -305,7 +305,8 @@ const Tokens = (() => {
   }
   // шрифты подписи: встроенные в приложение и обычные системные
   const TK_FONTS = [
-    ['', 'Cormorant Unicase'],
+    ['', 'Roboto'],
+    ['Cormorant Unicase', 'Cormorant Unicase'],
     ['Alegreya', 'Alegreya'],
     ['Philosopher', 'Philosopher'],
     ['Ruslan Display', 'Ruslan Display'],
@@ -466,7 +467,7 @@ const Tokens = (() => {
         // шрифт подписи мог еще не загрузиться: рисуем сразу и еще раз, когда он готов
         if (t.dataset.tk === 'lf' && document.fonts && document.fonts.load)
           document.fonts
-            .load(`600 30px "${st.lf || 'Cormorant Unicase'}"`)
+            .load(`600 30px "${st.lf || 'Roboto'}"`)
             .then(render)
             .catch(() => {});
         return render();

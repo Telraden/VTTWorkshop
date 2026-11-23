@@ -585,10 +585,12 @@ function appTheme(t) {
 }
 appTheme();
 // свои цвета интерфейса (поверх темной или светлой темы); производные оттенки считаются сами
-// Шрифты приложения: интерфейс, заголовки и текст. По умолчанию везде Times New Roman; свой выбор хранится на этом компьютере.
+// Шрифты приложения: интерфейс, заголовки и текст. По умолчанию везде Roboto (лежит в приложении, assets/fonts);
+// свой выбор хранится на этом компьютере.
 // Значение 'theme' — шрифты оформления (Inter, Cormorant Unicase, Alegreya). Листы персонажей берут эти шрифты, пока у персонажа не заданы свои.
 const TNR = '"Times New Roman", Times, serif';
-const UI_FONT_DEF = { ui: TNR, head: TNR, body: TNR };
+const ROBOTO = '"Roboto", "Segoe UI", sans-serif';
+const UI_FONT_DEF = { ui: ROBOTO, head: ROBOTO, body: ROBOTO };
 let cvFontCache = '';
 function applyUiFonts(f) {
   const st = document.documentElement.style,
@@ -626,6 +628,7 @@ const cvFont = () =>
 // шрифты и кегли листа персонажа: c.font = { head, body, num, text (пт), hk (% заголовков), zoom (% всего листа) }
 const SH_FONTS = [
   ['', 'Как в приложении'],
+  ['"Roboto", "Segoe UI", sans-serif', 'Roboto'],
   ['"Alegreya", Georgia, serif', 'Alegreya'],
   ['"Philosopher", Georgia, serif', 'Philosopher'],
   ['"Cormorant Unicase", Georgia, serif', 'Cormorant Unicase'],
@@ -643,6 +646,22 @@ const SH_FONTS = [
   ['"Trebuchet MS", sans-serif', 'Trebuchet MS'],
   ['Consolas, "Courier New", monospace', 'Consolas'],
 ];
+// Шрифты, установленные в системе (api.fonts: реестр шрифтов Windows через главный процесс). Список читается один раз
+// при запуске; до ответа в выборе только встроенные и обычные шрифты.
+let SYS_FONTS = [];
+const sysFontsReady = (async () => {
+  try {
+    if (typeof api !== 'undefined' && api.fonts) SYS_FONTS = (await api.fonts()) || [];
+  } catch (e) {
+    SYS_FONTS = [];
+  }
+  return SYS_FONTS;
+})();
+// все шрифты для выбора: [значение font-family, название]; без пункта «Как в приложении»
+function fontChoices() {
+  const have = new Set(SH_FONTS.map(x => x[1]));
+  return [...SH_FONTS.slice(1), ...SYS_FONTS.filter(f => !have.has(f)).map(f => [`"${f.replace(/"/g, '')}", "Roboto", sans-serif`, f])];
+}
 const fontName = v => {
   const f = SH_FONTS.find(x => x[0] === v);
   return f
@@ -823,6 +842,8 @@ export {
   cvFont,
   cvFontCache,
   fontName,
+  fontChoices,
+  sysFontsReady,
   hexRgb,
   lum,
   mixHex,
