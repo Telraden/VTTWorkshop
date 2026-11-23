@@ -98,8 +98,16 @@ async function wizard(root, S, c, save, rerender) {
     QL = Number(d.qlimit) || -5;
   // требование записи библиотеки: красным, если персонаж его не выполняет
   const needTxt = x => (q => (q.txt ? ` · <span class="${q.ok ? '' : 'bad'}">нужно: ${esc(q.txt)}</span>` : ''))(spellPre(S, d, C, x));
-  const ptsBar = HTM`<div class="gp-bar"><b class="${C.pts.left < 0 ? 'bad' : ''}">Осталось очков: ${C.pts.left}</b><span class="muted">из ${d.total} · атрибуты ${C.pts.attrs} \
-    · преимущества ${C.pts.adv} · перки ${C.pts.perk} · <span class="${C.pts.disCount < DL ? 'bad' : ''}" title="В предел входят недостатки и сниженные атрибуты; расовые недостатки не входят">недостатки ${C.pts.disCount} из ${DL}</span> · <span class="${C.pts.quirk < QL ? 'bad' : ''}">причуды ${C.pts.quirk} из ${QL}</span> · навыки ${C.pts.skills + C.pts.tech} · заклинания ${C.pts.spells}</span>\
+  // сводка очков: остаток крупно, разбивка — подписанными числами (а не строкой через точки)
+  const pt = (label, v, bad, title) =>
+    `<span class="gp-it${bad ? ' bad' : ''}"${title ? ` title="${esc(title)}"` : ''}><small>${label}</small><b>${v}</b></span>`;
+  const ptsBar = HTM`<div class="gp-bar"><div class="gp-left${C.pts.left < 0 ? ' bad' : ''}"><b>${C.pts.left}</b><small>осталось из ${d.total}</small></div>\
+    <div class="gp-parts">${pt('Атрибуты', C.pts.attrs)}${pt('Преимущества', C.pts.adv)}${pt('Перки', C.pts.perk)}${pt(
+      'Недостатки',
+      `${C.pts.disCount} / ${DL}`,
+      C.pts.disCount < DL,
+      'В предел входят недостатки и сниженные атрибуты; расовые недостатки не входят'
+    )}${pt('Причуды', `${C.pts.quirk} / ${QL}`, C.pts.quirk < QL)}${pt('Навыки', C.pts.skills + C.pts.tech)}${pt('Заклинания', C.pts.spells)}</div>\
     </div>`;
   const search = (list, rowFn, ph) => {
     const q = wst.q.trim().toLowerCase();
@@ -247,7 +255,7 @@ async function wizard(root, S, c, save, rerender) {
               )
               .join('')}\
             </ul>`
-          : '<p class="muted">Пока нет.</p>'
+          : '<p class="muted">Пока нет черт. Добавь из библиотеки справа: щелчок по строке, описание — правым щелчком.</p>'
       }\
       
       \
@@ -308,7 +316,7 @@ async function wizard(root, S, c, save, rerender) {
             })
             .join('')}\
           </ul>`
-        : '<p class="muted">Пока нет.</p>'
+        : '<p class="muted">Пока нет навыков. Добавь из библиотеки справа: щелчок по строке, описание — правым щелчком.</p>'
     }\
       </section>
       \
@@ -352,7 +360,7 @@ async function wizard(root, S, c, save, rerender) {
               })
               .join('')}\
             </ul>`
-          : '<p class="muted">Пока нет.</p>'
+          : '<p class="muted">Пока нет заклинаний. Добавь из библиотеки справа: щелчок по строке.</p>'
       }\
       </section>
       \
@@ -396,7 +404,7 @@ async function wizard(root, S, c, save, rerender) {
               )
               .join('')}\
             </ul>`
-          : '<p class="muted">Пока нет.</p>'
+          : '<p class="muted">Пока ничего нет. «+» в библиотеке покупает за деньги персонажа, щелчок по строке — берет бесплатно.</p>'
       }\
       
       \
