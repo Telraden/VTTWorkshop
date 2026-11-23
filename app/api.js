@@ -95,6 +95,13 @@ import { G$ } from './reg.js';
           campaign: c.campaign || '',
           campId: c.campId || '',
           concept: (c.data && c.data.aspects && c.data.aspects[0] && c.data.aspects[0].name) || '',
+          peek: (d => ({
+            lvl: Array.isArray(d.hist) ? d.hist.length : Number(d.level) || 0,
+            cls: Array.isArray(d.hist) ? [...new Set(d.hist.map(h => h && h.cls).filter(Boolean))] : d.cls ? [d.cls] : [],
+            race: d.species || d.anc || d.race || (d.origin && d.origin.race) || '',
+            pts: Number(d.total) || 0,
+          }))(c.data || {}),
+          wiz: !!c.wiz,
         }))
         .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     },

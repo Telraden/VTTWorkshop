@@ -20,9 +20,9 @@ function makeCompendium(X) {
     }
     const cpHTML = HTM`<h2>Компендиум</h2><div class="cp"><div class="cp-l">${
       sysAll.length > 1
-        ? `<div class="cp-sys" role="tablist" aria-label="Система">${sysAll
-            .map(x => `<button type="button" class="${x.id === S.id ? 'on' : ''}" data-cpsys="${esc(x.id)}">${esc(x.name)}</button>`)
-            .join('')}</div>`
+        ? `<label class="cp-lbl cp-sysl">Система<select class="cp-sysel">${sysAll
+            .map(x => `<option value="${esc(x.id)}"${x.id === S.id ? ' selected' : ''}>${esc(x.name)}</option>`)
+            .join('')}</select></label>`
         : ''
     }<input class="cp-q" type="search" placeholder="Поиск по названию и тексту" value="${esc(q)}">
       \
@@ -30,7 +30,7 @@ function makeCompendium(X) {
       <select class="cp-t"><option value="">Все типы</option>${Object.entries(X.TYPES)
         .map(([k, n]) => `<option value="${k}">${n}</option>`)
         .join('')}</select>\
-      <select class="cp-p"><option value="">Все источники</option><option value="book">${esc(S.source || 'Книга правил')}</option>${X.enabled(
+      <label class="cp-lbl">Источник<select class="cp-p"><option value="">Все источники</option><option value="book">${esc(S.source || 'Книга правил')}</option>${X.enabled(
         S.id
       )
         .map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
@@ -42,10 +42,10 @@ function makeCompendium(X) {
               .join('')
           : ''
       }\
-      </select>\
+      </select></label>\
       </div>
-      <div class="row gap cp-f cp-f2"></div>
-      <ul class="cp-list"></ul><p class="muted cp-n"></p></div>\
+      <details class="cp-more"><summary>Еще фильтры</summary><div class="row gap cp-f cp-f2"></div></details>
+      <div class="cp-head"></div><ul class="cp-list"></ul><p class="muted cp-n"></p></div>\
       <div class="cp-r"></div></div>`;
     const old = $('#cpSide');
     if (old) old.remove();
@@ -165,31 +165,39 @@ function makeCompendium(X) {
             </label>`
           : '') +
         (Object.keys(ccnt).length
-          ? `<select class="cp-cat" title="Вид предмета"><option value="">Любая категория</option>${Object.keys(ccnt)
+          ? `<label class="cp-lbl">Категория<select class="cp-cat"><option value="">Любая</option>${Object.keys(ccnt)
               .sort((x, y) => X.catRu(x).localeCompare(X.catRu(y), 'ru'))
               .map(t => `<option value="${esc(t)}">${esc(X.catRu(t))} (${ccnt[t]})</option>`)
-              .join('')}</select>`
+              .join('')}</select></label>`
           : '') +
         (tls.size > 1
-          ? `<select class="cp-tl" title="Технологический уровень"><option value="">Любой ТУ</option>${[...tls]
+          ? `<label class="cp-lbl">ТУ<select class="cp-tl"><option value="">Любой</option>${[...tls]
               .sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0))
               .map(t => `<option value="${esc(t)}">ТУ ${esc(t)}</option>`)
-              .join('')}</select>`
+              .join('')}</select></label>`
           : '') +
         (trs.length
-          ? `<select class="cp-tr"><option value="">Любой признак</option>${trs
+          ? `<label class="cp-lbl">Признак<select class="cp-tr"><option value="">Любой</option>${trs
               .map(t => `<option value="${esc(t)}">${esc(t)} (${cnt[t]})</option>`)
-              .join('')}</select>`
+              .join('')}</select></label>`
           : '') +
         (rars.size
-          ? `<select class="cp-rar"><option value="">Любая редкость</option>${[...rars]
+          ? `<label class="cp-lbl">Редкость<select class="cp-rar"><option value="">Любая</option>${[...rars]
               .map(t => `<option value="${esc(t)}">${esc(RAR[t] || t)}</option>`)
-              .join('')}</select>`
+              .join('')}</select></label>`
           : '') +
         (lv
-          ? HTM`<select class="cp-sort"><option value="">По названию</option><option value="lvl">По уровню</option><option value="lvld">По уровню (с высоких)</option>\
-            </select>`
+          ? HTM`<label class="cp-lbl">Порядок<select class="cp-sort"><option value="">По названию</option><option value="lvl">По уровню</option><option value="lvld">По уровню (с высоких)</option>\
+            </select></label>`
           : '');
+      st.hasLv = lv;
+      const mo = $('.cp-more', box);
+      // уровень — основной фильтр (D&D, PF2e): в общей строке, а не под «Еще фильтры»
+      const oldLv = $('.cp-f:not(.cp-f2) > .cp-lv', box),
+        lvEl = $('.cp-f2 .cp-lv', box);
+      if (oldLv) oldLv.remove();
+      if (lvEl) $('.cp-f:not(.cp-f2)', box).append(lvEl);
+      if (mo) mo.hidden = !$('.cp-f2', box).innerHTML.trim();
     };
     filters();
     // запись можно добавить сразу, если открыт персонаж этой системы
@@ -240,30 +248,44 @@ function makeCompendium(X) {
       });
       const HV = haveMap();
       const hv = e => HV.get(e.name) || (e.alt && HV.get(e.alt)) || (e.raw && e.raw.id != null && HV.get('#' + e.raw.id)) || 0;
-      st.shown = L.slice(0, 300).map(e => e.ref);
-      $('.cp-list', box).innerHTML =
-        L.slice(0, 300)
-          .map(
-            e =>
-              HTM`<li class="cp-li"><button type="button" draggable="true" data-cpe="${esc(e.ref)}" class="${st.cur === e.ref ? 'on' : ''}" title="Можно перетащить на \
-                лист персонажа">\
-                <b>${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}${
-                  hv(e) ? ` <i class="cp-have" title="Уже есть у персонажа">есть${hv(e) > 1 ? ' ×' + hv(e) : ''}</i>` : ''
-                }\
-                </b>\
-                <small>${X.TYPES[e.type] || e.type}${
-                  meta(e).cats.length ? ' · ' + esc(meta(e).cats.slice(0, 2).map(X.catRu).join(', ')) : ''
-                }${e.skill ? ' · ' + esc(e.skill) : ''}${e.race ? ' · ' + esc(e.race) : ''} \
-                · ${esc(e.packName)}${e.sub ? `<br><span class="cp-sub">${esc(e.sub)}</span>` : ''}</small>\
-                </button>${
-                  canQuick(e)
-                    ? `<button type="button" class="cp-add" data-cpq="${esc(e.ref)}" title="Добавить персонажу сразу">+</button>`
-                    : ''
-                }\
-                </li>`
-          )
-          .join('') || '<li class="muted">Ничего не нашлось</li>';
-      $('.cp-n', box).textContent = `Найдено: ${L.length}${L.length > 300 ? ' (показаны первые 300)' : ''}`;
+      // строка: название и английское имя слева, тип и категория справа; источник — в карточке записи
+      const row = e =>
+        HTM`<li class="cp-li"><button type="button" draggable="true" data-cpe="${esc(e.ref)}" class="${st.cur === e.ref ? 'on' : ''}" title="Можно перетащить на \
+          лист персонажа">\
+          <span class="cp-nm"><b>${esc(e.name)}</b>${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}${
+            hv(e) ? ` <i class="cp-have" title="Уже есть у персонажа">есть${hv(e) > 1 ? ' ×' + hv(e) : ''}</i>` : ''
+          }</span>\
+          <small class="cp-mt">${meta(e).lvl !== null ? `<span class="cp-lvn">${meta(e).lvl}</span>` : ''}${esc(
+            e.sub ||
+              [X.TYPES[e.type] || e.type, ...meta(e).cats.slice(0, 1).map(X.catRu), e.skill || '', e.race || ''].filter(Boolean).join(' · ')
+          )}</small>\
+          </button>${
+            canQuick(e) ? `<button type="button" class="cp-add" data-cpq="${esc(e.ref)}" title="Добавить персонажу сразу">+</button>` : ''
+          }\
+          </li>`;
+      const CH = 300,
+        ul = $('.cp-list', box);
+      st.list = L;
+      st.n = Math.min(CH, L.length);
+      st.shown = L.slice(0, st.n).map(e => e.ref);
+      ul.innerHTML = L.slice(0, st.n).map(row).join('') || '<li class="muted">Ничего не нашлось</li>';
+      // подгрузка по прокрутке: следующие записи дописываются, когда до конца списка остается меньше экрана
+      ul.onscroll = () => {
+        if (st.n >= st.list.length || ul.scrollTop + ul.clientHeight < ul.scrollHeight - ul.clientHeight) return;
+        const more = st.list.slice(st.n, st.n + CH);
+        st.n += more.length;
+        st.shown.push(...more.map(e => e.ref));
+        ul.insertAdjacentHTML('beforeend', more.map(row).join(''));
+      };
+      // заголовок списка: сортировка щелчком по названию столбца
+      const hd = $('.cp-head', box);
+      if (hd)
+        hd.innerHTML = `<button type="button" data-cpsort="" class="${st.sort ? '' : 'on'}">Название${st.sort ? '' : ' ↑'}</button>${
+          st.hasLv
+            ? `<button type="button" data-cpsort="${st.sort === 'lvl' ? 'lvld' : 'lvl'}" class="${st.sort ? 'on' : ''}">Уровень${st.sort === 'lvl' ? ' ↑' : st.sort === 'lvld' ? ' ↓' : ''}</button>`
+            : ''
+        }<span class="sp"></span><span class="muted">Найдено: ${L.length}</span>`;
+      $('.cp-n', box).textContent = `Найдено: ${L.length}`;
       detail();
     };
     const detail = () => {
@@ -352,7 +374,7 @@ function makeCompendium(X) {
         ${GRD ? GRD.bar(C.sys) : ''}${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}</div>` : ''}\
         
         \
-        <div class="row gap">${
+        <div class="row gap cp-acts">${
           can
             ? has
               ? '<span class="badge">Уже у персонажа</span>'
@@ -415,6 +437,7 @@ function makeCompendium(X) {
     });
     box.onchange = e => {
       const cl = e.target.classList;
+      if (cl.contains('cp-sysel')) return void compendium(st.q, '', { sys: e.target.value });
       for (const [c, k] of [
         ['cp-tr', 'tr'],
         ['cp-cat', 'cat'],
@@ -444,6 +467,13 @@ function makeCompendium(X) {
       {
         const sb = ev.target.closest && ev.target.closest('[data-cpsys]');
         if (sb) return void compendium(st.q, '', { sys: sb.dataset.cpsys });
+        const so = ev.target.closest && ev.target.closest('[data-cpsort]');
+        if (so) {
+          st.sort = so.dataset.cpsort;
+          const sel = $('.cp-sort', box);
+          if (sel) sel.value = st.sort;
+          return void draw();
+        }
       }
       const b = ev.target.closest('button');
       if (!b) return;

@@ -91,7 +91,7 @@ const { chromium } = require('playwright');
       const top = async q => {
         await p.fill('.cp-q', q);
         await p.waitForTimeout(600);
-        return p.$$eval('.cp-list [data-cpe] b', x => (x[0] ? x[0].innerText.replace(/\s+/g, ' ') : ''));
+        return p.$$eval('.cp-list [data-cpe] .cp-nm', x => (x[0] ? x[0].innerText.replace(/\s+/g, ' ') : ''));
       };
       const ru = await top('чувство опасн'),
         en = await top('danger sense');

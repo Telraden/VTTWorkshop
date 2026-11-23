@@ -9,7 +9,7 @@
   --c-line-strong: #3a4a53;
   --c-text: #e9eff1;
   --c-text-2: #a3b3b9;
-  --c-text-3: #66757c;
+  --c-text-3: #7f9099; /* приглушенный текст: контраст не ниже 4,5:1 на панелях (было #66757c, 3,9:1) */
   --c-turquoise: #34d6c8;
   --c-turquoise-strong: #5ee8dc;
   --c-turquoise-deep: #1a8f86;

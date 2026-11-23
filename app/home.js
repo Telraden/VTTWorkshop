@@ -156,24 +156,42 @@ async function home(v) {
           ? (a, b) => sysName(a.system).localeCompare(sysName(b.system))
           : (a, b) => (b.updated || '').localeCompare(a.updated || '')
     );
+    // уровень и классы (D&D, PF2e), очки (GURPS), народ — коротко под именем
+    const brief = c => {
+      const p = c.peek || {},
+        S = sys.find(x => x.id === c.system) || {},
+        E = ENGINES[S.engine] || {},
+        ru = id => (E.ru ? E.ru(id, id) : id);
+      const parts = [];
+      if (p.lvl && p.cls && p.cls.length) parts.push('ур. ' + p.lvl + ' · ' + p.cls.map(ru).join(' / '));
+      else if (p.pts) parts.push(p.pts + ' оч.');
+      // народ: переведенный движком (D&D, PF2e) или уже русский; внутренний id (dunmer) не показывается
+      const rc = p.race ? ru(p.race) : '';
+      if (rc && (E.ru || /[а-яё]/i.test(rc))) parts.push(rc);
+      return parts.join(' · ');
+    };
     const card = c =>
       HTM`<article class="citem" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
         <span class="ava">${ini(c.name)}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
-        <small>${esc(sysName(c.system))}${c.concept ? ' · ' + esc(c.concept) : ''}${
+        <small>${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
-      <input class="camp" data-camp="${c.id}" value="${esc(c.campaign || '')}" placeholder="Кампания" list="campList" title="Кампания">\
+      <details class="camp-m"><summary title="Кампания: ${esc(c.campaign || 'не задана')}">${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
+        <input class="camp" data-camp="${c.id}" value="${esc(c.campaign || '')}" placeholder="Название кампании" list="campList"></details>\
         <span class="row"><button type="button" class="x" data-dup="${c.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
         " \
         title="Удалить">${icon('delete')}</button>\
         </span></article>`;
-    const groups =
-      homeState.camp || !camps.length
-        ? [[null, l]]
-        : [...camps.map(k => [k, l.filter(c => c.campaign === k)]), ['Без кампании', l.filter(c => !c.campaign)]].filter(
-            ([, x]) => x.length
-          );
+    // создание не закончено — отдельной группой сверху, чтобы черновики не терялись среди готовых персонажей
+    const drafts = l.filter(c => c.wiz),
+      done = l.filter(c => !c.wiz);
+    const groups = [
+      ...(drafts.length ? [['Не доделаны', drafts]] : []),
+      ...(homeState.camp || !camps.length
+        ? [[drafts.length ? 'Персонажи' : null, done]]
+        : [...camps.map(k => [k, done.filter(c => c.campaign === k)]), ['Без кампании', done.filter(c => !c.campaign)]]),
+    ].filter(([, x]) => x.length);
     $('#ctabs').innerHTML =
       [['', 'Все'], ...camps.map(k => [k, k]), ['-', 'Без кампании']]
         .map(

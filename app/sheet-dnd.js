@@ -160,9 +160,8 @@ const DSheet = (() => {
       return HTM`<section class="blk"><h3>Хиты</h3><div class="d-hp"><span class="stepper"><button type="button" data-dhp="1">−</button>\
         <b class="big${cur === 0 ? ' bad' : ''}" data-ff="t" data-fn="hp_now" data-fv="${cur}">${cur}</b><small>/ ${k.hp}</small>\
         <button type="button" data-dhp="-1">+</button></span>
-        <label class="f">Урон или лечение<input type="number" data-dhpn="1" placeholder="−7 или \
-        5" style="width:7rem">\
-        </label><label class="f">Временные<input type="number" min="0" data-dtmp="1" value="${hp.temp || 0}" style="width:5rem">\
+        <label class="f">Урон или лечение<input type="number" min="0" data-dhpn="1" placeholder="число" style="width:6rem">\
+        </label><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span><label class="f">Временные<input type="number" min="0" data-dtmp="1" value="${hp.temp || 0}" style="width:5rem">\
         </label></div>
         <h4>Состояния</h4>${Conds.chips('dnd2024', D)}
         <div class="row gap"><span>Кости хитов: ${dice || '—'}, потрачено ${D.hdUsed || 0}</span>\
@@ -289,10 +288,16 @@ const DSheet = (() => {
             : ''
         }</div>
         \
+        ${
+          SP.length > 4
+            ? HTM`<div class="fchips" data-fkey="dnd-sp"><button type="button" data-fchip="" class="on">Все</button><button type="button" data-fchip="act">Действие</button>\
+              <button type="button" data-fchip="bonus">Бонусное</button><button type="button" data-fchip="react">Реакция</button><button type="button" data-fchip="long">Дольше</button></div>`
+            : ''
+        }\
         <table class="g-sk">\
         <tr><th>Заклинание</th><th>Круг</th><th>Время</th><th>Дистанция</th><th>Длит.</th><th></th></tr>${SP.map(
           s =>
-            HTM`<tr><td><details><summary>${esc(s.name)}${s.conc ? ' <small class="muted">К</small>' : ''}${s.ritual ? ' <small class="muted">Р</small>' : ''}</summary>\
+            HTM`<tr data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}"><td><details><summary>${esc(s.name)}${s.conc ? ' <small class="muted">К</small>' : ''}${s.ritual ? ' <small class="muted">Р</small>' : ''}</summary>\
               <p class="small">${esc(s.desc)}</p>${s.higher ? `<p class="small muted">${esc(s.higher)}</p>` : ''}</details>\
               </td>\
               <td>${s.level || 'заг.'}</td><td class="muted">${esc(s.time)}</td><td class="muted">${esc(s.range)}</td><td class="muted">${esc(s.dur)}</td>\
@@ -542,6 +547,10 @@ const DSheet = (() => {
         return save(true);
       }
       if (ds.dhpn) {
+        // число без знака ждет кнопки «Урон» или «Лечение» (они ставят знак и пометку go); отрицательное — урон сразу
+        const go = t.dataset.go;
+        delete t.dataset.go;
+        if (!go && !(Number(t.value) < 0)) return;
         const n = Number(t.value) || 0,
           hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
           k = K();

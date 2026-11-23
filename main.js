@@ -388,6 +388,13 @@ app.whenReady().then(() => {
           campId: j.campId || '',
           portrait: j.portrait ? true : false,
           concept: (j.data && j.data.aspects && j.data.aspects[0] && j.data.aspects[0].name) || '',
+          peek: (d => ({
+            lvl: Array.isArray(d.hist) ? d.hist.length : Number(d.level) || 0,
+            cls: Array.isArray(d.hist) ? [...new Set(d.hist.map(h => h && h.cls).filter(Boolean))] : d.cls ? [d.cls] : [],
+            race: d.species || d.anc || d.race || (d.origin && d.origin.race) || '',
+            pts: Number(d.total) || 0,
+          }))(j.data || {}),
+          wiz: !!j.wiz,
         };
       })
       .filter(Boolean)

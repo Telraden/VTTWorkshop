@@ -36,6 +36,7 @@ require('fs').mkdirSync(O, { recursive: true });
       const pick = re => L.find(x => re.test(x.name));
       for (const it of [pick(/backpack/i), pick(/sword|Sword/), pick(/rope|Rope/), pick(/armor|Armor|Mail/)].filter(Boolean))
         E.take(S, state.char, { raw: it, type: 'item' });
+      delete state.char.wiz; // персонаж считается созданным: проверяется инвентарь на листе
       await api.charSave(state.char);
     });
     await step('sheet', () => p.click('[data-tab="sheet"]'));
@@ -97,6 +98,7 @@ require('fs').mkdirSync(O, { recursive: true });
       GURPS4.take(S, state.char, { raw: T.find(x => x.name === n), type: 'trait' });
     const bt = state.char.data.traits.find(t => t.name === 'Bad Temper');
     if (bt) bt.cr = 12;
+    delete state.char.wiz; // персонаж считается созданным: проверяется инвентарь на листе
     await api.charSave(state.char);
   });
   await step('sheet', () => p.click('[data-tab="sheet"]'));

@@ -444,6 +444,43 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
     document.addEventListener('mousedown', hide);
     document.addEventListener('contextmenu', hide);
   }
+  // Чипы-фильтры над списком (как «Все · Действие · Бонусное · Реакция»): прячут строки [data-fk] своего раздела.
+  // Выбор помнится по ключу data-fkey и снова применяется после перерисовки листа.
+  {
+    const FCH = {};
+    const apply = bar => {
+      const v = FCH[bar.dataset.fkey] || '',
+        sec = bar.closest('section') || bar.parentElement;
+      bar.querySelectorAll('[data-fchip]').forEach(b => b.classList.toggle('on', b.dataset.fchip === v));
+      sec.querySelectorAll('[data-fk]').forEach(r => (r.hidden = !!v && r.dataset.fk !== v));
+    };
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-fchip]');
+      if (!b) return;
+      const bar = b.closest('.fchips');
+      FCH[bar.dataset.fkey] = b.dataset.fchip;
+      apply(bar);
+    });
+    const view = $('#view');
+    if (view && typeof MutationObserver !== 'undefined')
+      new MutationObserver(() => view.querySelectorAll('.fchips').forEach(bar => FCH[bar.dataset.fkey] && apply(bar))).observe(view, {
+        childList: true,
+        subtree: true,
+      });
+  }
+  // хиты: «Урон» и «Лечение» берут число из поля рядом и передают его со знаком обработчику листа (D&D, PF2e)
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-hpbtn]');
+    if (!b) return;
+    const box = b.closest('section') || b.parentElement,
+      inp = box && box.querySelector('[data-dhpn], [data-phpn]'),
+      v = Math.abs(Number(inp && inp.value) || 0);
+    if (!inp) return;
+    if (!v) return toast('Сначала введи число', 'bad');
+    inp.value = b.dataset.hpbtn === 'dmg' ? -v : v;
+    inp.dataset.go = '1';
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   // вкладки листа: «⋯» прячет и возвращает вкладки; блок листа сворачивается щелчком по своему заголовку
   document.addEventListener('change', e => {
     const t = e.target;

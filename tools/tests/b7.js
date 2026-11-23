@@ -67,11 +67,13 @@ require('fs').mkdirSync(O, { recursive: true });
   }
   await step('comp', () => p.keyboard.press('Control+q'));
   await p.waitForTimeout(700);
-  console.log('f2:', await p.$eval('.cp-f2', x => x.innerHTML.length));
+  // число полей фильтра (уровень — в общей строке, остальное — под «Еще фильтры»)
+  console.log('f2:', await p.$$eval('.cp-f2 select, .cp-lmin, .cp-lmax', x => x.length));
   await step('lmin', () => p.fill('.cp-lmin', '5'));
   await p.locator('.cp-lmin').dispatchEvent('change');
   await step('lmax', () => p.fill('.cp-lmax', '5'));
   await p.locator('.cp-lmax').dispatchEvent('change');
+  await step('more', () => p.click('.cp-more > summary'));
   await step('tr', () => p.selectOption('.cp-tr', 'fire'));
   await p.waitForTimeout(300);
   console.log(

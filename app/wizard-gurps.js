@@ -10,7 +10,6 @@ const {
   DNAME,
   TLW,
   WEALTH,
-  about,
   applyOrigin,
   attrOf,
   calc,
@@ -56,7 +55,6 @@ const TFILT = [
   ['quirk', 'Причуды'],
 ];
 const wst = { q: '', f: '', src: '', cat: '' };
-const infoBtn = id => `<button type="button" class="x g-inf" data-ginfo="${id}" title="Описание">i</button>`;
 // прокрутка списков библиотеки в мастере: запоминается по событию прокрутки
 const WZ_SCR = { step: '', tops: [] };
 if (typeof document !== 'undefined')
@@ -148,7 +146,7 @@ async function wizard(root, S, c, save, rerender) {
             </select>`
           : ''
       }\
-      <span class="muted small">${l.length}</span></div><ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
+      <span class="muted small">${l.length} · правый щелчок по строке — описание</span></div><ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
         l.length > 120 ? '<p class="muted small">Показаны первые 120, уточни поиск.</p>' : ''
       }`;
   };
@@ -267,7 +265,7 @@ async function wizard(root, S, c, save, rerender) {
         t =>
           HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, t))}"><button type="button" data-tadd="${t.id}"><b>${iconOf(S, 't', t)}${nameHtml(S, 't', t)}</b><span>${traitCost(t)}${t.can_level || t.points_per_level ? '/ур.' : ''}\
             </span>\
-            <small>${esc(kindName(t))} · ${esc(t.reference || '')}${t.grp ? ' · ' + esc(t.grp) : ''}${needTxt(t)}</small></button>${infoBtn(t.id)}</li>`,
+            <small>${esc(kindName(t))} · ${esc(t.reference || '')}${t.grp ? ' · ' + esc(t.grp) : ''}${needTxt(t)}</small></button></li>`,
         'Поиск черты (англ. название, тег)'
       )}\
       </section>\
@@ -326,7 +324,7 @@ async function wizard(root, S, c, save, rerender) {
                 ? 'тех. от ' + esc(String((s.default || {}).name || '').replace(/@[^@]*@/g, 'навыка'))
                 : esc(String(s.difficulty || '').toUpperCase())
             }</span>\
-            <small>${esc(s.reference || '')}${s.grp ? ' · ' + esc(s.grp) : ''}${needTxt(s)}</small></button>${infoBtn(s.id)}</li>`,
+            <small>${esc(s.reference || '')}${s.grp ? ' · ' + esc(s.grp) : ''}${needTxt(s)}</small></button></li>`,
         'Поиск навыка или техники'
       )}\
       </section>\
@@ -373,7 +371,7 @@ async function wizard(root, S, c, save, rerender) {
         spLib,
         s =>
           HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-padd="${s.id}"><b>${iconOf(S, 'p', s)}${nameHtml(S, 'p', s)}</b><span>${esc(String(s.difficulty || '').toUpperCase())}</span>\
-            <small>${esc((s.college || []).join(', '))} · ${esc(s.reference || '')}${needTxt(s)}</small></button>${infoBtn(s.id)}</li>`,
+            <small>${esc((s.college || []).join(', '))} · ${esc(s.reference || '')}${needTxt(s)}</small></button></li>`,
         'Поиск заклинания или школы'
       )}\
       </section>\
@@ -413,7 +411,7 @@ async function wizard(root, S, c, save, rerender) {
           return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="Взять бесплатно"><b>${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
             <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
             " \
-            title="Купить: списать деньги">Купить</button>${infoBtn(e.id)}</li>`;
+            title="Купить: списать деньги" aria-label="Купить">+</button></li>`;
         },
         'Поиск предмета'
       )}\
@@ -622,21 +620,6 @@ async function wizard(root, S, c, save, rerender) {
       wst.cat = '';
       window.scrollTo(0, 0);
       return rerender();
-    }
-    if (ds.ginfo) {
-      // описание — попап рядом с кнопкой (то же, что по правому щелчку на строке)
-      const r = b.getBoundingClientRect();
-      if (G$.InfoPop && G$.InfoPop.showFor(b, r.left, r.bottom - 8)) return;
-      const x = ['traits', 'skills', 'spells', 'equipment'].map(k => (L[k] || []).find(y => y.id === ds.ginfo)).find(Boolean);
-      if (!x) return;
-      const a = about(S, x);
-      return void G$.Rules.modal(
-        `<h2>${['t', 's', 'p', 'e'].map(k => nameHtml(S, k, x)).find(v => v.includes('nm2')) || esc(nice(x.name))}</h2>${
-          a.length
-            ? a.map(p => `<p>${esc(p)}</p>`).join('')
-            : '<p class="muted">В данных библиотеки описания нет — смотри страницу книги.</p>'
-        }`
-      );
     }
     if (ds.avrace) {
       const o = (d.origin = d.origin || {});

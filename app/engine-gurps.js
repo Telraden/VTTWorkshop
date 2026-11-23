@@ -69,7 +69,12 @@ const GURPS4 = (() => {
   const LIBS = ['traits', 'skills', 'spells', 'equipment'];
   // СП и бонус защиты берутся из библиотеки по названию, если у предмета персонажа их нет (предмет взят в старой версии)
   let EQX = new Map();
-  const eqx = x => (x.dr || x.db ? x : EQX.get(x.name) || x);
+  // из библиотеки берутся только СП и бонус защиты: остальные поля (контейнер, вложенность, количество, заметки) — свои у предмета
+  const eqx = x => {
+    if (x.dr || x.db) return x;
+    const L = EQX.get(x.name);
+    return L ? { ...x, dr: L.dr, db: L.db } : x;
+  };
   async function lib(S) {
     if (S.lib) return S.lib;
     const L = {},

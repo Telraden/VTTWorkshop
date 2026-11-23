@@ -105,7 +105,7 @@
 | `gurps-combat.js` | `engine-gurps.js` | `conds.js` |
 | `gurps-units.js` | `engine-gurps.js` | — |
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
-| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js`, `ui-common.js` |
+| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js` |
 | `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `conds.js`, `rules.js` |
 | `conds.js` | `util.js` | `systems.js`, `rules.js` |
 | `engine-dnd.js` | `util.js`, `conds.js` | `shop.js`, `rules.js` |
@@ -176,6 +176,15 @@
 - Шрифты: по умолчанию Roboto (`UI_FONT_DEF` в `u-themes.js`, файлы в `app/assets/fonts`). `fontChoices()` — встроенные и обычные шрифты плюс установленные в системе (`api.fonts()` → `app:fonts` в `main.js`: на Windows — `InstalledFontCollection` через PowerShell, на Linux — `fc-list`). Свой шрифт блока шаблона — `it.p.font`; `tpl.js` ставит его блоку и переменным шрифтов внутри блока.
 - Персонаж в создании несет `c.wiz`: `charView` не открывает лист, пока `E.validate` дает нарушения, и переводит в мастер на шаг с первым нарушением; без нарушений признак снимается.
 - Дата кампании: `kv cal:<id кампании>` (и `cal:<название>` для персонажей, привязанных только по названию). У персонажа кампании общий календарь включен, пока `calShared !== false`. `Campaign.calendarOf(sys)` и `Campaign.dateText(K, t)` — календарь системы и дата текстом без привязки к персонажу.
+
+## Карты (`mapmaker.js`, 0.031k)
+
+- Хранение: kv `maps` частями (`Parts`): оглавление и по файлу на карту. Карта: `{ id, name, kind (world|region|battle|dungeon), w, h (px), cell, grid, bg, dstyle, layers[], active }`.
+- Слой: `{ id, name, role, visible, locked, opacity, items[], cells[], mat{}, elev{} }`. `role` (terrain, lines, icons, labels, dungeon) — инструмент сам переходит на слой своего назначения.
+- Клетки по полуклетке (`step = cell/2`): `cells` — подземелье, `mat` — материал пола, `elev` — уровень высоты. Контуры собирает `loops()` (обход границы, слияние отрезков на прямой); стены для стола — `wallSegs()` (без отрезков под дверями).
+- Предметы: `area` (pts, kind, smooth, elev), `line` (pts, kind, w), `sprite` (s, x, y, size, rot), `door` (x, y, v), `label` (text, kind, size, rot).
+- Отрисовка — одна функция `svgOf(map, opt)` для редактора, миниатюр и выгрузки. Порядок в слое: пол подземелья → материалы → высоты → сетка и стены → предметы. `opt.inkscape` — слои Inkscape.
+- «На стол»: PNG в масштабе клетки стола (70 px), стены и двери отрезками, новая сцена в kv `table`.
 
 ## Части больших модулей
 

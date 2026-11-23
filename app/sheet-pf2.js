@@ -137,7 +137,7 @@ const PSheet = (() => {
         <small>Очки здоровья</small><span class="stepper"><button type="button" data-php="1">−</button><b class="big${cur === 0 ? ' bad' : ''}">${cur}</b>\
         <small>/ ${k.hpMax}</small><button type="button" data-php="-1">+</button></span></div>
         <div><small>Урон / лечение</small>\
-        <input type="number" data-phpn="1" placeholder="−7 или 5" style="width:6rem"></div><div><small>Временные</small>\
+        <input type="number" min="0" data-phpn="1" placeholder="число" style="width:5rem"><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span></div><div><small>Временные</small>\
         <input type="number" min="0" data-ptmp="1" value="${hp.temp || 0}" style="width:5rem"></div>
         <div><small>Восприятие ${rk(k.per.rank)}</small>${R('per', k.per.v)}</div>\
         <div><small>Инициатива</small>${R('init', k.per.v)}</div><div><small>КС класса ${rk(k.R.classdc)}</small><button type="button" class="roll" data-pr="cdc" \
@@ -676,6 +676,10 @@ const PSheet = (() => {
         return save(true);
       }
       if (ds.phpn) {
+        // число без знака ждет кнопки «Урон» или «Лечение» (они ставят знак и пометку go); отрицательное — урон сразу
+        const go = t.dataset.go;
+        delete t.dataset.go;
+        if (!go && !(Number(t.value) < 0)) return;
         const n = Number(t.value) || 0,
           hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
           k = last || K();

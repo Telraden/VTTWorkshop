@@ -109,7 +109,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.031j', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.031k', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -699,6 +699,35 @@ async function charView(v) {
         charView(v);
       }
     );
+    // Нарушения правил создания на самих шагах (одинаково для всех систем): число невыполненного у каждого шага
+    // и список нарушений текущего шага над его содержимым. Мастер перерисовывается и сам, поэтому отметки
+    // обновляются после каждой замены содержимого корня.
+    const wzMarks = () => {
+      let fails = [];
+      try {
+        fails = E.validate(S, c.data, c).filter(x => !x.ok);
+      } catch (e) {
+        fails = [];
+      }
+      $$('.wz-s[data-step]', root).forEach(b => {
+        const old = b.querySelector('.wz-cnt');
+        if (old) old.remove();
+        const n = fails.filter(x => x.step === b.dataset.step).length;
+        if (n) b.insertAdjacentHTML('beforeend', `<b class="wz-cnt" title="Не выполнено: ${n}">${n}</b>`);
+      });
+      const body = $('.wz-body', root),
+        on = $('.wz-s.on', root),
+        mine = fails.filter(x => x.step === ((on && on.dataset.step) || root.dataset.step || 'name'));
+      if (!body) return;
+      const was = body.querySelector('.wz-fails');
+      if (was) was.remove();
+      if (mine.length && !body.querySelector('.wz-bad'))
+        body.insertAdjacentHTML('afterbegin', `<ul class="wz-fails">${mine.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`);
+    };
+    wzMarks();
+    if (root._wzObs) root._wzObs.disconnect();
+    root._wzObs = new MutationObserver(wzMarks);
+    root._wzObs.observe(root, { childList: true });
     // на первом шаге создания — быстрый выбор цветовой схемы листа (полная настройка остается во вкладке «Экспорт»)
     $$('.wz-theme', root.parentNode).forEach(x => x.remove());
     if ((state.step || 'name') === 'name')

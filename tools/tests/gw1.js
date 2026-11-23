@@ -33,9 +33,10 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('w', () => p.selectOption('[data-gwealth]', 'wealthy'));
   await p.waitForTimeout(400);
   console.log('wealthy', await p.evaluate(() => [state.char.data.money, GURPS4.calc(state.char.data).pts.adv].join()));
-  await step('info', () => p.click('.g-inf >> nth=1'));
+  // описание — правым щелчком по строке библиотеки (кнопки «i» больше нет)
+  await step('info', () => p.click('.g-lib .g-buyrow >> nth=1', { button: 'right' }));
   await p.waitForTimeout(300);
-  // описание открывается попапом рядом с кнопкой «i»
+  // описание — попап рядом с курсором
   console.log('info:', (await p.textContent('.ipop')).replace(/\s+/g, ' ').slice(0, 160));
   await step('esc', () => p.keyboard.press('Escape'));
   await p.screenshot({ path: O + 'traits.png' });
