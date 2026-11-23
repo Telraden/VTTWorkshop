@@ -27,8 +27,17 @@ const { chromium } = require('playwright');
     await p.click(`[data-sysgo="${sys}"]`);
     await p.waitForTimeout(2200);
     ok(`${sys}: создание открылось`, await p.$('[data-step]'));
+    // новый персонаж с нарушениями правил (пустой мастер) на лист не выходит: остается мастер и сообщение
+    await p.click('[data-tab="sheet"]');
+    await p.waitForTimeout(500);
+    ok(
+      `${sys}: лист закрыт, пока персонаж нарушает правила`,
+      (await p.$('[data-step]')) && /Лист откроется/.test((await p.textContent('#toast').catch(() => '')) || '')
+    );
+    // дальше проверяется сам лист: персонаж считается уже созданным
     await p.evaluate(async s => {
       state.char.name = 'Проверка ' + s;
+      delete state.char.wiz;
       await api.charSave(state.char);
     }, sys);
     await p.click('[data-tab="sheet"]');
@@ -164,6 +173,13 @@ const { chromium } = require('playwright');
   await p.click('#goHome');
   await p.click('.copen >> nth=0');
   await p.waitForTimeout(900);
+  // первый в списке может быть еще в создании (тогда открывается мастер): здесь проверяется экспорт листа
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
+  await p.click('[data-tab="sheet"]');
+  await p.waitForTimeout(600);
   const sheetTabs = await p.$$eval('.stab[data-ptab]', x => x.map(y => y.textContent));
   await p.click('[data-tab="export"]');
   await p.waitForTimeout(400);

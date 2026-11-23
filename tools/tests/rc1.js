@@ -53,6 +53,11 @@ require('fs').mkdirSync(O, { recursive: true });
       await p.evaluate(() => {
         window.ROLL_CONFIRM = true;
       });
+      // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+      await p.evaluate(async () => {
+        delete state.char.wiz;
+        await api.charSave(state.char);
+      });
       await step('sheet', () => p.click('[data-tab="sheet"]'));
       await p.waitForTimeout(400);
       await step('roll', () => p.click('#view [data-wroll] >> nth=0'));

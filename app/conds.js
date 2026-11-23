@@ -628,7 +628,9 @@ const Conds = (() => {
       ctx.fillText(c.n && d.max ? (d.sym === '●' ? String(c.n) : d.sym + c.n) : d.sym, x, y + 0.5);
     });
   }
-  return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn };
+  // ключ списка состояний по id системы: сеттинг (например, АвПП поверх GURPS) берет состояния своего движка
+  const eng = sysId => (BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId || '');
+  return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn, eng };
 })();
 
 export { Conds };

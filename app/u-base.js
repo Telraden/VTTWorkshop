@@ -196,7 +196,13 @@ const Parts = {
     Parts.seen[key] = new Map(o[list].map(x => [x.id, JSON.stringify(x)]));
     return o;
   },
-  async save(key, list, obj) {
+  // сохранения одного ключа идут строго по очереди; часть считается записанной только после успешной записи
+  chain: {},
+  save(key, list, obj) {
+    const run = () => Parts.saveNow(key, list, obj);
+    return (Parts.chain[key] = (Parts.chain[key] || Promise.resolve()).then(run, run));
+  },
+  async saveNow(key, list, obj) {
     const seen = (Parts.seen[key] = Parts.seen[key] || new Map()),
       items = obj[list] || [],
       ids = new Set(items.map(x => x.id)),
@@ -205,20 +211,36 @@ const Parts = {
       const j = JSON.stringify(x);
       if (seen.get(x.id) !== j) {
         seen.set(x.id, j);
-        jobs.push(api.kvSet(key + '-' + x.id, x));
+        // сбой записи: часть снова считается измененной и запишется при следующем сохранении
+        jobs.push(
+          api.kvSet(key + '-' + x.id, x).catch(e => {
+            if (seen.get(x.id) === j) seen.delete(x.id);
+            throw e;
+          })
+        );
       }
     }
     for (const id of [...seen.keys()])
       if (id !== '#index' && !ids.has(id)) {
         seen.delete(id);
-        jobs.push(api.kvSet(key + '-' + id, null));
+        jobs.push(
+          api.kvSet(key + '-' + id, null).catch(e => {
+            seen.set(id, '#retry');
+            throw e;
+          })
+        );
       }
     const ix = { ...obj, parts: items.map(x => x.id) };
     delete ix[list];
     const ij = JSON.stringify(ix);
     if (seen.get('#index') !== ij) {
       seen.set('#index', ij);
-      jobs.push(api.kvSet(key, ix));
+      jobs.push(
+        api.kvSet(key, ix).catch(e => {
+          if (seen.get('#index') === ij) seen.delete('#index');
+          throw e;
+        })
+      );
     }
     await Promise.all(jobs);
     return jobs.length;

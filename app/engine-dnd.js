@@ -400,12 +400,12 @@ const DND = (() => {
     for (const [id, l] of Object.entries(lv)) {
       const cc = cls(L, id);
       if (!cc) continue;
-      if (l >= 3 && cc.subs.length && !(d.subs || {})[id]) add(false, 'level', `${ru(id)}: не выбран подкласс`);
+      if (l >= 3 && cc.subs.length && !(d.subs || {})[id]) add(false, 'class', `${ru(id)}: не выбран подкласс`);
     }
     (d.hist || []).forEach((h, i) => {
       const cc = cls(L, h.cls),
         l = (d.hist || []).slice(0, i + 1).filter(x => x.cls === h.cls).length;
-      if (cc && isAsi(cc, l) && !h.asi && !h.feat) add(false, 'level', `${ru(h.cls)} ${l}: не выбрано увеличение характеристик или черта`);
+      if (cc && isAsi(cc, l) && !h.asi && !h.feat) add(false, 'class', `${ru(h.cls)} ${l}: не выбрано увеличение характеристик или черта`);
     });
     return out;
   }

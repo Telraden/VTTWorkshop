@@ -152,6 +152,9 @@ const GURPS4 = (() => {
         L.skills = [...sk, ...L.skills];
       }
     }
+    // СП и бонус защиты из библиотеки по названию предмета (для предметов персонажа без этих полей)
+    EQX = new Map();
+    (L.equipment || []).forEach(e => e && e.name && (e.dr || e.db) && !EQX.has(e.name) && EQX.set(e.name, e));
     S.lib = L;
     return L;
   }

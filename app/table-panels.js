@@ -231,7 +231,7 @@ function makePanels(T) {
       }\
       </div>
       \
-      <h4>Состояния</h4>${Conds.chips(ch ? ch.system : TS.sc.csys || '', ch ? ch.data : t, { rounds: true })}
+      <h4>Состояния</h4>${Conds.chips(Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, { rounds: true })}
       ${
         ch
           ? ''
@@ -682,7 +682,7 @@ function makePanels(T) {
     TS.sc.tokens.forEach(t => {
       const ch = t.charId && chars[t.charId],
         h = ch ? ch.data : t,
-        r = Conds.tick(h, ch ? ch.system : TS.sc.csys || '');
+        r = Conds.tick(h, Conds.eng(ch ? ch.system : TS.sc.csys));
       // маневр действует до своего следующего хода — в новом раунде выбирается заново
       delete t.man;
       // перезарядка: каждый раунд уходит на «Подготовку», пока не кончится время

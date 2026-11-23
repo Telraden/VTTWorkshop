@@ -35,7 +35,8 @@ require('fs').mkdirSync(O, { recursive: true });
   console.log('wealthy', await p.evaluate(() => [state.char.data.money, GURPS4.calc(state.char.data).pts.adv].join()));
   await step('info', () => p.click('.g-inf >> nth=1'));
   await p.waitForTimeout(300);
-  console.log('info:', (await p.textContent('#mdl')).slice(0, 160));
+  // описание открывается попапом рядом с кнопкой «i»
+  console.log('info:', (await p.textContent('.ipop')).replace(/\s+/g, ' ').slice(0, 160));
   await step('esc', () => p.keyboard.press('Escape'));
   await p.screenshot({ path: O + 'traits.png' });
   await step('equip', () => p.click('[data-step="equip"] >> nth=0'));
@@ -54,6 +55,11 @@ require('fs').mkdirSync(O, { recursive: true });
   await p.waitForTimeout(300);
   console.log('after buy + TL8:', await p.evaluate(() => JSON.stringify([state.char.data.money, state.char.data.moneyStart])));
   await p.setViewportSize({ width: 1440, height: 900 });
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   await step('eq', () => p.click('.stabs >> text=Снаряжение'));
   await step('add', () => p.click('[data-gadd="item"]'));

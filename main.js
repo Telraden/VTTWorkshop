@@ -31,11 +31,26 @@ function ensureDirs() {
 }
 
 // Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
+// Временный файл сбрасывается на диск (fsync) до переименования. На Windows переименование иногда отказывает
+// (EPERM/EBUSY: антивирус или индексатор держат файл) — несколько повторов с паузой; прямая запись — последний выход.
 const wfile = (p, data, enc) => {
   const tmp = p + '.tmp-' + process.pid;
   try {
-    fs.writeFileSync(tmp, data, enc);
-    fs.renameSync(tmp, p);
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeFileSync(fd, data, enc);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    for (let i = 0; ; i++)
+      try {
+        fs.renameSync(tmp, p);
+        break;
+      } catch (e) {
+        if (i >= 4 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40 * (i + 1));
+      }
   } catch (e) {
     try {
       fs.unlinkSync(tmp);
@@ -51,6 +66,21 @@ const openExt = url => {
     if (['http:', 'https:', 'mailto:'].includes(u.protocol)) shell.openExternal(url);
   } catch (e) {
     /* сбой не мешает работе: остается значение по умолчанию */
+  }
+};
+// адрес своей страницы: только file: и только app/index.html этой программы (с ?параметрами и #якорем).
+// Проверка по концу адреса пропускала бы чужое https://…/app/index.html — со всеми правами window.api.
+const isAppUrl = url => {
+  try {
+    const u = new URL(url);
+    const own = new URL(require('url').pathToFileURL(path.join(ROOT, 'app', 'index.html')).href);
+    return (
+      u.protocol === 'file:' &&
+      u.host === own.host &&
+      decodeURIComponent(u.pathname).toLowerCase() === decodeURIComponent(own.pathname).toLowerCase()
+    );
+  } catch (e) {
+    return false;
   }
 };
 const readJSON = (p, d = null) => {
@@ -122,36 +152,50 @@ function imagesStartup() {
     console.error('images', e);
   }
 }
-const safeId = id => String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+// имя файла или папки из id: латиница, цифры, _ и -. Если от id ничего не осталось (кириллица и т. п.) — хеш,
+// иначе пустое имя указывало бы на саму папку (sys:remove удалил бы все свои системы). Пустой id — имя «_empty».
+const safeId = id => {
+  const raw = String(id ?? '');
+  if (!raw) return '_empty';
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '') || 'id-' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 12);
+};
+// файл хранилища ключ-значение. Ключ только из безопасных знаков — как раньше; иначе (двоеточие, кириллица) — base64url,
+// чтобы разные ключи не попадали в один файл («cal:Кампания А» и «cal:Кампания Б» раньше оба давали store-cal.json).
+// Старый файл читается, пока новый не записан.
+const kvName = k => (/^[A-Za-z0-9_-]+$/.test(String(k)) ? String(k) : 'x-' + Buffer.from(String(k), 'utf8').toString('base64url'));
+const kvPath = k => path.join(DATA, 'store-' + kvName(k) + '.json');
+const kvRead = (k, d) => {
+  const p = kvPath(k);
+  if (fs.existsSync(p)) return readJSON(p, d);
+  const old = path.join(DATA, 'store-' + String(k).replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
+  return old !== p && fs.existsSync(old) ? readJSON(old, d) : d;
+};
 // Семейства шрифтов, установленных в системе (для выбора шрифта интерфейса, листа и блоков шаблона).
 // Windows: семейства из .NET InstalledFontCollection (те же имена, что видит браузер); Linux: fc-list. Считается один раз.
+// Асинхронно: главный процесс не ждет PowerShell (иначе на время запроса стоят все окна). Один запрос на запуск.
 let FONTS = null;
 function fontFamilies() {
   if (FONTS) return FONTS;
-  const { execFileSync } = require('child_process');
-  const run = (cmd, args) => {
-    try {
-      return execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 15000 });
-    } catch (e) {
-      return '';
-    }
-  };
-  const txt =
-    process.platform === 'win32'
+  const { execFile } = require('child_process');
+  const run = (cmd, args) =>
+    new Promise(res => execFile(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 15000 }, (e, out) => res(e ? '' : out || '')));
+  return (FONTS = (async () => {
+    const txt = await (process.platform === 'win32'
       ? run('powershell.exe', [
           '-NoProfile',
           '-NonInteractive',
           '-Command',
           '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }',
         ])
-      : run('fc-list', [':', 'family']);
-  const out = new Set(
-    txt
-      .split(/\r?\n/)
-      .map(l => l.split(',')[0].trim())
-      .filter(Boolean)
-  );
-  return (FONTS = [...out].sort((a, b) => a.localeCompare(b)));
+      : run('fc-list', [':', 'family']));
+    const out = new Set(
+      txt
+        .split(/\r?\n/)
+        .map(l => l.split(',')[0].trim())
+        .filter(Boolean)
+    );
+    return [...out].sort((a, b) => a.localeCompare(b));
+  })());
 }
 
 function listSystems() {
@@ -239,7 +283,7 @@ function openPlayerWindow() {
     return { action: 'deny' };
   });
   playerWin.webContents.on('will-navigate', (e, url) => {
-    if (!/\/app\/index\.html(\?|#|$)/.test(url)) {
+    if (!isAppUrl(url)) {
       e.preventDefault();
       openExt(url);
     }
@@ -268,7 +312,7 @@ function createWindow() {
   });
   // окно не уходит со страницы приложения: перетащенный файл или ссылка в тексте открываются снаружи
   win.webContents.on('will-navigate', (e, url) => {
-    if (!/\/app\/index\.html(\?|#|$)/.test(url)) {
+    if (!isAppUrl(url)) {
       e.preventDefault();
       openExt(url);
     }
@@ -474,7 +518,9 @@ app.whenReady().then(() => {
     if (!j || j.kind !== 'backup') throw new Error('Это не резервная копия VTT Workshop');
     let chars = 0,
       tpls = 0;
+    // записи без id в копии пропускаются: иначе получился бы файл без имени
     for (const c of j.chars || []) {
+      if (!c || !c.id) continue;
       const p = path.join(CHARS, safeId(c.id) + '.json');
       if (fs.existsSync(p)) {
         const cur = readJSON(p);
@@ -484,6 +530,7 @@ app.whenReady().then(() => {
       chars++;
     }
     for (const t of j.templates || []) {
+      if (!t || !t.id) continue;
       writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
       tpls++;
     }
@@ -564,9 +611,9 @@ app.whenReady().then(() => {
     if (r.canceled || !r.filePaths[0]) return null;
     return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\ufeff/, '') };
   });
-  ipcMain.handle('kv:get', (_, k, d) => readJSON(path.join(DATA, 'store-' + safeId(k) + '.json'), d ?? null));
+  ipcMain.handle('kv:get', (_, k, d) => kvRead(k, d ?? null));
   ipcMain.handle('kv:set', (_, k, v) => {
-    const p = path.join(DATA, 'store-' + safeId(k) + '.json');
+    const p = kvPath(k);
     if (v === null || v === undefined) {
       try {
         fs.unlinkSync(p);

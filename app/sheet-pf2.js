@@ -30,7 +30,14 @@ const PSheet = (() => {
       ? ''
       : HTM`<button type="button" class="roll${last && hasCond(key) ? ' cnd-dis' : ''}" data-pr="${esc(key)}" title="d20 ${sg(v)} — открыть модификаторы">${label}\
         </button>`;
-  const hasCond = () => (D.conds || []).length > 0;
+  // отметка на кнопке броска — только если состояние (или свой бафф) дает этому броску штраф, а не при любом состоянии
+  const hasCond = key => {
+    try {
+      return ((statOf(key) || {}).mods || []).some(m => m.cond && Number(m.v) < 0);
+    } catch (e) {
+      return false;
+    }
+  };
   const rk = r => `<span class="pr-rk r${r}" title="${P.RANK[r]}">${P.RK1[r]}</span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
     S = sys;

@@ -295,7 +295,7 @@ function makeDraw(T) {
     TS.ctx.beginPath();
     TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
     TS.ctx.stroke();
-    Conds.drawOn(TS.ctx, ch ? ch.system : TS.sc.csys || '', ch ? ch.data : t, cx, t.y, s);
+    Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s);
     // маневр GURPS — подпись под токеном
     if (((t.man && MAN[t.man]) || t.reload) && !(TS.player && TS.sc.manVis === 'gm')) {
       // в окне игроков маневр можно показывать без подробностей (настройка сцены, как в GURPS Game Aid):

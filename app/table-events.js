@@ -229,7 +229,7 @@ function makeEvents(T) {
     }
     if (TS.sel && (b.dataset.cnd || b.dataset.cndadd !== undefined)) {
       const ch = TS.sel.charId && chars[TS.sel.charId];
-      Conds.click(b, ch ? ch.system : TS.sc.csys || '', ch ? ch.data : TS.sel, async () => {
+      Conds.click(b, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : TS.sel, async () => {
         if (ch) {
           const f = await api.charLoad(ch.id);
           if (f) {

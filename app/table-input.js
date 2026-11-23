@@ -60,7 +60,7 @@ function makeInput(T) {
       TS.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: TS.view.x, vy: TS.view.y };
       return;
     }
-    if (TS.tool === 'TS.measure') {
+    if (TS.tool === 'measure') {
       const [a, b] = mSnapPt(x, y, e);
       TS.measure = [a, b, a, b];
       TS.drag = { measure: true };
@@ -475,13 +475,13 @@ function makeInput(T) {
     }
     const k = {
       v: 'select',
-      r: 'TS.measure',
+      r: 'measure',
       w: 'walls',
       l: 'light',
       p: 'ping',
       d: 'draw',
       м: 'select',
-      к: 'TS.measure',
+      к: 'measure',
       ц: 'walls',
       д: 'light',
       з: 'ping',

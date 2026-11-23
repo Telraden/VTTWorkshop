@@ -91,21 +91,16 @@ const Rules = (() => {
     (S.consequences || []).forEach(q => b('consequence', q.name, `Емкость ${q.value}.`));
     // знаки рождения: id записи — id знака, чтобы попап описания находил его по кнопке выбора (data-sign)
     (S.signs || []).forEach(g =>
-      b(
-        'rule',
-        g.name,
-        [g.text, g.invoke && 'Призыв. ' + g.invoke, g.compel && 'Навязывание. ' + g.compel].filter(Boolean).join('\n'),
-        {
-          id: g.id,
-          ref: 'book/sign:' + g.id,
-          sub: 'Знак рождения',
-          props: [
-            ['Вид', g.kind || ''],
-            ['Сезон', g.season || ''],
-            ['Подданные', g.charges || ''],
-          ],
-        }
-      )
+      b('rule', g.name, [g.text, g.invoke && 'Призыв. ' + g.invoke, g.compel && 'Навязывание. ' + g.compel].filter(Boolean).join('\n'), {
+        id: g.id,
+        ref: 'book/sign:' + g.id,
+        sub: 'Знак рождения',
+        props: [
+          ['Вид', g.kind || ''],
+          ['Сезон', g.season || ''],
+          ['Подданные', g.charges || ''],
+        ],
+      })
     );
     return L;
   }

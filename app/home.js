@@ -11,6 +11,16 @@ async function home(v) {
   const { DEFAULT_TEXTS, ENGINES, blankToken, crumbs, ensureTpl, go, homeState, newChar, openBuilder, render, state, topAct } = G$;
   setTheme(null);
   crumbs(['Персонажи']);
+  // сообщение, отложенное до перезагрузки (восстановление из копии)
+  try {
+    const m = sessionStorage.getItem('vtt:afterReload');
+    if (m) {
+      sessionStorage.removeItem('vtt:afterReload');
+      setTimeout(() => toast(m), 300);
+    }
+  } catch (e) {
+    /* хранилище сессии недоступно: сообщение не покажется, данные уже восстановлены */
+  }
   topAct(
     HTM`<button type="button" class="btn ghost" data-go="systems">${icon('package')}Системы и пакеты</button><button type="button" class="btn ghost" data-go="about">${icon('settings')}\
       Настройки</button>`
@@ -418,8 +428,13 @@ async function home(v) {
     if (b.id === 'bkLoad') {
       const r = await api.backupRestore();
       if (r) {
-        toast(`Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}`);
-        render();
+        // лор, стол и их части в памяти устарели: без перезагрузки следующее сохранение затерло бы восстановленное
+        try {
+          sessionStorage.setItem('vtt:afterReload', `Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}`);
+        } catch (e) {
+          toast(`Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}`);
+        }
+        location.reload();
       }
     }
   };

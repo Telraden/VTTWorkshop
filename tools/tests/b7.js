@@ -33,6 +33,11 @@ require('fs').mkdirSync(O, { recursive: true });
     PF2.take(S, state.char, { raw: it, type: 'item' });
     await api.charSave(state.char);
   });
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   await p.waitForTimeout(800);
   const per0 = await p.evaluate(() => PF2.calc(state.sys, state.char.data).per.v);
