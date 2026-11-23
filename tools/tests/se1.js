@@ -21,6 +21,11 @@ const { chromium } = require('playwright');
   await step('new', () => p.click('[data-pick="new"]'));
   await step('g', () => p.click('[data-sysgo="fom2"]'));
   await p.waitForTimeout(1500);
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   const tabs = await p.$$eval('.stabs button', b => b.map(x => x.textContent.trim()));
   for (const t of tabs) {

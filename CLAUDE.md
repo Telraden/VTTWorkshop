@@ -22,9 +22,9 @@
 ## Версии
 
 - Вид версии: `0.031a`, `0.031b`… Каждая пересборка с правками — следующая буква. Крупный набор изменений — следующий номер (`0.032a`).
-- Менять в трех местах: `APP.version` в `app/app.js`; `version` в `package.json` (вид `0.0.31`); параметры `makensis` (`-DVERSION=0.0.31 -DDISPLAYVER=0.031x`).
-- Имя установщика: `VTT-Workshop-Setup-0.031x.exe`.
-- Последний выпуск: 0.031k.
+- Менять в трех местах: `APP.version` в `app/app.js`; `version` в `package.json` (вид `0.0.32`); параметры `makensis` (`-DVERSION=0.0.32 -DDISPLAYVER=0.032x`).
+- Имя установщика: `VTT-Workshop-Setup-0.032x.exe`.
+- Последний выпуск: 0.032a.
 
 ## Устройство
 
@@ -72,7 +72,7 @@ npm run installer
 ```
 node tools/ascii-names.js
 npm run pack:win
-makensis -V2 -DVERSION=0.0.31 -DDISPLAYVER=0.031x -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup-0.031x.exe installer/vtt.nsi
+makensis -V2 -DVERSION=0.0.32 -DDISPLAYVER=0.032x -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup-0.032x.exe installer/vtt.nsi
 ```
 
 ## Перед выпуском

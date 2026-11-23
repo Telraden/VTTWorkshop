@@ -22,6 +22,11 @@ const { chromium } = require('playwright');
   await step('new', () => p.click('[data-pick="new"]'));
   await step('g', () => p.click('[data-sysgo="gurps4"]'));
   await p.waitForTimeout(2200);
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   // эффект «−2 к защите» и «+1 к любому»
   await step('bsk', () => p.click('#bskBtn'));
