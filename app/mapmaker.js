@@ -510,7 +510,8 @@ const Maps = (() => {
     const want = ROLE[t];
     if (!M || !want) return;
     const cur = M.layers.find(l => l.id === M.active);
-    if (cur && want.includes(cur.role)) return;
+    // текущий слой подходит или он свой (без назначения): остаемся на нем
+    if (cur && (!cur.role || want.includes(cur.role))) return;
     for (const r of want) {
       const L = M.layers.find(l => l.role === r && l.visible !== false && !l.locked);
       if (L) {
@@ -720,10 +721,10 @@ const Maps = (() => {
     return out;
   }
   // стены подземелья отрезками (для стола): границы клеток, кроме мест под дверями
-  function wallSegs(L) {
+  function wallSegs(L, allDoors) {
     const s = step(),
       S = new Set(L.cells || []),
-      doors = L.items.filter(x => x.t === 'door'),
+      doors = allDoors || L.items.filter(x => x.t === 'door'),
       under = (x1, y1, x2, y2) =>
         doors.some(d => {
           const mx = (x1 + x2) / 2,
@@ -857,7 +858,10 @@ const Maps = (() => {
     <pattern id="mm-p-waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 8 Q7 3 14 8 T28 8" fill="none" stroke="#9fd6e8" stroke-opacity=".45" stroke-width="1.3"/></pattern>
     <pattern id="mm-p-cracks" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M4 10 L18 20 L16 34 M18 20 L36 16 L46 26 M26 44 L36 34" fill="none" stroke="#9ab8c6" stroke-width="1.1"/></pattern>
     <pattern id="mm-p-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9" stroke="${st.hatch}" stroke-width="2"/></pattern>`;
-  const spriteDefs = () =>
+  // описания значков не меняются: собираются один раз
+  let SPR_DEFS = '';
+  const spriteDefs = () => SPR_DEFS || (SPR_DEFS = spriteDefsNow());
+  const spriteDefsNow = () =>
     Object.entries(SPR)
       .map(([id, [, , body]]) => `<symbol id="mm-s-${id}" viewBox="0 0 100 100">${body}</symbol>`)
       .join('');
@@ -1043,6 +1047,11 @@ const Maps = (() => {
       if (ds.mmcopy) {
         const m = JSON.parse(JSON.stringify(store.maps.find(x => x.id === ds.mmcopy)));
         m.id = uid();
+        m.layers.forEach(L => {
+          const nid = uid();
+          if (m.active === L.id) m.active = nid;
+          L.id = nid;
+        });
         m.name += ' (копия)';
         store.maps.push(m);
         persist();
@@ -1060,6 +1069,7 @@ const Maps = (() => {
 
   // ---------- экран: редактор ----------
   function edit(id) {
+    attachKeys();
     M = store.maps.find(m => m.id === id);
     if (!M) return list();
     hist = [];
@@ -1087,9 +1097,18 @@ const Maps = (() => {
     tools();
   }
   const svgEl = () => $('.mm-svg', root);
+  // перерисовка склеивается в одну за кадр: при ведении кистью или переносе мышь шлет десятки событий
+  let paintQ = 0;
   function paint() {
+    if (paintQ) return;
+    paintQ = requestAnimationFrame(() => {
+      paintQ = 0;
+      paintNow();
+    });
+  }
+  function paintNow() {
     const s = svgEl();
-    if (!s) return;
+    if (!s || !M) return;
     const html = svgOf(M, { edit: true });
     // содержимое без внешнего <svg>: размер и сдвиг задаются viewBox на месте
     s.innerHTML = html.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '<g class="mm-tmp"></g><g class="mm-selbox"></g>';
@@ -1214,7 +1233,7 @@ const Maps = (() => {
         .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
         .join(
           ''
-        )}</select></label>${f('w', 'Ширина', it.w || (LINES[it.kind] || LINES.road).w, 'number', ' min="1" max="80" step="0.5"')}${f('color', 'Цвет', it.color || (LINES[it.kind] || LINES.road).color, 'color')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
+        )}</select></label>${f('w', 'Ширина', it.w || Math.round((((LINES[it.kind] || LINES.road).w * M.cell) / 50) * 2) / 2, 'number', ' min="1" max="80" step="0.5"')}${f('color', 'Цвет', it.color || (LINES[it.kind] || LINES.road).color, 'color')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
     if (it.t === 'sprite')
       return `${f('size', 'Размер', it.size || 48, 'number', ' min="8" max="600" step="2"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"')}${f('color', 'Цвет линий', it.color || '#1d2c33', 'color')}${f('fill', 'Цвет заливки', it.fill || '#a9c0c9', 'color')}`;
     if (it.t === 'label')
@@ -1279,6 +1298,11 @@ const Maps = (() => {
       toast(`Слой «${L.name}» закрыт от правки`, 'bad');
       return false;
     }
+    // в скрытый слой не рисуем: нарисованное не было бы видно
+    if (L && L.visible === false) {
+      toast(`Слой «${L.name}» скрыт: покажи его или выбери другой`, 'bad');
+      return false;
+    }
     return !!L;
   }
   function addItem(it) {
@@ -1331,10 +1355,7 @@ const Maps = (() => {
           if (L && L.locked) {
             sel = null;
             toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-          } else {
-            snapshot();
-            drag = { move: true, from: p, moved: false };
-          }
+          } else drag = { move: true, from: p, moved: false };
         }
         side();
         return selBox();
@@ -1421,6 +1442,7 @@ const Maps = (() => {
         const dx = p[0] - drag.from[0],
           dy = p[1] - drag.from[1];
         if (!dx && !dy) return;
+        if (!drag.moved) snapshot();
         drag.from = p;
         drag.moved = true;
         moveItem(findItem(sel), dx, dy);
@@ -1469,8 +1491,7 @@ const Maps = (() => {
       drag = null;
       if (!d) return;
       if (d.move) {
-        if (!d.moved) hist.pop();
-        else persist();
+        if (d.moved) persist();
         side();
       }
       if (d.draw && draft && draft.free) finishDraft();
@@ -1501,15 +1522,18 @@ const Maps = (() => {
   }
   let spaceDown = false;
   function onKey(e) {
-    if (!M || !root || !root.isConnected)
-      return (document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp));
-    if (e.target.closest && e.target.closest('input, textarea, select')) return;
-    if (e.key === ' ') spaceDown = true;
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'я')) {
+    if (!root || !root.isConnected) return (document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp));
+    if (!M) return; // список карт: клавиши редактора не нужны, но обработчик остается
+    if (e.target.closest && e.target.closest('input, textarea, select, .mdl')) return;
+    if (e.key === ' ') {
+      spaceDown = true;
+      e.preventDefault(); // пробел — сдвиг карты, а не нажатие кнопки в фокусе и не прокрутка
+    }
+    if ((e.ctrlKey || e.metaKey) && /^[zя]$/i.test(e.key)) {
       e.preventDefault();
       return undoStep(!e.shiftKey);
     }
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'н')) {
+    if ((e.ctrlKey || e.metaKey) && /^[yн]$/i.test(e.key)) {
       e.preventDefault();
       return undoStep(false);
     }
@@ -1579,14 +1603,13 @@ const Maps = (() => {
   }
   // дверь — на ближайшем ребре клеточной сетки (по полной клетке), повторный щелчок убирает
   function toggleDoor(p) {
-    const c = M.cell,
-      gx = Math.round(p[0] / c) * c,
-      gy = Math.round(p[1] / c) * c,
-      dv = Math.abs(p[0] - gx),
-      dh = Math.abs(p[1] - gy),
-      v = dv < dh, // ближе к вертикальной линии — дверь в вертикальной стене
-      x = v ? gx : Math.floor(p[0] / c) * c + c / 2,
-      y = v ? Math.floor(p[1] / c) * c + c / 2 : gy;
+    if (!canEdit()) return;
+    const s = step(),
+      gx = Math.round(p[0] / s) * s,
+      gy = Math.round(p[1] / s) * s,
+      v = Math.abs(p[0] - gx) < Math.abs(p[1] - gy), // ближе к вертикальной линии — дверь в вертикальной стене
+      x = v ? gx : Math.round(p[0] / s) * s,
+      y = v ? Math.round(p[1] / s) * s : gy;
     snapshot();
     const L = layer(),
       had = L.items.find(d => d.t === 'door' && Math.abs(d.x - x) < 1 && Math.abs(d.y - y) < 1);
@@ -1697,6 +1720,7 @@ const Maps = (() => {
     const it = sel && findItem(sel);
     if (it && (ds.mmdelit || ds.mmdup || ds.mmup || ds.mmdn)) {
       const L = layerOf(sel);
+      if (L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
       snapshot();
       if (ds.mmdelit) {
         L.items = L.items.filter(x => x !== it);
@@ -1755,6 +1779,8 @@ const Maps = (() => {
     if (ds.mmp && sel) {
       const it = findItem(sel);
       if (!it) return;
+      const LL = layerOf(sel);
+      if (LL && LL.locked) return toast(`Слой «${LL.name}» закрыт от правки`, 'bad');
       if (e.type === 'change' || t.type === 'color' || t.type === 'text') {
         if (!t._snap) {
           snapshot();
@@ -1790,6 +1816,13 @@ const Maps = (() => {
     });
   }
   async function exportMap(kind) {
+    try {
+      return await exportNow(kind);
+    } catch (e) {
+      toast('Карта не сохранена: ' + (e.message || e), 'bad');
+    }
+  }
+  async function exportNow(kind) {
     if (kind === 'svg') {
       const f = await api.saveText(fileName('svg'), '<?xml version="1.0" encoding="UTF-8"?>\n' + svgOf(M, { inkscape: true }));
       if (f) toast('SVG сохранен: слои откроются в Inkscape');
@@ -1804,17 +1837,47 @@ const Maps = (() => {
     if (kind === 'table') return toTable();
   }
   // на стол: новая сцена с картинкой карты, сеткой по размеру клетки стола и стенами (стены подземелья, линии «Стена», двери)
+  // отрезок стены без участков под дверями: дверь лежит на отрезке (близко к нему и вдоль него) — вырезается ее ширина
+  function cutDoors(a, b, doors) {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      len = Math.hypot(dx, dy);
+    if (!len) return [];
+    let parts = [[0, 1]];
+    for (const d of doors) {
+      const t = ((d.x - a[0]) * dx + (d.y - a[1]) * dy) / (len * len),
+        dist = Math.abs((d.x - a[0]) * dy - (d.y - a[1]) * dx) / len,
+        along = d.v ? Math.abs(dy) > Math.abs(dx) : Math.abs(dx) >= Math.abs(dy);
+      if (!along || dist > M.cell * 0.3 || t < -0.5 || t > 1.5) continue;
+      const h = M.cell / 2 / len,
+        lo = t - h,
+        hi = t + h;
+      parts = parts.flatMap(([p, q]) =>
+        hi <= p || lo >= q ? [[p, q]] : [lo > p ? [p, lo] : null, hi < q ? [hi, q] : null].filter(Boolean)
+      );
+    }
+    return parts.filter(([p, q]) => (q - p) * len > 1).map(([p, q]) => [a[0] + dx * p, a[1] + dy * p, a[0] + dx * q, a[1] + dy * q]);
+  }
   async function toTable() {
+    try {
+      return await toTableNow();
+    } catch (e) {
+      toast('Карта не перенесена на стол: ' + (e.message || e), 'bad');
+    }
+  }
+  async function toTableNow() {
     const TCELL = 70,
       scale = Math.min(TCELL / M.cell, 8000 / Math.max(M.w, M.h)),
       png = await toPng(scale, true),
       S = (await Parts.load('table', 'scenes')) || { scenes: [], active: null },
       k = scale;
-    const walls = [];
+    const walls = [],
+      // двери всех видимых слоев: разрывают и стены подземелья, и линии-стены
+      doorsAll = M.layers.filter(L => L.visible !== false).flatMap(L => L.items.filter(x => x.t === 'door'));
     for (const L of M.layers) {
       if (L.visible === false) continue;
       if ((L.cells || []).length)
-        for (const [x1, y1, x2, y2] of wallSegs(L)) walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
+        for (const [x1, y1, x2, y2] of wallSegs(L, doorsAll)) walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
       for (const it of L.items) {
         if (it.t === 'door') {
           const h = (M.cell / 2) * k;
@@ -1826,7 +1889,9 @@ const Maps = (() => {
         }
         if (it.t === 'line' && (LINES[it.kind] || {}).wall) {
           const P = it.smooth !== false ? sample(it.pts, 4) : it.pts;
-          for (let i = 1; i < P.length; i++) walls.push({ x1: P[i - 1][0] * k, y1: P[i - 1][1] * k, x2: P[i][0] * k, y2: P[i][1] * k });
+          for (let i = 1; i < P.length; i++)
+            for (const [x1, y1, x2, y2] of cutDoors(P[i - 1], P[i], doorsAll))
+              walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
         }
       }
     }

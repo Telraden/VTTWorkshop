@@ -35,6 +35,7 @@ function ensureDirs() {
 // (EPERM/EBUSY: антивирус или индексатор держат файл) — несколько повторов с паузой; прямая запись — последний выход.
 const wfile = (p, data, enc) => {
   const tmp = p + '.tmp-' + process.pid;
+  // сбой записи временного файла (например, диск заполнен) — ошибка наружу: старый файл не трогаем
   try {
     const fd = fs.openSync(tmp, 'w');
     try {
@@ -43,6 +44,15 @@ const wfile = (p, data, enc) => {
     } finally {
       fs.closeSync(fd);
     }
+  } catch (e) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch (x) {
+      /* временного файла нет */
+    }
+    throw e;
+  }
+  try {
     for (let i = 0; ; i++)
       try {
         fs.renameSync(tmp, p);
@@ -167,6 +177,9 @@ const kvPath = k => path.join(DATA, 'store-' + kvName(k) + '.json');
 const kvRead = (k, d) => {
   const p = kvPath(k);
   if (fs.existsSync(p)) return readJSON(p, d);
+  // старое имя файла — только если ключ из латиницы и знаков: у ключей с кириллицей старые файлы общие (store-cal.json)
+  // и смешали бы разные кампании
+  if (/[^\x20-\x7e]/.test(String(k))) return d;
   const old = path.join(DATA, 'store-' + String(k).replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
   return old !== p && fs.existsSync(old) ? readJSON(old, d) : d;
 };

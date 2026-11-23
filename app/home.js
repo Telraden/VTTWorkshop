@@ -83,7 +83,7 @@ async function home(v) {
           m,
           d: Math.max(1, Math.min(K.months[m][1], g('d') || 1)),
           h: Math.max(0, Math.min(23, g('h') || 0)),
-          log: [],
+          log: (CAMP_CAL[B.id] || {}).log || [],
           stamp: Date.now(),
         };
       await setCampDate(B, t);
@@ -172,12 +172,12 @@ async function home(v) {
     };
     const card = c =>
       HTM`<article class="citem" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
-        <span class="ava">${ini(c.name)}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
+        <span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
         <small>${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
-      <details class="camp-m"><summary title="Кампания: ${esc(c.campaign || 'не задана')}">${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
+      <details class="camp-m${c.campaign ? '' : ' empty'}"><summary title="Кампания: ${esc(c.campaign || 'не задана')}">${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
         <input class="camp" data-camp="${c.id}" value="${esc(c.campaign || '')}" placeholder="Название кампании" list="campList"></details>\
         <span class="row"><button type="button" class="x" data-dup="${c.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
         " \

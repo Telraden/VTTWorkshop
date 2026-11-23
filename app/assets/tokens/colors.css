@@ -1,23 +1,23 @@
 /* VTT Workshop — цветовые токены. Темная тема по умолчанию. */
 :root, [data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: #07090b;
-  --c-panel-1: #0d1215;
-  --c-panel-2: #141b1f;
-  --c-panel-3: #1b242a;
-  --c-line: #233038;
-  --c-line-strong: #3a4a53;
-  --c-text: #e9eff1;
-  --c-text-2: #a3b3b9;
-  --c-text-3: #7f9099; /* приглушенный текст: контраст не ниже 4,5:1 на панелях (было #66757c, 3,9:1) */
-  --c-turquoise: #34d6c8;
-  --c-turquoise-strong: #5ee8dc;
+  --c-bg: #121b22; /* глубокий сине-сланцевый, а не почти черный */
+  --c-panel-1: #18232b;
+  --c-panel-2: #1f2c35;
+  --c-panel-3: #273641;
+  --c-line: #2e3e49;
+  --c-line-strong: #46596a;
+  --c-text: #e8eef2;
+  --c-text-2: #b3c1c9;
+  --c-text-3: #93a4ae; /* приглушенный текст: не ниже 4,8:1 на любой панели */
+  --c-turquoise: #3fbfb3; /* спокойнее прежнего неона: только для действий и выбранного */
+  --c-turquoise-strong: #5fd3c8;
   --c-turquoise-deep: #1a8f86;
   --c-turquoise-tint: rgba(52, 214, 200, .12);
-  --c-sea: #2b9fb3;
+  --c-sea: #5aa9d6;
   --c-sea-strong: #45b9cc;
   --c-sea-tint: rgba(43, 159, 179, .14);
-  --c-crimson: #ef4a5f;
+  --c-crimson: #ef6b7b;
   --c-crimson-fill: #c42a40;
   --c-crimson-strong: #dc3450;
   --c-crimson-deep: #95182b;
@@ -32,14 +32,14 @@
   --c-mana-tint: rgba(109, 147, 255, .16);
   --c-selection: rgba(52, 214, 200, .20);
   --c-focus: #8ff3ea;
-  --c-on-accent: #041312;
+  --c-on-accent: #06201e;
   --c-on-danger: #ffffff;
   --c-scrim: rgba(2, 4, 5, .72);
   --shadow-1: 0 1px 2px rgba(0,0,0,.6);
   --shadow-2: 0 8px 24px rgba(0,0,0,.55);
   --shadow-3: 0 24px 64px rgba(0,0,0,.72);
   --shadow-inset: inset 0 1px 0 rgba(255,255,255,.04);
-  --glow-accent: 0 0 18px rgba(52, 214, 200, .28);
+  --glow-accent: none; /* свечение убрано: выделение — цветом и рамкой */
   --focus-ring: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-focus);
   --error-ring: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-crimson);
   /* семантические псевдонимы */

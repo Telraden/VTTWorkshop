@@ -98,7 +98,8 @@ const Campaign = (() => {
   function touched() {
     const t = cal();
     t.stamp = Date.now();
-    if (C.calShared && C.campaign) api.kvSet('cal:' + (C.campId || C.campaign), t);
+    // общий календарь включен, пока его не выключили на листе (так же он и читается в app.js)
+    if (C.calShared !== false && (C.campId || C.campaign)) api.kvSet('cal:' + (C.campId || C.campaign), t);
   }
   let setOpen = false;
   function skip(hrs, why) {

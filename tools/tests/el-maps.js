@@ -21,6 +21,8 @@ const fs = require('fs'),
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
   await p.click('[data-go2="maps"]');
   await p.waitForTimeout(600);
+  // нажатия на экране списка (как при вводе названия новой карты) не должны отключать клавиши редактора
+  await p.keyboard.type('Тест');
   await p.click('[data-mmnew="dungeon"]');
   await p.waitForTimeout(1200);
   // координаты карты → экран
@@ -50,6 +52,15 @@ const fs = require('fs'),
   await drag(520, 280, 880, 600);
   await drag(880, 400, 1080, 440);
   await drag(1080, 280, 1320, 600);
+  // клавиши редактора: R — комната, Ctrl+Z убирает последнюю комнату, Ctrl+Y возвращает
+  const cellsNow = () => p.evaluate(() => VTT.Maps._dbg().M.layers.find(l => l.role === 'dungeon').cells.length);
+  const c0 = await cellsNow();
+  await p.keyboard.press('Control+z');
+  await p.waitForTimeout(150);
+  const c1 = await cellsNow();
+  await p.keyboard.press('Control+y');
+  await p.waitForTimeout(150);
+  console.log('клавиши: отмена', c0 > c1 ? 'работает' : 'НЕ работает', '| повтор', (await cellsNow()) === c0 ? 'работает' : 'НЕ работает');
   await p.click('[data-mmt="door"]');
   await click(1080, 420);
   await p.click('[data-mmt="floor"]');
