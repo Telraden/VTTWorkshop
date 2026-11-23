@@ -1,1 +1,0 @@
-for t in gr1 fa1 cv1 qol2 qol1 cp3 cp2 cp1 rv1 am5 am4 am3 am2 am1 tg1 tx2 at1 ft1 pr1 tx1 mc1 mc2 sh1 se1 av2 av3 n1 tb1 inv1 hm1 b5 b7 b8 c1 a2 dg1 gw1 rc1 q1 sec1; do echo "== $t"; timeout 240 node -r /home/claude/forge/tools/tests/nodbg.js $t.js 2>&1 | grep "STEP\|PE \|Error\|CE " | head -3; done; echo ALLDONE

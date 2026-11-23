@@ -1,5 +1,5 @@
 # Оригинальные шаблоны FoM2 для VTT Workshop © Sardor Isakhodjaev
-import json, itertools
+import json, itertools, os
 n = itertools.count(1)
 def it(t, x, y, w, h, **p): return {"id": "o%d" % next(n), "type": t if '.' in t or t in ('heading','text','image','divider','frame','spacer','counter','track','checks','note','formula','input') else 'fom2.' + t, "x": x, "y": y, "w": w, "h": h, "p": p}
 def pg(title, items): return {"id": "p%d" % next(n), "title": title, "items": items}
@@ -27,7 +27,7 @@ a4 = dict(base, id="fom2-a4", name="Печатный A4", kind="print", mode="ca
   pg("История", [it("story", 10, 10, 190, 277, text="История")]),
   pg("Близкие", [it("story", 10, 10, 190, 277, text="Близкие")]),
   pg("Журнал", [it("journal", 10, 10, 190, 277)])])
-p = '/home/claude/forge/app/systems/fom2/system.json'
-s = json.load(open(p)); s['templates'] = [tabs, one, a4]; s['defaultTemplates'] = {"screen": "fom2-tabs", "print": "fom2-a4"}
-json.dump(s, open(p, 'w'), ensure_ascii=False)
+p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'systems', 'fom2', 'system.json')
+s = json.load(open(p, encoding='utf-8')); s['templates'] = [tabs, one, a4]; s['defaultTemplates'] = {"screen": "fom2-tabs", "print": "fom2-a4"}
+json.dump(s, open(p, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
 print('ok', len(s['templates']))

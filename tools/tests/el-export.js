@@ -1,17 +1,14 @@
 // Экспорт листа в самом приложении (Electron, без --dbg): альбомный PDF и HTML-файл. Окно выбора файла заменено папкой
 // из переменной VTT_TEST_SAVE. Проверяется, что PDF альбомный и не пустой, а HTML собран целиком.
-// Запуск: xvfb-run -a node tools/tests/el-export.js [папка приложения]
+// Запуск: node tools/tests/el-export.js [папка приложения]
 const { _electron } = require('playwright');
+const { elLaunch } = require('./el-launch');
 const fs = require('fs'),
   os = require('os'),
   path = require('path');
 (async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'vtt-exp-'));
-  const app = await _electron.launch({
-    executablePath: path.join(__dirname, '..', '..', 'node_modules', 'electron', 'dist', 'electron'),
-    args: [process.argv[2] || path.join(__dirname, '..', '..'), '--no-sandbox'],
-    env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1', VTT_TEST_SAVE: out },
-  });
+  const app = await _electron.launch(elLaunch(process.argv[2], { VTT_TEST_SAVE: out }));
   const p = await app.firstWindow(),
     errs = [];
   p.on('pageerror', e => errs.push('PE ' + e.message));

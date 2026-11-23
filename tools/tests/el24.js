@@ -1,11 +1,8 @@
 // приложение без --dbg: имен модулей в window нет, интерфейс работает
 const { _electron } = require('playwright');
+const { elLaunch } = require('./el-launch');
 (async () => {
-  const app = await _electron.launch({
-    executablePath: '/home/claude/forge/node_modules/electron/dist/electron',
-    args: [process.argv[2] || '/home/claude/forge', '--no-sandbox'],
-    env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' },
-  });
+  const app = await _electron.launch(elLaunch(process.argv[2]));
   const p = await app.firstWindow();
   const errs = [];
   p.on('pageerror', e => errs.push('PE ' + e.message));

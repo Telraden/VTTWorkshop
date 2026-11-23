@@ -4,7 +4,7 @@
 Границы частей заданы началом первого объявления каждой области (см. PLAN)."""
 import re, subprocess, json, os, sys
 os.chdir(os.path.join(os.path.dirname(__file__), '..'))
-src = open('app/util.js').read()
+src = open('app/util.js', encoding='utf-8').read()
 L = src.split('\n')
 find = lambda t: next(i for i, l in enumerate(L) if l.startswith(t))
 def up(i):  # захватить комментарий над объявлением
@@ -30,7 +30,7 @@ for n, ls in parts.items():
         m = re.match(r'^(?:(?:async )?function ([\w$]+)\(|(?:const|let) ([\w$]+)(?=[\s=]))', l)
         if m: decl[m.group(1) or m.group(2)] = n
 def lint(f):
-    r = subprocess.run(['npx', 'eslint', '-c', 'tools/tests/eslintrc.json', '--no-eslintrc', '-f', 'json', f], capture_output=True, text=True)
+    r = subprocess.run(['npx.cmd' if os.name == 'nt' else 'npx', 'eslint', '-c', 'tools/tests/eslintrc.json', '--no-eslintrc', '-f', 'json', f], capture_output=True, text=True, encoding='utf-8')
     return sorted({re.search(r"'(.+?)'", m['message']).group(1) for m in json.loads(r.stdout)[0]['messages'] if m['ruleId'] == 'no-undef'})
 # сеттеры реестра уходят в модуль-владелец переменной
 setters = {'USER_THEMES': 'themes', 'askText': 'base'}
@@ -48,7 +48,7 @@ for n, ls in parts.items():
         if 'USER_THEMES' in regs: body += "reg({ USER_THEMES: () => USER_THEMES }, { USER_THEMES: v => (USER_THEMES = v) });\n"
         if 'askText' in regs: body += "// подмена окна ввода в проверках\nreg({ askText: () => askText }, {\n  // eslint-disable-next-line no-func-assign\n  askText: v => (askText = v),\n});\n"
         body += 'export { %s };\n' % ', '.join(own)
-        open(f, 'w').write(body)
+        open(f, 'w', encoding='utf-8', newline='\n').write(body)
         U = lint(f)
         miss = [u for u in U if u not in decl]
         if miss: sys.exit('%s: неизвестные имена %s' % (f, miss))
@@ -64,9 +64,9 @@ for k in setters: h = re.sub(r"\n    %s: \(\) => %s," % (re.escape(k), re.escape
 used = set(re.findall(r'^\s+([\w$]+),?$', '\n'.join(tail), re.M)) | set(re.findall(r'^\s+([\w$]+): \(\) =>', h, re.M))
 imp = ''.join("import { %s } from './u-%s.js';\n" % (', '.join(sorted(x for x in v if x in used)), m) for m, v in sorted(by.items()))
 h = h.replace("import { G$, reg } from './reg.js';", "import { reg } from './reg.js';\n" + imp + "// util.js — фасад общих функций: сами функции лежат в u-base.js, u-dice.js, u-themes.js, u-inv.js, u-ammo.js.", 1)
-open('app/util.js', 'w').write(h.rstrip('\n') + '\n' + '\n'.join(tail))
-H = open('app/index.html').read()
+open('app/util.js', 'w', encoding='utf-8', newline='\n').write(h.rstrip('\n') + '\n' + '\n'.join(tail))
+H = open('app/index.html', encoding='utf-8').read()
 tag = '<script type="module" src="util.js"></script>'
 order = ['base', 'themes', 'dice', 'inv', 'ammo']
-if 'u-base.js' not in H: open('app/index.html', 'w').write(H.replace(tag, ''.join('<script type="module" src="u-%s.js"></script>\n' % n for n in order) + tag, 1))
+if 'u-base.js' not in H: open('app/index.html', 'w', encoding='utf-8', newline='\n').write(H.replace(tag, ''.join('<script type="module" src="u-%s.js"></script>\n' % n for n in order) + tag, 1))
 for n in order: print('u-%s.js' % n, len(parts[n]), 'строк | берет:', {m: sorted(k for k, v in info[n].items() if v == m) for m in set(info[n].values())})

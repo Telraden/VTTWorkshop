@@ -4,8 +4,8 @@
 import json, os
 
 HERE = os.path.dirname(__file__)
-A = json.load(open(os.path.join(HERE, 'sartas_assets.json')))
-STUNTS = json.load(open(os.path.join(HERE, 'stunts.json')))
+A = json.load(open(os.path.join(HERE, 'sartas_assets.json'), encoding='utf-8'))
+STUNTS = json.load(open(os.path.join(HERE, 'stunts.json'), encoding='utf-8'))
 
 def e(s): return s.replace('ё', 'е').replace('Ё', 'Е')
 
@@ -110,5 +110,5 @@ PACK = {
 
 out = os.path.join(HERE, '..', 'app', 'systems', 'fom2')
 os.makedirs(out, exist_ok=True)
-json.dump(PACK, open(os.path.join(out, 'system.json'), 'w'), ensure_ascii=False)
+json.dump(PACK, open(os.path.join(out, 'system.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
 print('ok', os.path.getsize(os.path.join(out, 'system.json')) // 1024, 'KB')

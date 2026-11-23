@@ -52,8 +52,10 @@ npm run deps
 Тесты `ui`, `scenarios`, `smoke`, `m3x.js` используют Playwright (в `package.json` его нет — поставить: `npm i -D playwright` и `npx playwright install chromium`) и открывают приложение по адресу `http://localhost:8765/index.html`. Перед ними поднять сервер из папки `app`:
 
 ```
-cd app && python -m http.server 8765
+node tools/tests/serve.js
 ```
+
+(или `cd app` и `py -m http.server 8765`; на Windows команда `python` может открывать Microsoft Store — тогда `py`).
 
 Долгие прогоны: `node tools/tests/m3x.js 1440` и `node tools/tests/m3x.js 390` (автопрогон по кнопкам, 10–15 минут каждый, в конце должно быть `NO ERRORS`). Не запускать одновременно со сборкой и сценариями.
 
@@ -62,12 +64,16 @@ cd app && python -m http.server 8765
 ## Сборка установщика
 
 ```
+npm run installer
+```
+
+`tools/build-installer.js` берет версию из `APP.version` (`app/app.js`), сверяет с `package.json`, проверяет имена файлов, выполняет `npm run pack:win` и `makensis`. Нужен NSIS: `makensis` в PATH или в `C:\Program Files (x86)\NSIS`. `--no-pack` — только `makensis` по готовой сборке. То же вручную:
+
+```
 node tools/ascii-names.js
 npm run pack:win
 makensis -V2 -DVERSION=0.0.31 -DDISPLAYVER=0.031x -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup-0.031x.exe installer/vtt.nsi
 ```
-
-Нужен NSIS (`makensis` в PATH). Скрипт `installer` в `package.json` устарел (версия 0.29) — пользоваться командой выше.
 
 ## Перед выпуском
 
@@ -75,11 +81,9 @@ makensis -V2 -DVERSION=0.0.31 -DDISPLAYVER=0.031x -DSRC=dist/VTT-Workshop-win32-
 
 ## Что не проверено на Windows
 
-Проект до версии 0.031i собирался и проверялся на Linux. На Windows нужно проверить:
+Проект до версии 0.031i собирался и проверялся на Linux. Скрипты проверок и сборки переписаны под Windows (23.11.2026): `runc.sh` заменен на `tools/tests/runc.js`, Electron-проверки запускаются через `tools/tests/el-launch.js` (без `xvfb-run` и путей `/home/...`), `tools/*.py` открывают файлы в UTF-8 и вызывают `npx.cmd` (запуск: `py tools/<скрипт>.py`). На Windows еще нужно проверить вручную:
 
-- установку и удаление, ярлык и обновление значка (в `installer/vtt.nsi` добавлено обновление кэша значков — не проверено);
-- пути и команды в `tools/tests/runc.sh` и других скриптах, написанных под Linux (`xvfb-run`, `python3`);
-- скрипты `tools/*.py` требуют Python 3.
+- установку и удаление, ярлык и обновление значка (в `installer/vtt.nsi` добавлено обновление кэша значков — не проверено).
 
 ## Открытые вопросы по правилам АвПП
 

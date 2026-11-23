@@ -9,8 +9,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "pack:win": "electron-packager . VTT-Workshop --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=^/dist --ignore=^/tools --ignore=^/design --ignore=^/installer --icon=app/assets/brand/app-icon.ico",
-    "installer": "makensis -DVERSION=0.0.29 -DDISPLAYVER=0.29 -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup.exe installer/vtt.nsi",
+    "pack:win": "electron-packager . VTT-Workshop --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=\"^/dist\" --ignore=\"^/tools\" --ignore=\"^/design\" --ignore=\"^/installer\" --icon=app/assets/brand/app-icon.ico",
+    "installer": "node tools/build-installer.js",
     "test": "node tools/tests/smoke.js",
     "lint": "eslint --no-eslintrc -c tools/tests/eslintrc.json app/*.js main.js preload.js && node tools/format.js --check",
     "deps": "node tools/deps.js",
@@ -26,6 +26,7 @@
     "electron": "^45.4.1",
     "eslint": "^8.57.1",
     "globals": "^17.14.0",
+    "playwright": "^1.65.1",
     "prettier": "^3.10.1"
   },
   "dependencies": {
