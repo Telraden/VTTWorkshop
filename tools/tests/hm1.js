@@ -26,6 +26,10 @@ require('fs').mkdirSync(O, { recursive: true });
   };
   await step('cnew', () => p.click('[data-cnew]'));
   await p.waitForTimeout(600);
+  // новая кампания сразу предлагает дату в игре; окно можно закрыть и задать дату позже
+  console.log('date dialog:', !!(await p.$('[data-cdok]')));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(200);
   await p.screenshot({ path: O + 'h1.png' });
   console.log('tabs:', await p.$$eval('.ctab', x => x.map(y => y.textContent.trim()).join(' | ')));
   // перетаскивание персонажа на вкладку

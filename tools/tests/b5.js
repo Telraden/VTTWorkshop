@@ -33,6 +33,11 @@ require('fs').mkdirSync(O, { recursive: true });
     GURPS4.take(S, state.char, { raw: t, type: 'trait' });
     await api.charSave(state.char);
   });
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   await p.waitForTimeout(800);
   await step('tr', () => p.click('.stabs >> text=Черты'));
