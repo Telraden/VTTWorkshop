@@ -1,0 +1,636 @@
+import { G$ } from './reg.js';
+import { Sys } from './systems.js';
+import { $, $$, HTM, askText, esc, h, icon, toast, uid } from './util.js';
+import { Shop } from './shop.js';
+// Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
+// VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+function makeCompendium(X) {
+  let cpSys = '';
+  async function compendium(q = '', type = '', opt = {}) {
+    if (!X.loaded) await X.load();
+    // система компендиума: у открытого персонажа — его система; иначе та, что выбрана в самом окне (помнится до закрытия приложения)
+    const inChar = typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.sys,
+      S = opt.sys ? await api.sysGet(opt.sys) : inChar ? G$.state.sys : cpSys ? await api.sysGet(cpSys) : await X.sysNow(),
+      sysAll = opt.side ? [] : (await api.sysList()).filter(x => Sys.eng(x)),
+      st = { q, type: type || '', pack: '', cur: null };
+    if (opt.sys) cpSys = opt.sys;
+    {
+      const E = Sys.eng(S);
+      if (E && E.lib) await E.lib(S);
+    }
+    const cpHTML = HTM`<h2>Компендиум</h2><div class="cp"><div class="cp-l">${
+      sysAll.length > 1
+        ? `<div class="cp-sys" role="tablist" aria-label="Система">${sysAll
+            .map(x => `<button type="button" class="${x.id === S.id ? 'on' : ''}" data-cpsys="${esc(x.id)}">${esc(x.name)}</button>`)
+            .join('')}</div>`
+        : ''
+    }<input class="cp-q" type="search" placeholder="Поиск по названию и тексту" value="${esc(q)}">
+      \
+      <div class="row gap cp-f">\
+      <select class="cp-t"><option value="">Все типы</option>${Object.entries(X.TYPES)
+        .map(([k, n]) => `<option value="${k}">${n}</option>`)
+        .join('')}</select>\
+      <select class="cp-p"><option value="">Все источники</option><option value="book">${esc(S.source || 'Книга правил')}</option>${X.enabled(
+        S.id
+      )
+        .map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
+        .join('')}\
+      ${
+        typeof G$.Lore !== 'undefined'
+          ? G$.Lore.books()
+              .map(b => `<option value="lore:${esc(b.id)}">Лор: ${esc(b.name)}</option>`)
+              .join('')
+          : ''
+      }\
+      </select>\
+      </div>
+      <div class="row gap cp-f cp-f2"></div>
+      <ul class="cp-list"></ul><p class="muted cp-n"></p></div>\
+      <div class="cp-r"></div></div>`;
+    const old = $('#cpSide');
+    if (old) old.remove();
+    let box;
+    if (opt.side) {
+      X.close();
+      box = h(
+        HTM`<aside id="cpSide" class="cp-side"><button type="button" class="x cp-x" data-cpx="1" title="Закрыть панель">${icon('close')}</button>${cpHTML.replace('<h2>Компендиум</h2>', '<h2>Добавить</h2>')}\
+          </aside>`
+      );
+      document.body.appendChild(box);
+      document.body.classList.add('has-cpside');
+    } else box = X.modal(cpHTML, 'wide');
+    const E = () => X.elements(S);
+    // типы записей у каждой системы свои: в списке и во вкладках остаются только те, что есть в этой системе
+    {
+      const cnt = {};
+      E().forEach(e => (cnt[e.type] = (cnt[e.type] || 0) + 1));
+      const sl = $('.cp-t', box);
+      [...sl.options].forEach(o => o.value && !cnt[o.value] && o.value !== type && o.remove());
+      if (!opt.side) {
+        const MANY = {
+          stunt: 'Трюки',
+          feature: 'Особенности',
+          spell: 'Заклинания',
+          item: 'Предметы',
+          skill: 'Навыки',
+          race: 'Народы',
+          racestunt: 'Трюки народов',
+          consequence: 'Последствия',
+          rule: 'Правила',
+          lore: 'Лор',
+          trait: 'Черты',
+          technique: 'Техники',
+        };
+        const tabs = h(
+          `<div class="cp-tabs" role="tablist" aria-label="Тип записи"><button type="button" data-cpty="" class="${type ? '' : 'on'}">Все</button>${Object.keys(
+            X.TYPES
+          )
+            .filter(k => cnt[k])
+            .map(
+              k =>
+                `<button type="button" data-cpty="${k}" class="${type === k ? 'on' : ''}">${MANY[k] || X.TYPES[k]} <small>${cnt[k]}</small></button>`
+            )
+            .join('')}</div>`
+        );
+        $('.cp-q', box).after(tabs);
+        sl.hidden = true;
+        tabs.onclick = ev => {
+          const tb = ev.target.closest('[data-cpty]');
+          if (!tb) return;
+          sl.value = tb.dataset.cpty;
+          $$('[data-cpty]', tabs).forEach(x => x.classList.toggle('on', x === tb));
+          sl.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+      }
+    }
+    // доп. фильтры: уровень, признак, редкость, порядок — по данным записей (есть не у всех систем)
+    const RAR = {
+      common: 'обычный',
+      uncommon: 'необычный',
+      rare: 'редкий',
+      'very rare': 'очень редкий',
+      legendary: 'легендарный',
+      artifact: 'артефакт',
+      unique: 'уникальный',
+      varies: 'разная',
+    };
+    const meta = e => {
+      if (e._m) return e._m;
+      const r = e.raw || {},
+        tr = [...new Set([...(Array.isArray(r.traits) ? r.traits : []), ...(Array.isArray(e.tags) ? e.tags : [])].map(x => String(x)))];
+      const lv = r.lvl ?? r.level ?? r.rank;
+      let rar = typeof r.rarity === 'string' ? r.rarity.toLowerCase() : '';
+      if (!rar) rar = ['unique', 'rare', 'uncommon'].find(k => tr.includes(k)) || '';
+      // категории (вид предмета) — отдельно от признаков; служебные метки GCS вида «UsesAmmoType:…» в фильтр не идут
+      const cats = (Array.isArray(e.cats) ? e.cats : []).map(String).filter(x => !/^(Uses)?AmmoType:|^Money/.test(x)),
+        tl = r.tl != null && r.tl !== '' && e.type === 'item' ? String(r.tl) : '';
+      return (e._m = {
+        lvl: Number.isFinite(Number(lv)) && lv !== '' && lv != null ? Number(lv) : null,
+        tr: tr.filter(x => !cats.includes(x) && !/^(Uses)?AmmoType:|^Money/.test(x)),
+        rar,
+        cats,
+        tl,
+      });
+    };
+    // русские названия категорий предметов из библиотек GURPS (GCS), D&D (SRD) и PF2e
+    const filters = () => {
+      const all = E().filter(e => (!st.type || e.type === st.type) && (!st.pack || e.packId === st.pack)),
+        ccnt = {},
+        tls = new Set(),
+        cnt = {},
+        rars = new Set();
+      let lv = false;
+      all.forEach(e => {
+        const m = meta(e);
+        if (m.lvl !== null) lv = true;
+        if (m.rar) rars.add(m.rar);
+        m.tr.forEach(t => (cnt[t] = (cnt[t] || 0) + 1));
+        m.cats.forEach(t => (ccnt[t] = (ccnt[t] || 0) + 1));
+        if (m.tl) tls.add(m.tl);
+      });
+      const trs = Object.keys(cnt)
+        .filter(t => cnt[t] > 1)
+        .sort((x, y) => x.localeCompare(y, 'ru'));
+      st.lmin = '';
+      st.lmax = '';
+      st.tr = '';
+      st.cat = '';
+      st.tl = '';
+      st.rar = '';
+      st.sort = '';
+      $('.cp-f2', box).innerHTML =
+        (lv
+          ? HTM`<label class="cp-lv">Уровень <input type="number" class="cp-lmin" placeholder="от" min="0" max="30"><input type="number" class="cp-lmax" placeholder="до" \
+            min="0" max="30">\
+            </label>`
+          : '') +
+        (Object.keys(ccnt).length
+          ? `<select class="cp-cat" title="Вид предмета"><option value="">Любая категория</option>${Object.keys(ccnt)
+              .sort((x, y) => X.catRu(x).localeCompare(X.catRu(y), 'ru'))
+              .map(t => `<option value="${esc(t)}">${esc(X.catRu(t))} (${ccnt[t]})</option>`)
+              .join('')}</select>`
+          : '') +
+        (tls.size > 1
+          ? `<select class="cp-tl" title="Технологический уровень"><option value="">Любой ТУ</option>${[...tls]
+              .sort((x, y) => (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0))
+              .map(t => `<option value="${esc(t)}">ТУ ${esc(t)}</option>`)
+              .join('')}</select>`
+          : '') +
+        (trs.length
+          ? `<select class="cp-tr"><option value="">Любой признак</option>${trs
+              .map(t => `<option value="${esc(t)}">${esc(t)} (${cnt[t]})</option>`)
+              .join('')}</select>`
+          : '') +
+        (rars.size
+          ? `<select class="cp-rar"><option value="">Любая редкость</option>${[...rars]
+              .map(t => `<option value="${esc(t)}">${esc(RAR[t] || t)}</option>`)
+              .join('')}</select>`
+          : '') +
+        (lv
+          ? HTM`<select class="cp-sort"><option value="">По названию</option><option value="lvl">По уровню</option><option value="lvld">По уровню (с высоких)</option>\
+            </select>`
+          : '');
+    };
+    filters();
+    // запись можно добавить сразу, если открыт персонаж этой системы
+    const QT = ['stunt', 'feature', 'rule', 'spell', 'item', 'trait', 'skill', 'technique'];
+    const canQuick = e => {
+      const C = X.ctxChar();
+      return !!(C && C.sys.id === S.id && QT.includes(e.type));
+    };
+    // сколько таких записей уже у открытого персонажа (по названию, у предметов — по количеству)
+    const haveMap = () => {
+      const C = X.ctxChar(),
+        m = new Map();
+      if (!C || C.sys.id !== S.id) return m;
+      Object.values(C.char.data || {}).forEach(v => {
+        if (!Array.isArray(v)) return;
+        v.forEach(x => {
+          if (typeof x === 'string') m.set('#' + x, 1);
+          else if (x && typeof x === 'object' && typeof x.name === 'string')
+            m.set(x.name, (m.get(x.name) || 0) + (Number(x.qty ?? x.n ?? 1) || 1));
+        });
+      });
+      return m;
+    };
+    const draw = () => {
+      const qq = st.q.trim().toLowerCase(),
+        ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl,
+        L = E().filter(
+          e =>
+            (!st.type || e.type === st.type) &&
+            (!st.pack || e.packId === st.pack) &&
+            (!qq || (e.name + ' ' + (e.alt || '') + ' ' + (e.text || '') + ' ' + (e.skill || '')).toLowerCase().includes(qq)) &&
+            (!ext ||
+              (m =>
+                (st.lmin === '' || (m.lvl !== null && m.lvl >= Number(st.lmin))) &&
+                (st.lmax === '' || (m.lvl !== null && m.lvl <= Number(st.lmax))) &&
+                (!st.tr || m.tr.includes(st.tr)) &&
+                (!st.cat || m.cats.includes(st.cat)) &&
+                (!st.tl || m.tl === st.tl) &&
+                (!st.rar || m.rar === st.rar))(meta(e)))
+        );
+      L.sort((a, b) => {
+        const an = a.name.toLowerCase().includes(qq) ? 0 : 1,
+          bn = b.name.toLowerCase().includes(qq) ? 0 : 1;
+        const dn = st.sort === 'lvld',
+          nl = dn ? -1 : 99,
+          lv = st.sort ? ((meta(a).lvl ?? nl) - (meta(b).lvl ?? nl)) * (dn ? -1 : 1) : 0;
+        return lv || an - bn || a.name.localeCompare(b.name, 'ru', { numeric: true });
+      });
+      const HV = haveMap();
+      const hv = e => HV.get(e.name) || (e.alt && HV.get(e.alt)) || (e.raw && e.raw.id != null && HV.get('#' + e.raw.id)) || 0;
+      st.shown = L.slice(0, 300).map(e => e.ref);
+      $('.cp-list', box).innerHTML =
+        L.slice(0, 300)
+          .map(
+            e =>
+              HTM`<li class="cp-li"><button type="button" draggable="true" data-cpe="${esc(e.ref)}" class="${st.cur === e.ref ? 'on' : ''}" title="Можно перетащить на \
+                лист персонажа">\
+                <b>${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}${
+                  hv(e) ? ` <i class="cp-have" title="Уже есть у персонажа">есть${hv(e) > 1 ? ' ×' + hv(e) : ''}</i>` : ''
+                }\
+                </b>\
+                <small>${X.TYPES[e.type] || e.type}${
+                  meta(e).cats.length ? ' · ' + esc(meta(e).cats.slice(0, 2).map(X.catRu).join(', ')) : ''
+                }${e.skill ? ' · ' + esc(e.skill) : ''}${e.race ? ' · ' + esc(e.race) : ''} \
+                · ${esc(e.packName)}${e.sub ? `<br><span class="cp-sub">${esc(e.sub)}</span>` : ''}</small>\
+                </button>${
+                  canQuick(e)
+                    ? `<button type="button" class="cp-add" data-cpq="${esc(e.ref)}" title="Добавить персонажу сразу">+</button>`
+                    : ''
+                }\
+                </li>`
+          )
+          .join('') || '<li class="muted">Ничего не нашлось</li>';
+      $('.cp-n', box).textContent = `Найдено: ${L.length}${L.length > 300 ? ' (показаны первые 300)' : ''}`;
+      detail();
+    };
+    const detail = () => {
+      const e = st.cur && E().find(x => x.ref === st.cur),
+        r = $('.cp-r', box);
+      if (!e) {
+        r.innerHTML = '<p class="muted">Выбери запись слева. Ctrl+Q открывает компендиум из любого места.</p>';
+        return;
+      }
+      const C = X.ctxChar(),
+        can = C && C.sys.id === S.id && ['stunt', 'feature', 'rule', 'spell', 'item', 'trait', 'skill', 'technique'].includes(e.type);
+      const GE = can && e.type === 'item' && e.raw ? Sys.eng(C.sys) : null,
+        GRD = GE && GE.Grade ? GE.Grade : null,
+        graded = GRD ? GRD.make(C.sys, e.raw) : e.raw || e;
+      // ссылки на страницы книг («B34, P39») и свое описание записи
+      const bref = String((e.raw || {}).reference || '')
+          .split(',')
+          .map(x => x.trim())
+          .filter(x => /^[A-Z]+\d+/.test(x)),
+        ud = (X.UD[S.id] || {})[e.ref] || '';
+      const has = C && (X.list(C.char.data).some(i => i.ref === e.ref) || (C.char.data.stunts || []).some(s => s.name === e.name));
+      r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? `<img class="cp-ic" src="${esc(e.raw.icon)}" alt="">` : '')}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
+        ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
+        · ${esc(e.packName)}</p>
+        ${
+          (e.props || []).length
+            ? HTM`<table class="cp-props">${e.props
+                .filter(x => x[1] !== '' && x[1] != null)
+                .map(
+                  ([k, v]) =>
+                    `<tr><th>${esc(k)}</th><td>${esc(k === 'Категория' ? String(v).split(' | ').map(X.catRu).join(', ') : v)}</td></tr>`
+                )
+                .join('')}\
+              </table>`
+            : ''
+        }\
+        
+        \
+        ${(e.tables || [])
+          .filter(t => t.rows.length)
+          .map(
+            t =>
+              HTM`<h4>${esc(t.title)}</h4><div class="cp-tw"><table class="g-sk cp-tb"><tr>${t.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${t.rows
+                .map(row => `<tr>${row.map(x => `<td>${esc(x ?? '')}</td>`).join('')}</tr>`)
+                .join('')}\
+                </table>\
+                </div>`
+          )
+          .join('')}\
+        
+        \
+        ${(e.props || []).length && (e.text || '').trim() ? '<h4>Описание</h4>' : ''}
+        ${(e.text || '')
+          .split('\n')
+          .filter(p => p.trim())
+          .map(p => `<p>${esc(p)}</p>`)
+          .join('')}
+        \
+        ${e.nodesc && !ud ? `<p class="small muted">${esc(e.nodesc)}</p>` : ''}
+        ${
+          bref.length
+            ? HTM`<p class="row gap cp-bk">${bref
+                .map(
+                  x =>
+                    `<button type="button" class="btn ghost sm" data-cpbk="${esc(x)}" title="Открыть свой PDF книги на этой странице">${icon('journal')}Открыть ${esc(x)}</button>`
+                )
+                .join(
+                  ''
+                )}<button type="button" class="x" data-cpbkset="${esc(bref[0])}" title="Указать другой файл книги или сдвиг страниц">${icon('wizard')}</button></p>`
+            : ''
+        }
+        ${
+          e.book
+            ? HTM`<details class="cp-ud"${ud ? ' open' : ''}><summary>Свое описание${ud ? '' : ' (пусто)'}</summary>\
+              <textarea data-cpud="1" rows="4" placeholder="Свой текст к этой записи: виден в карточке у всех персонажей этой системы">${esc(ud)}</textarea></details>`
+            : ''
+        }
+        ${
+          (e.rules || []).length
+            ? `<h4>Правила</h4><ul class="cp-rules">${e.rules.map(x => `<li>${esc(X.ruleText(S, x))}</li>`).join('')}</ul>`
+            : ''
+        }\
+        
+        \
+        ${(e.tags || []).length && !(e.props || []).length ? `<p class="muted">Метки: ${e.tags.map(esc).join(', ')}</p>` : ''}
+        ${GRD ? GRD.bar(C.sys) : ''}${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}</div>` : ''}\
+        
+        \
+        <div class="row gap">${
+          can
+            ? has
+              ? '<span class="badge">Уже у персонажа</span>'
+              : `<button type="button" class="btn sm" data-cptake="1">${icon('plus')}Взять персонажу ${esc(C.char.name || '')}</button>`
+            : ''
+        }\
+        
+        \
+        ${
+          e.type === 'lore'
+            ? `<button type="button" class="btn sm" data-cplore="1">${icon('journal')}${e.npc ? 'Открыть карточку НИП' : 'Открыть страницу'}</button>`
+            : `<button type="button" class="btn ghost sm" data-cpcopy="1">${icon('copy')}Копия в мой хоумбрю</button>`
+        }\
+        ${
+          e.packId === X.MINE || X.packs.find(p => p.id === e.packId && !p.url)
+            ? `<button type="button" class="btn ghost sm" data-cped="1">${icon('wizard')}Изменить</button>`
+            : ''
+        }\
+        </div>`;
+      // качество и материал (GURPS): выбор пересчитывает цену и свойства покупаемого предмета
+      if (GRD)
+        r.querySelectorAll('.gr-bar').forEach(x => {
+          x.onclick = ev => GRD.pick(ev.target) && detail();
+          x.onchange = ev => GRD.pick(ev.target) && detail();
+        });
+      const bw = $('.buywrap', r);
+      if (bw) {
+        const C2 = X.ctxChar();
+        Shop.bind(
+          bw,
+          C2.sys,
+          C2.char,
+          graded,
+          q => {
+            take(C2.sys, C2.char, GRD ? { ...e, raw: graded } : e);
+            const L = C2.char.data.equip || [];
+            if (L.length) L[L.length - 1].qty = q;
+          },
+          async () => {
+            await afterChar();
+            detail();
+          }
+        );
+      }
+    };
+    box.oninput = e => {
+      if (e.target.classList.contains('cp-q')) {
+        st.q = e.target.value;
+        draw();
+      }
+    };
+    box.addEventListener('change', async e => {
+      if (!e.target.dataset.cpud) return;
+      const t = e.target.value.trim();
+      X.UD[S.id] = X.UD[S.id] || {};
+      if (t) X.UD[S.id][st.cur] = t;
+      else delete X.UD[S.id][st.cur];
+      await api.kvSet('udesc', X.UD);
+      toast('Описание сохранено');
+    });
+    box.onchange = e => {
+      const cl = e.target.classList;
+      for (const [c, k] of [
+        ['cp-tr', 'tr'],
+        ['cp-cat', 'cat'],
+        ['cp-tl', 'tl'],
+        ['cp-rar', 'rar'],
+        ['cp-sort', 'sort'],
+        ['cp-lmin', 'lmin'],
+        ['cp-lmax', 'lmax'],
+      ])
+        if (cl.contains(c)) {
+          st[k] = e.target.value;
+          draw();
+        }
+      if (e.target.classList.contains('cp-t')) {
+        st.type = e.target.value;
+        // фильтры строятся под выбранный тип: у предметов — категории и ТУ, у черт — свои признаки
+        filters();
+        draw();
+      }
+      if (e.target.classList.contains('cp-p')) {
+        st.pack = e.target.value;
+        filters();
+        draw();
+      }
+    };
+    box.onclick = async ev => {
+      {
+        const sb = ev.target.closest && ev.target.closest('[data-cpsys]');
+        if (sb) return void compendium(st.q, '', { sys: sb.dataset.cpsys });
+      }
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.cpx) {
+        box.remove();
+        document.body.classList.remove('has-cpside');
+        return;
+      }
+      if (b.dataset.cpq) {
+        const q = E().find(x => x.ref === b.dataset.cpq),
+          C = X.ctxChar();
+        if (!q || !C) return;
+        take(C.sys, C.char, q);
+        await afterChar();
+        const top = $('.cp-list', box).scrollTop;
+        draw();
+        $('.cp-list', box).scrollTop = top;
+        return toast('Добавлено: ' + q.name);
+      }
+      if (b.dataset.cpe) {
+        st.cur = b.dataset.cpe;
+        $$('.cp-list button', box).forEach(x => x.classList.toggle('on', x === b));
+        return detail();
+      }
+      const e = E().find(x => x.ref === st.cur);
+      if (!e) return;
+      if (b.dataset.cplore) {
+        X.close();
+        G$.state.char = null;
+        if (e.npc) return G$.go('chron', { chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id });
+        return G$.go('lore', { loreBook: e.lore.book, lorePage: e.lore.page });
+      }
+      if (b.dataset.cpbk || b.dataset.cpbkset) {
+        const m = (b.dataset.cpbk || b.dataset.cpbkset).match(/^([A-Z]+)(\d+)/),
+          books = (await api.kvGet('books', null)) || {};
+        if (!books[m[1]] || b.dataset.cpbkset) {
+          const f = await api.bookPick();
+          if (!f)
+            return toast(
+              books[m[1]]
+                ? 'Файл книги не изменен'
+                : `Книга «${m[1]}» не указана: открыть страницу можно только в приложении, выбрав свой PDF`
+            );
+          const off = await askText(
+            `Сдвиг страниц для «${m[1]}»: номер страницы в PDF минус номер, напечатанный на странице (обычно 0–2)`,
+            String((books[m[1]] || {}).off || 0)
+          );
+          books[m[1]] = { path: f, off: Number(off) || 0 };
+          await api.kvSet('books', books);
+          if (b.dataset.cpbkset) return toast('Файл книги запомнен');
+        }
+        if (!(await api.bookOpen(books[m[1]].path, Number(m[2]) + (books[m[1]].off || 0))))
+          toast('Не удалось открыть файл книги: проверьте, на месте ли он', 'bad');
+        return;
+      }
+      if (b.dataset.cptake) {
+        const C = X.ctxChar(),
+          GE = e.type === 'item' && e.raw ? Sys.eng(C.sys) : null;
+        take(C.sys, C.char, GE && GE.Grade ? { ...e, raw: GE.Grade.make(C.sys, e.raw) } : e);
+        await afterChar();
+        toast('Добавлено: ' + e.name);
+        return detail();
+      }
+      if (b.dataset.cpcopy) {
+        const p = X.packs.find(x => x.id === X.MINE);
+        const n = { ...X.snapshot(e), id: uid() };
+        delete n.book;
+        delete n.packName;
+        p.elements.push(n);
+        await X.savePacks();
+        toast('Скопировано в «Мой хоумбрю»');
+        return X.editElement(S, X.MINE, n.id, () => compendium(st.q));
+      }
+      if (b.dataset.cped) return X.editElement(S, e.packId, e.id, () => compendium(st.q));
+    };
+    // перетаскивание записи на лист: окно на время становится прозрачным, запись падает на открытого персонажа
+    box.addEventListener('dragstart', ev => {
+      const b = ev.target.closest('[data-cpe]');
+      if (!b) return;
+      const C = X.ctxChar();
+      if (!C || C.sys.id !== S.id) {
+        ev.preventDefault();
+        return toast('Открой персонажа этой системы, чтобы перетащить запись на его лист', 'bad');
+      }
+      ev.dataTransfer.setData('text/vtt-entry', b.dataset.cpe);
+      ev.dataTransfer.effectAllowed = 'copy';
+      X.DRAG = { e: E().find(x => x.ref === b.dataset.cpe), S };
+      setTimeout(() => {
+        const m = $('#mdl');
+        if (m) m.classList.add('dragging');
+      }, 0);
+    });
+    box.addEventListener('dragend', () => {
+      const m = $('#mdl');
+      if (m) m.classList.remove('dragging');
+      X.DRAG = null;
+    });
+    if (type) {
+      const sl = $('.cp-t', box);
+      if (sl) sl.value = type;
+    }
+    // Esc закрывает боковую панель, где бы ни был фокус (после «+» он уходит со списка)
+    if (opt.side) {
+      const onEsc = ev => {
+        if (!document.body.contains(box)) return document.removeEventListener('keydown', onEsc);
+        if (ev.key !== 'Escape' || document.querySelector('.modal')) return;
+        box.remove();
+        document.body.classList.remove('has-cpside');
+        document.removeEventListener('keydown', onEsc);
+      };
+      document.addEventListener('keydown', onEsc);
+    }
+    // клавиши: стрелки ходят по списку, Enter добавляет выбранное, Esc закрывает боковую панель
+    box.addEventListener('keydown', ev => {
+      if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(ev.key)) return;
+      if (ev.key === 'Escape') {
+        if (!opt.side) return;
+        ev.preventDefault();
+        box.remove();
+        document.body.classList.remove('has-cpside');
+        return;
+      }
+      if (!ev.target.classList.contains('cp-q') && !ev.target.closest('.cp-list')) return;
+      const sh = st.shown || [];
+      if (!sh.length) return;
+      ev.preventDefault();
+      const esc2 = r => (window.CSS && CSS.escape ? CSS.escape(r) : r);
+      if (ev.key === 'Enter') {
+        const ref = st.cur && sh.includes(st.cur) ? st.cur : sh[0];
+        const q = $(`.cp-add[data-cpq="${esc2(ref)}"]`, box);
+        if (q) q.click();
+        else {
+          const r = $(`[data-cpe="${esc2(ref)}"]`, box);
+          if (r) r.click();
+        }
+        return;
+      }
+      const i = sh.indexOf(st.cur),
+        n = Math.max(0, Math.min(sh.length - 1, i < 0 ? 0 : i + (ev.key === 'ArrowDown' ? 1 : -1)));
+      st.cur = sh[n];
+      $$('.cp-list [data-cpe]', box).forEach(x => x.classList.toggle('on', x.dataset.cpe === st.cur));
+      const on = $('.cp-list [data-cpe].on', box);
+      if (on) on.scrollIntoView({ block: 'nearest' });
+      detail();
+    });
+    draw();
+    setTimeout(() => $('.cp-q', box).focus(), 20);
+  }
+  function take(S, c, e) {
+    const d = c.data;
+    {
+      const E = Sys.eng(S);
+      if (E && E.take && E.take(S, c, e)) return;
+    }
+    if (e.book && e.type === 'stunt') {
+      d.stunts = d.stunts || [];
+      if (!d.stunts.some(s => s.name === e.name)) d.stunts.push({ name: e.name, text: e.text, source: 'book', skill: e.skill || '' });
+      return;
+    }
+    if (e.type === 'spell')
+      (c.attacks = c.attacks || []).push({
+        id: uid(),
+        name: e.name,
+        skill: e.skill || S.magic.schools[0],
+        mana: Number(e.mana) || 1,
+        eff: e.text || '',
+        note: '',
+      });
+    if (e.type === 'item')
+      (c.items = c.items || []).push({
+        id: uid(),
+        name: e.name,
+        cat: e.cat || 'Снаряжение',
+        rating: e.rating || '',
+        qty: 1,
+        note: e.text || '',
+      });
+    if (['stunt', 'feature', 'rule'].includes(e.type) || (e.rules || []).length) X.add(S, d, e);
+  }
+  async function afterChar() {
+    if (typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.char) {
+      await api.charSave(G$.state.char);
+      G$.state.hist = null;
+      if (typeof G$.render === 'function') G$.render();
+    }
+  }
+
+  return { compendium, take, afterChar };
+}
+export { makeCompendium };

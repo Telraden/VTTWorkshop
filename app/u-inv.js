@@ -1,0 +1,190 @@
+import { HTM, esc, toast, uid } from './u-base.js';
+// Инвентарь: контейнеры, разделы, порядок и перетаскивание предметов
+// VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
+// Общий инвентарь для всех листов: предмет может лежать в контейнере (inside = id контейнера), у предмета есть
+// «с собой» и «надето или в руках». Контейнер можно сбросить — тогда он и все внутри не идут в нагрузку.
+// key — имя поля «не с собой»: в GURPS это equipped === false, в остальных листах — dropped.
+const Inv = {
+  id(e) {
+    return e.id || e.uid || (e.uid = uid());
+  },
+  parent(L, e) {
+    return e.inside ? L.find(x => x !== e && Inv.id(x) === e.inside) || null : null;
+  },
+  off(e, key) {
+    return key === 'equipped' ? e.equipped === false : !!e[key];
+  },
+  carried(L, e, key = 'dropped') {
+    let x = e,
+      n = 0;
+    while (x && n++ < 8) {
+      if (Inv.off(x, key)) return false;
+      x = Inv.parent(L, x);
+    }
+    return true;
+  },
+  kids(L, e) {
+    const id = Inv.id(e);
+    return L.filter(x => x !== e && x.inside === id);
+  },
+  // похоже на вместилище по названию: рюкзак, сумка, кошель, колчан… (спальный мешок, рация-ранец и баллоны — нет)
+  looksBox(e) {
+    const n = String((e && e.name) || '');
+    return (
+      !/sleeping bag|radio|bottle|спальн/i.test(n) &&
+      /рюкзак|сумк|мешок|кошел|сундук|ящик|колчан|подсумок|backpack|saddlebags|\b(bag|sack|pouch|purse|chest|quiver|suitcase|web gear)\b/i.test(
+        n
+      )
+    );
+  },
+  // контейнер: помечен, или в нем что-то лежит, или похож по названию (пока пользователь сам не снял отметку: box === false)
+  isBox(L, e) {
+    return !!e.box || e.type === 'backpack' || Inv.kids(L, e).length > 0 || (e.box === undefined && Inv.looksBox(e));
+  },
+  inBox(L, e) {
+    return !!Inv.parent(L, e);
+  },
+  // надето или в руках: по умолчанию да, если предмет не в контейнере
+  worn(L, e) {
+    return e.worn === undefined ? !Inv.inBox(L, e) : !!e.worn;
+  },
+  // разделы: сначала то, что на себе, потом каждый контейнер отдельно
+  sections(L) {
+    const boxes = L.filter(e => Inv.isBox(L, e));
+    return [
+      { box: null, items: L.filter(e => !Inv.inBox(L, e) && !Inv.isBox(L, e)) },
+      ...boxes.map(b => ({ box: b, items: Inv.kids(L, b).filter(e => !Inv.isBox(L, e)) })),
+    ];
+  },
+  // список «положить в…» для режима правки
+  select(L, e, attr, nm = x => x.name) {
+    const up = (y, n = 0) => y && n < 8 && (y === e || up(Inv.parent(L, y), n + 1));
+    return HTM`<select ${attr} title="Где лежит предмет"><option value="">на себе</option>${L.filter(x => x !== e && !up(x))
+      .filter(x => Inv.isBox(L, x) || Inv.looksBox(x))
+      .map(x => `<option value="${Inv.id(x)}"${e.inside === Inv.id(x) ? ' selected' : ''}>в: ${esc(nm(x))}</option>`)
+      .join('')}\
+      </select>`;
+  },
+};
+
+// общий вид инвентаря разделами: head — строка заголовка таблицы, row(e) — строка предмета, info(box) — подпись контейнера,
+// p — префикс data-атрибутов (data-<p>drop, data-<p>in). Используется листами D&D и PF2e.
+Inv.render = (L, o) =>
+  L.length
+    ? (L.length > 1
+        ? `<div class="row gap g-sort inv-sort"><small class="muted">Порядок:</small>${[
+            ['name', 'А–Я'],
+            ['cat', 'Вид'],
+            ['weight', 'Вес'],
+          ]
+            .map(([k, n]) => `<button type="button" class="btn ghost sm" data-invsort="${k}">${n}</button>`)
+            .join('')}</div>`
+        : '') +
+      Inv.sections(L)
+        .map(sec => {
+          const b = sec.box,
+            bi = b ? L.indexOf(b) : -1,
+            // строка предмета перетаскивается: на другой предмет — встать перед ним, на контейнер — лечь внутрь
+            drag = e => String(o.row(e)).replace(/^\s*<tr/, `<tr draggable="true" data-invdrag="${L.indexOf(e)}"`),
+            tbl = sec.items.length
+              ? `<table class="g-sk">${o.head}${sec.items.map(drag).join('')}</table>`
+              : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>';
+          return b
+            ? HTM`<details class="inv-box${Inv.carried(L, b) ? '' : ' off'}" open data-invbin="${Inv.id(b)}"><summary><b>${esc(b.name)}</b> <small class="muted">${o.info ? o.info(b) : ''}</small>\
+              <span class="sp"></span><button type="button" class="btn ghost sm" data-${o.p}drop="${bi}">${b.dropped ? 'Поднять' : 'Сбросить'}</button>${Inv.select(L, b, `data-${o.p}in="${bi}"`)}\
+              </summary>${tbl}</details>`
+            : `<div class="inv-self" data-invbin=""><h4>На себе и с собой</h4>${tbl}</div>`;
+        })
+        .join('')
+    : o.empty || '<p class="muted">Пусто.</p>';
+// Порядок и перетаскивание в инвентаре, нарисованном Inv.render. get() отдает текущий список, save() сохраняет и перерисовывает,
+// keys — чем сортировать: { cat: e => …, weight: e => … } (название сортируется всегда).
+Inv.bind = (root, get, save, keys = {}) => {
+  root._inv = { get, save, keys };
+  if (root._invOn) return;
+  root._invOn = true;
+  let from = null;
+  const clear = () => root.querySelectorAll('.dropto').forEach(x => x.classList.remove('dropto'));
+  root.addEventListener(
+    'click',
+    e => {
+      const b = e.target.closest && e.target.closest('[data-invsort]');
+      if (!b) return;
+      e.stopPropagation();
+      const { get, save, keys } = root._inv,
+        L = get(),
+        k = b.dataset.invsort,
+        nm = x => String(x.name || ''),
+        f = k === 'name' ? nm : keys[k] || nm;
+      L.sort((x, y) => {
+        const p = f(x),
+          q = f(y);
+        return typeof p === 'number' && typeof q === 'number'
+          ? q - p || nm(x).localeCompare(nm(y), 'ru')
+          : String(p).localeCompare(String(q), 'ru') || nm(x).localeCompare(nm(y), 'ru');
+      });
+      save();
+    },
+    true
+  );
+  root.addEventListener('dragstart', e => {
+    const tr = e.target.closest && e.target.closest('[data-invdrag]');
+    if (!tr) return;
+    from = Number(tr.dataset.invdrag);
+    e.dataTransfer.setData('text/plain', 'inv:' + from);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  root.addEventListener('dragend', () => {
+    from = null;
+    clear();
+  });
+  root.addEventListener('dragover', e => {
+    if (from == null) return;
+    const t = e.target.closest('[data-invdrag], [data-invbin]');
+    if (!t) return;
+    e.preventDefault();
+    clear();
+    t.classList.add('dropto');
+  });
+  root.addEventListener('drop', e => {
+    if (from == null) return;
+    const { get, save } = root._inv,
+      L = get(),
+      it = L[from],
+      row = e.target.closest('[data-invdrag]'),
+      bin = e.target.closest('[data-invbin]');
+    from = null;
+    clear();
+    if (!it || (!row && !bin)) return;
+    e.preventDefault();
+    const inside = x => {
+      for (let y = x, n = 0; y && n < 8; y = Inv.parent(L, y), n++) if (y === it) return true;
+      return false;
+    };
+    if (row) {
+      const tg = L[Number(row.dataset.invdrag)];
+      if (!tg || tg === it) return;
+      const par = Inv.parent(L, tg);
+      if (par && inside(par)) return toast('Нельзя положить контейнер в самого себя', 'bad');
+      it.inside = tg.inside || '';
+      L.splice(L.indexOf(it), 1);
+      L.splice(L.indexOf(tg), 0, it);
+    } else {
+      const id = bin.dataset.invbin,
+        bx = id && L.find(x => Inv.id(x) === id);
+      if (bx && inside(bx)) return toast('Нельзя положить контейнер в самого себя', 'bad');
+      it.inside = id || '';
+      if (bx) bx.box = true;
+    }
+    save();
+  });
+};
+Inv.put = (L, i, v) => {
+  const it = L[i];
+  it.inside = v;
+  if (v) {
+    const bx = L.find(x => Inv.id(x) === v);
+    if (bx) bx.box = true;
+  }
+};
+export { Inv };

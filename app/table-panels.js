@@ -1,0 +1,736 @@
+import { TS } from './table-state.js';
+import { G$ } from './reg.js';
+import { HTM, $, Ammo, clone, esc, icon, rollExpr, sign, toast, uid } from './util.js';
+import { FOM2 } from './engine-fom2.js';
+import { Conds } from './conds.js';
+import { d20, d6, dF, fTxt } from './combat.js';
+// Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
+// квесты, встречный бросок, счетчики раунда.
+// Вынесено из table.js. T — доступ к состоянию и функциям стола.
+function makePanels(T) {
+  // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  const atkLogHTML = (...a) => T.atkLogHTML(...a),
+    cell = (...a) => T.cell(...a),
+    draw = (...a) => T.draw(...a),
+    engOf = (...a) => T.engOf(...a),
+    needThen = (...a) => T.needThen(...a),
+    push = (...a) => T.push(...a),
+    reloadDone = (...a) => T.reloadDone(...a),
+    save = (...a) => T.save(...a),
+    targetBox = (...a) => T.targetBox(...a),
+    tc = (...a) => T.tc(...a),
+    tokLight = (...a) => T.tokLight(...a),
+    tokVision = (...a) => T.tokVision(...a);
+  // постоянные объекты стола
+  const { chars, ui } = TS;
+  // ---------- панели ----------
+  // стол делится по кампаниям: у сцены есть кампания (книга лора), в списке видны сцены выбранной
+  const campBooks = () => (typeof G$.Lore !== 'undefined' ? G$.Lore.books().filter(b => b.kind === 'campaign') : []);
+  const inCampScene = s => (s.camp || '') === (TS.store.camp || '');
+  function sceneList() {
+    const CB = campBooks(),
+      B = TS.store.camp && G$.Lore.book(TS.store.camp),
+      sn = B && B.sys && (G$.SYSLIST || []).find(x => x.id === B.sys);
+    return HTM`<label class="f">Кампания<select data-tcamp="1"><option value="">Без кампании</option>${CB.map(
+      b => `<option value="${b.id}"${TS.store.camp === b.id ? ' selected' : ''}>${esc(b.name)}</option>`
+    ).join('')}</select>\
+      </label>${B && B.sys ? `<p class="small muted">Система: ${esc(sn ? sn.name : B.sys)}</p>` : ''}<h3>Сцены</h3>\
+      <ul class="tb-scenes">${TS.store.scenes
+        .filter(inCampScene)
+        .map(s => `<li class="${s === TS.sc ? 'on' : ''}"><button type="button" data-tscene="${s.id}">${esc(s.name)}</button></li>`)
+        .join('')}\
+      </ul>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tsnew="1">${icon('plus')}Сцена</button><button type="button" class="btn ghost sm" \
+      data-tsdel="1">${icon('delete')}</button>${
+        campBooks().length
+          ? HTM`<select data-tsmove="1" title="Перенести эту сцену в другую кампанию"><option value="">сцену в кампанию…</option>\
+            <option value="-">Без кампании</option>${campBooks()
+              .map(b => `<option value="${b.id}">${esc(b.name)}</option>`)
+              .join('')}</select>`
+          : ''
+      }\
+      </div>`;
+  }
+  function sceneProps() {
+    const g = TS.sc.grid;
+    return HTM`<details class="pickbox"><summary>Настройки сцены</summary>
+    <label class="f">Название<input data-ts="name" value="${esc(TS.sc.name)}">\
+      </label><label class="f">Диагонали<select data-tdiag="1">${[
+        ['cheb', 'Каждая клетка — 1 (D&D 5e)'],
+        ['alt', '1-2-1 (Pathfinder)'],
+        ['euclid', 'По прямой'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${((TS.sc.grid || {}).diag || 'cheb') === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}\
+      </select>\
+      </label><label class="f">Состояния статистов<select data-tcsys="1">${[
+        ['', 'Общие'],
+        ['dnd2024', 'D&D 5.5e'],
+        ['pf2e', 'Pathfinder 2e'],
+        ['gurps4', 'GURPS'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${(TS.sc.csys || '') === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select>\
+      </label><label class="f" title="GURPS, штраф за дальность: таблица Basic Set (с. 550) или варианты из настроек GURPS Game Aid">Таблица дальности<select \
+      data-ts="rangeTable">${[
+        ['', 'Basic Set, с. 550'],
+        ['mh2', 'полосы: до 5 — 0, до 20 — −3, до 100 — −7, до 500 — −11, дальше −15'],
+        ['ten', '−1 за каждые 10 ярдов'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${(TS.sc.rangeTable || '') === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}\
+      </select></label><label class="f chk" title="GURPS: в ближнем бою к попаданию идет не размер цели, а разница размеров цели и атакующего (настройка GURPS \
+      Game Aid)"><input type="checkbox" data-ts="relSM"${TS.sc.relSM ? ' checked' : ''}> Ближний бой: разница размеров</label>\
+      <label class="f" title="Подпись маневра и перезарядки под токеном в окне игроков">Маневр видят<select data-ts="manVis">${[
+        ['', 'все, подробно'],
+        ['general', 'все, без вида тотальной атаки и защиты'],
+        ['nofeint', 'все, финт показан как атака'],
+        ['gm', 'только ведущий'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${(TS.sc.manVis || '') === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}\
+      </select>\
+      </label><label class="f">Движение токенов<select data-ts="moveRule">${[
+        ['', 'свободно'],
+        ['turn', 'в бою — только чей ход'],
+        ['none', 'остановлено'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${(TS.sc.moveRule || '') === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}\
+      </select>\
+      </label>
+      <div class="row gap"><label class="f" title="Сцены с одним названием здания — этажи одного места">Здание (для этажей)<input data-ts="stack" \
+      value="${esc(TS.sc.stack || '')}" placeholder="например, Башня"></label><label class="f">Этаж<input type="number" data-tfloor="1" value="${Number(TS.sc.floor) || 0}\
+      " \
+      style="width:5rem"></label></div>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tmap="1">${icon('map')}Карта…</button>${
+        TS.sc.map ? '<button type="button" class="btn ghost sm" data-tmapx="1">Убрать карту</button>' : ''
+      }\
+      </div>
+    \
+      <div class="grid2 small">\
+      <label class="f">Ширина, клеток<input type="number" min="5" data-tsz="w" value="${Math.round(TS.sc.w / g.size)}">\
+      </label><label class="f">Высота, клеток<input type="number" min="5" data-tsz="h" value="${Math.round(TS.sc.h / g.size)}">\
+      </label>
+    <label class="f">Клетка, px<input type="number" min="20" data-tg="size" value="${g.size}"></label>\
+      <label class="f">Сетка<select data-tg="type"><option value="square"${g.type === 'square' ? ' selected' : ''}>Квадраты</option>\
+      <option value="hex"${g.type === 'hex' ? ' selected' : ''}>Шестиугольники</option><option value="none"${g.type === 'none' ? ' selected' : ''}>Без сетки</option>\
+      </select></label>
+    <label class="f">Клетка =<input type="number" step="0.5" data-tg="unit" value="${g.unit}">\
+      </label><label class="f">Единица<input data-tg="unitName" value="${esc(g.unitName)}"></label>
+    <label class="f">Видимость сетки<input type="range" \
+      min="0" max="0.6" step="0.02" data-tg="alpha" value="${g.alpha}">\
+      </label><label class="f">Темнота сцены<input type="range" min="0" max="1" step="0.05" data-ts="darkness" value="${TS.sc.darkness}">\
+      </label></div>
+    <label class="chk"><input type="checkbox" data-ts="fog"${TS.sc.fog ? ' checked' : ''}><span>Туман войны</span>\
+      </label><button type="button" class="btn ghost sm" data-tfogreset="1">Сбросить разведанное</button></details>`;
+  }
+  function tokenPanel() {
+    if (TS.selLight)
+      return HTM`<h3>Свет</h3><div class="grid2 small"><label class="f">Ярко, клеток<input type="number" min="0" data-tl="bright" value="${TS.selLight.bright}">\
+        </label><label class="f">Сумрак, клеток<input type="number" min="0" data-tl="dim" value="${TS.selLight.dim}"></label>\
+        </div><button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
+    if (TS.selDraw) {
+      const d = TS.selDraw;
+      return HTM`<h3>Рисунок</h3>${
+        d.type === 'text'
+          ? HTM`<label class="f">Текст<input data-td="text" value="${esc(d.text || '')}"></label><label class="f">Размер<input type="number" min="8" max="200" data-td="size" \
+            value="${d.size || 28}">\
+            </label>`
+          : ''
+      }\
+        
+      \
+        <div class="grid2 small">\
+        <label class="f">Цвет<input type="color" data-td="color" value="${d.color}"></label><label class="f">Толщина<input type="number" min="1" max="40" data-td="width" \
+        value="${d.width}">\
+        </label></div>
+      ${
+        d.type !== 'text'
+          ? HTM`<label class="chk"><input type="checkbox" data-td="fill"${d.fill ? ' checked' : ''}><span>Заливка</span></label>\
+            <label class="chk"><input type="checkbox" data-td="blocks"${d.blocks ? ' checked' : ''}><span>Перекрывает обзор и проход</span>\
+            </label>`
+          : ''
+      }\
+        <label \
+        class="chk">\
+        <input type="checkbox" data-td="gm"${d.gm ? ' checked' : ''}><span>Только ведущему</span></label>
+      <details class="tb-menu"${d.trig ? ' open' : ''}>\
+        <summary>Зона-триггер</summary><div><label class="f">Название зоны<input data-td="name" value="${esc(d.name || '')}">\
+        </label><label class="f">Когда токен входит<select data-td="trig">${[
+          ['', 'ничего'],
+          ['msg', 'показать сообщение'],
+          ['tp', 'перенести в другую зону'],
+          ['reveal', 'показать скрытые токены в зоне'],
+          ['doors', 'открыть или закрыть двери в зоне'],
+          ['hurt', 'нанести урон статисту'],
+        ]
+          .map(([k, n]) => `<option value="${k}"${(d.trig || '') === k ? ' selected' : ''}>${n}</option>`)
+          .join('')}</select>\
+        </label>
+        ${
+          d.trig === 'msg'
+            ? HTM`<label class="f">Текст<textarea rows="2" data-td="tmsg">${esc(d.tmsg || '')}</textarea></label><label class="chk small">\
+              <input type="checkbox" data-td="tshow"${d.tshow ? ' checked' : ''}><span>показать и игрокам</span></label>`
+            : ''
+        }\
+        
+        \
+        ${
+          d.trig === 'tp'
+            ? HTM`<label class="f">Куда<select data-td="tto"><option value="">— зона —</option>${TS.sc.drawings
+                .filter(z => z !== d && z.name)
+                .map(z => `<option value="${z.id}"${d.tto === z.id ? ' selected' : ''}>${esc(z.name)}</option>`)
+                .join('')}\
+              </select>\
+              </label>`
+            : ''
+        }\
+        
+        \
+        ${
+          d.trig === 'hurt' ? `<label class="f">Урон (число или 2d6+1)<input data-td="thurt" value="${esc(d.thurt || '1d6')}"></label>` : ''
+        }\
+        
+        \
+        ${
+          d.trig
+            ? HTM`<label class="chk small"><input type="checkbox" data-td="tonce"${d.tonce ? ' checked' : ''}><span>только один раз</span>\
+              </label><label class="chk small"><input type="checkbox" data-td="tpc"${d.tpc ? ' checked' : ''}><span>только персонажи игроков</span>\
+              </label>${d.tdone ? '<button type="button" class="btn ghost sm" data-tzreset="1">Взвести снова</button>' : ''}`
+            : ''
+        }\
+        </div>\
+        </details>
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tdup="1">${icon('copy')}Копия</button>\
+        <button type="button" class="btn danger sm" data-tddel="1">${icon('delete')}Убрать</button></div>`;
+    }
+    if (!TS.sel)
+      return `<p class="muted">Выбери токен на карте. Колесо — масштаб, перетаскивание пустого места или правая кнопка — сдвиг.</p>`;
+    const t = TS.sel,
+      ch = t.charId && chars[t.charId],
+      V = tokVision(t),
+      L = tokLight(t);
+    return HTM`<h3>${esc(t.name)}</h3>${ch ? `<p class="muted">Персонаж: ${esc(ch.name)}. Зрение и свет берутся из его настроек токена.</p>` : ''}
+      <div class="grid2 \
+      small">\
+      <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label><label class="f" title="0,5 — крошечное существо (меньше клетки)">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" \
+      value="${t.size}">\
+      </label>
+      ${
+        ch
+          ? ''
+          : HTM`<label class="f">Хиты<input type="number" data-thp="v" value="${t.hp ? t.hp.v : ''}"></label><label class="f">Из<input type="number" data-thp="max" value="${t.hp ? t.hp.max : ''}\
+            ">\
+            </label><label class="f">Полоска 2 (синяя)<input type="number" data-tb2="v" value="${t.b2 ? t.b2.v : ''}"></label>\
+            <label class="f">Из<input type="number" data-tb2="max" value="${t.b2 ? t.b2.max : ''}"></label><label class="f">Полоска 3 (зеленая)<input type="number" \
+            data-tb3="v" value="${t.b3 ? t.b3.v : ''}">\
+            </label><label class="f">Из<input type="number" data-tb3="max" value="${t.b3 ? t.b3.max : ''}"></label><label class="f">Зрение в темноте<input type="number" \
+            min="0" data-tv="dark" value="${V.dark}">\
+            </label><label class="f">Свет, клеток<input type="number" min="0" data-tlt="dim" value="${L.dim}"></label>`
+      }\
+      </div>
+      \
+      <h4>Состояния</h4>${Conds.chips(ch ? ch.system : TS.sc.csys || '', ch ? ch.data : t, { rounds: true })}
+      ${
+        ch
+          ? ''
+          : HTM`<details class="tb-menu"${(t.loot || []).length || t.lootOpen ? ' open' : ''}><summary>Сундук или торговец</summary>\
+            <div><label class="f">Товары и добыча: «название | кол-во | цена» по строке<textarea rows="4" data-tloot="1" placeholder="Зелье лечения | 3 | 50">${esc(
+              (t.loot || []).map(x => [x.name, x.qty, x.price].join(' | ')).join('\n')
+            )}\
+            </textarea>\
+            </label>
+        ${
+          (t.loot || []).length
+            ? HTM`<label class="f">Кому<select data-tlwho="1">${
+                Object.values(chars)
+                  .filter(c => TS.sc.tokens.some(q => q.charId === c.id))
+                  .map(c => `<option value="${c.id}"${t.lootWho === c.id ? ' selected' : ''}>${esc(c.name || 'Без имени')}</option>`)
+                  .join('') || '<option value="">нет персонажей на сцене</option>'
+              }\
+              </select>\
+              </label><ul class="tb-loot">${t.loot
+                .map(
+                  (x, i) =>
+                    HTM`<li><span>${esc(x.name)} <small class="muted">×${x.qty}${x.price ? ' · ' + x.price : ''}</small></span><span class="row">\
+                      <button type="button" class="btn ghost sm" data-tlgive="${i}|0" title="Отдать бесплатно">Отдать</button>${
+                        x.price
+                          ? `<button type="button" class="btn ghost sm" data-tlgive="${i}|1" title="Списать цену с денег персонажа">Продать</button>`
+                          : ''
+                      }\
+                      </span>\
+                      </li>`
+                )
+                .join('')}\
+              </ul>`
+            : ''
+        }\
+            </div>\
+            </details>`
+      }\
+      
+      \
+      ${
+        (ch && ['gurps4', 'avpp'].includes(ch.system)) || (!ch && TS.sc.csys === 'gurps4')
+          ? HTM`<label class="f" title="GURPS, осколки: случайная часть тела за укрытием — осколок попадает в укрытие (Basic Set, с. 414)">Укрытие от осколков<select \
+            data-tt="fcov">${[
+              ['', 'нет'],
+              ['low', 'низкое: ноги, стопы, пах'],
+              ['high', 'по грудь: еще и торс'],
+            ]
+              .map(([k, n]) => `<option value="${k}"${(t.fcov || '') === k ? ' selected' : ''}>${n}</option>`)
+              .join('')}\
+            </select></label><label class="f" title="СП преграды плюс четверть ее ЕЖ (Basic Set, с. 408, 559). Пусто — осколок в закрытую часть тела остановлен">СП укрытия<input type="number" min="0" data-tt="fcovdr" value="${esc(t.fcovdr ?? '')}" placeholder="останавливает"></label>`
+          : ''
+      }\
+      <label class="chk">\
+      <input type="checkbox" data-tt="hidden"${t.hidden ? ' checked' : ''}><span>Скрыт от игроков</span></label>${
+        ch
+          ? ''
+          : HTM`<label class="chk"><input type="checkbox" data-tt="pc"${t.pc ? ' checked' : ''}><span>Видит как игрок (открывает туман)</span>\
+            </label>`
+      }\
+      
+      \
+      ${ch && engOf(t) && engOf(t).strikeList ? targetBox(t) : ''}${ch ? giveHTML(t, ch) : ''}
+      ${
+        ch
+          ? HTM`<div class="row gap"><button type="button" class="btn ghost sm" data-tquick="${ch.id}" title="Броски и ресурсы этого персонажа, не открывая лист">${icon('sheet')}\
+            Быстрый \
+            лист</button>\
+            </div>`
+          : ''
+      }\
+      
+      \
+      ${
+        ch && ch.system === 'fom2'
+          ? HTM`<div class="row gap"><button type="button" class="btn ghost sm" data-tres="phys:1">Стресс +1</button><button type="button" class="btn ghost sm" data-tres="phys:-1">Стресс \
+            −1</button>\
+            <button type="button" class="btn ghost sm" data-tres="mana:1">Мана −1</button><button type="button" class="btn ghost sm" data-tres="mana:-1">Мана +1</button>\
+            </div>`
+          : ''
+      }\
+      
+      \
+      <div class="row gap">\
+      <button type="button" class="btn ghost sm" data-timglib="1">Из библиотеки</button><button type="button" class="btn ghost sm" data-ttok="1" title="Собрать \
+      токен: форма, рамка, цвета, подпись">Мастерская токенов</button>\
+      <button type="button" class="btn ghost sm" data-timg="1">Картинка…</button>${
+        ch ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Лист</button>` : ''
+      }<button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button>\
+      </div>`;
+  }
+  function combatPanel() {
+    const C = TS.sc.combat;
+    if (!C.on)
+      return HTM`<h3>Бой</h3><p class="muted">Все токены сцены попадут в список. В FoM2 стороны бросают лидеров, потом ход передают друг другу.</p>\
+        <button type="button" class="btn" data-tcstart="1">${icon('initiative')}Начать бой</button><button type="button" class="btn ghost sm" data-tgroup="1" \
+        title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1">Раздать \
+        опыт</button>`;
+    const rows = C.list.map(c => ({ ...c, t: TS.sc.tokens.find(t => t.id === c.tid) })).filter(r => r.t);
+    if (C.mode === 'init') rows.sort((a, b) => (b.init ?? -99) - (a.init ?? -99));
+    const sys = TS.sysCache;
+    return HTM`<h3>Бой · раунд ${C.round}</h3><label class="f">Порядок<select data-tcmode="1"><option value="pass"${C.mode === 'pass' ? ' selected' : ''}>Передача хода \
+      (FoM2, Fate)</option>\
+      <option value="init"${C.mode === 'init' ? ' selected' : ''}>По инициативе</option></select></label>
+      <ul class="tb-init">${rows
+        .map(
+          r =>
+            HTM`<li class="${C.active === r.tid ? 'on' : ''}${r.acted ? ' done' : ''}"><select data-tcside="${r.tid}">${[
+              'Игроки',
+              'Противники',
+              'Третьи',
+            ]
+              .map(s => `<option${r.side === s ? ' selected' : ''}>${s}</option>`)
+              .join('')}</select>\
+              <b>${esc(r.t.name)}</b>
+        <input type="number" data-tcinit="${r.tid}" value="${r.init ?? ''}" placeholder="иниц.">${
+          r.t.charId && sys
+            ? HTM`<select data-tcsk="${r.tid}">${sys.skills
+                .map(s => `<option${(r.skill || 'Внимательность') === s.name ? ' selected' : ''}>${esc(s.name)}</option>`)
+                .join('')}\
+              </select>`
+            : ''
+        }\
+              <button \
+              type="button" class="x" data-tcroll="${r.tid}" title="Бросок инициативы">${icon('dice')}</button>\
+              <button type="button" class="btn ghost sm" data-tcact="${r.tid}">${C.active === r.tid ? 'Ходит' : r.acted ? 'Сходил' : 'Ход'}</button>\
+              </li>`
+        )
+        .join('')}\
+      </ul>
+      \
+      <div class="row gap">\
+      <button type="button" class="btn sm" data-tcnext="1">${C.mode === 'init' ? 'Следующий' : 'Завершить ход'}</button>\
+      <button type="button" class="btn ghost sm" data-tcround="1">Новый раунд</button><button type="button" class="btn ghost sm" data-tcend="1">Закончить бой</button>\
+      </div>`;
+  }
+  function addPanel() {
+    const B = TS.store.camp && typeof G$.Lore !== 'undefined' && G$.Lore.book(TS.store.camp),
+      list = TS.roster.filter(c => !B || G$.Lore.inCamp(c, B));
+    return HTM`<h3>Добавить на сцену${B ? ' <small class="muted">персонажи кампании</small>' : ''}</h3><ul class="tb-chars">${
+      list
+        .map(
+          c =>
+            `<li><button type="button" data-taddc="${c.id}"><span class="ava">${esc(
+              (c.name || '?')
+                .split(/\s+/)
+                .map(w => w[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()
+            )}</span>${esc(c.name || 'Без имени')}</button></li>`
+        )
+        .join('') || '<li class="muted">Нет персонажей</li>'
+    }\
+      </ul>\
+      <button type="button" class="btn ghost sm" data-taddn="1">${icon('plus')}Статист</button>`;
+  }
+  // активные сюжетные нити кампании поверх стола (по мотивам трекера Forien's Quest Log): цели отмечаются прямо здесь
+  // этажи (по мотивам Levels): сцены одной кампании с одинаковым «зданием» — этажи; переход кнопками, токен переносится на те же координаты
+  const floors = () =>
+    TS.sc.stack
+      ? TS.store.scenes
+          .filter(s => s.stack === TS.sc.stack && (s.camp || '') === (TS.sc.camp || ''))
+          .sort((a, b) => (Number(a.floor) || 0) - (Number(b.floor) || 0))
+      : [];
+  const floorNext = d => {
+    const F = floors(),
+      i = F.indexOf(TS.sc);
+    return F[i + d] || null;
+  };
+  function goScene(s) {
+    TS.sc = s;
+    TS.store.active = s.id;
+    TS.sel = TS.selLight = null;
+    TS.expC = TS.visC = null;
+    TS.dirtyVis = true;
+    save();
+    panel();
+    needThen();
+    floorBar();
+    fit();
+  }
+  function floorBar() {
+    const el = $('.tb-fl', TS.root);
+    if (!el) return;
+    const F = floors();
+    el.innerHTML =
+      F.length > 1
+        ? HTM`<button type="button" class="tb-ib" data-tflgo="1" title="Этаж выше"${floorNext(1) ? '' : ' disabled'}>▲</button>\
+          <span class="small" title="${esc(TS.sc.stack)}">этаж ${Number(TS.sc.floor) || 0}</span><button type="button" class="tb-ib" data-tflgo="-1" title="Этаж \
+          ниже"${floorNext(-1) ? '' : ' disabled'}>▼</button>\
+          <label class="chk small" title="Показывать бледными токены этажа ниже"><input type="checkbox" data-tbelow="1"${ui.below ? ' checked' : ''}>\
+          <span>ниже</span></label>`
+        : '';
+  }
+  // передача предмета между персонажами на сцене (по мотивам обмена в Item Piles)
+  const bagOf = ch => {
+    const S = G$.Sys.now(ch.system),
+      E = S && G$.Sys.eng(S);
+    return E && E.fate ? (ch.items = ch.items || []) : (ch.data.equip = ch.data.equip || []);
+  };
+  function giveHTML(t, ch) {
+    const bag = bagOf(ch),
+      others = TS.sc.tokens.filter(q => q !== t && q.charId && chars[q.charId] && chars[q.charId].system === ch.system);
+    if (!bag.length || !others.length) return '';
+    return HTM`<details class="tb-menu"><summary>Передать предмет</summary><div><select data-tgvi="1">${bag
+      .map((x, i) => `<option value="${i}">${esc(x.name || 'Предмет')}${Number(x.qty) > 1 ? ' ×' + x.qty : ''}</option>`)
+      .join('')}\
+      </select>\
+      <div class="row gap"><input type="number" min="1" value="1" data-tgvn="1" style="width:5rem" title="Сколько">\
+      <select data-tgvw="1">${others
+        .map(q => `<option value="${q.charId}">${esc(q.name || chars[q.charId].name)}</option>`)
+        .join('')}</select>\
+      <button type="button" class="btn ghost sm" data-tgive="1">Передать</button></div></div></details>`;
+  }
+  async function give(t) {
+    const ch = chars[t.charId],
+      to = chars[($('[data-tgvw]', TS.root) || {}).value],
+      bag = bagOf(ch),
+      i = Number(($('[data-tgvi]', TS.root) || {}).value),
+      it = bag[i];
+    if (!to || !it) return;
+    const have = Math.max(1, Number(it.qty) || 1),
+      n = Math.max(1, Math.min(have, Number(($('[data-tgvn]', TS.root) || {}).value) || 1)),
+      copy = { ...clone(it), qty: n };
+    // у получателя предмет лежит «с собой», не надет и вне контейнеров
+    delete copy.inside;
+    if ('worn' in copy) copy.worn = false;
+    if ('id' in copy && !('uid' in copy)) copy.id = uid();
+    if ('uid' in copy) copy.uid = uid();
+    // боезапас: отданный магазин вынимается из оружия; отданное оружие уходит незаряженным
+    delete copy.loaded;
+    if (it.mag && n >= have)
+      bag.forEach(x => {
+        if (x.loaded === Ammo.id(it)) delete x.loaded;
+      });
+    if (n >= have) bag.splice(i, 1);
+    else it.qty = have - n;
+    // содержимое переданного контейнера остается у владельца россыпью
+    bag.forEach(x => {
+      if (x.inside && x.inside === (it.uid || it.id) && n >= have) delete x.inside;
+    });
+    bagOf(to).push(copy);
+    await api.charSave(ch);
+    await api.charSave(to);
+    panel();
+    toast(`${ch.name} → ${to.name}: ${it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
+  }
+  // раздача опыта персонажам сцены (по мотивам Monk's TokenBar): GURPS — очки персонажа, D&D — опыт на листе, остальные — счетчик опыта у персонажа
+  function xpDialog() {
+    const P = [...new Set(TS.sc.tokens.filter(t => t.charId && chars[t.charId]).map(t => chars[t.charId]))];
+    if (!P.length) return toast('На сцене нет персонажей', 'bad');
+    const cur = c => {
+        const S = G$.Sys.now(c.system),
+          e = S && S.engine;
+        return e === 'gurps4'
+          ? ['очков персонажа', Number(c.data.total) || 0]
+          : e === 'dnd2024'
+            ? ['опыта', Number(c.data.xp) || 0]
+            : ['опыта', Number(c.xp) || 0];
+      },
+      box = G$.Rules.modal(
+        HTM`<h2>Раздать опыт</h2><div class="row gap"><label class="f">Сколько<input type="number" id="xpN" value="1"></label>\
+          <label class="chk small"><input type="checkbox" id="xpSplit"><span>поделить поровну (иначе каждому столько)</span>\
+          </label></div>
+        <table class="g-sk">${P.map(
+          c =>
+            HTM`<tr><td><label class="chk small"><input type="checkbox" data-xpc="${c.id}" checked><span>${esc(c.name)}</span>\
+              </label></td><td class="muted">${cur(c)[1]} ${cur(c)[0]}</td></tr>`
+        ).join('')}\
+          </table>
+        \
+          <div class="row gap"><button type="button" class="btn" id="xpGo">Раздать</button></div>`
+      );
+    box.querySelector('#xpGo').onclick = async () => {
+      const ids = [...box.querySelectorAll('[data-xpc]:checked')].map(x => x.dataset.xpc),
+        total = Number(box.querySelector('#xpN').value) || 0;
+      if (!ids.length || !total) return;
+      const each = box.querySelector('#xpSplit').checked ? Math.floor(total / ids.length) : total;
+      for (const id of ids) {
+        const c = chars[id],
+          S = await G$.Sys.get(c.system);
+        if (S.engine === 'gurps4') c.data.total = (Number(c.data.total) || 0) + each;
+        else if (S.engine === 'dnd2024') c.data.xp = (Number(c.data.xp) || 0) + each;
+        else c.xp = (Number(c.xp) || 0) + each;
+        await api.charSave(c);
+      }
+      (box.closest('#mdl') || box).remove();
+      toast(`Опыт роздан: по ${each} — ${ids.length} персонажам`);
+    };
+  }
+  // командная строка стола (по мотивам чат-команд): /r 2d6+3 — бросок, /hp −5 — хиты выбранного статиста или урон персонажу
+  function command(txt) {
+    const m = /^\/(\w+)\s*(.*)$/.exec(txt.trim());
+    if (!m) return toast('Команды: /r 2d6+3, /hp -5', 'bad');
+    if (m[1] === 'r' || m[1] === 'roll') {
+      try {
+        const r = rollExpr(m[2]);
+        return toast(`${m[2]} = ${r.total}`);
+      } catch (e) {
+        return toast('Не понял выражение: ' + m[2], 'bad');
+      }
+    }
+    if (m[1] === 'hp') {
+      const n = Number(m[2].replace('−', '-'));
+      if (!TS.sel || !n) return toast('Выбери токен и укажи число: /hp -5', 'bad');
+      const ch = TS.sel.charId && chars[TS.sel.charId];
+      if (!ch && TS.sel.hp && TS.sel.hp.max) {
+        TS.sel.hp.v = Math.max(0, Math.min(TS.sel.hp.max, (Number(TS.sel.hp.v) || 0) + n));
+        save();
+        panel();
+        draw();
+        return toast(`${TS.sel.name}: ${TS.sel.hp.v} из ${TS.sel.hp.max}`);
+      }
+      const E = ch && engOf(TS.sel);
+      if (ch && n < 0 && E && E.hurt) {
+        E.hurt(G$.Sys.now(ch.system), ch.data, -n);
+        api.charSave(ch);
+        panel();
+        draw();
+        return toast(`${ch.name}: урон ${-n}`);
+      }
+      return toast('Лечение персонажа делается на листе', 'bad');
+    }
+    toast('Команды: /r 2d6+3, /hp -5', 'bad');
+  }
+  function questsHTML() {
+    const B = TS.store.camp && typeof G$.Lore !== 'undefined' && G$.Lore.book(TS.store.camp),
+      TH = B && B.chron ? (B.chron.threads || []).filter(x => x.status === 'active') : [];
+    if (!TH.length) return '';
+    return HTM`<section class="tb-box"><details class="tb-menu"${ui.quests ? ' open' : ''} data-tqopen="1"><summary>Активные нити (${TH.length})</summary>\
+      <div>${TH.map(
+        x =>
+          HTM`<div class="tb-q"><b>${esc(x.title)}</b>${(x.goals || [])
+            .map(
+              (g, i) =>
+                HTM`<label class="chk small"><input type="checkbox" data-tqg="${x.id}|${i}"${g.done ? ' checked' : ''}><span>${esc(g.t)}</span>\
+                  </label>`
+            )
+            .join('')}\
+            ${x.reward ? `<small class="muted">Награда: ${esc(x.reward)}</small>` : ''}</div>`
+      ).join('')}\
+      </div>\
+      </details></section>`;
+  }
+  // встречный бросок двух токенов (по мотивам Monk's TokenBar): у каждого своя проверка, сравниваются итоги
+  function versus(t) {
+    const g = TS.sc.tokens.find(q => q.id === t.tgt);
+    if (!g) return toast('Сначала выбери цель', 'bad');
+    const side = q => {
+        const ch = q.charId && chars[q.charId];
+        return { q, ch, L: ch ? G$.Sys.checks(ch) : [] };
+      },
+      A = side(t),
+      D = side(g),
+      kind = (A.L[0] || D.L[0] || {}).kind || 'd20',
+      pick = (S, k) =>
+        S.L.length
+          ? HTM`<label class="f">${esc(S.q.name || 'Токен')}<select data-vs="${k}">${S.L.map(
+              c => `<option value="${esc(c.name)}">${esc(c.name)} ${kind === 'gurps' ? c.v : sign(c.v)}</option>`
+            ).join('')}\
+            </select>\
+            </label>`
+          : HTM`<label class="f">${esc(S.q.name || 'Токен')}: значение<input type="number" data-vs="${k}" value="${kind === 'gurps' ? 10 : 0}">\
+            </label>`,
+      box = G$.Rules.modal(
+        HTM`<h2>Встречный бросок</h2><div class="row gap">${pick(A, 'a')}${pick(D, 'b')}</div><div class="row gap"><button type="button" class="btn" data-vsgo="1">${icon('dice')}\
+          Бросить</button>\
+          </div><div data-vsout="1"></div><p class="small muted">${
+            kind === 'gurps'
+              ? 'GURPS, быстрое состязание: побеждает тот, у кого запас успеха больше (или провал меньше).'
+              : kind === 'fate'
+                ? 'Fate: 4dF + навык у каждого, разница — сдвиги.'
+                : 'd20 + модификатор у каждого, побеждает больший итог.'
+          }</p>`
+      );
+    box.addEventListener('click', e => {
+      if (!e.target.closest('[data-vsgo]')) return;
+      const one = (S, k) => {
+        const el = $(`[data-vs="${k}"]`, box),
+          c = S.L.find(x => x.name === el.value),
+          v = c ? c.v : Number(el.value) || 0,
+          nm = (S.q.name || 'Токен') + (c ? ' (' + c.name + ')' : '');
+        if (kind === 'gurps') {
+          const r = d6() + d6() + d6();
+          return { nm, score: v - r, txt: `3d6 = ${r} против ${v}: ${v - r >= 0 ? 'успех на ' + (v - r) : 'провал на ' + (r - v)}` };
+        }
+        if (kind === 'fate') {
+          const d = dF(),
+            s = d.reduce((n, x) => n + x, 0) + v;
+          return { nm, score: s, txt: `4dF ${fTxt(d)} ${sign(v)} = ${sign(s)}` };
+        }
+        const r = d20();
+        return { nm, score: r + v, txt: `d20 = ${r} ${sign(v)} = ${r + v}` };
+      };
+      const x = one(A, 'a'),
+        y = one(D, 'b'),
+        df = x.score - y.score;
+      $('[data-vsout]', box).innerHTML = HTM`<p>${esc(x.nm)}: ${esc(x.txt)}</p><p>${esc(y.nm)}: ${esc(y.txt)}</p><p><b>${
+        df === 0 ? 'Ничья' : 'Победа: ' + esc(df > 0 ? x.nm : y.nm) + ', разница ' + Math.abs(df)
+      }</b>\
+        </p>`;
+    });
+  }
+  function panel() {
+    const sn = $('.tb-scn', TS.root);
+    if (sn) sn.textContent = TS.sc ? TS.sc.name : '';
+    const r = $('.tb-r', TS.root);
+    if (r)
+      r.innerHTML = HTM`<section class="tb-box">${tokenPanel()}</section><section class="tb-box">${combatPanel()}</section><section class="tb-box">${atkLogHTML()}</section>${questsHTML()}\
+        <section \
+        class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5" title="Команда и Enter"></section>`;
+    floorBar();
+    const l = $('.tb-l', TS.root);
+    if (l) l.innerHTML = `<section class="tb-box">${sceneList()}${sceneProps()}</section><section class="tb-box">${addPanel()}</section>`;
+  }
+
+  function centerOn(t) {
+    const W = TS.cv.clientWidth,
+      H = TS.cv.clientHeight,
+      [x, y] = tc(t);
+    TS.view.x = W / 2 - x * TS.view.s;
+    TS.view.y = H / 2 - y * TS.view.s;
+    draw();
+  }
+  function fit() {
+    const W = TS.cv.clientWidth,
+      H = TS.cv.clientHeight;
+    TS.view.s = Math.min(W / TS.sc.w, H / TS.sc.h) * 0.95;
+    TS.view.x = (W - TS.sc.w * TS.view.s) / 2;
+    TS.view.y = (H - TS.sc.h * TS.view.s) / 2;
+    draw();
+  }
+  function addToken(o) {
+    const c = cell(),
+      n = TS.sc.tokens.length;
+    const t = { id: uid(), size: 1, x: (2 + (n % 8)) * c, y: (2 + Math.floor(n / 8)) * c, ...o };
+    TS.sc.tokens.push(t);
+    TS.sel = t;
+    TS.dirtyVis = true;
+    if (TS.sc.combat.on) TS.sc.combat.list.push({ tid: t.id, side: t.charId ? 'Игроки' : 'Противники', acted: false });
+    save();
+    panel();
+    draw();
+  }
+  // новый раунд: счетчики состояний у токенов и персонажей на сцене
+  function tickConds() {
+    const ended = [];
+    TS.sc.tokens.forEach(t => {
+      const ch = t.charId && chars[t.charId],
+        h = ch ? ch.data : t,
+        r = Conds.tick(h, ch ? ch.system : TS.sc.csys || '');
+      // маневр действует до своего следующего хода — в новом раунде выбирается заново
+      delete t.man;
+      // перезарядка: каждый раунд уходит на «Подготовку», пока не кончится время
+      if (t.reload) {
+        t.man = 'ready';
+        t.reload.left -= 1;
+        if (t.reload.left <= 0) reloadDone(t).then(msg => msg && (toast(msg), panel(), draw()));
+      }
+      if (r.length) {
+        ended.push(`${t.name}: ${r.join(', ')}`);
+        if (ch)
+          api.charLoad(ch.id).then(f => {
+            if (f) {
+              f.data.conds = ch.data.conds;
+              api.charSave(f);
+              chars[ch.id] = f;
+            }
+          });
+      }
+    });
+    if (ended.length) toast('Закончилось: ' + ended.join('; '));
+  }
+  function resCharTrack(ch, k, d) {
+    const R = FOM2.resources(TS.sysCache, ch.data),
+      max = R[k].max,
+      used = ((ch.data.tracks || {})[k] || []).filter(Boolean).length,
+      n = Math.max(0, Math.min(max, used + d));
+    ch.data.tracks[k] = Array.from({ length: max }, (_, i) => (i < n ? 1 : 0));
+    api.charSave(ch);
+    draw();
+    push();
+  }
+
+  return {
+    inCampScene,
+    floors,
+    floorNext,
+    goScene,
+    give,
+    xpDialog,
+    command,
+    versus,
+    panel,
+    centerOn,
+    fit,
+    addToken,
+    tickConds,
+    resCharTrack,
+  };
+}
+export { makePanels };

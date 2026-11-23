@@ -1,0 +1,166 @@
+{
+ "system": "pf2",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "pf2-tabs",
+ "name": "Экран · на вкладках",
+ "kind": "screen",
+ "mode": "grid",
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Основа",
+   "items": [
+    {
+     "id": "o1",
+     "type": "pf2.hero",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 6,
+     "p": {
+      "fields": "Имя, Предок, Наследие, Предыстория, Класс, Уровень"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "pf2.abilities",
+     "x": 0,
+     "y": 6,
+     "w": 12,
+     "h": 4,
+     "p": {
+      "show": "модификатор"
+     }
+    },
+    {
+     "id": "o3",
+     "type": "pf2.defense",
+     "x": 0,
+     "y": 10,
+     "w": 12,
+     "h": 6,
+     "p": {
+      "acBreak": false,
+      "speedUnit": "м"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "title": "Навыки",
+   "items": [
+    {
+     "id": "o21",
+     "type": "pf2.saves",
+     "x": 0,
+     "y": 0,
+     "w": 5,
+     "h": 5,
+     "p": {
+      "perception": true,
+      "ranks": true
+     }
+    },
+    {
+     "id": "o22",
+     "type": "pf2.skills",
+     "x": 5,
+     "y": 0,
+     "w": 7,
+     "h": 15,
+     "p": {
+      "lore": 2,
+      "abil": false,
+      "armorPenalty": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "p3",
+   "title": "Бой",
+   "items": [
+    {
+     "id": "o41",
+     "type": "pf2.strikes",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 4,
+     "p": {
+      "caption": "Удары",
+      "show": "все",
+      "rows": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": "p4",
+   "title": "Магия",
+   "items": [
+    {
+     "id": "o61",
+     "type": "pf2.spells",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 7,
+     "p": {
+      "tradition": "по классу",
+      "kind": "подготовка",
+      "maxRank": 10,
+      "focus": 3,
+      "rows": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "p5",
+   "title": "Черты",
+   "items": [
+    {
+     "id": "o81",
+     "type": "pf2.feats",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 9,
+     "p": {
+      "fromLvl": 1,
+      "toLvl": 20,
+      "groups": "все"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p6",
+   "title": "Снаряжение",
+   "items": [
+    {
+     "id": "o101",
+     "type": "pf2.gear",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 7,
+     "p": {
+      "caption": "Снаряжение",
+      "section": "все",
+      "bulk": true,
+      "rows": 8
+     }
+    }
+   ]
+  }
+ ]
+}

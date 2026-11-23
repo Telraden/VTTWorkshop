@@ -1,0 +1,697 @@
+import { TS } from './table-state.js';
+import { G$ } from './reg.js';
+import { $, Basket, clone, imgX, rollAny, toast, uid } from './util.js';
+import { FOM2 } from './engine-fom2.js';
+import { Conds } from './conds.js';
+import { MAN, manText } from './combat.js';
+// Стол: обработчики нажатий и полей ввода в панелях.
+// Вынесено из table.js. T — доступ к состоянию и функциям стола.
+function makeEvents(T) {
+  // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  const addToken = (...a) => T.addToken(...a),
+    attack = (...a) => T.attack(...a),
+    blankScene = (...a) => T.blankScene(...a),
+    cell = (...a) => T.cell(...a),
+    centerOn = (...a) => T.centerOn(...a),
+    command = (...a) => T.command(...a),
+    draw = (...a) => T.draw(...a),
+    engOf = (...a) => T.engOf(...a),
+    fateAdjust = (...a) => T.fateAdjust(...a),
+    fit = (...a) => T.fit(...a),
+    floorNext = (...a) => T.floorNext(...a),
+    give = (...a) => T.give(...a),
+    goScene = (...a) => T.goScene(...a),
+    groupRoll = (...a) => T.groupRoll(...a),
+    gurpsTok = (...a) => T.gurpsTok(...a),
+    inCampScene = (...a) => T.inCampScene(...a),
+    need = (...a) => T.need(...a),
+    needThen = (...a) => T.needThen(...a),
+    panel = (...a) => T.panel(...a),
+    pickLib = (...a) => T.pickLib(...a),
+    push = (...a) => T.push(...a),
+    reloadDone = (...a) => T.reloadDone(...a),
+    resCharTrack = (...a) => T.resCharTrack(...a),
+    save = (...a) => T.save(...a),
+    setTool = (...a) => T.setTool(...a),
+    subBar = (...a) => T.subBar(...a),
+    swapMag = (...a) => T.swapMag(...a),
+    targetCalc = (...a) => T.targetCalc(...a),
+    tickConds = (...a) => T.tickConds(...a),
+    undoAttack = (...a) => T.undoAttack(...a),
+    useCamp = (...a) => T.useCamp(...a),
+    versus = (...a) => T.versus(...a),
+    xpDialog = (...a) => T.xpDialog(...a);
+  // постоянные объекты стола
+  const { chars, ui } = TS;
+  // ---------- обработчики панелей стола ----------
+  // нажатия кнопок в панелях и на полотне стола
+  async function onClick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.ttool) return setTool(b.dataset.ttool);
+    if (b.dataset.tui) {
+      const k = b.dataset.tui;
+      ui[k] = !ui[k];
+      b.classList.toggle('on', ui[k]);
+      if (k === 'left') $('.tb-l', TS.root).hidden = !ui.left;
+      else {
+        $('.tb', TS.root).classList.toggle('no-r', !ui.right);
+        setTimeout(draw, 30);
+      }
+      return;
+    }
+    if (b.dataset.ttip) return toast(b.title);
+    if (b.dataset.twm) {
+      TS.wallMode = b.dataset.twm;
+      TS.wallStart = null;
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return;
+    }
+    if (b.dataset.tms) {
+      TS.mShape = b.dataset.tms;
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return;
+    }
+    if (b.dataset.tmsn) {
+      TS.mSnap = b.dataset.tmsn;
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return;
+    }
+    if (b.dataset.tmclr) {
+      TS.sc.templates = [];
+      save();
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return draw();
+    }
+    if (b.dataset.tdm) {
+      TS.drawMode = b.dataset.tdm;
+      TS.drag = null;
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return;
+    }
+    if (b.dataset.tddel && TS.selDraw) {
+      TS.sc.drawings = TS.sc.drawings.filter(d => d !== TS.selDraw);
+      if (TS.selDraw.blocks) TS.dirtyVis = true;
+      TS.selDraw = null;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tdup && TS.selDraw) {
+      const n = clone(TS.selDraw);
+      n.id = uid();
+      n.pts = n.pts.map(([a, c]) => [a + cell() / 2, c + cell() / 2]);
+      TS.sc.drawings.push(n);
+      TS.selDraw = n;
+      if (n.blocks) TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tfit) return fit();
+    if (b.dataset.tplayer) {
+      push();
+      if (api.tableOpenPlayer) {
+        api.tableOpenPlayer().then(() => {
+          [800, 1600, 3000].forEach(t => setTimeout(push, t));
+        });
+      } else window.open(location.pathname + '?player=1', 'vttplayer', 'width=1280,height=800');
+      return;
+    }
+    if (b.dataset.tscene) {
+      TS.sc = TS.store.scenes.find(s => s.id === b.dataset.tscene);
+      TS.store.active = TS.sc.id;
+      TS.sel = TS.selLight = null;
+      TS.expC = TS.visC = null;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      needThen();
+      return fit();
+    }
+    if (b.dataset.tsnew) {
+      const s = blankScene('Сцена ' + (TS.store.scenes.filter(inCampScene).length + 1));
+      if (TS.store.camp) s.camp = TS.store.camp;
+      TS.store.scenes.push(s);
+      TS.sc = s;
+      TS.store.active = s.id;
+      TS.expC = TS.visC = null;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return fit();
+    }
+    if (b.dataset.tsdel) {
+      if (TS.store.scenes.length < 2) return toast('Нужна хотя бы одна сцена');
+      if (!confirm(`Удалить сцену «${TS.sc.name}»?`)) return;
+      TS.store.scenes = TS.store.scenes.filter(s => s !== TS.sc);
+      useCamp(TS.store.camp);
+      TS.expC = TS.visC = null;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return fit();
+    }
+    if (b.dataset.tmap) {
+      const src = await api.imgPick();
+      if (!src) return;
+      const i = imgX();
+      i.onload = () => {
+        TS.sc.map = src;
+        TS.sc.w = i.width;
+        TS.sc.h = i.height;
+        TS.expC = TS.visC = null;
+        TS.dirtyVis = true;
+        save();
+        panel();
+        fit();
+        toast(`Карта ${i.width}×${i.height}. Подгони размер клетки под сетку карты.`);
+      };
+      i.src = src;
+      return;
+    }
+    if (b.dataset.tmapx) {
+      TS.sc.map = null;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tfogreset) {
+      if (!confirm('Сбросить разведанную область?')) return;
+      TS.sc.explored = null;
+      TS.expC = null;
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (b.dataset.taddc) {
+      await need([b.dataset.taddc]);
+      const c = chars[b.dataset.taddc];
+      if (!c) return toast('Персонаж не найден');
+      return addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1 });
+    }
+    if (b.dataset.taddn)
+      return addToken({
+        name: 'Статист ' + (TS.sc.tokens.filter(t => !t.charId).length + 1),
+        hp: { v: 3, max: 3 },
+        vision: { dark: 0 },
+        light: { dim: 0 },
+      });
+    if (b.dataset.tdel && TS.sel) {
+      TS.sc.tokens = TS.sc.tokens.filter(t => t !== TS.sel);
+      TS.sc.combat.list = TS.sc.combat.list.filter(c => c.tid !== TS.sel.id);
+      TS.sel = null;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tldel && TS.selLight) {
+      TS.sc.lights = TS.sc.lights.filter(l => l !== TS.selLight);
+      TS.selLight = null;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.timg && TS.sel) {
+      const src = await api.imgPick();
+      if (src) {
+        TS.sel.img = src;
+        save();
+        draw();
+      }
+      return;
+    }
+    if (b.dataset.topen) {
+      G$.state.char = null;
+      return G$.go('char', { charId: b.dataset.topen, tab: 'sheet' });
+    }
+    if (TS.sel && (b.dataset.cnd || b.dataset.cndadd !== undefined)) {
+      const ch = TS.sel.charId && chars[TS.sel.charId];
+      Conds.click(b, ch ? ch.system : TS.sc.csys || '', ch ? ch.data : TS.sel, async () => {
+        if (ch) {
+          const f = await api.charLoad(ch.id);
+          if (f) {
+            f.data.conds = ch.data.conds;
+            await api.charSave(f);
+            chars[ch.id] = f;
+          }
+        }
+        save();
+        panel();
+        draw();
+        push();
+      });
+      return;
+    }
+    if (b.dataset.timglib && TS.sel) {
+      const png = await pickLib();
+      if (png) {
+        TS.sel.img = png;
+        save();
+        panel();
+        draw();
+      }
+      return;
+    }
+    if (b.dataset.tlgive && TS.sel) {
+      const [i, pay] = b.dataset.tlgive.split('|').map(Number),
+        x = TS.sel.loot[i],
+        ch = chars[TS.sel.lootWho || ($('[data-tlwho]', TS.root) || {}).value];
+      if (!ch) return toast('Выбери, кому отдать: персонаж должен стоять на сцене', 'bad');
+      const S = await G$.Sys.get(ch.system),
+        E = G$.Sys.eng(S);
+      if (!E || !E.addItem) return toast('Для этой системы предмет добавь на листе вручную', 'bad');
+      if (pay) {
+        if (!G$.Shop.can(S)) return toast('В этой системе деньги не считаются: отдай бесплатно', 'bad');
+        const r = G$.Shop.pay(S, ch.data, Number(x.price) || 0);
+        if (!r.ok) return toast(r.text, 'bad');
+      }
+      E.addItem(S, ch, { name: x.name, qty: 1, price: Number(x.price) || 0 });
+      await api.charSave(ch);
+      x.qty = (Number(x.qty) || 1) - 1;
+      if (x.qty <= 0) TS.sel.loot.splice(i, 1);
+      save();
+      panel();
+      return toast(`${ch.name || 'Персонаж'} получает: ${x.name}${pay ? ', оплачено ' + x.price + ' ' + G$.Shop.unit(S) : ''}`);
+    }
+    if (b.dataset.ttb && TS.sel) {
+      const r = targetCalc(TS.sel);
+      if (!r) return;
+      const nm = r.g.name || 'цель';
+      if (b.dataset.ttb === 'r') {
+        Basket.add(`Дальность до «${nm}»`, r.range);
+        if (r.sm) Basket.add('Размер цели', r.sm);
+        if (r.post) Basket.add('Цель ' + r.post[0], r.post[1]);
+      } else Basket.add(TS.sc.relSM ? 'Разница размеров' : 'Размер цели', r.smM);
+      return toast('Поправки по цели в корзине: следующий бросок их заберет');
+    }
+    if (b.dataset.tatk !== undefined && TS.sel) return attack(TS.sel, Number(b.dataset.tatk));
+    if (b.dataset.tundo) return undoAttack(b.dataset.tundo);
+    if (b.dataset.tfadj) return fateAdjust(...b.dataset.tfadj.split('|'));
+    if (b.dataset.talclr) {
+      TS.sc.atkLog = [];
+      save();
+      return panel();
+    }
+    if (b.dataset.tzreset && TS.selDraw) {
+      TS.selDraw.tdone = false;
+      save();
+      return panel();
+    }
+    if (b.dataset.tquick) return G$.Quick.openFor(b.dataset.tquick);
+    if (b.dataset.ttok) return G$.go('tokens');
+    if (b.dataset.tgroup) return groupRoll();
+    if (b.dataset.tmag && TS.sel) return swapMag(TS.sel, b.dataset.tmag);
+    if (b.dataset.tmagnow && TS.sel && TS.sel.reload) {
+      toast(await reloadDone(TS.sel));
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tvs && TS.sel) return versus(TS.sel);
+    if (b.dataset.txp) return xpDialog();
+    if (b.dataset.tgive && TS.sel) return give(TS.sel);
+    if (b.dataset.tflgo) {
+      const s = floorNext(Number(b.dataset.tflgo));
+      return s ? goScene(s) : null;
+    }
+    if (b.dataset.tres && TS.sel) {
+      const [k, d] = b.dataset.tres.split(':');
+      return resCharTrack(chars[TS.sel.charId], k, Number(d));
+    }
+    const C = TS.sc.combat;
+    if (b.dataset.tcstart) {
+      C.on = true;
+      C.round = 1;
+      C.active = null;
+      C.mode = C.mode || 'pass';
+      C.list = TS.sc.tokens.map(t => ({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false }));
+      save();
+      return panel();
+    }
+    if (b.dataset.tcend) {
+      C.on = false;
+      C.active = null;
+      // бой окончен: начатые перезарядки заканчиваются, маневры снимаются
+      for (const q of TS.sc.tokens) {
+        delete q.man;
+        if (q.reload) await reloadDone(q);
+      }
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tcroll) {
+      const r = C.list.find(x => x.tid === b.dataset.tcroll),
+        t = TS.sc.tokens.find(x => x.id === r.tid),
+        ch = t.charId && chars[t.charId];
+      if (ch && ch.system === 'fom2' && TS.sysCache) {
+        const sk = r.skill || 'Внимательность',
+          v = FOM2.skills(TS.sysCache, ch.data)[sk] || 0;
+        r.init = rollAny({ kind: 'fate', title: `${t.name}: инициатива (${sk})`, mod: v });
+      } else if (ch && gurpsTok(t)) {
+        // порядок хода GURPS: базовая скорость, при равенстве ЛВ, затем случай (Basic Set, с. 363)
+        const dq = engOf(t).defOf(G$.Sys.now(ch.system), ch.data);
+        r.init = Math.round((dq.bs * 100 + dq.dx / 100 + Math.random() / 1000) * 1000) / 1000;
+        toast(`${t.name}: ход по базовой скорости ${dq.bs} (при равенстве — по ЛВ ${dq.dx})`);
+      } else if (!ch && (TS.sc.csys === 'gurps4' || TS.sc.tokens.some(q => q.charId && gurpsTok(q)))) {
+        // статист в бою GURPS: базовая скорость берется из поля поправки (пусто — 5)
+        const bsv = Number(r.mod) || 5;
+        r.init = Math.round((bsv * 100 + 0.1 + Math.random() / 1000) * 1000) / 1000;
+        toast(`${t.name}: ход по базовой скорости ${bsv} (впиши скорость статиста в поле поправки)`);
+      } else r.init = rollAny({ kind: 'd20', title: `${t.name}: инициатива`, mod: Number(r.mod) || 0 });
+      save();
+      return panel();
+    }
+    if (b.dataset.tcact) {
+      C.active = b.dataset.tcact;
+      const t = TS.sc.tokens.find(x => x.id === C.active);
+      if (t) centerOn(t);
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tcnext) {
+      const cur = C.list.find(x => x.tid === C.active);
+      if (cur) cur.acted = true;
+      let order = C.list.filter(x => TS.sc.tokens.some(t => t.id === x.tid));
+      if (C.mode === 'init') order = order.sort((a, b2) => (b2.init ?? -99) - (a.init ?? -99));
+      const nx = order.find(x => !x.acted);
+      if (!nx) {
+        C.round++;
+        tickConds();
+        C.list.forEach(x => (x.acted = false));
+        C.active = C.mode === 'init' ? (order[0] || {}).tid : null;
+        toast(`Раунд ${C.round}`);
+      } else if (C.mode === 'init') C.active = nx.tid;
+      else C.active = null;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tcround) {
+      C.round++;
+      tickConds();
+      C.list.forEach(x => (x.acted = false));
+      C.active = null;
+      save();
+      panel();
+      return draw();
+    }
+  }
+  // поля ввода панелей: fin — значение введено окончательно (change), иначе идет набор (input)
+  function onField(e, fin) {
+    const t = e.target;
+    if (t.dataset.tmk !== undefined) {
+      TS.mKeep = t.checked;
+    }
+    if (t.dataset.tbelow) {
+      ui.below = t.checked;
+      if (ui.below) {
+        const lo = floorNext(-1);
+        if (lo) need(lo.tokens.map(q => q.charId).filter(Boolean)).then(draw);
+      }
+      return draw();
+    }
+    if (t.dataset.tmlinger) {
+      ui.linger = Number(t.value);
+      return;
+    }
+    if (t.dataset.tst) {
+      TS.style[t.dataset.tst] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) || 1 : t.value;
+      return;
+    }
+    if (t.dataset.td && TS.selDraw) {
+      TS.selDraw[t.dataset.td] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) || 1 : t.value;
+      if (t.dataset.td === 'blocks' || TS.selDraw.blocks) TS.dirtyVis = true;
+      save();
+      if (t.dataset.td === 'trig') panel();
+      return draw();
+    }
+    if (t.dataset.tcamp) {
+      useCamp(t.value);
+      save();
+      panel();
+      return fit();
+    }
+    if (t.dataset.tsmove && t.value) {
+      TS.sc.camp = t.value === '-' ? '' : t.value;
+      useCamp(TS.sc.camp);
+      save();
+      panel();
+      toast('Сцена перенесена');
+      return fit();
+    }
+    if (t.dataset.ttd && TS.sel) {
+      TS.sel.tdef = t.value;
+      return save();
+    }
+    if (t.dataset.ttl && TS.sel) {
+      TS.sel.tloc = t.value;
+      return save();
+    }
+    if (t.dataset.tqg) {
+      const [id, i] = t.dataset.tqg.split('|'),
+        B = G$.Lore.book(TS.store.camp),
+        x = B && B.chron && (B.chron.threads || []).find(y => y.id === id);
+      if (x && x.goals[i]) {
+        x.goals[i].done = t.checked;
+        G$.Lore.persist();
+        ui.quests = true;
+      }
+      return;
+    }
+    if (t.dataset.ttman && TS.sel) {
+      const q = t.dataset.ttman === 'a' ? TS.sel : TS.sc.tokens.find(x => x.id === TS.sel.tgt);
+      if (q) {
+        q.man = t.value;
+        save();
+        // цели оценки и прицеливания запоминаются: бонус добавится к следующей атаке по той же цели
+        if (t.value === 'evaluate' || t.value === 'aim') {
+          const k = t.value === 'aim' ? 'aimAt' : 'evalAt',
+            same = q[k] && q[k].tgt === q.tgt,
+            c = same ? q[k].n : 0;
+          // одно и то же изменение приходит двумя событиями подряд — второй раз не считаем
+          if (!(same && Date.now() - (q[k].at || 0) < 800)) q[k] = { tgt: q.tgt || '', n: Math.min(3, c + 1), at: Date.now() };
+        }
+        if (t.value && manText(t.value)) toast(`${q.name || 'Токен'}: ${MAN[t.value][0]} — ${manText(t.value)}`);
+        draw();
+      }
+      return;
+    }
+    if (t.dataset.ttp && TS.sel) {
+      const g2 = TS.sc.tokens.find(x => x.id === TS.sel.tgt);
+      if (g2) {
+        g2[t.dataset.ttp] = t.dataset.ttp === 'vuln' ? Number(t.value) || 1 : t.value;
+        save();
+      }
+      return;
+    }
+    if (t.dataset.ttshots && TS.sel) {
+      TS.sel.tshots = Math.max(1, Number(t.value) || 1);
+      return save();
+    }
+    if (t.dataset.ttfd && TS.sel) {
+      TS.sel.tfd = t.value;
+      return save();
+    }
+    if (t.dataset.ttfk && TS.sel) {
+      TS.sel.tfk = t.value;
+      return save();
+    }
+    if (t.dataset.ttexd !== undefined && TS.sel) {
+      TS.sel.texd = t.value;
+      return save();
+    }
+    if (t.dataset.ttgcov && TS.sel) {
+      TS.sel.tgcov = t.value;
+      return save();
+    }
+    if (t.dataset.ttgcovdr && TS.sel) {
+      TS.sel.tgcovdr = Math.max(0, Number(t.value) || 0);
+      return save();
+    }
+    if (t.dataset.ttcov !== undefined && TS.sel) {
+      TS.sel.tcov = t.value;
+      return save();
+    }
+    if (t.dataset.ttflank !== undefined && TS.sel) {
+      TS.sel.tflank = t.value;
+      return save();
+    }
+    if (t.dataset.ttf && TS.sel) {
+      const g = TS.sc.tokens.find(q => q.id === TS.sel.tgt);
+      if (g) {
+        g[t.dataset.ttf] = t.value === '' ? '' : Number(t.value) || 0;
+        save();
+      }
+      return;
+    }
+    if (t.dataset.ttgt && TS.sel) {
+      TS.sel.tgt = t.value;
+      save();
+      return panel();
+    }
+    if (t.dataset.ttsm && TS.sel) {
+      const g = TS.sc.tokens.find(q => q.id === TS.sel.tgt);
+      if (g) {
+        g.sm = Number(t.value) || 0;
+        save();
+        panel();
+      }
+      return;
+    }
+    if (t.dataset.tloot && TS.sel) {
+      TS.sel.loot = t.value
+        .split('\n')
+        .map(l => l.split('|').map(v => v.trim()))
+        .filter(p => p[0])
+        .map(p => ({ name: p[0], qty: Math.max(1, Number(p[1]) || 1), price: Number(String(p[2] || '').replace(',', '.')) || 0 }));
+      TS.sel.lootOpen = true;
+      save();
+      return panel();
+    }
+    if (t.dataset.tlwho && TS.sel) {
+      TS.sel.lootWho = t.value;
+      return save();
+    }
+    if (t.dataset.tsel) {
+      const k = t.dataset.tsel,
+        v = t.value;
+      if (k === 'wall') {
+        TS.wallMode = v;
+        TS.wallStart = null;
+      }
+      if (k === 'shape') TS.mShape = v;
+      if (k === 'snap') TS.mSnap = v;
+      if (k === 'draw') {
+        TS.drawMode = v;
+        TS.drag = null;
+      }
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return;
+    }
+    if (t.id === 'tbFog') {
+      TS.gmFog = t.checked;
+      return draw();
+    }
+    if (t.id === 'tbPrev') {
+      TS.preview = t.checked;
+      return draw();
+    }
+    if (t.dataset.tdiag) {
+      TS.sc.grid.diag = t.value;
+      save();
+      return draw();
+    }
+    if (t.dataset.tcsys) {
+      TS.sc.csys = t.value;
+      save();
+      panel();
+      return draw();
+    }
+    if (t.dataset.tcmd) {
+      const v = t.value;
+      t.value = '';
+      return v.trim() ? command(v) : null;
+    }
+    if (t.dataset.tfloor) {
+      TS.sc.floor = Number(t.value) || 0;
+      save();
+      return panel();
+    }
+    if (t.dataset.ts) {
+      TS.sc[t.dataset.ts] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? Number(t.value) : t.value;
+      TS.dirtyVis = true;
+      save();
+      if (t.dataset.ts === 'name' && fin) panel();
+      return draw();
+    }
+    if (t.dataset.tg) {
+      const v = ['size', 'unit', 'alpha'].includes(t.dataset.tg) ? Number(t.value) || 0 : t.value;
+      if (t.dataset.tg === 'size' && v < 10) return;
+      const old = TS.sc.grid.size;
+      TS.sc.grid[t.dataset.tg] = v;
+      if (t.dataset.tg === 'size' && !TS.sc.map) {
+        TS.sc.w = Math.round(TS.sc.w / old) * v;
+        TS.sc.h = Math.round(TS.sc.h / old) * v;
+      }
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (t.dataset.tsz && fin) {
+      const n = Math.max(5, Number(t.value) || 5);
+      TS.sc[t.dataset.tsz] = n * TS.sc.grid.size;
+      TS.expC = TS.visC = null;
+      TS.dirtyVis = true;
+      save();
+      return fit();
+    }
+    if (t.dataset.tl && TS.selLight) {
+      TS.selLight[t.dataset.tl] = Number(t.value) || 0;
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (TS.sel && t.dataset.tt) {
+      TS.sel[t.dataset.tt] = t.type === 'checkbox' ? t.checked : t.dataset.tt === 'size' ? Math.max(0.5, Number(t.value) || 1) : t.value;
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (TS.sel && (t.dataset.tb2 || t.dataset.tb3)) {
+      const k = t.dataset.tb2 ? 'b2' : 'b3',
+        f = t.dataset.tb2 || t.dataset.tb3;
+      TS.sel[k] = TS.sel[k] || { v: 0, max: 0 };
+      TS.sel[k][f] = Number(t.value) || 0;
+      save();
+      return draw();
+    }
+    if (TS.sel && t.dataset.thp) {
+      TS.sel.hp = TS.sel.hp || { v: 0, max: 0 };
+      TS.sel.hp[t.dataset.thp] = Number(t.value) || 0;
+      save();
+      return draw();
+    }
+    if (TS.sel && t.dataset.tv) {
+      TS.sel.vision = TS.sel.vision || {};
+      TS.sel.vision[t.dataset.tv] = Number(t.value) || 0;
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (TS.sel && t.dataset.tlt) {
+      TS.sel.light = TS.sel.light || {};
+      TS.sel.light[t.dataset.tlt] = Number(t.value) || 0;
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    const C = TS.sc.combat;
+    if (t.dataset.tcmode && fin) {
+      C.mode = t.value;
+      save();
+      return panel();
+    }
+    if (t.dataset.tcside && fin) {
+      C.list.find(x => x.tid === t.dataset.tcside).side = t.value;
+      save();
+      return;
+    }
+    if (t.dataset.tcinit) {
+      C.list.find(x => x.tid === t.dataset.tcinit).init = t.value === '' ? null : Number(t.value);
+      save();
+      return;
+    }
+    if (t.dataset.tcsk && fin) {
+      C.list.find(x => x.tid === t.dataset.tcsk).skill = t.value;
+      save();
+      return;
+    }
+  }
+  return { onClick, onField };
+}
+export { makeEvents };

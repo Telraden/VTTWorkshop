@@ -1,0 +1,1063 @@
+import { G$, reg } from './reg.js';
+import {
+  HTM,
+  $,
+  $$,
+  Dice,
+  SH_KEYS,
+  allThemes,
+  applyFont,
+  cleanChar,
+  clone,
+  esc,
+  h,
+  icon,
+  setBg,
+  setTheme,
+  sheetTheme,
+  toast,
+  uid,
+} from './util.js';
+import { Icons } from './icons.js';
+import { Tpl } from './tpl.js';
+import { Sheet } from './sheet.js';
+import './engine-gurps.js';
+import { GSheet } from './sheet-gurps.js';
+import { DSheet } from './sheet-dnd.js';
+import { PSheet } from './sheet-pf2.js';
+import { Texts } from './texts.js';
+import { Gurps } from './gurps.js';
+import './foundry.js';
+import { Table } from './table.js';
+import { Sys } from './systems.js';
+import { Rules } from './rules.js';
+import { Quick } from './quick.js';
+import { Grow } from './grow.js';
+import { Lore } from './lore.js';
+import { Tokens } from './tokens.js';
+import { Chron } from './chron.js';
+import { Mass } from './mass.js';
+import { flowCols, printSheet } from './sheet-export.js';
+import { about, helpHTML, hotkeysHTML } from './settings.js';
+import { initUi } from './ui-common.js';
+import { initSide } from './side-panel.js';
+import { exportTab, htmlToMd, exportTexts } from './export-tab.js';
+import { home } from './home.js';
+G$.flowCols = flowCols; // для проверок раскладки
+// Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
+// файл персонажа не меняется.
+const UI = { dense: true, hideTabs: [], sheetTabs: {}, fold: {}, pins: {}, cid: null };
+G$.UI = UI;
+const uiSave = () =>
+  api.kvSet('ui-view', { dense: UI.dense, hideTabs: UI.hideTabs, sheetTabs: UI.sheetTabs, fold: UI.fold, pins: UI.pins });
+const uiApply = () => document.body.classList.toggle('dense', !!UI.dense);
+const uiFlip = (map, key, id) => {
+  const l = (map[key] = map[key] || []),
+    i = l.indexOf(id);
+  if (i < 0) l.push(id);
+  else l.splice(i, 1);
+  if (!l.length) delete map[key];
+  uiSave();
+};
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg(
+  {
+    APP: () => APP,
+    calKeyOf: () => calKeyOf,
+    ENGINES: () => ENGINES,
+    SH: () => SH,
+    blankToken: () => blankToken,
+    DEFAULT_FACTS: () => DEFAULT_FACTS,
+    DEFAULT_TEXTS: () => DEFAULT_TEXTS,
+    state: () => state,
+    saveT: () => saveT,
+    crumbs: () => crumbs,
+    topAct: () => topAct,
+    go: () => go,
+    render: () => render,
+    saved: () => saved,
+    snapJ: () => snapJ,
+    snap: () => snap,
+    undoChar: () => undoChar,
+    sysTpl: () => sysTpl,
+    tplCopy: () => tplCopy,
+    defaultTpl: () => defaultTpl,
+    ensureTpl: () => ensureTpl,
+    library: () => library,
+    factsEditor: () => factsEditor,
+    bindFacts: () => bindFacts,
+    homeState: () => homeState,
+    home: () => home,
+    newChar: () => newChar,
+    TABS: () => TABS,
+    charView: () => charView,
+    layoutTab: () => layoutTab,
+    exportTab: () => exportTab,
+    htmlToMd: () => htmlToMd,
+    exportTexts: () => exportTexts,
+    blankChar: () => blankChar,
+    openBuilder: () => openBuilder,
+    builder: () => builder,
+    sheetPdf: () => sheetPdf,
+    printSheet: () => printSheet,
+    about: () => about,
+    hotkeysHTML: () => hotkeysHTML,
+    systems: () => systems,
+  },
+  { saveT: v => (saveT = v) }
+);
+// VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
+// © Sardor Isakhodjaev. Все права защищены.
+const APP = { name: 'VTT Workshop', version: '0.031i', author: 'Sardor Isakhodjaev' };
+
+// Реестр движков: каждая система подключается пакетом system.json и своим движком.
+// Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
+const calKeyOf = c => 'cal:' + (c.campId || c.campaign || '');
+const ENGINES = Sys.ENG;
+const SH = S => (S && S.engine === 'gurps4' ? GSheet : S && S.engine === 'dnd2024' ? DSheet : S && S.engine === 'pf2e' ? PSheet : Sheet); // лист по движку системы
+
+// Заготовка под будущий стол (VTT): у каждого персонажа есть токен,
+// у стола будут сцены, карты, бой и зрение. Сейчас — только модель данных.
+function blankToken() {
+  return { img: '', size: 1, vision: { on: true, bright: 0, dim: 0, dark: 0 }, light: { bright: 0, dim: 0 }, bars: ['phys', 'mana'] };
+}
+const DEFAULT_FACTS = () => [
+  { k: 'Возраст', v: '' },
+  { k: 'Рост', v: '' },
+  { k: 'Родина', v: '' },
+  { k: 'Живет', v: '' },
+];
+const DEFAULT_TEXTS = () => [
+  { id: uid(), title: 'Биография', html: '' },
+  { id: uid(), title: 'История', html: '' },
+  { id: uid(), title: 'Близкие', html: '' },
+];
+
+const state = { view: 'home', charId: null, tab: 'sheet', sys: null, char: null, tplKind: 'screen', bt: null, btSaved: false };
+let saveT;
+
+function crumbs(items) {
+  $('#crumbs').innerHTML = items.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>');
+}
+function topAct(html) {
+  $('#topAct').innerHTML = html;
+}
+
+// История переходов, как в браузере: назад, вперед, вверх (к разделу выше), обновить.
+// Запоминаются экран и то, что его задает (персонаж, вкладка, книга лора, хроника, стол); правки на экране сюда не входят.
+const NAV = { back: [], fwd: [], busy: false };
+let Side = null; // боковая панель листа (side-panel.js), создается в конце файла
+const NAV_KEYS = ['view', 'charId', 'tab', 'sys', 'tokChar', 'loreBook', 'lorePage', 'chronBook', 'chronSec', 'chronCur', 'tableCamp'];
+const navSnap = () => Object.fromEntries(NAV_KEYS.map(k => [k, state[k] ?? null]));
+const navSame = (a, b) => NAV_KEYS.every(k => (a[k] ?? null) === (b[k] ?? null));
+// запомнить текущее место перед переходом
+function navPush() {
+  if (NAV.busy) return;
+  const s = navSnap(),
+    last = NAV.back[NAV.back.length - 1];
+  if (!last || !navSame(last, s)) NAV.back.push(s);
+  if (NAV.back.length > 60) NAV.back.shift();
+  NAV.fwd.length = 0;
+}
+// куда ведет «вверх»: с листа и из мастерских — к списку персонажей, из мастерской токенов, открытой с листа, — на лист
+const navUp = () =>
+  state.view === 'home'
+    ? null
+    : state.view === 'tokens' && state.tokChar
+      ? { view: 'char', charId: state.tokChar, tab: 'sheet' }
+      : { view: 'home' };
+function navPaint() {
+  const set = (id, on) => {
+    const b = $(id);
+    if (b) b.disabled = !on;
+  };
+  set('#navBack', NAV.back.length);
+  set('#navFwd', NAV.fwd.length);
+  set('#navUp', !!navUp());
+}
+async function navTo(s) {
+  NAV.busy = true;
+  try {
+    // персонаж перечитывается по id; книга и страница лора — из снимка
+    await go(s.view, {
+      ...s,
+      tokFor: s.view === 'tokens' ? s.tokChar : null,
+      char: s.charId && state.char && state.char.id === s.charId ? state.char : null,
+    });
+  } finally {
+    NAV.busy = false;
+    navPaint();
+  }
+}
+async function navStep(dir) {
+  const from = dir < 0 ? NAV.back : NAV.fwd,
+    to = dir < 0 ? NAV.fwd : NAV.back,
+    cur = navSnap();
+  let s = from.pop();
+  while (s && navSame(s, cur)) s = from.pop();
+  if (!s) return navPaint();
+  to.push(cur);
+  await navTo(s);
+}
+async function go(view, extra = {}) {
+  if (Sheet.editing() && state.char) {
+    Sheet.edit(false);
+    state.editSnap = null;
+    await api.charSave(state.char);
+    toast('Изменения сохранены');
+  }
+  // боковая панель добавления живет только рядом с листом персонажа
+  if (view !== 'char') {
+    const sp = $('#cpSide');
+    if (sp) sp.remove();
+    document.body.classList.remove('has-cpside');
+  }
+  navPush();
+  Object.assign(state, { view }, extra);
+  await render();
+  if (Side) Side.sync();
+  navPaint();
+}
+async function render() {
+  document.body.dataset.view = state.view; // по экрану решается, что показывать в шапке и по краям (корзина поправок — только на листе и столе)
+  Dice.fate = null;
+  Dice.aspects = null;
+  const v = $('#view');
+  v.onclick = v.oninput = v.onchange = v.onpointerdown = null;
+  if (state.view === 'home') return home(v);
+  if (state.view === 'systems') return systems(v);
+  if (state.view === 'about') return about(v);
+  if (state.view === 'char') return charView(v);
+  if (state.view === 'builder') return builder(v);
+  if (state.view === 'table') {
+    setTheme(null);
+    crumbs(['Стол']);
+    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    v.innerHTML = '<div class="cv wide tbwrap" id="cv"></div>';
+    const tc = state.tableCamp;
+    state.tableCamp = undefined;
+    return Table.open($('#cv'), tc);
+  }
+  if (state.view === 'lore') {
+    setTheme(null);
+    crumbs(['Лор']);
+    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    v.innerHTML = '<div class="cv wide" id="cv"></div>';
+    const o = { book: state.loreBook, page: state.lorePage };
+    state.loreBook = state.lorePage = null;
+    return Lore.open($('#cv'), o);
+  }
+  if (state.view === 'chron') {
+    setTheme(null);
+    crumbs(['Лор', 'Хроника']);
+    topAct(
+      '<button type="button" class="btn ghost" data-go="lore">Лор</button><button type="button" class="btn ghost" data-go="home">Персонажи</button>'
+    );
+    v.innerHTML = '<div class="cv wide" id="cv"></div>';
+    const cur = state.chronCur;
+    state.chronCur = null;
+    return Chron.open($('#cv'), state.chronBook, state.chronSec, cur);
+  }
+  if (state.view === 'mass') {
+    setTheme(null);
+    crumbs(['Массовый бой']);
+    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    v.innerHTML = '<div class="cv wide" id="cv"></div>';
+    return Mass.open($('#cv'));
+  }
+  if (state.view === 'tokens') {
+    setTheme(null);
+    crumbs(['Мастерская токенов']);
+    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    v.innerHTML = '<div class="cv wide" id="cv"></div>';
+    const tf = state.tokFor;
+    state.tokFor = null;
+    state.tokChar = tf || null; // для кнопок «назад» и «вверх»
+    return Tokens.open($('#cv'), { charId: tf });
+  }
+  if (state.view === 'gurps') {
+    setTheme(null);
+    crumbs(['Мастерская GURPS']);
+    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    v.innerHTML = '<div class="cv wide" id="cv"></div>';
+    return Gurps.open($('#cv'));
+  }
+}
+
+function saved(t) {
+  const el = $('#saved');
+  if (!el) return;
+  el.textContent = t;
+  el.classList.add('show');
+  clearTimeout(saved.t);
+  saved.t = setTimeout(() => el.classList.remove('show'), 1600);
+}
+// отмена на листе: снимки персонажа после каждого изменения
+const snapJ = c => JSON.stringify({ ...c, updated: undefined });
+function snap(c) {
+  const H = state.hist;
+  if (!H || H.id !== c.id) return;
+  const j = snapJ(c);
+  if (j === H.last) return;
+  H.stack.push(H.last);
+  if (H.stack.length > 60) H.stack.shift();
+  H.last = j;
+  H.redo = [];
+}
+function undoChar(dir) {
+  const H = state.hist,
+    c = state.char;
+  if (!H || !c || H.id !== c.id) return;
+  snap(c);
+  const from = dir < 0 ? H.stack : H.redo,
+    to = dir < 0 ? H.redo : H.stack;
+  if (!from.length) return toast(dir < 0 ? 'Отменять нечего' : 'Повторять нечего');
+  to.push(H.last);
+  H.last = from.pop();
+  const o = JSON.parse(H.last);
+  for (const k of Object.keys(c)) delete c[k];
+  Object.assign(c, o);
+  api.charSave(c);
+  toast(dir < 0 ? 'Отменено' : 'Повторено');
+  render();
+}
+document.addEventListener('keydown', e => {
+  if (state.view !== 'char' || !['sheet', 'wizard', 'export'].includes(state.tab)) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'я')) {
+    e.preventDefault();
+    undoChar(e.shiftKey ? 1 : -1);
+  }
+  if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'н')) {
+    e.preventDefault();
+    undoChar(1);
+  }
+});
+// ---------- шаблоны ----------
+const sysTpl = (S, kind) => (S.templates || []).filter(t => t.kind === kind);
+function tplCopy(t) {
+  const n = clone(t);
+  delete n.builtin;
+  n.id = uid();
+  return n;
+}
+function defaultTpl(S, kind) {
+  const id = (S.defaultTemplates || {})[kind];
+  const t = (S.templates || []).find(x => x.id === id) || sysTpl(S, kind)[0];
+  return t ? tplCopy(t) : Tpl.blank(kind, S.id);
+}
+function ensureTpl(c, S) {
+  c.tpl = c.tpl || {};
+  for (const k of ['screen', 'print']) if (!c.tpl[k]) c.tpl[k] = defaultTpl(S, k);
+  delete c.layout;
+  // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
+  const t = c.tpl.screen;
+  if (t && !c.mig04) {
+    c.mig04 = true;
+    const has = t.pages.some(p => p.items.some(i => i.type === 'calendar'));
+    for (const p of t.pages)
+      for (const it of p.items)
+        if (it.type === 'fom2.journal') {
+          it.type = 'journalBook';
+          it.p = it.p || {};
+          if (!has && t.mode === 'grid') {
+            p.items.forEach(x => {
+              if (x !== it && x.y >= it.y) x.y += 4;
+            });
+            it.y += 4;
+            p.items.push({ id: uid(), type: 'calendar', x: it.x, y: it.y - 4, w: it.w, h: 4, p: {} });
+          }
+        }
+  }
+}
+function library(S, kind, onApply, afterSave) {
+  return {
+    list: async () => [
+      ...sysTpl(S, kind).map(t => ({ ...t, builtin: true })),
+      ...(await api.tplList()).filter(t => t.system === S.id && t.kind === kind),
+    ],
+    apply: async x => {
+      const t = tplCopy(x);
+      if (!x.builtin) t.from = x.id;
+      onApply(t);
+      return t;
+    },
+    saveAs: async t => {
+      const n = tplCopy(t);
+      n.kind = kind;
+      n.system = S.id;
+      await api.tplSave(n);
+      afterSave && afterSave(n);
+      return n;
+    },
+    exportT: t => api.tplExport(t),
+    importT: async () => {
+      const j = await api.tplImport();
+      if (!j) return null;
+      const n = tplCopy(j);
+      n.system = j.system || S.id;
+      await api.tplSave(n);
+      return n;
+    },
+    remove: id => api.tplDelete(id),
+  };
+}
+function factsEditor(c, it) {
+  if (!['fom2.facts', 'fom2.hero'].includes(it.type)) return '';
+  return HTM`<details class="pickbox" open><summary>Поля шапки</summary>${c.facts
+    .map(
+      (f, i) =>
+        HTM`<div class="row gap fact-ed"><input data-fk="${i}" value="${esc(f.k)}" placeholder="Поле"><button type="button" class="x" data-fdel="${i}">×</button>\
+          </div>`
+    )
+    .join('')}\
+    <button \
+    type="button" class="btn ghost" data-fadd="1">Добавить поле</button>\
+    </details>`;
+}
+function bindFacts(root, c, redraw) {
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.fadd) {
+      c.facts.push({ k: 'Поле', v: '' });
+      redraw();
+    }
+    if (b.dataset.fdel) {
+      c.facts.splice(Number(b.dataset.fdel), 1);
+      redraw();
+    }
+  });
+  root.addEventListener('change', e => {
+    if (e.target.dataset.fk) {
+      c.facts[e.target.dataset.fk].k = e.target.value;
+      redraw();
+    }
+  });
+}
+
+// ---------- главная ----------
+const homeState = { q: '', sort: 'date', camp: '' };
+async function newChar(sysId, camp) {
+  const sys = await api.sysGet(sysId),
+    E = ENGINES[sys.engine];
+  if (!E) return toast('Для этой системы нет движка', 'bad');
+  const c = {
+    id: uid(),
+    system: sys.id,
+    name: '',
+    facts: DEFAULT_FACTS(),
+    portrait: '',
+    theme: 'sea-night',
+    data: E.blank(sys),
+    items: [],
+    attacks: [],
+    texts: DEFAULT_TEXTS(),
+    journal: [],
+    fields: {},
+    token: blankToken(),
+  };
+  if (camp) {
+    c.campaign = camp.name;
+    c.campId = camp.id;
+  }
+  ensureTpl(c, sys);
+  await api.charSave(c);
+  state.step = 'name';
+  state.hist = null;
+  go('char', { charId: c.id, tab: 'wizard', char: null });
+}
+
+// ---------- персонаж ----------
+const TABS = [
+  ['sheet', 'Лист', 'sheet'],
+  ['wizard', 'Создание', 'wizard'],
+  ['texts', 'Тексты', 'texts'],
+  ['chron', 'Хроника', 'journal'],
+  ['layout', 'Шаблон', 'template'],
+  ['export', 'Экспорт', 'export'],
+];
+// имена для модулей, подключенных раньше (settings.js)
+for (const [k, f] of Object.entries({
+  TABS,
+  crumbs,
+  topAct,
+  uiApply,
+  uiSave,
+  DEFAULT_TEXTS,
+  ENGINES,
+  blankToken,
+  ensureTpl,
+  go,
+  homeState,
+  newChar,
+  openBuilder,
+  render,
+  state,
+  sheetPdf,
+  snap,
+}))
+  if (!(k in G$)) G$[k] = f;
+async function charView(v) {
+  if (charView._busy) {
+    setTimeout(() => charView(v), 0);
+    return;
+  } // вызов из blur во время перерисовки — откладываем
+  if (!state.char || state.char.id !== state.charId) {
+    state.char = cleanChar(await api.charLoad(state.charId));
+    if (!state.char) return go('home');
+    state.sys = await api.sysGet(state.char.system);
+  }
+  const c = state.char,
+    S = state.sys,
+    E = ENGINES[S.engine];
+  if (E && typeof E.lib === 'function' && !S.lib) await E.lib(S);
+  c.token = c.token || blankToken();
+  c.fields = c.fields || {};
+  ensureTpl(c, S);
+  if (c.calShared && (c.campaign || c.campId)) {
+    const sh = await api.kvGet(calKeyOf(c), null);
+    if (sh && (sh.stamp || 0) > ((c.calendar || {}).stamp || 0)) c.calendar = sh;
+  }
+  setTheme(['sheet', 'layout'].includes(state.tab) ? c.theme : null, c.colors);
+  setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim);
+  crumbs(['Персонажи', c.name || 'Без имени']);
+  const bad = E.validate(S, c.data, c).filter(x => !x.ok).length;
+  const P = Rules.pending(S, c),
+    todo = P.bad.length + P.open.length;
+  Quick.follow(c);
+  UI.cid = c.id;
+  UI.shop = S.engine !== 'fate-fom2'; // у FoM2 нет лавки: предметы там вписываются от руки
+  topAct(
+    TABS.filter(([id]) => id === state.tab || !UI.hideTabs.includes(id))
+      .map(
+        ([id, t, ic]) =>
+          HTM`<button type="button" class="tab${state.tab === id ? ' on' : ''}" data-tab="${id}" title="${t}">${icon(ic)}${t}${
+            id === 'wizard' && bad ? ` <span class="badge bad">${bad}</span>` : ''
+          }\
+            </button>`
+      )
+      .join('') +
+      (state.tab === 'sheet' && ['fate-fom2', 'gurps4'].includes(S.engine)
+        ? Sheet.editing()
+          ? HTM`<button type="button" class="btn" data-act="editsave" title="Сохранить изменения">${icon('check')}Сохранить</button>\
+            <button type="button" class="btn ghost" data-act="editcancel">Отмена</button>`
+          : `<button type="button" class="btn ghost" data-act="edit" title="Править прямо на листе: имя, поля шапки и числа">${icon('wizard')}Редактировать</button>`
+        : '') +
+      // счетчик опыта у систем, где его нет на листе (FoM2, PF2e); в GURPS опыт — очки персонажа, в D&D — поле листа
+      ((['fate-fom2', 'pf2e'].includes(S.engine)
+        ? HTM`<label class="xp-chip" title="Опыт персонажа: правится здесь и кнопкой «Раздать опыт» на столе">Опыт<input type="number" data-cxp="1" value="${Number(c.xp) || 0}\
+          ">\
+          </label>`
+        : '') +
+        HTM`<button type="button" class="btn ghost${P.bad.length || bad ? ' warn' : ''}" data-act="choices" title="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
+          Проверка${todo ? ` <span class="badge bad">${todo}</span>` : ''}</button>${
+            S.engine === 'fate-fom2'
+              ? `<button type="button" class="x" data-act="grow" title="Развитие героя: вехи и прорывы">${icon('levelup')}</button>`
+              : ''
+          }\
+          ${
+            ['dnd2024', 'pf2e'].includes(S.engine)
+              ? HTM`<button type="button" class="btn ghost" data-act="dlevel" title="Новый уровень, мультикласс, подкласс, увеличение характеристик или черта; отмена последнего \
+                уровня">${icon('levelup')}Уровень</button>`
+              : ''
+          }\
+          ${todo ? `<button type="button" class="x" data-act="next" title="Следующий выбор">${icon('chevron')}</button>` : ''}`) +
+      HTM`<button type="button" class="x" data-act="undo" title="Отменить (Ctrl+Z)">${icon('undo')}</button>\
+        <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
+      `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
+  );
+  // перерисовка той же вкладки и того же шага не сбрасывает прокрутку: ни страницы, ни списков библиотеки
+  const scrKey = c.id + '|' + state.tab,
+    oldCv = $('#cv', v),
+    lists = () => $$('.g-lib, .cp-list, .wz-body .sgrid', v);
+  const keep = {
+    y: window.scrollY,
+    l: lists().map(x => x.scrollTop),
+    same: charView._scr === scrKey && !!oldCv && (state.tab !== 'wizard' || oldCv.dataset.step === (state.step || 'name')),
+  };
+  charView._scr = scrKey;
+  charView._busy = true;
+  try {
+    v.innerHTML = `<div class="cv${state.tab === 'layout' ? ' wide' : ''}" id="cv"></div>`;
+  } finally {
+    charView._busy = false;
+  }
+  const root = $('#cv');
+  applyFont(root, ['sheet', 'layout'].includes(state.tab) ? c.font : null, state.tab === 'sheet');
+  if (!state.hist || state.hist.id !== c.id) state.hist = { id: c.id, stack: [], redo: [], last: snapJ(c) };
+  const persist = () => {
+    if (Sheet.editing()) return;
+    clearTimeout(saveT);
+    saved('…');
+    saveT = setTimeout(async () => {
+      snap(c);
+      await api.charSave(c);
+      saved('Сохранено');
+    }, 400);
+  };
+  // перерисовка откладывается на следующий такт: иначе потеря фокуса (blur → change) во время перерисовки ломает DOM
+  const save = re => {
+    if (re) snap(c);
+    persist();
+    if (re && !charView._t)
+      charView._t = setTimeout(() => {
+        charView._t = null;
+        if (state.view === 'char' && state.char === c) charView(v);
+      }, 0);
+  };
+  // шапка листа — на всех его вкладках: портрет, ресурсы и основные броски (в режиме правки не показывается)
+  $$('.shead').forEach(x => x.remove());
+  if (state.tab === 'sheet') {
+    SH(S).render(root, S, c, save, () => charView(v));
+    const hd = Sheet.editing() ? '' : Quick.head(S, c);
+    if (hd) {
+      const el = h(hd);
+      // свои ярлыки: кнопку листа можно перетащить в шапку; ярлык помнит вкладку и подпись, а нажимает живую кнопку листа
+      const pins = UI.pins[c.id] || [];
+      el.insertAdjacentHTML(
+        'beforeend',
+        `<span class="sh-pins" title="Сюда можно перетащить любую кнопку листа">${pins
+          .map(
+            (x, i) =>
+              `<button type="button" draggable="true" data-pin="${i}" title="${esc(x.label)} — ярлык. Правый щелчок или перетаскивание из шапки убирает его"><span>${esc(x.text)}</span>${x.val ? `<b>${esc(x.val)}</b>` : ''}</button>`
+          )
+          .join('')}${pins.length ? '' : '<small class="muted">+ ярлык: перетащи кнопку листа</small>'}</span>`
+      );
+      $$('.sheet button.roll, .sheet button.btn', root).forEach(b => (b.draggable = true));
+      el.addEventListener('click', ev => {
+        // кнопка листа, вынесенная в шапку: нажатие отдается обработчику самого листа
+        const fw = ev.target.closest('[data-fw]');
+        if (!fw) return Quick.headClick(ev);
+        const t = document.createElement('button');
+        Object.assign(t.dataset, fw.dataset);
+        delete t.dataset.fw;
+        t.hidden = true;
+        root.append(t);
+        t.click();
+        t.remove();
+      });
+      root.before(el);
+    }
+  }
+  if (state.tab === 'chron')
+    return Chron.charTab(root, c, () => {
+      snap(c);
+      persist();
+    });
+  if (state.tab === 'wizard') {
+    root.dataset.step = state.step || 'name';
+    E.wizard(
+      root,
+      S,
+      c,
+      re => {
+        state.step = root.dataset.step;
+        save(re);
+      },
+      () => {
+        state.step = root.dataset.step;
+        charView(v);
+      }
+    );
+    // на первом шаге создания — быстрый выбор цветовой схемы листа (полная настройка остается во вкладке «Экспорт»)
+    $$('.wz-theme', root.parentNode).forEach(x => x.remove());
+    if ((state.step || 'name') === 'name')
+      root.after(
+        h(
+          HTM`<section class="blk wz-theme"><h3>Цветовая схема листа</h3><div class="themes">${allThemes()
+            .map(
+              t =>
+                HTM`<button type="button" class="theme${(c.theme || 'sea-night') === t.id ? ' on' : ''}" data-wtheme="${t.id}" data-sheet="${sheetTheme(t.id)}"${
+                  t.colors
+                    ? ` style="${Object.entries(t.colors)
+                        .filter(([k]) => SH_KEYS.some(x => x[0] === k))
+                        .map(([k, v]) => `--sh-${k}:${v}`)
+                        .join(';')}"`
+                    : ''
+                }><span class="sw"></span>${esc(t.name)}</button>`
+            )
+            .join(
+              ''
+            )}</div><p class="muted small">Схему можно сменить позже и настроить цвета по отдельности во вкладке «Экспорт».</p></section>`
+        )
+      );
+  }
+  if (keep.same) {
+    lists().forEach((x, i) => (x.scrollTop = keep.l[i] || 0));
+    window.scrollTo(0, keep.y);
+    requestAnimationFrame(() => window.scrollTo(0, keep.y)); // высота страницы устанавливается после отрисовки
+  }
+  if (state.tab === 'texts') await Texts.render(root, c, () => save(false));
+  if (state.tab === 'layout') layoutTab(root, c, S, persist, v);
+  if (state.tab === 'export') exportTab(root, c, S, E, save);
+}
+function layoutTab(root, c, S, persist, v) {
+  const kind = state.tplKind;
+  SH(S).bind(
+    S,
+    c,
+    () => {},
+    () => {},
+    false
+  );
+  const ctx = SH(S).ctx();
+  Tpl.editor(
+    root,
+    ctx,
+    () => c.tpl[kind],
+    t => {
+      c.tpl[kind] = t;
+      persist();
+    },
+    {
+      kind,
+      switchKind: k => {
+        state.tplKind = k;
+        charView(v);
+      },
+      onTheme: th => {
+        if (th) setTheme(th, c.colors);
+        else setTheme(c.theme, c.colors);
+      },
+      library: library(S, kind, t => {
+        c.tpl[kind] = t;
+        persist();
+      }),
+      extraProps: it => factsEditor(c, it),
+    }
+  );
+  bindFacts(root, c, () => {
+    persist();
+    charView(v);
+  });
+}
+
+// ---------- конструктор бланков ----------
+function blankChar(S) {
+  const E = ENGINES[S.engine];
+  return {
+    id: 'blank',
+    system: S.id,
+    name: '',
+    facts: DEFAULT_FACTS(),
+    portrait: '',
+    data: E.blank(S),
+    items: [],
+    attacks: [],
+    texts: DEFAULT_TEXTS(),
+    journal: [],
+    fields: {},
+  };
+}
+async function openBuilder(sysId) {
+  const S = await api.sysGet(sysId);
+  const E0 = ENGINES[S.engine];
+  if (E0 && typeof E0.lib === 'function') await E0.lib(S);
+  state.sys = S;
+  state.bchar = blankChar(S);
+  state.bt = (S.defaultTemplates || {}).blank ? tplCopy(S.templates.find(x => x.id === S.defaultTemplates.blank)) : defaultTpl(S, 'print');
+  state.tplKind = 'print';
+  state.btSaved = false;
+  go('builder');
+}
+async function builder(v) {
+  const S = state.sys;
+  setTheme(state.bt.theme || 'light');
+  crumbs(['Пустой бланк', S.name]);
+  topAct(
+    HTM`<span class="muted bstat">${state.btSaved ? 'Сохраняется в «Мои» автоматически' : 'Не сохранен'}</span>\
+      <button type="button" class="btn ghost" data-bsave="1">${state.btSaved ? 'Сохранить копию' : 'Сохранить в «Мои»'}</button>\
+      <button type="button" class="btn" data-bpdf="1">PDF с полями</button><button type="button" class="btn ghost" data-bpaper="1">Печать</button>`
+  );
+  v.innerHTML = `<div class="cv wide" id="cv"></div>`;
+  const root = $('#cv'),
+    c = state.bchar;
+  SH(S).bind(
+    S,
+    c,
+    () => {},
+    () => {},
+    true
+  );
+  const ctx = SH(S).ctx();
+  let autosave;
+  Tpl.editor(
+    root,
+    ctx,
+    () => state.bt,
+    t => {
+      state.bt = t;
+      if (state.btSaved) {
+        clearTimeout(autosave);
+        autosave = setTimeout(() => api.tplSave(state.bt), 500);
+      }
+    },
+    {
+      kind: state.tplKind,
+      switchKind: k => {
+        state.tplKind = k;
+        state.bt = defaultTpl(S, k);
+        state.btSaved = false;
+        builder(v);
+      },
+      onTheme: th => setTheme(th || 'light'),
+      library: library(
+        S,
+        state.tplKind,
+        t => {
+          state.bt = t;
+          state.btSaved = !!t.from;
+          if (t.from) t.id = t.from;
+          topBar();
+        },
+        n => {
+          state.bt = n;
+          state.btSaved = true;
+          topBar();
+        }
+      ),
+      extraProps: it => factsEditor(c, it),
+    }
+  );
+  bindFacts(root, c, () => builder(v));
+  function topBar() {
+    $('.bstat') && ($('.bstat').textContent = state.btSaved ? 'Сохраняется в «Мои» автоматически' : 'Не сохранен');
+  }
+}
+
+// ---------- печать и PDF с полями ----------
+// PDF листа: все вкладки экранного шаблона подряд, в цветах листа или светлый для принтера
+function sheetPdf(c, S, paper = false, land = false) {
+  return printSheet({
+    c,
+    S,
+    t: c.tpl.screen,
+    name: (c.name || 'персонаж') + (land ? ' (альбомный)' : ''),
+    paper,
+    land: land && c.tpl.screen.mode === 'grid',
+    color: !paper && c.printColor !== 'light',
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'F1') {
+    e.preventDefault();
+    Rules.modal(`<h2>Подсказки</h2>${helpHTML()}`, 'wide');
+  }
+});
+async function systems(v) {
+  setTheme(null);
+  crumbs(['Системы и пакеты']);
+  topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+  const l = await api.sysList();
+  v.innerHTML = HTM`<section class="blk"><h2>Системы</h2><div class="clist">${l
+    .map(
+      s =>
+        HTM`<article class="citem"><div class="copen"><b>${esc(s.name)}</b><small>${esc(s.id)} · версия ${esc(s.version)} · движок ${esc(s.engine)}${ENGINES[s.engine] ? '' : ' (нет)'}\
+          ${s.builtin ? ' · встроенная' : ''}</small>\
+          </div>${s.builtin ? '' : `<button type="button" class="x" data-rm="${s.id}">×</button>`}</article>`
+    )
+    .join('')}\
+    </div>
+    \
+    <button type="button" class="btn" id="inst">Установить систему из файла</button>\
+    <p class="muted">Пакет системы — файл system.json: навыки, народы, трюки, снаряжение, правила создания и оригинальные шаблоны листа. Новая система подключается \
+    таким же файлом.</p>\
+    </section>`;
+  const pk = h('<div id="packs"></div>');
+  v.appendChild(pk);
+  Rules.packsUI(pk);
+  v.onclick = async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'inst') {
+      const r = await api.sysInstall();
+      if (r) {
+        toast('Установлено: ' + r.name);
+        render();
+      }
+    }
+    if (b.dataset.rm) {
+      if (!confirm('Удалить пакет системы? Персонажи останутся, но не откроются без него.')) return;
+      await api.sysRemove(b.dataset.rm);
+      render();
+    }
+  };
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'helpBtn') return void Rules.modal(`<h2>Подсказки</h2>${helpHTML()}`, 'wide');
+  if (b.id === 'navBack') return navStep(-1);
+  if (b.id === 'navFwd') return navStep(1);
+  if (b.id === 'navUp') {
+    const u = navUp();
+    return u ? go(u.view, { ...u, char: null }) : null;
+  }
+  if (b.id === 'navRe') return render();
+  if (b.id === 'goHome') {
+    if (Sheet.editing() && state.char) {
+      Sheet.edit(false);
+      await api.charSave(state.char);
+    }
+    state.char = null;
+    return go('home');
+  }
+  if (b.closest('#topAct')) {
+    if (b.dataset.go) {
+      if (Sheet.editing() && state.char) {
+        Sheet.edit(false);
+        await api.charSave(state.char);
+      }
+      state.char = null;
+      return go(b.dataset.go);
+    }
+    if (b.dataset.tab) {
+      if (Sheet.editing()) {
+        Sheet.edit(false);
+        state.editSnap = null;
+        snap(state.char);
+        await api.charSave(state.char);
+        toast('Изменения сохранены');
+      }
+      navPush();
+      state.tab = b.dataset.tab;
+      await render();
+      return navPaint();
+    }
+    if (b.dataset.act === 'edit') {
+      state.editSnap = JSON.stringify(state.char);
+      Sheet.edit(true);
+      return render();
+    }
+    if (b.dataset.act === 'editsave') {
+      Sheet.edit(false);
+      state.editSnap = null;
+      snap(state.char);
+      await api.charSave(state.char);
+      saved('Сохранено');
+      toast('Изменения сохранены');
+      return render();
+    }
+    if (b.dataset.act === 'editcancel') {
+      Sheet.edit(false);
+      if (state.editSnap) {
+        state.char = JSON.parse(state.editSnap);
+        state.editSnap = null;
+      }
+      toast('Изменения отменены');
+      return render();
+    }
+    if (b.dataset.act === 'dlevel')
+      return ENGINES[state.sys.engine].levelUp(state.char, state.sys, () => {
+        snap(state.char);
+        api.charSave(state.char);
+        render();
+      });
+    if (b.dataset.act === 'grow')
+      return Grow.open(state.char, state.sys, () => {
+        snap(state.char);
+        api.charSave(state.char);
+        render();
+      });
+    if (b.dataset.act === 'choices' || b.dataset.act === 'next') {
+      const sv = () => {
+        snap(state.char);
+        api.charSave(state.char);
+        render();
+      };
+      return b.dataset.act === 'next' ? Rules.next(state.char, state.sys, sv) : Rules.choices(state.char, state.sys, sv);
+    }
+    if (b.dataset.act === 'undo') return undoChar(-1);
+    if (b.dataset.act === 'redo') return undoChar(1);
+    if (b.dataset.act === 'print') return sheetPdf(state.char, state.sys);
+    if (b.dataset.bpdf) return printSheet({ c: state.bchar, S: state.sys, t: state.bt, blank: true, name: 'Бланк ' + state.sys.name });
+    if (b.dataset.bpaper) return printSheet({ c: state.bchar, S: state.sys, t: state.bt, blank: true, paper: true });
+    if (b.dataset.bsave) {
+      const n = tplCopy(state.bt);
+      n.kind = state.tplKind;
+      n.system = state.sys.id;
+      if (!state.btSaved && /^Печать A4/.test(n.name)) n.name = 'Мой бланк';
+      await api.tplSave(n);
+      state.bt = n;
+      state.btSaved = true;
+      toast('Сохранено в «Мои»');
+      return render();
+    }
+  }
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'p' && state.view === 'char') {
+    e.preventDefault();
+    sheetPdf(state.char, state.sys);
+  }
+});
+document.title = APP.name;
+if (new URLSearchParams(location.search).get('player')) {
+  document.title = APP.name + ' — стол для игроков';
+  Table.openPlayer($('#view'));
+} else
+  Promise.all([
+    Rules.load(),
+    Lore.load(),
+    Icons.load(),
+    api.kvGet('sheet-themes', []).then(l => {
+      G$.USER_THEMES = l || [];
+    }),
+    api.kvGet('ui-themes', []).then(l => {
+      G$.UI_THEMES = l || [];
+    }),
+    api.kvGet('ui-view', null).then(v => {
+      if (v)
+        Object.assign(UI, {
+          dense: v.dense !== false,
+          hideTabs: v.hideTabs || [],
+          sheetTabs: v.sheetTabs || {},
+          fold: v.fold || {},
+          pins: v.pins || {},
+        });
+      uiApply();
+    }),
+  ])
+    .catch(() => {})
+    .finally(() => go('home'));
+
+// ?nodbg=1 выключает это и в браузере: так обход кнопок проверяет страницу в том же виде, что у пользователя.
+// Для проверок (страница в браузере без приложения или запуск с ?dbg=1) имена модулей доступны как глобальные: сценарии обращаются к state, Table, Sys и т. д.
+if (
+  (!(window.api && window.api.desktop) && !new URLSearchParams(location.search).has('nodbg')) ||
+  new URLSearchParams(location.search).has('dbg')
+)
+  for (const k of Object.keys(G$))
+    if (!(k in window)) Object.defineProperty(window, k, { get: () => G$[k], set: v => (G$[k] = v), configurable: true });
+window.VTT = G$;
+
+// счетчик опыта в шапке персонажа (FoM2, PF2e)
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.cxp || !state.char) return;
+  state.char.xp = Number(t.value) || 0;
+  await api.charSave(state.char);
+  toast('Опыт: ' + state.char.xp);
+});
+// общие обработчики интерфейса (ui-common.js)
+initUi({ UI, go, render, state, uiFlip, uiSave });
+Side = initSide({ state, go, render, TABS });
+
+// «назад» и «вперед»: Alt+← и Alt+→, боковые кнопки мыши
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') || (e.target || {}).isContentEditable) return;
+  e.preventDefault();
+  navStep(e.key === 'ArrowLeft' ? -1 : 1);
+});
+document.addEventListener('mouseup', e => {
+  if (e.button === 3 || e.button === 4) {
+    e.preventDefault();
+    navStep(e.button === 3 ? -1 : 1);
+  }
+});
+navPaint();

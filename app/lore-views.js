@@ -1,0 +1,237 @@
+import { HTM, esc, icon } from './util.js';
+import { G$ } from './reg.js';
+// Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании)
+// VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+function makeViews(X) {
+  const pageHTML = (b, p, chars) => {
+    const bl = X.backlinks(b, p);
+    if (X.st.edit)
+      return HTM`<div class="lr-h"><input class="lr-title" data-lf="title" value="${esc(p.title)}"><button type="button" class="btn sm" data-ledit="0">${icon('check')}\
+        Готово</button>\
+        </div>
+      <div class="grid3 small"><label class="f">Тип страницы<select data-lf="ptype">${Object.entries(X.PT)
+        .map(([k, v]) => `<option value="${k}"${(p.ptype || '') === k ? ' selected' : ''}>${v[0]}</option>`)
+        .join('')}\
+        </select>\
+        </label>${(X.PT[p.ptype || ''] || X.PT[''])[1]
+          .map((f, i) => `<label class="f">${f}<input data-lpf="${i}" value="${esc(((p.pf || {})[p.ptype] || [])[i] || '')}"></label>`)
+          .join('')}\
+        <label \
+        class="f">Раздел<select data-lf="cat">${b.cats
+          .map(c => `<option${c === p.cat ? ' selected' : ''}>${esc(c)}</option>`)
+          .join('')}</select>\
+        </label><label class="f">Метки через запятую<input data-lf="tags" value="${esc((p.tags || []).join(', '))}"></label>\
+        <label class="f">Внутри страницы<select data-lf="parent"><option value="">— на верхнем уровне —</option>${(() => {
+          const bad = (() => {
+            const o = new Set([p.id]);
+            let g = true;
+            while (g) {
+              g = false;
+              b.pages.forEach(x => {
+                if (x.parent && o.has(x.parent) && !o.has(x.id)) {
+                  o.add(x.id);
+                  g = true;
+                }
+              });
+            }
+            return o;
+          })();
+          return b.pages
+            .filter(x => !bad.has(x.id))
+            .sort((x, y) => x.title.localeCompare(y.title, 'ru'))
+            .map(x => `<option value="${x.id}"${p.parent === x.id ? ' selected' : ''}>${esc(x.title)}</option>`)
+            .join('');
+        })()}\
+        </select>\
+        </label><label class="chk"><input type="checkbox" data-lf="gm"${p.gm ? ' checked' : ''}><span>Только ведущему</span>\
+        </label></div>
+      <div class="tx-tools">${[
+        ['bold', 'Ж'],
+        ['italic', 'К'],
+        ['h3', 'Заголовок'],
+        ['ul', 'Список'],
+        ['quote', 'Цитата'],
+        ['link', '[[Ссылка]]'],
+        ['image', 'Картинка в текст'],
+        ['clear', 'Без формата'],
+      ]
+        .map(([k, l]) => `<button type="button" class="btn ghost sm" data-lfmt="${k}">${l}</button>`)
+        .join('')}</div>
+      \
+        <div class="lr-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${p.html || '<p></p>'}</div>
+      <p class="muted small">Ссылка на другую \
+        страницу: [[Название]] или [[Название|текст ссылки]]. Если такой страницы нет, по клику она создастся.</p>
+      <div class="row gap">\
+        <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
+          p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''
+        }\
+        <span \
+        class="sp">\
+        </span><button type="button" class="btn danger sm" data-ldel="1">${icon('delete')}Удалить страницу</button></div>`;
+    const mk = (b.marks || []).includes(p.id),
+      H = X.st.hist || [],
+      hi = X.st.hi ?? -1,
+      pf = (X.PT[p.ptype || ''] || X.PT[''])[1].map((f, i) => [f, ((p.pf || {})[p.ptype] || [])[i]]).filter(x => x[1]);
+    return HTM`<div class="lr-h"><h2><button type="button" class="x" data-lhist="-1" title="Назад"${hi > 0 ? '' : ' disabled'}>←</button>\
+      <button type="button" class="x" data-lhist="1" title="Вперед"${hi < H.length - 1 ? '' : ' disabled'}>→</button> ${esc(p.title)}${
+        p.ptype && X.PT[p.ptype] ? ` <small class="muted">${X.PT[p.ptype][0]}</small>` : ''
+      }\
+      </h2>\
+      <span class="row gap"><button type="button" class="btn ghost sm${mk ? ' on' : ''}" data-lmark="1" title="Закладка: страница всегда под рукой вверху списка">${mk ? '★ В закладках' : '☆ В закладки'}\
+      </button>\
+      <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Править</button><button type="button" class="btn ghost sm" data-lshow="1" \
+      title="Показать в окне игроков">${icon('vision')}Игрокам</button>\
+      <button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
+      ${(() => {
+        const ch = [],
+          seen = new Set();
+        let x = p;
+        while (x.parent && !seen.has(x.parent)) {
+          seen.add(x.parent);
+          x = b.pages.find(y => y.id === x.parent);
+          if (!x) break;
+          ch.unshift(x);
+        }
+        return ch.length
+          ? `<p class="small lr-crumbs">${ch
+              .map(y => `<a href="#" class="lk" data-lk="${esc(y.title)}">${esc(y.title)}</a>`)
+              .join(' › ')} › ${esc(p.title)}</p>`
+          : '';
+      })()}<p \
+      class="muted small">${esc(p.cat)}${
+        (p.tags || []).length ? ' · ' + p.tags.map(esc).join(', ') : ''
+      }${p.gm ? ' · только ведущему' : ''} \
+      · изменено ${new Date(p.updated).toLocaleDateString('ru-RU')}</p>
+      ${(() => {
+        const n = ((b.chron || {}).npcs || []).find(x => x.name.toLowerCase() === p.title.toLowerCase());
+        return n
+          ? HTM`<p class="small"><button type="button" class="btn ghost sm" data-lnpc="${n.id}">${icon('journal')}Карточка НИП в хронике</button>\
+            </p>`
+          : '';
+      })()}\
+      
+      \
+      ${
+        pf.length ? `<dl class="lr-pf">${pf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''
+      }${p.img ? `<img class="lr-cover" src="${p.img}" alt="">` : ''}\
+      <div \
+      class="lr-v">${X.linkify(b, p.html) || '<p class="muted">Пусто. Нажми «Править».</p>'}</div>
+      ${(() => {
+        const ch = b.pages
+          .filter(x => x.parent === p.id)
+          .sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9) || x.title.localeCompare(y.title, 'ru'));
+        return ch.length
+          ? HTM`<h4>Внутри</h4><ul class="lr-sub">${ch
+              .map(
+                x =>
+                  HTM`<li><a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a> <small class="muted">${esc(x.cat)}</small>\
+                    </li>`
+              )
+              .join('')}\
+            </ul>`
+          : '';
+      })()}\
+      
+      \
+      <button type="button" class="btn ghost sm" data-lnpin="${p.id}">${icon('plus')}Страница внутри</button>
+      ${
+        bl.length
+          ? `<h4>Ссылаются сюда</h4><p>${bl
+              .map(x => `<a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>`)
+              .join(', ')}</p>`
+          : ''
+      }`;
+  };
+  const bookHTML = (b, chars) => {
+    const pcs = chars.filter(c => X.inCamp(c, b));
+    return HTM`<h2>${esc(b.name)}</h2><div class="grid2"><label class="f">Название<input data-lb="name" value="${esc(b.name)}">\
+      </label>${
+        b.kind === 'campaign'
+          ? HTM`<label class="f">Система кампании<select data-lb="sys"><option value="">не задана</option>${(G$.SYSLIST || [])
+              .map(x => `<option value="${x.id}"${b.sys === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
+              .join('')}\
+            </select>\
+            </label>`
+          : ''
+      }\
+      <label \
+      class="f">Вид<select data-lb="kind">${Object.entries(X.KINDS)
+        .map(([k, n]) => `<option value="${k}"${b.kind === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select>\
+      </label></div>
+      <label class="f">Описание<textarea data-lb="desc" rows="3">${esc(b.desc || '')}</textarea>\
+      </label>
+      <label class="f">Разделы через запятую<input data-lb="cats" value="${esc(b.cats.join(', '))}">\
+      </label>
+      ${
+        b.kind === 'campaign'
+          ? HTM`<label class="f">Сеттинг<select data-lb="parent"><option value="">— без сеттинга —</option>${X.db.books
+              .filter(x => x.kind === 'setting')
+              .map(x => `<option value="${x.id}"${b.parent === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
+              .join('')}\
+            </select>\
+            </label><p class="muted small">Ссылки [[…]] на страницы сеттинга работают из кампании.</p>`
+          : HTM`<h3>Кампании в этом сеттинге</h3>${
+              X.kids(b).length
+                ? HTM`<p>${X.kids(b)
+                    .map(k => `<button type="button" class="btn ghost sm" data-lgo="${k.id}">${esc(k.name)}</button>`)
+                    .join(' ')}\
+                  </p>`
+                : '<p class="muted">Пока нет.</p>'
+            }\
+            <div \
+            class="row gap">\
+            <button type="button" class="btn sm" data-lnb="campaign" data-lpar="${b.id}">${icon('plus')}Новая кампания в этом сеттинге</button>${
+              X.db.books.some(x => x.kind === 'campaign' && x.parent !== b.id)
+                ? `<select data-lattach="${b.id}"><option value="">Добавить существующую кампанию…</option>${X.db.books
+                    .filter(x => x.kind === 'campaign' && x.parent !== b.id)
+                    .map(x => `<option value="${x.id}">${esc(x.name)}</option>`)
+                    .join('')}</select>`
+                : ''
+            }\
+            </div>`
+      }\
+      
+      \
+      ${
+        b.kind === 'campaign'
+          ? HTM`<div class="chr-cta"><div><b>Хроника кампании</b><small>Сессии и итоги, таймлайн, НИП, связи, иерархия, команды, услуги.</small>\
+            </div><button type="button" class="btn" data-lchron="${b.id}">${icon('journal')}Открыть хронику</button></div>`
+          : ''
+      }\
+      
+      \
+      ${
+        b.kind === 'campaign'
+          ? HTM`<h3>Персонажи кампании</h3><p class="muted">Персонажи, у которых на главной указана кампания «${esc(b.name)}».</p>${
+              pcs.length
+                ? HTM`<p>${pcs.map(c => `<button type="button" class="btn ghost sm" data-lch="${c.id}">${esc(c.name)}</button>`).join(' ')}\
+                  </p>`
+                : '<p class="muted">Пока никого.</p>'
+            }`
+          : ''
+      }\
+      
+      \
+      <p>Страниц: ${b.pages.length}. Последние: ${
+        [...b.pages]
+          .sort((x, y) => (y.updated || '').localeCompare(x.updated || ''))
+          .slice(0, 6)
+          .map(x => `<a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>`)
+          .join(', ') || '—'
+      }</p>
+      \
+      <div class="row gap">\
+      <button type="button" class="btn ghost sm" data-lexp="json">${icon('export')}Файл книги (.json)</button><button type="button" class="btn ghost sm" data-lexp="md">Markdown \
+      (.md)</button>\
+      <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Книга из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}\
+      Готовые \
+      справки</button>\
+      </div>
+      <div class="row gap"><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Новая кампания</button>\
+      <button type="button" class="btn ghost sm" data-lnb="setting">${icon('plus')}Новый сеттинг</button><span class="sp">\
+      </span><button type="button" class="btn danger sm" data-lbdel="1">${icon('delete')}Удалить книгу</button></div>`;
+  };
+  return { pageHTML, bookHTML };
+}
+export { makeViews };

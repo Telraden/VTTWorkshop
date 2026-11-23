@@ -1,0 +1,204 @@
+import { GURPS4 } from './engine-gurps.js';
+import { HTM, clone, esc } from './util.js';
+// Качество и материал снаряжения GURPS при покупке: цена, вес, урон, точность, поправка к умению.
+// Обычная GURPS — Basic Set: качество оружия ближнего боя и метательного (с. 274), луков, арбалетов и духовых трубок (с. 277),
+// огнестрельного (с. 280), серебряное оружие (с. 275), качество снаряжения для умений (с. 345). Наценки складываются как
+// «коэффициенты цены» (с. 345): цена = список × (1 + сумма надбавок); «отличное», «превосходное» и цельное серебро не сочетаются.
+// Сеттинг (АвПП) — свои таблицы из rules.grades: цена = список × множитель материала × множитель качества.
+// VTT Workshop © Sardor Isakhodjaev
+const SEL = { q: '', m: '' };
+const BASE = {
+  src: 'Basic Set, с. 274–280, 345',
+  quality: [
+    { id: 'cheap', name: 'Дешевое', full: 'Дешевое (cheap)', color: '#8a94a0' },
+    { id: '', name: 'Обычное', full: 'Обычное: цена из списка', color: '#e6edf3' },
+    { id: 'good', name: 'Хорошее', full: 'Хорошее снаряжение (good)', color: '#3ddc97' },
+    { id: 'fine', name: 'Отличное', full: 'Отличное (fine)', color: '#4da3ff' },
+    { id: 'vfine', name: 'Превосходное', full: 'Превосходное (very fine)', color: '#a98bff' },
+  ],
+  materials: [
+    { id: '', name: 'Обычный' },
+    { id: 'silver', name: 'Серебро' },
+    { id: 'coat', name: 'Посеребренное' },
+  ],
+};
+const SWORD = ['Broadsword', 'Shortsword', 'Two-Handed Sword', 'Rapier', 'Saber', 'Smallsword', 'Main-Gauche'],
+  NOQ = /Potion|Ointment|Powder|Pastille|Powerstone|Ammunition|Money|Clothing|Armor|Headgear|Gloves|Footwear|Shield|Suits/i;
+// умения оружия без штрафа: основное умение, а не замены со штрафом
+const skillsOf = it => (it.weapons || []).flatMap(w => (w.defaults || []).filter(x => x.type === 'skill' && !x.modifier).map(x => x.name)),
+  dtype = w => (String(w.damage || '').match(/\b(cut|imp|cr|pi\+\+|pi\+|pi-|pi|burn|tox|cor|fat)\b/) || [])[1] || '',
+  tagsOf = it => (it.tags || []).join(' ');
+const setting = S => ((((S || {}).lib || {}).setting || {}).rules || {}).grades || null;
+const tables = S => setting(S) || BASE;
+// вид предмета обычной GURPS для правил качества
+function kindOf(it) {
+  const sk = skillsOf(it),
+    W = it.weapons || [],
+    tg = tagsOf(it);
+  if (sk.some(n => /^(Guns|Gunner)/.test(n))) return 'gun';
+  if (sk.some(n => /^(Bow|Crossbow|Blowpipe)$/.test(n))) return 'bow';
+  if (W.length || /AmmoType:(Arrow|Bolt)/.test(tg)) return 'melee';
+  if (NOQ.test(tg)) return '';
+  // качество снаряжения (с. 345) — только у того, чем пользуются для бросков умений
+  return /basic equipment|skill/i.test(it.notes || '') ? 'gear' : '';
+}
+// обычная GURPS: надбавки к цене и эффекты выбранного качества и материала для предмета
+function baseEffect(it, q, m) {
+  const k = kindOf(it),
+    tl = Number(it.tl) || 0,
+    hi = tl >= 7,
+    sk = skillsOf(it),
+    W = it.weapons || [],
+    sword = sk.some(n => SWORD.includes(n)),
+    blade = sword || sk.includes('Knife'),
+    cuts = W.some(w => dtype(w) === 'cut'),
+    r = { cf: 0, notes: [], dmg: {}, acc: 0, q: '', m: '' };
+  const Q = (id, cf, note, extra = {}) => {
+    r.q = id;
+    r.cf += cf;
+    if (note) r.notes.push(note);
+    Object.assign(r, extra);
+  };
+  if (m && k === 'melee') {
+    r.m = m;
+    if (m === 'silver') {
+      r.cf += 19;
+      r.notes.push('серебро: поломка как у дешевого оружия (B275)');
+    } else {
+      r.cf += 2;
+      r.notes.push('посеребренное: по уязвимым к серебру множитель ран ниже — ×2 → ×1,5, ×3 → ×2, ×4 → ×3 (B275)');
+    }
+  }
+  const solid = r.m === 'silver';
+  if (k === 'melee') {
+    if (q === 'cheap') Q(q, hi ? -0.8 : -0.6, 'дешевое: +2 к шансу поломки; при метании −1 к точности (B274)');
+    if (q === 'fine' && !solid && !hi)
+      Q(q, blade ? 3 : cuts ? 9 : 2, 'отличное: −1 к шансу поломки; +1 к режущему и колющему урону (B274)', { dmg: { cut: 1, imp: 1 } });
+    if (q === 'vfine' && !solid && sword)
+      Q(q, hi ? 3 : 19, 'превосходное: −2 к шансу поломки; +2 к режущему и колющему урону (B274)', { dmg: { cut: 2, imp: 2 } });
+  }
+  if (k === 'bow' && q === 'fine') Q(q, 3, 'отличное: половинная и предельная дальность +20% (B277)');
+  if (k === 'gun') {
+    if (q === 'fine') Q(q, 1, 'отличное: +1 к точности, +1 к порогу осечки (B280)', { acc: 1 });
+    if (q === 'vfine') Q(q, 4, 'превосходное: +2 к точности, +1 к порогу осечки (B280)', { acc: 2 });
+  }
+  if (k === 'gear') {
+    if (q === 'good') Q(q, 4, 'хорошее снаряжение: +1 к умению (B345)');
+    if (q === 'fine') Q(q, 19, 'отличное снаряжение: +2 к умению (B345)');
+  }
+  return { mult: Math.max(0, 1 + r.cf), notes: r.notes, dmg: r.dmg, acc: r.acc, wsk: 0, wt: 1, q: r.q, m: r.m };
+}
+// сеттинг: множители и эффекты из таблиц rules.grades
+function setEffect(T, it, q, m) {
+  const food = /Еда и жилье|Ездовые животные/.test(tagsOf(it)),
+    isW = (it.weapons || []).length > 0,
+    isA = it.kind === 'armor',
+    metal = /Металл/.test(it.notes || '') && (isW || isA),
+    r = { mult: 1, notes: [], dmg: {}, acc: 0, wsk: 0, wt: 1, q: '', m: '' };
+  const add = o => Object.keys(o || {}).forEach(k => (r.dmg[k] = (r.dmg[k] || 0) + o[k]));
+  const Qr = !food && T.quality.find(x => x.id && x.id === q),
+    Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !isW));
+  if (Qr) {
+    r.q = Qr.id;
+    r.mult *= Qr.mult;
+    if (isW) {
+      r.wsk += Qr.wsk || 0;
+      add(Qr.dmg);
+    }
+    const n = (isW && Qr.wnote) || Qr.note || (!isW && Qr.name.toLowerCase() + ' качество');
+    if (n) r.notes.push(n);
+  }
+  if (Mr) {
+    r.m = Mr.id;
+    r.mult *= Mr.mult;
+    r.wt *= Mr.wt || 1;
+    if (isW) add(Mr.dmg);
+    const n = isW ? Mr.wnote : Mr.anote;
+    if (n) r.notes.push(n);
+  }
+  return r;
+}
+const effect = (S, it, q = SEL.q, m = SEL.m) => (setting(S) ? setEffect(setting(S), it, q, m) : baseEffect(it, q, m));
+// «sw+3 cr» → «sw+4 cr»: поправка к урону по типу урона
+const bump = (dmg, by) => {
+  const t = String(dmg || ''),
+    ty = (t.match(/\b(cut|imp|cr|pi\+\+|pi\+|pi-|pi|burn|tox|cor|fat)\b/) || [])[1] || '',
+    n = (by.all || 0) + (by[ty] || 0),
+    m = t.match(/^\s*((?:sw|thr|\d+d(?:\d+)?))\s*([+-]\s*\d+)?(.*)$/i);
+  if (!n || !m) return t;
+  const v = Number((m[2] || '0').replace(/\s/g, '')) + n;
+  return (m[1] + (v ? (v > 0 ? '+' : '') + v : '') + ' ' + m[3].trim()).trim();
+};
+const GR = {
+  SEL,
+  tables,
+  effect,
+  // запись таблицы по id: для подписи на листе
+  label(S, it) {
+    const T = tables(S),
+      g = it.grade || {},
+      Q = T.quality.find(x => x.id && x.id === g.q),
+      M = T.materials.find(x => x.id && x.id === g.m);
+    return { text: [Q && Q.name.toLowerCase(), M && M.name.toLowerCase()].filter(Boolean).join(', '), color: Q ? Q.color : '' };
+  },
+  tag(S, it) {
+    const l = GR.label(S, it);
+    return l.text ? ` <small class="gr-tag"${l.color ? ` style="color:${l.color}"` : ''}>${esc(l.text)}</small>` : '';
+  },
+  // предмет персонажа из записи библиотеки с выбранным качеством и материалом; сама запись не меняется
+  make(S, it, q = SEL.q, m = SEL.m) {
+    const f = effect(S, it, q, m);
+    if (!f.q && !f.m) return it;
+    const o = clone(it),
+      n = Number(String(o.value ?? '').replace(/[^\d.]/g, '')) || 0,
+      v = Math.round(n * f.mult * 100) / 100;
+    o.value = typeof it.value === 'number' ? v : String(v);
+    if (f.wt !== 1) {
+      const w = String(o.weight || '').match(/^([\d.,]+)\s*(.*)$/);
+      if (w) o.weight = `${Math.round(parseFloat(w[1].replace(',', '.')) * f.wt * 100) / 100} ${w[2] || 'lb'}`.trim();
+    }
+    for (const w of o.weapons || []) {
+      w.damage = bump(w.damage, f.dmg);
+      if (f.acc && w.accuracy) w.accuracy = String(w.accuracy).replace(/^\d+/, a => Number(a) + f.acc);
+    }
+    if (f.wsk) o.wsk = f.wsk;
+    o.grade = { q: f.q, m: f.m };
+    if (f.notes.length) o.notes = [o.notes, f.notes.join('; ')].filter(Boolean).join('; ');
+    return o;
+  },
+  // панель выбора над списком лавки
+  bar(S) {
+    const T = tables(S);
+    return HTM`<div class="gr-bar" title="${esc(T.src || '')}"><span class="gr-l">Качество</span><span class="gr-q">${T.quality
+      .map(
+        x =>
+          `<button type="button" class="gr-c${SEL.q === x.id ? ' on' : ''}" data-grq="${x.id}" style="--gr:${x.color}" title="${esc(
+            (x.full || x.name) + (x.mult ? ' · цена ×' + String(x.mult).replace('.', ',') : '')
+          )}">${esc(x.name)}</button>`
+      )
+      .join('')}</span><label class="gr-m"><span class="gr-l">Материал</span><select data-grm="1">${T.materials
+      .map(
+        x =>
+          `<option value="${x.id}"${SEL.m === x.id ? ' selected' : ''}>${esc(x.name)}${x.mult && x.mult !== 1 ? ' ×' + String(x.mult).replace('.', ',') : ''}</option>`
+      )
+      .join('')}</select></label></div>${
+      SEL.q || SEL.m
+        ? '<p class="small muted gr-h">Цены в списке пересчитаны. Если качество или материал предмету не подходят, цена остается обычной.</p>'
+        : ''
+    }`;
+  },
+  // обработка нажатий панели: true, если выбор изменился и список надо перерисовать
+  pick(t) {
+    const b = t.closest && t.closest('[data-grq]');
+    if (b) {
+      SEL.q = b.dataset.grq;
+      return true;
+    }
+    if (t.matches && t.matches('[data-grm]')) {
+      SEL.m = t.value;
+      return true;
+    }
+    return false;
+  },
+};
+GURPS4.Grade = GR;

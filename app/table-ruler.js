@@ -1,0 +1,162 @@
+import { TS } from './table-state.js';
+import { cvFont } from './util.js';
+// Стол: линейка и шаблоны областей (линия, круг, квадрат, конус, луч), расстояния по сетке, привязка, поиск токена, света и стены под курсором.
+// Вынесено из table.js. T — доступ к состоянию и функциям стола.
+function makeRuler(T) {
+  // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  const cell = (...a) => T.cell(...a),
+    draw = (...a) => T.draw(...a),
+    tc = (...a) => T.tc(...a);
+  // ---------- линейка и шаблоны областей (линия, круг, квадрат, конус, луч) ----------
+  const CONE = Math.atan(0.5); // ширина конуса равна длине (как в D&D)
+  function tplGeom(t) {
+    const [x1, y1, x2, y2] = t.pts,
+      dx = x2 - x1,
+      dy = y2 - y1,
+      L = Math.hypot(dx, dy),
+      a = Math.atan2(dy, dx),
+      c = cell();
+    if (t.shape === 'square') {
+      const sd = Math.max(Math.abs(dx), Math.abs(dy)),
+        sx = dx < 0 ? -1 : 1,
+        sy = dy < 0 ? -1 : 1;
+      return { L, a, side: sd, rx: Math.min(x1, x1 + sx * sd), ry: Math.min(y1, y1 + sy * sd) };
+    }
+    return { L, a, w: c };
+  }
+  function inTpl(t, px, py) {
+    const [x1, y1] = t.pts,
+      G = tplGeom(t),
+      dx = px - x1,
+      dy = py - y1,
+      d = Math.hypot(dx, dy);
+    if (t.shape === 'circle') return d <= G.L + 1;
+    if (t.shape === 'square') return px >= G.rx && px <= G.rx + G.side && py >= G.ry && py <= G.ry + G.side;
+    if (t.shape === 'cone') {
+      if (d > G.L + 1) return false;
+      let da = Math.atan2(dy, dx) - G.a;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      return Math.abs(da) <= CONE + 0.02;
+    }
+    if (t.shape === 'beam') {
+      const u = dx * Math.cos(G.a) + dy * Math.sin(G.a),
+        v = -dx * Math.sin(G.a) + dy * Math.cos(G.a);
+      return u >= 0 && u <= G.L && Math.abs(v) <= G.w / 2;
+    }
+    return false;
+  }
+  function drawTpl(t, live) {
+    const [x1, y1, x2, y2] = t.pts,
+      G = tplGeom(t),
+      c = cell(),
+      col = t.color || '#34d6c8';
+    const age = t.born ? (Date.now() - t.born) / 900 : 1,
+      fx = age < 1 ? 1 - age : 0;
+    if (fx) setTimeout(draw, 40);
+    TS.ctx.save();
+    TS.ctx.strokeStyle = col;
+    TS.ctx.lineWidth = (3 + fx * 14) / TS.view.s;
+    TS.ctx.fillStyle =
+      col +
+      (fx
+        ? Math.round(51 + fx * 150)
+            .toString(16)
+            .padStart(2, '0')
+        : '33');
+    if (fx) {
+      TS.ctx.shadowColor = col;
+      TS.ctx.shadowBlur = 40 * fx;
+    }
+    if (t.shape === 'line') {
+      TS.ctx.setLineDash([10 / TS.view.s, 6 / TS.view.s]);
+      TS.ctx.beginPath();
+      TS.ctx.moveTo(x1, y1);
+      TS.ctx.lineTo(x2, y2);
+      TS.ctx.stroke();
+      TS.ctx.setLineDash([]);
+    } else {
+      TS.ctx.beginPath();
+      if (t.shape === 'circle') TS.ctx.arc(x1, y1, G.L, 0, Math.PI * 2);
+      else if (t.shape === 'square') TS.ctx.rect(G.rx, G.ry, G.side, G.side);
+      else if (t.shape === 'cone') {
+        TS.ctx.moveTo(x1, y1);
+        TS.ctx.arc(x1, y1, G.L, G.a - CONE, G.a + CONE);
+        TS.ctx.closePath();
+      } else if (t.shape === 'beam') {
+        const nx = (-Math.sin(G.a) * G.w) / 2,
+          ny = (Math.cos(G.a) * G.w) / 2;
+        TS.ctx.moveTo(x1 + nx, y1 + ny);
+        TS.ctx.lineTo(x2 + nx, y2 + ny);
+        TS.ctx.lineTo(x2 - nx, y2 - ny);
+        TS.ctx.lineTo(x1 - nx, y1 - ny);
+        TS.ctx.closePath();
+      }
+      TS.ctx.fill();
+      TS.ctx.stroke();
+      // кого задевает
+      const hit = (TS.sc.tokens || []).filter(k => !(k.hidden && TS.player) && inTpl(t, ...tc(k)));
+      TS.ctx.lineWidth = 4 / TS.view.s;
+      TS.ctx.strokeStyle = '#8fb8ff';
+      hit.forEach(k => {
+        const [cx, cy] = tc(k);
+        TS.ctx.beginPath();
+        TS.ctx.arc(cx, cy, (k.size * c) / 2 + 3 / TS.view.s, 0, Math.PI * 2);
+        TS.ctx.stroke();
+      });
+      t._hit = hit.length;
+    }
+    if (live || t.label !== false) {
+      const n = t.shape === 'line' ? cellsD(x2 - x1, y2 - y1) : t.shape === 'square' ? G.side / c : G.L / c,
+        d = Math.round(n * 10) / 10,
+        m = Math.round(d * TS.sc.grid.unit * 10) / 10;
+      const txt =
+        (t.shape === 'circle' ? 'радиус ' : t.shape === 'square' ? 'сторона ' : '') +
+        `${d} кл. · ${m} ${TS.sc.grid.unitName}` +
+        (t.shape !== 'line' && t._hit ? ` · задевает ${t._hit}` : '');
+      TS.ctx.font = `${16 / TS.view.s}px ${cvFont()}`;
+      TS.ctx.fillStyle = 'rgba(4,19,18,.85)';
+      const tw = TS.ctx.measureText(txt).width;
+      TS.ctx.fillRect(x2 + 10 / TS.view.s, y2 - 22 / TS.view.s, tw + 12 / TS.view.s, 26 / TS.view.s);
+      TS.ctx.fillStyle = '#5ee8dc';
+      TS.ctx.fillText(txt, x2 + 16 / TS.view.s, y2 - 4 / TS.view.s);
+    }
+    TS.ctx.restore();
+  }
+  // счет диагоналей: cheb — каждая клетка 1 (D&D 5e), alt — 1-2-1 (Pathfinder, вариант D&D), euclid — по прямой
+  function cellsD(dx, dy) {
+    const c = cell(),
+      a = Math.abs(dx) / c,
+      b = Math.abs(dy) / c,
+      m = (TS.sc.grid || {}).diag || 'cheb';
+    if (m === 'euclid') return Math.hypot(a, b);
+    if (m === 'alt') {
+      const mx = Math.max(a, b),
+        mn = Math.min(a, b);
+      return mx + Math.floor(mn / 2);
+    }
+    return Math.max(a, b);
+  }
+  const mSnapPt = (x, y, e) => {
+    if ((e && e.shiftKey) || TS.mSnap === 'none') return [x, y];
+    const c = cell();
+    if (TS.mSnap === 'corner') return [Math.round(x / c) * c, Math.round(y / c) * c];
+    return [Math.floor(x / c) * c + c / 2, Math.floor(y / c) * c + c / 2];
+  };
+  const snap = (v, size) => Math.round(v / cell()) * cell();
+  const tokenAt = (x, y) =>
+    [...TS.sc.tokens].reverse().find(t => {
+      const [cx, cy] = tc(t);
+      return Math.hypot(x - cx, y - cy) <= (t.size * cell()) / 2 && (!TS.player || !t.hidden);
+    });
+  const lightAt = (x, y) => TS.sc.lights.find(l => Math.hypot(x - l.x, y - l.y) < 14 / TS.view.s);
+  const wallAt = (x, y) =>
+    TS.sc.walls.find(w => {
+      const dx = w.x2 - w.x1,
+        dy = w.y2 - w.y1,
+        L = dx * dx + dy * dy || 1,
+        u = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / L));
+      return Math.hypot(x - (w.x1 + u * dx), y - (w.y1 + u * dy)) < 8 / TS.view.s;
+    });
+  return { drawTpl, cellsD, mSnapPt, snap, tokenAt, lightAt, wallAt };
+}
+export { makeRuler };

@@ -1,0 +1,129 @@
+{
+ "system": "gurps",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "gurps-one",
+ "name": "Экран · одна страница, две колонки",
+ "kind": "screen",
+ "mode": "grid",
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Лист",
+   "items": [
+    {
+     "id": "o1",
+     "type": "gurps.hero",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 6,
+     "p": {
+      "fields": "Имя, Игрок, Возраст, Рост, Вес, Очки"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "gurps.attrs",
+     "x": 0,
+     "y": 6,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "cost": true
+     }
+    },
+    {
+     "id": "o3",
+     "type": "gurps.adv",
+     "x": 0,
+     "y": 10,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "caption": "Преимущества",
+      "cost": true,
+      "rows": 9
+     }
+    },
+    {
+     "id": "o4",
+     "type": "gurps.dis",
+     "x": 0,
+     "y": 14,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "caption": "Недостатки",
+      "cost": true,
+      "limit": -50,
+      "rows": 9
+     }
+    },
+    {
+     "id": "o5",
+     "type": "gurps.skills",
+     "x": 0,
+     "y": 18,
+     "w": 8,
+     "h": 7,
+     "p": {
+      "cols": "все",
+      "rows": 16
+     }
+    },
+    {
+     "id": "o6",
+     "type": "gurps.defense",
+     "x": 0,
+     "y": 25,
+     "w": 8,
+     "h": 6,
+     "p": {
+      "zones": "голова, торс, руки, ноги",
+      "dr": true
+     }
+    },
+    {
+     "id": "o7",
+     "type": "gurps.enc",
+     "x": 0,
+     "y": 31,
+     "w": 8,
+     "h": 6,
+     "p": {
+      "table": true
+     }
+    },
+    {
+     "id": "o8",
+     "type": "gurps.derived",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 6,
+     "p": {
+      "auto": true,
+      "damage": true
+     }
+    },
+    {
+     "id": "o9",
+     "type": "gurps.points",
+     "x": 8,
+     "y": 6,
+     "w": 4,
+     "h": 6,
+     "p": {
+      "limit": 150
+     }
+    }
+   ]
+  }
+ ]
+}

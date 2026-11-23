@@ -1,0 +1,728 @@
+import { reg } from './reg.js';
+import { HTM, $, clone, esc, icon, toast, uid } from './util.js';
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg({ Gurps: () => Gurps });
+// Мастерская GURPS: свои черты, навыки, заклинания и снаряжение в формате GCS 5.
+// Выгрузка: шаблон .gct и персонаж .gcs (их принимает gmentor), библиотеки GCS .adq/.skl/.spl/.eqp.
+// VTT Workshop © Sardor Isakhodjaev
+const Gurps = (() => {
+  const KINDS = [
+    ['trait', 'Черты'],
+    ['skill', 'Навыки'],
+    ['spell', 'Заклинания'],
+    ['equip', 'Снаряжение'],
+  ];
+  const TRAIT_TAGS = [
+    ['Advantage', 'Преимущество'],
+    ['Disadvantage', 'Недостаток'],
+    ['Perk', 'Перк'],
+    ['Quirk', 'Причуда'],
+    ['Mental', 'Ментальное'],
+    ['Physical', 'Физическое'],
+    ['Social', 'Социальное'],
+    ['Exotic', 'Экзотическое'],
+    ['Supernatural', 'Сверхъестественное'],
+  ];
+  const CR = [
+    ['', 'Нет'],
+    ['6', '6 (×2)'],
+    ['9', '9 (×1,5)'],
+    ['12', '12 (×1)'],
+    ['15', '15 (×0,5)'],
+  ];
+  const CRM = { 6: 2, 9: 1.5, 12: 1, 15: 0.5 };
+  const ATTR = [
+    ['st', 'СЛ'],
+    ['dx', 'ЛВ'],
+    ['iq', 'ИН'],
+    ['ht', 'ЗД'],
+    ['will', 'Воля'],
+    ['per', 'Восприятие'],
+  ];
+  const DIFF = [
+    ['e', 'Легкий (E)'],
+    ['a', 'Средний (A)'],
+    ['h', 'Трудный (H)'],
+    ['vh', 'Очень трудный (VH)'],
+    ['w', 'Чудовищный (W)'],
+  ];
+  const ABC = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
+  const gid = p => p + Array.from({ length: 16 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
+  let lib = { items: [] },
+    kind = 'trait',
+    cur = null,
+    q = '',
+    root;
+
+  // ---------- стоимость ----------
+  function traitCost(t) {
+    const base = (Number(t.base_points) || 0) + (t.can_level ? (Number(t.levels) || 0) * (Number(t.points_per_level) || 0) : 0);
+    let pct = 0,
+      flat = 0,
+      mult = 1;
+    (t.mods || [])
+      .filter(m => m.on)
+      .forEach(m => {
+        const v = String(m.adj || '')
+          .trim()
+          .replace(',', '.');
+        if (/^x/i.test(v)) mult *= parseFloat(v.slice(1)) || 1;
+        else if (v.endsWith('%')) pct += parseFloat(v) || 0;
+        else flat += parseFloat(v) || 0;
+      });
+    pct = Math.max(pct, -80);
+    let c = (base + flat) * (1 + pct / 100) * mult;
+    if (t.cr && CRM[t.cr]) c *= CRM[t.cr];
+    return c >= 0 ? Math.ceil(c) : -Math.ceil(-c);
+  }
+  const skillPts = s => Number(s.points) || 0;
+  function skillRel(s) {
+    // относительный уровень по очкам (Basic Set, таблица стоимости навыков)
+    const p = skillPts(s);
+    if (!p) return null;
+    const start = { e: 0, a: -1, h: -2, vh: -3, w: -4 }[s.diff || 'a'];
+    const step = p >= 4 ? 1 + Math.floor(p / 4) : p >= 2 ? 1 : 0;
+    return start + step;
+  }
+
+  // ---------- GCS 5 ----------
+  const tagList = s =>
+    String(s || '')
+      .split(',')
+      .map(x => x.trim())
+      .filter(Boolean);
+  function toGCS(it) {
+    if (it.kind === 'trait') {
+      const o = { id: it.gid || (it.gid = gid('t')), name: it.name || 'Без названия' };
+      if (it.reference) o.reference = it.reference;
+      if (it.notes) o.local_notes = it.notes;
+      o.tags = it.tags && it.tags.length ? it.tags : ['Advantage'];
+      if ((it.mods || []).length)
+        o.modifiers = it.mods.map(m => ({
+          id: m.gid || (m.gid = gid('m')),
+          name: m.name || 'Модификатор',
+          cost_adj: m.adj || '0%',
+          affects: 'total',
+          ...(m.notes ? { local_notes: m.notes } : {}),
+          ...(m.on ? {} : { disabled: true }),
+        }));
+      o.base_points = Number(it.base_points) || 0;
+      if (it.can_level) {
+        o.can_level = true;
+        o.levels = Number(it.levels) || 1;
+        o.points_per_level = Number(it.points_per_level) || 0;
+      }
+      if (it.cr) {
+        o.cr = Number(it.cr);
+      }
+      o.calc = { points: traitCost(it) };
+      return o;
+    }
+    if (it.kind === 'skill') {
+      const o = { id: it.gid || (it.gid = gid('s')), name: it.name || 'Без названия' };
+      if (it.reference) o.reference = it.reference;
+      if (it.notes) o.local_notes = it.notes;
+      const tg = tagList(it.tagsText);
+      if (tg.length) o.tags = tg;
+      if (it.spec) o.specialization = it.spec;
+      if (it.tl) o.tech_level = '';
+      o.difficulty = `${it.attr || 'dx'}/${it.diff || 'a'}`;
+      const d = [];
+      if (it.defAttr) d.push({ type: it.defAttr, modifier: Number(it.defMod) || 0 });
+      if (d.length) o.defaults = d;
+      o.points = skillPts(it);
+      return o;
+    }
+    if (it.kind === 'spell') {
+      const o = { id: it.gid || (it.gid = gid('p')), name: it.name || 'Без названия' };
+      if (it.reference) o.reference = it.reference;
+      if (it.notes) o.local_notes = it.notes;
+      const tg = tagList(it.tagsText);
+      if (tg.length) o.tags = tg;
+      o.difficulty = `iq/${it.diff === 'vh' ? 'vh' : 'h'}`;
+      o.college = tagList(it.college);
+      if (it.cls) o.spell_class = it.cls;
+      if (it.resist) o.resist = it.resist;
+      o.casting_cost = it.cost || '1';
+      o.maintenance_cost = it.maint || '';
+      o.casting_time = it.time || '1 sec';
+      o.duration = it.dur || 'Instant';
+      o.points = skillPts(it);
+      return o;
+    }
+    const o = { id: it.gid || (it.gid = gid('e')), description: it.name || 'Без названия' };
+    if (it.reference) o.reference = it.reference;
+    if (it.notes) o.local_notes = it.notes;
+    if (it.tl) o.tech_level = String(it.tl);
+    if (it.lc) o.legality_class = String(it.lc);
+    const tg = tagList(it.tagsText);
+    if (tg.length) o.tags = tg;
+    o.base_value = String(Number(it.value) || 0);
+    o.base_weight = `${Number(it.weight) || 0} lb`;
+    o.quantity = Number(it.qty) || 1;
+    o.equipped = true;
+    if (it.dmg) {
+      const w = { id: gid('W'), damage: parseDmg(it.dmg) };
+      if (it.wtype === 'ranged')
+        Object.assign(w, {
+          accuracy: it.acc || '0',
+          range: it.range || '',
+          rate_of_fire: it.rof || '1',
+          shots: it.shots || '',
+          bulk: it.bulk || '',
+        });
+      else Object.assign(w, { reach: it.reach || '1', parry: it.parry || '0', usage: it.usage || '' });
+      w.strength = it.st || '';
+      if (it.wskill) w.defaults = [{ type: 'skill', name: it.wskill }];
+      o.weapons = [w];
+    }
+    return o;
+  }
+  function parseDmg(s) {
+    // «sw+2 cut», «thr imp», «2d+1 cr»
+    const m = String(s)
+      .trim()
+      .match(/^(sw|thr)?\s*([+-]\d+)?\s*(\d+d(?:[+-]\d+)?)?\s*([a-z+]+)?$/i);
+    if (!m) return { type: 'cr', base: s };
+    const o = { type: (m[4] || 'cr').toLowerCase() };
+    if (m[1]) o.st = m[1].toLowerCase();
+    if (m[3]) o.base = m[3];
+    else if (m[2]) o.base = m[2];
+    return o;
+  }
+  function fromGCS(o, k) {
+    if (k === 'trait') {
+      const mods = (o.modifiers || []).map(m => ({
+        gid: m.id,
+        name: m.name,
+        adj: m.cost_adj || (m.cost !== undefined ? m.cost + (m.cost_type === 'points' ? '' : '%') : '0%'),
+        on: !m.disabled,
+        notes: m.local_notes || m.notes || '',
+      }));
+      return {
+        kind: 'trait',
+        gid: o.id,
+        name: o.name,
+        reference: o.reference || '',
+        notes: o.local_notes || o.notes || '',
+        tags: o.tags || [],
+        base_points: o.base_points || 0,
+        can_level: !!(o.can_level || o.levels),
+        levels: o.levels || 1,
+        points_per_level: o.points_per_level || 0,
+        cr: o.cr ? String(o.cr) : '',
+        mods,
+      };
+    }
+    if (k === 'skill') {
+      const [a, d] = String(o.difficulty || 'dx/a').split('/');
+      const df = (o.defaults || []).find(x => ATTR.some(([id]) => id === x.type));
+      return {
+        kind: 'skill',
+        gid: o.id,
+        name: o.name,
+        spec: o.specialization || '',
+        reference: o.reference || '',
+        notes: o.local_notes || '',
+        tagsText: (o.tags || []).join(', '),
+        attr: a,
+        diff: d,
+        points: o.points || 0,
+        defAttr: df ? df.type : '',
+        defMod: df ? df.modifier : 0,
+      };
+    }
+    if (k === 'spell') {
+      const [, d] = String(o.difficulty || 'iq/h').split('/');
+      return {
+        kind: 'spell',
+        gid: o.id,
+        name: o.name,
+        reference: o.reference || '',
+        notes: o.local_notes || '',
+        tagsText: (o.tags || []).join(', '),
+        diff: d,
+        college: (o.college || []).join(', '),
+        cls: o.spell_class || '',
+        resist: o.resist || '',
+        cost: o.casting_cost || '',
+        maint: o.maintenance_cost || '',
+        time: o.casting_time || '',
+        dur: o.duration || '',
+        points: o.points || 0,
+      };
+    }
+    const w = (o.weapons || [])[0];
+    const dm = w && w.damage ? [w.damage.st, w.damage.base, w.damage.type].filter(Boolean).join(' ') : '';
+    return {
+      kind: 'equip',
+      gid: o.id,
+      name: o.description || o.name,
+      reference: o.reference || '',
+      notes: o.local_notes || '',
+      tagsText: (o.tags || []).join(', '),
+      tl: o.tech_level || '',
+      lc: o.legality_class || '',
+      value: parseFloat(o.base_value || o.value) || 0,
+      weight: parseFloat(o.base_weight || o.weight) || 0,
+      qty: o.quantity || 1,
+      dmg: dm,
+      wtype: w && (w.range || w.accuracy) ? 'ranged' : 'melee',
+      reach: (w && w.reach) || '',
+      parry: (w && w.parry) || '',
+      acc: (w && w.accuracy) || '',
+      range: (w && w.range) || '',
+      st: (w && w.strength) || '',
+    };
+  }
+  const flat = (arr, out = []) => {
+    (arr || []).forEach(x => {
+      if (x.children) flat(x.children, out);
+      else out.push(x);
+    });
+    return out;
+  };
+
+  // ---------- хранение ----------
+  async function load() {
+    lib = (await api.kvGet('gurps-lib', null)) || { items: [] };
+    lib.items = lib.items || [];
+  }
+  let saveT;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => api.kvSet('gurps-lib', lib), 300);
+  }
+  function blank(k) {
+    const id = uid();
+    if (k === 'trait')
+      return {
+        id,
+        kind: k,
+        name: 'Новая черта',
+        tags: ['Advantage'],
+        base_points: 5,
+        can_level: false,
+        levels: 1,
+        points_per_level: 0,
+        cr: '',
+        mods: [],
+        reference: '',
+        notes: '',
+      };
+    if (k === 'skill')
+      return {
+        id,
+        kind: k,
+        name: 'Новый навык',
+        attr: 'dx',
+        diff: 'a',
+        points: 1,
+        spec: '',
+        defAttr: 'dx',
+        defMod: -5,
+        reference: '',
+        notes: '',
+        tagsText: '',
+      };
+    if (k === 'spell')
+      return {
+        id,
+        kind: k,
+        name: 'Новое заклинание',
+        diff: 'h',
+        college: '',
+        cls: 'Regular',
+        cost: '1',
+        maint: '',
+        time: '1 sec',
+        dur: 'Instant',
+        resist: '',
+        points: 1,
+        reference: '',
+        notes: '',
+        tagsText: '',
+      };
+    return {
+      id,
+      kind: k,
+      name: 'Новый предмет',
+      qty: 1,
+      value: 0,
+      weight: 0,
+      tl: '',
+      lc: '',
+      dmg: '',
+      wtype: 'melee',
+      reference: '',
+      notes: '',
+      tagsText: '',
+    };
+  }
+  const costLabel = it =>
+    it.kind === 'trait' ? `${traitCost(it)} оч.` : it.kind === 'equip' ? `$${it.value || 0}` : `${skillPts(it)} оч.`;
+
+  // ---------- интерфейс ----------
+  const fld = (l, k, it, type = 'text', extra = '') =>
+    HTM`<label class="f">${l}<input ${type === 'number' ? 'type="number"' : ''} data-g="${k}" value="${esc(it[k] ?? '')}" ${extra}>\
+      </label>`;
+  const sel = (l, k, it, opts) =>
+    HTM`<label class="f">${l}<select data-g="${k}">${opts
+      .map(([v, n]) => `<option value="${v}"${String(it[k] ?? '') === String(v) ? ' selected' : ''}>${n}</option>`)
+      .join('')}\
+      </select>\
+      </label>`;
+  function editor(it) {
+    if (!it) return `<div class="gu-empty"><p class="muted">Выбери запись слева или создай новую.</p></div>`;
+    const common = `<div class="grid2">${fld('Название', 'name', it)}${fld(
+      'Ссылка на книгу',
+      'reference',
+      it,
+      'text',
+      'placeholder="B40, MA43"'
+    )}</div>`;
+    let body = '';
+    if (it.kind === 'trait') {
+      body = HTM`${common}<h4>Вид</h4><div class="gu-tags">${TRAIT_TAGS.map(
+        ([v, n]) =>
+          HTM`<label class="chk"><input type="checkbox" data-gtag="${v}"${(it.tags || []).includes(v) ? ' checked' : ''}><span>${n}</span>\
+            </label>`
+      ).join('')}\
+        </div>
+        \
+        <div class="grid3">${fld('Базовая цена, очков', 'base_points', it, 'number')}${sel('Самоконтроль', 'cr', it, CR)}<label class="chk">\
+        <input type="checkbox" data-g="can_level"${it.can_level ? ' checked' : ''}><span>Имеет уровни</span></label></div>
+        ${
+          it.can_level
+            ? `<div class="grid3">${fld('Уровней', 'levels', it, 'number')}${fld('Цена уровня', 'points_per_level', it, 'number')}</div>`
+            : ''
+        }\
+        
+        \
+        <h4>Модификаторы</h4>\
+        <div class="gu-mods">${(it.mods || [])
+          .map(
+            (m, i) =>
+              HTM`<div class="gu-mod"><label class="chk"><input type="checkbox" data-gm="${i}" data-k="on"${m.on ? ' checked' : ''}>\
+                <span></span></label><input data-gm="${i}" data-k="name" value="${esc(m.name)}" placeholder="Название"><input data-gm="${i}" data-k="adj" value="${esc(m.adj)}\
+                " \
+                placeholder="+50% или −10% или +5" class="adj">\
+                <input data-gm="${i}" data-k="notes" value="${esc(m.notes || '')}" placeholder="Пояснение"><button type="button" class="x" data-gmdel="${i}">×</button>\
+                </div>`
+          )
+          .join('')}\
+        </div>
+        \
+        <button type="button" class="btn ghost sm" data-gmadd="1">${icon('plus')}Модификатор</button>`;
+    }
+    if (it.kind === 'skill')
+      body = HTM`${common}<div class="grid3">${fld('Специализация', 'spec', it)}${sel('Атрибут', 'attr', it, ATTR)}${sel('Сложность', 'diff', it, DIFF)}${fld('Очков', 'points', it, 'number')}\
+        ${sel('Умолчание от', 'defAttr', it, [['', 'нет'], ...ATTR])}${fld('Штраф умолчания', 'defMod', it, 'number')}</div>
+      \
+        <p class="muted" id="gulvl">Уровень при ${skillPts(it)} оч.: ${
+          skillRel(it) === null ? 'не изучен' : ATTR.find(a => a[0] === it.attr)[1] + (skillRel(it) >= 0 ? '+' : '') + skillRel(it)
+        }\
+        </p>${fld('Метки через запятую', 'tagsText', it)}`;
+    if (it.kind === 'spell')
+      body = HTM`${common}<div class="grid3">${fld('Школы через запятую', 'college', it, 'text', 'placeholder="Fire, Air"')}${sel(
+        'Сложность',
+        'diff',
+        it,
+        [
+          ['h', 'Трудное (IQ/H)'],
+          ['vh', 'Очень трудное (IQ/VH)'],
+        ]
+      )}\
+        ${fld('Очков', 'points', it, 'number')}${fld('Класс', 'cls', it, 'text', 'placeholder="Regular, Missile, Area"')}\
+        ${fld('Сопротивление', 'resist', it)}${fld('Цена', 'cost', it)}${fld('Поддержание', 'maint', it)}${fld('Время', 'time', it)}${fld('Длительность', 'dur', it)}\
+        </div>${fld('Метки через запятую', 'tagsText', it)}`;
+    if (it.kind === 'equip')
+      body = HTM`${common}<div class="grid3">${fld('Количество', 'qty', it, 'number')}${fld('Цена, $', 'value', it, 'number')}${fld('Вес, фунтов', 'weight', it, 'number')}\
+        ${fld('ТУ', 'tl', it)}${fld('КЛ (легальность)', 'lc', it)}${fld('Метки через запятую', 'tagsText', it)}</div>
+      \
+        <h4>Оружие (если это оружие)</h4>\
+        <div class="grid3">${fld('Урон', 'dmg', it, 'text', 'placeholder="sw+2 cut, thr imp, 2d+1 cr"')}${sel('Тип', 'wtype', it, [
+          ['melee', 'Ближний бой'],
+          ['ranged', 'Дальний бой'],
+        ])}\
+        ${fld('Навык', 'wskill', it, 'text', 'placeholder="Broadsword"')}${fld('Мин. СЛ', 'st', it)}${
+          it.wtype === 'ranged'
+            ? fld('Точность', 'acc', it) +
+              fld('Дальность', 'range', it) +
+              fld('Скорострельность', 'rof', it) +
+              fld('Выстрелы', 'shots', it) +
+              fld('Громоздкость', 'bulk', it)
+            : fld('Досягаемость', 'reach', it) +
+              fld('Парирование', 'parry', it) +
+              fld('Хват', 'usage', it, 'text', 'placeholder="Взмах, укол"')
+        }\
+        </div>`;
+    return HTM`<div class="gu-head"><h3>${esc(it.name)}</h3><span class="gu-cost">${costLabel(it)}</span></div>${body}
+      <label class="f">Заметки<textarea data-g="notes" rows="3">${esc(it.notes || '')}</textarea>\
+      </label>
+      <div class="row gap"><button type="button" class="btn ghost sm" data-gdup="1">${icon('copy')}Копия</button>\
+      <button type="button" class="btn ghost sm danger-t" data-gdel="1">${icon('delete')}Удалить</button></div>`;
+  }
+  function draw() {
+    const list = lib.items.filter(
+      x => x.kind === kind && (!q || (x.name + ' ' + (x.notes || '') + ' ' + (x.reference || '')).toLowerCase().includes(q))
+    );
+    const it = lib.items.find(x => x.id === cur);
+    const nsel = lib.items.filter(x => x.pick).length;
+    root.innerHTML = HTM`<div class="gu">
+      <aside class="gu-l blk"><nav class="stabs">${KINDS.map(
+        ([k, n]) =>
+          HTM`<button type="button" class="stab${k === kind ? ' on' : ''}" data-gk="${k}">${n} <small>${lib.items.filter(x => x.kind === k).length}</small>\
+            </button>`
+      ).join('')}\
+      </nav>
+        \
+      <div class="row gap">\
+      <input id="gq" placeholder="Поиск" value="${esc(q)}"><button type="button" class="btn sm" data-gnew="1">${icon('plus')}${
+        { trait: 'Черта', skill: 'Навык', spell: 'Заклинание', equip: 'Предмет' }[kind]
+      }\
+      </button>\
+      </div>
+        <ul class="gu-list">${
+          list
+            .map(
+              x =>
+                HTM`<li class="${x.id === cur ? 'on' : ''}"><label class="chk" title="Отметить для выгрузки"><input type="checkbox" data-gpick="${x.id}"${x.pick ? ' checked' : ''}\
+                  >\
+                  <span></span></label><button type="button" data-gsel="${x.id}"><b>${esc(x.name)}</b><small>${costLabel(x)}${
+                    x.kind === 'trait' && x.tags
+                      ? ' · ' +
+                        x.tags
+                          .map(t => (TRAIT_TAGS.find(z => z[0] === t) || [t, t])[1])
+                          .slice(0, 2)
+                          .join(', ')
+                      : ''
+                  }</small>\
+                  </button></li>`
+            )
+            .join('') || '<li class="muted">Пусто. Создай запись кнопкой «+» или импортируй файл GCS.</li>'
+        }\
+      </ul>
+        \
+      <div class="row gap">\
+      <button type="button" class="btn ghost sm" data-gall="1">Отметить все</button><button type="button" class="btn ghost sm" data-gnone="1">Снять</button>\
+      </div></aside>
+      <section class="gu-c blk">${editor(it)}</section>
+      <aside class="gu-r blk"><h3>Выгрузка</h3>\
+      <p class="muted">Отмечено: <b>${nsel}</b>. Если ничего не отмечено, выгружается текущий раздел целиком.</p>
+        <button type="button" class="btn" data-gex="gct">${icon('export')}Шаблон GCS (.gct)</button>\
+      <p class="muted small">В gmentor: «Загрузить файл поверх текущего персонажа», либо в GCS как шаблон.</p>
+        <button type="button" class="btn ghost" \
+      data-gex="merge">${icon('character')}Добавить в персонажа (.gcs)</button>\
+      <p class="muted small">Открой .gcs персонажа (например, скачанный из gmentor), к нему добавятся отмеченные записи, и сохранится новый файл. Его можно \
+      загрузить в gmentor поверх персонажа без потери остального.</p>
+        <button type="button" class="btn ghost" data-gex="lib">${icon('package')}Библиотека \
+      GCS</button>\
+      <p class="muted small">Файл библиотеки текущего раздела: .adq, .skl, .spl или .eqp.</p>
+        <h3>Импорт</h3>\
+      <button type="button" class="btn ghost" data-gimp="1">${icon('import')}Из файла GCS</button><p class="muted small">.gcs, .gct, .adq, .skl, .spl, .eqp \
+      — записи попадут в мастерскую для правки.</p>\
+      </aside></div>`;
+  }
+  function picked(kinds) {
+    const p = lib.items.filter(x => x.pick && (!kinds || kinds.includes(x.kind)));
+    return p.length ? p : lib.items.filter(x => x.kind === kind);
+  }
+  const pack = items => ({
+    traits: items.filter(x => x.kind === 'trait').map(toGCS),
+    skills: items.filter(x => x.kind === 'skill').map(toGCS),
+    spells: items.filter(x => x.kind === 'spell').map(toGCS),
+    equipment: items.filter(x => x.kind === 'equip').map(toGCS),
+  });
+  async function exportAs(mode) {
+    if (mode === 'gct') {
+      const items = picked();
+      const p = pack(items);
+      const out = { version: 5, id: gid('T'), ...p, notes: [] };
+      const f = await api.saveText('Мастерская GURPS.gct', JSON.stringify(out, null, 2));
+      if (f) toast(`Шаблон сохранен: ${items.length} записей`);
+      return;
+    }
+    if (mode === 'lib') {
+      const ext = { trait: 'adq', skill: 'skl', spell: 'spl', equip: 'eqp' }[kind];
+      const items = picked([kind]);
+      const f = await api.saveText(`Мастерская GURPS.${ext}`, JSON.stringify({ version: 5, rows: items.map(toGCS) }, null, 2));
+      if (f) toast(`Библиотека сохранена: ${items.length} записей`);
+      return;
+    }
+    if (mode === 'merge') {
+      const src = await api.openText(['gcs'], 'Персонаж GCS, к которому добавить записи');
+      if (!src) return;
+      let j;
+      try {
+        j = JSON.parse(src.text);
+      } catch (e) {
+        return toast('Не удалось прочитать .gcs', 'bad');
+      }
+      const items = picked(),
+        p = pack(items);
+      for (const k of ['traits', 'skills', 'spells', 'equipment']) if (p[k].length) j[k] = [...(j[k] || []), ...p[k]];
+      j.modified_date = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      const name = src.name.replace(/\.gcs$/i, '') + ' + мастерская.gcs';
+      const f = await api.saveText(name, JSON.stringify(j, null, 2));
+      if (f) toast(`Добавлено записей: ${items.length}. Файл: ${f}`);
+    }
+  }
+  async function importFile() {
+    const f = await api.openText(['gcs', 'gct', 'adq', 'skl', 'spl', 'eqp', 'json'], 'Файл GCS');
+    if (!f) return;
+    let j;
+    try {
+      j = JSON.parse(f.text);
+    } catch (e) {
+      return toast('Это не JSON-файл GCS 5', 'bad');
+    }
+    const ext = (f.name.split('.').pop() || '').toLowerCase(),
+      add = [];
+    const push = (arr, k) =>
+      flat(arr).forEach(o => {
+        const it = fromGCS(o, k);
+        it.id = uid();
+        add.push(it);
+      });
+    if (j.rows) push(j.rows, { adq: 'trait', skl: 'skill', spl: 'spell', eqp: 'equip' }[ext] || 'trait');
+    push(j.traits || j.advantages, 'trait');
+    push(j.skills, 'skill');
+    push(j.spells, 'spell');
+    push(j.equipment, 'equip');
+    push(j.other_equipment, 'equip');
+    if (!add.length) return toast('В файле нет записей', 'bad');
+    lib.items.push(...add);
+    save();
+    toast(`Импортировано: ${add.length}`);
+    draw();
+  }
+  async function open(el) {
+    root = el;
+    await load();
+    draw();
+    root.onclick = async e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const it = lib.items.find(x => x.id === cur);
+      if (b.dataset.gk) {
+        kind = b.dataset.gk;
+        cur = null;
+        return draw();
+      }
+      if (b.dataset.gnew) {
+        const n = blank(kind);
+        lib.items.unshift(n);
+        cur = n.id;
+        save();
+        return draw();
+      }
+      if (b.dataset.gsel) {
+        cur = b.dataset.gsel;
+        return draw();
+      }
+      if (b.dataset.gall) {
+        lib.items.filter(x => x.kind === kind).forEach(x => (x.pick = true));
+        save();
+        return draw();
+      }
+      if (b.dataset.gnone) {
+        lib.items.forEach(x => (x.pick = false));
+        save();
+        return draw();
+      }
+      if (b.dataset.gdup && it) {
+        const n = clone(it);
+        n.id = uid();
+        delete n.gid;
+        n.name += ' (копия)';
+        lib.items.splice(lib.items.indexOf(it) + 1, 0, n);
+        cur = n.id;
+        save();
+        return draw();
+      }
+      if (b.dataset.gdel && it) {
+        if (!confirm(`Удалить «${it.name}»?`)) return;
+        lib.items = lib.items.filter(x => x !== it);
+        cur = null;
+        save();
+        return draw();
+      }
+      if (b.dataset.gmadd && it) {
+        (it.mods = it.mods || []).push({ name: '', adj: '+10%', on: true });
+        save();
+        return draw();
+      }
+      if (b.dataset.gmdel && it) {
+        it.mods.splice(Number(b.dataset.gmdel), 1);
+        save();
+        return draw();
+      }
+      if (b.dataset.gex) return exportAs(b.dataset.gex);
+      if (b.dataset.gimp) return importFile();
+    };
+    const onField = (e, final) => {
+      const t = e.target,
+        it = lib.items.find(x => x.id === cur);
+      if (t.id === 'gq') {
+        q = t.value.toLowerCase();
+        const pos = t.selectionStart;
+        draw();
+        const g = $('#gq', root);
+        g.focus();
+        g.setSelectionRange(pos, pos);
+        return;
+      }
+      if (t.dataset.gpick && final) {
+        const x = lib.items.find(y => y.id === t.dataset.gpick);
+        x.pick = t.checked;
+        save();
+        return draw();
+      }
+      if (!it) return;
+      if (t.dataset.gtag && final) {
+        it.tags = it.tags || [];
+        it.tags = t.checked ? [...new Set([...it.tags, t.dataset.gtag])] : it.tags.filter(x => x !== t.dataset.gtag);
+        save();
+        return draw();
+      }
+      if (t.dataset.gm !== undefined) {
+        const m = it.mods[Number(t.dataset.gm)];
+        m[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
+        save();
+        if (t.type === 'checkbox') draw();
+        else {
+          const c = $('.gu-cost', root);
+          if (c) c.textContent = costLabel(it);
+          const li = $(`.gu-list li.on small`, root);
+          if (li) li.textContent = costLabel(it);
+        }
+        return;
+      }
+      if (t.dataset.g) {
+        const k = t.dataset.g;
+        it[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
+        save();
+        if (t.tagName === 'SELECT' || t.type === 'checkbox') return draw();
+        const c = $('.gu-cost', root);
+        if (c) c.textContent = costLabel(it);
+        const li = $('.gu-list li.on small', root);
+        if (li) li.textContent = costLabel(it);
+        const lv = $('#gulvl', root);
+        if (lv && it.kind === 'skill') {
+          const r = skillRel(it);
+          lv.textContent = `Уровень при ${skillPts(it)} оч.: ${
+            r === null ? 'не изучен' : ATTR.find(a => a[0] === it.attr)[1] + (r >= 0 ? '+' : '') + r
+          }`;
+        }
+        const h = $('.gu-head h3', root);
+        if (h && k === 'name') h.textContent = it.name;
+      }
+    };
+    root.oninput = e => onField(e, false);
+    root.onchange = e => onField(e, true);
+  }
+  return { open, toGCS, fromGCS, traitCost, skillRel };
+})();
+
+export { Gurps };

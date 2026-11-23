@@ -1,0 +1,10 @@
+{
+ "id": "avpp",
+ "name": "Warcraft: АвПП",
+ "version": "1.22a",
+ "engine": "gurps4",
+ "base": "gurps4",
+ "libFrom": "gurps4",
+ "extraLib": "avpp",
+ "source": "«Азерот: в преддверии Пылающего похода» v.1.22a — сеттинг поверх GURPS 4e (Basic Set, Martial Arts, Magic)"
+}

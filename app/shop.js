@@ -1,0 +1,87 @@
+import { G$, reg } from './reg.js';
+import { HTM, $, esc, icon, toast } from './util.js';
+import { Sys } from './systems.js';
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg({ Shop: () => Shop });
+// Покупка предметов: цена из справочника (можно поменять), количество, списание денег с персонажа.
+// D&D: монеты ПМ/ЗМ/ЭМ/СМ/ММ, цена вводится в ЗМ. GURPS: деньги в $. FoM2 — богатство условное, покупки нет.
+// VTT Workshop © Sardor Isakhodjaev
+const Shop = (() => {
+  const CP = { pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 },
+    CN = { pp: 'ПМ', gp: 'ЗМ', ep: 'ЭМ', sp: 'СМ', cp: 'ММ' };
+  const M = S => {
+    const E = Sys.eng(S);
+    return (E && (E.moneyFor ? E.moneyFor(S) : E.money)) || null;
+  };
+  const can = S => !!M(S),
+    price = (S, it) => (M(S) ? M(S).price(it) : 0),
+    unit = S => M(S).unit,
+    wallet = (S, d) => M(S).wallet(d);
+  function pay(S, d, cost) {
+    if (cost <= 0) return { ok: true, text: 'бесплатно' };
+    return M(S).pay(d, cost);
+  }
+  // монеты D&D и PF2e: сначала мелкие, сдача мелочью; ПМ и ЭМ размениваются, только если без них не хватает
+  const coinsTxt = d => {
+    const m = d.coins || {};
+    return (
+      Object.keys(CP)
+        .filter(k => m[k])
+        .map(k => `${m[k]} ${CN[k]}`)
+        .join(', ') || 'пусто'
+    );
+  };
+  function coinsPay(d, cost) {
+    const m = (d.coins = d.coins || {}),
+      need = Math.round(cost * 100),
+      small = (m.gp || 0) * 100 + (m.sp || 0) * 10 + (m.cp || 0),
+      all = small + (m.pp || 0) * 1000 + (m.ep || 0) * 50;
+    if (all < need) return { ok: false, text: `Не хватает ${fmt((need - all) / 100)} ЗМ` };
+    let rest = small - need;
+    if (rest < 0) {
+      rest += (m.pp || 0) * 1000 + (m.ep || 0) * 50;
+      m.pp = 0;
+      m.ep = 0;
+    }
+    m.gp = Math.floor(rest / 100);
+    m.sp = Math.floor((rest % 100) / 10);
+    m.cp = rest % 10;
+    return { ok: true, text: `${fmt(cost)} ЗМ` };
+  }
+  const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
+  // кусок окна покупки: вставляется в компендиум или в отдельное окно
+  const form = (S, c, it) =>
+    HTM`<div class="buy"><b>Купить</b><label class="f">Цена за шт., ${unit(S)}<input type="number" min="0" step="0.01" data-buyp value="${price(S, it)}">\
+      </label><label class="f">Кол-во<input type="number" min="1" step="1" data-buyq value="1"></label>
+    <span class="buy-t">Итого: <b data-buyt>${fmt(price(S, it))}</b> \
+      ${unit(S)} · в кошельке: <span data-buyw>${esc(wallet(S, c.data))}</span>\
+      </span><button type="button" class="btn sm" data-buy="1">${icon('check')}Купить</button></div>`;
+  function bind(root, S, c, it, add, after) {
+    const P = () => Math.max(0, Number(($('[data-buyp]', root) || {}).value) || 0),
+      Q = () => Math.max(1, Math.floor(Number(($('[data-buyq]', root) || {}).value) || 1));
+    root.addEventListener('input', e => {
+      if (e.target.matches('[data-buyp],[data-buyq]')) {
+        const t = $('[data-buyt]', root);
+        if (t) t.textContent = fmt(P() * Q());
+      }
+    });
+    root.addEventListener('click', async e => {
+      if (!e.target.closest('[data-buy]')) return;
+      const r = pay(S, c.data, P() * Q());
+      if (!r.ok) return toast(r.text, 'bad');
+      add(Q(), P());
+      toast(`Куплено: ${it.name} ×${Q()}, списано ${r.text}. Осталось: ${wallet(S, c.data)}`);
+      after && after();
+    });
+  }
+  function open(S, c, it, add, after) {
+    const box = G$.Rules.modal(`<h2>${esc(it.name)}</h2><p class="muted">Цену можно поменять: торг, скидка, наценка.</p>${form(S, c, it)}`);
+    bind(box, S, c, it, add, () => {
+      $('#mdl') && $('#mdl').remove();
+      after && after();
+    });
+  }
+  return { unit, can, price, wallet, pay, form, bind, open, fmt, CP, coinsTxt, coinsPay };
+})();
+
+export { Shop };

@@ -1,0 +1,195 @@
+{
+ "system": "dnd",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "dnd-tabs",
+ "name": "Экран · на вкладках",
+ "kind": "screen",
+ "mode": "grid",
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Основа",
+   "items": [
+    {
+     "id": "o1",
+     "type": "dnd.hero",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 6,
+     "p": {
+      "fields": "Имя, Класс, Уровень, Вид, Предыстория, Мировоззрение"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "dnd.abilities",
+     "x": 0,
+     "y": 6,
+     "w": 12,
+     "h": 4,
+     "p": {
+      "mods": true,
+      "layout": "6"
+     }
+    },
+    {
+     "id": "o3",
+     "type": "dnd.combat",
+     "x": 0,
+     "y": 10,
+     "w": 12,
+     "h": 4,
+     "p": {
+      "speedUnit": "м",
+      "prof": true
+     }
+    },
+    {
+     "id": "o4",
+     "type": "dnd.hp",
+     "x": 0,
+     "y": 14,
+     "w": 12,
+     "h": 6,
+     "p": {
+      "hitDie": "по классу",
+      "deathBoxes": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "title": "Навыки",
+   "items": [
+    {
+     "id": "o21",
+     "type": "dnd.saves",
+     "x": 0,
+     "y": 0,
+     "w": 5,
+     "h": 6,
+     "p": {
+      "prof": true,
+      "showBonus": true
+     }
+    },
+    {
+     "id": "o22",
+     "type": "dnd.skills",
+     "x": 5,
+     "y": 0,
+     "w": 7,
+     "h": 15,
+     "p": {
+      "cols": 2,
+      "abil": false,
+      "expert": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "p3",
+   "title": "Бой",
+   "items": [
+    {
+     "id": "o41",
+     "type": "dnd.attacks",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 4,
+     "p": {
+      "caption": "Атаки",
+      "show": "все",
+      "rows": 5
+     }
+    }
+   ]
+  },
+  {
+   "id": "p4",
+   "title": "Магия",
+   "items": [
+    {
+     "id": "o61",
+     "type": "dnd.spells",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 11,
+     "p": {
+      "fromLvl": 0,
+      "toLvl": 9,
+      "slots": true,
+      "prepared": true,
+      "rows": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "p5",
+   "title": "Снаряжение",
+   "items": [
+    {
+     "id": "o81",
+     "type": "dnd.gear",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 8,
+     "p": {
+      "caption": "Снаряжение",
+      "section": "все",
+      "coins": true,
+      "rows": 8
+     }
+    }
+   ]
+  },
+  {
+   "id": "p6",
+   "title": "Особенности",
+   "items": [
+    {
+     "id": "o101",
+     "type": "dnd.features",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 4,
+     "p": {
+      "source": "все",
+      "rows": 10
+     }
+    }
+   ]
+  },
+  {
+   "id": "p7",
+   "title": "Предыстория",
+   "items": [
+    {
+     "id": "o121",
+     "type": "dnd.background",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 9,
+     "p": {
+      "parts": "черты, идеалы, привязанности, слабости"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,237 @@
+import { TS } from './table-state.js';
+import { G$ } from './reg.js';
+import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
+// Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
+// Вынесено из table.js. T — доступ к состоянию и функциям стола.
+function makeZones(T) {
+  // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  const bbox = (...a) => T.bbox(...a),
+    cell = (...a) => T.cell(...a),
+    draw = (...a) => T.draw(...a),
+    floorNext = (...a) => T.floorNext(...a),
+    floors = (...a) => T.floors(...a),
+    handout = (...a) => T.handout(...a),
+    panel = (...a) => T.panel(...a),
+    push = (...a) => T.push(...a),
+    save = (...a) => T.save(...a),
+    tc = (...a) => T.tc(...a);
+  // постоянные объекты стола
+  const { chars } = TS;
+  // зоны-триггеры: рисунок с действием срабатывает, когда токен входит в него (по мотивам Monk's Active Tile Triggers)
+  const inZone = (z, x, y) => {
+    const b = bbox(z);
+    return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+  };
+  function runZones(t, fx, fy) {
+    const [x, y] = tc(t);
+    for (const z of TS.sc.drawings || []) {
+      if (!z.trig || z.type === 'text' || (z.tonce && z.tdone) || (z.tpc && !t.charId) || !inZone(z, x, y) || inZone(z, fx, fy)) continue;
+      z.tdone = true;
+      const nm = z.name || 'Зона',
+        who = t.name || 'Токен';
+      if (z.trig === 'msg') {
+        toast(`${nm}: ${z.tmsg || ''}`);
+        if (z.tshow) handout({ title: nm, html: `<p>${esc(z.tmsg || '')}</p>` });
+      }
+      if (z.trig === 'tp') {
+        const to = TS.sc.drawings.find(q => q.id === z.tto);
+        if (to) {
+          const b = bbox(to),
+            c = cell();
+          t.x = Math.round(((b[0] + b[2]) / 2 - (t.size * c) / 2) / c) * c;
+          t.y = Math.round(((b[1] + b[3]) / 2 - (t.size * c) / 2) / c) * c;
+          TS.dirtyVis = true;
+          toast(`${who}: перенос в «${to.name}»`);
+        }
+      }
+      if (z.trig === 'reveal') {
+        const L = TS.sc.tokens.filter(q => q.hidden && inZone(z, ...tc(q)));
+        L.forEach(q => (q.hidden = false));
+        toast(`${nm}: показано токенов — ${L.length}`);
+      }
+      if (z.trig === 'doors') {
+        const L = TS.sc.walls.filter(w => w.door && inZone(z, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2));
+        L.forEach(w => (w.open = !w.open));
+        TS.dirtyVis = true;
+        toast(`${nm}: дверей переключено — ${L.length}`);
+      }
+      if (z.trig === 'hurt') {
+        let n = 0;
+        try {
+          n = rollExpr(
+            String(z.thurt || '0')
+              .replace(/\s+/g, '')
+              .replace(/d(?!\d)/g, 'd6')
+          ).total;
+        } catch (e) {
+          n = Number(z.thurt) || 0;
+        }
+        if (!t.charId && t.hp) {
+          t.hp.v = Math.max(0, (Number(t.hp.v) || 0) - n);
+          toast(`${nm}: ${who} получает ${n} урона`);
+        } else toast(`${nm}: ${who} получает ${n} урона — сними с листа`);
+      }
+    }
+  }
+  // меню токена по правой кнопке (по мотивам меню токена Roll20)
+  function tokMenu(t, cx, cy) {
+    const old = $('#tkm');
+    if (old) old.remove();
+    const ch = t.charId && chars[t.charId],
+      m = h(
+        HTM`<div class="tkm" id="tkm" style="left:${Math.min(cx, innerWidth - 220)}px;top:${Math.min(cy, innerHeight - 320)}px">\
+          <b>${esc(t.name || 'Токен')}</b>
+      ${
+        ch ? `<button type="button" data-k="quick">${icon('sheet')}Быстрый лист</button>` : ''
+      }<button type="button" data-k="ping">${icon('vision')}Метка сюда и экраны игроков</button>\
+          <button type="button" data-k="hide">${icon('fog')}${t.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}</button>\
+          <button type="button" data-k="lock">${icon('shield')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>
+      ${
+        floors().length > 1
+          ? `${floorNext(1) ? '<button type="button" data-k="up">▲ На этаж выше</button>' : ''}${
+              floorNext(-1) ? '<button type="button" data-k="down">▼ На этаж ниже</button>' : ''
+            }`
+          : ''
+      }\
+          <button \
+          type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>\
+          <button type="button" data-k="front">${icon('chevron')}На передний план</button><button type="button" data-k="back">${icon('chevron')}На задний план</button>\
+          <button type="button" data-k="dup">${icon('copy')}Копия</button><button type="button" data-k="del" class="bad">${icon('delete')}Убрать</button>\
+          </div>`
+      );
+    document.body.appendChild(m);
+    const off = ev => {
+      if (!m.contains(ev.target)) {
+        m.remove();
+        document.removeEventListener('pointerdown', off, true);
+      }
+    };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+    m.onclick = ev => {
+      const b = ev.target.closest('[data-k]');
+      if (!b) return;
+      const k = b.dataset.k;
+      m.remove();
+      document.removeEventListener('pointerdown', off, true);
+      if (k === 'quick') return G$.Quick.openFor(ch.id);
+      if (k === 'ping') {
+        const [x, y] = tc(t);
+        TS.pingAt = { x, y, t: Date.now(), focus: true };
+        TS.sc._ping = { ...TS.pingAt };
+        draw();
+        return push();
+      }
+      if (k === 'up' || k === 'down') {
+        const s = floorNext(k === 'up' ? 1 : -1);
+        if (!s) return;
+        TS.sc.tokens = TS.sc.tokens.filter(q => q !== t);
+        TS.sc.combat.list = TS.sc.combat.list.filter(c => c.tid !== t.id);
+        s.tokens.push(t);
+        if (TS.sel === t) TS.sel = null;
+        toast(`${t.name || 'Токен'}: этаж ${Number(s.floor) || 0} («${s.name}»)`);
+      }
+      if (k === 'party') {
+        // «поставить партию» (как в Roll20): токены персонажей встают на клетки вокруг выбранного токена
+        const c = cell(),
+          P = TS.sc.tokens.filter(q => q !== t && (q.charId || q.pc) && !q.locked),
+          ring = [];
+        for (let r = 1; ring.length < P.length && r < 6; r++)
+          for (let dy = -r; dy <= r; dy++)
+            for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) ring.push([dx, dy]);
+        P.forEach((q, i) => {
+          q.x = t.x + ring[i][0] * c * Math.max(1, t.size);
+          q.y = t.y + ring[i][1] * c * Math.max(1, t.size);
+        });
+        toast(P.length ? `Партия собрана: ${P.length}` : 'Других токенов персонажей на сцене нет');
+      }
+      if (k === 'hide') t.hidden = !t.hidden;
+      if (k === 'lock') t.locked = !t.locked;
+      if (k === 'front') {
+        TS.sc.tokens = [...TS.sc.tokens.filter(q => q !== t), t];
+      }
+      if (k === 'back') {
+        TS.sc.tokens = [t, ...TS.sc.tokens.filter(q => q !== t)];
+      }
+      if (k === 'dup') {
+        const n = { ...clone(t), id: uid(), x: t.x + cell(), y: t.y };
+        if (n.charId) return toast('Персонажа копировать нельзя: поставь статиста');
+        TS.sc.tokens.push(n);
+        TS.sel = n;
+      }
+      if (k === 'del') {
+        TS.sc.tokens = TS.sc.tokens.filter(q => q !== t);
+        if (TS.sel === t) TS.sel = null;
+      }
+      TS.dirtyVis = true;
+      save();
+      panel();
+      draw();
+    };
+  }
+  // групповой бросок: одна проверка всем персонажам сцены (по мотивам Monk's TokenBar)
+  function groupRoll() {
+    const PT = TS.sc.tokens
+      .filter(t => t.charId && chars[t.charId])
+      .map(t => ({ t, ch: chars[t.charId], L: G$.Sys.checks(chars[t.charId]) }))
+      .filter(x => x.L.length);
+    if (!PT.length) return toast('На сцене нет персонажей с листом (или библиотека системы еще грузится — попробуй еще раз)', 'bad');
+    const names = [...new Set(PT.flatMap(x => x.L.map(c => c.name)))],
+      d6 = () => 1 + Math.floor(Math.random() * 6),
+      d20 = () => 1 + Math.floor(Math.random() * 20);
+    const box = G$.Rules.modal(
+      HTM`<h2>Групповой бросок</h2><div class="row gap"><label class="f">Проверка<select data-gr="name">${names.map(n => `<option>${esc(n)}</option>`).join('')}\
+        </select>\
+        </label><label class="f">КС или сложность<input type="number" data-gr="dc" placeholder="нет" style="width:6rem">\
+        </label><label class="f">Поправка всем<input type="number" data-gr="mod" value="0" style="width:6rem"></label>\
+        <button type="button" class="btn" data-grgo="1">${icon('dice')}Бросить</button></div><div class="gr-out"></div>\
+        <p class="small muted">Fate: 4dF + навык против сложности. d20: бросок + модификатор против КС (в PF2e — со степенями успеха). GURPS: 3d6 под значение, \
+        поправка меняет цель.</p>`
+    );
+    box.addEventListener('click', e => {
+      if (!e.target.closest('[data-grgo]')) return;
+      const name = $('[data-gr="name"]', box).value,
+        dcv = $('[data-gr="dc"]', box).value,
+        dc = dcv === '' ? null : Number(dcv),
+        mod = Number($('[data-gr="mod"]', box).value) || 0;
+      const rows = PT.map(x => {
+        const c = x.L.find(y => y.name === name);
+        if (!c) return `<tr><td>${esc(x.t.name || x.ch.name)}</td><td colspan="3" class="muted">нет такой проверки</td></tr>`;
+        let roll,
+          total,
+          res = '';
+        if (c.kind === 'gurps') {
+          roll = d6() + d6() + d6();
+          const tg = c.v + mod;
+          total = `${roll} против ${tg}`;
+          const ok = roll <= 4 || (roll <= tg && roll < 17);
+          res = ok ? `успех на ${Math.max(0, tg - roll)}` : `провал на ${roll - tg}`;
+        } else if (c.kind === 'fate') {
+          roll = [0, 0, 0, 0].map(() => Math.floor(Math.random() * 3) - 1).reduce((a, b2) => a + b2, 0);
+          total = sign(roll + c.v + mod);
+          if (dc !== null) {
+            const m = roll + c.v + mod - dc;
+            res = m >= 3 ? 'успех со стилем' : m > 0 ? 'успех' : m === 0 ? 'ничья' : 'провал';
+          }
+        } else {
+          roll = d20();
+          const tt = roll + c.v + mod;
+          total = `${roll} ${sign(c.v + mod)} = ${tt}`;
+          if (dc !== null) {
+            if (c.kind === 'pf2') {
+              let deg = tt >= dc + 10 ? 3 : tt >= dc ? 2 : tt <= dc - 10 ? 0 : 1;
+              if (roll === 20) deg = Math.min(3, deg + 1);
+              if (roll === 1) deg = Math.max(0, deg - 1);
+              res = ['критический провал', 'провал', 'успех', 'критический успех'][deg];
+            } else res = tt >= dc ? 'успех' : 'провал';
+          }
+        }
+        return HTM`<tr><td>${esc(x.t.name || x.ch.name)}</td><td>${c.kind === 'gurps' ? c.v : sign(c.v)}</td><td><b>${total}</b>\
+          </td><td class="${/провал/.test(res) ? 'bad' : ''}">${res}</td></tr>`;
+      });
+      $('.gr-out', box).innerHTML =
+        `<table class="g-sk"><tr><th>Кто</th><th>Значение</th><th>Бросок</th><th>Итог</th></tr>${rows.join('')}</table>`;
+    });
+  }
+  return { runZones, tokMenu, groupRoll };
+}
+export { makeZones };

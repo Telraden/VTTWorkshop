@@ -1,0 +1,143 @@
+{
+ "system": "pf2",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "pf2-print",
+ "name": "Печатный A4 · светлая тема",
+ "kind": "print",
+ "mode": "canvas",
+ "snap": 2,
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Страница 1",
+   "items": [
+    {
+     "id": "o1",
+     "type": "pf2.hero",
+     "x": 10,
+     "y": 10,
+     "w": 190,
+     "h": 40,
+     "p": {
+      "fields": "Имя, Предок, Наследие, Предыстория, Класс, Уровень"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "pf2.abilities",
+     "x": 10,
+     "y": 53,
+     "w": 190,
+     "h": 24,
+     "p": {
+      "show": "модификатор"
+     }
+    },
+    {
+     "id": "o3",
+     "type": "pf2.defense",
+     "x": 10,
+     "y": 80,
+     "w": 190,
+     "h": 40,
+     "p": {
+      "acBreak": false,
+      "speedUnit": "м"
+     }
+    },
+    {
+     "id": "o4",
+     "type": "pf2.skills",
+     "x": 10,
+     "y": 123,
+     "w": 100,
+     "h": 110,
+     "p": {
+      "lore": 2,
+      "abil": false,
+      "armorPenalty": true
+     }
+    },
+    {
+     "id": "o5",
+     "type": "pf2.saves",
+     "x": 110,
+     "y": 123,
+     "w": 86,
+     "h": 38,
+     "p": {
+      "perception": true,
+      "ranks": true
+     }
+    },
+    {
+     "id": "o6",
+     "type": "pf2.strikes",
+     "x": 10,
+     "y": 236,
+     "w": 190,
+     "h": 28,
+     "p": {
+      "caption": "Удары",
+      "show": "все",
+      "rows": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "title": "Страница 2",
+   "items": [
+    {
+     "id": "o21",
+     "type": "pf2.spells",
+     "x": 10,
+     "y": 10,
+     "w": 190,
+     "h": 52,
+     "p": {
+      "tradition": "по классу",
+      "kind": "подготовка",
+      "maxRank": 10,
+      "focus": 3,
+      "rows": 3
+     }
+    },
+    {
+     "id": "o22",
+     "type": "pf2.feats",
+     "x": 10,
+     "y": 65,
+     "w": 100,
+     "h": 66,
+     "p": {
+      "fromLvl": 1,
+      "toLvl": 20,
+      "groups": "все"
+     }
+    },
+    {
+     "id": "o23",
+     "type": "pf2.gear",
+     "x": 110,
+     "y": 65,
+     "w": 86,
+     "h": 50,
+     "p": {
+      "caption": "Снаряжение",
+      "section": "все",
+      "bulk": true,
+      "rows": 8
+     }
+    }
+   ]
+  }
+ ]
+}

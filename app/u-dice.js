@@ -1,0 +1,606 @@
+import { G$ } from './reg.js';
+import { $, HTM, esc, h, icon, sign, toast } from './u-base.js';
+// Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
+// VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
+// Кубы для всех систем: Fate 4dF, d20 (D&D, PF2e) с преимуществом и степенями успеха, 3d6 под цель (GURPS), любые выражения 2d6+3, 4d6kh3, d100.
+const rollLog = [];
+const Dice = { fate: null, cur: null, ladder: null };
+const rnd = n => 1 + Math.floor(Math.random() * n);
+function face(x) {
+  return `<span class="face ${x > 0 ? 'p' : x < 0 ? 'm' : 'z'}">${x > 0 ? '+' : x < 0 ? '−' : '0'}</span>`;
+}
+const die = (v, cls = '') => `<span class="face num ${cls}">${v}</span>`;
+// разбор выражения: 2d6+3, 4d6kh3, 2d20kl1, 4dF, d100, 1d8+1d6-1
+function parseExpr(src) {
+  const s = String(src || '')
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/к/g, 'd')
+    .replace(/д/g, 'd');
+  if (!s) throw 'пустое выражение';
+  const terms = [];
+  const re = /([+-]?)(\d*)d(f|\d+)(?:(kh|kl)(\d+))?|([+-]?)(\d+)/gy;
+  let m,
+    pos = 0;
+  while (pos < s.length) {
+    re.lastIndex = pos;
+    m = re.exec(s);
+    if (!m) throw 'не понял: ' + s.slice(pos);
+    pos = re.lastIndex;
+    if (m[3])
+      terms.push({
+        sg: m[1] === '-' ? -1 : 1,
+        n: Math.min(100, Number(m[2] || 1)),
+        f: m[3] === 'f' ? 'F' : Number(m[3]),
+        k: m[4],
+        kn: Number(m[5] || 0),
+      });
+    else terms.push({ sg: m[6] === '-' ? -1 : 1, c: Number(m[7]) });
+  }
+  return terms;
+}
+function rollExpr(src) {
+  const t = parseExpr(src);
+  let total = 0;
+  const parts = [];
+  for (const x of t) {
+    if (x.c !== undefined) {
+      total += x.sg * x.c;
+      parts.push({ c: x.sg * x.c });
+      continue;
+    }
+    const r = Array.from({ length: x.n }, () => (x.f === 'F' ? [-1, 0, 1][rnd(3) - 1] : rnd(x.f)));
+    let keep = r.map((v, i) => i);
+    if (x.k) {
+      const ord = r.map((v, i) => [v, i]).sort((a, b) => (x.k === 'kh' ? b[0] - a[0] : a[0] - b[0]));
+      keep = ord.slice(0, x.kn).map(o => o[1]);
+    }
+    const sum = keep.reduce((a, i) => a + r[i], 0);
+    total += x.sg * sum;
+    parts.push({ f: x.f, r, keep, sg: x.sg });
+  }
+  return { total, parts };
+}
+function partsHTML(parts) {
+  return parts
+    .map(p =>
+      p.c !== undefined
+        ? `<span class="dmod">${p.c > 0 ? '+' : '−'}${Math.abs(p.c)}</span>`
+        : (p.sg < 0 ? '<span class="dmod">−</span>' : '') +
+          p.r
+            .map((v, i) =>
+              p.f === 'F' ? face(v) : die(v, (p.keep.includes(i) ? '' : 'drop') + (v === p.f ? ' max' : v === 1 ? ' min' : ''))
+            )
+            .join('')
+    )
+    .join('');
+}
+
+// spec: {title, kind:'fate'|'d20'|'gurps'|'expr', mod, expr, adv:1|-1, dc, target, detail, system}
+function rollAny(spec) {
+  const k = spec.kind || 'expr';
+  let bnote = '';
+  if (Basket.items.length && k !== 'expr' && !spec.noBasket) {
+    const L = Basket.take(),
+      sm = L.reduce((n, x) => n + x.v, 0);
+    spec = { ...spec };
+    if (k === 'gurps') spec.target = (Number(spec.target) || 10) + sm;
+    else spec.mod = (Number(spec.mod) || 0) + sm;
+    bnote = 'Корзина: ' + L.map(x => `${x.name} ${sign(x.v)}`).join(', ');
+  }
+  // постоянные эффекты по тегам: действуют на каждый подходящий бросок, пока их не уберут
+  let fnote = '';
+  if (k !== 'expr' && !spec.noBasket) {
+    const fx = Basket.fx(spec.tags);
+    if (fx.sum || fx.list.length) {
+      spec = { ...spec };
+      if (k === 'gurps') spec.target = (Number(spec.target) || 10) + fx.sum;
+      else spec.mod = (Number(spec.mod) || 0) + fx.sum;
+      fnote = fx.note;
+    }
+  }
+  const r = { title: spec.title || 'Бросок', detail: spec.detail || '', notes: [bnote, fnote].filter(Boolean), bonus: 0, spec };
+  if (k === 'fate') r.res = rollExpr('4dF');
+  else if (k === 'd20') {
+    r.res = rollExpr(spec.adv ? `2d20${spec.adv > 0 ? 'kh1' : 'kl1'}` : '1d20');
+  } else if (k === 'gurps') r.res = rollExpr('3d6');
+  else r.res = rollExpr(spec.expr || '1d20');
+  r.log = { title: r.title, total: 0, t: new Date().toLocaleTimeString().slice(0, 5) };
+  rollLog.unshift(r.log);
+  rollLog.length = Math.min(rollLog.length, 30);
+  Dice.cur = r;
+  showRoll();
+  $('#dice').hidden = false;
+  trayLog();
+  return r.log.total;
+}
+function roll(title, mod, detail = '') {
+  return rollAny({ kind: 'fate', title, mod, detail, tags: ['skill'] });
+}
+function showRoll() {
+  const r = Dice.cur,
+    sp = r.spec,
+    k = sp.kind || 'expr',
+    mod = Number(sp.mod) || 0,
+    raw = r.res.total,
+    total = raw + (k === 'gurps' ? 0 : mod + r.bonus);
+  let line = '',
+    verdict = '';
+  if (k === 'gurps') {
+    const tg = Number(sp.target) || 10,
+      m = tg - raw;
+    const cs = raw <= 4 || (raw === 5 && tg >= 15) || (raw === 6 && tg >= 16),
+      cf = raw === 18 || (raw === 17 && tg <= 15) || raw - tg >= 10;
+    verdict = cs ? 'Критический успех' : cf ? 'Критический провал' : raw <= tg ? `Успех на ${m}` : `Провал на ${-m}`;
+    line = `${raw} против ${tg}`;
+  } else {
+    line = HTM`${k === 'fate' ? sign(raw) : raw}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${r.bonus ? ` + ${r.bonus}` : ''} = <b>${k === 'fate' ? sign(total) : total}\
+      </b>`;
+    if (k === 'fate') {
+      const lad = Dice.ladder && Dice.ladder[Math.max(-2, Math.min(8, total))];
+      if (lad) line += ` <small>${esc(lad)}</small>`;
+    }
+    if (k === 'd20') {
+      const nat = r.res.parts[0].keep.map(i => r.res.parts[0].r[i])[0];
+      if (sp.dc !== undefined && sp.dc !== '' && sp.system === 'pf2') {
+        const dc = Number(sp.dc);
+        let deg = total >= dc + 10 ? 3 : total >= dc ? 2 : total <= dc - 10 ? 0 : 1;
+        if (nat === 20) deg = Math.min(3, deg + 1);
+        if (nat === 1) deg = Math.max(0, deg - 1);
+        verdict = ['Критический провал', 'Провал', 'Успех', 'Критический успех'][deg] + ` (КС ${dc})`;
+      } else if (sp.dc !== undefined && sp.dc !== '') verdict = (total >= Number(sp.dc) ? 'Успех' : 'Провал') + ` (КС ${sp.dc})`;
+      if (nat === 20) r.notes.includes('Натуральная 20') || r.notes.push('Натуральная 20');
+      if (nat === 1) r.notes.includes('Натуральная 1') || r.notes.push('Натуральная 1');
+      if (sp.adv) line = (sp.adv > 0 ? 'Преимущество: ' : 'Помеха: ') + line;
+    }
+  }
+  $('#dTitle').textContent = r.title;
+  $('#dFaces').innerHTML = partsHTML(r.res.parts);
+  $('#dTotal').innerHTML = line + (verdict ? `<div class="verdict ${/провал/i.test(verdict) ? 'bad' : 'ok'}">${verdict}</div>` : '');
+  // бросок атаки с известным уроном: кнопка урона прямо в итоге броска (как ссылка на урон в сообщении GURPS Game Aid)
+  if (r.spec && r.spec.dmg && !/провал/i.test(verdict || ''))
+    $('#dTotal').insertAdjacentHTML(
+      'beforeend',
+      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title)}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
+    );
+  $('#dDetail').textContent = [r.detail, r.notes.join('. ')].filter(Boolean).join('. ');
+  const f = k === 'fate' && Dice.fate ? Dice.fate.get() : null;
+  $('#dAct').innerHTML =
+    (f !== null
+      ? HTM`${
+          (Dice.aspects || []).length
+            ? `<select class="d-asp" title="Какой аспект призвать"><option value="">Аспект…</option>${Dice.aspects.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
+            : ''
+        }\
+        <button \
+        type="button" class="btn ghost sm" data-dice="invoke"${f ? '' : ' disabled'}>Аспект +2</button>\
+        <button type="button" class="btn ghost sm" data-dice="reroll"${f ? '' : ' disabled'}>Переброс</button><span class="muted">жетонов: ${f}</span>`
+      : '') + `<button type="button" class="btn ghost sm" data-dice="again">Еще раз</button>`;
+  r.log.total = k === 'gurps' ? `${raw}/${sp.target}` : total;
+  r.log.v = verdict;
+  trayLog();
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'dClose') $('#dice').hidden = true;
+  const b = e.target.closest('[data-dice]');
+  if (!b || !Dice.cur) return;
+  if (b.dataset.dice === 'again') return rollAny(Dice.cur.spec);
+  if (!Dice.fate) return;
+  if (!Dice.fate.spend()) return toast('Нет жетонов судьбы', 'bad');
+  if (b.dataset.dice === 'invoke') {
+    const n = Dice.pickAspect || ($('.d-asp') || {}).value || '';
+    Dice.pickAspect = null;
+    Dice.cur.bonus += 2;
+    Dice.cur.notes.push(n ? `Призван «${n}»: +2` : 'Призван аспект: +2');
+  }
+  if (b.dataset.dice === 'reroll') {
+    Dice.cur.res = rollExpr('4dF');
+    Dice.cur.notes.push('Переброс');
+  }
+  showRoll();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    $('#dice').hidden = true;
+    const t = $('#tray');
+    if (t) t.hidden = true;
+  }
+});
+
+// Лоток кубов: открывается кнопкой в шапке, работает в любой системе
+const TRAY_QUICK = [
+  ['4dF', 'Fate 4dF', { kind: 'fate' }],
+  ['d20', 'd20', { kind: 'd20' }],
+  ['d20+', 'd20 преим.', { kind: 'd20', adv: 1 }],
+  ['d20-', 'd20 помеха', { kind: 'd20', adv: -1 }],
+  ['3d6', '3d6', { kind: 'expr', expr: '3d6' }],
+  ['2d6', '2d6', { kind: 'expr', expr: '2d6' }],
+  ['d100', 'd100', { kind: 'expr', expr: '1d100' }],
+  ['4d6kh3', '4d6, 3 лучших', { kind: 'expr', expr: '4d6kh3' }],
+];
+function trayLog() {
+  const l = $('#trayLog');
+  if (l)
+    l.innerHTML =
+      rollLog
+        .map(r => `<li><span>${r.t}</span> ${esc(r.title)}: <b>${esc(String(r.total))}</b>${r.v ? ` · ${esc(r.v)}` : ''}</li>`)
+        .join('') || '<li class="muted">Бросков еще не было.</li>';
+}
+function trayOpen() {
+  let t = $('#tray');
+  if (!t) {
+    t = h(
+      HTM`<aside class="tray" id="tray" hidden><div class="row between"><h3>${icon('dice')} Кубы</h3><button type="button" class="x" data-tray="close">×</button>\
+        </div>
+    <div class="pal">${TRAY_QUICK.map(([id, l]) => `<button type="button" class="pal-i" data-tq="${id}">${l}</button>`).join('')}</div>
+    <div \
+        class="grid2 small">\
+        <label class="f">Модификатор<input type="number" id="trMod" value="0"></label><label class="f">КС (D&amp;D, PF2e)<input type="number" id="trDc" placeholder="нет">\
+        </label></div>
+    <label class="chk"><input type="checkbox" id="trPf2"><span>Степени успеха PF2e</span></label>
+    <div class="row gap">\
+        <label class="f grow">GURPS: 3d6 под цель<input type="number" id="trTg" value="12"></label><button type="button" class="btn ghost" data-tray="gurps">Бросить \
+        3d6</button>\
+        </div>
+    <div class="row gap"><label class="f grow">Свое выражение<input id="trExpr" placeholder="2d6+3, 1d8+1d6, 4dF+2">\
+        </label><button type="button" class="btn" data-tray="expr">Бросить</button></div>
+    <h4>Журнал бросков</h4><ul class="log" id="trayLog">\
+        </ul></aside>`
+    );
+    document.body.appendChild(t);
+  }
+  t.hidden = !t.hidden;
+  trayLog();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tq],[data-tray],#trayBtn');
+  if (!b) return;
+  if (b.id === 'trayBtn') return trayOpen();
+  if (b.dataset.tray === 'close') {
+    $('#tray').hidden = true;
+    return;
+  }
+  const mod = Number($('#trMod').value) || 0,
+    dc = $('#trDc').value,
+    pf2 = $('#trPf2').checked;
+  if (b.dataset.tq) {
+    const q = TRAY_QUICK.find(x => x[0] === b.dataset.tq);
+    return rollAny({ ...q[2], title: q[1], mod, dc: q[2].kind === 'd20' ? dc : undefined, system: pf2 ? 'pf2' : '' });
+  }
+  if (b.dataset.tray === 'gurps')
+    return rollAny({ kind: 'gurps', title: '3d6 под ' + $('#trTg').value, target: Number($('#trTg').value) || 10 });
+  if (b.dataset.tray === 'expr') {
+    const ex = $('#trExpr').value.trim();
+    try {
+      parseExpr(ex);
+    } catch (err) {
+      return toast('Выражение: ' + err, 'bad');
+    }
+    return rollAny({ kind: 'expr', expr: ex + (mod ? (mod > 0 ? '+' : '') + mod : ''), title: ex });
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wroll]');
+  if (b && !b.closest('.editing')) {
+    try {
+      const sp = JSON.parse(b.dataset.wroll);
+      if (G$.ROLL_CONFIRM && !e.shiftKey) return rollConfirm(sp);
+      rollAny(sp);
+    } catch (err) {
+      toast('Бросок: ' + err, 'bad');
+    }
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'trExpr' && e.key === 'Enter') $('[data-tray="expr"]').click();
+});
+
+// Корзина модификаторов: сюда складываются поправки (кнопкой, из списка на листе, своим числом); следующий бросок
+// проверки забирает их все и пишет, откуда что взялось. Fate и d20 — к итогу, GURPS — к цели. На броски урона не действует.
+// теги бросков: лист помечает бросок видом (атака, защита, навык…), эффект с тегом сам подхватывается такими бросками
+const ROLL_TAGS = [
+  ['', 'любой бросок проверки'],
+  ['atk', 'атака (в GURPS и PF2e — ближняя)'],
+  ['ratk', 'дальняя атака (GURPS, PF2e)'],
+  ['def', 'защита (GURPS)'],
+  ['skill', 'навык'],
+  ['attr', 'атрибут (GURPS)'],
+  ['save', 'спасбросок (D&D, PF2e)'],
+  ['chk', 'проверка характеристики или навыка (D&D, PF2e)'],
+  ['init', 'инициатива (D&D, PF2e)'],
+];
+const Basket = {
+  items: [],
+  own: [],
+  effects: [],
+  // сумма постоянных эффектов для броска с такими тегами
+  fx(tags) {
+    const T = tags || [],
+      L = this.effects.filter(x => !x.tag || T.includes(x.tag));
+    return {
+      list: L,
+      sum: L.reduce((n, x) => n + x.v, 0),
+      note: L.length ? 'Эффекты: ' + L.map(x => `${x.name} ${sign(x.v)}`).join(', ') : '',
+    };
+  },
+  loaded: false,
+  sum() {
+    return this.items.reduce((n, x) => n + x.v, 0);
+  },
+  add(name, v) {
+    v = Number(v) || 0;
+    if (!v) return;
+    this.items.push({ name: String(name || 'Поправка').slice(0, 60), v });
+    this.paint();
+  },
+  take() {
+    const l = this.items;
+    this.items = [];
+    this.paint();
+    return l;
+  },
+  paint() {
+    const b = $('#bskBtn');
+    if (b) {
+      const n = this.sum();
+      b.textContent = (this.items.length ? sign(n) : '±0') + (this.effects.length ? ' ●' : '');
+      b.title = this.effects.length
+        ? 'Корзина модификаторов. Действуют постоянные эффекты: ' + this.effects.length
+        : 'Корзина модификаторов';
+      b.classList.toggle('on', !!this.items.length);
+    }
+    const p = $('#bsk');
+    if (p) p.innerHTML = this.html();
+  },
+  html() {
+    return HTM`<div class="bsk-h"><b>Корзина модификаторов</b><button type="button" class="x" data-bsk="close" title="Закрыть">×</button>\
+      </div>
+    <p class="small muted">Следующий бросок проверки заберет все поправки. На урон не действует.</p>
+    ${
+      this.items.length
+        ? HTM`<ul class="bsk-l">${this.items
+            .map(
+              (x, i) =>
+                HTM`<li><span>${esc(x.name)}</span><b>${sign(x.v)}</b><button type="button" class="x" data-bsk="del" data-i="${i}" title="Убрать">×</button>\
+                  </li>`
+            )
+            .join('')}\
+          </ul>\
+          <div class="row gap"><b>Итого ${sign(this.sum())}</b><button type="button" class="btn ghost sm" data-bsk="clear">Очистить</button>\
+          </div>`
+        : '<p class="muted">Пусто.</p>'
+    }\
+      
+    \
+      <div class="bsk-n">${[-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]
+        .map(n => `<button type="button" class="btn ghost sm" data-bsk="num" data-v="${n}">${sign(n)}</button>`)
+        .join('')}\
+      </div>
+    \
+      <div class="row gap">\
+      <input id="bskName" placeholder="Название (укрытие, спешка…)" maxlength="60"><input id="bskVal" type="number" step="1" value="-2" style="width:5em">\
+      <button type="button" class="btn sm" data-bsk="add">В корзину</button><button type="button" class="btn ghost sm" data-bsk="save" title="Запомнить как \
+      свою поправку">Запомнить</button>\
+      </div>
+    <div class="bsk-o"><small class="muted">Постоянные эффекты: действуют на каждый подходящий бросок, пока не уберешь</small>${
+      this.effects
+        .map(
+          (x, i) =>
+            HTM`<span class="bsk-c"><span class="chip">${esc(x.name)} ${sign(x.v)} · ${esc(
+              (ROLL_TAGS.find(t => t[0] === x.tag) || ROLL_TAGS[0])[1]
+            )}</span>\
+              <button type="button" class="x" data-bsk="fdel" data-i="${i}" title="Убрать эффект">×</button></span>`
+        )
+        .join('') || ''
+    }\
+      <div \
+      class="row gap"><select id="bskTag">${ROLL_TAGS.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('')}</select>\
+      <button type="button" class="btn ghost sm" data-bsk="fadd" title="Название и число берутся из полей выше">Сделать эффектом</button>\
+      </div></div>
+    ${
+      this.own.length
+        ? HTM`<div class="bsk-o"><small class="muted">Свои поправки</small>${this.own
+            .map(
+              (x, i) =>
+                HTM`<span class="bsk-c"><button type="button" class="btn ghost sm" data-bsk="own" data-i="${i}">${esc(x.name)} ${sign(x.v)}</button>\
+                  <button type="button" class="x" data-bsk="odel" data-i="${i}" title="Забыть">×</button></span>`
+            )
+            .join('')}\
+          </div>`
+        : ''
+    }`;
+  },
+  async toggle() {
+    let p = $('#bsk');
+    if (p) return p.remove();
+    if (!this.loaded) {
+      this.own = (await api.kvGet('basket', [])) || [];
+      this.effects = (await api.kvGet('basketFx', [])) || [];
+      this.loaded = true;
+    }
+    p = document.createElement('div');
+    p.id = 'bsk';
+    p.className = 'bsk';
+    document.body.appendChild(p);
+    this.paint();
+  },
+};
+document.addEventListener('click', e => {
+  const q = e.target.closest('[data-bskadd]');
+  if (q) {
+    const [n, v] = q.dataset.bskadd.split('|');
+    Basket.add(n, v);
+    return toast(`В корзину: ${n} ${sign(Number(v))}`);
+  }
+  if (e.target.closest('#bskBtn')) return Basket.toggle();
+  const b = e.target.closest('[data-bsk]');
+  if (!b) return;
+  const a = b.dataset.bsk,
+    i = Number(b.dataset.i),
+    nm = () => (($('#bskName') || {}).value || '').trim(),
+    vl = () => Number(($('#bskVal') || {}).value) || 0;
+  if (a === 'close') return $('#bsk').remove();
+  if (a === 'del') Basket.items.splice(i, 1);
+  if (a === 'clear') Basket.items = [];
+  if (a === 'num') Basket.add(sign(Number(b.dataset.v)), b.dataset.v);
+  if (a === 'add') Basket.add(nm() || sign(vl()), vl());
+  if (a === 'save' && vl()) {
+    Basket.own.push({ name: nm() || 'Поправка', v: vl() });
+    api.kvSet('basket', Basket.own);
+  }
+  if (a === 'fadd' && vl()) {
+    Basket.effects.push({ name: nm() || 'Эффект', v: vl(), tag: ($('#bskTag') || {}).value || '' });
+    api.kvSet('basketFx', Basket.effects);
+  }
+  if (a === 'fdel') {
+    Basket.effects.splice(i, 1);
+    api.kvSet('basketFx', Basket.effects);
+  }
+  if (a === 'own') Basket.add(Basket.own[i].name, Basket.own[i].v);
+  if (a === 'odel') {
+    Basket.own.splice(i, 1);
+    api.kvSet('basket', Basket.own);
+  }
+  Basket.paint();
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rolldmg]');
+  if (!b) return;
+  const m = String(b.dataset.rolldmg).match(/(\d+)d(?:6)?([+-]\d+)?/);
+  if (!m) return toast('Не понял урон: ' + b.dataset.rolldmg, 'bad');
+  rollAny({ kind: 'expr', title: 'Урон: ' + b.dataset.rolldmgt, expr: `${m[1]}d6${m[2] || ''}` });
+});
+// Броски прямо в тексте: [[/r 2d6+3]] или [[/r 2d6+3|Урон мечом]]; для GURPS [[/r 3d6 против 12|Зрение]].
+// Работает в любом тексте, который показывается (лор, итоги сессий, заметки, тексты листа), кроме полей правки.
+(function () {
+  const RE = /\[\[\s*\/(?:r|б)\s+([^\]|]{1,60})(?:\|([^\]]{1,80}))?\]\]/gi;
+  let t = 0;
+  function scan(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: n =>
+          n.nodeValue.includes('[[') && !n.parentElement.closest('[contenteditable],textarea,input,script,style,.rl') ? 1 : 2,
+      }),
+      L = [];
+    let n;
+    while ((n = w.nextNode())) L.push(n);
+    for (const n of L) {
+      RE.lastIndex = 0;
+      if (!RE.test(n.nodeValue)) continue;
+      const span = document.createElement('span');
+      span.innerHTML = esc(n.nodeValue).replace(
+        RE,
+        (m, ex, lb) =>
+          HTM`<button type="button" class="rl" data-rl="${esc(ex.trim())}" data-rlt="${esc((lb || '').trim())}" title="Бросить ${esc(ex.trim())}">${esc((lb || ex).trim())}\
+            </button>`
+      );
+      n.replaceWith(...span.childNodes);
+    }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const v = document.body;
+    new MutationObserver(() => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        try {
+          scan(v);
+        } catch (e) {
+          /* сбой не мешает работе: остается значение по умолчанию */
+        }
+      }, 120);
+    }).observe(v, { childList: true, subtree: true, characterData: true });
+  });
+  document.addEventListener(
+    'click',
+    e => {
+      const b = e.target.closest('.rl[data-rl]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const ex = b.dataset.rl,
+        title = b.dataset.rlt || ex,
+        g = ex.match(/^3d6?\s*(?:против|vs|<=?)\s*(-?\d+)$/i);
+      try {
+        if (g) rollAny({ kind: 'gurps', target: Number(g[1]), title });
+        else rollAny({ kind: 'expr', expr: ex.replace(/\s+/g, ''), title });
+      } catch (er) {
+        toast('Не понял бросок: ' + ex, 'bad');
+      }
+    },
+    true
+  );
+})();
+
+// Окно подтверждения броска (настройка «Подтверждать бросок»): видно цель или модификатор и корзину, можно дописать поправку.
+// Shift+клик бросает сразу.
+function rollConfirm(sp) {
+  const k = sp.kind || 'expr',
+    bs = Basket.sum(),
+    base = k === 'gurps' ? Number(sp.target) || 10 : Number(sp.mod) || 0;
+  const box = G$.Rules.modal(
+    HTM`<h2>${esc(sp.title || 'Бросок')}</h2><p>${
+      k === 'gurps' ? `Цель <b>${base}</b>` : k === 'expr' ? `Бросок <b>${esc(sp.expr || '')}</b>` : `Модификатор <b>${sign(base)}</b>`
+    }\
+      ${Basket.items.length && k !== 'expr' ? ` · корзина ${sign(bs)} (${Basket.items.map(x => esc(x.name)).join(', ')})` : ''}${
+        sp.detail ? ` · <span class="muted">${esc(sp.detail)}</span>` : ''
+      }\
+      </p>
+    \
+      ${
+        k === 'expr'
+          ? ''
+          : HTM`<label class="f">Еще поправка<input type="number" id="rcMod" value="0" style="width:6rem"></label><p>Итог: <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}\
+            </b>\
+            </p>`
+      }\
+      <div \
+      class="row gap">\
+      <button type="button" class="btn" id="rcGo">Бросить</button><span class="muted small">Enter — бросить, Shift+клик по кнопке листа — без этого окна.</span>\
+      </div>`
+  );
+  const m = $('#rcMod', box),
+    upd = () => {
+      const t = base + bs + (Number(m.value) || 0);
+      $('#rcTot', box).textContent = k === 'gurps' ? t : sign(t);
+    };
+  if (m) {
+    m.oninput = upd;
+    setTimeout(() => m.select(), 30);
+  }
+  const go = () => {
+    const x = m ? Number(m.value) || 0 : 0;
+    const q = $('#mdl');
+    if (q) q.remove();
+    rollAny(k === 'gurps' ? { ...sp, target: base + x } : k === 'expr' ? sp : { ...sp, mod: base + x });
+  };
+  $('#rcGo', box).onclick = go;
+  box.onkeydown = e => {
+    if (e.key === 'Enter') go();
+  };
+}
+api.kvGet('basketFx', []).then(v => {
+  Basket.effects = v || [];
+  Basket.paint();
+});
+api.kvGet('rollConfirm', false).then(v => {
+  G$.ROLL_CONFIRM = !!v;
+});
+export {
+  Basket,
+  Dice,
+  ROLL_TAGS,
+  TRAY_QUICK,
+  die,
+  face,
+  parseExpr,
+  partsHTML,
+  rnd,
+  roll,
+  rollAny,
+  rollConfirm,
+  rollExpr,
+  rollLog,
+  showRoll,
+  trayLog,
+  trayOpen,
+};

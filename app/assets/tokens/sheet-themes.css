@@ -1,0 +1,31 @@
+/* Темы листа персонажа. Один набор токенов --sh-*; применяются атрибутом data-sheet на контейнере листа. */
+[data-sheet="sea-night"] {
+  --sh-bg: #061214; --sh-panel: #0b1d20; --sh-panel-2: #10272b; --sh-line: #1d3b40; --sh-frame: #2f8f8a;
+  --sh-text: #e4f3f2; --sh-text-2: #9cc0be; --sh-title: #5fe3d6;
+  --sh-accent: #34d6c8; --sh-accent-2: #2b9fb3; --sh-on-accent: #041312;
+  --sh-danger: #ef4a5f; --sh-mana: #6d93ff; --sh-success: #4cc98a;
+}
+[data-sheet="silver"] {
+  --sh-bg: #0c0e10; --sh-panel: #15191c; --sh-panel-2: #1d2226; --sh-line: #333b40; --sh-frame: #aeb9be;
+  --sh-text: #eef2f3; --sh-text-2: #a9b4b9; --sh-title: #dfe6e9;
+  --sh-accent: #c9d3d7; --sh-accent-2: #34d6c8; --sh-on-accent: #0c0e10;
+  --sh-danger: #ef4a5f; --sh-mana: #7d9cff; --sh-success: #4cc98a;
+}
+[data-sheet="crimson"] {
+  --sh-bg: #0b080a; --sh-panel: #170e12; --sh-panel-2: #21141a; --sh-line: #3b1f28; --sh-frame: #a8283c;
+  --sh-text: #f3e9ec; --sh-text-2: #c2a6ae; --sh-title: #ff5468;
+  --sh-accent: #ff5468; --sh-accent-2: #34d6c8; --sh-on-accent: #12060a;
+  --sh-danger: #ff6b7d; --sh-mana: #7b97ff; --sh-success: #4cc98a;
+}
+[data-sheet="depth"] {
+  --sh-bg: #040a12; --sh-panel: #0a1522; --sh-panel-2: #0f1e2f; --sh-line: #1a3047; --sh-frame: #2b7fb3;
+  --sh-text: #e3edf6; --sh-text-2: #98aec2; --sh-title: #6fc6e8;
+  --sh-accent: #2bb3c9; --sh-accent-2: #6d93ff; --sh-on-accent: #03101a;
+  --sh-danger: #ef4a5f; --sh-mana: #8aa6ff; --sh-success: #4cc98a;
+}
+[data-sheet="light"] {
+  --sh-bg: #ffffff; --sh-panel: #f5f7f8; --sh-panel-2: #eaeef0; --sh-line: #cfd8dc; --sh-frame: #4a5a61;
+  --sh-text: #0a0d0f; --sh-text-2: #4b5a61; --sh-title: #0a0d0f;
+  --sh-accent: #0b7d75; --sh-accent-2: #146a82; --sh-on-accent: #ffffff;
+  --sh-danger: #b51c33; --sh-mana: #3352c8; --sh-success: #1b7a4a;
+}

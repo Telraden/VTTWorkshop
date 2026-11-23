@@ -1,0 +1,24 @@
+:root {
+  --font-display: "Cormorant Unicase", "Ruslan Display", Georgia, serif;
+  --font-display-alt: "Ruslan Display", "Cormorant Unicase", Georgia, serif;
+  --font-body: "Alegreya", "Philosopher", Georgia, serif;
+  --font-body-alt: "Philosopher", "Alegreya", Georgia, serif;
+  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  /* Заголовки — Cormorant Unicase */
+  --fs-display-1: 56px; --lh-display-1: 1.05;
+  --fs-display-2: 40px; --lh-display-2: 1.1;
+  --fs-h1: 30px; --lh-h1: 1.15;
+  --fs-h2: 24px; --lh-h2: 1.2;
+  --fs-h3: 20px; --lh-h3: 1.25;
+  --fs-tab: 15px;
+  --ls-display: .02em; --ls-tab: .04em;
+  /* Текст листа — Alegreya */
+  --fs-body-lg: 19px; --fs-body: 17px; --fs-body-sm: 15px; --lh-body: 1.5;
+  /* Интерфейс — Inter */
+  --fs-ui-lg: 16px; --fs-ui: 14px; --fs-ui-sm: 13px; --fs-ui-xs: 12px; --fs-ui-2xs: 11px; --lh-ui: 1.4;
+  --fs-num-xl: 32px; --fs-num-lg: 22px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --num-tabular: "tnum" 1, "lnum" 1;
+}
+[data-display="ruslan"] { --font-display: "Ruslan Display", "Cormorant Unicase", Georgia, serif; }
+[data-body="philosopher"] { --font-body: "Philosopher", "Alegreya", Georgia, serif; }

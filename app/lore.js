@@ -1,0 +1,535 @@
+import { reg } from './reg.js';
+import { HTM, $, Parts, cleanHTML, esc, icon, uid } from './util.js';
+
+import { icoSrc } from './icons.js';
+import { makeEvents } from './lore-events.js';
+import { makeViews } from './lore-views.js';
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg({ Lore: () => Lore });
+// Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
+// заметками только для ведущего, показом игрокам и поиском через компендиум.
+// VTT Workshop © Sardor Isakhodjaev
+const Lore = (() => {
+  let db = { books: [] },
+    loaded = false,
+    saveT;
+  const KINDS = { campaign: 'Кампания', setting: 'Сеттинг' };
+  const CATS = {
+    campaign: ['Сессии', 'Лор', 'Народы', 'Хоумрулы', 'Персонажи', 'Места', 'Фракции', 'Предметы', 'Квесты', 'Раздаточные', 'Заметки'],
+    setting: ['Места', 'Народы', 'Фракции', 'Боги и культы', 'История', 'Предметы', 'Существа', 'Заметки'],
+  };
+  const st = { book: null, cat: '', q: '', page: null, edit: false, sort: 'az', fold: new Set(), home: true, camps: false };
+  // типы страниц (по мотивам Monk's Enhanced Journal): подпись в списке, фильтр, свои поля у типа
+  const PT = {
+    '': ['Заметка', []],
+    person: ['Персона', ['Роль', 'Где найти', 'Чего хочет']],
+    place: ['Место', ['Где находится', 'Кто главный', 'Чем известно']],
+    org: ['Организация', ['Цель', 'Глава', 'Штаб']],
+    quest: ['Квест', ['Заказчик', 'Награда', 'Статус']],
+    enc: ['Встреча', ['Противники', 'Местность', 'Добыча']],
+    shop: ['Лавка', ['Хозяин', 'Товары', 'Цены']],
+    loot: ['Добыча', ['Где лежит', 'Что внутри', 'Кому досталось']],
+  };
+  // чистим разметку страниц и итогов сессий: книга могла прийти из чужого файла
+  const scrub = b => {
+    (b.pages || []).forEach(p => {
+      if (p.html) p.html = cleanHTML(p.html);
+    });
+    ((b.chron || {}).sess || []).forEach(x => {
+      if (x.html) x.html = cleanHTML(x.html);
+    });
+    return b;
+  };
+  async function load() {
+    db = (await Parts.load('lore', 'books')) || { books: [] };
+    db.books = db.books || [];
+    db.books.forEach(scrub);
+    loaded = true;
+    try {
+      await relink();
+    } catch (e) {
+      console.error('relink', e);
+    }
+  }
+  // связь персонажа с кампанией: по id книги (campId), имя остается подписью. Старые данные (только имя) привязываются здесь.
+  const inCamp = (c, b) => !!b && (c.campId ? c.campId === b.id : !!c.campaign && c.campaign === b.name);
+  const campOf = c => db.books.find(b => b.kind === 'campaign' && inCamp(c, b)) || null;
+  const calKey = c => 'cal:' + (c.campId || c.campaign || '');
+  async function relink() {
+    const camps = db.books.filter(b => b.kind === 'campaign');
+    if (!camps.length) return;
+    for (const b of camps) {
+      if (await api.kvGet('cal:' + b.id, null)) continue;
+      const old = await api.kvGet('cal:' + b.name, null);
+      if (old) await api.kvSet('cal:' + b.id, old);
+    }
+    for (const x of await api.charList()) {
+      if (!x.campaign && !x.campId) continue;
+      const b = x.campId ? camps.find(k => k.id === x.campId) : camps.find(k => k.name === x.campaign);
+      if (!x.campId && b) {
+        const f = await api.charLoad(x.id);
+        f.campId = b.id;
+        await api.charSave(f);
+      } else if (x.campId && b && b.name !== x.campaign) {
+        const f = await api.charLoad(x.id);
+        f.campaign = b.name;
+        await api.charSave(f);
+      } else if (x.campId && !b) {
+        const f = await api.charLoad(x.id);
+        delete f.campId;
+        await api.charSave(f);
+      }
+    }
+  }
+  const persist = () => {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => Parts.save('lore', 'books', db), 300);
+  };
+  const plain = html => {
+    const d = document.createElement('div');
+    d.innerHTML = html || '';
+    return d.textContent.replace(/\s+/g, ' ').trim();
+  };
+  const book = () => db.books.find(b => b.id === st.book);
+  const page = () => {
+    const b = book();
+    return b && b.pages.find(p => p.id === st.page);
+  };
+  const findTitle = (b, t) => b.pages.find(p => p.title.toLowerCase() === String(t).trim().toLowerCase());
+  // кампания внутри сеттинга: ссылки ищутся сначала в кампании, потом в ее сеттинге
+  const parentOf = b => (b && b.parent ? db.books.find(x => x.id === b.parent && x.kind === 'setting') : null);
+  const findAny = (b, t) => {
+    const p = findTitle(b, t);
+    if (p) return { b, p };
+    const par = parentOf(b),
+      q = par && findTitle(par, t);
+    return q ? { b: par, p: q } : null;
+  };
+  const kids = b => db.books.filter(x => x.parent === b.id);
+  // для компендиума
+  function entries() {
+    const out = [];
+    db.books.forEach(b =>
+      b.pages.forEach(p =>
+        out.push({
+          id: p.id,
+          ref: `lore/${b.id}/${p.id}`,
+          type: 'lore',
+          name: p.title,
+          text: plain(p.html).slice(0, 4000),
+          packId: 'lore:' + b.id,
+          packName: b.name,
+          cat: p.cat,
+          lore: { book: b.id, page: p.id },
+          tags: p.tags || [],
+        })
+      )
+    );
+    db.books.forEach(b =>
+      ((b.chron || {}).npcs || []).forEach(n =>
+        out.push({
+          id: n.id,
+          ref: `npc/${b.id}/${n.id}`,
+          type: 'lore',
+          name: n.name + ' (НИП)',
+          text: [n.role, n.faction, n.bio].filter(Boolean).join('\n'),
+          packId: 'lore:' + b.id,
+          packName: b.name + ': хроника',
+          npc: { book: b.id, id: n.id },
+          tags: n.tags || [],
+        })
+      )
+    );
+    return out;
+  }
+  function newBook(kind, parent) {
+    const b = {
+      id: uid(),
+      name: kind === 'setting' ? 'Новый сеттинг' : 'Новая кампания',
+      kind,
+      desc: '',
+      cats: [...CATS[kind]],
+      pages: [],
+      ...(parent ? { parent } : {}),
+    };
+    db.books.push(b);
+    persist();
+    return b;
+  }
+  function newPage(b, title = 'Новая страница', cat) {
+    const p = {
+      id: uid(),
+      title,
+      cat: cat || st.cat || b.cats[0],
+      html: '',
+      tags: [],
+      img: '',
+      gm: false,
+      updated: new Date().toISOString(),
+    };
+    b.pages.push(p);
+    persist();
+    return p;
+  }
+  // [[Название]] → ссылка; несуществующая страница — пунктиром, клик создаст ее
+  function linkify(b, html) {
+    return (html || '').replace(/\[\[([^\]|]{1,80})(?:\|([^\]]{1,80}))?\]\]/g, (m, t, txt) => {
+      if (/^\s*\/(r|б)\s/i.test(t)) return m;
+      const f = findAny(b, t),
+        p = f && f.p;
+      return `<a href="#" class="lk${p ? '' : ' miss'}${f && f.b !== b ? ' up' : ''}" data-lk="${esc(t)}">${esc(txt || t)}</a>`;
+    });
+  }
+  const backlinks = (b, p) => {
+    const k = '[[' + p.title.toLowerCase();
+    return b.pages.filter(x => {
+      const h = (x.html || '').toLowerCase();
+      return x !== p && (h.includes(k + ']]') || h.includes(k + '|'));
+    });
+  };
+
+  async function open(root, opts = {}) {
+    if (!loaded) await load();
+    // без указания книги открывается библиотека: крупные плитки сеттингов и кампаний
+    st.home = !(opts.book || opts.page);
+    if (opts.book) st.book = opts.book;
+    if (opts.page) {
+      st.page = opts.page;
+      st.edit = false;
+    }
+    if (!book()) st.book = db.books[0] ? db.books[0].id : null;
+    const chars = await api.charList();
+    const draw = () => {
+      const b = book();
+      if (!b) {
+        root.innerHTML = HTM`<section class="blk lr-empty"><h2>Лор</h2><p>Здесь хранятся материалы сеттинга и кампаний: места, персонажи ведущего, фракции, сессии, раздаточные материалы. \
+          Страницы связываются ссылками [[Название]], ищутся через компендиум (Ctrl+Q), картинки и текст можно показать игрокам на втором экране.</p>
+        <div \
+          class="row gap">\
+          <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
+          Сеттинг</button>\
+          <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
+          Готовые \
+          справки по вселенным</button>\
+          </div></section>`;
+        return;
+      }
+      // значки: раздела — по его названию, книги — свой (b.icon из библиотеки значков) или по виду книги
+      const CAT_IC = [
+        [/мир|обзор|вселен|космо|план/i, 'planet'],
+        [/народ|рас[аы]|существ|бестиар|монстр/i, 'dna'],
+        [/истори|хрон|летопис|времен/i, 'u-timeline'],
+        [/географ|континент|провинц|мест|регион|карт|город/i, 'map'],
+        [/бог|религ|культ|пантеон/i, 'light'],
+        [/фракц|сил[ыа]|орден|гильд|дом|полит/i, 'u-faction'],
+        [/маги|чар|школ/i, 'u-magic'],
+        [/персон|нип|герои/i, 'u-characters'],
+        [/сесси|журнал|приключ/i, 'quill'],
+        [/предмет|артефакт|снаряж/i, 'backpack'],
+        [/хоумрул|правил/i, 'scales'],
+        [/квест|задани/i, 'u-quest'],
+        [/лор|знани/i, 'u-lore'],
+      ];
+      const catIcon = c => icon((CAT_IC.find(([re]) => re.test(c || '')) || [0, 'texts'])[1]);
+      const bIcon = (x, cls = '') =>
+        x.icon
+          ? `<img class="ico lr-ic ${cls}" src="${icoSrc(x.icon)}" alt="">`
+          : icon(x.kind === 'setting' ? 'planet' : 'u-campaign', cls);
+      // библиотека в два шага: сначала крупные плитки сеттингов, затем у выбранного сеттинга — «Лор» и «Кампании»
+      const tile = (x, big) =>
+        HTM`<button type="button" class="lr-tile${big ? ' big' : ''}" data-lgo="${x.id}"${x.kind !== 'setting' ? ` draggable="true" data-bdrag="${x.id}"` : ` data-bdrop="${x.id}"`}>\
+          ${bIcon(x)}${bIcon(x, 'lr-bg')}<b>${esc(x.name)}</b><small>${x.pages.length} стр.${
+            x.kind === 'setting' && kids(x).length ? ' · кампаний: ' + kids(x).length : ''
+          }</small></button>`;
+      if (st.home === 'set' && b.kind === 'setting') {
+        const K = kids(b);
+        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" title="Ко всем сеттингам">←</button> ${esc(b.name)}</h2>\
+          <button type="button" class="x" data-lbook="1" title="Книга: название, описание, файл">${icon('settings')}</button></div>
+          <div class="lr-tiles lr-two"><button type="button" class="lr-tile big" data-lopen="camps">${icon('u-campaigns')}${icon('u-campaigns', 'lr-bg')}<b>Кампании</b><small>${
+            K.length ? 'всего: ' + K.length : 'пока нет'
+          } · сессии, НИП, раздаточные материалы</small></button>\
+          <button type="button" class="lr-tile big" data-lopen="lore">${icon('u-lore')}${icon('u-lore', 'lr-bg')}<b>Лор</b><small>${b.pages.length} стр.${
+            b.cats && b.cats.length ? ' · ' + esc(b.cats.slice(0, 5).join(', ')) : ''
+          }</small></button></div>
+          ${
+            st.camps
+              ? `<h3>Кампании сеттинга</h3><div class="lr-tiles">${K.map(x => tile(x)).join('')}<button type="button" class="lr-tile add" data-lnb="campaign">${icon('plus')}<b>Новая кампания</b><small>появится в библиотеке; вложить в сеттинг — перетащить на его плитку</small></button></div>`
+              : ''
+          }</section>`;
+        return;
+      }
+      if (st.home) {
+        const SS = db.books.filter(x => x.kind === 'setting'),
+          fr = db.books.filter(x => x.kind !== 'setting' && !parentOf(x));
+        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap">\
+          <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Сеттинг</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
+          <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
+          ${SS.length ? `<h3>Сеттинги</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
+          <h3 data-bdrop="">Кампании без сеттинга</h3>${
+            fr.length ? `<div class="lr-tiles">${fr.map(x => tile(x)).join('')}</div>` : '<p class="muted small">Нет.</p>'
+          }
+          <p class="muted small">Выберите сеттинг: внутри — его кампании и лор. Кампанию без сеттинга можно перетащить на плитку сеттинга, чтобы вложить ее.</p></section>`;
+        return;
+      }
+      const q = st.q.trim().toLowerCase(),
+        p = page();
+      const match = x =>
+        (!st.cat || x.cat === st.cat) && (!q || (x.title + ' ' + plain(x.html) + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q));
+      const sorter =
+        st.sort === 'new'
+          ? (x, y) => (y.updated || '').localeCompare(x.updated || '')
+          : st.sort === 'manual'
+            ? (x, y) => (x.order ?? 1e9) - (y.order ?? 1e9) || x.title.localeCompare(y.title, 'ru')
+            : (x, y) => x.title.localeCompare(y.title, 'ru');
+      // дерево страниц: вложенные страницы под родителем; при поиске — плоский список совпадений
+      const flat = !!q,
+        M = b.pages.filter(match),
+        ids = new Set(M.map(x => x.id));
+      const childrenOf = id =>
+        M.filter(x => (x.parent || '') === id || (!flat && id === '' && x.parent && !ids.has(x.parent))).sort(sorter);
+      const row = (x, lvl) => {
+        const ch = flat ? [] : M.filter(y => y.parent === x.id),
+          open = !st.fold.has(x.id);
+        return HTM`<li style="--lvl:${lvl}" draggable="true" data-pdrag="${x.id}"><button type="button" data-lp="${x.id}" class="${x.id === st.page ? 'on' : ''}">${
+          ch.length ? `<span class="lr-tw" data-lfold="${x.id}">${open ? '▾' : '▸'}</span>` : '<span class="lr-tw"></span>'
+        }\
+          ${x.img ? `<img src="${x.img}" alt="">` : ''}<span>\
+          <b>${esc(x.title)}</b><small>${x.ptype && PT[x.ptype] ? esc(PT[x.ptype][0]) + ' · ' : ''}${(b.marks || []).includes(x.id) ? '★ ' : ''}${esc(x.cat)}${x.gm ? ' · ведущему' : ''}\
+          ${ch.length ? ' · ' + ch.length + ' влож.' : ''}</small>\
+          </span></button></li>${
+            open
+              ? ch
+                  .sort(sorter)
+                  .map(y => row(y, lvl + 1))
+                  .join('')
+              : ''
+          }`;
+      };
+      const list = flat
+        ? M.sort(sorter)
+            .map(x => row(x, 0))
+            .join('')
+        : childrenOf('')
+            .map(x => row(x, 0))
+            .join('');
+      root.innerHTML = HTM`<div class="lr lr3">
+        <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку сеттингов и кампаний">← Библиотека</button>\
+        <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b><nav class="lr-tabs" aria-label="Разделы">\
+        <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
+          .map(
+            c =>
+              `<button type="button" data-lcat="${esc(c)}" data-cdrop="${esc(c)}"${st.cat === c ? ' class="on"' : ''}>${catIcon(c)}${esc(c)} <small>${b.pages.filter(x => x.cat === c).length}</small></button>`
+          )
+          .join('')}</nav>${
+          (b.kind === 'setting' ? kids(b) : []).length
+            ? `<span class="lr-camps"><small class="muted">Кампании:</small>${kids(b)
+                .map(k => `<button type="button" data-lgo="${k.id}">${bIcon(k)}${esc(k.name)}</button>`)
+                .join('')}</span>`
+            : ''
+        }</div>
+        <aside class="lr-l blk"><div class="row between"><b class="lr-bt">${esc(b.name)}</b><button type="button" class="x" data-lbook="1" title="Книга: \
+        название, сеттинг, описание, файл">${icon('settings')}</button>\
+        </div>
+          ${
+            parentOf(b)
+              ? HTM`<p class="small muted">в сеттинге <a href="#" class="lk" data-lgo="${parentOf(b).id}">${esc(parentOf(b).name)}</a>\
+                </p>`
+              : ''
+          }\
+        
+          \
+        <input class="lr-q" type="search" placeholder="Поиск по книге" value="${esc(st.q)}">
+
+          \
+        <div class="row gap">\
+        <button type="button" class="btn sm" data-lnp="1">${icon('plus')}Страница${st.cat ? ': ' + esc(st.cat) : ''}</button>\
+        <select class="lr-sort" title="Порядок"><option value="az"${st.sort === 'az' ? ' selected' : ''}>А–Я</option>\
+        <option value="new"${st.sort === 'new' ? ' selected' : ''}>Сначала новые</option>\
+        <option value="manual"${st.sort === 'manual' ? ' selected' : ''}>Вручную</option></select></div>
+          ${
+            st.sort === 'manual'
+              ? '<p class="muted small">Перетаскивай страницы, чтобы менять порядок. На раздел — перенести в раздел.</p>'
+              : '<p class="muted small">Страницу можно перетащить на раздел. Вложить страницу в другую — при правке («Внутри страницы»).</p>'
+          }\
+        
+          \
+        ${
+          (b.marks || []).length
+            ? `<div class="lr-bm">${b.marks
+                .map(id => b.pages.find(x => x.id === id))
+                .filter(Boolean)
+                .map(x => `<button type="button" data-lbm="${x.id}">★ ${esc(x.title)}</button>`)
+                .join('')}</div>`
+            : ''
+        }
+          \
+        <ul class="lr-list">${list || '<li class="muted">Пусто</li>'}</ul>\
+        </aside>
+        <section class="lr-m blk">${p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
+      if (p && st.edit) {
+        const ed = $('.lr-ed', root);
+        ed.oninput = () => {
+          p.html = ed.innerHTML;
+          p.updated = new Date().toISOString();
+          persist();
+        };
+      }
+    };
+    // Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании) — в lore-views.js
+    const $Views = {
+      get KINDS() {
+        return KINDS;
+      },
+      get PT() {
+        return PT;
+      },
+      get backlinks() {
+        return backlinks;
+      },
+      get db() {
+        return db;
+      },
+      get inCamp() {
+        return inCamp;
+      },
+      get kids() {
+        return kids;
+      },
+      get linkify() {
+        return linkify;
+      },
+      get st() {
+        return st;
+      },
+    };
+    const { pageHTML, bookHTML } = makeViews($Views);
+    const go = (pg, edit = false, nohist = false) => {
+      st.page = pg ? pg.id : null;
+      st.edit = edit;
+      if (pg && !nohist) {
+        st.hist = (st.hist || []).slice(0, (st.hi ?? -1) + 1);
+        if (st.hist[st.hist.length - 1] !== pg.id) st.hist.push(pg.id);
+        st.hi = st.hist.length - 1;
+      }
+      draw();
+    };
+    // Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей — в lore-events.js
+    const $Events = {
+      get CATS() {
+        return CATS;
+      },
+      get book() {
+        return book;
+      },
+      get db() {
+        return db;
+      },
+      get draw() {
+        return draw;
+      },
+      get findAny() {
+        return findAny;
+      },
+      get go() {
+        return go;
+      },
+      get htmlToMd() {
+        return htmlToMd;
+      },
+      get linkify() {
+        return linkify;
+      },
+      get newBook() {
+        return newBook;
+      },
+      get newPage() {
+        return newPage;
+      },
+      get open() {
+        return open;
+      },
+      get page() {
+        return page;
+      },
+      get parentOf() {
+        return parentOf;
+      },
+      get persist() {
+        return persist;
+      },
+      get relink() {
+        return relink;
+      },
+      get root() {
+        return root;
+      },
+      get scrub() {
+        return scrub;
+      },
+      get st() {
+        return st;
+      },
+    };
+    const {} = makeEvents($Events);
+    draw();
+  }
+  function htmlToMd(html) {
+    const d = document.createElement('div');
+    d.innerHTML = html || '';
+    const walk = n =>
+      [...n.childNodes]
+        .map(x => {
+          if (x.nodeType === 3) return x.textContent;
+          const t = x.tagName,
+            c = walk(x);
+          return t === 'B' || t === 'STRONG'
+            ? `**${c}**`
+            : t === 'I' || t === 'EM'
+              ? `*${c}*`
+              : t === 'H3'
+                ? `\n#### ${c}\n`
+                : t === 'LI'
+                  ? `- ${c}\n`
+                  : t === 'BLOCKQUOTE'
+                    ? `> ${c}\n`
+                    : t === 'P' || t === 'DIV'
+                      ? `${c}\n\n`
+                      : t === 'BR'
+                        ? '\n'
+                        : t === 'IMG'
+                          ? ''
+                          : c;
+        })
+        .join('');
+    return walk(d)
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+  return {
+    load,
+    open,
+    persist,
+    entries,
+    KINDS,
+    books: () => db.books.map(b => ({ id: b.id, name: b.name, kind: b.kind })),
+    book: id => db.books.find(b => b.id === id),
+    newCampaign: (name, sys) => {
+      const b = newBook('campaign');
+      b.name = name;
+      if (sys) b.sys = sys;
+      persist();
+      return b;
+    },
+    inCamp,
+    campOf,
+    calKey,
+    relink,
+    byName: n => db.books.find(b => b.kind === 'campaign' && b.name === n),
+    save: () => persist(),
+    ensure: async () => {
+      if (!loaded) await load();
+    },
+  };
+})();
+
+export { Lore };

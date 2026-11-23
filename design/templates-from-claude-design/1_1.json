@@ -1,0 +1,159 @@
+{
+ "system": "dnd",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "dnd-one",
+ "name": "Экран · одна страница, две колонки",
+ "kind": "screen",
+ "mode": "grid",
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Лист",
+   "items": [
+    {
+     "id": "o1",
+     "type": "dnd.hero",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 6,
+     "p": {
+      "fields": "Имя, Класс, Уровень, Вид, Предыстория, Мировоззрение"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "dnd.abilities",
+     "x": 0,
+     "y": 6,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "mods": true,
+      "layout": "6"
+     }
+    },
+    {
+     "id": "o3",
+     "type": "dnd.skills",
+     "x": 0,
+     "y": 10,
+     "w": 8,
+     "h": 8,
+     "p": {
+      "cols": 2,
+      "abil": false,
+      "expert": false
+     }
+    },
+    {
+     "id": "o4",
+     "type": "dnd.attacks",
+     "x": 0,
+     "y": 18,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "caption": "Атаки",
+      "show": "все",
+      "rows": 5
+     }
+    },
+    {
+     "id": "o5",
+     "type": "dnd.spells",
+     "x": 0,
+     "y": 22,
+     "w": 8,
+     "h": 11,
+     "p": {
+      "fromLvl": 0,
+      "toLvl": 9,
+      "slots": true,
+      "prepared": true,
+      "rows": 3
+     }
+    },
+    {
+     "id": "o6",
+     "type": "dnd.gear",
+     "x": 0,
+     "y": 33,
+     "w": 8,
+     "h": 8,
+     "p": {
+      "caption": "Снаряжение",
+      "section": "все",
+      "coins": true,
+      "rows": 8
+     }
+    },
+    {
+     "id": "o7",
+     "type": "dnd.features",
+     "x": 0,
+     "y": 41,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "source": "все",
+      "rows": 10
+     }
+    },
+    {
+     "id": "o8",
+     "type": "dnd.background",
+     "x": 0,
+     "y": 45,
+     "w": 8,
+     "h": 9,
+     "p": {
+      "parts": "черты, идеалы, привязанности, слабости"
+     }
+    },
+    {
+     "id": "o9",
+     "type": "dnd.combat",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 4,
+     "p": {
+      "speedUnit": "м",
+      "prof": true
+     }
+    },
+    {
+     "id": "o10",
+     "type": "dnd.hp",
+     "x": 8,
+     "y": 4,
+     "w": 4,
+     "h": 6,
+     "p": {
+      "hitDie": "по классу",
+      "deathBoxes": 3
+     }
+    },
+    {
+     "id": "o11",
+     "type": "dnd.saves",
+     "x": 8,
+     "y": 10,
+     "w": 4,
+     "h": 6,
+     "p": {
+      "prof": true,
+      "showBonus": true
+     }
+    }
+   ]
+  }
+ ]
+}

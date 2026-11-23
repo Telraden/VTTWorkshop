@@ -1,0 +1,303 @@
+import { G$ } from './reg.js';
+// Мост к главному процессу. В обычном браузере (для проверки) — заглушка на localStorage.
+(function () {
+  if (window.api && window.api.desktop) return;
+  const LS = 'forge:';
+  const get = (k, d) => {
+    try {
+      const v = localStorage.getItem(LS + k);
+      return v ? JSON.parse(v) : d;
+    } catch (e) {
+      return d;
+    }
+  };
+  const set = (k, v) => {
+    try {
+      localStorage.setItem(LS + k, JSON.stringify(v));
+    } catch (e) {
+      /* сбой не мешает работе: остается значение по умолчанию */
+    }
+  };
+  const BUILTIN = ['fom2', 'gurps4', 'avpp', 'dnd2024', 'pf2e'];
+  const sysCache = {};
+  async function loadSys(id) {
+    if (sysCache[id]) return sysCache[id];
+    const u = get('usys', {});
+    if (u[id]) return (sysCache[id] = u[id]);
+    const r = await fetch('systems/' + id + '/system.json');
+    let j = await r.json();
+    // сеттинг поверх другой системы: шаблоны, кубы и прочее берутся у основы, свои поля замещают
+    if (j.base) {
+      const b = await loadSys(j.base);
+      j = { ...b, ...j, lib: undefined };
+    }
+    return (sysCache[id] = j);
+  }
+  async function seed() {
+    if (get('seeded', false)) return;
+    set('seeded', true);
+    try {
+      const r = await fetch('samples/sartas.json');
+      if (r.ok) {
+        const c = await r.json();
+        const all = get('chars', {});
+        all[c.id] = c;
+        set('chars', all);
+      }
+    } catch (e) {
+      /* сбой не мешает работе: остается значение по умолчанию */
+    }
+  }
+  const pickFile = accept =>
+    new Promise(res => {
+      const i = document.createElement('input');
+      i.type = 'file';
+      i.accept = accept;
+      i.onchange = () => res(i.files[0] || null);
+      i.click();
+    });
+  window.api = {
+    desktop: false,
+    async sysList() {
+      const out = [];
+      for (const id of BUILTIN) {
+        const s = await loadSys(id);
+        out.push({ id: s.id, name: s.name, version: s.version, engine: s.engine, base: s.base || '', builtin: true });
+      }
+      for (const s of Object.values(get('usys', {})))
+        out.push({ id: s.id, name: s.name, version: s.version, engine: s.engine, builtin: false });
+      return out;
+    },
+    sysGet: loadSys,
+    async sysInstall() {
+      const f = await pickFile('.json');
+      if (!f) return null;
+      const j = JSON.parse(await f.text());
+      const u = get('usys', {});
+      u[j.id] = j;
+      set('usys', u);
+      return { id: j.id, name: j.name };
+    },
+    async sysRemove(id) {
+      const u = get('usys', {});
+      delete u[id];
+      set('usys', u);
+      return true;
+    },
+    async charList() {
+      await seed();
+      return Object.values(get('chars', {}))
+        .map(c => ({
+          id: c.id,
+          name: c.name,
+          system: c.system,
+          updated: c.updated,
+          campaign: c.campaign || '',
+          campId: c.campId || '',
+          concept: (c.data && c.data.aspects && c.data.aspects[0] && c.data.aspects[0].name) || '',
+        }))
+        .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+    },
+    async charLoad(id) {
+      return get('chars', {})[id] || null;
+    },
+    async charSave(c) {
+      c.updated = new Date().toISOString();
+      const all = get('chars', {});
+      all[c.id] = c;
+      set('chars', all);
+      return c.updated;
+    },
+    async charDelete(id) {
+      const all = get('chars', {});
+      delete all[id];
+      set('chars', all);
+      return true;
+    },
+    async charExport(c) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(c, null, 1)], { type: 'application/json' }));
+      a.download = (c.name || 'персонаж') + '.json';
+      a.click();
+      return a.download;
+    },
+    async charImport() {
+      const f = await pickFile('.json');
+      return f ? JSON.parse(await f.text()) : null;
+    },
+    async fragLoad() {
+      return get('frag', []);
+    },
+    async fragSave(l) {
+      set('frag', l);
+      return true;
+    },
+    async imgPick() {
+      const f = await pickFile('image/*');
+      if (!f) return null;
+      return await new Promise(r => {
+        const fr = new FileReader();
+        fr.onload = () => r(fr.result);
+        fr.readAsDataURL(f);
+      });
+    },
+    async printPdf() {
+      window.print();
+      return null;
+    },
+    async saveDataUrl(name, url) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      return name;
+    },
+    // книга правил открывается только в приложении: браузеру файл с диска недоступен
+    async bookPick() {
+      return null;
+    },
+    async bookOpen() {
+      return false;
+    },
+    async saveText(name, text) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      a.download = name;
+      a.click();
+      return name;
+    },
+    async openText(exts) {
+      const f = await pickFile(exts.map(e => '.' + e).join(','));
+      return f ? { name: f.name, text: (await f.text()).replace(/^\ufeff/, '') } : null;
+    },
+    async hbList() {
+      return [];
+    },
+    async assetJson(rel) {
+      return (await fetch(rel)).json();
+    },
+    async icoList() {
+      return { base: '', icons: get('icons', []) };
+    },
+    async icoImport() {
+      const fs = await new Promise(res => {
+        const i = document.createElement('input');
+        i.type = 'file';
+        i.accept = 'image/*';
+        i.multiple = true;
+        i.onchange = () => res([...i.files]);
+        i.click();
+      });
+      const l = get('icons', []);
+      for (const f of fs) {
+        const d = await new Promise(r => {
+          const fr = new FileReader();
+          fr.onload = () => r(fr.result);
+          fr.readAsDataURL(f);
+        });
+        l.push({ id: Math.random().toString(36).slice(2), file: d, cat: 'Свои', name: f.name.replace(/\.[a-z]+$/i, '') });
+      }
+      set('icons', l);
+      return { added: fs.length, total: l.length };
+    },
+    async icoUpdate(id, p) {
+      const l = get('icons', []),
+        i = l.find(x => x.id === id);
+      if (i) Object.assign(i, p);
+      set('icons', l);
+      return i;
+    },
+    async icoDelete(id) {
+      set(
+        'icons',
+        get('icons', []).filter(x => x.id !== id)
+      );
+      return true;
+    },
+    async icoClear() {
+      set('icons', []);
+      return true;
+    },
+    async hbOpen() {
+      G$.toast('Папка хоумбрю есть только в приложении');
+      return null;
+    },
+    async netGet(url) {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('Ответ ' + r.status);
+      return await r.text();
+    },
+    async kvGet(k, d) {
+      return get('kv:' + k, d ?? null);
+    },
+    async kvSet(k, v) {
+      if (v === null || v === undefined) localStorage.removeItem('forge:kv:' + k);
+      else set('kv:' + k, v);
+      return true;
+    },
+    async backupMake() {
+      const d = {
+        app: 'VTT Workshop',
+        kind: 'backup',
+        created: new Date().toISOString(),
+        chars: Object.values(get('chars', {})),
+        templates: Object.values(get('tpl', {})),
+        fragments: get('frag', []),
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+      a.download = 'VTT Workshop копия.json';
+      a.click();
+      return a.download;
+    },
+    async backupRestore() {
+      const f = await pickFile('.json');
+      if (!f) return null;
+      const j = JSON.parse(await f.text());
+      if (j.kind !== 'backup') throw new Error('Это не резервная копия');
+      const all = get('chars', {});
+      (j.chars || []).forEach(c => (all[c.id] = c));
+      set('chars', all);
+      const t = get('tpl', {});
+      (j.templates || []).forEach(x => (t[x.id] = x));
+      set('tpl', t);
+      return { chars: (j.chars || []).length, tpls: (j.templates || []).length };
+    },
+    async tplList() {
+      return Object.values(get('tpl', {}));
+    },
+    async tplSave(t) {
+      const a = get('tpl', {});
+      a[t.id] = t;
+      set('tpl', a);
+      return true;
+    },
+    async tplDelete(id) {
+      const a = get('tpl', {});
+      delete a[id];
+      set('tpl', a);
+      return true;
+    },
+    async tplExport(t) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(t, null, 1)], { type: 'application/json' }));
+      a.download = (t.name || 'шаблон') + '.vttsheet.json';
+      a.click();
+      return a.download;
+    },
+    async tplImport() {
+      const f = await pickFile('.json');
+      return f ? JSON.parse(await f.text()) : null;
+    },
+    async printPaper() {
+      window.print();
+      return true;
+    },
+    async dataDir() {
+      return 'память браузера';
+    },
+    async openData() {
+      return null;
+    },
+  };
+})();

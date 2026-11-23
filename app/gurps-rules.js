@@ -1,0 +1,346 @@
+import { clone, uid } from './util.js';
+import { GURPS4 } from './engine-gurps.js';
+// Правила создания GURPS: требования записей (prereqs), списки заклинаний класса сеттинга, шаблоны расы и класса, проверка персонажа
+// VTT Workshop © Sardor Isakhodjaev. Вынесено из engine-gurps.js (tools/split-engine.py); имена движка берутся у его объекта.
+const { ANAME, calc, lv, nice, qTxt, sName, skillLevel } = GURPS4;
+// Заклинания, доступные классу сеттинга: все наборы класса (в том числе альтернативные), школы и добавки набора «на выбор».
+// Нет сеттинга с классами — null (ограничения нет). Класс не выбран или не колдует — пустой список.
+const classSpells = (S, d) => {
+  const X = ((S || {}).lib || {}).setting;
+  if (!X || !Array.isArray(X.classes)) return null;
+  const K = X.classes.find(k => k.id === (d.origin || {}).cls),
+    names = new Set(),
+    colleges = [];
+  for (const set of (K && K.spells) || []) {
+    (set.en || []).forEach(n => names.add(n));
+    (set.extra || []).forEach(n => names.add(n));
+    (set.list || []).forEach(x => x.en && names.add(x.en));
+    (set.colleges || []).forEach(c => colleges.push(c));
+  }
+  // полный список класса (поле learn в данных сеттинга): школы целиком, отдельные заклинания, исключения и правила по названию
+  const Ln = (K && K.learn) || {},
+    re = t => (t ? new RegExp(t) : null),
+    like = re(Ln.like),
+    notLike = re(Ln.notLike);
+  (Ln.spells || []).forEach(n => names.add(n));
+  (Ln.colleges || []).forEach(c => colleges.push(c));
+  const ok = s => {
+    const n = String(s.name || '').split(' (')[0];
+    if ((Ln.except || []).includes(n)) return false;
+    if (names.has(s.name) || names.has(n) || (like && like.test(n))) return true;
+    if (notLike && notLike.test(n)) return false;
+    return colleges.some(c => (s.college || []).some(q => String(q) === c || String(q).includes(c)));
+  };
+  return { cls: K || null, names, colleges, note: Ln.note || '', src: Ln.src || '', ok };
+};
+
+// ---------- шаблоны расы и класса сеттинга ----------
+// Черты, умения и заклинания шаблона помечаются tpl: 'race' | 'class' и заменяются целиком при смене выбора.
+function applyOrigin(S, d) {
+  const X = (S.lib || {}).setting;
+  if (!X) return;
+  const o = (d.origin = d.origin || {}),
+    R = X.races.find(r => r.id === o.race),
+    K = X.classes.find(k => k.id === o.cls);
+  ['traits', 'skills', 'spells'].forEach(k => (d[k] = (d[k] || []).filter(x => !x.tpl || x.tpl === 'wealth')));
+  const trait = (t, tpl, from) => ({
+    id: uid(),
+    name: t.name,
+    base_points: t.pts,
+    tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
+    local_notes: t.text || '',
+    ...(t.features ? { features: clone(t.features) } : {}),
+    tpl,
+  });
+  if (R) {
+    R.traits.forEach(t => d.traits.push(trait(t, 'race', 'Раса: ' + R.name)));
+    const op = R.options && R.options.items[Number(o.opt || 0)];
+    if (op) d.traits.push(trait({ name: `${R.options.title}: ${op.name}`, pts: op.pts, text: op.text }, 'race', 'Раса: ' + R.name));
+  }
+  if (K) {
+    K.traits.forEach(t => d.traits.push(trait(t, 'class', 'Класс: ' + K.name)));
+    K.skills.forEach(k =>
+      d.skills.push({
+        id: uid(),
+        name: k.name + (k.note ? ` (${k.note})` : ''),
+        difficulty: k.attr + '/' + k.diff,
+        points: k.pts,
+        tags: ['Класс: ' + K.name],
+        tpl: 'class',
+        ...(k.en ? { en: k.en } : {}),
+      })
+    );
+    const sets = K.spells || [],
+      hasAlt = sets.some(x => x.alt),
+      chosen = hasAlt ? sets.filter((x, n) => (x.alt || n === 0 ? n === Number(o.set || 0) : true)) : sets;
+    chosen.forEach(set => {
+      // набор с выбором (шаман АвПП): тотем из списка или заклинание из школ класса; пока не выбрано — строка-напоминание
+      if (!set.choose) return;
+      const v = (o.pick || {})[sets.indexOf(set)],
+        cut = t => String(t || '').split(/\. Трудное/)[0];
+      if (set.choose === 'totem') {
+        const t = set.list.find(x => x.name === v),
+          base = t && t.analog && (S.lib.spells || []).find(x => x.name === t.analog);
+        d.spells.push({
+          ...(base
+            ? clone(base)
+            : {
+                difficulty: 'iq/h',
+                spell_class: '',
+                casting_cost: '',
+                maintenance_cost: '',
+                casting_time: '',
+                duration: '',
+                power_source: 'Arcane',
+              }),
+          id: uid(),
+          name: t ? t.name : 'Тотем: не выбран',
+          college: [t ? t.college : 'Тотемы'],
+          local_notes: t ? t.text : cut(set.text),
+          reference: X.name || '',
+          points: set.pts || 1,
+          tpl: 'class',
+        });
+      } else {
+        const L = v && (S.lib.spells || []).find(x => x.id === v);
+        d.spells.push(
+          L
+            ? { ...clone(L), id: uid(), points: set.pts || 1, tpl: 'class' }
+            : {
+                id: uid(),
+                name: 'Заклинание на выбор: не выбрано',
+                difficulty: 'iq/h',
+                college: ['Сеттинг'],
+                local_notes: cut(set.text),
+                reference: X.name || '',
+                points: set.pts || 1,
+                tpl: 'class',
+              }
+        );
+      }
+    });
+    chosen.forEach(set =>
+      (set.choose ? [] : set.list || []).forEach(sp => {
+        const L = sp.en && (S.lib.spells || []).find(x => x.name === sp.en);
+        d.spells.push(
+          L
+            ? { ...clone(L), id: uid(), points: 1, local_notes: [sp.name, sp.text].filter(Boolean).join(': '), tpl: 'class' }
+            : {
+                id: uid(),
+                name: sp.name,
+                difficulty: sp.hard ? 'iq/vh' : 'iq/h',
+                college: [sp.college || X.name || 'Сеттинг'],
+                spell_class: sp.cls || '',
+                casting_cost: '',
+                maintenance_cost: '',
+                casting_time: '',
+                duration: '',
+                power_source: 'Arcane',
+                local_notes: sp.text || '',
+                reference: X.name || '',
+                points: 1,
+                tpl: 'class',
+              }
+        );
+      })
+    );
+  }
+}
+
+// Требования заклинаний (данные GCS, книга Magic): проверка по персонажу и текст требования.
+// Оговорка «Magery одной школы» читается из заметки и модификаторов черты.
+const cmpS = (c, have) => {
+  if (!c || !c.compare) return true;
+  const q = String(c.qualifier || '').toLowerCase(),
+    v = String(have || '').toLowerCase();
+  return (
+    {
+      is: v === q,
+      is_not: v !== q,
+      starts_with: v.startsWith(q),
+      ends_with: v.endsWith(q),
+      contains: v.includes(q),
+      does_not_contain: !v.includes(q),
+    }[c.compare] ?? true
+  );
+};
+
+const cmpN = (c, n) =>
+  !c || !c.compare ? n >= 1 : ({ at_least: n >= c.qualifier, at_most: n <= c.qualifier, is: n === c.qualifier }[c.compare] ?? true);
+
+function preCheck(d, C, p) {
+  if (!p) return { ok: true, txt: '' };
+  if (p.type === 'prereq_list') {
+    const R = (p.prereqs || []).map(x => preCheck(d, C, x)).filter(r => r.txt);
+    if (!R.length) return { ok: true, txt: '' };
+    // одинаковые по тексту варианты (Magery обычная и одной школы) показываются один раз
+    const T = [...new Set(R.map(r => (R.length > 1 && r.list ? `(${r.txt})` : r.txt)))];
+    return { ok: p.all ? R.every(r => r.ok) : R.some(r => r.ok), txt: T.join(p.all ? ' и ' : ' или '), list: T.length > 1 };
+  }
+  const sp = d.spells || [],
+    need = (p.quantity || {}).qualifier || 1;
+  if (p.type === 'spell_prereq') {
+    const n =
+      p.sub_type === 'college_count'
+        ? new Set(sp.flatMap(x => x.college || [])).size
+        : sp.filter(x =>
+            p.sub_type === 'name'
+              ? cmpS(p.qualifier, x.name)
+              : p.sub_type === 'college'
+                ? (x.college || []).some(k => cmpS(p.qualifier, k))
+                : p.sub_type === 'tag'
+                  ? (x.tags || []).some(k => cmpS(p.qualifier, k))
+                  : true
+          ).length;
+    const txt =
+      p.sub_type === 'college_count'
+        ? `заклинания из ${need} школ`
+        : p.sub_type === 'college'
+          ? `${need} закл. школы ${qTxt(p.qualifier)}`
+          : p.sub_type === 'name' && p.qualifier && p.qualifier.compare
+            ? (need > 1 ? need + ' закл. ' : '') + qTxt(p.qualifier)
+            : `любые ${need} закл.` + (p.sub_type === 'tag' ? ` с меткой ${qTxt(p.qualifier)}` : '');
+    return { ok: (cmpN(p.quantity, n) === true) === (p.has !== false), txt: (p.has === false ? 'нет: ' : '') + txt };
+  }
+  if (p.type === 'trait_prereq') {
+    const hit = (d.traits || []).some(
+      t =>
+        cmpS(p.name, t.name) &&
+        (!p.level || cmpN(p.level, lv(t))) &&
+        cmpS(p.notes, [t.note, t.local_notes, ...(t.mods || []).filter(m => m.on).map(m => m.name)].filter(Boolean).join(' '))
+    );
+    const one = p.notes && p.notes.compare === 'contains' ? ` (${p.notes.qualifier})` : '';
+    return {
+      ok: hit === (p.has !== false),
+      txt: (p.has === false ? 'нет черты ' : '') + `${p.name.qualifier}${p.level ? ' ' + p.level.qualifier : ''}${one}`,
+    };
+  }
+  if (p.type === 'attribute_prereq') {
+    const v = (Number(C[p.which]) || 0) + (p.combined_with ? Number(C[p.combined_with]) || 0 : 0);
+    return {
+      ok: cmpN(p.qualifier, v),
+      txt: `${ANAME[p.which] || p.which}${p.combined_with ? ' + ' + (ANAME[p.combined_with] || p.combined_with) : ''} от ${p.qualifier.qualifier}`,
+    };
+  }
+  if (p.type === 'skill_prereq') {
+    const hit = (d.skills || []).some(k => cmpS(p.name, k.name) && (!p.level || cmpN(p.level, skillLevel(d, k, C).lvl || 0)));
+    return { ok: hit === (p.has !== false), txt: `навык ${p.name.qualifier}${p.level ? ' от ' + p.level.qualifier : ''}` };
+  }
+  return { ok: true, txt: '' };
+}
+
+// требования записи: свои (у взятой из библиотеки записи они скопированы) или из библиотеки по названию;
+// справочник «название → требования» строится один раз на библиотеку
+const preIndex = L => {
+  if (!L._pre) {
+    const M = new Map();
+    for (const [k, list] of [
+      ['p', L.spells],
+      ['o', L.traits],
+      ['o', L.skills],
+    ])
+      for (const x of list || []) if (x.prereqs && !M.has(k + x.name)) M.set(k + x.name, x.prereqs);
+    Object.defineProperty(L, '_pre', { value: M, enumerable: false });
+  }
+  return L._pre;
+};
+
+// уровень силы заклинателя в сеттинге: Магичность или Дарованная сила (уровень — в поле levels или числом в конце названия)
+const powerLv = d =>
+  (d.traits || [])
+    .filter(t => /^(Дарованная сила|Магичность|Magery|Power Investiture)/i.test(t.name || ''))
+    .reduce((m, t) => Math.max(m, Number(t.levels) || Number((String(t.name).match(/(\d+)\s*$/) || [])[1]) || 0), 0);
+
+const spellPre = (S, d, C, s) => {
+  const pr = s.prereqs || preIndex(S.lib || {}).get((s.college ? 'p' : 'o') + s.name),
+    CS = s.college ? classSpells(S, d) : null,
+    Ln = CS && CS.cls && CS.cls.learn;
+  if (Ln && Ln.power) {
+    // сеттинг с классами (АвПП): уровень силы из списка класса, иначе — требование Магичности из GURPS Magic; у классов веры
+    // и у разрушителя чар цепочки заклинаний не нужны (путеводитель, «Магия и ресурсы классов»)
+    const nm = String(s.name || '').split(' (')[0],
+      mg = [...JSON.stringify(pr || '').matchAll(/"qualifier":"magery"\},"level":\{"compare":"at_least","qualifier":(\d+)/g)].map(m =>
+        Number(m[1])
+      ),
+      need = (Ln.need || {})[nm] ?? (mg.length ? Math.min(...mg) : 0),
+      pw = powerLv(d),
+      okP = pw >= need,
+      tP = need ? `${Ln.power} ${need}` : '';
+    if (Ln.noChain) return { ok: okP, txt: tP };
+    // маг и чернокнижник: цепочки по книге; Магичность сеттинга засчитывается как Magery
+    const r = preCheck({ ...d, traits: [...(d.traits || []), { name: 'Magery', levels: pw }] }, C, pr),
+      t = r.txt.replace(/^\((.*)\)$/, '$1');
+    return { ok: r.ok && okP, txt: (Ln.need || {})[nm] && !/magery/i.test(t) ? [tP, t].filter(Boolean).join(' и ') : t };
+  }
+  const r = preCheck(d, C, pr);
+  return { ok: r.ok, txt: r.txt.replace(/^\((.*)\)$/, '$1') };
+};
+
+function validate(S, d, c) {
+  const C = calc(d),
+    out = [],
+    add = (ok, step, text) => out.push({ ok, step, text });
+  add(!!(c.name || '').trim(), 'name', 'У персонажа есть имя');
+  add(
+    C.pts.left >= 0,
+    'done',
+    C.pts.left >= 0 ? `Очки в пределах: потрачено ${C.pts.spent} из ${d.total}` : `Перерасход очков: ${-C.pts.left}`
+  );
+  add(
+    C.pts.disCount >= (Number(d.dlimit) || -75),
+    'traits',
+    `Недостатки: ${C.pts.disCount} (предел ${d.dlimit})${C.pts.disAttr ? `; из них сниженные атрибуты ${C.pts.disAttr}` : ''}${
+      C.pts.disRace ? `; расовые ${C.pts.disRace} в предел не входят` : ''
+    }`
+  );
+  {
+    const X = (S.lib || {}).setting;
+    if (X) {
+      const o = d.origin || {},
+        R = X.races.find(r => r.id === o.race),
+        K = X.classes.find(k => k.id === o.cls),
+        cap = (X.rules || {}).skillCap;
+      add(!!R, 'origin', R ? `Раса: ${R.name}` : 'Выбрана раса');
+      add(
+        !!K || (R && !R.classes.length),
+        'origin',
+        K ? `Класс: ${K.name}` : R && !R.classes.length ? 'Эта раса играет без класса' : 'Выбран класс'
+      );
+      if (R && K) add(K.races.includes(R.name), 'origin', `Класс «${K.name}» доступен расе «${R.name}»`);
+      if (cap) {
+        const over = (d.skills || []).filter(s => !s.tech && (Number(s.points) || 0) > cap);
+        add(
+          !over.length,
+          'skills',
+          over.length
+            ? `На старте не больше ${cap} очков в одном умении: ${over.map(s => s.name).join(', ')}`
+            : `В умениях не больше ${cap} очков на старте`
+        );
+      }
+    }
+  }
+  add(C.pts.quirk >= (Number(d.qlimit) || -5), 'traits', `Причуды: ${C.pts.quirk} (предел ${d.qlimit})`);
+  {
+    for (const [key, step, title] of [
+      ['spells', 'spells', 'Заклинания'],
+      ['traits', 'traits', 'Черты'],
+      ['skills', 'skills', 'Умения'],
+    ]) {
+      const miss = (d[key] || []).map(x => [x, spellPre(S, d, C, x)]).filter(x => !x[1].ok);
+      if (miss.length)
+        add(false, step, `${title} без выполненных требований: ` + miss.map(([x, r]) => `${nice(x.name)} (нужно: ${r.txt})`).join('; '));
+    }
+  }
+  const noName = (d.traits || []).filter(t => /@/.test(t.name));
+  add(!noName.length, 'traits', noName.length ? 'Уточни названия черт: ' + noName.map(t => t.name).join(', ') : 'Названия черт уточнены');
+  const noSpec = (d.skills || []).filter(
+    s => /@/.test(s.specialization || '') || /@/.test(s.name) || (s.tech && /@/.test((s.default || {}).name || ''))
+  );
+  add(
+    !noSpec.length,
+    'skills',
+    noSpec.length ? 'Не указана специализация или навык техники: ' + noSpec.map(sName).join(', ') : 'Специализации указаны'
+  );
+  return out;
+}
+Object.assign(GURPS4, { applyOrigin, classSpells, cmpN, cmpS, powerLv, preCheck, preIndex, spellPre, validate });

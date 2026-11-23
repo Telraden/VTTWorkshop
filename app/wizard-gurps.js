@@ -1,0 +1,915 @@
+import { G$ } from './reg.js';
+import { $, HTM, clone, esc, icon, toast, uid } from './util.js';
+import { GURPS4 } from './engine-gurps.js';
+import './gurps-rules.js'; // требования, шаблоны расы и класса, проверка персонажа — части движка
+// Мастер создания персонажа GURPS 4e и сеттингов на его основе (АвПП): шаги, библиотеки, пределы, требования.
+// Правила и расчеты — в engine-gurps.js; здесь только экран создания.
+const {
+  ANAME,
+  ATTR,
+  DNAME,
+  TLW,
+  WEALTH,
+  about,
+  applyOrigin,
+  attrOf,
+  calc,
+  coins,
+  diffOf,
+  iconOf,
+  kind,
+  kindName,
+  lib,
+  lv,
+  mrule,
+  nice,
+  pf,
+  setWealth,
+  skillLevel,
+  spellPre,
+  startMoney,
+  syncMoney,
+  traitCost,
+  validate,
+  nameHtml,
+  ruName,
+  descOf,
+  moneyHtml,
+  coinsRead,
+  classSpells,
+} = GURPS4;
+// заготовки мастера: шаги, фильтры черт, кнопка «i», состояние поиска в библиотеке
+const STEPS0 = [
+  ['name', 'Концепция'],
+  ['attrs', 'Атрибуты'],
+  ['traits', 'Черты'],
+  ['skills', 'Навыки и техники'],
+  ['spells', 'Заклинания'],
+  ['equip', 'Снаряжение'],
+  ['done', 'Итог'],
+];
+const TFILT = [
+  ['', 'Все'],
+  ['adv', 'Преимущества'],
+  ['perk', 'Перки'],
+  ['dis', 'Недостатки'],
+  ['quirk', 'Причуды'],
+];
+const wst = { q: '', f: '', src: '', cat: '' };
+const infoBtn = id => `<button type="button" class="x g-inf" data-ginfo="${id}" title="Описание">i</button>`;
+// прокрутка списков библиотеки в мастере: запоминается по событию прокрутки
+const WZ_SCR = { step: '', tops: [] };
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'scroll',
+    e => {
+      const t = e.target;
+      if (t && t.classList && t.classList.contains('g-lib')) WZ_SCR.tops[[...document.querySelectorAll('.g-lib')].indexOf(t)] = t.scrollTop;
+    },
+    true
+  );
+// какие списки в мастере раскрыты (ключ data-dk): запоминается по событию, потому что мастер перерисовывается целиком
+const WZ_OPEN = new Set();
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'toggle',
+    e => {
+      const k = e.target && e.target.dataset && e.target.dataset.dk;
+      if (k) WZ_OPEN[e.target.open ? 'add' : 'delete'](k);
+    },
+    true
+  );
+async function wizard(root, S, c, save, rerender) {
+  const L = await lib(S),
+    d = c.data,
+    STEPS = L.setting ? [STEPS0[0], ['origin', 'Раса и класс'], ...STEPS0.slice(1)] : STEPS0;
+  let step = root.dataset.step || 'name';
+  if (!STEPS.some(s => s[0] === step)) step = 'name';
+  syncMoney(S, d);
+  GURPS4.unitsData = d;
+  const C = calc(d),
+    checks = validate(S, d, c),
+    stepOk = id => checks.filter(x => x.step === id).every(x => x.ok);
+  const nav = HTM`<ol class="wz-steps">${STEPS.map(
+    ([id, t], i) =>
+      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${id !== 'done' && stepOk(id) ? ' ok' : ''}" data-step="${id}">\
+        <span>${i + 1}</span>${t}</button></li>`
+  ).join('')}\
+    </ol>`;
+  const DL = Number(d.dlimit) || -75,
+    QL = Number(d.qlimit) || -5;
+  // требование записи библиотеки: красным, если персонаж его не выполняет
+  const needTxt = x => (q => (q.txt ? ` · <span class="${q.ok ? '' : 'bad'}">нужно: ${esc(q.txt)}</span>` : ''))(spellPre(S, d, C, x));
+  const ptsBar = HTM`<div class="gp-bar"><b class="${C.pts.left < 0 ? 'bad' : ''}">Осталось очков: ${C.pts.left}</b><span class="muted">из ${d.total} · атрибуты ${C.pts.attrs} \
+    · преимущества ${C.pts.adv} · перки ${C.pts.perk} · <span class="${C.pts.disCount < DL ? 'bad' : ''}" title="В предел входят недостатки и сниженные атрибуты; расовые недостатки не входят">недостатки ${C.pts.disCount} из ${DL}</span> · <span class="${C.pts.quirk < QL ? 'bad' : ''}">причуды ${C.pts.quirk} из ${QL}</span> · навыки ${C.pts.skills + C.pts.tech} · заклинания ${C.pts.spells}</span>\
+    </div>`;
+  const search = (list, rowFn, ph) => {
+    const q = wst.q.trim().toLowerCase();
+    const catOf = x => (x.tags && x.tags.length ? x.tags : x.college || []).filter(t => !/^(Uses)?AmmoType:|^Money/.test(t));
+    const cnt = {};
+    list.forEach(x => (!wst.src || x.src === wst.src) && catOf(x).forEach(t => (cnt[t] = (cnt[t] || 0) + 1)));
+    const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));
+    if (wst.cat && !cnt[wst.cat]) wst.cat = '';
+    const l = list.filter(
+      x =>
+        (!wst.src || x.src === wst.src) &&
+        (!wst.cat || catOf(x).includes(wst.cat)) &&
+        (!q ||
+          (
+            x.name +
+            ' ' +
+            // поиск идет и по русскому названию
+            ['t', 's', 'p', 'e'].map(k => ruName(S, k, x)).join(' ') +
+            ' ' +
+            (x.specialization || '') +
+            ' ' +
+            (x.tags || []).join(' ') +
+            ' ' +
+            (x.college || []).join(' ') +
+            ' ' +
+            (x.grp || '')
+          )
+            .toLowerCase()
+            .includes(q))
+    );
+    return HTM`<div class="row gap"><input class="gq" data-gq="1" placeholder="${ph}" value="${esc(wst.q)}"><select data-gsrc="1">\
+      <option value="">Все книги</option><option value="B"${wst.src === 'B' ? ' selected' : ''}>Basic Set</option><option value="MA"${wst.src === 'MA' ? ' selected' : ''}\
+      >Martial \
+      Arts</option>\
+      <option value="M"${wst.src === 'M' ? ' selected' : ''}>Magic</option>${
+        L.setting ? `<option value="S"${wst.src === 'S' ? ' selected' : ''}>${esc(L.setting.name || 'Сеттинг')}</option>` : ''
+      }\
+      </select>\
+      ${
+        cats.length > 1
+          ? HTM`<select data-wcat="1" title="Категория"><option value="">Любая категория</option>${cats
+              .map(t => `<option value="${esc(t)}"${wst.cat === t ? ' selected' : ''}>${esc(G$.Rules.catRu(t))} (${cnt[t]})</option>`)
+              .join('')}\
+            </select>`
+          : ''
+      }\
+      <span class="muted small">${l.length}</span></div><ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
+        l.length > 120 ? '<p class="muted small">Показаны первые 120, уточни поиск.</p>' : ''
+      }`;
+  };
+  let body = '';
+  if (step === 'name')
+    body = HTM`<h2>Концепция</h2><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label>
+    <div class="grid3">\
+      <label class="f">Очки персонажа<input type="number" data-gd="total" value="${d.total}"></label><label class="f">Предел недостатков<input type="number" \
+      data-gd="dlimit" value="${d.dlimit}">\
+      </label><label class="f">Предел причуд<input type="number" data-gd="qlimit" value="${d.qlimit}"></label><label class="f">Технологический уровень<input \
+      type="number" data-gd="tl" value="${d.tl}">\
+      </label><label class="f">Модификатор размера<input type="number" data-gd="sm" value="${d.sm || 0}"></label>\
+      <label class="f">Единицы веса<select data-gunit="wunit">${GURPS4.WUNITS.map(
+        ([k, n]) => `<option value="${k}"${GURPS4.unitsOf(S, d).w === k ? ' selected' : ''}>${n}</option>`
+      ).join('')}</select></label>\
+      <label class="f">Единицы расстояния<select data-gunit="lunit">${GURPS4.LUNITS.map(
+        ([k, n]) => `<option value="${k}"${GURPS4.unitsOf(S, d).l === k ? ' selected' : ''}>${n}</option>`
+      ).join('')}</select></label></div>
+      <p class="small muted">Единицы меняют только показ: вес и расстояния пересчитываются по Basic Set, с. 9 (1 фунт = 0,5 кг, 1 ярд = 1 м = 3 фута).</p>
+    <div class="facts-ed">${(c.facts || [])
+      .map((f, i) => `<label class="f">${esc(f.k)}<input data-fact="${i}" value="${esc(f.v)}"></label>`)
+      .join('')}\
+      </div>
+    \
+      <p class="muted">Обычно герой стоит 100–150 очков, предел недостатков −50…−75, причуд −5.</p>`;
+  if (step === 'attrs')
+    body = HTM`<h2>Атрибуты</h2>${ptsBar}<table class="sk-t g-att"><thead><tr><th>Характеристика</th><th>Изменение</th><th>Итог</th>\
+      <th>Цена</th></tr></thead><tbody>${['st', 'dx', 'iq', 'ht', 'hp', 'will', 'per', 'fp', 'bs', 'bm']
+        .map(k => {
+          const v = d.attrs[k] || 0,
+            tot = { st: C.st, dx: C.dx, iq: C.iq, ht: C.ht, hp: C.hp, will: C.will, per: C.per, fp: C.fp, bs: C.bs, bm: C.bm }[k];
+          return HTM`<tr${['hp', 'will'].includes(k) ? ' class="sep"' : ''}><td>${ANAME[k]}${k === 'bs' ? ' <small class="muted">шаг 0,25</small>' : ''}</td>\
+            <td><span class="stepper"><button type="button" data-ga="${k}|-1">−</button><b>${v > 0 ? '+' : ''}${k === 'bs' ? v * 0.25 : v}</b>\
+            <button type="button" data-ga="${k}|1">+</button></span></td><td><b>${tot}</b></td><td>${v * ATTR[k]}</td></tr>`;
+        })
+        .join('')}\
+      </tbody>\
+      </table>
+    <p>Базовый груз ${GURPS4.wf(S, d, C.bl)}, урон: укол ${C.thr}, замах ${C.sw}. Уклонение ${C.dodge}, ход ${GURPS4.lf(S, d, C.move)}.</p>`;
+  if (step === 'traits') {
+    const mine = d.traits || [];
+    body = HTM`<h2>Черты</h2>${ptsBar}<label class="f g-wealth">Богатство (обязательно): определяет стартовые деньги<select data-gwealth="1">${WEALTH.map(
+      w =>
+        HTM`<option value="${w[0]}"${(d.wealth || 'avg') === w[0] ? ' selected' : ''}>${w[1]} [${w[2]}] — ${
+          mrule(S) ? coins(mrule(S).start * w[3]) : '$' + Math.round(TLW[Math.max(0, Math.min(12, Number(d.tl) || 0))] * w[3])
+        }\
+          </option>`
+    ).join('')}\
+      </select>\
+      <small class="muted">Стартовые деньги: ${mrule(S) ? coins(startMoney(S, d)) : '$' + startMoney(S, d)} (${
+        mrule(S) ? 'по сеттингу' : 'ТУ ' + d.tl + ', Basic Set с. 27'
+      }); сейчас на руках ${mrule(S) ? coins(d.money) : '$' + (Number(d.money) || 0)}.</small>\
+      </label><div class="g-two"><section><h3>У персонажа</h3>${
+        mine.length
+          ? HTM`<ul class="g-mine">${mine
+              .map(
+                (t, i) =>
+                  HTM`<li><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
+                    t.can_level || t.points_per_level
+                      ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1">−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button>\
+                        </span>`
+                      : ''
+                  }\
+                    <b \
+                    class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b>\
+                    <button type="button" class="x" data-tdel="${i}" title="Убрать">${icon('delete')}</button></span></div>
+      <small class="muted">${esc(kindName(t))} \
+                    · ${esc(t.reference || '')}${t.cr ? ` · самоконтроль ${t.cr}` : ''}</small>${
+                      t.cr
+                        ? `<select data-tcr="${i}">${[6, 9, 12, 15]
+                            .map(n => `<option${Number(t.cr) === n ? ' selected' : ''}>${n}</option>`)
+                            .join('')}</select>`
+                        : ''
+                    }
+      \
+                    ${
+                      (t.mods || []).length
+                        ? HTM`<details data-dk="tm${i}"><summary class="small">Модификаторы (${t.mods.filter(m => m.on).length})</summary>${t.mods
+                            .map(
+                              (m, j) =>
+                                HTM`<label class="chk small"><input type="checkbox" data-tm="${i}|${j}"${m.on ? ' checked' : ''}><span>${esc(m.name)} ${esc(m.adj || '')}</span>\
+                                  </label>`
+                            )
+                            .join('')}\
+                          </details>`
+                        : ''
+                    }\
+                    
+      \
+                    ${
+                      /@/.test(t.name)
+                        ? `<input class="small" data-tname="${i}" placeholder="Уточни название" value="${esc(t.name)}" title="Замени текст между @ на свой">`
+                        : ''
+                    }\
+                    <input \
+                    class="small" data-tn="${i}" placeholder="Заметка" value="${esc(t.notes || '')}">\
+                    </li>`
+              )
+              .join('')}\
+            </ul>`
+          : '<p class="muted">Пока нет.</p>'
+      }\
+      
+      \
+      <details class="pickbox">\
+      <summary>Своя черта</summary><div class="row gap"><input id="ctN" placeholder="Название"><input id="ctP" type="number" value="5" style="width:5rem" title="Цена">\
+      <button type="button" class="btn ghost sm" data-tcustom="1">Добавить</button></div></details></section>
+      <section>\
+      <h3>Библиотека</h3><div class="row gap">${TFILT.map(
+        ([k, n]) => `<button type="button" class="pal-i${wst.f === k ? ' on' : ''}" data-tf="${k}">${n}</button>`
+      ).join('')}\
+      </div>
+      \
+      ${search(
+        L.traits.filter(t => !wst.f || kind(t) === wst.f),
+        t =>
+          HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, t))}"><button type="button" data-tadd="${t.id}"><b>${iconOf(S, 't', t)}${nameHtml(S, 't', t)}</b><span>${traitCost(t)}${t.can_level || t.points_per_level ? '/ур.' : ''}\
+            </span>\
+            <small>${esc(kindName(t))} · ${esc(t.reference || '')}${t.grp ? ' · ' + esc(t.grp) : ''}${needTxt(t)}</small></button>${infoBtn(t.id)}</li>`,
+        'Поиск черты (англ. название, тег)'
+      )}\
+      </section>\
+      </div>`;
+  }
+  if (step === 'skills') {
+    const mine = d.skills || [];
+    body = HTM`<h2>Навыки и техники</h2>${ptsBar}<div class="g-two"><section><h3>У персонажа</h3>${
+      mine.length
+        ? HTM`<ul class="g-mine">${mine
+            .map((s, i) => {
+              const r = skillLevel(d, s, C);
+              return HTM`<li><div class="row between"><b data-tip="${esc(descOf(S, s))}">${nameHtml(S, 's', s)}${s.tech ? ' <span class="badge">техника</span>' : ''}</b><span class="row gap">\
+                <span class="stepper"><button type="button" data-sp="${i}|-1">−</button><small>${s.points || 0} оч.</small><button type="button" data-sp="${i}|1">+</button>\
+                </span><b>${r.lvl ?? '—'}</b><button type="button" class="x" data-sdel="${i}">${icon('delete')}</button></span>\
+                </div>
+      ${
+        s.tech && /@/.test((s.default || {}).name || '')
+          ? HTM`<select class="small" data-stdef="${i}"><option value="">Выбери навык для техники…</option>${(d.skills || [])
+              .filter(x => !x.tech)
+              .map(x => `<option>${esc(x.name)}</option>`)
+              .join('')}\
+            </select>`
+          : ''
+      }\
+                <small \
+                class="muted">${
+                  s.tech
+                    ? `от ${esc((s.default || {}).name || '')} ${(s.default || {}).modifier || 0}`
+                    : `${esc(attrOf(s).toUpperCase())}/${DNAME[diffOf(s)] || diffOf(s)}`
+                }\
+                ${r.rel != null && !s.tech ? ` · ${esc(ANAME[r.attr] || r.attr)}${r.rel >= 0 ? '+' : ''}${r.rel}` : ''} \
+                · ${esc(s.reference || '')}</small>
+      ${
+        s.specialization !== undefined
+          ? `<input class="small" data-ss="${i}" placeholder="Специализация" value="${esc(String(s.specialization || '').replace(/@[^@]*@/g, ''))}">`
+          : ''
+      }\
+                </li>`;
+            })
+            .join('')}\
+          </ul>`
+        : '<p class="muted">Пока нет.</p>'
+    }\
+      </section>
+      \
+      <section>\
+      <h3>Библиотека</h3>${search(
+        L.skills,
+        s =>
+          HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-sadd="${s.id}"><b>${iconOf(S, 's', s)}${nameHtml(S, 's', s)}${
+            s.specialization ? ' (' + esc(nice(s.specialization)) + ')' : ''
+          }</b>\
+            <span>${
+              s.tech
+                ? 'тех. от ' + esc(String((s.default || {}).name || '').replace(/@[^@]*@/g, 'навыка'))
+                : esc(String(s.difficulty || '').toUpperCase())
+            }</span>\
+            <small>${esc(s.reference || '')}${s.grp ? ' · ' + esc(s.grp) : ''}${needTxt(s)}</small></button>${infoBtn(s.id)}</li>`,
+        'Поиск навыка или техники'
+      )}\
+      </section>\
+      </div>`;
+  }
+  if (step === 'spells') {
+    const mine = d.spells || [],
+      CS = classSpells(S, d),
+      spLib = CS ? L.spells.filter(CS.ok) : L.spells;
+    body = HTM`<h2>Заклинания</h2>${ptsBar}<p class="muted">Магия: ${
+      C.magery ? 'Магия ' + C.magery + ' добавляется к уровню' : 'нет черты Magery — заклинания без бонуса'
+    }\
+      .</p>\
+      <div class="g-two"><section><h3>У персонажа</h3>${
+        mine.length
+          ? HTM`<ul class="g-mine">${mine
+              .map((s, i) => {
+                const r = skillLevel(d, { ...s, _spell: true }, C);
+                return HTM`<li><div class="row between"><b data-tip="${esc(descOf(S, s))}">${nameHtml(S, 'p', s)}</b><span class="row gap"><span class="stepper"><button type="button" data-pp="${i}|-1">−</button>\
+                  <small>${s.points || 0} оч.</small><button type="button" data-pp="${i}|1">+</button></span><b>${r.lvl ?? '—'}</b>\
+                  <button type="button" class="x" data-pdel="${i}">${icon('delete')}</button></span></div><small class="muted">${esc((s.college || []).join(', '))} · ${esc(s.casting_cost || '')} \
+                  · ${esc(s.reference || '')}</small>\
+                  ${(q => (q.txt ? `<small class="${q.ok ? 'muted' : 'bad'}">Требуется: ${esc(q.txt)}${q.ok ? '' : ' — не выполнено'}</small>` : ''))(spellPre(S, d, C, s))}\
+                  </li>`;
+              })
+              .join('')}\
+            </ul>`
+          : '<p class="muted">Пока нет.</p>'
+      }\
+      </section>
+      \
+      <section>\
+      <h3>Библиотека</h3>${
+        CS
+          ? `<p class="muted small">${
+              !CS.cls
+                ? 'Сначала выберите класс на шаге «Раса и класс»: список заклинаний зависит от него.'
+                : spLib.length
+                  ? `Показаны только заклинания класса «${esc(CS.cls.name)}»: ${spLib.length}. Свои заклинания класса (без аналога в GURPS Magic) выдаются шаблоном класса.${CS.note ? ' ' + esc(CS.note) : ''}${CS.src ? ' Источник: ' + esc(CS.src) + '.' : ''}`
+                  : `Класс «${esc(CS.cls.name)}» заклинания из библиотеки не учит.`
+            }</p>`
+          : ''
+      }${search(
+        spLib,
+        s =>
+          HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-padd="${s.id}"><b>${iconOf(S, 'p', s)}${nameHtml(S, 'p', s)}</b><span>${esc(String(s.difficulty || '').toUpperCase())}</span>\
+            <small>${esc((s.college || []).join(', '))} · ${esc(s.reference || '')}${needTxt(s)}</small></button>${infoBtn(s.id)}</li>`,
+        'Поиск заклинания или школы'
+      )}\
+      </section>\
+      </div>`;
+  }
+  if (step === 'equip') {
+    const mine = d.equip || [];
+    body = HTM`<h2>Снаряжение</h2><p>Вес ${GURPS4.wf(S, d, C.wt)} при базовом грузе ${GURPS4.wf(S, d, C.bl)}: нагрузка ${
+      ['нет', 'легкая', 'средняя', 'тяжелая', 'очень тяжелая'][C.enc]
+    }, ход ${GURPS4.lf(S, d, C.move)}, уклонение ${C.dodge}.</p>\
+      <div class="g-two"><section><h3>У персонажа</h3>${
+        mine.length
+          ? HTM`<ul class="g-mine">${mine
+              .map(
+                (e, i) =>
+                  HTM`<li><div class="row between"><b>${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span class="row gap"><span class="stepper"><button type="button" data-eq="${i}|-1">−</button>\
+                    <small>×${e.qty || 1}</small><button type="button" data-eq="${i}|1">+</button></span><label class="chk small">\
+                    <input type="checkbox" data-eon="${i}"${e.equipped !== false ? ' checked' : ''}><span>с собой</span></label><button type="button" class="x" data-edel="${i}\
+                    ">${icon('delete')}</button>\
+                    </span></div><small class="muted">${GURPS4.wf(S, d, e.weight)} · ${pf(S, e)}${(e.weapons || []).length ? ' · оружие' : ''}</small>\
+                    </li>`
+              )
+              .join('')}\
+            </ul>`
+          : '<p class="muted">Пока нет.</p>'
+      }\
+      
+      \
+      <details class="pickbox">\
+      <summary>Свой предмет</summary><div class="row gap"><input id="ceN" placeholder="Название"><input id="ceW" placeholder="Вес, ${GURPS4.wName(S, d)}" style="width:6rem">\
+      <input id="ceV" placeholder="Цена" style="width:6rem"><button type="button" class="btn ghost sm" data-ecustom="1">Добавить</button>\
+      </div></details></section>
+      <section><h3>Библиотека</h3>${moneyHtml(S, d, 'Деньги персонажа')}${GURPS4.Grade.bar(S)}${search(
+        L.equipment,
+        e0 => {
+          const e = GURPS4.Grade.make(S, e0);
+          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="Взять бесплатно"><b>${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
+            <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
+            " \
+            title="Купить: списать деньги">Купить</button>${infoBtn(e.id)}</li>`;
+        },
+        'Поиск предмета'
+      )}\
+      </section>\
+      </div>`;
+  }
+  if (step === 'done')
+    body = HTM`<h2>Итог</h2>${ptsBar}<ul class="wz-list">${checks
+      .map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${icon(x.ok ? 'check' : 'close')} ${esc(x.text)}</li>`)
+      .join('')}\
+      </ul>\
+      <p>СЛ ${C.st}, ЛВ ${C.dx}, ИН ${C.iq}, ЗД ${C.ht}; ЕЖ ${C.hp}, ЕУ ${C.fp}, Воля ${C.will}, Восприятие ${C.per}; скорость ${C.bs}, ход ${C.move}, уклонение \
+      ${C.dodge}.</p>`;
+  if (step === 'origin') {
+    const X = L.setting,
+      o = (d.origin = d.origin || {}),
+      R = X.races.find(r => r.id === o.race),
+      K = X.classes.find(k => k.id === o.cls),
+      kOk = k => !R || k.races.includes(R.name),
+      alts = K ? (K.spells || []).map((x, i) => [x, i]).filter(([x], i) => x.alt || (i === 0 && (K.spells || []).some(y => y.alt))) : [];
+    const tl = L2 =>
+      L2.length
+        ? HTM`<ul class="av-tl">${L2.map(
+            t =>
+              HTM`<li><span>${esc(t.name)}</span><b class="${t.pts < 0 ? 'bad' : ''}">${t.pts}</b><small class="muted">${esc((t.text || '').slice(0, 220))}</small>\
+                </li>`
+          ).join('')}\
+          </ul>`
+        : '<p class="muted">Шаблон пустой.</p>';
+    body = HTM`<h2>Раса и класс</h2>${ptsBar}<p class="muted">Шаблоны из «Азерот: в преддверии Пылающего похода». Черты, умения и заклинания шаблона добавляются персонажу \
+      сами и меняются при смене выбора. Расовые недостатки в предел недостатков не входят.</p>
+      <h3>Раса</h3>\
+      <div class="sgrid tiles av-r">${X.races
+        .map(
+          r =>
+            HTM`<button type="button" class="sys${o.race === r.id ? ' on' : ''}" data-avrace="${r.id}">${r.icon ? `<img class="av-ic" src="${esc(r.icon)}" alt="" loading="lazy">` : ''}${
+              { Альянс: 1, Орда: 1 }[r.faction]
+                ? `<img class="av-fc" src="systems/avpp/art/factions/${r.faction === 'Альянс' ? 'alliance' : 'horde'}.png" alt="" title="${esc(r.faction)}">`
+                : ''
+            }<b>${esc(r.name)}</b><small>${esc(r.faction)} · ${r.cost} оч.</small>\
+              </button>`
+        )
+        .join('')}\
+      </div>
+      \
+      ${
+        R
+          ? HTM`<h4>Шаблон расы: ${esc(R.name)}, ${esc(R.costNote || R.cost + ' оч.')}</h4>${
+              R.options
+                ? HTM`<label class="f">${esc(R.options.title)}<select data-avopt="1">${R.options.items
+                    .map(
+                      (x, i) =>
+                        `<option value="${i}"${String(o.opt || 0) === String(i) ? ' selected' : ''}>${esc(x.name)} [${x.pts}]</option>`
+                    )
+                    .join('')}\
+                  </select>\
+                  </label><p class="small muted">${esc((R.options.items[Number(o.opt || 0)] || {}).text || '')}</p>`
+                : ''
+            }\
+            ${(R.notes || [])
+              .map(n => `<details class="small"><summary>${esc(n.split(':')[0])}</summary><p>${esc(n)}</p></details>`)
+              .join('')}\
+            ${
+              R.sum !== undefined && R.sum !== R.cost
+                ? `<p class="bad small">В путеводителе шаблон стоит ${R.cost} оч., а черт разобрано на ${R.sum}. Недостающее добавь вручную на шаге «Черты».</p>`
+                : ''
+            }\
+            ${tl(R.traits)}`
+          : ''
+      }\
+      
+      \
+      <h3>Класс</h3>${
+        R && !R.classes.length
+          ? '<p class="muted">Эта раса играет без класса.</p>'
+          : HTM`<div class="sgrid tiles av-r">${X.classes
+              .map(
+                k =>
+                  HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' disabled title="Недоступен этой расе"'}>\
+                    ${k.icon ? `<img class="av-ic" src="${esc(k.icon)}" alt="" loading="lazy">` : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
+              )
+              .join('')}\
+            </div>`
+      }\
+      
+      \
+      ${
+        K
+          ? HTM`<h4>Шаблон класса: ${esc(K.name)}, ${K.cost} оч.</h4>${Object.entries(K.info || {})
+              .map(([a, b]) => `<p class="small"><b>${esc(a)}:</b> ${esc(b)}</p>`)
+              .join('')}${tl(K.traits)}
+        <p class="small">\
+            <b>Умения:</b> ${K.skills.map(k => `${esc(k.name)} [${k.pts}]`).join(', ')}</p>
+        ${
+          alts.length
+            ? HTM`<label class="f">Набор заклинаний<select data-avset="1">${alts
+                .map(
+                  ([x, i]) =>
+                    `<option value="${i}"${String(o.set || 0) === String(i) ? ' selected' : ''}>${esc(x.title || x.text.slice(0, 60))} [${x.pts}]</option>`
+                )
+                .join('')}\
+              </select>\
+              </label>`
+            : ''
+        }\
+            
+        \
+            ${
+              (K.spells || []).length
+                ? HTM`<p class="small"><b>Заклинания:</b> ${(K.spells || [])
+                    .filter((x, i) => (alts.length ? String(o.set || 0) === String(i) || (!x.alt && i > 0) : true))
+                    .map(x => esc(x.text) + ` [${x.pts}]`)
+                    .join('; ')}\
+                  </p>`
+                : ''
+            }\
+            
+        \
+            ${(K.spells || [])
+              .map((x, i) => [x, i])
+              .filter(([x]) => x.choose)
+              .map(([x, i]) => {
+                const cur = (o.pick || {})[i] || '',
+                  inSet = s => x.colleges.some(c => String(s.college).includes(c)) || (x.extra || []).includes(s.name),
+                  opts =
+                    x.choose === 'totem'
+                      ? [...new Set(x.list.map(t => t.elem))]
+                          .map(
+                            el =>
+                              HTM`<optgroup label="Тотемы ${esc(el)}">${x.list
+                                .filter(t => t.elem === el && !t.ds)
+                                .map(t => `<option value="${esc(t.name)}"${cur === t.name ? ' selected' : ''}>${esc(t.name)}</option>`)
+                                .join('')}\
+                                </optgroup>`
+                          )
+                          .join('')
+                      : (S.lib.spells || [])
+                          .filter(inSet)
+                          .sort((a, b) => a.name.localeCompare(b.name))
+                          .map(
+                            s =>
+                              `<option value="${s.id}"${cur === s.id ? ' selected' : ''}>${esc(nice(s.name))} — ${esc(String(s.college).replace(/[[\]']/g, ''))}</option>`
+                          )
+                          .join('');
+                return HTM`<label class="f">${
+                  x.choose === 'totem' ? 'Тотем посвящения (стихия и эффект)' : 'Заклинание на выбор (школы шамана и лечение)'
+                }\
+                  <select \
+                  data-avpick="${i}">\
+                  <option value="">— выбери —</option>${opts}</select></label>${
+                    x.choose === 'totem'
+                      ? ''
+                      : '<p class="small muted">В списке все заклинания школ Огня, Воды, Воздуха, Земли, Погоды и лечение из списка шамана. Доступность с Дарованной силой 1 по ' +
+                        'требованиям заклинания проверь сам: в данных этой отметки нет.</p>'
+                  }`;
+              })
+              .join('')}\
+            
+        \
+            ${
+              (K.notes || []).length
+                ? `<p class="small muted">Не разобрано автоматически, добавь вручную: ${K.notes.map(esc).join('; ')}</p>`
+                : ''
+            }`
+          : ''
+      }`;
+  }
+  const i = STEPS.findIndex(s => s[0] === step),
+    prev = STEPS[i - 1],
+    next = STEPS[i + 1];
+  // раскрытые списки (модификаторы черты) остаются раскрытыми после перерисовки: закрывает их сам пользователь
+  if (step !== 'traits') WZ_OPEN.clear();
+  root.innerHTML = HTM`<div class="wz">${nav}<section class="blk wz-body">${body}<div class="wz-foot">${
+    prev ? `<button type="button" class="btn ghost" data-step="${prev[0]}">← ${prev[1]}</button>` : '<span></span>'
+  }\
+    ${
+      next
+        ? `<button type="button" class="btn" data-step="${next[0]}">${next[1]} →</button>`
+        : '<button type="button" class="btn" data-step="open-sheet">Открыть лист</button>'
+    }\
+    </div>\
+    </section></div>`;
+  root.querySelectorAll('details[data-dk]').forEach(x => (x.open = WZ_OPEN.has(x.dataset.dk)));
+  // список библиотеки остается на том же месте после взятия записи; при смене шага — с начала
+  if (WZ_SCR.step === step) root.querySelectorAll('.g-lib').forEach((x, i) => (x.scrollTop = WZ_SCR.tops[i] || 0));
+  else Object.assign(WZ_SCR, { step, tops: [] });
+  const take = (x, extra = {}) => {
+    const o = clone(x);
+    delete o.src;
+    o.id = uid();
+    return { ...o, ...extra };
+  };
+  root.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const ds = b.dataset;
+    if (ds.grq !== undefined && GURPS4.Grade.pick(b)) return rerender();
+    if (ds.step === 'open-sheet') {
+      const t = document.querySelector('#topAct [data-tab="sheet"]');
+      if (t) t.click();
+      return;
+    }
+    if (ds.step) {
+      root.dataset.step = ds.step;
+      wst.q = '';
+      wst.cat = '';
+      window.scrollTo(0, 0);
+      return rerender();
+    }
+    if (ds.ginfo) {
+      const x = ['traits', 'skills', 'spells', 'equipment'].map(k => (L[k] || []).find(y => y.id === ds.ginfo)).find(Boolean);
+      if (!x) return;
+      const a = about(S, x);
+      return void G$.Rules.modal(
+        `<h2>${['t', 's', 'p', 'e'].map(k => nameHtml(S, k, x)).find(v => v.includes('nm2')) || esc(nice(x.name))}</h2>${
+          a.length
+            ? a.map(p => `<p>${esc(p)}</p>`).join('')
+            : '<p class="muted">В данных библиотеки описания нет — смотри страницу книги.</p>'
+        }`
+      );
+    }
+    if (ds.avrace) {
+      const o = (d.origin = d.origin || {});
+      o.race = o.race === ds.avrace ? '' : ds.avrace;
+      const R = L.setting.races.find(r => r.id === o.race),
+        K = L.setting.classes.find(k => k.id === o.cls);
+      if (R && K && !K.races.includes(R.name)) o.cls = '';
+      applyOrigin(S, d);
+      return save(true);
+    }
+    if (ds.avcls) {
+      const o = (d.origin = d.origin || {});
+      o.cls = o.cls === ds.avcls ? '' : ds.avcls;
+      o.set = '';
+      applyOrigin(S, d);
+      return save(true);
+    }
+    if (ds.ga) {
+      const [k, n] = ds.ga.split('|');
+      d.attrs[k] = (d.attrs[k] || 0) + Number(n);
+      return save(true);
+    }
+    if (ds.tf !== undefined) {
+      wst.f = ds.tf;
+      return rerender();
+    }
+    if (ds.tadd) {
+      const t = L.traits.find(x => x.id === ds.tadd);
+      // одна и та же черта дважды не берется; исключение — черты с уточнением («Враг (кто)», «Причуда (какая)»)
+      if (!/@/.test(t.name) && d.traits.some(x => x.name === t.name)) return toast(`«${nice(t.name)}» уже взята`, 'bad');
+      {
+        // предел недостатков и причуд: сверх него черта не берется (предел задается на шаге «Замысел»)
+        const k = kind(t),
+          cost = traitCost({ ...t, levels: t.can_level || t.points_per_level ? 1 : undefined }),
+          P = calc(d).pts;
+        if (k === 'dis' && P.disCount + cost < (Number(d.dlimit) || -75))
+          return toast(
+            `Предел недостатков ${Number(d.dlimit) || -75}: уже ${P.disCount}, «${nice(t.name)}» стоит ${cost}. Предел меняется на шаге «Концепция»`,
+            'bad'
+          );
+        if (k === 'quirk' && P.quirk + cost < (Number(d.qlimit) || -5))
+          return toast(`Предел причуд ${Number(d.qlimit) || -5}: уже ${P.quirk}`, 'bad');
+      }
+      d.traits.push(take(t, { levels: t.can_level || t.points_per_level ? 1 : undefined }));
+      toast('Добавлено: ' + t.name);
+      return save(true);
+    }
+    if (ds.tl) {
+      const [i, n] = ds.tl.split('|');
+      const t = d.traits[i];
+      const was = t.levels;
+      t.levels = Math.max(1, lv(t) + Number(n));
+      if (Number(n) > 0 && kind(t) === 'dis' && calc(d).pts.disCount < (Number(d.dlimit) || -75)) {
+        t.levels = was;
+        return toast(`Предел недостатков ${Number(d.dlimit) || -75}: уровень не повышен`, 'bad');
+      }
+      return save(true);
+    }
+    if (ds.tdel) {
+      d.traits.splice(Number(ds.tdel), 1);
+      return save(true);
+    }
+    if (ds.tcustom) {
+      const n = $('#ctN', root).value.trim();
+      if (!n) return;
+      d.traits.push({ id: uid(), name: n, base_points: Number($('#ctP', root).value) || 0, tags: [], reference: '' });
+      return save(true);
+    }
+    if (ds.sadd) {
+      const s = L.skills.find(x => x.id === ds.sadd);
+      d.skills.push(take(s, { points: 1 }));
+      toast('Добавлено: ' + s.name);
+      return save(true);
+    }
+    if (ds.sp) {
+      const [i, n] = ds.sp.split('|');
+      const s = d.skills[i],
+        p = Number(s.points) || 0,
+        up = Number(n) > 0;
+      s.points = s.tech
+        ? Math.max(0, p + Number(n))
+        : up
+          ? p < 1
+            ? 1
+            : p < 2
+              ? 2
+              : p < 4
+                ? 4
+                : p + 4
+          : p > 4
+            ? p - 4
+            : p === 4
+              ? 2
+              : p === 2
+                ? 1
+                : 0;
+      return save(true);
+    }
+    if (ds.sdel) {
+      d.skills.splice(Number(ds.sdel), 1);
+      return save(true);
+    }
+    if (ds.padd) {
+      const s = L.spells.find(x => x.id === ds.padd);
+      const CS = classSpells(S, d);
+      if (CS && !CS.ok(s)) return toast('Это заклинание классу недоступно', 'bad');
+      d.spells.push(take(s, { points: 1 }));
+      toast('Добавлено: ' + s.name);
+      return save(true);
+    }
+    if (ds.pp) {
+      const [i, n] = ds.pp.split('|');
+      const s = d.spells[i],
+        p = Number(s.points) || 0;
+      s.points = Number(n) > 0 ? (p < 1 ? 1 : p < 2 ? 2 : p < 4 ? 4 : p + 4) : p > 4 ? p - 4 : p === 4 ? 2 : p === 2 ? 1 : 0;
+      return save(true);
+    }
+    if (ds.pdel) {
+      d.spells.splice(Number(ds.pdel), 1);
+      return save(true);
+    }
+    if (ds.ebuy) {
+      const x = GURPS4.Grade.make(
+        S,
+        L.equipment.find(y => y.id === ds.ebuy)
+      );
+      return G$.Shop.open(
+        S,
+        c,
+        x,
+        q => {
+          d.equip.push(take(x, { qty: q, equipped: true }));
+        },
+        () => save(true)
+      );
+    }
+    if (ds.eadd) {
+      const x = GURPS4.Grade.make(
+        S,
+        L.equipment.find(y => y.id === ds.eadd)
+      );
+      d.equip.push(take(x, { qty: 1, equipped: true }));
+      toast('Добавлено: ' + x.name);
+      return save(true);
+    }
+    if (ds.eq) {
+      const [i, n] = ds.eq.split('|');
+      d.equip[i].qty = Math.max(1, (Number(d.equip[i].qty) || 1) + Number(n));
+      return save(true);
+    }
+    if (ds.edel) {
+      d.equip.splice(Number(ds.edel), 1);
+      return save(true);
+    }
+    if (ds.ecustom) {
+      const n = $('#ceN', root).value.trim();
+      if (!n) return;
+      d.equip.push({
+        id: uid(),
+        name: n,
+        weight: GURPS4.wStore(S, d, $('#ceW', root).value),
+        value: $('#ceV', root).value || '0',
+        qty: 1,
+        equipped: true,
+        tags: [],
+      });
+      return save(true);
+    }
+  };
+  let qt;
+  root.oninput = e => {
+    const t = e.target,
+      ds = t.dataset;
+    if (ds.gq) {
+      wst.q = t.value;
+      clearTimeout(qt);
+      qt = setTimeout(() => {
+        const pos = t.selectionStart;
+        rerender();
+        setTimeout(() => {
+          const g = $('.gq', root);
+          if (g) {
+            g.focus();
+            g.setSelectionRange(pos, pos);
+          }
+        }, 0);
+      }, 250);
+      return;
+    }
+    if (ds.c) {
+      c[ds.c] = t.value;
+      return save(false);
+    }
+    if (ds.fact !== undefined) {
+      c.facts[ds.fact].v = t.value;
+      return save(false);
+    }
+    if (ds.gd) {
+      d[ds.gd] = Number(t.value) || 0;
+      return save(false);
+    }
+    if (ds.tn !== undefined) {
+      d.traits[ds.tn].notes = t.value;
+      return save(false);
+    }
+    if (ds.tname !== undefined) {
+      d.traits[ds.tname].name = t.value;
+      return save(false);
+    }
+    if (ds.ss !== undefined) {
+      d.skills[ds.ss].specialization = t.value;
+      return save(true); // проверка наверху обновляется сразу, а не на следующем шаге
+    }
+  };
+  root.onchange = e => {
+    const t = e.target,
+      ds = t.dataset;
+    if (ds.gwealth) {
+      setWealth(S, d, t.value);
+      return save(true);
+    }
+    if (ds.avopt) {
+      (d.origin = d.origin || {}).opt = t.value;
+      applyOrigin(S, d);
+      return save(true);
+    }
+    if (ds.avpick) {
+      const og = (d.origin = d.origin || {});
+      (og.pick = og.pick || {})[ds.avpick] = t.value;
+      applyOrigin(S, d);
+      return save(true);
+    }
+    if (ds.avset) {
+      (d.origin = d.origin || {}).set = t.value;
+      applyOrigin(S, d);
+      return save(true);
+    }
+    if (ds.gcoin !== undefined) {
+      d.money = coinsRead(t);
+      return rerender();
+    }
+    if (ds.gmoney !== undefined) {
+      d.money = Math.max(0, Number(t.value) || 0);
+      return save(false);
+    }
+    if (ds.gsrc) {
+      wst.src = t.value;
+      return rerender();
+    }
+    if (ds.grm && GURPS4.Grade.pick(t)) return rerender();
+    if (ds.gunit) {
+      d[ds.gunit] = t.value;
+      return save(true);
+    }
+    if (ds.wcat) {
+      wst.cat = t.value;
+      return rerender();
+    }
+    if (ds.tm) {
+      const [i, j] = ds.tm.split('|');
+      d.traits[i].mods[j].on = t.checked;
+      return save(true);
+    }
+    if (ds.stdef !== undefined && t.value) {
+      d.skills[ds.stdef].default.name = t.value;
+      return save(true);
+    }
+    if (ds.tcr !== undefined) {
+      d.traits[ds.tcr].cr = Number(t.value);
+      return save(true);
+    }
+    if (ds.eon !== undefined) {
+      d.equip[ds.eon].equipped = t.checked;
+      return save(true);
+    }
+    if (ds.gd || ds.ss !== undefined || ds.c) save(false);
+  };
+}
+GURPS4.wizard = wizard;

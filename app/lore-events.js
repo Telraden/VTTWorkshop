@@ -1,0 +1,492 @@
+import { Icons } from './icons.js';
+import { Rules } from './rules.js';
+import { $, $$, HTM, askText, clone, esc, icon, toast, uid } from './util.js';
+import { Table } from './table.js';
+import { G$ } from './reg.js';
+// Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей
+// VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+function makeEvents(X) {
+  X.root.onclick = async e => {
+    if (e.target.closest('[data-lico]')) {
+      const bk = X.book();
+      return Icons.pick(v => {
+        if (v) bk.icon = v;
+        else delete bk.icon;
+        X.persist();
+        X.draw();
+      });
+    }
+    if (e.target.closest('[data-lhome]')) {
+      X.st.home = true;
+      return X.draw();
+    }
+    {
+      const lo = e.target.closest('[data-lopen]');
+      if (lo) {
+        if (lo.dataset.lopen === 'lore') X.st.home = false;
+        else X.st.camps = !X.st.camps;
+        return X.draw();
+      }
+    }
+    const lg = e.target.closest('[data-lgo]');
+    if (lg) {
+      e.preventDefault();
+      X.st.book = lg.dataset.lgo;
+      X.st.home = X.st.home === true && (X.book() || {}).kind === 'setting' ? 'set' : false;
+      X.st.camps = false;
+      X.st.cat = '';
+      return X.go(null);
+    }
+    const a = e.target.closest('[data-lk]');
+    if (a) {
+      e.preventDefault();
+      const b = X.book(),
+        f = X.findAny(b, a.dataset.lk);
+      if (!f) {
+        const p = X.newPage(b, a.dataset.lk.trim());
+        return X.go(p, true);
+      }
+      if (f.b !== b) {
+        X.st.book = f.b.id;
+        X.st.home = false;
+        X.st.cat = '';
+      }
+      return X.go(f.p);
+    }
+    const t = e.target.closest('button');
+    if (!t) return;
+    const b = X.book(),
+      p = X.page();
+    if (t.dataset.lnew) {
+      const cur = X.book(),
+        set = cur && (cur.kind === 'setting' ? cur : X.parentOf(cur));
+      const box = Rules.modal(
+        HTM`<h2>Создать</h2><div class="sgrid tiles"><button type="button" class="sys" data-mk="setting">${icon('map')}<b>Новый сеттинг</b>\
+          <small>Мир: места, народы, боги, история. Внутри можно вести кампании.</small></button>${
+            set
+              ? HTM`<button type="button" class="sys" data-mk="campaign" data-mkp="${set.id}">${icon('journal')}<b>Кампания в «${esc(set.name)}»</b>\
+                <small>Сессии, персонажи, квесты. Ссылки на страницы сеттинга работают.</small></button>`
+              : ''
+          }\
+          <button \
+          type="button" class="sys" data-mk="campaign">${icon('journal')}<b>Кампания без сеттинга</b>\
+          <small>Отдельная книга кампании. Сеттинг можно выбрать позже.</small></button></div>`,
+        'wide'
+      );
+      box.onclick = ev => {
+        const m = ev.target.closest('[data-mk]');
+        if (!m) return;
+        $('#mdl').remove();
+        const nb = X.newBook(m.dataset.mk, m.dataset.mkp);
+        X.st.book = nb.id;
+        X.st.home = false;
+        X.st.cat = '';
+        X.st.page = null;
+        X.draw();
+      };
+      return;
+    }
+    if (t.dataset.lnb) {
+      const nb = X.newBook(t.dataset.lnb, t.dataset.lpar);
+      X.st.book = nb.id;
+      X.st.home = false;
+      X.st.cat = '';
+      return X.go(null);
+    }
+    if (t.dataset.lbook) return X.go(null);
+    if (t.dataset.lcat !== undefined) {
+      X.st.cat = t.dataset.lcat;
+      return X.draw();
+    }
+    {
+      const fo = e.target.closest('[data-lfold]');
+      if (fo) {
+        const id = fo.dataset.lfold;
+        X.st.fold.has(id) ? X.st.fold.delete(id) : X.st.fold.add(id);
+        return X.draw();
+      }
+    }
+    if (t.dataset.lp) return X.go(b.pages.find(x => x.id === t.dataset.lp));
+    if (t.dataset.lnp) return X.go(X.newPage(b), true);
+    if (t.dataset.lnpin) {
+      const par = b.pages.find(x => x.id === t.dataset.lnpin);
+      const n = X.newPage(b, 'Новая страница', par.cat);
+      n.parent = par.id;
+      X.persist();
+      return X.go(n, true);
+    }
+    if (t.dataset.ledit) {
+      X.st.edit = t.dataset.ledit === '1';
+      return X.draw();
+    }
+    if (t.dataset.ldup) {
+      const n = { ...clone(p), id: uid(), title: p.title + ' (копия)', updated: new Date().toISOString() };
+      b.pages.push(n);
+      X.persist();
+      return X.go(n, true);
+    }
+    if (t.dataset.ldel) {
+      if (!confirm(`Удалить страницу «${p.title}»?`)) return;
+      b.pages = b.pages.filter(x => x !== p);
+      X.persist();
+      return X.go(null);
+    }
+    if (t.dataset.limg) {
+      const img = await api.imgPick();
+      if (img) {
+        p.img = img;
+        X.persist();
+        X.draw();
+      }
+      return;
+    }
+    if (t.dataset.limgx) {
+      p.img = '';
+      X.persist();
+      return X.draw();
+    }
+    if (t.dataset.lshow) {
+      Table.handout({ title: p.title, img: p.img, html: p.gm ? '' : X.linkify(b, p.html).replace(/<a [^>]*>([^<]*)<\/a>/g, '$1') });
+      return toast(p.gm ? 'Показана только картинка: страница помечена «только ведущему»' : 'Отправлено в окно игроков');
+    }
+    if (t.dataset.lfmt) {
+      const ed = $('.lr-ed', X.root);
+      ed.focus();
+      const k = t.dataset.lfmt;
+      if (k === 'bold' || k === 'italic') document.execCommand(k);
+      if (k === 'h3') document.execCommand('formatBlock', false, 'h3');
+      if (k === 'ul') document.execCommand('insertUnorderedList');
+      if (k === 'quote') document.execCommand('formatBlock', false, 'blockquote');
+      if (k === 'clear') {
+        document.execCommand('removeFormat');
+        document.execCommand('formatBlock', false, 'p');
+      }
+      if (k === 'link') {
+        const sl = window.getSelection(),
+          rng = sl.rangeCount ? sl.getRangeAt(0).cloneRange() : null,
+          sel = String(sl || '').trim();
+        const n = sel || (await askText('Название страницы для ссылки'));
+        if (n) {
+          ed.focus();
+          if (rng) {
+            sl.removeAllRanges();
+            sl.addRange(rng);
+          }
+          document.execCommand('insertText', false, `[[${n}]]`);
+        }
+      }
+      if (k === 'image') {
+        const img = await api.imgPick();
+        if (img) {
+          ed.focus();
+          document.execCommand('insertHTML', false, `<img src="${img}" alt="">`);
+        }
+      }
+      p.html = ed.innerHTML;
+      p.updated = new Date().toISOString();
+      X.persist();
+      return;
+    }
+    if (t.dataset.lhist) {
+      const hi = (X.st.hi ?? 0) + Number(t.dataset.lhist),
+        pg =
+          b.pages.find(x => x.id === (X.st.hist || [])[hi]) || X.db.books.flatMap(x => x.pages).find(x => x.id === (X.st.hist || [])[hi]);
+      if (!pg) return;
+      X.st.hi = hi;
+      return X.go(pg, false, true);
+    }
+    if (t.dataset.lmark && p) {
+      b.marks = b.marks || [];
+      b.marks = b.marks.includes(p.id) ? b.marks.filter(x => x !== p.id) : [...b.marks, p.id];
+      X.persist();
+      return X.draw();
+    }
+    if (t.dataset.lbm) {
+      const pg = b.pages.find(x => x.id === t.dataset.lbm);
+      return pg && X.go(pg);
+    }
+    if (t.dataset.lnpc) {
+      e.preventDefault && e.preventDefault();
+      return G$.go('chron', { chronBook: b.id, chronSec: 'cast', chronCur: 'n:' + t.dataset.lnpc });
+    }
+    if (t.dataset.lchron) return G$.go('chron', { chronBook: t.dataset.lchron });
+    if (t.dataset.lch) {
+      G$.state.char = null;
+      return G$.go('char', { charId: t.dataset.lch, tab: 'sheet' });
+    }
+    if (t.dataset.lexp === 'json') {
+      await api.saveText(`${b.name}.vttlore.json`, JSON.stringify({ format: 'vtt-lore', ...b }, null, 1));
+      return;
+    }
+    if (t.dataset.lexp === 'md') {
+      const md =
+        `# ${b.name}\n\n${b.desc || ''}\n\n` +
+        b.cats
+          .map(c => {
+            const ps = b.pages.filter(x => x.cat === c);
+            return ps.length
+              ? `## ${c}\n\n` + ps.map(x => `### ${x.title}${x.gm ? ' (ведущему)' : ''}\n\n${X.htmlToMd(x.html)}\n`).join('\n')
+              : '';
+          })
+          .join('\n');
+      await api.saveText(`${b.name}.md`, md);
+      return;
+    }
+    if (t.dataset.limp) {
+      const f = await api.openText(['json']);
+      if (!f) return;
+      try {
+        const j = JSON.parse(f.text);
+        if (!Array.isArray(j.pages)) throw new Error('нет страниц');
+        const nb = {
+          id: uid(),
+          name: j.name || 'Книга',
+          kind: j.kind === 'setting' ? 'setting' : 'campaign',
+          desc: j.desc || '',
+          cats: j.cats || X.CATS.campaign,
+          pages: j.pages.map(x => ({ ...x, id: x.id || uid() })),
+        };
+        X.scrub(nb);
+        X.db.books.push(nb);
+        X.persist();
+        X.st.book = nb.id;
+        X.st.home = false;
+        toast('Книга добавлена: ' + nb.name);
+        return X.go(null);
+      } catch (err) {
+        return toast('Не получилось: ' + err.message, 'bad');
+      }
+    }
+    if (t.dataset.lstd) {
+      const STD = [
+        ['tes', 'The Elder Scrolls'],
+        ['wow', 'World of Warcraft'],
+        ['touhou', 'Touhou Project'],
+        ['dnd', 'D&D: Забытые Королевства'],
+        ['pf', 'Pathfinder: Голарион'],
+        // кампания: встает внутрь сеттинга World of Warcraft, если он есть
+        ['avpp', 'Азерот: в преддверии Пылающего похода — путеводитель АвПП 1.22a (кампания)', 'wow'],
+      ];
+      const box = Rules.modal(
+        HTM`<h2>Готовые справки</h2><p class="muted">Краткий лор вселенных своими словами. Добавятся как отдельные книги-сеттинги, их можно дополнять.</p>${STD.map(
+          ([k, n]) =>
+            HTM`<label class="chk"><input type="checkbox" value="${k}"${X.db.books.some(x => x.std === k) ? ' disabled' : ' checked'}>\
+              <span>${n}${X.db.books.some(x => x.std === k) ? ' — уже есть' : ''}</span></label>`
+        ).join('')}\
+          <div \
+          class="row gap">\
+          <button type="button" class="btn" data-lstdok="1">Добавить</button></div>`
+      );
+      box.onclick = async ev => {
+        if (!ev.target.closest('[data-lstdok]')) return;
+        const ks = $$('input:checked', box).map(x => x.value);
+        let n = 0;
+        for (const k of ks) {
+          try {
+            const j = await api.assetJson('lore/' + k + '.json');
+            const par = (STD.find(x => x[0] === k) || [])[2],
+              host = par && X.db.books.find(x => x.std === par);
+            X.db.books.push({
+              id: uid(),
+              std: k,
+              name: j.name,
+              kind: j.kind || 'setting',
+              desc: j.desc,
+              cats: j.cats,
+              pages: j.pages,
+              ...(host ? { parent: host.id } : {}),
+            });
+            n++;
+          } catch (err) {
+            /* сбой не мешает работе: остается значение по умолчанию */
+          }
+        }
+        X.persist();
+        $('#mdl').remove();
+        toast('Добавлено книг: ' + n);
+        if (!X.st.book && X.db.books[0]) X.st.book = X.db.books[0].id;
+        return X.go(null);
+      };
+      return;
+    }
+    if (t.dataset.lbdel) {
+      if (!confirm(`Удалить книгу «${b.name}» со всеми страницами? Сначала можно сохранить ее файлом.`)) return;
+      X.db.books = X.db.books.filter(x => x !== b);
+      X.db.books.forEach(x => {
+        if (x.parent === b.id) delete x.parent;
+      });
+      X.persist();
+      X.st.book = null;
+      X.st.home = true;
+      return X.open(X.root);
+    }
+  };
+  X.root.ondragstart = e => {
+    const bd = e.target.closest('[data-bdrag]'),
+      pd = e.target.closest('[data-pdrag]');
+    if (bd) e.dataTransfer.setData('text/plain', 'b:' + bd.dataset.bdrag);
+    else if (pd) e.dataTransfer.setData('text/plain', 'p:' + pd.dataset.pdrag);
+  };
+  X.root.ondragover = e => {
+    if (e.target.closest('[data-bdrop],[data-cdrop],[data-pdrag]')) {
+      e.preventDefault();
+      e.target.closest('[data-bdrop],[data-cdrop],[data-pdrag]').classList.add('dropto');
+    }
+  };
+  X.root.ondragleave = e => {
+    const z = e.target.closest('.dropto');
+    if (z) z.classList.remove('dropto');
+  };
+  X.root.ondrop = e => {
+    const v = e.dataTransfer.getData('text/plain') || '';
+    $$('.dropto', X.root).forEach(x => x.classList.remove('dropto'));
+    const b = X.book();
+    const bz = e.target.closest('[data-bdrop]'),
+      cz = e.target.closest('[data-cdrop]'),
+      pz = e.target.closest('[data-pdrag]');
+    if (v.startsWith('b:') && bz) {
+      e.preventDefault();
+      const k = X.db.books.find(x => x.id === v.slice(2));
+      if (!k) return;
+      if (bz.dataset.bdrop) {
+        k.parent = bz.dataset.bdrop;
+        toast(`«${k.name}» теперь в сеттинге`);
+      } else {
+        delete k.parent;
+        toast(`«${k.name}» без сеттинга`);
+      }
+      X.persist();
+      return X.draw();
+    }
+    if (v.startsWith('p:') && b) {
+      e.preventDefault();
+      const pg = b.pages.find(x => x.id === v.slice(2));
+      if (!pg) return;
+      if (cz) {
+        pg.cat = cz.dataset.cdrop;
+        X.persist();
+        toast(`«${pg.title}» → ${pg.cat}`);
+        return X.draw();
+      }
+      if (pz && pz.dataset.pdrag !== pg.id) {
+        const tg = b.pages.find(x => x.id === pz.dataset.pdrag);
+        if (X.st.sort !== 'manual') {
+          X.st.sort = 'manual';
+        }
+        const L = [...b.pages]
+          .filter(x => (x.parent || '') === (tg.parent || ''))
+          .sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9) || x.title.localeCompare(y.title, 'ru'))
+          .filter(x => x !== pg);
+        if ((pg.parent || '') !== (tg.parent || '')) {
+          if (tg.parent) pg.parent = tg.parent;
+          else delete pg.parent;
+        }
+        L.splice(L.indexOf(tg), 0, pg);
+        L.forEach((x, k) => (x.order = k));
+        X.persist();
+        return X.draw();
+      }
+    }
+  };
+  X.root.oninput = X.root.onchange = e => {
+    const t = e.target,
+      b = X.book(),
+      p = X.page();
+    if (t.classList.contains('lr-q')) {
+      X.st.q = t.value;
+      const pos = t.selectionStart;
+      X.draw();
+      const n = $('.lr-q', X.root);
+      n.focus();
+      n.setSelectionRange(pos, pos);
+      return;
+    }
+    if (t.classList.contains('lr-sort') && e.type === 'change') {
+      X.st.sort = t.value;
+      if (X.st.sort === 'manual') {
+        const b2 = X.book();
+        [...b2.pages]
+          .sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9) || x.title.localeCompare(y.title, 'ru'))
+          .forEach((x, k) => (x.order = k));
+        X.persist();
+      }
+      return X.draw();
+    }
+    if (t.classList.contains('lr-book') && e.type === 'change') {
+      X.st.book = t.value;
+      X.st.home = false;
+      X.st.cat = '';
+      X.st.page = null;
+      return X.draw();
+    }
+    if (t.dataset.lf === 'parent' && p) {
+      if (e.type !== 'change') return;
+      if (t.value) p.parent = t.value;
+      else delete p.parent;
+      X.persist();
+      return X.draw();
+    }
+    if (t.dataset.lpf !== undefined && p) {
+      p.pf = p.pf || {};
+      const a = (p.pf[p.ptype || ''] = p.pf[p.ptype || ''] || []);
+      a[Number(t.dataset.lpf)] = t.value;
+      p.updated = new Date().toISOString();
+      return X.persist();
+    }
+    if (t.dataset.lf === 'ptype' && p) {
+      if (e.type !== 'change') return;
+      p.ptype = t.value;
+      X.persist();
+      return X.draw();
+    }
+    if (t.dataset.lf && p) {
+      const k = t.dataset.lf;
+      p[k] =
+        k === 'tags'
+          ? t.value
+              .split(',')
+              .map(x => x.trim())
+              .filter(Boolean)
+          : t.type === 'checkbox'
+            ? t.checked
+            : t.value;
+      p.updated = new Date().toISOString();
+      X.persist();
+      if (k === 'cat' && e.type === 'change') X.draw();
+      return;
+    }
+    if (t.dataset.lattach && t.value && e.type === 'change') {
+      const k = X.db.books.find(x => x.id === t.value);
+      if (k) {
+        k.parent = t.dataset.lattach;
+        X.persist();
+        toast(`Кампания «${k.name}» теперь в сеттинге`);
+      }
+      return X.draw();
+    }
+    if (t.dataset.lb === 'parent' && b) {
+      if (e.type !== 'change') return;
+      if (t.value) b.parent = t.value;
+      else delete b.parent;
+      X.persist();
+      return X.draw();
+    }
+    if (t.dataset.lb === 'name' && b && e.type === 'change' && b.kind === 'campaign')
+      setTimeout(() => X.relink().then(() => toast('Название кампании обновлено у персонажей')), 400);
+    if (t.dataset.lb && b) {
+      const k = t.dataset.lb;
+      b[k] =
+        k === 'cats'
+          ? t.value
+              .split(',')
+              .map(x => x.trim())
+              .filter(Boolean)
+          : t.value;
+      if (k === 'cats' && !b.cats.length) b.cats = ['Заметки'];
+      X.persist();
+      if (e.type === 'change' && k !== 'desc') setTimeout(X.draw);
+    }
+  };
+  return {};
+}
+export { makeEvents };

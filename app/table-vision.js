@@ -1,0 +1,222 @@
+import { TS } from './table-state.js';
+import { imgX } from './util.js';
+// Стол: геометрия фигур, стены как отрезки, линия видимости, зрение и свет токенов, туман войны.
+// Вынесено из table.js. T — доступ к состоянию и функциям стола.
+function makeVision(T) {
+  // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  const draw = (...a) => T.draw(...a);
+  // постоянные объекты стола
+  const { chars } = TS;
+  // ---------- геометрия: видимость лучами ----------
+  // контур фигуры рисунка: для отрисовки, выбора и перекрытия обзора
+  function shapePts(d) {
+    if (d.type === 'rect') {
+      const [[x1, y1], [x2, y2]] = d.pts;
+      return {
+        pts: [
+          [x1, y1],
+          [x2, y1],
+          [x2, y2],
+          [x1, y2],
+        ],
+        closed: true,
+      };
+    }
+    if (d.type === 'ellipse') {
+      const [[x1, y1], [x2, y2]] = d.pts,
+        cx = (x1 + x2) / 2,
+        cy = (y1 + y2) / 2,
+        rx = Math.abs(x2 - x1) / 2,
+        ry = Math.abs(y2 - y1) / 2;
+      return {
+        pts: Array.from({ length: 32 }, (_, i) => [cx + rx * Math.cos((i * Math.PI) / 16), cy + ry * Math.sin((i * Math.PI) / 16)]),
+        closed: true,
+      };
+    }
+    if (d.type === 'text') return { pts: [], closed: false };
+    return { pts: d.pts, closed: !!d.closed };
+  }
+  function outlineSegs(d) {
+    const { pts, closed } = shapePts(d),
+      S = [];
+    for (let i = 1; i < pts.length; i++) S.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]]);
+    if (closed && pts.length > 2) S.push([pts[pts.length - 1][0], pts[pts.length - 1][1], pts[0][0], pts[0][1]]);
+    return S;
+  }
+  function simplify(P, tol) {
+    // Рамер — Дуглас — Пекер
+    if (P.length < 3) return P;
+    let dmax = 0,
+      idx = 0;
+    const [ax, ay] = P[0],
+      [bx, by] = P[P.length - 1],
+      L = Math.hypot(bx - ax, by - ay) || 1;
+    for (let i = 1; i < P.length - 1; i++) {
+      const d = Math.abs((by - ay) * P[i][0] - (bx - ax) * P[i][1] + bx * ay - by * ax) / L;
+      if (d > dmax) {
+        dmax = d;
+        idx = i;
+      }
+    }
+    return dmax > tol ? [...simplify(P.slice(0, idx + 1), tol).slice(0, -1), ...simplify(P.slice(idx), tol)] : [P[0], P[P.length - 1]];
+  }
+  function blockers() {
+    const S = TS.sc.walls.filter(w => !(w.door && w.open)).map(w => [w.x1, w.y1, w.x2, w.y2]);
+    (TS.sc.drawings || []).filter(d => d.blocks).forEach(d => S.push(...outlineSegs(d)));
+    return S;
+  }
+  function segments() {
+    const S = blockers();
+    S.push([0, 0, TS.sc.w, 0], [TS.sc.w, 0, TS.sc.w, TS.sc.h], [TS.sc.w, TS.sc.h, 0, TS.sc.h], [0, TS.sc.h, 0, 0]);
+    return S;
+  }
+  function cast(ox, oy, dx, dy, S) {
+    let best = Infinity;
+    for (const [x1, y1, x2, y2] of S) {
+      const sx = x2 - x1,
+        sy = y2 - y1,
+        den = dx * sy - dy * sx;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((x1 - ox) * sy - (y1 - oy) * sx) / den,
+        u = ((x1 - ox) * dy - (y1 - oy) * dx) / den;
+      if (t > 0 && u >= 0 && u <= 1 && t < best) best = t;
+    }
+    return best === Infinity ? null : [ox + dx * best, oy + dy * best];
+  }
+  function los(ox, oy) {
+    const S = segments(),
+      angs = [];
+    for (const [x1, y1, x2, y2] of S)
+      for (const [px, py] of [
+        [x1, y1],
+        [x2, y2],
+      ]) {
+        const a = Math.atan2(py - oy, px - ox);
+        angs.push(a - 1e-4, a, a + 1e-4);
+      }
+    return angs
+      .map(a => [a, cast(ox, oy, Math.cos(a), Math.sin(a), S)])
+      .filter(x => x[1])
+      .sort((p, q) => p[0] - q[0])
+      .map(x => x[1]);
+  }
+  const cell = () => TS.sc.grid.size;
+  const tc = t => [t.x + (t.size * cell()) / 2, t.y + (t.size * cell()) / 2];
+  function polyPath(c, P, k) {
+    c.beginPath();
+    P.forEach(([x, y], i) => (i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k)));
+    c.closePath();
+  }
+  function tokVision(t) {
+    const ch = t.charId && chars[t.charId];
+    const v = (ch && ch.token && ch.token.vision) || t.vision || {};
+    return { bright: Number(v.bright) || 0, dim: Number(v.dim) || 0, dark: Number(v.dark) || 0 };
+  }
+  function tokLight(t) {
+    const ch = t.charId && chars[t.charId];
+    const l = (ch && ch.token && ch.token.light) || t.light || {};
+    return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0 };
+  }
+  const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
+  // карта видимости в координатах канвы тумана
+  function computeVis() {
+    const W = Math.ceil(TS.sc.w * TS.FK),
+      H = Math.ceil(TS.sc.h * TS.FK);
+    if (!TS.visC || TS.visC.width !== W || TS.visC.height !== H) {
+      TS.visC = mk(W, H);
+      TS.fogC = mk(W, H);
+    }
+    if (!TS.expC || TS.expC.width !== W || TS.expC.height !== H) {
+      TS.expC = mk(W, H);
+      if (TS.sc.explored) {
+        const i = imgX();
+        i.onload = () => {
+          TS.expC.getContext('2d').drawImage(i, 0, 0, W, H);
+          draw();
+        };
+        i.src = TS.sc.explored;
+      }
+    }
+    const v = TS.visC.getContext('2d');
+    v.clearRect(0, 0, W, H);
+    const lit = mk(W, H),
+      lc = lit.getContext('2d');
+    // освещенные области: свет сцены и свет от токенов, каждый со своей линией видимости
+    const lights = [
+      ...TS.sc.lights.map(l => ({ x: l.x, y: l.y, r: (Number(l.dim) || Number(l.bright) || 0) * cell() })),
+      ...TS.sc.tokens
+        .map(t => {
+          const L = tokLight(t),
+            [x, y] = tc(t);
+          return { x, y, r: Math.max(L.dim, L.bright) * cell() };
+        })
+        .filter(l => l.r > 0),
+    ];
+    for (const l of lights) {
+      lc.save();
+      polyPath(lc, los(l.x, l.y), TS.FK);
+      lc.clip();
+      lc.fillStyle = '#fff';
+      lc.beginPath();
+      lc.arc(l.x * TS.FK, l.y * TS.FK, l.r * TS.FK, 0, 7);
+      lc.fill();
+      lc.restore();
+    }
+    const dark = Number(TS.sc.darkness) || 0;
+    for (const t of seers()) {
+      const [x, y] = tc(t),
+        P = los(x, y),
+        V = tokVision(t),
+        tmp = mk(W, H),
+        tt = tmp.getContext('2d');
+      if (dark < 0.5) {
+        tt.fillStyle = '#fff';
+        tt.fillRect(0, 0, W, H);
+      } else {
+        tt.drawImage(lit, 0, 0);
+        const r = Math.max(V.dark, V.dim, V.bright, t.size / 2 + 0.5) * cell();
+        tt.fillStyle = '#fff';
+        tt.beginPath();
+        tt.arc(x * TS.FK, y * TS.FK, r * TS.FK, 0, 7);
+        tt.fill();
+      }
+      tt.globalCompositeOperation = 'destination-in';
+      polyPath(tt, P, TS.FK);
+      tt.fill();
+      v.drawImage(tmp, 0, 0);
+    }
+    TS.expC.getContext('2d').drawImage(TS.visC, 0, 0);
+    // туман: неразведанное черное, разведанное темное, видимое прозрачное
+    const f = TS.fogC.getContext('2d');
+    f.globalCompositeOperation = 'source-over';
+    f.clearRect(0, 0, W, H);
+    f.fillStyle = '#05080a';
+    f.fillRect(0, 0, W, H);
+    f.globalCompositeOperation = 'destination-out';
+    f.globalAlpha = 0.45;
+    f.drawImage(TS.expC, 0, 0);
+    f.globalAlpha = 1;
+    f.drawImage(TS.visC, 0, 0);
+    f.globalCompositeOperation = 'source-over';
+    // темнота сцены поверх разведанного, свет ее снимает
+    if (dark > 0) {
+      const d = mk(W, H),
+        dc = d.getContext('2d');
+      dc.fillStyle = `rgba(2,6,14,${dark * 0.75})`;
+      dc.fillRect(0, 0, W, H);
+      dc.globalCompositeOperation = 'destination-out';
+      dc.drawImage(lit, 0, 0);
+      f.drawImage(d, 0, 0);
+    }
+    TS.dirtyVis = false;
+  }
+  const mk = (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, w);
+    c.height = Math.max(1, h);
+    return c;
+  };
+
+  return { shapePts, outlineSegs, simplify, blockers, cast, cell, tc, tokVision, tokLight, computeVis };
+}
+export { makeVision };

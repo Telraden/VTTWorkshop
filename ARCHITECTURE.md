@@ -1,0 +1,200 @@
+# VTT Workshop — устройство
+
+© 2026 Sardor Isakhodjaev
+
+## Общая схема
+
+- Приложение Electron без сборки: `main.js` (главный процесс), `preload.js` (мост `window.api`), `app/` (интерфейс на обычном JavaScript).
+- Единый вид кода (форматтер и отступы разметки `HTM`) проверяет `npm run lint`, приводит `npm run format`.
+- Модули интерфейса — ES-модули (`<script type="module">` в `app/index.html`). Имя из модуля, подключенного раньше, берется обычным `import`. Обратная ссылка на более поздний модуль (нужна только во время работы) и запись в чужую переменную идут через общий реестр `G$` (`app/reg.js`), куда каждый модуль кладет свои имена геттерами. Так в графе импортов нет циклов. `npm run deps` проверяет направление импортов, имена в реестре и таблицу ниже.
+- В окне приложения имен модулей нет (только `window.VTT` — реестр, для отладки). Для сценариев проверки имена видны как глобальные: в браузере без приложения и при запуске с `--dbg`.
+- В браузере (для проверок) вместо моста работает заглушка в `app/api.js`: те же методы, данные в `localStorage` с префиксом `forge:`.
+
+## Главный процесс (`main.js`)
+
+- Данные лежат в папке пользователя (`userData`): `characters/*.json`, `templates/*.json`, `store-<ключ>.json`, `fragments.json`, `images/`, `icons/`, `backups/`, `systems/` (свои системы).
+- Запись файлов — через временный файл и переименование (`wfile`): сбой не портит старый файл.
+- Картинки: при сохранении `data:image…` выносится в `images/<хеш>.<тип>`, в данных остается ссылка `vttimg://i/<имя>`. При выгрузке и в резервной копии картинки возвращаются внутрь файла. Туман войны (`explored`) остается в данных. Неиспользуемые файлы удаляются при запуске через сутки.
+- Окно не уходит со страницы приложения, внешние ссылки открываются в браузере и только `http`, `https`, `mailto`.
+
+## Системы и движки
+
+- Система — папка `app/systems/<id>/` с `system.json` (шаблоны листа, кубы) и библиотекой `lib/*.json`.
+- Сеттинг поверх системы: `system.json` с полем `base` — все недостающее берется у основы (так сделан «Warcraft: АвПП» поверх GURPS 4e), `libFrom` — чья библиотека, `extraLib` — свой файл с расами, классами, предметами.
+- Движок — объект правил (`FOM2`, `GURPS4`, `DND`, `PF2`). Реестр — `app/systems.js` (`Sys`).
+- Обязательные методы движка: `blank`, `calc`, `validate`, `values`, `wizard`.
+- Необязательные (приложение проверяет наличие, веток по системам в общих модулях нет):
+  - `lib(S)` — загрузка библиотеки;
+  - `bars(S, data)` — полоски токена;
+  - `book(S)`, `take(S, c, e)` — компендиум и «взять персонажу»;
+  - `money` или `moneyFor(S)` — цена, кошелек, оплата;
+  - `checks(S, data)` — проверки для группового броска;
+  - `strikeList(S, data, char)`, `defOf`, `hurt` — атака по цели на столе (у FoM2 еще признак `fate`);
+  - у GURPS дополнительно: `injury(o)` — единый расчет травмы, `drAt`, `targetProps`, `majorWound`;
+  - боезапас — общий модуль `Ammo` в `util.js` (магазины лежат в предметах: `mag`, у оружия `loaded`); у магазина тип боеприпасов `mag.kind`, время перезарядки берется из характеристики «Выстрелы» оружия, у токена на время перезарядки — `reload`);
+  - `addItem(S, c, it)` — предмет со стола;
+  - `quick(S, c, head)`, `quickClick(S, c, b)` — быстрый лист;
+  - `levelUp` — повышение уровня.
+
+## Модули интерфейса
+
+| Файл | Что делает |
+| --- | --- |
+| `app.js` | Экраны, переходы (`go`, `render`), главная, кампании, сохранение персонажа |
+| `util.js` | Общие функции, кубы (`rollAny`), корзина модификаторов, броски в тексте, инвентарь `Inv`, чистка разметки `cleanHTML`, обработка необработанных ошибок |
+| `tpl.js` | Шаблоны листа и редактор шаблонов |
+| `sheet*.js` | Листы систем (виджеты для `Tpl`) |
+| `engine-*.js` | Правила систем |
+| `wizard-fom2.js`, `wizard-gurps.js`, `wizard-dnd.js`, `wizard-pf2.js` | Мастера создания: экран шагов, библиотеки, пределы; правила берут у своего движка. Вынесены инструментом `tools/split-wizard.py` |
+| `ui-common.js` | Общие обработчики интерфейса: значки действий, ярлыки шапки, подсказки, вкладки и блоки листа, ввод числа в счетчик |
+| `home.js`, `export-tab.js` | Главная (персонажи, кампании, инструменты) и вкладка «Экспорт» персонажа |
+| `settings.js` | Экран настроек: темы и цвета интерфейса, шрифты, вид и вкладки, значки, броски, горячие клавиши |
+| `sheet-export.js` | Экспорт листа: альбомный PDF с колонками, HTML-файл с вкладками, печать листа и бланка |
+| `conds.js` | Состояния для всех систем |
+| `rules.js`, `shop.js` | Пакеты контента, компендиум, покупка |
+| `table-state.js` | Состояние стола (объект `TS`): сцена, выбранный токен, вид, инструмент, загруженные персонажи |
+| `combat.js` | Правила боя без состояния стола: маневры GURPS, бонус скорострельности, укрытие d20, кубы |
+| `table-draw.js`, `table-vision.js`, `table-ruler.js`, `table-input.js`, `table-events.js`, `table-zones.js`, `table-panels.js` | Части стола: отрисовка; геометрия и зрение; линейка и шаблоны областей; мышь и клавиатура на полотне; нажатия и поля панелей; зоны-триггеры, меню токена, групповой бросок; панели сцены, токена и боя |
+| `attack.js` | Атака по цели на столе: поправки на цель, боезапас у стола, расчет по системам, отмена, пересчет FoM2. Фабрика `makeAttack(T)`: стол передает доступ к сцене, персонажам и своим функциям |
+| `table.js` | Стол: сцены, токены, стены, свет, туман, бой, триггеры |
+| `lore.js`, `chron.js`, `campaign.js` | Лор, хроника кампании, календарь и журналы |
+| `tokens.js`, `mass.js`, `gurps.js`, `foundry.js` | Мастерская токенов, массовый бой, мастерская GURPS, экспорт в Foundry |
+
+## Данные
+
+- Персонаж: `{ id, system, name, data, tpl, texts, journal, token, campaign, campId, calendar … }`; правила системы — в `data`.
+- Кампания — книга лора вида `campaign`: `{ id, name, sys, pages, chron, marks }`. Персонаж связан с ней по `campId`, сцена стола — по `camp`.
+- Хранилища ключ-значение: `lore`, `table`, `tokens`, `mass`, `packs`, `cal:<id кампании>`, `basket`, `rollConfirm`.
+- `lore` и `table` хранятся частями (`Parts` в `util.js`): оглавление `store-lore.json` со списком id и по файлу на книгу (`store-lore-<id>.json`) или сцену (`store-table-<id>.json`). Пишутся только изменившиеся части. Старый единый файл читается как есть и переходит на новый вид при первом сохранении.
+- Стол держит полные данные только тех персонажей, чьи токены стоят на открытой сцене; для списка «Добавить» берется краткий перечень.
+
+## Безопасность
+
+- `contextIsolation` включен, `nodeIntegration` выключен; интерфейс видит только методы `window.api`.
+- Политика безопасности содержимого в `index.html`: скрипты только свои, встроенных обработчиков нет.
+- Разметка из чужих файлов (персонаж, книга лора) чистится `cleanHTML` при загрузке.
+
+## Проверки
+
+См. `tools/tests/README.md`.
+
+## Зависимости модулей
+
+<!-- deps:start -->
+| Модуль | Импортирует (подключены раньше) | Через реестр G$ (обратные ссылки) |
+| --- | --- | --- |
+| `api.js` | — | `util.js` |
+| `u-base.js` | — | — |
+| `u-themes.js` | — | `app.js` |
+| `u-dice.js` | `u-base.js` | `rules.js` |
+| `u-inv.js` | `u-base.js` | — |
+| `u-ammo.js` | `u-base.js` | — |
+| `util.js` | `u-base.js`, `u-themes.js`, `u-dice.js`, `u-inv.js`, `u-ammo.js` | — |
+| `icons.js` | `util.js` | `rules.js` |
+| `checks.js` | — | — |
+| `engine-fom2.js` | `util.js` | `rules.js` |
+| `wizard-fom2.js` | `util.js`, `engine-fom2.js` | — |
+| `tpl-editor.js` | `util.js` | — |
+| `tpl.js` | `util.js`, `tpl-editor.js` | `app.js` |
+| `campaign.js` | `util.js`, `tpl.js` | — |
+| `sheet.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js` | — |
+| `engine-gurps.js` | `util.js` | `conds.js` |
+| `gurps-gcs.js` | `util.js`, `engine-gurps.js` | — |
+| `gurps-rules.js` | `util.js`, `engine-gurps.js` | — |
+| `gurps-book.js` | `engine-gurps.js` | — |
+| `gurps-combat.js` | `engine-gurps.js` | `conds.js` |
+| `gurps-units.js` | `engine-gurps.js` | — |
+| `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
+| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js` |
+| `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `conds.js`, `rules.js` |
+| `conds.js` | `util.js` | `rules.js` |
+| `engine-dnd.js` | `util.js`, `conds.js` | `shop.js`, `rules.js` |
+| `wizard-dnd.js` | `util.js`, `engine-dnd.js` | `shop.js`, `rules.js` |
+| `sheet-dnd.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-dnd.js` | `rules.js` |
+| `engine-pf2.js` | `util.js`, `conds.js` | `shop.js`, `rules.js`, `app.js` |
+| `wizard-pf2.js` | `util.js`, `engine-pf2.js` | `shop.js`, `rules.js` |
+| `sheet-pf2.js` | `util.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-pf2.js` | `rules.js` |
+| `texts.js` | `util.js`, `checks.js` | — |
+| `gurps.js` | `util.js` | — |
+| `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `systems.js` |
+| `combat.js` | `util.js` | — |
+| `table-state.js` | — | — |
+| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
+| `table-vision.js` | `util.js`, `table-state.js` | — |
+| `table-ruler.js` | `util.js`, `table-state.js` | — |
+| `table-zones.js` | `util.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js` |
+| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `app.js` |
+| `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
+| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
+| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js` | `rules.js`, `lore.js` |
+| `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `engine-dnd.js`, `engine-pf2.js` | — |
+| `shop.js` | `util.js`, `systems.js` | `rules.js` |
+| `rules-compendium.js` | `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
+| `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `lore.js`, `app.js` |
+| `quick.js` | `util.js`, `engine-fom2.js`, `conds.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `app.js` |
+| `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
+| `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js` | `app.js` |
+| `lore-views.js` | `util.js` | `home.js` |
+| `lore.js` | `util.js`, `icons.js`, `lore-events.js`, `lore-views.js` | — |
+| `tokens.js` | `util.js`, `lore.js` | `app.js` |
+| `chron-graph.js` | `util.js` | `app.js` |
+| `chron-views.js` | `util.js` | — |
+| `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `app.js` |
+| `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-views.js`, `chron-events.js` | `app.js` |
+| `mass.js` | `util.js`, `rules.js` | — |
+| `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
+| `settings.js` | `util.js`, `icons.js` | `u-dice.js` |
+| `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
+| `side-panel.js` | `util.js` | — |
+| `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
+| `home.js` | `util.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js` | `u-themes.js`, `settings.js` |
+<!-- deps:end -->
+
+## Справочные данные GURPS (`app/systems/gurps4/lib`)
+
+- `names.json` — русские названия: `t` черты, `s` навыки и техники, `p` заклинания, `e` предметы, `x` уточнения в скобках, `pre` приставки («Likes …»). Ключ — английское название или его основа без скобок и `/TL`.
+- `desc.json` — краткие описания: черты по названию, навыки `s|`, техники `q|`, заклинания `p|`.
+- `icons.json` — значки: `t|`, `s|`, `p|`.
+- Имена в журнале боя на столе (названия атак и оружия) остаются английскими: они берутся из данных персонажа.
+- В данных персонажа и в обмене с GCS и Foundry остается английское название. Перевод подставляется только при показе: `GURPS4.ruName(S, вид, запись)` и `GURPS4.nameHtml(...)` (русское, под ним английское, класс `.nm2`). Записи компендиума несут `name` (русское) и `alt` (английское); поиск идет по обоим.
+
+## Качество, единицы, панель персонажа (0.031g)
+
+- `gurps-grade.js` — `GURPS4.Grade`: `bar(S)` рисует выбор качества и материала, `make(S, запись)` возвращает копию записи библиотеки с пересчитанными ценой, весом, уроном, точностью и полем `grade: { q, m }`; запись библиотеки не меняется. Таблицы сеттинга — `rules.grades` в данных сеттинга, обычной GURPS — в самом модуле (со ссылками на страницы). Поправка к умению за балансировку — поле предмета `wsk`, учитывается в `weapons()`.
+- `gurps-units.js` — `GURPS4.unitsOf(S, d)`, `wf` (вес), `lf` (расстояние), `rangeF` (дальность и досягаемость). Расчеты внутри остаются в фунтах и ярдах; единицы меняют только показ и ввод. Выбор хранится в `data.wunit`, `data.lunit`.
+- История переходов — в `app.js` (`NAV`, `navPush`, `navStep`, `navUp`); записывается в `go()` и при смене вкладки.
+- `side-panel.js` — панель справа от листа: режимы `char` (персонаж), `look` (оформление), `info` (описание записи по щелчку на элементе с `data-tip`).
+- Готовые схемы (`PRESET_THEMES`) и фоны (`BACKDROPS`) — в `u-themes.js`; фон персонажа — `c.bg` (`g:<id>` или картинка), затемнение — `c.bgDim`; применяется `setBg()` только на вкладке листа.
+- HTML-файл листа (`sheet-export.js`): встроенный скрипт без зависимостей — вкладки, счетчики `.ex-step` (хранение в `localStorage` браузера по id персонажа), броски по элементам `.roll`, карточка описаний.
+
+## Части больших модулей
+
+Большой модуль делится на части одним из трех способов; у каждого свой инструмент в `tools/`:
+
+- **Методы объекта движка** (`split-engine.py`, `split-attach.py`). Часть импортирует движок и дописывает ему методы. Так разобран GURPS: `engine-gurps.js` (расчеты, 0,9 тыс. строк) + `gurps-gcs.js` (обмен с GCS), `gurps-rules.js` (требования, шаблоны расы и класса, проверка персонажа), `gurps-book.js` (компендиум), `gurps-combat.js` (атаки, защиты, травма). `systems.js` импортирует все части, поэтому реестр систем отдает полный движок.
+- **Фабрика с доступом к переменным** (`split-inner.js`). Диапазон строк изнутри большой функции уходит в `make<Имя>(X)`; X — объект с геттерами (и сеттерами) на переменные исходного модуля. Обращения переписывает разбор областей видимости, а не поиск по тексту. Так разобраны хроника (`chron.js` + `chron-views.js`, `chron-events.js`, `chron-graph.js`), лор (`lore.js` + `lore-views.js`, `lore-events.js`), компендиум (`rules.js` + `rules-compendium.js`), редактор шаблона (`tpl.js` + `tpl-editor.js`).
+- **Фасад** (`split-util.py`). `util.js` только импортирует и отдает имена; сами функции лежат в `u-base.js` (основа), `u-dice.js` (кубы и корзина), `u-themes.js` (темы и шрифты), `u-inv.js` (инвентарь), `u-ammo.js` (боезапас). Остальные модули по-прежнему импортируют из `util.js`.
+
+## Устройство `app.js` и его частей
+
+- `app.js` — переходы между экранами (`go`, `render`), экран персонажа (`charView`), сохранение и отмена, шаблоны листа, конструктор бланков.
+- Экраны и общие части лежат отдельно: `home.js` (главная), `settings.js` (настройки), `export-tab.js` (вкладка «Экспорт»), `sheet-export.js` (PDF и HTML), `ui-common.js` (общие обработчики).
+- `ui-common.js` экспортирует `initUi({ UI, go, render, state, uiFlip, uiSave })`: приложение один раз передает ему свои имена. Внутри — высота верхней строки, значки у действий, ярлыки в шапке листа, всплывающие описания, меню вкладок листа, сворачивание блоков, ввод числа в счетчик.
+- Мастера создания всех четырех систем отделены от движков: `wizard-fom2.js`, `wizard-gurps.js`, `wizard-dnd.js`, `wizard-pf2.js`. Движок отвечает за правила и расчеты, мастер — за экран шагов.
+- Реестр имен: модуль объявляет свои имена одной записью `reg({ имя: () => имя, … }, { имя: v => (имя = v) })` из `reg.js` (раньше — одиннадцать строк на имя; запись сократила код на 1,5 тыс. строк). `npm run deps` понимает обе записи.
+
+## Вид интерфейса (`G$.UI`, `app.js`)
+
+- `UI = { dense, hideTabs, sheetTabs, fold, cid }` — плотность, отключенные вкладки персонажа, скрытые вкладки листа и свернутые блоки по id персонажа. Хранится в kv `ui-view`; файл персонажа не затрагивается.
+- `Tpl.render` рисует строку вкладок листа с меню «⋯» и ставит блокам класс `folded`; при `opt.all` (печать, экспорт) сворачивание отключено.
+- Обработчики общие, на `document` в `app.js`: `change` по `[data-ptabh]`, щелчок по заголовку блока.
+- Шапка листа — `Quick.head(S, c)` (`quick.js`): та же разметка и те же data-атрибуты, что у быстрого листа, нажатия разбирает `Quick.headClick`. Вставляется в `charView` перед листом.
+- Панель разделов справа (`.srail`) рисует `Tpl.render`; значок раздела — `tabIcon(название)`.
+- Всплывающее описание — общий обработчик `data-tip` в `app.js`.
+
+## Известные слабые места
+
+- Установка на Windows: установщик и приложение проверяются под Electron на Linux; запуск установщика на Windows проверяет пользователь.
+- Самые большие модули после разбора — `mass.js` (1,4 тыс. строк) и `attack.js` (1,3 тыс.): массовый бой и атака по цели. В `attack.js` основной объем — одна функция расчета атаки (около 590 строк) с общими локальными переменными; резать ее по строкам значило бы передавать между частями десятки значений. `sheet.js` (1,1 тыс.) — виджеты листа FoM2, каждый небольшой.

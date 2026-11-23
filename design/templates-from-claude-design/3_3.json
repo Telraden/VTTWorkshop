@@ -1,0 +1,137 @@
+{
+ "system": "gurps",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "gurps-blank",
+ "name": "Пустой бланк A4 для печати от руки",
+ "kind": "print",
+ "mode": "canvas",
+ "snap": 2,
+ "blank": true,
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Страница 1",
+   "items": [
+    {
+     "id": "o1",
+     "type": "gurps.hero",
+     "x": 10,
+     "y": 10,
+     "w": 190,
+     "h": 40,
+     "p": {
+      "fields": "Имя, Игрок, Возраст, Рост, Вес, Очки"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "gurps.attrs",
+     "x": 10,
+     "y": 53,
+     "w": 100,
+     "h": 24,
+     "p": {
+      "cost": true
+     }
+    },
+    {
+     "id": "o3",
+     "type": "gurps.points",
+     "x": 110,
+     "y": 53,
+     "w": 86,
+     "h": 44,
+     "p": {
+      "limit": 150
+     }
+    },
+    {
+     "id": "o4",
+     "type": "gurps.derived",
+     "x": 10,
+     "y": 100,
+     "w": 190,
+     "h": 40,
+     "p": {
+      "auto": true,
+      "damage": true
+     }
+    },
+    {
+     "id": "o5",
+     "type": "gurps.adv",
+     "x": 10,
+     "y": 143,
+     "w": 94,
+     "h": 60,
+     "p": {
+      "caption": "Преимущества",
+      "cost": true,
+      "rows": 9
+     }
+    },
+    {
+     "id": "o6",
+     "type": "gurps.dis",
+     "x": 104,
+     "y": 143,
+     "w": 94,
+     "h": 60,
+     "p": {
+      "caption": "Недостатки",
+      "cost": true,
+      "limit": -50,
+      "rows": 9
+     }
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "title": "Страница 2",
+   "items": [
+    {
+     "id": "o21",
+     "type": "gurps.skills",
+     "x": 10,
+     "y": 10,
+     "w": 124,
+     "h": 104,
+     "p": {
+      "cols": "все",
+      "rows": 16
+     }
+    },
+    {
+     "id": "o22",
+     "type": "gurps.defense",
+     "x": 134,
+     "y": 10,
+     "w": 62,
+     "h": 48,
+     "p": {
+      "zones": "голова, торс, руки, ноги",
+      "dr": true
+     }
+    },
+    {
+     "id": "o23",
+     "type": "gurps.enc",
+     "x": 10,
+     "y": 117,
+     "w": 190,
+     "h": 44,
+     "p": {
+      "table": true
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "root": true,
+ "env": {
+  "browser": true,
+  "es2022": true
+ },
+ "parserOptions": {
+  "ecmaVersion": 2022,
+  "sourceType": "module"
+ },
+ "globals": {
+  "api": "readonly"
+ },
+ "rules": {
+  "no-undef": "error",
+  "no-unused-vars": [
+   "warn",
+   {
+    "args": "none",
+    "vars": "local",
+    "varsIgnorePattern": "^_",
+    "ignoreRestSiblings": true
+   }
+  ],
+  "no-dupe-keys": "error",
+  "no-dupe-args": "error",
+  "no-unreachable": "warn",
+  "no-const-assign": "error",
+  "no-func-assign": "error",
+  "no-self-assign": "warn",
+  "no-cond-assign": [
+   "warn",
+   "except-parens"
+  ],
+  "use-isnan": "error",
+  "no-sparse-arrays": "warn",
+  "no-fallthrough": "warn",
+  "no-shadow-restricted-names": "error",
+  "no-unsafe-negation": "error",
+  "valid-typeof": "error",
+  "no-redeclare": [
+   "error",
+   {
+    "builtinGlobals": false
+   }
+  ],
+  "no-empty": [
+   "warn",
+   {
+    "allowEmptyCatch": false
+   }
+  ],
+  "no-constant-condition": "warn",
+  "no-useless-escape": "warn",
+  "eqeqeq": [
+   "warn",
+   "smart"
+  ]
+ },
+ "overrides": [
+  {
+   "files": [
+    "main.js",
+    "preload.js",
+    "tools/**/*.js"
+   ],
+   "env": {
+    "node": true,
+    "browser": false
+   },
+   "parserOptions": {
+    "sourceType": "script"
+   }
+  }
+ ]
+}

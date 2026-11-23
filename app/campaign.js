@@ -1,0 +1,636 @@
+import { reg } from './reg.js';
+import { HTM, $, esc, icon, toast, uid } from './util.js';
+import { Tpl } from './tpl.js';
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg({ Campaign: () => Campaign });
+// Календарь кампании и журналы персонажа (книга со страницами)
+// VTT Workshop © Sardor Isakhodjaev
+const Campaign = (() => {
+  let C,
+    save = () => {},
+    blank = false;
+  // Календарь берется из пакета системы (sys.calendar); если его нет — обычный.
+  const GREG = {
+    era: '',
+    months: [
+      ['января', 31],
+      ['февраля', 28],
+      ['марта', 31],
+      ['апреля', 30],
+      ['мая', 31],
+      ['июня', 30],
+      ['июля', 31],
+      ['августа', 31],
+      ['сентября', 30],
+      ['октября', 31],
+      ['ноября', 30],
+      ['декабря', 31],
+    ],
+    week: ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
+    start: { y: 2026, m: 0, d: 1, h: 8 },
+  };
+  const PARTS = [
+    [0, 'Ночь'],
+    [5, 'Рассвет'],
+    [7, 'Утро'],
+    [12, 'День'],
+    [17, 'Вечер'],
+    [21, 'Ночь'],
+  ];
+  let CAL = GREG;
+  function bind(sys, c, saveFn, isBlank) {
+    CAL = sys.calendar || GREG;
+    C = c;
+    save = saveFn || (() => {});
+    blank = !!isBlank;
+  }
+  const yearDays = () => CAL.months.reduce((a, m) => a + m[1], 0);
+  function cal() {
+    if (!C.calendar) C.calendar = { ...CAL.start, h: CAL.start.h ?? 8, log: [] };
+    C.calendar.log = C.calendar.log || [];
+    return C.calendar;
+  }
+  // порядковый номер дня от начала летоисчисления — для дня недели
+  function dayIndex(t) {
+    let n = (t.y - 1) * yearDays();
+    for (let i = 0; i < t.m; i++) n += CAL.months[i][1];
+    return n + t.d - 1;
+  }
+  function addHours(t, hrs) {
+    let h = t.h + hrs,
+      days = Math.floor(h / 24);
+    h = ((h % 24) + 24) % 24;
+    let { y, m, d } = t;
+    d += days;
+    while (d > CAL.months[m][1]) {
+      d -= CAL.months[m][1];
+      m++;
+      if (m >= CAL.months.length) {
+        m = 0;
+        y++;
+      }
+    }
+    while (d < 1) {
+      m--;
+      if (m < 0) {
+        m = CAL.months.length - 1;
+        y--;
+      }
+      d += CAL.months[m][1];
+    }
+    return { ...t, y, m, d, h };
+  }
+  const part = h => {
+    let p = PARTS[0][1];
+    for (const [from, n] of PARTS) if (h >= from) p = n;
+    return p;
+  };
+  const wd = t =>
+    CAL.week[(((dayIndex(t) + (CAL.weekShift || 0) + (t.wshift || 0)) % CAL.week.length) + CAL.week.length) % CAL.week.length];
+  function fmt(t, withTime = true) {
+    return `${wd(t)}, ${t.d} ${CAL.months[t.m][0]}${CAL.era ? ' ' + CAL.era : ''} ${t.y}${
+      withTime ? ` · ${String(t.h).padStart(2, '0')}:00, ${part(t.h).toLowerCase()}` : ''
+    }`;
+  }
+  const stamp = () => fmt(cal(), true);
+
+  // общий календарь кампании: время одно на всех персонажей с этой кампанией
+  function touched() {
+    const t = cal();
+    t.stamp = Date.now();
+    if (C.calShared && C.campaign) api.kvSet('cal:' + (C.campId || C.campaign), t);
+  }
+  let setOpen = false;
+  function skip(hrs, why) {
+    const t = cal(),
+      from = fmt(t),
+      d0 = dayIndex(t);
+    Object.assign(t, addHours(t, hrs));
+    {
+      const d1 = dayIndex(t),
+        hit = (t.events || []).filter(ev => {
+          let n = evDay({ ...t, y: t.y }, ev);
+          if (!ev.y && n < d0) n += yearDays();
+          return n > d0 && n <= d1;
+        });
+      if (hit.length) toast('Наступило: ' + hit.map(ev => ev.text).join('; '));
+    }
+    t.log.unshift({ at: new Date().toISOString(), from, to: fmt(t), why: why || '' });
+    t.log.length = Math.min(t.log.length, 40);
+    touched();
+    save(true);
+  }
+  function untilMorning() {
+    const t = cal();
+    const h = t.h < 7 ? 7 - t.h : 24 - t.h + 7;
+    skip(h, 'До утра');
+  }
+
+  // ---------- виджет «Календарь» ----------
+  // луны (свой цикл в днях) и события на датах (по мотивам Simple Calendar)
+  const PH = [
+    'Новолуние',
+    'Растущий серп',
+    'Первая четверть',
+    'Растущая луна',
+    'Полнолуние',
+    'Убывающая луна',
+    'Последняя четверть',
+    'Убывающий серп',
+  ];
+  // время года: последнее, чей начальный месяц уже наступил (до первого в году действует последнее в списке); день — от восхода до заката
+  const seasonNow = t => {
+    const L = [...(t.seasons || [])].sort((a, b) => a.from - b.from);
+    if (!L.length) return null;
+    return [...L].reverse().find(s => s.from <= t.m) || L[L.length - 1];
+  };
+  const seasonLine = t => {
+    const s = seasonNow(t);
+    if (!s) return '';
+    const h = Number(t.h) || 0,
+      day = h >= s.rise && h < s.set;
+    return `<p class="small"><b>${esc(s.name)}</b>: восход ${s.rise}:00, закат ${s.set}:00 · сейчас ${day ? 'день' : 'ночь'}</p>`;
+  };
+  const phase = (t, m) => {
+    const c = Math.max(1, Number(m.cycle) || 1),
+      p = (((dayIndex(t) + (Number(m.shift) || 0)) % c) + c) % c;
+    return PH[Math.floor((p / c) * 8 + 0.5) % 8];
+  };
+  const evDay = (t, ev) => {
+    const y = ev.y || t.y;
+    let n = (y - 1) * yearDays();
+    for (let i = 0; i < ev.m; i++) n += CAL.months[i][1];
+    return n + ev.d - 1;
+  };
+  const evNext = (t, ev) => {
+    let n = evDay(t, ev) - dayIndex(t);
+    if (!ev.y && n < 0) n += yearDays();
+    return n;
+  };
+  function calendarHTML(it) {
+    if (blank)
+      return HTM`<h3>Календарь</h3><div class="row gap"><span>Дата</span><span class="ffl" data-ff="t" data-fn="cal_date" data-fv="">\
+        </span><span>Время</span><span class="ffl num" data-ff="t" data-fn="cal_time" data-fv=""></span></div>`;
+    const t = cal();
+    const opt = (arr, v) => arr.map((x, i) => `<option value="${i}"${i === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+    return HTM`<h3>Календарь кампании</h3>
+      <div class="cal-now"><div class="cal-date">${esc(wd(t))}, <b>${t.d} ${esc(CAL.months[t.m][0])}</b>${CAL.era ? ' ' + esc(CAL.era) : ''} \
+      ${t.y} <button type="button" class="btn ghost sm" data-calopen="1" title="Задать дату и время">${icon('wizard')}Задать дату</button>\
+      </div><div class="cal-time"><span class="cal-h">${String(t.h).padStart(2, '0')}:00</span> <span class="badge">${part(t.h)}</span>\
+      </div></div>
+      <div class="cal-sun"><span style="left:${(t.h / 24) * 100}%"></span></div>
+      <div class="pal cal-skip">\
+      <button type="button" class="pal-i" data-cal="-1">−1 час</button><button type="button" class="pal-i" data-cal="1">+1 час</button>\
+      <button type="button" class="pal-i" data-cal="4">+4 часа</button><button type="button" class="pal-i" data-cal="8">+8 часов</button>\
+      <button type="button" class="pal-i" data-cal="morning">До утра</button><button type="button" class="pal-i" data-cal="24">+1 день</button>\
+      <button type="button" class="pal-i" data-cal="168">+7 дней</button></div>
+      ${
+        setOpen || (!t.log.length && !t.touchedOnce)
+          ? HTM`<div class="card pad cal-setbox"><h4>Дата и время${!t.log.length ? ' начала кампании' : ''}</h4>
+        <div class="grid3 cal-set">\
+            <label class="f">День<input type="number" min="1" max="${CAL.months[t.m][1]}" data-cals="d" value="${t.d}"></label>\
+            <label class="f">Месяц<select data-cals="m">${opt(
+              CAL.months.map(m => m[0]),
+              t.m
+            )}</select>\
+            </label><label class="f">Год${CAL.era ? ' (' + esc(CAL.era) + ')' : ''}<input type="number" data-cals="y" value="${t.y}">\
+            </label><label class="f">Час<input type="number" min="0" max="23" data-cals="h" value="${t.h}"></label><label class="f">День недели<select data-calwd="1">${CAL.week
+              .map(w => `<option${w === wd(t) ? ' selected' : ''}>${esc(w)}</option>`)
+              .join('')}\
+            </select>\
+            </label></div>
+        <p class="muted small">День недели можно поправить, если по сюжету он другой: дальше дни пойдут от него.</p>
+        ${
+          C.campaign
+            ? HTM`<label class="chk"><input type="checkbox" data-calshare="1"${C.calShared ? ' checked' : ''}><span>Общий календарь кампании «${esc(C.campaign)}»: время \
+              одно для всех ее персонажей</span>\
+              </label>`
+            : '<p class="muted small">Чтобы время было общим для группы, укажи кампанию персонажу на главной.</p>'
+        }\
+            
+        \
+            <div class="row gap">\
+            <button type="button" class="btn sm" data-calopen="0">Готово</button>${
+              t.log.length ? '<button type="button" class="btn ghost sm" data-callogclr="1">Очистить журнал времени</button>' : ''
+            }\
+            </div>\
+            </div>`
+          : ''
+      }\
+      
+      \
+      ${(() => {
+        const E = (t.events || [])
+            .map((ev, i) => ({ ev, i, n: evNext(t, ev) }))
+            .filter(x => x.n >= 0)
+            .sort((a, b) => a.n - b.n),
+          today = E.filter(x => x.n === 0);
+        return HTM`${today.length ? `<p class="cal-ev-now"><b>Сегодня:</b> ${today.map(x => esc(x.ev.text)).join('; ')}</p>` : ''}${
+          (t.moons || []).length ? `<p class="small">${t.moons.map(m => `<b>${esc(m.name)}</b>: ${phase(t, m)}`).join(' · ')}</p>` : ''
+        }\
+          ${seasonLine(t)}
+        \
+          <details class="pickbox">\
+          <summary>События и луны${E.length ? ` (ближайших: ${E.length})` : ''}</summary>
+          ${
+            E.length
+              ? HTM`<ul class="log">${E.slice(0, 8)
+                  .map(
+                    x =>
+                      HTM`<li>${x.ev.d} ${esc(CAL.months[x.ev.m][0])}${x.ev.y ? ' ' + x.ev.y : ' (каждый год)'} — <b>${esc(x.ev.text)}</b> <small class="muted">${x.n ? 'через ' + x.n + ' дн.' : 'сегодня'}\
+                        </small> \
+                        <button type="button" class="x" data-calevdel="${x.i}" title="Убрать">×</button>\
+                        </li>`
+                  )
+                  .join('')}\
+                </ul>`
+              : '<p class="muted small">Событий впереди нет.</p>'
+          }\
+          
+          \
+          <div class="row gap">\
+          <input type="number" id="cevD" min="1" value="${t.d}" style="width:4.5rem" title="День"><select id="cevM">${opt(
+            CAL.months.map(m => m[0]),
+            t.m
+          )}\
+          </select>\
+          <input type="number" id="cevY" placeholder="год (пусто — каждый год)" style="width:11rem"><input id="cevT" placeholder="Что произойдет">\
+          <button type="button" class="btn ghost sm" data-calevadd="1">Добавить событие</button></div>
+          <h4>Луны</h4>${
+            (t.moons || [])
+              .map(
+                (m, i) =>
+                  HTM`<div class="row gap small"><b>${esc(m.name)}</b><span class="muted">цикл ${m.cycle} дн., сдвиг ${m.shift || 0}</span>\
+                    <button type="button" class="x" data-calmdel="${i}" title="Убрать">×</button></div>`
+              )
+              .join('') ||
+            '<p class="muted small">Лун нет. Задай название и длину цикла в днях; сдвигом подгони фазу под сегодняшний день.</p>'
+          }\
+          
+          \
+          <h4>Времена года</h4>${
+            (t.seasons || [])
+              .map(
+                (s, i) =>
+                  HTM`<div class="row gap small"><b>${esc(s.name)}</b><span class="muted">с месяца «${esc((CAL.months[s.from] || [''])[0])}», восход ${s.rise}:00, закат ${s.set}\
+                    :00</span>\
+                    <button type="button" class="x" data-calsdel="${i}" title="Убрать">×</button></div>`
+              )
+              .join('') ||
+            '<p class="muted small">Времен года нет. Задай название, с какого месяца оно начинается, час восхода и заката — календарь покажет, день сейчас или ночь.</p>'
+          }\
+          
+          \
+          <div class="row gap">\
+          <input id="csN" placeholder="Название времени года"><select id="csM">${CAL.months
+            .map((m, i) => `<option value="${i}">${esc(m[0])}</option>`)
+            .join('')}</select>\
+          <input type="number" id="csR" min="0" max="23" value="6" style="width:5rem" title="Час восхода"><input type="number" id="csS" min="0" max="23" value="20" \
+          style="width:5rem" title="Час заката">\
+          <button type="button" class="btn ghost sm" data-calsadd="1">Добавить</button></div>
+          <div class="row gap">\
+          <input id="cmN" placeholder="Название луны"><input type="number" id="cmC" min="1" value="28" style="width:5rem" title="Цикл, дней">\
+          <input type="number" id="cmS" value="0" style="width:5rem" title="Сдвиг, дней"><button type="button" class="btn ghost sm" data-calmadd="1">Добавить луну</button>\
+          </div></details>`;
+      })()}\
+      
+      \
+      <details class="pickbox">\
+      <summary>Свой пропуск</summary>
+        <div class="row gap"><input type="number" id="calN" value="3" min="1" style="width:5rem">\
+      <select id="calU"><option value="1">часов</option><option value="24" selected>дней</option><option value="168">недель</option>\
+      </select><input id="calWhy" placeholder="Что происходило (необязательно)"><button type="button" class="btn ghost sm" data-cal="custom">Пропустить</button>\
+      </div>
+      </details>
+      ${
+        t.log.length
+          ? `<details class="pickbox"><summary>Прошедшее время</summary><ul class="log">${t.log
+              .slice(0, 12)
+              .map(l => `<li>${esc(l.from)} → <b>${esc(l.to)}</b>${l.why ? ` · ${esc(l.why)}` : ''}</li>`)
+              .join('')}</ul></details>`
+          : ''
+      }`;
+  }
+
+  // ---------- виджет «Журналы» (книга со страницами) ----------
+  let book = null,
+    pageIx = 0,
+    q = '';
+  function books() {
+    C.books = C.books && C.books.length ? C.books : ['Дневник'];
+    (C.journal || []).forEach(n => {
+      if (!n.book) n.book = C.books[0];
+    });
+    return C.books;
+  }
+  function journalHTML(it) {
+    if (blank) return `<h3>Журнал</h3><div class="ffb" style="height:24em" data-ff="m" data-fn="journal" data-fv=""></div>`;
+    const B = books();
+    if (!B.includes(book)) book = B[0];
+    const all = (C.journal || []).filter(n => n.book === book && (!q || (n.title + ' ' + n.text).toLowerCase().includes(q)));
+    const per = Number(it.p.spread ?? 2) || 1,
+      pages = Math.max(1, Math.ceil(all.length / per));
+    pageIx = Math.min(pageIx, pages - 1);
+    const shown = all.slice(pageIx * per, pageIx * per + per);
+    const entry = (n, i) =>
+      HTM`<article class="jpage" data-jid="${n.id}"><div class="jp-num">${pageIx * per + i + 1}</div>
+      <input class="jt" data-j="title" value="${esc(n.title)}" placeholder="Заголовок записи">
+      <div class="jp-meta">\
+        <span title="Дата в игре">${icon('journal')} ${esc(n.game || '—')}</span>${
+          n.date ? `<span title="Дата за столом" class="muted">${esc(n.date)}</span>` : ''
+        }<button \
+        type="button" class="x" data-jstamp="${n.id}" title="Поставить текущую дату кампании">⌚</button>\
+        <button type="button" class="x" data-jdel="${n.id}" title="Вырвать страницу">×</button></div>
+      <textarea data-j="text" placeholder="Что случилось…" \
+        data-ff="m" data-fn="journal_${n.id}" data-fv="${esc(n.text)}">${esc(n.text)}</textarea>\
+        </article>`;
+    return HTM`<div class="jhead"><h3>Журналы</h3><nav class="stabs">${B.map(
+      b => `<button type="button" class="stab${b === book ? ' on' : ''}" data-jbook="${esc(b)}">${esc(b)}</button>`
+    ).join('')}\
+      <button \
+      type="button" class="stab add" data-jbookadd="1" title="Новый журнал">+</button>\
+      </nav></div>
+      <div class="jtools"><input class="jq" id="jq" placeholder="Поиск по записям" value="${esc(q)}">\
+      <button type="button" class="btn sm" data-jadd="1">${icon('plus')}Новая запись</button>${
+        B.length > 1
+          ? HTM`<button type="button" class="btn ghost sm" data-jbookren="1">Переименовать</button><button type="button" class="btn ghost sm" data-jbookdel="1">Удалить \
+            журнал</button>`
+          : '<button type="button" class="btn ghost sm" data-jbookren="1">Переименовать</button>'
+      }\
+      </div>
+      \
+      <div class="jspread per${per}">${
+        shown.map(entry).join('') ||
+        HTM`<div class="jpage empty"><p class="muted">${
+          q ? 'Ничего не нашлось.' : 'Чистые страницы. Нажми «Новая запись» — дата кампании подставится сама.'
+        }\
+          </p>\
+          </div>`
+      }\
+      </div>
+      \
+      <div class="jnav">\
+      <button type="button" class="x" data-jpg="-1"${pageIx ? '' : ' disabled'}>‹</button><span>Разворот ${pageIx + 1} из ${pages} · записей ${all.length}</span>\
+      <button type="button" class="x" data-jpg="1"${pageIx < pages - 1 ? '' : ' disabled'}>›</button></div>`;
+  }
+
+  // события: вызываются из листа (Sheet) до его собственных обработчиков
+  function onClick(b, rerender) {
+    if (b.dataset.cal) {
+      const v = b.dataset.cal;
+      if (v === 'morning') untilMorning();
+      else if (v === 'custom') {
+        const n = Number($('#calN').value) || 0,
+          u = Number($('#calU').value) || 1;
+        if (!n) return true;
+        skip(n * u, $('#calWhy').value.trim());
+      } else skip(Number(v), '');
+      return true;
+    }
+    if (b.dataset.calevadd) {
+      const t = cal(),
+        txt = ($('#cevT').value || '').trim();
+      if (!txt) return true;
+      (t.events = t.events || []).push({
+        d: Math.max(1, Number($('#cevD').value) || 1),
+        m: Number($('#cevM').value) || 0,
+        y: Number($('#cevY').value) || 0,
+        text: txt,
+      });
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.calevdel !== undefined) {
+      cal().events.splice(Number(b.dataset.calevdel), 1);
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.calsadd) {
+      const t = cal(),
+        n = ($('#csN').value || '').trim();
+      if (!n) return true;
+      (t.seasons = t.seasons || []).push({
+        name: n,
+        from: Number($('#csM').value) || 0,
+        rise: Math.max(0, Math.min(23, Number($('#csR').value) || 0)),
+        set: Math.max(0, Math.min(23, Number($('#csS').value) || 0)),
+      });
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.calsdel !== undefined) {
+      cal().seasons.splice(Number(b.dataset.calsdel), 1);
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.calmadd) {
+      const t = cal(),
+        n = ($('#cmN').value || '').trim();
+      if (!n) return true;
+      (t.moons = t.moons || []).push({ name: n, cycle: Math.max(1, Number($('#cmC').value) || 28), shift: Number($('#cmS').value) || 0 });
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.calmdel !== undefined) {
+      cal().moons.splice(Number(b.dataset.calmdel), 1);
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.calopen) {
+      setOpen = b.dataset.calopen === '1';
+      if (!setOpen) {
+        cal().touchedOnce = true;
+        touched();
+        save(true);
+      } else rerender();
+      return true;
+    }
+    if (b.dataset.callogclr) {
+      if (!confirm('Очистить журнал прошедшего времени?')) return true;
+      cal().log = [];
+      touched();
+      save(true);
+      return true;
+    }
+    if (b.dataset.jbook) {
+      book = b.dataset.jbook;
+      pageIx = 0;
+      rerender();
+      return true;
+    }
+    if (b.dataset.jbookadd) {
+      const n = 'Журнал ' + (books().length + 1);
+      C.books.push(n);
+      book = n;
+      pageIx = 0;
+      save(true);
+      return true;
+    }
+    if (b.dataset.jbookren) {
+      const el = $('.jhead .stab.on');
+      if (!el) return true;
+      el.contentEditable = 'true';
+      el.focus();
+      document.getSelection().selectAllChildren(el);
+      const done = () => {
+        el.contentEditable = 'false';
+        const nn = el.textContent.trim();
+        if (nn && nn !== book && !C.books.includes(nn)) {
+          C.books[C.books.indexOf(book)] = nn;
+          (C.journal || []).forEach(x => {
+            if (x.book === book) x.book = nn;
+          });
+          book = nn;
+          save(true);
+        } else rerender();
+      };
+      el.onblur = done;
+      el.onkeydown = e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          el.blur();
+        }
+      };
+      return true;
+    }
+    if (b.dataset.jbookdel) {
+      const cnt = (C.journal || []).filter(x => x.book === book).length;
+      if (!confirm(`Удалить журнал «${book}»${cnt ? ` и ${cnt} записей в нем` : ''}?`)) return true;
+      C.journal = (C.journal || []).filter(x => x.book !== book);
+      C.books = C.books.filter(x => x !== book);
+      book = null;
+      save(true);
+      return true;
+    }
+    if (b.dataset.jadd) {
+      books();
+      (C.journal = C.journal || []).unshift({
+        id: uid(),
+        book,
+        title: '',
+        game: C.calendar ? stamp() : '',
+        date: new Date().toLocaleDateString('ru-RU'),
+        text: '',
+      });
+      pageIx = 0;
+      q = '';
+      save(true);
+      setTimeout(() => {
+        const t = $('.jpage .jt');
+        if (t) t.focus();
+      }, 50);
+      return true;
+    }
+    if (b.dataset.jstamp) {
+      const n = C.journal.find(x => x.id === b.dataset.jstamp);
+      n.game = stamp();
+      save(true);
+      return true;
+    }
+    if (b.dataset.jdel) {
+      if (!confirm('Вырвать эту страницу?')) return true;
+      C.journal = C.journal.filter(n => n.id !== b.dataset.jdel);
+      save(true);
+      return true;
+    }
+    if (b.dataset.jpg) {
+      pageIx += Number(b.dataset.jpg);
+      rerender();
+      return true;
+    }
+    return false;
+  }
+  function onInput(t, live) {
+    if (t.id === 'jq') {
+      q = t.value.toLowerCase();
+      pageIx = 0;
+      clearTimeout(onInput.t);
+      onInput.t = setTimeout(() => {
+        const pos = t.selectionStart;
+        save(true);
+        setTimeout(() => {
+          const j = $('#jq');
+          if (j) {
+            j.focus();
+            j.setSelectionRange(pos, pos);
+          }
+        }, 0);
+      }, 250);
+      return true;
+    }
+    if (t.dataset.cals && live) {
+      const c = cal(),
+        k = t.dataset.cals;
+      c[k] = Number(t.value) || 0;
+      c.m = Math.max(0, Math.min(CAL.months.length - 1, c.m));
+      c.d = Math.max(1, Math.min(CAL.months[c.m][1], c.d));
+      c.h = Math.max(0, Math.min(23, c.h));
+      touched();
+      save(true);
+      return true;
+    }
+    if (t.dataset.calwd && live) {
+      const c = cal();
+      c.wshift = 0;
+      const cur = CAL.week.indexOf(wd(c)),
+        want = CAL.week.indexOf(t.value);
+      c.wshift = want - cur;
+      touched();
+      save(true);
+      return true;
+    }
+    if (t.dataset.calshare && live) {
+      C.calShared = t.checked;
+      if (t.checked && C.campaign) {
+        api.kvGet('cal:' + (C.campId || C.campaign), null).then(sh => {
+          if (sh && (sh.stamp || 0) > (cal().stamp || 0)) {
+            C.calendar = sh;
+            toast('Подхвачено общее время кампании');
+          } else touched();
+          save(true);
+        });
+        return true;
+      }
+      save(true);
+      return true;
+    }
+    return false;
+  }
+
+  Tpl.reg('calendar', {
+    group: 'Части',
+    name: 'Календарь кампании',
+    size: { w: 12, h: 3 },
+    csize: { w: 190, h: 30 },
+    render: it => calendarHTML(it),
+  });
+  Tpl.reg('journalBook', {
+    group: 'Части',
+    name: 'Журналы (книга)',
+    size: { w: 12, h: 8 },
+    csize: { w: 190, h: 120 },
+    render: it => journalHTML(it),
+    props: [
+      {
+        k: 'spread',
+        l: 'Записей на развороте',
+        t: 'select',
+        o: [
+          ['1', '1'],
+          ['2', '2'],
+          ['3', '3'],
+        ],
+        d: '2',
+      },
+    ],
+  });
+  return { bind, onClick, onInput, stamp, fmt, cal, skip };
+})();
+
+export { Campaign };

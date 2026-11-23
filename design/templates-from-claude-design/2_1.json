@@ -1,0 +1,136 @@
+{
+ "system": "pf2",
+ "cols": 12,
+ "row": 40,
+ "page": {
+  "w": 210,
+  "h": 297,
+  "m": 10
+ },
+ "id": "pf2-one",
+ "name": "Экран · одна страница, две колонки",
+ "kind": "screen",
+ "mode": "grid",
+ "pages": [
+  {
+   "id": "p1",
+   "title": "Лист",
+   "items": [
+    {
+     "id": "o1",
+     "type": "pf2.hero",
+     "x": 0,
+     "y": 0,
+     "w": 8,
+     "h": 6,
+     "p": {
+      "fields": "Имя, Предок, Наследие, Предыстория, Класс, Уровень"
+     }
+    },
+    {
+     "id": "o2",
+     "type": "pf2.abilities",
+     "x": 0,
+     "y": 6,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "show": "модификатор"
+     }
+    },
+    {
+     "id": "o3",
+     "type": "pf2.skills",
+     "x": 0,
+     "y": 10,
+     "w": 8,
+     "h": 15,
+     "p": {
+      "lore": 2,
+      "abil": false,
+      "armorPenalty": true
+     }
+    },
+    {
+     "id": "o4",
+     "type": "pf2.strikes",
+     "x": 0,
+     "y": 25,
+     "w": 8,
+     "h": 4,
+     "p": {
+      "caption": "Удары",
+      "show": "все",
+      "rows": 4
+     }
+    },
+    {
+     "id": "o5",
+     "type": "pf2.spells",
+     "x": 0,
+     "y": 29,
+     "w": 8,
+     "h": 7,
+     "p": {
+      "tradition": "по классу",
+      "kind": "подготовка",
+      "maxRank": 10,
+      "focus": 3,
+      "rows": 3
+     }
+    },
+    {
+     "id": "o6",
+     "type": "pf2.feats",
+     "x": 0,
+     "y": 36,
+     "w": 8,
+     "h": 9,
+     "p": {
+      "fromLvl": 1,
+      "toLvl": 20,
+      "groups": "все"
+     }
+    },
+    {
+     "id": "o7",
+     "type": "pf2.gear",
+     "x": 0,
+     "y": 45,
+     "w": 8,
+     "h": 7,
+     "p": {
+      "caption": "Снаряжение",
+      "section": "все",
+      "bulk": true,
+      "rows": 8
+     }
+    },
+    {
+     "id": "o8",
+     "type": "pf2.defense",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 6,
+     "p": {
+      "acBreak": false,
+      "speedUnit": "м"
+     }
+    },
+    {
+     "id": "o9",
+     "type": "pf2.saves",
+     "x": 8,
+     "y": 6,
+     "w": 4,
+     "h": 5,
+     "p": {
+      "perception": true,
+      "ranks": true
+     }
+    }
+   ]
+  }
+ ]
+}

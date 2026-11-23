@@ -1,0 +1,634 @@
+import { G$, reg } from './reg.js';
+import { cvFont, HTM, $, esc, icon } from './util.js';
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg({ Conds: () => Conds });
+// Состояния и метки: списки по системам, окно выбора с поиском, значки на токенах, счетчик раундов,
+// автоматика бросков (D&D 5.5e по SRD 5.2, GURPS — позы, шок, оглушение). Хранятся: у персонажа c.conds, у статиста t.conds.
+// VTT Workshop © Sardor Isakhodjaev
+const Conds = (() => {
+  // id, название, значок (1–2 буквы), цвет, макс. значение (0 — без числа), описание, автоматика
+  const DND = [
+    [
+      'blinded',
+      'Ослеплен',
+      'Сл',
+      '#9fb3bf',
+      0,
+      'Не видит, проваливает проверки, требующие зрения. Атаки по нему с преимуществом, его атаки с помехой.',
+      { atk: -1 },
+    ],
+    [
+      'charmed',
+      'Очарован',
+      'Оч',
+      '#ff7ab6',
+      0,
+      'Не может атаковать очаровавшего; тот получает преимущество на социальные проверки против него.',
+      {},
+    ],
+    ['deafened', 'Оглох', 'Гл', '#9fb3bf', 0, 'Не слышит, проваливает проверки, требующие слуха.', {}],
+    [
+      'exhaustion',
+      'Истощение',
+      'Ис',
+      '#8fb8ff',
+      6,
+      'Уровни 1–6 (на 6 смерть). Каждый тест d20 уменьшается на 2 × уровень, скорость — на 5 фт × уровень. Долгий отдых снимает 1 уровень.',
+      { d20: -2, speed: -5 },
+    ],
+    [
+      'frightened',
+      'Испуган',
+      'Ип',
+      '#8fb8ff',
+      0,
+      'Помеха на проверки характеристик и атаки, пока источник страха в поле зрения; не может добровольно приближаться к нему.',
+      { atk: -1, chk: -1 },
+    ],
+    ['grappled', 'Схвачен', 'Сх', '#7c8cff', 0, 'Скорость 0. Помеха на атаки по всем, кроме схватившего.', { speed0: 1 }],
+    [
+      'incapacitated',
+      'Недееспособен',
+      'Нд',
+      '#ef4a5f',
+      0,
+      'Не может совершать действия, бонусные действия и реакции; концентрация прерывается; не может говорить; помеха на инициативу.',
+      { init: -1 },
+    ],
+    [
+      'invisible',
+      'Невидим',
+      'Нв',
+      '#7ad1ff',
+      0,
+      'Преимущество на инициативу. Атаки по нему с помехой, его атаки с преимуществом (если его не видят).',
+      { atk: 1, init: 1 },
+    ],
+    [
+      'paralyzed',
+      'Парализован',
+      'Пр',
+      '#ef4a5f',
+      0,
+      'Недееспособен, скорость 0, автоматически проваливает спасброски Силы и Ловкости. Атаки по нему с преимуществом, попадание вплотную — критическое.',
+      { speed0: 1, fail: ['str', 'dex'], init: -1 },
+    ],
+    [
+      'petrified',
+      'Окаменел',
+      'Ок',
+      '#9fb3bf',
+      0,
+      'Превращен в камень: недееспособен, скорость 0, проваливает спасброски Силы и Ловкости, сопротивление всему урону.',
+      { speed0: 1, fail: ['str', 'dex'], init: -1 },
+    ],
+    ['poisoned', 'Отравлен', 'Отр', '#4cc98a', 0, 'Помеха на атаки и проверки характеристик.', { atk: -1, chk: -1 }],
+    [
+      'prone',
+      'Лежит',
+      'Лж',
+      '#c9a0ff',
+      0,
+      'Ползает или тратит половину скорости, чтобы встать. Его атаки с помехой. Атаки по нему вплотную с преимуществом, издалека — с помехой.',
+      { atk: -1 },
+    ],
+    [
+      'restrained',
+      'Опутан',
+      'Оп',
+      '#7c8cff',
+      0,
+      'Скорость 0. Его атаки с помехой, атаки по нему с преимуществом, помеха на спасброски Ловкости.',
+      { speed0: 1, atk: -1, sdis: ['dex'] },
+    ],
+    [
+      'stunned',
+      'Ошеломлен',
+      'Ош',
+      '#ef4a5f',
+      0,
+      'Недееспособен, проваливает спасброски Силы и Ловкости, атаки по нему с преимуществом.',
+      { fail: ['str', 'dex'], init: -1 },
+    ],
+    [
+      'unconscious',
+      'Без сознания',
+      'БС',
+      '#ef4a5f',
+      0,
+      'Недееспособен и лежит, роняет вещи, скорость 0, проваливает спасброски Силы и Ловкости. Атаки по нему с преимуществом, вплотную — критические.',
+      { speed0: 1, fail: ['str', 'dex'], init: -1 },
+    ],
+    ['concentration', 'Концентрация', 'К', '#34d6c8', 0, 'Поддерживает заклинание. При уроне — спасбросок Телосложения.', {}],
+  ];
+  const GURPS = [
+    [
+      'shock',
+      'Шок',
+      'Шк',
+      '#8fb8ff',
+      4,
+      'На следующий ход −1 за каждую потерянную ЕЖ (до −4) к ЛВ, ИН и навыкам на их основе.',
+      { dxiq: -1 },
+    ],
+    [
+      'stun',
+      'Оглушен',
+      'Ог',
+      '#ef4a5f',
+      0,
+      'Только «Ничего не делать», активные защиты −4. В конце хода бросок ЗД, чтобы прийти в себя.',
+      { def: -4 },
+    ],
+    ['mstun', 'Ошеломлен (разум)', 'ОР', '#c9a0ff', 0, 'Как оглушение, но прийти в себя — бросок ИН.', { def: -4 }],
+    ['prone', 'Лежа', 'Лж', '#c9a0ff', 0, 'Атака в ближнем бою −4, активные защиты −3; стрелкам по нему −2.', { atk: -4, def: -3 }],
+    ['kneel', 'На коленях', 'Кл', '#c9a0ff', 0, 'Атака в ближнем бою −2, активные защиты −2; стрелкам по нему −2.', { atk: -2, def: -2 }],
+    ['crouch', 'Пригнувшись', 'Пг', '#c9a0ff', 0, 'Атака в ближнем бою −2; стрелкам по нему −2.', { atk: -2 }],
+    ['grappled', 'Схвачен', 'Сх', '#7c8cff', 0, 'ЛВ −4, пока держат.', { dx: -4 }],
+    ['reeling', 'Шатается (ЕЖ < 1/3)', 'ЕЖ', '#ef4a5f', 0, 'Ход и уклонение вдвое меньше.', {}],
+    ['tired', 'Вымотан (ЕУ < 1/3)', 'ЕУ', '#4cc98a', 0, 'Ход, уклонение и СЛ вдвое меньше (кроме ЕЖ и урона).', {}],
+    ['blind', 'Ослеплен', 'Сл', '#9fb3bf', 0, 'Ничего не видит: −10 к попаданию, активные защиты −4.', { hit: -10, def: -4 }],
+    ['disarmed', 'Обезоружен', 'Об', '#9fb3bf', 0, 'Оружие выбито или потеряно.', {}],
+    ['deaf', 'Оглох', 'Гл', '#9fb3bf', 0, 'Ничего не слышит.', {}],
+    ['mute', 'Нем', 'Нм', '#9fb3bf', 0, 'Не может говорить и читать заклинания вслух.', {}],
+    ['burning', 'Горит', 'Гр', '#ef4a5f', 0, 'Получает урон от огня каждый ход, пока не потушат.', {}],
+    ['bleeding', 'Кровотечение', 'Кр', '#ef4a5f', 0, 'Теряет ЕЖ, пока рану не перевяжут.', {}],
+    ['poisoned', 'Отравлен', 'Яд', '#4cc98a', 0, 'Действует яд: эффект по его описанию.', {}],
+    ['suffocating', 'Задыхается', 'Зд', '#7ad1ff', 0, 'Теряет 1 ЕУ за ход.', {}],
+    ['flying', 'Летит', 'Лт', '#7ad1ff', 0, 'В воздухе.', {}],
+    ['falling', 'Падает', 'Пд', '#7ad1ff', 0, 'Падение.', {}],
+    ['pinned', 'Прижат', 'Пж', '#7c8cff', 0, 'Обездвижен противником.', {}],
+    ['sneaking', 'Крадется', 'Ск', '#9fb3bf', 0, 'Движется скрытно.', {}],
+    ['sprinting', 'Бежит', 'Бг', '#4cc98a', 0, 'Спринт.', {}],
+    ['sit', 'Сидя', 'Сд', '#c9a0ff', 0, 'Атака в ближнем бою −2, активные защиты −2; стрелкам по нему −2.', { atk: -2, def: -2 }],
+    ['crawl', 'Ползком', 'Пз', '#c9a0ff', 0, 'Атака в ближнем бою −4, активные защиты −3; стрелкам по нему −2.', { atk: -4, def: -3 }],
+    ['nauseated', 'Тошнота', 'Тш', '#4cc98a', 0, '−2 ко всем атрибутам и навыкам, активные защиты −1.', { all: -2, def: -1 }],
+    ['coughing', 'Кашель', 'Кш', '#9fb3bf', 0, 'ЛВ −3, ИН −1.', { dx: -3, iq: -1 }],
+    ['retching', 'Рвота', 'Рв', '#4cc98a', 0, '−5 к ИН, ЛВ и Восприятию.', { mind: -5 }],
+    ['tipsy', 'Навеселе', 'Нв', '#7ad1ff', 0, '−1 к ИН и ЛВ, −2 к самоконтролю.', { mind: -1 }],
+    ['drunk', 'Пьян', 'Пн', '#7ad1ff', 0, '−2 к ИН и ЛВ, −4 к самоконтролю.', { mind: -2 }],
+    ['euphoria', 'Эйфория', 'Эф', '#c9a0ff', 0, '−3 к ИН, ЛВ и самоконтролю.', { mind: -3 }],
+    ['drowsy', 'Сонливость', 'Сн', '#9fb3bf', 0, '−2 к ИН, ЛВ и самоконтролю.', { mind: -2 }],
+    [
+      'pain',
+      'Боль',
+      'Бл',
+      '#ef4a5f',
+      6,
+      'Штраф к ИН, ЛВ и самоконтролю по силе боли: легкая −1, умеренная −2 или −3, сильная −4 или −5, ужасная −6.',
+      { mind: -1 },
+    ],
+    ['unconscious', 'Без сознания', 'БС', '#ef4a5f', 0, 'Выбыл из боя.', {}],
+  ];
+  // PF2e: fx.pen — [тип, метки, на единицу значения или число]; метки: all, check, dc, ac, save, fortitude, reflex, will, perception,
+  // skill, attack, melee, ranged, spell, str…cha
+  const PF = [
+    [
+      'frightened',
+      'Напуган',
+      'Нп',
+      '#8fb8ff',
+      4,
+      'Статусный штраф −N ко всем проверкам и КС. В конце хода значение уменьшается на 1.',
+      { pen: [['status', ['all'], -1]], dec: 1 },
+    ],
+    [
+      'sickened',
+      'Тошнота',
+      'Тш',
+      '#4cc98a',
+      4,
+      'Статусный штраф −N ко всем проверкам и КС; нельзя добровольно что-то проглотить. Действие «рвотный позыв» — спасбросок Стойкости.',
+      { pen: [['status', ['all'], -1]] },
+    ],
+    [
+      'clumsy',
+      'Неуклюж',
+      'Нк',
+      '#7ad1ff',
+      4,
+      'Статусный штраф −N к проверкам и КС на Ловкости: КД, Реакция, дальние атаки, Акробатика, Скрытность, Воровство.',
+      { pen: [['status', ['dex'], -1]] },
+    ],
+    [
+      'enfeebled',
+      'Ослаблен',
+      'Ос',
+      '#ef4a5f',
+      4,
+      'Статусный штраф −N к проверкам и КС на Силе: ближние атаки и их урон, Атлетика.',
+      { pen: [['status', ['str'], -1]] },
+    ],
+    [
+      'drained',
+      'Обескровлен',
+      'Об',
+      '#ef4a5f',
+      4,
+      'Статусный штраф −N к проверкам на Телосложении (Стойкость); теряет N × уровень ОЗ и столько же максимума.',
+      { pen: [['status', ['con'], -1]] },
+    ],
+    [
+      'stupefied',
+      'Одурманен',
+      'Од',
+      '#c9a0ff',
+      4,
+      'Статусный штраф −N к проверкам и КС на Интеллекте, Мудрости и Харизме: Воля, Восприятие, заклинания. При сотворении — чистая проверка КС 5 + N.',
+      { pen: [['status', ['int', 'wis', 'cha'], -1]] },
+    ],
+    [
+      'fatigued',
+      'Утомлен',
+      'Ут',
+      '#9fb3bf',
+      0,
+      'Статусный штраф −1 к КД и спасброскам; в разведке нельзя выбирать занятия.',
+      { pen: [['status', ['ac', 'save'], -1]] },
+    ],
+    ['off-guard', 'Застигнут врасплох', 'ЗВ', '#8fb8ff', 0, 'Штраф обстоятельств −2 к КД.', { pen: [['circumstance', ['ac'], -2]] }],
+    [
+      'prone',
+      'Лежит',
+      'Лж',
+      '#c9a0ff',
+      0,
+      'Застигнут врасплох, штраф обстоятельств −2 к атакам. Встать — действие.',
+      {
+        pen: [
+          ['circumstance', ['ac'], -2],
+          ['circumstance', ['attack'], -2],
+        ],
+      },
+    ],
+    [
+      'grabbed',
+      'Схвачен',
+      'Сх',
+      '#7c8cff',
+      0,
+      'Застигнут врасплох и обездвижен; действия с манипуляцией требуют чистой проверки КС 5.',
+      { pen: [['circumstance', ['ac'], -2]] },
+    ],
+    [
+      'restrained',
+      'Опутан',
+      'Оп',
+      '#7c8cff',
+      0,
+      'Застигнут врасплох и обездвижен; нельзя атаковать и действовать, кроме попыток вырваться.',
+      { pen: [['circumstance', ['ac'], -2]] },
+    ],
+    ['paralyzed', 'Парализован', 'Пр', '#ef4a5f', 0, 'Застигнут врасплох, не может действовать.', { pen: [['circumstance', ['ac'], -2]] }],
+    [
+      'unconscious',
+      'Без сознания',
+      'БС',
+      '#ef4a5f',
+      0,
+      'Статусный штраф −4 к КД, Восприятию и Реакции; ослеплен и застигнут врасплох.',
+      {
+        pen: [
+          ['status', ['ac', 'perception', 'reflex'], -4],
+          ['circumstance', ['ac'], -2],
+        ],
+      },
+    ],
+    [
+      'dying',
+      'При смерти',
+      'ПС',
+      '#ef4a5f',
+      4,
+      'Без сознания; в начале хода чистая проверка восстановления. При «при смерти 4» (минус «обречен») — смерть.',
+      {},
+    ],
+    [
+      'wounded',
+      'Ранен',
+      'Рн',
+      '#ef4a5f',
+      3,
+      'При новом «при смерти» значение растет на «ранен». Снимается лечением до полных ОЗ или отдыхом.',
+      {},
+    ],
+    ['doomed', 'Обречен', 'Обр', '#9b8cff', 3, 'Смерть наступает при «при смерти» 4 минус N. Ежедневный отдых снижает на 1.', {}],
+    ['slowed', 'Замедлен', 'Зм', '#7ad1ff', 3, 'Теряет N действий в начале хода.', {}],
+    ['stunned', 'Оглушен', 'Ог', '#8fb8ff', 4, 'Теряет N действий (или на время), не может реагировать.', {}],
+    ['quickened', 'Ускорен', 'Ус', '#4cc98a', 0, 'Дополнительное действие в ход (только указанное).', {}],
+    [
+      'blinded',
+      'Ослеплен',
+      'Сл',
+      '#9fb3bf',
+      0,
+      'Все поверхности — сложная местность, все существа скрыты от него; проверки, требующие зрения, проваливаются.',
+      {},
+    ],
+    ['dazzled', 'Ослеплен светом', 'Св', '#e6edf2', 0, 'Все существа и предметы для него скрыты (чистая проверка КС 5 при атаке).', {}],
+    ['deafened', 'Оглох', 'Гл', '#9fb3bf', 0, 'Статусный штраф −2 к Восприятию на инициативу и проверки, где важен звук.', {}],
+    [
+      'fascinated',
+      'Заворожен',
+      'Зв',
+      '#ff7ab6',
+      0,
+      'Статусный штраф −2 к Восприятию и навыкам; нельзя использовать действия с признаком «концентрация», не связанные с источником.',
+      { pen: [['status', ['perception', 'skill'], -2]] },
+    ],
+    [
+      'confused',
+      'Сбит с толку',
+      'Ст',
+      '#ff7ab6',
+      0,
+      'Застигнут врасплох, действует случайно, атакует ближайших.',
+      { pen: [['circumstance', ['ac'], -2]] },
+    ],
+    ['immobilized', 'Обездвижен', 'Обз', '#7c8cff', 0, 'Не может двигаться действиями перемещения.', {}],
+    ['hidden', 'Спрятан', 'Сп', '#7ad1ff', 0, 'Противники знают, где он, но не видят; атака по нему — чистая проверка КС 11.', {}],
+    ['concealed', 'Размыт', 'Рз', '#7ad1ff', 0, 'Атака по нему — чистая проверка КС 5.', {}],
+    ['invisible', 'Невидим', 'Нв', '#7ad1ff', 0, 'Необнаружим для тех, кто его не видит.', {}],
+    ['persistent', 'Продолжительный урон', 'ПУ', '#ef4a5f', 0, 'Урон в конце хода, затем чистая проверка КС 15, чтобы прекратить.', {}],
+    ['encumbered', 'Перегружен', 'Пг', '#9fb3bf', 0, 'Неуклюж 1 и скорость −10 фт.', { pen: [['status', ['dex'], -1]] }],
+  ];
+  const GEN = [
+    ['wounded', 'Ранен', 'Р', '#ef4a5f', 0, '', {}],
+    ['down', 'Без сознания', 'БС', '#ef4a5f', 0, '', {}],
+    ['dead', 'Мертв', '✕', '#c9d4dc', 0, '', {}],
+    ['poisoned', 'Отравлен', 'Отр', '#4cc98a', 0, '', {}],
+    ['burning', 'Горит', 'Гр', '#8fb8ff', 0, '', {}],
+    ['bleeding', 'Кровотечение', 'Кр', '#ef4a5f', 0, '', {}],
+    ['stunned', 'Оглушен', 'Ог', '#8fb8ff', 0, '', {}],
+    ['blinded', 'Ослеплен', 'Сл', '#9fb3bf', 0, '', {}],
+    ['prone', 'Лежит', 'Лж', '#c9a0ff', 0, '', {}],
+    ['hidden', 'Скрыт', 'Ск', '#7ad1ff', 0, '', {}],
+    ['invisible', 'Невидим', 'Нв', '#7ad1ff', 0, '', {}],
+    ['concentration', 'Концентрация', 'К', '#34d6c8', 0, '', {}],
+    ['blessed', 'Благословлен', 'Бл', '#e6edf2', 0, '', {}],
+    ['cursed', 'Проклят', 'Пк', '#9b8cff', 0, '', {}],
+    ['m-red', 'Метка: красная', '●', '#ef4a5f', 9, '', {}],
+    ['m-blue', 'Метка: синяя', '●', '#4a8fe7', 9, '', {}],
+    ['m-green', 'Метка: зеленая', '●', '#4cc98a', 9, '', {}],
+    ['m-turq', 'Метка: бирюзовая', '●', '#34d6c8', 9, '', {}],
+  ].map(x => x.slice());
+  const mk = a => a.map(([id, name, sym, color, max, desc, fx]) => ({ id, name, sym, color, max, desc, fx }));
+  const BY = { dnd2024: mk(DND), gurps4: mk(GURPS), pf2e: mk(PF) };
+  const list = eng => [...(BY[eng] || []), ...mk(GEN).filter(g => !(BY[eng] || []).some(x => x.id === g.id))];
+  const def = (eng, id) => list(eng).find(x => x.id === id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
+  const get = h => (h && (h.conds = h.conds || [])) || [];
+  const has = (h, id) => get(h).find(x => x.id === id);
+  function add(eng, h, id) {
+    const d = def(eng, id),
+      L = get(h),
+      x = L.find(y => y.id === id);
+    if (x) {
+      if (d.max) x.n = Math.min(d.max, (x.n || 1) + 1);
+      return x;
+    }
+    const n = { id, n: d.max ? 1 : 0, rounds: 0 };
+    L.push(n);
+    return n;
+  }
+  function remove(h, id) {
+    h.conds = get(h).filter(x => x.id !== id);
+  }
+  // сводка автоматики
+  function fx(eng, h) {
+    const o = {
+      atk: 0,
+      chk: 0,
+      init: 0,
+      d20: 0,
+      speed: 0,
+      speed0: false,
+      fail: new Set(),
+      sdis: new Set(),
+      def: 0,
+      dx: 0,
+      dxiq: 0,
+      gatk: 0,
+      ghit: 0,
+      iq: 0,
+      mind: 0,
+      all: 0,
+    };
+    let post = 0;
+    for (const c of get(h)) {
+      const f = def(eng, c.id).fx || {},
+        n = c.n || 1;
+      if (eng === 'dnd2024') {
+        if (f.atk) o.atk += f.atk;
+        if (f.chk) o.chk += f.chk;
+        if (f.init) o.init += f.init;
+        if (f.d20) o.d20 += f.d20 * n;
+        if (f.speed) o.speed += f.speed * n;
+        if (f.speed0) o.speed0 = true;
+        (f.fail || []).forEach(a => o.fail.add(a));
+        (f.sdis || []).forEach(a => o.sdis.add(a));
+      }
+      if (eng === 'gurps4') {
+        // позы не складываются между собой (берется худшая), остальные штрафы к защитам суммируются
+        if (f.def) {
+          if (['prone', 'kneel', 'crouch', 'sit', 'crawl'].includes(c.id)) post = Math.min(post, f.def);
+          else o.def += f.def;
+        }
+        if (f.dx) o.dx += f.dx;
+        if (f.dxiq) o.dxiq += f.dxiq * n;
+        if (f.atk) o.gatk = Math.min(o.gatk, f.atk);
+        if (f.hit) o.ghit += f.hit;
+        if (f.iq) o.iq += f.iq;
+        if (f.mind) o.mind += f.mind * n;
+        if (f.all) o.all += f.all;
+      }
+    }
+    o.dxiq = Math.max(-4, o.dxiq);
+    o.def += post;
+    return o;
+  }
+  // D&D: преимущество (+1), помеха (−1) или оба (0) и автопровал для броска вида kind
+  function dnd(h, kind, abil) {
+    const o = fx('dnd2024', h);
+    let a = 0;
+    if (kind === 'atk') a = o.atk;
+    if (kind === 'chk' || kind === 'skill') a = o.chk;
+    if (kind === 'init') a = o.init + o.chk;
+    if (kind === 'save' && o.sdis.has(abil)) a = -1;
+    const why = get(h)
+      .filter(c => {
+        const f = def('dnd2024', c.id).fx || {};
+        return (
+          f.d20 ||
+          (kind === 'atk' && f.atk) ||
+          ((kind === 'chk' || kind === 'skill') && f.chk) ||
+          (kind === 'init' && (f.chk || f.init)) ||
+          (kind === 'save' && ((f.sdis || []).includes(abil) || (f.fail || []).includes(abil)))
+        );
+      })
+      .map(c => def('dnd2024', c.id).name + (c.n ? ' ' + c.n : ''));
+    return { adv: Math.sign(a), mod: o.d20, fail: kind === 'save' && o.fail.has(abil), why };
+  }
+  // GURPS: поправка к цели броска
+  function gurps(h, kind, attr) {
+    const o = fx('gurps4', h);
+    let m = 0;
+    // защиты: худшая из поз и состояний, плюс отдельные штрафы (тошнота)
+    if (kind === 'def') return m + o.def;
+    if (kind === 'atk') m += o.gatk;
+    if (kind === 'atk' || kind === 'ratk') m += o.ghit;
+    if (['dx', 'iq'].includes(attr)) m += o.dxiq + o.mind;
+    if (attr === 'per') m += Math.min(0, o.mind <= -5 ? o.mind : 0);
+    if (attr === 'dx') m += o.dx;
+    if (attr === 'iq') m += o.iq;
+    m += o.all;
+    return m;
+  }
+  // PF2e: типизированные модификаторы от состояний
+  function pf2(h) {
+    const o = [];
+    for (const c of get(h)) {
+      const d = def('pf2e', c.id),
+        f = d.fx || {};
+      (f.pen || []).forEach(([type, sel, v]) =>
+        o.push({ label: d.name + (d.max ? ' ' + (c.n || 1) : ''), type, sel, v: d.max ? v * (c.n || 1) : v })
+      );
+    }
+    return o;
+  }
+  // значки состояний поверх чего угодно (лист, быстрый лист, панель стола)
+  function chips(eng, h, opt = {}) {
+    const L = get(h);
+    return HTM`<div class="cnd">${L.map(c => {
+      const d = def(eng, c.id);
+      return HTM`<span class="cnd-c" style="--cc:${d.color}" title="${esc(d.desc || d.name)}"><b>${esc(d.sym)}</b>${esc(d.name)}${
+        d.max
+          ? HTM`<span class="cnd-n"><button type="button" data-cnd="${c.id}|n|-1">−</button>${c.n || 1}<button type="button" data-cnd="${c.id}|n|1">+</button>\
+            </span>`
+          : ''
+      }\
+        ${
+          opt.rounds
+            ? HTM`<span class="cnd-r" title="Раундов осталось (0 — без срока)"><button type="button" data-cnd="${c.id}|r|-1">−</button>${c.rounds ? c.rounds + ' р.' : '∞'}\
+              <button \
+              type="button" data-cnd="${c.id}|r|1">+</button>\
+              </span>`
+            : ''
+        }\
+        <button \
+        type="button" class="cnd-x" data-cnd="${c.id}|x" title="Снять">×</button>\
+        </span>`;
+    }).join('')}\
+      <button \
+      type="button" class="btn ghost sm" data-cndadd="1">${icon('plus')}Состояние</button>\
+      </div>`;
+  }
+  // обработка кнопок из chips; возвращает true, если клик был наш
+  function click(b, eng, h, done) {
+    const ds = b.dataset;
+    if (ds.cndadd !== undefined) {
+      pick(eng, id => {
+        add(eng, h, id);
+        done();
+      });
+      return true;
+    }
+    if (ds.cnd) {
+      const [id, k, v] = ds.cnd.split('|'),
+        c = get(h).find(x => x.id === id);
+      if (!c) return true;
+      const d = def(eng, id);
+      if (k === 'x') remove(h, id);
+      if (k === 'n') {
+        c.n = Math.max(0, Math.min(d.max || 99, (c.n || 1) + Number(v)));
+        if (!c.n) remove(h, id);
+      }
+      if (k === 'r') c.rounds = Math.max(0, (c.rounds || 0) + Number(v));
+      done();
+      return true;
+    }
+    return false;
+  }
+  function pick(eng, onPick) {
+    const st = { q: '' };
+    const box = G$.Rules.modal('<h2>Состояние</h2><input class="cnd-q" type="search" placeholder="Поиск"><div class="cnd-p"></div>');
+    const draw = () => {
+      const q = st.q.toLowerCase();
+      $('.cnd-p', box).innerHTML = list(eng)
+        .filter(d => !q || (d.name + ' ' + d.desc).toLowerCase().includes(q))
+        .map(
+          d =>
+            HTM`<button type="button" class="cnd-pi" data-cpk="${d.id}" style="--cc:${d.color}"><b>${esc(d.sym)}</b><span><strong>${esc(d.name)}</strong>${d.desc ? `<small>${esc(d.desc)}</small>` : ''}\
+              </span>\
+              </button>`
+        )
+        .join('');
+    };
+    box.oninput = e => {
+      if (e.target.classList.contains('cnd-q')) {
+        st.q = e.target.value;
+        draw();
+      }
+    };
+    box.onclick = e => {
+      const b = e.target.closest('[data-cpk]');
+      if (!b) return;
+      $('#mdl').remove();
+      onPick(b.dataset.cpk);
+    };
+    draw();
+    setTimeout(() => {
+      const q = $('.cnd-q', box);
+      if (q) q.focus();
+    }, 30);
+  }
+  // новый раунд: уменьшаем счетчики, возвращаем снятые
+  function tick(h, eng) {
+    const out = [];
+    get(h).forEach(c => {
+      const f = def(eng, c.id).fx || {};
+      if (f.dec && c.n > 0) {
+        c.n--;
+        if (!c.n) {
+          c._end = 1;
+          out.push(def(eng, c.id).name);
+        }
+      }
+      if (c.rounds > 0) {
+        c.rounds--;
+        if (!c.rounds) {
+          c._end = 1;
+          out.push(def(eng, c.id).name);
+        }
+      }
+    });
+    h.conds = get(h).filter(c => !c._end);
+    return out;
+  }
+  // значки на токене
+  function drawOn(ctx, eng, h, cx, top, s) {
+    const L = get(h);
+    if (!L.length) return;
+    const r = Math.max(7, s * 0.12),
+      per = Math.max(1, Math.floor(s / (r * 2.1)));
+    L.slice(0, per * 2).forEach((c, i) => {
+      const d = def(eng, c.id),
+        x = cx + s / 2 - r - (i % per) * r * 2.1,
+        y = top + r + Math.floor(i / per) * r * 2.1;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 7);
+      ctx.fillStyle = 'rgba(5,10,14,.85)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = d.color;
+      ctx.stroke();
+      ctx.fillStyle = d.color;
+      ctx.font = `700 ${r * (d.sym.length > 2 ? 0.75 : 0.95)}px ${cvFont()}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(c.n && d.max ? (d.sym === '●' ? String(c.n) : d.sym + c.n) : d.sym, x, y + 0.5);
+    });
+  }
+  return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn };
+})();
+
+export { Conds };

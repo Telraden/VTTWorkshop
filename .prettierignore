@@ -1,0 +1,6 @@
+node_modules
+dist
+app/vendor
+app/systems
+app/data
+app/assets

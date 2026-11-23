@@ -1,0 +1,672 @@
+import { G$, reg } from './reg.js';
+import { HTM, $, $$, Parts, esc, icon, imgX, toast, uid } from './util.js';
+import { TS } from './table-state.js';
+import { makeAttack } from './attack.js';
+import { makeDraw } from './table-draw.js';
+import { makeInput } from './table-input.js';
+import { makeEvents } from './table-events.js';
+import { makePanels } from './table-panels.js';
+import { makeZones } from './table-zones.js';
+import { makeRuler } from './table-ruler.js';
+import { makeVision } from './table-vision.js';
+// свои имена для обратных ссылок из модулей, подключенных раньше
+reg({ Table: () => Table });
+// Стол (VTT): сцены с картой и сеткой, токены, линейка, стены и двери, свет, зрение и туман войны, бой и инициатива, окно для игроков.
+// VTT Workshop © Sardor Isakhodjaev
+const Table = (() => {
+  // масштаб канвы тумана относительно карты
+
+  // пробел зажат: мышь двигает карту при любом инструменте
+
+  // что открыто в интерфейсе стола: левая и правая панели, выпадающие блоки
+
+  // части стола вынесены в отдельные модули-фабрики (attack.js, table-*.js); им нужны сцена, персонажи и функции стола — доступ через этот объект
+  const T = {
+    get blockers() {
+      return blockers;
+    },
+    get cast() {
+      return cast;
+    },
+    get cell() {
+      return cell;
+    },
+    get cellsD() {
+      return cellsD;
+    },
+    get draw() {
+      return draw;
+    },
+    get panel() {
+      return panel;
+    },
+    get push() {
+      return push;
+    },
+    get save() {
+      return save;
+    },
+    get tc() {
+      return tc;
+    },
+    get bbox() {
+      return bbox;
+    },
+    get floorNext() {
+      return floorNext;
+    },
+    get floors() {
+      return floors;
+    },
+    get handout() {
+      return handout;
+    },
+    get atkLogHTML() {
+      return atkLogHTML;
+    },
+    get engOf() {
+      return engOf;
+    },
+    get needThen() {
+      return needThen;
+    },
+    get reloadDone() {
+      return reloadDone;
+    },
+    get targetBox() {
+      return targetBox;
+    },
+    get tokLight() {
+      return tokLight;
+    },
+    get tokVision() {
+      return tokVision;
+    },
+    get addToken() {
+      return addToken;
+    },
+    get attack() {
+      return attack;
+    },
+    get blankScene() {
+      return blankScene;
+    },
+    get centerOn() {
+      return centerOn;
+    },
+    get command() {
+      return command;
+    },
+    get fateAdjust() {
+      return fateAdjust;
+    },
+    get fit() {
+      return fit;
+    },
+    get give() {
+      return give;
+    },
+    get goScene() {
+      return goScene;
+    },
+    get groupRoll() {
+      return groupRoll;
+    },
+    get gurpsTok() {
+      return gurpsTok;
+    },
+    get inCampScene() {
+      return inCampScene;
+    },
+    get need() {
+      return need;
+    },
+    get pickLib() {
+      return pickLib;
+    },
+    get resCharTrack() {
+      return resCharTrack;
+    },
+    get setTool() {
+      return setTool;
+    },
+    get subBar() {
+      return subBar;
+    },
+    get swapMag() {
+      return swapMag;
+    },
+    get targetCalc() {
+      return targetCalc;
+    },
+    get tickConds() {
+      return tickConds;
+    },
+    get undoAttack() {
+      return undoAttack;
+    },
+    get useCamp() {
+      return useCamp;
+    },
+    get versus() {
+      return versus;
+    },
+    get xpDialog() {
+      return xpDialog;
+    },
+    get drawingAt() {
+      return drawingAt;
+    },
+    get lightAt() {
+      return lightAt;
+    },
+    get mSnapPt() {
+      return mSnapPt;
+    },
+    get runZones() {
+      return runZones;
+    },
+    get simplify() {
+      return simplify;
+    },
+    get snap() {
+      return snap;
+    },
+    get toWorld() {
+      return toWorld;
+    },
+    get tokMenu() {
+      return tokMenu;
+    },
+    get tokenAt() {
+      return tokenAt;
+    },
+    get wallAt() {
+      return wallAt;
+    },
+    get wallShapePts() {
+      return wallShapePts;
+    },
+    get computeVis() {
+      return computeVis;
+    },
+    get drawTpl() {
+      return drawTpl;
+    },
+    get img() {
+      return img;
+    },
+    get outlineSegs() {
+      return outlineSegs;
+    },
+    get shapePts() {
+      return shapePts;
+    },
+  };
+  // ---------- данные ----------
+  function blankScene(n) {
+    return {
+      id: uid(),
+      name: n || 'Новая сцена',
+      map: null,
+      w: 30 * 70,
+      h: 20 * 70,
+      bg: '#0d1418',
+      grid: { size: 70, type: 'square', color: '#9fe8e0', alpha: 0.18, unit: 1.5, unitName: 'м' },
+      darkness: 0,
+      fog: true,
+      walls: [],
+      lights: [],
+      drawings: [],
+      tokens: [],
+      combat: { on: false, round: 1, mode: 'pass', list: [], active: null },
+      explored: null,
+    };
+  }
+  // Персонажи грузятся по требованию: полные данные — только у тех, чьи токены стоят на текущей сцене; для списка «Добавить» хватает краткого перечня.
+
+  async function need(ids) {
+    const want = ids || (TS.sc ? TS.sc.tokens.map(t => t.charId).filter(Boolean) : []),
+      miss = [...new Set(want)].filter(id => !TS.chars[id]);
+    if (!miss.length) return 0;
+    await Promise.all(
+      miss.map(async id => {
+        const full = await api.charLoad(id);
+        if (full) TS.chars[id] = full;
+      })
+    );
+    return miss.length;
+  }
+  const needThen = () =>
+    need().then(n => {
+      if (n) {
+        TS.dirtyVis = true;
+        panel();
+      }
+    });
+  async function load() {
+    TS.store = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
+    if (!TS.store.scenes.length) {
+      const s = blankScene('Первая сцена');
+      TS.store.scenes.push(s);
+      TS.store.active = s.id;
+    }
+    TS.store.scenes.forEach(s => {
+      s.drawings = s.drawings || [];
+    });
+    TS.sc = TS.store.scenes.find(s => s.id === TS.store.active) || TS.store.scenes[0];
+    TS.roster = await api.charList();
+    await need();
+  }
+  function save(now) {
+    clearTimeout(TS.saveT);
+    TS.saveT = setTimeout(
+      () => {
+        if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
+        Parts.save('table', 'scenes', TS.store);
+      },
+      now ? 0 : 600
+    );
+    push();
+  }
+  function push() {
+    clearTimeout(TS.pushT);
+    TS.pushT = setTimeout(() => {
+      const payload = {
+        scene: { ...TS.sc, explored: TS.expC ? TS.expC.toDataURL('image/png') : TS.sc.explored },
+        chars: Object.fromEntries(
+          TS.sc.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])
+        ),
+      };
+      if (api.tablePush) api.tablePush(payload);
+      else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').postMessage(payload);
+    }, 150);
+  }
+  const slimChar = c => ({
+    id: c.id,
+    name: c.name,
+    portrait: c.portrait,
+    system: c.system,
+    data: c.data,
+    token: c.token,
+    items: (c.items || []).filter(i => i.cat === 'Доспехи'),
+  });
+  const img = src => {
+    if (!src) return null;
+    if (!TS.imgs[src]) {
+      const i = imgX();
+      i.onload = () => {
+        TS.dirtyVis = true;
+        draw();
+      };
+      i.src = src;
+      TS.imgs[src] = i;
+    }
+    return TS.imgs[src].complete ? TS.imgs[src] : null;
+  };
+
+  const { shapePts, outlineSegs, simplify, blockers, cast, cell, tc, tokVision, tokLight, computeVis } = makeVision(T);
+  const { draw, bbox, wallShapePts, drawingAt } = makeDraw(T);
+  // ---------- ввод ----------
+  const toWorld = e => {
+    const r = TS.cv.getBoundingClientRect();
+    return [(e.clientX - r.left - TS.view.x) / TS.view.s, (e.clientY - r.top - TS.view.y) / TS.view.s];
+  };
+
+  const { drawTpl, cellsD, mSnapPt, snap, tokenAt, lightAt, wallAt } = makeRuler(T);
+  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey } = makeInput(T);
+  function setTool(t) {
+    TS.tool = t;
+    TS.wallStart = null;
+    if (TS.drag && TS.drag.poly) TS.drag = null;
+    const sb = $('.tb-sub', TS.root);
+    if (sb) sb.innerHTML = subBar();
+    $$('[data-ttool]', TS.root).forEach(b => b.classList.toggle('on', b.dataset.ttool === t));
+    TS.cv.style.cursor = t === 'select' ? 'default' : 'crosshair';
+    draw();
+  }
+
+  function subBar() {
+    const sel = (key, list, cur, title) =>
+      HTM`<label class="tb-dd" title="${title}"><small>${title}</small><select data-tsel="${key}">${list
+        .map(([id, n]) => `<option value="${id}"${cur === id ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select>\
+        </label>`;
+    const tip = t => `<button type="button" class="tb-ib" data-ttip="1" title="${esc(t)}">?</button>`;
+    if (TS.tool === 'walls')
+      return (
+        sel(
+          'wall',
+          [
+            ['seg', 'Отрезки'],
+            ['free', 'Кистью'],
+            ['rect', 'Прямоугольник'],
+            ['circle', 'Круг'],
+          ],
+          TS.wallMode,
+          'Стены'
+        ) + tip('Отрезки: клик — точка, Ctrl — дверь, Shift — без привязки, Esc — закончить. Правый клик по стене — удалить.')
+      );
+    if (TS.tool === 'ping') return tip('Клик — метка для всех. Shift+клик — метка и экраны игроков переезжают к ней.');
+    if (TS.tool === 'measure')
+      return (
+        sel(
+          'shape',
+          [
+            ['line', 'Линейка'],
+            ['circle', 'Круг'],
+            ['square', 'Квадрат'],
+            ['cone', 'Конус'],
+            ['beam', 'Луч'],
+          ],
+          TS.mShape,
+          'Форма'
+        ) +
+        sel(
+          'snap',
+          [
+            ['center', 'К центру клетки'],
+            ['corner', 'К углу'],
+            ['none', 'Без привязки'],
+          ],
+          TS.mSnap,
+          'Привязка'
+        ) +
+        HTM`<select data-tmlinger="1" title="Сколько держится линейка после отпускания">${[
+          [0, 'гаснет сразу'],
+          [1500, 'держится 1,5 с'],
+          [5000, 'держится 5 с'],
+          [-1, 'до следующего клика'],
+        ]
+          .map(([v, n]) => `<option value="${v}"${(TS.ui.linger ?? 1500) === v ? ' selected' : ''}>${n}</option>`)
+          .join('')}\
+          </select>` +
+        (TS.mShape !== 'line'
+          ? HTM`<label class="chk small" title="Шаблон остается на карте, его видят и игроки"><input type="checkbox" data-tmk${TS.mKeep ? ' checked' : ''}>\
+            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" title="Цвет шаблона">`
+          : '') +
+        ((TS.sc.templates || []).length
+          ? `<button type="button" class="tb-ib wide" data-tmclr="1" title="Убрать шаблоны с карты">× ${TS.sc.templates.length}</button>`
+          : '') +
+        tip('Shift — без привязки. Токены в области подсвечиваются.')
+      );
+    if (TS.tool === 'draw')
+      return (
+        sel(
+          'draw',
+          [
+            ['free', 'Карандаш'],
+            ['line', 'Линия'],
+            ['rect', 'Прямоугольник'],
+            ['ellipse', 'Эллипс'],
+            ['poly', 'Многоугольник'],
+            ['text', 'Текст'],
+          ],
+          TS.drawMode,
+          'Рисунок'
+        ) +
+        HTM`<input type="color" data-tst="color" value="${TS.style.color}" title="Цвет"><label class="tb-dd" title="Толщина линии">\
+          <small>Толщина</small><input type="number" min="1" max="40" data-tst="width" value="${TS.style.width}"></label>
+      <details class="tb-menu">\
+          <summary title="Свойства рисунка">Свойства</summary><div><label class="chk small"><input type="checkbox" data-tst="fill"${TS.style.fill ? ' checked' : ''}\
+          >\
+          <span>Заливка</span></label><label class="chk small"><input type="checkbox" data-tst="blocks"${TS.style.blocks ? ' checked' : ''}>\
+          <span>Перекрывает обзор</span></label><label class="chk small"><input type="checkbox" data-tst="gm"${TS.style.gm ? ' checked' : ''}>\
+          <span>Только ведущему</span></label></div></details>` +
+        (TS.drawMode === 'poly' ? tip('Клик — точка, двойной клик или Enter — замкнуть, Esc — оставить открытым.') : '')
+      );
+    return '';
+  }
+  const { gurpsTok, targetCalc, engOf, reloadDone, swapMag, targetBox, attack, undoAttack, fateAdjust, atkLogHTML } = makeAttack(T);
+  const { runZones, tokMenu, groupRoll } = makeZones(T);
+  const {
+    inCampScene,
+    floors,
+    floorNext,
+    goScene,
+    give,
+    xpDialog,
+    command,
+    versus,
+    panel,
+    centerOn,
+    fit,
+    addToken,
+    tickConds,
+    resCharTrack,
+  } = makePanels(T);
+  const { onClick, onField } = makeEvents(T);
+  // ---------- открыть стол ----------
+  const useCamp = id => {
+    TS.store.camp = id || '';
+    let s = TS.store.scenes.find(x => x.id === TS.store.active && inCampScene(x)) || TS.store.scenes.find(inCampScene);
+    if (!s) {
+      s = blankScene('Первая сцена');
+      if (TS.store.camp) s.camp = TS.store.camp;
+      TS.store.scenes.push(s);
+    }
+    TS.sc = s;
+    TS.store.active = s.id;
+    TS.sel = TS.selLight = null;
+    TS.expC = TS.visC = null;
+    TS.dirtyVis = true;
+    needThen();
+  };
+  async function open(el, camp) {
+    TS.root = el;
+    TS.player = false;
+    await load();
+    if (typeof G$.Lore !== 'undefined') await G$.Lore.ensure();
+    if (TS.store.camp && !G$.Lore.book(TS.store.camp)) TS.store.camp = '';
+    if (camp !== undefined) useCamp(camp);
+    else if (!inCampScene(TS.sc)) useCamp(TS.store.camp);
+    TS.sysCache = await api.sysGet('fom2').catch(() => null);
+    const TL = [
+      ['select', 'Выбор и перемещение', 'character', 'V'],
+      ['measure', 'Линейка и шаблоны', 'map', 'R'],
+      ['walls', 'Стены и двери', 'shield', 'W'],
+      ['draw', 'Рисование', 'texts', 'D'],
+      ['light', 'Свет', 'light', 'L'],
+      ['ping', 'Метка', 'vision', 'P'],
+    ];
+    TS.root.innerHTML = HTM`<div class="tb fv${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas>
+      <div class="tb-top">\
+      <button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Сцены, настройки сцены, добавить на сцену">${icon('map')}<span \
+      class="tb-scn">\
+      </span>${icon('chevron')}</button>
+        <span class="sp"></span>
+        <label class="tb-ib tg" title="Туман войны для ведущего">\
+      <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''}>${icon('fog')}</label>
+        <label class="tb-ib tg" title="Смотреть глазами игроков">\
+      <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''}>${icon('vision')}</label>
+        <span class="tb-fl row gap">\
+      </span><button type="button" class="tb-ib" data-tfit="1" title="Показать всю карту">${icon('template')}</button>
+        <button type="button" class="tb-ib \
+      wide" data-tplayer="1" title="Открыть окно игроков на втором экране">${icon('export')}Игрокам</button>
+        <button type="button" class="tb-ib${TS.ui.right ? ' on' : ''}" \
+      data-tui="right" title="Панель токена и боя">${icon('initiative')}</button>\
+      </div>
+      <div class="tb-rail">${TL.map(
+        ([id, n, ic, k]) =>
+          `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" title="${n} (${k})">${icon(ic)}</button>`
+      ).join('')}\
+      </div>
+      \
+      <div class="tb-sub">\
+      </div>
+      <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}></aside>
+      <div class="tb-hint muted">Пробел + мышь — двигать карту при любом инструменте. \
+      Колесо — масштаб. Двойной клик по двери — открыть или закрыть. Delete — убрать выбранное.</div>\
+      </section><aside class="tb-r"></aside></div>`;
+    TS.cv = $('.tb-cv', TS.root);
+    TS.ctx = TS.cv.getContext('2d');
+    panel();
+    TS.dirtyVis = true;
+    TS.cv.onpointerdown = onDown;
+    window.onpointermove = onMove;
+    window.onpointerup = onUp;
+    TS.cv.onwheel = onWheel;
+    TS.cv.oncontextmenu = e => e.preventDefault();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('keyup', onKeyUp);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('keyup', onKeyUp);
+    if (!open._blur) {
+      open._blur = true;
+      window.addEventListener('blur', () => {
+        TS.spaceDown = false;
+      });
+    }
+    new ResizeObserver(() => draw()).observe(TS.cv);
+    setTimeout(fit, 30);
+    setTool(TS.tool);
+    TS.root.onclick = onClick;
+    TS.root.oninput = e => onField(e, false);
+    TS.root.onchange = e => onField(e, true);
+  }
+
+  // ---------- окно игроков ----------
+  function openPlayer(el) {
+    TS.root = el;
+    TS.player = true;
+    document.body.classList.add('player-mode');
+    el.innerHTML = `<canvas class="tb-cv full"></canvas><div class="pl-wait muted" id="plWait">Ждем сцену от ведущего…</div>`;
+    TS.cv = $('.tb-cv', el);
+    TS.ctx = TS.cv.getContext('2d');
+    TS.cv.onpointerdown = onDown;
+    window.onpointermove = onMove;
+    window.onpointerup = onUp;
+    TS.cv.onwheel = onWheel;
+    TS.cv.oncontextmenu = e => e.preventDefault();
+    new ResizeObserver(() => draw()).observe(TS.cv);
+    let first = true;
+    const recv = p => {
+      if (p && 'handout' in p) return showHandout(el, p.handout);
+      if (!p || !p.scene) return;
+      const prevId = TS.sc && TS.sc.id;
+      TS.sc = p.scene;
+      TS.sc.drawings = TS.sc.drawings || [];
+      Object.assign(TS.chars, p.chars || {});
+      $('#plWait') && $('#plWait').remove();
+      if (prevId !== TS.sc.id) {
+        TS.expC = TS.visC = null;
+      } else if (p.scene.explored) {
+        const i = imgX();
+        i.onload = () => {
+          if (TS.expC) {
+            TS.expC.getContext('2d').drawImage(i, 0, 0, TS.expC.width, TS.expC.height);
+          }
+          TS.dirtyVis = true;
+          draw();
+        };
+        i.src = p.scene.explored;
+      }
+      if (TS.sc._ping && (!TS.pingAt || TS.sc._ping.t !== TS.pingAt.t) && Date.now() - TS.sc._ping.t < 4000) {
+        TS.pingAt = { ...TS.sc._ping, t: Date.now() };
+        if (TS.sc._ping.focus && TS.cv) {
+          TS.view.x = TS.cv.clientWidth / 2 - TS.sc._ping.x * TS.view.s;
+          TS.view.y = TS.cv.clientHeight / 2 - TS.sc._ping.y * TS.view.s;
+        }
+      }
+      TS.dirtyVis = true;
+      if (first || prevId !== TS.sc.id) {
+        first = false;
+        setTimeout(fit, 20);
+      } else draw();
+    };
+    if (api.onTableData) api.onTableData(recv);
+    else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').onmessage = e => recv(e.data);
+    Parts.load('table', 'scenes').then(s => {
+      if (s && !TS.sc) {
+        const scene = s.scenes.find(x => x.id === s.active) || s.scenes[0];
+        if (scene)
+          Promise.all(scene.tokens.filter(t => t.charId).map(t => api.charLoad(t.charId))).then(cs => {
+            const m = {};
+            cs.filter(Boolean).forEach(c => (m[c.id] = c));
+            recv({ scene, chars: m });
+          });
+      }
+    });
+    api
+      .sysGet('fom2')
+      .then(s => {
+        TS.sysCache = s;
+        draw();
+      })
+      .catch(() => {});
+  }
+  // раздаточный материал из лора: картинка и текст поверх стола игроков
+  function showHandout(el, h) {
+    let o = $('#handout', el);
+    if (o) o.remove();
+    if (!h) return;
+    o = document.createElement('div');
+    o.id = 'handout';
+    o.className = 'handout';
+    o.innerHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" title="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${h.img}" alt="">` : ''}\
+      <div \
+      class="ho-t">${h.html || ''}</div>\
+      </div>`;
+    o.querySelector('.ho-x').onclick = () => o.remove();
+    el.appendChild(o);
+  }
+  async function handout(h) {
+    if (api.tableOpenPlayer) {
+      await api.tableOpenPlayer();
+      setTimeout(() => api.tablePush({ handout: h }), 1200);
+    } else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').postMessage({ handout: h });
+  }
+  // добавить токен на активную сцену извне (хроника, мастерская токенов), без открытого стола
+  async function addExternal(o) {
+    const st = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
+    if (!st.scenes.length) {
+      const s = blankScene('Первая сцена');
+      st.scenes.push(s);
+      st.active = s.id;
+    }
+    const s = st.scenes.find(x => x.id === st.active) || st.scenes[0],
+      c = (s.grid || {}).size || 70,
+      n = s.tokens.length;
+    s.tokens = s.tokens || [];
+    s.tokens.push({
+      id: uid(),
+      size: 1,
+      x: (2 + (n % 8)) * c,
+      y: (2 + Math.floor(n / 8)) * c,
+      vision: { dark: 0 },
+      light: { dim: 0 },
+      ...o,
+    });
+    await Parts.save('table', 'scenes', st);
+    return s.name;
+  }
+  // выбор картинки токена из библиотеки мастерской токенов
+  async function pickLib() {
+    const lib = (await api.kvGet('tokens', [])) || [];
+    if (!lib.length) {
+      toast('Библиотека токенов пуста: собери токен в «Мастерской токенов»', 'bad');
+      return null;
+    }
+    return new Promise(res => {
+      const box = G$.Rules.modal(
+        HTM`<h2>Библиотека токенов</h2><div class="tk-lib">${lib
+          .map(
+            t =>
+              HTM`<figure class="tk-it"><button type="button" data-tkp="${t.id}"><img src="${t.png}" alt=""></button><figcaption>${esc(t.name)}</figcaption>\
+                </figure>`
+          )
+          .join('')}\
+          </div>`
+      );
+      box.onclick = e => {
+        const b = e.target.closest('[data-tkp]');
+        if (!b) return;
+        $('#mdl').remove();
+        res(lib.find(x => x.id === b.dataset.tkp).png);
+      };
+    });
+  }
+  return { open, openPlayer, handout, addExternal, pickLib, _dbg: () => ({ view: TS.view, sc: TS.sc, chars: TS.chars }) };
+})();
+
+export { Table };

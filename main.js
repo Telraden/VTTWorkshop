@@ -1,0 +1,720 @@
+// VTT Workshop — главный процесс Electron
+// © Sardor Isakhodjaev. Все права защищены.
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol } = require('electron');
+const crypto = require('crypto');
+const path = require('path');
+const fs = require('fs');
+
+const ROOT = __dirname;
+const BUILTIN_SYS = path.join(ROOT, 'app', 'systems');
+const SAMPLES = path.join(ROOT, 'app', 'samples');
+let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR;
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
+const { addFields } = require('./pdfform');
+app.setName('VTT Workshop');
+
+function ensureDirs() {
+  DATA = app.getPath('userData');
+  CHARS = path.join(DATA, 'characters');
+  USYS = path.join(DATA, 'systems');
+  FRAG = path.join(DATA, 'fragments.json');
+  TPLS = path.join(DATA, 'templates');
+  BAK = path.join(DATA, 'backups');
+  IMGDIR = path.join(DATA, 'images');
+  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR]) fs.mkdirSync(d, { recursive: true });
+  // первый запуск: примеры персонажей
+  if (fs.readdirSync(CHARS).filter(f => f.endsWith('.json')).length === 0 && fs.existsSync(SAMPLES)) {
+    for (const f of fs.readdirSync(SAMPLES)) if (f.endsWith('.json')) fs.copyFileSync(path.join(SAMPLES, f), path.join(CHARS, f));
+  }
+}
+
+// Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
+const wfile = (p, data, enc) => {
+  const tmp = p + '.tmp-' + process.pid;
+  try {
+    fs.writeFileSync(tmp, data, enc);
+    fs.renameSync(tmp, p);
+  } catch (e) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch (x) {
+      /* сбой не мешает работе: остается значение по умолчанию */
+    }
+    fs.writeFileSync(p, data, enc);
+  }
+};
+const openExt = url => {
+  try {
+    const u = new URL(url);
+    if (['http:', 'https:', 'mailto:'].includes(u.protocol)) shell.openExternal(url);
+  } catch (e) {
+    /* сбой не мешает работе: остается значение по умолчанию */
+  }
+};
+const readJSON = (p, d = null) => {
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch (e) {
+    return d;
+  }
+};
+// Картинки хранятся файлами в userData/images, в данных остается короткая ссылка vttimg://i/<имя>.
+// Туман войны (поле explored) остается в данных: он меняется при каждом шаге токена.
+// ext — вынести картинки из текста JSON в файлы; inl — вернуть их в текст (выгрузка, резервная копия).
+const IMG_RE = /(?<!"explored":")data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]{1024,})/g,
+  REF_RE = /vttimg:\/\/i\/([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
+const ext = s =>
+  String(s).replace(IMG_RE, (m, t, b64) => {
+    try {
+      const e = t === 'jpg' ? 'jpeg' : t,
+        name = crypto.createHash('sha1').update(b64).digest('hex').slice(0, 20) + '.' + e,
+        p = path.join(IMGDIR, name);
+      if (!fs.existsSync(p)) wfile(p, Buffer.from(b64, 'base64'));
+      return 'vttimg://i/' + name;
+    } catch (er) {
+      return m;
+    }
+  });
+const inl = s =>
+  String(s).replace(REF_RE, (m, name) => {
+    try {
+      return `data:image/${name.split('.')[1]};base64,` + fs.readFileSync(path.join(IMGDIR, name)).toString('base64');
+    } catch (er) {
+      return m;
+    }
+  });
+const writeJSON = (p, v) => wfile(p, ext(JSON.stringify(v)));
+function dataFiles() {
+  const o = [];
+  for (const d of [CHARS, TPLS]) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) o.push(path.join(d, f));
+  for (const f of fs.readdirSync(DATA)) if (/^store-.*\.json$/.test(f)) o.push(path.join(DATA, f));
+  if (fs.existsSync(FRAG)) o.push(FRAG);
+  return o;
+}
+// при запуске: старые данные с картинками внутри переводятся в файлы; файлы, на которые никто не ссылается, удаляются (через сутки)
+function imagesStartup() {
+  try {
+    const used = new Set();
+    // перед первым переводом картинок в файлы — полная копия данных как были
+    const mark = path.join(BAK, 'before-images.json');
+    if (!fs.existsSync(mark) && dataFiles().some(p => fs.readFileSync(p, 'utf8').includes('data:image/')))
+      wfile(mark, JSON.stringify(backupData()));
+    for (const p of dataFiles()) {
+      let t = fs.readFileSync(p, 'utf8');
+      if (t.includes('data:image/')) {
+        const n = ext(t);
+        if (n !== t) {
+          wfile(p, n);
+          t = n;
+        }
+      }
+      for (const m of t.matchAll(REF_RE)) used.add(m[1]);
+    }
+    const now = Date.now();
+    for (const f of fs.readdirSync(IMGDIR)) {
+      if (used.has(f)) continue;
+      const p = path.join(IMGDIR, f);
+      if (now - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p);
+    }
+  } catch (e) {
+    console.error('images', e);
+  }
+}
+const safeId = id => String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+
+function listSystems() {
+  const out = [];
+  for (const [dir, builtin] of [
+    [BUILTIN_SYS, true],
+    [USYS, false],
+  ]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir)) {
+      const p = path.join(dir, name, 'system.json');
+      const p2 = path.join(dir, name);
+      const j = fs.existsSync(p) ? readJSON(p) : name.endsWith('.json') ? readJSON(p2) : null;
+      if (j && j.id)
+        out.push({
+          id: j.id,
+          name: j.name,
+          version: j.version,
+          engine: j.engine,
+          base: j.base || '',
+          builtin,
+          file: fs.existsSync(p) ? p : p2,
+        });
+    }
+  }
+  return out;
+}
+
+// резервная копия: все персонажи, свои шаблоны и фрагменты одним файлом
+function backupData() {
+  const rd = dir =>
+    fs
+      .readdirSync(dir)
+      .filter(f => f.endsWith('.json'))
+      .map(f => readJSON(path.join(dir, f)))
+      .filter(Boolean);
+  const store = {};
+  for (const f of fs.readdirSync(DATA).filter(f => /^store-.*\.json$/.test(f))) store[f.slice(6, -5)] = readJSON(path.join(DATA, f));
+  return JSON.parse(
+    inl(
+      JSON.stringify({
+        app: 'VTT Workshop',
+        kind: 'backup',
+        created: new Date().toISOString(),
+        chars: rd(CHARS),
+        templates: rd(TPLS),
+        fragments: readJSON(FRAG, []),
+        store,
+      })
+    )
+  );
+}
+function autoBackup() {
+  try {
+    const name = 'auto-' + new Date().toISOString().slice(0, 10) + '.json',
+      p = path.join(BAK, name);
+    if (!fs.existsSync(p)) wfile(p, JSON.stringify(backupData()));
+    const all = fs
+      .readdirSync(BAK)
+      .filter(f => f.startsWith('auto-'))
+      .sort();
+    while (all.length > 14) fs.unlinkSync(path.join(BAK, all.shift()));
+  } catch (e) {
+    console.error('autoBackup', e);
+  }
+}
+let playerWin = null;
+function openPlayerWindow() {
+  if (playerWin && !playerWin.isDestroyed()) {
+    playerWin.focus();
+    return;
+  }
+  playerWin = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    backgroundColor: '#05080a',
+    title: 'VTT Workshop — стол для игроков',
+    autoHideMenuBar: true,
+    icon: path.join(ROOT, 'app', 'assets', 'brand', 'app-icon-256.png'),
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: { player: '1' } });
+  playerWin.webContents.setWindowOpenHandler(({ url }) => {
+    openExt(url);
+    return { action: 'deny' };
+  });
+  playerWin.webContents.on('will-navigate', (e, url) => {
+    if (!/\/app\/index\.html(\?|#|$)/.test(url)) {
+      e.preventDefault();
+      openExt(url);
+    }
+  });
+  playerWin.on('closed', () => {
+    playerWin = null;
+  });
+}
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1320,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    backgroundColor: '#07090b',
+    title: 'VTT Workshop',
+    autoHideMenuBar: true,
+    icon: path.join(ROOT, 'app', 'assets', 'brand', 'app-icon-256.png'),
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  // --dbg: имена модулей видны как глобальные — нужно сценариям проверки
+  win.loadFile(path.join(ROOT, 'app', 'index.html'), process.argv.includes('--dbg') ? { query: { dbg: '1' } } : undefined);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExt(url);
+    return { action: 'deny' };
+  });
+  // окно не уходит со страницы приложения: перетащенный файл или ссылка в тексте открываются снаружи
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!/\/app\/index\.html(\?|#|$)/.test(url)) {
+      e.preventDefault();
+      openExt(url);
+    }
+  });
+}
+
+app.whenReady().then(() => {
+  ensureDirs();
+  imagesStartup();
+  protocol.handle('vttimg', req => {
+    try {
+      const name = path.basename(new URL(req.url).pathname);
+      if (!/^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/.test(name)) return new Response('', { status: 404 });
+      return new Response(fs.readFileSync(path.join(IMGDIR, name)), {
+        headers: {
+          'content-type': 'image/' + name.split('.')[1],
+          'access-control-allow-origin': '*',
+          'cache-control': 'max-age=31536000, immutable',
+        },
+      });
+    } catch (e) {
+      return new Response('', { status: 404 });
+    }
+  });
+
+  ipcMain.handle('sys:list', () => listSystems());
+  // сеттинг поверх другой системы (поле base): шаблоны и прочее берутся у основы, свои поля замещают
+  const sysGet = id => {
+    const L = listSystems(),
+      s = L.find(x => x.id === id);
+    if (!s) return null;
+    const j = readJSON(s.file);
+    if (j && j.base && j.base !== id) {
+      const b = sysGet(j.base);
+      if (b) return { ...b, ...j };
+    }
+    return j;
+  };
+  ipcMain.handle('sys:get', (_, id) => sysGet(id));
+  ipcMain.handle('sys:install', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Пакет системы',
+      filters: [{ name: 'Пакет системы', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const j = readJSON(r.filePaths[0]);
+    if (!j || !j.id || !j.name) throw new Error('Это не пакет системы: нет полей id и name');
+    const dir = path.join(USYS, safeId(j.id));
+    fs.mkdirSync(dir, { recursive: true });
+    wfile(path.join(dir, 'system.json'), JSON.stringify(j));
+    return { id: j.id, name: j.name };
+  });
+  ipcMain.handle('sys:remove', (_, id) => {
+    const d = path.join(USYS, safeId(id));
+    if (fs.existsSync(d)) fs.rmSync(d, { recursive: true });
+    return true;
+  });
+
+  ipcMain.handle('char:list', () =>
+    fs
+      .readdirSync(CHARS)
+      .filter(f => f.endsWith('.json'))
+      .map(f => {
+        const j = readJSON(path.join(CHARS, f));
+        if (!j) return null;
+        return {
+          id: j.id,
+          name: j.name,
+          system: j.system,
+          updated: j.updated,
+          campaign: j.campaign || '',
+          campId: j.campId || '',
+          portrait: j.portrait ? true : false,
+          concept: (j.data && j.data.aspects && j.data.aspects[0] && j.data.aspects[0].name) || '',
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
+  );
+  ipcMain.handle('char:load', (_, id) => readJSON(path.join(CHARS, safeId(id) + '.json')));
+  ipcMain.handle('char:save', (_, c) => {
+    c.updated = new Date().toISOString();
+    writeJSON(path.join(CHARS, safeId(c.id) + '.json'), c);
+    return c.updated;
+  });
+  ipcMain.handle('char:delete', (_, id) => {
+    const p = path.join(CHARS, safeId(id) + '.json');
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+    return true;
+  });
+  ipcMain.handle('char:export', async (e, c) => {
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+      defaultPath: (c.name || 'персонаж') + '.json',
+      filters: [{ name: 'Персонаж', extensions: ['json'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    wfile(r.filePath, inl(JSON.stringify(c, null, 1)));
+    return r.filePath;
+  });
+  ipcMain.handle('char:import', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      filters: [{ name: 'Персонаж', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return readJSON(r.filePaths[0]);
+  });
+
+  ipcMain.handle('frag:load', () => readJSON(FRAG, []));
+  ipcMain.handle('frag:save', (_, list) => {
+    writeJSON(FRAG, list);
+    return true;
+  });
+
+  ipcMain.handle('img:pick', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      filters: [{ name: 'Изображение', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const p = r.filePaths[0],
+      ext = path.extname(p).slice(1).toLowerCase().replace('jpg', 'jpeg');
+    return `data:image/${ext};base64,` + fs.readFileSync(p).toString('base64');
+  });
+
+  const TEST_SAVE = process.env.VTT_TEST_SAVE || '';
+  ipcMain.handle('print:pdf', async (e, o) => {
+    o = typeof o === 'string' ? { name: o } : o || {};
+    const win = BrowserWindow.fromWebContents(e.sender);
+    // для автоматической проверки экспорта: папка задана переменной окружения — окно выбора файла не показывается
+    const r = TEST_SAVE
+      ? { filePath: path.join(TEST_SAVE, (o.name || 'лист') + '.pdf') }
+      : await dialog.showSaveDialog(win, {
+          defaultPath: (o.name || 'лист') + '.pdf',
+          filters: [{ name: 'PDF', extensions: ['pdf'] }],
+        });
+    if (r.canceled || !r.filePath) return null;
+    let pdf = await e.sender.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      preferCSSPageSize: true,
+      margins: o.canvas ? { marginType: 'none' } : { marginType: 'default' },
+    });
+    if (o.fields && o.fields.length) pdf = Buffer.from(await addFields(pdf, o.fields));
+    wfile(r.filePath, pdf);
+    if (!TEST_SAVE) shell.openPath(r.filePath);
+    return r.filePath;
+  });
+  ipcMain.handle('tpl:list', () =>
+    fs
+      .readdirSync(TPLS)
+      .filter(f => f.endsWith('.json'))
+      .map(f => readJSON(path.join(TPLS, f)))
+      .filter(Boolean)
+  );
+  ipcMain.handle('tpl:save', (_, t) => {
+    writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
+    return true;
+  });
+  ipcMain.handle('tpl:delete', (_, id) => {
+    const p = path.join(TPLS, safeId(id) + '.json');
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+    return true;
+  });
+  ipcMain.handle('tpl:export', async (e, t) => {
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+      defaultPath: (t.name || 'шаблон') + '.vttsheet.json',
+      filters: [{ name: 'Шаблон листа', extensions: ['json'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    wfile(r.filePath, JSON.stringify(t, null, 1));
+    return r.filePath;
+  });
+  ipcMain.handle('tpl:import', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      filters: [{ name: 'Шаблон листа', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const j = readJSON(r.filePaths[0]);
+    if (!j || !j.pages) throw new Error('Это не шаблон листа');
+    return j;
+  });
+  ipcMain.handle('print:paper', e => new Promise(res => e.sender.print({ printBackground: true }, ok => res(ok))));
+  ipcMain.handle('bak:make', async e => {
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+      defaultPath: 'VTT Workshop копия ' + new Date().toISOString().slice(0, 10) + '.json',
+      filters: [{ name: 'Резервная копия', extensions: ['json'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    wfile(r.filePath, JSON.stringify(backupData()));
+    return r.filePath;
+  });
+  ipcMain.handle('bak:restore', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      defaultPath: BAK,
+      filters: [{ name: 'Резервная копия', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const j = readJSON(r.filePaths[0]);
+    if (!j || j.kind !== 'backup') throw new Error('Это не резервная копия VTT Workshop');
+    let chars = 0,
+      tpls = 0;
+    for (const c of j.chars || []) {
+      const p = path.join(CHARS, safeId(c.id) + '.json');
+      if (fs.existsSync(p)) {
+        const cur = readJSON(p);
+        if (cur && (cur.updated || '') > (c.updated || '')) continue;
+      }
+      writeJSON(p, c);
+      chars++;
+    }
+    for (const t of j.templates || []) {
+      writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
+      tpls++;
+    }
+    if (Array.isArray(j.fragments) && j.fragments.length) {
+      const cur = readJSON(FRAG, []);
+      const ids = new Set(cur.map(f => f.id));
+      wfile(FRAG, JSON.stringify([...cur, ...j.fragments.filter(f => !ids.has(f.id))]));
+    }
+    for (const [k, v] of Object.entries(j.store || {})) {
+      const p = path.join(DATA, 'store-' + safeId(k) + '.json');
+      if (!fs.existsSync(p)) {
+        writeJSON(p, v);
+        continue;
+      }
+      // оглавление хранилища частями: недостающие книги и сцены из копии дописываются в список
+      const cur = readJSON(p);
+      if (v && Array.isArray(v.parts) && cur && Array.isArray(cur.parts)) {
+        const add = v.parts.filter(id => !cur.parts.includes(id));
+        if (add.length) {
+          cur.parts.push(...add);
+          writeJSON(p, cur);
+        }
+      }
+    }
+    return { chars, tpls };
+  });
+  ipcMain.handle('file:saveDataUrl', async (e, name, url) => {
+    const ext = path.extname(name).slice(1) || 'png';
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+      defaultPath: name,
+      filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    wfile(r.filePath, Buffer.from(String(inl(url)).split(',')[1] || '', 'base64'));
+    return r.filePath;
+  });
+  ipcMain.handle('file:saveText', async (e, name, text) => {
+    const ext = path.extname(name).slice(1) || 'txt';
+    const r = TEST_SAVE
+      ? { filePath: path.join(TEST_SAVE, name) }
+      : await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+          defaultPath: name,
+          filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+        });
+    if (r.canceled || !r.filePath) return null;
+    wfile(r.filePath, (ext === 'doc' ? '\ufeff' : '') + inl(text), 'utf8');
+    return r.filePath;
+  });
+  // своя книга правил: пользователь один раз указывает PDF, ссылка «B34» в карточке открывает его на нужной странице
+  ipcMain.handle('book:pick', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Файл книги (PDF)',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
+  ipcMain.handle('book:open', async (e, file, page) => {
+    if (typeof file !== 'string' || !/\.pdf$/i.test(file) || !fs.existsSync(file)) return false;
+    const w = new BrowserWindow({
+      width: 1000,
+      height: 900,
+      title: path.basename(file),
+      autoHideMenuBar: true,
+      icon: path.join(ROOT, 'app', 'assets', 'brand', 'app-icon-256.png'),
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
+    });
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    await w.loadURL(require('url').pathToFileURL(file).href + '#page=' + Math.max(1, Number(page) || 1));
+    return true;
+  });
+  ipcMain.handle('file:openText', async (e, exts, title) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: title || 'Открыть файл',
+      filters: [{ name: 'Файлы', extensions: exts || ['json'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\ufeff/, '') };
+  });
+  ipcMain.handle('kv:get', (_, k, d) => readJSON(path.join(DATA, 'store-' + safeId(k) + '.json'), d ?? null));
+  ipcMain.handle('kv:set', (_, k, v) => {
+    const p = path.join(DATA, 'store-' + safeId(k) + '.json');
+    if (v === null || v === undefined) {
+      try {
+        fs.unlinkSync(p);
+      } catch (e) {
+        /* файла уже нет */
+      }
+      return true;
+    }
+    writeJSON(p, v);
+    return true;
+  });
+  ipcMain.handle('img:inline', (_, s) => inl(s));
+  ipcMain.handle('table:player', () => {
+    openPlayerWindow();
+    return true;
+  });
+  ipcMain.on('table:push', (_, data) => {
+    if (playerWin && !playerWin.isDestroyed()) playerWin.webContents.send('table:data', data);
+  });
+  ipcMain.handle('app:dataDir', () => DATA);
+  ipcMain.handle('app:openData', () => shell.openPath(DATA));
+  // библиотека иконок: файлы в userData/icons/<раздел>/, список в index.json
+  const ICO = path.join(DATA, 'icons'),
+    ICOIX = path.join(ICO, 'index.json');
+  const icoRead = () => {
+    fs.mkdirSync(ICO, { recursive: true });
+    return readJSON(ICOIX, []);
+  };
+  const icoWrite = l => wfile(ICOIX, JSON.stringify(l));
+  const icoSafe = n =>
+    String(n || '')
+      .replace(/[\\/:*?"<>|]+/g, '_')
+      .slice(0, 80) || 'Разное';
+  const IMG = /\.(png|jpe?g|webp|gif|svg)$/i;
+  ipcMain.handle('ico:list', () => ({ base: require('url').pathToFileURL(ICO).href + '/', icons: icoRead() }));
+  ipcMain.handle('ico:import', async (e, kind) => {
+    const r = await dialog.showOpenDialog(
+      BrowserWindow.fromWebContents(e.sender),
+      kind === 'folder'
+        ? { properties: ['openDirectory'] }
+        : {
+            filters: [{ name: 'Архив или картинки', extensions: ['zip', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }],
+            properties: ['openFile', 'multiSelections'],
+          }
+    );
+    if (r.canceled || !r.filePaths.length) return null;
+    const list = icoRead(),
+      have = new Set(list.map(i => i.file));
+    let added = 0;
+    const put = (rel, buf, cat) => {
+      cat =
+        String(cat || 'Разное')
+          .trim()
+          .slice(0, 80) || 'Разное';
+      const dir = icoSafe(cat),
+        name = icoSafe(path.basename(rel));
+      let file = dir + '/' + name,
+        k = 1;
+      while (have.has(file)) file = dir + '/' + k++ + '_' + name;
+      fs.mkdirSync(path.join(ICO, dir), { recursive: true });
+      wfile(path.join(ICO, file), buf);
+      have.add(file);
+      list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), file, cat, name: name.replace(IMG, '') });
+      added++;
+    };
+    for (const fp of r.filePaths) {
+      if (/\.zip$/i.test(fp)) {
+        const Z = new (require('adm-zip'))(fp),
+          ents = Z.getEntries();
+        let map = null;
+        const ix = ents.find(x => /(^|\/)vtt-icons\.json$/.test(x.entryName));
+        if (ix) {
+          try {
+            map = Object.fromEntries(JSON.parse(ix.getData().toString('utf8')).icons.map(i => [i.file, i.cat]));
+          } catch (er) {
+            /* сбой не мешает работе: остается значение по умолчанию */
+          }
+        }
+        ents
+          .filter(x => !x.isDirectory && IMG.test(x.entryName))
+          .forEach(x => {
+            const parts = x.entryName.split('/');
+            const cat = (map && map[x.entryName]) || (parts.length > 1 ? parts[parts.length - 2] : 'Разное');
+            put(x.entryName, x.getData(), cat);
+          });
+      } else if (fs.statSync(fp).isDirectory()) {
+        const walk = d =>
+          fs.readdirSync(d, { withFileTypes: true }).forEach(x => {
+            const f = path.join(d, x.name);
+            if (x.isDirectory()) walk(f);
+            else if (IMG.test(x.name))
+              put(x.name, fs.readFileSync(f), path.basename(d) === path.basename(fp) ? 'Разное' : path.basename(d));
+          });
+        walk(fp);
+      } else if (IMG.test(fp)) put(path.basename(fp), fs.readFileSync(fp), 'Свои');
+    }
+    icoWrite(list);
+    return { added, total: list.length };
+  });
+  ipcMain.handle('ico:update', (_, id, patch) => {
+    const l = icoRead(),
+      i = l.find(x => x.id === id);
+    if (!i) return false;
+    if (patch.cat && patch.cat !== i.cat) {
+      const cat = String(patch.cat).trim().slice(0, 80),
+        dir = icoSafe(cat),
+        nf = dir + '/' + path.basename(i.file);
+      fs.mkdirSync(path.join(ICO, dir), { recursive: true });
+      try {
+        fs.renameSync(path.join(ICO, i.file), path.join(ICO, nf));
+        i.file = nf;
+      } catch (er) {
+        /* сбой не мешает работе: остается значение по умолчанию */
+      }
+      i.cat = cat;
+    }
+    if (patch.name) i.name = patch.name;
+    icoWrite(l);
+    return i;
+  });
+  ipcMain.handle('ico:delete', (_, id) => {
+    const l = icoRead(),
+      i = l.find(x => x.id === id);
+    if (!i) return false;
+    try {
+      fs.unlinkSync(path.join(ICO, i.file));
+    } catch (er) {
+      /* сбой не мешает работе: остается значение по умолчанию */
+    }
+    icoWrite(l.filter(x => x !== i));
+    return true;
+  });
+  ipcMain.handle('ico:clear', () => {
+    fs.rmSync(ICO, { recursive: true, force: true });
+    return true;
+  });
+  // пакеты контента: папка хоумбрю и загрузка по ссылке
+  const HB = path.join(DATA, 'homebrew');
+  ipcMain.handle('asset:json', (_, rel) => {
+    const f = path.join(ROOT, 'app', String(rel).replace(/\.\./g, ''));
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  });
+  ipcMain.handle('hb:list', () => {
+    fs.mkdirSync(HB, { recursive: true });
+    return fs
+      .readdirSync(HB)
+      .filter(f => f.toLowerCase().endsWith('.json'))
+      .map(f => {
+        try {
+          const j = JSON.parse(fs.readFileSync(path.join(HB, f), 'utf8').replace(/^\ufeff/, ''));
+          j.file = f;
+          return j;
+        } catch (e) {
+          return { file: f, error: String(e.message || e) };
+        }
+      });
+  });
+  ipcMain.handle('hb:open', () => {
+    fs.mkdirSync(HB, { recursive: true });
+    return shell.openPath(HB);
+  });
+  ipcMain.handle('net:get', async (_, url) => {
+    if (!/^https?:\/\//i.test(url)) throw new Error('Нужна ссылка http или https');
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
+    if (!r.ok) throw new Error('Ответ ' + r.status);
+    const len = Number(r.headers.get('content-length') || 0);
+    if (len > 30e6) throw new Error('Файл больше 30 МБ');
+    const t = await r.text();
+    if (t.length > 30e6) throw new Error('Файл больше 30 МБ');
+    return t;
+  });
+
+  autoBackup();
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

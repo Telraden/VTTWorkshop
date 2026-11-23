@@ -1,0 +1,363 @@
+import { G$ } from './reg.js';
+import { cvFont } from './util.js';
+import { Conds } from './conds.js';
+import { TS } from './table-state.js';
+import { MAN } from './combat.js';
+// Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
+// Вынесено из table.js. T — доступ к состоянию и функциям стола.
+function makeDraw(T) {
+  // ---------- отрисовка ----------
+  function draw() {
+    if (!TS.cv || !TS.sc) return;
+    const W = TS.cv.clientWidth,
+      H = TS.cv.clientHeight,
+      dpr = window.devicePixelRatio || 1;
+    if (TS.cv.width !== W * dpr || TS.cv.height !== H * dpr) {
+      TS.cv.width = W * dpr;
+      TS.cv.height = H * dpr;
+    }
+    TS.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    TS.ctx.fillStyle = '#05080a';
+    TS.ctx.fillRect(0, 0, W, H);
+    TS.ctx.setTransform(dpr * TS.view.s, 0, 0, dpr * TS.view.s, dpr * TS.view.x, dpr * TS.view.y);
+    TS.ctx.fillStyle = TS.sc.bg || '#0d1418';
+    TS.ctx.fillRect(0, 0, TS.sc.w, TS.sc.h);
+    const m = TS.sc.map && T.img(TS.sc.map);
+    if (m) TS.ctx.drawImage(m, 0, 0, TS.sc.w, TS.sc.h);
+    drawGrid();
+    drawDrawings();
+    (TS.sc.templates || []).forEach(t => T.drawTpl(t, false));
+    if (!TS.player) {
+      // стены и свет видит только ведущий
+      for (const w of TS.sc.walls) {
+        TS.ctx.strokeStyle = w.door ? (w.open ? '#4cc98a' : '#eaf6ff') : '#ef4a5f';
+        TS.ctx.lineWidth = 4 / TS.view.s;
+        TS.ctx.beginPath();
+        TS.ctx.moveTo(w.x1, w.y1);
+        TS.ctx.lineTo(w.x2, w.y2);
+        TS.ctx.stroke();
+      }
+      for (const l of TS.sc.lights) {
+        TS.ctx.fillStyle = l === TS.selLight ? '#ffffff' : '#eaf6ff';
+        TS.ctx.beginPath();
+        TS.ctx.arc(l.x, l.y, 9 / TS.view.s, 0, 7);
+        TS.ctx.fill();
+        TS.ctx.strokeStyle = 'rgba(230,192,74,.35)';
+        TS.ctx.lineWidth = 1 / TS.view.s;
+        TS.ctx.beginPath();
+        TS.ctx.arc(l.x, l.y, (Number(l.dim) || 0) * T.cell(), 0, 7);
+        TS.ctx.stroke();
+      }
+    }
+    // нижний этаж просвечивает: токены этажа ниже рисуются бледными (только у ведущего)
+    if (!TS.player && TS.ui.below) {
+      const lo = T.floorNext(-1);
+      if (lo) {
+        TS.ctx.save();
+        TS.ctx.globalAlpha = 0.3;
+        for (const t of lo.tokens) drawToken(t);
+        TS.ctx.restore();
+      }
+    }
+    for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc) drawToken(t);
+    if (TS.sc.fog && (TS.player || TS.gmFog || TS.preview)) {
+      if (TS.dirtyVis) T.computeVis();
+      TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.55;
+      TS.ctx.drawImage(TS.fogC, 0, 0, TS.sc.w, TS.sc.h);
+      TS.ctx.globalAlpha = 1;
+    }
+    if (TS.player)
+      for (const t of TS.sc.tokens.filter(t => !t.hidden && (t.charId || t.pc || !TS.sc.fog || seesToken(t)))) drawToken(t, true); // токены поверх тумана, если их видно
+    if (TS.measure) T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure }, true);
+    if (TS.wallStart && TS.drag && TS.drag.cur) {
+      TS.ctx.strokeStyle = '#ef4a5f';
+      TS.ctx.lineWidth = 3 / TS.view.s;
+      TS.ctx.beginPath();
+      TS.ctx.moveTo(TS.wallStart[0], TS.wallStart[1]);
+      TS.ctx.lineTo(TS.drag.cur[0], TS.drag.cur[1]);
+      TS.ctx.stroke();
+    }
+    if (TS.beam) {
+      // вспышка-луч от атакующего к цели (по мотивам Sequencer): гаснет за 0,7 с
+      const a = Math.max(0, 1 - (Date.now() - TS.beam.t) / 700);
+      if (a > 0) {
+        TS.ctx.strokeStyle = TS.beam.hit ? `rgba(239,74,95,${a})` : `rgba(160,176,190,${a})`;
+        TS.ctx.lineWidth = (2 + 4 * a) / TS.view.s;
+        TS.ctx.beginPath();
+        TS.ctx.moveTo(TS.beam.a[0], TS.beam.a[1]);
+        TS.ctx.lineTo(
+          TS.beam.a[0] + (TS.beam.b[0] - TS.beam.a[0]) * Math.min(1, (1 - a) * 3),
+          TS.beam.a[1] + (TS.beam.b[1] - TS.beam.a[1]) * Math.min(1, (1 - a) * 3)
+        );
+        TS.ctx.stroke();
+        requestAnimationFrame(draw);
+      } else TS.beam = null;
+    }
+    if (TS.pingAt) {
+      const a = Math.max(0, 1 - (Date.now() - TS.pingAt.t) / 1500);
+      if (a > 0) {
+        TS.ctx.strokeStyle = `rgba(52,214,200,${a})`;
+        TS.ctx.lineWidth = 4 / TS.view.s;
+        TS.ctx.beginPath();
+        TS.ctx.arc(TS.pingAt.x, TS.pingAt.y, (1 - a) * 120 + 10, 0, 7);
+        TS.ctx.stroke();
+        requestAnimationFrame(draw);
+      } else TS.pingAt = null;
+    }
+  }
+
+  function drawShape(d, preview) {
+    TS.ctx.save();
+    if (d.gm) TS.ctx.globalAlpha = 0.55;
+    TS.ctx.strokeStyle = d.color;
+    TS.ctx.fillStyle = d.color;
+    TS.ctx.lineWidth = d.width;
+    TS.ctx.lineCap = 'round';
+    TS.ctx.lineJoin = 'round';
+    if (d.type === 'text') {
+      TS.ctx.font = `600 ${d.size || 28}px "Cormorant Unicase", serif`;
+      TS.ctx.textBaseline = 'top';
+      TS.ctx.fillText(d.text || 'Текст', d.pts[0][0], d.pts[0][1]);
+    } else {
+      const { pts, closed } = T.shapePts(d);
+      if (pts.length) {
+        TS.ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
+        if (closed) TS.ctx.closePath();
+        if (d.fill && closed) {
+          TS.ctx.globalAlpha *= 0.35;
+          TS.ctx.fill();
+          TS.ctx.globalAlpha = d.gm ? 0.55 : 1;
+        }
+        TS.ctx.stroke();
+      }
+    }
+    if (!TS.player && d.blocks) {
+      const { pts } = T.shapePts(d);
+      TS.ctx.setLineDash([6 / TS.view.s, 6 / TS.view.s]);
+      TS.ctx.strokeStyle = '#ef4a5f';
+      TS.ctx.lineWidth = 2 / TS.view.s;
+      TS.ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
+      if (T.shapePts(d).closed) TS.ctx.closePath();
+      TS.ctx.stroke();
+      TS.ctx.setLineDash([]);
+    }
+    if (d === TS.selDraw) {
+      const b = bbox(d);
+      TS.ctx.setLineDash([8 / TS.view.s, 5 / TS.view.s]);
+      TS.ctx.strokeStyle = '#5ee8dc';
+      TS.ctx.lineWidth = 2 / TS.view.s;
+      TS.ctx.strokeRect(b[0] - 6, b[1] - 6, b[2] - b[0] + 12, b[3] - b[1] + 12);
+      TS.ctx.setLineDash([]);
+    }
+    TS.ctx.restore();
+  }
+  function bbox(d) {
+    if (d.type === 'text') {
+      const n = (d.text || 'Текст').length * (d.size || 28) * 0.55;
+      return [d.pts[0][0], d.pts[0][1], d.pts[0][0] + n, d.pts[0][1] + (d.size || 28)];
+    }
+    const P = T.shapePts(d).pts;
+    return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
+  }
+  function drawDrawings() {
+    for (const d of TS.sc.drawings || []) {
+      if (d.gm && TS.player) continue;
+      drawShape(d);
+    }
+    if (TS.drag && TS.drag.shape) drawShape(TS.drag.shape, true);
+    if (TS.drag && TS.drag.wshape) {
+      TS.ctx.save();
+      TS.ctx.strokeStyle = '#ef4a5f';
+      TS.ctx.lineWidth = 3 / TS.view.s;
+      const P = wallShapePts(TS.drag.wshape);
+      TS.ctx.beginPath();
+      P.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
+      if (TS.drag.wshape.mode !== 'free') TS.ctx.closePath();
+      TS.ctx.stroke();
+      TS.ctx.restore();
+    }
+  }
+  function wallShapePts(w) {
+    if (w.mode === 'free') return w.pts;
+    const [x1, y1] = w.a,
+      [x2, y2] = w.b;
+    if (w.mode === 'rect')
+      return [
+        [x1, y1],
+        [x2, y1],
+        [x2, y2],
+        [x1, y2],
+      ];
+    const r = Math.hypot(x2 - x1, y2 - y1),
+      n = Math.max(12, Math.min(48, Math.round(r / 12)));
+    return Array.from({ length: n }, (_, i) => [x1 + r * Math.cos((i * 2 * Math.PI) / n), y1 + r * Math.sin((i * 2 * Math.PI) / n)]);
+  }
+  function drawingAt(x, y) {
+    const tol = 10 / TS.view.s;
+    return [...(TS.sc.drawings || [])].reverse().find(d => {
+      if (d.gm && TS.player) return false;
+      const b = bbox(d);
+      if (d.type === 'text' || (d.fill && T.shapePts(d).closed))
+        return x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol;
+      return T.outlineSegs(d).some(([x1, y1, x2, y2]) => {
+        const dx = x2 - x1,
+          dy = y2 - y1,
+          L = dx * dx + dy * dy || 1,
+          u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L));
+        return Math.hypot(x - (x1 + u * dx), y - (y1 + u * dy)) < tol + d.width / 2;
+      });
+    });
+  }
+  function seesToken(t) {
+    if (!TS.visC) return true;
+    const [x, y] = T.tc(t);
+    const d = TS.visC.getContext('2d').getImageData(Math.floor(x * TS.FK), Math.floor(y * TS.FK), 1, 1).data;
+    return d[3] > 0;
+  }
+  function drawGrid() {
+    const g = TS.sc.grid;
+    if (g.type === 'none') return;
+    TS.ctx.save();
+    TS.ctx.globalAlpha = Number(g.alpha) || 0.2;
+    TS.ctx.strokeStyle = g.color || '#fff';
+    TS.ctx.lineWidth = 1 / TS.view.s;
+    TS.ctx.beginPath();
+    if (g.type === 'hex') {
+      const r = g.size / Math.sqrt(3),
+        hw = g.size,
+        hh = r * 1.5;
+      for (let row = 0; row * hh < TS.sc.h + hh; row++)
+        for (let col = 0; col * hw < TS.sc.w + hw; col++) {
+          const cx = col * hw + (row % 2 ? hw / 2 : 0),
+            cy = row * hh;
+          for (let i = 0; i < 6; i++) {
+            const a = Math.PI / 6 + (i * Math.PI) / 3,
+              px = cx + r * Math.cos(a),
+              py = cy + r * Math.sin(a);
+            i ? TS.ctx.lineTo(px, py) : TS.ctx.moveTo(px, py);
+          }
+          TS.ctx.closePath();
+        }
+    } else {
+      for (let x = 0; x <= TS.sc.w; x += g.size) {
+        TS.ctx.moveTo(x, 0);
+        TS.ctx.lineTo(x, TS.sc.h);
+      }
+      for (let y = 0; y <= TS.sc.h; y += g.size) {
+        TS.ctx.moveTo(0, y);
+        TS.ctx.lineTo(TS.sc.w, y);
+      }
+    }
+    TS.ctx.stroke();
+    TS.ctx.restore();
+  }
+  function drawToken(t, over) {
+    if (t.hidden && TS.player) return;
+    const s = t.size * T.cell(),
+      ch = t.charId && TS.chars[t.charId],
+      src = t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)),
+      im = T.img(src);
+    TS.ctx.save();
+    if (t.hidden) TS.ctx.globalAlpha = 0.45;
+    const [cx, cy] = T.tc(t);
+    TS.ctx.beginPath();
+    TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
+    TS.ctx.closePath();
+    TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#95182b');
+    TS.ctx.fill();
+    if (im) {
+      TS.ctx.save();
+      TS.ctx.clip();
+      const r = Math.max(s / im.width, s / im.height);
+      TS.ctx.drawImage(im, cx - (im.width * r) / 2, cy - (im.height * r) / 2, im.width * r, im.height * r);
+      TS.ctx.restore();
+    } else {
+      TS.ctx.fillStyle = '#e9eff1';
+      TS.ctx.font = `600 ${s * 0.32}px "Cormorant Unicase", serif`;
+      TS.ctx.textAlign = 'center';
+      TS.ctx.textBaseline = 'middle';
+      TS.ctx.fillText(
+        (t.name || '?')
+          .split(/\s+/)
+          .map(w => w[0])
+          .slice(0, 2)
+          .join('')
+          .toUpperCase(),
+        cx,
+        cy
+      );
+    }
+    const active = TS.sc.combat.on && TS.sc.combat.active === t.id;
+    TS.ctx.lineWidth = (t === TS.sel ? 4 : 2.5) / Math.min(1, TS.view.s);
+    TS.ctx.strokeStyle = active ? '#eaf6ff' : t === TS.sel ? '#5ee8dc' : t.charId ? '#34d6c8' : '#ef4a5f';
+    TS.ctx.beginPath();
+    TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
+    TS.ctx.stroke();
+    Conds.drawOn(TS.ctx, ch ? ch.system : TS.sc.csys || '', ch ? ch.data : t, cx, t.y, s);
+    // маневр GURPS — подпись под токеном
+    if (((t.man && MAN[t.man]) || t.reload) && !(TS.player && TS.sc.manVis === 'gm')) {
+      // в окне игроков маневр можно показывать без подробностей (настройка сцены, как в GURPS Game Aid):
+      // без вида тотальной атаки и защиты или с финтом, показанным как обычная атака
+      const mv = TS.player ? TS.sc.manVis : '',
+        mk =
+          mv === 'general' && /^aoa/.test(t.man)
+            ? 'Тотальная атака'
+            : mv === 'general' && /^aod/.test(t.man)
+              ? 'Тотальная защита'
+              : (mv === 'nofeint' || mv === 'general') && t.man === 'feint'
+                ? MAN.attack[0]
+                : mv === 'nofeint' && t.man === 'aoa_feint'
+                  ? 'Тотальная атака'
+                  : MAN[t.man] && MAN[t.man][0];
+      const txt = t.reload ? `Перезарядка: еще ${t.reload.left}` : mk.replace('Тотальная атака', 'ТА').replace('Тотальная защита', 'ТЗ');
+      TS.ctx.font = `600 ${Math.max(10, s * 0.14)}px ${cvFont()}`;
+      TS.ctx.textAlign = 'center';
+      TS.ctx.textBaseline = 'bottom';
+      const w = TS.ctx.measureText(txt).width;
+      TS.ctx.fillStyle = 'rgba(5,8,10,.8)';
+      TS.ctx.fillRect(cx - w / 2 - 4, t.y - Math.max(13, s * 0.18), w + 8, Math.max(13, s * 0.18));
+      TS.ctx.fillStyle = t.man && MAN[t.man] && MAN[t.man][2] === 'none' ? '#ef4a5f' : '#5ee8dc';
+      TS.ctx.fillText(txt, cx, t.y - 1);
+    }
+    // полоски: стресс и мана для персонажей FoM2, хиты для статистов
+    const bars = tokenBars(t);
+    bars.forEach((b, i) => {
+      const bw = s * 0.8,
+        bx = cx - bw / 2,
+        by = t.y + s - 8 - i * 7;
+      TS.ctx.fillStyle = 'rgba(0,0,0,.7)';
+      TS.ctx.fillRect(bx, by, bw, 5);
+      TS.ctx.fillStyle = b.color;
+      TS.ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, b.v / Math.max(1, b.max))), 5);
+    });
+    {
+      TS.ctx.font = `500 ${Math.max(11, s * 0.16)}px ${cvFont()}`;
+      TS.ctx.textAlign = 'center';
+      TS.ctx.textBaseline = 'top';
+      const nm = t.name || '';
+      const w = TS.ctx.measureText(nm).width;
+      TS.ctx.fillStyle = 'rgba(5,8,10,.75)';
+      TS.ctx.fillRect(cx - w / 2 - 4, t.y + s + 2, w + 8, Math.max(11, s * 0.16) + 4);
+      TS.ctx.fillStyle = '#e9eff1';
+      TS.ctx.fillText(nm, cx, t.y + s + 4);
+    }
+    TS.ctx.restore();
+  }
+  function tokenBars(t) {
+    const ch = t.charId && TS.chars[t.charId];
+    if (ch) {
+      const b = G$.Sys.bars(ch, () => draw());
+      if (b) return b;
+    }
+    const o = [];
+    if (t.hp && t.hp.max) o.push({ v: t.hp.v, max: t.hp.max, color: '#ef4a5f' });
+    if (t.b2 && t.b2.max) o.push({ v: t.b2.v, max: t.b2.max, color: '#4a8fe7' });
+    if (t.b3 && t.b3.max) o.push({ v: t.b3.v, max: t.b3.max, color: '#4cc98a' });
+    return o;
+  }
+
+  return { draw, bbox, wallShapePts, drawingAt };
+}
+export { makeDraw };

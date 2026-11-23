@@ -1,0 +1,36 @@
+{
+  "name": "vtt-workshop",
+  "productName": "VTT Workshop",
+  "version": "0.0.31",
+  "description": "Конструктор персонажей для НРИ",
+  "author": "Sardor Isakhodjaev",
+  "license": "UNLICENSED",
+  "copyright": "© 2026 Sardor Isakhodjaev",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-packager . VTT-Workshop --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=^/dist --ignore=^/tools --ignore=^/design --ignore=^/installer --icon=app/assets/brand/app-icon.ico",
+    "installer": "makensis -DVERSION=0.0.29 -DDISPLAYVER=0.29 -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup.exe installer/vtt.nsi",
+    "test": "node tools/tests/smoke.js",
+    "lint": "eslint --no-eslintrc -c tools/tests/eslintrc.json app/*.js main.js preload.js && node tools/format.js --check",
+    "deps": "node tools/deps.js",
+    "unit": "node -r ./tools/tests/nodbg.js tools/tests/unit.js",
+    "wrap": "node tools/wrap-templates.js && node tools/markup-lines.js",
+    "format": "node tools/format.js",
+    "check": "npm run deps && node tools/ascii-names.js && npm run lint && npm run unit && npm run ui && npm test",
+    "ui": "node -r ./tools/tests/nodbg.js tools/tests/ui.js",
+    "scenarios": "node tools/tests/scenarios.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.4.1",
+    "eslint": "^8.57.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "adm-zip": "^0.6.1",
+    "pdf-lib": "^1.17.1"
+  }
+}

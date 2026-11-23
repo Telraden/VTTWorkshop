@@ -1,0 +1,480 @@
+// Модульные проверки расчетов движков и общих функций. Запуск: node tools/tests/unit.js (нужен сервер на 8765, см. README).
+// Ожидаемые значения взяты из книг правил, а не из кода:
+//  GURPS Basic Set 4e: базовый груз и урон — с. B15–B16; базовая скорость, движение, уклонение — с. B17; цена атрибутов — с. B14–B15;
+//  стартовые средства и уровни богатства — с. B25–B27; уровень умения по очкам — с. B170; множители ранения — с. B379; зоны попадания — с. B398–B399.
+//  D&D SRD 5.2: модификатор характеристики и бонус мастерства. Pathfinder 2e (Player Core): КД без доспеха и обучения = 10 + Ловкость.
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(),
+    p = await b.newPage(),
+    errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8765/index.html');
+  await p.evaluate(() => localStorage.clear());
+  await p.reload();
+  await p.waitForTimeout(1200);
+  const res = await p.evaluate(async () => {
+    const out = [],
+      eq = (name, got, want) => out.push({ name, ok: JSON.stringify(got) === JSON.stringify(want), got, want });
+    // ---------- GURPS ----------
+    const G = await Sys.get('gurps4'),
+      mk = a => {
+        const d = GURPS4.blank(G);
+        Object.assign(d.attrs, a);
+        return GURPS4.calc(d);
+      };
+    let C = mk({});
+    eq('GURPS СЛ 10: груз, укол, мах', [C.bl, C.thr, C.sw], [20, '1d-2', '1d']);
+    eq('GURPS 10/10: скорость, движение, уклонение', [C.bs, C.move, C.dodge], [5, 5, 8]);
+    C = mk({ st: 4 });
+    eq('GURPS СЛ 14: груз, укол, мах', [C.bl, C.thr, C.sw], [39, '1d', '2d']);
+    eq('GURPS СЛ +4 стоит 40', C.pts.attrs, 40);
+    C = mk({ st: 10 });
+    eq('GURPS СЛ 20: груз, укол, мах', [C.bl, C.thr, C.sw], [80, '2d-1', '3d+2']);
+    C = mk({ dx: 2, ht: 1 });
+    eq('GURPS ЛВ 12, ЗД 11: скорость 5,75, движение 5, уклонение 8', [C.bs, C.move, C.dodge], [5.75, 5, 8]);
+    eq('GURPS ЛВ +2 и ЗД +1 стоят 50', C.pts.attrs, 50);
+    C = mk({ dx: 2, ht: 2 });
+    eq('GURPS ЛВ 12, ЗД 12: скорость 6, уклонение 9', [C.bs, C.move, C.dodge], [6, 6, 9]);
+    C = mk({ iq: 1 });
+    eq('GURPS ИН +1: воля и восприятие 11, цена 20', [C.will, C.per, C.pts.attrs], [11, 11, 20]);
+    const W = (...a) => GURPS4.wound(...a).inj;
+    eq('GURPS рубящий 10 по СП 2 в торс = 12', W(10, 'cut', 2, 'torso', 10), 12);
+    eq('GURPS проникающий 10 в торс = 20', W(10, 'imp', 0, 'torso', 10), 20);
+    eq('GURPS дробящий 10 в торс = 10', W(10, 'cr', 0, 'torso', 10), 10);
+    eq('GURPS проникающий 10 в органы = 30', W(10, 'imp', 0, 'vitals', 10), 30);
+    eq('GURPS дробящий 10 в череп (СП +2, ×4) = 32', W(10, 'cr', 0, 'skull', 10), 32);
+    eq('GURPS урон ниже СП не ранит', W(3, 'cut', 5, 'torso', 10), 0);
+    eq('GURPS малый колющий 10 = 5', W(10, 'pi-', 0, 'torso', 10), 5);
+    eq(
+      'GURPS стартовые средства: ТУ 3 средний, ТУ 3 богатый, ТУ 8 средний',
+      [GURPS4.startMoney(G, { tl: 3 }), GURPS4.startMoney(G, { tl: 3, wealth: 'wealthy' }), GURPS4.startMoney(G, { tl: 8 })],
+      [1000, 5000, 20000]
+    );
+    eq(
+      'GURPS богатство: цена уровней',
+      GURPS4.WEALTH.map(w => w[2]),
+      [-25, -15, -10, 0, 10, 20, 30, 50, 75, 100]
+    );
+    const sk = G.lib.skills.find(s => s.name === 'Broadsword'),
+      d = GURPS4.blank(G);
+    d.skills.push({ ...sk, points: 1 });
+    const lv = pts => {
+      d.skills[0].points = pts;
+      return GURPS4.skillLevel(d, d.skills[0]).lvl;
+    };
+    eq('GURPS среднее умение ЛВ 10: 1, 2, 4, 8 очков', [lv(1), lv(2), lv(4), lv(8)], [9, 10, 11, 12]);
+    eq(
+      'GURPS штрафы зон: органы, череп, глаз, лицо, шея',
+      ['vitals', 'skull', 'eye', 'face', 'neck'].map(k => GURPS4.LOC[k][1]),
+      [-3, -7, -9, -5, -5]
+    );
+    // расчет травмы: Basic Set с. 378–380, 414
+    const J = o => GURPS4.injury({ hp: 10, loc: 'torso', ...o }).inj;
+    eq('GURPS делитель брони (2): колющий 10 по СП 6 = 14', J({ dmg: 10, type: 'imp', dr: 6, div: 2 }), 14);
+    eq('GURPS усиленное СП 1 снимает делитель (2): колющий 10 по СП 6 = 8', J({ dmg: 10, type: 'imp', dr: 6, div: 2, hardened: 1 }), 8);
+    eq('GURPS гибкая броня: дробящий 10 остановлен = 2 ЕЖ', J({ dmg: 10, type: 'cr', dr: 12, flex: true }), 2);
+    eq('GURPS гибкая броня: режущий 20 остановлен = 2 ЕЖ', J({ dmg: 20, type: 'cut', dr: 25, flex: true }), 2);
+    eq('GURPS жесткая броня: остановленный урон не ранит', J({ dmg: 10, type: 'cr', dr: 12 }), 0);
+    eq('GURPS неживой: пробивающий 9 = 3', J({ dmg: 9, type: 'pi', tol: 'unliving' }), 3);
+    eq('GURPS однородный: колющий 10 = 5', J({ dmg: 10, type: 'imp', tol: 'homog' }), 5);
+    eq(
+      'GURPS рассеянный: колющий 10 = 1, дробящий 10 = 2',
+      [J({ dmg: 10, type: 'imp', tol: 'diffuse' }), J({ dmg: 10, type: 'cr', tol: 'diffuse' })],
+      [1, 2]
+    );
+    eq('GURPS уязвимость ×2: режущий 4 = 12', J({ dmg: 4, type: 'cut', vuln: 2 }), 12);
+    eq('GURPS половинная дистанция: дробящий 10 = 5', J({ dmg: 10, type: 'cr', half: true }), 5);
+    eq('GURPS взрыв в 2 ярдах: 30 делится на 6 = 5', J({ dmg: 30, type: 'cr', expl: 2 }), 5);
+    // ---------- D&D ----------
+    const D = await Sys.get('dnd2024');
+    eq('D&D модификаторы 1, 8, 10, 15, 20', [1, 8, 10, 15, 20].map(DND.mod), [-5, -1, 0, 2, 5]);
+    const K = DND.calc(D, DND.blank(D));
+    eq('D&D пустой лист: бонус мастерства 2, все 8 → −1', [K.pb, K.M.str, K.M.cha], [2, -1, -1]);
+    // ---------- PF2e ----------
+    const P = await Sys.get('pf2e'),
+      PK = PF2.calc(P, PF2.blank(P));
+    eq('PF2e пустой лист: КД 10, модификаторы 0', [PK.AC.v, PK.M.dex], [10, 0]);
+    // ---------- массовый бой: таблица превосходства в силе ----------
+    eq('Массовый бой: бонус за соотношение сил 1, 1.5, 2, 3, 5', [1, 1.5, 2, 3, 5].map(Mass.relBonus), [0, 2, 4, 6, 8]);
+    // ---------- FoM2: счетчики (книга правил FoM2, глава о счетчиках: по 2 ячейки и значение воли, выносливости, красноречия; ячейка поглощает 1 урона) ----------
+    const F = await Sys.get('fom2'),
+      fd = FOM2.blank(F);
+    fd.manual = { Воля: 4, Красноречие: 1 };
+    const FR = FOM2.resources(F, fd);
+    eq('FoM2: красноречие +1 дает 3 ментального стресса', FR.ment.max, 3);
+    eq('FoM2: воля +4 дает 6 маны без происхождения', FR.mana.max, 6);
+    eq('FoM2: без выносливости 2 физического стресса', FR.phys.max, 2);
+    eq('FoM2: 2 урона зачеркивают 2 ячейки, остатка нет', [FOM2.hurt(F, fd, 2, 'ment'), fd.tracks.ment], [0, [1, 1, 0]]);
+    eq('FoM2: урон сверх свободных ячеек возвращается остатком', FOM2.hurt(F, fd, 3, 'ment'), 2);
+    // ---------- столкновение, случайная часть тела, осколки (Basic Set, с. 430, 552, 414) ----------
+    const CB = await import('./combat.js');
+    eq('Столкновение: ЕЖ 10, скорость 2 → 0,2 → 1d-3', CB.collisionDice(10, 2), '1d-3');
+    eq('Столкновение: ЕЖ 10, скорость 5 → 0,5 → 1d-2', CB.collisionDice(10, 5), '1d-2');
+    eq('Столкновение: ЕЖ 10, скорость 8 → 0,8 → 1d-1', CB.collisionDice(10, 8), '1d-1');
+    eq('Столкновение: ЕЖ 15, скорость 10 → 1,5 → 2d', CB.collisionDice(15, 10), '2d');
+    eq('Столкновение: ЕЖ 14, скорость 10 → 1,4 → 1d', CB.collisionDice(14, 10), '1d');
+    eq('Случайная часть тела: 3, 5, 7, 8, 10, 11, 14, 15, 16, 18', [3, 5, 7, 8, 10, 11, 14, 15, 16, 18].map(CB.randLoc), [
+      'skull',
+      'face',
+      'limb',
+      'limb',
+      'torso',
+      'groin',
+      'limb',
+      'ext',
+      'ext',
+      'neck',
+    ]);
+    eq(
+      'Дальность: обычная таблица, 5 / 20 / 100 ярдов',
+      [5, 20, 100].map(y => CB.rangeModBy(y, '')),
+      [-2, -6, -10]
+    );
+    eq(
+      'Дальность: полосы Monster Hunters 2, 5 / 20 / 100 / 500 / 600',
+      [5, 20, 100, 500, 600].map(y => CB.rangeModBy(y, 'mh2')),
+      [0, -3, -7, -11, -15]
+    );
+    eq(
+      'Дальность: −1 за 10 ярдов, 10 / 11 / 20 / 35',
+      [10, 11, 20, 35].map(y => CB.rangeModBy(y, 'ten')),
+      [0, -1, -1, -3]
+    );
+    eq('Часть тела с руками и ногами: 6, 8, 12, 13, 15, 16', [6, 8, 12, 13, 15, 16].map(CB.randPart), [
+      'leg',
+      'arm',
+      'arm',
+      'leg',
+      'hand',
+      'foot',
+    ]);
+    eq(
+      'Низкое укрытие закрывает ноги, не торс',
+      [CB.FRAG_COVER.low.includes('leg'), CB.FRAG_COVER.low.includes('torso'), CB.FRAG_COVER.high.includes('torso')],
+      [true, false, true]
+    );
+    eq('Осколки «4d cr ex [2d cut]»: 2 кубика, радиус 10 ярдов', (x => [x.dice, x.radius])(CB.fragOf('4d cr ex [2d cut]')), [2, 10]);
+    eq('Без скобок осколков нет', CB.fragOf('6d cr ex'), null);
+    // ---------- фланг и укрытие по карте (Player Core, с. 424–425; SRD 5.2.1, Cover) ----------
+    const R1 = [100, 100, 100, 100];
+    eq('Фланг: слева и справа от цели', CB.flankLine([50, 150], [250, 150], R1), true);
+    eq('Фланг: противоположные углы', CB.flankLine([50, 50], [250, 250], R1), true);
+    eq('Не фланг: слева и сверху', CB.flankLine([50, 150], [150, 50], R1), false);
+    eq('Не фланг: оба с одной стороны', CB.flankLine([50, 150], [50, 250], R1), false);
+    eq('Существо на линии', [CB.segCircle([0, 0], [200, 0], [100, 10], 30), CB.segCircle([0, 0], [200, 0], [100, 80], 30)], [true, false]);
+    eq('Доля закрытой цели → укрытие D&D', [0.3, 0.5, 0.75, 1].map(CB.coverByShare), ['', 'half', 'tq', 'total']);
+    // ---------- FoM2: жетоны и броня в атаке по цели (книга правил FoM2, «Рейтинг брони») ----------
+    const fc = { items: [{ cat: 'Доспехи', rating: 2 }], data: FOM2.blank(F) };
+    fc.data.fate = 3;
+    eq('FoM2: броня по рейтингу доспеха', FOM2.armorPhys(F, fc), { max: 2, left: 2 });
+    eq('FoM2: трата пункта брони', [FOM2.spendArmor(F, fc, 1), FOM2.armorPhys(F, fc).left], [true, 1]);
+    eq('FoM2: больше, чем есть, потратить нельзя', [FOM2.spendArmor(F, fc, 2), FOM2.armorPhys(F, fc).left], [false, 1]);
+    eq('FoM2: трата жетонов', [FOM2.spendFate(F, fc.data, 2), fc.data.fate, FOM2.spendFate(F, fc.data, 2)], [true, 1, false]);
+    // ---------- FoM2: навыки и обновление (книга правил FoM2, «Трюки и обновление»: обновление 3, три трюка бесплатно, добавочный трюк −1, не ниже 1; главные навыки +3, важные +1) ----------
+    const f2 = FOM2.blank(F),
+      skN = F.skills.map(x => x.name);
+    f2.main = skN.slice(0, 4);
+    f2.important = skN.slice(4, 8);
+    const sv = FOM2.skills(F, f2);
+    eq('FoM2: главный навык +3, важный +1, прочие 0', [sv[skN[0]], sv[skN[4]], sv[skN[9]]], [3, 1, 0]);
+    const rf = n => {
+      const x = FOM2.blank(F);
+      x.stunts = Array.from({ length: n }, (_, i) => ({ name: 'Трюк ' + i, text: '' }));
+      return FOM2.refresh(F, x);
+    };
+    eq('FoM2: обновление при 0, 3, 4, 5 и 6 трюках', [0, 3, 4, 5, 6].map(rf), [3, 3, 2, 1, 1]);
+    // ---------- разметка в несколько строк: HTM и разбор управляющих последовательностей ----------
+    const UT = await import('./util.js');
+    const x5 = 5;
+    eq(
+      'HTM: перенос после «\\» и отступ не попадают в строку',
+      UT.HTM`<b class="a">${x5}</b>\
+        <i>t</i>`,
+      '<b class="a">5</b><i>t</i>'
+    );
+    eq(
+      'HTM: обычный перенос строки остается',
+      UT.HTM`a
+b`,
+      'a\nb'
+    );
+    eq(
+      'HTM: пробел перед «\\» сохраняется',
+      UT.HTM`a \
+      b`,
+      'a b'
+    );
+    eq(
+      'htmCook как обычная шаблонная строка',
+      UT.htmCook(String.raw`\n\t\\ \` \$ \x41 \u0416 \u{1F600} \'`),
+      `\n\t\\ \` \$ \x41 \u0416 \u{1F600} \'`
+    );
+    eq(
+      'Шрифты приложения по умолчанию — Times New Roman',
+      [UT.UI_FONT_DEF.ui, UT.UI_FONT_DEF.head, UT.UI_FONT_DEF.body].every(f => f.startsWith('"Times New Roman"')),
+      true
+    );
+    // ---------- боезапас: перезарядка и типы боеприпасов (Basic Set, с. 270, 277, 279–280, 373) ----------
+    const { Ammo } = await import('./util.js');
+    const Wp = sh => ({ weapons: [{ shots: sh }] }),
+      Mg = kind => ({ mag: { cap: 10, cur: 10, kind } });
+    eq('Перезарядка «15+1(3)»: 3 хода на магазин', Ammo.reload(Wp('15+1(3)')), { n: 3, each: false });
+    eq('Перезарядка «6(3i)»: по 3 хода на выстрел', Ammo.reload(Wp('6(3i)')), { n: 3, each: true });
+    eq('Перезарядка «1(2)» (лук): 2 хода', [Ammo.reload(Wp('1(2)')).n, Ammo.cap(Wp('1(2)'))], [2, 1]);
+    const kf = (a, k) => (x => [x.type, x.div, x.perDie])(Ammo.kindFx(a, Mg(k)));
+    eq('Бронебойный наконечник: колющий → проникающий, делитель (2)', kf({ type: 'imp', div: 1 }, 'bodkin'), ['pi', 2, 0]);
+    eq('Экспансивные: pi → pi+, делитель (0,5)', kf({ type: 'pi', div: 1 }, 'hp'), ['pi+', 0.5, 0]);
+    eq('Бронебойные APHC: pi+ → pi, делитель (2)', kf({ type: 'pi+', div: 1 }, 'aphc'), ['pi', 2, 0]);
+    eq('APHC не меняет pi-', kf({ type: 'pi-', div: 1 }, 'aphc'), ['pi-', 2, 0]);
+    eq('APDS: как APHC и +1 за кубик', kf({ type: 'pi++', div: 1 }, 'apds'), ['pi+', 2, 1]);
+    eq(
+      'Калибр из названия: 9mm, .40, 25mm, без калибра',
+      ['Auto Pistol, 9mm', 'Auto Pistol, .40', 'Integral, 25mm', 'Longbow'].map(Ammo.caliber),
+      [9, 10.2, 25, 0]
+    );
+    eq('APHC при калибре от 20 мм тип урона не меняет', (x => [x.type, x.div])(Ammo.kindFx({ type: 'pi++', div: 1 }, Mg('aphc'), 25)), [
+      'pi++',
+      2,
+    ]);
+    eq('APDS: дальность ×1,5', Ammo.kindFx({ type: 'pi', div: 1 }, Mg('apds'), 9).rangeMul, 1.5);
+    eq(
+      'APHC, у магазина отметка «от 20 мм»: тип урона не меняется и без калибра в названии',
+      (x => [x.type, x.div])(Ammo.kindFx({ type: 'pi++', div: 1 }, { mag: { cap: 10, cur: 10, kind: 'aphc', big: true } }, 0)),
+      (x => [x.type, x.div])(Ammo.kindFx({ type: 'pi++', div: 1 }, Mg('aphc'), 25))
+    );
+    eq('Обычные боеприпасы ничего не меняют', Ammo.kindFx({ type: 'pi', div: 1 }, Mg('')), null);
+    const ma = { mag: { cap: 10, cur: 5, kind: 'hp' } },
+      mb = { mag: { cap: 10, cur: 5 } },
+      mc = { mag: { cap: 10, cur: 0 } };
+    eq('Разные типы не смешиваются', [Ammo.move(ma, mb, 3), ma.mag.cur, mb.mag.cur], [-1, 5, 5]);
+    eq('Пустой магазин принимает тип', [Ammo.move(ma, mc, 3), mc.mag.cur, mc.mag.kind], [3, 3, 'hp']);
+
+    // ---------- общие функции ----------
+    eq(
+      'cleanHTML убирает скрипты и обработчики',
+      cleanHTML('<b onclick="x()">a</b><script>1</script><img src=x onerror=1>'),
+      '<b>a</b><img src="x">'
+    );
+    const calls = [],
+      set0 = api.kvSet;
+    api.kvSet = (k, v) => {
+      calls.push(k + (v === null ? ':del' : ''));
+      return set0(k, v);
+    };
+    const st = {
+      active: 'a',
+      scenes: [
+        { id: 'a', n: 1 },
+        { id: 'b', n: 2 },
+      ],
+    };
+    await Parts.save('ut', 'scenes', st);
+    eq('Parts: первое сохранение пишет части и оглавление', calls.splice(0).sort(), ['ut', 'ut-a', 'ut-b']);
+    await Parts.save('ut', 'scenes', st);
+    eq('Parts: без изменений ничего не пишет', calls.splice(0), []);
+    st.scenes[1].n = 3;
+    await Parts.save('ut', 'scenes', st);
+    eq('Parts: пишет только изменившуюся часть', calls.splice(0), ['ut-b']);
+    st.scenes.shift();
+    st.active = 'b';
+    await Parts.save('ut', 'scenes', st);
+    eq('Parts: удаленная часть стирается', calls.splice(0).sort(), ['ut', 'ut-a:del']);
+    eq('Parts: чтение собирает обратно', await Parts.load('ut', 'scenes'), { active: 'b', scenes: [{ id: 'b', n: 3 }] });
+    await set0('old', { active: 'x', scenes: [{ id: 'x' }] });
+    eq('Parts: старый формат читается как есть', await Parts.load('old', 'scenes'), { active: 'x', scenes: [{ id: 'x' }] });
+    // дальность оружия (Basic Set, с. 269): «100/1,900» — ярды, «×10/×15» — множители СЛ
+    {
+      const d = GURPS4.blank(G);
+      d.attrs.st = 2;
+      d.equipment = [];
+      const sl = rng => {
+        const save = GURPS4.weapons;
+        GURPS4.weapons = () => [{ item: 'т', skill: 12, ranged: true, range: rng, damage: '1d pi', rof: '1', rcl: '1', acc: '2' }];
+        const r = GURPS4.strikeList(G, d)[0];
+        GURPS4.weapons = save;
+        return [r.halfD, r.maxR];
+      };
+      eq('Дальность «500/3,500»: половина урона 500, предел 3500', sl('500/3,500'), [500, 3500]);
+      eq('Дальность «x15/x20» при СЛ 12: 180 и 240', sl('x15/x20'), [180, 240]);
+      eq('Дальность «2,200» без дроби: только предел', sl('2,200'), [0, 2200]);
+      eq('Дальность «—»: предела нет', sl('—'), [0, 0]);
+    }
+    // предел недостатков: в него входят сниженные атрибуты (Basic Set, с. 11)
+    {
+      const d = GURPS4.blank(G);
+      d.attrs.st = -2;
+      d.attrs.iq = 1;
+      eq('GURPS: СЛ −2 дает −20 в предел недостатков, повышение ИН в него не входит', GURPS4.calc(d).pts.disCount, -20);
+    }
+    // требования заклинаний (данные GCS): Explosive Fireball требует Fireball
+    {
+      const d = GURPS4.blank(G),
+        sp = n => ({ ...G.lib.spells.find(x => x.name === n), points: 1 }),
+        miss = () =>
+          (GURPS4.validate(G, d, { name: 'т' }).find(x => /Заклинания без выполненных требований/.test(x.text)) || { text: '' }).text;
+      d.spells = [sp('Explosive Fireball')];
+      eq('GURPS: заклинание без нужного заклинания попадает в «Проверку»', /Explosive Fireball \(нужно: «fireball»\)/.test(miss()), true);
+      d.spells.push(sp('Fireball'));
+      eq('GURPS: с Fireball требование Explosive Fireball выполнено', /Explosive Fireball/.test(miss()), false);
+    }
+    // описания и значки черт GURPS
+    {
+      const T = G.lib.traits,
+        no = T.filter(t => !GURPS4.descOf(G, t)).map(t => t.name);
+      eq('GURPS: без описания остаются только 8 черт Martial Arts, у которых нет заметок в данных', no.length, 8);
+      eq('GURPS: описание находится по названию без уточнения в скобках', !!GURPS4.descOf(G, { name: 'Ally (@Who@)' }), true);
+      eq(
+        'GURPS: у всех фобий одно общее описание',
+        GURPS4.descOf(G, { name: 'Acrophobia (Heights)' }) === GURPS4.descOf(G, { name: 'Pyrophobia (Fire)' }) &&
+          /Фобия/.test(GURPS4.descOf(G, { name: 'Acrophobia (Heights)' })),
+        true
+      );
+      eq(
+        'GURPS: в описаниях нет буквы «е с точками»',
+        Object.values(G.lib.desc).some(v => /[ёЁ]/.test(v)),
+        false
+      );
+      eq(
+        'GURPS: значок есть у каждой черты, навыка и заклинания библиотеки',
+        [T.filter(t => !GURPS4.iconOf(G, 't', t)).length, G.lib.spells.filter(t => !GURPS4.iconOf(G, 'p', t)).length],
+        [0, 0]
+      );
+    }
+    // описания навыков GURPS: у всех навыков Basic Set, названия не путаются с чертами
+    {
+      const K = G.lib.skills.filter(t => t.src === 'B' && !t.tech);
+      eq('GURPS: описание есть у каждого навыка Basic Set', K.filter(t => !GURPS4.descOf(G, t)).length, 0);
+      eq(
+        'GURPS: навык и черта с одним названием получают разные описания',
+        GURPS4.descOf(G, { name: 'Flight', difficulty: 'ht/a' }) !== GURPS4.descOf(G, { name: 'Flight' }) &&
+          /Полет: тренировка/.test(GURPS4.descOf(G, { name: 'Flight', difficulty: 'ht/a' })),
+        true
+      );
+    }
+    // русские названия GURPS: есть у всего, что лежит в библиотеке; составные названия собираются из частей
+    {
+      const L = G.lib,
+        no = k =>
+          (k === 't' ? L.traits : k === 's' ? L.skills : k === 'p' ? L.spells : L.equipment).filter(x => !GURPS4.ruName(G, k, x)).length;
+      eq('GURPS: русское название есть у каждой черты, навыка, заклинания и предмета', ['t', 's', 'p', 'e'].map(no), [0, 0, 0, 0]);
+      eq(
+        'GURPS: составные названия',
+        [
+          GURPS4.ruName(G, 't', 'Acrophobia (Heights)'),
+          GURPS4.ruName(G, 't', 'Language: Orcish'),
+          GURPS4.ruName(G, 't', 'Military Rank'),
+          GURPS4.ruName(G, 'e', '7 pt Powerstone'),
+          GURPS4.ruName(G, 'e', 'Potion: Invisibility'),
+        ],
+        ['Акрофобия (высота)', 'Язык (Orcish)', 'Ранг (Military)', 'Камень силы, 7 ед.', 'Зелье: невидимость']
+      );
+      eq('GURPS: в названиях нет буквы «е с точками»', /ё/i.test(JSON.stringify(L.names) + JSON.stringify(L.desc)), false);
+      eq(
+        'GURPS: под русским названием стоит английское',
+        GURPS4.nameHtml(G, 'p', { name: 'Fireball' }),
+        '<span class="nm2"><span>Огненный шар</span><small>Fireball</small></span>'
+      );
+      eq(
+        'GURPS: описания есть у техник и заклинаний Basic Set',
+        [
+          /^Захват руки: /.test(GURPS4.descOf(G, { name: 'Arm Lock (Judo)', difficulty: 'tech/a', tech: true })),
+          /^Огненный шар: /.test(GURPS4.descOf(G, { name: 'Fireball', college: ['Fire'], difficulty: 'iq/h' })),
+          Object.keys(L.desc).filter(k => k.startsWith('q|')).length,
+          Object.keys(L.desc).filter(k => k.startsWith('p|')).length,
+        ],
+        [true, true, 29, 91]
+      );
+    }
+    // атаки без оружия есть всегда (Basic Set, с. 271); надбавка Карате — за кубик базового укола (с. 203)
+    {
+      const d0 = { attrs: {}, skills: [], equip: [], traits: [] },
+        row = (d, n) => {
+          const w = GURPS4.weapons(d).find(x => x.item === n);
+          return w && [w.damage, w.skill, w.skillName];
+        },
+        kar = { ...d0, attrs: { st: 3 }, skills: [{ name: 'Karate', difficulty: 'dx/h', points: 8 }] };
+      eq(
+        'GURPS: удар рукой и ногой без навыков',
+        [row(d0, 'Punch'), row(d0, 'Kick')],
+        [
+          ['1d-3 cr', 10, 'ЛВ'],
+          ['1d-2 cr', 8, 'ЛВ'],
+        ]
+      );
+      eq(
+        'GURPS: парирование без оружия — 3 + ЛВ/2, против оружия −3; Карате штрафа не дает',
+        [GURPS4.defOf(G, d0).parryU, GURPS4.defOf(G, d0).parryUW, GURPS4.defOf(G, kar).parryU, GURPS4.defOf(G, kar).parryUW],
+        [8, 5, 8, 8]
+      );
+      eq(
+        'GURPS: Карате на ЛВ+1 дает +2 за кубик',
+        [row(kar, 'Punch'), row(kar, 'Kick')],
+        [
+          ['1d+1 cr', 11, 'Karate'],
+          ['1d+2 cr', 9, 'Karate'],
+        ]
+      );
+    }
+    // рюкзак — контейнер сразу, по названию; отметку можно снять
+    {
+      const L = [{ name: 'Backpack, Frame' }, { name: 'Sleeping Bag' }, { name: 'Рюкзак', box: false }, { name: 'Radio, Backpack' }];
+      eq(
+        'Инвентарь: рюкзак считается контейнером по названию',
+        L.map(e => Inv.isBox(L, e)),
+        [true, false, false, false]
+      );
+    }
+    // D&D: требования черт (D&D Free Rules 2024, глава «Feats»)
+    {
+      const S5 = await Sys.get('dnd2024'),
+        d = DND.blank(S5),
+        F = n => S5.lib.feats.find(f => f.name === n),
+        ok = (n, lvl) => DND.featPre(S5, d, F(n), lvl).ok;
+      eq('D&D: общая черта доступна с 4 уровня', [ok('Ability Score Improvement', 3), ok('Ability Score Improvement', 4)], [false, true]);
+      d.base.str = 12;
+      d.base.dex = 12;
+      eq('D&D: Grappler требует Силу или Ловкость от 13', ok('Grappler', 4), false);
+      d.base.dex = 13;
+      eq('D&D: Grappler с Ловкостью 13 на 4 уровне доступен', ok('Grappler', 4), true);
+      eq(
+        'D&D: черта происхождения без требований, эпический дар с 19 уровня',
+        [ok('Alert', 1), ok('Boon of Fate', 18), ok('Boon of Fate', 19)],
+        [true, false, true]
+      );
+      eq('D&D: черта боевого стиля без особенности Fighting Style недоступна', ok('Archery', 5), false);
+    }
+    // ---------- экспорт листа: колонки ----------
+    const fr = document.createElement('div');
+    fr.style.cssText = 'position:absolute;left:0;top:0;width:900px;visibility:hidden';
+    fr.innerHTML =
+      '<div class="tg">' +
+      [100, 100, 100, 300, 50, 50]
+        .map((hh, i) => `<div class="w" data-n="${i}" style="height:${hh}px;margin:0;padding:0;border:0;overflow:hidden"></div>`)
+        .join('') +
+      '</div>';
+    document.body.appendChild(fr);
+    flowCols(fr, 3);
+    const colsOf = () => [...fr.querySelectorAll('.pf-col')].map(c => [...c.children].map(w => +w.dataset.n));
+    eq('Экспорт: блоки делятся на подряд идущие группы, самая высокая колонка наименьшая', colsOf(), [[0, 1, 2], [3], [4, 5]]);
+    flowCols(fr, 2);
+    eq('Экспорт: пересборка на 2 колонки возвращает блоки в исходном порядке', colsOf(), [
+      [0, 1, 2],
+      [3, 4, 5],
+    ]);
+    fr.remove();
+    api.kvSet = set0;
+    return out;
+  });
+  let bad = 0;
+  for (const r of res) {
+    if (!r.ok) {
+      bad++;
+      console.log('ОШИБКА', r.name, '| получено', JSON.stringify(r.got), '| ожидалось', JSON.stringify(r.want));
+    }
+  }
+  errs.forEach(e => console.log('PAGEERR', e));
+  console.log(`unit: ${res.length - bad} из ${res.length}` + (bad || errs.length ? ' — ЕСТЬ ОШИБКИ' : ' OK'));
+  await b.close();
+  process.exit(bad || errs.length ? 1 : 0);
+})();
