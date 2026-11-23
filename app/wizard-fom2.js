@@ -29,7 +29,7 @@ function wizard(root, sys, c, save, rerender) {
       .map((f, i) => `<label class="f">${esc(f.k)}<input data-fact="${i}" value="${esc(f.v)}"></label>`)
       .join('')}</div>
     \
-      <p class="muted">Поля шапки листа (возраст, рост, родина и т. п.) можно поменять во вкладке «Шаблон».</p>${hint('name')}`;
+      <p class="muted">Поля шапки листа (возраст, рост, родина и т. п.) можно поменять во вкладке «Макет».</p>${hint('name')}`;
   if (step === 'aspects')
     body = HTM`<h2>Аспекты</h2><p class="muted">Народ указывается одним из аспектов. Сначала «Мое занятие» — концепция, затем «Маленький секрет» — то, что мешает.</p>
     \

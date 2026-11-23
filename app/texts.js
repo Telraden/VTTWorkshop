@@ -45,7 +45,7 @@ const Texts = (() => {
                   <button type="button" data-fins="${f.id}">Вставить</button><button type="button" data-fdel="${f.id}" title="Удалить">×</button>\
                   </span></li>`
             )
-            .join('') || '<li class="muted">Выдели текст и нажми «В фрагменты».</li>'
+            .join('') || '<li class="muted">Выдели текст и нажми «Во фрагменты».</li>'
         }\
       </ul>\
       </aside>
@@ -63,7 +63,7 @@ const Texts = (() => {
           .map(([k, l]) => `<button type="button" data-cmd="${k}">${l}</button>`)
           .join('')}<span class="sp">\
       </span><button type="button" data-act="hist">История${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
-      <button type="button" data-act="tofrag">В фрагменты</button><button type="button" class="btn" data-act="check">Проверить</button>\
+      <button type="button" data-act="tofrag">Во фрагменты</button><button type="button" class="btn" data-act="check">Проверить</button>\
       </div>
         <div class="tx-ed" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
         <div class="tx-stat muted">\

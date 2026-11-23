@@ -28,7 +28,7 @@ import { printSheet, sheetHtml } from './sheet-export.js';
 function exportTab(root, c, S, E, save) {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
   const { sheetPdf, snap } = G$;
-  root.innerHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печатного листа настраивается во вкладке «Шаблон» → «Печать».</p>\
+  root.innerHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печатного листа настраивается во вкладке «Макет» → «Печать».</p>\
     <div class="sgrid">
     <div class="sys"><b>PDF листа</b><small>Все вкладки листа подряд, ничего не обрезается. Так же, как кнопка PDF в шапке.</small>\
     <label class="chk"><input type="radio" name="pcol" data-pcol="sheet"${c.printColor !== 'light' ? ' checked' : ''}>\
@@ -54,7 +54,7 @@ function exportTab(root, c, S, E, save) {
           <span class="row gap"><label class="chk"><input type="checkbox" value="spells" checked><span>Заклинания</span>\
           </label><label class="chk"><input type="checkbox" value="weapons" checked><span>Оружие</span></label><label class="chk">\
           <input type="checkbox" value="items"><span>Предметы</span></label><label class="chk"><input type="checkbox" value="stunts" checked>\
-          <span>Трюки</span></label></span><button type="button" class="btn sm" data-ex="cards">Сделать PDF</button></div>`
+          <span>Трюки</span></label></span><button type="button" class="btn sm" data-ex="cards">Сохранить PDF</button></div>`
         : ''
     }\
     

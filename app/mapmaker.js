@@ -39,7 +39,7 @@ const Maps = (() => {
       ],
     },
     battle: {
-      name: 'Батлмапа',
+      name: 'Боевая карта',
       w: 30 * 50,
       h: 20 * 50,
       cell: 50,
@@ -1007,7 +1007,7 @@ const Maps = (() => {
   function list() {
     const L = [...store.maps].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Карты <span class="badge">${L.length}</span></h2></div>
-      <p class="muted">Векторные карты: мир и регионы, батлмапы, подземелья. Слои, области, реки и дороги, комнаты по сетке, значки и подписи. Готовую карту можно выгрузить в SVG (слои открываются в Inkscape), PNG или сразу на стол.</p>
+      <p class="muted">Векторные карты: мир и регионы, боевые карты, подземелья. Слои, области, реки и дороги, комнаты по сетке, значки и подписи. Готовую карту можно выгрузить в SVG (слои открываются в Inkscape), PNG или сразу на стол.</p>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
         .map(
           ([k, K]) =>

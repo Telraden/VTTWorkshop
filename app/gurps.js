@@ -460,7 +460,7 @@ const Gurps = (() => {
     return HTM`<div class="gu-head"><h3>${esc(it.name)}</h3><span class="gu-cost">${costLabel(it)}</span></div>${body}
       <label class="f">Заметки<textarea data-g="notes" rows="3">${esc(it.notes || '')}</textarea>\
       </label>
-      <div class="row gap"><button type="button" class="btn ghost sm" data-gdup="1">${icon('copy')}Копия</button>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-gdup="1">${icon('copy')}Копировать</button>\
       <button type="button" class="btn ghost sm danger-t" data-gdel="1">${icon('delete')}Удалить</button></div>`;
   }
   function draw() {

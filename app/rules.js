@@ -897,7 +897,7 @@ const Rules = (() => {
         \
               <div class="row gap">\
               <button type="button" class="btn ghost sm" data-ccomp="1">${icon('search')}Компендиум</button></div>
-        <h3>Домашние правила</h3>\
+        <h3>Послабления правил</h3>\
               <p class="muted">Ослабляют проверки только у этого персонажа.</p>${OPTIONS.map(
                 ([k, n, t]) =>
                   HTM`<label class="chk opt"><input type="checkbox" data-opt="${k}"${d.options[k] ? ' checked' : ''}><span><b>${n}</b>\

@@ -452,7 +452,7 @@ const homeState = { q: '', sort: 'date', camp: '' };
 async function newChar(sysId, camp) {
   const sys = await api.sysGet(sysId),
     E = ENGINES[sys.engine];
-  if (!E) return toast('Для этой системы нет движка', 'bad');
+  if (!E) return toast('Эта система не поддерживается в приложении', 'bad');
   const c = {
     id: uid(),
     system: sys.id,
@@ -487,7 +487,7 @@ const TABS = [
   ['wizard', 'Создание', 'wizard'],
   ['texts', 'Тексты', 'texts'],
   ['chron', 'Хроника', 'journal'],
-  ['layout', 'Шаблон', 'template'],
+  ['layout', 'Макет', 'template'],
   ['export', 'Экспорт', 'export'],
 ];
 // имена для модулей, подключенных раньше (settings.js)
@@ -581,7 +581,7 @@ async function charView(v) {
         ? Sheet.editing()
           ? HTM`<button type="button" class="btn" data-act="editsave" title="Сохранить изменения">${icon('check')}Сохранить</button>\
             <button type="button" class="btn ghost" data-act="editcancel">Отмена</button>`
-          : `<button type="button" class="btn ghost" data-act="edit" title="Править прямо на листе: имя, поля шапки и числа">${icon('wizard')}Редактировать</button>`
+          : `<button type="button" class="btn ghost" data-act="edit" title="Изменить прямо на листе: имя, поля шапки и числа">${icon('wizard')}Изменить</button>`
         : '') +
       // счетчик опыта у систем, где его нет на листе (FoM2, PF2e); в GURPS опыт — очки персонажа, в D&D — поле листа
       ((['fate-fom2', 'pf2e'].includes(S.engine)
@@ -590,9 +590,9 @@ async function charView(v) {
           </label>`
         : '') +
         HTM`<button type="button" class="btn ghost${P.bad.length || bad ? ' warn' : ''}" data-act="choices" title="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
-          Проверка${todo ? ` <span class="badge bad">${todo}</span>` : ''}</button>${
+          Проверка правил${todo ? ` <span class="badge bad">${todo}</span>` : ''}</button>${
             S.engine === 'fate-fom2'
-              ? `<button type="button" class="x" data-act="grow" title="Развитие героя: вехи и прорывы">${icon('levelup')}</button>`
+              ? `<button type="button" class="x" data-act="grow" title="Развитие персонажа: вехи и прорывы">${icon('levelup')}</button>`
               : ''
           }\
           ${
@@ -601,7 +601,7 @@ async function charView(v) {
                 уровня">${icon('levelup')}Уровень</button>`
               : ''
           }\
-          ${todo ? `<button type="button" class="x" data-act="next" title="Следующий выбор">${icon('chevron')}</button>` : ''}`) +
+          ${todo ? `<button type="button" class="x" data-act="next" title="К следующему невыполненному выбору">${icon('chevron')}</button>` : ''}`) +
       HTM`<button type="button" class="x" data-act="undo" title="Отменить (Ctrl+Z)">${icon('undo')}</button>\
         <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`

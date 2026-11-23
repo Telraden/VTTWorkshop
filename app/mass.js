@@ -672,7 +672,7 @@ const Mass = (() => {
       groups = [...new Set(EL.map(e => e.g))];
     return HTM`<section class="blk"><div class="row gap between"><input class="ms-n" data-ma="${A.id}|name" value="${esc(A.name)}">\
       <span class="row gap"><label class="f">Стратегия командира<input type="number" data-ma="${A.id}|skill" value="${A.skill}" style="width:5rem">\
-      </label><button type="button" class="btn ghost sm" data-madup="${A.id}">Копия</button><button type="button" class="btn danger sm" data-madel="${A.id}\
+      </label><button type="button" class="btn ghost sm" data-madup="${A.id}">Копировать</button><button type="button" class="btn danger sm" data-madel="${A.id}\
       ">Удалить</button>\
       </span></div>
       ${

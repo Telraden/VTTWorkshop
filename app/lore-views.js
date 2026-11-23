@@ -133,7 +133,7 @@ function makeViews(X) {
       })()}\
       
       \
-      <button type="button" class="btn ghost sm" data-lnpin="${p.id}">${icon('plus')}Страница внутри</button>
+      <button type="button" class="btn ghost sm" data-lnpin="${p.id}">${icon('plus')}Вложенная страница</button>
       ${
         bl.length
           ? `<h4>Ссылаются сюда</h4><p>${bl

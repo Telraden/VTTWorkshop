@@ -516,7 +516,7 @@ const Tokens = (() => {
       {
         const fb = e.target.closest('[data-tkfor]');
         if (fb) {
-          if (!st.src) return toast('Сначала добавьте картинку', 'bad');
+          if (!st.src) return toast('Сначала добавь картинку', 'bad');
           const c = await api.charLoad(fb.dataset.tkfor);
           if (!c) return;
           c.token = c.token || {};

@@ -137,7 +137,7 @@ function makeEditor(X) {
               : ''
           }</details>
           ${t.pages.length > 1 ? `<details class="pickbox"${TED_OPEN.move ? ' open' : ''} data-tedk="move"><summary>На другую вкладку</summary>${copyTo()}</details>` : ''}
-          <div class="row gap ted-act"><button type="button" class="btn ghost sm" data-dup="1">Копия</button>\
+          <div class="row gap ted-act"><button type="button" class="btn ghost sm" data-dup="1">Копировать</button>\
           <button type="button" class="btn ghost sm" data-wdel="${it.id}">Убрать</button></div>`;
       }
       const pg = page();
@@ -598,7 +598,7 @@ function makeEditor(X) {
           p = it.p || {},
           def = X.W[it.type],
           fr = p.frame ?? (def ? def.frame !== false : true);
-        html = HTM`<button type="button" data-dup="1">Копия</button>\
+        html = HTM`<button type="button" data-dup="1">Копировать</button>\
           <button type="button" data-ctxp="hideTitle">${p.hideTitle ? 'Показать заголовок' : 'Скрыть заголовок'}</button>\
           <button type="button" data-ctxp="frame" data-ctxv="${fr ? 0 : 1}">${fr ? 'Убрать рамку' : 'Вернуть рамку'}</button>\
           <button type="button" class="bad" data-wdel="${it.id}">Убрать блок</button>`;
@@ -783,7 +783,7 @@ function makeEditor(X) {
         hpos = 0;
         pageId = t.pages[0].id;
         sel = null;
-        toast('Шаблон применен');
+        toast('Макет применен');
         return draw();
       }
       if (b.dataset.lib === 'save') {
@@ -794,7 +794,7 @@ function makeEditor(X) {
       if (b.dataset.lib === 'import') {
         const r = await opts.library.importT();
         if (r) {
-          toast('Шаблон добавлен');
+          toast('Макет добавлен');
           loadLib();
         }
         return;

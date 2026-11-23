@@ -14,7 +14,7 @@ const Chron = (() => {
   const SECS = [
     ['over', 'Обзор', 'journal'],
     ['sess', 'Сессии и итоги', 'texts'],
-    ['time', 'Таймлайн', 'initiative'],
+    ['time', 'Хронология', 'initiative'],
     ['cast', 'Персонажи и НИП', 'character'],
     ['rels', 'Связи', 'vision'],
     ['hier', 'Иерархия', 'template'],
@@ -342,7 +342,7 @@ const Chron = (() => {
         ${
           camp
             ? HTM`<section class="blk">${relListC(ref)}</section>
-        <section class="blk"><h3>Таймлайн в кампании «${esc(camp.name)}»</h3>\
+        <section class="blk"><h3>Хронология кампании «${esc(camp.name)}»</h3>\
               <ol class="ch-tl">${EV.map(
                 x => `<li><span class="ch-tl-d">${esc(x.date || '—')}</span><div><b>${esc(x.title)}</b><p>${esc(x.text)}</p></div></li>`
               ).join('')}\

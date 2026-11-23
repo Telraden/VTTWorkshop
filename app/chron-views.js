@@ -70,7 +70,7 @@ function makeViews(X) {
         <span class="row gap">${
           x.status === 'playing'
             ? `<button type="button" class="btn" data-sstop="1">${icon('check')}Закончить сессию</button>`
-            : `<button type="button" class="btn ghost sm" data-sstart="1">${icon('dice')}Начать (считать время)</button>`
+            : `<button type="button" class="btn ghost sm" data-sstart="1">${icon('dice')}Начать сессию</button>`
         }\
         <button \
         type="button" class="btn danger sm" data-sdel="1">${icon('delete')}</button>\
@@ -139,7 +139,7 @@ function makeViews(X) {
       E = X.ents();
     const ev = [...d.events].sort((a, b) => (a.order || 0) - (b.order || 0)).filter(x => !f || x.refs.includes(f));
     const ss = [...d.sess].filter(x => x.status === 'played' && (!f || X.mentions(x.html, X.ent(f)))).sort((a, b) => a.n - b.n);
-    return HTM`<div class="row between"><h2>Таймлайн</h2><span class="row gap"><select data-tft><option value="">Все</option>${E.map(
+    return HTM`<div class="row between"><h2>Хронология</h2><span class="row gap"><select data-tft><option value="">Все</option>${E.map(
       e => `<option value="${e.ref}"${f === e.ref ? ' selected' : ''}>${esc(e.name)}</option>`
     ).join('')}\
       </select>\

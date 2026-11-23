@@ -197,12 +197,12 @@ function makePanels(T) {
           d.trig
             ? HTM`<label class="chk small"><input type="checkbox" data-td="tonce"${d.tonce ? ' checked' : ''}><span>только один раз</span>\
               </label><label class="chk small"><input type="checkbox" data-td="tpc"${d.tpc ? ' checked' : ''}><span>только персонажи игроков</span>\
-              </label>${d.tdone ? '<button type="button" class="btn ghost sm" data-tzreset="1">Взвести снова</button>' : ''}`
+              </label>${d.tdone ? '<button type="button" class="btn ghost sm" data-tzreset="1">Включить снова</button>' : ''}`
             : ''
         }\
         </div>\
         </details>
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tdup="1">${icon('copy')}Копия</button>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tdup="1">${icon('copy')}Копировать</button>\
         <button type="button" class="btn danger sm" data-tddel="1">${icon('delete')}Убрать</button></div>`;
     }
     if (!TS.sel)

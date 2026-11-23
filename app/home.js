@@ -121,7 +121,7 @@ async function home(v) {
       }\
       <div class="row gap">${
         B
-          ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Персонаж кампании</button><button type="button" class="btn ghost sm" data-htable="${B.id}\
+          ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost sm" data-htable="${B.id}\
             ">${icon('map')}Стол \
             кампании</button>\
             <button type="button" class="btn ghost sm" data-hchron="${B.id}">${icon('journal')}Хроника</button><button type="button" class="btn ghost sm" data-hlore="${B.id}\
@@ -225,7 +225,7 @@ async function home(v) {
     персонаж</b>\
     <small>Выбери систему. Пошаговое создание с проверкой правил.</small></button>
       <button type="button" class="sys" data-pick="builder">${icon('template')}<b>Пустой бланк</b>\
-    <small>Выбери систему. Собери лист под себя, распечатай или сохрани PDF с полями (Charsheet builder).</small>\
+    <small>Выбери систему. Собери лист под себя, распечатай или сохрани PDF с полями.</small>\
     </button>\
     </div></section>
     <section class="blk"><h2>Инструменты</h2><div class="sgrid tiles">
@@ -236,7 +236,7 @@ async function home(v) {
     <small>Сеттинги и кампании: места, НИП, фракции, сессии, раздаточные материалы. Показ игрокам на втором экране.</small>\
     </button>
       <button type="button" class="sys" data-go2="maps">${icon('u-builder-map')}<b>Карты</b>\
-    <small>Векторные карты мира, регионов, батлмапы и подземелья: слои, реки, горы, полы, высоты, значки. SVG, PNG и на стол.</small></button>
+    <small>Векторные карты мира и регионов, боевые карты и подземелья: слои, реки, горы, полы, высоты, значки. SVG, PNG и на стол.</small></button>
       <button type="button" class="sys" data-go2="tokens">${icon('character')}<b>Мастерская токенов</b>\
     <small>Токен из любой картинки: форма, рамка, фон, тонировка, подпись. PNG, персонажу или в библиотеку.</small>\
     </button>
@@ -394,7 +394,7 @@ async function home(v) {
       const c = list.find(x => x.id === b.dataset.del);
       if (!confirm(`Удалить «${c.name || 'Без имени'}»? Это необратимо. Перед удалением можно сделать резервную копию.`)) return;
       await api.charDelete(c.id);
-      toast('Удалено');
+      toast('Персонаж удален: ' + (c.name || 'без имени'));
       return render();
     }
     if (b.dataset.dup) {
@@ -412,7 +412,7 @@ async function home(v) {
       try {
         j = JSON.parse(f.text);
       } catch (err) {
-        return toast('Не читается: ' + err.message, 'bad');
+        return toast('Не удалось открыть файл: ' + err.message, 'bad');
       }
       let c = j;
       if (j && j.version && j.attributes && (j.traits || j.skills)) {
@@ -438,7 +438,7 @@ async function home(v) {
       cleanChar(c);
       c.id = uid();
       await api.charSave(c);
-      toast('Импортировано');
+      toast('Персонаж добавлен: ' + (c.name || 'без имени'));
       return render();
     }
     if (b.id === 'bkMake') {

@@ -96,7 +96,7 @@ function makeZones(T) {
           <button \
           type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>\
           <button type="button" data-k="front">${icon('chevron')}На передний план</button><button type="button" data-k="back">${icon('chevron')}На задний план</button>\
-          <button type="button" data-k="dup">${icon('copy')}Копия</button><button type="button" data-k="del" class="bad">${icon('delete')}Убрать</button>\
+          <button type="button" data-k="dup">${icon('copy')}Копировать</button><button type="button" data-k="del" class="bad">${icon('delete')}Убрать</button>\
           </div>`
       );
     document.body.appendChild(m);

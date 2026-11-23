@@ -341,7 +341,7 @@ const Campaign = (() => {
           n.date ? `<span title="Дата за столом" class="muted">${esc(n.date)}</span>` : ''
         }<button \
         type="button" class="x" data-jstamp="${n.id}" title="Поставить текущую дату кампании">⌚</button>\
-        <button type="button" class="x" data-jdel="${n.id}" title="Вырвать страницу">×</button></div>
+        <button type="button" class="x" data-jdel="${n.id}" title="Удалить запись">×</button></div>
       <textarea data-j="text" placeholder="Что случилось…" \
         data-ff="m" data-fn="journal_${n.id}" data-fv="${esc(n.text)}">${esc(n.text)}</textarea>\
         </article>`;
@@ -592,7 +592,7 @@ const Campaign = (() => {
         api.kvGet('cal:' + (C.campId || C.campaign), null).then(sh => {
           if (sh && (sh.stamp || 0) > (cal().stamp || 0)) {
             C.calendar = sh;
-            toast('Подхвачено общее время кампании');
+            toast('Время взято из календаря кампании');
           } else touched();
           save(true);
         });

@@ -526,7 +526,7 @@ function makeCompendium(X) {
           if (b.dataset.cpbkset) return toast('Файл книги запомнен');
         }
         if (!(await api.bookOpen(books[m[1]].path, Number(m[2]) + (books[m[1]].off || 0))))
-          toast('Не удалось открыть файл книги: проверьте, на месте ли он', 'bad');
+          toast('Не удалось открыть файл книги: проверь, на месте ли он', 'bad');
         return;
       }
       if (b.dataset.cptake) {
