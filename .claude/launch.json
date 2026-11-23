@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app-browser",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/tests/serve.js", "8765"],
+      "port": 8765
+    }
+  ]
+}
