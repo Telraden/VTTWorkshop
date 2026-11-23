@@ -143,13 +143,14 @@
 | `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `app.js` |
 | `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-views.js`, `chron-events.js` | `app.js` |
 | `mass.js` | `util.js`, `rules.js` | — |
+| `mapmaker.js` | `util.js` | `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
 | `settings.js` | `util.js`, `icons.js` | `u-dice.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
 | `home.js` | `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js` | `u-themes.js`, `settings.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js` | `u-themes.js`, `settings.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)

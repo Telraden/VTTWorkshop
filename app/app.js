@@ -37,6 +37,7 @@ import { Lore } from './lore.js';
 import { Tokens } from './tokens.js';
 import { Chron } from './chron.js';
 import { Mass } from './mass.js';
+import { Maps } from './mapmaker.js';
 import { flowCols, printSheet } from './sheet-export.js';
 import { about, helpHTML, hotkeysHTML } from './settings.js';
 import { initUi } from './ui-common.js';
@@ -274,6 +275,15 @@ async function render() {
     state.tokFor = null;
     state.tokChar = tf || null; // для кнопок «назад» и «вверх»
     return Tokens.open($('#cv'), { charId: tf });
+  }
+  if (state.view === 'maps') {
+    setTheme(null);
+    crumbs(['Карты']);
+    topAct(
+      '<button type="button" class="btn ghost" data-go="table">Стол</button><button type="button" class="btn ghost" data-go="home">Персонажи</button>'
+    );
+    v.innerHTML = '<div class="cv wide" id="cv"></div>';
+    return Maps.open($('#cv'));
   }
   if (state.view === 'gurps') {
     setTheme(null);

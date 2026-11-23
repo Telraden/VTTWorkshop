@@ -10,10 +10,61 @@ reg({ Maps: () => Maps });
 const Maps = (() => {
   // ---------- виды карт и оформление (только холодная палитра) ----------
   const KINDS = {
-    world: { name: 'Мир', w: 3200, h: 2000, cell: 80, grid: 'none', bg: '#173a4d', layers: ['Суша', 'Реки и дороги', 'Значки', 'Подписи'] },
-    region: { name: 'Регион', w: 2400, h: 1600, cell: 60, grid: 'hex', bg: '#1d4459', layers: ['Суша', 'Реки и дороги', 'Значки', 'Подписи'] },
-    battle: { name: 'Батлмапа', w: 30 * 50, h: 20 * 50, cell: 50, grid: 'square', bg: '#41585e', layers: ['Земля', 'Объекты', 'Стены', 'Подписи'] },
-    dungeon: { name: 'Подземелье', w: 40 * 40, h: 28 * 40, cell: 40, grid: 'square', bg: '#e6edf0', layers: ['Подземелье', 'Обстановка', 'Подписи'] },
+    world: {
+      name: 'Мир',
+      w: 3200,
+      h: 2000,
+      cell: 80,
+      grid: 'none',
+      bg: '#173a4d',
+      layers: [
+        ['Суша', 'terrain'],
+        ['Реки и дороги', 'lines'],
+        ['Значки', 'icons'],
+        ['Подписи', 'labels'],
+      ],
+    },
+    region: {
+      name: 'Регион',
+      w: 2400,
+      h: 1600,
+      cell: 60,
+      grid: 'hex',
+      bg: '#1d4459',
+      layers: [
+        ['Суша', 'terrain'],
+        ['Реки и дороги', 'lines'],
+        ['Значки', 'icons'],
+        ['Подписи', 'labels'],
+      ],
+    },
+    battle: {
+      name: 'Батлмапа',
+      w: 30 * 50,
+      h: 20 * 50,
+      cell: 50,
+      grid: 'square',
+      bg: '#41585e',
+      layers: [
+        ['Земля', 'terrain'],
+        ['Объекты', 'icons'],
+        ['Стены', 'lines'],
+        ['Подписи', 'labels'],
+      ],
+    },
+    dungeon: {
+      name: 'Подземелье',
+      w: 40 * 40,
+      h: 28 * 40,
+      cell: 40,
+      grid: 'square',
+      bg: '#e6edf0',
+      layers: [
+        ['Подземелье', 'dungeon'],
+        ['Обстановка', 'icons'],
+        ['Подписи', 'labels'],
+      ],
+    },
   };
   // стили подземелья: фон, пол, стены, штриховка вокруг, сетка
   const DSTYLE = {
@@ -45,7 +96,15 @@ const Maps = (() => {
     brick: { name: 'Стена кирпичная', color: '#3a4b54', w: 10, wall: true, inner: { color: '#6f838c', w: 8, dash: '2 7' } },
     palisade: { name: 'Частокол', color: '#4d6068', w: 9, wall: true, dash: '7 3', cap: 'round' },
     fence: { name: 'Забор (не стена)', color: '#7a8f97', w: 3, dash: '2 10', posts: true },
-    hedge: { name: 'Живая изгородь', color: '#2f6560', w: 14, wall: true, dash: '0.1 12', cap: 'round', inner: { color: '#3d7a74', w: 9, dash: '0.1 12', cap: 'round' } },
+    hedge: {
+      name: 'Живая изгородь',
+      color: '#2f6560',
+      w: 14,
+      wall: true,
+      dash: '0.1 12',
+      cap: 'round',
+      inner: { color: '#3d7a74', w: 9, dash: '0.1 12', cap: 'round' },
+    },
     cliff: { name: 'Скала, обрыв', color: '#24363f', w: 5, wall: true, ticks: true },
     coast: { name: 'Берег', color: '#9fd6e8', w: 2 },
   };
@@ -69,73 +128,325 @@ const Maps = (() => {
   const ELEV = [1, 2, 3, 4, 5];
   // значки: viewBox 0 0 100 100, цвет — currentColor и вторая краска var(--mm2)
   const SPR = {
-    mountain: ['Гора', 'Местность', '<path d="M8 86 L42 22 L56 46 L64 34 L92 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M42 22 L48 54 L40 70 M64 34 L66 52" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    peak: ['Пик', 'Местность', '<path d="M14 88 L50 10 L86 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M38 36 L50 10 L62 36 L54 32 L50 40 L45 32 Z" fill="#e8f2f6" stroke="currentColor" stroke-width="2.5"/>'],
-    hill: ['Холм', 'Местность', '<path d="M8 80 Q50 18 92 80" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M30 62 Q42 50 54 58" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    volcano: ['Вулкан', 'Местность', '<path d="M8 88 L38 34 L62 34 L92 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M42 30 Q40 18 48 12 M54 30 Q58 16 52 8" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    tree: ['Дерево', 'Местность', '<circle cx="50" cy="40" r="28" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 68 V92" stroke="currentColor" stroke-width="6"/>'],
-    pine: ['Ель', 'Местность', '<path d="M50 8 L78 76 L22 76 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 76 V94" stroke="currentColor" stroke-width="6"/>'],
-    bush: ['Куст', 'Местность', '<path d="M14 74 Q10 50 30 50 Q32 30 52 36 Q70 28 76 48 Q94 52 86 74 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    rock: ['Камень', 'Местность', '<path d="M14 78 L24 46 L46 30 L72 38 L88 66 L74 82 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M46 30 L50 56 L74 82 M24 46 L50 56" fill="none" stroke="currentColor" stroke-width="2.5"/>'],
-    reeds: ['Камыш', 'Местность', '<path d="M30 90 Q28 50 20 30 M45 90 Q46 46 44 18 M60 90 Q62 54 72 34 M75 90 Q74 66 84 52" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>'],
-    capital: ['Столица', 'Поселения', '<circle cx="50" cy="50" r="30" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><path d="M50 30 L56 44 L71 44 L59 53 L64 68 L50 59 L36 68 L41 53 L29 44 L44 44 Z" fill="currentColor"/>'],
-    city: ['Город', 'Поселения', '<path d="M14 86 V48 L28 36 L42 48 V30 L56 18 L70 30 V44 L86 56 V86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
+    mountain: [
+      'Гора',
+      'Местность',
+      '<path d="M8 86 L42 22 L56 46 L64 34 L92 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M42 22 L48 54 L40 70 M64 34 L66 52" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    peak: [
+      'Пик',
+      'Местность',
+      '<path d="M14 88 L50 10 L86 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M38 36 L50 10 L62 36 L54 32 L50 40 L45 32 Z" fill="#e8f2f6" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    hill: [
+      'Холм',
+      'Местность',
+      '<path d="M8 80 Q50 18 92 80" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M30 62 Q42 50 54 58" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    volcano: [
+      'Вулкан',
+      'Местность',
+      '<path d="M8 88 L38 34 L62 34 L92 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M42 30 Q40 18 48 12 M54 30 Q58 16 52 8" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    tree: [
+      'Дерево',
+      'Местность',
+      '<circle cx="50" cy="40" r="28" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 68 V92" stroke="currentColor" stroke-width="6"/>',
+    ],
+    pine: [
+      'Ель',
+      'Местность',
+      '<path d="M50 8 L78 76 L22 76 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 76 V94" stroke="currentColor" stroke-width="6"/>',
+    ],
+    bush: [
+      'Куст',
+      'Местность',
+      '<path d="M14 74 Q10 50 30 50 Q32 30 52 36 Q70 28 76 48 Q94 52 86 74 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    rock: [
+      'Камень',
+      'Местность',
+      '<path d="M14 78 L24 46 L46 30 L72 38 L88 66 L74 82 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M46 30 L50 56 L74 82 M24 46 L50 56" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    reeds: [
+      'Камыш',
+      'Местность',
+      '<path d="M30 90 Q28 50 20 30 M45 90 Q46 46 44 18 M60 90 Q62 54 72 34 M75 90 Q74 66 84 52" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    ],
+    capital: [
+      'Столица',
+      'Поселения',
+      '<circle cx="50" cy="50" r="30" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><path d="M50 30 L56 44 L71 44 L59 53 L64 68 L50 59 L36 68 L41 53 L29 44 L44 44 Z" fill="currentColor"/>',
+    ],
+    city: [
+      'Город',
+      'Поселения',
+      '<path d="M14 86 V48 L28 36 L42 48 V30 L56 18 L70 30 V44 L86 56 V86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
     town: ['Поселок', 'Поселения', '<circle cx="50" cy="50" r="20" fill="var(--mm2)" stroke="currentColor" stroke-width="6"/>'],
-    village: ['Деревня', 'Поселения', '<path d="M20 84 V54 L40 38 L60 54 V84 Z M56 84 V62 L70 50 L84 62 V84 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    castle: ['Замок', 'Поселения', '<path d="M12 88 V34 H24 V44 H34 V34 H46 V44 H54 V34 H66 V44 H76 V34 H88 V88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M42 88 V66 Q50 56 58 66 V88" fill="currentColor"/>'],
-    tower: ['Башня', 'Поселения', '<path d="M34 90 V30 H28 V14 H38 V22 H46 V14 H54 V22 H62 V14 H72 V30 H66 V90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><rect x="45" y="40" width="10" height="16" fill="currentColor"/>'],
-    ruins: ['Руины', 'Поселения', '<path d="M12 88 V44 H24 V60 H34 V30 H46 V88 Z M58 88 V54 H70 V40 H82 V88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    temple: ['Храм', 'Поселения', '<path d="M10 40 L50 14 L90 40 Z M18 86 H82 M24 44 V80 M40 44 V80 M60 44 V80 M76 44 V80" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    camp: ['Лагерь', 'Поселения', '<path d="M12 84 L42 24 L72 84 Z M42 24 L42 84 M58 84 L76 50 L90 84" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    port: ['Порт', 'Поселения', '<path d="M50 14 V86 M30 30 H70 M18 62 Q24 86 50 86 Q76 86 82 62" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="14" r="7" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/>'],
-    cave: ['Пещера', 'Поселения', '<path d="M10 86 Q14 24 50 20 Q86 24 90 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M32 86 Q34 50 50 48 Q66 50 68 86 Z" fill="currentColor"/>'],
-    stairs: ['Лестница', 'Подземелье', '<rect x="14" y="14" width="72" height="72" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M14 30 H86 M14 44 H86 M14 58 H86 M14 72 H86" stroke="currentColor" stroke-width="4"/>'],
-    chest: ['Сундук', 'Подземелье', '<rect x="14" y="34" width="72" height="44" rx="4" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M14 50 H86" stroke="currentColor" stroke-width="4"/><rect x="44" y="44" width="12" height="14" fill="currentColor"/>'],
-    column: ['Колонна', 'Подземелье', '<circle cx="50" cy="50" r="30" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><circle cx="50" cy="50" r="16" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    statue: ['Статуя', 'Подземелье', '<rect x="22" y="22" width="56" height="56" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><circle cx="50" cy="42" r="10" fill="currentColor"/><path d="M34 70 Q50 48 66 70" fill="currentColor"/>'],
-    altar: ['Алтарь', 'Подземелье', '<rect x="14" y="34" width="72" height="32" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 40 V60 M42 48 H58" stroke="currentColor" stroke-width="4"/>'],
-    table: ['Стол', 'Подземелье', '<rect x="16" y="28" width="68" height="44" rx="3" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><circle cx="10" cy="50" r="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="90" cy="50" r="6" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    bed: ['Кровать', 'Подземелье', '<rect x="22" y="10" width="56" height="80" rx="4" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><rect x="30" y="16" width="40" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    barrel: ['Бочка', 'Подземелье', '<circle cx="50" cy="50" r="32" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><circle cx="50" cy="50" r="20" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="50" cy="50" r="5" fill="currentColor"/>'],
-    crate: ['Ящик', 'Подземелье', '<rect x="18" y="18" width="64" height="64" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><path d="M18 18 L82 82 M82 18 L18 82" stroke="currentColor" stroke-width="3"/>'],
-    well: ['Колодец', 'Подземелье', '<circle cx="50" cy="50" r="32" fill="var(--mm2)" stroke="currentColor" stroke-width="6"/><circle cx="50" cy="50" r="18" fill="currentColor"/>'],
-    trap: ['Ловушка', 'Подземелье', '<rect x="16" y="16" width="68" height="68" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="8 6"/><path d="M30 30 L70 70 M70 30 L30 70" stroke="currentColor" stroke-width="5"/>'],
-    torch: ['Факел', 'Подземелье', '<circle cx="50" cy="50" r="12" fill="currentColor"/><circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 6"/>'],
-    skull: ['Логово', 'Отметки', '<path d="M24 50 Q24 18 50 18 Q76 18 76 50 Q76 62 66 66 V80 H34 V66 Q24 62 24 50 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><circle cx="40" cy="48" r="7" fill="currentColor"/><circle cx="60" cy="48" r="7" fill="currentColor"/>'],
-    flag: ['Флаг', 'Отметки', '<path d="M26 90 V10" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M30 12 H80 L68 28 L80 44 H30 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    mark: ['Отметка X', 'Отметки', '<path d="M22 22 L78 78 M78 22 L22 78" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>'],
+    village: [
+      'Деревня',
+      'Поселения',
+      '<path d="M20 84 V54 L40 38 L60 54 V84 Z M56 84 V62 L70 50 L84 62 V84 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    castle: [
+      'Замок',
+      'Поселения',
+      '<path d="M12 88 V34 H24 V44 H34 V34 H46 V44 H54 V34 H66 V44 H76 V34 H88 V88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M42 88 V66 Q50 56 58 66 V88" fill="currentColor"/>',
+    ],
+    tower: [
+      'Башня',
+      'Поселения',
+      '<path d="M34 90 V30 H28 V14 H38 V22 H46 V14 H54 V22 H62 V14 H72 V30 H66 V90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><rect x="45" y="40" width="10" height="16" fill="currentColor"/>',
+    ],
+    ruins: [
+      'Руины',
+      'Поселения',
+      '<path d="M12 88 V44 H24 V60 H34 V30 H46 V88 Z M58 88 V54 H70 V40 H82 V88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    temple: [
+      'Храм',
+      'Поселения',
+      '<path d="M10 40 L50 14 L90 40 Z M18 86 H82 M24 44 V80 M40 44 V80 M60 44 V80 M76 44 V80" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    camp: [
+      'Лагерь',
+      'Поселения',
+      '<path d="M12 84 L42 24 L72 84 Z M42 24 L42 84 M58 84 L76 50 L90 84" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    port: [
+      'Порт',
+      'Поселения',
+      '<path d="M50 14 V86 M30 30 H70 M18 62 Q24 86 50 86 Q76 86 82 62" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="14" r="7" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/>',
+    ],
+    cave: [
+      'Пещера',
+      'Поселения',
+      '<path d="M10 86 Q14 24 50 20 Q86 24 90 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M32 86 Q34 50 50 48 Q66 50 68 86 Z" fill="currentColor"/>',
+    ],
+    stairs: [
+      'Лестница',
+      'Подземелье',
+      '<rect x="14" y="14" width="72" height="72" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M14 30 H86 M14 44 H86 M14 58 H86 M14 72 H86" stroke="currentColor" stroke-width="4"/>',
+    ],
+    chest: [
+      'Сундук',
+      'Подземелье',
+      '<rect x="14" y="34" width="72" height="44" rx="4" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M14 50 H86" stroke="currentColor" stroke-width="4"/><rect x="44" y="44" width="12" height="14" fill="currentColor"/>',
+    ],
+    column: [
+      'Колонна',
+      'Подземелье',
+      '<circle cx="50" cy="50" r="30" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><circle cx="50" cy="50" r="16" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    statue: [
+      'Статуя',
+      'Подземелье',
+      '<rect x="22" y="22" width="56" height="56" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><circle cx="50" cy="42" r="10" fill="currentColor"/><path d="M34 70 Q50 48 66 70" fill="currentColor"/>',
+    ],
+    altar: [
+      'Алтарь',
+      'Подземелье',
+      '<rect x="14" y="34" width="72" height="32" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 40 V60 M42 48 H58" stroke="currentColor" stroke-width="4"/>',
+    ],
+    table: [
+      'Стол',
+      'Подземелье',
+      '<rect x="16" y="28" width="68" height="44" rx="3" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><circle cx="10" cy="50" r="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="90" cy="50" r="6" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    bed: [
+      'Кровать',
+      'Подземелье',
+      '<rect x="22" y="10" width="56" height="80" rx="4" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><rect x="30" y="16" width="40" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    barrel: [
+      'Бочка',
+      'Подземелье',
+      '<circle cx="50" cy="50" r="32" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><circle cx="50" cy="50" r="20" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="50" cy="50" r="5" fill="currentColor"/>',
+    ],
+    crate: [
+      'Ящик',
+      'Подземелье',
+      '<rect x="18" y="18" width="64" height="64" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><path d="M18 18 L82 82 M82 18 L18 82" stroke="currentColor" stroke-width="3"/>',
+    ],
+    well: [
+      'Колодец',
+      'Подземелье',
+      '<circle cx="50" cy="50" r="32" fill="var(--mm2)" stroke="currentColor" stroke-width="6"/><circle cx="50" cy="50" r="18" fill="currentColor"/>',
+    ],
+    trap: [
+      'Ловушка',
+      'Подземелье',
+      '<rect x="16" y="16" width="68" height="68" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="8 6"/><path d="M30 30 L70 70 M70 30 L30 70" stroke="currentColor" stroke-width="5"/>',
+    ],
+    torch: [
+      'Факел',
+      'Подземелье',
+      '<circle cx="50" cy="50" r="12" fill="currentColor"/><circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 6"/>',
+    ],
+    skull: [
+      'Логово',
+      'Отметки',
+      '<path d="M24 50 Q24 18 50 18 Q76 18 76 50 Q76 62 66 66 V80 H34 V66 Q24 62 24 50 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><circle cx="40" cy="48" r="7" fill="currentColor"/><circle cx="60" cy="48" r="7" fill="currentColor"/>',
+    ],
+    flag: [
+      'Флаг',
+      'Отметки',
+      '<path d="M26 90 V10" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M30 12 H80 L68 28 L80 44 H30 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    mark: [
+      'Отметка X',
+      'Отметки',
+      '<path d="M22 22 L78 78 M78 22 L22 78" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>',
+    ],
     // горы и вулканы
-    range: ['Горная гряда', 'Горы', '<path d="M4 86 L26 40 L38 58 L54 22 L70 52 L80 38 L96 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M54 22 L58 50 L50 66 M26 40 L28 60" fill="none" stroke="currentColor" stroke-width="2.5"/>'],
-    snowpeak: ['Снежная гора', 'Горы', '<path d="M8 88 L50 14 L92 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M34 42 L50 14 L66 42 L58 38 L50 48 L42 38 Z" fill="#eef6f9" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 48 L46 70" stroke="currentColor" stroke-width="2.5"/>'],
-    mesa: ['Плато, меса', 'Горы', '<path d="M6 84 L22 40 H78 L94 84 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M22 40 L30 52 H70 L78 40 M36 52 L32 84 M64 52 L68 84" fill="none" stroke="currentColor" stroke-width="2.5"/>'],
-    crag: ['Утес', 'Горы', '<path d="M18 90 L28 30 L44 12 L62 26 L70 50 L84 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M44 12 L48 46 L36 70 M62 26 L58 56" fill="none" stroke="currentColor" stroke-width="2.5"/>'],
-    volcano2: ['Вулкан с дымом', 'Горы', '<path d="M6 90 L36 40 L64 40 L94 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M40 40 Q48 52 56 40 M44 66 L50 48 L54 62" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="44" cy="24" r="7" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="58" cy="14" r="9" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    caldera: ['Кальдера', 'Горы', '<path d="M4 86 L30 36 Q50 52 70 36 L96 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><ellipse cx="50" cy="40" rx="20" ry="7" fill="currentColor"/>'],
+    range: [
+      'Горная гряда',
+      'Горы',
+      '<path d="M4 86 L26 40 L38 58 L54 22 L70 52 L80 38 L96 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M54 22 L58 50 L50 66 M26 40 L28 60" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    snowpeak: [
+      'Снежная гора',
+      'Горы',
+      '<path d="M8 88 L50 14 L92 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M34 42 L50 14 L66 42 L58 38 L50 48 L42 38 Z" fill="#eef6f9" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 48 L46 70" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    mesa: [
+      'Плато, меса',
+      'Горы',
+      '<path d="M6 84 L22 40 H78 L94 84 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M22 40 L30 52 H70 L78 40 M36 52 L32 84 M64 52 L68 84" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    crag: [
+      'Утес',
+      'Горы',
+      '<path d="M18 90 L28 30 L44 12 L62 26 L70 50 L84 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M44 12 L48 46 L36 70 M62 26 L58 56" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    volcano2: [
+      'Вулкан с дымом',
+      'Горы',
+      '<path d="M6 90 L36 40 L64 40 L94 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M40 40 Q48 52 56 40 M44 66 L50 48 L54 62" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="44" cy="24" r="7" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="58" cy="14" r="9" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    caldera: [
+      'Кальдера',
+      'Горы',
+      '<path d="M4 86 L30 36 Q50 52 70 36 L96 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><ellipse cx="50" cy="40" rx="20" ry="7" fill="currentColor"/>',
+    ],
     // деревья
-    oak: ['Дуб', 'Деревья', '<path d="M50 12 Q74 10 80 32 Q96 42 84 60 Q78 76 58 72 Q50 80 40 72 Q18 76 14 58 Q4 40 22 30 Q28 10 50 12 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 72 V94 M50 82 L40 74 M50 80 L60 72" stroke="currentColor" stroke-width="5" fill="none"/>'],
-    birch: ['Береза', 'Деревья', '<ellipse cx="50" cy="38" rx="20" ry="30" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 60 V94" stroke="currentColor" stroke-width="5"/><path d="M47 74 H53 M47 84 H53" stroke="var(--mm2)" stroke-width="2"/>'],
-    fir: ['Пихта', 'Деревья', '<path d="M50 4 L66 34 H58 L74 60 H62 L80 84 H20 L38 60 H26 L42 34 H34 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 84 V96" stroke="currentColor" stroke-width="6"/>'],
-    palm: ['Пальма', 'Деревья', '<path d="M52 94 Q48 66 54 38" fill="none" stroke="currentColor" stroke-width="6"/><path d="M54 38 Q36 22 14 32 Q34 30 54 38 Q42 12 22 8 Q46 14 54 38 Q66 12 86 12 Q66 20 54 38 Q78 26 92 40 Q72 34 54 38 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>'],
-    willow: ['Ива', 'Деревья', '<path d="M50 10 Q86 12 84 46 L84 78 M74 40 V84 M62 44 V80 M38 44 V80 M26 40 V84 M16 46 V78 Q14 12 50 10" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M50 30 V94" stroke="currentColor" stroke-width="5"/>'],
-    deadtree: ['Сухое дерево', 'Деревья', '<path d="M50 94 V50 L32 26 M50 62 L70 34 L78 20 M70 34 L84 36 M32 26 L22 24 M32 26 L30 12 M50 50 L46 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'],
-    stump: ['Пень', 'Деревья', '<ellipse cx="50" cy="50" rx="30" ry="26" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><ellipse cx="50" cy="50" rx="18" ry="15" fill="none" stroke="currentColor" stroke-width="2.5"/><ellipse cx="50" cy="50" rx="7" ry="6" fill="none" stroke="currentColor" stroke-width="2"/>'],
-    log: ['Бревно', 'Деревья', '<rect x="10" y="38" width="76" height="24" rx="12" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><ellipse cx="80" cy="50" rx="8" ry="12" fill="none" stroke="currentColor" stroke-width="3"/>'],
+    oak: [
+      'Дуб',
+      'Деревья',
+      '<path d="M50 12 Q74 10 80 32 Q96 42 84 60 Q78 76 58 72 Q50 80 40 72 Q18 76 14 58 Q4 40 22 30 Q28 10 50 12 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 72 V94 M50 82 L40 74 M50 80 L60 72" stroke="currentColor" stroke-width="5" fill="none"/>',
+    ],
+    birch: [
+      'Береза',
+      'Деревья',
+      '<ellipse cx="50" cy="38" rx="20" ry="30" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 60 V94" stroke="currentColor" stroke-width="5"/><path d="M47 74 H53 M47 84 H53" stroke="var(--mm2)" stroke-width="2"/>',
+    ],
+    fir: [
+      'Пихта',
+      'Деревья',
+      '<path d="M50 4 L66 34 H58 L74 60 H62 L80 84 H20 L38 60 H26 L42 34 H34 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 84 V96" stroke="currentColor" stroke-width="6"/>',
+    ],
+    palm: [
+      'Пальма',
+      'Деревья',
+      '<path d="M52 94 Q48 66 54 38" fill="none" stroke="currentColor" stroke-width="6"/><path d="M54 38 Q36 22 14 32 Q34 30 54 38 Q42 12 22 8 Q46 14 54 38 Q66 12 86 12 Q66 20 54 38 Q78 26 92 40 Q72 34 54 38 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>',
+    ],
+    willow: [
+      'Ива',
+      'Деревья',
+      '<path d="M50 10 Q86 12 84 46 L84 78 M74 40 V84 M62 44 V80 M38 44 V80 M26 40 V84 M16 46 V78 Q14 12 50 10" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M50 30 V94" stroke="currentColor" stroke-width="5"/>',
+    ],
+    deadtree: [
+      'Сухое дерево',
+      'Деревья',
+      '<path d="M50 94 V50 L32 26 M50 62 L70 34 L78 20 M70 34 L84 36 M32 26 L22 24 M32 26 L30 12 M50 50 L46 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+    ],
+    stump: [
+      'Пень',
+      'Деревья',
+      '<ellipse cx="50" cy="50" rx="30" ry="26" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><ellipse cx="50" cy="50" rx="18" ry="15" fill="none" stroke="currentColor" stroke-width="2.5"/><ellipse cx="50" cy="50" rx="7" ry="6" fill="none" stroke="currentColor" stroke-width="2"/>',
+    ],
+    log: [
+      'Бревно',
+      'Деревья',
+      '<rect x="10" y="38" width="76" height="24" rx="12" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><ellipse cx="80" cy="50" rx="8" ry="12" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
     // природа и объекты
-    boulders: ['Валуны', 'Местность', '<path d="M8 80 L14 56 L32 48 L46 60 L44 82 Z M44 82 L52 54 L72 44 L90 60 L86 84 Z M30 46 L40 28 L58 26 L64 42" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    crystal: ['Кристаллы', 'Местность', '<path d="M30 90 L22 50 L34 26 L44 52 L40 90 Z M44 90 L46 40 L58 10 L68 42 L62 90 Z M62 90 L68 60 L80 46 L84 70 L76 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>'],
-    mushroom: ['Грибы', 'Местность', '<path d="M18 52 Q18 24 46 24 Q74 24 74 52 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M40 52 V84 H52 V52" fill="none" stroke="currentColor" stroke-width="4"/><path d="M62 70 Q62 58 74 58 Q86 58 86 70 Z M71 70 V86 H77 V70" fill="var(--mm2)" stroke="currentColor" stroke-width="3"/>'],
-    stalagmite: ['Сталагмит', 'Местность', '<path d="M30 90 L44 22 L54 90 Z M54 90 L66 44 L76 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>'],
-    bridge: ['Мост', 'Поселения', '<rect x="8" y="34" width="84" height="32" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M22 34 V66 M36 34 V66 M50 34 V66 M64 34 V66 M78 34 V66" stroke="currentColor" stroke-width="2.5"/>'],
-    gate: ['Ворота', 'Поселения', '<path d="M10 88 V30 H28 V88 M72 88 V30 H90 V88" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M28 88 V50 Q50 26 72 50 V88" fill="none" stroke="currentColor" stroke-width="4"/><path d="M38 88 V52 M50 88 V44 M62 88 V52" stroke="currentColor" stroke-width="2.5"/>'],
-    tent: ['Шатер', 'Поселения', '<path d="M8 86 L50 16 L92 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 16 V86 M40 86 L50 56 L60 86" fill="none" stroke="currentColor" stroke-width="3"/>'],
-    campfire: ['Костер', 'Местность', '<path d="M18 80 L82 64 M18 64 L82 80" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M50 20 Q66 40 58 58 Q50 66 42 58 Q34 40 50 20 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5"/>'],
-    boat: ['Лодка', 'Поселения', '<path d="M8 50 Q50 18 92 50 Q50 82 8 50 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M34 40 V60 M66 40 V60" stroke="currentColor" stroke-width="3"/>'],
-    ship: ['Корабль', 'Поселения', '<path d="M10 66 H90 L76 88 H24 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 10 V66" stroke="currentColor" stroke-width="4"/><path d="M52 14 L80 56 H52 Z M48 22 L24 56 H48 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>'],
-    grave: ['Могила', 'Отметки', '<path d="M30 88 V34 Q30 16 50 16 Q70 16 70 34 V88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 30 V62 M40 42 H60" stroke="currentColor" stroke-width="4"/>'],
-    obelisk: ['Обелиск', 'Отметки', '<path d="M40 88 L44 22 L50 10 L56 22 L60 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M30 88 H70" stroke="currentColor" stroke-width="5"/>'],
-    portal: ['Портал', 'Отметки', '<ellipse cx="50" cy="50" rx="30" ry="40" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="50" rx="18" ry="27" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5"/>'],
-    signpost: ['Указатель', 'Отметки', '<path d="M46 92 V10" stroke="currentColor" stroke-width="6"/><path d="M50 18 H82 L90 26 L82 34 H50 Z M42 44 H14 L6 52 L14 60 H42 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>'],
-    compass: ['Роза ветров', 'Отметки','<circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="3"/><path d="M50 4 L58 50 L50 96 L42 50 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3"/><path d="M4 50 L50 42 L96 50 L50 58 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3"/><path d="M50 4 L58 50 L42 50 Z" fill="currentColor"/>'],
+    boulders: [
+      'Валуны',
+      'Местность',
+      '<path d="M8 80 L14 56 L32 48 L46 60 L44 82 Z M44 82 L52 54 L72 44 L90 60 L86 84 Z M30 46 L40 28 L58 26 L64 42" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    crystal: [
+      'Кристаллы',
+      'Местность',
+      '<path d="M30 90 L22 50 L34 26 L44 52 L40 90 Z M44 90 L46 40 L58 10 L68 42 L62 90 Z M62 90 L68 60 L80 46 L84 70 L76 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>',
+    ],
+    mushroom: [
+      'Грибы',
+      'Местность',
+      '<path d="M18 52 Q18 24 46 24 Q74 24 74 52 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M40 52 V84 H52 V52" fill="none" stroke="currentColor" stroke-width="4"/><path d="M62 70 Q62 58 74 58 Q86 58 86 70 Z M71 70 V86 H77 V70" fill="var(--mm2)" stroke="currentColor" stroke-width="3"/>',
+    ],
+    stalagmite: [
+      'Сталагмит',
+      'Местность',
+      '<path d="M30 90 L44 22 L54 90 Z M54 90 L66 44 L76 90 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>',
+    ],
+    bridge: [
+      'Мост',
+      'Поселения',
+      '<rect x="8" y="34" width="84" height="32" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M22 34 V66 M36 34 V66 M50 34 V66 M64 34 V66 M78 34 V66" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    gate: [
+      'Ворота',
+      'Поселения',
+      '<path d="M10 88 V30 H28 V88 M72 88 V30 H90 V88" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M28 88 V50 Q50 26 72 50 V88" fill="none" stroke="currentColor" stroke-width="4"/><path d="M38 88 V52 M50 88 V44 M62 88 V52" stroke="currentColor" stroke-width="2.5"/>',
+    ],
+    tent: [
+      'Шатер',
+      'Поселения',
+      '<path d="M8 86 L50 16 L92 86 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 16 V86 M40 86 L50 56 L60 86" fill="none" stroke="currentColor" stroke-width="3"/>',
+    ],
+    campfire: [
+      'Костер',
+      'Местность',
+      '<path d="M18 80 L82 64 M18 64 L82 80" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M50 20 Q66 40 58 58 Q50 66 42 58 Q34 40 50 20 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5"/>',
+    ],
+    boat: [
+      'Лодка',
+      'Поселения',
+      '<path d="M8 50 Q50 18 92 50 Q50 82 8 50 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M34 40 V60 M66 40 V60" stroke="currentColor" stroke-width="3"/>',
+    ],
+    ship: [
+      'Корабль',
+      'Поселения',
+      '<path d="M10 66 H90 L76 88 H24 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 10 V66" stroke="currentColor" stroke-width="4"/><path d="M52 14 L80 56 H52 Z M48 22 L24 56 H48 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
+    ],
+    grave: [
+      'Могила',
+      'Отметки',
+      '<path d="M30 88 V34 Q30 16 50 16 Q70 16 70 34 V88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4"/><path d="M50 30 V62 M40 42 H60" stroke="currentColor" stroke-width="4"/>',
+    ],
+    obelisk: [
+      'Обелиск',
+      'Отметки',
+      '<path d="M40 88 L44 22 L50 10 L56 22 L60 88 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M30 88 H70" stroke="currentColor" stroke-width="5"/>',
+    ],
+    portal: [
+      'Портал',
+      'Отметки',
+      '<ellipse cx="50" cy="50" rx="30" ry="40" fill="var(--mm2)" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="50" rx="18" ry="27" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5"/>',
+    ],
+    signpost: [
+      'Указатель',
+      'Отметки',
+      '<path d="M46 92 V10" stroke="currentColor" stroke-width="6"/><path d="M50 18 H82 L90 26 L82 34 H50 Z M42 44 H14 L6 52 L14 60 H42 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>',
+    ],
+    compass: [
+      'Роза ветров',
+      'Отметки',
+      '<circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="3"/><path d="M50 4 L58 50 L50 96 L42 50 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3"/><path d="M4 50 L50 42 L96 50 L50 58 Z" fill="var(--mm2)" stroke="currentColor" stroke-width="3"/><path d="M50 4 L58 50 L42 50 Z" fill="currentColor"/>',
+    ],
   };
   const LABELS = {
     title: { name: 'Название карты', size: 64, caps: true, ls: 8, color: '#e9f2f5', weight: 700 },
@@ -165,14 +476,52 @@ const Maps = (() => {
     M = null, // открытая карта
     view = { x: 0, y: 0, s: 1 },
     tool = 'select',
-    opt = { area: 'land', line: 'river', sprite: 'mountain', label: 'place', smooth: true, spriteSize: 48, scatter: 0.6, brush: 1, mat: 'tile', elev: 1, pmode: 'rect' },
+    opt = {
+      area: 'land',
+      line: 'river',
+      sprite: 'mountain',
+      label: 'place',
+      smooth: true,
+      spriteSize: 48,
+      scatter: 0.6,
+      brush: 1,
+      mat: 'tile',
+      elev: 1,
+      pmode: 'rect',
+    },
     sel = null, // id выбранного предмета
     draft = null, // рисуемый предмет
     hist = [],
     redo = [],
     saveT = 0;
+  // назначение слоя под инструмент: при выборе инструмента редактор сам переходит на свой слой (если он есть)
+  const ROLE = {
+    area: ['terrain'],
+    floor: ['dungeon', 'terrain'],
+    height: ['dungeon', 'terrain'],
+    line: ['lines'],
+    room: ['dungeon'],
+    brush: ['dungeon'],
+    door: ['dungeon'],
+    sprite: ['icons'],
+    text: ['labels'],
+  };
+  function layerFor(t) {
+    const want = ROLE[t];
+    if (!M || !want) return;
+    const cur = M.layers.find(l => l.id === M.active);
+    if (cur && want.includes(cur.role)) return;
+    for (const r of want) {
+      const L = M.layers.find(l => l.role === r && l.visible !== false && !l.locked);
+      if (L) {
+        if (L.id !== M.active) toast('Слой: ' + L.name);
+        M.active = L.id;
+        return;
+      }
+    }
+  }
   const layer = () => (M && (M.layers.find(l => l.id === M.active) || M.layers[0])) || null;
-  const step = () => M.cell / 2; // шаг клеток подземелья — полклетки
+  const step = (m = M) => m.cell / 2; // шаг клеток подземелья — полклетки
   const snap = v => Math.round(v / step()) * step();
 
   async function load() {
@@ -218,7 +567,18 @@ const Maps = (() => {
         grid: { type: K.grid, show: K.grid !== 'none', alpha: kind === 'dungeon' ? 0.5 : 0.18 },
         bg: K.bg,
         dstyle: 'paper',
-        layers: K.layers.map(n => ({ id: uid(), name: n, visible: true, locked: false, opacity: 1, items: [], cells: [], mat: {}, elev: {} })),
+        layers: K.layers.map(([n, role]) => ({
+          id: uid(),
+          name: n,
+          role,
+          visible: true,
+          locked: false,
+          opacity: 1,
+          items: [],
+          cells: [],
+          mat: {},
+          elev: {},
+        })),
         updated: new Date().toISOString(),
       };
     m.active = m.layers[0].id;
@@ -260,7 +620,16 @@ const Maps = (() => {
         const t = k / per,
           t2 = t * t,
           t3 = t2 * t;
-        out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+        out.push(
+          [0, 1].map(
+            j =>
+              0.5 *
+              (2 * p1[j] +
+                (-p0[j] + p2[j]) * t +
+                (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 +
+                (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)
+          )
+        );
       }
     }
     out.push(P[n - 1]);
@@ -359,7 +728,9 @@ const Maps = (() => {
         doors.some(d => {
           const mx = (x1 + x2) / 2,
             my = (y1 + y2) / 2;
-          return d.v ? x1 === x2 && Math.abs(mx - d.x) < 1 && Math.abs(my - d.y) < M.cell / 2 : y1 === y2 && Math.abs(my - d.y) < 1 && Math.abs(mx - d.x) < M.cell / 2;
+          return d.v
+            ? x1 === x2 && Math.abs(mx - d.x) < 1 && Math.abs(my - d.y) < M.cell / 2
+            : y1 === y2 && Math.abs(my - d.y) < 1 && Math.abs(mx - d.x) < M.cell / 2;
         }),
       out = [];
     for (const c of S) {
@@ -382,7 +753,8 @@ const Maps = (() => {
     for (const list of [H, V]) {
       let cur = null;
       for (const e of list) {
-        if (cur && cur[2] === e[0] && cur[3] === e[1] && (cur[1] === cur[3] ? e[1] === e[3] : e[0] === e[2])) cur = [cur[0], cur[1], e[2], e[3]];
+        if (cur && cur[2] === e[0] && cur[3] === e[1] && (cur[1] === cur[3] ? e[1] === e[3] : e[0] === e[2]))
+          cur = [cur[0], cur[1], e[2], e[3]];
         else {
           if (cur) merged.push(cur);
           cur = e.slice();
@@ -415,21 +787,23 @@ const Maps = (() => {
     return g;
   }
   // полы: каждый материал — слитный контур с заливкой и узором
-  function matSVG(L) {
+  function matSVG(L, m) {
     const G = groups(L.mat);
     return Object.entries(G)
-      .map(([m, cells]) => {
-        const A = MATS[m];
+      .map(([mid, cells]) => {
+        const A = MATS[mid];
         if (!A) return '';
-        const d = loops(cells, step()).map(P => polyD(P, true)).join(' ');
+        const d = loops(cells, step(m))
+          .map(P => polyD(P, true))
+          .join(' ');
         return `<path d="${d}" fill="${A.fill}"/>${A.pat ? `<path d="${d}" fill="url(#mm-p-${A.pat})"/>` : ''}<path d="${d}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2"/>`;
       })
       .join('');
   }
   // высоты: уровни снизу вверх; у каждого — тень вниз-вправо, светлее заливка, кромка обрыва и отметка уровня
-  function elevSVG(L) {
+  function elevSVG(L, m) {
     const G = groups(L.elev),
-      s = step();
+      s = step(m);
     let out = '';
     for (const lv of ELEV) {
       // уровень N включает все клетки с высотой ≥ N: плато лежат друг на друге
@@ -467,7 +841,7 @@ const Maps = (() => {
   }
 
   // ---------- SVG ----------
-  const PATS = (st) => `
+  const PATS = st => `
     <pattern id="mm-p-forest" width="22" height="20" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="4.5" fill="#24504c" stroke="#173533" stroke-width="1"/><circle cx="17" cy="15" r="4.5" fill="#24504c" stroke="#173533" stroke-width="1"/></pattern>
     <pattern id="mm-p-mount" width="30" height="22" patternUnits="userSpaceOnUse"><path d="M3 18 L11 6 L19 18 M15 18 L22 9 L29 18" fill="none" stroke="#3a4d56" stroke-width="1.6"/></pattern>
     <pattern id="mm-p-hill" width="26" height="18" patternUnits="userSpaceOnUse"><path d="M2 14 Q9 4 16 14" fill="none" stroke="#3a4d56" stroke-width="1.5"/></pattern>
@@ -503,7 +877,7 @@ const Maps = (() => {
         for (let x = (row % 2) * (w / 2); x < m.w + w; x += w) {
           const cx = x,
             cy = y;
-          d += `M${(cx).toFixed(1)} ${(cy - r).toFixed(1)}l${(w / 2).toFixed(1)} ${(r / 2).toFixed(1)}v${r.toFixed(1)}l${(-w / 2).toFixed(1)} ${(r / 2).toFixed(1)}`;
+          d += `M${cx.toFixed(1)} ${(cy - r).toFixed(1)}l${(w / 2).toFixed(1)} ${(r / 2).toFixed(1)}v${r.toFixed(1)}l${(-w / 2).toFixed(1)} ${(r / 2).toFixed(1)}`;
         }
       return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
     }
@@ -522,26 +896,33 @@ const Maps = (() => {
       // береговая линия: полосы воды вокруг суши под заливкой
       if (A.coast)
         s += [26, 16, 8]
-          .map((w, i) => `<path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity="${[0.1, 0.18, 0.35][i]}" stroke-width="${w}" stroke-linejoin="round"/>`)
+          .map(
+            (w, i) =>
+              `<path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity="${[0.1, 0.18, 0.35][i]}" stroke-width="${w}" stroke-linejoin="round"/>`
+          )
           .join('');
       if (it.elev) s += `<path d="${d}" transform="translate(${it.elev * 3} ${it.elev * 3})" fill="#000" fill-opacity=".3"/>`;
       s += `<path d="${d}" fill="${fill}"${A.op ? ` fill-opacity="${A.op}"` : ''} stroke="${A.stroke}" stroke-width="${A.stroke === 'none' ? 0 : 1.6}" stroke-linejoin="round"/>`;
       if (A.pat) s += `<path d="${d}" fill="url(#mm-p-${A.pat})" stroke="none"/>`;
       // у воды — светлая полоса вдоль берега изнутри
-      if (A.water) s += `<clipPath id="mm-c-${it.id}"><path d="${d}"/></clipPath><path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity=".3" stroke-width="10" clip-path="url(#mm-c-${it.id})"/>`;
+      if (A.water)
+        s += `<clipPath id="mm-c-${it.id}"><path d="${d}"/></clipPath><path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity=".3" stroke-width="10" clip-path="url(#mm-c-${it.id})"/>`;
       return `<g${id}>${s}</g>`;
     }
     if (it.t === 'line') {
       const Ln = LINES[it.kind] || LINES.road,
-        w = it.w || Ln.w,
+        w = it.w || (Ln.w * m.cell) / 50, // ширина по умолчанию — в масштабе клетки карты
         col = it.color || Ln.color;
-      if (Ln.taper && it.pts.length > 1) return `<g${id}><path d="${taperD(it.pts, w)}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/></g>`;
+      if (Ln.taper && it.pts.length > 1)
+        return `<g${id}><path d="${taperD(it.pts, w)}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/></g>`;
       const dd = pathD(it, false),
         cap = Ln.cap || (Ln.dash ? 'butt' : 'round');
       let extra = '';
-      if (Ln.inner) extra += `<path d="${dd}" fill="none" stroke="${Ln.inner.color}" stroke-width="${(Ln.inner.w * w) / Ln.w}" stroke-linecap="${Ln.inner.cap || 'butt'}" stroke-linejoin="round" stroke-dasharray="${Ln.inner.dash}"/>`;
+      if (Ln.inner)
+        extra += `<path d="${dd}" fill="none" stroke="${Ln.inner.color}" stroke-width="${(Ln.inner.w * w) / Ln.w}" stroke-linecap="${Ln.inner.cap || 'butt'}" stroke-linejoin="round" stroke-dasharray="${Ln.inner.dash}"/>`;
       if (Ln.posts) extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="${w} ${w * 7}"/>`;
-      if (Ln.ticks) extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="1.5 7" transform="translate(${w} ${w})" stroke-opacity=".7"/>`;
+      if (Ln.ticks)
+        extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="1.5 7" transform="translate(${w} ${w})" stroke-opacity=".7"/>`;
       return `<g${id}><path d="${dd}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"${Ln.dash ? ` stroke-dasharray="${Ln.dash}"` : ''}/>${extra}${
         edit ? `<path d="${pathD(it, false)}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 8)}"/>` : ''
       }</g>`;
@@ -568,17 +949,21 @@ const Maps = (() => {
     return '';
   }
   // слой подземелья: штриховка вокруг, пол, сетка по полу, стены
-  function dungeonSVG(L, m) {
+  // part: 'under' — штриховка, тень и пол; 'over' — сетка по полу и стены (поверх материалов и высот)
+  function dungeonSVG(L, m, part) {
     if (!(L.cells || []).length) return '';
     const st = DSTYLE[m.dstyle || 'paper'],
-      d = loops(L.cells, step()).map(P => polyD(P, true)).join(' '),
+      d = loops(L.cells, step(m))
+        .map(P => polyD(P, true))
+        .join(' '),
       cid = 'mm-f-' + L.id;
+    if (part === 'over')
+      return `${gridSVG({ ...m, grid: { ...m.grid, show: true, type: 'square' } }, cid, st.grid)}
+      <path d="${d}" fill="none" stroke="${st.wall}" stroke-width="${Math.max(3, m.cell / 9)}" stroke-linejoin="miter"/>`;
     return `<clipPath id="${cid}"><path d="${d}" fill-rule="nonzero"/></clipPath>
       <path d="${d}" fill="none" stroke="url(#mm-p-hatch)" stroke-width="${m.cell * 0.9}" stroke-linejoin="round"/>
       <path d="${d}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="${m.cell * 0.35}" stroke-linejoin="round"/>
-      <path d="${d}" fill="${st.floor}" fill-rule="nonzero"/>
-      ${gridSVG({ ...m, grid: { ...m.grid, show: true, type: 'square' } }, cid, st.grid)}
-      <path d="${d}" fill="none" stroke="${st.wall}" stroke-width="${Math.max(3, m.cell / 9)}" stroke-linejoin="miter"/>`;
+      <path d="${d}" fill="${st.floor}" fill-rule="nonzero"/>`;
   }
   // карта целиком. opt.edit — с id для выбора; opt.inkscape — слои Inkscape; opt.noGrid — без общей сетки
   function svgOf(m, o = {}) {
@@ -587,7 +972,12 @@ const Maps = (() => {
     const layers = m.layers
       .filter(L => L.visible !== false || o.edit)
       .map(L => {
-        const body = matSVG(L) + elevSVG(L) + dungeonSVG(L, m) + L.items.map(it => itemSVG(it, m, o.edit)).join('');
+        const body =
+          dungeonSVG(L, m, 'under') +
+          matSVG(L, m) +
+          elevSVG(L, m) +
+          dungeonSVG(L, m, 'over') +
+          L.items.map(it => itemSVG(it, m, o.edit)).join('');
         const attrs = o.inkscape ? ` inkscape:groupmode="layer" inkscape:label="${esc(L.name)}"` : ` data-layer="${L.id}"`;
         const hid = L.visible === false ? ' style="display:none"' : '';
         return `<g id="layer-${L.id}"${attrs}${hid}${L.opacity < 1 ? ` opacity="${L.opacity}"` : ''}>${body}</g>`;
@@ -615,13 +1005,27 @@ const Maps = (() => {
     root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Карты <span class="badge">${L.length}</span></h2></div>
       <p class="muted">Векторные карты: мир и регионы, батлмапы, подземелья. Слои, области, реки и дороги, комнаты по сетке, значки и подписи. Готовую карту можно выгрузить в SVG (слои открываются в Inkscape), PNG или сразу на стол.</p>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
-        .map(([k, K]) => `<button type="button" class="sys" data-mmnew="${k}">${icon(k === 'dungeon' ? 'template' : k === 'battle' ? 'u-table' : 'map')}<b>${K.name}</b><small>${
-          { world: 'Материки, моря, горы, страны и границы', region: 'Край, королевство или остров; сетка шестиугольников', battle: 'Поле боя по клеткам: местность, объекты, стены', dungeon: 'Комнаты и коридоры по сетке, двери; стены уходят на стол' }[k]
-        }</small></button>`)
+        .map(
+          ([k, K]) =>
+            `<button type="button" class="sys" data-mmnew="${k}">${icon(k === 'dungeon' ? 'template' : k === 'battle' ? 'u-table' : 'map')}<b>${K.name}</b><small>${
+              {
+                world: 'Материки, моря, горы, страны и границы',
+                region: 'Край, королевство или остров; сетка шестиугольников',
+                battle: 'Поле боя по клеткам: местность, объекты, стены',
+                dungeon: 'Комнаты и коридоры по сетке, двери; стены уходят на стол',
+              }[k]
+            }</small></button>`
+        )
         .join('')}</div>
-      ${L.length ? `<h3>Мои карты</h3><div class="mm-cards">${L.map(m => `<article class="mm-card"><button type="button" class="mm-th" data-mmopen="${m.id}" title="Открыть">${thumb(m)}</button>
+      ${
+        L.length
+          ? `<h3>Мои карты</h3><div class="mm-cards">${L.map(
+              m => `<article class="mm-card"><button type="button" class="mm-th" data-mmopen="${m.id}" title="Открыть">${thumb(m)}</button>
         <div class="mm-cap"><b>${esc(m.name)}</b><small class="muted">${KINDS[m.kind].name} · ${Math.round(m.w / m.cell)}×${Math.round(m.h / m.cell)} кл.</small></div>
-        <div class="row gap"><button type="button" class="x" data-mmcopy="${m.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-mmdel="${m.id}" title="Удалить">${icon('delete')}</button></div></article>`).join('')}</div>` : ''}
+        <div class="row gap"><button type="button" class="x" data-mmcopy="${m.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-mmdel="${m.id}" title="Удалить">${icon('delete')}</button></div></article>`
+            ).join('')}</div>`
+          : ''
+      }
       </section></div>`;
     root.onclick = async e => {
       const b = e.target.closest('button');
@@ -664,9 +1068,13 @@ const Maps = (() => {
     draft = null;
     tool = M.kind === 'dungeon' ? 'room' : M.kind === 'battle' ? 'floor' : 'area';
     if (M.kind === 'battle') opt.area = 'plain';
+    // размер значка по умолчанию — в масштабе клетки (на карте мира значки крупнее, чем на батлмапе)
+    opt.spriteSize = Math.round(M.cell * (M.kind === 'world' || M.kind === 'region' ? 1.2 : 0.9));
     root.innerHTML = `<div class="mm"><aside class="mm-tools">${TOOLS.map(
       ([k, t, ic, key]) => `<button type="button" class="mm-tool" data-mmt="${k}" title="${esc(t)} (${key})">${icon(ic)}</button>`
-    ).join('')}<span class="sp"></span><button type="button" class="mm-tool" data-mmundo="1" title="Отменить (Ctrl+Z)">${icon('undo')}</button><button type="button" class="mm-tool" data-mmredo="1" title="Повторить (Ctrl+Y)">${icon('redo')}</button><button type="button" class="mm-tool" data-mmfit="1" title="Вся карта">${icon('search')}</button></aside>
+    ).join(
+      ''
+    )}<span class="sp"></span><button type="button" class="mm-tool" data-mmundo="1" title="Отменить (Ctrl+Z)">${icon('undo')}</button><button type="button" class="mm-tool" data-mmredo="1" title="Повторить (Ctrl+Y)">${icon('redo')}</button><button type="button" class="mm-tool" data-mmfit="1" title="Вся карта">${icon('search')}</button></aside>
       <section class="mm-stage"><div class="mm-opts"></div><div class="mm-cv"><svg class="mm-svg"></svg></div></section>
       <aside class="mm-side"></aside></div>`;
     const cv = $('.mm-cv', root);
@@ -707,19 +1115,27 @@ const Maps = (() => {
   function tools() {
     root.querySelectorAll('[data-mmt]').forEach(b => b.classList.toggle('on', b.dataset.mmt === tool));
     const o = $('.mm-opts', root),
-      sel2 = (k, obj, cur) => `<select data-mmo="${k}">${Object.entries(obj).map(([id, v]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${esc(v.name || v[0])}</option>`).join('')}</select>`;
+      sel2 = (k, obj, cur) =>
+        `<select data-mmo="${k}">${Object.entries(obj)
+          .map(([id, v]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${esc(v.name || v[0])}</option>`)
+          .join('')}</select>`;
     const T = TOOLS.find(t => t[0] === tool);
     let h = `<b>${esc(T[1].split(':')[0])}</b>`;
-    if (tool === 'area') h += `${sel2('area', AREAS, opt.area)}<label class="chk"><input type="checkbox" data-mmo="smooth"${opt.smooth ? ' checked' : ''}><span>Сглаживать</span></label><span class="muted small">Щелчки — точки, двойной щелчок или Enter — замкнуть; ведение с зажатой кнопкой — от руки</span>`;
-    if (tool === 'line') h += `${sel2('line', LINES, opt.line)}<label class="chk"><input type="checkbox" data-mmo="smooth"${opt.smooth ? ' checked' : ''}><span>Сглаживать</span></label><span class="muted small">Река рисуется от истока к устью: к устью шире</span>`;
+    if (tool === 'area')
+      h += `${sel2('area', AREAS, opt.area)}<label class="chk"><input type="checkbox" data-mmo="smooth"${opt.smooth ? ' checked' : ''}><span>Сглаживать</span></label><span class="muted small">Щелчки — точки, двойной щелчок или Enter — замкнуть; ведение с зажатой кнопкой — от руки</span>`;
+    if (tool === 'line')
+      h += `${sel2('line', LINES, opt.line)}<label class="chk"><input type="checkbox" data-mmo="smooth"${opt.smooth ? ' checked' : ''}><span>Сглаживать</span></label><span class="muted small">Река рисуется от истока к устью: к устью шире</span>`;
     const pm = `<select data-mmo="pmode"><option value="rect"${opt.pmode === 'rect' ? ' selected' : ''}>Прямоугольником</option><option value="brush"${opt.pmode === 'brush' ? ' selected' : ''}>Кистью</option></select>`;
     if (tool === 'floor')
       h += `${sel2('mat', MATS, opt.mat)}${pm}${opt.pmode === 'brush' ? `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="10" step="0.5" data-mmo="brush" value="${opt.brush}"></label>` : ''}<span class="muted small">По полуклеткам; один материал сливается в общий участок. Alt — стереть</span>`;
     if (tool === 'height')
       h += `<select data-mmo="elev">${ELEV.map(v => `<option value="${v}"${opt.elev === v ? ' selected' : ''}>Уровень +${v}</option>`).join('')}</select>${pm}${opt.pmode === 'brush' ? `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="10" step="0.5" data-mmo="brush" value="${opt.brush}"></label>` : ''}<span class="muted small">Уровни ложатся друг на друга: тень и обрыв растут с высотой. Alt — стереть</span>`;
-    if (tool === 'room') h += `<span class="muted small">Прямоугольник по полуклеткам; комнаты сливаются, стены — по контуру. Alt — стереть.</span>${dstyle()}`;
-    if (tool === 'brush') h += `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="6" step="0.5" data-mmo="brush" value="${opt.brush}"></label><span class="muted small">Alt — стереть</span>${dstyle()}`;
-    if (tool === 'door') h += '<span class="muted small">Щелчок у стены комнаты ставит дверь, повторный — убирает. На столе дверь открывается.</span>';
+    if (tool === 'room')
+      h += `<span class="muted small">Прямоугольник по полуклеткам; комнаты сливаются, стены — по контуру. Alt — стереть.</span>${dstyle()}`;
+    if (tool === 'brush')
+      h += `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="6" step="0.5" data-mmo="brush" value="${opt.brush}"></label><span class="muted small">Alt — стереть</span>${dstyle()}`;
+    if (tool === 'door')
+      h += '<span class="muted small">Щелчок у стены комнаты ставит дверь, повторный — убирает. На столе дверь открывается.</span>';
     if (tool === 'sprite')
       h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><span class="muted small">Значок выбирается справа</span>`;
     if (tool === 'text') h += sel2('label', LABELS, opt.label);
@@ -728,7 +1144,9 @@ const Maps = (() => {
     o.innerHTML = h;
   }
   const dstyle = () =>
-    `<label class="f inl">Стиль<select data-mmo="dstyle">${Object.entries(DSTYLE).map(([k, v]) => `<option value="${k}"${(M.dstyle || 'paper') === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>`;
+    `<label class="f inl">Стиль<select data-mmo="dstyle">${Object.entries(DSTYLE)
+      .map(([k, v]) => `<option value="${k}"${(M.dstyle || 'paper') === k ? ' selected' : ''}>${v.name}</option>`)
+      .join('')}</select></label>`;
   // правая панель: карта, слои, значки, свойства выбранного
   function side() {
     const el = $('.mm-side', root);
@@ -738,7 +1156,13 @@ const Maps = (() => {
     el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('chevron')}Все карты</button></div>
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
       <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="400" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="400" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
-      <div class="grid2 small"><label class="f">Сетка<select data-mmm="grid">${[['square', 'Квадраты'], ['hex', 'Шестиугольники'], ['none', 'Без сетки']].map(([k, n]) => `<option value="${k}"${M.grid.type === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <div class="grid2 small"><label class="f">Сетка<select data-mmm="grid">${[
+        ['square', 'Квадраты'],
+        ['hex', 'Шестиугольники'],
+        ['none', 'Без сетки'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${M.grid.type === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
       <div class="row gap"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button></div></div>
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
@@ -757,10 +1181,14 @@ const Maps = (() => {
       }
       <div class="mm-blk"><h4>Значки</h4>${cats
         .map(
-          c => `<div class="mm-sprh muted small">${c}</div><div class="mm-sprs">${Object.entries(SPR)
-            .filter(([, v]) => v[1] === c)
-            .map(([k, v]) => `<button type="button" class="mm-spr${opt.sprite === k && tool === 'sprite' ? ' on' : ''}" data-mmspr="${k}" title="${v[0]}"><svg viewBox="0 0 100 100" style="color:#1d2c33;--mm2:#a9c0c9">${v[2]}</svg></button>`)
-            .join('')}</div>`
+          c =>
+            `<div class="mm-sprh muted small">${c}</div><div class="mm-sprs">${Object.entries(SPR)
+              .filter(([, v]) => v[1] === c)
+              .map(
+                ([k, v]) =>
+                  `<button type="button" class="mm-spr${opt.sprite === k && tool === 'sprite' ? ' on' : ''}" data-mmspr="${k}" title="${v[0]}"><svg viewBox="0 0 100 100" style="color:#1d2c33;--mm2:#a9c0c9">${v[2]}</svg></button>`
+              )
+              .join('')}</div>`
         )
         .join('')}</div>`;
   }
@@ -773,11 +1201,28 @@ const Maps = (() => {
     return it.t;
   }
   function props(it) {
-    const f = (k, l, v, type = 'number', ex = '') => `<label class="f">${l}<input type="${type}" data-mmp="${k}" value="${esc(v ?? '')}"${ex}></label>`;
-    if (it.t === 'area') return `<label class="f">Вид<select data-mmp="kind">${Object.entries(AREAS).map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>${f('fill', 'Свой цвет заливки', it.fill || (AREAS[it.kind] || AREAS.land).fill, 'color')}${f('elev', 'Высота (тень), 0–5', it.elev || 0, 'number', ' min="0" max="5" step="1"')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
-    if (it.t === 'line') return `<label class="f">Вид<select data-mmp="kind">${Object.entries(LINES).map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>${f('w', 'Ширина', it.w || (LINES[it.kind] || LINES.road).w, 'number', ' min="1" max="80" step="0.5"')}${f('color', 'Цвет', it.color || (LINES[it.kind] || LINES.road).color, 'color')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
-    if (it.t === 'sprite') return `${f('size', 'Размер', it.size || 48, 'number', ' min="8" max="600" step="2"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"')}${f('color', 'Цвет линий', it.color || '#1d2c33', 'color')}${f('fill', 'Цвет заливки', it.fill || '#a9c0c9', 'color')}`;
-    if (it.t === 'label') return `${f('text', 'Текст', it.text, 'text')}<label class="f">Вид<select data-mmp="kind">${Object.entries(LABELS).map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`).join('')}</select></label>${f('size', 'Кегль', it.size || (LABELS[it.kind] || LABELS.place).size, 'number', ' min="6" max="300"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')}${f('color', 'Цвет', it.color || (LABELS[it.kind] || LABELS.place).color, 'color')}`;
+    const f = (k, l, v, type = 'number', ex = '') =>
+      `<label class="f">${l}<input type="${type}" data-mmp="${k}" value="${esc(v ?? '')}"${ex}></label>`;
+    if (it.t === 'area')
+      return `<label class="f">Вид<select data-mmp="kind">${Object.entries(AREAS)
+        .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
+        .join(
+          ''
+        )}</select></label>${f('fill', 'Свой цвет заливки', it.fill || (AREAS[it.kind] || AREAS.land).fill, 'color')}${f('elev', 'Высота (тень), 0–5', it.elev || 0, 'number', ' min="0" max="5" step="1"')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
+    if (it.t === 'line')
+      return `<label class="f">Вид<select data-mmp="kind">${Object.entries(LINES)
+        .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
+        .join(
+          ''
+        )}</select></label>${f('w', 'Ширина', it.w || (LINES[it.kind] || LINES.road).w, 'number', ' min="1" max="80" step="0.5"')}${f('color', 'Цвет', it.color || (LINES[it.kind] || LINES.road).color, 'color')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
+    if (it.t === 'sprite')
+      return `${f('size', 'Размер', it.size || 48, 'number', ' min="8" max="600" step="2"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"')}${f('color', 'Цвет линий', it.color || '#1d2c33', 'color')}${f('fill', 'Цвет заливки', it.fill || '#a9c0c9', 'color')}`;
+    if (it.t === 'label')
+      return `${f('text', 'Текст', it.text, 'text')}<label class="f">Вид<select data-mmp="kind">${Object.entries(LABELS)
+        .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
+        .join(
+          ''
+        )}</select></label>${f('size', 'Кегль', it.size || (LABELS[it.kind] || LABELS.place).size, 'number', ' min="6" max="300"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')}${f('color', 'Цвет', it.color || (LABELS[it.kind] || LABELS.place).color, 'color')}`;
     return '';
   }
   function findItem(id) {
@@ -816,7 +1261,9 @@ const Maps = (() => {
     }
     const P = draft.hover ? [...draft.pts, draft.hover] : draft.pts;
     if (!P.length) return void (g.innerHTML = '');
-    g.innerHTML = itemSVG({ ...draft, pts: P, id: 'tmp' }, M, false) + `<path d="${polyD(P, false)}" fill="none" stroke="#34d6c8" stroke-width="${w}" stroke-dasharray="${4 / view.s}"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${3 / view.s}" fill="#34d6c8"/>`).join('')}`;
+    g.innerHTML =
+      itemSVG({ ...draft, pts: P, id: 'tmp' }, M, false) +
+      `<path d="${polyD(P, false)}" fill="none" stroke="#34d6c8" stroke-width="${w}" stroke-dasharray="${4 / view.s}"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${3 / view.s}" fill="#34d6c8"/>`).join('')}`;
   }
 
   // ---------- мышь и клавиатура ----------
@@ -876,7 +1323,7 @@ const Maps = (() => {
         return;
       }
       if (e.button !== 0) return;
-      const hitId = (e.target.closest && e.target.closest('[data-id]') || {}).dataset?.id;
+      const hitId = ((e.target.closest && e.target.closest('[data-id]')) || {}).dataset?.id;
       if (tool === 'select') {
         sel = hitId || null;
         if (sel) {
@@ -1054,7 +1501,8 @@ const Maps = (() => {
   }
   let spaceDown = false;
   function onKey(e) {
-    if (!M || !root || !root.isConnected) return document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp);
+    if (!M || !root || !root.isConnected)
+      return (document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp));
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
     if (e.key === ' ') spaceDown = true;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'я')) {
@@ -1091,6 +1539,7 @@ const Maps = (() => {
       T = TOOLS.find(t => t[3].toLowerCase() === (ru[k] || k));
     if (T) {
       tool = T[0];
+      layerFor(tool);
       draft = null;
       tmp();
       tools();
@@ -1119,7 +1568,14 @@ const Maps = (() => {
   function placeSprite(p, jitter) {
     const z = opt.spriteSize * (jitter ? 0.8 + Math.random() * 0.4 : 1),
       j = jitter ? opt.spriteSize * 0.3 : 0;
-    layer().items.push({ id: uid(), t: 'sprite', s: opt.sprite, x: p[0] + (Math.random() - 0.5) * j, y: p[1] + (Math.random() - 0.5) * j, size: Math.round(z) });
+    layer().items.push({
+      id: uid(),
+      t: 'sprite',
+      s: opt.sprite,
+      x: p[0] + (Math.random() - 0.5) * j,
+      y: p[1] + (Math.random() - 0.5) * j,
+      size: Math.round(z),
+    });
   }
   // дверь — на ближайшем ребре клеточной сетки (по полной клетке), повторный щелчок убирает
   function toggleDoor(p) {
@@ -1148,6 +1604,7 @@ const Maps = (() => {
     const ds = b.dataset;
     if (ds.mmt) {
       tool = ds.mmt;
+      layerFor(tool);
       draft = null;
       tmp();
       tools();
@@ -1155,7 +1612,7 @@ const Maps = (() => {
     }
     if (ds.mmundo) return undoStep(true);
     if (ds.mmredo) return undoStep(false);
-    if (ds.mmfit) return fit(), selBox();
+    if (ds.mmfit) return (fit(), selBox());
     if (ds.mmback) {
       M = null;
       return list();
@@ -1163,6 +1620,7 @@ const Maps = (() => {
     if (ds.mmspr) {
       opt.sprite = ds.mmspr;
       tool = 'sprite';
+      layerFor(tool);
       tools();
       return side();
     }
@@ -1205,7 +1663,17 @@ const Maps = (() => {
       const n = await askText('Название слоя', 'Новый слой');
       if (!n) return;
       snapshot();
-      const L = { id: uid(), name: String(n).trim() || 'Слой', visible: true, locked: false, opacity: 1, items: [], cells: [], mat: {}, elev: {} };
+      const L = {
+        id: uid(),
+        name: String(n).trim() || 'Слой',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        items: [],
+        cells: [],
+        mat: {},
+        elev: {},
+      };
       M.layers.push(L);
       M.active = L.id;
       persist();
@@ -1214,7 +1682,11 @@ const Maps = (() => {
     if (ds.mmldel) {
       if (M.layers.length < 2) return toast('Хотя бы один слой должен остаться', 'bad');
       const L = M.layers.find(x => x.id === ds.mmldel);
-      if ((L.items.length || (L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length) && !confirm(`Удалить слой «${L.name}» вместе с содержимым?`)) return;
+      if (
+        (L.items.length || (L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length) &&
+        !confirm(`Удалить слой «${L.name}» вместе с содержимым?`)
+      )
+        return;
       snapshot();
       M.layers = M.layers.filter(x => x !== L);
       if (M.active === L.id) M.active = M.layers[M.layers.length - 1].id;
@@ -1298,7 +1770,7 @@ const Maps = (() => {
   }
 
   // ---------- выгрузка ----------
-  const fileName = (ext) => (M.name || 'Карта').replace(/[\\/:*?"<>|]+/g, '_') + '.' + ext;
+  const fileName = ext => (M.name || 'Карта').replace(/[\\/:*?"<>|]+/g, '_') + '.' + ext;
   // картинка карты: SVG → холст → PNG. Шрифт подписей внутри картинки — системный (Roboto, если установлен)
   function toPng(scale, noGrid) {
     return new Promise((res, rej) => {
@@ -1341,7 +1813,8 @@ const Maps = (() => {
     const walls = [];
     for (const L of M.layers) {
       if (L.visible === false) continue;
-      if ((L.cells || []).length) for (const [x1, y1, x2, y2] of wallSegs(L)) walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
+      if ((L.cells || []).length)
+        for (const [x1, y1, x2, y2] of wallSegs(L)) walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
       for (const it of L.items) {
         if (it.t === 'door') {
           const h = (M.cell / 2) * k;
@@ -1364,7 +1837,14 @@ const Maps = (() => {
       w: Math.round(M.w * k),
       h: Math.round(M.h * k),
       bg: '#0d1418',
-      grid: { size: Math.round(M.cell * k), type: M.grid.type === 'none' ? 'none' : M.grid.type, color: '#9fe8e0', alpha: M.kind === 'dungeon' ? 0 : 0.18, unit: 1.5, unitName: 'м' },
+      grid: {
+        size: Math.round(M.cell * k),
+        type: M.grid.type === 'none' ? 'none' : M.grid.type,
+        color: '#9fe8e0',
+        alpha: M.kind === 'dungeon' ? 0 : 0.18,
+        unit: 1.5,
+        unitName: 'м',
+      },
       darkness: M.kind === 'dungeon' ? 0.85 : 0,
       fog: M.kind === 'dungeon' || M.kind === 'battle',
       walls,
@@ -1377,7 +1857,9 @@ const Maps = (() => {
     S.scenes.push(sc);
     S.active = sc.id;
     await Parts.save('table', 'scenes', S);
-    toast(`На столе новая сцена «${sc.name}»${walls.length ? `: стен ${walls.filter(w => !w.door).length}, дверей ${walls.filter(w => w.door).length}` : ''}`);
+    toast(
+      `На столе новая сцена «${sc.name}»${walls.length ? `: стен ${walls.filter(w => !w.door).length}, дверей ${walls.filter(w => w.door).length}` : ''}`
+    );
     if (G$.go) G$.go('table');
   }
 
