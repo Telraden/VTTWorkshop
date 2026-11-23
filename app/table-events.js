@@ -343,10 +343,12 @@ function makeEvents(T) {
       panel();
       return draw();
     }
-    if (b.dataset.tcroll) {
-      const r = C.list.find(x => x.tid === b.dataset.tcroll),
-        t = TS.sc.tokens.find(x => x.id === r.tid),
-        ch = t.charId && chars[t.charId];
+    // Бросок инициативы одного участника. FoM2 — выбранный навык; GURPS — базовая скорость (у статиста — из поля «поправка»);
+    // D&D и PF2e — d20 + инициатива с листа (D&D: «Инициатива», PF2e: «Восприятие») + поправка; статист — d20 + поправка.
+    const rollInit = (r, quiet) => {
+      const t = TS.sc.tokens.find(x => x.id === r.tid),
+        ch = t && t.charId && chars[t.charId];
+      if (!t) return;
       if (ch && ch.system === 'fom2' && TS.sysCache) {
         const sk = r.skill || 'Внимательность',
           v = FOM2.skills(TS.sysCache, ch.data)[sk] || 0;
@@ -355,13 +357,39 @@ function makeEvents(T) {
         // порядок хода GURPS: базовая скорость, при равенстве ЛВ, затем случай (Basic Set, с. 363)
         const dq = engOf(t).defOf(G$.Sys.now(ch.system), ch.data);
         r.init = Math.round((dq.bs * 100 + dq.dx / 100 + Math.random() / 1000) * 1000) / 1000;
-        toast(`${t.name}: ход по базовой скорости ${dq.bs} (при равенстве — по ЛВ ${dq.dx})`);
+        if (!quiet) toast(`${t.name}: ход по базовой скорости ${dq.bs} (при равенстве — по ЛВ ${dq.dx})`);
       } else if (!ch && (TS.sc.csys === 'gurps4' || TS.sc.tokens.some(q => q.charId && gurpsTok(q)))) {
-        // статист в бою GURPS: базовая скорость берется из поля поправки (пусто — 5)
+        // статист в бою GURPS: базовая скорость — из поля «поправка» (пусто — 5)
         const bsv = Number(r.mod) || 5;
         r.init = Math.round((bsv * 100 + 0.1 + Math.random() / 1000) * 1000) / 1000;
-        toast(`${t.name}: ход по базовой скорости ${bsv} (впиши скорость статиста в поле поправки)`);
-      } else r.init = rollAny({ kind: 'd20', title: `${t.name}: инициатива`, mod: Number(r.mod) || 0 });
+        if (!quiet) toast(`${t.name}: ход по базовой скорости ${bsv}${r.mod ? '' : ' (свою скорость статиста впиши в поле «поправка»)'}`);
+      } else {
+        let base = 0,
+          what = '';
+        if (ch) {
+          const S = G$.Sys.now(ch.system),
+            E = S && engOf(t);
+          const L = E && E.checks ? E.checks(S, ch.data) : [],
+            c = L.find(x => x.name === 'Инициатива') || L.find(x => x.name === 'Восприятие');
+          if (c) {
+            base = Number(c.v) || 0;
+            what = c.name.toLowerCase();
+          }
+        }
+        r.init = rollAny({ kind: 'd20', title: `${t.name}: инициатива${what ? ' (' + what + ')' : ''}`, mod: base + (Number(r.mod) || 0) });
+      }
+    };
+    if (b.dataset.tcrollall) {
+      // всем, у кого инициатива еще не брошена
+      const left = C.list.filter(x => x.init == null && TS.sc.tokens.some(t => t.id === x.tid));
+      if (!left.length) return toast('Инициатива уже есть у всех участников');
+      for (const r of left) rollInit(r, true);
+      toast('Инициатива брошена: ' + left.length);
+      save();
+      return panel();
+    }
+    if (b.dataset.tcroll) {
+      rollInit(C.list.find(x => x.tid === b.dataset.tcroll));
       save();
       return panel();
     }
@@ -680,6 +708,11 @@ function makeEvents(T) {
       C.list.find(x => x.tid === t.dataset.tcside).side = t.value;
       save();
       return;
+    }
+    if (t.dataset.tcmod) {
+      const r = C.list.find(x => x.tid === t.dataset.tcmod);
+      if (r) r.mod = t.value === '' ? null : Number(t.value);
+      return save();
     }
     if (t.dataset.tcinit) {
       C.list.find(x => x.tid === t.dataset.tcinit).init = t.value === '' ? null : Number(t.value);

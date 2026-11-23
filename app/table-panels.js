@@ -346,13 +346,18 @@ function makePanels(T) {
               .map(s => `<option${r.side === s ? ' selected' : ''}>${s}</option>`)
               .join('')}</select>\
               <b>${esc(r.t.name)}</b>
-        <input type="number" data-tcinit="${r.tid}" value="${r.init ?? ''}" placeholder="иниц.">${
-          r.t.charId && sys
+        <input type="number" data-tcinit="${r.tid}" value="${r.init ?? ''}" placeholder="иниц." title="Инициатива: впиши сам или брось кубиком справа">${
+          // навык инициативы — только у персонажей FoM2; у остальных — поправка к броску (у статиста GURPS — его базовая скорость)
+          r.t.charId && sys && (TS.chars[r.t.charId] || {}).system === 'fom2'
             ? HTM`<select data-tcsk="${r.tid}">${sys.skills
                 .map(s => `<option${(r.skill || 'Внимательность') === s.name ? ' selected' : ''}>${esc(s.name)}</option>`)
                 .join('')}\
               </select>`
-            : ''
+            : HTM`<input type="number" class="tb-mod" data-tcmod="${r.tid}" value="${r.mod ?? ''}" placeholder="попр." title="${
+                r.t.charId
+                  ? 'Поправка к броску инициативы (сверх числа с листа)'
+                  : 'Поправка к броску инициативы; у статиста GURPS — его базовая скорость'
+              }">`
         }\
               <button \
               type="button" class="x" data-tcroll="${r.tid}" title="Бросок инициативы">${icon('dice')}</button>\
@@ -363,7 +368,11 @@ function makePanels(T) {
       </ul>
       \
       <div class="row gap">\
-      <button type="button" class="btn sm" data-tcnext="1">${C.mode === 'init' ? 'Следующий' : 'Завершить ход'}</button>\
+      <button type="button" class="btn sm" data-tcnext="1">${C.mode === 'init' ? 'Следующий' : 'Завершить ход'}</button>${
+        C.mode === 'init'
+          ? `<button type="button" class="btn ghost sm" data-tcrollall="1" title="Бросить инициативу всем, у кого ее еще нет">${icon('dice')}Бросить всем</button>`
+          : ''
+      }\
       <button type="button" class="btn ghost sm" data-tcround="1">Новый раунд</button><button type="button" class="btn ghost sm" data-tcend="1">Закончить бой</button>\
       </div>`;
   }

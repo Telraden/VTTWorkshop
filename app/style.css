@@ -1237,3 +1237,4 @@ main:has(.home) { max-width: 1480px; }
 .home .citem .camp-m.empty:not([open]), .home .citem > .row { opacity: 0; transition: opacity var(--dur-fast); }
 .home .citem:hover .camp-m.empty, .home .citem:focus-within .camp-m.empty, .home .citem:hover > .row, .home .citem:focus-within > .row { opacity: 1; }
 @media (hover: none) { .home .citem .camp-m.empty, .home .citem > .row { opacity: 1; } }
+.tb-init .tb-mod { width: 4.2rem; }
