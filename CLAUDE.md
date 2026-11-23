@@ -72,7 +72,7 @@ npm run installer
 ```
 node tools/ascii-names.js
 npm run pack:win
-makensis -V2 -DVERSION=0.0.32 -DDISPLAYVER=0.032x -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup-0.032x.exe installer/vtt.nsi
+makensis -INPUTCHARSET UTF8 -V2 -DVERSION=0.0.32 -DDISPLAYVER=0.032x -DSRC=dist/VTT-Workshop-win32-x64 -DICON=app/assets/brand/app-icon.ico -DOUTFILE=dist/VTT-Workshop-Setup-0.032x.exe installer/vtt.nsi
 ```
 
 ## Перед выпуском

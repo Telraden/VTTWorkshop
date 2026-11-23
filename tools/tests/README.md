@@ -32,6 +32,7 @@
 
 ## Общие части
 
-- `el-launch.js` — параметры запуска Electron для `el*.js`: без аргумента — исходники (electron из `node_modules`), папка сборки (`dist/VTT-Workshop-win32-x64`) — собранный `VTT-Workshop.exe`.
+- `el-launch.js` — параметры запуска Electron для `el*.js`: без аргумента — исходники (electron из `node_modules`), папка сборки (`dist/VTT-Workshop-win32-x64`) или установленной программы (`%LOCALAPPDATA%ProgramsVTT Workshop`) — ее `VTT-Workshop.exe`. Данные приложения всегда во временной папке (`--user-data-dir`): настоящие данные пользователя проверки не трогают.
+- `el-maps.js` — карты в собранном или установленном приложении: подземелье мышью, дверь, пол, значок, SVG со слоями Inkscape, «На стол» (стены, дверь, картинка карты).
 - `runc.js` — быстрый прогон сценариев без утверждений, печатает только ошибки: `node tools/tests/runc.js [сценарий …]` (раньше `runc.sh`).
 - `serve.js` — сервер папки `app` на порту 8765 без Python.

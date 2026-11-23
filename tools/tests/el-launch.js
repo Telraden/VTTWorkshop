@@ -6,7 +6,11 @@ const fs = require('fs'),
   path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 
+// Данные приложения — всегда во временной папке (--user-data-dir), если она не задана явно: проверки не должны
+// оставлять персонажей, карты и сцены в настоящих данных пользователя.
 function elLaunch(dir, env = {}, extra = []) {
+  if (!extra.some(a => String(a).startsWith('--user-data-dir=')))
+    extra = [...extra, '--user-data-dir=' + fs.mkdtempSync(path.join(require('os').tmpdir(), 'vtt-test-ud-'))];
   const d = path.resolve(dir || ROOT);
   const exe = ['VTT-Workshop.exe', 'VTT-Workshop'].map(f => path.join(d, f)).find(f => fs.existsSync(f) && fs.statSync(f).isFile());
   const base = { env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1', ...env } };

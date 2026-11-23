@@ -35,7 +35,10 @@ if (!fs.existsSync(path.join(ROOT, src, 'VTT-Workshop.exe'))) die('нет сбо
 const out = path.join('dist', `VTT-Workshop-Setup-${disp}.exe`);
 // makensis считает относительные пути от папки скрипта (installer), поэтому пути полные
 const abs = p => path.join(ROOT, p);
+// -INPUTCHARSET UTF8: скрипт в UTF-8 без BOM; на Windows makensis иначе читает его как ANSI и портит русские имена и тексты
 run(makensis, [
+  '-INPUTCHARSET',
+  'UTF8',
   '-V2',
   '-DVERSION=' + ver,
   '-DDISPLAYVER=' + disp,
