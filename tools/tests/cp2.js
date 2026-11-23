@@ -21,6 +21,11 @@ const { chromium } = require('playwright');
   await step('new', () => p.click('[data-pick="new"]'));
   await step('g', () => p.click('[data-sysgo="gurps4"]'));
   await p.waitForTimeout(2200);
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
   for (const t of tabs) {
@@ -56,7 +61,11 @@ const { chromium } = require('playwright');
   await step('row', () => p.click('.cp-list [data-cpe] >> nth=0'));
   console.log(
     'карточка навыка:',
-    (await p.$$eval('.cp-props tr', x => x.map(y => y.innerText.replace(/\t/g, ': ')).join(' | '))).slice(0, 260)
+    (
+      await p.$$eval('.cp-props tr', x =>
+        x.map(y => y.querySelector('th').textContent + ': ' + y.querySelector('td').textContent).join(' | ')
+      )
+    ).slice(0, 260)
   );
   await p.screenshot({ path: __dirname + '/cp2.png' });
   // лист кликабелен при открытой панели

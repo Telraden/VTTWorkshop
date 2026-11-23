@@ -334,7 +334,6 @@ function createWindow() {
 
 app.whenReady().then(() => {
   ensureDirs();
-  imagesStartup();
   protocol.handle('vttimg', req => {
     try {
       const name = path.basename(new URL(req.url).pathname);
@@ -807,8 +806,20 @@ app.whenReady().then(() => {
     return t;
   });
 
-  autoBackup();
   createWindow();
+  // уборка картинок и автокопия — после появления окна: раньше они задерживали запуск
+  setTimeout(() => {
+    try {
+      imagesStartup();
+    } catch (e) {
+      /* уборка повторится при следующем запуске */
+    }
+    try {
+      autoBackup();
+    } catch (e) {
+      /* автокопия повторится при следующем запуске */
+    }
+  }, 2000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

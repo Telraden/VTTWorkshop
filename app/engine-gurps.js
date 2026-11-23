@@ -79,13 +79,16 @@ const GURPS4 = (() => {
     if (S.lib) return S.lib;
     const L = {},
       from = S.libFrom || S.id;
-    for (const k of LIBS) {
-      try {
-        L[k] = await api.assetJson(`systems/${from}/lib/${k}.json`);
-      } catch (e) {
-        L[k] = [];
-      }
-    }
+    // файлы библиотеки грузятся параллельно
+    await Promise.all(
+      LIBS.map(async k => {
+        try {
+          L[k] = await api.assetJson(`systems/${from}/lib/${k}.json`);
+        } catch (e) {
+          L[k] = [];
+        }
+      })
+    );
     // описания черт (кратко, своими словами по Basic Set; перки Martial Arts — по заметкам GCS) и значки записей (набор пользователя)
     for (const k of ['desc', 'icons', 'names']) {
       try {

@@ -34,6 +34,11 @@ const { chromium } = require('playwright');
         return t.id;
       }, k);
       await step('wiz', () => p.click('[data-tab="wizard"]'));
+      // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+      await p.evaluate(async () => {
+        delete state.char.wiz;
+        await api.charSave(state.char);
+      });
       await step('sheet', () => p.click('[data-tab="sheet"]'));
       await p.waitForTimeout(300);
       r.push(id + ':' + (await p.evaluate(() => document.querySelectorAll('#view section.blk, #view .blk').length)));

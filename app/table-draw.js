@@ -7,7 +7,16 @@ import { MAN } from './combat.js';
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeDraw(T) {
   // ---------- отрисовка ----------
+  // draw() только просит кадр: десяток вызовов за одно событие мыши дают одну перерисовку
+  let drawQ = 0;
   function draw() {
+    if (drawQ) return;
+    drawQ = requestAnimationFrame(() => {
+      drawQ = 0;
+      drawNow();
+    });
+  }
+  function drawNow() {
     if (!TS.cv || !TS.sc) return;
     const W = TS.cv.clientWidth,
       H = TS.cv.clientHeight,
@@ -358,6 +367,6 @@ function makeDraw(T) {
     return o;
   }
 
-  return { draw, bbox, wallShapePts, drawingAt };
+  return { draw, drawNow, bbox, wallShapePts, drawingAt };
 }
 export { makeDraw };

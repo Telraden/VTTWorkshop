@@ -41,6 +41,11 @@ const { chromium } = require('playwright');
       await p.$eval('[data-wcat]', s => s.selectedOptions[0].textContent)
     );
     if (sys !== 'gurps4') {
+      // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+      await p.evaluate(async () => {
+        delete state.char.wiz;
+        await api.charSave(state.char);
+      });
       await step('sheet', () => p.click('[data-tab="sheet"]'));
       const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
       const k = sys === 'dnd2024' ? 'dadd' : 'padd';

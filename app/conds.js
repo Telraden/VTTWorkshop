@@ -629,7 +629,7 @@ const Conds = (() => {
     });
   }
   // ключ списка состояний по id системы: сеттинг (например, АвПП поверх GURPS) берет состояния своего движка
-  const eng = sysId => (BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId || '');
+  const eng = sysId => (!sysId ? '' : BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId);
   return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn, eng };
 })();
 

@@ -35,6 +35,11 @@ const { chromium } = require('playwright');
       await api.charSave(state.char);
     });
     await step('wiz', () => p.click('[data-tab="wizard"]'));
+    // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+    await p.evaluate(async () => {
+      delete state.char.wiz;
+      await api.charSave(state.char);
+    });
     await step('sheet', () => p.click('[data-tab="sheet"]'));
     const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
     for (const t of tabs) {
@@ -70,6 +75,11 @@ const { chromium } = require('playwright');
     await api.charSave(state.char);
   });
   await step('wiz', () => p.click('[data-tab="wizard"]'));
+  // персонаж считается созданным: лист новичка с незаконченным мастером закрыт (проверка правил создания)
+  await p.evaluate(async () => {
+    delete state.char.wiz;
+    await api.charSave(state.char);
+  });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
   for (const t of tabs) {

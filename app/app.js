@@ -519,7 +519,8 @@ async function charView(v) {
   if (!state.char || state.char.id !== state.charId) {
     state.char = cleanChar(await api.charLoad(state.charId));
     if (!state.char) return go('home');
-    state.sys = await api.sysGet(state.char.system);
+    // система с загруженной библиотекой — из общего кеша (одна загрузка на запуск); запасной путь — прямое чтение
+    state.sys = (await Sys.get(state.char.system)) || (await api.sysGet(state.char.system));
   }
   const c = state.char,
     S = state.sys,
@@ -561,8 +562,8 @@ async function charView(v) {
   setTheme(['sheet', 'layout'].includes(state.tab) ? c.theme : null, c.colors);
   setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim);
   crumbs(['Персонажи', c.name || 'Без имени']);
-  const bad = E.validate(S, c.data, c).filter(x => !x.ok).length;
   const P = Rules.pending(S, c),
+    bad = P.bad.length,
     todo = P.bad.length + P.open.length;
   Quick.follow(c);
   UI.cid = c.id;

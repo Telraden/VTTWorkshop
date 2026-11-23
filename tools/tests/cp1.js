@@ -40,6 +40,8 @@ const { chromium } = require('playwright');
       '| ТУ:',
       await p.$$eval('.cp-tl option', o => o.length).catch(() => 0)
     );
+    // редкие фильтры (категория и др.) — под «Еще фильтры»
+    await p.evaluate(() => document.querySelectorAll('.cp-more').forEach(d => (d.open = true)));
     await step('cat', () => p.selectOption('.cp-cat', cat));
     console.log('  в категории:', await p.textContent('.cp-n'));
     await step('q', () => p.fill('.cp-q', item));
@@ -47,7 +49,11 @@ const { chromium } = require('playwright');
     console.log('  строка списка:', (await p.$eval('.cp-list button', x => x.innerText)).replace(/\n/g, ' / '));
     console.log(
       '  свойства:',
-      (await p.$$eval('.cp-props tr', x => x.map(y => y.innerText.replace(/\t/g, ': ')).join(' | '))).slice(0, 330)
+      (
+        await p.$$eval('.cp-props tr', x =>
+          x.map(y => y.querySelector('th').textContent + ': ' + y.querySelector('td').textContent).join(' | ')
+        )
+      ).slice(0, 330)
     );
     console.log(
       '  таблицы:',

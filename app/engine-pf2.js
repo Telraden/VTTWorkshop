@@ -85,13 +85,16 @@ const PF2 = (() => {
       return S.lib;
     }
     const L = {};
-    for (const k of LIBS) {
-      try {
-        L[k] = await api.assetJson(`systems/${S.id}/lib/${k}.json`);
-      } catch (e) {
-        L[k] = [];
-      }
-    }
+    // файлы библиотеки грузятся параллельно
+    await Promise.all(
+      LIBS.map(async k => {
+        try {
+          L[k] = await api.assetJson(`systems/${S.id}/lib/${k}.json`);
+        } catch (e) {
+          L[k] = [];
+        }
+      })
+    );
     S.lib = L;
     LAST = S;
     return L;
