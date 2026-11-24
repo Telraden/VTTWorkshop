@@ -1491,7 +1491,7 @@ const Maps = (() => {
             }</div>`
           : ''
       }
-      <div class="mm-blk"><div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div>${sprCats()
+      <div class="mm-blk"><div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="${esc(sprQ)}">${sprCats()
         .map(
           c =>
             `<div class="mm-sprh muted small">${esc(c)}</div><div class="mm-sprs">${sprIn(c)
@@ -1519,8 +1519,26 @@ const Maps = (() => {
               .join('')}</div>`
           : ''
       }`;
+    if (sprQ) sprFilter();
   }
   // категории значков: встроенные, затем свои новые
+  // строка поиска по значкам (как поиск ассетов в Dungeondraft): по названию и категории
+  let sprQ = '';
+  function sprFilter() {
+    const q = sprQ.trim().toLowerCase();
+    for (const box of root.querySelectorAll('.mm-sprs')) {
+      const h = box.previousElementSibling,
+        cat = (h ? h.textContent : '').toLowerCase();
+      let n = 0;
+      for (const b of box.querySelectorAll('.mm-spr')) {
+        const hit = !q || b.title.toLowerCase().includes(q) || cat.includes(q);
+        b.hidden = !hit;
+        if (hit) n++;
+      }
+      box.hidden = !n;
+      if (h) h.hidden = !n;
+    }
+  }
   const sprCats = () => [...new Set([...Object.values(SPR).map(s => s[1]), ...Object.values(lib().spr).map(v => v.cat)])];
   // значки категории: [id, название, картинка, свой ли]
   const sprIn = c => [
@@ -2540,6 +2558,11 @@ const Maps = (() => {
     const t = e.target,
       ds = t.dataset || {},
       num = t.type === 'number' || t.type === 'range';
+    // поиск значка: прячем лишние кнопки и пустые категории, без перерисовки панели
+    if (ds.mmsq) {
+      sprQ = t.value;
+      return sprFilter();
+    }
     if (ds.mmo) {
       const v = t.type === 'checkbox' ? t.checked : num ? Number(t.value) : t.value;
       if (ds.mmo === 'dstyle') {

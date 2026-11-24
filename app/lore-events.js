@@ -6,7 +6,43 @@ import { G$ } from './reg.js';
 // Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEvents(X) {
+  // наведение на [[ссылку]] показывает начало страницы, не уходя со своей (как превью в Obsidian)
+  let pvT = null;
+  const pvHide = () => {
+    clearTimeout(pvT);
+    const o = $('#lkPv');
+    if (o) o.remove();
+  };
+  X.root.onmouseover = e => {
+    const a = e.target.closest('a[data-lk]');
+    if (!a || a.closest('[contenteditable="true"]')) return;
+    clearTimeout(pvT);
+    pvT = setTimeout(() => {
+      const f = X.findAny(X.book(), a.dataset.lk);
+      pvHide();
+      const r = a.getBoundingClientRect(),
+        d = document.createElement('div');
+      d.id = 'lkPv';
+      d.className = 'lk-pv';
+      if (!f) d.innerHTML = HTM`<b>${esc(a.dataset.lk)}</b><p class="muted small">Такой страницы еще нет. Щелкни, чтобы создать.</p>`;
+      else {
+        const t = X.plain(f.p.html);
+        d.innerHTML = HTM`${f.p.img ? `<img src="${esc(f.p.img)}" alt="">` : ''}<b>${esc(f.p.title)}</b>${f.p.cat ? ` <small class="muted">${esc(f.p.cat)}</small>` : ''}${
+          f.b !== X.book() ? ` <small class="muted">· ${esc(f.b.name)}</small>` : ''
+        }<p>${esc(t.slice(0, 320))}${t.length > 320 ? '…' : t ? '' : '<span class="muted">Страница пока пустая.</span>'}</p>`;
+      }
+      document.body.appendChild(d);
+      const w = d.offsetWidth,
+        h = d.offsetHeight;
+      d.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+      d.style.top = (r.bottom + h + 12 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    }, 350);
+  };
+  X.root.onmouseout = e => {
+    if (e.target.closest('a[data-lk]')) pvHide();
+  };
   X.root.onclick = async e => {
+    pvHide();
     if (e.target.closest('[data-lico]')) {
       const bk = X.book();
       return Icons.pick(v => {

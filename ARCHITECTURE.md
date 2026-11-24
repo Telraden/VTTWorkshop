@@ -150,7 +150,8 @@
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
 | `home.js` | `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js` | `u-themes.js`, `settings.js` |
+| `jump.js` | `util.js` | `lore.js`, `app.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `jump.js` | `u-themes.js`, `settings.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
@@ -225,6 +226,10 @@
 - Шапка листа — `Quick.head(S, c)` (`quick.js`): та же разметка и те же data-атрибуты, что у быстрого листа, нажатия разбирает `Quick.headClick`. Вставляется в `charView` перед листом.
 - Панель разделов справа (`.srail`) рисует `Tpl.render`; значок раздела — `tabIcon(название)`.
 - Всплывающее описание — общий обработчик `data-tip` в `app.js`.
+- Быстрый переход Ctrl+K — `jump.js`: окно `#jump`, ищет экраны, персонажей (`api.charList`) и страницы лора (`G$.Lore.books()`), переход через `G$.go`. Клавиши ловятся в фазе захвата, чтобы Ctrl+K не доходил до редактора карт.
+- Esc закрывает быстрый лист (`quick.js`) и окно модификаторов (`#bsk`, `u-dice.js`), только если поверх нет `#mdl`: проверка в фазе захвата, до того как окно закроется своим обработчиком.
+- Превью ссылки лора: `lore-events.js`, наведение на `a[data-lk]` вне правки показывает `#lkPv` (заголовок, обложка, начало текста; для несуществующей страницы — подсказка «щелкни, чтобы создать»).
+- `topAct()` на ширине до 1180 px ставит кнопкам шапки подсказку из их текста: там видны только значки.
 
 ## Известные слабые места
 

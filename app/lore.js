@@ -430,6 +430,9 @@ const Lore = (() => {
       get findAny() {
         return findAny;
       },
+      get plain() {
+        return plain;
+      },
       get go() {
         return go;
       },

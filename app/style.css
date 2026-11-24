@@ -1305,3 +1305,27 @@ p.muted, p.small, .muted p { text-align: left; }
 .lr-intro { text-align: left; }
 /* окно модификаторов: поле «За что» не сжимается до пары букв */
 .bsk .row:has(#bskName) { flex-wrap: wrap; } .bsk #bskName { flex: 1 1 10rem; min-width: 10rem; } .bsk #bskVal { flex: none; }
+/* превью страницы лора при наведении на [[ссылку]] */
+.lk-pv { position: fixed; z-index: 80; width: min(340px, calc(100vw - 16px)); max-height: 60vh; overflow: hidden; padding: .7rem .8rem; background: var(--c-panel-2); border: 1px solid var(--c-line-strong); border-radius: var(--r-md, 8px); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); pointer-events: none; text-align: left; }
+.lk-pv img { display: block; width: 100%; max-height: 140px; object-fit: cover; border-radius: 6px; margin-bottom: .4rem; }
+.lk-pv p { margin: .35rem 0 0; font-size: var(--fs-ui-sm, .9rem); line-height: 1.45; }
+.mm-sq { width: 100%; margin: .3rem 0 .2rem; }
+/* быстрый переход Ctrl+K */
+.jp { position: fixed; inset: 0; z-index: 90; background: rgba(4, 10, 16, .55); display: grid; justify-items: center; align-items: start; padding: 12vh 16px 0; }
+.jp-b { width: min(560px, 100%); background: var(--c-panel-1); border: 1px solid var(--c-line-strong); border-radius: 12px; box-shadow: 0 18px 48px rgba(0, 0, 0, .5); padding: .7rem; display: grid; gap: .5rem; }
+.jp-q { width: 100%; font-size: 1.05rem; }
+.jp-l { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; display: grid; gap: 2px; }
+.jp-l button { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; text-align: left; padding: .45rem .6rem; border: 0; border-radius: 8px; background: none; color: var(--c-text); cursor: pointer; }
+.jp-l button small { color: var(--c-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
+.jp-l button:hover, .jp-l button.on { background: color-mix(in srgb, var(--c-turquoise) 16%, transparent); }
+.jp-b > p { margin: 0; }
+/* шапка на средних экранах: название приложения прячется раньше, чтобы кнопки помещались в одну строку */
+@media (max-width: 1280px) { .brand span { display: none; } }
+/* кнопка «±0» стоит у левого края: на средних экранах лист и стол отодвигаются, чтобы она их не закрывала */
+@media (min-width: 761px) and (max-width: 1400px) {
+  body[data-view="char"] #view { padding-left: 62px; }
+}
+@media (max-width: 760px) {
+  body[data-view="char"] #view { padding-bottom: 76px; }
+}
+@media (max-width: 1180px) { #topAct .btn:has(svg) { font-size: 0; gap: 0; padding: .4rem .55rem; } #topAct .btn .i { width: 20px; height: 20px; margin-right: 0; } #topAct .btn .badge { font-size: .8rem; } }

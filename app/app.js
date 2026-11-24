@@ -44,6 +44,7 @@ import { initUi } from './ui-common.js';
 import { initSide } from './side-panel.js';
 import { exportTab, htmlToMd, exportTexts } from './export-tab.js';
 import { home } from './home.js';
+import './jump.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -144,7 +145,7 @@ function topAct(html) {
   const t = $('#topAct');
   t.innerHTML = html;
   // на узком экране у кнопок остается только значок: подпись уходит в подсказку
-  if (innerWidth <= 1000)
+  if (innerWidth <= 1180)
     for (const b of t.querySelectorAll('button'))
       if (!b.title && b.querySelector('svg') && b.textContent.trim()) b.title = b.textContent.trim();
 }
