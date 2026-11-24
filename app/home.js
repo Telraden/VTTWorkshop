@@ -177,7 +177,7 @@ async function home(v) {
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
-      <details class="camp-m${c.campaign ? '' : ' empty'}"><summary title="Кампания: ${esc(c.campaign || 'не задана')}">${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
+      <details class="camp-m${c.campaign ? '' : ' empty'}"><summary${c.campaign && c.campaign.length > 18 ? ` title="${esc(c.campaign)}"` : ''}>${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
         <input class="camp" data-camp="${c.id}" value="${esc(c.campaign || '')}" placeholder="Название кампании" list="campList"></details>\
         <span class="row"><button type="button" class="x" data-dup="${c.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
         " \

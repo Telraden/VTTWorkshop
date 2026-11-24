@@ -73,22 +73,61 @@ const Maps = (() => {
     night: { name: 'Ночь', bg: '#0b1216', floor: '#22333c', wall: '#9fe8e0', hatch: '#2f4a52', grid: '#3d5961' },
   };
   // области: заливка, обводка, узор
+  // узоры полупрозрачные (темные и светлые штрихи): ложатся на любой цвет заливки
   const AREAS = {
-    land: { name: 'Суша', fill: '#6f8b95', stroke: '#24363f', coast: true },
+    land: { name: 'Суша', fill: '#6f8b95', stroke: '#24363f', coast: true, shade: true },
     water: { name: 'Вода, озеро', fill: '#1f5670', stroke: '#9fd6e8', water: true },
-    forest: { name: 'Лес', fill: '#2f6560', stroke: '#1d403d', pat: 'forest' },
-    mountains: { name: 'Горы', fill: '#8aa0aa', stroke: '#3a4d56', pat: 'mount' },
+    sea: { name: 'Море, глубина', fill: '#143f55', stroke: 'none', water: true },
+    forest: { name: 'Лес', fill: '#2f6560', stroke: '#1d403d', pat: 'forest', shade: true },
+    pines: { name: 'Хвойный лес', fill: '#2a5a5a', stroke: '#1a3a3b', pat: 'pines', shade: true },
+    mountains: { name: 'Горы', fill: '#8aa0aa', stroke: '#3a4d56', pat: 'mount', shade: true },
     hills: { name: 'Холмы', fill: '#7d979f', stroke: '#3a4d56', pat: 'hill' },
     swamp: { name: 'Болото', fill: '#4b6e6c', stroke: '#2a4544', pat: 'swamp' },
-    snow: { name: 'Снег, лед', fill: '#d3e3ea', stroke: '#8fb0bf' },
+    snow: { name: 'Снег, лед', fill: '#d3e3ea', stroke: '#8fb0bf', pat: 'cracks' },
     plain: { name: 'Равнина', fill: '#88a4ab', stroke: '#3a4d56', pat: 'grass' },
+    fields: { name: 'Поля, пашня', fill: '#93acb1', stroke: '#4a5f67', pat: 'rows' },
+    waste: { name: 'Пустошь, пустыня', fill: '#b3c3c7', stroke: '#6c8088', pat: 'dots' },
+    town: { name: 'Застройка', fill: '#9fb2ba', stroke: '#2b3b43', pat: 'blocks' },
     floor: { name: 'Пол, площадка', fill: '#a9bcc4', stroke: '#2b3b43' },
     shadow: { name: 'Тень, яма', fill: '#0c161b', stroke: 'none', op: 0.55 },
+    shape: { name: 'Фигура (свой цвет)', fill: '#5aa9d6', stroke: '#123047' },
   };
+  // формы для областей и линий: точки (и от руки) или фигура ведением мыши
+  const SHAPES = {
+    pts: 'Точки и от руки',
+    rect: 'Прямоугольник',
+    ellipse: 'Эллипс, круг',
+    poly: 'Многоугольник',
+    star: 'Звезда',
+    blob: 'Остров, клякса',
+  };
+  // быстрые цвета: холодные и нейтральные (любой другой — через поле цвета)
+  const SWATCH = [
+    '#0e1a20',
+    '#2b3b43',
+    '#5f747d',
+    '#a9bcc4',
+    '#eef5f7',
+    '#143f55',
+    '#1f5670',
+    '#3d86a6',
+    '#5aa9d6',
+    '#9fd6e8',
+    '#1d403d',
+    '#2f6560',
+    '#3fbfb3',
+    '#5d7d7a',
+    '#8fb5a8',
+    '#35587d',
+    '#4f6fa8',
+    '#7d8fc4',
+    '#b3c1e6',
+    '#d3e3ea',
+  ];
   // линии: цвет, ширина, пунктир; river — с сужением к истоку
   const LINES = {
     river: { name: 'Река', color: '#3d86a6', w: 8, taper: true },
-    road: { name: 'Дорога', color: '#c8d7de', w: 3 },
+    road: { name: 'Дорога', color: '#c8d7de', w: 3, casing: '#2b3b43' },
     trail: { name: 'Тропа', color: '#c8d7de', w: 2, dash: '6 6' },
     border: { name: 'Граница', color: '#9fd6e8', w: 2.5, dash: '14 6 3 6' },
     wall: { name: 'Стена простая', color: '#16222a', w: 6, wall: true },
@@ -107,6 +146,8 @@ const Maps = (() => {
     },
     cliff: { name: 'Скала, обрыв', color: '#24363f', w: 5, wall: true, ticks: true },
     coast: { name: 'Берег', color: '#9fd6e8', w: 2 },
+    contour: { name: 'Изолиния рельефа', color: '#24363f', w: 1.5, op: 0.6 },
+    custom: { name: 'Линия (свой цвет)', color: '#5aa9d6', w: 3 },
   };
   // материалы пола: красятся участками по полуклеткам (прямоугольник или кисть); узор — id в PATS
   const MATS = {
@@ -124,6 +165,12 @@ const Maps = (() => {
     ice: { name: 'Лед', fill: '#cfe2ea', pat: 'cracks' },
     void: { name: 'Пропасть', fill: '#05090b', pat: '' },
   };
+  // стиль подземелья карты с ее своими цветами пола, стен и фона
+  const dst = m => ({ ...DSTYLE[m.dstyle || 'paper'], ...(m.dcol || {}) });
+  // цвета значков по умолчанию: в подземелье — цвета стиля
+  const sprDef = m => (m.kind === 'dungeon' ? { color: dst(m).wall, fill: dst(m).floor } : { color: '#1d2c33', fill: '#a9c0c9' });
+  // материал пола: встроенный или свой узор (u_…) с его фоном
+  const matOf = id => MATS[id] || (lib().pat[id] && { name: lib().pat[id].name, fill: lib().pat[id].fill || '#a9bcc4', pat: id });
   // уровни высоты: тень и обрыв растут с уровнем
   const ELEV = [1, 2, 3, 4, 5];
   // значки: viewBox 0 0 100 100, цвет — currentColor и вторая краска var(--mm2)
@@ -458,7 +505,7 @@ const Maps = (() => {
   const TOOLS = [
     ['select', 'Выбор и перенос', 'u-select', 'V'],
     ['pan', 'Сдвиг карты', 'u-pan', 'H'],
-    ['area', 'Область: щелчки — многоугольник, ведение — от руки', 'u-builder-map', 'A'],
+    ['area', 'Область: суша, вода, лес, фигуры', 'u-builder-map', 'A'],
     ['line', 'Линия: река, дорога, граница, стена', 'quill', 'L'],
     ['floor', 'Пол и материалы: красить участки карты (Alt — стереть)', 'u-builder-scene', 'F'],
     ['height', 'Высота: возвышения и плато уровнями 1–5 (Alt — стереть)', 'levelup', 'G'],
@@ -467,6 +514,7 @@ const Maps = (() => {
     ['door', 'Дверь на стене комнаты', 'shield', 'D'],
     ['sprite', 'Значок: щелчок — один, ведение — россыпью', 'u-loot', 'S'],
     ['text', 'Подпись', 'journal', 'T'],
+    ['grab', 'Шаблон: обвести рамкой нарисованное и сохранить своим значком или узором', 'copy', 'K'],
     ['erase', 'Убрать предмет', 'delete', 'E'],
   ];
 
@@ -488,7 +536,14 @@ const Maps = (() => {
       mat: 'tile',
       elev: 1,
       pmode: 'rect',
+      shape: 'pts', // форма области или линии: SHAPES
+      sides: 6, // углов у многоугольника и лучей у звезды
+      bshape: 'round', // кисть: круглая или квадратная
+      rshape: 'rect', // комната: прямоугольная или круглая
+      col: {}, // выбранные цвета до нанесения: ключ «инструмент:вид» → { fill, stroke, color, w }
     },
+    clip = null, // скопированный предмет (Ctrl+C)
+    hoverP = null, // точка под мышью: контур кисти
     sel = null, // id выбранного предмета
     draft = null, // рисуемый предмет
     hist = [],
@@ -567,6 +622,7 @@ const Maps = (() => {
         cell: K.cell,
         grid: { type: K.grid, show: K.grid !== 'none', alpha: kind === 'dungeon' ? 0.5 : 0.18 },
         bg: K.bg,
+        tex: kind === 'world' || kind === 'region' ? 0.6 : 0, // фактура бумаги поверх карты (сила 0–1)
         dstyle: 'paper',
         layers: K.layers.map(([n, role]) => ({
           id: uid(),
@@ -605,9 +661,14 @@ const Maps = (() => {
     return d + (closed ? ' Z' : '');
   }
   const polyD = (P, closed) => P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') + (closed ? ' Z' : '');
-  const pathD = (it, closed) => (it.smooth !== false ? smoothD(it.pts, closed) : polyD(it.pts, closed));
-  // точки сглаженной линии (для реки с сужением)
-  function sample(P, per = 8) {
+  const pathD = (it, closed) => (it.smooth !== false ? smoothD(ptsOf(it, closed), closed) : polyD(ptsOf(it, closed), closed));
+  // точки сглаженной линии (для реки с сужением и стен на столе); closed — с замыканием без излома
+  function sample(P, per = 8, closed) {
+    if (closed && P.length >= 3) {
+      const n = P.length,
+        S = sample([P[n - 1], ...P, P[0], P[1]], per);
+      return S.slice(per, per * (n + 1) + 1);
+    }
     if (P.length < 3) return P.slice();
     const out = [],
       n = P.length,
@@ -671,6 +732,113 @@ const Maps = (() => {
     }
     if (far <= eps) return [a, b];
     return [...simplify(P.slice(0, fi + 1), eps).slice(0, -1), ...simplify(P.slice(fi), eps)];
+  }
+  // повторяемый случайный ряд по строке-зерну: изрезанность одного предмета не меняется от перерисовки
+  function rnd(seed) {
+    let s = 7;
+    for (const ch of String(seed)) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
+    return () => {
+      s = (Math.imul(s, 1103515245) + 12345) | 0;
+      return ((s >>> 16) & 0x7fff) / 0x7fff;
+    };
+  }
+  // изрезанность края: середины отрезков смещаются поперек, с каждым шагом мельче (уровни 1–3)
+  function roughen(P, lvl, seed, closed) {
+    if (!lvl || P.length < 2) return P;
+    const R = rnd(seed);
+    let Q = P;
+    for (let k = 0; k < Math.min(3, lvl); k++) {
+      const out = [],
+        n = Q.length,
+        segs = closed ? n : n - 1;
+      for (let i = 0; i < segs; i++) {
+        const a = Q[i],
+          b = Q[(i + 1) % n],
+          dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          len = Math.hypot(dx, dy);
+        out.push(a);
+        if (len < 8) continue;
+        const off = (R() - 0.5) * len * 0.32;
+        out.push([(a[0] + b[0]) / 2 - (dy / len) * off, (a[1] + b[1]) / 2 + (dx / len) * off]);
+      }
+      if (!closed) out.push(Q[n - 1]);
+      Q = out;
+    }
+    return Q;
+  }
+  // точки предмета для отрисовки: с изрезанностью, если она задана
+  const ptsOf = (it, closed) => (it.rough ? roughen(it.pts, it.rough, it.seed || it.id, closed) : it.pts);
+  // фигура по двум точкам ведения: a — начало (у многоугольника, звезды и кляксы — центр), b — где сейчас мышь
+  function shapePts(shape, a, b, sides, sq, seed) {
+    let [x1, y1] = a,
+      [x2, y2] = b;
+    if (shape === 'rect' || shape === 'ellipse') {
+      if (sq) {
+        const m = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+        x2 = x1 + Math.sign(x2 - x1 || 1) * m;
+        y2 = y1 + Math.sign(y2 - y1 || 1) * m;
+      }
+      if (shape === 'rect')
+        return [
+          [x1, y1],
+          [x2, y1],
+          [x2, y2],
+          [x1, y2],
+        ];
+      const cx = (x1 + x2) / 2,
+        cy = (y1 + y2) / 2,
+        rx = Math.abs(x2 - x1) / 2,
+        ry = Math.abs(y2 - y1) / 2;
+      return Array.from({ length: 16 }, (_, i) => [cx + rx * Math.cos((i * Math.PI) / 8), cy + ry * Math.sin((i * Math.PI) / 8)]);
+    }
+    const r = Math.hypot(x2 - x1, y2 - y1),
+      a0 = Math.atan2(y2 - y1, x2 - x1),
+      n = Math.max(3, Math.min(24, sides | 0));
+    if (shape === 'poly')
+      return Array.from({ length: n }, (_, i) => [
+        x1 + r * Math.cos(a0 + (i * 2 * Math.PI) / n),
+        y1 + r * Math.sin(a0 + (i * 2 * Math.PI) / n),
+      ]);
+    if (shape === 'star')
+      return Array.from({ length: n * 2 }, (_, i) => {
+        const rr = i % 2 ? r * 0.45 : r,
+          t = a0 + (i * Math.PI) / n;
+        return [x1 + rr * Math.cos(t), y1 + rr * Math.sin(t)];
+      });
+    // клякса: неровный круг из 14 точек, неровность повторяется по зерну
+    const R = rnd(seed || 'blob');
+    return Array.from({ length: 14 }, (_, i) => {
+      const t = a0 + (i * 2 * Math.PI) / 14,
+        rr = r * (0.62 + 0.38 * R());
+      return [x1 + rr * Math.cos(t), y1 + rr * Math.sin(t)];
+    });
+  }
+  // клетки участка: прямоугольник по полуклеткам или овал (клетки с центром внутри овала)
+  function cellsIn(x1, y1, x2, y2, round) {
+    const s = step(),
+      i1 = Math.floor(Math.min(x1, x2) / s),
+      i2 = Math.ceil(Math.max(x1, x2) / s),
+      j1 = Math.floor(Math.min(y1, y2) / s),
+      j2 = Math.ceil(Math.max(y1, y2) / s),
+      cx = (x1 + x2) / 2,
+      cy = (y1 + y2) / 2,
+      rx = Math.abs(x2 - x1) / 2 || 1,
+      ry = Math.abs(y2 - y1) / 2 || 1,
+      out = [];
+    for (let i = i1; i < i2; i++)
+      for (let j = j1; j < j2; j++) {
+        if (i < 0 || j < 0 || i * s >= M.w || j * s >= M.h) continue;
+        if (round && ((i * s + s / 2 - cx) / rx) ** 2 + ((j * s + s / 2 - cy) / ry) ** 2 > 1) continue;
+        out.push(ck(i, j));
+      }
+    // маленькая круглая кисть: хотя бы клетка под центром
+    if (round && !out.length) {
+      const i = Math.floor(cx / s),
+        j = Math.floor(cy / s);
+      if (i >= 0 && j >= 0 && i * s < M.w && j * s < M.h) out.push(ck(i, j));
+    }
+    return out;
   }
 
   // ---------- подземелье: клетки → контур ----------
@@ -767,19 +935,12 @@ const Maps = (() => {
     return merged;
   }
   // материал или высота на клетках: map ключ клетки → значение; v = null стирает
-  function paintMap(L, field, x1, y1, x2, y2, v) {
-    const s = step(),
-      Mp = (L[field] = L[field] || {}),
-      i1 = Math.floor(Math.min(x1, x2) / s),
-      i2 = Math.ceil(Math.max(x1, x2) / s),
-      j1 = Math.floor(Math.min(y1, y2) / s),
-      j2 = Math.ceil(Math.max(y1, y2) / s);
-    for (let i = i1; i < i2; i++)
-      for (let j = j1; j < j2; j++)
-        if (i >= 0 && j >= 0 && i * s < M.w && j * s < M.h) {
-          if (v === null || v === undefined || v === 0) delete Mp[ck(i, j)];
-          else Mp[ck(i, j)] = v;
-        }
+  function paintMap(L, field, x1, y1, x2, y2, v, round) {
+    const Mp = (L[field] = L[field] || {});
+    for (const k of cellsIn(x1, y1, x2, y2, round)) {
+      if (v === null || v === undefined || v === 0) delete Mp[k];
+      else Mp[k] = v;
+    }
   }
   // клетки по значению: { значение: [ключи] }
   function groups(Mp) {
@@ -791,13 +952,15 @@ const Maps = (() => {
   function matSVG(L, m) {
     const G = groups(L.mat);
     return Object.entries(G)
-      .map(([mid, cells]) => {
-        const A = MATS[mid];
+      .map(([val, cells]) => {
+        // значение клетки: «материал» или «материал|#цвет» (свой оттенок)
+        const [mid, tint] = String(val).split('|'),
+          A = matOf(mid);
         if (!A) return '';
         const d = loops(cells, step(m))
           .map(P => polyD(P, true))
           .join(' ');
-        return `<path d="${d}" fill="${A.fill}"/>${A.pat ? `<path d="${d}" fill="url(#mm-p-${A.pat})"/>` : ''}<path d="${d}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2"/>`;
+        return `<path d="${d}" fill="${tint || A.fill}"/>${A.pat ? `<path d="${d}" fill="url(#mm-p-${A.pat})"/>` : ''}<path d="${d}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2"/>`;
       })
       .join('');
   }
@@ -825,42 +988,64 @@ const Maps = (() => {
     }
     return out;
   }
-  function paintCells(L, x1, y1, x2, y2, on) {
-    const s = step(),
-      S = new Set(L.cells || []),
-      i1 = Math.floor(Math.min(x1, x2) / s),
-      i2 = Math.ceil(Math.max(x1, x2) / s),
-      j1 = Math.floor(Math.min(y1, y2) / s),
-      j2 = Math.ceil(Math.max(y1, y2) / s);
-    for (let i = i1; i < i2; i++)
-      for (let j = j1; j < j2; j++)
-        if (i >= 0 && j >= 0 && i * s < M.w && j * s < M.h) {
-          if (on) S.add(ck(i, j));
-          else S.delete(ck(i, j));
-        }
+  function paintCells(L, x1, y1, x2, y2, on, round) {
+    const S = new Set(L.cells || []);
+    for (const k of cellsIn(x1, y1, x2, y2, round)) {
+      if (on) S.add(k);
+      else S.delete(k);
+    }
     L.cells = [...S];
   }
 
   // ---------- SVG ----------
   const PATS = st => `
-    <pattern id="mm-p-forest" width="22" height="20" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="4.5" fill="#24504c" stroke="#173533" stroke-width="1"/><circle cx="17" cy="15" r="4.5" fill="#24504c" stroke="#173533" stroke-width="1"/></pattern>
-    <pattern id="mm-p-mount" width="30" height="22" patternUnits="userSpaceOnUse"><path d="M3 18 L11 6 L19 18 M15 18 L22 9 L29 18" fill="none" stroke="#3a4d56" stroke-width="1.6"/></pattern>
-    <pattern id="mm-p-hill" width="26" height="18" patternUnits="userSpaceOnUse"><path d="M2 14 Q9 4 16 14" fill="none" stroke="#3a4d56" stroke-width="1.5"/></pattern>
-    <pattern id="mm-p-swamp" width="20" height="14" patternUnits="userSpaceOnUse"><path d="M2 10 H9 M12 4 H18 M5 7 V11 M15 1 V5" stroke="#9fd6e8" stroke-width="1.2" opacity=".6"/></pattern>
-    <pattern id="mm-p-grass" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M4 12 l2 -4 l2 4 M12 6 l2 -4 l2 4" fill="none" stroke="#5f7c84" stroke-width="1.1"/></pattern>
-    <pattern id="mm-p-tile" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0 H20 V20" fill="none" stroke="#5d6f78" stroke-width="1.4"/></pattern>
-    <pattern id="mm-p-brick" width="24" height="16" patternUnits="userSpaceOnUse"><path d="M0 0 H24 M0 8 H24 M6 0 V8 M18 8 V16" fill="none" stroke="#4f626b" stroke-width="1.3"/></pattern>
-    <pattern id="mm-p-planks" width="40" height="10" patternUnits="userSpaceOnUse"><path d="M0 0 H40 M28 0 V10" fill="none" stroke="#56696f" stroke-width="1.2"/></pattern>
-    <pattern id="mm-p-veins" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M0 18 Q20 8 34 22 T60 30 M10 60 Q24 44 44 50" fill="none" stroke="#a9bcc5" stroke-width="1"/><path d="M0 0 H60 V60" fill="none" stroke="#b9cad2" stroke-width="1"/></pattern>
-    <pattern id="mm-p-carpet" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 1 L15 8 L8 15 L1 8 Z" fill="none" stroke="#5a80a8" stroke-width="1.2"/></pattern>
-    <pattern id="mm-p-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1.1" fill="#4b5c62"/><circle cx="10" cy="10" r="0.9" fill="#4b5c62"/></pattern>
-    <pattern id="mm-p-rubble" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M2 6 L6 2 L10 5 L7 9 Z M13 14 L18 12 L20 17 L15 20 Z M4 16 L8 15 L8 19 Z" fill="#6c7d84" stroke="#4b5c62" stroke-width=".8"/></pattern>
-    <pattern id="mm-p-waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 8 Q7 3 14 8 T28 8" fill="none" stroke="#9fd6e8" stroke-opacity=".45" stroke-width="1.3"/></pattern>
-    <pattern id="mm-p-cracks" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M4 10 L18 20 L16 34 M18 20 L36 16 L46 26 M26 44 L36 34" fill="none" stroke="#9ab8c6" stroke-width="1.1"/></pattern>
-    <pattern id="mm-p-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9" stroke="${st.hatch}" stroke-width="2"/></pattern>`;
+    <pattern id="mm-p-forest" width="26" height="24" patternUnits="userSpaceOnUse"><g><circle cx="7" cy="7" r="5.5" fill="#000" fill-opacity=".22"/><circle cx="5.6" cy="5.6" r="2.6" fill="#fff" fill-opacity=".14"/><circle cx="20" cy="17" r="5.5" fill="#000" fill-opacity=".22"/><circle cx="18.6" cy="15.6" r="2.6" fill="#fff" fill-opacity=".14"/><circle cx="20" cy="4" r="3" fill="#000" fill-opacity=".16"/><circle cx="6" cy="20" r="3" fill="#000" fill-opacity=".16"/></g></pattern>
+    <pattern id="mm-p-pines" width="22" height="24" patternUnits="userSpaceOnUse"><path d="M6 2 L11 12 H1 Z M17 13 L22 23 H12 Z" fill="#000" fill-opacity=".26"/><path d="M6 2 L8.5 12 H11 Z M17 13 L19.5 23 H22 Z" fill="#fff" fill-opacity=".1"/></pattern>
+    <pattern id="mm-p-mount" width="34" height="26" patternUnits="userSpaceOnUse"><path d="M12 6 L20 20 H12 Z M25 11 L31 22 H25 Z" fill="#000" fill-opacity=".16"/><path d="M3 20 L12 6 L20 20 M17 22 L25 11 L32 22" fill="none" stroke="#000" stroke-opacity=".42" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 9 L12 6 L14 9" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/></pattern>
+    <pattern id="mm-p-hill" width="28" height="20" patternUnits="userSpaceOnUse"><path d="M2 15 Q9 4 16 15" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.5"/><path d="M16 15 Q9 8 9 15 Z" fill="#000" fill-opacity=".1"/><path d="M16 19 Q21 12 26 19" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="1.2"/></pattern>
+    <pattern id="mm-p-swamp" width="22" height="16" patternUnits="userSpaceOnUse"><path d="M2 11 H10 M13 4 H20" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/><path d="M5 11 V6 M7 11 L8 7 M16 4 V0 M18 4 L19 1" stroke="#000" stroke-opacity=".35" stroke-width="1"/></pattern>
+    <pattern id="mm-p-grass" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M4 13 l2 -4 l2 4 M13 6 l2 -4 l2 4 M14 17 l1.5 -3 l1.5 3" fill="none" stroke="#000" stroke-opacity=".24" stroke-width="1.1"/></pattern>
+    <pattern id="mm-p-rows" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 4 H16 M0 12 H16" stroke="#000" stroke-opacity=".16" stroke-width="2"/><path d="M0 8 H16" stroke="#fff" stroke-opacity=".12" stroke-width="1"/></pattern>
+    <pattern id="mm-p-blocks" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M2 2 h8 v6 h-8 Z M13 2 h9 v9 h-9 Z M2 12 h6 v10 h-6 Z M11 14 h11 v8 h-11 Z" fill="#000" fill-opacity=".2" stroke="#000" stroke-opacity=".35" stroke-width=".8"/></pattern>
+    <pattern id="mm-p-tile" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0 H20 V20" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.4"/><path d="M1.5 1.5 H18" stroke="#fff" stroke-opacity=".16" stroke-width="1"/></pattern>
+    <pattern id="mm-p-brick" width="24" height="16" patternUnits="userSpaceOnUse"><path d="M0 0 H24 M0 8 H24 M6 0 V8 M18 8 V16" fill="none" stroke="#000" stroke-opacity=".32" stroke-width="1.3"/></pattern>
+    <pattern id="mm-p-planks" width="40" height="10" patternUnits="userSpaceOnUse"><path d="M0 0 H40 M28 0 V10" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/><path d="M4 5 H18" stroke="#000" stroke-opacity=".1" stroke-width="1"/></pattern>
+    <pattern id="mm-p-veins" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M0 18 Q20 8 34 22 T60 30 M10 60 Q24 44 44 50" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="1"/><path d="M0 0 H60 V60" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="1"/></pattern>
+    <pattern id="mm-p-carpet" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 1 L15 8 L8 15 L1 8 Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><circle cx="8" cy="8" r="1.4" fill="#fff" fill-opacity=".25"/></pattern>
+    <pattern id="mm-p-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1.1" fill="#000" fill-opacity=".28"/><circle cx="10" cy="10" r="0.9" fill="#000" fill-opacity=".24"/><circle cx="11" cy="3" r=".6" fill="#fff" fill-opacity=".3"/></pattern>
+    <pattern id="mm-p-rubble" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M2 6 L6 2 L10 5 L7 9 Z M13 14 L18 12 L20 17 L15 20 Z M4 16 L8 15 L8 19 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/></pattern>
+    <pattern id="mm-p-waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 8 Q7 3 14 8 T28 8" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.3"/></pattern>
+    <pattern id="mm-p-cracks" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M4 10 L18 20 L16 34 M18 20 L36 16 L46 26 M26 44 L36 34" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="1.1"/></pattern>
+    <pattern id="mm-p-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9" stroke="${st.hatch}" stroke-width="2"/></pattern>
+    <filter id="mm-tex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 -.12"/></filter>
+    <pattern id="mm-p-tex" width="256" height="256" patternUnits="userSpaceOnUse"><rect width="256" height="256" filter="url(#mm-tex)"/></pattern>`;
   // описания значков не меняются: собираются один раз
   let SPR_DEFS = '';
-  const spriteDefs = () => SPR_DEFS || (SPR_DEFS = spriteDefsNow());
+  // свои шаблоны пользователя — общие для всех карт: lib.spr — значки, lib.pat — узоры
+  // { name, cat, vb: [x, y, w, h] — участок карты, с которого снят шаблон, body — SVG, fill — фон узора }
+  const lib = () => {
+    if (!store) return { spr: {}, pat: {} };
+    store.lib = store.lib || {};
+    store.lib.spr = store.lib.spr || {};
+    store.lib.pat = store.lib.pat || {};
+    return store.lib;
+  };
+  const userDefs = () => {
+    const L = lib();
+    return (
+      Object.entries(L.spr)
+        .map(([k, v]) => `<symbol id="mm-s-${k}" viewBox="${v.vb.join(' ')}">${v.body}</symbol>`)
+        .join('') +
+      Object.entries(L.pat)
+        .map(
+          ([k, v]) =>
+            `<pattern id="mm-p-${k}" patternUnits="userSpaceOnUse" width="${v.vb[2]}" height="${v.vb[3]}" viewBox="${v.vb.join(' ')}">${v.body}</pattern>`
+        )
+        .join('')
+    );
+  };
+  const sprName = id => (SPR[id] || [])[0] || (lib().spr[id] || {}).name;
+  const spriteDefs = () => (SPR_DEFS || (SPR_DEFS = spriteDefsNow())) + userDefs();
   const spriteDefsNow = () =>
     Object.entries(SPR)
       .map(([id, [, , body]]) => `<symbol id="mm-s-${id}" viewBox="0 0 100 100">${body}</symbol>`)
@@ -883,62 +1068,83 @@ const Maps = (() => {
             cy = y;
           d += `M${cx.toFixed(1)} ${(cy - r).toFixed(1)}l${(w / 2).toFixed(1)} ${(r / 2).toFixed(1)}v${r.toFixed(1)}l${(-w / 2).toFixed(1)} ${(r / 2).toFixed(1)}`;
         }
-      return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
+      return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1" pointer-events="none"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
     }
     let d = '';
     for (let x = c; x < m.w; x += c) d += `M${x} 0V${m.h}`;
     for (let y = c; y < m.h; y += c) d += `M0 ${y}H${m.w}`;
-    return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1" pointer-events="none"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
   }
   function itemSVG(it, m, edit) {
     const id = edit ? ` data-id="${it.id}"` : '';
     if (it.t === 'area') {
       const A = AREAS[it.kind] || AREAS.land,
         d = pathD(it, true),
-        fill = it.fill || A.fill;
+        fill = it.fill || A.fill,
+        stroke = it.stroke || A.stroke,
+        sw = it.sw ?? (A.stroke === 'none' ? 0 : 1.6),
+        op = it.op ?? A.op ?? 1,
+        cid = `mm-c-${it.id}`,
+        clip = `<clipPath id="${cid}"><path d="${d}"/></clipPath>`;
       let s = '';
       // береговая линия: полосы воды вокруг суши под заливкой
       if (A.coast)
-        s += [26, 16, 8]
+        s += [30, 18, 9]
           .map(
             (w, i) =>
-              `<path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity="${[0.1, 0.18, 0.35][i]}" stroke-width="${w}" stroke-linejoin="round"/>`
+              `<path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity="${[0.08, 0.16, 0.32][i]}" stroke-width="${w}" stroke-linejoin="round"/>`
           )
           .join('');
       if (it.elev) s += `<path d="${d}" transform="translate(${it.elev * 3} ${it.elev * 3})" fill="#000" fill-opacity=".3"/>`;
-      s += `<path d="${d}" fill="${fill}"${A.op ? ` fill-opacity="${A.op}"` : ''} stroke="${A.stroke}" stroke-width="${A.stroke === 'none' ? 0 : 1.6}" stroke-linejoin="round"/>`;
-      if (A.pat) s += `<path d="${d}" fill="url(#mm-p-${A.pat})" stroke="none"/>`;
-      // у воды — светлая полоса вдоль берега изнутри
+      s += `<g${op < 1 ? ` opacity="${op}"` : ''}><path d="${d}" fill="${fill}"/>`;
+      const pat = it.pat === 'none' ? '' : it.pat || A.pat;
+      if (pat) s += `<path d="${d}" fill="url(#mm-p-${pat})" stroke="none"/>`;
+      // объем: темнее у края изнутри, светлый блик сверху слева
+      if (A.shade)
+        s += `${clip}<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="16" stroke-linejoin="round"/><path d="${d}" transform="translate(-3 -3)" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="5" stroke-linejoin="round"/></g>`;
+      // у воды — светлая полоса вдоль берега и рябь кругами внутрь
       if (A.water)
-        s += `<clipPath id="mm-c-${it.id}"><path d="${d}"/></clipPath><path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity=".3" stroke-width="10" clip-path="url(#mm-c-${it.id})"/>`;
+        s += `${clip}<g clip-path="url(#${cid})" fill="none" stroke="#9fd6e8" stroke-linejoin="round"><path d="${d}" stroke-opacity=".32" stroke-width="10"/><path d="${d}" stroke-opacity=".16" stroke-width="30" stroke-dasharray="18 10"/><path d="${d}" stroke-opacity=".08" stroke-width="56" stroke-dasharray="30 22"/></g>`;
+      if (sw > 0 && stroke !== 'none') s += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+      s += '</g>';
       return `<g${id}>${s}</g>`;
     }
     if (it.t === 'line') {
       const Ln = LINES[it.kind] || LINES.road,
         w = it.w || (Ln.w * m.cell) / 50, // ширина по умолчанию — в масштабе клетки карты
-        col = it.color || Ln.color;
-      if (Ln.taper && it.pts.length > 1)
-        return `<g${id}><path d="${taperD(it.pts, w)}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/></g>`;
-      const dd = pathD(it, false),
+        col = it.color || Ln.color,
+        op = it.op ?? Ln.op ?? 1,
+        oa = op < 1 ? ` opacity="${op}"` : '';
+      if (Ln.taper && it.pts.length > 1 && !it.closed) {
+        const P = ptsOf(it, false);
+        return `<g${id}${oa}><path d="${taperD(P, w)}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/><path d="${taperD(P, w * 0.35)}" fill="#fff" fill-opacity=".18"/></g>`;
+      }
+      const dd = pathD(it, !!it.closed),
         cap = Ln.cap || (Ln.dash ? 'butt' : 'round');
       let extra = '';
+      // у дороги — темная обочина под полотном
+      const casing = Ln.casing
+        ? `<path d="${dd}" fill="none" stroke="${Ln.casing}" stroke-opacity=".7" stroke-width="${w * 2}" stroke-linecap="round" stroke-linejoin="round"/>`
+        : '';
       if (Ln.inner)
         extra += `<path d="${dd}" fill="none" stroke="${Ln.inner.color}" stroke-width="${(Ln.inner.w * w) / Ln.w}" stroke-linecap="${Ln.inner.cap || 'butt'}" stroke-linejoin="round" stroke-dasharray="${Ln.inner.dash}"/>`;
       if (Ln.posts) extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="${w} ${w * 7}"/>`;
       if (Ln.ticks)
         extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="1.5 7" transform="translate(${w} ${w})" stroke-opacity=".7"/>`;
-      return `<g${id}><path d="${dd}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"${Ln.dash ? ` stroke-dasharray="${Ln.dash}"` : ''}/>${extra}${
-        edit ? `<path d="${pathD(it, false)}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 8)}"/>` : ''
+      return `<g${id}${oa}>${casing}<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"${Ln.dash ? ` stroke-dasharray="${Ln.dash}"` : ''}/>${extra}${
+        edit ? `<path d="${dd}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 8)}"/>` : ''
       }</g>`;
     }
     if (it.t === 'sprite') {
       const z = it.size || 48,
-        col = it.color || (m.kind === 'dungeon' ? DSTYLE[m.dstyle || 'paper'].wall : '#1d2c33'),
-        c2 = it.fill || (m.kind === 'dungeon' ? DSTYLE[m.dstyle || 'paper'].floor : '#a9c0c9');
-      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.rot || 0})" style="color:${col};--mm2:${c2}"><use href="#mm-s-${it.s}" x="${-z / 2}" y="${-z / 2}" width="${z}" height="${z}"/></g>`;
+        D = sprDef(m),
+        col = it.color || D.color,
+        c2 = it.fill || D.fill,
+        op = it.op ?? 1;
+      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.rot || 0})${it.flip ? ' scale(-1 1)' : ''}" style="color:${col};--mm2:${c2}"${op < 1 ? ` opacity="${op}"` : ''}><use href="#mm-s-${it.s}" x="${-z / 2}" y="${-z / 2}" width="${z}" height="${z}"/></g>`;
     }
     if (it.t === 'door') {
-      const st = DSTYLE[m.dstyle || 'paper'],
+      const st = dst(m),
         L = m.cell * 0.8,
         T = m.cell * 0.22;
       return `<g${id} transform="translate(${it.x} ${it.y}) rotate(${it.v ? 90 : 0})"><rect x="${-L / 2}" y="${-T / 2}" width="${L}" height="${T}" fill="${st.floor}" stroke="${st.wall}" stroke-width="2.5"/></g>`;
@@ -956,7 +1162,7 @@ const Maps = (() => {
   // part: 'under' — штриховка, тень и пол; 'over' — сетка по полу и стены (поверх материалов и высот)
   function dungeonSVG(L, m, part) {
     if (!(L.cells || []).length) return '';
-    const st = DSTYLE[m.dstyle || 'paper'],
+    const st = dst(m),
       d = loops(L.cells, step(m))
         .map(P => polyD(P, true))
         .join(' '),
@@ -971,7 +1177,7 @@ const Maps = (() => {
   }
   // карта целиком. opt.edit — с id для выбора; opt.inkscape — слои Inkscape; opt.noGrid — без общей сетки
   function svgOf(m, o = {}) {
-    const st = DSTYLE[m.dstyle || 'paper'],
+    const st = dst(m),
       bg = m.kind === 'dungeon' ? st.bg : m.bg;
     const layers = m.layers
       .filter(L => L.visible !== false || o.edit)
@@ -991,7 +1197,9 @@ const Maps = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${
       o.inkscape ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : ''
     } viewBox="0 0 ${m.w} ${m.h}" width="${o.w || m.w}" height="${o.h || m.h}"><defs>${PATS(st)}${spriteDefs()}</defs>\
-<rect width="${m.w}" height="${m.h}" fill="${bg}"/>${layers}${grid ? `<g${o.inkscape ? ' inkscape:groupmode="layer" inkscape:label="Сетка"' : ''}>${grid}</g>` : ''}</svg>`;
+<rect width="${m.w}" height="${m.h}" fill="${bg}"/>${layers}${
+      m.tex ? `<rect width="${m.w}" height="${m.h}" fill="url(#mm-p-tex)" opacity="${m.tex}" pointer-events="none"/>` : ''
+    }${grid ? `<g${o.inkscape ? ' inkscape:groupmode="layer" inkscape:label="Сетка"' : ''}>${grid}</g>` : ''}</svg>`;
   }
 
   // ---------- экран: список карт ----------
@@ -1085,12 +1293,19 @@ const Maps = (() => {
     ).join(
       ''
     )}<span class="sp"></span><button type="button" class="mm-tool" data-mmundo="1" title="Отменить (Ctrl+Z)">${icon('undo')}</button><button type="button" class="mm-tool" data-mmredo="1" title="Повторить (Ctrl+Y)">${icon('redo')}</button><button type="button" class="mm-tool" data-mmfit="1" title="Вся карта">${icon('search')}</button></aside>
-      <section class="mm-stage"><div class="mm-opts"></div><div class="mm-cv"><svg class="mm-svg"></svg></div></section>
+      <section class="mm-stage"><div class="mm-opts"></div><div class="mm-cv"><svg class="mm-svg"></svg><div class="mm-hint"></div></div></section>
       <aside class="mm-side"></aside></div>`;
     const cv = $('.mm-cv', root);
     bindStage(cv);
     root.onclick = onClick;
     root.onchange = root.oninput = onField;
+    // правый щелчок по своему значку или узору — удалить шаблон
+    root.oncontextmenu = e => {
+      const b = e.target.closest('[data-mmspr^="u_"], [data-mmupat]');
+      if (!b) return;
+      e.preventDefault();
+      delTpl(b.dataset.mmupat ? 'pat' : 'spr', b.dataset.mmupat || b.dataset.mmspr);
+    };
     paint();
     fit();
     side();
@@ -1130,48 +1345,123 @@ const Maps = (() => {
     view.y = -(H / view.s - M.h) / 2;
     setView();
   }
+  // цвета до нанесения: свои у каждого вида области, линии, подписи и материала
+  const colKey = () =>
+    tool === 'area'
+      ? 'area:' + opt.area
+      : tool === 'line'
+        ? 'line:' + opt.line
+        : tool === 'sprite'
+          ? 'sprite'
+          : tool === 'text'
+            ? 'label:' + opt.label
+            : tool === 'floor'
+              ? 'mat:' + opt.mat
+              : '';
+  function colDef(k) {
+    const [t, id] = k.split(':');
+    if (t === 'area') {
+      const A = AREAS[id] || AREAS.land;
+      return { fill: A.fill, stroke: A.stroke === 'none' ? '#0e1a20' : A.stroke };
+    }
+    if (t === 'line') return { color: (LINES[id] || LINES.road).color };
+    if (t === 'sprite') return sprDef(M);
+    if (t === 'label') return { color: (LABELS[id] || LABELS.place).color };
+    if (t === 'mat') return { fill: (matOf(id) || MATS.tile).fill };
+    return {};
+  }
+  const colNow = k => ({ ...colDef(k), ...(opt.col[k] || {}) });
+  const picked = () => ({ ...(opt.col[colKey()] || {}) });
+  // главный цвет предмета: его меняют быстрые цвета
+  const mainOf = t => (t === 'line' || t === 'label' || t === 'text' ? 'color' : 'fill');
+  const swatches = () =>
+    `<span class="mm-sw" title="Быстрые цвета">${SWATCH.map(c => `<button type="button" data-mmsw="${c}" style="background:${c}" title="${c}"></button>`).join('')}</span>`;
+  const colIn = (k, label, key) =>
+    `<label class="f inl">${label}<input type="color" data-mmc="${key}" value="${colNow(k)[key] || '#000000'}"></label>`;
   // параметры текущего инструмента — строка над картой
   function tools() {
     root.querySelectorAll('[data-mmt]').forEach(b => b.classList.toggle('on', b.dataset.mmt === tool));
     const o = $('.mm-opts', root),
       sel2 = (k, obj, cur) =>
         `<select data-mmo="${k}">${Object.entries(obj)
-          .map(([id, v]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${esc(v.name || v[0])}</option>`)
-          .join('')}</select>`;
+          .map(
+            ([id, v]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${esc(typeof v === 'string' ? v : v.name || v[0])}</option>`
+          )
+          .join('')}</select>`,
+      ck2 = (k, label) =>
+        `<label class="chk"><input type="checkbox" data-mmo="${k}"${opt[k] ? ' checked' : ''}><span>${label}</span></label>`,
+      num = (k, label, ex) => `<label class="f inl">${label}<input type="number" data-mmo="${k}" value="${opt[k]}"${ex}></label>`,
+      hint = t => ((hintText = t), ''),
+      key = colKey(),
+      reset =
+        key && opt.col[key]
+          ? '<button type="button" class="btn ghost sm" data-mmcreset="1" title="Вернуть цвета этого вида">Цвет вида</button>'
+          : '';
     const T = TOOLS.find(t => t[0] === tool);
-    let h = `<b>${esc(T[1].split(':')[0])}</b>`;
+    let h = `<b>${esc(T[1].split(':')[0])}</b>`,
+      hintText = '';
+    const shapeOpts = () => {
+      let s = sel2('shape', tool === 'line' ? Object.fromEntries(Object.entries(SHAPES).filter(([k]) => k !== 'blob')) : SHAPES, opt.shape);
+      if (opt.shape === 'poly' || opt.shape === 'star')
+        s += num('sides', opt.shape === 'star' ? 'Лучей' : 'Углов', ' min="3" max="24" step="1"');
+      if (opt.shape === 'pts') s += ck2('smooth', 'Сглаживать');
+      return s;
+    };
+    const shapeHint = () =>
+      opt.shape === 'pts'
+        ? 'Щелчки — точки, двойной щелчок или Enter — закончить; ведение с зажатой кнопкой — от руки'
+        : opt.shape === 'rect' || opt.shape === 'ellipse'
+          ? 'Ведите от угла до угла; Shift — квадрат или круг'
+          : 'Ведите от центра наружу: расстояние — размер, направление — поворот';
     if (tool === 'area')
-      h += `${sel2('area', AREAS, opt.area)}<label class="chk"><input type="checkbox" data-mmo="smooth"${opt.smooth ? ' checked' : ''}><span>Сглаживать</span></label><span class="muted small">Щелчки — точки, двойной щелчок или Enter — замкнуть; ведение с зажатой кнопкой — от руки</span>`;
+      h += `${sel2('area', AREAS, opt.area)}${shapeOpts()}<label class="f inl">Узор${patSelect('data-mmo="apat"', opt.apat || '')}</label>${colIn(key, 'Заливка', 'fill')}${colIn(key, 'Обводка', 'stroke')}${swatches()}${reset}${hint(shapeHint())}`;
     if (tool === 'line')
-      h += `${sel2('line', LINES, opt.line)}<label class="chk"><input type="checkbox" data-mmo="smooth"${opt.smooth ? ' checked' : ''}><span>Сглаживать</span></label><span class="muted small">Река рисуется от истока к устью: к устью шире</span>`;
-    const pm = `<select data-mmo="pmode"><option value="rect"${opt.pmode === 'rect' ? ' selected' : ''}>Прямоугольником</option><option value="brush"${opt.pmode === 'brush' ? ' selected' : ''}>Кистью</option></select>`;
+      h += `${sel2('line', LINES, opt.line)}${shapeOpts()}${colIn(key, 'Цвет', 'color')}<label class="f inl">Ширина<input type="number" min="0" max="80" step="0.5" data-mmc="w" value="${(opt.col[key] || {}).w || ''}" placeholder="авто"></label>${swatches()}${reset}${hint(
+        opt.line === 'river' && opt.shape === 'pts' ? 'Река рисуется от истока к устью: к устью шире' : shapeHint()
+      )}`;
+    const pm = `<select data-mmo="pmode"><option value="rect"${opt.pmode === 'rect' ? ' selected' : ''}>Прямоугольником</option><option value="ellipse"${opt.pmode === 'ellipse' ? ' selected' : ''}>Овалом</option><option value="brush"${opt.pmode === 'brush' ? ' selected' : ''}>Кистью</option></select>`;
+    const br = (max = 10) =>
+      `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="${max}" step="0.5" data-mmo="brush" value="${opt.brush}"></label><select data-mmo="bshape"><option value="round"${opt.bshape === 'round' ? ' selected' : ''}>Круглая</option><option value="square"${opt.bshape === 'square' ? ' selected' : ''}>Квадратная</option></select>`;
     if (tool === 'floor')
-      h += `${sel2('mat', MATS, opt.mat)}${pm}${opt.pmode === 'brush' ? `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="10" step="0.5" data-mmo="brush" value="${opt.brush}"></label>` : ''}<span class="muted small">По полуклеткам; один материал сливается в общий участок. Alt — стереть</span>`;
+      h += `${matSelect()}${pm}${opt.pmode === 'brush' ? br() : ''}${colIn(key, 'Оттенок', 'fill')}${swatches()}${reset}${hint('Alt — стереть')}`;
     if (tool === 'height')
-      h += `<select data-mmo="elev">${ELEV.map(v => `<option value="${v}"${opt.elev === v ? ' selected' : ''}>Уровень +${v}</option>`).join('')}</select>${pm}${opt.pmode === 'brush' ? `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="10" step="0.5" data-mmo="brush" value="${opt.brush}"></label>` : ''}<span class="muted small">Уровни ложатся друг на друга: тень и обрыв растут с высотой. Alt — стереть</span>`;
+      h += `<select data-mmo="elev">${ELEV.map(v => `<option value="${v}"${opt.elev === v ? ' selected' : ''}>Уровень +${v}</option>`).join('')}</select>${pm}${
+        opt.pmode === 'brush' ? br() : ''
+      }${hint('Уровни ложатся друг на друга: тень и обрыв растут с высотой. Alt — стереть')}`;
     if (tool === 'room')
-      h += `<span class="muted small">Прямоугольник по полуклеткам; комнаты сливаются, стены — по контуру. Alt — стереть.</span>${dstyle()}`;
-    if (tool === 'brush')
-      h += `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="6" step="0.5" data-mmo="brush" value="${opt.brush}"></label><span class="muted small">Alt — стереть</span>${dstyle()}`;
-    if (tool === 'door')
-      h += '<span class="muted small">Щелчок у стены комнаты ставит дверь, повторный — убирает. На столе дверь открывается.</span>';
+      h += `<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${dstyle()}${hint('Комнаты сливаются, стены — по контуру. Alt — стереть')}`;
+    if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('Alt — стереть')}`;
+    if (tool === 'door') h += hint('Щелчок у стены комнаты ставит дверь, повторный — убирает. На столе дверь открывается.');
     if (tool === 'sprite')
-      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><span class="muted small">Значок выбирается справа</span>`;
-    if (tool === 'text') h += sel2('label', LABELS, opt.label);
-    if (tool === 'select') h += '<span class="muted small">Щелчок — выбрать, перетаскивание — перенести, Delete — убрать</span>';
-    if (tool === 'pan') h += '<span class="muted small">Колесо — масштаб, правая или средняя кнопка — сдвиг в любом инструменте</span>';
+      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint('Значок выбирается справа')}`;
+    if (tool === 'text') h += `${sel2('label', LABELS, opt.label)}${colIn(key, 'Цвет', 'color')}${swatches()}${reset}`;
+    if (tool === 'select')
+      h += `${sel && findItem(sel) ? swatches() : ''}${hint(
+        'Тяните предмет — перенос. У линий и областей: тяните точку; «+» между точками — новая точка; Alt+щелчок по точке — убрать ее. Ctrl+C, Ctrl+V, Ctrl+D, Delete'
+      )}`;
+    if (tool === 'grab')
+      h += hint(
+        'Обведите рамкой нарисованное (области, линии, значки, подписи) — оно станет своим значком или узором в выбранной категории'
+      );
+    if (tool === 'pan') h += hint('Колесо — масштаб, правая или средняя кнопка — сдвиг в любом инструменте');
     o.innerHTML = h;
+    // подсказка — строкой внизу холста: панель над картой не меняет высоту, холст не прыгает
+    const hb = $('.mm-hint', root);
+    if (hb) hb.textContent = hintText;
   }
-  const dstyle = () =>
-    `<label class="f inl">Стиль<select data-mmo="dstyle">${Object.entries(DSTYLE)
+  const dstyle = () => {
+    const st = dst(M);
+    return `<label class="f inl">Стиль<select data-mmo="dstyle">${Object.entries(DSTYLE)
       .map(([k, v]) => `<option value="${k}"${(M.dstyle || 'paper') === k ? ' selected' : ''}>${v.name}</option>`)
-      .join('')}</select></label>`;
+      .join(
+        ''
+      )}</select></label><label class="f inl">Пол<input type="color" data-mmd="floor" value="${st.floor}"></label><label class="f inl">Стены<input type="color" data-mmd="wall" value="${st.wall}"></label><label class="f inl">Фон<input type="color" data-mmd="bg" value="${st.bg}"></label>`;
+  };
   // правая панель: карта, слои, значки, свойства выбранного
   function side() {
     const el = $('.mm-side', root);
     if (!el) return;
     const it = sel && findItem(sel);
-    const cats = [...new Set(Object.values(SPR).map(s => s[1]))];
     el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('chevron')}Все карты</button></div>
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
       <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="400" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="400" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
@@ -1183,6 +1473,7 @@ const Maps = (() => {
         .map(([k, n]) => `<option value="${k}"${M.grid.type === k ? ' selected' : ''}>${n}</option>`)
         .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
+      <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
       <div class="row gap"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button></div></div>
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
@@ -1195,53 +1486,122 @@ const Maps = (() => {
         .join('')}</ul></div>
       ${
         it
-          ? `<div class="mm-blk"><h4>Выбрано: ${esc(itemName(it))}</h4>${props(it)}<div class="row gap"><button type="button" class="btn ghost sm" data-mmdup="1">Копия</button><button type="button" class="btn ghost sm" data-mmup="1">Выше</button><button type="button" class="btn ghost sm" data-mmdn="1">Ниже</button><button type="button" class="btn danger sm" data-mmdelit="1">Убрать</button></div></div>`
+          ? `<div class="mm-blk"><h4>Выбрано: ${esc(itemName(it))}</h4>${props(it)}<div class="row gap"><button type="button" class="btn ghost sm" data-mmdup="1">Копия</button><button type="button" class="btn ghost sm" data-mmup="1">Выше</button><button type="button" class="btn ghost sm" data-mmdn="1">Ниже</button><button type="button" class="btn danger sm" data-mmdelit="1">Убрать</button></div>${
+              it.t !== 'door'
+                ? `<button type="button" class="btn ghost sm" data-mmtplit="1" title="Сделать из этого предмета свой значок или узор">Сохранить шаблоном</button>`
+                : ''
+            }</div>`
           : ''
       }
-      <div class="mm-blk"><h4>Значки</h4>${cats
+      <div class="mm-blk"><div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div>${sprCats()
         .map(
           c =>
-            `<div class="mm-sprh muted small">${c}</div><div class="mm-sprs">${Object.entries(SPR)
-              .filter(([, v]) => v[1] === c)
+            `<div class="mm-sprh muted small">${esc(c)}</div><div class="mm-sprs">${sprIn(c)
               .map(
-                ([k, v]) =>
-                  `<button type="button" class="mm-spr${opt.sprite === k && tool === 'sprite' ? ' on' : ''}" data-mmspr="${k}" title="${v[0]}"><svg viewBox="0 0 100 100" style="color:#1d2c33;--mm2:#a9c0c9">${v[2]}</svg></button>`
+                ([k, name, svg, own]) =>
+                  `<button type="button" class="mm-spr${own ? ' own' : ''}${opt.sprite === k && tool === 'sprite' ? ' on' : ''}" data-mmspr="${k}" title="${esc(name)}${own ? ' (свой; правый щелчок — удалить)' : ''}">${svg}</button>`
               )
               .join('')}</div>`
         )
-        .join('')}</div>`;
+        .join('')}</div>
+      ${
+        Object.keys(lib().pat).length
+          ? `<div class="mm-blk"><h4>Мои узоры</h4><p class="muted small">Щелчок — залить выбранную область или красить им пол; правый щелчок — удалить.</p>${Object.entries(
+              userPatGroups()
+            )
+              .map(
+                ([g, L]) =>
+                  `<div class="mm-sprh muted small">${esc(g)}</div><div class="mm-sprs">${L.map(([k, n]) => {
+                    const v = lib().pat[k],
+                      w = v.vb[2] * 2,
+                      hh = v.vb[3] * 2;
+                    return `<button type="button" class="mm-spr own${opt.mat === k && tool === 'floor' ? ' on' : ''}" data-mmupat="${k}" title="${esc(n)}"><svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${hh}" fill="${v.fill || '#a9bcc4'}"/><rect width="${w}" height="${hh}" fill="url(#mm-p-${k})"/></svg></button>`;
+                  }).join('')}</div>`
+              )
+              .join('')}</div>`
+          : ''
+      }`;
   }
+  // категории значков: встроенные, затем свои новые
+  const sprCats = () => [...new Set([...Object.values(SPR).map(s => s[1]), ...Object.values(lib().spr).map(v => v.cat)])];
+  // значки категории: [id, название, картинка, свой ли]
+  const sprIn = c => [
+    ...Object.entries(SPR)
+      .filter(([, v]) => v[1] === c)
+      .map(([k, v]) => [k, v[0], `<svg viewBox="0 0 100 100" style="color:#1d2c33;--mm2:#a9c0c9">${v[2]}</svg>`, false]),
+    ...Object.entries(lib().spr)
+      .filter(([, v]) => v.cat === c)
+      .map(([k, v]) => [k, v.name, `<svg viewBox="0 0 100 100"><use href="#mm-s-${k}" width="100" height="100"/></svg>`, true]),
+  ];
   function itemName(it) {
     if (it.t === 'area') return (AREAS[it.kind] || {}).name || 'Область';
     if (it.t === 'line') return (LINES[it.kind] || {}).name || 'Линия';
-    if (it.t === 'sprite') return (SPR[it.s] || [])[0] || 'Значок';
+    if (it.t === 'sprite') return sprName(it.s) || 'Значок';
     if (it.t === 'label') return 'Подпись';
     if (it.t === 'door') return 'Дверь';
     return it.t;
   }
   function props(it) {
     const f = (k, l, v, type = 'number', ex = '') =>
-      `<label class="f">${l}<input type="${type}" data-mmp="${k}" value="${esc(v ?? '')}"${ex}></label>`;
-    if (it.t === 'area')
-      return `<label class="f">Вид<select data-mmp="kind">${Object.entries(AREAS)
-        .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
-        .join(
-          ''
-        )}</select></label>${f('fill', 'Свой цвет заливки', it.fill || (AREAS[it.kind] || AREAS.land).fill, 'color')}${f('elev', 'Высота (тень), 0–5', it.elev || 0, 'number', ' min="0" max="5" step="1"')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
-    if (it.t === 'line')
-      return `<label class="f">Вид<select data-mmp="kind">${Object.entries(LINES)
-        .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
-        .join(
-          ''
-        )}</select></label>${f('w', 'Ширина', it.w || Math.round((((LINES[it.kind] || LINES.road).w * M.cell) / 50) * 2) / 2, 'number', ' min="1" max="80" step="0.5"')}${f('color', 'Цвет', it.color || (LINES[it.kind] || LINES.road).color, 'color')}<label class="chk"><input type="checkbox" data-mmp="smooth"${it.smooth !== false ? ' checked' : ''}><span>Сглаживать</span></label>`;
-    if (it.t === 'sprite')
-      return `${f('size', 'Размер', it.size || 48, 'number', ' min="8" max="600" step="2"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"')}${f('color', 'Цвет линий', it.color || '#1d2c33', 'color')}${f('fill', 'Цвет заливки', it.fill || '#a9c0c9', 'color')}`;
-    if (it.t === 'label')
-      return `${f('text', 'Текст', it.text, 'text')}<label class="f">Вид<select data-mmp="kind">${Object.entries(LABELS)
-        .map(([k, v]) => `<option value="${k}"${it.kind === k ? ' selected' : ''}>${v.name}</option>`)
-        .join(
-          ''
-        )}</select></label>${f('size', 'Кегль', it.size || (LABELS[it.kind] || LABELS.place).size, 'number', ' min="6" max="300"')}${f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')}${f('color', 'Цвет', it.color || (LABELS[it.kind] || LABELS.place).color, 'color')}`;
+        `<label class="f">${l}<input type="${type}" data-mmp="${k}" value="${esc(v ?? '')}"${ex}></label>`,
+      kinds = (obj, cur) =>
+        `<label class="f">Вид<select data-mmp="kind">${Object.entries(obj)
+          .map(([k, v]) => `<option value="${k}"${cur === k ? ' selected' : ''}>${v.name}</option>`)
+          .join('')}</select></label>`,
+      chk = (k, l, on) => `<label class="chk"><input type="checkbox" data-mmp="${k}"${on ? ' checked' : ''}><span>${l}</span></label>`,
+      opac = v => f('op', 'Прозрачность', v ?? 1, 'range', ' min="0.1" max="1" step="0.05"'),
+      rough = () =>
+        `<label class="f">${it.t === 'line' ? 'Извилистость' : 'Изрезанность края'}<select data-mmp="rough">${[
+          'нет',
+          'слабая',
+          'средняя',
+          'сильная',
+        ]
+          .map((n, i) => `<option value="${i}"${(it.rough || 0) === i ? ' selected' : ''}>${n}</option>`)
+          .join('')}</select></label>`,
+      // поворот, размер, отражение — для фигур из точек и значков
+      tf = `<div class="mm-tf"><span class="muted small">Повернуть, размер, отразить</span><div class="row gap">${[
+        ['rl', '⟲ 15°', 'Повернуть против часовой'],
+        ['rr', '⟳ 15°', 'Повернуть по часовой'],
+        ['dn', '−10%', 'Меньше'],
+        ['up', '+10%', 'Больше'],
+        ['fh', '⇋', 'Отразить слева направо'],
+        ...(it.pts ? [['fv', '⇅', 'Отразить сверху вниз']] : []),
+      ]
+        .map(([k, l, t]) => `<button type="button" class="btn ghost sm" data-mmtf="${k}" title="${t}">${l}</button>`)
+        .join('')}</div></div>`,
+      grid2 = (...x) => `<div class="grid2 small">${x.join('')}</div>`;
+    if (it.t === 'area') {
+      const A = AREAS[it.kind] || AREAS.land;
+      return `${kinds(AREAS, it.kind)}<label class="f">Узор${patSelect('data-mmp="pat"', it.pat || '')}</label>${grid2(
+        f('fill', 'Заливка', it.fill || A.fill, 'color'),
+        f('stroke', 'Обводка', it.stroke || (A.stroke === 'none' ? '#0e1a20' : A.stroke), 'color')
+      )}${grid2(
+        f('sw', 'Толщина обводки', it.sw ?? (A.stroke === 'none' ? 0 : 1.6), 'number', ' min="0" max="40" step="0.5"'),
+        f('elev', 'Высота (тень), 0–5', it.elev || 0, 'number', ' min="0" max="5" step="1"')
+      )}${opac(it.op ?? A.op)}${rough()}${chk('smooth', 'Сглаживать углы', it.smooth !== false)}<p class="muted small">Точек: ${it.pts.length}. Тяните точки на карте, «+» — добавить.</p>${tf}`;
+    }
+    if (it.t === 'line') {
+      const Ln = LINES[it.kind] || LINES.road;
+      return `${kinds(LINES, it.kind)}${grid2(
+        f('color', 'Цвет', it.color || Ln.color, 'color'),
+        f('w', 'Ширина', it.w || Math.round(((Ln.w * M.cell) / 50) * 2) / 2, 'number', ' min="0.5" max="80" step="0.5"')
+      )}${opac(it.op ?? Ln.op)}${rough()}${chk('smooth', 'Сглаживать (кривая)', it.smooth !== false)}${chk('closed', 'Замкнуть', !!it.closed)}<p class="muted small">Точек: ${it.pts.length}. Тяните точки на карте, «+» — добавить.</p>${tf}`;
+    }
+    if (it.t === 'sprite') {
+      const D = sprDef(M);
+      return `${grid2(f('size', 'Размер', it.size || 48, 'number', ' min="8" max="600" step="2"'), f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"'))}${grid2(
+        f('color', 'Линии', it.color || D.color, 'color'),
+        f('fill', 'Заливка', it.fill || D.fill, 'color')
+      )}${opac(it.op)}${tf}`;
+    }
+    if (it.t === 'label') {
+      const T = LABELS[it.kind] || LABELS.place;
+      return `${f('text', 'Текст', it.text, 'text')}${kinds(LABELS, it.kind)}${grid2(
+        f('size', 'Кегль', it.size || T.size, 'number', ' min="6" max="300"'),
+        f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')
+      )}${f('color', 'Цвет', it.color || T.color, 'color')}`;
+    }
     return '';
   }
   function findItem(id) {
@@ -1252,6 +1612,7 @@ const Maps = (() => {
     return null;
   }
   const layerOf = id => M.layers.find(L => L.items.some(x => x.id === id));
+  const isClosed = it => it.t === 'area' || !!it.closed;
   function selBox() {
     const g = $('.mm-selbox', root);
     if (!g) return;
@@ -1259,23 +1620,78 @@ const Maps = (() => {
     if (!sel) return;
     const el = svgEl().querySelector(`[data-id="${sel}"]`);
     if (!el || !el.getBBox) return;
+    let h = '';
     try {
       const b = el.getBBox(),
         p = 6 / view.s;
-      g.innerHTML = `<rect x="${b.x - p}" y="${b.y - p}" width="${b.width + 2 * p}" height="${b.height + 2 * p}" fill="none" stroke="#34d6c8" stroke-width="${2 / view.s}" stroke-dasharray="${6 / view.s} ${4 / view.s}"/>`;
+      h = `<rect x="${b.x - p}" y="${b.y - p}" width="${b.width + 2 * p}" height="${b.height + 2 * p}" fill="none" stroke="#34d6c8" stroke-width="${2 / view.s}" stroke-dasharray="${6 / view.s} ${4 / view.s}" pointer-events="none"/>`;
     } catch (e) {
       /* элемент вне экрана: рамки нет */
     }
+    // точки линии или области: тянуть — двигать, «+» между ними — новая точка
+    const it = findItem(sel);
+    if (it && it.pts && tool === 'select') {
+      const r = 5.5 / view.s,
+        P = it.pts,
+        n = P.length,
+        segs = isClosed(it) ? n : n - 1;
+      for (let i = 0; i < segs; i++) {
+        const a = P[i],
+          b = P[(i + 1) % n],
+          mx = (a[0] + b[0]) / 2,
+          my = (a[1] + b[1]) / 2;
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) * view.s < 26) continue; // короткий отрезок: «+» мешал бы точкам
+        h += `<g class="mm-vins" data-vins="${i}"><circle cx="${mx}" cy="${my}" r="${r * 0.9}" fill="#0e1a20" fill-opacity=".75" stroke="#34d6c8" stroke-width="${1.2 / view.s}"/><path d="M${mx - r * 0.5} ${my} H${mx + r * 0.5} M${mx} ${my - r * 0.5} V${my + r * 0.5}" stroke="#9fe8e0" stroke-width="${1.4 / view.s}"/></g>`;
+      }
+      h += P.map(
+        (q, i) =>
+          `<circle class="mm-vtx" data-vtx="${i}" cx="${q[0]}" cy="${q[1]}" r="${r}" fill="#eef6f9" stroke="#1f8f86" stroke-width="${2 / view.s}"/>`
+      ).join('');
+    }
+    g.innerHTML = h;
   }
-  // временный предмет (рисуется сейчас)
+  // предмет-фигура из черновика ведения
+  function shapeItem(d) {
+    const pts = shapePts(d.shape, d.a, d.b, opt.sides, d.sq, d.seed),
+      curve = d.shape === 'ellipse' || d.shape === 'blob',
+      it = { t: d.of, kind: d.kind, pts, smooth: curve, ...d.col };
+    if (d.of === 'line') it.closed = true;
+    if (d.shape === 'blob') {
+      it.rough = 1;
+      it.seed = d.seed;
+    }
+    return it;
+  }
+  // временный предмет (рисуется сейчас) и контур кисти под мышью
   function tmp() {
     const g = $('.mm-tmp', root);
     if (!g) return;
-    if (!draft) return void (g.innerHTML = '');
     const w = 2 / view.s;
+    if (!draft) {
+      const br = hoverP && (tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush'));
+      if (!br) return void (g.innerHTML = '');
+      const r = (opt.brush * M.cell) / 2,
+        [x, y] = hoverP;
+      g.innerHTML =
+        opt.bshape === 'square'
+          ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="#34d6c8" stroke-width="${w}" pointer-events="none"/>`
+          : `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#34d6c8" stroke-width="${w}" pointer-events="none"/>`;
+      return;
+    }
     if (draft.t === 'rect') {
-      const [x1, y1, x2, y2] = draft.r;
-      g.innerHTML = `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" fill="${draft.erase ? '#ef4a5f' : '#34d6c8'}" fill-opacity=".18" stroke="${draft.erase ? '#ef4a5f' : '#34d6c8'}" stroke-width="${w}"/>`;
+      const [x1, y1, x2, y2] = draft.r,
+        c = draft.erase ? '#ef4a5f' : '#34d6c8',
+        a = `fill="${c}" fill-opacity=".18" stroke="${c}" stroke-width="${w}"`;
+      g.innerHTML = draft.round
+        ? `<ellipse cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" rx="${Math.abs(x2 - x1) / 2}" ry="${Math.abs(y2 - y1) / 2}" ${a}/>`
+        : `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" ${a}/>`;
+      return;
+    }
+    if (draft.t === 'shape') {
+      const it = shapeItem(draft);
+      g.innerHTML =
+        itemSVG({ ...it, id: 'tmp' }, M, false) +
+        `<path d="${polyD(it.pts, true)}" fill="none" stroke="#34d6c8" stroke-width="${w}" stroke-dasharray="${4 / view.s}"/>`;
       return;
     }
     const P = draft.hover ? [...draft.pts, draft.hover] : draft.pts;
@@ -1313,16 +1729,24 @@ const Maps = (() => {
     persist();
     return it;
   }
+  // выбранные до нанесения цвета (пустая ширина — по виду линии)
+  function drawCol() {
+    const c = picked();
+    if (!c.w) delete c.w;
+    if (tool === 'area' && opt.apat) c.pat = opt.apat;
+    return c;
+  }
   function finishDraft() {
     if (!draft) return;
     const d = draft;
     draft = null;
     const pts = d.free ? simplify(d.pts, 2.5 / view.s + 1) : d.pts;
-    if (d.t === 'area' && pts.length >= 3) addItem({ t: 'area', kind: d.kind, pts, smooth: d.smooth });
-    if (d.t === 'line' && pts.length >= 2) addItem({ t: 'line', kind: d.kind, pts, smooth: d.smooth });
+    if (d.t === 'area' && pts.length >= 3) addItem({ t: 'area', kind: d.kind, pts, smooth: d.smooth, ...d.col });
+    if (d.t === 'line' && pts.length >= 2) addItem({ t: 'line', kind: d.kind, pts, smooth: d.smooth, ...d.col });
     paint();
     side();
   }
+  const brushMode = () => tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush');
   function bindStage(cv) {
     cv.oncontextmenu = e => e.preventDefault();
     cv.onwheel = e => {
@@ -1349,6 +1773,34 @@ const Maps = (() => {
       if (e.button !== 0) return;
       const hitId = ((e.target.closest && e.target.closest('[data-id]')) || {}).dataset?.id;
       if (tool === 'select') {
+        // точки выбранной линии или области
+        const vt = e.target.closest && e.target.closest('[data-vtx], [data-vins]'),
+          cur = sel && findItem(sel);
+        if (vt && cur && cur.pts) {
+          const L = layerOf(sel);
+          if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
+          if (vt.dataset.vtx !== undefined) {
+            const i = Number(vt.dataset.vtx);
+            if (e.altKey) {
+              if (cur.pts.length <= (isClosed(cur) ? 3 : 2)) return toast('Меньше точек у этой фигуры быть не может', 'bad');
+              snapshot();
+              cur.pts.splice(i, 1);
+              persist();
+              paint();
+              return side();
+            }
+            drag = { vtx: i, moved: false };
+            return;
+          }
+          const i = Number(vt.dataset.vins),
+            a = cur.pts[i],
+            b = cur.pts[(i + 1) % cur.pts.length];
+          snapshot();
+          cur.pts.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+          drag = { vtx: i + 1, moved: true };
+          paint();
+          return side();
+        }
         sel = hitId || null;
         if (sel) {
           const L = layerOf(sel);
@@ -1357,8 +1809,15 @@ const Maps = (() => {
             toast(`Слой «${L.name}» закрыт от правки`, 'bad');
           } else drag = { move: true, from: p, moved: false };
         }
+        tools();
         side();
         return selBox();
+      }
+      // шаблон: рамка без привязки к сетке
+      if (tool === 'grab') {
+        draft = { t: 'rect', r: [...p, ...p] };
+        drag = { grab: true };
+        return tmp();
       }
       if (tool === 'erase') {
         if (!hitId) return;
@@ -1373,7 +1832,15 @@ const Maps = (() => {
       }
       if (tool === 'area' || tool === 'line') {
         if (!canEdit()) return;
-        if (!draft) draft = { t: tool, kind: tool === 'area' ? opt.area : opt.line, pts: [p], smooth: opt.smooth, free: false };
+        const kind = tool === 'area' ? opt.area : opt.line,
+          shape = tool === 'line' && opt.shape === 'blob' ? 'ellipse' : opt.shape;
+        // фигура: ведение от угла до угла или от центра
+        if (shape !== 'pts' && !draft) {
+          draft = { t: 'shape', of: tool, kind, shape, a: p, b: p, sq: e.shiftKey, seed: uid(), col: drawCol() };
+          drag = { shape: true };
+          return tmp();
+        }
+        if (!draft) draft = { t: tool, kind, pts: [p], smooth: opt.smooth, free: false, col: drawCol() };
         else draft.pts.push(p);
         drag = { draw: true, from: p, n: draft.pts.length };
         return tmp();
@@ -1381,7 +1848,14 @@ const Maps = (() => {
       if (tool === 'floor' || tool === 'height') {
         if (!canEdit()) return;
         const field = tool === 'floor' ? 'mat' : 'elev',
-          val = e.altKey ? null : tool === 'floor' ? opt.mat : opt.elev;
+          tint = tool === 'floor' && (opt.col['mat:' + opt.mat] || {}).fill,
+          val = e.altKey
+            ? null
+            : tool === 'floor'
+              ? tint && tint !== colDef('mat:' + opt.mat).fill
+                ? opt.mat + '|' + tint
+                : opt.mat
+              : opt.elev;
         if (opt.pmode === 'brush') {
           snapshot();
           drag = { paint: true, field, val };
@@ -1389,14 +1863,14 @@ const Maps = (() => {
           return paint();
         }
         const a = [snap(p[0]), snap(p[1])];
-        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, field, val };
+        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, field, val, round: opt.pmode === 'ellipse' };
         drag = { room: true, field, val };
         return tmp();
       }
       if (tool === 'room') {
         if (!canEdit()) return;
         const a = [snap(p[0]), snap(p[1])];
-        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey };
+        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, round: opt.rshape === 'ellipse' };
         drag = { room: true };
         return tmp();
       }
@@ -1421,9 +1895,10 @@ const Maps = (() => {
       }
       if (tool === 'text') {
         if (!canEdit()) return;
+        const col = drawCol();
         askText('Подпись', '').then(t => {
           if (!t) return;
-          const it = addItem({ t: 'label', kind: opt.label, text: String(t), x: p[0], y: p[1] });
+          const it = addItem({ t: 'label', kind: opt.label, text: String(t), x: p[0], y: p[1], ...col });
           if (it) sel = it.id;
           paint();
           side();
@@ -1438,6 +1913,15 @@ const Maps = (() => {
         setView();
         return;
       }
+      if (drag && drag.vtx !== undefined && sel) {
+        const it = findItem(sel);
+        if (!it) return;
+        if (!drag.moved) snapshot();
+        drag.moved = true;
+        // Shift — точка к сетке полуклеток
+        it.pts[drag.vtx] = e.shiftKey ? [snap(p[0]), snap(p[1])] : p;
+        return paint();
+      }
       if (drag && drag.move && sel) {
         const dx = p[0] - drag.from[0],
           dy = p[1] - drag.from[1];
@@ -1449,6 +1933,11 @@ const Maps = (() => {
         paint();
         return;
       }
+      if (drag && drag.shape && draft) {
+        draft.b = p;
+        draft.sq = e.shiftKey;
+        return tmp();
+      }
       if (drag && drag.draw && draft) {
         // ведение с зажатой кнопкой — рисование от руки
         const last = draft.pts[draft.pts.length - 1];
@@ -1459,16 +1948,23 @@ const Maps = (() => {
         }
         return;
       }
+      if (drag && drag.grab && draft) {
+        draft.r[2] = p[0];
+        draft.r[3] = p[1];
+        return tmp();
+      }
       if (drag && drag.room && draft) {
         draft.r[2] = snap(p[0]);
         draft.r[3] = snap(p[1]);
         return tmp();
       }
       if (drag && drag.paint) {
+        hoverP = p;
         paintAt(p, drag.field, drag.val);
         return paint();
       }
       if (drag && drag.brush) {
+        hoverP = p;
         brushAt(p, drag.erase);
         return paint();
       }
@@ -1483,6 +1979,16 @@ const Maps = (() => {
       }
       if (draft && (draft.t === 'area' || draft.t === 'line')) {
         draft.hover = p;
+        return tmp();
+      }
+      if (brushMode()) {
+        hoverP = p;
+        tmp();
+      }
+    };
+    cv.onpointerleave = () => {
+      if (hoverP && !drag) {
+        hoverP = null;
         tmp();
       }
     };
@@ -1490,18 +1996,36 @@ const Maps = (() => {
       const d = drag;
       drag = null;
       if (!d) return;
-      if (d.move) {
+      if (d.move || d.vtx !== undefined) {
         if (d.moved) persist();
         side();
       }
+      if (d.shape && draft) {
+        const dr = draft;
+        draft = null;
+        // щелчок без ведения — не фигура
+        if (Math.hypot(dr.b[0] - dr.a[0], dr.b[1] - dr.a[1]) * view.s > 4) {
+          const it = addItem(shapeItem(dr));
+          if (it) sel = it.id;
+        }
+        paint();
+        side();
+      }
+      if (d.grab && draft) {
+        const r = draft.r;
+        draft = null;
+        tmp();
+        saveTpl(...r);
+      }
       if (d.draw && draft && draft.free) finishDraft();
       if (d.room && draft) {
-        const [x1, y1, x2, y2] = draft.r;
+        const [x1, y1, x2, y2] = draft.r,
+          round = draft.round;
         draft = null;
         if (x1 !== x2 && y1 !== y2) {
           snapshot();
-          if (d.field) paintMap(layer(), d.field, x1, y1, x2, y2, d.val);
-          else paintCells(layer(), x1, y1, x2, y2, !d.erase && !e.altKey);
+          if (d.field) paintMap(layer(), d.field, x1, y1, x2, y2, d.val, round);
+          else paintCells(layer(), x1, y1, x2, y2, !d.erase && !e.altKey, round);
           persist();
         }
         paint();
@@ -1521,6 +2045,22 @@ const Maps = (() => {
     };
   }
   let spaceDown = false;
+  // копия предмета в текущий слой, со сдвигом на полклетки
+  function pasteItem(src) {
+    if (!src || !canEdit()) return;
+    snapshot();
+    const c = JSON.parse(JSON.stringify(src));
+    c.id = uid();
+    if (c.seed) c.seed = uid();
+    moveItem(c, M.cell / 2, M.cell / 2);
+    layer().items.push(c);
+    sel = c.id;
+    clip = c;
+    persist();
+    paint();
+    tools();
+    side();
+  }
   function onKey(e) {
     if (!root || !root.isConnected) return (document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp));
     if (!M) return; // список карт: клавиши редактора не нужны, но обработчик остается
@@ -1537,6 +2077,20 @@ const Maps = (() => {
       e.preventDefault();
       return undoStep(false);
     }
+    // копирование по клавише на месте (KeyC), а не по букве: работает и в русской раскладке
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && sel) {
+      e.preventDefault();
+      clip = JSON.parse(JSON.stringify(findItem(sel)));
+      return toast('Скопировано: ' + itemName(clip));
+    }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyV' && clip) {
+      e.preventDefault();
+      return pasteItem(clip);
+    }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD' && sel) {
+      e.preventDefault();
+      return pasteItem(findItem(sel));
+    }
     if (e.key === 'Enter' && draft) return finishDraft();
     if (e.key === 'Escape') {
       if (draft) {
@@ -1545,6 +2099,7 @@ const Maps = (() => {
       }
       sel = null;
       selBox();
+      tools();
       return side();
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
@@ -1555,24 +2110,54 @@ const Maps = (() => {
       sel = null;
       persist();
       paint();
+      tools();
       return side();
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase(),
-      ru = { м: 'v', р: 'h', ф: 'a', д: 'l', к: 'r', и: 'b', в: 'd', ы: 's', е: 't', у: 'e', а: 'f', п: 'g' },
+      ru = { м: 'v', р: 'h', ф: 'a', д: 'l', к: 'r', и: 'b', в: 'd', ы: 's', е: 't', у: 'e', а: 'f', п: 'g', л: 'k' },
       T = TOOLS.find(t => t[3].toLowerCase() === (ru[k] || k));
-    if (T) {
-      tool = T[0];
-      layerFor(tool);
-      draft = null;
-      tmp();
-      tools();
-      side();
-    }
+    if (T) setTool(T[0]);
+  }
+  function setTool(t) {
+    tool = t;
+    layerFor(tool);
+    draft = null;
+    hoverP = null;
+    tmp();
+    tools();
+    side();
+    selBox();
   }
   const onKeyUp = e => {
     if (e.key === ' ') spaceDown = false;
   };
+  // поворот, размер и отражение вокруг середины предмета
+  function transform(it, k) {
+    if (it.pts) {
+      const xs = it.pts.map(p => p[0]),
+        ys = it.pts.map(p => p[1]),
+        cx = (Math.min(...xs) + Math.max(...xs)) / 2,
+        cy = (Math.min(...ys) + Math.max(...ys)) / 2,
+        a = ((k === 'rl' ? -15 : 15) * Math.PI) / 180,
+        z = k === 'up' ? 1.1 : 1 / 1.1;
+      it.pts = it.pts.map(([x, y]) => {
+        const dx = x - cx,
+          dy = y - cy;
+        if (k === 'rl' || k === 'rr') return [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)];
+        if (k === 'fh') return [cx - dx, y];
+        if (k === 'fv') return [x, cy - dy];
+        return [cx + dx * z, cy + dy * z];
+      });
+      return;
+    }
+    if (k === 'rl' || k === 'rr') it.rot = (((it.rot || 0) + (k === 'rl' ? -15 : 15) + 540) % 360) - 180;
+    if (k === 'up' || k === 'dn') {
+      const base = it.size || (it.t === 'label' ? (LABELS[it.kind] || LABELS.place).size : 48);
+      it.size = Math.max(6, Math.round(base * (k === 'up' ? 1.1 : 1 / 1.1)));
+    }
+    if (k === 'fh') it.flip = !it.flip;
+  }
   function moveItem(it, dx, dy) {
     if (!it) return;
     if (it.pts) it.pts = it.pts.map(p => [p[0] + dx, p[1] + dy]);
@@ -1583,11 +2168,11 @@ const Maps = (() => {
   }
   function paintAt(p, field, val) {
     const r = (opt.brush * M.cell) / 2;
-    paintMap(layer(), field, p[0] - r, p[1] - r, p[0] + r, p[1] + r, val);
+    paintMap(layer(), field, p[0] - r, p[1] - r, p[0] + r, p[1] + r, val, opt.bshape !== 'square');
   }
   function brushAt(p, erase) {
     const r = (opt.brush * M.cell) / 2;
-    paintCells(layer(), p[0] - r, p[1] - r, p[0] + r, p[1] + r, !erase);
+    paintCells(layer(), p[0] - r, p[1] - r, p[0] + r, p[1] + r, !erase, opt.bshape !== 'square');
   }
   function placeSprite(p, jitter) {
     const z = opt.spriteSize * (jitter ? 0.8 + Math.random() * 0.4 : 1),
@@ -1599,6 +2184,7 @@ const Maps = (() => {
       x: p[0] + (Math.random() - 0.5) * j,
       y: p[1] + (Math.random() - 0.5) * j,
       size: Math.round(z),
+      ...drawCol(),
     });
   }
   // дверь — на ближайшем ребре клеточной сетки (по полной клетке), повторный щелчок убирает
@@ -1620,17 +2206,228 @@ const Maps = (() => {
     side();
   }
 
+  // ---------- свои шаблоны: значки и узоры ----------
+  const PAT_NAMES = {
+    forest: 'Лес',
+    pines: 'Хвоя',
+    mount: 'Горы',
+    hill: 'Холмы',
+    swamp: 'Болото',
+    grass: 'Трава',
+    rows: 'Пашня',
+    blocks: 'Застройка',
+    tile: 'Плитка',
+    brick: 'Кирпич',
+    planks: 'Доски',
+    veins: 'Прожилки',
+    carpet: 'Ковер',
+    dots: 'Крапинки',
+    rubble: 'Щебень',
+    waves: 'Волны',
+    cracks: 'Трещины',
+  };
+  // свои узоры по категориям: { категория: [[id, название]] }
+  function userPatGroups() {
+    const g = {};
+    for (const [k, v] of Object.entries(lib().pat)) (g[v.cat || 'Мои узоры'] = g[v.cat || 'Мои узоры'] || []).push([k, v.name]);
+    return g;
+  }
+  const optOf = (k, n, cur) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(n)}</option>`;
+  const userOptgroups = cur =>
+    Object.entries(userPatGroups())
+      .map(([g, L]) => `<optgroup label="${esc(g)}">${L.map(([k, n]) => optOf(k, n, cur)).join('')}</optgroup>`)
+      .join('');
+  function patSelect(attr, cur) {
+    return `<select ${attr}>${optOf('', 'По виду', cur)}${optOf('none', 'Без узора', cur)}<optgroup label="Встроенные">${Object.entries(
+      PAT_NAMES
+    )
+      .map(([k, n]) => optOf(k, n, cur))
+      .join('')}</optgroup>${userOptgroups(cur)}</select>`;
+  }
+  const matSelect = () =>
+    `<select data-mmo="mat"><optgroup label="Материалы">${Object.entries(MATS)
+      .map(([k, v]) => optOf(k, v.name, opt.mat))
+      .join('')}</optgroup>${userOptgroups(opt.mat)}</select>`;
+  // категории для сохранения: у значков — встроенные и свои, у узоров — свои
+  const tplCats = kind =>
+    kind === 'spr'
+      ? [...new Set([...Object.values(SPR).map(s => s[1]), ...Object.values(lib().spr).map(v => v.cat)])]
+      : [...new Set(['Мои узоры', ...Object.values(lib().pat).map(v => v.cat)])];
+  // окно сохранения шаблона: название, значок или узор, категория (своя — новой строкой)
+  function askTpl(n) {
+    return new Promise(res => {
+      const o = document.createElement('div');
+      o.className = 'mdl ask';
+      let kind = 'spr';
+      const catSel = () =>
+        `<select class="tpl-cat">${tplCats(kind)
+          .map(c => `<option value="${esc(c)}">${esc(c)}</option>`)
+          .join('')}<option value="__new">Новая категория…</option></select>`;
+      o.innerHTML = `<div class="mdl-b mm-tpl"><h3>Сохранить шаблоном</h3><p class="muted small">Предметов в рамке: ${n}. Шаблон общий для всех карт.</p>
+        <label class="f">Название<input class="tpl-name" value="Мой шаблон"></label>
+        <div class="row gap"><label class="chk"><input type="radio" name="tplk" value="spr" checked><span>Значок</span></label><label class="chk"><input type="radio" name="tplk" value="pat"><span>Узор (заливка повтором)</span></label></div>
+        <label class="f">Категория<span class="tpl-cats">${catSel()}</span></label>
+        <label class="f tpl-newl" hidden>Название новой категории<input class="tpl-new"></label>
+        <div class="row gap"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm" data-ask="1">Сохранить</button></div></div>`;
+      document.body.appendChild(o);
+      const q = s => o.querySelector(s),
+        done = v => {
+          o.remove();
+          res(v);
+        },
+        ok = () => {
+          const cat = q('.tpl-cat').value === '__new' ? q('.tpl-new').value.trim() : q('.tpl-cat').value;
+          if (!cat) return toast('Впиши название новой категории', 'bad');
+          done({ name: q('.tpl-name').value.trim() || 'Мой шаблон', kind, cat });
+        };
+      q('.tpl-name').focus();
+      q('.tpl-name').select();
+      o.addEventListener('change', e => {
+        if (e.target.name === 'tplk') {
+          kind = e.target.value;
+          q('.tpl-cats').innerHTML = catSel();
+        }
+        q('.tpl-newl').hidden = q('.tpl-cat').value !== '__new';
+      });
+      o.addEventListener('click', e => {
+        const b = e.target.closest('[data-ask]');
+        if (b) return b.dataset.ask === '1' ? ok() : done(null);
+        if (e.target === o) done(null);
+      });
+      o.addEventListener('keydown', e => {
+        if (e.key === 'Enter') ok();
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          done(null);
+        }
+      });
+    });
+  }
+  // шаблон из предметов в рамке (или из одного выбранного): участок карты становится значком или узором
+  async function saveTpl(x1, y1, x2, y2, only) {
+    const r = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)];
+    const s = svgEl();
+    let list = only ? [only] : [];
+    if (!only) {
+      if (r[2] < 4 || r[3] < 4) return;
+      // предмет попадает в шаблон, если середина его рамки внутри участка
+      for (const L of M.layers) {
+        if (L.visible === false) continue;
+        for (const it of L.items) {
+          if (it.t === 'door') continue;
+          const el = s.querySelector(`[data-id="${it.id}"]`);
+          if (!el || !el.getBBox) continue;
+          const b = el.getBBox(),
+            cx = b.x + b.width / 2,
+            cy = b.y + b.height / 2;
+          if (cx >= r[0] && cx <= r[0] + r[2] && cy >= r[1] && cy <= r[1] + r[3]) list.push(it);
+        }
+      }
+    }
+    if (!list.length) return toast('В рамке нет предметов: нарисуй значок областями, линиями или значками и обведи его рамкой', 'bad');
+    const a = await askTpl(list.length);
+    if (!a) return;
+    const key = 'u_' + uid(),
+      // у вырезок свои имена: не путаются с вырезками самих предметов на карте
+      body = list
+        .map(it => itemSVG(it, M, false))
+        .join('')
+        .replace(/mm-c-/g, `mm-c-${key}-`);
+    const t = { name: a.name, cat: a.cat, vb: r.map(v => Math.round(v * 10) / 10), body };
+    if (a.kind === 'pat') t.fill = '#a9bcc4';
+    lib()[a.kind][key] = t;
+    persist();
+    if (a.kind === 'spr') opt.sprite = key;
+    else opt.mat = key;
+    toast(`${a.kind === 'spr' ? 'Значок' : 'Узор'} «${a.name}» сохранен в «${a.cat}»`);
+    paint();
+    tools();
+    side();
+  }
+  // рамка выбранного предмета с полями: для шаблона из одного предмета
+  function selRect() {
+    const el = sel && svgEl().querySelector(`[data-id="${sel}"]`);
+    if (!el || !el.getBBox) return null;
+    const b = el.getBBox(),
+      p = 2;
+    return [b.x - p, b.y - p, b.x + b.width + p, b.y + b.height + p];
+  }
+  function delTpl(kind, key) {
+    const t = lib()[kind][key];
+    if (!t) return;
+    const used = store.maps.filter(m =>
+      m.layers.some(
+        L => L.items.some(it => it.s === key || it.pat === key) || Object.values(L.mat || {}).some(v => String(v).split('|')[0] === key)
+      )
+    ).length;
+    if (
+      !confirm(`Удалить ${kind === 'spr' ? 'значок' : 'узор'} «${t.name}»?${used ? ` Он есть на картах: ${used} — там он пропадет.` : ''}`)
+    )
+      return;
+    delete lib()[kind][key];
+    if (opt.sprite === key) opt.sprite = 'mountain';
+    if (opt.mat === key) opt.mat = 'tile';
+    persist();
+    paint();
+    tools();
+    side();
+  }
+
   // ---------- нажатия и поля панелей ----------
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
-    if (ds.mmt) {
-      tool = ds.mmt;
-      layerFor(tool);
-      draft = null;
-      tmp();
-      tools();
+    if (ds.mmt) return setTool(ds.mmt);
+    if (ds.mmtplit && sel) {
+      const r = selRect();
+      return r && saveTpl(...r, findItem(sel));
+    }
+    // свой узор: выбранной области — заливкой, иначе — материалом пола
+    if (ds.mmupat) {
+      const cur = sel && findItem(sel);
+      if (cur && cur.t === 'area') {
+        const L = layerOf(sel);
+        if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
+        snapshot();
+        cur.pat = ds.mmupat;
+        persist();
+        paint();
+        return side();
+      }
+      opt.mat = ds.mmupat;
+      return setTool('floor');
+    }
+    // быстрый цвет: выбранному предмету (инструмент «Выбор») или будущему предмету
+    if (ds.mmsw) {
+      const cur = tool === 'select' && sel && findItem(sel);
+      if (cur) {
+        const L = layerOf(sel);
+        if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
+        snapshot();
+        cur[mainOf(cur.t)] = ds.mmsw;
+        persist();
+        paint();
+        return side();
+      }
+      const k = colKey();
+      if (!k) return;
+      opt.col[k] = { ...(opt.col[k] || {}), [mainOf(tool)]: ds.mmsw };
+      return tools();
+    }
+    if (ds.mmcreset) {
+      delete opt.col[colKey()];
+      return tools();
+    }
+    if (ds.mmtf && sel) {
+      const cur = findItem(sel),
+        L = layerOf(sel);
+      if (!cur) return;
+      if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
+      snapshot();
+      transform(cur, ds.mmtf);
+      persist();
+      paint();
       return side();
     }
     if (ds.mmundo) return undoStep(true);
@@ -1642,10 +2439,7 @@ const Maps = (() => {
     }
     if (ds.mmspr) {
       opt.sprite = ds.mmspr;
-      tool = 'sprite';
-      layerFor(tool);
-      tools();
-      return side();
+      return setTool('sprite');
     }
     if (ds.mmlact) {
       if (M.active === ds.mmlact && e.detail === 2) {
@@ -1746,24 +2540,58 @@ const Maps = (() => {
   }
   function onField(e) {
     const t = e.target,
-      ds = t.dataset || {};
+      ds = t.dataset || {},
+      num = t.type === 'number' || t.type === 'range';
     if (ds.mmo) {
-      const v = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.type === 'range' ? Number(t.value) : t.value;
+      const v = t.type === 'checkbox' ? t.checked : num ? Number(t.value) : t.value;
       if (ds.mmo === 'dstyle') {
         if (e.type !== 'change') return;
         snapshot();
         M.dstyle = v;
+        delete M.dcol; // у нового стиля — его цвета
         persist();
-        return paint();
+        paint();
+        return tools();
       }
       opt[ds.mmo] = ds.mmo === 'elev' ? Number(v) : v;
-      if (ds.mmo === 'pmode') tools();
+      // смена вида или формы меняет набор полей и цвета вида
+      if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat'].includes(ds.mmo)) tools();
       return;
     }
+    // цвет и ширина до нанесения: запоминаются для этого вида
+    if (ds.mmc) {
+      const k = colKey();
+      if (!k) return;
+      const c = { ...(opt.col[k] || {}) };
+      if (ds.mmc === 'w') {
+        if (Number(t.value) > 0) c.w = Number(t.value);
+        else delete c.w;
+      } else c[ds.mmc] = t.value;
+      opt.col[k] = c;
+      if (e.type === 'change' && !$('[data-mmcreset]', root)) tools();
+      return;
+    }
+    // свои цвета подземелья: пол, стены, фон
+    if (ds.mmd) {
+      if (!t._snap) {
+        snapshot();
+        t._snap = true;
+      }
+      M.dcol = { ...(M.dcol || {}), [ds.mmd]: t.value };
+      persist();
+      return paint();
+    }
     if (ds.mmm) {
-      if (e.type !== 'change' && ds.mmm !== 'name') return;
+      if (e.type !== 'change' && ds.mmm !== 'name' && ds.mmm !== 'tex') return;
       if (ds.mmm === 'name') M.name = t.value;
-      else {
+      else if (ds.mmm === 'tex') {
+        if (!t._snap) {
+          snapshot();
+          t._snap = true;
+        }
+        M.tex = Number(t.value);
+        paint();
+      } else {
         snapshot();
         if (ds.mmm === 'cw') M.w = Math.max(4, Math.min(400, Number(t.value) || 4)) * M.cell;
         if (ds.mmm === 'ch') M.h = Math.max(4, Math.min(400, Number(t.value) || 4)) * M.cell;
@@ -1781,20 +2609,20 @@ const Maps = (() => {
       if (!it) return;
       const LL = layerOf(sel);
       if (LL && LL.locked) return toast(`Слой «${LL.name}» закрыт от правки`, 'bad');
-      if (e.type === 'change' || t.type === 'color' || t.type === 'text') {
+      if (e.type === 'change' || t.type === 'color' || t.type === 'text' || t.type === 'range') {
         if (!t._snap) {
           snapshot();
           t._snap = true;
         }
-        const v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value;
+        const v = t.type === 'checkbox' ? t.checked : num || ds.mmp === 'rough' ? Number(t.value) : t.value;
         it[ds.mmp] = v;
+        if (ds.mmp === 'rough' && v && !it.seed) it.seed = uid();
         persist();
         paint();
-        if (e.type === 'change' && t.tagName === 'SELECT') side();
+        if (e.type === 'change' && (t.tagName === 'SELECT' || t.type === 'checkbox')) side();
       }
     }
   }
-
   // ---------- выгрузка ----------
   const fileName = ext => (M.name || 'Карта').replace(/[\\/:*?"<>|]+/g, '_') + '.' + ext;
   // картинка карты: SVG → холст → PNG. Шрифт подписей внутри картинки — системный (Roboto, если установлен)
@@ -1888,7 +2716,9 @@ const Maps = (() => {
           );
         }
         if (it.t === 'line' && (LINES[it.kind] || {}).wall) {
-          const P = it.smooth !== false ? sample(it.pts, 4) : it.pts;
+          // замкнутая стена (круглая башня, прямоугольник) — с отрезком от последней точки к первой
+          const B = ptsOf(it, !!it.closed),
+            P = it.smooth !== false ? sample(B, 4, !!it.closed) : it.closed ? [...B, B[0]] : B;
           for (let i = 1; i < P.length; i++)
             for (const [x1, y1, x2, y2] of cutDoors(P[i - 1], P[i], doorsAll))
               walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
@@ -1943,7 +2773,7 @@ const Maps = (() => {
     loops,
     wallSegs,
     newMap,
-    _dbg: () => ({ M, store, view, tool, opt }),
+    _dbg: () => ({ M, store, view, tool, opt, sel }),
   };
 })();
 

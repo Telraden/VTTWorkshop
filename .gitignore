@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.log
 tools/tests/m3.trace
+tools/tests/mm2-fail.png
