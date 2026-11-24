@@ -356,7 +356,7 @@ const Tokens = (() => {
       <option value="">Портрет персонажа…</option>${chars
         .map(c => `<option value="${c.id}">${esc(c.name || 'Без имени')}</option>`)
         .join('')}</select>\
-      <button type="button" class="btn ghost sm" data-tka="fit">Вписать</button><button type="button" class="btn ghost sm" data-tka="reset">Сбросить</button>\
+      <button type="button" class="btn ghost sm" data-tka="fit" title="Уместить картинку целиком в рамку">По размеру</button><button type="button" class="btn ghost sm" data-tka="reset">Сбросить</button>\
       </div></section>
       <section class="blk tk-r"><div class="tk-opts"></div>
       <h3>Готово</h3><div class="row gap">\

@@ -285,7 +285,7 @@ function makeEvents(T) {
         if (r.sm) Basket.add('Размер цели', r.sm);
         if (r.post) Basket.add('Цель ' + r.post[0], r.post[1]);
       } else Basket.add(TS.sc.relSM ? 'Разница размеров' : 'Размер цели', r.smM);
-      return toast('Поправки по цели в корзине: следующий бросок их заберет');
+      return toast('Модификаторы по цели добавлены к следующему броску');
     }
     if (b.dataset.tatk !== undefined && TS.sel) return attack(TS.sel, Number(b.dataset.tatk));
     if (b.dataset.tundo) return undoAttack(b.dataset.tundo);
@@ -362,7 +362,8 @@ function makeEvents(T) {
         // статист в бою GURPS: базовая скорость — из поля «поправка» (пусто — 5)
         const bsv = Number(r.mod) || 5;
         r.init = Math.round((bsv * 100 + 0.1 + Math.random() / 1000) * 1000) / 1000;
-        if (!quiet) toast(`${t.name}: ход по базовой скорости ${bsv}${r.mod ? '' : ' (свою скорость статиста впиши в поле «поправка»)'}`);
+        if (!quiet)
+          toast(`${t.name}: ход по базовой скорости ${bsv}${r.mod ? '' : ' (впиши базовую скорость статиста в поле «±» рядом с ним)'}`);
       } else {
         let base = 0,
           what = '';

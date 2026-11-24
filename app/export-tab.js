@@ -119,7 +119,7 @@ function exportTab(root, c, S, E, save) {
     </div>
     \
     <h3>Свои цвета</h3>\
-    <p class="muted">Меняют цвета поверх выбранной темы только у этого персонажа. Пустое — как в теме.</p>
+    <p class="muted">Эти цвета меняются только у этого персонажа, поверх темы. Пустое поле — цвет из темы.</p>
     <div class="colgrid">${SH_KEYS.map(([k, n]) => {
       const v = (c.colors || {})[k];
       return HTM`<label class="colf${v ? ' set' : ''}"><input type="color" data-col="${k}" value="${v || shVars(c.theme, c.colors)[k] || '#000000'}">\
@@ -131,7 +131,7 @@ function exportTab(root, c, S, E, save) {
     <button type="button" class="btn ghost sm" data-colreset="1">Сбросить свои цвета</button><button type="button" class="btn ghost sm" data-colsave="1">Сохранить \
     как новую тему</button>\
     </div>
-    <h3>Шрифты и кегли</h3><p class="muted">Только для этого персонажа: на экране, в PDF и печати. «Как в приложении» — шрифт из настроек (по умолчанию Roboto). Шрифт отдельного блока задается в редакторе шаблона.</p>
+    <h3>Шрифты и кегли</h3><p class="muted">Шрифт только для этого персонажа: на экране, в PDF и при печати. «Как в приложении» — шрифт из настроек (обычно Roboto). Шрифт отдельного блока меняется в редакторе шаблона.</p>
     <div class="fontgrid">${[
       ['head', 'Заголовки'],
       ['body', 'Текст и описания'],

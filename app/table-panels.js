@@ -206,7 +206,7 @@ function makePanels(T) {
         <button type="button" class="btn danger sm" data-tddel="1">${icon('delete')}Убрать</button></div>`;
     }
     if (!TS.sel)
-      return `<p class="muted">Выбери токен на карте. Колесо — масштаб, перетаскивание пустого места или правая кнопка — сдвиг.</p>`;
+      return `<p class="muted">Выбери токен на карте. Колесо мыши — приблизить или отдалить. Чтобы подвинуть карту, тяни за пустое место или правой кнопкой.</p>`;
     const t = TS.sel,
       ch = t.charId && chars[t.charId],
       V = tokVision(t),
@@ -353,10 +353,10 @@ function makePanels(T) {
                 .map(s => `<option${(r.skill || 'Внимательность') === s.name ? ' selected' : ''}>${esc(s.name)}</option>`)
                 .join('')}\
               </select>`
-            : HTM`<input type="number" class="tb-mod" data-tcmod="${r.tid}" value="${r.mod ?? ''}" placeholder="попр." title="${
+            : HTM`<input type="number" class="tb-mod" data-tcmod="${r.tid}" value="${r.mod ?? ''}" placeholder="±" title="${
                 r.t.charId
-                  ? 'Поправка к броску инициативы (сверх числа с листа)'
-                  : 'Поправка к броску инициативы; у статиста GURPS — его базовая скорость'
+                  ? 'Модификатор к броску инициативы (сверх числа с листа)'
+                  : 'Модификатор к броску инициативы; у статиста GURPS — его базовая скорость'
               }">`
         }\
               <button \

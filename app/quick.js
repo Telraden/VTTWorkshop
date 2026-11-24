@@ -270,6 +270,14 @@ const Quick = (() => {
       toggle();
     }
   });
+  // Esc закрывает быстрый лист, если поверх нет окна (проверка до того, как окно закроется своим обработчиком)
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (e.key === 'Escape' && el && !document.querySelector('#mdl, .modal')) toggle(false);
+    },
+    true
+  );
   // при открытии листа быстрый лист переключается на этого персонажа
   function follow(ch) {
     remember(ch.id);

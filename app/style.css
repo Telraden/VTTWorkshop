@@ -1114,7 +1114,7 @@ body.exported.has-bg .w { background: color-mix(in srgb, var(--sh-panel, #0e1a26
 .help-l { margin: .2rem 0 .8rem; padding-left: 1.2rem; display: grid; gap: .3rem; } #helpBtn { font-weight: 700; }
 /* корзина модификаторов: крупная кнопка на левом краю окна, ее панель открывается рядом */
 #bskBtn { position: fixed; left: 0; top: calc(50% - 32px); z-index: 45; width: 58px; height: 64px; min-width: 0; padding: 0; display: grid; place-items: center; font: 700 1.15rem/1 var(--font-ui, Roboto, sans-serif); border-radius: 0 14px 14px 0; border: 1px solid var(--c-line-strong); border-left: 0; background: var(--c-panel-2); color: var(--c-text); box-shadow: 4px 6px 18px rgba(0, 0, 0, .4); }
-#bskBtn::after { content: 'поправки'; position: absolute; bottom: 6px; left: 0; right: 0; font: 500 .8rem/1 var(--font-ui, Roboto, sans-serif);  color: var(--c-text-2); text-align: center; }
+#bskBtn::after { content: 'к броску'; position: absolute; bottom: 6px; left: 0; right: 0; white-space: nowrap; letter-spacing: -.01em; font: 500 .7rem/1 var(--font-ui, Roboto, sans-serif);  color: var(--c-text-2); text-align: center; }
 #bskBtn { padding-bottom: 12px; }
 #bskBtn:hover { border-color: var(--c-turquoise); color: var(--c-turquoise); }
 #bskBtn.on { background: color-mix(in srgb, var(--c-turquoise) 18%, var(--c-panel-2)); border-color: var(--c-turquoise); color: var(--c-turquoise); }
@@ -1282,3 +1282,26 @@ main:has(.home) { max-width: 1480px; }
 .mm-tpl { width: min(460px, 92vw); display: grid; gap: .6rem; }
 .mm-tpl h3, .mm-tpl p { margin: 0; }
 .mm-spr.own { border-style: dashed; border-color: var(--c-sea, #5aa9d6); }
+/* проверка интерфейса 0.032c: короткие пояснения без растяжки по ширине, путь в шапке не обрезается до «Персон…» */
+p.muted, p.small, .muted p { text-align: left; }
+@media (max-width: 1600px) { body[data-view="char"] .crumbs { display: none; } }
+/* телефон: кнопки экрана — второй строкой шапки с прокруткой, а не высоким столбцом */
+@media (max-width: 760px) {
+  .top-act, #topAct { order: 9; flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .top-act::-webkit-scrollbar { display: none; }
+  .top-act > * { flex: none; }
+}
+/* телефон: шаги мастера — строкой с прокруткой, широкие таблицы прокручиваются внутри блока, а не всей страницей */
+@media (max-width: 760px) {
+  .wz-steps { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+  .wz-steps > li { flex: none; }
+  .wz-steps .wz-s { white-space: nowrap; }
+  .wz table, .sheet table, .tg table, .blk table { display: block; max-width: 100%; overflow-x: auto; }
+}
+/* стол на узком экране: карта во всю ширину, панель под ней (позднее правило ширины панели перебивало это) */
+@media (max-width: 1100px) { .tb.fv, .tb.fv.no-r { grid-template-columns: minmax(0, 1fr); height: auto; } .tb.fv .tb-c { height: 72vh; } }
+.tx-head .tx-title { flex: 1; min-width: 0; } .tx-head .btn { flex: none; white-space: nowrap; }
+.g-buyrow > .btn { flex: none; white-space: nowrap; min-width: max-content; }
+.lr-intro { text-align: left; }
+/* окно модификаторов: поле «За что» не сжимается до пары букв */
+.bsk .row:has(#bskName) { flex-wrap: wrap; } .bsk #bskName { flex: 1 1 10rem; min-width: 10rem; } .bsk #bskVal { flex: none; }

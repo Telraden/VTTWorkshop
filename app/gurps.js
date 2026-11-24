@@ -505,7 +505,7 @@ const Gurps = (() => {
       </ul>
         \
       <div class="row gap">\
-      <button type="button" class="btn ghost sm" data-gall="1">Отметить все</button><button type="button" class="btn ghost sm" data-gnone="1">Снять</button>\
+      <button type="button" class="btn ghost sm" data-gall="1">Отметить все</button><button type="button" class="btn ghost sm" data-gnone="1">Снять все</button>\
       </div></aside>
       <section class="gu-c blk">${editor(it)}</section>
       <aside class="gu-r blk"><h3>Выгрузка</h3>\

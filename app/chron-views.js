@@ -105,7 +105,7 @@ function makeViews(X) {
                 ', '
               )} \
               — сессия появится в их таймлайне.</p>`
-            : '<p class="muted small">Имена персонажей и НИП в тексте итогов сами связывают сессию с их таймлайном.</p>'
+            : '<p class="muted small">Упомяни в итогах персонажа или НИП по имени — сессия сама попадет на его таймлайн.</p>'
         }\
         
         \
@@ -395,7 +395,7 @@ function makeViews(X) {
                 )
                 .join('') || '<p class="muted">Связей нет.</p>'
             }`
-          : HTM`<div class="ch-g"><canvas></canvas></div><div class="row gap"><span class="muted small">Тяни карточки мышью. Клик — открыть. Колесо — масштаб.</span>\
+          : HTM`<div class="ch-g"><canvas></canvas></div><div class="row gap"><span class="muted small">Карточки можно таскать мышью. Щелчок открывает карточку, колесо мыши приближает и отдаляет.</span>\
             <span class="sp"></span><button type="button" class="btn ghost sm" data-rlay="1">Разложить заново</button><button type="button" class="btn ghost sm" \
             data-rpng="1">${icon('export')}PNG</button>\
             </div><div class="ch-leg">${Object.entries(X.RT)

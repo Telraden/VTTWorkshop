@@ -200,7 +200,7 @@ const Campaign = (() => {
               .join('')}\
             </select>\
             </label></div>
-        <p class="muted small">День недели можно поправить, если по сюжету он другой: дальше дни пойдут от него.</p>
+        <p class="muted small">Если по сюжету сегодня другой день недели, поменяй его — дальше дни пойдут от него.</p>
         ${
           C.campaign
             ? HTM`<label class="chk"><input type="checkbox" data-calshare="1"${C.calShared ? ' checked' : ''}><span>Общий календарь кампании «${esc(C.campaign)}»: время \
@@ -265,7 +265,7 @@ const Campaign = (() => {
                     <button type="button" class="x" data-calmdel="${i}" title="Убрать">×</button></div>`
               )
               .join('') ||
-            '<p class="muted small">Лун нет. Задай название и длину цикла в днях; сдвигом подгони фазу под сегодняшний день.</p>'
+            '<p class="muted small">Лун пока нет. Добавь луну: название и сколько дней длится ее цикл. «Сдвиг» подгоняет фазу под сегодняшний день.</p>'
           }\
           
           \
@@ -278,7 +278,7 @@ const Campaign = (() => {
                     <button type="button" class="x" data-calsdel="${i}" title="Убрать">×</button></div>`
               )
               .join('') ||
-            '<p class="muted small">Времен года нет. Задай название, с какого месяца оно начинается, час восхода и заката — календарь покажет, день сейчас или ночь.</p>'
+            '<p class="muted small">Времен года пока нет. Добавь: название, месяц начала, час восхода и заката — тогда календарь покажет, день сейчас или ночь.</p>'
           }\
           
           \
@@ -297,7 +297,7 @@ const Campaign = (() => {
       
       \
       <details class="pickbox">\
-      <summary>Свой пропуск</summary>
+      <summary>Пропустить другое время</summary>
         <div class="row gap"><input type="number" id="calN" value="3" min="1" style="width:5rem">\
       <select id="calU"><option value="1">часов</option><option value="24" selected>дней</option><option value="168">недель</option>\
       </select><input id="calWhy" placeholder="Что происходило (необязательно)"><button type="button" class="btn ghost sm" data-cal="custom">Пропустить</button>\
@@ -363,7 +363,7 @@ const Campaign = (() => {
       <div class="jspread per${per}">${
         shown.map(entry).join('') ||
         HTM`<div class="jpage empty"><p class="muted">${
-          q ? 'Ничего не нашлось.' : 'Чистые страницы. Нажми «Новая запись» — дата кампании подставится сама.'
+          q ? 'Ничего не нашлось.' : 'Записей пока нет. Нажми «Новая запись» — дата из календаря кампании подставится сама.'
         }\
           </p>\
           </div>`

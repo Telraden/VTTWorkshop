@@ -141,7 +141,12 @@ function crumbs(items) {
   $('#crumbs').innerHTML = items.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>');
 }
 function topAct(html) {
-  $('#topAct').innerHTML = html;
+  const t = $('#topAct');
+  t.innerHTML = html;
+  // на узком экране у кнопок остается только значок: подпись уходит в подсказку
+  if (innerWidth <= 1000)
+    for (const b of t.querySelectorAll('button'))
+      if (!b.title && b.querySelector('svg') && b.textContent.trim()) b.title = b.textContent.trim();
 }
 
 // История переходов, как в браузере: назад, вперед, вверх (к разделу выше), обновить.
@@ -748,7 +753,7 @@ async function charView(v) {
             )
             .join(
               ''
-            )}</div><p class="muted small">Схему можно сменить позже и настроить цвета по отдельности во вкладке «Экспорт».</p></section>`
+            )}</div><p class="muted small">Схему можно поменять потом, а цвета настроить по одному во вкладке «Экспорт».</p></section>`
         )
       );
   }
@@ -912,7 +917,7 @@ function sheetPdf(c, S, paper = false, land = false) {
 document.addEventListener('keydown', e => {
   if (e.key === 'F1') {
     e.preventDefault();
-    Rules.modal(`<h2>Подсказки</h2>${helpHTML()}`, 'wide');
+    Rules.modal(`<h2>Справка</h2>${helpHTML()}`, 'wide');
   }
 });
 async function systems(v) {
@@ -958,7 +963,7 @@ async function systems(v) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.id === 'helpBtn') return void Rules.modal(`<h2>Подсказки</h2>${helpHTML()}`, 'wide');
+  if (b.id === 'helpBtn') return void Rules.modal(`<h2>Справка</h2>${helpHTML()}`, 'wide');
   if (b.id === 'navBack') return navStep(-1);
   if (b.id === 'navFwd') return navStep(1);
   if (b.id === 'navUp') {

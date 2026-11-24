@@ -300,7 +300,7 @@ function makeAttack(T) {
                   ${r.post ? ` · цель ${r.post[0]} <b>${sign(r.post[1])}</b> (дальний бой)` : ''}</p>
         \
                   <div class="row gap">\
-                  <button type="button" class="btn ghost sm" data-ttb="r" title="Дальность, размер и поза цели">В корзину: дальний бой ${sign(r.range + r.sm + (r.post ? r.post[1] : 0))}\
+                  <button type="button" class="btn ghost sm" data-ttb="r" title="Дальность, размер и поза цели — к следующему броску">Дальний бой ${sign(r.range + r.sm + (r.post ? r.post[1] : 0))}\
                   </button>${
                     r.smM
                       ? HTM`<button type="button" class="btn ghost sm" data-ttb="m" title="Размер цели${TS.sc.relSM ? ' минус размер атакующего' : ''}">Ближний бой ${sign(r.smM)}\
@@ -496,7 +496,7 @@ function makeAttack(T) {
             }\
             </div>${G ? '</details>' : ''}${ammoLines(t, ch)}
         \
-            <p class="small muted">Атака по цели: бросок попадания, защита, урон, броня — и урон сразу снимается с цели. Корзина учитывается.${
+            <p class="small muted">Атака по цели: бросок попадания, защита, урон, броня — и урон сразу снимается с цели. Модификаторы к броску тоже учитываются.${
               G ? ' Для дальнего боя дальность, размер и поза считаются сами.' : ''
             }\
             </p>
@@ -555,7 +555,7 @@ function makeAttack(T) {
       kbFall = false,
       exBasic = 0;
     let dmg = 0,
-      note = bk.length || fxA.list.length ? ` (корзина и эффекты ${sign(bs)})` : '';
+      note = bk.length || fxA.list.length ? ` (модификаторы и эффекты ${sign(bs)})` : '';
     // боезапас (все системы): оружие с магазином тратит выстрелы; пусто — атаки нет
     // оглушенный может только «Ничего не делать» (Basic Set, с. 420)
     const manWarn =

@@ -45,7 +45,7 @@ const Texts = (() => {
                   <button type="button" data-fins="${f.id}">Вставить</button><button type="button" data-fdel="${f.id}" title="Удалить">×</button>\
                   </span></li>`
             )
-            .join('') || '<li class="muted">Выдели текст и нажми «Во фрагменты».</li>'
+            .join('') || '<li class="muted">Выдели текст и нажми «Сохранить фрагмент» — его можно будет вставлять в другие тексты.</li>'
         }\
       </ul>\
       </aside>
@@ -63,7 +63,7 @@ const Texts = (() => {
           .map(([k, l]) => `<button type="button" data-cmd="${k}">${l}</button>`)
           .join('')}<span class="sp">\
       </span><button type="button" data-act="hist">История${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
-      <button type="button" data-act="tofrag">Во фрагменты</button><button type="button" class="btn" data-act="check">Проверить</button>\
+      <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check">Проверить</button>\
       </div>
         <div class="tx-ed" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
         <div class="tx-stat muted">\
@@ -178,7 +178,7 @@ const Texts = (() => {
                     </li>`
               ).join('')}\
               </ul>`
-            : '<p class="muted">Пока пусто. Снимок прошлой версии сохраняется, когда ты правишь текст, не чаще раза в 2 минуты.</p>');
+            : '<p class="muted">Пока пусто. Когда ты правишь текст, прошлая версия сохраняется сюда — не чаще раза в 2 минуты.</p>');
         return;
       }
       if (b.dataset.hrest) {

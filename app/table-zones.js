@@ -182,10 +182,10 @@ function makeZones(T) {
       HTM`<h2>Групповой бросок</h2><div class="row gap"><label class="f">Проверка<select data-gr="name">${names.map(n => `<option>${esc(n)}</option>`).join('')}\
         </select>\
         </label><label class="f">КС или сложность<input type="number" data-gr="dc" placeholder="нет" style="width:6rem">\
-        </label><label class="f">Поправка всем<input type="number" data-gr="mod" value="0" style="width:6rem"></label>\
+        </label><label class="f">Модификатор всем<input type="number" data-gr="mod" value="0" style="width:6rem"></label>\
         <button type="button" class="btn" data-grgo="1">${icon('dice')}Бросить</button></div><div class="gr-out"></div>\
         <p class="small muted">Fate: 4dF + навык против сложности. d20: бросок + модификатор против КС (в PF2e — со степенями успеха). GURPS: 3d6 под значение, \
-        поправка меняет цель.</p>`
+        модификатор меняет цель.</p>`
     );
     box.addEventListener('click', e => {
       if (!e.target.closest('[data-grgo]')) return;

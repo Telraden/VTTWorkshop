@@ -199,6 +199,14 @@ document.addEventListener('click', e => {
   }
   showRoll();
 });
+document.addEventListener(
+  'keydown',
+  e => {
+    // окно модификаторов закрывается по Esc, если поверх нет другого окна
+    if (e.key === 'Escape' && $('#bsk') && !document.querySelector('#mdl, .modal')) $('#bsk').remove();
+  },
+  true
+);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     $('#dice').hidden = true;
@@ -345,17 +353,17 @@ const Basket = {
       const n = this.sum();
       b.textContent = (this.items.length ? sign(n) : '±0') + (this.effects.length ? ' ●' : '');
       b.title = this.effects.length
-        ? 'Корзина модификаторов. Действуют постоянные эффекты: ' + this.effects.length
-        : 'Корзина модификаторов';
+        ? 'Модификаторы к броску. Постоянных эффектов: ' + this.effects.length
+        : 'Модификаторы к следующему броску';
       b.classList.toggle('on', !!this.items.length);
     }
     const p = $('#bsk');
     if (p) p.innerHTML = this.html();
   },
   html() {
-    return HTM`<div class="bsk-h"><b>Корзина модификаторов</b><button type="button" class="x" data-bsk="close" title="Закрыть">×</button>\
+    return HTM`<div class="bsk-h"><b>Модификаторы к броску</b><button type="button" class="x" data-bsk="close" title="Закрыть">×</button>\
       </div>
-    <p class="small muted">Следующий бросок проверки заберет все поправки. На урон не действует.</p>
+    <p class="small muted">Все модификаторы ниже прибавятся к следующему броску проверки и потом уберутся. На урон не влияют.</p>
     ${
       this.items.length
         ? HTM`<ul class="bsk-l">${this.items
@@ -368,7 +376,7 @@ const Basket = {
           </ul>\
           <div class="row gap"><b>Итого ${sign(this.sum())}</b><button type="button" class="btn ghost sm" data-bsk="clear">Очистить</button>\
           </div>`
-        : '<p class="muted">Пусто.</p>'
+        : '<p class="muted">Пока ничего нет.</p>'
     }\
       
     \
@@ -378,11 +386,10 @@ const Basket = {
       </div>
     \
       <div class="row gap">\
-      <input id="bskName" placeholder="Название (укрытие, спешка…)" maxlength="60"><input id="bskVal" type="number" step="1" value="-2" style="width:5em">\
-      <button type="button" class="btn sm" data-bsk="add">В корзину</button><button type="button" class="btn ghost sm" data-bsk="save" title="Запомнить как \
-      свою поправку">Запомнить</button>\
+      <input id="bskName" placeholder="За что (укрытие, спешка…)" maxlength="60"><input id="bskVal" type="number" step="1" value="-2" style="width:5em">\
+      <button type="button" class="btn sm" data-bsk="add">Добавить</button><button type="button" class="btn ghost sm" data-bsk="save" title="Сохранить в список ниже, чтобы потом добавлять одним щелчком">Сохранить</button>\
       </div>
-    <div class="bsk-o"><small class="muted">Постоянные эффекты: действуют на каждый подходящий бросок, пока не уберешь</small>${
+    <div class="bsk-o"><small class="muted">Постоянные эффекты: действуют на каждый подходящий бросок, пока их не уберешь</small>${
       this.effects
         .map(
           (x, i) =>
@@ -395,15 +402,15 @@ const Basket = {
     }\
       <div \
       class="row gap"><select id="bskTag">${ROLL_TAGS.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('')}</select>\
-      <button type="button" class="btn ghost sm" data-bsk="fadd" title="Название и число берутся из полей выше">Сделать эффектом</button>\
+      <button type="button" class="btn ghost sm" data-bsk="fadd" title="Название и число берутся из полей выше">Сделать постоянным</button>\
       </div></div>
     ${
       this.own.length
-        ? HTM`<div class="bsk-o"><small class="muted">Свои поправки</small>${this.own
+        ? HTM`<div class="bsk-o"><small class="muted">Сохраненные</small>${this.own
             .map(
               (x, i) =>
                 HTM`<span class="bsk-c"><button type="button" class="btn ghost sm" data-bsk="own" data-i="${i}">${esc(x.name)} ${sign(x.v)}</button>\
-                  <button type="button" class="x" data-bsk="odel" data-i="${i}" title="Забыть">×</button></span>`
+                  <button type="button" class="x" data-bsk="odel" data-i="${i}" title="Убрать из сохраненных">×</button></span>`
             )
             .join('')}\
           </div>`
@@ -430,7 +437,7 @@ document.addEventListener('click', e => {
   if (q) {
     const [n, v] = q.dataset.bskadd.split('|');
     Basket.add(n, v);
-    return toast(`В корзину: ${n} ${sign(Number(v))}`);
+    return toast(`К следующему броску: ${n} ${sign(Number(v))}`);
   }
   if (e.target.closest('#bskBtn')) return Basket.toggle();
   const b = e.target.closest('[data-bsk]');
@@ -445,7 +452,7 @@ document.addEventListener('click', e => {
   if (a === 'num') Basket.add(sign(Number(b.dataset.v)), b.dataset.v);
   if (a === 'add') Basket.add(nm() || sign(vl()), vl());
   if (a === 'save' && vl()) {
-    Basket.own.push({ name: nm() || 'Поправка', v: vl() });
+    Basket.own.push({ name: nm() || 'Модификатор', v: vl() });
     api.kvSet('basket', Basket.own);
   }
   if (a === 'fadd' && vl()) {
@@ -541,7 +548,7 @@ function rollConfirm(sp) {
     HTM`<h2>${esc(sp.title || 'Бросок')}</h2><p>${
       k === 'gurps' ? `Цель <b>${base}</b>` : k === 'expr' ? `Бросок <b>${esc(sp.expr || '')}</b>` : `Модификатор <b>${sign(base)}</b>`
     }\
-      ${Basket.items.length && k !== 'expr' ? ` · корзина ${sign(bs)} (${Basket.items.map(x => esc(x.name)).join(', ')})` : ''}${
+      ${Basket.items.length && k !== 'expr' ? ` · модификаторы ${sign(bs)} (${Basket.items.map(x => esc(x.name)).join(', ')})` : ''}${
         sp.detail ? ` · <span class="muted">${esc(sp.detail)}</span>` : ''
       }\
       </p>
@@ -549,13 +556,13 @@ function rollConfirm(sp) {
       ${
         k === 'expr'
           ? ''
-          : HTM`<label class="f">Еще поправка<input type="number" id="rcMod" value="0" style="width:6rem"></label><p>Итог: <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}\
+          : HTM`<label class="f">Еще модификатор<input type="number" id="rcMod" value="0" style="width:6rem"></label><p>Итог: <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}\
             </b>\
             </p>`
       }\
       <div \
       class="row gap">\
-      <button type="button" class="btn" id="rcGo">Бросить</button><span class="muted small">Enter — бросить, Shift+клик по кнопке листа — без этого окна.</span>\
+      <button type="button" class="btn" id="rcGo">Бросить</button><span class="muted small">Enter — бросить. Чтобы бросать без этого окна, жми на кнопку листа с Shift.</span>\
       </div>`
   );
   const m = $('#rcMod', box),

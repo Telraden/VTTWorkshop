@@ -68,7 +68,7 @@ function makeEditor(X) {
             <button type="button" class="btn ghost sm" data-moveto="1">Перенести</button></div>`
           : '';
       if (multi.size > 1)
-        return HTM`<h3>Выбрано блоков: ${multi.size}</h3><p class="muted">Shift или Ctrl + клик добавляет и убирает блок. Перетаскивай любой из выбранных — сдвинутся все.</p>
+        return HTM`<h3>Выбрано блоков: ${multi.size}</h3><p class="muted">Shift+щелчок или Ctrl+щелчок добавляет блок к выбранным или убирает его. Если потянуть любой из них, сдвинутся все.</p>
         \
           ${
             t.mode === 'canvas'

@@ -503,19 +503,19 @@ const Maps = (() => {
     note: { name: 'Подпись на плане', size: 16, color: '#16222a', weight: 600, light: true },
   };
   const TOOLS = [
-    ['select', 'Выбор и перенос', 'u-select', 'V'],
+    ['select', 'Выбрать и передвинуть', 'u-select', 'V'],
     ['pan', 'Сдвиг карты', 'u-pan', 'H'],
     ['area', 'Область: суша, вода, лес, фигуры', 'u-builder-map', 'A'],
     ['line', 'Линия: река, дорога, граница, стена', 'quill', 'L'],
-    ['floor', 'Пол и материалы: красить участки карты (Alt — стереть)', 'u-builder-scene', 'F'],
-    ['height', 'Высота: возвышения и плато уровнями 1–5 (Alt — стереть)', 'levelup', 'G'],
-    ['room', 'Комната: прямоугольник по сетке (Alt — стереть)', 'template', 'R'],
-    ['brush', 'Кисть подземелья: коридоры и пещеры (Alt — стереть)', 'texts', 'B'],
+    ['floor', 'Пол: раскрасить участки карты камнем, травой, водой… (с Alt — стереть)', 'u-builder-scene', 'F'],
+    ['height', 'Высота: холмы и обрывы, уровни от 1 до 5 (с Alt — стереть)', 'levelup', 'G'],
+    ['room', 'Комната: прямоугольная или круглая, по сетке (с Alt — стереть)', 'template', 'R'],
+    ['brush', 'Кисть подземелья: коридоры и пещеры (с Alt — стереть)', 'texts', 'B'],
     ['door', 'Дверь на стене комнаты', 'shield', 'D'],
-    ['sprite', 'Значок: щелчок — один, ведение — россыпью', 'u-loot', 'S'],
+    ['sprite', 'Значок: щелчок ставит один, если тянуть — рассыпает несколько', 'u-loot', 'S'],
     ['text', 'Подпись', 'journal', 'T'],
-    ['grab', 'Шаблон: обвести рамкой нарисованное и сохранить своим значком или узором', 'copy', 'K'],
-    ['erase', 'Убрать предмет', 'delete', 'E'],
+    ['grab', 'Свой значок или узор: обвести нарисованное рамкой и сохранить', 'copy', 'K'],
+    ['erase', 'Ластик: убрать предмет', 'delete', 'E'],
   ];
 
   // ---------- состояние ----------
@@ -1215,7 +1215,7 @@ const Maps = (() => {
   function list() {
     const L = [...store.maps].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Карты <span class="badge">${L.length}</span></h2></div>
-      <p class="muted">Векторные карты: мир и регионы, боевые карты, подземелья. Слои, области, реки и дороги, комнаты по сетке, значки и подписи. Готовую карту можно выгрузить в SVG (слои открываются в Inkscape), PNG или сразу на стол.</p>
+      <p class="muted">Карты мира и регионов, боевые карты и подземелья. Рисуешь сушу, реки, дороги, комнаты, ставишь значки и подписи. Готовую карту можно сохранить картинкой (SVG или PNG) или сразу перенести на стол.</p>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
         .map(
           ([k, K]) =>
@@ -1395,7 +1395,7 @@ const Maps = (() => {
       key = colKey(),
       reset =
         key && opt.col[key]
-          ? '<button type="button" class="btn ghost sm" data-mmcreset="1" title="Вернуть цвета этого вида">Цвет вида</button>'
+          ? '<button type="button" class="btn ghost sm" data-mmcreset="1" title="Вернуть цвета этого вида">Цвета по умолчанию</button>'
           : '';
     const T = TOOLS.find(t => t[0] === tool);
     let h = `<b>${esc(T[1].split(':')[0])}</b>`,
@@ -1409,41 +1409,39 @@ const Maps = (() => {
     };
     const shapeHint = () =>
       opt.shape === 'pts'
-        ? 'Щелчки — точки, двойной щелчок или Enter — закончить; ведение с зажатой кнопкой — от руки'
+        ? 'Щелкай, чтобы ставить точки; двойной щелчок или Enter — готово. Можно рисовать от руки, не отпуская кнопку'
         : opt.shape === 'rect' || opt.shape === 'ellipse'
-          ? 'Ведите от угла до угла; Shift — квадрат или круг'
-          : 'Ведите от центра наружу: расстояние — размер, направление — поворот';
+          ? 'Тяни от одного угла к другому. С Shift получится квадрат или круг'
+          : 'Тяни от центра наружу: чем дальше, тем больше; куда тянешь — туда и повернется';
     if (tool === 'area')
       h += `${sel2('area', AREAS, opt.area)}${shapeOpts()}<label class="f inl">Узор${patSelect('data-mmo="apat"', opt.apat || '')}</label>${colIn(key, 'Заливка', 'fill')}${colIn(key, 'Обводка', 'stroke')}${swatches()}${reset}${hint(shapeHint())}`;
     if (tool === 'line')
       h += `${sel2('line', LINES, opt.line)}${shapeOpts()}${colIn(key, 'Цвет', 'color')}<label class="f inl">Ширина<input type="number" min="0" max="80" step="0.5" data-mmc="w" value="${(opt.col[key] || {}).w || ''}" placeholder="авто"></label>${swatches()}${reset}${hint(
-        opt.line === 'river' && opt.shape === 'pts' ? 'Река рисуется от истока к устью: к устью шире' : shapeHint()
+        opt.line === 'river' && opt.shape === 'pts' ? 'Рисуй реку от истока к устью — к устью она станет шире' : shapeHint()
       )}`;
     const pm = `<select data-mmo="pmode"><option value="rect"${opt.pmode === 'rect' ? ' selected' : ''}>Прямоугольником</option><option value="ellipse"${opt.pmode === 'ellipse' ? ' selected' : ''}>Овалом</option><option value="brush"${opt.pmode === 'brush' ? ' selected' : ''}>Кистью</option></select>`;
     const br = (max = 10) =>
       `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="${max}" step="0.5" data-mmo="brush" value="${opt.brush}"></label><select data-mmo="bshape"><option value="round"${opt.bshape === 'round' ? ' selected' : ''}>Круглая</option><option value="square"${opt.bshape === 'square' ? ' selected' : ''}>Квадратная</option></select>`;
     if (tool === 'floor')
-      h += `${matSelect()}${pm}${opt.pmode === 'brush' ? br() : ''}${colIn(key, 'Оттенок', 'fill')}${swatches()}${reset}${hint('Alt — стереть')}`;
+      h += `${matSelect()}${pm}${opt.pmode === 'brush' ? br() : ''}${colIn(key, 'Оттенок', 'fill')}${swatches()}${reset}${hint('С Alt — стирать')}`;
     if (tool === 'height')
       h += `<select data-mmo="elev">${ELEV.map(v => `<option value="${v}"${opt.elev === v ? ' selected' : ''}>Уровень +${v}</option>`).join('')}</select>${pm}${
         opt.pmode === 'brush' ? br() : ''
-      }${hint('Уровни ложатся друг на друга: тень и обрыв растут с высотой. Alt — стереть')}`;
+      }${hint('Каждый следующий уровень выше предыдущего, тень и обрыв растут. С Alt — стирать')}`;
     if (tool === 'room')
-      h += `<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${dstyle()}${hint('Комнаты сливаются, стены — по контуру. Alt — стереть')}`;
-    if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('Alt — стереть')}`;
-    if (tool === 'door') h += hint('Щелчок у стены комнаты ставит дверь, повторный — убирает. На столе дверь открывается.');
+      h += `<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${dstyle()}${hint('Соседние комнаты сливаются в одну, стены идут по краю. С Alt — стирать')}`;
+    if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('С Alt — стирать')}`;
+    if (tool === 'door') h += hint('Щелкни у стены комнаты — появится дверь, щелкни еще раз — уберется. На столе ее можно будет открыть.');
     if (tool === 'sprite')
-      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint('Значок выбирается справа')}`;
+      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint('Значок выбери справа')}`;
     if (tool === 'text') h += `${sel2('label', LABELS, opt.label)}${colIn(key, 'Цвет', 'color')}${swatches()}${reset}`;
     if (tool === 'select')
       h += `${sel && findItem(sel) ? swatches() : ''}${hint(
-        'Тяните предмет — перенос. У линий и областей: тяните точку; «+» между точками — новая точка; Alt+щелчок по точке — убрать ее. Ctrl+C, Ctrl+V, Ctrl+D, Delete'
+        'Тяни предмет, чтобы переместить. У линии или области можно тянуть точки, «+» добавляет точку, Alt+щелчок убирает. Ctrl+C и Ctrl+V — копировать и вставить, Ctrl+D — копия, Delete — удалить'
       )}`;
-    if (tool === 'grab')
-      h += hint(
-        'Обведите рамкой нарисованное (области, линии, значки, подписи) — оно станет своим значком или узором в выбранной категории'
-      );
-    if (tool === 'pan') h += hint('Колесо — масштаб, правая или средняя кнопка — сдвиг в любом инструменте');
+    if (tool === 'grab') h += hint('Обведи рамкой то, что нарисовал, — сохранится как твой значок или узор');
+    if (tool === 'pan')
+      h += hint('Колесо — приблизить или отдалить. Правой или средней кнопкой мыши карту можно двигать в любом инструменте');
     o.innerHTML = h;
     // подсказка — строкой внизу холста: панель над картой не меняет высоту, холст не прыгает
     const hb = $('.mm-hint', root);
@@ -1481,14 +1479,14 @@ const Maps = (() => {
         .map(
           L => `<li class="${L.id === M.active ? 'on' : ''}" data-mml="${L.id}"><button type="button" class="x" data-mmlvis="${L.id}" title="${L.visible === false ? 'Показать' : 'Скрыть'}">${icon(L.visible === false ? 'close' : 'vision')}</button>\
 <button type="button" class="mm-ln" data-mmlact="${L.id}" title="Сделать текущим; двойной щелчок — переименовать">${esc(L.name)}<small>${L.items.length + (L.cells || []).length + Object.keys(L.mat || {}).length + Object.keys(L.elev || {}).length ? ` · ${L.items.length}${(L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length ? ' + участки' : ''}` : ''}</small></button>\
-<button type="button" class="x" data-mmlup="${L.id}" title="Выше">▲</button><button type="button" class="x" data-mmldn="${L.id}" title="Ниже">▼</button><button type="button" class="x" data-mmllock="${L.id}" title="${L.locked ? 'Открыть для правки' : 'Закрыть от правки'}">${L.locked ? '🔒' : '·'}</button><button type="button" class="x" data-mmldel="${L.id}" title="Удалить слой">${icon('delete')}</button></li>`
+<button type="button" class="x" data-mmlup="${L.id}" title="Выше">▲</button><button type="button" class="x" data-mmldn="${L.id}" title="Ниже">▼</button><button type="button" class="x" data-mmllock="${L.id}" title="${L.locked ? 'Разблокировать' : 'Заблокировать'}">${L.locked ? '🔒' : '·'}</button><button type="button" class="x" data-mmldel="${L.id}" title="Удалить слой">${icon('delete')}</button></li>`
         )
         .join('')}</ul></div>
       ${
         it
           ? `<div class="mm-blk"><h4>Выбрано: ${esc(itemName(it))}</h4>${props(it)}<div class="row gap"><button type="button" class="btn ghost sm" data-mmdup="1">Копия</button><button type="button" class="btn ghost sm" data-mmup="1">Выше</button><button type="button" class="btn ghost sm" data-mmdn="1">Ниже</button><button type="button" class="btn danger sm" data-mmdelit="1">Убрать</button></div>${
               it.t !== 'door'
-                ? `<button type="button" class="btn ghost sm" data-mmtplit="1" title="Сделать из этого предмета свой значок или узор">Сохранить шаблоном</button>`
+                ? `<button type="button" class="btn ghost sm" data-mmtplit="1" title="Сделать из этого предмета свой значок или узор">Сохранить как значок или узор</button>`
                 : ''
             }</div>`
           : ''
@@ -1506,7 +1504,7 @@ const Maps = (() => {
         .join('')}</div>
       ${
         Object.keys(lib().pat).length
-          ? `<div class="mm-blk"><h4>Мои узоры</h4><p class="muted small">Щелчок — залить выбранную область или красить им пол; правый щелчок — удалить.</p>${Object.entries(
+          ? `<div class="mm-blk"><h4>Мои узоры</h4><p class="muted small">Щелкни, чтобы залить узором выбранную область или красить им пол. Правый щелчок — удалить узор.</p>${Object.entries(
               userPatGroups()
             )
               .map(
@@ -1551,7 +1549,7 @@ const Maps = (() => {
       chk = (k, l, on) => `<label class="chk"><input type="checkbox" data-mmp="${k}"${on ? ' checked' : ''}><span>${l}</span></label>`,
       opac = v => f('op', 'Прозрачность', v ?? 1, 'range', ' min="0.1" max="1" step="0.05"'),
       rough = () =>
-        `<label class="f">${it.t === 'line' ? 'Извилистость' : 'Изрезанность края'}<select data-mmp="rough">${[
+        `<label class="f">${it.t === 'line' ? 'Извилистость' : 'Неровный край'}<select data-mmp="rough">${[
           'нет',
           'слабая',
           'средняя',
@@ -1598,7 +1596,7 @@ const Maps = (() => {
     if (it.t === 'label') {
       const T = LABELS[it.kind] || LABELS.place;
       return `${f('text', 'Текст', it.text, 'text')}${kinds(LABELS, it.kind)}${grid2(
-        f('size', 'Кегль', it.size || T.size, 'number', ' min="6" max="300"'),
+        f('size', 'Размер шрифта', it.size || T.size, 'number', ' min="6" max="300"'),
         f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')
       )}${f('color', 'Цвет', it.color || T.color, 'color')}`;
     }
@@ -2263,9 +2261,9 @@ const Maps = (() => {
         `<select class="tpl-cat">${tplCats(kind)
           .map(c => `<option value="${esc(c)}">${esc(c)}</option>`)
           .join('')}<option value="__new">Новая категория…</option></select>`;
-      o.innerHTML = `<div class="mdl-b mm-tpl"><h3>Сохранить шаблоном</h3><p class="muted small">Предметов в рамке: ${n}. Шаблон общий для всех карт.</p>
+      o.innerHTML = `<div class="mdl-b mm-tpl"><h3>Сохранить как значок или узор</h3><p class="muted small">Предметов в рамке: ${n}. Шаблон общий для всех карт.</p>
         <label class="f">Название<input class="tpl-name" value="Мой шаблон"></label>
-        <div class="row gap"><label class="chk"><input type="radio" name="tplk" value="spr" checked><span>Значок</span></label><label class="chk"><input type="radio" name="tplk" value="pat"><span>Узор (заливка повтором)</span></label></div>
+        <div class="row gap"><label class="chk"><input type="radio" name="tplk" value="spr" checked><span>Значок</span></label><label class="chk"><input type="radio" name="tplk" value="pat"><span>Узор (повторяется по площади)</span></label></div>
         <label class="f">Категория<span class="tpl-cats">${catSel()}</span></label>
         <label class="f tpl-newl" hidden>Название новой категории<input class="tpl-new"></label>
         <div class="row gap"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm" data-ask="1">Сохранить</button></div></div>`;
@@ -2324,7 +2322,7 @@ const Maps = (() => {
         }
       }
     }
-    if (!list.length) return toast('В рамке нет предметов: нарисуй значок областями, линиями или значками и обведи его рамкой', 'bad');
+    if (!list.length) return toast('В рамку ничего не попало. Сначала нарисуй значок, потом обведи его рамкой', 'bad');
     const a = await askTpl(list.length);
     if (!a) return;
     const key = 'u_' + uid(),

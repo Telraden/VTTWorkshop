@@ -345,9 +345,12 @@ const Table = (() => {
           ],
           TS.wallMode,
           'Стены'
-        ) + tip('Отрезки: клик — точка, Ctrl — дверь, Shift — без привязки, Esc — закончить. Правый клик по стене — удалить.')
+        ) +
+        tip(
+          'Щелкай, чтобы ставить точки стены. С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее.'
+        )
       );
-    if (TS.tool === 'ping') return tip('Клик — метка для всех. Shift+клик — метка и экраны игроков переезжают к ней.');
+    if (TS.tool === 'ping') return tip('Щелчок ставит метку, ее видят все. Shift+щелчок еще и переводит к ней экраны игроков.');
     if (TS.tool === 'measure')
       return (
         sel(
@@ -376,7 +379,7 @@ const Table = (() => {
           [0, 'гаснет сразу'],
           [1500, 'держится 1,5 с'],
           [5000, 'держится 5 с'],
-          [-1, 'до следующего клика'],
+          [-1, 'до следующего щелчка'],
         ]
           .map(([v, n]) => `<option value="${v}"${(TS.ui.linger ?? 1500) === v ? ' selected' : ''}>${n}</option>`)
           .join('')}\
@@ -413,7 +416,9 @@ const Table = (() => {
           <span>Заливка</span></label><label class="chk small"><input type="checkbox" data-tst="blocks"${TS.style.blocks ? ' checked' : ''}>\
           <span>Перекрывает обзор</span></label><label class="chk small"><input type="checkbox" data-tst="gm"${TS.style.gm ? ' checked' : ''}>\
           <span>Только ведущему</span></label></div></details>` +
-        (TS.drawMode === 'poly' ? tip('Клик — точка, двойной клик или Enter — замкнуть, Esc — оставить открытым.') : '')
+        (TS.drawMode === 'poly'
+          ? tip('Щелкай, чтобы ставить точки. Двойной щелчок или Enter — замкнуть фигуру, Esc — оставить ее открытой.')
+          : '')
       );
     return '';
   }

@@ -204,7 +204,7 @@ const GSheet = (() => {
     dis: () => traitBlock('Недостатки и причуды', t => ['dis', 'quirk'].includes(G.kind(t))) + (blank ? '' : cmods()),
     cmods: () =>
       cmods() ||
-      '<section class="blk"><h3>Условные модификаторы</h3><p class="muted">У черт персонажа нет условных поправок.</p></section>',
+      '<section class="blk"><h3>Условные модификаторы</h3><p class="muted">У черт персонажа нет условных модификаторов.</p></section>',
     skills: () => {
       if (blank)
         return HTM`<section class="blk"><h3>Навыки</h3><table class="g-sk"><tr><th>Навык</th><th>Ур.</th><th>Отн.</th><th>Оч.</th>\
@@ -500,7 +500,7 @@ const GSheet = (() => {
     if (!L.length) return '';
     return HTM`<section class="blk"><h3>Условные модификаторы и реакции</h3><ul class="cmods">${L.map(
       x =>
-        HTM`<li><button type="button" class="btn ghost sm" data-bskadd="${esc(x.from)}|${x.n}" title="В корзину к следующему броску">${sign(x.n)}</button>\
+        HTM`<li><button type="button" class="btn ghost sm" data-bskadd="${esc(x.from)}|${x.n}" title="Добавить к следующему броску">${sign(x.n)}</button>\
           <span>${x.re ? '<small class="muted">реакция · </small>' : ''}${esc(x.text)} <small class="muted">(${esc(x.from)})</small>\
           </span></li>`
     ).join('')}\
