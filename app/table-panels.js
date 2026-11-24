@@ -586,10 +586,68 @@ function makePanels(T) {
     if (!ch) return toast(`У «${t.name || 'токена'}» не заданы хиты: задай их в панели токена`, 'bad');
     return toast('Лечение персонажа делается на листе', 'bad');
   }
-  // командная строка стола (по мотивам чат-команд): /r 2d6+3 — бросок, /hp −5 — хиты выбранного статиста или урон персонажу
+  // командная строка стола (по мотивам чат-команд GURPS Game Aid): /r 2d6+3 — бросок, /hp −5 — хиты выбранного
+  // статиста или урон персонажу, /fp −2 — ЕУ персонажа GURPS, /status Шок — поставить или снять состояние,
+  // /mook Орк 12 — новый статист с хитами
+  const HELP = 'Команды: /r 2d6+3, /hp -5, /fp -2, /status Шок, /mook Орк 12';
+  // состояния персонажа хранятся в его файле: дописать их туда, не трогая остальное
+  async function saveConds(ch) {
+    const f = await api.charLoad(ch.id);
+    if (!f) return;
+    f.data.conds = ch.data.conds;
+    await api.charSave(f);
+    chars[ch.id] = f;
+  }
   function command(txt) {
     const m = /^\/(\w+)\s*(.*)$/.exec(txt.trim());
-    if (!m) return toast('Команды: /r 2d6+3, /hp -5', 'bad');
+    if (!m) return toast(HELP, 'bad');
+    if (m[1] === 'help' || m[1] === '?') return toast(HELP);
+    if (m[1] === 'fp') {
+      const n = Number(m[2].replace('−', '-')),
+        ch = TS.sel && TS.sel.charId && chars[TS.sel.charId];
+      if (!ch || !n) return toast('Выбери токен персонажа GURPS и укажи число: /fp -2', 'bad');
+      if (Conds.eng(ch.system) !== 'gurps4') return toast('ЕУ есть только у персонажей GURPS', 'bad');
+      ch.data.fpLost = Math.max(0, (Number(ch.data.fpLost) || 0) - n);
+      api.charSave(ch);
+      panel();
+      draw();
+      return toast(`${ch.name}: ЕУ ${n > 0 ? '+' + n : n}`);
+    }
+    if (m[1] === 'status' || m[1] === 'st') {
+      if (!TS.sel) return toast('Сначала выбери токен', 'bad');
+      const ch = TS.sel.charId && chars[TS.sel.charId],
+        eng = Conds.eng(ch ? ch.system : TS.sc.csys),
+        h = ch ? ch.data : TS.sel,
+        [, q, lvl] = /^(.*?)\s*(\d+)?$/.exec(m[2].trim()),
+        L = Conds.list(eng),
+        s = q.toLowerCase();
+      if (!s) return toast('Состояния: ' + L.map(x => x.name).join(', '));
+      const d = L.find(x => x.name.toLowerCase() === s || x.id === s) || L.find(x => x.name.toLowerCase().startsWith(s));
+      if (!d) return toast(`Нет состояния «${q}». Список: /status без названия`, 'bad');
+      let msg;
+      if (lvl) {
+        const c = Conds.add(eng, h, d.id);
+        if (d.max) c.n = Math.max(1, Math.min(d.max, Number(lvl)));
+        msg = `${d.name}${d.max ? ' ' + c.n : ''}: поставлено`;
+      } else if (Conds.has(h, d.id)) {
+        Conds.remove(h, d.id);
+        msg = `${d.name}: снято`;
+      } else {
+        Conds.add(eng, h, d.id);
+        msg = `${d.name}: поставлено`;
+      }
+      if (ch) saveConds(ch);
+      save();
+      panel();
+      draw();
+      return toast(`${(ch && ch.name) || TS.sel.name || 'Токен'} — ${msg}`);
+    }
+    if (m[1] === 'mook') {
+      const [, name, hp] = /^(.*?)\s*(\d+)?$/.exec(m[2].trim()),
+        n = Number(hp) || 0;
+      addToken({ name: name || 'Статист', ...(n ? { hp: { v: n, max: n } } : {}) });
+      return toast(`Добавлен статист «${name || 'Статист'}»${n ? `, хиты ${n}` : ''}`);
+    }
     if (m[1] === 'r' || m[1] === 'roll') {
       try {
         const r = rollExpr(m[2]);
@@ -603,7 +661,7 @@ function makePanels(T) {
       if (!TS.sel || !n) return toast('Выбери токен и укажи число: /hp -5', 'bad');
       return hpTok(TS.sel, n);
     }
-    toast('Команды: /r 2d6+3, /hp -5', 'bad');
+    toast(HELP, 'bad');
   }
   function questsHTML() {
     const B = TS.store.camp && typeof G$.Lore !== 'undefined' && G$.Lore.book(TS.store.camp),
@@ -690,7 +748,7 @@ function makePanels(T) {
     if (r)
       r.innerHTML = HTM`<section class="tb-box">${tokenPanel()}</section><section class="tb-box">${combatPanel()}</section><section class="tb-box">${atkLogHTML()}</section>${questsHTML()}\
         <section \
-        class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5" title="Команда и Enter"></section>`;
+        class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5 · /help" title="Команда и Enter. /help — список команд"></section>`;
     floorBar();
     const l = $('.tb-l', TS.root);
     if (l) l.innerHTML = `<section class="tb-box">${sceneList()}${sceneProps()}</section><section class="tb-box">${addPanel()}</section>`;

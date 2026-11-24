@@ -172,6 +172,33 @@ const { chromium } = require('playwright');
     await p.keyboard.up('Control');
     await p.waitForTimeout(300);
     ok('с Ctrl ведущий двигает все равно', (await p.evaluate(() => VTT.Table._dbg().sc.tokens[0].x)) !== 140);
+    // командная строка: /mook, /status, /help
+    await p.evaluate(() => {
+      const sc = VTT.Table._dbg().sc;
+      sc.combat.on = false;
+      sc.moveRule = '';
+    });
+    const cmd = async v => {
+      await p.fill('[data-tcmd]', v);
+      await p.press('[data-tcmd]', 'Enter');
+      await p.waitForTimeout(250);
+      return p.textContent('#toast');
+    };
+    const n0 = await p.evaluate(() => VTT.Table._dbg().sc.tokens.length);
+    await cmd('/mook Орк 12');
+    const mk = await p.evaluate(() => {
+      const L = VTT.Table._dbg().sc.tokens;
+      return { n: L.length, t: L[L.length - 1] };
+    });
+    ok('/mook Орк 12 — новый статист с хитами', mk.n === n0 + 1 && mk.t.name === 'Орк' && mk.t.hp.max === 12, JSON.stringify(mk.t));
+    await cmd('/hp -5');
+    ok('/hp -5 у нового статиста', (await p.evaluate(() => VTT.Table._dbg().sc.tokens.at(-1).hp.v)) === 7);
+    await cmd('/status ранен');
+    const st1 = await p.evaluate(() => (VTT.Table._dbg().sc.tokens.at(-1).conds || []).map(c => c.id));
+    await cmd('/status ранен');
+    const st2 = await p.evaluate(() => (VTT.Table._dbg().sc.tokens.at(-1).conds || []).map(c => c.id));
+    ok('/status ставит и снимает состояние', st1.includes('wounded') && !st2.includes('wounded'), st1 + ' / ' + st2);
+    ok('/help показывает список команд', /\/mook/.test(await cmd('/help')));
   } catch (e) {
     ok('сценарий прошел без сбоя', false, e.message.split('\n')[0]);
     await p.screenshot({ path: 'tools/tests/hw1-fail.png' });
