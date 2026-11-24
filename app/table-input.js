@@ -463,7 +463,18 @@ function makeInput(T) {
     if (e.key === 'Alt' && !e.repeat && !TS.player) {
       e.preventDefault(); // иначе Electron уводит фокус в меню окна
       TS.altHi = true;
-      addEventListener('blur', () => ((TS.altHi = false), draw()), { once: true });
+      if (!TS.altBlur) {
+        TS.altBlur = true;
+        addEventListener(
+          'blur',
+          () => {
+            TS.altBlur = false;
+            TS.altHi = false;
+            draw();
+          },
+          { once: true }
+        );
+      }
       return draw();
     }
     if (e.code === 'Space') {

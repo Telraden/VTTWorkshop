@@ -274,7 +274,10 @@ const Quick = (() => {
   document.addEventListener(
     'keydown',
     e => {
-      if (e.key === 'Escape' && el && !document.querySelector('#mdl, .modal')) toggle(false);
+      if (e.key === 'Escape' && el && !document.querySelector('#mdl, .modal, #jump')) {
+        e.stopImmediatePropagation();
+        toggle(false);
+      }
     },
     true
   );

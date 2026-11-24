@@ -49,6 +49,7 @@ const { chromium } = require('playwright');
     await p.click('[data-lmlink="p1"]');
     await p.waitForTimeout(300);
     const h1 = await p.evaluate(b => VTT.Lore.book(b).pages[0].html, bid);
+    ok('лор: название внутри чужой ссылки не считается упоминанием', !(await p.$('[data-lmlink="p3"]')));
     ok('лор: «Сделать ссылкой» ставит [[ ]] и не трогает готовую ссылку', (h1.match(/\[\[Драконий Предел\]\]/g) || []).length === 2, h1);
 
     // ---------- Ctrl+K ----------

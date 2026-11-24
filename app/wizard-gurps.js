@@ -119,7 +119,6 @@ async function wizard(root, S, c, save, rerender) {
     // «только доступные» (как фильтр по предпосылкам в Demiplane): прячет записи с невыполненным требованием
     const l = list.filter(
       x =>
-        (!wst.ok || spellPre(S, d, C, x).ok !== false) &&
         (!wst.src || x.src === wst.src) &&
         (!wst.cat || catOf(x).includes(wst.cat)) &&
         (!q ||
@@ -138,7 +137,8 @@ async function wizard(root, S, c, save, rerender) {
             (x.grp || '')
           )
             .toLowerCase()
-            .includes(q))
+            .includes(q)) &&
+        (!wst.ok || spellPre(S, d, C, x).ok !== false)
     );
     return HTM`<div class="row gap"><input class="gq" data-gq="1" placeholder="${ph}" value="${esc(wst.q)}"><select data-gsrc="1">\
       <option value="">Все книги</option><option value="B"${wst.src === 'B' ? ' selected' : ''}>Basic Set</option><option value="MA"${wst.src === 'MA' ? ' selected' : ''}\

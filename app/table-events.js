@@ -89,7 +89,7 @@ function makeEvents(T) {
       $('.tb-sub', TS.root).innerHTML = subBar();
       return;
     }
-    if (b.dataset.twdel && TS.selWall) {
+    if (b.dataset.twdel && TS.selWall && !TS.sel && !TS.selDraw) {
       TS.sc.walls = TS.sc.walls.filter(w => w !== TS.selWall);
       TS.selWall = null;
       TS.dirtyVis = true;
@@ -462,7 +462,7 @@ function makeEvents(T) {
     }
     // высоты: низ и верх стены или препятствия, высота света, высота над полом и рост токена; пусто — без значения
     if (t.dataset.th) {
-      const o = TS.selWall || TS.selLight || TS.selDraw || TS.sel;
+      const o = TS.selLight || (TS.selWall && !TS.sel && !TS.selDraw ? TS.selWall : null) || TS.selDraw || TS.sel;
       if (!o) return;
       const k = t.dataset.th;
       if (t.value === '') delete o[k];
@@ -471,7 +471,7 @@ function makeEvents(T) {
       save();
       return draw();
     }
-    if (t.dataset.tw && TS.selWall) {
+    if (t.dataset.tw && TS.selWall && !TS.sel && !TS.selDraw) {
       TS.selWall[t.dataset.tw] = t.checked;
       if (t.dataset.tw === 'door' && !t.checked) delete TS.selWall.open;
       TS.dirtyVis = true;

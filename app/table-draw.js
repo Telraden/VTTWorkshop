@@ -11,7 +11,10 @@ function makeDraw(T) {
   let drawQ = 0;
   function draw() {
     // новая сцена: запомнить исходное состояние для отмены, пока ее еще не меняли
-    if (TS.sc && !TS.player && (!TS.hist || TS.hist.sid !== TS.sc.id)) T.histNote();
+    if (TS.sc && !TS.player && (!TS.hist || TS.hist.sid !== TS.sc.id)) {
+      TS.selWall = null;
+      T.histNote();
+    }
     if (drawQ) return;
     drawQ = requestAnimationFrame(() => {
       drawQ = 0;

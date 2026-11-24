@@ -111,9 +111,41 @@ function makeVision(T) {
     }
     return best === Infinity ? null : [ox + dx * best, oy + dy * best];
   }
-  function los(ox, oy, z) {
-    const S = segments(z),
-      angs = [];
+  // линия видимости — дорогой расчет (лучи ко всем концам стен), поэтому:
+  // 1) у источника с радиусом (свет) берутся только стены в его квадрате, а границей служит сам квадрат;
+  // 2) готовые многоугольники кэшируются по точке, высоте и радиусу, пока стены сцены не менялись —
+  //    при перетаскивании токена пересчитывается только он, а не весь свет сцены
+  const losCache = new Map();
+  let losSig = '';
+  function wallSig() {
+    let a = 0;
+    for (const w of TS.sc.walls)
+      a += w.x1 * 1.31 + w.y1 * 2.71 + w.x2 * 3.17 + w.y2 * 4.39 + (w.door ? (w.open ? 5 : 7) : 0) + num(w.b, 0) * 11 + num(w.t, 0) * 13;
+    for (const d of TS.sc.drawings || [])
+      if (d.blocks) for (const p of d.pts || []) a += p[0] * 1.7 + p[1] * 2.3 + num(d.b, 0) * 5 + num(d.t, 0) * 9;
+    return `${TS.sc.id}:${TS.sc.walls.length}:${TS.sc.w}x${TS.sc.h}:${a.toFixed(2)}`;
+  }
+  function los(ox, oy, z, r = Infinity) {
+    const key = `${Math.round(ox)},${Math.round(oy)},${z},${Math.round(r)}`;
+    if (losCache.has(key)) return losCache.get(key);
+    if (losCache.size > 400) losCache.clear();
+    let S;
+    if (r < Infinity) {
+      const x0 = Math.max(0, ox - r),
+        y0 = Math.max(0, oy - r),
+        x1 = Math.min(TS.sc.w, ox + r),
+        y1 = Math.min(TS.sc.h, oy + r);
+      S = blockers(z).filter(
+        ([ax, ay, bx, by]) => Math.max(ax, bx) >= x0 && Math.min(ax, bx) <= x1 && Math.max(ay, by) >= y0 && Math.min(ay, by) <= y1
+      );
+      S.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]);
+    } else S = segments(z);
+    const P = losRays(ox, oy, S);
+    losCache.set(key, P);
+    return P;
+  }
+  function losRays(ox, oy, S) {
+    const angs = [];
     for (const [x1, y1, x2, y2] of S)
       for (const [px, py] of [
         [x1, y1],
@@ -165,6 +197,11 @@ function makeVision(T) {
         i.src = TS.sc.explored;
       }
     }
+    const sg = wallSig();
+    if (sg !== losSig) {
+      losCache.clear();
+      losSig = sg;
+    }
     const v = TS.visC.getContext('2d');
     v.clearRect(0, 0, W, H);
     const lit = mk(W, H),
@@ -187,7 +224,7 @@ function makeVision(T) {
     ];
     for (const l of lights) {
       lc.save();
-      polyPath(lc, los(l.x, l.y, l.z), TS.FK);
+      polyPath(lc, los(l.x, l.y, l.z, l.r + 2), TS.FK);
       lc.clip();
       lc.fillStyle = '#fff';
       lc.beginPath();

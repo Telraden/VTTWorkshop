@@ -613,6 +613,8 @@ const Maps = (() => {
       i = store.maps.findIndex(m => m.id === M.id);
     store.maps[i] = M = prev;
     sel = null;
+    boolOp = null;
+    lastFurn = null;
     persist();
     paint();
     side();
@@ -810,7 +812,7 @@ const Maps = (() => {
     ],
   };
   // расставить значки в прямоугольнике комнаты; возвращает id группы (для «Перегенерировать»)
-  function furnish(x1, y1, x2, y2, theme, seed) {
+  function furnish(x1, y1, x2, y2, theme, seed, round) {
     const T = ROOM_THEMES[theme];
     if (!T) return null;
     const c = M.cell,
@@ -824,6 +826,8 @@ const Maps = (() => {
       L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
       put = (i, j, spr, z = 1, rot = 0) => {
         if (i < 0 || j < 0 || i >= cols || j >= rows || used.has(i + ',' + j)) return;
+        // в круглой комнате клетка должна лежать внутри овала (центр клетки)
+        if (round && ((i + 0.5 - cols / 2) / (cols / 2)) ** 2 + ((j + 0.5 - rows / 2) / (rows / 2)) ** 2 > 0.78) return;
         used.add(i + ',' + j);
         L.items.push({
           id: uid(),
@@ -867,7 +871,7 @@ const Maps = (() => {
     if (!lastFurn) return;
     snapshot();
     for (const L of M.layers) L.items = L.items.filter(x => x.furn !== lastFurn.gid);
-    lastFurn.gid = furnish(...lastFurn.r, lastFurn.theme, uid());
+    lastFurn.gid = furnish(...lastFurn.r, lastFurn.theme, uid(), lastFurn.round);
     persist();
     paint();
     side();
@@ -1446,7 +1450,10 @@ const Maps = (() => {
           matSVG(L, m) +
           elevSVG(L, m) +
           dungeonSVG(L, m, 'over') +
-          L.items.map(it => itemSVG(it, m, o.edit)).join('');
+          L.items
+            .filter(it => !(o.noGrid && it.t === 'pin'))
+            .map(it => itemSVG(it, m, o.edit))
+            .join('');
         const attrs = o.inkscape ? ` inkscape:groupmode="layer" inkscape:label="${esc(L.name)}"` : ` data-layer="${L.id}"`;
         const hid = L.visible === false ? ' style="display:none"' : '';
         return `<g id="layer-${L.id}"${attrs}${hid}${L.opacity < 1 ? ` opacity="${L.opacity}"` : ''}>${body}</g>`;
@@ -1543,6 +1550,8 @@ const Maps = (() => {
     redo = [];
     sel = null;
     draft = null;
+    boolOp = null;
+    lastFurn = null;
     tool = M.kind === 'dungeon' ? 'room' : M.kind === 'battle' ? 'floor' : 'area';
     if (M.kind === 'battle') opt.area = 'plain';
     // размер значка по умолчанию — в масштабе клетки (на карте мира значки крупнее, чем на батлмапе)
@@ -2380,8 +2389,8 @@ const Maps = (() => {
           if (d.field) paintMap(layer(), d.field, x1, y1, x2, y2, d.val, round);
           else paintCells(layer(), x1, y1, x2, y2, !d.erase && !e.altKey, round);
           if (!d.field && !d.erase && !e.altKey && opt.furn && ROOM_THEMES[opt.furn]) {
-            const gid = furnish(x1, y1, x2, y2, opt.furn, uid());
-            lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid } : null;
+            const gid = furnish(x1, y1, x2, y2, opt.furn, uid(), round);
+            lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid, round } : null;
             tools();
           }
           persist();
@@ -2436,7 +2445,7 @@ const Maps = (() => {
       return undoStep(false);
     }
     // копирование по клавише на месте (KeyC), а не по букве: работает и в русской раскладке
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && sel) {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && sel && findItem(sel)) {
       e.preventDefault();
       clip = JSON.parse(JSON.stringify(findItem(sel)));
       return toast('Скопировано: ' + itemName(clip));
@@ -2451,6 +2460,10 @@ const Maps = (() => {
     }
     if (e.key === 'Enter' && draft) return finishDraft();
     if (e.key === 'Escape') {
+      if (boolOp) {
+        boolOp = null;
+        return toast('Объединение или вычитание отменено');
+      }
       if (draft) {
         draft = null;
         return tmp();
@@ -2479,6 +2492,7 @@ const Maps = (() => {
   }
   function setTool(t) {
     tool = t;
+    boolOp = null;
     layerFor(tool);
     draft = null;
     hoverP = null;
@@ -2955,6 +2969,7 @@ const Maps = (() => {
       snapshot();
       M.layers = M.layers.filter(x => x !== L);
       if (M.active === L.id) M.active = M.layers[M.layers.length - 1].id;
+      if (sel && !findItem(sel)) sel = null;
       persist();
       paint();
       return side();

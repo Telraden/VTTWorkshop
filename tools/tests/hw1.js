@@ -107,6 +107,14 @@ const { chromium } = require('playwright');
     await p.press('[data-th="t"]', 'Tab');
     await p.waitForTimeout(200);
     ok('верх стены записан', (await p.evaluate(() => VTT.Table._dbg().sc.walls[0].t)) === 2);
+    // после выбора токена поля высоты пишутся в токен, а не в стену, выбранную раньше
+    await p.mouse.click(...(await at(105, 315)));
+    await p.waitForTimeout(200);
+    await p.fill('[data-th="h"]', '2');
+    await p.press('[data-th="h"]', 'Tab');
+    await p.waitForTimeout(200);
+    const wh = await p.evaluate(() => { const s = VTT.Table._dbg().sc; return { w: s.walls[0].h, t: s.tokens[0].h }; });
+    ok('рост пишется в выбранный токен, а не в прежнюю стену', wh.w === undefined && wh.t === 2, JSON.stringify(wh));
     // ауры и высота над полом у токена
     await p.mouse.click(...(await at(105, 315)));
     await p.waitForTimeout(300);

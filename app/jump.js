@@ -84,7 +84,8 @@ async function open() {
   q.focus();
   items = await collect();
   cur = 0;
-  if (box) paint(q.value);
+  if (!box) return; // закрыли, пока собирался список
+  paint(q.value);
   q.oninput = () => {
     cur = 0;
     paint(q.value);
@@ -113,13 +114,15 @@ function pick(i) {
 document.addEventListener(
   'keydown',
   e => {
+    // в окне игроков быстрого перехода нет: там не должно быть видно персонажей и страниц лора
+    if (/[?&]player=/.test(location.search)) return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') {
       e.preventDefault();
       e.stopPropagation();
       return void open();
     }
     if (e.key === 'Escape' && box) {
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       close();
     }
   },

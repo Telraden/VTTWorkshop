@@ -133,6 +133,7 @@ function makePanels(T) {
         </label><label class="f">Сумрак, клеток<input type="number" min="0" data-tl="dim" value="${TS.selLight.dim}"></label>\
         <label class="f" title="Пусто — свет не зависит от высоты стен">Высота, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${TS.selLight.elev ?? ''}" placeholder="любая"></label>\
         </div><button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
+    if (TS.selWall && !TS.sc.walls.includes(TS.selWall)) TS.selWall = null;
     if (TS.selWall && !TS.sel && !TS.selDraw) {
       const w = TS.selWall;
       return HTM`<h3>${w.door ? 'Дверь' : 'Стена'}</h3><div class="grid2 small">\

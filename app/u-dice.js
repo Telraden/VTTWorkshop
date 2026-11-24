@@ -234,7 +234,10 @@ document.addEventListener(
   'keydown',
   e => {
     // окно модификаторов закрывается по Esc, если поверх нет другого окна
-    if (e.key === 'Escape' && $('#bsk') && !document.querySelector('#mdl, .modal')) $('#bsk').remove();
+    if (e.key === 'Escape' && $('#bsk') && !document.querySelector('#mdl, .modal, #jump')) {
+      e.stopImmediatePropagation();
+      $('#bsk').remove();
+    }
   },
   true
 );

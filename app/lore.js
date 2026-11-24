@@ -197,7 +197,7 @@ const Lore = (() => {
     return b.pages.filter(x => {
       if (x === p) return false;
       re.lastIndex = 0;
-      return re.test(plain(x.html));
+      return re.test(plain(x.html).replace(/\[\[[^\]]*\]\]/g, ' '));
     });
   };
   // превращает такие упоминания на странице x в ссылки [[название]]; разметку и готовые ссылки не трогает
@@ -210,7 +210,11 @@ const Lore = (() => {
     let n = 0;
     while (w.nextNode()) if (!w.currentNode.parentElement.closest('a')) nodes.push(w.currentNode);
     for (const t of nodes) {
-      const v = t.nodeValue.replace(re, (m, pre, name) => (n++, pre + '[[' + name + ']]'));
+      // готовые ссылки [[…]] пропускаются: замена идет только в тексте между ними
+      const v = t.nodeValue
+        .split(/(\[\[[^\]]*\]\])/)
+        .map(part => (part.startsWith('[[') ? part : part.replace(re, (m, pre, name) => (n++, pre + '[[' + name + ']]'))))
+        .join('');
       if (v !== t.nodeValue) t.nodeValue = v;
     }
     if (n) x.html = d.innerHTML;

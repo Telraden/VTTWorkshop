@@ -278,7 +278,23 @@ const Table = (() => {
   }
   // история сцены для Ctrl+Z / Ctrl+Y (до 100 шагов, как в Foundry v13): снимок без картинки разведанного;
   // быстрые правки подряд (до сохранения) сливаются в один шаг
-  const sceneSnap = () => JSON.stringify(TS.sc, (k, v) => (k === 'explored' || k === '_ping' ? undefined : v));
+  // длинные строки (картинка карты, картинки токенов) в снимках хранятся один раз, в снимке — ссылка «\u0001номер»:
+  // иначе 100 шагов истории с картой в несколько мегабайт заняли бы сотни мегабайт памяти
+  const histStr = { byStr: new Map(), list: [] };
+  const sceneSnap = () =>
+    JSON.stringify(TS.sc, (k, v) => {
+      if (k === 'explored' || k === '_ping') return undefined;
+      if (typeof v === 'string' && v.length > 1500) {
+        let i = histStr.byStr.get(v);
+        if (i === undefined) {
+          i = histStr.list.push(v) - 1;
+          histStr.byStr.set(v, i);
+        }
+        return '\u0001' + i;
+      }
+      return v;
+    });
+  const sceneParse = j => JSON.parse(j, (k, v) => (typeof v === 'string' && v[0] === '\u0001' ? histStr.list[Number(v.slice(1))] : v));
   function histNote() {
     if (!TS.sc) return;
     const H = TS.hist && TS.hist.sid === TS.sc.id ? TS.hist : (TS.hist = { sid: TS.sc.id, back: [], fwd: [], last: null }),
@@ -301,10 +317,10 @@ const Table = (() => {
     if (!from.length) return toast(dir < 0 ? 'Отменять больше нечего' : 'Повторять нечего');
     to.push(H.last);
     H.last = from.pop();
-    const o = JSON.parse(H.last);
+    const o = sceneParse(H.last);
     for (const k of Object.keys(TS.sc)) if (!(k in o) && k !== 'explored') delete TS.sc[k];
     Object.assign(TS.sc, o);
-    TS.sel = TS.selLight = TS.selDraw = null;
+    TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
     TS.dirtyVis = true;
     toast(`${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})`);
     panel();
