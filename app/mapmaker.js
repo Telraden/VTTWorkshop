@@ -134,12 +134,14 @@ const Maps = (() => {
     stone: { name: 'Стена каменная', color: '#2b3a42', w: 12, wall: true, inner: { color: '#8a9ba3', w: 6, dash: '10 3' } },
     brick: { name: 'Стена кирпичная', color: '#3a4b54', w: 10, wall: true, inner: { color: '#6f838c', w: 8, dash: '2 7' } },
     palisade: { name: 'Частокол', color: '#4d6068', w: 9, wall: true, dash: '7 3', cap: 'round' },
-    fence: { name: 'Забор (не стена)', color: '#7a8f97', w: 3, dash: '2 10', posts: true },
+    // tall — высота на столе, м (стол считает клетку за 1,5 м): забор и изгородь не закрывают обзор тому, чьи глаза выше
+    fence: { name: 'Забор (низкая стена)', color: '#7a8f97', w: 3, dash: '2 10', posts: true, wall: true, tall: 1 },
     hedge: {
       name: 'Живая изгородь',
       color: '#2f6560',
       w: 14,
       wall: true,
+      tall: 1.2,
       dash: '0.1 12',
       cap: 'round',
       inner: { color: '#3d7a74', w: 9, dash: '0.1 12', cap: 'round' },
@@ -3172,7 +3174,13 @@ const Maps = (() => {
             P = it.smooth !== false ? sample(B, 4, !!it.closed) : it.closed ? [...B, B[0]] : B;
           for (let i = 1; i < P.length; i++)
             for (const [x1, y1, x2, y2] of cutDoors(P[i - 1], P[i], doorsAll))
-              walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
+              walls.push({
+                x1: x1 * k,
+                y1: y1 * k,
+                x2: x2 * k,
+                y2: y2 * k,
+                ...(LINES[it.kind].tall ? { b: 0, t: LINES[it.kind].tall } : {}),
+              });
         }
       }
     }

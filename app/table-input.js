@@ -7,7 +7,7 @@ import { MAN, MOVE_RU, manYards } from './combat.js';
 function makeInput(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
   const bbox = (...a) => T.bbox(...a),
-    blockers = (...a) => T.blockers(...a),
+    moveBlockers = (...a) => T.moveBlockers(...a),
     cast = (...a) => T.cast(...a),
     cell = (...a) => T.cell(...a),
     draw = (...a) => T.draw(...a),
@@ -146,7 +146,7 @@ function makeInput(T) {
         TS.wallStart = [sx, sy];
         TS.drag = { cur: [sx, sy] };
       } else {
-        TS.sc.walls.push({ x1: TS.wallStart[0], y1: TS.wallStart[1], x2: sx, y2: sy, door: e.ctrlKey });
+        TS.sc.walls.push({ x1: TS.wallStart[0], y1: TS.wallStart[1], x2: sx, y2: sy, door: e.ctrlKey, ...(TS.wallDef || {}) });
         TS.wallStart = [sx, sy];
         TS.dirtyVis = true;
         save();
@@ -185,17 +185,24 @@ function makeInput(T) {
     TS.sel = t || null;
     TS.selLight = null;
     TS.selDraw = null;
+    TS.selWall = null;
     if (
       t &&
       !t.locked &&
+      !e.ctrlKey &&
       (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id))
     ) {
       panel();
       draw();
       return toast(
-        TS.sc.moveRule === 'none' ? 'Движение на сцене остановлено (настройки сцены)' : 'Сейчас ход другого токена (правило движения сцены)'
+        TS.sc.moveRule === 'none'
+          ? 'Движение на сцене остановлено (настройки сцены). С Ctrl — сдвинуть все равно'
+          : 'Сейчас ход другого токена (правило движения сцены). С Ctrl — сдвинуть все равно'
       );
     }
+    // «предупреждать» (как режим Warning в модуле Not Your Turn): токен двигается, но ведущий видит, что ход чужой
+    if (t && TS.sc.moveRule === 'warn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id)
+      toast(`${t.name || 'Токен'}: сейчас не его ход`, 'bad');
     if (t && t.locked) {
       panel();
       draw();
@@ -203,7 +210,14 @@ function makeInput(T) {
     }
     if (t) TS.drag = { tok: t, ox: x - t.x, oy: y - t.y, sx: t.x, sy: t.y };
     else {
-      const d = drawingAt(x, y);
+      const d = drawingAt(x, y),
+        ww = !d && !TS.player && wallAt(x, y);
+      // щелчок по стене или двери — выбрать ее: высота, дверь, удалить
+      if (ww) {
+        TS.selWall = ww;
+        panel();
+        return draw();
+      }
       if (d) {
         TS.selDraw = d;
         TS.drag = { mdraw: d, lx: x, ly: y };
@@ -308,8 +322,9 @@ function makeInput(T) {
       if (d.wshape.mode === 'free') P = simplify(P, 4 / TS.view.s);
       if (P.length < 2) return draw();
       const closed = d.wshape.mode !== 'free';
-      for (let i = 1; i < P.length; i++) TS.sc.walls.push({ x1: P[i - 1][0], y1: P[i - 1][1], x2: P[i][0], y2: P[i][1] });
-      if (closed) TS.sc.walls.push({ x1: P[P.length - 1][0], y1: P[P.length - 1][1], x2: P[0][0], y2: P[0][1] });
+      const hw = TS.wallDef || {};
+      for (let i = 1; i < P.length; i++) TS.sc.walls.push({ x1: P[i - 1][0], y1: P[i - 1][1], x2: P[i][0], y2: P[i][1], ...hw });
+      if (closed) TS.sc.walls.push({ x1: P[P.length - 1][0], y1: P[P.length - 1][1], x2: P[0][0], y2: P[0][1], ...hw });
       TS.dirtyVis = true;
       save();
       return draw();
@@ -353,7 +368,7 @@ function makeInput(T) {
       if (t.charId && !TS.player) {
         const [ax, ay] = [d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2],
           [bx, by] = tc(t);
-        const S = blockers();
+        const S = moveBlockers(t);
         const hit = cast(ax, ay, bx - ax, by - ay, S);
         if (hit && Math.hypot(hit[0] - ax, hit[1] - ay) < Math.hypot(bx - ax, by - ay) - 1 && !e.ctrlKey) {
           t.x = d.sx;

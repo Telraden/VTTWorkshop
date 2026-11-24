@@ -30,6 +30,8 @@ import {
 function makeAttack(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
   const blockers = (...a) => T.blockers(...a),
+    moveBlockers = (...a) => T.moveBlockers(...a),
+    eyes = (...a) => T.eyes(...a),
     cast = (...a) => T.cast(...a),
     cell = (...a) => T.cell(...a),
     cellsD = (...a) => T.cellsD(...a),
@@ -203,7 +205,7 @@ function makeAttack(T) {
   function mapCover(t, g, K) {
     const [ax, ay] = tc(t),
       [bx, by] = tc(g),
-      S = blockers(),
+      S = blockers(eyes(t)),
       blocked = (x, y) => {
         const h = cast(ax, ay, x - ax, y - ay, S);
         return !!h && Math.hypot(h[0] - ax, h[1] - ay) < Math.hypot(x - ax, y - ay) - 1;
@@ -815,7 +817,7 @@ function makeAttack(T) {
               // преграда на пути (Basic Set, с. 378, 430): цель останавливается у стены и получает урон столкновения на скорости, равной ярдам отбрасывания
               const ux = (gx - ax) / ln,
                 uy = (gy - ay) / ln,
-                wall = cast(gx, gy, ux, uy, blockers()),
+                wall = cast(gx, gy, ux, uy, moveBlockers(g)),
                 wd = wall ? Math.hypot(wall[0] - gx, wall[1] - gy) : Infinity,
                 stop = wd < yds * c ? Math.max(0, wd - (g.size * cell()) / 2) : yds * c;
               g.x += ux * stop;

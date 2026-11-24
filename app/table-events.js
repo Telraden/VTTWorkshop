@@ -89,6 +89,14 @@ function makeEvents(T) {
       $('.tb-sub', TS.root).innerHTML = subBar();
       return;
     }
+    if (b.dataset.twdel && TS.selWall) {
+      TS.sc.walls = TS.sc.walls.filter(w => w !== TS.selWall);
+      TS.selWall = null;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
     if (b.dataset.tddel && TS.selDraw) {
       TS.sc.drawings = TS.sc.drawings.filter(d => d !== TS.selDraw);
       if (TS.selDraw.blocks) TS.dirtyVis = true;
@@ -452,6 +460,37 @@ function makeEvents(T) {
       TS.style[t.dataset.tst] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) || 1 : t.value;
       return;
     }
+    // высоты: низ и верх стены или препятствия, высота света, высота над полом и рост токена; пусто — без значения
+    if (t.dataset.th) {
+      const o = TS.selWall || TS.selLight || TS.selDraw || TS.sel;
+      if (!o) return;
+      const k = t.dataset.th;
+      if (t.value === '') delete o[k];
+      else o[k] = Number(t.value);
+      TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (t.dataset.tw && TS.selWall) {
+      TS.selWall[t.dataset.tw] = t.checked;
+      if (t.dataset.tw === 'door' && !t.checked) delete TS.selWall.open;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
+    if (t.dataset.tau && TS.sel) {
+      const [i, k] = t.dataset.tau.split('|');
+      TS.sel.auras = TS.sel.auras || [];
+      const a = (TS.sel.auras[i] = TS.sel.auras[i] || {});
+      if (k === 'sq') a.sq = t.checked;
+      else if (k === 'r') {
+        if (t.value === '') delete a.r;
+        else a.r = Math.max(0, Number(t.value));
+      } else a[k] = k === 'op' ? Number(t.value) : t.value;
+      save();
+      return draw();
+    }
     if (t.dataset.td && TS.selDraw) {
       TS.selDraw[t.dataset.td] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) || 1 : t.value;
       if (t.dataset.td === 'blocks' || TS.selDraw.blocks) TS.dirtyVis = true;
@@ -585,6 +624,13 @@ function makeEvents(T) {
     if (t.dataset.tlwho && TS.sel) {
       TS.sel.lootWho = t.value;
       return save();
+    }
+    // высота новых стен (низ и верх) — из строки инструмента «Стены»
+    if (t.dataset.twdef) {
+      TS.wallDef = TS.wallDef || {};
+      if (t.value === '') delete TS.wallDef[t.dataset.twdef];
+      else TS.wallDef[t.dataset.twdef] = Number(t.value);
+      return;
     }
     if (t.dataset.tsel) {
       const k = t.dataset.tsel,

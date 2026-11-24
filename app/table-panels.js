@@ -92,12 +92,14 @@ function makePanels(T) {
       </select>\
       </label><label class="f">Движение токенов<select data-ts="moveRule">${[
         ['', 'свободно'],
+        ['warn', 'в бою — предупреждать о чужом ходе'],
         ['turn', 'в бою — только чей ход'],
         ['none', 'остановлено'],
       ]
         .map(([k, n]) => `<option value="${k}"${(TS.sc.moveRule || '') === k ? ' selected' : ''}>${n}</option>`)
         .join('')}\
       </select>\
+      </label><label class="chk" title="Токен проходит через стену или препятствие не выше половины своего роста"><input type="checkbox" data-ts="vault"${TS.sc.vault !== false ? ' checked' : ''}><span>Перелезать через низкие стены</span>\
       </label>
       <div class="row gap"><label class="f" title="Сцены с одним названием здания — этажи одного места">Здание (для этажей)<input data-ts="stack" \
       value="${esc(TS.sc.stack || '')}" placeholder="например, Башня"></label><label class="f">Этаж<input type="number" data-tfloor="1" value="${Number(TS.sc.floor) || 0}\
@@ -129,7 +131,19 @@ function makePanels(T) {
     if (TS.selLight)
       return HTM`<h3>Свет</h3><div class="grid2 small"><label class="f">Ярко, клеток<input type="number" min="0" data-tl="bright" value="${TS.selLight.bright}">\
         </label><label class="f">Сумрак, клеток<input type="number" min="0" data-tl="dim" value="${TS.selLight.dim}"></label>\
+        <label class="f" title="Пусто — свет не зависит от высоты стен">Высота, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${TS.selLight.elev ?? ''}" placeholder="любая"></label>\
         </div><button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
+    if (TS.selWall && !TS.sel && !TS.selDraw) {
+      const w = TS.selWall;
+      return HTM`<h3>${w.door ? 'Дверь' : 'Стена'}</h3><div class="grid2 small">\
+        <label class="f" title="Пусто — от самого низа">Низ, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="b" value="${w.b ?? ''}" placeholder="пол"></label>\
+        <label class="f" title="Пусто — до самого верха">Верх, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="t" value="${w.t ?? ''}" placeholder="потолок"></label></div>\
+        <p class="muted small">Стена закрывает обзор, только если глаза токена между ее низом и верхом. Через стену не выше половины роста токена можно перелезть (настройка сцены).</p>\
+        <label class="chk"><input type="checkbox" data-tw="door"${w.door ? ' checked' : ''}><span>Дверь</span></label>${
+          w.door ? `<label class="chk"><input type="checkbox" data-tw="open"${w.open ? ' checked' : ''}><span>Открыта</span></label>` : ''
+        }\
+        <div class="row gap"><button type="button" class="btn danger sm" data-twdel="1">${icon('delete')}Убрать</button></div>`;
+    }
     if (TS.selDraw) {
       const d = TS.selDraw;
       return HTM`<h3>Рисунок</h3>${
@@ -149,7 +163,11 @@ function makePanels(T) {
         d.type !== 'text'
           ? HTM`<label class="chk"><input type="checkbox" data-td="fill"${d.fill ? ' checked' : ''}><span>Заливка</span></label>\
             <label class="chk"><input type="checkbox" data-td="blocks"${d.blocks ? ' checked' : ''}><span>Перекрывает обзор и проход</span>\
-            </label>`
+            </label>${
+              d.blocks
+                ? `<div class="grid2 small"><label class="f" title="Пусто — от пола">Низ, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="b" value="${d.b ?? ''}" placeholder="пол"></label><label class="f" title="Пусто — до потолка: закрывает все">Высота предмета (верх), ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="t" value="${d.t ?? ''}" placeholder="потолок"></label></div>`
+                : ''
+            }`
           : ''
       }\
         <label \
@@ -216,7 +234,8 @@ function makePanels(T) {
       small">\
       <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label><label class="f" title="0,5 — крошечное существо (меньше клетки)">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" \
       value="${t.size}">\
-      </label>
+      </label><label class="f" title="Насколько токен выше пола: летит, стоит на ящике, на балконе">Над полом, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${t.elev ?? ''}" placeholder="0"></label>\
+      <label class="f" title="Пусто — по размеру: ${T.tokH({ size: t.size })} ${esc(TS.sc.grid.unitName || '')}. Глаза — на этой высоте над полом">Рост, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label>
       ${
         ch
           ? ''
@@ -231,6 +250,7 @@ function makePanels(T) {
       }\
       </div>
       \
+      ${auraHTML(t)}
       <h4>Состояния</h4>${Conds.chips(Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, { rounds: true })}
       ${
         ch
@@ -530,6 +550,19 @@ function makePanels(T) {
       (box.closest('#mdl') || box).remove();
       toast(`Опыт роздан: по ${each} — ${ids.length} персонажам`);
     };
+  }
+  // ауры токена (по мотивам модуля Token Auras): до двух кругов или квадратов вокруг токена; радиус — от края токена, в единицах сцены
+  function auraHTML(t) {
+    const A = t.auras || [],
+      row = (a, i) =>
+        HTM`<div class="tb-aura"><b>Аура ${i + 1}</b><div class="grid2 small">\
+          <label class="f">Радиус, ${esc(TS.sc.grid.unitName || '')}<input type="number" min="0" step="0.5" data-tau="${i}|r" value="${a.r ?? ''}" placeholder="нет"></label>\
+          <label class="f">Цвет<input type="color" data-tau="${i}|color" value="${a.color || '#3fbfd9'}"></label>\
+          <label class="f">Прозрачность<input type="range" min="0.05" max="0.8" step="0.05" data-tau="${i}|op" value="${a.op ?? 0.25}"></label>\
+          <label class="f">Видна<select data-tau="${i}|who"><option value="">всем</option><option value="gm"${a.who === 'gm' ? ' selected' : ''}>только ведущему</option></select></label></div>\
+          <label class="chk small"><input type="checkbox" data-tau="${i}|sq"${a.sq ? ' checked' : ''}><span>Квадратом (по клеткам)</span></label></div>`;
+    return HTM`<details class="tb-menu"${A.some(a => a.r) ? ' open' : ''}><summary>Ауры</summary><div>${[0, 1].map(i => row(A[i] || {}, i)).join('')}\
+      <p class="muted small">Например, радиус заклинания, зона страха или свет факела для глаз ведущего.</p></div></details>`;
   }
   // хиты токена: статисту — число в его хитах, персонажу — урон через движок системы (лечение — на листе)
   function hpTok(t, n) {

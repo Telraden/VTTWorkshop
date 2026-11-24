@@ -60,13 +60,41 @@ function makeVision(T) {
     }
     return dmax > tol ? [...simplify(P.slice(0, idx + 1), tol).slice(0, -1), ...simplify(P.slice(idx), tol)] : [P[0], P[P.length - 1]];
   }
-  function blockers() {
-    const S = TS.sc.walls.filter(w => !(w.door && w.open)).map(w => [w.x1, w.y1, w.x2, w.y2]);
-    (TS.sc.drawings || []).filter(d => d.blocks).forEach(d => S.push(...outlineSegs(d)));
+  // высота стен и препятствий (по мотивам модуля Wall Height): низ b и верх t в единицах сцены, пусто — без предела.
+  // Обзор: стена закрывает, если глаза на высоте z между ее низом и верхом; z == null — закрывают все стены.
+  const num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
+  const span = o => [num(o.b, -Infinity), num(o.t, Infinity)];
+  const unit = () => Number(TS.sc.grid.unit) || 1;
+  // рост токена: свой или по размеру (клетка в единицах сцены × размер); глаза — над полом + рост
+  const tokH = t => num(t.h, (Number(t.size) || 1) * unit());
+  const eyes = t => num(t.elev, 0) + tokH(t);
+  function blockers(z) {
+    const on = o => {
+      if (z == null) return true;
+      const [b, t] = span(o);
+      return z >= b && z <= t;
+    };
+    const S = TS.sc.walls.filter(w => !(w.door && w.open) && on(w)).map(w => [w.x1, w.y1, w.x2, w.y2]);
+    (TS.sc.drawings || []).filter(d => d.blocks && on(d)).forEach(d => S.push(...outlineSegs(d)));
     return S;
   }
-  function segments() {
-    const S = blockers();
+  // проход: мешает стена, перекрывающая токен по высоте (от ног до макушки); через низкую стену
+  // (не выше половины роста над ногами) можно перелезть, если сцена это разрешает
+  function moveBlockers(t) {
+    const f = num(t.elev, 0),
+      h = tokH(t),
+      vault = TS.sc.vault !== false,
+      on = o => {
+        const [b, top] = span(o);
+        if (!(b < f + h && top > f)) return false;
+        return !(vault && top - f <= h / 2);
+      };
+    const S = TS.sc.walls.filter(w => !(w.door && w.open) && on(w)).map(w => [w.x1, w.y1, w.x2, w.y2]);
+    (TS.sc.drawings || []).filter(d => d.blocks && on(d)).forEach(d => S.push(...outlineSegs(d)));
+    return S;
+  }
+  function segments(z) {
+    const S = blockers(z);
     S.push([0, 0, TS.sc.w, 0], [TS.sc.w, 0, TS.sc.w, TS.sc.h], [TS.sc.w, TS.sc.h, 0, TS.sc.h], [0, TS.sc.h, 0, 0]);
     return S;
   }
@@ -83,8 +111,8 @@ function makeVision(T) {
     }
     return best === Infinity ? null : [ox + dx * best, oy + dy * best];
   }
-  function los(ox, oy) {
-    const S = segments(),
+  function los(ox, oy, z) {
+    const S = segments(z),
       angs = [];
     for (const [x1, y1, x2, y2] of S)
       for (const [px, py] of [
@@ -143,18 +171,23 @@ function makeVision(T) {
       lc = lit.getContext('2d');
     // освещенные области: свет сцены и свет от токенов, каждый со своей линией видимости
     const lights = [
-      ...TS.sc.lights.map(l => ({ x: l.x, y: l.y, r: (Number(l.dim) || Number(l.bright) || 0) * cell() })),
+      ...TS.sc.lights.map(l => ({
+        x: l.x,
+        y: l.y,
+        z: l.elev === '' || l.elev == null ? null : Number(l.elev),
+        r: (Number(l.dim) || Number(l.bright) || 0) * cell(),
+      })),
       ...TS.sc.tokens
         .map(t => {
           const L = tokLight(t),
             [x, y] = tc(t);
-          return { x, y, r: Math.max(L.dim, L.bright) * cell() };
+          return { x, y, z: eyes(t), r: Math.max(L.dim, L.bright) * cell() };
         })
         .filter(l => l.r > 0),
     ];
     for (const l of lights) {
       lc.save();
-      polyPath(lc, los(l.x, l.y), TS.FK);
+      polyPath(lc, los(l.x, l.y, l.z), TS.FK);
       lc.clip();
       lc.fillStyle = '#fff';
       lc.beginPath();
@@ -165,7 +198,7 @@ function makeVision(T) {
     const dark = Number(TS.sc.darkness) || 0;
     for (const t of seers()) {
       const [x, y] = tc(t),
-        P = los(x, y),
+        P = los(x, y, eyes(t)),
         V = tokVision(t),
         tmp = mk(W, H),
         tt = tmp.getContext('2d');
@@ -217,6 +250,6 @@ function makeVision(T) {
     return c;
   };
 
-  return { shapePts, outlineSegs, simplify, blockers, cast, cell, tc, tokVision, tokLight, computeVis };
+  return { shapePts, outlineSegs, simplify, blockers, moveBlockers, eyes, tokH, span, cast, cell, tc, tokVision, tokLight, computeVis };
 }
 export { makeVision };

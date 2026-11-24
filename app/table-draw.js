@@ -41,19 +41,39 @@ function makeDraw(T) {
     if (!TS.player) {
       // стены и свет видит только ведущий
       for (const w of TS.sc.walls) {
-        TS.ctx.strokeStyle = w.door ? (w.open ? '#4cc98a' : '#eaf6ff') : '#ef4a5f';
-        TS.ctx.lineWidth = 4 / TS.view.s;
+        const low = w.b != null || w.t != null;
+        TS.ctx.strokeStyle = w === TS.selWall ? '#ffffff' : w.door ? (w.open ? '#4cc98a' : '#eaf6ff') : low ? '#4fb6e8' : '#ef4a5f';
+        TS.ctx.lineWidth = (w === TS.selWall ? 6 : 4) / TS.view.s;
+        TS.ctx.setLineDash(low && !w.door ? [10 / TS.view.s, 5 / TS.view.s] : []);
         TS.ctx.beginPath();
         TS.ctx.moveTo(w.x1, w.y1);
         TS.ctx.lineTo(w.x2, w.y2);
         TS.ctx.stroke();
+        TS.ctx.setLineDash([]);
+      }
+      // высота стен подписью посередине (как в Wall Height): в режиме стен и у выбранной
+      if (TS.tool === 'walls' || TS.selWall) {
+        const k = 1 / TS.view.s;
+        TS.ctx.font = `600 ${12 * k}px Roboto, sans-serif`;
+        TS.ctx.textAlign = 'center';
+        for (const w of TS.sc.walls) {
+          if (w.b == null && w.t == null) continue;
+          const s = `${w.b ?? '…'}–${w.t ?? '…'}`,
+            mx = (w.x1 + w.x2) / 2,
+            my = (w.y1 + w.y2) / 2,
+            tw = TS.ctx.measureText(s).width + 8 * k;
+          TS.ctx.fillStyle = 'rgba(8,18,26,.85)';
+          TS.ctx.fillRect(mx - tw / 2, my - 9 * k, tw, 17 * k);
+          TS.ctx.fillStyle = '#bfe6f7';
+          TS.ctx.fillText(s, mx, my + 4 * k);
+        }
       }
       for (const l of TS.sc.lights) {
         TS.ctx.fillStyle = l === TS.selLight ? '#ffffff' : '#eaf6ff';
         TS.ctx.beginPath();
         TS.ctx.arc(l.x, l.y, 9 / TS.view.s, 0, 7);
         TS.ctx.fill();
-        TS.ctx.strokeStyle = 'rgba(230,192,74,.35)';
+        TS.ctx.strokeStyle = 'rgba(120,200,255,.35)';
         TS.ctx.lineWidth = 1 / TS.view.s;
         TS.ctx.beginPath();
         TS.ctx.arc(l.x, l.y, (Number(l.dim) || 0) * T.cell(), 0, 7);
@@ -70,6 +90,7 @@ function makeDraw(T) {
         TS.ctx.restore();
       }
     }
+    drawAuras();
     for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc) drawToken(t);
     if (TS.sc.fog && (TS.player || TS.gmFog || TS.preview)) {
       if (TS.dirtyVis) T.computeVis();
@@ -247,6 +268,33 @@ function makeDraw(T) {
       });
     });
   }
+  // ауры токенов (по мотивам Token Auras): радиус от края токена в единицах сцены; круг или квадрат по клеткам.
+  // Игрокам не видны ауры «только ведущему» и ауры скрытых токенов.
+  function drawAuras() {
+    const c = TS.ctx,
+      px = T.cell() / (Number(TS.sc.grid.unit) || 1);
+    for (const t of TS.sc.tokens) {
+      if (!t.auras || (TS.player && t.hidden)) continue;
+      const [x, y] = T.tc(t),
+        half = ((Number(t.size) || 1) * T.cell()) / 2;
+      for (const a of t.auras) {
+        if (!a || !(a.r > 0) || (TS.player && a.who === 'gm')) continue;
+        const R = half + a.r * px;
+        c.save();
+        c.globalAlpha = a.op ?? 0.25;
+        c.fillStyle = a.color || '#3fbfd9';
+        c.beginPath();
+        if (a.sq) c.rect(x - R, y - R, 2 * R, 2 * R);
+        else c.arc(x, y, R, 0, 7);
+        c.fill();
+        c.globalAlpha = Math.min(1, (a.op ?? 0.25) * 2.5);
+        c.strokeStyle = a.color || '#3fbfd9';
+        c.lineWidth = 2 / TS.view.s;
+        c.stroke();
+        c.restore();
+      }
+    }
+  }
   function seesToken(t) {
     if (!TS.visC) return true;
     const [x, y] = T.tc(t);
@@ -379,6 +427,20 @@ function makeDraw(T) {
       TS.ctx.fillRect(cx - w / 2 - 4, t.y + s + 2, w + 8, Math.max(11, s * 0.16) + 4);
       TS.ctx.fillStyle = '#e9eff1';
       TS.ctx.fillText(nm, cx, t.y + s + 4);
+    }
+    // высота над полом: значок в правом верхнем углу (летит, на балконе, в яме)
+    const el = Number(t.elev) || 0;
+    if (el) {
+      const fs = Math.max(11, s * 0.17),
+        txt = `${el > 0 ? '▲' : '▼'}${Math.abs(el)}`;
+      TS.ctx.font = `600 ${fs}px ${cvFont()}`;
+      TS.ctx.textAlign = 'center';
+      TS.ctx.textBaseline = 'middle';
+      const w = TS.ctx.measureText(txt).width + 8;
+      TS.ctx.fillStyle = 'rgba(8,30,44,.9)';
+      TS.ctx.fillRect(t.x + s - w + 2, t.y - 2, w, fs + 4);
+      TS.ctx.fillStyle = '#7fd4ff';
+      TS.ctx.fillText(txt, t.x + s - w / 2 + 2, t.y + fs / 2);
     }
     TS.ctx.restore();
   }

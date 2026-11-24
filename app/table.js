@@ -25,6 +25,18 @@ const Table = (() => {
     get blockers() {
       return blockers;
     },
+    get moveBlockers() {
+      return moveBlockers;
+    },
+    get eyes() {
+      return eyes;
+    },
+    get tokH() {
+      return tokH;
+    },
+    get span() {
+      return span;
+    },
     get cast() {
       return cast;
     },
@@ -347,7 +359,8 @@ const Table = (() => {
     return TS.imgs[src].complete ? TS.imgs[src] : null;
   };
 
-  const { shapePts, outlineSegs, simplify, blockers, cast, cell, tc, tokVision, tokLight, computeVis } = makeVision(T);
+  const { shapePts, outlineSegs, simplify, blockers, moveBlockers, eyes, tokH, span, cast, cell, tc, tokVision, tokLight, computeVis } =
+    makeVision(T);
   const { draw, bbox, wallShapePts, drawingAt } = makeDraw(T);
   // ---------- ввод ----------
   const toWorld = e => {
@@ -388,8 +401,10 @@ const Table = (() => {
           TS.wallMode,
           'Стены'
         ) +
+        HTM`<label class="tb-dd" title="Низ новых стен; пусто — от пола"><small>Низ</small><input type="number" step="0.5" data-twdef="b" value="${(TS.wallDef || {}).b ?? ''}" placeholder="пол" style="width:4.5rem"></label>\
+          <label class="tb-dd" title="Верх новых стен; пусто — до потолка (закрывает все)"><small>Верх</small><input type="number" step="0.5" data-twdef="t" value="${(TS.wallDef || {}).t ?? ''}" placeholder="потолок" style="width:4.5rem"></label>` +
         tip(
-          'Щелкай, чтобы ставить точки стены. С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее.'
+          'Щелкай, чтобы ставить точки стены. С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее. Низ и верх задают высоту новых стен: низкая стена (забор, парапет) не закрывает обзор тому, чьи глаза выше. Высоту готовой стены меняют, выбрав ее щелчком в режиме выбора.'
         )
       );
     if (TS.tool === 'ping') return tip('Щелчок ставит метку, ее видят все. Shift+щелчок еще и переводит к ней экраны игроков.');
@@ -738,7 +753,27 @@ const Table = (() => {
       };
     });
   }
-  return { open, openPlayer, handout, addExternal, pickLib, _dbg: () => ({ view: TS.view, sc: TS.sc, chars: TS.chars }) };
+  return {
+    open,
+    openPlayer,
+    handout,
+    addExternal,
+    pickLib,
+    _dbg: () => ({
+      view: TS.view,
+      sc: TS.sc,
+      chars: TS.chars,
+      blockers,
+      moveBlockers,
+      eyes,
+      // видит ли кто-то из персонажей точку (по карте видимости)
+      seen: (x, y) => {
+        TS.dirtyVis = true;
+        computeVis();
+        return TS.visC.getContext('2d').getImageData(Math.floor(x * TS.FK), Math.floor(y * TS.FK), 1, 1).data[3] > 0;
+      },
+    }),
+  };
 })();
 
 export { Table };
