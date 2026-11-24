@@ -188,6 +188,35 @@ const Lore = (() => {
     });
   };
 
+  // непривязанные упоминания (как в Obsidian): страницы, где название этой встречается простым текстом, без [[ ]]
+  const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const mentionRe = t => new RegExp('(^|[^\\p{L}\\p{N}\\[|])(' + escRe(t) + ')(?![\\p{L}\\p{N}\\]|])', 'giu');
+  const mentions = (b, p) => {
+    if (!p.title || p.title.trim().length < 3) return [];
+    const re = mentionRe(p.title.trim());
+    return b.pages.filter(x => {
+      if (x === p) return false;
+      re.lastIndex = 0;
+      return re.test(plain(x.html));
+    });
+  };
+  // превращает такие упоминания на странице x в ссылки [[название]]; разметку и готовые ссылки не трогает
+  const linkMentions = (x, p) => {
+    const d = document.createElement('div');
+    d.innerHTML = x.html || '';
+    const re = mentionRe(p.title.trim()),
+      w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT),
+      nodes = [];
+    let n = 0;
+    while (w.nextNode()) if (!w.currentNode.parentElement.closest('a')) nodes.push(w.currentNode);
+    for (const t of nodes) {
+      const v = t.nodeValue.replace(re, (m, pre, name) => (n++, pre + '[[' + name + ']]'));
+      if (v !== t.nodeValue) t.nodeValue = v;
+    }
+    if (n) x.html = d.innerHTML;
+    return n;
+  };
+
   async function open(root, opts = {}) {
     if (!loaded) await load();
     // без указания книги открывается библиотека: крупные плитки сеттингов и кампаний
@@ -386,6 +415,12 @@ const Lore = (() => {
       get backlinks() {
         return backlinks;
       },
+      get mentions() {
+        return mentions;
+      },
+      get linkMentions() {
+        return linkMentions;
+      },
       get db() {
         return db;
       },
@@ -471,6 +506,9 @@ const Lore = (() => {
       },
       get st() {
         return st;
+      },
+      get linkMentions() {
+        return linkMentions;
       },
     };
     const {} = makeEvents($Events);

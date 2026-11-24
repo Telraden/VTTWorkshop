@@ -145,6 +145,12 @@ const Table = (() => {
     get undoAttack() {
       return undoAttack;
     },
+    get histNote() {
+      return histNote;
+    },
+    get histGo() {
+      return histGo;
+    },
     get useCamp() {
       return useCamp;
     },
@@ -258,10 +264,46 @@ const Table = (() => {
     TS.roster = await api.charList();
     await need();
   }
+  // история сцены для Ctrl+Z / Ctrl+Y (до 100 шагов, как в Foundry v13): снимок без картинки разведанного;
+  // быстрые правки подряд (до сохранения) сливаются в один шаг
+  const sceneSnap = () => JSON.stringify(TS.sc, (k, v) => (k === 'explored' || k === '_ping' ? undefined : v));
+  function histNote() {
+    if (!TS.sc) return;
+    const H = TS.hist && TS.hist.sid === TS.sc.id ? TS.hist : (TS.hist = { sid: TS.sc.id, back: [], fwd: [], last: null }),
+      j = sceneSnap();
+    if (H.last === null) H.last = j;
+    else if (j !== H.last) {
+      H.back.push(H.last);
+      if (H.back.length > 100) H.back.shift();
+      H.fwd = [];
+      H.last = j;
+    }
+  }
+  function histGo(dir) {
+    const H = TS.hist;
+    if (!H || H.sid !== TS.sc.id) return toast('Отменять пока нечего');
+    clearTimeout(TS.saveT);
+    histNote();
+    const from = dir < 0 ? H.back : H.fwd,
+      to = dir < 0 ? H.fwd : H.back;
+    if (!from.length) return toast(dir < 0 ? 'Отменять больше нечего' : 'Повторять нечего');
+    to.push(H.last);
+    H.last = from.pop();
+    const o = JSON.parse(H.last);
+    for (const k of Object.keys(TS.sc)) if (!(k in o) && k !== 'explored') delete TS.sc[k];
+    Object.assign(TS.sc, o);
+    TS.sel = TS.selLight = TS.selDraw = null;
+    TS.dirtyVis = true;
+    toast(`${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})`);
+    panel();
+    draw();
+    save(true);
+  }
   function save(now) {
     clearTimeout(TS.saveT);
     TS.saveT = setTimeout(
       () => {
+        histNote();
         if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
         Parts.save('table', 'scenes', TS.store);
       },
@@ -425,6 +467,7 @@ const Table = (() => {
   const { gurpsTok, targetCalc, engOf, reloadDone, swapMag, targetBox, attack, undoAttack, fateAdjust, atkLogHTML } = makeAttack(T);
   const { runZones, tokMenu, groupRoll } = makeZones(T);
   const {
+    hpTok,
     inCampScene,
     floors,
     floorNext,
@@ -500,8 +543,8 @@ const Table = (() => {
       <div class="tb-sub">\
       </div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}></aside>
-      <div class="tb-hint muted">Пробел + мышь — двигать карту при любом инструменте. \
-      Колесо — масштаб. Двойной клик по двери — открыть или закрыть. Delete — убрать выбранное.</div>\
+      <div class="tb-hint muted">Пробел + мышь — двигать карту. Колесо — приблизить или отдалить. \
+      Двойной щелчок по двери открывает и закрывает ее. Alt — показать все токены. Ctrl+Z — отменить.</div>\
       </section><aside class="tb-r"></aside></div>`;
     TS.cv = $('.tb-cv', TS.root);
     TS.ctx = TS.cv.getContext('2d');
@@ -512,6 +555,30 @@ const Table = (() => {
     window.onpointerup = onUp;
     TS.cv.onwheel = onWheel;
     TS.cv.oncontextmenu = e => e.preventDefault();
+    // итог броска из окна кубов, брошенный на токен или строку трекера, снимается с хитов
+    const dmgOf = e => Number(e.dataTransfer && e.dataTransfer.getData('text/vtt-dmg'));
+    const dmgOver = e => {
+      if (e.dataTransfer && [...e.dataTransfer.types].includes('text/vtt-dmg')) e.preventDefault();
+    };
+    TS.cv.ondragover = dmgOver;
+    TS.cv.ondrop = e => {
+      const v = dmgOf(e);
+      if (!v) return;
+      e.preventDefault();
+      const [x, y] = toWorld(e),
+        t = tokenAt(x, y);
+      if (!t) return toast('Брось итог прямо на токен');
+      hpTok(t, -v);
+    };
+    TS.root.addEventListener('dragover', e => e.target.closest('[data-tcrow]') && dmgOver(e));
+    TS.root.addEventListener('drop', e => {
+      const row = e.target.closest('[data-tcrow]'),
+        v = row && dmgOf(e);
+      if (!v) return;
+      e.preventDefault();
+      const t = TS.sc.tokens.find(q => q.id === row.dataset.tcrow);
+      if (t) hpTok(t, -v);
+    });
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp);
     document.addEventListener('keydown', onKey);

@@ -107,7 +107,7 @@ function rollAny(spec) {
   else r.res = rollExpr(spec.expr || '1d20');
   r.log = { title: r.title, total: 0, t: new Date().toLocaleTimeString().slice(0, 5) };
   rollLog.unshift(r.log);
-  rollLog.length = Math.min(rollLog.length, 30);
+  rollLog.length = Math.min(rollLog.length, 50);
   Dice.cur = r;
   showRoll();
   $('#dice').hidden = false;
@@ -164,6 +164,11 @@ function showRoll() {
       `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title)}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
     );
   $('#dDetail').textContent = [r.detail, r.notes.join('. ')].filter(Boolean).join('. ');
+  // итог можно перетащить на токен на столе или на строку трекера: число снимется с хитов (как в Fantasy Grounds)
+  const dt = $('#dTotal');
+  dt.draggable = true;
+  dt.dataset.v = total;
+  dt.title = 'Перетащи итог на токен или строку трекера на столе — столько урона он получит';
   const f = k === 'fate' && Dice.fate ? Dice.fate.get() : null;
   $('#dAct').innerHTML =
     (f !== null
@@ -175,9 +180,20 @@ function showRoll() {
         <button \
         type="button" class="btn ghost sm" data-dice="invoke"${f ? '' : ' disabled'}>Аспект +2</button>\
         <button type="button" class="btn ghost sm" data-dice="reroll"${f ? '' : ' disabled'}>Переброс</button><span class="muted">жетонов: ${f}</span>`
-      : '') + `<button type="button" class="btn ghost sm" data-dice="again">Еще раз</button>`;
+      : '') +
+    `<button type="button" class="btn ghost sm" data-dice="again">Еще раз</button><button type="button" class="btn ghost sm" data-dice="log" title="Все броски сессии с разбивкой">Журнал</button>`;
   r.log.total = k === 'gurps' ? `${raw}/${sp.target}` : total;
   r.log.v = verdict;
+  // разбивка для журнала (как в журнале бросков D&D Beyond): кости и откуда взялись модификаторы
+  r.log.d = [
+    (r.res.parts || [])
+      .map(p => (p.r || []).join(' '))
+      .filter(Boolean)
+      .join(' | '),
+    $('#dDetail').textContent,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   trayLog();
 }
 document.addEventListener('click', e => {
@@ -185,6 +201,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-dice]');
   if (!b || !Dice.cur) return;
   if (b.dataset.dice === 'again') return rollAny(Dice.cur.spec);
+  if (b.dataset.dice === 'log') {
+    $('#dice').hidden = true;
+    trayOpen();
+    const t = $('#tray');
+    if (t && t.hidden) t.hidden = false;
+    const l = $('#trayLog');
+    return l && l.scrollIntoView({ block: 'nearest' });
+  }
   if (!Dice.fate) return;
   if (!Dice.fate.spend()) return toast('Нет жетонов судьбы', 'bad');
   if (b.dataset.dice === 'invoke') {
@@ -198,6 +222,13 @@ document.addEventListener('click', e => {
     Dice.cur.notes.push('Переброс');
   }
   showRoll();
+});
+document.addEventListener('dragstart', e => {
+  const t = e.target.closest && e.target.closest('#dTotal');
+  if (t && t.dataset.v) {
+    e.dataTransfer.setData('text/vtt-dmg', t.dataset.v);
+    e.dataTransfer.effectAllowed = 'copy';
+  }
 });
 document.addEventListener(
   'keydown',
@@ -231,7 +262,12 @@ function trayLog() {
   if (l)
     l.innerHTML =
       rollLog
-        .map(r => `<li><span>${r.t}</span> ${esc(r.title)}: <b>${esc(String(r.total))}</b>${r.v ? ` · ${esc(r.v)}` : ''}</li>`)
+        .map(
+          r =>
+            `<li><span>${r.t}</span> ${esc(r.title)}: <b>${esc(String(r.total))}</b>${r.v ? ` · ${esc(r.v)}` : ''}${
+              r.d ? `<small class="muted">${esc(r.d)}</small>` : ''
+            }</li>`
+        )
         .join('') || '<li class="muted">Бросков еще не было.</li>';
 }
 function trayOpen() {

@@ -64,6 +64,17 @@ function makeEvents(X) {
         return X.draw();
       }
     }
+    const ml = e.target.closest('[data-lmlink]');
+    if (ml) {
+      const b = X.book(),
+        p = X.page(),
+        x = b && b.pages.find(q => q.id === ml.dataset.lmlink);
+      if (!x || !p) return;
+      const n = X.linkMentions(x, p);
+      X.persist();
+      toast(n ? `«${x.title}»: ссылок добавлено ${n}` : 'Упоминаний не нашлось');
+      return X.draw();
+    }
     const lg = e.target.closest('[data-lgo]');
     if (lg) {
       e.preventDefault();

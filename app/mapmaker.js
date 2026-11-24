@@ -515,6 +515,7 @@ const Maps = (() => {
     ['sprite', 'Значок: щелчок ставит один, если тянуть — рассыпает несколько', 'u-loot', 'S'],
     ['text', 'Подпись', 'journal', 'T'],
     ['grab', 'Свой значок или узор: обвести нарисованное рамкой и сохранить', 'copy', 'K'],
+    ['pin', 'Метка лора: место на карте со ссылкой на страницу лора', 'u-lore', 'M'],
     ['erase', 'Ластик: убрать предмет', 'delete', 'E'],
   ];
 
@@ -532,6 +533,9 @@ const Maps = (() => {
       smooth: true,
       spriteSize: 48,
       scatter: 0.6,
+      smode: 'scatter', // россыпь или цепочка вдоль линии
+      srot: 0, // случайный поворот значка, ±градусов
+      svar: 20, // разброс размера в россыпи, %
       brush: 1,
       mat: 'tile',
       elev: 1,
@@ -543,6 +547,7 @@ const Maps = (() => {
       col: {}, // выбранные цвета до нанесения: ключ «инструмент:вид» → { fill, stroke, color, w }
     },
     clip = null, // скопированный предмет (Ctrl+C)
+    boolOp = null, // { op: add|cut, id } — ждем щелчок по второй области
     hoverP = null, // точка под мышью: контур кисти
     sel = null, // id выбранного предмета
     draft = null, // рисуемый предмет
@@ -734,6 +739,137 @@ const Maps = (() => {
     return [...simplify(P.slice(0, fi + 1), eps).slice(0, -1), ...simplify(P.slice(fi), eps)];
   }
   // повторяемый случайный ряд по строке-зерну: изрезанность одного предмета не меняется от перерисовки
+  // обстановка комнаты по теме (по мотивам Dungeon Alchemist, без генеративного ИИ — простые правила):
+  // где ставить: wall — у стен, corner — в углы, inner — внутри с плотностью, rows — рядами через клетку,
+  // center — один предмет в середине, head — один у дальней стены
+  const ROOM_THEMES = {
+    tavern: [
+      'Таверна',
+      [
+        ['table', 'rows', 0, 1.3],
+        ['barrel', 'wall', 0.3],
+        ['crate', 'wall', 0.15],
+        ['torch', 'corner'],
+      ],
+    ],
+    barracks: [
+      'Казарма',
+      [
+        ['bed', 'wall', 0.55, 1.1],
+        ['chest', 'wall', 0.15],
+        ['table', 'center', 0, 1.2],
+        ['torch', 'corner'],
+      ],
+    ],
+    crypt: [
+      'Склеп',
+      [
+        ['grave', 'rows', 0],
+        ['statue', 'corner'],
+        ['torch', 'wall', 0.12],
+        ['skull', 'inner', 0.03],
+      ],
+    ],
+    temple: [
+      'Храм',
+      [
+        ['altar', 'head', 0, 1.3],
+        ['column', 'cols', 0],
+        ['statue', 'corner'],
+        ['torch', 'wall', 0.15],
+      ],
+    ],
+    treasury: [
+      'Сокровищница',
+      [
+        ['chest', 'inner', 0.3],
+        ['crate', 'wall', 0.25],
+        ['statue', 'corner'],
+        ['trap', 'inner', 0.04],
+      ],
+    ],
+    storage: [
+      'Склад',
+      [
+        ['crate', 'inner', 0.3],
+        ['barrel', 'inner', 0.2],
+        ['barrel', 'wall', 0.3],
+      ],
+    ],
+    cave: [
+      'Пещера',
+      [
+        ['stalagmite', 'inner', 0.14],
+        ['boulders', 'inner', 0.08],
+        ['mushroom', 'inner', 0.08],
+        ['crystal', 'wall', 0.1],
+        ['skull', 'inner', 0.03],
+      ],
+    ],
+  };
+  // расставить значки в прямоугольнике комнаты; возвращает id группы (для «Перегенерировать»)
+  function furnish(x1, y1, x2, y2, theme, seed) {
+    const T = ROOM_THEMES[theme];
+    if (!T) return null;
+    const c = M.cell,
+      ax = Math.min(x1, x2),
+      ay = Math.min(y1, y2),
+      cols = Math.max(1, Math.round(Math.abs(x2 - x1) / c)),
+      rows = Math.max(1, Math.round(Math.abs(y2 - y1) / c)),
+      R = rnd(seed),
+      gid = 'f' + uid(),
+      used = new Set(),
+      L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
+      put = (i, j, spr, z = 1, rot = 0) => {
+        if (i < 0 || j < 0 || i >= cols || j >= rows || used.has(i + ',' + j)) return;
+        used.add(i + ',' + j);
+        L.items.push({
+          id: uid(),
+          t: 'sprite',
+          s: spr,
+          x: ax + (i + 0.5) * c,
+          y: ay + (j + 0.5) * c,
+          size: Math.round(c * 0.8 * z),
+          ...(rot ? { rot } : {}),
+          furn: gid,
+        });
+      },
+      wall = [],
+      inner = [];
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const edge = i === 0 || j === 0 || i === cols - 1 || j === rows - 1,
+          corner = (i === 0 || i === cols - 1) && (j === 0 || j === rows - 1);
+        if (edge && !corner) wall.push([i, j, j === 0 ? 0 : j === rows - 1 ? 180 : i === 0 ? -90 : 90]);
+        else if (!edge) inner.push([i, j]);
+      }
+    for (const [spr, where, dens, z] of T[1]) {
+      if (where === 'corner')
+        [
+          [0, 0],
+          [cols - 1, 0],
+          [0, rows - 1],
+          [cols - 1, rows - 1],
+        ].forEach(([i, j]) => put(i, j, spr, z));
+      if (where === 'wall') wall.forEach(([i, j, r]) => R() < dens && put(i, j, spr, z, r));
+      if (where === 'inner') inner.forEach(([i, j]) => R() < dens && put(i, j, spr, z));
+      if (where === 'rows') inner.forEach(([i, j]) => i % 2 === 1 && j % 2 === 1 && put(i, j, spr, z));
+      if (where === 'cols') inner.forEach(([i, j]) => (i === 1 || i === cols - 2) && j % 2 === 1 && put(i, j, spr, z));
+      if (where === 'center') put(Math.floor(cols / 2), Math.floor(rows / 2), spr, z);
+      if (where === 'head') put(Math.floor(cols / 2), rows > 2 ? 1 : 0, spr, z);
+    }
+    return used.size ? gid : null;
+  }
+  let lastFurn = null; // { r: [x1, y1, x2, y2], theme, gid } — последняя обставленная комната
+  function refurnish() {
+    if (!lastFurn) return;
+    snapshot();
+    for (const L of M.layers) L.items = L.items.filter(x => x.furn !== lastFurn.gid);
+    lastFurn.gid = furnish(...lastFurn.r, lastFurn.theme, uid());
+    persist();
+    paint();
+    side();
+  }
   function rnd(seed) {
     let s = 7;
     for (const ch of String(seed)) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
@@ -769,6 +905,114 @@ const Maps = (() => {
   }
   // точки предмета для отрисовки: с изрезанностью, если она задана
   const ptsOf = (it, closed) => (it.rough ? roughen(it.pts, it.rough, it.seed || it.id, closed) : it.pts);
+  // контуры области: основной и дополнительные кольца (дыры и отдельные куски после объединения и вычитания)
+  const ringsOf = it => [it.smooth !== false ? sample(ptsOf(it, true), 6, true) : ptsOf(it, true), ...(it.rings || [])];
+  const areaD = it => [pathD(it, true), ...(it.rings || []).map(r => (it.smooth !== false ? smoothD(r, true) : polyD(r, true)))].join(' ');
+  // объединение и вычитание областей (как в Owlbear Rodeo): обе фигуры растеризуются на сетку,
+  // по ней марширующими квадратами строится новый контур и упрощается. Точность — около 1/400 размера.
+  function areaBool(a, b, op) {
+    const RA = ringsOf(a),
+      RB = ringsOf(b),
+      all = [...RA, ...RB].flat(),
+      x0 = Math.min(...all.map(p => p[0])),
+      y0 = Math.min(...all.map(p => p[1])),
+      x1 = Math.max(...all.map(p => p[0])),
+      y1 = Math.max(...all.map(p => p[1])),
+      k = 400 / Math.max(1, x1 - x0, y1 - y0),
+      W = Math.ceil((x1 - x0) * k) + 4,
+      H = Math.ceil((y1 - y0) * k) + 4,
+      cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d'),
+      fillR = R => {
+        c.beginPath();
+        for (const r of R) r.forEach((p, i) => c[i ? 'lineTo' : 'moveTo']((p[0] - x0) * k + 2, (p[1] - y0) * k + 2));
+        c.fill('evenodd');
+      };
+    c.fillStyle = '#fff';
+    fillR(RA);
+    c.globalCompositeOperation = op === 'cut' ? 'destination-out' : 'source-over';
+    fillR(RB);
+    const px = c.getImageData(0, 0, W, H).data,
+      on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 127;
+    // марширующие квадраты: отрезки между серединами ребер клеток, потом склейка в кольца
+    const segs = new Map(),
+      key = (x, y) => x * 2 + ',' + y * 2,
+      add = (p, q) => {
+        segs.set(key(...p), q);
+      };
+    for (let y = -1; y < H; y++)
+      for (let x = -1; x < W; x++) {
+        const s = (on(x, y) ? 8 : 0) | (on(x + 1, y) ? 4 : 0) | (on(x + 1, y + 1) ? 2 : 0) | (on(x, y + 1) ? 1 : 0);
+        const T = [x + 0.5, y],
+          R = [x + 1, y + 0.5],
+          B = [x + 0.5, y + 1],
+          L = [x, y + 0.5];
+        // направление отрезка: заполненное всегда справа по ходу, тогда концы склеиваются однозначно
+        const E = {
+          1: [[L, B]],
+          2: [[B, R]],
+          3: [[L, R]],
+          4: [[R, T]],
+          5: [
+            [L, B],
+            [R, T],
+          ],
+          6: [[B, T]],
+          7: [[L, T]],
+          8: [[T, L]],
+          9: [[T, B]],
+          10: [
+            [T, L],
+            [B, R],
+          ],
+          11: [[T, R]],
+          12: [[R, L]],
+          13: [[R, B]],
+          14: [[B, L]],
+        }[s];
+        if (E) for (const [p, q] of E) add(p, q);
+      }
+    const rings = [];
+    while (segs.size) {
+      const [k0, q0] = segs.entries().next().value,
+        start = k0.split(',').map(v => Number(v) / 2),
+        ring = [start];
+      segs.delete(k0);
+      let q = q0;
+      for (let guard = 0; guard < 200000; guard++) {
+        const kk = key(...q);
+        if (kk === k0 || !segs.has(kk)) break;
+        ring.push(q);
+        const nx = segs.get(kk);
+        segs.delete(kk);
+        q = nx;
+      }
+      if (ring.length > 3) rings.push(simplifyRing(ring, 0.9).map(p => [round1((p[0] - 2) / k + x0), round1((p[1] - 2) / k + y0)]));
+    }
+    const area = r => Math.abs(r.reduce((s, p, i) => s + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0) / 2);
+    const R = rings.filter(r => r.length >= 3 && area(r) > 4 / (k * k)).sort((p, q) => area(q) - area(p));
+    return R.length ? R : null;
+  }
+  const round1 = v => Math.round(v * 10) / 10;
+  // упрощение кольца (Рамер — Дуглас — Пекер) с замыканием
+  function simplifyRing(P, eps) {
+    const rdp = (a, b) => {
+      let m = -1,
+        mi = -1;
+      const [x1, y1] = P[a],
+        [x2, y2] = P[b],
+        L = Math.hypot(x2 - x1, y2 - y1) || 1;
+      for (let i = a + 1; i < b; i++) {
+        const d = Math.abs((x2 - x1) * (y1 - P[i][1]) - (x1 - P[i][0]) * (y2 - y1)) / L;
+        if (d > m) ((m = d), (mi = i));
+      }
+      return m > eps ? [...rdp(a, mi).slice(0, -1), ...rdp(mi, b)] : [P[a], P[b]];
+    };
+    const h = Math.floor(P.length / 2);
+    return [...rdp(0, h).slice(0, -1), ...rdp(h, P.length - 1).slice(0, -1)];
+  }
   // фигура по двум точкам ведения: a — начало (у многоугольника, звезды и кляксы — центр), b — где сейчас мышь
   function shapePts(shape, a, b, sides, sq, seed) {
     let [x1, y1] = a,
@@ -1079,13 +1323,14 @@ const Maps = (() => {
     const id = edit ? ` data-id="${it.id}"` : '';
     if (it.t === 'area') {
       const A = AREAS[it.kind] || AREAS.land,
-        d = pathD(it, true),
+        d = it.rings ? areaD(it) : pathD(it, true),
+        fr = it.rings ? ' fill-rule="evenodd" clip-rule="evenodd"' : '',
         fill = it.fill || A.fill,
         stroke = it.stroke || A.stroke,
         sw = it.sw ?? (A.stroke === 'none' ? 0 : 1.6),
         op = it.op ?? A.op ?? 1,
         cid = `mm-c-${it.id}`,
-        clip = `<clipPath id="${cid}"><path d="${d}"/></clipPath>`;
+        clip = `<clipPath id="${cid}"><path d="${d}"${fr}/></clipPath>`;
       let s = '';
       // береговая линия: полосы воды вокруг суши под заливкой
       if (A.coast)
@@ -1095,10 +1340,10 @@ const Maps = (() => {
               `<path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity="${[0.08, 0.16, 0.32][i]}" stroke-width="${w}" stroke-linejoin="round"/>`
           )
           .join('');
-      if (it.elev) s += `<path d="${d}" transform="translate(${it.elev * 3} ${it.elev * 3})" fill="#000" fill-opacity=".3"/>`;
-      s += `<g${op < 1 ? ` opacity="${op}"` : ''}><path d="${d}" fill="${fill}"/>`;
+      if (it.elev) s += `<path d="${d}"${fr} transform="translate(${it.elev * 3} ${it.elev * 3})" fill="#000" fill-opacity=".3"/>`;
+      s += `<g${op < 1 ? ` opacity="${op}"` : ''}><path d="${d}"${fr} fill="${fill}"/>`;
       const pat = it.pat === 'none' ? '' : it.pat || A.pat;
-      if (pat) s += `<path d="${d}" fill="url(#mm-p-${pat})" stroke="none"/>`;
+      if (pat) s += `<path d="${d}"${fr} fill="url(#mm-p-${pat})" stroke="none"/>`;
       // объем: темнее у края изнутри, светлый блик сверху слева
       if (A.shade)
         s += `${clip}<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="16" stroke-linejoin="round"/><path d="${d}" transform="translate(-3 -3)" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="5" stroke-linejoin="round"/></g>`;
@@ -1148,6 +1393,18 @@ const Maps = (() => {
         L = m.cell * 0.8,
         T = m.cell * 0.22;
       return `<g${id} transform="translate(${it.x} ${it.y}) rotate(${it.v ? 90 : 0})"><rect x="${-L / 2}" y="${-T / 2}" width="${L}" height="${T}" fill="${st.floor}" stroke="${st.wall}" stroke-width="2.5"/></g>`;
+    }
+    if (it.t === 'pin') {
+      const z = it.size || Math.max(30, m.cell * 0.9),
+        { p, title } = loreOf(it),
+        tip = p
+          ? (p.html || '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 200)
+          : '';
+      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)})"><title>${esc(title)}${tip ? ' — ' + esc(tip) : ''}</title><path d="M0 0 C${-z * 0.12} ${-z * 0.35} ${-z * 0.42} ${-z * 0.5} ${-z * 0.42} ${-z * 0.82} A${z * 0.42} ${z * 0.42} 0 1 1 ${z * 0.42} ${-z * 0.82} C${z * 0.42} ${-z * 0.5} ${z * 0.12} ${-z * 0.35} 0 0Z" fill="${it.color || '#2aa7c9'}" stroke="#0d1a20" stroke-width="1.5"/><circle cy="${-z * 0.82}" r="${z * 0.16}" fill="#e6f3f7"/><text y="${-z * 1.4}" text-anchor="middle" font-family="Roboto, 'Segoe UI', sans-serif" font-size="${z * 0.5}" font-weight="600" fill="#0d1a20" stroke="#f7fafb" stroke-opacity=".8" stroke-width="${z * 0.1}" paint-order="stroke">${esc(title)}</text></g>`;
     }
     if (it.t === 'label') {
       const T = LABELS[it.kind] || LABELS.place,
@@ -1429,17 +1686,25 @@ const Maps = (() => {
         opt.pmode === 'brush' ? br() : ''
       }${hint('Каждый следующий уровень выше предыдущего, тень и обрыв растут. С Alt — стирать')}`;
     if (tool === 'room')
-      h += `<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${dstyle()}${hint('Соседние комнаты сливаются в одну, стены идут по краю. С Alt — стирать')}`;
+      h += `<select data-mmo="furn" title="Обставить новую комнату значками по теме"><option value="">Без обстановки</option>${Object.entries(
+        ROOM_THEMES
+      )
+        .map(([k, v]) => `<option value="${k}"${opt.furn === k ? ' selected' : ''}>${v[0]}</option>`)
+        .join(
+          ''
+        )}</select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1" title="Расставить обстановку последней комнаты заново">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${dstyle()}${hint('Соседние комнаты сливаются в одну, стены идут по краю. С Alt — стирать')}`;
     if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('С Alt — стирать')}`;
     if (tool === 'door') h += hint('Щелкни у стены комнаты — появится дверь, щелкни еще раз — уберется. На столе ее можно будет открыть.');
     if (tool === 'sprite')
-      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint('Значок выбери справа')}`;
+      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><select data-mmo="smode" title="Как ставить значки, если тянуть мышь"><option value="scatter"${opt.smode !== 'path' ? ' selected' : ''}>Россыпью</option><option value="path"${opt.smode === 'path' ? ' selected' : ''}>Цепочкой вдоль линии</option></select><label class="f inl" title="Каждый значок повернется на случайный угол в этих пределах">Поворот ±<input type="number" min="0" max="180" step="15" data-mmo="srot" value="${opt.srot || 0}"></label><label class="f inl" title="Насколько значки в россыпи различаются по размеру">Размер ±%<input type="number" min="0" max="60" step="5" data-mmo="svar" value="${opt.svar ?? 20}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint(opt.smode === 'path' ? 'Значок выбери справа. Веди мышью — значки встанут цепочкой по линии: забор, деревья вдоль дороги, камни берега' : 'Значок выбери справа. Щелчок ставит один, если вести мышью — рассыплются несколько')}`;
     if (tool === 'text') h += `${sel2('label', LABELS, opt.label)}${colIn(key, 'Цвет', 'color')}${swatches()}${reset}`;
     if (tool === 'select')
       h += `${sel && findItem(sel) ? swatches() : ''}${hint(
         'Тяни предмет, чтобы переместить. У линии или области можно тянуть точки, «+» добавляет точку, Alt+щелчок убирает. Ctrl+C и Ctrl+V — копировать и вставить, Ctrl+D — копия, Delete — удалить'
       )}`;
     if (tool === 'grab') h += hint('Обведи рамкой то, что нарисовал, — сохранится как твой значок или узор');
+    if (tool === 'pin')
+      h += hint('Щелкни по карте и выбери страницу лора. Потом щелчок по метке в режиме выбора покажет начало страницы и откроет ее');
     if (tool === 'pan')
       h += hint('Колесо — приблизить или отдалить. Правой или средней кнопкой мыши карту можно двигать в любом инструменте');
     o.innerHTML = h;
@@ -1555,6 +1820,7 @@ const Maps = (() => {
     if (it.t === 'sprite') return sprName(it.s) || 'Значок';
     if (it.t === 'label') return 'Подпись';
     if (it.t === 'door') return 'Дверь';
+    if (it.t === 'pin') return 'Метка лора';
     return it.t;
   }
   function props(it) {
@@ -1595,14 +1861,14 @@ const Maps = (() => {
       )}${grid2(
         f('sw', 'Толщина обводки', it.sw ?? (A.stroke === 'none' ? 0 : 1.6), 'number', ' min="0" max="40" step="0.5"'),
         f('elev', 'Высота (тень), 0–5', it.elev || 0, 'number', ' min="0" max="5" step="1"')
-      )}${opac(it.op ?? A.op)}${rough()}${chk('smooth', 'Сглаживать углы', it.smooth !== false)}<p class="muted small">Точек: ${it.pts.length}. Тяните точки на карте, «+» — добавить.</p>${tf}`;
+      )}${opac(it.op ?? A.op)}${rough()}${chk('smooth', 'Сглаживать углы', it.smooth !== false)}<p class="muted small">Точек: ${it.pts.length}${it.rings ? `, еще контуров: ${it.rings.length}` : ''}. Тяни точки на карте, «+» добавляет новую.</p>${tf}<div class="mm-tf"><span class="muted small">С другой областью</span><div class="row gap"><button type="button" class="btn ghost sm" data-mmbool="add" title="Слить с другой областью в одну: щелкни по ней после этой кнопки">Объединить</button><button type="button" class="btn ghost sm" data-mmbool="cut" title="Вырезать из этой области другую: щелкни по ней после этой кнопки (озеро в острове, поляна в лесу)">Вычесть</button></div></div>`;
     }
     if (it.t === 'line') {
       const Ln = LINES[it.kind] || LINES.road;
       return `${kinds(LINES, it.kind)}${grid2(
         f('color', 'Цвет', it.color || Ln.color, 'color'),
         f('w', 'Ширина', it.w || Math.round(((Ln.w * M.cell) / 50) * 2) / 2, 'number', ' min="0.5" max="80" step="0.5"')
-      )}${opac(it.op ?? Ln.op)}${rough()}${chk('smooth', 'Сглаживать (кривая)', it.smooth !== false)}${chk('closed', 'Замкнуть', !!it.closed)}<p class="muted small">Точек: ${it.pts.length}. Тяните точки на карте, «+» — добавить.</p>${tf}`;
+      )}${opac(it.op ?? Ln.op)}${rough()}${chk('smooth', 'Сглаживать (кривая)', it.smooth !== false)}${chk('closed', 'Замкнуть', !!it.closed)}<p class="muted small">Точек: ${it.pts.length}. Тяни точки на карте, «+» добавляет новую.</p>${tf}`;
     }
     if (it.t === 'sprite') {
       const D = sprDef(M);
@@ -1617,6 +1883,23 @@ const Maps = (() => {
         f('size', 'Размер шрифта', it.size || T.size, 'number', ' min="6" max="300"'),
         f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')
       )}${f('color', 'Цвет', it.color || T.color, 'color')}`;
+    }
+    if (it.t === 'pin') {
+      const { b, p, title } = loreOf(it),
+        txt = p
+          ? (p.html || '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+          : '';
+      return `<p><b>${esc(title)}</b>${b ? ` <small class="muted">${esc(b.name)}</small>` : ''}</p>${
+        p
+          ? `<p class="small">${esc(txt.slice(0, 280))}${txt.length > 280 ? '…' : txt ? '' : '<span class="muted">Страница пока пустая.</span>'}</p>`
+          : '<p class="muted small">Страница не найдена: возможно, ее удалили.</p>'
+      }<div class="row gap">${p ? '<button type="button" class="btn sm" data-mmpin="open">Открыть страницу</button>' : ''}<button type="button" class="btn ghost sm" data-mmpin="re">Другая страница</button></div>${grid2(
+        f('size', 'Размер', it.size || Math.round(Math.max(30, M.cell * 0.9)), 'number', ' min="10" max="300" step="2"'),
+        f('color', 'Цвет', it.color || '#2aa7c9', 'color')
+      )}`;
     }
     return '';
   }
@@ -1817,6 +2100,33 @@ const Maps = (() => {
           paint();
           return side();
         }
+        // ожидается вторая область для объединения или вычитания
+        if (boolOp) {
+          const A = findItem(boolOp.id),
+            B = hitId && findItem(hitId),
+            op = boolOp.op;
+          boolOp = null;
+          if (A && B && B !== A && B.t === 'area') {
+            const R = areaBool(A, B, op);
+            if (!R && op === 'cut') return toast('Вторая область закрывает первую целиком — ничего не останется', 'bad');
+            if (!R) return toast('Не получилось построить контур', 'bad');
+            snapshot();
+            A.pts = R[0];
+            if (R.length > 1) A.rings = R.slice(1);
+            else delete A.rings;
+            delete A.rough;
+            const L = layerOf(B.id);
+            if (L) L.items = L.items.filter(x => x !== B);
+            sel = A.id;
+            persist();
+            paint();
+            toast(op === 'cut' ? 'Вычтено' : 'Объединено');
+            tools();
+            side();
+            return selBox();
+          }
+          toast('Нужно щелкнуть по другой области', 'bad');
+        }
         sel = hitId || null;
         if (sel) {
           const L = layerOf(sel);
@@ -1909,6 +2219,17 @@ const Maps = (() => {
         persist();
         return paint();
       }
+      if (tool === 'pin') {
+        if (!canEdit()) return;
+        askLorePage().then(r => {
+          if (!r) return;
+          const it = addItem({ t: 'pin', ...r, x: p[0], y: p[1] });
+          if (it) sel = it.id;
+          paint();
+          side();
+        });
+        return;
+      }
       if (tool === 'text') {
         if (!canEdit()) return;
         const col = drawCol();
@@ -1986,6 +2307,20 @@ const Maps = (() => {
       }
       if (drag && drag.scatter) {
         const gap = (opt.spriteSize * 0.9) / opt.scatter;
+        if (opt.smode === 'path') {
+          // цепочка: значки ровно через шаг вдоль пути мыши, повернуты по ходу
+          let d = Math.hypot(p[0] - drag.last[0], p[1] - drag.last[1]);
+          if (d < gap) return;
+          const ux = (p[0] - drag.last[0]) / d,
+            uy = (p[1] - drag.last[1]) / d,
+            dir = (Math.atan2(uy, ux) * 180) / Math.PI;
+          while (d >= gap) {
+            drag.last = [drag.last[0] + ux * gap, drag.last[1] + uy * gap];
+            placeSprite(drag.last, true, dir);
+            d -= gap;
+          }
+          return paint();
+        }
         if (Math.hypot(p[0] - drag.last[0], p[1] - drag.last[1]) > gap) {
           placeSprite(p, true);
           drag.last = p;
@@ -2042,6 +2377,11 @@ const Maps = (() => {
           snapshot();
           if (d.field) paintMap(layer(), d.field, x1, y1, x2, y2, d.val, round);
           else paintCells(layer(), x1, y1, x2, y2, !d.erase && !e.altKey, round);
+          if (!d.field && !d.erase && !e.altKey && opt.furn && ROOM_THEMES[opt.furn]) {
+            const gid = furnish(x1, y1, x2, y2, opt.furn, uid());
+            lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid } : null;
+            tools();
+          }
           persist();
         }
         paint();
@@ -2131,7 +2471,7 @@ const Maps = (() => {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase(),
-      ru = { м: 'v', р: 'h', ф: 'a', д: 'l', к: 'r', и: 'b', в: 'd', ы: 's', е: 't', у: 'e', а: 'f', п: 'g', л: 'k' },
+      ru = { м: 'v', р: 'h', ф: 'a', д: 'l', к: 'r', и: 'b', в: 'd', ы: 's', е: 't', у: 'e', а: 'f', п: 'g', л: 'k', ь: 'm' },
       T = TOOLS.find(t => t[3].toLowerCase() === (ru[k] || k));
     if (T) setTool(T[0]);
   }
@@ -2157,14 +2497,16 @@ const Maps = (() => {
         cy = (Math.min(...ys) + Math.max(...ys)) / 2,
         a = ((k === 'rl' ? -15 : 15) * Math.PI) / 180,
         z = k === 'up' ? 1.1 : 1 / 1.1;
-      it.pts = it.pts.map(([x, y]) => {
+      const f = ([x, y]) => {
         const dx = x - cx,
           dy = y - cy;
         if (k === 'rl' || k === 'rr') return [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)];
         if (k === 'fh') return [cx - dx, y];
         if (k === 'fv') return [x, cy - dy];
         return [cx + dx * z, cy + dy * z];
-      });
+      };
+      it.pts = it.pts.map(f);
+      if (it.rings) it.rings = it.rings.map(r => r.map(f));
       return;
     }
     if (k === 'rl' || k === 'rr') it.rot = (((it.rot || 0) + (k === 'rl' ? -15 : 15) + 540) % 360) - 180;
@@ -2176,8 +2518,10 @@ const Maps = (() => {
   }
   function moveItem(it, dx, dy) {
     if (!it) return;
-    if (it.pts) it.pts = it.pts.map(p => [p[0] + dx, p[1] + dy]);
-    else {
+    if (it.pts) {
+      it.pts = it.pts.map(p => [p[0] + dx, p[1] + dy]);
+      if (it.rings) it.rings = it.rings.map(r => r.map(p => [p[0] + dx, p[1] + dy]));
+    } else {
       it.x += dx;
       it.y += dy;
     }
@@ -2190,9 +2534,15 @@ const Maps = (() => {
     const r = (opt.brush * M.cell) / 2;
     paintCells(layer(), p[0] - r, p[1] - r, p[0] + r, p[1] + r, !erase, opt.bshape !== 'square');
   }
-  function placeSprite(p, jitter) {
-    const z = opt.spriteSize * (jitter ? 0.8 + Math.random() * 0.4 : 1),
-      j = jitter ? opt.spriteSize * 0.3 : 0;
+  // значок: в россыпи — случайный сдвиг и размер (как кисть рассеивания в Dungeondraft и Wonderdraft),
+  // в цепочке — точно по линии и повернут по ее направлению (dir); случайный поворот ± opt.srot
+  function placeSprite(p, jitter, dir) {
+    const path = opt.smode === 'path',
+      v = Math.max(0, Math.min(60, Number(opt.svar ?? 20))) / 100,
+      z = opt.spriteSize * (jitter && !path ? 1 - v + Math.random() * 2 * v : 1),
+      j = jitter && !path ? opt.spriteSize * 0.3 : 0,
+      rr = Number(opt.srot) || 0,
+      rot = Math.round((path && dir !== undefined ? dir : 0) + (rr ? (Math.random() * 2 - 1) * rr : 0));
     layer().items.push({
       id: uid(),
       t: 'sprite',
@@ -2200,6 +2550,7 @@ const Maps = (() => {
       x: p[0] + (Math.random() - 0.5) * j,
       y: p[1] + (Math.random() - 0.5) * j,
       size: Math.round(z),
+      ...(rot ? { rot: ((rot + 540) % 360) - 180 } : {}),
       ...drawCol(),
     });
   }
@@ -2270,6 +2621,62 @@ const Maps = (() => {
       ? [...new Set([...Object.values(SPR).map(s => s[1]), ...Object.values(lib().spr).map(v => v.cat)])]
       : [...new Set(['Мои узоры', ...Object.values(lib().pat).map(v => v.cat)])];
   // окно сохранения шаблона: название, значок или узор, категория (своя — новой строкой)
+  // метка лора (как метки в LegendKeeper): выбор страницы лора с поиском
+  const loreOf = it => {
+    const L = G$.Lore,
+      b = L && L.book && L.book(it.book),
+      p = b && (b.pages || []).find(x => x.id === it.page);
+    return { b, p, title: (p && p.title) || it.title || 'Страница лора' };
+  };
+  async function askLorePage() {
+    const L = G$.Lore;
+    if (!L) return null;
+    await L.ensure();
+    const all = L.books()
+      .map(x => L.book(x.id) || x)
+      .flatMap(b => (b.pages || []).map(p => ({ b, p })));
+    if (!all.length) {
+      toast('В лоре пока нет страниц: сначала создай страницу в разделе «Лор»', 'bad');
+      return null;
+    }
+    return new Promise(res => {
+      const o = document.createElement('div');
+      o.className = 'mdl ask';
+      o.innerHTML = `<div class="mdl-b mm-tpl"><h3>Метка лора</h3><p class="muted small">Выбери страницу: щелчок по метке на карте покажет ее начало и откроет ее.</p>
+        <input class="tpl-name" type="search" placeholder="Найти страницу"><ul class="mm-lp"></ul>
+        <div class="row gap"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button></div></div>`;
+      document.body.appendChild(o);
+      const q = o.querySelector('.tpl-name'),
+        list = () => {
+          const s = q.value.trim().toLowerCase();
+          o.querySelector('.mm-lp').innerHTML =
+            all
+              .filter(x => !s || x.p.title.toLowerCase().includes(s))
+              .slice(0, 60)
+              .map(
+                (x, i) =>
+                  `<li><button type="button" data-lp="${all.indexOf(x)}"><b>${esc(x.p.title)}</b><small class="muted">${esc(x.b.name)}</small></button></li>`
+              )
+              .join('') || '<li class="muted">Ничего не нашлось.</li>';
+        },
+        done = v => {
+          o.remove();
+          res(v);
+        };
+      list();
+      q.focus();
+      q.oninput = list;
+      o.addEventListener('click', e => {
+        const b = e.target.closest('[data-lp]');
+        if (b) {
+          const x = all[Number(b.dataset.lp)];
+          return done({ book: x.b.id, page: x.p.id, title: x.p.title });
+        }
+        if (e.target.closest('[data-ask]') || e.target === o) done(null);
+      });
+      o.addEventListener('keydown', e => e.key === 'Escape' && done(null));
+    });
+  }
   function askTpl(n) {
     return new Promise(res => {
       const o = document.createElement('div');
@@ -2395,6 +2802,29 @@ const Maps = (() => {
     if (!b) return;
     const ds = b.dataset;
     if (ds.mmt) return setTool(ds.mmt);
+    if (ds.mmrefurn) return refurnish();
+    if (ds.mmpin && sel) {
+      const it = findItem(sel);
+      if (!it) return;
+      if (ds.mmpin === 'open') return G$.go && G$.go('lore', { loreBook: it.book, lorePage: it.page });
+      const r = await askLorePage();
+      if (!r) return;
+      snapshot();
+      Object.assign(it, r);
+      persist();
+      paint();
+      return side();
+    }
+    if (ds.mmbool && sel) {
+      boolOp = { op: ds.mmbool, id: sel };
+      const ht =
+        ds.mmbool === 'cut'
+          ? 'Щелкни по области, которую нужно вырезать из выбранной'
+          : 'Щелкни по области, которую нужно слить с выбранной';
+      const hb = root.querySelector('.mm-hint');
+      if (hb) hb.textContent = ht;
+      return toast(ht);
+    }
     if (ds.mmtplit && sel) {
       const r = selRect();
       return r && saveTpl(...r, findItem(sel));
@@ -2576,7 +3006,7 @@ const Maps = (() => {
       }
       opt[ds.mmo] = ds.mmo === 'elev' ? Number(v) : v;
       // смена вида или формы меняет набор полей и цвета вида
-      if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat'].includes(ds.mmo)) tools();
+      if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat', 'smode', 'furn'].includes(ds.mmo)) tools();
       return;
     }
     // цвет и ширина до нанесения: запоминаются для этого вида
@@ -2794,7 +3224,7 @@ const Maps = (() => {
     loops,
     wallSegs,
     newMap,
-    _dbg: () => ({ M, store, view, tool, opt, sel }),
+    _dbg: () => ({ M, store, view, tool, opt, sel, areaBool }),
   };
 })();
 

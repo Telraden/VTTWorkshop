@@ -136,7 +136,10 @@ const { chromium } = require('playwright');
   console.log('движение остановлено:', (await p.evaluate(() => Table._dbg().sc.tokens[0].x)) === x, '|', await p.textContent('#toast'));
   await p.mouse.click(sx, sy, { button: 'right' });
   await p.waitForTimeout(300);
-  await step('up', () => p.click('#tkm [data-k="up"]'));
+  await step('up', async () => {
+    await p.click('#tkm .tkm-more > summary'); // этажи — в «Еще»
+    await p.click('#tkm [data-k="up"]');
+  });
   console.log('токен на этаж выше:', await p.textContent('#toast'));
   console.log(errs.length ? errs.join('\n') : 'OK');
   await b.close();

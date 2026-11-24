@@ -3,3 +3,4 @@ dist/
 *.log
 tools/tests/m3.trace
 tools/tests/mm2-fail.png
+rd1-fail.png

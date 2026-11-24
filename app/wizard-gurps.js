@@ -116,8 +116,10 @@ async function wizard(root, S, c, save, rerender) {
     list.forEach(x => (!wst.src || x.src === wst.src) && catOf(x).forEach(t => (cnt[t] = (cnt[t] || 0) + 1)));
     const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));
     if (wst.cat && !cnt[wst.cat]) wst.cat = '';
+    // «только доступные» (как фильтр по предпосылкам в Demiplane): прячет записи с невыполненным требованием
     const l = list.filter(
       x =>
+        (!wst.ok || spellPre(S, d, C, x).ok !== false) &&
         (!wst.src || x.src === wst.src) &&
         (!wst.cat || catOf(x).includes(wst.cat)) &&
         (!q ||
@@ -154,7 +156,7 @@ async function wizard(root, S, c, save, rerender) {
             </select>`
           : ''
       }\
-      <span class="muted small">Найдено: ${l.length}. Правый щелчок по строке покажет описание</span></div><ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
+      <label class="chk" title="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Правый щелчок по строке покажет описание</span></div><ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
         l.length > 120 ? '<p class="muted small">Показаны первые 120, уточни поиск.</p>' : ''
       }`;
   };
@@ -884,6 +886,10 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.wcat) {
       wst.cat = t.value;
+      return rerender();
+    }
+    if (ds.gok) {
+      wst.ok = t.checked;
       return rerender();
     }
     if (ds.tm) {

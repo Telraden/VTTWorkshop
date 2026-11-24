@@ -338,7 +338,7 @@ function makePanels(T) {
       <ul class="tb-init">${rows
         .map(
           r =>
-            HTM`<li class="${C.active === r.tid ? 'on' : ''}${r.acted ? ' done' : ''}"><select data-tcside="${r.tid}">${[
+            HTM`<li data-tcrow="${r.tid}" class="${C.active === r.tid ? 'on' : ''}${r.acted ? ' done' : ''}"><select data-tcside="${r.tid}">${[
               'Игроки',
               'Противники',
               'Третьи',
@@ -531,6 +531,27 @@ function makePanels(T) {
       toast(`Опыт роздан: по ${each} — ${ids.length} персонажам`);
     };
   }
+  // хиты токена: статисту — число в его хитах, персонажу — урон через движок системы (лечение — на листе)
+  function hpTok(t, n) {
+    const ch = t.charId && chars[t.charId];
+    if (!ch && t.hp && t.hp.max) {
+      t.hp.v = Math.max(0, Math.min(t.hp.max, (Number(t.hp.v) || 0) + n));
+      save();
+      panel();
+      draw();
+      return toast(`${t.name}: ${t.hp.v} из ${t.hp.max}`);
+    }
+    const E = ch && engOf(t);
+    if (ch && n < 0 && E && E.hurt) {
+      E.hurt(G$.Sys.now(ch.system), ch.data, -n);
+      api.charSave(ch);
+      panel();
+      draw();
+      return toast(`${ch.name}: урон ${-n}`);
+    }
+    if (!ch) return toast(`У «${t.name || 'токена'}» не заданы хиты: задай их в панели токена`, 'bad');
+    return toast('Лечение персонажа делается на листе', 'bad');
+  }
   // командная строка стола (по мотивам чат-команд): /r 2d6+3 — бросок, /hp −5 — хиты выбранного статиста или урон персонажу
   function command(txt) {
     const m = /^\/(\w+)\s*(.*)$/.exec(txt.trim());
@@ -546,23 +567,7 @@ function makePanels(T) {
     if (m[1] === 'hp') {
       const n = Number(m[2].replace('−', '-'));
       if (!TS.sel || !n) return toast('Выбери токен и укажи число: /hp -5', 'bad');
-      const ch = TS.sel.charId && chars[TS.sel.charId];
-      if (!ch && TS.sel.hp && TS.sel.hp.max) {
-        TS.sel.hp.v = Math.max(0, Math.min(TS.sel.hp.max, (Number(TS.sel.hp.v) || 0) + n));
-        save();
-        panel();
-        draw();
-        return toast(`${TS.sel.name}: ${TS.sel.hp.v} из ${TS.sel.hp.max}`);
-      }
-      const E = ch && engOf(TS.sel);
-      if (ch && n < 0 && E && E.hurt) {
-        E.hurt(G$.Sys.now(ch.system), ch.data, -n);
-        api.charSave(ch);
-        panel();
-        draw();
-        return toast(`${ch.name}: урон ${-n}`);
-      }
-      return toast('Лечение персонажа делается на листе', 'bad');
+      return hpTok(TS.sel, n);
     }
     toast('Команды: /r 2d6+3, /hp -5', 'bad');
   }
@@ -726,6 +731,7 @@ function makePanels(T) {
   }
 
   return {
+    hpTok,
     inCampScene,
     floors,
     floorNext,

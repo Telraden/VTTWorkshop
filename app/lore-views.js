@@ -140,7 +140,19 @@ function makeViews(X) {
               .map(x => `<a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>`)
               .join(', ')}</p>`
           : ''
-      }`;
+      }${(() => {
+        // упоминания без ссылки: название этой страницы встречается в тексте других простым текстом
+        const mn = X.mentions(b, p);
+        return mn.length
+          ? HTM`<h4>Упоминают без ссылки</h4><ul class="lr-mn">${mn
+              .map(
+                x =>
+                  HTM`<li><a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>\
+                    <button type="button" class="btn ghost sm" data-lmlink="${x.id}" title="Заменить упоминания «${esc(p.title)}» на той странице ссылками">Сделать ссылкой</button></li>`
+              )
+              .join('')}</ul>`
+          : '';
+      })()}`;
   };
   const bookHTML = (b, chars) => {
     const pcs = chars.filter(c => X.inCamp(c, b));

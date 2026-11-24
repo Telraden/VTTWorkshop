@@ -293,9 +293,11 @@ async function wizard(root, S, c, save, rerender) {
                     const [cat, lv] = wst.slot.split('-'),
                       pool = featPool(L, d, cat, Number(lv))
                         .filter(f => !q || (f.name + ' ' + f.traits.join(' ')).toLowerCase().includes(q))
+                        // «только доступные»: прячет черты с невыполненным требованием (как фильтр по предпосылкам в Demiplane)
+                        .filter(f => !wst.ok || !f.pre || !preChk(L, d, f.pre).bad.length)
                         .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name));
                     return HTM`<div class="pp-pick"><h3>${SLN[cat]} ${lv} уровня</h3><input class="gq" data-gq="1" placeholder="Поиск по названию и признакам" value="${esc(wst.q)}">\
-                      <button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button><ul class="g-lib">${pool
+                      <label class="chk" title="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button><ul class="g-lib">${pool
                         .slice(0, 200)
                         .map(
                           f =>
@@ -610,6 +612,10 @@ async function wizard(root, S, c, save, rerender) {
   root.onchange = e => {
     const t = e.target,
       ds = t.dataset;
+    if (ds.pfok) {
+      wst.ok = t.checked;
+      return rerender();
+    }
     if (ds.wcat) {
       wst.cat = t.value;
       return rerender();

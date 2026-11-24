@@ -85,18 +85,18 @@ function makeZones(T) {
         ch ? `<button type="button" data-k="quick">${icon('sheet')}Быстрый лист</button>` : ''
       }<button type="button" data-k="ping">${icon('vision')}Метка сюда и экраны игроков</button>\
           <button type="button" data-k="hide">${icon('fog')}${t.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}</button>\
-          <button type="button" data-k="lock">${icon('shield')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>
-      ${
-        floors().length > 1
-          ? `${floorNext(1) ? '<button type="button" data-k="up">▲ На этаж выше</button>' : ''}${
-              floorNext(-1) ? '<button type="button" data-k="down">▼ На этаж ниже</button>' : ''
-            }`
-          : ''
-      }\
-          <button \
-          type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>\
+          <button type="button" data-k="lock">${icon('shield')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>\
+          <details class="tkm-more"><summary>Еще</summary>\
+          <button type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>${
+            floors().length > 1
+              ? `${floorNext(1) ? '<button type="button" data-k="up">▲ На этаж выше</button>' : ''}${
+                  floorNext(-1) ? '<button type="button" data-k="down">▼ На этаж ниже</button>' : ''
+                }`
+              : ''
+          }\
           <button type="button" data-k="front">${icon('chevron')}На передний план</button><button type="button" data-k="back">${icon('chevron')}На задний план</button>\
-          <button type="button" data-k="dup">${icon('copy')}Копировать</button><button type="button" data-k="del" class="bad">${icon('delete')}Убрать</button>\
+          <button type="button" data-k="dup">${icon('copy')}Копировать</button></details>\
+          <button type="button" data-k="del" class="bad">${icon('delete')}Убрать</button>\
           </div>`
       );
     document.body.appendChild(m);

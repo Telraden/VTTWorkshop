@@ -10,6 +10,8 @@ function makeDraw(T) {
   // draw() только просит кадр: десяток вызовов за одно событие мыши дают одну перерисовку
   let drawQ = 0;
   function draw() {
+    // новая сцена: запомнить исходное состояние для отмены, пока ее еще не меняли
+    if (TS.sc && !TS.player && (!TS.hist || TS.hist.sid !== TS.sc.id)) T.histNote();
     if (drawQ) return;
     drawQ = requestAnimationFrame(() => {
       drawQ = 0;
@@ -77,6 +79,32 @@ function makeDraw(T) {
     }
     if (TS.player)
       for (const t of TS.sc.tokens.filter(t => !t.hidden && (t.charId || t.pc || !TS.sc.fog || seesToken(t)))) drawToken(t, true); // токены поверх тумана, если их видно
+    // зажатый Alt (как в Foundry): у ведущего подсвечиваются все токены с именами, скрытые — пунктиром
+    if (TS.altHi && !TS.player) {
+      const c = TS.ctx,
+        k = 1 / TS.view.s;
+      c.save();
+      c.font = `600 ${13 * k}px Roboto, sans-serif`;
+      c.textAlign = 'center';
+      for (const t of TS.sc.tokens) {
+        const [x, y] = T.tc(t),
+          r = (t.size * T.cell()) / 2;
+        c.setLineDash(t.hidden ? [6 * k, 4 * k] : []);
+        c.strokeStyle = t.charId || t.pc ? '#3fd6c6' : '#7fb4ff';
+        c.lineWidth = 3 * k;
+        c.beginPath();
+        c.arc(x, y, r + 2 * k, 0, 7);
+        c.stroke();
+        const nm = t.name || 'Токен',
+          w = c.measureText(nm).width + 10 * k;
+        c.setLineDash([]);
+        c.fillStyle = 'rgba(8,18,26,.85)';
+        c.fillRect(x - w / 2, y + r + 4 * k, w, 18 * k);
+        c.fillStyle = '#e6f3f7';
+        c.fillText(nm, x, y + r + 17 * k);
+      }
+      c.restore();
+    }
     if (TS.measure) T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure }, true);
     if (TS.wallStart && TS.drag && TS.drag.cur) {
       TS.ctx.strokeStyle = '#ef4a5f';

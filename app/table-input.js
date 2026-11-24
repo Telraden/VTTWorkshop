@@ -425,6 +425,10 @@ function makeInput(T) {
     draw();
   }
   function onKeyUp(e) {
+    if (e.key === 'Alt' && TS.altHi) {
+      TS.altHi = false;
+      draw();
+    }
     if (e.code === 'Space') {
       TS.spaceDown = false;
       if (TS.cv) TS.cv.style.cursor = TS.tool === 'select' ? 'default' : 'crosshair';
@@ -436,6 +440,17 @@ function makeInput(T) {
       return document.removeEventListener('keydown', onKey);
     }
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+    // отмена и повтор правок сцены: токены, стены, рисунки, свет, туман
+    if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !TS.player) {
+      e.preventDefault();
+      return T.histGo(e.code === 'KeyY' || e.shiftKey ? 1 : -1);
+    }
+    if (e.key === 'Alt' && !e.repeat && !TS.player) {
+      e.preventDefault(); // иначе Electron уводит фокус в меню окна
+      TS.altHi = true;
+      addEventListener('blur', () => ((TS.altHi = false), draw()), { once: true });
+      return draw();
+    }
     if (e.code === 'Space') {
       e.preventDefault();
       if (!TS.spaceDown) {

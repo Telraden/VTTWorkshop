@@ -1329,3 +1329,18 @@ p.muted, p.small, .muted p { text-align: left; }
   body[data-view="char"] #view { padding-bottom: 76px; }
 }
 @media (max-width: 1180px) { #topAct .btn:has(svg) { font-size: 0; gap: 0; padding: .4rem .55rem; } #topAct .btn .i { width: 20px; height: 20px; margin-right: 0; } #topAct .btn .badge { font-size: .8rem; } }
+.tkm-more > summary { list-style: none; padding: 5px 6px; border-radius: 5px; color: var(--mu); cursor: pointer; }
+.tkm-more > summary::-webkit-details-marker { display: none; }
+.tkm-more > summary::after { content: ' ▸'; } .tkm-more[open] > summary::after { content: ' ▾'; }
+.tkm-more > summary:hover { background: var(--pan3); color: var(--tx); }
+.tkm-more[open] { display: grid; gap: 2px; padding-left: 8px; border-left: 1px solid var(--ln2); margin-left: 6px; }
+#trayLog li small { display: block; font-size: .78rem; margin-top: 1px; }
+#dTotal[draggable="true"] { cursor: grab; }
+.mm-lp { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; display: grid; gap: 2px; }
+.mm-lp button { width: 100%; display: flex; justify-content: space-between; gap: 1rem; text-align: left; padding: .4rem .5rem; border: 0; border-radius: 6px; background: none; color: var(--c-text); cursor: pointer; }
+.mm-lp button:hover { background: color-mix(in srgb, var(--c-turquoise) 16%, transparent); }
+/* правая панель карт не раздвигается длинными названиями слоев */
+.mm { grid-template-columns: 48px minmax(0, 1fr) 300px; }
+.mm-side { min-width: 0; }
+.mm-ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1000px) { .mm { grid-template-columns: 44px minmax(0, 1fr); } }

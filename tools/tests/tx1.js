@@ -128,7 +128,10 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(900);
   await p.mouse.click(sx, sy, { button: 'right' });
   await p.waitForTimeout(400);
-  await step('party', () => p.click('#tkm [data-k="party"]'));
+  await step('party', async () => {
+    await p.click('#tkm .tkm-more > summary'); // редкие действия меню токена — в «Еще»
+    await p.click('#tkm [data-k="party"]');
+  });
   console.log(
     'партия:',
     JSON.stringify(toks.map(t => t.slice(1))),
