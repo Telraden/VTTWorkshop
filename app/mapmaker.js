@@ -1,5 +1,7 @@
 import { G$, reg } from './reg.js';
 import { $, Parts, askText, esc, icon, toast, uid } from './util.js';
+import { rnd, genDungeon, genCave, chambers, riverPath, hexAt, hexXY, hexLine, hexSteps, wobble } from './mapmaker-gen.js';
+import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Maps: () => Maps });
 // Карты: векторный редактор карт мира, регионов, батлмап и подземелий. Слои; области (суша, вода, лес, горы…),
@@ -518,6 +520,9 @@ const Maps = (() => {
     ['text', 'Подпись', 'journal', 'T'],
     ['grab', 'Свой значок или узор: обвести нарисованное рамкой и сохранить', 'copy', 'K'],
     ['pin', 'Метка лора: место на карте со ссылкой на страницу лора', 'u-lore', 'M'],
+    ['deco', 'Масштаб и роза ветров: щелчок ставит на карту', 'u-ruler', 'N'],
+    ['route', 'Путь по гексам: сколько гексов и дней пути', 'u-measure-ray', 'P'],
+    ['river', 'Река по высотам: щелкни у истока — вода стечет вниз', 'u-draw', 'W'],
     ['erase', 'Ластик: убрать предмет', 'delete', 'E'],
   ];
 
@@ -546,8 +551,28 @@ const Maps = (() => {
       sides: 6, // углов у многоугольника и лучей у звезды
       bshape: 'round', // кисть: круглая или квадратная
       rshape: 'rect', // комната: прямоугольная или круглая
+      rrad: 0, // скругление углов прямоугольной комнаты, клеток
+      deco: 'scale', // что ставит инструмент «Масштаб»: линейку или розу ветров одного из видов (COMPASS)
+      decoCells: 5, // длина линейки масштаба, клеток
+      // генератор подземелья (см. genDungeon, genCave); seed пустое — случайное
+      gen: {
+        kind: 'rooms',
+        size: 'm',
+        rooms: 'mid',
+        rsize: 'normal',
+        clen: 'normal',
+        cw: 1,
+        layout: 'branch',
+        doors: 'mid',
+        shapes: ['square', 'rough', 'round'],
+        rough: 0,
+        furn: '',
+        seed: '',
+      },
+      genOpen: false, // блок генератора в правой панели раскрыт
       col: {}, // выбранные цвета до нанесения: ключ «инструмент:вид» → { fill, stroke, color, w }
     },
+    genLast = null, // { base } — снимок карты до последней генерации: «Еще раз» возвращается к нему
     clip = null, // скопированный предмет (Ctrl+C)
     boolOp = null, // { op: add|cut, id } — ждем щелчок по второй области
     hoverP = null, // точка под мышью: контур кисти
@@ -567,6 +592,9 @@ const Maps = (() => {
     door: ['dungeon'],
     sprite: ['icons'],
     text: ['labels'],
+    deco: ['labels', 'icons'],
+    route: ['lines'],
+    river: ['lines'],
   };
   function layerFor(t) {
     const want = ROLE[t];
@@ -611,6 +639,7 @@ const Maps = (() => {
     hist.push(JSON.stringify(M));
     if (hist.length > 60) hist.shift();
     redo = [];
+    genLast = null; // после любой правки «Еще раз» уже не переделывает генерацию
   }
   function undoStep(back) {
     const from = back ? hist : redo,
@@ -623,6 +652,7 @@ const Maps = (() => {
     sel = null;
     boolOp = null;
     lastFurn = null;
+    genLast = null;
     persist();
     paint();
     side();
@@ -750,7 +780,6 @@ const Maps = (() => {
     if (far <= eps) return [a, b];
     return [...simplify(P.slice(0, fi + 1), eps).slice(0, -1), ...simplify(P.slice(fi), eps)];
   }
-  // повторяемый случайный ряд по строке-зерну: изрезанность одного предмета не меняется от перерисовки
   // обстановка комнаты по теме (по мотивам Dungeon Alchemist, без генеративного ИИ — простые правила):
   // где ставить: wall — у стен, corner — в углы, inner — внутри с плотностью, rows — рядами через клетку,
   // center — один предмет в середине, head — один у дальней стены
@@ -819,8 +848,8 @@ const Maps = (() => {
       ],
     ],
   };
-  // расставить значки в прямоугольнике комнаты; возвращает id группы (для «Перегенерировать»)
-  function furnish(x1, y1, x2, y2, theme, seed, round) {
+  // расставить значки в прямоугольнике комнаты; возвращает id группы (для «Перегенерировать»; у генератора — свой)
+  function furnish(x1, y1, x2, y2, theme, seed, round, gid = 'f' + uid()) {
     const T = ROOM_THEMES[theme];
     if (!T) return null;
     const c = M.cell,
@@ -829,7 +858,6 @@ const Maps = (() => {
       cols = Math.max(1, Math.round(Math.abs(x2 - x1) / c)),
       rows = Math.max(1, Math.round(Math.abs(y2 - y1) / c)),
       R = rnd(seed),
-      gid = 'f' + uid(),
       used = new Set(),
       L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
       put = (i, j, spr, z = 1, rot = 0) => {
@@ -883,14 +911,6 @@ const Maps = (() => {
     persist();
     paint();
     side();
-  }
-  function rnd(seed) {
-    let s = 7;
-    for (const ch of String(seed)) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
-    return () => {
-      s = (Math.imul(s, 1103515245) + 12345) | 0;
-      return ((s >>> 16) & 0x7fff) / 0x7fff;
-    };
   }
   // изрезанность края: середины отрезков смещаются поперек, с каждым шагом мельче (уровни 1–3)
   function roughen(P, lvl, seed, closed) {
@@ -1072,8 +1092,8 @@ const Maps = (() => {
       return [x1 + rr * Math.cos(t), y1 + rr * Math.sin(t)];
     });
   }
-  // клетки участка: прямоугольник по полуклеткам или овал (клетки с центром внутри овала)
-  function cellsIn(x1, y1, x2, y2, round) {
+  // клетки участка: прямоугольник по полуклеткам (rad — скругление углов, px) или овал (клетки с центром внутри овала)
+  function cellsIn(x1, y1, x2, y2, round, rad = 0) {
     const s = step(),
       i1 = Math.floor(Math.min(x1, x2) / s),
       i2 = Math.ceil(Math.max(x1, x2) / s),
@@ -1088,6 +1108,7 @@ const Maps = (() => {
       for (let j = j1; j < j2; j++) {
         if (i < 0 || j < 0 || i * s >= M.w || j * s >= M.h) continue;
         if (round && ((i * s + s / 2 - cx) / rx) ** 2 + ((j * s + s / 2 - cy) / ry) ** 2 > 1) continue;
+        if (rad > 0 && !round && outCorner(i * s + s / 2 - cx, j * s + s / 2 - cy, rx, ry, rad)) continue;
         out.push(ck(i, j));
       }
     // маленькая круглая кисть: хотя бы клетка под центром
@@ -1097,6 +1118,14 @@ const Maps = (() => {
       if (i >= 0 && j >= 0 && i * s < M.w && j * s < M.h) out.push(ck(i, j));
     }
     return out;
+  }
+
+  // точка (от середины прямоугольника rx×ry) вне скругленного угла радиуса rad
+  function outCorner(dx, dy, rx, ry, rad) {
+    const r = Math.min(rad, rx, ry),
+      ex = Math.abs(dx) - (rx - r),
+      ey = Math.abs(dy) - (ry - r);
+    return ex > 0 && ey > 0 && ex * ex + ey * ey > r * r;
   }
 
   // ---------- подземелье: клетки → контур ----------
@@ -1246,9 +1275,9 @@ const Maps = (() => {
     }
     return out;
   }
-  function paintCells(L, x1, y1, x2, y2, on, round) {
+  function paintCells(L, x1, y1, x2, y2, on, round, rad) {
     const S = new Set(L.cells || []);
-    for (const k of cellsIn(x1, y1, x2, y2, round)) {
+    for (const k of cellsIn(x1, y1, x2, y2, round, rad)) {
       if (on) S.add(k);
       else S.delete(k);
     }
@@ -1256,6 +1285,24 @@ const Maps = (() => {
   }
 
   // ---------- SVG ----------
+  // штриховка «старая школа»: пучки из трех коротких штрихов под случайным углом (рисуется один раз, повторяемо)
+  const OLD_HATCH = (() => {
+    const R = rnd('hatch');
+    let d = '';
+    for (let k = 0; k < 11; k++) {
+      const cx = 7 + R() * 26,
+        cy = 7 + R() * 26,
+        a = R() * Math.PI,
+        ux = Math.cos(a),
+        uy = Math.sin(a);
+      for (let t = -1; t <= 1; t++) {
+        const ox = cx - uy * t * 2.3,
+          oy = cy + ux * t * 2.3;
+        d += `M${(ox - ux * 4.5).toFixed(1)} ${(oy - uy * 4.5).toFixed(1)}L${(ox + ux * 4.5).toFixed(1)} ${(oy + uy * 4.5).toFixed(1)}`;
+      }
+    }
+    return d;
+  })();
   const PATS = st => `
     <pattern id="mm-p-forest" width="26" height="24" patternUnits="userSpaceOnUse"><g><circle cx="7" cy="7" r="5.5" fill="#000" fill-opacity=".22"/><circle cx="5.6" cy="5.6" r="2.6" fill="#fff" fill-opacity=".14"/><circle cx="20" cy="17" r="5.5" fill="#000" fill-opacity=".22"/><circle cx="18.6" cy="15.6" r="2.6" fill="#fff" fill-opacity=".14"/><circle cx="20" cy="4" r="3" fill="#000" fill-opacity=".16"/><circle cx="6" cy="20" r="3" fill="#000" fill-opacity=".16"/></g></pattern>
     <pattern id="mm-p-pines" width="22" height="24" patternUnits="userSpaceOnUse"><path d="M6 2 L11 12 H1 Z M17 13 L22 23 H12 Z" fill="#000" fill-opacity=".26"/><path d="M6 2 L8.5 12 H11 Z M17 13 L19.5 23 H22 Z" fill="#fff" fill-opacity=".1"/></pattern>
@@ -1275,6 +1322,8 @@ const Maps = (() => {
     <pattern id="mm-p-waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 8 Q7 3 14 8 T28 8" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.3"/></pattern>
     <pattern id="mm-p-cracks" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M4 10 L18 20 L16 34 M18 20 L36 16 L46 26 M26 44 L36 34" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="1.1"/></pattern>
     <pattern id="mm-p-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9" stroke="${st.hatch}" stroke-width="2"/></pattern>
+    <pattern id="mm-p-hatch-cross" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9 M0 0 H9" stroke="${st.hatch}" stroke-width="1.4"/></pattern>
+    <pattern id="mm-p-hatch-old" width="40" height="40" patternUnits="userSpaceOnUse"><path d="${OLD_HATCH}" stroke="${st.hatch}" stroke-width="1.3" stroke-linecap="round"/></pattern>
     <filter id="mm-tex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 -.12"/></filter>
     <pattern id="mm-p-tex" width="256" height="256" patternUnits="userSpaceOnUse"><rect width="256" height="256" filter="url(#mm-tex)"/></pattern>`;
   // описания значков не меняются: собираются один раз
@@ -1333,8 +1382,23 @@ const Maps = (() => {
     for (let y = c; y < m.h; y += c) d += `M0 ${y}H${m.w}`;
     return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1" pointer-events="none"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
   }
-  function itemSVG(it, m, edit) {
+  // сколько в клетке (на карте мира и региона — пока не задано пользователем) и в чем
+  const tactical = m => m.kind === 'battle' || m.kind === 'dungeon';
+  const unitOf = m => ({ v: Number(m.unit ?? (tactical(m) ? 1.5 : 0)) || 0, n: m.unitName || (tactical(m) ? 'м' : 'км') });
+  function itemSVG(it, m, edit, nums) {
     const id = edit ? ` data-id="${it.id}"` : '';
+    if (it.t === 'room') {
+      if (!m.nums) return '';
+      const z = it.size || Math.max(18, m.cell * 0.7),
+        st = dst(m);
+      return `<g${id} class="mm-room" transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)})"><rect x="${-z / 2}" y="${-z / 2}" width="${z}" height="${z}" rx="${z * 0.22}" fill="${st.wall}" fill-opacity=".88" stroke="${st.floor}" stroke-width="${z * 0.06}"/><text text-anchor="middle" dominant-baseline="central" font-family="Roboto, 'Segoe UI', sans-serif" font-size="${z * 0.56}" font-weight="700" fill="${st.floor}">${(nums && nums.get(it.id)) || '?'}</text></g>`;
+    }
+    if (it.t === 'scale' || it.t === 'compass') {
+      const D = sprDef(m),
+        col = it.color || D.color,
+        fill = it.fill || D.fill;
+      return it.t === 'scale' ? scaleBarSVG(it, m, unitOf(m), col, fill, id) : compassSVG(it, col, fill, id);
+    }
     if (it.t === 'area') {
       const A = AREAS[it.kind] || AREAS.land,
         d = it.rings ? areaD(it) : pathD(it, true),
@@ -1429,27 +1493,85 @@ const Maps = (() => {
     }
     return '';
   }
+  // вид подземелья: штриховка вокруг, тень у стен, стены «от руки» (дрожание 0–3), скругленные углы.
+  // Общий для карты (m.dlook), у слоя может быть свой (L.dlook). По умолчанию — как было до настроек.
+  const LOOK = { hatch: 'lines', shadow: 'hard', rough: 0, round: false };
+  const HATCH = { lines: 'Косые линии', cross: 'Сетка', old: 'Старая школа', none: 'Без штриховки' };
+  const SHADOW = { hard: 'Полоса у стен', soft: 'Мягкая тень', none: 'Без тени' };
+  const lookOf = (L, m) => ({ ...LOOK, ...(m.dlook || {}), ...(L.dlook || {}) });
+  // замкнутая ломаная со скругленными углами: у каждого угла кривая радиусом до r (не больше половины соседних сторон)
+  function roundD(P, r) {
+    const n = P.length,
+      f = q => q[0].toFixed(1) + ' ' + q[1].toFixed(1),
+      to = (a, b, k) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [a[0] + ((b[0] - a[0]) * k) / L, a[1] + ((b[1] - a[1]) * k) / L];
+      };
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      const a = P[(i - 1 + n) % n],
+        p = P[i],
+        b = P[(i + 1) % n],
+        k = Math.min(r, Math.hypot(p[0] - a[0], p[1] - a[1]) / 2, Math.hypot(b[0] - p[0], b[1] - p[1]) / 2);
+      d += `${i ? 'L' : 'M'}${f(to(p, a, k))} Q${f(p)} ${f(to(p, b, k))} `;
+    }
+    return d + 'Z';
+  }
+  // контур пола слоя; salt — другое дрожание для второго, «карандашного» штриха
+  function outlineD(L, m, look, salt = '') {
+    const s = step(m),
+      P = loops(L.cells, s);
+    if (look.rough) return P.map((p, i) => smoothD(wobble(p, s * 0.08 * look.rough, s, L.id + salt + i, true), true)).join(' ');
+    // ступеньки полуклеток сначала спрямляются в наклонные отрезки, потом углы скругляются
+    if (look.round) return P.map(p => roundD(simplifyRing([...p, p[0]], s * 0.75), m.cell * 0.75)).join(' ');
+    return P.map(p => polyD(p, true)).join(' ');
+  }
   // слой подземелья: штриховка вокруг, пол, сетка по полу, стены
-  // part: 'under' — штриховка, тень и пол; 'over' — сетка по полу и стены (поверх материалов и высот)
+  // part: 'under' — штриховка, тень и пол; 'over' — мягкая тень, сетка по полу и стены (поверх материалов и высот)
   function dungeonSVG(L, m, part) {
     if (!(L.cells || []).length) return '';
     const st = dst(m),
-      d = loops(L.cells, step(m))
-        .map(P => polyD(P, true))
-        .join(' '),
-      cid = 'mm-f-' + L.id;
-    if (part === 'over')
-      return `${gridSVG({ ...m, grid: { ...m.grid, show: true, type: 'square' } }, cid, st.grid)}
-      <path d="${d}" fill="none" stroke="${st.wall}" stroke-width="${Math.max(3, m.cell / 9)}" stroke-linejoin="miter"/>`;
-    return `<clipPath id="${cid}"><path d="${d}" fill-rule="nonzero"/></clipPath>
-      <path d="${d}" fill="none" stroke="url(#mm-p-hatch)" stroke-width="${m.cell * 0.9}" stroke-linejoin="round"/>
-      <path d="${d}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="${m.cell * 0.35}" stroke-linejoin="round"/>
+      look = lookOf(L, m),
+      d = outlineD(L, m, look),
+      cid = 'mm-f-' + L.id,
+      ww = Math.max(3, m.cell / 9),
+      join = look.rough || look.round ? 'round' : 'miter';
+    if (part === 'over') {
+      const soft =
+          look.shadow === 'soft'
+            ? `<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${m.cell * 0.45}" filter="url(#mm-blur)"/></g>`
+            : '',
+        // второй тонкий штрих рядом с основным — как набросок карандашом
+        sketch = look.rough
+          ? `<path d="${outlineD(L, m, look, '~')}" fill="none" stroke="${st.wall}" stroke-opacity=".55" stroke-width="${ww * 0.35}" stroke-linejoin="round"/>`
+          : '';
+      return `${soft}${gridSVG({ ...m, grid: { ...m.grid, show: true, type: 'square' } }, cid, st.grid)}
+      <path d="${d}" fill="none" stroke="${st.wall}" stroke-width="${ww}" stroke-linejoin="${join}"/>${sketch}`;
+    }
+    const hatch =
+        look.hatch === 'none'
+          ? ''
+          : `<path d="${d}" fill="none" stroke="url(#mm-p-hatch${look.hatch === 'lines' ? '' : '-' + look.hatch})" stroke-width="${m.cell * 0.9}" stroke-linejoin="round"/>`,
+      shadow =
+        look.shadow === 'hard'
+          ? `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="${m.cell * 0.35}" stroke-linejoin="round"/>`
+          : look.shadow === 'soft'
+            ? `<path d="${d}" fill="#000" fill-opacity=".45" transform="translate(${m.cell * 0.12} ${m.cell * 0.12})" filter="url(#mm-blur)"/>`
+            : '';
+    return `<clipPath id="${cid}"><path d="${d}" fill-rule="nonzero"/></clipPath>${hatch}${shadow}
       <path d="${d}" fill="${st.floor}" fill-rule="nonzero"/>`;
   }
-  // карта целиком. opt.edit — с id для выбора; opt.inkscape — слои Inkscape; opt.noGrid — без общей сетки
+  // только для ведущего: метки лора и номера комнат не уходят на стол и в печать для игроков
+  const GM_ONLY = new Set(['pin', 'room']);
+  // номера комнат по порядку предметов на карте (слои снизу вверх)
+  const roomNums = m => new Map(m.layers.flatMap(L => L.items.filter(it => it.t === 'room')).map((it, i) => [it.id, i + 1]));
+  // карта целиком. opt.edit — с id для выбора; opt.inkscape — слои Inkscape; opt.noGrid — без общей сетки (на стол);
+  // opt.noGrid и opt.players — без отметок ведущего (GM_ONLY)
   function svgOf(m, o = {}) {
     const st = dst(m),
-      bg = m.kind === 'dungeon' ? st.bg : m.bg;
+      bg = m.kind === 'dungeon' ? st.bg : m.bg,
+      nums = roomNums(m),
+      gm = !(o.noGrid || o.players);
     const layers = m.layers
       .filter(L => L.visible !== false || o.edit)
       .map(L => {
@@ -1459,8 +1581,8 @@ const Maps = (() => {
           elevSVG(L, m) +
           dungeonSVG(L, m, 'over') +
           L.items
-            .filter(it => !(o.noGrid && it.t === 'pin'))
-            .map(it => itemSVG(it, m, o.edit))
+            .filter(it => gm || !GM_ONLY.has(it.t))
+            .map(it => itemSVG(it, m, o.edit, nums))
             .join('');
         const attrs = o.inkscape ? ` inkscape:groupmode="layer" inkscape:label="${esc(L.name)}"` : ` data-layer="${L.id}"`;
         const hid = L.visible === false ? ' style="display:none"' : '';
@@ -1470,7 +1592,7 @@ const Maps = (() => {
     const grid = m.kind === 'dungeon' || o.noGrid ? '' : gridSVG(m);
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${
       o.inkscape ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : ''
-    } viewBox="0 0 ${m.w} ${m.h}" width="${o.w || m.w}" height="${o.h || m.h}"><defs>${PATS(st)}${spriteDefs()}</defs>\
+    } viewBox="0 0 ${m.w} ${m.h}" width="${o.w || m.w}" height="${o.h || m.h}"><defs>${PATS(st)}${spriteDefs()}<filter id="mm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(m.cell * 0.12).toFixed(1)}"/></filter></defs>\
 <rect width="${m.w}" height="${m.h}" fill="${bg}"/>${layers}${
       m.tex ? `<rect width="${m.w}" height="${m.h}" fill="url(#mm-p-tex)" opacity="${m.tex}" pointer-events="none"/>` : ''
     }${grid ? `<g${o.inkscape ? ' inkscape:groupmode="layer" inkscape:label="Сетка"' : ''}>${grid}</g>` : ''}</svg>`;
@@ -1562,6 +1684,7 @@ const Maps = (() => {
     draft = null;
     boolOp = null;
     lastFurn = null;
+    genLast = null;
     tool = M.kind === 'dungeon' ? 'room' : M.kind === 'battle' ? 'floor' : 'area';
     if (M.kind === 'battle') opt.area = 'plain';
     // размер значка по умолчанию — в масштабе клетки (на карте мира значки крупнее, чем на батлмапе)
@@ -1713,7 +1836,32 @@ const Maps = (() => {
         .map(([k, v]) => `<option value="${k}"${opt.furn === k ? ' selected' : ''}>${v[0]}</option>`)
         .join(
           ''
-        )}</select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1" title="Расставить обстановку последней комнаты заново">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${dstyle()}${hint('Соседние комнаты сливаются в одну, стены идут по краю. С Alt — стирать')}`;
+        )}</select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1" title="Расставить обстановку последней комнаты заново">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${
+        opt.rshape === 'rect'
+          ? num('rrad', 'Скругление углов, кл.', ' min="0" max="10" step="0.5" title="Радиус скругления углов комнаты"')
+          : ''
+      }${dstyle()}${hint(
+        M.nums
+          ? 'Соседние комнаты сливаются в одну, стены идут по краю. Новая комната получает номер. С Alt — стирать'
+          : 'Соседние комнаты сливаются в одну, стены идут по краю. С Alt — стирать'
+      )}`;
+    if (tool === 'deco')
+      h += `<select data-mmo="deco"><option value="scale"${opt.deco === 'scale' ? ' selected' : ''}>Линейка масштаба</option>${Object.entries(
+        COMPASS
+      )
+        .map(([k, n]) => `<option value="${k}"${opt.deco === k ? ' selected' : ''}>Роза ветров: ${n.toLowerCase()}</option>`)
+        .join('')}</select>${
+        opt.deco === 'scale'
+          ? `${num('decoCells', 'Длина, кл.', ' min="1" max="100" step="1"')}${hint(`Клетка карты — ${unitText()}: поменять можно справа, в свойствах карты. Щелкни, где начнется линейка`)}`
+          : hint('Щелкни, куда поставить розу ветров. Повернуть и изменить размер можно в свойствах')
+      }`;
+    if (tool === 'route') h += routeOpts(hint);
+    if (tool === 'river')
+      h += hint(
+        hasElev()
+          ? 'Щелкни у истока: вода стечет по высотам вниз до края карты или до низины. Получится обычная линия-река'
+          : 'Сначала подними местность инструментом «Высота»: река стекает с высоких уровней на низкие'
+      );
     if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('С Alt — стирать')}`;
     if (tool === 'door') h += hint('Щелкни у стены комнаты — появится дверь, щелкни еще раз — уберется. На столе ее можно будет открыть.');
     if (tool === 'sprite')
@@ -1733,6 +1881,30 @@ const Maps = (() => {
     const hb = $('.mm-hint', root);
     if (hb) hb.textContent = hintText;
   }
+  const unitText = () => {
+    const u = unitOf(M);
+    return u.v ? `${fmtNum(u.v)} ${u.n}` : 'пока не задано';
+  };
+  const hasElev = () => M.layers.some(L => Object.keys(L.elev || {}).length);
+  // путь по гексам: сколько в гексе и темп в день вводит пользователь; итог рисуемого пути — в [data-mmroute]
+  function routeOpts(hint) {
+    if (M.grid.type !== 'hex') return hint('Путь по гексам — для карты с сеткой шестиугольников: сетку можно поменять справа');
+    const u = unitOf(M);
+    return `<label class="f inl">Гекс =<input type="number" min="0" step="any" data-mmm="unit" value="${u.v || ''}" placeholder="?"></label><input class="mm-un" data-mmm="unitName" value="${esc(u.n)}" title="Единица расстояния"><label class="f inl" title="Сколько отряд проходит за день — по правилам твоей игры">В день, ${u.v ? esc(u.n) : 'гексов'}<input type="number" min="0" step="any" data-mmm="pace" value="${M.pace || ''}" placeholder="?"></label><b class="mm-route" data-mmroute="1">${draft && draft.route ? routeInfo(draft.pts) : ''}</b>${hint(
+      'Щелкай по гексам пути; двойной щелчок или Enter — готово. Выбранная линия на этой карте тоже показывает гексы и дни'
+    )}`;
+  }
+  // итог пути: гексы, расстояние (если задано, сколько в гексе) и дни (если задан темп)
+  function routeInfo(P) {
+    const n = hexSteps(P, M.cell),
+      u = unitOf(M),
+      pace = Number(M.pace) || 0;
+    let s = `Гексов: ${n}`;
+    if (u.v) s += ` · ${fmtNum(n * u.v)} ${u.n}`;
+    if (pace > 0) s += ` · дней: ${fmtNum(Math.round(((u.v ? n * u.v : n) / pace) * 10) / 10)}`;
+    return s;
+  }
+  const hexSnap = p => hexXY(hexAt(p[0], p[1], M.cell), M.cell);
   const dstyle = () => {
     const st = dst(M);
     return `<label class="f inl">Стиль<select data-mmo="dstyle">${Object.entries(DSTYLE)
@@ -1758,7 +1930,9 @@ const Maps = (() => {
         .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
-      <div class="row gap"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button></div></div>
+      <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Клетка =<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
+      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button></div></div>
+      ${genBlock()}${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
         .reverse()
@@ -1842,6 +2016,9 @@ const Maps = (() => {
     if (it.t === 'label') return 'Подпись';
     if (it.t === 'door') return 'Дверь';
     if (it.t === 'pin') return 'Метка лора';
+    if (it.t === 'room') return 'Комната ' + (roomNums(M).get(it.id) || '');
+    if (it.t === 'scale') return 'Линейка масштаба';
+    if (it.t === 'compass') return 'Роза ветров';
     return it.t;
   }
   function props(it) {
@@ -1889,7 +2066,27 @@ const Maps = (() => {
       return `${kinds(LINES, it.kind)}${grid2(
         f('color', 'Цвет', it.color || Ln.color, 'color'),
         f('w', 'Ширина', it.w || Math.round(((Ln.w * M.cell) / 50) * 2) / 2, 'number', ' min="0.5" max="80" step="0.5"')
-      )}${opac(it.op ?? Ln.op)}${rough()}${chk('smooth', 'Сглаживать (кривая)', it.smooth !== false)}${chk('closed', 'Замкнуть', !!it.closed)}<p class="muted small">Точек: ${it.pts.length}. Тяни точки на карте, «+» добавляет новую.</p>${tf}`;
+      )}${opac(it.op ?? Ln.op)}${rough()}${chk('smooth', 'Сглаживать (кривая)', it.smooth !== false)}${chk('closed', 'Замкнуть', !!it.closed)}<p class="muted small">Точек: ${it.pts.length}. Тяни точки на карте, «+» добавляет новую.</p>${
+        M.grid.type === 'hex' ? `<p class="small"><b>${routeInfo(it.pts)}</b></p>` : ''
+      }${tf}`;
+    }
+    if (it.t === 'room') {
+      const { p, title } = loreOf(it);
+      return `${f('note', 'Заметка (видит только ведущий)', it.note, 'text')}<div class="row gap"><button type="button" class="btn ghost sm" data-mmrlink="${it.id}">${it.page ? 'Другая страница лора' : 'Связать с лором'}</button>${
+        it.page && p ? `<button type="button" class="btn sm" data-mmropen="${it.id}">${esc(title)}</button>` : ''
+      }</div>${f('size', 'Размер номера', it.size || Math.round(Math.max(18, M.cell * 0.7)), 'number', ' min="10" max="200" step="2"')}`;
+    }
+    if (it.t === 'scale' || it.t === 'compass') {
+      const D = sprDef(M),
+        cols = grid2(f('color', 'Линии', it.color || D.color, 'color'), f('fill', 'Заливка', it.fill || D.fill, 'color'));
+      if (it.t === 'scale')
+        return `${f('cells', 'Длина, клеток', it.cells || 5, 'number', ' min="1" max="100" step="1"')}<p class="muted small">Клетка карты — ${unitText()}: поменять можно в свойствах карты.</p>${cols}`;
+      return `<label class="f">Вид<select data-mmp="style">${Object.entries(COMPASS)
+        .map(([k, n]) => `<option value="${k}"${(it.style || 'arrow') === k ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select></label>${grid2(
+        f('size', 'Размер', it.size || 120, 'number', ' min="20" max="1200" step="10"'),
+        f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')
+      )}${cols}${tf}`;
     }
     if (it.t === 'sprite') {
       const D = sprDef(M);
@@ -1933,6 +2130,22 @@ const Maps = (() => {
   }
   const layerOf = id => M.layers.find(L => L.items.some(x => x.id === id));
   const isClosed = it => it.t === 'area' || !!it.closed;
+  // рамка элемента в координатах карты: getBBox не учитывает transform самого элемента (значки, подписи, розы ветров)
+  function boxOf(el) {
+    const b = el.getBBox(),
+      t = el.transform && el.transform.baseVal.consolidate();
+    if (!t) return b;
+    const { a, b: mb, c, d, e, f } = t.matrix,
+      P = [
+        [b.x, b.y],
+        [b.x + b.width, b.y],
+        [b.x, b.y + b.height],
+        [b.x + b.width, b.y + b.height],
+      ].map(([x, y]) => [a * x + c * y + e, mb * x + d * y + f]),
+      xs = P.map(q => q[0]),
+      ys = P.map(q => q[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  }
   function selBox() {
     const g = $('.mm-selbox', root);
     if (!g) return;
@@ -1942,7 +2155,7 @@ const Maps = (() => {
     if (!el || !el.getBBox) return;
     let h = '';
     try {
-      const b = el.getBBox(),
+      const b = boxOf(el),
         p = 6 / view.s;
       h = `<rect x="${b.x - p}" y="${b.y - p}" width="${b.width + 2 * p}" height="${b.height + 2 * p}" fill="none" stroke="#34d6c8" stroke-width="${2 / view.s}" stroke-dasharray="${6 / view.s} ${4 / view.s}" pointer-events="none"/>`;
     } catch (e) {
@@ -2004,7 +2217,7 @@ const Maps = (() => {
         a = `fill="${c}" fill-opacity=".18" stroke="${c}" stroke-width="${w}"`;
       g.innerHTML = draft.round
         ? `<ellipse cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" rx="${Math.abs(x2 - x1) / 2}" ry="${Math.abs(y2 - y1) / 2}" ${a}/>`
-        : `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" ${a}/>`;
+        : `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" rx="${draft.rad || 0}" ${a}/>`;
       return;
     }
     if (draft.t === 'shape') {
@@ -2016,7 +2229,12 @@ const Maps = (() => {
     }
     const P = draft.hover ? [...draft.pts, draft.hover] : draft.pts;
     if (!P.length) return void (g.innerHTML = '');
+    if (draft.route) {
+      const r = $('[data-mmroute]', root);
+      if (r) r.textContent = routeInfo(P);
+    }
     g.innerHTML =
+      (draft.route ? routeHexes(P, w) : '') +
       itemSVG({ ...draft, pts: P, id: 'tmp' }, M, false) +
       `<path d="${polyD(P, false)}" fill="none" stroke="#34d6c8" stroke-width="${w}" stroke-dasharray="${4 / view.s}"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${3 / view.s}" fill="#34d6c8"/>`).join('')}`;
   }
@@ -2062,7 +2280,13 @@ const Maps = (() => {
     draft = null;
     const pts = d.free ? simplify(d.pts, 2.5 / view.s + 1) : d.pts;
     if (d.t === 'area' && pts.length >= 3) addItem({ t: 'area', kind: d.kind, pts, smooth: d.smooth, ...d.col });
-    if (d.t === 'line' && pts.length >= 2) addItem({ t: 'line', kind: d.kind, pts, smooth: d.smooth, ...d.col });
+    if (d.t === 'line' && pts.length >= 2) {
+      const it = addItem({ t: 'line', kind: d.kind, pts, smooth: d.smooth, ...d.col });
+      if (it && d.route) {
+        sel = it.id;
+        toast(routeInfo(pts));
+      }
+    }
     paint();
     side();
   }
@@ -2216,8 +2440,9 @@ const Maps = (() => {
       }
       if (tool === 'room') {
         if (!canEdit()) return;
-        const a = [snap(p[0]), snap(p[1])];
-        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, round: opt.rshape === 'ellipse' };
+        const a = [snap(p[0]), snap(p[1])],
+          round = opt.rshape === 'ellipse';
+        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, round, rad: round ? 0 : (Number(opt.rrad) || 0) * M.cell };
         drag = { room: true };
         return tmp();
       }
@@ -2239,6 +2464,31 @@ const Maps = (() => {
         drag = { scatter: true, last: p };
         persist();
         return paint();
+      }
+      if (tool === 'deco') {
+        if (!canEdit()) return;
+        const it = addItem(
+          opt.deco === 'scale'
+            ? { t: 'scale', x: p[0], y: p[1], cells: Math.max(1, Math.round(Number(opt.decoCells) || 5)) }
+            : { t: 'compass', x: p[0], y: p[1], size: Math.round(M.cell * 3), style: opt.deco }
+        );
+        if (it) sel = it.id;
+        paint();
+        return side();
+      }
+      // путь по гексам: точки встают в середины гексов; черновик — обычная линия-тропа
+      if (tool === 'route') {
+        if (M.grid.type !== 'hex') return toast('Путь по гексам — для карты с сеткой шестиугольников', 'bad');
+        if (!canEdit()) return;
+        const q = hexSnap(p),
+          end = draft && draft.pts[draft.pts.length - 1];
+        if (!draft) draft = { t: 'line', kind: 'trail', pts: [q], smooth: false, free: false, col: {}, route: true };
+        else if (Math.hypot(end[0] - q[0], end[1] - q[1]) > 1) draft.pts.push(q);
+        return tmp();
+      }
+      if (tool === 'river') {
+        if (!canEdit()) return;
+        return riverFrom(p);
       }
       if (tool === 'pin') {
         if (!canEdit()) return;
@@ -2350,7 +2600,7 @@ const Maps = (() => {
         return;
       }
       if (draft && (draft.t === 'area' || draft.t === 'line')) {
-        draft.hover = p;
+        draft.hover = draft.route ? hexSnap(p) : p;
         return tmp();
       }
       if (brushMode()) {
@@ -2392,12 +2642,19 @@ const Maps = (() => {
       if (d.draw && draft && draft.free) finishDraft();
       if (d.room && draft) {
         const [x1, y1, x2, y2] = draft.r,
-          round = draft.round;
+          { round, rad } = draft;
         draft = null;
         if (x1 !== x2 && y1 !== y2) {
           snapshot();
-          if (d.field) paintMap(layer(), d.field, x1, y1, x2, y2, d.val, round);
-          else paintCells(layer(), x1, y1, x2, y2, !d.erase && !e.altKey, round);
+          const L = layer(),
+            add = !d.erase && !e.altKey;
+          if (d.field) paintMap(L, d.field, x1, y1, x2, y2, d.val, round);
+          else {
+            paintCells(L, x1, y1, x2, y2, add, round, rad);
+            if (!add) dropRooms(L);
+            // при включенных номерах новая комната получает свой номер
+            else if (M.nums) L.items.push({ id: uid(), t: 'room', x: (x1 + x2) / 2, y: (y1 + y2) / 2 });
+          }
           if (!d.field && !d.erase && !e.altKey && opt.furn && ROOM_THEMES[opt.furn]) {
             const gid = furnish(x1, y1, x2, y2, opt.furn, uid(), round);
             lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid, round } : null;
@@ -2409,13 +2666,14 @@ const Maps = (() => {
         side();
       }
       if (d.brush || d.scatter || d.paint) {
+        if (d.brush && d.erase) dropRooms(layer());
         persist();
         side();
       }
     };
     cv.ondblclick = () => {
       if (draft && (draft.t === 'area' || draft.t === 'line')) {
-        draft.pts.pop(); // второй щелчок двойного добавил лишнюю точку
+        if (!draft.route) draft.pts.pop(); // второй щелчок двойного добавил лишнюю точку (в пути по гексам — нет: тот же гекс)
         draft.hover = null;
         finishDraft();
       }
@@ -2496,7 +2754,25 @@ const Maps = (() => {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase(),
-      ru = { м: 'v', р: 'h', ф: 'a', д: 'l', к: 'r', и: 'b', в: 'd', ы: 's', е: 't', у: 'e', а: 'f', п: 'g', л: 'k', ь: 'm' },
+      ru = {
+        м: 'v',
+        р: 'h',
+        ф: 'a',
+        д: 'l',
+        к: 'r',
+        и: 'b',
+        в: 'd',
+        ы: 's',
+        е: 't',
+        у: 'e',
+        а: 'f',
+        п: 'g',
+        л: 'k',
+        ь: 'm',
+        т: 'n',
+        з: 'p',
+        ц: 'w',
+      },
       T = TOOLS.find(t => t[3].toLowerCase() === (ru[k] || k));
     if (T) setTool(T[0]);
   }
@@ -2597,6 +2873,451 @@ const Maps = (() => {
     persist();
     paint();
     side();
+  }
+
+  // ---------- генератор подземелья ----------
+  const GEN_SIZE = { s: [26, 18], m: [38, 26], l: [56, 40] }; // размер подземелья, клеток
+  // поля генератора: [подпись, варианты, только для комнат (не для пещеры)]
+  const GEN_OPTS = {
+    kind: ['Вид', { rooms: 'Комнаты и коридоры', cave: 'Пещера' }],
+    size: ['Размер', { s: 'Малое', m: 'Среднее', l: 'Большое' }],
+    rooms: ['Комнат', { few: 'Мало', mid: 'Средне', many: 'Много' }],
+    rsize: ['Комнаты', { tight: 'Тесные', normal: 'Обычные', wide: 'Просторные' }, true],
+    clen: ['Коридоры', { short: 'Короткие', normal: 'Обычные', long: 'Длинные' }, true],
+    cw: ['Ширина коридора', { 1: '1 клетка', 2: '2 клетки' }, true],
+    layout: ['План', { straight: 'Прямо', branch: 'С развилками', winding: 'Извилисто' }, true],
+    doors: ['Двери', { none: 'Нет', few: 'Мало', mid: 'Средне', many: 'Много' }, true],
+    rough: ['Неровность стен', { 0: 'Нет', 1: 'Слабая', 2: 'Средняя', 3: 'Сильная' }],
+  };
+  const GEN_SHAPES = { square: 'Квадратные', rough: 'Неровные', round: 'Круглые' };
+  function genBlock() {
+    if (!tactical(M)) return '';
+    const g = opt.gen,
+      cave = g.kind === 'cave',
+      head = `<div class="row between"><h4>Создать подземелье</h4><button type="button" class="x" data-mmgenfold="1" title="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
+    if (!opt.genOpen) return `<div class="mm-blk mm-gen">${head}</div>`;
+    const field = (k, [label, vals, onlyRooms]) =>
+        onlyRooms && cave
+          ? ''
+          : `<label class="f">${k === 'rooms' && cave ? 'Пустот' : label}<select data-mmg="${k}">${Object.entries(vals)
+              .map(([v, n]) => `<option value="${v}"${String(g[k]) === v ? ' selected' : ''}>${n}</option>`)
+              .join('')}</select></label>`,
+      themes = Object.entries(ROOM_THEMES)
+        .map(([k, v]) => `<option value="${k}"${g.furn === k ? ' selected' : ''}>${v[0]}</option>`)
+        .join('');
+    return `<div class="mm-blk mm-gen">${head}<div class="grid2 small">${Object.entries(GEN_OPTS)
+      .map(([k, v]) => field(k, v))
+      .join('')}</div>${
+      cave
+        ? ''
+        : `<div class="mm-gsh"><span class="muted small">Формы комнат</span>${Object.entries(GEN_SHAPES)
+            .map(
+              ([k, n]) =>
+                `<label class="chk"><input type="checkbox" data-mmgs="${k}"${g.shapes.includes(k) ? ' checked' : ''}><span>${n}</span></label>`
+            )
+            .join('')}</div>`
+    }<div class="grid2 small"><label class="f">Обстановка<select data-mmg="furn"><option value="">Без обстановки</option><option value="random"${
+      g.furn === 'random' ? ' selected' : ''
+    }>Случайная</option>${themes}</select></label><label class="f" title="Одно и то же зерно с теми же настройками дает ту же карту">Зерно<input data-mmg="seed" value="${esc(
+      g.seed
+    )}" placeholder="случайное"></label></div>
+      <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">Создать</button>${
+        genLast
+          ? '<button type="button" class="btn ghost sm" data-mmgen="again" title="Та же генерация с новым зерном">Еще раз</button>'
+          : ''
+      }${genLast ? `<span class="muted small">зерно ${esc(genLast.seed)}</span>` : ''}</div>
+      <p class="muted small">Получатся обычные комнаты, коридоры и двери на слое подземелья: их можно править всеми инструментами. Ctrl+Z убирает все сразу.</p></div>`;
+  }
+  // слой для генерации: текущий, если он подземелья или свой; иначе слой подземелья карты (layerFor); нет — null
+  function genLayer() {
+    layerFor('room');
+    const L = layer();
+    return !L.role || L.role === 'dungeon' ? L : null;
+  }
+  // на боевой карте слоя подземелья нет: новый над землей
+  function addDungeonLayer() {
+    const L = {
+        id: uid(),
+        name: 'Подземелье',
+        role: 'dungeon',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        items: [],
+        cells: [],
+        mat: {},
+        elev: {},
+      },
+      at = M.layers.findIndex(l => l.role === 'terrain');
+    M.layers.splice(at + 1, 0, L);
+    M.active = L.id;
+    return L;
+  }
+  // генерация: клетки, двери и номера комнат на слое подземелья, обстановка — на слое обстановки.
+  // Вся генерация — один шаг отмены; «Еще раз» возвращает карту к снимку до генерации и создает заново с новым зерном.
+  function generate(again) {
+    const g = opt.gen;
+    if (again && genLast) {
+      M = JSON.parse(genLast.base);
+      store.maps[store.maps.findIndex(m => m.id === M.id)] = M;
+    } else {
+      const L0 = genLayer();
+      if (L0 && !canEdit()) return;
+      if (L0 && (L0.cells || []).length && !confirm(`На слое «${L0.name}» уже есть подземелье. Заменить его новым?`)) return;
+      snapshot();
+      genLast = { base: hist[hist.length - 1] };
+    }
+    const L = genLayer() || addDungeonLayer(),
+      [w, h] = GEN_SIZE[g.size] || GEN_SIZE.m,
+      seed = again || !String(g.seed).trim() ? String(Math.floor(Math.random() * 1e6)) : String(g.seed).trim(),
+      grew = M.w < w * M.cell || M.h < h * M.cell,
+      R = (g.kind === 'cave' ? genCave : genDungeon)({ ...g, w, h, seed }),
+      s = step();
+    M.w = Math.max(M.w, w * M.cell);
+    M.h = Math.max(M.h, h * M.cell);
+    // подземелье посередине карты, со сдвигом на целые клетки (2 полуклетки)
+    const ox = 2 * Math.floor((M.w / M.cell - w) / 2),
+      oy = 2 * Math.floor((M.h / M.cell - h) / 2);
+    L.cells = R.cells.map(([i, j]) => ck(i + ox, j + oy));
+    L.items = L.items.filter(it => it.t !== 'door' && it.t !== 'room');
+    for (const d of R.doors) L.items.push({ id: uid(), t: 'door', x: (d.x + ox) * s, y: (d.y + oy) * s, v: d.v });
+    const rooms = genRooms(R.rooms, g.kind === 'cave', ox, oy);
+    M.nums = true;
+    for (const r of rooms) L.items.push({ id: uid(), t: 'room', x: (r.rect[0] + r.rect[2]) / 2, y: (r.rect[1] + r.rect[3]) / 2 });
+    for (const X of M.layers) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg'));
+    if (g.furn) furnishRooms(rooms, g, seed, new Set(L.cells));
+    genLast.seed = seed;
+    sel = null;
+    lastFurn = null;
+    persist();
+    paint();
+    if (grew) fit();
+    tools();
+    side();
+    toast(
+      `Готово: ${g.kind === 'cave' ? 'залов' : 'комнат'} ${rooms.length}, дверей ${R.doors.length}${grew ? `. Карта стала ${w}×${h} клеток` : ''}`
+    );
+  }
+  // комнаты генератора → прямоугольники в px по порядку чтения (сверху вниз полосами по 4 клетки, слева направо)
+  function genRooms(list, cave, ox, oy) {
+    const s = step(),
+      out = list.map(r => {
+        if (cave) {
+          const cx = (r.i + ox + 0.5) * s,
+            cy = (r.j + oy + 0.5) * s,
+            d = r.d * s;
+          return { rect: [cx - d, cy - d, cx + d, cy + d], round: true };
+        }
+        return { rect: [(r.x * 2 + ox) * s, (r.y * 2 + oy) * s, ((r.x + r.w) * 2 + ox) * s, ((r.y + r.h) * 2 + oy) * s], round: r.round };
+      });
+    return out.sort(byReading(r => [(r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2]));
+  }
+  const byReading = xy => (a, b) => {
+    const [ax, ay] = xy(a),
+      [bx, by] = xy(b),
+      band = M.cell * 4;
+    return Math.floor(ay / band) - Math.floor(by / band) || ax - bx;
+  };
+  // обстановка комнат генератора: тема одна для всех, случайная или пещерная; значки только на полу
+  function furnishRooms(rooms, g, seed, floor) {
+    const R = rnd(seed + 'f'),
+      list = Object.keys(ROOM_THEMES).filter(k => k !== 'cave'),
+      s = step();
+    rooms.forEach((r, i) => {
+      const theme = g.furn !== 'random' ? g.furn : g.kind === 'cave' ? 'cave' : list[Math.floor(R() * list.length)];
+      furnish(...r.rect, theme, seed + ':' + i, r.round, 'fg' + uid());
+    });
+    for (const L of M.layers)
+      L.items = L.items.filter(it => !String(it.furn || '').startsWith('fg') || floor.has(ck(Math.floor(it.x / s), Math.floor(it.y / s))));
+  }
+
+  // ---------- вид подземелья ----------
+  function lookBlock() {
+    const L = layer();
+    if (M.kind !== 'dungeon' && !M.layers.some(l => (l.cells || []).length)) return '';
+    const lk = lookOf(L, M),
+      sel = (k, label, obj) =>
+        `<label class="f">${label}<select data-mmdl="${k}">${Object.entries(obj)
+          .map(([v, n]) => `<option value="${v}"${String(lk[k]) === v ? ' selected' : ''}>${n}</option>`)
+          .join('')}</select></label>`;
+    return `<div class="mm-blk mm-look"><h4>Вид подземелья</h4><div class="grid2 small">${sel('hatch', 'Штриховка вокруг', HATCH)}${sel(
+      'shadow',
+      'Тень у стен',
+      SHADOW
+    )}${sel('rough', 'Стены от руки', { 0: 'Нет', 1: 'Слегка', 2: 'Заметно', 3: 'Сильно' })}<label class="chk"><input type="checkbox" data-mmdl="round"${
+      lk.round ? ' checked' : ''
+    }><span>Скруглять углы</span></label></div>${
+      (L.cells || []).length
+        ? `<label class="chk" title="Иначе вид общий для всей карты"><input type="checkbox" data-mmdlown="1"${L.dlook ? ' checked' : ''}><span>Свой вид у слоя «${esc(L.name)}»</span></label>`
+        : ''
+    }</div>`;
+  }
+  function onLook(t, ds) {
+    snapshot();
+    const L = layer();
+    if (ds.mmdlown) {
+      if (t.checked) L.dlook = { ...lookOf(L, M) };
+      else delete L.dlook;
+    } else {
+      const to = L.dlook || (M.dlook = M.dlook || {});
+      to[ds.mmdl] = ds.mmdl === 'round' ? t.checked : ds.mmdl === 'rough' ? Number(t.value) : t.value;
+    }
+    persist();
+    paint();
+    side();
+  }
+
+  // ---------- номера комнат и ключ ----------
+  const roomsOf = () => M.layers.flatMap(L => L.items.filter(it => it.t === 'room'));
+  function keyBlock() {
+    const R = roomsOf();
+    if (!tactical(M) && !R.length) return '';
+    return `<div class="mm-blk mm-key"><div class="row between"><h4>Комнаты</h4><label class="chk"><input type="checkbox" data-mmnums="1"${
+      M.nums ? ' checked' : ''
+    }><span>Номера комнат</span></label></div>${
+      R.length
+        ? `<ol class="mm-keyl">${R.map(
+            (it, i) =>
+              `<li${it.id === sel ? ' class="on"' : ''}><button type="button" class="mm-kn" data-mmrsel="${it.id}" title="Выбрать на карте">${i + 1}</button><input data-mmrn="${it.id}" value="${esc(
+                it.note || ''
+              )}" placeholder="Что здесь"><button type="button" class="x" data-mmrlink="${it.id}" title="${it.page ? 'Другая страница лора' : 'Связать со страницей лора'}">${icon('u-link')}</button>${
+                it.page
+                  ? `<button type="button" class="mm-klink" data-mmropen="${it.id}" title="Открыть страницу лора">${esc(loreOf(it).title)}</button>`
+                  : ''
+              }</li>`
+          ).join(
+            ''
+          )}</ol><div class="row gap"><button type="button" class="btn ghost sm" data-mmrenum="1" title="Номера по порядку чтения: сверху вниз, слева направо">Перенумеровать по порядку</button></div>`
+        : M.nums
+          ? '<p class="muted small">Новые комнаты получат номера сами.</p>'
+          : ''
+    }<p class="muted small">Номера и заметки видит только ведущий: на стол и в печать для игроков они не попадают.</p></div>`;
+  }
+  // номера для уже нарисованного подземелья: по залам (места дальше всего от стен) каждого слоя с клетками
+  function autoRooms() {
+    const s = step(),
+      W = Math.ceil(M.w / s),
+      H = Math.ceil(M.h / s);
+    for (const L of M.layers) {
+      if (!(L.cells || []).length) continue;
+      const F = new Uint8Array(W * H);
+      for (const k of L.cells) {
+        const [i, j] = k.split(',').map(Number);
+        if (i >= 0 && j >= 0 && i < W && j < H) F[j * W + i] = 1;
+      }
+      const list = chambers(F, W, H).map(c => ({ x: (c.i + 0.5) * s, y: (c.j + 0.5) * s }));
+      for (const c of list.sort(byReading(r => [r.x, r.y]))) L.items.push({ id: uid(), t: 'room', ...c });
+    }
+  }
+  // после стирания клеток: номер комнаты, под которым пола не осталось, убирается
+  function dropRooms(L) {
+    const S = new Set(L.cells || []),
+      s = step();
+    L.items = L.items.filter(it => it.t !== 'room' || S.has(ck(Math.floor(it.x / s), Math.floor(it.y / s))));
+  }
+  // кнопки ключа: выбрать номер на карте, связать с лором, открыть страницу лора
+  async function roomAct(ds) {
+    const it = findItem(ds.mmrsel || ds.mmrlink || ds.mmropen);
+    if (!it) return;
+    if (ds.mmropen) return G$.go && G$.go('lore', { loreBook: it.book, lorePage: it.page });
+    if (ds.mmrsel) {
+      sel = it.id;
+      return setTool('select');
+    }
+    const r = await askLorePage();
+    if (!r) return;
+    snapshot();
+    Object.assign(it, r);
+    persist();
+    side();
+  }
+  function renumber() {
+    snapshot();
+    for (const L of M.layers) {
+      const R = L.items.filter(it => it.t === 'room').sort(byReading(r => [r.x, r.y]));
+      L.items = [...L.items.filter(it => it.t !== 'room'), ...R];
+    }
+    persist();
+    paint();
+    side();
+  }
+  const legendOf = () => roomsOf().map((it, i) => [i + 1, [it.note, it.page && loreOf(it).title].filter(Boolean).join(' — ')]);
+
+  // ---------- река по высотам и путь по гексам ----------
+  // уровень полуклетки — наибольший из видимых слоев; исток — щелчок; итог — обычная линия «Река» (исток узкий)
+  function riverFrom(p) {
+    if (!hasElev()) return toast('Сначала подними местность инструментом «Высота»', 'bad');
+    const s = step(),
+      W = Math.ceil(M.w / s),
+      H = Math.ceil(M.h / s),
+      lv = new Map();
+    for (const L of M.layers)
+      if (L.visible !== false) for (const [k, v] of Object.entries(L.elev || {})) lv.set(k, Math.max(lv.get(k) || 0, Number(v) || 0));
+    const start = [Math.max(0, Math.min(W - 1, Math.floor(p[0] / s))), Math.max(0, Math.min(H - 1, Math.floor(p[1] / s)))],
+      { path, end } = riverPath((i, j) => lv.get(ck(i, j)) || 0, W, H, start, uid());
+    if (path.length < 3) return toast('Отсюда реке некуда течь: щелкни выше или дальше от края', 'bad');
+    const P = simplify(
+      path.map(([i, j]) => [(i + 0.5) * s, (j + 0.5) * s]),
+      s * 0.7
+    );
+    // у края карты река доходит до самой кромки
+    if (end === 'edge') {
+      const q = P[P.length - 1],
+        d = [q[0], M.w - q[0], q[1], M.h - q[1]],
+        k = d.indexOf(Math.min(...d));
+      P[P.length - 1] = k === 0 ? [0, q[1]] : k === 1 ? [M.w, q[1]] : k === 2 ? [q[0], 0] : [q[0], M.h];
+    }
+    const it = addItem({ t: 'line', kind: 'river', pts: wobble(P, s * 0.3, M.cell * 1.5, 'r' + uid(), false), smooth: true });
+    if (!it) return;
+    sel = it.id;
+    paint();
+    side();
+    toast(end === 'edge' ? 'Река дошла до края карты' : 'Река закончилась в низине: там может быть озеро');
+  }
+  // гексы рисуемого пути — подсветкой
+  function routeHexes(P, w) {
+    const c = M.cell,
+      r = c / Math.sqrt(3),
+      seen = new Set();
+    let d = '';
+    for (let i = 0; i < P.length; i++) {
+      const H = i ? hexLine(hexAt(...P[i - 1], c), hexAt(...P[i], c)) : [hexAt(...P[0], c)];
+      for (const h of H) {
+        if (seen.has(h.join())) continue;
+        seen.add(h.join());
+        const [x, y] = hexXY(h, c);
+        d +=
+          Array.from(
+            { length: 6 },
+            (_, k) =>
+              `${k ? 'L' : 'M'}${(x + r * Math.sin((k * Math.PI) / 3)).toFixed(1)} ${(y - r * Math.cos((k * Math.PI) / 3)).toFixed(1)}`
+          ).join('') + 'Z';
+      }
+    }
+    return `<path d="${d}" fill="#34d6c8" fill-opacity=".16" stroke="#34d6c8" stroke-width="${w}" pointer-events="none"/>`;
+  }
+
+  // ---------- печать в масштабе ----------
+  // нарисованная часть карты (px) по целым клеткам с полем в клетку: печать без пустых листов по краям; пусто — null
+  function contentBox() {
+    const s = step(),
+      X = [],
+      Y = [],
+      add = (x1, y1, x2, y2) => (X.push(x1, x2), Y.push(y1, y2));
+    for (const L of M.layers) {
+      if (L.visible === false) continue;
+      for (const k of [...(L.cells || []), ...Object.keys(L.mat || {}), ...Object.keys(L.elev || {})]) {
+        const [i, j] = k.split(',').map(Number);
+        add(i * s, j * s, (i + 1) * s, (j + 1) * s);
+      }
+      for (const it of L.items) {
+        if (it.pts) for (const [x, y] of [...it.pts, ...(it.rings || []).flat()]) add(x, y, x, y);
+        else if (it.t === 'scale') add(it.x, it.y, it.x + (it.cells || 5) * M.cell, it.y + M.cell);
+        else {
+          const r = (it.size || M.cell) / 2,
+            w = it.t === 'label' ? Math.max(r, (String(it.text).length * (it.size || 20) * 0.6) / 2) : r;
+          add(it.x - w, it.y - r, it.x + w, it.y + r);
+        }
+      }
+    }
+    if (!X.length) return null;
+    const c = M.cell;
+    return [
+      Math.max(0, Math.floor(Math.min(...X) / c) - 1) * c,
+      Math.max(0, Math.floor(Math.min(...Y) / c) - 1) * c,
+      Math.min(M.w, (Math.ceil(Math.max(...X) / c) + 1) * c),
+      Math.min(M.h, (Math.ceil(Math.max(...Y) / c) + 1) * c),
+    ];
+  }
+  // раскладка печати по настройкам окна: вся карта или только нарисованное
+  function planOf(o) {
+    const k = o.mm / M.cell,
+      [x0, y0, x1, y1] = (o.crop && contentBox()) || [0, 0, M.w, M.h];
+    return printPlan({
+      W: (x1 - x0) * k,
+      H: (y1 - y0) * k,
+      ox: x0 * k,
+      oy: y0 * k,
+      MW: M.w * k,
+      MH: M.h * k,
+      paper: o.paper,
+      land: o.land,
+      overlap: o.overlap,
+    });
+  }
+  // окно настроек печати: клетка (дюйм или 25 мм), бумага, положение, нахлест, для игроков; ответ — настройки или null
+  function askPrint() {
+    return new Promise(res => {
+      const o = document.createElement('div'),
+        cols = Math.round(M.w / M.cell),
+        rows = Math.round(M.h / M.cell);
+      o.className = 'mdl ask';
+      o.innerHTML = `<div class="mdl-b mm-tpl mm-print"><h3>Печать в масштабе</h3><p class="muted small">Карта ${cols}×${rows} клеток разложится на листы. Первый лист — как собрать и проверить масштаб.</p>
+        <div class="grid2 small"><label class="f">Клетка<select data-pr="mm"><option value="25.4">1 дюйм (25,4 мм)</option><option value="25">25 мм</option></select></label>
+        <label class="f">Бумага<select data-pr="paper">${Object.entries(PAPER)
+          .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
+          .join('')}</select></label>
+        <label class="f">Положение<select data-pr="land"><option value="">Книжное</option><option value="1">Альбомное</option></select></label>
+        <label class="f">Нахлест, мм<input type="number" data-pr="overlap" min="0" max="40" step="1" value="10"></label></div>
+        <label class="chk"><input type="checkbox" data-pr="crop" checked><span>Только нарисованное: без пустых листов по краям</span></label>
+        <label class="chk"><input type="checkbox" data-pr="players"><span>Для игроков: без номеров комнат и меток лора</span></label>
+        <p class="muted small mm-prn"></p>
+        <div class="row gap"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn ghost sm" data-ask="paper">На принтер</button><button type="button" class="btn sm" data-ask="pdf">PDF</button></div></div>`;
+      document.body.appendChild(o);
+      const val = k => o.querySelector(`[data-pr="${k}"]`),
+        read = () => ({
+          mm: Number(val('mm').value),
+          paper: val('paper').value,
+          land: !!val('land').value,
+          overlap: Math.max(0, Number(val('overlap').value) || 0),
+          crop: val('crop').checked,
+          players: val('players').checked,
+        }),
+        // сколько выйдет листов — сразу при смене настроек
+        count = () => {
+          const P = planOf(read());
+          o.querySelector('.mm-prn').textContent = `Листов с картой: ${P.pages.length} (${P.cols} × ${P.rows}) и лист сборки.`;
+        },
+        done = v => {
+          o.remove();
+          res(v);
+        };
+      count();
+      o.addEventListener('change', count);
+      o.addEventListener('click', e => {
+        const b = e.target.closest('[data-ask]');
+        if (b) return done(b.dataset.ask === '0' ? null : { ...read(), to: b.dataset.ask });
+        if (e.target === o) done(null);
+      });
+      o.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          done(null);
+        }
+      });
+    });
+  }
+  // листы печати во #print (как печать листа персонажа): картинка карты одна на все листы (SVG по ссылке blob:)
+  async function printMap(o) {
+    const url = URL.createObjectURL(new Blob([svgOf(M, { players: o.players })], { type: 'image/svg+xml' })),
+      P = planOf(o),
+      pr = $('#print') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print' })),
+      st = document.createElement('style');
+    pr.innerHTML = printHTML(url, P, { title: M.name, cellMm: o.mm, inch: o.mm === 25.4, legend: o.players ? [] : legendOf() });
+    await Promise.all([...pr.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    st.id = 'pstyle';
+    st.textContent = `@page { size: ${P.name}${P.land ? ' landscape' : ''}; margin: 0; }`;
+    document.head.appendChild(st);
+    document.body.classList.add('printing', 'mmprint');
+    try {
+      if (o.to === 'paper') await api.printPaper();
+      else if (await api.printPdf({ name: M.name, canvas: true })) toast(`PDF сохранен: листов ${P.pages.length + 1}`);
+    } finally {
+      document.body.classList.remove('printing', 'mmprint');
+      pr.innerHTML = '';
+      st.remove();
+      URL.revokeObjectURL(url);
+    }
   }
 
   // ---------- свои шаблоны: значки и узоры ----------
@@ -2766,7 +3487,7 @@ const Maps = (() => {
           if (it.t === 'door') continue;
           const el = s.querySelector(`[data-id="${it.id}"]`);
           if (!el || !el.getBBox) continue;
-          const b = el.getBBox(),
+          const b = boxOf(el),
             cx = b.x + b.width / 2,
             cy = b.y + b.height / 2;
           if (cx >= r[0] && cx <= r[0] + r[2] && cy >= r[1] && cy <= r[1] + r[3]) list.push(it);
@@ -2797,7 +3518,7 @@ const Maps = (() => {
   function selRect() {
     const el = sel && svgEl().querySelector(`[data-id="${sel}"]`);
     if (!el || !el.getBBox) return null;
-    const b = el.getBBox(),
+    const b = boxOf(el),
       p = 2;
     return [b.x - p, b.y - p, b.x + b.width + p, b.y + b.height + p];
   }
@@ -2829,6 +3550,13 @@ const Maps = (() => {
     const ds = b.dataset;
     if (ds.mmt) return setTool(ds.mmt);
     if (ds.mmrefurn) return refurnish();
+    if (ds.mmgenfold) {
+      opt.genOpen = !opt.genOpen;
+      return side();
+    }
+    if (ds.mmgen) return generate(ds.mmgen === 'again');
+    if (ds.mmrenum) return renumber();
+    if (ds.mmrsel || ds.mmrlink || ds.mmropen) return roomAct(ds);
     if (ds.mmpin && sel) {
       const it = findItem(sel);
       if (!it) return;
@@ -3020,6 +3748,43 @@ const Maps = (() => {
       sprQ = t.value;
       return sprFilter();
     }
+    // настройки генератора: только запоминаются; вид (комнаты или пещера) меняет набор полей
+    if (ds.mmg) {
+      opt.gen[ds.mmg] = ds.mmg === 'cw' || ds.mmg === 'rough' ? Number(t.value) : t.value;
+      if (ds.mmg === 'kind' && e.type === 'change') side();
+      return;
+    }
+    if (ds.mmgs) {
+      if (e.type !== 'change') return;
+      const S = new Set(opt.gen.shapes);
+      if (t.checked) S.add(ds.mmgs);
+      else if (S.size > 1) S.delete(ds.mmgs);
+      else t.checked = true; // хотя бы одна форма комнат
+      opt.gen.shapes = Object.keys(GEN_SHAPES).filter(k => S.has(k));
+      return;
+    }
+    if (ds.mmdl || ds.mmdlown) return e.type === 'change' && onLook(t, ds);
+    if (ds.mmnums) {
+      if (e.type !== 'change') return;
+      snapshot();
+      M.nums = t.checked;
+      if (M.nums && !roomsOf().length) autoRooms();
+      persist();
+      paint();
+      tools();
+      return side();
+    }
+    // заметка комнаты в ключе: один шаг отмены на всю правку поля
+    if (ds.mmrn) {
+      const it = findItem(ds.mmrn);
+      if (!it) return;
+      if (!t._snap) {
+        snapshot();
+        t._snap = true;
+      }
+      it.note = t.value;
+      return persist();
+    }
     if (ds.mmo) {
       const v = t.type === 'checkbox' ? t.checked : num ? Number(t.value) : t.value;
       if (ds.mmo === 'dstyle') {
@@ -3033,7 +3798,8 @@ const Maps = (() => {
       }
       opt[ds.mmo] = ds.mmo === 'elev' ? Number(v) : v;
       // смена вида или формы меняет набор полей и цвета вида
-      if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat', 'smode', 'furn'].includes(ds.mmo)) tools();
+      if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat', 'smode', 'furn', 'rshape', 'deco'].includes(ds.mmo))
+        tools();
       return;
     }
     // цвет и ширина до нанесения: запоминаются для этого вида
@@ -3078,7 +3844,18 @@ const Maps = (() => {
           M.grid.show = t.value !== 'none';
         }
         if (ds.mmm === 'bg') M.bg = t.value;
+        // масштаб клетки и темп пути: пустое поле — не задано
+        if (ds.mmm === 'unit' || ds.mmm === 'pace') {
+          if (t.value === '' || !(Number(t.value) > 0)) delete M[ds.mmm];
+          else M[ds.mmm] = Number(t.value);
+        }
+        if (ds.mmm === 'unitName') M.unitName = t.value.trim();
         paint();
+        // эти поля есть и справа, и в строке пути по гексам: перерисовывается другая панель, фокус в этой не теряется
+        if (['unit', 'unitName', 'pace'].includes(ds.mmm)) {
+          if (t.closest('.mm-side')) tools();
+          else side();
+        }
       }
       return persist();
     }
@@ -3141,6 +3918,10 @@ const Maps = (() => {
       return;
     }
     if (kind === 'table') return toTable();
+    if (kind === 'print') {
+      const o = await askPrint();
+      if (o) await printMap(o);
+    }
   }
   // на стол: новая сцена с картинкой карты, сеткой по размеру клетки стола и стенами (стены подземелья, линии «Стена», двери)
   // отрезок стены без участков под дверями: дверь лежит на отрезке (близко к нему и вдоль него) — вырезается ее ширина
@@ -3258,7 +4039,7 @@ const Maps = (() => {
     loops,
     wallSegs,
     newMap,
-    _dbg: () => ({ M, store, view, tool, opt, sel, areaBool }),
+    _dbg: () => ({ M, store, view, tool, opt, sel, areaBool, steps: hist.length }),
   };
 })();
 
