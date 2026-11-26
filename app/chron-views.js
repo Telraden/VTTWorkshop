@@ -526,7 +526,7 @@ function makeViews(X) {
                         )
                         .join(' ')}\
                       </p>\
-                      <div class="row gap"><button type="button" class="btn sm" data-thdone="1">Готово</button><button type="button" class="btn danger sm" data-thdel="${x.id}\
+                      ${X.clues.edit(x)}<div class="row gap"><button type="button" class="btn sm" data-thdone="1">Готово</button><button type="button" class="btn danger sm" data-thdel="${x.id}\
                       ">Удалить</button>\
                       </div></div>`
                     : HTM`<div class="ch-th" draggable="true" data-thdrag="${x.id}"><b>${esc(x.title)}</b>${
@@ -548,7 +548,7 @@ function makeViews(X) {
                             <small class="muted">Целей выполнено: ${x.goals.filter(g => g.done).length} из ${x.goals.length}</small>`
                           : ''
                       }\
-                      ${x.giver ? `<small>Поручил: ${esc(x.giver)}</small>` : ''}${x.reward ? `<small>Награда: ${esc(x.reward)}</small>` : ''}${
+                      ${X.clues.card(x)}${x.giver ? `<small>Поручил: ${esc(x.giver)}</small>` : ''}${x.reward ? `<small>Награда: ${esc(x.reward)}</small>` : ''}${
                         (x.refs || []).length ? `<small>${x.refs.map(r => esc(X.nm(r))).join(', ')}</small>` : ''
                       }\
                       <button \

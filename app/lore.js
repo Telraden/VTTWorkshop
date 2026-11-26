@@ -4,6 +4,8 @@ import { HTM, $, Parts, cleanHTML, esc, icon, uid } from './util.js';
 import { icoSrc } from './icons.js';
 import { makeEvents } from './lore-events.js';
 import { makeViews } from './lore-views.js';
+import { makeLoreGraph } from './lore-graph.js';
+import { Secrets } from './lore-secrets.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Lore: () => Lore });
 // Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
@@ -18,7 +20,20 @@ const Lore = (() => {
     campaign: ['Сессии', 'Лор', 'Народы', 'Хоумрулы', 'Персонажи', 'Места', 'Фракции', 'Предметы', 'Квесты', 'Раздаточные', 'Заметки'],
     setting: ['Места', 'Народы', 'Фракции', 'Боги и культы', 'История', 'Предметы', 'Существа', 'Заметки'],
   };
-  const st = { book: null, cat: '', q: '', page: null, edit: false, sort: 'az', fold: new Set(), home: true, camps: false };
+  const st = {
+    book: null,
+    cat: '',
+    q: '',
+    page: null,
+    edit: false,
+    sort: 'az',
+    fold: new Set(),
+    home: true,
+    camps: false,
+    // граф ссылок вместо страницы и его фильтр: книга ('' — эта, '*' — все), тип страницы, метка
+    graph: false,
+    gf: { book: '', type: '', tag: '' },
+  };
   // типы страниц (по мотивам Monk's Enhanced Journal): подпись в списке, фильтр, свои поля у типа
   const PT = {
     '': ['Заметка', []],
@@ -34,6 +49,9 @@ const Lore = (() => {
   const scrub = b => {
     (b.pages || []).forEach(p => {
       if (p.html) p.html = cleanHTML(p.html);
+      Object.values(p.secrets || {}).forEach(x => {
+        if (x && x.html) x.html = cleanHTML(x.html);
+      });
     });
     ((b.chron || {}).sess || []).forEach(x => {
       if (x.html) x.html = cleanHTML(x.html);
@@ -171,10 +189,15 @@ const Lore = (() => {
     persist();
     return p;
   }
+  // [[Название]] или [[Название|текст]]; [[/r 2d6]] — бросок в тексте, а не ссылка
+  const LINK_RE = /\[\[([^\]|]{1,80})(?:\|([^\]]{1,80}))?\]\]/g,
+    isRoll = t => /^\s*\/(r|б)\s/i.test(t);
+  // названия страниц, на которые ссылается текст
+  const targets = html => [...(html || '').matchAll(LINK_RE)].map(m => m[1]).filter(t => !isRoll(t));
   // [[Название]] → ссылка; несуществующая страница — пунктиром, клик создаст ее
   function linkify(b, html) {
-    return (html || '').replace(/\[\[([^\]|]{1,80})(?:\|([^\]]{1,80}))?\]\]/g, (m, t, txt) => {
-      if (/^\s*\/(r|б)\s/i.test(t)) return m;
+    return (html || '').replace(LINK_RE, (m, t, txt) => {
+      if (isRoll(t)) return m;
       const f = findAny(b, t),
         p = f && f.p;
       return `<a href="#" class="lk${p ? '' : ' miss'}${f && f.b !== b ? ' up' : ''}" data-lk="${esc(t)}">${esc(txt || t)}</a>`;
@@ -183,7 +206,8 @@ const Lore = (() => {
   const backlinks = (b, p) => {
     const k = '[[' + p.title.toLowerCase();
     return b.pages.filter(x => {
-      const h = (x.html || '').toLowerCase();
+      // ссылка из секрета тоже считается: ведущий видит все
+      const h = Secrets.expand(x, 'edit').toLowerCase();
       return x !== p && (h.includes(k + ']]') || h.includes(k + '|'));
     });
   };
@@ -347,7 +371,9 @@ const Lore = (() => {
             .join('');
       root.innerHTML = HTM`<div class="lr lr3">
         <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку сеттингов и кампаний">← Библиотека</button>\
-        <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b><nav class="lr-tabs" aria-label="Разделы">\
+        <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>\
+        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Страницы узлами, [[ссылки]] ребрами">${icon('u-relationships')}Граф</button>\
+        <nav class="lr-tabs" aria-label="Разделы">\
         <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
           .map(
             c =>
@@ -398,11 +424,12 @@ const Lore = (() => {
           \
         <ul class="lr-list">${list || '<li class="muted">Пусто</li>'}</ul>\
         </aside>
-        <section class="lr-m blk">${p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
-      if (p && st.edit) {
+        <section class="lr-m blk">${st.graph ? LG.html(b) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
+      if (st.graph) LG.mount($('.lg-box', root), b);
+      else if (p && st.edit) {
         const ed = $('.lr-ed', root);
         ed.oninput = () => {
-          p.html = ed.innerHTML;
+          Secrets.store(p, ed);
           p.updated = new Date().toISOString();
           persist();
         };
@@ -442,9 +469,32 @@ const Lore = (() => {
       },
     };
     const { pageHTML, bookHTML } = makeViews($Views);
+    // страница другой книги (из графа): переключить книгу и открыть
+    const openAt = (bid, pid) => {
+      const bk = db.books.find(x => x.id === bid),
+        pg = bk && bk.pages.find(x => x.id === pid);
+      if (!pg) return;
+      st.book = bk.id;
+      st.home = false;
+      st.cat = '';
+      go(pg);
+    };
+    // Лор: граф ссылок — в lore-graph.js
+    const LG = makeLoreGraph({
+      get db() {
+        return db;
+      },
+      st,
+      PT,
+      findAny,
+      targets,
+      persist,
+      openAt,
+    });
     const go = (pg, edit = false, nohist = false) => {
       st.page = pg ? pg.id : null;
       st.edit = edit;
+      st.graph = false;
       if (pg && !nohist) {
         st.hist = (st.hist || []).slice(0, (st.hi ?? -1) + 1);
         if (st.hist[st.hist.length - 1] !== pg.id) st.hist.push(pg.id);
@@ -513,6 +563,9 @@ const Lore = (() => {
       },
       get linkMentions() {
         return linkMentions;
+      },
+      get openAt() {
+        return openAt;
       },
     };
     const {} = makeEvents($Events);

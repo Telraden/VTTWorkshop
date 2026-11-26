@@ -1,5 +1,6 @@
 import { HTM, esc, icon } from './util.js';
 import { G$ } from './reg.js';
+import { Secrets } from './lore-secrets.js';
 // Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeViews(X) {
@@ -53,14 +54,16 @@ function makeViews(X) {
         ['quote', 'Цитата'],
         ['link', '[[Ссылка]]'],
         ['image', 'Картинка в текст'],
+        ['secret', 'Секрет'],
         ['clear', 'Без формата'],
       ]
         .map(([k, l]) => `<button type="button" class="btn ghost sm" data-lfmt="${k}">${l}</button>`)
         .join('')}</div>
       \
-        <div class="lr-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${p.html || '<p></p>'}</div>
+        <div class="lr-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
       <p class="muted small">Ссылка на другую \
-        страницу: [[Название]] или [[Название|текст ссылки]]. Если такой страницы нет, по клику она создастся.</p>
+        страницу: [[Название]] или [[Название|текст ссылки]]. Если такой страницы нет, по клику она создастся. \
+        «Секрет» прячет абзац под курсором от игроков, пока ты его не откроешь.</p>
       <div class="row gap">\
         <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''
@@ -100,7 +103,7 @@ function makeViews(X) {
       })()}<p \
       class="muted small">${esc(p.cat)}${
         (p.tags || []).length ? ' · ' + p.tags.map(esc).join(', ') : ''
-      }${p.gm ? ' · только ведущему' : ''} \
+      }${p.gm ? ' · только ведущему' : ''}${Secrets.count(p).closed ? ' · закрытых секретов: ' + Secrets.count(p).closed : ''} \
       · изменено ${new Date(p.updated).toLocaleDateString('ru-RU')}</p>
       ${(() => {
         const n = ((b.chron || {}).npcs || []).find(x => x.name.toLowerCase() === p.title.toLowerCase());
@@ -115,7 +118,7 @@ function makeViews(X) {
         pf.length ? `<dl class="lr-pf">${pf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''
       }${p.img ? `<img class="lr-cover" src="${p.img}" alt="">` : ''}\
       <div \
-      class="lr-v">${X.linkify(b, p.html) || '<p class="muted">Пусто. Нажми «Править».</p>'}</div>
+      class="lr-v">${X.linkify(b, Secrets.expand(p, 'gm')) || '<p class="muted">Пусто. Нажми «Править».</p>'}</div>
       ${(() => {
         const ch = b.pages
           .filter(x => x.parent === p.id)
@@ -236,6 +239,7 @@ function makeViews(X) {
       <div class="row gap">\
       <button type="button" class="btn ghost sm" data-lexp="json">${icon('export')}Файл книги (.json)</button><button type="button" class="btn ghost sm" data-lexp="md">Markdown \
       (.md)</button>\
+      <button type="button" class="btn ghost sm" data-lexp="mdp" title="Без страниц «только ведущему» и без закрытых секретов">Markdown для игроков</button>\
       <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Книга из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}\
       Готовые \
       справки</button>\
