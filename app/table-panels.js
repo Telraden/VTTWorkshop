@@ -4,6 +4,7 @@ import { HTM, $, Ammo, clone, esc, icon, rollExpr, sign, toast, uid } from './ut
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { d20, d6, dF, fTxt } from './combat.js';
+import { SIDES, sideDef, sideName } from './token-side.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -242,6 +243,9 @@ function makePanels(T) {
       value="${t.size}">\
       </label><label class="f" title="Насколько токен выше пола: летит, стоит на ящике, на балконе">Над полом, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${t.elev ?? ''}" placeholder="0"></label>\
       <label class="f" title="Пусто — по размеру: ${T.tokH({ size: t.size })} ${esc(TS.sc.grid.unitName || '')}. Глаза — на этой высоте над полом">Рост, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label>
+      <label class="f" title="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side"><option value="">Как обычно: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(
+        ([k, n]) => `<option value="${k}"${t.side === k ? ' selected' : ''}>${n}</option>`
+      ).join('')}</select></label>
       ${
         ch
           ? ''

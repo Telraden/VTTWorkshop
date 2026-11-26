@@ -1,10 +1,13 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, askText, esc, icon, imgX, toast, uid } from './util.js';
 import { Lore } from './lore.js';
+import { Cut } from './tokens-cut.js';
+import { makeMinis } from './tokens-minis.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Tokens: () => Tokens });
 // Мастерская токенов (по мотивам Token Stamp): картинка в круге, квадрате или шестиугольнике, сдвиг, масштаб и поворот,
 // фон, рамка (готовые стили или своя PNG), подпись, выгрузка PNG, токен персонажу, своя библиотека токенов.
+// Части: удаление фона — tokens-cut.js, бумажные фигурки — tokens-minis.js, пакетная обработка — здесь (runBatch).
 // VTT Workshop © Sardor Isakhodjaev
 const Tokens = (() => {
   const SZ = 512,
@@ -118,7 +121,8 @@ const Tokens = (() => {
     root = null,
     cv = null,
     imgs = {},
-    lib = [];
+    lib = [],
+    minis = null;
   const im = src => {
     if (!src) return null;
     if (!imgs[src]) {
@@ -129,6 +133,15 @@ const Tokens = (() => {
     }
     return imgs[src].complete && imgs[src].naturalWidth ? imgs[src] : null;
   };
+  // то же, но с ожиданием загрузки: пакету нужно, чтобы картинка была готова до рисования
+  function imgReady(src) {
+    if (!src || im(src)) return Promise.resolve();
+    if (imgs[src].complete) return Promise.reject(new Error('картинка не открылась'));
+    return new Promise((res, rej) => {
+      imgs[src].addEventListener('load', res, { once: true });
+      imgs[src].addEventListener('error', rej, { once: true });
+    });
+  }
   function path(g, s, r, c = SZ / 2) {
     g.beginPath();
     if (s === 'circle') g.arc(c, c, r, 0, Math.PI * 2);
@@ -347,8 +360,8 @@ const Tokens = (() => {
             forC.portrait ? 'Портрет персонажа уже подставлен.' : 'У персонажа нет портрета: вставьте или перетащите картинку.'
           }</span></div>`
         : ''
-    }<div class="tk-cv"><canvas width="${SZ}" height="${SZ}">\
-      </canvas></div>
+    }<div class="tk-cv tk-main"><canvas width="${SZ}" height="${SZ}">\
+      </canvas></div><div class="tkc" hidden></div>
       <p class="muted small">Тяни картинку мышью, колесо — масштаб. Картинку можно вставить из буфера (Ctrl+V) или перетащить файл в \
       окно.</p>
       <div class="row gap">\
@@ -357,6 +370,7 @@ const Tokens = (() => {
         .map(c => `<option value="${c.id}">${esc(c.name || 'Без имени')}</option>`)
         .join('')}</select>\
       <button type="button" class="btn ghost sm" data-tka="fit" title="Уместить картинку целиком в рамку">По размеру</button><button type="button" class="btn ghost sm" data-tka="reset">Сбросить</button>\
+      <button type="button" class="btn ghost sm" data-tka="cut" title="Убрать фон у картинки: палочка, ластик, вернуть">Убрать фон</button>\
       </div></section>
       <section class="blk tk-r"><div class="tk-opts"></div>
       <h3>Готово</h3><div class="row gap">\
@@ -385,8 +399,14 @@ const Tokens = (() => {
           : '';
       })()}
       <h3>Библиотека токенов <small class="muted tk-n">${lib.length}</small>\
-      </h3><div class="tk-lib"></div></section></div>`;
+      </h3><div class="tk-lib"></div>
+      <details class="tk-more" data-tkm="batch"><summary>Пакетом: много картинок сразу</summary>${batchHTML()}</details>
+      <details class="tk-more" data-tkm="minis"><summary>Бумажные фигурки для печати</summary><div class="tk-minis"></div></details>\
+      </section></div>`;
     cv = $('canvas', el);
+    Cut.close();
+    minis = makeMinis($('.tk-minis', el), () => lib);
+    $('[data-tkm="minis"]', el).ontoggle = e => e.target.open && minis.show();
     opts();
     drawLib();
     render();
@@ -453,6 +473,11 @@ const Tokens = (() => {
     el.onchange = async e => {
       const t = e.target,
         a = t.dataset.tka;
+      if (t.dataset.tkb === 'files') {
+        const F = [...t.files];
+        t.value = ''; // тот же набор файлов можно выбрать еще раз
+        return runBatch(F);
+      }
       if (t.dataset.tk && t.tagName === 'SELECT') {
         st[t.dataset.tk] = t.dataset.tk === 'size' ? Number(t.value) : t.value;
         // готовая рамка идет за формой токена: у каждой формы свой набор
@@ -554,6 +579,8 @@ const Tokens = (() => {
         render();
       }
       if (a === 'frame') return pickFrame();
+      if (a === 'cut') return cutBg();
+      if (a === 'batch') return $('[data-tkb="files"]', root).click();
       if (b.dataset.tkr) {
         st[b.dataset.tkr] = def()[b.dataset.tkr];
         opts();
@@ -621,16 +648,97 @@ const Tokens = (() => {
     opts();
     render();
   }
+  // удаление фона: на время правки поле токена прячется, готовая картинка (PNG с прозрачностью) встает вместо исходной
+  async function cutBg() {
+    if (!st.src) return toast('Сначала добавь картинку', 'bad');
+    const main = $('.tk-main', root);
+    main.hidden = true;
+    try {
+      await Cut.open($('.tkc', root), st.src, out => {
+        main.hidden = false;
+        if (!out) return;
+        st.src = out;
+        render();
+        toast('Фон убран');
+      });
+    } catch (e) {
+      main.hidden = false;
+      toast('Картинку не удалось открыть для правки', 'bad');
+    }
+  }
+  const fileUrl = f =>
+    new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = rej;
+      fr.readAsDataURL(f);
+    });
   function readFile(f) {
-    const fr = new FileReader();
-    fr.onload = () => {
-      st.src = fr.result;
+    fileUrl(f).then(d => {
+      st.src = d;
       st.zoom = 1;
       st.x = st.y = 0;
       opts();
       render();
-    };
-    fr.readAsDataURL(f);
+    });
+  }
+  // ---------- пакет: много картинок с текущими настройками сразу в библиотеку ----------
+  const batchHTML = () =>
+    HTM`<div class="tk-batch"><p class="muted small">Каждая картинка получит текущие форму, фон, рамку, тонировку и подпись \
+      и сразу ляжет в библиотеку.</p><label class="chk"><input type="checkbox" data-tkb="name" checked><span>Подпись из имени файла</span></label>\
+      <div class="row gap"><button type="button" class="btn sm" data-tka="batch">${icon('import')}Выбрать картинки…</button>\
+      <input type="file" accept="image/*" multiple hidden data-tkb="files"></div>\
+      <div class="tk-prog" hidden><progress max="1" value="0"></progress><span class="small muted"></span></div></div>`;
+  // «goblin_archer-2.png» → «goblin archer 2»
+  const fileLabel = n =>
+    n
+      .replace(/\.[^.]+$/, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
+  function progress(i, n) {
+    const p = $('.tk-prog', root);
+    if (!p) return;
+    p.hidden = false;
+    $('progress', p).max = n;
+    $('progress', p).value = i;
+    $('span', p).textContent = i < n ? `${i} из ${n}` : `Готово: ${n}`;
+  }
+  // одна картинка пакета: рецепт — текущие настройки с этой картинкой, без сдвига и поворота
+  async function batchOne(f, byName) {
+    const src = await fileUrl(f),
+      name = fileLabel(f.name),
+      S = { ...st, src, zoom: 1, x: 0, y: 0, rot: 0, name, label: byName ? name : st.label };
+    await imgReady(src);
+    const item = { id: uid(), name: S.label || name || 'Токен', png: png({ ...S, size: 256 }), recipe: S };
+    delete imgs[src]; // кэш картинок не копит весь пакет
+    return item;
+  }
+  async function runBatch(files) {
+    const F = files.filter(f => /^image\//.test(f.type));
+    if (!F.length) return toast('Нет картинок среди выбранных файлов', 'bad');
+    const byName = !!($('[data-tkb="name"]', root) || {}).checked,
+      added = [];
+    if (st.ring === 'custom') await imgReady(st.frame).catch(() => {});
+    progress(0, F.length);
+    for (let i = 0; i < F.length; i++) {
+      try {
+        added.push(await batchOne(F[i], byName));
+      } catch (e) {
+        /* файл не читается как картинка: пропускаем, остальные идут дальше */
+      }
+      progress(i + 1, F.length);
+      await new Promise(r => requestAnimationFrame(r)); // дать полоске перерисоваться
+    }
+    lib.unshift(...added);
+    await api.kvSet('tokens', lib);
+    drawLib();
+    toast(
+      added.length === F.length
+        ? `В библиотеке новых токенов: ${added.length}`
+        : `Добавлено ${added.length} из ${F.length}: часть файлов не открылась`
+    );
   }
   function opts() {
     const o = $('.tk-opts', root);
@@ -684,8 +792,10 @@ const Tokens = (() => {
           )
           .join('')
       : '<p class="muted">Пусто. Собери токен и нажми «В библиотеку».</p>';
+    if (minis) minis.refresh();
   }
-  return { open, png, paint };
+  // _dbg — для проверок (tools/tests/tkx1.js): текущий рецепт и библиотека
+  return { open, png, paint, _dbg: () => ({ st, lib }) };
 })();
 
 export { Tokens };
