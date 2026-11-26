@@ -143,7 +143,9 @@
 | `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `app.js` |
 | `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-views.js`, `chron-events.js` | `app.js` |
 | `mass.js` | `util.js`, `rules.js` | — |
-| `mapmaker.js` | `util.js` | `lore.js`, `app.js` |
+| `mapmaker-gen.js` | — | — |
+| `mapmaker-scale.js` | `util.js` | — |
+| `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
 | `settings.js` | `util.js`, `icons.js` | `u-dice.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
@@ -203,6 +205,17 @@
   - Значок — `<symbol id="mm-s-u_…" viewBox=vb>`, узор — `<pattern id="mm-p-u_…">`.
   - Свои узоры есть в списке материалов пола и в выборе узора области.
 - Сетка не ловит мышь (`pointer-events="none"`): иначе щелчок по линии сетки не выбирал предмет под ней.
+
+## Картограф: генератор, масштаб, печать
+
+- `mapmaker-gen.js` — расчеты без DOM: `genDungeon` (комнаты с промежутком, остов связей и лишние связи, коридоры углом или извилистые, тупики, неровные стены, двери на ровных проходах шириной в коридор), `genCave` (клеточный автомат по клеткам, сглаживание по полуклеткам, соединение полостей), `chambers` (залы — точки дальше всего от стен), `riverPath` (обход по своему уровню до места, где ниже, до края или низины), гексы (`hexAt`, `hexXY`, `hexLine`, `hexSteps`), `wobble` (линия «от руки»), `rnd` (зерно). Клетки — в полуклетках, как `L.cells`.
+- `mapmaker-scale.js` — линейка масштаба (`scaleBarSVG`), роза ветров трех видов (`compassSVG`), раскладка печати по листам (`printPlan`) и разметка листов (`printHTML`).
+- Генерация (`generate` в `mapmaker.js`) пишет обычные клетки, двери и номера на слой подземелья (на боевой карте создает его), обстановку — `furnish` с группой `fg…`. Перед генерацией — один `snapshot()`, «Еще раз» возвращает карту к этому снимку (`genLast.base`) и создает заново с новым зерном. Любая правка сбрасывает `genLast`.
+- Номер комнаты — предмет `room` `{ x, y, note, book?, page?, size? }`; номер — порядок предметов на карте (`roomNums`). Видны при `map.nums`. Метки лора и номера — `GM_ONLY`: `svgOf` пропускает их при `noGrid` (на стол) и `players` (печать для игроков).
+- Вид подземелья — `map.dlook` или свой у слоя `L.dlook`: `hatch` (lines, cross, old, none), `shadow` (hard, soft, none), `rough` 0–3, `round`. Контур пола — `outlineD`; клетки и стены для стола не меняются.
+- Масштаб карты: `map.unit`, `map.unitName` (на боевой карте и в подземелье по умолчанию 1,5 м, на карте мира и региона не задано); темп пути по гексам — `map.pace`, вводит пользователь. Предметы `scale` `{ x, y, cells }` и `compass` `{ x, y, size, style, rot }`.
+- Печать: листы во `#print`, `@page` без полей, картинка карты — одна ссылка `blob:` на SVG; дальше общий путь `api.printPdf` / `api.printPaper`. Первый лист — сборка (проверочный квадрат в клетку, отрезок 10 см, схема листов), в конце — ключ комнат для ведущего.
+- Рамка выбора и шаблоны берут рамку предмета через `boxOf` (с учетом `transform` самого элемента).
 
 ## Части больших модулей
 
