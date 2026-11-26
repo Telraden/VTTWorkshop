@@ -38,6 +38,9 @@ const TS = {
   pingAt: null,
   beam: null,
   sysCache: null,
+  // кисть тумана вручную: открыть или закрыть, кисть или прямоугольник, радиус в клетках
+  fogBrush: { mode: 'reveal', shape: 'brush', r: 1.5 },
+  manC: undefined,
 };
 // убрать токен со сцены: из списка токенов, из очереди боя и из текущего хода (иначе «только чей ход» запрещал бы двигать всех)
 function dropToken(t, sc = TS.sc) {
@@ -51,11 +54,20 @@ function dropToken(t, sc = TS.sc) {
 function enterScene(s) {
   clearTimeout(TS.visT);
   if (TS.sc && TS.expC && TS.sc !== s) TS.sc.explored = TS.expC.toDataURL('image/png');
+  // туман вручную старой сцены — тоже, если его правили после последнего сохранения
+  if (TS.sc && TS.manC && TS.manDirty && TS.sc !== s) TS.sc.fogMask = TS.manC.toDataURL('image/png');
+  TS.manDirty = false;
   TS.sc = s;
   TS.store.active = s.id;
   TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
   TS.drag = TS.measure = TS.wallStart = null;
-  TS.expC = TS.visC = null;
+  TS.expC = TS.visC = TS.manC = null;
   TS.dirtyVis = true;
 }
-export { TS, dropToken, enterScene };
+// очередь хода: участники, чьи токены еще на сцене; по инициативе — по убыванию (так ее показывают трекер, лента игроков и «Следующий»)
+function combatOrder(sc = TS.sc) {
+  const C = sc.combat,
+    L = C.list.filter(x => sc.tokens.some(t => t.id === x.tid));
+  return C.mode === 'init' ? L.sort((a, b) => (b.init ?? -99) - (a.init ?? -99)) : L;
+}
+export { TS, dropToken, enterScene, combatOrder };

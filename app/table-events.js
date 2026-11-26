@@ -1,4 +1,4 @@
-import { TS, dropToken } from './table-state.js';
+import { TS, combatOrder, dropToken } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, Basket, clone, imgX, rollAny, toast, uid } from './util.js';
 import { FOM2 } from './engine-fom2.js';
@@ -42,6 +42,14 @@ function makeEvents(T) {
     xpDialog = (...a) => T.xpDialog(...a);
   // постоянные объекты стола
   const { chars, ui } = TS;
+  // занавес окна игроков: общий для всех сцен, лежит в хранилище стола и уходит игрокам с каждой сценой
+  function setCurtain(patch) {
+    TS.store.curtain = { ...(TS.store.curtain || {}), ...patch };
+    const b = $('[data-tcurtain]', TS.root);
+    if (b) b.classList.toggle('on', !!TS.store.curtain.on);
+    save();
+    panel();
+  }
   // ---------- обработчики панелей стола ----------
   // нажатия кнопок в панелях и на полотне стола
   async function onClick(e) {
@@ -116,6 +124,18 @@ function makeEvents(T) {
       return draw();
     }
     if (b.dataset.tfit) return fit();
+    if (b.dataset.tuvtt) return T.importUVTT();
+    if (b.dataset.tov) return T.partyOverview();
+    if (b.dataset.tcurtain) {
+      setCurtain({ on: !(TS.store.curtain || {}).on });
+      return toast(TS.store.curtain.on ? 'Занавес опущен: игроки не видят стол' : 'Занавес поднят');
+    }
+    if (b.dataset.tcurimg) {
+      const src = await api.imgPick();
+      return src ? setCurtain({ img: src }) : null;
+    }
+    if (b.dataset.tcurimgx) return setCurtain({ img: null });
+    if (b.dataset.tfogall) return T.fog.fillAll(b.dataset.tfogall === '1');
     if (b.dataset.tplayer) {
       push();
       if (api.tableOpenPlayer) {
@@ -400,8 +420,7 @@ function makeEvents(T) {
     if (b.dataset.tcnext) {
       const cur = C.list.find(x => x.tid === C.active);
       if (cur) cur.acted = true;
-      let order = C.list.filter(x => TS.sc.tokens.some(t => t.id === x.tid));
-      if (C.mode === 'init') order = order.sort((a, b2) => (b2.init ?? -99) - (a.init ?? -99));
+      const order = combatOrder();
       const nx = order.find(x => !x.acted);
       if (!nx) {
         C.round++;
@@ -617,6 +636,40 @@ function makeEvents(T) {
       TS.sel.lootWho = t.value;
       return save();
     }
+    if (t.dataset.tfogr) {
+      TS.fogBrush.r = Math.max(0.5, Number(t.value) || 1);
+      return draw();
+    }
+    if (t.dataset.tcuron) return setCurtain({ on: t.checked });
+    // свечение и живой свет: строки (цвет, вид); скорость и сила идут через data-tl
+    if (t.dataset.tlx && TS.selLight) {
+      if (t.value) TS.selLight[t.dataset.tlx] = t.value;
+      else delete TS.selLight[t.dataset.tlx];
+      save();
+      if (t.dataset.tlx === 'anim') panel();
+      return draw();
+    }
+    // «пока внутри»: id состояния и его название (чтобы найти то же состояние у персонажа другой системы)
+    if (t.dataset.tdstay && TS.selDraw) {
+      const d = TS.selDraw;
+      if (t.value) {
+        d.stay = t.value;
+        d.stayName = Conds.def(Conds.eng(TS.sc.csys), t.value).name;
+      } else {
+        delete d.stay;
+        delete d.stayName;
+      }
+      return save();
+    }
+    if (t.dataset.twx) {
+      const k = t.dataset.twx,
+        w = (TS.sc.weather = TS.sc.weather || {});
+      w[k] = k === 'n' ? Number(t.value) : t.value;
+      if (!w.kind) delete TS.sc.weather;
+      save();
+      if (k === 'kind' && fin) panel();
+      return draw();
+    }
     // высота новых стен (низ и верх) — из строки инструмента «Стены»
     if (t.dataset.twdef) {
       TS.wallDef = TS.wallDef || {};
@@ -632,6 +685,8 @@ function makeEvents(T) {
         TS.wallStart = null;
       }
       if (k === 'shape') TS.mShape = v;
+      if (k === 'fogmode') TS.fogBrush.mode = v;
+      if (k === 'fogshape') TS.fogBrush.shape = v;
       if (k === 'snap') TS.mSnap = v;
       if (k === 'draw') {
         TS.drawMode = v;
@@ -676,6 +731,12 @@ function makeEvents(T) {
       TS.dirtyVis = true;
       save();
       if (t.dataset.ts === 'name' && fin) panel();
+      if (t.dataset.ts === 'outdoor') {
+        T.syncSun();
+        panel();
+      }
+      if (t.dataset.ts === 'fogMan' && t.checked && TS.tool !== 'fog')
+        toast('Открывай и закрывай области инструментом «Туман вручную» (F)');
       return draw();
     }
     if (t.dataset.tg) {

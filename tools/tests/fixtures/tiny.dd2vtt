@@ -1,0 +1,31 @@
+{
+  "format": 0.3,
+  "resolution": { "map_origin": { "x": 0, "y": 0 }, "map_size": { "x": 10, "y": 8 }, "pixels_per_grid": 50 },
+  "line_of_sight": [
+    [
+      { "x": 1, "y": 1 },
+      { "x": 9, "y": 1 },
+      { "x": 9, "y": 7 }
+    ],
+    [
+      { "x": 1, "y": 7 },
+      { "x": 1, "y": 1 }
+    ]
+  ],
+  "objects_line_of_sight": [],
+  "portals": [
+    {
+      "position": { "x": 5, "y": 7 },
+      "bounds": [
+        { "x": 4, "y": 7 },
+        { "x": 6, "y": 7 }
+      ],
+      "rotation": 0,
+      "closed": true,
+      "freestanding": false
+    }
+  ],
+  "environment": { "baked_lighting": true, "ambient_light": "ffffffff" },
+  "lights": [{ "position": { "x": 5, "y": 4 }, "range": 3, "intensity": 1, "color": "ff9fd4ff", "shadows": true }],
+  "image": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+}

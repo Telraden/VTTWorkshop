@@ -1,4 +1,4 @@
-import { TS, enterScene } from './table-state.js';
+import { TS, combatOrder, enterScene } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, Ammo, clone, esc, icon, rollExpr, sign, toast, uid } from './util.js';
 import { FOM2 } from './engine-fom2.js';
@@ -41,6 +41,7 @@ function makePanels(T) {
         .join('')}\
       </ul>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tsnew="1">${icon('plus')}Сцена</button><button type="button" class="btn ghost sm" \
+      data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt): картинка, сетка, стены, двери и свет. Формат не отличает двери от окон — все проемы станут дверями">${icon('import')}UVTT…</button><button type="button" class="btn ghost sm" \
       data-tsdel="1">${icon('delete')}</button>${
         campBooks().length
           ? HTM`<select data-tsmove="1" title="Перенести эту сцену в другую кампанию"><option value="">сцену в кампанию…</option>\
@@ -122,17 +123,72 @@ function makePanels(T) {
       </label><label class="f">Единица<input data-tg="unitName" value="${esc(g.unitName)}"></label>
     <label class="f">Видимость сетки<input type="range" \
       min="0" max="0.6" step="0.02" data-tg="alpha" value="${g.alpha}">\
-      </label><label class="f">Темнота сцены<input type="range" min="0" max="1" step="0.05" data-ts="darkness" value="${TS.sc.darkness}">\
+      </label><label class="f">${TS.sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'}<input type="range" min="0" max="1" step="0.05" data-ts="darkness" value="${TS.sc.darkness}">\
       </label></div>
-    <label class="chk"><input type="checkbox" data-ts="fog"${TS.sc.fog ? ' checked' : ''}><span>Туман войны</span>\
-      </label><button type="button" class="btn ghost sm" data-tfogreset="1">Сбросить разведанное</button></details>`;
+    <label class="chk" title="Темнота идет за часом календаря кампании: днем светло, ночью — как на ползунке, на рассвете и в сумерках — между"><input type="checkbox" data-ts="outdoor"${TS.sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>${
+      TS.sc.outdoor ? `<p class="small muted" data-tsun="1">${esc(T.sunLine())}</p>` : ''
+    }
+    <label class="chk" title="Зрение токенов по стенам, разведанное остается темным"><input type="checkbox" data-ts="fog"${TS.sc.fog ? ' checked' : ''}><span>Туман войны</span>\
+      </label><label class="chk" title="Ведущий сам открывает и закрывает области инструментом «Туман вручную» (F); работает и со зрением по стенам, и без него"><input type="checkbox" data-ts="fogMan"${TS.sc.fogMan ? ' checked' : ''}><span>Туман вручную</span>\
+      </label><button type="button" class="btn ghost sm" data-tfogreset="1">Сбросить разведанное</button>
+    ${weatherHTML()}${playersHTML()}</details>`;
+  }
+  // выпадающий список из пар [значение, подпись]
+  const opts = (L, cur) => L.map(([k, n]) => `<option value="${k}"${(cur || '') === k ? ' selected' : ''}>${n}</option>`).join('');
+  // свечение и живой свет: цвет, мерцание или пульс, скорость и сила
+  function lightFxHTML(l) {
+    const F = T.fx;
+    return HTM`<div class="grid2 small"><label class="f" title="Свечение на карте; холодные оттенки">Свечение<select data-tlx="color">${opts(F.GLOW, l.color)}</select></label>\
+      <label class="f">Свет<select data-tlx="anim">${opts(F.ANIM, l.anim)}</select></label>${
+        l.anim
+          ? HTM`<label class="f">Скорость<input type="range" min="0.2" max="3" step="0.1" data-tl="aSpeed" value="${l.aSpeed ?? 1}"></label>\
+            <label class="f">Сила<input type="range" min="0" max="1" step="0.05" data-tl="aStr" value="${l.aStr ?? 0.5}"></label>`
+          : ''
+      }</div>`;
+  }
+  // трудная местность и «пока внутри» у рисунка
+  function roughHTML(d) {
+    const L = Conds.list(Conds.eng(TS.sc.csys));
+    return HTM`<label class="chk" title="Линейка при перемещении токена считает клетки внутри вдвое (с правилом диагоналей сцены)"><input type="checkbox" data-td="rough"${d.rough ? ' checked' : ''}><span>Трудная местность</span></label>\
+      <label class="f" title="Токен, вошедший в рисунок, получает состояние; вышел — оно снимается">Пока внутри — состояние<select data-tdstay="1"><option value="">нет</option>${L.map(
+        c => `<option value="${esc(c.id)}"${d.stay === c.id ? ' selected' : ''}>${esc(c.name)}</option>`
+      ).join('')}</select></label>`;
+  }
+  // погода: вид, сила, где идет (вся сцена или рисунок)
+  function weatherHTML() {
+    const w = TS.sc.weather || {},
+      D = (TS.sc.drawings || []).filter(d => d.type !== 'text');
+    return HTM`<details class="tb-menu"${w.kind ? ' open' : ''}><summary>Погода</summary><div><div class="grid2 small">\
+      <label class="f">Погода<select data-twx="kind">${opts(T.fx.WEATHER, w.kind)}</select></label>\
+      <label class="f">Сила<input type="range" min="0.1" max="1" step="0.05" data-twx="n" value="${w.n ?? 0.5}"></label></div>\
+      <label class="f">Где<select data-twx="area"><option value="">вся сцена</option>${D.map(
+        (d, i) => `<option value="${d.id}"${w.area === d.id ? ' selected' : ''}>${esc(d.name || `Рисунок ${i + 1}`)}</option>`
+      ).join('')}</select></label><p class="small muted">Видна и игрокам. В скрытом окне не рисуется.</p></div></details>`;
+  }
+  // окно игроков: здоровье противников словами, лента хода, занавес
+  function playersHTML() {
+    const cu = TS.store.curtain || {};
+    return HTM`<details class="tb-menu"><summary>Окно игроков</summary><div>\
+      <label class="f" title="В окне игроков у противников вместо полосок слово: цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opts(
+        [
+          ['', 'полоски'],
+          ['on', 'словами'],
+          ['combat', 'словами, только в бою'],
+        ],
+        TS.sc.hpWords
+      )}</select></label>\
+      <label class="chk"><input type="checkbox" data-ts="ribbon"${TS.sc.ribbon !== false ? ' checked' : ''}><span>Лента очереди хода в бою</span></label>\
+      <label class="chk"><input type="checkbox" data-tcuron="1"${cu.on ? ' checked' : ''}><span>Занавес</span></label>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tcurimg="1">Картинка занавеса…</button>${
+        cu.img ? '<button type="button" class="btn ghost sm" data-tcurimgx="1">Без картинки</button>' : ''
+      }</div><p class="small muted">${cu.img ? 'Занавес — картинка.' : 'Без картинки занавес — ровный экран с названием сцены.'}</p></div></details>`;
   }
   function tokenPanel() {
     if (TS.selLight)
       return HTM`<h3>Свет</h3><div class="grid2 small"><label class="f">Ярко, клеток<input type="number" min="0" data-tl="bright" value="${TS.selLight.bright}">\
         </label><label class="f">Сумрак, клеток<input type="number" min="0" data-tl="dim" value="${TS.selLight.dim}"></label>\
         <label class="f" title="Пусто — свет не зависит от высоты стен">Высота, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${TS.selLight.elev ?? ''}" placeholder="любая"></label>\
-        </div><button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
+        </div>${lightFxHTML(TS.selLight)}<button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
     if (TS.selWall && !TS.sc.walls.includes(TS.selWall)) TS.selWall = null;
     if (TS.selWall && !TS.sel && !TS.selDraw) {
       const w = TS.selWall;
@@ -173,7 +229,7 @@ function makePanels(T) {
       }\
         <label \
         class="chk">\
-        <input type="checkbox" data-td="gm"${d.gm ? ' checked' : ''}><span>Только ведущему</span></label>
+        <input type="checkbox" data-td="gm"${d.gm ? ' checked' : ''}><span>Только ведущему</span></label>${d.type !== 'text' ? roughHTML(d) : ''}
       <details class="tb-menu"${d.trig ? ' open' : ''}>\
         <summary>Зона-триггер</summary><div><label class="f">Название зоны<input data-td="name" value="${esc(d.name || '')}">\
         </label><label class="f">Когда токен входит<select data-td="trig">${[
@@ -351,8 +407,7 @@ function makePanels(T) {
         <button type="button" class="btn" data-tcstart="1">${icon('initiative')}Начать бой</button><button type="button" class="btn ghost sm" data-tgroup="1" \
         title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1">Раздать \
         опыт</button>`;
-    const rows = C.list.map(c => ({ ...c, t: TS.sc.tokens.find(t => t.id === c.tid) })).filter(r => r.t);
-    if (C.mode === 'init') rows.sort((a, b) => (b.init ?? -99) - (a.init ?? -99));
+    const rows = combatOrder().map(c => ({ ...c, t: TS.sc.tokens.find(t => t.id === c.tid) }));
     const sys = TS.sysCache;
     return HTM`<h3>Бой · раунд ${C.round}</h3><label class="f">Порядок<select data-tcmode="1"><option value="pass"${C.mode === 'pass' ? ' selected' : ''}>Передача хода \
       (FoM2, Fate)</option>\
@@ -439,6 +494,7 @@ function makePanels(T) {
     needThen();
     floorBar();
     fit();
+    T.syncSun();
   }
   function floorBar() {
     const el = $('.tb-fl', TS.root);
@@ -842,7 +898,11 @@ function makePanels(T) {
         class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5 · /help" title="Команда и Enter. /help — список команд"></section>`;
     floorBar();
     const l = $('.tb-l', TS.root);
-    if (l) l.innerHTML = `<section class="tb-box">${sceneList()}${sceneProps()}</section><section class="tb-box">${addPanel()}</section>`;
+    if (!l) return;
+    // раскрытые блоки настроек остаются раскрытыми после пересборки панели
+    const was = new Set([...l.querySelectorAll('details[open] > summary')].map(x => x.textContent));
+    l.innerHTML = `<section class="tb-box">${sceneList()}${sceneProps()}</section><section class="tb-box">${addPanel()}</section>`;
+    l.querySelectorAll('details > summary').forEach(x => was.has(x.textContent) && (x.parentElement.open = true));
   }
 
   function centerOn(t) {

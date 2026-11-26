@@ -125,6 +125,14 @@ function makeVision(T) {
       if (d.blocks) for (const p of d.pts || []) a += p[0] * 1.7 + p[1] * 2.3 + num(d.b, 0) * 5 + num(d.t, 0) * 9;
     return `${TS.sc.id}:${TS.sc.walls.length}:${TS.sc.w}x${TS.sc.h}:${a.toFixed(2)}`;
   }
+  // кэш линии видимости сбрасывается, когда стены или двери поменялись
+  function losFresh() {
+    const sg = wallSig();
+    if (sg !== losSig) {
+      losCache.clear();
+      losSig = sg;
+    }
+  }
   function los(ox, oy, z, r = Infinity) {
     const key = `${Math.round(ox)},${Math.round(oy)},${z},${Math.round(r)}`;
     if (losCache.has(key)) return losCache.get(key);
@@ -178,15 +186,53 @@ function makeVision(T) {
     return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0 };
   }
   const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
-  // карта видимости в координатах канвы тумана
+  // точка внутри рисунка: замкнутая фигура — по контуру (четность пересечений), иначе — по рамке
+  function inShape(d, x, y) {
+    const { pts, closed } = shapePts(d);
+    if (!closed || pts.length < 3) {
+      const b = T.bbox(d);
+      return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+    }
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i],
+        [xj, yj] = pts[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  // источники света сцены и токенов: точка, высота, радиус в px
+  function lightSources() {
+    return [
+      ...TS.sc.lights.map(l => ({
+        x: l.x,
+        y: l.y,
+        z: l.elev === '' || l.elev == null ? null : Number(l.elev),
+        r: (Number(l.dim) || Number(l.bright) || 0) * cell(),
+        l,
+      })),
+      ...TS.sc.tokens
+        .map(t => {
+          const L = tokLight(t),
+            [x, y] = tc(t);
+          return { x, y, z: eyes(t), r: Math.max(L.dim, L.bright) * cell() };
+        })
+        .filter(l => l.r > 0),
+    ];
+  }
+  // многоугольник, освещенный источником (из кэша линии видимости): для маски света и для свечения в каждом кадре
+  const lightPoly = s => los(s.x, s.y, s.z, s.r + 2);
+  // карта видимости в координатах канвы тумана. Зрение по стенам (sc.fog) и туман вручную (sc.fogMan) работают вместе и порознь:
+  // открытое ведущим считается видимым, закрытое кистью стирается и из разведанного
   function computeVis() {
     const W = Math.ceil(TS.sc.w * TS.FK),
-      H = Math.ceil(TS.sc.h * TS.FK);
+      H = Math.ceil(TS.sc.h * TS.FK),
+      byWalls = !!TS.sc.fog;
     if (!TS.visC || TS.visC.width !== W || TS.visC.height !== H) {
       TS.visC = mk(W, H);
       TS.fogC = mk(W, H);
     }
-    if (!TS.expC || TS.expC.width !== W || TS.expC.height !== H) {
+    if (byWalls && (!TS.expC || TS.expC.width !== W || TS.expC.height !== H)) {
       const E = (TS.expC = mk(W, H)),
         sid = TS.sc.id;
       if (TS.sc.explored) {
@@ -200,34 +246,15 @@ function makeVision(T) {
         i.src = TS.sc.explored;
       }
     }
-    const sg = wallSig();
-    if (sg !== losSig) {
-      losCache.clear();
-      losSig = sg;
-    }
+    losFresh();
     const v = TS.visC.getContext('2d');
     v.clearRect(0, 0, W, H);
     const lit = scratch(0, W, H),
       lc = lit.getContext('2d');
     // освещенные области: свет сцены и свет от токенов, каждый со своей линией видимости
-    const lights = [
-      ...TS.sc.lights.map(l => ({
-        x: l.x,
-        y: l.y,
-        z: l.elev === '' || l.elev == null ? null : Number(l.elev),
-        r: (Number(l.dim) || Number(l.bright) || 0) * cell(),
-      })),
-      ...TS.sc.tokens
-        .map(t => {
-          const L = tokLight(t),
-            [x, y] = tc(t);
-          return { x, y, z: eyes(t), r: Math.max(L.dim, L.bright) * cell() };
-        })
-        .filter(l => l.r > 0),
-    ];
-    for (const l of lights) {
+    for (const l of lightSources()) {
       lc.save();
-      polyPath(lc, los(l.x, l.y, l.z, l.r + 2), TS.FK);
+      polyPath(lc, lightPoly(l), TS.FK);
       lc.clip();
       lc.fillStyle = '#fff';
       lc.beginPath();
@@ -235,30 +262,33 @@ function makeVision(T) {
       lc.fill();
       lc.restore();
     }
-    const dark = Number(TS.sc.darkness) || 0;
-    for (const t of seers()) {
-      const [x, y] = tc(t),
-        P = los(x, y, eyes(t)),
-        V = tokVision(t),
-        tmp = scratch(1, W, H),
-        tt = tmp.getContext('2d');
-      if (dark < 0.5) {
-        tt.fillStyle = '#fff';
-        tt.fillRect(0, 0, W, H);
-      } else {
-        tt.drawImage(lit, 0, 0);
-        const r = Math.max(V.dark, V.dim, V.bright, t.size / 2 + 0.5) * cell();
-        tt.fillStyle = '#fff';
-        tt.beginPath();
-        tt.arc(x * TS.FK, y * TS.FK, r * TS.FK, 0, 7);
+    const dark = T.sceneDark();
+    if (byWalls)
+      for (const t of seers()) {
+        const [x, y] = tc(t),
+          P = los(x, y, eyes(t)),
+          V = tokVision(t),
+          tmp = scratch(1, W, H),
+          tt = tmp.getContext('2d');
+        if (dark < 0.5) {
+          tt.fillStyle = '#fff';
+          tt.fillRect(0, 0, W, H);
+        } else {
+          tt.drawImage(lit, 0, 0);
+          const r = Math.max(V.dark, V.dim, V.bright, t.size / 2 + 0.5) * cell();
+          tt.fillStyle = '#fff';
+          tt.beginPath();
+          tt.arc(x * TS.FK, y * TS.FK, r * TS.FK, 0, 7);
+          tt.fill();
+        }
+        tt.globalCompositeOperation = 'destination-in';
+        polyPath(tt, P, TS.FK);
         tt.fill();
+        v.drawImage(tmp, 0, 0);
       }
-      tt.globalCompositeOperation = 'destination-in';
-      polyPath(tt, P, TS.FK);
-      tt.fill();
-      v.drawImage(tmp, 0, 0);
-    }
-    TS.expC.getContext('2d').drawImage(TS.visC, 0, 0);
+    const man = TS.sc.fogMan && T.manMask();
+    if (man) v.drawImage(man, 0, 0);
+    if (byWalls) TS.expC.getContext('2d').drawImage(TS.visC, 0, 0);
     // туман: неразведанное черное, разведанное темное, видимое прозрачное
     const f = TS.fogC.getContext('2d');
     f.globalCompositeOperation = 'source-over';
@@ -266,9 +296,11 @@ function makeVision(T) {
     f.fillStyle = '#05080a';
     f.fillRect(0, 0, W, H);
     f.globalCompositeOperation = 'destination-out';
-    f.globalAlpha = 0.45;
-    f.drawImage(TS.expC, 0, 0);
-    f.globalAlpha = 1;
+    if (byWalls) {
+      f.globalAlpha = 0.45;
+      f.drawImage(TS.expC, 0, 0);
+      f.globalAlpha = 1;
+    }
     f.drawImage(TS.visC, 0, 0);
     f.globalCompositeOperation = 'source-over';
     // темнота сцены поверх разведанного, свет ее снимает
@@ -307,6 +339,26 @@ function makeVision(T) {
     return c;
   };
 
-  return { shapePts, outlineSegs, simplify, blockers, moveBlockers, eyes, tokH, span, cast, cell, tc, tokVision, tokLight, computeVis };
+  return {
+    shapePts,
+    outlineSegs,
+    simplify,
+    blockers,
+    moveBlockers,
+    eyes,
+    tokH,
+    span,
+    cast,
+    cell,
+    tc,
+    tokVision,
+    tokLight,
+    computeVis,
+    inShape,
+    lightSources,
+    lightPoly,
+    losFresh,
+    mk,
+  };
 }
 export { makeVision };

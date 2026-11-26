@@ -60,6 +60,10 @@ function makeInput(T) {
       TS.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: TS.view.x, vy: TS.view.y };
       return;
     }
+    if (TS.tool === 'fog') {
+      TS.drag = T.fog.down(x, y);
+      return;
+    }
     if (TS.tool === 'measure') {
       const [a, b] = mSnapPt(x, y, e);
       TS.measure = [a, b, a, b];
@@ -227,6 +231,11 @@ function makeInput(T) {
     draw();
   }
   function onMove(e) {
+    // круг кисти тумана идет за курсором
+    if (TS.tool === 'fog' && !TS.player && TS.cv && e.target === TS.cv) {
+      TS.fogCur = toWorld(e);
+      if (!TS.drag) return draw();
+    }
     if (!TS.drag) {
       if (TS.wallStart) {
         TS.drag = { cur: toWorld(e) };
@@ -235,6 +244,7 @@ function makeInput(T) {
       return;
     }
     const [x, y] = toWorld(e);
+    if (TS.drag.fogTool) return T.fog.move(TS.drag, x, y);
     if (TS.drag.pan) {
       TS.view.x = TS.drag.vx + e.clientX - TS.drag.sx;
       TS.view.y = TS.drag.vy + e.clientY - TS.drag.sy;
@@ -296,6 +306,10 @@ function makeInput(T) {
     if (!TS.drag) return;
     const d = TS.drag;
     if (d.poly) return;
+    if (d.fogTool) {
+      TS.drag = null;
+      return T.fog.up(d);
+    }
     if (!d.cur) TS.drag = null;
     if (d.menuTok && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) {
       TS.sel = d.menuTok;
@@ -522,6 +536,8 @@ function makeInput(T) {
       l: 'light',
       p: 'ping',
       d: 'draw',
+      f: 'fog',
+      а: 'fog',
       м: 'select',
       к: 'measure',
       ц: 'walls',
