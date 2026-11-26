@@ -13,9 +13,10 @@ const safeName = n =>
   String(n || 'файл')
     .replace(/[\\/:*?"<>|]+/g, '_')
     .trim() || 'файл';
-let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR;
+let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR, AUDIODIR;
 protocol.registerSchemesAsPrivileged([
   { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+  { scheme: 'vttaudio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 const { addFields } = require('./pdfform');
 app.setName('VTT Workshop');
@@ -28,7 +29,8 @@ function ensureDirs() {
   TPLS = path.join(DATA, 'templates');
   BAK = path.join(DATA, 'backups');
   IMGDIR = path.join(DATA, 'images');
-  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR]) fs.mkdirSync(d, { recursive: true });
+  AUDIODIR = path.join(DATA, 'audio');
+  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR, AUDIODIR]) fs.mkdirSync(d, { recursive: true });
   // первый запуск: примеры персонажей
   if (fs.readdirSync(CHARS).filter(f => f.endsWith('.json')).length === 0 && fs.existsSync(SAMPLES)) {
     for (const f of fs.readdirSync(SAMPLES)) if (f.endsWith('.json')) fs.copyFileSync(path.join(SAMPLES, f), path.join(CHARS, f));
@@ -311,6 +313,60 @@ function openPlayerWindow() {
     playerWin = null;
   });
 }
+// ---------- звук ведущего ----------
+const AUD_TYPE = {
+    mp3: 'audio/mpeg',
+    ogg: 'audio/ogg',
+    oga: 'audio/ogg',
+    opus: 'audio/ogg',
+    wav: 'audio/wav',
+    flac: 'audio/flac',
+    m4a: 'audio/mp4',
+    webm: 'audio/webm',
+  },
+  AUD_RE = /^[a-f0-9]{20}\.(mp3|ogg|oga|opus|wav|flac|m4a|webm)$/;
+// копия выбранного файла в userData/audio; одинаковые файлы не дублируются
+function audioKeep(p) {
+  try {
+    const ext = path.extname(p).slice(1).toLowerCase();
+    if (!AUD_TYPE[ext]) return null;
+    const buf = fs.readFileSync(p),
+      name = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20) + '.' + ext,
+      to = path.join(AUDIODIR, name);
+    if (!fs.existsSync(to)) wfile(to, buf);
+    return { name: path.basename(p, path.extname(p)), src: 'vttaudio://a/' + name };
+  } catch (e) {
+    return null;
+  }
+}
+// отдача файла для <audio>: с запросом части (Range), иначе перемотка и повтор по кругу не работают
+function audioResponse(req) {
+  try {
+    const name = path.basename(new URL(req.url).pathname);
+    if (!AUD_RE.test(name)) return new Response('', { status: 404 });
+    const p = path.join(AUDIODIR, name),
+      size = fs.statSync(p).size,
+      type = AUD_TYPE[name.split('.')[1]],
+      m = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') || '');
+    if (!m) return new Response(fs.readFileSync(p), { headers: { 'content-type': type, 'accept-ranges': 'bytes' } });
+    const a = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])),
+      b = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (a >= size || a > b) return new Response('', { status: 416, headers: { 'content-range': 'bytes */' + size } });
+    const buf = Buffer.alloc(b - a + 1),
+      fd = fs.openSync(p, 'r');
+    try {
+      fs.readSync(fd, buf, 0, buf.length, a);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return new Response(buf, {
+      status: 206,
+      headers: { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${size}` },
+    });
+  } catch (e) {
+    return new Response('', { status: 404 });
+  }
+}
 // масштаб окна как в браузере: Ctrl+= / Ctrl+плюс — крупнее, Ctrl+минус — мельче, Ctrl+0 — как было;
 // по физической клавише, поэтому работает и на русской раскладке; F11 — во весь экран
 function stdKeys(win) {
@@ -391,6 +447,8 @@ app.whenReady().then(() => {
       return new Response('', { status: 404 });
     }
   });
+
+  protocol.handle('vttaudio', audioResponse);
 
   ipcMain.handle('sys:list', () => listSystems());
   // сеттинг поверх другой системы (поле base): шаблоны и прочее берутся у основы, свои поля замещают
@@ -498,6 +556,26 @@ app.whenReady().then(() => {
     const p = r.filePaths[0],
       ext = path.extname(p).slice(1).toLowerCase().replace('jpg', 'jpeg');
     return `data:image/${ext};base64,` + fs.readFileSync(p).toString('base64');
+  });
+
+  // звук ведущего: файлы копируются в userData/audio под именем-хешем, в данных — ссылка vttaudio://a/<имя>
+  ipcMain.handle('audio:pick', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      filters: [{ name: 'Звук', extensions: Object.keys(AUD_TYPE) }],
+      properties: ['openFile', 'multiSelections'],
+    });
+    if (r.canceled) return [];
+    return r.filePaths.map(audioKeep).filter(Boolean);
+  });
+  ipcMain.handle('audio:delete', (e, src) => {
+    const name = path.basename(String(src || ''));
+    if (!AUD_RE.test(name)) return false;
+    try {
+      fs.unlinkSync(path.join(AUDIODIR, name));
+    } catch (er) {
+      /* файла уже нет */
+    }
+    return true;
   });
 
   const TEST_SAVE = process.env.VTT_TEST_SAVE || '';

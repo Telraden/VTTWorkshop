@@ -56,8 +56,48 @@ import { G$ } from './reg.js';
       i.onchange = () => res(i.files[0] || null);
       i.click();
     });
+  // звук ведущего в браузере: файлы лежат в IndexedDB (localStorage для них мал), ссылка idb:<id>
+  const idb = (mode, fn) =>
+    new Promise((res, rej) => {
+      const o = indexedDB.open('forge-audio', 1);
+      o.onupgradeneeded = () => o.result.createObjectStore('files');
+      o.onerror = () => rej(o.error);
+      o.onsuccess = () => {
+        const tx = o.result.transaction('files', mode),
+          r = fn(tx.objectStore('files'));
+        tx.oncomplete = () => res(r && r.result);
+        tx.onerror = () => rej(tx.error);
+      };
+    });
+  const pickFiles = accept =>
+    new Promise(res => {
+      const i = document.createElement('input');
+      i.type = 'file';
+      i.accept = accept;
+      i.multiple = true;
+      i.onchange = () => res([...i.files]);
+      i.click();
+    });
   window.api = {
     desktop: false,
+    async audioPick() {
+      const out = [];
+      for (const f of await pickFiles('audio/*')) {
+        const id = Math.random().toString(36).slice(2, 12);
+        await idb('readwrite', s => s.put(f, id));
+        out.push({ name: f.name.replace(/\.[a-z0-9]+$/i, ''), src: 'idb:' + id });
+      }
+      return out;
+    },
+    async audioUrl(src) {
+      if (!String(src).startsWith('idb:')) return src;
+      const b = await idb('readonly', s => s.get(src.slice(4)));
+      return b ? URL.createObjectURL(b) : '';
+    },
+    async audioDelete(src) {
+      if (String(src).startsWith('idb:')) await idb('readwrite', s => s.delete(src.slice(4)));
+      return true;
+    },
     // вкладка в новом окне браузера (в приложении — отдельное окно Electron)
     async winOpen(snap) {
       window.open(location.pathname + '?tab=' + encodeURIComponent(JSON.stringify(snap || {})), '_blank', 'width=1320,height=900');

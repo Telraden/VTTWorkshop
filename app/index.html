@@ -2,7 +2,7 @@
 <html lang="ru" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file: vttimg: https: http:; font-src 'self' data: file:; media-src 'self' data: blob: file:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file: vttimg: https: http:; font-src 'self' data: file:; media-src 'self' data: blob: file: vttaudio:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VTT Workshop</title>
 <link rel="stylesheet" href="assets/fonts/fonts.css">
@@ -331,6 +331,7 @@
   <button class="x theme-tg" id="quickBtn" type="button" title="Быстрый лист (Ctrl+B)"><svg class="i"><use href="#i-u-quick-sheet"/></svg></button>
   <button class="x theme-tg bsk-b" id="bskBtn" type="button" title="Модификаторы к следующему броску">±0</button>
   <button class="x theme-tg" id="trayBtn" type="button" title="Кубы"><svg class="i"><use href="#i-u-dice-roller"/></svg></button>
+  <button class="x theme-tg" id="gmsBtn" type="button" title="Экран ведущего (Ctrl+G)"><svg class="i"><use href="#i-u-dashboard"/></svg></button>
   <button class="x theme-tg bsk-b" id="helpBtn" type="button" title="Справка и горячие клавиши (F1)">?</button>
   <button class="x theme-tg" id="appTheme" type="button" title="Светлая или темная тема"><svg class="i"><use href="#i-light"/></svg></button>
 </header>
@@ -412,6 +413,8 @@
 <script type="module" src="jump.js"></script>
 <script type="module" src="keys.js"></script>
 <script type="module" src="tabs.js"></script>
+<script type="module" src="sound.js"></script>
+<script type="module" src="gmscreen.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
