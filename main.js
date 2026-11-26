@@ -103,9 +103,9 @@ const readJSON = (p, d = null) => {
   }
 };
 // Картинки хранятся файлами в userData/images, в данных остается короткая ссылка vttimg://i/<имя>.
-// Туман войны (поле explored) остается в данных: он меняется при каждом шаге токена.
+// Туман войны (поля explored и fogMask — разведанное и туман вручную) остается в данных: он меняется при каждом шаге токена и мазке кисти.
 // ext — вынести картинки из текста JSON в файлы; inl — вернуть их в текст (выгрузка, резервная копия).
-const IMG_RE = /(?<!"explored":")data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]{1024,})/g,
+const IMG_RE = /(?<!"(?:explored|fogMask)":")data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]{1024,})/g,
   REF_RE = /vttimg:\/\/i\/([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
 const ext = s =>
   String(s).replace(IMG_RE, (m, t, b64) => {

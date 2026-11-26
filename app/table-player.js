@@ -1,0 +1,99 @@
+import { TS, combatOrder } from './table-state.js';
+import { HTM, esc } from './util.js';
+// Стол: то, что видят только игроки, — оценка здоровья противников словами, лента очереди хода, занавес.
+// Окно ведущего не меняется. T — доступ к состоянию и функциям стола.
+// Оценка здоровья: доля хитов → слово. Пороги — деление полоски на четверти, а не правило системы.
+const HP_WORDS = [
+  [1, 'цел'],
+  [0.5, 'ранен'],
+  [0.25, 'тяжело ранен'],
+  [0, 'при смерти'],
+];
+const isPC = t => !!(t.charId || t.pc || t.party);
+function makePlayer(T) {
+  // слово вместо полосок у токена противника; null — показывать как обычно
+  function hpWord(t, sc = TS.sc) {
+    const m = sc.hpWords;
+    if (!TS.player || !m || isPC(t) || (m === 'combat' && !sc.combat.on)) return null;
+    const max = t.hp && Number(t.hp.max);
+    if (!max) return null;
+    const k = (Number(t.hp.v) || 0) / max;
+    if (k <= 0) return 'повержен';
+    return (HP_WORDS.find(([f]) => (f === 1 ? k >= 1 : k > f)) || HP_WORDS[3])[1];
+  }
+  // слово под токеном, на месте полосок
+  function drawWord(t, w, cx, s) {
+    const c = TS.ctx,
+      fs = Math.max(11, s * 0.17);
+    c.font = `600 ${fs}px Roboto, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const tw = c.measureText(w).width + 10,
+      y = t.y + s - fs / 2 - 4;
+    c.fillStyle = 'rgba(6,16,26,.85)';
+    c.fillRect(cx - tw / 2, y - fs / 2 - 2, tw, fs + 4);
+    c.fillStyle = w === 'повержен' ? '#8aa0ad' : '#cfe8ff';
+    c.fillText(w, cx, y);
+  }
+  // портрет или инициалы участника
+  function face(t) {
+    const ch = t.charId && TS.chars[t.charId],
+      src = t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)),
+      ini = (t.name || '?')
+        .split(/\s+/)
+        .map(w => w[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+    return src ? `<img src="${esc(src)}" alt="">` : `<b>${esc(ini)}</b>`;
+  }
+  // лента очереди: текущий ход, следующий, раунд; скрытые токены не показываются
+  function ribbonHTML(sc = TS.sc) {
+    const C = sc && sc.combat;
+    if (!C || !C.on || sc.ribbon === false) return '';
+    const rows = combatOrder(sc)
+        .map(r => ({ r, t: sc.tokens.find(q => q.id === r.tid) }))
+        .filter(x => x.t && !x.t.hidden),
+      i = rows.findIndex(x => x.r.tid === C.active),
+      nxt = C.mode === 'init' ? rows.slice(i + 1).find(x => !x.r.acted) || rows.find(x => !x.r.acted && x.r.tid !== C.active) : null;
+    return HTM`<div class="pl-rib-r">Раунд ${C.round}</div>${rows
+      .map(
+        ({ r, t }) =>
+          HTM`<div class="pl-rib-i${r.tid === C.active ? ' on' : ''}${r.acted ? ' done' : ''}${nxt && nxt.r.tid === r.tid ? ' nx' : ''}${isPC(t) ? ' pc' : ''}" data-plrib="${r.tid}">\
+            <span class="pl-rib-f">${face(t)}</span><small>${esc(t.name || 'Токен')}</small>${
+              r.tid === C.active ? '<em>ходит</em>' : nxt && nxt.r.tid === r.tid ? '<em>следующий</em>' : ''
+            }</div>`
+      )
+      .join('')}`;
+  }
+  // перерисовать ленту в окне игроков, если она поменялась
+  function ribbon(el) {
+    let box = el.querySelector('#plRib');
+    const html = ribbonHTML();
+    if (!html) return box && box.remove();
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'plRib';
+      box.className = 'pl-rib';
+      el.appendChild(box);
+    }
+    if (box._h !== html) box.innerHTML = box._h = html;
+  }
+  // занавес: картинка или ровный экран с названием сцены поверх всего окна игроков
+  function curtain(el, cu) {
+    let box = el.querySelector('#plCurtain');
+    if (!cu || !cu.on) return box && box.remove();
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'plCurtain';
+      box.className = 'pl-curtain';
+      el.appendChild(box);
+    }
+    const html = cu.img
+      ? `<img src="${esc(cu.img)}" alt="">`
+      : HTM`<div class="pl-curtain-t"><h1>${esc(cu.text || (TS.sc && TS.sc.name) || '')}</h1></div>`;
+    if (box._h !== html) box.innerHTML = box._h = html;
+  }
+  return { hpWord, drawWord, ribbonHTML, ribbon, curtain };
+}
+export { makePlayer, HP_WORDS };

@@ -42,6 +42,7 @@ function makeDraw(T) {
     drawGrid();
     drawDrawings();
     (TS.sc.templates || []).forEach(t => T.drawTpl(t, false));
+    T.fx.under();
     if (!TS.player) {
       // стены и свет видит только ведущий
       for (const w of TS.sc.walls) {
@@ -98,12 +99,13 @@ function makeDraw(T) {
     for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc || t.party) drawToken(t);
     // разведанное копится, даже когда ведущий не смотрит туман: иначе в сохранение ушла бы старая канва
     // (когда туман не показан, считаем с задержкой, чтобы не тормозить перетаскивание)
-    const fogShown = TS.sc.fog && (TS.player || TS.gmFog || TS.preview);
-    if (TS.sc.fog && TS.dirtyVis) {
+    const fogOn = T.fogOn(),
+      fogShown = fogOn && (TS.player || TS.gmFog || TS.preview);
+    if (fogOn && TS.dirtyVis) {
       if (fogShown) T.computeVis();
       else {
         clearTimeout(TS.visT);
-        TS.visT = setTimeout(() => TS.sc && TS.sc.fog && TS.dirtyVis && T.computeVis(), 300);
+        TS.visT = setTimeout(() => TS.sc && T.fogOn() && TS.dirtyVis && T.computeVis(), 300);
       }
     }
     if (fogShown) {
@@ -111,8 +113,9 @@ function makeDraw(T) {
       TS.ctx.drawImage(TS.fogC, 0, 0, TS.sc.w, TS.sc.h);
       TS.ctx.globalAlpha = 1;
     }
-    if (TS.player)
-      for (const t of TS.sc.tokens.filter(t => !t.hidden && (t.charId || t.pc || !TS.sc.fog || seesToken(t)))) drawToken(t, true); // токены поверх тумана, если их видно
+    if (TS.player) for (const t of TS.sc.tokens.filter(t => !t.hidden && (t.charId || t.pc || !fogOn || seesToken(t)))) drawToken(t, true); // токены поверх тумана, если их видно
+    T.fx.over();
+    T.fog.drawCursor();
     // зажатый Alt (как в Foundry): у ведущего подсвечиваются все токены с именами, скрытые — пунктиром
     if (TS.altHi && !TS.player) {
       const c = TS.ctx,
@@ -139,7 +142,9 @@ function makeDraw(T) {
       }
       c.restore();
     }
-    if (TS.measure) T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure }, true);
+    // путь токена считается с трудной местностью; обычная линейка — по прямой
+    if (TS.measure)
+      T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure, path: !!(TS.drag && TS.drag.tok) }, true);
     if (TS.wallStart && TS.drag && TS.drag.cur) {
       TS.ctx.strokeStyle = '#ef4a5f';
       TS.ctx.lineWidth = 3 / TS.view.s;
@@ -175,6 +180,7 @@ function makeDraw(T) {
         requestAnimationFrame(draw);
       } else TS.pingAt = null;
     }
+    T.fx.kick();
   }
 
   function drawShape(d, preview) {
@@ -211,6 +217,18 @@ function makeDraw(T) {
       TS.ctx.beginPath();
       pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
       if (T.shapePts(d).closed) TS.ctx.closePath();
+      TS.ctx.stroke();
+      TS.ctx.setLineDash([]);
+    }
+    // трудная местность: синий пунктир у ведущего
+    if (!TS.player && d.rough && d.type !== 'text') {
+      const { pts, closed } = T.shapePts(d);
+      TS.ctx.setLineDash([3 / TS.view.s, 5 / TS.view.s]);
+      TS.ctx.strokeStyle = '#4fb6e8';
+      TS.ctx.lineWidth = 2 / TS.view.s;
+      TS.ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
+      if (closed) TS.ctx.closePath();
       TS.ctx.stroke();
       TS.ctx.setLineDash([]);
     }
@@ -436,8 +454,10 @@ function makeDraw(T) {
       TS.ctx.fillStyle = t.man && MAN[t.man] && MAN[t.man][2] === 'none' ? '#ef4a5f' : '#5ee8dc';
       TS.ctx.fillText(txt, cx, t.y - 1);
     }
-    // полоски: стресс и мана для персонажей FoM2, хиты для статистов
-    const bars = tokenBars(t);
+    // полоски: стресс и мана для персонажей FoM2, хиты для статистов; у игроков противник может показывать слово вместо них
+    const word = T.hpWord(t),
+      bars = word ? [] : tokenBars(t);
+    if (word) T.drawWord(t, word, cx, s);
     bars.forEach((b, i) => {
       const bw = s * 0.8,
         bx = cx - bw / 2,

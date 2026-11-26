@@ -106,13 +106,15 @@ function makeRuler(T) {
       t._hit = hit.length;
     }
     if (live || t.label !== false) {
-      const n = t.shape === 'line' ? cellsD(x2 - x1, y2 - y1) : t.shape === 'square' ? G.side / c : G.L / c,
+      const pc = t.path && t.shape === 'line' ? pathCells(x1, y1, x2, y2) : null,
+        n = pc ? pc.n : t.shape === 'line' ? cellsD(x2 - x1, y2 - y1) : t.shape === 'square' ? G.side / c : G.L / c,
         d = Math.round(n * 10) / 10,
         m = Math.round(d * TS.sc.grid.unit * 10) / 10;
       const txt =
         (t.shape === 'circle' ? 'радиус ' : t.shape === 'square' ? 'сторона ' : '') +
         `${d} кл. · ${m} ${TS.sc.grid.unitName}` +
-        (t.shape !== 'line' && t._hit ? ` · задевает ${t._hit}` : '');
+        (t.shape !== 'line' && t._hit ? ` · задевает ${t._hit}` : '') +
+        (pc && pc.rough ? ' · трудная местность' : '');
       TS.ctx.font = `${16 / TS.view.s}px ${cvFont()}`;
       TS.ctx.fillStyle = 'rgba(4,19,18,.85)';
       const tw = TS.ctx.measureText(txt).width;
@@ -136,6 +138,48 @@ function makeRuler(T) {
     }
     return Math.max(a, b);
   }
+  // путь токена с трудной местностью: клетка внутри рисунка «Трудная местность» стоит вдвое.
+  // Шаги идут по клеткам (по прямой к цели), цена шага — по правилу диагоналей сцены; «по прямой» — длина отрезков внутри клеток
+  function pathCells(x1, y1, x2, y2) {
+    const R = (TS.sc.drawings || []).filter(d => d.rough && d.type !== 'text');
+    if (!R.length) return { n: cellsD(x2 - x1, y2 - y1), rough: 0 };
+    const c = cell(),
+      m = (TS.sc.grid || {}).diag || 'cheb',
+      hard = (x, y) => R.some(d => T.inShape(d, x, y)),
+      dx = (x2 - x1) / c,
+      dy = (y2 - y1) / c;
+    let n = 0,
+      rough = 0;
+    if (m === 'euclid') {
+      const L = Math.hypot(dx, dy),
+        k = Math.max(1, Math.ceil(L * 8));
+      for (let i = 0; i < k; i++) {
+        const u = (i + 0.5) / k,
+          h = hard(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u);
+        n += (L / k) * (h ? 2 : 1);
+        rough += h ? 1 : 0;
+      }
+      return { n, rough };
+    }
+    const k = Math.round(Math.max(Math.abs(dx), Math.abs(dy)));
+    let px = 0,
+      py = 0,
+      diag = 0;
+    for (let i = 1; i <= k; i++) {
+      const cx = Math.round((dx * i) / k),
+        cy = Math.round((dy * i) / k),
+        dg = cx !== px && cy !== py,
+        h = hard(x1 + cx * c, y1 + cy * c);
+      if (dg) diag++;
+      // 1-2-1: каждая вторая диагональ стоит 2
+      const base = dg && m === 'alt' && diag % 2 === 0 ? 2 : 1;
+      n += base * (h ? 2 : 1);
+      rough += h ? 1 : 0;
+      px = cx;
+      py = cy;
+    }
+    return { n, rough };
+  }
   const mSnapPt = (x, y, e) => {
     if ((e && e.shiftKey) || TS.mSnap === 'none') return [x, y];
     const c = cell();
@@ -157,6 +201,6 @@ function makeRuler(T) {
         u = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / L));
       return Math.hypot(x - (w.x1 + u * dx), y - (w.y1 + u * dy)) < 8 / TS.view.s;
     });
-  return { drawTpl, cellsD, mSnapPt, snap, tokenAt, lightAt, wallAt };
+  return { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt };
 }
 export { makeRuler };

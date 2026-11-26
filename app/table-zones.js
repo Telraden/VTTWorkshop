@@ -1,6 +1,7 @@
 import { TS, dropToken } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
+import { Conds } from './conds.js';
 // Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeZones(T) {
@@ -73,6 +74,38 @@ function makeZones(T) {
         } else toast(`${nm}: ${who} получает ${n} урона — сними с листа`);
       }
     }
+    stayZones(t, fx, fy);
+  }
+  // «пока внутри»: при входе в зону токен получает состояние, при выходе оно снимается.
+  // Снимается только то, что поставила сама зона (t.zstay: id зоны → id состояния)
+  function stayZones(t, fx, fy) {
+    const [x, y] = tc(t),
+      ch = t.charId && chars[t.charId],
+      eng = Conds.eng(ch ? ch.system : TS.sc.csys),
+      hd = ch ? ch.data : t,
+      Z = (t.zstay = t.zstay || {}),
+      msg = [];
+    for (const z of TS.sc.drawings || []) {
+      if (!z.stay || z.type === 'text') continue;
+      const now = inZone(z, x, y),
+        was = inZone(z, fx, fy) || Z[z.id];
+      if (now && !Z[z.id]) {
+        const L = Conds.list(eng),
+          d = L.find(c => c.id === z.stay) || L.find(c => c.name === z.stayName);
+        if (!d || Conds.has(hd, d.id)) continue;
+        Conds.add(eng, hd, d.id);
+        Z[z.id] = d.id;
+        msg.push(`${d.name}: поставлено (${z.name || 'зона'})`);
+      } else if (!now && was && Z[z.id]) {
+        Conds.remove(hd, Z[z.id]);
+        msg.push(`${Conds.def(eng, Z[z.id]).name}: снято`);
+        delete Z[z.id];
+      }
+    }
+    if (!Object.keys(Z).length) delete t.zstay;
+    if (!msg.length) return;
+    if (ch) api.charSave(ch);
+    toast(`${t.name || 'Токен'} — ${msg.join(', ')}`);
   }
   // меню токена по правой кнопке (по мотивам меню токена Roll20)
   function tokMenu(t, cx, cy) {

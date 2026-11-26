@@ -1541,3 +1541,22 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 #print .mmp-keys h2 { margin: 0 0 4mm; color: #123047; }
 #print .mmp-keys li { margin: 0 0 1.5mm; break-inside: avoid; }
 @media print { body.mmprint, html:has(body.mmprint) { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } body.mmprint #print { padding: 0; margin: 0; } }
+/* Стол: туман, погода, импорт */
+.pl-rib { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 12px; overflow-x: auto; background: rgba(6,16,26,.82); border: 1px solid rgba(95,180,255,.35); border-radius: 12px; backdrop-filter: blur(4px); pointer-events: none; }
+.pl-rib-r { align-self: center; margin-right: 4px; color: #9fd4ff; font: 600 15px/1.2 var(--font-ui, sans-serif); white-space: nowrap; }
+.pl-rib-i { display: grid; justify-items: center; gap: 3px; width: 72px; color: #dceaf2; font-size: 12px; text-align: center; opacity: .9; }
+.pl-rib-i small { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-rib-i em { font-style: normal; font-size: 11px; color: #5ee8dc; }
+.pl-rib-f { display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border: 2px solid #4a7dff; border-radius: 50%; background: #10304a; font-size: 16px; }
+.pl-rib-i.pc .pl-rib-f { border-color: #34d6c8; background: #0f3a38; }
+.pl-rib-f img { width: 100%; height: 100%; object-fit: cover; }
+.pl-rib-i.on { opacity: 1; }
+.pl-rib-i.on .pl-rib-f { width: 64px; height: 64px; border-width: 3px; border-color: #eaf6ff; box-shadow: 0 0 14px rgba(95,180,255,.75); }
+.pl-rib-i.nx .pl-rib-f { border-style: dashed; border-color: #5fb4ff; }
+.pl-rib-i.done { opacity: .45; }
+.pl-curtain { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: radial-gradient(ellipse at center, #10304a 0%, #071420 70%, #03080d 100%); }
+.pl-curtain img { width: 100%; height: 100%; object-fit: cover; }
+.pl-curtain-t h1 { margin: 0; padding: 0 24px; color: #cfe8ff; font: 600 clamp(28px, 6vw, 72px)/1.15 var(--font-ui, sans-serif); text-align: center; letter-spacing: .02em; text-shadow: 0 0 24px rgba(95,180,255,.45); }
+.tb-ov { max-width: 100%; overflow-x: auto; }
+.tb-ov td, .tb-ov th { white-space: nowrap; }
+@media (max-width: 720px) { .pl-rib-i { width: 56px; } .pl-rib-f { width: 38px; height: 38px; } .pl-rib-i.on .pl-rib-f { width: 48px; height: 48px; } }

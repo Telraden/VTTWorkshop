@@ -55,6 +55,7 @@
 | `table-state.js` | Состояние стола (объект `TS`): сцена, выбранный токен, вид, инструмент, загруженные персонажи |
 | `combat.js` | Правила боя без состояния стола: маневры GURPS, бонус скорострельности, укрытие d20, кубы |
 | `table-draw.js`, `table-vision.js`, `table-ruler.js`, `table-input.js`, `table-events.js`, `table-zones.js`, `table-panels.js` | Части стола: отрисовка; геометрия и зрение; линейка и шаблоны областей; мышь и клавиатура на полотне; нажатия и поля панелей; зоны-триггеры, меню токена, групповой бросок; панели сцены, токена и боя |
+| `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | Части стола: туман вручную; темнота по часу кампании; свечение, живой свет и погода; то, что видят только игроки (здоровье словами, лента хода, занавес); импорт Universal VTT; сводка отряда |
 | `attack.js` | Атака по цели на столе: поправки на цель, боезапас у стола, расчет по системам, отмена, пересчет FoM2. Фабрика `makeAttack(T)`: стол передает доступ к сцене, персонажам и своим функциям |
 | `table.js` | Стол: сцены, токены, стены, свет, туман, бой, триггеры |
 | `lore.js`, `chron.js`, `campaign.js` | Лор, хроника кампании, календарь и журналы |
@@ -124,12 +125,18 @@
 | `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js` | — |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
-| `table-zones.js` | `util.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js`, `sound.js` |
+| `table-zones.js` | `util.js`, `conds.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js`, `sound.js` |
 | `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js`, `sound.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `app.js` |
 | `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js` |
-| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js` | `rules.js`, `lore.js`, `app.js` |
+| `table-fog.js` | `util.js`, `table-state.js` | — |
+| `table-sky.js` | `table-state.js` | — |
+| `table-fx.js` | `table-state.js` | — |
+| `table-player.js` | `util.js`, `table-state.js` | — |
+| `table-uvtt.js` | `util.js`, `table-state.js` | — |
+| `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
+| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | `rules.js`, `lore.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
@@ -313,3 +320,12 @@
 - Оракул и часы — `chron-play.js`, раздел хроники «Оракул и часы». Оракул: d100 через `rollAny` (окно броска и журнал бросков), шанс «да» 30/50/70, полосы ответов считает `bands(шанс)`; журнал — `chron.oracle`. Часы — `chron.clocks = [{ id, name, seg (4/6/8/12), fill }]`.
 - Часы для стола (подключить может стол): `Chron.clocks(id кампании)` — копии часов, `Chron.clockSet(id кампании, id часов, fill)` — закрасить и сохранить, `Chron.clockSVG(часы, размер)` — картинка SVG (классы `.ck-w`, `.ck-w.on` в `style.css`). Вызывать после `Lore.ensure()`.
 - Свои нажатия и поля этих модулей хроника отдает им первыми: `chron-events.js` перебирает `X.tools` (`click(e, d)`, `input(t, d)` возвращают `true`, если событие свое).
+## Стол: туман вручную, свет, погода, окно игроков (0.034)
+
+- Туман вручную (`table-fog.js`): маска `TS.manC` в масштабе канвы тумана (`TS.FK`), непрозрачное — открыто. В сцене — `fogMan` (включен) и `fogMask` (картинка PNG; как и `explored`, `main.js` не выносит ее в файлы, иначе канва стала бы «грязной» для `toDataURL`). `computeVis` (`table-vision.js`) кладет маску в карту видимости; зрение по стенам (`fog`) и туман вручную работают вместе и порознь. Кисть «закрыть» стирает и из разведанного; окно игроков заменяет свои маску и разведанное присланными. Инструмент `fog` (F).
+- Темнота по часу (`table-sky.js`): у сцены `outdoor`; ползунок `darkness` становится темнотой ночи. Час и времена года читаются из kv `cal:<кампания>` (только чтение), доля дневного света — в `sc._sun`, час — в `sc._hour` (в историю отмены не попадают). Рассвет и сумерки — час до и после восхода и заката времени года, без времен года — по частям суток календаря (5–7, 17–21). Перечитывается при открытии стола, смене сцены и возврате в окно. Темноту для зрения дает `sceneDark()`.
+- Живые эффекты (`table-fx.js`): у света `color` (только холодные оттенки), `anim` (`flicker`, `pulse`), `aSpeed`, `aStr`; у сцены `weather: { kind, n, area }`. В кадре рисуются только свечение (в многоугольнике света из кэша линии видимости) и частицы погоды (до 420 на сцену); зрение не пересчитывается. Кадры — не чаще 30 в секунду и только пока есть живой свет или погода; пауза в скрытом окне и вне стола (`kick()` в конце `drawNow`).
+- Окно игроков (`table-player.js`): `sc.hpWords` ('' / `on` / `combat`) — у противников (без `charId`, `pc`, `party`) вместо полосок слово по доле хитов (четверти полоски, не правило системы); `sc.ribbon !== false` — лента очереди (`combatOrder()` из `table-state.js`, ее же берут трекер и «Следующий»), скрытые не показываются; занавес — `TS.store.curtain: { on, img }`, уходит игрокам с каждой сценой.
+- Трудная местность: рисунок с `rough`; `pathCells()` в `table-ruler.js` считает путь перетаскиваемого токена по клеткам с правилом диагоналей сцены, клетка внутри — вдвое. «Пока внутри»: у рисунка `stay` (id состояния) и `stayName`; `stayZones()` в конце `runZones()` ставит состояние при входе и снимает при выходе, только если ставила сама зона (`t.zstay`).
+- Импорт Universal VTT (`table-uvtt.js`): `.dd2vtt`, `.df2vtt`, `.uvtt` через `api.openText`; клетка — `pixels_per_grid`, стены — `line_of_sight` и `objects_line_of_sight`, проемы — двери (формат не отличает окна), свет — радиус в сумрак, цвет не берется.
+- Сводка отряда (`table-party.js`): по персонажам сцены — `defOf` (хиты, КД или защиты GURPS), `bars` (вторая полоска: ЕУ или мана), `checks` («Восприятие» или «Внимательность»), деньги `Shop`, языки из черт «Language: …», свет токена. Нет значения — «—».
