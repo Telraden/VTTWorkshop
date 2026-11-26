@@ -83,7 +83,17 @@ const Lore = (() => {
   }
   const persist = () => {
     clearTimeout(saveT);
-    saveT = setTimeout(() => Parts.save('lore', 'books', db), 300);
+    saveT = setTimeout(() => {
+      saveT = null;
+      Parts.save('lore', 'books', db);
+    }, 300);
+  };
+  // записать отложенное сохранение сразу; перечитать книги с диска (их поменяло другое окно)
+  const flush = async () => {
+    if (!saveT) return;
+    clearTimeout(saveT);
+    saveT = null;
+    await Parts.save('lore', 'books', db);
   };
   const plain = html => {
     const d = document.createElement('div');
@@ -573,6 +583,11 @@ const Lore = (() => {
     // где сейчас открыт лор (для вкладок): книга и страница, или библиотека
     where: () => (st.home ? { book: null, page: null } : { book: st.book, page: st.page }),
     save: () => persist(),
+    flush,
+    reload: async () => {
+      await flush();
+      await load();
+    },
     ensure: async () => {
       if (!loaded) await load();
     },

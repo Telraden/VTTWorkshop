@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('api', {
   onTableData: cb => ipcRenderer.on('table:data', (_, d) => cb(d)),
   // вкладка в новом окне; клавиши, которые перехватывает оболочка (Ctrl+W)
   winOpen: inv('win:open'),
+  dataStale: inv('data:stale'),
   onAppKey: cb => ipcRenderer.on('app:key', (_, k) => cb(k)),
   desktop: true,
 });

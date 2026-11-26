@@ -255,7 +255,9 @@ const Table = (() => {
     if (!miss.length) return 0;
     await Promise.all(
       miss.map(async id => {
-        const full = await api.charLoad(id);
+        // открытый на листе персонаж — тот же объект, а не вторая копия
+        const st = G$.state,
+          full = st && st.char && st.char.id === id ? st.char : await api.charLoad(id);
         if (full) TS.chars[id] = full;
       })
     );
@@ -268,6 +270,14 @@ const Table = (() => {
         panel();
       }
     });
+  // записать отложенное сохранение сразу (уход со стола, другое окно)
+  async function flush() {
+    if (!TS.saveT || !TS.store) return;
+    clearTimeout(TS.saveT);
+    TS.saveT = null;
+    if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
+    await Parts.save('table', 'scenes', TS.store);
+  }
   async function load() {
     TS.store = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
     if (!TS.store.scenes.length) {
@@ -550,6 +560,11 @@ const Table = (() => {
   async function open(el, camp) {
     TS.root = el;
     TS.player = false;
+    // недописанное сохранение прошлого открытия пишется сразу, иначе загрузка с диска его потеряла бы
+    await flush();
+    // персонажи перечитываются при каждом открытии стола: пока он был закрыт, их могли поменять на листе
+    // (очистка на месте: модули стола держат ссылку на этот объект)
+    for (const k of Object.keys(TS.chars)) delete TS.chars[k];
     await load();
     if (typeof G$.Lore !== 'undefined') await G$.Lore.ensure();
     if (TS.store.camp && !G$.Lore.book(TS.store.camp)) TS.store.camp = '';
@@ -787,6 +802,7 @@ const Table = (() => {
   }
   return {
     open,
+    flush,
     openPlayer,
     handout,
     addExternal,

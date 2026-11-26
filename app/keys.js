@@ -12,7 +12,8 @@ let bar = null,
   hits = [],
   cur = 0,
   mo = null,
-  moT = 0;
+  moT = 0,
+  moFirst = 0;
 const HL = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined';
 // «е» и «ё» при поиске не различаются (длина строки не меняется, позиции совпадают)
 const norm = s => s.toLowerCase().replace(/ё/g, 'е');
@@ -34,7 +35,7 @@ function collect(q) {
   let n;
   while ((n = w.nextNode()) && hits.length < 3000) {
     const t = norm(n.nodeValue);
-    for (let i = t.indexOf(s); i >= 0; i = t.indexOf(s, i + s.length)) {
+    for (let i = t.indexOf(s); i >= 0 && hits.length < 3000; i = t.indexOf(s, i + s.length)) {
       const r = new Range();
       r.setStart(n, i);
       r.setEnd(n, i + s.length);
@@ -118,8 +119,16 @@ function open() {
     mo = new MutationObserver(list => {
       // свои изменения (счетчик «3 из 12») не считаются, иначе пересчет шел бы по кругу
       if (list.every(m => bar && bar.contains(m.target))) return;
+      // пауза 250 мс после изменений, но не дольше секунды, если экран меняется без остановки
       clearTimeout(moT);
-      moT = setTimeout(() => bar && run(false), 250);
+      if (!moFirst) moFirst = Date.now();
+      moT = setTimeout(
+        () => {
+          moFirst = 0;
+          if (bar) run(false);
+        },
+        Date.now() - moFirst > 1000 ? 0 : 250
+      );
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   }

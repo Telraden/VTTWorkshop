@@ -1,19 +1,11 @@
 import { G$ } from './reg.js';
 import { $, HTM, esc } from './util.js';
+import { NAMES } from './tabs.js';
 // Быстрый переход по Ctrl+K (как палитра команд в Foundry и Obsidian): одно поле ищет экраны,
 // персонажей и страницы лора; стрелки выбирают, Enter открывает, Esc закрывает.
 // VTT Workshop © Sardor Isakhodjaev.
-const SCREENS = [
-  ['Персонажи', 'home'],
-  ['Стол', 'table'],
-  ['Лор', 'lore'],
-  ['Картограф', 'maps'],
-  ['Мастерская токенов', 'tokens'],
-  ['Массовый бой', 'mass'],
-  ['Мастерская GURPS', 'gurps'],
-  ['Системы и пакеты', 'systems'],
-  ['Настройки', 'about'],
-];
+// экраны в быстром переходе — те же названия, что у вкладок
+const SCREENS = ['home', 'table', 'lore', 'maps', 'tokens', 'mass', 'gurps', 'systems', 'about'].map(v => [NAMES[v], v]);
 let box = null,
   items = [],
   cur = 0;

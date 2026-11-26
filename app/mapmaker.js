@@ -591,6 +591,14 @@ const Maps = (() => {
     store = (await Parts.load('maps', 'maps')) || { maps: [] };
     store.maps = store.maps || [];
   }
+  // записать отложенное сохранение сразу (уход к списку, другое окно)
+  async function flush() {
+    if (!store || !saveT) return;
+    clearTimeout(saveT);
+    saveT = null;
+    if (M) M.updated = new Date().toISOString();
+    await Parts.save('maps', 'maps', store).catch(() => {});
+  }
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
@@ -1472,12 +1480,7 @@ const Maps = (() => {
   async function open(el) {
     root = el;
     // недописанное сохранение пишется сразу, иначе перечитанный с диска список потерял бы последний шаг
-    if (store && saveT) {
-      clearTimeout(saveT);
-      saveT = null;
-      if (M) M.updated = new Date().toISOString();
-      await Parts.save('maps', 'maps', store).catch(() => {});
-    }
+    await flush();
     await load();
     M = null;
     list();
@@ -3250,6 +3253,7 @@ const Maps = (() => {
       attachKeys();
       return open(el);
     },
+    flush,
     svgOf,
     loops,
     wallSegs,

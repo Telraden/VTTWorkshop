@@ -1,13 +1,12 @@
 // VTT Workshop — главный процесс Electron
 // © Sardor Isakhodjaev. Все права защищены.
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
 const ROOT = __dirname;
 const BUILTIN_SYS = path.join(ROOT, 'app', 'systems');
-const SAMPLES = path.join(ROOT, 'app', 'samples');
 // имя файла для окна «Сохранить»: в Windows нельзя : / \ * ? " < > |, а «/» диалог принял бы за папку
 const safeName = n =>
   String(n || 'файл')
@@ -29,10 +28,6 @@ function ensureDirs() {
   BAK = path.join(DATA, 'backups');
   IMGDIR = path.join(DATA, 'images');
   for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR]) fs.mkdirSync(d, { recursive: true });
-  // первый запуск: примеры персонажей
-  if (fs.readdirSync(CHARS).filter(f => f.endsWith('.json')).length === 0 && fs.existsSync(SAMPLES)) {
-    for (const f of fs.readdirSync(SAMPLES)) if (f.endsWith('.json')) fs.copyFileSync(path.join(SAMPLES, f), path.join(CHARS, f));
-  }
 }
 
 // Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
@@ -293,10 +288,12 @@ function openPlayerWindow() {
     title: 'VTT Workshop — стол для игроков',
     autoHideMenuBar: true,
     icon: path.join(ROOT, 'app', 'assets', 'brand', 'app-icon-256.png'),
-    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    // свой раздел сессии: масштаб Electron общий для окон одного раздела, и окно игроков
+    // на втором экране не должно меняться вместе с окном ведущего (данные стол получает через IPC)
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, partition: 'player' },
   });
   playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: { player: '1' } });
-  stdKeys(playerWin);
+  stdKeys(playerWin, { tabs: false });
   playerWin.webContents.setWindowOpenHandler(({ url }) => {
     openExt(url);
     return { action: 'deny' };
@@ -311,29 +308,33 @@ function openPlayerWindow() {
     playerWin = null;
   });
 }
+// счетчик записей: каждое окно помнит, до какой записи оно видело данные; свою запись окно видит сразу
+let dataVer = 0;
+const seen = new Map();
+function wrote(e) {
+  const id = e.sender.id,
+    upToDate = (seen.get(id) || 0) === dataVer;
+  dataVer++;
+  // своя запись не делает окно устаревшим; чужие записи до нее — по-прежнему делают
+  if (upToDate) seen.set(id, dataVer);
+}
 // масштаб окна как в браузере: Ctrl+= / Ctrl+плюс — крупнее, Ctrl+минус — мельче, Ctrl+0 — как было;
 // по физической клавише, поэтому работает и на русской раскладке; F11 — во весь экран
-function stdKeys(win) {
+// tabs: false — окно без вкладок (окно игроков): там Ctrl+W закрывает само окно, как обычно
+function stdKeys(win, { tabs = true } = {}) {
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
     const wc = win.webContents;
     if ((i.control || i.meta) && !i.alt) {
-      const z = wc.getZoomLevel();
-      if (i.code === 'Equal' || i.code === 'NumpadAdd') {
+      const z = wc.getZoomLevel(),
+        d = { Equal: 0.5, NumpadAdd: 0.5, Minus: -0.5, NumpadSubtract: -0.5, Digit0: 0, Numpad0: 0 }[i.code];
+      if (d !== undefined) {
         e.preventDefault();
-        return wc.setZoomLevel(Math.min(4, z + 0.5));
-      }
-      if (i.code === 'Minus' || i.code === 'NumpadSubtract') {
-        e.preventDefault();
-        return wc.setZoomLevel(Math.max(-3, z - 0.5));
-      }
-      if (i.code === 'Digit0' || i.code === 'Numpad0') {
-        e.preventDefault();
-        return wc.setZoomLevel(0);
+        return wc.setZoomLevel(d ? Math.max(-3, Math.min(4, z + d)) : 0);
       }
     }
     // Ctrl+W закрывает вкладку приложения, а не все окно (в стандартном меню Electron это «закрыть окно»)
-    if ((i.control || i.meta) && !i.alt && !i.shift && i.code === 'KeyW') {
+    if (tabs && (i.control || i.meta) && !i.alt && !i.shift && i.code === 'KeyW') {
       e.preventDefault();
       return wc.send('app:key', 'closeTab');
     }
@@ -376,7 +377,7 @@ function createWindow(q = {}, pos = null) {
 
 app.whenReady().then(() => {
   ensureDirs();
-  protocol.handle('vttimg', req => {
+  const imgHandler = req => {
     try {
       const name = path.basename(new URL(req.url).pathname);
       if (!/^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/.test(name)) return new Response('', { status: 404 });
@@ -390,7 +391,10 @@ app.whenReady().then(() => {
     } catch (e) {
       return new Response('', { status: 404 });
     }
-  });
+  };
+  // картинки нужны и окну игроков, у которого свой раздел сессии
+  protocol.handle('vttimg', imgHandler);
+  session.fromPartition('player').protocol.handle('vttimg', imgHandler);
 
   ipcMain.handle('sys:list', () => listSystems());
   // сеттинг поверх другой системы (поле base): шаблоны и прочее берутся у основы, свои поля замещают
@@ -455,12 +459,14 @@ app.whenReady().then(() => {
       .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
   );
   ipcMain.handle('char:load', (_, id) => readJSON(path.join(CHARS, safeId(id) + '.json')));
-  ipcMain.handle('char:save', (_, c) => {
+  ipcMain.handle('char:save', (e, c) => {
+    wrote(e);
     c.updated = new Date().toISOString();
     writeJSON(path.join(CHARS, safeId(c.id) + '.json'), c);
     return c.updated;
   });
-  ipcMain.handle('char:delete', (_, id) => {
+  ipcMain.handle('char:delete', (e, id) => {
+    wrote(e);
     const p = path.join(CHARS, safeId(id) + '.json');
     if (fs.existsSync(p)) fs.unlinkSync(p);
     return true;
@@ -673,7 +679,8 @@ app.whenReady().then(() => {
     return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\ufeff/, '') };
   });
   ipcMain.handle('kv:get', (_, k, d) => kvRead(k, d ?? null));
-  ipcMain.handle('kv:set', (_, k, v) => {
+  ipcMain.handle('kv:set', (e, k, v) => {
+    wrote(e);
     const p = kvPath(k);
     if (v === null || v === undefined) {
       try {
@@ -688,6 +695,13 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('img:inline', (_, s) => inl(s));
   // вкладка в отдельном окне: то же приложение, открытое сразу на нужном месте
+  // данные поменяло другое окно с тех пор, как это окно их видело? (окно перечитывает их, когда снова получает фокус)
+  ipcMain.handle('data:stale', e => {
+    const id = e.sender.id,
+      stale = (seen.get(id) || 0) < dataVer;
+    seen.set(id, dataVer);
+    return stale;
+  });
   ipcMain.handle('win:open', (_, snap, pos) => {
     createWindow({ tab: JSON.stringify(snap || {}) }, pos);
     return true;

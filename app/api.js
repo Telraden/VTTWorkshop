@@ -33,6 +33,7 @@ import { G$ } from './reg.js';
     }
     return (sysCache[id] = j);
   }
+  // пример персонажа (Сартас) подкладывается только в браузерной заглушке — для тестов; в приложение он не входит
   async function seed() {
     if (get('seeded', false)) return;
     set('seeded', true);
@@ -64,6 +65,9 @@ import { G$ } from './reg.js';
       return true;
     },
     onAppKey() {},
+    async dataStale() {
+      return false;
+    },
     async sysList() {
       const out = [];
       for (const id of BUILTIN) {

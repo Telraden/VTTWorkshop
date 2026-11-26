@@ -1,6 +1,4 @@
-import { $, esc, toast, uid } from './util.js';
-import { Lore } from './lore.js';
-import { Chron } from './chron.js';
+import { $, esc, toast } from './util.js';
 // Вкладки, как в браузере: несколько персонажей и инструментов открыты одновременно.
 // Вкладка помнит свое место (экран, персонаж и вкладка листа, книга и страница лора, раздел хроники) и свою историю «назад/вперед».
 // Вкладки перетаскиваются по строке и собираются в группы (название, цвет, свернуть), как в Chrome.
@@ -9,6 +7,9 @@ import { Chron } from './chron.js';
 // Средняя кнопка мыши закрывает вкладку. Вкладки главного окна сохраняются до следующего запуска.
 // VTT Workshop © Sardor Isakhodjaev.
 const KEY = 'vtt-tabs';
+// свои номера вместо uid(): uid берет Math.random, а проверки бросают кубы с заданным зерном — вкладки не должны сдвигать броски
+let seq = 0;
+const uid = () => 't' + Date.now().toString(36) + (seq++).toString(36);
 let A = null, // { state, NAV, navSnap, navTo }
   tabs = [], // { id, snap, title, g?, back, fwd }
   act = null,
@@ -20,19 +21,20 @@ const cur = () => tabs.find(t => t.id === act);
 function snap() {
   const s = A.navSnap();
   if (s.view === 'lore') {
-    const w = Lore.where();
+    const w = A.loreWhere();
     s.loreBook = w.book;
     s.lorePage = w.page;
   }
   if (s.view === 'chron') {
-    const w = Chron.where();
+    const w = A.chronWhere();
     s.chronBook = w.book;
     s.chronSec = w.sec;
     s.chronCur = w.cur;
   }
   return s;
 }
-const NAMES = {
+// названия экранов — одни для вкладок и быстрого перехода (jump.js)
+export const NAMES = {
   home: 'Персонажи',
   table: 'Стол',
   lore: 'Лор',
@@ -41,7 +43,7 @@ const NAMES = {
   tokens: 'Мастерская токенов',
   mass: 'Массовый бой',
   gurps: 'Мастерская GURPS',
-  systems: 'Системы',
+  systems: 'Системы и пакеты',
   about: 'Настройки',
   builder: 'Новый персонаж',
 };
@@ -49,12 +51,12 @@ function titleOf(s) {
   const st = A.state;
   if (s.view === 'char') return (st.char && st.char.id === s.charId && st.char.name) || s.title || 'Персонаж';
   if (s.view === 'lore' && s.loreBook) {
-    const b = Lore.book(s.loreBook),
+    const b = A.book(s.loreBook),
       p = b && s.lorePage && (b.pages || []).find(x => x.id === s.lorePage);
     return (p && p.title) || (b && b.name) || 'Лор';
   }
   if (s.view === 'chron' && s.chronBook) {
-    const b = Lore.book(s.chronBook);
+    const b = A.book(s.chronBook);
     return b ? 'Хроника: ' + b.name : 'Хроника';
   }
   return NAMES[s.view] || 'Вкладка';
@@ -63,6 +65,8 @@ function titleOf(s) {
 const GCOL = ['#5fd4e6', '#4a8fe7', '#7ad1ff', '#34b3c8', '#8fa8ff', '#9fb3bf'];
 let groups = []; // { id, name, color, fold }
 const grp = id => groups.find(g => g.id === id);
+// цвет из чужих данных (localStorage, адрес окна) пропускается только из палитры
+const okCol = c => (GCOL.includes(c) ? c : GCOL[0]);
 // вкладки одной группы — подряд, на месте первой из них; пустые группы исчезают
 function normalize() {
   const out = [],
@@ -87,7 +91,7 @@ function persist() {
   }
 }
 function paint() {
-  if (!bar) return;
+  if (!bar || bar.querySelector('.tab-gin')) return;
   normalize();
   let h = '',
     lastG = null;
@@ -118,9 +122,16 @@ function sync() {
   paint();
   persist();
 }
-async function show(id) {
+// переключения идут по очереди: зажатый Ctrl+Tab не запускает два перехода сразу
+let queue = Promise.resolve();
+function show(id) {
+  return (queue = queue.then(() => showNow(id)).catch(() => {}));
+}
+async function showNow(id) {
   const t = tabs.find(x => x.id === id);
   if (!t) return;
+  // та же вкладка: перечитывать экран незачем
+  if (id === act && A.state.view === (t.snap || {}).view) return paint();
   const was = cur();
   if (was && was.id !== id) {
     was.snap = snap();
@@ -133,8 +144,8 @@ async function show(id) {
   A.NAV.fwd.length = 0;
   A.NAV.fwd.push(...(t.fwd || []));
   paint();
+  // место записывает sync() в конце go()
   await A.navTo(t.snap);
-  sync();
 }
 // новая вкладка; рядом с вкладкой из группы она попадает в ту же группу
 function open(s = { view: 'home' }, at = tabs.length, g = null) {
@@ -149,7 +160,9 @@ function close(id = act) {
     // последняя вкладка не закрывается, а возвращается к списку персонажей
     tabs[0].back = [];
     tabs[0].fwd = [];
-    return show(tabs[0].id).then(() => A.navTo({ view: 'home' }).then(sync));
+    tabs[0].snap = { view: 'home' };
+    act = null;
+    return show(tabs[0].id);
   }
   tabs.splice(i, 1);
   if (id === act) return show(tabs[Math.min(i, tabs.length - 1)].id);
@@ -168,8 +181,8 @@ async function detach(id = act, pos = null) {
   if (!t) return;
   await flush();
   await api.winOpen({ ...t.snap, title: t.title }, pos);
-  if (tabs.length > 1) close(id);
-  else toast('Вкладка открыта в новом окне');
+  close(id);
+  if (tabs.length === 1 && tabs[0].id === id) toast('Вкладка открыта в новом окне, здесь — список персонажей');
 }
 // вынести всю группу: новое окно открывается с теми же вкладками и той же группой
 async function detachGroup(gid, pos = null) {
@@ -357,8 +370,9 @@ function groupMenu(gid, x, y) {
           delete tabs[0].g;
           return close(tabs[0].id);
         }
+        const from = tabs.findIndex(t => t.g === gid);
         tabs = rest;
-        if (wasAct) return show(tabs[0].id);
+        if (wasAct) return show(tabs[Math.min(from, tabs.length - 1)].id);
       }
       paint();
       persist();
@@ -428,10 +442,9 @@ function bind() {
       if (overG) {
         // на ярлык группы — первой вкладкой этой группы
         m.g = overG.dataset.tabg;
-        moveTo(
-          m,
-          tabs.filter(t => t !== m).findIndex(t => t.g === m.g)
-        );
+        const at = tabs.filter(t => t !== m).findIndex(t => t.g === m.g);
+        // группа из одной этой вкладки: двигать некуда
+        if (at >= 0) moveTo(m, at);
       } else if (over && over.dataset.tabid !== drag.tab) {
         const o = tabs.find(t => t.id === over.dataset.tabid),
           r = over.getBoundingClientRect(),
@@ -527,7 +540,7 @@ function bind() {
     persist();
   });
 }
-// a: { state, NAV, navSnap, navTo }
+// a: { state, NAV, navSnap, navTo, loreWhere, chronWhere, book }
 async function initTabs(a) {
   A = a;
   const q = new URLSearchParams(location.search);
@@ -551,7 +564,7 @@ async function initTabs(a) {
     let gid = null;
     if (start && start.group) {
       gid = uid();
-      groups = [{ id: gid, name: start.group.name, color: start.group.color, fold: false }];
+      groups = [{ id: gid, name: String(start.group.name || 'Группа'), color: okCol(start.group.color), fold: false }];
     }
     tabs = L.map(s => ({ id: uid(), snap: s, title: titleOf(s), back: [], fwd: [], ...(gid ? { g: gid } : {}) }));
     act = tabs[0].id;
@@ -563,7 +576,7 @@ async function initTabs(a) {
     const sv = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (sv && Array.isArray(sv.tabs) && sv.tabs.length) {
       tabs = sv.tabs.map(t => ({ ...t, back: [], fwd: [] }));
-      groups = Array.isArray(sv.groups) ? sv.groups : [];
+      groups = (Array.isArray(sv.groups) ? sv.groups : []).map(g => ({ ...g, color: okCol(g.color) }));
       act = tabs.some(t => t.id === sv.act) ? sv.act : tabs[0].id;
     }
   } catch (e) {
@@ -587,6 +600,8 @@ export const Tabs = {
   detachGroup,
   show,
   newGroup,
+  // где сейчас открыто окно (с уточнением для лора и хроники)
+  here: () => (A && bar ? snap() : null),
   list: () => tabs,
   groups: () => groups,
   active: () => act,

@@ -214,7 +214,13 @@ async function go(view, extra = {}) {
     }
   }
   // уход с листа: отложенное сохранение пишется сразу, иначе перечитанный потом файл был бы без последних правок
-  if (state.view === 'char' && state.char && saveT && (view !== 'char' || (extra.charId && extra.charId !== state.char.id))) {
+  // (и при любом переходе, после которого лист перечитается: «назад», вкладки, «Открыть лист» того же персонажа)
+  if (
+    state.view === 'char' &&
+    state.char &&
+    saveT &&
+    (view !== 'char' || 'char' in extra || (extra.charId && extra.charId !== state.char.id))
+  ) {
     clearTimeout(saveT);
     saveT = null;
     await api.charSave(state.char);
@@ -1115,7 +1121,7 @@ if (new URLSearchParams(location.search).get('player')) {
     .finally(async () => {
       await go('home');
       // вкладки: восстановить прошлые или открыть место, с которым пришло вынесенное окно
-      await Tabs.initTabs({ state, NAV, navSnap, navTo });
+      await Tabs.initTabs({ state, NAV, navSnap, navTo, loreWhere: Lore.where, chronWhere: Chron.where, book: id => Lore.book(id) });
     });
 
 // ?nodbg=1 выключает это и в браузере: так обход кнопок проверяет страницу в том же виде, что у пользователя.
@@ -1154,3 +1160,24 @@ document.addEventListener('mouseup', e => {
   }
 });
 navPaint();
+
+// Несколько окон (вкладки, вынесенные в окна) работают с одними файлами. Уходя из окна, оно сразу пишет
+// все отложенные сохранения; возвращаясь — перечитывает данные, если за это время их поменяло другое окно.
+async function flushAll() {
+  if (state.view === 'char' && state.char && saveT) {
+    clearTimeout(saveT);
+    saveT = null;
+    await api.charSave(state.char);
+  }
+  await Promise.all([Table.flush(), Maps.flush(), Lore.flush()]).catch(() => {});
+}
+if (!new URLSearchParams(location.search).get('player')) {
+  addEventListener('blur', () => void flushAll());
+  addEventListener('focus', async () => {
+    if (!(await api.dataStale().catch(() => false))) return;
+    await Lore.reload();
+    // экран перечитывается на том же месте (персонаж, стол, карты — с диска)
+    await navTo(Tabs.here() || navSnap());
+    toast('Данные обновлены: их поменяли в другом окне');
+  });
+}

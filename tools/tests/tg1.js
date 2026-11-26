@@ -69,7 +69,8 @@ const { chromium } = require('playwright');
   await p.reload();
   await p.waitForTimeout(1500);
   console.log('после перезапуска эффектов:', await p.evaluate(() => Basket.effects.length), await p.textContent('#bskBtn'));
-  // опыт в шапке FoM2
+  // опыт в шапке FoM2 (после перезапуска вкладка возвращает на прежний экран — сначала на главную)
+  await step('home', () => p.click('#goHome'));
   await step('new', () => p.click('[data-pick="new"]'));
   await step('g', () => p.click('[data-sysgo="fom2"]'));
   await p.waitForTimeout(1500);

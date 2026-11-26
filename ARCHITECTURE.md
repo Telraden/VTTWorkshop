@@ -127,7 +127,7 @@
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `app.js` |
 | `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
-| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js` | `rules.js`, `lore.js` |
+| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js` | `rules.js`, `lore.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
@@ -150,10 +150,10 @@
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
 | `home.js` | `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
-| `jump.js` | `util.js` | `lore.js`, `app.js` |
+| `tabs.js` | `util.js` | — |
+| `jump.js` | `util.js`, `tabs.js` | `lore.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
-| `tabs.js` | `util.js`, `lore.js`, `chron.js` | — |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `jump.js`, `keys.js`, `tabs.js` | `u-themes.js`, `settings.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `settings.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)

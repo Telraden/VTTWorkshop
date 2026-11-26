@@ -310,10 +310,13 @@ function makeDraw(T) {
   function seesToken(t) {
     if (!TS.visC) return true;
     const [x, y] = T.tc(t);
-    const A = TS.visA,
+    const W = TS.visC.width,
+      H = TS.visC.height,
       px = Math.floor(x * TS.FK),
       py = Math.floor(y * TS.FK);
-    if (!A || A.w !== TS.visC.width || A.h !== TS.visC.height) return TS.visC.getContext('2d').getImageData(px, py, 1, 1).data[3] > 0;
+    // одно чтение всей карты видимости на пересчет: окно игроков проверяет каждый токен в каждом кадре
+    if (!TS.visA || TS.visA.w !== W || TS.visA.h !== H) TS.visA = { w: W, h: H, d: TS.visC.getContext('2d').getImageData(0, 0, W, H).data };
+    const A = TS.visA;
     if (px < 0 || py < 0 || px >= A.w || py >= A.h) return false;
     return A.d[(py * A.w + px) * 4 + 3] > 0;
   }

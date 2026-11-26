@@ -417,7 +417,8 @@ function makePanels(T) {
         .join('') || '<li class="muted">Нет персонажей</li>'
     }\
       </ul>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-taddn="1">${icon('plus')}Статист</button>\n      <button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем кампании">${icon('plus')}Партия</button></div>`;
+      <div class="row gap"><button type="button" class="btn ghost sm" data-taddn="1">${icon('plus')}Статист</button>\
+      <button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем кампании">${icon('u-party-stash')}Партия</button></div>`;
   }
   // активные сюжетные нити кампании поверх стола (по мотивам трекера Forien's Quest Log): цели отмечаются прямо здесь
   // этажи (по мотивам Levels): сцены одной кампании с одинаковым «зданием» — этажи; переход кнопками, токен переносится на те же координаты
@@ -530,7 +531,7 @@ function makePanels(T) {
       bag = me ? bagOf(me) : [];
     return HTM`<h3>${esc(t.name)}</h3><p class="muted">Общий инвентарь партии${TS.store.camp ? ' этой кампании' : ''}: один и тот же на всех сценах. Кладут и берут персонажи, стоящие на сцене.</p>\
       <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>\
-      <h4>В общем инвентаре <small class="muted">${L.length}</small></h4>${
+      <h4>${icon('u-party-stash')}В общем инвентаре <small class="muted">${L.length}</small></h4>${
         L.length
           ? HTM`<ul class="tb-loot">${L.map(
               (e, i) =>
@@ -572,8 +573,9 @@ function makePanels(T) {
       );
     if (same) same.it.qty = qtyOf(same.it) + copy.qty;
     else L.push({ it: copy, sys: ch.system, by: ch.name || '' });
+    // сначала сразу пишется инвентарь стола, потом персонаж: при сбое между ними вещь не пропадет
+    save(true);
     await api.charSave(ch);
-    save();
     panel();
     toast(`${ch.name} → общий инвентарь: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
   }
@@ -599,7 +601,7 @@ function makePanels(T) {
     if (n >= qtyOf(e.it)) L.splice(k, 1);
     else e.it.qty = qtyOf(e.it) - n;
     await api.charSave(ch);
-    save();
+    save(true);
     panel();
     toast(`Общий инвентарь → ${ch.name}: ${e.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
   }
@@ -685,9 +687,6 @@ function makePanels(T) {
   // статиста или урон персонажу, /fp −2 — ЕУ персонажа GURPS, /status Шок — поставить или снять состояние,
   // /mook Орк 12 — новый статист с хитами
   const HELP = 'Команды: /r 2d6+3, /hp -5, /fp -2, /status Шок, /mook Орк 12';
-  // персонажи на столе загружены целиком: состояния сохраняются вместе с листом, без перечитывания файла
-  // (новый объект в chars оторвал бы от данных тех, кто держит старую ссылку)
-  const saveConds = ch => api.charSave(ch);
   function command(txt) {
     const m = /^\/(\w+)\s*(.*)$/.exec(txt.trim());
     if (!m) return toast(HELP, 'bad');
@@ -727,7 +726,7 @@ function makePanels(T) {
         Conds.add(eng, h, d.id);
         msg = `${d.name}: поставлено`;
       }
-      if (ch) saveConds(ch);
+      if (ch) api.charSave(ch);
       save();
       panel();
       draw();
@@ -894,7 +893,7 @@ function makePanels(T) {
       }
       if (r.length) {
         ended.push(`${t.name}: ${r.join(', ')}`);
-        if (ch) saveConds(ch);
+        if (ch) api.charSave(ch);
       }
     });
     if (ended.length) toast('Закончилось: ' + ended.join('; '));

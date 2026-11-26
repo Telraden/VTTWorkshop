@@ -1408,3 +1408,12 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .tab-cols { display: flex; gap: .35rem; padding: .35rem .6rem; }
 .tab-cols button { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--g); border: 2px solid transparent; }
 .tab-cols button:hover { border-color: var(--c-text); }
+
+/* высота шапки вместе со строкой вкладок — из --top-h (ui-common.js меряет .top): иначе экраны во всю высоту
+   вылезали за окно и страница прокручивалась */
+.tb { height: calc(100vh - var(--top-h, 52px)); }
+.tx-side, .ted-l, .ted-r, .gu-l, .gu-r { top: calc(var(--top-h, 52px) + 12px); max-height: calc(100vh - var(--top-h, 52px) - 24px); }
+.lr-l, .lr-b { top: calc(var(--top-h, 52px) + 12px); max-height: calc(100vh - var(--top-h, 52px) - 28px); }
+.ted-stage { max-height: calc(100vh - var(--top-h, 52px) - 7rem); }
+.tray { top: calc(var(--top-h, 52px) + 8px); max-height: calc(100vh - var(--top-h, 52px) - 28px); }
+.bsk { top: calc(var(--top-h, 52px) + 4px); max-height: calc(100vh - var(--top-h, 52px) - 18px); }
