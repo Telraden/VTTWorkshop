@@ -118,15 +118,16 @@
 | `gurps.js` | `util.js` | — |
 | `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `systems.js` |
 | `combat.js` | `util.js` | — |
+| `token-side.js` | — | — |
 | `table-state.js` | — | — |
 | `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js` | — |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js` |
-| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `app.js` |
 | `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
-| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
+| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js` |
 | `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js` | `rules.js`, `lore.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
@@ -137,7 +138,9 @@
 | `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js` | `app.js` |
 | `lore-views.js` | `util.js` | `home.js` |
 | `lore.js` | `util.js`, `icons.js`, `lore-events.js`, `lore-views.js` | — |
-| `tokens.js` | `util.js`, `lore.js` | `app.js` |
+| `tokens-cut.js` | `util.js` | — |
+| `tokens-minis.js` | `util.js` | — |
+| `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `app.js` |
 | `chron-graph.js` | `util.js` | `app.js` |
 | `chron-views.js` | `util.js` | — |
 | `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `app.js` |
@@ -251,6 +254,13 @@
 - Отрисовка: `drawAuras()` до токенов; значок высоты в `drawToken`; подписи «низ–верх» у стен в режиме стен.
 - Карты: у вида линии `tall` (м) — на стол уходит стена с `b: 0, t: tall` (забор, живая изгородь).
 - Отладка: `Table._dbg()` отдает `blockers`, `moveBlockers`, `eyes`, `seen(x, y)` (пересчет и проверка карты видимости) — для `tools/tests/hw1.js`.
+
+## Мастерская токенов: фон, сторона, пакет, фигурки (0.034)
+
+- `tokens-cut.js` — удаление фона до рамки. Рабочая копия картинки (не больше 1600 px по длинной стороне) в `ImageData`; исходные пиксели хранятся отдельно. Палочка — заливка от точки (`wandFill`) или по всей картинке (`wandAll`) по расстоянию цвета RGBA с допуском 0–100; ластик и «вернуть» — круглая кисть (`brush`), «вернуть» берет прозрачность у исходника. Отмена — стек снимков канала прозрачности (до 40). «Готово» отдает PNG в `st.src`; при повторном открытии того же результата стертое можно вернуть.
+- `token-side.js` — сторона токена на столе `t.side`: `ally`, `neutral`, `enemy`, `secret`; без поля — союзник для персонажа и `pc`, иначе враг (`sideDef`). Цвет кольца — `sideColor(t, игрок)`, игрокам скрытый показывается нейтралом. Используют `table-draw.js` (кольцо в `drawToken`) и `table-panels.js` (выбор «Сторона», поле `data-tt="side"`).
+- Пакет (`runBatch` в `tokens.js`): файлы из `<input type="file" multiple>`, каждый получает текущий рецепт без сдвига и поворота, подпись из имени файла по флажку; запись в kv `tokens` одним разом в конце, полоска хода.
+- `tokens-minis.js` — бумажные фигурки: полоса «клапан, оборот (повернут на 180°, отражен), лицо, клапан», ширина — клетка (1 дюйм, 25 мм, полтора дюйма), высота лица 1–2 клетки, клапаны по полклетки. Источники — токены библиотеки (исходная картинка рецепта или готовый токен) и портреты персонажей. Печать — через `#print`, `body.printing` и `api.printPdf` / `api.printPaper`, как у листа; `@page` A4 без полей, поля листа заданы в разметке.
 
 ## Известные слабые места
 

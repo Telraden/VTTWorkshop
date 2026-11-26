@@ -3,6 +3,7 @@ import { cvFont } from './util.js';
 import { Conds } from './conds.js';
 import { TS } from './table-state.js';
 import { MAN } from './combat.js';
+import { sideColor } from './token-side.js';
 // Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeDraw(T) {
@@ -401,7 +402,8 @@ function makeDraw(T) {
     }
     const active = TS.sc.combat.on && TS.sc.combat.active === t.id;
     TS.ctx.lineWidth = (t === TS.sel ? 4 : 2.5) / Math.min(1, TS.view.s);
-    TS.ctx.strokeStyle = active ? '#eaf6ff' : t === TS.sel ? '#5ee8dc' : t.charId ? '#34d6c8' : '#ef4a5f';
+    // кольцо по стороне токена (token-side.js); выбранный и ходящий токены выделяются поверх
+    TS.ctx.strokeStyle = active ? '#eaf6ff' : t === TS.sel ? '#5ee8dc' : sideColor(t, TS.player);
     TS.ctx.beginPath();
     TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
     TS.ctx.stroke();
