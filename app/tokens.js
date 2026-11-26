@@ -114,7 +114,7 @@ const Tokens = (() => {
     size: 512,
     name: '',
     ro: 1,
-    ov: '#ef4a5f',
+    ov: '#4a8fe7',
     oo: 0,
   });
   let st = def(),
@@ -370,7 +370,7 @@ const Tokens = (() => {
         .map(c => `<option value="${c.id}">${esc(c.name || 'Без имени')}</option>`)
         .join('')}</select>\
       <button type="button" class="btn ghost sm" data-tka="fit" title="Уместить картинку целиком в рамку">По размеру</button><button type="button" class="btn ghost sm" data-tka="reset">Сбросить</button>\
-      <button type="button" class="btn ghost sm" data-tka="cut" title="Убрать фон у картинки: палочка, ластик, вернуть">Убрать фон</button>\
+      <button type="button" class="btn ghost sm" data-tka="cut" title="Убрать фон у картинки: палочка, ластик, вернуть">${icon('u-magic-wand-bg')}Убрать фон</button>\
       </div></section>
       <section class="blk tk-r"><div class="tk-opts"></div>
       <h3>Готово</h3><div class="row gap">\
@@ -686,7 +686,7 @@ const Tokens = (() => {
   const batchHTML = () =>
     HTM`<div class="tk-batch"><p class="muted small">Каждая картинка получит текущие форму, фон, рамку, тонировку и подпись \
       и сразу ляжет в библиотеку.</p><label class="chk"><input type="checkbox" data-tkb="name" checked><span>Подпись из имени файла</span></label>\
-      <div class="row gap"><button type="button" class="btn sm" data-tka="batch">${icon('import')}Выбрать картинки…</button>\
+      <div class="row gap"><button type="button" class="btn sm" data-tka="batch">${icon('u-token-batch')}Выбрать картинки…</button>\
       <input type="file" accept="image/*" multiple hidden data-tkb="files"></div>\
       <div class="tk-prog" hidden><progress max="1" value="0"></progress><span class="small muted"></span></div></div>`;
   // «goblin_archer-2.png» → «goblin archer 2»
@@ -771,7 +771,7 @@ const Tokens = (() => {
       
       \
       <h3>Тонировка</h3>\
-      <div class="tk-g">${col('ov', 'Цвет')}${rng('oo', 'Сила', 0, 1, 0.05)}</div><p class="muted small">Например, красный оттенок для раненого или цвет команды.</p>
+      <div class="tk-g">${col('ov', 'Цвет')}${rng('oo', 'Сила', 0, 1, 0.05)}</div><p class="muted small">Например, синий оттенок для замерзшего, бирюзовый для призрака или цвет команды.</p>
       \
       <h3>Подпись</h3>\
       <div class="tk-g"><label class="f">Текст<input data-tk="label" value="${esc(st.label)}" placeholder="Имя на ленте">\

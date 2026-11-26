@@ -382,7 +382,7 @@ const Lore = (() => {
       root.innerHTML = HTM`<div class="lr lr3">
         <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку сеттингов и кампаний">← Библиотека</button>\
         <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>\
-        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Страницы узлами, [[ссылки]] ребрами">${icon('u-relationships')}Граф</button>\
+        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Страницы узлами, [[ссылки]] ребрами">${icon('u-lore-graph')}Граф</button>\
         <nav class="lr-tabs" aria-label="Разделы">\
         <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
           .map(

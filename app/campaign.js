@@ -641,7 +641,19 @@ const Campaign = (() => {
     const w = K.week[(((n + (K.weekShift || 0) + (t.wshift || 0)) % K.week.length) + K.week.length) % K.week.length];
     return `${w}, ${t.d} ${K.months[t.m][0]}${K.era ? ' ' + K.era : ''} ${t.y} · ${String(t.h).padStart(2, '0')}:00`;
   }
-  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText };
+  // время и дата по календарю системы K без привязки к открытому персонажу (стол двигает время кампании в пути)
+  const withCal = (K, fn) => {
+    const o = CAL;
+    CAL = K || GREG;
+    try {
+      return fn();
+    } finally {
+      CAL = o;
+    }
+  };
+  const plusHours = (K, t, hrs) => withCal(K, () => addHours(t, hrs));
+  const dateAt = (K, t) => withCal(K, () => fmt(t, true));
+  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt };
 })();
 
 export { Campaign };

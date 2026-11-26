@@ -1169,11 +1169,20 @@ async function flushAll() {
     saveT = null;
     await api.charSave(state.char);
   }
-  await Promise.all([Table.flush(), Maps.flush(), Lore.flush()]).catch(() => {});
+  await Promise.all([
+    Table.flush(),
+    Maps.flush(),
+    Lore.flush(),
+    G$.Sound && G$.Sound.flush(),
+    G$.GmScreen && G$.GmScreen.flush(),
+    G$.Gurps && G$.Gurps.flush(),
+  ]).catch(() => {});
 }
 if (!new URLSearchParams(location.search).get('player')) {
   addEventListener('blur', () => void flushAll());
   addEventListener('focus', async () => {
+    // проверка чуть позже: окно, из которого ушли, успевает дописать свои сохранения
+    await new Promise(r => setTimeout(r, 300));
     if (!(await api.dataStale().catch(() => false))) return;
     await Lore.reload();
     // экран перечитывается на том же месте (персонаж, стол, карты — с диска)

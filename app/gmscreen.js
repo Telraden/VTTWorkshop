@@ -34,7 +34,10 @@ const GmScreen = (() => {
   const blank = () => ({ cards: ['notes', 'party', 'sound'].map(kind => ({ id: uid(), kind })) });
   const save = () => {
     clearTimeout(saveT);
-    saveT = setTimeout(() => api.kvSet(keyOf(camp), L), 250);
+    saveT = setTimeout(() => {
+      saveT = null;
+      api.kvSet(keyOf(camp), L);
+    }, 250);
   };
 
   // ---------- кампания и раскладка ----------
@@ -185,10 +188,18 @@ const GmScreen = (() => {
       save();
     }
   }
+  // открытие идет с ожиданиями: второй Ctrl+G за это время не должен создать второй экран
+  let opening = false;
   async function open() {
-    if (PLAYER || el) return;
-    await Lore.ensure();
-    await useCamp(await pickCamp());
+    if (PLAYER || el || opening) return;
+    opening = true;
+    try {
+      await Lore.ensure();
+      await useCamp(await pickCamp());
+    } finally {
+      opening = false;
+    }
+    if (el) return;
     el = h('<div class="gms" id="gmscreen" role="dialog" aria-label="Экран ведущего"></div>');
     el.addEventListener('click', onClick);
     el.addEventListener('change', onChange);
@@ -228,7 +239,14 @@ const GmScreen = (() => {
       true
     );
   }
-  return { open, close, toggle, isOpen: () => !!el };
+  // записать недописанное сразу (уход из окна)
+  const flush = async () => {
+    if (!saveT) return;
+    clearTimeout(saveT);
+    saveT = null;
+    await api.kvSet(keyOf(camp), L);
+  };
+  return { open, close, toggle, flush, isOpen: () => !!el };
 })();
 
 export { GmScreen };

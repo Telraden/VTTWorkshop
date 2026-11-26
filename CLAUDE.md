@@ -42,12 +42,14 @@
 npm install
 npm start              # запуск приложения
 npm run unit           # расчеты (122 проверки)
-npm run ui             # интерфейс (78 проверок)
+npm run ui             # интерфейс (83 проверки)
 npm run scenarios      # 40 сценариев; обновить эталон: npm run scenarios -- --update
 npm test               # smoke
 npm run lint
 npm run deps
 ```
+
+Отдельные проверки функций (нужен сервер на 8765, запуск `node tools/tests/<имя>.js`): `hw1` высота и ауры, `rd1` идеи 0.033a, `kb1` сочетания клавиш, `pt1` токен партии, `tab1` вкладки, `mmg1` генератор и печать Картографа, `tbx1` новое на столе, `tkx1` мастерская токенов, `lrx1` лор и хроника, `snd1` звук и экран ведущего. Список всех — `tools/tests/README.md`.
 
 Тесты `ui`, `scenarios`, `smoke`, `m3x.js` используют Playwright (в `package.json` его нет — поставить: `npm i -D playwright` и `npx playwright install chromium`) и открывают приложение по адресу `http://localhost:8765/index.html`. Перед ними поднять сервер из папки `app`:
 

@@ -18,7 +18,8 @@ const Sound = (() => {
     playing = '',
     calm = '',
     last = null,
-    saveT;
+    saveT,
+    loaded = false;
   // играющие дорожки обстановки: id дорожки → { a: Audio, tr, g: множитель плавности 0…1, t: таймер }
   const live = new Map(),
     shots = new Set(),
@@ -33,11 +34,17 @@ const Sound = (() => {
   // ---------- хранение ----------
   async function load() {
     S = { ...blank(), ...((await api.kvGet(KEY, null)) || {}) };
+    loaded = true;
     return S;
   }
+  // пока настройки не прочитаны, писать нечего: иначе пустые настройки затерли бы сохраненные
   const save = () => {
+    if (!loaded) return;
     clearTimeout(saveT);
-    saveT = setTimeout(() => api.kvSet(KEY, S), 200);
+    saveT = setTimeout(() => {
+      saveT = null;
+      api.kvSet(KEY, S);
+    }, 200);
   };
   // ссылка для <audio>: idb:… в браузере превращается в адрес объекта, vttaudio:// идет как есть
   async function urlOf(f) {
@@ -46,7 +53,10 @@ const Sound = (() => {
   }
 
   // ---------- воспроизведение ----------
-  const apply = L => (L.a.volume = clamp(L.g * clamp(L.tr.vol ?? 1) * gain()));
+  // (дорожка, у которой еще грузится адрес, без Audio — ей нечего менять)
+  // громкость дорожки — из текущих настроек (панель могла их перечитать, у играющей осталась старая копия)
+  const trNow = L => ((setOf(playing) || { tracks: [] }).tracks || []).find(x => x.id === L.tr.id) || L.tr;
+  const apply = L => L.a && (L.a.volume = clamp(L.g * clamp(trNow(L).vol ?? 1) * gain()));
   // плавно довести множитель дорожки до цели за sec секунд; done — по окончании
   function ramp(L, to, sec, done) {
     clearInterval(L.t);
@@ -72,9 +82,13 @@ const Sound = (() => {
   async function startTrack(tr) {
     const f = file(tr.fid);
     if (!f) return;
-    const L = { a: new Audio(await urlOf(f)), tr, g: 0 };
-    L.a.loop = true;
+    // место в live занимается до ожидания адреса: «Тишина» или смена файла за это время отменяют запуск
+    const L = { a: null, tr, g: 0 };
     live.set(tr.id, L);
+    const url = await urlOf(f);
+    if (live.get(tr.id) !== L) return;
+    L.a = new Audio(url);
+    L.a.loop = true;
     apply(L);
     start(L.a, f.name);
     ramp(L, 1, S.fade);
@@ -83,6 +97,7 @@ const Sound = (() => {
     const L = live.get(id);
     if (!L) return;
     live.delete(id);
+    if (!L.a) return; // еще не началась: запуск отменится сам (место в live уже занято не ей)
     ramp(L, 0, S.fade, () => {
       L.a.pause();
       L.a.removeAttribute('src');
@@ -162,7 +177,8 @@ const Sound = (() => {
     S.files = S.files.filter(x => x !== f);
     S.sets.forEach(s => s.tracks.forEach(t => t.fid === id && (t.fid = '')));
     S.fx.forEach(x => x.fid === id && (x.fid = ''));
-    if (api.audioDelete) await api.audioDelete(f.src);
+    // одинаковые файлы хранятся одной копией: удалять с диска, только если на нее больше никто не ссылается
+    if (api.audioDelete && !S.files.some(x => x.src === f.src)) await api.audioDelete(f.src);
     save();
     redraw();
   }
@@ -343,8 +359,16 @@ const Sound = (() => {
       else if (!el.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') mount(el, el._sndFull);
     }
   }
-  function panel() {
+  // перед показом настройки перечитываются: их могло поменять другое окно (вкладка, вынесенная в окно)
+  async function panel() {
     if (PLAYER) return;
+    // недописанная правка пишется до перечитывания, иначе пропала бы
+    if (saveT && loaded) {
+      clearTimeout(saveT);
+      saveT = null;
+      await api.kvSet(KEY, S);
+    }
+    await load();
     mount($('.snd', Rules.modal('<div class="snd"></div>', 'wide')), true);
   }
   // поле зоны-триггера на столе: какой звук включить
@@ -379,6 +403,13 @@ const Sound = (() => {
     playSet,
     fire,
     panel,
+    // записать недописанное сразу (уход из окна)
+    flush: async () => {
+      if (!saveT || !loaded) return;
+      clearTimeout(saveT);
+      saveT = null;
+      await api.kvSet(KEY, S);
+    },
     mount,
     zoneField,
     state,

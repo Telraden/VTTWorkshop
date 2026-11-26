@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, Parts, esc, icon, imgX, toast, uid } from './util.js';
+import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, toast, uid } from './util.js';
 import { TS, enterScene } from './table-state.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
@@ -12,6 +12,7 @@ import { makeVision } from './table-vision.js';
 import { makeFog } from './table-fog.js';
 import { makeSky } from './table-sky.js';
 import { makeFx } from './table-fx.js';
+import { makeTravel } from './table-travel.js';
 import { makePlayer } from './table-player.js';
 import { makeUvtt } from './table-uvtt.js';
 import { makeParty } from './table-party.js';
@@ -250,6 +251,12 @@ const Table = (() => {
     get fogOn() {
       return fogOn;
     },
+    get seesToken() {
+      return seesToken;
+    },
+    get ribbon() {
+      return ribbon;
+    },
     get manMask() {
       return manMask;
     },
@@ -261,6 +268,9 @@ const Table = (() => {
     },
     get fx() {
       return fx;
+    },
+    get travel() {
+      return travel;
     },
     get hpWord() {
       return hpWord;
@@ -330,6 +340,7 @@ const Table = (() => {
     clearTimeout(TS.saveT);
     TS.saveT = null;
     if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
+    if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
     await Parts.save('table', 'scenes', TS.store);
   }
   async function load() {
@@ -353,7 +364,7 @@ const Table = (() => {
   const histStr = { byStr: new Map(), list: [] };
   const sceneSnap = () =>
     JSON.stringify(TS.sc, (k, v) => {
-      if (k === 'explored' || k === 'fogMask' || k === '_ping' || k === '_hit' || k === '_sun' || k === '_hour') return undefined;
+      if (k === 'explored' || k === '_ping' || k === '_hit' || k === '_sun' || k === '_hour') return undefined;
       if (typeof v === 'string' && v.length > 1500) {
         let i = histStr.byStr.get(v);
         if (i === undefined) {
@@ -385,6 +396,7 @@ const Table = (() => {
     const H = TS.hist;
     if (!H || H.sid !== TS.sc.id) return toast('Отменять пока нечего');
     clearTimeout(TS.saveT);
+    if (TS.manC) TS.sc.fogMask = fog.maskURL();
     histNote();
     const from = dir < 0 ? H.back : H.fwd,
       to = dir < 0 ? H.fwd : H.back;
@@ -395,11 +407,17 @@ const Table = (() => {
       // атаки по персонажам остаются в журнале: их урон записан в лист, а не в сцену, и снимается кнопкой «Отменить»
       ids = new Set((o.atkLog || []).map(x => x.id)),
       keep = (TS.sc.atkLog || []).filter(x => x.before && !x.undone && !ids.has(x.id));
-    for (const k of Object.keys(TS.sc)) if (!(k in o) && !['explored', 'fogMask', '_sun', '_hour'].includes(k)) delete TS.sc[k];
+    for (const k of Object.keys(TS.sc)) if (!(k in o) && !['explored', '_sun', '_hour'].includes(k)) delete TS.sc[k];
     Object.assign(TS.sc, o);
     if (keep.length) TS.sc.atkLog = [...keep, ...(TS.sc.atkLog || [])];
     TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
     TS.drag = null;
+    // маска тумана из шага истории возвращается на полотно
+    // (запомненный адрес сбрасывается: полотно после мазков уже не равно последней загруженной картинке)
+    if (TS.sc.fogMan) {
+      TS.manSrc = '-'; // не совпадает ни с какой картинкой, даже с пустой
+      fog.recvMask(TS.sc.fogMask || '');
+    }
     TS.dirtyVis = true;
     toast(
       `${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})` +
@@ -413,25 +431,58 @@ const Table = (() => {
     clearTimeout(TS.saveT);
     TS.saveT = setTimeout(
       () => {
+        TS.saveT = null;
+        // маска тумана — до снимка истории: так Ctrl+Z отменяет и мазки кисти
+        if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
         histNote();
         if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
-        if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
         Parts.save('table', 'scenes', TS.store);
       },
       now ? 0 : 600
     );
     push();
   }
+  // Окну игроков крупные строки (картинка карты, картинки токенов) уходят один раз, дальше — короткой ссылкой «номер»:
+  // иначе каждое сохранение гнало бы через IPC мегабайты. Новое окно игроков сообщает о себе — и все отправляется заново.
+  const BIG = 4096;
+  const bigSent = new Map();
+  const packBig = (obj, add) =>
+    JSON.parse(
+      JSON.stringify(obj, (k, v) => {
+        if (typeof v !== 'string' || v.length < BIG) return v;
+        let r = bigSent.get(v);
+        if (!r) {
+          r = '' + (bigSent.size + 1);
+          bigSent.set(v, r);
+          add[r] = v;
+        }
+        return r;
+      })
+    );
+  if (api.onAppKey)
+    api.onAppKey(k => {
+      if (k !== 'playerNew') return;
+      bigSent.clear();
+      if (TS.sc && !TS.player) push();
+    });
+  else if (window.BroadcastChannel)
+    new BroadcastChannel('vtt-table-hello').onmessage = () => {
+      bigSent.clear();
+      push();
+    };
   function push() {
     clearTimeout(TS.pushT);
     TS.pushT = setTimeout(() => {
-      const payload = {
-        scene: { ...TS.sc, explored: TS.expC ? TS.expC.toDataURL('image/png') : TS.sc.explored, fogMask: fog.maskURL() },
-        curtain: TS.store.curtain || null,
-        chars: Object.fromEntries(
-          TS.sc.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])
-        ),
-      };
+      const big = {},
+        payload = {
+          scene: packBig({ ...TS.sc, explored: TS.expC ? TS.expC.toDataURL('image/png') : TS.sc.explored, fogMask: fog.maskURL() }, big),
+          curtain: TS.store.curtain || null,
+          chars: Object.fromEntries(
+            TS.sc.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])
+          ),
+        };
+      payload.chars = packBig(payload.chars, big);
+      payload.big = big;
       if (api.tablePush) api.tablePush(payload);
       else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').postMessage(payload);
     }, 150);
@@ -485,10 +536,11 @@ const Table = (() => {
     { fogOn, manMask } = fog,
     { sceneDark, syncSun, sunLine } = makeSky(T),
     fx = makeFx(T),
+    travel = makeTravel(T),
     { hpWord, drawWord, ribbon, curtain } = makePlayer(T),
     { importUVTT } = makeUvtt(T),
     { partyOverview } = makeParty(T);
-  const { draw, bbox, wallShapePts, drawingAt } = makeDraw(T);
+  const { draw, bbox, wallShapePts, drawingAt, seesToken } = makeDraw(T);
   // ---------- ввод ----------
   const toWorld = e => {
     const r = TS.cv.getBoundingClientRect();
@@ -662,7 +714,7 @@ const Table = (() => {
       ['walls', 'Стены и двери', 'shield', 'W'],
       ['draw', 'Рисование', 'texts', 'D'],
       ['light', 'Свет', 'light', 'L'],
-      ['fog', 'Туман вручную', 'u-fog-reveal', 'F'],
+      ['fog', 'Туман вручную', 'u-fog-brush', 'F'],
       ['ping', 'Метка', 'vision', 'P'],
     ];
     TS.root.innerHTML = HTM`<div class="tb fv${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas>
@@ -675,11 +727,11 @@ const Table = (() => {
       <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''}>${icon('fog')}</label>
         <label class="tb-ib tg" title="Смотреть глазами игроков">\
       <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''}>${icon('vision')}</label>
-        <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет">${icon('u-team')}</button>
-        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены">      ${icon('u-hide')}Занавес</button>
+        <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет">${icon('u-party-overview')}</button>
+        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены">      ${icon('u-curtain')}Занавес</button>
         <span class="tb-fl row gap">\
       </span><button type="button" class="tb-ib" data-tfit="1" title="Показать всю карту">${icon('template')}</button>
-        <button type="button" class="tb-ib" data-sndopen="1" title="Звук: обстановка и эффекты">${icon('u-music')}</button>
+        <button type="button" class="tb-ib" data-sndopen="1" title="Звук: обстановка и эффекты">${icon('u-ambience')}</button>
         <button type="button" class="tb-ib \
       wide" data-tplayer="1" title="Открыть окно игроков на втором экране">${icon('export')}Игрокам</button>
         <button type="button" class="tb-ib${TS.ui.right ? ' on' : ''}" \
@@ -742,7 +794,10 @@ const Table = (() => {
       // вернулись в окно (например, из календаря): час кампании мог смениться
       window.addEventListener('focus', () => TS.root && TS.root.isConnected && !TS.player && syncSun());
     }
-    new ResizeObserver(() => draw()).observe(TS.cv);
+    // один наблюдатель на стол: при каждом открытии старый отключается
+    if (TS.ro) TS.ro.disconnect();
+    TS.ro = new ResizeObserver(() => draw());
+    TS.ro.observe(TS.cv);
     setTimeout(fit, 30);
     setTool(TS.tool);
     TS.root.onclick = onClick;
@@ -763,11 +818,20 @@ const Table = (() => {
     window.onpointerup = onUp;
     TS.cv.onwheel = onWheel;
     TS.cv.oncontextmenu = e => e.preventDefault();
-    new ResizeObserver(() => draw()).observe(TS.cv);
+    // один наблюдатель на стол: при каждом открытии старый отключается
+    if (TS.ro) TS.ro.disconnect();
+    TS.ro = new ResizeObserver(() => draw());
+    TS.ro.observe(TS.cv);
     let first = true;
+    // крупные строки от ведущего: приходят один раз, дальше — ссылкой
+    const bigGot = new Map(),
+      unpack = o => JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '' && bigGot.has(v) ? bigGot.get(v) : v));
     const recv = p => {
       if (p && 'handout' in p) return showHandout(el, p.handout);
       if (!p || !p.scene) return;
+      for (const [k, v] of Object.entries(p.big || {})) bigGot.set(k, v);
+      p.scene = unpack(p.scene);
+      p.chars = unpack(p.chars || {});
       const prevId = TS.sc && TS.sc.id;
       TS.sc = p.scene;
       TS.sc.drawings = TS.sc.drawings || [];
@@ -776,6 +840,7 @@ const Table = (() => {
       if (prevId !== TS.sc.id) {
         TS.expC = TS.visC = TS.manC = null;
       } else fog.recvMask(p.scene.fogMask);
+      TS.plEl = el;
       ribbon(el);
       curtain(el, p.curtain);
       if (prevId === TS.sc.id && p.scene.explored) {
@@ -806,7 +871,11 @@ const Table = (() => {
       } else draw();
     };
     if (api.onTableData) api.onTableData(recv);
-    else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').onmessage = e => recv(e.data);
+    else if (window.BroadcastChannel) {
+      new BroadcastChannel('vtt-table').onmessage = e => recv(e.data);
+      // в браузере новое окно игроков само просит отправить все заново (в приложении об этом сообщает оболочка)
+      new BroadcastChannel('vtt-table-hello').postMessage(1);
+    }
     Parts.load('table', 'scenes').then(s => {
       if (s && !TS.sc) {
         const scene = s.scenes.find(x => x.id === s.active) || s.scenes[0];
@@ -834,9 +903,9 @@ const Table = (() => {
     o = document.createElement('div');
     o.id = 'handout';
     o.className = 'handout';
-    o.innerHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" title="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${h.img}" alt="">` : ''}\
+    o.innerHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" title="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${esc(h.img)}" alt="">` : ''}\
       <div \
-      class="ho-t">${h.html || ''}</div>\
+      class="ho-t">${cleanHTML(h.html || '')}</div>\
       </div>`;
     o.querySelector('.ho-x').onclick = () => o.remove();
     el.appendChild(o);

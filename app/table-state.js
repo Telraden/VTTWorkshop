@@ -67,7 +67,7 @@ function enterScene(s) {
 // очередь хода: участники, чьи токены еще на сцене; по инициативе — по убыванию (так ее показывают трекер, лента игроков и «Следующий»)
 function combatOrder(sc = TS.sc) {
   const C = sc.combat,
-    L = C.list.filter(x => sc.tokens.some(t => t.id === x.tid));
+    L = C.list.filter(x => sc.tokens.some(t => t.id === x.tid && !t.party));
   return C.mode === 'init' ? L.sort((a, b) => (b.init ?? -99) - (a.init ?? -99)) : L;
 }
 export { TS, dropToken, enterScene, combatOrder };

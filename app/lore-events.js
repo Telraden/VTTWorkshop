@@ -156,8 +156,9 @@ function makeEvents(X) {
     if (t.dataset.lsecopen) return openSecret(b, p, t.dataset.lsecopen);
     if (t.dataset.lsechide) {
       Secrets.setOpen(p, t.dataset.lsechide, false);
+      const un = Secrets.unlogReveal(X.db.books, b, t.dataset.lsechide);
       X.persist();
-      toast('Секрет снова скрыт от игроков');
+      toast('Секрет снова скрыт от игроков' + (un ? '; запись о нем убрана из итогов сессии' : ''));
       return X.draw();
     }
     if (t.dataset.lcat !== undefined) {
@@ -411,7 +412,7 @@ function makeEvents(X) {
   function openSecret(b, p, id) {
     const s = Secrets.setOpen(p, id, true);
     if (!s) return;
-    const r = Secrets.logReveal(X.db.books, b, p.title, s);
+    const r = Secrets.logReveal(X.db.books, b, p.title, s, id);
     X.persist();
     toast(
       r ? `Секрет открыт. Записано в итоги: «${r.camp.name}», ${r.sess.title}` : 'Секрет открыт. Записать некуда: в кампании нет сессий'

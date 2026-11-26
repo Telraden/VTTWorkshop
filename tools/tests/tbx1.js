@@ -247,10 +247,10 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     await p.waitForTimeout(200);
     ok('у света есть скорость и сила', !!(await p.$('[data-tl="aSpeed"]')) && !!(await p.$('[data-tl="aStr"]')));
     // карта видимости одна и та же через полсекунды мерцания: кадры только рисуют
-    await dbg(() => (window.__visA = VTT.Table._dbg().ts.visA));
+    await dbg(() => (window.__visN = VTT.Table._dbg().ts.visN || 0));
     await p.waitForTimeout(500);
     ok('мерцание идет', await dbg(() => VTT.Table._dbg().fx.busy()));
-    ok('мерцание не пересчитывает зрение в кадре', await dbg(() => !!window.__visA && VTT.Table._dbg().ts.visA === window.__visA));
+    ok('мерцание не пересчитывает зрение в кадре', await dbg(() => (VTT.Table._dbg().ts.visN || 0) === window.__visN));
     await p.selectOption('[data-tlx="anim"]', 'pulse');
     await p.waitForTimeout(300);
     await p.selectOption('[data-tlx="anim"]', '');

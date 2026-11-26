@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { HTM, $, $$, Dice, esc, icon, roll, rollLog, setTheme, sign, toast, uid } from './util.js';
+import { HTM, $, $$, Dice, esc, icoTag, icon, roll, rollLog, setTheme, sign, toast, uid } from './util.js';
 import { Icons, icoSrc } from './icons.js';
 import { FOM2 } from './engine-fom2.js';
 import { Tpl } from './tpl.js';
@@ -18,7 +18,7 @@ const Sheet = (() => {
   const openSet = new Set();
   const ICON = x => {
     const v = x && ((C && C.iconMap && C.iconMap['skill:' + x.name]) || x.icon);
-    const img = v ? `<img class="ico" src="${icoSrc(v)}" alt="">` : '';
+    const img = v ? icoTag(icoSrc(v)) : '';
     return editing && !blank && x && x.name
       ? `<button type="button" class="ico-pick" data-icop="skill|${esc(x.name)}" title="Сменить иконку">${img || '+'}</button>`
       : img;
@@ -405,7 +405,7 @@ const Sheet = (() => {
         l
           .map(
             s =>
-              HTM`<div class="stunt"><h3>${stuntIcon(s) ? `<img class="ico" src="${icoSrc(stuntIcon(s))}" alt="">` : ''}${esc(s.name)}${
+              HTM`<div class="stunt"><h3>${stuntIcon(s) ? icoTag(icoSrc(stuntIcon(s))) : ''}${esc(s.name)}${
                 s.source === 'race' ? ' <span class="badge">народ</span>' : ''
               }</h3>\
                 <p>${esc(s.text)}</p></div>`
@@ -431,9 +431,7 @@ const Sheet = (() => {
           .map(sc => {
             const l = (C.attacks || []).filter(a => a.skill === sc);
             if (!l.length) return '';
-            return HTM`<h3 class="lvl">${
-              S.schoolIcons && S.schoolIcons[sc] ? `<img class="sci" src="${S.schoolIcons[sc]}" alt="">` : ''
-            }${esc(sc)}\
+            return HTM`<h3 class="lvl">${S.schoolIcons && S.schoolIcons[sc] ? icoTag(S.schoolIcons[sc], 'sci') : ''}${esc(sc)}\
               </h3>\
               <div class="list">${l.map(atkCard).join('')}</div>`;
           })
@@ -657,7 +655,7 @@ const Sheet = (() => {
       if (!a) return '<p class="muted">Не найдено</p>';
       if (src === 'item')
         return HTM`<div class="pcard">${
-          a.icon ? `<img class="pc-ico" src="${icoSrc(a.icon)}" alt="">` : ''
+          a.icon ? icoTag(icoSrc(a.icon), 'pc-ico') : ''
         }<div class="pc-kind">${esc(a.cat || 'Предмет')}</div>\
           <h3>${esc(a.name)}</h3><div class="tags">${a.kind ? `<span class="badge">${esc(a.kind)}</span>` : ''}${a.mat ? `<span class="badge">${esc(a.mat)}</span>` : ''}\
           ${a.rating ? `<span class="badge">рейтинг ${esc(a.rating)}</span>` : ''}${
@@ -670,7 +668,7 @@ const Sheet = (() => {
         tot = (v[a.skill] || 0) + (Number(a.bonus) || 0),
         sp = S.magic.schools.includes(a.skill);
       return HTM`<div class="pcard">${
-        a.icon ? `<img class="pc-ico" src="${icoSrc(a.icon)}" alt="">` : ''
+        a.icon ? icoTag(icoSrc(a.icon), 'pc-ico') : ''
       }<div class="pc-kind">${sp ? 'Заклинание · ' + esc(a.skill) : 'Оружие'}</div>\
         <h3>${esc(a.name)}</h3>
       <div class="pc-stats"><span><b>${sign(tot)}</b><small>${esc(a.skill)}</small></span>${

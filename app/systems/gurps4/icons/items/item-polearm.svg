@@ -1,1 +1,2 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21L19 7"/><path d="M15 4c3-1 5 1 4 4l-3 1-2-2zM19 8l2 3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="19,4 14,7 17,10" style="fill:#000;fill-opacity:.35" stroke="none" />
+    <path d="M4 20L19 4M13 8l3 3" /></svg>

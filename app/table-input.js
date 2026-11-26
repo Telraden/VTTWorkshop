@@ -33,6 +33,8 @@ function makeInput(T) {
   const { chars, ui } = TS;
   function onDown(e) {
     const [x, y] = toWorld(e);
+    // прокладка маршрута партии: щелчки ставят точки
+    if (!TS.player && T.travel.down(e, x, y)) return;
     if (e.button === 1 || (e.button === 2 && TS.tool !== 'walls') || (e.button === 0 && (e.altKey || TS.spaceDown))) {
       TS.drag = {
         pan: true,
@@ -468,6 +470,7 @@ function makeInput(T) {
       document.removeEventListener('keyup', onKeyUp);
       return document.removeEventListener('keydown', onKey);
     }
+    if (T.travel.key(e)) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
     // отмена и повтор правок сцены: токены, стены, рисунки, свет, туман
     if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !TS.player) {

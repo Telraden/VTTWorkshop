@@ -270,17 +270,32 @@ const powerLv = d =>
     .filter(t => /^(Дарованная сила|Магичность|Magery|Power Investiture)/i.test(t.name || ''))
     .reduce((m, t) => Math.max(m, Number(t.levels) || Number((String(t.name).match(/(\d+)\s*$/) || [])[1]) || 0), 0);
 
+// список класса и разбор Магичности в требованиях — один раз на отрисовку, а не на каждое из сотен заклинаний
+const csMemo = { S: null, d: null, cls: null, t: 0, v: null },
+  mgMemo = new WeakMap();
+const classSpellsFast = (S, d) => {
+  const cls = (d.origin || {}).cls,
+    now = Date.now();
+  if (csMemo.S !== S || csMemo.d !== d || csMemo.cls !== cls || now - csMemo.t > 250)
+    Object.assign(csMemo, { S, d, cls, t: now, v: classSpells(S, d) });
+  return csMemo.v;
+};
+const MG_RE = /"qualifier":"magery"\},"level":\{"compare":"at_least","qualifier":(\d+)/g;
+const mageryNeed = pr => {
+  const calc = () => [...JSON.stringify(pr || '').matchAll(MG_RE)].map(m => Number(m[1]));
+  if (!pr || typeof pr !== 'object') return calc();
+  if (!mgMemo.has(pr)) mgMemo.set(pr, calc());
+  return mgMemo.get(pr);
+};
 const spellPre = (S, d, C, s) => {
   const pr = s.prereqs || preIndex(S.lib || {}).get((s.college ? 'p' : 'o') + s.name),
-    CS = s.college ? classSpells(S, d) : null,
+    CS = s.college ? classSpellsFast(S, d) : null,
     Ln = CS && CS.cls && CS.cls.learn;
   if (Ln && Ln.power) {
     // сеттинг с классами (АвПП): уровень силы из списка класса, иначе — требование Магичности из GURPS Magic; у классов веры
     // и у разрушителя чар цепочки заклинаний не нужны (путеводитель, «Магия и ресурсы классов»)
     const nm = String(s.name || '').split(' (')[0],
-      mg = [...JSON.stringify(pr || '').matchAll(/"qualifier":"magery"\},"level":\{"compare":"at_least","qualifier":(\d+)/g)].map(m =>
-        Number(m[1])
-      ),
+      mg = mageryNeed(pr),
       need = (Ln.need || {})[nm] ?? (mg.length ? Math.min(...mg) : 0),
       pw = powerLv(d),
       okP = pw >= need,

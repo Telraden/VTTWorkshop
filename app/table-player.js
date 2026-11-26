@@ -53,14 +53,15 @@ function makePlayer(T) {
     if (!C || !C.on || sc.ribbon === false) return '';
     const rows = combatOrder(sc)
         .map(r => ({ r, t: sc.tokens.find(q => q.id === r.tid) }))
-        .filter(x => x.t && !x.t.hidden),
+        // как на полотне игроков: чужие — только те, кого видно сквозь туман (иначе лента выдала бы засаду)
+        .filter(x => x.t && !x.t.hidden && (isPC(x.t) || !T.fogOn() || T.seesToken(x.t))),
       i = rows.findIndex(x => x.r.tid === C.active),
       nxt = C.mode === 'init' ? rows.slice(i + 1).find(x => !x.r.acted) || rows.find(x => !x.r.acted && x.r.tid !== C.active) : null;
     return HTM`<div class="pl-rib-r">Раунд ${C.round}</div>${rows
       .map(
         ({ r, t }) =>
           HTM`<div class="pl-rib-i${r.tid === C.active ? ' on' : ''}${r.acted ? ' done' : ''}${nxt && nxt.r.tid === r.tid ? ' nx' : ''}${isPC(t) ? ' pc' : ''}" data-plrib="${r.tid}">\
-            <span class="pl-rib-f">${face(t)}</span><small>${esc(t.name || 'Токен')}</small>${
+            <span class="pl-rib-f">${t.side === 'secret' ? '?' : face(t)}</span><small>${esc(t.side === 'secret' ? '?' : t.name || 'Токен')}</small>${
               r.tid === C.active ? '<em>ходит</em>' : nxt && nxt.r.tid === r.tid ? '<em>следующий</em>' : ''
             }</div>`
       )
@@ -77,7 +78,12 @@ function makePlayer(T) {
       box.className = 'pl-rib';
       el.appendChild(box);
     }
-    if (box._h !== html) box.innerHTML = box._h = html;
+    if (box._h !== html) {
+      box.innerHTML = box._h = html;
+      // на узком экране лента шире окна: тот, кто ходит, всегда виден (сама лента мышью не листается)
+      const on = box.querySelector('.pl-rib-i.on');
+      if (on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+    }
   }
   // занавес: картинка или ровный экран с названием сцены поверх всего окна игроков
   function curtain(el, cu) {

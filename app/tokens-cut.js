@@ -4,7 +4,7 @@ import { HTM, icon, imgX } from './util.js';
 // Работа идет на копии картинки в холсте; исходные пиксели хранятся, чтобы «вернуть» мог восстановить стертое.
 // VTT Workshop © Sardor Isakhodjaev
 const MAX = 1600, // наибольшая сторона рабочей копии: заливка остается быстрой, качества хватает на токен 2048
-  UNDO = 40;
+  UNDO = 20; // шагов отмены: каждый — альфа-канал картинки до 1600×1600 (около 2,5 МБ)
 
 // ---------- расчеты над пикселями (без интерфейса) ----------
 // расстояние цветов в процентах: 0 — тот же цвет, 100 — черный против белого с разной прозрачностью
@@ -99,7 +99,21 @@ const Cut = (() => {
     g.drawImage(i, 0, 0, c.width, c.height);
     return g.getImageData(0, 0, c.width, c.height);
   }
-  const show = () => S.g.putImageData(S.cur, 0, 0);
+  // показать картинку сразу (разовые действия: палочка, отмена, «вернуть все»)
+  const show = () => {
+    if (!S) return;
+    if (S.raf) (cancelAnimationFrame(S.raf), (S.raf = 0));
+    S.g.putImageData(S.cur, 0, 0);
+  };
+  // движения кисти — не чаще раза в кадр: события идут чаще, а картинка до 1600×1600
+  const showSoon = () => {
+    if (!S || S.raf) return;
+    const me = S;
+    me.raf = requestAnimationFrame(() => {
+      me.raf = 0;
+      me.g.putImageData(me.cur, 0, 0);
+    });
+  };
   function step() {
     S.undo.push(alphaOf(S.cur));
     if (S.undo.length > UNDO) S.undo.shift();
@@ -136,7 +150,7 @@ const Cut = (() => {
       n = Math.max(1, Math.ceil(Math.hypot(x - x0, y - y0) / Math.max(1, rPx() / 3)));
     for (let k = 1; k <= n; k++) dab(x0 + ((x - x0) * k) / n, y0 + ((y - y0) * k) / n);
     S.prev = [x, y];
-    show();
+    showSoon();
   }
   function down(e) {
     const [x, y] = at(e);
@@ -210,6 +224,11 @@ const Cut = (() => {
     if (S && !S.cv.isConnected) {
       window.removeEventListener('keydown', onKey, true);
       S = null;
+    }
+    if (S && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return finish(false);
     }
     if (!S || !(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();

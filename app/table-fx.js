@@ -75,6 +75,8 @@ function makeFx(T) {
     const w = TS.sc.weather || {},
       d = w.area && (TS.sc.drawings || []).find(q => q.id === w.area);
     if (!d) return { d: null, b: [0, 0, TS.sc.w, TS.sc.h] };
+    // рисунок «только ведущему»: игрокам погода идет по его рамке, без точного контура (иначе он виден сквозь туман)
+    if (TS.player && d.gm) return { d: null, b: T.bbox(d) };
     return { d, b: T.bbox(d) };
   }
   // частицы создаются заново только при смене вида, силы или места

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Inv, clone, esc, icon, uid } from './util.js';
+import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -632,7 +632,7 @@ const GURPS4 = (() => {
     const I = (S.lib || {}).icons || {},
       n = String((x && x.name) || ''),
       v = I[kind + '|' + n] || I[kind + '|' + n.split(' (')[0]];
-    if (!v) return x && x.icon ? `<img class="ico" src="${esc(x.icon)}" alt="">` : '';
+    if (!v) return x && x.icon ? icoTag(x.icon) : '';
     const f = `systems/${S.libFrom || S.base || S.id}/icons/${v[0] === 'i' ? 'items' : 'categories'}/${v.slice(2)}.svg`;
     return `<span class="g-ic" style="--i:url('${f}')"></span>`;
   };

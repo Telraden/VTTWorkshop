@@ -112,7 +112,8 @@ function makeLoreGraph(X) {
         g.stroke();
         g.setLineDash([]);
         g.fillStyle = n.orphan ? col('--c-text-2') : col('--c-text');
-        const t = n.p.title.length > 22 ? n.p.title.slice(0, 21) + '…' : n.p.title;
+        const tt = n.p.title || 'Без названия',
+          t = tt.length > 22 ? tt.slice(0, 21) + '…' : tt;
         g.fillText(t, n.x, n.y + r + 4);
       }
       if (!N.length) {

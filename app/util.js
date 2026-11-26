@@ -1,6 +1,24 @@
 import { reg } from './reg.js';
 import { Ammo } from './u-ammo.js';
-import { $, $$, HTM, Parts, askText, cleanChar, cleanHTML, clone, esc, h, htmCook, icon, imgX, sign, toast, uid } from './u-base.js';
+import {
+  $,
+  $$,
+  HTM,
+  Parts,
+  askText,
+  cleanChar,
+  cleanHTML,
+  clone,
+  esc,
+  h,
+  htmCook,
+  icoTag,
+  icon,
+  imgX,
+  sign,
+  toast,
+  uid,
+} from './u-base.js';
 import {
   Basket,
   Dice,
@@ -117,6 +135,7 @@ export {
   uiFonts,
   UI_FONT_DEF,
   htmCook,
+  icoTag,
   $,
   $$,
   Ammo,

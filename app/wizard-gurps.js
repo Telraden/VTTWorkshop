@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { $, HTM, clone, esc, icon, toast, uid } from './util.js';
+import { $, HTM, clone, esc, icoTag, icon, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import './gurps-rules.js'; // требования, шаблоны расы и класса, проверка персонажа — части движка
 // Мастер создания персонажа GURPS 4e и сеттингов на его основе (АвПП): шаги, библиотеки, пределы, требования.
@@ -457,9 +457,13 @@ async function wizard(root, S, c, save, rerender) {
       <div class="sgrid tiles av-r">${X.races
         .map(
           r =>
-            HTM`<button type="button" class="sys${o.race === r.id ? ' on' : ''}" data-avrace="${r.id}">${r.icon ? `<img class="av-ic" src="${esc(r.icon)}" alt="" loading="lazy">` : ''}${
+            HTM`<button type="button" class="sys${o.race === r.id ? ' on' : ''}" data-avrace="${r.id}">${r.icon ? icoTag(r.icon, 'av-ic') : ''}${
               { Альянс: 1, Орда: 1 }[r.faction]
-                ? `<img class="av-fc" src="systems/avpp/art/factions/${r.faction === 'Альянс' ? 'alliance' : 'horde'}.png" alt="" title="${esc(r.faction)}">`
+                ? icoTag(
+                    `systems/avpp/art/factions/${r.faction === 'Альянс' ? 'alliance' : 'horde'}.svg`,
+                    'av-fc',
+                    ` title="${esc(r.faction)}"`
+                  )
                 : ''
             }<b>${esc(r.name)}</b><small>${esc(r.faction)} · ${r.cost} оч.</small>\
               </button>`
@@ -501,7 +505,7 @@ async function wizard(root, S, c, save, rerender) {
               .map(
                 k =>
                   HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' disabled title="Недоступен этой расе"'}>\
-                    ${k.icon ? `<img class="av-ic" src="${esc(k.icon)}" alt="" loading="lazy">` : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
+                    ${k.icon ? icoTag(k.icon, 'av-ic') : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
               )
               .join('')}\
             </div>`

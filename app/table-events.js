@@ -213,6 +213,22 @@ function makeEvents(T) {
       }
       return addToken({ name: 'Партия', party: true, size: 1, vision: { dark: 0 }, light: { dim: 0 } });
     }
+    // часы прогресса кампании
+    if (b.dataset.tck && G$.Chron) {
+      const [id, d] = b.dataset.tck.split('|'),
+        c = G$.Chron.clocks(TS.store.camp).find(x => x.id === id);
+      if (!c) return;
+      G$.Chron.clockSet(TS.store.camp, id, Math.max(0, Math.min(c.seg, (Number(c.fill) || 0) + Number(d))));
+      ui.clocks = true; // блок остается раскрытым после перерисовки
+      return panel();
+    }
+    if (b.dataset.tckshow && G$.Chron) {
+      const c = G$.Chron.clocks(TS.store.camp).find(x => x.id === b.dataset.tckshow);
+      if (c)
+        T.handout({ title: c.name, img: '', html: `<p class="ck-ho">${G$.Chron.clockSVG(c, 160)}</p><p>${c.fill || 0} из ${c.seg}</p>` });
+      return toast('Часы показаны игрокам');
+    }
+    if (b.dataset.tv !== undefined) return T.travel.click(b);
     if (b.dataset.tpput && TS.sel) return T.partyPut();
     if (b.dataset.tptake !== undefined && TS.sel) return T.partyTake(Number(b.dataset.tptake));
     if (b.dataset.taddn)
@@ -342,7 +358,8 @@ function makeEvents(T) {
       C.round = 1;
       C.active = null;
       C.mode = C.mode || 'pass';
-      C.list = TS.sc.tokens.map(t => ({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false }));
+      // токен партии — общий инвентарь, а не участник боя
+      C.list = TS.sc.tokens.filter(t => !t.party).map(t => ({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false }));
       save();
       return panel();
     }
@@ -447,6 +464,7 @@ function makeEvents(T) {
   // поля ввода панелей: fin — значение введено окончательно (change), иначе идет набор (input)
   function onField(e, fin) {
     const t = e.target;
+    if (t.dataset.tvf) return T.travel.field(t, fin);
     if (t.dataset.tmk !== undefined) {
       TS.mKeep = t.checked;
     }
@@ -743,6 +761,8 @@ function makeEvents(T) {
       const v = ['size', 'unit', 'alpha'].includes(t.dataset.tg) ? Number(t.value) || 0 : t.value;
       if (t.dataset.tg === 'size' && v < 10) return;
       const old = TS.sc.grid.size;
+      // маска тумана пересоздается под новый размер из сохраненной картинки — сначала записать свежую
+      if (TS.manC && t.dataset.tg === 'size') TS.sc.fogMask = T.fog.maskURL();
       TS.sc.grid[t.dataset.tg] = v;
       if (t.dataset.tg === 'size' && !TS.sc.map) {
         TS.sc.w = Math.round(TS.sc.w / old) * v;
@@ -753,6 +773,7 @@ function makeEvents(T) {
       return draw();
     }
     if (t.dataset.tsz && fin) {
+      if (TS.manC) TS.sc.fogMask = T.fog.maskURL();
       const n = Math.max(5, Number(t.value) || 5);
       TS.sc[t.dataset.tsz] = n * TS.sc.grid.size;
       TS.expC = TS.visC = null;

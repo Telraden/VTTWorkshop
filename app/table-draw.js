@@ -47,7 +47,7 @@ function makeDraw(T) {
       // стены и свет видит только ведущий
       for (const w of TS.sc.walls) {
         const low = w.b != null || w.t != null;
-        TS.ctx.strokeStyle = w === TS.selWall ? '#ffffff' : w.door ? (w.open ? '#4cc98a' : '#eaf6ff') : low ? '#4fb6e8' : '#ef4a5f';
+        TS.ctx.strokeStyle = w === TS.selWall ? '#ffffff' : w.door ? (w.open ? '#4cc98a' : '#eaf6ff') : low ? '#4fb6e8' : '#8f86ff';
         TS.ctx.lineWidth = (w === TS.selWall ? 6 : 4) / TS.view.s;
         TS.ctx.setLineDash(low && !w.door ? [10 / TS.view.s, 5 / TS.view.s] : []);
         TS.ctx.beginPath();
@@ -96,14 +96,18 @@ function makeDraw(T) {
       }
     }
     drawAuras();
+    T.travel.drawRoutes();
     for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc || t.party) drawToken(t);
     // разведанное копится, даже когда ведущий не смотрит туман: иначе в сохранение ушла бы старая канва
     // (когда туман не показан, считаем с задержкой, чтобы не тормозить перетаскивание)
     const fogOn = T.fogOn(),
       fogShown = fogOn && (TS.player || TS.gmFog || TS.preview);
     if (fogOn && TS.dirtyVis) {
-      if (fogShown) T.computeVis();
-      else {
+      if (fogShown) {
+        T.computeVis();
+        // у игроков лента хода зависит от видимости — перестраивается после пересчета
+        if (TS.player && TS.plEl) T.ribbon(TS.plEl);
+      } else {
         clearTimeout(TS.visT);
         TS.visT = setTimeout(() => TS.sc && T.fogOn() && TS.dirtyVis && T.computeVis(), 300);
       }
@@ -146,7 +150,7 @@ function makeDraw(T) {
     if (TS.measure)
       T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure, path: !!(TS.drag && TS.drag.tok) }, true);
     if (TS.wallStart && TS.drag && TS.drag.cur) {
-      TS.ctx.strokeStyle = '#ef4a5f';
+      TS.ctx.strokeStyle = '#8f86ff';
       TS.ctx.lineWidth = 3 / TS.view.s;
       TS.ctx.beginPath();
       TS.ctx.moveTo(TS.wallStart[0], TS.wallStart[1]);
@@ -157,7 +161,7 @@ function makeDraw(T) {
       // вспышка-луч от атакующего к цели (по мотивам Sequencer): гаснет за 0,7 с
       const a = Math.max(0, 1 - (Date.now() - TS.beam.t) / 700);
       if (a > 0) {
-        TS.ctx.strokeStyle = TS.beam.hit ? `rgba(239,74,95,${a})` : `rgba(160,176,190,${a})`;
+        TS.ctx.strokeStyle = TS.beam.hit ? `rgba(143,134,255,${a})` : `rgba(160,176,190,${a})`;
         TS.ctx.lineWidth = (2 + 4 * a) / TS.view.s;
         TS.ctx.beginPath();
         TS.ctx.moveTo(TS.beam.a[0], TS.beam.a[1]);
@@ -212,7 +216,7 @@ function makeDraw(T) {
     if (!TS.player && d.blocks) {
       const { pts } = T.shapePts(d);
       TS.ctx.setLineDash([6 / TS.view.s, 6 / TS.view.s]);
-      TS.ctx.strokeStyle = '#ef4a5f';
+      TS.ctx.strokeStyle = '#8f86ff';
       TS.ctx.lineWidth = 2 / TS.view.s;
       TS.ctx.beginPath();
       pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
@@ -258,7 +262,7 @@ function makeDraw(T) {
     if (TS.drag && TS.drag.shape) drawShape(TS.drag.shape, true);
     if (TS.drag && TS.drag.wshape) {
       TS.ctx.save();
-      TS.ctx.strokeStyle = '#ef4a5f';
+      TS.ctx.strokeStyle = '#8f86ff';
       TS.ctx.lineWidth = 3 / TS.view.s;
       const P = wallShapePts(TS.drag.wshape);
       TS.ctx.beginPath();
@@ -327,7 +331,8 @@ function makeDraw(T) {
     }
   }
   function seesToken(t) {
-    if (!TS.visC) return true;
+    // карта видимости еще не посчитана (новая сцена): при тумане чужое считается невидимым, иначе выдали бы засаду
+    if (!TS.visC) return !T.fogOn();
     const [x, y] = T.tc(t);
     const W = TS.visC.width,
       H = TS.visC.height,
@@ -397,7 +402,7 @@ function makeDraw(T) {
     TS.ctx.beginPath();
     TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
     TS.ctx.closePath();
-    TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#95182b');
+    TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#33306e');
     TS.ctx.fill();
     if (im) {
       TS.ctx.save();
@@ -451,7 +456,7 @@ function makeDraw(T) {
       const w = TS.ctx.measureText(txt).width;
       TS.ctx.fillStyle = 'rgba(5,8,10,.8)';
       TS.ctx.fillRect(cx - w / 2 - 4, t.y - Math.max(13, s * 0.18), w + 8, Math.max(13, s * 0.18));
-      TS.ctx.fillStyle = t.man && MAN[t.man] && MAN[t.man][2] === 'none' ? '#ef4a5f' : '#5ee8dc';
+      TS.ctx.fillStyle = t.man && MAN[t.man] && MAN[t.man][2] === 'none' ? '#8f86ff' : '#5ee8dc';
       TS.ctx.fillText(txt, cx, t.y - 1);
     }
     // полоски: стресс и мана для персонажей FoM2, хиты для статистов; у игроков противник может показывать слово вместо них
@@ -507,6 +512,6 @@ function makeDraw(T) {
     return o;
   }
 
-  return { draw, drawNow, bbox, wallShapePts, drawingAt };
+  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken };
 }
 export { makeDraw };

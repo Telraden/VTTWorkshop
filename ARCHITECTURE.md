@@ -126,17 +126,19 @@
 | `table-vision.js` | `util.js`, `table-state.js` | — |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js`, `sound.js` |
-| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js`, `sound.js` |
-| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `app.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `chron.js`, `home.js`, `sound.js` |
+| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `chron.js`, `app.js` |
 | `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js` |
 | `table-fog.js` | `util.js`, `table-state.js` | — |
 | `table-sky.js` | `table-state.js` | — |
 | `table-fx.js` | `table-state.js` | — |
+| `travel-rules.js` | — | — |
+| `table-travel.js` | `util.js`, `campaign.js`, `table-state.js`, `travel-rules.js` | `table.js`, `systems.js`, `lore.js` |
 | `table-player.js` | `util.js`, `table-state.js` | — |
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
 | `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
-| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | `rules.js`, `lore.js`, `app.js` |
+| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | `rules.js`, `lore.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
@@ -173,7 +175,7 @@
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
 | `gmscreen.js` | `util.js`, `table-state.js`, `systems.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `settings.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
@@ -329,3 +331,8 @@
 - Трудная местность: рисунок с `rough`; `pathCells()` в `table-ruler.js` считает путь перетаскиваемого токена по клеткам с правилом диагоналей сцены, клетка внутри — вдвое. «Пока внутри»: у рисунка `stay` (id состояния) и `stayName`; `stayZones()` в конце `runZones()` ставит состояние при входе и снимает при выходе, только если ставила сама зона (`t.zstay`).
 - Импорт Universal VTT (`table-uvtt.js`): `.dd2vtt`, `.df2vtt`, `.uvtt` через `api.openText`; клетка — `pixels_per_grid`, стены — `line_of_sight` и `objects_line_of_sight`, проемы — двери (формат не отличает окна), свет — радиус в сумрак, цвет не берется.
 - Сводка отряда (`table-party.js`): по персонажам сцены — `defOf` (хиты, КД или защиты GURPS), `bars` (вторая полоска: ЕУ или мана), `checks` («Восприятие» или «Внимательность»), деньги `Shop`, языки из черт «Language: …», свет токена. Нет значения — «—».
+
+## Путешествие партии (0.034a)
+- `table-travel.js` (`T.travel`): данные у токена партии `t.tv = { members, route, pace, mph, acts, rate, dayMax, dayH, carry, on }`, масштаб сцены `sc.tvMi` и `sc.tvUnit`. Таймер 100 мс двигает токен по точкам маршрута; часы копятся в `carry` и целыми часами пишутся в общий календарь кампании (kv `cal:<id>`) через `Campaign.plusHours(K, t, h)` — сдвиг по календарю системы без привязки к открытому персонажу.
+- `travel-rules.js` — правила по движку системы: темпы (`paces`) или скорость персонажа (`speedOf` → `toMph`), активности (`acts`, множитель скорости), часы в день, трудная местность, последствия лишних часов. Только открытые тексты со ссылкой; без правил — `manual`.
+- Подключение: панель партии (`partyHTML`), `data-tv`/`data-tvf` в `table-events.js`, прокладка маршрута в `onDown`/`onKey` (`table-input.js`), линия маршрута в `draw` (`table-draw.js`).

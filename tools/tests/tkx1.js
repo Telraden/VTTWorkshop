@@ -184,9 +184,10 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
         x = Math.round((view.x + 175 * view.s) * k),
         y = Math.round((view.y + (140 + 2.5) * view.s) * k),
         d = c.getContext('2d').getImageData(x, y - 2, 1, 5).data;
-      // самый «синий» из пяти пикселей по вертикали — это кольцо
+      // из пяти пикселей по вертикали — ближайший к цвету нейтрала (#7f95ad): это кольцо, остальное — заливка или фон
+      const dist = (r, g, b) => Math.abs(r - 0x7f) + Math.abs(g - 0x95) + Math.abs(b - 0xad);
       let best = [0, 0, 0];
-      for (let i = 0; i < d.length; i += 4) if (d[i + 2] - d[i] > best[2] - best[0]) best = [d[i], d[i + 1], d[i + 2]];
+      for (let i = 0; i < d.length; i += 4) if (dist(d[i], d[i + 1], d[i + 2]) < dist(...best)) best = [d[i], d[i + 1], d[i + 2]];
       return best;
     });
     ok(

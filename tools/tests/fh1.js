@@ -73,7 +73,21 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(1500);
   await (await p.$('.wz-s:has-text("Раса")')).click();
   await p.waitForTimeout(900);
-  console.log('АвПП фракции:', await p.$$eval('.av-fc', x => x.filter(i => i.complete && i.naturalWidth > 0).length + '/' + x.length));
+  // значок фракции — картинка или SVG-маска (icoTag): загружен, если у картинки есть размер, а у маски — url(…)
+  console.log(
+    'АвПП фракции:',
+    await p.$$eval(
+      '.av-fc',
+      x =>
+        x.filter(i =>
+          i.tagName === 'IMG'
+            ? i.complete && i.naturalWidth > 0
+            : /url\(/.test(getComputedStyle(i).webkitMaskImage || getComputedStyle(i).maskImage || '')
+        ).length +
+        '/' +
+        x.length
+    )
+  );
   console.log(errs.join(';') || 'NO ERRORS');
   await b.close();
 })();

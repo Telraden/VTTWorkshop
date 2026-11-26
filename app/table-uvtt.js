@@ -15,31 +15,36 @@ function makeUvtt(T) {
       ms = R.map_size || {},
       o = R.map_origin || { x: 0, y: 0 };
     if (!g || !(ms.x > 0) || !(ms.y > 0)) throw new Error('В файле нет размера клетки или карты (resolution)');
+    // сцена не больше 16384 px по стороне: иначе канвы тумана заняли бы сотни мегабайт
+    if (ms.x * g > 16384 || ms.y * g > 16384)
+      throw new Error(`Карта слишком большая: ${Math.round(ms.x * g)}×${Math.round(ms.y * g)} px (предел 16384)`);
+    const fin = (...a) => a.every(Number.isFinite);
     const px = p => [(Number(p.x) - (Number(o.x) || 0)) * g, (Number(p.y) - (Number(o.y) || 0)) * g],
       s = T.blankScene(name || 'Карта UVTT');
     s.w = Math.round(ms.x * g);
     s.h = Math.round(ms.y * g);
     s.grid.size = g;
-    if (j.image) s.map = j.image.startsWith('data:') ? j.image : `data:image/${imgType(j.image)};base64,${j.image}`;
+    if (typeof j.image === 'string' && j.image)
+      s.map = j.image.startsWith('data:') ? j.image : `data:image/${imgType(j.image)};base64,${j.image}`;
     // стены: каждая ломаная — цепочка отрезков
     for (const line of [...(j.line_of_sight || []), ...(j.objects_line_of_sight || [])])
       for (let i = 1; i < (line || []).length; i++) {
-        const [x1, y1] = px(line[i - 1]),
-          [x2, y2] = px(line[i]);
-        s.walls.push({ x1, y1, x2, y2 });
+        const [x1, y1] = px(line[i - 1] || {}),
+          [x2, y2] = px(line[i] || {});
+        if (fin(x1, y1, x2, y2)) s.walls.push({ x1, y1, x2, y2 });
       }
     for (const p of j.portals || []) {
       const B = p.bounds || [];
       if (B.length < 2) continue;
       const [x1, y1] = px(B[0]),
         [x2, y2] = px(B[1]);
-      s.walls.push({ x1, y1, x2, y2, door: true, open: p.closed === false });
+      if (fin(x1, y1, x2, y2)) s.walls.push({ x1, y1, x2, y2, door: true, open: p.closed === false });
     }
     // свет: радиус в клетках идет в сумрак (цвет из файла не берется — у стола только холодные оттенки)
     for (const l of j.lights || []) {
       if (!l.position) continue;
       const [x, y] = px(l.position);
-      s.lights.push({ id: uid(), x, y, bright: 0, dim: Math.max(0, Number(l.range) || 0) });
+      if (fin(x, y)) s.lights.push({ id: uid(), x, y, bright: 0, dim: Math.max(0, Number(l.range) || 0) });
     }
     return s;
   }

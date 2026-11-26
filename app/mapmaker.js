@@ -520,9 +520,9 @@ const Maps = (() => {
     ['text', 'Подпись', 'journal', 'T'],
     ['grab', 'Свой значок или узор: обвести нарисованное рамкой и сохранить', 'copy', 'K'],
     ['pin', 'Метка лора: место на карте со ссылкой на страницу лора', 'u-lore', 'M'],
-    ['deco', 'Масштаб и роза ветров: щелчок ставит на карту', 'u-ruler', 'N'],
-    ['route', 'Путь по гексам: сколько гексов и дней пути', 'u-measure-ray', 'P'],
-    ['river', 'Река по высотам: щелкни у истока — вода стечет вниз', 'u-draw', 'W'],
+    ['deco', 'Масштаб и роза ветров: щелчок ставит на карту', 'u-compass-rose', 'N'],
+    ['route', 'Путь по гексам: сколько гексов и дней пути', 'u-hex-path', 'P'],
+    ['river', 'Река по высотам: щелкни у истока — вода стечет вниз', 'u-river-flow', 'W'],
     ['erase', 'Ластик: убрать предмет', 'delete', 'E'],
   ];
 
@@ -630,6 +630,7 @@ const Maps = (() => {
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
+      saveT = null;
       if (M) M.updated = new Date().toISOString();
       Parts.save('maps', 'maps', store).catch(e => toast('Карта не сохранилась: ' + (e.message || e), 'bad'));
     }, 400);
@@ -2894,7 +2895,7 @@ const Maps = (() => {
     if (!tactical(M)) return '';
     const g = opt.gen,
       cave = g.kind === 'cave',
-      head = `<div class="row between"><h4>Создать подземелье</h4><button type="button" class="x" data-mmgenfold="1" title="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
+      head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать подземелье</h4><button type="button" class="x" data-mmgenfold="1" title="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
     if (!opt.genOpen) return `<div class="mm-blk mm-gen">${head}</div>`;
     const field = (k, [label, vals, onlyRooms]) =>
         onlyRooms && cave
@@ -2921,7 +2922,7 @@ const Maps = (() => {
     }>Случайная</option>${themes}</select></label><label class="f" title="Одно и то же зерно с теми же настройками дает ту же карту">Зерно<input data-mmg="seed" value="${esc(
       g.seed
     )}" placeholder="случайное"></label></div>
-      <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">Создать</button>${
+      <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">${icon('u-dungeon-generate')}Создать</button>${
         genLast
           ? '<button type="button" class="btn ghost sm" data-mmgen="again" title="Та же генерация с новым зерном">Еще раз</button>'
           : ''
@@ -2984,7 +2985,8 @@ const Maps = (() => {
     const rooms = genRooms(R.rooms, g.kind === 'cave', ox, oy);
     M.nums = true;
     for (const r of rooms) L.items.push({ id: uid(), t: 'room', x: (r.rect[0] + r.rect[2]) / 2, y: (r.rect[1] + r.rect[3]) / 2 });
-    for (const X of M.layers) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg'));
+    // обстановка генератора — группы «fg:…» (у ручной в номере двоеточия не бывает); закрытые слои не трогаются
+    for (const X of M.layers) if (!X.locked) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg:'));
     if (g.furn) furnishRooms(rooms, g, seed, new Set(L.cells));
     genLast.seed = seed;
     sel = null;
@@ -3025,10 +3027,10 @@ const Maps = (() => {
       s = step();
     rooms.forEach((r, i) => {
       const theme = g.furn !== 'random' ? g.furn : g.kind === 'cave' ? 'cave' : list[Math.floor(R() * list.length)];
-      furnish(...r.rect, theme, seed + ':' + i, r.round, 'fg' + uid());
+      furnish(...r.rect, theme, seed + ':' + i, r.round, 'fg:' + uid());
     });
     for (const L of M.layers)
-      L.items = L.items.filter(it => !String(it.furn || '').startsWith('fg') || floor.has(ck(Math.floor(it.x / s), Math.floor(it.y / s))));
+      L.items = L.items.filter(it => !String(it.furn || '').startsWith('fg:') || floor.has(ck(Math.floor(it.x / s), Math.floor(it.y / s))));
   }
 
   // ---------- вид подземелья ----------
@@ -3200,10 +3202,18 @@ const Maps = (() => {
   // ---------- печать в масштабе ----------
   // нарисованная часть карты (px) по целым клеткам с полем в клетку: печать без пустых листов по краям; пусто — null
   function contentBox() {
-    const s = step(),
-      X = [],
-      Y = [],
-      add = (x1, y1, x2, y2) => (X.push(x1, x2), Y.push(y1, y2));
+    // границы копятся сразу (без массивов и Math.min(...): на большой карте аргументов миллионы — RangeError)
+    const s = step();
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1m = -Infinity,
+      y1m = -Infinity;
+    const add = (x1, y1, x2, y2) => {
+      x0 = Math.min(x0, x1, x2);
+      y0 = Math.min(y0, y1, y2);
+      x1m = Math.max(x1m, x1, x2);
+      y1m = Math.max(y1m, y1, y2);
+    };
     for (const L of M.layers) {
       if (L.visible === false) continue;
       for (const k of [...(L.cells || []), ...Object.keys(L.mat || {}), ...Object.keys(L.elev || {})]) {
@@ -3220,13 +3230,13 @@ const Maps = (() => {
         }
       }
     }
-    if (!X.length) return null;
+    if (x0 === Infinity) return null;
     const c = M.cell;
     return [
-      Math.max(0, Math.floor(Math.min(...X) / c) - 1) * c,
-      Math.max(0, Math.floor(Math.min(...Y) / c) - 1) * c,
-      Math.min(M.w, (Math.ceil(Math.max(...X) / c) + 1) * c),
-      Math.min(M.h, (Math.ceil(Math.max(...Y) / c) + 1) * c),
+      Math.max(0, Math.floor(x0 / c) - 1) * c,
+      Math.max(0, Math.floor(y0 / c) - 1) * c,
+      Math.min(M.w, (Math.ceil(x1m / c) + 1) * c),
+      Math.min(M.h, (Math.ceil(y1m / c) + 1) * c),
     ];
   }
   // раскладка печати по настройкам окна: вся карта или только нарисованное
@@ -3264,6 +3274,8 @@ const Maps = (() => {
         <p class="muted small mm-prn"></p>
         <div class="row gap"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn ghost sm" data-ask="paper">На принтер</button><button type="button" class="btn sm" data-ask="pdf">PDF</button></div></div>`;
       document.body.appendChild(o);
+      // фокус внутрь окна: иначе Esc уходит кнопке «Печать», которая осталась в фокусе за окном
+      (o.querySelector('select, input, button') || o).focus();
       const val = k => o.querySelector(`[data-pr="${k}"]`),
         read = () => ({
           mm: Number(val('mm').value),

@@ -1,6 +1,6 @@
 import { G$ } from './reg.js';
 import { Sys } from './systems.js';
-import { $, $$, HTM, askText, esc, h, icon, toast, uid } from './util.js';
+import { $, $$, HTM, askText, esc, icoTag, h, icon, toast, uid } from './util.js';
 import { Shop } from './shop.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
@@ -258,7 +258,10 @@ function makeCompendium(X) {
           <small class="cp-mt">${meta(e).lvl !== null ? `<span class="cp-lvn">${meta(e).lvl}</span>` : ''}${esc(
             e.sub ||
               [X.TYPES[e.type] || e.type, ...meta(e).cats.slice(0, 1).map(X.catRu), e.skill || '', e.race || ''].filter(Boolean).join(' · ')
-          )}</small>\
+          )}${
+            // одноименные техники различаются базовым умением («Агрессивное парирование» от Boxing, Brawling, Karate)
+            ((e.raw || {}).default || {}).name && e.type !== 'spell' ? esc(' · от ' + e.raw.default.name) : ''
+          }</small>\
           </button>${
             canQuick(e) ? `<button type="button" class="cp-add" data-cpq="${esc(e.ref)}" title="Добавить персонажу сразу">+</button>` : ''
           }\
@@ -307,7 +310,7 @@ function makeCompendium(X) {
           .filter(x => /^[A-Z]+\d+/.test(x)),
         ud = (X.UD[S.id] || {})[e.ref] || '';
       const has = C && (X.list(C.char.data).some(i => i.ref === e.ref) || (C.char.data.stunts || []).some(s => s.name === e.name));
-      r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? `<img class="cp-ic" src="${esc(e.raw.icon)}" alt="">` : '')}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
+      r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '')}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
         ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
         · ${esc(e.packName)}</p>
         ${

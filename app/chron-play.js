@@ -105,6 +105,8 @@ function makePlay(X) {
       if (!el) return false;
       const [a, id] = el.dataset.pl.split('|'),
         c = d.clocks.find(x => x.id === id);
+      // часы уже удалены, а кнопка осталась в старой разметке — ничего не делать
+      if (!c && ['cplus', 'cminus', 'cdel', 'cshow'].includes(a)) return true;
       if (a === 'ask') ask(d);
       if (a === 'oclear') d.oracle.length = 0;
       if (a === 'cnew') d.clocks.push({ id: uid(), name: 'Новые часы', seg: 4, fill: 0 });

@@ -1,4 +1,4 @@
-import { $, HTM, esc, sign, toast } from './util.js';
+import { $, HTM, esc, icoTag, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 // Мастер создания персонажа FoM2: шаги, выбор народа, навыков, знака
 // Вынесено из engine-fom2.js: правила и расчеты остаются в движке, здесь только экран создания.
@@ -65,10 +65,10 @@ function wizard(root, sys, c, save, rerender) {
       <div class="sign-grid">${G.map(
         x =>
           HTM`<button type="button" class="sign${x.id === d.sign ? ' on' : ''}${inSeason.includes(x) ? ' season' : ''}" data-sign="${x.id}">\
-            <img src="systems/fom2/signs/${x.id}.png" alt="" loading="lazy"><b>${esc(x.name)}</b><small>${esc(x.kind)}</small><small>Сезон: ${esc(x.season)}</small></button>`
+            ${icoTag(`systems/fom2/signs/${x.id}.svg`, 'sign-ic')}<b>${esc(x.name)}</b><small>${esc(x.kind)}</small><small>Сезон: ${esc(x.season)}</small></button>`
       ).join('')}</div>${
         cur
-          ? HTM`<div class="sign-card"><img src="systems/fom2/signs/${cur.id}.png" alt=""><div><h3>${esc(cur.name)}</h3>\
+          ? HTM`<div class="sign-card">${icoTag(`systems/fom2/signs/${cur.id}.svg`, 'sign-ic big')}<div><h3>${esc(cur.name)}</h3>\
             <p class="muted">${esc(cur.kind)} · сезон: ${esc(cur.season)}${cur.charges ? ' · подданные: ' + esc(cur.charges) : ''}</p><p>${esc(cur.text)}</p>\
             <p><b>Призыв.</b> ${esc(cur.invoke)}</p><p><b>Навязывание.</b> ${esc(cur.compel)}</p>\
             <p class="row gap"><button type="button" class="btn sm" data-signasp="1">Вписать знак аспектом</button>\
@@ -80,7 +80,7 @@ function wizard(root, sys, c, save, rerender) {
     body = HTM`<h2>Народ</h2><div class="race-grid">${sys.races
       .map(
         x =>
-          HTM`<button type="button" class="race${x.id === d.race ? ' on' : ''}" data-race="${x.id}">${RACE_IC.includes(x.id) ? `<img class="race-ic" src="systems/fom2/races/${x.id}.webp" alt="" loading="lazy">` : ''}<b>${esc(x.name)}</b><small>${x.skills.join(', ')}</small>\
+          HTM`<button type="button" class="race${x.id === d.race ? ' on' : ''}" data-race="${x.id}">${RACE_IC.includes(x.id) ? icoTag(`systems/fom2/races/${x.id}.svg`, 'race-ic') : ''}<b>${esc(x.name)}</b><small>${x.skills.join(', ')}</small>\
             </button>`
       )
       .join('')}\
@@ -127,7 +127,7 @@ function wizard(root, sys, c, save, rerender) {
       <th>Итог</th></tr></thead><tbody>${sys.skills
         .map(
           s =>
-            HTM`<tr class="${v[s.name] > cap(sys, d) ? 'bad' : ''}"><td>${s.icon ? `<img class="ico" src="${s.icon}" alt="">` : ''}${esc(s.name)}</td>\
+            HTM`<tr class="${v[s.name] > cap(sys, d) ? 'bad' : ''}"><td>${s.icon ? icoTag(s.icon) : ''}${esc(s.name)}</td>\
               <td>${d.racePts[s.name] ? '+' + d.racePts[s.name] : ''}</td>
       <td><span class="seg"><button type="button" title="Главный навык" data-role="main" \
               data-sk="${esc(s.name)}" class="${role(s.name) === 'main' ? 'on' : ''}">+${sys.budget.main.value}</button>\

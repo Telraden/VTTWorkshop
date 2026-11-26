@@ -16,7 +16,8 @@ function makeFog(T) {
       if (TS.manC !== c || !TS.sc || TS.sc.id !== sid) return;
       const x = c.getContext('2d');
       x.clearRect(0, 0, c.width, c.height);
-      x.drawImage(i, 0, 0, c.width, c.height);
+      // в натуральном размере: после смены размера сцены открытое остается на своих местах, а не растягивается
+      x.drawImage(i, 0, 0);
       TS.dirtyVis = true;
       draw();
     };
@@ -38,6 +39,9 @@ function makeFog(T) {
   function recvMask(url) {
     if (!TS.sc.fogMan || (url || '') === (TS.manSrc || '')) return;
     TS.manSrc = url || '';
+    // и сохраняемая маска та же: иначе maskURL() отдавал бы прежнюю (отмена Ctrl+Z не доходила бы до игроков и до файла)
+    TS.manUrl = url || '';
+    TS.manDirty = false;
     const c = manMask();
     c.getContext('2d').clearRect(0, 0, c.width, c.height);
     if (url) loadMask(c, url, TS.sc.id);
@@ -86,6 +90,8 @@ function makeFog(T) {
   function fillAll(open) {
     const m = TS.fogBrush.mode;
     TS.fogBrush.mode = open ? 'reveal' : 'hide';
+    // «Открыть все» и «Закрыть все» имеют смысл только с туманом вручную — он включается
+    TS.sc.fogMan = true;
     paint(x => x.fillRect(0, 0, TS.sc.w, TS.sc.h));
     TS.fogBrush.mode = m;
     save();

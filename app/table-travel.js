@@ -1,0 +1,431 @@
+import { TS } from './table-state.js';
+import { G$ } from './reg.js';
+import { HTM, esc, icon, toast } from './util.js';
+import { Campaign } from './campaign.js';
+import { TRAVEL } from './travel-rules.js';
+// Стол: путешествие партии по карте мира (по мотивам Pathfinder: Kingmaker и Wrath of the Righteous).
+// У токена партии: состав (персонажи кампании), маршрут из точек, темп и активности по правилам системы кампании.
+// «В путь» — время идет (часов игры в секунду — на выбор), токен сам идет по маршруту, календарь кампании сдвигается
+// на прошедшие часы. Останавливается: по кнопке «Стоп» (вкинуть встречу), в конце маршрута, в конце дневного перехода.
+// Скорости и активности — только из правил систем (travel-rules.js, со ссылками на открытые тексты); где их нет — скорость задает ведущий.
+// Данные: t.tv = { members, route: [[x, y]…], pace, mph, acts: { id персонажа: активность }, rate, dayMax, dayH, on };
+// масштаб сцены: sc.tvMi — сколько миль (или км, sc.tvUnit) в одной клетке.
+// VTT Workshop © Sardor Isakhodjaev.
+const KM = 1.609344; // миль в километре — перевод единиц, не правило игры
+function makeTravel(T) {
+  const tv = t => (t.tv = t.tv || { members: [], route: [], pace: '', mph: 3, acts: {}, rate: 1, dayMax: 0, dayH: 0, on: false });
+  // система путешествия: система кампании сцены, иначе первого члена партии
+  const engOf = t => {
+    const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
+      sysId =
+        (B && B.sys) ||
+        (
+          tv(t)
+            .members.map(id => TS.chars[id])
+            .find(Boolean) || {}
+        ).system ||
+        TS.sc.csys,
+      S = sysId && G$.Sys && G$.Sys.now(sysId);
+    return (S && S.engine) || sysId || '';
+  };
+  const rulesOf = t => TRAVEL[engOf(t)] || TRAVEL.manual;
+  const dayMax = t => Number(tv(t).dayMax) || rulesOf(t).hours || 8;
+  // скорость одного персонажа по правилам его системы (футы для PF2e, ярды/ход Move для GURPS)
+  function memberSpeed(R, ch) {
+    if (!ch || !R.speedOf) return null;
+    const S = G$.Sys.now(ch.system),
+      E = S && G$.Sys.eng(S);
+    try {
+      return E ? R.speedOf(E, S, ch.data) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // скорость партии в милях в час и откуда она взялась
+  function speed(t) {
+    const R = rulesOf(t),
+      v = tv(t),
+      M = v.members.map(id => TS.chars[id]).filter(Boolean);
+    if (R.manual) return { mph: Number(v.mph) || 0, why: 'скорость задает ведущий' };
+    if (R.paces) {
+      const p = R.paces.find(x => x.id === v.pace) || R.paces.find(x => x.def) || R.paces[0];
+      return { mph: p.mph, why: `темп «${p.ru}»`, pace: p };
+    }
+    // по самому медленному: партия идет вместе
+    const L = M.map(ch => ({ ch, s: memberSpeed(R, ch), a: R.acts && R.acts.find(a => a.id === (v.acts || {})[ch.id]) })).filter(
+      x => x.s != null
+    );
+    if (!L.length) return { mph: 0, why: 'нужен хотя бы один персонаж в партии' };
+    const slow = L.reduce((m, x) => {
+      const mph = R.toMph(x.s) * (x.a && x.a.mul != null ? x.a.mul : 1);
+      return !m || mph < m.mph ? { mph, x } : m;
+    }, null);
+    return {
+      mph: slow.mph,
+      why: `по самому медленному: ${slow.x.ch.name} (${R.speedText(slow.x.s)})${slow.x.a && slow.x.a.mul != null && slow.x.a.mul !== 1 ? ', ' + slow.x.a.ru : ''}`,
+    };
+  }
+  // трудная местность под токеном замедляет (множитель из правил системы)
+  const roughMul = (t, R) => {
+    if (!R.rough) return 1;
+    const [x, y] = T.tc(t);
+    return (TS.sc.drawings || []).some(d => d.rough && d.type !== 'text' && T.inShape(d, x, y)) ? R.rough : 1;
+  };
+  const cellMi = () => {
+    const v = Number(TS.sc.tvMi) || 0;
+    return TS.sc.tvUnit === 'km' ? v / KM : v;
+  };
+  const unitRu = () => (TS.sc.tvUnit === 'km' ? 'км' : 'миль');
+  const toUnit = mi => (TS.sc.tvUnit === 'km' ? mi * KM : mi);
+  // длина маршрута от токена в милях
+  function routeMi(t) {
+    const c = T.cell(),
+      v = tv(t);
+    let [x, y] = T.tc(t),
+      px = 0;
+    for (const [a, b] of v.route) {
+      px += Math.hypot(a - x, b - y);
+      x = a;
+      y = b;
+    }
+    return (px / c) * cellMi();
+  }
+  // ---------- календарь кампании ----------
+  let calQ = Promise.resolve();
+  const calK = async () => {
+    const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
+      S = B && B.sys ? await api.sysGet(B.sys).catch(() => null) : null;
+    return Campaign.calendarOf(S);
+  };
+  // сдвинуть время кампании на целые часы (записи идут по очереди, чтобы не потерять ни одной)
+  const addHours = hrs =>
+    (calQ = calQ.then(async () => {
+      const id = TS.store.camp;
+      if (!id || !hrs) return;
+      const K = await calK(),
+        t0 = (await api.kvGet('cal:' + id, null)) || { ...K.start, h: (K.start && K.start.h) ?? 8, log: [] },
+        t1 = Campaign.plusHours(K, t0, hrs);
+      t1.stamp = Date.now();
+      await api.kvSet('cal:' + id, t1);
+      TS.tvDate = Campaign.dateAt(K, t1);
+      if (G$.Table && T.syncSun) T.syncSun();
+    }));
+  const readDate = async () => {
+    const id = TS.store.camp;
+    if (!id) return (TS.tvDate = '');
+    const K = await calK(),
+      t0 = await api.kvGet('cal:' + id, null);
+    TS.tvDate = t0 ? Campaign.dateAt(K, t0) : '';
+  };
+  // ---------- движение ----------
+  let timer = 0,
+    lastSave = 0;
+  function moveBy(t, px) {
+    const v = tv(t),
+      c = T.cell(),
+      half = ((Number(t.size) || 1) * c) / 2;
+    let [x, y] = T.tc(t);
+    while (px > 0 && v.route.length) {
+      const [a, b] = v.route[0],
+        d = Math.hypot(a - x, b - y);
+      if (d <= px) {
+        x = a;
+        y = b;
+        px -= d;
+        v.route.shift();
+      } else {
+        x += ((a - x) / d) * px;
+        y += ((b - y) / d) * px;
+        px = 0;
+      }
+    }
+    t.x = x - half;
+    t.y = y - half;
+  }
+  function stop(t, why) {
+    tv(t).on = false;
+    if (!TS.sc.tokens.some(q => q.party && q.tv && q.tv.on)) {
+      clearInterval(timer);
+      timer = 0;
+    }
+    T.save(true);
+    T.panel();
+    T.draw();
+    if (why) toast(why);
+  }
+  // пауза у всех партий (ушли со стола, сменили сцену): иначе флаг «в пути» остался бы, а токен стоял
+  const pauseAll = () => {
+    let n = 0;
+    for (const s of TS.store.scenes || []) for (const t of s.tokens || []) if (t.party && t.tv && t.tv.on) ((t.tv.on = false), n++);
+    return n;
+  };
+  function tick() {
+    const here = TS.root && TS.root.isConnected && !TS.player && TS.sc;
+    if (!here || !TS.sc.tokens.some(q => q.party && q.tv && q.tv.on)) {
+      clearInterval(timer);
+      timer = 0;
+      if (TS.store && pauseAll()) {
+        T.save(true);
+        if (here) T.panel();
+      }
+      return;
+    }
+    for (const t of TS.sc.tokens) {
+      const v = t.party && t.tv;
+      if (!v || !v.on) continue;
+      const R = rulesOf(t),
+        sp = speed(t),
+        left = dayMax(t) - (Number(v.dayH) || 0);
+      if (!v.route.length) return stop(t, 'Партия на месте: маршрут пройден');
+      if (left <= 0) return stop(t, 'Дневной переход окончен — привал. «Привал до утра» сдвинет время до утра');
+      if (!sp.mph || !cellMi()) return stop(t, !cellMi() ? 'Задай масштаб карты: сколько миль в клетке' : 'Скорость партии не задана');
+      const hrs = Math.min(left, 0.1 * (Number(v.rate) || 1)),
+        mi = sp.mph * roughMul(t, R) * hrs;
+      moveBy(t, (mi / cellMi()) * T.cell());
+      const was = Number(v.dayH) || 0;
+      v.dayH = was + hrs;
+      // часы сверх нормы системы (если ведущий разрешил идти дольше): напоминание о последствиях по правилам
+      if (R.extra && R.hours && v.dayH > R.hours) {
+        const n = Math.ceil(v.dayH - R.hours - 1e-9);
+        if (n > Math.ceil(Math.max(0, was - R.hours) - 1e-9)) toast(R.extra(n));
+      }
+      v.carry = (Number(v.carry) || 0) + hrs;
+      const whole = Math.floor(v.carry + 1e-9);
+      if (whole >= 1) {
+        v.carry -= whole;
+        addHours(whole);
+      }
+      TS.dirtyVis = true;
+      T.draw();
+      T.push();
+      if (Date.now() - lastSave > 1500) {
+        lastSave = Date.now();
+        T.save();
+        T.panel();
+      }
+    }
+  }
+  function go(t) {
+    const v = tv(t);
+    if (!v.route.length) return toast('Сначала проложи маршрут: «Проложить маршрут» и щелчки по карте', 'bad');
+    if (!cellMi()) return toast('Задай масштаб карты: сколько миль в одной клетке', 'bad');
+    if (!speed(t).mph) return toast('Скорость партии не задана', 'bad');
+    v.on = true;
+    if (!timer) timer = setInterval(tick, 100);
+    T.panel();
+  }
+  // привал до утра: время до 7:00 следующего утра, дневной переход начинается заново (как «До утра» в календаре)
+  async function camp(t) {
+    const v = tv(t);
+    v.on = false;
+    const id = TS.store.camp;
+    if (id) {
+      // после всех еще не записанных сдвигов времени: иначе час был бы прежним
+      await addHours(Math.round(v.carry || 0));
+      v.carry = 0;
+      await calQ;
+      const h = Number(((await api.kvGet('cal:' + id, null)) || {}).h ?? 8);
+      await addHours(h < 7 ? 7 - h : 24 - h + 7);
+    }
+    v.dayH = 0;
+    T.save(true);
+    T.panel();
+    toast('Привал: утро, можно идти дальше');
+  }
+  // ---------- маршрут на карте ----------
+  // режим прокладки: щелчки ставят точки, Enter, Esc или правая кнопка — закончить
+  function down(e, x, y) {
+    const t = TS.tvRoute && TS.sc.tokens.find(q => q.id === TS.tvRoute);
+    if (!t) return false;
+    if (e.button === 2) {
+      endRoute();
+      return true;
+    }
+    if (e.button !== 0) return false;
+    tv(t).route.push([x, y]);
+    T.save();
+    T.panel();
+    T.draw();
+    return true;
+  }
+  function endRoute() {
+    if (!TS.tvRoute) return;
+    TS.tvRoute = null;
+    T.panel();
+    T.draw();
+  }
+  function key(e) {
+    if (!TS.tvRoute) return false;
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      endRoute();
+      return true;
+    }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      const t = TS.sc.tokens.find(q => q.id === TS.tvRoute);
+      if (t) tv(t).route.pop();
+      T.draw();
+      return true;
+    }
+    return false;
+  }
+  // линия маршрута: пунктир от токена через точки; у ведущего — всегда, у игроков — только пока партия в пути
+  function drawRoutes() {
+    const g = TS.ctx;
+    for (const t of TS.sc.tokens) {
+      const v = t.party && t.tv;
+      if (!v || !v.route.length || (TS.player && !v.on)) continue;
+      const [x0, y0] = T.tc(t);
+      g.save();
+      g.lineWidth = 3 / TS.view.s;
+      g.setLineDash([10 / TS.view.s, 7 / TS.view.s]);
+      g.strokeStyle = 'rgba(95, 212, 230, .85)';
+      g.beginPath();
+      g.moveTo(x0, y0);
+      for (const [a, b] of v.route) g.lineTo(a, b);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#5fd4e6';
+      for (const [a, b] of v.route) {
+        g.beginPath();
+        g.arc(a, b, 5 / TS.view.s, 0, 7);
+        g.fill();
+      }
+      g.restore();
+    }
+  }
+  // ---------- панель ----------
+  const fmtH = h =>
+    h < 1
+      ? Math.round(h * 60) + ' мин'
+      : h < 48
+        ? (Math.round(h * 10) / 10).toString().replace('.', ',') + ' ч'
+        : Math.round(h / 24) + ' дн';
+  function html(t) {
+    const v = tv(t),
+      R = rulesOf(t),
+      sp = speed(t),
+      all = TS.tvList || [],
+      out = all.filter(c => !v.members.includes(c.id)),
+      mi = routeMi(t),
+      h = sp.mph ? mi / sp.mph : 0,
+      dm = dayMax(t);
+    if (!TS.tvList) loadList(t);
+    const actSel = id =>
+      R.acts && R.acts.length
+        ? HTM`<select data-tvf="act|${id}" title="Активность в пути"><option value="">без активности</option>${R.acts
+            .map(
+              a =>
+                `<option value="${a.id}"${(v.acts || {})[id] === a.id ? ' selected' : ''} title="${esc(a.note || '')}">${esc(a.ru)}</option>`
+            )
+            .join('')}</select>`
+        : '';
+    // блок всегда раскрыт: панель перерисовывается во время пути, свернутый он закрывался бы сам
+    return HTM`<details class="tb-menu tv" open><summary>${icon('map')}Путешествие</summary><div>\
+      <h4>Состав партии</h4><ul class="tv-m">${
+        v.members
+          .map(id => {
+            const ch = TS.chars[id] || all.find(c => c.id === id);
+            return HTM`<li><span>${esc((ch && ch.name) || 'Персонаж')}</span>${actSel(id)}<button type="button" class="x" data-tv="rm|${id}" title="Убрать из партии">✕</button></li>`;
+          })
+          .join('') || '<li class="muted small">Пока никого. Добавь персонажей кампании.</li>'
+      }</ul>${
+        out.length
+          ? HTM`<div class="row gap"><select data-tvadd="1" style="flex:1">${out.map(c => `<option value="${c.id}">${esc(c.name || 'Без имени')}</option>`).join('')}</select>\
+            <button type="button" class="btn ghost sm" data-tv="add">${icon('plus')}В партию</button></div>`
+          : ''
+      }\
+      <h4>Скорость</h4>${
+        R.paces
+          ? HTM`<label class="f">Темп<select data-tvf="pace">${R.paces
+              .map(
+                p =>
+                  `<option value="${p.id}"${(v.pace || (R.paces.find(x => x.def) || R.paces[0]).id) === p.id ? ' selected' : ''}>${esc(p.ru)} — ${p.mph} миль/ч</option>`
+              )
+              .join('')}</select></label>${sp.pace && sp.pace.note ? `<p class="muted small">${esc(sp.pace.note)}</p>` : ''}`
+          : R.manual
+            ? HTM`<label class="f">Миль в час<input type="number" min="0" step="0.5" data-tvf="mph" value="${v.mph}"></label>`
+            : ''
+      }<p class="small">${sp.mph ? `${String(Math.round(sp.mph * 100) / 100).replace('.', ',')} миль/ч` : '—'} · ${esc(sp.why)}</p>${
+        R.note ? `<p class="muted small">${esc(R.note)}</p>` : ''
+      }\
+      <div class="grid2 small"><label class="f">Клетка карты =<input type="number" min="0" step="0.5" data-tvf="mi" value="${TS.sc.tvMi ?? ''}" placeholder="сколько"></label>\
+      <label class="f">Единицы<select data-tvf="unit"><option value="mi">мили</option><option value="km"${TS.sc.tvUnit === 'km' ? ' selected' : ''}>километры</option></select></label></div>\
+      <label class="f">Часов в пути за день<input type="number" min="1" max="24" data-tvf="day" value="${v.dayMax || ''}" placeholder="${R.hours || 8}"></label>\
+      <h4>Маршрут</h4><div class="row gap">${
+        TS.tvRoute === t.id
+          ? `<button type="button" class="btn sm" data-tv="end">${icon('check')}Готово</button>`
+          : `<button type="button" class="btn ghost sm" data-tv="route">${icon('u-hex-path')}Проложить маршрут</button>`
+      }${v.route.length ? `<button type="button" class="btn ghost sm" data-tv="clear">Очистить</button>` : ''}</div>\
+      <p class="muted small">${
+        TS.tvRoute === t.id
+          ? 'Щелкай по карте — точки маршрута. Backspace — убрать последнюю, Enter или правая кнопка — готово.'
+          : v.route.length
+            ? `Осталось ${String(Math.round(toUnit(mi) * 10) / 10).replace('.', ',')} ${unitRu()}${h ? ` · в пути ${fmtH(h)} · дней пути: ${Math.ceil(h / dm)}` : ''}`
+            : 'Маршрута нет.'
+      }</p>\
+      <h4>Время</h4><div class="row gap">${
+        v.on
+          ? `<button type="button" class="btn sm" data-tv="stop">${icon('u-pause')}Стоп</button>`
+          : `<button type="button" class="btn sm" data-tv="go">${icon('u-play')}В путь</button>`
+      }<select data-tvf="rate" title="Сколько часов игры проходит за секунду">${[0.25, 0.5, 1, 2, 4, 8]
+        .map(r => `<option value="${r}"${Number(v.rate || 1) === r ? ' selected' : ''}>${String(r).replace('.', ',')} ч/с</option>`)
+        .join(
+          ''
+        )}</select><button type="button" class="btn ghost sm" data-tv="camp" title="Время до утра, дневной переход заново">Привал до утра</button></div>\
+      <p class="small">${TS.store.camp ? esc(TS.tvDate || '') || 'Календарь кампании…' : 'Сцена без кампании: время не идет по календарю.'}${
+        v.dayH ? ` · сегодня в пути ${fmtH(v.dayH)} из ${dm} ч` : ''
+      }</p>\
+      <p class="muted small">Чтобы вкинуть встречу, нажми «Стоп»: время встанет, токен останется на месте.</p></div></details>`;
+  }
+  // персонажи кампании для «В партию»
+  async function loadList(t) {
+    TS.tvList = [];
+    const L = (await api.charList().catch(() => [])) || [],
+      id = TS.store.camp,
+      B = id && G$.Lore && G$.Lore.book(id);
+    TS.tvList = L.filter(c => !id || c.campId === id || (B && c.campaign === B.name));
+    await T.need(tv(t).members);
+    await readDate();
+    T.panel();
+  }
+  async function click(b) {
+    const t = TS.sel;
+    if (!t || !t.party) return;
+    const v = tv(t),
+      [a, id] = b.dataset.tv.split('|');
+    if (a === 'add') {
+      const x = (b.parentElement.querySelector('[data-tvadd]') || {}).value;
+      if (x && !v.members.includes(x)) v.members.push(x);
+      await T.need([x]);
+    }
+    if (a === 'rm') v.members = v.members.filter(q => q !== id);
+    if (a === 'route') TS.tvRoute = t.id;
+    if (a === 'end') return endRoute();
+    if (a === 'clear') v.route = [];
+    if (a === 'go') return go(t);
+    if (a === 'stop') return stop(t, 'Время остановлено');
+    if (a === 'camp') return camp(t);
+    T.save();
+    T.panel();
+    T.draw();
+  }
+  function field(el, fin) {
+    const t = TS.sel;
+    if (!t || !t.party) return;
+    const v = tv(t),
+      [k, id] = el.dataset.tvf.split('|');
+    if (k === 'mi') TS.sc.tvMi = el.value === '' ? '' : Math.max(0, Number(el.value) || 0);
+    if (k === 'unit') TS.sc.tvUnit = el.value;
+    if (k === 'pace') v.pace = el.value;
+    if (k === 'mph') v.mph = Math.max(0, Number(el.value) || 0);
+    if (k === 'day') v.dayMax = el.value === '' ? 0 : Math.max(1, Math.min(24, Number(el.value) || 0));
+    if (k === 'rate') v.rate = Number(el.value) || 1;
+    if (k === 'act') (v.acts = v.acts || {})[id] = el.value;
+    T.save();
+    if (fin || el.tagName === 'SELECT') T.panel();
+  }
+  return { html, click, field, down, key, drawRoutes, speed, routeMi, endRoute };
+}
+export { makeTravel };

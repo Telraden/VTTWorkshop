@@ -42,7 +42,7 @@ function makePanels(T) {
         .join('')}\
       </ul>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tsnew="1">${icon('plus')}Сцена</button><button type="button" class="btn ghost sm" \
-      data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt): картинка, сетка, стены, двери и свет. Формат не отличает двери от окон — все проемы станут дверями">${icon('import')}UVTT…</button><button type="button" class="btn ghost sm" \
+      data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt): картинка, сетка, стены, двери и свет. Формат не отличает двери от окон — все проемы станут дверями">${icon('u-map-import-uvtt')}UVTT…</button><button type="button" class="btn ghost sm" \
       data-tsdel="1">${icon('delete')}</button>${
         campBooks().length
           ? HTM`<select data-tsmove="1" title="Перенести эту сцену в другую кампанию"><option value="">сцену в кампанию…</option>\
@@ -616,6 +616,7 @@ function makePanels(T) {
             }`
           : '<p class="muted small">Поставь на сцену токены персонажей, чтобы класть и брать.</p>'
       }\
+      ${T.travel.html(t)}\
       <div class="row gap"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать токен</button></div>\
       <p class="muted small">Убрать токен можно спокойно: инвентарь останется у кампании.</p>`;
   }
@@ -817,6 +818,15 @@ function makePanels(T) {
     }
     toast(HELP, 'bad');
   }
+  // часы прогресса кампании (раздел хроники «Оракул и часы»): закрасить долю прямо со стола, показать игрокам
+  function clocksHTML() {
+    const C = G$.Chron && TS.store.camp ? G$.Chron.clocks(TS.store.camp) : [];
+    if (!C.length) return '';
+    return HTM`<section class="tb-box"><details class="tb-menu"${ui.clocks ? ' open' : ''} data-tckopen="1"><summary>${icon('u-progress-clock')}Часы прогресса (${C.length})</summary>      <div class="tb-cks">${C.map(
+      c =>
+        HTM`<div class="tb-ck">${G$.Chron.clockSVG(c, 40)}<span><b>${esc(c.name)}</b><small class="muted">${c.fill || 0} из ${c.seg}</small></span>            <span class="row"><button type="button" class="x" data-tck="${esc(c.id)}|-1" title="Стереть долю">−</button><button type="button" class="x" data-tck="${esc(c.id)}|1" title="Закрасить долю">+</button>            <button type="button" class="x" data-tckshow="${esc(c.id)}" title="Показать игрокам">${icon('vision')}</button></span></div>`
+    ).join('')}</div></details></section>`;
+  }
   function questsHTML() {
     const B = TS.store.camp && typeof G$.Lore !== 'undefined' && G$.Lore.book(TS.store.camp),
       TH = B && B.chron ? (B.chron.threads || []).filter(x => x.status === 'active') : [];
@@ -900,7 +910,7 @@ function makePanels(T) {
     if (sn) sn.textContent = TS.sc ? TS.sc.name : '';
     const r = $('.tb-r', TS.root);
     if (r)
-      r.innerHTML = HTM`<section class="tb-box">${tokenPanel()}</section><section class="tb-box">${combatPanel()}</section><section class="tb-box">${atkLogHTML()}</section>${questsHTML()}\
+      r.innerHTML = HTM`<section class="tb-box">${tokenPanel()}</section><section class="tb-box">${combatPanel()}</section><section class="tb-box">${atkLogHTML()}</section>${questsHTML()}${clocksHTML()}\
         <section \
         class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5 · /help" title="Команда и Enter. /help — список команд"></section>`;
     floorBar();
@@ -935,7 +945,7 @@ function makePanels(T) {
     TS.sc.tokens.push(t);
     TS.sel = t;
     TS.dirtyVis = true;
-    if (TS.sc.combat.on) TS.sc.combat.list.push({ tid: t.id, side: t.charId ? 'Игроки' : 'Противники', acted: false });
+    if (TS.sc.combat.on && !t.party) TS.sc.combat.list.push({ tid: t.id, side: t.charId ? 'Игроки' : 'Противники', acted: false });
     save();
     panel();
     draw();

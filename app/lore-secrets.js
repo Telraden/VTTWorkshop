@@ -19,7 +19,7 @@ const head = (id, s) =>
   s.open
     ? HTM`<div class="lr-sec-h">${icon('u-unlock')}<b>Секрет открыт</b><small>${s.t ? new Date(s.t).toLocaleDateString('ru-RU') : ''}</small>\
       <button type="button" class="btn ghost sm" data-lsechide="${esc(id)}">Скрыть снова</button></div>`
-    : HTM`<div class="lr-sec-h">${icon('u-lock')}<b>Секрет</b><small>игроки не видят</small>\
+    : HTM`<div class="lr-sec-h">${icon('u-lore-secret')}<b>Секрет</b><small>игроки не видят</small>\
       <button type="button" class="btn sm" data-lsecopen="${esc(id)}">Открыть секрет</button></div>`;
 
 // текст страницы с секретами для разных читателей:
@@ -51,14 +51,15 @@ function store(p, ed) {
   const c = ed.cloneNode(true),
     old = p.secrets || {},
     S = {};
-  c.querySelectorAll(SEL).forEach(el => {
-    // вложенный секрет остается частью внешнего
-    if (el.parentElement.closest(SEL)) return;
-    const id = el.dataset.secret;
-    S[id] = { ...(old[id] || {}), html: el.innerHTML };
-    el.innerHTML = '';
-    el.removeAttribute('class');
-  });
+  // только верхние секреты: внутренний остается частью внешнего (и не падает, когда внешний уже очищен)
+  [...c.querySelectorAll(SEL)]
+    .filter(el => !el.parentElement.closest(SEL))
+    .forEach(el => {
+      const id = el.dataset.secret;
+      S[id] = { ...(old[id] || {}), html: el.innerHTML };
+      el.innerHTML = '';
+      el.removeAttribute('class');
+    });
   p.html = c.innerHTML;
   if (Object.keys(S).length) p.secrets = S;
   else delete p.secrets;
@@ -95,6 +96,8 @@ function toggle(ed) {
       n = nx;
     }
   } else ed.appendChild(box);
+  // секрет в секрете не бывает: попавшие внутрь секреты раскрываются в общий (иначе открытый внешний отдал бы игрокам закрытый внутренний)
+  box.querySelectorAll(SEL).forEach(n => n.replaceWith(...n.childNodes));
   if (!box.textContent.trim()) box.innerHTML = '<p>Текст секрета</p>';
   sl.removeAllRanges();
   const nr = document.createRange();
@@ -123,14 +126,33 @@ function lastSess(B) {
   return S.find(s => s.status === 'playing') || [...S].sort((x, y) => (y.n || 0) - (x.n || 0))[0] || { n: 0 };
 }
 // запись «Раскрыто: …» в итоги сессии; вернет { camp, sess } или null, если писать некуда
-function logReveal(books, b, title, s) {
+function logReveal(books, b, title, s, id) {
   const camp = campFor(books, b),
     x = camp && lastSess(camp);
   if (!x || !x.id) return null;
   const t = textOf(s.html);
   x.html =
-    (x.html || '') + HTM`<p class="ch-rev"><b>Раскрыто:</b> «${esc(title)}» — ${esc(t.length > 200 ? t.slice(0, 199) + '…' : t)}</p>`;
+    (x.html || '') +
+    HTM`<p class="ch-rev" data-rev="${esc(id || '')}"><b>Раскрыто:</b> «${esc(title)}» — ${esc(t.length > 200 ? t.slice(0, 199) + '…' : t)}</p>`;
   return { camp, sess: x };
+}
+// секрет снова скрыт: запись «Раскрыто: …» с его текстом убирается из итогов сессий кампании (итоги могут уйти игрокам)
+function unlogReveal(books, b, id) {
+  const camp = campFor(books, b);
+  let n = 0;
+  for (const x of (camp && camp.chron && camp.chron.sess) || []) {
+    if (!x.html || !x.html.includes('data-rev')) continue;
+    const d = document.createElement('div');
+    d.innerHTML = x.html;
+    d.querySelectorAll('[data-rev]').forEach(e => {
+      if (e.dataset.rev === id) {
+        e.remove();
+        n++;
+      }
+    });
+    x.html = d.innerHTML;
+  }
+  return n;
 }
 // открыть или снова скрыть секрет страницы
 function setOpen(p, id, open) {
@@ -142,5 +164,5 @@ function setOpen(p, id, open) {
   return s;
 }
 
-const Secrets = { expand, store, toggle, count, logReveal, setOpen, has };
+const Secrets = { expand, store, toggle, count, logReveal, unlogReveal, setOpen, has };
 export { Secrets };

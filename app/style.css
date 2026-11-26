@@ -1560,3 +1560,48 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .tb-ov { max-width: 100%; overflow-x: auto; }
 .tb-ov td, .tb-ov th { white-space: nowrap; }
 @media (max-width: 720px) { .pl-rib-i { width: 56px; } .pl-rib-f { width: 38px; height: 38px; } .pl-rib-i.on .pl-rib-f { width: 48px; height: 48px; } }
+
+/* значки систем в SVG (icoTag): маска, цвет — цвет текста темы, акцент полупрозрачный */
+.ico-m { display: inline-block; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; flex: none; vertical-align: middle; }
+.av-ic.ico-m, .race-ic.ico-m { color: var(--c-turquoise, var(--ac)); }
+.sign-ic { width: 72px; height: 72px; align-self: center; color: var(--c-turquoise, var(--ac)); } .sign-ic.big { width: 120px; height: 120px; }
+/* часы прогресса на столе */
+.tb-cks { display: grid; gap: .35rem; }
+.tb-ck { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: .45rem; }
+.tb-ck span:not(.row) { display: grid; min-width: 0; } .tb-ck b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* раздатка поверх занавеса: ведущий показывает карточку при опущенном занавесе */
+.handout { z-index: 50; }
+
+/* 0.034a: разбор интерфейса новых функций */
+/* крестик-кнопка: при наведении бирюзовая; красная — только у удаления */
+.x:hover { color: var(--c-turquoise, var(--ac)); border-color: currentColor; }
+.x[title^="Удалить"]:hover, .x[title^="Убрать"]:hover, .x[data-tsdel]:hover, .x[data-twdel]:hover, .x[data-mmldel]:hover { color: var(--bad); border-color: var(--bad); }
+.ch-tn { color: var(--c-sea, var(--c-turquoise, #5fd4e6)); }
+.ch-th > b { display: block; padding-right: 2.4rem; }
+/* вкладки: не сжиматься до одной буквы — лучше прокрутка строки; длинное название группы — с многоточием */
+.tab { flex: 0 1 9rem; min-width: 6rem; }
+.tab-g { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.tb-r h4 .i, .tb-l h4 .i { margin-right: .35rem; vertical-align: -0.15em; }
+@media (max-width: 1250px) { .tb-l, .tb-r { padding-bottom: 72px; } }
+@media (max-width: 720px) {
+  .tab { min-width: 5rem; }
+  .tab-add { min-width: 32px; min-height: 32px; }
+  .tab-gin { height: 30px; }
+  #findBar input { min-width: 0; }
+  #findBar .fb-n { min-width: 0; }
+  .pl-rib-i small { max-width: 100%; }
+  .tb-top .tb-ib.wide { font-size: 0; gap: 0; }
+  .tb-top .tb-ib.wide .i { width: 18px; height: 18px; }
+  .lg-orph a { display: inline-block; padding: 6px 0; }
+  .tb-l input, .tb-l select, .tb-r input, .tb-r select, .chk.small { min-height: 32px; }
+}
+@media (max-width: 560px) {
+  .ch-board { grid-template-columns: 1fr; }
+  .cl-k { grid-template-columns: 1fr auto; }
+}
+/* путешествие партии */
+.tv h4 { margin: .6rem 0 .25rem; }
+.tv-m { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .25rem; }
+.tv-m li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .3rem; }
+.tv-m select { max-width: 9rem; }

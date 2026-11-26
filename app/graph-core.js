@@ -31,7 +31,9 @@ function layout(N, E, W, H, o = {}) {
     len = o.len || 190,
     [px, py] = o.pad || [80, 30];
   if (!N.some(n => !n.fixed)) return;
-  for (let it = 0; it < (o.iters || 300); it++) {
+  // работа растет как N²: на больших книгах итераций меньше, чтобы окно не замирало на секунды
+  const iters = Math.max(20, Math.min(o.iters || 300, Math.floor(2e7 / Math.max(1, N.length * N.length))));
+  for (let it = 0; it < iters; it++) {
     for (const a of N)
       for (const b of N) {
         if (a === b || a.fixed) continue;

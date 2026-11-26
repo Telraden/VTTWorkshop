@@ -141,13 +141,21 @@ const Mass = (() => {
     t *= Math.max(0, 1 + QE[u.qe || 'basic'][1] + QT[u.qt || 'avg'][1]);
     return cond(u, t, B);
   }
+  // осада, где штурм против глухой обороны: раунд в 24 раза дольше, ночь и погода не учитываются (гл. 4, «Осада»).
+  // Считается из текущих стратегий, а не запоминается: иначе после смены стратегии цифры на экране были бы от прошлого раунда
+  const slowSiege = B => {
+    if (!B || (B.kind || 'field') !== 'siege' || !B.side) return false;
+    const def = B.besieged || 'b',
+      atk = def === 'a' ? 'b' : 'a';
+    return (B.side[atk] || {}).st === 'datk' && (B.side[def] || {}).st === 'ddef';
+  };
   function cond(u, t, B) {
     if (!B) return t;
     const f = u.f || {},
       air = /МВ|СВ/.test(u.mob || ''),
       water = /Море|Побережье/.test(u.mob || ''),
       K = B.kind || 'field',
-      slow = B._slow;
+      slow = slowSiege(B);
     // водный бой и десант (гл. 4, «Водный бой», «Водный десант»): считаются только элементы с нужной мобильностью; десант — с половиной СО в водном бою
     if (K === 'ocean') {
       if (!/Море|СВ/.test(u.mob || '')) {
@@ -332,16 +340,14 @@ const Mass = (() => {
       );
     if (K === 'amph' && ST[B.side[atkS].st][1] === 'defense' && !(B.pbSide === atkS && B.pb >= 1))
       return toast('Высаживающийся не может выбирать защиту, пока не получит хотя бы +1 бонуса позиции', 'bad');
-    B._slow = K === 'siege' && B.side[atkS].st === 'datk' && B.side[def].st === 'ddef';
+    const slow = slowSiege(B);
     const bs = basics(B),
       S = { a: { ...B.side.a }, b: { ...B.side.b } },
       L = [],
       nm = { a: A.name, b: E.name },
       cat = k => ST[S[k].st][1];
     if (K === 'siege')
-      L.push(
-        `Осада: раунд длится ${B._slow ? 'в 24 раза' : 'в 4 раза'} дольше обычного${B._slow ? '; ночь и погода не учитываются' : ''}.`
-      );
+      L.push(`Осада: раунд длится ${slow ? 'в 24 раза' : 'в 4 раза'} дольше обычного${slow ? '; ночь и погода не учитываются' : ''}.`);
     // особые случаи (гл. 4, «Особые случаи»)
     if (cat('a') === 'defense' && cat('b') === 'defense') {
       S.a.st = S.b.st = 'skir';

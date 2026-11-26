@@ -291,7 +291,10 @@ const Gurps = (() => {
   let saveT;
   function save() {
     clearTimeout(saveT);
-    saveT = setTimeout(() => api.kvSet('gurps-lib', lib), 300);
+    saveT = setTimeout(() => {
+      saveT = null;
+      api.kvSet('gurps-lib', lib);
+    }, 300);
   }
   function blank(k) {
     const id = uid();
@@ -722,7 +725,14 @@ const Gurps = (() => {
     root.oninput = e => onField(e, false);
     root.onchange = e => onField(e, true);
   }
-  return { open, toGCS, fromGCS, traitCost, skillRel };
+  // записать недописанное сразу (уход из окна)
+  const flush = async () => {
+    if (!saveT) return;
+    clearTimeout(saveT);
+    saveT = null;
+    await api.kvSet('gurps-lib', lib);
+  };
+  return { open, toGCS, fromGCS, traitCost, skillRel, flush };
 })();
 
 export { Gurps };

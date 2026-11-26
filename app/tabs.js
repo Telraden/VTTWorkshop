@@ -99,7 +99,7 @@ function paint() {
     const g = t.g && grp(t.g);
     if (g && g.id !== lastG)
       h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" \
-title="${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать, правая кнопка — цвет и другое">${esc(g.name || 'Группа')}${
+title="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать, правая кнопка — цвет и другое">${esc(g.name || 'Группа')}${
         g.fold ? ` <small>${tabs.filter(x => x.g === g.id).length}</small>` : ''
       }</button>`;
     lastG = g ? g.id : null;
@@ -111,6 +111,9 @@ title="${g.fold ? 'Развернуть' : 'Свернуть'} группу. Д�
   }
   bar.innerHTML =
     h + '<button type="button" class="tab-add" data-tabnew="1" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
+  // активная вкладка всегда видна: строка прокручивается к ней
+  const on = bar.querySelector('.tab.on');
+  if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 // записать текущее место в активную вкладку (зовется после каждого перехода)
 function sync() {
@@ -231,6 +234,8 @@ function rename(gid) {
   const done = keep => {
     if (keep) g.name = inp.value.trim() || g.name;
     inp.onblur = null;
+    // поле убирается до перерисовки: пока оно в строке, paint() ее не трогает
+    inp.remove();
     paint();
     persist();
   };

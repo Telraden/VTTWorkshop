@@ -153,13 +153,16 @@ function imagesStartup() {
         }
       }
       for (const m of t.matchAll(REF_RE)) used.add(m[1]);
+      for (const m of t.matchAll(AUD_REF_RE)) used.add(m[1]);
     }
+    // файлы картинок и звука без ссылок из данных (старше суток) убираются
     const now = Date.now();
-    for (const f of fs.readdirSync(IMGDIR)) {
-      if (used.has(f)) continue;
-      const p = path.join(IMGDIR, f);
-      if (now - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p);
-    }
+    for (const dir of [IMGDIR, AUDIODIR])
+      for (const f of fs.readdirSync(dir)) {
+        if (used.has(f)) continue;
+        const p = path.join(dir, f);
+        if (now - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p);
+      }
   } catch (e) {
     console.error('images', e);
   }
@@ -240,7 +243,10 @@ function listSystems() {
 }
 
 // резервная копия: все персонажи, свои шаблоны и фрагменты одним файлом
-function backupData() {
+// ссылки на звук в данных: vttaudio://a/<имя>
+const AUD_REF_RE = /vttaudio:\/\/a\/([a-f0-9]{20}\.[a-z0-9]+)/g;
+// withAudio — ручная копия: звуки, на которые есть ссылки, едут внутри (ежедневная автокопия — без них, чтобы не раздувалась)
+function backupData(withAudio = false) {
   const rd = dir =>
     fs
       .readdirSync(dir)
@@ -249,7 +255,7 @@ function backupData() {
       .filter(Boolean);
   const store = {};
   for (const f of fs.readdirSync(DATA).filter(f => /^store-.*\.json$/.test(f))) store[f.slice(6, -5)] = readJSON(path.join(DATA, f));
-  return JSON.parse(
+  const out = JSON.parse(
     inl(
       JSON.stringify({
         app: 'VTT Workshop',
@@ -262,6 +268,15 @@ function backupData() {
       })
     )
   );
+  if (withAudio) {
+    const names = new Set([...JSON.stringify(out.store).matchAll(AUD_REF_RE)].map(m => m[1]));
+    out.audio = {};
+    for (const n of names) {
+      const p = path.join(AUDIODIR, n);
+      if (fs.existsSync(p)) out.audio[n] = fs.readFileSync(p).toString('base64');
+    }
+  }
+  return out;
 }
 function autoBackup() {
   try {
@@ -295,6 +310,10 @@ function openPlayerWindow() {
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, partition: 'player' },
   });
   playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: { player: '1' } });
+  // новое окно игроков: окна ведущего отправят ему картинки заново (до этого они шли ссылками)
+  playerWin.webContents.on('did-finish-load', () => {
+    for (const w of BrowserWindow.getAllWindows()) if (w !== playerWin && !w.isDestroyed()) w.webContents.send('app:key', 'playerNew');
+  });
   stdKeys(playerWin, { tabs: false });
   playerWin.webContents.setWindowOpenHandler(({ url }) => {
     openExt(url);
@@ -548,7 +567,8 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('frag:load', () => readJSON(FRAG, []));
-  ipcMain.handle('frag:save', (_, list) => {
+  ipcMain.handle('frag:save', (e, list) => {
+    wrote(e);
     writeJSON(FRAG, list);
     return true;
   });
@@ -614,11 +634,13 @@ app.whenReady().then(() => {
       .map(f => readJSON(path.join(TPLS, f)))
       .filter(Boolean)
   );
-  ipcMain.handle('tpl:save', (_, t) => {
+  ipcMain.handle('tpl:save', (e, t) => {
+    wrote(e);
     writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
     return true;
   });
-  ipcMain.handle('tpl:delete', (_, id) => {
+  ipcMain.handle('tpl:delete', (e, id) => {
+    wrote(e);
     const p = path.join(TPLS, safeId(id) + '.json');
     if (fs.existsSync(p)) fs.unlinkSync(p);
     return true;
@@ -649,10 +671,11 @@ app.whenReady().then(() => {
       filters: [{ name: 'Резервная копия', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
-    wfile(r.filePath, JSON.stringify(backupData()));
+    wfile(r.filePath, JSON.stringify(backupData(true)));
     return r.filePath;
   });
   ipcMain.handle('bak:restore', async e => {
+    wrote(e);
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       defaultPath: BAK,
       filters: [{ name: 'Резервная копия', extensions: ['json'] }],
@@ -674,6 +697,10 @@ app.whenReady().then(() => {
       writeJSON(p, c);
       chars++;
     }
+    // звуки из копии: недостающие файлы дописываются
+    for (const [n, b64] of Object.entries(j.audio || {}))
+      if (/^[a-f0-9]{20}\.[a-z0-9]+$/.test(n) && !fs.existsSync(path.join(AUDIODIR, n)))
+        wfile(path.join(AUDIODIR, n), Buffer.from(b64, 'base64'));
     for (const t of j.templates || []) {
       if (!t || !t.id) continue;
       writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
@@ -761,11 +788,14 @@ app.whenReady().then(() => {
     wrote(e);
     const p = kvPath(k);
     if (v === null || v === undefined) {
-      try {
-        fs.unlinkSync(p);
-      } catch (e) {
-        /* файла уже нет */
-      }
+      // и файл со старым именем (его прочитал бы kvRead — запись «воскресла» бы)
+      const old = path.join(DATA, 'store-' + String(k).replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
+      for (const f of new Set([p, /[^ -~]/.test(String(k)) ? p : old]))
+        try {
+          fs.unlinkSync(f);
+        } catch (err) {
+          /* файла уже нет */
+        }
       return true;
     }
     writeJSON(p, v);
@@ -802,9 +832,11 @@ app.whenReady().then(() => {
     return readJSON(ICOIX, []);
   };
   const icoWrite = l => wfile(ICOIX, JSON.stringify(l));
+  // имя раздела иконок: без запрещенных знаков и без точек и пробелов по краям («..» вывело бы из папки иконок)
   const icoSafe = n =>
     String(n || '')
       .replace(/[\\/:*?"<>|]+/g, '_')
+      .replace(/^[.\s]+|[.\s]+$/g, '')
       .slice(0, 80) || 'Разное';
   const IMG = /\.(png|jpe?g|webp|gif|svg)$/i;
   ipcMain.handle('ico:list', () => ({ base: require('url').pathToFileURL(ICO).href + '/', icons: icoRead() }));

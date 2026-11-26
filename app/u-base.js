@@ -61,6 +61,14 @@ function h(html) {
   return t.content.firstElementChild;
 }
 
+// значок из данных системы: SVG рисуется маской цветом текста (виден в любой теме, акцент полупрозрачный), остальное — картинкой
+// путь для url("…") в style: кодируются только опасные знаки (кавычки, скобки, \, &, ;, < >) — иначе путь вроде
+// «Hunter's Mark.svg» ломал бы правило; уже закодированные пути (%20 от icoSrc) не трогаются. more — только готовые атрибуты
+const cssUrl = src => String(src).replace(/["'()\\&;<>]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+const icoTag = (src, cls = 'ico', more = '') =>
+  /\.svg(\?|$)/i.test(String(src || ''))
+    ? `<span class="${cls} ico-m" aria-hidden="true" style="--i:url(&quot;${cssUrl(src)}&quot;)"${more}></span>`
+    : `<img class="${cls}" src="${esc(src)}" alt=""${more}>`;
 const icon = (id, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 // ввод строки своим окном (window.prompt в приложении не работает)
 function askText(title, def = '') {
@@ -254,4 +262,24 @@ reg(
     askText: v => (askText = v),
   }
 );
-export { $, $$, HTM, HTM_ESC, HTM_PARTS, Parts, askText, cleanChar, cleanHTML, clone, esc, h, htmCook, icon, imgX, sign, toast, uid };
+export {
+  $,
+  $$,
+  HTM,
+  HTM_ESC,
+  HTM_PARTS,
+  Parts,
+  askText,
+  cleanChar,
+  cleanHTML,
+  clone,
+  esc,
+  h,
+  htmCook,
+  icoTag,
+  icon,
+  imgX,
+  sign,
+  toast,
+  uid,
+};
