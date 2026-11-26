@@ -160,6 +160,7 @@ export {
   sheetTheme,
   sign,
   toast,
+  trayLog,
   uiColors,
   uiVars,
   uid,

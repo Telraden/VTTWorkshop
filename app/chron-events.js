@@ -25,6 +25,7 @@ function makeEvents(X) {
     }
   };
   X.root.onclick = async e => {
+    if (X.tools.some(T => T.click(e, X.D()))) return;
     const b = e.target.closest('button,[data-cgo]');
     if (!b) return;
     const ds = b.dataset,
@@ -552,6 +553,7 @@ function makeEvents(X) {
     const t = e.target,
       ds = t.dataset,
       d = X.D();
+    if (X.tools.some(T => T.input(t, d))) return;
     let x;
     if (ds.sf) {
       x = d.sess.find(y => y.id === X.st.cur);

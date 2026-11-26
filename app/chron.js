@@ -4,6 +4,8 @@ import { Lore } from './lore.js';
 import { makeGraph } from './chron-graph.js';
 import { makeViews } from './chron-views.js';
 import { makeEvents } from './chron-events.js';
+import { makeClues } from './chron-clues.js';
+import { Clocks, makePlay } from './chron-play.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Chron: () => Chron });
 // Хроника кампании (по мотивам GhoulApp): сессии и итоги, таймлайн, персонажи игроков и НИП (облики, скрытые от игроков),
@@ -23,6 +25,7 @@ const Chron = (() => {
     ['plan', 'Доска ведущего', 'template'],
     ['lines', 'Границы (линии и завесы)', 'close'],
     ['gen', 'Генераторы', 'dice'],
+    ['play', 'Оракул и часы', 'u-roll'],
   ];
   // типы связей: категория, цвет, направленная ли (a → b)
   const RT = {
@@ -73,7 +76,9 @@ const Chron = (() => {
     st = { cur: null, q: '', rf: '', tf: '', edit: null };
   const D = () => {
     const d = (B.chron = B.chron || {});
-    ['npcs', 'rels', 'orgs', 'crews', 'favs', 'sess', 'events', 'threads', 'notes', 'lines', 'gens'].forEach(k => (d[k] = d[k] || []));
+    ['npcs', 'rels', 'orgs', 'crews', 'favs', 'sess', 'events', 'threads', 'notes', 'lines', 'gens', 'oracle', 'clocks'].forEach(
+      k => (d[k] = d[k] || [])
+    );
     d.pos = d.pos || {};
     return d;
   };
@@ -145,7 +150,7 @@ const Chron = (() => {
         ([k, n, ic]) => `<button type="button" data-cs="${k}" class="${sec === k ? 'on' : ''}">${icon(ic)}${n}</button>`
       ).join('')}\
         </nav>\
-        <section class="ch-m blk">${{ over, sess, time, cast, rels, hier, crews, favs, plan, lines, gen }[sec]()}</section>\
+        <section class="ch-m blk">${{ over, sess, time, cast, rels, hier, crews, favs, plan, lines, gen, play: Play.view }[sec]()}</section>\
         </div>`;
       if (sec === 'rels' && st.view !== 'list') graph($('.ch-g', root));
       const ed = $('.ch-ed', root);
@@ -158,8 +163,36 @@ const Chron = (() => {
           }
         };
     };
+    // выводы и улики у нитей — chron-clues.js; оракул и часы — chron-play.js
+    const $Tools = {
+      get B() {
+        return B;
+      },
+      get D() {
+        return D;
+      },
+      get ents() {
+        return ents;
+      },
+      get nm() {
+        return nm;
+      },
+      get st() {
+        return st;
+      },
+      get save() {
+        return save;
+      },
+      get draw() {
+        return draw;
+      },
+    };
+    const Clues = makeClues($Tools),
+      Play = makePlay($Tools);
     // Хроника: обработчики — перетаскивание нитей, нажатия, ввод и изменения полей во всех разделах — в chron-events.js
     const $Events = {
+      // свои нажатия и поля разделов из отдельных модулей: первыми получают событие
+      tools: [Clues, Play],
       get B() {
         return B;
       },
@@ -264,6 +297,7 @@ const Chron = (() => {
       get st() {
         return st;
       },
+      clues: Clues,
     };
     const { over, sess, time, cast, rels, hier, crews, favs, plan, lines, gen, pickRow } = makeViews($Views);
     // Хроника: карта связей (перетаскивание узлов, масштаб, фильтр, выгрузка PNG) — в chron-graph.js
@@ -479,7 +513,18 @@ const Chron = (() => {
   }
   // где сейчас открыта хроника (для вкладок)
   const where = () => ({ book: B ? B.id : null, sec, cur: st.cur || null });
-  return { open, charTab, RT, where };
+  // часы прогресса кампании для стола и других модулей (после Lore.ensure()):
+  // clocks(id) — список { id, name, seg, fill }; clockSet(id, часы, fill) — закрасить и сохранить; clockSVG(часы, размер) — картинка
+  const clockList = campId => ((Lore.book(campId) || {}).chron || {}).clocks || [];
+  const clocks = campId => clockList(campId).map(c => ({ ...c }));
+  function clockSet(campId, id, fill) {
+    const c = clockList(campId).find(x => x.id === id);
+    if (!c) return null;
+    c.fill = Math.max(0, Math.min(c.seg, Math.round(fill)));
+    save();
+    return { ...c };
+  }
+  return { open, charTab, RT, where, clocks, clockSet, clockSVG: Clocks.svg };
 })();
 
 export { Chron };

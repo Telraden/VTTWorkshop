@@ -3,6 +3,7 @@ import { Rules } from './rules.js';
 import { $, $$, HTM, askText, clone, esc, icon, toast, uid } from './util.js';
 import { Table } from './table.js';
 import { G$ } from './reg.js';
+import { Secrets } from './lore-secrets.js';
 // Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEvents(X) {
@@ -75,6 +76,13 @@ function makeEvents(X) {
       toast(n ? `«${x.title}»: ссылок добавлено ${n}` : 'Упоминаний не нашлось');
       return X.draw();
     }
+    // узел-сирота в списке под графом
+    const gp = e.target.closest('[data-lgp]');
+    if (gp) {
+      e.preventDefault();
+      const [bid, pid] = gp.dataset.lgp.split('|');
+      return X.openAt(bid, pid);
+    }
     const lg = e.target.closest('[data-lgo]');
     if (lg) {
       e.preventDefault();
@@ -141,6 +149,17 @@ function makeEvents(X) {
       return X.go(null);
     }
     if (t.dataset.lbook) return X.go(null);
+    if (t.dataset.lgraph) {
+      X.st.graph = t.dataset.lgraph === '1';
+      return X.draw();
+    }
+    if (t.dataset.lsecopen) return openSecret(b, p, t.dataset.lsecopen);
+    if (t.dataset.lsechide) {
+      Secrets.setOpen(p, t.dataset.lsechide, false);
+      X.persist();
+      toast('Секрет снова скрыт от игроков');
+      return X.draw();
+    }
     if (t.dataset.lcat !== undefined) {
       X.st.cat = t.dataset.lcat;
       return X.draw();
@@ -193,8 +212,18 @@ function makeEvents(X) {
       return X.draw();
     }
     if (t.dataset.lshow) {
-      Table.handout({ title: p.title, img: p.img, html: p.gm ? '' : X.linkify(b, p.html).replace(/<a [^>]*>([^<]*)<\/a>/g, '$1') });
-      return toast(p.gm ? 'Показана только картинка: страница помечена «только ведущему»' : 'Отправлено в окно игроков');
+      // игрокам — без закрытых секретов и без ссылок
+      const hid = Secrets.count(p).closed;
+      Table.handout({
+        title: p.title,
+        img: p.img,
+        html: p.gm ? '' : X.linkify(b, Secrets.expand(p, 'players')).replace(/<a [^>]*>([^<]*)<\/a>/g, '$1'),
+      });
+      return toast(
+        p.gm
+          ? 'Показана только картинка: страница помечена «только ведущему»'
+          : 'Отправлено в окно игроков' + (hid ? `; закрытых секретов не видно: ${hid}` : '')
+      );
     }
     if (t.dataset.lfmt) {
       const ed = $('.lr-ed', X.root);
@@ -204,6 +233,7 @@ function makeEvents(X) {
       if (k === 'h3') document.execCommand('formatBlock', false, 'h3');
       if (k === 'ul') document.execCommand('insertUnorderedList');
       if (k === 'quote') document.execCommand('formatBlock', false, 'blockquote');
+      if (k === 'secret') toast(Secrets.toggle(ed) === 'on' ? 'Блок стал секретом: игроки его не увидят' : 'Секрет снят');
       if (k === 'clear') {
         document.execCommand('removeFormat');
         document.execCommand('formatBlock', false, 'p');
@@ -229,7 +259,7 @@ function makeEvents(X) {
           document.execCommand('insertHTML', false, `<img src="${img}" alt="">`);
         }
       }
-      p.html = ed.innerHTML;
+      Secrets.store(p, ed);
       p.updated = new Date().toISOString();
       X.persist();
       return;
@@ -270,18 +300,9 @@ function makeEvents(X) {
       await api.saveText(`${b.name}.vttlore.json`, JSON.stringify({ format: 'vtt-lore', ...b }, null, 1));
       return;
     }
-    if (t.dataset.lexp === 'md') {
-      const md =
-        `# ${b.name}\n\n${b.desc || ''}\n\n` +
-        b.cats
-          .map(c => {
-            const ps = b.pages.filter(x => x.cat === c);
-            return ps.length
-              ? `## ${c}\n\n` + ps.map(x => `### ${x.title}${x.gm ? ' (ведущему)' : ''}\n\n${X.htmlToMd(x.html)}\n`).join('\n')
-              : '';
-          })
-          .join('\n');
-      await api.saveText(`${b.name}.md`, md);
+    if (t.dataset.lexp === 'md' || t.dataset.lexp === 'mdp') {
+      const pl = t.dataset.lexp === 'mdp';
+      await api.saveText(`${b.name}${pl ? ' (игрокам)' : ''}.md`, mdOf(b, pl));
       return;
     }
     if (t.dataset.limp) {
@@ -373,6 +394,30 @@ function makeEvents(X) {
       return X.open(X.root);
     }
   };
+  // Markdown книги: для ведущего — все страницы, секреты помечены; для игроков — без страниц «только ведущему» и без закрытых секретов
+  function mdOf(b, players) {
+    const body = x => X.htmlToMd(Secrets.expand(x, players ? 'players' : 'md'));
+    return (
+      `# ${b.name}\n\n${b.desc || ''}\n\n` +
+      b.cats
+        .map(c => {
+          const ps = b.pages.filter(x => x.cat === c && !(players && x.gm));
+          return ps.length ? `## ${c}\n\n` + ps.map(x => `### ${x.title}${x.gm ? ' (ведущему)' : ''}\n\n${body(x)}\n`).join('\n') : '';
+        })
+        .join('\n')
+    );
+  }
+  // «Открыть секрет»: игрокам он теперь виден, а в итоги текущей или последней сессии кампании пишется «Раскрыто: …»
+  function openSecret(b, p, id) {
+    const s = Secrets.setOpen(p, id, true);
+    if (!s) return;
+    const r = Secrets.logReveal(X.db.books, b, p.title, s);
+    X.persist();
+    toast(
+      r ? `Секрет открыт. Записано в итоги: «${r.camp.name}», ${r.sess.title}` : 'Секрет открыт. Записать некуда: в кампании нет сессий'
+    );
+    return X.draw();
+  }
   X.root.ondragstart = e => {
     const bd = e.target.closest('[data-bdrag]'),
       pd = e.target.closest('[data-pdrag]');
@@ -460,6 +505,10 @@ function makeEvents(X) {
         }
       }, 200);
       return;
+    }
+    if (t.dataset.lgf && e.type === 'change') {
+      X.st.gf[t.dataset.lgf] = t.value;
+      return X.draw();
     }
     if (t.classList.contains('lr-sort') && e.type === 'change') {
       X.st.sort = t.value;

@@ -136,16 +136,21 @@
 | `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `lore.js`, `app.js` |
 | `quick.js` | `util.js`, `engine-fom2.js`, `conds.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `app.js` |
 | `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
-| `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js` | `app.js` |
-| `lore-views.js` | `util.js` | `home.js` |
-| `lore.js` | `util.js`, `icons.js`, `lore-events.js`, `lore-views.js` | — |
+| `graph-core.js` | `util.js` | — |
+| `lore-secrets.js` | `util.js` | — |
+| `lore-graph.js` | `util.js`, `graph-core.js`, `lore-secrets.js` | — |
+| `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js`, `lore-secrets.js` | `app.js` |
+| `lore-views.js` | `util.js`, `lore-secrets.js` | `home.js` |
+| `lore.js` | `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
 | `tokens-cut.js` | `util.js` | — |
 | `tokens-minis.js` | `util.js` | — |
 | `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `app.js` |
-| `chron-graph.js` | `util.js` | `app.js` |
+| `chron-graph.js` | `util.js`, `graph-core.js` | `app.js` |
+| `chron-clues.js` | `util.js`, `lore.js` | `app.js` |
+| `chron-play.js` | `util.js`, `table.js` | — |
 | `chron-views.js` | `util.js` | — |
 | `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `app.js` |
-| `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-views.js`, `chron-events.js` | `app.js` |
+| `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-clues.js`, `chron-play.js`, `chron-views.js`, `chron-events.js` | `app.js` |
 | `mass.js` | `util.js`, `rules.js` | — |
 | `mapmaker.js` | `util.js` | `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
@@ -286,3 +291,12 @@
   - `mount(el, full)` рисует полную панель (окно «Звук» с кнопки стола `[data-sndopen]`) или кнопки для карточки экрана ведущего; все места обновляются вместе.
 - Файлы звука выбирает пользователь, в поставку они не входят. В приложении `audio:pick` копирует файл в `userData/audio/<хеш>.<тип>`, ссылка `vttaudio://a/<имя>`; протокол отдает части файла по `Range` (`audioResponse` в `main.js`). В `index.html` `media-src` разрешает `vttaudio:` (`connect-src` — нет: `fetch` к звуку не нужен). В браузере (`api.js`) файл лежит в IndexedDB `forge-audio`, ссылка `idb:<id>`, для `<audio>` — `api.audioUrl` (адрес объекта). В резервную копию файлы звука не входят.
 - `gmscreen.js` — `G$.GmScreen`: окно `#gmscreen` поверх приложения (Ctrl+G, кнопка `#gmsBtn` в шапке, Esc закрывает). Карточки: `notes` (свой текст), `party` (персонажи кампании, хиты — первая полоска `E.bars`, нет данных — «—»), `sound`, `lore` (страница кампании или ее сеттинга), `gen` (таблица генератора хроники, бросок через `pickRow` из `chron-views.js`, книга не меняется). Раскладка — kv `gm:<id кампании>` (`gm:-` без кампании), последняя кампания — kv `gmscreen`. В окне игроков (`?player=`) экрана и кнопки нет.
+## Лор и хроника: секреты, граф ссылок, улики, оракул и часы (0.034)
+
+- Секреты — `lore-secrets.js` (`Secrets`). В `p.html` остается пустая метка `<div data-secret="id"></div>`, текст секрета лежит в `p.secrets[id] = { html, open, t }`. Поэтому все, что читает `p.html` напрямую (метки на картах, компендиум, превью ссылок, Ctrl+K), закрытого секрета не видит. `Secrets.expand(p, режим)`: `gm` — с подписью и кнопкой «Открыть секрет», `edit` — для редактора, `md` — файл ведущего, `players` — только открытые, без пометок. `Secrets.store(p, редактор)` разбирает редактор обратно (повтор id после Enter получает новый id). Игрокам идет только `players`: «Игрокам» и «Markdown для игроков». «Открыть секрет» пишет «Раскрыто: …» в итоги идущей сессии кампании, иначе последней по номеру (`logReveal`; для сеттинга — его кампания с такой сессией).
+- Общая основа графов — `graph-core.js` (`Graph`): `stage` (холст по размеру блока), `seed` и `layout` (раскладка силами), `images`, `interact` (перетаскивание узла, щелчок, сдвиг, колесо), `frame`. Ею пользуются карта связей хроники (`chron-graph.js`) и граф ссылок лора (`lore-graph.js`).
+- Граф ссылок лора — кнопка «Граф» в книге, `st.graph`, фильтр `st.gf = { book: '' | '*' | id, type, tag }`. Ребра — `[[ссылки]]` из текста страницы вместе с секретами (через `findAny`, то есть и на сеттинг кампании). Сирота — страница без единой связи во всем лоре. Места узлов — `b.gpos[id страницы]`. У блока `.lg-box` атрибуты `data-nodes`, `data-edges`, `data-orphans` (для проверок).
+- Улики — `chron-clues.js`: у нити `concl = [{ id, t, clues: [{ id, t, ref, found }] }]`, `ref` — `n:`/`c:`/`g:` или `p:<книга>/<страница>`. Меньше трех улик у вывода — предупреждение; на карточке нити — «найдено … из … · выводов на руках …».
+- Оракул и часы — `chron-play.js`, раздел хроники «Оракул и часы». Оракул: d100 через `rollAny` (окно броска и журнал бросков), шанс «да» 30/50/70, полосы ответов считает `bands(шанс)`; журнал — `chron.oracle`. Часы — `chron.clocks = [{ id, name, seg (4/6/8/12), fill }]`.
+- Часы для стола (подключить может стол): `Chron.clocks(id кампании)` — копии часов, `Chron.clockSet(id кампании, id часов, fill)` — закрасить и сохранить, `Chron.clockSVG(часы, размер)` — картинка SVG (классы `.ck-w`, `.ck-w.on` в `style.css`). Вызывать после `Lore.ensure()`.
+- Свои нажатия и поля этих модулей хроника отдает им первыми: `chron-events.js` перебирает `X.tools` (`click(e, d)`, `input(t, d)` возвращают `true`, если событие свое).
