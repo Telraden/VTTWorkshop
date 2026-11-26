@@ -58,6 +58,7 @@
 | `attack.js` | Атака по цели на столе: поправки на цель, боезапас у стола, расчет по системам, отмена, пересчет FoM2. Фабрика `makeAttack(T)`: стол передает доступ к сцене, персонажам и своим функциям |
 | `table.js` | Стол: сцены, токены, стены, свет, туман, бой, триггеры |
 | `lore.js`, `chron.js`, `campaign.js` | Лор, хроника кампании, календарь и журналы |
+| `sound.js`, `gmscreen.js` | Звук ведущего (обстановка, эффекты, бой, зона-триггер) и экран ведущего (Ctrl+G) |
 | `tokens.js`, `mass.js`, `gurps.js`, `foundry.js` | Мастерская токенов, массовый бой, мастерская GURPS, экспорт в Foundry |
 
 ## Данные
@@ -122,8 +123,8 @@
 | `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js` | — |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
-| `table-zones.js` | `util.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js` |
-| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js` |
+| `table-zones.js` | `util.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js`, `sound.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `home.js`, `sound.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `app.js` |
 | `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
@@ -153,6 +154,8 @@
 | `tabs.js` | `util.js` | — |
 | `jump.js` | `util.js`, `tabs.js` | `lore.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
+| `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
+| `gmscreen.js` | `util.js`, `table-state.js`, `systems.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
 | `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `settings.js` |
 <!-- deps:end -->
 
@@ -263,3 +266,13 @@
 - Оболочка (`main.js`, `stdKeys`): масштаб Ctrl+= / Ctrl+− / Ctrl+0 и F11 по физической клавише; Ctrl+W не закрывает окно, а шлет `app:key` → `closeTab`.
 - `keys.js` — Ctrl+F (поиск по экрану через CSS Custom Highlight API, пересчет по MutationObserver), F3, Ctrl+S, Ctrl+, . Все сочетания проверяются по `e.code`, а не `e.key`: иначе не работают на русской раскладке.
 - Токен партии (`table-panels.js`: `partyHTML`, `partyPut`, `partyTake`; изъятие из сумки — общая `takeOut`, ее же использует передача между персонажами): общий инвентарь лежит в `TS.store.stash[кампания]` и не зависит от токена.
+
+## Звук и экран ведущего (`sound.js`, `gmscreen.js`)
+
+- `sound.js` — `G$.Sound`. Настройки в kv `sound`: `{ vol, mute, fade, files[{ id, name, src }], sets[{ id, name, tracks[{ id, fid, vol }] }], fx[{ id, name, fid, vol, key }], combat, scn{ id сцены: id набора } }`.
+  - Обстановка (`playSet`) — набор зацикленных `<audio>`; при смене набора лишние дорожки плавно уходят, новые входят (`ramp`, время — `fade`). Эффект (`fire`) — новый `Audio` на каждое нажатие; Alt+цифра — эффект с этой клавишей.
+  - Раз в секунду `watch()` смотрит `TS.sc`: новая сцена включает свой набор (`scn`), начало боя — набор `combat`, конец боя — прежний.
+  - `play(ссылка)`: `fx:<id>`, `set:<id>`, `stop`. Так звук включает зона-триггер (`trig: 'snd'`, поле `tsnd`): строка в `runZones` (`table-zones.js`) и поле `zoneField` в `table-panels.js`.
+  - `mount(el, full)` рисует полную панель (окно «Звук» с кнопки стола `[data-sndopen]`) или кнопки для карточки экрана ведущего; все места обновляются вместе.
+- Файлы звука выбирает пользователь, в поставку они не входят. В приложении `audio:pick` копирует файл в `userData/audio/<хеш>.<тип>`, ссылка `vttaudio://a/<имя>`; протокол отдает части файла по `Range` (`audioResponse` в `main.js`). В `index.html` `media-src` разрешает `vttaudio:` (`connect-src` — нет: `fetch` к звуку не нужен). В браузере (`api.js`) файл лежит в IndexedDB `forge-audio`, ссылка `idb:<id>`, для `<audio>` — `api.audioUrl` (адрес объекта). В резервную копию файлы звука не входят.
+- `gmscreen.js` — `G$.GmScreen`: окно `#gmscreen` поверх приложения (Ctrl+G, кнопка `#gmsBtn` в шапке, Esc закрывает). Карточки: `notes` (свой текст), `party` (персонажи кампании, хиты — первая полоска `E.bars`, нет данных — «—»), `sound`, `lore` (страница кампании или ее сеттинга), `gen` (таблица генератора хроники, бросок через `pickRow` из `chron-views.js`, книга не меняется). Раскладка — kv `gm:<id кампании>` (`gm:-` без кампании), последняя кампания — kv `gmscreen`. В окне игроков (`?player=`) экрана и кнопки нет.

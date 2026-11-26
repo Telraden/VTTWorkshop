@@ -183,6 +183,7 @@ function makePanels(T) {
           ['reveal', 'показать скрытые токены в зоне'],
           ['doors', 'открыть или закрыть двери в зоне'],
           ['hurt', 'нанести урон статисту'],
+          ['snd', 'включить звук'],
         ]
           .map(([k, n]) => `<option value="${k}"${(d.trig || '') === k ? ' selected' : ''}>${n}</option>`)
           .join('')}</select>\
@@ -208,7 +209,10 @@ function makePanels(T) {
         
         \
         ${
-          d.trig === 'hurt' ? `<label class="f">Урон (число или 2d6+1)<input data-td="thurt" value="${esc(d.thurt || '1d6')}"></label>` : ''
+          (d.trig === 'snd' && G$.Sound ? G$.Sound.zoneField(d) : '') +
+          (d.trig === 'hurt'
+            ? `<label class="f">Урон (число или 2d6+1)<input data-td="thurt" value="${esc(d.thurt || '1d6')}"></label>`
+            : '')
         }\
         
         \

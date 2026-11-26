@@ -55,6 +55,7 @@ function makeZones(T) {
         TS.dirtyVis = true;
         toast(`${nm}: дверей переключено — ${L.length}`);
       }
+      if (z.trig === 'snd' && G$.Sound) G$.Sound.play(z.tsnd);
       if (z.trig === 'hurt') {
         let n = 0;
         try {

@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('api', {
   fragSave: inv('frag:save'),
   imgPick: inv('img:pick'),
   imgInline: inv('img:inline'),
+  // звук ведущего: файлы в userData/audio, ссылка vttaudio://a/<имя> годится для <audio> как есть
+  audioPick: inv('audio:pick'),
+  audioDelete: inv('audio:delete'),
+  audioUrl: async src => src,
   printPdf: inv('print:pdf'),
   printPaper: inv('print:paper'),
   tplList: inv('tpl:list'),

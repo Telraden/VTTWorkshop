@@ -591,6 +591,7 @@ const Table = (() => {
       <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''}>${icon('vision')}</label>
         <span class="tb-fl row gap">\
       </span><button type="button" class="tb-ib" data-tfit="1" title="Показать всю карту">${icon('template')}</button>
+        <button type="button" class="tb-ib" data-sndopen="1" title="Звук: обстановка и эффекты">${icon('u-music')}</button>
         <button type="button" class="tb-ib \
       wide" data-tplayer="1" title="Открыть окно игроков на втором экране">${icon('export')}Игрокам</button>
         <button type="button" class="tb-ib${TS.ui.right ? ' on' : ''}" \
