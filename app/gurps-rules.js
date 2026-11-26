@@ -36,6 +36,24 @@ const classSpells = (S, d) => {
 
 // ---------- шаблоны расы и класса сеттинга ----------
 // Черты, умения и заклинания шаблона помечаются tpl: 'race' | 'class' и заменяются целиком при смене выбора.
+// английское имя расовой или классовой черты по нашему переводу (names.json): правила и проверка повторов ищут его
+// («Высокий болевой порог» → High Pain Threshold); уровень и уточнение в скобках при поиске отбрасываются
+const revNames = new WeakMap();
+const enOf = (S, ru) => {
+  const N = ((S.lib || {}).names || {}).t;
+  if (!N) return '';
+  let R = revNames.get(N);
+  if (!R) {
+    R = {};
+    for (const [en, r] of Object.entries(N)) if (!(r in R)) R[r] = en;
+    revNames.set(N, R);
+  }
+  const b = String(ru)
+    .replace(/\s*\(.*\)$/, '')
+    .replace(/\s+[−+-]?\d+([.,]\d+)?$/, '')
+    .trim();
+  return R[ru] || R[b] || '';
+};
 function applyOrigin(S, d) {
   const X = (S.lib || {}).setting;
   if (!X) return;
@@ -46,6 +64,7 @@ function applyOrigin(S, d) {
   const trait = (t, tpl, from) => ({
     id: uid(),
     name: t.name,
+    ...(enOf(S, t.name) ? { en: enOf(S, t.name) } : {}),
     base_points: t.pts,
     tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
     local_notes: t.text || '',

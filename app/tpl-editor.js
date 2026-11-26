@@ -873,11 +873,11 @@ function makeEditor(X) {
     const onKey = e => {
       if (!root.isConnected) return document.removeEventListener('keydown', onKey);
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         e.preventDefault();
         $('[data-undo]', root).click();
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
         e.preventDefault();
         $('[data-redo]', root).click();
       }

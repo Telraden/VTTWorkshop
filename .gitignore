@@ -5,3 +5,6 @@ tools/tests/m3.trace
 tools/tests/mm2-fail.png
 tools/tests/rd1-fail.png
 tools/tests/hw1-fail.png
+tools/tests/kb1-fail.png
+tools/tests/pt1-fail.png
+tools/tests/tab1-fail.png

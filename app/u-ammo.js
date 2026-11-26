@@ -205,11 +205,12 @@ document.addEventListener('click', e => {
   if (act === 'shot') {
     const w = by(id),
       n = Number((q(`[data-am-n="${id}"]`) || {}).value) || 1,
-      r = Ammo.spend(eq, w, n);
+      r = w ? Ammo.spend(eq, w, n) : null;
+    if (!r) return;
     toast(r.ok ? `${w.name}: выстрелов ${n}, осталось ${r.left}` : `${w.name}: ${r.why}`, r.ok ? '' : 'bad');
     if (!r.ok) return;
   }
-  if (act === 'unload') delete by(id).loaded;
+  if (act === 'unload' && by(id)) delete by(id).loaded;
   if (act === 'load') {
     const w = by(id),
       v = (q(`[data-am-sel="${id}"]`) || {}).value;

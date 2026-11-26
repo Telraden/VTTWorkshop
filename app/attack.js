@@ -549,6 +549,12 @@ function makeAttack(T) {
       bs = bk.reduce((n, x) => n + x.v, 0) + fxA.sum,
       L = [],
       nm = g.name || 'цель';
+    // атака не состоялась — модификаторы возвращаются в корзину
+    const refuse = m => {
+      Basket.items = [...bk, ...Basket.items];
+      Basket.paint();
+      return toast(m, 'bad');
+    };
     let exScat = null,
       fRec = null,
       ammoUsed = null,
@@ -562,14 +568,14 @@ function makeAttack(T) {
     // оглушенный может только «Ничего не делать» (Basic Set, с. 420)
     const manWarn =
       a.kind === 'gurps' && NO_ATK.includes(t.man || '') && !opt.second ? `Внимание: маневр «${MAN[t.man][0]}» не предполагает атаки.` : '';
-    if (a.kind === 'gurps' && typeof Conds !== 'undefined' && (Conds.has(ch.data, 'stun') || Conds.has(ch.data, 'mstun')))
-      return toast(`${ch.name}: оглушен — только «Ничего не делать». Сними состояние броском на листе`, 'bad');
+    if (a.kind === 'gurps' && (Conds.has(ch.data, 'stun') || Conds.has(ch.data, 'mstun')))
+      return refuse(`${ch.name}: оглушен — только «Ничего не делать». Сними состояние броском на листе`);
     // очередь не длиннее скорострельности оружия
     const shots = Math.max(1, Math.min(Number(t.tshots) || 1, a.kind === 'gurps' && a.ranged ? a.rof || 1 : 999)),
       wItem = (ch.data.equip || []).find(x => x.name === (a.item || a.name)) || null;
     let ammoLine = '';
     if (wItem && t.reload && t.reload.wid === Ammo.id(wItem))
-      return toast(`${a.item || a.name}: идет перезарядка, осталось ходов: ${t.reload.left}`, 'bad');
+      return refuse(`${a.item || a.name}: идет перезарядка, осталось ходов: ${t.reload.left}`);
     // тип боеприпасов заряженного магазина меняет тип урона и делитель брони (Basic Set, с. 277, 279–280)
     const kf = a.kind === 'gurps' && wItem ? Ammo.kindFx(a, Ammo.loaded(ch.data.equip, wItem), Ammo.caliber(wItem.name)) : null;
     if (kf) {
@@ -581,10 +587,10 @@ function makeAttack(T) {
     }
     // дальше предельной дальности оружие не достает (Basic Set, с. 269)
     if (a.kind === 'gurps' && a.ranged && a.maxR && r.yd > a.maxR)
-      return toast(`${a.item || a.name}: до цели ${r.yd} ярд., предельная дальность ${a.maxR}`, 'bad');
+      return refuse(`${a.item || a.name}: до цели ${r.yd} ярд., предельная дальность ${a.maxR}`);
     if (wItem && Ammo.tracked(ch.data.equip, wItem) && !opt.noAmmo) {
       const sp = Ammo.spend(ch.data.equip, wItem, shots);
-      if (!sp.ok) return toast(`${a.item}: ${sp.why}. Смени магазин кнопкой над списком атак`, 'bad');
+      if (!sp.ok) return refuse(`${a.item}: ${sp.why}. Смени магазин кнопкой над списком атак`);
       ammoLine = `Выстрелов: ${shots}, в магазине осталось ${sp.left}.`;
       ammoUsed = { charId: ch.id, mag: Ammo.id(sp.mag), n: shots };
       // оружие на один выстрел (лук «1(2)», арбалет): следующий снаряд готовится указанное число ходов
@@ -844,8 +850,8 @@ function makeAttack(T) {
                   3d6 = ${rk} против ${tgK} — ${okK ? 'устояла' : 'упала'}.`
               );
               if (colLine) L.push(colLine);
-              if (!okK && gch && typeof Conds !== 'undefined') kbFall = true;
-              else if (!okK && typeof Conds !== 'undefined') Conds.has(g, 'prone') || Conds.add('gurps4', g, 'prone');
+              if (!okK && gch) kbFall = true;
+              else if (!okK) Conds.has(g, 'prone') || Conds.add('gurps4', g, 'prone');
             }
           }
           if (a.ex) exBasic = kbW.basic;
@@ -859,7 +865,7 @@ function makeAttack(T) {
       const CK = a.kind === 'pf2' ? 'pf2e' : 'dnd',
         MC = t.tcov ? null : mapCover(t, g, CK),
         covK = t.tcov || (MC && MC.k) || 'none';
-      if (covK === 'total') return toast(`${nm}: за полным укрытием — атаковать нельзя (или выбери укрытие вручную)`, 'bad');
+      if (covK === 'total') return refuse(`${nm}: за полным укрытием — атаковать нельзя (или выбери укрытие вручную)`);
       const cov = (D20COVER[CK].list.find(x => x[0] === covK) || [])[2] || 0,
         flBy = a.kind === 'pf2' && !a.ranged && !t.tflank ? mapFlank(t, g, !!a.reach) : null,
         flank = a.kind === 'pf2' && !a.ranged && (t.tflank === true || t.tflank === 'yes' || flBy) ? 2 : 0,
@@ -923,7 +929,7 @@ function makeAttack(T) {
         const left = GE.hurt(GS, gch.data, dmg, track);
         if (GE.fate && left > 0)
           L.push(`Стресса не хватило на ${left}: нужно последствие (легкое 2, среднее 4, серьезное 6) или цель выбывает.`);
-        if (a.kind === 'gurps' && typeof Conds !== 'undefined' && track !== 'fp') {
+        if (a.kind === 'gurps' && track !== 'fp') {
           Conds.remove(gch.data, 'shock');
           const x = Conds.add('gurps4', gch.data, 'shock');
           x.n = Math.min(4, dmg);
@@ -946,8 +952,10 @@ function makeAttack(T) {
         L.push(GE.fate ? `${nm}: свободно ячеек стресса ${d2.hp} из ${d2.hpMax}.` : `${nm}: осталось ${d2.hp} из ${d2.hpMax}.`);
       } else if (g.hp && g.hp.max) {
         rec.hpBefore = g.hp.v;
+        // состояния статиста до атаки: отмена снимает и «Оглушен», и «Лежит»
+        rec.condsBefore = JSON.stringify(g.conds || []);
         // тяжелая рана статиста: бросок ЗД (поле «ЗД цели», пусто — 10); провал — оглушен и лежит
-        if (gInj && gInj.major && typeof Conds !== 'undefined') {
+        if (gInj && gInj.major) {
           const tgH = (Number(g.ht) || 10) + gInj.kd,
             rh = d6() + d6() + d6(),
             okH = rh <= 4 || (rh <= tgH && rh < 17);
@@ -1119,8 +1127,14 @@ function makeAttack(T) {
     if (a.kind === 'gurps' && t.man === 'aoa_double' && !a.ranged && !opt.second) await attack(t, i, { second: true });
   }
   async function undoAttack(id) {
-    const rec = (TS.sc.atkLog || []).find(x => x.id === id);
+    const log = TS.sc.atkLog || [],
+      rec = log.find(x => x.id === id);
     if (!rec || rec.undone) return;
+    // отмена возвращает снимок цели, поэтому сначала отменяются более поздние атаки по тем же целям
+    const hit = x => new Set([x.tok, ...(x.ex || []).map(u => u.tok || u.charId)]),
+      mine = hit(rec),
+      later = log.slice(0, log.indexOf(rec)).find(x => !x.undone && [...hit(x)].some(k => mine.has(k)));
+    if (later) return toast(`Сначала отмени более позднюю атаку по этой цели (${later.t}, ${later.who})`, 'bad');
     const g = TS.sc.tokens.find(q => q.id === rec.tok);
     // отмена взрыва возвращает урон всем задетым
     for (const u of rec.ex || []) {
@@ -1156,7 +1170,10 @@ function makeAttack(T) {
     if (rec.before && g && g.charId && chars[g.charId]) {
       chars[g.charId].data = JSON.parse(rec.before);
       await api.charSave(chars[g.charId]);
-    } else if (rec.hpBefore !== undefined && g && g.hp) g.hp.v = rec.hpBefore;
+    } else if (rec.hpBefore !== undefined && g && g.hp) {
+      g.hp.v = rec.hpBefore;
+      if (rec.condsBefore !== undefined) g.conds = JSON.parse(rec.condsBefore);
+    }
     // FoM2: потраченные на пересчет жетоны атакующего и броня статиста возвращаются
     if (rec.f) {
       const A = chars[rec.f.aId];

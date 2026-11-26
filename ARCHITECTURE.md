@@ -151,7 +151,9 @@
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
 | `home.js` | `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
 | `jump.js` | `util.js` | `lore.js`, `app.js` |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `jump.js` | `u-themes.js`, `settings.js` |
+| `keys.js` | `util.js`, `sheet.js` | `app.js` |
+| `tabs.js` | `util.js`, `lore.js`, `chron.js` | — |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `jump.js`, `keys.js`, `tabs.js` | `u-themes.js`, `settings.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
@@ -254,3 +256,10 @@
 
 - Установка на Windows: установщик и приложение проверяются под Electron на Linux; запуск установщика на Windows проверяет пользователь.
 - Самые большие модули после разбора — `mass.js` (1,4 тыс. строк) и `attack.js` (1,3 тыс.): массовый бой и атака по цели. В `attack.js` основной объем — одна функция расчета атаки (около 590 строк) с общими локальными переменными; резать ее по строкам значило бы передавать между частями десятки значений. `sheet.js` (1,1 тыс.) — виджеты листа FoM2, каждый небольшой.
+
+## Вкладки, окна, сочетания клавиш, токен партии (0.034a)
+- `tabs.js` — вкладки. Вкладка — снимок навигации (`navSnap()` из `app.js`, для лора и хроники уточняется через `Lore.where()` и `Chron.where()`) плюс своя история «назад/вперед» (подменяет массивы `NAV.back/fwd` при переключении). `go()` в конце зовет `Tabs.sync()`, переключение идет через `navTo()`. Группы: `{ id, name, color, fold }`, у вкладки поле `g`; `normalize()` держит вкладки группы подряд. Главное окно хранит вкладки в `localStorage['vtt-tabs']`; окно, открытое из вкладки (`?tab=<JSON>`: один снимок или `{ multi, group }`), свои вкладки не сохраняет.
+- Новое окно: `api.winOpen(snap, pos)` → `main.js` `win:open` → `createWindow({ tab }, pos)`. В браузере (заглушка `api.js`) — `window.open`. Окна работают с одними и теми же файлами: последнее сохранение побеждает.
+- Оболочка (`main.js`, `stdKeys`): масштаб Ctrl+= / Ctrl+− / Ctrl+0 и F11 по физической клавише; Ctrl+W не закрывает окно, а шлет `app:key` → `closeTab`.
+- `keys.js` — Ctrl+F (поиск по экрану через CSS Custom Highlight API, пересчет по MutationObserver), F3, Ctrl+S, Ctrl+, . Все сочетания проверяются по `e.code`, а не `e.key`: иначе не работают на русской раскладке.
+- Токен партии (`table-panels.js`: `partyHTML`, `partyPut`, `partyTake`; изъятие из сумки — общая `takeOut`, ее же использует передача между персонажами): общий инвентарь лежит в `TS.store.stash[кампания]` и не зависит от токена.

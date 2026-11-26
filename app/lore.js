@@ -570,6 +570,8 @@ const Lore = (() => {
     calKey,
     relink,
     byName: n => db.books.find(b => b.kind === 'campaign' && b.name === n),
+    // где сейчас открыт лор (для вкладок): книга и страница, или библиотека
+    where: () => (st.home ? { book: null, page: null } : { book: st.book, page: st.page }),
     save: () => persist(),
     ensure: async () => {
       if (!loaded) await load();

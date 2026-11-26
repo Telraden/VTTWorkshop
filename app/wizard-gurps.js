@@ -658,8 +658,10 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.tadd) {
       const t = L.traits.find(x => x.id === ds.tadd);
-      // одна и та же черта дважды не берется; исключение — черты с уточнением («Враг (кто)», «Причуда (какая)»)
-      if (!/@/.test(t.name) && d.traits.some(x => x.name === t.name)) return toast(`«${nice(t.name)}» уже взята`, 'bad');
+      if (!t) return;
+      // одна и та же черта дважды не берется (и та, что уже дала раса или класс); исключение — черты с уточнением
+      if (!/@/.test(t.name) && d.traits.some(x => x.name === t.name || x.en === t.name))
+        return toast(`«${ruName(S, 't', t)}» уже взята`, 'bad');
       {
         // предел недостатков и причуд: сверх него черта не берется (предел задается на шаге «Замысел»)
         const k = kind(t),

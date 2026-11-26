@@ -240,6 +240,12 @@ function makeEvents(X) {
           b.pages.find(x => x.id === (X.st.hist || [])[hi]) || X.db.books.flatMap(x => x.pages).find(x => x.id === (X.st.hist || [])[hi]);
       if (!pg) return;
       X.st.hi = hi;
+      // страница из другой книги: сначала переключить книгу, иначе откроется обзор
+      const owner = X.db.books.find(x => x.pages.includes(pg));
+      if (owner && owner.id !== X.st.book) {
+        X.st.book = owner.id;
+        X.st.home = false;
+      }
       return X.go(pg, false, true);
     }
     if (t.dataset.lmark && p) {
@@ -258,8 +264,7 @@ function makeEvents(X) {
     }
     if (t.dataset.lchron) return G$.go('chron', { chronBook: t.dataset.lchron });
     if (t.dataset.lch) {
-      G$.state.char = null;
-      return G$.go('char', { charId: t.dataset.lch, tab: 'sheet' });
+      return G$.go('char', { charId: t.dataset.lch, tab: 'sheet', char: null });
     }
     if (t.dataset.lexp === 'json') {
       await api.saveText(`${b.name}.vttlore.json`, JSON.stringify({ format: 'vtt-lore', ...b }, null, 1));
@@ -439,13 +444,21 @@ function makeEvents(X) {
     const t = e.target,
       b = X.book(),
       p = X.page();
+    // поиск: только при наборе и с задержкой; change при потере фокуса не перерисовывает (иначе съедался щелчок по найденной странице)
     if (t.classList.contains('lr-q')) {
+      if (e.type !== 'input') return;
       X.st.q = t.value;
-      const pos = t.selectionStart;
-      X.draw();
-      const n = $('.lr-q', X.root);
-      n.focus();
-      n.setSelectionRange(pos, pos);
+      clearTimeout(X.qT);
+      X.qT = setTimeout(() => {
+        const n0 = $('.lr-q', X.root),
+          pos = n0 ? n0.selectionStart : 0;
+        X.draw();
+        const n = $('.lr-q', X.root);
+        if (n) {
+          n.focus();
+          n.setSelectionRange(pos, pos);
+        }
+      }, 200);
       return;
     }
     if (t.classList.contains('lr-sort') && e.type === 'change') {

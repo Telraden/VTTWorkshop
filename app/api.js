@@ -58,6 +58,12 @@ import { G$ } from './reg.js';
     });
   window.api = {
     desktop: false,
+    // вкладка в новом окне браузера (в приложении — отдельное окно Electron)
+    async winOpen(snap) {
+      window.open(location.pathname + '?tab=' + encodeURIComponent(JSON.stringify(snap || {})), '_blank', 'width=1320,height=900');
+      return true;
+    },
+    onAppKey() {},
     async sysList() {
       const out = [];
       for (const id of BUILTIN) {

@@ -239,9 +239,9 @@ GURPS4.targetProps = (d, loc) => {
 // бросок на тяжелую рану: ЗД с поправкой части тела; провал — оглушен и падает (Basic Set, с. 420)
 GURPS4.majorWound = (d, kd) => {
   const C = GURPS4.calc(d),
-    hpt = (d.traits || []).some(t => t.name === 'High Pain Threshold')
+    hpt = (d.traits || []).some(t => (t.en || t.name) === 'High Pain Threshold')
       ? 3
-      : (d.traits || []).some(t => t.name === 'Low Pain Threshold')
+      : (d.traits || []).some(t => (t.en || t.name) === 'Low Pain Threshold')
         ? -4
         : 0,
     tg = C.ht + (kd || 0) + hpt,

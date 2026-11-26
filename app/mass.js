@@ -454,8 +454,8 @@ const Mass = (() => {
         }
       }
       if (n > 0 && canGain) {
-        B.pbSide = k;
         B.pb = (B.pbSide === k ? B.pb : 0) + n;
+        B.pbSide = k;
       }
     };
     if (w) {
@@ -481,7 +481,6 @@ const Mass = (() => {
       }
       if (s === 'raid' && w === k && loss[e] && S[k].rear) {
         B.rear[e] = Math.min(100, B.rear[e] + loss[e]);
-        B.cas[e] = Math.max(0, B.cas[e] - 0);
         L.push(`Рейд по тылам: потери ${loss[e]}% нанесены тылу ${nm[e]} (всего ${B.rear[e]}%), а не боевым частям.`);
         loss[e] = 0;
       }

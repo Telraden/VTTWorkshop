@@ -8,6 +8,11 @@ const fs = require('fs');
 const ROOT = __dirname;
 const BUILTIN_SYS = path.join(ROOT, 'app', 'systems');
 const SAMPLES = path.join(ROOT, 'app', 'samples');
+// имя файла для окна «Сохранить»: в Windows нельзя : / \ * ? " < > |, а «/» диалог принял бы за папку
+const safeName = n =>
+  String(n || 'файл')
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    .trim() || 'файл';
 let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR;
 protocol.registerSchemesAsPrivileged([
   { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -291,6 +296,7 @@ function openPlayerWindow() {
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: { player: '1' } });
+  stdKeys(playerWin);
   playerWin.webContents.setWindowOpenHandler(({ url }) => {
     openExt(url);
     return { action: 'deny' };
@@ -305,10 +311,44 @@ function openPlayerWindow() {
     playerWin = null;
   });
 }
-function createWindow() {
+// масштаб окна как в браузере: Ctrl+= / Ctrl+плюс — крупнее, Ctrl+минус — мельче, Ctrl+0 — как было;
+// по физической клавише, поэтому работает и на русской раскладке; F11 — во весь экран
+function stdKeys(win) {
+  win.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return;
+    const wc = win.webContents;
+    if ((i.control || i.meta) && !i.alt) {
+      const z = wc.getZoomLevel();
+      if (i.code === 'Equal' || i.code === 'NumpadAdd') {
+        e.preventDefault();
+        return wc.setZoomLevel(Math.min(4, z + 0.5));
+      }
+      if (i.code === 'Minus' || i.code === 'NumpadSubtract') {
+        e.preventDefault();
+        return wc.setZoomLevel(Math.max(-3, z - 0.5));
+      }
+      if (i.code === 'Digit0' || i.code === 'Numpad0') {
+        e.preventDefault();
+        return wc.setZoomLevel(0);
+      }
+    }
+    // Ctrl+W закрывает вкладку приложения, а не все окно (в стандартном меню Electron это «закрыть окно»)
+    if ((i.control || i.meta) && !i.alt && !i.shift && i.code === 'KeyW') {
+      e.preventDefault();
+      return wc.send('app:key', 'closeTab');
+    }
+    if (i.key === 'F11' && !i.control && !i.alt) {
+      e.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+    }
+  });
+}
+// q — что открыть в окне (вкладка, вынесенная из другого окна), pos — где поставить окно
+function createWindow(q = {}, pos = null) {
   const win = new BrowserWindow({
     width: 1320,
     height: 900,
+    ...(pos ? { x: Math.round(pos.x), y: Math.round(pos.y) } : {}),
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#07090b',
@@ -318,7 +358,9 @@ function createWindow() {
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   // --dbg: имена модулей видны как глобальные — нужно сценариям проверки
-  win.loadFile(path.join(ROOT, 'app', 'index.html'), process.argv.includes('--dbg') ? { query: { dbg: '1' } } : undefined);
+  const query = { ...(process.argv.includes('--dbg') ? { dbg: '1' } : {}), ...q };
+  win.loadFile(path.join(ROOT, 'app', 'index.html'), Object.keys(query).length ? { query } : undefined);
+  stdKeys(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExt(url);
     return { action: 'deny' };
@@ -425,7 +467,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('char:export', async (e, c) => {
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: (c.name || 'персонаж') + '.json',
+      defaultPath: safeName(c.name || 'персонаж') + '.json',
       filters: [{ name: 'Персонаж', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -466,7 +508,7 @@ app.whenReady().then(() => {
     const r = TEST_SAVE
       ? { filePath: path.join(TEST_SAVE, (o.name || 'лист') + '.pdf') }
       : await dialog.showSaveDialog(win, {
-          defaultPath: (o.name || 'лист') + '.pdf',
+          defaultPath: safeName(o.name || 'лист') + '.pdf',
           filters: [{ name: 'PDF', extensions: ['pdf'] }],
         });
     if (r.canceled || !r.filePath) return null;
@@ -499,7 +541,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('tpl:export', async (e, t) => {
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: (t.name || 'шаблон') + '.vttsheet.json',
+      defaultPath: safeName(t.name || 'шаблон') + '.vttsheet.json',
       filters: [{ name: 'Шаблон листа', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -579,7 +621,7 @@ app.whenReady().then(() => {
   ipcMain.handle('file:saveDataUrl', async (e, name, url) => {
     const ext = path.extname(name).slice(1) || 'png';
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: name,
+      defaultPath: safeName(name),
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -591,7 +633,7 @@ app.whenReady().then(() => {
     const r = TEST_SAVE
       ? { filePath: path.join(TEST_SAVE, name) }
       : await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-          defaultPath: name,
+          defaultPath: safeName(name),
           filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
         });
     if (r.canceled || !r.filePath) return null;
@@ -645,6 +687,11 @@ app.whenReady().then(() => {
     return true;
   });
   ipcMain.handle('img:inline', (_, s) => inl(s));
+  // вкладка в отдельном окне: то же приложение, открытое сразу на нужном месте
+  ipcMain.handle('win:open', (_, snap, pos) => {
+    createWindow({ tab: JSON.stringify(snap || {}) }, pos);
+    return true;
+  });
   ipcMain.handle('table:player', () => {
     openPlayerWindow();
     return true;

@@ -189,8 +189,7 @@ const Quick = (() => {
     if (b.dataset.qx) return toggle(false);
     if (b.dataset.qopen) {
       toggle(false);
-      G$.state.char = null;
-      return G$.go('char', { charId: c.id, tab: 'sheet' });
+      return G$.go('char', { charId: c.id, tab: 'sheet', char: null });
     }
     const D = c.data;
     if (b.dataset.qg) {
@@ -256,7 +255,9 @@ const Quick = (() => {
     if (e.target.classList.contains('q-sel')) {
       cid = e.target.value;
       remember(cid);
-      c = await api.charLoad(cid);
+      // открытый на листе персонаж — тот же объект, иначе быстрый лист и лист затирали бы правки друг друга
+      c = G$.state && G$.state.char && G$.state.char.id === cid ? G$.state.char : await api.charLoad(cid);
+      if (!c) return;
       S = await api.sysGet(c.system);
       draw();
     }
@@ -265,7 +266,8 @@ const Quick = (() => {
     if (e.target.closest('#quickBtn')) toggle();
   });
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyB') {
+    // в тексте (лор, хроника) Ctrl+B — жирный шрифт, а не быстрый лист
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyB' && !(document.activeElement || {}).isContentEditable) {
       e.preventDefault();
       toggle();
     }

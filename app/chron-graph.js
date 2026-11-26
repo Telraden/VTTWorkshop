@@ -208,8 +208,7 @@ function makeGraph(X) {
           drag = null;
           const [k, id] = r.split(':');
           if (k === 'c') {
-            G$.state.char = null;
-            return G$.go('char', { charId: id, tab: 'chron' });
+            return G$.go('char', { charId: id, tab: 'chron', char: null });
           }
           X.sec = k === 'g' ? 'crews' : 'cast';
           X.st.cur = r;

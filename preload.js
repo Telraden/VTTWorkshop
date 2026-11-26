@@ -49,5 +49,8 @@ contextBridge.exposeInMainWorld('api', {
   tableOpenPlayer: inv('table:player'),
   tablePush: d => ipcRenderer.send('table:push', d),
   onTableData: cb => ipcRenderer.on('table:data', (_, d) => cb(d)),
+  // вкладка в новом окне; клавиши, которые перехватывает оболочка (Ctrl+W)
+  winOpen: inv('win:open'),
+  onAppKey: cb => ipcRenderer.on('app:key', (_, k) => cb(k)),
   desktop: true,
 });

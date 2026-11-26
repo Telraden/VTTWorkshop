@@ -187,11 +187,14 @@ function makeVision(T) {
       TS.fogC = mk(W, H);
     }
     if (!TS.expC || TS.expC.width !== W || TS.expC.height !== H) {
-      TS.expC = mk(W, H);
+      const E = (TS.expC = mk(W, H)),
+        sid = TS.sc.id;
       if (TS.sc.explored) {
         const i = imgX();
+        // картинка грузится не сразу: рисуем только в ту канву и ту сцену, для которых начали загрузку
         i.onload = () => {
-          TS.expC.getContext('2d').drawImage(i, 0, 0, W, H);
+          if (TS.expC !== E || !TS.sc || TS.sc.id !== sid) return;
+          E.getContext('2d').drawImage(i, 0, 0, W, H);
           draw();
         };
         i.src = TS.sc.explored;
@@ -204,7 +207,7 @@ function makeVision(T) {
     }
     const v = TS.visC.getContext('2d');
     v.clearRect(0, 0, W, H);
-    const lit = mk(W, H),
+    const lit = scratch(0, W, H),
       lc = lit.getContext('2d');
     // освещенные области: свет сцены и свет от токенов, каждый со своей линией видимости
     const lights = [
@@ -237,7 +240,7 @@ function makeVision(T) {
       const [x, y] = tc(t),
         P = los(x, y, eyes(t)),
         V = tokVision(t),
-        tmp = mk(W, H),
+        tmp = scratch(1, W, H),
         tt = tmp.getContext('2d');
       if (dark < 0.5) {
         tt.fillStyle = '#fff';
@@ -270,7 +273,7 @@ function makeVision(T) {
     f.globalCompositeOperation = 'source-over';
     // темнота сцены поверх разведанного, свет ее снимает
     if (dark > 0) {
-      const d = mk(W, H),
+      const d = scratch(2, W, H),
         dc = d.getContext('2d');
       dc.fillStyle = `rgba(2,6,14,${dark * 0.75})`;
       dc.fillRect(0, 0, W, H);
@@ -278,8 +281,25 @@ function makeVision(T) {
       dc.drawImage(lit, 0, 0);
       f.drawImage(d, 0, 0);
     }
+    // прозрачность видимого — одним чтением: окно игроков проверяет каждый токен в каждом кадре
+    TS.visA = { w: W, h: H, d: TS.visC.getContext('2d').getImageData(0, 0, W, H).data };
     TS.dirtyVis = false;
   }
+  // служебные канвы для computeVis: создаются один раз и очищаются, а не создаются заново в каждом кадре перетаскивания
+  const SCR = [];
+  const scratch = (k, w, h) => {
+    let c = SCR[k];
+    if (!c || c.width !== w || c.height !== h) return (SCR[k] = mk(w, h));
+    const x = c.getContext('2d');
+    if (x.reset) x.reset();
+    else {
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+      x.clearRect(0, 0, w, h);
+    }
+    return c;
+  };
   const mk = (w, h) => {
     const c = document.createElement('canvas');
     c.width = Math.max(1, w);

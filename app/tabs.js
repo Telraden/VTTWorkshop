@@ -1,0 +1,593 @@
+import { $, esc, toast, uid } from './util.js';
+import { Lore } from './lore.js';
+import { Chron } from './chron.js';
+// Вкладки, как в браузере: несколько персонажей и инструментов открыты одновременно.
+// Вкладка помнит свое место (экран, персонаж и вкладка листа, книга и страница лора, раздел хроники) и свою историю «назад/вперед».
+// Вкладки перетаскиваются по строке и собираются в группы (название, цвет, свернуть), как в Chrome.
+// Вынести в отдельное окно: правая кнопка по вкладке или группе → «Открыть в новом окне», или просто вытащить за пределы строки.
+// Клавиши: Ctrl+T — новая, Ctrl+W — закрыть, Ctrl+Tab / Ctrl+Shift+Tab и Ctrl+PgDn / Ctrl+PgUp — соседняя, Ctrl+1…8 — по номеру, Ctrl+9 — последняя.
+// Средняя кнопка мыши закрывает вкладку. Вкладки главного окна сохраняются до следующего запуска.
+// VTT Workshop © Sardor Isakhodjaev.
+const KEY = 'vtt-tabs';
+let A = null, // { state, NAV, navSnap, navTo }
+  tabs = [], // { id, snap, title, g?, back, fwd }
+  act = null,
+  bar = null,
+  menu = null,
+  own = false; // окно, открытое из вкладки: свои вкладки не сохраняет, чтобы не спорить с главным окном
+const cur = () => tabs.find(t => t.id === act);
+// место на экране: для лора и хроники берется то, что сейчас открыто внутри них
+function snap() {
+  const s = A.navSnap();
+  if (s.view === 'lore') {
+    const w = Lore.where();
+    s.loreBook = w.book;
+    s.lorePage = w.page;
+  }
+  if (s.view === 'chron') {
+    const w = Chron.where();
+    s.chronBook = w.book;
+    s.chronSec = w.sec;
+    s.chronCur = w.cur;
+  }
+  return s;
+}
+const NAMES = {
+  home: 'Персонажи',
+  table: 'Стол',
+  lore: 'Лор',
+  chron: 'Хроника',
+  maps: 'Картограф',
+  tokens: 'Мастерская токенов',
+  mass: 'Массовый бой',
+  gurps: 'Мастерская GURPS',
+  systems: 'Системы',
+  about: 'Настройки',
+  builder: 'Новый персонаж',
+};
+function titleOf(s) {
+  const st = A.state;
+  if (s.view === 'char') return (st.char && st.char.id === s.charId && st.char.name) || s.title || 'Персонаж';
+  if (s.view === 'lore' && s.loreBook) {
+    const b = Lore.book(s.loreBook),
+      p = b && s.lorePage && (b.pages || []).find(x => x.id === s.lorePage);
+    return (p && p.title) || (b && b.name) || 'Лор';
+  }
+  if (s.view === 'chron' && s.chronBook) {
+    const b = Lore.book(s.chronBook);
+    return b ? 'Хроника: ' + b.name : 'Хроника';
+  }
+  return NAMES[s.view] || 'Вкладка';
+}
+// ---------- группы вкладок (как в Chrome): название, цвет, свернуть; вкладки группы всегда стоят подряд ----------
+const GCOL = ['#5fd4e6', '#4a8fe7', '#7ad1ff', '#34b3c8', '#8fa8ff', '#9fb3bf'];
+let groups = []; // { id, name, color, fold }
+const grp = id => groups.find(g => g.id === id);
+// вкладки одной группы — подряд, на месте первой из них; пустые группы исчезают
+function normalize() {
+  const out = [],
+    seen = new Set();
+  for (const t of tabs) {
+    if (t.g && !grp(t.g)) delete t.g;
+    if (!t.g) out.push(t);
+    else if (!seen.has(t.g)) {
+      seen.add(t.g);
+      out.push(...tabs.filter(x => x.g === t.g));
+    }
+  }
+  tabs = out;
+  groups = groups.filter(g => seen.has(g.id));
+}
+function persist() {
+  if (own) return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ tabs: tabs.map(({ id, snap, title, g }) => ({ id, snap, title, g })), groups, act }));
+  } catch (e) {
+    /* хранилище недоступно — вкладки просто не запомнятся */
+  }
+}
+function paint() {
+  if (!bar) return;
+  normalize();
+  let h = '',
+    lastG = null;
+  for (const t of tabs) {
+    const g = t.g && grp(t.g);
+    if (g && g.id !== lastG)
+      h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" \
+title="${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать, правая кнопка — цвет и другое">${esc(g.name || 'Группа')}${
+        g.fold ? ` <small>${tabs.filter(x => x.g === g.id).length}</small>` : ''
+      }</button>`;
+    lastG = g ? g.id : null;
+    if (g && g.fold && t.id !== act) continue;
+    h += `<div class="tab${t.id === act ? ' on' : ''}${g ? ' in-g' : ''}" draggable="true" data-tabid="${t.id}" title="${esc(t.title)}"${
+      g ? ` style="--g:${g.color}"` : ''
+    }><button type="button" class="tab-b" data-tabgo="${t.id}">${esc(t.title)}</button>\
+<button type="button" class="tab-x" data-tabx="${t.id}" title="Закрыть вкладку (Ctrl+W)" aria-label="Закрыть вкладку">✕</button></div>`;
+  }
+  bar.innerHTML =
+    h + '<button type="button" class="tab-add" data-tabnew="1" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
+}
+// записать текущее место в активную вкладку (зовется после каждого перехода)
+function sync() {
+  if (!A) return;
+  const t = cur();
+  if (!t) return;
+  t.snap = snap();
+  t.title = titleOf(t.snap);
+  paint();
+  persist();
+}
+async function show(id) {
+  const t = tabs.find(x => x.id === id);
+  if (!t) return;
+  const was = cur();
+  if (was && was.id !== id) {
+    was.snap = snap();
+    was.back = A.NAV.back.slice();
+    was.fwd = A.NAV.fwd.slice();
+  }
+  act = id;
+  A.NAV.back.length = 0;
+  A.NAV.back.push(...(t.back || []));
+  A.NAV.fwd.length = 0;
+  A.NAV.fwd.push(...(t.fwd || []));
+  paint();
+  await A.navTo(t.snap);
+  sync();
+}
+// новая вкладка; рядом с вкладкой из группы она попадает в ту же группу
+function open(s = { view: 'home' }, at = tabs.length, g = null) {
+  const t = { id: uid(), snap: s, title: titleOf(s), back: [], fwd: [], ...(g ? { g } : {}) };
+  tabs.splice(at, 0, t);
+  return show(t.id);
+}
+function close(id = act) {
+  const i = tabs.findIndex(t => t.id === id);
+  if (i < 0) return;
+  if (tabs.length === 1) {
+    // последняя вкладка не закрывается, а возвращается к списку персонажей
+    tabs[0].back = [];
+    tabs[0].fwd = [];
+    return show(tabs[0].id).then(() => A.navTo({ view: 'home' }).then(sync));
+  }
+  tabs.splice(i, 1);
+  if (id === act) return show(tabs[Math.min(i, tabs.length - 1)].id);
+  paint();
+  persist();
+}
+// несохраненное на листе пишется до того, как новое окно прочитает персонажа с диска
+async function flush() {
+  const t = cur();
+  if (t) t.snap = snap();
+  if (A.state.view === 'char' && A.state.char) await api.charSave(A.state.char);
+}
+// вынести вкладку в отдельное окно; из окна она уходит, если там остаются другие
+async function detach(id = act, pos = null) {
+  const t = tabs.find(x => x.id === id);
+  if (!t) return;
+  await flush();
+  await api.winOpen({ ...t.snap, title: t.title }, pos);
+  if (tabs.length > 1) close(id);
+  else toast('Вкладка открыта в новом окне');
+}
+// вынести всю группу: новое окно открывается с теми же вкладками и той же группой
+async function detachGroup(gid, pos = null) {
+  const g = grp(gid),
+    L = tabs.filter(t => t.g === gid);
+  if (!g || !L.length) return;
+  await flush();
+  await api.winOpen({ multi: L.map(t => ({ ...t.snap, title: t.title })), group: { name: g.name, color: g.color } }, pos);
+  if (L.length === tabs.length) return toast('Группа открыта в новом окне');
+  const wasAct = L.some(t => t.id === act),
+    i = tabs.findIndex(t => t.g === gid);
+  tabs = tabs.filter(t => t.g !== gid);
+  groups = groups.filter(x => x.id !== gid);
+  if (wasAct) return show(tabs[Math.min(i, tabs.length - 1)].id);
+  paint();
+  persist();
+}
+function step(d) {
+  // свернутые группы при переключении пропускаются (кроме активной вкладки)
+  const vis = tabs.filter(t => t.id === act || !(t.g && grp(t.g) && grp(t.g).fold)),
+    i = vis.findIndex(t => t.id === act);
+  if (vis.length > 1) show(vis[(i + d + vis.length) % vis.length].id);
+}
+function newGroup(ids) {
+  const g = { id: uid(), name: 'Группа ' + (groups.length + 1), color: GCOL[groups.length % GCOL.length], fold: false };
+  groups.push(g);
+  for (const t of tabs) if (ids.includes(t.id)) t.g = g.id;
+  paint();
+  persist();
+  rename(g.id);
+  return g;
+}
+// название группы правится прямо на ее ярлыке
+function rename(gid) {
+  const el = bar.querySelector(`[data-tabg="${gid}"]`),
+    g = grp(gid);
+  if (!el || !g) return;
+  const inp = document.createElement('input');
+  inp.className = 'tab-gin';
+  inp.value = g.name;
+  inp.setAttribute('aria-label', 'Название группы');
+  inp.style.setProperty('--g', g.color);
+  el.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  const done = keep => {
+    if (keep) g.name = inp.value.trim() || g.name;
+    inp.onblur = null;
+    paint();
+    persist();
+  };
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') done(true);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      done(false);
+    }
+  };
+  inp.onblur = () => done(true);
+}
+function popMenu(items, x, y, onPick) {
+  if (menu) menu.remove();
+  menu = document.createElement('div');
+  menu.className = 'tab-menu';
+  menu.setAttribute('role', 'menu');
+  menu.innerHTML = items
+    .map(([k, n]) =>
+      k === '-'
+        ? '<hr>'
+        : k === 'colors'
+          ? `<div class="tab-cols">${GCOL.map(c => `<button type="button" data-tabm="col|${c}" style="--g:${c}" aria-label="Цвет группы"></button>`).join('')}</div>`
+          : `<button type="button" role="menuitem" data-tabm="${esc(k)}">${esc(n)}</button>`
+    )
+    .join('');
+  document.body.appendChild(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  menu.onclick = e => {
+    const b = e.target.closest('[data-tabm]');
+    if (!b) return;
+    menu.remove();
+    menu = null;
+    onPick(b.dataset.tabm);
+  };
+}
+// переставить вкладку t на место at (индекс в массиве без нее)
+function moveTo(t, at) {
+  tabs.splice(tabs.indexOf(t), 1);
+  tabs.splice(Math.max(0, Math.min(at, tabs.length)), 0, t);
+}
+function tabMenu(id, x, y) {
+  const t = tabs.find(z => z.id === id);
+  if (!t) return;
+  popMenu(
+    [
+      ['new', 'Новая вкладка рядом'],
+      ['dup', 'Дублировать'],
+      ['win', 'Открыть в новом окне'],
+      ['-'],
+      ['gnew', 'Добавить в новую группу'],
+      ...groups.filter(g => g.id !== t.g).map(g => ['gto|' + g.id, 'В группу «' + g.name + '»']),
+      ...(t.g ? [['gout', 'Убрать из группы']] : []),
+      ['-'],
+      ['close', 'Закрыть'],
+      ['others', 'Закрыть остальные'],
+      ['right', 'Закрыть вкладки справа'],
+    ],
+    x,
+    y,
+    k => {
+      const i = tabs.indexOf(t);
+      if (k === 'new') return open({ view: 'home' }, i + 1, t.g);
+      if (k === 'dup') return open(id === act ? snap() : { ...t.snap }, i + 1, t.g);
+      if (k === 'win') return detach(id);
+      if (k === 'gnew') {
+        // в новую группу: вкладка встает отдельно, если была в другой группе
+        if (t.g) {
+          const L = tabs.filter(z => z.g === t.g);
+          moveTo(t, tabs.indexOf(L[L.length - 1]));
+        }
+        return newGroup([id]);
+      }
+      if (k.startsWith('gto|')) {
+        const gid = k.slice(4),
+          L = tabs.filter(z => z.g === gid);
+        t.g = gid;
+        moveTo(t, tabs.indexOf(L[L.length - 1]) + (tabs.indexOf(L[L.length - 1]) < i ? 1 : 0));
+        paint();
+        return persist();
+      }
+      if (k === 'gout') {
+        // вкладка встает сразу за своей группой
+        const L = tabs.filter(z => z.g === t.g);
+        delete t.g;
+        moveTo(t, tabs.indexOf(L[L.length - 1]));
+        paint();
+        return persist();
+      }
+      if (k === 'close') return close(id);
+      if (k === 'others' || k === 'right') {
+        tabs = k === 'others' ? [t] : tabs.slice(0, i + 1);
+        return show(tabs.some(z => z.id === act) ? act : id);
+      }
+    }
+  );
+}
+function groupMenu(gid, x, y) {
+  const g = grp(gid);
+  if (!g) return;
+  popMenu(
+    [
+      ['ren', 'Переименовать'],
+      ['colors'],
+      ['fold', g.fold ? 'Развернуть' : 'Свернуть'],
+      ['add', 'Новая вкладка в группе'],
+      ['-'],
+      ['win', 'Открыть группу в новом окне'],
+      ['ungroup', 'Разгруппировать'],
+      ['close', 'Закрыть группу'],
+    ],
+    x,
+    y,
+    k => {
+      if (k === 'ren') return rename(gid);
+      if (k.startsWith('col|')) g.color = k.slice(4);
+      if (k === 'fold') g.fold = !g.fold;
+      if (k === 'add') {
+        const L = tabs.filter(t => t.g === gid);
+        g.fold = false;
+        return open({ view: 'home' }, tabs.indexOf(L[L.length - 1]) + 1, gid);
+      }
+      if (k === 'win') return detachGroup(gid);
+      if (k === 'ungroup') {
+        tabs.forEach(t => t.g === gid && delete t.g);
+        groups = groups.filter(z => z.id !== gid);
+      }
+      if (k === 'close') {
+        const rest = tabs.filter(t => t.g !== gid),
+          wasAct = cur() && cur().g === gid;
+        groups = groups.filter(z => z.id !== gid);
+        if (!rest.length) {
+          // закрыть все — остается одна вкладка со списком персонажей
+          tabs = [tabs[0]];
+          delete tabs[0].g;
+          return close(tabs[0].id);
+        }
+        tabs = rest;
+        if (wasAct) return show(tabs[0].id);
+      }
+      paint();
+      persist();
+    }
+  );
+}
+function bind() {
+  bar.addEventListener('click', e => {
+    const x = e.target.closest('[data-tabx]');
+    if (x) return close(x.dataset.tabx);
+    const go = e.target.closest('[data-tabgo]');
+    if (go) return show(go.dataset.tabgo);
+    const gc = e.target.closest('[data-tabg]');
+    if (gc) {
+      const g = grp(gc.dataset.tabg);
+      if (g) g.fold = !g.fold;
+      paint();
+      return persist();
+    }
+    if (e.target.closest('[data-tabnew]')) return open();
+  });
+  bar.addEventListener('dblclick', e => {
+    const gc = e.target.closest('[data-tabg]');
+    if (gc) return rename(gc.dataset.tabg);
+    // двойной щелчок по пустому месту строки — новая вкладка
+    if (e.target === bar) open();
+  });
+  // средняя кнопка закрывает
+  bar.addEventListener('auxclick', e => {
+    const t = e.target.closest('[data-tabid]');
+    if (t && e.button === 1) {
+      e.preventDefault();
+      close(t.dataset.tabid);
+    }
+  });
+  bar.addEventListener('contextmenu', e => {
+    const t = e.target.closest('[data-tabid]'),
+      g = e.target.closest('[data-tabg]');
+    if (!t && !g) return;
+    e.preventDefault();
+    if (t) tabMenu(t.dataset.tabid, e.clientX, e.clientY);
+    else groupMenu(g.dataset.tabg, e.clientX, e.clientY);
+  });
+  // перетаскивание вкладки или группы по строке. Вкладка, отпущенная между вкладками группы или на ярлык группы, входит в нее;
+  // вытащенная к краю группы — выходит. За пределы строки или окна — в новое окно.
+  let drag = null, // { tab } | { group }
+    dropped = false;
+  bar.addEventListener('dragstart', e => {
+    const t = e.target.closest('[data-tabid]'),
+      g = e.target.closest('[data-tabg]');
+    if (!t && !g) return;
+    drag = t ? { tab: t.dataset.tabid } : { group: g.dataset.tabg };
+    dropped = false;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/vtt-tab', t ? t.dataset.tabid : g.dataset.tabg);
+  });
+  bar.addEventListener('dragover', e => {
+    if (!drag) return;
+    e.preventDefault();
+    const over = e.target.closest('[data-tabid]'),
+      overG = e.target.closest('[data-tabg]'),
+      before = tabs.slice(),
+      gBefore = tabs.map(t => t.g);
+    if (drag.tab) {
+      const m = tabs.find(t => t.id === drag.tab);
+      if (!m) return;
+      if (overG) {
+        // на ярлык группы — первой вкладкой этой группы
+        m.g = overG.dataset.tabg;
+        moveTo(
+          m,
+          tabs.filter(t => t !== m).findIndex(t => t.g === m.g)
+        );
+      } else if (over && over.dataset.tabid !== drag.tab) {
+        const o = tabs.find(t => t.id === over.dataset.tabid),
+          r = over.getBoundingClientRect(),
+          after = e.clientX > r.left + r.width / 2;
+        moveTo(m, tabs.filter(t => t !== m).indexOf(o) + (after ? 1 : 0));
+        // группа по соседям: между двумя вкладками одной группы — в ней; у края своей группы — остается в ней;
+        // среди обычных вкладок — выходит из группы
+        const i = tabs.indexOf(m),
+          L = tabs[i - 1],
+          R = tabs[i + 1];
+        if (L && R && L.g && L.g === R.g) m.g = L.g;
+        else if (!(m.g && ((L && L.g === m.g) || (R && R.g === m.g)))) delete m.g;
+      } else return;
+    } else if (drag.group && over) {
+      const o = tabs.find(t => t.id === over.dataset.tabid);
+      if (!o || o.g === drag.group) return;
+      const L = tabs.filter(t => t.g === drag.group),
+        rest = tabs.filter(t => t.g !== drag.group),
+        r = over.getBoundingClientRect(),
+        after = e.clientX > r.left + r.width / 2;
+      // группу нельзя вставить внутрь чужой группы: встает перед ней или после нее
+      let at = rest.indexOf(o) + (after ? 1 : 0);
+      if (o.g) {
+        const og = rest.filter(t => t.g === o.g);
+        at = after ? rest.indexOf(og[og.length - 1]) + 1 : rest.indexOf(og[0]);
+      }
+      rest.splice(at, 0, ...L);
+      tabs = rest;
+    } else return;
+    if (before.some((t, k) => t !== tabs[k]) || before.some((t, k) => t.g !== gBefore[k])) paint();
+  });
+  bar.addEventListener('drop', e => {
+    if (!drag) return;
+    e.preventDefault();
+    dropped = true;
+    paint();
+    persist();
+  });
+  bar.addEventListener('dragend', e => {
+    const d = drag;
+    drag = null;
+    if (dropped || !d) return;
+    const br = bar.getBoundingClientRect(),
+      outWin = e.screenX < screenX || e.screenX > screenX + outerWidth || e.screenY < screenY || e.screenY > screenY + outerHeight,
+      farFromBar = e.clientY > br.bottom + 60 || e.clientY < br.top - 40,
+      pos = { x: Math.max(0, e.screenX - 120), y: Math.max(0, e.screenY - 20) };
+    // отпустили за пределами строки вкладок (координаты 0,0 бывают, когда окно потеряло мышь — тоже считаем «снаружи»)
+    if (outWin || farFromBar || (e.screenX === 0 && e.screenY === 0)) return d.tab ? detach(d.tab, pos) : detachGroup(d.group, pos);
+    paint();
+    persist();
+  });
+  document.addEventListener('pointerdown', e => {
+    if (menu && !menu.contains(e.target)) {
+      menu.remove();
+      menu = null;
+    }
+  });
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (e.key === 'Escape' && menu) {
+        e.stopImmediatePropagation();
+        menu.remove();
+        menu = null;
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.altKey) return;
+      if (e.code === 'KeyT' && !e.shiftKey) {
+        e.preventDefault();
+        const t = cur();
+        return open({ view: 'home' }, tabs.indexOf(t) + 1, t && t.g);
+      }
+      if (e.key === 'Tab' || e.code === 'PageDown' || e.code === 'PageUp') {
+        e.preventDefault();
+        return step(e.code === 'PageUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1);
+      }
+      const n = /^Digit([1-9])$/.exec(e.code);
+      if (n) {
+        e.preventDefault();
+        const k = Number(n[1]),
+          t = k === 9 ? tabs[tabs.length - 1] : tabs[k - 1];
+        if (t) show(t.id);
+      }
+    },
+    true
+  );
+  // Ctrl+W в приложении присылает оболочка (в браузере его перехватить нельзя)
+  if (api.onAppKey) api.onAppKey(k => k === 'closeTab' && close());
+  addEventListener('beforeunload', () => {
+    const t = cur();
+    if (t) t.snap = snap();
+    persist();
+  });
+}
+// a: { state, NAV, navSnap, navTo }
+async function initTabs(a) {
+  A = a;
+  const q = new URLSearchParams(location.search);
+  if (q.get('player')) return;
+  bar = document.createElement('nav');
+  bar.className = 'tabs';
+  bar.id = 'tabs';
+  bar.setAttribute('aria-label', 'Вкладки');
+  $('.top').appendChild(bar);
+  bind();
+  // окно, вынесенное из другого: одна вкладка или целая группа
+  if (q.get('tab')) {
+    own = true;
+    let start = null;
+    try {
+      start = JSON.parse(q.get('tab'));
+    } catch (e) {
+      start = null;
+    }
+    const L = start && Array.isArray(start.multi) ? start.multi : [start || { view: 'home' }];
+    let gid = null;
+    if (start && start.group) {
+      gid = uid();
+      groups = [{ id: gid, name: start.group.name, color: start.group.color, fold: false }];
+    }
+    tabs = L.map(s => ({ id: uid(), snap: s, title: titleOf(s), back: [], fwd: [], ...(gid ? { g: gid } : {}) }));
+    act = tabs[0].id;
+    paint();
+    await A.navTo(tabs[0].snap);
+    return sync();
+  }
+  try {
+    const sv = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (sv && Array.isArray(sv.tabs) && sv.tabs.length) {
+      tabs = sv.tabs.map(t => ({ ...t, back: [], fwd: [] }));
+      groups = Array.isArray(sv.groups) ? sv.groups : [];
+      act = tabs.some(t => t.id === sv.act) ? sv.act : tabs[0].id;
+    }
+  } catch (e) {
+    tabs = [];
+  }
+  if (!tabs.length) {
+    tabs = [{ id: uid(), snap: A.navSnap(), title: 'Персонажи', back: [], fwd: [] }];
+    act = tabs[0].id;
+  }
+  paint();
+  const t = cur();
+  if (t && t.snap && t.snap.view && t.snap.view !== A.state.view) await A.navTo(t.snap);
+  sync();
+}
+export const Tabs = {
+  initTabs,
+  sync,
+  open,
+  close,
+  detach,
+  detachGroup,
+  show,
+  newGroup,
+  list: () => tabs,
+  groups: () => groups,
+  active: () => act,
+};

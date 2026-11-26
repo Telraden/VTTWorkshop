@@ -249,7 +249,7 @@ const GURPS4 = (() => {
         n += Number(q.n) || 0;
       }
     }
-    for (const t of d.traits || []) if (t.name === 'Damage Resistance') n += lv(t);
+    for (const t of d.traits || []) if ((t.en || t.name) === 'Damage Resistance') n += lv(t);
     return Math.max(0, n);
   }
   const drAt = (d, loc, type) => Math.min(...(DRLOC[loc] || ['torso']).map(gl => drGcs(d, gl, type)));

@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, enterScene } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, Ammo, clone, esc, icon, rollExpr, sign, toast, uid } from './util.js';
 import { FOM2 } from './engine-fom2.js';
@@ -230,6 +230,7 @@ function makePanels(T) {
       ch = t.charId && chars[t.charId],
       V = tokVision(t),
       L = tokLight(t);
+    if (t.party) return partyHTML(t);
     return HTM`<h3>${esc(t.name)}</h3>${ch ? `<p class="muted">Персонаж: ${esc(ch.name)}. Зрение и свет берутся из его настроек токена.</p>` : ''}
       <div class="grid2 \
       small">\
@@ -240,12 +241,12 @@ function makePanels(T) {
       ${
         ch
           ? ''
-          : HTM`<label class="f">Хиты<input type="number" data-thp="v" value="${t.hp ? t.hp.v : ''}"></label><label class="f">Из<input type="number" data-thp="max" value="${t.hp ? t.hp.max : ''}\
+          : HTM`<label class="f">Хиты<input type="number" data-thp="v" value="${t.hp ? t.hp.v : ''}"></label><label class="f">Макс.<input type="number" data-thp="max" value="${t.hp ? t.hp.max : ''}\
             ">\
             </label><label class="f">Полоска 2 (синяя)<input type="number" data-tb2="v" value="${t.b2 ? t.b2.v : ''}"></label>\
-            <label class="f">Из<input type="number" data-tb2="max" value="${t.b2 ? t.b2.max : ''}"></label><label class="f">Полоска 3 (зеленая)<input type="number" \
+            <label class="f">Макс.<input type="number" data-tb2="max" value="${t.b2 ? t.b2.max : ''}"></label><label class="f">Полоска 3 (зеленая)<input type="number" \
             data-tb3="v" value="${t.b3 ? t.b3.v : ''}">\
-            </label><label class="f">Из<input type="number" data-tb3="max" value="${t.b3 ? t.b3.max : ''}"></label><label class="f">Зрение в темноте<input type="number" \
+            </label><label class="f">Макс.<input type="number" data-tb3="max" value="${t.b3 ? t.b3.max : ''}"></label><label class="f">Зрение в темноте<input type="number" \
             min="0" data-tv="dark" value="${V.dark}">\
             </label><label class="f">Свет, клеток<input type="number" min="0" data-tlt="dim" value="${L.dim}"></label>`
       }\
@@ -416,7 +417,7 @@ function makePanels(T) {
         .join('') || '<li class="muted">Нет персонажей</li>'
     }\
       </ul>\
-      <button type="button" class="btn ghost sm" data-taddn="1">${icon('plus')}Статист</button>`;
+      <div class="row gap"><button type="button" class="btn ghost sm" data-taddn="1">${icon('plus')}Статист</button>\n      <button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем кампании">${icon('plus')}Партия</button></div>`;
   }
   // активные сюжетные нити кампании поверх стола (по мотивам трекера Forien's Quest Log): цели отмечаются прямо здесь
   // этажи (по мотивам Levels): сцены одной кампании с одинаковым «зданием» — этажи; переход кнопками, токен переносится на те же координаты
@@ -432,11 +433,7 @@ function makePanels(T) {
     return F[i + d] || null;
   };
   function goScene(s) {
-    TS.sc = s;
-    TS.store.active = s.id;
-    TS.sel = TS.selLight = null;
-    TS.expC = TS.visC = null;
-    TS.dirtyVis = true;
+    enterScene(s);
     save();
     panel();
     needThen();
@@ -483,8 +480,19 @@ function makePanels(T) {
       i = Number(($('[data-tgvi]', TS.root) || {}).value),
       it = bag[i];
     if (!to || !it) return;
-    const have = Math.max(1, Number(it.qty) || 1),
-      n = Math.max(1, Math.min(have, Number(($('[data-tgvn]', TS.root) || {}).value) || 1)),
+    const n = Number(($('[data-tgvn]', TS.root) || {}).value) || 1,
+      copy = takeOut(bag, i, n);
+    bagOf(to).push(copy);
+    await api.charSave(ch);
+    await api.charSave(to);
+    panel();
+    toast(`${ch.name} → ${to.name}: ${it.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
+  }
+  // достать n штук предмета из сумки: возвращает копию для нового владельца, у старого остаток или ничего
+  function takeOut(bag, i, want) {
+    const it = bag[i],
+      have = Math.max(1, Number(it.qty) || 1),
+      n = Math.max(1, Math.min(have, Number(want) || 1)),
       copy = { ...clone(it), qty: n };
     // у получателя предмет лежит «с собой», не надет и вне контейнеров
     delete copy.inside;
@@ -503,11 +511,97 @@ function makePanels(T) {
     bag.forEach(x => {
       if (x.inside && x.inside === (it.uid || it.id) && n >= have) delete x.inside;
     });
-    bagOf(to).push(copy);
+    return copy;
+  }
+  // общий инвентарь партии (по мотивам Item Piles): хранится у стола отдельно для каждой кампании,
+  // токен «Партия» на любой сцене этой кампании открывает один и тот же инвентарь
+  const stashOf = () => {
+      const S = (TS.store.stash = TS.store.stash || {}),
+        k = TS.store.camp || '';
+      return (S[k] = S[k] || []);
+    },
+    onScene = () => [...new Set(TS.sc.tokens.filter(q => q.charId && chars[q.charId]).map(q => chars[q.charId]))],
+    qtyOf = x => Math.max(1, Number(x.qty) || 1);
+  function partyHTML(t) {
+    const L = stashOf(),
+      P = onScene(),
+      who = P.map(c => `<option value="${c.id}"${TS.partyWho === c.id ? ' selected' : ''}>${esc(c.name || 'Без имени')}</option>`).join(''),
+      me = P.find(c => c.id === TS.partyWho) || P[0],
+      bag = me ? bagOf(me) : [];
+    return HTM`<h3>${esc(t.name)}</h3><p class="muted">Общий инвентарь партии${TS.store.camp ? ' этой кампании' : ''}: один и тот же на всех сценах. Кладут и берут персонажи, стоящие на сцене.</p>\
+      <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>\
+      <h4>В общем инвентаре <small class="muted">${L.length}</small></h4>${
+        L.length
+          ? HTM`<ul class="tb-loot">${L.map(
+              (e, i) =>
+                HTM`<li><span>${esc(e.it.name || 'Предмет')} <small class="muted">×${qtyOf(e.it)}${e.by ? ' · положил ' + esc(e.by) : ''}</small></span>\
+                  <span class="row"><button type="button" class="btn ghost sm" data-tptake="${i}" title="Отдать выбранному ниже персонажу">Взять</button></span></li>`
+            ).join('')}</ul>`
+          : '<p class="muted small">Пока пусто.</p>'
+      }\
+      ${
+        P.length
+          ? HTM`<div class="grid2 small"><label class="f">Персонаж<select data-tpwho="1">${who}</select></label>\
+            <label class="f">Сколько<input type="number" min="1" value="1" data-tpn="1"></label></div>${
+              bag.length
+                ? HTM`<div class="row gap"><select data-tpi="1" style="flex:1">${bag
+                    .map((x, i) => `<option value="${i}">${esc(x.name || 'Предмет')}${qtyOf(x) > 1 ? ' ×' + qtyOf(x) : ''}</option>`)
+                    .join('')}</select><button type="button" class="btn ghost sm" data-tpput="1">Положить</button></div>`
+                : `<p class="muted small">У ${esc(me.name || 'персонажа')} нечего положить.</p>`
+            }`
+          : '<p class="muted small">Поставь на сцену токены персонажей, чтобы класть и брать.</p>'
+      }\
+      <div class="row gap"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать токен</button></div>\
+      <p class="muted small">Убрать токен можно спокойно: инвентарь останется у кампании.</p>`;
+  }
+  // положить: предмет уходит от персонажа в общий инвентарь
+  async function partyPut() {
+    const ch = chars[($('[data-tpwho]', TS.root) || {}).value],
+      i = Number(($('[data-tpi]', TS.root) || {}).value),
+      bag = ch && bagOf(ch);
+    if (!bag || !bag[i]) return;
+    const copy = takeOut(bag, i, ($('[data-tpn]', TS.root) || {}).value),
+      L = stashOf(),
+      same = L.find(
+        e =>
+          e.sys === ch.system &&
+          e.it.name === copy.name &&
+          !e.it.mag &&
+          !copy.mag &&
+          JSON.stringify({ ...e.it, qty: 0, id: 0, uid: 0 }) === JSON.stringify({ ...copy, qty: 0, id: 0, uid: 0 })
+      );
+    if (same) same.it.qty = qtyOf(same.it) + copy.qty;
+    else L.push({ it: copy, sys: ch.system, by: ch.name || '' });
     await api.charSave(ch);
-    await api.charSave(to);
+    save();
     panel();
-    toast(`${ch.name} → ${to.name}: ${it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
+    toast(`${ch.name} → общий инвентарь: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
+  }
+  // взять: предмет из общего инвентаря уходит персонажу (той же системы — целиком, иначе по названию, количеству и цене)
+  async function partyTake(k) {
+    const L = stashOf(),
+      e = L[k],
+      ch = chars[($('[data-tpwho]', TS.root) || {}).value];
+    if (!e) return;
+    if (!ch) return toast('Выбери персонажа: он должен стоять на сцене', 'bad');
+    const n = Math.max(1, Math.min(qtyOf(e.it), Number(($('[data-tpn]', TS.root) || {}).value) || 1));
+    if (Conds.eng(e.sys) === Conds.eng(ch.system)) {
+      const copy = { ...clone(e.it), qty: n };
+      if ('id' in copy) copy.id = uid();
+      if ('uid' in copy) copy.uid = uid();
+      bagOf(ch).push(copy);
+    } else {
+      const S = await G$.Sys.get(ch.system),
+        E = G$.Sys.eng(S);
+      if (!E || !E.addItem) return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
+      E.addItem(S, ch, { name: e.it.name, qty: n, price: Number(e.it.price || e.it.value) || 0 });
+    }
+    if (n >= qtyOf(e.it)) L.splice(k, 1);
+    else e.it.qty = qtyOf(e.it) - n;
+    await api.charSave(ch);
+    save();
+    panel();
+    toast(`Общий инвентарь → ${ch.name}: ${e.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
   }
   // раздача опыта персонажам сцены (по мотивам Monk's TokenBar): GURPS — очки персонажа, D&D — опыт на листе, остальные — счетчик опыта у персонажа
   function xpDialog() {
@@ -579,6 +673,7 @@ function makePanels(T) {
     if (ch && n < 0 && E && E.hurt) {
       E.hurt(G$.Sys.now(ch.system), ch.data, -n);
       api.charSave(ch);
+      push();
       panel();
       draw();
       return toast(`${ch.name}: урон ${-n}`);
@@ -590,14 +685,9 @@ function makePanels(T) {
   // статиста или урон персонажу, /fp −2 — ЕУ персонажа GURPS, /status Шок — поставить или снять состояние,
   // /mook Орк 12 — новый статист с хитами
   const HELP = 'Команды: /r 2d6+3, /hp -5, /fp -2, /status Шок, /mook Орк 12';
-  // состояния персонажа хранятся в его файле: дописать их туда, не трогая остальное
-  async function saveConds(ch) {
-    const f = await api.charLoad(ch.id);
-    if (!f) return;
-    f.data.conds = ch.data.conds;
-    await api.charSave(f);
-    chars[ch.id] = f;
-  }
+  // персонажи на столе загружены целиком: состояния сохраняются вместе с листом, без перечитывания файла
+  // (новый объект в chars оторвал бы от данных тех, кто держит старую ссылку)
+  const saveConds = ch => api.charSave(ch);
   function command(txt) {
     const m = /^\/(\w+)\s*(.*)$/.exec(txt.trim());
     if (!m) return toast(HELP, 'bad');
@@ -609,6 +699,7 @@ function makePanels(T) {
       if (Conds.eng(ch.system) !== 'gurps4') return toast('ЕУ есть только у персонажей GURPS', 'bad');
       ch.data.fpLost = Math.max(0, (Number(ch.data.fpLost) || 0) - n);
       api.charSave(ch);
+      push();
       panel();
       draw();
       return toast(`${ch.name}: ЕУ ${n > 0 ? '+' + n : n}`);
@@ -784,11 +875,15 @@ function makePanels(T) {
   }
   // новый раунд: счетчики состояний у токенов и персонажей на сцене
   function tickConds() {
-    const ended = [];
+    const ended = [],
+      seen = new Set();
     TS.sc.tokens.forEach(t => {
       const ch = t.charId && chars[t.charId],
         h = ch ? ch.data : t,
-        r = Conds.tick(h, Conds.eng(ch ? ch.system : TS.sc.csys));
+        // персонаж с двумя токенами на сцене: его счетчики уменьшаются один раз за раунд
+        twice = ch && seen.has(ch.id),
+        r = twice ? [] : Conds.tick(h, Conds.eng(ch ? ch.system : TS.sc.csys));
+      if (ch) seen.add(ch.id);
       // маневр действует до своего следующего хода — в новом раунде выбирается заново
       delete t.man;
       // перезарядка: каждый раунд уходит на «Подготовку», пока не кончится время
@@ -799,14 +894,7 @@ function makePanels(T) {
       }
       if (r.length) {
         ended.push(`${t.name}: ${r.join(', ')}`);
-        if (ch)
-          api.charLoad(ch.id).then(f => {
-            if (f) {
-              f.data.conds = ch.data.conds;
-              api.charSave(f);
-              chars[ch.id] = f;
-            }
-          });
+        if (ch) saveConds(ch);
       }
     });
     if (ended.length) toast('Закончилось: ' + ended.join('; '));
@@ -829,6 +917,8 @@ function makePanels(T) {
     floorNext,
     goScene,
     give,
+    partyPut,
+    partyTake,
     xpDialog,
     command,
     versus,

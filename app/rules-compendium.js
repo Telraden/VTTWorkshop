@@ -502,9 +502,8 @@ function makeCompendium(X) {
       if (!e) return;
       if (b.dataset.cplore) {
         X.close();
-        G$.state.char = null;
-        if (e.npc) return G$.go('chron', { chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id });
-        return G$.go('lore', { loreBook: e.lore.book, lorePage: e.lore.page });
+        if (e.npc) return G$.go('chron', { chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id, char: null });
+        return G$.go('lore', { loreBook: e.lore.book, lorePage: e.lore.page, char: null });
       }
       if (b.dataset.cpbk || b.dataset.cpbkset) {
         const m = (b.dataset.cpbk || b.dataset.cpbkset).match(/^([A-Z]+)(\d+)/),

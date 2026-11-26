@@ -179,7 +179,8 @@ const { chromium } = require('playwright');
       sc.moveRule = '';
     });
     const cmd = async v => {
-      await p.fill('[data-tcmd]', v);
+      await p.fill('[data-tcmd]', '');
+      await p.type('[data-tcmd]', v);
       await p.press('[data-tcmd]', 'Enter');
       await p.waitForTimeout(250);
       return p.textContent('#toast');

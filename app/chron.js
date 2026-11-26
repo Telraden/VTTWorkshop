@@ -477,7 +477,9 @@ const Chron = (() => {
     };
     draw();
   }
-  return { open, charTab, RT };
+  // где сейчас открыта хроника (для вкладок)
+  const where = () => ({ book: B ? B.id : null, sec, cur: st.cur || null });
+  return { open, charTab, RT, where };
 })();
 
 export { Chron };

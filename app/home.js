@@ -235,7 +235,7 @@ async function home(v) {
     data-go2="lore">${icon('journal')}<b>Лор и кампании</b>\
     <small>Миры и кампании: места, НИП, фракции, сессии, раздаточные материалы. Можно показывать игрокам на втором экране.</small>\
     </button>
-      <button type="button" class="sys" data-go2="maps">${icon('u-builder-map')}<b>Карты</b>\
+      <button type="button" class="sys" data-go2="maps">${icon('u-builder-map')}<b>Картограф</b>\
     <small>Карты мира и регионов, боевые карты и подземелья. Сохраняются картинкой или переносятся на стол.</small></button>
       <button type="button" class="sys" data-go2="tokens">${icon('character')}<b>Мастерская токенов</b>\
     <small>Токен из любой картинки: форма, рамка, фон, оттенок и подпись. Сохраняется картинкой, персонажу или в библиотеку.</small>\

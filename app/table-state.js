@@ -39,4 +39,23 @@ const TS = {
   beam: null,
   sysCache: null,
 };
-export { TS };
+// убрать токен со сцены: из списка токенов, из очереди боя и из текущего хода (иначе «только чей ход» запрещал бы двигать всех)
+function dropToken(t, sc = TS.sc) {
+  sc.tokens = sc.tokens.filter(q => q !== t);
+  sc.combat.list = sc.combat.list.filter(c => c.tid !== t.id);
+  if (sc.combat.active === t.id) sc.combat.active = null;
+  if (TS.sel === t) TS.sel = null;
+}
+// перейти на сцену: разведанное старой сцены записывается, выбор, перетаскивание, линейка и начатая стена сбрасываются
+// (иначе панель показывала бы рисунок прошлой сцены, а правка меняла бы его)
+function enterScene(s) {
+  clearTimeout(TS.visT);
+  if (TS.sc && TS.expC && TS.sc !== s) TS.sc.explored = TS.expC.toDataURL('image/png');
+  TS.sc = s;
+  TS.store.active = s.id;
+  TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
+  TS.drag = TS.measure = TS.wallStart = null;
+  TS.expC = TS.visC = null;
+  TS.dirtyVis = true;
+}
+export { TS, dropToken, enterScene };

@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, dropToken } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
 // Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
@@ -124,10 +124,8 @@ function makeZones(T) {
       if (k === 'up' || k === 'down') {
         const s = floorNext(k === 'up' ? 1 : -1);
         if (!s) return;
-        TS.sc.tokens = TS.sc.tokens.filter(q => q !== t);
-        TS.sc.combat.list = TS.sc.combat.list.filter(c => c.tid !== t.id);
+        dropToken(t);
         s.tokens.push(t);
-        if (TS.sel === t) TS.sel = null;
         toast(`${t.name || 'Токен'}: этаж ${Number(s.floor) || 0} («${s.name}»)`);
       }
       if (k === 'party') {
@@ -159,8 +157,7 @@ function makeZones(T) {
         TS.sel = n;
       }
       if (k === 'del') {
-        TS.sc.tokens = TS.sc.tokens.filter(q => q !== t);
-        if (TS.sel === t) TS.sel = null;
+        dropToken(t);
       }
       TS.dirtyVis = true;
       save();

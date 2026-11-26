@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, dropToken } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, Basket, clone, imgX, rollAny, toast, uid } from './util.js';
 import { FOM2 } from './engine-fom2.js';
@@ -25,7 +25,6 @@ function makeEvents(T) {
     gurpsTok = (...a) => T.gurpsTok(...a),
     inCampScene = (...a) => T.inCampScene(...a),
     need = (...a) => T.need(...a),
-    needThen = (...a) => T.needThen(...a),
     panel = (...a) => T.panel(...a),
     pickLib = (...a) => T.pickLib(...a),
     push = (...a) => T.push(...a),
@@ -127,35 +126,20 @@ function makeEvents(T) {
       return;
     }
     if (b.dataset.tscene) {
-      TS.sc = TS.store.scenes.find(s => s.id === b.dataset.tscene);
-      TS.store.active = TS.sc.id;
-      TS.sel = TS.selLight = null;
-      TS.expC = TS.visC = null;
-      TS.dirtyVis = true;
-      save();
-      panel();
-      needThen();
-      return fit();
+      const s = TS.store.scenes.find(x => x.id === b.dataset.tscene);
+      return s ? goScene(s) : null;
     }
     if (b.dataset.tsnew) {
       const s = blankScene('Сцена ' + (TS.store.scenes.filter(inCampScene).length + 1));
       if (TS.store.camp) s.camp = TS.store.camp;
       TS.store.scenes.push(s);
-      TS.sc = s;
-      TS.store.active = s.id;
-      TS.expC = TS.visC = null;
-      TS.dirtyVis = true;
-      save();
-      panel();
-      return fit();
+      return goScene(s);
     }
     if (b.dataset.tsdel) {
       if (TS.store.scenes.length < 2) return toast('Нужна хотя бы одна сцена');
       if (!confirm(`Удалить сцену «${TS.sc.name}»?`)) return;
       TS.store.scenes = TS.store.scenes.filter(s => s !== TS.sc);
       useCamp(TS.store.camp);
-      TS.expC = TS.visC = null;
-      TS.dirtyVis = true;
       save();
       panel();
       return fit();
@@ -198,6 +182,19 @@ function makeEvents(T) {
       if (!c) return toast('Персонаж не найден');
       return addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1 });
     }
+    // токен партии: один на сцене; если уже есть — просто выбрать его
+    if (b.dataset.taddp) {
+      const have = TS.sc.tokens.find(q => q.party);
+      if (have) {
+        TS.sel = have;
+        panel();
+        draw();
+        return toast('Токен партии уже на сцене');
+      }
+      return addToken({ name: 'Партия', party: true, size: 1, vision: { dark: 0 }, light: { dim: 0 } });
+    }
+    if (b.dataset.tpput && TS.sel) return T.partyPut();
+    if (b.dataset.tptake !== undefined && TS.sel) return T.partyTake(Number(b.dataset.tptake));
     if (b.dataset.taddn)
       return addToken({
         name: 'Статист ' + (TS.sc.tokens.filter(t => !t.charId).length + 1),
@@ -206,9 +203,7 @@ function makeEvents(T) {
         light: { dim: 0 },
       });
     if (b.dataset.tdel && TS.sel) {
-      TS.sc.tokens = TS.sc.tokens.filter(t => t !== TS.sel);
-      TS.sc.combat.list = TS.sc.combat.list.filter(c => c.tid !== TS.sel.id);
-      TS.sel = null;
+      dropToken(TS.sel);
       TS.dirtyVis = true;
       save();
       panel();
@@ -232,20 +227,12 @@ function makeEvents(T) {
       return;
     }
     if (b.dataset.topen) {
-      G$.state.char = null;
-      return G$.go('char', { charId: b.dataset.topen, tab: 'sheet' });
+      return G$.go('char', { charId: b.dataset.topen, tab: 'sheet', char: null });
     }
     if (TS.sel && (b.dataset.cnd || b.dataset.cndadd !== undefined)) {
       const ch = TS.sel.charId && chars[TS.sel.charId];
       Conds.click(b, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : TS.sel, async () => {
-        if (ch) {
-          const f = await api.charLoad(ch.id);
-          if (f) {
-            f.data.conds = ch.data.conds;
-            await api.charSave(f);
-            chars[ch.id] = f;
-          }
-        }
+        if (ch) await api.charSave(ch);
         save();
         panel();
         draw();
@@ -607,7 +594,7 @@ function makeEvents(T) {
       if (g) {
         g.sm = Number(t.value) || 0;
         save();
-        panel();
+        if (fin) panel();
       }
       return;
     }
@@ -619,6 +606,11 @@ function makeEvents(T) {
         .map(p => ({ name: p[0], qty: Math.max(1, Number(p[1]) || 1), price: Number(String(p[2] || '').replace(',', '.')) || 0 }));
       TS.sel.lootOpen = true;
       save();
+      // при наборе панель не пересобирается, иначе поле теряет фокус и пустую строку
+      return fin ? panel() : null;
+    }
+    if (t.dataset.tpwho) {
+      TS.partyWho = t.value;
       return panel();
     }
     if (t.dataset.tlwho && TS.sel) {
@@ -667,7 +659,9 @@ function makeEvents(T) {
       panel();
       return draw();
     }
+    // команда выполняется по Enter (change), а не на каждую клавишу
     if (t.dataset.tcmd) {
+      if (!fin) return;
       const v = t.value;
       t.value = '';
       return v.trim() ? command(v) : null;
@@ -675,7 +669,7 @@ function makeEvents(T) {
     if (t.dataset.tfloor) {
       TS.sc.floor = Number(t.value) || 0;
       save();
-      return panel();
+      return fin ? panel() : null;
     }
     if (t.dataset.ts) {
       TS.sc[t.dataset.ts] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? Number(t.value) : t.value;

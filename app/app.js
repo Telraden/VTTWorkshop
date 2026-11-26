@@ -45,6 +45,8 @@ import { initSide } from './side-panel.js';
 import { exportTab, htmlToMd, exportTexts } from './export-tab.js';
 import { home } from './home.js';
 import './jump.js';
+import './keys.js';
+import { Tabs } from './tabs.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -110,7 +112,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.033b', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.034a', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -185,12 +187,8 @@ function navPaint() {
 async function navTo(s) {
   NAV.busy = true;
   try {
-    // персонаж перечитывается по id; книга и страница лора — из снимка
-    await go(s.view, {
-      ...s,
-      tokFor: s.view === 'tokens' ? s.tokChar : null,
-      char: s.charId && state.char && state.char.id === s.charId ? state.char : null,
-    });
+    // персонаж всегда перечитывается по id: пока лист был закрыт, его могли поменять хроника или мастерская токенов
+    await go(s.view, { ...s, tokFor: s.view === 'tokens' ? s.tokChar : null, char: null });
   } finally {
     NAV.busy = false;
     navPaint();
@@ -207,11 +205,19 @@ async function navStep(dir) {
   await navTo(s);
 }
 async function go(view, extra = {}) {
-  if (Sheet.editing() && state.char) {
+  if (Sheet.editing()) {
     Sheet.edit(false);
     state.editSnap = null;
+    if (state.char) {
+      await api.charSave(state.char);
+      toast('Изменения сохранены');
+    }
+  }
+  // уход с листа: отложенное сохранение пишется сразу, иначе перечитанный потом файл был бы без последних правок
+  if (state.view === 'char' && state.char && saveT && (view !== 'char' || (extra.charId && extra.charId !== state.char.id))) {
+    clearTimeout(saveT);
+    saveT = null;
     await api.charSave(state.char);
-    toast('Изменения сохранены');
   }
   // боковая панель добавления живет только рядом с листом персонажа
   if (view !== 'char') {
@@ -224,6 +230,7 @@ async function go(view, extra = {}) {
   await render();
   if (Side) Side.sync();
   navPaint();
+  Tabs.sync();
 }
 async function render() {
   document.body.dataset.view = state.view; // по экрану решается, что показывать в шапке и по краям (корзина поправок — только на листе и столе)
@@ -284,7 +291,7 @@ async function render() {
   }
   if (state.view === 'maps') {
     setTheme(null);
-    crumbs(['Карты']);
+    crumbs(['Картограф']);
     topAct(
       '<button type="button" class="btn ghost" data-go="table">Стол</button><button type="button" class="btn ghost" data-go="home">Персонажи</button>'
     );
@@ -340,12 +347,12 @@ function undoChar(dir) {
 document.addEventListener('keydown', e => {
   if (state.view !== 'char' || !['sheet', 'wizard', 'export'].includes(state.tab)) return;
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
-  const k = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'я')) {
+  const k = e.code;
+  if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') {
     e.preventDefault();
     undoChar(e.shiftKey ? 1 : -1);
   }
-  if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'н')) {
+  if ((e.ctrlKey || e.metaKey) && k === 'KeyY') {
     e.preventDefault();
     undoChar(1);
   }
@@ -532,7 +539,12 @@ async function charView(v) {
     S = state.sys,
     E = ENGINES[S.engine];
   if (E && typeof E.lib === 'function' && !S.lib) await E.lib(S);
-  c.token = c.token || blankToken();
+  // токен, поставленный из мастерской, может быть только с картинкой: недостающие зрение и свет — по умолчанию
+  {
+    const B = blankToken(),
+      T = c.token || {};
+    c.token = { ...B, ...T, vision: { ...B.vision, ...(T.vision || {}) }, light: { ...B.light, ...(T.light || {}) } };
+  }
   c.fields = c.fields || {};
   ensureTpl(c, S);
   // общий календарь кампании: у персонажа кампании он включен, пока его не выключили на листе (calShared === false)
@@ -729,7 +741,10 @@ async function charView(v) {
       const was = body.querySelector('.wz-fails');
       if (was) was.remove();
       if (mine.length && !body.querySelector('.wz-bad'))
-        body.insertAdjacentHTML('afterbegin', `<ul class="wz-fails">${mine.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`);
+        body.insertAdjacentHTML(
+          'afterbegin',
+          `<ul class="wz-fails"><li class="wz-fh">Не выполнено:</li>${mine.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`
+        );
     };
     wzMarks();
     if (root._wzObs) root._wzObs.disconnect();
@@ -1064,7 +1079,7 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'p' && state.view === 'char') {
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyP' && state.view === 'char') {
     e.preventDefault();
     sheetPdf(state.char, state.sys);
   }
@@ -1097,7 +1112,11 @@ if (new URLSearchParams(location.search).get('player')) {
     }),
   ])
     .catch(() => {})
-    .finally(() => go('home'));
+    .finally(async () => {
+      await go('home');
+      // вкладки: восстановить прошлые или открыть место, с которым пришло вынесенное окно
+      await Tabs.initTabs({ state, NAV, navSnap, navTo });
+    });
 
 // ?nodbg=1 выключает это и в браузере: так обход кнопок проверяет страницу в том же виде, что у пользователя.
 // Для проверок (страница в браузере без приложения или запуск с ?dbg=1) имена модулей доступны как глобальные: сценарии обращаются к state, Table, Sys и т. д.

@@ -1471,6 +1471,13 @@ const Maps = (() => {
   // ---------- экран: список карт ----------
   async function open(el) {
     root = el;
+    // недописанное сохранение пишется сразу, иначе перечитанный с диска список потерял бы последний шаг
+    if (store && saveT) {
+      clearTimeout(saveT);
+      saveT = null;
+      if (M) M.updated = new Date().toISOString();
+      await Parts.save('maps', 'maps', store).catch(() => {});
+    }
     await load();
     M = null;
     list();
@@ -1480,7 +1487,7 @@ const Maps = (() => {
   }
   function list() {
     const L = [...store.maps].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
-    root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Карты <span class="badge">${L.length}</span></h2></div>
+    root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Картограф <span class="badge">${L.length}</span></h2></div>
       <p class="muted">Карты мира и регионов, боевые карты и подземелья. Рисуешь сушу, реки, дороги, комнаты, ставишь значки и подписи. Готовую карту можно сохранить картинкой (SVG или PNG) или сразу перенести на стол.</p>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
         .map(
@@ -2436,11 +2443,11 @@ const Maps = (() => {
       spaceDown = true;
       e.preventDefault(); // пробел — сдвиг карты, а не нажатие кнопки в фокусе и не прокрутка
     }
-    if ((e.ctrlKey || e.metaKey) && /^[zя]$/i.test(e.key)) {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
       e.preventDefault();
       return undoStep(!e.shiftKey);
     }
-    if ((e.ctrlKey || e.metaKey) && /^[yн]$/i.test(e.key)) {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
       e.preventDefault();
       return undoStep(false);
     }

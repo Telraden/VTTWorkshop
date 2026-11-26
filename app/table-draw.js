@@ -94,9 +94,18 @@ function makeDraw(T) {
       }
     }
     drawAuras();
-    for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc) drawToken(t);
-    if (TS.sc.fog && (TS.player || TS.gmFog || TS.preview)) {
-      if (TS.dirtyVis) T.computeVis();
+    for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc || t.party) drawToken(t);
+    // разведанное копится, даже когда ведущий не смотрит туман: иначе в сохранение ушла бы старая канва
+    // (когда туман не показан, считаем с задержкой, чтобы не тормозить перетаскивание)
+    const fogShown = TS.sc.fog && (TS.player || TS.gmFog || TS.preview);
+    if (TS.sc.fog && TS.dirtyVis) {
+      if (fogShown) T.computeVis();
+      else {
+        clearTimeout(TS.visT);
+        TS.visT = setTimeout(() => TS.sc && TS.sc.fog && TS.dirtyVis && T.computeVis(), 300);
+      }
+    }
+    if (fogShown) {
       TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.55;
       TS.ctx.drawImage(TS.fogC, 0, 0, TS.sc.w, TS.sc.h);
       TS.ctx.globalAlpha = 1;
@@ -301,8 +310,12 @@ function makeDraw(T) {
   function seesToken(t) {
     if (!TS.visC) return true;
     const [x, y] = T.tc(t);
-    const d = TS.visC.getContext('2d').getImageData(Math.floor(x * TS.FK), Math.floor(y * TS.FK), 1, 1).data;
-    return d[3] > 0;
+    const A = TS.visA,
+      px = Math.floor(x * TS.FK),
+      py = Math.floor(y * TS.FK);
+    if (!A || A.w !== TS.visC.width || A.h !== TS.visC.height) return TS.visC.getContext('2d').getImageData(px, py, 1, 1).data[3] > 0;
+    if (px < 0 || py < 0 || px >= A.w || py >= A.h) return false;
+    return A.d[(py * A.w + px) * 4 + 3] > 0;
   }
   function drawGrid() {
     const g = TS.sc.grid;
@@ -316,8 +329,17 @@ function makeDraw(T) {
       const r = g.size / Math.sqrt(3),
         hw = g.size,
         hh = r * 1.5;
-      for (let row = 0; row * hh < TS.sc.h + hh; row++)
-        for (let col = 0; col * hw < TS.sc.w + hw; col++) {
+      // только клетки на экране: у большой сцены вся сетка — десятки тысяч линий в каждом кадре
+      const vx0 = -TS.view.x / TS.view.s,
+        vy0 = -TS.view.y / TS.view.s,
+        vx1 = vx0 + (TS.cv.clientWidth || TS.sc.w) / TS.view.s,
+        vy1 = vy0 + (TS.cv.clientHeight || TS.sc.h) / TS.view.s,
+        r0 = Math.max(0, Math.floor(vy0 / hh) - 1),
+        r1 = Math.min(Math.ceil((TS.sc.h + hh) / hh), Math.ceil(vy1 / hh) + 1),
+        c0 = Math.max(0, Math.floor(vx0 / hw) - 1),
+        c1 = Math.min(Math.ceil((TS.sc.w + hw) / hw), Math.ceil(vx1 / hw) + 1);
+      for (let row = r0; row < r1; row++)
+        for (let col = c0; col < c1; col++) {
           const cx = col * hw + (row % 2 ? hw / 2 : 0),
             cy = row * hh;
           for (let i = 0; i < 6; i++) {

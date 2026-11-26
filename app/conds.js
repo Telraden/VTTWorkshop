@@ -374,8 +374,19 @@ const Conds = (() => {
   ].map(x => x.slice());
   const mk = a => a.map(([id, name, sym, color, max, desc, fx]) => ({ id, name, sym, color, max, desc, fx }));
   const BY = { dnd2024: mk(DND), gurps4: mk(GURPS), pf2e: mk(PF) };
-  const list = eng => [...(BY[eng] || []), ...mk(GEN).filter(g => !(BY[eng] || []).some(x => x.id === g.id))];
-  const def = (eng, id) => list(eng).find(x => x.id === id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
+  // список и словарь состояний считаются один раз на систему: def() зовется для каждого значка каждого токена в каждом кадре
+  const LC = new Map();
+  const cache = eng => {
+    let c = LC.get(eng);
+    if (!c) {
+      const own = BY[eng] || [],
+        L = [...own, ...mk(GEN).filter(g => !own.some(x => x.id === g.id))];
+      LC.set(eng, (c = { L, by: new Map(L.map(x => [x.id, x])) }));
+    }
+    return c;
+  };
+  const list = eng => cache(eng).L;
+  const def = (eng, id) => cache(eng).by.get(id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
   const get = h => (h && (h.conds = h.conds || [])) || [];
   const has = (h, id) => get(h).find(x => x.id === id);
   function add(eng, h, id) {

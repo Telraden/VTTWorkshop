@@ -38,8 +38,7 @@ function makeEvents(X) {
     if (ds.cgo) {
       const [k, id] = ds.cgo.split(':');
       if (k === 'c') {
-        G$.state.char = null;
-        return G$.go('char', { charId: id, tab: 'chron' });
+        return G$.go('char', { charId: id, tab: 'chron', char: null });
       }
       X.sec = k === 'g' ? 'crews' : 'cast';
       X.st.cur = ds.cgo;

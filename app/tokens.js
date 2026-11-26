@@ -85,7 +85,7 @@ const Tokens = (() => {
     ['#4a8fe7', '#0d2240'],
     ['#7ad1ff', '#1f4f6b'],
     ['#9b8cff', '#2a2160'],
-    ['#ef4a5f', '#4a0f19'],
+    ['#5fd4e6', '#0f3a44'],
     ['#4cc98a', '#123d2a'],
     ['#e6edf2', '#1b232b'],
   ];
@@ -523,8 +523,7 @@ const Tokens = (() => {
           c.token.img = png({ ...st, size: Math.min(st.size, 512) });
           await api.charSave(c);
           toast('Токен поставлен: ' + (c.name || 'персонаж'));
-          G$.state.char = null;
-          return G$.go('char', { charId: c.id, tab: 'sheet' });
+          return G$.go('char', { charId: c.id, tab: 'sheet', char: null });
         }
       }
       const b = e.target.closest('button');
@@ -679,7 +678,7 @@ const Tokens = (() => {
       ? lib
           .map(
             t =>
-              HTM`<figure class="tk-it"><button type="button" data-tkl="${t.id}" title="Открыть для правки"><img src="${t.png}" alt="">\
+              HTM`<figure class="tk-it"><button type="button" data-tkl="${t.id}" title="Править"><img src="${t.png}" alt="">\
                 </button><figcaption>${esc(t.name)}</figcaption><button type="button" class="x" data-tkx="${t.id}" title="Сохранить PNG в файл">${icon('export')}</button>\
                 <button type="button" class="x" data-tkd="${t.id}" title="Удалить">×</button></figure>`
           )

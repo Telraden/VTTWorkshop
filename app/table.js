@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, Parts, esc, icon, imgX, toast, uid } from './util.js';
-import { TS } from './table-state.js';
+import { TS, enterScene } from './table-state.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
@@ -117,6 +117,12 @@ const Table = (() => {
     },
     get give() {
       return give;
+    },
+    get partyPut() {
+      return partyPut;
+    },
+    get partyTake() {
+      return partyTake;
     },
     get goScene() {
       return goScene;
@@ -283,7 +289,7 @@ const Table = (() => {
   const histStr = { byStr: new Map(), list: [] };
   const sceneSnap = () =>
     JSON.stringify(TS.sc, (k, v) => {
-      if (k === 'explored' || k === '_ping') return undefined;
+      if (k === 'explored' || k === '_ping' || k === '_hit') return undefined;
       if (typeof v === 'string' && v.length > 1500) {
         let i = histStr.byStr.get(v);
         if (i === undefined) {
@@ -297,8 +303,12 @@ const Table = (() => {
   const sceneParse = j => JSON.parse(j, (k, v) => (typeof v === 'string' && v[0] === '\u0001' ? histStr.list[Number(v.slice(1))] : v));
   function histNote() {
     if (!TS.sc) return;
-    const H = TS.hist && TS.hist.sid === TS.sc.id ? TS.hist : (TS.hist = { sid: TS.sc.id, back: [], fwd: [], last: null }),
-      j = sceneSnap();
+    // история своя у каждой сцены: после перехода на другую сцену и обратно Ctrl+Z продолжает работать
+    TS.hists = TS.hists || new Map();
+    let H = TS.hists.get(TS.sc.id);
+    if (!H) TS.hists.set(TS.sc.id, (H = { sid: TS.sc.id, back: [], fwd: [], last: null }));
+    TS.hist = H;
+    const j = sceneSnap();
     if (H.last === null) H.last = j;
     else if (j !== H.last) {
       H.back.push(H.last);
@@ -317,12 +327,20 @@ const Table = (() => {
     if (!from.length) return toast(dir < 0 ? 'Отменять больше нечего' : 'Повторять нечего');
     to.push(H.last);
     H.last = from.pop();
-    const o = sceneParse(H.last);
+    const o = sceneParse(H.last),
+      // атаки по персонажам остаются в журнале: их урон записан в лист, а не в сцену, и снимается кнопкой «Отменить»
+      ids = new Set((o.atkLog || []).map(x => x.id)),
+      keep = (TS.sc.atkLog || []).filter(x => x.before && !x.undone && !ids.has(x.id));
     for (const k of Object.keys(TS.sc)) if (!(k in o) && k !== 'explored') delete TS.sc[k];
     Object.assign(TS.sc, o);
+    if (keep.length) TS.sc.atkLog = [...keep, ...(TS.sc.atkLog || [])];
     TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
+    TS.drag = null;
     TS.dirtyVis = true;
-    toast(`${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})`);
+    toast(
+      `${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})` +
+        (keep.length ? '. Урон персонажам снимается кнопкой «Отменить» в журнале атак' : '')
+    );
     panel();
     draw();
     save(true);
@@ -504,6 +522,8 @@ const Table = (() => {
     floorNext,
     goScene,
     give,
+    partyPut,
+    partyTake,
     xpDialog,
     command,
     versus,
@@ -524,11 +544,7 @@ const Table = (() => {
       if (TS.store.camp) s.camp = TS.store.camp;
       TS.store.scenes.push(s);
     }
-    TS.sc = s;
-    TS.store.active = s.id;
-    TS.sel = TS.selLight = null;
-    TS.expC = TS.visC = null;
-    TS.dirtyVis = true;
+    enterScene(s);
     needThen();
   };
   async function open(el, camp) {

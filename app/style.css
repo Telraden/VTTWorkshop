@@ -1344,3 +1344,67 @@ p.muted, p.small, .muted p { text-align: left; }
 .mm-side { min-width: 0; }
 .mm-ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1000px) { .mm { grid-template-columns: 44px minmax(0, 1fr); } }
+
+/* 0.033c: разбор интерфейса на узких окнах */
+.wz-fails li.wz-fh { font-weight: 700; }
+.wz-fails li.wz-fh::before { content: none; }
+.ch-cards > p.muted { grid-column: 1 / -1; }
+body[data-view="char"] .crumbs { display: none; }
+.tb.fv .tb-r .btn { min-height: 28px; }
+#goHome { min-width: 32px; }
+.tb label.chk { align-items: center; } .tb label.chk input { margin-top: 0; }
+@media (max-width: 1000px) {
+  .mm { height: auto; grid-template-rows: calc(100vh - var(--top-h, 48px) - 24px) auto; }
+  .mm-side { max-height: none; }
+  .mm-opts { flex-wrap: wrap; height: auto; white-space: normal; }
+}
+@media (max-width: 760px) {
+  .mdl-b.wide:has(.cp) { width: 100%; max-width: 100%; }
+  .mdl-b.wide:has(.cp) .cp { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  #topAct { flex-wrap: wrap; overflow-x: visible; }
+  main { padding-bottom: 80px; }
+  .tb.fv .tb-r .btn { min-height: 32px; }
+  .tb-hint, .tb.fv .tb-hint { display: none; }
+  .stab, .sh-rl button, .tx-ord button, summary { min-height: 32px; }
+  .q-b { width: 24px; height: 24px; }
+  #bsk input[type="text"], #bsk input:not([type]) { flex-basis: 100%; }
+}
+
+/* поиск по экрану (Ctrl+F) */
+#findBar { position: fixed; top: calc(var(--top-h, 48px) + 8px); right: 16px; z-index: 9500; display: flex; align-items: center; gap: .35rem; padding: .35rem .45rem; background: var(--c-panel-1, #121b22); border: 1px solid var(--ln, #2a3a44); border-radius: var(--r-md, 8px); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+#findBar input { width: 15rem; max-width: 52vw; }
+#findBar .fb-n { min-width: 5.5rem; text-align: center; color: var(--c-muted, #93a4ae); font-size: var(--fs-ui-xs, 12px); }
+#findBar.none input { outline: 1px solid #5f9fe6; }
+#findBar .x { min-width: 28px; min-height: 28px; }
+::highlight(vtt-find) { background-color: rgba(95, 212, 230, .3); }
+::highlight(vtt-find-cur) { background-color: #5fd4e6; color: #041015; }
+@media (max-width: 720px) { #findBar { left: 16px; right: 16px; } #findBar input { flex: 1; width: auto; max-width: none; } }
+
+/* вкладки (tabs.js): строка под шапкой, внутри .top, поэтому --top-h учитывает ее высоту */
+.tabs { flex: 1 1 100%; order: 20; display: flex; align-items: flex-end; gap: 2px; margin: .1rem -1rem -.45rem; padding: 0 .6rem; overflow-x: auto; scrollbar-width: thin; border-top: 1px solid var(--c-line); }
+.tab { display: flex; align-items: center; min-width: 0; max-width: 14rem; flex: 0 1 auto; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--c-muted, #93a4ae); }
+.tab:hover { background: color-mix(in srgb, var(--c-panel-2, #18232b) 70%, transparent); }
+.tab.on { background: var(--c-bg, #07090b); border-color: var(--c-line); color: var(--c-text); }
+.tab-b { flex: 1; min-width: 0; padding: .3rem .4rem .3rem .65rem; background: none; border: 0; color: inherit; font: inherit; font-size: var(--fs-ui-xs, 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; cursor: pointer; }
+.tab-x { width: 22px; height: 22px; margin-right: 3px; border: 0; border-radius: 4px; background: none; color: inherit; font-size: 11px; cursor: pointer; opacity: .55; }
+.tab-x:hover { opacity: 1; background: color-mix(in srgb, var(--c-accent, #34d6c8) 18%, transparent); }
+.tab-add { width: 26px; height: 26px; margin: 0 0 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--c-muted, #93a4ae); font-size: 18px; line-height: 1; cursor: pointer; }
+.tab-add:hover { color: var(--c-text); background: color-mix(in srgb, var(--c-accent, #34d6c8) 14%, transparent); }
+.tab-menu { position: fixed; z-index: 9600; display: grid; min-width: 13rem; padding: .3rem; background: var(--c-panel-1); border: 1px solid var(--c-line-strong, #2a3a44); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.tab-menu button { padding: .45rem .7rem; border: 0; border-radius: 5px; background: none; color: var(--c-text); text-align: left; font: inherit; cursor: pointer; }
+.tab-menu button:hover, .tab-menu button:focus-visible { background: color-mix(in srgb, var(--c-accent, #34d6c8) 16%, transparent); }
+body.dense .tabs { margin: .05rem -.8rem -.25rem; }
+@media (max-width: 720px) { .tabs { margin: .1rem -.6rem -.4rem; } .tab { max-width: 9rem; } .tab-x { width: 28px; height: 28px; } }
+/* группы вкладок */
+.tab-g { align-self: center; margin: 0 2px 2px 6px; padding: .12rem .55rem; border: 0; border-radius: 999px; background: var(--g); color: #041015; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.tab-g.fold { opacity: .85; }
+.tab-g small { font-weight: 400; opacity: .8; }
+.tab.in-g { box-shadow: inset 0 -2px 0 var(--g); }
+.tab.in-g.on { box-shadow: inset 0 2px 0 var(--g); }
+.tab-gin { align-self: center; width: 9rem; margin: 0 2px 2px 6px; padding: .1rem .5rem; border: 2px solid var(--g); border-radius: 999px; font-size: 11px; }
+.tab-menu hr { margin: .25rem 0; border: 0; border-top: 1px solid var(--c-line); }
+.tab-cols { display: flex; gap: .35rem; padding: .35rem .6rem; }
+.tab-cols button { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--g); border: 2px solid transparent; }
+.tab-cols button:hover { border-color: var(--c-text); }

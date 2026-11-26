@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, dropToken } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards } from './combat.js';
@@ -486,6 +486,9 @@ function makeInput(T) {
       return;
     }
     if (e.key === 'Escape') {
+      // открытое меню токена закрывается первым
+      const tkm = $('#tkm');
+      if (tkm) return void tkm.remove();
       if (TS.drag && TS.drag.poly) return finishPoly(false);
       TS.wallStart = null;
       TS.drag = null;
@@ -502,9 +505,7 @@ function makeInput(T) {
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (TS.sel || TS.selLight) && !TS.player) {
       if (TS.sel) {
-        TS.sc.tokens = TS.sc.tokens.filter(t => t !== TS.sel);
-        TS.sc.combat.list = TS.sc.combat.list.filter(c => c.tid !== TS.sel.id);
-        TS.sel = null;
+        dropToken(TS.sel);
       } else {
         TS.sc.lights = TS.sc.lights.filter(l => l !== TS.selLight);
         TS.selLight = null;
