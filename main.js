@@ -1,6 +1,6 @@
 // VTT Workshop — главный процесс Electron
 // © Sardor Isakhodjaev. Все права защищены.
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, protocol, session } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
@@ -19,6 +19,9 @@ protocol.registerSchemesAsPrivileged([
 ]);
 const { addFields } = require('./pdfform');
 app.setName('VTT Workshop');
+// одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
+const SOLO = app.requestSingleInstanceLock();
+if (!SOLO) app.quit();
 
 function ensureDirs() {
   DATA = app.getPath('userData');
@@ -179,14 +182,33 @@ const safeId = id => {
 // Старый файл читается, пока новый не записан.
 const kvName = k => (/^[A-Za-z0-9_-]+$/.test(String(k)) ? String(k) : 'x-' + Buffer.from(String(k), 'utf8').toString('base64url'));
 const kvPath = k => path.join(DATA, 'store-' + kvName(k) + '.json');
+// старое имя файла ключа (до base64url) или null, если старый файл нельзя считать своим:
+// у ключей с кириллицей старые файлы общие (store-cal.json) и смешали бы разные кампании; ключ «cal:» (без кампании)
+// давал тот же общий store-cal.json — после двоеточия от него ничего не оставалось
+const kvOld = k => {
+  k = String(k);
+  if (/[^\x20-\x7e]/.test(k)) return null;
+  const i = k.indexOf(':');
+  if (i >= 0 && !k.slice(i + 1).replace(/[^a-zA-Z0-9_-]/g, '')) return null;
+  const old = path.join(DATA, 'store-' + k.replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
+  return old !== kvPath(k) ? old : null;
+};
+// null в файле нового имени — «удалено»: старый файл не трогается, но и не читается
 const kvRead = (k, d) => {
   const p = kvPath(k);
-  if (fs.existsSync(p)) return readJSON(p, d);
-  // старое имя файла — только если ключ из латиницы и знаков: у ключей с кириллицей старые файлы общие (store-cal.json)
-  // и смешали бы разные кампании
-  if (/[^\x20-\x7e]/.test(String(k))) return d;
-  const old = path.join(DATA, 'store-' + String(k).replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
-  return old !== p && fs.existsSync(old) ? readJSON(old, d) : d;
+  if (fs.existsSync(p)) {
+    const v = readJSON(p, d);
+    return v === null ? d : v;
+  }
+  const old = kvOld(k);
+  if (!old || !fs.existsSync(old)) return d;
+  // старый файл переносится под новое имя; сам он остается (его могли читать прежние версии)
+  try {
+    wfile(p, fs.readFileSync(old, 'utf8'));
+  } catch (e) {
+    /* перенос повторится при следующем чтении */
+  }
+  return readJSON(old, d);
 };
 // Семейства шрифтов, установленных в системе (для выбора шрифта интерфейса, листа и блоков шаблона).
 // Windows: семейства из .NET InstalledFontCollection (те же имена, что видит браузер); Linux: fc-list. Считается один раз.
@@ -332,6 +354,34 @@ function openPlayerWindow() {
 // счетчик записей: каждое окно помнит, до какой записи оно видело данные; свою запись окно видит сразу
 let dataVer = 0;
 const seen = new Map();
+// окна приложения (без окна игроков и окон книг): их просят дописать отложенные сохранения
+const appWins = new Set();
+// просьба окну дописать отложенные сохранения; ответ — win:flushed с тем же номером, иначе ждем не дольше ms
+let flushSeq = 0;
+const flushWait = new Map();
+ipcMain.on('win:flushed', (_, t) => {
+  const done = flushWait.get(t);
+  if (done) done();
+});
+function askFlush(win, ms, why = 'stale') {
+  return new Promise(res => {
+    if (!win || win.isDestroyed() || win.webContents.isCrashed()) return res();
+    const t = ++flushSeq;
+    let tm = null;
+    const done = () => {
+      clearTimeout(tm);
+      flushWait.delete(t);
+      res();
+    };
+    tm = setTimeout(done, ms);
+    flushWait.set(t, done);
+    try {
+      win.webContents.send('win:flush', t, why);
+    } catch (e) {
+      done();
+    }
+  });
+}
 function wrote(e) {
   const id = e.sender.id,
     upToDate = (seen.get(id) || 0) === dataVer;
@@ -413,6 +463,16 @@ function stdKeys(win, { tabs = true } = {}) {
       e.preventDefault();
       return wc.send('app:key', 'closeTab');
     }
+    // окно без вкладок (окно игроков): Ctrl+W закрывает окно — раньше это делало стандартное меню
+    if (!tabs && (i.control || i.meta) && !i.alt && !i.shift && i.code === 'KeyW') {
+      e.preventDefault();
+      return win.close();
+    }
+    // инструменты разработчика: F12 и Ctrl+Shift+I (стандартного меню больше нет)
+    if (i.key === 'F12' || ((i.control || i.meta) && i.shift && !i.alt && i.code === 'KeyI')) {
+      e.preventDefault();
+      return wc.toggleDevTools();
+    }
     if (i.key === 'F11' && !i.control && !i.alt) {
       e.preventDefault();
       win.setFullScreen(!win.isFullScreen());
@@ -437,6 +497,25 @@ function createWindow(q = {}, pos = null) {
   const query = { ...(process.argv.includes('--dbg') ? { dbg: '1' } : {}), ...q };
   win.loadFile(path.join(ROOT, 'app', 'index.html'), Object.keys(query).length ? { query } : undefined);
   stdKeys(win);
+  appWins.add(win);
+  const wcId = win.webContents.id;
+  // новое окно видело данные на момент загрузки: первый фокус не считает его устаревшим
+  win.webContents.on('did-finish-load', () => seen.set(wcId, dataVer));
+  // закрытие: сначала окно дописывает отложенные сохранения (лист, стол, лор, звук) и правку листа, потом закрывается.
+  // Окно не ответило за 3 с (зависло) — закрывается все равно.
+  let closing = false;
+  win.on('close', e => {
+    if (closing) return;
+    e.preventDefault();
+    closing = true;
+    askFlush(win, 3000, 'close').then(() => {
+      if (!win.isDestroyed()) win.destroy();
+    });
+  });
+  win.on('closed', () => {
+    appWins.delete(win);
+    seen.delete(wcId);
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExt(url);
     return { action: 'deny' };
@@ -448,10 +527,24 @@ function createWindow(q = {}, pos = null) {
       openExt(url);
     }
   });
+  return win;
 }
 
+// вторая копия программы: показать окно первой
+app.on('second-instance', () => {
+  const w = [...appWins].find(x => !x.isDestroyed());
+  if (!w) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+});
+
 app.whenReady().then(() => {
+  if (!SOLO) return;
   ensureDirs();
+  // без стандартного меню: в нем Ctrl+R перезагружал окно и терял отложенные сохранения.
+  // Масштаб, F11 и инструменты разработчика — в stdKeys; правка в полях (Ctrl+C/V/X/A/Z) на Windows работает без меню.
+  Menu.setApplicationMenu(null);
   const imgHandler = req => {
     try {
       const name = path.basename(new URL(req.url).pathname);
@@ -636,6 +729,8 @@ app.whenReady().then(() => {
   );
   ipcMain.handle('tpl:save', (e, t) => {
     wrote(e);
+    // время записи: восстановление из копии по нему решает, чей шаблон новее
+    t.updated = new Date().toISOString();
     writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
     return true;
   });
@@ -675,7 +770,6 @@ app.whenReady().then(() => {
     return r.filePath;
   });
   ipcMain.handle('bak:restore', async e => {
-    wrote(e);
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       defaultPath: BAK,
       filters: [{ name: 'Резервная копия', extensions: ['json'] }],
@@ -685,7 +779,9 @@ app.whenReady().then(() => {
     const j = readJSON(r.filePaths[0]);
     if (!j || j.kind !== 'backup') throw new Error('Это не резервная копия VTT Workshop');
     let chars = 0,
-      tpls = 0;
+      tpls = 0,
+      tplSkip = 0,
+      other = 0;
     // записи без id в копии пропускаются: иначе получился бы файл без имени
     for (const c of j.chars || []) {
       if (!c || !c.id) continue;
@@ -701,20 +797,34 @@ app.whenReady().then(() => {
     for (const [n, b64] of Object.entries(j.audio || {}))
       if (/^[a-f0-9]{20}\.[a-z0-9]+$/.test(n) && !fs.existsSync(path.join(AUDIODIR, n)))
         wfile(path.join(AUDIODIR, n), Buffer.from(b64, 'base64'));
+    // такой шаблон уже есть — остается свой, если только копия не новее (по полю updated; без него — свой)
     for (const t of j.templates || []) {
       if (!t || !t.id) continue;
-      writeJSON(path.join(TPLS, safeId(t.id) + '.json'), t);
+      const p = path.join(TPLS, safeId(t.id) + '.json');
+      if (fs.existsSync(p)) {
+        const cur = readJSON(p);
+        if (cur && !(t.updated && t.updated > (cur.updated || ''))) {
+          tplSkip++;
+          continue;
+        }
+      }
+      writeJSON(p, t);
       tpls++;
     }
     if (Array.isArray(j.fragments) && j.fragments.length) {
       const cur = readJSON(FRAG, []);
-      const ids = new Set(cur.map(f => f.id));
-      wfile(FRAG, JSON.stringify([...cur, ...j.fragments.filter(f => !ids.has(f.id))]));
+      const ids = new Set(cur.map(f => f.id)),
+        add = j.fragments.filter(f => !ids.has(f.id));
+      if (add.length) {
+        wfile(FRAG, JSON.stringify([...cur, ...add]));
+        other++;
+      }
     }
     for (const [k, v] of Object.entries(j.store || {})) {
       const p = path.join(DATA, 'store-' + safeId(k) + '.json');
       if (!fs.existsSync(p)) {
         writeJSON(p, v);
+        other++;
         continue;
       }
       // оглавление хранилища частями: недостающие книги и сцены из копии дописываются в список
@@ -724,10 +834,13 @@ app.whenReady().then(() => {
         if (add.length) {
           cur.parts.push(...add);
           writeJSON(p, cur);
+          other++;
         }
       }
     }
-    return { chars, tpls };
+    // счетчик записей — только если что-то записано: тогда другие окна перечитают данные
+    if (chars || tpls || other) wrote(e);
+    return { chars, tpls, tplSkip };
   });
   ipcMain.handle('file:saveDataUrl', async (e, name, url) => {
     const ext = path.extname(name).slice(1) || 'png';
@@ -770,7 +883,15 @@ app.whenReady().then(() => {
       icon: path.join(ROOT, 'app', 'assets', 'brand', 'app-icon-256.png'),
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
     });
-    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // ссылки из книги открываются в браузере, окно книги со своего файла не уходит
+    w.webContents.setWindowOpenHandler(({ url }) => {
+      openExt(url);
+      return { action: 'deny' };
+    });
+    w.webContents.on('will-navigate', (ev, url) => {
+      ev.preventDefault();
+      openExt(url);
+    });
     await w.loadURL(require('url').pathToFileURL(file).href + '#page=' + Math.max(1, Number(page) || 1));
     return true;
   });
@@ -788,11 +909,13 @@ app.whenReady().then(() => {
     wrote(e);
     const p = kvPath(k);
     if (v === null || v === undefined) {
-      // и файл со старым именем (его прочитал бы kvRead — запись «воскресла» бы)
-      const old = path.join(DATA, 'store-' + String(k).replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
-      for (const f of new Set([p, /[^ -~]/.test(String(k)) ? p : old]))
+      // старый файл не удаляется (он мог быть общим для нескольких ключей): если он есть, под новым именем пишется null —
+      // kvRead видит «удалено» и до старого файла не доходит
+      const old = kvOld(k);
+      if (old && fs.existsSync(old)) wfile(p, 'null');
+      else
         try {
-          fs.unlinkSync(f);
+          fs.unlinkSync(p);
         } catch (err) {
           /* файла уже нет */
         }
@@ -804,9 +927,11 @@ app.whenReady().then(() => {
   ipcMain.handle('img:inline', (_, s) => inl(s));
   // вкладка в отдельном окне: то же приложение, открытое сразу на нужном месте
   // данные поменяло другое окно с тех пор, как это окно их видело? (окно перечитывает их, когда снова получает фокус)
-  ipcMain.handle('data:stale', e => {
-    const id = e.sender.id,
-      stale = (seen.get(id) || 0) < dataVer;
+  // перед ответом остальные окна дописывают отложенные сохранения (ждем подтверждения, не дольше 2 с)
+  ipcMain.handle('data:stale', async e => {
+    const id = e.sender.id;
+    await Promise.all([...appWins].filter(w => !w.isDestroyed() && w.webContents.id !== id).map(w => askFlush(w, 2000)));
+    const stale = (seen.get(id) || 0) < dataVer;
     seen.set(id, dataVer);
     return stale;
   });

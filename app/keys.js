@@ -163,13 +163,17 @@ document.addEventListener(
     }
     if (mod && !e.altKey && e.code === 'KeyS') {
       e.preventDefault();
-      const st = G$.state;
-      if (st && st.view === 'char' && st.char) {
-        // в режиме «Править» сохраняется по кнопке «Готово»: там можно и отменить правки
-        if (Sheet.editing()) return toast('Идет правка: сохранить — кнопкой «Готово»');
-        return api.charSave(st.char).then(() => toast('Сохранено'));
-      }
-      return toast('Все сохраняется само');
+      // поле с фокусом теряет его: его change успевает поставить запись в очередь; затем пишется все отложенное сразу
+      const a = document.activeElement;
+      if (a && a !== document.body && typeof a.blur === 'function') a.blur();
+      return (async () => {
+        await (G$.flushAll ? G$.flushAll() : Promise.resolve()).catch(() => {});
+        const st = G$.state;
+        // в режиме «Править» лист сохраняется по кнопке «Готово»: там можно и отменить правки
+        if (st && st.view === 'char' && st.char && Sheet.editing()) return toast('Идет правка: сохранить — кнопкой «Готово»');
+        if (st && st.view === 'char' && st.char) await api.charSave(st.char);
+        toast('Сохранено');
+      })();
     }
     if (mod && !e.altKey && e.code === 'Comma' && !inField()) {
       e.preventDefault();

@@ -1,3 +1,4 @@
+import { G$ } from './reg.js';
 import { $, esc, toast } from './util.js';
 // Вкладки, как в браузере: несколько персонажей и инструментов открыты одновременно.
 // Вкладка помнит свое место (экран, персонаж и вкладка листа, книга и страница лора, раздел хроники) и свою историю «назад/вперед».
@@ -172,17 +173,26 @@ function close(id = act) {
   paint();
   persist();
 }
-// несохраненное на листе пишется до того, как новое окно прочитает персонажа с диска
-async function flush() {
+// все несохраненное (лист, стол, лор, звук и др.) пишется до того, как новое окно прочитает данные с диска.
+// Выносится активная вкладка — правка листа завершается с сохранением, как при переходе
+async function flush(id = act) {
+  if (G$.flushAll) await G$.flushAll({ final: id === act });
+  else if (A.state.view === 'char' && A.state.char) await api.charSave(A.state.char);
   const t = cur();
   if (t) t.snap = snap();
-  if (A.state.view === 'char' && A.state.char) await api.charSave(A.state.char);
+}
+// записать место активной вкладки и все вкладки (перед закрытием окна)
+function keep() {
+  if (!A || !bar) return;
+  const t = cur();
+  if (t) t.snap = snap();
+  persist();
 }
 // вынести вкладку в отдельное окно; из окна она уходит, если там остаются другие
 async function detach(id = act, pos = null) {
   const t = tabs.find(x => x.id === id);
   if (!t) return;
-  await flush();
+  await flush(id);
   await api.winOpen({ ...t.snap, title: t.title }, pos);
   close(id);
   if (tabs.length === 1 && tabs[0].id === id) toast('Вкладка открыта в новом окне, здесь — список персонажей');
@@ -192,7 +202,7 @@ async function detachGroup(gid, pos = null) {
   const g = grp(gid),
     L = tabs.filter(t => t.g === gid);
   if (!g || !L.length) return;
-  await flush();
+  await flush(L.some(t => t.id === act) ? act : null);
   await api.winOpen({ multi: L.map(t => ({ ...t.snap, title: t.title })), group: { name: g.name, color: g.color } }, pos);
   if (L.length === tabs.length) return toast('Группа открыта в новом окне');
   const wasAct = L.some(t => t.id === act),
@@ -330,7 +340,11 @@ function tabMenu(id, x, y) {
       if (k === 'close') return close(id);
       if (k === 'others' || k === 'right') {
         tabs = k === 'others' ? [t] : tabs.slice(0, i + 1);
-        return show(tabs.some(z => z.id === act) ? act : id);
+        persist();
+        return show(tabs.some(z => z.id === act) ? act : id).then(() => {
+          paint();
+          persist();
+        });
       }
     }
   );
@@ -424,13 +438,15 @@ function bind() {
   // перетаскивание вкладки или группы по строке. Вкладка, отпущенная между вкладками группы или на ярлык группы, входит в нее;
   // вытащенная к краю группы — выходит. За пределы строки или окна — в новое окно.
   let drag = null, // { tab } | { group }
-    dropped = false;
+    dropped = false,
+    orig = null; // порядок и группы до перетаскивания: отмена (Esc) их возвращает
   bar.addEventListener('dragstart', e => {
     const t = e.target.closest('[data-tabid]'),
       g = e.target.closest('[data-tabg]');
     if (!t && !g) return;
     drag = t ? { tab: t.dataset.tabid } : { group: g.dataset.tabg };
     dropped = false;
+    orig = { tabs: tabs.slice(), g: tabs.map(x => x.g) };
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/vtt-tab', t ? t.dataset.tabid : g.dataset.tabg);
   });
@@ -489,15 +505,31 @@ function bind() {
     persist();
   });
   bar.addEventListener('dragend', e => {
-    const d = drag;
+    const d = drag,
+      o = orig;
     drag = null;
+    orig = null;
     if (dropped || !d) return;
+    // перетаскивание не закончилось сбросом на строку (Esc или отпущено мимо): порядок и группы — как были
+    const undo = () => {
+      if (!o) return;
+      tabs = o.tabs.filter(t => tabs.includes(t));
+      tabs.forEach(t => {
+        const k = o.tabs.indexOf(t);
+        if (o.g[k]) t.g = o.g[k];
+        else delete t.g;
+      });
+    };
     const br = bar.getBoundingClientRect(),
       outWin = e.screenX < screenX || e.screenX > screenX + outerWidth || e.screenY < screenY || e.screenY > screenY + outerHeight,
       farFromBar = e.clientY > br.bottom + 60 || e.clientY < br.top - 40,
       pos = { x: Math.max(0, e.screenX - 120), y: Math.max(0, e.screenY - 20) };
     // отпустили за пределами строки вкладок (координаты 0,0 бывают, когда окно потеряло мышь — тоже считаем «снаружи»)
-    if (outWin || farFromBar || (e.screenX === 0 && e.screenY === 0)) return d.tab ? detach(d.tab, pos) : detachGroup(d.group, pos);
+    if (outWin || farFromBar || (e.screenX === 0 && e.screenY === 0)) {
+      undo();
+      return d.tab ? detach(d.tab, pos) : detachGroup(d.group, pos);
+    }
+    if (e.dataTransfer && e.dataTransfer.dropEffect === 'none') undo();
     paint();
     persist();
   });
@@ -540,9 +572,16 @@ function bind() {
   // Ctrl+W в приложении присылает оболочка (в браузере его перехватить нельзя)
   if (api.onAppKey) api.onAppKey(k => k === 'closeTab' && close());
   addEventListener('beforeunload', () => {
-    const t = cur();
-    if (t) t.snap = snap();
-    persist();
+    keep();
+    // и отложенные сохранения — то, что успеет уйти. После восстановления из копии (home.js ставит vtt:afterReload)
+    // не пишется ничего: старые данные в памяти затерли бы восстановленные
+    let restored = false;
+    try {
+      restored = !!sessionStorage.getItem('vtt:afterReload');
+    } catch (e) {
+      /* хранилище недоступно */
+    }
+    if (!restored && G$.flushAll) void G$.flushAll({ final: true });
   });
 }
 // a: { state, NAV, navSnap, navTo, loreWhere, chronWhere, book }
@@ -599,6 +638,7 @@ async function initTabs(a) {
 export const Tabs = {
   initTabs,
   sync,
+  keep,
   open,
   close,
   detach,

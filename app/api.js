@@ -105,6 +105,7 @@ import { G$ } from './reg.js';
       return true;
     },
     onAppKey() {},
+    onFlush() {},
     async dataStale() {
       return false;
     },
