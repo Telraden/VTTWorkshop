@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
+    "@iconify-json/game-icons": "^1.2.4",
     "electron": "^45.4.1",
     "eslint": "^8.57.1",
     "globals": "^17.14.0",

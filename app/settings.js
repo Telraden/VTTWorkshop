@@ -123,6 +123,8 @@ function about(v) {
     <p class="muted">GURPS \
     — торговая марка Steve Jackson Games. Данные библиотеки GURPS (черты, навыки, техники, заклинания, снаряжение) взяты из GCS master library Ричарда Уилкса \
     под лицензией Mozilla Public License 2.0; текст лицензии лежит в systems/gurps4/lib.</p>
+    <p class="muted">Значки систем и символы Картографа — game-icons.net (Lorc, Delapouite и другие авторы) \
+    под лицензией Creative Commons Attribution 3.0, перекрашены в стиль приложения; список авторов — assets/CREDITS-game-icons.txt.</p>
     <p class="muted">Где хранятся данные: <span id="dd">\
     </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p></section>`;
   api.dataDir().then(d => {

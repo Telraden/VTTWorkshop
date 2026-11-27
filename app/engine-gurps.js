@@ -118,6 +118,7 @@ const GURPS4 = (() => {
             local_notes: p.text,
             src: 'S',
             reference: tg,
+            icon: X.art && X.art.perks ? X.art.perks + i + '.svg' : undefined,
           })),
           ...(X.abilities || []).map((a, i) => ({
             id: 'sa-' + i,
@@ -127,8 +128,8 @@ const GURPS4 = (() => {
             local_notes: `Цена: ${a.cost}. Основа в GURPS: ${a.base}. ${a.text}`,
             src: 'S',
             reference: tg,
-            // значок умения — значок его класса
-            icon: ((X.classes || []).find(k => k.name === a.cls) || {}).icon,
+            // значок умения — свой рисунок (X.art.abilities), иначе значок его класса
+            icon: X.art && X.art.abilities ? X.art.abilities + i + '.svg' : ((X.classes || []).find(k => k.name === a.cls) || {}).icon,
           })),
         ];
         const sk = [
@@ -712,7 +713,7 @@ const GURPS4 = (() => {
     const I = (S.lib || {}).icons || {},
       n = String((x && x.name) || ''),
       v = I[kind + '|' + n] || I[kind + '|' + n.split(' (')[0]];
-    if (!v) return x && x.icon ? icoTag(x.icon) : '';
+    if (!v) return x && x.icon ? (/\.svg$/i.test(x.icon) ? `<span class="g-ic" style="--i:url('${x.icon}')"></span>` : icoTag(x.icon)) : '';
     const f = `systems/${S.libFrom || S.base || S.id}/icons/${v[0] === 'i' ? 'items' : 'categories'}/${v.slice(2)}.svg`;
     return `<span class="g-ic" style="--i:url('${f}')"></span>`;
   };

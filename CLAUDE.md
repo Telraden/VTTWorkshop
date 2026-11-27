@@ -24,7 +24,7 @@
 - Вид версии: `0.031a`, `0.031b`… Каждая пересборка с правками — следующая буква. Крупный набор изменений — следующий номер (`0.032a`).
 - Менять в трех местах: `APP.version` в `app/app.js`; `version` в `package.json` (вид `0.0.32`); параметры `makensis` (`-DVERSION=0.0.32 -DDISPLAYVER=0.032x`).
 - Имя установщика: `VTT-Workshop-Setup-0.032x.exe`.
-- Последний выпуск: 0.036b.
+- Последний выпуск: 0.036c.
 
 ## Устройство
 
@@ -34,7 +34,7 @@
 - `app/systems/<система>/` — данные систем; `app/lore/` — лор; `app/assets/` — иконки, рамки токенов, бренд.
 - `util.js` — точка входа (фасад) для `u-base`, `u-dice`, `u-themes`, `u-inv`, `u-ammo`; остальные модули импортируют из `util.js`.
 - Крупные модули, которые еще стоит разобрать: `mass.js`, `attack.js` (одна функция атаки ~590 строк), `sheet.js`.
-- `tools/` — служебные скрипты: `deps.js` (граф зависимостей), `ascii-names.js`, `format.js`, `split-*.py|js` (разбор больших модулей), `unused-imports.py`.
+- `tools/` — служебные скрипты: `deps.js` (граф зависимостей), `ascii-names.js`, `format.js`, `split-*.py|js` (разбор больших модулей), `unused-imports.py`, `icon-open.js` (значки систем и символы Картографа из game-icons.net по `design/icons-v2/open/mapping.json`).
 
 ## Команды
 

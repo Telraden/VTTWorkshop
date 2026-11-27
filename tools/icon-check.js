@@ -9,7 +9,10 @@ const PARTS = path.join(__dirname, '..', 'design', 'icons-v2', 'gpt', 'parts');
 const names = t => {
   const l = t.replace(/\r/g, '').split('\n'),
     h = l.findIndex(x => /^NAME \|/.test(x));
-  return l.slice(h + 1).map(x => x.split(' | ')[0].trim()).filter(Boolean);
+  return l
+    .slice(h + 1)
+    .map(x => x.split(' | ')[0].trim())
+    .filter(Boolean);
 };
 const arg = process.argv[2];
 if (!arg) {
@@ -24,7 +27,9 @@ const files = fs.statSync(arg).isDirectory()
       .map(f => path.join(arg, f))
   : [arg];
 const shape = b =>
-  (b.match(/<(path|circle|rect|ellipse|polygon|polyline)\b[^>]*?(d="[^"]*"|cx="[^"]*"\s+cy="[^"]*"\s+r="[^"]*"|points="[^"]*"|x="[^"]*"\s+y="[^"]*"\s+width="[^"]*"\s+height="[^"]*")/) || [])[0] || '';
+  (b.match(
+    /<(path|circle|rect|ellipse|polygon|polyline)\b[^>]*?(d="[^"]*"|cx="[^"]*"\s+cy="[^"]*"\s+r="[^"]*"|points="[^"]*"|x="[^"]*"\s+y="[^"]*"\s+width="[^"]*"\s+height="[^"]*")/
+  ) || [])[0] || '';
 let bad = 0;
 const allShapes = {};
 for (const f of files) {
@@ -57,7 +62,8 @@ for (const f of files) {
 const cross = Object.values(allShapes).filter(v => v.length > 1);
 if (files.length > 1 && cross.length) {
   console.log(`\nОдинаковый контур в разных пакетах: ${cross.length} групп, например:`);
-  for (const v of cross.sort((a, b) => b.length - a.length).slice(0, 10)) console.log(`  ${v.length}: ${v.slice(0, 8).join(', ')}${v.length > 8 ? '…' : ''}`);
+  for (const v of cross.sort((a, b) => b.length - a.length).slice(0, 10))
+    console.log(`  ${v.length}: ${v.slice(0, 8).join(', ')}${v.length > 8 ? '…' : ''}`);
 }
 console.log(`\nразных контуров: ${Object.keys(allShapes).length}; пакетов с ошибками: ${bad} из ${files.length}`);
 process.exit(bad || cross.length ? 1 : 0);
