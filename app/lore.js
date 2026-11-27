@@ -58,16 +58,76 @@ const Lore = (() => {
     });
     return b;
   };
-  async function load() {
+  // загрузка идет один раз за вызов: одновременные ensure() ждут одну и ту же загрузку
+  let loadP = null;
+  const load = () => loadP || (loadP = loadNow().finally(() => (loadP = null)));
+  async function loadNow() {
     db = (await Parts.load('lore', 'books')) || { books: [] };
     db.books = db.books || [];
     db.books.forEach(scrub);
     loaded = true;
     try {
+      if (await stdSync()) await Parts.save('lore', 'books', db);
+      if (stdMark) {
+        stdMark = false;
+        await api.kvSet('lore:std', { seeded: true });
+      }
+    } catch (e) {
+      console.error('stdSync', e);
+    }
+    try {
       await relink();
     } catch (e) {
       console.error('relink', e);
     }
+  }
+  // Справочники сеттингов из комплекта (app/lore/<k>.json):
+  // - при первом запуске ставятся сами (отметка kv lore:std, удаленный потом справочник больше не возвращается);
+  // - если в комплекте новее (rev), у поставленного справочника обновляются страницы, которых пользователь не правил
+  //   (у страниц комплекта время правки — ровно полночь, правка в приложении ставит настоящее время), и добавляются новые;
+  //   свои страницы и свои правки остаются.
+  const STD_AUTO = ['tes', 'wow', 'touhou', 'dnd', 'pf'];
+  const untouched = p => /T00:00:00(\.000)?Z$/.test(String(p.updated || ''));
+  let stdMark = false;
+  async function stdSync() {
+    const mark = (await api.kvGet('lore:std', null)) || {};
+    let changed = false;
+    for (const k of STD_AUTO) {
+      let j;
+      try {
+        j = await api.assetJson('lore/' + k + '.json');
+      } catch (e) {
+        continue;
+      }
+      if (!j || !Array.isArray(j.pages)) continue;
+      const rev = Number(j.rev) || 1,
+        b = db.books.find(x => x.std === k);
+      if (!b) {
+        // автопроверки (Playwright) начинают с пустого лора: ставим справочники только по их просьбе (vtt-test-std)
+        if (mark.seeded || (navigator.webdriver && !localStorage.getItem('vtt-test-std'))) continue;
+        const nb = { id: uid(), std: k, stdRev: rev, name: j.name, kind: j.kind || 'setting', desc: j.desc, cats: j.cats, pages: j.pages };
+        scrub(nb);
+        db.books.push(nb);
+        changed = true;
+        continue;
+      }
+      if ((b.stdRev == null ? 1 : Number(b.stdRev) || 0) >= rev) continue;
+      const mine = new Map((b.pages || []).map(p => [p.id, p]));
+      for (const np of j.pages) {
+        const p = mine.get(np.id);
+        if (!p) (b.pages = b.pages || []).push({ ...np });
+        else if (untouched(p)) Object.assign(p, np);
+      }
+      if (j.name && /краткая справка/.test(b.name || '')) b.name = j.name;
+      b.desc = j.desc || b.desc;
+      b.cats = [...new Set([...(j.cats || []), ...(b.cats || [])])];
+      b.stdRev = rev;
+      scrub(b);
+      changed = true;
+    }
+    // отметка ставится после записи книг (в load), чтобы сбой записи не оставил лор пустым навсегда
+    if (!mark.seeded && !(navigator.webdriver && !localStorage.getItem('vtt-test-std'))) stdMark = true;
+    return changed;
   }
   // связь персонажа с кампанией: по id книги (campId), имя остается подписью. Старые данные (только имя) привязываются здесь.
   const inCamp = (c, b) => !!b && (c.campId ? c.campId === b.id : !!c.campaign && c.campaign === b.name);

@@ -363,6 +363,7 @@ function makeEvents(X) {
             X.db.books.push({
               id: uid(),
               std: k,
+              stdRev: Number(j.rev) || 1,
               name: j.name,
               kind: j.kind || 'setting',
               desc: j.desc,
