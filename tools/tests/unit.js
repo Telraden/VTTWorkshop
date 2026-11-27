@@ -353,7 +353,7 @@ b`,
     {
       const T = G.lib.traits,
         no = T.filter(t => !GURPS4.descOf(G, t)).map(t => t.name);
-      eq('GURPS: без описания остаются только 8 черт Martial Arts, у которых нет заметок в данных', no.length, 8);
+      eq('GURPS: без описания остается только Secret Knowledge (в Martial Arts нет ее раздела)', no.join(), 'Secret Knowledge (@Skill@)');
       eq('GURPS: описание находится по названию без уточнения в скобках', !!GURPS4.descOf(G, { name: 'Ally (@Who@)' }), true);
       eq(
         'GURPS: у всех фобий одно общее описание',
@@ -407,14 +407,14 @@ b`,
         '<span class="nm2"><span>Огненный шар</span><small>Fireball</small></span>'
       );
       eq(
-        'GURPS: описания есть у техник и заклинаний Basic Set',
+        'GURPS: описания есть у техник Basic Set и Martial Arts (29 + 86) и заклинаний Basic Set',
         [
           /^Захват руки: /.test(GURPS4.descOf(G, { name: 'Arm Lock (Judo)', difficulty: 'tech/a', tech: true })),
           /^Огненный шар: /.test(GURPS4.descOf(G, { name: 'Fireball', college: ['Fire'], difficulty: 'iq/h' })),
           Object.keys(L.desc).filter(k => k.startsWith('q|')).length,
           Object.keys(L.desc).filter(k => k.startsWith('p|')).length,
         ],
-        [true, true, 29, 91]
+        [true, true, 115, 91]
       );
     }
     // атаки без оружия есть всегда (Basic Set, с. 271); надбавка Карате — за кубик базового укола (с. 203)
