@@ -164,13 +164,15 @@ const TRAVEL = {
     ],
     checks: [{ id: 'ghike', ru: 'Бросок Hiking удался (+20%)', mul: 1.2 }],
     // множитель пути от местности, дороги, погоды и броска: дорога в хорошую погоду — обычная местность при любом окружении;
-    // в дождь грунтовка — очень плохая, хорошая и лучшая — обычная; дождь вне дороги — вдвое медленнее
+    // в дождь грунтовка — очень плохая, хорошая и лучшая — обычная; дождь вне дороги — вдвое медленнее;
+    // в снег и наледь любая дорога — обычная местность (не хорошая), и поверх идет поправка погоды (B351)
     mulOf: v => {
       const M = TRAVEL.gurps4.mods,
         o = (k, id) => M.find(m => m.id === k).opts.find(x => x.id === (id || '')) || M.find(m => m.id === k).opts[0];
       const rain = v.gwx === 'rain',
+        cold = ['snow1', 'snow2', 'icy'].includes(v.gwx),
         road = v.groad || '';
-      let mul = road ? (rain ? (road === 'dirt' ? 0.2 : 1) : road === 'best' ? 1.25 : 1) : o('gterr', v.gterr).mul;
+      let mul = road ? (rain ? (road === 'dirt' ? 0.2 : 1) : road === 'best' && !cold ? 1.25 : 1) : o('gterr', v.gterr).mul;
       if (rain && !road) mul *= 0.5;
       if (v.gwx === 'snow1' || v.gwx === 'icy') mul *= 0.5;
       if (v.gwx === 'snow2') mul *= 0.25;

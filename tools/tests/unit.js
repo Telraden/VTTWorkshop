@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
     p = await b.newPage(),
     errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://localhost:8765/index.html');
+  await p.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(1200);
@@ -309,6 +309,61 @@ b`,
       eq('Дальность «x15/x20» при СЛ 12: 180 и 240', sl('x15/x20'), [180, 240]);
       eq('Дальность «2,200» без дроби: только предел', sl('2,200'), [0, 2200]);
       eq('Дальность «—»: предела нет', sl('—'), [0, 0]);
+    }
+    // луки и арбалеты (Basic Set, с. 270): урон и дальность по СЛ оружия; лук сильнее стрелка не годится, арбалет — дольше взвод
+    {
+      const bow = {
+          name: 'Longbow',
+          weapons: [
+            {
+              damage: 'thr+2 imp',
+              range: 'x15/x20',
+              shots: '1(2)',
+              strength: '11†',
+              ranged: true,
+              defaults: [
+                { type: 'dx', modifier: -5 },
+                { type: 'skill', name: 'Bow' },
+              ],
+            },
+          ],
+        },
+        xb = {
+          name: 'Crossbow',
+          weapons: [
+            {
+              damage: 'thr+4 imp',
+              range: 'x20/x25',
+              shots: '1(4)',
+              strength: '7†',
+              ranged: true,
+              defaults: [
+                { type: 'dx', modifier: -4 },
+                { type: 'skill', name: 'Crossbow' },
+              ],
+            },
+          ],
+        },
+        w = (st, it) => {
+          const d = { attrs: { st: st - 10 }, skills: [], traits: [], equip: [it] };
+          return GURPS4.weapons(d).find(x => x.item === it.name);
+        },
+        b0 = w(12, bow),
+        b1 = w(12, { ...bow, bowST: 10 }),
+        b2 = w(12, { ...bow, bowST: 13 }),
+        x1 = w(10, { ...xb, bowST: 12 }),
+        x2 = w(10, { ...xb, bowST: 14 }),
+        x3 = w(10, { ...xb, bowST: 15 });
+      eq('Лук без своей СЛ: по СЛ стрелка 12 — 1d+1, 180/240', [b0.damage, b0.range], ['1d+1 imp', '180/240']);
+      eq('Лук СЛ 10 у стрелка СЛ 12: 1d imp, 150/200', [b1.damage, b1.range, b1.skill != null], ['1d imp', '150/200', true]);
+      eq('Лук СЛ 13 у стрелка СЛ 12: стрелять нельзя', b2.skill, null);
+      eq(
+        'Арбалет СЛ 12 у стрелка СЛ 10: 1d+3, 240/300, перезарядка 8',
+        [x1.damage, x1.range, x1.shots, x1.skill != null],
+        ['1d+3 imp', '240/300', '1(8)', true]
+      );
+      eq('Арбалет на 4 СЛ сильнее: перезарядка 20', x2.shots, '1(20)');
+      eq('Арбалет на 5 СЛ сильнее: перезарядить нельзя', /нельзя/.test(x3.note), true);
     }
     // предел недостатков: в него входят сниженные атрибуты (Basic Set, с. 11)
     {

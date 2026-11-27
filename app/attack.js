@@ -1070,10 +1070,12 @@ function makeAttack(T) {
               loc = PART_LOC[part] || part;
             // часть тела за укрытием токена: осколок попадает в укрытие (Basic Set, с. 414); если у укрытия задано СП,
             // оно прибавляется к СП цели, как при стрельбе сквозь укрытие (с. 408); не задано — осколок остановлен
-            const behind = (FRAG_COVER[q.fcov] || []).includes(part),
+            // за низким укрытием торс закрыт наполовину, как у стрелка за укрытием (Basic Set, с. 407): на 4–6 по 1d осколок попадает в укрытие
+            const half = q.fcov === 'low' && part === 'torso' && d6() >= 4,
+              behind = (FRAG_COVER[q.fcov] || []).includes(part) || half,
               cdr = behind ? Number(q.fcovdr) || 0 : 0;
             if (behind && !cdr) {
-              fl.push(`${GURPS4.LOC[loc][0].toLowerCase()} — в укрытие`);
+              fl.push(`${GURPS4.LOC[loc][0].toLowerCase()} — в укрытие${half ? ' (торс закрыт наполовину, 1d: 4–6)' : ''}`);
               continue;
             }
             const w = GURPS4.injury({ dmg: Math.max(0, xr(frag.expr)), type: 'cut', dr: drq(loc, 'cut') + cdr, loc, hp: hpq });
