@@ -1,0 +1,32 @@
+Часть 22. GURPS: значки навыков, черт и заклинаний (1–40 из 470), строки 1–20 из batch-012.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+item-absent-mindedness | Absent-Mindedness | 
+item-absolute-direction | Absolute Direction | 
+item-absolute-timing | Absolute Timing | 
+item-accounting | Accounting | 
+item-acrobatic-stand | Acrobatic Stand | 
+item-acrobatics | Acrobatics | 
+item-acting | Acting | 
+item-acute-hearing | Acute Hearing | 
+item-acute-taste-and-smell | Acute Taste & Smell | 
+item-acute-touch | Acute Touch | 
+item-acute-vision | Acute Vision | 
+item-addiction | Addiction (…) | 
+item-administration | Administration | 
+item-aggressive-parry | Aggressive Parry | 
+item-alchemy | Alchemy | 
+item-alcoholism | Alcoholism | 
+item-ally | Ally (…) | 
+item-ambidexterity | Ambidexterity, Ambidexterity | 
+item-animal-empathy | Animal Empathy | 
+item-animal-handling | Animal Handling | 

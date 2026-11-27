@@ -1,0 +1,32 @@
+Часть 74. GURPS (дополнительно): свои значки черт (1–40 из 473), строки 21–40 из batch-039.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-arm-dx | Arm DX — Ловкость рук (ЛВ рук) | черта
+trait-arm-st | Arm ST — Сила рук (СЛ рук) | черта
+trait-attentive | Attentive — Внимательность к делу | черта
+trait-autophobia | Autophobia | черта
+trait-autotrance | Autotrance — Самотранс | черта
+trait-average-wealth | Average Wealth — Средний достаток | черта
+trait-bad-back | Bad Back — Больная спина | черта
+trait-bad-grip | Bad Grip — Слабая хватка | черта
+trait-bad-reputation | Bad Reputation — Дурная репутация | черта
+trait-bad-smell | Bad Smell — Дурной запах | черта
+trait-bestial | Bestial — Звериность | черта
+trait-binding | Binding — Путы | черта
+trait-blessed | Blessed — Благословенный | черта
+trait-blunt-claws | Blunt Claws — Тупые когти | черта
+trait-bowlegged | Bowlegged — Кривоногость | черта
+trait-brachiator | Brachiator — Брахиатор | черта
+trait-breath-holding | Breath-Holding — Задержка дыхания | черта
+trait-broad-minded | Broad-Minded — Широта взглядов | черта
+trait-brontophobia | Brontophobia | черта
+trait-bully | Bully — Задира | черта

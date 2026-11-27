@@ -1,0 +1,26 @@
+Часть 72. GURPS (дополнительно): свои значки навыков (121–134 из 134), строки 1–14 из batch-038.txt. Значков: 14.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 14 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+skill-symbol-magic-strengthen | Symbol Magic: Strengthen — Магия символов: Усиление | навык
+skill-symbol-magic-transform | Symbol Magic: Transform — Магия символов: Превращение | навык
+skill-symbol-magic-water | Symbol Magic: Water — Магия символов: Вода | навык
+skill-symbol-magic-weaken | Symbol Magic: Weaken — Магия символов: Ослабление | навык
+skill-tranquility | Tranquility — Умиротворение | навык
+skill-transformation | Transformation — Превращение | навык
+skill-true-sight | True Sight — Истинное зрение | навык
+skill-truth | Truth — Правда | навык
+skill-universal-antidote | Universal Antidote — Универсальное противоядие | навык
+skill-water-breathing | Water Breathing — Дыхание под водой | навык
+skill-water-walking | Water-Walking — Хождение по воде | навык
+skill-weakness | Weakness — Слабость | навык
+skill-wisdom | Wisdom — Мудрость | навык
+skill-youth | Youth — Молодость | навык

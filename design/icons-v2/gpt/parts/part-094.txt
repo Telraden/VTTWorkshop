@@ -1,0 +1,32 @@
+Часть 94. GURPS (дополнительно): свои значки черт (401–440 из 473), строки 21–40 из batch-049.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-very-fat | Very Fat — Очень тучный | черта
+trait-very-rapid-healing | Very Rapid Healing — Очень быстрое заживление | черта
+trait-very-wealthy | Very Wealthy — Очень богат | черта
+trait-vibration-sense | Vibration Sense — Чувство вибраций | черта
+trait-visualization | Visualization — Визуализация | черта
+trait-vulnerability | Vulnerability — Уязвимость | черта
+trait-walk-on-air | Walk On Air — Хождение по воздуху | черта
+trait-walk-on-liquid | Walk On Liquid — Хождение по жидкости | черта
+trait-weak-bite | Weak Bite — Слабый укус | черта
+trait-weakness | Weakness — Слабость | черта
+trait-wealthy | Wealthy — Богатство | черта
+trait-wild-talent | Wild Talent — Дикий талант | черта
+trait-xenophilia | Xenophilia — Ксенофилия | черта
+trait-xenophobia | Xenophobia | черта
+trait-zeroed | Zeroed — Вне учета | черта
+trait-armor-familiarity | Armor Familiarity | черта
+trait-biting-mastery | Biting Mastery — Мастерство укуса | черта
+trait-chi-resistance | Chi Resistance | черта
+trait-cotton-stomach | Cotton Stomach — Ватный живот | черта
+trait-drunken-fighting | Drunken Fighting — Пьяный бой | черта

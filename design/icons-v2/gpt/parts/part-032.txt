@@ -1,0 +1,32 @@
+Часть 32. GURPS: значки навыков, черт и заклинаний (201–240 из 470), строки 1–20 из batch-017.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+item-herb-lore | Herb Lore | 
+item-heroic-archer | Heroic Archer | 
+item-hidden-lore | Hidden Lore | 
+item-high-pain-threshold | High Pain Threshold | 
+item-higher-purpose | Higher Purpose (…) | 
+item-hiking | Hiking | 
+item-history | History, History | 
+item-holdout | Holdout | 
+item-honesty | Honesty | 
+item-hook | Hook | 
+item-horse-archery | Horse Archery | 
+item-housekeeping | Housekeeping | 
+item-hypnotic-hands | Hypnotic Hands | 
+item-hypnotism | Hypnotism | 
+item-immovable-stance | Immovable Stance | 
+item-impulsiveness | Impulsiveness | 
+item-initial-carving | Initial Carving | 
+item-innate-attack | Innate Attack (Burn), Innate Attack (Corrosion), Innate Attack (Crush) | и еще 9
+item-insomniac | Insomniac | 
+item-insubstantiality | Insubstantiality | 

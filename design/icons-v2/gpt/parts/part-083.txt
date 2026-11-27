@@ -1,0 +1,32 @@
+Часть 83. GURPS (дополнительно): свои значки черт (201–240 из 473), строки 1–20 из batch-044.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-infectious-attack | Infectious Attack — Заразная атака | черта
+trait-infravision | Infravision — Инфразрение | черта
+trait-injury-tolerance | Injury Tolerance — Устойчивость к травмам | черта
+trait-innumerate | Innumerate — Неспособность к счету | черта
+trait-invertebrate | Invertebrate — Беспозвоночное | черта
+trait-jumper | Jumper | черта
+trait-killjoy | Killjoy — Нет радости | черта
+trait-kleptomania | Kleptomania — Клептомания | черта
+trait-language | Language: @Language@ | черта
+trait-large-piercing-striker | Large Piercing Striker | черта
+trait-legal-enforcement-powers | Legal Enforcement Powers — Полномочия стража закона | черта
+trait-legal-immunity | Legal Immunity — Правовой иммунитет | черта
+trait-less-sleep | Less Sleep — Мало сна | черта
+trait-lifebane | Lifebane — Губитель жизни | черта
+trait-lifting-st | Lifting ST — Подъемная сила (СЛ подъема) | черта
+trait-likes | Likes @Item@ | черта
+trait-long-spines | Long Spines — Длинные шипы | черта
+trait-long-talons | Long Talons — Длинные когти-клинки | черта
+trait-longevity | Longevity — Долголетие | черта
+trait-low-empathy | Low Empathy — Нет эмпатии | черта

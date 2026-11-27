@@ -1,0 +1,32 @@
+Часть 81. GURPS (дополнительно): свои значки черт (161–200 из 473), строки 1–20 из batch-043.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-healing | Healing — Исцеление | черта
+trait-heliophobia | Heliophobia | черта
+trait-hemophobia | Hemophobia | черта
+trait-hermaphromorph | Hermaphromorph — Смена пола | черта
+trait-heroic-feats-of | Heroic Feats of @One of Strength, Dexterity, or Health@ | черта
+trait-herpetophobia | Herpetophobia | черта
+trait-heteronomy | Heteronomy — Гетерономия | черта
+trait-hidebound | Hidebound — Закоснелость | черта
+trait-high-manual-dexterity | High Manual Dexterity — Ловкость пальцев | черта
+trait-high-tl | High TL — Высокий ТУ | черта
+trait-honest-face | Honest Face — Честное лицо | черта
+trait-hooves | Hooves — Копыта | черта
+trait-hoplophobia | Hoplophobia | черта
+trait-horizontal | Horizontal — Горизонтальная осанка | черта
+trait-horrible-hangovers | Horrible Hangovers — Тяжелое похмелье | черта
+trait-humble | Humble — Скромность | черта
+trait-hunchback | Hunchback — Горбун | черта
+trait-hyperspectral-vision | Hyperspectral Vision — Гиперспектральное зрение | черта
+trait-illuminated | Illuminated — Иллюминат | черта
+trait-imaginative | Imaginative — Выдумщик | черта

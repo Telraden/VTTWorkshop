@@ -1,0 +1,32 @@
+Часть 87. GURPS (дополнительно): свои значки черт (281–320 из 473), строки 1–20 из batch-046.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-pacifism-total-nonviolence | Pacifism: Total Nonviolence — Пацифизм: полное ненасилие | черта
+trait-parabolic-hearing | Parabolic Hearing — Направленный слух | черта
+trait-payload | Payload — Грузовой отсек | черта
+trait-penetrating-vision | Penetrating Vision — Проникающее зрение | черта
+trait-penetrating-voice | Penetrating Voice — Зычный голос | черта
+trait-peripheral-vision | Peripheral Vision — Боковое зрение | черта
+trait-permeation | Permeation — Проницание | черта
+trait-personality-change | Personality Change — Смена характера | черта
+trait-phantom-voices | Phantom Voices — Голоса | черта
+trait-piercing-striker | Piercing Striker | черта
+trait-pitiable | Pitiable — Жалкий вид | черта
+trait-plant-empathy | Plant Empathy — Понимание растений | черта
+trait-poor | Poor — Бедность | черта
+trait-possession | Possession — Вселение | черта
+trait-power-investiture | Power Investiture — Дарованная сила | черта
+trait-precognition | Precognition — Предвидение | черта
+trait-pressure-support | Pressure Support — Устойчивость к давлению | черта
+trait-protected-sense | Protected Sense | черта
+trait-proud | Proud — Гордец | черта
+trait-psionophobia | Psionophobia | черта

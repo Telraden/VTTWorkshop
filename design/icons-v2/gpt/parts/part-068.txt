@@ -1,0 +1,32 @@
+Часть 68. GURPS (дополнительно): свои значки навыков (41–80 из 134), строки 1–20 из batch-036.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+skill-halitosis-attack | Halitosis Attack — Атака дурным дыханием | навык
+skill-hand-clap-parry | Hand-Clap Parry — Парирование хлопком ладоней | навык
+skill-jam | Jam — Встречный блок | навык
+skill-knee-drop | Knee Drop — Падение коленом | навык
+skill-lethal-eye-poke | Lethal Eye-Poke — Смертельный тычок в глаз | навык
+skill-lower-body-arm-lock | Lower-Body Arm Lock — Захват руки ногами | навык
+skill-lower-body-leg-lock | Lower-Body Leg Lock — Захват ноги ногами | навык
+skill-noogie | Noogie — Костяшки по макушке | навык
+skill-nose-slap | Nose Slap — Шлепок по носу | навык
+skill-pressure-point-strike | Pressure-Point Strike — Удар по болевой точке | навык
+skill-spinning-strike | Spinning Strike — Удар оружием с разворота | навык
+skill-two-handed-punch | Two-Handed Punch — Удар двумя руками | навык
+skill-wet-willy | Wet Willy — Мокрый палец в ухо | навык
+skill-wrench | Wrench @Limb@ | навык
+skill-aging | Aging — Старение | навык
+skill-alchemical-antidote | Alchemical Antidote — Алхимическое противоядие | навык
+skill-attractiveness | Attractiveness — Привлекательность | навык
+skill-awakening | Awakening — Пробуждение | навык
+skill-battle | Battle — Битва | навык
+skill-beast-speech | Beast-Speech — Речь зверей | навык

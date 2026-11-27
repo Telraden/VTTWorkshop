@@ -1,0 +1,32 @@
+Часть 69. GURPS (дополнительно): свои значки навыков (41–80 из 134), строки 21–40 из batch-036.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+skill-bird-control | Bird Control — Власть над птицами | навык
+skill-craftsmanship | Craftsmanship — Мастерство ремесла | навык
+skill-death | Death — Смерть | навык
+skill-dragonslaying | Dragonslaying — Убийство драконов | навык
+skill-drunkenness | Drunkenness — Опьянение | навык
+skill-endurance | Endurance — Выносливость | навык
+skill-eternal-rest | Eternal Rest — Вечный покой | навык
+skill-fear | Fear — Страх | навык
+skill-fertility | Fertility — Плодородие | навык
+skill-fetching-and-carrying | Fetching and Carrying — Принеси-подай | навык
+skill-fire-resistance | Fire Resistance — Огнестойкость | навык
+skill-foolishness | Foolishness — Глупость | навык
+skill-foresight | Foresight — Предвидение | навык
+skill-forgetfulness | Forgetfulness — Забывчивость | навык
+skill-friendship | Friendship — Дружба | навык
+skill-frustration | Frustration — Досада | навык
+skill-hardheartedness | Hardheartedness — Черствость | навык
+skill-hatred | Hatred — Ненависть | навык
+skill-healing | Healing — Исцеление | навык
+skill-health | Health — Здоровье | навык

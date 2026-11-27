@@ -1,9 +1,16 @@
 // Проверка ответов генератора по пакетам значков: все ли имена на месте, нет ли повторов имен и одинаковых контуров.
-// Запуск: node tools/icon-check.js <файл или папка с batch-NNN.svg.txt>
-// Имена сверяет с design/icons-v2/batches/batch-NNN.txt (номер — из имени файла ответа). VTT Workshop © Sardor Isakhodjaev.
+// Запуск: node tools/icon-check.js <файл или папка с batch-NNN.svg.txt или part-NNN.svg.txt>
+// Имена сверяет с design/icons-v2/batches/batch-NNN.txt или design/icons-v2/gpt/parts/part-NNN.txt (номер — из имени файла ответа). VTT Workshop © Sardor Isakhodjaev.
 const fs = require('fs'),
   path = require('path');
 const BATCH = path.join(__dirname, '..', 'design', 'icons-v2', 'batches');
+const PARTS = path.join(__dirname, '..', 'design', 'icons-v2', 'gpt', 'parts');
+// имена — строки после заголовка «NAME | что это | подсказка»
+const names = t => {
+  const l = t.replace(/\r/g, '').split('\n'),
+    h = l.findIndex(x => /^NAME \|/.test(x));
+  return l.slice(h + 1).map(x => x.split(' | ')[0].trim()).filter(Boolean);
+};
 const arg = process.argv[2];
 if (!arg) {
   console.log('node tools/icon-check.js <файл или папка>');
@@ -12,7 +19,7 @@ if (!arg) {
 const files = fs.statSync(arg).isDirectory()
   ? fs
       .readdirSync(arg)
-      .filter(f => /\.txt$/.test(f) && !/^batch-\d+\.txt$/.test(f))
+      .filter(f => /\.txt$/.test(f) && !/^(batch|part)-\d+\.txt$/.test(f))
       .sort()
       .map(f => path.join(arg, f))
   : [arg];
@@ -23,9 +30,9 @@ const allShapes = {};
 for (const f of files) {
   const t = fs.readFileSync(f, 'utf8'),
     sy = [...t.matchAll(/<symbol\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)].map(m => ({ id: m[1], b: m[2] }));
-  const n = (path.basename(f).match(/batch-(\d+)/) || [])[1],
-    src = n && path.join(BATCH, `batch-${n}.txt`);
-  const want = src && fs.existsSync(src) ? fs.readFileSync(src, 'utf8').split('\n').slice(4).map(l => l.split(' | ')[0].trim()).filter(Boolean) : null;
+  const m = path.basename(f).match(/(batch|part)-(\d+)/) || [],
+    src = m[2] && (m[1] === 'part' ? path.join(PARTS, `part-${m[2]}.txt`) : path.join(BATCH, `batch-${m[2]}.txt`));
+  const want = src && fs.existsSync(src) ? names(fs.readFileSync(src, 'utf8')) : null;
   const ids = sy.map(x => x.id),
     dup = ids.filter((x, i) => ids.indexOf(x) !== i),
     miss = want ? want.filter(x => !ids.includes(x)) : [],

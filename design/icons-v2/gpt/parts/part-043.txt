@@ -1,0 +1,32 @@
+Часть 43. GURPS: значки навыков, черт и заклинаний (401–440 из 470), строки 21–40 из batch-022.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+item-sweeping-kick | Sweeping Kick | 
+item-swimming | Swimming | 
+item-symbol-drawing | Symbol Drawing | 
+item-tactics | Tactics | 
+item-targeted-attack | Targeted Attack (… Grapple/Arm), Targeted Attack (… Grapple/Face), Targeted Attack (… Grapple/Foot) | и еще 16
+item-teaching | Teaching | 
+item-teamster | Teamster | 
+item-telepathy | Telepathy | 
+item-teleport | Teleport | 
+item-thaumatology | Thaumatology | 
+item-theology | Theology | 
+item-throwing | Throwing | 
+item-throwing-art | Throwing Art | 
+item-thrown-weapon | Thrown Weapon | 
+item-timed-defense | Timed Defense | 
+item-tonfa | Tonfa | 
+item-tracking | Tracking | 
+item-trained-by-a-master | Trained by a Master | 
+item-traps | Traps | 
+item-triangle-choke | Triangle Choke | 

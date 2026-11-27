@@ -1,0 +1,32 @@
+Часть 17. Интерфейс (321–352 из 352), строки 1–20 из batch-009.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+u-health-estimate | значок интерфейса: health estimate | 
+u-turn-ribbon | значок интерфейса: turn ribbon | 
+u-day-night | значок интерфейса: day night | 
+u-light-flicker | значок интерфейса: light flicker | 
+u-difficult-terrain | значок интерфейса: difficult terrain | 
+u-weather-rain | значок интерфейса: weather rain | 
+u-weather-snow | значок интерфейса: weather snow | 
+u-party-overview | значок интерфейса: party overview | 
+u-dungeon-generate | значок интерфейса: dungeon generate | 
+u-cave-generate | значок интерфейса: cave generate | 
+u-room-number | значок интерфейса: room number | 
+u-map-legend | значок интерфейса: map legend | 
+u-wall-hatching | значок интерфейса: wall hatching | 
+u-rounded-room | значок интерфейса: rounded room | 
+u-scale-bar | значок интерфейса: scale bar | 
+u-compass-rose | значок интерфейса: compass rose | 
+u-print-to-scale | значок интерфейса: print to scale | 
+u-hex-path | значок интерфейса: hex path | 
+u-river-flow | значок интерфейса: river flow | 
+u-magic-wand-bg | значок интерфейса: magic wand bg | 

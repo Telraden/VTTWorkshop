@@ -1,0 +1,32 @@
+Часть 77. GURPS (дополнительно): свои значки черт (81–120 из 473), строки 1–20 из batch-041.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-decreased-water-move | Decreased Water Move — Сниженная скорость плавания | черта
+trait-decreased-basic-speed | Decreased Basic Speed — Сниженная базовая скорость | черта
+trait-decreased-dexterity | Decreased Dexterity — Сниженная Ловкость | черта
+trait-decreased-health | Decreased Health — Сниженное Здоровье | черта
+trait-decreased-intelligence | Decreased Intelligence — Сниженный Интеллект | черта
+trait-decreased-perception | Decreased Perception — Сниженное Восприятие | черта
+trait-decreased-size-modifier | Decreased Size Modifier — Уменьшенный размер | черта
+trait-decreased-strength | Decreased Strength — Сниженная Сила | черта
+trait-decreased-time-rate | Decreased Time Rate — Замедленное время | черта
+trait-decreased-will | Decreased Will — Сниженная Воля | черта
+trait-deep-sleeper | Deep Sleeper — Крепкий сон | черта
+trait-delusion | Delusion | черта
+trait-demophobia | Demophobia | черта
+trait-dependency | Dependency | черта
+trait-destiny | Destiny | черта
+trait-detect | Detect — Обнаружение | черта
+trait-digital-mind | Digital Mind — Цифровой разум | черта
+trait-disciplines-of-faith | Disciplines of Faith | черта
+trait-discriminatory-hearing | Discriminatory Hearing — Различающий слух | черта
+trait-discriminatory-smell | Discriminatory Smell — Различающее обоняние | черта

@@ -1,0 +1,32 @@
+Часть 71. GURPS (дополнительно): свои значки навыков (81–120 из 134), строки 21–40 из batch-037.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+skill-symbol-magic-air | Symbol Magic: Air — Магия символов: Воздух | навык
+skill-symbol-magic-animal | Symbol Magic: Animal — Магия символов: Животное | навык
+skill-symbol-magic-body | Symbol Magic: Body — Магия символов: Тело | навык
+skill-symbol-magic-communicate | Symbol Magic: Communicate — Магия символов: Общение | навык
+skill-symbol-magic-control | Symbol Magic: Control — Магия символов: Контроль | навык
+skill-symbol-magic-create | Symbol Magic: Create — Магия символов: Создание | навык
+skill-symbol-magic-earth | Symbol Magic: Earth — Магия символов: Земля | навык
+skill-symbol-magic-fire | Symbol Magic: Fire — Магия символов: Огонь | навык
+skill-symbol-magic-food | Symbol Magic: Food — Магия символов: Пища | навык
+skill-symbol-magic-heal | Symbol Magic: Heal — Магия символов: Исцеление | навык
+skill-symbol-magic-image | Symbol Magic: Image — Магия символов: Образ | навык
+skill-symbol-magic-light | Symbol Magic: Light — Магия символов: Свет | навык
+skill-symbol-magic-magic | Symbol Magic: Magic — Магия символов: Магия | навык
+skill-symbol-magic-mind | Symbol Magic: Mind — Магия символов: Разум | навык
+skill-symbol-magic-move | Symbol Magic: Move — Магия символов: Движение | навык
+skill-symbol-magic-plant | Symbol Magic: Plant — Магия символов: Растение | навык
+skill-symbol-magic-protect | Symbol Magic: Protect — Магия символов: Защита | навык
+skill-symbol-magic-sense | Symbol Magic: Sense — Магия символов: Чувство | навык
+skill-symbol-magic-sound | Symbol Magic: Sound — Магия символов: Звук | навык
+skill-symbol-magic-spirit | Symbol Magic: Spirit — Магия символов: Дух | навык

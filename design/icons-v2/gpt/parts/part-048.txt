@@ -1,0 +1,32 @@
+Часть 48. PF2e: классы и родословные (1–32 из 32), строки 1–20 из batch-025.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+ancestry-catfolk | ancestry catfolk | 
+ancestry-dwarf | ancestry dwarf | 
+ancestry-elf | ancestry elf | 
+ancestry-gnome | ancestry gnome | 
+ancestry-goblin | ancestry goblin | 
+ancestry-halfling | ancestry halfling | 
+ancestry-hobgoblin | ancestry hobgoblin | 
+ancestry-human | ancestry human | 
+ancestry-kholo | ancestry kholo | 
+ancestry-kobold | ancestry kobold | 
+ancestry-leshy | ancestry leshy | 
+ancestry-lizardfolk | ancestry lizardfolk | 
+ancestry-orc | ancestry orc | 
+ancestry-ratfolk | ancestry ratfolk | 
+ancestry-tengu | ancestry tengu | 
+ancestry-tripkee | ancestry tripkee | 
+class-alchemist | class alchemist | 
+class-barbarian | class barbarian | 
+class-bard | class bard | 
+class-champion | class champion | 

@@ -1,0 +1,32 @@
+Часть 73. GURPS (дополнительно): свои значки черт (1–40 из 473), строки 1–20 из batch-039.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-360-vision | 360° Vision — Круговое зрение | черта
+trait- | @Mental Perk@ | черта
+trait-rank | @Type@ Rank | черта
+trait-acceleration-weakness | Acceleration Weakness — Слабость к ускорению | черта
+trait-accessory | Accessory | черта
+trait-acrophobia | Acrophobia | черта
+trait-acute-sense | Acute Sense | черта
+trait-affliction | Affliction — Поражение | черта
+trait-agoraphobia | Agoraphobia | черта
+trait-aichmophobia-tl5 | Aichmophobia/TL5- | черта
+trait-aichmophobia-tl6 | Aichmophobia/TL6+ | черта
+trait-ailurophobia | Ailurophobia | черта
+trait-alcohol-intolerance | Alcohol Intolerance — Непереносимость алкоголя | черта
+trait-alcohol-tolerance | Alcohol Tolerance — Устойчивость к алкоголю | черта
+trait-altered-time-rate | Altered Time Rate — Ускоренное время | черта
+trait-alternate-form | Alternate Form | черта
+trait-alternate-identity | Alternate Identity — Вторая личность | черта
+trait-amnesia | Amnesia | черта
+trait-amphibious | Amphibious — Амфибия | черта
+trait-arachnophobia | Arachnophobia | черта

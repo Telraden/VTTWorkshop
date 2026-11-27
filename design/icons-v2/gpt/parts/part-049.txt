@@ -1,0 +1,24 @@
+Часть 49. PF2e: классы и родословные (1–32 из 32), строки 21–32 из batch-025.txt. Значков: 12.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 12 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+class-cleric | class cleric | 
+class-druid | class druid | 
+class-fighter | class fighter | 
+class-investigator | class investigator | 
+class-monk | class monk | 
+class-oracle | class oracle | 
+class-ranger | class ranger | 
+class-rogue | class rogue | 
+class-sorcerer | class sorcerer | 
+class-swashbuckler | class swashbuckler | 
+class-witch | class witch | 
+class-wizard | class wizard | 

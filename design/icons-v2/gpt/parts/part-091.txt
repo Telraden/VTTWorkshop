@@ -1,0 +1,32 @@
+Часть 91. GURPS (дополнительно): свои значки черт (361–400 из 473), строки 1–20 из batch-048.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+trait-special-rapport | Special Rapport | черта
+trait-spirit-empathy | Spirit Empathy — Понимание духов | черта
+trait-split-personality | Split Personality — Раздвоение личности | черта
+trait-squeamish | Squeamish — Брезгливость | черта
+trait-staid | Staid — Степенность | черта
+trait-static | Static | черта
+trait-stress-atavism | Stress Atavism — Атавизм от стресса | черта
+trait-stretching | Stretching — Растяжение | черта
+trait-striking-st | Striking ST — Ударная сила (СЛ удара) | черта
+trait-stuttering | Stuttering — Заикание | черта
+trait-subsonic-hearing | Subsonic Hearing — Инфразвуковой слух | черта
+trait-subsonic-speech | Subsonic Speech — Инфразвуковая речь | черта
+trait-super-climbing | Super Climbing — Сверхлазание | черта
+trait-super-jump | Super Jump — Сверхпрыжок | черта
+trait-super-luck | Super Luck — Сверхудача | черта
+trait-supernatural-durability | Supernatural Durability — Сверхъестественная живучесть | черта
+trait-supernatural-features | Supernatural Features — Сверхъестественные приметы | черта
+trait-supersensitive | Supersensitive — Сверхчувствительность | черта
+trait-susceptible | Susceptible | черта
+trait-taboo-trait | Taboo Trait | черта

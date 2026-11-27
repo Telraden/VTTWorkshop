@@ -1,0 +1,32 @@
+Часть 25. GURPS: значки навыков, черт и заклинаний (41–80 из 470), строки 21–40 из batch-013.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+item-breaking-blow | Breaking Blow | 
+item-breath-control | Breath Control | 
+item-broadsword | Broadsword | 
+item-callous | Callous | 
+item-camouflage | Camouflage | 
+item-carousing | Carousing | 
+item-carpentry | Carpentry | 
+item-cartography | Cartography | 
+item-catfall | Catfall | 
+item-cavalry-training | Cavalry Training | 
+item-charisma | Charisma, Charisma | 
+item-charitable | Charitable | 
+item-chemistry | Chemistry | 
+item-choke-hold | Choke Hold | 
+item-chummy | Chummy | 
+item-clairsentience | Clairsentience | 
+item-climbing | Climbing, Climbing | 
+item-cloak | Cloak | 
+item-close-combat | Close Combat | 
+item-clueless | Clueless | 

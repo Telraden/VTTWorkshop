@@ -1,0 +1,32 @@
+Часть 66. GURPS (дополнительно): свои значки навыков (1–40 из 134), строки 1–20 из batch-035.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+skill-aerobatics | Aerobatics — Аэробатика | навык
+skill-airshipman | Airshipman — Матрос воздушного судна | навык
+skill-aquabatics | Aquabatics — Аквабатика | навык
+skill-brain-hacking | Brain Hacking — Взлом мозга | навык
+skill-brainwashing | Brainwashing — Промывание мозгов | навык
+skill-captivate | Captivate — Очарование | навык
+skill-dropping | Dropping — Сбрасывание | навык
+skill-erotic-art | Erotic Art — Искусство любви | навык
+skill-fire-eating | Fire Eating — Пожирание огня | навык
+skill-force-whip | Force Whip — Силовой хлыст | навык
+skill-forward-observer | Forward Observer — Корректировщик огня | навык
+skill-group-performance | Group Performance — Руководство выступлением | навык
+skill-hobby-skill | Hobby Skill — Увлечение | навык
+skill-impersonate | Impersonate — Подражание личности | навык
+skill-mimicry | Mimicry — Подражание голосам | навык
+skill-monowire-whip | Monowire Whip — Мономолекулярный хлыст | навык
+skill-mount | Mount — Скакун | навык
+skill-no-landing-extraction | No-Landing Extraction — Эвакуация без посадки | навык
+skill-professional-skill | Professional Skill — Профессиональное умение | навык
+skill-ritual-magic-college | Ritual Magic College — Школа ритуальной магии | навык

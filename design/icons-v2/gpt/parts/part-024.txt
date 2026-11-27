@@ -1,0 +1,32 @@
+Часть 24. GURPS: значки навыков, черт и заклинаний (41–80 из 470), строки 1–20 из batch-013.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+item-battlesuit | Battlesuit | 
+item-beam-weapons | Beam Weapons | 
+item-berserk | Berserk | 
+item-bicycling | Bicycling | 
+item-bind-weapon | Bind Weapon | 
+item-bioengineering | Bioengineering | 
+item-biology | Biology | 
+item-blind-fighting | Blind Fighting | 
+item-blindness | Blindness | 
+item-bloodlust | Bloodlust | 
+item-blowpipe | Blowpipe | 
+item-boating | Boating | 
+item-body-control | Body Control | 
+item-body-language | Body Language | 
+item-body-sense | Body Sense | 
+item-bolas | Bolas | 
+item-bow | Bow | 
+item-boxing | Boxing | 
+item-brawling | Brawling | 
+item-breakfall | Breakfall | 

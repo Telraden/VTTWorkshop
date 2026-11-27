@@ -1,0 +1,32 @@
+Часть 19. GURPS: категории навыков и школы магии (1–40 из 55), строки 1–20 из batch-010.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+college-air | Air Jet, Air Vision, Air Vortex | и еще 45
+college-animal | Animal Control (…), Animal Control (Bird), Animal Control (Fish) | и еще 29
+college-body-control | Agonize, Alter Body, Alter Visage | и еще 59
+college-communication | Borrow Language, Borrow Skill, Communication | и еще 31
+college-earth | Alter Terrain, Body of Stone, Control Earth Elemental | и еще 26
+college-enchantment | Accuracy, Adjustable Clothing, Amulet | и еще 55
+college-fire | Body of Flames, Breathe Fire, Burning Death | и еще 29
+college-food | Cook, Create Food, Decay | и еще 19
+college-gate | Accelerate Time, Beacon, Blink | и еще 26
+college-healing | Awaken, Body-Reading, Cleansing | и еще 35
+college-illusion | Complex Illusion, Control Creation, Control Illusion | и еще 17
+college-knowledge | Alarm, Analyze Magic, Ancient History | и еще 53
+college-light-darkness | Blackout, Blur, Body of Shadow | и еще 26
+college-making-breaking | Animate Object, Awaken Craft Spirit, Clean | и еще 31
+college-meta | Bless, Catch Spell, Charge Powerstone | и еще 37
+college-mind-control | Alertness, Avoid, Berserker | и еще 54
+college-movement | Apportation, Cloud Vaulting, Cloud Walking | и еще 32
+college-necromancy | Affect Spirits, Age, Animate Shadow | и еще 35
+college-plant | Animate Plant, Arboreal Immurement, Bless Plants | и еще 27
+college-protection | Armor, Atmosphere Dome, Bladeturning | и еще 28

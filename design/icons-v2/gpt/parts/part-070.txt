@@ -1,0 +1,32 @@
+Часть 70. GURPS (дополнительно): свои значки навыков (81–120 из 134), строки 1–20 из batch-037.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+skill-hearing | Hearing — Слух | навык
+skill-horsemanship | Horsemanship — Искусство наездника | навык
+skill-hybridization | Hybridization — Гибридизация | навык
+skill-invulnerability | Invulnerability — Неуязвимость | навык
+skill-keen-sight | Keen Sight — Острое зрение | навык
+skill-lichdom | Lichdom — Становление личем | навык
+skill-long-slumber | Long Slumber — Долгий сон | навык
+skill-love | Love — Любовь | навык
+skill-madness | Madness — Безумие | навык
+skill-magic-resistance | Magic Resistance — Сопротивление магии | навык
+skill-memory | Memory — Память | навык
+skill-music | Music — Музыка | навык
+skill-odium | Odium — Отвращение | навык
+skill-pain-resistance | Pain Resistance — Стойкость к боли | навык
+skill-reanimation | Reanimation — Реанимация | навык
+skill-resurrection | Resurrection — Воскрешение | навык
+skill-self-love | Self-Love — Самовлюбленность | навык
+skill-sleep | Sleep — Сон | навык
+skill-speed | Speed — Скорость | навык
+skill-strength | Strength — Сила | навык

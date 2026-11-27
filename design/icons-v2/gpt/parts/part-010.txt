@@ -1,0 +1,32 @@
+Часть 10. Интерфейс (161–200 из 352), строки 21–40 из batch-005.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+u-biography | значок интерфейса: biography | 
+u-notes | значок интерфейса: notes | 
+u-relationships | значок интерфейса: relationships | 
+u-debts | значок интерфейса: debts | 
+u-faction | значок интерфейса: faction | 
+u-hierarchy | значок интерфейса: hierarchy | 
+u-team | значок интерфейса: team | 
+u-quest | значок интерфейса: quest | 
+u-bookmark | значок интерфейса: bookmark | 
+u-conditions | значок интерфейса: conditions | 
+u-stunned | значок интерфейса: stunned | 
+u-prone | значок интерфейса: prone | 
+u-poisoned | значок интерфейса: poisoned | 
+u-bleeding | значок интерфейса: bleeding | 
+u-burning | значок интерфейса: burning | 
+u-unconscious | значок интерфейса: unconscious | 
+u-dead | значок интерфейса: dead | 
+u-blinded | значок интерфейса: blinded | 
+u-invisible | значок интерфейса: invisible | 
+u-hidden | значок интерфейса: hidden | 

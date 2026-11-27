@@ -1,0 +1,32 @@
+Часть 14. Интерфейс (241–280 из 352), строки 21–40 из batch-007.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+u-pin | значок интерфейса: pin | 
+u-drag | значок интерфейса: drag | 
+u-menu | значок интерфейса: menu | 
+u-more | значок интерфейса: more | 
+u-chevron-down | значок интерфейса: chevron down | 
+u-chevron-up | значок интерфейса: chevron up | 
+u-chevron-left | значок интерфейса: chevron left | 
+u-chevron-right | значок интерфейса: chevron right | 
+u-arrow-up | значок интерфейса: arrow up | 
+u-arrow-down | значок интерфейса: arrow down | 
+u-expand | значок интерфейса: expand | 
+u-collapse | значок интерфейса: collapse | 
+u-external | значок интерфейса: external | 
+u-refresh | значок интерфейса: refresh | 
+u-search | значок интерфейса: search | 
+u-filter | значок интерфейса: filter | 
+u-sort | значок интерфейса: sort | 
+u-folder | значок интерфейса: folder | 
+u-folder-open | значок интерфейса: folder open | 
+u-file | значок интерфейса: file | 

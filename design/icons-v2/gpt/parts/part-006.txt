@@ -1,0 +1,32 @@
+Часть 6. Интерфейс (81–120 из 352), строки 21–40 из batch-003.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+u-weight | значок интерфейса: weight | 
+u-wealth | значок интерфейса: wealth | 
+u-attack | значок интерфейса: attack | 
+u-attack-melee | значок интерфейса: attack melee | 
+u-attack-ranged | значок интерфейса: attack ranged | 
+u-attack-targeted | значок интерфейса: attack targeted | 
+u-target | значок интерфейса: target | 
+u-damage | значок интерфейса: damage | 
+u-heal | значок интерфейса: heal | 
+u-defense | значок интерфейса: defense | 
+u-dodge | значок интерфейса: dodge | 
+u-parry | значок интерфейса: parry | 
+u-block | значок интерфейса: block | 
+u-armor-dr | значок интерфейса: armor dr | 
+u-hit-location | значок интерфейса: hit location | 
+u-critical | значок интерфейса: critical | 
+u-miss | значок интерфейса: miss | 
+u-advantage | значок интерфейса: advantage | 
+u-disadvantage | значок интерфейса: disadvantage | 
+u-roll | значок интерфейса: roll | 

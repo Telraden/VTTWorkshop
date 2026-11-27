@@ -1,0 +1,32 @@
+Часть 7. Интерфейс (121–160 из 352), строки 1–20 из batch-004.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+u-reroll | значок интерфейса: reroll | 
+u-modifier | значок интерфейса: modifier | 
+u-roll-basket | значок интерфейса: roll basket | 
+u-maneuver | значок интерфейса: maneuver | 
+u-all-out-attack | значок интерфейса: all out attack | 
+u-all-out-defense | значок интерфейса: all out defense | 
+u-move | значок интерфейса: move | 
+u-aim | значок интерфейса: aim | 
+u-ready | значок интерфейса: ready | 
+u-wait | значок интерфейса: wait | 
+u-concentrate | значок интерфейса: concentrate | 
+u-grapple | значок интерфейса: grapple | 
+u-feint | значок интерфейса: feint | 
+u-initiative | значок интерфейса: initiative | 
+u-turn | значок интерфейса: turn | 
+u-round | значок интерфейса: round | 
+u-end-turn | значок интерфейса: end turn | 
+u-ammo | значок интерфейса: ammo | 
+u-magazine | значок интерфейса: magazine | 
+u-reload | значок интерфейса: reload | 

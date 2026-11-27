@@ -1,0 +1,32 @@
+Часть 8. Интерфейс (121–160 из 352), строки 21–40 из batch-004.txt. Значков: 20.
+
+Правила (те же, что в первом сообщении):
+- Каждый значок рисуешь отдельно, под его смысл. Никаких шаблонов, заготовок, скриптов и циклов.
+- Ни у каких двух значков нет одинакового основного контура. Значок узнается без подписи.
+- <symbol id="NAME" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+- Основная форма дважды: заливкой style="fill:var(--icon-accent,currentColor);fill-opacity:var(--icon-accent-opacity,.35)" stroke="none", потом тот же контур обводкой.
+- Значки интерфейса с тем же именем, что на картинке-образце, — тот же смысл, но нарисованы заново в этом стиле.
+- Детали по смыслу предмета — stroke-width="1". Только currentColor; без текста, букв, цифр, градиентов, фильтров, <image>.
+- Ответ: один блок кода, по строке <symbol>…</symbol> на значок, NAME ровно как ниже, все 20 без пропусков и повторов. Перед ответом проверь число, имена и что контуры разные.
+
+NAME | что это | подсказка
+u-unload | значок интерфейса: unload | 
+u-undo-attack | значок интерфейса: undo attack | 
+u-attack-log | значок интерфейса: attack log | 
+u-mass-combat | значок интерфейса: mass combat | 
+u-magic | значок интерфейса: magic | 
+u-spellbook | значок интерфейса: spellbook | 
+u-cast | значок интерфейса: cast | 
+u-mana | значок интерфейса: mana | 
+u-energy | значок интерфейса: energy | 
+u-fate-point | значок интерфейса: fate point | 
+u-ritual | значок интерфейса: ritual | 
+u-enchant | значок интерфейса: enchant | 
+u-scroll | значок интерфейса: scroll | 
+u-potion | значок интерфейса: potion | 
+u-rune | значок интерфейса: rune | 
+u-aura | значок интерфейса: aura | 
+u-summon | значок интерфейса: summon | 
+u-spell-slot | значок интерфейса: spell slot | 
+u-college | значок интерфейса: college | 
+u-alchemy | значок интерфейса: alchemy | 
