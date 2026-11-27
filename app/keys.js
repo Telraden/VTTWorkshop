@@ -171,8 +171,11 @@ document.addEventListener(
         const st = G$.state;
         // в режиме «Править» лист сохраняется по кнопке «Готово»: там можно и отменить правки
         if (st && st.view === 'char' && st.char && Sheet.editing()) return toast('Идет правка: сохранить — кнопкой «Готово»');
-        if (st && st.view === 'char' && st.char) await api.charSave(st.char);
-        toast('Сохранено');
+        if (st && st.view === 'char' && st.char) {
+          await api.charSave(st.char);
+          return toast('Сохранено');
+        }
+        toast('Сохранено: остальное тоже сохраняется само');
       })();
     }
     if (mod && !e.altKey && e.code === 'Comma' && !inField()) {
