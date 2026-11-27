@@ -65,10 +65,10 @@ function wizard(root, sys, c, save, rerender) {
       <div class="sign-grid">${G.map(
         x =>
           HTM`<button type="button" class="sign${x.id === d.sign ? ' on' : ''}${inSeason.includes(x) ? ' season' : ''}" data-sign="${x.id}">\
-            ${icoTag(`systems/fom2/signs/${x.id}.svg`, 'sign-ic')}<b>${esc(x.name)}</b><small>${esc(x.kind)}</small><small>Сезон: ${esc(x.season)}</small></button>`
+            ${icoTag(`systems/fom2/signs/${x.id}.webp`, 'sign-ic')}<b>${esc(x.name)}</b><small>${esc(x.kind)}</small><small>Сезон: ${esc(x.season)}</small></button>`
       ).join('')}</div>${
         cur
-          ? HTM`<div class="sign-card">${icoTag(`systems/fom2/signs/${cur.id}.svg`, 'sign-ic big')}<div><h3>${esc(cur.name)}</h3>\
+          ? HTM`<div class="sign-card">${icoTag(`systems/fom2/signs/${cur.id}.webp`, 'sign-ic big')}<div><h3>${esc(cur.name)}</h3>\
             <p class="muted">${esc(cur.kind)} · сезон: ${esc(cur.season)}${cur.charges ? ' · подданные: ' + esc(cur.charges) : ''}</p><p>${esc(cur.text)}</p>\
             <p><b>Призыв.</b> ${esc(cur.invoke)}</p><p><b>Навязывание.</b> ${esc(cur.compel)}</p>\
             <p class="row gap"><button type="button" class="btn sm" data-signasp="1">Вписать знак аспектом</button>\
@@ -80,7 +80,7 @@ function wizard(root, sys, c, save, rerender) {
     body = HTM`<h2>Народ</h2><div class="race-grid">${sys.races
       .map(
         x =>
-          HTM`<button type="button" class="race${x.id === d.race ? ' on' : ''}" data-race="${x.id}">${RACE_IC.includes(x.id) ? icoTag(`systems/fom2/races/${x.id}.svg`, 'race-ic') : ''}<b>${esc(x.name)}</b><small>${x.skills.join(', ')}</small>\
+          HTM`<button type="button" class="race${x.id === d.race ? ' on' : ''}" data-race="${x.id}">${RACE_IC.includes(x.id) ? icoTag(`systems/fom2/races/${x.id}.webp`, 'race-ic') : ''}<b>${esc(x.name)}</b><small>${x.skills.join(', ')}</small>\
             </button>`
       )
       .join('')}\

@@ -460,7 +460,7 @@ async function wizard(root, S, c, save, rerender) {
             HTM`<button type="button" class="sys${o.race === r.id ? ' on' : ''}" data-avrace="${r.id}">${r.icon ? icoTag(r.icon, 'av-ic') : ''}${
               { Альянс: 1, Орда: 1 }[r.faction]
                 ? icoTag(
-                    `systems/avpp/art/factions/${r.faction === 'Альянс' ? 'alliance' : 'horde'}.svg`,
+                    `systems/avpp/art/factions/${r.faction === 'Альянс' ? 'alliance' : 'horde'}.webp`,
                     'av-fc',
                     ` title="${esc(r.faction)}"`
                   )
