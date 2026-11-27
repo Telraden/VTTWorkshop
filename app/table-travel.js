@@ -97,24 +97,60 @@ function makeTravel(T) {
       S = B && B.sys ? await api.sysGet(B.sys).catch(() => null) : null;
     return Campaign.calendarOf(S);
   };
+  // Ключи общего календаря: лист персонажа читает cal:<campId>, а у старых персонажей без campId — cal:<имя кампании>
+  // (app.js, calKeyOf). Стол пишет в оба (как дата кампании на главной), читает самый свежий.
+  const book = () => TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp);
+  const calKeys = () => {
+    const id = TS.store.camp,
+      B = book();
+    return id ? [...new Set(['cal:' + id, B && B.name ? 'cal:' + B.name : ''].filter(Boolean))] : [];
+  };
+  const newer = (a, b) => (!a ? b : !b ? a : (b.stamp || 0) > (a.stamp || 0) ? b : a);
+  async function readCal() {
+    let t = null;
+    for (const k of calKeys()) t = newer(t, await api.kvGet(k, null));
+    return t;
+  }
+  // общей записи еще нет: время берется у персонажей кампании (самый свежий календарь листа), а не с начала календаря системы —
+  // иначе свежая отметка записи перекрыла бы дату, до которой персонажи уже дошли
+  async function firstCal(K) {
+    const id = TS.store.camp,
+      B = book(),
+      L = ((await api.charList().catch(() => [])) || []).filter(c => c.campId === id || (B && !c.campId && c.campaign === B.name));
+    let best = null;
+    for (const c of L) {
+      const f = TS.chars[c.id] || (await api.charLoad(c.id).catch(() => null));
+      if (f && f.calendar && f.calShared !== false && (!best || (f.calendar.stamp || 0) > (best.stamp || 0))) best = f.calendar;
+    }
+    return best ? JSON.parse(JSON.stringify(best)) : { ...K.start, h: (K.start && K.start.h) ?? 8, log: [] };
+  }
+  async function writeCal(K, t1) {
+    t1.stamp = Date.now();
+    for (const k of calKeys()) await api.kvSet(k, t1);
+    TS.tvDate = Campaign.dateAt(K, t1);
+    if (G$.Table && T.syncSun) T.syncSun();
+  }
+  // шаг очереди записей календаря: сбой одного шага не останавливает очередь; вызвавший получает промис своего шага
+  const calStep = fn => {
+    const p = calQ.then(fn);
+    calQ = p.catch(e => {
+      console.error(e);
+      toast('Календарь не записан', 'bad');
+    });
+    return p;
+  };
   // сдвинуть время кампании на целые часы (записи идут по очереди, чтобы не потерять ни одной)
   const addHours = hrs =>
-    (calQ = calQ.then(async () => {
-      const id = TS.store.camp;
-      if (!id || !hrs) return;
+    calStep(async () => {
+      if (!TS.store.camp || !hrs) return;
       const K = await calK(),
-        t0 = (await api.kvGet('cal:' + id, null)) || { ...K.start, h: (K.start && K.start.h) ?? 8, log: [] },
-        t1 = Campaign.plusHours(K, t0, hrs);
-      t1.stamp = Date.now();
-      await api.kvSet('cal:' + id, t1);
-      TS.tvDate = Campaign.dateAt(K, t1);
-      if (G$.Table && T.syncSun) T.syncSun();
-    }));
+        t0 = (await readCal()) || (await firstCal(K));
+      await writeCal(K, Campaign.plusHours(K, t0, hrs));
+    });
   const readDate = async () => {
-    const id = TS.store.camp;
-    if (!id) return (TS.tvDate = '');
+    if (!TS.store.camp) return (TS.tvDate = '');
     const K = await calK(),
-      t0 = await api.kvGet('cal:' + id, null);
+      t0 = await readCal();
     TS.tvDate = t0 ? Campaign.dateAt(K, t0) : '';
   };
   // ---------- движение ----------
@@ -193,15 +229,17 @@ function makeTravel(T) {
       const whole = Math.floor(v.carry + 1e-9);
       if (whole >= 1) {
         v.carry -= whole;
-        addHours(whole);
+        addHours(whole).catch(() => {});
       }
       TS.dirtyVis = true;
       T.draw();
       T.push();
       if (Date.now() - lastSave > 1500) {
         lastSave = Date.now();
-        T.save();
-        T.panel();
+        // кадры пути не пишутся в историю отмены; панель не пересобирается (выбор в ее списках и фокус сохраняются) —
+        // меняются только строки «осталось» и «время»
+        T.save(false, true);
+        paint(t);
       }
     }
   }
@@ -215,22 +253,33 @@ function makeTravel(T) {
     T.panel();
   }
   // привал до утра: время до 7:00 следующего утра, дневной переход начинается заново (как «До утра» в календаре)
+  // Час читается внутри шага очереди (после всех еще не записанных сдвигов), остаток часов обнуляется до ожидания,
+  // повторный щелчок, пока привал пишется, ничего не делает — иначе прибавилось бы два дня.
+  const camping = new Set();
   async function camp(t) {
     const v = tv(t);
+    if (camping.has(t.id)) return;
+    camping.add(t.id);
     v.on = false;
-    const id = TS.store.camp;
-    if (id) {
-      // после всех еще не записанных сдвигов времени: иначе час был бы прежним
-      await addHours(Math.round(v.carry || 0));
-      v.carry = 0;
-      await calQ;
-      const h = Number(((await api.kvGet('cal:' + id, null)) || {}).h ?? 8);
-      await addHours(h < 7 ? 7 - h : 24 - h + 7);
+    const carry = Math.round(v.carry || 0);
+    v.carry = 0;
+    try {
+      if (TS.store.camp)
+        await calStep(async () => {
+          const K = await calK(),
+            t0 = Campaign.plusHours(K, (await readCal()) || (await firstCal(K)), carry),
+            h = Number(t0.h ?? 8);
+          await writeCal(K, Campaign.plusHours(K, t0, h < 7 ? 7 - h : 24 - h + 7));
+        });
+      v.dayH = 0;
+      toast('Привал: утро, можно идти дальше');
+    } catch (e) {
+      // сообщение уже показала очередь календаря; дневной переход не сбрасывается
+    } finally {
+      camping.delete(t.id);
+      T.save(true);
+      T.panel();
     }
-    v.dayH = 0;
-    T.save(true);
-    T.panel();
-    toast('Привал: утро, можно идти дальше');
   }
   // ---------- маршрут на карте ----------
   // режим прокладки: щелчки ставят точки, Enter, Esc или правая кнопка — закончить
@@ -256,6 +305,12 @@ function makeTravel(T) {
   }
   function key(e) {
     if (!TS.tvRoute) return false;
+    const t = TS.sc && TS.sc.tokens.find(q => q.id === TS.tvRoute);
+    // токена уже нет (убран, другая сцена): режим прокладки снимается, клавиша идет дальше
+    if (!t) {
+      TS.tvRoute = null;
+      return false;
+    }
     if (e.key === 'Enter' || e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -263,8 +318,10 @@ function makeTravel(T) {
       return true;
     }
     if ((e.key === 'Backspace' || e.key === 'Delete') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
-      const t = TS.sc.tokens.find(q => q.id === TS.tvRoute);
-      if (t) tv(t).route.pop();
+      e.preventDefault();
+      tv(t).route.pop();
+      T.save();
+      T.panel();
       T.draw();
       return true;
     }
@@ -297,15 +354,41 @@ function makeTravel(T) {
   }
   // ---------- панель ----------
   const fmtH = h => (h < 1 ? Math.round(h * 60) + ' мин' : h < 48 ? numRu(h, 1) + ' ч' : Math.round(h / 24) + ' дн');
+  // строки «осталось» и «время» — простым текстом: во время пути они меняются на месте (paint), без пересборки панели
+  function leftText(t) {
+    const v = tv(t),
+      sp = speed(t),
+      mi = routeMi(t),
+      h = sp.mph ? mi / sp.mph : 0;
+    if (TS.tvRoute === t.id) return 'Щелкай по карте — точки маршрута. Backspace — убрать последнюю, Enter или правая кнопка — готово.';
+    if (!v.route.length) return 'Маршрута нет.';
+    return `Осталось ${numRu(toUnit(mi), 1)} ${unitRu()}${h ? ` · в пути ${fmtH(h)} · дней пути: ${Math.ceil(h / dayMax(t))}` : ''}`;
+  }
+  function timeText(t) {
+    const v = tv(t);
+    return `${TS.store.camp ? TS.tvDate || 'Календарь кампании…' : 'Сцена без кампании: время не идет по календарю.'}${
+      v.dayH ? ` · сегодня в пути ${fmtH(v.dayH)} из ${dayMax(t)} ч` : ''
+    }`;
+  }
+  function paint(t) {
+    if (TS.sel !== t || !TS.root) return;
+    const a = TS.root.querySelector('[data-tvleft]'),
+      b = TS.root.querySelector('[data-tvtime]');
+    if (a) a.textContent = leftText(t);
+    if (b) b.textContent = timeText(t);
+  }
+  // «в пути» без идущего таймера (флаг вернулся отменой правки или загрузкой) — партия стоит
+  const alive = t => {
+    const v = tv(t);
+    if (v.on && !timer) v.on = false;
+  };
   function html(t) {
+    alive(t);
     const v = tv(t),
       R = rulesOf(t),
       sp = speed(t),
       all = TS.tvList || [],
-      out = all.filter(c => !v.members.includes(c.id)),
-      mi = routeMi(t),
-      h = sp.mph ? mi / sp.mph : 0,
-      dm = dayMax(t);
+      out = all.filter(c => !v.members.includes(c.id));
     if (!TS.tvList) loadList(t);
     const actSel = id =>
       R.acts && R.acts.length
@@ -327,7 +410,9 @@ function makeTravel(T) {
           .join('') || '<li class="muted small">Пока никого. Добавь персонажей кампании.</li>'
       }</ul>${
         out.length
-          ? HTM`<div class="row gap"><select data-tvadd="1" style="flex:1">${out.map(c => `<option value="${c.id}">${esc(c.name || 'Без имени')}</option>`).join('')}</select>\
+          ? HTM`<div class="row gap"><select data-tvadd="1" style="flex:1">${out
+              .map(c => `<option value="${c.id}"${TS.tvAdd === c.id ? ' selected' : ''}>${esc(c.name || 'Без имени')}</option>`)
+              .join('')}</select>\
             <button type="button" class="btn ghost sm" data-tv="add">${icon('plus')}В партию</button></div>`
           : ''
       }\
@@ -353,13 +438,7 @@ function makeTravel(T) {
           ? `<button type="button" class="btn sm" data-tv="end">${icon('check')}Готово</button>`
           : `<button type="button" class="btn ghost sm" data-tv="route">${icon('u-hex-path')}Проложить маршрут</button>`
       }${v.route.length ? `<button type="button" class="btn ghost sm" data-tv="clear">Очистить</button>` : ''}</div>\
-      <p class="muted small">${
-        TS.tvRoute === t.id
-          ? 'Щелкай по карте — точки маршрута. Backspace — убрать последнюю, Enter или правая кнопка — готово.'
-          : v.route.length
-            ? `Осталось ${numRu(toUnit(mi), 1)} ${unitRu()}${h ? ` · в пути ${fmtH(h)} · дней пути: ${Math.ceil(h / dm)}` : ''}`
-            : 'Маршрута нет.'
-      }</p>\
+      <p class="muted small" data-tvleft="1">${esc(leftText(t))}</p>\
       <h4>Время</h4><div class="row gap">${
         v.on
           ? `<button type="button" class="btn sm" data-tv="stop">${icon('u-pause')}Стоп</button>`
@@ -369,9 +448,7 @@ function makeTravel(T) {
         .join(
           ''
         )}</select><button type="button" class="btn ghost sm" data-tv="camp" title="Время до утра, дневной переход заново">Привал до утра</button></div>\
-      <p class="small">${TS.store.camp ? esc(TS.tvDate || '') || 'Календарь кампании…' : 'Сцена без кампании: время не идет по календарю.'}${
-        v.dayH ? ` · сегодня в пути ${fmtH(v.dayH)} из ${dm} ч` : ''
-      }</p>\
+      <p class="small" data-tvtime="1">${esc(timeText(t))}</p>\
       <p class="muted small">Чтобы вкинуть встречу, нажми «Стоп»: время встанет, токен останется на месте.</p></div></details>`;
   }
   // персонажи кампании для «В партию»
@@ -382,18 +459,25 @@ function makeTravel(T) {
       B = id && G$.Lore && G$.Lore.book(id);
     TS.tvList = L.filter(c => !id || c.campId === id || (B && c.campaign === B.name));
     await T.need(tv(t).members);
-    await readDate();
+    // пакеты систем (участников и кампании) — до перерисовки: без них G$.Sys.now пуст и скорость была бы «не задана»
+    const sys = new Set([...tv(t).members.map(m => TS.chars[m] && TS.chars[m].system), B && B.sys].filter(Boolean));
+    if (G$.Sys && G$.Sys.get) await Promise.all([...sys].map(s => Promise.resolve(G$.Sys.get(s)).catch(() => null)));
+    await readDate().catch(() => {});
     T.panel();
   }
   async function click(b) {
     const t = TS.sel;
     if (!t || !t.party) return;
+    alive(t);
     const v = tv(t),
       [a, id] = b.dataset.tv.split('|');
     if (a === 'add') {
       const x = (b.parentElement.querySelector('[data-tvadd]') || {}).value;
       if (x && !v.members.includes(x)) v.members.push(x);
+      TS.tvAdd = null;
       await T.need([x]);
+      const ch = TS.chars[x];
+      if (ch && ch.system && G$.Sys && G$.Sys.get) await Promise.resolve(G$.Sys.get(ch.system)).catch(() => null);
     }
     if (a === 'rm') v.members = v.members.filter(q => q !== id);
     if (a === 'route') TS.tvRoute = t.id;
