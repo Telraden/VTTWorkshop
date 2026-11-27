@@ -1,0 +1,44 @@
+Пакет 13. GURPS: значки навыков, черт и заклинаний (41–80 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-battlesuit | Battlesuit | 
+item-beam-weapons | Beam Weapons | 
+item-berserk | Berserk | 
+item-bicycling | Bicycling | 
+item-bind-weapon | Bind Weapon | 
+item-bioengineering | Bioengineering | 
+item-biology | Biology | 
+item-blind-fighting | Blind Fighting | 
+item-blindness | Blindness | 
+item-bloodlust | Bloodlust | 
+item-blowpipe | Blowpipe | 
+item-boating | Boating | 
+item-body-control | Body Control | 
+item-body-language | Body Language | 
+item-body-sense | Body Sense | 
+item-bolas | Bolas | 
+item-bow | Bow | 
+item-boxing | Boxing | 
+item-brawling | Brawling | 
+item-breakfall | Breakfall | 
+item-breaking-blow | Breaking Blow | 
+item-breath-control | Breath Control | 
+item-broadsword | Broadsword | 
+item-callous | Callous | 
+item-camouflage | Camouflage | 
+item-carousing | Carousing | 
+item-carpentry | Carpentry | 
+item-cartography | Cartography | 
+item-catfall | Catfall | 
+item-cavalry-training | Cavalry Training | 
+item-charisma | Charisma, Charisma | 
+item-charitable | Charitable | 
+item-chemistry | Chemistry | 
+item-choke-hold | Choke Hold | 
+item-chummy | Chummy | 
+item-clairsentience | Clairsentience | 
+item-climbing | Climbing, Climbing | 
+item-cloak | Cloak | 
+item-close-combat | Close Combat | 
+item-clueless | Clueless | 

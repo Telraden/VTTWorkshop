@@ -1,0 +1,44 @@
+Пакет 42. GURPS (дополнительно): свои значки черт (121–160 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-enhanced-tracking | Enhanced Tracking — Слежение за целями | черта
+trait-entomophobia | Entomophobia | черта
+trait-expression | Expression — Любимое словечко | черта
+trait-extended-lifespan | Extended Lifespan — Долгая жизнь | черта
+trait-extra-arm | Extra Arm — Дополнительная рука | черта
+trait-modified-arm | Modified Arm — Измененная рука | черта
+trait-extra-fatigue-points | Extra Fatigue Points — Дополнительные ЕУ | черта
+trait-extra-head | Extra Head — Дополнительная голова | черта
+trait-modified-head | Modified Head — Измененная голова | черта
+trait-extra-hit-points | Extra Hit Points — Дополнительные ЕЖ | черта
+trait-extra-legs | Extra Legs — Дополнительные ноги | черта
+trait-modified-legs | Modified Legs — Измененные ноги | черта
+trait-extra-life | Extra Life — Дополнительная жизнь | черта
+trait-extra-mouth | Extra Mouth — Дополнительный рот | черта
+trait-extra-sleep | Extra Sleep — Долгий сон | черта
+trait-extraordinary-luck | Extraordinary Luck — Необычайное везение | черта
+trait-fangs | Fangs — Клыки | черта
+trait-fashion-sense | Fashion Sense — Чувство стиля | черта
+trait-fat | Fat — Тучность | черта
+trait-fearfulness | Fearfulness — Боязливость | черта
+trait-fearlessness | Fearlessness — Бесстрашие | черта
+trait-fewer-fatigue-points | Fewer Fatigue Points — Меньше ЕУ | черта
+trait-fewer-hit-points | Fewer Hit Points — Меньше ЕЖ | черта
+trait-filter-lungs | Filter Lungs — Фильтрующие легкие | черта
+trait-filthy-rich | Filthy Rich — Сказочно богат | черта
+trait-flashbacks | Flashbacks — Флешбэки | черта
+trait-fragile | Fragile | черта
+trait-frightens-animals | Frightens Animals — Пугает животных | черта
+trait-fur | Fur — Мех | черта
+trait-g-experience | G-Experience — Опыт гравитации | черта
+trait-g-intolerance | G-Intolerance | черта
+trait-gadgeteer | Gadgeteer — Изобретатель | черта
+trait-gigantism | Gigantism — Гигантизм | черта
+trait-gizmo | Gizmo — Нужная вещица | черта
+trait-good-reputation | Good Reputation — Добрая репутация | черта
+trait-gregarious | Gregarious — Очень общительный | черта
+trait-growth | Growth — Рост | черта
+trait-guilt-complex | Guilt Complex — Комплекс вины | черта
+trait-habit | Habit — Привычка | черта
+trait-ham-fisted | Ham-Fisted — Неуклюжие руки | черта

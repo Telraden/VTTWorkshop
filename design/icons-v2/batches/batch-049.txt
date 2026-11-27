@@ -1,0 +1,44 @@
+Пакет 49. GURPS (дополнительно): свои значки черт (401–440 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-true-faith | True Faith — Истинная вера | черта
+trait-tunnel-vision | Tunnel Vision — Туннельное зрение | черта
+trait-tunneling | Tunneling | черта
+trait-ultrahearing | Ultrahearing — Ультразвуковой слух | черта
+trait-ultrasonic-speech | Ultrasonic Speech — Ультразвуковая речь | черта
+trait-ultravision | Ultravision — Ультрафиолетовое зрение | черта
+trait-unaging | Unaging — Нестареющий | черта
+trait-uncongenial | Uncongenial — Нелюдимый | черта
+trait-uncontrollable-appetite | Uncontrollable Appetite | черта
+trait-unhealing | Unhealing | черта
+trait-unique | Unique — Единственный во времени | черта
+trait-universal-digestion | Universal Digestion — Всеядность | черта
+trait-unkillable | Unkillable — Неубиваемый | черта
+trait-unnatural-features | Unnatural Features | черта
+trait-unusual-background | Unusual Background — Необычное прошлое | черта
+trait-unusual-biochemistry | Unusual Biochemistry — Необычная биохимия | черта
+trait-vacuum-support | Vacuum Support — Устойчивость к вакууму | черта
+trait-vampiric-bite | Vampiric Bite — Вампирский укус | черта
+trait-versatile | Versatile — Разносторонность | черта
+trait-very-blessed | Very Blessed — Очень благословенный | черта
+trait-very-fat | Very Fat — Очень тучный | черта
+trait-very-rapid-healing | Very Rapid Healing — Очень быстрое заживление | черта
+trait-very-wealthy | Very Wealthy — Очень богат | черта
+trait-vibration-sense | Vibration Sense — Чувство вибраций | черта
+trait-visualization | Visualization — Визуализация | черта
+trait-vulnerability | Vulnerability — Уязвимость | черта
+trait-walk-on-air | Walk On Air — Хождение по воздуху | черта
+trait-walk-on-liquid | Walk On Liquid — Хождение по жидкости | черта
+trait-weak-bite | Weak Bite — Слабый укус | черта
+trait-weakness | Weakness — Слабость | черта
+trait-wealthy | Wealthy — Богатство | черта
+trait-wild-talent | Wild Talent — Дикий талант | черта
+trait-xenophilia | Xenophilia — Ксенофилия | черта
+trait-xenophobia | Xenophobia | черта
+trait-zeroed | Zeroed — Вне учета | черта
+trait-armor-familiarity | Armor Familiarity | черта
+trait-biting-mastery | Biting Mastery — Мастерство укуса | черта
+trait-chi-resistance | Chi Resistance | черта
+trait-cotton-stomach | Cotton Stomach — Ватный живот | черта
+trait-drunken-fighting | Drunken Fighting — Пьяный бой | черта

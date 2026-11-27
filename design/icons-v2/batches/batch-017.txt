@@ -1,0 +1,44 @@
+Пакет 17. GURPS: значки навыков, черт и заклинаний (201–240 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-herb-lore | Herb Lore | 
+item-heroic-archer | Heroic Archer | 
+item-hidden-lore | Hidden Lore | 
+item-high-pain-threshold | High Pain Threshold | 
+item-higher-purpose | Higher Purpose (…) | 
+item-hiking | Hiking | 
+item-history | History, History | 
+item-holdout | Holdout | 
+item-honesty | Honesty | 
+item-hook | Hook | 
+item-horse-archery | Horse Archery | 
+item-housekeeping | Housekeeping | 
+item-hypnotic-hands | Hypnotic Hands | 
+item-hypnotism | Hypnotism | 
+item-immovable-stance | Immovable Stance | 
+item-impulsiveness | Impulsiveness | 
+item-initial-carving | Initial Carving | 
+item-innate-attack | Innate Attack (Burn), Innate Attack (Corrosion), Innate Attack (Crush) | и еще 9
+item-insomniac | Insomniac | 
+item-insubstantiality | Insubstantiality | 
+item-intelligence-analysis | Intelligence Analysis | 
+item-interrogation | Interrogation | 
+item-intimidation | Intimidation | 
+item-intolerance | Intolerance (…) | 
+item-intuition | Intuition | 
+item-invisibility | Invisibility, Invisibility, Invisibility | 
+item-invisibility-art | Invisibility Art | 
+item-jealousy | Jealousy, Jealousy | 
+item-jeweler | Jeweler | 
+item-jitte-sai | Jitte/Sai | 
+item-judo | Judo | 
+item-judo-throw | Judo Throw | 
+item-jump-kick | Jump Kick | 
+item-jumping | Jumping | 
+item-karate | Karate | 
+item-kiai | Kiai | 
+item-kicking | Kicking | 
+item-klutz | Klutz | 
+item-knee-strike | Knee Strike | 
+item-knife | Knife | 

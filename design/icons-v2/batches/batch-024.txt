@@ -1,0 +1,25 @@
+Пакет 24. D&D: классы и виды (1–21 из 21). Папка: dnd2024-icons/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+class-barbarian | class barbarian | 
+class-bard | class bard | 
+class-cleric | class cleric | 
+class-druid | class druid | 
+class-fighter | class fighter | 
+class-monk | class monk | 
+class-paladin | class paladin | 
+class-ranger | class ranger | 
+class-rogue | class rogue | 
+class-sorcerer | class sorcerer | 
+class-warlock | class warlock | 
+class-wizard | class wizard | 
+species-dragonborn | species dragonborn | 
+species-dwarf | species dwarf | 
+species-elf | species elf | 
+species-gnome | species gnome | 
+species-goliath | species goliath | 
+species-halfling | species halfling | 
+species-human | species human | 
+species-orc | species orc | 
+species-tiefling | species tiefling | 

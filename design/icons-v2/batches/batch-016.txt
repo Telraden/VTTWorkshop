@@ -1,0 +1,44 @@
+Пакет 16. GURPS: значки навыков, черт и заклинаний (161–200 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-fit | Fit | 
+item-flail | Flail | 
+item-flexibility | Flexibility, Flexibility (Double-Jointed) | 
+item-flight | Flight, Flight, Flight | 
+item-flying-jump-kick | Flying Jump Kick | 
+item-flying-leap | Flying Leap | 
+item-force-sword | Force Sword | 
+item-forced-entry | Forced Entry | 
+item-forensics | Forensics | 
+item-forgery | Forgery | 
+item-fortune-telling | Fortune-Telling | 
+item-free-fall | Free Fall | 
+item-freight-handling | Freight Handling | 
+item-gambling | Gambling | 
+item-games | Games | 
+item-gardening | Gardening | 
+item-garrote | Garrote | 
+item-geography | Geography | 
+item-geology | Geology | 
+item-gesture | Gesture | 
+item-gluttony | Gluttony | 
+item-grand-disarm | Grand Disarm | 
+item-greed | Greed | 
+item-ground-fighting | Ground Fighting | 
+item-gullibility | Gullibility, Gullibility | 
+item-gunner | Gunner | 
+item-guns | Guns | 
+item-gunslinger | Gunslinger | 
+item-hammer-fist | Hammer Fist (Brawling), Hammer Fist (Karate) | 
+item-hand-catch | Hand Catch | 
+item-handcuffing | Handcuffing | 
+item-hands-free-riding | Hands-Free Riding | 
+item-hard-of-hearing | Hard of Hearing | 
+item-hard-to-kill | Hard to Kill | 
+item-hard-to-subdue | Hard to Subdue | 
+item-hazardous-materials | Hazardous Materials | 
+item-head-butt | Head Butt | 
+item-head-lock | Head Lock | 
+item-hemophilia | Hemophilia | 
+item-heraldry | Heraldry | 

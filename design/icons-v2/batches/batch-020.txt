@@ -1,0 +1,44 @@
+Пакет 20. GURPS: значки навыков, черт и заклинаний (321–360 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-philosophy | Philosophy | 
+item-photography | Photography | 
+item-physician | Physician | 
+item-physics | Physics | 
+item-physiology | Physiology | 
+item-pickpocket | Pickpocket | 
+item-piledriver | Piledriver | 
+item-piloting | Piloting | 
+item-poetry | Poetry | 
+item-poisons | Poisons | 
+item-pole-vault-kick | Pole-Vault Kick | 
+item-polearm | Polearm | 
+item-politics | Politics | 
+item-post-combat-shakes | Post-Combat Shakes | 
+item-power-blow | Power Blow | 
+item-precognitive-parry | Precognitive Parry | 
+item-pressure-points | Pressure Points | 
+item-pressure-secrets | Pressure Secrets | 
+item-propaganda | Propaganda | 
+item-prospecting | Prospecting | 
+item-psychology | Psychology | 
+item-public-speaking | Public Speaking | 
+item-push | Push | 
+item-push-kick | Push Kick | 
+item-quick-mount | Quick Mount | 
+item-rapid-healing | Rapid Healing | 
+item-rapier | Rapier | 
+item-regeneration | Regeneration, Regeneration, Regeneration | 
+item-religious-ritual | Religious Ritual | 
+item-reputation | Reputation (…), Reputation (…) | 
+item-research | Research | 
+item-retain-weapon | Retain Weapon, Retain Weapon (…) | 
+item-return-strike | Return Strike | 
+item-reverse-grip | Reverse Grip | 
+item-riding | Riding | 
+item-ritual-magic | Ritual Magic | 
+item-roll-with-blow | Roll with Blow | 
+item-rope-down | Rope Down | 
+item-rope-up | Rope Up | 
+item-running | Running | 

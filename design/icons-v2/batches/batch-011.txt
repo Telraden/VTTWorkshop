@@ -1,0 +1,19 @@
+Пакет 11. GURPS: категории навыков и школы магии (41–55 из 55). Папка: gurps-categories/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-exotic-adv | 360° Vision, Affliction, Altered Time Rate | и еще 111
+trait-exotic-dis | Bestial, Cold-Blooded, Decreased Time Rate | и еще 42
+trait-language | Cannot Speak, Cannot Speak (Mute), Dyslexia | и еще 2
+trait-mental-adv | Cultural Adaptability, Cultural Familiarity (…), Daredevil | и еще 17
+trait-mental-dis | Acrophobia (Heights), Agoraphobia (Open Spaces), Aichmophobia/TL5- (Sharp Things) | и еще 82
+trait-perk | …, …, … | и еще 51
+trait-physical-adv | Acute Sense (…), Cybernetics, Modified Head | и еще 11
+trait-physical-dis | Amnesia (Partial), Amnesia (Total), Bad Back | и еще 47
+trait-quirk | …, …, … | и еще 34
+trait-social-adv | … Rank, Alternate Identity, Claim to Hospitality | и еще 10
+trait-social-dis | Bad Reputation, Low Status, Low TL | 
+trait-supernatural-adv | Blessed, Channeling, Destiny (…) | и еще 26
+trait-supernatural-dis | Cursed, Destiny (…), Divine Curse | и еще 13
+trait-talent | Racial Skill Bonus - …, Racial Skill Bonus - … (…), Talent (…) | и еще 17
+trait-wealth | Average Wealth, Comfortable Wealth, Filthy Rich | и еще 4

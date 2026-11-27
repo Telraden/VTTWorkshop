@@ -1,0 +1,44 @@
+Пакет 44. GURPS (дополнительно): свои значки черт (201–240 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-infectious-attack | Infectious Attack — Заразная атака | черта
+trait-infravision | Infravision — Инфразрение | черта
+trait-injury-tolerance | Injury Tolerance — Устойчивость к травмам | черта
+trait-innumerate | Innumerate — Неспособность к счету | черта
+trait-invertebrate | Invertebrate — Беспозвоночное | черта
+trait-jumper | Jumper | черта
+trait-killjoy | Killjoy — Нет радости | черта
+trait-kleptomania | Kleptomania — Клептомания | черта
+trait-language | Language: @Language@ | черта
+trait-large-piercing-striker | Large Piercing Striker | черта
+trait-legal-enforcement-powers | Legal Enforcement Powers — Полномочия стража закона | черта
+trait-legal-immunity | Legal Immunity — Правовой иммунитет | черта
+trait-less-sleep | Less Sleep — Мало сна | черта
+trait-lifebane | Lifebane — Губитель жизни | черта
+trait-lifting-st | Lifting ST — Подъемная сила (СЛ подъема) | черта
+trait-likes | Likes @Item@ | черта
+trait-long-spines | Long Spines — Длинные шипы | черта
+trait-long-talons | Long Talons — Длинные когти-клинки | черта
+trait-longevity | Longevity — Долголетие | черта
+trait-low-empathy | Low Empathy — Нет эмпатии | черта
+trait-low-self-image | Low Self-Image — Заниженная самооценка | черта
+trait-low-status | Low Status — Низкий статус | черта
+trait-low-tl | Low TL — Низкий ТУ | черта
+trait-lunacy | Lunacy — Лунатик настроения | черта
+trait-magic-resistance | Magic Resistance — Сопротивление магии | черта
+trait-magic-susceptibility | Magic Susceptibility — Восприимчивость к магии | черта
+trait-maintenance | Maintenance — Обслуживание | черта
+trait-mana-damper | Mana Damper — Гаситель маны | черта
+trait-mana-enhancer | Mana Enhancer — Усилитель маны | черта
+trait-manaphobia | Manaphobia | черта
+trait-manic-depressive | Manic-Depressive — Маниакально-депрессивное расстройство | черта
+trait-medium | Medium — Медиум | черта
+trait-megalomania | Megalomania — Мания величия | черта
+trait-metabolism-control | Metabolism Control — Контроль обмена веществ | черта
+trait-microscopic-vision | Microscopic Vision — Микроскопическое зрение | черта
+trait-mild-shyness | Mild Shyness — Легкая застенчивость | черта
+trait-mimicry | Mimicry — Подражание звукам | черта
+trait-mind-control | Mind Control — Контроль разума | черта
+trait-mind-probe | Mind Probe — Зондирование разума | черта
+trait-mind-reading | Mind Reading — Чтение мыслей | черта

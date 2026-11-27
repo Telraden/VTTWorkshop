@@ -1,0 +1,44 @@
+Пакет 6. Интерфейс (201–240 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+u-concentration | значок интерфейса: concentration | 
+u-blessed | значок интерфейса: blessed | 
+u-cursed | значок интерфейса: cursed | 
+u-token | значок интерфейса: token | 
+u-token-npc | значок интерфейса: token npc | 
+u-token-player | значок интерфейса: token player | 
+u-party | значок интерфейса: party | 
+u-select | значок интерфейса: select | 
+u-pan | значок интерфейса: pan | 
+u-ruler | значок интерфейса: ruler | 
+u-measure-circle | значок интерфейса: measure circle | 
+u-measure-square | значок интерфейса: measure square | 
+u-measure-cone | значок интерфейса: measure cone | 
+u-measure-ray | значок интерфейса: measure ray | 
+u-draw | значок интерфейса: draw | 
+u-eraser | значок интерфейса: eraser | 
+u-text | значок интерфейса: text | 
+u-image | значок интерфейса: image | 
+u-fog | значок интерфейса: fog | 
+u-light-source | значок интерфейса: light source | 
+u-vision | значок интерфейса: vision | 
+u-door | значок интерфейса: door | 
+u-door-open | значок интерфейса: door open | 
+u-wall | значок интерфейса: wall | 
+u-trigger-zone | значок интерфейса: trigger zone | 
+u-ping | значок интерфейса: ping | 
+u-marker | значок интерфейса: marker | 
+u-layers | значок интерфейса: layers | 
+u-grid | значок интерфейса: grid | 
+u-zoom-in | значок интерфейса: zoom in | 
+u-zoom-out | значок интерфейса: zoom out | 
+u-fit | значок интерфейса: fit | 
+u-fullscreen | значок интерфейса: fullscreen | 
+u-fog-reveal | значок интерфейса: fog reveal | 
+u-chest-token | значок интерфейса: chest token | 
+u-teleport | значок интерфейса: teleport | 
+u-music | значок интерфейса: music | 
+u-sound-on | значок интерфейса: sound on | 
+u-sound-off | значок интерфейса: sound off | 
+u-chat | значок интерфейса: chat | 

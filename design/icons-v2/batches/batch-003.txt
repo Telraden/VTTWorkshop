@@ -1,0 +1,44 @@
+Пакет 3. Интерфейс (81–120 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+u-buy | значок интерфейса: buy | 
+u-sell | значок интерфейса: sell | 
+u-cart | значок интерфейса: cart | 
+u-coins | значок интерфейса: coins | 
+u-coin | значок интерфейса: coin | 
+u-purse | значок интерфейса: purse | 
+u-price | значок интерфейса: price | 
+u-discount | значок интерфейса: discount | 
+u-trade | значок интерфейса: trade | 
+u-loot | значок интерфейса: loot | 
+u-chest-open | значок интерфейса: chest open | 
+u-merchant | значок интерфейса: merchant | 
+u-inventory | значок интерфейса: inventory | 
+u-equipment | значок интерфейса: equipment | 
+u-weapon | значок интерфейса: weapon | 
+u-armor | значок интерфейса: armor | 
+u-container | значок интерфейса: container | 
+u-drop-item | значок интерфейса: drop item | 
+u-give | значок интерфейса: give | 
+u-take | значок интерфейса: take | 
+u-weight | значок интерфейса: weight | 
+u-wealth | значок интерфейса: wealth | 
+u-attack | значок интерфейса: attack | 
+u-attack-melee | значок интерфейса: attack melee | 
+u-attack-ranged | значок интерфейса: attack ranged | 
+u-attack-targeted | значок интерфейса: attack targeted | 
+u-target | значок интерфейса: target | 
+u-damage | значок интерфейса: damage | 
+u-heal | значок интерфейса: heal | 
+u-defense | значок интерфейса: defense | 
+u-dodge | значок интерфейса: dodge | 
+u-parry | значок интерфейса: parry | 
+u-block | значок интерфейса: block | 
+u-armor-dr | значок интерфейса: armor dr | 
+u-hit-location | значок интерфейса: hit location | 
+u-critical | значок интерфейса: critical | 
+u-miss | значок интерфейса: miss | 
+u-advantage | значок интерфейса: advantage | 
+u-disadvantage | значок интерфейса: disadvantage | 
+u-roll | значок интерфейса: roll | 

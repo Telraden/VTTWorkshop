@@ -1,0 +1,44 @@
+Пакет 10. GURPS: категории навыков и школы магии (1–40 из 55). Папка: gurps-categories/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+college-air | Air Jet, Air Vision, Air Vortex | и еще 45
+college-animal | Animal Control (…), Animal Control (Bird), Animal Control (Fish) | и еще 29
+college-body-control | Agonize, Alter Body, Alter Visage | и еще 59
+college-communication | Borrow Language, Borrow Skill, Communication | и еще 31
+college-earth | Alter Terrain, Body of Stone, Control Earth Elemental | и еще 26
+college-enchantment | Accuracy, Adjustable Clothing, Amulet | и еще 55
+college-fire | Body of Flames, Breathe Fire, Burning Death | и еще 29
+college-food | Cook, Create Food, Decay | и еще 19
+college-gate | Accelerate Time, Beacon, Blink | и еще 26
+college-healing | Awaken, Body-Reading, Cleansing | и еще 35
+college-illusion | Complex Illusion, Control Creation, Control Illusion | и еще 17
+college-knowledge | Alarm, Analyze Magic, Ancient History | и еще 53
+college-light-darkness | Blackout, Blur, Body of Shadow | и еще 26
+college-making-breaking | Animate Object, Awaken Craft Spirit, Clean | и еще 31
+college-meta | Bless, Catch Spell, Charge Powerstone | и еще 37
+college-mind-control | Alertness, Avoid, Berserker | и еще 54
+college-movement | Apportation, Cloud Vaulting, Cloud Walking | и еще 32
+college-necromancy | Affect Spirits, Age, Animate Shadow | и еще 35
+college-plant | Animate Plant, Arboreal Immurement, Bless Plants | и еще 27
+college-protection | Armor, Atmosphere Dome, Bladeturning | и еще 28
+college-sound | Converse, Delayed Message, Far-Hearing | и еще 17
+college-technological | Animate Machine, Awaken Computer, Body of Metal | и еще 36
+college-water | Acid Ball, Acid Jet, Body of Ice | и еще 49
+skill-alchemy | Aging, Alchemical Antidote, Attractiveness | и еще 53
+skill-animal | Mount | 
+skill-arts | Fire Eating, Group Performance, Mimicry | и еще 1
+skill-athletic | Aerobatics, Aquabatics | 
+skill-cinematic | Binding, Eye-Pluck, Flying Lunge | и еще 3
+skill-criminal | Brain Hacking | 
+skill-design | Weird Science | 
+skill-esoteric | Captivate, Ritual Magic College, Suggest | и еще 25
+skill-knowledge | Hobby Skill, Professional Skill, Speed-Reading | 
+skill-melee | Force Whip, Monowire Whip | 
+skill-military | Forward Observer | 
+skill-ranged | Dropping | 
+skill-social | Erotic Art | 
+skill-spy | Brainwashing | 
+skill-technique | Impersonate, No-Landing Extraction, Work by Touch | и еще 21
+skill-vehicle | Airshipman, Submariner | 
+trait-attribute | Decreased Air Move, Decreased Basic Move, Decreased Water Move | и еще 23

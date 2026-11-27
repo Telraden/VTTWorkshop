@@ -1,0 +1,44 @@
+Пакет 2. Интерфейс (41–80 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+levelup | значок интерфейса: levelup | 
+check | значок интерфейса: check | 
+chevron | значок интерфейса: chevron | 
+plus | значок интерфейса: plus | 
+minus | значок интерфейса: minus | 
+u-home | значок интерфейса: home | 
+u-characters | значок интерфейса: characters | 
+u-character-new | значок интерфейса: character new | 
+u-campaigns | значок интерфейса: campaigns | 
+u-campaign | значок интерфейса: campaign | 
+u-lore | значок интерфейса: lore | 
+u-chronicle | значок интерфейса: chronicle | 
+u-timeline | значок интерфейса: timeline | 
+u-calendar | значок интерфейса: calendar | 
+u-compendium | значок интерфейса: compendium | 
+u-library | значок интерфейса: library | 
+u-table | значок интерфейса: table | 
+u-scene | значок интерфейса: scene | 
+u-dice-roller | значок интерфейса: dice roller | 
+u-settings | значок интерфейса: settings | 
+u-themes | значок интерфейса: themes | 
+u-fonts | значок интерфейса: fonts | 
+u-profile | значок интерфейса: profile | 
+u-quick-sheet | значок интерфейса: quick sheet | 
+u-dashboard | значок интерфейса: dashboard | 
+u-builder-character | значок интерфейса: builder character | 
+u-builder-token | значок интерфейса: builder token | 
+u-builder-map | значок интерфейса: builder map | 
+u-builder-sheet-template | значок интерфейса: builder sheet template | 
+u-builder-scene | значок интерфейса: builder scene | 
+u-builder-trait | значок интерфейса: builder trait | 
+u-builder-item | значок интерфейса: builder item | 
+u-builder-spell | значок интерфейса: builder spell | 
+u-builder-npc | значок интерфейса: builder npc | 
+u-builder-encounter | значок интерфейса: builder encounter | 
+u-builder-calendar | значок интерфейса: builder calendar | 
+u-builder-dice | значок интерфейса: builder dice | 
+u-template | значок интерфейса: template | 
+u-frame | значок интерфейса: frame | 
+u-shop | значок интерфейса: shop | 

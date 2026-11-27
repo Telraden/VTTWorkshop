@@ -1,0 +1,44 @@
+Пакет 12. GURPS: значки навыков, черт и заклинаний (1–40 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-absent-mindedness | Absent-Mindedness | 
+item-absolute-direction | Absolute Direction | 
+item-absolute-timing | Absolute Timing | 
+item-accounting | Accounting | 
+item-acrobatic-stand | Acrobatic Stand | 
+item-acrobatics | Acrobatics | 
+item-acting | Acting | 
+item-acute-hearing | Acute Hearing | 
+item-acute-taste-and-smell | Acute Taste & Smell | 
+item-acute-touch | Acute Touch | 
+item-acute-vision | Acute Vision | 
+item-addiction | Addiction (…) | 
+item-administration | Administration | 
+item-aggressive-parry | Aggressive Parry | 
+item-alchemy | Alchemy | 
+item-alcoholism | Alcoholism | 
+item-ally | Ally (…) | 
+item-ambidexterity | Ambidexterity, Ambidexterity | 
+item-animal-empathy | Animal Empathy | 
+item-animal-handling | Animal Handling | 
+item-anthropology | Anthropology | 
+item-appearance | Appearance | 
+item-archaeology | Archaeology | 
+item-architecture | Architecture | 
+item-area-knowledge | Area Knowledge | 
+item-arm-lock | Arm Lock | 
+item-armed-grapple | Armed Grapple | 
+item-armoury | Armoury | 
+item-artillery | Artillery | 
+item-artist | Artist | 
+item-astronomy | Astronomy | 
+item-attack-from-above | Attack from Above | 
+item-autohypnosis | Autohypnosis | 
+item-axe-kick | Axe Kick | 
+item-axe-mace | Axe/Mace | 
+item-back-kick | Back Kick | 
+item-backbreaker | Backbreaker | 
+item-bad-sight | Bad Sight (Farsighted), Bad Sight (Nearsighted) | 
+item-bad-temper | Bad Temper | 
+item-bartender | Bartender | 

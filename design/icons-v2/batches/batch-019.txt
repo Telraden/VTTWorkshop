@@ -1,0 +1,44 @@
+Пакет 19. GURPS: значки навыков, черт и заклинаний (281–320 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-meditation | Meditation | 
+item-mental-strength | Mental Strength | 
+item-merchant | Merchant | 
+item-metallurgy | Metallurgy | 
+item-meteorology | Meteorology | 
+item-mind-block | Mind Block | 
+item-miserliness | Miserliness | 
+item-missing-digit | Missing Digit | 
+item-motion-picture-camera | Motion-Picture Camera | 
+item-mounted-shooting | Mounted Shooting | 
+item-musical-composition | Musical Composition | 
+item-musical-influence | Musical Influence | 
+item-musical-instrument | Musical Instrument | 
+item-naturalist | Naturalist | 
+item-navigation | Navigation | 
+item-nbc-suit | NBC Suit | 
+item-neck-snap | Neck Snap | 
+item-net | Net | 
+item-night-vision | Night Vision, Night Vision | 
+item-nightmares | Nightmares | 
+item-observation | Observation | 
+item-obsession | Obsession | 
+item-occultism | Occultism | 
+item-odious-personal-habit | Odious Personal Habit | 
+item-off-hand-weapon-training | Off-Hand Weapon Training (…), Off-Hand Weapon Training | 
+item-one-arm | One Arm | 
+item-one-eye | One Eye | 
+item-overconfidence | Overconfidence | 
+item-overweight | Overweight | 
+item-packing | Packing | 
+item-paleontology | Paleontology | 
+item-panhandling | Panhandling | 
+item-parachuting | Parachuting | 
+item-paranoia | Paranoia | 
+item-parry-missile-weapons | Parry Missile-Weapons | 
+item-patron | Patron | 
+item-perfect-balance | Perfect Balance | 
+item-performance | Performance | 
+item-persuade | Persuade | 
+item-pharmacy | Pharmacy | 

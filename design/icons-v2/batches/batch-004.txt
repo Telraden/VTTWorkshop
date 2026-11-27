@@ -1,0 +1,44 @@
+Пакет 4. Интерфейс (121–160 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+u-reroll | значок интерфейса: reroll | 
+u-modifier | значок интерфейса: modifier | 
+u-roll-basket | значок интерфейса: roll basket | 
+u-maneuver | значок интерфейса: maneuver | 
+u-all-out-attack | значок интерфейса: all out attack | 
+u-all-out-defense | значок интерфейса: all out defense | 
+u-move | значок интерфейса: move | 
+u-aim | значок интерфейса: aim | 
+u-ready | значок интерфейса: ready | 
+u-wait | значок интерфейса: wait | 
+u-concentrate | значок интерфейса: concentrate | 
+u-grapple | значок интерфейса: grapple | 
+u-feint | значок интерфейса: feint | 
+u-initiative | значок интерфейса: initiative | 
+u-turn | значок интерфейса: turn | 
+u-round | значок интерфейса: round | 
+u-end-turn | значок интерфейса: end turn | 
+u-ammo | значок интерфейса: ammo | 
+u-magazine | значок интерфейса: magazine | 
+u-reload | значок интерфейса: reload | 
+u-unload | значок интерфейса: unload | 
+u-undo-attack | значок интерфейса: undo attack | 
+u-attack-log | значок интерфейса: attack log | 
+u-mass-combat | значок интерфейса: mass combat | 
+u-magic | значок интерфейса: magic | 
+u-spellbook | значок интерфейса: spellbook | 
+u-cast | значок интерфейса: cast | 
+u-mana | значок интерфейса: mana | 
+u-energy | значок интерфейса: energy | 
+u-fate-point | значок интерфейса: fate point | 
+u-ritual | значок интерфейса: ritual | 
+u-enchant | значок интерфейса: enchant | 
+u-scroll | значок интерфейса: scroll | 
+u-potion | значок интерфейса: potion | 
+u-rune | значок интерфейса: rune | 
+u-aura | значок интерфейса: aura | 
+u-summon | значок интерфейса: summon | 
+u-spell-slot | значок интерфейса: spell slot | 
+u-college | значок интерфейса: college | 
+u-alchemy | значок интерфейса: alchemy | 

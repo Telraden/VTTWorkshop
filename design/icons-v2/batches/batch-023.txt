@@ -1,0 +1,34 @@
+Пакет 23. GURPS: значки навыков, черт и заклинаний (441–470 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-trip | Trip | 
+item-truthfulness | Truthfulness | 
+item-two-handed-axe-mace | Two-Handed Axe/Mace | 
+item-two-handed-flail | Two-Handed Flail | 
+item-two-handed-sword | Two-Handed Sword | 
+item-typing | Typing | 
+item-unfazeable | Unfazeable | 
+item-unfit | Unfit | 
+item-unluckiness | Unluckiness, Unluckiness | 
+item-uppercut | Uppercut | 
+item-urban-survival | Urban Survival | 
+item-vacc-suit | Vacc Suit | 
+item-very-fit | Very Fit | 
+item-very-unfit | Very Unfit | 
+item-veterinary | Veterinary | 
+item-voice | Voice | 
+item-vow | Vow | 
+item-warp | Warp | 
+item-weapon-master | Weapon Master (…), Weapon Master (All weapons) | 
+item-weather-sense | Weather Sense | 
+item-weirdness-magnet | Weirdness Magnet | 
+item-whip | Whip | 
+item-whirlwind-attack | Whirlwind Attack | 
+item-workaholic | Workaholic | 
+item-wounded | Wounded | 
+item-wrench-spine | Wrench Spine | 
+item-wrestling | Wrestling | 
+item-wrist-lock | Wrist Lock | 
+item-writing | Writing | 
+item-zen-archery | Zen Archery | 

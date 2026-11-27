@@ -1,0 +1,44 @@
+Пакет 45. GURPS (дополнительно): свои значки черт (241–280 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-mind-shield | Mind Shield — Ментальный щит | черта
+trait-mindlink | Mindlink — Ментальная связь | черта
+trait-minor-addiction | Minor Addiction — Слабая зависимость | черта
+trait-minor-handicap | Minor Handicap | черта
+trait-mistaken-identity | Mistaken Identity — Ошибочное опознание | черта
+trait-modular-abilities | Modular Abilities | черта
+trait-morph | Morph — Морф | черта
+trait-motion-sickness | Motion Sickness — Укачивание | черта
+trait-multimillionaire | Multimillionaire — Мультимиллионер | черта
+trait-mundane-background | Mundane Background — Обыденное прошлое | черта
+trait-mysophobia | Mysophobia | черта
+trait-necrophobia | Necrophobia | черта
+trait-nervous-stomach | Nervous Stomach — Слабый желудок | черта
+trait-neurological-disorder | Neurological Disorder | черта
+trait-neutered | Neutered — Кастрат | черта
+trait-neutralize | Neutralize | черта
+trait-nictitating-membrane | Nictitating Membrane — Мигательная перепонка | черта
+trait-night-blindness | Night Blindness — Куриная слепота | черта
+trait-no-depth-perception | No Depth Perception — Нет объемного зрения | черта
+trait-no-fine-manipulators | No Fine Manipulators — Нет тонких манипуляторов | черта
+trait-no-hangover | No Hangover — Нет похмелья | черта
+trait-no-legs | No Legs | черта
+trait-no-manipulators | No Manipulators — Нет манипуляторов | черта
+trait-no-peripheral-vision | No Peripheral Vision — Нет бокового зрения | черта
+trait-no-sense-of-humor | No Sense of Humor — Нет чувства юмора | черта
+trait-no-sense-of-smell-taste | No Sense of Smell/Taste — Нет обоняния и вкуса | черта
+trait-nocturnal | Nocturnal — Ночное существо | черта
+trait-noisy | Noisy — Шумный | черта
+trait-non-iconographic | Non-Iconographic — Не воспринимает символы | черта
+trait-nosy | Nosy — Проныра | черта
+trait-numb | Numb — Нечувствительность | черта
+trait-oblivious | Oblivious — Не понимает мотивов | черта
+trait-obscure | Obscure | черта
+trait-on-the-edge | On the Edge — На грани | черта
+trait-one-hand | One Hand — Одна кисть | черта
+trait-oracle | Oracle — Оракул | черта
+trait-pacifism-cannot-harm-innocents | Pacifism: Cannot Harm Innocents — Пацифизм: не вредит невинным | черта
+trait-pacifism-cannot-kill | Pacifism: Cannot Kill — Пацифизм: не может убивать | черта
+trait-pacifism-reluctant-killer | Pacifism: Reluctant Killer — Пацифизм: убивает неохотно | черта
+trait-pacifism-self-defense-only | Pacifism: Self-Defense Only — Пацифизм: только самооборона | черта

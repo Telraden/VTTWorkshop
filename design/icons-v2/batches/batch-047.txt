@@ -1,0 +1,44 @@
+Пакет 47. GURPS (дополнительно): свои значки черт (321–360 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-sanitized-metabolism | Sanitized Metabolism — Чистый обмен веществ | черта
+trait-scanning-sense | Scanning Sense — Сканирующее чувство | черта
+trait-scotophobia | Scotophobia | черта
+trait-sealed | Sealed — Герметичность | черта
+trait-security-clearance | Security Clearance — Допуск к секретам | черта
+trait-see-invisible | See Invisible — Видит невидимое | черта
+trait-self-destruct | Self-Destruct — Саморазрушение | черта
+trait-selfless | Selfless — Самоотверженность | черта
+trait-semi-upright | Semi-Upright — Полупрямая осанка | черта
+trait-sensitive-touch | Sensitive Touch — Чувствительное осязание | черта
+trait-serendipity | Serendipity — Счастливый случай | черта
+trait-severe-shyness | Severe Shyness — Сильная застенчивость | черта
+trait-sexless | Sexless — Бесполость | черта
+trait-shadow-form | Shadow Form — Теневая форма | черта
+trait-shapeshifting | Shapeshifting — Оборотничество | черта
+trait-sharp-beak | Sharp Beak — Острый клюв | черта
+trait-sharp-claws | Sharp Claws — Острые когти | черта
+trait-sharp-teeth | Sharp Teeth — Острые зубы | черта
+trait-short-attention-span | Short Attention Span — Короткое внимание | черта
+trait-short-lifespan | Short Lifespan — Короткая жизнь | черта
+trait-short-spines | Short Spines — Короткие шипы | черта
+trait-shrinking | Shrinking — Уменьшение | черта
+trait-shtick | Shtick — Фирменный трюк | черта
+trait-sign-language | Sign Language: @Language@ | черта
+trait-single-minded | Single-Minded — Сосредоточенность | черта
+trait-slave-mentality | Slave Mentality — Рабское мышление | черта
+trait-sleepwalker | Sleepwalker — Лунатизм | черта
+trait-sleepy | Sleepy — Сонливость расы | черта
+trait-slippery | Slippery — Скользкость | черта
+trait-slow-eater | Slow Eater — Медленно ест | черта
+trait-slow-healing | Slow Healing — Медленное заживление | черта
+trait-slow-riser | Slow Riser — Тяжелый подъем по утрам | черта
+trait-snatcher | Snatcher — Похититель вещей | черта
+trait-social-chameleon | Social Chameleon — Социальный хамелеон | черта
+trait-social-disease | Social Disease — Заразная болезнь | черта
+trait-social-regard | Social Regard — Общественное уважение | черта
+trait-space-sickness | Space Sickness — Космическая болезнь | черта
+trait-speak-underwater | Speak Underwater — Речь под водой | черта
+trait-speak-with-animals | Speak With Animals — Речь с животными | черта
+trait-speak-with-plants | Speak With Plants — Речь с растениями | черта

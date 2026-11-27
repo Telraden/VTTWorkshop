@@ -1,0 +1,44 @@
+Пакет 1. Интерфейс (1–40 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+character | значок интерфейса: character | 
+sheet | значок интерфейса: sheet | 
+wizard | значок интерфейса: wizard | 
+texts | значок интерфейса: texts | 
+template | значок интерфейса: template | 
+export | значок интерфейса: export | 
+pdf | значок интерфейса: pdf | 
+print | значок интерфейса: print | 
+import | значок интерфейса: import | 
+copy | значок интерфейса: copy | 
+delete | значок интерфейса: delete | 
+undo | значок интерфейса: undo | 
+redo | значок интерфейса: redo | 
+dice | значок интерфейса: dice | 
+mana | значок интерфейса: mana | 
+stress | значок интерфейса: stress | 
+armor | значок интерфейса: armor | 
+shield | значок интерфейса: shield | 
+sword | значок интерфейса: sword | 
+staff | значок интерфейса: staff | 
+spellbook | значок интерфейса: spellbook | 
+planet | значок интерфейса: planet | 
+quill | значок интерфейса: quill | 
+dna | значок интерфейса: dna | 
+scroll | значок интерфейса: scroll | 
+crown | значок интерфейса: crown | 
+scales | значок интерфейса: scales | 
+backpack | значок интерфейса: backpack | 
+journal | значок интерфейса: journal | 
+map | значок интерфейса: map | 
+token | значок интерфейса: token | 
+vision | значок интерфейса: vision | 
+light | значок интерфейса: light | 
+fog | значок интерфейса: fog | 
+initiative | значок интерфейса: initiative | 
+search | значок интерфейса: search | 
+settings | значок интерфейса: settings | 
+package | значок интерфейса: package | 
+update | значок интерфейса: update | 
+close | значок интерфейса: close | 

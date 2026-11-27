@@ -1,0 +1,44 @@
+Пакет 27. АвПП: способности (1–40 из 45). Папка: avpp-art-abilities/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+ab-0 | ab 0 | 
+ab-1 | ab 1 | 
+ab-10 | ab 10 | 
+ab-11 | ab 11 | 
+ab-12 | ab 12 | 
+ab-13 | ab 13 | 
+ab-14 | ab 14 | 
+ab-15 | ab 15 | 
+ab-16 | ab 16 | 
+ab-17 | ab 17 | 
+ab-18 | ab 18 | 
+ab-19 | ab 19 | 
+ab-2 | ab 2 | 
+ab-20 | ab 20 | 
+ab-21 | ab 21 | 
+ab-22 | ab 22 | 
+ab-23 | ab 23 | 
+ab-24 | ab 24 | 
+ab-25 | ab 25 | 
+ab-26 | ab 26 | 
+ab-27 | ab 27 | 
+ab-28 | ab 28 | 
+ab-29 | ab 29 | 
+ab-3 | ab 3 | 
+ab-30 | ab 30 | 
+ab-31 | ab 31 | 
+ab-32 | ab 32 | 
+ab-33 | ab 33 | 
+ab-34 | ab 34 | 
+ab-35 | ab 35 | 
+ab-36 | ab 36 | 
+ab-37 | ab 37 | 
+ab-38 | ab 38 | 
+ab-39 | ab 39 | 
+ab-4 | ab 4 | 
+ab-40 | ab 40 | 
+ab-5 | ab 5 | 
+ab-6 | ab 6 | 
+ab-7 | ab 7 | 
+ab-8 | ab 8 | 

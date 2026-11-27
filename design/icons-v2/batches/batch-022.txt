@@ -1,0 +1,44 @@
+Пакет 22. GURPS: значки навыков, черт и заклинаний (401–440 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-spear-thrower | Spear Thrower | 
+item-spinning-kick | Spinning Kick | 
+item-spinning-punch | Spinning Punch | 
+item-sports | Sports | 
+item-springing-attack | Springing Attack | 
+item-staff | Staff, Staff | 
+item-stage-combat | Stage Combat | 
+item-stamp-kick | Stamp Kick | 
+item-status | Status | 
+item-staying-seated | Staying Seated | 
+item-stealth | Stealth | 
+item-strategy | Strategy | 
+item-streetwise | Streetwise | 
+item-struggling | Struggling | 
+item-stubbornness | Stubbornness | 
+item-submarine | Submarine | 
+item-sumo-wrestling | Sumo Wrestling | 
+item-surgery | Surgery | 
+item-survival | Survival | 
+item-sweep | Sweep | 
+item-sweeping-kick | Sweeping Kick | 
+item-swimming | Swimming | 
+item-symbol-drawing | Symbol Drawing | 
+item-tactics | Tactics | 
+item-targeted-attack | Targeted Attack (… Grapple/Arm), Targeted Attack (… Grapple/Face), Targeted Attack (… Grapple/Foot) | и еще 16
+item-teaching | Teaching | 
+item-teamster | Teamster | 
+item-telepathy | Telepathy | 
+item-teleport | Teleport | 
+item-thaumatology | Thaumatology | 
+item-theology | Theology | 
+item-throwing | Throwing | 
+item-throwing-art | Throwing Art | 
+item-thrown-weapon | Thrown Weapon | 
+item-timed-defense | Timed Defense | 
+item-tonfa | Tonfa | 
+item-tracking | Tracking | 
+item-trained-by-a-master | Trained by a Master | 
+item-traps | Traps | 
+item-triangle-choke | Triangle Choke | 

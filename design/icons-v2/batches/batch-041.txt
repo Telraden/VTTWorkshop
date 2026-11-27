@@ -1,0 +1,44 @@
+Пакет 41. GURPS (дополнительно): свои значки черт (81–120 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-decreased-water-move | Decreased Water Move — Сниженная скорость плавания | черта
+trait-decreased-basic-speed | Decreased Basic Speed — Сниженная базовая скорость | черта
+trait-decreased-dexterity | Decreased Dexterity — Сниженная Ловкость | черта
+trait-decreased-health | Decreased Health — Сниженное Здоровье | черта
+trait-decreased-intelligence | Decreased Intelligence — Сниженный Интеллект | черта
+trait-decreased-perception | Decreased Perception — Сниженное Восприятие | черта
+trait-decreased-size-modifier | Decreased Size Modifier — Уменьшенный размер | черта
+trait-decreased-strength | Decreased Strength — Сниженная Сила | черта
+trait-decreased-time-rate | Decreased Time Rate — Замедленное время | черта
+trait-decreased-will | Decreased Will — Сниженная Воля | черта
+trait-deep-sleeper | Deep Sleeper — Крепкий сон | черта
+trait-delusion | Delusion | черта
+trait-demophobia | Demophobia | черта
+trait-dependency | Dependency | черта
+trait-destiny | Destiny | черта
+trait-detect | Detect — Обнаружение | черта
+trait-digital-mind | Digital Mind — Цифровой разум | черта
+trait-disciplines-of-faith | Disciplines of Faith | черта
+trait-discriminatory-hearing | Discriminatory Hearing — Различающий слух | черта
+trait-discriminatory-smell | Discriminatory Smell — Различающее обоняние | черта
+trait-discriminatory-taste | Discriminatory Taste — Различающий вкус | черта
+trait-dislikes | Dislikes @Item@ | черта
+trait-distinctive-features | Distinctive Features — Приметная черта | черта
+trait-distractible | Distractible — Отвлекаемость | черта
+trait-disturbing-voice | Disturbing Voice — Неприятный голос | черта
+trait-divine-curse | Divine Curse — Божественное проклятие | черта
+trait-dominance | Dominance — Доминирование | черта
+trait-draining | Draining — Истощение | черта
+trait-dread | Dread — Ужас перед веществом | черта
+trait-dreamer | Dreamer — Мечтатель | черта
+trait-dull | Dull — Скучный | черта
+trait-duplication | Duplication — Раздвоение | черта
+trait-dwarfism | Dwarfism — Карликовость | черта
+trait-dyslexia | Dyslexia — Дислексия | черта
+trait-easy-to-kill | Easy to Kill — Легко убить | черта
+trait-easy-to-read | Easy to Read — Открытая книга | черта
+trait-elastic-skin | Elastic Skin — Эластичная кожа | черта
+trait-electrical | Electrical — Электрическое тело | черта
+trait-enhanced-move | Enhanced Move | черта
+trait-enhanced-time-sense | Enhanced Time Sense — Ускоренное восприятие | черта

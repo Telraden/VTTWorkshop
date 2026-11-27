@@ -1,0 +1,44 @@
+Пакет 5. Интерфейс (161–200 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+u-curse | значок интерфейса: curse | 
+u-blessing | значок интерфейса: blessing | 
+u-attributes | значок интерфейса: attributes | 
+u-skills | значок интерфейса: skills | 
+u-traits | значок интерфейса: traits | 
+u-advantage-trait | значок интерфейса: advantage trait | 
+u-disadvantage-trait | значок интерфейса: disadvantage trait | 
+u-languages | значок интерфейса: languages | 
+u-points | значок интерфейса: points | 
+u-level-up | значок интерфейса: level up | 
+u-experience | значок интерфейса: experience | 
+u-health | значок интерфейса: health | 
+u-fatigue | значок интерфейса: fatigue | 
+u-stress-track | значок интерфейса: stress track | 
+u-consequence | значок интерфейса: consequence | 
+u-aspect | значок интерфейса: aspect | 
+u-stunt | значок интерфейса: stunt | 
+u-refresh-points | значок интерфейса: refresh points | 
+u-encumbrance | значок интерфейса: encumbrance | 
+u-portrait | значок интерфейса: portrait | 
+u-biography | значок интерфейса: biography | 
+u-notes | значок интерфейса: notes | 
+u-relationships | значок интерфейса: relationships | 
+u-debts | значок интерфейса: debts | 
+u-faction | значок интерфейса: faction | 
+u-hierarchy | значок интерфейса: hierarchy | 
+u-team | значок интерфейса: team | 
+u-quest | значок интерфейса: quest | 
+u-bookmark | значок интерфейса: bookmark | 
+u-conditions | значок интерфейса: conditions | 
+u-stunned | значок интерфейса: stunned | 
+u-prone | значок интерфейса: prone | 
+u-poisoned | значок интерфейса: poisoned | 
+u-bleeding | значок интерфейса: bleeding | 
+u-burning | значок интерфейса: burning | 
+u-unconscious | значок интерфейса: unconscious | 
+u-dead | значок интерфейса: dead | 
+u-blinded | значок интерфейса: blinded | 
+u-invisible | значок интерфейса: invisible | 
+u-hidden | значок интерфейса: hidden | 

@@ -1,0 +1,44 @@
+Пакет 8. Интерфейс (281–320 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+u-file-new | значок интерфейса: file new | 
+u-import | значок интерфейса: import | 
+u-export | значок интерфейса: export | 
+u-download | значок интерфейса: download | 
+u-upload | значок интерфейса: upload | 
+u-backup | значок интерфейса: backup | 
+u-restore | значок интерфейса: restore | 
+u-foundry-export | значок интерфейса: foundry export | 
+u-print | значок интерфейса: print | 
+u-pdf | значок интерфейса: pdf | 
+u-share | значок интерфейса: share | 
+u-link | значок интерфейса: link | 
+u-update | значок интерфейса: update | 
+u-notifications | значок интерфейса: notifications | 
+u-warning | значок интерфейса: warning | 
+u-error | значок интерфейса: error | 
+u-success | значок интерфейса: success | 
+u-info | значок интерфейса: info | 
+u-help | значок интерфейса: help | 
+u-theme-light | значок интерфейса: theme light | 
+u-theme-dark | значок интерфейса: theme dark | 
+u-language-ui | значок интерфейса: language ui | 
+u-keyboard | значок интерфейса: keyboard | 
+u-play | значок интерфейса: play | 
+u-pause | значок интерфейса: pause | 
+u-stop | значок интерфейса: stop | 
+u-camera | значок интерфейса: camera | 
+u-history | значок интерфейса: history | 
+u-user | значок интерфейса: user | 
+u-logout | значок интерфейса: logout | 
+u-window-min | значок интерфейса: window min | 
+u-window-max | значок интерфейса: window max | 
+u-tab-new | значок интерфейса: tab new | 
+u-tab-group | значок интерфейса: tab group | 
+u-window-detach | значок интерфейса: window detach | 
+u-find-in-page | значок интерфейса: find in page | 
+u-party-stash | значок интерфейса: party stash | 
+u-fog-brush | значок интерфейса: fog brush | 
+u-curtain | значок интерфейса: curtain | 
+u-map-import-uvtt | значок интерфейса: map import uvtt | 

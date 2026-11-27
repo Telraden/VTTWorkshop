@@ -1,0 +1,36 @@
+Пакет 25. PF2e: классы и родословные (1–32 из 32). Папка: pf2e-icons/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+ancestry-catfolk | ancestry catfolk | 
+ancestry-dwarf | ancestry dwarf | 
+ancestry-elf | ancestry elf | 
+ancestry-gnome | ancestry gnome | 
+ancestry-goblin | ancestry goblin | 
+ancestry-halfling | ancestry halfling | 
+ancestry-hobgoblin | ancestry hobgoblin | 
+ancestry-human | ancestry human | 
+ancestry-kholo | ancestry kholo | 
+ancestry-kobold | ancestry kobold | 
+ancestry-leshy | ancestry leshy | 
+ancestry-lizardfolk | ancestry lizardfolk | 
+ancestry-orc | ancestry orc | 
+ancestry-ratfolk | ancestry ratfolk | 
+ancestry-tengu | ancestry tengu | 
+ancestry-tripkee | ancestry tripkee | 
+class-alchemist | class alchemist | 
+class-barbarian | class barbarian | 
+class-bard | class bard | 
+class-champion | class champion | 
+class-cleric | class cleric | 
+class-druid | class druid | 
+class-fighter | class fighter | 
+class-investigator | class investigator | 
+class-monk | class monk | 
+class-oracle | class oracle | 
+class-ranger | class ranger | 
+class-rogue | class rogue | 
+class-sorcerer | class sorcerer | 
+class-swashbuckler | class swashbuckler | 
+class-witch | class witch | 
+class-wizard | class wizard | 

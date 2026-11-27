@@ -1,0 +1,44 @@
+Пакет 21. GURPS: значки навыков, черт и заклинаний (361–400 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-saber | Saber | 
+item-sacrifice-throw | Sacrifice Throw | 
+item-sadism | Sadism | 
+item-savoir-faire | Savoir-Faire | 
+item-scaling | Scaling | 
+item-scissors-hold | Scissors Hold | 
+item-scrounging | Scrounging | 
+item-scuba | Scuba | 
+item-seamanship | Seamanship | 
+item-search | Search | 
+item-secret | Secret (…) | 
+item-secret-identity | Secret Identity (…) | 
+item-selfish | Selfish | 
+item-sense-of-duty | Sense of Duty | 
+item-sensitivity | Sensitivity | 
+item-set-trap | Set Trap | 
+item-sewing | Sewing | 
+item-sex-appeal | Sex Appeal | 
+item-shadowing | Shadowing | 
+item-shield | Shield, Shield | 
+item-shiphandling | Shiphandling | 
+item-shortsword | Shortsword | 
+item-signature-gear | Signature Gear | 
+item-silence | Silence, Silence | 
+item-singing | Singing | 
+item-skating | Skating | 
+item-skiing | Skiing | 
+item-skinny | Skinny | 
+item-sleight-of-hand | Sleight of Hand | 
+item-sling | Sling | 
+item-slip-handcuffs | Slip Handcuffs | 
+item-smallsword | Smallsword | 
+item-smith | Smith | 
+item-smuggling | Smuggling | 
+item-snap-weapon | Snap Weapon | 
+item-social-stigma | Social Stigma (…), Social Stigma (Criminal Record), Social Stigma (Disowned, Non-heir) | и еще 10
+item-sociology | Sociology | 
+item-soldier | Soldier | 
+item-spacer | Spacer | 
+item-spear | Spear | 

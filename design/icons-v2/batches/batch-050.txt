@@ -1,0 +1,37 @@
+Пакет 50. GURPS (дополнительно): свои значки черт (441–473 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-exotic-weapon-training | Exotic Weapon Training | черта
+trait-form-mastery | Form Mastery | черта
+trait-grip-mastery | Grip Mastery | черта
+trait-ground-guard | Ground Guard — Защита в партере | черта
+trait-improvised-weapons | Improvised Weapons | черта
+trait-iron-arms | Iron Arms — Железные руки | черта
+trait-iron-hands | Iron Hands — Железные кисти | черта
+trait-iron-legs | Iron Legs — Железные ноги | черта
+trait-iron-neck | Iron Neck — Железная шея | черта
+trait-naval-training | Naval Training — Морская выучка | черта
+trait-neck-control | Neck Control | черта
+trait-power-grappling | Power Grappling — Силовая борьба | черта
+trait-quick-sheathe | Quick-Sheathe | черта
+trait-rapid-retraction | Rapid Retraction | черта
+trait-school-adaptation | School Adaptation | черта
+trait-secret-knowledge | Secret Knowledge | черта
+trait-secret-style | Secret Style | черта
+trait-shield-wall-training | Shield-Wall Training — Обучение стене щитов | черта
+trait-skill-adaptation | Skill Adaptation | черта
+trait-special-excercises | Special Excercises | черта
+trait-special-setup | Special Setup | черта
+trait-strongbow | Strongbow — Тугой лук | черта
+trait-style-adaptation | Style Adaptation | черта
+trait-style-familiarity | Style Familiarity | черта
+trait-suit-familiarity | Suit Familiarity | черта
+trait-teamwork | Teamwork | черта
+trait-technique-adaptation | Technique Adaptation | черта
+trait-technique-mastery | Technique Mastery | черта
+trait-template-adaptation | Template Adaptation | черта
+trait-unique-technique | Unique Technique | черта
+trait-unusual-training | Unusual Training | черта
+trait-weapon-adaptation | Weapon Adaptation | черта
+trait-born-biter | Born Biter — Прирожденный кусака | черта

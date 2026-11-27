@@ -1,0 +1,44 @@
+Пакет 48. GURPS (дополнительно): свои значки черт (361–400 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-special-rapport | Special Rapport | черта
+trait-spirit-empathy | Spirit Empathy — Понимание духов | черта
+trait-split-personality | Split Personality — Раздвоение личности | черта
+trait-squeamish | Squeamish — Брезгливость | черта
+trait-staid | Staid — Степенность | черта
+trait-static | Static | черта
+trait-stress-atavism | Stress Atavism — Атавизм от стресса | черта
+trait-stretching | Stretching — Растяжение | черта
+trait-striking-st | Striking ST — Ударная сила (СЛ удара) | черта
+trait-stuttering | Stuttering — Заикание | черта
+trait-subsonic-hearing | Subsonic Hearing — Инфразвуковой слух | черта
+trait-subsonic-speech | Subsonic Speech — Инфразвуковая речь | черта
+trait-super-climbing | Super Climbing — Сверхлазание | черта
+trait-super-jump | Super Jump — Сверхпрыжок | черта
+trait-super-luck | Super Luck — Сверхудача | черта
+trait-supernatural-durability | Supernatural Durability — Сверхъестественная живучесть | черта
+trait-supernatural-features | Supernatural Features — Сверхъестественные приметы | черта
+trait-supersensitive | Supersensitive — Сверхчувствительность | черта
+trait-susceptible | Susceptible | черта
+trait-taboo-trait | Taboo Trait | черта
+trait-talent | Talent | черта
+trait-talons | Talons — Когти-кинжалы | черта
+trait-technophobia-tl4 | Technophobia/TL4- | черта
+trait-technophobia-tl5 | Technophobia/TL5+ | черта
+trait-telecommunication | Telecommunication — Дальняя связь | черта
+trait-telekinesis | Telekinesis — Телекинез | черта
+trait-telescopic-vision | Telescopic Vision — Телескопическое зрение | черта
+trait-temperature-control | Temperature Control — Управление температурой | черта
+trait-temperature-tolerance | Temperature Tolerance — Устойчивость к температуре | черта
+trait-temporal-inertia | Temporal Inertia — Временная инерция | черта
+trait-tenure | Tenure — Бессрочная должность | черта
+trait-teratophobia | Teratophobia | черта
+trait-terminally-ill | Terminally Ill — Смертельно болен | черта
+trait-terrain-adaptation | Terrain Adaptation | черта
+trait-terror | Terror — Ужас | черта
+trait-thalassophobia | Thalassophobia | черта
+trait-timesickness | Timesickness — Болезнь перемещений | черта
+trait-trademark | Trademark — Фирменный знак | черта
+trait-trickster | Trickster — Проказник | черта
+trait-triskaidekaphobia | Triskaidekaphobia | черта

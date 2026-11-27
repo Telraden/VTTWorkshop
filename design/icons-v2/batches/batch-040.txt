@@ -1,0 +1,44 @@
+Пакет 40. GURPS (дополнительно): свои значки черт (41–80 из 473). Папка: gurps-new-traits/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+trait-cannot-float | Cannot Float — Не держится на воде | черта
+trait-cannot-learn | Cannot Learn — Необучаемость | черта
+trait-cannot-speak | Cannot Speak — Не говорит | черта
+trait-careful | Careful — Осторожность | черта
+trait-chameleon | Chameleon — Хамелеон | черта
+trait-channeling | Channeling — Проводник духов | черта
+trait-chauvinistic | Chauvinistic — Шовинизм | черта
+trait-chronic-depression | Chronic Depression — Хроническая депрессия | черта
+trait-chronic-pain | Chronic Pain — Хроническая боль | черта
+trait-claim-to-hospitality | Claim to Hospitality — Право на гостеприимство | черта
+trait-claustrophobia | Claustrophobia | черта
+trait-clerical-investment | Clerical Investment — Духовный сан | черта
+trait-clinging | Clinging — Цепкость | черта
+trait-coitophobia | Coitophobia | черта
+trait-cold-blooded | Cold-Blooded — Хладнокровность | черта
+trait-colorblindness | Colorblindness — Дальтонизм | черта
+trait-comfortable-wealth | Comfortable Wealth — Зажиточность | черта
+trait-compartmentalized-mind | Compartmentalized Mind — Разделенный разум | черта
+trait-compulsive-behaviour | Compulsive Behaviour | черта
+trait-compulsive-carousing | Compulsive Carousing — Тяга к кутежам | черта
+trait-compulsive-gambling | Compulsive Gambling — Тяга к азартным играм | черта
+trait-compulsive-generosity | Compulsive Generosity — Навязчивая щедрость | черта
+trait-compulsive-lying | Compulsive Lying — Навязчивая ложь | черта
+trait-compulsive-spending | Compulsive Spending — Мотовство | черта
+trait-compulsive-vowing | Compulsive Vowing — Тяга к обетам | черта
+trait-confused | Confused — Растерянность | черта
+trait-congenial | Congenial — Компанейский | черта
+trait-constriction-attack | Constriction Attack — Удушающий захват | черта
+trait-crippling-shyness | Crippling Shyness — Крайняя застенчивость | черта
+trait-crushing-striker | Crushing Striker | черта
+trait-cultural-adaptability | Cultural Adaptability — Культурная приспособляемость | черта
+trait-cultural-familiarity | Cultural Familiarity | черта
+trait-cursed | Cursed — Проклят | черта
+trait-cutting-striker | Cutting Striker | черта
+trait-cybernetics | Cybernetics — Кибернетика | черта
+trait-cynophobia | Cynophobia | черта
+trait-daredevil | Daredevil — Сорвиголова | черта
+trait-dark-vision | Dark Vision — Темное зрение | черта
+trait-decreased-air-move | Decreased Air Move — Сниженная скорость полета | черта
+trait-decreased-basic-move | Decreased Basic Move — Сниженный базовый ход | черта

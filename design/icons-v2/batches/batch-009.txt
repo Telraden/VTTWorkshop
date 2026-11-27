@@ -1,0 +1,36 @@
+Пакет 9. Интерфейс (321–352 из 352). Папка: ui/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+u-health-estimate | значок интерфейса: health estimate | 
+u-turn-ribbon | значок интерфейса: turn ribbon | 
+u-day-night | значок интерфейса: day night | 
+u-light-flicker | значок интерфейса: light flicker | 
+u-difficult-terrain | значок интерфейса: difficult terrain | 
+u-weather-rain | значок интерфейса: weather rain | 
+u-weather-snow | значок интерфейса: weather snow | 
+u-party-overview | значок интерфейса: party overview | 
+u-dungeon-generate | значок интерфейса: dungeon generate | 
+u-cave-generate | значок интерфейса: cave generate | 
+u-room-number | значок интерфейса: room number | 
+u-map-legend | значок интерфейса: map legend | 
+u-wall-hatching | значок интерфейса: wall hatching | 
+u-rounded-room | значок интерфейса: rounded room | 
+u-scale-bar | значок интерфейса: scale bar | 
+u-compass-rose | значок интерфейса: compass rose | 
+u-print-to-scale | значок интерфейса: print to scale | 
+u-hex-path | значок интерфейса: hex path | 
+u-river-flow | значок интерфейса: river flow | 
+u-magic-wand-bg | значок интерфейса: magic wand bg | 
+u-token-side | значок интерфейса: token side | 
+u-token-batch | значок интерфейса: token batch | 
+u-paper-mini | значок интерфейса: paper mini | 
+u-lore-secret | значок интерфейса: lore secret | 
+u-lore-graph | значок интерфейса: lore graph | 
+u-clue | значок интерфейса: clue | 
+u-oracle | значок интерфейса: oracle | 
+u-progress-clock | значок интерфейса: progress clock | 
+u-ambience | значок интерфейса: ambience | 
+u-soundboard | значок интерфейса: soundboard | 
+u-gm-screen | значок интерфейса: gm screen | 
+u-volume | значок интерфейса: volume | 

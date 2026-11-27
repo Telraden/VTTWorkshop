@@ -1,0 +1,44 @@
+Пакет 15. GURPS: значки навыков, черт и заклинаний (121–160 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-drop-kick | Drop Kick | 
+item-dual-weapon-attack | Dual-Weapon Attack | 
+item-dual-weapon-defense | Dual-Weapon Defense | 
+item-duty | Duty (…) | 
+item-economics | Economics | 
+item-eidetic-memory | Eidetic Memory | 
+item-elbow-strike | Elbow Strike | 
+item-electrician | Electrician | 
+item-electronics-operation | Electronics Operation | 
+item-electronics-repair | Electronics Repair | 
+item-empathy | Empathy, Empathy (Sensitive) | 
+item-enemy | Enemy (…) | 
+item-engineer | Engineer | 
+item-enhanced-block | Enhanced Block | 
+item-enhanced-dodge | Enhanced Dodge | 
+item-enhanced-parry | Enhanced Parry (…), Enhanced Parry (All parries), Enhanced Parry (Bare hands) | 
+item-enthrallment | Enthrallment | 
+item-environment-suit | Environment Suit | 
+item-epilepsy | Epilepsy | 
+item-escape | Escape | 
+item-esoteric-medicine | Esoteric Medicine | 
+item-evade | Evade | 
+item-exorcism | Exorcism | 
+item-exotic-hand-strike | Exotic Hand Strike | 
+item-expert-skill | Expert Skill | 
+item-explosives | Explosives | 
+item-extra-attack | Extra Attack | 
+item-eye-poke | Eye-Poke | 
+item-falconry | Falconry | 
+item-fanaticism | Fanaticism (…) | 
+item-farming | Farming | 
+item-fast-draw | Fast-Draw | 
+item-fast-talk | Fast-Talk | 
+item-feint | Feint | 
+item-fighting-while-seated | Fighting While Seated | 
+item-filch | Filch | 
+item-finance | Finance | 
+item-finger-lock | Finger Lock | 
+item-first-aid | First Aid | 
+item-fishing | Fishing | 

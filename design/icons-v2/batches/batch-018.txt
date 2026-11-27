@@ -1,0 +1,44 @@
+Пакет 18. GURPS: значки навыков, черт и заклинаний (241–280 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-knot-tying | Knot-Tying | 
+item-kusari | Kusari | 
+item-lame | Lame (Crippled Legs), Lame (Legless), Lame (Missing Legs) | и еще 1
+item-lance | Lance | 
+item-language-talent | Language Talent | 
+item-lasso | Lasso | 
+item-law | Law | 
+item-laziness | Laziness | 
+item-leadership | Leadership | 
+item-leatherworking | Leatherworking | 
+item-lecherousness | Lecherousness, Lecherousness | 
+item-leg-grapple | Leg Grapple | 
+item-leg-lock | Leg Lock | 
+item-leg-throw | Leg Throw | 
+item-lethal-kick | Lethal Kick | 
+item-lethal-strike | Lethal Strike | 
+item-lifesaving | Lifesaving | 
+item-lifting | Lifting | 
+item-light-sleeper | Light Sleeper | 
+item-light-walk | Light Walk | 
+item-lightning-calculator | Lightning Calculator | 
+item-linguistics | Linguistics | 
+item-lip-reading | Lip Reading | 
+item-liquid-projector | Liquid Projector | 
+item-literature | Literature | 
+item-lizard-climb | Lizard Climb | 
+item-lockpicking | Lockpicking | 
+item-loner | Loner | 
+item-low-fighting | Low Fighting | 
+item-low-line-defense | Low-Line Defense | 
+item-low-pain-threshold | Low Pain Threshold | 
+item-luck | Luck, Luck | 
+item-machinist | Machinist | 
+item-magery | Magery | 
+item-main-gauche | Main-Gauche | 
+item-makeup | Makeup | 
+item-market-analysis | Market Analysis | 
+item-masonry | Masonry | 
+item-mathematics | Mathematics | 
+item-mechanic | Mechanic | 

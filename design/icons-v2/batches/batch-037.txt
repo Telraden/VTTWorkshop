@@ -1,0 +1,44 @@
+Пакет 37. GURPS (дополнительно): свои значки навыков (81–120 из 134). Папка: gurps-new-skills/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+skill-hearing | Hearing — Слух | навык
+skill-horsemanship | Horsemanship — Искусство наездника | навык
+skill-hybridization | Hybridization — Гибридизация | навык
+skill-invulnerability | Invulnerability — Неуязвимость | навык
+skill-keen-sight | Keen Sight — Острое зрение | навык
+skill-lichdom | Lichdom — Становление личем | навык
+skill-long-slumber | Long Slumber — Долгий сон | навык
+skill-love | Love — Любовь | навык
+skill-madness | Madness — Безумие | навык
+skill-magic-resistance | Magic Resistance — Сопротивление магии | навык
+skill-memory | Memory — Память | навык
+skill-music | Music — Музыка | навык
+skill-odium | Odium — Отвращение | навык
+skill-pain-resistance | Pain Resistance — Стойкость к боли | навык
+skill-reanimation | Reanimation — Реанимация | навык
+skill-resurrection | Resurrection — Воскрешение | навык
+skill-self-love | Self-Love — Самовлюбленность | навык
+skill-sleep | Sleep — Сон | навык
+skill-speed | Speed — Скорость | навык
+skill-strength | Strength — Сила | навык
+skill-symbol-magic-air | Symbol Magic: Air — Магия символов: Воздух | навык
+skill-symbol-magic-animal | Symbol Magic: Animal — Магия символов: Животное | навык
+skill-symbol-magic-body | Symbol Magic: Body — Магия символов: Тело | навык
+skill-symbol-magic-communicate | Symbol Magic: Communicate — Магия символов: Общение | навык
+skill-symbol-magic-control | Symbol Magic: Control — Магия символов: Контроль | навык
+skill-symbol-magic-create | Symbol Magic: Create — Магия символов: Создание | навык
+skill-symbol-magic-earth | Symbol Magic: Earth — Магия символов: Земля | навык
+skill-symbol-magic-fire | Symbol Magic: Fire — Магия символов: Огонь | навык
+skill-symbol-magic-food | Symbol Magic: Food — Магия символов: Пища | навык
+skill-symbol-magic-heal | Symbol Magic: Heal — Магия символов: Исцеление | навык
+skill-symbol-magic-image | Symbol Magic: Image — Магия символов: Образ | навык
+skill-symbol-magic-light | Symbol Magic: Light — Магия символов: Свет | навык
+skill-symbol-magic-magic | Symbol Magic: Magic — Магия символов: Магия | навык
+skill-symbol-magic-mind | Symbol Magic: Mind — Магия символов: Разум | навык
+skill-symbol-magic-move | Symbol Magic: Move — Магия символов: Движение | навык
+skill-symbol-magic-plant | Symbol Magic: Plant — Магия символов: Растение | навык
+skill-symbol-magic-protect | Symbol Magic: Protect — Магия символов: Защита | навык
+skill-symbol-magic-sense | Symbol Magic: Sense — Магия символов: Чувство | навык
+skill-symbol-magic-sound | Symbol Magic: Sound — Магия символов: Звук | навык
+skill-symbol-magic-spirit | Symbol Magic: Spirit — Магия символов: Дух | навык

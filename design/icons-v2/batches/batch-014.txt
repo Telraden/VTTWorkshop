@@ -1,0 +1,44 @@
+Пакет 14. GURPS: значки навыков, черт и заклинаний (81–120 из 470). Папка: gurps-items/
+Правила — как в начале диалога (стиль, формат <symbol>). NAME — ровно как дано.
+
+NAME | что это | подсказка
+item-code-of-honor | Code of Honor (…), Code of Honor (…), Code of Honor (Chivalry) | и еще 7
+item-combat-art | Combat Art | 
+item-combat-paralysis | Combat Paralysis | 
+item-combat-reflexes | Combat Reflexes | 
+item-combat-riding | Combat Riding | 
+item-combat-sport | Combat Sport | 
+item-common-sense | Common Sense | 
+item-computer-hacking | Computer Hacking | 
+item-computer-operation | Computer Operation | 
+item-computer-programming | Computer Programming | 
+item-connoisseur | Connoisseur | 
+item-contact | Contact (…) | 
+item-cooking | Cooking | 
+item-counterattack | Counterattack | 
+item-counterfeiting | Counterfeiting | 
+item-cowardice | Cowardice | 
+item-criminology | Criminology | 
+item-crossbow | Crossbow | 
+item-cryptography | Cryptography | 
+item-curious | Curious | 
+item-current-affairs | Current Affairs | 
+item-damage-resistance | Damage Resistance | 
+item-dancing | Dancing | 
+item-danger-sense | Danger Sense | 
+item-dead-broke | Dead Broke | 
+item-deafness | Deafness | 
+item-debt | Debt | 
+item-delusions | Delusions | 
+item-dependent | Dependent (…) | 
+item-detect-lies | Detect Lies | 
+item-diagnosis | Diagnosis | 
+item-diplomacy | Diplomacy | 
+item-disarming | Disarming | 
+item-disguise | Disguise | 
+item-diving-suit | Diving Suit | 
+item-doesnt-breathe | Doesn't Breathe | 
+item-doesnt-eat-or-drink | Doesn't Eat or Drink | 
+item-doesnt-sleep | Doesn't Sleep | 
+item-dreaming | Dreaming | 
+item-driving | Driving | 
