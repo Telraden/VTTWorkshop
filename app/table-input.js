@@ -470,8 +470,9 @@ function makeInput(T) {
       document.removeEventListener('keyup', onKeyUp);
       return document.removeEventListener('keydown', onKey);
     }
-    if (T.travel.key(e)) return;
+    // фокус в поле (командная строка, числа панели): Enter и Backspace принадлежат полю, а не прокладке маршрута
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+    if (T.travel.key(e)) return;
     // отмена и повтор правок сцены: токены, стены, рисунки, свет, туман
     if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !TS.player) {
       e.preventDefault();

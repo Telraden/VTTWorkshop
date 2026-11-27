@@ -1,4 +1,4 @@
-import { TS, dropToken } from './table-state.js';
+import { TS, dropToken, onTokenDrop } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
 import { Conds } from './conds.js';
@@ -108,22 +108,46 @@ function makeZones(T) {
     toast(`${t.name || 'Токен'} — ${msg.join(', ')}`);
   }
   // зона удалена или у нее убрано «пока внутри»: снять состояние, которое она поставила, у всех токенов сцены
-  function stayDrop(z) {
-    if (!z || !z.id) return;
+  // Состояние персонажа живет в его листе: если лист еще не загружен на стол, сначала загрузить (T.need),
+  // и только потом снимать — иначе снялось бы с токена, а в листе осталось.
+  async function stayOff(pairs) {
+    const miss = [...new Set(pairs.map(([t]) => t.charId).filter(id => id && !TS.chars[id]))];
+    if (miss.length) await T.need(miss).catch(() => 0);
     const saved = new Set();
-    for (const t of TS.sc.tokens || []) {
-      const id = t.zstay && t.zstay[z.id];
+    for (const [t, zid] of pairs) {
+      const id = t.zstay && t.zstay[zid];
       if (!id) continue;
-      const ch = t.charId && chars[t.charId];
+      const ch = t.charId && TS.chars[t.charId];
+      if (t.charId && !ch) continue; // лист не загрузился: отметку оставляем, снимется при следующей попытке
       Conds.remove(ch ? ch.data : t, id);
-      delete t.zstay[z.id];
+      delete t.zstay[zid];
       if (!Object.keys(t.zstay).length) delete t.zstay;
       if (ch && !saved.has(ch)) {
         saved.add(ch);
         api.charSave(ch);
       }
     }
+    return miss.length;
   }
+  function stayDrop(z) {
+    if (!z || !z.id) return;
+    const pairs = (TS.sc.tokens || []).filter(t => t.zstay && t.zstay[z.id]).map(t => [t, z.id]);
+    if (!pairs.length) return;
+    return stayOff(pairs).then(n => {
+      // лист догружался: вызвавший уже записал стол, а отметки сняты позже — записать еще раз
+      if (n) save();
+      draw();
+    });
+  }
+  // токен убран со сцены (удален, ушел на другой этаж): снять с персонажа все, что поставили зоны этой сцены
+  // (у статиста состояние на самом токене — снимается сразу, без ожидания)
+  onTokenDrop(t => {
+    if (!t.zstay) return;
+    stayOff(Object.keys(t.zstay).map(zid => [t, zid])).then(n => {
+      if (n) save();
+      draw();
+    });
+  });
   // меню токена по правой кнопке (по мотивам меню токена Roll20)
   function tokMenu(t, cx, cy) {
     const old = $('#tkm');

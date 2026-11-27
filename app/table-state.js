@@ -43,11 +43,23 @@ const TS = {
   manC: undefined,
 };
 // убрать токен со сцены: из списка токенов, из очереди боя и из текущего хода (иначе «только чей ход» запрещал бы двигать всех)
+// Слушатели (зоны «пока внутри» снимают поставленные ими состояния) — через onTokenDrop, чтобы здесь остались только данные.
+const dropHooks = [];
+const onTokenDrop = f => dropHooks.push(f);
 function dropToken(t, sc = TS.sc) {
   sc.tokens = sc.tokens.filter(q => q !== t);
   sc.combat.list = sc.combat.list.filter(c => c.tid !== t.id);
   if (sc.combat.active === t.id) sc.combat.active = null;
   if (TS.sel === t) TS.sel = null;
+  // прокладка маршрута этого токена партии больше не идет
+  if (TS.tvRoute === t.id) TS.tvRoute = null;
+  for (const f of dropHooks) {
+    try {
+      f(t, sc);
+    } catch (e) {
+      console.error(e);
+    }
+  }
 }
 // перейти на сцену: разведанное старой сцены записывается, выбор, перетаскивание, линейка и начатая стена сбрасываются
 // (иначе панель показывала бы рисунок прошлой сцены, а правка меняла бы его)
@@ -61,6 +73,7 @@ function enterScene(s) {
   TS.store.active = s.id;
   TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
   TS.drag = TS.measure = TS.wallStart = null;
+  TS.tvRoute = null;
   TS.expC = TS.visC = TS.manC = null;
   TS.dirtyVis = true;
 }
@@ -70,4 +83,4 @@ function combatOrder(sc = TS.sc) {
     L = C.list.filter(x => sc.tokens.some(t => t.id === x.tid && !t.party));
   return C.mode === 'init' ? L.sort((a, b) => (b.init ?? -99) - (a.init ?? -99)) : L;
 }
-export { TS, dropToken, enterScene, combatOrder };
+export { TS, dropToken, onTokenDrop, enterScene, combatOrder };

@@ -104,4 +104,6 @@ const TRAVEL = {
     note: 'В правилах FoM2 нет скорости путешествия: ее задает ведущий.',
   },
 };
+// движок FoM2 называется 'fate-fom2' (S.engine), id системы — 'fom2': оба ведут к одной записи
+TRAVEL['fate-fom2'] = TRAVEL.fom2;
 export { TRAVEL };

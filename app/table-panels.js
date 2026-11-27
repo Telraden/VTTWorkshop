@@ -607,10 +607,13 @@ function makePanels(T) {
       ${
         P.length
           ? HTM`<div class="grid2 small"><label class="f">Персонаж<select data-tpwho="1">${who}</select></label>\
-            <label class="f">Сколько<input type="number" min="1" value="1" data-tpn="1"></label></div>${
+            <label class="f">Сколько<input type="number" min="1" value="${esc(String(TS.partyN || 1))}" data-tpn="1"></label></div>${
               bag.length
                 ? HTM`<div class="row gap"><select data-tpi="1" style="flex:1">${bag
-                    .map((x, i) => `<option value="${i}">${esc(x.name || 'Предмет')}${qtyOf(x) > 1 ? ' ×' + qtyOf(x) : ''}</option>`)
+                    .map(
+                      (x, i) =>
+                        `<option value="${i}"${String(TS.partyItem) === String(i) ? ' selected' : ''}>${esc(x.name || 'Предмет')}${qtyOf(x) > 1 ? ' ×' + qtyOf(x) : ''}</option>`
+                    )
                     .join('')}</select><button type="button" class="btn ghost sm" data-tpput="1">Положить</button></div>`
                 : `<p class="muted small">У ${esc(me.name || 'персонажа')} нечего положить.</p>`
             }`
@@ -641,17 +644,29 @@ function makePanels(T) {
     // сначала сразу пишется инвентарь стола, потом персонаж: при сбое между ними вещь не пропадет
     save(true);
     await api.charSave(ch);
+    TS.partyItem = null; // список вещей персонажа сдвинулся
     panel();
     toast(`${ch.name} → общий инвентарь: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
   }
   // взять: предмет из общего инвентаря уходит персонажу (той же системы — целиком, иначе по названию, количеству и цене)
+  // запись, которую сейчас берут: повторный щелчок до конца записи персонажа не выдает вещь второй раз
+  const taking = new Set();
   async function partyTake(k) {
     const L = stashOf(),
       e = L[k],
       ch = chars[($('[data-tpwho]', TS.root) || {}).value];
-    if (!e) return;
+    if (!e || taking.has(e)) return;
     if (!ch) return toast('Выбери персонажа: он должен стоять на сцене', 'bad');
-    const n = Math.max(1, Math.min(qtyOf(e.it), Number(($('[data-tpn]', TS.root) || {}).value) || 1));
+    taking.add(e);
+    try {
+      await takeTo(L, e, ch);
+    } finally {
+      taking.delete(e);
+    }
+  }
+  async function takeTo(L, e, ch) {
+    const n = Math.max(1, Math.min(qtyOf(e.it), Number(($('[data-tpn]', TS.root) || {}).value) || 1)),
+      snap = clone({ data: ch.data, items: ch.items }); // у Fate предметы в ch.items, у остальных — в ch.data
     if (Conds.eng(e.sys) === Conds.eng(ch.system)) {
       const copy = { ...clone(e.it), qty: n };
       if ('id' in copy) copy.id = uid();
@@ -663,9 +678,22 @@ function makePanels(T) {
       if (!E || !E.addItem) return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
       E.addItem(S, ch, { name: e.it.name, qty: n, price: Number(e.it.price || e.it.value) || 0 });
     }
-    if (n >= qtyOf(e.it)) L.splice(k, 1);
-    else e.it.qty = qtyOf(e.it) - n;
-    await api.charSave(ch);
+    // из общего инвентаря — только когда персонаж записан: при сбое лист откатывается, вещь остается в общем
+    try {
+      await api.charSave(ch);
+    } catch (err) {
+      console.error(err);
+      ch.data = snap.data;
+      if (snap.items === undefined) delete ch.items;
+      else ch.items = snap.items;
+      return toast('Персонаж не записан: предмет остался в общем инвентаре', 'bad');
+    }
+    // список мог поменяться, пока шла запись: ищем ту же запись, а не номер
+    const at = L.indexOf(e);
+    if (at >= 0) {
+      if (n >= qtyOf(e.it)) L.splice(at, 1);
+      else e.it.qty = qtyOf(e.it) - n;
+    }
     save(true);
     panel();
     toast(`Общий инвентарь → ${ch.name}: ${e.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);

@@ -95,11 +95,38 @@ const Campaign = (() => {
   const stamp = () => fmt(cal(), true);
 
   // общий календарь кампании: время одно на всех персонажей с этой кампанией
-  function touched() {
-    const t = cal();
+  // Пока лист открыт, общий календарь мог уйти вперед (стол двигает время в пути). Перед записью он перечитывается:
+  // если он новее того, что видел лист, время берется из него, а правка листа ложится поверх
+  // (сдвиг на часы — от его времени; события, луны, сезоны, журнал — как на листе). Явно заданная дата (how='set') главнее.
+  const TIME = ['y', 'm', 'd', 'h', 'wshift'];
+  function touched(how, hrs) {
+    const t = cal(),
+      prev = t.stamp || 0,
+      c0 = C,
+      sv = save;
     t.stamp = Date.now();
     // общий календарь включен, пока его не выключили на листе (так же он и читается в app.js)
-    if (C.calShared !== false && (C.campId || C.campaign)) api.kvSet('cal:' + (C.campId || C.campaign), t);
+    if (c0.calShared === false || !(c0.campId || c0.campaign)) return;
+    const key = 'cal:' + (c0.campId || c0.campaign);
+    return api
+      .kvGet(key, null)
+      .then(sh => {
+        if (sh && how !== 'set' && (sh.stamp || 0) > prev) {
+          const base = {};
+          for (const k of TIME) if (sh[k] !== undefined) base[k] = sh[k];
+          if (!('wshift' in base)) delete t.wshift;
+          Object.assign(t, how === 'skip' ? addHours({ ...t, ...base }, hrs) : base);
+          t.stamp = Date.now();
+          // лист уже записан со старым временем — записать еще раз
+          if (C === c0) sv(true);
+          else api.charSave(c0);
+        }
+        return api.kvSet(key, t);
+      })
+      .catch(e => {
+        console.error(e);
+        toast('Календарь кампании не записан', 'bad');
+      });
   }
   let setOpen = false;
   function skip(hrs, why) {
@@ -118,7 +145,7 @@ const Campaign = (() => {
     }
     t.log.unshift({ at: new Date().toISOString(), from, to: fmt(t), why: why || '' });
     t.log.length = Math.min(t.log.length, 40);
-    touched();
+    touched('skip', hrs);
     save(true);
   }
   function untilMorning() {
@@ -572,7 +599,7 @@ const Campaign = (() => {
       c.m = Math.max(0, Math.min(CAL.months.length - 1, c.m));
       c.d = Math.max(1, Math.min(CAL.months[c.m][1], c.d));
       c.h = Math.max(0, Math.min(23, c.h));
-      touched();
+      touched('set');
       save(true);
       return true;
     }
@@ -582,7 +609,7 @@ const Campaign = (() => {
       const cur = CAL.week.indexOf(wd(c)),
         want = CAL.week.indexOf(t.value);
       c.wshift = want - cur;
-      touched();
+      touched('set');
       save(true);
       return true;
     }

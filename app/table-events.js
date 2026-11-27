@@ -466,6 +466,10 @@ function makeEvents(T) {
   function onField(e, fin) {
     const t = e.target;
     if (t.dataset.tvf) return T.travel.field(t, fin);
+    // выбор в списках общего инвентаря и «В партию» помнится: перерисовка панели не сбросит его на первый пункт
+    if (t.dataset.tpi) return void (TS.partyItem = t.value);
+    if (t.dataset.tpn) return void (TS.partyN = t.value);
+    if (t.dataset.tvadd) return void (TS.tvAdd = t.value);
     if (t.dataset.tmk !== undefined) {
       TS.mKeep = t.checked;
     }
@@ -649,6 +653,7 @@ function makeEvents(T) {
     }
     if (t.dataset.tpwho) {
       TS.partyWho = t.value;
+      TS.partyItem = null; // у другого персонажа другой список вещей
       return panel();
     }
     if (t.dataset.tlwho && TS.sel) {
