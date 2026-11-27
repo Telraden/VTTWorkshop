@@ -89,7 +89,7 @@ require('fs').mkdirSync(O, { recursive: true });
       x
         .map(y => y.innerText)
         .join('\n---\n')
-        .slice(0, 2600)
+        .slice(0, 4500)
     )
   );
   await step('add', () => p.selectOption('[data-maadd="r"]', { index: 3 }));
