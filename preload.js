@@ -57,5 +57,16 @@ contextBridge.exposeInMainWorld('api', {
   winOpen: inv('win:open'),
   dataStale: inv('data:stale'),
   onAppKey: cb => ipcRenderer.on('app:key', (_, k) => cb(k)),
+  // оболочка просит дописать отложенные сохранения (перед закрытием окна, перед проверкой свежести в другом окне);
+  // ответ win:flushed уходит и при сбое — оболочка не ждет зря
+  onFlush: cb =>
+    ipcRenderer.on('win:flush', async (_, t, why) => {
+      try {
+        await cb(why);
+      } catch (e) {
+        /* что успело — записано */
+      }
+      ipcRenderer.send('win:flushed', t);
+    }),
   desktop: true,
 });

@@ -107,6 +107,7 @@ reg(
     about: () => about,
     hotkeysHTML: () => hotkeysHTML,
     systems: () => systems,
+    flushAll: () => flushAll,
   },
   { saveT: v => (saveT = v) }
 );
@@ -1163,30 +1164,103 @@ navPaint();
 
 // Несколько окон (вкладки, вынесенные в окна) работают с одними файлами. Уходя из окна, оно сразу пишет
 // все отложенные сохранения; возвращаясь — перечитывает данные, если за это время их поменяло другое окно.
-async function flushAll() {
+// final — окно уходит совсем (закрытие, перезагрузка, вынос вкладки): поле с фокусом теряет его (его change успевает
+// записаться), правка листа («Править») завершается с сохранением, как при переходе на другой экран.
+// Все записи запускаются сразу, без ожидания друг друга: при beforeunload успевают уйти только начатые синхронно.
+async function flushAll({ final = false } = {}) {
+  const jobs = [];
+  let edited = false;
+  if (final) {
+    const a = document.activeElement;
+    if (a && a !== document.body && typeof a.blur === 'function') a.blur();
+    if (Sheet.editing()) {
+      Sheet.edit(false);
+      state.editSnap = null;
+      edited = true;
+      if (state.char) {
+        clearTimeout(saveT);
+        saveT = null;
+        snap(state.char);
+        jobs.push(api.charSave(state.char));
+      }
+    }
+  }
   if (state.view === 'char' && state.char && saveT) {
     clearTimeout(saveT);
     saveT = null;
-    await api.charSave(state.char);
+    jobs.push(api.charSave(state.char));
   }
-  await Promise.all([
-    Table.flush(),
-    Maps.flush(),
-    Lore.flush(),
-    G$.Sound && G$.Sound.flush(),
-    G$.GmScreen && G$.GmScreen.flush(),
-    G$.Gurps && G$.Gurps.flush(),
-  ]).catch(() => {});
+  for (const m of [Table, Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps])
+    try {
+      if (m && m.flush) jobs.push(m.flush());
+    } catch (e) {
+      /* сбой одного модуля не мешает записи остальных */
+    }
+  await Promise.all(jobs.map(p => Promise.resolve(p).catch(() => {})));
+  if (edited) await render();
+}
+// подсказка с кнопкой действия; висит дольше обычной
+function toastAct(msg, label, fn) {
+  toast(msg);
+  const t = $('#toast');
+  clearTimeout(toast.t);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn sm';
+  b.textContent = label;
+  b.style.marginLeft = '.6rem';
+  b.onclick = () => {
+    t.className = 'toast';
+    fn();
+  };
+  t.append(b);
+  toast.t = setTimeout(() => (t.className = 'toast'), 12000);
+}
+const inField = () => {
+  const a = document.activeElement;
+  return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+};
+// данные поменяли в другом окне, а здесь идет правка: перечитывание ждет кнопки «Перечитать» или следующего фокуса
+let staleWait = false,
+  staleBusy = false;
+async function staleReload() {
+  staleWait = false;
+  // отложенное сохранение листа держит старую копию: после перечитывания оно затерло бы правки другого окна
+  clearTimeout(saveT);
+  saveT = null;
+  // «Перечитать» во время правки листа — правка отменяется (иначе go() сохранил бы старую копию)
+  if (Sheet.editing()) {
+    Sheet.edit(false);
+    state.editSnap = null;
+  }
+  await Lore.reload();
+  // экран перечитывается на том же месте (персонаж, стол, карты — с диска)
+  await navTo(Tabs.here() || navSnap());
+  toast('Данные обновлены: их поменяли в другом окне');
 }
 if (!new URLSearchParams(location.search).get('player')) {
   addEventListener('blur', () => void flushAll());
+  // оболочка просит дописать все перед закрытием окна или для проверки свежести в другом окне
+  api.onFlush &&
+    // why: 'close' — окно закрывается (правка листа сохраняется); 'stale' — другое окно хочет свежие данные
+    api.onFlush(async why => {
+      Tabs.keep();
+      await flushAll({ final: why === 'close' });
+    });
   addEventListener('focus', async () => {
-    // проверка чуть позже: окно, из которого ушли, успевает дописать свои сохранения
-    await new Promise(r => setTimeout(r, 300));
-    if (!(await api.dataStale().catch(() => false))) return;
-    await Lore.reload();
-    // экран перечитывается на том же месте (персонаж, стол, карты — с диска)
-    await navTo(Tabs.here() || navSnap());
-    toast('Данные обновлены: их поменяли в другом окне');
+    if (staleBusy) return;
+    staleBusy = true;
+    try {
+      // оболочка сначала дожидается, пока остальные окна допишут свои сохранения
+      const stale = await api.dataStale().catch(() => false);
+      if (!stale && !staleWait) return;
+      if (Sheet.editing() || inField()) {
+        staleWait = true;
+        return toastAct('Данные поменяли в другом окне, а здесь идет правка', 'Перечитать', () => void staleReload());
+      }
+      await staleReload();
+    } finally {
+      staleBusy = false;
+    }
   });
 }
