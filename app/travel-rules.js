@@ -162,7 +162,11 @@ const TRAVEL = {
         ],
       },
     ],
-    checks: [{ id: 'ghike', ru: 'Бросок Hiking удался (+20%)', mul: 1.2 }],
+    checks: [
+      { id: 'ghike', ru: 'Бросок Hiking удался (+20%); на лыжах — Skiing, на коньках — Skating', mul: 1.2 },
+      { id: 'gski', ru: 'На лыжах: снег любой глубины — обычная местность' },
+      { id: 'gskate', ru: 'На коньках: сплошной лед — хорошая местность' },
+    ],
     // множитель пути от местности, дороги, погоды и броска: дорога в хорошую погоду — обычная местность при любом окружении;
     // в дождь грунтовка — очень плохая, хорошая и лучшая — обычная; дождь вне дороги — вдвое медленнее;
     // в снег и наледь любая дорога — обычная местность (не хорошая), и поверх идет поправка погоды (B351)
@@ -172,10 +176,27 @@ const TRAVEL = {
       const rain = v.gwx === 'rain',
         cold = ['snow1', 'snow2', 'icy'].includes(v.gwx),
         road = v.groad || '';
-      let mul = road ? (rain ? (road === 'dirt' ? 0.2 : 1) : road === 'best' && !cold ? 1.25 : 1) : o('gterr', v.gterr).mul;
+      // исключения B351: на лыжах снег любой глубины — обычная местность (×1 вместо местности и поправки за снег);
+      // на коньках сплошной лед — хорошая местность (×1,25 вместо ×0,5)
+      const snow = v.gwx === 'snow1' || v.gwx === 'snow2',
+        ski = !!v.gski && snow,
+        skate = !!v.gskate && !road && v.gterr === 'ice';
+      let mul = ski
+        ? 1
+        : skate
+          ? 1.25
+          : road
+            ? rain
+              ? road === 'dirt'
+                ? 0.2
+                : 1
+              : road === 'best' && !cold
+                ? 1.25
+                : 1
+            : o('gterr', v.gterr).mul;
       if (rain && !road) mul *= 0.5;
-      if (v.gwx === 'snow1' || v.gwx === 'icy') mul *= 0.5;
-      if (v.gwx === 'snow2') mul *= 0.25;
+      if (!ski && (v.gwx === 'snow1' || v.gwx === 'icy')) mul *= 0.5;
+      if (!ski && v.gwx === 'snow2') mul *= 0.25;
       if (v.ghike) mul *= 1.2;
       return mul;
     },

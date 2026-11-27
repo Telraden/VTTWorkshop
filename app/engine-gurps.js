@@ -555,6 +555,14 @@ const GURPS4 = (() => {
         if (best != null) best += Number(e.wsk) || 0;
         const bp = bowProps(e, w, C);
         if (bp && !bp.usable) best = null;
+        // Нехватка СЛ (Basic Set, с. 270): −1 к умению за каждую недостающую единицу до минимальной СЛ оружия.
+        // У луков и арбалетов своя СЛ — они разобраны выше.
+        const needST = bp ? 0 : Number((String(w.strength || '').match(/\d+/) || [])[0]) || 0,
+          lackST = Math.max(0, needST - C.st);
+        if (lackST && best != null) best -= lackST;
+        const wnote = [...(bp ? bp.note : []), ...(lackST ? [`СЛ ${C.st} ниже нужной ${needST}: −${lackST} к умению (B270)`] : [])].join(
+          '; '
+        );
         const pm = String(w.parry || '').match(/[-+]?\d+/),
           bm = String(w.block || '').match(/[-+]?\d+/);
         out.push({
@@ -570,7 +578,8 @@ const GURPS4 = (() => {
           rof: w.rate_of_fire || '',
           rcl: w.recoil || '',
           shots: bp ? bp.shots : w.shots || '',
-          ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) }, note: bp.note.join('; ') } : {}),
+          ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) } } : {}),
+          ...(bp || wnote ? { note: wnote } : {}),
           parry:
             w.parry && !/no/i.test(w.parry) && best != null ? Math.floor(best / 2) + 3 + (pm ? Number(pm[0]) : 0) + C.parryBonus : null,
           parryTag: String(w.parry || '').replace(/[-+]?\d+/, ''),

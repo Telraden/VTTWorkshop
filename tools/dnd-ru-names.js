@@ -99,6 +99,13 @@ for (const [ours, theirs] of Object.entries(CATS)) {
   report.push({ cat: ours, total: list.length, hit, miss, amb });
 }
 // по разделам: одинаковый id в разных разделах (заклинание «slow» и свойство оружия «slow») не путается
+// свой перевод записей без пары в каталоге (см. NAMES-SOURCE.md) сохраняется из прежнего файла
+try {
+  const prev = JSON.parse(fs.readFileSync(path.join(LIB, 'names.json'), 'utf8'));
+  for (const c of Object.keys(prev)) for (const [k, v] of Object.entries(prev[c])) if (!(out[c] || {})[k]) (out[c] = out[c] || {})[k] = v;
+} catch (e) {
+  /* прежнего файла нет */
+}
 const sorted = {};
 let count = 0;
 for (const c of Object.keys(CATS)) {

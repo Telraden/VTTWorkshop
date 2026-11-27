@@ -189,8 +189,42 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
   // высота верхней строки — в переменную --top-h: под ней прилипают шапка листа и вкладки, даже когда строка перенеслась на узком окне
   {
     const top = $('.top');
-    if (top && typeof ResizeObserver !== 'undefined')
-      new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px')).observe(top);
+    // При прокрутке вниз шапка уезжает вверх, остается строка вкладок; при прокрутке вверх возвращается.
+    // Место в потоке не меняется (сдвиг через sticky top), поэтому страница не прыгает.
+    let min = false,
+      last = 0;
+    const hid = () => {
+      const tabs = top.querySelector('.tabs');
+      return min && tabs ? Math.max(0, top.offsetHeight - tabs.offsetHeight - 1) : 0;
+    };
+    const fit = () => {
+      const h = hid();
+      top.style.top = h ? -h + 'px' : '';
+      document.documentElement.style.setProperty('--top-h', top.offsetHeight - h + 'px');
+    };
+    const set = v => {
+      if (v === min) return;
+      min = v;
+      document.body.classList.toggle('top-min', v);
+      fit();
+    };
+    if (top && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(top);
+    if (top) {
+      addEventListener(
+        'scroll',
+        () => {
+          const y = scrollY,
+            d = y - last;
+          if (y < 60) set(false);
+          else if (d > 8) set(true);
+          else if (d < -8) set(false);
+          if (Math.abs(d) > 8 || y < 60) last = y;
+        },
+        { passive: true }
+      );
+      // фокус с клавиатуры на скрытой кнопке шапки возвращает ее (вкладки не в счет: они и так видны)
+      top.addEventListener('focusin', e => e.target.closest('.tabs') || set(false));
+    }
   }
   // Значки у обычных действий (стол, листы): кнопка с известной подписью получает значок; на столе самые частые — только значок
   // с подсказкой. Работает по тексту кнопки после каждой перерисовки, поэтому не требует правки каждого экрана.
