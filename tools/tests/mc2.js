@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   p.on('pageerror', e => errs.push('PE ' + e.message + ' @' + (e.stack || '').split('\n')[1]));
   p.on('console', m => m.type() === 'error' && errs.push('CE ' + m.text()));
   p.on('dialog', d => d.accept());
-  await p.goto('http://localhost:8765/index.html');
+  await p.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(900);

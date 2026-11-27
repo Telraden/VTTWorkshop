@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
     p = await b.newPage(),
     errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://localhost:8765/index.html');
+  await p.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(1200);
@@ -107,6 +107,27 @@ const { chromium } = require('playwright');
     eq('PF2e пустой лист: КД 10, модификаторы 0', [PK.AC.v, PK.M.dex], [10, 0]);
     // ---------- массовый бой: таблица превосходства в силе ----------
     eq('Массовый бой: бонус за соотношение сил 1, 1.5, 2, 3, 5', [1, 1.5, 2, 3, 5].map(Mass.relBonus), [0, 2, 4, 6, 8]);
+    // GURPS Mass Combat, с. 65–66 (приложение А): СО рыцарей, сэра Ричарда, дварфов; цена БМП «Брэдли»; с. 58 — потери победителя 35% → 15%
+    const mu = (ts, tl, x) => ({ ts, tl, tlNow: tl, dbl: false, qty: 1, cls: [], neu: [], raise: 0, maint: 0, ...x });
+    eq(
+      'Массовый бой: рыцари 3 × СО 5, Хорошие и Отличное → 37,5; Ричард 4, Элитный и Отличное → 12; минеры ТУ2 в ТУ3 с Отличным → 2',
+      [
+        Mass.unitTS(mu(5, 2, { qe: 'fine2', qt: 'good' })) * 3,
+        Mass.unitTS(mu(4, 2, { qe: 'fine2', qt: 'elite' })),
+        Mass.unitTS(mu(0.5, 2, { dbl: true, tlNow: 3, qe: 'fine2' })),
+      ],
+      [37.5, 12, 2]
+    );
+    const brad = Mass.sum(
+      { units: [mu(200, 7, { dbl: true, tlNow: 8, qe: 'fine3', qt: 'good', raise: 400000, maint: 16000, f: { night: true } })] },
+      null
+    );
+    eq(
+      'Массовый бой: БМП ТУ7 в ТУ8, Превосходное, Хорошие, Ночной → СО 1200, создание $1680К, содержание $46,4К',
+      [brad.ts, brad.raise, Math.round(brad.maint)],
+      [1200, 1680000, 46400]
+    );
+    eq('Массовый бой: потери победителя после боя 35, 30, 25, 10 → 15, 15, 10, 5', [35, 30, 25, 10].map(Mass.halfWin), [15, 15, 10, 5]);
     // ---------- FoM2: счетчики (книга правил FoM2, глава о счетчиках: по 2 ячейки и значение воли, выносливости, красноречия; ячейка поглощает 1 урона) ----------
     const F = await Sys.get('fom2'),
       fd = FOM2.blank(F);
