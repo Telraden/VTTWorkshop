@@ -1,11 +1,12 @@
 import { GURPS4 } from './engine-gurps.js';
+import { numRu } from './util.js';
 // Единицы веса и расстояния на листе GURPS: фунты или килограммы, ярды, метры или футы.
 // Пересчет — «игровые» метрические соответствия Basic Set, с. 9: 1 фунт = 0,5 кг, 1 ярд = 1 м; 1 ярд = 3 фута.
 // Внутри все расчеты идут в фунтах и ярдах, как в книге; единицы меняют только показ и ввод.
 // VTT Workshop © Sardor Isakhodjaev
 const WU = { lb: ['фнт.', 1], kg: ['кг', 0.5] },
   LU = { yd: ['ярд.', 1], m: ['м', 1], ft: ['фт', 3] };
-const num = n => String(Math.round(n * 100) / 100).replace('.', ',');
+const num = n => numRu(n);
 // единицы персонажа; если не выбраны — единицы сеттинга (rules.units), иначе фунты и ярды
 GURPS4.unitsOf = (S, d) => {
   const r = ((((S || {}).lib || {}).setting || {}).rules || {}).units || {},

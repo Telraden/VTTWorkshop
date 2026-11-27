@@ -197,6 +197,9 @@ const Table = (() => {
     get runZones() {
       return runZones;
     },
+    get stayDrop() {
+      return stayDrop;
+    },
     get simplify() {
       return simplify;
     },
@@ -660,7 +663,7 @@ const Table = (() => {
     return '';
   }
   const { gurpsTok, targetCalc, engOf, reloadDone, swapMag, targetBox, attack, undoAttack, fateAdjust, atkLogHTML } = makeAttack(T);
-  const { runZones, tokMenu, groupRoll } = makeZones(T);
+  const { runZones, stayDrop, tokMenu, groupRoll } = makeZones(T);
   const {
     hpTok,
     inCampScene,

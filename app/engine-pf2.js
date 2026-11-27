@@ -241,12 +241,20 @@ const PF2 = (() => {
   }
   const prof = (rank, lvl) => (rank > 0 ? rank * 2 + lvl : 0);
   // Требования черты (текст из данных). Разбираются только однозначные части: ранг навыка и название другой черты;
-  // остальное остается на проверку игроку и ведущему. Ранг берется на текущем уровне персонажа.
-  function preChk(L, d, pre) {
+  // остальное остается на проверку игроку и ведущему. at — уровень, на котором берется черта (из слота «класс-уровень»):
+  // ранг навыка и уже взятые черты считаются на этом уровне, а не на текущем. Без уровня (бонусные черты) — текущий уровень.
+  const slotLv = k => {
+    const n = Number(String(k).split('-')[1]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  function preChk(L, d, pre, at, self) {
     const out = { bad: [], unk: [] };
     if (!pre) return out;
-    const sk = ranks(L, d).sk,
-      mine = Object.values(d.feats || {}).map(id => (((L.feats || []).find(x => x.id === id) || {}).name || '').toLowerCase()),
+    const lv = at && at < (d.level || 1) ? at : d.level || 1,
+      sk = ranks(L, lv === d.level ? d : { ...d, level: lv }).sk,
+      mine = Object.entries(d.feats || {})
+        .filter(([k]) => k !== self && (slotLv(k) || 0) <= lv)
+        .map(([, id]) => (((L.feats || []).find(x => x.id === id) || {}).name || '').toLowerCase()),
       NEED = { trained: 1, expert: 2, master: 3, legendary: 4 };
     String(pre)
       .split(/[;,]/)
@@ -559,9 +567,9 @@ const PF2 = (() => {
           });
       }
       // требования черт: проверяются те, что записаны однозначно («trained in Athletics», название другой черты)
-      Object.values(d.feats || {}).forEach(id => {
+      Object.entries(d.feats || {}).forEach(([k, id]) => {
         const f = (L.feats || []).find(x => x.id === id),
-          r = f && preChk(L, d, f.pre);
+          r = f && preChk(L, d, f.pre, slotLv(k), k);
         if (r && r.bad.length) add(false, 'feats', `Черта «${f.name}»: не выполнено требование — ${r.bad.join('; ')}`);
       });
       plan(L, d)

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, esc, icon, toast } from './util.js';
+import { HTM, $, esc, icon, numRu, toast } from './util.js';
 import { Sys } from './systems.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Shop: () => Shop });
@@ -48,7 +48,7 @@ const Shop = (() => {
     m.cp = rest % 10;
     return { ok: true, text: `${fmt(cost)} ЗМ` };
   }
-  const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
+  const fmt = n => numRu(n);
   // кусок окна покупки: вставляется в компендиум или в отдельное окно
   const form = (S, c, it) =>
     HTM`<div class="buy"><b>Купить</b><label class="f">Цена за шт., ${unit(S)}<input type="number" min="0" step="0.01" data-buyp value="${price(S, it)}">\

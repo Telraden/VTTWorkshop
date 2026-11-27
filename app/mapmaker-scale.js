@@ -1,10 +1,10 @@
-import { esc } from './util.js';
+import { esc, numRu } from './util.js';
 // Картограф: масштаб. Линейка масштаба и роза ветров (предметы карты, рисуются в SVG карты),
 // печать в масштабе: раскладка карты по листам с нахлестом, метки совмещения, номера листов, проверочный квадрат.
 // VTT Workshop © Sardor Isakhodjaev
 
 // число по-русски: запятая, без лишних нулей
-const fmtNum = v => String(Math.round(v * 100) / 100).replace('.', ',');
+const fmtNum = v => numRu(v);
 const FONT = `font-family="Roboto, 'Segoe UI', sans-serif"`;
 
 // ---------- линейка масштаба ----------

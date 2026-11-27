@@ -46,6 +46,8 @@ function HTM(strings, ...vals) {
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const sign = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
+// число по-русски: до d знаков после запятой, запятая вместо точки (2,5 вместо 2.5)
+const numRu = (n, d = 2) => String(Math.round(n * 10 ** d) / 10 ** d).replace('.', ',');
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clone = o => JSON.parse(JSON.stringify(o));
 function toast(msg, kind = '') {
@@ -279,6 +281,7 @@ export {
   icoTag,
   icon,
   imgX,
+  numRu,
   sign,
   toast,
   uid,

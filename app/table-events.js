@@ -105,6 +105,7 @@ function makeEvents(T) {
       return draw();
     }
     if (b.dataset.tddel && TS.selDraw) {
+      T.stayDrop(TS.selDraw);
       TS.sc.drawings = TS.sc.drawings.filter(d => d !== TS.selDraw);
       if (TS.selDraw.blocks) TS.dirtyVis = true;
       TS.selDraw = null;
@@ -670,6 +671,7 @@ function makeEvents(T) {
     // «пока внутри»: id состояния и его название (чтобы найти то же состояние у персонажа другой системы)
     if (t.dataset.tdstay && TS.selDraw) {
       const d = TS.selDraw;
+      if (d.stay !== t.value) T.stayDrop(d);
       if (t.value) {
         d.stay = t.value;
         d.stayName = Conds.def(Conds.eng(TS.sc.csys), t.value).name;

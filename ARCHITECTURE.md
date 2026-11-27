@@ -105,7 +105,7 @@
 | `gurps-rules.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-book.js` | `engine-gurps.js` | — |
 | `gurps-combat.js` | `engine-gurps.js` | `conds.js` |
-| `gurps-units.js` | `engine-gurps.js` | — |
+| `gurps-units.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
 | `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js` |
 | `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `conds.js`, `rules.js` |

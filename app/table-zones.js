@@ -107,6 +107,23 @@ function makeZones(T) {
     if (ch) api.charSave(ch);
     toast(`${t.name || 'Токен'} — ${msg.join(', ')}`);
   }
+  // зона удалена или у нее убрано «пока внутри»: снять состояние, которое она поставила, у всех токенов сцены
+  function stayDrop(z) {
+    if (!z || !z.id) return;
+    const saved = new Set();
+    for (const t of TS.sc.tokens || []) {
+      const id = t.zstay && t.zstay[z.id];
+      if (!id) continue;
+      const ch = t.charId && chars[t.charId];
+      Conds.remove(ch ? ch.data : t, id);
+      delete t.zstay[z.id];
+      if (!Object.keys(t.zstay).length) delete t.zstay;
+      if (ch && !saved.has(ch)) {
+        saved.add(ch);
+        api.charSave(ch);
+      }
+    }
+  }
   // меню токена по правой кнопке (по мотивам меню токена Roll20)
   function tokMenu(t, cx, cy) {
     const old = $('#tkm');
@@ -263,6 +280,6 @@ function makeZones(T) {
         `<table class="g-sk"><tr><th>Кто</th><th>Значение</th><th>Бросок</th><th>Итог</th></tr>${rows.join('')}</table>`;
     });
   }
-  return { runZones, tokMenu, groupRoll };
+  return { runZones, stayDrop, tokMenu, groupRoll };
 }
 export { makeZones };

@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, esc, icon, toast } from './util.js';
+import { HTM, esc, icon, numRu, toast } from './util.js';
 import { Campaign } from './campaign.js';
 import { TRAVEL } from './travel-rules.js';
 // Стол: путешествие партии по карте мира (по мотивам Pathfinder: Kingmaker и Wrath of the Righteous).
@@ -296,12 +296,7 @@ function makeTravel(T) {
     }
   }
   // ---------- панель ----------
-  const fmtH = h =>
-    h < 1
-      ? Math.round(h * 60) + ' мин'
-      : h < 48
-        ? (Math.round(h * 10) / 10).toString().replace('.', ',') + ' ч'
-        : Math.round(h / 24) + ' дн';
+  const fmtH = h => (h < 1 ? Math.round(h * 60) + ' мин' : h < 48 ? numRu(h, 1) + ' ч' : Math.round(h / 24) + ' дн');
   function html(t) {
     const v = tv(t),
       R = rulesOf(t),
@@ -347,7 +342,7 @@ function makeTravel(T) {
           : R.manual
             ? HTM`<label class="f">Миль в час<input type="number" min="0" step="0.5" data-tvf="mph" value="${v.mph}"></label>`
             : ''
-      }<p class="small">${sp.mph ? `${String(Math.round(sp.mph * 100) / 100).replace('.', ',')} миль/ч` : '—'} · ${esc(sp.why)}</p>${
+      }<p class="small">${sp.mph ? `${numRu(sp.mph)} миль/ч` : '—'} · ${esc(sp.why)}</p>${
         R.note ? `<p class="muted small">${esc(R.note)}</p>` : ''
       }\
       <div class="grid2 small"><label class="f">Клетка карты =<input type="number" min="0" step="0.5" data-tvf="mi" value="${TS.sc.tvMi ?? ''}" placeholder="сколько"></label>\
@@ -362,7 +357,7 @@ function makeTravel(T) {
         TS.tvRoute === t.id
           ? 'Щелкай по карте — точки маршрута. Backspace — убрать последнюю, Enter или правая кнопка — готово.'
           : v.route.length
-            ? `Осталось ${String(Math.round(toUnit(mi) * 10) / 10).replace('.', ',')} ${unitRu()}${h ? ` · в пути ${fmtH(h)} · дней пути: ${Math.ceil(h / dm)}` : ''}`
+            ? `Осталось ${numRu(toUnit(mi), 1)} ${unitRu()}${h ? ` · в пути ${fmtH(h)} · дней пути: ${Math.ceil(h / dm)}` : ''}`
             : 'Маршрута нет.'
       }</p>\
       <h4>Время</h4><div class="row gap">${

@@ -513,6 +513,7 @@ function makeInput(T) {
     }
     if (e.key === 'Enter' && TS.drag && TS.drag.poly) return finishPoly(true);
     if ((e.key === 'Delete' || e.key === 'Backspace') && TS.selDraw && !TS.player) {
+      T.stayDrop(TS.selDraw);
       TS.sc.drawings = TS.sc.drawings.filter(d => d !== TS.selDraw);
       if (TS.selDraw.blocks) TS.dirtyVis = true;
       TS.selDraw = null;

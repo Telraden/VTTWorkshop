@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { HTM, clone, esc, icon, sign, toast, uid } from './util.js';
+import { HTM, clone, esc, icon, numRu, sign, toast, uid } from './util.js';
 import { Rules } from './rules.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Mass: () => Mass });
@@ -128,7 +128,7 @@ const Mass = (() => {
   const save = () => api.kvSet('mass', db);
   const army = id => db.armies.find(a => a.id === id);
   const money = n => (n >= 1e6 ? fmt(n / 1e6) + 'М' : n >= 1e3 ? fmt(n / 1e3) + 'К' : fmt(n));
-  const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
+  const fmt = n => numRu(n);
   // СО одного элемента с учетом ТУ, качества и условий боя
   function unitTS(u, B) {
     if (u.tsOwn !== '' && u.tsOwn != null) {
