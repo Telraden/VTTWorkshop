@@ -242,7 +242,11 @@ function preCheck(d, C, p) {
     };
   }
   if (p.type === 'skill_prereq') {
-    const hit = (d.skills || []).some(k => cmpS(p.name, k.name) && (!p.level || cmpN(p.level, skillLevel(d, k, C).lvl || 0)));
+    // навык засчитывается и через навык-универсал («Наука!»), если в его списке covers есть нужный навык
+    const fits = k => !p.level || cmpN(p.level, skillLevel(d, k, C).lvl || 0);
+    const hit = (d.skills || []).some(
+      k => (cmpS(p.name, k.name) || (/!\s*$/.test(String(k.name || '')) && (k.covers || []).some(n => cmpS(p.name, n)))) && fits(k)
+    );
     return { ok: hit === (p.has !== false), txt: `навык ${p.name.qualifier}${p.level ? ' от ' + p.level.qualifier : ''}` };
   }
   return { ok: true, txt: '' };
@@ -353,7 +357,12 @@ function validate(S, d, c) {
       }
     }
   }
-  add(C.pts.quirk >= (Number(d.qlimit) || -5), 'traits', `Причуды: ${C.pts.quirk} (предел ${d.qlimit})`);
+  // расовые причуды в предел не входят — как и расовые недостатки
+  add(
+    C.pts.quirk - (C.pts.quirkRace || 0) >= (Number(d.qlimit) || -5),
+    'traits',
+    `Причуды: ${C.pts.quirk - (C.pts.quirkRace || 0)} (предел ${Number(d.qlimit) || -5})`
+  );
   {
     for (const [key, step, title] of [
       ['spells', 'spells', 'Заклинания'],

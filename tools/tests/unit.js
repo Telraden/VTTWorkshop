@@ -404,6 +404,44 @@ b`,
       d.spells.push(sp('Fireball'));
       eq('GURPS: с Fireball требование Explosive Fireball выполнено', /Explosive Fireball/.test(miss()), false);
     }
+    // импорт .gcs: подстановки @…@, контейнер расы, стартовые и заработанные очки, скидка СЛ/ЕЖ за размер, округление цены
+    {
+      const j = {
+        total_points: 260,
+        points_record: [
+          { when: '2026-01-01T00:00:00Z', points: 150, reason: 'Initial points' },
+          { when: '2026-02-01T00:00:00Z', points: 110, reason: 'Заработано' },
+        ],
+        profile: { SM: 1 },
+        attributes: [
+          { attr_id: 'st', adj: 6 },
+          { attr_id: 'hp', adj: 4 },
+        ],
+        traits: [
+          { name: 'Quirk A', base_points: -1 },
+          {
+            name: 'Раса',
+            container_type: 'ancestry',
+            children: [
+              { name: 'Quirk B', base_points: -1 },
+              { name: 'Bad Temper', base_points: -10, modifiers: [{ name: 'CR 9', cost_adj: '+50%' }], tags: ['Disadvantage'] },
+            ],
+          },
+        ],
+        skills: [
+          { name: 'Armoury', specialization: '@Armor type@', replacements: { 'Armor type': 'Small Arms' }, difficulty: 'iq/a', points: 2 },
+        ],
+      };
+      const d = GURPS4.fromGCS(G, j).data,
+        P = GURPS4.calc(d).pts;
+      eq(
+        'GURPS .gcs: специализация из replacements, раса из контейнера, очки 150 + 110',
+        [d.skills[0].specialization, d.traits.filter(t => t.tpl === 'race').length, P.start, P.earned],
+        ['Small Arms', 2, 150, 110]
+      );
+      eq('GURPS: СЛ и ЕЖ дешевле на 10% при размере +1 (60 → 54, 8 → 7)', P.view.attrs, 61);
+      eq('GURPS: расовые причуды не входят в предел причуд', [P.view.quirk, P.quirkRace], [-1, -1]);
+    }
     // описания и значки черт GURPS
     {
       const T = G.lib.traits,

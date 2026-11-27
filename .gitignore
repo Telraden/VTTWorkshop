@@ -12,3 +12,8 @@ tools/tests/tab1-fail.png
 design/icons-gemini/
 design/icons-gemini*.zip
 tools/tests/tv1-fail.png
+
+# образцы чужих артов и архивы для перерисовки — не в репозиторий
+design/art-gemini/originals/
+design/art-gemini/current/
+design/art-gemini/*.zip

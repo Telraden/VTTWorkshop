@@ -19,6 +19,16 @@ const gDefs = L =>
     return o;
   });
 
+// points_record для GCS: стартовые очки одной записью, затем каждая выдача заработанных
+function pointsRecord(d) {
+  const now = new Date().toISOString().replace(/\.\d+Z/, 'Z'),
+    log = Array.isArray(d.ptsLog) ? d.ptsLog : [],
+    earned = log.reduce((s, x) => s + (Number(x.pts) || 0), 0);
+  return [
+    { when: (log[0] && log[0].when) || now, points: (Number(d.total) || 0) - earned, reason: 'Initial points' },
+    ...log.map(x => ({ when: x.when || now, points: Number(x.pts) || 0, reason: x.why || 'Заработано' })),
+  ];
+}
 async function toGCS(S, c) {
   const d = c.data,
     C = calc(d),
@@ -30,7 +40,7 @@ async function toGCS(S, c) {
     version: 5,
     id: gid('C'),
     total_points: d.total,
-    points_record: [{ when: new Date().toISOString().replace(/\.\d+Z/, 'Z'), points: d.total, reason: 'VTT Workshop' }],
+    points_record: pointsRecord(d),
     profile: {
       name: c.name || '',
       age: f('возраст'),
@@ -235,14 +245,27 @@ function parseDmg(s) {
 }
 
 function fromGCS(S, j) {
-  const flat = (rows, out = []) => {
-    (rows || []).forEach(r => (r.children ? flat(r.children, out) : out.push(r)));
+  // плоский список записей; у черт из контейнера расы (container_type race или ancestry) — отметка tpl: 'race'
+  const flat = (rows, out = [], race = false) => {
+    (rows || []).forEach(r =>
+      r.children
+        ? flat(r.children, out, race || /^(race|ancestry)$/.test(r.container_type || ''))
+        : out.push(race ? { ...r, _race: true } : r)
+    );
     return out;
   };
+  // подстановки GCS: «@Armor type@» в названии, специализации и заметках заменяется значением из replacements записи
+  const rep = (s, R) => (typeof s === 'string' && R ? s.replace(/@([^@]+)@/g, (m, k) => (k in R ? R[k] : m)) : s);
   const q = n => (n && typeof n === 'object' ? n.qualifier : n),
-    dd = L => (L || []).map(x => ({ type: x.type, name: q(x.name), specialization: q(x.specialization), modifier: x.modifier }));
+    dd = (L, R) =>
+      (L || []).map(x => ({ type: x.type, name: rep(q(x.name), R), specialization: rep(q(x.specialization), R), modifier: x.modifier }));
   const d = blank();
   d.total = j.total_points || 150;
+  // очки: первая запись points_record — стартовые, остальные — заработанные (как их ведет GCS)
+  const rec = (j.points_record || [])
+    .filter(x => x && Number.isFinite(Number(x.points)))
+    .sort((a, b) => String(a.when).localeCompare(String(b.when)));
+  if (rec.length > 1) d.ptsLog = rec.slice(1).map(x => ({ when: x.when || '', pts: Number(x.points), why: x.reason || '' }));
   const A = Object.fromEntries((j.attributes || []).map(a => [a.attr_id, Number(a.adj) || 0]));
   Object.assign(d.attrs, {
     st: A.st || 0,
@@ -260,7 +283,8 @@ function fromGCS(S, j) {
   d.sm = Number((j.profile || {}).SM) || 0;
   d.traits = flat(j.traits).map(t => ({
     id: uid(),
-    name: t.name,
+    name: rep(t.name, t.replacements),
+    ...(t._race ? { tpl: 'race' } : {}),
     reference: t.reference || '',
     tags: t.tags || [],
     base_points: t.base_points || 0,
@@ -268,31 +292,31 @@ function fromGCS(S, j) {
     levels: t.levels,
     can_level: t.can_level || !!t.points_per_level,
     cr: t.cr,
-    notes: t.local_notes || '',
-    mods: (t.modifiers || []).map(m => ({ name: m.name, adj: m.cost_adj || '', on: !m.disabled })),
+    notes: rep(t.local_notes || '', t.replacements),
+    mods: (t.modifiers || []).map(m => ({ name: rep(m.name, t.replacements), adj: m.cost_adj || '', on: !m.disabled })),
     features: (t.features || []).filter(f => ['attribute_bonus', 'skill_bonus'].includes(f.type)),
   }));
   d.skills = flat(j.skills).map(s =>
     s.id && s.id[0] === 'q'
       ? {
           id: uid(),
-          name: s.name,
+          name: rep(s.name, s.replacements),
           reference: s.reference || '',
           tags: s.tags || [],
           difficulty: s.difficulty,
           tech: true,
-          default: dd([s.default])[0],
+          default: dd([s.default], s.replacements)[0],
           limit: s.limit,
           points: s.points || 0,
         }
       : {
           id: uid(),
-          name: s.name,
-          specialization: s.specialization,
+          name: rep(s.name, s.replacements),
+          specialization: rep(s.specialization, s.replacements),
           reference: s.reference || '',
           tags: s.tags || [],
           difficulty: s.difficulty,
-          defaults: dd(s.defaults),
+          defaults: dd(s.defaults, s.replacements),
           points: s.points || 0,
         }
   );

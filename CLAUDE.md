@@ -41,7 +41,7 @@
 ```
 npm install
 npm start              # запуск приложения
-npm run unit           # расчеты (132 проверки)
+npm run unit           # расчеты (135 проверок)
 npm run ui             # интерфейс (83 проверки)
 npm run scenarios      # 40 сценариев; обновить эталон: npm run scenarios -- --update
 npm test               # smoke

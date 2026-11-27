@@ -271,7 +271,8 @@ const GURPS4 = (() => {
     pct = Math.max(pct, -80);
     let c = (base + flat) * (1 + pct / 100) * mult;
     if (t.cr && CRM[t.cr]) c *= CRM[t.cr];
-    return c >= 0 ? Math.ceil(c) : -Math.ceil(-c);
+    // дробная цена округляется вверх, к плюсу (−7,5 → −7), как в GCS и GURPS Game Aid
+    return Math.ceil(c - 1e-9);
   }
   const kind = t => {
     const g = (t.tags || []).join(' '),
@@ -331,7 +332,13 @@ const GURPS4 = (() => {
     const dodge = Math.floor(bs) + 3 + ab('dodge') - enc + db;
     // СП по частям тела: надетые доспехи (данные GCS) и черта Damage Resistance; слои складываются
     const dr = Object.fromEntries(Object.keys(DRLOC).map(k => [k, drAt(d, k, '')]));
-    const ap = Object.entries(A).reduce((s, [k, n]) => s + (ATTR[k] || 0) * (Number(n) || 0), 0);
+    // СЛ и ЕЖ дешевле на 10% за каждую единицу размера больше нуля, не больше чем на 80% (Basic Set, с. 15, 16);
+    // дробь отбрасывается, как в GCS
+    const smCut = Math.min(80, Math.max(0, Number(d.sm) || 0) * 10),
+      ap = Object.entries(A).reduce((s, [k, n]) => {
+        const c = (ATTR[k] || 0) * (Number(n) || 0);
+        return s + ((k === 'st' || k === 'hp') && smCut ? Math.trunc((c * (100 - smCut)) / 100) : c);
+      }, 0);
     const tr = (d.traits || []).map(t => [kind(t), traitCost(t)]);
     const sum = k => tr.filter(x => x[0] === k).reduce((s, x) => s + x[1], 0);
     const sk = (d.skills || []).filter(s => !s.tech).reduce((s, x) => s + (Number(x.points) || 0), 0),
@@ -345,6 +352,21 @@ const GURPS4 = (() => {
     // в предел недостатков входит все с отрицательной ценой, в том числе сниженные атрибуты; расовые недостатки не входят (Basic Set, с. 11)
     pts.disAttr = Object.entries(A).reduce((n, [k, v]) => n + Math.min(0, (ATTR[k] || 0) * (Number(v) || 0)), 0);
     pts.disCount = pts.dis - disRace + pts.disAttr;
+    // для показа (как в GURPS Game Aid): черты расы — своей строкой, остальное по видам без них;
+    // стартовые и заработанные: d.ptsLog — выдачи очков после старта, d.total — всего
+    const raceOf = k => (d.traits || []).filter(t => t.tpl === 'race' && kind(t) === k).reduce((n, t) => n + traitCost(t), 0);
+    pts.quirkRace = raceOf('quirk');
+    pts.view = {
+      attrs: ap,
+      adv: pts.adv + pts.perk - raceOf('adv') - raceOf('perk'),
+      dis: pts.dis - disRace,
+      quirk: pts.quirk - pts.quirkRace,
+      skills: sk + te,
+      spells: sp,
+      race: (d.traits || []).filter(t => t.tpl === 'race').reduce((n, t) => n + traitCost(t), 0),
+    };
+    pts.earned = (Array.isArray(d.ptsLog) ? d.ptsLog : []).reduce((s, x) => s + (Number(x.pts) || 0), 0);
+    pts.start = (Number(d.total) || 0) - pts.earned;
     const magery = (d.traits || []).filter(t => /^magery/i.test(t.name) && !/0$/.test(t.name)).reduce((m, t) => Math.max(m, lv(t)), 0);
     return {
       st,

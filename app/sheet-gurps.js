@@ -64,6 +64,34 @@ const GSheet = (() => {
     Campaign.bind(sys, c, save, blank);
   }
   const ED = () => !blank && Sheet.editing();
+  // навык-универсал («Наука!», «Оружие!»): какие навыки он заполняет — по ним засчитываются требования других записей
+  const isWild = s => /!\s*$/.test(String(s.name || ''));
+  function wildHtml(s) {
+    if (!isWild(s)) return '';
+    const L = (s.covers || []).filter(Boolean);
+    return HTM`<div class="g-wild small muted">заполняет: ${L.length ? esc(L.join(', ')) : 'не указано'}${
+      ED() ? ` <button type="button" class="btn ghost sm" data-gcov="${D.skills.indexOf(s)}">Указать</button>` : ''
+    }</div>`;
+  }
+  // очки как в GURPS Game Aid: стартовые, заработанные, осталось и на что потрачено (раса — своей строкой);
+  // «+ очки» записывает выдачу в журнал (d.ptsLog), он уходит в .gcs как points_record
+  function ptsFacts() {
+    if (blank) return '<div class="fact"><b>Очки</b>—</div>';
+    const P = calc().pts,
+      V = P.view,
+      part = (n, v) => `<span>${n}: <b>${v}</b></span>`;
+    return HTM`<div class="fact g-pts"><b>Очки</b><span class="g-pts-m">Стартовых: <b>${P.start}</b> · Заработано: <b>${P.earned}</b> ·       Осталось: <b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b>${
+      ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1" title="Выдать заработанные очки">+ очки</button>`
+    }</span><small class="g-pts-d">${[
+      part('Атрибуты', V.attrs),
+      part('Преимущества', V.adv),
+      part('Недостатки', V.dis),
+      part('Причуды', V.quirk),
+      part('Умения', V.skills),
+      part('Заклинания', V.spells),
+      part('Раса', V.race),
+    ].join(' ')}</small></div>`;
+  }
   const ctx = () => ({ sys: S, c: C, blank, vals: () => G.values(S, C) });
   const B = {
     hero: () =>
@@ -92,7 +120,7 @@ const GSheet = (() => {
                       .concat('<button type="button" class="btn ghost sm" data-gfadd="1">+ поле</button>')
                   : (C.facts || []).filter(f => f.v).map(f => `<div class="fact"><b>${esc(f.k)}</b>${esc(f.v)}</div>`)),
                 `<div class="fact"><b>ТУ</b>${D.tl}</div>`,
-                `<div class="fact"><b>Очки</b>${D.total}</div>`,
+                ptsFacts(),
               ].join('')
         }\
         </div>\
@@ -227,7 +255,7 @@ const GSheet = (() => {
           L.length
             ? HTM`<table class="g-sk"><tr><th>Навык</th><th>Отн.</th><th>Оч.</th><th>Ур.</th></tr>${L.map(
                 ({ s, r }) =>
-                  HTM`<tr><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 's', s)}${G.nameHtml(S, 's', s, G.sName(s))}</td><td class="muted">${
+                  HTM`<tr><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 's', s)}${G.nameHtml(S, 's', s, G.sName(s))}${wildHtml(s)}</td><td class="muted">${
                     r.rel == null ? '' : (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel
                   }</td>\
                     <td class="muted">${
@@ -832,6 +860,33 @@ const GSheet = (() => {
         if (!confirm(`Убрать «${D[k][i].name}»?`)) return;
         D[k].splice(Number(i), 1);
         return save(true);
+      }
+      if (b.dataset.gcov !== undefined) {
+        const s = D.skills[Number(b.dataset.gcov)];
+        if (!s) return;
+        return (async () => {
+          const v = await G$.askText(
+            'Какие навыки заполняет (через запятую, английские названия как в требованиях: Naturalist, Biology…)',
+            (s.covers || []).join(', ')
+          );
+          if (v == null) return;
+          s.covers = v
+            .split(/[,;]/)
+            .map(x => x.trim())
+            .filter(Boolean);
+          save(true);
+        })();
+      }
+      if (b.dataset.gpts) {
+        return (async () => {
+          const n = Number(String((await G$.askText('Сколько очков выдать (можно со знаком минус)', '5')) || '').replace(',', '.'));
+          if (!Number.isFinite(n) || !n) return;
+          const why = (await G$.askText('За что (необязательно)', 'Заработано')) || 'Заработано';
+          (D.ptsLog = Array.isArray(D.ptsLog) ? D.ptsLog : []).push({ when: new Date().toISOString().replace(/\.\d+Z/, 'Z'), pts: n, why });
+          D.total = (Number(D.total) || 0) + n;
+          toast(`Очки: ${n > 0 ? '+' : ''}${n} — ${why}`);
+          save(true);
+        })();
       }
       if (b.dataset.gfadd) {
         (C.facts = C.facts || []).push({ k: '', v: '' });

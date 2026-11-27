@@ -733,8 +733,15 @@ function makePanels(T) {
       for (const id of ids) {
         const c = chars[id],
           S = await G$.Sys.get(c.system);
-        if (S.engine === 'gurps4') c.data.total = (Number(c.data.total) || 0) + each;
-        else if (S.engine === 'dnd2024') c.data.xp = (Number(c.data.xp) || 0) + each;
+        if (S.engine === 'gurps4') {
+          c.data.total = (Number(c.data.total) || 0) + each;
+          // в журнал заработанных очков: лист показывает стартовые и заработанные отдельно
+          (c.data.ptsLog = Array.isArray(c.data.ptsLog) ? c.data.ptsLog : []).push({
+            when: new Date().toISOString().replace(/\.\d+Z/, 'Z'),
+            pts: each,
+            why: 'Раздача опыта на столе',
+          });
+        } else if (S.engine === 'dnd2024') c.data.xp = (Number(c.data.xp) || 0) + each;
         else c.xp = (Number(c.xp) || 0) + each;
         await api.charSave(c);
       }

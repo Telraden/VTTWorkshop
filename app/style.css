@@ -1605,3 +1605,9 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .tv-m { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .25rem; }
 .tv-m li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .3rem; }
 .tv-m select { max-width: 9rem; }
+
+/* очки GURPS в шапке листа: стартовые, заработанные, осталось и разбивка по видам */
+.fact.g-pts { grid-column: 1 / -1; }
+.g-pts-m { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.g-pts-m .bad { color: var(--bad); }
+.g-pts-d { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); margin-top: 4px; }
