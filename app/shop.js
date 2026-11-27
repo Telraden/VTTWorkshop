@@ -56,6 +56,15 @@ const Shop = (() => {
     <span class="buy-t">Итого: <b data-buyt>${fmt(price(S, it))}</b> \
       ${unit(S)} · в кошельке: <span data-buyw>${esc(wallet(S, c.data))}</span>\
       </span><button type="button" class="btn sm" data-buy="1">${icon('check')}Купить</button></div>`;
+  // имя для показа: у системы может быть свой перевод (D&D: «Русское (English)»), в данных остается как было
+  const shown = (S, it) => {
+    const E = S && Sys.eng(S);
+    try {
+      return (E && E.nmItem && E.nmItem(S, it)) || it.name;
+    } catch (e) {
+      return it.name;
+    }
+  };
   function bind(root, S, c, it, add, after) {
     const P = () => Math.max(0, Number(($('[data-buyp]', root) || {}).value) || 0),
       Q = () => Math.max(1, Math.floor(Number(($('[data-buyq]', root) || {}).value) || 1));
@@ -70,12 +79,14 @@ const Shop = (() => {
       const r = pay(S, c.data, P() * Q());
       if (!r.ok) return toast(r.text, 'bad');
       add(Q(), P());
-      toast(`Куплено: ${it.name} ×${Q()}, списано ${r.text}. Осталось: ${wallet(S, c.data)}`);
+      toast(`Куплено: ${shown(S, it)} ×${Q()}, списано ${r.text}. Осталось: ${wallet(S, c.data)}`);
       after && after();
     });
   }
   function open(S, c, it, add, after) {
-    const box = G$.Rules.modal(`<h2>${esc(it.name)}</h2><p class="muted">Цену можно поменять: торг, скидка, наценка.</p>${form(S, c, it)}`);
+    const box = G$.Rules.modal(
+      `<h2>${esc(shown(S, it))}</h2><p class="muted">Цену можно поменять: торг, скидка, наценка.</p>${form(S, c, it)}`
+    );
     bind(box, S, c, it, add, () => {
       $('#mdl') && $('#mdl').remove();
       after && after();
