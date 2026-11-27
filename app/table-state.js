@@ -67,7 +67,9 @@ function enterScene(s) {
   clearTimeout(TS.visT);
   if (TS.sc && TS.expC && TS.sc !== s) TS.sc.explored = TS.expC.toDataURL('image/png');
   // туман вручную старой сцены — тоже, если его правили после последнего сохранения
-  if (TS.sc && TS.manC && TS.manDirty && TS.sc !== s) TS.sc.fogMask = TS.manC.toDataURL('image/png');
+  // маска еще грузится (TS.manLoad): на полотне нет сохраненного содержимого — оставить прежнюю маску, а не затереть ее мазками
+  if (TS.sc && TS.manC && TS.manDirty && !TS.manLoad && TS.sc !== s) TS.sc.fogMask = TS.manC.toDataURL('image/png');
+  TS.manLoad = null;
   TS.manDirty = false;
   TS.sc = s;
   TS.store.active = s.id;

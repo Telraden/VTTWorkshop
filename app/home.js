@@ -449,10 +449,11 @@ async function home(v) {
       const r = await api.backupRestore();
       if (r) {
         // лор, стол и их части в памяти устарели: без перезагрузки следующее сохранение затерло бы восстановленное
+        const msg = `Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}${r.tplSkip ? ` (свои новее, оставлены: ${r.tplSkip})` : ''}`;
         try {
-          sessionStorage.setItem('vtt:afterReload', `Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}`);
+          sessionStorage.setItem('vtt:afterReload', msg);
         } catch (e) {
-          toast(`Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}`);
+          toast(msg);
         }
         location.reload();
       }
