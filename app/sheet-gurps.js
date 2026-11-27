@@ -319,7 +319,15 @@ const GSheet = (() => {
             ? HTM`<table class="g-sk g-wp"><tr><th>Оружие</th><th>Режим</th><th>Урон</th><th>${''}Досяг./дальн., ${G.lName(S, D)}</th><th>Парир.</th>\
               <th>Навык</th></tr>${W.map(
                 w =>
-                  HTM`<tr><td>${G.nameHtml(S, 'e', w.item)}</td><td class="muted">${esc(w.usage)}</td><td>${
+                  HTM`<tr><td>${G.nameHtml(S, 'e', w.item)}${
+                    w.bow
+                      ? w.bow.own && ED()
+                        ? ` <label class="small" title="СЛ лука или арбалета задается при покупке; по ней считаются урон и дальность (Basic Set, с. 270)">СЛ ${
+                            w.bow.kind === 'bow' ? 'лука' : 'арбалета'
+                          } <input type="number" class="g-bst" min="1" max="40" data-gbst="${w.bow.eq}" value="${w.bow.st}" style="width:4em"></label>`
+                        : ` <small class="muted" title="Урон и дальность — по СЛ оружия (Basic Set, с. 270)">СЛ ${w.bow.st}</small>`
+                      : ''
+                  }${w.note ? `<br><small class="muted">${esc(w.note)}</small>` : ''}</td><td class="muted">${esc(w.usage)}</td><td>${
                     blank
                       ? ''
                       : `<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}" title="Бросить урон">${esc(w.damage)}</button>`
@@ -899,6 +907,15 @@ const GSheet = (() => {
           const bx = D.equip.find(x => Inv.id(x) === t.value);
           if (bx) bx.box = true;
         }
+        return save(true);
+      }
+      // СЛ лука или арбалета у предмета (Basic Set, с. 270); пусто — СЛ стрелка
+      if (t.dataset.gbst !== undefined && live) {
+        const it = D.equip[t.dataset.gbst],
+          n = Math.round(Number(t.value));
+        if (!it) return;
+        if (n > 0) it.bowST = n;
+        else delete it.bowST;
         return save(true);
       }
       if (t.dataset.gebox !== undefined && live) {

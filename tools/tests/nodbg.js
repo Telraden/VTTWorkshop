@@ -38,7 +38,10 @@ const patch = page => {
     };
   }
   const g = P.goto;
+  // VTT_URL (например http://localhost:8791/index.html) — свой сервер вместо 8765: адрес в сценарии подменяется
+  const base = process.env.VTT_URL && process.env.VTT_URL.replace(/\/index\.html$/, '').replace(/\/$/, '');
   P.goto = function (url, ...a) {
+    if (base) url = String(url).replace(/^http:\/\/localhost:8765/, base);
     return g.call(this, /nodbg/.test(url) ? url : url + (url.includes('?') ? '&' : '?') + 'nodbg=1', ...a);
   };
 };

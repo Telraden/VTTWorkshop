@@ -446,6 +446,61 @@ const GURPS4 = (() => {
       k = (Number(b[2]) || 0) + (Number((m[2] || '').replace(/\s/g, '')) || 0);
     return `${n}d${k ? (k > 0 ? '+' + k : k) : ''}${m[3] ? ' ' + m[3] : ''}`;
   }
+  // Луки, арбалеты и проды (Basic Set, с. 270): у оружия своя СЛ, по ней считаются урон и дальность («×15/×20» — от СЛ лука).
+  // Лук не сильнее стрелка — иначе стрелять из него нельзя. Арбалет или прод сильнее стрелка можно взять, но взвод дольше:
+  // на 1–2 СЛ сильнее — время перезарядки вдвое, на 3–4 — 20 секунд стоя с рычагом взвода («козьей ногой», с. 276, сноска 5), на 5+ — перезарядить нельзя.
+  // Отличный лук или арбалет — дальность +20% (с. 277). bowKind: 'bow' | 'xbow' | ''.
+  const bowKind = w =>
+    !w || !w.ranged
+      ? ''
+      : (w.defaults || []).some(x => x.type === 'skill' && x.name === 'Bow')
+        ? 'bow'
+        : (w.defaults || []).some(x => x.type === 'skill' && x.name === 'Crossbow')
+          ? 'xbow'
+          : '';
+  // СЛ лука задается у предмета (bowST); если ее нет — СЛ стрелка, как раньше. У прода СЛ записана в самом предмете (урон и дальность — числа).
+  const bowRel = w => /^\s*(thr|sw)\b/i.test(String(w.damage || '')) || /^\s*[x×]/i.test(String(w.range || ''));
+  const bowST = (e, w, C) => {
+    if (!bowRel(w)) return Number(String(w.strength || '').match(/\d+/)) || C.st;
+    const n = Number(e.bowST);
+    return n > 0 ? Math.round(n) : C.st;
+  };
+  const stRow = st => [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
+  function bowProps(e, w, C) {
+    const kind = bowKind(w);
+    if (!kind) return null;
+    const st = bowST(e, w, C),
+      row = stRow(st),
+      fine = (e.grade || {}).q === 'fine' ? 1.2 : 1,
+      over = st - C.st,
+      note = [];
+    const range = String(w.range || '')
+      .split('/')
+      .map(p => {
+        const m = p.trim().match(/^([x×])?\s*(\d[\d,]*(?:\.\d+)?)/i);
+        if (!m) return p;
+        const v = Number(m[2].replace(/,/g, '')) * (m[1] ? st : 1) * fine;
+        return String(Math.round(v));
+      })
+      .join('/');
+    let shots = String(w.shots || ''),
+      usable = true;
+    if (kind === 'bow' && over > 0) {
+      usable = false;
+      note.push(`лук СЛ ${st} сильнее стрелка (СЛ ${C.st}): стрелять из него нельзя (B270)`);
+    }
+    if (kind === 'xbow' && over > 0) {
+      if (over <= 2) {
+        shots = shots.replace(/\((\d+)(i?)\)/, (_, n, i) => `(${Number(n) * 2}${i})`);
+        note.push(`СЛ ${st} выше СЛ стрелка на ${over}: перезарядка вдвое дольше (B270)`);
+      } else if (over <= 4) {
+        shots = shots.replace(/\((\d+)(i?)\)/, '(20$2)');
+        note.push(`СЛ ${st} выше СЛ стрелка на ${over}: взвод 20 секунд, стоя, с рычагом взвода (B270, B276)`);
+      } else note.push(`СЛ ${st} выше СЛ стрелка на ${over}: перезарядить нельзя (B270)`);
+    }
+    if (fine !== 1) note.push('отличное: дальность +20% (B277)');
+    return { kind, st, rel: bowRel(w), range, shots, usable, note, Cb: { ...C, thr: row[1], sw: row[2] } };
+  }
   function weapons(d, C = calc(d)) {
     const out = [];
     for (const e of (d.equip || []).filter(x => Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)))
@@ -475,21 +530,24 @@ const GURPS4 = (() => {
         }
         // балансировка оружия (качество): поправка к умению этим предметом
         if (best != null) best += Number(e.wsk) || 0;
+        const bp = bowProps(e, w, C);
+        if (bp && !bp.usable) best = null;
         const pm = String(w.parry || '').match(/[-+]?\d+/),
           bm = String(w.block || '').match(/[-+]?\d+/);
         out.push({
           item: e.name,
           usage: w.usage || '',
           ranged: !!w.ranged,
-          damage: dice(w.damage, C),
+          damage: dice(w.damage, bp ? bp.Cb : C),
           skill: best,
           skillName: bestName,
           reach: w.reach || '',
-          range: w.range || '',
+          range: bp ? bp.range : w.range || '',
           acc: w.accuracy || '',
           rof: w.rate_of_fire || '',
           rcl: w.recoil || '',
-          shots: w.shots || '',
+          shots: bp ? bp.shots : w.shots || '',
+          ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) }, note: bp.note.join('; ') } : {}),
           parry:
             w.parry && !/no/i.test(w.parry) && best != null ? Math.floor(best / 2) + 3 + (pm ? Number(pm[0]) : 0) + C.parryBonus : null,
           parryTag: String(w.parry || '').replace(/[-+]?\d+/, ''),
