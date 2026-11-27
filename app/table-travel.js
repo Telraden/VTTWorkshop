@@ -80,9 +80,12 @@ function makeTravel(T) {
       const mph = R.toMph(x.s) * (x.a && x.a.mul != null ? x.a.mul : 1);
       return !m || mph < m.mph ? { mph, x } : m;
     }, null);
+    const k = R.mulOf ? R.mulOf(v) : 1;
     return {
-      mph: slow.mph,
-      why: `по самому медленному: ${slow.x.ch.name} (${R.speedText(slow.x.s)})${slow.x.a && slow.x.a.mul != null && slow.x.a.mul !== 1 ? ', ' + slow.x.a.ru : ''}`,
+      mph: slow.mph * k,
+      why: `по самому медленному: ${slow.x.ch.name} (${R.speedText(slow.x.s)})${slow.x.a && slow.x.a.mul != null && slow.x.a.mul !== 1 ? ', ' + slow.x.a.ru : ''}${
+        k !== 1 ? `; условия пути ×${numRu(k)}` : ''
+      }`,
     };
   }
   // трудная местность под токеном замедляет (множитель из правил системы)
@@ -458,9 +461,24 @@ function makeTravel(T) {
                   }</div>`
                 : ''
             }${sp.pace && sp.pace.note ? `<p class="muted small">${esc(sp.pace.note)}</p>` : ''}`
-          : R.manual
-            ? HTM`<label class="f">Миль в час<input type="number" min="0" step="0.5" data-tvf="mph" value="${v.mph}"></label>`
-            : ''
+          : R.mods
+            ? R.mods
+                .map(
+                  m =>
+                    HTM`<label class="f">${esc(m.ru)}<select data-tvf="m|${m.id}">${m.opts
+                      .map(o => `<option value="${o.id}"${(v[m.id] || '') === o.id ? ' selected' : ''}>${esc(o.ru)}</option>`)
+                      .join('')}</select></label>`
+                )
+                .join('') +
+              (R.checks || [])
+                .map(
+                  c =>
+                    `<label class="chk"><input type="checkbox" data-tvf="c|${c.id}"${v[c.id] ? ' checked' : ''}><span>${esc(c.ru)}</span></label>`
+                )
+                .join('')
+            : R.manual
+              ? HTM`<label class="f">Миль в час<input type="number" min="0" step="0.5" data-tvf="mph" value="${v.mph}"></label>`
+              : ''
       }<p class="small">${sp.mph ? `${numRu(sp.mph)} миль/ч` : '—'} · ${esc(sp.why)}</p>${
         R.note ? `<p class="muted small">${esc(R.note)}</p>` : ''
       }\
@@ -533,6 +551,10 @@ function makeTravel(T) {
     if (k === 'unit') TS.sc.tvUnit = el.value;
     if (k === 'pace') v.pace = el.value;
     if (k === 'terr') v.terr = el.value;
+    // условия пути из правил системы: выбор (m|id) и галочка (c|id); принимаются только известные id
+    const R = rulesOf(t);
+    if (k === 'm' && (R.mods || []).some(m => m.id === id && m.opts.some(o => o.id === el.value))) v[id] = el.value;
+    if (k === 'c' && (R.checks || []).some(c => c.id === id)) v[id] = !!el.checked;
     if (k === 'road') v.road = !!el.checked;
     if (k === 'mph') v.mph = Math.max(0, Number(el.value) || 0);
     if (k === 'day') v.dayMax = el.value === '' ? 0 : Math.max(1, Math.min(24, Number(el.value) || 0));

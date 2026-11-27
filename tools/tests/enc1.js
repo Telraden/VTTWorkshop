@@ -43,6 +43,14 @@ const { chromium } = require('playwright');
         slowH: slow.day / slow.mph,
         from: TRAVEL.dnd2024.extraFrom(slow),
         r2: TRAVEL.pf2e.rough2,
+        gm: [
+          TRAVEL.gurps4.mulOf({ gterr: 'vbad' }),
+          TRAVEL.gurps4.mulOf({ gterr: 'vbad', groad: 'road' }),
+          TRAVEL.gurps4.mulOf({ gterr: 'good', gwx: 'rain' }),
+          TRAVEL.gurps4.mulOf({ groad: 'dirt', gwx: 'rain' }),
+          TRAVEL.gurps4.mulOf({ groad: 'best', ghike: true }),
+        ],
+        gmph: TRAVEL.gurps4.toMph(5),
       };
     });
     ok(
@@ -67,6 +75,14 @@ const { chromium } = require('playwright');
     ok('D&D: быстрый темп — 7,5 ч в день (30 миль), медленный — 9 ч (18 миль)', r.fastH === 7.5 && r.slowH === 9);
     ok('D&D: лишние часы медленного темпа считаются после 9 ч', r.from === 9);
     ok('PF2e: очень трудная местность — треть пути', Math.abs(r.r2 - 1 / 3) < 1e-9);
+    // GURPS, Basic Set с. B351: 10 × Move миль в день, местность, дороги, дождь, Hiking +20%
+    ok('GURPS: Move 5 — 50 миль за день (8 ч хода)', r.gmph * 8 === 50);
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    ok(
+      'GURPS: горы ×0,2; дорога в горах ×1; дождь на хорошей местности ×0,625; грунтовка в дождь ×0,2; лучшая дорога и Hiking ×1,5',
+      near(r.gm[0], 0.2) && near(r.gm[1], 1) && near(r.gm[2], 0.625) && near(r.gm[3], 0.2) && near(r.gm[4], 1.5),
+      JSON.stringify(r.gm)
+    );
 
     // карточка на экране ведущего
     await p.keyboard.press('Control+g');
