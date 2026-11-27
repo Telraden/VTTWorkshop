@@ -15,15 +15,16 @@ const parse = html => {
 const textOf = html => parse(html).textContent.replace(/\s+/g, ' ').trim();
 
 // подпись над секретом в режиме чтения у ведущего: закрыт — кнопка «Открыть секрет», открыт — дата и «Скрыть снова»
-const head = (id, s) =>
+const head = (id, s, btn = true) =>
   s.open
     ? HTM`<div class="lr-sec-h">${icon('u-unlock')}<b>Секрет открыт</b><small>${s.t ? new Date(s.t).toLocaleDateString('ru-RU') : ''}</small>\
-      <button type="button" class="btn ghost sm" data-lsechide="${esc(id)}">Скрыть снова</button></div>`
+      ${btn ? HTM`<button type="button" class="btn ghost sm" data-lsechide="${esc(id)}">Скрыть снова</button>` : ''}</div>`
     : HTM`<div class="lr-sec-h">${icon('u-lore-secret')}<b>Секрет</b><small>игроки не видят</small>\
-      <button type="button" class="btn sm" data-lsecopen="${esc(id)}">Открыть секрет</button></div>`;
+      ${btn ? HTM`<button type="button" class="btn sm" data-lsecopen="${esc(id)}">Открыть секрет</button>` : ''}</div>`;
 
 // текст страницы с секретами для разных читателей:
-// gm — с подписью и кнопкой, edit — для правки, md — для файла ведущего, players — только открытые, без пометок
+// gm — с подписью и кнопкой, gmview — с подписью без кнопки (экран ведущего), edit — для правки,
+// md — для файла ведущего, players — только открытые, без пометок
 function expand(p, mode) {
   if (!has(p)) return p.html || '';
   const d = parse(p.html),
@@ -32,10 +33,15 @@ function expand(p, mode) {
     const id = el.dataset.secret,
       s = S[id];
     if (!s || (mode === 'players' && !s.open)) return el.remove();
-    if (mode === 'players') return el.replaceWith(...parse(s.html).childNodes);
+    if (mode === 'players') {
+      // секрет внутри открытого секрета (старые данные) игрокам не уходит
+      const x = parse(s.html);
+      x.querySelectorAll(SEL).forEach(n => n.remove());
+      return el.replaceWith(...x.childNodes);
+    }
     if (mode === 'md') return el.replaceWith(parse(s.open ? s.html : `<blockquote><b>Секрет:</b> ${s.html}</blockquote>`));
     el.className = 'lr-sec' + (s.open ? ' open' : '');
-    el.innerHTML = (mode === 'gm' ? head(id, s) : '') + (s.html || '');
+    el.innerHTML = (mode === 'gm' || mode === 'gmview' ? head(id, s, mode === 'gm') : '') + (s.html || '');
   });
   return d.innerHTML;
 }
@@ -51,15 +57,16 @@ function store(p, ed) {
   const c = ed.cloneNode(true),
     old = p.secrets || {},
     S = {};
-  // только верхние секреты: внутренний остается частью внешнего (и не падает, когда внешний уже очищен)
-  [...c.querySelectorAll(SEL)]
-    .filter(el => !el.parentElement.closest(SEL))
-    .forEach(el => {
-      const id = el.dataset.secret;
-      S[id] = { ...(old[id] || {}), html: el.innerHTML };
-      el.innerHTML = '';
-      el.removeAttribute('class');
-    });
+  // секрет в секрете не бывает (как в toggle): внутренний раскрывается в общий текст внешнего,
+  // иначе открытый внешний отдал бы игрокам закрытый внутренний
+  const tops = [...c.querySelectorAll(SEL)].filter(el => !el.parentElement.closest(SEL));
+  tops.forEach(el => el.querySelectorAll(SEL).forEach(n => n.replaceWith(...n.childNodes)));
+  tops.forEach(el => {
+    const id = el.dataset.secret;
+    S[id] = { ...(old[id] || {}), html: el.innerHTML };
+    el.innerHTML = '';
+    el.removeAttribute('class');
+  });
   p.html = c.innerHTML;
   if (Object.keys(S).length) p.secrets = S;
   else delete p.secrets;

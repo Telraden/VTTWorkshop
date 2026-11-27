@@ -10,18 +10,35 @@ function makeFog(T) {
   // туман показан, если включено зрение по стенам или туман вручную
   const fogOn = (sc = TS.sc) => !!(sc && (sc.fog || sc.fogMan));
   // картинка маски кладется в канву целиком, вместо прежнего (закрытое кистью должно закрыться и у игроков)
+  // Картинка грузится не сразу: мазки, сделанные до загрузки, запоминаются (TS.manLoad.ops) и после загрузки
+  // повторяются поверх нее — иначе загрузка стерла бы их.
   function loadMask(c, url, sid) {
-    const i = imgX();
+    const i = imgX(),
+      L = (TS.manLoad = { c, ops: [] });
+    const done = () => TS.manLoad === L && (TS.manLoad = null);
     i.onload = () => {
-      if (TS.manC !== c || !TS.sc || TS.sc.id !== sid) return;
+      if (TS.manLoad !== L || TS.manC !== c || !TS.sc || TS.sc.id !== sid) return done();
       const x = c.getContext('2d');
       x.clearRect(0, 0, c.width, c.height);
       // в натуральном размере: после смены размера сцены открытое остается на своих местах, а не растягивается
       x.drawImage(i, 0, 0);
+      done();
+      for (const op of L.ops) paintOn(c, op.fn, op.hide);
+      if (L.ops.length) TS.manDirty = true;
       TS.dirtyVis = true;
       draw();
     };
+    // картинка не прочиталась: мазки уже на полотне, ждать нечего
+    i.onerror = done;
     i.src = url;
+  }
+  const loading = () => !!(TS.manLoad && TS.manLoad.c === TS.manC);
+  // сбросить полотно к маске сцены (отмена Ctrl+Z): полотно создается заново и читает TS.sc.fogMask
+  function reset() {
+    TS.manC = null;
+    TS.manLoad = null;
+    TS.manSrc = TS.manUrl = (TS.sc && TS.sc.fogMask) || '';
+    TS.manDirty = false;
   }
   // маска текущей сцены: создается под размер сцены и один раз читается из сохраненной картинки
   function manMask() {
@@ -44,11 +61,14 @@ function makeFog(T) {
     TS.manDirty = false;
     const c = manMask();
     c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    TS.manLoad = null;
     if (url) loadMask(c, url, TS.sc.id);
   }
   // маска картинкой для сохранения и окна игроков; пересчет только после правки
   function maskURL() {
     if (!TS.manC) return TS.sc.fogMask || null;
+    // пока сохраненная маска не загрузилась, полотно неполное: отдается прежняя картинка, мазки попадут в следующее сохранение
+    if (loading()) return TS.manUrl || null;
     if (TS.manDirty) {
       TS.manUrl = TS.manC.toDataURL('image/png');
       TS.manDirty = false;
@@ -56,19 +76,22 @@ function makeFog(T) {
     return TS.manUrl || null;
   }
   // мазок: открыть — рисуем в маску; закрыть — стираем из маски и из разведанного
+  function paintOn(c, fn, hide) {
+    const x = c.getContext('2d');
+    x.save();
+    x.setTransform(TS.FK, 0, 0, TS.FK, 0, 0);
+    x.globalCompositeOperation = hide ? 'destination-out' : 'source-over';
+    x.fillStyle = '#fff';
+    x.strokeStyle = '#fff';
+    fn(x);
+    x.restore();
+  }
   function paint(fn) {
     const hide = TS.fogBrush.mode === 'hide',
-      cs = [manMask(), hide && TS.sc.fog && TS.expC].filter(Boolean);
-    for (const c of cs) {
-      const x = c.getContext('2d');
-      x.save();
-      x.setTransform(TS.FK, 0, 0, TS.FK, 0, 0);
-      x.globalCompositeOperation = hide ? 'destination-out' : 'source-over';
-      x.fillStyle = '#fff';
-      x.strokeStyle = '#fff';
-      fn(x);
-      x.restore();
-    }
+      man = manMask(),
+      cs = [man, hide && TS.sc.fog && TS.expC].filter(Boolean);
+    for (const c of cs) paintOn(c, fn, hide);
+    if (loading()) TS.manLoad.ops.push({ fn, hide });
     TS.manDirty = true;
     TS.dirtyVis = true;
     draw();
@@ -169,6 +192,6 @@ function makeFog(T) {
       )
     );
   }
-  return { fogOn, manMask, recvMask, maskURL, fillAll, down, move, up, drawCursor, subBar };
+  return { fogOn, manMask, recvMask, reset, maskURL, fillAll, down, move, up, drawCursor, subBar };
 }
 export { makeFog };

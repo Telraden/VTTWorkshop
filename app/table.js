@@ -364,21 +364,40 @@ const Table = (() => {
   // быстрые правки подряд (до сохранения) сливаются в один шаг
   // длинные строки (картинка карты, картинки токенов) в снимках хранятся один раз, в снимке — ссылка «\u0001номер»:
   // иначе 100 шагов истории с картой в несколько мегабайт заняли бы сотни мегабайт памяти
-  const histStr = { byStr: new Map(), list: [] };
+  // строки, на которые больше не ссылается ни один снимок (ушли за 100 шагов, отброшенные повторы), удаляются из пула
+  const histStr = { byStr: new Map(), byId: new Map(), next: 0 };
   const sceneSnap = () =>
     JSON.stringify(TS.sc, (k, v) => {
       if (k === 'explored' || k === '_ping' || k === '_hit' || k === '_sun' || k === '_hour') return undefined;
       if (typeof v === 'string' && v.length > 1500) {
         let i = histStr.byStr.get(v);
         if (i === undefined) {
-          i = histStr.list.push(v) - 1;
+          i = histStr.next++;
           histStr.byStr.set(v, i);
+          histStr.byId.set(i, v);
         }
         return '\u0001' + i;
       }
       return v;
     });
-  const sceneParse = j => JSON.parse(j, (k, v) => (typeof v === 'string' && v[0] === '\u0001' ? histStr.list[Number(v.slice(1))] : v));
+  const sceneParse = j => JSON.parse(j, (k, v) => (typeof v === 'string' && v[0] === '\u0001' ? histStr.byId.get(Number(v.slice(1))) : v));
+  function histPrune() {
+    const used = new Set();
+    // в тексте JSON символ \u0001 записан экранированным
+    const scan = j => {
+      if (j) for (const m of j.matchAll(/\\u0001(\d+)/g)) used.add(Number(m[1]));
+    };
+    for (const H of (TS.hists || new Map()).values()) {
+      H.back.forEach(scan);
+      H.fwd.forEach(scan);
+      scan(H.last);
+    }
+    for (const [i, v] of histStr.byId)
+      if (!used.has(i)) {
+        histStr.byId.delete(i);
+        histStr.byStr.delete(v);
+      }
+  }
   function histNote() {
     if (!TS.sc) return;
     // история своя у каждой сцены: после перехода на другую сцену и обратно Ctrl+Z продолжает работать
@@ -390,9 +409,14 @@ const Table = (() => {
     if (H.last === null) H.last = j;
     else if (j !== H.last) {
       H.back.push(H.last);
-      if (H.back.length > 100) H.back.shift();
+      let drop = H.fwd.length > 0;
+      if (H.back.length > 100) {
+        H.back.shift();
+        drop = true;
+      }
       H.fwd = [];
       H.last = j;
+      if (drop) histPrune();
     }
   }
   function histGo(dir) {
@@ -415,12 +439,10 @@ const Table = (() => {
     if (keep.length) TS.sc.atkLog = [...keep, ...(TS.sc.atkLog || [])];
     TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
     TS.drag = null;
-    // маска тумана из шага истории возвращается на полотно
-    // (запомненный адрес сбрасывается: полотно после мазков уже не равно последней загруженной картинке)
-    if (TS.sc.fogMan) {
-      TS.manSrc = '-'; // не совпадает ни с какой картинкой, даже с пустой
-      fog.recvMask(TS.sc.fogMask || '');
-    }
+    // маска тумана из шага истории возвращается на полотно — всегда, даже если в этом шаге туман вручную выключен:
+    // иначе мазки остались бы на полотне, а сохранение записало бы «будущую» маску и стерло повтор.
+    // Полотно создается заново и читает маску шага (TS.sc.fogMask).
+    if (TS.manC) fog.reset();
     TS.dirtyVis = true;
     toast(
       `${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})` +
@@ -430,14 +452,18 @@ const Table = (() => {
     draw();
     save(true);
   }
-  function save(now) {
+  // noHist — сохранить без шага истории (частые служебные правки); если раньше уже ждало обычное сохранение, шаг все равно пишется
+  let saveHist = false;
+  function save(now, noHist) {
     clearTimeout(TS.saveT);
+    if (!noHist) saveHist = true;
     TS.saveT = setTimeout(
       () => {
         TS.saveT = null;
         // маска тумана — до снимка истории: так Ctrl+Z отменяет и мазки кисти
         if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
-        histNote();
+        if (saveHist) histNote();
+        saveHist = false;
         if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
         Parts.save('table', 'scenes', TS.store);
       },
@@ -462,28 +488,48 @@ const Table = (() => {
         return r;
       })
     );
+  // Разведанное и маска тумана меняются часто: в общий пул не попадают (он рос бы без конца). У каждого поля одно место:
+  // новое значение уходит целиком и заменяет прежнее, неизменное — меткой SAME.
+  const SAME = '\u0002same';
+  const slotSent = { explored: null, fogMask: null };
+  const slot = (k, v) => {
+    v = v || null;
+    if (v && v === slotSent[k]) return SAME;
+    slotSent[k] = v;
+    return v;
+  };
+  const resend = () => {
+    bigSent.clear();
+    slotSent.explored = slotSent.fogMask = null;
+  };
   if (api.onAppKey)
     api.onAppKey(k => {
       if (k !== 'playerNew') return;
-      bigSent.clear();
+      resend();
       if (TS.sc && !TS.player) push();
     });
   else if (window.BroadcastChannel)
     new BroadcastChannel('vtt-table-hello').onmessage = () => {
-      bigSent.clear();
+      resend();
       push();
     };
+  // не чаще раза в 150 мс: уже назначенная отправка не откладывается (иначе частые вызовы не дали бы отправить ничего)
   function push() {
-    clearTimeout(TS.pushT);
+    if (TS.pushT) return;
     TS.pushT = setTimeout(() => {
+      TS.pushT = null;
+      if (!TS.sc || !TS.store) return;
       const big = {},
-        payload = {
-          scene: packBig({ ...TS.sc, explored: TS.expC ? TS.expC.toDataURL('image/png') : TS.sc.explored, fogMask: fog.maskURL() }, big),
-          curtain: TS.store.curtain || null,
-          chars: Object.fromEntries(
-            TS.sc.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])
-          ),
-        };
+        scene = packBig({ ...TS.sc, explored: null, fogMask: null }, big);
+      scene.explored = slot('explored', TS.expC ? TS.expC.toDataURL('image/png') : TS.sc.explored);
+      scene.fogMask = slot('fogMask', fog.maskURL());
+      const payload = {
+        scene,
+        curtain: TS.store.curtain || null,
+        chars: Object.fromEntries(
+          TS.sc.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])
+        ),
+      };
       payload.chars = packBig(payload.chars, big);
       payload.big = big;
       if (api.tablePush) api.tablePush(payload);
@@ -705,6 +751,10 @@ const Table = (() => {
     // (очистка на месте: модули стола держат ссылку на этот объект)
     for (const k of Object.keys(TS.chars)) delete TS.chars[k];
     await load();
+    // показ токенов на экране (tv) не переживает повторное открытие стола
+    for (const s of TS.store.scenes) for (const t of s.tokens || []) if (t.tv) t.tv.on = false;
+    TS.tvList = null;
+    TS.tvDate = '';
     if (typeof G$.Lore !== 'undefined') await G$.Lore.ensure();
     if (TS.store.camp && !G$.Lore.book(TS.store.camp)) TS.store.camp = '';
     if (camp !== undefined) useCamp(camp);
@@ -828,6 +878,7 @@ const Table = (() => {
     let first = true;
     // крупные строки от ведущего: приходят один раз, дальше — ссылкой
     const bigGot = new Map(),
+      slotGot = { explored: null, fogMask: null },
       unpack = o => JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '' && bigGot.has(v) ? bigGot.get(v) : v));
     const recv = p => {
       if (p && 'handout' in p) return showHandout(el, p.handout);
@@ -835,6 +886,17 @@ const Table = (() => {
       for (const [k, v] of Object.entries(p.big || {})) bigGot.set(k, v);
       p.scene = unpack(p.scene);
       p.chars = unpack(p.chars || {});
+      // разведанное и маска приходят в своем месте: метка SAME — без изменений
+      let expSame = false;
+      for (const k of ['explored', 'fogMask']) {
+        if (p.scene[k] === '\u0002same') {
+          p.scene[k] = slotGot[k];
+          if (k === 'explored') expSame = true;
+        } else {
+          if (k === 'explored' && (p.scene[k] || null) === slotGot[k]) expSame = true;
+          slotGot[k] = p.scene[k] || null;
+        }
+      }
       const prevId = TS.sc && TS.sc.id;
       TS.sc = p.scene;
       TS.sc.drawings = TS.sc.drawings || [];
@@ -846,7 +908,8 @@ const Table = (() => {
       TS.plEl = el;
       ribbon(el);
       curtain(el, p.curtain);
-      if (prevId === TS.sc.id && p.scene.explored) {
+      // то же разведанное заново не читается
+      if (prevId === TS.sc.id && p.scene.explored && !expSame) {
         const i = imgX();
         // разведанное ведущего заменяет свое: закрытое кистью тумана должно пропасть и здесь
         i.onload = () => {

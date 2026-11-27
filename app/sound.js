@@ -73,12 +73,17 @@ const Sound = (() => {
     }, 50);
   }
   // начало звука: ошибку (нет файла, формат не поддерживается) показываем один раз, работа идет дальше
+  // (вернет false, если звук не начался)
   const start = (a, name) =>
-    a.play().catch(e => {
-      if (e && e.name === 'AbortError') return;
-      if (last) last.err = e && e.message;
-      toast(`Не удалось включить «${name}»`, 'bad');
-    });
+    a.play().then(
+      () => true,
+      e => {
+        if (e && e.name === 'AbortError') return false;
+        if (last) last.err = e && e.message;
+        toast(`Не удалось включить «${name}»`, 'bad');
+        return false;
+      }
+    );
   async function startTrack(tr) {
     const f = file(tr.fid);
     if (!f) return;
@@ -121,8 +126,15 @@ const Sound = (() => {
     a._v = clamp(fx.vol ?? 1);
     a.volume = a._v * gain();
     shots.add(a);
-    a.onended = () => shots.delete(a);
-    start(a, fx.name || f.name);
+    // отзвучал, не начался или файл не читается — звук убирается из списка и отпускает файл
+    const drop = () => {
+      a.onended = a.onerror = null;
+      shots.delete(a);
+      a.removeAttribute('src');
+    };
+    a.onended = drop;
+    a.onerror = drop;
+    if (!(await start(a, fx.name || f.name))) drop();
   }
   // общая громкость и выключение действуют сразу на все, что звучит
   function applyAll() {

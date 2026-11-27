@@ -221,9 +221,12 @@ const Cut = (() => {
   }
   function onKey(e) {
     // ушли с экрана мастерской, не закрыв правку: перехват Ctrl+Z снимается
+    // (вызывающий получает done(null), как при «Отмене»)
     if (S && !S.cv.isConnected) {
       window.removeEventListener('keydown', onKey, true);
+      const s = S;
       S = null;
+      if (s.done) s.done(null);
     }
     if (S && e.key === 'Escape') {
       e.preventDefault();

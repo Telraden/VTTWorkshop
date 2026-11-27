@@ -211,7 +211,9 @@ function makeVision(T) {
         r: (Number(l.dim) || Number(l.bright) || 0) * cell(),
         l,
       })),
+      // скрытый токен не светит: его свет открыл бы игрокам область (и попал бы в разведанное, которое уходит игрокам)
       ...TS.sc.tokens
+        .filter(t => !t.hidden)
         .map(t => {
           const L = tokLight(t),
             [x, y] = tc(t);

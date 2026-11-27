@@ -47,22 +47,33 @@ function makePlayer(T) {
         .toUpperCase();
     return src ? `<img src="${esc(src)}" alt="">` : `<b>${esc(ini)}</b>`;
   }
+  // последний видимый игрокам ходящий: { sid, tid }
+  let lastAct = null;
   // лента очереди: текущий ход, следующий, раунд; скрытые токены не показываются
   function ribbonHTML(sc = TS.sc) {
     const C = sc && sc.combat;
     if (!C || !C.on || sc.ribbon === false) return '';
-    const rows = combatOrder(sc)
-        .map(r => ({ r, t: sc.tokens.find(q => q.id === r.tid) }))
-        // как на полотне игроков: чужие — только те, кого видно сквозь туман (иначе лента выдала бы засаду)
-        .filter(x => x.t && !x.t.hidden && (isPC(x.t) || !T.fogOn() || T.seesToken(x.t))),
-      i = rows.findIndex(x => x.r.tid === C.active),
-      nxt = C.mode === 'init' ? rows.slice(i + 1).find(x => !x.r.acted) || rows.find(x => !x.r.acted && x.r.tid !== C.active) : null;
+    // как на полотне игроков: чужие — только те, кого видно сквозь туман (иначе лента выдала бы засаду)
+    const vis = x => x.t && !x.t.hidden && (isPC(x.t) || !T.fogOn() || T.seesToken(x.t)),
+      all = combatOrder(sc).map(r => ({ r, t: sc.tokens.find(q => q.id === r.tid) })),
+      rows = all.filter(vis),
+      i = all.findIndex(x => x.r.tid === C.active),
+      // следующий — по полной очереди (скрытые тоже занимают место), из них берется первый видимый
+      nxt =
+        C.mode === 'init'
+          ? all.slice(i + 1).find(x => !x.r.acted && vis(x)) || all.find(x => !x.r.acted && x.r.tid !== C.active && vis(x))
+          : null;
+    // Ходит скрытый: метка «ходит» остается на прежнем видимом. Пустая лента без «ходит» выдала бы,
+    // что действует кто-то невидимый; задержка на прежнем выглядит как обычный затянувшийся ход.
+    const actVis = rows.some(x => x.r.tid === C.active);
+    if (actVis) lastAct = { sid: sc.id, tid: C.active };
+    const on = actVis ? C.active : lastAct && lastAct.sid === sc.id && rows.some(x => x.r.tid === lastAct.tid) ? lastAct.tid : null;
     return HTM`<div class="pl-rib-r">Раунд ${C.round}</div>${rows
       .map(
         ({ r, t }) =>
-          HTM`<div class="pl-rib-i${r.tid === C.active ? ' on' : ''}${r.acted ? ' done' : ''}${nxt && nxt.r.tid === r.tid ? ' nx' : ''}${isPC(t) ? ' pc' : ''}" data-plrib="${r.tid}">\
+          HTM`<div class="pl-rib-i${r.tid === on ? ' on' : ''}${r.acted ? ' done' : ''}${nxt && nxt.r.tid === r.tid ? ' nx' : ''}${isPC(t) ? ' pc' : ''}" data-plrib="${r.tid}">\
             <span class="pl-rib-f">${t.side === 'secret' ? '?' : face(t)}</span><small>${esc(t.side === 'secret' ? '?' : t.name || 'Токен')}</small>${
-              r.tid === C.active ? '<em>ходит</em>' : nxt && nxt.r.tid === r.tid ? '<em>следующий</em>' : ''
+              r.tid === on ? '<em>ходит</em>' : nxt && nxt.r.tid === r.tid ? '<em>следующий</em>' : ''
             }</div>`
       )
       .join('')}`;

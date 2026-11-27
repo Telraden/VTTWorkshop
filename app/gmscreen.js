@@ -3,6 +3,7 @@ import { $, HTM, cleanHTML, esc, h, icon, uid } from './util.js';
 import { TS } from './table-state.js';
 import { Sys } from './systems.js';
 import { Lore } from './lore.js';
+import { Secrets } from './lore-secrets.js';
 import { makeViews } from './chron-views.js';
 import { Sound } from './sound.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -67,7 +68,10 @@ const GmScreen = (() => {
     return HTM`<select data-gc="page">${L2.map(
       x =>
         `<option value="${x.p.id}"${x === cur ? ' selected' : ''}>${esc(x.p.title || 'Без названия')}${x.b !== book() ? ' (сеттинг)' : ''}</option>`
-    ).join('')}</select><div class="gms-page">${cleanHTML(cur.p.html || '') || '<p class="muted">Страница пуста.</p>'}</div>`;
+    ).join('')}</select><div class="gms-page">${
+      // экран видит только ведущий: секреты показаны с подписью, без кнопок открытия
+      cleanHTML(Secrets.expand(cur.p, 'gmview')) || '<p class="muted">Страница пуста.</p>'
+    }</div>`;
   }
   function genBody(c) {
     const G = ((book() || {}).chron || {}).gens || [],
