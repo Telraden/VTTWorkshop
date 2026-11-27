@@ -297,14 +297,14 @@ const DSheet = (() => {
         <table class="g-sk">\
         <tr><th>Заклинание</th><th>Круг</th><th>Время</th><th>Дистанция</th><th>Длит.</th><th></th></tr>${SP.map(
           s =>
-            HTM`<tr data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}"><td><details><summary>${esc(s.name)}${s.conc ? ' <small class="muted">К</small>' : ''}${s.ritual ? ' <small class="muted">Р</small>' : ''}</summary>\
+            HTM`<tr data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}"><td><details><summary>${esc(E.nm(S, 'spells', s))}${s.conc ? ' <small class="muted">К</small>' : ''}${s.ritual ? ' <small class="muted">Р</small>' : ''}</summary>\
               <p class="small">${esc(s.desc)}</p>${s.higher ? `<p class="small muted">${esc(s.higher)}</p>` : ''}</details>\
               </td>\
               <td>${s.level || 'заг.'}</td><td class="muted">${esc(s.time)}</td><td class="muted">${esc(s.range)}</td><td class="muted">${esc(s.dur)}</td>\
               <td>${(x =>
                 x
                   ? `<button type="button" class="roll" data-wroll='${esc(
-                      JSON.stringify({ kind: 'expr', title: s.name, expr: x })
+                      JSON.stringify({ kind: 'expr', title: E.nm(S, 'spells', s), expr: x })
                     )}'>${esc(x)}</button> <small class="muted">${esc(s.dmg.type || '')}</small>`
                   : '')(E.spellDmg(s, k.total))}</td>\
               </tr>`
@@ -333,7 +333,7 @@ const DSheet = (() => {
         empty: '<p class="muted">Пусто. Добавь из компендиума или во вкладке «Создание».</p>',
         row: e => {
           const i = eq.indexOf(e);
-          return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : ''}${esc(e.name)}${
+          return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : ''}${esc(E.nmItem(S, e))}${
             e.magic ? ` <small class="muted">${esc(e.rarity || '')}</small>` : ''
           }</td>\
             <td>${e.qty || 1}</td><td class="muted">${e.wt || ''}</td><td><input type="checkbox" data-geon="${i}"${e.equipped !== false && !Inv.inBox(eq, e) ? ' checked' : ''}\
@@ -370,7 +370,7 @@ const DSheet = (() => {
         F.length
           ? F.map(
               f =>
-                HTM`<details class="d-ft"><summary><b>${esc(f.name)}</b> <small class="muted">${esc(f.src)}</small></summary><p class="small">${esc(f.desc)}</p>\
+                HTM`<details class="d-ft"><summary><b>${esc(f.ru || f.name)}</b> <small class="muted">${esc(f.src)}</small></summary><p class="small">${esc(f.desc)}</p>\
                   </details>`
             ).join('')
           : '<p class="muted">Нет.</p>'
@@ -447,7 +447,7 @@ const DSheet = (() => {
       if (ds.ddrop !== undefined) {
         const it = D.equip[ds.ddrop];
         it.dropped = !it.dropped;
-        toast(it.dropped ? `Сброшен: ${it.name}` : `Поднят: ${it.name}`);
+        toast(it.dropped ? `Сброшен: ${E.nmItem(S, it)}` : `Поднят: ${E.nmItem(S, it)}`);
         return save(true);
       }
       if (ds.dadd) return G$.Rules.compendium('', ds.dadd, { side: true });

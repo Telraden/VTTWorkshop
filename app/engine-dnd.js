@@ -56,6 +56,28 @@ const DND = (() => {
     soldier: 'Солдат',
   };
   const ru = (id, en) => (RU[id] ? `${RU[id]}${en ? ` (${en})` : ''}` : en || id);
+  // Русские названия записей библиотеки (lib/names.json: перевод D&D 2024 с dndvault.ru, собран tools/dnd-ru-names.js).
+  // kind: spells, feats, backgrounds, magic; для предмета персонажа — itemKind(e). Перевод дается, только если имя записи
+  // совпадает с библиотечным (предмет, переименованный игроком, остается как есть). Данные персонажа, связи по имени и
+  // выгрузка в Foundry работают с английским именем; русское — только для показа и поиска.
+  const ruOf = (S, kind, x) => {
+    const L = (S && S.lib) || (LAST && LAST.lib) || {},
+      N = (L.names || {})[kind];
+    if (!N || !x || !N[x.id]) return '';
+    const by = (L._by = L._by || {}),
+      m = (by[kind] = by[kind] || new Map((L[kind] || []).map(e => [e.id, e.name]))),
+      en = m.get(x.id);
+    return !x.name || !en || en === x.name ? N[x.id] : '';
+  };
+  // «Русское (English)» или английское имя, если перевода нет
+  const nm = (S, kind, x) => {
+    const en = (x && x.name) || '',
+      r = ruOf(S, kind, x);
+    return r ? `${r} (${en})` : en;
+  };
+  // магический предмет: флаг magic (лавка, компендиум) или редкость (взят в мастере без флага)
+  const itemKind = e => (e && (e.magic || e.rarity) ? 'magic' : '');
+  const nmItem = (S, e) => nm(S, itemKind(e), e);
   const FULL = ['bard', 'cleric', 'druid', 'sorcerer', 'wizard'],
     HALF = ['paladin', 'ranger'];
   const MC = [
@@ -114,6 +136,11 @@ const DND = (() => {
         }
       })
     );
+    try {
+      L.names = await api.assetJson(`systems/${S.id}/lib/names.json`);
+    } catch (e) {
+      L.names = {};
+    }
     S.lib = L;
     LAST = S;
     return L;
@@ -321,21 +348,24 @@ const DND = (() => {
     }
     const bg = (L.backgrounds || []).find(b => b.id === d.bg),
       fe = id => (L.feats || []).find(f => f.id === id);
+    // ru — имя для показа «Русское (English)»; name остается английским (по нему идут проверки требований)
+    const fru = (f, note = '') => (ruOf(S, 'feats', f) ? nm(S, 'feats', f) + note : '');
     if (bg && fe(bg.feat))
       out.push({
-        src: 'Предыстория: ' + bg.name,
+        src: 'Предыстория: ' + ru(bg.id, bg.name),
         name: fe(bg.feat).name + (bg.featNote ? ` (${bg.featNote})` : ''),
+        ru: fru(fe(bg.feat), bg.featNote ? ` (${bg.featNote})` : ''),
         desc: fe(bg.feat).desc,
       });
     (d.hist || [])
       .filter(h => h.feat)
       .forEach(h => {
         const f = fe(h.feat);
-        if (f) out.push({ src: 'Черта', name: f.name, desc: f.desc });
+        if (f) out.push({ src: 'Черта', name: f.name, ru: fru(f), desc: f.desc });
       });
     (d.feats || []).forEach(x => {
       const f = fe(x.id);
-      if (f) out.push({ src: 'Черта (добавлена)', name: f.name, desc: f.desc });
+      if (f) out.push({ src: 'Черта (добавлена)', name: f.name, ru: fru(f), desc: f.desc });
     });
     return out;
   }
@@ -377,11 +407,11 @@ const DND = (() => {
         bad = [];
       (d.hist || []).forEach((h, i) => {
         const r = h.feat && featPre(S, d, fe(h.feat), i + 1);
-        if (r && !r.ok) bad.push(`${fe(h.feat).name} на ${i + 1} уровне (нужно: ${r.txt})`);
+        if (r && !r.ok) bad.push(`${nm(S, 'feats', fe(h.feat))} на ${i + 1} уровне (нужно: ${r.txt})`);
       });
       (d.feats || []).forEach(x => {
         const r = featPre(S, d, fe(x.id), tot);
-        if (!r.ok) bad.push(`${fe(x.id).name} (нужно: ${r.txt})`);
+        if (!r.ok) bad.push(`${nm(S, 'feats', fe(x.id))} (нужно: ${r.txt})`);
       });
       if (bad.length) add(false, 'done', 'Черты без выполненных требований: ' + bad.join('; '));
     }
@@ -533,7 +563,7 @@ const DND = (() => {
                                   .map(f => [f, featPre(S, d, f, (d.hist || []).length + 1)])
                                   .map(
                                     ([f, r]) =>
-                                      `<option value="${f.id}"${st.feat === f.id ? ' selected' : ''}${r.ok ? '' : ' disabled'}>${esc(f.name)} (${f.type})${
+                                      `<option value="${f.id}"${st.feat === f.id ? ' selected' : ''}${r.ok ? '' : ' disabled'}>${esc(nm(S, 'feats', f))} (${f.type})${
                                         r.txt ? ' — нужно: ' + esc(r.txt) + (r.ok ? '' : ', не выполнено') : ''
                                       }</option>`
                                   )
@@ -583,7 +613,16 @@ const DND = (() => {
                       .join(', ')
                   : ''
               }${
-                h.feat ? ' · черта ' + esc((L.feats.find(f => f.id === h.feat) || {}).name || h.feat) : ''
+                h.feat
+                  ? ' · черта ' +
+                    esc(
+                      nm(
+                        S,
+                        'feats',
+                        L.feats.find(f => f.id === h.feat)
+                      ) || h.feat
+                    )
+                  : ''
               }${h.sub ? ' · подкласс' : ''}</li>`
           )
           .join('')}</ol>`;
@@ -648,6 +687,10 @@ const DND = (() => {
     ABN,
     RU,
     ru,
+    ruOf,
+    nm,
+    nmItem,
+    itemKind,
     lib,
     blank,
     calc,
@@ -713,7 +756,8 @@ DND.book = S => {
       id: t.id,
       ref: 'dnd/' + t.id,
       type: 'spell',
-      name: t.name,
+      name: DND.ruOf(S, 'spells', t) || t.name,
+      alt: DND.ruOf(S, 'spells', t) ? t.name : '',
       text: [
         `${t.level ? t.level + ' круг' : 'Заговор'}, ${t.school}. Классы: ${t.classes.map(x => DND.ru(x)).join(', ')}`,
         HTM`Время: ${t.time}; дистанция: ${t.range}; компоненты: ${(t.comp || []).join(', ')}${t.mat ? ' (' + t.mat + ')' : ''}; длительность: ${t.dur}${t.conc ? ' (концентрация)' : ''}\
@@ -727,7 +771,16 @@ DND.book = S => {
     })
   );
   (L.feats || []).forEach(t =>
-    o.push({ ...P, id: t.id, ref: 'dnd/' + t.id, type: 'feature', name: t.name + ' (черта, ' + t.type + ')', text: t.desc, raw: t })
+    o.push({
+      ...P,
+      id: t.id,
+      ref: 'dnd/' + t.id,
+      type: 'feature',
+      name: (DND.ruOf(S, 'feats', t) || t.name) + ' (черта, ' + t.type + ')',
+      alt: DND.ruOf(S, 'feats', t) ? t.name : '',
+      text: t.desc,
+      raw: t,
+    })
   );
   (L.equipment || []).forEach(t =>
     o.push({
@@ -764,7 +817,8 @@ DND.book = S => {
       ref: 'dnd/' + t.id,
       type: 'item',
       cats: t.cat ? [t.cat] : [],
-      name: t.name,
+      name: DND.ruOf(S, 'magic', t) || t.name,
+      alt: DND.ruOf(S, 'magic', t) ? t.name : '',
       sub: [t.rarity, t.attune ? 'настройка' : ''].filter(Boolean).join(' · '),
       props: [
         ['Категория', t.cat || ''],
@@ -811,7 +865,16 @@ DND.book = S => {
         ['Характеристики', (t.abil || []).map(a => DND.ABR[a] || a).join(', ')],
         ['Навыки', (t.skills || []).map(s => DND.RU[s] || s).join(', ')],
         ['Инструменты', (t.tools || []).join(', ')],
-        ['Черта', ((L.feats || []).find(f => f.id === t.feat) || {}).name || t.feat || ''],
+        [
+          'Черта',
+          DND.nm(
+            S,
+            'feats',
+            (L.feats || []).find(f => f.id === t.feat)
+          ) ||
+            t.feat ||
+            '',
+        ],
         ['Снаряжение', (t.equip || []).join('; ')],
       ],
       text: '',

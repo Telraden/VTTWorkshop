@@ -132,7 +132,11 @@ const GmScreen = (() => {
       pl = Number(c.pl) || (lv.length ? Math.round(lv.reduce((a, b) => a + b, 0) / lv.length) : 1),
       foes = c.foes && c.foes.length ? c.foes : [{ n: 1, v: R.unit === 'cr' ? '1' : String(pl) }],
       J = lv.length ? judge(R, lv, pl, foes) : null,
-      word = J ? (J.at < 0 ? `выше порога «${R.levels[R.levels.length - 1]}»` : R.levels[J.at] + (J.at || R.unit !== 'cr' ? '' : ' или легче')) : '';
+      word = J
+        ? J.at < 0
+          ? `выше порога «${R.levels[R.levels.length - 1]}»`
+          : R.levels[J.at] + (J.at || R.unit !== 'cr' ? '' : ' или легче')
+        : '';
     return HTM`<div class="row gap"><select data-gc="sys">${Object.entries(ENC_SYS)
       .map(([k, n]) => `<option value="${k}"${k === P.sys ? ' selected' : ''}>${n}</option>`)
       .join(

@@ -97,7 +97,11 @@ async function wizard(root, S, c, save, rerender) {
           d.bg === b.id,
           ru(b.id, b.name),
           `${b.abil.map(a => ABR[a]).join(', ')} · навыки: ${b.skills.map(s => RU[s] || s).join(', ')} · черта: ${esc(
-            (L.feats.find(f => f.id === b.feat) || {}).name || b.feat
+            DND.nm(
+              S,
+              'feats',
+              L.feats.find(f => f.id === b.feat)
+            ) || b.feat
           )}${b.featNote ? ' (' + esc(b.featNote) + ')' : ''}`
         )
       )
@@ -208,7 +212,7 @@ async function wizard(root, S, c, save, rerender) {
       maxL = Math.max(0, ...C.slots.map((n, i) => (n ? i + 1 : 0)), ...(C.pact || []).map((n, i) => (n ? i + 1 : 0))),
       q = wst.q.toLowerCase();
     const pool = L.spells.filter(
-      s => cs.some(x => s.classes.includes(x.id)) && s.level <= maxL && (!q || s.name.toLowerCase().includes(q))
+      s => cs.some(x => s.classes.includes(x.id)) && s.level <= maxL && (!q || DND.nm(S, 'spells', s).toLowerCase().includes(q))
     );
     body = HTM`<h2>Заклинания</h2>${
       cs.length
@@ -223,7 +227,7 @@ async function wizard(root, S, c, save, rerender) {
               .map((id, i) => {
                 const s = L.spells.find(x => x.id === id);
                 return s
-                  ? HTM`<li><div class="row between"><b>${esc(s.name)}</b><span class="row gap"><small class="muted">${s.level ? s.level + ' круг' : 'заговор'}</small>\
+                  ? HTM`<li><div class="row between"><b>${esc(DND.nm(S, 'spells', s))}</b><span class="row gap"><small class="muted">${s.level ? s.level + ' круг' : 'заговор'}</small>\
                     <button type="button" class="x" data-dspdel="${i}">${icon('delete')}</button></span></div></li>`
                   : '';
               })
@@ -236,7 +240,7 @@ async function wizard(root, S, c, save, rerender) {
             .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
             .map(
               s =>
-                HTM`<li><button type="button" data-dspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(s.name)}</b>\
+                HTM`<li><button type="button" data-dspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(DND.nm(S, 'spells', s))}</b>\
                   <span>${s.level ? s.level + ' круг' : 'заговор'}</span><small>${esc(s.school)} · ${esc(s.time)} · ${esc(s.range)}${s.conc ? ' · концентрация' : ''}</small>\
                   </button></li>`
             )
@@ -253,12 +257,12 @@ async function wizard(root, S, c, save, rerender) {
       cnt = {};
     all.forEach(e => catOf(e).forEach(t => (cnt[t] = (cnt[t] || 0) + 1)));
     const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));
-    const pool = all.filter(e => (!q || e.name.toLowerCase().includes(q)) && (!wst.cat || catOf(e).includes(wst.cat)));
+    const pool = all.filter(e => (!q || DND.nmItem(S, e).toLowerCase().includes(q)) && (!wst.cat || catOf(e).includes(wst.cat)));
     body = HTM`<h2>Снаряжение</h2><p>КД ${C.ac} (${esc(C.acSrc)}).</p><div class="g-two"><section><h3>У персонажа</h3><ul class="g-mine">${
       (d.equip || [])
         .map(
           (e, i) =>
-            HTM`<li><div class="row between"><b>${esc(e.name)}</b><span class="row gap"><span class="stepper"><button type="button" data-deq="${i}|-1">−</button>\
+            HTM`<li><div class="row between"><b>${esc(DND.nmItem(S, e))}</b><span class="row gap"><span class="stepper"><button type="button" data-deq="${i}|-1">−</button>\
               <small>×${e.qty || 1}</small><button type="button" data-deq="${i}|1">+</button></span><label class="chk small">\
               <input type="checkbox" data-deon="${i}"${e.equipped !== false ? ' checked' : ''}><span>надето</span></label><button type="button" class="x" data-dedel="${i}\
               ">${icon('delete')}</button>\
@@ -290,7 +294,7 @@ async function wizard(root, S, c, save, rerender) {
         .slice(0, 150)
         .map(
           e =>
-            HTM`<li class="g-buyrow"><button type="button" data-deadd="${e.id}" title="Взять бесплатно"><b>${esc(e.name)}</b>\
+            HTM`<li class="g-buyrow"><button type="button" data-deadd="${e.id}" title="Взять бесплатно"><b>${esc(DND.nmItem(S, e))}</b>\
               <span>${e.magic ? esc(e.rarity) : esc(e.cost)}</span><small>${
                 e.dmg ? e.dmg + ' ' + e.dt : e.ac ? 'КД ' + e.ac.base : esc(e.cat || (e.cats || []).join(', '))
               }\
@@ -423,7 +427,7 @@ async function wizard(root, S, c, save, rerender) {
         !(o.cats || []).includes('shields')
       );
       d.equip.push(o);
-      toast('Добавлено: ' + x.name);
+      toast('Добавлено: ' + DND.nmItem(S, x));
       return save(true);
     }
     if (ds.deq) {
