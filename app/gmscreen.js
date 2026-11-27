@@ -6,6 +6,7 @@ import { Lore } from './lore.js';
 import { Secrets } from './lore-secrets.js';
 import { makeViews } from './chron-views.js';
 import { Sound } from './sound.js';
+import { ENC, judge } from './encounter-rules.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GmScreen: () => GmScreen });
 // Экран ведущего (Ctrl+G или кнопка в шапке): окно поверх приложения с карточками, которые ведущий выбирает сам —
@@ -21,6 +22,7 @@ const GmScreen = (() => {
     sound: ['Звук', 'u-music'],
     lore: ['Страница лора', 'u-lore'],
     gen: ['Генератор', 'dice'],
+    enc: ['Бюджет встречи', 'u-builder-encounter'],
   };
   // случайная строка таблицы генератора — та же функция, что в хронике; книга кампании не меняется
   const { pickRow } = makeViews({});
@@ -110,7 +112,56 @@ const GmScreen = (() => {
         }`
       : '<p class="muted small">У кампании нет персонажей.</p>';
   }
-  const BODY = { lore: loreBody, gen: genBody, notes: notesBody, party: () => '<p class="muted small">Загрузка…</p>', sound: () => '' };
+  // бюджет встречи (D&D, PF2e): уровни — у персонажей кампании (можно поправить), противники — строки «сколько × класс/уровень»
+  const ENC_SYS = { dnd2024: 'D&D 5.5e', pf2e: 'Pathfinder 2e' };
+  async function encParty(c) {
+    const b = book(),
+      list = (await api.charList()).filter(x => (!b || Lore.inCamp(x, b)) && ENC[x.system]);
+    const sys = c.sys && ENC[c.sys] ? c.sys : (list[0] && list[0].system) || 'dnd2024';
+    return { sys, lv: list.filter(x => x.system === sys).map(x => Number(x.peek && x.peek.lvl) || 1) };
+  }
+  async function encBody(c) {
+    const P = await encParty(c),
+      R = ENC[P.sys],
+      lv = c.lv
+        ? String(c.lv)
+            .split(/[\s,;]+/)
+            .map(Number)
+            .filter(n => n > 0)
+        : P.lv,
+      pl = Number(c.pl) || (lv.length ? Math.round(lv.reduce((a, b) => a + b, 0) / lv.length) : 1),
+      foes = c.foes && c.foes.length ? c.foes : [{ n: 1, v: R.unit === 'cr' ? '1' : String(pl) }],
+      J = lv.length ? judge(R, lv, pl, foes) : null,
+      word = J ? (J.at < 0 ? `выше порога «${R.levels[R.levels.length - 1]}»` : R.levels[J.at] + (J.at || R.unit !== 'cr' ? '' : ' или легче')) : '';
+    return HTM`<div class="row gap"><select data-gc="sys">${Object.entries(ENC_SYS)
+      .map(([k, n]) => `<option value="${k}"${k === P.sys ? ' selected' : ''}>${n}</option>`)
+      .join(
+        ''
+      )}</select>      <label class="f" title="Уровни персонажей через запятую; пусто — по персонажам кампании">Уровни<input data-gc="lv" value="${esc(c.lv || '')}" placeholder="${esc(P.lv.join(', ') || 'нет персонажей')}"></label>${
+      R.partyLevel
+        ? `<label class="f">Уровень партии<input type="number" min="-1" max="25" data-gc="pl" value="${esc(c.pl || '')}" placeholder="${pl}"></label>`
+        : ''
+    }</div>      <table class="g-sk"><tr><th>Сколько</th><th>${R.unitRu}</th><th>Опыт</th><th></th></tr>${foes
+      .map((f, i) => {
+        const x = R.xp(f.v, pl);
+        return HTM`<tr><td><input type="number" min="0" max="99" data-gc="fn" data-i="${i}" value="${esc(f.n)}"></td>            <td><select data-gc="fv" data-i="${i}">${R.opts.map(o => `<option${String(f.v) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></td>            <td>${x == null ? 'вне таблицы' : (x * (Number(f.n) || 0)).toLocaleString('ru-RU')}</td>            <td><button type="button" class="x" data-gk="fdel" data-i="${i}" title="Убрать">${icon('close')}</button></td></tr>`;
+      })
+      .join('')}</table><button type="button" class="btn ghost sm" data-gk="fadd">${icon('plus')}Противник</button>${
+      J ? HTML_SUM(R, J, word) : '<p class="muted small">Нет уровней персонажей: впиши их в поле «Уровни».</p>'
+    }<p class="muted small">${esc(R.note)} Источник: ${esc(R.src)}.</p>`;
+  }
+  const HTML_SUM = (R, J, word) =>
+    `<p><b>Опыт: ${J.total.toLocaleString('ru-RU')}</b> — ${esc(word)}${J.off ? ` (вне таблицы: ${J.off})` : ''}</p><p class="small">${R.levels
+      .map((n, k) => `${n}: ${J.B[k].toLocaleString('ru-RU')}`)
+      .join(' · ')}</p>`;
+  const BODY = {
+    enc: () => '<p class="muted small">Загрузка…</p>',
+    lore: loreBody,
+    gen: genBody,
+    notes: notesBody,
+    party: () => '<p class="muted small">Загрузка…</p>',
+    sound: () => '',
+  };
   const card = (c, i, n) =>
     HTM`<section class="gms-card${c.kind === 'lore' ? ' wide' : ''}" data-cid="${c.id}"><header>${icon(KINDS[c.kind][1])}<b>${KINDS[c.kind][0]}</b>\
       <span class="sp"></span><button type="button" class="x" data-gk="left" title="Раньше"${i ? '' : ' disabled'}>${icon('u-chevron-left')}</button>\
@@ -138,6 +189,7 @@ const GmScreen = (() => {
       const b = $(`[data-cid="${c.id}"] .gms-b`, el);
       if (c.kind === 'sound') Sound.mount(b);
       if (c.kind === 'party') partyRows().then(html => b.isConnected && (b.innerHTML = html));
+      if (c.kind === 'enc') encBody(c).then(html => b.isConnected && (b.innerHTML = html));
     }
   }
   const cardOf = t => {
@@ -158,6 +210,8 @@ const GmScreen = (() => {
       if (j < 0 || j >= L.cards.length) return;
       [L.cards[i], L.cards[j]] = [L.cards[j], L.cards[i]];
     }
+    if (k === 'fadd') (c.foes = c.foes || [{ n: 1, v: '1' }]).push({ n: 1, v: c.foes[c.foes.length - 1].v });
+    if (k === 'fdel' && c.foes) c.foes.splice(Number(b.dataset.i), 1);
     if (k === 'roll') {
       const G = ((book() || {}).chron || {}).gens || [],
         g = G[Math.min(Number(c.gen) || 0, G.length - 1)];
@@ -182,6 +236,22 @@ const GmScreen = (() => {
     }
     if (c && t.dataset.gc === 'page') c.page = t.value;
     if (c && t.dataset.gc === 'gen') c.gen = Number(t.value) || 0;
+    if (c && t.dataset.gc === 'sys') {
+      c.sys = t.value;
+      delete c.foes;
+      delete c.pl;
+    }
+    if (c && (t.dataset.gc === 'lv' || t.dataset.gc === 'pl')) c[t.dataset.gc] = t.value.trim();
+    if (c && (t.dataset.gc === 'fn' || t.dataset.gc === 'fv')) {
+      const R = ENC[c.sys] || ENC.dnd2024;
+      c.foes = c.foes && c.foes.length ? c.foes : [{ n: 1, v: R.unit === 'cr' ? '1' : String(Number(c.pl) || 1) }];
+      const f = c.foes[Number(t.dataset.i)];
+      if (f) f[t.dataset.gc === 'fn' ? 'n' : 'v'] = t.dataset.gc === 'fn' ? Math.max(0, Number(t.value) || 0) : t.value;
+    }
+    if (c && c.kind === 'enc') {
+      save();
+      return draw();
+    }
     save();
     if (t.tagName === 'SELECT') draw();
   }

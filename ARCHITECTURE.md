@@ -134,6 +134,7 @@
 | `table-sky.js` | `table-state.js` | — |
 | `table-fx.js` | `table-state.js` | — |
 | `travel-rules.js` | — | — |
+| `encounter-rules.js` | — | — |
 | `table-travel.js` | `util.js`, `campaign.js`, `table-state.js`, `travel-rules.js` | `table.js`, `systems.js`, `lore.js` |
 | `table-player.js` | `util.js`, `table-state.js` | — |
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
@@ -174,7 +175,7 @@
 | `jump.js` | `util.js`, `tabs.js` | `lore.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
-| `gmscreen.js` | `util.js`, `table-state.js`, `systems.js`, `lore-secrets.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
+| `gmscreen.js` | `util.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `lore-secrets.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
 | `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js` |
 <!-- deps:end -->
 

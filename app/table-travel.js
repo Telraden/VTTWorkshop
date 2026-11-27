@@ -29,7 +29,22 @@ function makeTravel(T) {
     return (S && S.engine) || sysId || '';
   };
   const rulesOf = t => TRAVEL[engOf(t)] || TRAVEL.manual;
-  const dayMax = t => Number(tv(t).dayMax) || rulesOf(t).hours || 8;
+  const dayMaxAuto = t => {
+    const p = speed(t).pace;
+    return p && p.day ? p.day / p.mph : rulesOf(t).hours || 8;
+  };
+  // часов в пути за день: свое число ведущего, иначе дневная норма темпа (миль за день / миль в час), иначе норма системы
+  const dayMax = t => {
+    const v = tv(t);
+    return Number(v.dayMax) || dayMaxAuto(t);
+  };
+  // предельный темп по местности (D&D: таблица Travel Terrain, хорошая дорога — на ступень выше)
+  const STEP = ['slow', 'normal', 'fast'];
+  function paceCap(R, v) {
+    const tr = R.terrains && R.terrains.find(x => x.id === (v.terr || ''));
+    if (!tr || !tr.id) return null;
+    return STEP[Math.min(2, STEP.indexOf(tr.max) + (R.road && v.road ? 1 : 0))];
+  }
   // скорость одного персонажа по правилам его системы (футы для PF2e, ярды/ход Move для GURPS)
   function memberSpeed(R, ch) {
     if (!ch || !R.speedOf) return null;
@@ -48,7 +63,12 @@ function makeTravel(T) {
       M = v.members.map(id => TS.chars[id]).filter(Boolean);
     if (R.manual) return { mph: Number(v.mph) || 0, why: 'скорость задает ведущий' };
     if (R.paces) {
-      const p = R.paces.find(x => x.id === v.pace) || R.paces.find(x => x.def) || R.paces[0];
+      let p = R.paces.find(x => x.id === v.pace) || R.paces.find(x => x.def) || R.paces[0];
+      const cap = paceCap(R, v);
+      if (cap && STEP.indexOf(p.id) > STEP.indexOf(cap)) {
+        const q = R.paces.find(x => x.id === cap) || p;
+        return { mph: q.mph, why: `темп «${q.ru}»: местность не дает идти быстрее (выбран «${p.ru}»)`, pace: q };
+      }
       return { mph: p.mph, why: `темп «${p.ru}»`, pace: p };
     }
     // по самому медленному: партия идет вместе
@@ -69,7 +89,10 @@ function makeTravel(T) {
   const roughMul = (t, R) => {
     if (!R.rough) return 1;
     const [x, y] = T.tc(t);
-    return (TS.sc.drawings || []).some(d => d.rough && d.type !== 'text' && T.inShape(d, x, y)) ? R.rough : 1;
+    const D = (TS.sc.drawings || []).filter(d => (d.rough || d.rough2) && d.type !== 'text' && T.inShape(d, x, y));
+    if (!D.length) return 1;
+    // очень трудная местность (если правила ее различают) берет верх над обычной трудной
+    return R.rough2 && D.some(d => d.rough2) ? R.rough2 : R.rough;
   };
   const cellMi = () => {
     const v = Number(TS.sc.tvMi) || 0;
@@ -221,9 +244,10 @@ function makeTravel(T) {
       const was = Number(v.dayH) || 0;
       v.dayH = was + hrs;
       // часы сверх нормы системы (если ведущий разрешил идти дольше): напоминание о последствиях по правилам
-      if (R.extra && R.hours && v.dayH > R.hours) {
-        const n = Math.ceil(v.dayH - R.hours - 1e-9);
-        if (n > Math.ceil(Math.max(0, was - R.hours) - 1e-9)) toast(R.extra(n));
+      const from = R.extraFrom ? R.extraFrom(sp.pace) : R.hours;
+      if (R.extra && from && v.dayH > from) {
+        const n = Math.ceil(v.dayH - from - 1e-9);
+        if (n > Math.ceil(Math.max(0, was - from) - 1e-9)) toast(R.extra(n, from));
       }
       v.carry = (Number(v.carry) || 0) + hrs;
       const whole = Math.floor(v.carry + 1e-9);
@@ -367,7 +391,7 @@ function makeTravel(T) {
   function timeText(t) {
     const v = tv(t);
     return `${TS.store.camp ? TS.tvDate || 'Календарь кампании…' : 'Сцена без кампании: время не идет по календарю.'}${
-      v.dayH ? ` · сегодня в пути ${fmtH(v.dayH)} из ${dayMax(t)} ч` : ''
+      v.dayH ? ` · сегодня в пути ${fmtH(v.dayH)} из ${numRu(dayMax(t), 1)} ч` : ''
     }`;
   }
   function paint(t) {
@@ -423,7 +447,17 @@ function makeTravel(T) {
                 p =>
                   `<option value="${p.id}"${(v.pace || (R.paces.find(x => x.def) || R.paces[0]).id) === p.id ? ' selected' : ''}>${esc(p.ru)} — ${p.mph} миль/ч</option>`
               )
-              .join('')}</select></label>${sp.pace && sp.pace.note ? `<p class="muted small">${esc(sp.pace.note)}</p>` : ''}`
+              .join('')}</select></label>${
+              R.terrains
+                ? HTM`<div class="grid2 small"><label class="f">Местность<select data-tvf="terr">${R.terrains
+                    .map(x => `<option value="${x.id}"${(v.terr || '') === x.id ? ' selected' : ''}>${esc(x.ru)}</option>`)
+                    .join('')}</select></label>${
+                    R.road
+                      ? `<label class="chk"><input type="checkbox" data-tvf="road"${v.road ? ' checked' : ''}><span>Хорошая дорога</span></label>`
+                      : ''
+                  }</div>`
+                : ''
+            }${sp.pace && sp.pace.note ? `<p class="muted small">${esc(sp.pace.note)}</p>` : ''}`
           : R.manual
             ? HTM`<label class="f">Миль в час<input type="number" min="0" step="0.5" data-tvf="mph" value="${v.mph}"></label>`
             : ''
@@ -432,7 +466,7 @@ function makeTravel(T) {
       }\
       <div class="grid2 small"><label class="f">Клетка карты =<input type="number" min="0" step="0.5" data-tvf="mi" value="${TS.sc.tvMi ?? ''}" placeholder="сколько"></label>\
       <label class="f">Единицы<select data-tvf="unit"><option value="mi">мили</option><option value="km"${TS.sc.tvUnit === 'km' ? ' selected' : ''}>километры</option></select></label></div>\
-      <label class="f">Часов в пути за день<input type="number" min="1" max="24" data-tvf="day" value="${v.dayMax || ''}" placeholder="${R.hours || 8}"></label>\
+      <label class="f">Часов в пути за день<input type="number" min="1" max="24" data-tvf="day" value="${v.dayMax || ''}" placeholder="${numRu(dayMaxAuto(t), 1)}"></label>\
       <h4>Маршрут</h4><div class="row gap">${
         TS.tvRoute === t.id
           ? `<button type="button" class="btn sm" data-tv="end">${icon('check')}Готово</button>`
@@ -498,6 +532,8 @@ function makeTravel(T) {
     if (k === 'mi') TS.sc.tvMi = el.value === '' ? '' : Math.max(0, Number(el.value) || 0);
     if (k === 'unit') TS.sc.tvUnit = el.value;
     if (k === 'pace') v.pace = el.value;
+    if (k === 'terr') v.terr = el.value;
+    if (k === 'road') v.road = !!el.checked;
     if (k === 'mph') v.mph = Math.max(0, Number(el.value) || 0);
     if (k === 'day') v.dayMax = el.value === '' ? 0 : Math.max(1, Math.min(24, Number(el.value) || 0));
     if (k === 'rate') v.rate = Number(el.value) || 1;

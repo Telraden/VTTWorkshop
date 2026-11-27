@@ -151,6 +151,7 @@ function makePanels(T) {
   function roughHTML(d) {
     const L = Conds.list(Conds.eng(TS.sc.csys));
     return HTM`<label class="chk" title="Линейка при перемещении токена считает клетки внутри вдвое (с правилом диагоналей сцены)"><input type="checkbox" data-td="rough"${d.rough ? ' checked' : ''}><span>Трудная местность</span></label>\
+      <label class="chk" title="Для путешествия по правилам, где она есть (PF2e: путь втрое медленнее вместо вдвое)"><input type="checkbox" data-td="rough2"${d.rough2 ? ' checked' : ''}><span>Очень трудная (в пути)</span></label>\
       <label class="f" title="Токен, вошедший в рисунок, получает состояние; вышел — оно снимается">Пока внутри — состояние<select data-tdstay="1"><option value="">нет</option>${L.map(
         c => `<option value="${esc(c.id)}"${d.stay === c.id ? ' selected' : ''}>${esc(c.name)}</option>`
       ).join('')}</select></label>`;
