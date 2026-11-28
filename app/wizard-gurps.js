@@ -215,7 +215,7 @@ async function wizard(root, S, c, save, rerender) {
           ? HTM`<ul class="g-mine">${mine
               .map(
                 (t, i) =>
-                  HTM`<li><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
+                  HTM`<li data-grec="t|${i}"><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
                     t.can_level || t.points_per_level
                       ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1">−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button>\
                         </span>`
@@ -292,15 +292,27 @@ async function wizard(root, S, c, save, rerender) {
     }
     const cov = (s.covers || []).filter(Boolean),
       free = (d.skills || []).filter(x => x !== s && !x.tech && !isW(x) && !cov.includes(sName(x)));
+    // привязать можно и навык, которого у персонажа нет (Naturalist для требований Фармакологии): из всей библиотеки навыков
+    const libNames = [
+      ...new Set(
+        ((S.lib || {}).skills || []).filter(x => !x.tech && !/!\s*$/.test(x.name)).map(x => x.name.replace(/@[^@]*@/g, '').trim())
+      ),
+    ]
+      .filter(n => n && !cov.includes(n))
+      .sort();
     return HTM`<div class="g-wild-ed"><small class="muted">Покрывает:</small>${cov
-      .map(n => `<span class="chip">${esc(n)}<button type="button" class="x" data-wun="${i}|${esc(n)}" title="Отвязать">×</button></span>`)
+      .map(
+        n =>
+          `<span class="chip" title="${esc(n)}">${esc(ruName(S, 's', n) || n)}<button type="button" class="x" data-wun="${i}|${esc(n)}" title="Отвязать">×</button></span>`
+      )
       .join('')}${cov.length ? '' : '<small class="muted">пока ничего</small>'}${
       free.length
-        ? HTM`<select class="small" data-wlink="${i}"><option value="">Привязать навык…</option>${free
+        ? HTM`<select class="small" data-wlink="${i}"><option value="">Привязать навык персонажа…</option>${free
             .map(x => `<option value="${esc(sName(x))}">${esc(ruName(S, 's', x) || sName(x))}</option>`)
             .join('')}</select>`
         : ''
-    }</div>`;
+    }<input class="small" list="gwlib${i}" data-wlink="${i}" placeholder="или любой навык из библиотеки (Naturalist…)" title="Навык засчитывается в требованиях других записей и не ниже уровня универсала">\
+      <datalist id="gwlib${i}">${libNames.map(n => `<option value="${esc(n)}">${esc(ruName(S, 's', n) || '')}</option>`).join('')}</datalist></div>`;
   };
   if (step === 'skills') {
     const mine = d.skills || [];
@@ -309,7 +321,7 @@ async function wizard(root, S, c, save, rerender) {
         ? HTM`<ul class="g-mine">${mine
             .map((s, i) => {
               const r = skillLevel(d, s, C);
-              return HTM`<li><div class="row between"><b data-tip="${esc(descOf(S, s))}">${nameHtml(S, 's', s)}${s.tech ? ' <span class="badge">техника</span>' : ''}</b><span class="row gap">\
+              return HTM`<li data-grec="s|${i}"><div class="row between"><b data-tip="${esc(descOf(S, s))}">${nameHtml(S, 's', s)}${s.tech ? ' <span class="badge">техника</span>' : ''}</b><span class="row gap">\
                 <span class="stepper"><button type="button" data-sp="${i}|-1">−</button><small>${s.points || 0} оч.</small><button type="button" data-sp="${i}|1">+</button>\
                 </span><b>${r.lvl ?? '—'}</b><button type="button" class="x" data-sdel="${i}">${icon('delete')}</button></span>\
                 </div>
@@ -390,7 +402,7 @@ async function wizard(root, S, c, save, rerender) {
           ? HTM`<ul class="g-mine">${mine
               .map((s, i) => {
                 const r = skillLevel(d, { ...s, _spell: true }, C);
-                return HTM`<li><div class="row between"><b data-tip="${esc(descOf(S, s))}">${nameHtml(S, 'p', s)}</b><span class="row gap"><span class="stepper"><button type="button" data-pp="${i}|-1">−</button>\
+                return HTM`<li data-grec="p|${i}"><div class="row between"><b data-tip="${esc(descOf(S, s))}">${nameHtml(S, 'p', s)}</b><span class="row gap"><span class="stepper"><button type="button" data-pp="${i}|-1">−</button>\
                   <small>${s.points || 0} оч.</small><button type="button" data-pp="${i}|1">+</button></span><b>${r.lvl ?? '—'}</b>\
                   <button type="button" class="x" data-pdel="${i}">${icon('delete')}</button></span></div><small class="muted">${esc((s.college || []).join(', '))} · ${esc(s.casting_cost || '')} \
                   · ${esc(s.reference || '')}</small>\
@@ -434,7 +446,7 @@ async function wizard(root, S, c, save, rerender) {
           ? HTM`<ul class="g-mine">${mine
               .map(
                 (e, i) =>
-                  HTM`<li><div class="row between"><b>${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span class="row gap"><span class="stepper"><button type="button" data-eq="${i}|-1">−</button>\
+                  HTM`<li data-grec="e|${i}"><div class="row between"><b data-tip="${esc(descOf(S, e))}">${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span class="row gap"><span class="stepper"><button type="button" data-eq="${i}|-1">−</button>\
                     <small>×${e.qty || 1}</small><button type="button" data-eq="${i}|1">+</button></span><label class="chk small">\
                     <input type="checkbox" data-eon="${i}"${e.equipped !== false ? ' checked' : ''}><span>с собой</span></label><button type="button" class="x" data-edel="${i}\
                     ">${icon('delete')}</button>\
@@ -455,7 +467,7 @@ async function wizard(root, S, c, save, rerender) {
         L.equipment,
         e0 => {
           const e = GURPS4.Grade.make(S, e0);
-          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="Взять бесплатно"><b>${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
+          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="Взять бесплатно"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
             <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
             " \
             title="Купить: списать деньги" aria-label="Купить">+</button></li>`;
@@ -655,6 +667,16 @@ async function wizard(root, S, c, save, rerender) {
     o.id = uid();
     return { ...o, ...extra };
   };
+  // правая кнопка на записи персонажа — меню: описание, изменить (модификаторы, имя, описание), дублировать, порядок, убрать
+  root.ondblclick = e => {
+    const el = e.target.closest && e.target.closest('[data-grec]');
+    if (el && GURPS4.recRename) GURPS4.recRename(e, el, S, c, () => save(true));
+  };
+  root.oncontextmenu = e => {
+    const el = e.target.closest && e.target.closest('[data-grec]');
+    if (!el || e.target.closest('input, textarea, select')) return;
+    GURPS4.recMenu && GURPS4.recMenu(e, el, S, c, () => save(true));
+  };
   root.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -716,7 +738,10 @@ async function wizard(root, S, c, save, rerender) {
         if (k === 'quirk' && P.quirk + cost < (Number(d.qlimit) || -5))
           return toast(`Предел причуд ${Number(d.qlimit) || -5}: уже ${P.quirk}`, 'bad');
       }
-      d.traits.push(take(t, { levels: t.can_level || t.points_per_level ? 1 : undefined }));
+      const nt = take(t, { levels: t.can_level || t.points_per_level ? 1 : undefined });
+      d.traits.push(nt);
+      // у черты есть варианты (модификаторы, подстановки @…@) — окно выбора с ценой, как в gmentor; отмена убирает черту
+      if (GURPS4.afterTake && GURPS4.afterTake(S, c, 't', nt, () => save(true))) return save(true);
       toast('Добавлено: ' + t.name);
       return save(true);
     }

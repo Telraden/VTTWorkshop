@@ -545,13 +545,35 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
     const hd =
       e.target.closest &&
       e.target.closest(
-        '.tg:not(.editing) > .w > .w-in > .blk > h3:first-child, .tg:not(.editing) > .w > .w-in > .blk > :first-child > h3:first-child'
+        '.tg:not(.editing) > .w > .w-in > .blk > h3:first-child, .tg:not(.editing) > .w > .w-in > .blk > :first-child > h3:first-child, .tg:not(.editing) > .w > .w-in > h3:first-child, .tg:not(.editing) > .w > .w-in > :first-child > h3:first-child'
       );
     if (!hd || e.target !== hd || !UI.cid || state.view !== 'char' || Sheet.editing() || hd.isContentEditable) return;
-    const w = hd.closest('.w');
-    uiFlip(UI.fold, UI.cid, w.dataset.wid);
-    w.classList.toggle('folded');
+    // сворачивается раздел, а не весь блок листа: в одном блоке бывает несколько разделов («Недостатки» и «Условные модификаторы»)
+    const w = hd.closest('.w'),
+      blk = hd.closest('.blk') || hd.closest('.w-in'),
+      n = Math.max(0, [...w.querySelectorAll(':scope > .w-in > .blk')].indexOf(blk));
+    uiFlip(UI.fold, UI.cid, n > 0 ? w.dataset.wid + '#' + n : w.dataset.wid);
+    blk.classList.toggle('folded');
   });
+  // свернутые разделы отмечаются после каждой отрисовки листа
+  const foldMark = () => {
+    if (!UI.cid) return;
+    const L = (UI.fold || {})[UI.cid] || [];
+    document.querySelectorAll('.tg:not(.editing) > .w[data-wid]').forEach(w =>
+      (w.querySelector(':scope > .w-in > .blk')
+        ? w.querySelectorAll(':scope > .w-in > .blk')
+        : w.querySelectorAll(':scope > .w-in')
+      ).forEach((b, n) => {
+        const on = L.includes(n > 0 ? w.dataset.wid + '#' + n : w.dataset.wid);
+        if (b.classList.contains('folded') !== on) b.classList.toggle('folded', on);
+      })
+    );
+  };
+  let foldT = 0;
+  new MutationObserver(() => {
+    cancelAnimationFrame(foldT);
+    foldT = requestAnimationFrame(foldMark);
+  }).observe(document.body, { childList: true, subtree: true });
   // ввод числа в счетчик: нажатие на значение между «−» и «+» дает поле ввода; до нужного значения счетчик доходит теми же кнопками,
   // поэтому все ограничения и пересчеты остаются прежними
   {

@@ -1,0 +1,474 @@
+import { G$ } from './reg.js';
+import { HTM, esc, toast, uid, clone } from './util.js';
+import { GURPS4 } from './engine-gurps.js';
+// Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
+// VTT Workshop © Sardor Isakhodjaev.
+//
+// Окно — как у gmentor при добавлении и в «Изменить настройки»: базовая цена, уровень, подстановки @…@, модификаторы черты
+// (взаимоисключающие варианты одного модификатора — выбором одного), любой модификатор из общей библиотеки, русское имя,
+// заметка, свое описание; цена пересчитывается сразу. Общая библиотека модификаторов собрана из модификаторов всех черт
+// библиотеки GURPS (данные GCS): делитель брони, ближний бой с дистанциями, «не может парировать», область, скорострельность…
+// Меню правой кнопкой: описание, изменить, дублировать, выше, ниже, убрать.
+const G = GURPS4;
+const KIND = { t: 'traits', s: 'skills', p: 'spells', e: 'equip' };
+const LK = { t: 't', s: 's', p: 'p', e: 'e' };
+
+// ---------- общая библиотека модификаторов ----------
+let MODLIB = null;
+function modLib(S) {
+  if (MODLIB && MODLIB.S === S) return MODLIB.L;
+  const m = new Map();
+  for (const t of (S.lib || {}).traits || [])
+    for (const x of t.mods || []) {
+      const name = String(x.name || '').trim(),
+        k = name + '|' + (x.adj || '') + '|' + (x.note || '');
+      if (name && !m.has(k)) m.set(k, { name, adj: x.adj || '', note: x.note || '', n: 0 });
+      if (name) m.get(k).n++;
+    }
+  const L = [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  MODLIB = { S, L };
+  return L;
+}
+// варианты одного модификатора («Melee Attack, Reach C» … «Reach 1-4», «Armor Divisor (2)» … «(10)») — выбор одного
+const grpKey = n =>
+  String(n || '')
+    .replace(/\s*[,(].*$/, '')
+    .trim();
+// у черты без базовой цены модификаторы с ценой в очках — это ее варианты (Регенерация: медленная 10, обычная 25, быстрая 50…;
+// Повышенная потребность в пище: ×2, ×4…) — из них выбирается один, как в группе переключателей gmentor
+const flat = a => /^[+-]?\d+(\.\d+)?$/.test(String(a || '').trim());
+const VAR = 'Вариант';
+const keyOf = (t, m) => (t && !(Number(t.base_points) || 0) && flat(m.adj) ? VAR : grpKey(m.name));
+function groups(mods, t) {
+  const by = new Map();
+  mods.forEach((m, i) => {
+    const k = keyOf(t, m);
+    (by.get(k) || by.set(k, []).get(k)).push(i);
+  });
+  const out = [],
+    seen = new Set();
+  mods.forEach(m => {
+    const k = keyOf(t, m);
+    if (seen.has(k)) return;
+    seen.add(k);
+    const idx = by.get(k),
+      radio = idx.length > 1 && new Set(idx.map(j => `${mods[j].name}|${mods[j].adj}|${mods[j].note || ''}`)).size > 1;
+    if (radio) out.push({ key: k, idx, radio: true });
+    else idx.forEach(j => out.push({ key: k, idx: [j], radio: false }));
+  });
+  return out;
+}
+const adjTxt = a => {
+  const v = String(a || '').trim();
+  if (!v) return '';
+  if (/^x/i.test(v)) return '×' + v.slice(1);
+  if (/%$/.test(v)) return (/^[+-]/.test(v) ? '' : '+') + v;
+  return (Number(v) > 0 ? '+' : '') + v + ' оч.';
+};
+const places = s => [...new Set((String(s || '').match(/@[^@]+@/g) || []).map(x => x.slice(1, -1)))];
+
+// ---------- окно ----------
+let OV = null;
+function closeDlg() {
+  if (OV) OV.remove();
+  OV = null;
+}
+document.addEventListener(
+  'keydown',
+  e => {
+    if (e.key === 'Escape' && OV) {
+      e.stopPropagation();
+      OV._cancel && OV._cancel();
+    }
+  },
+  true
+);
+// rec — запись персонажа; isNew — только что взята из библиотеки (отмена ее убирает)
+function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = () => {} } = {}) {
+  closeDlg();
+  const d = c.data,
+    w = clone(rec);
+  if (k === 't') w.mods = (w.mods || []).map(m => ({ ...m }));
+  const ph = {};
+  places(w.name).forEach(p => (ph[p] = ''));
+  if (w.specialization && /@/.test(w.specialization)) places(w.specialization).forEach(p => (ph[p] = ''));
+  let q = '';
+  OV = document.createElement('div');
+  OV.className = 'gx-ov';
+  document.body.appendChild(OV);
+  const cancel = () => {
+    closeDlg();
+    if (isNew) onCancel();
+  };
+  OV._cancel = cancel;
+  OV.addEventListener('pointerdown', e => {
+    if (e.target === OV) cancel();
+  });
+  const cost = () => (k === 't' ? G.traitCost(w) : null);
+  const lvlTxt = () => {
+    if (k !== 's' && k !== 'p') return '';
+    const r = G.skillLevel(d, k === 'p' ? { ...w, _spell: true } : w, G.calc(d));
+    return r.lvl == null ? '' : `уровень ${r.lvl}`;
+  };
+  const head = () =>
+    HTM`<div class="gx-h"><div><b>${esc(G.ruName(S, LK[k], w) || w.name)}</b>${
+      G.ruName(S, LK[k], w) ? `<small class="muted"> ${esc(w.name)}</small>` : ''
+    }<small class="muted">${w.reference ? ' · ' + esc(w.reference) : ''}</small></div>${
+      k === 't'
+        ? `<span class="gx-cost${cost() < 0 ? ' bad' : ''}" title="Цена с модификаторами">${cost()} оч.</span>`
+        : lvlTxt()
+          ? `<span class="gx-cost">${esc(lvlTxt())}</span>`
+          : ''
+    }</div>`;
+  const modRow = (m, j, radio, key) =>
+    HTM`<label class="gx-m${m.on ? ' on' : ''}"><input type="${radio ? 'radio' : 'checkbox'}" ${radio ? `name="gxr-${esc(key)}"` : ''} data-gxm="${j}"${m.on ? ' checked' : ''}>\
+      <span>${esc(m.name)}${m.notes || m.note ? `<small class="muted"> · ${esc(m.notes || m.note)}</small>` : ''}</span><b>${esc(adjTxt(m.adj))}</b>${
+        m.custom ? `<button type="button" class="x" data-gxmdel="${j}" title="Убрать модификатор">×</button>` : ''
+      }</label>`;
+  const modsHtml = () => {
+    const M = w.mods || [];
+    if (!M.length) return '<p class="muted small">У черты нет своих модификаторов — можно добавить из общей библиотеки ниже.</p>';
+    return groups(M, w)
+      .map(g =>
+        g.radio
+          ? HTM`<fieldset class="gx-g"><legend>${esc(g.key)}</legend><label class="gx-m"><input type="radio" name="gxr-${esc(g.key)}" data-gxnone="${esc(g.idx.join(','))}"${
+              g.idx.some(j => M[j].on) ? '' : ' checked'
+            }><span class="muted">нет</span></label>${g.idx.map(j => modRow(M[j], j, true, g.key)).join('')}</fieldset>`
+          : modRow(M[g.idx[0]], g.idx[0], false, g.key)
+      )
+      .join('');
+  };
+  const libHtml = () => {
+    if (!q.trim()) return '';
+    const L = modLib(S)
+      .filter(m => (m.name + ' ' + m.note).toLowerCase().includes(q.trim().toLowerCase()))
+      .slice(0, 40);
+    return L.length
+      ? `<ul class="gx-lib">${L.map(
+          (m, i) =>
+            `<li><button type="button" class="btn ghost sm" data-gxadd="${i}">+</button><span>${esc(m.name)}${m.note ? `<small class="muted"> · ${esc(m.note)}</small>` : ''}</span><b>${esc(adjTxt(m.adj))}</b></li>`
+        ).join('')}</ul>`
+      : '<p class="muted small">Ничего не найдено.</p>';
+  };
+  // прочность предмета (Basic Set, с. 483): ЕЖ, ЗД, урон, бросок ЗД, починка
+  const durHtml = () => {
+    const st = G.objState(w);
+    return HTM`<h4>Прочность <small class="muted">Basic Set, с. 483</small></h4><div class="gx-row gx-dur ${st.k}">\
+      <span class="gx-hp"><b>${st.cur}</b> / ${st.H} ЕЖ · ЗД ${G.objHT(w)} · ${esc(st.txt)}</span>\
+      <label class="f">ЕЖ предмета<input type="number" min="1" data-gxn="hpMax" value="${esc(w.hpMax || '')}" placeholder="${st.H} по весу"></label>\
+      <label class="f">ЗД<input type="number" min="1" data-gxn="ht" value="${esc(w.ht || '')}" placeholder="${G.objHT(w)}"></label>\
+      <label class="f">Урон<input type="number" min="1" data-gxdmg="1" placeholder="0"></label><button type="button" class="btn ghost sm" data-gxhit="1">Нанести</button>\
+      <button type="button" class="btn ghost sm" data-gxht="1" title="3d6 под ЗД предмета: при провале он выведен из строя (0 ЕЖ и ниже) или уничтожен (−ЕЖ и ниже)">Бросок ЗД</button>\
+      <button type="button" class="btn ghost sm" data-gxfix="1">Починить</button></div>`;
+  };
+  const draw = () => {
+    const lib = G.descOf(S, { ...w, desc: '' });
+    OV.innerHTML = HTM`<div class="gx-dlg" role="dialog" aria-label="Запись персонажа">${head()}\
+      <div class="gx-b">${
+        Object.keys(ph).length
+          ? `<div class="gx-row">${Object.keys(ph)
+              .map(p => `<label class="f">${esc(p)}<input data-gxph="${esc(p)}" value="${esc(ph[p])}" placeholder="уточни"></label>`)
+              .join('')}</div>`
+          : ''
+      }${
+        k === 't' && (w.can_level || w.points_per_level)
+          ? HTM`<div class="gx-row"><span>Уровень</span><span class="stepper"><button type="button" data-gxlv="-1">−</button><b>${G.lv(w)}</b>\
+            <button type="button" data-gxlv="1">+</button></span><small class="muted">${esc(String(w.points_per_level || 0))} оч. за уровень</small></div>`
+          : ''
+      }${
+        k === 't' && w.cr != null
+          ? `<div class="gx-row"><label class="f">Самоконтроль<select data-gxcr="1">${[6, 9, 12, 15]
+              .map(n => `<option${Number(w.cr) === n ? ' selected' : ''}>${n}</option>`)
+              .join('')}</select></label></div>`
+          : ''
+      }${
+        (k === 's' && !w.tech) || (k === 'p' && w.specialization !== undefined)
+          ? `<div class="gx-row"><label class="f">Специализация<input data-gxf="specialization" value="${esc(String(w.specialization || '').replace(/@[^@]*@/g, ''))}"></label></div>`
+          : ''
+      }${
+        k === 'e'
+          ? `<div class="gx-row"><label class="f">Кол-во<input type="number" min="1" data-gxf="qty" value="${esc(w.qty || 1)}"></label><label class="f">Цена<input data-gxf="value" value="${esc(w.value ?? '0')}"></label><label class="f">Вес<input data-gxf="weight" value="${esc(w.weight || '0 lb')}"></label></div>${durHtml()}`
+          : ''
+      }${
+        k === 't'
+          ? HTM`<h4>Модификаторы</h4><div class="gx-mods">${modsHtml()}</div>\
+            <details class="gx-more"${q ? ' open' : ''}><summary>Добавить модификатор из библиотеки</summary>\
+            <input type="search" class="gx-q" data-gxq="1" placeholder="Например: Armor Divisor, Melee Attack, Cannot Parry, Accurate" value="${esc(q)}">\
+            <div class="gx-libw">${libHtml()}</div></details>`
+          : ''
+      }\
+      <div class="gx-row"><label class="f grow">Русское имя<input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(G.ruName(S, LK[k], { ...w, ru: '' }) || 'как в словаре')}"></label></div>\
+      <div class="gx-row"><label class="f grow">Заметка<input data-gxf="notes" value="${esc(w.notes || '')}"></label></div>\
+      <label class="f grow">Свое описание<textarea data-gxf="desc" rows="4" placeholder="${esc(lib ? 'Сейчас: ' + lib.slice(0, 160) + (lib.length > 160 ? '…' : '') : 'Описания нет')}">${esc(w.desc || '')}</textarea></label>\
+      </div>\
+      <div class="row gap gx-f"><button type="button" class="btn" data-gxok="1">${isNew ? 'Добавить' : 'Готово'}</button><button type="button" class="btn ghost" data-gxno="1">Отмена</button></div></div>`;
+    const qi = OV.querySelector('[data-gxq]');
+    if (qi && document.activeElement !== qi && q) {
+      qi.focus();
+      qi.setSelectionRange(q.length, q.length);
+    }
+  };
+  const refreshCost = () => {
+    const h = OV.querySelector('.gx-h');
+    if (h) h.outerHTML = head();
+  };
+  OV.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const ds = b.dataset;
+    if (ds.gxno) return cancel();
+    if (ds.gxok) {
+      // подстановки @…@ в названии и специализации
+      for (const [p, v] of Object.entries(ph))
+        if (v.trim()) {
+          w.name = String(w.name).split(`@${p}@`).join(v.trim());
+          if (w.specialization) w.specialization = String(w.specialization).split(`@${p}@`).join(v.trim());
+        }
+      for (const key of Object.keys(rec)) if (!(key in w)) delete rec[key];
+      Object.assign(rec, w);
+      if (!rec.ru) delete rec.ru;
+      if (!rec.desc) delete rec.desc;
+      if (!rec.notes) delete rec.notes;
+      closeDlg();
+      return onSave();
+    }
+    if (ds.gxhit) {
+      const n = Number((OV.querySelector('[data-gxdmg]') || {}).value) || 0;
+      if (n > 0) w.hpLost = (Number(w.hpLost) || 0) + n;
+      const st = G.objState(w);
+      if (st.k === 'gone') w.destroyed = true;
+      return draw();
+    }
+    if (ds.gxht) {
+      const st = G.objState(w),
+        r = [1, 2, 3].reduce(a => a + 1 + Math.floor(Math.random() * 6), 0),
+        ht = G.objHT(w),
+        ok = r <= ht;
+      if (!ok && st.cur <= -st.H) w.destroyed = true;
+      if (!ok && st.cur <= 0) w.disabled = true;
+      toast(
+        `Бросок ЗД ${r} против ${ht}: ${ok ? 'выдержал' : st.cur <= -st.H ? 'уничтожен' : st.cur <= 0 ? 'выведен из строя' : 'провал без последствий (ЕЖ выше 0)'}`,
+        ok ? '' : 'bad'
+      );
+      return draw();
+    }
+    if (ds.gxfix) {
+      delete w.hpLost;
+      delete w.disabled;
+      delete w.destroyed;
+      return draw();
+    }
+    if (ds.gxlv) {
+      w.levels = Math.max(1, G.lv(w) + Number(ds.gxlv));
+      return draw();
+    }
+    if (ds.gxadd !== undefined) {
+      const L = modLib(S).filter(m => (m.name + ' ' + m.note).toLowerCase().includes(q.trim().toLowerCase()));
+      const m = L.slice(0, 40)[Number(ds.gxadd)];
+      if (!m) return;
+      (w.mods = w.mods || []).push({ name: m.name, adj: m.adj, on: true, custom: true, ...(m.note ? { notes: m.note } : {}) });
+      // в группе вариантов включенным остается только добавленный
+      const M = w.mods,
+        j = M.length - 1,
+        k2 = keyOf(w, M[j]);
+      M.forEach((x, i) => i !== j && keyOf(w, x) === k2 && (x.on = false));
+      toast('Модификатор добавлен: ' + m.name);
+      return draw();
+    }
+    if (ds.gxmdel !== undefined) {
+      w.mods.splice(Number(ds.gxmdel), 1);
+      return draw();
+    }
+  });
+  OV.addEventListener('change', e => {
+    const t = e.target,
+      ds = t.dataset;
+    if (ds.gxm !== undefined) {
+      const M = w.mods,
+        j = Number(ds.gxm);
+      if (t.type === 'radio') {
+        const g = keyOf(w, M[j]);
+        M.forEach((x, i) => keyOf(w, x) === g && (x.on = i === j));
+      } else M[j].on = t.checked;
+      t.closest('label').classList.toggle('on', M[j].on);
+      return refreshCost();
+    }
+    if (ds.gxnone) {
+      ds.gxnone.split(',').forEach(i => (w.mods[Number(i)].on = false));
+      return refreshCost();
+    }
+    if (ds.gxcr) {
+      w.cr = Number(t.value);
+      return refreshCost();
+    }
+  });
+  OV.addEventListener('input', e => {
+    const t = e.target,
+      ds = t.dataset;
+    if (ds.gxq) {
+      q = t.value;
+      const box = OV.querySelector('.gx-libw');
+      if (box) box.innerHTML = libHtml();
+      return;
+    }
+    if (ds.gxph) {
+      ph[ds.gxph] = t.value;
+      return;
+    }
+    if (ds.gxn) {
+      const v = Number(t.value);
+      if (v > 0) w[ds.gxn] = v;
+      else delete w[ds.gxn];
+      const h = OV.querySelector('.gx-hp');
+      if (h) {
+        const st = G.objState(w);
+        h.innerHTML = `<b>${st.cur}</b> / ${st.H} ЕЖ · ЗД ${G.objHT(w)} · ${esc(st.txt)}`;
+      }
+      return;
+    }
+    if (ds.gxf) {
+      const f = ds.gxf;
+      w[f] = f === 'qty' ? Math.max(1, Number(t.value) || 1) : t.value;
+      if (f === 'specialization' || f === 'ru') refreshCost();
+    }
+  });
+  draw();
+  setTimeout(() => {
+    const f = OV && OV.querySelector('[data-gxph], [data-gxq], [data-gxf="ru"]');
+    if (f && f.dataset.gxph) f.focus();
+  }, 30);
+}
+// черта из библиотеки с вариантами (модификаторы, подстановки @…@) — сразу окно выбора, как в gmentor
+const hasOptions = (k, r) => k === 't' && ((r.mods || []).length > 0 || /@/.test(r.name || ''));
+
+// ---------- меню правой кнопкой ----------
+let MENU = null;
+function closeMenu() {
+  if (MENU) MENU.remove();
+  MENU = null;
+}
+document.addEventListener('pointerdown', e => MENU && !MENU.contains(e.target) && closeMenu(), true);
+document.addEventListener('scroll', () => closeMenu(), true);
+// el — строка записи (с data-grec="t|3"); save — сохранить и перерисовать
+function recMenu(ev, el, S, c, save) {
+  const [k, si] = String(el.dataset.grec || '').split('|'),
+    i = Number(si),
+    L = c.data[KIND[k]] || [],
+    rec = L[i];
+  if (!rec) return false;
+  ev.preventDefault();
+  closeMenu();
+  MENU = document.createElement('div');
+  MENU.className = 'gx-menu';
+  MENU.setAttribute('role', 'menu');
+  const tip = el.querySelector('[data-tip]') || (el.matches('[data-tip]') ? el : null);
+  MENU.innerHTML = [
+    tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
+    ['edit', k === 't' ? 'Изменить: модификаторы, имя, описание…' : 'Изменить: имя, заметка, описание…'],
+    ['dup', 'Дублировать'],
+    i > 0 ? ['up', 'Выше'] : null,
+    i < L.length - 1 ? ['down', 'Ниже'] : null,
+    ['del', 'Убрать'],
+  ]
+    .filter(Boolean)
+    .map(([a, n]) => `<button type="button" role="menuitem" data-gxa="${a}"${a === 'del' ? ' class="bad"' : ''}>${esc(n)}</button>`)
+    .join('');
+  document.body.appendChild(MENU);
+  const r = MENU.getBoundingClientRect();
+  MENU.style.left = Math.min(ev.clientX, innerWidth - r.width - 8) + 'px';
+  MENU.style.top = Math.min(ev.clientY, innerHeight - r.height - 8) + 'px';
+  const x0 = ev.clientX,
+    y0 = ev.clientY;
+  MENU.onclick = e => {
+    const b = e.target.closest('[data-gxa]');
+    if (!b) return;
+    const a = b.dataset.gxa;
+    closeMenu();
+    if (a === 'desc') return G$.InfoPop && G$.InfoPop.showFor(tip, x0, y0);
+    if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save });
+    if (a === 'dup') {
+      const n = clone(rec);
+      n.id = uid();
+      delete n.gcs;
+      L.splice(i + 1, 0, n);
+      return save();
+    }
+    if (a === 'up' || a === 'down') {
+      const j = a === 'up' ? i - 1 : i + 1;
+      [L[i], L[j]] = [L[j], L[i]];
+      return save();
+    }
+    if (a === 'del') {
+      const nm = G.ruName(S, LK[k], rec) || rec.name;
+      if (!confirm(`Убрать «${nm}»?`)) return;
+      if (k === 'e') {
+        const id = rec.id || rec.uid;
+        // обвесы уходят с предметом, содержимое контейнера перекладывается туда, где он лежал
+        for (let j = L.length - 1; j >= 0; j--) if (L[j].inside === id && L[j].att) L.splice(j, 1);
+        L.forEach(x => x.inside === id && (x.inside = rec.inside || ''));
+      }
+      L.splice(L.indexOf(rec), 1);
+      toast('Убрано: ' + nm);
+      return save();
+    }
+  };
+  return true;
+}
+// после взятия записи из библиотеки (лист, компендиум, «Создание»): если у черты есть варианты — окно выбора
+function afterTake(S, c, k, rec, save) {
+  if (!rec || !hasOptions(k, rec)) return false;
+  const L = c.data[KIND[k]] || [];
+  recEdit(S, c, k, rec, {
+    isNew: true,
+    onSave: save,
+    onCancel: () => {
+      const j = L.indexOf(rec);
+      if (j >= 0) L.splice(j, 1);
+      save();
+    },
+  });
+  return true;
+}
+// ---------- переименование прямо в списке (двойной щелчок по названию), как в gmentor ----------
+// Меняется только русское имя (ru); английское имя записи, ее id, модификаторы и свойства остаются — расчеты, требования и
+// перенос в GCS и gmentor не ломаются. Пустое имя — вернуть имя из словаря.
+function recRename(ev, el, S, c, save) {
+  const [k, si] = String(el.dataset.grec || '').split('|'),
+    rec = (c.data[KIND[k]] || [])[Number(si)];
+  if (!rec || ev.target.closest('input, textarea, select, button')) return false;
+  const nm = el.querySelector('.nm2 > span') || el.querySelector('[data-tip]');
+  if (!nm || !nm.contains(ev.target)) return false;
+  ev.preventDefault();
+  const cur = G.ruName(S, LK[k], rec) || rec.name,
+    dict = G.ruName(S, LK[k], { ...rec, ru: '' }) || '';
+  const inp = document.createElement('input');
+  inp.className = 'gx-ren';
+  inp.value = cur;
+  inp.title = 'Enter — сохранить, Esc — отмена; пусто — имя из словаря';
+  nm.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const fin = ok => {
+    if (done) return;
+    done = true;
+    const v = inp.value.trim();
+    if (ok && v !== cur) {
+      if (!v || v === dict) delete rec.ru;
+      else rec.ru = v;
+      toast(v ? 'Название: ' + v : 'Название из словаря');
+    }
+    save();
+  };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') fin(true);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      fin(false);
+    }
+  });
+  inp.addEventListener('blur', () => fin(true));
+  return true;
+}
+Object.assign(GURPS4, { recEdit, recMenu, afterTake, modLib, recRename });
+export { recEdit, recMenu, afterTake, modLib, recRename };

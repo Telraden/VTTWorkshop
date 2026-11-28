@@ -90,7 +90,7 @@ const { chromium } = require('playwright');
   await open();
   await step('load', () => p.click('[data-am^="load|"]'));
   await open();
-  console.log('после зарядки:', await p.$eval('.am-w', x => x.innerText.replace(/\s+/g, ' ').slice(0, 120)));
+  console.log('после зарядки:', await p.$eval('.am-in', x => x.innerText.replace(/\s+/g, ' ').slice(0, 120)));
   await step('n', () => p.fill('[data-am-n]', '3'));
   await step('shot', () => p.click('[data-am^="shot|"]'));
   console.log('выстрел:', await p.textContent('#toast'));

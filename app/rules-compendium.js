@@ -494,6 +494,13 @@ function makeCompendium(X) {
         const top = $('.cp-list', box).scrollTop;
         draw();
         $('.cp-list', box).scrollTop = top;
+        // черта GURPS с вариантами (Регенерация, Природная атака…) — сразу окно выбора с ценой; отмена убирает черту
+        {
+          const E2 = Sys.eng(C.sys),
+            T = (C.char.data || {}).traits || [];
+          if (E2 && E2.afterTake && q.type === 'trait' && T.length)
+            E2.afterTake(C.sys, C.char, 't', T[T.length - 1], () => afterChar().then(draw));
+        }
         return toast('Добавлено: ' + q.name);
       }
       if (b.dataset.cpe) {
@@ -537,6 +544,13 @@ function makeCompendium(X) {
         take(C.sys, C.char, GE && GE.Grade ? { ...e, raw: GE.Grade.make(C.sys, e.raw) } : e);
         await afterChar();
         toast('Добавлено: ' + e.name);
+        // у черты GURPS есть варианты (модификаторы, подстановки @…@) — окно выбора, как в gmentor
+        {
+          const E = Sys.eng(C.sys),
+            T = (C.char.data || {}).traits || [];
+          if (E && E.afterTake && e.type === 'trait' && T.length)
+            E.afterTake(C.sys, C.char, 't', T[T.length - 1], () => afterChar().then(detail));
+        }
         return detail();
       }
       if (b.dataset.cpcopy) {

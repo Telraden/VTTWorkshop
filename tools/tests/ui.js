@@ -68,8 +68,8 @@ const { chromium } = require('playwright');
         await p.waitForTimeout(300);
         await p.click('[data-tab="sheet"]');
         await p.waitForTimeout(500);
-        ok(`${sys}: свернутый блок остается свернутым`, (await p.$$eval('.w.folded', x => x.length)) === 1);
-        await p.click('.w.folded h3', { position: { x: 4, y: 6 } });
+        ok(`${sys}: свернутый блок остается свернутым`, (await p.$$eval('.tg .folded', x => x.length)) === 1);
+        await p.click('.tg .folded h3', { position: { x: 4, y: 6 } });
       }
       await p.click('.stabs-m > summary');
       await p.check(`[data-ptabh="${last}"]`);

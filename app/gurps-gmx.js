@@ -280,6 +280,25 @@ function equipIn(el, par) {
   if (W.length) o.weapons = W;
   const c = Number(el.getAttribute('color'));
   if (c >= 1 && c <= 15) o.third_party = { gmentor: { color: c } };
+  // что дает обвес или боеприпас (модификатор снаряжения gmentor): для показа в инвентаре
+  const fx = [];
+  for (const em of kids(el, 'equipment_modifier')) {
+    if (em.getAttribute('ammunition') === 'yes') fx.push('боеприпас');
+    for (const x of kids(em)) {
+      const t = x.tagName.toLowerCase(),
+        ty = x.getAttribute('type') || '',
+        v = txt(x);
+      if (t === 'skill_level' && v) fx.push(`${/^[+-]/.test(v) ? v : '+' + v} к умению`);
+      else if (t === 'accuracy' && v) fx.push(`точность ${/^[+-]/.test(v) ? v : '+' + v}`);
+      else if (t === 'damage' && ty === 'damage value' && v) fx.push(`урон ${num(v) > 0 ? '+' : ''}${v}`);
+      else if (t === 'damage' && ty === 'damage dr' && v) fx.push(`делитель брони (${v})`);
+      else if (t === 'damage' && ty === 'damage type' && v && v !== '--') fx.push('тип урона: ' + v);
+      else if (t === 'value' && ty === 'multiply' && v) fx.push(`цена ×${v}`);
+      else if (t === 'reach' && v) fx.push('досягаемость ' + v);
+      else if (t === 'range' && v) fx.push('дальность ' + v);
+    }
+  }
+  if (fx.length) o.fx = fx;
   if (el.tagName.toLowerCase() === 'equipment_container')
     o.children = kids(el)
       .filter(c => /^equipment(_container)?$/.test(c.tagName.toLowerCase()))

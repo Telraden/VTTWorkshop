@@ -920,8 +920,8 @@ button.pal-i { cursor: pointer; }
 .stab[hidden] { display: none; }
 .tg:not(.editing) > .w > .w-in > .blk > h3:first-child, .tg:not(.editing) > .w > .w-in > .blk > :first-child > h3:first-child { cursor: pointer; }
 .tg:not(.editing) > .w > .w-in > .blk > h3:first-child::after, .tg:not(.editing) > .w > .w-in > .blk > :first-child > h3:first-child::after { content: '›'; display: inline-block; margin-left: .5rem; color: var(--mu); transform: rotate(90deg); transition: transform .15s; font-weight: 400; }
-.tg:not(.editing) > .w.folded > .w-in > .blk > h3:first-child::after, .tg:not(.editing) > .w.folded > .w-in > .blk > :first-child > h3:first-child::after { transform: none; }
-.tg:not(.editing) > .w.folded > .w-in > .blk > :not(:first-child) { display: none; } .tg:not(.editing) > .w.folded > .w-in > .blk > :first-child { margin-bottom: 0; }
+.tg:not(.editing) > .w > .w-in > .blk.folded > h3:first-child::after, .tg:not(.editing) > .w > .w-in > .blk.folded > :first-child > h3:first-child::after { transform: none; }
+.tg:not(.editing) > .w > .w-in > .blk.folded > :not(:first-child) { display: none; } .tg:not(.editing) > .w > .w-in > .blk.folded > :first-child { margin-bottom: 0; }
 body.exported .w-in h3:first-child::after { display: none !important; }
 /* подпись у активной вкладки персонажа, когда остальные свернуты до значков */
 @media (max-width: 1700px) { .top .tab.on { font-size: var(--fs-tab); gap: .4rem; } }
@@ -1655,3 +1655,114 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .g-inv .g-inv-t tr.inv-att td:first-child { padding-left: calc(1.4rem + var(--dep, 0) * 1.1rem); }
 .g-inv .g-inv-t tr.inv-nest td { background: var(--sh-panel-2, var(--c-panel-2)); }
 .g-inv .g-inv-t td:nth-child(n + 2) { white-space: nowrap; }
+/* Правка записи GURPS (gurps-edit.js): окно с модификаторами и меню правой кнопкой */
+.gx-ov { position: fixed; inset: 0; z-index: 120; background: rgba(4, 10, 16, .55); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow: auto; }
+.gx-dlg { width: min(720px, 100%); background: var(--pan, var(--c-panel-1)); border: 1px solid var(--ln2, var(--c-line-strong)); border-radius: var(--r-lg, 12px); box-shadow: 0 16px 48px rgba(0, 0, 0, .5); padding: 14px 16px; display: grid; gap: 10px; }
+.gx-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--ln); }
+.gx-h b { font-size: 1.1rem; } .gx-cost { font-weight: 700; color: var(--ac); white-space: nowrap; font-size: 1.1rem; } .gx-cost.bad { color: var(--bad); }
+.gx-b { display: grid; gap: 10px; } .gx-b h4 { margin: 4px 0 0; }
+.gx-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; } .gx-row .grow, .gx-b > .grow { flex: 1 1 100%; } .gx-b textarea { width: 100%; resize: vertical; }
+.gx-mods { display: grid; gap: 2px; max-height: 42vh; overflow: auto; padding-right: 4px; }
+.gx-m { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
+.gx-m:hover { background: var(--pan3, var(--c-panel-2)); } .gx-m.on { background: color-mix(in srgb, var(--ac) 12%, transparent); } .gx-m b { font-weight: 600; color: var(--mu); white-space: nowrap; }
+.gx-g { border: 1px solid var(--ln); border-radius: 8px; padding: 2px 6px 6px; margin: 4px 0; } .gx-g legend { padding: 0 6px; color: var(--ac); font-weight: 600; font-size: .9rem; }
+.gx-more > summary { cursor: pointer; color: var(--ac); } .gx-q { width: 100%; margin: 6px 0; }
+.gx-lib { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow: auto; display: grid; gap: 2px; }
+.gx-lib li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 2px 4px; } .gx-lib li b { color: var(--mu); font-weight: 600; }
+.gx-f { justify-content: flex-end; border-top: 1px solid var(--ln); padding-top: 10px; }
+.gx-menu { position: fixed; z-index: 130; min-width: 220px; background: var(--pan2, var(--c-panel-2)); border: 1px solid var(--ln2, var(--c-line-strong)); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); padding: 4px; display: grid; }
+.gx-menu button { text-align: left; background: none; border: 0; color: var(--tx); padding: .45rem .7rem; border-radius: 6px; font: inherit; cursor: pointer; }
+.gx-menu button:hover, .gx-menu button:focus-visible { background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--ac); } .gx-menu button.bad { color: var(--bad); }
+/* «убрать» у черт, навыков и заклинаний — всегда, неброско */
+.g-del { margin-left: .4rem; opacity: .45; } tr:hover .g-del, li:hover > .g-del, .g-del:focus-visible { opacity: 1; }
+.g-tr li { display: flex; align-items: flex-start; gap: .4rem; } .g-tr li > span[data-tip] { flex: 1; }
+/* группы навыков */
+.g-skt tr.g-grp-h th { padding-top: .7rem; color: var(--ac); font-size: var(--fs-ui-sm, .875rem); font-weight: 700; border-bottom: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); }
+.g-skt tr.g-grp-h small { color: var(--mu); font-weight: 400; margin-left: .3rem; }
+.g-skv { margin-left: auto; }
+.seg { display: inline-flex; border: 1px solid var(--ln); border-radius: 8px; overflow: hidden; } .seg button { border: 0; background: none; color: var(--mu); padding: .2rem .6rem; cursor: pointer; font: inherit; font-size: var(--fs-ui-sm, .875rem); } .seg button.on { background: var(--pan3, var(--c-panel-2)); color: var(--ac); }
+/* инвентарь: разделы — карточки с заметным заголовком, строки через одну, вложенное — с линией */
+.g-inv .inv-sec { border: 1px solid var(--ln2, var(--c-line-strong)); border-radius: 10px; margin: 0 0 10px; background: color-mix(in srgb, var(--pan2, #13202c) 55%, transparent); overflow: hidden; }
+.g-inv .inv-sec > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 10px; cursor: pointer; background: color-mix(in srgb, var(--ac) 9%, var(--pan2, #13202c)); border-bottom: 1px solid var(--ln); font-size: calc(var(--inv-fs) * 1.05); }
+.g-inv .inv-sec:not([open]) > summary { border-bottom: 0; } .g-inv .inv-sec > summary .sp { flex: 1; } .g-inv .inv-sec > summary b { font-size: 1.05em; }
+.g-inv .inv-sec.off { opacity: .65; border-style: dashed; } .g-inv .inv-sec.inv-away > summary { background: var(--pan2, #13202c); }
+.g-inv .inv-sec > .g-inv-t, .g-inv .inv-sec > p { margin: 0; padding: 4px 8px 6px; }
+.g-inv .g-inv-t tr:nth-child(even):not(.g-grp-h) > td { background: color-mix(in srgb, var(--tx, #fff) 3.5%, transparent); }
+.g-inv .g-inv-t tr[style*="--dep:1"] > td:first-child, .g-inv .g-inv-t tr[style*="--dep:2"] > td:first-child, .g-inv .g-inv-t tr.inv-att > td:first-child { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--ac) 45%, transparent); }
+.g-inv .inv-sec.dropto { outline: 2px dashed var(--ac); outline-offset: -2px; }
+.g-inv .inv-note { font-size: .85em; }
+.g-inv .inv-q { min-width: 10rem; padding: .2rem .5rem; }
+.inv-tab small { margin-left: .35rem; color: var(--mu); font-size: .8em; } .inv-tab.own { font-style: italic; }
+/* боезапас одной строкой под атакой дальнобойным оружием */
+.g-wp tr.g-ammo > td { padding-top: 0; border-top: 0; }
+.am-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-ui-sm, .875rem); padding-left: .8rem; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--ac) 40%, transparent); }
+.am-in .am-c b { color: var(--ac); } .am-in .am-c.bad b, .am-in .am-c.bad { color: var(--bad); }
+.am-in input[type=number] { width: 3.6rem; padding: .1rem .3rem; } .am-in select { max-width: 14rem; padding: .1rem .3rem; }
+.am-in .ib { border: 1px solid var(--ln); background: none; color: var(--tx); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; font: inherit; }
+.am-in .ib:hover { border-color: var(--ac); color: var(--ac); }
+
+/* сворачивание блоков без раздела (календарь, журналы): заголовок — у самого блока */
+.tg:not(.editing) > .w > .w-in > h3:first-child, .tg:not(.editing) > .w > .w-in > :first-child > h3:first-child { cursor: pointer; }
+.tg:not(.editing) > .w > .w-in > h3:first-child::after, .tg:not(.editing) > .w > .w-in > :first-child > h3:first-child::after { content: '›'; display: inline-block; margin-left: .5rem; color: var(--mu); transform: rotate(90deg); transition: transform .15s; font-weight: 400; }
+.tg:not(.editing) > .w > .w-in.folded > h3:first-child::after, .tg:not(.editing) > .w > .w-in.folded > :first-child > h3:first-child::after { transform: none; }
+.tg:not(.editing) > .w > .w-in.folded > :not(:first-child) { display: none; }
+.tg:not(.editing) > .w > .w-in.folded > :first-child > :not(h3) { display: none; }
+.gx-ren { font: inherit; padding: .05rem .3rem; min-width: 12rem; border: 1px solid var(--ac); border-radius: 6px; background: var(--pan2, var(--c-panel-2)); color: var(--tx); }
+
+/* броня по частям тела */
+.g-inv .ar-t td.ar-v { font-weight: 700; color: var(--ac); font-size: 1.05em; } .g-inv .ar-t tr.muted td.ar-v { color: var(--mu); font-weight: 400; }
+.g-inv .ar-t td:first-child { width: auto; white-space: nowrap; } .g-inv .ar-t td:last-child { width: 100%; white-space: normal; }
+
+/* кукла персонажа: силуэт с СП на частях тела, слоты с тем, что надето */
+.g-inv .ar-doll { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 210px) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px; }
+.g-inv .ar-col { display: grid; gap: 8px; }
+.g-inv .ar-slot { border: 1px solid var(--ln); border-radius: 8px; padding: 5px 8px; background: color-mix(in srgb, var(--pan, #0e1a26) 70%, transparent); }
+.g-inv .ar-slot.on { border-color: color-mix(in srgb, var(--ac) 55%, transparent); }
+.g-inv .ar-sh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; } .g-inv .ar-sh span { color: var(--mu); font-size: .85em; }
+.g-inv .ar-sh b { font-size: 1.25em; color: var(--ac); } .g-inv .ar-slot:not(.on) .ar-sh b { color: var(--tx); }
+.g-inv .ar-alt { display: block; color: var(--ac2, var(--ac)); font-size: .8em; }
+.g-inv .ar-it { display: flex; flex-wrap: wrap; gap: 3px 8px; font-size: .9em; } .g-inv .ar-it span:not(.muted) { color: var(--tx); }
+.g-inv .ar-fig { width: 100%; height: auto; max-height: 360px; }
+.g-inv .ar-body > * { fill: color-mix(in srgb, var(--ac) 10%, var(--pan2, #13202c)); stroke: color-mix(in srgb, var(--ac) 45%, transparent); stroke-width: 1.5; }
+.g-inv .ar-b circle { fill: var(--pan, #0e1a26); stroke: var(--ln2, #2a3b4a); stroke-width: 1.5; } .g-inv .ar-b.on circle { stroke: var(--ac); }
+.g-inv .ar-b text { fill: var(--tx); font: 700 11px var(--font-ui, sans-serif); text-anchor: middle; } .g-inv .ar-b.on text { fill: var(--ac); }
+.g-inv .ar-more { padding: 0 8px 8px; } .g-inv .ar-more > summary { cursor: pointer; color: var(--ac); font-size: .9em; }
+@media (max-width: 760px) { .g-inv .ar-doll { grid-template-columns: 1fr; } .g-inv .ar-fig { max-height: 240px; } }
+
+/* прочность предметов */
+.inv-dur { font-size: .78em; padding: 0 .4rem; border-radius: 999px; border: 1px solid var(--ln); color: var(--mu); margin-left: .3rem; white-space: nowrap; }
+.inv-dur.low, .inv-dur.bad, .inv-dur.crit, .inv-dur.off, .inv-dur.gone { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.gx-dur .gx-hp { flex: 1 1 100%; } .gx-dur.low .gx-hp b, .gx-dur.bad .gx-hp b, .gx-dur.crit .gx-hp b, .gx-dur.off .gx-hp b, .gx-dur.gone .gx-hp b { color: var(--bad); }
+.gx-dur input[type=number] { width: 5.5rem; }
+
+/* оружие в инвентаре: характеристики под предметом; что дает обвес; качество */
+.g-inv .inv-ws { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .82em; color: var(--tx); margin-top: 2px; }
+.g-inv .inv-ws small { color: var(--mu); } .g-inv .inv-ws b { color: var(--ac); } .g-inv .inv-ws i { color: var(--mu); font-style: normal; }
+.g-inv .inv-fx { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: .82em; } .g-inv .inv-fx.in { display: inline-flex; margin-left: .4rem; }
+.g-inv .inv-fx span { color: var(--ac); }
+.g-inv .inv-q8 { font-size: .78em; padding: 0 .4rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ac) 55%, transparent); color: var(--ac); margin-left: .3rem; }
+
+/* инвентарь: спокойнее и читаемее — без полос, тонкие разделители, значки, группы одинаковых строк */
+.g-ic.s { fill: none; stroke: currentColor; background: none; -webkit-mask: none; mask: none; }
+.g-inv .g-inv-t tr:nth-child(even):not(.g-grp-h) > td { background: none; }
+.g-inv .g-inv-t tr.inv-nest td { background: none; }
+.g-inv .g-inv-t td { border-bottom: 1px solid color-mix(in srgb, var(--ln) 55%, transparent); vertical-align: top; padding-top: .3rem; padding-bottom: .3rem; }
+.g-inv .g-inv-t tr:last-child > td { border-bottom: 0; }
+.g-inv .g-inv-t tr.inv-att > td { border-bottom-style: dotted; }
+.g-inv .g-inv-t tr:hover > td { background: color-mix(in srgb, var(--ac) 6%, transparent); }
+.g-inv .g-inv-t td:first-child .nm2 > span { font-weight: 500; color: var(--tx); }
+.g-inv .g-inv-t td:first-child .nm2 small { opacity: .75; }
+.g-inv .g-inv-t td:first-child > .g-ic { color: var(--mu); }
+.g-inv .g-inv-t tr:has(.inv-ws) td:first-child > .g-ic { color: var(--ac); }
+.g-inv .g-inv-t th { color: var(--mu); font-weight: 500; border-bottom: 1px solid var(--ln); }
+.g-inv .inv-sec { background: var(--pan, #0e1a26); border-color: var(--ln); }
+.g-inv .inv-sec > summary { background: color-mix(in srgb, var(--ac) 7%, var(--pan, #0e1a26)); }
+.g-inv .inv-sec > summary b { color: var(--title, var(--tx)); }
+.g-inv .inv-sec > summary .chk { margin: 0; }
+.btn.xs { min-height: 1.6rem; padding: 0 .55rem; font-size: .78rem; font-weight: 500; }
+.g-inv .inv-in { display: inline-flex; align-items: center; gap: .3rem; margin-left: .45rem; padding: 0 .45rem; border-radius: 999px; font-size: .82em; border: 1px solid var(--ln); color: var(--tx); white-space: nowrap; }
+.g-inv .inv-in i { font-style: normal; color: var(--ac); } .g-inv .inv-in .g-ic { margin-right: 0; color: var(--mu); }
+.g-inv .inv-grp { margin: 0 .35rem 0 0; vertical-align: .05em; border: 1px solid color-mix(in srgb, var(--ac) 50%, transparent); background: color-mix(in srgb, var(--ac) 10%, transparent); color: var(--ac); border-radius: 999px; padding: 0 .5rem; font: 600 .8em var(--font); cursor: pointer; }
+.g-inv .inv-grp small { color: var(--mu); font-weight: 400; } .g-inv .inv-grp.on { background: var(--ac); color: var(--on-ac); } .g-inv .inv-grp.on small { color: inherit; }
+.g-inv .g-inv-t tr[data-grp-sub] > td:first-child { padding-left: 1.6rem; }
+.g-inv .g-inv-t tr[style*="--dep:1"] > td:first-child, .g-inv .g-inv-t tr[style*="--dep:2"] > td:first-child, .g-inv .g-inv-t tr.inv-att > td:first-child { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--ac) 35%, transparent); }

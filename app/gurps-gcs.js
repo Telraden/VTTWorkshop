@@ -375,6 +375,7 @@ async function toGCS(S, c) {
     if (o && typeof o === 'object') {
       delete o._gmx;
       delete o._carried;
+      delete o.fx;
       Object.values(o).forEach(strip);
     }
   };
@@ -519,6 +520,38 @@ function wIn(w, R) {
   o.dmg0 = o.damage;
   o.def0 = J(o.defaults);
   return o;
+}
+// Обоймы, магазины и колчаны из GCS и gmentor — магазины приложения (mag: вместимость, остаток, оружие).
+// Оружие подбирается по калибру в названиях (7.62mm и «7.62мм», 9mm), лук — к колчану со стрелами. Остаток — сколько
+// боеприпасов лежит внутри; вместимость — из заметки («На 21 патрон…», «На 20 стрел»), иначе из «Выстрелов» оружия.
+// Первый непустой магазин заряжается в оружие. Сами боеприпасы остаются предметами внутри: выстрел уменьшает и их число.
+function autoMags(d) {
+  const E = d.equip || [],
+    cal = s => (String(s || '').match(/(\d+(?:[.,]\d+)?)\s*(?:mm|мм)/i) || [])[1],
+    isAmmoBox = e => /обойм|магазин|колчан|clip|magazine|quiver|ammo pouch/i.test(e.name + ' ' + (e.ru || '')),
+    shots = w => Number((String(((w.weapons || []).find(x => x.shots) || {}).shots || '').match(/^\d+/) || [])[0]) || 0,
+    guns = E.filter(e => (e.weapons || []).some(w => (w.ranged || w.range) && w.shots && !/^T/i.test(String(w.shots))));
+  for (const b of E) {
+    if (b.mag || !isAmmoBox(b)) continue;
+    const kids = E.filter(x => x.inside === b.id && !x.att);
+    if (!kids.length && !/колчан|quiver/i.test(b.name + ' ' + (b.ru || ''))) continue;
+    const c0 = cal(b.name + ' ' + (b.ru || '')) || cal(kids.map(k => k.name).join(' ')),
+      arrows = /колчан|quiver|стрел|arrow|болт|bolt/i.test(b.name + ' ' + (b.ru || '') + ' ' + kids.map(k => k.name).join(' '));
+    const w = c0
+      ? guns.find(g => cal(g.name + ' ' + (g.ru || '')) === c0)
+      : arrows
+        ? guns.find(g => (g.weapons || []).some(x => (x.defaults || []).some(df => /^(Bow|Crossbow)$/.test(df.name || ''))))
+        : null;
+    if (!w) continue;
+    const cur = kids.reduce((n, k) => n + (Number(k.qty) || 1), 0),
+      note = Number((String(b.notes || '').match(/(?:на|for)\s*(\d+)/i) || [])[1]) || 0,
+      cap = Math.max(cur, note || shots(w) || cur || 1);
+    b.mag = { cap, cur, wpn: w.id };
+    if (/APHC/i.test(kids.map(k => k.name).join(' '))) b.mag.kind = 'aphc';
+    if (/APDS/i.test(kids.map(k => k.name).join(' '))) b.mag.kind = 'apds';
+    if (/\bHP\b|экспанс/i.test(kids.map(k => k.name).join(' '))) b.mag.kind = 'hp';
+    if (!w.loaded && cur > 0) w.loaded = b.id;
+  }
 }
 // обвес оружия: вложенная запись предмета с оружием (прицел, качество) или помеченная как модификатор или аксессуар оружия
 const isAtt = (par, e) =>
@@ -795,6 +828,7 @@ function fromGCS(S, j) {
     });
   walkE(j.equipment, null, null, false);
   walkE(j.other_equipment, null, null, true);
+  autoMags(d);
   const hpC = (j.attributes || []).find(a => a.attr_id === 'hp'),
     fpC = (j.attributes || []).find(a => a.attr_id === 'fp');
   const c = {

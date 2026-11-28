@@ -10,16 +10,26 @@ const SEL = { q: '', m: '' };
 const BASE = {
   src: 'Basic Set, с. 274–280, 345',
   quality: [
-    { id: 'cheap', name: 'Дешевое', full: 'Дешевое (cheap)', color: '#8a94a0' },
-    { id: '', name: 'Обычное', full: 'Обычное: цена из списка', color: '#e6edf3' },
-    { id: 'good', name: 'Хорошее', full: 'Хорошее снаряжение (good)', color: '#3ddc97' },
-    { id: 'fine', name: 'Отличное', full: 'Отличное (fine)', color: '#4da3ff' },
-    { id: 'vfine', name: 'Превосходное', full: 'Превосходное (very fine)', color: '#a98bff' },
+    { id: 'cheap', name: 'Дешевое', full: 'Дешевое (cheap)', for: 'оружие ближнего боя и метательное (с. 274)' },
+    { id: '', name: 'Обычное', full: 'Обычное: цена из списка' },
+    { id: 'good', name: 'Хорошее', full: 'Хорошее снаряжение (good)', for: 'снаряжение для умений, кроме оружия и брони (с. 345)' },
+    {
+      id: 'fine',
+      name: 'Отличное',
+      full: 'Отличное (fine)',
+      for: 'оружие ближнего боя и метательное (с. 274), луки и арбалеты (с. 277), огнестрельное (с. 280), снаряжение для умений (с. 345)',
+    },
+    {
+      id: 'vfine',
+      name: 'Превосходное',
+      full: 'Превосходное (very fine)',
+      for: 'мечи и фехтовальное оружие (с. 274), огнестрельное (с. 280)',
+    },
   ],
   materials: [
     { id: '', name: 'Обычный' },
-    { id: 'silver', name: 'Серебро' },
-    { id: 'coat', name: 'Посеребренное' },
+    { id: 'silver', name: 'Серебро', for: 'оружие ближнего боя (с. 275)' },
+    { id: 'coat', name: 'Посеребренное', for: 'оружие ближнего боя (с. 275)' },
   ],
 };
 const SWORD = ['Broadsword', 'Shortsword', 'Two-Handed Sword', 'Rapier', 'Saber', 'Smallsword', 'Main-Gauche'],
@@ -172,8 +182,8 @@ const GR = {
     return HTM`<div class="gr-bar" title="${esc(T.src || '')}"><span class="gr-l">Качество</span><span class="gr-q">${T.quality
       .map(
         x =>
-          `<button type="button" class="gr-c${SEL.q === x.id ? ' on' : ''}" data-grq="${x.id}" style="--gr:${x.color}" title="${esc(
-            (x.full || x.name) + (x.mult ? ' · цена ×' + String(x.mult).replace('.', ',') : '')
+          `<button type="button" class="gr-c${SEL.q === x.id ? ' on' : ''}" data-grq="${x.id}" ${x.color ? ` style="--gr:${x.color}"` : ''} title="${esc(
+            (x.full || x.name) + (x.for ? ' — ' + x.for : '') + (x.mult ? ' · цена ×' + String(x.mult).replace('.', ',') : '')
           )}">${esc(x.name)}</button>`
       )
       .join('')}</span><label class="gr-m"><span class="gr-l">Материал</span><select data-grm="1">${T.materials
@@ -183,7 +193,10 @@ const GR = {
       )
       .join('')}</select></label></div>${
       SEL.q || SEL.m
-        ? '<p class="small muted gr-h">Цены в списке пересчитаны. Если качество или материал предмету не подходят, цена остается обычной.</p>'
+        ? `<p class="small muted gr-h">${[T.quality.find(x => x.id === SEL.q), T.materials.find(x => x.id === SEL.m)]
+            .filter(x => x && x.id && x.for)
+            .map(x => esc(x.name) + ' — ' + esc(x.for) + '. ')
+            .join('')}Цены в списке пересчитаны. Если качество или материал предмету не подходят, цена остается обычной.</p>`
         : ''
     }`;
   },

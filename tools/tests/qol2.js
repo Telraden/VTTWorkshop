@@ -94,7 +94,7 @@ const { chromium } = require('playwright');
   }
   if (!(await p.$('[data-am-box][open]'))) await p.click('[data-am-box] summary').catch(() => {});
   await p.waitForTimeout(200);
-  console.log('лист:', await p.$$eval('.am-w', x => x.map(y => y.innerText.replace(/\s+/g, ' ').slice(0, 110)).join(' || ')));
+  console.log('лист:', await p.$$eval('.am-in', x => x.map(y => y.innerText.replace(/\s+/g, ' ').slice(0, 110)).join(' || ')));
   console.log(
     'типы в списке:',
     await p.$$eval('[data-am-f$="|kind"] >> nth=0 >> option', o => o.map(x => x.textContent).join(', ')).catch(e => '?')

@@ -108,6 +108,8 @@
 | `gurps-combat.js` | `engine-gurps.js` | `conds.js` |
 | `gurps-units.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
+| `gurps-gmx.js` | `util.js`, `engine-gurps.js`, `gurps-gcs.js` | — |
+| `gurps-edit.js` | `util.js`, `engine-gurps.js` | `ui-common.js` |
 | `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js` |
 | `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `u-base.js`, `conds.js`, `rules.js` |
 | `conds.js` | `util.js` | `systems.js`, `rules.js` |
@@ -141,7 +143,7 @@
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
 | `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
 | `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | `rules.js`, `lore.js`, `app.js` |
-| `systems.js` | `gurps-gmx.js`, `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `engine-dnd.js`, `engine-pf2.js` | — |
+| `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
 | `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `lore.js`, `app.js` |
@@ -252,7 +254,7 @@
 
 Большой модуль делится на части одним из трех способов; у каждого свой инструмент в `tools/`:
 
-- **Методы объекта движка** (`split-engine.py`, `split-attach.py`). Часть импортирует движок и дописывает ему методы. Так разобран GURPS: `engine-gurps.js` (расчеты, 0,9 тыс. строк) + `gurps-gcs.js` (обмен с GCS: импорт и выгрузка .gcs, исходная запись хранится в поле `gcs` записи), `gurps-gmx.js` (обмен с gmentor в его XML: импорт через `fromGCS`, выгрузка из исходного XML записи `gcs._gmx`), `gurps-rules.js` (требования, шаблоны расы и класса, проверка персонажа), `gurps-book.js` (компендиум), `gurps-combat.js` (атаки, защиты, травма). `systems.js` импортирует все части, поэтому реестр систем отдает полный движок.
+- **Методы объекта движка** (`split-engine.py`, `split-attach.py`). Часть импортирует движок и дописывает ему методы. Так разобран GURPS: `engine-gurps.js` (расчеты, 0,9 тыс. строк) + `gurps-gcs.js` (обмен с GCS: импорт и выгрузка .gcs, исходная запись хранится в поле `gcs` записи), `gurps-edit.js` (окно записи с модификаторами и ценой, общая библиотека модификаторов, меню правой кнопкой, переименование в списке; для листа, «Создания» и справочника), `gurps-gmx.js` (обмен с gmentor в его XML: импорт через `fromGCS`, выгрузка из исходного XML записи `gcs._gmx`), `gurps-rules.js` (требования, шаблоны расы и класса, проверка персонажа), `gurps-book.js` (компендиум), `gurps-combat.js` (атаки, защиты, травма). `systems.js` импортирует все части, поэтому реестр систем отдает полный движок.
 - **Фабрика с доступом к переменным** (`split-inner.js`). Диапазон строк изнутри большой функции уходит в `make<Имя>(X)`; X — объект с геттерами (и сеттерами) на переменные исходного модуля. Обращения переписывает разбор областей видимости, а не поиск по тексту. Так разобраны хроника (`chron.js` + `chron-views.js`, `chron-events.js`, `chron-graph.js`), лор (`lore.js` + `lore-views.js`, `lore-events.js`), компендиум (`rules.js` + `rules-compendium.js`), редактор шаблона (`tpl.js` + `tpl-editor.js`).
 - **Фасад** (`split-util.py`). `util.js` только импортирует и отдает имена; сами функции лежат в `u-base.js` (основа), `u-dice.js` (кубы и корзина), `u-themes.js` (темы и шрифты), `u-inv.js` (инвентарь), `u-ammo.js` (боезапас). Остальные модули по-прежнему импортируют из `util.js`.
 

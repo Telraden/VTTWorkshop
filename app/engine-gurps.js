@@ -257,7 +257,7 @@ const GURPS4 = (() => {
     let n = 0;
     for (const x of d.equip || []) {
       const X = eqx(x);
-      if (!X.dr || !Inv.carried(d.equip, x, 'equipped') || !Inv.worn(d.equip, x)) continue;
+      if (!X.dr || x.disabled || x.destroyed || !Inv.carried(d.equip, x, 'equipped') || !Inv.worn(d.equip, x)) continue;
       for (const q of X.dr) {
         if (!(q.loc || []).includes(gl)) continue;
         if (!specOk(q.spec, type)) continue;
@@ -589,7 +589,7 @@ const GURPS4 = (() => {
     const out = [];
     // оружие предметов в руках и природные атаки черт (Клыки и когти, Природная атака)
     const src = [
-      ...(d.equip || []).filter(x => Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)),
+      ...(d.equip || []).filter(x => !x.disabled && !x.destroyed && Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)),
       ...(d.traits || []).filter(t => (t.weapons || []).length).map(t => ({ name: t.ru || t.name, weapons: t.weapons, trait: true })),
     ];
     for (const e of src)
@@ -650,7 +650,7 @@ const GURPS4 = (() => {
           rcl: w.recoil || '',
           shots: bp ? bp.shots : w.shots || '',
           ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) } } : {}),
-          ...(e.trait ? { natural: true } : {}),
+          ...(e.trait ? { natural: true } : { eqi: d.equip.indexOf(e) }),
           ...(bp || wnote ? { note: wnote } : {}),
           parry:
             w.parry && !/no/i.test(w.parry) && best != null ? Math.floor(best / 2) + 3 + (pm ? Number(pm[0]) : 0) + C.parryBonus : null,
@@ -744,6 +744,8 @@ const GURPS4 = (() => {
   // описание записи библиотеки: что известно из данных (цена, тип, бонусы, модификаторы, заметки, страница)
   // Описание черты: по точному названию, затем по названию без уточнения в скобках; все фобии — одно общее описание.
   const descOf = (S, x) => {
+    // свое описание записи персонажа (изменено пользователем или пришло из gmentor) важнее библиотечного
+    if (x && typeof x === 'object' && x.desc) return x.desc;
     const D = (S.lib || {}).desc || {},
       n = String((x && x.name) || '');
     // навыки лежат под ключом «s|название» (названия черт и навыков совпадают: Flight, Mimicry), техники — «q|», заклинания — «p|»
@@ -796,9 +798,108 @@ const GURPS4 = (() => {
     const I = (S.lib || {}).icons || {},
       n = String((x && x.name) || ''),
       v = I[kind + '|' + n] || I[kind + '|' + n.split(' (')[0]];
-    if (!v) return x && x.icon ? (/\.svg$/i.test(x.icon) ? `<span class="g-ic" style="--i:url('${x.icon}')"></span>` : icoTag(x.icon)) : '';
-    const f = `systems/${S.libFrom || S.base || S.id}/icons/${v[0] === 'i' ? 'items' : 'categories'}/${v.slice(2)}.svg`;
-    return `<span class="g-ic" style="--i:url('${f}')"></span>`;
+    if (x && x.icon) return /\.svg$/i.test(x.icon) ? `<span class="g-ic" style="--i:url('${x.icon}')"></span>` : icoTag(x.icon);
+    if (kind === 'e') return eqIcon(S, x);
+    const c = v || (x ? 'c/' + catIcon(kind, x) : '');
+    return c ? icFile(S, c) : '';
+  };
+  const icFile = (S, v) =>
+    `<span class="g-ic" style="--i:url('systems/${S.libFrom || S.base || S.id}/icons/${v[0] === 'i' ? 'items' : 'categories'}/${v.slice(2)}.svg')"></span>`;
+  // значок по категории: навык — по меткам, черта — по виду и знаку стоимости, заклинание — по школе
+  const SKC = [
+    [/Technique/, 'technique'],
+    [/Melee/, 'melee'],
+    [/Ranged/, 'ranged'],
+    [/Vehicle/, 'vehicle'],
+    [/Alchemy/, 'alchemy'],
+    [/Medical/, 'medical'],
+    [/Natural Science/, 'natural-science'],
+    [/Social Science/, 'social-science'],
+    [/Repair|Maintenance/, 'repair'],
+    [/Craft/, 'craft'],
+    [/Arts|Entertainment/, 'arts'],
+    [/Athletic/, 'athletic'],
+    [/Outdoor|Exploration/, 'outdoor'],
+    [/Animal/, 'animal'],
+    [/Plant/, 'plant'],
+    [/Criminal|Street/, 'criminal'],
+    [/Spy/, 'spy'],
+    [/Police/, 'police'],
+    [/Military/, 'military'],
+    [/Business/, 'business'],
+    [/Magical|Occult/, 'magical'],
+    [/Esoteric/, 'esoteric'],
+    [/Design|Invention|Engineer/, 'design'],
+    [/Technical/, 'technical'],
+    [/Humanities/, 'humanities'],
+    [/Knowledge|Scholarly/, 'knowledge'],
+    [/Social/, 'social'],
+    [/Everyman/, 'everyman'],
+    [/Cinematic/, 'cinematic'],
+    [/Combat|Weapon/, 'melee'],
+  ];
+  const catIcon = (kind, x) => {
+    const tg = (x.tags || []).join(' ');
+    if (kind === 's') return 'skill-' + ((SKC.find(([r]) => r.test(tg)) || [])[1] || 'generic');
+    if (kind === 'p') {
+      const co = String((x.college || [])[0] || '')
+        .toLowerCase()
+        .replace(/\b(and|&)\b/g, ' ')
+        .replace(/[^a-z]+/g, '-')
+        .replace(/^-|-$/g, '');
+      return co ? 'college-' + co : 'skill-magical';
+    }
+    for (const [r, f] of [
+      [/Perk/, 'perk'],
+      [/Quirk/, 'quirk'],
+      [/Language/, 'language'],
+      [/Wealth/, 'wealth'],
+      [/Talent/, 'talent'],
+      [/Attribute/, 'attribute'],
+      [/Reputation/, 'reputation'],
+    ])
+      if (r.test(tg)) return 'trait-' + f;
+    const dis = /Disadvantage/.test(tg) || (!/Advantage/.test(tg) && (Number(x.base_points) || 0) + (Number(x.points_per_level) || 0) < 0);
+    const k = (tg.match(/Supernatural|Exotic|Social|Mental|Physical/) || ['Physical'])[0].toLowerCase();
+    return `trait-${k}-${dis ? 'dis' : 'adv'}`;
+  };
+  // значок снаряжения: оружие — значок его умения, иначе по виду предмета (метки, название)
+  const EQI = [
+    [/Shield|щит/i, 'shield'],
+    [/Armor|Headgear|Gloves|Footwear|Suit|брон|доспех|шлем|перчат|ботин|сапог|кольчуг/i, 'u-armor'],
+    [/magazine|clip|обойм|магазин/i, 'u-magazine'],
+    [/Ammunition|AmmoType|патрон|стрел|болт|\bпул/i, 'u-ammo'],
+    [/quiver|колчан|кобур|holster/i, 'u-container'],
+    [/backpack|рюкзак|сумк|\bbag|pouch|подсумк|разгрузк|\bvest|мешок|sack|ранец/i, 'backpack'],
+    [/Potion|Ointment|Pastille|Powder|зель|мазь|эликсир/i, 'u-potion'],
+    [/Money|Coin|монет|деньг|\$/i, 'u-coins'],
+    [/Powerstone|камень силы/i, 'u-rune'],
+    [/Medical|First Aid|аптеч|медиц|обезбол|гипс|стимул|ожог|бинт|лекар/i, 'u-heal'],
+    [/scroll|свиток/i, 'u-scroll'],
+    [/book|книг|справочн|grimoire|гримуар/i, 'u-spellbook'],
+    [/Optics|Sensor|scope|прицел|бинокл|лазер|очки|goggles/i, 'u-target'],
+    [/Communication|радио|рация|телефон|компьютер/i, 'u-chat'],
+    [/watch|часы|compass|компас/i, 'u-compass-rose'],
+    [/lamp|lantern|torch|flashlight|фонар|факел|ламп|свеч/i, 'u-light-source'],
+    [/Clothing|одежд|плащ|куртк|костюм|рубах/i, 'u-equipment'],
+    [/Camping|Survival|Food|веревк|палатк|спальн|фляг|бурдюк|паек|пайк|пищ|еда|флакон/i, 'package'],
+    [/Tools|Thief|инструмент|набор|kit|лаборат|отмычк|снаряжени/i, 'u-builder-item'],
+  ];
+  const eqIcon = (S, x) => {
+    if (!x) return '';
+    const I = (S.lib || {}).icons || {},
+      t = [...(x.tags || []), x.name || '', x.ru || '', x.grp || ''].join(' '),
+      own = (EQI.find(([r]) => r.test(t)) || [])[1],
+      W = x.weapons || [];
+    if (W.length && !/u-magazine|u-ammo|shield/.test(own || '')) {
+      for (const w of W)
+        for (const d of (w.defaults || []).filter(q => q.type === 'skill' && !q.modifier)) {
+          const v = I['s|' + d.name];
+          if (v) return icFile(S, v);
+        }
+      return `<svg class="i g-ic s" aria-hidden="true"><use href="#i-${W.some(w => w.range || w.ranged) ? 'u-attack-ranged' : 'u-weapon'}"/></svg>`;
+    }
+    return `<svg class="i g-ic s" aria-hidden="true"><use href="#i-${own || 'u-equipment'}"/></svg>`;
   };
   const about = (S, x) =>
     [
@@ -1053,4 +1154,35 @@ GURPS4.fit = (S, d, it) => {
     mid = T.find(n => /^(Skinny|Fat|Dwarfism)$/i.test(n));
   const n = big || mid;
   return n ? { k: big ? 1.2 : 1.1, why: `${big ? '+20%' : '+10%'} за подгонку по фигуре: ${n} (B20)` } : null;
+};
+
+// Прочность предмета (Basic Set, с. 483, «Damage to Objects»). ЕЖ: 4 × ∛вес (фунты) у сложных предметов (механизмы, огнестрел,
+// приборы — Unliving) и 8 × ∛вес у цельных (клинки, топоры, щиты, дубины — Homogenous), округление вверх; ведущий может
+// поправить. ЗД: 10 у механизмов, 12 у цельных. Свое значение у предмета (hpMax, ht) важнее расчетного.
+GURPS4.objSolid = e => {
+  const W = e.weapons || [],
+    t = (e.tags || []).join(' ') + ' ' + (e.name || '');
+  if (/shield|щит/i.test(t)) return true;
+  if (W.some(w => /^(Guns|Beam|Gunner|Liquid Projector)/.test(((w.defaults || []).find(x => x.type === 'skill') || {}).name || '')))
+    return false;
+  return W.length > 0 && !W.some(w => w.shots && !/^T/i.test(String(w.shots)));
+};
+GURPS4.objHP = e => {
+  if (Number(e.hpMax) > 0) return Number(e.hpMax);
+  const w = GURPS4.lbs(e.weight) || 0;
+  return Math.max(1, Math.ceil((GURPS4.objSolid(e) ? 8 : 4) * Math.cbrt(w) - 1e-9));
+};
+GURPS4.objHT = e => (Number(e.ht) > 0 ? Number(e.ht) : GURPS4.objSolid(e) ? 12 : 10);
+// состояние по ЕЖ (с. 483): цел, поврежден (< 1/3), 0 и ниже — бросок ЗД при использовании, −ЕЖ — бросок на разрушение, −5×ЕЖ — уничтожен
+GURPS4.objState = e => {
+  const H = GURPS4.objHP(e),
+    cur = H - (Number(e.hpLost) || 0);
+  if (e.destroyed) return { cur, H, k: 'gone', txt: 'уничтожен' };
+  if (e.disabled) return { cur, H, k: 'off', txt: 'выведен из строя' };
+  if (cur <= -5 * H) return { cur, H, k: 'gone', txt: 'уничтожен' };
+  if (cur <= -H) return { cur, H, k: 'crit', txt: 'на грани разрушения: бросок ЗД, при провале уничтожен' };
+  if (cur <= 0) return { cur, H, k: 'bad', txt: 'сломан: бросок ЗД при каждом использовании' };
+  if (cur < H / 3) return { cur, H, k: 'low', txt: 'поврежден: может работать хуже' };
+  if (cur < H) return { cur, H, k: 'hurt', txt: 'поцарапан' };
+  return { cur, H, k: 'ok', txt: 'цел' };
 };

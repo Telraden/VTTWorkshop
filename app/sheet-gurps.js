@@ -20,11 +20,26 @@ const GSheet = (() => {
   const G = GURPS4,
     calc = () => G.calc(D);
   // боезапас: оружие дальнего боя из снаряжения и магазины к нему
+  // оружие с боезапасом: дальнобойное с характеристикой «Выстрелы»; метательное (T…) и рукопашное — без магазинов
+  const ammoW = x => (x.weapons || []).some(w => (w.ranged || w.range) && w.shots && !/^T/i.test(String(w.shots).trim()));
+  const ammoRow = w => {
+    if (blank || !w.ranged || w.eqi == null || w.eqi < 0) return '';
+    const it = (D.equip || [])[w.eqi];
+    if (!it || !ammoW(it)) return '';
+    Ammo.ctx = {
+      eq: D.equip,
+      save: () => {
+        save();
+        rerender();
+      },
+    };
+    return `<tr class="g-ammo"><td colspan="6">${Ammo.inline(D.equip, it)}</td></tr>`;
+  };
   const ammoBox = () => {
     if (blank) return '';
     const eq = D.equip || [],
-      W = eq.filter(x => !x.mag && (x.weapons || []).some(w => w.ranged || w.range || w.accuracy || w.shots));
-    if (!W.length && !Ammo.mags(eq).length) return '';
+      W = eq.filter(x => !x.mag && ammoW(x));
+    if (!Ammo.mags(eq).length && !W.length) return '';
     Ammo.ctx = {
       eq,
       save: () => {
@@ -32,7 +47,7 @@ const GSheet = (() => {
         rerender();
       },
     };
-    return Ammo.panel(eq, W, { gurps: true });
+    return Ammo.panel(eq, W, { gurps: true, noWeapons: true });
   };
   // бросок 3d6 под уровень с поправками от состояний (шок, позы, оглушение, захват)
   const R = (title, target, kind = '', attr = '', dmg = '') => {
@@ -64,6 +79,28 @@ const GSheet = (() => {
     Campaign.bind(sys, c, save, blank);
   }
   const ED = () => !blank && Sheet.editing();
+  // вид навыка по меткам библиотеки GCS (первое совпадение по порядку); универсальные («Наука!») — отдельно
+  const SK_CATS = [
+    ['Универсальные', s => /!\s*$/.test(s.name || '')],
+    ['Боевые', t => /combat|weapon|martial/i.test(t)],
+    ['Магия и оккультное', t => /magic|occult|esoteric|alchemy/i.test(t)],
+    ['Медицина', t => /medical/i.test(t)],
+    ['Атлетика', t => /athletic/i.test(t)],
+    ['Социальные', t => /social(?! sciences)|business|police/i.test(t)],
+    ['Улица и тайное', t => /criminal|street|spy/i.test(t)],
+    ['Транспорт', t => /vehicle/i.test(t)],
+    ['Ремесло и техника', t => /repair|maint|craft|design|invention|engineer/i.test(t)],
+    ['Искусство', t => /arts|entertainment/i.test(t)],
+    ['Природа и выживание', t => /outdoor|exploration|animal|plant/i.test(t)],
+    ['Знания', t => /knowledge|science|scholarly|humanities|technical/i.test(t)],
+    ['Военное дело', t => /military/i.test(t)],
+    ['Бытовые', t => /everyman/i.test(t)],
+  ];
+  const skCat = s => {
+    const t = (s.tags || []).join(' | ');
+    for (const [n, f] of SK_CATS) if (n === 'Универсальные' ? f(s) : f(t)) return n;
+    return 'Прочее';
+  };
   // вид инвентаря (хранится у персонажа): вкладка, размер надписей s|m|l, число столбцов 1–3
   // убрать предмет: обвесы уходят с ним, содержимое контейнера перекладывается туда, где лежал контейнер
   const dropItem = x => {
@@ -76,9 +113,29 @@ const GSheet = (() => {
     const v = (D.invView = D.invView || {});
     if (!['s', 'm', 'l'].includes(v.fs)) v.fs = 'm';
     v.cols = Math.min(3, Math.max(1, Number(v.cols) || 1));
-    if (v.tab && !(D.invTabs || []).includes(v.tab)) v.tab = '';
+    if (v.tab && !v.tab.startsWith('auto:') && !(D.invTabs || []).includes(v.tab)) v.tab = '';
     v.tab = v.tab || '';
+    if (!Array.isArray(v.closed)) v.closed = [];
     return v;
+  };
+  // категории инвентаря собираются сами по свойствам предмета (вкладки «Оружие», «Броня»…)
+  const invCatOf = e => {
+    const t = (e.tags || []).join(' ') + ' ' + (e.grp || ''),
+      n = (e.name || '') + ' ' + (e.ru || ''),
+      W = (e.weapons || []).length,
+      out = [];
+    if (W) out.push('Оружие');
+    if ((e.dr || []).length || /armor|shield|helmet|headgear|gloves|footwear|доспех|щит|брон|шлем|перчат|обувь/i.test(t)) out.push('Броня');
+    if (!W && /ammunition|ammo|боеприпас|патрон|стрела|болт/i.test(t + ' ' + n)) out.push('Боеприпасы');
+    if (e.att || /модификатор оружия|weapon modifier/i.test(t)) out.push('Обвесы');
+    if (/money|деньги|монет|coin/i.test(t + ' ' + n)) out.push('Деньги');
+    if (/med|медицин|мед обор|аптечк|first aid/i.test(t + ' ' + n)) out.push('Медицина');
+    return out;
+  };
+  const invCats = L => {
+    const m = new Map();
+    L.forEach(e => invCatOf(e).forEach(k => m.set(k, (m.get(k) || 0) + 1)));
+    return ['Оружие', 'Броня', 'Боеприпасы', 'Обвесы', 'Медицина', 'Деньги'].filter(k => m.has(k)).map(k => [k, m.get(k)]);
   };
   // навык-универсал («Наука!», «Оружие!»): какие навыки он заполняет — по ним засчитываются требования других записей
   const isWild = s => /!\s*$/.test(String(s.name || ''));
@@ -86,7 +143,9 @@ const GSheet = (() => {
     if (!isWild(s)) return '';
     const L = (s.covers || []).filter(Boolean);
     return HTM`<div class="g-wild small muted">заполняет: ${L.length ? esc(L.join(', ')) : 'не указано'}${
-      ED() ? ` <button type="button" class="btn ghost sm" data-gcov="${D.skills.indexOf(s)}">Указать</button>` : ''
+      blank
+        ? ''
+        : ` <button type="button" class="btn ghost sm" data-gcov="${D.skills.indexOf(s)}" title="Какие навыки покрывает: засчитываются в требованиях и не ниже уровня универсала">Указать</button>`
     }</div>`;
   }
   // очки как в GURPS Game Aid: стартовые, заработанные, осталось и на что потрачено (раса — своей строкой);
@@ -261,33 +320,53 @@ const GSheet = (() => {
           </table>\
           </section>`;
       const c = calc(),
+        // название для показа: у записи из переведенного файла gmentor специализация уже стоит в названии — не повторяем
+        shown = s => (/[а-яё]/i.test(s.name) && /\)\s*$/.test(s.name) ? s.name : G.sName(s)),
         L = (D.skills || [])
           .filter(s => !s.tech)
           .map(s => ({ s, r: G.skillLevel(D, s, c) }))
-          .sort((a, b) => a.s.name.localeCompare(b.s.name));
+          .sort((a, b) => (G.ruName(S, 's', a.s) || shown(a.s)).localeCompare(G.ruName(S, 's', b.s) || shown(b.s), 'ru'));
+      // группы навыков: по видам (из меток библиотеки GCS), по атрибутам или одним списком; своя группа записи (grp) важнее
+      const mode = ['cat', 'attr', 'none'].includes(D.skView) ? D.skView : 'cat',
+        grpOf = s => (s.grp ? s.grp : mode === 'attr' ? G.ANAME[G.attrOf(s)] || G.attrOf(s).toUpperCase() : skCat(s)),
+        order = mode === 'cat' ? SK_CATS.map(x => x[0]) : mode === 'attr' ? ['ЛВ', 'ИН', 'ЗД', 'СЛ', 'Восприятие', 'Воля'].map(x => x) : [],
+        G2 =
+          mode === 'none'
+            ? [['', L]]
+            : [...new Set(L.map(x => grpOf(x.s)))]
+                .sort(
+                  (x, y) =>
+                    (order.indexOf(x) < 0 ? 99 : order.indexOf(x)) - (order.indexOf(y) < 0 ? 99 : order.indexOf(y)) ||
+                    x.localeCompare(y, 'ru')
+                )
+                .map(g => [g, L.filter(x => grpOf(x.s) === g)]);
+      const tr = ({ s, r }) =>
+        HTM`<tr data-grec="s|${D.skills.indexOf(s)}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 's', s)}${G.nameHtml(S, 's', s, shown(s))}${wildHtml(s)}</td><td class="muted">${
+          r.rel == null ? '' : (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel
+        }</td>\
+          <td class="muted">${
+            ED()
+              ? HTM`<span class="stepper"><button type="button" data-ges="${D.skills.indexOf(s)}|-1">−</button><b>${s.points || 0}</b>\
+                <button type="button" data-ges="${D.skills.indexOf(s)}|1">+</button></span>`
+              : s.points || 0
+          }\
+          </td>\
+          <td>${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>\
+          </td>\
+          </tr>`;
       return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
-        навык</button>\
+        навык</button><span class="seg g-skv" title="Как группировать навыки">${[
+          ['cat', 'По видам'],
+          ['attr', 'По атрибутам'],
+          ['none', 'Списком'],
+        ]
+          .map(([k, n]) => `<button type="button" class="${mode === k ? 'on' : ''}" data-gskv="${k}">${n}</button>`)
+          .join('')}</span>\
         </div>${
           L.length
-            ? HTM`<table class="g-sk"><tr><th>Навык</th><th>Отн.</th><th>Оч.</th><th>Ур.</th></tr>${L.map(
-                ({ s, r }) =>
-                  HTM`<tr><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 's', s)}${G.nameHtml(S, 's', s, G.sName(s))}${wildHtml(s)}</td><td class="muted">${
-                    r.rel == null ? '' : (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel
-                  }</td>\
-                    <td class="muted">${
-                      ED()
-                        ? HTM`<span class="stepper"><button type="button" data-ges="${D.skills.indexOf(s)}|-1">−</button><b>${s.points || 0}</b>\
-                          <button type="button" data-ges="${D.skills.indexOf(s)}|1">+</button></span>`
-                        : s.points || 0
-                    }\
-                    </td>\
-                    <td>${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}${
-                      ED()
-                        ? ` <button type="button" class="x" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>`
-                        : ''
-                    }\
-                    </td>\
-                    </tr>`
+            ? HTM`<table class="g-sk g-skt"><tr><th>Навык</th><th>Отн.</th><th>Оч.</th><th>Ур.</th></tr>${G2.map(
+                ([g, X]) =>
+                  (g ? `<tr class="g-grp-h"><th colspan="4">${esc(g)} <small>${X.length}</small></th></tr>` : '') + X.map(tr).join('')
               ).join('')}\
               </table>`
             : '<p class="muted">Нет навыков. Добавь во вкладке «Создание».</p>'
@@ -329,10 +408,10 @@ const GSheet = (() => {
               ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th>Длит.</th><th>Ур.</th>\
                 </tr>${L.map(s => {
                   const r = G.skillLevel(D, { ...s, _spell: true }, c);
-                  return HTM`<tr><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
+                  return HTM`<tr data-grec="p|${D.spells.indexOf(s)}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
                     <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td>${
                       r.lvl == null ? '—' : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
-                    }</td>\
+                    }<button type="button" class="ib x g-del" data-gedel="spells|${D.spells.indexOf(s)}" title="Убрать заклинание">×</button></td>\
                     </tr>`;
                 }).join('')}\
                 </table>`
@@ -363,7 +442,7 @@ const GSheet = (() => {
             ? HTM`<table class="g-sk g-wp"><tr><th>Оружие</th><th>Режим</th><th>Урон</th><th>${''}Досяг./дальн., ${G.lName(S, D)}</th><th>Парир.</th>\
               <th>Навык</th></tr>${W.map(
                 w =>
-                  HTM`<tr><td>${G.nameHtml(S, 'e', w.item)}${
+                  HTM`<tr><td>${G.iconOf(S, 'e', (D.equip || [])[w.eqi] || { name: w.item, weapons: [w] })}${G.nameHtml(S, 'e', w.item)}${
                     w.bow
                       ? w.bow.own && ED()
                         ? ` <label class="small" title="СЛ лука или арбалета задается при покупке; по ней считаются урон и дальность (Basic Set, с. 270)">СЛ ${
@@ -383,7 +462,7 @@ const GSheet = (() => {
                         : R(w.item + ': ' + (w.skillName || 'атака'), w.skill, w.ranged ? 'ratk' : 'atk', 'dx', w.damage)
                     }\
                     </td>\
-                    </tr>`
+                    </tr>` + ammoRow(w)
               ).join('')}\
               </table>`
             : ''
@@ -450,41 +529,146 @@ const GSheet = (() => {
         c = calc(),
         wOf = e => G.lbs(e.weight) * (Number(e.qty) || 1),
         wIn = b => Inv.kids(L, b).reduce((n, k) => n + wOf(k) + wIn(k), 0);
-      // вид инвентаря персонажа: вкладка, размер надписей, число столбцов
+      // вид инвентаря персонажа: вкладка, поиск, размер надписей, число столбцов, свернутые разделы
       const V = invView(),
-        tabs = D.invTabs || [],
-        top = e => {
-          let x = e;
-          for (let n = 0; n < 8 && Inv.parent(L, x); n++) x = Inv.parent(L, x);
-          return x;
-        },
-        inTab = e => !V.tab || (top(e).tab || '') === V.tab;
-      const ruE = x => G.ruName(S, 'e', x) || x.name,
+        ruE = x => G.ruName(S, 'e', x) || x.name,
         money = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
-      // действия строки видны всегда: продать за полцены и убрать
+      // вкладки: категории создаются сами по свойствам предметов, свои — вид на тот же инвентарь (предмет не копируется,
+      // один предмет может быть в нескольких вкладках)
+      const cats = invCats(L),
+        utabs = D.invTabs || [],
+        q = String(V.q || '')
+          .trim()
+          .toLowerCase(),
+        inTab = e =>
+          !V.tab || (V.tab.startsWith('auto:') ? invCatOf(e).includes(V.tab.slice(5)) : (e.tabs || (e.tab ? [e.tab] : [])).includes(V.tab)),
+        inQ = e => !q || (ruE(e) + ' ' + (e.name || '') + ' ' + (e.notes || '')).toLowerCase().includes(q),
+        on = !!(V.tab || q),
+        hit = e => inTab(e) && inQ(e),
+        // видно: подходит само или в нем есть подходящее (фильтр и поиск работают и внутри контейнеров)
+        vis = (e, n = 0) => !on || hit(e) || (n < 8 && Inv.kids(L, e).some(k => vis(k, n + 1)));
+      // действия строки видны всегда: продать за полцены и убрать; во своей вкладке — еще «убрать из вкладки»
       const acts = (e, i) =>
-        HTM`<td class="inv-act"><button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
+        HTM`<td class="inv-act">${
+          V.tab && !V.tab.startsWith('auto:')
+            ? `<button type="button" class="ib" data-geuntab="${i}" title="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)">−</button>`
+            : ''
+        }<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
       const att = (e, dep = 0) => {
         const i = L.indexOf(e);
-        return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> <span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span></td>\
+        return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${G.iconOf(S, 'e', e)}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${
+          fxOf(e).length || e.notes
+            ? `<div class="inv-fx">${fxOf(e)
+                .map(x => `<span>${esc(x)}</span>`)
+                .join('')}${e.notes ? `<small class="muted">${esc(String(e.notes).slice(0, 90))}</small>` : ''}</div>`
+            : ''
+        }</td>\
           <td>${e.qty || 1}</td><td class="muted">${G.wf(S, D, e.weight)}</td><td class="muted">${G.pf(S, e)}</td><td></td><td></td>${acts(e, i)}</tr>`;
       };
       // вложенный контейнер (обойма в разгрузке) — строкой в разделе родителя, его содержимое — строками с отступом
       const nested = e => Inv.inBox(L, e) && Inv.isBox(L, e);
+      // вложенный контейнер, где лежит один вид предметов: показывается одной строкой, содержимое — бейджем в ней
+      const flatKid = e => {
+        if (!nested(e)) return null;
+        const K = Inv.kids(L, e).filter(k => !k.att);
+        return K.length === 1 && !Inv.isBox(L, K[0]) ? K[0] : null;
+      };
+      // одинаковые строки подряд (7 одинаковых обойм) — одной строкой «×7», раскрываются по нажатию
+      const sig = e => {
+        const k = flatKid(e);
+        return [
+          e.name,
+          e.ru || '',
+          e.qty || 1,
+          e.weight,
+          e.value,
+          e.notes || '',
+          nested(e) && !k ? Math.random() : '',
+          k ? [k.name, k.qty || 1].join('|') : '',
+          Inv.atts(L, e).length,
+        ].join('¦');
+      };
+      const grouped = items => {
+        const out = [];
+        for (const e of items) {
+          const g = out[out.length - 1];
+          if (g && sig(g[0]) === sig(e)) g.push(e);
+          else out.push([e]);
+        }
+        return out;
+      };
+      V.exp = V.exp || [];
+      // характеристики оружия под предметом (как в gmentor): по режимам — урон, умение, досягаемость, парирование,
+      // точность, дальность, скорострельность, выстрелы, громоздкость, отдача, СЛ
+      const WC = G.weapons(D, c);
+      const wstats = e =>
+        (e.weapons || [])
+          .map(w => {
+            const m = WC.find(y => y.item === e.name && (y.usage || '') === (w.usage || '')),
+              F = [
+                ['', m ? m.damage : w.damage],
+                ['умение', m && m.skill != null ? m.skill : ''],
+                ['дос.', w.reach],
+                ['пар.', m && m.parry != null ? m.parry + (m.parryTag || '') : w.parry],
+                ['блок', m && m.block != null ? m.block : ''],
+                ['точн.', w.accuracy],
+                ['дальн.', w.range],
+                ['скор.', w.rate_of_fire],
+                ['выстр.', w.shots],
+                ['громоздк.', w.bulk],
+                ['отдача', w.recoil],
+                ['СЛ', w.strength],
+              ].filter(([, v]) => v !== undefined && v !== null && v !== '' && !/^no$/i.test(String(v)));
+            return `<div class="inv-ws">${w.usage ? `<i>${esc(w.usage)}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
+          })
+          .join('');
+      // что дает обвес: из модификатора gmentor (fx) или из заметки
+      const fxOf = e => [...((e.gcs || {}).fx || e.fx || [])];
+      // качество: обвес «Отличное качество…» или своя отметка качества предмета
+      const qualOf = e =>
+        Inv.atts(L, e)
+          .filter(a => /качеств|quality/i.test(a.name + ' ' + (a.tags || []).join(' ')))
+          .map(a =>
+            /отличн|fine/i.test(a.name)
+              ? /very|превосх/i.test(a.name)
+                ? 'превосходное'
+                : 'отличное'
+              : /дешев|cheap/i.test(a.name)
+                ? 'дешевое'
+                : 'хорошее'
+          );
       const row = (e, dep = 0) => {
         const i = L.indexOf(e),
           hasW =
             (e.weapons || []).length ||
             /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || ''));
         return (
-          HTM`<tr draggable="true" data-gedrag="${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи: на другой предмет — поставить перед ним, на контейнер — положить внутрь, на вкладку — перенести туда"><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : ''}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
-            nested(e) ? ` <small class="muted">внутри ${G.wf(S, D, wIn(e))}</small>` : ''
-          }${
+          HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи: на другой предмет — поставить перед ним, на контейнер — положить внутрь, на свою вкладку — добавить туда. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
+            flatKid(e)
+              ? (k =>
+                  ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${G.iconOf(S, 'e', k)}${k.qty || 1} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
+                  flatKid(e)
+                )
+              : nested(e)
+                ? ` <small class="muted">внутри ${G.wf(S, D, wIn(e))}</small>`
+                : ''
+          }${qualOf(e).length ? ` <span class="inv-q8" title="Качество оружия (Basic Set, с. 274, 280)">${esc(qualOf(e)[0])}</span>` : ''}${
+            fxOf(e).length && !Inv.isAtt(L, e)
+              ? `<span class="inv-fx in">${fxOf(e)
+                  .map(x => `<span>${esc(x)}</span>`)
+                  .join('')}</span>`
+              : ''
+          }${(() => {
+            const st = G.objState ? G.objState(e) : { k: 'ok' };
+            return st.k === 'ok'
+              ? ''
+              : ` <span class="inv-dur ${st.k}" title="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Изменить» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
+          })()}${e.notes ? `<small class="muted inv-note"> · ${esc(String(e.notes).slice(0, 60))}</small>` : ''}${
             ED()
               ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\
                 <input type="checkbox" data-gebox="${i}"${Inv.isBox(L, e) ? ' checked' : ''}><span>контейнер</span></label>`
               : ''
-          }\
+          }${(e.weapons || []).length ? wstats(e) : ''}\
             </td>
         \
             <td>${
@@ -511,9 +695,9 @@ const GSheet = (() => {
           Inv.atts(L, e)
             .map(a => att(a, dep))
             .join('') +
-          (nested(e) && dep < 6
+          (nested(e) && !flatKid(e) && dep < 6
             ? Inv.kids(L, e)
-                .filter(k => !k.att)
+                .filter(k => !k.att && vis(k))
                 .map(k => row(k, dep + 1))
                 .join('')
             : '')
@@ -521,35 +705,225 @@ const GSheet = (() => {
       };
       const head =
         '<tr><th>Предмет</th><th>Кол.</th><th>Вес</th><th>Цена</th><th title="Надето или в руках">Над.</th><th title="С собой">С соб.</th><th></th></tr>';
-      const tbl = items => `<table class="g-sk g-inv-t">${head}${items.map(e => row(e)).join('')}</table>`;
-      const tabBar = HTM`<div class="inv-tabs" role="tablist" aria-label="Вкладки инвентаря">${['', ...tabs]
-        .map(
-          t =>
-            `<button type="button" role="tab" class="inv-tab${V.tab === t ? ' on' : ''}" aria-selected="${V.tab === t}" data-getab="${esc(t)}" data-getabdrop="${esc(t)}">${esc(t || 'Все')}${
-              t && V.tab === t
-                ? `<span class="x" data-getabdel="${esc(t)}" title="Убрать вкладку (предметы останутся во «Всех»)">×</span>`
-                : ''
-            }</button>`
-        )
-        .join('')}<button type="button" class="inv-tab add" data-getabadd="1" title="Новая вкладка">+</button></div>`;
-      const view = HTM`<div class="inv-view"><span class="seg" title="Размер надписей">${[
-        ['s', 'А', 'Мелко'],
-        ['m', 'А', 'Обычно'],
-        ['l', 'А', 'Крупно'],
-      ]
-        .map(([k, n, t]) => `<button type="button" class="fs-${k}${V.fs === k ? ' on' : ''}" data-gefs="${k}" title="${t}">${n}</button>`)
-        .join('')}</span><span class="seg" title="Столбцы">${[1, 2, 3]
-        .map(
-          n =>
-            `<button type="button" class="${V.cols === n ? 'on' : ''}" data-gecols="${n}" title="${n} ${n === 1 ? 'столбец' : 'столбца'}">${'▮'.repeat(n)}</button>`
-        )
-        .join('')}</span></div>`;
-      const secs = Inv.sections(L)
-        .filter(sec => !sec.box || !Inv.inBox(L, sec.box))
-        .map(sec => (sec.box ? { ...sec, items: Inv.kids(L, sec.box).filter(k => !k.att) } : sec))
-        .filter(sec => (sec.box ? inTab(sec.box) : true))
-        .map(sec => ({ ...sec, items: sec.items.filter(inTab) }))
-        .filter(sec => sec.box || sec.items.length || !V.tab);
+      let headDone = false;
+      const tbl = items => {
+        const h = headDone ? '' : head;
+        headDone = true;
+        return `<table class="g-sk g-inv-t">${h}${grouped(items)
+          .map(g => {
+            if (g.length === 1) return row(g[0]);
+            const key = Inv.id(g[0]),
+              open = V.exp.includes(key),
+              k = flatKid(g[0]),
+              tot = k ? g.length * (Number(k.qty) || 1) : 0;
+            return (
+              row(g[0]).replace(
+                /(<td>)/,
+                `$1<button type="button" class="inv-grp${open ? ' on' : ''}" data-gegrp="${esc(key)}" title="${open ? 'Свернуть' : 'Показать каждый'}: одинаковых ${g.length}">×${g.length}${tot ? ` <small>всего ${tot}</small>` : ''}</button>`
+              ) +
+              (open
+                ? g
+                    .slice(1)
+                    .map(e => row(e).replace('<tr ', '<tr data-grp-sub="1" '))
+                    .join('')
+                : '')
+            );
+          })
+          .join('')}</table>`;
+      };
+      const tabBtn = (key, name, n, own) =>
+        `<button type="button" role="tab" class="inv-tab${V.tab === key ? ' on' : ''}${own ? ' own' : ''}" aria-selected="${V.tab === key}" data-getab="${esc(key)}" data-getabdrop="${esc(key)}"${
+          own
+            ? ' title="Своя вкладка: перетащи сюда предмет, чтобы добавить его (предмет не копируется)"'
+            : ' title="Категория: собирается сама по свойствам предметов"'
+        }>${esc(name)}${n != null ? `<small>${n}</small>` : ''}${
+          own && V.tab === key
+            ? `<span class="x" data-getabdel="${esc(key)}" title="Убрать вкладку (предметы останутся в инвентаре)">×</span>`
+            : ''
+        }</button>`;
+      const tabBar = HTM`<div class="inv-tabs" role="tablist" aria-label="Вкладки инвентаря">${tabBtn('', 'Все', L.length)}${cats
+        .map(([k, n]) => tabBtn('auto:' + k, k, n))
+        .join('')}${utabs
+        .map(t => tabBtn(t, t, L.filter(e => (e.tabs || (e.tab ? [e.tab] : [])).includes(t)).length, true))
+        .join('')}<button type="button" class="inv-tab add" data-getabadd="1" title="Своя вкладка">+</button></div>`;
+      const view = HTM`<div class="inv-view"><input type="search" class="inv-q" data-gefind="1" value="${esc(V.q || '')}" placeholder="Найти предмет" aria-label="Найти предмет">\
+        <span class="seg" title="Размер надписей">${[
+          ['s', 'А', 'Мелко'],
+          ['m', 'А', 'Обычно'],
+          ['l', 'А', 'Крупно'],
+        ]
+          .map(([k, n, t]) => `<button type="button" class="fs-${k}${V.fs === k ? ' on' : ''}" data-gefs="${k}" title="${t}">${n}</button>`)
+          .join('')}</span><span class="seg" title="Столбцы">${[1, 2, 3]
+          .map(
+            n =>
+              `<button type="button" class="${V.cols === n ? 'on' : ''}" data-gecols="${n}" title="${n} ${n === 1 ? 'столбец' : 'столбца'}">${'▮'.repeat(n)}</button>`
+          )
+          .join('')}</span></div>`;
+      // броня по частям тела: итоговое СП, против отдельных видов урона и что его дает (надетые предметы и черты)
+      const armorCard = () => {
+        const PARTS = [
+            ['skull', 'Череп'],
+            ['eye', 'Глаза'],
+            ['face', 'Лицо'],
+            ['neck', 'Шея'],
+            ['torso', 'Торс'],
+            ['vitals', 'Жизненно важные органы'],
+            ['groin', 'Пах'],
+            ['arm', 'Руки'],
+            ['hand', 'Кисти'],
+            ['leg', 'Ноги'],
+            ['foot', 'Ступни'],
+          ],
+          TY = [
+            ['cr', 'дроб.'],
+            ['cut', 'реж.'],
+            ['imp', 'прон.'],
+            ['pi', 'пробив.'],
+            ['burn', 'обжиг.'],
+          ],
+          worn = L.filter(x => G.eqx(x).dr && Inv.carried(L, x, 'equipped') && Inv.worn(L, x)),
+          specTxt = sp =>
+            sp
+              ? ' против ' +
+                (
+                  String(sp)
+                    .toLowerCase()
+                    .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || [sp]
+                ).join(', ')
+              : '';
+        const rows = PARTS.map(([gl, n]) => {
+          const skull = gl === 'skull' ? 2 : 0,
+            v = G.drGcs(D, gl, '') + skull,
+            alt = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + skull]).filter(([, x]) => x !== v),
+            grp = {};
+          alt.forEach(([nm, x]) => (grp[x] = [...(grp[x] || []), nm]));
+          const src = [
+            ...worn.flatMap(x =>
+              G.eqx(x)
+                .dr.filter(z => (z.loc || []).includes(gl))
+                .map(z => `${esc(ruE(x))} ${z.n}${esc(specTxt(z.spec))}`)
+            ),
+            ...(D.traits || []).flatMap(t =>
+              (t.features || [])
+                .filter(f => f.type === 'dr_bonus' && ((f.locations || []).includes(gl) || (f.locations || []).includes('all')))
+                .map(
+                  f =>
+                    `${esc(G.ruName(S, 't', t) || t.name)} ${(Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1)}${esc(specTxt(f.specialization))}`
+                )
+            ),
+            ...(skull ? ['череп сам 2'] : []),
+          ];
+          return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}</td><td class="muted">${Object.entries(grp)
+            .map(([x, L2]) => `${L2.join(', ')} ${x}`)
+            .join('; ')}</td><td class="small">${src.join(' · ') || '<span class="muted">ничего</span>'}</td></tr>`;
+        }).join('');
+        // слоты куклы: [части тела GCS, подпись, сторона, место бейджа СП на силуэте (x, y в единицах рисунка 200×360)]
+        const SLOTS = [
+            [['skull', 'face', 'eye'], 'Голова', 'l', [100, 26]],
+            [['neck'], 'Шея', 'r', [100, 58]],
+            [['torso', 'vitals'], 'Торс', 'r', [100, 110]],
+            [['arm'], 'Руки', 'l', [52, 118]],
+            [['hand'], 'Кисти', 'l', [30, 192]],
+            [['groin'], 'Пах', 'l', [100, 178]],
+            [['leg'], 'Ноги', 'r', [80, 250]],
+            [['foot'], 'Ступни', 'r', [76, 336]],
+          ],
+          drv = gl => G.drGcs(D, gl, '') + (gl === 'skull' ? 2 : 0),
+          altTxt = gl => {
+            const v = drv(gl),
+              grp = {};
+            TY.forEach(([t, nm]) => {
+              const x = G.drGcs(D, gl, t) + (gl === 'skull' ? 2 : 0);
+              if (x !== v) grp[x] = [...(grp[x] || []), nm];
+            });
+            return Object.entries(grp)
+              .map(([x, L2]) => `${L2.join(', ')} ${x}`)
+              .join('; ');
+          },
+          slot = ([P, n]) => {
+            const items = worn.filter(x => G.eqx(x).dr.some(z => P.some(gl => (z.loc || []).includes(gl)))),
+              main = drv(P[0]),
+              other = P.slice(1)
+                .map(gl => [gl, drv(gl)])
+                .filter(([, v]) => v !== main),
+              NM = { face: 'лицо', eye: 'глаза', vitals: 'органы', skull: 'череп' };
+            return HTM`<div class="ar-slot${items.length ? ' on' : ''}"><div class="ar-sh"><span>${n}</span><b title="СП">${main}</b></div>${
+              other.length ? `<small class="muted">${other.map(([gl, v]) => `${NM[gl] || gl} ${v}`).join(', ')}</small>` : ''
+            }${altTxt(P[0]) ? `<small class="ar-alt">${esc(altTxt(P[0]))}</small>` : ''}<div class="ar-it">${
+              items.length ? items.map(x => `<span>${esc(ruE(x))}</span>`).join('') : '<span class="muted">пусто</span>'
+            }</div></div>`;
+          };
+        const doll = HTM`<div class="ar-doll"><div class="ar-col">${SLOTS.filter(x => x[2] === 'l')
+          .map(slot)
+          .join('')}</div>\
+          <svg class="ar-fig" viewBox="0 0 200 360" role="img" aria-label="Силуэт персонажа со СП по частям тела">\
+          <g class="ar-body"><circle cx="100" cy="28" r="20"/><rect x="90" y="48" width="20" height="14" rx="4"/>\
+          <path d="M64 64 Q100 56 136 64 L132 168 Q100 176 68 168 Z"/><path d="M64 66 L40 100 L28 178 L40 180 L54 108 L70 92 Z"/>\
+          <path d="M136 66 L160 100 L172 178 L160 180 L146 108 L130 92 Z"/><circle cx="34" cy="190" r="9"/><circle cx="166" cy="190" r="9"/>\
+          <path d="M70 170 L98 172 L96 322 L80 324 Z"/><path d="M130 170 L102 172 L104 322 L120 324 Z"/>\
+          <rect x="70" y="324" width="28" height="14" rx="5"/><rect x="102" y="324" width="28" height="14" rx="5"/></g>\
+          ${SLOTS.map(([P, , , [x, y]]) => {
+            const v = drv(P[0]);
+            return `<g class="ar-b${v ? ' on' : ''}"><circle cx="${x}" cy="${y}" r="11"/><text x="${x}" y="${y + 4}">${v}</text></g>`;
+          }).join('')}</svg>\
+          <div class="ar-col">${SLOTS.filter(x => x[2] === 'r')
+            .map(slot)
+            .join('')}</div></div>`;
+        return card(
+          'armor',
+          'Броня по частям тела',
+          `надето: ${worn.length ? worn.map(x => esc(ruE(x))).join(', ') : 'ничего'}`,
+          `${doll}<details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th>СП</th><th>против видов урона</th><th>Что дает</th></tr>${rows}</table></details>`,
+          '',
+          ' inv-armor',
+          null
+        );
+      };
+      // разделы: на себе и с собой, каждый верхний контейнер, не с собой
+      const topL = L.filter(e => !Inv.inBox(L, e)),
+        boxes = topL.filter(e => Inv.isBox(L, e) && vis(e)),
+        loose = topL.filter(e => !Inv.isBox(L, e) && vis(e)),
+        self = loose.filter(e => e.equipped !== false && !e.stored),
+        away = loose.filter(e => e.equipped === false || e.stored);
+      const closed = new Set(V.closed || []);
+      const card = (key, title, info, body, extra = '', cls = '', bin = '') =>
+        HTM`<details class="inv-sec${cls}"${closed.has(key) ? '' : ' open'} data-gefold="${esc(key)}"${bin !== null ? ` data-gebin="${esc(bin)}"` : ''}><summary><b>${title}</b>${
+          info ? ` <small class="muted">${info}</small>` : ''
+        }<span class="sp"></span>${extra}</summary>${body}</details>`;
+      const secs = [
+        !q && (V.tab === 'auto:Броня' || (!V.tab && L.some(x => G.eqx(x).dr))) ? armorCard() : '',
+        self.length || !on
+          ? card(
+              'self',
+              'На себе и с собой',
+              `${self.length} · ${G.wf(
+                S,
+                D,
+                self.reduce((n, e) => n + wOf(e) + wIn(e), 0)
+              )}`,
+              self.length ? tbl(self) : '<p class="muted small">Ничего. Перетащи сюда предмет, чтобы вынуть его из контейнера.</p>'
+            )
+          : '',
+        ...boxes.map(b => {
+          const bi = L.indexOf(b),
+            carried = Inv.carried(L, b, 'equipped'),
+            items = Inv.kids(L, b).filter(k => !k.att && (!on || hit(b) ? !q || vis(k) : vis(k)));
+          return card(
+            Inv.id(b),
+            esc(ruE(b)),
+            `внутри ${G.wf(S, D, wIn(b))}, сам ${G.wf(S, D, b.weight || '0')}`,
+            items.length ? tbl(items) : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>',
+            HTM`<label class="chk small"><input type="checkbox" data-geon="${bi}"${b.equipped !== false ? ' checked' : ''}><span>ношу</span></label><button type="button" class="btn ghost xs" data-gdrop="${bi}">${
+              b.equipped !== false ? 'Сбросить' : 'Поднять'
+            }</button>${
+              ED() ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}` : ''
+            }<button type="button" class="ib" data-gesell="${bi}" title="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" title="Убрать контейнер (содержимое останется у вас)">×</button>`,
+            ` inv-box${carried ? '' : ' off'}`,
+            Inv.id(b)
+          ).replace('<summary>', `<summary data-grec="e|${bi}">`);
+        }),
+        away.length ? card('away', 'Не с собой', `${away.length} · не идет в нагрузку и атаки`, tbl(away), '', ' inv-away', '!away') : '',
+      ].filter(Boolean);
       return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение</h3>${G.moneyHtml(S, D, 'Деньги')}
         \
         <p class="small muted">В нагрузке: ${G.wf(S, D, c.wt ?? 0)}. Базовый груз ${G.wf(S, D, c.bl)}. Сброшенные контейнеры и все, что в них, не считаются.</p>
@@ -570,27 +944,9 @@ const GSheet = (() => {
         </div>${tabBar}
         ${
           L.length
-            ? `<div class="inv-cols" style="--cols:${V.cols}">${secs
-                .map(sec => {
-                  const b = sec.box,
-                    bi = b ? L.indexOf(b) : -1,
-                    on = b ? Inv.carried(L, b, 'equipped') : true;
-                  return b
-                    ? HTM`<details class="inv-box${on ? '' : ' off'}" open data-gebin="${Inv.id(b)}"><summary><b>${esc(ruE(b))}</b> <small class="muted">внутри ${G.wf(S, D, wIn(b))}, сам ${G.wf(S, D, b.weight || '0')}\
-                      ${Inv.inBox(L, b) ? ' · в: ' + esc(ruE(Inv.parent(L, b) || {})) : ''}</small>\
-                      <span class="sp"></span><label class="chk small"><input type="checkbox" data-geon="${bi}"${b.equipped !== false ? ' checked' : ''}>\
-                      <span>ношу</span></label><button type="button" class="btn ghost sm" data-gdrop="${bi}">${b.equipped !== false ? 'Сбросить' : 'Поднять'}</button>${
-                        ED() ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}` : ''
-                      }<button type="button" class="ib" data-gesell="${bi}" title="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" title="Убрать контейнер (содержимое останется у вас)">×</button>\
-                      </summary>${sec.items.length ? tbl(sec.items) : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>'}\
-                      </details>`
-                    : `<div class="inv-self" data-gebin=""><h4>На себе и с собой</h4>${
-                        sec.items.length
-                          ? tbl(sec.items)
-                          : '<p class="muted small">Ничего. Перетащи сюда предмет, чтобы вынуть его из контейнера.</p>'
-                      }</div>`;
-                })
-                .join('')}</div>`
+            ? secs.length
+              ? `<div class="inv-cols" style="--cols:${V.cols}">${secs.join('')}</div>`
+              : '<p class="muted">Ничего не найдено.</p>'
             : '<p class="muted">Пусто.</p>'
         }\
         </section>`;
@@ -636,14 +992,15 @@ const GSheet = (() => {
       ).join('')}\
         </section>`;
     const L = (D.traits || []).filter(pred),
-      groups = [...new Set(L.map(t => t.group || ''))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'ru'));
+      // расовые черты — под заголовком расы (как контейнер расы в gmentor); своя группа черты важнее
+      gk = t => t.group || (t.tpl === 'race' ? 'Раса' + (D.raceName ? ': ' + D.raceName : '') : ''),
+      groups = [...new Set(L.map(gk))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'ru'));
     const li = t => {
       const i = D.traits.indexOf(t),
         lvd = t.can_level || t.points_per_level;
-      return HTM`<li>${
+      return HTM`<li data-grec="t|${i}" title="Правая кнопка — описание, модификаторы, имя, порядок">${
         ED()
-          ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" title="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" title="Ниже">▼</button>\
-            <button type="button" class="x" data-gedel="traits|${i}" title="Убрать черту">×</button></span>`
+          ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" title="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" title="Ниже">▼</button></span>`
           : ''
       }\
         <span data-tip="${esc(tipOf(t))}">${G.iconOf(S, 't', t)}${G.nameHtml(S, 't', t)}${
@@ -668,7 +1025,7 @@ const GSheet = (() => {
         ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="gtgl">` : ''}${
           G.descOf(S, t) ? `<details class="g-td"><summary>описание</summary><p>${esc(G.descOf(S, t))}</p></details>` : ''
         }</span>\
-        <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b></li>`;
+        <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b><button type="button" class="ib x g-del" data-gedel="traits|${i}" title="Убрать черту">×</button></li>`;
     };
     return HTM`<section class="blk"><h3>${title}</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="trait">${icon('plus')}Добавить \
       черту</button>\
@@ -680,7 +1037,7 @@ const GSheet = (() => {
           ? groups
               .map(
                 g =>
-                  `${g ? `<h4 class="g-grp">${esc(g)}</h4>` : ''}<ul class="g-tr">${L.filter(t => (t.group || '') === g)
+                  `${g ? `<h4 class="g-grp">${esc(g)}</h4>` : ''}<ul class="g-tr">${L.filter(t => gk(t) === g)
                     .map(li)
                     .join('')}</ul>`
               )
@@ -978,12 +1335,36 @@ const GSheet = (() => {
         const n = (e.target.dataset.getabdel ?? b.dataset.getabdel) || '';
         if (!confirm(`Убрать вкладку «${n}»? Предметы останутся во вкладке «Все».`)) return;
         D.invTabs = (D.invTabs || []).filter(t => t !== n);
-        (D.equip || []).forEach(x => x.tab === n && delete x.tab);
+        (D.equip || []).forEach(x => {
+          if (x.tab === n) delete x.tab;
+          if (x.tabs) x.tabs = x.tabs.filter(t => t !== n);
+          if (x.tabs && !x.tabs.length) delete x.tabs;
+        });
         invView().tab = '';
         return save(true);
       }
       if (b.dataset.getab !== undefined) {
         invView().tab = b.dataset.getab;
+        return save(true);
+      }
+      if (b.dataset.geuntab !== undefined) {
+        const x = D.equip[Number(b.dataset.geuntab)],
+          n = invView().tab;
+        if (x) {
+          x.tabs = (x.tabs || (x.tab ? [x.tab] : [])).filter(t => t !== n);
+          delete x.tab;
+          if (!x.tabs.length) delete x.tabs;
+        }
+        return save(true);
+      }
+      if (b.dataset.gskv) {
+        D.skView = b.dataset.gskv;
+        return save(true);
+      }
+      if (b.dataset.gegrp) {
+        const V = invView(),
+          k = b.dataset.gegrp;
+        V.exp = (V.exp || []).includes(k) ? V.exp.filter(x => x !== k) : [...(V.exp || []), k];
         return save(true);
       }
       if (b.dataset.gefs) {
@@ -1062,13 +1443,10 @@ const GSheet = (() => {
       if (it && tabT) {
         e.preventDefault();
         const n = tabT.dataset.getabdrop || '';
-        if (Inv.parent(L, it)) {
-          it.inside = '';
-          delete it.att;
-        }
-        if (n) it.tab = n;
-        else delete it.tab;
-        toast(n ? `Во вкладке «${n}»` : 'Без вкладки');
+        if (!n || n.startsWith('auto:')) return toast('Эта вкладка собирается сама по свойствам предметов');
+        it.tabs = [...new Set([...(it.tabs || (it.tab ? [it.tab] : [])), n])];
+        delete it.tab;
+        toast(`Добавлено во вкладку «${n}»`);
         return save(true);
       }
       if (!it || (!row && !bin)) return;
@@ -1087,17 +1465,69 @@ const GSheet = (() => {
         L.splice(L.indexOf(it), 1);
         L.splice(L.indexOf(tg), 0, it);
       } else {
-        const id = bin.dataset.gebin,
+        const id0 = bin.dataset.gebin,
+          away = id0 === '!away',
+          id = away ? '' : id0,
           bx = id && L.find(x => Inv.id(x) === id);
+        if (!id) {
+          it.equipped = !away;
+          if (away) it.worn = false;
+          else delete it.stored;
+        }
         if (bx && inside(bx)) return toast('Нельзя положить контейнер в самого себя', 'bad');
         it.inside = id || '';
         if (bx) bx.box = true;
       }
       return save(true);
     };
+    // свернутые разделы инвентаря запоминаются у персонажа
+    if (!root._gxFold) {
+      root._gxFold = true;
+      root.addEventListener(
+        'toggle',
+        e => {
+          const t = e.target;
+          if (!t.dataset || t.dataset.gefold === undefined) return;
+          const v = invView(),
+            k = t.dataset.gefold,
+            S0 = new Set(v.closed);
+          if (t.open) S0.delete(k);
+          else S0.add(k);
+          v.closed = [...S0];
+          save(false);
+        },
+        true
+      );
+    }
+    // правая кнопка на записи (черта, навык, заклинание, предмет) — меню: описание, изменить, дублировать, порядок, убрать
+    // двойной щелчок по названию — переименовать прямо в списке (только русское имя; внутреннее имя и id остаются)
+    root.ondblclick = e => {
+      const el = e.target.closest && e.target.closest('[data-grec]');
+      if (el && !blank && G.recRename) G.recRename(e, el, S, C, () => save(true));
+    };
+    root.oncontextmenu = e => {
+      const el = e.target.closest && e.target.closest('[data-grec]');
+      if (!el || blank || e.target.closest('input, textarea, select')) return;
+      G.recMenu && G.recMenu(e, el, S, C, () => save(true));
+    };
     root.oninput = root.onchange = e => {
       const t = e.target,
         live = e.type === 'change';
+      if (t.dataset && t.dataset.gefind !== undefined) {
+        invView().q = t.value;
+        clearTimeout(root._gxQ);
+        root._gxQ = setTimeout(() => {
+          save(true);
+          requestAnimationFrame(() => {
+            const i = document.querySelector('[data-gefind]');
+            if (i) {
+              i.focus();
+              i.setSelectionRange(i.value.length, i.value.length);
+            }
+          });
+        }, 250);
+        return;
+      }
       if (Campaign.onInput(t, live)) return;
       if (t.dataset.gen) {
         C.name = t.value;

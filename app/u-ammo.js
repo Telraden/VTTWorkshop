@@ -84,6 +84,14 @@ const Ammo = {
     if (!m) return { ok: false, why: 'оружие не заряжено' };
     if (m.mag.cur < n) return { ok: false, why: `в магазине осталось ${m.mag.cur}` };
     m.mag.cur -= n;
+    let rest = n;
+    for (const k of (eq || []).filter(x => x !== m && x.inside === Ammo.id(m) && !x.att && !x.mag)) {
+      if (!rest) break;
+      const q = Number(k.qty) || 1,
+        t = Math.min(q, rest);
+      k.qty = q - t;
+      rest -= t;
+    }
     return { ok: true, left: m.mag.cur, mag: m };
   },
   // переложить n штук из одного магазина в другой (не больше, чем есть и чем влезет)
@@ -99,41 +107,66 @@ const Ammo = {
     to.mag.cur += n;
     return n;
   },
+  // одна строка боезапаса под атакой оружием: остаток, выстрел, перезарядка, новый магазин
+  inline(eq, w) {
+    const m = Ammo.loaded(eq, w),
+      F = Ammo.fits(eq, w).filter(x => x !== m),
+      nm = x => esc(x.name || 'Предмет'),
+      rl = Ammo.reload(w);
+    return HTM`<div class="am-in"><span class="am-c${m && !m.mag.cur ? ' bad' : ''}" title="${m ? esc(nm(m)) : 'Оружие не заряжено'}">${
+      m ? `<b>${m.mag.cur}</b>/${m.mag.cap}${Ammo.kindName(m) ? ' · ' + esc(Ammo.kindName(m)) : ''}` : 'не заряжено'
+    }</span>${
+      m
+        ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" title="Сколько выстрелов">\
+          <button type="button" class="ib" data-am="shot|${Ammo.id(w)}" title="Выстрел: тратит из магазина">Выстрел</button>\
+          <button type="button" class="ib" data-am="unload|${Ammo.id(w)}" title="Вынуть магазин">Вынуть</button>`
+        : ''
+    }${
+      F.length
+        ? HTM`<select data-am-sel="${Ammo.id(w)}" title="Магазин">${F.map(x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`).join('')}</select>\
+          <button type="button" class="ib" data-am="load|${Ammo.id(w)}">${m ? 'Сменить' : 'Зарядить'}</button>`
+        : ''
+    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}" title="Новый полный магазин к этому оружию; вместимость — из характеристики «Выстрелы»">+ магазин${
+      Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''
+    }</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
+  },
   panel(eq, weaponItems, opt = {}) {
     const M = Ammo.mags(eq),
       W = weaponItems || [],
       nm = x => esc(x.name || 'Предмет'),
       others = (eq || []).filter(x => !x.mag);
-    return HTM`<details class="pickbox am-box"${Ammo.open ? ' open' : ''} data-am-box="1"><summary>Боезапас${M.length ? ` (магазинов: ${M.length})` : ''}</summary>\
-      ${W.map(w => {
-        const m = Ammo.loaded(eq, w),
-          F = Ammo.fits(eq, w).filter(x => x !== m);
-        return HTM`<div class="am-w"><b>${nm(w)}</b> <span class="${m && !m.mag.cur ? 'bad' : 'muted'}">${
-          m ? `заряжено: ${nm(m)} — ${m.mag.cur} из ${m.mag.cap}${Ammo.kindName(m) ? ', ' + esc(Ammo.kindName(m)) : ''}` : 'не заряжено'
-        }\
-          ${Ammo.reload(w).n ? ` · перезарядка ${Ammo.reload(w).n} ход.${Ammo.reload(w).each ? ' на выстрел' : ''}` : ''}</span>\
-          <div class="row gap">${
-            m
-              ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" style="width:4.5rem" title="Сколько выстрелов (стрел, пуль)">\
-                <button type="button" class="btn ghost sm" data-am="shot|${Ammo.id(w)}">Выстрел</button><button type="button" class="btn ghost sm" data-am="unload|${Ammo.id(w)}\
-                " \
-                title="Вынуть магазин из оружия">Вынуть</button>`
-              : ''
+    return HTM`<details class="pickbox am-box"${Ammo.open ? ' open' : ''} data-am-box="1"><summary>${opt.noWeapons ? 'Магазины' : 'Боезапас'}${M.length ? ` (магазинов: ${M.length})` : ''}</summary>\
+      ${(opt.noWeapons ? [] : W)
+        .map(w => {
+          const m = Ammo.loaded(eq, w),
+            F = Ammo.fits(eq, w).filter(x => x !== m);
+          return HTM`<div class="am-w"><b>${nm(w)}</b> <span class="${m && !m.mag.cur ? 'bad' : 'muted'}">${
+            m ? `заряжено: ${nm(m)} — ${m.mag.cur} из ${m.mag.cap}${Ammo.kindName(m) ? ', ' + esc(Ammo.kindName(m)) : ''}` : 'не заряжено'
           }\
-          ${
-            F.length
-              ? HTM`<select data-am-sel="${Ammo.id(w)}">${F.map(
-                  x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`
-                ).join('')}</select>\
-                <button type="button" class="btn ghost sm" data-am="load|${Ammo.id(w)}">${m ? 'Сменить магазин' : 'Зарядить'}</button>`
-              : m
-                ? ''
-                : '<span class="muted small">нет подходящих магазинов</span>'
-          }\
-          <button \
-          type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}" title="Новый полный магазин к этому оружию; вместимость берется из его характеристики \
-          «Выстрелы»">+ магазин${Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''}</button>${''}</div></div>`;
-      }).join('')}\
+            ${Ammo.reload(w).n ? ` · перезарядка ${Ammo.reload(w).n} ход.${Ammo.reload(w).each ? ' на выстрел' : ''}` : ''}</span>\
+            <div class="row gap">${
+              m
+                ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" style="width:4.5rem" title="Сколько выстрелов (стрел, пуль)">\
+                  <button type="button" class="btn ghost sm" data-am="shot|${Ammo.id(w)}">Выстрел</button><button type="button" class="btn ghost sm" data-am="unload|${Ammo.id(w)}\
+                  " \
+                  title="Вынуть магазин из оружия">Вынуть</button>`
+                : ''
+            }\
+            ${
+              F.length
+                ? HTM`<select data-am-sel="${Ammo.id(w)}">${F.map(
+                    x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`
+                  ).join('')}</select>\
+                  <button type="button" class="btn ghost sm" data-am="load|${Ammo.id(w)}">${m ? 'Сменить магазин' : 'Зарядить'}</button>`
+                : m
+                  ? ''
+                  : '<span class="muted small">нет подходящих магазинов</span>'
+            }\
+            <button \
+            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}" title="Новый полный магазин к этому оружию; вместимость берется из его характеристики \
+            «Выстрелы»">+ магазин${Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''}</button>${''}</div></div>`;
+        })
+        .join('')}\
       ${
         M.length
           ? HTM`<table class="g-sk am-t"><tr><th>Магазин</th><th>Остаток</th><th>Вместимость</th><th>Тип</th><th>Для оружия</th>\

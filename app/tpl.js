@@ -466,9 +466,7 @@ const Tpl = (() => {
     }
     const U = G$.UI || {},
       fold = !edit && !noFold && ((U.fold || {})[U.cid] || []).includes(it.id);
-    const cls = ['w', 'w-' + it.type, frame ? 'framed' : '', p.hideTitle ? 'notitle' : '', edit ? 'ed' : '', fold ? 'folded' : ''].join(
-      ' '
-    );
+    const cls = ['w', 'w-' + it.type, frame ? 'framed' : '', p.hideTitle ? 'notitle' : '', edit ? 'ed' : '', fold ? 'fold0' : ''].join(' ');
     return HTM`<div class="${cls}" data-wid="${it.id}" style="${st.join(';')}">${
       edit
         ? HTM`<div class="w-ov"><span class="w-name">${esc(def ? def.name : it.type)}</span><button type="button" class="w-del" data-wdel="${it.id}" title="Убрать">×</button>\

@@ -4,6 +4,7 @@ import { GURPS4 } from './engine-gurps.js';
 // части движка GURPS дописывают ему свои методы: реестр систем отдает уже полный движок
 import './gurps-gcs.js';
 import './gurps-gmx.js';
+import './gurps-edit.js';
 import './gurps-rules.js';
 import './gurps-book.js';
 import './gurps-combat.js';
