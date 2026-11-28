@@ -25,6 +25,7 @@ const {
   pf,
   setWealth,
   skillLevel,
+  sName,
   spellPre,
   startMoney,
   syncMoney,
@@ -281,6 +282,26 @@ async function wizard(root, S, c, save, rerender) {
       </section>\
       </div>`;
   }
+  // универсальный навык («Наука!»): какие навыки персонажа он покрывает; покрытый навык — не ниже уровня универсала
+  const isW = s => /!\s*$/.test(String(s.name || ''));
+  const wildBox = (s, i) => {
+    if (s.tech) return '';
+    if (!isW(s)) {
+      const W = GURPS4.wildOf(d, s);
+      return W.length ? `<small class="muted g-wl">в универсале: ${esc(W.map(w => w.ru || w.name).join(', '))}</small>` : '';
+    }
+    const cov = (s.covers || []).filter(Boolean),
+      free = (d.skills || []).filter(x => x !== s && !x.tech && !isW(x) && !cov.includes(sName(x)));
+    return HTM`<div class="g-wild-ed"><small class="muted">Покрывает:</small>${cov
+      .map(n => `<span class="chip">${esc(n)}<button type="button" class="x" data-wun="${i}|${esc(n)}" title="Отвязать">×</button></span>`)
+      .join('')}${cov.length ? '' : '<small class="muted">пока ничего</small>'}${
+      free.length
+        ? HTM`<select class="small" data-wlink="${i}"><option value="">Привязать навык…</option>${free
+            .map(x => `<option value="${esc(sName(x))}">${esc(ruName(S, 's', x) || sName(x))}</option>`)
+            .join('')}</select>`
+        : ''
+    }</div>`;
+  };
   if (step === 'skills') {
     const mine = d.skills || [];
     body = HTM`<h2>Навыки и техники</h2>${ptsBar}<div class="g-two"><section><h3>У персонажа</h3>${
@@ -313,13 +334,29 @@ async function wizard(root, S, c, save, rerender) {
         s.specialization !== undefined
           ? `<input class="small" data-ss="${i}" placeholder="Специализация" value="${esc(String(s.specialization || '').replace(/@[^@]*@/g, ''))}">`
           : ''
-      }\
+      }${wildBox(s, i)}\
                 </li>`;
             })
             .join('')}\
           </ul>`
         : '<p class="muted">Пока нет навыков. Щелкни по строке в библиотеке справа, чтобы добавить; правый щелчок покажет описание.</p>'
     }\
+      <details class="pickbox"><summary>Свой или универсальный навык</summary>\
+      <p class="small muted">Универсальный навык пишется с восклицательным знаком в конце («Наука!», «Оружие!») и обычно стоит как Джокер (Дж). \
+      К нему можно привязать навыки персонажа: каждый привязанный будет не ниже уровня универсала.</p>\
+      <div class="row gap"><input id="csN" placeholder="Например, Наука!"><select id="csA" title="Атрибут">${[
+        'iq',
+        'dx',
+        'ht',
+        'st',
+        'per',
+        'will',
+      ]
+        .map(a => `<option value="${a}">${esc(ANAME[a] || a)}</option>`)
+        .join('')}</select><select id="csD" title="Сложность">${['w', 'e', 'a', 'h', 'vh']
+        .map(k => `<option value="${k}">${esc(DNAME[k])}</option>`)
+        .join('')}</select>\
+      <button type="button" class="btn ghost sm" data-scustom="1">Добавить</button></div></details>\
       </section>
       \
       <section>\
@@ -715,27 +752,31 @@ async function wizard(root, S, c, save, rerender) {
       const s = d.skills[i],
         p = Number(s.points) || 0,
         up = Number(n) > 0;
-      s.points = s.tech
-        ? Math.max(0, p + Number(n))
-        : up
-          ? p < 1
-            ? 1
-            : p < 2
-              ? 2
-              : p < 4
-                ? 4
-                : p + 4
-          : p > 4
-            ? p - 4
-            : p === 4
-              ? 2
-              : p === 2
-                ? 1
-                : 0;
+      s.points = s.tech ? Math.max(0, p + Number(n)) : GURPS4.skillStep(s, up);
       return save(true);
     }
     if (ds.sdel) {
       d.skills.splice(Number(ds.sdel), 1);
+      return save(true);
+    }
+    if (ds.scustom) {
+      const n = $('#csN', root).value.trim();
+      if (!n) return;
+      d.skills.push({
+        id: uid(),
+        name: n,
+        difficulty: `${$('#csA', root).value}/${$('#csD', root).value}`,
+        points: 1,
+        tags: [],
+        reference: '',
+      });
+      toast('Добавлено: ' + n);
+      return save(true);
+    }
+    if (ds.wun) {
+      const [i, n] = ds.wun.split('|'),
+        w = d.skills[Number(i)];
+      if (w) w.covers = (w.covers || []).filter(x => x !== n);
       return save(true);
     }
     if (ds.padd) {
@@ -901,6 +942,11 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.tm) {
       const [i, j] = ds.tm.split('|');
       d.traits[i].mods[j].on = t.checked;
+      return save(true);
+    }
+    if (ds.wlink !== undefined && t.value) {
+      const w = d.skills[Number(ds.wlink)];
+      if (w) w.covers = [...new Set([...(w.covers || []), t.value])];
       return save(true);
     }
     if (ds.stdef !== undefined && t.value) {

@@ -27,6 +27,13 @@ const Inv = {
     const id = Inv.id(e);
     return L.filter(x => x !== e && x.inside === id);
   },
+  // обвес (прицел, качество оружия): лежит не в контейнере, а прикреплен к предмету; att без живого родителя — обычный предмет
+  isAtt(L, e) {
+    return !!e.att && !!Inv.parent(L, e);
+  },
+  atts(L, e) {
+    return Inv.kids(L, e).filter(x => x.att);
+  },
   // похоже на вместилище по названию: рюкзак, сумка, кошель, колчан… (спальный мешок, рация-ранец и баллоны — нет)
   looksBox(e) {
     const n = String((e && e.name) || '');
@@ -39,7 +46,9 @@ const Inv = {
   },
   // контейнер: помечен, или в нем что-то лежит, или похож по названию (пока пользователь сам не снял отметку: box === false)
   isBox(L, e) {
-    return !!e.box || e.type === 'backpack' || Inv.kids(L, e).length > 0 || (e.box === undefined && Inv.looksBox(e));
+    return (
+      !Inv.isAtt(L, e) && (!!e.box || e.type === 'backpack' || Inv.kids(L, e).some(x => !x.att) || (e.box === undefined && Inv.looksBox(e)))
+    );
   },
   inBox(L, e) {
     return !!Inv.parent(L, e);
@@ -53,7 +62,7 @@ const Inv = {
     const boxes = L.filter(e => Inv.isBox(L, e));
     return [
       { box: null, items: L.filter(e => !Inv.inBox(L, e) && !Inv.isBox(L, e)) },
-      ...boxes.map(b => ({ box: b, items: Inv.kids(L, b).filter(e => !Inv.isBox(L, e)) })),
+      ...boxes.map(b => ({ box: b, items: Inv.kids(L, b).filter(e => !Inv.isBox(L, e) && !e.att) })),
     ];
   },
   // список «положить в…» для режима правки

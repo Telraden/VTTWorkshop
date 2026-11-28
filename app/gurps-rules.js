@@ -39,8 +39,8 @@ const classSpells = (S, d) => {
 // английское имя расовой или классовой черты по нашему переводу (names.json): правила и проверка повторов ищут его
 // («Высокий болевой порог» → High Pain Threshold); уровень и уточнение в скобках при поиске отбрасываются
 const revNames = new WeakMap();
-const enOf = (S, ru) => {
-  const N = ((S.lib || {}).names || {}).t;
+const enOf = (S, ru, kind = 't') => {
+  const N = ((S.lib || {}).names || {})[kind];
   if (!N) return '';
   let R = revNames.get(N);
   if (!R) {
@@ -386,4 +386,4 @@ function validate(S, d, c) {
   );
   return out;
 }
-Object.assign(GURPS4, { applyOrigin, classSpells, cmpN, cmpS, powerLv, preCheck, preIndex, spellPre, validate });
+Object.assign(GURPS4, { applyOrigin, enOf, classSpells, cmpN, cmpS, powerLv, preCheck, preIndex, spellPre, validate });

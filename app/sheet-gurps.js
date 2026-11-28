@@ -64,6 +64,22 @@ const GSheet = (() => {
     Campaign.bind(sys, c, save, blank);
   }
   const ED = () => !blank && Sheet.editing();
+  // вид инвентаря (хранится у персонажа): вкладка, размер надписей s|m|l, число столбцов 1–3
+  // убрать предмет: обвесы уходят с ним, содержимое контейнера перекладывается туда, где лежал контейнер
+  const dropItem = x => {
+    const L = D.equip;
+    Inv.atts(L, x).forEach(a => L.splice(L.indexOf(a), 1));
+    Inv.kids(L, x).forEach(k => (k.inside = x.inside || ''));
+    L.splice(L.indexOf(x), 1);
+  };
+  const invView = () => {
+    const v = (D.invView = D.invView || {});
+    if (!['s', 'm', 'l'].includes(v.fs)) v.fs = 'm';
+    v.cols = Math.min(3, Math.max(1, Number(v.cols) || 1));
+    if (v.tab && !(D.invTabs || []).includes(v.tab)) v.tab = '';
+    v.tab = v.tab || '';
+    return v;
+  };
   // навык-универсал («Наука!», «Оружие!»): какие навыки он заполняет — по ним засчитываются требования других записей
   const isWild = s => /!\s*$/.test(String(s.name || ''));
   function wildHtml(s) {
@@ -377,8 +393,21 @@ const GSheet = (() => {
             ? `<p class="small"><b>СП:</b> ${Object.entries(c.dr)
                 .filter(([, v]) => v)
                 .map(([k, v]) => {
-                  const cr = G.drAt(D, k, 'cr');
-                  return `${G.LOC[k][0].toLowerCase()} ${v}${cr !== v ? ` (от дробящего ${cr})` : ''}`;
+                  // против отдельных видов урона, если отличается от обычной (пулезащитный костюм: от pi и cut больше)
+                  const TY = [
+                      ['cr', 'дроб.'],
+                      ['cut', 'реж.'],
+                      ['imp', 'прон.'],
+                      ['pi', 'пробив.'],
+                      ['burn', 'обжиг.'],
+                    ],
+                    sp = TY.map(([t, n]) => [n, G.drAt(D, k, t)]).filter(([, x]) => x !== v),
+                    grp = {};
+                  sp.forEach(([n, x]) => (grp[x] = [...(grp[x] || []), n]));
+                  const tail = Object.entries(grp)
+                    .map(([x, L]) => `${L.join(', ')} ${x}`)
+                    .join('; ');
+                  return `${G.LOC[k][0].toLowerCase()} ${v}${tail ? ` (${tail})` : ''}`;
                 })
                 .join(', ')} <span class="muted">— с надетых доспехов; череп сам дает еще +2</span></p>`
             : ''
@@ -421,45 +450,107 @@ const GSheet = (() => {
         c = calc(),
         wOf = e => G.lbs(e.weight) * (Number(e.qty) || 1),
         wIn = b => Inv.kids(L, b).reduce((n, k) => n + wOf(k) + wIn(k), 0);
-      // «куда положить» видно и без режима правки, как только в снаряжении есть рюкзак или другой контейнер
-      const ruE = x => G.ruName(S, 'e', x) || x.name;
-      const row = e => {
+      // вид инвентаря персонажа: вкладка, размер надписей, число столбцов
+      const V = invView(),
+        tabs = D.invTabs || [],
+        top = e => {
+          let x = e;
+          for (let n = 0; n < 8 && Inv.parent(L, x); n++) x = Inv.parent(L, x);
+          return x;
+        },
+        inTab = e => !V.tab || (top(e).tab || '') === V.tab;
+      const ruE = x => G.ruName(S, 'e', x) || x.name,
+        money = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
+      // действия строки видны всегда: продать за полцены и убрать
+      const acts = (e, i) =>
+        HTM`<td class="inv-act"><button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
+      const att = (e, dep = 0) => {
+        const i = L.indexOf(e);
+        return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> <span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span></td>\
+          <td>${e.qty || 1}</td><td class="muted">${G.wf(S, D, e.weight)}</td><td class="muted">${G.pf(S, e)}</td><td></td><td></td>${acts(e, i)}</tr>`;
+      };
+      // вложенный контейнер (обойма в разгрузке) — строкой в разделе родителя, его содержимое — строками с отступом
+      const nested = e => Inv.inBox(L, e) && Inv.isBox(L, e);
+      const row = (e, dep = 0) => {
         const i = L.indexOf(e),
           hasW =
             (e.weapons || []).length ||
             /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || ''));
-        return HTM`<tr draggable="true" data-gedrag="${i}" title="Перетащи: на другой предмет — поставить перед ним, на контейнер — положить внутрь"><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : ''}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
-          ED()
-            ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\
-              <input type="checkbox" data-gebox="${i}"${Inv.isBox(L, e) ? ' checked' : ''}><span>контейнер</span></label>`
-            : ''
-        }\
-          </td>
-        \
-          <td>${
+        return (
+          HTM`<tr draggable="true" data-gedrag="${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи: на другой предмет — поставить перед ним, на контейнер — положить внутрь, на вкладку — перенести туда"><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : ''}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
+            nested(e) ? ` <small class="muted">внутри ${G.wf(S, D, wIn(e))}</small>` : ''
+          }${
             ED()
-              ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${e.qty || 1}</b><button type="button" data-geq="${i}|1">+</button>\
-                </span> <button type="button" class="x" data-gedel="equip|${i}" title="Убрать предмет">×</button>`
-              : e.qty || 1
+              ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\
+                <input type="checkbox" data-gebox="${i}"${Inv.isBox(L, e) ? ' checked' : ''}><span>контейнер</span></label>`
+              : ''
           }\
-          </td>\
-          <td class="muted">${G.wf(S, D, e.weight)}</td><td class="muted">${G.pf(S, e)}</td>
+            </td>
+        \
+            <td>${
+              ED()
+                ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${e.qty || 1}</b><button type="button" data-geq="${i}|1">+</button>\
+                  </span>`
+                : e.qty || 1
+            }\
+            </td>\
+            <td class="muted">${G.wf(S, D, e.weight)}</td><td class="muted">${G.pf(S, e)}</td>
         <td>${
           hasW
             ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} title="Надето или в руках: только такое оружие идет в атаки">`
             : ''
         }\
-          </td>\
-          <td>${
-            Inv.inBox(L, e)
-              ? ''
-              : `<input type="checkbox" data-geon="${i}"${e.equipped !== false ? ' checked' : ''} title="С собой: идет в нагрузку">`
-          }\
-          </td>\
-          </tr>`;
+            </td>\
+            <td>${
+              Inv.inBox(L, e)
+                ? ''
+                : `<input type="checkbox" data-geon="${i}"${e.equipped !== false ? ' checked' : ''} title="С собой: идет в нагрузку">`
+            }\
+            </td>${acts(e, i)}\
+            </tr>` +
+          Inv.atts(L, e)
+            .map(a => att(a, dep))
+            .join('') +
+          (nested(e) && dep < 6
+            ? Inv.kids(L, e)
+                .filter(k => !k.att)
+                .map(k => row(k, dep + 1))
+                .join('')
+            : '')
+        );
       };
-      const head = '<tr><th>Предмет</th><th>Кол.</th><th>Вес</th><th>Цена</th><th>Надето</th><th>С собой</th></tr>';
-      return HTM`<section class="blk"><h3>Снаряжение</h3>${G.moneyHtml(S, D, 'Деньги')}
+      const head =
+        '<tr><th>Предмет</th><th>Кол.</th><th>Вес</th><th>Цена</th><th title="Надето или в руках">Над.</th><th title="С собой">С соб.</th><th></th></tr>';
+      const tbl = items => `<table class="g-sk g-inv-t">${head}${items.map(e => row(e)).join('')}</table>`;
+      const tabBar = HTM`<div class="inv-tabs" role="tablist" aria-label="Вкладки инвентаря">${['', ...tabs]
+        .map(
+          t =>
+            `<button type="button" role="tab" class="inv-tab${V.tab === t ? ' on' : ''}" aria-selected="${V.tab === t}" data-getab="${esc(t)}" data-getabdrop="${esc(t)}">${esc(t || 'Все')}${
+              t && V.tab === t
+                ? `<span class="x" data-getabdel="${esc(t)}" title="Убрать вкладку (предметы останутся во «Всех»)">×</span>`
+                : ''
+            }</button>`
+        )
+        .join('')}<button type="button" class="inv-tab add" data-getabadd="1" title="Новая вкладка">+</button></div>`;
+      const view = HTM`<div class="inv-view"><span class="seg" title="Размер надписей">${[
+        ['s', 'А', 'Мелко'],
+        ['m', 'А', 'Обычно'],
+        ['l', 'А', 'Крупно'],
+      ]
+        .map(([k, n, t]) => `<button type="button" class="fs-${k}${V.fs === k ? ' on' : ''}" data-gefs="${k}" title="${t}">${n}</button>`)
+        .join('')}</span><span class="seg" title="Столбцы">${[1, 2, 3]
+        .map(
+          n =>
+            `<button type="button" class="${V.cols === n ? 'on' : ''}" data-gecols="${n}" title="${n} ${n === 1 ? 'столбец' : 'столбца'}">${'▮'.repeat(n)}</button>`
+        )
+        .join('')}</span></div>`;
+      const secs = Inv.sections(L)
+        .filter(sec => !sec.box || !Inv.inBox(L, sec.box))
+        .map(sec => (sec.box ? { ...sec, items: Inv.kids(L, sec.box).filter(k => !k.att) } : sec))
+        .filter(sec => (sec.box ? inTab(sec.box) : true))
+        .map(sec => ({ ...sec, items: sec.items.filter(inTab) }))
+        .filter(sec => sec.box || sec.items.length || !V.tab);
+      return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение</h3>${G.moneyHtml(S, D, 'Деньги')}
         \
         <p class="small muted">В нагрузке: ${G.wf(S, D, c.wt ?? 0)}. Базовый груз ${G.wf(S, D, c.bl)}. Сброшенные контейнеры и все, что в них, не считаются.</p>
         <div \
@@ -475,37 +566,31 @@ const GSheet = (() => {
                 .map(([k, n]) => `<button type="button" class="btn ghost sm" data-gesort="${k}">${n}</button>`)
                 .join('')}</span>`
             : ''
-        }\
-        </div>
+        }${view}\
+        </div>${tabBar}
         ${
           L.length
-            ? Inv.sections(L)
+            ? `<div class="inv-cols" style="--cols:${V.cols}">${secs
                 .map(sec => {
                   const b = sec.box,
                     bi = b ? L.indexOf(b) : -1,
                     on = b ? Inv.carried(L, b, 'equipped') : true;
                   return b
                     ? HTM`<details class="inv-box${on ? '' : ' off'}" open data-gebin="${Inv.id(b)}"><summary><b>${esc(ruE(b))}</b> <small class="muted">внутри ${G.wf(S, D, wIn(b))}, сам ${G.wf(S, D, b.weight || '0')}\
-                      ${Inv.inBox(L, b) ? ' · лежит в: ' + esc((Inv.parent(L, b) || {}).name || '') : ''}</small>\
+                      ${Inv.inBox(L, b) ? ' · в: ' + esc(ruE(Inv.parent(L, b) || {})) : ''}</small>\
                       <span class="sp"></span><label class="chk small"><input type="checkbox" data-geon="${bi}"${b.equipped !== false ? ' checked' : ''}>\
                       <span>ношу</span></label><button type="button" class="btn ghost sm" data-gdrop="${bi}">${b.equipped !== false ? 'Сбросить' : 'Поднять'}</button>${
-                        ED()
-                          ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}<button type="button" class="x" data-gedel="equip|${bi}" title="Убрать контейнер">×</button>`
-                          : ''
-                      }\
-                      </summary>${
-                        sec.items.length
-                          ? `<table class="g-sk">${head}${sec.items.map(row).join('')}</table>`
-                          : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>'
-                      }\
+                        ED() ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}` : ''
+                      }<button type="button" class="ib" data-gesell="${bi}" title="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" title="Убрать контейнер (содержимое останется у вас)">×</button>\
+                      </summary>${sec.items.length ? tbl(sec.items) : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>'}\
                       </details>`
                     : `<div class="inv-self" data-gebin=""><h4>На себе и с собой</h4>${
                         sec.items.length
-                          ? `<table class="g-sk">${head}${sec.items.map(row).join('')}</table>`
+                          ? tbl(sec.items)
                           : '<p class="muted small">Ничего. Перетащи сюда предмет, чтобы вынуть его из контейнера.</p>'
                       }</div>`;
                 })
-                .join('')
+                .join('')}</div>`
             : '<p class="muted">Пусто.</p>'
         }\
         </section>`;
@@ -847,7 +932,7 @@ const GSheet = (() => {
         const [i, n] = b.dataset.ges.split('|'),
           sk = D.skills[i],
           p = Number(sk.points) || 0;
-        sk.points = Number(n) > 0 ? (p < 1 ? 1 : p < 2 ? 2 : p < 4 ? 4 : p + 4) : p > 4 ? p - 4 : p === 4 ? 2 : p === 2 ? 1 : 0;
+        sk.points = sk.tech ? Math.max(0, p + Number(n)) : G.skillStep(sk, Number(n) > 0);
         return save(true);
       }
       if (b.dataset.geq) {
@@ -857,8 +942,56 @@ const GSheet = (() => {
       }
       if (b.dataset.gedel) {
         const [k, i] = b.dataset.gedel.split('|');
-        if (!confirm(`Убрать «${D[k][i].name}»?`)) return;
-        D[k].splice(Number(i), 1);
+        const x = D[k][i];
+        if (!x || !confirm(`Убрать «${(k === 'equip' && G.ruName(S, 'e', x)) || x.name}»?`)) return;
+        if (k === 'equip') dropItem(x);
+        else D[k].splice(Number(i), 1);
+        return save(true);
+      }
+      // продажа за полцены: одна штука; последняя — вместе с обвесами, содержимое контейнера остается у персонажа
+      if (b.dataset.gesell !== undefined) {
+        const x = D.equip[Number(b.dataset.gesell)];
+        if (!x) return;
+        const last = (Number(x.qty) || 1) <= 1,
+          A = last ? Inv.atts(D.equip, x) : [],
+          sum = [x, ...A].reduce((n, y) => n + G.priceOf(S, { ...y, qty: 1 }) * (y === x ? 1 : Number(y.qty) || 1), 0) * 0.5,
+          nm = G.ruName(S, 'e', x) || x.name,
+          fmt = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
+        if (!confirm(`Продать «${nm}»${A.length ? ' с обвесами' : ''} за ${fmt(sum)}?`)) return;
+        D.money = Math.round(((Number(D.money) || 0) + sum) * 100) / 100;
+        if (last) dropItem(x);
+        else x.qty = (Number(x.qty) || 1) - 1;
+        toast(`Продано: ${nm}, +${fmt(sum)}`);
+        return save(true);
+      }
+      // вкладки инвентаря, размер надписей, столбцы
+      if (b.dataset.getabadd) {
+        return (async () => {
+          const n = String((await G$.askText('Название вкладки', 'Оружие')) || '').trim();
+          if (!n) return;
+          D.invTabs = [...new Set([...(D.invTabs || []), n])];
+          invView().tab = n;
+          save(true);
+        })();
+      }
+      if (b.dataset.getabdel !== undefined || (e.target.dataset && e.target.dataset.getabdel !== undefined)) {
+        const n = (e.target.dataset.getabdel ?? b.dataset.getabdel) || '';
+        if (!confirm(`Убрать вкладку «${n}»? Предметы останутся во вкладке «Все».`)) return;
+        D.invTabs = (D.invTabs || []).filter(t => t !== n);
+        (D.equip || []).forEach(x => x.tab === n && delete x.tab);
+        invView().tab = '';
+        return save(true);
+      }
+      if (b.dataset.getab !== undefined) {
+        invView().tab = b.dataset.getab;
+        return save(true);
+      }
+      if (b.dataset.gefs) {
+        invView().fs = b.dataset.gefs;
+        return save(true);
+      }
+      if (b.dataset.gecols) {
+        invView().cols = Number(b.dataset.gecols);
         return save(true);
       }
       if (b.dataset.gcov !== undefined) {
@@ -911,7 +1044,7 @@ const GSheet = (() => {
     };
     root.ondragover = e => {
       if (root._ge == null) return;
-      const t = e.target.closest('[data-gedrag], [data-gebin]');
+      const t = e.target.closest('[data-getabdrop], [data-gedrag], [data-gebin]');
       if (!t) return;
       e.preventDefault();
       $$('.dropto', root).forEach(x => x !== t && x.classList.remove('dropto'));
@@ -923,9 +1056,24 @@ const GSheet = (() => {
         it = L[root._ge],
         row = e.target.closest('[data-gedrag]'),
         bin = e.target.closest('[data-gebin]');
+      const tabT = e.target.closest('[data-getabdrop]');
       root._ge = null;
+      // на вкладку: предмет (или контейнер со всем содержимым) переходит туда; из чужого контейнера он вынимается
+      if (it && tabT) {
+        e.preventDefault();
+        const n = tabT.dataset.getabdrop || '';
+        if (Inv.parent(L, it)) {
+          it.inside = '';
+          delete it.att;
+        }
+        if (n) it.tab = n;
+        else delete it.tab;
+        toast(n ? `Во вкладке «${n}»` : 'Без вкладки');
+        return save(true);
+      }
       if (!it || (!row && !bin)) return;
       e.preventDefault();
+      delete it.att;
       const inside = x => {
         for (let y = x, n = 0; y && n < 8; y = Inv.parent(L, y), n++) if (y === it) return true;
         return false;

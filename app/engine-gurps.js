@@ -238,6 +238,20 @@ const GURPS4 = (() => {
     ext: ['hand', 'foot'],
   };
   const DRSPEC = { crushing: ['cr'], 'burning or corrosion': ['burn', 'cor'] };
+  // СП против отдельных видов урона: специализация свойства GCS — склеенные коды (picut — pi и cut, crimpburn — cr, imp, burn)
+  // или слова из DRSPEC. Такая СП не входит в обычную ('' — против всего) и считается только против своих видов.
+  const specTypes = sp =>
+    DRSPEC[sp] ||
+    String(sp)
+      .toLowerCase()
+      .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) ||
+    [];
+  const specOk = (sp, type) => {
+    if (!sp) return true;
+    const T = specTypes(sp),
+      t = String(type || '').replace(/^pi.*/, 'pi');
+    return !!t && T.includes(t);
+  };
   // СП одной части тела по данным GCS (id части: torso, arm, leg…) против типа урона ('' — обычное)
   function drGcs(d, gl, type) {
     let n = 0;
@@ -246,11 +260,22 @@ const GURPS4 = (() => {
       if (!X.dr || !Inv.carried(d.equip, x, 'equipped') || !Inv.worn(d.equip, x)) continue;
       for (const q of X.dr) {
         if (!(q.loc || []).includes(gl)) continue;
-        if (q.spec && DRSPEC[q.spec] && !DRSPEC[q.spec].includes(type)) continue;
+        if (!specOk(q.spec, type)) continue;
         n += Number(q.n) || 0;
       }
     }
-    for (const t of d.traits || []) if ((t.en || t.name) === 'Damage Resistance') n += lv(t);
+    // СП черт: по свойствам dr_bonus (части тела, за уровень), иначе Сопротивление вреду — на все тело по уровню
+    for (const t of d.traits || []) {
+      const F = (t.features || []).filter(f => f.type === 'dr_bonus');
+      if (F.length) {
+        for (const f of F) {
+          const L = f.locations || (f.location ? [f.location] : []);
+          if (!L.includes(gl) && !L.includes('all')) continue;
+          if (!specOk(f.specialization, type)) continue;
+          n += (Number(f.amount) || 0) * (f.per_level ? lv(t) : 1);
+        }
+      } else if ((t.en || t.name) === 'Damage Resistance') n += lv(t);
+    }
     return Math.max(0, n);
   }
   const drAt = (d, loc, type) => Math.min(...(DRLOC[loc] || ['torso']).map(gl => drGcs(d, gl, type)));
@@ -283,9 +308,14 @@ const GURPS4 = (() => {
     return c < 0 || /Disadvantage/i.test(g) ? 'dis' : 'adv';
   };
   // бонусы черт: атрибуты, защиты, навыки
+  // и снаряжения с собой (компас +1 к Навигации, аптечка к Первой помощи — как считают GCS и gmentor)
   function bonuses(d) {
     const b = { attr: {}, skill: [] };
-    for (const t of d.traits || [])
+    const src = [
+      ...(d.traits || []),
+      ...(d.equip || []).filter(e => (e.features || []).length && !e.stored && Inv.carried(d.equip, e, 'equipped')),
+    ];
+    for (const t of src)
       for (const f of t.features || []) {
         const n = (Number(f.amount) || 0) * (f.per_level ? lv(t) : 1);
         if (f.type === 'attribute_bonus') {
@@ -419,15 +449,46 @@ const GURPS4 = (() => {
         return b.cmp === 'starts_with' ? n.startsWith(b.q) : b.cmp === 'contains' ? n.includes(b.q) : n === b.q;
       })
       .reduce((x, b) => x + b.n, 0);
-  // уровень навыка: по очкам или по лучшему умолчанию
+  // навыки-универсалы («Наука!», «Оружие!»), к которым привязан навык (поле covers универсала: имена навыков)
+  const low = x =>
+    String(x || '')
+      .trim()
+      .toLowerCase();
+  const wildOf = (d, s) =>
+    s.tech || /!s*$/.test(String(s.name || ''))
+      ? []
+      : (d.skills || []).filter(
+          w =>
+            w !== s &&
+            !w.tech &&
+            /!s*$/.test(String(w.name || '')) &&
+            (w.covers || []).some(c => [sName(s), s.name, s.ru].filter(Boolean).map(low).includes(low(c)))
+        );
+  // уровень навыка: по очкам или по лучшему умолчанию; привязанный к универсалу — не ниже уровня универсала
+  // (универсал заменяет любой навык, который он покрывает; GCS записывает это умолчанием от него без штрафа)
   function skillLevel(d, s, C = calc(d), depth = 0) {
+    const r = skillLevel0(d, s, C, depth);
+    if (depth > 1) return r;
+    for (const w of wildOf(d, s)) {
+      if (!(Number(w.points) > 0)) continue;
+      const l = skillLevel0(d, w, C, depth + 1).lvl;
+      if (l != null && (r.lvl == null || l > r.lvl)) {
+        const base = attrVal(C, attrOf(s));
+        return { lvl: l, rel: l - base, attr: attrOf(s), wild: w.name };
+      }
+    }
+    return r;
+  }
+  function skillLevel0(d, s, C, depth) {
     if (s.tech) return techLevel(d, s, C, depth);
     const p = Number(s.points) || 0,
       a = attrOf(s),
       base = attrVal(C, a),
       mag = s._spell ? C.magery : 0;
     if (p > 0) {
-      const step = p >= 4 ? 1 + Math.floor(p / 4) : p >= 2 ? 1 : 0;
+      // универсальный навык (Дж, «Наука!») стоит втрое дороже Очень трудного, как в GCS: уровень по трети очков
+      const q = diffOf(s) === 'w' ? p / 3 : p,
+        step = q >= 4 ? 1 + Math.floor(q / 4) : q >= 2 ? 1 : q >= 1 ? 0 : -1;
       const lvl = base + DIFF[diffOf(s)] + step + mag + sBonus(C, s);
       return { lvl, rel: lvl - base, attr: a };
     }
@@ -526,7 +587,12 @@ const GURPS4 = (() => {
   }
   function weapons(d, C = calc(d)) {
     const out = [];
-    for (const e of (d.equip || []).filter(x => Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)))
+    // оружие предметов в руках и природные атаки черт (Клыки и когти, Природная атака)
+    const src = [
+      ...(d.equip || []).filter(x => Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)),
+      ...(d.traits || []).filter(t => (t.weapons || []).length).map(t => ({ name: t.ru || t.name, weapons: t.weapons, trait: true })),
+    ];
+    for (const e of src)
       for (const w of e.weapons || []) {
         let best = null,
           bestName = '';
@@ -537,7 +603,12 @@ const GURPS4 = (() => {
             v = attrVal(C, df.type) + (df.modifier || 0);
             nm = ANAME[df.type];
           } else if (df.type === 'skill') {
-            const o = (d.skills || []).find(x => !x.tech && (x.name === df.name || x.en === df.name));
+            const o = (d.skills || []).find(
+              x =>
+                !x.tech &&
+                (x.name === df.name || x.en === df.name) &&
+                (!df.specialization || !x.specialization || x.specialization === df.specialization)
+            );
             if (o) {
               const l = skillLevel(d, o, C).lvl;
               if (l != null) {
@@ -579,6 +650,7 @@ const GURPS4 = (() => {
           rcl: w.recoil || '',
           shots: bp ? bp.shots : w.shots || '',
           ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) } } : {}),
+          ...(e.trait ? { natural: true } : {}),
           ...(bp || wnote ? { note: wnote } : {}),
           parry:
             w.parry && !/no/i.test(w.parry) && best != null ? Math.floor(best / 2) + 3 + (pm ? Number(pm[0]) : 0) + C.parryBonus : null,
@@ -690,6 +762,8 @@ const GURPS4 = (() => {
   // Переводится название без уточнения; уточнение в скобках переводится, если оно известно, иначе остается как есть.
   // Данные персонажа хранят английское название: по нему идут все связи, требования и обмен с GCS.
   const ruName = (S, kind, x) => {
+    // свое русское имя записи (из gmentor или введенное вручную) важнее словаря
+    if (x && typeof x === 'object' && x.ru) return x.ru;
     const N = (S.lib || {}).names || {},
       K = N[kind] || {},
       full = nice(String((typeof x === 'string' ? x : x && x.name) || '')),
@@ -834,6 +908,7 @@ const GURPS4 = (() => {
     drGcs,
     DRLOC,
     sName,
+    wildOf,
     attrOf,
     featTxt,
     descOf,
@@ -959,3 +1034,23 @@ GURPS4.quick = (S, c, head) => {
 };
 
 export { GURPS4 };
+// Следующее число очков навыка при «+» и «−»: 1, 2, 4, далее +4; у универсального (Дж) — втрое: 3, 6, 12, далее +12
+GURPS4.skillStep = (s, up) => {
+  const k = GURPS4.diffOf(s) === 'w' ? 3 : 1,
+    p = (Number(s.points) || 0) / k,
+    n = up ? (p < 1 ? 1 : p < 2 ? 2 : p < 4 ? 4 : p + 4) : p > 4 ? p - 4 : p === 4 ? 2 : p === 2 ? 1 : 0;
+  return Math.round(n * k);
+};
+// Подгонка одежды и доспеха по фигуре (Basic Set, с. 20, «Shopping for the Big, Tall, Thin, and Small»): при Skinny, Fat
+// и Dwarfism вещь шьют на заказ за +10%, при Very Fat и Gigantism — за +20%. В большом городе на ТУ6+ готовое по фигуре
+// можно найти — тогда наценку снимают, поправив цену в окне покупки. Возвращает { k, why } или null.
+GURPS4.fit = (S, d, it) => {
+  if (!d || !it) return null;
+  const tg = (it.tags || []).join('|');
+  if (!/Body Armor|Limb Armor|Clothing|Headgear|Gloves|Footwear/i.test(tg)) return null;
+  const T = (d.traits || []).map(t => String(t.en || t.name || '').trim());
+  const big = T.find(n => /^(Very Fat|Gigantism)$/i.test(n)),
+    mid = T.find(n => /^(Skinny|Fat|Dwarfism)$/i.test(n));
+  const n = big || mid;
+  return n ? { k: big ? 1.2 : 1.1, why: `${big ? '+20%' : '+10%'} за подгонку по фигуре: ${n} (B20)` } : null;
+};

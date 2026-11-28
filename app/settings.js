@@ -34,8 +34,9 @@ function about(v) {
     sm" data-uimode="dark">Темная</button>\
     <button type="button" class="btn${dark ? ' ghost' : ''} sm" data-uimode="light">Светлая</button></div>
     <h3>Шрифты приложения</h3>\
-    <p class="muted">По умолчанию везде Roboto. Здесь можно выбрать любой шрифт из встроенных и установленных на компьютере. Листы персонажей берут \
-    эти же шрифты, пока у персонажа не заданы свои (вкладка «Экспорт» → «Оформление»).</p>
+    <p class="muted">По умолчанию везде Roboto. Здесь можно выбрать любой шрифт из встроенных и установленных на компьютере. С отметкой «И в листах \
+    персонажей» этот шрифт стоит везде, в том числе поверх шрифтов из оформления персонажа (вкладка «Экспорт» → «Оформление»); без нее \
+    лист берет свои шрифты, если они заданы.</p>
     ${(() => {
       const F = uiFonts(),
         same = F.ui === F.head && F.head === F.body ? F.ui : '',
@@ -47,7 +48,7 @@ function about(v) {
       return HTM`<div class="row gap"><label class="f">Шрифт всего приложения<select data-uifall="1">${
         same ? '' : '<option value="" selected>Разные (настроены по отдельности)</option>'
       }${opts(same)}</select></label>\
-        <button type="button" class="btn ghost sm" data-uifreset="1">Вернуть Roboto</button></div>\
+        <button type="button" class="btn ghost sm" data-uifreset="1">Вернуть Roboto</button></div>\n        <label class="chk"><input type="checkbox" data-uiforce="1"${F.force ? ' checked' : ''}><span>И в листах персонажей, поверх их оформления: боковое меню, заголовки, текст листа</span></label>\
         <details class="pickbox"><summary>По отдельности: интерфейс, заголовки, текст</summary><div class="row gap">${[
           ['ui', 'Интерфейс и числа'],
           ['head', 'Заголовки'],
@@ -149,7 +150,13 @@ function about(v) {
     }
     if (t.dataset.uifall) {
       if (!t.value) return;
-      uiFonts({ ui: t.value, head: t.value, body: t.value });
+      uiFonts({ ...uiFonts(), ui: t.value, head: t.value, body: t.value });
+      toast('Шрифт всего приложения изменен');
+      return about(v);
+    }
+    if (t.dataset.uiforce) {
+      uiFonts({ ...uiFonts(), force: t.checked });
+      toast(t.checked ? 'Шрифт приложения — и в листах персонажей' : 'Листы персонажей — со своими шрифтами');
       return about(v);
     }
     if (t.dataset.uif) {

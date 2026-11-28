@@ -406,33 +406,41 @@ async function home(v) {
       return render();
     }
     if (b.id === 'imp') {
-      const f = await api.openText(['json', 'gcs']);
+      const f = await api.openText(['json', 'gcs', 'xml']);
       if (!f) return;
       let j;
+      // «Файл ментора» (.xml gmentor) — свой разбор; остальное — JSON
+      const gmx = GURPS4.isGmx && GURPS4.isGmx(f.text);
       try {
-        j = JSON.parse(f.text);
+        j = gmx ? { gmx: true } : JSON.parse(f.text);
       } catch (err) {
         return toast('Не удалось открыть файл: ' + err.message, 'bad');
       }
       let c = j;
-      if (j && j.version && j.attributes && (j.traits || j.skills)) {
+      if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
         const S = await api.sysGet('gurps4');
         await GURPS4.lib(S);
-        const g = GURPS4.fromGCS(S, j);
+        let g;
+        try {
+          g = gmx ? GURPS4.fromGMX(S, f.text) : GURPS4.fromGCS(S, j);
+        } catch (err) {
+          return toast('Не удалось разобрать файл: ' + err.message, 'bad');
+        }
         c = {
           system: 'gurps4',
           portrait: '',
           theme: 'sea-night',
           items: [],
           attacks: [],
-          texts: DEFAULT_TEXTS(),
           journal: [],
           fields: {},
           token: blankToken(),
           ...g,
+          // заметки из GCS — после обычных разделов «Биография», «История», «Близкие»
+          texts: [...DEFAULT_TEXTS(), ...(g.texts || [])],
         };
         ensureTpl(c, S);
-        toast('Персонаж GURPS из GCS: ' + c.name);
+        toast((gmx ? 'Персонаж GURPS из gmentor: ' : 'Персонаж GURPS из GCS: ') + c.name);
       }
       if (!c.system || !c.data) return toast('Это не файл персонажа', 'bad');
       cleanChar(c);

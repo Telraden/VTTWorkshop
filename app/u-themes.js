@@ -590,7 +590,8 @@ appTheme();
 // Значение 'theme' — шрифты оформления (Inter, Cormorant Unicase, Alegreya). Листы персонажей берут эти шрифты, пока у персонажа не заданы свои.
 const TNR = '"Times New Roman", Times, serif';
 const ROBOTO = '"Roboto", "Segoe UI", sans-serif';
-const UI_FONT_DEF = { ui: ROBOTO, head: ROBOTO, body: ROBOTO };
+// force — шрифты приложения идут и поверх шрифтов оформления листов персонажей (боковое меню, заголовки, текст листа)
+const UI_FONT_DEF = { ui: ROBOTO, head: ROBOTO, body: ROBOTO, force: true };
 let cvFontCache = '';
 function applyUiFonts(f) {
   const st = document.documentElement.style,
@@ -675,6 +676,8 @@ function applyFont(el, f, zoom = false) {
   const st = el.style,
     set = (k, v) => (v ? st.setProperty(k, v) : st.removeProperty(k));
   f = f || {};
+  // шрифт всего приложения поверх шрифтов листа: у листа остаются только кегли и масштаб
+  if (uiFonts().force) f = { ...f, head: '', body: '', num: '' };
   set('--serif', f.head);
   set('--font-display', f.head);
   set('--body', f.body);

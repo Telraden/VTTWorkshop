@@ -17,6 +17,7 @@ import {
   shVars,
   sheetTheme,
   toast,
+  uiFonts,
   uid,
 } from './util.js';
 import { Foundry } from './foundry.js';
@@ -69,9 +70,12 @@ function exportTab(root, c, S, E, save) {
     </button>
     ${
       S.engine === 'gurps4'
-        ? HTM`<div class="sys"><b>GCS / gmentor (.gcs)</b><small>Персонаж GURPS в формате GCS 5: атрибуты, черты с модификаторами, навыки, техники, заклинания, снаряжение \
-          с оружием. gmentor и GCS открывают его, GURPS Game Aid в Foundry тоже.</small>\
-          <button type="button" class="btn sm" data-ex="gcs">Сохранить .gcs</button></div>`
+        ? HTM`<div class="sys"><b>GCS (.gcs)</b><small>Персонаж GURPS в формате GCS 5: атрибуты, черты с модификаторами, навыки, техники, заклинания, снаряжение \
+          с оружием и контейнерами. Его открывают GCS и GURPS Game Aid в Foundry.</small>\
+          <button type="button" class="btn sm" data-ex="gcs">Сохранить .gcs</button></div>\
+          <div class="sys"><b>gmentor (.xml)</b><small>«Файл ментора»: в gmentor загружается поверх персонажа («Загрузить файл поверх текущего \
+          персонажа»). Русские имена, контейнеры, обвесы и все, что пришло из gmentor, возвращаются туда же.</small>\
+          <button type="button" class="btn sm" data-ex="gmx">Сохранить .xml</button></div>`
         : ''
     }\
     
@@ -160,7 +164,11 @@ function exportTab(root, c, S, E, save) {
     " \
     placeholder="100">\
     </label></div>
-    <div class="fontprev" id="fntPrev"><h3>Заголовок блока</h3><p>Текст описания: аспекты, трюки, биография. <b>Навык +3</b> · 12/14</p>\
+    ${
+      uiFonts().force
+        ? '<p class="small muted">Сейчас шрифт всего приложения стоит и в листах (Настройки → «Шрифты приложения»): выбранные здесь шрифты не действуют, кегли и масштаб — действуют.</p>'
+        : ''
+    }<div class="fontprev" id="fntPrev"><h3>Заголовок блока</h3><p>Текст описания: аспекты, трюки, биография. <b>Навык +3</b> · 12/14</p>\
     </div>
     <div class="row gap"><button type="button" class="btn ghost sm" data-fntreset="1">Сбросить шрифты</button>\
     </div>
@@ -230,6 +238,11 @@ function exportTab(root, c, S, E, save) {
     if (b.dataset.ex === 'sheetpdf') return sheetPdf(c, S);
     if (b.dataset.ex === 'landpdf') return sheetPdf(c, S, false, true);
     if (b.dataset.ex === 'html') return sheetHtml(c, S);
+    if (b.dataset.ex === 'gmx') {
+      const f = await api.saveText(`${c.name || 'персонаж'}.xml`, GURPS4.toGMX(S, c));
+      if (f) toast('Сохранено: ' + f);
+      return;
+    }
     if (b.dataset.ex === 'gcs') {
       const j = await GURPS4.toGCS(S, c);
       const f = await api.saveText(`${c.name || 'персонаж'}.gcs`, JSON.stringify(j, null, 1));
