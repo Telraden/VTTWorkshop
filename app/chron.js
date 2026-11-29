@@ -139,7 +139,20 @@ const Chron = (() => {
     st.cur = cur || null;
     st.edit = null;
     if (!B) {
-      root.innerHTML = '<section class="blk"><p>Кампания не найдена. Открой ее в «Лор и кампании».</p></section>';
+      // кампания не указана: единственная открывается сама, из нескольких — выбор плитками (не надо идти через «Лор»)
+      const camps = Lore.books().filter(b => b.kind === 'campaign');
+      if (camps.length === 1) return G$.go('chron', { chronBook: camps[0].id, chronSec: s || null });
+      root.innerHTML = camps.length
+        ? `<section class="blk"><h2>Хроника: выбери кампанию</h2><div class="sgrid tiles">${camps
+            .map(b => `<button type="button" class="sys" data-chpick="${esc(b.id)}">${icon('u-campaign')}<b>${esc(b.name)}</b></button>`)
+            .join('')}</div></section>`
+        : '<section class="blk"><p class="muted">Кампаний пока нет. Создай первую в «Лор и кампании».</p><button type="button" class="btn" data-go2="lore">Лор и кампании</button></section>';
+      root.onclick = e => {
+        const b = e.target.closest('[data-chpick], [data-go2]');
+        if (!b) return;
+        if (b.dataset.chpick) G$.go('chron', { chronBook: b.dataset.chpick });
+        else G$.go('lore');
+      };
       return;
     }
     const list = (await api.charList()).filter(c => Lore.inCamp(c, B));

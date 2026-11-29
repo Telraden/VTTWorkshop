@@ -25,7 +25,7 @@ GURPS4.refText = ref =>
     })
     .join('; ');
 
-// умение оружия: первое умолчание без штрафа
+// навык оружия: первое умолчание без штрафа
 GURPS4.wSkill = w => {
   const d = (w.defaults || []).find(x => x.type === 'skill' && !x.modifier) || (w.defaults || []).find(x => x.type === 'skill');
   return d ? d.name + (d.specialization ? ' (' + d.specialization + ')' : '') : '';
@@ -194,14 +194,14 @@ GURPS4.book = S => {
       tables: [
         {
           title: 'Ближний бой',
-          head: ['Режим', 'Урон', 'Досягаемость', 'Парирование', 'Блок', 'СЛ', 'Умение'],
+          head: ['Режим', 'Урон', 'Досягаемость', 'Парирование', 'Блок', 'СЛ', 'Навык'],
           rows: (t.weapons || [])
             .filter(w => !(w.ranged || w.range))
             .map(w => [w.usage || 'атака', w.damage, w.reach, w.parry, w.block, w.strength, GURPS4.wSkill(w)]),
         },
         {
           title: 'Дальний бой',
-          head: ['Режим', 'Урон', 'Точность', 'Дальность', 'Скорострельность', 'Выстрелы', 'Отдача', 'Громоздкость', 'СЛ', 'Умение'],
+          head: ['Режим', 'Урон', 'Точность', 'Дальность', 'Скорострельность', 'Выстрелы', 'Отдача', 'Громоздкость', 'СЛ', 'Навык'],
           rows: (t.weapons || [])
             .filter(w => w.ranged || w.range)
             .map(w => [
@@ -264,7 +264,7 @@ GURPS4.book = S => {
             `${k.epi} · шаблон ${k.cost} оч. Расы: ${k.races.join(', ')}`,
             ...Object.entries(k.info || {}).map(([a, b]) => a + ': ' + b),
             ...k.traits.map(t => `${t.name} [${t.pts}] — ${t.text}`),
-            'Умения: ' + k.skills.map(x => `${x.name} [${x.pts}]`).join(', '),
+            'Навыки: ' + k.skills.map(x => `${x.name} [${x.pts}]`).join(', '),
             ...(k.spells || []).map(x => 'Заклинания: ' + x.text + ` [${x.pts}]`),
           ].join('\n'),
         })

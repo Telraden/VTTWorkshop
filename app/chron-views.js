@@ -1,4 +1,4 @@
-import { HTM, esc, icon } from './util.js';
+import { HTM, esc, icon, normQ } from './util.js';
 // Хроника: разделы — обзор, сессии, таймлайн, персонажи и НИП, связи, иерархия, команды, долги, доска ведущего, границы, генераторы
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из chron.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeViews(X) {
@@ -87,7 +87,7 @@ function makeViews(X) {
         зерна 3Э 427">\
         <button type="button" class="btn ghost sm" data-sworld="1" title="Взять текущую дату из общего календаря кампании">${icon('initiative')}Из календаря</button>\
         </span></label></div>
-        <h3>Итоги сессии</h3><div class="tx-tools">${[
+        <h3>Итоги сессии</h3><p><button type="button" class="btn ghost sm" data-qol="recap" data-book="${esc(X.B.id)}" data-sess="${esc(x.id)}" title="Черновик из чата и боев на столе с начала сессии; сам не сохраняется">${icon('texts')}Собрать итоги сессии</button></p><div class="tx-tools">${[
           ['bold', 'Ж'],
           ['italic', 'К'],
           ['h3', 'Заголовок'],
@@ -293,7 +293,7 @@ function makeViews(X) {
         <h2>${esc(n.name)}</h2><p class="muted">${esc(
           [n.role, n.faction].filter(Boolean).join(' · ') || 'НИП'
         )} · ${X.NS[n.status || 'alive']}${n.gm ? ' · скрыт от игроков' : ''}</p>\
-        <div class="row gap"><button type="button" class="btn ghost sm" data-nedit="1">${icon('wizard')}Править</button>\
+        <div class="row gap"><button type="button" class="btn ghost sm" data-nedit="1">${icon('wizard')}Изменить</button>\
         <button type="button" class="btn ghost sm" data-ndeck="${X.st.cur}">${n.deck ? 'Убрать из «На подходе»' : 'На подходе'}</button>\
         <button type="button" class="btn ghost sm" data-ntable="1" title="Статист с этим именем и обликом на активной сцене стола">${icon('token')}На стол</button>\
         <button type="button" class="btn ghost sm" data-nlore="1" title="Страница с таким же названием в книге кампании">${icon('journal')}${
@@ -353,9 +353,9 @@ function makeViews(X) {
             : '';
         })()}`;
     }
-    const q = X.st.q.toLowerCase(),
+    const q = normQ(X.st.q.trim()),
       N = d.npcs
-        .filter(n => !q || [n.name, n.role, n.faction, ...(n.tags || [])].join(' ').toLowerCase().includes(q))
+        .filter(n => !q || normQ([n.name, n.role, n.faction, ...(n.tags || [])].join(' ')).includes(q))
         .sort((a, b) => (b.deck ? 1 : 0) - (a.deck ? 1 : 0) || a.name.localeCompare(b.name, 'ru'));
     return HTM`<div class="row between"><h2>Персонажи и НИП</h2><span class="row gap"><input class="ch-q" type="search" placeholder="Поиск по имени, роли, меткам" value="${esc(X.st.q)}\
       ">\
@@ -427,7 +427,7 @@ function makeViews(X) {
                     e ? `<a href="#" class="lk" data-cgo="${e.ref}">${esc(e.name)}</a>` : '<i class="muted">не занято</i>'
                   }\
                   </b>${n.hidden ? '<small class="muted">для игроков: неизвестно</small>' : ''}</span>\
-                  <span class="row"><button type="button" class="x" data-oedit="${n.id}" title="Править">${icon('wizard')}</button>\
+                  <span class="row"><button type="button" class="x" data-oedit="${n.id}" title="Изменить">${icon('wizard')}</button>\
                   <button type="button" class="x" data-okid="${o.id}|${n.id}" title="Подчиненный">${icon('plus')}</button></span>`
             }\
               </div>${tree(o, n.id)}</li>`;

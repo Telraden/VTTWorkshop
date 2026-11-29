@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { $, HTM, clone, esc, icoTag, icon, toast, uid } from './util.js';
+import { $, HTM, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import './gurps-rules.js'; // требования, шаблоны расы и класса, проверка персонажа — части движка
 // Мастер создания персонажа GURPS 4e и сеттингов на его основе (АвПП): шаги, библиотеки, пределы, требования.
@@ -42,6 +42,7 @@ const {
 const STEPS0 = [
   ['name', 'Концепция'],
   ['attrs', 'Атрибуты'],
+  ['tpl', 'Шаблоны'],
   ['traits', 'Черты'],
   ['skills', 'Навыки и техники'],
   ['spells', 'Заклинания'],
@@ -55,6 +56,7 @@ const TFILT = [
   ['dis', 'Недостатки'],
   ['quirk', 'Причуды'],
 ];
+const M0 = S => GURPS4.moneyFor(S);
 const wst = { q: '', f: '', src: '', cat: '' };
 // прокрутка списков библиотеки в мастере: запоминается по событию прокрутки
 const WZ_SCR = { step: '', tops: [] };
@@ -103,13 +105,31 @@ async function wizard(root, S, c, save, rerender) {
   const pt = (label, v, bad, title) =>
     `<span class="gp-it${bad ? ' bad' : ''}"${title ? ` title="${esc(title)}"` : ''}><small>${label}</small><b>${v}</b></span>`;
   const ptsBar = HTM`<div class="gp-bar"><div class="gp-left${C.pts.left < 0 ? ' bad' : ''}"><b>${C.pts.left}</b><small>осталось из ${d.total}</small></div>\
-    <div class="gp-parts">${pt('Атрибуты', C.pts.attrs)}${pt('Преимущества', C.pts.adv)}${pt('Перки', C.pts.perk)}${pt(
+    <div class="gp-parts">${pt('Атрибуты', C.pts.view.attrs)}${
+      C.pts.view.race || (d.traits || []).some(t => t.tpl === 'race')
+        ? pt(
+            'Раса',
+            C.pts.view.race,
+            false,
+            'Стоимость расового шаблона: его недостатки и причуды снижают ее и в пределы персонажа не входят (Basic Set, с. 11)'
+          )
+        : ''
+    }${pt('Преимущества и перки', C.pts.view.adv)}${pt(
       'Недостатки',
       `${C.pts.disCount} / ${DL}`,
       C.pts.disCount < DL,
       'В предел входят недостатки и сниженные атрибуты; расовые недостатки не входят'
-    )}${pt('Причуды', `${C.pts.quirk} / ${QL}`, C.pts.quirk < QL)}${pt('Навыки', C.pts.skills + C.pts.tech)}${pt('Заклинания', C.pts.spells)}</div>\
+    )}${pt('Причуды', `${C.pts.quirk - (C.pts.quirkRace || 0)} / ${QL}`, C.pts.quirk - (C.pts.quirkRace || 0) < QL)}${pt('Навыки', C.pts.skills + C.pts.tech)}${pt('Заклинания', C.pts.spells)}</div>\
     </div>`;
+  // от чего считается техника — коротко: навык, атрибут (СЛ, ЛВ…) или атрибут из пояснения («нет, техника считается от СЛ…»)
+  const TECH_ATTR = { st: 'СЛ', dx: 'ЛВ', iq: 'ИН', ht: 'ЗД', will: 'Воля', per: 'Восприятие' };
+  const techFrom = d => {
+    const n = String(d.name || '').replace(/@[^@]*@/g, 'навыка'),
+      a = n.match(/считается от\s+(СЛ|ЛВ|ИН|ЗД|Воли|Восприятия)/);
+    if (a) return a[1];
+    if (n) return n.length > 24 ? n.slice(0, 22) + '…' : n;
+    return TECH_ATTR[String(d.type || '').toLowerCase()] || '—';
+  };
   const search = (list, rowFn, ph) => {
     const q = wst.q.trim().toLowerCase();
     const catOf = x => (x.tags && x.tags.length ? x.tags : x.college || []).filter(t => !/^(Uses)?AmmoType:|^Money/.test(t));
@@ -118,29 +138,36 @@ async function wizard(root, S, c, save, rerender) {
     const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));
     if (wst.cat && !cnt[wst.cat]) wst.cat = '';
     // «только доступные» (как фильтр по предпосылкам в Demiplane): прячет записи с невыполненным требованием
+    // поиск «умный»: другая раскладка, слова в любом порядке, одна опечатка; точные совпадения названия — первыми
+    const hitW = new Map();
     const l = list.filter(
       x =>
         (!wst.src || x.src === wst.src) &&
         (!wst.cat || catOf(x).includes(wst.cat)) &&
         (!q ||
-          (
-            x.name +
-            ' ' +
-            // поиск идет и по русскому названию
-            ['t', 's', 'p', 'e'].map(k => ruName(S, k, x)).join(' ') +
-            ' ' +
-            (x.specialization || '') +
-            ' ' +
-            (x.tags || []).join(' ') +
-            ' ' +
-            (x.college || []).join(' ') +
-            ' ' +
-            (x.grp || '')
-          )
-            .toLowerCase()
-            .includes(q)) &&
+          hitW
+            .set(
+              x,
+              smartHit(
+                x.name +
+                  ' ' +
+                  // поиск идет и по русскому названию
+                  ['t', 's', 'p', 'e'].map(k => ruName(S, k, x)).join(' ') +
+                  ' ' +
+                  (x.specialization || '') +
+                  ' ' +
+                  (x.tags || []).join(' ') +
+                  ' ' +
+                  (x.college || []).join(' ') +
+                  ' ' +
+                  (x.grp || ''),
+                q
+              )
+            )
+            .get(x)) &&
         (!wst.ok || spellPre(S, d, C, x).ok !== false)
     );
+    if (q) l.sort((a, b) => hitW.get(b) - hitW.get(a));
     return HTM`<div class="row gap"><input class="gq" data-gq="1" placeholder="${ph}" value="${esc(wst.q)}"><select data-gsrc="1">\
       <option value="">Все книги</option><option value="B"${wst.src === 'B' ? ' selected' : ''}>Basic Set</option><option value="MA"${wst.src === 'MA' ? ' selected' : ''}\
       >Martial \
@@ -163,7 +190,12 @@ async function wizard(root, S, c, save, rerender) {
   };
   let body = '';
   if (step === 'name')
-    body = HTM`<h2>Концепция</h2><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label>
+    body = HTM`<h2>Концепция</h2><div class="row gap"><label class="f grow">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для куклы брони и поля «Пол»">${[
+      ['m', 'Мужчина'],
+      ['f', 'Женщина'],
+    ]
+      .map(([k, n]) => `<option value="${k}"${GURPS4.genderOf(c) === k ? ' selected' : ''}>${n}</option>`)
+      .join('')}</select></label></div>
     <div class="grid3">\
       <label class="f">Очки персонажа<input type="number" data-gd="total" value="${d.total}"></label><label class="f">Предел недостатков<input type="number" \
       data-gd="dlimit" value="${d.dlimit}">\
@@ -190,15 +222,34 @@ async function wizard(root, S, c, save, rerender) {
           const v = d.attrs[k] || 0,
             tot = { st: C.st, dx: C.dx, iq: C.iq, ht: C.ht, hp: C.hp, will: C.will, per: C.per, fp: C.fp, bs: C.bs, bm: C.bm }[k];
           return HTM`<tr${['hp', 'will'].includes(k) ? ' class="sep"' : ''}><td>${ANAME[k]}${k === 'bs' ? ' <small class="muted">шаг 0,25</small>' : ''}</td>\
-            <td><span class="stepper"><button type="button" data-ga="${k}|-1">−</button><b>${v > 0 ? '+' : ''}${k === 'bs' ? v * 0.25 : v}</b>\
-            <button type="button" data-ga="${k}|1">+</button></span></td><td><b>${tot}</b></td><td>${v * ATTR[k]}</td></tr>`;
+            <td><span class="stepper"><button type="button" data-ga="${k}|-1">−</button><b>${v > 0 ? '+' : ''}${k === 'bs' ? String(v * 0.25).replace('.', ',') : v}</b>\
+            <button type="button" data-ga="${k}|1">+</button></span></td><td><b>${String(tot).replace('.', ',')}</b></td><td>${(k === 'st' || k === 'hp') && Number(d.sm) > 0 ? Math.trunc((v * ATTR[k] * (100 - Math.min(80, Number(d.sm) * 10))) / 100) : v * ATTR[k]}</td></tr>`;
         })
         .join('')}\
       </tbody>\
       </table>
     <p>Базовый груз ${GURPS4.wf(S, d, C.bl)}, урон: укол ${C.thr}, замах ${C.sw}. Уклонение ${C.dodge}, ход ${GURPS4.lf(S, d, C.move)}.</p>`;
+  if (step === 'tpl') body = GURPS4.Tpl.body(S, c, await GURPS4.Tpl.list(), ptsBar);
   if (step === 'traits') {
     const mine = d.traits || [];
+    // расовый шаблон (Basic Set, с. 11): стоит очки как набор черт; его недостатки и причуды снижают цену шаблона,
+    // но в пределы недостатков и причуд персонажа не входят. Черты шаблона — отметка «раса» (tpl: 'race').
+    const raceBox = () => {
+      const R = mine.filter(t => t.tpl === 'race'),
+        plus = R.filter(t => traitCost(t) > 0).reduce((n, t) => n + traitCost(t), 0),
+        minus = R.filter(t => traitCost(t) < 0).reduce((n, t) => n + traitCost(t), 0);
+      return HTM`<section class="g-racebox${wst.race ? ' on' : ''}"><div class="row between gap"><h3>Расовый шаблон</h3><label class="chk small" title="Пока включено, черты из библиотеки добавляются в расовый шаблон"><input type="checkbox" data-wrace="1"${
+        wst.race ? ' checked' : ''
+      }><span>Брать черты в шаблон</span></label></div>\
+        <p class="small"><button type="button" class="btn ghost sm" data-tpa="new" title="Сохранить расу с ее чертами и прибавками к атрибутам, чтобы брать ее и другим персонажам (шаг «Шаблоны»)">Сохранить как шаблон</button></p>\
+        <div class="row gap g-race-h"><label class="f">Раса<input data-graname="1" value="${esc(d.raceName || '')}" placeholder="Название расы"></label>\
+        <p class="small"><b>${plus + minus}</b> оч. за шаблон: преимущества ${plus ? '+' + plus : 0}, недостатки и причуды ${minus}. \
+        Недостатки шаблона снижают его цену и в предел недостатков персонажа не входят (Basic Set, с. 11).</p></div>${
+          R.length
+            ? `<div class="g-race-l">${R.map(t => `<span>${esc(ruName(S, 't', t) || t.name)} <b class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b></span>`).join('')}</div>`
+            : '<p class="muted small">Пусто. Включи «Брать черты в шаблон» и выбери черты в библиотеке или нажми «раса» у взятой черты.</p>'
+        }</section>`;
+    };
     body = HTM`<h2>Черты</h2>${ptsBar}<label class="f g-wealth">Богатство (обязательно): определяет стартовые деньги<select data-gwealth="1">${WEALTH.map(
       w =>
         HTM`<option value="${w[0]}"${(d.wealth || 'avg') === w[0] ? ' selected' : ''}>${w[1]} [${w[2]}] — ${
@@ -210,7 +261,7 @@ async function wizard(root, S, c, save, rerender) {
       <small class="muted">Стартовые деньги: ${mrule(S) ? coins(startMoney(S, d)) : '$' + startMoney(S, d)} (${
         mrule(S) ? 'по сеттингу' : 'ТУ ' + d.tl + ', Basic Set с. 27'
       }); сейчас на руках ${mrule(S) ? coins(d.money) : '$' + (Number(d.money) || 0)}.</small>\
-      </label><div class="g-two"><section><h3>У персонажа</h3>${
+      </label>${raceBox()}<div class="g-two"><section><h3>У персонажа</h3>${
         mine.length
           ? HTM`<ul class="g-mine">${mine
               .map(
@@ -223,6 +274,7 @@ async function wizard(root, S, c, save, rerender) {
                   }\
                     <b \
                     class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b>\
+                    <button type="button" class="ib g-race${t.tpl === 'race' ? ' on' : ''}" data-trace="${i}" aria-pressed="${t.tpl === 'race'}" title="Черта расового шаблона: недостатки и причуды расы не входят в предел (Basic Set, с. 11)">раса</button>\
                     <button type="button" class="x" data-tdel="${i}" title="Убрать">${icon('delete')}</button></span></div>
       <small class="muted">${esc(kindName(t))} \
                     · ${esc(t.reference || '')}${t.cr ? ` · самоконтроль ${t.cr}` : ''}</small>${
@@ -338,7 +390,7 @@ async function wizard(root, S, c, save, rerender) {
                 class="muted">${
                   s.tech
                     ? `от ${esc((s.default || {}).name || '')} ${(s.default || {}).modifier || 0}`
-                    : `${esc(attrOf(s).toUpperCase())}/${DNAME[diffOf(s)] || diffOf(s)}`
+                    : `${esc(ANAME[attrOf(s)] || attrOf(s).toUpperCase())}/${DNAME[diffOf(s)] || diffOf(s)}`
                 }\
                 ${r.rel != null && !s.tech ? ` · ${esc(ANAME[r.attr] || r.attr)}${r.rel >= 0 ? '+' : ''}${r.rel}` : ''} \
                 · ${esc(s.reference || '')}</small>
@@ -365,8 +417,8 @@ async function wizard(root, S, c, save, rerender) {
         'will',
       ]
         .map(a => `<option value="${a}">${esc(ANAME[a] || a)}</option>`)
-        .join('')}</select><select id="csD" title="Сложность">${['w', 'e', 'a', 'h', 'vh']
-        .map(k => `<option value="${k}">${esc(DNAME[k])}</option>`)
+        .join('')}</select><select id="csD" title="Сложность">${['e', 'a', 'h', 'vh', 'w']
+        .map(k => `<option value="${k}"${k === 'a' ? ' selected' : ''}>${esc(DNAME[k])}</option>`)
         .join('')}</select>\
       <button type="button" class="btn ghost sm" data-scustom="1">Добавить</button></div></details>\
       </section>
@@ -378,10 +430,8 @@ async function wizard(root, S, c, save, rerender) {
           HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-sadd="${s.id}"><b>${iconOf(S, 's', s)}${nameHtml(S, 's', s)}${
             s.specialization ? ' (' + esc(nice(s.specialization)) + ')' : ''
           }</b>\
-            <span>${
-              s.tech
-                ? 'тех. от ' + esc(String((s.default || {}).name || '').replace(/@[^@]*@/g, 'навыка'))
-                : esc(String(s.difficulty || '').toUpperCase())
+            <span${s.tech && ((s.default || {}).name || '').length > 24 ? ` title="${esc(s.default.name)}"` : ''}>${
+              s.tech ? 'тех. от ' + esc(techFrom(s.default || {})) : esc(GURPS4.diffRu(s))
             }</span>\
             <small>${esc(s.reference || '')}${s.grp ? ' · ' + esc(s.grp) : ''}${needTxt(s)}</small></button></li>`,
         'Поиск навыка или техники'
@@ -394,7 +444,9 @@ async function wizard(root, S, c, save, rerender) {
       CS = classSpells(S, d),
       spLib = CS ? L.spells.filter(CS.ok) : L.spells;
     body = HTM`<h2>Заклинания</h2>${ptsBar}<p class="muted">Магия: ${
-      C.magery ? 'Магия ' + C.magery + ' добавляется к уровню' : 'нет черты Magery — заклинания без бонуса'
+      C.magery
+        ? 'Магичность или Дарованная сила ' + C.magery + ' прибавляется к уровню заклинаний'
+        : 'нет Магичности (Magery) или Дарованной силы — заклинания без прибавки'
     }\
       .</p>\
       <div class="g-two"><section><h3>У персонажа</h3>${
@@ -429,7 +481,7 @@ async function wizard(root, S, c, save, rerender) {
       }${search(
         spLib,
         s =>
-          HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-padd="${s.id}"><b>${iconOf(S, 'p', s)}${nameHtml(S, 'p', s)}</b><span>${esc(String(s.difficulty || '').toUpperCase())}</span>\
+          HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-padd="${s.id}"><b>${iconOf(S, 'p', s)}${nameHtml(S, 'p', s)}</b><span>${esc(GURPS4.diffRu(s))}</span>\
             <small>${esc((s.college || []).join(', '))} · ${esc(s.reference || '')}${needTxt(s)}</small></button></li>`,
         'Поиск заклинания или школы'
       )}\
@@ -463,11 +515,11 @@ async function wizard(root, S, c, save, rerender) {
       <summary>Свой предмет</summary><div class="row gap"><input id="ceN" placeholder="Название"><input id="ceW" placeholder="Вес, ${GURPS4.wName(S, d)}" style="width:6rem">\
       <input id="ceV" placeholder="Цена" style="width:6rem"><button type="button" class="btn ghost sm" data-ecustom="1">Добавить</button>\
       </div></details></section>
-      <section><h3>Библиотека</h3>${moneyHtml(S, d, 'Деньги персонажа')}${GURPS4.Grade.bar(S)}${search(
+      <section><h3>Библиотека</h3>${moneyHtml(S, d, 'Деньги персонажа')}<label class="chk small" title="Предмет выдал ведущий: деньги не списываются"><input type="checkbox" data-wfree="1"${wst.free ? ' checked' : ''}><span>Бесплатно: выдал ведущий</span></label>${GURPS4.Grade.bar(S)}${search(
         L.equipment,
         e0 => {
           const e = GURPS4.Grade.make(S, e0);
-          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="Взять бесплатно"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
+          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="${wst.free ? 'Взять бесплатно' : 'Купить: списать деньги'}"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
             <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
             " \
             title="Купить: списать деньги" aria-label="Купить">+</button></li>`;
@@ -482,7 +534,7 @@ async function wizard(root, S, c, save, rerender) {
       .map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${icon(x.ok ? 'check' : 'close')} ${esc(x.text)}</li>`)
       .join('')}\
       </ul>\
-      <p>СЛ ${C.st}, ЛВ ${C.dx}, ИН ${C.iq}, ЗД ${C.ht}; ЕЖ ${C.hp}, ЕУ ${C.fp}, Воля ${C.will}, Восприятие ${C.per}; скорость ${C.bs}, ход ${C.move}, уклонение \
+      <p>СЛ ${C.st}, ЛВ ${C.dx}, ИН ${C.iq}, ЗД ${C.ht}; ЕЖ ${C.hp}, ЕУ ${C.fp}, Воля ${C.will}, Восприятие ${C.per}; скорость ${String(C.bs).replace('.', ',')}, ход ${C.move}, уклонение \
       ${C.dodge}.</p>`;
   if (step === 'origin') {
     const X = L.setting,
@@ -500,7 +552,7 @@ async function wizard(root, S, c, save, rerender) {
           ).join('')}\
           </ul>`
         : '<p class="muted">Шаблон пустой.</p>';
-    body = HTM`<h2>Раса и класс</h2>${ptsBar}<p class="muted">Шаблоны из «Азерот: в преддверии Пылающего похода». Черты, умения и заклинания шаблона добавляются персонажу \
+    body = HTM`<h2>Раса и класс</h2>${ptsBar}<p class="muted">Шаблоны из «Азерот: в преддверии Пылающего похода». Черты, навыки и заклинания шаблона добавляются персонажу \
       сами и меняются при смене выбора. Расовые недостатки в предел недостатков не входят.</p>
       <h3>Раса</h3>\
       <div class="sgrid tiles av-r">${X.races
@@ -519,8 +571,7 @@ async function wizard(root, S, c, save, rerender) {
         )
         .join('')}\
       </div>
-      \
-      ${
+      ${GURPS4.dollFormHtml(c)}\n      ${
         R
           ? HTM`<h4>Шаблон расы: ${esc(R.name)}, ${esc(R.costNote || R.cost + ' оч.')}</h4>${
               R.options
@@ -567,7 +618,7 @@ async function wizard(root, S, c, save, rerender) {
               .map(([a, b]) => `<p class="small"><b>${esc(a)}:</b> ${esc(b)}</p>`)
               .join('')}${tl(K.traits)}
         <p class="small">\
-            <b>Умения:</b> ${K.skills.map(k => `${esc(k.name)} [${k.pts}]`).join(', ')}</p>
+            <b>Навыки:</b> ${K.skills.map(k => `${esc(k.name)} [${k.pts}]`).join(', ')}</p>
         ${
           alts.length
             ? HTM`<label class="f">Набор заклинаний<select data-avset="1">${alts
@@ -677,11 +728,14 @@ async function wizard(root, S, c, save, rerender) {
     if (!el || e.target.closest('input, textarea, select')) return;
     GURPS4.recMenu && GURPS4.recMenu(e, el, S, c, () => save(true));
   };
-  root.onclick = e => {
+  root.onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
     if (ds.grq !== undefined && GURPS4.Grade.pick(b)) return rerender();
+    if (GURPS4.Purse && GURPS4.Purse.click(b, S, c, save)) return;
+    // шаблоны: взять, снять, создать из персонажа, файл
+    if (ds.tpa && GURPS4.Tpl) return void GURPS4.Tpl.click(b, S, c, save, rerender);
     if (ds.step === 'open-sheet') {
       const t = document.querySelector('#topAct [data-tab="sheet"]');
       if (t) t.click();
@@ -725,20 +779,32 @@ async function wizard(root, S, c, save, rerender) {
       // одна и та же черта дважды не берется (и та, что уже дала раса или класс); исключение — черты с уточнением
       if (!/@/.test(t.name) && d.traits.some(x => x.name === t.name || x.en === t.name))
         return toast(`«${ruName(S, 't', t)}» уже взята`, 'bad');
-      {
+      let asRace = !!wst.race;
+      if (!asRace) {
         // предел недостатков и причуд: сверх него черта не берется (предел задается на шаге «Замысел»)
         const k = kind(t),
           cost = traitCost({ ...t, levels: t.can_level || t.points_per_level ? 1 : undefined }),
-          P = calc(d).pts;
-        if (k === 'dis' && P.disCount + cost < (Number(d.dlimit) || -75))
-          return toast(
-            `Предел недостатков ${Number(d.dlimit) || -75}: уже ${P.disCount}, «${nice(t.name)}» стоит ${cost}. Предел меняется на шаге «Концепция»`,
-            'bad'
+          P = calc(d).pts,
+          qNow = P.quirk - (P.quirkRace || 0);
+        // сверх предела черту можно взять как расовую: недостатки и причуды расового шаблона в предел не входят (Basic Set, с. 11)
+        if (k === 'dis' && P.disCount + cost < (Number(d.dlimit) || -75)) {
+          asRace = await askOk(
+            `Предел недостатков ${Number(d.dlimit) || -75}: уже ${P.disCount}, «${nice(t.name)}» стоит ${cost}.\n\nВзять как черту расового шаблона? Расовые недостатки в предел не входят. Сам предел меняется на шаге «Концепция».`
           );
-        if (k === 'quirk' && P.quirk + cost < (Number(d.qlimit) || -5))
-          return toast(`Предел причуд ${Number(d.qlimit) || -5}: уже ${P.quirk}`, 'bad');
+          if (!asRace) return;
+        }
+        if (k === 'quirk' && qNow + cost < (Number(d.qlimit) || -5)) {
+          asRace = await askOk(
+            `Предел причуд ${Number(d.qlimit) || -5}: уже ${qNow}.\n\nВзять как причуду расового шаблона? Расовые причуды в предел не входят.`
+          );
+          if (!asRace) return;
+        }
       }
       const nt = take(t, { levels: t.can_level || t.points_per_level ? 1 : undefined });
+      if (asRace) {
+        nt.tpl = 'race';
+        nt.tplOwn = true;
+      }
       d.traits.push(nt);
       // у черты есть варианты (модификаторы, подстановки @…@) — окно выбора с ценой, как в gmentor; отмена убирает черту
       if (GURPS4.afterTake && GURPS4.afterTake(S, c, 't', nt, () => save(true))) return save(true);
@@ -750,9 +816,21 @@ async function wizard(root, S, c, save, rerender) {
       const t = d.traits[i];
       const was = t.levels;
       t.levels = Math.max(1, lv(t) + Number(n));
-      if (Number(n) > 0 && kind(t) === 'dis' && calc(d).pts.disCount < (Number(d.dlimit) || -75)) {
+      if (Number(n) > 0 && kind(t) === 'dis' && t.tpl !== 'race' && calc(d).pts.disCount < (Number(d.dlimit) || -75)) {
         t.levels = was;
         return toast(`Предел недостатков ${Number(d.dlimit) || -75}: уровень не повышен`, 'bad');
+      }
+      return save(true);
+    }
+    if (ds.trace !== undefined) {
+      const t = d.traits[Number(ds.trace)];
+      if (!t) return;
+      if (t.tpl === 'race') {
+        delete t.tpl;
+        delete t.tplOwn;
+      } else {
+        t.tpl = 'race';
+        t.tplOwn = true;
       }
       return save(true);
     }
@@ -832,8 +910,9 @@ async function wizard(root, S, c, save, rerender) {
         S,
         c,
         x,
-        q => {
-          d.equip.push(take(x, { qty: q, equipped: true }));
+        (q, p) => {
+          // цена за штуку — чтобы «+», «−» и удаление доплачивали и возвращали деньги, пока персонаж в создании
+          d.equip.push(take(x, { qty: q, equipped: true, ...(Number(p) > 0 ? { paid: Number(p) } : {}) }));
         },
         () => save(true)
       );
@@ -843,16 +922,40 @@ async function wizard(root, S, c, save, rerender) {
         S,
         L.equipment.find(y => y.id === ds.eadd)
       );
+      // без отметки «Бесплатно» щелчок по строке — покупка (то же окно, что у «+»)
+      if (!wst.free)
+        return G$.Shop.open(
+          S,
+          c,
+          x,
+          (q, p) => d.equip.push(take(x, { qty: q, equipped: true, ...(Number(p) > 0 ? { paid: Number(p) } : {}) })),
+          () => save(true)
+        );
       d.equip.push(take(x, { qty: 1, equipped: true }));
-      toast('Добавлено: ' + x.name);
+      toast('Взято бесплатно: ' + (ruName(S, 'e', x) || x.name));
       return save(true);
     }
     if (ds.eq) {
-      const [i, n] = ds.eq.split('|');
-      d.equip[i].qty = Math.max(1, (Number(d.equip[i].qty) || 1) + Number(n));
+      const [i, n] = ds.eq.split('|'),
+        e = d.equip[i],
+        q0 = Number(e.qty) || 1,
+        M = GURPS4.moneyFor(S);
+      if (Number(n) > 0 && e.paid > 0) {
+        const r = M.pay(d, e.paid);
+        if (!r.ok) return toast(r.text, 'bad');
+      }
+      if (Number(n) < 0 && q0 > 1 && e.paid > 0) d.money = Math.round(((Number(d.money) || 0) + e.paid) * 100) / 100;
+      e.qty = Math.max(1, q0 + Number(n));
       return save(true);
     }
     if (ds.edel) {
+      const e = d.equip[Number(ds.edel)];
+      // купленное в создании возвращается по цене покупки
+      if (e && e.paid > 0) {
+        const back = e.paid * (Number(e.qty) || 1);
+        d.money = Math.round(((Number(d.money) || 0) + back) * 100) / 100;
+        toast('Возвращено: ' + M0(S).wallet({ money: back }));
+      }
       d.equip.splice(Number(ds.edel), 1);
       return save(true);
     }
@@ -881,13 +984,19 @@ async function wizard(root, S, c, save, rerender) {
       qt = setTimeout(() => {
         const pos = t.selectionStart;
         rerender();
-        setTimeout(() => {
-          const g = $('.gq', root);
-          if (g) {
+        // перерисовка листа асинхронная: ждем новое поле поиска (до секунды) и возвращаем в него курсор
+        // (за это время лист может перерисоваться и не один раз): если фокус ушел со страницы — вернуть в поле поиска
+        let n = 0;
+        const back = () => {
+          const g = (root.isConnected ? root : document).querySelector('.gq'),
+            a = document.activeElement;
+          if (g && g.isConnected && a !== g && (!a || a === document.body || !a.isConnected || a === t)) {
             g.focus();
             g.setSelectionRange(pos, pos);
           }
-        }, 0);
+          if (n++ < 90) requestAnimationFrame(back);
+        };
+        requestAnimationFrame(back);
       }, 250);
       return;
     }
@@ -919,6 +1028,28 @@ async function wizard(root, S, c, save, rerender) {
   root.onchange = e => {
     const t = e.target,
       ds = t.dataset;
+    if (GURPS4.Purse && (ds.gpf !== undefined || ds.gpadd !== undefined)) return void GURPS4.Purse.change(t, S, c, save);
+    if (ds.gsex) {
+      GURPS4.setGender(c, t.value);
+      return save(true);
+    }
+    if (ds.gform) {
+      d.dollForm = t.value;
+      return save(true);
+    }
+    if (ds.wfree) {
+      wst.free = t.checked;
+      return rerender();
+    }
+    if (ds.wrace) {
+      wst.race = t.checked;
+      return rerender();
+    }
+    if (ds.graname) {
+      d.raceName = t.value.trim();
+      if (!d.raceName) delete d.raceName;
+      return save(true);
+    }
     if (ds.gwealth) {
       setWealth(S, d, t.value);
       return save(true);

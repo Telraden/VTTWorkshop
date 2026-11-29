@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, Basket, Inv, clone, esc, icon, rollAny, toast, uid } from './util.js';
+import { HTM, $, Basket, Dice, Inv, clone, esc, icon, rollAny, toast, uid } from './util.js';
 import { Conds } from './conds.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ PF2: () => PF2 });
@@ -64,8 +64,50 @@ const PF2 = (() => {
     ratfolk: 'Крысолюд',
     tengu: 'Тэнгу',
     tripkee: 'Трипки',
+    // народы из других книг (tools/pf2-ancestries-import.js); названия — собственный перевод
+    anadi: 'Анади',
+    android: 'Андроид',
+    athamaru: 'Атамару',
+    automaton: 'Автоматон',
+    'awakened-animal': 'Пробужденное животное',
+    azarketi: 'Азаркети',
+    bugbear: 'Багбир',
+    centaur: 'Кентавр',
+    conrasu: 'Конрасу',
+    dragonet: 'Дракончик',
+    faun: 'Фавн',
+    fetchling: 'Фетчлинг',
+    fleshwarp: 'Искаженный плотью',
+    ghoran: 'Горан',
+    goloma: 'Голома',
+    gremlin: 'Гремлин',
+    jotunborn: 'Потомок йотунов',
+    kashrishi: 'Кашриши',
+    kitsune: 'Кицунэ',
+    merfolk: 'Морской народ',
+    minotaur: 'Минотавр',
+    nagaji: 'Нагаджи',
+    nymph: 'Нимфа',
+    poppet: 'Живая кукла',
+    samsaran: 'Самсаран',
+    sarangay: 'Сарангай',
+    shisk: 'Шиск',
+    shoony: 'Шуни',
+    skeleton: 'Скелет',
+    sprite: 'Спрайт',
+    strix: 'Стрикс',
+    surki: 'Сурки',
+    tanuki: 'Тануки',
+    vanara: 'Ванара',
+    vishkanya: 'Вишканья',
+    wayang: 'Ваянг',
+    yaksha: 'Якша',
+    yaoguai: 'Яогуай',
   };
   const ru = (id, en) => (RU[id] ? `${RU[id]}${en ? ` (${en})` : ''}` : en || id);
+  // только русское имя (английское — в подсказку title)
+  const ru1 = (id, en) => RU[id] || en || id;
+  // champion: заклинания преданности божественные (особенность «Devotion Spells» в данных классов)
   const TRAD = {
       bard: 'occult',
       cleric: 'divine',
@@ -74,10 +116,78 @@ const PF2 = (() => {
       wizard: 'arcane',
       sorcerer: 'arcane',
       witch: 'arcane',
+      champion: 'divine',
     },
     TRN = { arcane: 'Арканная', divine: 'Божественная', occult: 'Оккультная', primal: 'Природная' };
   const SIZE = { tiny: 'Крошечный', sm: 'Маленький', med: 'Средний', lg: 'Большой' };
-  const LIBS = ['ancestries', 'heritages', 'backgrounds', 'classes', 'feats', 'spells', 'equipment', 'conditions'];
+  const LIBS = ['ancestries', 'heritages', 'backgrounds', 'classes', 'feats', 'spells', 'equipment', 'conditions', 'ru'];
+  // ---------- русские названия (собственный перевод, systems/pf2e/lib/ru.json) ----------
+  const RUD = () => {
+    const r = LAST && LAST.lib && LAST.lib.ru;
+    return r && !Array.isArray(r) ? r : {};
+  };
+  const VERS = { p: 'колющий', s: 'рубящий', b: 'дробящий' };
+  // признак: «deadly-d8» → «смертоносное к8», «thrown-10» → «метательное 10 фт.», «versatile-p» → «смена урона: колющий»
+  function trait(t) {
+    const T = RUD().traits || {},
+      s = String(t || '');
+    if (T[s]) return T[s];
+    if (RU[s]) return RU[s];
+    let m = s.match(/^(.+)-d(\d+)$/);
+    if (m && T[m[1]]) return `${T[m[1]]} к${m[2]}`;
+    m = s.match(/^(.+)-(\d+)$/);
+    if (m && T[m[1]]) return `${T[m[1]]} ${m[2]} фт.`;
+    m = s.match(/^versatile-([psb])$/);
+    if (m) return `${T.versatile || 'versatile'}: ${VERS[m[1]]}`;
+    return s;
+  }
+  const traitsHTML = arr => (arr || []).map(t => `<span title="${esc(t)}">${esc(trait(t))}</span>`).join(', ');
+  const ruOf = (sec, en) => (RUD()[sec] || {})[en] || en || '';
+  const featRu = n => ruOf('features', n),
+    bgRu = b => (b ? ruOf('backgrounds', b.name) : ''),
+    herRu = h => (h ? ruOf('heritages', h.name) : ''),
+    // краткое описание народа и наследия по-русски (ru.json: ancestryDesc, heritageDesc); нет — английский текст данных
+    ancDesc = a => (a && ((RUD().ancestryDesc || {})[a.id] || a.desc)) || '',
+    herDesc = h => (h && ((RUD().heritageDesc || {})[h.id] || h.desc)) || '',
+    loreRu = n => ruOf('lore', n),
+    dtRu = t => ruOf('dtype', t),
+    catRu = t => ruOf('wcat', t);
+  // ---------- заклинатель или только фокусные (по данным класса) ----------
+  // обычные заклинания есть у класса с особенностью «… Spellcasting»; у чемпиона только фокусные «Devotion Spells»
+  const isCaster = c => !!(c && c.features.some(f => /Spellcasting$/.test(f.name)));
+  const focusList = (L, cls) => (L.spells || []).filter(s => s.focus && cls && (s.traits || []).includes(cls));
+  // характеристика заклинаний: если в тексте особенности класса указана своя («Your spellcasting attribute is Charisma»), иначе ключевая
+  const ABEN = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+  function spellAttr(c, key) {
+    const f = c && c.features.find(x => /spellcasting attribute is (\w+)/i.test(x.desc || ''));
+    return (f && ABEN[f.desc.match(/spellcasting attribute is (\w+)/i)[1].toLowerCase()]) || key;
+  }
+  // ---------- что дает происхождение: предыстория (навыки, знания, черта) ----------
+  const findFeat = (L, name) => (L.feats || []).find(x => x.name.toLowerCase() === String(name).toLowerCase());
+  function bgFeats(L, d) {
+    const bg = by(L, 'backgrounds', d.bg);
+    return bg ? (bg.feat || []).map(n => ({ name: n, f: findFeat(L, n) || null })) : [];
+  }
+  const bgLore = (L, d) => {
+    const bg = by(L, 'backgrounds', d.bg);
+    return bg ? bg.lore || [] : [];
+  };
+  // источник обученности навыка: класс, выбор класса, предыстория или свой выбор
+  function skillSrc(L, d) {
+    const c = by(L, 'classes', d.cls),
+      bg = by(L, 'backgrounds', d.bg),
+      o = {};
+    (d.skills || []).forEach(k => (o[k] = 'свой выбор'));
+    if (bg) bg.skills.forEach(k => (o[k] = 'от предыстории'));
+    if (c) (c.choices || []).forEach(ch => d.choices[ch.flag] && (o[d.choices[ch.flag]] = 'от класса (выбор)'));
+    if (c) c.skills.forEach(k => (o[k] = 'от класса'));
+    return o;
+  }
+  // навыки «на выбор»: без тех, что уже дают класс и предыстория (повтор не считается, по правилам берется другой)
+  function freePicks(L, d) {
+    const s = skillSrc(L, { ...d, skills: [] });
+    return (d.skills || []).filter(k => !s[k]);
+  }
   let LAST = null;
   async function lib(S) {
     if (S.lib) {
@@ -240,41 +350,192 @@ const PF2 = (() => {
     return r;
   }
   const prof = (rank, lvl) => (rank > 0 ? rank * 2 + lvl : 0);
-  // Требования черты (текст из данных). Разбираются только однозначные части: ранг навыка и название другой черты;
-  // остальное остается на проверку игроку и ведущему. at — уровень, на котором берется черта (из слота «класс-уровень»):
-  // ранг навыка и уже взятые черты считаются на этом уровне, а не на текущем. Без уровня (бонусные черты) — текущий уровень.
+  // Требования черты (текст из данных). at — уровень, на котором берется черта (из слота «класс-уровень»):
+  // ранги, характеристики, особенности класса и уже взятые черты считаются на этом уровне, а не на текущем.
+  // Без уровня (бонусные черты) — текущий уровень. Ответ: bad — не выполнено (по данным листа это видно точно),
+  // self — «проверь сам» (понятно, о чем речь, но в листе этого нет: муза, орден, божество, спутник и т. п.),
+  // unk — текст не разобран. self и unk — мягкие пометки: персонажа они не останавливают.
+  // Разбирается: ранг навыка, восприятия, спасброска, оружия, доспеха и знаний; порог характеристики («Strength +2»);
+  // название черты; наследие; особенность класса; зрение народа; заклинания класса; фокус; число стоек; черта линии;
+  // «класс с ОЗ не больше N»; списки через «or» и «and».
   // только слоты плана (категории SLN без bonus): у «bonus-<uid>» после дефиса случайный id, а не уровень
   const slotLv = k => {
     const m = /^(ancestry|class|skill|general)-(\d+)$/.exec(String(k));
     return m && Number(m[2]) > 0 ? Number(m[2]) : null;
   };
+  const PRE_RANK = { trained: 1, expert: 2, master: 3, legendary: 4 },
+    PRE_AB = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' },
+    // слова требования → ключ владения из ranks()
+    PRE_PROF = {
+      perception: 'perception',
+      fortitude: 'fortitude',
+      'fortitude saves': 'fortitude',
+      reflex: 'reflex',
+      'reflex saves': 'reflex',
+      will: 'will',
+      'will saves': 'will',
+      'simple weapons': 'simple',
+      'martial weapons': 'martial',
+      'all martial weapons': 'martial',
+      'advanced weapons': 'advanced',
+      'unarmed attacks': 'unarmed',
+      'light armor': 'light',
+      'medium armor': 'medium',
+      'heavy armor': 'heavy',
+    },
+    // то, чего в листе нет: выбор подкласса, вера, спутники, врожденные заклинания, особые чувства и обстоятельства
+    PRE_SELF =
+      /\b(muse|order|instinct|racket|methodology|causes?|mystery|doctrine|patron|bloodline|font|edge|deity|religion|philosophy|worship|holy|unholy|familiar|companions?|pet|bonded animal|spells?|languages|years old|died|immune|speed|unarmed attack|lineage feat|sneak attack|precise strike|scent|vision|darkvision)\b/;
+  // тройная логика: true — выполнено, false — нет, 'self' — проверь сам, null — не разобрано
+  const preAnd = v => (v.includes(false) ? false : v.includes(null) ? null : v.includes('self') ? 'self' : true),
+    preOr = v => (v.includes(true) ? true : v.includes(null) ? null : v.includes('self') ? 'self' : false),
+    preKey = s =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/\s*\([^)]*\)$/, '')
+        .trim();
   function preChk(L, d, pre, at, self) {
-    const out = { bad: [], unk: [] };
+    const out = { bad: [], unk: [], self: [] };
     if (!pre) return out;
     const lv = at && at < (d.level || 1) ? at : d.level || 1,
-      sk = ranks(L, lv === d.level ? d : { ...d, level: lv }).sk,
-      mine = Object.entries(d.feats || {})
+      dl = lv === d.level ? d : { ...d, level: lv },
+      R = ranks(L, dl),
+      sk = R.sk,
+      cls = by(L, 'classes', d.cls),
+      anc = by(L, 'ancestries', d.anc),
+      all = L.feats || [],
+      myF = Object.entries(d.feats || {})
         .filter(([k]) => k !== self && (slotLv(k) || 0) <= lv)
-        .map(([, id]) => (((L.feats || []).find(x => x.id === id) || {}).name || '').toLowerCase()),
-      NEED = { trained: 1, expert: 2, master: 3, legendary: 4 };
+        .map(([, id]) => all.find(x => x.id === id))
+        .filter(Boolean)
+        .concat(bgFeats(L, d).map(x => x.f || { name: x.name })),
+      mine = myF.map(f => f.name.toLowerCase()),
+      // знания: от предыстории — обучен, свои — с рангом
+      lores = bgLore(L, d)
+        .map(n => ({ name: n, rank: 1 }))
+        .concat((d.lore || []).map(l => ({ name: l.name, rank: Number(l.rank) || 1 }))),
+      loreKey = s =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/\s*lore$|^знания:?\s*/g, '')
+          .trim(),
+      // особенность класса: «Debilitating Strikes» в данных и «debilitating strike» в требовании — одно и то же
+      cfKey = s => preKey(s).replace(/s$/, ''),
+      clsFeat = t => {
+        const k = cfKey(t),
+          own = cls && (cls.features || []).find(f => cfKey(f.name) === k);
+        if (own) return own.level <= lv;
+        return (L.classes || []).some(c => (c.features || []).some(f => cfKey(f.name) === k)) ? 'self' : undefined;
+      },
+      rankOf = t => {
+        if (t in SK) return sk[t] || 0;
+        if (PRE_PROF[t]) return R[PRE_PROF[t]] || 0;
+        if (t === 'at least one skill') return Math.max(0, ...Object.values(sk));
+        if (t === 'at least one saving throw') return Math.max(R.fortitude, R.reflex, R.will);
+        if (t === 'any kind of weapon') return Math.max(R.simple, R.martial, R.advanced);
+        if (t === 'lore') return Math.max(0, ...lores.map(l => l.rank));
+        if (/ lore$/.test(t)) {
+          // свое знание может быть записано по-русски: сверяем и с переводом из ru.json
+          const en = t.replace(/\b[a-z]/g, c => c.toUpperCase()),
+            f = lores.filter(l => [t, loreRu(en), loreRu(en.replace(/ Lore$/, ''))].some(n => loreKey(l.name) === loreKey(n)));
+          return f.length ? Math.max(...f.map(l => l.rank)) : null;
+        }
+        return null;
+      },
+      // «trained in Arcana, Nature, or Religion», «expert in Acrobatics and Deception», «legendary Stealth»
+      rankExpr = t => {
+        const m = /^(trained|expert|master|legendary) (?:in |at |with )?(.+)$/.exec(t);
+        if (!m) return undefined;
+        let dep = false;
+        const rest = m[2].replace(/,?\s*depending on .+$/, () => ((dep = true), '')),
+          r = preAnd(
+            rest.split(/,?\s+and\s+/).map(part => {
+              const again = /^(trained|expert|master|legendary) /.test(part) ? rankExpr(part) : undefined;
+              if (again !== undefined) return again;
+              return preOr(
+                part
+                  .replace(/^either /, '')
+                  .split(/\s*,\s*(?:or\s+)?|\s+or\s+/)
+                  .filter(Boolean)
+                  .map(x => {
+                    const v = rankOf(x.trim());
+                    return v === null ? null : v >= PRE_RANK[m[1]];
+                  })
+              );
+            })
+          );
+        // «…depending on bloodline»: какой именно навык нужен, по листу не видно
+        return dep && r === true ? 'self' : r;
+      },
+      one = t0 => {
+        const t = t0.replace(/ (?:skill feat|feat|reaction)$/, ''),
+          base = preKey(t),
+          par = (/\(([^)]*)\)$/.exec(t) || [])[1];
+        let m;
+        // название черты; «Counterspell» закрывает и «Counterspell (Prepared)»
+        if (all.some(x => x.name.toLowerCase() === t || preKey(x.name) === t))
+          return mine.some(n => n === t || preKey(n) === t) || clsFeat(t) === true;
+        // «Iruxi Armaments (Claws)»: черта видна, ее вариант — нет; «Opening Stance (Fighter)» — уточнение класса
+        if (par && all.some(x => x.name.toLowerCase() === base)) {
+          if (!mine.includes(base)) return false;
+          return (L.classes || []).some(c => c.name.toLowerCase() === par) ? true : 'self';
+        }
+        const her = (L.heritages || []).find(h => h.name.toLowerCase() === t.replace(/ heritage$/, ''));
+        if (her) return d.her === her.id;
+        if ((m = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) \+(\d+)$/.exec(t)))
+          return (attrs(L, dl).m[PRE_AB[m[1]]] || 0) >= Number(m[2]);
+        const cf = clsFeat(t);
+        if (cf !== undefined) return cf;
+        const rk = rankExpr(t);
+        if (rk !== undefined && rk !== null) return rk;
+        if ((m = /^class granting no more hit points per level than (\d+) \+ your constitution modifier$/.exec(t)))
+          return cls ? cls.hp <= Number(m[1]) : null;
+        if (t === 'low-light vision' || t === 'darkvision') return anc && anc.vision === t.replace(' ', '-') ? true : 'self';
+        if (/^(ability to cast spells from spell slots|able to cast spells|spellcasting class feature)$/.test(t))
+          return cls && cls.spellcasting ? true : 'self';
+        if (t === 'focus pool') return (d.focus || {}).max > 0 ? true : 'self';
+        if ((m = /^at least (one|two) stances?(?: feats?)?$/.exec(t)))
+          return myF.filter(f => (f.traits || []).includes('stance')).length >= (m[1] === 'two' ? 2 : 1);
+        if ((m = /^any (\w+) lineage(?: feat)?$/.exec(t)))
+          return myF.some(f => (f.traits || []).includes('lineage') && (f.traits || []).includes(m[1]));
+        return undefined;
+      },
+      atom = raw => {
+        const t = raw.replace(/\.$/, '').trim();
+        let r = one(t);
+        if (r === undefined && /\sor\s/.test(t))
+          r = preOr(
+            t.split(/\s+or\s+/).map(x => {
+              const v = one(x.trim());
+              return v === undefined ? null : v;
+            })
+          );
+        return r === undefined ? null : r;
+      },
+      put = (seg, r) => {
+        if (r === null && PRE_SELF.test(seg.toLowerCase())) r = 'self';
+        if (r === false) out.bad.push(seg);
+        else if (r === 'self') out.self.push(seg);
+        else if (r === null) out.unk.push(seg);
+      };
     String(pre)
-      .split(/[;,]/)
+      .split(';')
       .map(x => x.trim())
       .filter(Boolean)
-      .forEach(seg => {
-        const low = seg.toLowerCase(),
-          m = low.match(/^(trained|expert|master|legendary) in (.+)$/);
-        if (m) {
-          const keys = m[2].split(/\s+or\s+/).map(x => x.trim());
-          if (keys.every(k => k in SK)) {
-            if (!keys.some(k => (sk[k] || 0) >= NEED[m[1]])) out.bad.push(seg);
-            return;
-          }
-        } else if ((L.feats || []).some(x => x.name.toLowerCase() === low)) {
-          if (!mine.includes(low)) out.bad.push(seg);
-          return;
-        }
-        out.unk.push(seg);
+      .forEach(cl => {
+        const low = cl.toLowerCase().replace(/\.$/, ''),
+          isFeat = all.some(x => x.name.toLowerCase() === low),
+          rk = isFeat ? undefined : rankExpr(low);
+        if (rk !== undefined && rk !== null) return put(cl, rk);
+        // запятая в скобках — часть пояснения, а не список
+        const items = cl
+            .split(/,(?![^(]*\))/)
+            .map(x => x.trim())
+            .filter(Boolean),
+          isOr = items.some(x => /^or\s/i.test(x)),
+          vals = items.map(x => atom(x.toLowerCase().replace(/^(?:or|and)\s+/, '')));
+        if (isOr || items.length < 2) put(cl, preOr(vals));
+        else items.forEach((x, i) => put(x, vals[i]));
       });
     return out;
   }
@@ -378,15 +639,41 @@ const PF2 = (() => {
       ),
       attr: a,
     }));
-    const lore = (d.lore || []).map((l, i) => ({
-      id: 'lore' + i,
-      lore: true,
-      ...stat(l.name || 'Знания', 0, 'int', Number(l.rank) || 1, ['all', 'check', 'skill', 'lore', 'int']),
-      attr: 'int',
-    }));
+    // знания от предыстории даются сами (обучен); свое знание с тем же названием только повышает ранг
+    const own = d.lore || [],
+      same = (a, b) =>
+        String(a || '')
+          .trim()
+          .toLowerCase() ===
+        String(b || '')
+          .trim()
+          .toLowerCase(),
+      lore = [
+        ...bgLore(L, d).map((n, i) => {
+          const o = own.find(l => same(l.name, n) || same(l.name, loreRu(n)));
+          return {
+            id: 'lorebg' + i,
+            lore: true,
+            src: 'от предыстории',
+            en: n,
+            ...stat(loreRu(n), 0, 'int', Math.max(1, Number(o && o.rank) || 1), ['all', 'check', 'skill', 'lore', 'int']),
+            attr: 'int',
+          };
+        }),
+        ...own
+          .map((l, i) => [l, i])
+          .filter(([l]) => !bgLore(L, d).some(n => same(l.name, n) || same(l.name, loreRu(n))))
+          .map(([l, i]) => ({
+            id: 'lore' + i,
+            lore: true,
+            src: 'свой выбор',
+            ...stat(l.name || 'Знания', 0, 'int', Number(l.rank) || 1, ['all', 'check', 'skill', 'lore', 'int']),
+            attr: 'int',
+          })),
+      ];
     const key = (d.boosts || {}).cls || (c ? c.key[0] : 'str');
     const classDC = stat('КС класса', 10, key, R.classdc, ['all', 'dc', 'classdc', key]);
-    const sAttr = TRAD[d.cls] ? key : key,
+    const sAttr = spellAttr(c, key),
       spAtk = stat('Атака заклинанием', 0, sAttr, R.spell, ['all', 'check', 'attack', 'spell', sAttr]),
       spDC = stat('КС заклинаний', 10, sAttr, R.spell, ['all', 'dc', 'spell', sAttr]);
     const drained = typeof Conds !== 'undefined' ? (Conds.has(d, 'drained') || {}).n || 0 : 0;
@@ -442,45 +729,73 @@ const PF2 = (() => {
       ];
       const hit = total(mods),
         strD = ranged
-          ? traits.includes('thrown')
+          ? traits.some(t => /^thrown(-\d+)?$/.test(t))
             ? C.M.str
             : traits.includes('propulsive')
               ? Math.floor(Math.max(0, C.M.str) / 2) + Math.min(0, C.M.str)
               : 0
           : C.M.str;
-      const enf = !ranged && typeof Conds !== 'undefined' ? -((Conds.has(d, 'enfeebled') || {}).n || 0) : 0;
-      return {
+      const enf = !ranged && typeof Conds !== 'undefined' ? -((Conds.has(d, 'enfeebled') || {}).n || 0) : 0,
+        mod = strD + enf;
+      const st = {
         name,
         cat,
         traits,
         mods,
         hit,
         map: agile ? [0, -4, -8] : [0, -5, -10],
-        dmg: `${dice}${die}${strD + enf ? sg(strD + enf) : ''}`,
+        dice,
+        die,
+        mod,
+        dmg: `${dice}${die}${mod ? sg(mod) : ''}`,
         dtype,
         range,
       };
+      st.crit = critExpr(st);
+      return st;
     };
     out.push(mk('Кулак', 'unarmed', ['agile', 'finesse', 'nonlethal', 'unarmed'], 1, 'd4', 'дробящий', null));
     (d.equip || [])
       .filter(e => e.type === 'weapon' && e.worn !== false)
-      .forEach(e =>
-        out.push(
-          mk(
-            e.name,
-            e.cat || 'simple',
-            e.traits || [],
-            (e.dmg || {}).dice || 1,
-            (e.dmg || {}).die || 'd4',
-            { slashing: 'рубящий', piercing: 'колющий', bludgeoning: 'дробящий' }[(e.dmg || {}).damageType] ||
-              (e.dmg || {}).damageType ||
-              '',
-            e.range,
-            Number(e.potency) || 0
-          )
-        )
-      );
+      .forEach(e => {
+        const args = [
+          e.cat || 'simple',
+          e.traits || [],
+          (e.dmg || {}).dice || 1,
+          (e.dmg || {}).die || 'd4',
+          dtRu((e.dmg || {}).damageType) || '',
+        ];
+        out.push(mk(e.name, ...args, e.range, Number(e.potency) || 0));
+        // метательное оружие ближнего боя (признак «thrown-10»): отдельная строка броска с шагом дистанции из признака
+        const th = !e.range && (e.traits || []).map(t => /^thrown-(\d+)$/.exec(t)).find(Boolean);
+        if (th) out.push({ ...mk(e.name + ' — метнуть', ...args, Number(th[1]), Number(e.potency) || 0), thrown: true });
+      });
     return out;
+  }
+  // Критический урон (Player Core, ORC): весь урон удваивается. Признак «deadly-dX»: при крите еще одна кость dX (не удваивается).
+  // Признак «fatal-dX»: при крите кость оружия становится dX и добавляется еще одна кость dX. Руны «разящего удара» здесь не учитываются.
+  function critExpr(a) {
+    const tr = a.traits || [],
+      fat = tr.map(t => /^fatal-(d\d+)$/.exec(t)).find(Boolean),
+      dea = tr.map(t => /^deadly-(d\d+)$/.exec(t)).find(Boolean),
+      die = fat ? fat[1] : a.die;
+    let s = `(${a.dice}${die}${a.mod ? sg(a.mod) : ''})*2`;
+    if (fat) s += `+1${fat[1]}`;
+    if (dea) s += `+1${dea[1]}`;
+    return s;
+  }
+  // разбор крита словами — для подсказки на кнопке
+  function critNote(a) {
+    const tr = a.traits || [],
+      fat = tr.map(t => /^fatal-(d\d+)$/.exec(t)).find(Boolean),
+      dea = tr.map(t => /^deadly-(d\d+)$/.exec(t)).find(Boolean);
+    return [
+      'Критический урон: весь урон ×2',
+      fat ? `фатальное: кость становится к${fat[1].slice(1)} и еще +1к${fat[1].slice(1)}` : '',
+      dea ? `смертоносное: +1к${dea[1].slice(1)} после удвоения` : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
   }
   // ---------- слоты плана развития ----------
   function plan(L, d) {
@@ -548,10 +863,17 @@ const PF2 = (() => {
     if (cl) {
       const A = attrs(L, d),
         need = cl.addSkills + Math.max(0, A.m.int);
-      add((d.skills || []).length >= need, 'skills', `Навыки на выбор: ${(d.skills || []).length} из ${need}`);
-      (cl.choices || []).forEach(ch =>
-        add(!!d.choices[ch.flag], 'skills', 'Выбор класса: ' + ch.options.map(o => (SK[o] || [o])[0]).join(' или '))
+      const n = freePicks(L, d).length;
+      add(
+        n === need,
+        'skills',
+        `Навыки на выбор: выбрано ${n} из ${need}${n > need ? ` — лишних ${n - need}, сними отметки` : n < need ? ` — осталось выбрать ${need - n}` : ''}`
       );
+      (cl.choices || []).forEach(ch =>
+        add(!!d.choices[ch.flag], 'skills', 'Навык класса: ' + ch.options.map(o => (SK[o] || [o])[0]).join(' или '))
+      );
+      const bf = bgFeats(L, d).filter(x => !x.f);
+      if (bf.length) add(true, 'bg', `Черта предыстории «${bf.map(x => x.name).join(', ')}» есть только названием: в данных нет ее текста`);
       {
         const R0 = {};
         const base = ranks(L, { ...d, inc: {} }).sk;
@@ -704,14 +1026,31 @@ const PF2 = (() => {
           adv: st.adv,
           dc: st.dc === '' ? undefined : Number(st.dc),
           system: 'pf2',
+          ...(opt.dmg ? { dmg: opt.dmg, dmgTitle: opt.dmgTitle } : {}),
           detail: st.mods
             .filter(m => m.applied && m.v)
             .map(m => `${m.label} ${sg(m.v)}`)
             .join(', '),
         });
+        if (opt.crit) critBtn(opt);
       }
     };
     draw();
+  }
+  // кнопка «Урон крита» в итоге удара: при «Критическом успехе» вместо обычного урона; без КС — рядом с обычным
+  function critBtn(opt) {
+    const box = $('#dTotal');
+    if (!box) return;
+    const v = ($('.verdict', box) || {}).textContent || '',
+      crit = /^Критический успех/.test(v),
+      fail = /провал/i.test(v);
+    if (fail || (v && !crit)) return;
+    if (crit) box.querySelectorAll('[data-rolldmg]').forEach(x => x.remove());
+    box.insertAdjacentHTML(
+      'beforeend',
+      HTM`<button type="button" class="btn ghost sm" data-p2dmg="${esc(opt.crit)}" data-p2dmgt="${esc('Критический урон: ' + (opt.dmgTitle || ''))}" \
+        title="${esc(opt.critNote || '')}">${icon('dice')}Урон крита ${esc(opt.crit)}</button>`
+    );
   }
 
   // ---------- мастер создания ----------
@@ -738,8 +1077,102 @@ const PF2 = (() => {
     delete o.desc;
     o.uid = uid();
     o.qty = q || 1;
-    o.worn = x.type === 'weapon' ? true : false;
+    o.worn = wearIfFree(d, o);
     (d.equip = d.equip || []).push(o);
+  }
+  // оружие — сразу в руки; доспех и щит надеваются, если такого еще нет на персонаже (как в D&D)
+  const wearIfFree = (d, o) =>
+    o.type === 'weapon' || (['armor', 'shield'].includes(o.type) && !(d.equip || []).some(e => e.type === o.type && e.worn));
+  // ---------- ОЗ: урон и лечение с «при смерти» и «ранен» ----------
+  // Условия из данных (conditions.json): урон при «при смерти» +1 (+2 от крита); при потере «при смерти» — «ранен» +1;
+  // получая «при смерти» с «ранен», значение растет на «ранен»; смерть при «при смерти» 4 минус «обречен».
+  // Падение до 0 ОЗ: «при смерти» 1, от критического удара 2 (Player Core, ORC).
+  function hpChange(S, d, n, opt = {}) {
+    const K = calc(S, d),
+      hp = (d.hp = d.hp || { lost: 0, temp: 0 }),
+      was = K.hpMax - (hp.lost || 0),
+      msg = [],
+      CD = typeof Conds !== 'undefined' ? Conds : null;
+    n = Number(n) || 0;
+    if (n > 0) {
+      let dmg = n;
+      const tk = Math.min(hp.temp || 0, dmg);
+      hp.temp = (hp.temp || 0) - tk;
+      dmg -= tk;
+      if (tk) msg.push(`временные ОЗ поглотили ${tk}`);
+      hp.lost = Math.min(K.hpMax, (hp.lost || 0) + dmg);
+      if (dmg > 0 && K.hpMax - hp.lost === 0) {
+        const add = opt.crit ? 2 : 1;
+        if (d.dying > 0) {
+          d.dying += add;
+          msg.push(`урон при смерти: «при смерти» +${add}`);
+        } else {
+          d.dying = add + (d.wounded || 0);
+          msg.push(`0 ОЗ: «при смерти» ${d.dying}${d.wounded ? ` (с учетом «ранен» ${d.wounded})` : ''}`);
+        }
+        const doom = CD ? (CD.has(d, 'doomed') || {}).n || 0 : 0,
+          dead = Math.max(1, 4 - doom);
+        if (d.dying >= dead) {
+          d.dying = Math.min(4, d.dying);
+          d.dead = true;
+          msg.push(`«при смерти» ${dead}${doom ? ` (4 минус «обречен» ${doom})` : ''}: персонаж погибает`);
+        }
+        if (CD && !CD.has(d, 'unconscious')) CD.add('pf2e', d, 'unconscious');
+      }
+    } else if (n < 0) {
+      hp.lost = Math.max(0, (hp.lost || 0) + n);
+      if (was === 0 && K.hpMax - hp.lost > 0) {
+        if (d.dying > 0) {
+          d.dying = 0;
+          d.wounded = Math.min(3, (d.wounded || 0) + 1);
+          msg.push(`очнулся: «при смерти» снято, «ранен» ${d.wounded}`);
+        }
+        d.dead = false;
+        if (CD && CD.has(d, 'unconscious')) {
+          CD.remove(d, 'unconscious');
+          msg.push('«без сознания» снято');
+        }
+      }
+    }
+    return msg;
+  }
+  // ---------- ночной отдых ----------
+  // ОЗ: модификатор Телосложения (не меньше 1) × уровень; ежедневная подготовка: ячейки и фокус; «утомлен» снимается;
+  // «обескровлен» и «обречен» −1 (текст «обречен» в данных). «Ранен» снимается, если ОЗ полные после отдыха
+  // или ранам помогли «Лечением ран» (текст «ранен» в данных).
+  function rest(S, d, opt = {}) {
+    const K = calc(S, d),
+      hp = (d.hp = d.hp || { lost: 0, temp: 0 }),
+      out = [],
+      CD = typeof Conds !== 'undefined' ? Conds : null,
+      before = hp.lost || 0;
+    const heal = Math.max(1, K.M.con) * K.lv;
+    if (before) {
+      hpChange(S, d, -heal);
+      out.push(`ОЗ +${before - (hp.lost || 0)} (ТЕЛ ${Math.max(1, K.M.con)} × уровень ${K.lv})`);
+    } else out.push('ОЗ уже полные');
+    if (Object.values(d.slotsUsed || {}).some(Number)) out.push('ячейки заклинаний восстановлены');
+    d.slotsUsed = {};
+    if ((d.focus || {}).used) out.push('очки фокуса восстановлены');
+    if (d.focus) d.focus.used = 0;
+    if (CD) {
+      if (CD.has(d, 'fatigued')) {
+        CD.remove(d, 'fatigued');
+        out.push('«утомлен» снято');
+      }
+      ['drained', 'doomed'].forEach(id => {
+        const x = CD.has(d, id);
+        if (!x) return;
+        x.n = (x.n || 1) - 1;
+        if (!x.n) CD.remove(d, id);
+        out.push(`«${id === 'drained' ? 'обескровлен' : 'обречен'}» −1`);
+      });
+    }
+    if (d.wounded && (opt.treated || !hp.lost)) {
+      out.push(`«ранен» ${d.wounded} снято (${opt.treated ? 'лечение ран' : 'ОЗ полные после отдыха'})`);
+      d.wounded = 0;
+    }
+    return out;
   }
   // повышение уровня: просто +1 и переход к плану
   function levelUp(c, S, save) {
@@ -754,6 +1187,29 @@ const PF2 = (() => {
   }
   return {
     cached: () => LAST,
+    ru1,
+    trait,
+    traitsHTML,
+    featRu,
+    bgRu,
+    herRu,
+    ancDesc,
+    herDesc,
+    loreRu,
+    dtRu,
+    catRu,
+    isCaster,
+    focusList,
+    spellAttr,
+    bgFeats,
+    bgLore,
+    skillSrc,
+    freePicks,
+    critExpr,
+    critNote,
+    hpChange,
+    rest,
+    wearIfFree,
     AB,
     ABR,
     ABN,
@@ -814,7 +1270,7 @@ PF2.take = (S, c, e) => {
     delete o.desc;
     o.uid = uid();
     o.qty = 1;
-    o.worn = o.type === 'weapon';
+    o.worn = PF2.wearIfFree(d, o);
     (d.equip = d.equip || []).push(o);
   } else if (e.raw.cat) {
     d.feats = d.feats || {};
@@ -994,10 +1450,8 @@ PF2.quickClick = (S, c, b) => {
     return 1;
   }
   if (b.dataset.qdhp) {
-    const D = c.data,
-      hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
-      K = PF2.calc(S, D);
-    hp.lost = Math.max(0, Math.min(K.hpMax, (hp.lost || 0) + Number(b.dataset.qdhp)));
+    const msg = PF2.hpChange(S, c.data, Number(b.dataset.qdhp));
+    if (msg.length) toast(msg.join('; '));
     return true;
   }
   return false;
@@ -1018,10 +1472,29 @@ PF2.defOf = (S, d) => {
   const K = PF2.calc(S, d);
   return { ac: K.AC.v, hp: K.hpMax - ((d.hp || {}).lost || 0), hpMax: K.hpMax };
 };
-PF2.hurt = (S, d, n) => {
-  const K = PF2.calc(S, d),
-    hp = (d.hp = d.hp || { lost: 0, temp: 0 });
-  hp.lost = Math.max(0, Math.min(K.hpMax, (hp.lost || 0) + n));
+// урон (n > 0) и лечение (n < 0) со стола: временные ОЗ, «при смерти», «ранен»
+PF2.hurt = (S, d, n, opt) => {
+  const msg = PF2.hpChange(S, d, n, opt);
+  if (msg.length) toast(msg.join('; '));
 };
+// Кнопки урона в итоге броска удара PF2. Общий обработчик [data-rolldmg] в u-dice.js понимает только d6 (GURPS),
+// поэтому для бросков PF2 урон перехватывается раньше (фаза захвата) и бросается как есть.
+document.addEventListener(
+  'click',
+  e => {
+    const b = e.target.closest && e.target.closest('[data-p2dmg],[data-rolldmg]');
+    if (!b) return;
+    const cur = Dice.cur || null;
+    if (b.dataset.p2dmg) {
+      e.stopPropagation();
+      return rollAny({ kind: 'expr', title: b.dataset.p2dmgt || 'Урон', expr: b.dataset.p2dmg });
+    }
+    if (b.closest('#dTotal') && cur && cur.spec && cur.spec.system === 'pf2' && cur.spec.dmg) {
+      e.stopPropagation();
+      rollAny({ kind: 'expr', title: 'Урон: ' + (cur.spec.dmgTitle || cur.title), expr: cur.spec.dmg });
+    }
+  },
+  true
+);
 
 export { PF2 };

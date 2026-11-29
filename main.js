@@ -12,7 +12,7 @@ const safeName = n =>
   String(n || 'файл')
     .replace(/[\\/:*?"<>|]+/g, '_')
     .trim() || 'файл';
-let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR, AUDIODIR;
+let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR, AUDIODIR, HIST;
 protocol.registerSchemesAsPrivileged([
   { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   { scheme: 'vttaudio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -32,7 +32,9 @@ function ensureDirs() {
   BAK = path.join(DATA, 'backups');
   IMGDIR = path.join(DATA, 'images');
   AUDIODIR = path.join(DATA, 'audio');
-  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR, AUDIODIR]) fs.mkdirSync(d, { recursive: true });
+  // история версий персонажей: по файлу на персонажа, в резервную копию не входит
+  HIST = path.join(DATA, 'history');
+  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR, AUDIODIR, HIST]) fs.mkdirSync(d, { recursive: true });
 }
 
 // Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
@@ -158,6 +160,9 @@ function imagesStartup() {
       for (const m of t.matchAll(REF_RE)) used.add(m[1]);
       for (const m of t.matchAll(AUD_REF_RE)) used.add(m[1]);
     }
+    // картинки из истории версий персонажей тоже заняты (сама история не переписывается)
+    for (const f of fs.readdirSync(HIST))
+      if (f.endsWith('.json')) for (const m of fs.readFileSync(path.join(HIST, f), 'utf8').matchAll(REF_RE)) used.add(m[1]);
     // файлы картинок и звука без ссылок из данных (старше суток) убираются
     const now = Date.now();
     for (const dir of [IMGDIR, AUDIODIR])
@@ -300,16 +305,42 @@ function backupData(withAudio = false) {
   }
   return out;
 }
-function autoBackup() {
+// Автокопии: файл auto-<дата>T<время>.json в том же виде, что ручная копия (без звуков); остаются последние 10.
+// Прежние ежедневные копии auto-ГГГГ-ММ-ДД.json под это правило не попадают и не удаляются.
+const AUTO_RE = /^auto-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$/,
+  PRE_RE = /^before-restore-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$/,
+  AUTO_KEEP = 10;
+const bakStamp = () => {
+  const d = new Date(),
+    z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`;
+};
+const bakFiles = re =>
+  fs
+    .readdirSync(BAK)
+    .filter(f => re.test(f))
+    .sort();
+let bakVer = -1,
+  bakLast = 0;
+// force — копия нужна в любом случае (запуск, кнопка); иначе пропускается, если с прошлой копии ничего не записано
+function autoBackup(force) {
+  if (!force && bakVer === dataVer && bakFiles(AUTO_RE).length) return null;
+  const name = 'auto-' + bakStamp() + '.json';
+  wfile(path.join(BAK, name), JSON.stringify(backupData()));
+  bakVer = dataVer;
+  const all = bakFiles(AUTO_RE);
+  while (all.length > AUTO_KEEP) fs.unlinkSync(path.join(BAK, all.shift()));
+  return name;
+}
+// расписание автокопий: настройки в kv «qol» (bak — включено, bakHours — раз во сколько часов)
+function bakTick(start) {
   try {
-    const name = 'auto-' + new Date().toISOString().slice(0, 10) + '.json',
-      p = path.join(BAK, name);
-    if (!fs.existsSync(p)) wfile(p, JSON.stringify(backupData()));
-    const all = fs
-      .readdirSync(BAK)
-      .filter(f => f.startsWith('auto-'))
-      .sort();
-    while (all.length > 14) fs.unlinkSync(path.join(BAK, all.shift()));
+    const q = kvRead('qol', null) || {};
+    if (q.bak === false) return;
+    const h = Math.max(0.25, Math.min(24, Number(q.bakHours) || 1));
+    if (!start && Date.now() - bakLast < h * 3600e3) return;
+    bakLast = Date.now();
+    autoBackup(start);
   } catch (e) {
     console.error('autoBackup', e);
   }
@@ -447,6 +478,11 @@ function audioResponse(req) {
 // по физической клавише, поэтому работает и на русской раскладке; F11 — во весь экран
 // tabs: false — окно без вкладок (окно игроков): там Ctrl+W закрывает само окно, как обычно
 function stdKeys(win, { tabs = true } = {}) {
+  // Ctrl+колесико — тот же масштаб окна (на карте и столе колесико забирает сама страница: там масштаб карты)
+  win.webContents.on('zoom-changed', (e, dir) => {
+    const wc = win.webContents;
+    wc.setZoomLevel(Math.max(-3, Math.min(4, wc.getZoomLevel() + (dir === 'in' ? 0.5 : -0.5))));
+  });
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
     const wc = win.webContents;
@@ -778,6 +814,11 @@ app.whenReady().then(() => {
     if (r.canceled || !r.filePaths[0]) return null;
     const j = readJSON(r.filePaths[0]);
     if (!j || j.kind !== 'backup') throw new Error('Это не резервная копия VTT Workshop');
+    return restoreData(e, j, false);
+  });
+  // Запись данных из копии. Обычный режим — дополнить: свое новее остается. force — вернуться к копии: ее персонажи, макеты
+  // и хранилища заменяют текущие; то, чего в копии нет (созданное позже), остается на месте.
+  const restoreData = (e, j, force) => {
     let chars = 0,
       tpls = 0,
       tplSkip = 0,
@@ -788,7 +829,7 @@ app.whenReady().then(() => {
       const p = path.join(CHARS, safeId(c.id) + '.json');
       if (fs.existsSync(p)) {
         const cur = readJSON(p);
-        if (cur && (cur.updated || '') > (c.updated || '')) continue;
+        if (!force && cur && (cur.updated || '') > (c.updated || '')) continue;
       }
       writeJSON(p, c);
       chars++;
@@ -803,7 +844,7 @@ app.whenReady().then(() => {
       const p = path.join(TPLS, safeId(t.id) + '.json');
       if (fs.existsSync(p)) {
         const cur = readJSON(p);
-        if (cur && !(t.updated && t.updated > (cur.updated || ''))) {
+        if (!force && cur && !(t.updated && t.updated > (cur.updated || ''))) {
           tplSkip++;
           continue;
         }
@@ -815,13 +856,25 @@ app.whenReady().then(() => {
       const cur = readJSON(FRAG, []);
       const ids = new Set(cur.map(f => f.id)),
         add = j.fragments.filter(f => !ids.has(f.id));
-      if (add.length) {
+      if (force) {
+        const got = new Set(j.fragments.map(f => f.id));
+        wfile(FRAG, JSON.stringify([...j.fragments, ...cur.filter(f => !got.has(f.id))]));
+        other++;
+      } else if (add.length) {
         wfile(FRAG, JSON.stringify([...cur, ...add]));
         other++;
       }
     }
     for (const [k, v] of Object.entries(j.store || {})) {
       const p = path.join(DATA, 'store-' + safeId(k) + '.json');
+      if (force && fs.existsSync(p)) {
+        // оглавление хранилища частями: книги и сцены, созданные после копии, остаются в списке
+        const now = readJSON(p),
+          keep = v && Array.isArray(v.parts) && now && Array.isArray(now.parts) ? now.parts.filter(id => !v.parts.includes(id)) : [];
+        writeJSON(p, keep.length ? { ...v, parts: [...v.parts, ...keep] } : v);
+        other++;
+        continue;
+      }
       if (!fs.existsSync(p)) {
         writeJSON(p, v);
         other++;
@@ -841,6 +894,48 @@ app.whenReady().then(() => {
     // счетчик записей — только если что-то записано: тогда другие окна перечитают данные
     if (chars || tpls || other) wrote(e);
     return { chars, tpls, tplSkip };
+  };
+  // автокопии: список, копия сейчас, возврат к копии (перед ним — копия текущего состояния, остаются три последние), папка
+  ipcMain.handle('bak:list', () =>
+    fs
+      .readdirSync(BAK)
+      .filter(f => AUTO_RE.test(f) || PRE_RE.test(f))
+      .map(f => {
+        const st = fs.statSync(path.join(BAK, f));
+        return { name: f, size: st.size, t: st.mtimeMs, auto: AUTO_RE.test(f) };
+      })
+      .sort((a, b) => b.t - a.t)
+  );
+  ipcMain.handle('bak:auto', () => autoBackup(true));
+  ipcMain.handle('bak:restoreFile', (e, name) => {
+    if (typeof name !== 'string' || !(AUTO_RE.test(name) || PRE_RE.test(name))) throw new Error('Нет такой копии');
+    const j = readJSON(path.join(BAK, name));
+    if (!j || j.kind !== 'backup') throw new Error('Файл копии не читается');
+    wfile(path.join(BAK, 'before-restore-' + bakStamp() + '.json'), JSON.stringify(backupData()));
+    const old = bakFiles(PRE_RE);
+    while (old.length > 3) fs.unlinkSync(path.join(BAK, old.shift()));
+    return restoreData(e, j, true);
+  });
+  ipcMain.handle('bak:openDir', () => shell.openPath(BAK));
+  // история версий персонажа: userData/history/<id>.json (картинки — ссылками, как в остальных данных)
+  ipcMain.handle('hist:get', (_, id) => readJSON(path.join(HIST, safeId(id) + '.json'), []) || []);
+  ipcMain.handle('hist:set', (_, id, list) => {
+    const p = path.join(HIST, safeId(id) + '.json');
+    if (!Array.isArray(list) || !list.length) {
+      try {
+        fs.unlinkSync(p);
+      } catch (err) {
+        /* файла уже нет */
+      }
+      return true;
+    }
+    writeJSON(p, list.slice(-30));
+    return true;
+  });
+  // масштаб окна из настроек: 0,8–1,4; без числа — только узнать текущий
+  ipcMain.handle('app:zoom', (e, f) => {
+    if (typeof f === 'number' && f >= 0.5 && f <= 2) e.sender.setZoomFactor(f);
+    return e.sender.getZoomFactor();
   });
   ipcMain.handle('file:saveDataUrl', async (e, name, url) => {
     const ext = path.extname(name).slice(1) || 'png';
@@ -1110,12 +1205,10 @@ app.whenReady().then(() => {
     } catch (e) {
       /* уборка повторится при следующем запуске */
     }
-    try {
-      autoBackup();
-    } catch (e) {
-      /* автокопия повторится при следующем запуске */
-    }
+    bakTick(true);
   }, 2000);
+  // дальше автокопии идут по расписанию из настроек; проверка раз в минуту
+  setInterval(() => bakTick(false), 60000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

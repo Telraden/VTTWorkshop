@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { HTM, esc, toast, uid, clone } from './util.js';
+import { HTM, esc, toast, uid, clone, askOk } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.
@@ -93,9 +93,21 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   places(w.name).forEach(p => (ph[p] = ''));
   if (w.specialization && /@/.test(w.specialization)) places(w.specialization).forEach(p => (ph[p] = ''));
   let q = '';
+  // малое окно у строки записи: без затемнения, рядом с местом щелчка; редкие поля — под «Подробнее»
+  const R = G$.Rules && G$.Rules.popRect ? G$.Rules.popRect() : null;
+  let more = !!(w.ru || w.desc);
   OV = document.createElement('div');
-  OV.className = 'gx-ov';
+  OV.className = 'gx-ov gx-pop';
   document.body.appendChild(OV);
+  const place = () => R && OV && G$.Rules.popPlace(OV.firstElementChild, R);
+  OV.addEventListener(
+    'toggle',
+    e => {
+      if (e.target.matches && e.target.matches('.gx-adv')) more = e.target.open;
+      place();
+    },
+    true
+  );
   const cancel = () => {
     closeDlg();
     if (isNew) onCancel();
@@ -182,6 +194,10 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
               .join('')}</select></label></div>`
           : ''
       }${
+        k === 't'
+          ? `<div class="gx-row"><label class="chk" title="Черты расового шаблона: недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11); на листе — под заголовком «Раса», в GCS и gmentor — в контейнере расы"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
+          : ''
+      }${
         (k === 's' && !w.tech) || (k === 'p' && w.specialization !== undefined)
           ? `<div class="gx-row"><label class="f">Специализация<input data-gxf="specialization" value="${esc(String(w.specialization || '').replace(/@[^@]*@/g, ''))}"></label></div>`
           : ''
@@ -197,11 +213,13 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
             <div class="gx-libw">${libHtml()}</div></details>`
           : ''
       }\
-      <div class="gx-row"><label class="f grow">Русское имя<input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(G.ruName(S, LK[k], { ...w, ru: '' }) || 'как в словаре')}"></label></div>\
       <div class="gx-row"><label class="f grow">Заметка<input data-gxf="notes" value="${esc(w.notes || '')}"></label></div>\
-      <label class="f grow">Свое описание<textarea data-gxf="desc" rows="4" placeholder="${esc(lib ? 'Сейчас: ' + lib.slice(0, 160) + (lib.length > 160 ? '…' : '') : 'Описания нет')}">${esc(w.desc || '')}</textarea></label>\
+      <details class="gx-adv pop-more"${more ? ' open' : ''}><summary>Подробнее: русское имя и свое описание</summary>\
+      <div class="gx-row"><label class="f grow">Русское имя<input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(G.ruName(S, LK[k], { ...w, ru: '' }) || 'как в словаре')}"></label></div>\
+      <label class="f grow">Свое описание<textarea data-gxf="desc" rows="4" placeholder="${esc(lib ? 'Сейчас: ' + lib.slice(0, 160) + (lib.length > 160 ? '…' : '') : 'Описания нет')}">${esc(w.desc || '')}</textarea></label></details>\
       </div>\
-      <div class="row gap gx-f"><button type="button" class="btn" data-gxok="1">${isNew ? 'Добавить' : 'Готово'}</button><button type="button" class="btn ghost" data-gxno="1">Отмена</button></div></div>`;
+      <div class="row gap gx-f"><button type="button" class="btn" data-gxok="1">${isNew ? 'Добавить' : 'Сохранить'}</button><button type="button" class="btn ghost" data-gxno="1">Отмена</button></div></div>`;
+    place();
     const qi = OV.querySelector('[data-gxq]');
     if (qi && document.activeElement !== qi && q) {
       qi.focus();
@@ -224,6 +242,14 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
           w.name = String(w.name).split(`@${p}@`).join(v.trim());
           if (w.specialization) w.specialization = String(w.specialization).split(`@${p}@`).join(v.trim());
         }
+      // уточнение не вписано («Долг службы (@Duty@)») — черту без него не взять: иначе в списке сырое имя за 0 оч.
+      const left = String(w.name).match(/@([^@]+)@/);
+      if (left) {
+        toast(`Впиши уточнение: ${left[1]}`, 'bad');
+        const f = OV.querySelector(`[data-gxph="${left[1]}"]`);
+        if (f) f.focus();
+        return;
+      }
       for (const key of Object.keys(rec)) if (!(key in w)) delete rec[key];
       Object.assign(rec, w);
       if (!rec.ru) delete rec.ru;
@@ -301,6 +327,16 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       w.cr = Number(t.value);
       return refreshCost();
     }
+    if (ds.gxrace) {
+      if (t.checked) {
+        w.tpl = 'race';
+        w.tplOwn = true;
+      } else {
+        delete w.tpl;
+        delete w.tplOwn;
+      }
+      return;
+    }
   });
   OV.addEventListener('input', e => {
     const t = e.target,
@@ -333,6 +369,11 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     }
   });
   draw();
+  // фокус — в окно: Tab идет по его полям, Esc закрывает
+  {
+    const f = OV.querySelector('[data-gxph], .gx-dlg input:not([type=checkbox]):not([type=radio]), .gx-dlg button');
+    if (f) f.focus({ preventScroll: true });
+  }
   setTimeout(() => {
     const f = OV && OV.querySelector('[data-gxph], [data-gxq], [data-gxf="ru"]');
     if (f && f.dataset.gxph) f.focus();
@@ -366,6 +407,8 @@ function recMenu(ev, el, S, c, save) {
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
     ['edit', k === 't' ? 'Изменить: модификаторы, имя, описание…' : 'Изменить: имя, заметка, описание…'],
     ['dup', 'Дублировать'],
+    k === 't' ? ['race', rec.tpl === 'race' ? '✓ Расовый шаблон (снять отметку)' : 'Расовый шаблон: не в предел недостатков'] : null,
+    k === 't' && rec.group ? ['raceg', `Вся группа «${rec.group}» — расовый шаблон`] : null,
     i > 0 ? ['up', 'Выше'] : null,
     i < L.length - 1 ? ['down', 'Ниже'] : null,
     ['del', 'Убрать'],
@@ -379,13 +422,35 @@ function recMenu(ev, el, S, c, save) {
   MENU.style.top = Math.min(ev.clientY, innerHeight - r.height - 8) + 'px';
   const x0 = ev.clientX,
     y0 = ev.clientY;
-  MENU.onclick = e => {
+  MENU.onclick = async e => {
     const b = e.target.closest('[data-gxa]');
     if (!b) return;
     const a = b.dataset.gxa;
     closeMenu();
     if (a === 'desc') return G$.InfoPop && G$.InfoPop.showFor(tip, x0, y0);
     if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save });
+    // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
+    // ее не снимает смена расы сеттинга
+    if (a === 'race') {
+      if (rec.tpl === 'race') {
+        delete rec.tpl;
+        delete rec.tplOwn;
+      } else {
+        rec.tpl = 'race';
+        rec.tplOwn = true;
+      }
+      return save();
+    }
+    if (a === 'raceg') {
+      const g = rec.group;
+      L.filter(x => x.group === g).forEach(x => {
+        x.tpl = 'race';
+        x.tplOwn = true;
+      });
+      if (!c.data.raceName) c.data.raceName = g;
+      toast(`Группа «${g}» — расовый шаблон: ее недостатки не входят в предел`);
+      return save();
+    }
     if (a === 'dup') {
       const n = clone(rec);
       n.id = uid();
@@ -394,13 +459,24 @@ function recMenu(ev, el, S, c, save) {
       return save();
     }
     if (a === 'up' || a === 'down') {
-      const j = a === 'up' ? i - 1 : i + 1;
+      // сосед в той же видимой группе листа: тот же вид черты (преимущество, недостаток…), та же группа и раса;
+      // иначе на экране ничего не менялось — соседом в массиве часто была запись из другой колонки
+      const same = x =>
+        x &&
+        (k !== 't' || G.kind(x) === G.kind(rec)) &&
+        (x.group || '') === (rec.group || '') &&
+        (x.tpl === 'race') === (rec.tpl === 'race') &&
+        !!x.tech === !!rec.tech;
+      let j = i;
+      do j += a === 'up' ? -1 : 1;
+      while (j >= 0 && j < L.length && !same(L[j]));
+      if (j < 0 || j >= L.length) return toast(a === 'up' ? 'Выше в этой группе ничего нет' : 'Ниже в этой группе ничего нет');
       [L[i], L[j]] = [L[j], L[i]];
       return save();
     }
     if (a === 'del') {
       const nm = G.ruName(S, LK[k], rec) || rec.name;
-      if (!confirm(`Убрать «${nm}»?`)) return;
+      if (!(await askOk(`Убрать «${nm}»?`))) return;
       if (k === 'e') {
         const id = rec.id || rec.uid;
         // обвесы уходят с предметом, содержимое контейнера перекладывается туда, где он лежал

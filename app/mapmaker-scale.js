@@ -10,13 +10,14 @@ const FONT = `font-family="Roboto, 'Segoe UI', sans-serif"`;
 // ---------- линейка масштаба ----------
 // делений столько, чтобы каждое было целым числом клеток (не больше 10)
 const segsOf = cells => (cells <= 10 ? cells : [10, 8, 6, 5, 4, 3, 2].find(n => cells % n === 0) || 1);
-// it: { x, y — левый край, cells — длина в клетках }; u: { v — сколько в клетке, n — единица }
+// it: { x, y — левый край, cells — длина в клетках, k — крупность полосы и подписей }; u: { v — сколько в клетке, n — единица }
 function scaleBarSVG(it, m, u, col, fill, id = '') {
   const cells = Math.max(1, Math.round(it.cells || 5)),
     n = segsOf(cells),
     len = cells * m.cell,
-    hb = m.cell * 0.2,
-    fs = Math.max(10, m.cell * 0.4),
+    K = Math.max(0.25, Number(it.k) || 1),
+    hb = m.cell * 0.2 * K,
+    fs = Math.max(10, m.cell * 0.4 * K),
     seg = len / n,
     total = u.v ? `${fmtNum(cells * u.v)} ${u.n}` : `${cells} кл.`,
     text = (x, s, a) =>

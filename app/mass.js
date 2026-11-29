@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { HTM, clone, esc, icon, numRu, sign, toast, uid } from './util.js';
+import { HTM, clone, esc, icon, numRu, sign, toast, uid, askOk } from './util.js';
 import { Rules } from './rules.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Mass: () => Mass });
@@ -542,7 +542,7 @@ const Mass = (() => {
         eff,
         roll,
         mos: eff - roll,
-        parts: HTM`умение ${sk}, базовый ${sign(bs[k].total)}, потери ${sign(casMod)}, стратегия ${sign(sm)}${dbn ? ', защита ' + sign(dbn) : ''}${s.risk ? ', риск ' + sign(Number(s.risk)) : ''}\
+        parts: HTM`навык ${sk}, базовый ${sign(bs[k].total)}, потери ${sign(casMod)}, стратегия ${sign(sm)}${dbn ? ', защита ' + sign(dbn) : ''}${s.risk ? ', риск ' + sign(Number(s.risk)) : ''}\
           ${s.hero ? ', действия героев ' + sign(Number(s.hero)) : ''}${s.spec ? ', особое ' + sign(Number(s.spec)) : ''}${pb ? ', БП ' + sign(pb) : ''}${desp ? ', отчаянная +4' : ''}\
           ${frS ? ', трудный отход ' + sign(frS) : ''}`,
       };
@@ -736,7 +736,7 @@ const Mass = (() => {
     Болотистый: 4,
     Лесной: 5,
   };
-  // критический провал по Basic Set: 18; 17 при умении до 15; на 10 и больше хуже умения
+  // критический провал по Basic Set: 18; 17 при навыке до 15; на 10 и больше хуже навыка
   const critFail = (r, sk) => r === 18 || (r === 17 && sk <= 15) || r - sk >= 10;
   function recon() {
     const B = db.battle,
@@ -897,8 +897,8 @@ const Mass = (() => {
       </span></div>
       ${
         A.units.length
-          ? HTM`<div class="ms-tw"><table class="g-sk ms-t"><tr><th>Элемент</th><th>Кол.</th><th>ТУ</th><th>Снаряжение</th><th>Солдаты</th>\
-            <th title="Десант, всепогодные, ночные, герметичные, приспособленные: +20% к цене; суперсолдаты +200% (с. 69)">Особенности</th><th>Своя СО</th><th>СО</th><th></th></tr>${A.units.map((u, i) => unitRow(A, u, i)).join('')}</table>\
+          ? HTM`<div class="ms-tw"><table class="g-sk ms-t"><tr><th>Элемент</th><th title="Количество">Кол.</th><th title="Технологический уровень">ТУ</th><th>Снаряжение</th><th>Солдаты</th>\
+            <th title="Десант, всепогодные, ночные, герметичные, приспособленные: +20% к цене; суперсолдаты +200% (с. 69)">Особенности</th><th title="Своя сила отряда одного элемента вместо расчетной">Своя СО</th><th title="Сила отряда (Troop Strength)">СО</th><th></th></tr>${A.units.map((u, i) => unitRow(A, u, i)).join('')}</table>\
             </div>`
           : '<p class="muted">Элементов нет. Добавь из списка ниже.</p>'
       }\
@@ -970,7 +970,7 @@ const Mass = (() => {
       <p class="small muted">${ST[s.st][3]}. Модификатор сейчас: ${sign(sm)}.</p>
       <div class="row gap ms-f">\
       <label class="f">Риск −3…+3<input type="number" min="-3" max="3" data-ms="${k}|risk" value="${s.risk}"></label>\
-      <label class="f">Действия героев<input type="number" data-ms="${k}|hero" value="${s.hero}" title="Бросок Героизма 3d против 5 + риск героя, +1 за умение 15+ или полезную способность, \
+      <label class="f">Действия героев<input type="number" data-ms="${k}|hero" value="${s.hero}" title="Бросок Героизма 3d против 5 + риск героя, +1 за навык 15+ или полезную способность, \
       +1 если командует элементом, +1 с Фанатичным или Несдержанным элементом, −1 с элементом поддержки или в тылу (с. 49). Успех +1 (+2 при критическом), \
       критический провал −1">\
       </label><label class="f">Бонус защиты<input type="number" min="0" data-ms="${k}|db" value="${s.db}" title="Действует только при защитной стратегии. В \
@@ -1238,6 +1238,7 @@ const Mass = (() => {
         `<option value="">— армия —</option>${db.armies
           .map(a => `<option value="${a.id}"${sel === a.id ? ' selected' : ''}>${esc(a.name)}</option>`)
           .join('')}`;
+    root.classList.add('ms-page');
     root.innerHTML = HTM`<h1>Массовый бой</h1><p class="muted">По правилам GURPS Mass Combat: собери армии из элементов, выбери условия и стратегии — приложение посчитает силу \
       отрядов, превосходство классов, бросит раунд и запишет потери. Решения остаются за ведущим: бонус защиты, действия героев и особые обстоятельства вводятся \
       вручную.</p>
@@ -1418,7 +1419,7 @@ const Mass = (() => {
       элементов может бросать Тактику вместо Стратегии (с. 54).</p>`;
   }
   function bind() {
-    root.onclick = e => {
+    root.onclick = async e => {
       const b = e.target.closest('button');
       if (!b) return;
       const ds = b.dataset;
@@ -1426,11 +1427,11 @@ const Mass = (() => {
       if (ds.mwmd) {
         const [kind, k] = ds.mwmd.split('|');
         if (
-          !confirm(
+          !(await askOk(
             kind === 'nuke'
               ? 'Ядерный удар: уничтожить 90% войск стороны (40% герметичных)?'
               : 'Химическая атака: вычесть потери из армий стороны?'
-          )
+          ))
         )
           return;
         return wmd(kind, k, Number((root.querySelector('#mwTl') || {}).value) || 0);
@@ -1463,19 +1464,24 @@ const Mass = (() => {
       }
       if (ds.mlloss) {
         const A = army(ds.mlloss);
-        if (!confirm('Вычесть 5% элементов (аварии и дезертирство без снабжения)?')) return;
+        if (!(await askOk('Вычесть 5% элементов (аварии и дезертирство без снабжения)?'))) return;
         A.units.forEach(u => (u.qty = Math.max(0, (Number(u.qty) || 0) - Math.ceil(((Number(u.qty) || 0) * 5) / 100))));
         save();
         return draw();
       }
       if (ds.manew) {
-        db.armies.push(blankArmy('Армия ' + (db.armies.length + 1)));
+        const nA = blankArmy('Армия ' + (db.armies.length + 1));
+        db.armies.push(nA);
+        // новая армия сразу встает на свободную сторону боя (А, затем Б) — не нужно выбирать ее в списке
+        const live = k => db.battle[k] && db.armies.some(x => x.id === db.battle[k]);
+        if (!live('a')) db.battle.a = nA.id;
+        else if (!live('b')) db.battle.b = nA.id;
         save();
         return draw();
       }
       if (ds.madel) {
         const A = army(ds.madel);
-        if (!confirm(`Удалить армию «${A.name}»?`)) return;
+        if (!(await askOk(`Удалить армию «${A.name}»?`))) return;
         db.armies = db.armies.filter(a => a !== A);
         save();
         return draw();
@@ -1527,7 +1533,7 @@ const Mass = (() => {
       }
       if (ds.mapply) {
         const B = db.battle;
-        if (!confirm('Уменьшить количество элементов в обеих армиях на итоговые потери?')) return;
+        if (!(await askOk('Уменьшить количество элементов в обеих армиях на итоговые потери?'))) return;
         ['a', 'b'].forEach(k => {
           const p = (B.after || {})[k] || 0;
           [army(B[k]), army(B[k + '2'])].forEach(A => {

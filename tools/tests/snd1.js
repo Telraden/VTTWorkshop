@@ -26,6 +26,8 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     // ---------- окно «Звук» с кнопки стола ----------
     await p.click('[data-go2="table"]');
     await p.waitForTimeout(900);
+    // 0.037: звук — вкладка «Музыка» боковой панели, оттуда — все настройки
+    await p.click('[data-ttab="music"]');
     await p.click('[data-sndopen]');
     ok('кнопка стола открывает окно «Звук»', await p.isVisible('#mdl .snd'));
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-sk="files"]')]);
@@ -102,6 +104,8 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await p.mouse.move(bx, by, { steps: 4 });
     await p.mouse.up();
     await p.waitForTimeout(300);
+    // 0.037: свойства рисунка — во вкладке «Выбранное» боковой панели
+    if (await p.$eval('[data-tpane="token"]', x => x.hidden)) await p.click('[data-ttab="token"]');
     await p.click('summary:has-text("Зона-триггер")');
     await p.selectOption('[data-td="trig"]', 'snd');
     await p.waitForTimeout(300);

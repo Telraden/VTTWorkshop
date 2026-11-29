@@ -1,4 +1,4 @@
-import { $, HTM, clone, esc, icon, toast, uid } from './util.js';
+import { $, HTM, askOk, clone, emblem, esc, icon, smartHit, toast, uid } from './util.js';
 import { G$ } from './reg.js';
 import { DND } from './engine-dnd.js';
 // Мастер создания персонажа D&D 5.5e: шаги, выбор класса, вида, предыстории, характеристик, заклинаний и снаряжения, окно уровня.
@@ -19,7 +19,28 @@ async function wizard(root, S, c, save, rerender) {
   ).join('')}\
     </ol>`;
   const card = (attr, id, on, title, sub, body = '') =>
-    `<button type="button" class="sys dpick${on ? ' on' : ''}" ${attr}="${id}"><b>${title}</b><small>${sub}</small>${body}</button>`;
+    `<button type="button" class="sys dpick${on ? ' on' : ''}" ${attr}="${id}">${{ 'data-dcls': 'class', 'data-pcls': 'class', 'data-dsp': 'race', 'data-panc': 'race' }[attr] ? emblem({ 'data-dcls': 'class', 'data-pcls': 'class', 'data-dsp': 'race', 'data-panc': 'race' }[attr], id) : ''}<b>${title}</b><small>${sub}</small>${body}</button>`;
+  // стартовое снаряжение класса или предыстории: варианты из текста данных, кнопка берет вариант целиком (предметы и золото)
+  const kitBox = (src, text) => {
+    const opts = DND.kitParse(S, text),
+      cur = (d.kitPick || {})[src];
+    if (!opts.length) return text ? `<p class="muted">Стартовое снаряжение: ${esc(text)}</p>` : '';
+    return HTM`<div class="d-kit" data-dkitbox="${src}"><h3>Стартовое снаряжение ${src === 'cls' ? 'класса' : 'предыстории'}</h3>\
+      <p class="muted small" title="${esc(text)}">${opts
+        .map(
+          o =>
+            `${o.key}: ${esc([...o.items.map(i => (i.qty > 1 ? i.qty + ' × ' : '') + DND.nmItem(S, i.e || { name: i.name })), o.gp ? o.gp + ' ЗМ' : ''].filter(Boolean).join(', '))}`
+        )
+        .join(' · ')}</p>\
+      <div class="row gap">${opts
+        .map(
+          o =>
+            `<button type="button" class="btn${cur === o.key ? '' : ' ghost'} sm" data-dkit="${src}|${o.key}">${
+              o.items.length ? `Взять набор снаряжения (${o.key})` : `Взять золото (${o.key}): ${o.gp} ЗМ`
+            }${cur === o.key ? ' ✓' : ''}</button>`
+        )
+        .join('')}${cur ? `<button type="button" class="btn ghost sm" data-dkit="${src}|">Убрать взятое</button>` : ''}</div></div>`;
+  };
   let body = '';
   if (step === 'class') {
     const cur = (d.hist[0] || {}).cls;
@@ -40,14 +61,16 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         cur
-          ? HTM`<details class="pickbox" open><summary>Особенности 1 уровня: ${esc(cls(L, cur).name)}</summary>${cls(L, cur)
+          ? HTM`<details class="pickbox" open><summary>Особенности 1 уровня: ${esc(ru(cur, cls(L, cur).name))}</summary>${cls(L, cur)
               .levels[0].f.map(f => L.features[f])
               .filter(Boolean)
-              .map(f => `<p><b>${esc(f.name)}.</b> ${esc(f.desc.slice(0, 400))}${f.desc.length > 400 ? '…' : ''}</p>`)
+              .map(
+                f =>
+                  `<p><b title="${esc(f.name)}">${esc(DND.featRu(f.name))}.</b> ${esc(f.desc.slice(0, 400))}${f.desc.length > 400 ? '…' : ''}</p>`
+              )
               .join('')}\
-            <p \
-            class="muted">Стартовое снаряжение: ${cls(L, cur).equip.map(esc).join(' ')}</p>\
-            </details>`
+            </details>
+            ${kitBox('cls', cls(L, cur).equip.join(' '))}`
           : ''
       }`;
   }
@@ -122,12 +145,20 @@ async function wizard(root, S, c, save, rerender) {
               )
               .join('')}\
             </div>\
-            <p class="muted">Инструменты: ${bg.tools.map(esc).join(', ') || '—'}. Снаряжение: ${bg.equip.map(esc).join(' ')}</p>`
+            <p class="muted">Инструменты: ${bg.tools.map(esc).join(', ') || '—'}.</p>${kitBox('bg', bg.equip.join(' '))}`
           : ''
       }`;
   }
   if (step === 'abil') {
-    const spent = AB.reduce((s, a) => s + (PB_COST[d.base[a]] ?? 0), 0);
+    const spent = AB.reduce((s, a) => s + (PB_COST[d.base[a]] ?? 0), 0),
+      seen = {},
+      fc = cls(L, (d.hist[0] || {}).cls);
+    AB.forEach(a => (seen[d.base[a]] = (seen[d.base[a]] || 0) + 1));
+    const dupA = new Set(
+      Object.entries(seen)
+        .filter(([, n]) => n > 1)
+        .map(([v]) => Number(v))
+    );
     body = HTM`<h2>Характеристики</h2><div class="row gap">${[
       ['pointbuy', 'Покупка (27 очков)'],
       ['array', 'Стандартный набор'],
@@ -136,12 +167,19 @@ async function wizard(root, S, c, save, rerender) {
       .map(([k, n]) => `<button type="button" class="pal-i${d.method === k ? ' on' : ''}" data-dmeth="${k}">${n}</button>`)
       .join('')}\
       </div>
+      ${
+        fc && d.method !== 'manual'
+          ? `<p class="row gap"><button type="button" class="btn ghost sm" data-ddist="1" title="Наибольшие числа 15, 14, 13, 12, 10, 8 — основным характеристикам класса, следующее — Телосложению, остальные по порядку">Распределить по классу (${fc.primary
+              .map(a => ABN[a])
+              .join(', ')} — выше всех)</button></p>`
+          : ''
+      }
       \
       ${
         d.method === 'pointbuy'
           ? `<p>Потрачено: <b class="${spent > 27 ? 'bad' : ''}">${spent}</b> из 27 (от 8 до 15).</p>`
           : d.method === 'array'
-            ? `<p class="muted">Распредели 15, 14, 13, 12, 10, 8.</p>`
+            ? `<p class="muted">Распредели 15, 14, 13, 12, 10, 8 — каждое число один раз. Выбор занятого числа меняет две характеристики местами.</p>`
             : HTM`<p class="muted">Впиши значения 3–18 или брось кубики: на каждую характеристику 4d6, складываются три старших (SRD 5.2.1, «Создание персонажа»).</p>\
               <p class="row gap"><button type="button" class="btn sm" data-droll="1">${icon('dice')}Бросить 4d6 шесть раз</button>${
                 d.rolled
@@ -151,14 +189,17 @@ async function wizard(root, S, c, save, rerender) {
       }
       \
       <table class="sk-t">\
-      <thead><tr><th>Характеристика</th><th>База</th><th>Предыстория</th><th>Уровни</th><th>Итог</th><th>Мод.</th></tr>\
+      <thead><tr><th>Характеристика</th><th>База</th><th>Предыстория</th><th>Уровни</th><th>Итог</th><th title="Модификатор характеристики">Мод.</th></tr>\
       </thead><tbody>${AB.map(
         a =>
           HTM`<tr><td>${ABN[a]}</td><td>${
             d.method === 'array'
-              ? HTM`<select data-dbase="${a}">${ARRAY.map(n => `<option${Number(d.base[a]) === n ? ' selected' : ''}>${n}</option>`).join(
-                  ''
-                )}\
+              ? HTM`<select data-dbase="${a}"${dupA.has(Number(d.base[a])) ? ' class="bad" title="Число повторяется"' : ''}>${ARRAY.map(
+                  n => {
+                    const at = AB.find(x => x !== a && Number(d.base[x]) === n);
+                    return `<option value="${n}"${Number(d.base[a]) === n ? ' selected' : ''}>${n}${at ? ' · у ' + ABR[at] : ''}</option>`;
+                  }
+                ).join('')}\
                 </select>`
               : d.method === 'manual'
                 ? `<input type="number" min="3" max="20" data-dbase="${a}" value="${d.base[a]}" style="width:5rem">`
@@ -174,45 +215,75 @@ async function wizard(root, S, c, save, rerender) {
   }
   if (step === 'skills') {
     const f = cls(L, (d.hist[0] || {}).cls),
-      bg = L.backgrounds.find(b => b.id === d.bg);
+      bg = L.backgrounds.find(b => b.id === d.bg),
+      exN = DND.expertN(S, d),
+      exC = (d.expertise || []).length,
+      clsN = f ? (d.skills || []).filter(s => f.skills.from.includes(s)).length : 0,
+      picks = DND.spPicks(S, d),
+      spSet = new Set(d.spSkills || []);
+    let pi = 0;
     body = HTM`<h2>Навыки</h2>${
       f
         ? `<p>Выбери ${f.skills.n} из навыков класса «${ru(f.id)}». От предыстории: ${bg ? bg.skills.map(s => RU[s]).join(', ') : '—'}.</p>`
         : '<p class="muted">Сначала выбери класс.</p>'
     }\
-      
-      \
-      <table class="sk-t">\
-      <thead><tr><th>Навык</th><th>Хар.</th><th>Владение</th><th>Экспертиза</th><th>Итог</th></tr></thead><tbody>${C.skills
+      <p class="d-cnt">Навыки класса <b class="${f && clsN > f.skills.n ? 'bad' : ''}">${clsN}/${f ? f.skills.n : 0}</b>${
+        exN || exC ? HTM` · экспертиза <b class="${exC > exN ? 'bad' : ''}" data-dexcnt="1">${exC}/${exN}</b>` : ''
+      }</p>
+      ${picks
+        .map(p =>
+          Array.from({ length: p.n }, () => {
+            const i = pi++,
+              v = (d.spSkills || [])[i] || '';
+            return HTM`<label class="f">Навык от вида: ${esc(p.name)}<select data-dspsk="${i}"><option value="">— выбрать —</option>${p.from
+              .map(id => (L.skills || []).find(x => x.id === id))
+              .filter(Boolean)
+              .map(x => {
+                const busy = x.id !== v && (C.skills.find(y => y.id === x.id) || {}).prof;
+                return `<option value="${x.id}"${x.id === v ? ' selected' : ''}${busy ? ' disabled' : ''}>${esc(RU[x.id] || x.name)}${busy ? ' (уже есть)' : ''}</option>`;
+              })
+              .join('')}</select></label>`;
+          }).join('')
+        )
+        .join('')}
+      <div class="d-scroll"><table class="sk-t d-skt">\
+      <thead><tr><th>Навык</th><th title="Характеристика навыка">Хар.</th><th title="Владение">Влад.</th>${exN ? '<th title="Экспертиза: удвоенный бонус мастерства">Эксп.</th>' : ''}<th>Итог</th></tr></thead><tbody>${C.skills
         .map(s => {
           const fromBg = bg && bg.skills.includes(s.id),
             can = f && f.skills.from.includes(s.id);
-          return HTM`<tr><td>${RU[s.id] || s.name} <small class="muted">${s.name}</small></td><td>${ABR[s.abil]}</td><td>${
+          return HTM`<tr><td>${RU[s.id] || s.name} <small class="muted d-en">${s.name}</small></td><td>${ABR[s.abil]}</td><td>${
             fromBg
               ? 'предыстория'
-              : can
-                ? `<input type="checkbox" data-dsk="${s.id}"${(d.skills || []).includes(s.id) ? ' checked' : ''}>`
-                : ''
+              : spSet.has(s.id)
+                ? 'вид'
+                : can
+                  ? `<input type="checkbox" data-dsk="${s.id}"${(d.skills || []).includes(s.id) ? ' checked' : ''}>`
+                  : ''
           }\
             </td>\
-            <td>${
-              s.prof
-                ? `<input type="checkbox" data-dex="${s.id}"${(d.expertise || []).includes(s.id) ? ' checked' : ''} title="Экспертиза (плут, бард и др.)">`
+            ${
+              exN
+                ? `<td>${
+                    s.prof
+                      ? `<input type="checkbox" data-dex="${s.id}"${(d.expertise || []).includes(s.id) ? ' checked' : ''} title="Экспертиза">`
+                      : ''
+                  }</td>`
                 : ''
             }\
-            </td>\
             <td><b>${sg(s.v)}</b></td></tr>`;
         })
         .join('')}\
       </tbody>\
-      </table>`;
+      </table></div>`;
   }
   if (step === 'spells') {
     const cs = C.cast,
       maxL = Math.max(0, ...C.slots.map((n, i) => (n ? i + 1 : 0)), ...(C.pact || []).map((n, i) => (n ? i + 1 : 0))),
-      q = wst.q.toLowerCase();
+      q = wst.q.toLowerCase(),
+      cnt = DND.spellCount(S, d, C),
+      un = new Set(d.unprep || []);
     const pool = L.spells.filter(
-      s => cs.some(x => s.classes.includes(x.id)) && s.level <= maxL && (!q || DND.nm(S, 'spells', s).toLowerCase().includes(q))
+      s => cs.some(x => s.classes.includes(x.id)) && s.level <= maxL && (!q || smartHit(DND.nm(S, 'spells', s), q))
     );
     body = HTM`<h2>Заклинания</h2>${
       cs.length
@@ -221,14 +292,21 @@ async function wizard(root, S, c, save, rerender) {
             .join(' · ')}\
           . \
           Доступны круги до ${maxL}.</p>
+      <p class="d-cnt" data-dspcnt="1">Заговоров <b class="${cnt.cantr > cnt.maxC ? 'bad' : ''}">${cnt.cantr}/${cnt.maxC}</b> · подготовлено <b class="${
+        cnt.prep > cnt.maxP ? 'bad' : ''
+      }">${cnt.prep}/${cnt.maxP}</b>${cnt.cantr > cnt.maxC || cnt.prep > cnt.maxP ? ' — <span class="bad">больше, чем позволяет класс</span>' : ''}</p>
       <div class="g-two">\
           <section><h3>Выбраны (${(d.spells || []).length})</h3><ul class="g-mine">${
             (d.spells || [])
               .map((id, i) => {
                 const s = L.spells.find(x => x.id === id);
                 return s
-                  ? HTM`<li><div class="row between"><b>${esc(DND.nm(S, 'spells', s))}</b><span class="row gap"><small class="muted">${s.level ? s.level + ' круг' : 'заговор'}</small>\
-                    <button type="button" class="x" data-dspdel="${i}">${icon('delete')}</button></span></div></li>`
+                  ? HTM`<li><div class="row between"><b>${esc(DND.nm(S, 'spells', s))}</b><span class="row gap"><small class="muted">${s.level ? s.level + ' круг' : 'заговор'}</small>${
+                      s.level
+                        ? `<label class="chk small" title="Подготовлено: считается в числе подготовленных"><input type="checkbox" data-dwprep="${s.id}"${un.has(s.id) ? '' : ' checked'}><span>подг.</span></label>`
+                        : ''
+                    }\
+                    <button type="button" class="x" data-dspdel="${i}" title="Убрать">${icon('delete')}</button></span></div></li>`
                   : '';
               })
               .join('') || '<li class="muted">Пока нет.</li>'
@@ -241,7 +319,9 @@ async function wizard(root, S, c, save, rerender) {
             .map(
               s =>
                 HTM`<li><button type="button" data-dspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(DND.nm(S, 'spells', s))}</b>\
-                  <span>${s.level ? s.level + ' круг' : 'заговор'}</span><small>${esc(s.school)} · ${esc(s.time)} · ${esc(s.range)}${s.conc ? ' · концентрация' : ''}</small>\
+                  <span>${s.level ? s.level + ' круг' : 'заговор'}</span><small title="${esc(s.school + ' · ' + s.time + ' · ' + s.range)}">${esc(DND.schoolRu(s.school))} · ${esc(
+                    DND.timeRu(s.time)
+                  )} · ${esc(DND.rangeRu(s.range))}${s.conc ? ' · концентрация' : ''}</small>\
                   </button></li>`
             )
             .join('')}\
@@ -250,6 +330,7 @@ async function wizard(root, S, c, save, rerender) {
         : '<p class="muted">У классов персонажа нет заклинаний.</p>'
     }`;
   }
+
   if (step === 'equip') {
     const q = wst.q.toLowerCase(),
       all = [...L.equipment, ...L.magic.map(m => ({ ...m, magic: true }))],
@@ -257,7 +338,7 @@ async function wizard(root, S, c, save, rerender) {
       cnt = {};
     all.forEach(e => catOf(e).forEach(t => (cnt[t] = (cnt[t] || 0) + 1)));
     const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));
-    const pool = all.filter(e => (!q || DND.nmItem(S, e).toLowerCase().includes(q)) && (!wst.cat || catOf(e).includes(wst.cat)));
+    const pool = all.filter(e => (!q || smartHit(DND.nmItem(S, e), q)) && (!wst.cat || catOf(e).includes(wst.cat)));
     body = HTM`<h2>Снаряжение</h2><p>КД ${C.ac} (${esc(C.acSrc)}).</p><div class="g-two"><section><h3>У персонажа</h3><ul class="g-mine">${
       (d.equip || [])
         .map(
@@ -267,7 +348,7 @@ async function wizard(root, S, c, save, rerender) {
               <input type="checkbox" data-deon="${i}"${e.equipped !== false ? ' checked' : ''}><span>надето</span></label><button type="button" class="x" data-dedel="${i}\
               ">${icon('delete')}</button>\
               </span></div><small class="muted">${
-                e.dmg ? e.dmg + ' ' + (e.dt || '') : e.ac ? 'КД ' + e.ac.base : esc(e.rarity || '')
+                e.dmg ? e.dmg + ' ' + DND.dmgRu(e.dt || '') : e.ac ? 'КД ' + e.ac.base : esc(e.rarity || '')
               } · ${esc(e.cost || '')} · ${e.wt || 0} фнт.</small>\
               </li>`
         )
@@ -296,7 +377,7 @@ async function wizard(root, S, c, save, rerender) {
           e =>
             HTM`<li class="g-buyrow"><button type="button" data-deadd="${e.id}" title="Взять бесплатно"><b>${esc(DND.nmItem(S, e))}</b>\
               <span>${e.magic ? esc(e.rarity) : esc(e.cost)}</span><small>${
-                e.dmg ? e.dmg + ' ' + e.dt : e.ac ? 'КД ' + e.ac.base : esc(e.cat || (e.cats || []).join(', '))
+                e.dmg ? e.dmg + ' ' + DND.dmgRu(e.dt) : e.ac ? 'КД ' + e.ac.base : esc(e.cat || (e.cats || []).join(', '))
               }\
               </small>\
               </button><button type="button" class="btn ghost sm g-buy" data-debuy="${e.id}" title="Купить: списать монеты">Купить</button>\
@@ -325,7 +406,16 @@ async function wizard(root, S, c, save, rerender) {
     }\
     </div>\
     </section></div>`;
-  root.onclick = e => {
+  // убрать взятый набор снаряжения (src: cls — класса, bg — предыстории) и его золото
+  const kitDrop = src => {
+    d.equip = (d.equip || []).filter(e => e.kit !== src);
+    const co = (d.coins = d.coins || {}),
+      kg = d.kitGp || {};
+    if (kg[src]) co.gp = Math.max(0, (Number(co.gp) || 0) - kg[src]);
+    if (d.kitGp) delete d.kitGp[src];
+    if (d.kitPick) delete d.kitPick[src];
+  };
+  root.onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
@@ -342,18 +432,80 @@ async function wizard(root, S, c, save, rerender) {
       return rerender();
     }
     if (ds.dcls) {
-      if (!d.hist.length) d.hist.push({ cls: ds.dcls });
-      else {
-        const old = d.hist[0].cls;
-        d.hist = d.hist.map(h => (h.cls === old ? { ...h, cls: ds.dcls } : h));
+      if (!d.hist.length) {
+        d.hist.push({ cls: ds.dcls });
+        return save(true);
       }
+      const old = d.hist[0].cls;
+      if (old === ds.dcls) return;
+      // смена класса: убрать то, что пришло от старого класса (его заклинания, экспертиза, подкласс, навыки, набор снаряжения)
+      const drop = (d.spells || []).filter(id => {
+          const s = L.spells.find(x => x.id === id);
+          return s && s.classes.includes(old) && !s.classes.includes(ds.dcls);
+        }),
+        kitIn = (d.equip || []).some(e => e.kit === 'cls') || (d.kitPick || {}).cls,
+        parts = [
+          drop.length ? `заклинания старого класса (${drop.length})` : '',
+          (d.expertise || []).length ? 'экспертиза' : '',
+          (d.subs || {})[old] ? 'подкласс' : '',
+          (d.skills || []).length ? 'навыки класса' : '',
+          kitIn ? 'стартовое снаряжение класса' : '',
+        ].filter(Boolean);
+      if (parts.length && !(await askOk(`Сменить класс на «${ru(ds.dcls)}»? Будут убраны: ${parts.join(', ')}.`))) return;
+      d.hist = d.hist.map(h => (h.cls === old ? { ...h, cls: ds.dcls } : h));
+      d.spells = (d.spells || []).filter(id => !drop.includes(id));
+      d.unprep = (d.unprep || []).filter(id => !drop.includes(id));
+      d.expertise = [];
+      if (d.subs) delete d.subs[old];
+      kitDrop('cls');
       d.skills = [];
+      if (parts.length) toast('Класс сменен. Убрано: ' + parts.join(', '));
+      return save(true);
+    }
+    if (ds.dkit) {
+      const [src, key] = ds.dkit.split('|'),
+        text =
+          src === 'cls'
+            ? cls(L, (d.hist[0] || {}).cls).equip.join(' ')
+            : (L.backgrounds.find(b => b.id === d.bg) || { equip: [] }).equip.join(' '),
+        opt = DND.kitParse(S, text).find(o => o.key === key);
+      kitDrop(src);
+      if (opt) {
+        const co = (d.coins = d.coins || {});
+        let armor = d.equip.some(e => e.ac && e.equipped !== false && !(e.cats || []).includes('shields'));
+        opt.items.forEach(it => {
+          const o = it.e ? clone(it.e) : { id: 'custom', name: it.name, cats: [] };
+          o.uid = uid();
+          o.qty = it.qty;
+          o.kit = src;
+          o.name = it.name;
+          const isArmor = o.ac && !(o.cats || []).includes('shields');
+          o.equipped = !(isArmor && armor);
+          if (isArmor) armor = true;
+          d.equip.push(o);
+        });
+        co.gp = (Number(co.gp) || 0) + opt.gp;
+        (d.kitGp = d.kitGp || {})[src] = opt.gp;
+        (d.kitPick = d.kitPick || {})[src] = opt.key;
+        toast(
+          `Взят вариант ${opt.key}: ${[opt.items.length ? opt.items.length + ' предм.' : '', opt.gp ? opt.gp + ' ЗМ' : ''].filter(Boolean).join(', ')}`
+        );
+      }
+      return save(true);
+    }
+    if (ds.ddist) {
+      // «Распределить по классу»: 15, 14, 13, 12, 10, 8 — сперва основным характеристикам класса (данные classes.json, primary), затем Телосложению
+      const f = cls(L, (d.hist[0] || {}).cls);
+      if (!f) return;
+      const order = [...new Set([...f.primary, 'con', ...AB])];
+      order.forEach((a, k) => (d.base[a] = ARRAY[k]));
       return save(true);
     }
     if (ds.dsp) {
       if (d.species !== ds.dsp) {
         d.species = ds.dsp;
         d.sub = '';
+        d.spSkills = [];
       }
       return save(true);
     }
@@ -365,6 +517,7 @@ async function wizard(root, S, c, save, rerender) {
       if (d.bg !== ds.dbg) {
         d.bg = ds.dbg;
         d.bgAsi = {};
+        kitDrop('bg');
       }
       return save(true);
     }
@@ -457,13 +610,19 @@ async function wizard(root, S, c, save, rerender) {
       qt = setTimeout(() => {
         const p = t.selectionStart;
         rerender();
-        setTimeout(() => {
-          const g = $('.gq', root);
-          if (g) {
+        // перерисовка асинхронная: ждем новое поле поиска (до секунды) и возвращаем в него курсор
+        // (за это время лист может перерисоваться и не один раз): если фокус ушел со страницы — вернуть в поле поиска
+        let n = 0;
+        const back = () => {
+          const g = (root.isConnected ? root : document).querySelector('.gq'),
+            a = document.activeElement;
+          if (g && g.isConnected && a !== g && (!a || a === document.body || !a.isConnected || a === t)) {
             g.focus();
             g.setSelectionRange(p, p);
           }
-        }, 0);
+          if (n++ < 90) requestAnimationFrame(back);
+        };
+        requestAnimationFrame(back);
       }, 250);
       return;
     }
@@ -489,7 +648,28 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.dbase) {
-      d.base[ds.dbase] = Math.max(3, Math.min(20, Number(t.value) || 8));
+      const a = ds.dbase,
+        v = Math.max(3, Math.min(20, Number(t.value) || 8));
+      // стандартный набор: каждое число один раз — занятое число меняется местами с прежним значением
+      if (d.method === 'array') {
+        const other = AB.find(x => x !== a && Number(d.base[x]) === v);
+        if (other) d.base[other] = d.base[a];
+      }
+      d.base[a] = v;
+      return save(true);
+    }
+    if (ds.dspsk !== undefined) {
+      const s = (d.spSkills = [...(d.spSkills || [])]);
+      s[Number(ds.dspsk)] = t.value;
+      d.spSkills = s.map(x => x || '').filter((x, i, A) => !x || A.indexOf(x) === i);
+      while (d.spSkills.length && !d.spSkills[d.spSkills.length - 1]) d.spSkills.pop();
+      return save(true);
+    }
+    if (ds.dwprep) {
+      const un = new Set(d.unprep || []);
+      if (t.checked) un.delete(ds.dwprep);
+      else un.add(ds.dwprep);
+      d.unprep = [...un];
       return save(true);
     }
     if (ds.dsk) {
@@ -507,6 +687,12 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.dex) {
+      const n = DND.expertN(S, d);
+      if (t.checked && (d.expertise || []).length >= n) {
+        toast(n ? `Экспертиза — не больше ${n} навыков` : 'У класса нет экспертизы', 'bad');
+        t.checked = false;
+        return;
+      }
       d.expertise = t.checked ? [...new Set([...(d.expertise || []), ds.dex])] : d.expertise.filter(x => x !== ds.dex);
       return save(true);
     }

@@ -141,6 +141,8 @@ const { chromium } = require('playwright');
   );
   await p.click('.gx-menu [data-gxa="edit"]');
   await p.waitForTimeout(200);
+  // русское имя и свое описание — под «Подробнее» (редкие поля окна правки)
+  if (!(await p.$('.gx-dlg .gx-adv[open]'))) await p.click('.gx-dlg .gx-adv > summary');
   await p.fill('.gx-dlg [data-gxf="ru"]', 'Свое имя навыка');
   await p.click('.gx-dlg [data-gxok]');
   await p.waitForTimeout(500);
@@ -187,9 +189,62 @@ const { chromium } = require('playwright');
   );
   eq(
     'значки: навык и черта не из библиотеки — по категории, обойма и палаш — свои',
-    [/skill-medical/.test(r8.icS), /trait-mental-dis/.test(r8.icT), /u-magazine/.test(r8.icE), /item-broadsword/.test(r8.icW)],
+    [
+      /skill-medical/.test(r8.icS),
+      /trait-mental-dis/.test(r8.icT),
+      /u-magazine|mag-pistol/.test(r8.icE),
+      /item-broadsword|blade-broad/.test(r8.icW),
+    ],
     [true, true, true, true]
   );
+  // урон через русскую «к» («1к-1 cr», как в данных сеттинга) — те же кубы, что «1d-1»; в библиотеке АвПП такого урона нет
+  const rk = await p.evaluate(async () => {
+    const A = await Sys.get('avpp'),
+      d = {
+        st: 10,
+        equip: [{ id: 'k1', name: 'Палица', weapons: [{ damage: '1к-1 cr', usage: 'Удар', defaults: [{ type: 'dx' }] }] }],
+        traits: [],
+        skills: [],
+      };
+    const w = GURPS4.weapons(d).find(x => x.item === 'Палица');
+    const bad = [...(A.lib.equipment || []), ...(A.lib.traits || [])]
+      .flatMap(x => x.weapons || [])
+      .filter(x => /\dк/.test(String(x.damage || '')));
+    return [w && w.damage, bad.length];
+  });
+  eq('урон «1к-1 cr» понимается как 1d-1, в библиотеке АвПП урона через «к» нет', rk, ['1d-1 cr', 0]);
+  // минимум урона (Basic Set, с. 378): на кубе 1, «1d-3» — дробящий 0, режущий и пробивающий 1
+  const rmin = await p.evaluate(() => {
+    const R = Math.random;
+    Math.random = () => 0;
+    try {
+      return ['1d-3 cr', '1d-3 cut', '1d-3 pi'].map(s => VTT.rollAny({ kind: 'expr', title: 't', expr: '1d6-3', ...VTT.dmgMin(s) }));
+    } finally {
+      Math.random = R;
+      document.querySelector('#dice') && (document.querySelector('#dice').hidden = true);
+    }
+  });
+  eq('урон не ниже минимума: 1d-3 при выпавшей 1 — cr 0, cut 1, pi 1 (B378)', rmin, [0, 1, 1]);
+  // обвес: лазерный прицел +1 к умению (B412) действует, пока прикреплен к оружию
+  const r9 = await p.evaluate(async () => {
+    const S = await Sys.get('gurps4'),
+      d = JSON.parse(JSON.stringify((await api.charLoad('gx-e')).data)),
+      pi = JSON.parse(JSON.stringify(S.lib.equipment.find(x => /^Auto Pistol, 9mm/.test(x.name)))),
+      ls = JSON.parse(JSON.stringify(S.lib.equipment.find(x => x.name === 'Laser Sight')));
+    pi.id = 'pi1';
+    ls.id = 'ls1';
+    d.equip = [...(d.equip || []), pi, ls];
+    d.skills = [...(d.skills || []), { name: 'Guns', specialization: 'Pistol', difficulty: 'dx/e', points: 1 }];
+    const lv = () => (GURPS4.weapons(d).find(w => w.item === pi.name) || {}).skill;
+    const a0 = lv();
+    ls.att = true;
+    ls.inside = 'pi1';
+    const a1 = lv();
+    delete ls.att;
+    ls.inside = '';
+    return [a1 - a0, lv() - a0];
+  });
+  eq('обвес: прицел дает +1 к умению, пока прикреплен (B412), снятый — ничего', r9, [1, 0]);
   // кукла брони: надеть кольчугу — на торсе СП, бейдж на силуэте (с главной, чтобы открытый лист не сохранил старую копию)
   await p.click('#goHome');
   await p.waitForTimeout(600);

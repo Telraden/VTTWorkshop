@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, toast, uid } from './util.js';
+import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, toast, uiIcon, uid } from './util.js';
 import { TS, enterScene } from './table-state.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
@@ -16,6 +16,15 @@ import { makeTravel } from './table-travel.js';
 import { makePlayer } from './table-player.js';
 import { makeUvtt } from './table-uvtt.js';
 import { makeParty } from './table-party.js';
+import { makeMulti } from './table-multi.js';
+import { makeSide } from './table-side.js';
+import { makeHud } from './table-hud.js';
+import { makeNotes } from './table-notes.js';
+import { Hotbar } from './table-hotbar.js';
+import { makeAmb } from './table-amb.js';
+import { makeMenus } from './table-menus.js';
+import { Pop, tbIcon } from './table-pop.js';
+import { Enc } from './table-enc.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Table: () => Table });
 // Стол (VTT): сцены с картой и сеткой, токены, линейка, стены и двери, свет, зрение и туман войны, бой и инициатива, окно для игроков.
@@ -170,6 +179,36 @@ const Table = (() => {
     get undoAttack() {
       return undoAttack;
     },
+    get undoLast() {
+      return undoLast;
+    },
+    get atkHist() {
+      return atkHist;
+    },
+    get atkName() {
+      return atkName;
+    },
+    get markedTargets() {
+      return markedTargets;
+    },
+    get hpTok() {
+      return hpTok;
+    },
+    get freeCell() {
+      return freeCell;
+    },
+    get viewCenter() {
+      return viewCenter;
+    },
+    get multi() {
+      return multi;
+    },
+    get defaultMode() {
+      return defaultMode;
+    },
+    get initGroup() {
+      return initGroup;
+    },
     get histNote() {
       return histNote;
     },
@@ -293,6 +332,45 @@ const Table = (() => {
     get partyOverview() {
       return partyOverview;
     },
+    get side() {
+      return side;
+    },
+    get hud() {
+      return hud;
+    },
+    get notes() {
+      return notes;
+    },
+    get tokAct() {
+      return tokAct;
+    },
+    get questsHTML() {
+      return questsHTML;
+    },
+    get clocksHTML() {
+      return clocksHTML;
+    },
+    get layout() {
+      return layout;
+    },
+    get amb() {
+      return amb;
+    },
+    get menus() {
+      return menus;
+    },
+    get attackPop() {
+      return attackPop;
+    },
+    get onField() {
+      return onField;
+    },
+    get onClick() {
+      return onClick;
+    },
+    get seesPoint() {
+      return seesPoint;
+    },
   };
   // ---------- данные ----------
   function blankScene(n) {
@@ -312,6 +390,8 @@ const Table = (() => {
       tokens: [],
       combat: { on: false, round: 1, mode: 'pass', list: [], active: null },
       explored: null,
+      // двери в окне игроков отмечены значком (тайные — нет); у старых сцен значков нет, пока не включить
+      doorMarks: true,
     };
   }
   // Персонажи грузятся по требованию: полные данные — только у тех, чьи токены стоят на текущей сцене; для списка «Добавить» хватает краткого перечня.
@@ -344,6 +424,7 @@ const Table = (() => {
     TS.saveT = null;
     if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
     if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
+    if (TS.sc) storeExp();
     await Parts.save('table', 'scenes', TS.store);
   }
   async function load() {
@@ -368,7 +449,8 @@ const Table = (() => {
   const histStr = { byStr: new Map(), byId: new Map(), next: 0 };
   const sceneSnap = () =>
     JSON.stringify(TS.sc, (k, v) => {
-      if (k === 'explored' || k === '_ping' || k === '_hit' || k === '_sun' || k === '_hour') return undefined;
+      if (k === 'explored' || k === 'expTok' || k === '_ping' || k === '_hit' || k === '_sun' || k === '_hour' || k === '_roll')
+        return undefined;
       if (typeof v === 'string' && v.length > 1500) {
         let i = histStr.byStr.get(v);
         if (i === undefined) {
@@ -431,23 +513,21 @@ const Table = (() => {
     to.push(H.last);
     H.last = from.pop();
     const o = sceneParse(H.last),
-      // атаки по персонажам остаются в журнале: их урон записан в лист, а не в сцену, и снимается кнопкой «Отменить»
-      ids = new Set((o.atkLog || []).map(x => x.id)),
-      keep = (TS.sc.atkLog || []).filter(x => x.before && !x.undone && !ids.has(x.id));
-    for (const k of Object.keys(TS.sc)) if (!(k in o) && !['explored', '_sun', '_hour'].includes(k)) delete TS.sc[k];
+      prevLog = TS.sc.atkLog || [];
+    for (const k of Object.keys(TS.sc)) if (!(k in o) && !['explored', 'expTok', '_sun', '_hour', '_roll'].includes(k)) delete TS.sc[k];
     Object.assign(TS.sc, o);
-    if (keep.length) TS.sc.atkLog = [...keep, ...(TS.sc.atkLog || [])];
-    TS.sel = TS.selLight = TS.selDraw = TS.selWall = null;
+    // урон персонажам записан в их листы: отмена и повтор шага с атакой возвращают и его (как кнопка «Отменить» в журнале)
+    T.atkHist(prevLog, TS.sc.atkLog || []);
+    TS.sel = TS.selLight = TS.selDraw = TS.selWall = TS.selSnd = null;
+    TS.multi = [];
     TS.drag = null;
+    Pop.close();
     // маска тумана из шага истории возвращается на полотно — всегда, даже если в этом шаге туман вручную выключен:
     // иначе мазки остались бы на полотне, а сохранение записало бы «будущую» маску и стерло повтор.
     // Полотно создается заново и читает маску шага (TS.sc.fogMask).
     if (TS.manC) fog.reset();
     TS.dirtyVis = true;
-    toast(
-      `${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})` +
-        (keep.length ? '. Урон персонажам снимается кнопкой «Отменить» в журнале атак' : '')
-    );
+    toast(`${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})`);
     panel();
     draw();
     save(true);
@@ -465,6 +545,8 @@ const Table = (() => {
         if (saveHist) histNote();
         saveHist = false;
         if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
+        // разведанное каждого токена — сжатой записью в сцене (table-vision.js)
+        if (TS.sc) storeExp();
         Parts.save('table', 'scenes', TS.store);
       },
       now ? 0 : 600
@@ -502,7 +584,9 @@ const Table = (() => {
     bigSent.clear();
     slotSent.explored = slotSent.fogMask = null;
   };
-  if (api.onAppKey)
+  // заглушка API в браузере тоже имеет onAppKey (пустой): окно игроков там сообщает о себе через BroadcastChannel,
+  // поэтому слушаем его всегда, когда нет оболочки Electron (нет tablePush) — иначе новое окно получало бы ссылки на картинки без самих картинок
+  if (api.onAppKey && api.tablePush)
     api.onAppKey(k => {
       if (k !== 'playerNew') return;
       resend();
@@ -511,7 +595,7 @@ const Table = (() => {
   else if (window.BroadcastChannel)
     new BroadcastChannel('vtt-table-hello').onmessage = () => {
       resend();
-      push();
+      if (TS.sc && !TS.player) push();
     };
   // не чаще раза в 150 мс: уже назначенная отправка не откладывается (иначе частые вызовы не дали бы отправить ничего)
   function push() {
@@ -519,16 +603,26 @@ const Table = (() => {
     TS.pushT = setTimeout(() => {
       TS.pushT = null;
       if (!TS.sc || !TS.store) return;
+      // окно игроков показывает сцену, куда ведущий «позвал всех», иначе — ту, где сейчас ведущий
+      const P = (TS.store.plScene && TS.store.scenes.find(s => s.id === TS.store.plScene)) || TS.sc,
+        own = P === TS.sc;
+      // игрокам уходит свежее разведанное каждого токена
+      if (own) storeExp();
       const big = {},
-        scene = packBig({ ...TS.sc, explored: null, fogMask: null }, big);
-      scene.explored = slot('explored', TS.expC ? TS.expC.toDataURL('image/png') : TS.sc.explored);
-      scene.fogMask = slot('fogMask', fog.maskURL());
+        scene = packBig({ ...P, explored: null, fogMask: null }, big);
+      scene.explored = slot('explored', own && TS.expC ? TS.expC.toDataURL('image/png') : P.explored);
+      scene.fogMask = slot('fogMask', own ? fog.maskURL() : P.fogMask || null);
       const payload = {
         scene,
         curtain: TS.store.curtain || null,
-        chars: Object.fromEntries(
-          TS.sc.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])
-        ),
+        roll: TS.rollShow || null,
+        chars: Object.fromEntries(P.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])),
+        // сцены, которые игроки могут выбрать сами (глаз во вкладке «Сцены»), и метка «позвать всех»
+        pscenes: TS.store.scenes
+          .filter(s => (s.camp || '') === (P.camp || '') && (s.plVis || s === P))
+          .map(s => ({ id: s.id, name: s.name })),
+        lead: P.id,
+        pull: TS.store.plPull || 0,
       };
       payload.chars = packBig(payload.chars, big);
       payload.big = big;
@@ -553,10 +647,15 @@ const Table = (() => {
         TS.dirtyVis = true;
         draw();
       };
+      i.onerror = () => {
+        i._bad = true;
+      };
       i.src = src;
       TS.imgs[src] = i;
     }
-    return TS.imgs[src].complete ? TS.imgs[src] : null;
+    // битая картинка тоже «complete», но без размеров: drawImage с ней срывает весь кадр — такие пропускаются
+    const im = TS.imgs[src];
+    return im.complete && im.naturalWidth > 0 ? im : null;
   };
 
   const {
@@ -579,6 +678,7 @@ const Table = (() => {
     lightPoly,
     losFresh,
     mk,
+    storeExp,
   } = makeVision(T);
   // туман вручную, свет по часу кампании, живые эффекты, окно игроков, импорт UVTT, сводка отряда
   const fog = makeFog(T),
@@ -586,10 +686,21 @@ const Table = (() => {
     { sceneDark, syncSun, sunLine } = makeSky(T),
     fx = makeFx(T),
     travel = makeTravel(T),
-    { hpWord, drawWord, ribbon, curtain } = makePlayer(T),
+    { hpWord, drawWord, ribbon, curtain, rollPlaque } = makePlayer(T),
     { importUVTT } = makeUvtt(T),
     { partyOverview } = makeParty(T);
-  const { draw, bbox, wallShapePts, drawingAt, seesToken } = makeDraw(T);
+  const { draw: drawCv, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks } = makeDraw(T);
+  // звуки на карте
+  const amb = makeAmb(T);
+  // поверх полотна — булавки заметок и меню токена: они идут за видом карты при каждой перерисовке
+  let notes = null,
+    hud = null;
+  const draw = (...a) => {
+    const r = drawCv(...a);
+    if (notes) notes.place();
+    if (hud) hud.place();
+    return r;
+  };
   // ---------- ввод ----------
   const toWorld = e => {
     const r = TS.cv.getBoundingClientRect();
@@ -599,12 +710,17 @@ const Table = (() => {
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt } = makeRuler(T);
   const { onDown, onMove, onUp, onWheel, onKeyUp, onKey } = makeInput(T);
   function setTool(t) {
+    const was = TS.tool;
     TS.tool = t;
     TS.wallStart = null;
+    // инструмент «Звуки» показывает во вкладке «Выбранное» свойства звука вместо токена
+    if ((t === 'sound') !== (was === 'sound')) panel();
     if (TS.drag && TS.drag.poly) TS.drag = null;
     const sb = $('.tb-sub', TS.root);
     if (sb) sb.innerHTML = subBar();
-    $$('[data-ttool]', TS.root).forEach(b => b.classList.toggle('on', b.dataset.ttool === t));
+    // «Цель» — подрежим группы «Токены»: подсвечена группа
+    const grp = t === 'target' ? 'select' : t;
+    $$('[data-ttool]', TS.root).forEach(b => b.classList.toggle('on', b.dataset.ttool === grp));
     TS.cv.style.cursor = t === 'select' ? 'default' : 'crosshair';
     draw();
   }
@@ -629,13 +745,44 @@ const Table = (() => {
           TS.wallMode,
           'Стены'
         ) +
+        (G$.TableVision
+          ? sel(
+              'wkind',
+              G$.TableVision.WALL_KINDS.map(([k, n]) => [k, n]),
+              TS.wallKind || '',
+              'Вид'
+            )
+          : '') +
         HTM`<label class="tb-dd" title="Низ новых стен; пусто — от пола"><small>Низ</small><input type="number" step="0.5" data-twdef="b" value="${(TS.wallDef || {}).b ?? ''}" placeholder="пол" style="width:4.5rem"></label>\
           <label class="tb-dd" title="Верх новых стен; пусто — до потолка (закрывает все)"><small>Верх</small><input type="number" step="0.5" data-twdef="t" value="${(TS.wallDef || {}).t ?? ''}" placeholder="потолок" style="width:4.5rem"></label>` +
         tip(
-          'Щелкай, чтобы ставить точки стены. С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее. Низ и верх задают высоту новых стен: низкая стена (забор, парапет) не закрывает обзор тому, чьи глаза выше. Высоту готовой стены меняют, выбрав ее щелчком в режиме выбора.'
+          'Щелкай, чтобы ставить точки стены. «Вид» — что ставится: стена, окно (проход закрыт, обзор открыт), невидимая стена (только проход), дверь или тайная дверь (игроки видят стену, пока ее не открыть). С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее. Низ и верх задают высоту новых стен. Вид и высоту готовой стены меняют, выбрав ее щелчком в режиме выбора.'
         )
       );
     if (TS.tool === 'fog') return fog.subBar(sel, tip);
+    // подрежимы группы «Токены»: выбор, цель, линейка
+    const sub = (id, n, ic, on, k) =>
+      `<button type="button" class="tb-ib ico${on ? ' on' : ''}" data-ttool="${id}" data-tsubm="${k || ''}" title="${esc(n)}">${uiIcon(ic)}<span>${esc(n)}</span></button>`;
+    if (TS.tool === 'select' || TS.tool === 'target')
+      return (
+        sub('select', 'Выбор и перемещение', 'u-select', TS.tool === 'select') +
+        sub('target', 'Цель атаки', 'u-target', TS.tool === 'target') +
+        sub('measure', 'Линейка', 'u-ruler', false, 'line') +
+        tip(
+          TS.tool === 'target'
+            ? 'Щелчок по токену — отметить целью или снять. Клавиша T над токеном делает то же при любом инструменте.'
+            : 'Левая кнопка по пустому месту — рамка выбора, Shift — добавить. Правый щелчок по токену — его меню: высота, хиты, бой, состояния.'
+        )
+      );
+    if (TS.tool === 'note') return notes.subBar(tip);
+    if (TS.tool === 'sound') return amb.subBar(tip);
+    if (TS.tool === 'light' && G$.TableVision)
+      return (
+        HTM`<div class="tb-nl"><small>Освещение сцены</small><button type="button" class="tb-ib wide" data-tvis="day" title="Плавно убрать темноту">${tbIcon('u-day', 'u-day-night')}День</button><button type="button" class="tb-ib wide" data-tvis="night" title="Плавно сделать полную темноту">${tbIcon('u-night', 'u-day-night')}Ночь</button><button type="button" class="tb-ib wide" data-tvis="doors" title="Закрыть все двери сцены">${tbIcon('u-lock-doors', 'u-door')}Закрыть двери</button><button type="button" class="tb-ib wide" data-tvis="reset" title="Сбросить разведанное: туман снова закроет все, что не видно сейчас">${uiIcon('u-fog-brush')}Сбросить разведанное</button></div>` +
+        tip(
+          'Щелчок по карте ставит источник света, щелчок по источнику — выбрать и перетащить. Настройки выбранного — во вкладке «Токен» справа.'
+        )
+      );
     if (TS.tool === 'ping') return tip('Щелчок ставит метку, ее видят все. Shift+щелчок еще и переводит к ней экраны игроков.');
     if (TS.tool === 'measure')
       return (
@@ -671,11 +818,11 @@ const Table = (() => {
           .join('')}\
           </select>` +
         (TS.mShape !== 'line'
-          ? HTM`<label class="chk small" title="Шаблон остается на карте, его видят и игроки"><input type="checkbox" data-tmk${TS.mKeep ? ' checked' : ''}>\
-            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" title="Цвет шаблона">`
+          ? HTM`<label class="chk small" title="Шаблон области остается на карте, его видят и игроки"><input type="checkbox" data-tmk${TS.mKeep ? ' checked' : ''}>\
+            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" title="Цвет шаблона области">`
           : '') +
         ((TS.sc.templates || []).length
-          ? `<button type="button" class="tb-ib wide" data-tmclr="1" title="Убрать шаблоны с карты">× ${TS.sc.templates.length}</button>`
+          ? `<button type="button" class="tb-ib wide" data-tmclr="1" title="Убрать шаблоны областей с карты">× ${TS.sc.templates.length}</button>`
           : '') +
         tip('Shift — без привязки. Токены в области подсвечиваются.')
       );
@@ -708,8 +855,24 @@ const Table = (() => {
       );
     return '';
   }
-  const { gurpsTok, targetCalc, engOf, reloadDone, swapMag, targetBox, attack, undoAttack, fateAdjust, atkLogHTML } = makeAttack(T);
-  const { runZones, stayDrop, tokMenu, groupRoll } = makeZones(T);
+  const {
+    gurpsTok,
+    targetCalc,
+    engOf,
+    reloadDone,
+    swapMag,
+    targetBox,
+    attackPop,
+    attack,
+    undoAttack,
+    undoLast,
+    atkHist,
+    fateAdjust,
+    atkLogHTML,
+    atkName,
+    markedTargets,
+  } = makeAttack(T);
+  const { runZones, stayDrop, tokMenu, tokAct, groupRoll } = makeZones(T);
   const {
     hpTok,
     inCampScene,
@@ -728,7 +891,23 @@ const Table = (() => {
     addToken,
     tickConds,
     resCharTrack,
+    freeCell,
+    viewCenter,
+    defaultMode,
+    initGroup,
+    questsHTML,
+    clocksHTML,
   } = makePanels(T);
+  // выделение нескольких токенов и действия над группой (table-multi.js)
+  const multi = makeMulti(T);
+  // правая боковая панель, круговое меню токена, заметки на карте, панель быстрых действий
+  const side = makeSide(T);
+  hud = makeHud(T);
+  notes = makeNotes(T);
+  Hotbar.T = T;
+  // компактные окна у места действия: атака по цели, настройки токена, быстрые настройки сцены
+  const menus = makeMenus(T);
+  side.loadUi();
   const { onClick, onField } = makeEvents(T);
   // ---------- открыть стол ----------
   const useCamp = id => {
@@ -761,50 +940,53 @@ const Table = (() => {
     else if (!inCampScene(TS.sc)) useCamp(TS.store.camp);
     TS.sysCache = await api.sysGet('fom2').catch(() => null);
     syncSun();
+    // левая полоска инструментов (как управление сценой в Foundry): у каждой группы свои подрежимы в строке рядом
     const TL = [
-      ['select', 'Выбор и перемещение', 'character', 'V'],
-      ['measure', 'Линейка и шаблоны', 'map', 'R'],
-      ['walls', 'Стены и двери', 'shield', 'W'],
-      ['draw', 'Рисование', 'texts', 'D'],
-      ['light', 'Свет', 'light', 'L'],
+      ['select', 'Токены: выбор, цель, линейка', 'u-select', 'V'],
+      ['measure', 'Шаблоны областей: круг, конус, луч', 'u-measure-circle', 'R'],
+      ['draw', 'Рисунки и зоны', 'u-draw', 'D'],
+      ['walls', 'Стены и двери', 'u-wall', 'W'],
+      ['light', 'Свет', 'u-light-source', 'L'],
+      ['sound', 'Звуки на карте', 'u-sound-on', 'S'],
       ['fog', 'Туман вручную', 'u-fog-brush', 'F'],
-      ['ping', 'Метка', 'vision', 'P'],
+      ['note', 'Заметки на карте', 'u-pin', 'N'],
+      ['ping', 'Метка для игроков', 'u-ping', 'P'],
     ];
-    TS.root.innerHTML = HTM`<div class="tb fv${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas>
+    TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
-      <button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Сцены, настройки сцены, добавить на сцену">${icon('map')}<span \
-      class="tb-scn">\
-      </span>${icon('chevron')}</button>
+      <button type="button" class="tb-ib wide tb-scb" data-ttab="scenes" title="Сцены: список, что видят игроки, настройки сцены">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
+      <button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>
+        <span class="tb-fl row gap"></span>
         <span class="sp"></span>
-        <label class="tb-ib tg" title="Туман войны для ведущего">\
-      <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''}>${icon('fog')}</label>
-        <label class="tb-ib tg" title="Смотреть глазами игроков">\
-      <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''}>${icon('vision')}</label>
-        <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет">${icon('u-party-overview')}</button>
-        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены">      ${icon('u-curtain')}Занавес</button>
-        <span class="tb-fl row gap">\
-      </span><button type="button" class="tb-ib" data-tfit="1" title="Показать всю карту">${icon('template')}</button>
-        <button type="button" class="tb-ib" data-sndopen="1" title="Звук: обстановка и эффекты">${icon('u-ambience')}</button>
-        <button type="button" class="tb-ib \
-      wide" data-tplayer="1" title="Открыть окно игроков на втором экране">${icon('export')}Игрокам</button>
-        <button type="button" class="tb-ib${TS.ui.right ? ' on' : ''}" \
-      data-tui="right" title="Панель токена и боя">${icon('initiative')}</button>\
+        <button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Поставить на сцену персонажа, статистов или токен партии">${icon('u-add')}<span>Добавить на сцену</span></button>
+        <label class="tb-ib wide tg" title="Ведущий видит карту под туманом войны, как игроки">\
+      <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''}>${icon('fog')}<span>Туман для меня</span></label>
+        <label class="tb-ib wide tg" title="Показать карту так, как ее видят игроки">\
+      <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''}>${icon('vision')}<span>Глазами игроков</span></label>
+        <button type="button" class="tb-ib" data-tfit="1" title="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
+        <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>
+        <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" title="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
+        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены">${tbIcon('u-curtain')}<span>Занавес</span></button>
+        <button type="button" class="tb-ib wide" data-tplayer="1" title="Открыть окно игроков на втором экране">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>\
       </div>
-      <div class="tb-rail">${TL.map(
+      <div class="tb-rail" role="toolbar" aria-label="Инструменты карты">${TL.map(
         ([id, n, ic, k]) =>
-          `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" title="${n} (${k})">${icon(ic)}</button>`
-      ).join('')}\
+          `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" title="${n} (${k})" aria-label="${n}">${uiIcon(ic)}</button>`
+      ).join(
+        ''
+      )}<span class="tb-rsep"></span><button type="button" class="tb-ib" data-ttab="music" title="Звук и музыка (вкладка «Музыка» справа)" aria-label="Звук и музыка">${uiIcon('u-music')}</button>\
       </div>
-      \
-      <div class="tb-sub">\
-      </div>
+      <div class="tb-sub"></div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}></aside>
-      <div class="tb-hint muted">Пробел + мышь — двигать карту. Колесо — приблизить или отдалить. \
-      Двойной щелчок по двери открывает и закрывает ее. Alt — показать все токены. Ctrl+Z — отменить.</div>\
-      </section><aside class="tb-r"></aside></div>`;
+      <div class="tb-hot" role="toolbar" aria-label="Панель быстрых действий"></div>
+      <div class="tb-hint muted">Левая кнопка по пустому месту — рамка выбора (с Shift — добавить). Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по токену — его меню. Колесо — масштаб. T над токеном — цель. Alt — все токены. Ctrl+Z — отменить.</div>\
+      </section>${side.html()}</div>`;
     TS.cv = $('.tb-cv', TS.root);
     TS.ctx = TS.cv.getContext('2d');
     panel();
+    side.sync();
+    Hotbar.mount($('.tb-hot', TS.root));
+    layout();
     TS.dirtyVis = true;
     TS.cv.onpointerdown = onDown;
     window.onpointermove = onMove;
@@ -813,19 +995,37 @@ const Table = (() => {
     TS.cv.oncontextmenu = e => e.preventDefault();
     // итог броска из окна кубов, брошенный на токен или строку трекера, снимается с хитов
     const dmgOf = e => Number(e.dataTransfer && e.dataTransfer.getData('text/vtt-dmg'));
+    // с Shift (или с «+» перед числом) итог лечит, без него — снимается как урон
+    const healOf = e => e.shiftKey || /^[+]/.test((e.dataTransfer && e.dataTransfer.getData('text/vtt-dmg')) || '');
     const dmgOver = e => {
-      if (e.dataTransfer && [...e.dataTransfer.types].includes('text/vtt-dmg')) e.preventDefault();
+      const ty = e.dataTransfer ? [...e.dataTransfer.types] : [];
+      if (ty.includes('text/vtt-dmg') || ty.includes('text/vtt-char') || ty.includes('text/vtt-mook')) e.preventDefault();
     };
     TS.cv.ondragover = dmgOver;
-    TS.cv.ondrop = e => {
-      const v = dmgOf(e);
+    TS.cv.ondrop = async e => {
+      const [x, y] = toWorld(e);
+      // персонаж или заготовка статиста из «Добавить на сцену» — встает туда, куда брошен
+      const cid = e.dataTransfer && e.dataTransfer.getData('text/vtt-char'),
+        mk = e.dataTransfer && e.dataTransfer.getData('text/vtt-mook');
+      if (cid || mk) {
+        e.preventDefault();
+        return T.multi.dropAdd(cid, mk, x, y);
+      }
+      const v = Math.abs(dmgOf(e));
       if (!v) return;
       e.preventDefault();
-      const [x, y] = toWorld(e),
-        t = tokenAt(x, y);
+      const t = tokenAt(x, y);
       if (!t) return toast('Брось итог прямо на токен');
-      hpTok(t, -v);
+      hpTok(t, healOf(e) ? v : -v);
     };
+    // персонаж или заготовка статиста из «Добавить на сцену» тянется на карту
+    TS.root.addEventListener('dragstart', e => {
+      const b = e.target.closest && e.target.closest('[data-taddc], [data-tmook], [data-tactor]');
+      if (!b || !e.dataTransfer) return;
+      const cid = b.dataset.taddc || b.dataset.tactor;
+      e.dataTransfer.setData(cid ? 'text/vtt-char' : 'text/vtt-mook', cid || b.dataset.tmook);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
     TS.root.addEventListener('dragover', e => e.target.closest('[data-tcrow]') && dmgOver(e));
     TS.root.addEventListener('drop', e => {
       const row = e.target.closest('[data-tcrow]'),
@@ -833,7 +1033,7 @@ const Table = (() => {
       if (!v) return;
       e.preventDefault();
       const t = TS.sc.tokens.find(q => q.id === row.dataset.tcrow);
-      if (t) hpTok(t, -v);
+      if (t) hpTok(t, healOf(e) ? Math.abs(v) : -Math.abs(v));
     });
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp);
@@ -856,14 +1056,70 @@ const Table = (() => {
     TS.root.onclick = onClick;
     TS.root.oninput = e => onField(e, false);
     TS.root.onchange = e => onField(e, true);
+    // блок «Настройки сцены» помнит, свернут ли он (перерисовка панели его не раскрывает заново)
+    if (!TS.root._tg) {
+      TS.root._tg = true;
+      TS.root.addEventListener(
+        'toggle',
+        e => {
+          if (e.target.classList && e.target.classList.contains('tb-scset')) TS.ui.scFold = !e.target.open;
+        },
+        true
+      );
+    }
   }
 
+  // высота стола — ровно до низа окна: страница не листается, панели листаются внутри себя
+  function layout() {
+    const tb = TS.root && $('.tb', TS.root);
+    if (!tb) return;
+    document.body.classList.add('tb-on');
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    const top = tb.getBoundingClientRect().top;
+    tb.style.setProperty('--tb-h', Math.max(320, Math.round(innerHeight - top)) + 'px');
+    tb.classList.toggle('no-hint', TS.ui.hint === false);
+    tb.classList.toggle('no-hot', TS.ui.hot === false);
+    document.body.classList.add('tb-on');
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  }
+  if (!layout._on) {
+    layout._on = true;
+    addEventListener('resize', () => TS.root && TS.root.isConnected && !TS.player && layout());
+    // страница стола не сдвигается: даже если фокус в поле панели потянул прокрутку окна, она возвращается
+    addEventListener('scroll', () => {
+      const se = document.scrollingElement;
+      if (se && se.scrollTop && document.body.classList.contains('tb-on')) se.scrollTop = 0;
+    });
+    // шапка окна могла стать выше (перенос строки, вкладки): высота стола пересчитывается
+    const hd = document.querySelector('header.top');
+    if (hd && typeof ResizeObserver !== 'undefined')
+      new ResizeObserver(() => TS.root && TS.root.isConnected && !TS.player && layout()).observe(hd);
+    // правка персонажа в окне персонажа или на листе: полоски и панель стола обновляются
+    document.addEventListener('vtt-char', e => {
+      if (!TS.root || !TS.root.isConnected || TS.player) return;
+      const d = e.detail || {};
+      if (d.char && TS.chars[d.id] && TS.chars[d.id] !== d.char) TS.chars[d.id] = d.char;
+      if (!TS.sc || !TS.sc.tokens.some(t => t.charId === d.id)) return;
+      TS.dirtyVis = true;
+      panel();
+      draw();
+      push();
+    });
+    // уход со стола: класс страницы снимается (иначе стол без прокрутки держал бы и другие экраны)
+    new MutationObserver(() => {
+      if (document.body.classList.contains('tb-on') && !(TS.root && TS.root.isConnected && $('.tb', TS.root))) {
+        document.body.classList.remove('tb-on');
+        // компактное окно стола не остается поверх другого экрана
+        Pop.close();
+      }
+    }).observe(document.getElementById('view') || document.body, { childList: true });
+  }
   // ---------- окно игроков ----------
   function openPlayer(el) {
     TS.root = el;
     TS.player = true;
     document.body.classList.add('player-mode');
-    el.innerHTML = `<canvas class="tb-cv full"></canvas><div class="pl-wait muted" id="plWait">Ждем сцену от ведущего…</div>`;
+    el.innerHTML = `<canvas class="tb-cv full"></canvas><div class="tb-notes"></div><div class="pl-wait muted" id="plWait">Ждем сцену от ведущего…</div>`;
     TS.cv = $('.tb-cv', el);
     TS.ctx = TS.cv.getContext('2d');
     TS.cv.onpointerdown = onDown;
@@ -880,10 +1136,54 @@ const Table = (() => {
     const bigGot = new Map(),
       slotGot = { explored: null, fogMask: null },
       unpack = o => JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '' && bigGot.has(v) ? bigGot.get(v) : v));
-    const recv = p => {
+    // выбор сцены игроками: среди сцен, открытых ведущим (глаз); «Позвать всех сюда» отменяет выбор игроков
+    let plList = [],
+      lastGM = null;
+    const pickUI = () => {
+      let box = $('.pl-scn', el);
+      if (plList.length < 2 && !TS.plPick) {
+        if (box) box.remove();
+        return;
+      }
+      if (!box) {
+        box = document.createElement('label');
+        box.className = 'pl-scn';
+        el.appendChild(box);
+        box.addEventListener('change', e => pickScene(e.target.value));
+      }
+      const lead = plList.find(s => s.id === (lastGM && lastGM.lead)) || {};
+      box.innerHTML = HTM`<small>Сцена</small><select data-plscn="1" aria-label="Сцена в окне игроков"><option value="">Где все: ${esc(lead.name || '—')}</option>${plList
+        .filter(s => s.id !== lead.id)
+        .map(s => `<option value="${esc(s.id)}"${TS.plPick && TS.plPick.id === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
+        .join('')}</select>`;
+    };
+    async function pickScene(id) {
+      if (!id) {
+        TS.plPick = null;
+        if (lastGM) recv(lastGM, true);
+        return pickUI();
+      }
+      const st = await Parts.load('table', 'scenes'),
+        scene = st && st.scenes.find(s => s.id === id);
+      if (!scene) return;
+      TS.plPick = { id, t: Date.now() };
+      const cs = await Promise.all(scene.tokens.filter(t => t.charId).map(t => api.charLoad(t.charId))),
+        m = {};
+      cs.filter(Boolean).forEach(c => (m[c.id] = c));
+      recv({ scene, chars: m, curtain: lastGM ? lastGM.curtain : null, local: true });
+    }
+    const recv = (p, again) => {
       if (p && 'handout' in p) return showHandout(el, p.handout);
       if (!p || !p.scene) return;
       for (const [k, v] of Object.entries(p.big || {})) bigGot.set(k, v);
+      if (!p.local) {
+        if (p.pscenes) plList = p.pscenes;
+        if (!again) lastGM = { ...p, scene: unpack(p.scene), chars: unpack(p.chars || {}), big: {} };
+        // игроки сами выбрали другую сцену: присланное ведущим ждет, пока они не вернутся или их не позовут
+        if (TS.plPick && (p.pull || 0) > TS.plPick.t) TS.plPick = null;
+        if (TS.plPick && TS.plPick.id !== p.scene.id) return pickUI();
+        if (TS.plPick) TS.plPick = null;
+      }
       p.scene = unpack(p.scene);
       p.chars = unpack(p.chars || {});
       // разведанное и маска приходят в своем месте: метка SAME — без изменений
@@ -898,6 +1198,12 @@ const Table = (() => {
         }
       }
       const prevId = TS.sc && TS.sc.id;
+      // разведанное токенов от ведущего поменялось: свои канвы читаются заново
+      const ek = JSON.stringify(p.scene.expTok || null);
+      if (ek !== recv.ek) {
+        recv.ek = ek;
+        TS.expBy = null;
+      }
       TS.sc = p.scene;
       TS.sc.drawings = TS.sc.drawings || [];
       Object.assign(TS.chars, p.chars || {});
@@ -908,6 +1214,8 @@ const Table = (() => {
       TS.plEl = el;
       ribbon(el);
       curtain(el, p.curtain);
+      rollPlaque(el, p.roll);
+      pickUI();
       // то же разведанное заново не читается
       if (prevId === TS.sc.id && p.scene.explored && !expSame) {
         const i = imgX();
@@ -1032,6 +1340,25 @@ const Table = (() => {
       };
     });
   }
+  // сцена извне, без открытого стола (пробная кампания): добавить и убрать
+  async function sceneAdd(name, more = {}) {
+    await flush();
+    const st = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
+    const s = { ...blankScene(name), ...more };
+    st.scenes.push(s);
+    if (!st.active) st.active = s.id;
+    await Parts.save('table', 'scenes', st);
+    return s.id;
+  }
+  async function sceneDrop(id) {
+    await flush();
+    const st = await Parts.load('table', 'scenes');
+    if (!st || !(st.scenes || []).some(s => s.id === id)) return false;
+    st.scenes = st.scenes.filter(s => s.id !== id);
+    if (st.active === id) st.active = st.scenes[0] ? st.scenes[0].id : null;
+    await Parts.save('table', 'scenes', st);
+    return true;
+  }
   return {
     open,
     flush,
@@ -1039,6 +1366,10 @@ const Table = (() => {
     handout,
     addExternal,
     pickLib,
+    sceneAdd,
+    sceneDrop,
+    // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
+    kit: T,
     _dbg: () => ({
       view: TS.view,
       sc: TS.sc,
@@ -1054,6 +1385,16 @@ const Table = (() => {
       hpWord,
       store: TS.store,
       ts: TS,
+      // новое на столе 0.036h: звуки на карте, боевые встречи, компактные окна, значки дверей у игроков, разведанное токенов
+      amb,
+      enc: Enc,
+      pop: Pop,
+      menus,
+      doorMarks,
+      seesPoint,
+      storeExp,
+      computeVis,
+      panel,
       // видит ли кто-то из персонажей точку (по карте видимости)
       seen: (x, y) => {
         TS.dirtyVis = true;

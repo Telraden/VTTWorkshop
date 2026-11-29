@@ -1,6 +1,7 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, Ammo, Basket, esc, sign, toast, uid } from './util.js';
+import { Pop } from './table-pop.js';
 import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
@@ -27,6 +28,41 @@ import {
 } from './combat.js';
 // Атака по цели на столе: поправки на цель, боезапас у стола, расчет попадания, защиты и урона по системам, отмена, пересчет FoM2.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола (сцена, персонажи, перерисовка, сохранение).
+// время записи журнала: всегда «чч:мм» (toLocaleTimeString().slice(0, 5) у часов до 10 давал «8:30:»)
+const hhmm = (d = new Date()) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+// типы урона по-русски: GURPS (подписи калькулятора урона листа) и D&D (SRD); неизвестный тип остается как есть
+const DMG_RU = {
+  cr: 'дробящий',
+  cut: 'режущий',
+  imp: 'колющий',
+  'pi-': 'пробивающий малый',
+  pi: 'пробивающий',
+  'pi+': 'пробивающий крупный',
+  'pi++': 'пробивающий огромный',
+  burn: 'ожог',
+  cor: 'кислота',
+  tox: 'яд',
+  fat: 'усталость',
+  slashing: 'рубящий',
+  piercing: 'колющий',
+  bludgeoning: 'дробящий',
+  acid: 'кислота',
+  cold: 'холод',
+  fire: 'огонь',
+  force: 'силовое поле',
+  lightning: 'электричество',
+  necrotic: 'некротическая энергия',
+  poison: 'яд',
+  psychic: 'психическая энергия',
+  radiant: 'излучение',
+  thunder: 'звук',
+};
+const dmgRu = t => DMG_RU[String(t || '').toLowerCase()] || t || '';
+// способ атаки GURPS в скобках у названия: «Broadsword (Swung)»
+// номер записи журнала: uid() плюс счетчик — две атаки подряд не получат один номер даже при одинаковом случайном числе
+let recN = 0;
+const recId = () => uid() + (++recN).toString(36);
+const USE_RU = { swung: 'замах', swing: 'замах', thrust: 'укол', thrown: 'бросок', shooting: 'выстрел', shot: 'выстрел' };
 function makeAttack(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
   const blockers = (...a) => T.blockers(...a),
@@ -87,6 +123,20 @@ function makeAttack(T) {
       S = ch && G$.Sys.now(ch.system, () => panel());
     return S ? G$.Sys.eng(S) : null;
   };
+  // русское название атаки для стола; английское остается в подсказке. GURPS — словарь системы (names.json),
+  // D&D и PF2e — пока как в данных (движки не отдают перевод оружия)
+  function atkName(a, S) {
+    if (a.kind === 'gurps' && S && GURPS4.ruName) {
+      const base = GURPS4.ruName(S, 'e', a.item || a.name) || GURPS4.ruName(S, 's', a.item || a.name),
+        use = (String(a.name).match(/\(([^)]*)\)\s*$/) || [])[1] || '',
+        useRu = USE_RU[use.toLowerCase()] || use;
+      if (base) return { ru: base + (useRu ? ` (${useRu})` : ''), en: a.name };
+      if (use && useRu !== use) return { ru: (a.item || a.name) + ` (${useRu})`, en: a.name };
+    }
+    return { ru: a.name, en: '' };
+  }
+  // цели, отмеченные клавишей T (как в Foundry): атака со стола идет по ним, без выбора в списке
+  const markedTargets = t => (TS.tgts || []).map(id => TS.sc.tokens.find(q => q.id === id)).filter(q => q && q !== t);
   // редкие поля цели свернуты; состояние блока помнится, пока открыт стол
   let rareOpen = false;
   document.addEventListener(
@@ -286,9 +336,14 @@ function makeAttack(T) {
     }
     const g = r && r.g,
       gch = g && g.charId && chars[g.charId];
+    const marked = markedTargets(t);
     return HTM`<details class="tb-menu" open><summary>Цель и атака</summary><div>${
       G ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label>` : ''
-    }<select \
+    }${
+      marked.length > 1
+        ? `<p class="small tb-tgts">Цели (отмечены клавишей T): <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
+        : ''
+    }<select title="Цель атаки. Быстрее: наведи мышь на токен и нажми T (Shift+T — добавить еще цель)" \
       data-ttgt="1"><option value="">— цель —</option>${others
         .map(q => `<option value="${q.id}"${t.tgt === q.id ? ' selected' : ''}>${esc(q.name || 'Токен')}</option>`)
         .join('')}\
@@ -452,7 +507,7 @@ function makeAttack(T) {
                     .map(([k, n]) => `<option value="${k}"${(g.tol || '') === k ? ' selected' : ''}>${n}</option>`)
                     .join('')}\
                   </select>\
-                  </label><label class="f">Умение цели (для финта)<input type="number" data-ttf="fskill" value="${g.fskill ?? ''}" placeholder="10">\
+                  </label><label class="f">Навык цели (для финта)<input type="number" data-ttf="fskill" value="${g.fskill ?? ''}" placeholder="10">\
                   </label><label class="f">СЛ цели (для отбрасывания)<input type="number" data-ttf="st" value="${g.st ?? ''}" placeholder="10">\
                   </label><label class="f">ЗД цели (тяжелая рана)<input type="number" data-ttf="ht" value="${g.ht ?? ''}" placeholder="10">\
                   </label><label class="f">ЛВ цели (падение)<input type="number" data-ttf="dxv" value="${g.dxv ?? ''}" placeholder="10">\
@@ -506,18 +561,51 @@ function makeAttack(T) {
             <div class="row gap">\
             <button type="button" class="btn ghost sm" data-tvs="1">Встречный бросок</button></div>
         <div class="tb-atk">${
-          L.map(
-            (a, i) =>
-              HTM`<button type="button" class="btn ghost sm" data-tatk="${i}" title="${esc(a.dmg)} ${esc(a.type || '')}">${esc(a.name)} <b>${a.kind === 'gurps' ? a.hit : sign(a.hit)}\
-                </b>\
-                </button>`
-          ).join('') || '<span class="muted small">Атак нет: дай персонажу оружие.</span>'
+          L.map((a, i) => {
+            const N = atkName(a, S);
+            return HTM`<button type="button" class="btn ghost sm" data-tatk="${i}" title="${esc(N.en ? N.en + ': ' : '')}${esc(a.dmg)} ${esc(dmgRu(a.type))}">${esc(N.ru)} <b>${a.kind === 'gurps' ? a.hit : sign(a.hit)}\
+              </b>\
+              </button>`;
+          }).join('') || '<span class="muted small">Атак нет: дай персонажу оружие.</span>'
         }\
             </div>`
           : '<p class="small muted">Выбери цель: атака посчитается сама, урон снимется с цели.</p>'
       }\
       </div>\
       </details>`;
+  }
+  // компактное окно атаки у токена (table-menus.js): цель, расстояние и кнопки атак; все поля цели — под «Подробнее»
+  function attackPop(t) {
+    const ch = chars[t.charId],
+      S = ch && G$.Sys.now(ch.system),
+      E = S && G$.Sys.eng(S);
+    if (!E || !E.strikeList) return '<p class="small muted">У этой системы нет атак по цели: бросай с листа персонажа.</p>';
+    const r = targetCalc(t),
+      others = TS.sc.tokens.filter(q => q !== t && !q.party),
+      marked = markedTargets(t);
+    let L = [];
+    try {
+      L = E.strikeList(S, ch.data, ch);
+    } catch (e) {
+      /* сбой не мешает работе: список атак остается пустым */
+    }
+    return HTM`<div class="tb-apop"><label class="f" title="Быстрее: наведи мышь на токен и нажми T (Shift+T — еще одна цель)">Цель<select data-ttgt="1"><option value="">— выбери цель —</option>${others
+      .map(q => `<option value="${q.id}"${t.tgt === q.id ? ' selected' : ''}>${esc(q.name || 'Токен')}</option>`)
+      .join('')}</select></label>${
+      marked.length > 1
+        ? `<p class="small tb-tgts">Цели: <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
+        : ''
+    }${
+      r
+        ? HTM`<p class="small muted">До цели ${r.dist} ${esc(TS.sc.grid.unitName || '')}${gurpsTok(t) ? `: дальность ${sign(r.range)}${r.sm ? `, размер цели ${sign(r.sm)}` : ''}` : ''}.</p>\
+          <div class="tb-atk">${
+            L.map((a, i) => {
+              const N = atkName(a, S);
+              return `<button type="button" class="btn sm" data-tatk="${i}" title="${esc(N.en ? N.en + ': ' : '')}${esc(a.dmg)} ${esc(dmgRu(a.type))}">${esc(N.ru)} <b>${a.kind === 'gurps' ? a.hit : sign(a.hit)}</b></button>`;
+            }).join('') || '<span class="muted small">Атак нет: дай персонажу оружие.</span>'
+          }</div>`
+        : '<p class="small muted">Выбери цель в списке или нажми T над ее токеном — появятся кнопки атак.</p>'
+    }${Pop.more(targetBox(t))}</div>`;
   }
   // атака по цели: попадание → защита → урон → броня → занесение, с отменой (журнал атак хранится в сцене)
   // Fate: навыки цели для защиты (по убыванию) и выбранный навык; пока не выбран — Атлетика
@@ -548,7 +636,14 @@ function makeAttack(T) {
       fxA = Basket.fx([a.ranged ? 'ratk' : 'atk']),
       bs = bk.reduce((n, x) => n + x.v, 0) + fxA.sum,
       L = [],
-      nm = g.name || 'цель';
+      nm = g.name || 'цель',
+      AN = atkName(a, S).ru;
+    // состояние цели до атаки: отмена и Ctrl+Z возвращают его, если атака что-то поменяла
+    const snapG = () =>
+        gch ? JSON.stringify(gch.data) : JSON.stringify({ hp: g.hp ? g.hp.v : null, conds: g.conds || [], x: g.x, y: g.y, farm: g.farm }),
+      g0 = snapG(),
+      hp0 = g.hp ? g.hp.v : undefined,
+      conds0 = JSON.stringify(g.conds || []);
     // атака не состоялась — модификаторы возвращаются в корзину
     const refuse = m => {
       Basket.items = [...bk, ...Basket.items];
@@ -561,7 +656,9 @@ function makeAttack(T) {
       gInj = null,
       kbMove = null,
       kbFall = false,
-      exBasic = 0;
+      exBasic = 0,
+      // критическое попадание PF2: «при смерти» от крита растет сильнее (передается в PF2.hurt)
+      pfCrit = false;
     let dmg = 0,
       note = bk.length || fxA.list.length ? ` (модификаторы и эффекты ${sign(bs)})` : '';
     // боезапас (все системы): оружие с магазином тратит выстрелы; пусто — атаки нет
@@ -574,8 +671,7 @@ function makeAttack(T) {
     const shots = Math.max(1, Math.min(Number(t.tshots) || 1, a.kind === 'gurps' && a.ranged ? a.rof || 1 : 999)),
       wItem = (ch.data.equip || []).find(x => x.name === (a.item || a.name)) || null;
     let ammoLine = '';
-    if (wItem && t.reload && t.reload.wid === Ammo.id(wItem))
-      return refuse(`${a.item || a.name}: идет перезарядка, осталось ходов: ${t.reload.left}`);
+    if (wItem && t.reload && t.reload.wid === Ammo.id(wItem)) return refuse(`${AN}: идет перезарядка, осталось ходов: ${t.reload.left}`);
     // тип боеприпасов заряженного магазина меняет тип урона и делитель брони (Basic Set, с. 277, 279–280)
     const kf = a.kind === 'gurps' && wItem ? Ammo.kindFx(a, Ammo.loaded(ch.data.equip, wItem), Ammo.caliber(wItem.name)) : null;
     if (kf) {
@@ -587,10 +683,10 @@ function makeAttack(T) {
     }
     // дальше предельной дальности оружие не достает (Basic Set, с. 269)
     if (a.kind === 'gurps' && a.ranged && a.maxR && r.yd > a.maxR)
-      return refuse(`${a.item || a.name}: до цели ${r.yd} ярд., предельная дальность ${a.maxR}`);
+      return refuse(`${AN}: до цели ${r.yd} ярд., предельная дальность ${a.maxR}`);
     if (wItem && Ammo.tracked(ch.data.equip, wItem) && !opt.noAmmo) {
       const sp = Ammo.spend(ch.data.equip, wItem, shots);
-      if (!sp.ok) return refuse(`${a.item}: ${sp.why}. Смени магазин кнопкой над списком атак`);
+      if (!sp.ok) return refuse(`${AN}: ${sp.why}. Смени магазин кнопкой над списком атак`);
       ammoLine = `Выстрелов: ${shots}, в магазине осталось ${sp.left}.`;
       ammoUsed = { charId: ch.id, mag: Ammo.id(sp.mag), n: shots };
       // оружие на один выстрел (лук «1(2)», арбалет): следующий снаряд готовится указанное число ходов
@@ -605,10 +701,19 @@ function makeAttack(T) {
         ammoLine += ` Следующий выстрел готовится ходов: ${n1}.${fd ? ' ' + fd.text + '.' : ''}`;
       }
       await api.charSave(ch);
+    } else if (wItem && a.ranged && !opt.noAmmo) {
+      // лук, арбалет, праща без «магазина»: тратятся подходящие снаряды из снаряжения (стрелы, болты, пули), по штуке на выстрел
+      const sp = Ammo.spendLoose(ch.data.equip, wItem, shots);
+      if (sp && !sp.ok) return refuse(`${AN}: ${sp.why}`);
+      if (sp) {
+        ammoLine = `Потрачено: ${sp.item.name} × ${shots}, осталось ${sp.left}.`;
+        ammoUsed = { charId: ch.id, loose: Ammo.id(sp.item), n: shots };
+        await api.charSave(ch);
+      }
     }
     if (kf) ammoLine += `${ammoLine ? ' ' : ''}Боеприпасы: ${kf.note}.`;
     let track = '';
-    // финт (Basic Set, с. 365): быстрое состязание боевых умений; запас победы снижает защиту цели при следующей атаке
+    // финт (Basic Set, с. 365): быстрое состязание боевых навыков; запас победы снижает защиту цели при следующей атаке
     if (a.kind === 'gurps' && !a.ranged && (t.man === 'feint' || t.man === 'aoa_feint') && !opt.second) {
       const foeL =
           gch && GE && GE.strikeList
@@ -623,14 +728,14 @@ function makeAttack(T) {
         m2 = foe - r2,
         n = m1 < 0 ? 0 : m2 < 0 ? m1 : Math.max(0, m1 - m2);
       L.push(
-        `Финт (${a.name}): 3d6 = ${r1} против ${a.hit + bs}; цель: 3d6 = ${r2} против ${foe} — ${
+        `Финт (${AN}): 3d6 = ${r1} против ${a.hit + bs}; цель: 3d6 = ${r2} против ${foe} — ${
           n ? `удался, защита цели −${n} при следующей атаке` : 'не удался'
         }.`
       );
       if (n) g.feint = { by: t.id, n };
       if (t.man === 'feint') {
         TS.sc.atkLog = [
-          { id: uid(), t: new Date().toLocaleTimeString().slice(0, 5), who: t.name || ch.name, tgt: nm, lines: L, tok: g.id, dmg: 0 },
+          { id: recId(), t: hhmm(), who: t.name || ch.name, tgt: nm, lines: L, tok: g.id, dmg: 0 },
           ...(TS.sc.atkLog || []),
         ].slice(0, 12);
         save();
@@ -650,7 +755,7 @@ function makeAttack(T) {
         df = sum(Dd) + dv,
         sh = at - df;
       track = t.tfk === 'ment' ? 'ment' : 'phys';
-      L.push(`${a.name}: 4dF ${fTxt(A)} ${sign(a.hit + bs)} = ${sign(at)}${note}.`);
+      L.push(`${AN}: 4dF ${fTxt(A)} ${sign(a.hit + bs)} = ${sign(at)}${note}.`);
       L.push(`Защита цели${dn ? ' (' + dn + ')' : ''}: 4dF ${fTxt(Dd)} ${sign(dv)} = ${sign(df)}.`);
       fRec = { at, df, rating: Number(a.rating) || 0, track, aId: ch.id, inv: 0, ginv: 0, armD: 0, armR: 0, base: L.slice(0, 2) };
       if (sh < 0) L.push(`Провал атаки (${sign(sh)}): вреда нет.`);
@@ -694,7 +799,7 @@ function makeAttack(T) {
         crit = roll <= 4 || (roll === 5 && tg >= 15) || (roll === 6 && tg >= 16),
         hit = crit || (roll <= tg && roll < 17);
       L.push(
-        HTM`${a.name}: 3d6 = ${roll} против ${tg}${auto ? ` (по цели ${sign(auto)})` : ''}${
+        HTM`${AN}: 3d6 = ${roll} против ${tg}${auto ? ` (по цели ${sign(auto)})` : ''}${
           manMod ? ` (${MAN[am][0].toLowerCase()} ${sign(manMod)}${tg !== tg0 ? ', не выше 9' : ''})` : ''
         }\
           ${am === 'aoa_supp' && tg !== tg0 ? ` (огонь на подавление: не выше ${6 + rofB})` : ''}${extra ? ` (${extra})` : ''}${note} \
@@ -769,7 +874,7 @@ function makeAttack(T) {
           let any = null;
           for (let k = 0; k < hits; k++) {
             const w = GURPS4.injury({
-              dmg: Math.max(0, xr(a.dmg) * (a.mul || 1) + strong + (a.kdie || 0) * dice) * pelM,
+              dmg: Math.max(0, Math.max(a.type === 'cr' ? 0 : 1, xr(a.dmg)) * (a.mul || 1) + strong + (a.kdie || 0) * dice) * pelM,
               type: a.type,
               dr: drv * pelM,
               div: a.div,
@@ -786,7 +891,7 @@ function makeAttack(T) {
             any = any || w;
             if (hits === 1)
               L.push(
-                HTM`Урон ${a.dmg.replace('d6', 'd')} ${a.type}${a.div && a.div !== 1 ? ` (${a.div})` : ''} = ${w.basic}; ${GURPS4.LOC[loc][0].toLowerCase()}; СП ${w.dr}; \
+                HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)}${a.div && a.div !== 1 ? ` (${a.div})` : ''} = ${w.basic}; ${GURPS4.LOC[loc][0].toLowerCase()}; СП ${w.dr}; \
                   ${
                     w.blunt ? 'не пробило, тупая травма' : `пробило ${w.pen}; ×${w.m}`
                   } — травма ${w.inj}${w.crip ? ' (конечность искалечена)' : ''}.`
@@ -794,7 +899,7 @@ function makeAttack(T) {
           }
           if (hits > 1)
             L.push(
-              HTM`Урон ${a.dmg.replace('d6', 'd')} ${a.type} × ${hits}; ${GURPS4.LOC[loc][0].toLowerCase()}; СП ${parts[0].dr}; травмы ${parts.map(w => w.inj).join(' + ')} \
+              HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)} × ${hits}; ${GURPS4.LOC[loc][0].toLowerCase()}; СП ${parts[0].dr}; травмы ${parts.map(w => w.inj).join(' + ')} \
                 = ${dmg}.`
             );
           const notes = [...new Set(parts.flatMap(w => w.note))];
@@ -840,12 +945,12 @@ function makeAttack(T) {
                     hp: hpv,
                   });
                   dmg += cw.inj;
-                  colLine = `Цель врезалась в преграду: столкновение ${cd} cr (ЕЖ ${hpv || 10} × ${yds} ярд. / 100) = ${cw.basic}; СП ${cw.dr} — травма ${cw.inj}.`;
+                  colLine = `Цель врезалась в преграду: столкновение ${cd} дроб. (ЕЖ ${hpv || 10} × ${yds} ярд. / 100) = ${cw.basic}; СП ${cw.dr} — травма ${cw.inj}.`;
                 }
               }
               L.push(
                 HTM`Отбрасывание: ${yds} ярд. (базовый урон ${kbW.basic}, СЛ цели ${st}). Бросок ${
-                  gch && def.kb > def.dx ? 'на падение (умение или равновесие)' : 'ЛВ'
+                  gch && def.kb > def.dx ? 'на падение (навык или равновесие)' : 'ЛВ'
                 } \
                   3d6 = ${rk} против ${tgK} — ${okK ? 'устояла' : 'упала'}.`
               );
@@ -882,30 +987,36 @@ function makeAttack(T) {
         if (roll === 1) deg = 0;
       }
       L.push(
-        HTM`${a.name}: d20 = ${roll} ${sign(a.hit + bs)} = ${tot} против КД ${ac}${
+        HTM`${AN}: d20 = ${roll} ${sign(a.hit + bs)} = ${tot} против КД ${ac}${
           cov ? ` (укрытие +${cov}${MC && MC.why ? ': ' + MC.why : ''})` : ''
         }${flank ? ` (фланг −2${flBy ? ' с «' + flBy + '»' : ''})` : ''}${note} \
           — ${['критический промах', 'промах', 'попадание', 'критическое попадание'][deg]}.`
       );
       if (deg >= 2) {
         const base = Math.max(0, xr(a.dmg));
+        // PF2: готовая формула урона крита от движка (поле crit у удара, например «(1d6)*2+1d8»), иначе — удвоение
+        const pfStrike = a.kind === 'pf2' && E.strikes ? (E.strikes(S, ch.data) || [])[i] : null,
+          critF = (pfStrike && pfStrike.crit) || a.crit || '';
         if (deg === 3) {
-          if (a.kind === 'pf2') dmg = base * 2;
+          pfCrit = a.kind === 'pf2';
+          if (a.kind === 'pf2') dmg = critF ? Math.max(0, xr(critF)) : base * 2;
           else {
             const dice = (a.dmg.match(/\d*d\d+/g) || []).join('+');
             dmg = base + (dice ? Math.max(0, xr(dice)) : 0);
           }
         } else dmg = base;
         dmg = Math.max(deg >= 2 ? 1 : 0, dmg);
-        L.push(`Урон ${a.dmg}${deg === 3 ? (a.kind === 'pf2' ? ' ×2' : ' + кости еще раз') : ''} ${a.type || ''} = ${dmg}.`);
+        L.push(
+          `Урон ${deg === 3 && a.kind === 'pf2' && critF ? critF : a.dmg}${deg === 3 ? (a.kind === 'pf2' ? (critF ? '' : ' ×2') : ' + кости еще раз') : ''} ${dmgRu(a.type)} = ${dmg}.`
+        );
       }
     }
     if (ammoLine) L.splice(1, 0, ammoLine);
     if (manWarn) L.unshift(manWarn);
     // занесение урона и запись для отмены
     const rec = {
-      id: uid(),
-      t: new Date().toLocaleTimeString().slice(0, 5),
+      id: recId(),
+      t: hhmm(),
       who: t.name || ch.name,
       tgt: nm,
       lines: L,
@@ -926,7 +1037,7 @@ function makeAttack(T) {
     if (dmg > 0) {
       if (gch && GE && GE.hurt) {
         rec.before = JSON.stringify(gch.data);
-        const left = GE.hurt(GS, gch.data, dmg, track);
+        const left = a.kind === 'pf2' ? GE.hurt(GS, gch.data, dmg, { crit: pfCrit }) : GE.hurt(GS, gch.data, dmg, track);
         if (GE.fate && left > 0)
           L.push(`Стресса не хватило на ${left}: нужно последствие (легкое 2, среднее 4, серьезное 6) или цель выбывает.`);
         if (a.kind === 'gurps' && track !== 'fp') {
@@ -971,6 +1082,43 @@ function makeAttack(T) {
         L.push(`${nm}: осталось ${g.hp.v} из ${g.hp.max}.`);
       } else L.push(`${nm}: хиты не заданы — урон ${dmg} запиши вручную.`);
     }
+    // что атака поменяла у цели: только такие записи отменяются (промах без последствий отмену не держит)
+    rec.fx = snapG() !== g0;
+    if (gch) {
+      rec.before = g0;
+      rec.cid = gch.id;
+      if (rec.fx) rec.after = JSON.stringify(gch.data);
+    } else {
+      if (hp0 !== undefined) rec.hpBefore = hp0;
+      rec.condsBefore = conds0;
+    }
+    // бросок для общего журнала и окна игроков (chat.js): скрытый токен бросает только ведущему
+    try {
+      document.dispatchEvent(
+        new CustomEvent('vtt-roll', {
+          detail: {
+            title: `${rec.who} → ${nm}: ${AN}`,
+            total: dmg,
+            text: L[L.length - 1],
+            vis: t.hidden ? 'gm' : 'open',
+            who: rec.who,
+            expr: a.dmg || '',
+            t: Date.now(),
+            src: 'table',
+          },
+        })
+      );
+    } catch (e) {
+      /* без журнала бросков атака все равно идет */
+    }
+    // «Повержен автоматически» (настройка сцены): хиты на нуле — без сознания; после снимка, чтобы отмена вернула и это
+    if (dmg > 0 && T.multi) {
+      const dn = T.multi.autoDown();
+      if (dn.length) {
+        L.push('Повержен: ' + dn.join('; ') + '.');
+        if (gch) rec.after = JSON.stringify(gch.data);
+      }
+    }
     TS.beam = { a: tc(t), b: tc(g), t: Date.now(), hit: dmg > 0 };
     TS.sc.atkLog = [rec, ...(TS.sc.atkLog || [])].slice(0, 12);
     save();
@@ -1001,7 +1149,7 @@ function makeAttack(T) {
       // «упасть на землю» (Basic Set, с. 377): задетые взрывом ныряют — уклонение +3; успех — на шаг дальше от центра (или в укрытие
       // рядом), в любом случае лежат
       const dive = t.texd || 'dive';
-      // осколки (Basic Set, с. 414): радиус 5 ярдов на кубик; атака умением 15 с поправками на дальность от центра, позу и размер;
+      // осколки (Basic Set, с. 414): радиус 5 ярдов на кубик; атака навыком 15 с поправками на дальность от центра, позу и размер;
       // лишний осколок за каждые 3 единицы запаса; часть тела случайная (с. 552); урон режущий, делитель брони оружия не действует
       const frag = fragOf(a.raw);
       for (const q of TS.sc.tokens) {
@@ -1086,6 +1234,8 @@ function makeAttack(T) {
         }
         if (qch) {
           if (inj > 0 && QE && QE.hurt) QE.hurt(QS, qch.data, inj);
+          const ue = exUndo.filter(u => u.charId === qch.id).pop();
+          if (ue) ue.after = JSON.stringify(qch.data);
           await api.charSave(qch);
         } else if (inj > 0 && q.hp && q.hp.max) q.hp.v = Math.max(0, (Number(q.hp.v) || 0) - inj);
         if (!out.length) continue;
@@ -1094,8 +1244,8 @@ function makeAttack(T) {
       if (EL.length) {
         TS.sc.atkLog = [
           {
-            id: uid(),
-            t: new Date().toLocaleTimeString().slice(0, 5),
+            id: recId(),
+            t: hhmm(),
             who: t.name || ch.name,
             tgt: 'взрыв',
             lines: ['Взрыв: ' + EL.join('. ') + '.'],
@@ -1128,12 +1278,32 @@ function makeAttack(T) {
     // двойная тотальная атака: вторая атака по той же цели сразу за первой
     if (a.kind === 'gurps' && t.man === 'aoa_double' && !a.ranged && !opt.second) await attack(t, i, { second: true });
   }
+  // поменяла ли запись что-то у цели (старые записи без поля fx — по урону и отбрасыванию)
+  const effOf = x => (x.fx !== undefined ? !!x.fx : x.dmg > 0 || !!x.pos);
+  // что можно отменить у записи: последствия у цели, взрыв, потраченные выстрелы, пересчет FoM2
+  const undoable = x => !x.undone && (effOf(x) || !!x.ammo || (x.ex || []).length > 0 || !!x.f);
+  // возврат выстрелов и стрел; k = +1 вернуть, −1 потратить снова (повтор Ctrl+Y)
+  async function ammoBack(am, k) {
+    const c2 = am && chars[am.charId];
+    if (!c2) return;
+    const eq = c2.data.equip || [];
+    if (am.mag) {
+      const m = eq.find(x => Ammo.id(x) === am.mag);
+      if (m && m.mag) m.mag.cur = Math.max(0, Math.min(m.mag.cap, m.mag.cur + k * am.n));
+    }
+    if (am.loose) {
+      const it = eq.find(x => Ammo.id(x) === am.loose);
+      if (it) it.qty = Math.max(0, (Number(it.qty) || 0) + k * am.n);
+    }
+    await api.charSave(c2);
+  }
   async function undoAttack(id) {
     const log = TS.sc.atkLog || [],
       rec = log.find(x => x.id === id);
     if (!rec || rec.undone) return;
-    // отмена возвращает снимок цели, поэтому сначала отменяются более поздние атаки по тем же целям
-    const hit = x => new Set([x.tok, ...(x.ex || []).map(u => u.tok || u.charId)]),
+    // отмена возвращает снимок цели, поэтому сначала отменяются более поздние атаки, которые тоже ее поменяли;
+    // промахи без последствий не мешают
+    const hit = x => new Set([...(effOf(x) ? [x.tok] : []), ...(x.ex || []).map(u => u.tok || u.charId)]),
       mine = hit(rec),
       later = log.slice(0, log.indexOf(rec)).find(x => !x.undone && [...hit(x)].some(k => mine.has(k)));
     if (later) return toast(`Сначала отмени более позднюю атаку по этой цели (${later.t}, ${later.who})`, 'bad');
@@ -1153,28 +1323,26 @@ function makeAttack(T) {
         if (q && u.conds !== undefined) q.conds = JSON.parse(u.conds);
       }
     }
+    const eff = effOf(rec);
     // отмена возвращает цель на место после отбрасывания
-    if (rec.pos && g) {
+    if (eff && rec.pos && g) {
       g.x = rec.pos.x;
       g.y = rec.pos.y;
     }
-    // отмена возвращает и потраченные выстрелы
-    if (rec.ammo && chars[rec.ammo.charId]) {
-      const c2 = chars[rec.ammo.charId],
-        m = (c2.data.equip || []).find(x => Ammo.id(x) === rec.ammo.mag);
-      if (m && m.mag) {
-        m.mag.cur = Math.min(m.mag.cap, m.mag.cur + rec.ammo.n);
-        await api.charSave(c2);
-      }
+    // отмена возвращает и потраченные выстрелы и стрелы
+    if (rec.ammo) {
+      await ammoBack(rec.ammo, 1);
       const rt = rec.ammo.reloadTok && TS.sc.tokens.find(x => x.id === rec.ammo.reloadTok);
       if (rt && rt.reload && rt.reload.auto) delete rt.reload;
     }
-    if (rec.before && g && g.charId && chars[g.charId]) {
-      chars[g.charId].data = JSON.parse(rec.before);
-      await api.charSave(chars[g.charId]);
-    } else if (rec.hpBefore !== undefined && g && g.hp) {
-      g.hp.v = rec.hpBefore;
-      if (rec.condsBefore !== undefined) g.conds = JSON.parse(rec.condsBefore);
+    if (eff) {
+      if (rec.before && g && g.charId && chars[g.charId]) {
+        chars[g.charId].data = JSON.parse(rec.before);
+        await api.charSave(chars[g.charId]);
+      } else if (g && !g.charId) {
+        if (rec.hpBefore !== undefined && g.hp) g.hp.v = rec.hpBefore;
+        if (rec.condsBefore !== undefined) g.conds = JSON.parse(rec.condsBefore);
+      }
     }
     // FoM2: потраченные на пересчет жетоны атакующего и броня статиста возвращаются
     if (rec.f) {
@@ -1189,7 +1357,48 @@ function makeAttack(T) {
     save();
     panel();
     draw();
-    toast('Атака отменена: урон возвращен');
+    toast(eff || (rec.ex || []).length ? 'Атака отменена: урон возвращен' : 'Атака отменена');
+  }
+  // «Отменить последнюю атаку»: самая свежая запись, которую есть что отменять
+  function undoLast() {
+    const x = (TS.sc.atkLog || []).find(undoable);
+    if (!x) return toast('Отменять нечего: в журнале нет атак с последствиями');
+    return undoAttack(x.id);
+  }
+  // Ctrl+Z и Ctrl+Y по сцене: урон персонажам записан в их листы, а не в сцену. Запись журнала, которая пропала
+  // (или стала отмененной) при переходе к другому шагу истории, возвращает персонажам состояние до атаки;
+  // появившаяся снова — состояние после нее. prev — журнал до шага, next — после.
+  async function atkHist(prev, next) {
+    const live = L => new Map((L || []).filter(x => !x.undone).map(x => [x.id, x])),
+      A0 = live(prev),
+      A1 = live(next),
+      saved = new Set();
+    const put = (cid, json) => {
+      if (!json || !chars[cid]) return;
+      chars[cid].data = JSON.parse(json);
+      saved.add(cid);
+    };
+    // от новых к старым: каждая отмена возвращает состояние до своей атаки
+    for (const [id, x] of A0) {
+      if (A1.has(id)) continue;
+      for (const u of [...(x.ex || [])].reverse()) if (u.charId) put(u.charId, u.before);
+      if (effOf(x) && x.cid) put(x.cid, x.before);
+      if (x.ammo) await ammoBack(x.ammo, 1);
+    }
+    // от старых к новым: повтор ставит состояние после атаки
+    for (const [id, x] of [...A1].reverse()) {
+      if (A0.has(id)) continue;
+      if (effOf(x) && x.cid) put(x.cid, x.after);
+      for (const u of x.ex || []) if (u.charId) put(u.charId, u.after);
+      if (x.ammo) await ammoBack(x.ammo, -1);
+    }
+    for (const cid of saved) await api.charSave(chars[cid]);
+    if (saved.size) {
+      push();
+      panel();
+      draw();
+    }
+    return saved.size;
   }
   // FoM2: призыв аспектов и брони после броска (книга правил FoM2: призыв аспекта — жетон и +2; «Рейтинг брони» — пункт брони дает +2 к защите или −2 урона).
   // Итог считается заново от исходных бросков, состояние цели — от запомненного до атаки.
@@ -1255,6 +1464,11 @@ function makeAttack(T) {
     }
     rec.lines = L;
     rec.dmg = dmg;
+    rec.fx = dmg > 0 || f.ginv + f.armD + f.armR > 0;
+    if (gch) {
+      rec.cid = gch.id;
+      rec.after = JSON.stringify(gch.data);
+    }
     save();
     panel();
     draw();
@@ -1262,7 +1476,7 @@ function makeAttack(T) {
   }
   const atkLogHTML = () =>
     (TS.sc.atkLog || []).length
-      ? HTM`<h3>Журнал атак</h3><ul class="tb-alog">${TS.sc.atkLog
+      ? HTM`<h3>Журнал атак</h3>${(TS.sc.atkLog || []).some(undoable) ? `<button type="button" class="btn ghost sm" data-tundolast="1" title="Вернуть урон, выстрелы и место цели после самой свежей атаки (как Ctrl+Z)">Отменить последнюю атаку</button>` : ''}<ul class="tb-alog">${TS.sc.atkLog
           .slice(0, 6)
           .map(
             x =>
@@ -1281,10 +1495,7 @@ function makeAttack(T) {
                             .map(([k, n]) => `<button type="button" class="btn ghost sm" data-tfadj="${x.id}|${k}">${n}</button>`)
                             .join('')}\
                           </div>`
-                        : '') +
-                      (x.dmg > 0 || x.ammo || x.pos || (x.ex || []).length || x.f
-                        ? `<button type="button" class="btn ghost sm" data-tundo="${x.id}">Отменить</button>`
-                        : '')
+                        : '') + (undoable(x) ? `<button type="button" class="btn ghost sm" data-tundo="${x.id}">Отменить</button>` : '')
                 }\
                 </li>`
           )
@@ -1292,6 +1503,23 @@ function makeAttack(T) {
         </ul>\
         <button type="button" class="btn ghost sm" data-talclr="1">Очистить журнал</button>`
       : '';
-  return { gurpsTok, targetCalc, engOf, reloadDone, swapMag, targetBox, attack, undoAttack, fateAdjust, atkLogHTML };
+  return {
+    gurpsTok,
+    targetCalc,
+    engOf,
+    reloadDone,
+    swapMag,
+    targetBox,
+    attackPop,
+    attack,
+    undoAttack,
+    undoLast,
+    atkHist,
+    fateAdjust,
+    atkLogHTML,
+    atkName,
+    dmgRu,
+    markedTargets,
+  };
 }
 export { makeAttack };

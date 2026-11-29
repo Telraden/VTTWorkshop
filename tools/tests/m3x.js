@@ -139,6 +139,12 @@ const W = Number(process.argv[2] || 1440);
         if (d) d.hidden = true;
         const k = document.querySelector('#bsk');
         k && k.remove();
+        // тур по программе («Показать тур») закрывает собой весь экран: пропустить его, иначе переход не нажмется
+        const t = document.querySelector('.tour [data-tour="skip"]');
+        t && t.click();
+        // окна правки записи и шаблонов GURPS (gurps-edit.js, gurps-tpl.js) тоже лежат поверх всего экрана
+        document.querySelectorAll('.gx-ov').forEach(o => (o._cancel ? o._cancel() : o.remove()));
+        document.querySelectorAll('.gx-ov').forEach(o => o.remove());
       });
       await p.click('#goHome');
       await p.waitForTimeout(250);
@@ -150,10 +156,13 @@ const W = Number(process.argv[2] || 1440);
           sel +
           ' ' +
           e.message.split('\n')[0] +
+          // кто перекрыл кнопку: строка «… intercepts pointer events» из журнала Playwright
+          ' ' +
+          (e.message.match(/<.*intercepts pointer events/) || [''])[0] +
           JSON.stringify(
             await p
               .evaluate(() => ({
-                view: state.view,
+                view: (window.VTT || window).state.view,
                 home: !!document.querySelector('#hComp'),
                 ls: JSON.stringify(localStorage).length,
                 html: document.querySelector('#view').innerHTML.slice(0, 300),

@@ -1,5 +1,6 @@
-import { TS } from './table-state.js';
-import { imgX } from './util.js';
+import { G$, reg } from './reg.js';
+import { TS, onSceneLeave } from './table-state.js';
+import { HTM, esc, imgX, numRu } from './util.js';
 // Стол: геометрия фигур, стены как отрезки, линия видимости, зрение и свет токенов, туман войны.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeVision(T) {
@@ -68,18 +69,19 @@ function makeVision(T) {
   // рост токена: свой или по размеру (клетка в единицах сцены × размер); глаза — над полом + рост
   const tokH = t => num(t.h, (Number(t.size) || 1) * unit());
   const eyes = t => num(t.elev, 0) + tokH(t);
+  // обзор закрывают стены и закрытые двери (тайная дверь — тоже дверь); окно и невидимая стена (w.kind) обзор не закрывают
   function blockers(z) {
     const on = o => {
       if (z == null) return true;
       const [b, t] = span(o);
       return z >= b && z <= t;
     };
-    const S = TS.sc.walls.filter(w => !(w.door && w.open) && on(w)).map(w => [w.x1, w.y1, w.x2, w.y2]);
+    const S = TS.sc.walls.filter(w => !(w.door && w.open) && !w.kind && on(w)).map(w => [w.x1, w.y1, w.x2, w.y2]);
     (TS.sc.drawings || []).filter(d => d.blocks && on(d)).forEach(d => S.push(...outlineSegs(d)));
     return S;
   }
   // проход: мешает стена, перекрывающая токен по высоте (от ног до макушки); через низкую стену
-  // (не выше половины роста над ногами) можно перелезть, если сцена это разрешает
+  // (не выше половины роста над ногами) можно перелезть, если сцена это разрешает. Окно и невидимая стена проход закрывают
   function moveBlockers(t) {
     const f = num(t.elev, 0),
       h = tokH(t),
@@ -120,7 +122,15 @@ function makeVision(T) {
   function wallSig() {
     let a = 0;
     for (const w of TS.sc.walls)
-      a += w.x1 * 1.31 + w.y1 * 2.71 + w.x2 * 3.17 + w.y2 * 4.39 + (w.door ? (w.open ? 5 : 7) : 0) + num(w.b, 0) * 11 + num(w.t, 0) * 13;
+      a +=
+        w.x1 * 1.31 +
+        w.y1 * 2.71 +
+        w.x2 * 3.17 +
+        w.y2 * 4.39 +
+        (w.door ? (w.open ? 5 : 7) : 0) +
+        (w.kind ? 17 : 0) +
+        num(w.b, 0) * 11 +
+        num(w.t, 0) * 13;
     for (const d of TS.sc.drawings || [])
       if (d.blocks) for (const p of d.pts || []) a += p[0] * 1.7 + p[1] * 2.3 + num(d.b, 0) * 5 + num(d.t, 0) * 9;
     return `${TS.sc.id}:${TS.sc.walls.length}:${TS.sc.w}x${TS.sc.h}:${a.toFixed(2)}`;
@@ -175,17 +185,6 @@ function makeVision(T) {
     P.forEach(([x, y], i) => (i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k)));
     c.closePath();
   }
-  function tokVision(t) {
-    const ch = t.charId && chars[t.charId];
-    const v = (ch && ch.token && ch.token.vision) || t.vision || {};
-    return { bright: Number(v.bright) || 0, dim: Number(v.dim) || 0, dark: Number(v.dark) || 0 };
-  }
-  function tokLight(t) {
-    const ch = t.charId && chars[t.charId];
-    const l = (ch && ch.token && ch.token.light) || t.light || {};
-    return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0 };
-  }
-  const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
   // точка внутри рисунка: замкнутая фигура — по контуру (четность пересечений), иначе — по рамке
   function inShape(d, x, y) {
     const { pts, closed } = shapePts(d);
@@ -201,35 +200,375 @@ function makeVision(T) {
     }
     return inside;
   }
-  // источники света сцены и токенов: точка, высота, радиус в px
+  // ---------- зрение и свет токенов ----------
+  // поля токена главнее настроек токена персонажа; пустое поле токена лист не перекрывает
+  const own = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== '' && v != null));
+  function tokVision(t) {
+    const ch = t.charId && chars[t.charId],
+      v = { ...((ch && ch.token && ch.token.vision) || {}), ...own(t.vision) };
+    return {
+      bright: Number(v.bright) || 0,
+      dim: Number(v.dim) || 0,
+      dark: Number(v.dark) || 0,
+      range: Number(v.range) || 0,
+      auto: v.auto !== false,
+    };
+  }
+  function tokLight(t) {
+    const ch = t.charId && chars[t.charId],
+      l = { ...((ch && ch.token && ch.token.light) || {}), ...own(t.light) };
+    return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0, color: l.color || '' };
+  }
+  // свет токена с учетом «света по умолчанию» сцены (у кого своего нет)
+  function tokLightEff(t) {
+    const L = tokLight(t),
+      D = TS.sc.defLight;
+    if (L.bright || L.dim || !D) return L;
+    const b = Number(D.bright) || 0,
+      d = Number(D.dim) || 0;
+    if (!(b || d) || !(D.who === 'all' || t.charId || t.pc)) return L;
+    return { bright: b, dim: d, color: L.color || D.color || '' };
+  }
+  // футы из данных системы — в клетки сцены: по единице сетки (футы как есть, иначе считаем метрами)
+  function ftCells(ft) {
+    const g = TS.sc.grid,
+      u = Number(g.unit) || 1,
+      n = String(g.unitName || '').trim();
+    const v = /^(фт|фут|ft|feet|foot)/i.test(n) ? ft / u : (ft * 0.3048) / u;
+    return Math.round(v * 2) / 2;
+  }
+  const on = x => x && !x.disabled && x.enabled !== false;
+  // темное зрение из данных персонажа: только то, что прямо есть в данных проекта.
+  // D&D — черта вида «Darkvision (N ft.)»; GURPS — преимущество Dark Vision (видит в полной темноте);
+  // остальное (PF2e без дальности, ночное и сумеречное зрение) — только подсказка, дальность задается вручную
+  function autoSight(t) {
+    const ch = t.charId && chars[t.charId],
+      d = ch && ch.data;
+    if (!d) return null;
+    const S =
+        G$.Sys &&
+        G$.Sys.now(ch.system, () => {
+          TS.dirtyVis = true;
+          draw();
+        }),
+      E = (S && S.engine) || '',
+      L = (S && S.lib) || {};
+    if (E === 'dnd2024' || (!E && d.species)) {
+      const sp = (L.species || []).find(x => x.id === d.species);
+      if (!sp) return null;
+      const sub = (sp.subs || []).find(x => x.id === d.sub),
+        tr = [...(sp.traits || []), ...((sub && sub.traits) || [])];
+      let ft = 0;
+      for (const x of tr) {
+        const m =
+          String(x.name || '').match(/Darkvision\s*\((\d+)\s*ft/i) || String(x.desc || '').match(/Darkvision with a range of (\d+) feet/i);
+        if (m) ft = Math.max(ft, Number(m[1]));
+      }
+      return ft ? { cells: ftCells(ft), label: `Темное зрение ${ft} фт. (${numRu(ftCells(ft), 1)} кл.) — по виду персонажа` } : null;
+    }
+    if (E === 'pf2e' || (!E && d.anc)) {
+      const an = (L.ancestries || []).find(x => x.id === d.anc);
+      if (an && an.vision === 'darkvision') return { cells: 0, label: 'Народ с темным зрением: дальности в данных нет — задайте вручную' };
+      if (an && an.vision === 'low-light-vision') return { cells: 0, label: 'Народ с сумеречным зрением: задается вручную' };
+      return null;
+    }
+    const T2 = (d.traits || []).filter(on),
+      nm = x => String((x && x.name) || '');
+    if (T2.some(x => /^Dark Vision\b/i.test(nm(x))))
+      return { cells: Infinity, label: 'Темное зрение (Dark Vision): видит в полной темноте' };
+    const nv = T2.find(x => /^Night Vision\b/i.test(nm(x)));
+    if (nv)
+      return {
+        cells: 0,
+        label: `Ночное зрение ${Number(nv.levels) || ''}: меньше штраф за темноту, дальность не меняется`.replace('  ', ' '),
+      };
+    return null;
+  }
+  // итоговое зрение токена: темное зрение (клетки, Infinity — без предела) и дальность (0 — без предела)
+  function sightOf(t) {
+    const V = tokVision(t),
+      A = V.auto ? autoSight(t) : null,
+      dark = Math.max(V.dark, V.dim, V.bright, (A && A.cells) || 0),
+      range = V.range > 0 ? V.range : Number(TS.sc.defSight) > 0 ? Number(TS.sc.defSight) : 0;
+    return { dark, range, auto: A };
+  }
+  const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
+  // источники света сцены и токенов: точка, высота, радиус r и яркий радиус b в px
   function lightSources() {
     return [
       ...TS.sc.lights.map(l => ({
         x: l.x,
         y: l.y,
         z: l.elev === '' || l.elev == null ? null : Number(l.elev),
-        r: (Number(l.dim) || Number(l.bright) || 0) * cell(),
+        r: Math.max(Number(l.dim) || 0, Number(l.bright) || 0) * cell(),
+        b: (Number(l.bright) || 0) * cell(),
         l,
       })),
       // скрытый токен не светит: его свет открыл бы игрокам область (и попал бы в разведанное, которое уходит игрокам)
       ...TS.sc.tokens
         .filter(t => !t.hidden)
         .map(t => {
-          const L = tokLight(t),
+          const L = tokLightEff(t),
             [x, y] = tc(t);
-          return { x, y, z: eyes(t), r: Math.max(L.dim, L.bright) * cell() };
+          return {
+            x,
+            y,
+            z: eyes(t),
+            r: Math.max(L.dim, L.bright) * cell(),
+            b: L.bright * cell(),
+            l: L.color ? { color: L.color, x, y } : null,
+          };
         })
         .filter(l => l.r > 0),
     ];
   }
   // многоугольник, освещенный источником (из кэша линии видимости): для маски света и для свечения в каждом кадре
   const lightPoly = s => los(s.x, s.y, s.z, s.r + 2);
+  // ---------- настройки сцены ----------
+  // разведанное: 'off' — не запоминать, 'shared' — общее для отряда (старые сцены), 'self' — у каждого токена свое
+  const expMode = (sc = TS.sc) =>
+    sc.fogExplore === false || sc.fogExplore === 'off' ? 'off' : sc.fogExplore === 'self' ? 'self' : 'shared';
+  // общий свет: пока темнота ниже порога, в поле зрения видно все и без источников (как раньше: порог 50%)
+  const ambient = (dark, sc = TS.sc) => (sc.globalLight !== false && dark < num(sc.glThr, 0.5) ? 1 : 0);
+  // свет с мягким краем: яркий круг, за ним сумрак, к краю плавно гаснет
+  function lightGrad(c, s, k) {
+    const R = Math.max(1, s.r * k),
+      fb = Math.min(1, Math.max(0, s.b / Math.max(1, s.r))),
+      g = c.createRadialGradient(s.x * k, s.y * k, 0, s.x * k, s.y * k, R),
+      st =
+        fb > 0
+          ? [
+              [0, 1],
+              [fb * 0.9, 1],
+              [Math.min(0.97, fb + (1 - fb) * 0.25), 0.62],
+            ]
+          : [[0, 0.66]];
+    st.push([Math.max(st[st.length - 1][0], 0.8), 0.52], [1, 0]);
+    for (const [o, a] of st) g.addColorStop(o, `rgba(255,255,255,${a})`);
+    return g;
+  }
+  // круг с краем, гаснущим от доли f радиуса до края
+  function fadeGrad(c, x, y, R, f, a = 1) {
+    const g = c.createRadialGradient(x, y, 0, x, y, Math.max(1, R));
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(f, `rgba(255,255,255,${a})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    return g;
+  }
+  // карта освещенности (непрозрачность — сила света): пересчет, только когда свет или стены поменялись
+  let LIT = null;
+  function litMap(W, H) {
+    const L = lightSources(),
+      key = `${W}x${H}|${losSig}|${L.map(s => `${Math.round(s.x)},${Math.round(s.y)},${s.z},${Math.round(s.r)},${Math.round(s.b)}`).join(';')}`;
+    if (LIT && LIT.width === W && LIT.height === H && LIT.key === key) return LIT;
+    LIT = fresh(LIT, W, H);
+    const c = LIT.getContext('2d'),
+      k = TS.FK;
+    for (const s of L) {
+      c.save();
+      polyPath(c, lightPoly(s), k);
+      c.clip();
+      c.fillStyle = lightGrad(c, s, k);
+      c.beginPath();
+      c.arc(s.x * k, s.y * k, s.r * k, 0, 7);
+      c.fill();
+      c.restore();
+    }
+    LIT.key = key;
+    return LIT;
+  }
+  // что видит один токен: своя канва, пересчет только когда он сдвинулся или поменялись свет, стены, темнота.
+  // v — видимость (непрозрачность — насколько видно), d — где он видит темным зрением (для затемнения)
+  const SEER = new Map();
+  function seerLayer(t, W, H, lit, amb) {
+    const [x, y] = tc(t),
+      z = eyes(t),
+      S = sightOf(t),
+      key = [W, H, Math.round(x), Math.round(y), z, S.dark, S.range, amb, lit.key, t.size].join('|');
+    let e = SEER.get(t.id);
+    if (e && e.key === key) return e;
+    if (!e) SEER.set(t.id, (e = {}));
+    e.key = key;
+    const P = los(x, y, z),
+      k = TS.FK,
+      X = x * k,
+      Y = y * k,
+      C = cell() * k;
+    e.v = fresh(e.v, W, H);
+    const c = e.v.getContext('2d');
+    if (amb > 0) {
+      c.fillStyle = `rgba(255,255,255,${amb})`;
+      c.fillRect(0, 0, W, H);
+    }
+    if (amb < 1) {
+      c.drawImage(lit, 0, 0);
+      if (S.dark === Infinity) {
+        c.fillStyle = '#fff';
+        c.fillRect(0, 0, W, H);
+      } else if (S.dark > 0) {
+        c.fillStyle = fadeGrad(c, X, Y, S.dark * C, 0.7);
+        c.fillRect(0, 0, W, H);
+      }
+      // себя и соседние клетки видно всегда
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.arc(X, Y, ((Number(t.size) || 1) / 2 + 0.5) * C, 0, 7);
+      c.fill();
+    }
+    const clip = cc => {
+      cc.globalCompositeOperation = 'destination-in';
+      if (S.range > 0) {
+        cc.fillStyle = fadeGrad(cc, X, Y, S.range * C, 0.8);
+        cc.fillRect(0, 0, W, H);
+      }
+      polyPath(cc, P, k);
+      cc.fillStyle = '#fff';
+      cc.fill();
+      cc.globalCompositeOperation = 'source-over';
+    };
+    clip(c);
+    e.hasD = amb < 1 && S.dark > 0;
+    if (e.hasD) {
+      e.d = fresh(e.d, W, H);
+      const dc = e.d.getContext('2d');
+      if (S.dark === Infinity) {
+        dc.fillStyle = 'rgba(255,255,255,.5)';
+        dc.fillRect(0, 0, W, H);
+      } else {
+        dc.fillStyle = fadeGrad(dc, X, Y, S.dark * C, 0.7, 0.5);
+        dc.fillRect(0, 0, W, H);
+      }
+      clip(dc);
+    }
+    return e;
+  }
+  // разведанное у каждого токена свое (режим 'self'): канва токена читается из сцены (sc.expTok — сжатая запись, см. packExp);
+  // у старых сцен записи нет — канва начинается с общего разведанного
+  function expOf(t, W, H) {
+    if (!TS.expBy || TS.expBy.sid !== TS.sc.id || TS.expBy.W !== W) TS.expBy = Object.assign(new Map(), { sid: TS.sc.id, W });
+    let c = TS.expBy.get(t.id);
+    if (!c || c.width !== W || c.height !== H) {
+      c = mk(W, H);
+      const st = TS.sc.expTok && TS.sc.expTok[t.id];
+      if (st) unpackExp(st, c);
+      else if (!TS.sc.expTok && TS.expC) c.getContext('2d').drawImage(TS.expC, 0, 0);
+      TS.expBy.set(t.id, c);
+    }
+    return c;
+  }
+  // ---------- разведанное каждого токена на диске ----------
+  // Канва токена уменьшается вдвое, каждая точка — «разведано или нет». Точки идут строками, запись — длины серий
+  // (сначала закрытые, потом открытые, по очереди) числами по основанию 36 через точку: «ширина x высота : серии».
+  // Сцена 30×20 клеток — обычно 1–3 КБ на токен вместо картинки PNG.
+  function packExp(c) {
+    const w = Math.max(1, Math.round(c.width / 2)),
+      h = Math.max(1, Math.round(c.height / 2)),
+      s = scratch(5, w, h),
+      x = s.getContext('2d', { willReadFrequently: true });
+    x.drawImage(c, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data,
+      out = [];
+    let cur = 0,
+      run = 0;
+    for (let i = 3; i < d.length; i += 4) {
+      const v = d[i] > 60 ? 1 : 0;
+      if (v === cur) run++;
+      else {
+        out.push(run.toString(36));
+        cur = v;
+        run = 1;
+      }
+    }
+    out.push(run.toString(36));
+    // ничего не разведано — пустая запись
+    return out.length > 1 ? `${w}x${h}:${out.join('.')}` : '';
+  }
+  function unpackExp(str, c) {
+    const m = /^(\d+)x(\d+):(.*)$/.exec(str || '');
+    if (!m) return false;
+    const w = Number(m[1]),
+      h = Number(m[2]);
+    if (!(w > 0 && h > 0) || w * h > 4e6) return false;
+    const s = mk(w, h),
+      x = s.getContext('2d'),
+      im = x.createImageData(w, h),
+      d = im.data;
+    let p = 0,
+      on = 0;
+    for (const r of m[3].split('.')) {
+      const n = parseInt(r, 36) || 0;
+      if (on) for (let i = p; i < Math.min(p + n, w * h); i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 255;
+      p += n;
+      on ^= 1;
+    }
+    x.putImageData(im, 0, 0);
+    const cc = c.getContext('2d');
+    cc.imageSmoothingEnabled = true;
+    cc.drawImage(s, 0, 0, c.width, c.height);
+    return true;
+  }
+  // записать разведанное токенов в сцену (перед сохранением, уходом со сцены и отправкой игрокам);
+  // канва пакуется заново, только если в нее рисовали (c._n)
+  function storeExp(sc = TS.sc) {
+    if (!sc || expMode(sc) !== 'self' || !TS.expBy || TS.expBy.sid !== sc.id) return sc && sc.expTok;
+    const o = {},
+      old = sc.expTok || {};
+    for (const t of sc.tokens) {
+      const c = TS.expBy.get(t.id);
+      if (!c) {
+        if (old[t.id]) o[t.id] = old[t.id];
+        continue;
+      }
+      if (!c._pk || c._pk.n !== (c._n || 0)) c._pk = { n: c._n || 0, s: packExp(c) };
+      if (c._pk.s) o[t.id] = c._pk.s;
+    }
+    sc.expTok = o;
+    return o;
+  }
+  onSceneLeave(sc => storeExp(sc));
+  // цвет темноты: нейтральный или с холодным оттенком (sc.darkHue — тон 170…250, sc.darkSat — насыщенность 0…1)
+  const tintOf = (sc, a) => {
+    const h = Number(sc.darkHue);
+    if (!sc.darkHue || !(h >= 0)) return `rgba(2,6,14,${a})`;
+    const s = Math.max(0, Math.min(1, sc.darkSat ?? 0.6));
+    return `hsla(${Math.max(170, Math.min(250, h))},${Math.round(s * 85)}%,${Math.round(5 + s * 7)}%,${a})`;
+  };
+  // затемнение сцены: темнота минус свет (и минус темное зрение персонажей)
+  function darkLayer(W, H, dark, lit, dv) {
+    const d = scratch(2, W, H),
+      dc = d.getContext('2d');
+    dc.fillStyle = tintOf(TS.sc, Math.min(1, dark) * 0.82);
+    dc.fillRect(0, 0, W, H);
+    dc.globalCompositeOperation = 'destination-out';
+    dc.drawImage(lit, 0, 0);
+    if (dv) dc.drawImage(dv, 0, 0);
+    dc.globalCompositeOperation = 'source-over';
+    return d;
+  }
+  // темнота без тумана (зрение и туман вручную выключены): только затемнение со светом, кэш по свету и темноте
+  let DK = null;
+  function darkOnly() {
+    if (!TS.sc) return null;
+    const dark = T.sceneDark();
+    if (!(dark > 0)) return null;
+    const W = Math.ceil(TS.sc.w * TS.FK),
+      H = Math.ceil(TS.sc.h * TS.FK);
+    losFresh();
+    const lit = litMap(W, H),
+      key = `${lit.key}|${dark}|${TS.sc.darkHue || ''}|${TS.sc.darkSat ?? ''}`;
+    if (DK && DK.width === W && DK.height === H && DK.key === key) return DK;
+    DK = fresh(DK, W, H);
+    DK.getContext('2d').drawImage(darkLayer(W, H, dark, lit, null), 0, 0);
+    DK.key = key;
+    return DK;
+  }
   // карта видимости в координатах канвы тумана. Зрение по стенам (sc.fog) и туман вручную (sc.fogMan) работают вместе и порознь:
   // открытое ведущим считается видимым, закрытое кистью стирается и из разведанного
   function computeVis() {
     const W = Math.ceil(TS.sc.w * TS.FK),
       H = Math.ceil(TS.sc.h * TS.FK),
-      byWalls = !!TS.sc.fog;
+      byWalls = !!TS.sc.fog,
+      mode = expMode();
     if (!TS.visC || TS.visC.width !== W || TS.visC.height !== H) {
       TS.visC = mk(W, H);
       TS.fogC = mk(W, H);
@@ -237,83 +576,105 @@ function makeVision(T) {
     if (byWalls && (!TS.expC || TS.expC.width !== W || TS.expC.height !== H)) {
       const E = (TS.expC = mk(W, H)),
         sid = TS.sc.id;
+      TS.expBy = null;
       if (TS.sc.explored) {
         const i = imgX();
         // картинка грузится не сразу: рисуем только в ту канву и ту сцену, для которых начали загрузку
         i.onload = () => {
           if (TS.expC !== E || !TS.sc || TS.sc.id !== sid) return;
           E.getContext('2d').drawImage(i, 0, 0, W, H);
+          TS.expBy = null;
+          TS.dirtyVis = true;
           draw();
         };
         i.src = TS.sc.explored;
       }
     }
     losFresh();
-    const v = TS.visC.getContext('2d');
+    const dark = T.sceneDark(),
+      amb = ambient(dark),
+      lit = litMap(W, H),
+      v = TS.visC.getContext('2d'),
+      dvU = scratch(1, W, H),
+      dvc = dvU.getContext('2d'),
+      S = byWalls ? seers() : [],
+      L = S.map(t => seerLayer(t, W, H, lit, amb));
     v.clearRect(0, 0, W, H);
-    const lit = scratch(0, W, H),
-      lc = lit.getContext('2d');
-    // освещенные области: свет сцены и свет от токенов, каждый со своей линией видимости
-    for (const l of lightSources()) {
-      lc.save();
-      polyPath(lc, lightPoly(l), TS.FK);
-      lc.clip();
-      lc.fillStyle = '#fff';
-      lc.beginPath();
-      lc.arc(l.x * TS.FK, l.y * TS.FK, l.r * TS.FK, 0, 7);
-      lc.fill();
-      lc.restore();
-    }
-    const dark = T.sceneDark();
-    if (byWalls)
-      for (const t of seers()) {
-        const [x, y] = tc(t),
-          P = los(x, y, eyes(t)),
-          V = tokVision(t),
-          tmp = scratch(1, W, H),
-          tt = tmp.getContext('2d');
-        if (dark < 0.5) {
-          tt.fillStyle = '#fff';
-          tt.fillRect(0, 0, W, H);
-        } else {
-          tt.drawImage(lit, 0, 0);
-          const r = Math.max(V.dark, V.dim, V.bright, t.size / 2 + 0.5) * cell();
-          tt.fillStyle = '#fff';
-          tt.beginPath();
-          tt.arc(x * TS.FK, y * TS.FK, r * TS.FK, 0, 7);
-          tt.fill();
-        }
-        tt.globalCompositeOperation = 'destination-in';
-        polyPath(tt, P, TS.FK);
-        tt.fill();
-        v.drawImage(tmp, 0, 0);
+    let anyDv = false;
+    for (const e of L) {
+      v.drawImage(e.v, 0, 0);
+      if (e.hasD) {
+        dvc.drawImage(e.d, 0, 0);
+        anyDv = true;
       }
+    }
+    if (SEER.size > S.length * 2 + 8) for (const id of SEER.keys()) if (!S.some(t => t.id === id)) SEER.delete(id);
     const man = TS.sc.fogMan && T.manMask();
     if (man) v.drawImage(man, 0, 0);
-    if (byWalls) TS.expC.getContext('2d').drawImage(TS.visC, 0, 0);
-    // туман: неразведанное черное, разведанное темное, видимое прозрачное
-    const f = TS.fogC.getContext('2d');
-    f.globalCompositeOperation = 'source-over';
-    f.clearRect(0, 0, W, H);
-    f.fillStyle = '#05080a';
-    f.fillRect(0, 0, W, H);
-    f.globalCompositeOperation = 'destination-out';
-    if (byWalls) {
-      f.globalAlpha = 0.45;
-      f.drawImage(TS.expC, 0, 0);
-      f.globalAlpha = 1;
+    // разведанное копится, только когда видимое поменялось: иначе полупрозрачный край от повторных пересчетов
+    // постепенно стал бы «разведанным» целиком
+    const mem = byWalls && mode !== 'off',
+      ek = `${L.map(e => e.key).join('#')}|${man ? TS.manVer || 0 : '-'}`;
+    if (mem && TS.expC._k !== ek) {
+      // свои канвы токенов заводятся до записи в общее: иначе новый токен «вспомнил» бы то, что видят сейчас другие
+      if (mode === 'self') for (const t of S) expOf(t, W, H);
+      TS.expC.getContext('2d').drawImage(TS.visC, 0, 0);
+      if (mode === 'self')
+        S.forEach((t, i) => {
+          const ec = expOf(t, W, H),
+            x = ec.getContext('2d');
+          x.drawImage(L[i].v, 0, 0);
+          if (man) x.drawImage(man, 0, 0);
+          ec._n = (ec._n || 0) + 1;
+        });
+      TS.expC._k = ek;
     }
+    // туман: неразведанное — своим цветом, разведанное — притушенной памятью, видимое прозрачное
+    const sc = TS.sc,
+      f = TS.fogC.getContext('2d');
+    f.globalCompositeOperation = 'source-over';
+    f.globalAlpha = 1;
+    f.clearRect(0, 0, W, H);
+    f.fillStyle = sc.fogColor || '#05080a';
+    f.fillRect(0, 0, W, H);
+    // картинка поверх цвета на неразведанном (старинная карта, облака): вписывается с обрезкой краев
+    const fi = sc.fogImg && T.img(sc.fogImg);
+    if (fi) {
+      const k = Math.max(W / fi.width, H / fi.height);
+      f.drawImage(fi, (W - fi.width * k) / 2, (H - fi.height * k) / 2, fi.width * k, fi.height * k);
+    }
+    if (mem) {
+      let M = TS.expC;
+      if (mode === 'self') {
+        M = scratch(3, W, H);
+        const mc = M.getContext('2d');
+        for (const t of S) mc.drawImage(expOf(t, W, H), 0, 0);
+      }
+      f.globalCompositeOperation = 'destination-out';
+      f.drawImage(M, 0, 0);
+      const ex = scratch(4, W, H),
+        xc = ex.getContext('2d');
+      xc.fillStyle = sc.expColor || sc.fogColor || '#05080a';
+      xc.globalAlpha = 0.55;
+      xc.fillRect(0, 0, W, H);
+      xc.globalAlpha = 1;
+      xc.globalCompositeOperation = 'destination-in';
+      xc.drawImage(M, 0, 0);
+      f.globalCompositeOperation = 'source-over';
+      f.drawImage(ex, 0, 0);
+    }
+    f.globalCompositeOperation = 'destination-out';
     f.drawImage(TS.visC, 0, 0);
     f.globalCompositeOperation = 'source-over';
-    // темнота сцены поверх разведанного, свет ее снимает
+    // темнота сцены поверх, свет и темное зрение ее снимают
+    // (только на видимом: память и так притушена, ночью она не должна пропадать совсем)
     if (dark > 0) {
-      const d = scratch(2, W, H),
-        dc = d.getContext('2d');
-      dc.fillStyle = `rgba(2,6,14,${dark * 0.75})`;
-      dc.fillRect(0, 0, W, H);
-      dc.globalCompositeOperation = 'destination-out';
-      dc.drawImage(lit, 0, 0);
-      f.drawImage(d, 0, 0);
+      const dl = darkLayer(W, H, dark, lit, anyDv ? dvU : null),
+        dc = dl.getContext('2d');
+      dc.globalCompositeOperation = 'destination-in';
+      dc.drawImage(TS.visC, 0, 0);
+      dc.globalCompositeOperation = 'source-over';
+      f.drawImage(dl, 0, 0);
     }
     // прозрачность видимого читается лениво, при первой проверке токена (seesToken): ведущему она почти не нужна
     TS.visA = null;
@@ -321,6 +682,16 @@ function makeVision(T) {
     TS.visN = (TS.visN || 0) + 1;
     TS.dirtyVis = false;
   }
+  // канва под размер: создать или очистить
+  const fresh = (c, w, h) => {
+    if (!c || c.width !== w || c.height !== h) return mk(w, h);
+    const x = c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-over';
+    x.globalAlpha = 1;
+    x.clearRect(0, 0, w, h);
+    return c;
+  };
   // служебные канвы для computeVis: создаются один раз и очищаются, а не создаются заново в каждом кадре перетаскивания
   const SCR = [];
   const scratch = (k, w, h) => {
@@ -343,6 +714,7 @@ function makeVision(T) {
     return c;
   };
 
+  VIS = { T, tokVision, tokLight, sightOf, autoSight, expMode, ambient, darkOnly, storeExp, packExp, unpackExp };
   return {
     shapePts,
     outlineSegs,
@@ -363,6 +735,294 @@ function makeVision(T) {
     lightPoly,
     losFresh,
     mk,
+    sightOf,
+    darkOnly,
+    storeExp,
   };
 }
-export { makeVision };
+// ---------- настройки зрения, света и тумана для панелей стола ----------
+// Разметку и обработку полей отдает TableVision (G$.TableVision): панели сцены и токена только вставляют ее и
+// передают события. Поля сцены — data-tvis="…", поля токена — data-tvt="…".
+let VIS = null;
+// цвета тумана и света — только холодные
+const FOG_COLORS = [
+  ['#05080a', 'почти черный'],
+  ['#060d1a', 'темно-синий'],
+  ['#04141a', 'темно-бирюзовый'],
+  ['#0b1422', 'сине-серый'],
+  ['#0e2233', 'сумеречно-синий'],
+];
+const LIGHT_COLORS = [
+  ['', 'без свечения'],
+  ['#cfe8ff', 'холодный белый'],
+  ['#5fb4ff', 'лазурный'],
+  ['#3fd6c6', 'бирюзовый'],
+  ['#4a7dff', 'синий'],
+];
+// оттенок темноты: только холодные тона (число — тон цвета)
+const DARK_TINTS = [
+  ['', 'нейтральная'],
+  ['215', 'синяя ночь'],
+  ['198', 'лазурные сумерки'],
+  ['180', 'бирюзовая глубина'],
+  ['235', 'глубокий синий'],
+];
+// виды стен: что закрывают
+const WALL_KINDS = [
+  ['', 'Стена', 'закрывает обзор и проход'],
+  ['window', 'Окно', 'проход закрыт, обзор и свет открыты'],
+  ['invis', 'Невидимая стена', 'закрывает только проход'],
+  ['door', 'Дверь', 'закрытая закрывает обзор и проход; двойной щелчок открывает'],
+  ['secret', 'Тайная дверь', 'для игроков — стена, пока ведущий не откроет или не покажет ее'],
+];
+const wallKind = w => (w.door ? (w.secret ? 'secret' : 'door') : w.kind === 'window' || w.kind === 'invis' ? w.kind : '');
+// поля стены по виду (для новой стены и для смены вида готовой)
+const wallProps = k => (k === 'door' ? { door: true } : k === 'secret' ? { door: true, secret: true } : k ? { kind: k } : {});
+function setWallKind(w, k) {
+  const was = w.open && w.door;
+  delete w.kind;
+  delete w.door;
+  delete w.secret;
+  delete w.open;
+  Object.assign(w, wallProps(k));
+  if (was && w.door && !w.secret) w.open = true;
+  if (TS.sc && (TS.sc.walls || []).includes(w)) TS.dirtyVis = true;
+  return w;
+}
+const opt = (L, cur) => L.map(([k, n]) => `<option value="${k}"${(cur || '') === k ? ' selected' : ''}>${esc(n)}</option>`).join('');
+const pct = v => `${Math.round((Number(v) || 0) * 100)}%`;
+const numOr = v => (v === '' || v == null ? '' : Number(v));
+// плавно довести темноту до цели (кнопки «День» и «Ночь»)
+let anim = 0;
+function fadeDark(sc, to, ms = 700) {
+  const T = VIS && VIS.T,
+    from = Number(sc.darkness) || 0,
+    t0 = performance.now(),
+    id = ++anim;
+  return new Promise(res => {
+    const step = now => {
+      if (id !== anim) return res(false);
+      const k = Math.min(1, (now - t0) / ms);
+      sc.darkness = Math.round((from + (to - from) * k) * 100) / 100;
+      if (sc === TS.sc) TS.dirtyVis = true;
+      if (T) T.draw();
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        sc.darkness = to;
+        if (T) {
+          T.save();
+          T.panel();
+        }
+        res(true);
+      }
+    };
+    requestAnimationFrame(step);
+  });
+}
+const TableVision = {
+  FOG_COLORS,
+  LIGHT_COLORS,
+  DARK_TINTS,
+  WALL_KINDS,
+  wallKind,
+  wallProps,
+  setWallKind,
+  // разведанное токенов: записать в сцену (sc.expTok), сжать и развернуть одну канву
+  storeExplored: sc => (VIS ? VIS.storeExp(sc || TS.sc) : null),
+  packExp: c => (VIS ? VIS.packExp(c) : ''),
+  unpackExp: (s, c) => (VIS ? VIS.unpackExp(s, c) : false),
+  // день и ночь: темнота плавно уходит в 0 или 1 (сохранение и перерисовка — сами)
+  day: sc => fadeDark(sc || TS.sc, 0),
+  night: sc => fadeDark(sc || TS.sc, 1),
+  // забыть разведанное сцены (у всех токенов)
+  resetExplored(sc = TS.sc) {
+    sc.explored = null;
+    // у каждого токена память тоже чистая (пустая запись: новые канвы не берут общее разведанное)
+    if (sc.expTok) sc.expTok = {};
+    if (sc === TS.sc) {
+      TS.expC = null;
+      TS.expBy = null;
+      TS.dirtyVis = true;
+    }
+    if (VIS) {
+      VIS.T.save();
+      VIS.T.draw();
+    }
+  },
+  // закрыть все двери сцены
+  closeDoors(sc = TS.sc) {
+    let n = 0;
+    for (const w of sc.walls || [])
+      if (w.door && w.open) {
+        w.open = false;
+        n++;
+      }
+    if (sc === TS.sc) TS.dirtyVis = true;
+    if (VIS) {
+      VIS.T.save();
+      VIS.T.draw();
+    }
+    return n;
+  },
+  expMode: sc => (VIS ? VIS.expMode(sc || TS.sc) : 'shared'),
+  sightOf: t => (VIS ? VIS.sightOf(t) : null),
+  // затемнение сцены без тумана (для отрисовки, когда зрение и туман выключены)
+  darkOnly: () => (VIS ? VIS.darkOnly() : null),
+  // раздел настроек сцены: зрение, туман, темнота, свет по умолчанию.
+  // part: 'vis' — только «Зрение и туман», 'light' — только «Свет и темнота», пусто — оба блока подряд
+  settingsHtml(sc = TS.sc, part = '') {
+    const D = sc.defLight || {},
+      mode = TableVision.expMode(sc),
+      u = esc(sc.grid.unitName || '');
+    const vis = HTM`<h4>Зрение и туман</h4>\
+      <label class="chk" title="Игроки видят только то, что видят их токены: стены и закрытые двери закрывают обзор"><input type="checkbox" data-tvis="fog"${sc.fog ? ' checked' : ''}><span>Зрение токенов</span></label>\
+      <label class="f" title="Как туман ведет себя там, где токены уже побывали">Туман войны<select data-tvis="fogExplore">${opt(
+        [
+          ['shared', 'разведанное остается открытым (общее для отряда)'],
+          ['self', 'разведанное остается открытым (у каждого токена свое)'],
+          ['off', 'видно только то, что видят сейчас'],
+        ],
+        mode
+      )}</select></label>\
+      <label class="chk" title="Ведущий сам открывает и закрывает области инструментом «Туман вручную» (F)"><input type="checkbox" data-tvis="fogMan"${sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label>\
+      <div class="grid2 small"><label class="f">Неразведанное<select data-tvis="fogColor">${opt(FOG_COLORS, sc.fogColor || '#05080a')}</select></label>\
+      <label class="f">Разведанное<select data-tvis="expColor">${opt(FOG_COLORS, sc.expColor || sc.fogColor || '#05080a')}</select></label></div>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="fogImg" title="Картинка поверх цвета там, где еще не были: старая карта, облака, узор">Картинка неразведанного…</button>${
+        sc.fogImg ? '<button type="button" class="btn ghost sm" data-tvis="fogImgX">Без картинки</button>' : ''
+      }</div>\
+      <label class="chk" title="В окне игроков закрытые и открытые двери отмечены значком, если их видно. Тайные двери не отмечаются, пока ведущий их не откроет или не покажет"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
+      <label class="chk" title="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="reset">Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
+      <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;
+    const light = HTM`<h4>Темнота и свет</h4>\
+      <label class="f">${sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'} <output data-tvo="darkness">${pct(sc.darkness)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkness" value="${Number(sc.darkness) || 0}"></label>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day" title="Плавно убрать темноту">День</button><button type="button" class="btn ghost sm" data-tvis="night" title="Плавно сделать полную темноту">Ночь</button></div>\
+      <div class="grid2 small"><label class="f" title="Цвет темноты: только холодные тона">Оттенок темноты<select data-tvis="darkHue">${opt(DARK_TINTS, String(sc.darkHue || ''))}${
+        sc.darkHue && !DARK_TINTS.some(x => x[0] === String(sc.darkHue))
+          ? `<option value="${esc(String(sc.darkHue))}" selected>свой тон</option>`
+          : ''
+      }</select></label>\
+      <label class="f" title="Тон цвета темноты: от бирюзового до синего">Тон <output data-tvo="darkHueN">${sc.darkHue ? esc(String(sc.darkHue)) + '°' : '—'}</output><input type="range" min="170" max="250" step="1" data-tvis="darkHueN" value="${Number(sc.darkHue) || 215}"${sc.darkHue ? '' : ' disabled'}></label>\
+      <label class="f tb-span" title="Насколько оттенок заметен">Насыщенность оттенка <output data-tvo="darkSat">${pct(sc.darkSat ?? 0.6)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkSat" value="${sc.darkSat ?? 0.6}"${sc.darkHue ? '' : ' disabled'}></label></div>\
+      <label class="chk" title="Пока темнота ниже порога, в поле зрения видно все и без источников света"><input type="checkbox" data-tvis="globalLight"${sc.globalLight !== false ? ' checked' : ''}><span>Общий свет</span></label>\
+      <label class="f">Общий свет, пока темнота ниже <output data-tvo="glThr">${pct(sc.glThr ?? 0.5)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="glThr" value="${sc.glThr ?? 0.5}"${sc.globalLight === false ? ' disabled' : ''}></label>\
+      <div class="grid2 small"><label class="f" title="Свет у токенов, у которых своего нет">Свет по умолчанию: ярко, клеток<input type="number" min="0" step="0.5" data-tvis="dlBright" value="${numOr(D.bright)}" placeholder="0"></label>\
+      <label class="f">Сумрак, клеток<input type="number" min="0" step="0.5" data-tvis="dlDim" value="${numOr(D.dim)}" placeholder="0"></label>\
+      <label class="f">У кого<select data-tvis="dlWho">${opt(
+        [
+          ['', 'персонажи'],
+          ['all', 'все токены'],
+        ],
+        D.who
+      )}</select></label>\
+      <label class="f" title="Дальше токены не видят, даже при свете. Пусто — без предела">Дальность зрения, клеток<input type="number" min="0" step="1" data-tvis="defSight" value="${numOr(sc.defSight)}" placeholder="без предела"></label></div>\
+      <p class="small muted">Клетка — ${esc(String(sc.grid.unit))} ${u}. Свет: яркий круг, за ним сумрак, к краю гаснет. Темное зрение берется из листа, где оно есть в данных системы.</p>`;
+    return `<div class="tv-set">${part === 'vis' ? vis : part === 'light' ? light : vis + light}</div>`;
+  },
+  // поле или кнопка из settingsHtml; true — обработано (сцена изменена, вызывающий сохраняет и перерисовывает)
+  onSettings(t, sc = TS.sc) {
+    const k = t && t.dataset && t.dataset.tvis;
+    if (!k) return false;
+    const n = () => (t.value === '' ? null : Math.max(0, Number(t.value) || 0)),
+      out = v => {
+        const o = t.closest('label') && t.closest('label').querySelector('output');
+        if (o) o.textContent = pct(v);
+      };
+    if (t.tagName === 'BUTTON') {
+      if (k === 'day') TableVision.day(sc);
+      else if (k === 'night') TableVision.night(sc);
+      else if (k === 'reset') {
+        if (typeof confirm === 'function' && !confirm('Сбросить разведанную область?')) return true;
+        TableVision.resetExplored(sc);
+      } else if (k === 'doors') TableVision.closeDoors(sc);
+      else if (k === 'fogImg' || k === 'fogImgX') {
+        const set = src => {
+          if (src) sc.fogImg = src;
+          else delete sc.fogImg;
+          if (sc === TS.sc) TS.dirtyVis = true;
+          if (VIS) {
+            VIS.T.save();
+            VIS.T.panel();
+            VIS.T.draw();
+          }
+        };
+        if (k === 'fogImgX') set('');
+        else api.imgPick().then(src => src && set(src));
+      }
+      return true;
+    }
+    if (k === 'fog' || k === 'fogMan' || k === 'globalLight' || k === 'doorMarks') sc[k] = t.checked;
+    else if (k === 'darkHue' || k === 'darkHueN') {
+      if (t.value) sc.darkHue = Number(t.value);
+      else delete sc.darkHue;
+      if (k === 'darkHueN') {
+        const o = t.closest('label') && t.closest('label').querySelector('output');
+        if (o) o.textContent = t.value + '°';
+      }
+    } else if (k === 'darkSat') {
+      sc.darkSat = Math.max(0, Math.min(1, Number(t.value) || 0));
+      out(sc.darkSat);
+    } else if (k === 'fogExplore') sc.fogExplore = t.value;
+    else if (k === 'fogColor' || k === 'expColor') sc[k] = t.value;
+    else if (k === 'darkness' || k === 'glThr') {
+      anim++;
+      sc[k] = Math.max(0, Math.min(1, Number(t.value) || 0));
+      out(sc[k]);
+    } else if (k === 'dlBright' || k === 'dlDim' || k === 'dlWho') {
+      sc.defLight = sc.defLight || {};
+      if (k === 'dlWho') sc.defLight.who = t.value;
+      else sc.defLight[k === 'dlBright' ? 'bright' : 'dim'] = n() || 0;
+    } else if (k === 'defSight') {
+      if (n()) sc.defSight = n();
+      else delete sc.defSight;
+    } else if (k === 'preview') {
+      TS.preview = t.checked;
+      const b = document.getElementById('tbPrev');
+      if (b) b.checked = t.checked;
+    } else return false;
+    if (sc === TS.sc) TS.dirtyVis = true;
+    return true;
+  },
+  // поля зрения и света у токена
+  tokenVisionHtml(tok) {
+    if (!VIS) return '';
+    const V = VIS.tokVision(tok),
+      L = VIS.tokLight(tok),
+      ch = tok.charId && TS.chars[tok.charId],
+      S = VIS.sightOf(tok),
+      A = S && S.auto,
+      ds = Number(TS.sc && TS.sc.defSight) || 0;
+    return HTM`<div class="tv-tok"><h4>Зрение и свет</h4><div class="grid2 small">\
+      <label class="f" title="Дальше токен не видит, даже при свете">Видит, клеток<input type="number" min="0" step="1" data-tvt="range" value="${V.range || ''}" placeholder="${ds ? ds : 'без предела'}"></label>\
+      <label class="f" title="Видит без света на это расстояние, с мягким краем">Темное зрение, клеток<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>\
+      <label class="f">Свет: ярко, клеток<input type="number" min="0" step="0.5" data-tvt="lBright" value="${L.bright || ''}" placeholder="0"></label>\
+      <label class="f">Свет: сумрак, клеток<input type="number" min="0" step="0.5" data-tvt="lDim" value="${L.dim || ''}" placeholder="0"></label>\
+      <label class="f tb-span">Свечение света<select data-tvt="lColor">${opt(LIGHT_COLORS, L.color)}</select></label></div>${
+        ch
+          ? HTM`<label class="chk" title="Темное зрение из данных персонажа, если оно там есть"><input type="checkbox" data-tvt="auto"${V.auto ? ' checked' : ''}><span>Темное зрение из листа</span></label>`
+          : ''
+      }${A ? HTM`<p class="small muted" data-tvauto="1">${esc(A.label)}</p>` : ''}</div>`;
+  },
+  // поле из tokenVisionHtml; true — обработано
+  onTokenVision(t, tok) {
+    const k = t && t.dataset && t.dataset.tvt;
+    if (!k || !tok) return false;
+    const n = t.value === '' ? null : Math.max(0, Number(t.value) || 0);
+    tok.vision = tok.vision || {};
+    tok.light = tok.light || {};
+    if (k === 'range' || k === 'dark') {
+      if (n == null) delete tok.vision[k];
+      else tok.vision[k] = n;
+    } else if (k === 'auto') tok.vision.auto = t.checked;
+    else if (k === 'lBright' || k === 'lDim') {
+      const f = k === 'lBright' ? 'bright' : 'dim';
+      if (n == null) delete tok.light[f];
+      else tok.light[f] = n;
+    } else if (k === 'lColor') tok.light.color = t.value;
+    else return false;
+    TS.dirtyVis = true;
+    return true;
+  },
+};
+reg({ TableVision: () => TableVision });
+export { makeVision, TableVision };

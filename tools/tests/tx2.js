@@ -43,9 +43,14 @@ const { chromium } = require('playwright');
     s.stack = 'Башня';
     s.floor = 1;
   });
+  // список сцен и настройки сцены — во вкладке «Сцены» боковой панели
+  await step('scenes', () => p.click('[data-ttab="scenes"]'));
   await step('snew', () => p.click('[data-tsnew]'));
   await p.waitForTimeout(400);
-  await step('props', () => p.click('summary:has-text("Настройки сцены")'));
+  // настройки сцены раскрыты сразу; если свернуты — раскрыть
+  await step('props', async () => {
+    if (!(await p.$('.tb-scset[open]'))) await p.click('summary:has-text("Настройки сцены")');
+  });
   await step('stack', async () => {
     await p.fill('[data-ts="stack"]', 'Башня');
     await p.dispatchEvent('[data-ts="stack"]', 'change');
@@ -101,6 +106,8 @@ const { chromium } = require('playwright');
     '|',
     await p.textContent('#toast')
   );
+  // «Раздать опыт» — во вкладке «Бой»
+  await step('combat', () => p.click('[data-ttab="combat"]'));
   await step('xp', () => p.click('[data-txp]'));
   await step('xpn', () => p.fill('#xpN', '5'));
   await step('xpgo', () => p.click('#xpGo'));
@@ -119,6 +126,7 @@ const { chromium } = require('playwright');
     '|',
     await p.textContent('#toast')
   );
+  await step('token', () => p.click('[data-ttab="token"]'));
   await step('cmd', async () => {
     await p.fill('[data-tcmd]', '/r 2d6+3');
     await p.press('[data-tcmd]', 'Enter');
@@ -137,8 +145,8 @@ const { chromium } = require('playwright');
   await p.mouse.click(sx, sy, { button: 'right' });
   await p.waitForTimeout(300);
   await step('up', async () => {
-    await p.click('#tkm .tkm-more > summary'); // этажи — в «Еще»
-    await p.click('#tkm [data-k="up"]');
+    await p.click('.tb-hud [data-hud="more"]'); // этажи — в «Еще» кругового меню токена
+    await p.click('.tb-hud [data-hmore="up"]');
   });
   console.log('токен на этаж выше:', await p.textContent('#toast'));
   console.log(errs.length ? errs.join('\n') : 'OK');

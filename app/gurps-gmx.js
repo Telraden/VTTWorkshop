@@ -269,7 +269,7 @@ function equipIn(el, par) {
   o.equipped = st !== 'not carried' && st !== 'other';
   if (st === 'carried') o._carried = true;
   const F = featuresIn(el);
-  // обвесы: «+1 к умению» лазерного прицела переходят в поправку к умению этим оружием
+  // обвесы: «+1 к навыку» лазерного прицела переходят в поправку к навыку этим оружием
   const sk = kids(el)
     .filter(c => /^equipment/.test(c.tagName.toLowerCase()))
     .flatMap(c => kids(kid(c, 'equipment_modifier'), 'skill_level'))
@@ -288,7 +288,7 @@ function equipIn(el, par) {
       const t = x.tagName.toLowerCase(),
         ty = x.getAttribute('type') || '',
         v = txt(x);
-      if (t === 'skill_level' && v) fx.push(`${/^[+-]/.test(v) ? v : '+' + v} к умению`);
+      if (t === 'skill_level' && v) fx.push(`${/^[+-]/.test(v) ? v : '+' + v} к навыку`);
       else if (t === 'accuracy' && v) fx.push(`точность ${/^[+-]/.test(v) ? v : '+' + v}`);
       else if (t === 'damage' && ty === 'damage value' && v) fx.push(`урон ${num(v) > 0 ? '+' : ''}${v}`);
       else if (t === 'damage' && ty === 'damage dr' && v) fx.push(`делитель брони (${v})`);

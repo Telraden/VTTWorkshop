@@ -1,4 +1,4 @@
-import { G$ } from './reg.js';
+import { G$, reg } from './reg.js';
 import { $, esc, toast } from './util.js';
 // Вкладки, как в браузере: несколько персонажей и инструментов открыты одновременно.
 // Вкладка помнит свое место (экран, персонаж и вкладка листа, книга и страница лора, раздел хроники) и свою историю «назад/вперед».
@@ -50,7 +50,7 @@ export const NAMES = {
 };
 function titleOf(s) {
   const st = A.state;
-  if (s.view === 'char') return (st.char && st.char.id === s.charId && st.char.name) || s.title || 'Персонаж';
+  if (s.view === 'char') return (st.char && st.char.id === s.charId && (st.char.name || 'Новый персонаж')) || s.title || 'Персонаж';
   if (s.view === 'lore' && s.loreBook) {
     const b = A.book(s.loreBook),
       p = b && s.lorePage && (b.pages || []).find(x => x.id === s.lorePage);
@@ -94,6 +94,10 @@ function persist() {
 function paint() {
   if (!bar || bar.querySelector('.tab-gin')) return;
   normalize();
+  // вкладка персонажа называется по его имени: имя подтягивается, когда персонаж загружен (и после переименования)
+  const st = A && A.state;
+  if (st && st.char)
+    for (const t of tabs) if (t.snap && t.snap.view === 'char' && t.snap.charId === st.char.id) t.title = st.char.name || 'Новый персонаж';
   let h = '',
     lastG = null;
   for (const t of tabs) {
@@ -637,6 +641,7 @@ async function initTabs(a) {
 }
 export const Tabs = {
   initTabs,
+  paint,
   sync,
   keep,
   open,
@@ -651,3 +656,4 @@ export const Tabs = {
   groups: () => groups,
   active: () => act,
 };
+reg({ Tabs: () => Tabs });

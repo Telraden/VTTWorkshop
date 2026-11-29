@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { $, HTM, esc, icon, toast, uid } from './util.js';
+import { $, HTM, esc, icon, toast, uid, askOk } from './util.js';
 import { TS } from './table-state.js';
 import { Rules } from './rules.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -13,7 +13,25 @@ const Sound = (() => {
   const KEY = 'sound',
     PLAYER = /[?&]player=/.test(location.search),
     KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
-  const blank = () => ({ vol: 0.8, mute: false, fade: 2, files: [], sets: [], fx: [], combat: '', scn: {} });
+  // lists — плейлисты музыки; ch — громкость по видам: музыка, обстановка (окружение), эффекты и звуки интерфейса
+  const blank = () => ({
+    vol: 0.8,
+    mute: false,
+    fade: 2,
+    files: [],
+    sets: [],
+    fx: [],
+    lists: [],
+    // папки плейлистов, порядок списка ('' — как расставлены, 'name' — по названию), «закрепить играющий внизу»
+    lfolders: [],
+    lsort: '',
+    lpin: false,
+    // музыка сцены: id сцены → { list, track } — плейлист (и дорожка), который включается вместе со сценой
+    scm: {},
+    ch: { music: 0.8, env: 0.8, ui: 0.8 },
+    combat: '',
+    scn: {},
+  });
   let S = blank(),
     playing = '',
     calm = '',
@@ -27,6 +45,7 @@ const Sound = (() => {
     mounts = new Set();
   const clamp = v => Math.max(0, Math.min(1, Number(v) || 0));
   const gain = () => (S.mute ? 0 : clamp(S.vol));
+  const chv = k => clamp((S.ch || {})[k] ?? 0.8);
   const file = id => S.files.find(f => f.id === id);
   const setOf = id => S.sets.find(s => s.id === id);
   const fxOf = id => S.fx.find(f => f.id === id);
@@ -34,6 +53,10 @@ const Sound = (() => {
   // ---------- хранение ----------
   async function load() {
     S = { ...blank(), ...((await api.kvGet(KEY, null)) || {}) };
+    S.lists = S.lists || [];
+    S.lfolders = S.lfolders || [];
+    S.scm = S.scm || {};
+    S.ch = { music: 0.8, env: 0.8, ui: 0.8, ...(S.ch || {}) };
     loaded = true;
     return S;
   }
@@ -56,7 +79,7 @@ const Sound = (() => {
   // (дорожка, у которой еще грузится адрес, без Audio — ей нечего менять)
   // громкость дорожки — из текущих настроек (панель могла их перечитать, у играющей осталась старая копия)
   const trNow = L => ((setOf(playing) || { tracks: [] }).tracks || []).find(x => x.id === L.tr.id) || L.tr;
-  const apply = L => L.a && (L.a.volume = clamp(L.g * clamp(trNow(L).vol ?? 1) * gain()));
+  const apply = L => L.a && (L.a.volume = clamp(L.g * clamp(trNow(L).vol ?? 1) * gain() * chv('env')));
   // плавно довести множитель дорожки до цели за sec секунд; done — по окончании
   function ramp(L, to, sec, done) {
     clearInterval(L.t);
@@ -124,7 +147,7 @@ const Sound = (() => {
     if (!f) return toast(`У эффекта «${fx.name || 'без названия'}» нет файла`, 'bad');
     const a = new Audio(await urlOf(f));
     a._v = clamp(fx.vol ?? 1);
-    a.volume = a._v * gain();
+    a.volume = a._v * gain() * chv('ui');
     shots.add(a);
     // отзвучал, не начался или файл не читается — звук убирается из списка и отпускает файл
     const drop = () => {
@@ -139,7 +162,124 @@ const Sound = (() => {
   // общая громкость и выключение действуют сразу на все, что звучит
   function applyAll() {
     live.forEach(apply);
-    shots.forEach(a => (a.volume = a._v * gain()));
+    shots.forEach(a => (a.volume = a._v * gain() * chv('ui')));
+    ambs.forEach(ambApply);
+    musVol();
+  }
+  // ---------- звуки на карте ----------
+  // Стол (table-amb.js) раз за разом сообщает, какие звуки карты сейчас слышны и с какой громкостью (0…1):
+  // слышимые играют по кругу, остальные замолкают. Громкость — канал «Обстановка».
+  const ambs = new Map();
+  const ambApply = A => A.a && (A.a.volume = clamp(A.v * gain() * chv('env')));
+  function ambStop(id) {
+    const A = ambs.get(id);
+    if (!A) return;
+    ambs.delete(id);
+    if (A.a) {
+      A.a.pause();
+      A.a.removeAttribute('src');
+    }
+  }
+  function ambSet(L) {
+    const want = new Map((L || []).filter(x => x.vol > 0.005 && file(x.fid)).map(x => [x.id, x]));
+    for (const [id, A] of [...ambs]) if (!want.has(id) || want.get(id).fid !== A.fid) ambStop(id);
+    for (const [id, x] of want) {
+      let A = ambs.get(id);
+      if (!A) {
+        const N = (A = { a: null, fid: x.fid, v: clamp(x.vol) }),
+          f = file(x.fid);
+        ambs.set(id, N);
+        urlOf(f).then(u => {
+          if (ambs.get(id) !== N) return;
+          N.a = new Audio(u);
+          N.a.loop = true;
+          ambApply(N);
+          start(N.a, f.name);
+        });
+      }
+      A.v = clamp(x.vol);
+      ambApply(A);
+    }
+  }
+
+  // ---------- музыка: плейлисты ----------
+  // играет один плейлист: по порядку, вперемешку или одна дорожка по кругу; «По кругу» — после последней снова первая
+  const listOf = id => (S.lists || []).find(l => l.id === id);
+  const mus = { lid: '', idx: -1, a: null, order: [], tid: '' };
+  const musVol = () => {
+    const l = listOf(mus.lid);
+    if (mus.a) mus.a.volume = clamp(clamp(l ? (l.vol ?? 0.8) : 0.8) * gain() * chv('music'));
+  };
+  function musStop(keep) {
+    if (mus.a) {
+      mus.a.onended = mus.a.onerror = null;
+      mus.a.pause();
+      mus.a.removeAttribute('src');
+    }
+    mus.a = null;
+    mus.tid = '';
+    if (!keep) {
+      mus.lid = '';
+      mus.idx = -1;
+    }
+    redraw();
+  }
+  async function musPlay(lid, tid) {
+    const l = listOf(lid);
+    if (!l || !l.tracks.length) return toast('В плейлисте нет дорожек: добавь файлы', 'bad');
+    musStop(true);
+    mus.lid = lid;
+    mus.order = l.tracks.map((t, i) => i);
+    if (l.mode === 'shuffle') mus.order.sort(() => Math.random() - 0.5);
+    const at = tid ? l.tracks.findIndex(t => t.id === tid) : -1;
+    if (at >= 0) mus.order = [at, ...mus.order.filter(i => i !== at)];
+    mus.idx = 0;
+    return musTrack();
+  }
+  async function musTrack() {
+    const l = listOf(mus.lid);
+    if (!l) return musStop();
+    const tr = l.tracks[mus.order[mus.idx]],
+      f = tr && file(tr.fid);
+    if (!f) return musNext();
+    const a = new Audio(await urlOf(f));
+    if (mus.lid !== l.id) return;
+    mus.a = a;
+    mus.tid = tr.id;
+    a.loop = l.mode === 'one';
+    musVol();
+    a.onended = () => musNext();
+    a.onerror = () => musNext(true);
+    start(a, f.name);
+    redraw();
+  }
+  let musErr = 0;
+  function musNext(err) {
+    const l = listOf(mus.lid);
+    if (!l) return musStop();
+    musErr = err ? musErr + 1 : 0;
+    // все дорожки не читаются — остановиться, а не перебирать их без конца
+    if (musErr > l.tracks.length) return musStop();
+    mus.idx++;
+    if (mus.idx >= mus.order.length) {
+      if (l.loop === false) return musStop();
+      mus.idx = 0;
+    }
+    return musTrack();
+  }
+  async function musAdd(lid) {
+    const l = listOf(lid);
+    if (!l) return;
+    const L = await api.audioPick();
+    if (!L || !L.length) return;
+    for (const f of L) {
+      const id = uid();
+      S.files.push({ id, name: f.name, src: f.src });
+      l.tracks.push({ id: uid(), fid: id });
+    }
+    save();
+    redraw();
+    toast(`В плейлист «${l.name}» добавлено дорожек: ${L.length}`);
   }
   // одно действие по ссылке: «fx:<id>», «set:<id>», «stop» или просто id эффекта или набора (зона-триггер, другие модули)
   function play(ref) {
@@ -163,6 +303,9 @@ const Sound = (() => {
       fight = on;
       const b = (S.scn || {})[sc.id];
       if (b && setOf(b) && b !== playing && !on) playSet(b);
+      // музыка сцены: ее плейлист (и дорожка) включается вместе со сценой, если уже не играет
+      const m = (S.scm || {})[sc.id];
+      if (m && listOf(m.list) && !(mus.lid === m.list && mus.a && (!m.track || mus.tid === m.track))) musPlay(m.list, m.track || '');
       return;
     }
     if (on === fight) return;
@@ -185,7 +328,7 @@ const Sound = (() => {
   }
   async function delFile(id) {
     const f = file(id);
-    if (!f || !confirm(`Убрать файл «${f.name}»? Дорожки и эффекты с ним останутся без звука.`)) return;
+    if (!f || !(await askOk(`Убрать файл «${f.name}»? Дорожки и эффекты с ним останутся без звука.`))) return;
     S.files = S.files.filter(x => x !== f);
     S.sets.forEach(s => s.tracks.forEach(t => t.fid === id && (t.fid = '')));
     S.fx.forEach(x => x.fid === id && (x.fid = ''));
@@ -213,8 +356,8 @@ const Sound = (() => {
       redraw();
     },
     set: id => playSet(playing === id ? '' : id),
-    delset: id => {
-      if (!confirm('Убрать набор обстановки?')) return;
+    delset: async id => {
+      if (!(await askOk('Убрать набор обстановки?'))) return;
       if (playing === id) playSet('');
       S.sets = S.sets.filter(s => s.id !== id);
       save();
@@ -245,13 +388,125 @@ const Sound = (() => {
       redraw();
     },
     open: () => panel(),
+    newlist: () => {
+      S.lists.push({ id: uid(), name: 'Плейлист ' + (S.lists.length + 1), mode: 'seq', loop: true, vol: 0.8, tracks: [] });
+      save();
+      redraw();
+    },
+    lplay: (id, tid) => (mus.lid === id && !tid && mus.a ? musStop() : musPlay(id, tid)),
+    lstop: () => musStop(),
+    lnext: () => mus.lid && musNext(),
+    ladd: id => musAdd(id),
+    ldel: async id => {
+      const l = listOf(id);
+      if (!l || !(await askOk(`Убрать плейлист «${l.name}»? Файлы останутся в списке файлов.`))) return;
+      if (mus.lid === id) musStop();
+      S.lists = S.lists.filter(x => x !== l);
+      save();
+      redraw();
+    },
+    ltrdel: (id, tid) => {
+      const l = listOf(id);
+      if (!l) return;
+      if (mus.tid === tid) musNext();
+      l.tracks = l.tracks.filter(t => t.id !== tid);
+      save();
+      redraw();
+    },
+    lfold: id => {
+      const l = listOf(id);
+      if (l) l.fold = !l.fold;
+      save();
+      redraw();
+    },
+    // папки плейлистов
+    newfolder: () => {
+      S.lfolders.push({ id: uid(), name: 'Папка ' + (S.lfolders.length + 1) });
+      save();
+      redraw();
+    },
+    delfolder: async id => {
+      const f = folderOf(id);
+      if (!f || !(await askOk(`Убрать папку «${f.name}»? Плейлисты из нее останутся в общем списке.`))) return;
+      S.lists.forEach(l => l.folder === id && delete l.folder);
+      S.lfolders = S.lfolders.filter(x => x !== f);
+      save();
+      redraw();
+    },
+    ffold: id => {
+      const f = folderOf(id);
+      if (f) f.fold = !f.fold;
+      save();
+      redraw();
+    },
+    // свой порядок: плейлист выше или ниже среди соседей по папке
+    lmove: (id, d) => {
+      const l = listOf(id);
+      if (!l) return;
+      const sib = S.lists.filter(x => (x.folder || '') === (l.folder || '')),
+        o = sib[sib.indexOf(l) + Number(d)];
+      if (!o) return;
+      const i = S.lists.indexOf(l),
+        j = S.lists.indexOf(o);
+      [S.lists[i], S.lists[j]] = [S.lists[j], S.lists[i]];
+      save();
+      redraw();
+    },
+    // дорожки плейлиста — по названию файла
+    ltrsort: id => {
+      const l = listOf(id);
+      if (!l) return;
+      const nm = t => (file(t.fid) || {}).name || '';
+      l.tracks.sort((a, b) => nm(a).localeCompare(nm(b), 'ru', { numeric: true }));
+      save();
+      redraw();
+    },
+    scmplay: () => {
+      const m = TS.sc && (S.scm || {})[TS.sc.id];
+      if (m && listOf(m.list)) musPlay(m.list, m.track || '');
+      else toast('У сцены не выбран плейлист', 'bad');
+    },
   };
+  const folderOf = id => (S.lfolders || []).find(f => f.id === id);
   // поля панели: data-sv — что меняется; ползунки двигают звук сразу, сохранение — с задержкой
   function onInput(t) {
     const k = t.dataset.sv,
       id = t.dataset.id,
       tr = id && t.dataset.id2 ? (setOf(id) || { tracks: [] }).tracks.find(x => x.id === t.dataset.id2) : null;
     if (k === 'vol') S.vol = clamp(t.value);
+    if (k === 'ch') S.ch = { ...S.ch, [t.dataset.id2]: clamp(t.value) };
+    const L = id && listOf(id);
+    if (L && k === 'lname') L.name = t.value;
+    if (L && k === 'lvol') L.vol = clamp(t.value);
+    if (L && k === 'lloop') L.loop = t.checked;
+    if (L && k === 'lmode') {
+      L.mode = t.value;
+      if (mus.a && mus.lid === id) mus.a.loop = L.mode === 'one';
+    }
+    if (k === 'lfind') {
+      lfind = t.value.trim().toLowerCase();
+      // поиск без перерисовки поля ввода: прячем лишние плейлисты
+      for (const el of mounts)
+        el.querySelectorAll('[data-lrow]').forEach(r => (r.hidden = !!lfind && !r.dataset.lrow.toLowerCase().includes(lfind)));
+    }
+    if (L && k === 'lfolder') {
+      if (t.value) L.folder = t.value;
+      else delete L.folder;
+    }
+    if (k === 'fname' && folderOf(id)) folderOf(id).name = t.value;
+    if (k === 'lsort') S.lsort = t.value;
+    if (k === 'lpin') S.lpin = t.checked;
+    // музыка сцены: плейлист и дорожка, с которой начинать
+    if ((k === 'scml' || k === 'scmt') && TS.sc) {
+      const m = { ...((S.scm || {})[TS.sc.id] || {}) };
+      if (k === 'scml') {
+        m.list = t.value;
+        m.track = '';
+      } else m.track = t.value;
+      S.scm = { ...S.scm };
+      if (m.list) S.scm[TS.sc.id] = m;
+      else delete S.scm[TS.sc.id];
+    }
     if (k === 'fade') S.fade = Math.max(0, Math.min(30, Number(t.value) || 0));
     if (k === 'combat') S.combat = t.value;
     if (k === 'scn' && TS.sc) S.scn = { ...S.scn, [TS.sc.id]: t.value };
@@ -329,6 +584,115 @@ const Sound = (() => {
         k => `<option value="${k}"${f.key === k ? ' selected' : ''}>Alt+${k}</option>`
       ).join('')}\
       </select>${btn('fx', f.id, icon('u-play'))}${btn('delfx', f.id, icon('delete'))}</div>`;
+  // громкость по видам звука (как у каждого пользователя в Foundry: музыка, окружение, интерфейс)
+  const chans = () =>
+    HTM`<div class="snd-ch">${[
+      ['music', 'Музыка', 'Плейлисты'],
+      ['env', 'Обстановка', 'Наборы обстановки: дождь, таверна, лес'],
+      ['ui', 'Эффекты', 'Короткие звуки по кнопке и Alt+цифра'],
+    ]
+      .map(
+        ([k, n, t]) => `<label class="snd-vol" title="${esc(t)}"><small>${n}</small>${range('ch', (S.ch || {})[k] ?? 0.8, '', k)}</label>`
+      )
+      .join('')}</div>`;
+  let lfind = '';
+  const MODES = [
+    ['seq', 'По порядку'],
+    ['shuffle', 'Вперемешку'],
+    ['one', 'Повторять одну'],
+  ];
+  const listBlock = l => {
+    const on = mus.lid === l.id && mus.a;
+    return HTM`<section class="snd-set snd-list${on ? ' on' : ''}" data-lrow="${esc(l.name)}"${lfind && !l.name.toLowerCase().includes(lfind) ? ' hidden' : ''}>\
+      <div class="snd-row"><button type="button" class="x" data-sk="lfold" data-id="${l.id}" title="${l.fold ? 'Развернуть' : 'Свернуть'}">${icon(l.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>\
+      <input data-sv="lname" data-id="${l.id}" value="${esc(l.name)}" aria-label="Название плейлиста">\
+      ${btn('lplay', l.id, on ? icon('u-stop') + 'Стоп' : icon('u-play') + 'Играть', on ? 'on' : '')}</div>${
+        l.fold
+          ? ''
+          : HTM`<div class="snd-row"><select data-sv="lmode" data-id="${l.id}" title="Порядок дорожек">${MODES.map(
+              ([k, n]) => `<option value="${k}"${(l.mode || 'seq') === k ? ' selected' : ''}>${n}</option>`
+            ).join(
+              ''
+            )}</select><label class="chk small"><input type="checkbox" data-sv="lloop" data-id="${l.id}"${l.loop !== false ? ' checked' : ''}><span>По кругу</span></label>\
+            <label class="snd-vol" title="Громкость плейлиста">${icon('u-volume')}${range('lvol', l.vol ?? 0.8, l.id)}</label></div>\
+            <div class="snd-row snd-lopt"><select data-sv="lfolder" data-id="${l.id}" title="Папка плейлиста" aria-label="Папка плейлиста"><option value="">Без папки</option>${(
+              S.lfolders || []
+            )
+              .map(f => `<option value="${f.id}"${l.folder === f.id ? ' selected' : ''}>${esc(f.name)}</option>`)
+              .join('')}</select>${
+              S.lsort === 'name'
+                ? ''
+                : `<button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="-1" title="Плейлист выше" aria-label="Плейлист выше">${icon('u-arrow-up')}</button><button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="1" title="Плейлист ниже" aria-label="Плейлист ниже">${icon('u-arrow-down')}</button>`
+            }<button type="button" class="btn ghost sm" data-sk="ltrsort" data-id="${l.id}" title="Расставить дорожки по названию файла">${icon('u-sort')}Дорожки по названию</button></div>\
+            <ol class="snd-trs">${
+              l.tracks
+                .map(t => {
+                  const f = file(t.fid);
+                  return HTM`<li class="${mus.tid === t.id ? 'on' : ''}"><button type="button" class="x" data-sk="lplay" data-id="${l.id}" data-id2="${t.id}" title="Играть с этой дорожки">${icon(mus.tid === t.id ? 'u-music' : 'u-play')}</button>\
+                    <span class="snd-n">${esc(f ? f.name : 'файл убран')}</span><button type="button" class="x" data-sk="ltrdel" data-id="${l.id}" data-id2="${t.id}" title="Убрать из плейлиста">×</button></li>`;
+                })
+                .join('') || '<li class="muted small">Дорожек нет</li>'
+            }</ol>\
+            <div class="snd-row">${btn('ladd', l.id, icon('u-upload') + 'Добавить файлы…')}${btn('ldel', l.id, icon('delete'))}</div>`
+      }</section>`;
+  };
+  // плейлисты: вкладка «Музыка» на столе и раздел полной панели
+  // порядок показа: как расставлены или по названию
+  const sorted = L => (S.lsort === 'name' ? [...L].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ru', { numeric: true })) : L);
+  const folderBlock = f => {
+    const L = sorted((S.lists || []).filter(l => l.folder === f.id));
+    return HTM`<section class="snd-folder" data-frow="${esc(f.id)}"><div class="snd-row"><button type="button" class="x" data-sk="ffold" data-id="${f.id}" title="${f.fold ? 'Развернуть папку' : 'Свернуть папку'}" aria-label="${f.fold ? 'Развернуть папку' : 'Свернуть папку'}">${icon(f.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>${icon('u-folder')}\
+      <input data-sv="fname" data-id="${f.id}" value="${esc(f.name)}" aria-label="Название папки"><small class="muted">${L.length}</small>\
+      <button type="button" class="x" data-sk="delfolder" data-id="${f.id}" title="Убрать папку (плейлисты останутся)" aria-label="Убрать папку">${icon('delete')}</button></div>${
+        f.fold
+          ? ''
+          : L.map(listBlock).join('') || '<p class="muted small">Папка пуста. Перенеси сюда плейлист: список «Папка» в его настройках.</p>'
+      }</section>`;
+  };
+  const listsHTML = () =>
+    sorted(S.lfolders || [])
+      .map(folderBlock)
+      .join('') +
+    sorted((S.lists || []).filter(l => !folderOf(l.folder)))
+      .map(listBlock)
+      .join('');
+  // музыка сцены для вкладки «Сцены» стола: плейлист и дорожка, которые включаются вместе со сценой, и ее обстановка
+  function sceneMusicHtml(sc) {
+    const m = (S.scm || {})[sc.id] || {},
+      l = listOf(m.list);
+    return HTM`<div class="tb-scmus"><label class="f" title="Плейлист включается, когда ведущий переходит на эту сцену">Плейлист сцены<select data-sv="scml"><option value="">— не менять музыку —</option>${(
+      S.lists || []
+    )
+      .map(x => `<option value="${x.id}"${x.id === m.list ? ' selected' : ''}>${esc(x.name)}</option>`)
+      .join('')}</select></label>${
+      l
+        ? HTM`<label class="f" title="С какой дорожки начинать">Начать с дорожки<select data-sv="scmt"><option value="">с первой (или как задано порядком плейлиста)</option>${l.tracks
+            .map(
+              t => `<option value="${t.id}"${t.id === m.track ? ' selected' : ''}>${esc((file(t.fid) || {}).name || 'файл убран')}</option>`
+            )
+            .join('')}</select></label>`
+        : ''
+    }<label class="f" title="Набор зацикленных дорожек (дождь, таверна), который включается вместе со сценой">Обстановка сцены${setSel('scn', (S.scn || {})[sc.id], '— не менять —')}</label>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-scmplay="1"${l ? '' : ' disabled'} title="Включить плейлист сцены сейчас">${icon('u-play')}Включить сейчас</button>\
+      <button type="button" class="btn ghost sm" data-ttab="music">${icon('u-music')}Плейлисты</button></div>${
+        (S.lists || []).length ? '' : '<p class="small muted">Плейлистов пока нет: создай их во вкладке «Музыка».</p>'
+      }</div>`;
+  }
+  function music() {
+    const l = listOf(mus.lid),
+      tr = l && l.tracks.find(t => t.id === mus.tid),
+      f = tr && file(tr.fid);
+    return HTM`<h3>${icon('u-music')} Музыка и звук</h3>${head()}${chans()}\
+      <p><button type="button" class="btn ghost sm" data-sndopen="1" title="Все настройки звука: файлы, обстановка, эффекты, звук в бою и у сцены">${icon('settings')}Все настройки звука</button></p>\
+      <div class="snd-row"><input type="search" data-sv="lfind" value="${esc(lfind)}" placeholder="Найти плейлист" aria-label="Найти плейлист">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>\
+      <div class="snd-row snd-opts"><select data-sv="lsort" title="Порядок плейлистов и папок" aria-label="Порядок плейлистов"><option value="">Порядок: как расставлены</option><option value="name"${S.lsort === 'name' ? ' selected' : ''}>Порядок: по названию</option></select>\
+      <label class="chk small" title="Играющий плейлист виден внизу вкладки, пока листаешь список"><input type="checkbox" data-sv="lpin"${S.lpin ? ' checked' : ''}><span>Закрепить играющий внизу</span></label></div>\
+      ${listsHTML() || '<p class="muted small">Плейлистов пока нет. Создай плейлист и добавь в него свои файлы: mp3, ogg, wav, flac, m4a.</p>'}\
+      <div class="snd-now${S.lpin ? ' pin' : ''}"${f ? '' : ' hidden'}>${icon('u-music')}<span class="snd-n">${S.lpin && l ? `<b>${esc(l.name)}</b> ` : ''}${esc(f ? f.name : '')}</span>${
+        S.lpin && l ? `<label class="snd-vol" title="Громкость плейлиста">${range('lvol', l.vol ?? 0.8, l.id)}</label>` : ''
+      }${btn('lnext', '', icon('u-chevron-right') + 'Дальше')}${btn('lstop', '', icon('u-stop'))}</div>\
+      <details class="tb-menu"><summary>Обстановка и эффекты</summary><div>${compact()}</div></details>`;
+  }
   function full() {
     const sc = TS.sc;
     return HTM`<h2>${icon('u-music')} Звук</h2>${head()}<div class="snd-row"><label class="f">Плавный вход и уход, секунд\
@@ -339,6 +703,8 @@ const Sound = (() => {
           : ''
       }\
       </div>
+      ${chans()}<h3>Музыка: плейлисты</h3>\
+      <div class="snd-row">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>${listsHTML()}
       <h3>Файлы</h3>${fileRows()}<p>${btn('files', '', icon('u-upload') + 'Добавить файлы', '')}</p>
       <h3>Обстановка</h3><p class="muted small">Набор из нескольких дорожек по кругу. У каждой своя громкость.</p>${S.sets
         .map(setBlock)
@@ -353,7 +719,7 @@ const Sound = (() => {
   function mount(el, isFull = false) {
     el._sndFull = isFull;
     mounts.add(el);
-    el.innerHTML = isFull ? full() : compact();
+    el.innerHTML = isFull === 'music' ? music() : isFull ? full() : compact();
     if (el._snd) return el;
     el._snd = true;
     el.addEventListener('click', e => {
@@ -362,13 +728,19 @@ const Sound = (() => {
     });
     // ползунки и текст — без перерисовки (иначе ползунок теряется под мышью); выбор из списка — с перерисовкой
     el.addEventListener('input', e => e.target.dataset.sv && onInput(e.target));
-    el.addEventListener('change', e => e.target.dataset.sv && e.target.tagName === 'SELECT' && redraw());
+    el.addEventListener('change', e => e.target.dataset.sv && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') && redraw());
     return el;
   }
   function redraw() {
     for (const el of [...mounts]) {
       if (!el.isConnected) mounts.delete(el);
-      else if (!el.contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') mount(el, el._sndFull);
+      // поле, в котором набирают или двигают ползунок, не перерисовывается; галочка — можно
+      else if (
+        !el.contains(document.activeElement) ||
+        document.activeElement.tagName !== 'INPUT' ||
+        document.activeElement.type === 'checkbox'
+      )
+        mount(el, el._sndFull);
     }
   }
   // перед показом настройки перечитываются: их могло поменять другое окно (вкладка, вынесенная в окно)
@@ -392,11 +764,23 @@ const Sound = (() => {
       </label>`;
   }
   // состояние для проверок и других модулей
-  const state = () => ({ playing, live: [...live.keys()], last, vol: S.vol, mute: S.mute, gain: gain() });
+  const state = () => ({
+    playing,
+    live: [...live.keys()],
+    last,
+    vol: S.vol,
+    mute: S.mute,
+    gain: gain(),
+    music: { list: mus.lid, track: mus.tid, playing: !!mus.a, vol: mus.a ? mus.a.volume : 0 },
+    // звуки карты: id → громкость 0…1 (до общей громкости)
+    amb: Object.fromEntries([...ambs].map(([k, A]) => [k, A.v])),
+    ch: { ...S.ch },
+  });
 
   if (!PLAYER) {
     load().then(() => setInterval(watch, 1000));
     document.addEventListener('click', e => e.target.closest('[data-sndopen]') && panel());
+    document.addEventListener('click', e => e.target.closest('[data-scmplay]') && CLICK.scmplay());
     // Alt+цифра — эффект с этой клавишей; в полях ввода не мешает
     document.addEventListener('keydown', e => {
       const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
@@ -423,6 +807,43 @@ const Sound = (() => {
       await api.kvSet(KEY, S);
     },
     mount,
+    mountMusic: el => mount(el, 'music'),
+    playList: musPlay,
+    stopList: () => musStop(),
+    // звуки на карте (table-amb.js): какие слышны сейчас; файлы для списка выбора; добавить свои файлы
+    ambSet,
+    get files() {
+      return S.files;
+    },
+    pickFiles: async () => {
+      const L = await api.audioPick();
+      if (!L || !L.length) return [];
+      const ids = L.map(f => {
+        const id = uid();
+        S.files.push({ id, name: f.name, src: f.src });
+        return id;
+      });
+      save();
+      redraw();
+      return ids;
+    },
+    // музыка сцены одним значением (заготовки сцены): { scm: плейлист и дорожка, scn: набор обстановки }
+    sceneMusic(id, m) {
+      S.scm = { ...S.scm };
+      S.scn = { ...S.scn };
+      if (m && m.scm && m.scm.list) S.scm[id] = { ...m.scm };
+      else delete S.scm[id];
+      if (m && m.scn) S.scn[id] = m.scn;
+      else delete S.scn[id];
+      save();
+    },
+    // музыка сцены: разметка для вкладки «Сцены» и поле из нее (true — поле наше)
+    sceneMusicHtml,
+    sceneField(t) {
+      if (!t.dataset.sv || !t.closest('.tb-scmus')) return false;
+      onInput(t);
+      return true;
+    },
     zoneField,
     state,
     get data() {

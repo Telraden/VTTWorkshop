@@ -1,6 +1,6 @@
 import { Icons } from './icons.js';
 import { Rules } from './rules.js';
-import { $, $$, HTM, askText, clone, esc, icon, toast, uid } from './util.js';
+import { $, $$, HTM, askText, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { Table } from './table.js';
 import { G$ } from './reg.js';
 import { Secrets } from './lore-secrets.js';
@@ -60,8 +60,13 @@ function makeEvents(X) {
     {
       const lo = e.target.closest('[data-lopen]');
       if (lo) {
-        if (lo.dataset.lopen === 'lore') X.st.home = false;
-        else X.st.camps = !X.st.camps;
+        if (lo.dataset.lopen === 'lore') {
+          X.st.home = false;
+          const L = X.lastOf(X.book());
+          X.st.cat = L.cat;
+          return X.go(L.page);
+        }
+        X.st.camps = !X.st.camps;
         return X.draw();
       }
     }
@@ -90,8 +95,16 @@ function makeEvents(X) {
       X.st.home = X.st.home === true && (X.book() || {}).kind === 'setting' ? 'set' : false;
       X.st.camps = false;
       X.st.cat = '';
+      // книга открывается там, где ее оставили: последняя страница и раздел
+      if (!X.st.home) {
+        const L = X.lastOf(X.book());
+        X.st.cat = L.cat;
+        return X.go(L.page);
+      }
       return X.go(null);
     }
+    // узкий экран: от страницы обратно к списку
+    if (e.target.closest('[data-lback]')) return X.go(null);
     const a = e.target.closest('[data-lk]');
     if (a) {
       e.preventDefault();
@@ -193,7 +206,7 @@ function makeEvents(X) {
       return X.go(n, true);
     }
     if (t.dataset.ldel) {
-      if (!confirm(`Удалить страницу «${p.title}»?`)) return;
+      if (!(await askOk(`Удалить страницу «${p.title}»?`))) return;
       b.pages = b.pages.filter(x => x !== p);
       X.persist();
       return X.go(null);
@@ -342,7 +355,7 @@ function makeEvents(X) {
         ['avpp', 'Азерот: в преддверии Пылающего похода — путеводитель АвПП 1.22a (кампания)', 'wow'],
       ];
       const box = Rules.modal(
-        HTM`<h2>Справочники вселенных</h2><p class="muted">Справочники по вселенным своими словами: люди, места, фракции, боги, события со ссылками между страницами. Ставятся при первом запуске сами; здесь можно вернуть удаленный. Их можно дополнять — свои правки при обновлении не теряются.</p>${STD.map(
+        HTM`<h2>Справочники сеттингов</h2><p class="muted">Справочники по сеттингам своими словами: люди, места, фракции, боги, события со ссылками между страницами. Ставятся при первом запуске сами; здесь можно вернуть удаленный. Их можно дополнять — свои правки при обновлении не теряются.</p>${STD.map(
           ([k, n]) =>
             HTM`<label class="chk"><input type="checkbox" value="${k}"${X.db.books.some(x => x.std === k) ? ' disabled' : ' checked'}>\
               <span>${n}${X.db.books.some(x => x.std === k) ? ' — уже есть' : ''}</span></label>`
@@ -385,7 +398,7 @@ function makeEvents(X) {
       return;
     }
     if (t.dataset.lbdel) {
-      if (!confirm(`Удалить книгу «${b.name}» со всеми страницами? Сначала можно сохранить ее файлом.`)) return;
+      if (!(await askOk(`Удалить книгу «${b.name}» со всеми страницами? Сначала можно сохранить ее файлом.`))) return;
       X.db.books = X.db.books.filter(x => x !== b);
       X.db.books.forEach(x => {
         if (x.parent === b.id) delete x.parent;
@@ -509,7 +522,7 @@ function makeEvents(X) {
       return;
     }
     if (t.dataset.lgf && e.type === 'change') {
-      X.st.gf[t.dataset.lgf] = t.value;
+      X.st.gf[t.dataset.lgf] = t.type === 'checkbox' ? t.checked : t.value;
       return X.draw();
     }
     if (t.classList.contains('lr-sort') && e.type === 'change') {

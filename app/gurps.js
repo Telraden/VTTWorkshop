@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { HTM, $, clone, esc, icon, toast, uid } from './util.js';
+import { HTM, $, clone, esc, icon, toast, uid, askOk } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Gurps: () => Gurps });
 // Мастерская GURPS: свои черты, навыки, заклинания и снаряжение в формате GCS 5.
@@ -490,7 +490,7 @@ const Gurps = (() => {
           list
             .map(
               x =>
-                HTM`<li class="${x.id === cur ? 'on' : ''}"><label class="chk" title="Отметить для выгрузки"><input type="checkbox" data-gpick="${x.id}"${x.pick ? ' checked' : ''}\
+                HTM`<li class="${x.id === cur ? 'on' : ''}"><label class="chk" title="Отметить для экспорта"><input type="checkbox" data-gpick="${x.id}"${x.pick ? ' checked' : ''}\
                   >\
                   <span></span></label><button type="button" data-gsel="${x.id}"><b>${esc(x.name)}</b><small>${costLabel(x)}${
                     x.kind === 'trait' && x.tags
@@ -511,8 +511,8 @@ const Gurps = (() => {
       <button type="button" class="btn ghost sm" data-gall="1">Отметить все</button><button type="button" class="btn ghost sm" data-gnone="1">Снять все</button>\
       </div></aside>
       <section class="gu-c blk">${editor(it)}</section>
-      <aside class="gu-r blk"><h3>Выгрузка</h3>\
-      <p class="muted">Отмечено: <b>${nsel}</b>. Если ничего не отмечено, выгружается текущий раздел целиком.</p>
+      <aside class="gu-r blk"><h3>Экспорт</h3>\
+      <p class="muted">Отмечено: <b>${nsel}</b>. Если ничего не отмечено, экспортируется текущий раздел целиком.</p>
         <button type="button" class="btn" data-gex="gct">${icon('export')}Шаблон GCS (.gct)</button>\
       <p class="muted small">В gmentor: «Загрузить файл поверх текущего персонажа», либо в GCS как шаблон.</p>
         <button type="button" class="btn ghost" \
@@ -645,7 +645,7 @@ const Gurps = (() => {
         return draw();
       }
       if (b.dataset.gdel && it) {
-        if (!confirm(`Удалить «${it.name}»?`)) return;
+        if (!(await askOk(`Удалить «${it.name}»?`))) return;
         lib.items = lib.items.filter(x => x !== it);
         cur = null;
         save();

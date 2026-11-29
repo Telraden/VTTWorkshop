@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, askText, esc, icon, imgX, toast, uid } from './util.js';
+import { HTM, $, askText, esc, icon, imgX, toast, uid, askOk } from './util.js';
 import { Lore } from './lore.js';
 import { Cut } from './tokens-cut.js';
 import { makeMinis } from './tokens-minis.js';
@@ -45,6 +45,40 @@ const Tokens = (() => {
     ['mw-sixthhouse', 'Шестой Дом', 'Морровинд'],
     ['mw-ashlanders', 'Эшлендеры', 'Морровинд'],
     ['mw-daedric', 'Даэдра', 'Морровинд'],
+    ['dn-barbarian', 'Варвар', 'D&D 5.5e'],
+    ['gu-cyber', 'Киберпанк', 'GURPS'],
+    ['gu-fantasy', 'Фэнтези', 'GURPS'],
+    ['gu-horror', 'Ужасы', 'GURPS'],
+    ['gu-martial', 'Боевые искусства', 'GURPS'],
+    ['gu-modern', 'Современность', 'GURPS'],
+    ['gu-postapoc', 'Постапокалипсис', 'GURPS'],
+    ['gu-space', 'Космос', 'GURPS'],
+    ['gu-steampunk', 'Паропанк', 'GURPS'],
+    ['dn-bard', 'Бард', 'D&D 5.5e'],
+    ['dn-cleric', 'Жрец', 'D&D 5.5e'],
+    ['dn-druid', 'Друид', 'D&D 5.5e'],
+    ['dn-fighter', 'Воин', 'D&D 5.5e'],
+    ['dn-monk', 'Монах', 'D&D 5.5e'],
+    ['dn-paladin', 'Паладин', 'D&D 5.5e'],
+    ['dn-ranger', 'Следопыт', 'D&D 5.5e'],
+    ['dn-rogue', 'Плут', 'D&D 5.5e'],
+    ['dn-sorcerer', 'Чародей', 'D&D 5.5e'],
+    ['dn-warlock', 'Колдун', 'D&D 5.5e'],
+    ['dn-wizard', 'Волшебник', 'D&D 5.5e'],
+    ['gen-boss', 'Главный противник', 'Общие'],
+    ['gen-ice', 'Лед', 'Общие'],
+    ['gen-steel', 'Простая сталь', 'Общие'],
+    ['gen-stone', 'Камень', 'Общие'],
+    ['pf-alchemist', 'Алхимик', 'PF2e'],
+    ['pf-arcane', 'Арканная магия', 'PF2e'],
+    ['pf-champion', 'Чемпион', 'PF2e'],
+    ['pf-divine', 'Божественная магия', 'PF2e'],
+    ['pf-investigator', 'Сыщик', 'PF2e'],
+    ['pf-occult', 'Оккультная магия', 'PF2e'],
+    ['pf-oracle', 'Оракул', 'PF2e'],
+    ['pf-primal', 'Природная магия', 'PF2e'],
+    ['pf-swashbuckler', 'Фехтовальщик', 'PF2e'],
+    ['pf-witch', 'Ведьма', 'PF2e'],
   ];
   const frameUrl = id => `assets/frames/${['circle', 'hex', 'oct', 'dodec', 'wave'].includes(st.shape) ? st.shape : 'square'}/${id}.webp`;
   let frGrp = '',
@@ -373,7 +407,7 @@ const Tokens = (() => {
       <button type="button" class="btn ghost sm" data-tka="cut" title="Убрать фон у картинки: палочка, ластик, вернуть">${icon('u-magic-wand-bg')}Убрать фон</button>\
       </div></section>
       <section class="blk tk-r"><div class="tk-opts"></div>
-      <h3>Готово</h3><div class="row gap">\
+      <h3>Итоговый токен</h3><div class="row gap">\
       <label class="f">Размер, px<select data-tk="size">${[256, 400, 512, 1024, 2048]
         .map(n => `<option${st.size === n ? ' selected' : ''}>${n}</option>`)
         .join('')}</select>\
@@ -632,7 +666,7 @@ const Tokens = (() => {
         return;
       }
       if (b.dataset.tkd) {
-        if (!confirm('Удалить токен из библиотеки?')) return;
+        if (!(await askOk('Удалить токен из библиотеки?'))) return;
         lib = lib.filter(t => t.id !== b.dataset.tkd);
         await api.kvSet('tokens', lib);
         drawLib();

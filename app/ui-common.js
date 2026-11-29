@@ -552,13 +552,39 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
     const w = hd.closest('.w'),
       blk = hd.closest('.blk') || hd.closest('.w-in'),
       n = Math.max(0, [...w.querySelectorAll(':scope > .w-in > .blk')].indexOf(blk));
-    uiFlip(UI.fold, UI.cid, n > 0 ? w.dataset.wid + '#' + n : w.dataset.wid);
+    uiFlip(UI.fold, foldKey(), n > 0 ? w.dataset.wid + '#' + n : w.dataset.wid);
     blk.classList.toggle('folded');
   });
   // свернутые разделы отмечаются после каждой отрисовки листа
+  // Узкий экран (телефонная ширина): у свернутых разделов свой список. Блоки вкладки, кроме первых двух,
+  // по умолчанию свернуты до заголовка — вкладка короткая, нужный раздел раскрывается нажатием на заголовок.
+  const narrow = () => window.innerWidth < 720,
+    foldKey = () => (narrow() ? UI.cid + ':n' : UI.cid);
   const foldMark = () => {
     if (!UI.cid) return;
-    const L = (UI.fold || {})[UI.cid] || [];
+    UI.fold = UI.fold || {};
+    if (narrow()) {
+      const k = foldKey(),
+        seenK = k + ':seen',
+        L0 = (UI.fold[k] = UI.fold[k] || []),
+        seen = (UI.fold[seenK] = UI.fold[seenK] || []);
+      document.querySelectorAll('.tg:not(.editing)').forEach(pg =>
+        [...pg.querySelectorAll(':scope > .w[data-wid]')].forEach((w, i) => {
+          const id = w.dataset.wid;
+          if (seen.includes(id)) return;
+          seen.push(id);
+          // свернуть можно только блок с заголовком (иначе его потом не раскрыть)
+          if (
+            i >= 2 &&
+            w.querySelector(
+              ':scope > .w-in > h3:first-child, :scope > .w-in > :first-child > h3:first-child, :scope > .w-in > .blk > h3:first-child, :scope > .w-in > .blk > :first-child > h3:first-child'
+            )
+          )
+            L0.push(id);
+        })
+      );
+    }
+    const L = UI.fold[foldKey()] || [];
     document.querySelectorAll('.tg:not(.editing) > .w[data-wid]').forEach(w =>
       (w.querySelector(':scope > .w-in > .blk')
         ? w.querySelectorAll(':scope > .w-in > .blk')

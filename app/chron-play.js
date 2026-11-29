@@ -1,4 +1,4 @@
-import { HTM, esc, icon, rollAny, rollLog, toast, trayLog, uid } from './util.js';
+import { HTM, esc, icon, rollAny, rollLog, toast, trayLog, uid, askOk } from './util.js';
 import { Table } from './table.js';
 // Хроника: оракул «да или нет» и часы прогресса.
 // Оракул: вопрос, вероятность, бросок d100 кубами приложения; ответ по своей таблице, запись в журнал хроники и в журнал бросков.
@@ -112,7 +112,15 @@ function makePlay(X) {
       if (a === 'cnew') d.clocks.push({ id: uid(), name: 'Новые часы', seg: 4, fill: 0 });
       if (a === 'cplus') c.fill = Math.min(c.seg, (c.fill || 0) + 1);
       if (a === 'cminus') c.fill = Math.max(0, (c.fill || 0) - 1);
-      if (a === 'cdel' && confirm(`Удалить часы «${c.name}»?`)) d.clocks.splice(d.clocks.indexOf(c), 1);
+      if (a === 'cdel') {
+        askOk(`Удалить часы «${c.name}»?`).then(ok => {
+          if (!ok || !d.clocks.includes(c)) return;
+          d.clocks.splice(d.clocks.indexOf(c), 1);
+          X.save();
+          X.draw();
+        });
+        return true;
+      }
       if (a === 'cshow') {
         Table.handout({ title: c.name, img: '', html: `<p class="ck-ho">${clockSVG(c, 160)}</p><p>${c.fill || 0} из ${c.seg}</p>` });
         toast('Часы показаны игрокам');

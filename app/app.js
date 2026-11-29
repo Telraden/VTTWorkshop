@@ -17,6 +17,7 @@ import {
   sheetTheme,
   toast,
   uid,
+  askOk,
 } from './util.js';
 import { Icons } from './icons.js';
 import { Tpl } from './tpl.js';
@@ -54,6 +55,7 @@ const UI = { dense: true, hideTabs: [], sheetTabs: {}, fold: {}, pins: {}, cid: 
 G$.UI = UI;
 const uiSave = () =>
   api.kvSet('ui-view', { dense: UI.dense, hideTabs: UI.hideTabs, sheetTabs: UI.sheetTabs, fold: UI.fold, pins: UI.pins });
+G$.uiSave = uiSave;
 const uiApply = () => document.body.classList.toggle('dense', !!UI.dense);
 const uiFlip = (map, key, id) => {
   const l = (map[key] = map[key] || []),
@@ -113,7 +115,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.036g', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.036h', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -377,10 +379,61 @@ function defaultTpl(S, kind) {
   const t = (S.templates || []).find(x => x.id === id) || sysTpl(S, kind)[0];
   return t ? tplCopy(t) : Tpl.blank(kind, S.id);
 }
+// подпись раскладки макета: вкладки и блоки с местом и свойствами (id блоков и оформление в подпись не входят)
+const tplSig = t =>
+  JSON.stringify(
+    ((t && t.pages) || []).map(p => [
+      p.title || '',
+      p.bg || '',
+      p.bgImg ? 1 : 0,
+      [...(p.items || [])]
+        .sort((a, b) => a.y * 100 + a.x - (b.y * 100 + b.x))
+        .map(i => [
+          i.type,
+          i.x,
+          i.y,
+          i.w,
+          i.h,
+          Object.keys(i.p || {})
+            .sort()
+            .map(k => k + '=' + JSON.stringify(i.p[k]))
+            .join('&'),
+        ]),
+    ])
+  );
+// новый макет по умолчанию вместо прежнего: тема и шрифт макета остаются, вкладки и блоки сохраняют свои id
+// (по названию вкладки и виду блока) — свернутые блоки, скрытые вкладки и последняя открытая вкладка не теряются
+function freshTpl(S, old) {
+  const n = defaultTpl(S, 'screen');
+  if (!old) return n;
+  for (const k of ['theme', 'font']) if (old[k] != null) n[k] = old[k];
+  const ids = {};
+  (old.pages || []).forEach(p => (p.items || []).forEach(i => (ids[i.type] = ids[i.type] || i.id)));
+  n.pages.forEach(p => {
+    const o = (old.pages || []).find(x => x.title === p.title);
+    if (o) p.id = o.id;
+    p.items.forEach(i => {
+      if (ids[i.type]) i.id = ids[i.type];
+    });
+  });
+  return n;
+}
+// Разовый перенос макета листа: у персонажа своя копия макета. Если она совпадает с прежним макетом по умолчанию
+// (подписи прежних — S.prevTemplates), ставится новый; если пользователь менял раскладку — она остается как есть.
+// Версия макета — поле v: проверка делается один раз.
+function tplMigrate(c, S) {
+  const t = c.tpl.screen,
+    def = (S.templates || []).find(x => x.id === (S.defaultTemplates || {}).screen),
+    ver = (def && def.v) || 1;
+  if (!t || !def || (t.v || 1) >= ver) return;
+  if (((S.prevTemplates || {}).screen || []).includes(tplSig(t))) c.tpl.screen = freshTpl(S, t);
+  else t.v = ver;
+}
 function ensureTpl(c, S) {
   c.tpl = c.tpl || {};
   for (const k of ['screen', 'print']) if (!c.tpl[k]) c.tpl[k] = defaultTpl(S, k);
   delete c.layout;
+  tplMigrate(c, S);
   // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
   const t = c.tpl.screen;
   if (t && !c.mig04) {
@@ -431,6 +484,12 @@ function library(S, kind, onApply, afterSave) {
       return n;
     },
     remove: id => api.tplDelete(id),
+    // «Сбросить макет к новому виду»: текущий макет по умолчанию этой системы (для экрана — с сохранением темы и id)
+    reset: async old => {
+      const t = kind === 'screen' ? freshTpl(S, old) : defaultTpl(S, kind);
+      onApply(t);
+      return t;
+    },
   };
 }
 function factsEditor(c, it) {
@@ -469,7 +528,7 @@ function bindFacts(root, c, redraw) {
 
 // ---------- главная ----------
 const homeState = { q: '', sort: 'date', camp: '' };
-async function newChar(sysId, camp) {
+async function newChar(sysId, camp, init) {
   const sys = await api.sysGet(sysId),
     E = ENGINES[sys.engine];
   if (!E) return toast('Эта система не поддерживается в приложении', 'bad');
@@ -495,10 +554,77 @@ async function newChar(sysId, camp) {
     c.campId = camp.id;
   }
   ensureTpl(c, sys);
+  if (init) await init(c, sys);
   await api.charSave(c);
   state.step = 'name';
   state.hist = null;
   go('char', { charId: c.id, tab: 'wizard', char: null });
+}
+
+// ---------- эмблемы сбоку от листа (широкий экран): класс, раса, знак — что есть у системы ----------
+// Картинки берутся из данных системы: АвПП — эмблемы расы и класса, FoM2 — народ и знак рождения,
+// D&D и PF2e — эмблемы класса и народа (assets/emblems). Нет картинки — места не занимает.
+// народ персонажа — в единственном числе (в данных системы названия народов во множественном)
+const ONE = {
+  Бретоны: 'Бретон',
+  Имперцы: 'Имперец',
+  Норды: 'Норд',
+  Редгарды: 'Редгард',
+  Альтмеры: 'Альтмер',
+  Босмеры: 'Босмер',
+  Данмеры: 'Данмер',
+  Орсимеры: 'Орсимер',
+  Хаджиты: 'Хаджит',
+  Аргониане: 'Аргонианин',
+};
+function sideArt(v, c, S) {
+  const d = c.data || {},
+    L = S.lib || {},
+    by = (a, id) => (Array.isArray(a) ? a : []).find(x => x.id === id),
+    items = [];
+  const add = (src, kind, name) => src && items.push([src, kind, name || '']);
+  if (S.signs && S.races) {
+    const r = by(S.races, d.race),
+      g = by(S.signs, d.sign);
+    if (r) add(`systems/fom2/races/${r.id}.webp`, 'Народ', ONE[r.name] || r.name);
+    if (g) add(`systems/fom2/signs/${g.id}.webp`, 'Знак', g.name);
+  } else if (L.setting && d.origin) {
+    const r = by(L.setting.races, d.origin.race),
+      k = by(L.setting.classes, d.origin.cls);
+    if (k) add(k.icon, 'Класс', k.name);
+    if (r) add(r.icon, 'Раса', r.name);
+  } else if (S.engine === 'dnd' || S.engine === 'dnd2024') {
+    const cls = ((d.hist || [])[0] || {}).cls,
+      k = by(L.classes, cls),
+      r = by(L.species, d.species);
+    if (k) add(`assets/emblems/class-${k.id}.webp`, 'Класс', (ENGINES[S.engine].ru && ENGINES[S.engine].ru(k.id, '')) || k.name);
+    if (r) add(`assets/emblems/race-${r.id}.webp`, 'Вид', (ENGINES[S.engine].ru && ENGINES[S.engine].ru(r.id, '')) || r.name);
+  } else if (S.engine === 'pf2' || S.engine === 'pf2e') {
+    const k = by(L.classes, d.cls),
+      r = by(L.ancestries, d.anc),
+      ru = ENGINES[S.engine].ru1;
+    if (k) add(`assets/emblems/class-${k.id}.webp`, 'Класс', ru ? ru(k.id, k.name) : k.name);
+    if (r) add(`assets/emblems/race-${r.id}.webp`, 'Народ', ru ? ru(r.id, r.name) : r.name);
+  }
+  if (!items.length || !['sheet', 'texts', 'chron'].includes(state.tab)) return;
+  const box = document.createElement('aside');
+  box.className = 'side-art';
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = items
+    .map(
+      ([src, kind, name]) =>
+        `<figure><img src="${esc(src)}" alt=""><figcaption><small>${esc(kind)}</small>${esc(name)}</figcaption></figure>`
+    )
+    .join('');
+  // картинки нет на диске — фигура убирается
+  box.addEventListener(
+    'error',
+    e => {
+      if (e.target.tagName === 'IMG') e.target.closest('figure').remove();
+    },
+    true
+  );
+  v.appendChild(box);
 }
 
 // ---------- персонаж ----------
@@ -532,6 +658,8 @@ for (const [k, f] of Object.entries({
 }))
   if (!(k in G$)) G$[k] = f;
 async function charView(v) {
+  // имя персонажа — в название вкладки (новый персонаж получает имя на шаге «Концепция»)
+  setTimeout(() => Tabs.paint && Tabs.paint(), 0);
   if (charView._busy) {
     setTimeout(() => charView(v), 0);
     return;
@@ -554,6 +682,8 @@ async function charView(v) {
   }
   c.fields = c.fields || {};
   ensureTpl(c, S);
+  // история версий: изменился уровень или опыт — прежнее состояние уходит в снимок (versions.js)
+  if (G$.Versions) G$.Versions.touch(c);
   // общий календарь кампании: у персонажа кампании он включен, пока его не выключили на листе (calShared === false)
   if (c.calShared !== false && (c.campaign || c.campId)) {
     const sh = await api.kvGet(calKeyOf(c), null);
@@ -630,12 +760,14 @@ async function charView(v) {
           ${todo ? `<button type="button" class="x" data-act="next" title="К следующему невыполненному выбору">${icon('chevron')}</button>` : ''}`) +
       HTM`<button type="button" class="x" data-act="undo" title="Отменить (Ctrl+Z)">${icon('undo')}</button>\
         <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
+      `<button type="button" class="x" data-qol="versions" title="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
+      `<button type="button" class="x" data-qol="cheat" title="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
   // перерисовка той же вкладки и того же шага не сбрасывает прокрутку: ни страницы, ни списков библиотеки
   const scrKey = c.id + '|' + state.tab,
     oldCv = $('#cv', v),
-    lists = () => $$('.g-lib, .cp-list, .wz-body .sgrid', v);
+    lists = () => $$('.g-lib, .g-mine, .cp-list, .wz-body .sgrid', v);
   const keep = {
     y: window.scrollY,
     l: lists().map(x => x.scrollTop),
@@ -649,10 +781,12 @@ async function charView(v) {
     charView._busy = false;
   }
   const root = $('#cv');
+  sideArt(v, c, S);
   applyFont(root, ['sheet', 'layout'].includes(state.tab) ? c.font : null, state.tab === 'sheet');
   if (!state.hist || state.hist.id !== c.id) state.hist = { id: c.id, stack: [], redo: [], last: snapJ(c) };
   const persist = () => {
     if (Sheet.editing()) return;
+    if (G$.Versions) G$.Versions.changed(c).catch(() => {});
     clearTimeout(saveT);
     saved('…');
     saveT = setTimeout(async () => {
@@ -753,9 +887,34 @@ async function charView(v) {
           `<ul class="wz-fails"><li class="wz-fh">Не выполнено:</li>${mine.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`
         );
     };
+    // Шаги с библиотекой: списки листаются внутри своих панелей. У заголовка «У персонажа» — сколько взято (сводка всегда
+    // на виду), выбранная плитка (класс, народ, предыстория) при первом показе шага прокручивается в видимую часть списка.
+    const wzPanes = () => {
+      $$('.g-two > section:first-child > h3', root).forEach(h3 => {
+        const ul = h3.parentNode.querySelector('.g-mine'),
+          n = ul ? ul.children.length : 0;
+        let b = h3.querySelector('.g-sum');
+        if (!b) {
+          h3.insertAdjacentHTML('beforeend', ' <small class="g-sum badge"></small>');
+          b = h3.querySelector('.g-sum');
+        }
+        b.textContent = n;
+        b.title = 'Взято записей: ' + n;
+      });
+      if (!keep.same && !wzPanes.done)
+        $$('.wz-body .sgrid', root).forEach(g => {
+          const on = g.querySelector('.on');
+          if (on && g.scrollHeight > g.clientHeight + 4) g.scrollTop = Math.max(0, on.offsetTop - g.offsetTop - 8);
+        });
+      wzPanes.done = true;
+    };
     wzMarks();
+    wzPanes();
     if (root._wzObs) root._wzObs.disconnect();
-    root._wzObs = new MutationObserver(wzMarks);
+    root._wzObs = new MutationObserver(() => {
+      wzMarks();
+      wzPanes();
+    });
     root._wzObs.observe(root, { childList: true });
     // на первом шаге создания — быстрый выбор цветовой схемы листа (полная настройка остается во вкладке «Экспорт»)
     $$('.wz-theme', root.parentNode).forEach(x => x.remove());
@@ -951,15 +1110,14 @@ async function systems(v) {
   v.innerHTML = HTM`<section class="blk"><h2>Системы</h2><div class="clist">${l
     .map(
       s =>
-        HTM`<article class="citem"><div class="copen"><b>${esc(s.name)}</b><small>${esc(s.id)} · версия ${esc(s.version)} · движок ${esc(s.engine)}${ENGINES[s.engine] ? '' : ' (нет)'}\
-          ${s.builtin ? ' · встроенная' : ''}</small>\
-          </div>${s.builtin ? '' : `<button type="button" class="x" data-rm="${s.id}">×</button>`}</article>`
+        HTM`<article class="citem"><div class="copen"><b>${esc(s.name)}</b><small title="${esc(`Системное имя: ${s.id} · версия ${s.version} · правила: ${s.engine}`)}">${s.base ? 'сеттинг для ' + esc((l.find(y => y.id === s.base) || {}).name || s.base) + ' · ' : ''}${s.builtin ? 'встроенная' : 'установлена из пакета'}${ENGINES[s.engine] ? '' : ' · не работает в этой версии'}</small>\
+          </div>${s.builtin ? '' : `<button type="button" class="x" data-rm="${s.id}" title="Удалить систему">×</button>`}</article>`
     )
     .join('')}\
     </div>
     \
     <button type="button" class="btn" id="inst">Установить систему из файла</button>\
-    <p class="muted">Пакет системы — файл system.json: навыки, народы, трюки, снаряжение, правила создания и оригинальные шаблоны листа. Новая система подключается \
+    <p class="muted">Пакет системы — файл system.json: навыки, народы, трюки, снаряжение, правила создания и оригинальные макеты листа. Новая система подключается \
     таким же файлом.</p>\
     </section>`;
   const pk = h('<div id="packs"></div>');
@@ -976,7 +1134,7 @@ async function systems(v) {
       }
     }
     if (b.dataset.rm) {
-      if (!confirm('Удалить пакет системы? Персонажи останутся, но не откроются без него.')) return;
+      if (!(await askOk('Удалить пакет системы? Персонажи останутся, но не откроются без него.'))) return;
       await api.sysRemove(b.dataset.rm);
       render();
     }
@@ -1010,6 +1168,14 @@ document.addEventListener('click', async e => {
       }
       state.char = null;
       return go(b.dataset.go);
+    }
+    // пустой блок листа ведет прямо на нужный шаг «Создания» (кнопка с data-wzgo)
+    if (b.dataset.wzgo && state.char) {
+      navPush();
+      state.tab = 'wizard';
+      state.step = b.dataset.wzgo;
+      await render();
+      return navPaint();
     }
     if (b.dataset.tab) {
       if (Sheet.editing()) {
@@ -1123,6 +1289,8 @@ if (new URLSearchParams(location.search).get('player')) {
       await go('home');
       // вкладки: восстановить прошлые или открыть место, с которым пришло вынесенное окно
       await Tabs.initTabs({ state, NAV, navSnap, navTo, loreWhere: Lore.where, chronWhere: Chron.where, book: id => Lore.book(id) });
+      // приложение готово: тур, «Что нового» и другие удобства показываются после первого экрана
+      document.dispatchEvent(new CustomEvent('vtt-ready'));
     });
 
 // ?nodbg=1 выключает это и в браузере: так обход кнопок проверяет страницу в том же виде, что у пользователя.
@@ -1133,6 +1301,42 @@ if (
 )
   for (const k of Object.keys(G$))
     if (!(k in window)) Object.defineProperty(window, k, { get: () => G$[k], set: v => (G$[k] = v), configurable: true });
+// Подсказки у кнопок без подписи (−, +, ×, ‹, ›, ячейки запаса): у кнопки-значка всегда есть title и aria-label.
+// Кнопки рисуют разные модули, поэтому подпись ставится в одном месте — после любой перерисовки.
+{
+  const NAMES = {
+    '−': 'Меньше',
+    '-': 'Меньше',
+    '–': 'Меньше',
+    '+': 'Больше',
+    '×': 'Убрать',
+    '‹': 'Назад',
+    '›': 'Вперед',
+    Ж: 'Жирный',
+    К: 'Курсив',
+  };
+  const label = b => {
+    const t = b.textContent.trim();
+    if (NAMES[t]) return NAMES[t];
+    if (!t && b.classList.contains('x')) return 'Убрать';
+    if (b.classList.contains('pip')) return t ? 'Ячейка ' + t : 'Ячейка: отметить или снять';
+    return '';
+  };
+  let timer = 0;
+  const sweep = () => {
+    timer = 0;
+    document.querySelectorAll('button:not([title]):not([aria-label])').forEach(b => {
+      const n = label(b);
+      if (!n) return;
+      b.title = n;
+      b.setAttribute('aria-label', n);
+    });
+  };
+  if (typeof MutationObserver !== 'undefined')
+    new MutationObserver(() => {
+      if (!timer) timer = setTimeout(sweep, 120);
+    }).observe(document.body, { childList: true, subtree: true });
+}
 window.VTT = G$;
 
 // счетчик опыта в шапке персонажа (FoM2, PF2e)

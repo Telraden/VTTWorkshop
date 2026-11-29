@@ -35,7 +35,7 @@ const classSpells = (S, d) => {
 };
 
 // ---------- шаблоны расы и класса сеттинга ----------
-// Черты, умения и заклинания шаблона помечаются tpl: 'race' | 'class' и заменяются целиком при смене выбора.
+// Черты, навыки и заклинания шаблона помечаются tpl: 'race' | 'class' и заменяются целиком при смене выбора.
 // английское имя расовой или классовой черты по нашему переводу (names.json): правила и проверка повторов ищут его
 // («Высокий болевой порог» → High Pain Threshold); уровень и уточнение в скобках при поиске отбрасываются
 const revNames = new WeakMap();
@@ -60,7 +60,7 @@ function applyOrigin(S, d) {
   const o = (d.origin = d.origin || {}),
     R = X.races.find(r => r.id === o.race),
     K = X.classes.find(k => k.id === o.cls);
-  ['traits', 'skills', 'spells'].forEach(k => (d[k] = (d[k] || []).filter(x => !x.tpl || x.tpl === 'wealth')));
+  ['traits', 'skills', 'spells'].forEach(k => (d[k] = (d[k] || []).filter(x => !x.tpl || x.tpl === 'wealth' || x.tplOwn)));
   const trait = (t, tpl, from) => ({
     id: uid(),
     name: t.name,
@@ -71,6 +71,17 @@ function applyOrigin(S, d) {
     ...(t.features ? { features: clone(t.features) } : {}),
     tpl,
   });
+  // модификатор размера расы (таурен +1) — в размер персонажа: от него скидка на СЛ и ЕЖ (Basic Set, с. 15, 16, 19);
+  // при смене расы снимается, если его ставила раса
+  const smT = R && R.traits.find(t => /^Модификатор размера\s*[+−-]?\d+/.test(t.name));
+  if (smT) {
+    // «−2» в данных — типографский минус
+    d.sm = Number((smT.name.replace(/−/g, '-').match(/([+-]?\d+)\s*$/) || [])[1]) || 0;
+    d.smRace = true;
+  } else if (d.smRace) {
+    d.sm = 0;
+    delete d.smRace;
+  }
   if (R) {
     R.traits.forEach(t => d.traits.push(trait(t, 'race', 'Раса: ' + R.name)));
     const op = R.options && R.options.items[Number(o.opt || 0)];
@@ -247,7 +258,10 @@ function preCheck(d, C, p) {
     const hit = (d.skills || []).some(
       k => (cmpS(p.name, k.name) || (/!\s*$/.test(String(k.name || '')) && (k.covers || []).some(n => cmpS(p.name, n)))) && fits(k)
     );
-    return { ok: hit === (p.has !== false), txt: `навык ${p.name.qualifier}${p.level ? ' от ' + p.level.qualifier : ''}` };
+    const q = String(p.name.qualifier || ''),
+      Q = q.replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase()),
+      ru = (LAST_S && GURPS4.ruName(LAST_S, 's', { name: Q })) || Q;
+    return { ok: hit === (p.has !== false), txt: `навык ${ru}${p.level ? ' от ' + p.level.qualifier : ''}` };
   }
   return { ok: true, txt: '' };
 }
@@ -262,11 +276,29 @@ const preIndex = L => {
       ['o', L.traits],
       ['o', L.skills],
     ])
-      for (const x of list || []) if (x.prereqs && !M.has(k + x.name)) M.set(k + x.name, x.prereqs);
+      for (const x of list || []) {
+        const key = k + x.name;
+        if (!M.has(key)) M.set(key, []);
+        M.get(key).push({ spec: String(x.specialization || '').toLowerCase(), pre: x.prereqs || null });
+      }
     Object.defineProperty(L, '_pre', { value: M, enumerable: false });
   }
   return L._pre;
 };
+// требования записи персонажа по библиотеке: та же специализация; если специализации различаются требованиями,
+// а у персонажа другая — требований нет; если у всех вариантов одно и то же — оно
+const preOf = (S, x) => {
+  const V = preIndex(S.lib || {}).get((x.college ? 'p' : 'o') + x.name);
+  if (!V || !V.length) return null;
+  const sp = String(x.specialization || '').toLowerCase(),
+    same = V.find(v => v.spec && v.spec === sp);
+  if (same) return same.pre;
+  const J = new Set(V.map(v => JSON.stringify(v.pre)));
+  if (J.size === 1) return V[0].pre;
+  const plain = V.find(v => !v.spec);
+  return plain ? plain.pre : null;
+};
+let LAST_S = null;
 
 // уровень силы заклинателя в сеттинге: Магичность или Дарованная сила (уровень — в поле levels или числом в конце названия)
 const powerLv = d =>
@@ -292,7 +324,8 @@ const mageryNeed = pr => {
   return mgMemo.get(pr);
 };
 const spellPre = (S, d, C, s) => {
-  const pr = s.prereqs || preIndex(S.lib || {}).get((s.college ? 'p' : 'o') + s.name),
+  LAST_S = S;
+  const pr = s.prereqs || preOf(S, s),
     CS = s.college ? classSpellsFast(S, d) : null,
     Ln = CS && CS.cls && CS.cls.learn;
   if (Ln && Ln.power) {
@@ -351,8 +384,8 @@ function validate(S, d, c) {
           !over.length,
           'skills',
           over.length
-            ? `На старте не больше ${cap} очков в одном умении: ${over.map(s => s.name).join(', ')}`
-            : `В умениях не больше ${cap} очков на старте`
+            ? `На старте не больше ${cap} очков в одном навыке: ${over.map(s => s.name).join(', ')}`
+            : `В навыках не больше ${cap} очков на старте`
         );
       }
     }
@@ -367,13 +400,37 @@ function validate(S, d, c) {
     for (const [key, step, title] of [
       ['spells', 'spells', 'Заклинания'],
       ['traits', 'traits', 'Черты'],
-      ['skills', 'skills', 'Умения'],
+      ['skills', 'skills', 'Навыки'],
     ]) {
       const miss = (d[key] || []).map(x => [x, spellPre(S, d, C, x)]).filter(x => !x[1].ok);
       if (miss.length)
-        add(false, step, `${title} без выполненных требований: ` + miss.map(([x, r]) => `${nice(x.name)} (нужно: ${r.txt})`).join('; '));
+        add(
+          false,
+          step,
+          `${title} без выполненных требований: ` +
+            [
+              ...new Set(
+                miss.map(
+                  ([x, r]) =>
+                    `${GURPS4.ruName(S, key === 'spells' ? 'p' : key === 'traits' ? 't' : 's', x) || nice(x.name)}${x.specialization && !String(GURPS4.ruName(S, 's', x) || '').includes('(') ? ' (' + x.specialization + ')' : ''} (нужно: ${r.txt})`
+                )
+              ),
+            ].join('; ')
+        );
     }
   }
+  // выбор из шаблона класса (тотем шамана, заклинание на выбор) еще не сделан — строка-напоминание не должна пройти «Итог»
+  const unpicked = [...(d.spells || []), ...(d.traits || [])].filter(x => /: не выбран[оа]?$/.test(String(x.name || '')));
+  add(
+    !unpicked.length,
+    'origin',
+    unpicked.length
+      ? 'Сделай выбор на шаге «Раса и класс»: ' + unpicked.map(x => x.name.replace(/: не выбран[оа]?$/, '')).join(', ')
+      : 'Выбор класса сделан'
+  );
+  // юный дракон: облик, в котором он ходит (от него зависит кукла брони)
+  if (GURPS4.isDragon({ data: d }))
+    add(!!d.dollForm, 'origin', d.dollForm ? 'Облик дракона выбран' : 'Юный дракон: выбери облик, в котором он ходит (шаг «Раса и класс»)');
   const noName = (d.traits || []).filter(t => /@/.test(t.name));
   add(!noName.length, 'traits', noName.length ? 'Уточни названия черт: ' + noName.map(t => t.name).join(', ') : 'Названия черт уточнены');
   const noSpec = (d.skills || []).filter(

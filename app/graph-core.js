@@ -85,7 +85,8 @@ function images(paint) {
 
 // мышь на холсте: узел тащится (по отпусканию — onMoved), щелчок без движения — onPick(узел),
 // пустое место — сдвиг вида, колесо — масштаб вокруг курсора. view = { s, x, y }.
-function interact(cv, view, { hit, paint, onMoved, onPick }) {
+// onHover(узел или null) — необязательно: наведение без нажатия.
+function interact(cv, view, { hit, paint, onMoved, onPick, onHover }) {
   const pt = e => {
     const r = cv.getBoundingClientRect();
     return [(e.clientX - r.left - view.x) / view.s, (e.clientY - r.top - view.y) / view.s];
@@ -97,8 +98,15 @@ function interact(cv, view, { hit, paint, onMoved, onPick }) {
     drag = n ? { n, ox: x - n.x, oy: y - n.y, moved: false } : { pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
     cv.setPointerCapture(e.pointerId);
   };
+  let hov = null;
   cv.onpointermove = e => {
-    if (!drag) return;
+    if (!drag) {
+      if (!onHover) return;
+      const n = hit(...pt(e)) || null;
+      cv.style.cursor = n ? 'pointer' : '';
+      if (n !== hov) onHover((hov = n));
+      return;
+    }
     if (drag.pan) {
       view.x = drag.vx + e.clientX - drag.sx;
       view.y = drag.vy + e.clientY - drag.sy;
@@ -116,6 +124,9 @@ function interact(cv, view, { hit, paint, onMoved, onPick }) {
     if (!d || !d.n) return;
     if (d.moved) onMoved(d.n);
     else onPick(d.n);
+  };
+  cv.onpointerleave = () => {
+    if (onHover && hov && !drag) onHover((hov = null));
   };
   cv.onwheel = e => {
     e.preventDefault();
@@ -140,5 +151,31 @@ function frame(S, view, bg) {
   g.scale(view.s, view.s);
 }
 
-const Graph = { stage, seed, layout, images, interact, frame };
+// вписать все узлы в полотно с отступом pad (в точках экрана); r(узел) — радиус, под узлом место на подпись (below).
+// Масштаб не больше max: маленький граф не раздувается.
+function fit(N, W, H, view, o = {}) {
+  const pad = o.pad ?? 28,
+    max = o.max ?? 1.4,
+    below = o.below ?? 18,
+    r = o.r || (() => 10);
+  if (!N.length) return Object.assign(view, { s: 1, x: 0, y: 0 });
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const n of N) {
+    const k = r(n);
+    x0 = Math.min(x0, n.x - k - 40);
+    x1 = Math.max(x1, n.x + k + 40);
+    y0 = Math.min(y0, n.y - k);
+    y1 = Math.max(y1, n.y + k + below);
+  }
+  const s = Math.min(max, (W - 2 * pad) / Math.max(1, x1 - x0), (H - 2 * pad) / Math.max(1, y1 - y0));
+  view.s = s;
+  view.x = W / 2 - ((x0 + x1) / 2) * s;
+  view.y = H / 2 - ((y0 + y1) / 2) * s;
+  return view;
+}
+
+const Graph = { stage, seed, layout, images, interact, frame, fit };
 export { Graph };

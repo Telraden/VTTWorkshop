@@ -108,7 +108,7 @@ const GURPS4 = (() => {
         const X = L.setting,
           tg = X.name || 'Сеттинг';
         if (X.items) L.equipment = [...X.items, ...L.equipment];
-        // перки, классовые умения, умения оружия и техники сеттинга идут в общую библиотеку с пометкой источника
+        // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
         const tr = [
           ...(X.perks || []).map((p, i) => ({
             id: 'sp-' + i,
@@ -188,7 +188,9 @@ const GURPS4 = (() => {
   const moneyHtml = (S, d, label) => {
     const v = Number(d.money) || 0;
     if (!mrule(S))
-      return HTM`<label class="f g-money">${label}, $<input type="number" min="0" step="0.01" data-gmoney value="${v}"></label>`;
+      return GURPS4.Purse
+        ? GURPS4.Purse.html(S, d, label)
+        : HTM`<label class="f g-money">${label}, $<input type="number" min="0" step="0.01" data-gmoney value="${v}"></label>`;
     const c = Math.round(v * 100),
       part = [Math.floor(c / 10000), Math.floor((c % 10000) / 100), c % 100];
     return HTM`<div class="f g-money g-coins"><span>${label}</span><div class="row gap">${[
@@ -325,6 +327,20 @@ const GURPS4 = (() => {
         if (f.type === 'skill_bonus' && f.selection_type === 'skills_with_name' && f.name)
           b.skill.push({ cmp: f.name.compare, q: String(f.name.qualifier || '').toLowerCase(), n, src: t.name });
       }
+    // откуда прибавки к защитам — для расклада в броске
+    b.why = { dodge: [], parry: [], block: [] };
+    for (const t of d.traits || [])
+      for (const f of t.features || [])
+        if (f.type === 'attribute_bonus' && b.why[f.attribute])
+          b.why[f.attribute].push([t.ru || t.name, (Number(f.amount) || 0) * (f.per_level ? lv(t) : 1)]);
+    const cr = (d.traits || []).find(
+      t => /^(combat reflexes|боевые рефлексы)/i.test(t.en || t.name) || /^боевые рефлексы/i.test(t.ru || '')
+    );
+    if (cr && !(cr.features || []).some(f => f.type === 'attribute_bonus' && ['dodge', 'parry', 'block'].includes(f.attribute)))
+      ['dodge', 'parry', 'block'].forEach(a => {
+        b.attr[a] = (b.attr[a] || 0) + 1;
+        b.why[a].push(['Боевые рефлексы', 1]);
+      });
     return b;
   }
   const qTxt = c =>
@@ -348,9 +364,10 @@ const GURPS4 = (() => {
       bm = Math.floor(bs) + (A.bm || 0) + ab('basic_move');
     const bl = (st * st) / 5 >= 10 ? Math.round((st * st) / 5) : Math.round(((st * st) / 5) * 10) / 10;
     const row = [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
-    const wt = (d.equip || [])
-      .filter(e => !e.stored && Inv.carried(d.equip, e, 'equipped'))
-      .reduce((s, e) => s + lbs(e.weight) * (Number(e.qty) || 1), 0);
+    const wt =
+      (d.equip || [])
+        .filter(e => !e.stored && Inv.carried(d.equip, e, 'equipped'))
+        .reduce((s, e) => s + lbs(e.weight) * (Number(e.qty) || 1), 0) + (GURPS4.Purse ? GURPS4.Purse.weight(d) : 0); // монеты кошелька — тоже вес
     const encL = [1, 2, 3, 6, 10].findIndex(k => wt <= bl * k);
     const enc = encL < 0 ? 4 : encL;
     // бонус защиты щита (БЗ): ко всем активным защитам, если щит в руках (Basic Set, с. 287)
@@ -380,25 +397,38 @@ const GURPS4 = (() => {
     pts.spent = Object.values(pts).reduce((a, b) => a + b, 0);
     pts.left = (Number(d.total) || 0) - pts.spent;
     pts.disRace = disRace;
-    // в предел недостатков входит все с отрицательной ценой, в том числе сниженные атрибуты; расовые недостатки не входят (Basic Set, с. 11)
-    pts.disAttr = Object.entries(A).reduce((n, [k, v]) => n + Math.min(0, (ATTR[k] || 0) * (Number(v) || 0)), 0);
+    // прибавки к атрибутам от расового шаблона (d.tplAttr: { id шаблона: { kind, attrs } }): идут в цену шаблона
+    const raceA = {};
+    Object.values(d.tplAttr || {})
+      .filter(t => t && t.kind === 'race')
+      .forEach(t => Object.entries(t.attrs || {}).forEach(([k, v]) => (raceA[k] = (raceA[k] || 0) + (Number(v) || 0))));
+    const raceAp = Object.entries(raceA).reduce((s, [k, n]) => {
+      const c = (ATTR[k] || 0) * n;
+      return s + ((k === 'st' || k === 'hp') && smCut ? Math.trunc((c * (100 - smCut)) / 100) : c);
+    }, 0);
+    // в предел недостатков входит все с отрицательной ценой, в том числе сниженные атрибуты; расовые недостатки
+    // и расовое снижение атрибутов не входят (Basic Set, с. 11)
+    pts.disAttr = Object.entries(A).reduce((n, [k, v]) => n + Math.min(0, (ATTR[k] || 0) * ((Number(v) || 0) - (raceA[k] || 0))), 0);
     pts.disCount = pts.dis - disRace + pts.disAttr;
     // для показа (как в GURPS Game Aid): черты расы — своей строкой, остальное по видам без них;
     // стартовые и заработанные: d.ptsLog — выдачи очков после старта, d.total — всего
     const raceOf = k => (d.traits || []).filter(t => t.tpl === 'race' && kind(t) === k).reduce((n, t) => n + traitCost(t), 0);
     pts.quirkRace = raceOf('quirk');
     pts.view = {
-      attrs: ap,
+      attrs: ap - raceAp,
       adv: pts.adv + pts.perk - raceOf('adv') - raceOf('perk'),
       dis: pts.dis - disRace,
       quirk: pts.quirk - pts.quirkRace,
       skills: sk + te,
       spells: sp,
-      race: (d.traits || []).filter(t => t.tpl === 'race').reduce((n, t) => n + traitCost(t), 0),
+      race: (d.traits || []).filter(t => t.tpl === 'race').reduce((n, t) => n + traitCost(t), 0) + raceAp,
     };
     pts.earned = (Array.isArray(d.ptsLog) ? d.ptsLog : []).reduce((s, x) => s + (Number(x.pts) || 0), 0);
     pts.start = (Number(d.total) || 0) - pts.earned;
-    const magery = (d.traits || []).filter(t => /^magery/i.test(t.name) && !/0$/.test(t.name)).reduce((m, t) => Math.max(m, lv(t)), 0);
+    // Магичность или Дарованная сила (Power Investiture, B77) — прибавка к уровню заклинаний; уровень — у черты или числом в конце имени («Дарованная сила (Свет) 1»)
+    const magery = (d.traits || [])
+      .filter(t => /^(magery|power investiture|дарованная сила|магичность)/i.test(t.en || t.name) && !/ 0$/.test(t.name))
+      .reduce((m, t) => Math.max(m, t.levels != null ? lv(t) : Number((String(t.name).match(/(\d+)\s*$/) || [])[1]) || lv(t)), 0);
     return {
       st,
       dx,
@@ -445,8 +475,12 @@ const GURPS4 = (() => {
   const sBonus = (C, s) =>
     C.B.skill
       .filter(b => {
-        const n = s.name.toLowerCase();
-        return b.cmp === 'starts_with' ? n.startsWith(b.q) : b.cmp === 'contains' ? n.includes(b.q) : n === b.q;
+        // навык из шаблона сеттинга назван по-русски (en — английское), из библиотеки — по-английски: проверяются оба,
+        // со специализацией и без («Guns (Musket)»)
+        const N = [s.name, s.en, sName(s), s.en && s.specialization ? `${s.en} (${s.specialization})` : '', s.ru]
+          .filter(Boolean)
+          .map(x => String(x).toLowerCase());
+        return N.some(n => (b.cmp === 'starts_with' ? n.startsWith(b.q) : b.cmp === 'contains' ? n.includes(b.q) : n === b.q));
       })
       .reduce((x, b) => x + b.n, 0);
   // навыки-универсалы («Наука!», «Оружие!»), к которым привязан навык (поле covers универсала: имена навыков)
@@ -520,9 +554,22 @@ const GURPS4 = (() => {
     const cap = pl + (Number(s.limit) || 0);
     return { lvl: Math.min(base + up, cap), rel: Math.min(base + up, cap) - pl, attr: df.name };
   }
+  // расклад парирования для подсказки и броска: база от навыка, поправка оружия, прибавки черт и щита
+  const parryWhy = (C, lvl, mod, by) =>
+    [
+      `${by ? by + ' ' : 'навык '}${lvl}: ${lvl}/2 + 3 = ${Math.floor(lvl / 2) + 3}`,
+      mod ? `оружие ${mod > 0 ? '+' : ''}${mod}` : '',
+      ...((C.B && C.B.why && C.B.why.parry) || []).map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`),
+      C.db ? `щит +${C.db}` : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
   // кубики: "sw+1" → "2d+1" с учетом СЛ
   function dice(str, C) {
-    let s = String(str || '').trim(),
+    // «2к+1» (русская к, как в книгах и данных сеттинга) — те же кубы, что «2d+1»
+    let s = String(str || '')
+        .trim()
+        .replace(/(\d)\s*[кК](?=[\d\s+-]|$)/g, '$1d'),
       m = s.match(/^(thr|sw)\s*([+-]\s*\d+)?\s*(.*)$/i);
     if (!m) return s;
     const b = (m[1].toLowerCase() === 'sw' ? C.sw : C.thr).match(/(\d+)d([+-]\d+)?/),
@@ -622,16 +669,16 @@ const GURPS4 = (() => {
             bestName = nm;
           }
         }
-        // балансировка оружия (качество): поправка к умению этим предметом
-        if (best != null) best += Number(e.wsk) || 0;
+        // балансировка оружия (качество): поправка к навыку этим предметом
+        if (best != null) best += GURPS4.wskOf(d, e);
         const bp = bowProps(e, w, C);
         if (bp && !bp.usable) best = null;
-        // Нехватка СЛ (Basic Set, с. 270): −1 к умению за каждую недостающую единицу до минимальной СЛ оружия.
+        // Нехватка СЛ (Basic Set, с. 270): −1 к навыку за каждую недостающую единицу до минимальной СЛ оружия.
         // У луков и арбалетов своя СЛ — они разобраны выше.
         const needST = bp ? 0 : Number((String(w.strength || '').match(/\d+/) || [])[0]) || 0,
           lackST = Math.max(0, needST - C.st);
         if (lackST && best != null) best -= lackST;
-        const wnote = [...(bp ? bp.note : []), ...(lackST ? [`СЛ ${C.st} ниже нужной ${needST}: −${lackST} к умению (B270)`] : [])].join(
+        const wnote = [...(bp ? bp.note : []), ...(lackST ? [`СЛ ${C.st} ниже нужной ${needST}: −${lackST} к навыку (B270)`] : [])].join(
           '; '
         );
         const pm = String(w.parry || '').match(/[-+]?\d+/),
@@ -654,6 +701,7 @@ const GURPS4 = (() => {
           ...(bp || wnote ? { note: wnote } : {}),
           parry:
             w.parry && !/no/i.test(w.parry) && best != null ? Math.floor(best / 2) + 3 + (pm ? Number(pm[0]) : 0) + C.parryBonus : null,
+          parryWhy: w.parry && !/no/i.test(w.parry) && best != null ? parryWhy(C, best, pm ? Number(pm[0]) : 0) : '',
           parryTag: String(w.parry || '').replace(/[-+]?\d+/, ''),
           block:
             w.block && !/no/i.test(w.block) && best != null ? Math.floor(best / 2) + 3 + (bm ? Number(bm[0]) : 0) + C.blockBonus : null,
@@ -703,7 +751,8 @@ const GURPS4 = (() => {
           rof: '',
           rcl: '',
           shots: '',
-          parry: null,
+          parry: kick ? null : Math.floor(opts[0][0] / 2) + 3 + C.parryBonus,
+          parryWhy: kick ? '' : parryWhy(C, opts[0][0], 0, opts[0][1]),
           parryTag: '',
           block: null,
           st: '',
@@ -776,15 +825,17 @@ const GURPS4 = (() => {
         .trim(),
       tr = t => (N.x || {})[t] || t;
     let ru = K[full] || K[base],
-      spec = m[3] ? tr(m[3]) : (full.match(/\[([^\]]*)\]/) || [])[1] || '';
+      spec = m[3] ? tr(m[3]) : tr((full.match(/\[([^\]]*)\]/) || [])[1] || '');
     if (!ru) {
-      // составные названия: «Language: Orcish», «Dislikes Cats», «Military Rank»
+      // составные названия: «Language: Orcish», «Dislikes Cats», «Military Rank»; подстановка [Limb] — уже в spec,
+      // в остатке названия ее нет (иначе «Выкручивание ([Limb], Limb)»)
       const b = m[1] || full,
         c = b.indexOf(': '),
-        pre = Object.keys(N.pre || {}).find(k => b.startsWith(k + ' '));
-      if (c > 0 && K[b.slice(0, c)]) [ru, spec] = [K[b.slice(0, c)], [b.slice(c + 2), spec].filter(Boolean).join(', ')];
-      else if (pre) [ru, spec] = [N.pre[pre], [b.slice(pre.length + 1), spec].filter(Boolean).join(', ')];
-      else if (kind === 't' && / Rank$/.test(b)) [ru, spec] = [K.Rank, [b.slice(0, -5), spec].filter(Boolean).join(', ')];
+        pre = Object.keys(N.pre || {}).find(k => b.startsWith(k + ' ')),
+        join = r => [...new Set([r.replace(/\[[^\]]*\]/g, '').trim(), spec].filter(Boolean))].join(', ');
+      if (c > 0 && K[b.slice(0, c)]) [ru, spec] = [K[b.slice(0, c)], join(b.slice(c + 2))];
+      else if (pre) [ru, spec] = [N.pre[pre], join(b.slice(pre.length + 1))];
+      else if (kind === 't' && / Rank$/.test(b)) [ru, spec] = [K.Rank, join(b.slice(0, -5))];
     }
     return ru ? ru + (spec ? ` (${spec})` : '') : '';
   };
@@ -863,9 +914,9 @@ const GURPS4 = (() => {
     const k = (tg.match(/Supernatural|Exotic|Social|Mental|Physical/) || ['Physical'])[0].toLowerCase();
     return `trait-${k}-${dis ? 'dis' : 'adv'}`;
   };
-  // значок снаряжения: оружие — значок его умения, иначе по виду предмета (метки, название)
+  // значок снаряжения: оружие — значок его навыка, иначе по виду предмета (метки, название)
   const EQI = [
-    [/Shield|щит/i, 'shield'],
+    [/Shield|(^|[^а-яё])щит/i, 'shield'],
     [/Armor|Headgear|Gloves|Footwear|Suit|брон|доспех|шлем|перчат|ботин|сапог|кольчуг/i, 'u-armor'],
     [/magazine|clip|обойм|магазин/i, 'u-magazine'],
     [/Ammunition|AmmoType|патрон|стрел|болт|\bпул/i, 'u-ammo'],
@@ -885,12 +936,481 @@ const GURPS4 = (() => {
     [/Camping|Survival|Food|веревк|палатк|спальн|фляг|бурдюк|паек|пайк|пищ|еда|флакон/i, 'package'],
     [/Tools|Thief|инструмент|набор|kit|лаборат|отмычк|снаряжени/i, 'u-builder-item'],
   ];
+  // цветной значок предмета (app/assets/items, листы из design/icons-leonardo): по названию, от частного к общему
+  const NB = '(^|[^а-яёa-z])';
+  const R = (src, n) => [new RegExp(src, 'i'), n];
+  const ITEM_ART = [
+    R('shoulder quiver|наплечный колчан', 'quiver-shoulder'),
+    R('nunchaku|нунчак', 'nunchaku'),
+    R('kusari|кусари', 'kusari'),
+    R('scythe|' + NB + 'коса([^а-яё]|$)', 'scythe'),
+    R(NB + 'sai([^a-z]|$)|' + NB + 'сай([^а-яё]|$)', 'sai'),
+    R('wooden stake|деревянный кол', 'stake'),
+    R('crowbar|' + NB + 'лом([^а-яё]|$)', 'crowbar'),
+    R('chainsaw|бензопил', 'chainsaw'),
+    R('baton|nightstick|blackjack|дубинка|электропогонялк|cattle prod', 'baton'),
+    R('combat fan|war fan|веер', 'war-fan'),
+    R(NB + 'cane([^a-z]|$)|трость', 'cane'),
+    R('bolas?([^a-z]|$)|бола', 'bolas'),
+    R('lasso|lariat|лассо|аркан', 'lasso'),
+    R('shuriken|сюрикен', 'shuriken'),
+    R(NB + 'dart([^a-z]|$)|plumbata|плюмбат', 'dart'),
+    R('shoulder holster|кобура наплечная|наплечная кобура', 'holster-shoulder'),
+    R('holster|кобур', 'holster-belt'),
+    R('lorica|segmentata|лорика|сегментат', 'armor-segmented'),
+    R('laminar|ламинарн', 'armor-laminar'),
+    R('buff coat|buff leather|колет', 'coat-buff'),
+    R('loincloth|набедренн', 'loincloth-fur'),
+    R('mail sleeves|кольчужные рукава', 'sleeves-mail'),
+    R('sleeves|рукава', 'sleeves-cloth'),
+    R('leather skirt|studded skirt|юбка', 'skirt-studded'),
+    R('^(?!.*(шлем|helm|забрал|visor)).*(flak|trauma plate|armor plate|противоосколочн|бронепластин)', 'vest-flak'),
+    R('nbc suit|hazmat|рхб', 'suit-hazmat'),
+    R(
+      '^(?!.*(шлем|helm|забрал|visor)).*(combat hardsuit|battlesuit|space armor|боевой (жесткий )?скафандр|космическая броня)',
+      'suit-combat'
+    ),
+    R('^(?!.*(шлем|helm|забрал|visor)).*(vacc suit|space suit|скафандр)', 'suit-space'),
+    R('ballistic suit|tactical suit|баллистический костюм|тактический костюм', 'suit-ballistic'),
+    R('parachute|парашют', 'parachute'),
+    R('scuba|aqualung|акваланг', 'scuba'),
+    R('suitcase|attache|чемодан', 'suitcase'),
+    R('antibiotic|antitoxin|антибиотик|противояди|таблетк', 'antibiotics'),
+    R('skeletal (horse|steed)|скелетный конь', 'mount-skeletal'),
+    R('mechanostrider|механостраус|крылобег', 'mount-ostrich'),
+    R('saber ?cat|nightsaber|саблезуб', 'mount-sabercat'),
+    R('raptor|раптор', 'mount-raptor'),
+    R('kodo|кодо|elekk|элекк', 'mount-kodo'),
+    R('(^|\\| )(ram|баран)( \\||$)', 'mount-ram'),
+    R('(^|\\| )(wolf|волк)( \\||$)', 'mount-wolf'),
+    R('(^|\\| )(horse|лошадь|конь)( \\||$)' + '|боевой ездовой|warhorse|боевой конь', 'mount-horse'),
+    R('copper (coin|farthing)|медн(ая|ый) (монет|фартинг)', 'coin-copper'),
+    R('silver coin|серебряная монета', 'coin-silver'),
+    R('gold coin|золотая монета', 'coin-gold'),
+    R('powerstone|камень силы', 'powerstone'),
+    R('thread|' + NB + 'нить', 'thread'),
+    R(NB + 'bait|наживк', 'bait-jar'),
+    R('handcuff|наручник', 'handcuffs'),
+    R('bug (detector|stomper|sweeper)|глушилка', 'bug-detector'),
+    R(NB + 'bug([^a-z]|$)|жучок', 'bug'),
+    R('disguise|маскировк', 'disguise-kit'),
+    R('beacon|радиомаяк', 'beacon'),
+    R('television|телевизор', 'tv'),
+    R('typewriter|пишущая машинк', 'typewriter'),
+    R('binocular|бинокл', 'binoculars'),
+    R('night.?vision|ночного видения', 'nvg'),
+    R('video ?camera|camcorder|видеокамер', 'videocam'),
+    R('camera|фотоаппарат|камера', 'camera'),
+    R('satellite phone|спутниковый телефон', 'satphone'),
+    R('cell ?phone|mobile phone|сотовый|' + NB + 'телефон', 'phone'),
+    R('recorder|диктофон', 'recorder'),
+    R('batter(y|ies)|батаре', 'batteries'),
+    R(NB + 'gps([^a-z]|$)', 'gps'),
+    R('saddlebag|седельн', 'saddlebags'),
+    R('war saddle|боевое седло', 'saddle-war'),
+    R('saddle|седло', 'saddle'),
+    R('bridle|уздечк|удила', 'bridle'),
+    R('horseshoe|подков', 'horseshoes'),
+    R(NB + 'spurs|шпоры', 'spurs'),
+    R('stirrup|стремена', 'stirrups'),
+    R('formal (wear|clothes|clothing)|парадная одежда', 'clothes-formal'),
+    R('winter cloth|зимняя одежда', 'clothes-winter'),
+    R('ordinary cloth|' + NB + 'clothes|' + NB + 'clothing|одежда', 'clothes'),
+    R('cosmetic|makeup|косметик', 'cosmetics'),
+    R('candle|свеч', 'candle'),
+    R('match(es)?([^a-z]|$)|спичк', 'matches'),
+    R('gasoline|kerosene|fuel|бензин|керосин|канистр', 'fuel-can'),
+    R('life jacket|life vest|спасательный жилет', 'life-jacket'),
+    R('bandage|бинт', 'bandages'),
+    R(NB + 'saw([^a-z]|$)|' + NB + 'пила', 'saw'),
+    R('whetstone|точильн', 'whetstone'),
+    R('blacksmith|smith.?s hammer|кузнечный молот', 'hammer-smith'),
+    R('miner|шахтер', 'pickaxe-miner'),
+    R('skinning|снятия шкур', 'knife-skinning'),
+    R('fishing|fishhook|рыболов|удочк', 'fishing-rod'),
+    R(NB + 'scales?([^a-z]|$)|balance and weights|весы', 'scales'),
+    R('knitting|вязальн', 'knitting'),
+    R('spinning wheel|прялк', 'spinning-wheel'),
+    R('wheelbarrow|тачка', 'wheelbarrow'),
+    R('plow|plough|плуг', 'plow'),
+    R('tool ?kit|набор инструмент', 'toolkit'),
+    R('climbing|альпинист', 'climbing-gear'),
+    R('grappl|крюк-кошк', 'grapple'),
+    R('iron spike|piton|костыль', 'spike'),
+    R('cable|' + NB + 'трос', 'cable'),
+    R('copper ore|медная руда', 'ore-copper'),
+    R('(silver|gold|mithril|thorium|truesilver) ore|(серебряная|золотая|мифриловая|ториевая) руда|руда истинного серебра', 'ore-silver'),
+    R(NB + 'ore([^a-z]|$)|руда|темное железо', 'ore-iron'),
+    R('flatbread|лепешк', 'flatbread'),
+    R('bread|хлеб', 'bread'),
+    R(NB + 'pie([^a-z]|$)|пирог', 'pie'),
+    R('apple|яблок', 'apple'),
+    R('banana|банан', 'banana'),
+    R('jerky|вялен', 'jerky'),
+    R(NB + 'ham([^a-z]|$)|окорок', 'ham'),
+    R('roast|жарен|блюдо', 'roast'),
+    R('cheese|' + NB + 'сыр([^а-яё]|$)', 'cheese'),
+    R(NB + 'fish([^a-z]|$)|рыба', 'fish'),
+    R(NB + 'wine|' + NB + 'вино', 'wine'),
+    R(NB + 'ale([^a-z]|$)|beer|' + NB + 'эль([^а-яё]|$)|пиво', 'ale'),
+    R('quiver|колчан', 'quiver'),
+    R('ointment|' + NB + 'мазь', 'jar-ointment'),
+    R('salve|бальзам', 'tin-salve'),
+    R('pastille|lozenge|пастилк', 'pastilles'),
+    R('^(?!.*(grenade|гранат|порох)).*(' + NB + 'powder|порошок)', 'pouch-powder'),
+    R('lead (vial|flask)|свинцовый флакон', 'vial-lead'),
+    R('crystal (vial|flask)|хрустальный флакон', 'vial-crystal'),
+    R('empty (vial|flask|bottle)|пустой флакон|' + NB + 'vial|флакон|пузырек', 'vial-empty'),
+    R('mortar|ступк', 'mortar'),
+    R('dropper|пипетк|капли', 'dropper'),
+    R('мироцвет|сребролист|магороз|королевская кровь|златошип', 'herbs-flowers'),
+    R(NB + 'herbs?([^a-z]|$)|трав[аы]', 'herbs'),
+    R('arbalest|heavy crossbow|тяжелый арбалет|арбалет с воротом', 'crossbow-heavy'),
+    R('harpoon|гарпун', 'harpoon'),
+    R(NB + 'net([^a-z]|$)|' + NB + 'сеть', 'net'),
+    R(NB + 'whip|кнут|хлыст', 'whip'),
+    R('sickle|серп', 'sickle'),
+    R('matchlock|handgonne|фитильн|ручниц', 'gun-matchlock'),
+    R('flamethrower|огнемет', 'flamethrower'),
+    R('rocket|bazooka|' + NB + 'atgm|' + NB + 'law([^a-z]|$)|базук|гранатомет|птур|ракетниц', 'launcher'),
+    R('heavy machine gun|' + NB + 'hmg|крупнокалиберный пулемет|станковый пулемет', 'mg-heavy'),
+    R('^(?!.*(submachine|пистолет-пулемет)).*(machine gun|' + NB + 'lmg|пулемет)', 'lmg-light'),
+    R('gauss|гаусс', 'rifle-gauss'),
+    R('blaster rifle|laser rifle|бластерная винтовк|лазерная винтовк', 'rifle-blaster'),
+    R('lever-action|lever action|рычажн', 'rifle-lever'),
+    R('semi-auto(matic)? rifle|self-loading rifle|automatic rifle|самозарядная винтовк|автоматическая винтовк', 'rifle-semi'),
+    R('bolt-action|bolt action|продольно-скольз', 'rifle-bolt'),
+    R('double.{0,12}shotgun|двуствол', 'shotgun-double'),
+    R('auto shotgun|автоматический дробовик', 'shotgun-auto'),
+    R('pump.{0,10}shotgun|помпов', 'shotgun-pump'),
+    R(NB + 'tent([^a-z]|$)|палатк', 'tent'),
+    R('thermos|термос', 'thermos'),
+    R('camp stove|stove|горелк|плитк|примус', 'camp-stove'),
+    R(NB + 'mug([^a-z]|$)|' + NB + 'cup([^a-z]|$)|кружк', 'mug'),
+    R('folding chair|camp chair|складн(ой|ое) (стул|кресл)', 'camp-chair'),
+    R('air mattress|inflatable|pillow|надувн|подушк|матрас', 'air-pillow'),
+    R('plastic bag|ziploc|пластиков(ый|ые) (пакет|мешок)|' + NB + 'пакет', 'plastic-bag'),
+    R(NB + 'bottle|бутыл', 'bottle'),
+    R('blanket|одеял|плед', 'blanket'),
+    R('cooler|ice chest|термоконтейнер|сумка-холодильник', 'cooler-box'),
+    R('bicycle|велосипед', 'veh-bicycle'),
+    R('sport ?bike|спортбайк', 'veh-sportbike'),
+    R('motorcycle|мотоцикл', 'veh-motorcycle'),
+    R(NB + 'atv([^a-z]|$)|квадроцикл', 'veh-atv'),
+    R('jeep|' + NB + 'suv([^a-z]|$)|внедорожник|джип', 'veh-jeep'),
+    R(NB + 'truck|грузовик|фургон', 'veh-truck'),
+    R('sedan|automobile|' + NB + 'car([^a-z]|$)|автомобил|легков(ой|ая|ушк)', 'veh-car'),
+    R('carriage|coach|карет|экипаж|дилижанс', 'veh-carriage'),
+    R(NB + 'wagon|повозк', 'veh-wagon'),
+    R(NB + 'cart([^a-z]|$)|телег|тележк', 'veh-cart'),
+    R('laptop|notebook computer|ноутбук', 'laptop'),
+    R('computer|компьютер|терминал', 'computer'),
+    R('searchlight|spotlight|прожектор', 'searchlight'),
+    R('shoulder bag|satchel|сумка через плечо|наплечная сумк|ягдташ', 'bag-shoulder'),
+    R('motorcycle helmet|crash helmet|мотошлем|мотоциклетный шлем', 'helmet-moto'),
+    R('riot helmet|шлем с забралом-сетк|противоударный шлем', 'helmet-riot'),
+    R('morion|cabasset|морион|кабассет', 'head-morion'),
+    R('armet|bascinet|sallet|close helm|армет|бацинет|салад|закрытый шлем', 'head-armet'),
+    R('visored helm|шлем с забралом', 'head-visor-1'),
+    R('headset radio|radio headset|рация-гарнитур', 'radio-headset'),
+    R('silenced pistol|suppressed pistol|бесшумный пистолет', 'gun-pistol-silenced'),
+    R('silenced revolver|бесшумный револьвер', 'gun-revolver-silenced'),
+    R('radio|' + NB + 'рация|walkie|радиоприемник', 'radio'),
+    R('blunderbuss|мушкетон', 'blunderbuss'),
+    R('ammo belt|ammunition belt|патронная лента|пулеметная лента', 'ammo-belt'),
+    R('crest|гербов(ый|ая) щит', 'shield-crest'),
+    R('suit of armor|full plate|полный (латный )?доспех|комплект (доспех|брон)', 'armor-suit'),
+    R('medic(al)? (pack|bag|backpack)|медицинск(ий|ая) (рюкзак|сумк|укладк)', 'medic-pack'),
+    R('first aid|first-aid|аптечк', 'medkit'),
+    R('flashlight|фонарик|тактический фонарь', 'flashlight'),
+    R('ballistic gloves|tactical gloves|баллистические перчат|тактические перчат', 'gloves-tactical'),
+    R('balaclava|балаклав|подшлемник-маск', 'balaclava'),
+    R('headphone|headset|earmuff|hearing protect|наушник|гарнитур', 'headphones'),
+    R('canteen|фляг', 'canteen'),
+    R('lighter|зажигалк', 'lighter'),
+    R(NB + 'flare|фальшфейер|сигнальн(ый|ая) (факел|огонь|шашк)', 'flare'),
+    R('gas mask|противогаз', 'gasmask'),
+    R('ballistic helmet|frag helmet|kevlar helmet|баллистический шлем|кевларов(ый|ая) (шлем|каск)|' + NB + 'каска', 'helmet-ballistic'),
+    R('tactical vest|load-bearing|ballistic vest|flak|бронежилет|разгрузк|тактический жилет', 'vest-tactical'),
+    R('laser sight|targeting laser|лазерн(ый|ая) (прицел|целеуказ)|целеуказател', 'laser-sight'),
+    R(NB + 'scope([^a-z]|$)|telescopic sight|оптический прицел|' + NB + 'прицел', 'scope'),
+    R('grenade|гранат', 'grenade'),
+    R('survival knife|combat knife|bayonet|боевой нож|армейский нож|штык', 'knife-combat'),
+    R('submachine|' + NB + 'smg([^a-z]|$)|machine pistol|пистолет-пулемет', 'gun-smg'),
+    R('sniper|снайперск', 'gun-sniper'),
+    R('shotgun|дробовик|ружье', 'gun-shotgun'),
+    R('revolver|револьвер', 'gun-revolver'),
+    R('assault rifle|assault carbine|battle rifle|автомат([^а-яё]|$)|штурмовая винтовк', 'gun-rifle'),
+    R(NB + 'rifle|carbine|винтовк|карабин', 'gun-sniper'),
+    R('auto pistol|' + NB + 'pistol|пистолет', 'gun-pistol'),
+    R(NB + 'wand([^a-z]|$)|волшебная палочк|' + NB + 'жезл', 'wand-wood'),
+    R('wizard.?s staff|magic staff|mage staff|посох (мага|волшебн|чародея)|магический посох', 'staff-crystal'),
+    R('rune|руна|руны|рунн', 'rune-stone'),
+    R('talisman|талисман|оберег', 'talisman'),
+    R('totem|тотем', 'totem'),
+    R('lockpick|отмычк', 'lockpicks'),
+    R('first aid|first-aid|medical kit|surgical|аптечк|сумка лекаря|набор лекаря|хирургическ', 'healing-kit'),
+    R('telescope|spyglass|подзорн', 'spyglass'),
+    R(NB + 'torch([^a-z]|$)|факел', 'torch'),
+    R(NB + 'chest([^a-z]|$)|сундук|ларец', 'chest'),
+    R(NB + 'rations?([^a-z]|$)|паек|пайк|провизи', 'rations'),
+    R('^(?!.*(спальн|sleeping)).*(' + NB + 'sack([^a-z]|$)|мешок)', 'sack'),
+    R('pouch|подсумок|поясная сумк', 'pouch'),
+    R('spellbook|spell book|grimoire|гримуар|книга заклинан', 'spellbook'),
+    R('scroll|свиток', 'scroll'),
+    R('potion|elixir|зель|эликсир', 'potion-vial'),
+    R('crystal ball|' + NB + 'orb([^a-z]|$)|хрустальный шар|' + NB + 'сфера', 'orb'),
+    R('signet|печатк', 'ring-signet'),
+    R(NB + 'ring([^a-z]|$)|' + NB + 'кольцо|перстень', 'ring'),
+    R('amulet|амулет|медальон', 'amulet'),
+    R('pendant|кулон|подвеск', 'pendant'),
+    R('bracelet|браслет', 'bracelet'),
+    R('brooch|брошь|брошк|фибул', 'brooch'),
+    R('backpack|рюкзак|ранец', 'backpack'),
+    R('bedroll|sleeping bag|спальн|скатк|одеяло', 'bedroll'),
+    R(NB + 'rope|веревк|канат', 'rope'),
+    R('lantern|фонарь', 'lantern'),
+    R(NB + 'map([^a-z]|$)|' + NB + 'карта', 'map'),
+    R('compass|компас', 'compass'),
+    R('waterskin|canteen|wineskin|бурдюк|фляг', 'waterskin'),
+    R('cooking pot|cookpot|котел|котелок', 'cookpot'),
+    R('tinderbox|flint and steel|огниво', 'tinderbox'),
+    R('shovel|spade|лопат', 'shovel'),
+    R('pickaxe|' + NB + 'pick([^a-z]|$)|кирк', 'pickaxe'),
+    R('purse|кошел', 'coin-purse'),
+    R('crossbow bolt|арбалетн(ый|ые) болт|' + NB + 'болт', 'bolts'),
+    R(NB + 'arrow|' + NB + 'стрел[аы]', 'arrows'),
+    R('crossbow|арбалет', 'crossbow'),
+    R('longbow|длинный лук', 'bow-long'),
+    R('composite bow|recurve|составной лук', 'bow-recurve'),
+    R(NB + 'bow([^a-z]|$)|' + NB + 'лук([^а-яё]|$)', 'bow-short'),
+    R(NB + 'sling|пращ', 'sling'),
+    R('blowpipe|blowgun|духов', 'blowgun'),
+    R(NB + 'bolas|болас', 'bolas'),
+    R('musket|мушкет', 'musket'),
+    R('flintlock|кремнев', 'pistol-flint'),
+    R('throwing knife|метательн(ый|ые) нож', 'throwing-knife'),
+    R('throwing axe|метательн(ый|ые) топор', 'throwing-axe'),
+    R('javelin|дротик|метательное копь', 'javelin'),
+    R('stiletto|стилет', 'blade-stiletto'),
+    R('dagger|кинжал|main-gauche', 'blade-dagger'),
+    R('katana|катан', 'blade-katana'),
+    R('rapier|рапир|smallsword|шпаг', 'blade-rapier'),
+    R('saber|sabre|сабл|cutlass|абордаж', 'blade-saber'),
+    R('scimitar|ятаган|шамшир|скимитар', 'blade-scimitar'),
+    R('falchion|фальшион', 'blade-falchion'),
+    R('machete|мачете', 'blade-machete'),
+    R('cleaver|тесак', 'blade-cleaver'),
+    R('greatsword|two-handed sword|двуручный меч|bastard sword|полуторн', 'blade-great'),
+    R('shortsword|short sword|короткий меч', 'blade-short'),
+    R('broadsword|широкий меч|палаш', 'blade-broad'),
+    R('longsword|длинный меч', 'blade-long'),
+    R(NB + 'sword|' + NB + 'меч', 'blade-arming'),
+    R(NB + 'knife|' + NB + 'нож([^а-яё]|$)', 'blade-knife'),
+    R('hatchet|топорик', 'axe-hatchet'),
+    R('great axe|greataxe|секир|двуручный топор', 'axe-great'),
+    R(NB + 'axe|топор', 'axe-battle'),
+    R('morningstar|morning star|моргенштерн', 'flail-morning'),
+    R(NB + 'flail|' + NB + 'цеп([^а-яё]|$)|кистен', 'flail-ball'),
+    R(NB + 'maul|кувалд', 'hammer-maul'),
+    R('warhammer|war hammer|' + NB + 'молот', 'hammer-war'),
+    R(NB + 'mace|булав', 'mace-flanged'),
+    R(NB + 'club|дубин|палиц|knobbed', 'club-studded'),
+    R('quarterstaff|' + NB + 'staff|посох|' + NB + 'шест([^а-яё]|$)', 'staff-quarter'),
+    R('halberd|алебард', 'pole-halberd'),
+    R('glaive|глеф|naginata|нагинат', 'pole-glaive'),
+    R(NB + 'pike|' + NB + 'пик[аиу]([^а-яё]|$)', 'pole-pike'),
+    R(NB + 'spear|копь', 'pole-spear'),
+    R('buckler|баклер', 'shield-buckler'),
+    R('large shield|tower shield|большой щит|ростов', 'shield-tower'),
+    R('medium shield|средний щит', 'shield-heater'),
+    R('kite shield|каплевид', 'shield-kite'),
+    R(NB + 'shield|' + NB + 'щит', 'shield-round'),
+    R('gauntlet|латные (рукавиц|перчат)', 'gauntlets-plate'),
+    R('mitten|варежк|рукавиц', 'mittens-fur'),
+    R('steel bracer|стальные наруч', 'bracers-steel'),
+    R('bracer|vambrace|наруч(?!ник)', 'bracers-leather'),
+    R('mail gloves|кольчужные перчат', 'gloves-mail'),
+    R('cloth gloves|тканевые перчат', 'gloves-cloth'),
+    R('glove|перчат', 'gloves-leather'),
+    R('great helm|greathelm|топфхельм|большой шлем', 'head-great'),
+    R('barbute|барбют', 'head-barbute'),
+    R('mail coif|кольчужный (койф|капюшон)', 'head-mail'),
+    R(NB + 'coif|подшлемник', 'head-coif'),
+    R(NB + 'hood([^a-z]|$)|капюшон', 'head-hood'),
+    R('circlet|диадем|венец|обруч', 'head-circlet'),
+    R('leather helm|leather cap|кожаный шлем', 'head-leather'),
+    R('pot-helm|pot helm|' + NB + 'helm|шлем', 'head-open'),
+    R(NB + 'hat([^a-z]|$)|шляп', 'head-magehat'),
+    R('шапк|кепк|бандан', 'head-cap'),
+    R('sabaton|sollerets|латные (ботин|сапог)', 'boots-plate'),
+    R('sandal|сандал', 'boots-sandals'),
+    R(NB + 'shoes|туфл|башмак', 'boots-shoes'),
+    R(NB + 'boots|сапог', 'boots-leather'),
+    R('greaves|понож', 'legs-greaves'),
+    R('mail leggings|кольчужные (штан|чулк)', 'legs-mail'),
+    R('leather (leggings|pants)|кожаные штан', 'legs-leather'),
+    R('leggings|trousers|штаны|брюки', 'legs-cloth'),
+    R(NB + 'kilt|килт', 'legs-kilt'),
+    R('pauldron|наплеч', 'shoulders-plate'),
+    R('brigandine|бригантин', 'body-brigandine'),
+    R('lamellar|ламелляр', 'body-lamellar'),
+    R('breastplate|нагрудник', 'body-breastplate'),
+    R('corselet|cuirass|кирас|plate armor|латн(ый|ая|ые) (доспех|брон)|' + NB + 'латы', 'body-plate'),
+    R('scale armor|чешуйчат', 'body-scale'),
+    R('mail (shirt|hauberk|armor)|кольчуг', 'body-mail'),
+    R('gambeson|cloth armor|стеган', 'body-gambeson'),
+    R('leather (armor|jacket)|кожан(ый|ая) (доспех|брон|куртк)', 'body-jerkin'),
+    R('fur (coat|armor)|шуба', 'body-furcoat'),
+    R(NB + 'robe|мантия|ряса|балахон', 'body-robe'),
+    R('hooded cloak|плащ с капюшон', 'cloak-hooded'),
+    R(NB + 'cloak|' + NB + 'плащ([^а-яё]|$)', 'cloak-long'),
+    R(NB + 'cape([^a-z]|$)|накидк', 'cloak-short'),
+    R(NB + 'shirt|рубах|рубашк|туник', 'body-shirt'),
+    R(NB + 'belt|' + NB + 'пояс([^а-яё]|$)|ремень', 'belt-leather'),
+  ];
+  // какие значки есть на диске (list.json пишет tools/item-icons-import.js): берется первый подходящий из имеющихся
+  let ART_HAVE = null;
+  if (typeof fetch === 'function')
+    fetch('assets/items/list.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => (ART_HAVE = j && new Set(j)))
+      .catch(() => {});
+  // не предметы этих видов, хотя слово в названии есть
+  const ART_NOT =
+    /molotov|молотов|услуга|service|масло|(^|[^a-z])oil|cutting|резак|баллон|detector|металлоиск|electronic|электрон|глушител|suppressor|silencer|копьеметалк|microphone|микрофон/i;
+  const itemArt = t => (ART_HAVE && !ART_NOT.test(t) ? (ITEM_ART.find(([r, n]) => ART_HAVE.has(n) && r.test(t)) || [])[1] : null);
+  // Вариации: у похожих предметов разный рисунок — по калибру, размеру и ТУ (не случайно).
+  // Калибр из названия: «9 мм», «.45», «.357 Магнум» → миллиметры.
+  const calMM = t => {
+    const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:mm|мм)/i);
+    if (m) return parseFloat(m[1].replace(',', '.'));
+    const i = t.match(/(?:^|[^\d])\.(\d{2,3})(?!\d)/);
+    return i ? parseFloat('0.' + i[1]) * 25.4 : 0;
+  };
+  const tlOf = x => parseInt(String(x.tech_level ?? x.tl ?? '').replace(/[^\d]/g, ''), 10) || 0;
+  const artVary = (pic, x, t) => {
+    const has = n => ART_HAVE && ART_HAVE.has(n),
+      pick = (...L) => L.find(has) || pic,
+      mm = calMM(t),
+      tl = tlOf(x),
+      w = parseFloat(String(x.weight || '').replace(',', '.')) || 0;
+    if (pic === 'gun-pistol') {
+      // карманный и малый калибр — компактный; 9 мм — обычный; 10 мм — крупнее; .44–.50 — тяжелый; ТУ9+ — с прицелом
+      if (tl >= 9) return pick('gun-pistol-5');
+      if (/holdout|pocket|derringer|карманн|дерринджер|компактн/i.test(t) || (mm && mm < 8)) return pick('gun-pistol-1');
+      if (mm >= 11) return pick('gun-pistol-4');
+      if (mm >= 9.8) return pick('gun-pistol-3');
+      if (tl && tl <= 6) return pick('gun-pistol-2');
+      return pic;
+    }
+    if (pic === 'gun-revolver') {
+      // короткий ствол — курносый; малый калибр — малый; .357 — средний плюс; .44 и больше — тяжелый
+      if (/snub|короткоствол/i.test(t)) return pick('gun-revolver-1');
+      if (mm >= 10.9) return pick('gun-revolver-5');
+      if (/magnum|магнум/i.test(t)) return pick('gun-revolver-4');
+      if (mm && mm < 8.5) return pick('gun-revolver-3');
+      if (tl && tl <= 5) return pick('gun-revolver-2');
+      return pic;
+    }
+    if (pic === 'lantern' && (tl >= 6 || /electric|электр|gas|газов|кемпинг/i.test(t))) return pick('camp-lantern');
+    if (pic === 'cookpot' && tl >= 6) return pick('camp-pot');
+    if (pic === 'backpack' && (tl >= 7 || /frame|станков|туристич/i.test(t))) return pick('backpack-hiking');
+    if (pic === 'axe-hatchet' && tl >= 6) return pick('axe-wood');
+    if (pic === 'gun-sniper' && !/sniper|снайпер/i.test(t)) {
+      // винтовка без уточнения — по ТУ: рычажная, с продольным затвором, самозарядная, дальше гаусс
+      if (tl >= 9) return pick('rifle-gauss');
+      if (tl === 7) return pick('rifle-semi');
+      if (tl === 6) return pick('rifle-bolt');
+      if (tl && tl <= 5) return pick('rifle-lever');
+      return pic;
+    }
+    if (pic === 'gun-rifle') return tl >= 9 ? pick('rifle-gauss') : tl === 8 ? pick('rifle-assault') : pic;
+    if (pic === 'gun-smg')
+      return /machine pistol|автоматический пистолет/i.test(t) || (w && w < 5) ? pick('smg-small') : tl >= 8 ? pick('smg-large') : pic;
+    if (pic === 'gun-shotgun') return tl >= 8 ? pick('shotgun-pump') : tl && tl <= 5 ? pick('shotgun-double') : pic;
+    if (pic === 'body-jerkin' && /armor|доспех|брон/i.test(t)) return pick('body-leather-cuirass');
+    if (pic === 'head-armet') return pick('head-sallet');
+    if (pic === 'radio') {
+      // крохотная — малая; ранцевая или тяжелая — большая; дальше по ТУ
+      if (/tiny|мини|карманн|приемник/i.test(t) || (w && w < 0.3)) return pick('radio-small');
+      if (/backpack|ранцев|base|стационар/i.test(t) || w >= 8) return pick('radio-5');
+      if (tl >= 9) return pick('radio-3');
+      if (tl === 8) return pick('radio-2');
+      if (tl && tl <= 6) return pick('radio-1');
+      return pic;
+    }
+    if (pic === 'helmet-ballistic') {
+      // ТУ6 — стальная каска; ТУ7 — без обвеса; ТУ8 — с очками; ТУ9+ — со связью; забрало — с очками
+      if (/visor|забрал/i.test(t)) return pick('helmet-goggles-2');
+      if (tl >= 9) return pick(tl >= 10 ? 'helmet-comm-3' : 'helmet-comm-1');
+      if (tl === 8) return pick('helmet-goggles-1');
+      if (tl === 7) return pic;
+      if (tl && tl <= 6) return pick('helmet-open', 'helmet-ballistic-2');
+      return pic;
+    }
+    if (pic === 'head-open') {
+      // бронза и ранние ТУ — с наносником; закрытые и горшки — с забралом; скафандры — шлем со связью
+      if (/vacc|space|скафандр|battlesuit/i.test(t)) return pick('helmet-comm-5', 'helmet-comm-2');
+      if (/bronze|бронз/i.test(t) || (tl && tl <= 1)) return pick('head-nasal');
+      if (/pot|bucket|горшок|ведерн/i.test(t)) return pick('head-visor-2');
+      if (/plate|латн|закрыт/i.test(t)) return pick('head-visor-1');
+      return pic;
+    }
+    return pic;
+  };
+  const ART_MAT = [
+    [/bronze|бронз/i, 'bronze'],
+    [/copper|медн/i, 'copper'],
+    [/gold|золот/i, 'gold'],
+    [/truesilver|истинного серебра|mithril|мифрил/i, 'mithril'],
+    [/silver|серебр/i, 'silver'],
+    [/thorium|ториев/i, 'thorium'],
+    [/dark iron|темное железо|темного железа|blackened|воронен|черн(ый|ая|ое|ые) /i, 'dark'],
+    [/obsidian|обсидиан|stone|каменн/i, 'stone'],
+    [/bone|костян|ivory|слонов/i, 'bone'],
+    [/wooden|деревянн/i, 'wood'],
+    [/crystal|хрустальн|кристалл/i, 'crystal'],
+    [/(^|[^a-z])(fire|flame|flaming)([^a-z]|$)|огненн|пламен|огнестойк/i, 'fire'],
+    [/(^|[^a-z])(frost|ice|cold)([^a-z]|$)|ледян|морозн|холод/i, 'frost'],
+    [/poison|venom|ядовит|отравл/i, 'venom'],
+  ];
+  const artMat = t => (ART_MAT.find(([r]) => r.test(t)) || [])[1];
+  const artImg0 = n => `<img class="g-ic g-art" src="assets/items/${n}.webp" alt="" loading="lazy">`;
+  // рисунок с оттенком материала (класс mat-…); оттенок не ставится, если сам рисунок уже из этого материала
+  const artImg = (n, t) => {
+    const m = t && artMat(t),
+      skip =
+        m &&
+        ((m === 'wood' && /club|staff|wand|bow|chest|cart|wagon|totem/.test(n)) ||
+          (m === 'crystal' && /crystal|vial|orb/.test(n)) ||
+          (m === 'fire' && /flamethrower|torch|lighter|flare/.test(n)));
+    return m && !skip ? artImg0(n).replace('g-ic g-art', 'g-ic g-art mat-' + m) : artImg0(n);
+  };
   const eqIcon = (S, x) => {
     if (!x) return '';
     const I = (S.lib || {}).icons || {},
       t = [...(x.tags || []), x.name || '', x.ru || '', x.grp || ''].join(' '),
+      pic = itemArt([x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')),
       own = (EQI.find(([r]) => r.test(t)) || [])[1],
       W = x.weapons || [];
+    if (own === 'u-magazine' && ART_HAVE && ART_HAVE.has('mag-pistol'))
+      return artImg(
+        /rifle|винтов|автомат|carbine|карабин/i.test(t) ? 'mag-rifle' : 'mag-pistol',
+        [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')
+      );
+    if (own === 'u-ammo' && /патрон|cartridge|rounds?([^a-z]|$)|ammo|(^|[^а-яё])пул[яи]/i.test(t) && ART_HAVE && ART_HAVE.has('ammo-box'))
+      return artImg('ammo-box', [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | '));
+    if (
+      pic &&
+      own !== 'u-magazine' &&
+      (own !== 'u-container' || /^(quiver|holster)/.test(pic)) &&
+      (own !== 'u-ammo' || /arrows|bolts/.test(pic))
+    )
+      return artImg(
+        artVary(pic, x, [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')),
+        [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')
+      );
     if (W.length && !/u-magazine|u-ammo|shield/.test(own || '')) {
       for (const w of W)
         for (const d of (w.defaults || []).filter(q => q.type === 'skill' && !q.modifier)) {
@@ -1139,7 +1659,24 @@ export { GURPS4 };
 GURPS4.skillStep = (s, up) => {
   const k = GURPS4.diffOf(s) === 'w' ? 3 : 1,
     p = (Number(s.points) || 0) / k,
-    n = up ? (p < 1 ? 1 : p < 2 ? 2 : p < 4 ? 4 : p + 4) : p > 4 ? p - 4 : p === 4 ? 2 : p === 2 ? 1 : 0;
+    // допустимые числа: 1, 2, 4, 8, 12…; с нестандартного (3, 6 — из файла) шаг идет к ближайшему допустимому
+    n = up
+      ? p < 1
+        ? 1
+        : p < 2
+          ? 2
+          : p < 4
+            ? 4
+            : Math.floor(p / 4) * 4 + 4
+      : p > 8
+        ? Math.ceil(p / 4) * 4 - 4
+        : p > 4
+          ? 4
+          : p > 2
+            ? 2
+            : p > 1
+              ? 1
+              : 0;
   return Math.round(n * k);
 };
 // Подгонка одежды и доспеха по фигуре (Basic Set, с. 20, «Shopping for the Big, Tall, Thin, and Small»): при Skinny, Fat
@@ -1185,4 +1722,173 @@ GURPS4.objState = e => {
   if (cur < H / 3) return { cur, H, k: 'low', txt: 'поврежден: может работать хуже' };
   if (cur < H) return { cur, H, k: 'hurt', txt: 'поцарапан' };
   return { cur, H, k: 'ok', txt: 'цел' };
+};
+
+// Поправка к навыку от обвеса (лазерный прицел +1, B412): своя отметка attSk, модификатор gmentor («+1 к навыку»)
+// или заметка («+1 to skill»). Прицел «+2 к точности только для прицельных выстрелов» навык не меняет.
+GURPS4.attSk = a => {
+  if (a.attSk != null) return Number(a.attSk) || 0;
+  const fx = ((a.gcs || {}).fx || a.fx || []).join('; ') + '; ' + (a.notes || '');
+  return [...fx.matchAll(/([+-]\d+)\s*(?:к навыку|к умению|to skill)/gi)].reduce((n, m) => n + Number(m[1]), 0);
+};
+// Сколько поправки из обвесов было вписано в само оружие при переносе из gmentor: в файле она стоит у вложенных
+// предметов, а при переносе попадает в свойство «этому оружию». Вписанное = это свойство минус свой модификатор предмета
+// (его XML хранится без вложенных предметов).
+GURPS4.wskBaked = e => {
+  if (e.wskAtt != null) return Number(e.wskAtt) || 0;
+  const g = e.gcs || {};
+  if (!g._gmx) return 0;
+  const feat = (g.features || [])
+      .filter(f => f.type === 'skill_bonus' && f.selection_type === 'this_weapon')
+      .reduce((n, f) => n + (Number(f.amount) || 0), 0),
+    own = [...String(g._gmx).matchAll(/<skill_level[^>]*>\s*([+-]?\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
+  return feat - own;
+};
+// итог: своя поправка предмета (качество) без вписанной при переносе + обвесы, прикрепленные сейчас и не выведенные из строя
+GURPS4.wskOf = (d, e) => {
+  const L = d.equip || [];
+  return (
+    (Number(e.wsk) || 0) -
+    GURPS4.wskBaked(e) +
+    Inv.atts(L, e)
+      .filter(a => !a.disabled && !a.destroyed)
+      .reduce((n, a) => n + GURPS4.attSk(a), 0)
+  );
+};
+
+// Пол персонажа для куклы брони: c.gender ('m' | 'f'); если не выбран — по полю шапки «Пол» (из GCS и gmentor), иначе мужской.
+// Выбор пишется и в поле шапки «Пол», чтобы уходил в GCS.
+GURPS4.genderOf = c => {
+  if (c && (c.gender === 'm' || c.gender === 'f')) return c.gender;
+  const f = ((c && c.facts) || []).find(x => /^пол$/i.test(String(x.k || '').trim()));
+  return f && /^(ж|f|жен)/i.test(String(f.v || '').trim()) ? 'f' : 'm';
+};
+GURPS4.setGender = (c, g) => {
+  c.gender = g === 'f' ? 'f' : 'm';
+  c.facts = c.facts || [];
+  let f = c.facts.find(x => /^пол$/i.test(String(x.k || '').trim()));
+  if (!f) c.facts.push((f = { k: 'Пол', v: '' }));
+  f.v = c.gender === 'f' ? 'женский' : 'мужской';
+};
+// картинка куклы: assets/doll/<раса>-<m|f>.webp; имена файлов латиницей (tools/ascii-names.js)
+GURPS4.DOLL_RACE = {
+  человек: 'human',
+  дворф: 'dwarf',
+  'ночной-эльф': 'night-elf',
+  гном: 'gnome',
+  дреней: 'draenei',
+  'высший-эльф': 'high-elf',
+  орк: 'orc',
+  отрекшийся: 'forsaken',
+  таурен: 'tauren',
+  тролль: 'troll',
+  'эльф-крови': 'blood-elf',
+  гоблин: 'goblin',
+  полуэльф: 'half-elf',
+  'юный-дракон': 'young-dragon',
+};
+GURPS4.dollArt = c => {
+  const d = (c && c.data) || {},
+    id =
+      (d.origin || {}).race ||
+      String(d.raceName || '')
+        .toLowerCase()
+        .replace(/\s+/g, '-');
+  let slug = GURPS4.DOLL_RACE[id] || 'human';
+  // юный дракон ходит в облике одной из рас — кукла берется от нее
+  if (slug === 'young-dragon') slug = d.dollForm || 'young-dragon';
+  return `assets/doll/${slug}-${GURPS4.genderOf(c)}.webp`;
+};
+// облик юного дракона: в каком виде он ходит среди смертных (от этого зависит кукла брони)
+GURPS4.isDragon = c => GURPS4.DOLL_RACE[(((c && c.data) || {}).origin || {}).race] === 'young-dragon';
+GURPS4.DOLL_FORMS = Object.entries(GURPS4.DOLL_RACE)
+  .filter(([, v]) => v !== 'young-dragon')
+  .map(([k, v]) => [v, k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' ')]);
+GURPS4.dollFormHtml = c =>
+  GURPS4.isDragon(c)
+    ? `<label class="f doll-form">Облик дракона<select data-gform="1" title="В облике какой расы ходит дракон: от этого зависит кукла брони"><option value="">— выбери облик —</option>${GURPS4.DOLL_FORMS.map(
+        ([v, n]) => `<option value="${v}"${c.data.dollForm === v ? ' selected' : ''}>${n}</option>`
+      ).join('')}</select></label>`
+    : '';
+
+// вид урона для показа: «2d+1 cut» → «2d+1 реж.» (полное название — в подсказке); в данных и бросках остается код GCS
+GURPS4.DMG_RU = {
+  'pi++': ['пробив.++', 'пробивающий, очень большой'],
+  'pi+': ['пробив.+', 'пробивающий, большой'],
+  'pi-': ['пробив.−', 'пробивающий, малый'],
+  pi: ['пробив.', 'пробивающий'],
+  cr: ['дроб.', 'дробящий'],
+  cut: ['реж.', 'режущий'],
+  imp: ['прон.', 'проникающий'],
+  burn: ['обжиг.', 'обжигающий'],
+  cor: ['разъед.', 'разъедающий'],
+  tox: ['яд.', 'ядовитый'],
+  fat: ['утомл.', 'утомляющий'],
+  tbb: ['обжиг. (прорыв)', 'обжигающий с прорывом брони'],
+  ex: ['взрыв', 'взрыв'],
+  frag: ['оскол.', 'осколочный'],
+};
+GURPS4.dmgRu = s =>
+  String(s || '').replace(
+    /(^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g,
+    (m, a, t) => a + GURPS4.DMG_RU[t][0]
+  );
+GURPS4.dmgRuTip = s =>
+  [...String(s || '').matchAll(/(?:^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g)]
+    .map(m => `${m[1]} — ${GURPS4.DMG_RU[m[1]][1]}`)
+    .join('; ');
+
+// «iq/h» → «ИН/Т»: атрибут и сложность одним языком (атрибут — сокращение листа, сложность — Л, С, Т, ОТ, Дж)
+GURPS4.diffRu = s => {
+  const [a, d] = String((s && s.difficulty) || s || '')
+    .toLowerCase()
+    .split('/');
+  if (!d) return a ? GURPS4.DNAME[a] || a.toUpperCase() : '';
+  return;
+};
+
+// фон листа по классу и расе (АвПП): assets/sheet-bg/class-<имя>.webp, затем race-<имя>.webp; нет файла — фона нет
+GURPS4.CLASS_SLUG = {
+  воин: 'warrior',
+  паладин: 'paladin',
+  охотник: 'hunter',
+  разбойник: 'rogue',
+  жрец: 'priest',
+  шаман: 'shaman',
+  маг: 'mage',
+  чернокнижник: 'warlock',
+  друид: 'druid',
+  'разрушитель-чар': 'spellbreaker',
+};
+GURPS4.sheetBgList = c => {
+  const o = ((c && c.data) || {}).origin || {},
+    out = [];
+  if (GURPS4.CLASS_SLUG[o.cls]) out.push(`assets/sheet-bg/class-${GURPS4.CLASS_SLUG[o.cls]}.webp`);
+  if (GURPS4.DOLL_RACE[o.race]) out.push(`assets/sheet-bg/race-${GURPS4.DOLL_RACE[o.race]}.webp`);
+  return out;
+};
+// ставит первый найденный фон на корень листа (картинка под затемнением цвета темы, текст остается читаемым)
+GURPS4.sheetBg = (root, c) => {
+  const list = c && c.bgOff ? [] : GURPS4.sheetBgList(c),
+    key = list.join('|');
+  if (root._bgKey === key) return;
+  root._bgKey = key;
+  root.classList.remove('has-sheet-bg');
+  root.style.removeProperty('--sheet-bg');
+  const next = i => {
+    if (i >= list.length || root._bgKey !== key || typeof Image === 'undefined') return;
+    const im = new Image();
+    im.onload = () => {
+      if (root._bgKey !== key) return;
+      root.style.setProperty('--sheet-bg', `url("${list[i]}")`);
+      // картинка — и на всю страницу (поля вокруг листа): переменная нужна на body
+      document.body.style.setProperty('--sheet-bg', `url("${list[i]}")`);
+      root.classList.add('has-sheet-bg');
+      // картинка-полоса (шире 3:1) — шапкой сверху, не на весь экран
+      document.body.classList.toggle('bg-strip', im.naturalWidth / im.naturalHeight > 3);
+    };
+    im.onerror = () => next(i + 1);
+    im.src = list[i];
+  };
+  next(0);
 };

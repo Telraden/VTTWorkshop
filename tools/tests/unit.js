@@ -105,6 +105,181 @@ const { chromium } = require('playwright');
     const P = await Sys.get('pf2e'),
       PK = PF2.calc(P, PF2.blank(P));
     eq('PF2e пустой лист: КД 10, модификаторы 0', [PK.AC.v, PK.M.dex], [10, 0]);
+    // PF2e: требования черт свободным текстом. Строки требований — из feats.json; числа классов — из classes.json
+    // (плут: восприятие эксперт, мастер с 7; рефлекс эксперт; волшебник: 6 ОЗ, рефлекс обучен; воин: 10 ОЗ, блок щитом с 1 уровня).
+    {
+      const PL = P.lib,
+        fid = n => PL.feats.find(f => f.name === n).id,
+        pc = (o = {}) => Object.assign(PF2.blank(P), o),
+        // итог проверки: 'ok', 'bad', 'self' (проверь сам) или 'unk' (текст не разобран)
+        pre = (d, txt, at) => {
+          const r = PF2.preChk(PL, d, txt, at, null);
+          return r.bad.length ? 'bad' : r.self.length ? 'self' : r.unk.length ? 'unk' : 'ok';
+        },
+        str = n => {
+          const d = pc({ cls: 'fighter' });
+          d.boosts.cls = 'str';
+          if (n > 1) d.boosts.l1 = ['str'];
+          return d;
+        };
+      eq('PF2e требование «Strength +2»: Сила +1 — нет, +2 — да', [pre(str(1), 'Strength +2'), pre(str(2), 'Strength +2')], ['bad', 'ok']);
+      const anyOf = 'trained in Arcana, Nature, Occultism, or Religion';
+      eq(
+        'PF2e требование со списком навыков через «or»: хватает одного, сегмент один',
+        [pre(pc({ skills: ['nature'] }), anyOf), pre(pc(), anyOf), PF2.preChk(PL, pc(), anyOf, 1, null).bad.length],
+        ['ok', 'bad', 1]
+      );
+      eq(
+        'PF2e требование с навыками через «and»: нужны оба',
+        [
+          pre(pc({ skills: ['society', 'thievery'] }), 'trained in Society, and Thievery'),
+          pre(pc({ skills: ['society'] }), 'trained in Society, and Thievery'),
+          pre(pc({ skills: ['stealth'] }), 'trained in Stealth and Survival'),
+        ],
+        ['ok', 'bad', 'bad']
+      );
+      eq(
+        'PF2e требование «…depending on bloodline»: без нужного ранга — нет, с рангом — проверь сам',
+        [
+          pre(pc({ skills: ['arcana'] }), 'expert in Arcana, Nature, Occultism, or Religion depending on bloodline'),
+          pre(pc({ skills: ['arcana'] }), 'trained in Arcana, Nature, Occultism, or Religion depending on bloodline'),
+        ],
+        ['bad', 'self']
+      );
+      eq(
+        'PF2e требование «master in Perception»: плут — с 7 уровня',
+        [pre(pc({ cls: 'rogue', level: 7 }), 'master in Perception', 6), pre(pc({ cls: 'rogue', level: 7 }), 'master in Perception', 7)],
+        ['bad', 'ok']
+      );
+      eq(
+        'PF2e требование «expert in Reflex saves»: плут — да, волшебник — нет; «at least one saving throw» — волшебник (воля) да',
+        [
+          pre(pc({ cls: 'rogue' }), 'expert in Reflex saves'),
+          pre(pc({ cls: 'wizard' }), 'expert in Reflex saves'),
+          pre(pc({ cls: 'wizard' }), 'expert in at least one saving throw'),
+        ],
+        ['ok', 'bad', 'ok']
+      );
+      const mw = 'trained in martial weapons and either Diplomacy or Intimidation';
+      eq(
+        'PF2e требование с оружием и навыком на выбор',
+        [
+          pre(pc({ cls: 'fighter', skills: ['intimidation'] }), mw),
+          pre(pc({ cls: 'fighter' }), mw),
+          pre(pc({ cls: 'wizard', skills: ['diplomacy'] }), mw),
+          pre(pc({ cls: 'wizard' }), 'trained in light armor and simple weapons'),
+          pre(pc({ cls: 'fighter' }), 'expert in any kind of weapon or unarmed attacks'),
+        ],
+        ['ok', 'bad', 'bad', 'bad', 'ok']
+      );
+      eq(
+        'PF2e требование-знание: любое знание, знание по-русски, ранг; знания нет в листе — мягкая пометка',
+        [
+          pre(pc(), 'trained in Lore'),
+          pre(pc({ lore: [{ name: 'Знания: военное дело', rank: 1 }] }), 'trained in Lore'),
+          pre(pc({ lore: [{ name: 'Знания: военное дело', rank: 1 }] }), 'expert in Warfare Lore'),
+          pre(pc({ lore: [{ name: 'Warfare Lore', rank: 2 }] }), 'expert in Warfare Lore'),
+          pre(pc(), 'expert in Warfare Lore'),
+        ],
+        ['bad', 'ok', 'bad', 'ok', 'unk']
+      );
+      eq(
+        'PF2e требование-черта: взята, не взята, дана классом (Shield Block у воина), два названия через «or»',
+        [
+          pre(pc({ level: 3, feats: { 'general-3': fid('Cat Fall') } }), 'Cat Fall'),
+          pre(pc(), 'Cat Fall'),
+          pre(pc({ cls: 'fighter' }), 'Shield Block'),
+          pre(pc({ cls: 'wizard' }), 'Shield Block'),
+          pre(pc({ level: 3, feats: { 'general-3': fid('Shield Block') } }), 'Cat Fall or Shield Block'),
+          pre(pc(), 'Cat Fall or Shield Block'),
+        ],
+        ['ok', 'bad', 'ok', 'bad', 'ok', 'bad']
+      );
+      eq(
+        'PF2e требование-особенность класса: Debilitating Strikes у плута с 9 уровня; у чужого класса — проверь сам',
+        [
+          pre(pc({ cls: 'rogue', level: 9 }), 'Debilitating Strike', 8),
+          pre(pc({ cls: 'rogue', level: 9 }), 'Debilitating Strike', 9),
+          pre(pc({ cls: 'fighter', level: 9 }), 'Debilitating Strike'),
+        ],
+        ['bad', 'ok', 'self']
+      );
+      eq(
+        'PF2e требование-наследие: свое, чужое, «наследие или черта»',
+        [
+          pre(pc({ anc: 'tripkee', her: 'snaptongue-tripkee' }), 'Snaptongue Tripkee'),
+          pre(pc({ anc: 'tripkee', her: 'windweb-tripkee' }), 'Snaptongue Tripkee'),
+          pre(pc({ anc: 'kobold', her: 'dragonscaled-kobold' }), 'Dragonscaled Kobold heritage'),
+          pre(pc({ level: 3, feats: { 'general-3': fid('Cat Fall') } }), 'Leaf Leshy heritage or Cat Fall skill feat'),
+          pre(pc(), 'Leaf Leshy heritage or Cat Fall skill feat'),
+        ],
+        ['ok', 'bad', 'ok', 'ok', 'bad']
+      );
+      const hp8 = 'class granting no more hit points per level than 8 + your Constitution modifier';
+      eq(
+        'PF2e требование «класс с ОЗ не больше 8»: волшебник (6) — да, воин (10) — нет',
+        [pre(pc({ cls: 'wizard' }), hp8), pre(pc({ cls: 'fighter' }), hp8)],
+        ['ok', 'bad']
+      );
+      eq(
+        'PF2e требования, видимые частично: зрение народа, заклинания класса, фокус — без них мягкая пометка',
+        [
+          pre(pc({ anc: 'kholo' }), 'low-light vision'),
+          pre(pc({ anc: 'human' }), 'low-light vision'),
+          pre(pc({ cls: 'wizard' }), 'able to cast spells'),
+          pre(pc({ cls: 'fighter' }), 'ability to cast spells from spell slots'),
+          pre(pc({ focus: { max: 1, used: 0 } }), 'focus pool'),
+          pre(pc(), 'focus pool'),
+        ],
+        ['ok', 'self', 'ok', 'self', 'ok', 'self']
+      );
+      eq(
+        'PF2e требования «стойка» и «черта линии»: считаются по взятым чертам',
+        [
+          pre(pc(), 'at least one stance feat'),
+          pre(pc({ level: 4, feats: { 'class-4': fid('Cobra Stance') } }), 'at least one stance feat'),
+          pre(pc({ level: 4, feats: { 'class-4': fid('Cobra Stance') } }), 'at least two stances'),
+          pre(pc({ feats: { 'ancestry-1': fid('Pitborn') } }), 'any nephilim lineage feat'),
+          pre(pc(), 'any nephilim lineage feat'),
+        ],
+        ['bad', 'ok', 'bad', 'ok', 'bad']
+      );
+      const fiends = 'Grimspawn, Pitborn, or Hellspawn, or another lineage feat associated with fiends or the Maelstrom';
+      eq(
+        'PF2e требование-список черт через «or» с открытым хвостом: есть одна — да, нет — проверь сам',
+        [pre(pc({ feats: { 'ancestry-1': fid('Pitborn') } }), fiends), pre(pc(), fiends)],
+        ['ok', 'self']
+      );
+      eq(
+        'PF2e требование с уточнением в скобках: класс — да, вариант черты — проверь сам, без черты — нет',
+        [
+          pre(pc({ feats: { 'class-1': fid('Opening Stance') } }), 'Opening Stance (fighter)'),
+          pre(pc({ feats: { 'ancestry-1': fid('Iruxi Armaments') } }), 'Iruxi Armaments (claws)'),
+          pre(pc(), 'Iruxi Armaments (claws)'),
+        ],
+        ['ok', 'self', 'bad']
+      );
+      eq(
+        'PF2e требования, которых в листе нет (муза, вера, спутник): «проверь сам», не ошибка',
+        ['Enigma Muse', 'holy', 'follower of a specific religion', 'an animal companion', 'Leaf Order', 'you have died at least once'].map(
+          t => pre(pc(), t)
+        ),
+        ['self', 'self', 'self', 'self', 'self', 'self']
+      );
+      const soft = PF2.preChk(PL, pc(), 'can juggle seven torches; Enigma Muse', 1, null);
+      eq(
+        'PF2e неизвестный текст требования не блокирует: bad пуст, текст в unk',
+        [soft.bad, soft.unk, soft.self],
+        [[], ['can juggle seven torches'], ['Enigma Muse']]
+      );
+      // сквозная проверка: в листе с чертой, у которой требование «проверь сам», ошибки требований нет
+      const dv = pc({ cls: 'bard', feats: { 'class-1': PL.feats.find(f => f.pre === 'enigma muse').id } });
+      eq(
+        'PF2e проверка листа: требование «enigma muse» не дает ошибки',
+        PF2.validate(P, dv, { name: 'т' }).filter(x => /не выполнено требование/.test(x.text)).length,
+        0
+      );
+    }
     // ---------- массовый бой: таблица превосходства в силе ----------
     eq('Массовый бой: бонус за соотношение сил 1, 1.5, 2, 3, 5', [1, 1.5, 2, 3, 5].map(Mass.relBonus), [0, 2, 4, 6, 8]);
     // GURPS Mass Combat, с. 65–66 (приложение А): СО рыцарей, сэра Ричарда, дварфов; цена БМП «Брэдли»; с. 58 — потери победителя 35% → 15%
@@ -400,7 +575,7 @@ b`,
         miss = () =>
           (GURPS4.validate(G, d, { name: 'т' }).find(x => /Заклинания без выполненных требований/.test(x.text)) || { text: '' }).text;
       d.spells = [sp('Explosive Fireball')];
-      eq('GURPS: заклинание без нужного заклинания попадает в «Проверку»', /Explosive Fireball \(нужно: «fireball»\)/.test(miss()), true);
+      eq('GURPS: заклинание без нужного заклинания попадает в «Проверку»', /\(нужно: [^)]*(fireball|огненн)/i.test(miss()), true);
       d.spells.push(sp('Fireball'));
       eq('GURPS: с Fireball требование Explosive Fireball выполнено', /Explosive Fireball/.test(miss()), false);
     }
@@ -446,7 +621,7 @@ b`,
     {
       const T = G.lib.traits,
         no = T.filter(t => !GURPS4.descOf(G, t)).map(t => t.name);
-      eq('GURPS: без описания остается только Secret Knowledge (в Martial Arts нет ее раздела)', no.join(), 'Secret Knowledge (@Skill@)');
+      eq('GURPS: описание есть у всех черт библиотеки', no.join(), '');
       eq('GURPS: описание находится по названию без уточнения в скобках', !!GURPS4.descOf(G, { name: 'Ally (@Who@)' }), true);
       eq(
         'GURPS: у всех фобий одно общее описание',
@@ -507,7 +682,7 @@ b`,
           Object.keys(L.desc).filter(k => k.startsWith('q|')).length,
           Object.keys(L.desc).filter(k => k.startsWith('p|')).length,
         ],
-        [true, true, 115, 91]
+        [true, true, 183, 867]
       );
     }
     // атаки без оружия есть всегда (Basic Set, с. 271); надбавка Карате — за кубик базового укола (с. 203)

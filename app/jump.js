@@ -1,6 +1,7 @@
 import { G$ } from './reg.js';
 import { $, HTM, esc } from './util.js';
 import { NAMES } from './tabs.js';
+import { normQ } from './u-base.js';
 // Быстрый переход по Ctrl+K (как палитра команд в Foundry и Obsidian): одно поле ищет экраны,
 // персонажей и страницы лора; стрелки выбирают, Enter открывает, Esc закрывает.
 // VTT Workshop © Sardor Isakhodjaev.
@@ -35,15 +36,15 @@ async function collect() {
   return out;
 }
 function paint(q) {
-  const s = q.trim().toLowerCase();
+  const s = normQ(q.trim());
   const hits = !s
     ? items.slice(0, 40)
     : items
         .map(x => {
-          const n = x.name.toLowerCase(),
+          const n = normQ(x.name),
             i = n.indexOf(s);
           // начало названия выше, совпадение в середине или в пояснении ниже
-          const r = i === 0 ? 0 : i > 0 ? 1 : (x.sub || '').toLowerCase().includes(s) ? 2 : -1;
+          const r = i === 0 ? 0 : i > 0 ? 1 : normQ(x.sub).includes(s) ? 2 : -1;
           return [r, x];
         })
         .filter(([r]) => r >= 0)

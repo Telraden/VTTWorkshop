@@ -73,7 +73,9 @@ require('fs').mkdirSync(O, { recursive: true });
       },
       [wx, wy]
     );
-  let [gx, gy] = await pt(175, 175);
+  // токен ставится в середину вида: все места на карте считаются от токена Грока
+  const G0 = T.find(t => t.pc);
+  let [gx, gy] = await pt(G0.x + 35, G0.y + 35);
   await p.mouse.click(gx, gy);
   await p.waitForTimeout(400);
   console.log('target box:', await p.$$eval('[data-ttgt]', x => x.length));
@@ -85,8 +87,10 @@ require('fs').mkdirSync(O, { recursive: true });
   // меню токена правой кнопкой
   await p.mouse.click(gx, gy, { button: 'right' });
   await p.waitForTimeout(300);
-  console.log('menu items:', await p.$$eval('#tkm button', x => x.map(y => y.textContent.trim()).join(' | ')));
-  await step('lock', () => p.click('#tkm [data-k="lock"]'));
+  // правый щелчок открывает круговое меню токена; редкие действия — в «Еще»
+  await step('more', () => p.click('.tb-hud [data-hud="more"]'));
+  console.log('menu items:', await p.$$eval('.tb-hud [data-hmore]', x => x.map(y => y.textContent.trim()).join(' | ')));
+  await step('lock', () => p.click('.tb-hud [data-hmore="lock"]'));
   await p.mouse.move(gx, gy);
   await p.mouse.down();
   await p.mouse.move(gx + 200, gy, { steps: 4 });
@@ -94,12 +98,13 @@ require('fs').mkdirSync(O, { recursive: true });
   await p.waitForTimeout(300);
   console.log('locked stays:', await p.evaluate(() => Table._dbg().sc.tokens[0].x));
   await p.mouse.click(gx, gy, { button: 'right' });
-  await step('unlock', () => p.click('#tkm [data-k="lock"]'));
+  await step('more', () => p.click('.tb-hud [data-hud="more"]'));
+  await step('unlock', () => p.click('.tb-hud [data-hmore="lock"]'));
   // зона-триггер: прямоугольник и сообщение
   await step('draw', () => p.click('[data-ttool="draw"]'));
   await step('rect', () => p.selectOption('[data-tsel="draw"]', 'rect'));
-  let [ax, ay] = await pt(420, 100),
-    [bx, by] = await pt(700, 400);
+  let [ax, ay] = await pt(G0.x + 280, G0.y - 40),
+    [bx, by] = await pt(G0.x + 560, G0.y + 260);
   await p.mouse.move(ax, ay);
   await p.mouse.down();
   await p.mouse.move(bx, by, { steps: 4 });
@@ -111,8 +116,8 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('msg', () => p.fill('[data-td="tmsg"]', 'Щелкает плита'));
   await p.locator('[data-td="tmsg"]').dispatchEvent('change');
   await step('sel', () => p.click('[data-ttool="select"]'));
-  [gx, gy] = await pt(175, 175);
-  let [zx, zy] = await pt(525, 245);
+  [gx, gy] = await pt(G0.x + 35, G0.y + 35);
+  let [zx, zy] = await pt(G0.x + 385, G0.y + 105);
   await p.mouse.move(gx, gy);
   await p.mouse.down();
   await p.mouse.move(zx, zy, { steps: 6 });

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { cvFont, HTM, $, esc, icon } from './util.js';
+import { cvFont, HTM, $, esc, icon, smartHit } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Conds: () => Conds });
 // Состояния и метки: списки по системам, окно выбора с поиском, значки на токенах, счетчик раундов,
@@ -21,7 +21,7 @@ const Conds = (() => {
       'charmed',
       'Очарован',
       'Оч',
-      '#ff7ab6',
+      '#7a9bff',
       0,
       'Не может атаковать очаровавшего; тот получает преимущество на социальные проверки против него.',
       {},
@@ -336,6 +336,58 @@ const Conds = (() => {
       'Статусный штраф −2 к Восприятию и навыкам; нельзя использовать действия с признаком «концентрация», не связанные с источником.',
       { pen: [['status', ['perception', 'skill'], -2]] },
     ],
+    ['petrified', 'Окаменел', 'Ок', '#9fb3bf', 0, 'Превращен в камень: не действует и ничего не ощущает, становится предметом.', {}],
+    [
+      'controlled',
+      'Под контролем',
+      'Кн',
+      '#7a9bff',
+      0,
+      'Воля подчинена: действиями, включая атаки и реакции, распоряжается тот, кто контролирует.',
+      {},
+    ],
+    [
+      'fleeing',
+      'Бежит прочь',
+      'Бг',
+      '#8fb8ff',
+      0,
+      'Вынужден убегать: в свой ход тратит все действия, чтобы уйти от источника состояния.',
+      {},
+    ],
+    [
+      'cursebound',
+      'Скован проклятием',
+      'Ск',
+      '#6f8fd8',
+      4,
+      'Только для существ с проклятием оракула: значение растет, когда оракул черпает силу мистерии.',
+      {},
+    ],
+    [
+      'observed',
+      'На виду',
+      'Вд',
+      '#7fd4e6',
+      0,
+      'Существо видно наблюдателю; если оно прячется, может стать спрятанным или необнаруженным.',
+      {},
+    ],
+    [
+      'undetected',
+      'Не обнаружен',
+      'Но',
+      '#5f7f99',
+      0,
+      'Наблюдатель не видит существо и не знает, какую клетку оно занимает; выбрать его целью нельзя, области действуют.',
+      {},
+    ],
+    ['unnoticed', 'Не замечен', 'Нз', '#4f6f89', 0, 'Наблюдатель не подозревает о присутствии существа; оно при этом и не обнаружено.', {}],
+    ['helpful', 'Отношение: готов помочь', 'О+', '#5fd4c0', 0, 'Отношение существа к персонажу (НИП): готов помочь.', {}],
+    ['friendly', 'Отношение: дружелюбен', 'Од', '#6fc8d8', 0, 'Отношение существа к персонажу (НИП): дружелюбен.', {}],
+    ['indifferent', 'Отношение: безразличен', 'Об', '#9fb3bf', 0, 'Отношение существа к персонажу (НИП): безразличен.', {}],
+    ['unfriendly', 'Отношение: недружелюбен', 'Он', '#7f9fd0', 0, 'Отношение существа к персонажу (НИП): недружелюбен.', {}],
+    ['hostile', 'Отношение: враждебен', 'Ов', '#5f7fc8', 0, 'Отношение существа к персонажу (НИП): враждебен, стремится навредить.', {}],
     [
       'confused',
       'Сбит с толку',
@@ -423,15 +475,17 @@ const Conds = (() => {
       iq: 0,
       mind: 0,
       all: 0,
+      // знаки источников преимущества (+1) и помехи (−1) по виду броска: есть оба — они гасят друг друга
+      sg: { atk: new Set(), chk: new Set(), init: new Set() },
     };
     let post = 0;
     for (const c of get(h)) {
       const f = def(eng, c.id).fx || {},
         n = c.n || 1;
       if (eng === 'dnd2024') {
-        if (f.atk) o.atk += f.atk;
-        if (f.chk) o.chk += f.chk;
-        if (f.init) o.init += f.init;
+        if (f.atk) ((o.atk += f.atk), o.sg.atk.add(Math.sign(f.atk)));
+        if (f.chk) ((o.chk += f.chk), o.sg.chk.add(Math.sign(f.chk)));
+        if (f.init) ((o.init += f.init), o.sg.init.add(Math.sign(f.init)));
         if (f.d20) o.d20 += f.d20 * n;
         if (f.speed) o.speed += f.speed * n;
         if (f.speed0) o.speed0 = true;
@@ -460,10 +514,16 @@ const Conds = (() => {
   // D&D: преимущество (+1), помеха (−1) или оба (0) и автопровал для броска вида kind
   function dnd(h, kind, abil) {
     const o = fx('dnd2024', h);
-    let a = 0;
-    if (kind === 'atk') a = o.atk;
-    if (kind === 'chk' || kind === 'skill') a = o.chk;
-    if (kind === 'init') a = o.init + o.chk;
+    // любое число источников преимущества и помехи вместе — обычный бросок (как в комментарии выше: «или оба (0)»)
+    const S0 =
+      kind === 'atk'
+        ? o.sg.atk
+        : kind === 'chk' || kind === 'skill'
+          ? o.sg.chk
+          : kind === 'init'
+            ? new Set([...o.sg.init, ...o.sg.chk])
+            : new Set();
+    let a = S0.has(1) && S0.has(-1) ? 0 : S0.has(1) ? 1 : S0.has(-1) ? -1 : 0;
     if (kind === 'save' && o.sdis.has(abil)) a = -1;
     const why = get(h)
       .filter(c => {
@@ -506,12 +566,63 @@ const Conds = (() => {
     }
     return o;
   }
+  // ---------- рисунки состояний: белые маски assets/cond/<имя>.png, красятся цветом состояния ----------
+  // одно и то же состояние в разных системах зовется по-разному — общий рисунок
+  const ICO_AS = {
+    blind: 'blinded',
+    deaf: 'deafened',
+    stun: 'stunned',
+    down: 'unconscious',
+    grabbed: 'grappled',
+    fatigued: 'exhaustion',
+    nauseated: 'sickened',
+    'm-red': 'mark',
+    'm-blue': 'mark',
+    'm-green': 'mark',
+    'm-turq': 'mark',
+  };
+  let ICO_HAVE = null;
+  if (typeof fetch === 'function')
+    fetch('assets/cond/list.json')
+      .then(r => (r.ok ? r.json() : []))
+      .then(j => (ICO_HAVE = new Set(j)))
+      .catch(() => {});
+  const icoOf = id => {
+    const n = ICO_AS[id] || id;
+    return ICO_HAVE && ICO_HAVE.has(n) ? n : '';
+  };
+  // значок состояния для разметки: рисунок-маска или, если рисунка нет, буквы
+  const symHtml = d => {
+    const n = icoOf(d.id);
+    return n ? `<b class="cnd-ic" style="--i:url('assets/cond/${n}.png')" aria-hidden="true"></b>` : `<b>${esc(d.sym)}</b>`;
+  };
+  // для холста: маска, залитая цветом состояния (готовится один раз на пару «рисунок + цвет»)
+  const TINT = {};
+  const tinted = (n, color) => {
+    const k = n + '|' + color;
+    if (TINT[k] !== undefined) return TINT[k];
+    TINT[k] = null;
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 96;
+      const g = c.getContext('2d');
+      g.drawImage(im, 0, 0, 96, 96);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = color;
+      g.fillRect(0, 0, 96, 96);
+      TINT[k] = c;
+      document.dispatchEvent(new CustomEvent('vtt-cond-ico'));
+    };
+    im.src = `assets/cond/${n}.png`;
+    return null;
+  };
   // значки состояний поверх чего угодно (лист, быстрый лист, панель стола)
   function chips(eng, h, opt = {}) {
     const L = get(h);
     return HTM`<div class="cnd">${L.map(c => {
       const d = def(eng, c.id);
-      return HTM`<span class="cnd-c" style="--cc:${d.color}" title="${esc(d.desc || d.name)}"><b>${esc(d.sym)}</b>${esc(d.name)}${
+      return HTM`<span class="cnd-c" style="--cc:${d.color}" title="${esc(d.desc || d.name)}">${symHtml(d)}${esc(d.name)}${
         d.max
           ? HTM`<span class="cnd-n"><button type="button" data-cnd="${c.id}|n|-1">−</button>${c.n || 1}<button type="button" data-cnd="${c.id}|n|1">+</button>\
             </span>`
@@ -561,14 +672,18 @@ const Conds = (() => {
   }
   function pick(eng, onPick) {
     const st = { q: '' };
-    const box = G$.Rules.modal('<h2>Состояние</h2><input class="cnd-q" type="search" placeholder="Поиск"><div class="cnd-p"></div>');
+    // малое окно у кнопки: названия в два столбца, описание — в подсказке; «Подробнее» показывает описания в списке
+    const box = G$.Rules.pop(
+      '<h2>Состояние</h2><input class="cnd-q" type="search" placeholder="Поиск: начни печатать, Enter — первое из списка" aria-label="Поиск состояния"><div class="cnd-p cnd-pc"></div><label class="chk pop-more-t"><input type="checkbox" data-cndfull><span>Подробнее: показать описания</span></label>',
+      'pop-w'
+    );
     const draw = () => {
       const q = st.q.toLowerCase();
       $('.cnd-p', box).innerHTML = list(eng)
-        .filter(d => !q || (d.name + ' ' + d.desc).toLowerCase().includes(q))
+        .filter(d => !q || smartHit(d.name, q) || (d.name + ' ' + d.desc).toLowerCase().includes(q))
         .map(
           d =>
-            HTM`<button type="button" class="cnd-pi" data-cpk="${d.id}" style="--cc:${d.color}"><b>${esc(d.sym)}</b><span><strong>${esc(d.name)}</strong>${d.desc ? `<small>${esc(d.desc)}</small>` : ''}\
+            HTM`<button type="button" class="cnd-pi" data-cpk="${d.id}" style="--cc:${d.color}" title="${esc(d.desc || '')}">${symHtml(d)}<span><strong>${esc(d.name)}</strong>${d.desc ? `<small>${esc(d.desc)}</small>` : ''}\
               </span>\
               </button>`
         )
@@ -579,6 +694,14 @@ const Conds = (() => {
         st.q = e.target.value;
         draw();
       }
+    };
+    box.onchange = e => {
+      if (e.target.matches('[data-cndfull]')) $('.cnd-p', box).classList.toggle('cnd-pc', !e.target.checked);
+    };
+    box.onkeydown = e => {
+      if (e.key !== 'Enter' || !e.target.classList.contains('cnd-q')) return;
+      const b = $('[data-cpk]', box);
+      if (b) b.click();
     };
     box.onclick = e => {
       const b = e.target.closest('[data-cpk]');
@@ -619,7 +742,8 @@ const Conds = (() => {
   function drawOn(ctx, eng, h, cx, top, s) {
     const L = get(h);
     if (!L.length) return;
-    const r = Math.max(7, s * 0.12),
+    // «Крупные значки состояний» (настройки, раздел «Удобства») — в полтора раза больше
+    const r = Math.max(7, s * 0.12) * (G$.Qol && G$.Qol.get('bigConds') ? 1.5 : 1),
       per = Math.max(1, Math.floor(s / (r * 2.1)));
     L.slice(0, per * 2).forEach((c, i) => {
       const d = def(eng, c.id),
@@ -633,15 +757,31 @@ const Conds = (() => {
       ctx.strokeStyle = d.color;
       ctx.stroke();
       ctx.fillStyle = d.color;
-      ctx.font = `700 ${r * (d.sym.length > 2 ? 0.75 : 0.95)}px ${cvFont()}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(c.n && d.max ? (d.sym === '●' ? String(c.n) : d.sym + c.n) : d.sym, x, y + 0.5);
+      const icn = icoOf(c.id),
+        pic = icn && tinted(icn, d.color);
+      if (pic) {
+        // рисунок состояния; число уровней — мелко в углу кружка
+        const q = r * 1.35;
+        ctx.drawImage(pic, x - q / 2, y - q / 2, q, q);
+        if (c.n && d.max) {
+          ctx.font = `700 ${r * 0.8}px ${cvFont()}`;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(5,10,14,.9)';
+          ctx.strokeText(String(c.n), x + r * 0.7, y + r * 0.65);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(String(c.n), x + r * 0.7, y + r * 0.65);
+        }
+      } else {
+        ctx.font = `700 ${r * (d.sym.length > 2 ? 0.75 : 0.95)}px ${cvFont()}`;
+        ctx.fillText(c.n && d.max ? (d.sym === '●' ? String(c.n) : d.sym + c.n) : d.sym, x, y + 0.5);
+      }
     });
   }
   // ключ списка состояний по id системы: сеттинг (например, АвПП поверх GURPS) берет состояния своего движка
   const eng = sysId => (!sysId ? '' : BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId);
-  return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn, eng };
+  return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn, eng, symHtml, icoOf };
 })();
 
 export { Conds };

@@ -46,10 +46,39 @@ function makeDraw(T) {
     if (!TS.player) {
       // стены и свет видит только ведущий
       for (const w of TS.sc.walls) {
-        const low = w.b != null || w.t != null;
-        TS.ctx.strokeStyle = w === TS.selWall ? '#ffffff' : w.door ? (w.open ? '#4cc98a' : '#eaf6ff') : low ? '#4fb6e8' : '#8f86ff';
-        TS.ctx.lineWidth = (w === TS.selWall ? 6 : 4) / TS.view.s;
-        TS.ctx.setLineDash(low && !w.door ? [10 / TS.view.s, 5 / TS.view.s] : []);
+        const low = w.b != null || w.t != null,
+          k = 1 / TS.view.s;
+        // вид стены цветом и штрихом: окно — голубой короткий штрих, невидимая — редкие точки, тайная дверь — синий штрих
+        TS.ctx.strokeStyle =
+          w === TS.selWall
+            ? '#ffffff'
+            : w.door
+              ? w.open
+                ? '#4cc98a'
+                : w.secret
+                  ? '#5a8dff'
+                  : '#eaf6ff'
+              : w.kind === 'window'
+                ? '#7fd4ff'
+                : w.kind === 'invis'
+                  ? '#5fb4ff'
+                  : low
+                    ? '#4fb6e8'
+                    : '#8f86ff';
+        TS.ctx.lineWidth = (w === TS.selWall ? 6 : w.kind === 'invis' ? 2.5 : 4) / TS.view.s;
+        TS.ctx.setLineDash(
+          w.door
+            ? w.secret
+              ? [9 * k, 4 * k]
+              : []
+            : w.kind === 'window'
+              ? [5 * k, 4 * k]
+              : w.kind === 'invis'
+                ? [2 * k, 7 * k]
+                : low
+                  ? [10 * k, 5 * k]
+                  : []
+        );
         TS.ctx.beginPath();
         TS.ctx.moveTo(w.x1, w.y1);
         TS.ctx.lineTo(w.x2, w.y2);
@@ -84,6 +113,8 @@ function makeDraw(T) {
         TS.ctx.arc(l.x, l.y, (Number(l.dim) || 0) * T.cell(), 0, 7);
         TS.ctx.stroke();
       }
+      // звуки на карте: значок и радиус
+      if (T.amb) T.amb.draw();
     }
     // нижний этаж просвечивает: токены этажа ниже рисуются бледными (только у ведущего)
     if (!TS.player && TS.ui.below) {
@@ -116,8 +147,18 @@ function makeDraw(T) {
       TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.55;
       TS.ctx.drawImage(TS.fogC, 0, 0, TS.sc.w, TS.sc.h);
       TS.ctx.globalAlpha = 1;
+    } else if (!fogOn) {
+      // зрение и туман выключены, а темнота есть: только затемнение, свет его снимает (у ведущего — слабее)
+      const TV = G$.TableVision,
+        dk = TV && TV.darkOnly && TV.darkOnly();
+      if (dk) {
+        TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.6;
+        TS.ctx.drawImage(dk, 0, 0, TS.sc.w, TS.sc.h);
+        TS.ctx.globalAlpha = 1;
+      }
     }
     if (TS.player) for (const t of TS.sc.tokens.filter(t => !t.hidden && (t.charId || t.pc || !fogOn || seesToken(t)))) drawToken(t, true); // токены поверх тумана, если их видно
+    drawDoorMarks();
     T.fx.over();
     T.fog.drawCursor();
     // зажатый Alt (как в Foundry): у ведущего подсвечиваются все токены с именами, скрытые — пунктиром
@@ -149,6 +190,17 @@ function makeDraw(T) {
     // путь токена считается с трудной местностью; обычная линейка — по прямой
     if (TS.measure)
       T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure, path: !!(TS.drag && TS.drag.tok) }, true);
+    // рамка выбора нескольких токенов
+    if (TS.drag && TS.drag.box) {
+      const [x1, y1, x2, y2] = TS.drag.box;
+      TS.ctx.fillStyle = 'rgba(94,232,220,.08)';
+      TS.ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      TS.ctx.strokeStyle = '#5ee8dc';
+      TS.ctx.lineWidth = 1.5 / TS.view.s;
+      TS.ctx.setLineDash([6 / TS.view.s, 4 / TS.view.s]);
+      TS.ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      TS.ctx.setLineDash([]);
+    }
     if (TS.wallStart && TS.drag && TS.drag.cur) {
       TS.ctx.strokeStyle = '#8f86ff';
       TS.ctx.lineWidth = 3 / TS.view.s;
@@ -330,10 +382,44 @@ function makeDraw(T) {
       }
     }
   }
-  function seesToken(t) {
+  // двери, отмеченные значком у игроков (настройка сцены «Двери видны игрокам значками»): тайные не отмечаются;
+  // seen — только те, чью середину сейчас видно (так рисует окно игроков)
+  function doorMarks(seen) {
+    if (!TS.sc || !TS.sc.doorMarks) return [];
+    return TS.sc.walls.filter(w => w.door && !w.secret && (!seen || !T.fogOn() || seesPoint((w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2)));
+  }
+  function drawDoorMarks() {
+    if (!(TS.player || TS.preview)) return;
+    const c = TS.ctx,
+      k = 1 / TS.view.s,
+      r = 9 * k;
+    c.save();
+    for (const w of doorMarks(true)) {
+      const x = (w.x1 + w.x2) / 2,
+        y = (w.y1 + w.y2) / 2;
+      c.fillStyle = 'rgba(8,18,26,.88)';
+      c.strokeStyle = w.open ? '#5ee8dc' : '#bfe6f7';
+      c.lineWidth = 1.6 * k;
+      c.beginPath();
+      c.rect(x - r, y - r, 2 * r, 2 * r);
+      c.fill();
+      c.stroke();
+      // створка: закрытая — сплошная, открытая — только рамка проема
+      c.beginPath();
+      if (w.open) c.rect(x - r * 0.45, y - r * 0.6, r * 0.9, r * 1.2);
+      else {
+        c.rect(x - r * 0.45, y - r * 0.6, r * 0.9, r * 1.2);
+        c.fillStyle = '#bfe6f7';
+        c.fill();
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+  const seesToken = t => seesPoint(...T.tc(t));
+  function seesPoint(x, y) {
     // карта видимости еще не посчитана (новая сцена): при тумане чужое считается невидимым, иначе выдали бы засаду
     if (!TS.visC) return !T.fogOn();
-    const [x, y] = T.tc(t);
     const W = TS.visC.width,
       H = TS.visC.height,
       px = Math.floor(x * TS.FK),
@@ -342,7 +428,8 @@ function makeDraw(T) {
     if (!TS.visA || TS.visA.w !== W || TS.visA.h !== H) TS.visA = { w: W, h: H, d: TS.visC.getContext('2d').getImageData(0, 0, W, H).data };
     const A = TS.visA;
     if (px < 0 || py < 0 || px >= A.w || py >= A.h) return false;
-    return A.d[(py * A.w + px) * 4 + 3] > 0;
+    // слабый край (сумрак, гаснущее темное зрение) токен не выдает: нужна заметная видимость
+    return A.d[(py * A.w + px) * 4 + 3] > 40;
   }
   function drawGrid() {
     const g = TS.sc.grid;
@@ -473,15 +560,48 @@ function makeDraw(T) {
       TS.ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, b.v / Math.max(1, b.max))), 5);
     });
     {
-      TS.ctx.font = `500 ${Math.max(11, s * 0.16)}px ${cvFont()}`;
+      // подпись читается при любом масштабе: не мельче 11 px на экране (13 px с «Крупными подписями»),
+      // но и не больше токена, когда карта сильно отдалена
+      const fs = labelPx(s),
+        pad = fs * 0.3;
+      TS.ctx.font = `500 ${fs}px ${cvFont()}`;
       TS.ctx.textAlign = 'center';
       TS.ctx.textBaseline = 'top';
       const nm = t.name || '';
       const w = TS.ctx.measureText(nm).width;
       TS.ctx.fillStyle = 'rgba(5,8,10,.75)';
-      TS.ctx.fillRect(cx - w / 2 - 4, t.y + s + 2, w + 8, Math.max(11, s * 0.16) + 4);
+      TS.ctx.fillRect(cx - w / 2 - pad, t.y + s + 2, w + pad * 2, fs + pad);
       TS.ctx.fillStyle = '#e9eff1';
-      TS.ctx.fillText(nm, cx, t.y + s + 4);
+      TS.ctx.fillText(nm, cx, t.y + s + 2 + pad / 2);
+    }
+    // выбран вместе с другими (рамка, Shift+щелчок): пунктирное кольцо
+    if (!TS.player && (TS.multi || []).includes(t)) {
+      TS.ctx.setLineDash([6 / TS.view.s, 4 / TS.view.s]);
+      TS.ctx.strokeStyle = '#5ee8dc';
+      TS.ctx.lineWidth = 2.5 / TS.view.s;
+      TS.ctx.beginPath();
+      TS.ctx.arc(cx, cy, s / 2 + 4 / TS.view.s, 0, 7);
+      TS.ctx.stroke();
+      TS.ctx.setLineDash([]);
+    }
+    // цель атаки (клавиша T): четыре уголка-прицела вокруг токена
+    if (!TS.player && (TS.tgts || []).includes(t.id)) {
+      const R = s / 2 + 7 / TS.view.s,
+        k = Math.min(s * 0.22, 14 / TS.view.s);
+      TS.ctx.strokeStyle = '#8fd8ff';
+      TS.ctx.lineWidth = 3 / TS.view.s;
+      TS.ctx.beginPath();
+      for (const [sx, sy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        TS.ctx.moveTo(cx + sx * R, cy + sy * (R - k));
+        TS.ctx.lineTo(cx + sx * R, cy + sy * R);
+        TS.ctx.lineTo(cx + sx * (R - k), cy + sy * R);
+      }
+      TS.ctx.stroke();
     }
     // высота над полом: значок в правом верхнем углу (летит, на балконе, в яме)
     const el = Number(t.elev) || 0;
@@ -499,6 +619,11 @@ function makeDraw(T) {
     }
     TS.ctx.restore();
   }
+  // размер подписи токена в единицах сцены
+  function labelPx(s) {
+    const min = (TS.sc && TS.sc.bigLabels ? 13 : 11) / (TS.view.s || 1);
+    return Math.min(Math.max(s * 0.16, min), s * 0.8);
+  }
   function tokenBars(t) {
     const ch = t.charId && TS.chars[t.charId];
     if (ch) {
@@ -512,6 +637,6 @@ function makeDraw(T) {
     return o;
   }
 
-  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken };
+  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks };
 }
 export { makeDraw };

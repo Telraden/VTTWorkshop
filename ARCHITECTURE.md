@@ -12,7 +12,7 @@
 
 ## Главный процесс (`main.js`)
 
-- Данные лежат в папке пользователя (`userData`): `characters/*.json`, `templates/*.json`, `store-<ключ>.json`, `fragments.json`, `images/`, `icons/`, `backups/`, `systems/` (свои системы).
+- Данные лежат в папке пользователя (`userData`): `characters/*.json`, `templates/*.json`, `store-<ключ>.json`, `fragments.json`, `images/`, `icons/`, `backups/`, `history/` (история версий персонажей), `systems/` (свои системы).
 - Запись файлов — через временный файл и переименование (`wfile`): сбой не портит старый файл.
 - Картинки: при сохранении `data:image…` выносится в `images/<хеш>.<тип>`, в данных остается ссылка `vttimg://i/<имя>`. При выгрузке и в резервной копии картинки возвращаются внутрь файла. Туман войны (`explored`) остается в данных. Неиспользуемые файлы удаляются при запуске через сутки.
 - Окно не уходит со страницы приложения, внешние ссылки открываются в браузере и только `http`, `https`, `mailto`.
@@ -109,10 +109,12 @@
 | `gurps-units.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-gmx.js` | `util.js`, `engine-gurps.js`, `gurps-gcs.js` | — |
-| `gurps-edit.js` | `util.js`, `engine-gurps.js` | `ui-common.js` |
+| `gurps-edit.js` | `util.js`, `engine-gurps.js` | `rules.js`, `ui-common.js` |
+| `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `app.js` |
+| `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
 | `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js` |
-| `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `u-base.js`, `conds.js`, `rules.js` |
-| `conds.js` | `util.js` | `systems.js`, `rules.js` |
+| `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `u-base.js`, `conds.js`, `rules.js`, `app.js` |
+| `conds.js` | `util.js` | `systems.js`, `rules.js`, `qol.js` |
 | `engine-dnd.js` | `util.js`, `conds.js` | `shop.js`, `rules.js` |
 | `wizard-dnd.js` | `util.js`, `engine-dnd.js` | `shop.js`, `rules.js` |
 | `sheet-dnd.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-dnd.js` | `rules.js` |
@@ -125,36 +127,45 @@
 | `combat.js` | `util.js` | — |
 | `token-side.js` | — | — |
 | `table-state.js` | — | — |
-| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js` |
-| `table-vision.js` | `util.js`, `table-state.js` | — |
+| `table-pop.js` | `util.js` | — |
+| `table-enc.js` | `util.js`, `table-state.js` | — |
+| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js`, `table-pop.js` | `systems.js` |
+| `table-vision.js` | `util.js`, `table-state.js` | `systems.js` |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
-| `table-zones.js` | `util.js`, `conds.js`, `table-state.js` | `systems.js`, `rules.js`, `quick.js`, `sound.js` |
-| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js`, `rules.js`, `lore.js`, `chron.js`, `home.js`, `sound.js` |
-| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js` | `systems.js`, `shop.js`, `quick.js`, `lore.js`, `chron.js`, `app.js` |
-| `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
-| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `systems.js` |
+| `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-pop.js` | `systems.js`, `quick.js`, `sound.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `table-enc.js` | `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `sound.js`, `turn.js`, `scene-presets.js` |
+| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js` | `table-vision.js`, `systems.js`, `shop.js`, `quick.js`, `lore.js`, `chron.js`, `sound.js`, `app.js` |
+| `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `table-vision.js`, `systems.js` |
+| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `table-vision.js`, `systems.js` |
 | `table-fog.js` | `util.js`, `table-state.js` | — |
 | `table-sky.js` | `table-state.js` | — |
-| `table-fx.js` | `table-state.js` | — |
+| `table-fx.js` | `table-state.js` | `qol.js` |
 | `travel-rules.js` | — | — |
 | `encounter-rules.js` | — | — |
 | `table-travel.js` | `util.js`, `campaign.js`, `table-state.js`, `travel-rules.js` | `table.js`, `systems.js`, `lore.js` |
 | `table-player.js` | `util.js`, `table-state.js` | — |
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
 | `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
-| `table.js` | `util.js`, `table-state.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | `rules.js`, `lore.js`, `app.js` |
-| `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `engine-dnd.js`, `engine-pf2.js` | — |
+| `table-multi.js` | `util.js`, `conds.js`, `table-state.js` | `systems.js` |
+| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js` | `rules.js`, `quick.js`, `lore.js`, `home.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
+| `table-hud.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-pop.js` | `conds.js`, `systems.js`, `quick.js`, `app.js` |
+| `table-notes.js` | `util.js`, `table-state.js` | — |
+| `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js` | `rules.js`, `quick.js`, `chat.js`, `app.js` |
+| `table-amb.js` | `util.js`, `table-state.js` | `sound.js` |
+| `table-menus.js` | `util.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `table-vision.js` |
+| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `rules.js`, `lore.js`, `app.js` |
+| `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
-| `rules-compendium.js` | `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
+| `rules-compendium.js` | `u-base.js`, `util.js`, `systems.js`, `shop.js` | `lore.js`, `app.js` |
 | `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `lore.js`, `app.js` |
-| `quick.js` | `util.js`, `engine-fom2.js`, `conds.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `app.js` |
+| `quick.js` | `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `fav.js`, `app.js` |
 | `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
 | `graph-core.js` | `util.js` | — |
 | `lore-secrets.js` | `util.js` | — |
-| `lore-graph.js` | `util.js`, `graph-core.js`, `lore-secrets.js` | — |
+| `lore-graph.js` | `u-base.js`, `util.js`, `graph-core.js`, `lore-secrets.js` | — |
 | `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js`, `lore-secrets.js` | `app.js` |
 | `lore-views.js` | `util.js`, `lore-secrets.js` | `home.js` |
-| `lore.js` | `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
+| `lore.js` | `u-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
 | `tokens-cut.js` | `util.js` | — |
 | `tokens-minis.js` | `util.js` | — |
 | `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `app.js` |
@@ -169,17 +180,29 @@
 | `mapmaker-scale.js` | `util.js` | — |
 | `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
-| `settings.js` | `util.js`, `icons.js` | `u-dice.js` |
+| `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `qol.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
-| `home.js` | `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | — |
+| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | `versions.js` |
 | `tabs.js` | `util.js` | `app.js` |
-| `jump.js` | `util.js`, `tabs.js` | `lore.js`, `app.js` |
+| `chat.js` | `u-dice.js`, `util.js` | — |
+| `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `lore.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
 | `gmscreen.js` | `util.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `lore-secrets.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js` |
+| `qol.js` | `util.js` | `sound.js`, `backups.js`, `welcome.js` |
+| `fav.js` | `util.js` | `sheet.js`, `table-hotbar.js`, `app.js` |
+| `versions.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
+| `turn.js` | `util.js`, `table-state.js` | `conds.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
+| `cheat.js` | `util.js`, `combat.js`, `table-state.js` | `conds.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
+| `rtables.js` | `util.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js` |
+| `namegen.js` | `util.js` | `rules.js`, `qol.js` |
+| `recap.js` | `util.js`, `table-state.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js`, `turn.js`, `app.js` |
+| `scene-presets.js` | `util.js`, `table-state.js` | `table.js`, `sound.js`, `qol.js` |
+| `backups.js` | `util.js` | `qol.js`, `app.js` |
+| `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js`, `versions.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
@@ -254,7 +277,7 @@
 
 Большой модуль делится на части одним из трех способов; у каждого свой инструмент в `tools/`:
 
-- **Методы объекта движка** (`split-engine.py`, `split-attach.py`). Часть импортирует движок и дописывает ему методы. Так разобран GURPS: `engine-gurps.js` (расчеты, 0,9 тыс. строк) + `gurps-gcs.js` (обмен с GCS: импорт и выгрузка .gcs, исходная запись хранится в поле `gcs` записи), `gurps-edit.js` (окно записи с модификаторами и ценой, общая библиотека модификаторов, меню правой кнопкой, переименование в списке; для листа, «Создания» и справочника), `gurps-gmx.js` (обмен с gmentor в его XML: импорт через `fromGCS`, выгрузка из исходного XML записи `gcs._gmx`), `gurps-rules.js` (требования, шаблоны расы и класса, проверка персонажа), `gurps-book.js` (компендиум), `gurps-combat.js` (атаки, защиты, травма). `systems.js` импортирует все части, поэтому реестр систем отдает полный движок.
+- **Методы объекта движка** (`split-engine.py`, `split-attach.py`). Часть импортирует движок и дописывает ему методы. Так разобран GURPS: `engine-gurps.js` (расчеты, 0,9 тыс. строк) + `gurps-gcs.js` (обмен с GCS: импорт и выгрузка .gcs, исходная запись хранится в поле `gcs` записи), `gurps-edit.js` (окно записи с модификаторами и ценой, общая библиотека модификаторов, меню правой кнопкой, переименование в списке; для листа, «Создания» и справочника), `gurps-tpl.js` (шаблоны персонажа, расовые и профессиональные: свой список шаблонов, взять и снять, создать из персонажа, загрузить из .json или .gct GCS; шаг «Шаблоны» в «Создании»), `gurps-gmx.js` (обмен с gmentor в его XML: импорт через `fromGCS`, выгрузка из исходного XML записи `gcs._gmx`), `gurps-rules.js` (требования, шаблоны расы и класса, проверка персонажа), `gurps-book.js` (компендиум), `gurps-combat.js` (атаки, защиты, травма). `systems.js` импортирует все части, поэтому реестр систем отдает полный движок.
 - **Фабрика с доступом к переменным** (`split-inner.js`). Диапазон строк изнутри большой функции уходит в `make<Имя>(X)`; X — объект с геттерами (и сеттерами) на переменные исходного модуля. Обращения переписывает разбор областей видимости, а не поиск по тексту. Так разобраны хроника (`chron.js` + `chron-views.js`, `chron-events.js`, `chron-graph.js`), лор (`lore.js` + `lore-views.js`, `lore-events.js`), компендиум (`rules.js` + `rules-compendium.js`), редактор шаблона (`tpl.js` + `tpl-editor.js`).
 - **Фасад** (`split-util.py`). `util.js` только импортирует и отдает имена; сами функции лежат в `u-base.js` (основа), `u-dice.js` (кубы и корзина), `u-themes.js` (темы и шрифты), `u-inv.js` (инвентарь), `u-ammo.js` (боезапас). Остальные модули по-прежнему импортируют из `util.js`.
 
@@ -352,3 +375,64 @@
 - `table-travel.js` (`T.travel`): данные у токена партии `t.tv = { members, route, pace, mph, acts, rate, dayMax, dayH, carry, on }`, масштаб сцены `sc.tvMi` и `sc.tvUnit`. Таймер 100 мс двигает токен по точкам маршрута; часы копятся в `carry` и целыми часами пишутся в общий календарь кампании (kv `cal:<id>`) через `Campaign.plusHours(K, t, h)` — сдвиг по календарю системы без привязки к открытому персонажу.
 - `travel-rules.js` — правила по движку системы: темпы (`paces`) или скорость персонажа (`speedOf` → `toMph`), активности (`acts`, множитель скорости), часы в день, трудная местность, последствия лишних часов. Только открытые тексты со ссылкой; без правил — `manual`.
 - Подключение: панель партии (`partyHTML`), `data-tv`/`data-tvf` в `table-events.js`, прокладка маршрута в `onDown`/`onKey` (`table-input.js`), линия маршрута в `draw` (`table-draw.js`).
+
+## Стол как в Foundry (0.036h)
+
+- `table-side.js` — правая панель: полоска значков и вкладки «Чат», «Бой», «Сцены», «Персонажи», «Выбранное», «Журналы», «Справочник», «Музыка», «Настройки стола». Чат (`chat.js`) на столе живет во вкладке.
+- `table-hud.js` — меню токена по правому щелчку: высота, ресурсы, «В бой», «Спрятать», «Цель», состояния системы (`G$.Conds`), маневры GURPS.
+- `table-notes.js` — заметки на карте, хранятся в сцене (`sc.notes`), режим «видит только ведущий».
+- `table-hotbar.js` — панель быстрых действий: 10 наборов по 10 ячеек в kv `hotbar`. Броски с листов попадают в ячейку перехватом `dragstart` на кнопках бросков (`data-wroll`, `data-gdmg`, `data-roll`, `data-pr`), листы для этого не менялись. Макрос — строки команд чата, выполняет `Chat.run`.
+- `quick.js` — плавающее окно персонажа: ресурсы, броски, состояния. Правка ресурсов рассылает событие `vtt-char`, стол перерисовывается.
+- Все броски (лист, окно персонажа, токен, ячейка, команда чата) идут через `rollAny` → событие `vtt-roll` → чат; между окнами — `BroadcastChannel('vtt-chat')`.
+- Сцены для игроков: `scene.plVis` (сцена видна игрокам в их списке), `store.plScene` и `store.plPull` («Позвать всех сюда», «Следовать за мной»).
+- Мышь: левая кнопка по пустому месту — рамка выбора, правая с движением или пробел — сдвиг карты, правый щелчок без движения — меню токена.
+- Страница стола не прокручивается: стол занимает высоту окна, панели листаются внутри себя.
+- `table-enc.js` — несколько боевых встреч на сцене: текущая в `sc.combat`, отложенные в `sc.encs`, номер текущей — `sc.enc`.
+- `table-amb.js` — звуки на карте (`sc.sounds`): радиус, громкость, затухание к краю, «Стены глушат звук»; играет `sound.js`, канал «Обстановка».
+- `table-pop.js`, `table-menus.js` — небольшие окна у своей кнопки или токена (атака по цели, настройки токена, быстрые настройки сцены, групповой и встречный бросок, раздача опыта): сначала коротко, остальное под «Подробнее»; на узком экране — лист у нижнего края.
+- Чат: режим «Только себе» — запись видна только в этом окне, в другие окна не уходит и на диск не пишется.
+- Плейлисты в kv `sound`: папки `lfolders`, порядок `lsort`, закрепление играющего `lpin`, музыка сцены `scm`.
+- Значки кнопок стола и состояний — белые маски `assets/ui` и `assets/cond` (`uiIcon`, карта `UI_AS` в `u-base.js`; `Conds.symHtml`), красятся цветом текста или состояния.
+
+## Зрение, свет и туман (`table-vision.js`, `table-fog.js`, `table-draw.js`, 0.036h)
+
+- `G$.TableVision`: `settingsHtml(sc)` и `onSettings(t, sc)` — настройки сцены (`data-tvis`), `tokenVisionHtml(tok)` и `onTokenVision(t, tok)` — поля токена (`data-tvt`), `day`, `night`, `resetExplored`, `closeDoors`.
+- Поля сцены: `fog` (зрение токенов), `fogExplore` (общее разведанное, у каждого токена свое, только видимое сейчас), `fogMan`, `fogColor`, `expColor`, `darkness`, `globalLight`, `glThr`, `defLight`, `defSight`. Старые сцены без новых полей работают как раньше.
+- Свет: яркий круг и сумрак с плавным спадом, ограничен линией видимости, источники складываются. Закрытые двери закрывают обзор.
+- У каждого токена своя канва видимости; пересчет только для сдвинутого токена, карта света — при смене света или стен.
+- Разведанное каждого токена пишется на диск в `sc.expTok` (канва вдвое меньше, длины серий; меньше 6 КБ на токен). Старые сцены без записи работают как раньше.
+- Виды стен: поле `kind` (`window` — проход закрыт, обзор открыт; `invis` — закрыт только проход) и `secret` (тайная дверь: для игроков стена, пока ведущий не откроет или не покажет). Картинка неразведанного `sc.fogImg`, оттенок темноты `sc.darkHue`, `sc.darkSat`, значки дверей игрокам `sc.doorMarks`.
+
+## Кукла брони, фоны листов, шаблоны GURPS (0.036h)
+
+- Картинки куклы: `app/assets/doll/<раса>-<m|f>.webp` и точки отметок СП `points.json`; готовит `tools/doll-import.js`. `GURPS4.dollArt(c)` выбирает файл по расе и полу, у юного дракона — по облику `d.dollForm`. Нет файла — нарисованный силуэт.
+- Фон листа: `GURPS4.sheetBg(root, c)` ищет `assets/sheet-bg/class-<класс>.webp`, затем `race-<раса>.webp`; готовит `tools/bg-import.js`.
+- `gurps-tpl.js` — шаблоны (раса, роль, НИП) в kv `gurps-templates`, общие для GURPS и АвПП; `gurps-purse.js` — кошелек с валютами (`d.purse`).
+
+## Удобства (0.036h)
+
+Одиннадцать небольших модулей, подключены перед `app.js`. Импортируют только `util.js`, `reg.js`, `table-state.js` и `combat.js`; все остальное берут через `G$`. Существующие модули зовут их одной строкой с проверкой (`G$.Fav ? … : ''`), поэтому без них приложение работает как раньше.
+
+| Файл | Что делает | Где хранит |
+| --- | --- | --- |
+| `qol.js` (`G$.Qol`) | Общие настройки удобств, масштаб интерфейса, размер текста листа, «Без анимаций», «Крупные значки состояний», раздел «Удобства» в настройках, кнопки в справке. Кнопка с `data-qol="имя"` вызывает действие, которое модуль объявил через `Qol.act(имя, функция)`; поле с `data-qset="ключ"` пишет настройку | kv `qol` |
+| `fav.js` (`G$.Fav`) | Избранное: звезда у броска листа (`#cv .sheet button.roll`), блок «Избранное» над листом на первой вкладке и в плавающем окне персонажа (`Quick.win`) | kv `favs`: `{ id персонажа: [{ k, name, val, tab, hot }] }` |
+| `versions.js` (`G$.Versions`) | История версий персонажа: `touch(c)` (показ листа: изменились уровень или опыт — снимок прежнего состояния), `changed(c)` (первая правка за день), `snap(c, вид, заметка)`, окно со сводкой отличий и возвратом | `api.histGet` / `api.histSet`: `userData/history/<id>.json`, последние 30 |
+| `turn.js` (`G$.Turn`) | Ход в бою: напоминание в начале хода (чат и заметка у токена), таймер хода, журнал боев. Раз в 400 мс смотрит на `TS.sc.combat`, стол не меняет | kv `combat-log` (60 записей) |
+| `cheat.js` (`G$.Cheat`) | «Шпаргалка боя» по системе из данных приложения | — |
+| `rtables.js` (`G$.RTables`) | «Таблицы»: случайные таблицы с весами или диапазонами кубов, вложенные ссылки `[[Название]]`, кубы `[2d6]`, итог в чат, JSON и CSV | kv `rtables` |
+| `namegen.js` (`G$.NameGen`) | Кнопка «случайное имя» у полей имени (`data-c="name"` в «Создании», `data-tt="name"`, `data-tmd="name"`, `data-nf="name"`); имя из слогов, стили правятся | kv `namegen` |
+| `recap.js` (`G$.Recap`) | «Собрать итоги сессии»: черновик из чата и журнала боев с отметки начала сессии (`sess.t0`); сохраняет только по кнопке, в `chron.sess[].html` | — |
+| `scene-presets.js` (`G$.ScenePresets`) | «Заготовки сцены»: темнота, общий свет, зрение и туман, погода, музыка сцены одним набором; четыре встроенных и свои; блок в разделе «Основное» настроек сцены | kv `scene-presets` |
+| `backups.js` (`G$.Backups`) | Автокопии в настройках: список, «Сделать сейчас», «Восстановить», «Открыть папку»; расписание в браузере | `userData/backups` |
+| `welcome.js` (`G$.Welcome`) | Тур по главной (7 шагов), пробная кампания, «Что нового» из `app/whatsnew.json` | kv `qol` (`tourDone`, `seenVer`), kv `sample` |
+
+- Настройки kv `qol`: `remind` (напоминания хода, да), `timer` (таймер хода, нет), `timerSec` (60), `timerSnd` (id эффекта из окна «Звук»), `bak` (автокопии, да), `bakHours` (1), `scale` (80–140), `sheetText` (80–140), `noAnim` (`null` — как в системе), `bigConds`, `tourDone`, `seenVer`.
+- Автокопии пишет оболочка (`main.js`: `autoBackup`, `bakTick`): при запуске и раз в `bakHours` часов, если с прошлой копии что-то записано. Файл `backups/auto-ГГГГ-ММ-ДДTЧЧ-ММ-СС.json` — тот же вид, что у ручной копии (`backupData()`, без звука), остаются последние 10. Прежние ежедневные `auto-ГГГГ-ММ-ДД.json` не трогаются. «Восстановить» (`bak:restoreFile`) сначала пишет `before-restore-….json` (остаются три), затем `restoreData(e, j, true)`: данные копии заменяют текущие, созданное позже остается. Обычное «Восстановить из копии» на главной по-прежнему только дополняет (`force = false`).
+- Новые методы `api`: `bakList`, `bakAuto`, `bakRestoreFile`, `bakOpenDir`, `histGet`, `histSet`, `zoom` (масштаб окна Electron; в браузере возвращает `null`, тогда берется CSS `zoom`). В заглушке `api.js` копии лежат в `localStorage` (`forge:bak`), история — `forge:hist:<id>`.
+- История версий в резервную копию не входит. Картинки из нее при уборке считаются занятыми (`imagesStartup`). Большие картинки, вписанные в файл, в снимок не идут (метка `@keep`): при возврате остаются текущие.
+- Автоматические показы (тур, карточка «Что нового», расписание копий в браузере) в автопроверках выключены (`navigator.webdriver`), иначе они перекрывали бы экран сценариям; включает их `localStorage['vtt:qolAuto'] = '1'`.
+- События: `vtt-ready` — приложение показало первый экран (`app.js`).
+- Стол отдает модулям свои функции через `Table.kit` (тот же объект `T`, что у частей стола), сцены без открытого стола — `Table.sceneAdd`, `Table.sceneDrop`; лор — `Lore.dropBook`; звук — `Sound.sceneMusic(id, { scm, scn })`.
+- Шпаргалка боя не содержит правил, записанных от руки: маневры — `MAN`, таблицы числа выстрелов и дальности получены вызовом `rofBonus` и `rangeModBy`, укрытие — `D20COVER`, состояния — `Conds.list`, FoM2 — `ladder`, `consequences`, `resources` из `system.json`. Списка действий боя для D&D, PF2e и FoM2 в данных приложения нет — окно говорит об этом прямо.
+- Контраст: `node tools/contrast.js` считает контраст текста подписей на панелях обеих тем (WCAG AA, 4,5:1); правки цветов — в конце `style.css`, блок «Удобства».

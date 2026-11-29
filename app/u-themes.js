@@ -762,7 +762,23 @@ function applyUiColors(col) {
   all.forEach(k => st.removeProperty('--c-' + k));
   if (!col) return;
   const set = (k, v) => v && st.setProperty('--c-' + k, v),
-    c = col;
+    c = { ...col };
+  // свой фон: шапка, полоса вкладок и панели берут оттенок от него (если свои цвета панелей не заданы),
+  // а текст остается читаемым — при слабом контрасте берется светлый или темный
+  if (hexRgb(c.bg)) {
+    const cs = getComputedStyle(document.documentElement),
+      base = k => cs.getPropertyValue('--c-' + k).trim(),
+      dk = lum(c.bg) < 0.3,
+      to = dk ? '#ffffff' : '#000000',
+      cr = (x, y) => (Math.max(lum(x), lum(y)) + 0.05) / (Math.min(lum(x), lum(y)) + 0.05);
+    if (!c['panel-1']) c['panel-1'] = mixHex(c.bg, to, 0.05);
+    if (!c['panel-2']) c['panel-2'] = mixHex(c.bg, to, 0.1);
+    if (!c.line) c.line = mixHex(c.bg, to, 0.18);
+    const t = c.text || base('text');
+    if (!c.text && !(hexRgb(t) && cr(t, c.bg) >= 4.5)) c.text = dk ? '#e8f0f4' : '#0c1a22';
+    const t2 = c['text-2'] || base('text-2');
+    if (!c['text-2'] && !(hexRgb(t2) && cr(t2, c.bg) >= 3)) c['text-2'] = mixHex(c.text || t, c.bg, 0.3);
+  }
   UI_KEYS.forEach(([k]) => set(k, c[k]));
   if (c['panel-2']) set('panel-3', mixHex(c['panel-2'], c.text || '#ffffff', 0.06));
   if (c.line) set('line-strong', mixHex(c.line, c.text || '#ffffff', 0.15));

@@ -49,6 +49,48 @@ import { G$ } from './reg.js';
       /* сбой не мешает работе: остается значение по умолчанию */
     }
   }
+  // автокопии заглушки
+  const bakAll = () => get('bak', []) || [];
+  function bakPut(kind) {
+    const store = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(LS + 'kv:')) store[k.slice(LS.length + 3)] = get(k.slice(LS.length), null);
+    }
+    const data = {
+        app: 'VTT Workshop',
+        kind: 'backup',
+        created: new Date().toISOString(),
+        chars: Object.values(get('chars', {})),
+        templates: Object.values(get('tpl', {})),
+        fragments: get('frag', []),
+        store,
+      },
+      d = new Date(),
+      z = n => String(n).padStart(2, '0'),
+      stamp = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`;
+    let name = kind + '-' + stamp + '.json',
+      L = bakAll();
+    // две копии в одну секунду: имя не повторяется
+    for (let n = 2; L.some(x => x.name === name); n++) name = kind + '-' + stamp + '-' + n + '.json';
+    L.push({ name, t: Date.now(), size: JSON.stringify(data).length, auto: kind === 'auto', data });
+    const cut = () => {
+      const a = L.filter(x => x.auto),
+        p = L.filter(x => !x.auto);
+      L = [...a.slice(-10), ...p.slice(-3)].sort((x, y) => x.t - y.t);
+    };
+    cut();
+    for (;;) {
+      try {
+        localStorage.setItem(LS + 'bak', JSON.stringify(L));
+        break;
+      } catch (e) {
+        if (L.length <= 1) return null;
+        L.shift();
+      }
+    }
+    return name;
+  }
   const pickFile = accept =>
     new Promise(res => {
       const i = document.createElement('input');
@@ -277,7 +319,7 @@ import { G$ } from './reg.js';
       return true;
     },
     async hbOpen() {
-      G$.toast('Папка хоумбрю есть только в приложении');
+      G$.toast('Папка своих правил есть только в приложении');
       return null;
     },
     async netGet(url) {
@@ -320,6 +362,47 @@ import { G$ } from './reg.js';
       (j.templates || []).forEach(x => (t[x.id] = x));
       set('tpl', t);
       return { chars: (j.chars || []).length, tpls: (j.templates || []).length };
+    },
+    // автокопии в браузере: тот же вид, что у копии (плюс хранилища kv), лежат в localStorage «forge:bak», остаются последние 10;
+    // при нехватке места старые убираются раньше
+    async bakList() {
+      return bakAll()
+        .map(b => ({ name: b.name, size: b.size, t: b.t, auto: b.auto }))
+        .sort((a, b) => b.t - a.t);
+    },
+    async bakAuto() {
+      return bakPut('auto');
+    },
+    async bakRestoreFile(name) {
+      const b = bakAll().find(x => x.name === name);
+      if (!b) throw new Error('Нет такой копии');
+      const j = b.data;
+      bakPut('before-restore');
+      const all = get('chars', {});
+      (j.chars || []).forEach(c => (all[c.id] = c));
+      set('chars', all);
+      const t = get('tpl', {});
+      (j.templates || []).forEach(x => (t[x.id] = x));
+      set('tpl', t);
+      if (Array.isArray(j.fragments)) set('frag', j.fragments);
+      for (const [k, v] of Object.entries(j.store || {})) set('kv:' + k, v);
+      return { chars: (j.chars || []).length, tpls: (j.templates || []).length, tplSkip: 0 };
+    },
+    async bakOpenDir() {
+      return null;
+    },
+    // история версий персонажа — отдельно от самого персонажа
+    async histGet(id) {
+      return get('hist:' + id, []) || [];
+    },
+    async histSet(id, list) {
+      if (!Array.isArray(list) || !list.length) localStorage.removeItem(LS + 'hist:' + id);
+      else set('hist:' + id, list.slice(-30));
+      return true;
+    },
+    // масштаб окна: в браузере его нет — интерфейс берет запасной путь (CSS zoom)
+    async zoom() {
+      return null;
     },
     async tplList() {
       return Object.values(get('tpl', {}));

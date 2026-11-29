@@ -2,6 +2,7 @@ import { reg } from './reg.js';
 import { HTM, $, Parts, cleanHTML, esc, icon, uid } from './util.js';
 
 import { icoSrc } from './icons.js';
+import { normQ, smartHit } from './u-base.js';
 import { makeEvents } from './lore-events.js';
 import { makeViews } from './lore-views.js';
 import { makeLoreGraph } from './lore-graph.js';
@@ -14,7 +15,21 @@ reg({ Lore: () => Lore });
 const Lore = (() => {
   let db = { books: [] },
     loaded = false,
-    saveT;
+    saveT,
+    uiLoaded = false,
+    uiT;
+  // что помнится между запусками (kv lore:ui): прокрутка списка, последняя страница и раздел у каждой книги, свернутые ветки
+  const ui = { scroll: {}, last: {}, cat: {}, wy: {} };
+  const saveUi = () => {
+    clearTimeout(uiT);
+    uiT = setTimeout(() => api.kvSet('lore:ui', { ...ui, fold: [...st.fold] }), 400);
+  };
+  // последняя открытая страница книги и ее раздел (если страница еще есть)
+  const lastOf = b => {
+    const pg = b && ui.last[b.id] && b.pages.find(x => x.id === ui.last[b.id]),
+      cat = (b && ui.cat[b.id]) || '';
+    return { page: pg || null, cat: cat && b.cats.includes(cat) && (!pg || pg.cat === cat) ? cat : '' };
+  };
   const KINDS = { campaign: 'Кампания', setting: 'Сеттинг' };
   const CATS = {
     campaign: ['Сессии', 'Лор', 'Народы', 'Хоумрулы', 'Персонажи', 'Места', 'Фракции', 'Предметы', 'Квесты', 'Раздаточные', 'Заметки'],
@@ -32,7 +47,7 @@ const Lore = (() => {
     camps: false,
     // граф ссылок вместо страницы и его фильтр: книга ('' — эта, '*' — все), тип страницы, метка
     graph: false,
-    gf: { book: '', type: '', tag: '' },
+    gf: { book: '', type: '', tag: '', near: false },
   };
   // типы страниц (по мотивам Monk's Enhanced Journal): подпись в списке, фильтр, свои поля у типа
   const PT = {
@@ -323,10 +338,59 @@ const Lore = (() => {
     if (opts.page) {
       st.page = opts.page;
       st.edit = false;
+      st.graph = false;
     }
     if (!book()) st.book = db.books[0] ? db.books[0].id : null;
     const chars = await api.charList();
+    if (!uiLoaded) {
+      uiLoaded = true;
+      const u = (await api.kvGet('lore:ui', null)) || {};
+      for (const k of ['scroll', 'last', 'cat', 'wy']) ui[k] = u[k] && typeof u[k] === 'object' ? u[k] : {};
+      st.fold = new Set(Array.isArray(u.fold) ? u.fold : []);
+    }
+    // список страниц перерисовывается целиком: прокрутка списка, открытая страница и раздел помнятся по книге
+    let shown = { book: null, page: null, graph: false };
+    const narrow = () => matchMedia('(max-width: 900px)').matches;
     const draw = () => {
+      const L0 = $('.lr-l', root);
+      if (L0 && shown.book && L0.offsetParent && !narrow()) ui.scroll[shown.book] = L0.scrollTop;
+      if (L0 && shown.book && narrow() && !shown.page && !shown.graph) ui.wy[shown.book] = Math.round(scrollY);
+      const was = shown;
+      draw0();
+      const b = book(),
+        L = $('.lr-l', root);
+      shown = { book: L && b ? b.id : null, page: L ? st.page : null, graph: !!(L && st.graph) };
+      if (!L) return;
+      if (st.page) ui.last[b.id] = st.page;
+      ui.cat[b.id] = st.cat;
+      ui.fold = [...st.fold];
+      L.scrollTop = ui.scroll[b.id] || 0;
+      L.onscroll = () => {
+        if (narrow() || shown.book !== b.id) return;
+        ui.scroll[b.id] = L.scrollTop;
+        saveUi();
+      };
+      const changed = st.page !== was.page || b.id !== was.book || shown.graph !== was.graph;
+      if (changed && !narrow()) {
+        // открытая страница видна в списке: если она за краем — список прокручивается к ней
+        const on = $('.lr-list .on', L);
+        if (on) {
+          const r = on.getBoundingClientRect(),
+            c = L.getBoundingClientRect();
+          if (r.top < c.top || r.bottom > c.bottom) L.scrollTop += r.top - c.top - c.height / 3;
+        }
+      }
+      if (changed && narrow()) {
+        // узкий экран: открытая страница вместо списка, наверху; назад — к тому же месту списка
+        if (st.page || st.graph) {
+          const m = $('.lr-m', root),
+            top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 52;
+          if (m) scrollTo(0, Math.max(0, m.getBoundingClientRect().top + scrollY - top - 8));
+        } else if (was.page || was.graph) scrollTo(0, ui.wy[b.id] || 0);
+      }
+      saveUi();
+    };
+    const draw0 = () => {
       const b = book();
       if (!b) {
         root.innerHTML = HTM`<section class="blk lr-empty"><h2>Лор</h2><p class="lr-intro">Здесь хранится все о мире и кампаниях: места, персонажи ведущего, фракции, сессии и раздаточные материалы. \
@@ -337,7 +401,7 @@ const Lore = (() => {
           Сеттинг</button>\
           <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
           Готовые \
-          справки по вселенным</button>\
+          справочники сеттингов</button>\
           </div></section>`;
         return;
       }
@@ -398,10 +462,10 @@ const Lore = (() => {
           <p class="muted small">Выбери сеттинг — внутри его кампании и лор. Кампанию без сеттинга можно перетащить на плитку сеттинга, и она окажется внутри.</p></section>`;
         return;
       }
-      const q = st.q.trim().toLowerCase(),
+      const q = normQ(st.q.trim()),
         p = page();
       const match = x =>
-        (!st.cat || x.cat === st.cat) && (!q || (x.title + ' ' + plain(x.html) + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q));
+        (!st.cat || x.cat === st.cat) && (!q || smartHit(x.title + ' ' + (x.tags || []).join(' '), q) || normQ(plain(x.html)).includes(q));
       const sorter =
         st.sort === 'new'
           ? (x, y) => (y.updated || '').localeCompare(x.updated || '')
@@ -439,7 +503,7 @@ const Lore = (() => {
         : childrenOf('')
             .map(x => row(x, 0))
             .join('');
-      root.innerHTML = HTM`<div class="lr lr3">
+      root.innerHTML = HTM`<div class="lr lr3${p || st.graph ? ' lr-open' : ''}">
         <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку сеттингов и кампаний">← Библиотека</button>\
         <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>\
         <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Страницы узлами, [[ссылки]] ребрами">${icon('u-lore-graph')}Граф</button>\
@@ -477,8 +541,8 @@ const Lore = (() => {
         <option value="manual"${st.sort === 'manual' ? ' selected' : ''}>Вручную</option></select></div>
           ${
             st.sort === 'manual'
-              ? '<p class="muted small">Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.</p>'
-              : '<p class="muted small">Страницу можно перетащить на раздел. Чтобы вложить ее в другую страницу, открой правку и выбери «Внутри страницы».</p>'
+              ? '<p class="muted small lr-hint" title="Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.">Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.</p>'
+              : '<p class="muted small lr-hint" title="Страницу можно перетащить на раздел. Чтобы вложить ее в другую страницу, открой правку и выбери «Внутри страницы».">Страницу можно перетащить на раздел. Чтобы вложить ее в другую страницу, открой правку и выбери «Внутри страницы».</p>'
           }\
         
           \
@@ -494,7 +558,9 @@ const Lore = (() => {
           \
         <ul class="lr-list">${list || '<li class="muted">Пусто</li>'}</ul>\
         </aside>
-        <section class="lr-m blk">${st.graph ? LG.html(b) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
+        <section class="lr-m blk">${
+          p || st.graph ? '<button type="button" class="btn ghost sm lr-back" data-lback="1">← Список страниц</button>' : ''
+        }${st.graph ? LG.html(b) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
       if (st.graph) LG.mount($('.lg-box', root), b);
       else if (p && st.edit) {
         const ed = $('.lr-ed', root);
@@ -560,6 +626,7 @@ const Lore = (() => {
       targets,
       persist,
       openAt,
+      plain,
     });
     const go = (pg, edit = false, nohist = false) => {
       st.page = pg ? pg.id : null;
@@ -637,6 +704,9 @@ const Lore = (() => {
       get openAt() {
         return openAt;
       },
+      get lastOf() {
+        return lastOf;
+      },
     };
     const {} = makeEvents($Events);
     draw();
@@ -687,6 +757,14 @@ const Lore = (() => {
       if (sys) b.sys = sys;
       persist();
       return b;
+    },
+    // убрать книгу целиком (пробная кампания)
+    dropBook: id => {
+      db.books = db.books.filter(b => b.id !== id);
+      db.books.forEach(x => {
+        if (x.parent === id) delete x.parent;
+      });
+      persist();
     },
     inCamp,
     campOf,

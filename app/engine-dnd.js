@@ -141,12 +141,77 @@ const DND = (() => {
     } catch (e) {
       L.names = {};
     }
+    // русские подписи терминов (типы урона, свойства и приемы оружия, школы, особенности классов) — свой перевод
+    try {
+      L.terms = await api.assetJson(`systems/${S.id}/lib/ru-terms.json`);
+    } catch (e) {
+      L.terms = {};
+    }
     S.lib = L;
     LAST = S;
     return L;
   }
   const mod = s => Math.floor((s - 10) / 2),
     sg = n => (n >= 0 ? '+' : '') + n;
+  // ---------- русские подписи терминов (lib/ru-terms.json); английское имя остается в подсказке ----------
+  const TERMS = () => ((LAST && LAST.lib) || {}).terms || {};
+  const tr = (kind, en) => (TERMS()[kind] || {})[en] || en || '';
+  const dmgRu = t => tr('dmg', t),
+    propRu = p => tr('props', p),
+    propsRu = ps => (ps || []).map(propRu).join(', '),
+    masteryRu = m => tr('mastery', m),
+    schoolRu = s => tr('school', s),
+    featRu = n => tr('features', n);
+  // склонение: 1 минута, 2 минуты, 5 минут; родительный после «до»: до 1 минуты, до 10 минут
+  const UNIT = {
+    minute: ['минута', 'минуты', 'минут', 'минуты'],
+    hour: ['час', 'часа', 'часов', 'часа'],
+    day: ['день', 'дня', 'дней', 'дня'],
+    round: ['раунд', 'раунда', 'раундов', 'раунда'],
+    mile: ['миля', 'мили', 'миль', 'мили'],
+  };
+  const unitRu = (n, u, gen) => {
+    const f = UNIT[u],
+      a = n % 10,
+      b = n % 100;
+    if (gen) return a === 1 && b !== 11 ? f[3] : f[2];
+    return a === 1 && b !== 11 ? f[0] : a >= 2 && a <= 4 && (b < 10 || b >= 20) ? f[1] : f[2];
+  };
+  const spanRu = (s, gen) =>
+    String(s || '')
+      .replace(/(\d+)[\s-]+(?:feet|foot)\b/gi, '$1 фт.')
+      .replace(/(\d+)\s+(minute|hour|day|round|mile)s?\b/gi, (m, n, u) => `${n} ${unitRu(Number(n), u.toLowerCase(), gen)}`);
+  function timeRu(t) {
+    const s = String(t || ''),
+      cond = /,\s*which/i.test(s),
+      b = s.split(/,\s*which/i)[0].trim();
+    if (/^Action \(.+\) or /i.test(b)) return spanRu('Действие или ' + b.replace(/^Action \(.+\) or\s*/i, '').replace(/\s*\(.+\)$/, ''));
+    const r = /^Bonus Action$/i.test(b)
+      ? 'Бонусное действие'
+      : /^Action$/i.test(b)
+        ? 'Действие'
+        : /^Reaction$/i.test(b)
+          ? 'Реакция'
+          : spanRu(b);
+    return r + (cond ? ' (при условии)' : '');
+  }
+  function rangeRu(t) {
+    const b = String(t || '')
+      .replace(/\s*Component:.*$/i, '')
+      .trim();
+    const W = { Self: 'на себя', Touch: 'касание', Sight: 'в пределах видимости', Unlimited: 'без ограничений', Special: 'особая' };
+    return W[b] || spanRu(b);
+  }
+  function durRu(t) {
+    const b = String(t || '').trim();
+    if (/^Instantaneous$/i.test(b)) return 'мгновенно';
+    if (/^Special$/i.test(b)) return 'особая';
+    if (/^Until dispelled or triggered$/i.test(b)) return 'пока не рассеют или не сработает';
+    if (/^Until dispelled$/i.test(b)) return 'пока не рассеют';
+    const m = b.match(/^(Concentration\s+)?up to (.+)$/i);
+    if (m) return (m[1] ? 'концентрация, ' : '') + 'до ' + spanRu(m[2], true);
+    return spanRu(b);
+  }
   function blank() {
     return {
       method: 'pointbuy',
@@ -158,6 +223,7 @@ const DND = (() => {
       hist: [],
       subs: {},
       skills: [],
+      spSkills: [],
       expertise: [],
       spells: [],
       equip: [],
@@ -192,7 +258,7 @@ const DND = (() => {
       first = cls(L, (d.hist[0] || {}).cls);
     const saves = new Set(first ? first.saves : []);
     const bg = (L.backgrounds || []).find(b => b.id === d.bg),
-      skP = new Set([...(d.skills || []), ...(bg ? bg.skills : [])]),
+      skP = new Set([...(d.skills || []), ...(d.spSkills || []), ...(bg ? bg.skills : [])]),
       exP = new Set(d.expertise || []);
     const skills = (L.skills || []).map(s => ({
       ...s,
@@ -226,6 +292,11 @@ const DND = (() => {
       acSrc = 'Защита без доспехов (монах)';
     }
     if (shield) ac += 2;
+    // требование Силы и помеха Скрытности у надетого доспеха (таблица доспехов SRD 5.2: без нужной Силы скорость −10 фт.)
+    const aLib = armor ? (L.equipment || []).find(x => x.id === armor.id) || {} : {},
+      aStr = armor ? Number(armor.str ?? aLib.str) || 0 : 0,
+      strShort = aStr && sc.str < aStr ? aStr : 0,
+      stealthDis = !!(armor && (armor.stealth ?? aLib.stealth));
     // заклинания
     const casters = Object.keys(lv)
       .map(id => cls(L, id))
@@ -275,10 +346,13 @@ const DND = (() => {
       hp,
       ac,
       acSrc,
+      armorName: armor ? armor.name : '',
+      strShort,
+      stealthDis,
       init: M.dex + (alert ? pb : 0),
       speed: (() => {
         const f = typeof Conds !== 'undefined' ? Conds.fx('dnd2024', { conds: d.conds || [] }) : { speed: 0 };
-        return f.speed0 ? 0 : Math.max(0, (Number(sp && sp.speed) || 30) + f.speed);
+        return f.speed0 ? 0 : Math.max(0, (Number(sp && sp.speed) || 30) + f.speed - (strShort ? 10 : 0));
       })(),
       slots,
       pact,
@@ -298,8 +372,37 @@ const DND = (() => {
     });
     return [...o];
   }
+  // кубы урона вдвое при критическом попадании (SRD 5.2, Critical Hits: кости урона бросаются дважды, модификаторы — один раз)
+  const critDice = base => String(base || '').replace(/(\d*)d(\d+)/g, (m, n, f) => `${2 * (Number(n) || 1)}d${f}`);
+  const withMod = (base, m) => (base ? `${base}${m ? sg(m) : ''}` : String(m));
+  // с какого броска d20 атака оружием — критическое попадание: особенности «… Critical» из данных подкласса
+  // («Critical Hit on a roll of 19 or 20», «… 18-20»), иначе только 20
+  function critAt(S, d) {
+    let t = 20;
+    features(S, d).forEach(f => {
+      const m = /Critical\b/.test(f.name) && /Critical Hit on a roll of (\d+)/i.exec(f.desc || '');
+      if (m) t = Math.min(t, Number(m[1]));
+    });
+    return t;
+  }
   function attacks(S, d, C = calc(S, d)) {
-    const out = [{ name: 'Безоружный удар', hit: C.M.str + C.pb, dmg: `${Math.max(1, 1 + C.M.str)}`, type: 'Bludgeoning', props: '' }];
+    const L = S.lib || {},
+      crit = S.lib ? critAt(S, d) : 20,
+      um = Math.max(1, 1 + C.M.str);
+    const out = [
+      {
+        name: 'Безоружный удар',
+        hit: C.M.str + C.pb,
+        dmg: `${um}`,
+        base: '',
+        mod: um,
+        crit,
+        critDmg: `${um}`,
+        type: 'Bludgeoning',
+        props: '',
+        propsList: [],
+      },
+    ];
     const pr = C.profs.join(' ').toLowerCase();
     for (const e of (d.equip || []).filter(e => e.dmg && e.equipped !== false && !Inv.inBox(d.equip, e) && Inv.carried(d.equip, e))) {
       const fin = (e.props || []).includes('finesse'),
@@ -309,21 +412,41 @@ const DND = (() => {
         ((e.cats || []).includes('simple-weapons') && pr.includes('simple weapons')) ||
         ((e.cats || []).includes('martial-weapons') && pr.includes('martial weapons')) ||
         pr.includes(e.name.toLowerCase());
-      const m = C.M[a];
+      const m = C.M[a],
+        lib = (L.equipment || []).find(x => x.id === e.id) || {},
+        // метательное оружие: дальность броска из данных (свойство Thrown, SRD 5.2); у старых записей — из библиотеки
+        thr = (e.props || []).includes('thrown') && !rng ? e.thrown || lib.thrown || null : null;
       out.push({
         name: e.name,
         hit: m + (prof ? C.pb : 0),
         prof,
-        dmg: `${e.dmg}${m ? sg(m) : ''}`,
-        dmg2: e.dmg2 ? `${e.dmg2}${m ? sg(m) : ''}` : '',
+        dmg: withMod(e.dmg, m),
+        base: e.dmg,
+        mod: m,
+        dmg2: e.dmg2 ? withMod(e.dmg2, m) : '',
+        base2: e.dmg2 || '',
+        crit,
+        critDmg: withMod(critDice(e.dmg), m),
         type: e.dt,
         props: (e.props || []).join(', '),
+        propsList: e.props || [],
         mastery: e.mastery || '',
-        range: e.range && e.range.long ? `${e.range.normal}/${e.range.long}` : e.range && e.range.normal > 5 ? String(e.range.normal) : '',
+        ranged: rng,
+        thrown: thr ? `${thr.normal}/${thr.long}` : '',
+        range:
+          e.range && e.range.long
+            ? `${e.range.normal}/${e.range.long}`
+            : thr
+              ? `${thr.normal}/${thr.long}`
+              : e.range && e.range.normal > 5
+                ? String(e.range.normal)
+                : '',
       });
     }
     return out;
   }
+  // «Русское (English)» для особенности класса, если есть перевод
+  const fRu = n => (featRu(n) !== n ? `${featRu(n)} (${n})` : '');
   function features(S, d) {
     const L = S.lib,
       lv = levels(d),
@@ -334,11 +457,15 @@ const DND = (() => {
       c.levels.slice(0, l).forEach(r =>
         r.f.forEach(f => {
           const x = L.features[f];
-          if (x && !/ability-score-improvement$|-subclass$/.test(f)) out.push({ src: ru(c.id) + ' ' + r.lvl, name: x.name, desc: x.desc });
+          if (x && !/ability-score-improvement$|-subclass$/.test(f))
+            out.push({ src: ru(c.id) + ' ' + r.lvl, name: x.name, ru: fRu(x.name), desc: x.desc });
         })
       );
       const sb = c.subs.find(s => s.id === (d.subs || {})[id]);
-      if (sb) sb.features.filter(f => f.level <= l).forEach(f => out.push({ src: sb.name + ' ' + f.level, name: f.name, desc: f.desc }));
+      if (sb)
+        sb.features
+          .filter(f => f.level <= l)
+          .forEach(f => out.push({ src: sb.name + ' ' + f.level, name: f.name, ru: fRu(f.name), desc: f.desc }));
     }
     const sp = (L.species || []).find(x => x.id === d.species);
     if (sp) {
@@ -395,6 +522,116 @@ const DND = (() => {
     }
     return { ok, txt: part.join(', ') };
   }
+  // Требования мультикласса из данных (multi.prerequisites — все сразу, например Паладин: Сила 13 и Харизма 13;
+  // multi.prerequisite_options с choose 1 — любое из, например Воин: Сила или Ловкость 13). Без данных — любая основная от 13.
+  function mcReq(c) {
+    const m = (c && c.multi) || {},
+      one = x => ({ a: x.ability_score.index, min: Number(x.minimum_score) || 13 });
+    if (m.prerequisites && m.prerequisites.length) return { all: true, list: m.prerequisites.map(one) };
+    const o = m.prerequisite_options;
+    if (o && o.from && o.from.options) return { all: Number(o.choose) > 1, list: o.from.options.map(one) };
+    return { all: false, list: ((c && c.primary) || []).map(a => ({ a, min: 13 })) };
+  }
+  function mcCheck(L, id, sc) {
+    const r = mcReq(cls(L, id)),
+      f = x => sc[x.a] >= x.min;
+    return { ok: r.all ? r.list.every(f) : r.list.some(f), txt: r.list.map(x => `${ABN[x.a]} ${x.min}`).join(r.all ? ' и ' : ' или ') };
+  }
+  // Сколько навыков можно взять с экспертизой: каждая особенность «Expertise» уровней класса дает столько, сколько сказано
+  // в ее тексте («in two of your skill proficiencies», «Choose two…»)
+  const NUM = { one: 1, two: 2, three: 3, four: 4 };
+  function expertN(S, d) {
+    const L = S.lib || {};
+    let n = 0;
+    for (const [id, l] of Object.entries(levels(d))) {
+      const c = cls(L, id);
+      if (!c) continue;
+      c.levels.slice(0, l).forEach(r =>
+        r.f.forEach(f => {
+          if (!/-expertise$/.test(f)) return;
+          const m = /\b(one|two|three|four)\b/i.exec((L.features[f] || {}).desc || '');
+          n += m ? NUM[m[1].toLowerCase()] : 0;
+        })
+      );
+    }
+    return n;
+  }
+  // выбранные заклинания против чисел класса: заговоры и подготовленные (подготовленные — все, кроме снятых галочкой «Подготовлено»)
+  function spellCount(S, d, C = calc(S, d)) {
+    const L = S.lib || {},
+      un = new Set(d.unprep || []),
+      sp = (d.spells || []).map(id => (L.spells || []).find(s => s.id === id)).filter(Boolean);
+    return {
+      cantr: sp.filter(s => !s.level).length,
+      prep: sp.filter(s => s.level && !un.has(s.id)).length,
+      maxC: C.cast.reduce((n, x) => n + x.cantrips, 0),
+      maxP: C.cast.reduce((n, x) => n + x.prepared, 0),
+    };
+  }
+  // навык на выбор от черты вида (Keen Senses эльфа, Skillful человека): поле pick в species.json
+  function spPicks(S, d) {
+    const L = S.lib || {},
+      sp = (L.species || []).find(x => x.id === d.species);
+    if (!sp) return [];
+    const all = (L.skills || []).map(s => s.id);
+    return sp.traits
+      .filter(t => t.pick)
+      .map(t => ({ id: t.id, name: t.name, n: t.pick.n || 1, from: t.pick.from === 'any' ? all : t.pick.from }));
+  }
+  // Стартовое снаряжение из текста данных: «(a) Greataxe, 4 Handaxes, Explorer's Pack, and 15 GP or (b) 75 GP».
+  // Возвращает варианты [{key:'A', items:[{name, qty, e}], gp}]; предметы ищутся в библиотеке снаряжения по имени.
+  function kitParse(S, text) {
+    const L = S.lib || {},
+      src = String(text || '').replace(/^Choose [^:]*:\s*/i, ''),
+      mk = [...src.matchAll(/\(([a-c])\)\s*/gi)];
+    const norm = x =>
+      String(x || '')
+        .toLowerCase()
+        .replace(/[’‘]/g, "'")
+        .trim();
+    const byName = new Map((L.equipment || []).map(e => [norm(e.name), e]));
+    const find = n => {
+      const t = norm(n),
+        out = t.replace(/\s*\(.*\)\s*$/, ''),
+        inn = (t.match(/\(([^)]+)\)/) || [])[1] || '';
+      for (const k of [t, out, inn, out.replace(/es$/, ''), out.replace(/s$/, '')]) if (k && byName.has(k)) return byName.get(k);
+      return null;
+    };
+    return mk.map((m, i) => {
+      let seg = src.slice(m.index + m[0].length, i + 1 < mk.length ? mk[i + 1].index : src.length);
+      seg = seg.replace(/[;,]?\s*(or)?\s*$/i, '').trim();
+      // запятые вне скобок
+      const parts = [];
+      let depth = 0,
+        cur = '';
+      for (const ch of seg) {
+        if (ch === '(') depth++;
+        if (ch === ')') depth--;
+        if (ch === ',' && !depth) {
+          parts.push(cur);
+          cur = '';
+        } else cur += ch;
+      }
+      parts.push(cur);
+      let gp = 0;
+      const items = [];
+      parts
+        .map(x => x.replace(/^\s*and\s+/i, '').trim())
+        .filter(Boolean)
+        .forEach(x => {
+          const g = x.match(/^(\d+)\s*GP$/i);
+          if (g) return void (gp += Number(g[1]));
+          const q = x.match(/^(\d+)\s+(.+)$/),
+            qty = q ? Number(q[1]) : 1,
+            name = q ? q[2] : x,
+            e = find(name);
+          // боеприпасы в данных — связка (Arrows: 1 зм за 20 штук): берется одна связка с числом в названии
+          if (e && (e.cats || []).includes('ammunition')) items.push({ name: `${e.name} (${qty})`, qty: 1, e });
+          else items.push({ name: e ? e.name : name, qty, e });
+        });
+      return { key: String.fromCharCode(65 + i), items, gp };
+    });
+  }
   function validate(S, d, c) {
     const out = [],
       add = (ok, step, text) => out.push({ ok, step, text }),
@@ -423,6 +660,29 @@ const DND = (() => {
     if (d.method === 'pointbuy') {
       const spent = AB.reduce((s, a) => s + (PB_COST[d.base[a]] ?? 99), 0);
       add(spent <= 27, 'abil', `Покупка характеристик: ${spent} из 27`);
+    }
+    if (d.method === 'array') {
+      const v = AB.map(a => Number(d.base[a])).sort((x, y) => y - x);
+      add(
+        v.join() === ARRAY.join(),
+        'abil',
+        `Стандартный набор: каждое из ${ARRAY.join(', ')} ровно один раз (сейчас ${AB.map(a => d.base[a]).join(', ')})`
+      );
+    }
+    spPicks(S, d).forEach(p => {
+      const n = (d.spSkills || []).filter(x => p.from.includes(x)).length;
+      add(n === p.n, 'skills', `Навык от вида («${p.name}»): ${n} из ${p.n}`);
+    });
+    {
+      const C = calc(S, d);
+      if (C.cast.length) {
+        const n = spellCount(S, d, C);
+        add(n.cantr <= n.maxC, 'spells', `Заговоров ${n.cantr} из ${n.maxC}`);
+        add(n.prep <= n.maxP, 'spells', `Подготовлено заклинаний ${n.prep} из ${n.maxP}`);
+      }
+      const ex = expertN(S, d),
+        en = (d.expertise || []).length;
+      if (ex || en) add(en <= ex, 'skills', `Экспертиза: ${en} из ${ex}`);
     }
     const f = cls(L, (d.hist[0] || {}).cls);
     if (f) {
@@ -456,7 +716,24 @@ const DND = (() => {
       });
       return o[k];
     };
+    // заговоры: урон растет с уровнем персонажа по тексту «Cantrip Upgrade… levels 5 (2d10), 11 (3d10), and 17 (4d10)»
+    if (!s.level && !d.char) {
+      const up = /Cantrip Upgrade\.([^\n]*)/i.exec(s.desc || '');
+      let r = pick(d.slot);
+      if (up) [...up[1].matchAll(/(\d+)\s*\((\d+d\d+)\)/g)].forEach(([, l, dd]) => total >= Number(l) && (r = dd));
+      return r;
+    }
     return d.char ? pick(d.char) : pick(d.slot);
+  }
+  // число лучей заговора (Eldritch Blast: «two beams at level 5, three beams at level 11…»); каждый луч — своя атака
+  function cantripBeams(s, total) {
+    const up = !s.level && /Cantrip Upgrade\.([^\n]*)/i.exec(s.desc || '');
+    let n = 1;
+    if (up)
+      [...up[1].matchAll(/\b(two|three|four) beams at level (\d+)/gi)].forEach(
+        ([, w, l]) => total >= Number(l) && (n = NUM[w.toLowerCase()])
+      );
+    return n;
   }
   const values = (S, c) => {
     const C = calc(S, c.data);
@@ -493,8 +770,34 @@ const DND = (() => {
         k = cls(L, st.cls),
         nl = (lv[st.cls] || 0) + 1,
         newMc = st.cls && !lv[st.cls] && d.hist.length;
-      const mcOk =
-        !newMc || !k || (k.primary.some(a => C.sc[a] >= 13) && Object.keys(lv).every(id => cls(L, id).primary.some(a => C.sc[a] >= 13)));
+      const mcList = newMc && k ? [st.cls, ...Object.keys(lv)].map(id => [id, mcCheck(L, id, C.sc)]) : [],
+        mcOk = mcList.every(([, r]) => r.ok);
+      // что дает новый уровень по магии: ячейки, заговоры, подготовленные; заклинания нового круга на выбор
+      const C2 = k && C.total < 20 ? calc(S, { ...d, hist: [...d.hist, { cls: st.cls }] }) : null,
+        top = X => Math.max(0, ...X.slots.map((n, i) => (n ? i + 1 : 0)), ...(X.pact || []).map((n, i) => (n ? i + 1 : 0))),
+        cOf = (X, key) => X.cast.reduce((n, x) => n + x[key], 0);
+      const mg = C2
+        ? {
+            slots: C2.slots.map((n, i) => [i + 1, C.slots[i] || 0, n]).filter(([, a, b]) => b !== a),
+            pact: JSON.stringify(C2.pact || []) !== JSON.stringify(C.pact || []) ? C2.pact : null,
+            c0: cOf(C, 'cantrips'),
+            c1: cOf(C2, 'cantrips'),
+            p0: cOf(C, 'prepared'),
+            p1: cOf(C2, 'prepared'),
+            top0: top(C),
+            top1: top(C2),
+          }
+        : null;
+      const pickPool =
+        mg && k.cast && (mg.top1 > mg.top0 || mg.c1 > mg.c0 || mg.p1 > mg.p0)
+          ? (L.spells || []).filter(
+              s =>
+                s.classes.includes(k.id) &&
+                !(d.spells || []).includes(s.id) &&
+                (s.level ? s.level === mg.top1 && mg.p1 > mg.p0 : mg.c1 > mg.c0)
+            )
+          : [];
+      st.pick = (st.pick || []).filter(id => pickPool.some(s => s.id === id));
       $('.dlv', box).innerHTML = HTM`<p>Сейчас: ${
         Object.entries(lv)
           .map(
@@ -520,16 +823,47 @@ const DND = (() => {
                 .join('')}\
               </select>\
               </label>
-        ${newMc && !mcOk ? '<p class="bad">Для мультикласса нужно 13+ в основной характеристике нового и текущих классов.</p>' : ''}
+        ${
+          newMc && k
+            ? `<p class="${mcOk ? 'muted' : 'bad'} dlv-mc">Требования мультикласса: ${mcList
+                .map(([id, r]) => `${ru(id)} — ${esc(r.txt)}${r.ok ? ' (выполнено)' : ' (не хватает)'}`)
+                .join('; ')}.</p>`
+            : ''
+        }
         \
               ${
                 k
-                  ? HTM`<p class="muted">${
+                  ? HTM`<p class="muted dlv-ft">${
                       k.levels[nl - 1].f
-                        .map(f => (L.features[f] || {}).name)
+                        .map(f => L.features[f])
                         .filter(Boolean)
+                        .map(f => `<span title="${esc(f.name)}">${esc(featRu(f.name))}</span>`)
                         .join(', ') || 'Новых особенностей нет'
                     }</p>
+        ${
+          mg && (mg.slots.length || mg.pact || mg.c1 !== mg.c0 || mg.p1 !== mg.p0)
+            ? `<p class="dlv-mg">Магия: ${[
+                ...mg.slots.map(([l, a, b]) => `ячейки ${l} круга ${a} → ${b}${a ? '' : ' (новый круг)'}`),
+                mg.pact ? `магия договора: ${mg.pact.filter(Boolean).join(', ')} яч.` : '',
+                mg.c1 !== mg.c0 ? `заговоров ${mg.c0} → ${mg.c1}` : '',
+                mg.p1 !== mg.p0 ? `подготовленных ${mg.p0} → ${mg.p1}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}</p>`
+            : ''
+        }
+        ${
+          pickPool.length
+            ? HTM`<details class="pickbox dlv-pick" open><summary>Взять заклинания (${[mg.p1 > mg.p0 ? mg.top1 + ' круг' : '', mg.c1 > mg.c0 ? 'заговоры' : ''].filter(Boolean).join(', ')}): выбрано ${st.pick.length}</summary>\
+              <div class="dlv-pl">${pickPool
+                .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+                .map(
+                  s =>
+                    `<label class="chk small"><input type="checkbox" data-lsp="${s.id}"${st.pick.includes(s.id) ? ' checked' : ''}><span>${esc(nm(S, 'spells', s))} · ${s.level ? s.level + ' круг' : 'заговор'}</span></label>`
+                )
+                .join('')}</div></details>`
+            : ''
+        }
         \
                     <label class="f">Хиты за уровень (пусто — среднее ${k.hd / 2 + 1})<input type="number" min="1" max="${k.hd}" data-lc="hp" value="${st.hp}">\
                     </label>
@@ -629,6 +963,10 @@ const DND = (() => {
     };
     box.onchange = e => {
       const t = e.target;
+      if (t.dataset.lsp) {
+        st.pick = t.checked ? [...new Set([...(st.pick || []), t.dataset.lsp])] : (st.pick || []).filter(x => x !== t.dataset.lsp);
+        return draw();
+      }
       if (t.dataset.lc) {
         st[t.dataset.lc] = t.value;
         if (t.dataset.lc === 'cls') {
@@ -671,6 +1009,8 @@ const DND = (() => {
           } else h.asi = { [st.a1]: 2 };
         }
         d.hist.push(h);
+        if ((st.pick || []).length) d.spells = [...new Set([...(d.spells || []), ...st.pick])];
+        st.pick = [];
         st.hp = '';
         save();
         toast(`Уровень ${d.hist.length}: ${ru(st.cls)} ${nl}`);
@@ -681,6 +1021,25 @@ const DND = (() => {
   }
   return {
     featPre,
+    mcReq,
+    mcCheck,
+    expertN,
+    spellCount,
+    spPicks,
+    kitParse,
+    cantripBeams,
+    critAt,
+    critDice,
+    tr,
+    dmgRu,
+    propRu,
+    propsRu,
+    masteryRu,
+    schoolRu,
+    featRu,
+    timeRu,
+    rangeRu,
+    durRu,
     cached: () => LAST,
     AB,
     ABR,
@@ -759,8 +1118,8 @@ DND.book = S => {
       name: DND.ruOf(S, 'spells', t) || t.name,
       alt: DND.ruOf(S, 'spells', t) ? t.name : '',
       text: [
-        `${t.level ? t.level + ' круг' : 'Заговор'}, ${t.school}. Классы: ${t.classes.map(x => DND.ru(x)).join(', ')}`,
-        HTM`Время: ${t.time}; дистанция: ${t.range}; компоненты: ${(t.comp || []).join(', ')}${t.mat ? ' (' + t.mat + ')' : ''}; длительность: ${t.dur}${t.conc ? ' (концентрация)' : ''}\
+        `${t.level ? t.level + ' круг' : 'Заговор'}, ${DND.schoolRu(t.school)} (${t.school}). Классы: ${t.classes.map(x => DND.ru(x)).join(', ')}`,
+        HTM`Время: ${DND.timeRu(t.time)}; дистанция: ${DND.rangeRu(t.range)}; компоненты: ${(t.comp || []).join(', ')}${t.mat ? ' (' + t.mat + ')' : ''}; длительность: ${DND.durRu(t.dur)}${t.conc ? ' (концентрация)' : ''}\
           ${t.ritual ? '; ритуал' : ''}`,
         t.desc,
         t.higher,
@@ -790,21 +1149,26 @@ DND.book = S => {
       type: 'item',
       cats: t.cats || [],
       name: t.name,
-      sub: [t.cost, t.dmg ? `${t.dmg} ${t.dt || ''}`.trim() : '', t.ac ? 'КД ' + t.ac.base : ''].filter(Boolean).join(' · '),
+      sub: [t.cost, t.dmg ? `${t.dmg} ${DND.dmgRu(t.dt)}`.trim() : '', t.ac ? 'КД ' + t.ac.base : ''].filter(Boolean).join(' · '),
       props: [
         ['Категория', (t.cats || []).join(' | ')],
         ['Цена', t.cost || ''],
         ['Вес', t.wt ? t.wt + ' фнт.' : ''],
-        ['Урон', t.dmg ? `${t.dmg} ${t.dt || ''}${t.dmg2 ? ' (двумя руками ' + t.dmg2 + ')' : ''}` : ''],
+        [
+          'Урон',
+          t.dmg ? `${t.dmg} ${DND.dmgRu(t.dt)}${t.dt ? ' (' + t.dt + ')' : ''}${t.dmg2 ? ' (двумя руками ' + t.dmg2 + ')' : ''}` : '',
+        ],
         ['Дистанция', t.range ? `${t.range.normal}${t.range.long ? '/' + t.range.long : ''} фт.` : ''],
-        ['Свойства', (t.props || []).join(', ')],
-        ['Прием оружия', t.mastery || ''],
+        ['Метание', t.thrown ? `${t.thrown.normal}/${t.thrown.long} фт.` : ''],
+        ['Свойства', (t.props || []).map(p => `${DND.propRu(p)} (${p})`).join(', ')],
+        ['Прием оружия', t.mastery ? `${DND.masteryRu(t.mastery)} (${t.mastery})` : ''],
         [
           'Класс доспеха',
           t.ac ? `${t.ac.base}${t.ac.dex_bonus ? ' + Ловкость' + (t.ac.max_bonus ? ' (не больше ' + t.ac.max_bonus + ')' : '') : ''}` : '',
         ],
-        ['Требуется Сила', t.str_min ? String(t.str_min) : ''],
-        ['Скрытность', t.stealth_dis ? 'помеха' : ''],
+        // поля доспеха в данных: str (0 — без требования) и stealth (помеха проверкам Ловкости (Скрытность))
+        ['Требуется Сила', t.str ? String(t.str) : t.ac && !(t.cats || []).includes('shields') ? 'нет' : ''],
+        ['Скрытность', t.stealth ? 'помеха' : t.ac && !(t.cats || []).includes('shields') ? 'без помехи' : ''],
       ],
       text: t.desc || '',
       raw: t,
@@ -943,33 +1307,58 @@ DND.quick = (S, c, head) => {
       <button type="button" class="btn ghost sm" data-qopen="1">${icon('sheet')}Полный лист</button></div></div>`
   );
 };
+// Урон и лечение (SRD 5.2): урон сперва снимает временные хиты; урон при 0 хитов — провал спасброска от смерти
+// (крит — два провала); любое лечение выше 0 сбрасывает отметки спасбросков от смерти.
+DND.damage = (S, d, n, crit = false) => {
+  const K = DND.calc(S, d),
+    hp = (d.hp = d.hp || { lost: 0, temp: 0 });
+  let dmg = Math.max(0, Number(n) || 0);
+  if (!dmg) return;
+  if (K.hp - (hp.lost || 0) <= 0) {
+    const D = (d.death = d.death || { s: 0, f: 0 });
+    D.f = Math.min(3, (D.f || 0) + (crit ? 2 : 1));
+  }
+  const tk = Math.min(hp.temp || 0, dmg);
+  hp.temp = (hp.temp || 0) - tk;
+  dmg -= tk;
+  hp.lost = Math.min(K.hp, (hp.lost || 0) + dmg);
+};
+DND.heal = (S, d, n) => {
+  const K = DND.calc(S, d),
+    hp = (d.hp = d.hp || { lost: 0, temp: 0 });
+  hp.lost = Math.max(0, (hp.lost || 0) - Math.max(0, Number(n) || 0));
+  if (K.hp - hp.lost > 0) d.death = { s: 0, f: 0 };
+};
 DND.quickClick = (S, c, b) => {
   if (b.dataset.qdhp) {
-    const D = c.data,
-      hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
-      K = DND.calc(S, D);
-    hp.lost = Math.max(0, Math.min(K.hp, (hp.lost || 0) + Number(b.dataset.qdhp)));
+    const n = Number(b.dataset.qdhp);
+    if (n > 0) DND.damage(S, c.data, n);
+    else DND.heal(S, c.data, -n);
     return true;
   }
   return false;
 };
 DND.strikeList = (S, d) =>
-  DND.attacks(S, d).map(a => ({
-    name: a.name,
-    kind: 'd20',
-    hit: a.hit,
-    dmg: String(a.dmg || '').replace(/\s+/g, ''),
-    type: a.type || '',
-    ranged: !!a.range,
-  }));
+  DND.attacks(S, d).flatMap(a => {
+    const o = {
+      name: a.name,
+      kind: 'd20',
+      hit: a.hit,
+      dmg: String(a.dmg || '').replace(/\s+/g, ''),
+      type: a.type || '',
+      ranged: !!(a.ranged || (a.range && !a.thrown)),
+    };
+    // метательное оружие: отдельная строка для броска на дистанцию
+    return a.thrown ? [o, { ...o, name: a.name + ' (метание)', ranged: true }] : [o];
+  });
 DND.defOf = (S, d) => {
   const K = DND.calc(S, d);
   return { ac: K.ac, hp: K.hp - ((d.hp || {}).lost || 0), hpMax: K.hp };
 };
+// урон со стола: n > 0 — урон (сперва временные хиты), n < 0 — лечение
 DND.hurt = (S, d, n) => {
-  const K = DND.calc(S, d),
-    hp = (d.hp = d.hp || { lost: 0, temp: 0 });
-  hp.lost = Math.max(0, Math.min(K.hp, (hp.lost || 0) + n));
+  if (n > 0) DND.damage(S, d, n);
+  else if (n < 0) DND.heal(S, d, -n);
 };
 
 export { DND };

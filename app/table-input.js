@@ -31,6 +31,9 @@ function makeInput(T) {
     wallShapePts = (...a) => T.wallShapePts(...a);
   // постоянные объекты стола
   const { chars, ui } = TS;
+  // выбранный свет, рисунок или стена — их свойства во вкладке «Токен» (выбранное) боковой панели
+  const showSel = () =>
+    TS.ui.autoTok !== false && !['chat', 'music'].includes(TS.ui.tab) && T.side && T.side.show('token', { keepFold: true });
   function onDown(e) {
     const [x, y] = toWorld(e);
     // прокладка маршрута партии: щелчки ставят точки
@@ -66,6 +69,8 @@ function makeInput(T) {
       TS.drag = T.fog.down(x, y);
       return;
     }
+    // звуки на карте: щелчок ставит звук или выбирает готовый
+    if (TS.tool === 'sound') return T.amb.down(e, x, y);
     if (TS.tool === 'measure') {
       const [a, b] = mSnapPt(x, y, e);
       TS.measure = [a, b, a, b];
@@ -78,6 +83,16 @@ function makeInput(T) {
       draw();
       push();
       if (e.shiftKey) toast('Экраны игроков перемещены к метке');
+      return;
+    }
+    // заметка на карте: щелчок ставит новую булавку
+    if (TS.tool === 'note') {
+      T.notes.add(x, y);
+      return;
+    }
+    // подрежим «Цель» группы «Токены»: щелчок по токену отмечает или снимает цель
+    if (TS.tool === 'target') {
+      T.multi.target(tokenAt(x, y), true);
       return;
     }
     if (TS.tool === 'walls' && TS.wallMode !== 'seg') {
@@ -152,7 +167,16 @@ function makeInput(T) {
         TS.wallStart = [sx, sy];
         TS.drag = { cur: [sx, sy] };
       } else {
-        TS.sc.walls.push({ x1: TS.wallStart[0], y1: TS.wallStart[1], x2: sx, y2: sy, door: e.ctrlKey, ...(TS.wallDef || {}) });
+        // вид новой стены — из строки инструмента (стена, окно, невидимая, дверь, тайная дверь); с Ctrl — всегда дверь
+        TS.sc.walls.push({
+          x1: TS.wallStart[0],
+          y1: TS.wallStart[1],
+          x2: sx,
+          y2: sy,
+          door: e.ctrlKey,
+          ...(TS.wallDef || {}),
+          ...(e.ctrlKey || !G$.TableVision ? {} : G$.TableVision.wallProps(TS.wallKind || '')),
+        });
         TS.wallStart = [sx, sy];
         TS.dirtyVis = true;
         save();
@@ -174,6 +198,7 @@ function makeInput(T) {
         TS.dirtyVis = true;
         save();
       }
+      showSel();
       panel();
       draw();
       return;
@@ -182,16 +207,32 @@ function makeInput(T) {
     const w = wallAt(x, y);
     if (w && w.door && e.detail === 2) {
       w.open = !w.open;
+      // открытая тайная дверь перестает быть тайной: игроки видят ее как дверь
+      if (w.open && w.secret) {
+        delete w.secret;
+        toast('Тайная дверь открыта: игроки теперь видят ее как дверь');
+      }
       TS.dirtyVis = true;
       save();
       draw();
       return;
     }
     const t = tokenAt(x, y);
+    // Shift+щелчок по токену — добавить к выбранным или убрать из них
+    if (t && e.shiftKey && !e.ctrlKey) {
+      T.multi.toggle(t);
+      TS.selLight = TS.selDraw = TS.selWall = null;
+      panel();
+      return draw();
+    }
+    // щелчок по токену вне группы снимает выделение группы
+    if (!t || !T.multi.inMulti(t)) TS.multi = [];
     TS.sel = t || null;
     TS.selLight = null;
     TS.selDraw = null;
     TS.selWall = null;
+    // выбор токена открывает его свойства справа (настройка стола), если там не чат и не музыка
+    if (t && TS.ui.autoTok !== false && !['chat', 'music'].includes(TS.ui.tab) && T.side) T.side.show('token', { keepFold: true });
     if (
       t &&
       !t.locked &&
@@ -214,25 +255,39 @@ function makeInput(T) {
       draw();
       return toast('Токен закреплен. Правая кнопка — меню токена');
     }
-    if (t) TS.drag = { tok: t, ox: x - t.x, oy: y - t.y, sx: t.x, sy: t.y };
-    else {
+    if (t) {
+      TS.drag = { tok: t, ox: x - t.x, oy: y - t.y, sx: t.x, sy: t.y };
+      // выбранная группа идет вместе с токеном, за который тянут
+      if (T.multi.inMulti(t)) TS.drag.group = TS.multi.filter(q => q !== t && !q.locked).map(q => ({ q, sx: q.x, sy: q.y }));
+    } else {
       const d = drawingAt(x, y),
         ww = !d && !TS.player && wallAt(x, y);
       // щелчок по стене или двери — выбрать ее: высота, дверь, удалить
       if (ww) {
         TS.selWall = ww;
+        showSel();
         panel();
         return draw();
       }
       if (d) {
         TS.selDraw = d;
+        showSel();
         TS.drag = { mdraw: d, lx: x, ly: y };
+      } else if (e.pointerType === 'mouse' || e.shiftKey) {
+        // мышью по пустому месту — рамка выбора нескольких токенов (как в Foundry); карту двигают правая кнопка, колесико или пробел.
+        // На сенсорном экране палец по-прежнему двигает карту.
+        TS.drag = { box: [x, y, x, y], add: e.shiftKey, pan: false, sx: e.clientX, sy: e.clientY, vx: TS.view.x, vy: TS.view.y };
       } else TS.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: TS.view.x, vy: TS.view.y };
     }
     panel();
     draw();
   }
   function onMove(e) {
+    // токен под курсором — для клавиши T (цель атаки)
+    if (TS.cv && e.target === TS.cv && !TS.player) {
+      const [hx, hy] = toWorld(e);
+      TS.hoverAt = [hx, hy];
+    }
     // круг кисти тумана идет за курсором
     if (TS.tool === 'fog' && !TS.player && TS.cv && e.target === TS.cv) {
       TS.fogCur = toWorld(e);
@@ -247,6 +302,12 @@ function makeInput(T) {
     }
     const [x, y] = toWorld(e);
     if (TS.drag.fogTool) return T.fog.move(TS.drag, x, y);
+    if (TS.drag.snd) return T.amb.move(TS.drag, x, y);
+    if (TS.drag.box) {
+      TS.drag.box[2] = x;
+      TS.drag.box[3] = y;
+      return draw();
+    }
     if (TS.drag.pan) {
       TS.view.x = TS.drag.vx + e.clientX - TS.drag.sx;
       TS.view.y = TS.drag.vy + e.clientY - TS.drag.sy;
@@ -300,6 +361,10 @@ function makeInput(T) {
       const h = (t.size * cell()) / 2,
         sn = v => (e.shiftKey ? v : Math.round(v / cell()) * cell());
       TS.measure = [TS.drag.sx + h, TS.drag.sy + h, sn(t.x) + h, sn(t.y) + h];
+      for (const g of TS.drag.group || []) {
+        g.q.x = g.sx + t.x - TS.drag.sx;
+        g.q.y = g.sy + t.y - TS.drag.sy;
+      }
       TS.dirtyVis = true;
       draw();
     }
@@ -318,7 +383,17 @@ function makeInput(T) {
       TS.selLight = TS.selDraw = null;
       panel();
       draw();
-      return tokMenu(d.menuTok, e.clientX, e.clientY);
+      // круговое меню токена (как HUD в Foundry); в настройках стола можно вернуть короткое меню
+      return TS.ui.hudOn !== false && T.hud ? T.hud.open(d.menuTok) : tokMenu(d.menuTok, e.clientX, e.clientY);
+    }
+    if (d.box) {
+      const [x1, y1, x2, y2] = d.box;
+      // почти без движения — простой щелчок по пустому месту: выбор снят (с Shift — оставлен)
+      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) {
+        if (!d.add) TS.multi = [];
+      } else T.multi.boxPick([x1, y1], [x2, y2], d.add);
+      panel();
+      return draw();
     }
     if (d.shape) {
       const S = d.shape;
@@ -327,6 +402,7 @@ function makeInput(T) {
       if (S.type !== 'free' && Math.hypot(b[2] - b[0], b[3] - b[1]) < 4) return draw();
       TS.sc.drawings.push(S);
       TS.selDraw = S;
+      showSel();
       TS.sel = TS.selLight = null;
       if (S.blocks) TS.dirtyVis = true;
       save();
@@ -338,7 +414,7 @@ function makeInput(T) {
       if (d.wshape.mode === 'free') P = simplify(P, 4 / TS.view.s);
       if (P.length < 2) return draw();
       const closed = d.wshape.mode !== 'free';
-      const hw = TS.wallDef || {};
+      const hw = { ...(TS.wallDef || {}), ...(G$.TableVision ? G$.TableVision.wallProps(TS.wallKind || '') : {}) };
       for (let i = 1; i < P.length; i++) TS.sc.walls.push({ x1: P[i - 1][0], y1: P[i - 1][1], x2: P[i][0], y2: P[i][1], ...hw });
       if (closed) TS.sc.walls.push({ x1: P[P.length - 1][0], y1: P[P.length - 1][1], x2: P[0][0], y2: P[0][1], ...hw });
       TS.dirtyVis = true;
@@ -379,6 +455,11 @@ function makeInput(T) {
       if (!e.shiftKey) {
         t.x = Math.round(t.x / cell()) * cell();
         t.y = Math.round(t.y / cell()) * cell();
+      }
+      // группа: тот же сдвиг, что у токена после привязки к сетке
+      for (const g of d.group || []) {
+        g.q.x = g.sx + t.x - d.sx;
+        g.q.y = g.sy + t.y - d.sy;
       }
       // токен игрока не проходит сквозь стену
       if (t.charId && !TS.player) {
@@ -424,6 +505,7 @@ function makeInput(T) {
       draw();
     }
     if (d.light) save();
+    if (d.snd) T.amb.up(d);
   }
   function finishPoly(close) {
     const S = TS.drag && TS.drag.shape;
@@ -507,12 +589,47 @@ function makeInput(T) {
       // открытое меню токена закрывается первым
       const tkm = $('#tkm');
       if (tkm) return void tkm.remove();
+      if (T.hud && T.hud.cur) return T.hud.close();
+      if (T.notes && $('.tb-note', TS.root)) return T.notes.shut();
       if (TS.drag && TS.drag.poly) return finishPoly(false);
       TS.wallStart = null;
       TS.drag = null;
       draw();
     }
     if (e.key === 'Enter' && TS.drag && TS.drag.poly) return finishPoly(true);
+    // T над токеном — цель атаки (повторное T снимает), Shift+T — еще одна цель; над пустым местом — снять цели.
+    // По коду клавиши: работает и в русской раскладке (там это «Е»)
+    if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey && !TS.player && !e.repeat) {
+      e.preventDefault();
+      const [hx, hy] = TS.hoverAt || [-1e9, -1e9];
+      return T.multi.target(tokenAt(hx, hy), e.shiftKey);
+    }
+    // стрелки двигают выбранные токены на клетку, с Shift — на полклетки
+    if (/^Arrow(Left|Right|Up|Down)$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey && !TS.player && TS.tool === 'select') {
+      const G = T.multi.group().filter(q => !q.locked);
+      if (G.length) {
+        e.preventDefault();
+        const st = cell() * (e.shiftKey ? 0.5 : 1),
+          dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0,
+          dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+        for (const q of G) {
+          const h = (q.size * cell()) / 2;
+          q.x = Math.max(-h, Math.min(TS.sc.w - h, q.x + dx));
+          q.y = Math.max(-h, Math.min(TS.sc.h - h, q.y + dy));
+        }
+        TS.dirtyVis = true;
+        save();
+        return draw();
+      }
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && TS.tool === 'sound' && TS.selSnd && !TS.player) {
+      e.preventDefault();
+      return T.amb.drop(TS.selSnd);
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && TS.multi.length > 1 && !TS.player) {
+      e.preventDefault();
+      return T.multi.groupAct('drop');
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && TS.selDraw && !TS.player) {
       T.stayDrop(TS.selDraw);
       TS.sc.drawings = TS.sc.drawings.filter(d => d !== TS.selDraw);
@@ -542,6 +659,10 @@ function makeInput(T) {
       p: 'ping',
       d: 'draw',
       f: 'fog',
+      n: 'note',
+      т: 'note',
+      s: 'sound',
+      ы: 'sound',
       а: 'fog',
       м: 'select',
       к: 'measure',

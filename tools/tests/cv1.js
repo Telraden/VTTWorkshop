@@ -35,6 +35,7 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(900);
     await step('left', () => p.click('[data-tui="left"]'));
     if (sys === 'pf2e') {
+      await step('scenes', () => p.click('[data-ttab="scenes"]'));
       await step('snew', () => p.click('[data-tsnew]'));
       await p.waitForTimeout(400);
     }
@@ -49,6 +50,14 @@ const { chromium } = require('playwright');
         },
         [wx, wy]
       );
+    // токены теперь ставятся в середину вида россыпью; сценарию нужен ряд: боец — средний — дальний
+    await p.evaluate(() => {
+      const { sc } = Table._dbg(),
+        [a, m, f] = sc.tokens;
+      m.x = a.x + sc.grid.size;
+      f.x = a.x + sc.grid.size * 2;
+      m.y = f.y = a.y;
+    });
     const toks = await p.evaluate(() => Table._dbg().sc.tokens.map(t => [t.name, t.x, t.y]));
     const [, x, y] = toks[0];
     const [sx, sy] = await pt(x + 35, y + 35);

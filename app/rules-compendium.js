@@ -2,6 +2,7 @@ import { G$ } from './reg.js';
 import { Sys } from './systems.js';
 import { $, $$, HTM, askText, esc, icoTag, h, icon, toast, uid } from './util.js';
 import { Shop } from './shop.js';
+import { normQ, smartHit } from './u-base.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeCompendium(X) {
@@ -222,25 +223,37 @@ function makeCompendium(X) {
       return m;
     };
     const draw = () => {
-      const qq = st.q.trim().toLowerCase(),
+      const qq = normQ(st.q.trim()),
         ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl,
-        L = E().filter(
-          e =>
-            (!st.type || e.type === st.type) &&
-            (!st.pack || e.packId === st.pack) &&
-            (!qq || (e.name + ' ' + (e.alt || '') + ' ' + (e.text || '') + ' ' + (e.skill || '')).toLowerCase().includes(qq)) &&
-            (!ext ||
-              (m =>
-                (st.lmin === '' || (m.lvl !== null && m.lvl >= Number(st.lmin))) &&
-                (st.lmax === '' || (m.lvl !== null && m.lvl <= Number(st.lmax))) &&
-                (!st.tr || m.tr.includes(st.tr)) &&
-                (!st.cat || m.cats.includes(st.cat)) &&
-                (!st.tl || m.tl === st.tl) &&
-                (!st.rar || m.rar === st.rar))(meta(e)))
-        );
+        // все условия, кроме типа: по ним же считаются числа на вкладках типов
+        pass = e =>
+          (!st.pack || e.packId === st.pack) &&
+          (!qq || smartHit(e.name + ' ' + (e.alt || ''), qq) || normQ((e.text || '') + ' ' + (e.skill || '')).includes(qq)) &&
+          (!ext ||
+            (m =>
+              (st.lmin === '' || (m.lvl !== null && m.lvl >= Number(st.lmin))) &&
+              (st.lmax === '' || (m.lvl !== null && m.lvl <= Number(st.lmax))) &&
+              (!st.tr || m.tr.includes(st.tr)) &&
+              (!st.cat || m.cats.includes(st.cat)) &&
+              (!st.tl || m.tl === st.tl) &&
+              (!st.rar || m.rar === st.rar))(meta(e))),
+        P = E().filter(pass),
+        L = st.type ? P.filter(e => e.type === st.type) : P.slice();
+      // вкладки типов: сколько найдено каждого типа при нынешнем поиске и фильтрах
+      {
+        const tc = {};
+        P.forEach(e => (tc[e.type] = (tc[e.type] || 0) + 1));
+        $$('.cp-tabs [data-cpty]', box).forEach(b => {
+          const n = b.dataset.cpty ? tc[b.dataset.cpty] || 0 : P.length;
+          let sm = $('small', b);
+          if (!sm) b.append(' ', (sm = document.createElement('small')));
+          sm.textContent = n;
+          b.classList.toggle('cp-none', !n);
+        });
+      }
       L.sort((a, b) => {
-        const an = a.name.toLowerCase().includes(qq) ? 0 : 1,
-          bn = b.name.toLowerCase().includes(qq) ? 0 : 1;
+        const an = normQ(a.name).includes(qq) ? 0 : 1,
+          bn = normQ(b.name).includes(qq) ? 0 : 1;
         const dn = st.sort === 'lvld',
           nl = dn ? -1 : 99,
           lv = st.sort ? ((meta(a).lvl ?? nl) - (meta(b).lvl ?? nl)) * (dn ? -1 : 1) : 0;
@@ -259,7 +272,7 @@ function makeCompendium(X) {
             e.sub ||
               [X.TYPES[e.type] || e.type, ...meta(e).cats.slice(0, 1).map(X.catRu), e.skill || '', e.race || ''].filter(Boolean).join(' · ')
           )}${
-            // одноименные техники различаются базовым умением («Агрессивное парирование» от Boxing, Brawling, Karate)
+            // одноименные техники различаются базовым навыком («Агрессивное парирование» от Boxing, Brawling, Karate)
             ((e.raw || {}).default || {}).name && e.type !== 'spell' ? esc(' · от ' + e.raw.default.name) : ''
           }</small>\
           </button>${
@@ -389,7 +402,7 @@ function makeCompendium(X) {
         ${
           e.type === 'lore'
             ? `<button type="button" class="btn sm" data-cplore="1">${icon('journal')}${e.npc ? 'Открыть карточку НИП' : 'Открыть страницу'}</button>`
-            : `<button type="button" class="btn ghost sm" data-cpcopy="1">${icon('copy')}Копия в мой хоумбрю</button>`
+            : `<button type="button" class="btn ghost sm" data-cpcopy="1">${icon('copy')}Копия в «Мои правила»</button>`
         }\
         ${
           e.packId === X.MINE || X.packs.find(p => p.id === e.packId && !p.url)
@@ -560,7 +573,7 @@ function makeCompendium(X) {
         delete n.packName;
         p.elements.push(n);
         await X.savePacks();
-        toast('Скопировано в «Мой хоумбрю»');
+        toast('Скопировано в «Мои правила»');
         return X.editElement(S, X.MINE, n.id, () => compendium(st.q));
       }
       if (b.dataset.cped) return X.editElement(S, e.packId, e.id, () => compendium(st.q));

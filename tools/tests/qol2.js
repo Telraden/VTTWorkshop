@@ -140,7 +140,7 @@ const { chromium } = require('playwright');
     sc.combat.round = 1;
   });
   const am = async () => p.$$eval('.tb-ammo', x => x.map(y => y.innerText.replace(/\s+/g, ' ')).join(' ; '));
-  const idx = async re => p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent)), re);
+  const idx = async re => p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent + ' ' + y.title)), re);
   const atk = async re => {
     const i = await idx(re);
     await step('atk', () => p.click(`[data-tatk="${i}"]`));
@@ -153,7 +153,10 @@ const { chromium } = require('playwright');
   };
   const tick = async () => {
     await p.evaluate(() => {});
+    // «Раунд» — во вкладке «Бой» боковой панели; после него назад к вкладке токена
+    await step('combat', () => p.click('[data-ttab="combat"]'));
     await step('round', () => p.click('[data-tcround]'));
+    await step('token', () => p.click('[data-ttab="token"]'));
     await p.waitForTimeout(400);
   };
   console.log('до:', await am());

@@ -1,0 +1,247 @@
+import { G$, reg } from './reg.js';
+import { TS, combatOrder } from './table-state.js';
+import { Ammo, Dice, esc, icon, uid } from './util.js';
+// Ход в бою на столе: напоминания в начале хода, таймер хода и журнал боев для итогов сессии.
+// Раз в 400 мс смотрит на бой открытой сцены (как sound.js смотрит на смену сцены): сам стол не меняется.
+// Напоминание собирается только из того, что приложение уже отслеживает: состояния и их срок (conds.js), концентрация,
+// состояния с уроном каждый ход, боезапас заряженного оружия (u-ammo.js), перезарядка, хиты на нуле.
+// Таймер ход не заканчивает: это только подсказка. Журнал боев — kv «combat-log» (последние 60 записей).
+// VTT Workshop © Sardor Isakhodjaev
+reg({ Turn: () => Turn });
+const LOG = 'combat-log',
+  ONGOING = new Set(['burning', 'bleeding', 'persistent', 'poisoned', 'suffocating']);
+const kit = () => (G$.Table && G$.Table.kit) || null;
+const charOf = t => (t && t.charId && TS.chars[t.charId]) || null;
+// хиты: у персонажа — из расчета системы, у статиста — его полоска
+function hpOf(t) {
+  const ch = charOf(t);
+  if (!ch) return t.hp && t.hp.max ? { hp: Number(t.hp.v) || 0, max: Number(t.hp.max) || 0 } : null;
+  try {
+    const S = G$.Sys.now(ch.system),
+      E = S && G$.Sys.eng(S);
+    if (!E || !E.defOf || E.fate) return null;
+    const d = E.defOf(S, ch.data);
+    return d && d.hpMax ? { hp: d.hp, max: d.hpMax } : null;
+  } catch (e) {
+    return null;
+  }
+}
+const isDown = t => {
+  const K = kit();
+  try {
+    if (K && K.multi && K.multi.isDown) return !!K.multi.isDown(t);
+  } catch (e) {
+    /* запасной путь ниже */
+  }
+  const h = (charOf(t) || {}).data || t;
+  return ['unconscious', 'dead', 'dying', 'down'].some(k => G$.Conds.has(h, k));
+};
+// что важно в начале хода этого токена: строки [текст, важно]
+function notes(t, sc = TS.sc) {
+  const ch = charOf(t),
+    h = ch ? ch.data : t,
+    eng = G$.Conds.eng(ch ? ch.system : sc.csys),
+    out = [];
+  for (const c of G$.Conds.get(h)) {
+    const d = G$.Conds.def(eng, c.id);
+    let s = d.name + (c.n && d.max ? ' ' + c.n : '');
+    if (c.id === 'concentration') s = 'Концентрация: заклинание поддерживается';
+    if (c.rounds > 0) s += c.rounds === 1 ? ' — последний раунд, закончится с началом следующего' : ` — осталось раундов: ${c.rounds}`;
+    if (ONGOING.has(c.id)) s += ' — действует каждый ход';
+    out.push([s, c.rounds === 1 || ONGOING.has(c.id) || c.id === 'concentration']);
+  }
+  if (t.reload && t.reload.left > 0) out.push([`Перезарядка: осталось ходов — ${t.reload.left}`, true]);
+  // боезапас: оружие, к которому привязан магазин
+  const eq = ch ? ch.data.equip || [] : [];
+  for (const w of eq) {
+    if (!w || w.equipped === false || !Ammo.tracked(eq, w)) continue;
+    const m = Ammo.loaded(eq, w),
+      nm = w.name || 'Оружие';
+    if (!m) out.push([`${nm}: не заряжено`, true]);
+    else if (!m.mag.cur) out.push([`${nm}: магазин пуст`, true]);
+    else if (m.mag.cap > 1 && m.mag.cur <= Math.max(1, Math.floor(m.mag.cap / 4)))
+      out.push([`${nm}: мало выстрелов — ${m.mag.cur} из ${m.mag.cap}`, false]);
+  }
+  const hp = hpOf(t);
+  if (hp && hp.hp <= 0) out.push(['Хиты на нуле или ниже', true]);
+  if (ch && Number(ch.data.dying) > 0) out.push([`При смерти: ${ch.data.dying}`, true]);
+  return out;
+}
+// заметка у токена: поверх стола, мышь не перехватывает, сама уходит
+let bubble = null,
+  bubT = 0;
+function showBubble(t, lines) {
+  hideBubble();
+  if (!TS.cv || !TS.sc) return;
+  const K = kit(),
+    cell = TS.sc.grid.size,
+    c = K && K.tc ? K.tc(t) : [t.x + ((t.size || 1) * cell) / 2, t.y + ((t.size || 1) * cell) / 2],
+    r = TS.cv.getBoundingClientRect(),
+    x = r.left + c[0] * TS.view.s + TS.view.x,
+    y = r.top + c[1] * TS.view.s + TS.view.y - ((t.size || 1) * cell * TS.view.s) / 2;
+  bubble = document.createElement('div');
+  bubble.className = 'turn-note';
+  bubble.setAttribute('role', 'status');
+  bubble.innerHTML =
+    `<b>${esc(t.name || 'Токен')}: ход</b>` + lines.map(([s, hot]) => `<span${hot ? ' class="hot"' : ''}>${esc(s)}</span>`).join('');
+  document.body.appendChild(bubble);
+  const w = bubble.offsetWidth,
+    hh = bubble.offsetHeight;
+  bubble.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))) + 'px';
+  bubble.style.top = Math.round(Math.max(56, Math.min(innerHeight - hh - 8, y - hh - 10))) + 'px';
+  bubT = setTimeout(hideBubble, 7000);
+}
+function hideBubble() {
+  clearTimeout(bubT);
+  if (bubble) bubble.remove();
+  bubble = null;
+}
+function remind(t) {
+  const L = notes(t);
+  if (!L.length) return false;
+  // чужие состояния игрокам не показываются: заметка о статисте видна только ведущему
+  if (G$.Chat)
+    G$.Chat.add({
+      kind: 'sys',
+      who: 'Ход: ' + (t.name || 'Токен'),
+      text: L.map(x => '• ' + x[0]).join('\n'),
+      vis: t.charId ? (Dice.vis === 'self' ? 'self' : Dice.vis || 'open') : 'gm',
+    });
+  showBubble(t, L);
+  return true;
+}
+// ---------- таймер хода ----------
+const tm = { t0: 0, paused: 0, over: false };
+const tmLeft = () => {
+  const lim = (Number(G$.Qol.get('timerSec')) || 60) * 1000,
+    run = (tm.paused || Date.now()) - tm.t0;
+  return lim - run;
+};
+const mmss = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+function timerReset() {
+  tm.t0 = Date.now();
+  tm.paused = 0;
+  tm.over = false;
+}
+function timerHtml() {
+  const C = TS.sc && TS.sc.combat;
+  if (!G$.Qol.get('timer') || !C || !C.on) return '';
+  const idle = !C.active;
+  return (
+    `<div class="tb-timer${idle ? ' idle' : ''}" data-ttimer="1" role="timer" aria-label="Таймер хода" title="Время на ход. Ход сам не заканчивается">` +
+    `${icon('u-initiative')}<span class="tt-bar"><i></i></span><b class="tt-n">${idle ? '—' : mmss(tmLeft())}</b>` +
+    `<button type="button" class="x" data-qol="timerPause" title="Пауза или продолжить" aria-label="Пауза таймера">${tm.paused ? '▶' : 'II'}</button>` +
+    `<button type="button" class="x" data-qol="timerReset" title="Начать отсчет заново" aria-label="Начать отсчет заново">↺</button></div>`
+  );
+}
+function timerPaint() {
+  const els = document.querySelectorAll('[data-ttimer]');
+  if (!els.length) return;
+  const C = TS.sc && TS.sc.combat,
+    idle = !C || !C.on || !C.active,
+    left = tmLeft(),
+    lim = (Number(G$.Qol.get('timerSec')) || 60) * 1000;
+  els.forEach(el => {
+    el.classList.toggle('idle', idle);
+    el.classList.toggle('over', !idle && left <= 0);
+    el.classList.toggle('low', !idle && left > 0 && left <= lim * 0.2);
+    el.querySelector('.tt-n').textContent = idle ? '—' : left <= 0 ? 'время вышло' : mmss(left);
+    el.querySelector('.tt-bar i').style.width = idle ? '0' : Math.max(0, Math.min(100, (left / lim) * 100)) + '%';
+  });
+  if (!idle && left <= 0 && !tm.over) {
+    tm.over = true;
+    const fx = G$.Qol.get('timerSnd');
+    if (fx && G$.Sound && G$.Sound.play) G$.Sound.play('fx:' + fx);
+  }
+}
+// ---------- журнал боев ----------
+let rec = null;
+async function logEnd() {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  r.t1 = Date.now();
+  delete r.ids;
+  const L = (await api.kvGet(LOG, [])) || [];
+  L.push(r);
+  await api.kvSet(LOG, L.slice(-60));
+}
+function logTick(sc) {
+  const C = sc && sc.combat,
+    key = C && C.on ? sc.id + '|' + (sc.enc || '') : '';
+  if (rec && rec.key !== key) logEnd();
+  if (!key) return;
+  if (!rec) {
+    const enc = (sc.encs || []).find(e => e.id === sc.enc);
+    rec = { id: uid(), key, t0: Date.now(), scene: sc.name || '', enc: enc ? enc.name : '', rounds: 1, who: [], down: [], ids: {} };
+  }
+  const toks = C.list.map(x => sc.tokens.find(t => t.id === x.tid)).filter(Boolean);
+  if (toks.length) {
+    // имена — по токенам: переименованный токен остается одним участником
+    for (const t of toks) rec.ids[t.id] = t.name || 'Токен';
+    rec.who = [...new Set(Object.values(rec.ids))];
+    rec.down = [...new Set(toks.filter(isDown).map(t => t.name || 'Токен'))];
+  }
+  rec.rounds = Math.max(rec.rounds, C.round || 1);
+}
+// ---------- наблюдение ----------
+let last; // ключ прошлого хода; undefined — стол только что открыт (идущий ход не напоминается заново)
+let lastOn = false;
+function tick() {
+  const sc = TS.sc,
+    live = !!(TS.root && TS.root.isConnected && !TS.player && sc && sc.combat);
+  if (!live) {
+    if (rec) logEnd();
+    last = undefined;
+    hideBubble();
+    return;
+  }
+  logTick(sc);
+  const C = sc.combat,
+    key = C.on && C.active ? [sc.id, sc.enc || '', C.round, C.active].join('|') : '';
+  if (key !== last) {
+    const first = last === undefined;
+    last = key;
+    hideBubble();
+    timerReset();
+    if (key && !first && G$.Qol.get('remind')) {
+      const t = sc.tokens.find(x => x.id === C.active);
+      if (t) remind(t);
+    }
+  }
+  // таймер включили или бой начался — строка появляется во вкладке «Бой» без ожидания перерисовки
+  if (C.on !== lastOn) {
+    lastOn = C.on;
+    timerReset();
+  }
+  timerPaint();
+}
+setInterval(tick, 400);
+G$.Qol.act('timerPause', () => {
+  if (tm.paused) {
+    tm.t0 += Date.now() - tm.paused;
+    tm.paused = 0;
+  } else tm.paused = Date.now();
+  document.querySelectorAll('[data-qol="timerPause"]').forEach(b => (b.textContent = tm.paused ? '▶' : 'II'));
+});
+G$.Qol.act('timerReset', () => {
+  timerReset();
+  timerPaint();
+});
+G$.Qol.onChange(k => {
+  if ((k === 'timer' || k === 'timerSec') && kit() && TS.root && TS.root.isConnected) kit().panel();
+});
+const Turn = {
+  notes,
+  remind,
+  timerHtml,
+  tick,
+  log: async () => (await api.kvGet(LOG, [])) || [],
+  logEnd,
+  order: () => combatOrder(),
+  _tm: tm,
+};
+export { Turn };

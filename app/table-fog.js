@@ -23,6 +23,7 @@ function makeFog(T) {
       // в натуральном размере: после смены размера сцены открытое остается на своих местах, а не растягивается
       x.drawImage(i, 0, 0);
       done();
+      TS.manVer = (TS.manVer || 0) + 1;
       for (const op of L.ops) paintOn(c, op.fn, op.hide);
       if (L.ops.length) TS.manDirty = true;
       TS.dirtyVis = true;
@@ -62,6 +63,7 @@ function makeFog(T) {
     const c = manMask();
     c.getContext('2d').clearRect(0, 0, c.width, c.height);
     TS.manLoad = null;
+    TS.manVer = (TS.manVer || 0) + 1;
     if (url) loadMask(c, url, TS.sc.id);
   }
   // маска картинкой для сохранения и окна игроков; пересчет только после правки
@@ -85,11 +87,15 @@ function makeFog(T) {
     x.strokeStyle = '#fff';
     fn(x);
     x.restore();
+    // номер правки канвы: по нему разведанное токена пакуется для сохранения заново (table-vision.js, storeExp)
+    c._n = (c._n || 0) + 1;
+    // номер правки маски: по нему зрение видит, что открытое поменялось (разведанное копится только после правок)
+    TS.manVer = (TS.manVer || 0) + 1;
   }
   function paint(fn) {
     const hide = TS.fogBrush.mode === 'hide',
       man = manMask(),
-      cs = [man, hide && TS.sc.fog && TS.expC].filter(Boolean);
+      cs = [man, hide && TS.sc.fog && TS.expC, ...(hide && TS.sc.fog && TS.expBy ? TS.expBy.values() : [])].filter(Boolean);
     for (const c of cs) paintOn(c, fn, hide);
     if (loading()) TS.manLoad.ops.push({ fn, hide });
     TS.manDirty = true;

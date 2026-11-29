@@ -129,17 +129,23 @@ const { chromium } = require('playwright');
   await step('f2', () => p.click('[data-tatk="0"]'));
   console.log('ПРЕДУПРЕЖДЕНИЕ видел тост (последний):', await p.textContent('#toast'));
   // движение сверх маневра
+  // «Начать бой» — во вкладке «Бой» боковой панели; маневр — снова во вкладке токена
+  await step('combat', () => p.click('[data-ttab="combat"]'));
   await step('cs', () => p.click('[data-tcstart]'));
+  await step('token', () => p.click('[data-ttab="token"]'));
   await p.waitForTimeout(300);
   await step('man', () => p.selectOption('[data-ttman="a"]', 'aim'));
   await p.mouse.move(sx, sy);
   await p.mouse.down();
-  await p.mouse.move(sx + 10, sy + 200, { steps: 4 });
+  // ровно пять клеток вниз: масштаб вида зависит от размера холста
+  const cell5 = await p.evaluate(() => Table._dbg().sc.grid.size * 5 * Table._dbg().view.s);
+  await p.mouse.move(sx, sy + cell5, { steps: 4 });
   await p.mouse.up();
   await p.waitForTimeout(400);
   console.log('ДВИЖЕНИЕ:', await p.textContent('#toast'));
   // порядок хода
   const before = await p.evaluate(() => JSON.stringify(Table._dbg().sc.combat.list.map(c => c.init)));
+  await step('combat', () => p.click('[data-ttab="combat"]'));
   await step('ini', () => p.click('[data-tcroll] >> nth=0'));
   console.log(
     'ИНИЦИАТИВА:',

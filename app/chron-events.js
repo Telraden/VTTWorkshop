@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { $, askText, esc, toast, uid } from './util.js';
+import { $, askText, esc, toast, uid, askOk } from './util.js';
 import { Table } from './table.js';
 import { Campaign } from './campaign.js';
 // Хроника: обработчики — перетаскивание нитей, нажатия, ввод и изменения полей во всех разделах
@@ -99,7 +99,7 @@ function makeEvents(X) {
       return X.draw();
     }
     if (ds.sdel) {
-      if (!confirm('Удалить сессию и ее итоги?')) return;
+      if (!(await askOk('Удалить сессию и ее итоги?'))) return;
       d.sess = d.sess.filter(y => y.id !== X.st.cur);
       X.B.chron.sess = d.sess;
       X.st.cur = null;
@@ -186,7 +186,7 @@ function makeEvents(X) {
       return X.draw();
     }
     if (ds.ndel) {
-      if (!confirm('Удалить НИП вместе с его связями?')) return;
+      if (!(await askOk('Удалить НИП вместе с его связями?'))) return;
       const id = X.st.cur.slice(2);
       d.npcs = d.npcs.filter(x => x.id !== id);
       X.B.chron.npcs = d.npcs;
@@ -367,7 +367,7 @@ function makeEvents(X) {
       return X.draw();
     }
     if (ds.orm) {
-      if (!confirm('Удалить организацию?')) return;
+      if (!(await askOk('Удалить организацию?'))) return;
       X.B.chron.orgs = d.orgs.filter(x => x.id !== ds.orm);
       X.save();
       return X.draw();
@@ -398,7 +398,7 @@ function makeEvents(X) {
       return X.draw();
     }
     if (ds.gdel) {
-      if (!confirm('Удалить команду?')) return;
+      if (!(await askOk('Удалить команду?'))) return;
       X.B.chron.crews = d.crews.filter(x => 'g:' + x.id !== X.st.cur);
       X.st.cur = null;
       X.st.edit = null;
@@ -524,7 +524,7 @@ function makeEvents(X) {
       return X.draw();
     }
     if (ds.gtx) {
-      if (!confirm('Удалить таблицу?')) return;
+      if (!(await askOk('Удалить таблицу?'))) return;
       d.gens.splice(Number(ds.gtx), 1);
       X.save();
       return X.draw();

@@ -1,5 +1,6 @@
 import { TS, dropToken, onTokenDrop } from './table-state.js';
 import { G$ } from './reg.js';
+import { Pop } from './table-pop.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
 import { Conds } from './conds.js';
 // Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
@@ -189,6 +190,12 @@ function makeZones(T) {
       m.remove();
       document.removeEventListener('pointerdown', off, true);
       if (k === 'quick') return G$.Quick.openFor(ch.id);
+      tokAct(t, k);
+    };
+  }
+  // действие над токеном из меню (короткого или кругового)
+  function tokAct(t, k) {
+    {
       if (k === 'ping') {
         const [x, y] = tc(t);
         TS.pingAt = { x, y, t: Date.now(), focus: true };
@@ -238,10 +245,11 @@ function makeZones(T) {
       save();
       panel();
       draw();
-    };
+    }
   }
-  // групповой бросок: одна проверка всем персонажам сцены (по мотивам Monk's TokenBar)
-  function groupRoll() {
+  // групповой бросок: одна проверка всем персонажам сцены (по мотивам Monk's TokenBar).
+  // Компактное окно у кнопки: проверка, сложность и «Бросить»; модификатор всем и пояснение — под «Подробнее»
+  function groupRoll(anchor) {
     const PT = TS.sc.tokens
       .filter(t => t.charId && chars[t.charId])
       .map(t => ({ t, ch: chars[t.charId], L: G$.Sys.checks(chars[t.charId]) }))
@@ -250,15 +258,17 @@ function makeZones(T) {
     const names = [...new Set(PT.flatMap(x => x.L.map(c => c.name)))],
       d6 = () => 1 + Math.floor(Math.random() * 6),
       d20 = () => 1 + Math.floor(Math.random() * 20);
-    const box = G$.Rules.modal(
-      HTM`<h2>Групповой бросок</h2><div class="row gap"><label class="f">Проверка<select data-gr="name">${names.map(n => `<option>${esc(n)}</option>`).join('')}\
-        </select>\
-        </label><label class="f">КС или сложность<input type="number" data-gr="dc" placeholder="нет" style="width:6rem">\
-        </label><label class="f">Модификатор всем<input type="number" data-gr="mod" value="0" style="width:6rem"></label>\
-        <button type="button" class="btn" data-grgo="1">${icon('dice')}Бросить</button></div><div class="gr-out"></div>\
-        <p class="small muted">Fate: 4dF + навык против сложности. d20: бросок + модификатор против КС (в PF2e — со степенями успеха). GURPS: 3d6 под значение, \
-        модификатор меняет цель.</p>`
+    const box = Pop.open(
+      anchor,
+      HTM`<div class="row gap"><label class="f">Проверка<select data-gr="name">${names.map(n => `<option>${esc(n)}</option>`).join('')}</select></label>\
+        <label class="f" title="Класс сложности (d20) или сложность (Fate); в GURPS не нужна">КС или сложность<input type="number" data-gr="dc" placeholder="нет" style="width:5.5rem"></label>\
+        <button type="button" class="btn" data-grgo="1">${icon('dice')}Бросить</button></div><div class="gr-out"></div>${Pop.more(
+          HTM`<label class="f">Модификатор всем<input type="number" data-gr="mod" value="0" style="width:6rem"></label>\
+            <p class="small muted">Fate: 4dF + навык против сложности. d20: бросок + модификатор против КС (в PF2e — со степенями успеха). GURPS: 3d6 под значение, модификатор меняет цель.</p>`
+        )}`,
+      { title: 'Групповой бросок', id: 'group', cls: 'tb-pop-wide' }
     );
+    if (!box) return;
     box.addEventListener('click', e => {
       if (!e.target.closest('[data-grgo]')) return;
       const name = $('[data-gr="name"]', box).value,
@@ -304,6 +314,6 @@ function makeZones(T) {
         `<table class="g-sk"><tr><th>Кто</th><th>Значение</th><th>Бросок</th><th>Итог</th></tr>${rows.join('')}</table>`;
     });
   }
-  return { runZones, stayDrop, tokMenu, groupRoll };
+  return { runZones, stayDrop, tokMenu, tokAct, groupRoll };
 }
 export { makeZones };

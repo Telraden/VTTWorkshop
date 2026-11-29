@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, askText, clone, esc, h, icon, sign, toast, uid } from './util.js';
+import { HTM, $, askText, clone, esc, h, icon, sign, toast, uid, askOk } from './util.js';
 import { Sys } from './systems.js';
 
 import { makeCompendium } from './rules-compendium.js';
@@ -44,7 +44,10 @@ const Rules = (() => {
       hb = [];
     }
     if (!packs.some(p => p.id === MINE))
-      packs.unshift({ format: 'vtt-pack', id: MINE, name: 'Мой хоумбрю', system: 'fom2', version: '1', author: '', elements: [] });
+      packs.unshift({ format: 'vtt-pack', id: MINE, name: 'Мои правила', system: 'fom2', version: '1', author: '', elements: [] });
+    // старое название своего пакета — показывается по-новому (сам пакет и его id не меняются)
+    const mine = packs.find(p => p.id === MINE);
+    if (mine && mine.name === 'Мой хоумбрю') mine.name = 'Мои правила';
     loaded = true;
   }
   const savePacks = () => api.kvSet('packs', packs);
@@ -82,7 +85,7 @@ const Rules = (() => {
       b(
         'race',
         r.name,
-        'Связанные умения: ' + r.skills.join(', ') + (r.mandatoryOne ? '\nОбязательно одно из: ' + r.mandatoryOne.join(', ') : '')
+        'Связанные навыки: ' + r.skills.join(', ') + (r.mandatoryOne ? '\nОбязательно одно из: ' + r.mandatoryOne.join(', ') : '')
       );
       r.stunts.forEach(st => b('racestunt', st.name, st.text, { race: r.name }));
     });
@@ -219,7 +222,90 @@ const Rules = (() => {
   }
   function close() {
     const m = $('#mdl');
-    if (m) m.remove();
+    if (!m) return;
+    const a = m._anchor;
+    m.remove();
+    // малое окно возвращает фокус кнопке, которая его открыла: с клавиатуры можно продолжать с того же места
+    if (a && a.isConnected && a.focus) a.focus({ preventScroll: true });
+  }
+  // ---------- малое окно у кнопки ----------
+  // Вместо большого окна посреди экрана: без затемнения, рядом с кнопкой, которая его открыла. Закрывается по Esc и
+  // щелчку мимо, не выше экрана (прокрутка внутри), на узком экране — лист снизу. Редкие настройки — в <details class="pop-more">.
+  let lastPt = null;
+  const PT_SEL = 'button, a, summary, input, select, textarea, [tabindex], [role="button"]';
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (e.target.closest && !e.target.closest('#mdl'))
+        lastPt = { el: e.target.closest(PT_SEL) || e.target, x: e.clientX, y: e.clientY, t: Date.now() };
+    },
+    true
+  );
+  document.addEventListener(
+    'keydown',
+    e => {
+      const el = document.activeElement;
+      if ((e.key === 'Enter' || e.key === ' ') && el && el !== document.body && !el.closest('#mdl')) {
+        const r = el.getBoundingClientRect();
+        lastPt = { el, x: r.left, y: r.bottom, t: Date.now() };
+      }
+    },
+    true
+  );
+  // место кнопки, от которой откроется малое окно; запоминается сразу: после перерисовки самой кнопки уже может не быть
+  function popRect(anchor) {
+    const fresh = lastPt && Date.now() - lastPt.t < 5000 ? lastPt : null,
+      a = anchor || (fresh && fresh.el) || null;
+    let R = a && a.isConnected ? a.getBoundingClientRect() : null;
+    if (!R || (!R.width && !R.height)) {
+      const x = fresh ? fresh.x : innerWidth / 2,
+        y = fresh ? fresh.y : innerHeight / 3;
+      R = { left: x, right: x, top: y, bottom: y };
+    }
+    return { left: R.left, right: R.right, top: R.top, bottom: R.bottom, el: a && a.focus ? a : null };
+  }
+  // ставит окно под кнопкой (или над ней, если снизу не влезает), не выпуская за края экрана; на узком экране место задает CSS
+  function popPlace(box, R) {
+    if (!box || !box.isConnected) return;
+    if (innerWidth <= 600) {
+      box.style.left = box.style.top = '';
+      return;
+    }
+    const w = box.offsetWidth,
+      hh = box.offsetHeight,
+      M = 8,
+      x = Math.max(M, Math.min(R.left, innerWidth - w - M));
+    let y = R.bottom + 6;
+    if (y + hh > innerHeight - M) y = R.top - 6 - hh >= M ? R.top - 6 - hh : Math.max(M, innerHeight - hh - M);
+    box.style.left = Math.round(x) + 'px';
+    box.style.top = Math.round(y) + 'px';
+  }
+  function pop(html, cls = '', anchor) {
+    const R = popRect(anchor),
+      box = modal(html, ('pop ' + cls).trim()),
+      m = box.parentNode;
+    m.classList.add('mdl-pop');
+    m._anchor = R.el;
+    const place = () => popPlace(box, R);
+    place();
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(box);
+    box.addEventListener('toggle', place, true);
+    // Enter в поле — то же, что главная кнопка окна
+    box.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox' || e.target.type === 'search') return;
+      const ok = box.querySelector('.pop-act .btn:not(.ghost)');
+      if (ok) {
+        e.preventDefault();
+        e.target.dispatchEvent(new Event('change', { bubbles: true }));
+        ok.click();
+      }
+    });
+    const first = box.querySelector('[autofocus]') || box.querySelector('input:not([type=hidden]), select, textarea, button:not(.mdl-x)');
+    if (first) {
+      first.focus({ preventScroll: true });
+      if (first.select && first.type !== 'checkbox') first.select();
+    }
+    return box;
   }
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && $('#mdl')) {
@@ -435,7 +521,7 @@ const Rules = (() => {
     'Alchemy: Mental Control': 'Алхимия: контроль разума',
     'Alchemy: Mental Abilities': 'Алхимия: умственные способности',
     'Alchemy: Animal Control': 'Алхимия: управление животными',
-    'Alchemy: Skills and Physical Abilities': 'Алхимия: умения и физические способности',
+    'Alchemy: Skills and Physical Abilities': 'Алхимия: навыки и физические способности',
     'heavy-barding': 'Тяжелая конская броня',
     'light-barding': 'Легкая конская броня',
   };
@@ -489,6 +575,9 @@ const Rules = (() => {
     },
     get modal() {
       return modal;
+    },
+    get pop() {
+      return pop;
     },
     get packs() {
       return packs;
@@ -600,7 +689,7 @@ const Rules = (() => {
       \
         <div class="row gap">\
         <button type="button" class="btn ghost sm" data-radd="1">${icon('plus')}Правило</button><span class="sp"></span>\
-        <button type="button" class="btn danger sm" data-edel="1">${icon('delete')}Удалить элемент</button><button type="button" class="btn sm" data-eok="1">Готово</button>\
+        <button type="button" class="btn danger sm" data-edel="1">${icon('delete')}Удалить элемент</button><button type="button" class="btn sm" data-eok="1">Сохранить</button>\
         </div>`;
     };
     const persist = async () => {
@@ -662,7 +751,7 @@ const Rules = (() => {
         return persist();
       }
       if (b.dataset.edel) {
-        if (!confirm('Удалить элемент из пакета?')) return;
+        if (!(await askOk('Удалить элемент из пакета?'))) return;
         p.elements = p.elements.filter(x => x !== e);
         await persist();
         close();
@@ -692,7 +781,7 @@ const Rules = (() => {
               p.error
                 ? 'Ошибка: ' + esc(p.error)
                 : HTM`элементов: ${(p.elements || []).filter(e => e.name).length} · ${esc(p.system || 'любая система')}${p.version ? ' · версия ' + esc(p.version) : ''}${p.author ? ' · ' + esc(p.author) : ''}\
-                  ${p.url ? ' · по ссылке' : ''}${p.folder ? ' · папка хоумбрю' : ''}`
+                  ${p.url ? ' · по ссылке' : ''}${p.folder ? ' · папка своих правил' : ''}`
             }\
               </small>\
               </div>
@@ -719,7 +808,7 @@ const Rules = (() => {
       \
       <div class="row gap">\
       <button type="button" class="btn" data-pimp="1">Установить из файла</button><button type="button" class="btn ghost" data-purl="1">Установить по ссылке</button>\
-      <button type="button" class="btn ghost" data-phb="1">Папка хоумбрю</button><button type="button" class="btn ghost" data-pcomp="1">Компендиум (Ctrl+Q)</button>\
+      <button type="button" class="btn ghost" data-phb="1" title="Папка с файлами своих правил (.json)">Папка своих правил</button><button type="button" class="btn ghost" data-pcomp="1">Компендиум (Ctrl+Q)</button>\
       </div>
       <p class="muted">По ссылке можно дать сам пакет или индекс со списком пакетов. «Обновить» скачивает пакет заново. Файлы .json из папки хоумбрю \
       подхватываются при запуске.</p>\
@@ -748,7 +837,7 @@ const Rules = (() => {
         return;
       }
       if (b.dataset.pdel) {
-        if (!confirm('Удалить пакет? У персонажей взятое останется.')) return;
+        if (!(await askOk('Удалить пакет? У персонажей взятое останется.'))) return;
         packs = packs.filter(p => p.id !== b.dataset.pdel);
         await savePacks();
         return re();
@@ -822,7 +911,7 @@ const Rules = (() => {
   // ---------- выборы и опции персонажа ----------
   const OPTIONS = [
     ['noCap', 'Без потолка навыков', 'Создание и проверка не ограничивают навык потолком из правил создания.'],
-    ['freeRace', 'Очки народа в любые навыки', 'Очки народа можно класть не только в связанные умения.'],
+    ['freeRace', 'Очки народа в любые навыки', 'Очки народа можно класть не только в связанные навыки.'],
     ['noGear', 'Снаряжение без ограничения богатством', 'Не проверять рейтинг оружия и доспехов по богатству.'],
   ];
   function pending(S, c) {
@@ -833,7 +922,7 @@ const Rules = (() => {
     if (!loaded) await load();
     const d = c.data;
     d.options = d.options || {};
-    const box = modal(`<h2>Проверка персонажа</h2><div class="chz"></div>`, 'wide');
+    const box = modal(`<h2>Проверка правил</h2><div class="chz"></div>`, 'wide');
     const draw = () => {
       const P = pending(S, c);
       $('.chz', box).innerHTML = HTM`${
@@ -963,6 +1052,10 @@ const Rules = (() => {
   return {
     catRu,
     modal,
+    pop,
+    close,
+    popRect,
+    popPlace,
     load,
     list,
     sum,

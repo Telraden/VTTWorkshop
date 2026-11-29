@@ -381,7 +381,7 @@ const Tpl = (() => {
   function blank(kind, system) {
     return {
       id: uid(),
-      name: 'Новый шаблон',
+      name: 'Новый макет',
       system,
       kind,
       mode: kind === 'print' ? 'canvas' : 'grid',
@@ -439,6 +439,25 @@ const Tpl = (() => {
     t.mode = 'grid';
   }
 
+  // Сетка страницы: блок без содержимого (оно показано в соседнем блоке) не рисуется, а освободившиеся
+  // ряды убираются — блоки ниже поднимаются, пустой полосы не остается. В правке макета — все как есть.
+  function gridHTML(pg, ctx, t, edit) {
+    const parts = pg.items.map(it => [it, itemHTML(it, ctx, t, edit)]);
+    if (edit) return parts.map(x => x[1]).join('');
+    // пустой блок — в нем нет ни текста, ни картинок, ни полей (только обертки)
+    const empty = ([, h]) => !h.replace(/<\/?div[^>]*>/g, '').trim(),
+      live = parts.filter(x => !empty(x)),
+      gone = parts.filter(empty);
+    if (!gone.length) return parts.map(x => x[1]).join('');
+    // ряды, занятые только пустыми блоками
+    const free = new Set();
+    gone.forEach(([it]) => {
+      for (let y = it.y; y < it.y + it.h; y++) if (!live.some(([o]) => y >= o.y && y < o.y + o.h)) free.add(y);
+    });
+    const up = y => [...free].filter(r => r < y).length;
+    return live.map(([it, h]) => h.replace(`grid-row:${it.y + 1} / span`, `grid-row:${it.y + 1 - up(it.y)} / span`)).join('');
+  }
+
   // ---------- отрисовка ----------
   let noFold = false; // печать и экспорт показывают все блоки развернутыми
   function itemHTML(it, ctx, t, edit) {
@@ -466,7 +485,12 @@ const Tpl = (() => {
     }
     const U = G$.UI || {},
       fold = !edit && !noFold && ((U.fold || {})[U.cid] || []).includes(it.id);
-    const cls = ['w', 'w-' + it.type, frame ? 'framed' : '', p.hideTitle ? 'notitle' : '', edit ? 'ed' : '', fold ? 'fold0' : ''].join(' ');
+    // ширина блока в сетке — классом: по нему длинные списки делятся на колонки, а узкий блок ужимает поля
+    const gw = t.mode === 'grid' ? it.w / (t.cols || 12) : 0,
+      wcls = gw >= 0.74 ? 'w-wide' : gw >= 0.45 ? 'w-mid' : gw ? 'w-nar' : '';
+    const cls = ['w', 'w-' + it.type, frame ? 'framed' : '', p.hideTitle ? 'notitle' : '', edit ? 'ed' : '', fold ? 'fold0' : '', wcls]
+      .filter(Boolean)
+      .join(' ');
     return HTM`<div class="${cls}" data-wid="${it.id}" style="${st.join(';')}">${
       edit
         ? HTM`<div class="w-ov"><span class="w-name">${esc(def ? def.name : it.type)}</span><button type="button" class="w-del" data-wdel="${it.id}" title="Убрать">×</button>\
@@ -485,7 +509,7 @@ const Tpl = (() => {
       .filter(Boolean)
       .join(';');
     if (t.mode === 'grid')
-      return HTM`<div class="tg${edit ? ' editing' : ''}" data-pg="${pg.id}" style="--cols:${t.cols};--row:${t.row}px;${bg}">${pg.items.map(it => itemHTML(it, ctx, t, edit)).join('')}\
+      return HTM`<div class="tg${edit ? ' editing' : ''}" data-pg="${pg.id}" style="--cols:${t.cols};--row:${t.row}px;${bg}">${gridHTML(pg, ctx, t, edit)}\
         </div>`;
     return HTM`<div class="cvp${edit ? ' editing' : ''}" data-pg="${pg.id}"${t.kind === 'print' ? ' data-sheet="light"' : ''} data-autofit="${t.autofit === false ? 0 : 1}\
       " \

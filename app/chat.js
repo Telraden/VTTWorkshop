@@ -1,0 +1,347 @@
+import { reg } from './reg.js';
+import { HTM, Dice, esc, icon, rollAny, toast, askOk } from './util.js';
+import { partsHTML } from './u-dice.js';
+// Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
+// Броски со всего приложения приходят событием 'vtt-roll' (u-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
+// Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
+// «только ведущему» — нет, «вслепую» — игроки видят, что бросок был, но не результат.
+// «Только себе» (vis: 'self') — запись живет только в этом окне: в другие окна не уходит и на диск не пишется.
+// Лента хранится в api.kvGet('chat-log') (последние 500 записей).
+// VTT Workshop © Sardor Isakhodjaev
+reg({ Chat: () => Chat });
+const KEY = 'chat-log',
+  MAX = 500;
+const VIS = [
+  ['open', 'Открыто', 'u-show', 'Бросок видят все, в том числе окно игроков'],
+  ['gm', 'Только ведущему', 'u-hide', 'Бросок видит только ведущий; в окне игроков его нет'],
+  ['blind', 'Вслепую', 'u-invisible', 'Игроки видят, что бросок был, но не результат'],
+  [
+    'self',
+    'Только себе',
+    'u-lock',
+    'Бросок видите только вы и только в этом окне: игрокам и другим окнам он не уходит, на диск не пишется',
+  ],
+];
+const VIS_NAME = Object.fromEntries(VIS.map(v => [v[0], v[1]]));
+// команды: /r формула [подпись] и русские синонимы
+const CMDS = [
+  ['/r, /roll, /б', 'бросок с текущей видимостью: /r 2d6+1 атака'],
+  ['/gr, /мр', 'бросок только ведущему: /gr 1d20+5 внимательность'],
+  ['/br, /сл', 'бросок вслепую: /br 3d6 восприятие'],
+  ['/sr, /себе', 'бросок только себе: /sr 1d20+3 проверка'],
+  ['/g, /гурпс', 'GURPS: 3d6 против числа: /g 12 Скрытность'],
+  ['/me, /д', 'действие от имени говорящего: /me осматривает дверь'],
+  ['/ooc, /вне', 'реплика вне игры'],
+  ['/w, /ш', 'шепот (видит только ведущий): /w Ольга за дверью кто-то есть'],
+  ['/clear, /очистить', 'очистить ленту'],
+  ['/help, /помощь', 'список команд'],
+];
+let msgs = null,
+  speaker = 'Ведущий',
+  open = false;
+const curSpeaker = () => speaker;
+async function load() {
+  if (!msgs) msgs = (await api.kvGet(KEY, [])) || [];
+  return msgs;
+}
+let saveT = 0;
+function persist() {
+  clearTimeout(saveT);
+  // записи «только себе» на диск не попадают
+  saveT = setTimeout(() => api.kvSet(KEY, msgs.filter(m => m.vis !== 'self').slice(-MAX)), 300);
+}
+const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const time = t => hm(new Date(t));
+// точное время по часам компьютера: сегодня — чч:мм:сс, раньше — с датой
+const ago = t => {
+  const d = new Date(t),
+    hms = hm(d) + ':' + String(d.getSeconds()).padStart(2, '0');
+  return d.toDateString() === new Date().toDateString() ? hms : d.toLocaleDateString('ru-RU') + ' ' + hms;
+};
+const full = t => new Date(t).toLocaleString('ru-RU');
+// шапка записи: кто, когда, удалить
+const head = (m, extra = '') =>
+  `<div class="ch-h"><b>${esc(m.who || 'Бросок')}</b>${extra}<span class="ch-t" title="${esc(full(m.t))}" data-t="${m.t}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" title="Удалить запись" aria-label="Удалить запись">×</button></div>`;
+// все окна приложения (стол, лист в отдельном окне, окно игроков) видят одну ленту: запись расходится по каналу,
+// сохраняет ее только окно, где она появилась
+const BC = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vtt-chat') : null;
+async function add(m, remote) {
+  await load();
+  const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), ...m };
+  if (msgs.some(y => y.id === x.id)) return;
+  msgs.push(x);
+  if (msgs.length > MAX) msgs.splice(0, msgs.length - MAX);
+  if (!remote && x.vis !== 'self') {
+    persist();
+    if (BC) BC.postMessage(x);
+  }
+  if (open) draw(true);
+  document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));
+}
+if (BC) BC.onmessage = e => (e.data && e.data.del ? delMsg(e.data.del, true) : e.data && e.data.id && add(e.data, true));
+// карточка броска или сообщения
+function card(m) {
+  const vb =
+    m.vis && m.vis !== 'open'
+      ? `<span class="ch-vis ${m.vis}" title="${esc(VIS.find(v => v[0] === m.vis)[3])}">${esc(VIS_NAME[m.vis])}</span>`
+      : '';
+  if (m.kind === 'roll')
+    return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
+      <div class="ch-title">${esc(m.title || '')}</div>${m.expr ? `<div class="ch-expr">${esc(m.expr)}</div>` : ''}\
+      <div class="ch-res"><span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${
+        m.verdict ? `<div class="ch-ver ${/провал/i.test(m.verdict) ? 'bad' : 'ok'}">${esc(m.verdict)}</div>` : ''
+      }${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}</li>`;
+  const cls = { me: 'ch-me', ooc: 'ch-ooc', w: 'ch-w', sys: 'ch-sys' }[m.kind] || '';
+  const badge =
+    (m.kind === 'w' ? `<span class="ch-vis gm">шепот${m.to ? ': ' + esc(m.to) : ''}</span>` : '') +
+    (m.kind === 'ooc' ? '<span class="ch-vis">вне игры</span>' : '');
+  return HTM`<li class="ch-m ${cls}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, badge)}<div class="ch-txt">${m.kind === 'me' ? `<i>${esc(m.who)} ${esc(m.text)}</i>` : esc(m.text)}</div></li>`;
+}
+async function speakers() {
+  const L = [];
+  try {
+    (await api.charList()).forEach(c => c.name && L.push(c.name));
+  } catch (e) {
+    /* список персонажей недоступен — только ведущий */
+  }
+  return ['Ведущий', ...[...new Set(L)].sort((a, b) => a.localeCompare(b, 'ru'))];
+}
+let SPK = ['Ведущий'];
+function panel() {
+  let el = document.getElementById('chat');
+  if (!el) {
+    el = document.createElement('aside');
+    el.id = 'chat';
+    el.className = 'chat';
+    el.hidden = true;
+    document.body.appendChild(el);
+    // прежняя панель ушла вместе со столом (была во вкладке): чат закрыт
+    open = false;
+    const b = document.getElementById('chatBtn');
+    if (b) b.classList.remove('on');
+  }
+  return el;
+}
+function draw(keepInput) {
+  const el = panel(),
+    ta = el.querySelector('[data-chin]'),
+    val = keepInput && ta ? ta.value : '',
+    had = keepInput && ta && document.activeElement === ta;
+  const vis = Dice.vis || 'open',
+    docked = el.classList.contains('ch-dock');
+  el.innerHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
+    <button type="button" class="x" data-chact="save" title="Сохранить ленту в текстовый файл">${icon('u-download')}</button>\
+    <button type="button" class="x" data-chact="clear" title="Очистить ленту">${icon('delete')}</button>\
+    ${docked ? '' : '<button type="button" class="x" data-chact="close" title="Закрыть чат">×</button>'}</div>\
+    <ul class="ch-log">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Наберите /помощь, чтобы увидеть команды.</li>'}</ul>\
+    <div class="ch-mode" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
+      ([k, n, ic, t]) =>
+        `<button type="button" role="radio" aria-checked="${vis === k}" class="ch-mb${vis === k ? ' on' : ''}" data-chvis="${k}" title="${esc(t)}">${icon(ic)}<span>${n}</span></button>`
+    ).join('')}</div>\
+    <div class="ch-in"><select data-chspk="1" title="От чьего имени сообщение">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>\
+    <textarea data-chin="1" rows="2" placeholder="Сообщение или команда: /r 2d6+1, /gr 1d20, /помощь. Enter — отправить, Shift+Enter — новая строка">${esc(val)}</textarea></div>`;
+  const log = el.querySelector('.ch-log');
+  log.scrollTop = log.scrollHeight;
+  if (had) {
+    const t = el.querySelector('[data-chin]');
+    t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
+  }
+}
+async function toggle(force) {
+  const el = panel();
+  // на столе чат живет во вкладке боковой панели: кнопка вверху открывает эту вкладку
+  if (el.classList.contains('ch-dock') && el.isConnected && force === undefined) {
+    document.dispatchEvent(new CustomEvent('vtt-side', { detail: 'chat' }));
+    return;
+  }
+  open = force !== undefined ? force : el.hidden;
+  el.hidden = !open;
+  document.body.classList.toggle('chat-on', open);
+  const b = document.getElementById('chatBtn');
+  if (b) b.classList.toggle('on', open);
+  if (open) {
+    await load();
+    SPK = await speakers();
+    draw();
+    const t = el.querySelector('[data-chin]');
+    if (t) t.focus();
+  }
+}
+// разбор строки чата: команда или обычное сообщение
+async function send(line, who) {
+  const speaker = who || curSpeaker();
+  const s = line.trim();
+  if (!s) return;
+  const m = s.match(/^\/(\S+)\s*([\s\S]*)$/);
+  if (!m) return add({ kind: 'text', who: speaker, text: s });
+  const c = m[1].toLowerCase(),
+    rest = m[2].trim();
+  const rollCmd = vis => {
+    const [, ex, label] = rest.match(/^(\S+)\s*(.*)$/) || [];
+    if (!ex) return toast('Нужна формула: /r 2d6+1', 'bad');
+    try {
+      rollAny({ kind: 'expr', expr: ex, title: label || ex, vis, who: speaker });
+    } catch (er) {
+      toast('Не понял формулу: ' + er, 'bad');
+    }
+  };
+  if (['r', 'roll', 'б', 'бросок'].includes(c)) return rollCmd(Dice.vis || 'open');
+  if (['gr', 'gmr', 'gmroll', 'pr', 'мр'].includes(c)) return rollCmd('gm');
+  if (['br', 'blind', 'blindroll', 'сл'].includes(c)) return rollCmd('blind');
+  if (['sr', 'self', 'selfroll', 'себе'].includes(c)) return rollCmd('self');
+  if (['g', 'гурпс'].includes(c)) {
+    const [, n, label] = rest.match(/^(-?\d+)\s*(.*)$/) || [];
+    if (!n) return toast('Нужно число: /g 12 Скрытность', 'bad');
+    return rollAny({ kind: 'gurps', target: Number(n), title: label || '3d6 против ' + n, vis: Dice.vis || 'open', who: speaker });
+  }
+  if (['me', 'em', 'emote', 'д'].includes(c)) return add({ kind: 'me', who: speaker, text: rest });
+  if (['ooc', 'вне'].includes(c)) return add({ kind: 'ooc', who: speaker, text: rest });
+  if (['w', 'whisper', 'ш'].includes(c)) {
+    const [, to, text] = rest.match(/^(\S+)\s+([\s\S]+)$/) || [];
+    if (!to) return toast('Шепот: /w Имя текст', 'bad');
+    return add({ kind: 'w', who: speaker, to, text, vis: 'gm' });
+  }
+  if (['clear', 'очистить'].includes(c)) return clear();
+  if (['help', 'помощь', '?'].includes(c))
+    return add({ kind: 'sys', who: 'Команды', text: CMDS.map(([k, d]) => `${k} — ${d}`).join('\n') });
+  toast(`Нет такой команды: /${c}. Список — /помощь`, 'bad');
+}
+// удалить одну запись (во всех окнах)
+function delMsg(id, remote) {
+  if (!msgs) return;
+  const i = msgs.findIndex(m => m.id === id);
+  if (i < 0) return;
+  msgs.splice(i, 1);
+  if (!remote) {
+    persist();
+    if (BC) BC.postMessage({ del: id });
+  }
+  if (open) draw(true);
+}
+async function clear() {
+  if (!(await askOk('Очистить ленту чата? Броски и сообщения пропадут.'))) return;
+  msgs = [];
+  persist();
+  draw();
+}
+function textOf() {
+  return (msgs || [])
+    .map(m =>
+      m.kind === 'roll'
+        ? `[${time(m.t)}] ${m.who || 'Бросок'}${m.vis !== 'open' ? ' (' + VIS_NAME[m.vis] + ')' : ''}: ${m.title || ''} ${m.expr ? '(' + m.expr + ')' : ''} = ${m.total}${m.verdict ? ' — ' + m.verdict : ''}`
+        : `[${time(m.t)}] ${m.who}${m.kind === 'w' ? ' → ' + m.to : ''}: ${m.text}`
+    )
+    .join('\n');
+}
+// броски со всего приложения
+document.addEventListener('vtt-roll', e => {
+  const r = e.detail || {};
+  add({
+    kind: 'roll',
+    who: r.who || '',
+    title: r.title,
+    expr: r.expr,
+    total: r.total,
+    verdict: r.verdict,
+    vis: r.vis || 'open',
+    parts: r.parts ? partsHTML(r.parts) : '',
+    detail: r.detail || '',
+  });
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('#chatBtn, [data-chact], [data-chvis], [data-chdel]');
+  if (!b) return;
+  if (b.id === 'chatBtn') return toggle();
+  if (b.dataset.chdel) return delMsg(b.dataset.chdel);
+  if (b.dataset.chvis) {
+    Dice.vis = b.dataset.chvis;
+    api.kvSet('chat-vis', Dice.vis);
+    return draw(true);
+  }
+  const a = b.dataset.chact;
+  if (a === 'close') return toggle(false);
+  if (a === 'clear') return clear();
+  if (a === 'save') return api.saveText('чат ' + new Date().toISOString().slice(0, 10) + '.txt', textOf());
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset && e.target.dataset.chspk) speaker = e.target.value;
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.chin) return;
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const v = t.value;
+    t.value = '';
+    send(v);
+  }
+});
+// встроить чат в чужую панель (вкладка «Чат» на столе) и вернуть обратно
+async function dock(host) {
+  const el = panel();
+  if (el.parentElement !== host) host.appendChild(el);
+  el.classList.add('ch-dock');
+  el.hidden = false;
+  open = true;
+  const b = document.getElementById('chatBtn');
+  if (b) b.classList.add('on');
+  await load();
+  SPK = await speakers();
+  draw(true);
+}
+function undock() {
+  const el = document.getElementById('chat');
+  if (!el || !el.classList.contains('ch-dock')) return;
+  el.classList.remove('ch-dock');
+  document.body.appendChild(el);
+  el.hidden = true;
+  open = false;
+  const b = document.getElementById('chatBtn');
+  if (b) b.classList.remove('on');
+}
+// макрос: строки — команды или сообщения, как если бы их набрали в чате
+async function run(text, opt = {}) {
+  for (const line of String(text || '').split(/\r?\n/)) if (line.trim()) await send(line, opt.who);
+}
+// запись ленты как строка макроса: бросок — его формула, сообщение — его текст с командой
+function macroOf(m) {
+  if (!m) return '';
+  if (m.kind === 'roll') {
+    const g = String(m.expr || '').match(/^3d6 против (-?\d+)/);
+    if (g) return `/g ${g[1]} ${m.title || ''}`.trim();
+    const ex = /\d*d\d+/.test(m.expr || '') && m.expr !== 'd20' ? m.expr : '1d20';
+    return `/r ${ex.replace(/\s+/g, '')} ${m.title || ''}`.trim();
+  }
+  const pre = { me: '/me ', ooc: '/ooc ', w: '/w ' + (m.to || '') + ' ' }[m.kind] || '';
+  return pre + (m.text || '');
+}
+// запись ленты перетаскивается на панель быстрых действий стола
+document.addEventListener('dragstart', e => {
+  const li = e.target.closest && e.target.closest('[data-chmsg]');
+  if (!li || !e.dataTransfer || !msgs) return;
+  const m = msgs.find(x => x.id === li.dataset.chmsg);
+  if (!m) return;
+  const o = { kind: 'macro', name: String(m.title || m.text || 'Макрос').slice(0, 40), text: macroOf(m) };
+  e.dataTransfer.setData('text/vtt-hot', JSON.stringify(o));
+  e.dataTransfer.setData('text/plain', o.text);
+  e.dataTransfer.effectAllowed = 'copy';
+});
+// режим по умолчанию — с прошлого раза
+api.kvGet('chat-vis', 'open').then(v => (Dice.vis = Dice.vis || v || 'open'));
+const Chat = {
+  toggle,
+  dock,
+  undock,
+  run,
+  macroOf,
+  CMDS,
+  send,
+  add,
+  load,
+  textOf,
+  get msgs() {
+    return msgs || [];
+  },
+};
+export { Chat };

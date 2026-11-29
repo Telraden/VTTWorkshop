@@ -1,14 +1,80 @@
 import { G$ } from './reg.js';
-import { $, $$, HTM, askText, cleanChar, clone, esc, icon, setTheme, toast, uid } from './util.js';
+import { $, $$, HTM, askOk, askText, cleanChar, clone, esc, icon, setTheme, smartHit, toast, toastUndo, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
+import { normQ } from './u-base.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
+// что поддерживает импорт — одной строкой для подсказок и ошибок
+const FORMATS = 'Поддерживаются .json VTT Workshop, .gcs (GCS 5) и .xml gmentor';
+// корзина: удаленные персонажи целиком (kv home:trash), не больше TRASH_MAX и не дольше TRASH_DAYS
+const TRASH_MAX = 40,
+  TRASH_DAYS = 30;
+const trashGet = async () => {
+  const l = (await api.kvGet('home:trash', null)) || [];
+  const min = Date.now() - TRASH_DAYS * 864e5;
+  return (Array.isArray(l) ? l : []).filter(x => x && x.c && (x.at || 0) >= min);
+};
+const trashPut = async l => api.kvSet('home:trash', l.length ? l.slice(0, TRASH_MAX) : null);
+// поиск, порядок и вкладка кампании помнятся между запусками (kv home:ui)
+let uiLoaded = false;
+const saveHomeUi = hs => api.kvSet('home:ui', { q: hs.q || '', sort: hs.sort || 'date', camp: hs.camp || '' });
+// имя копии: «Имя (копия)», дальше «Имя (копия 2)», «Имя (копия 3)»; хвосты «(копия) (копия)» снимаются
+function copyName(name, names) {
+  const base = String(name || '')
+    .replace(/(\s*\(копия(?: \d+)?\))+\s*$/, '')
+    .trim();
+  const have = new Set(names.map(n => String(n || '').trim()));
+  if (!have.has(base + ' (копия)')) return base + ' (копия)';
+  let k = 2;
+  while (have.has(`${base} (копия ${k})`)) k++;
+  return `${base} (копия ${k})`;
+}
+// окно выбора из нескольких кнопок: возвращает ключ нажатой или null (Esc, щелчок мимо)
+function choose(title, text, buttons) {
+  return new Promise(res => {
+    const o = document.createElement('div');
+    o.className = 'mdl ask hchoose';
+    o.innerHTML = HTM`<div class="mdl-b" role="dialog"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}<div class="row gap">\
+      <span class="sp"></span>${buttons
+        .map(([k, n, main]) => `<button type="button" class="btn sm${main ? '' : ' ghost'}" data-ch="${esc(k)}">${esc(n)}</button>`)
+        .join('')}</div></div>`;
+    document.body.appendChild(o);
+    const key = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        done(null);
+      }
+    };
+    const done = v => {
+      o.remove();
+      document.removeEventListener('keydown', key, true);
+      res(v);
+    };
+    document.addEventListener('keydown', key, true);
+    o.addEventListener('click', e => {
+      const b = e.target.closest('[data-ch]');
+      if (b) done(b.dataset.ch);
+      else if (e.target === o) done(null);
+    });
+    const f = o.querySelector('.btn:not(.ghost)') || o.querySelector('.btn');
+    if (f) f.focus();
+  });
+}
 async function home(v) {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
   const { DEFAULT_TEXTS, ENGINES, blankToken, crumbs, ensureTpl, go, homeState, newChar, openBuilder, render, state, topAct } = G$;
+  if (!uiLoaded) {
+    uiLoaded = true;
+    const u = await api.kvGet('home:ui', null);
+    if (u && typeof u === 'object') {
+      if (typeof u.q === 'string') homeState.q = u.q;
+      if (['date', 'name', 'sys'].includes(u.sort)) homeState.sort = u.sort;
+      if (typeof u.camp === 'string') homeState.camp = u.camp;
+    }
+  }
   setTheme(null);
   crumbs(['Персонажи']);
   // сообщение, отложенное до перезагрузки (восстановление из копии)
@@ -25,7 +91,9 @@ async function home(v) {
     HTM`<button type="button" class="btn ghost" data-go="systems">${icon('package')}Системы и пакеты</button><button type="button" class="btn ghost" data-go="about">${icon('settings')}\
       Настройки</button>`
   );
-  const [list, sys] = await Promise.all([api.charList(), api.sysList()]);
+  const [list, sys, trash] = await Promise.all([api.charList(), api.sysList(), trashGet()]);
+  // выбранные карточки для действий сразу над несколькими персонажами
+  const sel = new Set();
   G$.SYSLIST = sys;
   await Lore.ensure();
   const cbooks = Lore.books().filter(b => b.kind === 'campaign'),
@@ -143,12 +211,13 @@ async function home(v) {
         .toUpperCase()
     );
   const draw = () => {
-    const q = homeState.q.toLowerCase();
+    const q = normQ(homeState.q.trim());
     let l = list.filter(
       c =>
         (!homeState.camp || (homeState.camp === '-' ? !c.campaign : c.campaign === homeState.camp)) &&
-        (!q || [c.name, c.concept, c.campaign, sysName(c.system)].join(' ').toLowerCase().includes(q))
+        (!q || smartHit([c.name, c.concept, c.campaign, sysName(c.system)].join(' '), q))
     );
+    for (const id of [...sel]) if (!list.some(c => c.id === id)) sel.delete(id);
     l.sort(
       homeState.sort === 'name'
         ? (a, b) => (a.name || '').localeCompare(b.name || '')
@@ -171,17 +240,18 @@ async function home(v) {
       return parts.join(' · ');
     };
     const card = c =>
-      HTM`<article class="citem" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
-        <span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
+      HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
+        <label class="csel" title="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
+        aria-label="Выбрать ${esc(c.name || 'Без имени')}"></label><span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
         <small>${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
       <details class="camp-m${c.campaign ? '' : ' empty'}"><summary${c.campaign && c.campaign.length > 18 ? ` title="${esc(c.campaign)}"` : ''}>${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
-        <input class="camp" data-camp="${c.id}" value="${esc(c.campaign || '')}" placeholder="Название кампании" list="campList"></details>\
-        <span class="row"><button type="button" class="x" data-dup="${c.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
+        <select class="camp" data-camp="${c.id}" title="Кампания персонажа">${campOpts(c)}</select></details>\
+        <span class="row"><button type="button" class="x" data-dup="${c.id}" title="Сделать копию персонажа">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
         " \
-        title="Удалить">${icon('delete')}</button>\
+        title="Удалить (можно вернуть из корзины)">${icon('delete')}</button>\
         </span></article>`;
     // создание не закончено — отдельной группой сверху, чтобы черновики не терялись среди готовых персонажей
     const drafts = l.filter(c => c.wiz),
@@ -202,22 +272,71 @@ async function home(v) {
         )
         .join('') + `<button type="button" class="ctab add" data-cnew="1" title="Новая кампания">${icon('plus')}</button>`;
     $('#chub').innerHTML = hub();
+    $('#cbatch').innerHTML = sel.size
+      ? HTM`<div class="hbatch row gap"><b>Выбрано: ${sel.size}</b><select data-bcamp="1" title="Привязать выбранных к кампании">\
+        <option value="">В кампанию…</option>${camps
+          .map(k => `<option value="${esc(k)}">${esc(k)}</option>`)
+          .join('')}<option value="-">Убрать из кампании</option><option value="__new">+ Новая кампания…</option></select>\
+        <button type="button" class="btn ghost sm" data-bexp="1">${icon('export')}Сохранить в файлы</button>\
+        <button type="button" class="btn ghost sm" data-bdel="1">${icon('delete')}Удалить</button>\
+        <button type="button" class="btn ghost sm" data-ball="1">Выбрать всех в списке</button>\
+        <button type="button" class="btn ghost sm" data-bclr="1">Снять выбор</button></div>`
+      : '';
+    shown = l.map(c => c.id);
     $('#clist').innerHTML =
       groups
         .map(([k, x]) => (k ? `<h3 class="lvl">${esc(k)} <span class="badge">${x.length}</span></h3>` : '') + x.map(card).join(''))
         .join('') ||
-      `<p class="muted">${list.length ? 'Никого не нашлось.' : 'Пока никого. Создай персонажа ниже или импортируй файл .json.'}</p>`;
+      `<p class="muted">${
+        list.length
+          ? 'Никого не нашлось.'
+          : 'Пока никого. Создай персонажа ниже или импортируй файл: .json VTT Workshop, .gcs из GCS 5 или .xml из gmentor. Файл можно просто перетащить сюда.'
+      }</p>`;
+  };
+  let shown = [];
+  // список кампаний у карточки: только существующие; кампания другой системы недоступна; в конце — новая
+  const campSys = k => {
+    const cb = Lore.byName(k),
+      B = cb && Lore.book(cb.id);
+    return (B && B.sys) || '';
+  };
+  const campOpts = c =>
+    [
+      `<option value=""${c.campaign ? '' : ' selected'}>Без кампании</option>`,
+      ...camps.map(k => {
+        const s2 = campSys(k),
+          bad = s2 && s2 !== c.system;
+        return `<option value="${esc(k)}"${c.campaign === k ? ' selected' : ''}${bad ? ' disabled' : ''}>${esc(k)}${
+          bad ? ' (другая система: ' + esc(sysName(s2)) + ')' : ''
+        }</option>`;
+      }),
+      '<option value="__new">+ Новая кампания…</option>',
+    ].join('');
+  // новая кампания по имени: если такая уже есть (без учета регистра и «ё») — берется она; система — от персонажа
+  const newCamp = async sysId => {
+    const n = (await askText('Название новой кампании')) || '';
+    if (!n.trim()) return null;
+    const ex = camps.find(k => normQ(k) === normQ(n.trim()));
+    if (ex) return ex;
+    Lore.newCampaign(n.trim(), sysId || undefined);
+    await Lore.flush();
+    return n.trim();
   };
   v.innerHTML = HTM`<div class="home">
     <section class="blk"><div class="row between gap"><h2>Персонажи <span class="badge">${list.length}</span>\
-    </h2><span class="row gap"><button type="button" class="btn ghost" id="imp">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="bkMake" \
-    title="Все персонажи, шаблоны и фрагменты одним файлом">${icon('export')}Резервная копия</button>\
-    <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить</button></span></div>
+    </h2><span class="row gap"><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+    этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="bkMake" \
+    title="Сохранить все одним файлом: персонажи, макеты и фрагменты листов, лор и хроника, столы и сцены, звуки и другие сохраненные данные. \
+    Свои цвета и шрифт интерфейса в копию не входят">${icon('export')}Резервная копия</button>\
+    <button type="button" class="btn ghost" id="bkLoad" title="Вернуть данные из файла резервной копии">${icon('update')}Восстановить из копии</button>${
+      trash.length
+        ? `<button type="button" class="btn ghost" id="hTrash" title="Удаленные персонажи: вернуть или удалить навсегда">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
+        : ''
+    }</span></div>
     <div class="hfilter">\
     <input id="hq" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort">\
     <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-    </select></div><div class="ctabs" id="ctabs"></div><div id="chub"></div>
-    <datalist id="campList">${camps.map(k => `<option value="${esc(k)}">`).join('')}</datalist>
+    </select></div><div class="ctabs" id="ctabs"></div><div id="chub"></div><div id="cbatch"></div>
     <div class="clist" id="clist">\
     </div></section>
     <section class="blk"><h2>Создать</h2><div class="sgrid tiles"><button type="button" class="sys" data-pick="new">${icon('wizard')}\
@@ -231,6 +350,7 @@ async function home(v) {
     <section class="blk"><h2>Инструменты</h2><div class="sgrid tiles">
       <button type="button" class="sys" data-go2="table">${icon('map')}<b>Стол</b>\
     <small>Карта, токены, стены, свет, туман войны и бой. Для игроков — отдельное окно на второй экран.</small></button>
+      <button type="button" class="sys" data-sndopen="1">${icon('u-music')}<b>Музыка</b><small>Плейлисты, обстановка и эффекты: загрузи свои файлы и собери плейлисты.</small></button>
       <button type="button" class="sys" \
     data-go2="lore">${icon('journal')}<b>Лор и кампании</b>\
     <small>Миры и кампании: места, НИП, фракции, сессии, раздаточные материалы. Можно показывать игрокам на втором экране.</small>\
@@ -240,36 +360,42 @@ async function home(v) {
       <button type="button" class="sys" data-go2="tokens">${icon('character')}<b>Мастерская токенов</b>\
     <small>Токен из любой картинки: форма, рамка, фон, оттенок и подпись. Сохраняется картинкой, персонажу или в библиотеку.</small>\
     </button>
-      <button type="button" class="sys" id="hComp">${icon('search')}<b>Компендиум</b><small>Поиск по правилам и пакетам, хоумбрю. Открывается \
+      <button type="button" class="sys" id="hComp">${icon('search')}<b>Компендиум</b><small>Поиск по правилам, пакетам и своим правилам. Открывается \
     из любого места: Ctrl+Q.</small>\
     </button>
+      <button type="button" class="sys" data-qol="tables">${icon('dice')}<b>Таблицы</b><small>Случайные таблицы ведущего: встречи, добыча, погода, слухи. Итог броска уходит в чат.</small></button>
       <button type="button" class="sys" data-go2="mass">${icon('shield')}<b>Массовый бой</b><small>Армии, сила отрядов, стратегии и раунды \
     боя по GURPS Mass Combat.</small>\
     </button>
       <button type="button" class="sys" data-go2="gurps">${icon('spellbook')}<b>Мастерская GURPS</b>\
     <small>Свои черты, навыки, заклинания и снаряжение для gmentor и GCS.</small></button>
       <button type="button" class="sys" data-go2="systems">${icon('package')}<b>Системы и пакеты</b>\
-    <small>Установленные системы, пакеты контента, папка хоумбрю.</small></button></div></section></div>`;
+    <small>Установленные системы, пакеты контента, папка своих правил.</small></button></div></section></div>`;
   $('#hsort').value = homeState.sort;
   if (homeState.camp && homeState.camp !== '-' && !camps.includes(homeState.camp)) homeState.camp = '';
   draw();
   $('#hq').oninput = e => {
     homeState.q = e.target.value;
+    saveHomeUi(homeState);
     draw();
   };
   $('#hsort').onchange = e => {
     homeState.sort = e.target.value;
+    saveHomeUi(homeState);
     draw();
   };
   // привязка персонажа к кампании: системы должны совпадать (кампания без системы получает систему персонажа)
-  const bind = async (cid, name) => {
+  const bind = async (cid, name, quiet) => {
     const c = await api.charLoad(cid);
     if (!c) return false;
     name = (name || '').trim();
     const cb = name && Lore.byName(name),
       B = cb && Lore.book(cb.id);
     if (B && B.sys && B.sys !== c.system) {
-      toast(`Нельзя: кампания «${name}» идет по системе «${sysName(B.sys)}», а персонаж — «${sysName(c.system)}»`, 'bad');
+      toast(
+        `${c.name || 'Персонаж'}: нельзя — кампания «${name}» идет по системе «${sysName(B.sys)}», а персонаж — «${sysName(c.system)}»`,
+        'bad'
+      );
       return false;
     }
     if (B && !B.sys) {
@@ -280,14 +406,224 @@ async function home(v) {
     if (B) c.campId = B.id;
     else delete c.campId;
     await api.charSave(c);
-    toast(name ? `${c.name || 'Персонаж'} → кампания «${name}»` : 'Убран из кампании');
+    if (!quiet) toast(name ? `${c.name || 'Персонаж'} → кампания «${name}»` : 'Убран из кампании');
     return true;
+  };
+  // импорт одного файла: персонаж VTT Workshop (.json), GCS 5 (.gcs) или gmentor (.xml). Тот же персонаж (имя и система)
+  // уже есть — спрашивается, обновить его или добавить копию. Возвращает true, если что-то записано.
+  const importFile = async (f, have) => {
+    const nm = f.name ? `«${f.name}»: ` : '';
+    const text = String(f.text || '');
+    if (!text.trim()) {
+      toast(nm + `файл пустой, это не персонаж. ${FORMATS}`, 'bad');
+      return false;
+    }
+    let j;
+    // «Файл ментора» (.xml gmentor) — свой разбор; остальное — JSON
+    const gmx = GURPS4.isGmx && GURPS4.isGmx(text);
+    try {
+      j = gmx ? { gmx: true } : JSON.parse(text);
+    } catch (err) {
+      console.warn('импорт', f.name, err);
+      toast(
+        nm +
+          (/^\s*</.test(text)
+            ? `это не персонаж (XML, но не из gmentor). ${FORMATS}`
+            : `это не персонаж или файл поврежден (не читается как JSON). ${FORMATS}`),
+        'bad'
+      );
+      return false;
+    }
+    if (j && j.kind === 'backup') {
+      toast(nm + 'это резервная копия, а не персонаж. Ее открывает кнопка «Восстановить из копии»', 'bad');
+      return false;
+    }
+    let c = j,
+      ext = false;
+    if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
+      ext = true;
+      const S = await api.sysGet('gurps4');
+      await GURPS4.lib(S);
+      let g;
+      try {
+        g = gmx ? GURPS4.fromGMX(S, text) : GURPS4.fromGCS(S, j);
+      } catch (err) {
+        console.warn('импорт', f.name, err);
+        toast(
+          nm +
+            (gmx
+              ? 'файл gmentor не удалось разобрать: в нем нет нужных данных персонажа или он поврежден'
+              : 'файл GCS не удалось разобрать: в нем нет нужных данных персонажа или он от другой версии GCS (поддерживается GCS 5)'),
+          'bad'
+        );
+        return false;
+      }
+      c = {
+        system: 'gurps4',
+        portrait: '',
+        theme: 'sea-night',
+        items: [],
+        attacks: [],
+        journal: [],
+        fields: {},
+        token: blankToken(),
+        ...g,
+        // заметки из GCS — после обычных разделов «Биография», «История», «Близкие»
+        texts: [...DEFAULT_TEXTS(), ...(g.texts || [])],
+      };
+      ensureTpl(c, S);
+    }
+    if (!c || typeof c !== 'object' || !c.system || !c.data) {
+      toast(nm + `это не персонаж. ${FORMATS}`, 'bad');
+      return false;
+    }
+    cleanChar(c);
+    // тот же персонаж уже есть: обновить его (кампания, портрет и журнал остаются) или добавить копию
+    const same = (have || []).find(x => x.system === c.system && normQ((x.name || '').trim()) === normQ((c.name || '').trim()));
+    let how = 'new';
+    if (same) {
+      how = await choose(
+        `«${c.name || 'Без имени'}» уже есть`,
+        `Персонаж с таким именем и системой «${sysName(c.system)}» уже есть в списке. Обновить его данными из файла или добавить отдельной копией?`,
+        [
+          ['upd', 'Обновить существующего', true],
+          ['copy', 'Добавить копию'],
+          ['no', 'Отмена'],
+        ]
+      );
+      if (!how || how === 'no') return false;
+    }
+    if (how === 'upd') {
+      const old = (await api.charLoad(same.id)) || {};
+      let n;
+      if (ext) {
+        // из GCS/gmentor приходят только данные листа: свое (портрет, токен, оформление, тексты) остается
+        n = { ...old, ...c, id: old.id || same.id };
+        for (const k of ['portrait', 'token', 'theme', 'tpl', 'fields', 'items', 'attacks']) if (old[k] !== undefined) n[k] = old[k];
+        const T = [...(old.texts || [])];
+        for (const t of c.texts || []) {
+          const i = T.findIndex(x => x && t && x.title === t.title);
+          if (i < 0) T.push(t);
+          else if (t.html || t.text) T[i] = { ...T[i], ...t };
+        }
+        n.texts = T;
+      } else n = { ...c, id: old.id || same.id };
+      // кампания, календарь и журнал остаются свои, если в файле их нет
+      for (const k of ['campaign', 'campId', 'calendar', 'calShared', 'journal'])
+        if (old[k] !== undefined && (n[k] === undefined || n[k] === '' || (Array.isArray(n[k]) && !n[k].length))) n[k] = old[k];
+      // история версий: состояние до обновления из файла остается снимком
+      if (G$.Versions && old.id) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
+      await api.charSave(n);
+      toast('Персонаж обновлен из файла: ' + (n.name || 'без имени'));
+      return true;
+    }
+    c.id = uid();
+    if (how === 'copy')
+      c.name = copyName(
+        c.name,
+        (have || []).map(x => x.name)
+      );
+    await api.charSave(c);
+    (have || []).push({ id: c.id, name: c.name, system: c.system });
+    toast(
+      (ext ? (gmx ? 'Персонаж GURPS из gmentor добавлен: ' : 'Персонаж GURPS из GCS добавлен: ') : 'Персонаж добавлен: ') +
+        (c.name || 'без имени')
+    );
+    return true;
+  };
+  // удаление — в корзину: персонаж целиком ложится в kv home:trash, потом стирается
+  const toTrash = async id => {
+    const c = await api.charLoad(id);
+    if (!c) return;
+    const l = await trashGet();
+    l.unshift({ at: Date.now(), c });
+    await trashPut(l);
+    await api.charDelete(id);
+  };
+  // возврат из корзины по id (кнопка «Вернуть» в сообщении об удалении)
+  const fromTrash = async ids => {
+    const l = await trashGet();
+    let n = 0;
+    for (const id of ids) {
+      const i = l.findIndex(x => x.c && x.c.id === id);
+      if (i < 0) continue;
+      await api.charSave(l[i].c);
+      l.splice(i, 1);
+      n++;
+    }
+    await trashPut(l);
+    if (n) toast(n > 1 ? `Возвращено: ${n}` : 'Персонаж возвращен');
+    if (state.view === 'home') render();
+  };
+  const trashDlg = async () => {
+    const l = await trashGet();
+    const box = Rules.modal(
+      HTM`<h2>Корзина</h2><p class="muted">Удаленные персонажи хранятся ${TRASH_DAYS} дней (не больше ${TRASH_MAX}). \
+        «Вернуть» кладет персонажа обратно в список.</p>${
+          l.length
+            ? HTM`<ul class="htrash">${l
+                .map(
+                  (x, i) =>
+                    HTM`<li class="row gap between"><span><b>${esc(x.c.name || 'Без имени')}</b> <small class="muted">${esc(sysName(x.c.system))}${
+                      x.c.campaign ? ' · ' + esc(x.c.campaign) : ''
+                    } · удален ${new Date(x.at).toLocaleDateString('ru-RU')}</small></span><span class="row gap">\
+                      <button type="button" class="btn sm" data-trback="${i}">Вернуть</button><button type="button" class="btn ghost sm" data-trkill="${i}">Удалить навсегда</button></span></li>`
+                )
+                .join(
+                  ''
+                )}</ul><div class="row gap"><button type="button" class="btn ghost sm" data-trall="1">Очистить корзину</button></div>`
+            : '<p class="muted">Корзина пуста.</p>'
+        }`,
+      'wide'
+    );
+    box.onclick = async ev => {
+      const t = ev.target.closest('button');
+      if (!t) return;
+      if (t.dataset.trback !== undefined) {
+        const x = l[Number(t.dataset.trback)];
+        if (!x) return;
+        const c = x.c;
+        if (await api.charLoad(c.id)) c.id = uid();
+        await api.charSave(c);
+        l.splice(Number(t.dataset.trback), 1);
+        await trashPut(l);
+        $('#mdl').remove();
+        toast('Персонаж возвращен: ' + (c.name || 'без имени'));
+        return render();
+      }
+      if (t.dataset.trkill !== undefined) {
+        const x = l[Number(t.dataset.trkill)];
+        if (!x || !(await askOk(`Удалить «${x.c.name || 'Без имени'}» навсегда? Вернуть его будет нельзя.`))) return;
+        l.splice(Number(t.dataset.trkill), 1);
+        await trashPut(l);
+        $('#mdl').remove();
+        return l.length ? trashDlg() : render();
+      }
+      if (t.dataset.trall) {
+        if (!(await askOk(`Удалить навсегда всех из корзины (${l.length})? Вернуть их будет нельзя.`))) return;
+        await trashPut([]);
+        $('#mdl').remove();
+        return render();
+      }
+    };
+  };
+  const isFiles = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  v.ondragleave = e => {
+    if (isFiles(e) && !v.contains(e.relatedTarget)) $$('.home.fdrop', v).forEach(x => x.classList.remove('fdrop'));
   };
   v.ondragstart = e => {
     const a = e.target.closest('[data-cdrag]');
     if (a && e.target.tagName !== 'INPUT') e.dataTransfer.setData('text/char', a.dataset.cdrag);
   };
   v.ondragover = e => {
+    if (!$('.home', v)) return;
+    // файлы с диска: импорт по отпусканию
+    if (isFiles(e)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      $('.home', v).classList.add('fdrop');
+      return;
+    }
     const t = e.target.closest('[data-ctab]');
     $$('.ctab.drop', v).forEach(x => x.classList.remove('drop'));
     if (t && t.dataset.ctab !== '') {
@@ -296,6 +632,21 @@ async function home(v) {
     }
   };
   v.ondrop = async e => {
+    if (!$('.home', v)) return;
+    if (isFiles(e)) {
+      e.preventDefault();
+      $$('.home.fdrop', v).forEach(x => x.classList.remove('fdrop'));
+      let n = 0;
+      for (const f of [...e.dataTransfer.files]) {
+        if (!/\.(json|gcs|xml)$/i.test(f.name)) {
+          toast(`«${f.name}»: это не персонаж. ${FORMATS}`, 'bad');
+          continue;
+        }
+        if (await importFile({ name: f.name, text: (await f.text()).replace(/^\ufeff/, '') }, list)) n++;
+      }
+      if (n) render();
+      return;
+    }
     const t = e.target.closest('[data-ctab]'),
       id = e.dataTransfer.getData('text/char');
     $$('.ctab.drop', v).forEach(x => x.classList.remove('drop'));
@@ -310,8 +661,31 @@ async function home(v) {
       Lore.save();
       return draw();
     }
+    if (t.dataset.csel) {
+      t.checked ? sel.add(t.dataset.csel) : sel.delete(t.dataset.csel);
+      return draw();
+    }
+    if (t.dataset.bcamp) {
+      let k = t.value;
+      if (!k) return;
+      const ids = [...sel],
+        S0 = new Set(ids.map(id => (list.find(c => c.id === id) || {}).system));
+      if (k === '__new') k = await newCamp(S0.size === 1 ? [...S0][0] : '');
+      if (!k) return draw();
+      let ok = 0;
+      for (const id of ids) if (await bind(id, k === '-' ? '' : k, true)) ok++;
+      toast(k === '-' ? `Убраны из кампании: ${ok}` : `В кампанию «${k}»: ${ok} из ${ids.length}`);
+      sel.clear();
+      return render();
+    }
     if (!t.dataset.camp) return;
-    await bind(t.dataset.camp, t.value);
+    let k = t.value;
+    if (k === '__new') {
+      const c = list.find(x => x.id === t.dataset.camp);
+      k = await newCamp(c && c.system);
+      if (k === null) return draw();
+    }
+    await bind(t.dataset.camp, k);
     return render();
   };
   v.onclick = async e => {
@@ -319,13 +693,41 @@ async function home(v) {
     if (!b) return;
     if (b.dataset.ctab !== undefined) {
       homeState.camp = b.dataset.ctab;
+      saveHomeUi(homeState);
       return draw();
     }
+    if (b.dataset.bclr) {
+      sel.clear();
+      return draw();
+    }
+    if (b.dataset.ball) {
+      shown.forEach(id => sel.add(id));
+      return draw();
+    }
+    if (b.dataset.bexp) {
+      let n = 0;
+      for (const id of [...sel]) {
+        const c = await api.charLoad(id);
+        if (c && (await api.charExport(c))) n++;
+      }
+      return toast(`Сохранено в файлы: ${n} из ${sel.size}`);
+    }
+    if (b.dataset.bdel) {
+      const L = list.filter(c => sel.has(c.id));
+      // удаление обратимо (корзина) — без вопроса: сообщение с кнопкой «Вернуть», Ctrl+Z тоже возвращает
+      if (!L.length) return;
+      for (const c of L) await toTrash(c.id);
+      sel.clear();
+      toastUndo(`Удалено: ${L.length}.`, () => fromTrash(L.map(c => c.id)));
+      return render();
+    }
+    if (b.id === 'hTrash') return trashDlg();
     if (b.dataset.cnew) {
       const n = await askText('Название кампании');
       if (!n) return;
       const nb = Lore.byName(n.trim()) ? null : Lore.newCampaign(n.trim());
       homeState.camp = n.trim();
+      saveHomeUi(homeState);
       await render();
       // новая кампания: сразу предложить дату в игре (окно можно закрыть — дата задается позже кнопкой «Задать дату»)
       if (nb) await dateDlg(nb);
@@ -368,7 +770,7 @@ async function home(v) {
                 <small>${
                   x.base ? 'сеттинг для ' + esc((sys.find(y => y.id === x.base) || {}).name || x.base) + ' · ' : ''
                 }версия ${esc(x.version)}\
-                ${ENGINES[x.engine] ? '' : ' · движок не найден'}</small>\
+                ${ENGINES[x.engine] ? '' : ' · расчеты этой системы не подключены'}</small>\
                 </button>`
           )
           .join('')}\
@@ -392,61 +794,37 @@ async function home(v) {
     if (b.id === 'hComp') return Rules.compendium();
     if (b.dataset.del) {
       const c = list.find(x => x.id === b.dataset.del);
-      if (!confirm(`Удалить «${c.name || 'Без имени'}»? Это необратимо. Перед удалением можно сделать резервную копию.`)) return;
-      await api.charDelete(c.id);
-      toast('Персонаж удален: ' + (c.name || 'без имени'));
+      await toTrash(c.id);
+      toastUndo('Персонаж удален: ' + (c.name || 'без имени') + '.', () => fromTrash([c.id]));
       return render();
     }
     if (b.dataset.dup) {
       const c = await api.charLoad(b.dataset.dup);
       const n = clone(c);
       n.id = uid();
-      n.name = (n.name || '') + ' (копия)';
+      n.name = copyName(
+        n.name,
+        list.map(x => x.name)
+      );
       await api.charSave(n);
       return render();
     }
     if (b.id === 'imp') {
       const f = await api.openText(['json', 'gcs', 'xml']);
       if (!f) return;
-      let j;
-      // «Файл ментора» (.xml gmentor) — свой разбор; остальное — JSON
-      const gmx = GURPS4.isGmx && GURPS4.isGmx(f.text);
-      try {
-        j = gmx ? { gmx: true } : JSON.parse(f.text);
-      } catch (err) {
-        return toast('Не удалось открыть файл: ' + err.message, 'bad');
-      }
-      let c = j;
-      if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
-        const S = await api.sysGet('gurps4');
-        await GURPS4.lib(S);
-        let g;
+      // импорт кнопкой — один файл: новый персонаж сразу открывается (не надо искать его в списке)
+      const before = new Set(list.map(x => x.id));
+      if (!(await importFile(f, list))) return;
+      const nu = list.find(x => !before.has(x.id));
+      if (nu) {
+        // файл с неполными данными может не открыться листом — тогда персонаж остается в списке, как раньше
         try {
-          g = gmx ? GURPS4.fromGMX(S, f.text) : GURPS4.fromGCS(S, j);
+          return await go('char', { charId: nu.id, tab: 'sheet', char: null });
         } catch (err) {
-          return toast('Не удалось разобрать файл: ' + err.message, 'bad');
+          console.warn('импорт: лист не открылся', err);
+          return go('home');
         }
-        c = {
-          system: 'gurps4',
-          portrait: '',
-          theme: 'sea-night',
-          items: [],
-          attacks: [],
-          journal: [],
-          fields: {},
-          token: blankToken(),
-          ...g,
-          // заметки из GCS — после обычных разделов «Биография», «История», «Близкие»
-          texts: [...DEFAULT_TEXTS(), ...(g.texts || [])],
-        };
-        ensureTpl(c, S);
-        toast((gmx ? 'Персонаж GURPS из gmentor: ' : 'Персонаж GURPS из GCS: ') + c.name);
       }
-      if (!c.system || !c.data) return toast('Это не файл персонажа', 'bad');
-      cleanChar(c);
-      c.id = uid();
-      await api.charSave(c);
-      toast('Персонаж добавлен: ' + (c.name || 'без имени'));
       return render();
     }
     if (b.id === 'bkMake') {
@@ -457,7 +835,7 @@ async function home(v) {
       const r = await api.backupRestore();
       if (r) {
         // лор, стол и их части в памяти устарели: без перезагрузки следующее сохранение затерло бы восстановленное
-        const msg = `Восстановлено: персонажей ${r.chars}, шаблонов ${r.tpls}${r.tplSkip ? ` (свои новее, оставлены: ${r.tplSkip})` : ''}`;
+        const msg = `Восстановлено: персонажей ${r.chars}, макетов ${r.tpls}${r.tplSkip ? ` (свои новее, оставлены: ${r.tplSkip})` : ''}`;
         try {
           sessionStorage.setItem('vtt:afterReload', msg);
         } catch (e) {

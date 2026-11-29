@@ -410,7 +410,8 @@ const Sheet = (() => {
               }</h3>\
                 <p>${esc(s.text)}</p></div>`
           )
-          .join('') || '<p class="muted">Нет трюков.</p>'
+          .join('') ||
+        '<p class="muted empty">Трюков пока нет. <button type="button" class="btn ghost sm" data-wzgo="stunts">Выбрать в «Создании»</button></p>'
       }\
         <p \
         class="muted">Обновление: ${FOM2.refresh(S, D)}</p>\
@@ -498,7 +499,9 @@ const Sheet = (() => {
       
       \
       <div class="edit">\
-      <label>Название<input data-a="name" value="${esc(a.name)}"></label><label>Навык<select data-a="skill">${S.skills
+      <label>Название<input data-a="name" value="${esc(a.name)}"></label><label>${sp ? 'Школа магии' : 'Навык'}<select data-a="skill">${S.skills
+        // заклинание — только школы магии; атака — только обычные навыки
+        .filter(s => s.name === a.skill || S.magic.schools.includes(s.name) === sp)
         .map(s => `<option${s.name === a.skill ? ' selected' : ''}>${esc(s.name)}</option>`)
         .join('')}\
       </select>\

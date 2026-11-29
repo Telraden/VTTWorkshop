@@ -1,0 +1,201 @@
+import { G$, reg } from './reg.js';
+import { $, $$, esc, icon, toast } from './util.js';
+// Удобства (0.036h): общие настройки удобств в kv «qol», масштаб интерфейса и размер текста листа, «Без анимаций»,
+// «Крупные значки состояний», раздел «Удобства» в настройках и кнопки в справке. Остальные модули удобств
+// (избранное, версии, напоминания хода, шпаргалка, таблицы, имена, итоги сессии, заготовки сцены, автокопии, тур)
+// берут настройки отсюда и подключают свои действия через Qol.act(имя, функция): кнопка с data-qol="имя".
+// VTT Workshop © Sardor Isakhodjaev
+reg({ Qol: () => Qol });
+const KEY = 'qol';
+// noAnim: null — как задано в системе (prefers-reduced-motion), true/false — выбор пользователя
+const DEF = {
+  remind: true,
+  timer: false,
+  timerSec: 60,
+  timerSnd: '',
+  bak: true,
+  bakHours: 1,
+  scale: 100,
+  sheetText: 100,
+  noAnim: null,
+  bigConds: false,
+  tourDone: false,
+  seenVer: '',
+};
+const Q = { ...DEF };
+const acts = {},
+  subs = [];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
+const sysStill = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => (Q.noAnim === null || Q.noAnim === undefined ? sysStill() : !!Q.noAnim);
+// масштаб: в приложении — масштаб окна Electron (тот же, что у Ctrl+колесо), в браузере — CSS zoom
+async function applyScale() {
+  const f = clamp(Q.scale, 80, 140) / 100;
+  let done = false;
+  try {
+    if (api.zoom && api.desktop) done = (await api.zoom(f)) != null;
+  } catch (e) {
+    done = false;
+  }
+  if (!done) document.documentElement.style.zoom = f === 1 ? '' : String(f);
+}
+function apply() {
+  const de = document.documentElement;
+  de.classList.toggle('no-anim', still());
+  document.body.classList.toggle('big-conds', !!Q.bigConds);
+  de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
+  document.body.classList.toggle('qol-sheet-z', clamp(Q.sheetText, 80, 140) !== 100);
+}
+// запись сразу: отметки «тур пройден» и «версия показана» не должны теряться при закрытии окна
+const save = () => api.kvSet(KEY, { ...Q });
+function set(k, v) {
+  Q[k] = v;
+  save();
+  if (k === 'scale') applyScale();
+  apply();
+  for (const f of subs) {
+    try {
+      f(k, v);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+}
+const ready = api
+  .kvGet(KEY, null)
+  .then(v => {
+    if (v && typeof v === 'object') for (const k of Object.keys(DEF)) if (v[k] !== undefined) Q[k] = v[k];
+    apply();
+    if (Q.scale !== 100) applyScale();
+  })
+  .catch(() => apply());
+if (typeof matchMedia === 'function') {
+  const mq = matchMedia('(prefers-reduced-motion: reduce)');
+  if (mq.addEventListener) mq.addEventListener('change', apply);
+}
+// ---------- разметка настроек ----------
+const chk = (k, text, tip = '') =>
+  `<label class="chk"${tip ? ` title="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
+const rng = (k, text, tip = '') =>
+  `<label class="f qol-rng"${tip ? ` title="${esc(tip)}"` : ''}>${text} <output data-qout="${k}">${Q[k]}%</output><input type="range" min="80" max="140" step="5" data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"></label>`;
+// настройки хода: общие для экрана настроек и вкладки «Настройки стола»
+function turnHtml() {
+  const fx = ((G$.Sound && G$.Sound.data) || {}).fx || [];
+  return (
+    chk(
+      'remind',
+      'Напоминания в начале хода',
+      'Когда в бою начинается ход, в чат и рядом с токеном выводится короткая заметка: состояния и их срок, концентрация, боезапас, хиты'
+    ) +
+    chk('timer', 'Таймер хода', 'Отсчет времени на ход во вкладке «Бой». Ход сам не заканчивается: это только подсказка') +
+    `<div class="row gap qol-tm"><label class="f">Секунд на ход<input type="number" min="10" max="900" step="5" data-qset="timerSec" value="${Number(Q.timerSec) || 60}"></label>` +
+    `<label class="f" title="Короткий звук, когда время вышло: эффект из окна «Звук»">Звук в конце<select data-qset="timerSnd"><option value="">без звука</option>${fx
+      .map(f => `<option value="${esc(f.id)}"${Q.timerSnd === f.id ? ' selected' : ''}>${esc(f.name || 'Эффект')}</option>`)
+      .join('')}</select></label></div>` +
+    (fx.length ? '' : '<p class="small muted">Звук выбирается из эффектов окна «Звук»: пока их нет.</p>')
+  );
+}
+const tableSettingsHtml = () => `<h4>Ход в бою</h4><div class="qol-tset">${turnHtml()}</div>`;
+function settingsHtml() {
+  return (
+    '<section class="blk" id="qolSet"><h2>Удобства</h2>' +
+    '<h3>Масштаб и размер текста</h3>' +
+    rng('scale', 'Масштаб интерфейса') +
+    '<p class="muted small">То же делают Ctrl+колесо мыши и Ctrl+= / Ctrl+−; Ctrl+0 возвращает обычный размер.</p>' +
+    rng('sheetText', 'Размер текста листа', 'Только лист персонажа: остальной интерфейс не меняется') +
+    '<h3>Доступность</h3>' +
+    chk('noAnim', 'Без анимаций', 'Плавные переходы, мерцание света и погода на столе отключаются') +
+    `<p class="muted small">По умолчанию — как задано в системе${sysStill() ? ' (сейчас система просит меньше движения)' : ''}.</p>` +
+    chk('bigConds', 'Крупные значки состояний', 'Значки состояний на токенах и в списках в полтора раза крупнее') +
+    '<p class="muted small">Состояния различаются рисунком значка, а не только цветом.</p>' +
+    '<h3>Ход в бою</h3>' +
+    turnHtml() +
+    '<h3>Автокопии</h3><div id="qolBak"><p class="muted small">Загрузка списка…</p></div>' +
+    '<h3>Случайные имена</h3><p class="muted small">Кнопка с кубиком у полей имени. Стили — наборы слогов, их можно править.</p>' +
+    `<button type="button" class="btn ghost sm" data-qol="names">${icon('dice')}Стили случайных имен</button>` +
+    '<h3>Знакомство</h3><div class="row gap wrap" id="qolIntro">' +
+    introBtns() +
+    '</div></section>'
+  );
+}
+const introBtns = () =>
+  `<button type="button" class="btn ghost sm" data-qol="tour">${icon('u-arrow-up')}Показать тур</button>` +
+  `<button type="button" class="btn ghost sm" data-qol="whatsnew">${icon('update')}Что нового</button>` +
+  `<button type="button" class="btn ghost sm" data-qol="sample">${icon('plus')}Создать пробную кампанию</button>`;
+// строка кнопок в справке «?»
+const helpBar = () =>
+  `<div class="row gap wrap qol-help">${introBtns()}<button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div>`;
+// после вставки разметки настроек: список автокопий и кнопка примера
+function settingsMount(root) {
+  if (G$.Backups && $('#qolBak', root)) G$.Backups.mount($('#qolBak', root));
+  if (G$.Welcome) G$.Welcome.syncSample(root);
+}
+// ---------- поля и кнопки ----------
+function onField(t, fin) {
+  const k = t.dataset.qset;
+  if (!k || !(k in DEF)) return;
+  let v;
+  if (t.type === 'checkbox') v = t.checked;
+  else if (t.type === 'range') v = clamp(t.value, 80, 140);
+  else if (k === 'timerSec') v = clamp(t.value, 10, 900);
+  else if (k === 'bakHours') v = clamp(t.value, 0.25, 24);
+  else v = t.value;
+  $$(`[data-qout="${k}"]`).forEach(o => (o.textContent = v + '%'));
+  // ползунок масштаба применяется, когда его отпустили: иначе страница прыгает под мышью
+  if (t.type === 'range' && k === 'scale' && !fin) return;
+  if ((t.type === 'number' || t.type === 'range') && !fin && k !== 'sheetText') return;
+  set(k, v);
+  if (fin && k === 'scale') toast('Масштаб интерфейса: ' + v + '%');
+}
+document.addEventListener('input', e => e.target.dataset && e.target.dataset.qset && onField(e.target, false));
+document.addEventListener('change', e => e.target.dataset && e.target.dataset.qset && onField(e.target, true));
+document.addEventListener(
+  'click',
+  e => {
+    const b = e.target.closest && e.target.closest('[data-qol]');
+    if (!b) return;
+    const f = acts[b.dataset.qol];
+    if (!f) return;
+    e.preventDefault();
+    e.stopPropagation();
+    Promise.resolve(f(b, e)).catch(err => {
+      console.error(err);
+      toast('Не получилось: ' + (err && err.message ? err.message : err), 'bad');
+    });
+  },
+  true
+);
+// автоматические показы (тур, «Что нового», автокопия в браузере) в автопроверках выключены: они перекрывали бы экран
+// сценариям. Включает их localStorage «vtt:qolAuto» = 1.
+const auto = () => {
+  try {
+    if (localStorage.getItem('vtt:qolAuto') === '1') return true;
+  } catch (e) {
+    /* без хранилища — как обычно */
+  }
+  return !(typeof navigator !== 'undefined' && navigator.webdriver);
+};
+// дата и время коротко, по-русски
+const dt = t => {
+  const d = new Date(t),
+    z = n => String(n).padStart(2, '0');
+  return `${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;
+};
+const Qol = {
+  ready,
+  get: k => Q[k],
+  set,
+  still,
+  auto,
+  dt,
+  act: (name, f) => (acts[name] = f),
+  run: (name, ...a) => (acts[name] ? acts[name](...a) : null),
+  onChange: f => subs.push(f),
+  settingsHtml,
+  settingsMount,
+  tableSettingsHtml,
+  helpBar,
+  applyScale,
+  DEF,
+};
+export { Qol };

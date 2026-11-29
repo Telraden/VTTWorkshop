@@ -1,4 +1,4 @@
-import { $, $$, HTM, THEMES, clone, esc, fontChoices, h, icon, toast, uid } from './util.js';
+import { $, $$, HTM, THEMES, clone, esc, fontChoices, h, icon, toast, uid, askOk } from './util.js';
 // Визуальный редактор шаблона листа: палитра, холст и сетка, перетаскивание и размер блоков, свойства, вкладки, меню правого щелчка, библиотека шаблонов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из tpl.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEditor(X) {
@@ -148,7 +148,7 @@ function makeEditor(X) {
           pg.bgImg ? '<button type="button" class="x" data-pgimgx="1">×</button>' : ''
         }</span>\
         </label>
-        <details class="ted-set"${TED_OPEN.set ? ' open' : ''} data-tedk="set"><summary>Настройки шаблона</summary><label class="f">Название<input data-tk="name" value="${esc(t.name)}"></label>
+        <details class="ted-set"${TED_OPEN.set ? ' open' : ''} data-tedk="set"><summary>Настройки макета</summary><label class="f">Название<input data-tk="name" value="${esc(t.name)}"></label>
         <label class="f">Раскладка<select data-tk="mode">\
         <option value="grid"${t.mode === 'grid' ? ' selected' : ''}>Сетка (экран, телефон)</option><option value="canvas"${t.mode === 'canvas' ? ' selected' : ''}\
         >Холст \
@@ -193,7 +193,11 @@ function makeEditor(X) {
         <ul class="tx-list">${mine.map(row).join('') || '<li class="muted">Пока нет. Сохрани текущий.</li>'}</ul>
         <div class="row gap">\
         <button type="button" class="btn" data-lib="save">Сохранить текущий</button><button type="button" class="btn ghost" data-lib="import">Из файла</button>\
-        </div>`;
+        </div>${
+          opts.library.reset
+            ? `<div class="row gap ted-reset"><button type="button" class="btn ghost" data-lib="reset" title="Вернуть раскладку по умолчанию этой системы: вкладки и блоки встанут как у нового персонажа. Данные персонажа не меняются">Сбросить макет к новому виду</button></div>`
+            : ''
+        }`;
     }
     function draw() {
       t = getT();
@@ -218,7 +222,7 @@ function makeEditor(X) {
         <aside class="ted-l"><div class="ted-seg"><button type="button" class="${opts.kind === 'screen' ? 'on' : ''}" data-kind="screen">Экран</button>\
         <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button></div>
           <details${TED_OPEN.lib ? ' open' : ''} data-tedk="lib">\
-        <summary>Шаблоны</summary>${libPanel()}</details>
+        <summary>Готовые макеты</summary>${libPanel()}</details>
           <details${TED_OPEN.add ? ' open' : ''} data-tedk="add"><summary>Добавить на лист</summary>${groups}</details>\
         </aside>
         <section class="ted-c"><div class="ted-bar"><nav class="stabs ed">${t.pages
@@ -697,7 +701,7 @@ function makeEditor(X) {
       }
       if (b.dataset.pgdel) {
         if (t.pages.length < 2) return toast('Нужна хотя бы одна вкладка');
-        if (!confirm(`Удалить вкладку «${pg.title}» со всеми блоками?`)) return;
+        if (!(await askOk(`Удалить вкладку «${pg.title}» со всеми блоками?`))) return;
         t.pages = t.pages.filter(p => p !== pg);
         pageId = t.pages[0].id;
         sel = null;
@@ -777,13 +781,29 @@ function makeEditor(X) {
       }
       if (b.dataset.apply) {
         const x = libList.find(l => l.id === b.dataset.apply);
-        if (!confirm(`Применить шаблон «${x.name}»? Текущая раскладка этого вида заменится.`)) return;
+        if (!(await askOk(`Применить макет «${x.name}»? Текущая раскладка этого вида заменится.`))) return;
         t = await opts.library.apply(x);
         hist = [JSON.stringify(t)];
         hpos = 0;
         pageId = t.pages[0].id;
         sel = null;
         toast('Макет применен');
+        return draw();
+      }
+      if (b.dataset.lib === 'reset') {
+        if (
+          !(await askOk(
+            'Сбросить макет к новому виду? Текущая раскладка этого вида заменится раскладкой по умолчанию. Отменить можно через Ctrl+Z.'
+          ))
+        )
+          return;
+        const before = JSON.stringify(t);
+        t = await opts.library.reset(t);
+        hist = [before, JSON.stringify(t)];
+        hpos = 1;
+        pageId = t.pages[0].id;
+        sel = null;
+        toast('Макет сброшен к новому виду');
         return draw();
       }
       if (b.dataset.lib === 'save') {
@@ -806,7 +826,7 @@ function makeEditor(X) {
       }
       if (b.dataset.trm) {
         const x = libList.find(l => l.id === b.dataset.trm);
-        if (!confirm(`Удалить шаблон «${x.name}» из библиотеки?`)) return;
+        if (!(await askOk(`Удалить макет «${x.name}» из библиотеки?`))) return;
         await opts.library.remove(x.id);
         return loadLib();
       }

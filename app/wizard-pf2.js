@@ -1,10 +1,28 @@
 import { G$ } from './reg.js';
-import { $, HTM, esc, icon, toast } from './util.js';
+import { HTM, emblem, esc, icon, smartHit, toast } from './util.js';
 import { PF2 } from './engine-pf2.js';
 // Мастер создания персонажа Pathfinder 2e: шаги, повышения характеристик, план на 20 уровней, заклинания и снаряжение.
 // Вынесено из engine-pf2.js: правила и расчеты остаются в движке, здесь только экран создания.
-const { AB, ABR, RANK, SIZE, SK, SLN, STEPS, TRAD, TRN, takeItem, by, calc, featPool, lib, plan, preChk, priceTxt, ru, sg, validate, wst } =
+const { AB, ABR, RANK, SIZE, SK, SLN, STEPS, TRAD, TRN, takeItem, by, calc, featPool, lib, plan, preChk, priceTxt, sg, validate, wst } =
   PF2;
+const {
+  ru1,
+  featRu,
+  bgRu,
+  herRu,
+  loreRu,
+  dtRu,
+  catRu,
+  traitsHTML,
+  isCaster,
+  focusList,
+  bgFeats,
+  bgLore,
+  skillSrc,
+  freePicks,
+  ancDesc,
+  herDesc,
+} = PF2;
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
     d = c.data;
@@ -20,7 +38,7 @@ async function wizard(root, S, c, save, rerender) {
   ).join('')}\
     </ol>`;
   const card = (attr, id, on, title, sub) =>
-    HTM`<button type="button" class="sys dpick${on ? ' on' : ''}" ${attr}="${id}"><b>${title}</b><small>${sub}</small>\
+    HTM`<button type="button" class="sys dpick${on ? ' on' : ''}" ${attr}="${id}">${{ 'data-dcls': 'class', 'data-pcls': 'class', 'data-dsp': 'race', 'data-panc': 'race' }[attr] ? emblem({ 'data-dcls': 'class', 'data-pcls': 'class', 'data-dsp': 'race', 'data-panc': 'race' }[attr], id) : ''}<b>${title}</b><small>${sub}</small>\
       </button>`;
   const cl = by(L, 'classes', d.cls),
     an = by(L, 'ancestries', d.anc),
@@ -39,7 +57,7 @@ async function wizard(root, S, c, save, rerender) {
           'data-pcls',
           k.id,
           d.cls === k.id,
-          ru(k.id, k.name),
+          `<span title="${esc(k.name)}">${esc(ru1(k.id, k.name))}</span>`,
           `ОЗ ${k.hp} + ТЕЛ за уровень · ключевая ${k.key.map(a => ABR[a]).join(' или ')}${k.spellcasting ? ' · заклинания' : ''} · ${k.src}`
         )
       )
@@ -48,37 +66,41 @@ async function wizard(root, S, c, save, rerender) {
     \
       ${
         cl
-          ? HTM`<details class="pickbox" open><summary>${esc(cl.name)}: особенности 1 уровня</summary>${cl.features
+          ? HTM`<details class="pickbox" open><summary>${esc(ru1(cl.id, cl.name))}: особенности 1 уровня</summary>${cl.features
               .filter(f => f.level === 1)
-              .map(f => `<p><b>${esc(f.name)}.</b> ${esc(f.desc.slice(0, 500))}${f.desc.length > 500 ? '…' : ''}</p>`)
+              .map(
+                f =>
+                  `<p><b title="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(f.desc.slice(0, 500))}${f.desc.length > 500 ? '…' : ''}</p>`
+              )
               .join('')}\
             </details>`
           : ''
       }`;
   if (step === 'origin') {
     const H = L.heritages.filter(h => h.anc === d.anc || !h.anc);
-    body = HTM`<h2>Народ и наследие</h2><div class="sgrid">${L.ancestries
+    body = HTM`<h2>Народ и наследие</h2><input class="gq" data-gq="1" placeholder="Поиск народа" value="${esc(wst.q)}"><div class="sgrid">${L.ancestries
+      .filter(x => !wst.q || x.id === d.anc || smartHit(x.name + ' ' + ru1(x.id, x.name), wst.q))
       .map(x =>
         card(
           'data-panc',
           x.id,
           d.anc === x.id,
-          ru(x.id, x.name),
-          `ОЗ ${x.hp} · ${SIZE[x.size] || x.size} · скорость ${x.speed} фт. · ${x.src}`
+          `<span title="${esc(x.name)}">${esc(ru1(x.id, x.name))}</span>`,
+          `ОЗ ${x.hp} · ${SIZE[x.size] || x.size} · скорость ${x.speed} фт. · ${x.src}${(x.feats || []).length ? ' · ' + x.feats.map(n => `<span title="${esc(n)}">${esc(featRu(n))}</span>`).join(', ') : ''}`
         )
       )
       .join('')}</div>
       \
       ${
         an
-          ? HTM`<details class="pickbox"><summary>О народе</summary><p>${esc(an.desc).replace(/\n/g, '<br>')}</p></details><h3>Наследие</h3>\
+          ? HTM`${(an.feats || []).length ? `<p class="small">Особенности народа: ${an.feats.map(n => `<b title="${esc(n)}">${esc(featRu(n))}</b>`).join(', ')}</p>` : ''}<details class="pickbox"><summary>О народе</summary><p>${esc(ancDesc(an)).replace(/\n/g, '<br>')}</p></details><h3>Наследие</h3>\
             <div class="sgrid">${H.map(h =>
               card(
                 'data-pher',
                 h.id,
                 d.her === h.id,
-                esc(h.name) + (h.anc ? '' : ' <small>(универсальное)</small>'),
-                esc(h.desc.slice(0, 160)) + '…'
+                `<span title="${esc(h.name)}">${esc(herRu(h))}</span>` + (h.anc ? '' : ' <small>(универсальное)</small>'),
+                esc(herDesc(h))
               )
             ).join('')}</div>`
           : ''
@@ -86,19 +108,37 @@ async function wizard(root, S, c, save, rerender) {
   }
   if (step === 'bg')
     body = HTM`<h2>Предыстория</h2><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}"><div class="sgrid">${L.backgrounds
-      .filter(b => !wst.q || b.name.toLowerCase().includes(wst.q.toLowerCase()))
+      .filter(b => !wst.q || smartHit(b.name + ' ' + bgRu(b), wst.q))
       .map(b =>
         card(
           'data-pbg',
           b.id,
           d.bg === b.id,
-          esc(b.name),
-          HTM`${b.boosts[0].map(a => ABR[a]).join(' или ')} + свободное · ${b.skills.map(s => (SK[s] || [s])[0]).join(', ')}${b.lore.length ? ', ' + b.lore.join(', ') : ''} \
-            · черта: ${b.feat.join(', ')}`
+          `<span title="${esc(b.name)}">${esc(bgRu(b))}</span>`,
+          HTM`Повышения: ${b.boosts[0].map(a => ABR[a]).join(' или ')} + свободное · навыки: ${esc(b.skills.map(s => (SK[s] || [s])[0]).join(', ') || '—')}${
+            b.lore.length ? ' · ' + esc(b.lore.map(loreRu).join(', ')) : ''
+          } \
+            · черта: ${esc(b.feat.join(', ') || 'нет')}`
         )
       )
       .join('')}\
-      </div>${bg ? `<p class="muted">${esc(bg.desc)}</p>` : ''}`;
+      </div>${
+        bg
+          ? HTM`<p class="p2-note">Предыстория сразу дает: навыки ${esc(bg.skills.map(s => (SK[s] || [s])[0]).join(', ') || '—')}${
+              bg.lore.length ? ', ' + esc(bg.lore.map(loreRu).join(', ')) : ''
+            }${
+              bgFeats(L, d).length
+                ? '; черту ' +
+                  esc(
+                    bgFeats(L, d)
+                      .map(x => x.name + (x.f ? '' : ' (текста нет в данных)'))
+                      .join(', ')
+                  )
+                : ''
+            }. Выбирать их отдельно не нужно.</p>\
+            <p class="muted">${esc(bg.desc)}</p>`
+          : ''
+      }`;
   if (step === 'abil') {
     const b = d.boosts,
       cell = (row, a, on, dis, cls = 'boost') =>
@@ -110,7 +150,7 @@ async function wizard(root, S, c, save, rerender) {
       if (b.alt) return `<tr><th>Народ (2 свободных)</th>${AB.map(a => cell('anc', a, (b.anc || []).includes(a))).join('')}</tr>`;
       const fixed = an.boosts.filter(o => o.length === 1).map(o => o[0]),
         free = an.boosts.filter(o => o.length > 1).length;
-      return HTM`<tr><th>Народ: ${esc(an.name)}${
+      return HTM`<tr><th>Народ: ${esc(ru1(an.id, an.name))}${
         fixed.length ? ` <small>(${fixed.map(a => ABR[a]).join(', ')} + ${free} своб.)</small>` : ` <small>(${free} своб.)</small>`
       }\
         </th>${AB.map(a =>
@@ -154,7 +194,7 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         bg
-          ? HTM`<tr><th>Предыстория: ${esc(bg.name)} <small>(${bg.boosts[0].map(a => ABR[a]).join(' или ')} + свободное)</small>\
+          ? HTM`<tr><th>Предыстория: ${esc(bgRu(bg))} <small>(${bg.boosts[0].map(a => ABR[a]).join(' или ')} + свободное; выбрано ${(b.bg || []).filter(Boolean).length} из 2)</small>\
             </th>${AB.map(a => cell('bg', a, (b.bg || []).includes(a))).join('')}</tr>`
           : '<tr><th class="muted">Предыстория не выбрана</th><td colspan="6"></td></tr>'
       }\
@@ -162,7 +202,7 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         cl
-          ? `<tr><th>Класс: ${esc(cl.name)} <small>(ключевая)</small></th>${AB.map(a =>
+          ? `<tr><th>Класс: ${esc(ru1(cl.id, cl.name))} <small>(ключевая, выбери 1)</small></th>${AB.map(a =>
               cl.key.includes(a) ? cell('cls', a, b.cls === a, false, 'key') : '<td></td>'
             ).join('')}</tr>`
           : ''
@@ -171,8 +211,8 @@ async function wizard(root, S, c, save, rerender) {
       ${rows
         .map(
           ([lv, k]) =>
-            HTM`<tr class="${d.level < lv ? 'pb-future' : ''}"><th>Уровень ${lv} <small>(4 свободных)</small></th>${AB.map(a =>
-              cell(k, a, (b[k] || []).includes(a), d.level < lv)
+            HTM`<tr class="${d.level < lv ? 'pb-future' : ''}"><th>Уровень ${lv} <small class="${(b[k] || []).length > 4 ? 'bad' : ''}">(выбрано ${(b[k] || []).length} из 4)</small></th>${AB.map(
+              a => cell(k, a, (b[k] || []).includes(a), d.level < lv)
             ).join('')}\
               </tr>`
         )
@@ -185,15 +225,19 @@ async function wizard(root, S, c, save, rerender) {
   }
   if (step === 'skills') {
     const need = cl ? cl.addSkills + Math.max(0, C.M.int) : 0,
-      fixed = new Set([...(cl ? cl.skills : []), ...(bg ? bg.skills : [])]);
+      src = skillSrc(L, { ...d, skills: [] }),
+      picks = freePicks(L, d),
+      over = picks.length > need;
     body = HTM`<h2>Навыки</h2>${
       cl
-        ? HTM`<p>Класс дает обученность: ${cl.skills.map(s => SK[s][0]).join(', ') || '—'}. Предыстория: ${bg ? bg.skills.map(s => (SK[s] || [s])[0]).join(', ') : '—'}\
-          . \
-          Еще на выбор: <b>${need}</b> (${cl.addSkills} от класса + ИНТ).</p>${(cl.choices || [])
+        ? HTM`<p>Класс дает обученность: ${cl.skills.map(s => SK[s][0]).join(', ') || '—'}. Предыстория: ${bg ? bg.skills.map(s => (SK[s] || [s])[0]).join(', ') || '—' : '—'}\
+          .</p><p class="p2-cnt${over ? ' bad' : picks.length === need ? ' ok' : ''}" data-p2cnt="1">Навыки на выбор: выбрано <b>${picks.length}</b> из <b>${need}</b> \
+          (${cl.addSkills} от класса + ИНТ ${Math.max(0, C.M.int)})${over ? ` — лишних ${picks.length - need}, сними отметки` : ''}</p>${(
+            cl.choices || []
+          )
             .map(
               ch =>
-                HTM`<label class="f">Выбор класса<select data-pch="${ch.flag}"><option value="">—</option>${ch.options
+                HTM`<label class="f">Навык класса: ${ch.options.map(o => (SK[o] || [o])[0]).join(' или ')}<select data-pch="${ch.flag}"><option value="">— выбери один —</option>${ch.options
                   .map(o => `<option value="${o}"${d.choices[ch.flag] === o ? ' selected' : ''}>${(SK[o] || [o])[0]}</option>`)
                   .join('')}\
                   </select>\
@@ -202,8 +246,6 @@ async function wizard(root, S, c, save, rerender) {
             .join('')}`
         : '<p class="muted">Сначала выбери класс.</p>'
     }\
-      
-      \
       ${
         cl && cl.prog.some(p => p.t === 'choice-save')
           ? HTM`<label class="f">Спасбросок для особенности «Путь к совершенству» (7, 11, 15 ур.)<select data-psave="1">${[
@@ -217,50 +259,59 @@ async function wizard(root, S, c, save, rerender) {
             </label>`
           : ''
       }\
-      
-      \
-      <table class="sk-t">\
-      <tr><th>Навык</th><th>Хар.</th><th>Обучен (выбор)</th><th>Ранг</th><th>Итог</th></tr>${C.skills
+      <div class="p2-scroll"><table class="sk-t p2-skt">\
+      <tr><th>Навык</th><th title="Характеристика навыка">Хар.</th><th>Обучен</th><th>Ранг</th><th>Итог</th></tr>${C.skills
         .map(
           s =>
-            HTM`<tr><td>${s.name} <small class="muted">${s.id}</small></td><td>${ABR[s.attr]}</td><td>${
-              fixed.has(s.id) || (d.choices && Object.values(d.choices).includes(s.id))
-                ? '<span class="muted">дано</span>'
-                : `<input type="checkbox" data-psk="${s.id}"${(d.skills || []).includes(s.id) ? ' checked' : ''}>`
+            HTM`<tr class="${(d.skills || []).includes(s.id) && !src[s.id] && over ? 'p2-over' : ''}"><td title="${esc(s.id)}">${s.name}</td><td>${ABR[s.attr]}</td><td>${
+              src[s.id]
+                ? `<span class="p2-src">${esc(src[s.id])}</span>`
+                : HTM`<label class="chk small"><input type="checkbox" data-psk="${s.id}"${(d.skills || []).includes(s.id) ? ' checked' : ''}><span>выбрать</span>\
+                  </label>`
             }\
               </td>\
               <td>${RANK[s.rank]}</td><td><b>${sg(s.v)}</b></td></tr>`
         )
         .join('')}\
-      </table>
+      </table></div>
       \
-      <h3>Знания (Lore)</h3>${(d.lore || [])
+      <h3>Знания (Lore)</h3>${bgLore(L, d)
+        .map(n => HTM`<p class="row gap"><b title="${esc(n)}">${esc(loreRu(n))}</b> <span class="p2-src">от предыстории, обучен</span></p>`)
+        .join('')}${(d.lore || [])
         .map(
           (l, i) =>
             HTM`<div class="row gap"><input data-plore="${i}" value="${esc(l.name)}" placeholder="например, Знания: кузнечное дело">\
-              <select data-plr="${i}">${[1, 2, 3, 4]
+              <select data-plr="${i}" title="Ранг знания">${[1, 2, 3, 4]
                 .map(r => `<option value="${r}"${Number(l.rank) === r ? ' selected' : ''}>${RANK[r]}</option>`)
                 .join('')}\
               </select>\
-              <button type="button" class="x" data-plx="${i}">${icon('delete')}</button></div>`
+              <button type="button" class="x" data-plx="${i}" title="Убрать знание">${icon('delete')}</button></div>`
         )
         .join('')}\
       <button \
-      type="button" class="btn ghost sm" data-pladd="1">${icon('plus')}Знания</button>${
-        bg && bg.lore.length ? `<p class="muted small">От предыстории: ${bg.lore.join(', ')}.</p>` : ''
-      }`;
+      type="button" class="btn ghost sm" data-pladd="1">${icon('plus')}Добавить свое знание</button>`;
   }
   if (step === 'feats') {
     const P = plan(L, d),
       q = wst.q.toLowerCase();
     body = HTM`<h2>Черты и план развития</h2><p class="muted">Все 20 уровней сразу. Доступно до текущего уровня ${d.level}; уровень меняется на шаге «Класс» или кнопкой \
       «Уровень» в шапке.</p>${
+        bgFeats(L, d).length
+          ? `<p class="p2-note">Черта от предыстории уже взята: ${esc(
+              bgFeats(L, d)
+                .map(x => x.name)
+                .join(', ')
+            )}. Слот для нее не нужен.</p>`
+          : ''
+      }${
         !cl
           ? '<p class="muted">Сначала выбери класс.</p>'
           : HTM`<div class="pp">${P.map(
               r =>
                 HTM`<section class="pp-r${r.lv > d.level ? ' fut' : ''}"><b class="pp-l">${r.lv}</b><div>${
-                  r.feats.length ? `<small class="muted">Особенности: ${r.feats.map(esc).join(', ')}</small>` : ''
+                  r.feats.length
+                    ? `<small class="muted">Особенности класса: ${r.feats.map(n => `<span title="${esc(n)}">${esc(featRu(n))}</span>`).join(', ')}</small>`
+                    : ''
                 }\
                   <div \
                   class="row gap">${r.slots
@@ -268,14 +319,14 @@ async function wizard(root, S, c, save, rerender) {
                       const f = (L.feats || []).find(x => x.id === d.feats[cat + '-' + lv]);
                       return HTM`<button type="button" class="pp-s${f ? ' set' : ''}${wst.slot === cat + '-' + lv ? ' on' : ''}" data-pslot="${cat}-${lv}"${r.lv > d.level ? ' disabled' : ''}\
                         >\
-                        <small>${SLN[cat]}</small>${f ? esc(f.name) : 'не выбрано'}</button>`;
+                        <small>${SLN[cat]}</small>${f ? esc(f.name) : 'Выбрать черту'}</button>`;
                     })
                     .join('')}\
                   ${
                     r.inc
                       ? HTM`<label class="pp-s${(d.inc || {})[r.lv] ? ' set' : ''}"><small>Повышение навыка</small><select data-pinc="${r.lv}"${r.lv > d.level ? ' disabled' : ''}\
                         >\
-                        <option value="">—</option>${Object.entries(SK)
+                        <option value="">— выбери навык —</option>${Object.entries(SK)
                           .map(([k, [n]]) => `<option value="${k}"${(d.inc || {})[r.lv] === k ? ' selected' : ''}>${n}</option>`)
                           .join('')}\
                         </select>\
@@ -292,19 +343,28 @@ async function wizard(root, S, c, save, rerender) {
                 ? (() => {
                     const [cat, lv] = wst.slot.split('-'),
                       pool = featPool(L, d, cat, Number(lv))
-                        .filter(f => !q || (f.name + ' ' + f.traits.join(' ')).toLowerCase().includes(q))
+                        .filter(f => !q || smartHit(f.name + ' ' + f.traits.join(' '), q))
                         // «только доступные»: прячет черты с невыполненным требованием (как фильтр по предпосылкам в Demiplane)
                         .filter(f => !wst.ok || !f.pre || !preChk(L, d, f.pre, Number(lv), wst.slot).bad.length)
                         .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name));
                     return HTM`<div class="pp-pick"><h3>${SLN[cat]} ${lv} уровня</h3><input class="gq" data-gq="1" placeholder="Поиск по названию и признакам" value="${esc(wst.q)}">\
-                      <label class="chk" title="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button><ul class="g-lib">${pool
-                        .slice(0, 200)
+                      <label class="chk" title="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button>${pool.length > 300 ? `<p class="muted small">Показаны первые 300 из ${pool.length}: уточни поиск.</p>` : ''}<ul class="g-lib">${pool
+                        .slice(0, 300)
                         .map(
                           f =>
                             HTM`<li><button type="button" data-pfeat="${f.id}"><b>${esc(f.name)}</b><span>${f.lvl} ур.</span><small>${
                               f.act ? '◆'.repeat(Number(f.act) || 1) + ' ' : f.atype === 'reaction' ? '⤾ ' : f.atype === 'free' ? '◇ ' : ''
                             }\
-                              ${esc(f.traits.join(', '))}${f.pre ? ` · <span class="${preChk(L, d, f.pre, Number(lv), wst.slot).bad.length ? 'bad' : ''}">требует: ${esc(f.pre)}</span>` : ''}</small>\
+                              ${traitsHTML(f.traits)}${
+                                f.pre
+                                  ? (r =>
+                                      ` · <span class="${r.bad.length ? 'bad' : ''}">требует: ${esc(f.pre)}</span>${
+                                        (r.self || []).length || (r.unk || []).length
+                                          ? ` · <span class="pre-self">проверь сам: ${esc([...(r.self || []), ...(r.unk || [])].join('; '))}</span>`
+                                          : ''
+                                      }`)(preChk(L, d, f.pre, Number(lv), wst.slot))
+                                  : ''
+                              }</small>\
                               <small class="muted">${esc(f.desc.slice(0, 220))}…</small></button></li>`
                         )
                         .join('')}\
@@ -316,56 +376,64 @@ async function wizard(root, S, c, save, rerender) {
       }`;
   }
   if (step === 'spells') {
-    const caster = cl && cl.spellcasting,
+    const caster = isCaster(cl),
       trad = d.trad || TRAD[d.cls] || '',
       maxR = Math.min(10, Math.ceil(d.level / 2)),
-      q = wst.q.toLowerCase();
-    const pool = L.spells
-      .filter(
-        s =>
-          !s.focus &&
-          s.rar === 'common' &&
-          (!trad || s.trad.includes(trad)) &&
-          (s.cantrip || s.rank <= maxR) &&
-          (!q || s.name.toLowerCase().includes(q))
-      )
-      .sort((a, b) => (a.cantrip ? 0 : a.rank) - (b.cantrip ? 0 : b.rank) || a.name.localeCompare(b.name));
+      q = wst.q.toLowerCase(),
+      fl = cl ? focusList(L, d.cls).filter(s => !q || smartHit(s.name, q)) : [],
+      rk = s => (s.cantrip ? 'чары' : s.rank + ' ранг');
+    const pool = caster
+      ? L.spells
+          .filter(
+            s =>
+              !s.focus &&
+              s.rar === 'common' &&
+              (!trad || s.trad.includes(trad)) &&
+              (s.cantrip || s.rank <= maxR) &&
+              (!q || smartHit(s.name, q))
+          )
+          .sort((a, b) => (a.cantrip ? 0 : a.rank) - (b.cantrip ? 0 : b.rank) || a.name.localeCompare(b.name))
+      : [];
+    const li = s =>
+      HTM`<li><button type="button" data-pspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(s.name)}</b>\
+        <span>${rk(s)}${s.focus ? ' · фокус' : ''}</span><small>${traitsHTML(s.traits)} · ${esc(s.time || '')} · ${esc(s.range || '')}</small>\
+        </button></li>`;
+    const mine = HTM`<section><h3>Выбраны (${(d.spells || []).length})</h3><ul class="g-mine">${
+      (d.spells || [])
+        .map((id, i) => {
+          const s = L.spells.find(x => x.id === id);
+          return s
+            ? HTM`<li><div class="row between"><b>${esc(s.name)}</b><span class="row gap"><small class="muted">${rk(s)}${s.focus ? ' · фокус' : ''}</small>\
+              <button type="button" class="x" data-pspdel="${i}" title="Убрать заклинание">${icon('delete')}</button></span></div></li>`
+            : '';
+        })
+        .join('') || '<li class="muted">Пока нет.</li>'
+    }</ul></section>`;
+    const focusBox = fl.length
+      ? HTM`<h3>Фокусные заклинания класса${TRN[trad] ? ` (${TRN[trad].toLowerCase()} традиция)` : ''}</h3>\
+        <p class="muted small">Тратят очки фокуса; дают их особенности и черты класса. Запас фокуса — по числу фокусных заклинаний, но не больше 3.</p>\
+        <ul class="g-lib" data-p2focus="1">${fl.map(li).join('')}</ul>`
+      : '';
     body = HTM`<h2>Заклинания</h2>${
-      !caster
-        ? '<p class="muted">У класса нет обычных заклинаний (фокусные — через черты).</p>'
-        : HTM`<div class="grid3"><label class="f">Традиция<select data-ptrad="1">${Object.entries(TRN)
-            .map(([k, n]) => `<option value="${k}"${trad === k ? ' selected' : ''}>${n}</option>`)
-            .join('')}</select>\
-          </label><div><small>Атака заклинанием</small><b>${sg(C.spAtk.v)}</b></div><div><small>КС заклинаний</small><b>${C.spDC.v}</b>\
-          </div></div>
-      <p class="muted small">Ячейки по рангам задаются на листе (блок «Заклинания»). Доступны заклинания до ${maxR} ранга.</p>
-      \
-          <div class="g-two">\
-          <section><h3>Выбраны (${(d.spells || []).length})</h3><ul class="g-mine">${
-            (d.spells || [])
-              .map((id, i) => {
-                const s = L.spells.find(x => x.id === id);
-                return s
-                  ? HTM`<li><div class="row between"><b>${esc(s.name)}</b><span class="row gap"><small class="muted">${s.cantrip ? 'чары' : s.rank + ' ранг'}</small>\
-                    <button type="button" class="x" data-pspdel="${i}">${icon('delete')}</button></span></div></li>`
-                  : '';
-              })
-              .join('') || '<li class="muted">Пока нет.</li>'
-          }\
-          </ul>\
-          </section>
-      <section><h3>Список: ${TRN[trad] || 'все'}</h3><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}">\
-          <ul class="g-lib">${pool
-            .slice(0, 250)
-            .map(
-              s =>
-                HTM`<li><button type="button" data-pspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(s.name)}</b>\
-                  <span>${s.cantrip ? 'чары' : s.rank + ' ранг'}</span><small>${esc(s.traits.join(', '))} · ${esc(s.time || '')} · ${esc(s.range || '')}</small>\
-                  </button></li>`
-            )
-            .join('')}\
-          </ul>\
-          </section></div>`
+      !cl
+        ? '<p class="muted">Сначала выбери класс.</p>'
+        : !caster
+          ? HTM`<p class="muted">У класса нет обычных заклинаний${fl.length ? ', только фокусные' : ''}.</p>${
+              fl.length
+                ? HTM`<div class="grid3"><div><small>Традиция</small><b>${TRN[trad] || 'по особенности'}</b></div><div><small>Атака заклинанием</small><b>${sg(C.spAtk.v)}</b></div>\
+                  <div><small>КС заклинаний</small><b>${C.spDC.v}</b></div></div><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}">\
+                  <div class="g-two">${mine}<section>${focusBox}</section></div>`
+                : ''
+            }`
+          : HTM`<div class="grid3"><label class="f">Традиция<select data-ptrad="1">${Object.entries(TRN)
+              .map(([k, n]) => `<option value="${k}"${trad === k ? ' selected' : ''}>${n}</option>`)
+              .join('')}</select>\
+            </label><div><small>Атака заклинанием</small><b>${sg(C.spAtk.v)}</b></div><div><small>КС заклинаний</small><b>${C.spDC.v}</b>\
+            </div></div>
+        <p class="muted small">Ячейки по рангам задаются на листе (блок «Заклинания»): таблицы ячеек нет в данных. Доступны заклинания до ${maxR} ранга.</p>
+            <div class="g-two">${mine}<section><h3>Список: ${TRN[trad] || 'все'} <small class="muted" data-p2n="1">${pool.length}</small></h3>\
+            <input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}">\
+            <ul class="g-lib" data-p2list="1">${pool.map(li).join('')}</ul>${focusBox}</section></div>`
     }`;
   }
   if (step === 'equip') {
@@ -375,7 +443,7 @@ async function wizard(root, S, c, save, rerender) {
       cnt = {};
     all.forEach(e => catOf(e).forEach(t => (cnt[t] = (cnt[t] || 0) + 1)));
     const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));
-    const pool = all.filter(e => (!q || e.name.toLowerCase().includes(q)) && (!wst.cat || catOf(e).includes(wst.cat)));
+    const pool = all.filter(e => (!q || smartHit(e.name, q)) && (!wst.cat || catOf(e).includes(wst.cat)));
     body = HTM`<h2>Снаряжение</h2><p>КД ${C.AC.v} · нагрузка ${C.bulk} из ${C.encAt} (предел ${C.maxBulk}) · в кошельке: ${esc(G$.Shop.wallet(S, d))}</p>\
       <div class="g-two"><section><h3>У персонажа</h3><ul class="g-mine">${
         (d.equip || [])
@@ -413,9 +481,9 @@ async function wizard(root, S, c, save, rerender) {
             HTM`<li class="g-buyrow"><button type="button" data-peadd="${e.id}" title="Взять бесплатно"><b>${esc(e.name)}</b>\
               <span>${priceTxt(e.price)}</span><small>${
                 e.type === 'weapon'
-                  ? `${e.dmg.dice}${e.dmg.die} ${e.dmg.damageType} · ${e.cat}`
+                  ? `${e.dmg.dice}${e.dmg.die} ${esc(dtRu(e.dmg.damageType))} · ${esc(catRu(e.cat))}`
                   : e.type === 'armor'
-                    ? `КД +${e.ac} · ${e.cat}`
+                    ? `КД +${e.ac} · ${esc(catRu(e.cat))}`
                     : e.type === 'shield'
                       ? `КД +${e.ac}, прочность ${e.hardness}`
                       : e.type
@@ -447,6 +515,13 @@ async function wizard(root, S, c, save, rerender) {
     }\
     </div>\
     </section></div>`;
+  // запас фокуса: по числу фокусных заклинаний, не больше 3 (текст особенностей класса в данных)
+  const focusMax = () => {
+    const n = (d.spells || []).filter(id => (L.spells.find(s => s.id === id) || {}).focus).length,
+      f = (d.focus = d.focus || { max: 0, used: 0 });
+    f.max = Math.min(3, n);
+    f.used = Math.min(f.used || 0, f.max);
+  };
   root.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -540,7 +615,8 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.pladd) {
-      (d.lore = d.lore || []).push({ name: (bg && bg.lore[d.lore.length]) || '', rank: 1 });
+      // знания предыстории даются сами; здесь только свои
+      (d.lore = d.lore || []).push({ name: '', rank: 1 });
       return save(true);
     }
     if (ds.plx) {
@@ -549,10 +625,12 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.pspadd) {
       (d.spells = d.spells || []).push(ds.pspadd);
+      focusMax();
       return save(true);
     }
     if (ds.pspdel) {
       d.spells.splice(Number(ds.pspdel), 1);
+      focusMax();
       return save(true);
     }
     if (ds.peadd) {
@@ -590,13 +668,19 @@ async function wizard(root, S, c, save, rerender) {
       qt = setTimeout(() => {
         const p = t.selectionStart;
         rerender();
-        setTimeout(() => {
-          const g = $('.gq', root);
-          if (g) {
+        // перерисовка асинхронная: ждем новое поле поиска (до секунды) и возвращаем в него курсор
+        // (за это время лист может перерисоваться и не один раз): если фокус ушел со страницы — вернуть в поле поиска
+        let n = 0;
+        const back = () => {
+          const g = (root.isConnected ? root : document).querySelector('.gq'),
+            a = document.activeElement;
+          if (g && g.isConnected && a !== g && (!a || a === document.body || !a.isConnected || a === t)) {
             g.focus();
             g.setSelectionRange(p, p);
           }
-        }, 0);
+          if (n++ < 90) requestAnimationFrame(back);
+        };
+        requestAnimationFrame(back);
       }, 250);
       return;
     }
@@ -631,6 +715,12 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.psk) {
+      const cl2 = by(L, 'classes', d.cls),
+        need = cl2 ? cl2.addSkills + Math.max(0, calc(S, d).M.int) : 0;
+      if (t.checked && freePicks(L, d).length >= need) {
+        t.checked = false;
+        return toast(`Навыков на выбор ${need}: сначала сними другую отметку`, 'bad');
+      }
       d.skills = t.checked ? [...new Set([...(d.skills || []), ds.psk])] : d.skills.filter(x => x !== ds.psk);
       return save(true);
     }

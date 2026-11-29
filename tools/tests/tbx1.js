@@ -38,16 +38,27 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     await p.mouse.up();
     await p.waitForTimeout(250);
   };
-  // левая панель закрывает часть полотна: перед щелчками по карте ее убираем
+  // 0.037: сцены и их настройки — во вкладке «Сцены» боковой панели, она не закрывает карту; выдвижная «Добавить на сцену» убирается
   const left = async on => {
-    if ((await p.$eval('.tb-l', x => !x.hidden)) !== on) await p.click('[data-tui="left"]');
+    if (on) return tab('scenes');
+    if (await p.$eval('.tb-l', x => !x.hidden)) await p.click('[data-tui="left"]');
   };
-  // открыть блок настроек слева (они в <details>)
-  const openBox = async txt => {
+  const tab = async k => {
+    if (!(await p.$eval(`[data-tpane="${k}"]`, x => !x.hidden))) await p.click(`[data-ttab="${k}"]`);
+    await p.waitForTimeout(150);
+  };
+  // открыть блок настроек сцены (они в <details>)
+  // настройки сцены разбиты на разделы: sec — нужный раздел (main, grid, vis, light, music)
+  const openBox = async (txt, sec = 'main') => {
     await left(true);
+    await p.evaluate(k => {
+      const b = document.querySelector('.tb-scp [data-tsctab="' + k + '"]');
+      if (b && !b.classList.contains('on')) b.click();
+    }, sec);
+    await p.waitForTimeout(150);
     await p.evaluate(t => {
-      document.querySelector('.tb-l details.pickbox').open = true;
-      [...document.querySelectorAll('.tb-l details > summary')]
+      document.querySelector('.tb-scp details.pickbox').open = true;
+      [...document.querySelectorAll('.tb-scp details > summary')]
         .filter(s => s.textContent === t)
         .forEach(s => (s.parentElement.open = true));
     }, txt);
@@ -70,7 +81,7 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     await p.evaluate(() => api.charSave({ id: 'tx-b', name: 'Берта', system: 'fom2', data: {} }));
     await p.evaluate(() => VTT.go('table'));
     await p.waitForTimeout(1400);
-    await p.click('[data-tui="left"]');
+    await tab('scenes');
     await p.waitForTimeout(300);
 
     // ---------- импорт UVTT ----------
@@ -96,6 +107,8 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('UVTT: свет из клеток в px', sc.lights.length === 1 && sc.lights[0].x === 250 && sc.lights[0].dim === 3);
     ok('UVTT: в подсказке сказано про окна', /окон/.test(await p.getAttribute('[data-tuvtt]', 'title')));
 
+    // 0.037: персонажей ставят из выдвижной «Добавить на сцену»
+    await p.click('[data-tui="left"]');
     await p.click('[data-taddc="tx-a"]');
     await p.waitForTimeout(300);
     await p.click('[data-taddc="tx-b"]');
@@ -112,9 +125,9 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     });
 
     // ---------- туман вручную ----------
-    await openBox('');
-    await p.uncheck('[data-ts="fog"]');
-    await p.check('[data-ts="fogMan"]');
+    await openBox('', 'vis');
+    await p.uncheck('[data-tvis="fog"]');
+    await p.check('[data-tvis="fogMan"]');
     await left(false);
     await tool('fog');
     await p.waitForTimeout(200);
@@ -185,6 +198,7 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('«только в бою»: вне боя слова нет', (await word()) === null, String(await word()));
 
     // ---------- лента очереди ----------
+    await tab('combat');
     await p.click('[data-tcstart]');
     await p.waitForTimeout(300);
     await p.selectOption('[data-tcmode]', 'init');
@@ -200,10 +214,12 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('лента: текущий ход отмечен', rib && rib.on && rib.on.plrib === nid);
     ok('лента: есть «следующий»', rib && /следующий/.test(rib.txt));
     ok('в бою слово снова есть', (await word()) === 'цел', String(await word()));
+    await tab('token');
     await p.check('[data-tt="hidden"]');
     await p.waitForTimeout(600);
     ok('скрытый токен не в ленте', (await pl.$$eval('#plRib .pl-rib-i', L => L.length)) === 2);
     await p.uncheck('[data-tt="hidden"]');
+    await tab('combat');
     await p.click('[data-tcend]');
     await p.waitForTimeout(500);
     ok('бой закончен — ленты нет', !(await pl.$('#plRib')));
@@ -215,7 +231,7 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
       s.darkness = 0.8;
       await api.kvSet('cal:tx-camp', { y: 1, m: 0, d: 1, h: 12 });
     });
-    await openBox('');
+    await openBox('', 'light');
     await p.check('[data-ts="outdoor"]');
     await p.waitForTimeout(400);
     const dark = () => dbg(() => VTT.Table._dbg().sceneDark());
@@ -299,19 +315,19 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('вышел — состояние снято', !out.includes(cid), JSON.stringify(out));
 
     // ---------- погода ----------
-    await openBox('Погода');
+    await openBox('Погода', 'light');
     await p.selectOption('[data-twx="kind"]', 'rain');
     await p.waitForTimeout(400);
     const n1 = await dbg(() => VTT.Table._dbg().fx.particles());
     ok('дождь: частицы есть и их немного', n1 > 0 && n1 <= 420, String(n1));
     await p.waitForTimeout(400);
     ok('дождь виден игрокам', (await pl.evaluate(() => VTT.Table._dbg().fx.particles())) > 0);
-    await openBox('Погода');
+    await openBox('Погода', 'light');
     await p.selectOption('[data-twx="kind"]', 'snow');
     await p.selectOption('[data-twx="area"]', 'tx-z');
     await p.waitForTimeout(300);
     ok('снег над рисунком', await dbg(() => VTT.Table._dbg().sc.weather.area === 'tx-z' && VTT.Table._dbg().fx.particles() > 0));
-    await openBox('Погода');
+    await openBox('Погода', 'light');
     await p.selectOption('[data-twx="kind"]', '');
     await p.waitForTimeout(200);
     ok('погода выключена', await dbg(() => !VTT.Table._dbg().sc.weather && !VTT.Table._dbg().fx.busy()));

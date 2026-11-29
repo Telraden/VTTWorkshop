@@ -1,6 +1,7 @@
 import { TS, combatOrder, dropToken } from './table-state.js';
 import { G$ } from './reg.js';
-import { $, Basket, clone, imgX, rollAny, toast, uid } from './util.js';
+import { $, Basket, askText, clone, imgX, rollAny, toast, uid, askOk } from './util.js';
+import { Enc } from './table-enc.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { MAN, manText } from './combat.js';
@@ -55,17 +56,98 @@ function makeEvents(T) {
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.ttool) return setTool(b.dataset.ttool);
+    if (b.dataset.ttool) {
+      // «Линейка» в группе «Токены» — инструмент шаблонов с формой «линия»
+      if (b.dataset.tsubm) TS.mShape = b.dataset.tsubm;
+      return setTool(b.dataset.ttool);
+    }
+    // разделы настроек сцены во вкладке «Сцены»
+    if (b.dataset.tsctab) {
+      ui.scTab = b.dataset.tsctab;
+      T.side.saveUi();
+      return panel();
+    }
+    // звуки на карте: убрать, добавить файл, выключить у себя
+    if (b.dataset.tsnd && T.amb) return T.amb.onClick(b);
+    // быстрые настройки сцены — компактное окно у кнопки
+    if (b.dataset.tscq) return T.menus.scene(b);
+    // панель быстрых действий: показать или спрятать
+    if (b.dataset.thot) {
+      ui.hot = ui.hot === false;
+      b.classList.toggle('on', ui.hot !== false);
+      T.side.saveUi();
+      T.layout();
+      return T.side.render('settings');
+    }
+    // боевые встречи сцены: следующая и предыдущая, новая, переименовать, убрать
+    if (b.dataset.tenc) {
+      const k = b.dataset.tenc,
+        L = Enc.list(),
+        c = L.find(x => x.cur) || L[0];
+      if (k === 'prev' || k === 'next') Enc.cycle(k === 'next' ? 1 : -1);
+      else if (k === 'add') {
+        const e = Enc.add();
+        toast(`Новая встреча: «${e.name}». Прежняя отложена, к ней можно вернуться`);
+      } else if (k === 'ren') {
+        const n = await askText('Название встречи', c.name);
+        if (!n) return;
+        Enc.rename('', n);
+      } else if (k === 'del') {
+        if (
+          !(await askOk(L.length > 1 ? `Убрать встречу «${c.name}»? Ее очередь хода пропадет.` : 'Очистить встречу: очередь хода и раунд?'))
+        )
+          return;
+        for (const q of TS.sc.tokens) delete q.man;
+        Enc.remove('');
+      }
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.twreveal && TS.selWall) {
+      delete TS.selWall.secret;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      toast('Тайная дверь показана игрокам: теперь это обычная дверь');
+      return draw();
+    }
+    // боковая панель: вкладки, свернуть; персонажи, журналы, справочник, настройки стола
+    if (T.side && (await T.side.onClick(b))) return T.side.saveUi();
+    if (T.notes && T.notes.click(b)) return;
     if (b.dataset.tui) {
       const k = b.dataset.tui;
       ui[k] = !ui[k];
       b.classList.toggle('on', ui[k]);
       if (k === 'left') $('.tb-l', TS.root).hidden = !ui.left;
-      else {
-        $('.tb', TS.root).classList.toggle('no-r', !ui.right);
-        setTimeout(draw, 30);
-      }
       return;
+    }
+    if (b.dataset.tvis && G$.TableVision && G$.TableVision.onSettings(b, TS.sc)) return panel();
+    // сцены и окно игроков: глаз — игроки могут выбрать сцену сами; «Позвать всех сюда» — окно игроков переходит на сцену
+    if (b.dataset.tsvis) {
+      const s = TS.store.scenes.find(x => x.id === b.dataset.tsvis);
+      if (!s) return;
+      s.plVis = !s.plVis;
+      save();
+      toast(s.plVis ? `«${s.name}»: игроки могут выбрать эту сцену` : `«${s.name}»: скрыта от игроков`);
+      return panel();
+    }
+    if (b.dataset.tspull) {
+      const s = TS.store.scenes.find(x => x.id === b.dataset.tspull);
+      if (!s) return;
+      TS.store.plScene = s === TS.sc ? '' : s.id;
+      TS.store.plPull = Date.now();
+      await need(s.tokens.map(t => t.charId).filter(Boolean));
+      save();
+      toast(`Окно игроков: «${s.name}»`);
+      return panel();
+    }
+    if (b.dataset.tsfollow) {
+      TS.store.plScene = '';
+      TS.store.plPull = Date.now();
+      save();
+      toast('Окно игроков следует за ведущим');
+      return panel();
     }
     if (b.dataset.ttip) return toast(b.title);
     if (b.dataset.twm) {
@@ -158,7 +240,7 @@ function makeEvents(T) {
     }
     if (b.dataset.tsdel) {
       if (TS.store.scenes.length < 2) return toast('Нужна хотя бы одна сцена');
-      if (!confirm(`Удалить сцену «${TS.sc.name}»?`)) return;
+      if (!(await askOk(`Удалить сцену «${TS.sc.name}»?`))) return;
       TS.store.scenes = TS.store.scenes.filter(s => s !== TS.sc);
       useCamp(TS.store.camp);
       save();
@@ -190,7 +272,7 @@ function makeEvents(T) {
       return draw();
     }
     if (b.dataset.tfogreset) {
-      if (!confirm('Сбросить разведанную область?')) return;
+      if (!(await askOk('Сбросить разведанную область?'))) return;
       TS.sc.explored = null;
       TS.expC = null;
       TS.dirtyVis = true;
@@ -232,13 +314,24 @@ function makeEvents(T) {
     if (b.dataset.tv !== undefined) return T.travel.click(b);
     if (b.dataset.tpput && TS.sel) return T.partyPut();
     if (b.dataset.tptake !== undefined && TS.sel) return T.partyTake(Number(b.dataset.tptake));
-    if (b.dataset.taddn)
-      return addToken({
-        name: 'Статист ' + (TS.sc.tokens.filter(t => !t.charId).length + 1),
-        hp: { v: 3, max: 3 },
-        vision: { dark: 0 },
-        light: { dim: 0 },
-      });
+    // статисты: сколько — из поля «×», хиты и защита — из «Новые статисты этой сцены», номер — следующий после самого большого
+    if (b.dataset.taddn) return T.multi.addMooks(TS.addN || 1);
+    if (b.dataset.tmook) {
+      const m = (TS.mooks || []).find(x => x.id === b.dataset.tmook);
+      return m ? T.multi.addMooks(TS.addN || 1, null, m) : null;
+    }
+    if (b.dataset.tmookx) return T.multi.dropMook(b.dataset.tmookx);
+    if (b.dataset.tmooksave && TS.sel) return T.multi.saveMook(TS.sel);
+    if (b.dataset.tgm) return T.multi.groupAct(b.dataset.tgm);
+    if (b.dataset.tundolast) return T.undoLast();
+    if (b.dataset.tcpick) {
+      const q = TS.sc.tokens.find(x => x.id === b.dataset.tcpick);
+      if (!q) return;
+      TS.sel = q;
+      TS.multi = [];
+      centerOn(q);
+      return panel();
+    }
     if (b.dataset.tdel && TS.sel) {
       dropToken(TS.sel);
       TS.dirtyVis = true;
@@ -319,7 +412,20 @@ function makeEvents(T) {
       } else Basket.add(TS.sc.relSM ? 'Разница размеров' : 'Размер цели', r.smM);
       return toast('Модификаторы по цели добавлены к следующему броску');
     }
-    if (b.dataset.tatk !== undefined && TS.sel) return attack(TS.sel, Number(b.dataset.tatk));
+    if (b.dataset.tatk !== undefined && TS.sel) {
+      // цели, отмеченные клавишей T, — атака по каждой; без них — по цели из списка
+      const A = TS.sel,
+        M = T.markedTargets(A);
+      if (!M.length) return attack(A, Number(b.dataset.tatk));
+      const keep = A.tgt;
+      for (const g of M) {
+        A.tgt = g.id;
+        await attack(A, Number(b.dataset.tatk));
+      }
+      A.tgt = M.length === 1 ? M[0].id : keep || M[0].id;
+      save();
+      return panel();
+    }
     if (b.dataset.tundo) return undoAttack(b.dataset.tundo);
     if (b.dataset.tfadj) return fateAdjust(...b.dataset.tfadj.split('|'));
     if (b.dataset.talclr) {
@@ -334,7 +440,7 @@ function makeEvents(T) {
     }
     if (b.dataset.tquick) return G$.Quick.openFor(b.dataset.tquick);
     if (b.dataset.ttok) return G$.go('tokens');
-    if (b.dataset.tgroup) return groupRoll();
+    if (b.dataset.tgroup) return groupRoll(b);
     if (b.dataset.tmag && TS.sel) return swapMag(TS.sel, b.dataset.tmag);
     if (b.dataset.tmagnow && TS.sel && TS.sel.reload) {
       toast(await reloadDone(TS.sel));
@@ -342,8 +448,8 @@ function makeEvents(T) {
       panel();
       return draw();
     }
-    if (b.dataset.tvs && TS.sel) return versus(TS.sel);
-    if (b.dataset.txp) return xpDialog();
+    if (b.dataset.tvs && TS.sel) return versus(TS.sel, b);
+    if (b.dataset.txp) return xpDialog(b);
     if (b.dataset.tgive && TS.sel) return give(TS.sel);
     if (b.dataset.tflgo) {
       const s = floorNext(Number(b.dataset.tflgo));
@@ -354,11 +460,81 @@ function makeEvents(T) {
       return resCharTrack(chars[TS.sel.charId], k, Number(d));
     }
     const C = TS.sc.combat;
+    // добавить в бой выбранные токены (боя нет — он начинается с ними)
+    if (b.dataset.tcaddsel) {
+      const G = T.multi.group().filter(t => !t.party);
+      if (!G.length) return toast('Выбери токены на карте: щелчок, Shift+щелчок или рамка', 'bad');
+      if (!C.on) {
+        C.on = true;
+        C.round = 1;
+        C.active = null;
+        C.mode = T.defaultMode();
+        C.list = [];
+      }
+      let n = 0;
+      for (const t of G)
+        if (!C.list.some(x => x.tid === t.id)) {
+          C.list.push({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false });
+          n++;
+        }
+      toast(n ? `В бой добавлено: ${n}` : 'Выбранные уже в бою');
+      save();
+      return panel();
+    }
+    if (b.dataset.tchide) {
+      const t = TS.sc.tokens.find(x => x.id === b.dataset.tchide);
+      if (t) t.hidden = !t.hidden;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
+    if (b.dataset.tcdel) {
+      for (const r of T.initGroup(b.dataset.tcdel)) {
+        C.list = C.list.filter(x => x !== r);
+        if (C.active === r.tid) C.active = null;
+      }
+      save();
+      return panel();
+    }
+    // ход назад: предыдущий в очереди снова ходит; в начале очереди — прошлый раунд
+    if (b.dataset.tcprev || b.dataset.tcprevr) {
+      const order = combatOrder();
+      if (!order.length) return;
+      if (b.dataset.tcprevr) {
+        if (C.round <= 1) return toast('Это первый раунд');
+        C.round--;
+        C.list.forEach(x => (x.acted = false));
+        C.active = C.mode === 'init' ? order[0].tid : null;
+        toast(`Раунд ${C.round}`);
+      } else {
+        const i = order.findIndex(x => x.tid === C.active),
+          done = order.filter(x => x.acted),
+          prev = i > 0 ? order[i - 1] : i < 0 ? done[done.length - 1] : null;
+        if (!prev) {
+          if (C.round <= 1) return toast('Раньше хода нет');
+          C.round--;
+          C.list.forEach(x => (x.acted = true));
+          const last = order[order.length - 1];
+          for (const x of T.initGroup(last.tid)) x.acted = false;
+          C.active = last.tid;
+        } else {
+          for (const x of T.initGroup(prev.tid)) x.acted = false;
+          C.active = prev.tid;
+        }
+        const t = TS.sc.tokens.find(x => x.id === C.active);
+        if (t) toast('Снова ходит: ' + (t.name || 'токен'));
+      }
+      save();
+      panel();
+      return draw();
+    }
     if (b.dataset.tcstart) {
       C.on = true;
       C.round = 1;
       C.active = null;
-      C.mode = C.mode || 'pass';
+      // порядок по системам сцены: FoM2 — передача хода, остальные — по инициативе (переключается списком «Порядок»)
+      C.mode = T.defaultMode();
       // токен партии — общий инвентарь, а не участник боя
       C.list = TS.sc.tokens.filter(t => !t.party).map(t => ({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false }));
       save();
@@ -413,17 +589,47 @@ function makeEvents(T) {
         r.init = rollAny({ kind: 'd20', title: `${t.name}: инициатива${what ? ' (' + what + ')' : ''}`, mod: base + (Number(r.mod) || 0) });
       }
     };
+    // группа с общей инициативой получает один бросок: значение первого участника — всем
+    const spread = r => {
+      for (const x of T.initGroup(r.tid)) if (x !== r) x.init = r.init;
+    };
     if (b.dataset.tcrollall) {
       // всем, у кого инициатива еще не брошена
-      const left = C.list.filter(x => x.init == null && TS.sc.tokens.some(t => t.id === x.tid));
+      const left = C.list.filter(x => x.init == null && TS.sc.tokens.some(t => t.id === x.tid)),
+        done = new Set();
       if (!left.length) return toast('Инициатива уже есть у всех участников');
-      for (const r of left) rollInit(r, true);
+      for (const r of left) {
+        if (done.has(r)) continue;
+        rollInit(r, true);
+        spread(r);
+        T.initGroup(r.tid).forEach(x => done.add(x));
+      }
       toast('Инициатива брошена: ' + left.length);
       save();
       return panel();
     }
+    // инициатива только статистам (токенам без листа персонажа), у кого ее еще нет
+    if (b.dataset.tcrollnpc) {
+      const left = C.list.filter(x => {
+          const t = TS.sc.tokens.find(q => q.id === x.tid);
+          return x.init == null && t && !t.charId && !t.pc;
+        }),
+        done = new Set();
+      if (!left.length) return toast('У всех статистов инициатива уже есть');
+      for (const r of left) {
+        if (done.has(r)) continue;
+        rollInit(r, true);
+        spread(r);
+        T.initGroup(r.tid).forEach(x => done.add(x));
+      }
+      toast('Инициатива статистов: ' + left.length);
+      save();
+      return panel();
+    }
     if (b.dataset.tcroll) {
-      rollInit(C.list.find(x => x.tid === b.dataset.tcroll));
+      const r = C.list.find(x => x.tid === b.dataset.tcroll);
+      rollInit(r);
+      if (r) spread(r);
       save();
       return panel();
     }
@@ -435,17 +641,34 @@ function makeEvents(T) {
       panel();
       return draw();
     }
-    if (b.dataset.tcnext) {
-      const cur = C.list.find(x => x.tid === C.active);
-      if (cur) cur.acted = true;
-      const order = combatOrder();
-      const nx = order.find(x => !x.acted);
+    if (b.dataset.tcnext || b.dataset.tcnext2) {
+      // поверженные (без сознания, мертвы; при «Повержен автоматически» — хиты на нуле) ход пропускают
+      const tok = x => TS.sc.tokens.find(q => q.id === x.tid),
+        alive = x => tok(x) && !T.multi.isDown(tok(x)),
+        order = combatOrder(),
+        name = x => (tok(x) || {}).name || 'Токен';
+      // ход еще никому не передан: начинает первый в очереди
+      if (!C.active) {
+        const first = order.find(x => !x.acted && alive(x)) || order.find(alive);
+        if (!first) return toast('В очереди нет никого, кто может ходить', 'bad');
+        C.active = first.tid;
+        const t0 = tok(first);
+        if (t0) centerOn(t0);
+        toast('Ходит: ' + name(first));
+        save();
+        panel();
+        return draw();
+      }
+      // группа с общей инициативой ходит вместе
+      for (const x of T.initGroup(C.active)) x.acted = true;
+      const nx = order.find(x => !x.acted && alive(x));
       if (!nx) {
         C.round++;
         tickConds();
         C.list.forEach(x => (x.acted = false));
-        C.active = C.mode === 'init' ? (order[0] || {}).tid : null;
-        toast(`Раунд ${C.round}`);
+        const f = order.find(alive);
+        C.active = C.mode === 'init' && f ? f.tid : null;
+        toast(`Раунд ${C.round}${C.active ? '. Ходит: ' + name(f) : ''}`);
       } else if (C.mode === 'init') C.active = nx.tid;
       else C.active = null;
       save();
@@ -465,11 +688,60 @@ function makeEvents(T) {
   // поля ввода панелей: fin — значение введено окончательно (change), иначе идет набор (input)
   function onField(e, fin) {
     const t = e.target;
+    // боевая встреча из списка
+    if (t.dataset.tencsel) {
+      if (Enc.go(t.value)) {
+        save();
+        panel();
+        draw();
+      }
+      return;
+    }
+    // звук на карте: поля выбранного звука
+    // (панель пересобирается только после списка или галочки: иначе щелчок по кнопке сразу после набора числа пропадал бы)
+    if (t.dataset.tsn && T.amb && T.amb.onField(t)) return fin && (t.tagName === 'SELECT' || t.type === 'checkbox') ? panel() : null;
+    // музыка сцены (раздел настроек сцены): плейлист, дорожка, обстановка
+    if (G$.Sound && G$.Sound.sceneField && G$.Sound.sceneField(t)) return fin ? panel() : null;
+    // вид стены: стена, окно, невидимая стена, дверь, тайная дверь
+    if (t.dataset.twkind && TS.selWall && G$.TableVision) {
+      G$.TableVision.setWallKind(TS.selWall, t.value);
+      save();
+      panel();
+      return draw();
+    }
+    // поля зрения, света и тумана сцены и токена — модуль зрения (table-vision.js)
+    if (
+      G$.TableVision &&
+      (G$.TableVision.onSettings(t, TS.sc) || (TS.sel && G$.TableVision.onTokenVision && G$.TableVision.onTokenVision(t, TS.sel)))
+    ) {
+      save();
+      if (fin) panel();
+      return draw();
+    }
+    // поля вкладок боковой панели (поиск, настройки стола)
+    if (T.side && T.side.onField(t, fin)) return;
+    // поля круговой панели токена и заметок разбирают сами
+    if (t.closest && t.closest('.tb-hud, .tb-note, .tb-hot')) return;
     if (t.dataset.tvf) return T.travel.field(t, fin);
     // выбор в списках общего инвентаря и «В партию» помнится: перерисовка панели не сбросит его на первый пункт
     if (t.dataset.tpi) return void (TS.partyItem = t.value);
     if (t.dataset.tpn) return void (TS.partyN = t.value);
     if (t.dataset.tvadd) return void (TS.tvAdd = t.value);
+    if (t.dataset.tinitfull) {
+      ui.initFull = t.checked;
+      return panel();
+    }
+    if (t.dataset.taddnn) return void (TS.addN = Math.max(1, Math.min(50, Number(t.value) || 1)));
+    if (t.dataset.tgmn) return void (TS.gmN = Math.max(1, Number(t.value) || 1));
+    if (t.dataset.tgmc) return void (TS.gmC = t.value);
+    // значения новых статистов сцены: имя, хиты, защита, СП или броня
+    if (t.dataset.tmd) {
+      const D = (TS.sc.mookDef = TS.sc.mookDef || {}),
+        k = t.dataset.tmd;
+      if (t.value === '') delete D[k];
+      else D[k] = k === 'name' ? t.value : Number(t.value);
+      return save();
+    }
     if (t.dataset.tmk !== undefined) {
       TS.mKeep = t.checked;
     }
@@ -503,6 +775,11 @@ function makeEvents(T) {
     if (t.dataset.tw && TS.selWall && !TS.sel && !TS.selDraw) {
       TS.selWall[t.dataset.tw] = t.checked;
       if (t.dataset.tw === 'door' && !t.checked) delete TS.selWall.open;
+      // открытая тайная дверь перестает быть тайной
+      if (t.dataset.tw === 'open' && t.checked && TS.selWall.secret) {
+        delete TS.selWall.secret;
+        toast('Тайная дверь открыта: игроки теперь видят ее как дверь');
+      }
       TS.dirtyVis = true;
       save();
       panel();
@@ -709,6 +986,7 @@ function makeEvents(T) {
         TS.wallMode = v;
         TS.wallStart = null;
       }
+      if (k === 'wkind') TS.wallKind = v;
       if (k === 'shape') TS.mShape = v;
       if (k === 'fogmode') TS.fogBrush.mode = v;
       if (k === 'fogshape') TS.fogBrush.shape = v;
@@ -756,6 +1034,10 @@ function makeEvents(T) {
       TS.dirtyVis = true;
       save();
       if (t.dataset.ts === 'name' && fin) panel();
+      if (['sharedInit', 'autoDown', 'bigLabels'].includes(t.dataset.ts)) {
+        if (t.dataset.ts === 'autoDown' && t.checked) T.multi.autoDown();
+        panel();
+      }
       if (t.dataset.ts === 'outdoor') {
         T.syncSun();
         panel();
@@ -834,18 +1116,18 @@ function makeEvents(T) {
       save();
       return panel();
     }
+    // строка группы (общая инициатива) меняет всех ее участников
     if (t.dataset.tcside && fin) {
-      C.list.find(x => x.tid === t.dataset.tcside).side = t.value;
+      for (const x of T.initGroup(t.dataset.tcside)) x.side = t.value;
       save();
-      return;
+      return panel();
     }
     if (t.dataset.tcmod) {
-      const r = C.list.find(x => x.tid === t.dataset.tcmod);
-      if (r) r.mod = t.value === '' ? null : Number(t.value);
+      for (const r of T.initGroup(t.dataset.tcmod)) r.mod = t.value === '' ? null : Number(t.value);
       return save();
     }
     if (t.dataset.tcinit) {
-      C.list.find(x => x.tid === t.dataset.tcinit).init = t.value === '' ? null : Number(t.value);
+      for (const r of T.initGroup(t.dataset.tcinit)) r.init = t.value === '' ? null : Number(t.value);
       save();
       return;
     }

@@ -48,6 +48,71 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const sign = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
 // число по-русски: до d знаков после запятой, запятая вместо точки (2,5 вместо 2.5)
 const numRu = (n, d = 2) => String(Math.round(n * 10 ** d) / 10 ** d).replace('.', ',');
+// поиск: без учета регистра, «ё» и «е» — одна буква (общий для лора, компендиума, Ctrl+K, главной)
+const normQ = s =>
+  String(s ?? '')
+    .toLowerCase()
+    .replace(/ё/g, 'е');
+// тот же текст, набранный в другой раскладке клавиатуры («cbkf» → «сила», «ыцщкв» → «sword»)
+const KB_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.",
+  KB_RU = 'йцукенгшщзхъфывапролджэячсмитьбю';
+const kbSwap = s => {
+  let o = '';
+  for (const ch of normQ(s)) {
+    const a = KB_EN.indexOf(ch),
+      b = KB_RU.indexOf(ch);
+    o += a >= 0 ? KB_RU[a] : b >= 0 ? KB_EN[b] : ch;
+  }
+  return o;
+};
+// одно слово запроса похоже на слово строки с одной опечаткой (замена, пропуск или лишняя буква)
+const near1 = (w, hay) => {
+  const n = w.length;
+  for (const t of hay.split(/[^a-zа-я0-9]+/)) {
+    if (t.length < 4 || Math.abs(t.length - n) > 1) continue;
+    let i = 0,
+      j = 0,
+      d = 0;
+    while (i < n && j < t.length && d < 2) {
+      if (w[i] === t[j]) {
+        i++;
+        j++;
+      } else if (n === t.length && w[i] === t[j + 1] && w[i + 1] === t[j]) {
+        // две соседние буквы переставлены — одна опечатка
+        d++;
+        i += 2;
+        j += 2;
+      } else {
+        d++;
+        if (n > t.length) i++;
+        else if (n < t.length) j++;
+        else {
+          i++;
+          j++;
+        }
+      }
+    }
+    if (d + (n - i) + (t.length - j) < 2) return true;
+  }
+  return false;
+};
+// Умный поиск: строка подходит под запрос, если содержит его (без регистра, «е» = «ё»), содержит его же в другой
+// раскладке клавиатуры, либо все слова запроса встречаются в любом порядке; в слове от 5 букв прощается одна опечатка.
+// Возвращает 0 (не подходит) или вес: 4 — с начала строки, 3 — подстрока, 2 — по словам или другая раскладка, 1 — с опечаткой.
+const smartHit = (hay, q) => {
+  const H = normQ(hay),
+    Q = normQ(q).trim();
+  if (!Q) return 4;
+  const i = H.indexOf(Q);
+  if (i === 0) return 4;
+  if (i > 0) return 3;
+  const W = Q.split(/\s+/);
+  if (W.length > 1 && W.every(w => H.includes(w))) return 2;
+  const S = kbSwap(Q);
+  if (S !== Q && H.includes(S)) return 2;
+  if (W.every(w => H.includes(w) || (w.length >= 5 && near1(w, H)))) return 1;
+  return 0;
+};
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clone = o => JSON.parse(JSON.stringify(o));
 function toast(msg, kind = '') {
@@ -72,26 +137,80 @@ const icoTag = (src, cls = 'ico', more = '') =>
     ? `<span class="${cls} ico-m" aria-hidden="true" style="--i:url(&quot;${cssUrl(src)}&quot;)"${more}></span>`
     : `<img class="${cls}" src="${esc(src)}" alt=""${more}>`;
 const icon = (id, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-// ввод строки своим окном (window.prompt в приложении не работает)
+// ---------- свои малые окна: ввод строки и подтверждение ----------
+// Кнопка, с которой пришел запрос: последний щелчок или нажатие клавиши на кнопке. Окно встает рядом с ней,
+// если запрос пришел сразу после нажатия; иначе — небольшой карточкой по центру.
+let askTrig = null;
+if (typeof document !== 'undefined') {
+  const SEL = 'button, a, summary, input, select, [tabindex], [role="button"], [role="menuitem"]';
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (e.target.closest && !e.target.closest('.mdl.ask'))
+        askTrig = { el: e.target.closest(SEL) || e.target, x: e.clientX, y: e.clientY, t: Date.now() };
+    },
+    true
+  );
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (
+        (e.key === 'Enter' || e.key === ' ') &&
+        e.target.closest &&
+        e.target.closest('button, summary, a') &&
+        !e.target.closest('.mdl.ask')
+      )
+        askTrig = { el: e.target, t: Date.now() };
+    },
+    true
+  );
+}
+// ставит окно у кнопки (ниже, при нехватке места — выше), не выходя за экран; на узком экране — лист снизу (стили .ask-pop)
+function askPlace(o, box) {
+  const T = askTrig;
+  if (!T || Date.now() - T.t > 1500 || !T.el || innerWidth <= 600) return null;
+  // кнопка могла исчезнуть после перерисовки (пункт меню) — тогда окно встает у места щелчка
+  const live = T.el.isConnected,
+    r = live ? T.el.getBoundingClientRect() : { width: 0, height: 0 };
+  // щелчок по большой области (строка, холст) — окно у курсора, а не у края области
+  const big = !live || r.width > 420 || r.height > 120 || (!r.width && !r.height);
+  if (big && T.x == null) return null;
+  const ax = big ? { left: T.x, right: T.x, top: T.y, bottom: T.y } : r;
+  o.classList.add('ask-pop');
+  const w = box.offsetWidth,
+    hh = box.offsetHeight;
+  const x = Math.min(Math.max(8, ax.left), innerWidth - w - 8);
+  let y = ax.bottom + 6;
+  if (y + hh > innerHeight - 8) y = ax.top - hh - 6;
+  if (y < 8) y = Math.max(8, innerHeight - hh - 8);
+  box.style.left = Math.round(x) + 'px';
+  box.style.top = Math.round(y) + 'px';
+  return live ? T.el : null;
+}
+// ввод строки своим окном (window.prompt в приложении не работает): малое окно у кнопки, иначе карточка по центру
 function askText(title, def = '') {
   return new Promise(res => {
     const o = h(
-      HTM`<div class="mdl ask"><div class="mdl-b"><h3>${esc(title)}</h3><input class="ask-in" value="${esc(def)}"><div class="row gap">\
-        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm" data-ask="1">ОК</button>\
+      HTM`<div class="mdl ask"><div class="mdl-b" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3><input class="ask-in" value="${esc(def)}"><div class="row gap ask-act">\
+        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0" title="Esc">Отмена</button><button type="button" class="btn sm" data-ask="1" title="Enter">Применить</button>\
         </div></div></div>`
     );
     document.body.appendChild(o);
+    const back = askPlace(o, o.firstElementChild);
     const i = $('.ask-in', o);
     i.focus();
     i.select();
     const done = v => {
       o.remove();
+      if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
       res(v);
     };
+    o.addEventListener('pointerdown', e => {
+      if (e.target === o) done(null);
+    });
     o.addEventListener('click', e => {
       const b = e.target.closest('[data-ask]');
       if (b) done(b.dataset.ask === '1' ? i.value.trim() || null : null);
-      else if (e.target === o) done(null);
     });
     i.addEventListener('keydown', e => {
       if (e.key === 'Enter') done(i.value.trim() || null);
@@ -101,6 +220,100 @@ function askText(title, def = '') {
       }
     });
   });
+}
+// Подтверждение своим окном вместо системного confirm(): малое окно у кнопки, Enter — да, Esc и щелчок мимо — нет.
+// okText — подпись главной кнопки («Удалить», «Убрать»…); без нее берется первое слово вопроса. Возвращает Promise<boolean>.
+// Автопроверки (браузер под управлением Playwright) получают прежний системный запрос — их обработчики
+// p.on('dialog') работают как раньше; свое окно в проверке включает window.__ownDialogs = true.
+function askOk(text, okText = '', opt = {}) {
+  if (typeof navigator !== 'undefined' && navigator.webdriver && !window.__ownDialogs && typeof confirm === 'function')
+    return Promise.resolve(confirm(text));
+  const m = /^(Удалить|Убрать|Очистить|Сбросить|Продать|Вернуть|Применить|Вычесть|Уменьшить|Заменить|Сменить|Вырвать)/.exec(text);
+  const yes = okText || (m ? m[1] : 'Да'),
+    danger = opt.danger ?? /^(Удалить|Убрать|Очистить|Сбросить|Вырвать)/.test(yes);
+  return new Promise(res => {
+    const o = h(
+      HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-label="Подтверждение"><p class="ask-q">${esc(text)}</p><div class="row gap ask-act">\
+        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0" title="Esc">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" title="Enter">${esc(yes)}</button>\
+        </div></div></div>`
+    );
+    document.body.appendChild(o);
+    const back = askPlace(o, o.firstElementChild);
+    const key = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        done(false);
+      } else if (e.key === 'Enter') {
+        e.stopPropagation();
+        e.preventDefault();
+        // удержанная клавиша (автоповтор) не подтверждает окно, которое только что открылось
+        if (e.repeat) return;
+        done(!(document.activeElement && document.activeElement.dataset.ask === '0'));
+      }
+    };
+    const done = v => {
+      o.remove();
+      document.removeEventListener('keydown', key, true);
+      if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+      res(v);
+    };
+    document.addEventListener('keydown', key, true);
+    $('[data-ask="1"]', o).focus();
+    o.addEventListener('pointerdown', e => {
+      if (e.target === o) done(false);
+    });
+    o.addEventListener('click', e => {
+      const b = e.target.closest('[data-ask]');
+      if (b) done(b.dataset.ask === '1');
+    });
+  });
+}
+// Сообщение с кнопкой отмены действия («Удалено · Вернуть»): для обратимых действий вместо вопроса заранее.
+// undo — функция возврата; сообщение висит 7 секунд, Ctrl+Z в это время тоже возвращает.
+function toastUndo(msg, undo, label = 'Вернуть') {
+  const t = $('#toast');
+  if (!t) return;
+  t.textContent = msg + ' ';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'toast-undo';
+  b.textContent = label;
+  b.title = 'Ctrl+Z';
+  t.appendChild(b);
+  t.className = 'toast show has-undo';
+  clearTimeout(toast.t);
+  const off = () => {
+    document.removeEventListener('keydown', key, true);
+    toastUndo.cur = null;
+  };
+  const run = async () => {
+    off();
+    t.className = 'toast';
+    await undo();
+  };
+  const key = e => {
+    const el = e.target || {};
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      !e.shiftKey &&
+      e.code === 'KeyZ' &&
+      !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '') &&
+      !el.isContentEditable
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      run();
+    }
+  };
+  if (toastUndo.cur) toastUndo.cur();
+  toastUndo.cur = off;
+  document.addEventListener('keydown', key, true);
+  b.onclick = run;
+  toast.t = setTimeout(() => {
+    off();
+    t.className = 'toast';
+  }, 7000);
 }
 
 // картинка для холста: файлы приложения (vttimg://) грузятся с CORS, иначе холст нельзя выгрузить в PNG
@@ -264,7 +477,68 @@ reg(
     askText: v => (askText = v),
   }
 );
+// Эмблемы классов и народов D&D и PF2e в стиле АвПП: assets/emblems/<class|race>-<id>.webp.
+// Какие есть — в list.json (пишет tools/item-icons-loose.js --out); нет эмблемы — пустая строка.
+let EMB = null;
+if (typeof fetch === 'function')
+  fetch('assets/emblems/list.json')
+    .then(r => (r.ok ? r.json() : []))
+    .then(j => (EMB = new Set(j)))
+    .catch(() => {});
+const emblem = (kind, id, cls = 'emb') =>
+  EMB && EMB.has(kind + '-' + id) ? `<img class="${cls}" src="assets/emblems/${kind}-${id}.webp" alt="" loading="lazy">` : '';
+// Значки кнопок стола: белые маски assets/ui/<имя>.png вместо значка из спрайта (красятся цветом текста).
+// Соответствие «значок спрайта → рисунок»; нет рисунка — обычный значок.
+const UI_AS = {
+  'u-select': 'select',
+  'u-target': 'target',
+  'u-ruler': 'ruler',
+  'u-measure-circle': 'template',
+  'u-draw': 'brush',
+  'u-wall': 'wall',
+  'u-light-source': 'light',
+  'u-fog-brush': 'fog',
+  'u-pin': 'note',
+  'u-ping': 'ping',
+  'u-music': 'music',
+  'u-chat': 'chat',
+  'u-initiative': 'combat',
+  'u-scene': 'scenes',
+  'u-characters': 'actors',
+  'u-token': 'selected',
+  journal: 'journal',
+  'u-compendium': 'compendium',
+  'u-settings': 'settings',
+  // стол: кнопки верхней строки, меню токена, свет и двери
+  'u-door': 'door',
+  'u-fit': 'fitmap',
+  'u-curtain': 'curtain',
+  'u-show': 'show',
+  'u-hide': 'hide',
+  'u-conditions': 'conds',
+  'u-day': 'day',
+  'u-night': 'night',
+  'u-elevation': 'elevation',
+  'u-to-combat': 'tocombat',
+  'u-player-window': 'playerwin',
+  'u-lock-doors': 'lockdoors',
+  'u-hotbar': 'hotbar',
+};
+let UIS = null;
+if (typeof fetch === 'function')
+  fetch('assets/ui/list.json')
+    .then(r => (r.ok ? r.json() : []))
+    .then(j => (UIS = new Set(j)))
+    .catch(() => {});
+const uiIcon = (id, cls = '') => {
+  const n = UI_AS[id];
+  return n && UIS && UIS.has(n)
+    ? `<span class="i ui-ic ${cls}" aria-hidden="true" style="--i:url('assets/ui/${n}.png')"></span>`
+    : icon(id, cls);
+};
 export {
+  emblem,
+  uiIcon,
   $,
   $$,
   HTM,
@@ -272,6 +546,10 @@ export {
   HTM_PARTS,
   Parts,
   askText,
+  askOk,
+  toastUndo,
+  kbSwap,
+  smartHit,
   cleanChar,
   cleanHTML,
   clone,
@@ -281,6 +559,7 @@ export {
   icoTag,
   icon,
   imgX,
+  normQ,
   numRu,
   sign,
   toast,

@@ -64,6 +64,15 @@ const { chromium } = require('playwright');
       },
       [wx, wy]
     );
+  // токены теперь ставятся в середину вида россыпью; сценарию нужен ряд: Гренадер — Цель — Сосед
+  await p.evaluate(() => {
+    const { sc } = Table._dbg(),
+      [a, g, n] = sc.tokens;
+    g.x = a.x + sc.grid.size;
+    n.x = a.x + sc.grid.size * 2;
+    g.y = n.y = a.y;
+    Table.draw && Table.draw();
+  });
   const toks = await p.evaluate(() => Table._dbg().sc.tokens.map(t => [t.name, t.x, t.y, t.size]));
   console.log(JSON.stringify(toks), await p.evaluate(() => JSON.stringify(Table._dbg().sc.grid)));
   const [, x, y] = toks[0];
@@ -78,7 +87,7 @@ const { chromium } = require('playwright');
   await step('tgt', () => p.selectOption('[data-ttgt]', { label: 'Цель' }));
   await p.waitForTimeout(400);
   console.log('атаки:', await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim() + ' [' + y.title + ']').join(' | ')));
-  const idx = async re => p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent)), re);
+  const idx = async re => p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent + ' ' + y.title)), re);
   await step('mang', () => p.selectOption('[data-ttman="g"]', 'aoa_strong'));
   let i = await idx('Grenade');
   for (let k = 0; k < 4; k++) {

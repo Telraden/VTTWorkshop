@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Ammo, Dice, Inv, esc, icon, setTheme, toast } from './util.js';
+import { HTM, Ammo, Dice, Inv, esc, icon, rollAny, setTheme, toast } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
 import { Campaign } from './campaign.js';
@@ -18,7 +18,8 @@ const DSheet = (() => {
     save = () => {},
     rerender = () => {},
     blank = false,
-    curTab = null;
+    curTab = null,
+    prepOnly = false;
   const E = DND,
     K = () => E.calc(S, D),
     sg = E.sg;
@@ -38,27 +39,46 @@ const DSheet = (() => {
     return Ammo.panel(eq, W);
   };
   // бросок d20 с учетом состояний: помеха/преимущество, истощение, автопровал спасбросков
-  const R = (title, mod, label = sg(mod), kind = 'chk', abil = '') => {
+  // extra: dis — своя причина помехи (доспех и Скрытность), остальное идет в описание броска (dmg, dmgx, crit, critx — урон атаки)
+  const R = (title, mod, label = sg(mod), kind = 'chk', abil = '', extra = {}) => {
     if (blank) return '';
-    const f = Conds.dnd(D, kind, abil),
+    const { dis, ...rest } = extra,
+      f = Conds.dnd(D, kind, abil),
+      why = [...f.why, ...(dis ? [dis] : [])],
+      // преимущество и помеха гасят друг друга (SRD 5.2)
+      adv = dis ? (f.adv > 0 ? 0 : -1) : f.adv,
       m = mod + f.mod,
-      mark = f.fail ? ' ✕' : f.adv > 0 ? ' ▲' : f.adv < 0 ? ' ▼' : '';
+      mark = f.fail ? ' ✕' : adv > 0 ? ' ▲' : adv < 0 ? ' ▼' : '';
     if (f.fail)
       return HTM`<button type="button" class="roll cnd-fail" title="Автоматический провал: ${esc(f.why.join(', '))}" data-toast="Автоматический провал: ${esc(f.why.join(', '))}\
         ">провал</button>`;
-    return HTM`<button type="button" class="roll${f.adv ? (f.adv > 0 ? ' cnd-adv' : ' cnd-dis') : ''}" data-wroll='${esc(
+    return HTM`<button type="button" class="roll${adv ? (adv > 0 ? ' cnd-adv' : ' cnd-dis') : ''}" data-wroll='${esc(
       JSON.stringify({
         kind: 'd20',
         title,
         mod: m,
-        adv: f.adv,
-        detail: f.why.length ? 'Состояния: ' + f.why.join(', ') : '',
+        adv,
+        detail: why.length ? 'Состояния: ' + why.join(', ') : '',
         tags: [kind, abil].filter(Boolean),
+        sys: 'dnd2024',
+        ...rest,
       })
     )}' \
-      title="d20 ${sg(m)}${f.adv > 0 ? ', преимущество' : f.adv < 0 ? ', помеха' : ''}${f.why.length ? ' (' + f.why.join(', ') + ')' : ''}">${label === sg(mod) ? sg(m) : label}\
+      title="d20 ${sg(m)}${adv > 0 ? ', преимущество' : adv < 0 ? ', помеха' : ''}${why.length ? ' (' + why.join(', ') + ')' : ''}. Alt+щелчок — с преимуществом, Ctrl+щелчок — с помехой">${
+        label === sg(mod) ? sg(m) : label
+      }\
       ${mark}</button>`;
   };
+  // описание броска атаки с уроном: кнопка «Урон» в итоге броска, «Урон крита» при критическом попадании
+  const atkSpec = (base, mod, type, crit = 20, min) => ({
+    dmg: base ? `${base}${mod ? sg(mod) : ''}` : String(Math.max(min || 0, mod)),
+    dmgx: { expr: base || '1', mod: base ? mod : mod - 1, type, min },
+    crit,
+    critx: { expr: E.critDice(base || '1'), mod: base ? mod : mod - 1, type, min },
+  });
+  // бросок урона: кубы отдельно, модификатор отдельно — в окне «5 + 3 = 8»
+  const dmgRoll = (title, x) =>
+    JSON.stringify({ kind: 'expr', title, expr: x.expr, mod: x.mod || 0, ...(x.min != null ? { min: x.min } : {}), sys: 'dnd2024' });
   const line = (id, cls = '') => `<span class="ffl ${cls}" data-ff="t" data-fn="${id}" data-fv=""></span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
     S = sys;
@@ -90,7 +110,7 @@ const DSheet = (() => {
           .join(' / ');
       const sp = (L().species || []).find(x => x.id === D.species),
         bg = (L().backgrounds || []).find(x => x.id === D.bg);
-      return HTM`<section class="blk hero"><div class="portrait" data-act="portrait">${
+      return HTM`<section class="blk hero d-hero"><div class="portrait" data-act="portrait">${
         C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет</span>'
       }</div>\
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
@@ -135,10 +155,18 @@ const DSheet = (() => {
           .join('')}</div>\
           </section>`;
       const k = K();
-      return HTM`<section class="blk"><div class="d-cb"><div title="${esc(k.acSrc)}"><small>КД</small><b class="big">${k.ac}</b>\
+      return HTM`<section class="blk"><div class="d-cb"><div title="Класс доспеха (AC): ${esc(k.acSrc)}"><small>КД</small><b class="big">${k.ac}</b>\
         </div><div><small>Инициатива</small>${R('Инициатива', k.init, undefined, 'init')}</div><div><small>Скорость</small>\
         <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small>Пассивная внимательность</small>\
-        <b>${k.passive}</b></div><div><small>Размер</small><b>${esc((DND.SIZE_RU || {})[k.size] || k.size)}</b></div></div></section>`;
+        <b>${k.passive}</b></div><div><small>Размер</small><b>${esc((DND.SIZE_RU || {})[k.size] || k.size)}</b></div></div>${
+          k.strShort
+            ? HTM`<p class="bad d-warn" data-dwarn="str">Сила ${k.sc.str} ниже требования доспеха «${esc(k.armorName)}» (${k.strShort}): скорость −10 фт. (таблица доспехов SRD 5.2).</p>`
+            : ''
+        }${
+          k.stealthDis
+            ? HTM`<p class="muted d-warn" data-dwarn="stealth">«${esc(k.armorName)}»: помеха на проверки Ловкости (Скрытность).</p>`
+            : ''
+        }</section>`;
     },
     hp: () => {
       if (blank)
@@ -157,23 +185,36 @@ const DSheet = (() => {
           { length: 3 },
           (_, i) => `<button type="button" class="pip${i < n ? ' on' : ''}" data-ddeath="${key}|${i + 1}"></button>`
         ).join('');
-      return HTM`<section class="blk"><h3>Хиты</h3><div class="d-hp"><span class="stepper"><button type="button" data-dhp="1">−</button>\
+      // кнопка «Потратить кость хитов» на каждый вид кости (у мультикласса их несколько)
+      const by = D.hdBy || {},
+        left = k.total - (D.hdUsed || 0),
+        hdBtns = Object.entries(k.lv)
+          .map(([id, l]) => {
+            const hd = ((L().classes || []).find(x => x.id === id) || {}).hd;
+            return hd
+              ? HTM`<button type="button" class="btn ghost sm" data-dhdroll="${id}"${left <= 0 || (by[id] || 0) >= l ? ' disabled' : ''} title="Бросить d${hd} + Телосложение и вылечить столько хитов">\
+                Потратить кость хитов d${hd}</button>`
+              : '';
+          })
+          .join('');
+      return HTM`<section class="blk d-hpb"><h3>Хиты</h3><div class="d-hp"><span class="stepper"><button type="button" data-dhp="1" title="Урон 1">−</button>\
         <b class="big${cur === 0 ? ' bad' : ''}" data-ff="t" data-fn="hp_now" data-fv="${cur}">${cur}</b><small>/ ${k.hp}</small>\
-        <button type="button" data-dhp="-1">+</button></span>
-        <label class="f">Урон или лечение<input type="number" min="0" data-dhpn="1" placeholder="число" style="width:6rem">\
+        <button type="button" data-dhp="-1" title="Лечение 1">+</button></span>
+        <label class="f" title="Enter — урон, Shift+Enter — лечение">Урон или лечение<input type="number" min="0" data-dhpn="1" placeholder="число" style="width:6rem">\
         </label><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span><label class="f">Временные<input type="number" min="0" data-dtmp="1" value="${hp.temp || 0}" style="width:5rem">\
         </label></div>
         <h4>Состояния</h4>${Conds.chips('dnd2024', D)}
-        <div class="row gap"><span>Кости хитов: ${dice || '—'}, потрачено ${D.hdUsed || 0}</span>\
-        <span class="stepper"><button type="button" data-dhd="-1">−</button><button type="button" data-dhd="1">+</button>\
-        </span>
+        <div class="row gap d-hdrow"><span>Кости хитов: ${dice || '—'}, потрачено ${D.hdUsed || 0}</span>\
+        <span class="stepper"><button type="button" data-dhd="-1" title="Вернуть кость">−</button><button type="button" data-dhd="1" title="Отметить потраченной">+</button>\
+        </span>${hdBtns}
         <button type="button" class="btn ghost sm" data-drest="short">Короткий отдых</button><button type="button" class="btn ghost sm" data-drest="long">Долгий \
         отдых</button>\
         </div>
         ${
           cur === 0
-            ? HTM`<div class="row gap"><span>Спасброски от смерти:</span><span>успехи ${pips('s', (D.death || {}).s || 0)}</span>\
-              <span>провалы ${pips('f', (D.death || {}).f || 0)}</span>${R('Спасбросок от смерти', 0, 'd20', 'save')}</div>`
+            ? HTM`<div class="row gap d-death"><span>Спасброски от смерти:</span><span>успехи ${pips('s', (D.death || {}).s || 0)}</span>\
+              <span>провалы ${pips('f', (D.death || {}).f || 0)}</span><button type="button" class="btn sm" data-ddsave="1" title="d20: 10 и выше — успех, ниже — провал; 1 — два провала; 20 — 1 хит">\
+              Бросить спасбросок от смерти</button></div>`
             : ''
         }\
         </section>`;
@@ -208,7 +249,7 @@ const DSheet = (() => {
           s =>
             HTM`<tr><td title="${s.exp ? 'Экспертиза' : s.prof ? 'Владение' : ''}">${s.exp ? '◆' : s.prof ? '●' : '○'}</td><td>${E.RU[s.id] || s.name} <small class="muted">${E.ABR[s.abil]}\
               </small>\
-              </td><td>${R(E.RU[s.id] || s.name, s.v, undefined, 'skill')}</td></tr>`
+              </td><td>${R(E.RU[s.id] || s.name, s.v, undefined, 'skill', '', s.id === 'stealth' && k.stealthDis ? { dis: 'доспех: помеха Скрытности' } : {})}</td></tr>`
         )
         .join('')}\
         </table>\
@@ -227,22 +268,35 @@ const DSheet = (() => {
           </section>`;
       const A = E.attacks(S, D),
         M = L().mastery || [];
-      return HTM`<section class="blk"><h3>Атаки</h3><table class="g-sk g-wp"><tr><th>Оружие</th><th>Бонус</th><th>Урон</th><th>Дальн.</th>\
-        <th>Свойства</th><th>Прием</th></tr>${A.map(
-          a =>
-            HTM`<tr><td>${esc(a.name)}</td><td>${R('Атака: ' + a.name, a.hit, undefined, 'atk')}</td><td><button type="button" class="roll" data-wroll='${esc(
-              JSON.stringify({ kind: 'expr', title: 'Урон: ' + a.name, expr: a.dmg })
+      // таблица в своей прокрутке: на узком экране столбцы не прячутся, а листаются вбок
+      return HTM`<section class="blk"><h3>Атаки</h3><div class="d-scroll"><table class="g-sk g-wp d-atk"><tr><th>Оружие</th><th>Бонус</th><th>Урон</th><th>Дальн.</th>\
+        <th>Свойства</th><th>Прием</th></tr>${A.map(a => {
+          const um = !a.base,
+            sp = atkSpec(a.base, a.mod, a.type, a.crit, um ? 1 : undefined),
+            sp2 = a.base2 ? atkSpec(a.base2, a.mod, a.type, a.crit) : null;
+          return HTM`<tr><td>${esc(a.name)}</td><td>${R('Атака: ' + a.name, a.hit, undefined, 'atk', '', sp)}</td><td><button type="button" class="roll" data-wroll='${esc(
+            dmgRoll('Урон: ' + a.name, sp.dmgx)
+          )}\
+            ' title="Бросить урон">${esc(a.dmg)}</button>${
+              sp2
+                ? HTM` <button type="button" class="roll" data-wroll='${esc(dmgRoll('Урон двумя руками: ' + a.name, sp2.dmgx))}' title="Урон двумя руками">двумя: ${esc(a.dmg2)}</button>`
+                : ''
+            } \
+            <small class="muted" title="${esc(a.type || '')}">${esc(E.dmgRu(a.type))}</small>${
+              a.crit < 20 ? ` <small class="muted" title="Критическое попадание с ${a.crit} на d20">крит ${a.crit}–20</small>` : ''
+            }\
+            </td><td class="muted"${a.thrown ? ' title="Метательное оружие: обычная и предельная дальность броска"' : ''}>${
+              a.range ? esc(a.range) + ' фт.' : ''
+            }${a.thrown ? ' ' + R('Атака (метание): ' + a.name, a.hit, 'метнуть', 'atk', '', sp) : ''}</td><td class="muted" title="${esc(a.props)}">${esc(E.propsRu(a.propsList))}</td><td class="muted" title="${esc(
+              [a.mastery, (M.find(m => m.name === a.mastery) || {}).desc].filter(Boolean).join(': ')
             )}\
-              '>${esc(a.dmg)}</button>${a.dmg2 ? ` <small class="muted">двумя: ${esc(a.dmg2)}</small>` : ''} \
-              <small class="muted">${esc(a.type || '')}</small>\
-              </td><td class="muted">${esc(a.range || '')}</td><td class="muted">${esc(a.props)}</td><td class="muted" title="${esc((M.find(m => m.name === a.mastery) || {}).desc || '')}\
-              ">${esc(a.mastery || '')}</td>\
-              </tr>`
-        ).join('')}\
-        </table>\
+            ">${esc(E.masteryRu(a.mastery || ''))}</td>\
+            </tr>`;
+        }).join('')}\
+        </table></div>\
         ${ammoBox()}</section>`;
     },
-    spells: () => {
+    spells: (p = {}) => {
       if (blank)
         return HTM`<section class="blk"><h3>Заклинания</h3><div class="d-cb"><div><small>Характеристика</small>${line('sp_ab')}</div>\
           <div><small>СЛ спасброска</small>${line('sp_dc', 'num')}</div><div><small>Бонус атаки</small>${line('sp_atk', 'num')}</div>\
@@ -257,9 +311,13 @@ const DSheet = (() => {
           .map(id => (L().spells || []).find(s => s.id === id))
           .filter(Boolean)
           .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+      // галочка «Подготовлено» (параметр шаблона prepared): снятые записываются в D.unprep; заговоры всегда готовы
+      const showPrep = p.prepared !== false && SP.some(s => s.level),
+        un = new Set(D.unprep || []),
+        cnt = E.spellCount(S, D, k);
       if (!k.cast.length && !SP.length)
         return HTM`<section class="blk"><h3>Заклинания</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-dadd="spell">${icon('plus')}Добавить \
-          заклинание</button></div><p class="muted">Нет заклинаний.</p></section>`;
+          заклинание</button></div><p class="muted empty">Заклинаний пока нет. Нажми «Добавить заклинание».</p></section>`;
       const slot = (n, i, key) =>
         `<span class="d-sl"><small>${i + 1}</small>${Array.from(
           { length: n },
@@ -294,22 +352,51 @@ const DSheet = (() => {
               <button type="button" data-fchip="bonus">Бонусное</button><button type="button" data-fchip="react">Реакция</button><button type="button" data-fchip="long">Дольше</button></div>`
             : ''
         }\
-        <table class="g-sk">\
-        <tr><th>Заклинание</th><th>Круг</th><th>Время</th><th>Дистанция</th><th>Длит.</th><th></th></tr>${SP.map(
-          s =>
-            HTM`<tr data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}"><td><details><summary>${esc(E.nm(S, 'spells', s))}${s.conc ? ' <small class="muted">К</small>' : ''}${s.ritual ? ' <small class="muted">Р</small>' : ''}</summary>\
+        ${
+          showPrep
+            ? HTM`<div class="row gap d-spinfo"><label class="chk small"><input type="checkbox" data-dprepf="1"${prepOnly ? ' checked' : ''}><span>Только подготовленные</span></label>\
+              <span class="muted small${cnt.cantr > cnt.maxC || cnt.prep > cnt.maxP ? ' bad' : ''}">Заговоров ${cnt.cantr}/${cnt.maxC} · подготовлено ${cnt.prep}/${cnt.maxP}</span></div>`
+            : ''
+        }\
+        <div class="d-scroll"><table class="g-sk d-spt">\
+        <tr>${showPrep ? '<th title="Подготовлено">Подг.</th>' : ''}<th>Заклинание</th><th>Круг</th><th>Время</th><th>Дистанция</th><th title="Длительность">Длит.</th><th></th></tr>${SP.filter(
+          s => !prepOnly || !s.level || !un.has(s.id)
+        )
+          .map(s => {
+            const x = E.spellDmg(s, k.total),
+              beams = E.cantripBeams(s, k.total),
+              cs = k.cast.find(c => s.classes.includes(c.id)) || k.cast[0],
+              dx = x ? { expr: x, mod: 0, type: s.dmg.type } : null;
+            return HTM`<tr data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}">${
+              showPrep
+                ? `<td>${s.level ? `<input type="checkbox" data-dprep="${s.id}"${un.has(s.id) ? '' : ' checked'} title="Подготовлено">` : '<small class="muted" title="Заговоры всегда готовы">—</small>'}</td>`
+                : ''
+            }<td><details><summary>${esc(E.nm(S, 'spells', s))}${s.conc ? ' <small class="muted" title="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" title="Ритуал">Р</small>' : ''}</summary>\
               <p class="small">${esc(s.desc)}</p>${s.higher ? `<p class="small muted">${esc(s.higher)}</p>` : ''}</details>\
               </td>\
-              <td>${s.level || 'заг.'}</td><td class="muted">${esc(s.time)}</td><td class="muted">${esc(s.range)}</td><td class="muted">${esc(s.dur)}</td>\
-              <td>${(x =>
+              <td>${s.level || 'заг.'}</td><td class="muted" title="${esc(s.time)}">${esc(E.timeRu(s.time))}</td><td class="muted" title="${esc(s.range)}">${esc(E.rangeRu(s.range))}</td><td class="muted" title="${esc(s.dur)}">${esc(E.durRu(s.dur))}</td>\
+              <td>${
+                s.atk && cs
+                  ? R(
+                      'Атака: ' + E.nm(S, 'spells', s),
+                      cs.atk,
+                      'атака ' + sg(cs.atk),
+                      'atk',
+                      '',
+                      x ? { dmg: x, dmgx: dx, crit: 20, critx: { ...dx, expr: E.critDice(x) } } : {}
+                    ) + ' '
+                  : ''
+              }${
                 x
-                  ? `<button type="button" class="roll" data-wroll='${esc(
-                      JSON.stringify({ kind: 'expr', title: E.nm(S, 'spells', s), expr: x })
-                    )}'>${esc(x)}</button> <small class="muted">${esc(s.dmg.type || '')}</small>`
-                  : '')(E.spellDmg(s, k.total))}</td>\
-              </tr>`
-        ).join('')}\
-        </table>\
+                  ? `<button type="button" class="roll" data-wroll='${esc(dmgRoll(E.nm(S, 'spells', s), dx))}' title="Бросить урон">${esc(x)}</button> <small class="muted" title="${esc(s.dmg.type || '')}">${esc(E.dmgRu(s.dmg.type || ''))}</small>${
+                      beams > 1 ? ` <small class="muted" title="Каждый луч — отдельная атака">лучей: ${beams}</small>` : ''
+                    }`
+                  : ''
+              }</td>\
+              </tr>`;
+          })
+          .join('')}\
+        </table></div>\
         </section>`;
     },
     gear: () => {
@@ -328,7 +415,7 @@ const DSheet = (() => {
         m = D.coins || {};
       return HTM`<section class="blk"><h3>Снаряжение</h3>${Inv.render(eq, {
         p: 'd',
-        head: '<tr><th>Предмет</th><th>Кол.</th><th>Вес</th><th>Надето</th><th>Где</th></tr>',
+        head: '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Надето</th><th>Где</th></tr>',
         info: b => `внутри ${Math.round(wIn(b) * 10) / 10} фнт.`,
         empty: '<p class="muted">Пусто. Добавь из компендиума или во вкладке «Создание».</p>',
         row: e => {
@@ -373,7 +460,7 @@ const DSheet = (() => {
                 HTM`<details class="d-ft"><summary><b>${esc(f.ru || f.name)}</b> <small class="muted">${esc(f.src)}</small></summary><p class="small">${esc(f.desc)}</p>\
                   </details>`
             ).join('')
-          : '<p class="muted">Нет.</p>'
+          : '<p class="muted empty">Пока пусто: особенности появятся с классом, видом и уровнем. <button type="button" class="btn ghost sm" data-wzgo="class">Открыть «Создание»</button></p>'
       }\
         </section>`;
     },
@@ -420,8 +507,69 @@ const DSheet = (() => {
       size: { w, h },
       csize: { w: cw, h: ch },
       frame: false,
-      render: () => B[id](),
+      render: it => B[id]((it && it.p) || {}),
     })
+  );
+  // ---- броски D&D в окне кубов: урон кубами оружия (а не d6) и «Урон крита» при натуральной 20 (у Чемпиона — с 19 или 18) ----
+  const dLabel = x =>
+    x.min != null && /^\d+$/.test(x.expr) ? String(Math.max(x.min, Number(x.expr) + (x.mod || 0))) : x.expr + (x.mod ? sg(x.mod) : '');
+  const natOf = r => {
+    const p0 = r && r.res && r.res.parts && r.res.parts[0];
+    return p0 && p0.keep ? p0.keep.map(i => p0.r[i])[0] : 0;
+  };
+  const critMark = () => {
+    const r = Dice.cur,
+      sp = r && r.spec,
+      box = document.getElementById('dTotal');
+    if (!sp || sp.sys !== 'dnd2024' || (sp.kind || 'expr') !== 'd20' || !sp.critx || !box) return;
+    if (box.querySelector('[data-dcrit], .d-miss')) return;
+    const nat = natOf(r);
+    if (nat === 1) {
+      // натуральная 1 — всегда промах (SRD 5.2): кнопки урона нет
+      const dm = box.querySelector('[data-rolldmg]');
+      if (dm) dm.remove();
+      box.insertAdjacentHTML('beforeend', '<div class="verdict bad d-miss">Натуральная 1 — промах</div>');
+      return;
+    }
+    if (nat >= (Number(sp.crit) || 20))
+      box.insertAdjacentHTML(
+        'beforeend',
+        HTM`<button type="button" class="btn sm d-critbtn" data-dcrit="1" title="Критическое попадание: кости урона бросаются дважды, модификатор один раз">${icon(
+          'dice'
+        )}Урон крита ${esc(dLabel(sp.critx))}</button>`
+      );
+  };
+  let watching = null;
+  const watchDice = () => {
+    const box = document.getElementById('dTotal');
+    if (!box || watching === box) return;
+    watching = box;
+    new MutationObserver(critMark).observe(box, { childList: true });
+  };
+  document.addEventListener(
+    'click',
+    e => {
+      const b = e.target.closest && e.target.closest('[data-rolldmg], [data-dcrit]');
+      if (!b) return;
+      const sp = Dice.cur && Dice.cur.spec;
+      if (!sp || sp.sys !== 'dnd2024' || !sp.dmgx) return;
+      e.stopImmediatePropagation();
+      const crit = !!b.dataset.dcrit,
+        x = crit ? sp.critx : sp.dmgx,
+        name = String(sp.title || '').replace(/^Атака(?: \(метание\))?:\s*/, '');
+      rollAny({
+        kind: 'expr',
+        title: (crit ? 'Урон крита: ' : 'Урон: ') + name,
+        expr: x.expr,
+        mod: x.mod || 0,
+        ...(x.min != null ? { min: x.min } : {}),
+        detail: [crit ? 'Критическое попадание: кости урона дважды, модификатор один раз (SRD 5.2)' : '', x.type ? E.dmgRu(x.type) : '']
+          .filter(Boolean)
+          .join('. '),
+        sys: 'dnd2024',
+      });
+    },
+    true
   );
   async function render(root, sys, c, saveFn, rer) {
     if (!sys.lib) {
@@ -434,6 +582,9 @@ const DSheet = (() => {
     const t = c.tpl.screen;
     if (t.theme) setTheme(t.theme, c.colors);
     curTab = Tpl.render(root, t, ctx(), { tab: curTab });
+    watchDice();
+    // метка листа D&D: по ней стили узкого экрана сворачивают общую шапку только у D&D (style.css, body:has(.d-mark))
+    root.insertAdjacentHTML('beforeend', '<i class="d-mark" hidden></i>');
     Inv.bind(
       root,
       () => (D.equip = D.equip || []),
@@ -441,6 +592,25 @@ const DSheet = (() => {
       { cat: e => e.cat || e.type || '', weight: e => Number(e.wt) || 0 }
     );
     root.onclick = e => {
+      // Alt+щелчок по броску d20 — с преимуществом, Ctrl+щелчок — с помехой (вместе с состояниями гасят друг друга)
+      const wr = e.target.closest('[data-wroll]');
+      if (wr && (e.altKey || e.ctrlKey) && !wr.closest('.editing')) {
+        let sp;
+        try {
+          sp = JSON.parse(wr.dataset.wroll);
+        } catch (er) {
+          return;
+        }
+        if (sp.kind === 'd20') {
+          e.preventDefault();
+          e.stopPropagation();
+          const add = e.altKey ? 1 : -1;
+          sp.adv = Math.max(-1, Math.min(1, (Number(sp.adv) || 0) + add));
+          sp.detail = [sp.detail, e.altKey ? 'Преимущество (Alt+щелчок)' : 'Помеха (Ctrl+щелчок)'].filter(Boolean).join('. ');
+          rollAny(sp);
+          return;
+        }
+      }
       const b = e.target.closest('button,[data-act]');
       if (!b) return;
       const ds = b.dataset;
@@ -469,11 +639,74 @@ const DSheet = (() => {
       const hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
         k = K();
       if (ds.dhp) {
-        hp.lost = Math.max(0, Math.min(k.hp, (hp.lost || 0) + Number(ds.dhp)));
+        // «−» — урон 1 (сперва временные хиты), «+» — лечение 1 (выше 0 — сброс спасбросков от смерти)
+        if (Number(ds.dhp) > 0) E.damage(S, D, 1);
+        else E.heal(S, D, 1);
         return save(true);
       }
       if (ds.dhd) {
         D.hdUsed = Math.max(0, Math.min(k.total, (D.hdUsed || 0) + Number(ds.dhd)));
+        // потраченные по классам не больше общего числа
+        const by = (D.hdBy = D.hdBy || {});
+        let over = Object.values(by).reduce((n, x) => n + x, 0) - D.hdUsed;
+        for (const id of Object.keys(by))
+          while (over > 0 && by[id] > 0) {
+            by[id]--;
+            over--;
+          }
+        return save(true);
+      }
+      if (ds.dhdroll) {
+        // кость хитов: бросок кости класса + модификатор Телосложения, столько хитов возвращается
+        const c = (L().classes || []).find(x => x.id === ds.dhdroll),
+          by = (D.hdBy = D.hdBy || {});
+        if (!c || (D.hdUsed || 0) >= k.total || (by[c.id] || 0) >= (k.lv[c.id] || 0)) return toast('Кости хитов кончились', 'bad');
+        const v = Math.max(
+          0,
+          Number(
+            rollAny({
+              kind: 'expr',
+              title: `Кость хитов d${c.hd}`,
+              expr: `1d${c.hd}`,
+              mod: k.M.con,
+              detail: 'Кость хитов класса + модификатор Телосложения',
+              sys: 'dnd2024',
+            })
+          ) || 0
+        );
+        E.heal(S, D, v);
+        D.hdUsed = (D.hdUsed || 0) + 1;
+        by[c.id] = (by[c.id] || 0) + 1;
+        toast(`Кость хитов d${c.hd}: +${v} хитов`);
+        return save(true);
+      }
+      if (ds.ddsave) {
+        // спасбросок от смерти (SRD 5.2): 10+ — успех, ниже — провал; 1 — два провала; 20 — 1 хит
+        const f = Conds.dnd(D, 'save', ''),
+          tot = Number(
+            rollAny({
+              kind: 'd20',
+              title: 'Спасбросок от смерти',
+              mod: f.mod,
+              adv: f.adv,
+              detail: '10 и выше — успех. ' + (f.why.length ? 'Состояния: ' + f.why.join(', ') : ''),
+              tags: ['save'],
+              sys: 'dnd2024',
+            })
+          ),
+          p0 = Dice.cur.res.parts[0],
+          nat = p0.keep.map(i => p0.r[i])[0],
+          dd = (D.death = D.death || { s: 0, f: 0 });
+        if (nat === 20) {
+          E.heal(S, D, 1);
+          toast('Натуральная 20: 1 хит, персонаж приходит в себя');
+          return save(true);
+        }
+        if (nat === 1) dd.f = Math.min(3, (dd.f || 0) + 2);
+        else if (tot >= 10) dd.s = Math.min(3, (dd.s || 0) + 1);
+        else dd.f = Math.min(3, (dd.f || 0) + 1);
+        if (dd.f >= 3) toast('Три провала: персонаж погибает', 'bad');
+        else if (dd.s >= 3) toast('Три успеха: персонаж стабилен');
         return save(true);
       }
       if (ds.ddeath) {
@@ -493,7 +726,7 @@ const DSheet = (() => {
       }
       if (ds.drest === 'short') {
         D.pactUsed = 0;
-        toast('Короткий отдых: магия договора восстановлена. Кости хитов трать кнопками ±.');
+        toast('Короткий отдых: магия договора восстановлена. Хиты — кнопкой «Потратить кость хитов».');
         return save(true);
       }
       if (ds.drest === 'long') {
@@ -502,13 +735,15 @@ const DSheet = (() => {
         D.slotsUsed = Array(9).fill(0);
         D.pactUsed = 0;
         D.death = { s: 0, f: 0 };
-        D.hdUsed = Math.max(0, (D.hdUsed || 0) - Math.max(1, Math.floor(k.total / 2)));
+        // SRD 5.2 (2024): долгий отдых возвращает все потраченные кости хитов
+        D.hdUsed = 0;
+        D.hdBy = {};
         const ex = Conds.has(D, 'exhaustion');
         if (ex) {
           ex.n = (ex.n || 1) - 1;
           if (ex.n <= 0) Conds.remove(D, 'exhaustion');
         }
-        toast('Долгий отдых: хиты и ячейки восстановлены, кости хитов — половина');
+        toast('Долгий отдых: хиты, ячейки и все кости хитов восстановлены');
         return save(true);
       }
     };
@@ -534,6 +769,17 @@ const DSheet = (() => {
         D.equip[ds.dbox].box = t.checked;
         return save(true);
       }
+      if (ds.dprep) {
+        const un = new Set(D.unprep || []);
+        if (t.checked) un.delete(ds.dprep);
+        else un.add(ds.dprep);
+        D.unprep = [...un];
+        return save(true);
+      }
+      if (ds.dprepf) {
+        prepOnly = t.checked;
+        return rerender();
+      }
       if (ds.dinsp) {
         D.insp = t.checked;
         return save(true);
@@ -551,18 +797,25 @@ const DSheet = (() => {
         const go = t.dataset.go;
         delete t.dataset.go;
         if (!go && !(Number(t.value) < 0)) return;
-        const n = Number(t.value) || 0,
-          hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
-          k = K();
-        if (n < 0) {
-          let dmg = -n;
-          const tk = Math.min(hp.temp || 0, dmg);
-          hp.temp = (hp.temp || 0) - tk;
-          dmg -= tk;
-          hp.lost = Math.min(k.hp, (hp.lost || 0) + dmg);
-        } else hp.lost = Math.max(0, (hp.lost || 0) - n);
+        const n = Number(t.value) || 0;
+        if (n < 0) E.damage(S, D, -n);
+        else E.heal(S, D, n);
+        t.value = '';
         return save(true);
       }
+    };
+    // поле «Урон или лечение»: Enter — урон, Shift+Enter — лечение
+    root.onkeydown = e => {
+      const t = e.target;
+      if (!t.dataset || !t.dataset.dhpn || e.key !== 'Enter') return;
+      e.preventDefault();
+      const v = Math.abs(Number(t.value) || 0);
+      if (!v) return toast('Сначала введи число', 'bad');
+      t.value = '';
+      if (e.shiftKey) E.heal(S, D, v);
+      else E.damage(S, D, v);
+      toast(e.shiftKey ? `Лечение ${v}` : `Урон ${v}`);
+      return save(true);
     };
   }
   return { render, bind, ctx, B, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };

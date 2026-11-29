@@ -82,7 +82,7 @@ function makeViews(X) {
       </h2>\
       <span class="row gap"><button type="button" class="btn ghost sm${mk ? ' on' : ''}" data-lmark="1" title="Закладка: страница всегда под рукой вверху списка">${mk ? '★ В закладках' : '☆ В закладки'}\
       </button>\
-      <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Править</button><button type="button" class="btn ghost sm" data-lshow="1" \
+      <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Изменить</button><button type="button" class="btn ghost sm" data-lshow="1" \
       title="Показать в окне игроков">${icon('vision')}Игрокам</button>\
       <button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
       ${(() => {
@@ -104,7 +104,7 @@ function makeViews(X) {
       class="muted small">${esc(p.cat)}${
         (p.tags || []).length ? ' · ' + p.tags.map(esc).join(', ') : ''
       }${p.gm ? ' · только ведущему' : ''}${Secrets.count(p).closed ? ' · закрытых секретов: ' + Secrets.count(p).closed : ''} \
-      · изменено ${new Date(p.updated).toLocaleDateString('ru-RU')}</p>
+      ${p.updated && !isNaN(new Date(p.updated)) ? '· изменено ' + new Date(p.updated).toLocaleDateString('ru-RU') : ''}</p>
       ${(() => {
         const n = ((b.chron || {}).npcs || []).find(x => x.name.toLowerCase() === p.title.toLowerCase());
         return n

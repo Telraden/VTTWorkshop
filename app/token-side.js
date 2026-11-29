@@ -3,7 +3,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 const SIDES = [
   ['ally', 'Союзник', '#3fb8ff'],
-  ['neutral', 'Нейтрал', '#7f95ad'],
+  ['neutral', 'Нейтральный', '#7f95ad'],
   ['enemy', 'Враг', '#6a4cff'],
   ['secret', 'Скрытый', '#b4c2d6'],
 ];

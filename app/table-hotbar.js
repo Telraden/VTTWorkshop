@@ -1,0 +1,396 @@
+import { TS } from './table-state.js';
+import { G$, reg } from './reg.js';
+import { HTM, $, $$, dmgMin, esc, icon, rollAny, toast } from './util.js';
+import { FOM2 } from './engine-fom2.js';
+// Стол: панель быстрых действий внизу (как панель макросов Foundry). 10 наборов по 10 ячеек; клавиши 1…0 — ячейки текущего набора,
+// Shift+цифра или колесо мыши над панелью — набор. На ячейку перетаскивают кнопку броска с листа (в любом окне) или из окна персонажа,
+// атаку из панели токена, запись чата; правый щелчок — макрос (команды чата по строке), свой бросок, переименовать, значок, очистить.
+// Ячейка повторяет тот же бросок через rollAny: кто видит — режим чата. Хранится в kv «hotbar».
+// VTT Workshop © Sardor Isakhodjaev
+const KEY = 'hotbar',
+  SETS = 10,
+  N = 10,
+  KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+const ICONS = [
+  ['dice', 'Кубы'],
+  ['u-attack-melee', 'Ближний бой'],
+  ['u-attack-ranged', 'Дальний бой'],
+  ['u-damage', 'Урон'],
+  ['u-defense', 'Защита'],
+  ['u-dodge', 'Уклонение'],
+  ['u-skills', 'Навык'],
+  ['u-attributes', 'Атрибут'],
+  ['u-magic', 'Магия'],
+  ['u-heal', 'Лечение'],
+  ['u-vision', 'Восприятие'],
+  ['u-initiative', 'Инициатива'],
+  ['u-chat', 'Сообщение'],
+  ['u-whisper', 'Шепот'],
+  ['u-music', 'Звук'],
+  ['u-potion', 'Зелье'],
+];
+// кнопки бросков листа и окна персонажа, которые можно перетащить на панель
+const SRC =
+  'button[data-wroll], button[data-gdmg], button[data-roll], button[data-aroll], button[data-pr], button[data-qg], button[data-qd], button[data-qp], button[data-qr], button[data-tatk]';
+let H = null;
+async function load() {
+  if (!H) H = (await api.kvGet(KEY, null)) || { set: 0, slots: {} };
+  H.slots = H.slots || {};
+  H.set = Math.max(0, Math.min(SETS - 1, Number(H.set) || 0));
+  return H;
+}
+let saveT = 0;
+function persist() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => api.kvSet(KEY, H), 150);
+}
+// ---------- что лежит в ячейке: из кнопки ----------
+const charHere = b => {
+  const w = b.closest('[data-qcid]');
+  if (w) return w.dataset.qcid;
+  const st = G$.state;
+  return st && st.view === 'char' && st.char ? st.char.id : '';
+};
+const label = b =>
+  String(b.title || b.innerText || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+function fromButton(b) {
+  const d = b.dataset,
+    cid = charHere(b);
+  if (d.wroll) {
+    let sp = null;
+    try {
+      sp = JSON.parse(d.wroll);
+    } catch (e) {
+      return null;
+    }
+    return { kind: 'roll', spec: sp, name: sp.title || label(b), charId: cid };
+  }
+  if (d.gdmg) {
+    const m = String(d.gdmg).match(/(\d+)d([+-]\d+)?(?:x(\d+))?/);
+    if (!m) return null;
+    const title = 'Урон: ' + (d.gdt || '');
+    return {
+      kind: 'roll',
+      name: title,
+      charId: cid,
+      spec: { kind: 'expr', title, expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`, ...dmgMin(d.gdmg) },
+    };
+  }
+  if (d.qg) {
+    const [t, n] = d.qg.split('|');
+    return { kind: 'quick', attrs: { qg: d.qg }, name: t, charId: cid, target: Number(n) };
+  }
+  if (d.qd) return { kind: 'quick', attrs: { qd: d.qd }, name: d.qd.split('|')[0], charId: cid };
+  if (d.qp) return { kind: 'quick', attrs: { qp: d.qp }, name: label(b) || d.qp, charId: cid };
+  // PF2e: проверки листа (восприятие, спасброски, навыки, инициатива) — то же окно модификаторов, что у листа
+  if (d.pr && /^(per|init|save:|sk:)/.test(d.pr)) {
+    const row = b.closest('tr, label, div'),
+      nm = row && row.querySelector('small, td, span') ? row.querySelector('small, td, span').textContent.trim() : '';
+    return {
+      kind: 'quick',
+      attrs: { qp: d.pr === 'init' ? 'per' : d.pr },
+      name: (nm || label(b) || d.pr).replace(/\s+[А-Я]$/, '').slice(0, 40),
+      charId: cid,
+    };
+  }
+  if (d.pr) return { kind: 'click', sel: `[data-pr="${d.pr}"]`, name: label(b) || d.pr, charId: cid };
+  if (d.qr !== undefined) return { kind: 'fom', skill: d.qr, name: d.qr || 'Навык +0', charId: cid };
+  if (d.roll) return { kind: 'fom', skill: d.roll, name: d.roll, charId: cid };
+  if (d.aroll) return { kind: 'click', sel: `[data-aroll="${d.aroll}"]`, name: label(b) || 'Атака', charId: cid };
+  if (d.tatk !== undefined && TS.sel) {
+    const tr = b.closest('tr, li, div');
+    return {
+      kind: 'tatk',
+      tid: TS.sel.id,
+      i: Number(d.tatk),
+      name: `${TS.sel.name || 'Токен'}: ${label(tr && tr.querySelector('b') ? tr.querySelector('b') : b)}`,
+    };
+  }
+  return null;
+}
+// перетаскивание кнопок бросков: кнопка становится перетаскиваемой при наведении (листы не правятся)
+document.addEventListener(
+  'mouseover',
+  e => {
+    const b = e.target.closest && e.target.closest(SRC);
+    if (b && !b.draggable) b.draggable = true;
+  },
+  true
+);
+document.addEventListener(
+  'dragstart',
+  e => {
+    const b = e.target.closest && e.target.closest(SRC);
+    if (!b || !e.dataTransfer) return;
+    const o = fromButton(b);
+    if (!o) return;
+    e.dataTransfer.setData('text/vtt-hot', JSON.stringify(o));
+    e.dataTransfer.effectAllowed = 'copy';
+  },
+  true
+);
+// ---------- выполнить ----------
+async function charName(id) {
+  if (!id) return '';
+  const c = TS.chars[id] || (G$.state && G$.state.char && G$.state.char.id === id ? G$.state.char : await api.charLoad(id));
+  return (c && c.name) || '';
+}
+async function run(s) {
+  if (!s) return;
+  if (s.kind === 'macro') {
+    if (!G$.Chat) return toast('Чат недоступен', 'bad');
+    return G$.Chat.run(s.text || '', { who: s.who || undefined });
+  }
+  if (s.kind === 'roll') {
+    const who = s.spec.who || (await charName(s.charId));
+    return rollAny({ ...s.spec, who });
+  }
+  if (s.kind === 'quick') return G$.Quick.replay(s.charId, s.attrs);
+  if (s.kind === 'fom') {
+    const c = TS.chars[s.charId] || (await api.charLoad(s.charId));
+    if (!c) return toast('Персонаж не найден', 'bad');
+    const S = await api.sysGet(c.system),
+      v = s.skill ? FOM2.skills(S, c.data)[s.skill] || 0 : 0;
+    return rollAny({ kind: 'fate', title: `${c.name}: ${s.skill || 'навык +0'}`, mod: v, tags: ['skill'], who: c.name || '' });
+  }
+  if (s.kind === 'click') {
+    const b = $(s.sel);
+    if (b) return b.click();
+    return toast('Открой лист этого персонажа, чтобы повторить это действие', 'bad');
+  }
+  if (s.kind === 'tatk') {
+    const t = TS.sc && TS.sc.tokens.find(q => q.id === s.tid);
+    if (!t) return toast('Токена с этой атакой нет на сцене', 'bad');
+    TS.sel = t;
+    TS.multi = [];
+    if (Hotbar.T) Hotbar.T.panel();
+    const b = TS.root && $(`.tb-r [data-tatk="${s.i}"]`, TS.root);
+    if (b) return b.click();
+    return toast('Атака недоступна: выбери цель в панели токена', 'bad');
+  }
+}
+// ---------- разметка ----------
+const slotOf = i => H && H.slots[H.set * N + i];
+const ICO = s =>
+  s.icon ||
+  (s.kind === 'macro'
+    ? /^\/w/.test(s.text || '')
+      ? 'u-whisper'
+      : /^\/(r|gr|br|g)\b/.test(s.text || '')
+        ? 'dice'
+        : 'u-chat'
+    : s.kind === 'tatk'
+      ? 'u-attack'
+      : /урон/i.test(s.name || '')
+        ? 'u-damage'
+        : 'dice');
+function html() {
+  const cells = KEYS.map((k, i) => {
+    const s = slotOf(i);
+    return HTM`<button type="button" class="hot-s${s ? ' on' : ''}" data-hslot="${i}" title="${esc(s ? s.name + ' (' + k + '). Правый щелчок — изменить' : 'Пустая ячейка ' + k + ': перетащи сюда бросок с листа или правый щелчок — макрос')}">\
+      <kbd>${k}</kbd>${s ? icon(ICO(s)) : ''}<span>${esc(s ? s.name : '')}</span></button>`;
+  }).join('');
+  return HTM`<button type="button" class="hot-bsk" data-thbsk="1" title="Модификаторы к следующему броску">${esc(($('#bskBtn') || {}).textContent || '±0')}</button>\
+    <div class="hot-cells">${cells}</div>\
+    <div class="hot-set"><button type="button" class="x" data-hset="-1" title="Предыдущий набор (колесо мыши)">${icon('u-chevron-up')}</button><b title="Набор ячеек (Shift+цифра)">${H.set + 1}</b><button type="button" class="x" data-hset="1" title="Следующий набор (колесо мыши)">${icon('u-chevron-down')}</button></div>`;
+}
+let host = null;
+function paint() {
+  if (!host || !host.isConnected || !H) return;
+  host.innerHTML = html();
+}
+// ---------- окна правки ----------
+function editMacro(i, s) {
+  const o = s && s.kind === 'macro' ? s : { kind: 'macro', name: 'Макрос', text: '' },
+    CM = (G$.Chat && G$.Chat.CMDS) || [];
+  const box = G$.Rules.modal(
+    HTM`<h2>${s ? 'Изменить макрос' : 'Новый макрос'}</h2>\
+      <label class="f">Название<input data-hm="name" value="${esc(o.name || '')}"></label>\
+      <label class="f">Значок<select data-hm="icon"><option value="">по смыслу</option>${ICONS.map(([k, n]) => `<option value="${k}"${o.icon === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
+      <label class="f">Команды, по одной в строке<textarea rows="5" data-hm="text" placeholder="/r 3d6&#10;/me достает меч">${esc(o.text || '')}</textarea></label>\
+      <details class="tb-menu"><summary>Какие команды есть</summary><div><ul class="small">${CM.map(([k, d]) => `<li><b>${esc(k)}</b> — ${esc(d)}</li>`).join('')}</ul><p class="small muted">Строка без «/» уходит в чат обычным сообщением.</p></div></details>\
+      <div class="row gap"><button type="button" class="btn" data-hmok="1">Сохранить</button></div>`
+  );
+  box.addEventListener('click', e => {
+    if (!e.target.closest('[data-hmok]')) return;
+    const v = k => $(`[data-hm="${k}"]`, box).value;
+    const text = v('text').trim();
+    if (!text) return toast('Впиши хотя бы одну команду', 'bad');
+    put(i, { kind: 'macro', name: v('name').trim() || 'Макрос', icon: v('icon'), text });
+    $('#mdl').remove();
+  });
+}
+function editRoll(i, s) {
+  const o = s && s.kind === 'roll' && s.spec.kind === 'expr' ? s : null;
+  const box = G$.Rules.modal(
+    HTM`<h2>Свой бросок</h2><label class="f">Название<input data-hr="name" value="${esc(o ? o.name : 'Бросок')}"></label>\
+      <label class="f">Кубы, например 2d6+3 или 1d20+5<input data-hr="expr" value="${esc(o ? o.spec.expr : '1d20')}"></label>\
+      <div class="row gap"><button type="button" class="btn" data-hrok="1">Сохранить</button></div>`
+  );
+  box.addEventListener('click', e => {
+    if (!e.target.closest('[data-hrok]')) return;
+    const name = $('[data-hr="name"]', box).value.trim() || 'Бросок',
+      expr = $('[data-hr="expr"]', box).value.replace(/\s+/g, '');
+    if (!/\d*d\d+/i.test(expr) && !/^\d+([+-]\d+)*$/.test(expr)) return toast('Не понял кубы: впиши, например, 2d6+3', 'bad');
+    put(i, { kind: 'roll', name, spec: { kind: 'expr', expr, title: name } });
+    $('#mdl').remove();
+  });
+}
+function rename(i, s) {
+  const box = G$.Rules.modal(
+    HTM`<h2>Ячейка ${KEYS[i]}</h2><label class="f">Название<input data-hn="name" value="${esc(s.name || '')}"></label>\
+      <label class="f">Значок<select data-hn="icon"><option value="">по смыслу</option>${ICONS.map(([k, n]) => `<option value="${k}"${s.icon === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
+      <div class="row gap"><button type="button" class="btn" data-hnok="1">Сохранить</button></div>`
+  );
+  box.addEventListener('click', e => {
+    if (!e.target.closest('[data-hnok]')) return;
+    put(i, { ...s, name: $('[data-hn="name"]', box).value.trim() || s.name, icon: $('[data-hn="icon"]', box).value });
+    $('#mdl').remove();
+  });
+}
+function put(i, s) {
+  const k = H.set * N + i;
+  if (s) H.slots[k] = s;
+  else delete H.slots[k];
+  persist();
+  paint();
+}
+function menu(i, x, y) {
+  closeMenu();
+  const s = slotOf(i),
+    m = document.createElement('div');
+  m.className = 'tkm hot-m';
+  m.id = 'hotm';
+  m.innerHTML = s
+    ? HTM`<b>${esc(s.name)}</b><button type="button" data-hk="run">${icon('u-play')}Выполнить</button><button type="button" data-hk="ren">${icon('u-edit')}Переименовать и значок</button>${
+        s.kind === 'macro' ? `<button type="button" data-hk="mac">${icon('u-edit')}Изменить макрос</button>` : ''
+      }${s.kind === 'roll' && s.spec.kind === 'expr' ? `<button type="button" data-hk="roll">${icon('dice')}Изменить бросок</button>` : ''}<button type="button" data-hk="clr" class="bad">${icon('delete')}Очистить</button>`
+    : HTM`<b>Ячейка ${KEYS[i]}</b><button type="button" data-hk="mac">${icon('u-chat')}Макрос…</button><button type="button" data-hk="roll">${icon('dice')}Свой бросок…</button>`;
+  m.style.left = Math.min(x, innerWidth - 220) + 'px';
+  m.style.top = Math.max(8, y - 150) + 'px';
+  document.body.appendChild(m);
+  m.onclick = e => {
+    const b = e.target.closest('[data-hk]');
+    if (!b) return;
+    const k = b.dataset.hk;
+    closeMenu();
+    if (k === 'run') return run(s);
+    if (k === 'ren') return rename(i, s);
+    if (k === 'mac') return editMacro(i, s);
+    if (k === 'roll') return editRoll(i, s);
+    if (k === 'clr') return put(i, null);
+  };
+  setTimeout(() => document.addEventListener('pointerdown', offMenu, true), 0);
+}
+const offMenu = e => {
+  const m = $('#hotm');
+  if (m && !m.contains(e.target)) closeMenu();
+};
+function closeMenu() {
+  const m = $('#hotm');
+  if (m) m.remove();
+  document.removeEventListener('pointerdown', offMenu, true);
+}
+function setSet(d, abs) {
+  H.set = abs != null ? abs : (H.set + d + SETS) % SETS;
+  persist();
+  paint();
+}
+// ---------- подключение к столу ----------
+async function mount(el) {
+  host = el;
+  await load();
+  paint();
+  if (el._hot) return;
+  el._hot = true;
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.thbsk) return $('#bskBtn') && $('#bskBtn').click();
+    if (b.dataset.hset) return setSet(Number(b.dataset.hset));
+    if (b.dataset.hslot !== undefined) {
+      const s = slotOf(Number(b.dataset.hslot));
+      return s ? run(s) : menu(Number(b.dataset.hslot), e.clientX, e.clientY);
+    }
+  });
+  el.addEventListener('contextmenu', e => {
+    const b = e.target.closest('[data-hslot]');
+    e.preventDefault();
+    if (b) menu(Number(b.dataset.hslot), e.clientX, e.clientY);
+  });
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault();
+      setSet(e.deltaY > 0 ? 1 : -1);
+    },
+    { passive: false }
+  );
+  el.addEventListener('dragover', e => {
+    if (e.target.closest('[data-hslot]') && e.dataTransfer && [...e.dataTransfer.types].includes('text/vtt-hot')) {
+      e.preventDefault();
+      e.target.closest('[data-hslot]').classList.add('drop');
+    }
+  });
+  el.addEventListener('dragleave', e => {
+    const b = e.target.closest('[data-hslot]');
+    if (b) b.classList.remove('drop');
+  });
+  el.addEventListener('drop', e => {
+    const b = e.target.closest('[data-hslot]');
+    if (!b || !e.dataTransfer) return;
+    let o = null;
+    try {
+      o = JSON.parse(e.dataTransfer.getData('text/vtt-hot') || 'null');
+    } catch (er) {
+      o = null;
+    }
+    if (!o) return;
+    e.preventDefault();
+    put(Number(b.dataset.hslot), o);
+    toast(`Ячейка ${KEYS[b.dataset.hslot]}: ${o.name}`);
+  });
+}
+// «±0» на панели повторяет кнопку модификаторов в шапке
+if (typeof MutationObserver !== 'undefined')
+  setTimeout(() => {
+    const b = $('#bskBtn');
+    if (b)
+      new MutationObserver(() => $$('[data-thbsk]').forEach(x => (x.textContent = b.textContent))).observe(b, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+  }, 0);
+// клавиши: 1…0 — ячейки текущего набора, Shift+цифра — набор (только на столе ведущего и вне полей ввода)
+document.addEventListener('keydown', e => {
+  if (!host || !host.isConnected || TS.player || !H || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  if (!m) return;
+  const a = document.activeElement;
+  if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+  if (document.querySelector('#mdl')) return;
+  const i = (Number(m[1]) + 9) % 10;
+  e.preventDefault();
+  if (e.shiftKey) return setSet(0, i);
+  const s = slotOf(i);
+  if (s) run(s);
+});
+const Hotbar = {
+  mount,
+  run,
+  put: (i, s) => load().then(() => put(i, s)),
+  slot: i => slotOf(i),
+  get data() {
+    return H;
+  },
+  fromButton,
+  // доступ к столу задает table.js
+  T: null,
+};
+export { Hotbar };
+reg({ Hotbar: () => Hotbar });

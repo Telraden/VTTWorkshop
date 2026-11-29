@@ -144,7 +144,7 @@ const FOM2 = (() => {
       add(
         (d.options || {}).freeRace || pts.every(([k]) => r.skills.includes(k)),
         'race',
-        'Очки народа только в связанные умения: ' + r.skills.join(', ')
+        'Очки народа только в связанные навыки: ' + r.skills.join(', ')
       );
     }
     add(

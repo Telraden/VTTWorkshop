@@ -95,7 +95,7 @@ const { chromium } = require('playwright');
   }
   await step('tgt', () => p.selectOption('[data-ttgt]', { label: 'Ст1' }));
   await p.waitForTimeout(400);
-  const idx = async re => p.$$eval('[data-tatk]', (x, re) => x.findIndex(y => new RegExp(re).test(y.textContent)), re);
+  const idx = async re => p.$$eval('[data-tatk]', (x, re) => x.findIndex(y => new RegExp(re).test(y.textContent + ' ' + y.title)), re);
   const last = async (n = 1) =>
     await p.$$eval(
       '.tb-alog li',
@@ -132,8 +132,12 @@ const { chromium } = require('playwright');
   console.log(' хиты и x:', await hp());
   await step('sup', () => p.selectOption('[data-ttman="a"]', 'aoa_supp'));
   const n0 = await p.$$eval('.tb-alog li', x => x.length);
+  // сколько ярдов отбросило цель, решают кости; для зоны подавления место задается явно:
+  // цель в двух клетках за соседом — в ярд от цели не попадает никто, запись одна
   await p.evaluate(() => {
-    Table._dbg().sc.atkLog = [];
+    const sc = Table._dbg().sc;
+    sc.atkLog = [];
+    sc.tokens[1].x = sc.tokens[2].x + sc.grid.size * 2;
   });
   await step('supf', async () => p.click(`[data-tatk="${await idx('Shotgun')}"]`));
   await p.waitForTimeout(800);

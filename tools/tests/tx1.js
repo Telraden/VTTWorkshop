@@ -76,6 +76,9 @@ const { chromium } = require('playwright');
   }
   for (const n of ['Первый', 'Второй', 'Третий']) await step('add ' + n, () => p.click(`[data-taddc] >> text=${n}`));
   await step('left', () => p.click('[data-tui="left"]'));
+  // активные нити кампании — во вкладке «Журналы» боковой панели
+  await step('journal', () => p.click('[data-ttab="journal"]'));
+  await p.waitForTimeout(300);
   console.log('нити:', await p.$$eval('.tb-q', x => x.map(y => y.innerText.replace(/\n+/g, ' / ')).join(' || ')));
   if (await p.$('[data-tqg]')) {
     await step('qopen', () => p.click('summary:has-text("Активные нити")'));
@@ -129,8 +132,8 @@ const { chromium } = require('playwright');
   await p.mouse.click(sx, sy, { button: 'right' });
   await p.waitForTimeout(400);
   await step('party', async () => {
-    await p.click('#tkm .tkm-more > summary'); // редкие действия меню токена — в «Еще»
-    await p.click('#tkm [data-k="party"]');
+    await p.click('.tb-hud [data-hud="more"]'); // редкие действия кругового меню токена — в «Еще»
+    await p.click('.tb-hud [data-hmore="party"]');
   });
   console.log(
     'партия:',

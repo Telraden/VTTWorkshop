@@ -19,6 +19,7 @@ import {
   toast,
   uiFonts,
   uid,
+  askOk,
 } from './util.js';
 import { Foundry } from './foundry.js';
 import { GURPS4 } from './engine-gurps.js';
@@ -29,6 +30,7 @@ import { printSheet, sheetHtml } from './sheet-export.js';
 function exportTab(root, c, S, E, save) {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
   const { sheetPdf, snap } = G$;
+  root.classList.add('ex-tab');
   root.innerHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печатного листа настраивается во вкладке «Макет» → «Печать».</p>\
     <div class="sgrid">
     <div class="sys"><b>PDF листа</b><small>Все вкладки листа подряд, ничего не обрезается. Так же, как кнопка PDF в шапке.</small>\
@@ -44,7 +46,7 @@ function exportTab(root, c, S, E, save) {
     <button type="button" class="sys" data-ex="html"><b>HTML-файл листа</b><small>Один файл со всеми вкладками, стилями и картинками внутри. \
     Открывается в любом браузере, подстраивается под ширину окна, печатается альбомно.</small>\
     <span class="btn ghost sm">Сохранить HTML</span></button>
-    <button type="button" class="sys" data-ex="pdf"><b>PDF с полями (A4)</b><small>По печатному шаблону. Стресс, мана, последствия, жетоны и заметки \
+    <button type="button" class="sys" data-ex="pdf"><b>PDF с полями (A4)</b><small>По макету печати. Стресс, мана, последствия, жетоны и заметки \
     остаются заполняемыми. Длинные тексты ужимаются под лист.</small>\
     <span class="btn ghost sm">Сохранить PDF с полями</span></button>
     <button type="button" class="sys" data-ex="paper">\
@@ -194,7 +196,7 @@ function exportTab(root, c, S, E, save) {
     if (!b) return;
     if (b.dataset.utdel || e.target.closest('[data-utdel]')) {
       const id = (e.target.closest('[data-utdel]') || b).dataset.utdel;
-      if (!confirm('Удалить свою тему?')) return;
+      if (!(await askOk('Удалить свою тему?'))) return;
       G$.USER_THEMES = USER_THEMES.filter(t => t.id !== id);
       await api.kvSet('sheet-themes', USER_THEMES);
       if (c.theme === id) c.theme = 'sea-night';

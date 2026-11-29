@@ -1,8 +1,9 @@
 import { G$, reg } from './reg.js';
-import { HTM, Dice, esc, h, icon, roll, rollAny, sign, toast } from './util.js';
+import { HTM, Dice, dmgMin, esc, h, icon, roll, rollAny, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { Sys } from './systems.js';
+import { TS } from './table-state.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
 // Боковой быстрый лист: персонаж под рукой на любом экране (стол, другой лист, конструктор)
@@ -13,6 +14,8 @@ const Quick = (() => {
     c = null,
     S = null;
   const LAST = 'vtt:lastChar';
+  // перерисовка после нажатия: боковой быстрый лист или окно персонажа, в котором нажали
+  let redraw = () => draw();
   const remember = id => {
     try {
       localStorage.setItem(LAST, id);
@@ -73,13 +76,15 @@ const Quick = (() => {
     await pick();
     draw();
   }
-  function persist() {
-    c.updated = new Date().toISOString();
-    api.charSave(c);
-    if (typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.char && G$.state.char.id === c.id) {
-      if (typeof G$.snap === 'function') G$.snap(c);
+  function persist(ch = c) {
+    ch.updated = new Date().toISOString();
+    api.charSave(ch);
+    if (typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.char && G$.state.char.id === ch.id) {
+      if (typeof G$.snap === 'function') G$.snap(ch);
       G$.render();
     }
+    // стол и другие окна быстрого листа перерисовываются
+    document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: ch.id, char: ch } }));
   }
   async function draw() {
     if (!el) return;
@@ -93,6 +98,8 @@ const Quick = (() => {
       el.innerHTML = head + '<p class="muted">Нет персонажей.</p>';
       return;
     }
+    // чей это лист — для перетаскивания бросков на панель быстрых действий
+    el.dataset.qcid = c.id;
     // вид быстрого листа дает движок системы (метод quick); у FoM2 он встроен ниже
     {
       const E = Sys.eng(S);
@@ -106,6 +113,10 @@ const Quick = (() => {
       el.innerHTML = head + '<p class="muted">Быстрый лист для этой системы еще не готов.</p>';
       return;
     }
+    el.innerHTML = head + fomBody(S, c);
+  }
+  // вид FoM2 (у остальных систем его дает движок, метод quick)
+  function fomBody(S, c) {
     const D = c.data,
       v = FOM2.skills(S, D),
       R = FOM2.resources(S, D),
@@ -115,67 +126,68 @@ const Quick = (() => {
     const sk = Object.entries(v)
       .filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
-    el.innerHTML =
-      head +
-      HTM`<div class="q-body">
+    return HTM`<div class="q-body">
       <div class="q-row"><b class="q-n">${esc(c.name || 'Без имени')}</b><span class="q-fate">Жетоны <button type="button" class="x" \
-        data-qf="-1">${icon('minus')}</button>\
-        <output>${fate}</output><button type="button" class="x" data-qf="1">${icon('plus')}</button><small class="muted">обн. ${rf}</small>\
-        </span></div>
+      data-qf="-1">${icon('minus')}</button>\
+      <output>${fate}</output><button type="button" class="x" data-qf="1">${icon('plus')}</button><small class="muted">обн. ${rf}</small>\
+      </span></div>
       <h4>Аспекты</h4><ul class="q-asp">${
-        D.aspects
+        (D.aspects || [])
           .filter(a => a.name)
           .map(a => `<li><small class="muted">${esc(a.slot)}</small>${esc(a.name)}</li>`)
           .join('') || '<li class="muted">—</li>'
       }</ul>
       \
-        <h4>Треки</h4>${['phys', 'ment', 'mana']
-          .map(k => `<div class="q-tr"><span>${esc(R[k].name)}</span><span class="q-bx">${box(k, R[k].max)}</span></div>`)
-          .join('')}\
-        
+      <h4>Треки</h4>${['phys', 'ment', 'mana']
+        .map(k => `<div class="q-tr"><span>${esc(R[k].name)}</span><span class="q-bx">${box(k, R[k].max)}</span></div>`)
+        .join('')}\
+      
       \
-        ${
-          S.consequences.some(q => (D.cons || {})[q.id])
-            ? HTM`<h4>Последствия</h4><ul class="q-asp">${S.consequences
-                .filter(q => (D.cons || {})[q.id])
-                .map(q => `<li><small class="muted">${esc(q.name)} (${q.value})</small>${esc(D.cons[q.id])}</li>`)
-                .join('')}\
-              </ul>`
-            : ''
-        }\
-        
+      ${
+        (S.consequences || []).some(q => (D.cons || {})[q.id])
+          ? HTM`<h4>Последствия</h4><ul class="q-asp">${S.consequences
+              .filter(q => (D.cons || {})[q.id])
+              .map(q => `<li><small class="muted">${esc(q.name)} (${q.value})</small>${esc(D.cons[q.id])}</li>`)
+              .join('')}\
+            </ul>`
+          : ''
+      }\
+      
       \
-        <h4>Навыки</h4>\
-        <div class="q-sk">${sk
-          .map(
-            ([k, n]) =>
-              HTM`<button type="button" data-qr="${esc(k)}" title="Бросок 4dF ${sign(n)}"><span>${esc(k)}</span><b>${sign(n)}</b>\
-                </button>`
-          )
-          .join('')}\
-        <button \
-        type="button" data-qr="" title="Навык на +0">\
-        <span>Другой навык</span><b>+0</b></button></div>
+      <h4>Навыки</h4>\
+      <div class="q-sk">${sk
+        .map(
+          ([k, n]) =>
+            HTM`<button type="button" data-qr="${esc(k)}" title="Бросок 4dF ${sign(n)}"><span>${esc(k)}</span><b>${sign(n)}</b>\
+              </button>`
+        )
+        .join('')}\
+      <button \
+      type="button" data-qr="" title="Навык на +0">\
+      <span>Другой навык</span><b>+0</b></button></div>
       <h4>Трюки</h4><ul class="q-st">${
         FOM2.allStunts(S, D)
           .map(s => `<li title="${esc(s.text || '')}">${esc(s.name)}${s.skill ? ` <small class="muted">${esc(s.skill)}</small>` : ''}</li>`)
           .join('') || '<li class="muted">—</li>'
       }\
-        </ul>
+      </ul>
       \
-        <div class="row gap">\
-        <button type="button" class="btn ghost sm" data-qopen="1">${icon('sheet')}Полный лист</button></div></div>`;
+      <div class="row gap">\
+      <button type="button" class="btn ghost sm" data-qopen="1">${icon('sheet')}Полный лист</button></div></div>`;
   }
   function bindDice() {
-    const D = c.data;
+    const cc = c,
+      SS = S,
+      D = cc.data,
+      rd = redraw;
     Dice.fate = {
-      get: () => D.fate ?? FOM2.refresh(S, D),
+      get: () => D.fate ?? FOM2.refresh(SS, D),
       spend: () => {
-        const f = D.fate ?? FOM2.refresh(S, D);
+        const f = D.fate ?? FOM2.refresh(SS, D);
         if (f < 1) return false;
         D.fate = f - 1;
-        persist();
-        draw();
+        persist(cc);
+        rd();
         return true;
       },
     };
@@ -194,7 +206,7 @@ const Quick = (() => {
     const D = c.data;
     if (b.dataset.qg) {
       const [t, n] = b.dataset.qg.split('|');
-      return rollAny({ kind: 'gurps', title: `${c.name}: ${t}`, target: Number(n) });
+      return rollAny({ kind: 'gurps', title: `${c.name}: ${t}`, target: Number(n), who: c.name || '' });
     }
     if (b.dataset.qd) {
       const [t, n, k, a] = b.dataset.qd.split('|'),
@@ -203,6 +215,7 @@ const Quick = (() => {
       return rollAny({
         kind: 'd20',
         title: `${c.name}: ${t}`,
+        who: c.name || '',
         mod: Number(n) + f.mod,
         adv: f.adv,
         detail: f.why.length ? 'Состояния: ' + f.why.join(', ') : '',
@@ -215,7 +228,7 @@ const Quick = (() => {
         const r = E.quickClick(S, c, b);
         if (r === true) {
           persist();
-          return draw();
+          return redraw();
         }
         if (r) return;
       }
@@ -224,12 +237,12 @@ const Quick = (() => {
       const [k, n] = b.dataset.qhp.split('|');
       D[k] = Math.max(0, (Number(D[k]) || 0) + Number(n));
       persist();
-      return draw();
+      return redraw();
     }
     if (b.dataset.qf) {
       D.fate = Math.max(0, (D.fate ?? FOM2.refresh(S, D)) + Number(b.dataset.qf));
       persist();
-      return draw();
+      return redraw();
     }
     if (b.dataset.qt) {
       // как на вкладке «Ресурсы»: щелчок по ячейке N заполняет счетчик до N (повторный — до N−1); у маны горят оставшиеся пункты
@@ -243,7 +256,7 @@ const Quick = (() => {
         nu = mana ? max - t : t;
       D.tracks[k] = Array.from({ length: max }, (_, j) => (j < nu ? 1 : 0));
       persist();
-      return draw();
+      return redraw();
     }
     if (b.dataset.qr !== undefined) {
       bindDice();
@@ -405,7 +418,189 @@ const Quick = (() => {
     cid = c.id;
     onClick(e);
   }
-  return { toggle, follow, openFor, refresh: () => el && draw(), head, headClick };
+  // ---------- окна персонажей (как лист актера в Foundry): плавающие, их можно двигать и растягивать, открыто несколько ----------
+  const wins = new Map();
+  // нажатие выполняется для своего персонажа: на время разбора им подменяется персонаж бокового листа
+  function swap(X, fn) {
+    const k = [c, S, cid, redraw];
+    c = X.c;
+    S = X.S;
+    cid = X.c.id;
+    redraw = X.draw;
+    try {
+      return fn();
+    } finally {
+      [c, S, cid, redraw] = k;
+    }
+  }
+  // тот же объект персонажа, что у стола и открытого листа: правка видна везде сразу
+  async function charOf(id) {
+    const T = TS.chars;
+    if (T && T[id]) return T[id];
+    if (G$.state && G$.state.char && G$.state.char.id === id) return G$.state.char;
+    return api.charLoad(id);
+  }
+  async function winBody(X) {
+    const E = Sys.eng(X.S);
+    if (E && E.lib) await E.lib(X.S);
+    let body = E && E.quick ? E.quick(X.S, X.c, '') : X.S.engine === 'fate-fom2' ? fomBody(X.S, X.c) : '';
+    // «Полный лист» внизу вида движка заменяют кнопки шапки окна
+    body = body.replace(/<div class="row gap">\s*<button type="button" class="btn ghost sm" data-qopen="1">[\s\S]*?<\/div>/, '');
+    const eng = G$.Conds ? G$.Conds.eng(X.c.system) : '',
+      cnd = G$.Conds ? G$.Conds.chips(eng, X.c.data, { rounds: true }) : '';
+    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>`;
+  }
+  // атаки и урон в окне персонажа: те же броски, что на листе (кнопки data-wroll: бросок и перетаскивание на панель стола)
+  function atkHTML(X, E) {
+    if (!E || !E.strikeList || E.fate) return '';
+    let L = [];
+    try {
+      L = E.strikeList(X.S, X.c.data) || [];
+    } catch (e) {
+      return '';
+    }
+    if (!L.length) return '';
+    const who = X.c.name || '',
+      w = sp => esc(JSON.stringify({ ...sp, who }));
+    return HTM`<h4>Атаки</h4><div class="qw-atk">${L.slice(0, 24)
+      .map(a => {
+        const hit =
+            a.kind === 'gurps'
+              ? { kind: 'gurps', title: `${a.name}: атака`, target: Number(a.hit) || 10, tags: ['atk'] }
+              : { kind: 'd20', title: `${a.name}: атака`, mod: Number(a.hit) || 0, tags: ['atk'] },
+          dm = a.dmg
+            ? {
+                kind: 'expr',
+                title: `Урон: ${a.name}`,
+                expr: a.mul > 1 ? `(${a.dmg})*${a.mul}` : a.dmg,
+                ...(a.kind === 'gurps' ? dmgMin(a.raw || a.dmg) : {}),
+              }
+            : null;
+        return HTM`<div class="qw-arow"><span title="${esc(a.name)}">${esc(a.name)}</span><button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${
+          a.kind === 'gurps' ? esc(String(a.hit)) : sign(Number(a.hit) || 0)
+        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' title="Бросок урона">${esc(a.raw || a.dmg)}</button>` : ''}</div>`;
+      })
+      .join('')}</div>`;
+  }
+  async function winDraw(X) {
+    if (!X.el.isConnected) return;
+    const b = X.el.querySelector('.qw-b'),
+      top = b ? b.scrollTop : 0,
+      c0 = X.c;
+    X.el.querySelector('.qw-nm').textContent = c0.name || 'Без имени';
+    const pic = X.el.querySelector('.qw-pic');
+    pic.innerHTML = c0.portrait ? `<img src="${esc(c0.portrait)}" alt="">` : icon('character');
+    // сверху — избранные броски персонажа (fav.js)
+    b.innerHTML = (G$.Fav ? G$.Fav.quickHtml(X.id) : '') + (await winBody(X));
+    b.scrollTop = top;
+  }
+  async function win(id, at) {
+    const old = wins.get(id);
+    if (old && old.el.isConnected) {
+      old.el.style.zIndex = String(++zTop);
+      return old.el;
+    }
+    const ch = await charOf(id);
+    if (!ch) return toast('Персонаж не найден', 'bad');
+    const S0 = await api.sysGet(ch.system);
+    const n = wins.size,
+      x = at ? at[0] : Math.max(8, Math.min(innerWidth - 380, 120 + n * 28)),
+      y = at ? at[1] : Math.max(60, Math.min(innerHeight - 300, 110 + n * 28));
+    const box = h(
+      HTM`<section class="qwin" data-qcid="${esc(id)}" role="dialog" aria-label="Окно персонажа" style="left:${x}px;top:${y}px;z-index:${++zTop}">\
+        <header class="qw-h"><span class="qw-pic"></span><b class="qw-nm"></b><span class="sp"></span>\
+        <button type="button" class="x" data-qwopen="tab" title="Открыть полный лист (здесь, вместо стола)">${icon('sheet')}</button>\
+        <button type="button" class="x" data-qwopen="win" title="Открыть полный лист в отдельном окне">${icon('u-window-detach')}</button>\
+        <button type="button" class="x" data-qwx="1" title="Закрыть окно (Esc)">${icon('close')}</button></header><div class="qw-b q-body"></div></section>`
+    );
+    document.body.appendChild(box);
+    const X = { id, c: ch, S: S0, el: box, draw: () => winDraw(X) };
+    wins.set(id, X);
+    box.addEventListener('pointerdown', () => (box.style.zIndex = String(++zTop)));
+    // перетаскивание за шапку
+    box.querySelector('.qw-h').addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const r = box.getBoundingClientRect(),
+        ox = e.clientX - r.left,
+        oy = e.clientY - r.top;
+      const mv = ev => {
+        box.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
+        box.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+    });
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.qwx) return winClose(id);
+      if (b.dataset.qwopen === 'tab') {
+        return G$.go('char', { charId: id, tab: 'sheet', char: null });
+      }
+      if (b.dataset.qwopen === 'win') {
+        if (G$.flushAll) await G$.flushAll({ final: false });
+        return api.winOpen({ view: 'char', charId: id, tab: 'sheet', title: X.c.name || 'Лист' });
+      }
+      if ((b.dataset.cnd || b.dataset.cndadd !== undefined) && G$.Conds) {
+        G$.Conds.click(b, G$.Conds.eng(X.c.system), X.c.data, async () => {
+          persist(X.c);
+          X.draw();
+        });
+        return;
+      }
+      swap(X, () => onClick({ target: b }));
+    });
+    await X.draw();
+    return box;
+  }
+  let zTop = 60;
+  function winClose(id) {
+    const X = wins.get(id);
+    if (X) X.el.remove();
+    wins.delete(id);
+  }
+  // правка персонажа в другом месте (стол, другое окно, боковой лист) — окна этого персонажа перерисовываются
+  document.addEventListener('vtt-char', e => {
+    const d = e.detail || {},
+      X = wins.get(d.id);
+    if (!X) return;
+    if (d.char && d.char !== X.c) X.c = d.char;
+    X.draw();
+  });
+  // Esc закрывает верхнее окно персонажа, если поверх нет диалога
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !wins.size || document.querySelector('#mdl, .modal, #jump, .tb-hud')) return;
+    const top = [...wins.values()].sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex))[0];
+    if (top) winClose(top.id);
+  });
+  // повторить нажатие кнопки быстрого листа для персонажа (панель быстрых действий стола)
+  async function replay(id, attrs) {
+    const ch = await charOf(id);
+    if (!ch) return toast('Персонаж не найден', 'bad');
+    const S0 = await api.sysGet(ch.system),
+      E = Sys.eng(S0);
+    if (E && E.lib) await E.lib(S0);
+    const b = document.createElement('button');
+    for (const [k, v] of Object.entries(attrs || {})) b.dataset[k] = v;
+    const X = { id, c: ch, S: S0, draw: () => (wins.get(id) ? wins.get(id).draw() : null) };
+    swap(X, () => onClick({ target: b }));
+  }
+  return {
+    toggle,
+    follow,
+    openFor,
+    refresh: () => el && draw(),
+    head,
+    headClick,
+    win,
+    winClose,
+    replay,
+    wins: () => [...wins.keys()],
+  };
 })();
 
 export { Quick };

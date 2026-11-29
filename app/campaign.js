@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { HTM, $, esc, icon, toast, uid } from './util.js';
+import { HTM, $, esc, icon, normQ, toast, uid, askOk } from './util.js';
 import { Tpl } from './tpl.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Campaign: () => Campaign });
@@ -343,7 +343,11 @@ const Campaign = (() => {
   // ---------- виджет «Журналы» (книга со страницами) ----------
   let book = null,
     pageIx = 0,
-    q = '';
+    q = '',
+    jf = ''; // фильтр записей: '' все, 'quest' все квесты, 'main', 'side', 'active'
+  const QK = { note: 'Запись', main: 'Основной квест', side: 'Побочный квест' },
+    QS = { active: 'Активен', done: 'Выполнен', failed: 'Провален' },
+    isQ = n => n.kind === 'main' || n.kind === 'side';
   function books() {
     C.books = C.books && C.books.length ? C.books : ['Дневник'];
     (C.journal || []).forEach(n => {
@@ -355,22 +359,52 @@ const Campaign = (() => {
     if (blank) return `<h3>Журнал</h3><div class="ffb" style="height:24em" data-ff="m" data-fn="journal" data-fv=""></div>`;
     const B = books();
     if (!B.includes(book)) book = B[0];
-    const all = (C.journal || []).filter(n => n.book === book && (!q || (n.title + ' ' + n.text).toLowerCase().includes(q)));
+    const all = (C.journal || [])
+      .filter(
+        n => n.book === book && (!q || normQ([n.title, n.text, ...(n.steps || []).map(x => x.game + ' ' + x.text)].join(' ')).includes(q))
+      )
+      .filter(n => !jf || (jf === 'quest' && isQ(n)) || (jf === 'active' && isQ(n) && (n.status || 'active') === 'active') || n.kind === jf)
+      // квесты по порядку: активные, потом выполненные и проваленные; обычные записи — как были
+      .map((n, i) => [n, i])
+      .sort(([a, i], [b, j]) => {
+        const r = x => (isQ(x) ? ((x.status || 'active') === 'active' ? 0 : 1) : 2);
+        return jf ? r(a) - r(b) || i - j : i - j;
+      })
+      .map(([n]) => n);
     const per = Number(it.p.spread ?? 2) || 1,
       pages = Math.max(1, Math.ceil(all.length / per));
     pageIx = Math.min(pageIx, pages - 1);
     const shown = all.slice(pageIx * per, pageIx * per + per);
     const entry = (n, i) =>
       HTM`<article class="jpage" data-jid="${n.id}"><div class="jp-num">${pageIx * per + i + 1}</div>
-      <input class="jt" data-j="title" value="${esc(n.title)}" placeholder="Заголовок записи">
+      <div class="jq-row${isQ(n) ? ' q ' + (n.status || 'active') : ''}"><select data-j="kind" title="Вид записи">${Object.entries(QK)
+        .map(([k, v]) => `<option value="${k}"${(n.kind || 'note') === k ? ' selected' : ''}>${v}</option>`)
+        .join('')}</select>${
+        isQ(n)
+          ? `<select data-j="status" title="Статус квеста">${Object.entries(QS)
+              .map(([k, v]) => `<option value="${k}"${(n.status || 'active') === k ? ' selected' : ''}>${v}</option>`)
+              .join('')}</select>`
+          : ''
+      }</div>
+      <input class="jt" data-j="title" value="${esc(n.title)}" placeholder="${isQ(n) ? 'Название квеста' : 'Заголовок записи'}">${
+        isQ(n)
+          ? `<div class="jq-meta"><input data-j="giver" value="${esc(n.giver || '')}" placeholder="Кто дал"><input data-j="reward" value="${esc(n.reward || '')}" placeholder="Награда"></div>`
+          : ''
+      }
       <div class="jp-meta">\
-        <span title="Дата в игре">${icon('journal')} ${esc(n.game || '—')}</span>${
-          n.date ? `<span title="Дата за столом" class="muted">${esc(n.date)}</span>` : ''
-        }<button \
+        ${icon('journal')}<input class="jsd" data-j="game" value="${esc(n.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input \
+        class="jsd jdd muted" data-j="date" value="${esc(n.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button \
         type="button" class="x" data-jstamp="${n.id}" title="Поставить текущую дату кампании">⌚</button>\
         <button type="button" class="x" data-jdel="${n.id}" title="Удалить запись">×</button></div>
       <textarea data-j="text" placeholder="Что случилось…" \
-        data-ff="m" data-fn="journal_${n.id}" data-fv="${esc(n.text)}">${esc(n.text)}</textarea>\
+        data-ff="m" data-fn="journal_${n.id}" data-fv="${esc(n.text)}">${esc(n.text)}</textarea>${(n.steps || [])
+          .map(
+            x =>
+              `<div class="jstep" data-jsid="${x.id}"><div class="jp-meta"><input class="jsd" data-js="game" value="${esc(x.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input class="jsd jdd muted" data-js="date" value="${esc(x.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button type="button" class="x" data-jsstamp="${x.id}" title="Поставить текущую дату кампании">⌚</button><button type="button" class="x" data-jsdel="${x.id}" title="Удалить эту точку">×</button></div><textarea data-js="text" placeholder="Что случилось дальше…">${esc(x.text || '')}</textarea></div>`
+          )
+          .join(
+            ''
+          )}<button type="button" class="btn ghost sm jstep-add" data-jsadd="${n.id}" title="Добавить в эту запись новую точку со своей датой">${icon('plus')}Дописать (новая дата)</button>\
         </article>`;
     return HTM`<div class="jhead"><h3>Журналы</h3><nav class="stabs">${B.map(
       b => `<button type="button" class="stab${b === book ? ' on' : ''}" data-jbook="${esc(b)}">${esc(b)}</button>`
@@ -379,7 +413,7 @@ const Campaign = (() => {
       type="button" class="stab add" data-jbookadd="1" title="Новый журнал">+</button>\
       </nav></div>
       <div class="jtools"><input class="jq" id="jq" placeholder="Поиск по записям" value="${esc(q)}">\
-      <button type="button" class="btn sm" data-jadd="1">${icon('plus')}Новая запись</button>${
+      <button type="button" class="btn sm" data-jadd="1">${icon('plus')}Новая запись</button><button type="button" class="btn ghost sm" data-jadd="main" title="Новый основной квест">+ основной квест</button><button type="button" class="btn ghost sm" data-jadd="side" title="Новый побочный квест">+ побочный квест</button>${
         B.length > 1
           ? HTM`<button type="button" class="btn ghost sm" data-jbookren="1">Переименовать</button><button type="button" class="btn ghost sm" data-jbookdel="1">Удалить \
             журнал</button>`
@@ -387,6 +421,18 @@ const Campaign = (() => {
       }\
       </div>
       \
+      <div class="seg jfilt" role="radiogroup" aria-label="Какие записи показать">${[
+        ['', 'Все'],
+        ['quest', 'Квесты'],
+        ['main', 'Основные'],
+        ['side', 'Побочные'],
+        ['active', 'Активные'],
+      ]
+        .map(
+          ([k, n]) =>
+            `<button type="button" role="radio" aria-checked="${jf === k}" class="${jf === k ? 'on' : ''}" data-jf="${k}">${n}</button>`
+        )
+        .join('')}</div>
       <div class="jspread per${per}">${
         shown.map(entry).join('') ||
         HTM`<div class="jpage empty"><p class="muted">${
@@ -480,10 +526,12 @@ const Campaign = (() => {
       return true;
     }
     if (b.dataset.callogclr) {
-      if (!confirm('Очистить журнал прошедшего времени?')) return true;
-      cal().log = [];
-      touched();
-      save(true);
+      askOk('Очистить журнал прошедшего времени?').then(ok => {
+        if (!ok) return;
+        cal().log = [];
+        touched();
+        save(true);
+      });
       return true;
     }
     if (b.dataset.jbook) {
@@ -529,18 +577,28 @@ const Campaign = (() => {
     }
     if (b.dataset.jbookdel) {
       const cnt = (C.journal || []).filter(x => x.book === book).length;
-      if (!confirm(`Удалить журнал «${book}»${cnt ? ` и ${cnt} записей в нем` : ''}?`)) return true;
-      C.journal = (C.journal || []).filter(x => x.book !== book);
-      C.books = C.books.filter(x => x !== book);
-      book = null;
-      save(true);
+      askOk(`Удалить журнал «${book}»${cnt ? ` и ${cnt} записей в нем` : ''}?`).then(ok => {
+        if (!ok) return;
+        C.journal = (C.journal || []).filter(x => x.book !== book);
+        C.books = C.books.filter(x => x !== book);
+        book = null;
+        save(true);
+      });
+      return true;
+    }
+    if (b.dataset.jf !== undefined) {
+      jf = b.dataset.jf;
+      pageIx = 0;
+      rerender();
       return true;
     }
     if (b.dataset.jadd) {
       books();
+      const qk = b.dataset.jadd === 'main' || b.dataset.jadd === 'side' ? b.dataset.jadd : '';
       (C.journal = C.journal || []).unshift({
         id: uid(),
         book,
+        ...(qk ? { kind: qk, status: 'active' } : {}),
         title: '',
         game: C.calendar ? stamp() : '',
         date: new Date().toLocaleDateString('ru-RU'),
@@ -561,10 +619,40 @@ const Campaign = (() => {
       save(true);
       return true;
     }
-    if (b.dataset.jdel) {
-      if (!confirm('Вырвать эту страницу?')) return true;
-      C.journal = C.journal.filter(n => n.id !== b.dataset.jdel);
+    if (b.dataset.jsadd) {
+      const n = (C.journal || []).find(x => x.id === b.dataset.jsadd);
+      if (!n) return true;
+      const id = uid();
+      (n.steps = n.steps || []).push({ id, game: C.calendar ? stamp() : '', date: new Date().toLocaleDateString('ru-RU'), text: '' });
       save(true);
+      setTimeout(() => {
+        const t = $(`.jstep[data-jsid="${id}"] textarea`);
+        if (t) t.focus();
+      }, 50);
+      return true;
+    }
+    if (b.dataset.jsstamp || b.dataset.jsdel) {
+      const id = b.dataset.jsstamp || b.dataset.jsdel,
+        n = (C.journal || []).find(x => (x.steps || []).some(y => y.id === id));
+      if (!n) return true;
+      if (b.dataset.jsstamp) {
+        n.steps.find(y => y.id === id).game = stamp();
+        save(true);
+      } else
+        askOk('Удалить эту точку записи?').then(ok => {
+          if (!ok) return;
+          n.steps = n.steps.filter(y => y.id !== id);
+          save(true);
+        });
+      return true;
+    }
+    if (b.dataset.jdel) {
+      const jid = b.dataset.jdel;
+      askOk('Вырвать эту страницу?').then(ok => {
+        if (!ok) return;
+        C.journal = C.journal.filter(n => n.id !== jid);
+        save(true);
+      });
       return true;
     }
     if (b.dataset.jpg) {
@@ -575,8 +663,23 @@ const Campaign = (() => {
     return false;
   }
   function onInput(t, live) {
+    if (t.dataset && t.dataset.js && t.closest('[data-jsid]')) {
+      const id = t.closest('[data-jsid]').dataset.jsid,
+        n = (C.journal || []).find(x => (x.steps || []).some(y => y.id === id));
+      if (n) n.steps.find(y => y.id === id)[t.dataset.js] = t.value;
+      save(false);
+      return true;
+    }
+    if (t.dataset && t.dataset.j && t.closest('[data-jid]')) {
+      const n = (C.journal || []).find(x => x.id === t.closest('[data-jid]').dataset.jid);
+      if (!n) return true;
+      n[t.dataset.j] = t.value;
+      // вид и статус меняют вид записи — перерисовка; текст — без нее (курсор не теряется)
+      save(live && t.tagName === 'SELECT');
+      return true;
+    }
     if (t.id === 'jq') {
-      q = t.value.toLowerCase();
+      q = normQ(t.value.trim());
       pageIx = 0;
       clearTimeout(onInput.t);
       onInput.t = setTimeout(() => {

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, askText, esc, icon, toast } from './util.js';
+import { HTM, $, askText, esc, icon, toast, askOk } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ ICO_LIB: () => ICO_LIB, icoSrc: () => icoSrc, Icons: () => Icons }, { ICO_LIB: v => (ICO_LIB = v) });
 // Библиотека иконок: импорт (архив, папка, картинки), разделы, поиск, выбор иконки для любого элемента листа.
@@ -149,7 +149,7 @@ const Icons = (() => {
         return draw();
       }
       if (b.dataset.ipdel) {
-        if (!confirm('Удалить иконку из библиотеки? Там, где она стояла, станет пусто.')) return;
+        if (!(await askOk('Удалить иконку из библиотеки? Там, где она стояла, станет пусто.'))) return;
         await api.icoDelete(st.sel);
         st.sel = null;
         await load();

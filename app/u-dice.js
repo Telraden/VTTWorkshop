@@ -12,6 +12,16 @@ function face(x) {
 const die = (v, cls = '') => `<span class="face num ${cls}">${v}</span>`;
 // разбор выражения: 2d6+3, 4d6kh3, 2d20kl1, 4dF, d100, 1d8+1d6-1
 function parseExpr(src) {
+  // группа со множителем: «(1d8+1)*2+1d10» или «2*(1d8+1)» — каждое слагаемое группы умножается
+  const g0 = String(src || '')
+    .replace(/\s+/g, '')
+    .replace(/[×х]/g, '*');
+  const gm = g0.match(/^\((.+)\)\*(\d+)(.*)$/) || g0.match(/^(\d+)\*\((.+)\)(.*)$/);
+  if (gm) {
+    const [inner, k] = /^\(/.test(g0) ? [gm[1], Number(gm[2])] : [gm[2], Number(gm[1])],
+      rest = gm[3];
+    return [...parseExpr(inner).map(t => ({ ...t, m: (t.m || 1) * k })), ...(rest ? parseExpr(rest.replace(/^(?=[^+-])/, '+')) : [])];
+  }
   const s = String(src || '')
     .toLowerCase()
     .replace(/\s+/g, '')
@@ -45,8 +55,8 @@ function rollExpr(src) {
   const parts = [];
   for (const x of t) {
     if (x.c !== undefined) {
-      total += x.sg * x.c;
-      parts.push({ c: x.sg * x.c });
+      total += x.sg * x.c * (x.m || 1);
+      parts.push({ c: x.sg * x.c * (x.m || 1) });
       continue;
     }
     const r = Array.from({ length: x.n }, () => (x.f === 'F' ? [-1, 0, 1][rnd(3) - 1] : rnd(x.f)));
@@ -56,8 +66,8 @@ function rollExpr(src) {
       keep = ord.slice(0, x.kn).map(o => o[1]);
     }
     const sum = keep.reduce((a, i) => a + r[i], 0);
-    total += x.sg * sum;
-    parts.push({ f: x.f, r, keep, sg: x.sg });
+    total += x.sg * sum * (x.m || 1);
+    parts.push({ f: x.f, r, keep, sg: x.sg, m: x.m || 1 });
   }
   return { total, parts };
 }
@@ -71,12 +81,23 @@ function partsHTML(parts) {
             .map((v, i) =>
               p.f === 'F' ? face(v) : die(v, (p.keep.includes(i) ? '' : 'drop') + (v === p.f ? ' max' : v === 1 ? ' min' : ''))
             )
-            .join('')
+            .join('') +
+          (p.m > 1 ? `<span class="dmod">×${p.m}</span>` : '')
     )
     .join('');
 }
 
 // spec: {title, kind:'fate'|'d20'|'gurps'|'expr', mod, expr, adv:1|-1, dc, target, detail, system}
+// минимум урона GURPS по типу (Basic Set, с. 378): дробящий — не ниже 0, любой другой — не ниже 1
+const dmgMin = str => {
+  const t = (String(str || '').match(/\b(cr|cut|imp|pi\+\+|pi\+|pi-|pi|burn|tox|cor|fat|aff|spec)(?![a-z])/) || [])[1];
+  return t
+    ? {
+        min: t === 'cr' ? 0 : 1,
+        minNote: 'Отрицательная добавка не опускает урон ниже 0 у дробящего и ниже 1 у остальных типов (Basic Set, с. 378)',
+      }
+    : {};
+};
 function rollAny(spec) {
   const k = spec.kind || 'expr';
   let bnote = '';
@@ -105,13 +126,36 @@ function rollAny(spec) {
     r.res = rollExpr(spec.adv ? `2d20${spec.adv > 0 ? 'kh1' : 'kl1'}` : '1d20');
   } else if (k === 'gurps') r.res = rollExpr('3d6');
   else r.res = rollExpr(spec.expr || '1d20');
-  r.log = { title: r.title, total: 0, t: new Date().toLocaleTimeString().slice(0, 5) };
+  const now = new Date();
+  r.log = { title: r.title, total: 0, t: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') };
   rollLog.unshift(r.log);
   rollLog.length = Math.min(rollLog.length, 50);
   Dice.cur = r;
   showRoll();
   $('#dice').hidden = false;
   trayLog();
+  // бросок — в чат и окно игроков: кто видит — spec.vis или режим чата (открыто, только мастеру, вслепую)
+  const vis = spec.vis || Dice.vis || 'open';
+  if (vis !== 'open')
+    $('#dTitle').insertAdjacentHTML(
+      'beforeend',
+      ` <small class="d-vis">${vis === 'gm' ? 'только ведущему' : vis === 'self' ? 'только себе' : 'вслепую'}</small>`
+    );
+  document.dispatchEvent(
+    new CustomEvent('vtt-roll', {
+      detail: {
+        title: r.title,
+        total: r.log.total,
+        verdict: r.log.v || '',
+        vis,
+        who: spec.who || '',
+        expr: k === 'gurps' ? '3d6 против ' + spec.target : k === 'd20' ? 'd20' : spec.expr || '',
+        parts: r.res.parts,
+        detail: r.detail || '',
+        t: Date.now(),
+      },
+    })
+  );
   return r.log.total;
 }
 function roll(title, mod, detail = '') {
@@ -123,7 +167,9 @@ function showRoll() {
     k = sp.kind || 'expr',
     mod = Number(sp.mod) || 0,
     raw = r.res.total,
-    total = raw + (k === 'gurps' ? 0 : mod + r.bonus);
+    sum = raw + (k === 'gurps' ? 0 : mod + r.bonus),
+    // нижний предел итога (урон GURPS, Basic Set, с. 378: не ниже 0 у дробящего, не ниже 1 у остального)
+    total = sp.min != null && k !== 'gurps' ? Math.max(Number(sp.min), sum) : sum;
   let line = '',
     verdict = '';
   if (k === 'gurps') {
@@ -131,11 +177,24 @@ function showRoll() {
       m = tg - raw;
     const cs = raw <= 4 || (raw === 5 && tg >= 15) || (raw === 6 && tg >= 16),
       cf = raw === 18 || (raw === 17 && tg <= 15) || raw - tg >= 10;
-    verdict = cs ? 'Критический успех' : cf ? 'Критический провал' : raw <= tg ? `Успех на ${m}` : `Провал на ${-m}`;
+    // 17 и 18 — всегда провал, даже при навыке выше (Basic Set, с. 171, 348)
+    verdict = cs
+      ? 'Критический успех'
+      : cf
+        ? 'Критический провал'
+        : raw <= tg && raw < 17
+          ? `Успех на ${m}`
+          : raw >= 17 && raw <= tg
+            ? 'Провал: 17 — всегда провал'
+            : `Провал на ${-m}`;
     line = `${raw} против ${tg}`;
   } else {
-    line = HTM`${k === 'fate' ? sign(raw) : raw}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${r.bonus ? ` + ${r.bonus}` : ''} = <b>${k === 'fate' ? sign(total) : total}\
-      </b>`;
+    // без модификатора и прибавок — только итог («4», а не «4 = 4»)
+    line =
+      !mod && !r.bonus && total === sum && k !== 'fate'
+        ? HTM`<b>${total}</b>`
+        : HTM`${k === 'fate' ? sign(raw) : raw}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${r.bonus ? ` + ${r.bonus}` : ''} = <b>${k === 'fate' ? sign(total) : total}\
+          </b>${total !== sum ? ` <small title="${esc(sp.minNote || '')}">(${sum}, но не меньше ${total})</small>` : ''}`;
     if (k === 'fate') {
       const lad = Dice.ladder && Dice.ladder[Math.max(-2, Math.min(8, total))];
       if (lad) line += ` <small>${esc(lad)}</small>`;
@@ -377,7 +436,7 @@ const Basket = {
   add(name, v) {
     v = Number(v) || 0;
     if (!v) return;
-    this.items.push({ name: String(name || 'Поправка').slice(0, 60), v });
+    this.items.push({ name: String(name || 'Модификатор').slice(0, 60), v });
     this.paint();
   },
   take() {
@@ -513,9 +572,18 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rolldmg]');
   if (!b) return;
-  const m = String(b.dataset.rolldmg).match(/(\d+)d(?:6)?([+-]\d+)?/);
+  // урон с размером кости (D&D и PF2: «1d4+3», «(1d6)*2+1d8») — как есть; GURPS («2d+1 cut», «6dx4») — кости d6
+  const full = String(b.dataset.rolldmg).match(/^\s*([\d()+\-*×xdк\s]*\d[dк]\d+[\d()+\-*×xdк\s]*)/i);
+  if (full)
+    return rollAny({ kind: 'expr', title: 'Урон: ' + b.dataset.rolldmgt, expr: full[1].replace(/\s+/g, '').replace(/[×x](?=\d)/g, '*') });
+  const m = String(b.dataset.rolldmg).match(/(\d+)d(?:6)?([+-]\d+)?(?:\s*[x×*](\d+))?/);
   if (!m) return toast('Не понял урон: ' + b.dataset.rolldmg, 'bad');
-  rollAny({ kind: 'expr', title: 'Урон: ' + b.dataset.rolldmgt, expr: `${m[1]}d6${m[2] || ''}` });
+  rollAny({
+    kind: 'expr',
+    title: 'Урон: ' + b.dataset.rolldmgt,
+    expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
+    ...dmgMin(b.dataset.rolldmg),
+  });
 });
 // Броски прямо в тексте: [[/r 2d6+3]] или [[/r 2d6+3|Урон мечом]]; для GURPS [[/r 3d6 против 12|Зрение]].
 // Работает в любом тексте, который показывается (лор, итоги сессий, заметки, тексты листа), кроме полей правки.
@@ -583,26 +651,24 @@ function rollConfirm(sp) {
   const k = sp.kind || 'expr',
     bs = Basket.sum(),
     base = k === 'gurps' ? Number(sp.target) || 10 : Number(sp.mod) || 0;
-  const box = G$.Rules.modal(
-    HTM`<h2>${esc(sp.title || 'Бросок')}</h2><p>${
+  // малое окно у кнопки броска: цель или модификатор, поле «еще модификатор» и «Бросить»; из чего сложилось — под «Подробнее»
+  const more = [
+    Basket.items.length && k !== 'expr' ? `Модификаторы броска ${sign(bs)}: ${Basket.items.map(x => esc(x.name)).join(', ')}.` : '',
+    sp.detail ? esc(sp.detail) + '.' : '',
+    'Enter — бросить. Чтобы бросать без этого окна, жми на кнопку листа с Shift.',
+  ].filter(Boolean);
+  const box = G$.Rules.pop(
+    HTM`<h2>${esc(sp.title || 'Бросок')}</h2><p class="rc-l">${
       k === 'gurps' ? `Цель <b>${base}</b>` : k === 'expr' ? `Бросок <b>${esc(sp.expr || '')}</b>` : `Модификатор <b>${sign(base)}</b>`
-    }\
-      ${Basket.items.length && k !== 'expr' ? ` · модификаторы ${sign(bs)} (${Basket.items.map(x => esc(x.name)).join(', ')})` : ''}${
-        sp.detail ? ` · <span class="muted">${esc(sp.detail)}</span>` : ''
-      }\
-      </p>
-    \
-      ${
-        k === 'expr'
-          ? ''
-          : HTM`<label class="f">Еще модификатор<input type="number" id="rcMod" value="0" style="width:6rem"></label><p>Итог: <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}\
-            </b>\
-            </p>`
-      }\
-      <div \
-      class="row gap">\
-      <button type="button" class="btn" id="rcGo">Бросить</button><span class="muted small">Enter — бросить. Чтобы бросать без этого окна, жми на кнопку листа с Shift.</span>\
-      </div>`
+    }${Basket.items.length && k !== 'expr' ? ` <span class="muted">· модификаторы ${sign(bs)}</span>` : ''}${
+      k === 'expr' ? '' : ` → итог <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}</b>`
+    }</p>
+    <div class="row gap rc-row">${
+      k === 'expr'
+        ? ''
+        : `<label class="f rc-f">Еще модификатор<span class="stepper"><button type="button" data-rcd="-1" title="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" title="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
+    }<button type="button" class="btn" id="rcGo">Бросить</button></div>
+    <details class="pop-more"><summary>Подробнее</summary>${more.map(x => `<p class="small muted">${x}</p>`).join('')}</details>`
   );
   const m = $('#rcMod', box),
     upd = () => {
@@ -612,6 +678,12 @@ function rollConfirm(sp) {
   if (m) {
     m.oninput = upd;
     setTimeout(() => m.select(), 30);
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-rcd]');
+      if (!b) return;
+      m.value = (Number(m.value) || 0) + Number(b.dataset.rcd);
+      upd();
+    });
   }
   const go = () => {
     const x = m ? Number(m.value) || 0 : 0;
@@ -621,7 +693,10 @@ function rollConfirm(sp) {
   };
   $('#rcGo', box).onclick = go;
   box.onkeydown = e => {
-    if (e.key === 'Enter') go();
+    if (e.key === 'Enter' && !e.target.closest('summary, [data-rcd], .mdl-x')) {
+      e.preventDefault();
+      go();
+    }
   };
 }
 api.kvGet('basketFx', []).then(v => {
@@ -649,4 +724,5 @@ export {
   showRoll,
   trayLog,
   trayOpen,
+  dmgMin,
 };

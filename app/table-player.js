@@ -111,6 +111,39 @@ function makePlayer(T) {
       : HTM`<div class="pl-curtain-t"><h1>${esc(cu.text || (TS.sc && TS.sc.name) || '')}</h1></div>`;
     if (box._h !== html) box.innerHTML = box._h = html;
   }
-  return { hpWord, drawWord, ribbonHTML, ribbon, curtain };
+  // Последний открытый бросок крупной плашкой в окне игроков на несколько секунд. Бросок приходит событием «vtt-roll»
+  // (кубы, журнал, атаки со стола); показываются только броски с видимостью «Открыто» — «Только мастеру» и «Вслепую» нет.
+  if (!makePlayer._on) {
+    makePlayer._on = true;
+    document.addEventListener('vtt-roll', e => {
+      const d = (e && e.detail) || {};
+      if (TS.player || !TS.sc || !TS.root || !TS.root.isConnected || d.vis !== 'open') return;
+      TS.rollShow = {
+        title: String(d.title || 'Бросок').slice(0, 120),
+        total: d.total,
+        text: String(d.text || '').slice(0, 200),
+        t: Date.now(),
+      };
+      T.push();
+    });
+  }
+  let rollSeen = 0;
+  function rollPlaque(el, r) {
+    if (!r || !r.t || r.t === rollSeen || Date.now() - r.t > 8000) return;
+    rollSeen = r.t;
+    let box = el.querySelector('#plRoll');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'plRoll';
+      box.className = 'pl-roll';
+      box.setAttribute('aria-live', 'polite');
+      el.appendChild(box);
+    }
+    box.innerHTML = HTM`<small>${esc(r.title)}</small><b>${esc(r.total == null ? '' : String(r.total))}</b>${r.text ? `<span>${esc(r.text)}</span>` : ''}`;
+    box.hidden = false;
+    clearTimeout(box._t);
+    box._t = setTimeout(() => (box.hidden = true), 5000);
+  }
+  return { hpWord, drawWord, ribbonHTML, ribbon, curtain, rollPlaque };
 }
 export { makePlayer, HP_WORDS };

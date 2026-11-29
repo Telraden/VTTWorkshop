@@ -81,7 +81,13 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(300);
     ok(
       'стол: в меню токена редкое убрано в «Еще»',
-      !!(await p.$('#tkm .tkm-more [data-k="dup"]')) && !!(await p.$('#tkm > [data-k="hide"]'))
+      await (async () => {
+        // меню токена: «Спрятать» сразу под рукой, «Копировать» — под кнопкой «Еще»
+        const hide = !!(await p.$('[data-hud="hide"]'));
+        await p.click('[data-hud="more"]');
+        await p.waitForTimeout(200);
+        return hide && !!(await p.$('.hud-more [data-hmore="dup"]'));
+      })()
     );
     await p.mouse.click(700, 500);
     const hp = await p.evaluate(pos => {

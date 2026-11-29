@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { $, Parts, askText, esc, icon, toast, uid } from './util.js';
+import { $, Parts, askText, esc, icon, toast, uid, askOk } from './util.js';
 import { rnd, genDungeon, genCave, chambers, riverPath, hexAt, hexXY, hexLine, hexSteps, wobble } from './mapmaker-gen.js';
 import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -102,6 +102,7 @@ const Maps = (() => {
     poly: 'Многоугольник',
     star: 'Звезда',
     blob: 'Остров, клякса',
+    brush: 'Кистью',
   };
   // быстрые цвета: холодные и нейтральные (любой другой — через поле цвета)
   const SWATCH = [
@@ -554,10 +555,14 @@ const Maps = (() => {
       shape: 'pts', // форма области или линии: SHAPES
       sides: 6, // углов у многоугольника и лучей у звезды
       bshape: 'round', // кисть: круглая или квадратная
+      abw: 2, // кисть области: ширина, клеток
+      amode: 'join', // новая область той же местности: join — продолжает кусок, over — отдельно поверх
       rshape: 'rect', // комната: прямоугольная или круглая
       rrad: 0, // скругление углов прямоугольной комнаты, клеток
       deco: 'scale', // что ставит инструмент «Масштаб»: линейку или розу ветров одного из видов (COMPASS)
       decoCells: 5, // длина линейки масштаба, клеток
+      decoK: 1, // крупность линейки: толщина и подписи
+      decoSize: 3, // размер розы ветров, клеток
       // генератор подземелья (см. genDungeon, genCave); seed пустое — случайное
       gen: {
         kind: 'rooms',
@@ -695,25 +700,79 @@ const Maps = (() => {
   }
 
   // ---------- геометрия ----------
-  // сглаженный путь: Catmull-Rom → кубические кривые
-  function smoothD(P, closed) {
-    if (P.length < 3) return P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') + (closed ? ' Z' : '');
+  // контрольные точки отрезка i → i+1: Catmull-Rom (как кубическая кривая) или рычаги узла.
+  // hd — рычаги узлов { номер: [вход x, вход y, выход x, выход y] } относительно самого узла
+  function ctrlOf(P, closed, i, hd) {
     const n = P.length,
-      at = i => (closed ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))]);
+      at = j => (closed ? P[(j + n) % n] : P[Math.max(0, Math.min(n - 1, j))]),
+      p0 = at(i - 1),
+      p1 = at(i),
+      p2 = at(i + 1),
+      p3 = at(i + 2),
+      h1 = hd && hd[closed ? (i + n) % n : i],
+      h2 = hd && hd[closed ? (i + 1 + n) % n : i + 1];
+    return [
+      h1 ? [p1[0] + h1[2], p1[1] + h1[3]] : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6],
+      h2 ? [p2[0] + h2[0], p2[1] + h2[1]] : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6],
+    ];
+  }
+  // рычаги узла i, какие сейчас (свои или по сглаживанию): [вход, выход] относительно узла; у концов линии — один
+  function handlesOf(P, closed, i, hd) {
+    const n = P.length,
+      q = P[i],
+      out = closed || i < n - 1 ? ctrlOf(P, closed, i, hd)[0] : null,
+      inn = closed || i > 0 ? ctrlOf(P, closed, i - 1, hd)[1] : null;
+    return [inn && [inn[0] - q[0], inn[1] - q[1]], out && [out[0] - q[0], out[1] - q[1]]];
+  }
+  // сглаженный путь: Catmull-Rom → кубические кривые; с рычагами — по ним
+  function smoothD(P, closed, hd) {
+    if (P.length < 3) return P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') + (closed ? ' Z' : '');
+    const n = P.length;
     let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
     for (let i = 0; i < (closed ? n : n - 1); i++) {
-      const p0 = at(i - 1),
-        p1 = at(i),
-        p2 = at(i + 1),
-        p3 = at(i + 2);
-      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6],
-        c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      const [c1, c2] = ctrlOf(P, closed, i, hd),
+        p2 = P[(i + 1) % n];
       d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
     }
     return d + (closed ? ' Z' : '');
   }
+  // точки кривой с рычагами (кубические кривые по ctrlOf); seg — номер отрезка каждой точки
+  function sampleB(P, per = 8, closed, hd, seg) {
+    const n = P.length,
+      out = [];
+    if (n < 2) return P.slice();
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const [c1, c2] = ctrlOf(P, closed, i, hd),
+        a = P[i],
+        b = P[(i + 1) % n];
+      for (let k = 0; k < per; k++) {
+        const t = k / per,
+          u = 1 - t;
+        out.push([0, 1].map(j => u * u * u * a[j] + 3 * u * u * t * c1[j] + 3 * u * t * t * c2[j] + t * t * t * b[j]));
+        if (seg) seg.push(i);
+      }
+    }
+    if (!closed) {
+      out.push(P[n - 1]);
+      if (seg) seg.push(n - 2);
+    }
+    return out;
+  }
+  // рычаги учитываются, пока у фигуры нет изрезанности (у нее точки другие)
+  const hdOf = it => (!it.rough && it.hd && Object.keys(it.hd).length ? it.hd : null);
+  // номера рычагов при вставке (by = 1) и удалении (by = −1) точки at
+  const hdShift = (it, at, by) => {
+    if (!it.hd) return;
+    const o = {};
+    for (const [k, v] of Object.entries(it.hd)) {
+      const i = Number(k);
+      if (by < 0 && i === at) continue;
+      o[i >= at ? i + by : i] = v;
+    }
+    it.hd = o;
+  };
   const polyD = (P, closed) => P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') + (closed ? ' Z' : '');
-  const pathD = (it, closed) => (it.smooth !== false ? smoothD(ptsOf(it, closed), closed) : polyD(ptsOf(it, closed), closed));
+  const pathD = (it, closed) => (it.smooth !== false ? smoothD(ptsOf(it, closed), closed, hdOf(it)) : polyD(ptsOf(it, closed), closed));
   // точки сглаженной линии (для реки с сужением и стен на столе); closed — с замыканием без излома
   function sample(P, per = 8, closed) {
     if (closed && P.length >= 3) {
@@ -750,8 +809,8 @@ const Maps = (() => {
     return out;
   }
   // река: многоугольник, ширина растет от истока (первая точка) к устью
-  function taperD(P, w) {
-    const S = sample(P),
+  function taperD(P, w, hd) {
+    const S = hd ? sampleB(P, 8, false, hd) : sample(P),
       L = [],
       R = [];
     S.forEach((p, i) => {
@@ -945,19 +1004,27 @@ const Maps = (() => {
   // точки предмета для отрисовки: с изрезанностью, если она задана
   const ptsOf = (it, closed) => (it.rough ? roughen(it.pts, it.rough, it.seed || it.id, closed) : it.pts);
   // контуры области: основной и дополнительные кольца (дыры и отдельные куски после объединения и вычитания)
-  const ringsOf = it => [it.smooth !== false ? sample(ptsOf(it, true), 6, true) : ptsOf(it, true), ...(it.rings || [])];
+  const ringsOf = it => [
+    it.smooth !== false ? (hdOf(it) ? sampleB(ptsOf(it, true), 6, true, hdOf(it)) : sample(ptsOf(it, true), 6, true)) : ptsOf(it, true),
+    ...(it.rings || []),
+  ];
   const areaD = it => [pathD(it, true), ...(it.rings || []).map(r => (it.smooth !== false ? smoothD(r, true) : polyD(r, true)))].join(' ');
   // объединение и вычитание областей (как в Owlbear Rodeo): обе фигуры растеризуются на сетку,
   // по ней марширующими квадратами строится новый контур и упрощается. Точность — около 1/400 размера.
-  function areaBool(a, b, op) {
-    const RA = ringsOf(a),
-      RB = ringsOf(b),
-      all = [...RA, ...RB].flat(),
-      x0 = Math.min(...all.map(p => p[0])),
+  // a может отсутствовать (мазок кисти сам по себе); b — область или мазок { brush: { pts, w } };
+  // op: add — объединить, cut — вычесть, and — пересечение (есть ли общее); px — размер точки растра в единицах карты
+  function areaBool(a, b, op, px) {
+    const RA = a ? ringsOf(a) : [],
+      BR = b.brush,
+      RB = BR ? [] : ringsOf(b),
+      all = [...RA, ...RB].flat();
+    if (BR) BR.pts.forEach(p => all.push([p[0] - BR.w / 2, p[1] - BR.w / 2], [p[0] + BR.w / 2, p[1] + BR.w / 2]));
+    const x0 = Math.min(...all.map(p => p[0])),
       y0 = Math.min(...all.map(p => p[1])),
       x1 = Math.max(...all.map(p => p[0])),
       y1 = Math.max(...all.map(p => p[1])),
-      k = 400 / Math.max(1, x1 - x0, y1 - y0),
+      span = Math.max(1, x1 - x0, y1 - y0),
+      k = Math.min(px ? 1 / px : 400 / span, 2400 / span),
       W = Math.ceil((x1 - x0) * k) + 4,
       H = Math.ceil((y1 - y0) * k) + 4,
       cv = document.createElement('canvas');
@@ -970,11 +1037,20 @@ const Maps = (() => {
         c.fill('evenodd');
       };
     c.fillStyle = '#fff';
-    fillR(RA);
-    c.globalCompositeOperation = op === 'cut' ? 'destination-out' : 'source-over';
-    fillR(RB);
-    const px = c.getImageData(0, 0, W, H).data,
-      on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 127;
+    c.strokeStyle = '#fff';
+    if (RA.length) fillR(RA);
+    if (RA.length || op !== 'cut')
+      c.globalCompositeOperation = op === 'cut' ? 'destination-out' : op === 'and' ? 'destination-in' : 'source-over';
+    if (BR) {
+      c.lineWidth = BR.w * k;
+      c.lineCap = c.lineJoin = 'round';
+      c.beginPath();
+      BR.pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo']((p[0] - x0) * k + 2, (p[1] - y0) * k + 2));
+      if (BR.pts.length === 1) c.lineTo((BR.pts[0][0] - x0) * k + 2.01, (BR.pts[0][1] - y0) * k + 2);
+      c.stroke();
+    } else fillR(RB);
+    const pxd = c.getImageData(0, 0, W, H).data,
+      on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && pxd[(y * W + x) * 4 + 3] > 127;
     // марширующие квадраты: отрезки между серединами ребер клеток, потом склейка в кольца
     const segs = new Map(),
       key = (x, y) => x * 2 + ',' + y * 2,
@@ -1252,7 +1328,15 @@ const Maps = (() => {
         const d = loops(cells, step(m))
           .map(P => polyD(P, true))
           .join(' ');
-        return `<path d="${d}" fill="${tint || A.fill}"/>${A.pat ? `<path d="${d}" fill="url(#mm-p-${A.pat})"/>` : ''}<path d="${d}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2"/>`;
+        // узор пола в масштабе карты («Узоры ×»), как у областей
+        const pk = Math.round((Number(m.patK) || 1) * 100) / 100,
+          pid = `mm-pk-${A.pat}-${String(pk).replace('.', '_')}`,
+          pat = !A.pat
+            ? ''
+            : pk !== 1
+              ? `<defs><pattern id="${pid}" href="#mm-p-${A.pat}" patternTransform="scale(${pk})"/></defs><path d="${d}" fill="url(#${pid})"/>`
+              : `<path d="${d}" fill="url(#mm-p-${A.pat})"/>`;
+        return `<path d="${d}" fill="${tint || A.fill}"/>${pat}<path d="${d}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2"/>`;
       })
       .join('');
   }
@@ -1308,13 +1392,158 @@ const Maps = (() => {
     }
     return d;
   })();
-  const PATS = st => `
-    <pattern id="mm-p-forest" width="26" height="24" patternUnits="userSpaceOnUse"><g><circle cx="7" cy="7" r="5.5" fill="#000" fill-opacity=".22"/><circle cx="5.6" cy="5.6" r="2.6" fill="#fff" fill-opacity=".14"/><circle cx="20" cy="17" r="5.5" fill="#000" fill-opacity=".22"/><circle cx="18.6" cy="15.6" r="2.6" fill="#fff" fill-opacity=".14"/><circle cx="20" cy="4" r="3" fill="#000" fill-opacity=".16"/><circle cx="6" cy="20" r="3" fill="#000" fill-opacity=".16"/></g></pattern>
-    <pattern id="mm-p-pines" width="22" height="24" patternUnits="userSpaceOnUse"><path d="M6 2 L11 12 H1 Z M17 13 L22 23 H12 Z" fill="#000" fill-opacity=".26"/><path d="M6 2 L8.5 12 H11 Z M17 13 L19.5 23 H22 Z" fill="#fff" fill-opacity=".1"/></pattern>
-    <pattern id="mm-p-mount" width="34" height="26" patternUnits="userSpaceOnUse"><path d="M12 6 L20 20 H12 Z M25 11 L31 22 H25 Z" fill="#000" fill-opacity=".16"/><path d="M3 20 L12 6 L20 20 M17 22 L25 11 L32 22" fill="none" stroke="#000" stroke-opacity=".42" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 9 L12 6 L14 9" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/></pattern>
-    <pattern id="mm-p-hill" width="28" height="20" patternUnits="userSpaceOnUse"><path d="M2 15 Q9 4 16 15" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.5"/><path d="M16 15 Q9 8 9 15 Z" fill="#000" fill-opacity=".1"/><path d="M16 19 Q21 12 26 19" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="1.2"/></pattern>
-    <pattern id="mm-p-swamp" width="22" height="16" patternUnits="userSpaceOnUse"><path d="M2 11 H10 M13 4 H20" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/><path d="M5 11 V6 M7 11 L8 7 M16 4 V0 M18 4 L19 1" stroke="#000" stroke-opacity=".35" stroke-width="1"/></pattern>
-    <pattern id="mm-p-grass" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M4 13 l2 -4 l2 4 M13 6 l2 -4 l2 4 M14 17 l1.5 -3 l1.5 3" fill="none" stroke="#000" stroke-opacity=".24" stroke-width="1.1"/></pattern>
+  // Узоры природы — россыпью: крупная плитка, в ней значки по сетке со случайным сдвигом, размером, отражением и пропусками
+  // (зерно постоянное: карта всегда рисуется одинаково). Значки у края плитки повторяются с другой стороны — стык не виден.
+  // Плитки, кирпич, доски, ковер и штриховка остаются ровными: им повтор к месту.
+  const SCATTER = {
+    forest: {
+      c: [15, 13],
+      n: [12, 12],
+      j: 0.8,
+      p: 0.88,
+      s: [0.7, 1.25],
+      st: [
+        [3, '<circle r="5.5" fill="#000" fill-opacity=".22"/><circle cx="-1.4" cy="-1.4" r="2.6" fill="#fff" fill-opacity=".14"/>'],
+        [1, '<circle r="3" fill="#000" fill-opacity=".16"/>'],
+      ],
+    },
+    pines: {
+      c: [12, 12],
+      n: [14, 14],
+      j: 0.7,
+      p: 0.85,
+      s: [0.75, 1.3],
+      flip: 1,
+      st: [[1, '<path d="M0 -5 L5 5 H-5 Z" fill="#000" fill-opacity=".26"/><path d="M0 -5 L2.5 5 H5 Z" fill="#fff" fill-opacity=".1"/>']],
+    },
+    mount: {
+      c: [21, 17],
+      n: [9, 9],
+      j: 0.75,
+      p: 0.62,
+      s: [0.6, 1.35],
+      flip: 1,
+      st: [
+        [
+          3,
+          '<path d="M0 -8 L8 6 H0 Z" fill="#000" fill-opacity=".16"/><path d="M-9 6 L0 -8 L8 6" fill="none" stroke="#000" stroke-opacity=".42" stroke-width="1.6" stroke-linejoin="round"/><path d="M-2 -5 L0 -8 L2 -5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>',
+        ],
+        [
+          2,
+          '<path d="M0 -5 L6 5 H0 Z" fill="#000" fill-opacity=".14"/><path d="M-6 5 L0 -5 L6 5" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="1.4" stroke-linejoin="round"/>',
+        ],
+      ],
+    },
+    hill: {
+      c: [17, 12],
+      n: [11, 13],
+      j: 0.75,
+      p: 0.8,
+      s: [0.7, 1.3],
+      flip: 1,
+      st: [
+        [
+          2,
+          '<path d="M-7 4 Q0 -7 7 4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.5"/><path d="M7 4 Q0 -3 0 4 Z" fill="#000" fill-opacity=".1"/>',
+        ],
+        [1, '<path d="M-5 3 Q0 -4 5 3" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="1.2"/>'],
+      ],
+    },
+    swamp: {
+      c: [14, 11],
+      n: [13, 15],
+      j: 0.8,
+      p: 0.75,
+      s: [0.7, 1.3],
+      flip: 1,
+      st: [
+        [
+          2,
+          '<path d="M-4 3 H4" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/><path d="M-1 3 V-2 M1 3 L2 -1" stroke="#000" stroke-opacity=".35" stroke-width="1"/>',
+        ],
+        [1, '<path d="M-4 1 H4" stroke="#fff" stroke-opacity=".3" stroke-width="1.2"/>'],
+      ],
+    },
+    grass: {
+      c: [11, 11],
+      n: [16, 16],
+      j: 0.85,
+      p: 0.7,
+      s: [0.7, 1.3],
+      flip: 1,
+      st: [
+        [1, '<path d="M-2 2 l2 -4 l2 4" fill="none" stroke="#000" stroke-opacity=".24" stroke-width="1.1"/>'],
+        [1, '<path d="M-3 2 l1.5 -3 l1.5 3 M0 2 l1.5 -3.5 l1.5 3.5" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1"/>'],
+      ],
+    },
+    rubble: {
+      c: [13, 13],
+      n: [13, 13],
+      j: 0.8,
+      p: 0.7,
+      s: [0.6, 1.4],
+      rot: 1,
+      st: [
+        [1, '<path d="M-4 0 L0 -4 L4 -1 L1 3 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>'],
+        [1, '<path d="M-3 -1 L2 -3 L4 2 L-1 4 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>'],
+        [1, '<path d="M-2 -2 L2 -2 L2 2 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>'],
+      ],
+    },
+    dots: {
+      c: [8, 8],
+      n: [20, 20],
+      j: 0.9,
+      p: 0.75,
+      s: [0.6, 1.4],
+      st: [
+        [3, '<circle r="1.1" fill="#000" fill-opacity=".28"/>'],
+        [1, '<circle r=".7" fill="#fff" fill-opacity=".3"/>'],
+      ],
+    },
+  };
+  const SCATTER_DEFS = Object.entries(SCATTER)
+    .map(([id, o]) => {
+      const R = rnd('pat-' + id),
+        [cw, ch] = o.c,
+        [cols, rows] = o.n,
+        W = cw * cols,
+        H = ch * rows,
+        tot = o.st.reduce((n, x) => n + x[0], 0),
+        L = [];
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++) {
+          if (R() > o.p) continue;
+          const x = (c + 0.5 + (R() - 0.5) * o.j) * cw,
+            y = (r + 0.5 + (R() - 0.5) * o.j) * ch,
+            k = o.s[0] + R() * (o.s[1] - o.s[0]);
+          let w = R() * tot,
+            st = o.st[0][1];
+          for (const [wt, b] of o.st)
+            if ((w -= wt) < 0) {
+              st = b;
+              break;
+            }
+          const fl = o.flip && R() < 0.5 ? -1 : 1,
+            ro = o.rot ? Math.round(R() * 360) : 0;
+          L.push([y, x, k, fl, ro, st]);
+        }
+      // нижние рисуются позже: горы и холмы перекрывают задние
+      L.sort((p, q) => p[0] - q[0]);
+      const pad = Math.max(cw, ch) * 1.2,
+        body = L.flatMap(([y, x, k, fl, ro, st]) => {
+          const xs = [x, ...(x < pad ? [x + W] : []), ...(x > W - pad ? [x - W] : [])],
+            ys = [y, ...(y < pad ? [y + H] : []), ...(y > H - pad ? [y - H] : [])];
+          return xs.flatMap(xx =>
+            ys.map(
+              yy =>
+                `<g transform="translate(${xx.toFixed(1)} ${yy.toFixed(1)})${ro ? ` rotate(${ro})` : ''} scale(${(k * fl).toFixed(2)} ${k.toFixed(2)})">${st}</g>`
+            )
+          );
+        }).join('');
+      return `<pattern id="mm-p-${id}" width="${W}" height="${H}" patternUnits="userSpaceOnUse">${body}</pattern>`;
+    })
+    .join('');
+  const PATS = st => `${SCATTER_DEFS}
     <pattern id="mm-p-rows" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 4 H16 M0 12 H16" stroke="#000" stroke-opacity=".16" stroke-width="2"/><path d="M0 8 H16" stroke="#fff" stroke-opacity=".12" stroke-width="1"/></pattern>
     <pattern id="mm-p-blocks" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M2 2 h8 v6 h-8 Z M13 2 h9 v9 h-9 Z M2 12 h6 v10 h-6 Z M11 14 h11 v8 h-11 Z" fill="#000" fill-opacity=".2" stroke="#000" stroke-opacity=".35" stroke-width=".8"/></pattern>
     <pattern id="mm-p-tile" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0 H20 V20" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.4"/><path d="M1.5 1.5 H18" stroke="#fff" stroke-opacity=".16" stroke-width="1"/></pattern>
@@ -1322,8 +1551,6 @@ const Maps = (() => {
     <pattern id="mm-p-planks" width="40" height="10" patternUnits="userSpaceOnUse"><path d="M0 0 H40 M28 0 V10" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/><path d="M4 5 H18" stroke="#000" stroke-opacity=".1" stroke-width="1"/></pattern>
     <pattern id="mm-p-veins" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M0 18 Q20 8 34 22 T60 30 M10 60 Q24 44 44 50" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="1"/><path d="M0 0 H60 V60" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="1"/></pattern>
     <pattern id="mm-p-carpet" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 1 L15 8 L8 15 L1 8 Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><circle cx="8" cy="8" r="1.4" fill="#fff" fill-opacity=".25"/></pattern>
-    <pattern id="mm-p-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1.1" fill="#000" fill-opacity=".28"/><circle cx="10" cy="10" r="0.9" fill="#000" fill-opacity=".24"/><circle cx="11" cy="3" r=".6" fill="#fff" fill-opacity=".3"/></pattern>
-    <pattern id="mm-p-rubble" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M2 6 L6 2 L10 5 L7 9 Z M13 14 L18 12 L20 17 L15 20 Z M4 16 L8 15 L8 19 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/></pattern>
     <pattern id="mm-p-waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 8 Q7 3 14 8 T28 8" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.3"/></pattern>
     <pattern id="mm-p-cracks" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M4 10 L18 20 L16 34 M18 20 L36 16 L46 26 M26 44 L36 34" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="1.1"/></pattern>
     <pattern id="mm-p-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9" stroke="${st.hatch}" stroke-width="2"/></pattern>
@@ -1367,7 +1594,22 @@ const Maps = (() => {
     if (!g.show || g.type === 'none') return '';
     const c = m.cell,
       col = color || '#cfe7ef',
-      a = g.alpha ?? 0.2;
+      a = g.alpha ?? 0.2,
+      clip = clipId ? ` clip-path="url(#${clipId})"` : '';
+    // большая карта: сетка плиткой-узором (путь через каждую клетку на сотнях тысяч клеток слишком велик)
+    if ((m.w / c) * (m.h / c) > 40000) {
+      const id = `mm-grid-${g.type}-${Math.round(c * 10)}`;
+      let pt;
+      if (g.type === 'hex') {
+        const r = c / Math.sqrt(3),
+          w = c,
+          H = 3 * r,
+          half = (cx, cy) => `M${cx} ${cy - r}l${w / 2} ${r / 2}v${r}l${-w / 2} ${r / 2}`;
+        pt = `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${H}"><path d="${half(0, 0)}${half(0, H)}${half(w / 2, 1.5 * r)}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"/></pattern>`;
+      } else
+        pt = `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${c}" height="${c}"><path d="M0 0V${c}M${c} 0V${c}M0 0H${c}M0 ${c}H${c}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"/></pattern>`;
+      return `<defs>${pt}</defs><rect width="${m.w}" height="${m.h}" fill="url(#${id})" pointer-events="none"${clip}/>`;
+    }
     if (g.type === 'hex') {
       // шестиугольники «острым верхом»: ширина √3·r, шаг по высоте 1.5·r
       const r = c / Math.sqrt(3),
@@ -1426,7 +1668,14 @@ const Maps = (() => {
       if (it.elev) s += `<path d="${d}"${fr} transform="translate(${it.elev * 3} ${it.elev * 3})" fill="#000" fill-opacity=".3"/>`;
       s += `<g${op < 1 ? ` opacity="${op}"` : ''}><path d="${d}"${fr} fill="${fill}"/>`;
       const pat = it.pat === 'none' ? '' : it.pat || A.pat;
-      if (pat) s += `<path d="${d}"${fr} fill="url(#mm-p-${pat})" stroke="none"/>`;
+      if (pat) {
+        const pk = Math.round((Number(it.pk) || 1) * (Number(m.patK) || 1) * 100) / 100;
+        if (pk !== 1) {
+          // узор того же рисунка, увеличенный: свой pattern ссылается на общий
+          const pid = `mm-pk-${pat}-${String(pk).replace('.', '_')}`;
+          s += `<defs><pattern id="${pid}" href="#mm-p-${pat}" patternTransform="scale(${pk})"/></defs><path d="${d}"${fr} fill="url(#${pid})" stroke="none"/>`;
+        } else s += `<path d="${d}"${fr} fill="url(#mm-p-${pat})" stroke="none"/>`;
+      }
       // объем: темнее у края изнутри, светлый блик сверху слева
       if (A.shade)
         s += `${clip}<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="16" stroke-linejoin="round"/><path d="${d}" transform="translate(-3 -3)" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="5" stroke-linejoin="round"/></g>`;
@@ -1445,7 +1694,7 @@ const Maps = (() => {
         oa = op < 1 ? ` opacity="${op}"` : '';
       if (Ln.taper && it.pts.length > 1 && !it.closed) {
         const P = ptsOf(it, false);
-        return `<g${id}${oa}><path d="${taperD(P, w)}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/><path d="${taperD(P, w * 0.35)}" fill="#fff" fill-opacity=".18"/></g>`;
+        return `<g${id}${oa}><path d="${taperD(P, w, hdOf(it))}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/><path d="${taperD(P, w * 0.35, hdOf(it))}" fill="#fff" fill-opacity=".18"/></g>`;
       }
       const dd = pathD(it, !!it.closed),
         cap = Ln.cap || (Ln.dash ? 'butt' : 'round');
@@ -1670,7 +1919,7 @@ const Maps = (() => {
       }
       if (ds.mmdel) {
         const m = store.maps.find(x => x.id === ds.mmdel);
-        if (!confirm(`Удалить карту «${m.name}»? Это необратимо.`)) return;
+        if (!(await askOk(`Удалить карту «${m.name}»? Это необратимо.`))) return;
         store.maps = store.maps.filter(x => x !== m);
         persist();
         return list();
@@ -1704,6 +1953,33 @@ const Maps = (() => {
     const cv = $('.mm-cv', root);
     bindStage(cv);
     root.onclick = onClick;
+    // слои: порядок меняется перетаскиванием строки (кнопки ▲▼ остаются для клавиатуры)
+    let dragL = null;
+    root.ondragstart = e => {
+      const li = e.target.closest && e.target.closest('.mm-layers li[data-mml]');
+      if (!li) return;
+      dragL = li.dataset.mml;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragL);
+    };
+    root.ondragover = e => {
+      const li = dragL && e.target.closest && e.target.closest('.mm-layers li[data-mml]');
+      root.querySelectorAll('.mm-layers li.dropto').forEach(x => x !== li && x.classList.remove('dropto'));
+      if (!li || li.dataset.mml === dragL) return;
+      e.preventDefault();
+      li.classList.add('dropto');
+    };
+    root.ondragend = () => {
+      dragL = null;
+      root.querySelectorAll('.mm-layers li.dropto').forEach(x => x.classList.remove('dropto'));
+    };
+    root.ondrop = e => {
+      const li = dragL && e.target.closest && e.target.closest('.mm-layers li[data-mml]');
+      if (!li || li.dataset.mml === dragL) return;
+      e.preventDefault();
+      layerMove(dragL, li.dataset.mml);
+      dragL = null;
+    };
     root.onchange = root.oninput = onField;
     // правый щелчок по своему значку или узору — удалить шаблон
     root.oncontextmenu = e => {
@@ -1807,18 +2083,29 @@ const Maps = (() => {
     let h = `<b>${esc(T[1].split(':')[0])}</b>`,
       hintText = '';
     const shapeOpts = () => {
-      let s = sel2('shape', tool === 'line' ? Object.fromEntries(Object.entries(SHAPES).filter(([k]) => k !== 'blob')) : SHAPES, opt.shape);
+      let s = sel2(
+        'shape',
+        tool === 'line' ? Object.fromEntries(Object.entries(SHAPES).filter(([k]) => k !== 'blob' && k !== 'brush')) : SHAPES,
+        opt.shape
+      );
+      if (tool === 'area') {
+        if (opt.shape === 'brush')
+          s += `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="40" step="0.5" data-mmo="abw" value="${opt.abw}"></label>`;
+        s += `<select data-mmo="amode" title="Что делать, если новая область касается такой же"><option value="join"${opt.amode !== 'over' ? ' selected' : ''}>Продолжать кусок</option><option value="over"${opt.amode === 'over' ? ' selected' : ''}>Поверх отдельно</option></select>`;
+      }
       if (opt.shape === 'poly' || opt.shape === 'star')
         s += num('sides', opt.shape === 'star' ? 'Лучей' : 'Углов', ' min="3" max="24" step="1"');
       if (opt.shape === 'pts') s += ck2('smooth', 'Сглаживать');
       return s;
     };
     const shapeHint = () =>
-      opt.shape === 'pts'
-        ? 'Щелкай, чтобы ставить точки; двойной щелчок или Enter — готово. Можно рисовать от руки, не отпуская кнопку'
-        : opt.shape === 'rect' || opt.shape === 'ellipse'
-          ? 'Тяни от одного угла к другому. С Shift получится квадрат или круг'
-          : 'Тяни от центра наружу: чем дальше, тем больше; куда тянешь — туда и повернется';
+      tool === 'area' && opt.shape === 'brush'
+        ? 'Веди кистью: мазок той же местности продолжает кусок, общий контур один. Alt — стереть эту местность. «Поверх отдельно» — новый кусок своим контуром'
+        : opt.shape === 'pts'
+          ? 'Щелкай, чтобы ставить точки; двойной щелчок или Enter — готово. Можно рисовать от руки, не отпуская кнопку'
+          : opt.shape === 'rect' || opt.shape === 'ellipse'
+            ? 'Тяни от одного угла к другому. С Shift получится квадрат или круг'
+            : 'Тяни от центра наружу: чем дальше, тем больше; куда тянешь — туда и повернется';
     if (tool === 'area')
       h += `${sel2('area', AREAS, opt.area)}${shapeOpts()}<label class="f inl">Узор${patSelect('data-mmo="apat"', opt.apat || '')}</label>${colIn(key, 'Заливка', 'fill')}${colIn(key, 'Обводка', 'stroke')}${swatches()}${reset}${hint(shapeHint())}`;
     if (tool === 'line')
@@ -1857,8 +2144,8 @@ const Maps = (() => {
         .map(([k, n]) => `<option value="${k}"${opt.deco === k ? ' selected' : ''}>Роза ветров: ${n.toLowerCase()}</option>`)
         .join('')}</select>${
         opt.deco === 'scale'
-          ? `${num('decoCells', 'Длина, кл.', ' min="1" max="100" step="1"')}${hint(`Клетка карты — ${unitText()}: поменять можно справа, в свойствах карты. Щелкни, где начнется линейка`)}`
-          : hint('Щелкни, куда поставить розу ветров. Повернуть и изменить размер можно в свойствах')
+          ? `${num('decoCells', 'Длина, кл.', ' min="1" max="100" step="1"')}${num('decoK', 'Крупность ×', ' min="0.5" max="10" step="0.5"')}${hint(`Клетка карты — ${unitText()}: поменять можно справа, в свойствах карты. Щелкни, где начнется линейка`)}`
+          : `${num('decoSize', 'Размер, кл.', ' min="1" max="40" step="0.5"')}${hint('Щелкни, куда поставить розу ветров. Повернуть и изменить размер можно и потом, в свойствах')}`
       }`;
     if (tool === 'route') h += routeOpts(hint);
     if (tool === 'river')
@@ -1870,11 +2157,11 @@ const Maps = (() => {
     if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('С Alt — стирать')}`;
     if (tool === 'door') h += hint('Щелкни у стены комнаты — появится дверь, щелкни еще раз — уберется. На столе ее можно будет открыть.');
     if (tool === 'sprite')
-      h += `<label class="f inl">Размер<input type="number" min="12" max="400" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><select data-mmo="smode" title="Как ставить значки, если тянуть мышь"><option value="scatter"${opt.smode !== 'path' ? ' selected' : ''}>Россыпью</option><option value="path"${opt.smode === 'path' ? ' selected' : ''}>Цепочкой вдоль линии</option></select><label class="f inl" title="Каждый значок повернется на случайный угол в этих пределах">Поворот ±<input type="number" min="0" max="180" step="15" data-mmo="srot" value="${opt.srot || 0}"></label><label class="f inl" title="Насколько значки в россыпи различаются по размеру">Размер ±%<input type="number" min="0" max="60" step="5" data-mmo="svar" value="${opt.svar ?? 20}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint(opt.smode === 'path' ? 'Значок выбери справа. Веди мышью — значки встанут цепочкой по линии: забор, деревья вдоль дороги, камни берега' : 'Значок выбери справа. Щелчок ставит один, если вести мышью — рассыплются несколько')}`;
+      h += `<label class="f inl">Размер<input type="number" min="12" max="4000" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><select data-mmo="smode" title="Как ставить значки, если тянуть мышь"><option value="scatter"${opt.smode !== 'path' ? ' selected' : ''}>Россыпью</option><option value="path"${opt.smode === 'path' ? ' selected' : ''}>Цепочкой вдоль линии</option></select><label class="f inl" title="Каждый значок повернется на случайный угол в этих пределах">Поворот ±<input type="number" min="0" max="180" step="15" data-mmo="srot" value="${opt.srot || 0}"></label><label class="f inl" title="Насколько значки в россыпи различаются по размеру">Размер ±%<input type="number" min="0" max="60" step="5" data-mmo="svar" value="${opt.svar ?? 20}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint(opt.smode === 'path' ? 'Значок выбери справа. Веди мышью — значки встанут цепочкой по линии: забор, деревья вдоль дороги, камни берега' : 'Значок выбери справа. Щелчок ставит один, если вести мышью — рассыплются несколько')}`;
     if (tool === 'text') h += `${sel2('label', LABELS, opt.label)}${colIn(key, 'Цвет', 'color')}${swatches()}${reset}`;
     if (tool === 'select')
       h += `${sel && findItem(sel) ? swatches() : ''}${hint(
-        'Тяни предмет, чтобы переместить. У линии или области можно тянуть точки, «+» добавляет точку, Alt+щелчок убирает. Ctrl+C и Ctrl+V — копировать и вставить, Ctrl+D — копия, Delete — удалить'
+        'Тяни предмет, чтобы переместить. У линии или области можно тянуть точки, «+» или двойной щелчок по контуру добавляет точку, Alt+щелчок убирает; у выбранной точки — рычаги изгиба (Alt — одна сторона, Alt+щелчок по рычагу — сброс). Ctrl+C и Ctrl+V — копировать и вставить, Ctrl+D — копия, Delete — удалить'
       )}`;
     if (tool === 'grab') h += hint('Обведи рамкой то, что нарисовал, — сохранится как твой значок или узор');
     if (tool === 'pin')
@@ -1925,16 +2212,17 @@ const Maps = (() => {
     const it = sel && findItem(sel);
     el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('chevron')}Все карты</button></div>
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
-      <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="400" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="400" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
+      <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="2000" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="2000" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
       <div class="grid2 small"><label class="f">Сетка<select data-mmm="grid">${[
         ['square', 'Квадраты'],
-        ['hex', 'Шестиугольники'],
+        ['hex', 'Гексы'],
         ['none', 'Без сетки'],
       ]
         .map(([k, n]) => `<option value="${k}"${M.grid.type === k ? ' selected' : ''}>${n}</option>`)
         .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
+      <label class="f" title="Во сколько раз крупнее узоры леса, гор, воды и других областей на всей карте (у отдельной области — свой множитель в ее свойствах)">Узоры ×<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
       <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Клетка =<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
       <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button></div></div>
       ${genBlock()}${lookBlock()}${keyBlock()}
@@ -1942,9 +2230,9 @@ const Maps = (() => {
       <ul class="mm-layers">${[...M.layers]
         .reverse()
         .map(
-          L => `<li class="${L.id === M.active ? 'on' : ''}" data-mml="${L.id}"><button type="button" class="x" data-mmlvis="${L.id}" title="${L.visible === false ? 'Показать' : 'Скрыть'}">${icon(L.visible === false ? 'close' : 'vision')}</button>\
+          L => `<li class="${L.id === M.active ? 'on' : ''}" data-mml="${L.id}" draggable="true" title="Перетащи, чтобы поменять порядок слоев"><button type="button" class="x" data-mmlvis="${L.id}" title="${L.visible === false ? 'Показать' : 'Скрыть'}">${icon(L.visible === false ? 'close' : 'vision')}</button>\
 <button type="button" class="mm-ln" data-mmlact="${L.id}" title="Сделать текущим; двойной щелчок — переименовать">${esc(L.name)}<small>${L.items.length + (L.cells || []).length + Object.keys(L.mat || {}).length + Object.keys(L.elev || {}).length ? ` · ${L.items.length}${(L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length ? ' + участки' : ''}` : ''}</small></button>\
-<button type="button" class="x" data-mmlup="${L.id}" title="Выше">▲</button><button type="button" class="x" data-mmldn="${L.id}" title="Ниже">▼</button><button type="button" class="x" data-mmllock="${L.id}" title="${L.locked ? 'Разблокировать' : 'Заблокировать'}">${L.locked ? '🔒' : '·'}</button><button type="button" class="x" data-mmldel="${L.id}" title="Удалить слой">${icon('delete')}</button></li>`
+<button type="button" class="x" data-mmlup="${L.id}" title="Выше">▲</button><button type="button" class="x" data-mmldn="${L.id}" title="Ниже">▼</button><button type="button" class="x" data-mmllock="${L.id}" title="${L.locked ? 'Слой закрыт от правки: нажми, чтобы открыть' : 'Слой открыт: нажми, чтобы закрыть от правки'}">${icon(L.locked ? 'u-lock' : 'u-unlock')}</button><button type="button" class="x" data-mmldel="${L.id}" title="Удалить слой">${icon('delete')}</button></li>`
         )
         .join('')}</ul></div>
       ${
@@ -2058,7 +2346,7 @@ const Maps = (() => {
       grid2 = (...x) => `<div class="grid2 small">${x.join('')}</div>`;
     if (it.t === 'area') {
       const A = AREAS[it.kind] || AREAS.land;
-      return `${kinds(AREAS, it.kind)}<label class="f">Узор${patSelect('data-mmp="pat"', it.pat || '')}</label>${grid2(
+      return `${kinds(AREAS, it.kind)}${grid2(`<label class="f">Узор${patSelect('data-mmp="pat"', it.pat || '')}</label>`, f('pk', 'Масштаб узора ×', it.pk || 1, 'number', ' min="0.1" max="100" step="0.1"'))}${grid2(
         f('fill', 'Заливка', it.fill || A.fill, 'color'),
         f('stroke', 'Обводка', it.stroke || (A.stroke === 'none' ? '#0e1a20' : A.stroke), 'color')
       )}${grid2(
@@ -2085,17 +2373,17 @@ const Maps = (() => {
       const D = sprDef(M),
         cols = grid2(f('color', 'Линии', it.color || D.color, 'color'), f('fill', 'Заливка', it.fill || D.fill, 'color'));
       if (it.t === 'scale')
-        return `${f('cells', 'Длина, клеток', it.cells || 5, 'number', ' min="1" max="100" step="1"')}<p class="muted small">Клетка карты — ${unitText()}: поменять можно в свойствах карты.</p>${cols}`;
+        return `${grid2(f('cells', 'Длина, клеток', it.cells || 5, 'number', ' min="1" max="100" step="1"'), f('k', 'Крупность ×', it.k || 1, 'number', ' min="0.5" max="10" step="0.5"'))}<p class="muted small">Клетка карты — ${unitText()}: поменять можно в свойствах карты.</p>${cols}`;
       return `<label class="f">Вид<select data-mmp="style">${Object.entries(COMPASS)
         .map(([k, n]) => `<option value="${k}"${(it.style || 'arrow') === k ? ' selected' : ''}>${n}</option>`)
         .join('')}</select></label>${grid2(
-        f('size', 'Размер', it.size || 120, 'number', ' min="20" max="1200" step="10"'),
+        f('size', 'Размер', it.size || 120, 'number', ' min="20" max="4000" step="10"'),
         f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')
       )}${cols}${tf}`;
     }
     if (it.t === 'sprite') {
       const D = sprDef(M);
-      return `${grid2(f('size', 'Размер', it.size || 48, 'number', ' min="8" max="600" step="2"'), f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"'))}${grid2(
+      return `${grid2(f('size', 'Размер', it.size || 48, 'number', ' min="8" max="4000" step="2"'), f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"'))}${grid2(
         f('color', 'Линии', it.color || D.color, 'color'),
         f('fill', 'Заливка', it.fill || D.fill, 'color')
       )}${opac(it.op)}${tf}`;
@@ -2181,9 +2469,21 @@ const Maps = (() => {
         if (Math.hypot(b[0] - a[0], b[1] - a[1]) * view.s < 26) continue; // короткий отрезок: «+» мешал бы точкам
         h += `<g class="mm-vins" data-vins="${i}"><circle cx="${mx}" cy="${my}" r="${r * 0.9}" fill="#0e1a20" fill-opacity=".75" stroke="#34d6c8" stroke-width="${1.2 / view.s}"/><path d="M${mx - r * 0.5} ${my} H${mx + r * 0.5} M${mx} ${my - r * 0.5} V${my + r * 0.5}" stroke="#9fe8e0" stroke-width="${1.4 / view.s}"/></g>`;
       }
+      // рычаги выбранного узла: тянуть — изгиб, Alt — одна сторона отдельно, Alt+щелчок — снова по сглаживанию
+      if (vsel && vsel.id === it.id && vsel.i < n && it.smooth !== false && !it.rough) {
+        const q = P[vsel.i],
+          H = handlesOf(P, isClosed(it), vsel.i, it.hd),
+          own = it.hd && it.hd[vsel.i];
+        H.forEach((v, k) => {
+          if (!v) return;
+          const x = q[0] + v[0],
+            y = q[1] + v[1];
+          h += `<line x1="${q[0]}" y1="${q[1]}" x2="${x}" y2="${y}" stroke="${own ? '#5fb8ff' : '#9fe8e0'}" stroke-width="${1.6 / view.s}" pointer-events="none"/><circle class="mm-vh" data-vh="${vsel.i}|${k}" cx="${x}" cy="${y}" r="${r * 0.8}" fill="${own ? '#5fb8ff' : '#0e1a20'}" stroke="#5fb8ff" stroke-width="${1.6 / view.s}"><title>Рычаг изгиба: тяни. Alt — двигать одну сторону, Alt+щелчок — убрать свой изгиб</title></circle>`;
+        });
+      }
       h += P.map(
         (q, i) =>
-          `<circle class="mm-vtx" data-vtx="${i}" cx="${q[0]}" cy="${q[1]}" r="${r}" fill="#eef6f9" stroke="#1f8f86" stroke-width="${2 / view.s}"/>`
+          `<circle class="mm-vtx${vsel && vsel.id === it.id && vsel.i === i ? ' on' : ''}" data-vtx="${i}" cx="${q[0]}" cy="${q[1]}" r="${r}" fill="${vsel && vsel.id === it.id && vsel.i === i ? '#5fb8ff' : '#eef6f9'}" stroke="#1f8f86" stroke-width="${2 / view.s}"/>`
       ).join('');
     }
     g.innerHTML = h;
@@ -2206,9 +2506,10 @@ const Maps = (() => {
     if (!g) return;
     const w = 2 / view.s;
     if (!draft) {
-      const br = hoverP && (tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush'));
+      const ab = tool === 'area' && opt.shape === 'brush',
+        br = hoverP && (ab || tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush'));
       if (!br) return void (g.innerHTML = '');
-      const r = (opt.brush * M.cell) / 2,
+      const r = ((ab ? Number(opt.abw) || 2 : opt.brush) * M.cell) / 2,
         [x, y] = hoverP;
       g.innerHTML =
         opt.bshape === 'square'
@@ -2223,6 +2524,11 @@ const Maps = (() => {
       g.innerHTML = draft.round
         ? `<ellipse cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" rx="${Math.abs(x2 - x1) / 2}" ry="${Math.abs(y2 - y1) / 2}" ${a}/>`
         : `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" rx="${draft.rad || 0}" ${a}/>`;
+      return;
+    }
+    if (draft.t === 'abrush') {
+      const c = draft.erase ? '#ef4a5f' : draft.col.fill || (AREAS[draft.kind] || {}).fill || '#34d6c8';
+      g.innerHTML = `<path d="${polyD(draft.pts.length > 1 ? draft.pts : [draft.pts[0], [draft.pts[0][0] + 0.01, draft.pts[0][1]]], false)}" fill="none" stroke="${c}" stroke-opacity=".55" stroke-width="${draft.w}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
       return;
     }
     if (draft.t === 'shape') {
@@ -2246,9 +2552,17 @@ const Maps = (() => {
 
   // ---------- мышь и клавиатура ----------
   let drag = null;
+  // выбранный узел линии или области: у него видны рычаги изгиба
+  let vsel = null;
   function toMap(e) {
     const s = svgEl(),
-      r = s.getBoundingClientRect();
+      m = s.getScreenCTM && s.getScreenCTM();
+    // точный пересчет через матрицу экрана: верно, даже если размер холста поменялся после setView
+    if (m) {
+      const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      return [q.x, q.y];
+    }
+    const r = s.getBoundingClientRect();
     return [view.x + (e.clientX - r.left) / view.s, view.y + (e.clientY - r.top) / view.s];
   }
   function canEdit() {
@@ -2263,6 +2577,81 @@ const Maps = (() => {
       return false;
     }
     return !!L;
+  }
+  // «вид» области: все, кроме формы — местность, цвета, узор (у сливаемых он одинаковый)
+  const areaLook = x =>
+    JSON.stringify(
+      Object.entries(x)
+        .filter(([k]) => !['id', 'pts', 'rings', 'smooth', 'rough', 'seed', 'hd'].includes(k))
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+    );
+  const bboxOf = it => {
+    const P = [...it.pts, ...(it.rings || []).flat()];
+    return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
+  };
+  const boxHit = (A, B, pad = 0) => A[0] - pad <= B[2] && B[0] - pad <= A[2] && A[1] - pad <= B[3] && B[1] - pad <= A[3];
+  // новая область, касающаяся такой же на этом слое, сливается с ней в один кусок с общим контуром
+  function joinSame(it) {
+    const L = layer(),
+      lk = areaLook(it),
+      px = M.cell / 8,
+      bb = bboxOf(it),
+      same = L.items.filter(
+        x => x !== it && x.t === 'area' && x.pts && areaLook(x) === lk && boxHit(bboxOf(x), bb, px) && areaBool(x, it, 'and', px)
+      );
+    if (!same.length) return null;
+    const host = same[0];
+    for (const x of [it, ...same.slice(1)]) {
+      const R = areaBool(host, x, 'add', px);
+      if (!R) continue;
+      host.pts = R[0];
+      if (R.length > 1) host.rings = R.slice(1);
+      else delete host.rings;
+      delete host.rough;
+      delete host.hd;
+      host.smooth = true;
+      L.items = L.items.filter(y => y !== x);
+    }
+    if (sel === it.id) sel = host.id;
+    persist();
+    return host;
+  }
+  // мазок кисти области: новый кусок (сливается с такой же местностью) или стирание этой местности (Alt)
+  function brushArea(d) {
+    if (!canEdit() || !d.pts.length) return;
+    const st = { brush: { pts: d.pts, w: d.w } },
+      px = Math.min(M.cell / 8, d.w / 8);
+    if (d.erase) {
+      const L = layer(),
+        sb = bboxOf({
+          pts: d.pts.flatMap(p => [
+            [p[0] - d.w / 2, p[1] - d.w / 2],
+            [p[0] + d.w / 2, p[1] + d.w / 2],
+          ]),
+        }),
+        hit = L.items.filter(x => x.t === 'area' && x.pts && x.kind === d.kind && boxHit(bboxOf(x), sb) && areaBool(x, st, 'and', px));
+      if (!hit.length) return toast('Здесь нет этой местности на текущем слое');
+      snapshot();
+      for (const x of hit) {
+        const R = areaBool(x, st, 'cut', px);
+        if (!R) L.items = L.items.filter(y => y !== x);
+        else {
+          x.pts = R[0];
+          if (R.length > 1) x.rings = R.slice(1);
+          else delete x.rings;
+          delete x.rough;
+          delete x.hd;
+          x.smooth = true;
+        }
+      }
+      return persist();
+    }
+    const R = areaBool(null, st, 'add', px);
+    if (!R) return;
+    const it = addItem({ t: 'area', kind: d.kind, pts: R[0], ...(R.length > 1 ? { rings: R.slice(1) } : {}), smooth: true, ...d.col });
+    if (!it) return;
+    sel = null;
+    if (opt.amode !== 'over') joinSame(it);
   }
   function addItem(it) {
     if (!canEdit()) return null;
@@ -2284,7 +2673,10 @@ const Maps = (() => {
     const d = draft;
     draft = null;
     const pts = d.free ? simplify(d.pts, 2.5 / view.s + 1) : d.pts;
-    if (d.t === 'area' && pts.length >= 3) addItem({ t: 'area', kind: d.kind, pts, smooth: d.smooth, ...d.col });
+    if (d.t === 'area' && pts.length >= 3) {
+      const it = addItem({ t: 'area', kind: d.kind, pts, smooth: d.smooth, ...d.col });
+      if (it && opt.amode !== 'over') joinSame(it);
+    }
     if (d.t === 'line' && pts.length >= 2) {
       const it = addItem({ t: 'line', kind: d.kind, pts, smooth: d.smooth, ...d.col });
       if (it && d.route) {
@@ -2297,12 +2689,17 @@ const Maps = (() => {
   }
   const brushMode = () => tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush');
   function bindStage(cv) {
+    // размер холста поменялся (панели, окно) — viewBox под новый размер без сдвига масштаба
+    if (window.ResizeObserver && !cv._ro) {
+      cv._ro = new ResizeObserver(() => setView());
+      cv._ro.observe(cv);
+    }
     cv.oncontextmenu = e => e.preventDefault();
     cv.onwheel = e => {
       e.preventDefault();
       const [mx, my] = toMap(e),
         k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-      view.s = Math.max(0.05, Math.min(8, view.s * k));
+      view.s = Math.max(0.002, Math.min(64, view.s * k));
       const s = svgEl(),
         r = s.getBoundingClientRect();
       view.x = mx - (e.clientX - r.left) / view.s;
@@ -2311,8 +2708,12 @@ const Maps = (() => {
       selBox();
       tmp();
     };
+    let lastDown = null;
     cv.onpointerdown = e => {
-      const p = toMap(e);
+      const p = toMap(e),
+        now = Date.now(),
+        dbl = !!lastDown && now - lastDown.t < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
+      lastDown = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
       cv.setPointerCapture(e.pointerId);
       // сдвиг: инструмент «Сдвиг», средняя или правая кнопка, пробел
       if (tool === 'pan' || e.button === 1 || e.button === 2 || spaceDown) {
@@ -2322,23 +2723,50 @@ const Maps = (() => {
       if (e.button !== 0) return;
       const hitId = ((e.target.closest && e.target.closest('[data-id]')) || {}).dataset?.id;
       if (tool === 'select') {
+        // двойной щелчок по контуру выбранной фигуры — новая точка
+        if (dbl && e.button === 0 && !(e.target.closest && e.target.closest('[data-vtx], [data-vh]')) && insertOnContour(p)) return;
+        // щелчок рядом с контуром выбранной фигуры (снаружи) не снимает выбор: первый щелчок двойного
+        if (
+          !hitId &&
+          sel &&
+          e.button === 0 &&
+          !(e.target.closest && e.target.closest('[data-vtx], [data-vins], [data-vh]')) &&
+          insertOnContour(p, true)
+        )
+          return;
         // точки выбранной линии или области
-        const vt = e.target.closest && e.target.closest('[data-vtx], [data-vins]'),
+        const vt = e.target.closest && e.target.closest('[data-vtx], [data-vins], [data-vh]'),
           cur = sel && findItem(sel);
         if (vt && cur && cur.pts) {
           const L = layerOf(sel);
           if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
+          if (vt.dataset.vh !== undefined) {
+            const [i, k] = vt.dataset.vh.split('|').map(Number);
+            if (e.altKey && cur.hd && cur.hd[i]) {
+              snapshot();
+              delete cur.hd[i];
+              persist();
+              paint();
+              return side();
+            }
+            drag = { vh: i, side: k, moved: false };
+            return;
+          }
           if (vt.dataset.vtx !== undefined) {
             const i = Number(vt.dataset.vtx);
             if (e.altKey) {
               if (cur.pts.length <= (isClosed(cur) ? 3 : 2)) return toast('Меньше точек у этой фигуры быть не может', 'bad');
               snapshot();
               cur.pts.splice(i, 1);
+              hdShift(cur, i, -1);
+              vsel = null;
               persist();
               paint();
               return side();
             }
             drag = { vtx: i, moved: false };
+            vsel = { id: cur.id, i };
+            paint();
             return;
           }
           const i = Number(vt.dataset.vins),
@@ -2346,6 +2774,8 @@ const Maps = (() => {
             b = cur.pts[(i + 1) % cur.pts.length];
           snapshot();
           cur.pts.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+          hdShift(cur, i + 1, 1);
+          vsel = { id: cur.id, i: i + 1 };
           drag = { vtx: i + 1, moved: true };
           paint();
           return side();
@@ -2410,6 +2840,12 @@ const Maps = (() => {
         if (!canEdit()) return;
         const kind = tool === 'area' ? opt.area : opt.line,
           shape = tool === 'line' && opt.shape === 'blob' ? 'ellipse' : opt.shape;
+        // кисть области: мазок, потом слияние с такой же местностью
+        if (tool === 'area' && shape === 'brush') {
+          draft = { t: 'abrush', kind, pts: [p], w: (Number(opt.abw) || 2) * M.cell, erase: e.altKey, col: drawCol() };
+          drag = { abrush: true };
+          return tmp();
+        }
         // фигура: ведение от угла до угла или от центра
         if (shape !== 'pts' && !draft) {
           draft = { t: 'shape', of: tool, kind, shape, a: p, b: p, sq: e.shiftKey, seed: uid(), col: drawCol() };
@@ -2474,8 +2910,8 @@ const Maps = (() => {
         if (!canEdit()) return;
         const it = addItem(
           opt.deco === 'scale'
-            ? { t: 'scale', x: p[0], y: p[1], cells: Math.max(1, Math.round(Number(opt.decoCells) || 5)) }
-            : { t: 'compass', x: p[0], y: p[1], size: Math.round(M.cell * 3), style: opt.deco }
+            ? { t: 'scale', x: p[0], y: p[1], cells: Math.max(1, Math.round(Number(opt.decoCells) || 5)), k: Number(opt.decoK) || 1 }
+            : { t: 'compass', x: p[0], y: p[1], size: Math.round(M.cell * (Number(opt.decoSize) || 3)), style: opt.deco }
         );
         if (it) sel = it.id;
         paint();
@@ -2525,6 +2961,28 @@ const Maps = (() => {
         view.y = drag.vy - (e.clientY - drag.sy) / view.s;
         setView();
         return;
+      }
+      if (drag && drag.vh !== undefined && sel) {
+        const it = findItem(sel);
+        if (!it) return;
+        if (!drag.moved) snapshot();
+        drag.moved = true;
+        const i = drag.vh,
+          q = it.pts[i],
+          H = handlesOf(it.pts, isClosed(it), i, it.hd),
+          v = [p[0] - q[0], p[1] - q[1]],
+          other = H[1 - drag.side];
+        let o = other;
+        // по умолчанию узел гладкий: вторая сторона поворачивается напротив, со своей длиной
+        if (other && !e.altKey) {
+          const L0 = Math.hypot(...other),
+            Lv = Math.hypot(...v) || 1;
+          o = [(-v[0] / Lv) * L0, (-v[1] / Lv) * L0];
+        }
+        const inn = drag.side === 0 ? v : o || [0, 0],
+          out = drag.side === 1 ? v : o || [0, 0];
+        it.hd = { ...(it.hd || {}), [i]: [...inn, ...out].map(x => Math.round(x * 10) / 10) };
+        return paint();
       }
       if (drag && drag.vtx !== undefined && sel) {
         const it = findItem(sel);
@@ -2576,6 +3034,12 @@ const Maps = (() => {
         paintAt(p, drag.field, drag.val);
         return paint();
       }
+      if (drag && drag.abrush && draft) {
+        hoverP = p;
+        const q = draft.pts[draft.pts.length - 1];
+        if (Math.hypot(p[0] - q[0], p[1] - q[1]) > draft.w / 8) draft.pts.push(p);
+        return tmp();
+      }
       if (drag && drag.brush) {
         hoverP = p;
         brushAt(p, drag.erase);
@@ -2623,7 +3087,15 @@ const Maps = (() => {
       const d = drag;
       drag = null;
       if (!d) return;
-      if (d.move || d.vtx !== undefined) {
+      if (d.abrush && draft) {
+        const dr = draft;
+        draft = null;
+        brushArea(dr);
+        paint();
+        tmp();
+        return side();
+      }
+      if (d.move || d.vtx !== undefined || d.vh !== undefined) {
         if (d.moved) persist();
         side();
       }
@@ -2634,6 +3106,10 @@ const Maps = (() => {
         if (Math.hypot(dr.b[0] - dr.a[0], dr.b[1] - dr.a[1]) * view.s > 4) {
           const it = addItem(shapeItem(dr));
           if (it) sel = it.id;
+          if (it && it.t === 'area' && opt.amode !== 'over') {
+            const j = joinSame(it);
+            if (j) sel = j.id;
+          }
         }
         paint();
         side();
@@ -2676,13 +3152,60 @@ const Maps = (() => {
         side();
       }
     };
-    cv.ondblclick = () => {
+    cv.ondblclick = e => {
       if (draft && (draft.t === 'area' || draft.t === 'line')) {
         if (!draft.route) draft.pts.pop(); // второй щелчок двойного добавил лишнюю точку (в пути по гексам — нет: тот же гекс)
         draft.hover = null;
         finishDraft();
+        return;
       }
     };
+  }
+  // новая точка на контуре выбранной линии или области там, где дважды щелкнули; false — щелчок не у контура
+  function insertOnContour(p, dry) {
+    const it = tool === 'select' && sel && findItem(sel);
+    if (!it || !it.pts || it.pts.length < 2) return false;
+    const L = layerOf(sel);
+    if (L && L.locked) return false;
+    const cl = isClosed(it),
+      seg = [],
+      S = it.smooth !== false ? sampleB(it.pts, 24, cl, it.hd, seg) : [];
+    let best = -1,
+      bd = Infinity,
+      bq = null;
+    if (it.smooth === false) {
+      // ломаная: ближайшая точка на отрезках
+      const n = it.pts.length;
+      for (let i = 0; i < (cl ? n : n - 1); i++) {
+        const a = it.pts[i],
+          b = it.pts[(i + 1) % n],
+          dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))),
+          q = [a[0] + dx * t, a[1] + dy * t],
+          dd = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (dd < bd) [bd, best, bq] = [dd, i, q];
+      }
+    } else
+      S.forEach((q, k) => {
+        const dd = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (dd < bd) [bd, best, bq] = [dd, seg[k], q];
+      });
+    if (best < 0 || bd * view.s > 14) return false;
+    if (dry) return true;
+    snapshot();
+    it.pts.splice(
+      best + 1,
+      0,
+      bq.map(v => Math.round(v * 10) / 10)
+    );
+    hdShift(it, best + 1, 1);
+    vsel = { id: it.id, i: best + 1 };
+    persist();
+    paint();
+    side();
+    toast('Новая точка');
+    return true;
   }
   let spaceDown = false;
   // копия предмета в текущий слой, со сдвигом на полклетки
@@ -2814,9 +3337,22 @@ const Maps = (() => {
       };
       it.pts = it.pts.map(f);
       if (it.rings) it.rings = it.rings.map(r => r.map(f));
+      // рычаги — векторы: тот же поворот, отражение, размер без сдвига
+      if (it.hd)
+        for (const [k2, v] of Object.entries(it.hd)) {
+          const g = (x, y) => {
+            const [a2, b2] = f([cx + x, cy + y]);
+            return [a2 - cx, b2 - cy];
+          };
+          it.hd[k2] = [...g(v[0], v[1]), ...g(v[2], v[3])];
+        }
       return;
     }
     if (k === 'rl' || k === 'rr') it.rot = (((it.rot || 0) + (k === 'rl' ? -15 : 15) + 540) % 360) - 180;
+    if (it.t === 'scale' && (k === 'up' || k === 'dn')) {
+      it.k = Math.round(Math.max(0.5, Math.min(10, (Number(it.k) || 1) * (k === 'up' ? 1.25 : 0.8))) * 100) / 100;
+      return;
+    }
     if (k === 'up' || k === 'dn') {
       const base = it.size || (it.t === 'label' ? (LABELS[it.kind] || LABELS.place).size : 48);
       it.size = Math.max(6, Math.round(base * (k === 'up' ? 1.1 : 1 / 1.1)));
@@ -2960,7 +3496,7 @@ const Maps = (() => {
   }
   // генерация: клетки, двери и номера комнат на слое подземелья, обстановка — на слое обстановки.
   // Вся генерация — один шаг отмены; «Еще раз» возвращает карту к снимку до генерации и создает заново с новым зерном.
-  function generate(again) {
+  async function generate(again) {
     const g = opt.gen;
     if (again && genLast) {
       M = JSON.parse(genLast.base);
@@ -2968,7 +3504,7 @@ const Maps = (() => {
     } else {
       const L0 = genLayer();
       if (L0 && !canEdit()) return;
-      if (L0 && (L0.cells || []).length && !confirm(`На слое «${L0.name}» уже есть подземелье. Заменить его новым?`)) return;
+      if (L0 && (L0.cells || []).length && !(await askOk(`На слое «${L0.name}» уже есть подземелье. Заменить его новым?`))) return;
       snapshot();
       genLast = { base: hist[hist.length - 1] };
     }
@@ -3226,7 +3762,7 @@ const Maps = (() => {
       }
       for (const it of L.items) {
         if (it.pts) for (const [x, y] of [...it.pts, ...(it.rings || []).flat()]) add(x, y, x, y);
-        else if (it.t === 'scale') add(it.x, it.y, it.x + (it.cells || 5) * M.cell, it.y + M.cell);
+        else if (it.t === 'scale') add(it.x, it.y, it.x + (it.cells || 5) * M.cell, it.y + M.cell * Math.max(1, Number(it.k) || 1));
         else {
           const r = (it.size || M.cell) / 2,
             w = it.t === 'label' ? Math.max(r, (String(it.text).length * (it.size || 20) * 0.6) / 2) : r;
@@ -3538,7 +4074,7 @@ const Maps = (() => {
       p = 2;
     return [b.x - p, b.y - p, b.x + b.width + p, b.y + b.height + p];
   }
-  function delTpl(kind, key) {
+  async function delTpl(kind, key) {
     const t = lib()[kind][key];
     if (!t) return;
     const used = store.maps.filter(m =>
@@ -3547,7 +4083,9 @@ const Maps = (() => {
       )
     ).length;
     if (
-      !confirm(`Удалить ${kind === 'spr' ? 'значок' : 'узор'} «${t.name}»?${used ? ` Он есть на картах: ${used} — там он пропадет.` : ''}`)
+      !(await askOk(
+        `Удалить ${kind === 'spr' ? 'значок' : 'узор'} «${t.name}»?${used ? ` Он есть на картах: ${used} — там он пропадет.` : ''}`
+      ))
     )
       return;
     delete lib()[kind][key];
@@ -3560,6 +4098,19 @@ const Maps = (() => {
   }
 
   // ---------- нажатия и поля панелей ----------
+  // слой id встает на место слоя to (остальные сдвигаются); одна запись в истории отмены
+  function layerMove(id, to) {
+    const i = M.layers.findIndex(x => x.id === id),
+      j = M.layers.findIndex(x => x.id === to);
+    if (i < 0 || j < 0 || i === j) return false;
+    snapshot();
+    const [L] = M.layers.splice(i, 1);
+    M.layers.splice(j, 0, L);
+    persist();
+    paint();
+    side();
+    return true;
+  }
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
@@ -3717,7 +4268,7 @@ const Maps = (() => {
       const L = M.layers.find(x => x.id === ds.mmldel);
       if (
         (L.items.length || (L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length) &&
-        !confirm(`Удалить слой «${L.name}» вместе с содержимым?`)
+        !(await askOk(`Удалить слой «${L.name}» вместе с содержимым?`))
       )
         return;
       snapshot();
@@ -3853,8 +4404,12 @@ const Maps = (() => {
         paint();
       } else {
         snapshot();
-        if (ds.mmm === 'cw') M.w = Math.max(4, Math.min(400, Number(t.value) || 4)) * M.cell;
-        if (ds.mmm === 'ch') M.h = Math.max(4, Math.min(400, Number(t.value) || 4)) * M.cell;
+        if (ds.mmm === 'cw') M.w = Math.max(4, Math.min(2000, Number(t.value) || 4)) * M.cell;
+        if (ds.mmm === 'ch') M.h = Math.max(4, Math.min(2000, Number(t.value) || 4)) * M.cell;
+        if (ds.mmm === 'patK') {
+          if (Number(t.value) > 0 && Number(t.value) !== 1) M.patK = Number(t.value);
+          else delete M.patK;
+        }
         if (ds.mmm === 'grid') {
           M.grid.type = t.value;
           M.grid.show = t.value !== 'none';
@@ -3993,7 +4548,14 @@ const Maps = (() => {
         if (it.t === 'line' && (LINES[it.kind] || {}).wall) {
           // замкнутая стена (круглая башня, прямоугольник) — с отрезком от последней точки к первой
           const B = ptsOf(it, !!it.closed),
-            P = it.smooth !== false ? sample(B, 4, !!it.closed) : it.closed ? [...B, B[0]] : B;
+            P =
+              it.smooth !== false
+                ? hdOf(it)
+                  ? sampleB(B, 4, !!it.closed, hdOf(it))
+                  : sample(B, 4, !!it.closed)
+                : it.closed
+                  ? [...B, B[0]]
+                  : B;
           for (let i = 1; i < P.length; i++)
             for (const [x1, y1, x2, y2] of cutDoors(P[i - 1], P[i], doorsAll))
               walls.push({

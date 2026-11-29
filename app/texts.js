@@ -1,9 +1,68 @@
 import { reg } from './reg.js';
-import { HTM, $, $$, esc, toast, uid } from './util.js';
+import { HTM, $, $$, esc, toast, uid, askOk } from './util.js';
 import { Checks } from './checks.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Texts: () => Texts });
-// Редактор текстов: разделы, библиотека фрагментов, проверки по правилам скилла
+// Редактор текстов: разделы, библиотека фрагментов, проверки по правилам скилла.
+// Сверху — «Личные данные» персонажа любой системы: поля шапки (c.facts). Заполненные видны в шапке листа;
+// пол, волосы, глаза, кожа, ведущая рука, день рождения, религия, титул и игрок уходят в профиль GCS.
+const PERSONA = [
+  ['Пол', 'sex'],
+  ['Возраст', ''],
+  ['Рост', ''],
+  ['Вес', ''],
+  ['Национальность', 'народ, подданство'],
+  ['Родина', ''],
+  ['Живет', 'где живет сейчас'],
+  ['Религия', 'вера, покровитель'],
+  ['Род занятий', ''],
+  ['Языки', ''],
+  ['Волосы', ''],
+  ['Глаза', ''],
+  ['Кожа', ''],
+  ['Ведущая рука', ''],
+  ['День рождения', ''],
+  ['Титул', ''],
+  ['Игрок', 'кто играет'],
+];
+const factOf = (c, k) =>
+  (c.facts || []).find(
+    f =>
+      String(f.k || '')
+        .trim()
+        .toLowerCase() === k.toLowerCase()
+  );
+let personaOpen = true;
+const personaHTML = c => {
+  const own = (c.facts || [])
+    .map((f, i) => [f, i])
+    .filter(
+      ([f]) =>
+        !PERSONA.some(
+          ([k]) =>
+            k.toLowerCase() ===
+            String(f.k || '')
+              .trim()
+              .toLowerCase()
+        )
+    );
+  return HTM`<details class="tx-persona"${personaOpen ? ' open' : ''}><summary>Личные данные <small class="muted">заполненные видны в шапке листа</small></summary><div class="tx-pf">${PERSONA.map(
+    ([k, ph]) => {
+      const v = (factOf(c, k) || {}).v || '';
+      if (ph === 'sex') {
+        const g = c.gender || (/^(ж|f)/i.test(v) ? 'f' : /^(м|m)/i.test(v) ? 'm' : '');
+        return `<label class="f">Пол<select data-pf="Пол"><option value="">не указан</option><option value="мужской"${g === 'm' ? ' selected' : ''}>Мужчина</option><option value="женский"${g === 'f' ? ' selected' : ''}>Женщина</option></select></label>`;
+      }
+      return `<label class="f">${k}<input data-pf="${esc(k)}" value="${esc(v)}"${ph ? ` placeholder="${esc(ph)}"` : ''}></label>`;
+    }
+  ).join('')}${own
+    .map(
+      ([f, i]) =>
+        `<label class="f tx-own"><input data-pfk="${i}" value="${esc(f.k)}" placeholder="Поле" aria-label="Название поля"><input data-pfv="${i}" value="${esc(f.v)}" placeholder="Значение"></label>`
+    )
+    .join('')}</div><button type="button" class="btn ghost sm" data-pfadd="1">+ свое поле</button></details>`;
+};
+let pfT = 0;
 const Texts = (() => {
   let C,
     save,
@@ -49,7 +108,7 @@ const Texts = (() => {
         }\
       </ul>\
       </aside>
-      <section class="tx-main">
+      <section class="tx-main">${personaHTML(C)}
         <div class="tx-head"><input class="tx-title" data-title value="${esc(t.title)}">\
       <button type="button" class="btn ghost" data-act="delsec">Удалить раздел</button></div>
         <div class="tx-tools">${[
@@ -93,9 +152,42 @@ const Texts = (() => {
       const q = e.target.value.toLowerCase();
       $$('.frag-list li[data-fid]', root).forEach(li => (li.hidden = !li.textContent.toLowerCase().includes(q)));
     };
+    // правки личных данных: сразу в поля шапки, сохранение с задержкой (без перерисовки — курсор не теряется)
+    if (!root._pf) {
+      root._pf = true;
+      root.addEventListener('input', e => {
+        const t = e.target,
+          ds = t.dataset || {};
+        if (ds.pf === undefined && ds.pfk === undefined && ds.pfv === undefined) return;
+        C.facts = C.facts || [];
+        if (ds.pf !== undefined) {
+          let f = factOf(C, ds.pf);
+          if (!f) C.facts.push((f = { k: ds.pf, v: '' }));
+          f.v = t.value;
+          if (ds.pf === 'Пол') C.gender = /^ж/i.test(t.value) ? 'f' : /^м/i.test(t.value) ? 'm' : undefined;
+          if (!C.gender) delete C.gender;
+        }
+        if (ds.pfk !== undefined) C.facts[Number(ds.pfk)].k = t.value;
+        if (ds.pfv !== undefined) C.facts[Number(ds.pfv)].v = t.value;
+        clearTimeout(pfT);
+        pfT = setTimeout(() => save(), 400);
+      });
+      root.addEventListener(
+        'toggle',
+        e => {
+          if (e.target.classList && e.target.classList.contains('tx-persona')) personaOpen = e.target.open;
+        },
+        true
+      );
+    }
     root.onclick = async e => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.dataset.pfadd) {
+        (C.facts = C.facts || []).push({ k: '', v: '' });
+        save();
+        return render(root, C, save);
+      }
       if (b.dataset.sec) {
         cur = b.dataset.sec;
         return render(root, C, save);
@@ -131,7 +223,7 @@ const Texts = (() => {
       }
       if (b.dataset.act === 'delsec') {
         if (C.texts.length < 2) return toast('Нужен хотя бы один раздел');
-        if (!confirmDel(t.title)) return;
+        if (!(await confirmDel(t.title))) return;
         C.texts = C.texts.filter(x => x.id !== t.id);
         cur = null;
         save(false);
@@ -184,7 +276,7 @@ const Texts = (() => {
       if (b.dataset.hrest) {
         const H = t.hist,
           x = H[Number(b.dataset.hrest)];
-        if (!confirm('Вернуть эту версию? Текущая уйдет в историю.')) return;
+        if (!(await askOk('Вернуть эту версию? Текущая уйдет в историю.'))) return;
         H.unshift({ at: new Date().toISOString(), html: t.html });
         t.html = x.html;
         t.histAt = Date.now();
@@ -202,7 +294,7 @@ const Texts = (() => {
     };
   }
   function confirmDel(n) {
-    return window.confirm(`Удалить раздел «${n}»?`);
+    return askOk(`Удалить раздел «${n}»?`);
   }
   function showChecks(root, ed, t, all) {
     const names = [C.name, ...(C.facts || []).filter(f => /имя|спутник/i.test(f.k)).map(f => f.v)]

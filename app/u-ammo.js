@@ -94,6 +94,31 @@ const Ammo = {
     }
     return { ok: true, left: m.mag.cur, mag: m };
   },
+  // снаряды россыпью для оружия без магазина: стрелы к луку, болты к арбалету, пули к праще (по названию предмета)
+  looseRe(w) {
+    const n = String((w && w.name) || '');
+    if (/crossbow|арбалет/i.test(n)) return /\b(bolts?|quarrels?)\b|болт/i;
+    if (/\bbow\b|longbow|shortbow|bow\b|лук/i.test(n)) return /\barrows?\b|стрел/i;
+    if (/sling|праща/i.test(n)) return /sling bullets?|\bbullets?\b|пул[ия]/i;
+    return null;
+  },
+  loose(eq, w) {
+    const re = Ammo.looseRe(w);
+    if (!re) return null;
+    const L = (eq || []).filter(x => x !== w && !x.mag && re.test(x.name || ''));
+    // сначала то, что еще есть
+    return L.find(x => (Number(x.qty) || 0) > 0) || L[0] || null;
+  },
+  // расход n снарядов россыпью; null — у оружия такого расхода нет или снарядов в снаряжении нет вовсе
+  spendLoose(eq, w, n) {
+    n = Math.max(1, Number(n) || 1);
+    const it = Ammo.loose(eq, w);
+    if (!it) return null;
+    const q = Number(it.qty) || 0;
+    if (q < n) return { ok: false, why: q ? `${it.name}: осталось ${q}` : `${it.name}: не осталось ни одного`, item: it };
+    it.qty = q - n;
+    return { ok: true, left: it.qty, item: it };
+  },
   // переложить n штук из одного магазина в другой (не больше, чем есть и чем влезет)
   move(from, to, n) {
     // разные типы боеприпасов не смешиваются; пустой магазин принимает тип того, что в него кладут

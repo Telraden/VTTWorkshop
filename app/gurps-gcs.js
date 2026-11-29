@@ -322,7 +322,7 @@ async function toGCS(S, c) {
   };
   gcsCalc(out, d, C);
   // свойства предмета: если приложение их не меняло — как в файле; иначе СП (пишет gcsCalc), прочие бонусы
-  // и поправка к умению этим оружием
+  // и поправка к навыку этим оружием
   (d.equip || []).forEach((e, n) => {
     const o = out.equipment[n],
       r = e.gcs;
@@ -483,7 +483,10 @@ function gcsCalc(out, d, C) {
 }
 
 function parseDmg(s) {
-  const m = String(s || '').match(/^(thr|sw)?\s*([+-]?\s*\d*d?[+-]?\d*)?\s*(\w+)?/i) || [];
+  const m =
+    String(s || '')
+      .replace(/(\d)\s*[кК](?=[\d\s+-]|$)/g, '$1d')
+      .match(/^(thr|sw)?\s*([+-]?\s*\d*d?[+-]?\d*)?\s*(\w+)?/i) || [];
   const o = { type: m[3] || '' };
   if (m[1]) o.st = m[1].toLowerCase();
   // у урона от СЛ добавка пишется со знаком (sw +3 → base '+3'), как в GCS
