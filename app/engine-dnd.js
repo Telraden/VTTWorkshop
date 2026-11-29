@@ -136,6 +136,13 @@ const DND = (() => {
         }
       })
     );
+    // свои короткие описания предметов, у которых в открытых данных описания нет (equip-desc.json: id → текст)
+    try {
+      const D = await api.assetJson(`systems/${S.id}/lib/equip-desc.json`);
+      for (const x of [...(L.equipment || []), ...(L.magic || [])]) if (!x.desc && D[x.id]) x.desc = D[x.id];
+    } catch (e) {
+      /* файла нет — описания только из данных */
+    }
     try {
       L.names = await api.assetJson(`systems/${S.id}/lib/names.json`);
     } catch (e) {

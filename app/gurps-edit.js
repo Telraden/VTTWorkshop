@@ -1,6 +1,7 @@
 import { G$ } from './reg.js';
 import { HTM, esc, toast, uid, clone, askOk } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
+import { bsEnrich } from './gurps-bs.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.
 //
@@ -38,7 +39,15 @@ const grpKey = n =>
 // Повышенная потребность в пище: ×2, ×4…) — из них выбирается один, как в группе переключателей gmentor
 const flat = a => /^[+-]?\d+(\.\d+)?$/.test(String(a || '').trim());
 const VAR = 'Вариант';
-const keyOf = (t, m) => (t && !(Number(t.base_points) || 0) && flat(m.adj) ? VAR : grpKey(m.name));
+// явная группа из поправок по книге (m.grp): '' — отдельный флажок, иначе — один выбор в группе
+const keyOf = (t, m) =>
+  m.grp !== undefined
+    ? m.grp || 'solo|' + m.name + '|' + (m.note || m.notes || '')
+    : /доли кубика/.test(m.name)
+      ? 'Доли кубика'
+      : t && !(Number(t.base_points) || 0) && flat(m.adj)
+        ? VAR
+        : grpKey(m.name);
 function groups(mods, t) {
   const by = new Map();
   mods.forEach((m, i) => {
@@ -89,6 +98,9 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   const d = c.data,
     w = clone(rec);
   if (k === 't') w.mods = (w.mods || []).map(m => ({ ...m }));
+  // у черты, взятой раньше или перенесенной из файла, — группы, количество и недостающие варианты из библиотеки (доли кубика B61,
+  // частота появления B36 и др.)
+  if (k === 't') bsEnrich((S.lib || {}).traits, w);
   const ph = {};
   places(w.name).forEach(p => (ph[p] = ''));
   if (w.specialization && /@/.test(w.specialization)) places(w.specialization).forEach(p => (ph[p] = ''));
@@ -134,7 +146,11 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     }</div>`;
   const modRow = (m, j, radio, key) =>
     HTM`<label class="gx-m${m.on ? ' on' : ''}"><input type="${radio ? 'radio' : 'checkbox'}" ${radio ? `name="gxr-${esc(key)}"` : ''} data-gxm="${j}"${m.on ? ' checked' : ''}>\
-      <span>${esc(m.name)}${m.notes || m.note ? `<small class="muted"> · ${esc(m.notes || m.note)}</small>` : ''}</span><b>${esc(adjTxt(m.adj))}</b>${
+      <span>${esc(m.name)}${m.notes || m.note ? `<small class="muted"> · ${esc(m.notes || m.note)}</small>` : ''}</span>${
+        m.per
+          ? `<input type="number" class="gx-n" data-gxn="${j}" min="1" max="${m.max || 99}" value="${Math.max(1, Number(m.n) || 1)}" title="Сколько раз: цена модификатора умножается на это число">`
+          : ''
+      }<b>${esc(adjTxt(m.adj))}${m.per ? ' за каждый' : ''}</b>${
         m.custom ? `<button type="button" class="x" data-gxmdel="${j}" title="Убрать модификатор">×</button>` : ''
       }</label>`;
   const modsHtml = () => {
@@ -317,6 +333,17 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
         M.forEach((x, i) => keyOf(w, x) === g && (x.on = i === j));
       } else M[j].on = t.checked;
       t.closest('label').classList.toggle('on', M[j].on);
+      return refreshCost();
+    }
+    if (ds.gxn !== undefined) {
+      const m = w.mods[Number(ds.gxn)];
+      m.n = Math.min(Number(m.max) || 99, Math.max(1, Math.round(Number(t.value) || 1)));
+      t.value = m.n;
+      if (!m.on) {
+        const g = keyOf(w, m);
+        w.mods.forEach(x => keyOf(w, x) === g && (x.on = x === m));
+        return draw();
+      }
       return refreshCost();
     }
     if (ds.gxnone) {

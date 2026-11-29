@@ -261,11 +261,24 @@ function makeCompendium(X) {
       });
       const HV = haveMap();
       const hv = e => HV.get(e.name) || (e.alt && HV.get(e.alt)) || (e.raw && e.raw.id != null && HV.get('#' + e.raw.id)) || 0;
+      // значок записи: свой у системы (GURPS), картинка записи или рисунок предмета по названию (D&D, PF2e)
+      const cpIc = e => {
+        if (e._ic === undefined) {
+          const R = e.raw || {},
+            G = G$.GURPS4;
+          e._ic =
+            e.ic ||
+            (R.icon && !/^ico:/.test(R.icon) ? icoTag(R.icon, 'cp-ic') : '') ||
+            (e.type === 'item' && G && G.artOf ? G.artOf(R, [e.name, e.alt || ''].join(' | ')) : '') ||
+            '';
+        }
+        return e._ic ? `<span class="cp-icw">${e._ic}</span>` : '';
+      };
       // строка: название и английское имя слева, тип и категория справа; источник — в карточке записи
       const row = e =>
         HTM`<li class="cp-li"><button type="button" draggable="true" data-cpe="${esc(e.ref)}" class="${st.cur === e.ref ? 'on' : ''}" title="Можно перетащить на \
           лист персонажа">\
-          <span class="cp-nm"><b>${esc(e.name)}</b>${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}${
+          ${cpIc(e)}<span class="cp-nm"><b>${esc(e.name)}</b>${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}${
             hv(e) ? ` <i class="cp-have" title="Уже есть у персонажа">есть${hv(e) > 1 ? ' ×' + hv(e) : ''}</i>` : ''
           }</span>\
           <small class="cp-mt">${meta(e).lvl !== null ? `<span class="cp-lvn">${meta(e).lvl}</span>` : ''}${esc(
@@ -308,7 +321,7 @@ function makeCompendium(X) {
       const e = st.cur && E().find(x => x.ref === st.cur),
         r = $('.cp-r', box);
       if (!e) {
-        r.innerHTML = '<p class="muted">Выбери запись слева. Ctrl+Q открывает компендиум из любого места.</p>';
+        r.innerHTML = opt.side ? '' : '<p class="muted">Выбери запись слева. Ctrl+Q открывает компендиум из любого места.</p>';
         return;
       }
       const C = X.ctxChar(),
@@ -323,7 +336,7 @@ function makeCompendium(X) {
           .filter(x => /^[A-Z]+\d+/.test(x)),
         ud = (X.UD[S.id] || {})[e.ref] || '';
       const has = C && (X.list(C.char.data).some(i => i.ref === e.ref) || (C.char.data.stunts || []).some(s => s.name === e.name));
-      r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '')}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
+      r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '') || e._ic || ''}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
         ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
         · ${esc(e.packName)}</p>
         ${

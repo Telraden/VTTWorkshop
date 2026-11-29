@@ -252,6 +252,7 @@ async function toGCS(S, c) {
                     id: (m.gcs && m.gcs.id) || gid('m'),
                     name: m.name,
                     cost_adj: m.adj,
+                    levels: m.per ? Math.max(1, Number(m.n) || 1) : undefined,
                     reference: m.reference,
                     affects: m.affects,
                     local_notes: m.notes,
@@ -712,6 +713,8 @@ function fromGCS(S, j) {
         ...(m.local_notes ? { notes: m.local_notes } : {}),
         ...(m.reference ? { reference: m.reference } : {}),
         ...(m.affects ? { affects: m.affects } : {}),
+        // модификатор с уровнями в GCS — цена за уровень × число уровней
+        ...(Number(m.levels) > 0 ? { per: true, n: Number(m.levels) } : {}),
       })),
       features: (t.features || []).filter(f =>
         ['attribute_bonus', 'skill_bonus', 'dr_bonus', 'reaction_bonus', 'conditional_modifier'].includes(f.type)

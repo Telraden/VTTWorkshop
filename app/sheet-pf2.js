@@ -441,7 +441,7 @@ const PSheet = (() => {
             row: e => {
               const i = E.indexOf(e),
                 t = e.type || 'custom';
-              return HTM`<tr><td>${esc(e.name)}</td><td class="muted small">${T[t] || t}</td><td>×${e.qty || 1}</td><td class="muted">${e.bulk === 0.1 ? 'L' : e.bulk || '—'}</td>\
+              return HTM`<tr><td>${G$.GURPS4 ? G$.GURPS4.artOf(e) : ''}${esc(e.name)}</td><td class="muted small">${T[t] || t}</td><td>×${e.qty || 1}</td><td class="muted">${e.bulk === 0.1 ? 'L' : e.bulk || '—'}</td>\
                 <td>${
                   ['armor', 'shield', 'weapon'].includes(t) && !Inv.inBox(E, e)
                     ? HTM`<label class="chk small"><input type="checkbox" data-pwear="${i}"${e.worn ? ' checked' : ''}><span>${t === 'weapon' ? 'в руках' : 'надето'}</span>\

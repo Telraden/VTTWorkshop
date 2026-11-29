@@ -2996,3 +2996,24 @@ img.g-art.mat-venom { --mat-f: sepia(0.5) saturate(1.3) hue-rotate(60deg) bright
 .ms-fx[open] { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: flex-end; }
 .ms-fx[open] > summary { flex-basis: 100%; }
 .ms-fx label.f.small select { max-width: 13em; }
+/* 0.036j: окно «Добавить» — значки в строках, строки плотнее, фильтры в одну линию */
+.cp-list .cp-li button[data-cpe] { align-items: center; }
+.cp-icw { flex: none; width: 26px; height: 26px; display: grid; place-items: center; }
+.cp-icw .g-ic, .cp-icw img { width: 26px; height: 26px; margin: 0; object-fit: contain; }
+.cp-icw .g-ic:not(img) { width: 20px; height: 20px; color: var(--ac, var(--c-turquoise)); }
+.cp-icw .cp-ic { border-radius: 4px; }
+.cp-r h3 .g-art { width: 2.6em; height: 2.6em; vertical-align: middle; margin-right: .5rem; }
+.cp-side .cp-list .cp-li button[data-cpe] { padding: .16rem .5rem; gap: .5rem; line-height: 1.15; }
+.cp-side .cp-list .cp-nm b { font-size: .88rem; }
+.cp-side .cp-list .cp-nm .cp-alt { display: block; margin: 0; font-size: .72rem; }
+.cp-side .cp-list small.cp-mt { align-self: center; max-width: 40%; font-size: .72rem; }
+.cp-side .cp-f { align-items: stretch; flex-wrap: wrap; }
+.cp-side .cp-f > select, .cp-side .cp-f > .cp-lbl { flex: 1 1 40%; }
+.cp-side .cp-f .cp-lv { flex: 1 1 100%; display: flex; align-items: center; gap: .35rem; font-size: .78rem; }
+.cp-side .cp-f .cp-lv input { flex: 1; min-width: 0; padding: .2rem .4rem; }
+.cp-side .cp-f .cp-lbl { display: block; font-size: 0; min-width: 0; flex: 1 1 0; gap: 0; }
+.cp-side .cp-f .cp-lbl select, .cp-side .cp-f > select { flex: 1 1 0; min-width: 0; width: 100%; font-size: .8rem; }
+.cp-side .cp-head { padding: 0 .1rem; }
+.cp-side .cp-r:not(:has(*)) { display: none; }
+.cp-side .cp-n { display: none; } /* число уже есть в заголовке списка */
+.gx-m .gx-n { width: 3.4rem; flex: none; padding: .1rem .3rem; text-align: center; margin-left: auto; } /* количество у модификатора «за каждый» */

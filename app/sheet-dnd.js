@@ -420,7 +420,7 @@ const DSheet = (() => {
         empty: '<p class="muted">Пусто. Добавь из компендиума или во вкладке «Создание».</p>',
         row: e => {
           const i = eq.indexOf(e);
-          return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : ''}${esc(E.nmItem(S, e))}${
+          return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G$.GURPS4 ? G$.GURPS4.artOf(e, E.nmItem(S, e)) : ''}${esc(E.nmItem(S, e))}${
             e.magic ? ` <small class="muted">${esc(e.rarity || '')}</small>` : ''
           }</td>\
             <td>${e.qty || 1}</td><td class="muted">${e.wt || ''}</td><td><input type="checkbox" data-geon="${i}"${e.equipped !== false && !Inv.inBox(eq, e) ? ' checked' : ''}\

@@ -205,6 +205,13 @@ const PF2 = (() => {
         }
       })
     );
+    // свои короткие описания предметов, у которых в открытых данных описания нет (equip-desc.json: id → текст)
+    try {
+      const D = await api.assetJson(`systems/${S.id}/lib/equip-desc.json`);
+      for (const x of L.equipment || []) if (!x.desc && D[x.id]) x.desc = D[x.id];
+    } catch (e) {
+      /* файла нет — описания только из данных */
+    }
     S.lib = L;
     LAST = S;
     return L;

@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
+import { bsFix } from './gurps-bs.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -89,6 +90,9 @@ const GURPS4 = (() => {
         }
       })
     );
+    iaPrep(L.traits);
+    // поправки по Basic Set: варианты цены, частота появления, «часть силы», модификаторы с количеством (app/gurps-bs.js)
+    L.traits = bsFix(L.traits);
     // описания черт (кратко, своими словами по Basic Set; перки Martial Arts — по заметкам GCS) и значки записей (набор пользователя)
     for (const k of ['desc', 'icons', 'names']) {
       try {
@@ -107,6 +111,14 @@ const GURPS4 = (() => {
       if (L.setting) {
         const X = L.setting,
           tg = X.name || 'Сеттинг';
+        // свои короткие описания предметов сеттинга (item-desc.json: id → текст)
+        if (X.items)
+          try {
+            const D = await api.assetJson(`systems/${S.id}/lib/item-desc.json`);
+            for (const x of X.items) if (!x.desc && D[x.id]) x.desc = D[x.id];
+          } catch (e) {
+            /* файла нет */
+          }
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
         const tr = [
@@ -281,25 +293,44 @@ const GURPS4 = (() => {
     return Math.max(0, n);
   }
   const drAt = (d, loc, type) => Math.min(...(DRLOC[loc] || ['torso']).map(gl => drGcs(d, gl, type)));
+  // множитель модификатора: «x2», «x0.5» и дроби «x2/3», «x1/3» (Reputation B27, Maintenance B143)
+  const multOf = v => {
+    const m = String(v).match(/^x\s*([\d.]+)(?:\s*\/\s*([\d.]+))?/i);
+    return m ? parseFloat(m[1]) / (m[2] ? parseFloat(m[2]) : 1) || 1 : 1;
+  };
   function traitCost(t) {
-    const base = (Number(t.base_points) || 0) + (t.can_level || t.points_per_level ? lv(t) * (Number(t.points_per_level) || 0) : 0);
+    // атака на 1 единицу урона — это 0,25 кубика при любом уровне (B61): уровень не умножает цену
+    const one = isIA(t) && (t.mods || []).some(m => m.on && m.name === IA_ONE),
+      B = Number(t.base_points) || 0,
+      Lp = t.can_level || t.points_per_level ? (one ? 1 : lv(t)) * (Number(t.points_per_level) || 0) : 0;
+    // pct — ко всей цене; pctL — только к части «за уровень» (affects: levels_only, как ограничения Magery, B66);
+    // pctB — только к базовой части (base_only). Модификатор с количеством (per) считается adj × n («−10% за каждый +1 SM»).
+    // Плоская прибавка у черты «за каждую конечность» (flatLvl, Modified Arm, B53) умножается на уровень.
     let pct = 0,
+      pctL = 0,
+      pctB = 0,
       flat = 0,
       mult = 1;
     (t.mods || [])
       .filter(m => m.on)
       .forEach(m => {
         const v = String(m.adj || '')
-          .trim()
-          .replace(',', '.');
-        if (/^x/i.test(v)) mult *= parseFloat(v.slice(1)) || 1;
-        else if (v.endsWith('%')) pct += parseFloat(v) || 0;
-        else flat += parseFloat(v) || 0;
+            .trim()
+            .replace(',', '.'),
+          k = m.per ? Math.max(1, Number(m.n) || 1) : 1;
+        if (/^x/i.test(v)) mult *= multOf(v);
+        else if (v.endsWith('%')) {
+          const p = (parseFloat(v) || 0) * k;
+          if (m.affects === 'levels_only') pctL += p;
+          else if (m.affects === 'base_only') pctB += p;
+          else pct += p;
+        } else flat += (parseFloat(v) || 0) * k * (t.flatLvl ? Math.max(1, lv(t)) : 1);
       });
-    pct = Math.max(pct, -80);
-    let c = (base + flat) * (1 + pct / 100) * mult;
+    const f = p => 1 + Math.max(p, -80) / 100;
+    let c = ((B + flat) * f(pct + pctB) + Lp * f(pct + pctL)) * mult;
     if (t.cr && CRM[t.cr]) c *= CRM[t.cr];
-    // дробная цена округляется вверх, к плюсу (−7,5 → −7), как в GCS и GURPS Game Aid
+    // у Репутации дроби отбрасываются (B27); иначе дробная цена округляется вверх, к плюсу (−7,5 → −7), как в GCS и GURPS Game Aid
+    if (t.roundDown) return Math.trunc(c + (c < 0 ? -1e-9 : 1e-9));
     return Math.ceil(c - 1e-9);
   }
   const kind = t => {
@@ -632,12 +663,86 @@ const GURPS4 = (() => {
     if (fine !== 1) note.push('отличное: дальность +20% (B277)');
     return { kind, st, rel: bowRel(w), range, shots, usable, note, Cb: { ...C, thr: row[1], sw: row[2] } };
   }
+  // Врожденная атака (Basic Set, с. 61): доли кубика (каждые +1/−1 к урону — ±0,3 уровня, как в gmentor) и «1 единица урона»
+  // (¼ цены 1к). В библиотеке GCS этих вариантов нет — добавляются при загрузке; в цене — фиксированная добавка или множитель.
+  const IA_TYPE = {
+    Burn: 'burn',
+    Corrosion: 'cor',
+    Crush: 'cr',
+    Cut: 'cut',
+    Fatigue: 'fat',
+    'Huge Pierce': 'pi++',
+    Impaling: 'imp',
+    'Large Pierce': 'pi+',
+    Piercing: 'pi',
+    'Small Pierce': 'pi-',
+    Toxic: 'tox',
+  };
+  const IA_ADD = /^([+\-−]\d) к урону \(доли кубика\)$/,
+    IA_ONE = '1 единица урона вместо 1к';
+  const isIA = t => /^Innate Attack \(/.test(String((t && (t.en || t.name)) || ''));
+  const iaMods = t => {
+    const p = Number(t.points_per_level) || 0,
+      have = new Set((t.mods || []).map(m => m.name));
+    const add = [-3, -2, -1, 1, 2, 3]
+      .map(k => ({
+        name: `${k > 0 ? '+' : '−'}${Math.abs(k)} к урону (доли кубика)`,
+        adj: String(Math.round(p * 0.3 * k * 10) / 10),
+        note: '',
+        on: false,
+      }))
+      .concat([{ name: IA_ONE, adj: 'x0.25', note: '', on: false }]);
+    return add.filter(m => !have.has(m.name));
+  };
+  const iaPrep = L => {
+    for (const t of L || []) if (isIA(t)) t.mods = [...(t.mods || []), ...iaMods(t)];
+  };
+  // строка атаки черты: урон от уровня (число кубиков) и долей кубика, тип по специализации, делитель брони; ближний бой —
+  // при модификаторе «Melee Attack» (досягаемость из его названия, навык Драка или ЛВ), иначе дальний: Точн. 3, Дальн. 10/100,
+  // ск. 1, отдача 1, навык Врожденная атака или ЛВ−4 (с. 61, 201)
+  const iaWeapon = t => {
+    const on = (t.mods || []).filter(m => m.on),
+      spec = (String(t.en || t.name).match(/\(([^)]+)\)/) || [])[1] || '',
+      ty = IA_TYPE[spec] || '',
+      n = Math.max(1, lv(t) || 1),
+      one = on.some(m => m.name === IA_ONE),
+      addM = on.map(m => (m.name.match(IA_ADD) || [])[1]).find(Boolean),
+      add = addM ? Number(addM.replace('−', '-')) : 0,
+      ad = on.map(m => (m.name.match(/^Armor Divisor \(([\d.]+)\)/) || [])[1]).find(Boolean),
+      mel = on.find(m => /^Melee Attack/.test(m.name)),
+      dmg = (one ? '1' : `${n}d${add ? (add > 0 ? '+' : '') + add : ''}`) + (ad ? ` (${ad})` : '') + (ty ? ' ' + ty : '');
+    if (mel)
+      return {
+        usage: 'атака',
+        damage: dmg,
+        reach: ((mel.name.match(/Reach (.+)$/) || [])[1] || 'C').replace(/\s/g, ''),
+        parry: /Cannot Parry/.test(on.map(m => m.name).join('|')) ? 'No' : '0',
+        defaults: [{ type: 'skill', name: 'Brawling' }, { type: 'dx' }],
+      };
+    return {
+      usage: 'выстрел',
+      ranged: true,
+      damage: dmg,
+      accuracy: '3',
+      range: '10/100',
+      rate_of_fire: '1',
+      shots: '',
+      recoil: '1',
+      defaults: [
+        { type: 'skill', name: 'Innate Attack' },
+        { type: 'dx', modifier: -4 },
+      ],
+    };
+  };
   function weapons(d, C = calc(d)) {
     const out = [];
     // оружие предметов в руках и природные атаки черт (Клыки и когти, Природная атака)
     const src = [
       ...(d.equip || []).filter(x => !x.disabled && !x.destroyed && Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)),
       ...(d.traits || []).filter(t => (t.weapons || []).length).map(t => ({ name: t.ru || t.name, weapons: t.weapons, trait: true })),
+      ...(d.traits || [])
+        .filter(t => isIA(t) && !(t.weapons || []).length && !t.disabled)
+        .map(t => ({ name: t.ru || t.name, weapons: [iaWeapon(t)], trait: true })),
     ];
     for (const e of src)
       for (const w of e.weapons || []) {
@@ -1202,6 +1307,10 @@ const GURPS4 = (() => {
     R('revolver|револьвер', 'gun-revolver'),
     R('assault rifle|assault carbine|battle rifle|автомат([^а-яё]|$)|штурмовая винтовк', 'gun-rifle'),
     R(NB + 'rifle|carbine|винтовк|карабин', 'gun-sniper'),
+    R('pistol crossbow|пистолетный арбалет', 'crossbow'),
+    R('sling stone|камень для пращи|sling bullet|пуля для пращи|lead pellet', 'pouch'),
+    R('blowpipe darts|дротики для духовой', 'dart'),
+    R('prodd|шнеппер', 'crossbow'),
     R('auto pistol|' + NB + 'pistol|пистолет', 'gun-pistol'),
     R(NB + 'wand([^a-z]|$)|волшебная палочк|' + NB + 'жезл', 'wand-wood'),
     R('wizard.?s staff|magic staff|mage staff|посох (мага|волшебн|чародея)|магический посох', 'staff-crystal'),
@@ -1450,10 +1559,253 @@ const GURPS4 = (() => {
           (m === 'fire' && /flamethrower|torch|lighter|flare/.test(n)));
     return m && !skip ? artImg0(n).replace('g-ic g-art', 'g-ic g-art mat-' + m) : artImg0(n);
   };
+  // Рисунки для английских названий D&D 5.5e и PF2e (правила ITEM_ART писались под названия GURPS): от частного к общему.
+  const W = src => '(^|[^a-z])(' + src + ')([^a-z]|$)';
+  // имя руны или свойства целиком, с уровнем в скобках («Flaming (Greater)», «Weapon Potency (+1)»)
+  const RN = names => '^(' + names + ')( \\(.*\\))?$';
+  const ART_EN = [
+    // предметы GURPS и АвПП, которым не нашлось рисунка по общим правилам
+    R(W('комната|ложа'), 'bedroll'),
+    R(W('дирижабль|корабль'), 'map'),
+    R(W('специи'), 'herbs'),
+    R(W('услуга: чары'), 'rune-stone'),
+    R(W('выкройка'), 'scroll'),
+    R(W('рассекатель'), 'blade-ornate'),
+    R(W('cutting torch gas bottle'), 'fuel-can'),
+    R(W('electronic .lockpicks.'), 'lockpicks'),
+    R(W('laser microphone|shotgun mike'), 'recorder'),
+    R(W('metal detector'), 'bug-detector'),
+    R(W('silencer'), 'gun-pistol-silenced'),
+    R(W('wax tablet'), 'scroll'),
+    // свойства и руны оружия и доспеха
+    R(
+      RN(
+        'weapon potency|armor potency|striking|resilient|fortification|flaming|frost|shock|thundering|corrosive|keen|vorpal|ghost touch|holy|unholy|returning|shifting|wounding|grievous|ready|winged|astral|brilliant|decaying|fearsome|invisibility|shadow|slick|antimagic|energy-resistant|size-changing|extending|animated|quickstrike|vitalizing|spell reservoir|shockwave|bane|disrupting|impactful|glamered|crushing|cunning|merciful|serrating|anchoring|speed|spell-storing|ethereal'
+      ),
+      'rune-stone'
+    ),
+    // алхимия
+    R(W('mutagen|serum|bravo.s brew|brew|tonic'), 'potion-flask'),
+    R(W('elixir|potion|antidote|antiplague|panacea|nectar|draught|philter|cordial|tincture'), 'potion-vial'),
+    R(W('holy water|unholy water|perfume'), 'vial-crystal'),
+    R(
+      W(
+        'alchemist.s fire|acid flask|bomb|ampoule|blasting stone|smoke ball|storm flash|crystal shards|thunderstone|tanglefoot|bottled lightning|frost vial|necklace of fireballs|bead of force|acid'
+      ),
+      'flask-stand'
+    ),
+    R(
+      W(
+        'poison|venom|toxin|arsenic|belladonna|hemlock|wolfsbane|black lotus|nettleweed|graveroot|spider root|king.s sleep|lethargy|leadenleg|nethershade|cytillesh|mindfog|tears of death|brimstone fumes|blightburn|murderer.s knot|fearflower|tangle root|whisper of the first lie|poisoner.s kit'
+      ),
+      'vial-lead'
+    ),
+    R(W('oil|salve|liniment|ointment|medicines|universal solvent|sovereign glue'), 'jar-ointment'),
+    R(W('glue|adhesive|solvent|resin|pigments|dye|soap|chalk|lava|salts'), 'jar-sealed'),
+    R(W('dust|powder|incense|ash|ashes|beans'), 'pouch-powder'),
+    // ловушки
+    R(W('caltrops?|spikes?|savior spike'), 'spike'),
+    R(W('hunting trap|snare|net'), 'net'),
+    // камни, амулеты и талисманы
+    R(
+      W(
+        'aeon stone|ioun stone|orb|crystal ball|elemental gem|gem of brightness|gem of seeing|pearl|everlight crystal|crystal|luckstone|philosopher.s stone|potency crystal'
+      ),
+      'orb'
+    ),
+    R(W('chunk|ingot|lumber|branch|adamantine|dawnsilver|orichalcum|cold iron|duskwood'), 'ore-iron'),
+    R(W('silver piece|coin'), 'coin-silver'),
+    R(W('gem|opal|jade|emerald|onyx|basilisk eye|fear gem|cabochon'), 'circlet-gem'),
+    R(
+      W(
+        'talisman|charm|token|feather|fang|tooth|claw|trophy|menuki|scarab|pin|beak|paw|bat|figurine|miniature|grasshopper|panther|cat|bauble|bulb|navette|mistletoe|sliver|cube'
+      ),
+      'talisman'
+    ),
+    R(W('ring|rings|band'), 'ring'),
+    R(
+      W(
+        'amulet|necklace|periapt|medallion|choker|gorget|collar|pendant|holy symbol|religious symbol|symbol|emblem|reliquary|badge|wayfinder'
+      ),
+      'amulet'
+    ),
+    R(W('crown|diadem|circlet|headband|tiara|headwrap'), 'circlet-gem'),
+    R(W('mask|veil|blindfold|guise'), 'head-mask'),
+    R(W('goggles|lenses|eyepiece|spectacles|eyes of|third eye|periscope|magnifying glass|mirror|spyglass'), 'spyglass'),
+    // книги, свитки, жезлы
+    R(W('scroll|parchment|paper|letters|slates|writing set|ink pen|map|deck'), 'scroll'),
+    R(W('book|tome|manual|journal|text|compendium|formula|grimoire|libram|spellbook'), 'spellbook'),
+    R(W('wand|rod|glow rod|taper|candle'), 'wand-wood'),
+    R(W('staff|khakkhara'), 'staff-gnarled'),
+    R(W('broom|broomstick|pole|ladder|crutch'), 'staff-quarter'),
+    // одежда и мелкое снаряжение
+    R(W('cloak|mantle|cape|scarf|shawl|wings of flying'), 'cloak-hooded'),
+    R(W('robe|vestments|raiment|clothing|clothes|costume|outfit|cincture'), 'clothes'),
+    R(W('boots|slippers|shoes'), 'boots-leather'),
+    R(W('handwraps'), 'wraps-mage'),
+    R(W('gloves|gauntlets'), 'gloves-leather'),
+    R(W('bracers|armbands|bands of force|iron bands'), 'bracers-leather'),
+    R(W('belt|sash|girdle'), 'belt-leather'),
+    R(W('bag|haversack|pouch|pocket|portable hole|basket|sack'), 'sack'),
+    R(W('pack|yurt'), 'backpack'),
+    R(W('healer.s kit|healer.s tools|herbalism kit|medical'), 'healing-kit'),
+    R(W('thieves. tools|thieves. toolkit|skeleton key|sneaky key|filcher.s fork|lock'), 'lockpicks'),
+    R(W('climber.s kit|climbing kit|grappling hook|block and tackle'), 'climbing-gear'),
+    R(W('cook.s utensils|cookware|pot|cauldron|bowl|censer|brazier|thurible|chalice|urn'), 'cookpot'),
+    R(W('alchemist.s lab|alchemist.s supplies|brewer.s supplies'), 'flask-stand'),
+    R(W('lamp|lantern|everburning'), 'lantern'),
+    R(W('torch'), 'torch'),
+    R(W('manacles|shackles'), 'handcuffs'),
+    R(W('chain'), 'kusari'),
+    R(W('rope|string|twine|silk'), 'rope'),
+    R(W('needles|thread|weaver.s tools|sewing'), 'thread'),
+    R(W('flask|jug|bottle|vial|decanter'), 'bottle'),
+    R(W('waterskin'), 'waterskin'),
+    R(W('rations|food'), 'rations'),
+    R(W('bedroll|blanket'), 'bedroll'),
+    R(W('tent'), 'tent'),
+    R(W('tack|saddle|barding'), 'saddle-war'),
+    R(W('ram, portable|portable ram|battering ram'), 'hammer-maul'),
+    R(W('hourglass|sundial|compass'), 'compass'),
+    R(W('whistle|horn|instrument|lute|lyre|flute|drum|bagpipes|dulcimer|shawm|viol|pipes|chime|bell'), 'u-music'),
+    // оружие
+    R(W('greataxe'), 'axe-great'),
+    R(W('battleaxe|battle axe'), 'axe-battle'),
+    R(W('handaxe|hatchet|hand adze|adze'), 'axe-hatchet'),
+    R(W('greatclub|club|cudgel|equalizer'), 'club-studded'),
+    R(W('maul|greatmaul'), 'hammer-maul'),
+    R(W('warhammer|war hammer|light hammer|hooked hammer|sky hammer|hammer'), 'hammer-war'),
+    R(W('flail|flickmace|morningstar'), 'flail-morning'),
+    R(W('mace'), 'mace-flanged'),
+    R(W('greatpick|pick|war pick'), 'pickaxe'),
+    R(W('glaive|guisarme|ranseur|spetum|horsechopper|bardiche'), 'pole-glaive'),
+    R(W('halberd'), 'pole-halberd'),
+    R(W('pike|longspear'), 'pole-pike'),
+    R(W('lance|trident|spear|fork'), 'pole-spear'),
+    R(W('greatsword|bastard sword|zweihander'), 'blade-great'),
+    R(
+      W(
+        'longsword|long sword|elven curve blade|sun blade|luck blade|holy avenger|defender|dragon slayer|giant slayer|nine lives stealer|frost brand|flame tongue|vicious weapon|weapon of warning'
+      ),
+      'blade-long'
+    ),
+    R(W('shortsword|short sword|gladius|wakizashi'), 'blade-short'),
+    R(W('scimitar|falchion|khopesh|kukri|dogslicer|necksplitter'), 'blade-scimitar'),
+    R(W('rapier|main-gauche|spellguard blade'), 'blade-rapier'),
+    R(W('katana|nodachi|tengu gale blade'), 'blade-katana'),
+    R(W('sickle|kama|scythe'), 'sickle'),
+    R(W('claw blade|bladed gauntlet|fighting claws'), 'gauntlets-clawed'),
+    R(W('dagger|knife|starknife|blade'), 'blade-dagger'),
+    R(W('whip|scourge'), 'whip'),
+    R(W('bola|bolas'), 'bolas'),
+    R(W('sling'), 'sling'),
+    R(W('dart|shuriken'), 'dart'),
+    R(W('javelin'), 'javelin'),
+    R(W('mambele|throwing axe|dwarven thrower'), 'throwing-axe'),
+    R(W('blowgun'), 'blowgun'),
+    R(W('longbow|daikyu|greatbow'), 'bow-long'),
+    R(W('composite'), 'bow-recurve'),
+    R(W('heavy crossbow'), 'crossbow-heavy'),
+    R(W('crossbow'), 'crossbow'),
+    R(W('shortbow|bow'), 'bow-short'),
+    R(W('musket'), 'musket'),
+    R(W('pistol'), 'pistol-flint'),
+    R(W('arrows?'), 'arrows'),
+    R(W('bolts?'), 'bolts'),
+    R(W('bullets?|stone bullet|ammunition'), 'pouch'),
+    // доспехи и щиты
+    R(W('full plate|plate armor|dragonplate|unholy plate|tideplate|plate'), 'body-plate'),
+    R(W('half plate|breastplate'), 'body-breastplate'),
+    R(W('splint'), 'body-lamellar'),
+    R(W('scale'), 'body-scale'),
+    R(W('ring mail|chain shirt'), 'body-ringmail'),
+    R(W('chain mail|elven chain|mail|hauberk'), 'body-mail'),
+    R(W('studded'), 'body-studded'),
+    R(W('hide|eelskin'), 'body-hide'),
+    R(W('padded'), 'body-gambeson'),
+    R(W('leather armor|leather'), 'body-leather-cuirass'),
+    R(W('tower shield'), 'shield-tower'),
+    R(W('buckler'), 'shield-buckler'),
+    R(W('spiked shield'), 'shield-spiked'),
+    R(W('shield|bulwark'), 'shield-heater'),
+    R(W('armor'), 'body-mail'),
+    R(W('weapon|ammunition'), 'blade-short'),
+  ];
+  // запасной рисунок по виду предмета: группа оружия, вид доспеха, признаки и категории из данных D&D и PF2e
+  const ART_KIND = [
+    [/\bmutagen\b/, 'potion-flask'],
+    [/\b(elixir|potion|healing)\b/, 'potion-vial'],
+    [/\bbomb\b/, 'flask-stand'],
+    [/\bpoison\b/, 'vial-lead'],
+    [/\boil\b/, 'jar-ointment'],
+    [/\b(snare|trap)\b/, 'net'],
+    [/\btalisman\b/, 'talisman'],
+    [/\bscroll\b/, 'scroll'],
+    [/\bwand\b/, 'wand-wood'],
+    [/\bstaff\b/, 'staff-gnarled'],
+    [/\bprecious\b/, 'ore-iron'],
+    [/\bsword\b/, 'blade-long'],
+    [/\bknife\b/, 'blade-dagger'],
+    [/\baxe\b/, 'axe-battle'],
+    [/\bclub\b/, 'club-studded'],
+    [/\bflail\b/, 'flail-morning'],
+    [/\bhammer\b/, 'hammer-war'],
+    [/\bpick\b/, 'pickaxe'],
+    [/\bpolearm\b/, 'pole-glaive'],
+    [/\bspear\b/, 'pole-spear'],
+    [/\bcrossbow\b/, 'crossbow'],
+    [/\bbow\b/, 'bow-short'],
+    [/\bsling\b/, 'sling'],
+    [/\bdart\b/, 'dart'],
+    [/\bbrawling\b/, 'gloves-studded'],
+    [/\bfirearm\b/, 'pistol-flint'],
+    [/barding/, 'saddle-war'],
+    [/\bheavy(-armor)?\b/, 'body-plate'],
+    [/\bmedium(-armor)?\b/, 'body-mail'],
+    [/\b(light(-armor)?|unarmored)\b/, 'body-leather-cuirass'],
+    [/\bshields?\b/, 'shield-heater'],
+    [/\b(ammo|ammunition)\b/, 'arrows'],
+    [/\bbackpack\b/, 'backpack'],
+    [/musical-instruments/, 'u-music'],
+    [/gaming-sets/, 'pouch'],
+    [/holy-symbols/, 'amulet'],
+    [/arcane-foci/, 'orb'],
+    [/druidic-foci/, 'totem'],
+    [/equipment-packs/, 'backpack'],
+    [/artisans-tools|other-tools|\btools\b|\bkit\b/, 'toolkit'],
+    [/\binvested\b/, 'amulet'],
+    [/\bweapons?\b/, 'blade-short'],
+    [/\barmor\b/, 'body-leather-cuirass'],
+    [/wondrous items/, 'talisman'],
+    [/\brings?\b/, 'ring'],
+    [/\bconsumable\b/, 'potion-vial'],
+    [/\bmagical\b/, 'talisman'],
+    [/adventuring-gear|\bequipment\b/, 'pouch'],
+  ];
+  // рисунок предмета для любой системы (D&D, PF2e, FoM2): по названию и русскому имени, затем по виду предмета
+  const artPick = (x, extra = '') => {
+    const t = [x.name || '', x.ru || '', extra].join(' | '),
+      en = String(x.name || '').toLowerCase(),
+      has = n => n.startsWith('u-') || (ART_HAVE && ART_HAVE.has(n)),
+      a = itemArt(t) || (ART_EN.find(([r, n]) => has(n) && r.test(en)) || [])[1];
+    if (a) return [a, t];
+    const k = [x.type, x.cat, x.group, x.category, ...(x.traits || []), ...(x.cats || [])].filter(Boolean).join(' ').toLowerCase();
+    return [(ART_KIND.find(([r, n]) => has(n) && r.test(k)) || [])[1] || '', t];
+  };
+  // '<img …>' цветного рисунка, маска-значок (u-music) или '' — если ничего не подошло
+  const artOf = (x, extra = '') => {
+    if (!x) return '';
+    const [pic, t] = artPick(x, extra);
+    if (!pic) return '';
+    if (pic.startsWith('u-')) return `<svg class="i g-ic s" aria-hidden="true"><use href="#i-${pic}"/></svg>`;
+    return artImg(artVary(pic, x, t), t);
+  };
   const eqIcon = (S, x) => {
     if (!x) return '';
     const I = (S.lib || {}).icons || {},
-      t = [...(x.tags || []), x.name || '', x.ru || '', x.grp || ''].join(' '),
+      // метка UsesAmmoType у оружия (арбалет, лук) — не признак боеприпаса
+      t = [...(x.tags || []).filter(g => !/^UsesAmmoType:/.test(g)), x.name || '', x.ru || '', x.grp || ''].join(' '),
+      nm = [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | '),
       pic = itemArt([x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')),
       own = (EQI.find(([r]) => r.test(t)) || [])[1],
       W = x.weapons || [];
@@ -1462,18 +1814,31 @@ const GURPS4 = (() => {
         /rifle|винтов|автомат|carbine|карабин/i.test(t) ? 'mag-rifle' : 'mag-pistol',
         [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')
       );
-    if (own === 'u-ammo' && /патрон|cartridge|rounds?([^a-z]|$)|ammo|(^|[^а-яё])пул[яи]/i.test(t) && ART_HAVE && ART_HAVE.has('ammo-box'))
+    // коробка патронов — только у патронов огнестрела: по названию или калибру в метке AmmoType, а не у стрел и болтов
+    if (
+      own === 'u-ammo' &&
+      !/sling|пращ|prodd|шнеппер/i.test(nm) &&
+      (/патрон|cartridge|rounds?([^a-z]|$)|(^|[^а-яё])пул[яи]/i.test(nm) || (x.tags || []).some(g => /^AmmoType:.*\d/.test(g))) &&
+      ART_HAVE &&
+      ART_HAVE.has('ammo-box')
+    )
       return artImg('ammo-box', [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | '));
     if (
       pic &&
       own !== 'u-magazine' &&
       (own !== 'u-container' || /^(quiver|holster)/.test(pic)) &&
-      (own !== 'u-ammo' || /arrows|bolts/.test(pic))
+      (own !== 'u-ammo' || /arrows|bolts|dart|pouch/.test(pic) || W.length)
     )
       return artImg(
         artVary(pic, x, [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')),
         [x.name || '', x.ru || '', ruName(S, 'e', x) || ''].join(' | ')
       );
+    if (!pic) {
+      const en = String(x.name || '').toLowerCase(),
+        a = (ART_EN.find(([r, n]) => (n.startsWith('u-') || (ART_HAVE && ART_HAVE.has(n))) && r.test(en)) || [])[1];
+      if (a && a.startsWith('u-')) return `<svg class="i g-ic s" aria-hidden="true"><use href="#i-${a}"/></svg>`;
+      if (a) return artImg(a, [x.name || '', x.ru || ''].join(' | '));
+    }
     if (W.length && !/u-magazine|u-ammo|shield/.test(own || '')) {
       for (const w of W)
         for (const d of (w.defaults || []).filter(q => q.type === 'skill' && !q.modifier)) {
@@ -1561,6 +1926,9 @@ const GURPS4 = (() => {
   const nmq = n => ({ compare: 'is', qualifier: n });
   return {
     nice,
+    artOf,
+    isIA,
+    iaMods,
     about,
     syncMoney,
     setWealth,

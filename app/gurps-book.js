@@ -177,6 +177,7 @@ GURPS4.book = S => {
       id: t.id,
       ref: 'gurps/' + t.id,
       type: 'item',
+      ic: GURPS4.iconOf(S, 'e', t),
       cats: t.tags || [],
       name: GURPS4.ruName(S, 'e', t) || t.name,
       alt: GURPS4.ruName(S, 'e', t) ? t.name : '',

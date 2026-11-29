@@ -66,8 +66,11 @@ const Gurps = (() => {
         const v = String(m.adj || '')
           .trim()
           .replace(',', '.');
-        if (/^x/i.test(v)) mult *= parseFloat(v.slice(1)) || 1;
-        else if (v.endsWith('%')) pct += parseFloat(v) || 0;
+        // множитель, в том числе дробью: x2/3, x1/3 (Reputation, B27)
+        if (/^x/i.test(v)) {
+          const q = v.slice(1).split('/');
+          mult *= parseFloat(q[0]) / (q[1] ? parseFloat(q[1]) : 1) || 1;
+        } else if (v.endsWith('%')) pct += parseFloat(v) || 0;
         else flat += parseFloat(v) || 0;
       });
     pct = Math.max(pct, -80);
