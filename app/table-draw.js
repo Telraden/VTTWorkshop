@@ -567,7 +567,7 @@ function makeDraw(T) {
       TS.ctx.font = `500 ${fs}px ${cvFont()}`;
       TS.ctx.textAlign = 'center';
       TS.ctx.textBaseline = 'top';
-      const nm = t.name || '';
+      const nm = labelFit(t.name || '', labelRoom(t, s, cx, fs + pad));
       const w = TS.ctx.measureText(nm).width;
       TS.ctx.fillStyle = 'rgba(5,8,10,.75)';
       TS.ctx.fillRect(cx - w / 2 - pad, t.y + s + 2, w + pad * 2, fs + pad);
@@ -618,6 +618,37 @@ function makeDraw(T) {
       TS.ctx.fillText(txt, t.x + s - w / 2 + 2, t.y + fs / 2);
     }
     TS.ctx.restore();
+  }
+  // ширина, доступная подписи: подписи соседей в той же строке не должны налезать друг на друга
+  // (каждая не шире расстояния между центрами); у выбранного токена подпись целиком
+  function labelRoom(t, s, cx, lh) {
+    if (t === TS.sel) return Infinity;
+    const c = T.cell(),
+      ly = t.y + s,
+      gap = 4 / (TS.view.s || 1);
+    let room = Infinity;
+    for (const o of TS.sc.tokens) {
+      if (o === t || (TS.player && o.hidden)) continue;
+      const os = (Number(o.size) || 1) * c;
+      if (Math.abs(o.y + os - ly) >= lh) continue;
+      const dx = Math.abs(o.x + os / 2 - cx);
+      if (dx < 1) continue;
+      room = Math.min(room, dx - gap);
+    }
+    return room;
+  }
+  // подпись по ширине: не помещается — обрезается многоточием (шрифт уже выставлен)
+  function labelFit(nm, room) {
+    const m = s => TS.ctx.measureText(s).width;
+    if (!nm || room === Infinity || m(nm) <= room) return nm;
+    let lo = 0,
+      hi = nm.length;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (m(nm.slice(0, mid).trimEnd() + '…') <= room) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo ? nm.slice(0, lo).trimEnd() + '…' : nm.slice(0, 1) + '…';
   }
   // размер подписи токена в единицах сцены
   function labelPx(s) {

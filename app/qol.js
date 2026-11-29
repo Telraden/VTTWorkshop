@@ -223,3 +223,23 @@ const Qol = {
   DEF,
 };
 export { Qol };
+
+// узкий экран: строки вкладок прокручиваются вбок — активная вкладка всегда в видимой части (после любой перерисовки)
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+  let raf = 0;
+  const keep = () => {
+    raf = 0;
+    for (const t of document.querySelectorAll('.stabs')) {
+      if (t.scrollWidth <= t.clientWidth + 2) continue;
+      const on = t.querySelector('.on');
+      if (!on) continue;
+      const l = on.offsetLeft - t.offsetLeft,
+        r = l + on.offsetWidth;
+      if (l < t.scrollLeft || r > t.scrollLeft + t.clientWidth) t.scrollLeft = Math.max(0, l - (t.clientWidth - on.offsetWidth) / 2);
+    }
+  };
+  new MutationObserver(() => raf || (raf = requestAnimationFrame(keep))).observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+}

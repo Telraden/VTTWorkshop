@@ -127,6 +127,7 @@ const PSheet = (() => {
             { length: max },
             (_, i) => `<button type="button" class="pip${i < n ? ' on' : ''}" data-ppip="${key}|${i + 1}"></button>`
           ).join('');
+      // ночной отдых — в общей шапке листа (quick.js, data-fw передает нажатие сюда), в блоке его не повторяем
       return HTM`<section class="blk"><div class="d-cb"><div><small title="Класс доспеха (AC)">КД</small><button type="button" class="roll big" data-pr="ac" title="Разбор КД">${k.AC.v}</button>${
         k.shield
           ? HTM`<label class="chk small"><input type="checkbox" data-pshield="1"${D.shieldUp ? ' checked' : ''}><span>щит поднят (+${k.shield.ac})</span>\
@@ -138,17 +139,15 @@ const PSheet = (() => {
         <div>\
         <small>Очки здоровья</small><span class="stepper"><button type="button" data-php="1">−</button><b class="big${cur === 0 ? ' bad' : ''}">${cur}</b>\
         <small>/ ${k.hpMax}</small><button type="button" data-php="-1">+</button></span></div>
-        <div><small>Урон / лечение</small>\
-        <input type="number" min="0" data-phpn="1" placeholder="число" style="width:5rem"><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span></div><div><small>Временные</small>\
+        <div class="hp-io"><small>Урон или лечение</small>\
+        <div class="hp-in"><input type="number" min="0" data-phpn="1" placeholder="число" aria-label="Урон или лечение"><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span></div></div><div><small>Временные</small>\
         <input type="number" min="0" data-ptmp="1" value="${hp.temp || 0}" style="width:5rem"></div>
         <div><small>Восприятие ${rk(k.per.rank)}</small>${R('per', k.per.v)}</div>\
         <div><small>Инициатива</small>${R('init', k.per.v)}</div><div><small>КС класса ${rk(k.R.classdc)}</small><button type="button" class="roll" data-pr="cdc" \
         title="Разбор">${k.classDC.v}</button>\
         </div><div><small>Скорость</small><b>${k.speed} фт.</b></div></div>
-        <div class="row gap"><span>При смерти</span>${pips('dying', D.dying || 0, 4)}\
-        <span>Ранен</span>${pips('wounded', D.wounded || 0, 3)}<span \
-        class="sp">\
-        </span><button type="button" class="btn ghost sm" data-prest="1" title="Ночной отдых: показать, что восстановится, и отдохнуть">Отдых (ночь)</button></div>${
+        <div class="row gap p-dw"><span class="p-pips"><span>При смерти</span>${pips('dying', D.dying || 0, 4)}</span>\
+        <span class="p-pips"><span>Ранен</span>${pips('wounded', D.wounded || 0, 3)}</span></div>${
           D.dead ? '<p class="bad">Персонаж погиб («при смерти» дошло до предела).</p>' : ''
         }
         <h4>Состояния</h4>${Conds.chips('pf2e', D)}
@@ -573,6 +572,8 @@ const PSheet = (() => {
     const t = c.tpl.screen;
     if (t.theme) setTheme(t.theme, c.colors);
     curTab = Tpl.render(root, t, ctx(), { tab: curTab });
+    // метка листа PF2e: по ней стили узкого экрана сворачивают общую шапку (css/ux-sheet-dnd-pf2.css, body:has(.p-mark))
+    root.insertAdjacentHTML('beforeend', '<i class="p-mark" hidden></i>');
     Inv.bind(
       root,
       () => (D.equip = D.equip || []),

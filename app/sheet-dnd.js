@@ -197,18 +197,17 @@ const DSheet = (() => {
               : '';
           })
           .join('');
+      // короткий и долгий отдых — в общей шапке листа (quick.js, data-fw передает нажатие сюда), в блоке их не повторяем
       return HTM`<section class="blk d-hpb"><h3>Хиты</h3><div class="d-hp"><span class="stepper"><button type="button" data-dhp="1" title="Урон 1">−</button>\
         <b class="big${cur === 0 ? ' bad' : ''}" data-ff="t" data-fn="hp_now" data-fv="${cur}">${cur}</b><small>/ ${k.hp}</small>\
         <button type="button" data-dhp="-1" title="Лечение 1">+</button></span>
-        <label class="f" title="Enter — урон, Shift+Enter — лечение">Урон или лечение<input type="number" min="0" data-dhpn="1" placeholder="число" style="width:6rem">\
-        </label><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span><label class="f">Временные<input type="number" min="0" data-dtmp="1" value="${hp.temp || 0}" style="width:5rem">\
-        </label></div>
+        <div class="hp-io" title="Enter — урон, Shift+Enter — лечение"><small>Урон или лечение</small><div class="hp-in"><input type="number" min="0" data-dhpn="1" placeholder="число" aria-label="Урон или лечение">\
+        <span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span></div></div>\
+        <label class="hp-io hp-tmp"><small>Временные</small><input type="number" min="0" data-dtmp="1" value="${hp.temp || 0}"></label></div>
         <h4>Состояния</h4>${Conds.chips('dnd2024', D)}
         <div class="row gap d-hdrow"><span>Кости хитов: ${dice || '—'}, потрачено ${D.hdUsed || 0}</span>\
         <span class="stepper"><button type="button" data-dhd="-1" title="Вернуть кость">−</button><button type="button" data-dhd="1" title="Отметить потраченной">+</button>\
-        </span>${hdBtns}
-        <button type="button" class="btn ghost sm" data-drest="short">Короткий отдых</button><button type="button" class="btn ghost sm" data-drest="long">Долгий \
-        отдых</button>\
+        </span>${hdBtns}\
         </div>
         ${
           cur === 0
@@ -585,6 +584,11 @@ const DSheet = (() => {
     watchDice();
     // метка листа D&D: по ней стили узкого экрана сворачивают общую шапку только у D&D (style.css, body:has(.d-mark))
     root.insertAdjacentHTML('beforeend', '<i class="d-mark" hidden></i>');
+    // «Предыстория»: значок книги-биографии вместо звезды (звезда на листе — только у «Избранного»)
+    root.querySelectorAll('.stabs [data-ptab], .srail [data-ptab]').forEach(b => {
+      const u = /предыст/i.test(b.textContent) && b.querySelector('svg use');
+      if (u) u.setAttribute('href', '#i-u-biography');
+    });
     Inv.bind(
       root,
       () => (D.equip = D.equip || []),

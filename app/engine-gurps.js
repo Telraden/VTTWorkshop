@@ -2268,6 +2268,18 @@ GURPS4.dmgRuTip = s =>
   [...String(s || '').matchAll(/(?:^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g)]
     .map(m => `${m[1]} — ${GURPS4.DMG_RU[m[1]][1]}`)
     .join('; ');
+// режим атаки оружия для показа на листе: «Swung» → «замах», «2-handed Thrust» → «двуручн. укол»; данные записи не меняются.
+// Переводятся только общие слова режима; названия навыков в режиме («Broadsword Swing») остаются как есть, кроме самого режима.
+const USAGE_RU = [
+  [/\bswung\b|\bswing\b/gi, 'замах'],
+  [/\bthrust\b/gi, 'укол'],
+  [/\bthrown\b/gi, 'бросок'],
+  [/\bshooting\b/gi, 'выстрел'],
+  [/\b2-handed\b|\btwo-handed\b/gi, 'двуручн.'],
+  [/\bone hand\b/gi, 'одной рукой'],
+  [/\btwo hands\b/gi, 'двумя руками'],
+];
+GURPS4.usageRu = s => USAGE_RU.reduce((t, [re, ru]) => t.replace(re, ru), String(s || ''));
 
 // «iq/h» → «ИН/Т»: атрибут и сложность одним языком (атрибут — сокращение листа, сложность — Л, С, Т, ОТ, Дж)
 GURPS4.diffRu = s => {

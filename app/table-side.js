@@ -156,11 +156,12 @@ function makeSide(T) {
       ${ch('hint', 'Подсказка по мыши внизу карты', 'Строка с подсказкой: как двигать карту, выбирать, ставить цель')}\
       ${ch('hot', 'Панель быстрых действий внизу', 'Ячейки 1–0 для бросков и макросов, наборы колесом мыши')}\
       ${ch('hudOn', 'Правый щелчок по токену — круговое меню', 'Без него правый щелчок открывает прежнее короткое меню токена')}\
+      ${ch('fade', 'Интерфейс гаснет без наведения', 'Боковые панели и панель быстрых действий становятся прозрачнее, пока над ними нет мыши; при наведении возвращаются', false)}\
       ${G$.Qol ? G$.Qol.tableSettingsHtml() : ''}\
       <h4>Окно игроков</h4><p class="small muted">Что видят игроки — во вкладке «Сцены»: глаз у сцены и «Позвать всех сюда».</p>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tplayer="1">${tbIcon('u-player-window', 'export')}Открыть окно игроков</button>\
       <button type="button" class="btn ghost sm" data-tcurtain="1">${tbIcon('u-curtain')}Занавес</button></div>\
-      <h4>Клавиши</h4><p class="small muted">V — выбор, T — цель, R — линейка, W — стены, D — рисование, L — свет, S — звуки на карте, F — туман, N — заметка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек. Ctrl+Z — отменить.</p>`;
+      <h4>Клавиши</h4><p class="small muted">V — выбор, T — цель над токеном, Alt — все токены, R — линейка, W — стены, D — рисование, L — свет, S — звуки на карте, F — туман, N — заметка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек. Ctrl+Z — отменить.</p>`;
   }
   // перерисовать вкладку (кроме той, где сейчас набирают текст)
   function render(k = ui.tab) {
@@ -260,7 +261,7 @@ function makeSide(T) {
     return false;
   }
   // настройки стола переживают перезапуск
-  const UI_KEYS = ['autoTok', 'hint', 'hot', 'hudOn', 'tab', 'right', 'actCamp', 'scTab', 'scFold'];
+  const UI_KEYS = ['autoTok', 'hint', 'hot', 'hudOn', 'fade', 'tab', 'right', 'actCamp', 'scTab', 'scFold'];
   function saveUi() {
     try {
       localStorage.setItem('vtt:tableUi', JSON.stringify(Object.fromEntries(UI_KEYS.map(k => [k, ui[k]]))));

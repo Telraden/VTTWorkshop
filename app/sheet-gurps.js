@@ -265,6 +265,8 @@ const GSheet = (() => {
     ].join(' ')}</small></div>`;
   }
   const ctx = () => ({ sys: S, c: C, blank, vals: () => G.values(S, C) });
+  // блок есть в макете листа персонажа
+  const hasBlk = id => !blank && JSON.stringify((C.tpl || {}).screen || '').includes('gurps.' + id);
   // в макете листа есть и «Атрибуты», и «Вторичные» — они показываются одним блоком
   const joined = () => {
     if (blank) return false;
@@ -296,9 +298,16 @@ const GSheet = (() => {
                             <button type="button" class="x" data-gfdel="${i}" title="Убрать поле">×</button></div>`
                       )
                       .concat('<button type="button" class="btn ghost sm" data-gfadd="1">+ поле</button>')
-                  : (C.facts || []).filter(f => f.v).map(f => `<div class="fact"><b>${esc(f.k)}</b>${esc(f.v)}</div>`)),
+                  : (C.facts || [])
+                      .filter(f => f.v)
+                      .map(f => {
+                        // рост и вес — в единицах листа; в записи остается как было (видно в подсказке)
+                        const v = G.factF(S, D, f.k, f.v);
+                        return `<div class="fact"${v !== String(f.v) ? ` title="${esc('В записи: ' + f.v)}"` : ''}><b>${esc(f.k)}</b>${esc(v)}</div>`;
+                      })),
                 `<div class="fact" title="Технологический уровень (TL)"><b>ТУ</b>${D.tl}</div>`,
-                ptsFacts(),
+                // очки под именем — только если в макете нет блока «Очки» (там те же числа и кнопка «+ очки»)
+                hasBlk('points') ? '' : ptsFacts(),
               ].join('')
         }\
         </div>\
@@ -411,6 +420,9 @@ const GSheet = (() => {
         .map(([k, v]) => `<tr><td>${k}</td><td class="${v < 0 && k === 'Не потрачено' ? 'bad' : ''}">${v}</td></tr>`)
         .join('')}\
         </table>\
+        <div class="g-pts-x">Стартовых: <b>${p.start}</b> · Заработано: <b>${p.earned}</b>${
+          ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1" title="Выдать заработанные очки">+ очки</button>`
+        }</div>\
         </section>`;
     },
     adv: () => traitBlock('Преимущества и перки', t => ['adv', 'perk'].includes(G.kind(t))),
@@ -450,10 +462,12 @@ const GSheet = (() => {
                     x.localeCompare(y, 'ru')
                 )
                 .map(g => [g, L.filter(x => grpOf(x.s) === g)]);
+      // уровень относительно атрибута; на узком экране он показывается под названием, а не своим столбцом
+      const relTxt = r => (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel;
       const tr = ({ s, r }) =>
-        HTM`<tr data-grec="s|${D.skills.indexOf(s)}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 's', s)}${G.nameHtml(S, 's', s, shown(s))}${wildHtml(s)}</td><td class="muted">${
-          r.rel == null ? '' : (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel
-        }</td>\
+        HTM`<tr data-grec="s|${D.skills.indexOf(s)}"><td data-tip="${esc(tipOf(s))}"><div class="g-skn">${G.iconOf(S, 's', s) || '<span></span>'}<div>${G.nameHtml(S, 's', s, shown(s))}${wildHtml(s)}${
+          r.rel == null ? '' : `<small class="g-skr muted">${esc(relTxt(r))}</small>`
+        }</div></div></td><td class="muted g-skrc">${r.rel == null ? '' : relTxt(r)}</td>\
           <td class="muted">${
             ED()
               ? HTM`<span class="stepper"><button type="button" data-ges="${D.skills.indexOf(s)}|-1">−</button><b>${s.points || 0}</b>\
@@ -461,7 +475,7 @@ const GSheet = (() => {
               : s.points || 0
           }\
           </td>\
-          <td>${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>\
+          <td class="g-skl">${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>\
           </td>\
           </tr>`;
       return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
@@ -486,7 +500,7 @@ const GSheet = (() => {
     techniques: () => {
       const c = blank ? null : calc(),
         L = blank ? [] : (D.skills || []).filter(s => s.tech);
-      return HTM`<section class="blk"><h3>Техники</h3>${
+      return HTM`<section class="blk g-tech${!blank && !L.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
         blank
           ? Array.from({ length: 6 }, (_, i) => `<div class="row between">${line('te_' + i)}${line('tel_' + i, 'num')}</div>`).join('')
           : L.length
@@ -539,6 +553,16 @@ const GSheet = (() => {
           </section>`;
       const c = calc(),
         W = G.weapons(D, c);
+      // буквы при парировании (Basic Set, с. 269): U — неуравновешенное, F — фехтовальное
+      const parryTagTip = t =>
+        [
+          /U/i.test(t || '') ? 'U — неуравновешенное оружие: если в этот ход им уже атаковали, парировать им нельзя (и наоборот)' : '',
+          /F/i.test(t || '')
+            ? 'F — фехтовальное оружие: лучше отступ при парировании и меньше штраф за повторное парирование (Basic Set, с. 208 и 376)'
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
       const best = k => W.filter(w => w[k] != null).reduce((m, w) => Math.max(m, w[k]), -Infinity);
       // расклад защит: уклонение — от базовой скорости, нагрузки и черт; парирование — лучшее оружие и его расклад
       const why = k => ((c.B && c.B.why && c.B.why[k]) || []).map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`),
@@ -564,7 +588,7 @@ const GSheet = (() => {
             ? HTM`<table class="g-sk g-wp"><tr><th>Оружие</th><th>Режим</th><th>Урон</th><th>${''}Досяг./дальн., ${G.lName(S, D)}</th><th>Парир.</th>\
               <th>Навык</th></tr>${W.map(
                 w =>
-                  HTM`<tr><td>${G.iconOf(S, 'e', (D.equip || [])[w.eqi] || { name: w.item, weapons: [w] })}${G.nameHtml(S, 'e', w.item)}${
+                  HTM`<tr class="g-wr"><td class="g-wn">${G.iconOf(S, 'e', (D.equip || [])[w.eqi] || { name: w.item, weapons: [w] })}<span class="g-wnt">${G.nameHtml(S, 'e', w.item)}${
                     w.bow
                       ? w.bow.own && ED()
                         ? ` <label class="small" title="СЛ лука или арбалета задается при покупке; по ней считаются урон и дальность (Basic Set, с. 270)">СЛ ${
@@ -572,13 +596,17 @@ const GSheet = (() => {
                           } <input type="number" class="g-bst" min="1" max="40" data-gbst="${w.bow.eq}" value="${w.bow.st}" style="width:4em"></label>`
                         : ` <small class="muted" title="Урон и дальность — по СЛ оружия (Basic Set, с. 270)">СЛ ${w.bow.st}</small>`
                       : ''
-                  }${w.note ? `<br><small class="muted">${esc(w.note)}</small>` : ''}</td><td class="muted">${esc(w.usage)}</td><td>${
+                  }${w.note ? `<br><small class="muted">${esc(w.note)}</small>` : ''}</span></td><td class="muted g-wm"${w.usage && G.usageRu(w.usage) !== w.usage ? ` title="${esc(w.usage)}"` : ''}>${esc(G.usageRu(w.usage))}</td><td class="g-wd">${
                     blank
                       ? ''
                       : `<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}" title="Бросить урон: ${esc(w.damage)}${G.dmgRuTip(w.damage) ? ' (' + esc(G.dmgRuTip(w.damage)) + ')' : ''}">${esc(G.dmgRu(w.damage))}</button>`
                   }\
                     </td>\
-                    <td class="muted">${esc(G.rangeF(S, D, w.ranged ? w.range : w.reach, w.ranged))}</td><td${w.parryWhy ? ` data-tip="${esc('Парирование ' + w.parry + ': ' + w.parryWhy)}" class="g-why"` : ''}>${w.parry ?? ''}${esc(w.parryTag || '')}</td><td>${
+                    <td class="muted g-wg" data-l="${w.ranged ? 'Дальн.' : 'Досяг.'}">${esc(G.rangeF(S, D, w.ranged ? w.range : w.reach, w.ranged))}</td><td class="g-wpa${w.parryWhy ? ' g-why' : ''}" data-l="Парир."${
+                      w.parryWhy || parryTagTip(w.parryTag)
+                        ? ` data-tip="${esc([w.parryWhy ? 'Парирование ' + w.parry + ': ' + w.parryWhy : '', parryTagTip(w.parryTag)].filter(Boolean).join('\n'))}"`
+                        : ''
+                    }>${w.parry ?? ''}${esc(w.parryTag || '')}</td><td class="g-ws">${
                       w.skill == null
                         ? '—'
                         : R(w.item + ': ' + (w.skillName || 'атака'), w.skill, w.ranged ? 'ratk' : 'atk', 'dx', w.damage)
@@ -662,7 +690,7 @@ const GSheet = (() => {
                 .join('')}${e.notes ? `<small class="muted">${esc(String(e.notes).slice(0, 90))}</small>` : ''}</div>`
             : ''
         }</td>\
-          <td>${e.qty || 1}</td><td class="muted">${G.wf(S, D, e.weight)}</td><td class="muted">${G.pf(S, e)}</td><td></td><td></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
+          <td class="inv-qty" data-l="Кол.">${e.qty || 1}</td><td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
       };
       // вложенный контейнер (обойма в разгрузке) — строкой в разделе родителя, его содержимое — строками с отступом
       const nested = e => Inv.inBox(L, e) && Inv.isBox(L, e);
@@ -718,7 +746,7 @@ const GSheet = (() => {
                 ['отдача', w.recoil],
                 ['СЛ', w.strength],
               ].filter(([, v]) => v !== undefined && v !== null && v !== '' && !/^no$/i.test(String(v)));
-            return `<div class="inv-ws">${w.usage ? `<i>${esc(w.usage)}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
+            return `<div class="inv-ws">${w.usage ? `<i title="${esc(w.usage)}">${esc(G.usageRu(w.usage))}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
           })
           .join('');
       // что дает обвес: из модификатора gmentor (fx) или из заметки
@@ -771,21 +799,21 @@ const GSheet = (() => {
           }${(e.weapons || []).length ? wstats(e) : ''}\
             </td>
         \
-            <td>${
+            <td class="inv-qty" data-l="Кол.">${
               ED()
                 ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${e.qty || 1}</b><button type="button" data-geq="${i}|1">+</button>\
                   </span>`
                 : e.qty || 1
             }\
             </td>\
-            <td class="muted">${G.wf(S, D, e.weight)}</td><td class="muted">${G.pf(S, e)}</td>
-        <td>${
+            <td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td>
+        <td class="inv-on"${hasW ? ' data-l="Надето"' : ''}>${
           hasW
             ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} title="Надето или в руках: только такое оружие идет в атаки">`
             : ''
         }\
             </td>\
-            <td>${
+            <td class="inv-on"${Inv.inBox(L, e) ? '' : ' data-l="С собой"'}>${
               Inv.inBox(L, e)
                 ? ''
                 : `<input type="checkbox" data-geon="${i}"${e.equipped !== false ? ' checked' : ''} title="С собой: идет в нагрузку">`
@@ -804,7 +832,7 @@ const GSheet = (() => {
         );
       };
       const head =
-        '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Цена</th><th title="Надето или в руках">Над.</th><th title="С собой">С соб.</th><th></th></tr>';
+        '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Цена</th><th title="Надето или в руках: только такое оружие идет в атаки">Надето</th><th title="С собой: идет в нагрузку">С собой</th><th></th></tr>';
       let headDone = false;
       const tbl = items => {
         const h = headDone ? '' : head;

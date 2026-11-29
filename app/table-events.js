@@ -115,6 +115,14 @@ function makeEvents(T) {
     // боковая панель: вкладки, свернуть; персонажи, журналы, справочник, настройки стола
     if (T.side && (await T.side.onClick(b))) return T.side.saveUi();
     if (T.notes && T.notes.click(b)) return;
+    // карточка пустой сцены: «Добавить токены» открывает панель «Добавить на сцену» (повторно не закрывает)
+    if (b.dataset.tfirst === 'add') {
+      ui.left = true;
+      $('.tb-l', TS.root).hidden = false;
+      const bt = $('[data-tui="left"]', TS.root);
+      if (bt) bt.classList.add('on');
+      return;
+    }
     if (b.dataset.tui) {
       const k = b.dataset.tui;
       ui[k] = !ui[k];

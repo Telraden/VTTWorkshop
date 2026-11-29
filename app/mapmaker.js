@@ -2210,7 +2210,7 @@ const Maps = (() => {
     const el = $('.mm-side', root);
     if (!el) return;
     const it = sel && findItem(sel);
-    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('chevron')}Все карты</button></div>
+    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1" title="Назад к списку карт">${icon('u-chevron-left')}Все карты</button></div>
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
       <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="2000" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="2000" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
       <div class="grid2 small"><label class="f">Сетка<select data-mmm="grid">${[
@@ -2222,8 +2222,8 @@ const Maps = (() => {
         .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
-      <label class="f" title="Во сколько раз крупнее узоры леса, гор, воды и других областей на всей карте (у отдельной области — свой множитель в ее свойствах)">Узоры ×<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
-      <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Клетка =<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
+      <label class="f" title="Во сколько раз крупнее узоры леса, гор, воды и других областей на всей карте (у отдельной области — свой множитель в ее свойствах)">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
+      <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
       <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button></div></div>
       ${genBlock()}${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>

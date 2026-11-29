@@ -699,8 +699,18 @@ const Table = (() => {
     const r = drawCv(...a);
     if (notes) notes.place();
     if (hud) hud.place();
+    firstStep();
     return r;
   };
+  // карточка «С чего начать» на пустой сцене: без карты, токенов, рисунков и стен; пропадает с первым из них
+  // и пока выбран другой инструмент (чтобы не мешала рисовать)
+  function firstStep() {
+    const el = TS.root && !TS.player && $('.tb-first', TS.root);
+    if (!el || !TS.sc) return;
+    const sc = TS.sc,
+      empty = !sc.map && !(sc.tokens || []).length && !(sc.drawings || []).length && !(sc.walls || []).length;
+    el.hidden = !(empty && TS.tool === 'select');
+  }
   // ---------- ввод ----------
   const toWorld = e => {
     const r = TS.cv.getBoundingClientRect();
@@ -731,7 +741,7 @@ const Table = (() => {
         .map(([id, n]) => `<option value="${id}"${cur === id ? ' selected' : ''}>${n}</option>`)
         .join('')}</select>\
         </label>`;
-    const tip = t => `<button type="button" class="tb-ib" data-ttip="1" title="${esc(t)}">?</button>`;
+    const tip = t => `<button type="button" class="tb-ib" data-ttip="1" title="${esc(t)}" aria-label="Подсказка: ${esc(t)}">?</button>`;
     if (TS.tool === 'walls')
       return (
         sel(
@@ -761,12 +771,13 @@ const Table = (() => {
       );
     if (TS.tool === 'fog') return fog.subBar(sel, tip);
     // подрежимы группы «Токены»: выбор, цель, линейка
-    const sub = (id, n, ic, on, k) =>
-      `<button type="button" class="tb-ib ico${on ? ' on' : ''}" data-ttool="${id}" data-tsubm="${k || ''}" title="${esc(n)}">${uiIcon(ic)}<span>${esc(n)}</span></button>`;
+    // у значка без подписи — title с клавишей, если она есть
+    const sub = (id, n, ic, on, k, key) =>
+      `<button type="button" class="tb-ib ico${on ? ' on' : ''}" data-ttool="${id}" data-tsubm="${k || ''}" title="${esc(n + (key ? ` (${key})` : ''))}" aria-label="${esc(n)}">${uiIcon(ic)}<span>${esc(n)}</span></button>`;
     if (TS.tool === 'select' || TS.tool === 'target')
       return (
-        sub('select', 'Выбор и перемещение', 'u-select', TS.tool === 'select') +
-        sub('target', 'Цель атаки', 'u-target', TS.tool === 'target') +
+        sub('select', 'Выбор и перемещение', 'u-select', TS.tool === 'select', '', 'V') +
+        sub('target', 'Цель атаки', 'u-target', TS.tool === 'target', '', 'T над токеном') +
         sub('measure', 'Линейка', 'u-ruler', false, 'line') +
         tip(
           TS.tool === 'target'
@@ -958,16 +969,16 @@ const Table = (() => {
       <button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>
         <span class="tb-fl row gap"></span>
         <span class="sp"></span>
-        <button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Поставить на сцену персонажа, статистов или токен партии">${icon('u-add')}<span>Добавить на сцену</span></button>
-        <label class="tb-ib wide tg" title="Ведущий видит карту под туманом войны, как игроки">\
-      <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''}>${icon('fog')}<span>Туман для меня</span></label>
-        <label class="tb-ib wide tg" title="Показать карту так, как ее видят игроки">\
-      <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''}>${icon('vision')}<span>Глазами игроков</span></label>
+        <button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Добавить на сцену: персонажа, статистов или токен партии" aria-label="Добавить на сцену">${icon('u-add')}<span>Добавить на сцену</span></button>
+        <label class="tb-ib wide tg" title="Туман для меня: ведущий видит карту под туманом войны, как игроки">\
+      <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''} aria-label="Туман для меня">${icon('fog')}<span>Туман для меня</span></label>
+        <label class="tb-ib wide tg" title="Глазами игроков: показать карту так, как ее видят игроки">\
+      <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''} aria-label="Глазами игроков">${icon('vision')}<span>Глазами игроков</span></label>
         <button type="button" class="tb-ib" data-tfit="1" title="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
         <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>
         <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" title="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
-        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены">${tbIcon('u-curtain')}<span>Занавес</span></button>
-        <button type="button" class="tb-ib wide" data-tplayer="1" title="Открыть окно игроков на втором экране">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>\
+        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>
+        <button type="button" class="tb-ib wide" data-tplayer="1" title="Окно игроков: открыть на втором экране" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>\
       </div>
       <div class="tb-rail" role="toolbar" aria-label="Инструменты карты">${TL.map(
         ([id, n, ic, k]) =>
@@ -979,7 +990,15 @@ const Table = (() => {
       <div class="tb-sub"></div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}></aside>
       <div class="tb-hot" role="toolbar" aria-label="Панель быстрых действий"></div>
-      <div class="tb-hint muted">Левая кнопка по пустому месту — рамка выбора (с Shift — добавить). Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по токену — его меню. Колесо — масштаб. T над токеном — цель. Alt — все токены. Ctrl+Z — отменить.</div>\
+      <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" title="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">Колесо — масштаб, правая кнопка — карта и меню токена</span>\
+      <div class="tb-hf" id="tbHintFull" role="tooltip"><b>Мышь и клавиши</b><ul>\
+      <li>Левая кнопка по пустому месту — рамка выбора (с Shift — добавить).</li>\
+      <li>Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по токену — его меню.</li>\
+      <li>Колесо — масштаб. T над токеном — цель. Alt — все токены. Ctrl+Z — отменить.</li></ul></div></div>\
+      <div class="tb-first" hidden><b>Пустая сцена</b><p class="muted">С чего начать:</p><div class="tb-first-b">\
+      <button type="button" class="btn sm" data-tmap="1" title="Картинка карты с диска: размер сцены станет как у картинки">${icon('map')}Загрузить карту</button>\
+      <button type="button" class="btn ghost sm" data-tfirst="add" title="Открыть «Добавить на сцену»: персонажи, статисты, токен партии">${icon('u-add')}Добавить токены</button>\
+      <button type="button" class="btn ghost sm" data-ttool="draw" title="Рисунки и зоны (D)">${uiIcon('u-draw')}Нарисовать</button></div></div>\
       </section>${side.html()}</div>`;
     TS.cv = $('.tb-cv', TS.root);
     TS.ctx = TS.cv.getContext('2d');
@@ -1049,7 +1068,11 @@ const Table = (() => {
     }
     // один наблюдатель на стол: при каждом открытии старый отключается
     if (TS.ro) TS.ro.disconnect();
-    TS.ro = new ResizeObserver(() => draw());
+    TS.cvSz = null;
+    TS.ro = new ResizeObserver(() => {
+      resized();
+      draw();
+    });
     TS.ro.observe(TS.cv);
     setTimeout(fit, 30);
     setTool(TS.tool);
@@ -1069,6 +1092,20 @@ const Table = (() => {
     }
   }
 
+  // холст сменил размер (свернули правую панель, окно шире): вписанная карта вписывается заново,
+  // сдвинутая или приближенная вручную — остается на месте относительно центра холста
+  function resized() {
+    const W = TS.cv.clientWidth,
+      H = TS.cv.clientHeight,
+      was = TS.cvSz;
+    TS.cvSz = { W, H };
+    if (!was || !W || !H || (was.W === W && was.H === H)) return;
+    const f = TS.fitV,
+      fitted = f && Math.abs(f.s - TS.view.s) < 1e-6 && Math.abs(f.x - TS.view.x) < 0.5 && Math.abs(f.y - TS.view.y) < 0.5;
+    if (fitted) return fit();
+    TS.view.x += (W - was.W) / 2;
+    TS.view.y += (H - was.H) / 2;
+  }
   // высота стола — ровно до низа окна: страница не листается, панели листаются внутри себя
   function layout() {
     const tb = TS.root && $('.tb', TS.root);
@@ -1079,6 +1116,8 @@ const Table = (() => {
     tb.style.setProperty('--tb-h', Math.max(320, Math.round(innerHeight - top)) + 'px');
     tb.classList.toggle('no-hint', TS.ui.hint === false);
     tb.classList.toggle('no-hot', TS.ui.hot === false);
+    // интерфейс гаснет без наведения (настройка стола, по умолчанию выключено)
+    tb.classList.toggle('ui-fade', TS.ui.fade === true);
     document.body.classList.add('tb-on');
     if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
   }

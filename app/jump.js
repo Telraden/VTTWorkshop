@@ -2,8 +2,9 @@ import { G$ } from './reg.js';
 import { $, HTM, esc } from './util.js';
 import { NAMES } from './tabs.js';
 import { normQ } from './u-base.js';
-// Быстрый переход по Ctrl+K (как палитра команд в Foundry и Obsidian): одно поле ищет экраны,
-// персонажей и страницы лора; стрелки выбирают, Enter открывает, Esc закрывает.
+// Быстрый переход и действия по Ctrl+K (палитра команд, как в Raycast, Foundry и Obsidian): одно поле ищет действия,
+// экраны, персонажей и страницы лора; у действий справа подписана клавиша — так сочетания запоминаются сами.
+// Стрелки выбирают, Enter выполняет, Esc закрывает.
 // VTT Workshop © Sardor Isakhodjaev.
 // экраны в быстром переходе — те же названия, что у вкладок
 const SCREENS = ['home', 'table', 'lore', 'maps', 'tokens', 'mass', 'gurps', 'systems', 'about'].map(v => [NAMES[v], v]);
@@ -14,8 +15,49 @@ function close() {
   if (box) box.remove();
   box = null;
 }
+// нажать сочетание клавиш за пользователя: действие выполняется тем же кодом, что и по клавише
+const press = (code, key, mods = { ctrlKey: true }) =>
+  setTimeout(() => document.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true, ...mods })), 30);
+const click = (sel, ms = 60) => setTimeout(() => document.querySelector(sel) && document.querySelector(sel).click(), ms);
+// действия: везде, оформление и по месту (лист персонажа)
+function actions() {
+  const Q = G$.Qol,
+    v = typeof G$.state !== 'undefined' ? G$.state.view : '',
+    out = [
+      { name: 'Новый персонаж', kind: 'Действие', go: () => (G$.go('home'), click('[data-pick="new"]', 150)) },
+      { name: 'Компендиум', kind: 'Действие', key: 'Ctrl+Q', go: () => press('KeyQ', 'q') },
+      { name: 'Быстрый лист сбоку', kind: 'Действие', key: 'Ctrl+B', go: () => press('KeyB', 'b') },
+      { name: 'Экран ведущего', kind: 'Действие', key: 'Ctrl+G', go: () => press('KeyG', 'g') },
+      { name: 'Найти на экране', kind: 'Действие', key: 'Ctrl+F', go: () => press('KeyF', 'f') },
+      { name: 'Сочетания клавиш и справка', kind: 'Действие', key: 'F1', go: () => press('F1', 'F1', {}) },
+      { name: 'Светлая или темная тема', kind: 'Оформление', go: () => click('#appTheme') },
+    ];
+  if (Q) {
+    out.push({
+      name: Q.get('flat') ? 'Объемное оформление (стекло)' : 'Плоское оформление',
+      kind: 'Оформление',
+      go: () => Q.set('flat', !Q.get('flat')),
+    });
+    for (const [t, n] of [
+      ['', 'без фактуры'],
+      ['slate', 'сланец'],
+      ['frost', 'иней'],
+      ['leather', 'кожа'],
+      ['metal', 'шлифованный металл'],
+      ['linen', 'холст'],
+      ['mist', 'туман'],
+    ])
+      out.push({ name: 'Фактура под стеклом: ' + n, kind: 'Оформление', go: () => Q.set('tex', t) });
+  }
+  if (v === 'char')
+    out.unshift(
+      { name: 'Добавить в лист из компендиума', kind: 'Персонаж', go: () => G$.Rules && G$.Rules.compendium('', '', { side: true }) },
+      { name: 'Оформление листа: фон и схема', kind: 'Персонаж', go: () => (click('[data-chside]'), click('[data-sdgo="look"]', 250)) }
+    );
+  return out;
+}
 async function collect() {
-  const out = SCREENS.map(([name, view]) => ({ name, kind: 'Экран', go: () => G$.go(view) }));
+  const out = [...actions(), ...SCREENS.map(([name, view]) => ({ name, kind: 'Экран', go: () => G$.go(view) }))];
   const chars = (await api.charList().catch(() => [])) || [];
   for (const c of chars)
     out.push({
@@ -57,7 +99,7 @@ function paint(q) {
       .map(
         (x, i) =>
           HTM`<li><button type="button" class="${i === cur ? 'on' : ''}" data-jp="${i}"><b>${esc(x.name)}</b>\
-            <small>${esc(x.kind)}${x.sub ? ' · ' + esc(x.sub) : ''}</small></button></li>`
+            <small>${esc(x.kind)}${x.sub ? ' · ' + esc(x.sub) : ''}</small>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button></li>`
       )
       .join('') || '<li class="muted">Ничего не нашлось.</li>';
   box._hits = hits;
@@ -70,8 +112,8 @@ async function open() {
   box.id = 'jump';
   box.className = 'jp';
   box.innerHTML = HTM`<div class="jp-b" role="dialog" aria-label="Быстрый переход">\
-    <input class="jp-q" type="search" placeholder="Куда перейти: персонаж, экран, страница лора…" aria-label="Поиск">\
-    <ul class="jp-l"></ul><p class="muted small">↑ ↓ — выбрать, Enter — открыть, Esc — закрыть</p></div>`;
+    <input class="jp-q" type="search" placeholder="Действие, экран, персонаж или страница лора…" aria-label="Поиск">\
+    <ul class="jp-l"></ul><p class="muted small">↑ ↓ — выбрать, Enter — выполнить, Esc — закрыть</p></div>`;
   document.body.appendChild(box);
   const q = $('.jp-q', box);
   q.focus();

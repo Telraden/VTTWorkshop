@@ -194,7 +194,7 @@
 | `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | `versions.js` |
 | `tabs.js` | `util.js` | `app.js` |
 | `chat.js` | `u-dice.js`, `util.js` | — |
-| `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `lore.js`, `app.js` |
+| `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
 | `gmscreen.js` | `util.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `lore-secrets.js`, `lore.js`, `chron-views.js`, `sound.js` | — |

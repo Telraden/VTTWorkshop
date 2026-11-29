@@ -115,7 +115,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.037c', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.037d', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -700,15 +700,8 @@ async function charView(v) {
       state.tab = 'wizard';
       const st = (fails.find(x => x.step && x.step !== 'done') || fails[0]).step;
       if (st) state.step = st;
-      toast(
-        'Лист откроется, когда персонаж собран по правилам. Не выполнено: ' +
-          fails
-            .slice(0, 3)
-            .map(x => x.text)
-            .join('; ') +
-          (fails.length > 3 ? ` и еще ${fails.length - 3}` : ''),
-        'bad'
-      );
+      // короткое сообщение (сверху, под шапкой): что именно не выполнено, мастер показывает в самом шаге
+      toast('Лист откроется, когда персонаж собран по правилам: что не выполнено, видно в шаге мастера.', 'bad');
     } else {
       delete c.wiz;
       await api.charSave(c);
@@ -921,7 +914,7 @@ async function charView(v) {
     if ((state.step || 'name') === 'name')
       root.after(
         h(
-          HTM`<section class="blk wz-theme"><h3>Цветовая схема листа</h3><div class="themes">${allThemes()
+          HTM`<details class="blk wz-theme"><summary><h3>Цветовая схема листа</h3></summary><div class="themes">${allThemes()
             .map(
               t =>
                 HTM`<button type="button" class="theme${(c.theme || 'sea-night') === t.id ? ' on' : ''}" data-wtheme="${t.id}" data-sheet="${sheetTheme(t.id)}"${
@@ -935,7 +928,7 @@ async function charView(v) {
             )
             .join(
               ''
-            )}</div><p class="muted small">Схему можно поменять потом, а цвета настроить по одному во вкладке «Экспорт».</p></section>`
+            )}</div><p class="muted small">Схему можно поменять потом, а цвета настроить по одному во вкладке «Экспорт».</p></details>`
         )
       );
   }

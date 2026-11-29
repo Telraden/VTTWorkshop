@@ -1,0 +1,235 @@
+/* ux-table — ревизия интерфейса 0.037d (см. ROADMAP). */
+
+/* ---------- подсказка внизу карты: короткая строка и «?», полный текст — по наведению ---------- */
+.tb.fv.tb2 .tb-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  right: auto;
+  max-width: calc(100% - 60px);
+  padding: 0;
+  overflow: visible;
+  background: none;
+  pointer-events: none;
+  z-index: 6;
+}
+.tb-hint .tb-hq {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-panel-1) 88%, transparent);
+  color: var(--c-text-2);
+  font: 600 12px/1 var(--font-ui);
+  cursor: help;
+  pointer-events: auto;
+}
+.tb-hint .tb-hq:hover,
+.tb-hint .tb-hq:focus-visible {
+  color: var(--c-turquoise);
+  border-color: var(--c-turquoise);
+  outline: none;
+}
+.tb-hint .tb-hs {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c-panel-1) 90%, transparent);
+  color: var(--c-text-2);
+}
+.tb-hint .tb-hf {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: min(430px, calc(100vw - 80px));
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  background: var(--c-panel-1);
+  color: var(--c-text);
+  box-shadow: var(--shadow-2);
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.tb-hint .tb-hf ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+.tb-hint .tb-hf li + li {
+  margin-top: 0.2rem;
+}
+.tb-hint:has(.tb-hq:hover, .tb-hq:focus-visible) .tb-hf {
+  display: block;
+}
+/* выключена в настройках стола или узкий экран — подсказки нет (как раньше) */
+.tb.fv.tb2.no-hint .tb-hint {
+  display: none;
+}
+@media (max-width: 720px) {
+  .tb.fv.tb2 .tb-hint {
+    display: none;
+  }
+}
+
+/* ---------- пустая сцена: карточка «С чего начать» по центру ---------- */
+.tb-first {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-panel-1) 88%, transparent);
+  color: var(--c-text);
+  text-align: center;
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(6px);
+}
+.tb-first[hidden] {
+  display: none;
+}
+.tb-first b {
+  font-size: 14px;
+}
+.tb-first p {
+  margin: 0.2rem 0 0.55rem;
+  font-size: 12px;
+}
+.tb-first-b {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.tb-first-b .btn .i {
+  width: 15px;
+  height: 15px;
+}
+/* телефон: левее — полоска инструментов, снизу — боковая панель; карточка встает между ними */
+@media (max-width: 760px) {
+  .tb-first {
+    top: 34%;
+    left: 96px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+    transform: translateY(-50%);
+    padding: 0.6rem 0.7rem;
+  }
+}
+
+/* ---------- вкладка «Бой»: список встреч на всю ширину, кнопки строкой ниже ---------- */
+.tb-enc {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.tb-enc select {
+  flex: 1 1 100%;
+  order: -1;
+  text-overflow: ellipsis;
+}
+
+/* ---------- светлая тема: кнопки и панели на карте — светлые, само полотно остается темным ---------- */
+[data-theme='light'] .tb-c :is(.tb-top, .tb-rail, .tb-sub, .tb-l, .tb-hot, .tb-hint, .tb-first) {
+  color-scheme: light;
+  --c-bg: #ffffff;
+  --c-panel-1: #f5f7f8;
+  --c-panel-2: #eceff1;
+  --c-panel-3: #e2e7ea;
+  --c-line: #d3dbdf;
+  --c-line-strong: #9aa8ae;
+  --c-text: #0a0d0f;
+  --c-text-2: #4b5a61;
+  --c-text-3: #5a686f;
+  --c-turquoise: #09706a;
+  --c-turquoise-strong: #096860;
+  --c-turquoise-tint: rgba(11, 125, 117, 0.09);
+  --c-sea: #146a82;
+  --c-crimson: #b51c33;
+  --c-crimson-tint: rgba(181, 28, 51, 0.08);
+  --c-success: #1b7a4a;
+  --c-warning: #8a6500;
+  --c-mana: #3352c8;
+  --c-on-accent: #ffffff;
+  --c-focus: #0b7d75;
+  --c-selection: rgba(11, 125, 117, 0.14);
+  --bg: var(--c-bg);
+  --pan: var(--c-panel-1);
+  --pan2: var(--c-panel-2);
+  --pan3: var(--c-panel-3);
+  --ln: var(--c-line);
+  --ln2: var(--c-line-strong);
+  --tx: var(--c-text);
+  --mu: var(--c-text-2);
+  --mu2: var(--c-text-3);
+  --ac: var(--c-turquoise);
+  --acs: var(--c-turquoise-strong);
+  --ac2: var(--c-sea);
+  --on-ac: var(--c-on-accent);
+  --ok: var(--c-success);
+  --bad: var(--c-crimson);
+  --warn: var(--c-warning);
+  --mana: var(--c-mana);
+  --title: var(--c-text);
+  --frame: var(--c-line-strong);
+  --shadow-2: 0 6px 18px rgba(10, 13, 15, 0.16);
+  color: var(--c-text);
+}
+[data-theme='light'] .tb-c .tb-ib {
+  background-color: color-mix(in srgb, var(--c-panel-1) 94%, transparent);
+}
+[data-theme='light'] .tb.fv .tb-sub,
+[data-theme='light'] .tb-c .tb-hot {
+  background-color: color-mix(in srgb, var(--c-panel-1) 95%, transparent);
+}
+[data-theme='light'] body.mat .tb-c .tb-ib {
+  border-top-color: var(--c-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 4px rgba(10, 30, 40, 0.22);
+}
+[data-theme='light'] body.mat .tb-c :is(.tb-ib.on, .tb-ib.tg:has(input:checked)) {
+  box-shadow: inset 0 0 0 1px var(--ac), 0 1px 4px rgba(10, 30, 40, 0.22);
+}
+[data-theme='light'] body.mat .tb-c .tb-hot {
+  border-top-color: var(--c-line);
+  box-shadow: 0 2px 10px rgba(10, 30, 40, 0.22);
+}
+[data-theme='light'] body.mat .tb-c .hot-s {
+  box-shadow: inset 0 1px 3px rgba(10, 30, 40, 0.16);
+}
+[data-theme='light'] body.mat .tb-c .hot-s.on {
+  box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.18);
+}
+[data-theme='light'] body.mat .tb-c :is(.btn, .tb-ib, .hot-s) .i {
+  filter: none;
+}
+
+/* ---------- интерфейс гаснет без наведения (настройка стола «Интерфейс гаснет без наведения») ---------- */
+@media (hover: hover) {
+  .tb2.ui-fade :is(.tb-side, .tb-rail, .tb-sub, .tb-l, .tb-hot) {
+    opacity: 0.55;
+    transition: opacity 0.25s ease;
+  }
+  .tb2.ui-fade :is(.tb-side, .tb-rail, .tb-sub, .tb-l, .tb-hot):is(:hover, :has(:focus-visible)),
+  .tb2.ui-fade:has(.tb-rail:hover, .tb-sub:hover) :is(.tb-rail, .tb-sub) {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb2.ui-fade :is(.tb-side, .tb-rail, .tb-sub, .tb-l, .tb-hot) {
+    transition: none;
+  }
+}

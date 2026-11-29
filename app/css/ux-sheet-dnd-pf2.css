@@ -1,0 +1,56 @@
+/* ux-sheet-dnd-pf2 — ревизия интерфейса 0.037d (см. ROADMAP). */
+
+/* ---------- Хиты D&D и PF2e: число ±, потом поле «Урон или лечение» с кнопками в одном ряду ---------- */
+.hp-io { display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.hp-io > small { font-size: 12px; color: var(--sh-text-2, var(--mu)); }
+.hp-in { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.hp-in input { flex: 0 1 5.5rem; width: 5.5rem; min-width: 3.5rem; }
+.hp-in .hp-btns { flex: none; align-self: center; }
+.d-hp { align-items: flex-end; }
+.d-hp > .f { margin-bottom: 0; }
+.d-hp .hp-tmp input { width: 5rem; }
+/* спасброски от смерти D&D и «При смерти / Ранен» PF2e: подпись и клетки не разрываются */
+.d-death > span, .p-pips { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.p-dw { flex-wrap: wrap; gap: .4rem 1rem; }
+/* PF2e: ячейка урона и лечения шире остальных, чтобы поле и кнопки стояли в ряд */
+.d-cb > .hp-io { grid-column: span 2; }
+
+/* ---------- Характеристики PF2e: та же карточка, что у D&D (модификатор в рамке) ---------- */
+.d-a .pr-am {
+  display: inline-block; min-width: 3.2rem; padding: .15rem .4rem; text-align: center;
+  font: 700 1.4rem var(--font); font-feature-settings: var(--num-tabular);
+  background: var(--bg); border: 1px solid var(--ac); border-radius: var(--r-sm); color: var(--ac); cursor: help;
+}
+
+/* ---------- узкий экран: общая шапка листа D&D и PF2e — броски в одну прокручиваемую строку с затуханием по краю ---------- */
+@media (max-width: 600px) {
+  body:has(.p-mark) .shead { position: static; padding: .3rem .5rem; gap: .3rem .6rem; }
+  body:has(.d-mark, .p-mark) .shead .sh-rl {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; margin-left: 0; max-width: 100%; min-width: 0; flex: 1 1 100%;
+    padding-right: 1.6rem; scrollbar-width: none; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
+  }
+  body:has(.d-mark, .p-mark) .shead .sh-rl::-webkit-scrollbar { display: none; }
+  body:has(.d-mark, .p-mark) .shead .sh-rl > * { flex: 0 0 auto; white-space: nowrap; }
+  body:has(.d-mark, .p-mark) .shead .sh-rs { flex: 1 1 100%; }
+  /* хиты: поле и кнопки — отдельной строкой под числом, ровно */
+  .d-hpb .d-hp .hp-io { flex: 1 1 100%; }
+  .d-hpb .d-hp .hp-in input { width: 5.5rem !important; }
+}
+
+/* ---------- мастер создания ---------- */
+/* ряд полей: подпись сверху, поле снизу — поля стоят на одной высоте, даже если подпись переносится */
+.wz-body .grid3 > label.f { display: flex; flex-direction: column; justify-content: space-between; gap: .2rem; }
+.wz-body .grid3 > label.f > :is(input, select) { margin-top: auto; }
+/* «Цветовая схема листа»: свернута в полосу, выбранная схема первой; на широком экране — две строки с прокруткой */
+.wz-theme .themes { max-height: 5.9rem; overflow-y: auto; scrollbar-width: thin; padding: 2px; }
+.wz-theme .theme.on { order: -1; }
+@media (max-width: 900px) {
+  .wz-theme .themes {
+    flex-wrap: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; padding-right: 1.6rem;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
+  }
+  .wz-theme .theme { flex: 0 0 auto; white-space: nowrap; }
+}

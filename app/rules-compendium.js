@@ -294,6 +294,8 @@ function makeCompendium(X) {
           </li>`;
       const CH = 300,
         ul = $('.cp-list', box);
+      // большое окно на широком экране: справа сразу первая запись, а не пустое место
+      if (!opt.side && L.length && innerWidth >= 1000 && (!st.cur || !L.some(e => e.ref === st.cur))) st.cur = L[0].ref;
       st.list = L;
       st.n = Math.min(CH, L.length);
       st.shown = L.slice(0, st.n).map(e => e.ref);

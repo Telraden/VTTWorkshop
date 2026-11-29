@@ -210,7 +210,10 @@ async function wizard(root, S, c, save, rerender) {
       ).join('')}</select></label></div>
       <p class="small muted">Единицы меняют только показ: вес и расстояния пересчитываются по Basic Set, с. 9 (1 фунт = 0,5 кг, 1 ярд = 1 м = 3 фута).</p>
     <div class="facts-ed">${(c.facts || [])
-      .map((f, i) => `<label class="f">${esc(f.k)}<input data-fact="${i}" value="${esc(f.v)}"></label>`)
+      // поле «Пол» не повторяем: его ведет список «Пол» выше (GURPS4.setGender пишет и в это поле, данные не теряются)
+      .map((f, i) =>
+        /^пол$/i.test(String(f.k || '').trim()) ? '' : `<label class="f">${esc(f.k)}<input data-fact="${i}" value="${esc(f.v)}"></label>`
+      )
       .join('')}\
       </div>
     \

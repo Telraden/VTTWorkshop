@@ -1168,6 +1168,8 @@ function makePanels(T) {
     TS.view.s = Math.min((W * kW) / TS.sc.w, H / TS.sc.h) * 0.95;
     TS.view.x = (W - TS.sc.w * TS.view.s) / 2;
     TS.view.y = (H - TS.sc.h * TS.view.s) / 2;
+    // вписанный вид: при смене ширины холста (свернули правую панель) карта вписывается заново
+    TS.fitV = { ...TS.view };
     draw();
   }
   // центр видимой части карты (без левой панели и верхней полоски), в координатах сцены
@@ -1200,15 +1202,22 @@ function makePanels(T) {
           const ts = (Number(t.size) || 1) * c;
           return t.x < (gx + sz) * c - 1 && t.x + ts > gx * c + 1 && t.y < (gy + sz) * c - 1 && t.y + ts > gy * c + 1;
         });
-    for (let rad = 0; rad < 60; rad++)
+    // спираль от точки появления: кольцо за кольцом, в кольце — сначала ближние клетки; при равенстве —
+    // та же строка (справа, слева): подпись под токеном тогда не ложится на соседа снизу
+    for (let rad = 0; rad < 60; rad++) {
+      const ring = [];
       for (let dy = -rad; dy <= rad; dy++)
-        for (let dx = -rad; dx <= rad; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
-          const gx = cx0 + dx,
-            gy = cy0 + dy;
-          if (gx < 0 || gy < 0 || gx > maxX || gy > maxY) continue;
-          if (!busy(gx, gy)) return [gx * c, gy * c];
-        }
+        for (let dx = -rad; dx <= rad; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === rad) ring.push([dx, dy]);
+      ring.sort(
+        (a, b) => a[0] * a[0] + a[1] * a[1] - (b[0] * b[0] + b[1] * b[1]) || Math.abs(a[1]) - Math.abs(b[1]) || b[0] - a[0] || b[1] - a[1]
+      );
+      for (const [dx, dy] of ring) {
+        const gx = cx0 + dx,
+          gy = cy0 + dy;
+        if (gx < 0 || gy < 0 || gx > maxX || gy > maxY) continue;
+        if (!busy(gx, gy)) return [gx * c, gy * c];
+      }
+    }
     return [cx0 * c, cy0 * c];
   }
   // at — точка сцены, куда ставить (бросили на карту); без нее — центр видимой части. quiet — без перерисовки (несколько подряд)

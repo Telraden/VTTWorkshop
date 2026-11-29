@@ -46,3 +46,53 @@ GURPS4.rangeF = (S, d, s, ranged) => {
         .join('/')
     : t.split(',').map(mul).join(', ');
 };
+// рост и вес из полей персонажа («215 cm», «135 kg», «6' 2"», «180 lb») — показ в единицах листа; запись не меняется.
+// Пересчет — «игровые» соответствия Basic Set, с. 9: 1 дюйм = 2,5 см, 1 фут = 30 см, 1 фунт = 0,5 кг.
+// Строку, которую не удалось разобрать, показываем как есть.
+const IN_CM = 2.5;
+const heightIn = s => {
+  const t = String(s || '')
+    .trim()
+    .replace(',', '.')
+    .toLowerCase();
+  let m = t.match(/^(\d+(?:\.\d+)?)\s*(cm|см)\.?$/);
+  if (m) return parseFloat(m[1]) / IN_CM;
+  m = t.match(/^(\d+(?:\.\d+)?)\s*(m|м)\.?$/);
+  if (m) return (parseFloat(m[1]) * 100) / IN_CM;
+  m = t.match(/^(\d+(?:\.\d+)?)\s*(in|"|″|дюйм\w*)\.?$/);
+  if (m) return parseFloat(m[1]);
+  m = t.match(/^(\d+)\s*(?:'|′|ft|фт)\.?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|″|in|дюйм\w*)?\.?)?$/);
+  if (m) return Number(m[1]) * 12 + (parseFloat(m[2]) || 0);
+  return null;
+};
+const weightLb = s => {
+  const m = String(s || '')
+    .trim()
+    .replace(',', '.')
+    .toLowerCase()
+    .match(/^(\d+(?:\.\d+)?)\s*(kg|кг|lbs?|фнт|фунт\w*)\.?$/);
+  if (!m) return null;
+  return /^(kg|кг)$/.test(m[2]) ? parseFloat(m[1]) * 2 : parseFloat(m[1]);
+};
+GURPS4.heightF = (S, d, s) => {
+  const n = heightIn(s);
+  if (n == null) return String(s || '');
+  if (GURPS4.unitsOf(S, d).l === 'm') return `${num(Math.round(n * IN_CM))} см`;
+  const r = Math.round(n),
+    ft = Math.floor(r / 12),
+    inch = r % 12;
+  return `${ft} фт${inch ? ` ${inch} дюйм.` : ''}`;
+};
+GURPS4.weightF = (S, d, s) => {
+  const n = weightLb(s);
+  return n == null ? String(s || '') : GURPS4.wf(S, d, n);
+};
+// значение поля шапки для показа: рост и вес — в единицах листа, остальное как есть
+GURPS4.factF = (S, d, k, v) => {
+  const n = String(k || '')
+    .trim()
+    .toLowerCase();
+  if (/^(рост|height)$/.test(n)) return GURPS4.heightF(S, d, v);
+  if (/^(вес|weight)$/.test(n)) return GURPS4.weightF(S, d, v);
+  return String(v ?? '');
+};

@@ -49,7 +49,8 @@ const FIX = __dirname + '/fixtures/beep.wav';
         cov = [...document.querySelectorAll('.tb-top > button, .tb-top > label, .tb-rail > button')].filter(e => {
           const r = e.getBoundingClientRect(),
             h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return !(h && (h === e || e.contains(h)));
+          // всплывающее сообщение (toast) исчезает само — раскладку не портит
+          return !(h && (h === e || e.contains(h) || h.closest('.toast')));
         });
       const tb = document.querySelector('.tb').getBoundingClientRect(),
         tabs = document.querySelector('#tabs, .tabs');

@@ -1,0 +1,89 @@
+/* ux-sheet-gurps — ревизия интерфейса 0.037d (см. ROADMAP). */
+
+/* «Основа»: стартовые и заработанные очки с кнопкой «+ очки» — под таблицей блока «Очки» (строка под именем убрана) */
+.blk .g-pts-x { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--ln, var(--c-line)); color: var(--mu); font-size: var(--fs-ui-sm, .875rem); }
+.blk .g-pts-x b { color: var(--tx); }
+
+/* «Техники»: пустой блок не тянется до высоты соседнего */
+.tg:not(.editing) > .w:has(> .w-in > .blk.g-tech-empty) { align-self: start; }
+.tg:not(.editing) > .w > .w-in > .blk.g-tech-empty { min-height: 0; }
+
+/* «Навыки»: значок и название — сетка 20px + текст; при переносе названия значок остается слева от первой строки */
+.g-skt .g-skn { display: grid; grid-template-columns: 20px 1fr; gap: 0 .4rem; align-items: start; }
+.g-skt .g-skn > .g-ic, .g-skt .g-skn > img, .g-skt .g-skn > .ico { width: 20px; height: 20px; margin: 1px 0 0; vertical-align: top; }
+.g-skt .g-skn > img.g-ic.g-art { width: 20px; height: 20px; }
+.g-skt td.g-skl { white-space: nowrap; }
+.g-skt .g-skr { display: none; }
+
+/* «Бой»: подсказка у буквы парирования (U, F) */
+.g-wp td.g-wpa[data-tip] { cursor: help; }
+
+@media (max-width: 600px) {
+  /* навыки: таблица не шире блока, длинное название переносится, × остается рядом с уровнем */
+  .g-skt { table-layout: auto; }
+  .g-skt td:first-child { overflow-wrap: break-word; width: 100%; }
+  .g-skt td, .g-skt th { padding-left: .3rem; padding-right: .3rem; }
+  /* «Отн.» — под названием, а не своим столбцом: так уровень и × помещаются в ширину */
+  .g-skt td.g-skrc, .g-skt thead th:nth-child(2) { display: none; }
+  .g-skt .g-skr { display: block; font-size: .8em; }
+  .g-skt td.g-skl .g-del { margin-left: .2rem; }
+
+  /* «Бой»: оружие карточками. 1-я строка — название, урон, навык; 2-я — режим, досягаемость, парирование; боезапас — ниже */
+  .g-wp { display: block; overflow: visible; }
+  .g-wp > tbody { display: block; }
+  .g-wp tr:not(.g-wr):not(.g-ammo) { display: none; }
+  .g-wp tr.g-wr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'n d s' 'm g p'; gap: 3px 8px; align-items: center;
+    padding: 7px 2px; border-top: 1px solid var(--ln, var(--c-line));
+  }
+  .g-wp tr.g-wr > td { display: block; padding: 0; border: 0; min-width: 0; }
+  .g-wp td.g-wn { grid-area: n; overflow-wrap: break-word; }
+  .g-wp tr.g-wr > td.g-wn { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 .35rem; }
+  .g-wp td.g-wn > .g-ic, .g-wp td.g-wn > img { margin: 2px 0 0; }
+  .g-wp td.g-wd { grid-area: d; justify-self: end; }
+  .g-wp td.g-ws { grid-area: s; justify-self: end; }
+  .g-wp td.g-wm { grid-area: m; font-size: .85em; }
+  .g-wp td.g-wg { grid-area: g; justify-self: end; font-size: .85em; white-space: nowrap; }
+  .g-wp td.g-wpa { grid-area: p; justify-self: end; font-size: .85em; white-space: nowrap; }
+  .g-wp td.g-wg:empty, .g-wp td.g-wpa:empty { visibility: hidden; }
+  .g-wp td.g-wg::before, .g-wp td.g-wpa::before { content: attr(data-l) ' '; color: var(--mu); font-size: .85em; }
+  .g-wp tr.g-ammo { display: block; }
+  .g-wp tr.g-ammo > td { display: block; padding: 0 0 6px; border: 0; }
+  .g-wp tr.g-ammo > td > * { flex-wrap: wrap; max-width: 100%; }
+  .g-wp tr.g-ammo select { max-width: 100%; }
+
+  /* «Снаряжение»: строка предмета — название во всю ширину, под ним мелко количество, вес, цена, «Надето», «С собой» и ½ × */
+  .g-inv .g-inv-t:not(.ar-t) { display: block; }
+  .g-inv .g-inv-t:not(.ar-t) > tbody { display: block; }
+  .g-inv .g-inv-t:not(.ar-t) tr:has(> th) { display: none; }
+  .g-inv .g-inv-t:not(.ar-t) tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+    padding: 5px 2px 5px calc(var(--dep, 0) * 1.1rem); border-bottom: 1px solid color-mix(in srgb, var(--ln) 55%, transparent);
+  }
+  .g-inv .g-inv-t:not(.ar-t) tr.inv-att { padding-left: calc(1rem + var(--dep, 0) * 1.1rem); border-bottom-style: dotted; }
+  .g-inv .g-inv-t:not(.ar-t) tr:last-child { border-bottom: 0; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td { display: block; padding: 0; border: 0; background: none; width: auto; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td:first-child { flex: 1 1 100%; width: 100%; padding-left: 0; overflow-wrap: break-word; }
+  .g-inv .g-inv-t:not(.ar-t) tr.inv-att > td:first-child { padding-left: 0; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td:nth-child(n + 2) { font-size: .8em; color: var(--mu); white-space: nowrap; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td[data-l]::before { content: attr(data-l) ' '; opacity: .8; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td.inv-on:empty { display: none; }
+  /* количество, вес и цена понятны по единицам — без подписей, чтобы вторая строка помещалась */
+  .g-inv .g-inv-t:not(.ar-t) tr > td.inv-qty::before { content: '×'; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td.inv-w::before, .g-inv .g-inv-t:not(.ar-t) tr > td.inv-pr::before { content: none; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td.inv-on input { vertical-align: middle; margin: 0; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td.inv-act { margin-left: auto; font-size: 1em; }
+  .g-inv .g-inv-t:not(.ar-t) tr > td.inv-act .ib { min-width: 28px; min-height: 26px; }
+  .g-inv .g-inv-t:not(.ar-t) .inv-ws { display: flex; flex-wrap: wrap; gap: 0 8px; }
+
+  /* кукла брони: столбцы частей тела рядом, силуэт — под ними */
+  .g-inv .ar-doll { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'l r' 'f f'; gap: 8px; padding: 8px; align-items: start; }
+  .g-inv .ar-doll > .ar-col:first-child { grid-area: l; }
+  .g-inv .ar-doll > .ar-col:last-child { grid-area: r; }
+  .g-inv .ar-doll > .ar-fig { grid-area: f; justify-self: center; width: min(100%, 220px); max-height: 320px; }
+  .g-inv .ar-t td.ar-src { overflow-wrap: anywhere; }
+}
+
+/* «Снаряжение»: подписи столбцов «Надето», «С собой» — в одну строку */
+.g-inv .g-inv-t th { white-space: nowrap; }
