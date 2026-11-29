@@ -662,6 +662,32 @@ const Campaign = (() => {
     }
     return false;
   }
+  // фокус в журнале до перерисовки: поиск, поле записи или поле точки записи — с положением курсора
+  function focusOf() {
+    const a = document.activeElement;
+    if (!a || !a.matches || !a.matches('input, textarea')) return null;
+    const pos = [a.selectionStart, a.selectionEnd];
+    if (a.id === 'jq') return { sel: '#jq', pos };
+    const js = a.closest('[data-jsid]'),
+      jp = a.closest('[data-jid]');
+    if (a.dataset.js && js) return { sel: `.jstep[data-jsid="${js.dataset.jsid}"] [data-js="${a.dataset.js}"]`, pos };
+    if (a.dataset.j && jp) return { sel: `.jpage[data-jid="${jp.dataset.jid}"] [data-j="${a.dataset.j}"]`, pos };
+    return null;
+  }
+  function focusBack(k) {
+    if (!k) return;
+    const a = document.activeElement;
+    // человек уже перешел в другое поле после перерисовки — не мешаем ему
+    if (a && a !== document.body && a.matches && a.matches('input, textarea, select, [contenteditable="true"]')) return;
+    const el = $(k.sel);
+    if (!el) return;
+    el.focus();
+    try {
+      el.setSelectionRange(k.pos[0], k.pos[1]);
+    } catch {
+      /* поле без курсора */
+    }
+  }
   function onInput(t, live) {
     if (t.dataset && t.dataset.js && t.closest('[data-jsid]')) {
       const id = t.closest('[data-jsid]').dataset.jsid,
@@ -679,19 +705,16 @@ const Campaign = (() => {
       return true;
     }
     if (t.id === 'jq') {
+      // «change» при уходе из поиска не перерисовывает журнал: поиск уже применен по «input»,
+      // а лишняя перерисовка уводила фокус из поля, куда человек перешел, и набранное терялось
+      if (live) return true;
       q = normQ(t.value.trim());
       pageIx = 0;
       clearTimeout(onInput.t);
       onInput.t = setTimeout(() => {
-        const pos = t.selectionStart;
+        const keep = focusOf();
         save(true);
-        setTimeout(() => {
-          const j = $('#jq');
-          if (j) {
-            j.focus();
-            j.setSelectionRange(pos, pos);
-          }
-        }, 0);
+        setTimeout(() => focusBack(keep), 0);
       }, 250);
       return true;
     }

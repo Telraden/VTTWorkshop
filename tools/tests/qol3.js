@@ -167,8 +167,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('шпаргалка: с листа D&D открывается на D&D', (await p.$eval('.cs-body', x => x.dataset.cseng)) === 'dnd2024');
     const dnd = await p.$eval('.cs-body', x => x.textContent);
     ok(
-      'шпаргалка D&D: укрытие и состояния из данных, честная пометка про действия',
-      /половинное/.test(dnd) && /Ослеплен/.test(dnd) && /в данных приложения нет/.test(dnd)
+      'шпаргалка D&D: укрытие и состояния из данных, действия по SRD 5.2.1',
+      /половинное/.test(dnd) && /Ослеплен/.test(dnd) && /Уклонение/.test(dnd) && !/в данных приложения нет/.test(dnd)
     );
     await p.click('[data-cssys="gurps4"]');
     await wait(400);

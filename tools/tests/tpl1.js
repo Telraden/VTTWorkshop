@@ -197,6 +197,58 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       !!npc && npc.st === 1 && npc.sk.includes('Brawling')
     );
     await p.screenshot({ path: path.join(__dirname, 'tpl1.png') });
+    // ---------- 4. макет листа: прежний вид (до 0.036h) на выбор во всех системах, переключение туда и обратно ----------
+    for (const sys of ['fom2', 'gurps4', 'avpp', 'dnd2024', 'pf2e']) {
+      await newChar(sys);
+      await p.click('[data-tab="layout"]');
+      await p.waitForTimeout(700);
+      const info = await p.evaluate(async id => {
+        const S = await Sys.get(id),
+          T = S.templates || [],
+          prev = T.find(t => /-tabs-prev$/.test(t.id)),
+          def = T.find(t => t.id === S.defaultTemplates.screen);
+        const d = document.querySelector('details[data-tedk="lib"]');
+        if (d) d.open = true;
+        return {
+          prev: prev && { id: prev.id, name: prev.name, v: prev.v, titles: prev.pages.map(x => x.title) },
+          def: def && { id: def.id, titles: def.pages.map(x => x.title) },
+          cur: VTT.state.char.tpl.screen.pages.map(x => x.title),
+        };
+      }, sys);
+      ok(
+        `${sys}: в «Готовых макетах» есть «Прежний вид (до 0.036h)», новый персонаж — на новом макете`,
+        !!info.prev &&
+          info.prev.name === 'Прежний вид (до 0.036h)' &&
+          info.prev.v === 2 &&
+          JSON.stringify(info.cur) === JSON.stringify(info.def.titles)
+      );
+      if (!info.prev) continue;
+      await p.click(`[data-apply="${info.prev.id}"]`);
+      await p.waitForTimeout(500);
+      const t1 = await p.evaluate(() => {
+        const t = VTT.state.char.tpl.screen;
+        return { titles: t.pages.map(x => x.title), v: t.v, from: t.from };
+      });
+      ok(
+        `${sys}: прежний вид применен (${t1.titles.join(', ')})`,
+        JSON.stringify(t1.titles) === JSON.stringify(info.prev.titles) && t1.v === 2
+      );
+      // переход на другую вкладку и обратно не возвращает новый макет сам (разовый перенос его не трогает: v = 2)
+      await p.click('[data-tab="sheet"]');
+      await p.waitForTimeout(400);
+      await p.click('[data-tab="layout"]');
+      await p.waitForTimeout(500);
+      const t2 = await p.evaluate(() => VTT.state.char.tpl.screen.pages.map(x => x.title));
+      ok(`${sys}: прежний вид держится после перехода по вкладкам`, JSON.stringify(t2) === JSON.stringify(info.prev.titles));
+      await p.evaluate(() => {
+        const d = document.querySelector('details[data-tedk="lib"]');
+        if (d) d.open = true;
+      });
+      await p.click(`[data-apply="${info.def.id}"]`);
+      await p.waitForTimeout(500);
+      const t3 = await p.evaluate(() => VTT.state.char.tpl.screen.pages.map(x => x.title));
+      ok(`${sys}: обратно на новый макет «Базовый: вкладки»`, JSON.stringify(t3) === JSON.stringify(info.def.titles));
+    }
   } catch (e) {
     errs.push('EX ' + e.message.split('\n')[0]);
   }

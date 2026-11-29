@@ -939,7 +939,67 @@ const GURPS4 = (() => {
   // цветной значок предмета (app/assets/items, листы из design/icons-leonardo): по названию, от частного к общему
   const NB = '(^|[^а-яёa-z])';
   const R = (src, n) => [new RegExp(src, 'i'), n];
+  // точное имя предмета целиком (англ. или рус.): для редкого оружия, у которого нет своего рисунка, — ближайший по виду из имеющихся
+  const RX = (names, n) => R('(^|\\| )(' + names + ')( \\||,| \\(|$)', n);
   const ITEM_ART = [
+    // клинки
+    RX('Dao|Дао', 'blade-saber'),
+    RX('Jian|Цзянь', 'blade-arming'),
+    RX('Estoc|Эсток', 'blade-long'),
+    RX('Mensursch(l|л)(ä|a)ger|Мензурный шлегер', 'blade-rapier'),
+    RX('Dusack|Дюсак', 'blade-falchion'),
+    RX('Kukri|Кукри', 'blade-machete'),
+    RX('Katar|Катар', 'blade-dagger'),
+    RX('Large Katar|Большой катар', 'blade-short'),
+    RX('Straight Razor|Опасная бритва|Balisong|Балисонг', 'blade-knife'),
+    RX('Qian Kun Ri Yue Dao|Цянь кунь жи юэ дао', 'blade-scimitar'),
+    RX('Deer Antlers|Оленьи рога', 'sickle'),
+    RX('Slashing Wheel|Режущее колесо', 'shuriken'),
+    // древковое и гибкое
+    RX('Bill|Билль|Dueling Bill|Дуэльный билль|Lajatang|Ладжатанг', 'pole-glaive'),
+    RX('Heavy Horse-Cutter|Тяжелый конерез|Light Horse-Cutter|Легкий конерез', 'pole-glaive'),
+    RX('Poleaxe|Полэкс|Dueling Pollaxe|Дуэльный полэкс', 'pole-halberd'),
+    RX('Trident|Трезубец', 'pole-spear'),
+    RX('Sodegarami|Содэгарами', 'pole-pike'),
+    RX('Urumi|Уруми', 'whip'),
+    RX('Weighted Scarf|Шарф с грузом', 'kusari'),
+    RX('Garrote|Гаррота', 'cable'),
+    // дробящее
+    RX('Tonfa|Тонфа|Stun Gun|Электрошокер', 'baton'),
+    RX('Jo|Дзе|Eku|Эку', 'staff-quarter'),
+    RX('Bokken|Боккен', 'blade-katana'),
+    RX('Tetsubo|Тэцубо', 'club-studded'),
+    RX('Gada|Гада', 'mace-flanged'),
+    RX('Jutte|Дзюттэ', 'sai'),
+    RX('Sap|Мешочек с песком', 'pouch'),
+    // на руку
+    RX('Brass Knuckles|Кастет|Kakute|Какутэ', 'gauntlets-spiked'),
+    RX('Cestus|Цестус|Myrmex|Мирмекс', 'gloves-studded'),
+    RX('Bladed Hand|Когти на руку|Боевые когти', 'gauntlets-clawed'),
+    // метательное
+    RX('Hungamunga|Хунга-мунга|Large Hungamunga|Большая хунга-мунга', 'throwing-axe'),
+    RX('Discus|Диск|Chakram|Чакра', 'shuriken'),
+    RX('Boomerang|Бумеранг|Throwing Stick|Метательная палка', 'club-studded'),
+    RX('Molotov Cocktail|Коктейль Молотова', 'bottle'),
+    RX('Scorpion|Скорпион', 'crossbow-heavy'),
+    // стрелковое
+    RX('Derringer|Дерринджер', 'gun-pistol-1'),
+    RX('Heavy Blaster|Тяжелый бластер', 'gun-pistol-5'),
+    RX('ICW|Индивидуальное боевое оружие', 'rifle-assault'),
+    RX('PDW|Оружие самообороны', 'smg-small'),
+    RX('RPG|РПГ|SAM|ПЗРК', 'launcher'),
+    // снаряжение
+    RX('Lanyard, Leather|Темляк кожаный|Cord|Шнур', 'rope'),
+    RX('Oil, Lantern|Масло для фонаря', 'bottle'),
+    RX('Web Gear|Разгрузочная система', 'vest-tactical'),
+    RX('Personal Basics|Личный базовый набор|Group Basics|Базовый набор группы', 'backpack'),
+    RX('Cutting Torch|Газовый резак|Portable Tool Kit|Переносной набор инструментов', 'toolkit'),
+    RX('Crash Kit|Реанимационный набор', 'medkit'),
+    RX('Face Mask|Маска для лица', 'head-mask'),
+    RX('Starting Wealth|Начальное богатство', 'coin-purse'),
+    RX('Грубый кожаный жилет', 'body-jerkin'),
+    RX('Кирбули-жилет|Комплект из дубленой кожи', 'body-leather-cuirass'),
+    RX('Комплект из полированной чешуи', 'body-scale'),
     R('shoulder quiver|наплечный колчан', 'quiver-shoulder'),
     R('nunchaku|нунчак', 'nunchaku'),
     R('kusari|кусари', 'kusari'),
@@ -1278,7 +1338,7 @@ const GURPS4 = (() => {
       .catch(() => {});
   // не предметы этих видов, хотя слово в названии есть
   const ART_NOT =
-    /molotov|молотов|услуга|service|масло|(^|[^a-z])oil|cutting|резак|баллон|detector|металлоиск|electronic|электрон|глушител|suppressor|silencer|копьеметалк|microphone|микрофон/i;
+    /^(?!(molotov cocktail|коктейль молотова|oil, lantern|масло для фонаря|cutting torch \||газовый резак \||portable tool kit|переносной набор инструментов)).*(molotov|молотов|услуга|service|масло|(^|[^a-z])oil|cutting|резак|баллон|detector|металлоиск|electronic|электрон|глушител|suppressor|silencer|копьеметалк|microphone|микрофон)/i;
   const itemArt = t => (ART_HAVE && !ART_NOT.test(t) ? (ITEM_ART.find(([r, n]) => ART_HAVE.has(n) && r.test(t)) || [])[1] : null);
   // Вариации: у похожих предметов разный рисунок — по калибру, размеру и ТУ (не случайно).
   // Калибр из названия: «9 мм», «.45», «.357 Магнум» → миллиметры.
@@ -1360,6 +1420,9 @@ const GURPS4 = (() => {
     return pic;
   };
   const ART_MAT = [
+    // по самому предмету, а не по материалу из названия
+    [/molotov|молотов/i, 'fire'],
+    [/bokken|боккен/i, 'wood'],
     [/bronze|бронз/i, 'bronze'],
     [/copper|медн/i, 'copper'],
     [/gold|золот/i, 'gold'],

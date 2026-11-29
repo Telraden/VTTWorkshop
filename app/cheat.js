@@ -4,8 +4,10 @@ import { $, $$, esc, smartHit } from './util.js';
 import { D20COVER, DEF_RU, MAN, MOVE_RU, rangeModBy, rofBonus } from './combat.js';
 // «Шпаргалка боя»: один экран по системе — только из того, что уже есть в данных и коде приложения.
 // GURPS и сеттинги на нем: маневры (combat.js), бонус за число выстрелов, штраф за дальность, состояния (conds.js).
-// D&D и PF2e: укрытие (combat.js) и состояния; списка действий боя в данных приложения нет — так и сказано в окне.
-// FoM2: лестница, последствия и стресс из system.json, состояния стола. Ссылки на страницы — только те, что записаны в коде.
+// PF2e: действия из systems/pf2e/lib/actions.json (ORC, tools/pf2-actions-import.js), укрытие (combat.js) и состояния.
+// D&D: действия и правила боя из systems/dnd2024/lib/actions.json (SRD 5.2.1, CC BY 4.0), укрытие и состояния.
+// FoM2: лестница, последствия и стресс, действия по умениям (skills[].info.acts) из system.json; исходы — по правилу броска
+// на столе (table-zones.js); состояния стола. Ссылки на страницы — только те, что записаны в коде и данных.
 // Открывается кнопкой с data-qol="cheat": с листа (шапка листа), со стола (вкладка «Бой») и из справки.
 // VTT Workshop © Sardor Isakhodjaev
 reg({ Cheat: () => Cheat });
@@ -65,17 +67,91 @@ function gurps() {
     conds('gurps4')
   );
 }
-function d20(k, eng, name) {
+// строка действия: имя, цена, одна строка пересказа и «подробнее» с полным пересказом, признаками и книгой
+const actRow = (a, cost, more) =>
+  `<tr data-csact="${esc(a.id || '')}"><td><b>${esc(a.ru)}</b>${a.name ? ` <small class="muted">${esc(a.name)}</small>` : ''}</td><td class="cs-cost">${esc(cost)}</td>` +
+  `<td><span class="cs-one">${esc(a.sum)}</span><details class="cs-more"><summary>подробнее</summary><p>${esc(a.sum)}</p>${more ? `<p class="muted small">${more}</p>` : ''}</details></td></tr>`;
+const PF_COST = { 1: '1 действие', 2: '2 действия', 3: '3 действия', R: 'реакция', F: 'свободное', '—': 'по описанию' };
+const DND_COST = { action: 'действие', bonus: 'бонусное действие', reaction: 'реакция', attack: 'вместо атаки', rule: 'правило' };
+// списки действий по системам: файл в systems/<id>/lib/actions.json, загружается один раз
+const ACT = {
+  pf2e: {
+    file: 'systems/pf2e/lib/actions.json',
+    cost: a => PF_COST[a.cost] || a.cost,
+    more: a =>
+      [(a.traitsRu || []).length ? 'Признаки: ' + a.traitsRu.join(', ') : '', `${a.src}, лицензия ${a.lic}`].filter(Boolean).join('. '),
+  },
+  dnd: {
+    file: 'systems/dnd2024/lib/actions.json',
+    cost: a => DND_COST[a.cost] || a.cost,
+    more: a => `SRD 5.2.1, с. ${a.page}; лицензия CC BY 4.0`,
+  },
+};
+const actCache = {};
+const actLoad = k =>
+  actCache[k] ||
+  (actCache[k] = fetch(ACT[k].file)
+    .then(r => (r.ok ? r.json() : null))
+    .catch(() => null));
+const pfLoad = () => actLoad('pf2e');
+function actList(k, A, name) {
+  if (!A || !(A.list || []).length)
+    return `<section class="cs-s cs-wide"><h3>Действия в бою</h3>${none(`Список действий ${name} не загрузился.`)}</section>`;
+  const C = ACT[k];
+  return Object.entries(A.groups || {})
+    .map(([g, gn]) => {
+      const L = A.list.filter(a => a.grp === g);
+      return L.length
+        ? `<section class="cs-s cs-wide"><h3>${esc(gn)} <small class="muted">${L.length}</small></h3>` +
+            `<table class="cs-t cs-act" data-cs="${k === 'pf2e' ? 'pf' : k}-${g}"><tr><th>Действие</th><th>Цена</th><th>Суть</th></tr>` +
+            L.map(a => actRow(a, C.cost(a), esc(C.more(a)))).join('') +
+            '</table></section>'
+        : '';
+    })
+    .join('');
+}
+function d20(k, eng, name, A) {
   const C = D20COVER[k];
   return (
+    actList(k, A, name) +
     `<section class="cs-s"><h3>Укрытие</h3>` +
     tbl(
       ['Укрытие', 'К КД цели'],
       C.list.map(([, n, v]) => [esc(n), sg(v)])
     ) +
     `<p class="muted small">${esc(C.ref)}.</p></section>` +
-    `<section class="cs-s"><h3>Действия в бою</h3>${none(`Списка действий боя для ${name} в данных приложения нет: здесь только то, что приложение знает само. Описания действий — в справочнике правил (Ctrl+Q).`)}</section>` +
     conds(eng)
+  );
+}
+// FoM2: четыре действия — как их выполняет каждое умение (system.json, skills[].info.acts); «Не используется» пропускается
+const FOM_ACT = ['Преодоление', 'Преимущество', 'Атака', 'Защита'];
+// исходы броска против трудности — как считает бросок на столе (table-zones.js): 3 и больше — со стилем, 1–2 — успех, 0 — ничья
+const FOM_OUT = [
+  ['меньше 0', 'провал'],
+  ['0', 'ничья'],
+  ['1–2', 'успех'],
+  ['3 и больше', 'успех со стилем'],
+];
+function fomActs(S) {
+  const sk = (S.skills || []).filter(x => x.info && (x.info.acts || []).length);
+  if (!sk.length)
+    return `<section class="cs-s"><h3>Действия в бою</h3>${none('Описаний действий по умениям в данных FoM2 нет.')}</section>`;
+  return (
+    `<section class="cs-s"><h3>Исход броска</h3>${tbl(
+      ['Результат минус трудность', 'Исход'],
+      FOM_OUT.map(([a, b]) => [a, b])
+    )}<p class="muted small">Так считает бросок на столе.</p></section>` +
+    FOM_ACT.map(act => {
+      const L = sk
+        .map(x => [x, ((x.info.acts || []).find(a => a[0] === act) || [])[1] || ''])
+        .filter(([, t]) => t && !/^Не используется\.?$/i.test(t.trim()));
+      return L.length
+        ? `<section class="cs-s cs-wide"><h3>${act} <small class="muted">${L.length} умений</small></h3>` +
+            `<table class="cs-t cs-act" data-cs="fom-${FOM_ACT.indexOf(act)}"><tr><th>Умение</th><th>Вид</th><th>Как</th></tr>` +
+            L.map(([x, t]) => actRow({ ru: x.name, sum: t }, x.school ? 'школа магии' : 'умение', '')).join('') +
+            '</table></section>'
+        : '';
+    }).join('')
   );
 }
 function fom(S) {
@@ -100,7 +176,7 @@ function fom(S) {
           Object.values(S.resources).map(r => [esc(r.name), String(r.base), esc(r.skill || '—')])
         )}</section>`
       : '') +
-    `<section class="cs-s"><h3>Действия в бою</h3>${none('Списка действий для FoM2 в данных приложения нет.')}</section>` +
+    fomActs(S) +
     conds('fate-fom2')
   );
 }
@@ -122,9 +198,16 @@ let cur = 'gurps4';
 async function open(b, e, eng) {
   cur = eng || engHere() || cur;
   if (!SYS.some(x => x[0] === cur)) cur = 'gurps4';
-  const S = cur === 'fate-fom2' ? await api.sysGet('fom2').catch(() => null) : null;
+  const S = cur === 'fate-fom2' ? await api.sysGet('fom2').catch(() => null) : null,
+    A = cur === 'pf2e' ? await actLoad('pf2e') : cur === 'dnd2024' ? await actLoad('dnd') : null;
   const body =
-    cur === 'gurps4' ? gurps() : cur === 'dnd2024' ? d20('dnd', 'dnd2024', 'D&D') : cur === 'pf2e' ? d20('pf2e', 'pf2e', 'PF2e') : fom(S);
+    cur === 'gurps4'
+      ? gurps()
+      : cur === 'dnd2024'
+        ? d20('dnd', 'dnd2024', 'D&D 5.5e', A)
+        : cur === 'pf2e'
+          ? d20('pf2e', 'pf2e', 'PF2e', A)
+          : fom(S);
   const box = G$.Rules.modal(
     '<h2>Шпаргалка боя</h2>' +
       `<div class="row gap wrap cs-top"><span class="cs-tabs" role="tablist" aria-label="Система">${SYS.map(
@@ -132,7 +215,13 @@ async function open(b, e, eng) {
           `<button type="button" role="tab" class="btn sm${k === cur ? '' : ' ghost'}" data-cssys="${k}" aria-selected="${k === cur}">${n}</button>`
       ).join('')}</span><input type="search" class="cs-q" placeholder="Найти в шпаргалке" aria-label="Найти в шпаргалке"></div>` +
       `<div class="cs-body" data-cseng="${cur}">${body}</div>` +
-      '<p class="muted small">Собрано из данных приложения; формулировки свои. Полные правила — в книгах системы.</p>',
+      `<p class="muted small">Собрано из данных приложения; формулировки свои. Полные правила — в книгах системы.${
+        cur === 'pf2e'
+          ? ' Действия PF2e: Pathfinder Player Core и GM Core, Paizo Inc., лицензия ORC.'
+          : cur === 'dnd2024'
+            ? ' Действия D&D: по System Reference Document 5.2.1, Wizards of the Coast LLC, лицензия CC BY 4.0.'
+            : ''
+      }</p>`,
     'wide cheat'
   );
   box.onclick = ev => {
@@ -145,5 +234,5 @@ async function open(b, e, eng) {
   };
 }
 G$.Qol.act('cheat', open);
-const Cheat = { open, bands, SYS };
+const Cheat = { open, bands, SYS, pfLoad, actLoad };
 export { Cheat };

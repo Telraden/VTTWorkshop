@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { $, Dice, askOk, esc, icon, rollExpr, toast, toastUndo, uid } from './util.js';
+import { $, Dice, esc, icon, rollExpr, toast, toastUndo, uid } from './util.js';
 // «Таблицы»: случайные таблицы ведущего. Хранятся в kv «rtables»: { tables: [{ id, name, mode, dice, rows }] }.
 // rows — текст, по строке на вариант: «3 | Волки» (вес 3) или, в режиме диапазонов, «1-3 | Волки» (выпало на кубах 1–3).
 // В тексте строки: [[Название]] — бросок по другой таблице (до 5 вложений), [2d6+1] — бросок кубов.
@@ -306,11 +306,7 @@ async function open() {
       return void api.saveText('Таблицы.json', JSON.stringify({ app: 'VTT Workshop', kind: 'rtables', tables: D.tables }, null, 1));
     else if (k === 'expjson' && tb) return void api.saveText(tb.name + '.json', JSON.stringify(tb, null, 1));
     else if (k === 'expcsv' && tb) return void api.saveText(tb.name + '.csv', toCsv(tb));
-    else if (k === 'clear') {
-      if (!(await askOk('Удалить все таблицы?'))) return;
-      D.tables = [];
-      save();
-    }
+
     redraw();
   };
   const f = $('[data-rtf="rows"]', box);

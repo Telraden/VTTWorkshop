@@ -228,9 +228,22 @@ function askText(title, def = '') {
 function askOk(text, okText = '', opt = {}) {
   if (typeof navigator !== 'undefined' && navigator.webdriver && !window.__ownDialogs && typeof confirm === 'function')
     return Promise.resolve(confirm(text));
-  const m = /^(Удалить|Убрать|Очистить|Сбросить|Продать|Вернуть|Применить|Вычесть|Уменьшить|Заменить|Сменить|Вырвать)/.exec(text);
-  const yes = okText || (m ? m[1] : 'Да'),
-    danger = opt.danger ?? /^(Удалить|Убрать|Очистить|Сбросить|Вырвать)/.test(yes);
+  // главная кнопка — глагол вопроса: из начала текста, иначе из последней фразы («…уже есть подземелье. Заменить его?»)
+  // или после двоеточия («Ядерный удар: уничтожить 90% войск?»)
+  const VERB =
+    /^(Удалить|Убрать|Очистить|Сбросить|Продать|Вернуть|Восстановить|Применить|Вычесть|Уменьшить|Заменить|Сменить|Вырвать|Уничтожить|Взять)/i;
+  const tail = String(text)
+    .split(/(?<=[.:!?])\s+/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const m =
+    VERB.exec(text) ||
+    [...tail]
+      .reverse()
+      .map(x => VERB.exec(x))
+      .find(Boolean);
+  const yes = okText || (m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : 'Да'),
+    danger = opt.danger ?? /^(Удалить|Убрать|Очистить|Сбросить|Вырвать|Уничтожить)/.test(yes);
   return new Promise(res => {
     const o = h(
       HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-label="Подтверждение"><p class="ask-q">${esc(text)}</p><div class="row gap ask-act">\

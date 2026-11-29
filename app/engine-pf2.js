@@ -1369,9 +1369,19 @@ PF2.book = S => {
       text: t.desc + '\n' + t.features.map(f => f.level + ': ' + f.name).join('; '),
     })
   );
-  (L.ancestries || []).forEach(t => o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: PF2.ru(t.id, t.name), text: t.desc }));
+  (L.ancestries || []).forEach(t =>
+    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: PF2.ru(t.id, t.name), text: PF2.ancDesc(t) })
+  );
   (L.heritages || []).forEach(t =>
-    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: t.name + ' (наследие)', text: t.desc || '', raw: t })
+    o.push({
+      ...P,
+      id: t.id,
+      ref: 'pf2/' + t.id,
+      type: 'race',
+      name: (PF2.herRu(t) || t.name) + ' (наследие)',
+      text: PF2.herDesc(t),
+      raw: t,
+    })
   );
   (L.backgrounds || []).forEach(t =>
     o.push({

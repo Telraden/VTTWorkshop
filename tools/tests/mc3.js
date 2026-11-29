@@ -53,6 +53,9 @@ const { chromium } = require('playwright');
           ambush: '',
           kind: 'field',
           terrain: 'Равнинный',
+          revolt: {},
+          fanBlock: {},
+          revoltDone: false,
         });
         B.side.a = { st: 'atk', risk: 0, hero: 0, db: 0, spec: 0, desp: false };
         B.side.b = { st: 'def', risk: 0, hero: 0, db: 0, spec: 0, desp: false };
@@ -120,7 +123,112 @@ const { chromium } = require('playwright');
     redraw();
     document.querySelector('[data-mpurs="4"]').click();
     eq('остались на поле: 35% − 5% = 30%, после боя 15%', [B.afterRaw, B.after.a], [30, 15]);
-    eq('элементов в справочнике', (await api.assetJson('data/masscombat.json')).length, 104);
+    const EL = await api.assetJson('data/masscombat.json');
+    eq('элементов в справочнике (+6 строк авиации с. 36)', EL.length, 110);
+    // ---------- 29.11.2026: передвижение (с. 39–40, 69) ----------
+    eq('скорость: механизированные ТУ8 без дорог 60 + 2 × 15 = 90 (с. 39)', Mass.mobSpeed('Мех', 8, 'off').land, 90);
+    eq(
+      'скорость: моторизованные ТУ7 по хорошей дороге 120 + 30 = 150, по грунтовой 60 (с. 39)',
+      [Mass.mobSpeed('Мотор', 7, 'good').land, Mass.mobSpeed('Мотор', 6, 'dirt').land],
+      [150, 60]
+    );
+    eq('скорость: морские ТУ6 — 160 + 3 × 40 = 280 (с. 40)', Mass.mobSpeed('Море', 6, 'good').water, 280);
+    eq('радиус МВ ТУ8 — 100 × 4 = 400 миль (с. 40)', Mass.mobSpeed('МВ', 8, 'good').radius, 400);
+    const rich = { units: [U('Пехота', 1, { qty: 3 }), U('Рыцари', 5, { mob: 'Кон', qty: 2 }), U('Шар', 1, { mob: '0' })] };
+    eq('пример книги: пешие и ездовые по дорогам — 20 миль в день (с. 40)', Mass.armySpeed(rich, { road: 'good' }).land, 20);
+    eq(
+      'марш-бросок ×1,5, с гражданскими ×0,5, без дорог 10 (с. 40)',
+      [
+        Mass.armySpeed(rich, { road: 'good', fm: true }).land,
+        Mass.armySpeed(rich, { road: 'good', civ: true }).land,
+        Mass.armySpeed(rich, { road: 'off' }).land,
+      ],
+      [30, 10, 10]
+    );
+    eq(
+      'ночью без дорог вдвое медленнее, нет безопасности ×2 (с. 40)',
+      [Mass.armySpeed(rich, { road: 'off', night: true }).land, Mass.armySpeed(rich, { road: 'good', nosec: true }).land],
+      [5, 40]
+    );
+    eq('без своего хода — в списке на перевозку', Mass.armySpeed(rich, {}).carried, ['Шар']);
+    const mA = { units: [] };
+    Mass._rand(() => 0);
+    Mass.marchDay(mA, 10);
+    Mass.marchDay(mA, 10);
+    const l3 = Mass.marchDay(mA, 10).line;
+    eq('марш-бросок: день 3 — Администрация +1 (с. 40)', /День 3: Администрация 11 \(\+1\)/.test(l3), true);
+    Mass._rand(() => 0.999);
+    const cf = Mass.marchDay({ units: [] }, 10);
+    eq('марш-бросок: критический провал — 10% потерь (с. 40)', cf.lost, 10);
+    // ---------- особенности (с. 10–14, 16) ----------
+    eq('ховеркрафт +80% (с. 12)', Mass.costMul(U('Х', 1, { f: { hover: true } }), 2), 1.8);
+    eq(
+      'фанатики: Элитные +100% к созданию вместо +200% (с. 16)',
+      [Mass.costMul(U('Ф', 1, { qt: 'elite', f: { fan: true } }), 2), Mass.costMul(U('Э', 1, { qt: 'elite' }), 2)],
+      [2, 3]
+    );
+    const mc = Mass.sum(
+      {
+        units: [
+          U('Наемники', 1, { raise: 60000, maint: 12000, f: { merc: 'short' } }),
+          U('Ополчение', 1, { raise: 60000, maint: 12000, f: { mil: 'near' } }),
+        ],
+      },
+      null
+    );
+    eq('наемники: создание 0, плата 1,5 содержания; ополчение у дома — содержание 0 (с. 12–13)', [mc.raise, mc.maint], [60000, 18000]);
+    eq(
+      'роспуск: 2 элемента по $60К на своей земле — $24К, в кампании — 0 (с. 20)',
+      [Mass.disbandPay(U('П', 1, { raise: 60000 }), 2, true), Mass.disbandPay(U('П', 1, { raise: 60000 }), 2, false)],
+      [24000, 0]
+    );
+    // нелояльные: 30% СО — мятеж при 3d ≤ 5 (с. 11)
+    B = fresh();
+    db.armies[0].units = [U('Пехота', 70), U('Рабы', 30, { f: { disl: true } })];
+    eq('нелояльные 30% СО: цель мятежа 5 (с. 11)', Mass.revoltTarget(Mass.sum(db.armies[0], B, 'a')), 5);
+    Mass._rand(() => 0);
+    redraw();
+    document.querySelector('[data-mrevolt]').click();
+    eq(
+      'мятеж: нелояльные переходят к врагу — 70 против 80 (с. 11)',
+      [B.revolt.a, Mass.basics(B).sa.ts, Mass.basics(B).sb.ts],
+      [true, 70, 80]
+    );
+    // несдержанные: +1 в первом раунде при Атаке (с. 12)
+    B = fresh();
+    db.armies[0].units = [U('Пехота', 40), U('Берсерки', 10, { f: { imp: true } })];
+    redraw();
+    document.querySelector('[data-mround]').click();
+    eq('несдержанные 20%: +1 к Атаке в первом раунде (с. 12)', /несдержанные \+1/.test(B.log[0].lines.join(' ')), true);
+    // фанатики: провал Лидерства — Полное отступление не выбрано (с. 11)
+    B = fresh();
+    db.armies[0].units = [U('Пехота', 40), U('Фанатики', 10, { f: { fan: true } })];
+    B.side.a.st = 'fr';
+    Mass._rand(() => 0.999);
+    redraw();
+    document.querySelector('[data-mround]').click();
+    eq('фанатики: провал Лидерства — раунда нет, отступление запрещено (с. 11)', [B.round, /Фанатики/.test(Mass.stratErr(B))], [0, true]);
+    Mass._rand(null);
+    // переправа: 5 × СО инженеров элементов без штрафа (с. 46)
+    B = fresh();
+    db.armies[0].units = [U('Пехота', 10, { qty: 4 }), U('Саперы', 0.4, { cls: ['Инж'] })];
+    B.river = true;
+    eq('переправа: инженеры СО 0,4 проводят 2 элемента — 0,4 + 2 × 10 + 2 × 5 = 30,4', Math.round(Mass.basics(B).sa.ts * 10) / 10, 30.4);
+    // флагман — элемент УВ в водном бою (с. 11); ховеркрафт воюет у берега (с. 12); корабль конца ТУ5 — СО ½ (с. 34)
+    B = fresh();
+    B.kind = 'ocean';
+    db.armies[0].units = [U('Фрегат', 100, { mob: 'Море', cls: ['Вод'], f: { flag: true } })];
+    eq('флагман в океане: УВ = 100', Mass.basics(B).sa.cls['УВ'], 100);
+    B.kind = 'coast';
+    db.armies[1].units = [U('Ховер', 20, { mob: 'Мотор', tl: 7, f: { hover: true } }), U('Пехота', 50)];
+    eq('ховеркрафт у берега идет в СО, пехота — нет', Mass.basics(B).sb.ts, 20);
+    const ship = { ...EL.find(e => e.n === 'Крупный боевой корабль'), tlNow: 6, late5: true };
+    eq('корабль конца ТУ5: 40 000 → 20 000 (с. 34)', Mass.unitTS(ship, null), 20000);
+    // пленные (с. 59): 5 сдавшихся элементов по 10 человек при потерях 60% — 20 пленных
+    B = fresh();
+    B.after = { a: 15, b: 60 };
+    db.armies[1].units = [U('Пехота', 5, { qty: 10 })];
+    eq('пленные: 5 × 10 × (1 − 60%) = 20 (с. 59)', Mass.prisoners(B, Mass.basics(B), 'b', 5, 10).men, 20);
     db.armies = [];
     db.battle = fresh();
     return out;

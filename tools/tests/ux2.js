@@ -123,7 +123,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       };
     });
     ok('подтверждение — свое малое окно у кнопки, в пределах экрана', box.pop && box.in && box.w <= 400, JSON.stringify(box));
-    ok('главная кнопка названа действием («Удалить») и в фокусе', box.yes === 'Удалить' && box.focus, JSON.stringify(box));
+    ok('главная кнопка названа действием («Удалить») и в фокусе', /^Удалить/.test(box.yes) && box.focus, JSON.stringify(box));
     await p.keyboard.press('Escape');
     await p.waitForTimeout(300);
     ok('Esc — отказ: окно закрыто, запись в корзине осталась', !(await p.$('.mdl.ask')) && (await p.$('[data-trkill="0"]')));

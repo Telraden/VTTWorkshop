@@ -5,13 +5,19 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..', 'app');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const vars = { dark: {}, light: {} };
+// map — карта стола в светлой теме: своя темная зона ([data-theme="light"] .tb-c), считается отдельно
+const vars = { dark: {}, light: {}, map: {} };
 function take(css) {
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const sel = m[1],
+    // только блоки самой темы (:root, [data-theme=…]); блок с потомком («[data-theme="light"] .tb-c») — не тема целиком
+    const parts = m[1]
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split(',')
+        .map(x => x.trim()),
       themes = [];
-    if (/data-theme="?dark/.test(sel) || /(^|,|\s):root\b/.test(sel)) themes.push('dark');
-    if (/data-theme="?light/.test(sel)) themes.push('light');
+    if (parts.some(x => /^(:root|\[data-theme="?dark"?\])$/.test(x))) themes.push('dark');
+    if (parts.some(x => /^\[data-theme="?light"?\]$/.test(x))) themes.push('light');
+    if (parts.some(x => /^\[data-theme="?light"?\] \.tb-c$/.test(x))) themes.push('map');
     if (!themes.length) continue;
     for (const d of m[2].matchAll(/(--c-[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\b/g)) for (const t of themes) vars[t][d[1]] = d[2];
   }
@@ -32,8 +38,10 @@ const TEXT = ['--c-text', '--c-text-2', '--c-text-3', '--c-turquoise', '--c-sea'
   MUST = new Set(['--c-text', '--c-text-2', '--c-text-3', '--c-turquoise', '--c-sea', '--c-crimson']),
   BG = ['--c-bg', '--c-panel-1', '--c-panel-2', '--c-panel-3'];
 let fails = 0;
-for (const th of ['dark', 'light']) {
-  console.log(`\n${th === 'dark' ? 'Темная' : 'Светлая'} тема (текст на фоне, панели 1, 2, 3)`);
+for (const th of ['dark', 'light', 'map']) {
+  if (!Object.keys(vars[th]).length) continue;
+  const name = { dark: 'Темная тема', light: 'Светлая тема', map: 'Светлая тема, карта стола (темная зона)' }[th];
+  console.log(`\n${name} (текст на фоне, панели 1, 2, 3)`);
   for (const t of TEXT) {
     const V = vars[th];
     if (!V[t]) continue;

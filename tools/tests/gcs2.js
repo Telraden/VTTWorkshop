@@ -90,6 +90,37 @@ const SAMPLE = {
         },
       ],
     },
+    {
+      id: 'eL',
+      description: 'Longbow',
+      base_value: '200',
+      base_weight: '3 lb',
+      weapons: [
+        {
+          id: 'WL',
+          damage: { type: 'imp', st: 'thr', base: '+2' },
+          strength: '11†',
+          range: 'x15/x20',
+          defaults: [{ type: 'skill', name: 'Bow' }],
+        },
+      ],
+    },
+    {
+      id: 'eX',
+      description: 'Crossbow',
+      base_value: '150',
+      base_weight: '6 lb',
+      third_party: { vtt: { bowST: 13 } },
+      weapons: [
+        {
+          id: 'WX',
+          damage: { type: 'imp', st: 'thr', base: '+4' },
+          strength: '13†',
+          range: 'x20/x25',
+          defaults: [{ type: 'skill', name: 'Crossbow' }],
+        },
+      ],
+    },
   ],
   other_equipment: [
     { id: 'EZ', description: 'Backpack', base_weight: '10 lb', children: [{ id: 'eS', description: 'Sleeping Bag', base_weight: '7 lb' }] },
@@ -203,6 +234,27 @@ const SAMPLE = {
         );
         eq('правка: прицел снят', find(bk.equipment, e => e.description === 'Assault Rifle').children, undefined);
         eq('нетронутое: уровни черты в файле', find(back.traits, t => t.name === 'Damage Resistance').levels, 4);
+        // СЛ лука и арбалета (Basic Set, с. 270): поле strength оружия GCS и third_party.vtt.bowST предмета
+        const lb = d.equip.find(e => e.name === 'Longbow'),
+          xb = d.equip.find(e => e.name === 'Crossbow');
+        eq('СЛ лука: без отметки приложения — СЛ стрелка, с отметкой — 13', [lb.bowST, xb.bowST], [undefined, 13]);
+        const lbOut = find(back.equipment, e => e.description === 'Longbow'),
+          xbOut = find(back.equipment, e => e.description === 'Crossbow');
+        eq('СЛ лука: нетронутый лук уходит как был', [lbOut.weapons[0].strength, lbOut.third_party], ['11†', undefined]);
+        eq('СЛ лука: арбалет СЛ 13 — strength 13† и bowST 13', [xbOut.weapons[0].strength, xbOut.third_party.vtt.bowST], ['13†', 13]);
+        const c3 = JSON.parse(JSON.stringify(c)),
+          d3 = c3.data;
+        d3.equip.find(e => e.name === 'Longbow').bowST = 12;
+        delete d3.equip.find(e => e.name === 'Crossbow').bowST;
+        const b3 = await GURPS4.toGCS(S, c3),
+          lb3 = find(b3.equipment, e => e.description === 'Longbow'),
+          xb3 = find(b3.equipment, e => e.description === 'Crossbow');
+        eq('СЛ лука 12 в приложении: strength 12†, bowST 12', [lb3.weapons[0].strength, lb3.third_party.vtt.bowST], ['12†', 12]);
+        eq('СЛ арбалета снята: отметки приложения нет', xb3.third_party, undefined);
+        const c4 = GURPS4.fromGCS(S, JSON.parse(JSON.stringify(b3)));
+        eq('СЛ лука переживает «файл → приложение»', c4.data.equip.find(e => e.name === 'Longbow').bowST, 12);
+        const W4 = GURPS4.weapons(c4.data, GURPS4.calc(c4.data)).find(w => w.item === 'Longbow');
+        eq('урон лука от СЛ 12, а не от СЛ стрелка 14: thr 1d−1 +2 → 1d+1', W4 && W4.damage, '1d+1 imp');
       }
       out.push({ name: 'атаки: ' + W.map(w => `${w.item} ${w.usage || ''} ${w.skill} ${w.damage}`).join('; '), ok: true });
       return out;

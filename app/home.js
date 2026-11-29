@@ -593,14 +593,14 @@ async function home(v) {
       }
       if (t.dataset.trkill !== undefined) {
         const x = l[Number(t.dataset.trkill)];
-        if (!x || !(await askOk(`Удалить «${x.c.name || 'Без имени'}» навсегда? Вернуть его будет нельзя.`))) return;
+        if (!x || !(await askOk(`Удалить «${x.c.name || 'Без имени'}» навсегда? Вернуть его будет нельзя.`, 'Удалить навсегда'))) return;
         l.splice(Number(t.dataset.trkill), 1);
         await trashPut(l);
         $('#mdl').remove();
         return l.length ? trashDlg() : render();
       }
       if (t.dataset.trall) {
-        if (!(await askOk(`Удалить навсегда всех из корзины (${l.length})? Вернуть их будет нельзя.`))) return;
+        if (!(await askOk(`Удалить навсегда всех из корзины (${l.length})? Вернуть их будет нельзя.`, 'Удалить навсегда'))) return;
         await trashPut([]);
         $('#mdl').remove();
         return render();

@@ -1486,7 +1486,15 @@ const GSheet = (() => {
           sum = [x, ...A].reduce((n, y) => n + G.priceOf(S, { ...y, qty: 1 }) * (y === x ? 1 : Number(y.qty) || 1), 0) * 0.5,
           nm = G.ruName(S, 'e', x) || x.name,
           fmt = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
-        if (!(await askOk(`Продать «${nm}»${A.length ? ' с обвесами' : ''} за ${fmt(sum)}?`))) return;
+        // предмет без цены продавать не за что — спрашивается, убрать ли его
+        if (
+          !(await askOk(
+            sum > 0
+              ? `Продать «${nm}»${A.length ? ' с обвесами' : ''} за ${fmt(sum)}?`
+              : `Убрать «${nm}»${A.length ? ' с обвесами' : ''}? Цены у предмета нет, денег не прибавится.`
+          ))
+        )
+          return;
         D.money = Math.round(((Number(D.money) || 0) + sum) * 100) / 100;
         if (last) dropItem(x);
         else x.qty = (Number(x.qty) || 1) - 1;

@@ -67,8 +67,14 @@ const Texts = (() => {
   let C,
     save,
     frags = [],
-    cur;
+    cur,
+    ordUndo = [], // прошлые порядки разделов (id) для Ctrl+Z
+    ordFor = null;
   async function render(root, c, saveFn) {
+    if (ordFor !== c.id) {
+      ordUndo = [];
+      ordFor = c.id;
+    }
     C = c;
     save = saveFn;
     frags = await api.fragLoad();
@@ -86,7 +92,7 @@ const Texts = (() => {
       <aside class="tx-side"><h3>Разделы</h3><ul class="tx-list">${C.texts
         .map(
           (x, i) =>
-            HTM`<li><button type="button" class="tx-sec${x.id === cur ? ' on' : ''}" data-sec="${x.id}">${esc(x.title)}</button>\
+            HTM`<li data-ti="${i}"><span class="tx-grip" data-grip="${i}" title="Перетащить раздел" aria-hidden="true">⠿</span><button type="button" class="tx-sec${x.id === cur ? ' on' : ''}" data-sec="${x.id}" title="Alt+↑ / Alt+↓ — переставить, Ctrl+Z — отменить перестановку" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(x.title)}</button>\
               <span class="tx-ord"><button type="button" data-up="${i}" title="Выше">↑</button><button type="button" data-down="${i}" title="Ниже">↓</button>\
               </span></li>`
         )
@@ -180,6 +186,36 @@ const Texts = (() => {
         true
       );
     }
+    // перестановка разделов с клавиатуры: Alt+↑/↓ на выбранном разделе; Ctrl+Z вне текста — отмена перестановки
+    root.onkeydown = e => {
+      const sec = e.target.closest && e.target.closest('.tx-sec');
+      if (sec && e.altKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        const i = C.texts.findIndex(x => x.id === sec.dataset.sec),
+          j = e.key === 'ArrowUp' ? i - 1 : i + 1;
+        if (i < 0 || j < 0 || j >= C.texts.length) return;
+        moveSec(root, i, j > i ? j + 1 : j);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') {
+        const a = e.target;
+        if (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable) return;
+        if (!ordUndo.length) return;
+        e.preventDefault();
+        const ids = ordUndo.pop(),
+          byId = new Map(C.texts.map(x => [x.id, x]));
+        C.texts = [...ids.map(id => byId.get(id)).filter(Boolean), ...C.texts.filter(x => !ids.includes(x.id))];
+        save(false);
+        toast('Перестановка отменена');
+        render(root, C, save).then(() => focusSec(root, cur));
+      }
+    };
+    root.onpointerdown = e => {
+      const g = e.target.closest && e.target.closest('[data-grip]');
+      if (!g || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      dragSec(root, g, e);
+    };
     root.onclick = async e => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -196,9 +232,7 @@ const Texts = (() => {
         const i = Number(b.dataset.up ?? b.dataset.down),
           j = b.dataset.up ? i - 1 : i + 1;
         if (j < 0 || j >= C.texts.length) return;
-        [C.texts[i], C.texts[j]] = [C.texts[j], C.texts[i]];
-        save(false);
-        return render(root, C, save);
+        return moveSec(root, i, j > i ? j + 1 : j);
       }
       if (b.dataset.cmd) {
         ed.focus();
@@ -292,6 +326,106 @@ const Texts = (() => {
       }
       if (b.dataset.act === 'checkall') return showChecks(root, ed, t, true);
     };
+  }
+  // перестановка раздела: from — откуда, ins — место вставки в старом порядке (0…длина); сохраняется как и стрелками
+  function moveSec(root, from, ins) {
+    if (ins === from || ins === from + 1) return;
+    ordUndo.push(C.texts.map(x => x.id));
+    if (ordUndo.length > 30) ordUndo.shift();
+    const [x] = C.texts.splice(from, 1);
+    C.texts.splice(ins > from ? ins - 1 : ins, 0, x);
+    save(false);
+    return render(root, C, save).then(() => focusSec(root, x.id));
+  }
+  function focusSec(root, id) {
+    const b = $(`.tx-sec[data-sec="${id}"]`, root);
+    if (b) b.focus();
+  }
+  // перетаскивание за ручку: указатель (мышь, перо, палец), черта места вставки, прокрутка у краев
+  function dragSec(root, grip, e0) {
+    const from = Number(grip.dataset.grip),
+      list = $('.tx-list', root),
+      side = $('.tx-side', root),
+      items = $$('li[data-ti]', list),
+      li = items[from];
+    if (!li) return;
+    let on = false,
+      y = e0.clientY,
+      ins = from,
+      raf = 0;
+    try {
+      grip.setPointerCapture(e0.pointerId);
+    } catch {
+      /* указатель уже отпущен */
+    }
+    const mark = () => {
+      items.forEach(x => x.classList.remove('drop-before', 'drop-after'));
+      ins = items.length;
+      for (let k = 0; k < items.length; k++) {
+        const r = items[k].getBoundingClientRect();
+        if (y < r.top + r.height / 2) {
+          ins = k;
+          break;
+        }
+      }
+      if (ins === from || ins === from + 1) return;
+      if (ins < items.length) items[ins].classList.add('drop-before');
+      else items[items.length - 1].classList.add('drop-after');
+    };
+    const tick = () => {
+      raf = 0;
+      if (!on) return;
+      const E = 36,
+        sp = d => Math.ceil((E - d) / 3);
+      let moved = false;
+      if (side && side.scrollHeight > side.clientHeight) {
+        const r = side.getBoundingClientRect();
+        if (y < r.top + E && side.scrollTop > 0) {
+          side.scrollTop -= sp(Math.max(0, y - r.top));
+          moved = true;
+        } else if (y > r.bottom - E && side.scrollTop + side.clientHeight < side.scrollHeight) {
+          side.scrollTop += sp(Math.max(0, r.bottom - y));
+          moved = true;
+        }
+      }
+      if (!moved && y < E && window.scrollY > 0) {
+        window.scrollBy(0, -sp(Math.max(0, y)));
+        moved = true;
+      } else if (!moved && y > innerHeight - E) {
+        const before = window.scrollY;
+        window.scrollBy(0, sp(Math.max(0, innerHeight - y)));
+        moved = window.scrollY !== before;
+      }
+      if (moved) {
+        mark();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const move = e => {
+      y = e.clientY;
+      if (!on && Math.abs(y - e0.clientY) < 4) return;
+      if (!on) {
+        on = true;
+        li.classList.add('tx-dragging');
+        list.classList.add('tx-dnd');
+      }
+      mark();
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const end = e => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', end);
+      grip.removeEventListener('pointercancel', end);
+      if (raf) cancelAnimationFrame(raf);
+      items.forEach(x => x.classList.remove('drop-before', 'drop-after', 'tx-dragging'));
+      list.classList.remove('tx-dnd');
+      const was = on;
+      on = false;
+      if (was && e.type === 'pointerup') moveSec(root, from, ins);
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
   }
   function confirmDel(n) {
     return askOk(`Удалить раздел «${n}»?`);

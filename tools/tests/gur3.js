@@ -283,6 +283,15 @@ const XML =
       await p.fill('#jq', 'накладную');
       await p.waitForTimeout(500);
       ok('поиск по точкам записи', (await p.$$('.jspread .jpage[data-jid]')).length === 1);
+      // уход из поиска в поле записи: фокус остается в поле (раньше «change» поиска перерисовывал журнал
+      // и возвращал фокус в поиск — набранная дата уходила в поиск, «Дата в игре» не сохранялась)
+      await p.fill('#jq', 'накладную');
+      await p.click('.jpage [data-j="game"] >> nth=0');
+      await p.waitForTimeout(700);
+      ok(
+        'фокус не уходит из поля записи после поиска',
+        await p.evaluate(() => document.activeElement && document.activeElement.dataset.j === 'game')
+      );
       // дату записи можно исправить вручную (и в игре, и за столом)
       await p.fill('.jpage [data-j="game"] >> nth=0', 'Сандас, 16 Восхода солнца 3Э 417');
       await p.fill('.jpage [data-j="date"] >> nth=0', '21.11.2026');
@@ -292,6 +301,18 @@ const XML =
           c = await api.charLoad(L.find(x => /Виктор/.test(x.name)).id);
         return (c.journal || []).map(n => n.game + '|' + n.date);
       });
+      if (!dt.includes('Сандас, 16 Восхода солнца 3Э 417|21.11.2026'))
+        console.log(
+          'DEBUG',
+          JSON.stringify(
+            await p.evaluate(() => ({
+              ui: [...document.querySelectorAll('.jpage[data-jid]')].map(
+                x => x.dataset.jid + ':' + x.querySelector('[data-j="game"]').value + '|' + x.querySelector('[data-j="date"]').value
+              ),
+              act: document.activeElement && document.activeElement.outerHTML.slice(0, 120),
+            }))
+          )
+        );
       ok(`исправление даты записи: ${dt.join('; ')}`, dt.includes('Сандас, 16 Восхода солнца 3Э 417|21.11.2026'));
       await p.fill('#jq', '');
       await p.waitForTimeout(300);

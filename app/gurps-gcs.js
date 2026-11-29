@@ -95,6 +95,33 @@ const wOut = w => {
       if (r[k] != null && o[k] === undefined) delete m[k];
   return m;
 };
+// СЛ лука или арбалета (Basic Set, с. 270): в GCS это поле «strength» оружия — минимальная СЛ, «11†» (знаки после числа —
+// двуручное и т. п. — сохраняются). Сама СЛ лука еще пишется в third_party.vtt.bowST предмета: так обратная загрузка
+// отличает СЛ, выбранную в приложении, от табличной СЛ из библиотеки GCS.
+const bowLike = w =>
+  !!w &&
+  !!(w.ranged || w.range) &&
+  (w.defaults || []).some(x => x && x.type === 'skill' && /^(Bow|Crossbow)$/.test(x.name || '')) &&
+  (/^\s*(thr|sw)\b/i.test(String(w.damage || '')) || /^\s*[x×]/i.test(String(w.range || '')));
+const bowOf = e => (Number(e.bowST) > 0 ? Math.round(Number(e.bowST)) : 0);
+const bowOut = (e, w) => {
+  const st = bowOf(e);
+  if (!st || !bowLike(w)) return w;
+  const tail = String(w.strength || '').replace(/^\s*\d+/, '');
+  return { ...w, strength: st + tail };
+};
+function bowTP(e, o) {
+  const st = bowOf(e),
+    tp = o.third_party ? cl(o.third_party) : {};
+  if (!st && !tp.vtt) return;
+  if (st && (e.weapons || []).some(bowLike)) tp.vtt = { ...(tp.vtt || {}), bowST: st };
+  else if (tp.vtt) {
+    delete tp.vtt.bowST;
+    if (!Object.keys(tp.vtt).length) delete tp.vtt;
+  }
+  if (Object.keys(tp).length) o.third_party = tp;
+  else delete o.third_party;
+}
 // плоский список → дерево GCS: дети по полю inside (id родителя); контейнер получает id с заглавной буквы
 function tree(L, O, P) {
   const byId = new Map(L.map((x, n) => [x.id, n])),
@@ -313,10 +340,11 @@ async function toGCS(S, c) {
         // у сложенного отдельно (other_equipment) отметка «надето» в GCS своя — возвращается как была
         equipped: e.stored && r ? r.equipped : e.equipped !== false,
         local_notes: e.notes || undefined,
-        weapons: (e.weapons || []).length ? e.weapons.map(wOut) : undefined,
+        weapons: (e.weapons || []).length ? e.weapons.map(w => wOut(bowOut(e, w))) : undefined,
       });
       if (r && !e.notes) delete o.local_notes;
       if (r && !(e.weapons || []).length) delete o.weapons;
+      bowTP(e, o);
       return o;
     }),
   };
@@ -806,6 +834,8 @@ function fromGCS(S, j) {
       // прочие свойства (бонус компаса или аптечки к навыку) — для подсказки и обратной выгрузки
       ...(rest.length ? { features: rest } : {}),
       weapons: (e.weapons || []).map(w => wIn(w, e.replacements)),
+      // СЛ лука, выбранная в приложении (см. bowTP)
+      ...(Number(((e.third_party || {}).vtt || {}).bowST) > 0 ? { bowST: Math.round(Number(e.third_party.vtt.bowST)) } : {}),
       gcs: raw(e),
     };
     o.dr0 = J(o.dr);
