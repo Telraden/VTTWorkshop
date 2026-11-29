@@ -889,7 +889,22 @@ const GSheet = (() => {
                   String(sp)
                     .toLowerCase()
                     .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || [sp]
-                ).join(', ')
+                )
+                  // виды урона по-русски, как в столбце СП
+                  .map(
+                    k =>
+                      ({
+                        cr: 'дроб.',
+                        cut: 'реж.',
+                        imp: 'прон.',
+                        pi: 'пробив.',
+                        burn: 'обжиг.',
+                        cor: 'разъед.',
+                        tox: 'токс.',
+                        fat: 'утомл.',
+                      })[k] || k
+                  )
+                  .join(', ')
               : '';
         const rows = PARTS.map(([gl, n]) => {
           const skull = gl === 'skull' ? 2 : 0,
@@ -913,9 +928,11 @@ const GSheet = (() => {
             ),
             ...(skull ? ['череп сам 2'] : []),
           ];
-          return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}</td><td class="muted">${Object.entries(grp)
-            .map(([x, L2]) => `${L2.join(', ')} ${x}`)
-            .join('; ')}</td><td class="small">${src.join(' · ') || '<span class="muted">ничего</span>'}</td></tr>`;
+          // СП против отдельных видов урона — мелко под общим числом, чтобы таблица помещалась в блок
+          const vs = Object.entries(grp)
+            .map(([x, L2]) => `${L2.join(', ')} — ${x}`)
+            .join('; ');
+          return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${vs ? `<small class="ar-vs" title="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
         }).join('');
         // слоты куклы: [части тела GCS, подпись, сторона, место бейджа СП на силуэте (x, y в единицах рисунка 200×360)]
         const SLOTS = [
@@ -999,7 +1016,7 @@ const GSheet = (() => {
             )
             .join(
               ''
-            )}</div>${G.dollFormHtml(C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th title="Сопротивление повреждениям (DR)">СП</th><th>против видов урона</th><th>Что дает</th></tr>${rows}</table></details>`,
+            )}</div>${G.dollFormHtml(C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th title="Сопротивление повреждениям (DR); мелко — против отдельных видов урона">СП</th><th>Что дает</th></tr>${rows}</table></details>`,
           '',
           ' inv-armor',
           null
