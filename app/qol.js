@@ -19,10 +19,25 @@ const DEF = {
   sheetText: 100,
   noAnim: null,
   bigConds: false,
+  // плоское оформление: без фактуры, граней и теней (по умолчанию — объемное)
+  flat: false,
+  // фактура под стеклом окон и блоков: '' — нет, slate, frost, leather, metal, linen, mist (slate: true — прежний флажок сланца)
+  tex: '',
+  slate: false,
   tourDone: false,
   seenVer: '',
 };
 const Q = { ...DEF };
+// варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
+const TEX = [
+  ['', 'Нет'],
+  ['slate', 'Сланец'],
+  ['frost', 'Иней'],
+  ['leather', 'Кожа'],
+  ['metal', 'Шлифованный металл'],
+  ['linen', 'Холст'],
+  ['mist', 'Туман'],
+];
 const acts = {},
   subs = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
@@ -43,6 +58,10 @@ function apply() {
   const de = document.documentElement;
   de.classList.toggle('no-anim', still());
   document.body.classList.toggle('big-conds', !!Q.bigConds);
+  document.body.classList.toggle('mat', !Q.flat);
+  const tex = Q.tex || (Q.slate ? 'slate' : '');
+  if (tex) document.body.dataset.tex = tex;
+  else delete document.body.dataset.tex;
   de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
   document.body.classList.toggle('qol-sheet-z', clamp(Q.sheetText, 80, 140) !== 100);
 }
@@ -108,6 +127,11 @@ function settingsHtml() {
     `<p class="muted small">По умолчанию — как задано в системе${sysStill() ? ' (сейчас система просит меньше движения)' : ''}.</p>` +
     chk('bigConds', 'Крупные значки состояний', 'Значки состояний на токенах и в списках в полтора раза крупнее') +
     '<p class="muted small">Состояния различаются рисунком значка, а не только цветом.</p>' +
+    '<h3>Оформление</h3>' +
+    chk('flat', 'Плоское оформление', 'Без стекла, граней и теней у окон и кнопок: проще и легче для слабого компьютера') +
+    `<label class="f" title="Еле заметный рисунок под стеклом окон и блоков; текст поверх читается">Фактура под стеклом<select data-qset="tex">${TEX.map(
+      ([v, n]) => `<option value="${v}"${(Q.tex || (Q.slate ? 'slate' : '')) === v ? ' selected' : ''}>${n}</option>`
+    ).join('')}</select></label>` +
     '<h3>Ход в бою</h3>' +
     turnHtml() +
     '<h3>Автокопии</h3><div id="qolBak"><p class="muted small">Загрузка списка…</p></div>' +

@@ -62,7 +62,19 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     });
     await p.waitForTimeout(500);
     const C = await p.evaluate(() => {
-      const rgb = s => (s.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+      // цвет в виде rgb()/rgba() или color(srgb r g b / a); полупрозрачный — смешать с фоном страницы под ним
+      const parse = s => {
+        const n = (s.match(/\d*\.?\d+/g) || []).map(Number),
+          srgb = /^color\(srgb/.test(s),
+          c = n.slice(0, 3).map(v => (srgb ? v * 255 : v)),
+          a = /\//.test(s) || /^rgba/.test(s) ? n[3] : 1;
+        return [c, a == null ? 1 : a];
+      };
+      const under = parse(getComputedStyle(document.body).backgroundColor)[0];
+      const rgb = s => {
+        const [c, a] = parse(s);
+        return c.map((v, i) => v * a + under[i] * (1 - a));
+      };
       const lum = c =>
         c
           .map(v => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)))

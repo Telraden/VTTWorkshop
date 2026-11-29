@@ -286,11 +286,11 @@ export function bsEnrich(lib, t) {
   if (src.roundDown) t.roundDown = true;
   t.mods = t.mods || [];
   for (const m of t.mods) {
-    const s = src.mods.find(x => x.name === m.name && (x.note || '') === (m.note || m.notes || ''));
+    const s = (src.mods || []).find(x => x.name === m.name && (x.note || '') === (m.note || m.notes || ''));
     if (!s) continue;
     for (const k of ['grp', 'per', 'max', 'affects']) if (s[k] !== undefined && m[k] === undefined) m[k] = s[k];
   }
   const have = new Set(t.mods.map(m => m.name + '|' + (m.note || m.notes || '')));
-  for (const s of src.mods) if (!have.has(s.name + '|' + (s.note || ''))) t.mods.push({ ...s, on: false });
+  for (const s of src.mods || []) if (!have.has(s.name + '|' + (s.note || ''))) t.mods.push({ ...s, on: false });
   return t;
 }

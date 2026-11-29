@@ -484,6 +484,33 @@ const BACKDROPS = [
     css: 'repeating-linear-gradient(175deg, rgba(34,211,238,.07) 0 2px, transparent 2px 46px), radial-gradient(100% 70% at 30% 100%, rgba(34,211,238,.4) 0%, transparent 60%), linear-gradient(180deg, #04131a, #072330 60%, #041118)',
   },
 ];
+// Рисованные фоны листа (assets/sheet-bg): по классам и народам АвПП, но выбрать можно любому персонажу любой системы
+const SHEET_ART = [
+  ['class-warrior', 'Воин'],
+  ['class-paladin', 'Паладин'],
+  ['class-hunter', 'Охотник'],
+  ['class-rogue', 'Разбойник'],
+  ['class-priest', 'Жрец'],
+  ['class-shaman', 'Шаман'],
+  ['class-mage', 'Маг'],
+  ['class-warlock', 'Чернокнижник'],
+  ['class-druid', 'Друид'],
+  ['class-spellbreaker', 'Разрушитель чар'],
+  ['race-human', 'Человек'],
+  ['race-dwarf', 'Дворф'],
+  ['race-gnome', 'Гном'],
+  ['race-night-elf', 'Ночной эльф'],
+  ['race-high-elf', 'Высший эльф'],
+  ['race-half-elf', 'Полуэльф'],
+  ['race-draenei', 'Дреней'],
+  ['race-orc', 'Орк'],
+  ['race-troll', 'Тролль'],
+  ['race-tauren', 'Таурен'],
+  ['race-forsaken', 'Отрекшийся'],
+  ['race-blood-elf', 'Эльф крови'],
+  ['race-goblin', 'Гоблин'],
+  ['race-young-dragon', 'Юный дракон'],
+].map(([id, name]) => ({ id, name, src: `assets/sheet-bg/${id}.webp`, group: id.startsWith('class-') ? 'Классы' : 'Народы' }));
 const bgCss = v => {
   if (!v) return '';
   if (String(v).startsWith('g:')) return (BACKDROPS.find(x => 'g:' + x.id === v) || {}).css || '';
@@ -760,6 +787,8 @@ function applyUiColors(col) {
       'on-accent',
     ];
   all.forEach(k => st.removeProperty('--c-' + k));
+  // свой фон интерфейса: рисованная картина фона не ставится (она темная и спорила бы со своим цветом)
+  document.documentElement.classList.toggle('ui-own-bg', !!(col && col.bg));
   if (!col) return;
   const set = (k, v) => v && st.setProperty('--c-' + k, v),
     c = { ...col };
@@ -839,6 +868,7 @@ document.addEventListener('click', e => {
 reg({ USER_THEMES: () => USER_THEMES }, { USER_THEMES: v => (USER_THEMES = v) });
 export {
   BACKDROPS,
+  SHEET_ART,
   bgCss,
   OLD_THEME,
   PRESET_THEMES,

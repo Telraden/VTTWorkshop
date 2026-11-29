@@ -49,6 +49,7 @@ import {
 import { Inv } from './u-inv.js';
 import {
   BACKDROPS,
+  SHEET_ART,
   bgCss,
   OLD_THEME,
   PRESET_THEMES,
@@ -158,6 +159,7 @@ export {
   Inv,
   Parts,
   BACKDROPS,
+  SHEET_ART,
   bgCss,
   PRESET_THEMES,
   allThemes,

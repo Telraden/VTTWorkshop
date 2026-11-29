@@ -2300,7 +2300,7 @@ GURPS4.sheetBgList = c => {
 };
 // ставит первый найденный фон на корень листа (картинка под затемнением цвета темы, текст остается читаемым)
 GURPS4.sheetBg = (root, c) => {
-  const list = c && c.bgOff ? [] : GURPS4.sheetBgList(c),
+  const list = c && (c.bgOff || c.bg) ? [] : GURPS4.sheetBgList(c),
     key = list.join('|');
   if (root._bgKey === key) return;
   root._bgKey = key;

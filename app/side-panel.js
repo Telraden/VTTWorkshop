@@ -1,5 +1,21 @@
 import { G$ } from './reg.js';
-import { $, BACKDROPS, HTM, SH_KEYS, allThemes, bgCss, esc, h, icon, setBg, setTheme, sheetTheme, shrinkImg, toast } from './util.js';
+import {
+  $,
+  BACKDROPS,
+  SHEET_ART,
+  HTM,
+  SH_KEYS,
+  allThemes,
+  bgCss,
+  esc,
+  h,
+  icon,
+  setBg,
+  setTheme,
+  sheetTheme,
+  shrinkImg,
+  toast,
+} from './util.js';
 // Боковая панель листа: открывается справа поверх листа и показывает одно из двух —
 // панель персонажа (щелчок по портрету в шапке листа): быстрая смена схемы, фона и портрета, переходы к разделам;
 // описание записи (щелчок по названию навыка, черты, заклинания, предмета с описанием).
@@ -47,15 +63,32 @@ function initSide({ state, go, render, TABS }) {
           ['Сочетания', all.filter(t => t.group === 'Сочетания')],
           ['Свои', all.filter(t => t.colors && !t.preset)],
         ].filter(g => g[1].length);
+      // «Авто» — картина по классу и расе (GURPS и АвПП): у этих систем фон ставится сам, пока не выбран другой
+      const auto = /gurps|avpp/.test(String(ch.system || ''));
       return HTM`${head('Оформление листа', true)}<div class="chs-body">
-        <h4>Фон листа</h4><div class="chs-bgs"><button type="button" class="chs-bg${ch.bg ? '' : ' on'}" data-sdbg="" title="Без фона"><span>Нет</span></button>${BACKDROPS.map(
+        <h4>Фон листа</h4><div class="chs-bgs">${
+          auto
+            ? `<button type="button" class="chs-bg${!ch.bg && !ch.bgOff ? ' on' : ''}" data-sdbg="auto" title="Картина по классу и расе персонажа"><span>Авто</span></button>`
+            : ''
+        }<button type="button" class="chs-bg${!ch.bg && (ch.bgOff || !auto) ? ' on' : ''}" data-sdbg="" title="Без фона"><span>Нет</span></button>${BACKDROPS.map(
           b =>
             `<button type="button" class="chs-bg${ch.bg === 'g:' + b.id ? ' on' : ''}" data-sdbg="g:${b.id}" style="background:${b.css}" title="${esc(b.name)}"><span>${esc(b.name)}</span></button>`
         ).join('')}${
-          ch.bg && !String(ch.bg).startsWith('g:')
+          ch.bg && !String(ch.bg).startsWith('g:') && !SHEET_ART.some(a => a.src === ch.bg)
             ? `<button type="button" class="chs-bg on" style="background:${esc(bgCss(ch.bg))}" title="Своя картинка"><span>Своя</span></button>`
             : ''
         }</div>
+        ${['Классы', 'Народы']
+          .map(
+            g =>
+              `<h4>Картина: ${g.toLowerCase()}</h4><div class="chs-bgs chs-art">${SHEET_ART.filter(a => a.group === g)
+                .map(
+                  a =>
+                    `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
+                )
+                .join('')}</div>`
+          )
+          .join('')}
         <div class="row gap"><button type="button" class="btn ghost sm" data-sdbgpick="1">${icon('u-builder-token')}Своя картинка</button></div>
         ${
           ch.bg
@@ -148,9 +181,13 @@ function initSide({ state, go, render, TABS }) {
       return save();
     }
     if (ds.sdbg !== undefined) {
-      c().bg = ds.sdbg || '';
+      // «Авто» — фон по классу и расе; «Нет» — без фона совсем; иначе выбранный фон (он главнее автоматического)
+      c().bg = ds.sdbg === 'auto' ? '' : ds.sdbg || '';
+      c().bgOff = ds.sdbg === '' ? true : undefined;
       setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim);
-      return save();
+      // лист перерисовывается: автофон GURPS и АвПП включается или уходит
+      await save();
+      return render();
     }
     if (ds.sdbgpick) {
       const img = await api.imgPick();

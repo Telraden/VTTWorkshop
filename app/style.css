@@ -3038,3 +3038,445 @@ img.g-art.mat-venom { --mat-f: sepia(0.5) saturate(1.3) hue-rotate(60deg) bright
   .g-inv .ar-t td:last-child { grid-column: 1 / -1; }
 }
 .g-inv .ar-more { container-type: inline-size; }
+
+/* ============================================================================================
+   МАТЕРИАЛ (0.037c): полупрозрачное стекло с отражением, кромками и глубиной по всему приложению.
+   Включено по умолчанию (body.mat); «Удобства → Плоское оформление» выключает. Все рисуется векторами
+   и CSS — четко при любом масштабе и разрешении. Цвета — прозрачные белый и черный поверх темы,
+   стекло берет оттенок темы (--c-panel-1), поэтому подходит к любой схеме, в том числе светлой.
+   Слои: фон (глубина, свечения) → блоки (стекло) → панели у краев → плавающие окна (стекло выше всех).
+   ============================================================================================ */
+body.mat {
+  /* мелкое зерно: чтобы стекло не было «пластиковым» */
+  --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.05'/%3E%3C/svg%3E");
+  /* крупные затемнения фона: неровная глубина, без швов (одна картинка на весь экран) */
+  --tex-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0028 .0042' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='1600' height='1000' filter='url(%23m)' opacity='.55'/%3E%3C/svg%3E");
+  /* стекло: оттенок темы с прозрачностью; блоки плотнее, чтобы текст читался */
+  --glass: color-mix(in srgb, var(--c-panel-1, #18232b) 84%, transparent);
+  --glass-2: color-mix(in srgb, var(--c-panel-2, #1f2c35) 70%, transparent);
+  --glass-float: color-mix(in srgb, var(--c-panel-1, #18232b) 80%, transparent);
+  --glass-blur: blur(16px) saturate(1.35);
+  /* отражение: косой блик в верхнем левом углу и мягкий свет сверху */
+  --glass-reflect: linear-gradient(128deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 18%, rgba(255, 255, 255, 0) 34%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.14) 100%);
+  /* кромка стекла: яркая сверху, тонкий светлый обвод, затемнение низа изнутри */
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.045), inset 0 -14px 24px -16px rgba(0, 0, 0, 0.55);
+  --glass-line: rgba(255, 255, 255, 0.09);
+  --glass-line-top: rgba(255, 255, 255, 0.2);
+  --mat-drop-1: 0 1px 1px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.3);
+  --mat-drop-2: 0 2px 4px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.42);
+  --mat-drop-3: 0 6px 14px rgba(0, 0, 0, 0.42), 0 34px 90px rgba(0, 0, 0, 0.6);
+  --mat-recess: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.16), 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-inset: var(--glass-edge);
+  --shadow-1: var(--mat-drop-1);
+  --shadow-2: var(--mat-drop-2);
+  --shadow-3: var(--mat-drop-3);
+}
+[data-theme='light'] body.mat {
+  --glass: color-mix(in srgb, var(--c-panel-1, #ffffff) 70%, transparent);
+  --glass-2: color-mix(in srgb, var(--c-panel-2, #f3f6f7) 66%, transparent);
+  --glass-float: color-mix(in srgb, var(--c-panel-1, #ffffff) 82%, transparent);
+  --glass-reflect: linear-gradient(128deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.2) 22%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0, rgba(255, 255, 255, 0) 40%, rgba(10, 30, 40, 0.03) 100%);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.4), inset 0 -12px 20px -16px rgba(10, 30, 40, 0.12);
+  --glass-line: rgba(10, 40, 55, 0.12);
+  --glass-line-top: rgba(255, 255, 255, 0.9);
+  --mat-drop-1: 0 1px 2px rgba(10, 30, 40, 0.08), 0 6px 16px rgba(10, 30, 40, 0.08);
+  --mat-drop-2: 0 2px 4px rgba(10, 30, 40, 0.1), 0 14px 34px rgba(10, 30, 40, 0.12);
+  --mat-drop-3: 0 6px 14px rgba(10, 30, 40, 0.12), 0 30px 80px rgba(10, 30, 40, 0.2);
+  --mat-recess: inset 0 1px 2px rgba(10, 30, 40, 0.14), inset 0 0 0 1px rgba(10, 30, 40, 0.06), 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* --- фон приложения: глубина за стеклом — свечения холодных тонов, неровность, зерно, затемнение краев --- */
+body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
+  background-image: var(--tex-grain), var(--tex-mottle),
+    radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--c-turquoise, #34d6c8) 16%, transparent) 0%, transparent 70%),
+    radial-gradient(55% 45% at 88% 22%, color-mix(in srgb, var(--c-mana, #6d93ff) 15%, transparent) 0%, transparent 70%),
+    radial-gradient(70% 55% at 60% 105%, color-mix(in srgb, var(--c-turquoise, #34d6c8) 10%, transparent) 0%, transparent 70%),
+    radial-gradient(150% 120% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.42) 100%);
+  background-size: 180px 180px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+[data-theme='light'] body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
+  background-image: var(--tex-grain),
+    radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--c-turquoise, #09706a) 12%, transparent) 0%, transparent 70%),
+    radial-gradient(55% 45% at 88% 22%, color-mix(in srgb, var(--c-mana, #3352c8) 10%, transparent) 0%, transparent 70%),
+    radial-gradient(150% 120% at 50% 50%, transparent 60%, rgba(10, 30, 40, 0.07) 100%);
+  background-size: 180px 180px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* --- блоки страницы: стекло над фоном --- */
+body.mat :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
+  background-color: var(--glass);
+  background-image: var(--glass-reflect), var(--tex-grain);
+  border-color: var(--glass-line);
+  border-top-color: var(--glass-line-top);
+  box-shadow: var(--glass-edge), var(--mat-drop-1);
+}
+/* блок внутри блока — светлее стекло */
+body.mat :is(.blk, .card, .home > section) :is(.blk, .card) {
+  background-color: var(--glass-2);
+}
+/* заголовок блока — гравировка; под ним — линия-скол стекла */
+body.mat :is(.blk, .home > section) > h2 {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--c-turquoise, #34d6c8) 12%, transparent);
+}
+[data-theme='light'] body.mat :is(.blk, .home > section) > h2 {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* --- панели у краев (шапка, стол, Картограф, полоски вкладок) --- */
+body.mat :is(.top, .tb-l, .tb-r, .tb-side, .tb-bar, .tb-tabs, .mm-tools, .srail, .tb-sub) {
+  /* панели у краев почти непрозрачны: на них много мелкого текста и кнопок */
+  background-color: color-mix(in srgb, var(--c-panel-1, #18232b) 94%, transparent);
+  background-image: var(--glass-reflect), var(--tex-grain);
+  border-color: var(--glass-line);
+  box-shadow: var(--glass-edge), var(--mat-drop-2);
+}
+
+/* --- плавающие окна: стекло выше всех, глубокая тень, яркая кромка --- */
+body.mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+  background-color: var(--glass-float);
+  background-image: var(--glass-reflect), var(--tex-grain);
+  border-color: var(--glass-line);
+  border-top-color: var(--glass-line-top);
+  box-shadow: var(--glass-edge), var(--mat-drop-3);
+}
+/* размытие того, что за стеклом, — отдельным слоем под содержимым (::before): у самого элемента
+   backdrop-filter сделал бы его рамкой для закрепленных внутри элементов */
+/* слой размытия — только у элементов, которые и так позиционированы (шапка, панели стола, заметки, плитки лора):
+   без isolation и без смены position, чтобы меню внутри не оказывались под соседними блоками */
+body.mat :is(.top, .tb-l, .tb-side, .srail, .tb-sub, .tb-note, .jpage, .lr-tile)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  backdrop-filter: var(--glass-blur);
+  z-index: -1;
+  pointer-events: none;
+}
+/* самостоятельные окна у края экрана — размытие прямо на них (внутри них закрепленных элементов нет) */
+body.mat :is(.cp-side, .ch-side, .tray, .qwin, .dice, .rt-side) {
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+body.mat .mdl {
+  backdrop-filter: blur(4px) saturate(0.85);
+}
+
+/* --- кнопки: выпуклое стекло с бликом; при нажатии вдавливаются --- */
+body.mat .btn:not(.ghost):not(.x) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0.08) 46%, rgba(0, 0, 0, 0.06) 54%, rgba(0, 0, 0, 0.16) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 10px color-mix(in srgb, var(--ac, #34d6c8) 22%, transparent);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+body.mat .btn.ghost {
+  background-color: color-mix(in srgb, var(--c-panel-2, #1f2c35) 55%, transparent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12));
+  border-color: var(--glass-line);
+  border-top-color: var(--glass-line-top);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+body.mat .btn:not(:disabled):active,
+body.mat .btn.ghost:not(:disabled):active {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.04));
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  transform: translateY(1px);
+}
+[data-theme='light'] body.mat .btn:not(.ghost):not(.x) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 2px 8px color-mix(in srgb, var(--ac, #0b7d75) 22%, transparent);
+}
+[data-theme='light'] body.mat .btn.ghost {
+  background-color: rgba(255, 255, 255, 0.6);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 60%, rgba(10, 30, 40, 0.04));
+  box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.12);
+}
+/* выбранная вкладка или переключатель — вдавлены в стекло */
+body.mat :is(.seg, .tabs-bar) button.on,
+body.mat [role='tab'][aria-selected='true'] {
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+/* --- поля ввода: утоплены, темное стекло --- */
+body.mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):not(:focus) {
+  box-shadow: var(--mat-recess);
+}
+
+/* --- значения-«плитки» на листе: маленькие линзы с бликом --- */
+body.mat :is(.stat, .attr, .g-at, .p2-at, .d-at) {
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 45%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* печать и экспорт — без стекла */
+@media print {
+  body.mat,
+  body.mat * {
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+}
+/* без анимаций и на слабом компьютере размытие можно отключить «Плоским оформлением» */
+
+/* стол: кнопки на карте — стеклянные, панель быстрых действий — стеклянная полка с гнездами */
+body.mat .tb-ib {
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.14));
+  border-top-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+body.mat .tb-ib.on,
+body.mat .tb-ib.tg:has(input:checked) {
+  box-shadow: inset 0 0 0 1px var(--ac), inset 0 0 12px color-mix(in srgb, var(--ac) 30%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+body.mat .tb-hot {
+  background-image: var(--glass-reflect), var(--tex-grain);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  box-shadow: var(--glass-edge), var(--mat-drop-2);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+/* пустая ячейка — гнездо, утопленное в полку; занятая — выпуклая плитка с бликом */
+body.mat .hot-s {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.2), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+body.mat .hot-s.on {
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.16));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+/* ============================================================================================
+   HQ (0.037c): тонкая отделка поверх стекла — угловые орнаменты, двойная кромка, гравированные
+   заголовки, свечение кнопок и полей. Все векторное: четко на любом экране и масштабе.
+   ============================================================================================ */
+body.mat {
+  --orn-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%200)%20scale(-1%201)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(0%2040)%20scale(1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%2040)%20scale(-1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.3%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.21%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.24%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%200)%20scale(-1%201)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.3%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.21%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.24%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(0%2040)%20scale(1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.3%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.21%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.24%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%2040)%20scale(-1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.3%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.21%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.24%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-pos: left top, right top, left bottom, right bottom;
+}
+[data-theme='light'] body.mat {
+  --orn-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%200)%20scale(-1%201)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(0%2040)%20scale(1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%2040)%20scale(-1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.32%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.22%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.26%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%200)%20scale(-1%201)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.32%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.22%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.26%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(0%2040)%20scale(1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.32%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.22%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.26%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --orn-s-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%2040)%20scale(-1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.32%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.22%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.26%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+/* заголовки окон и блоков: гравировка и линия-скол, которая гаснет к краю */
+body.mat :is(.mdl-b > h2, .ch-side h2, .cp-side h2, .blk > h2, .home > section > h2) {
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--c-turquoise, #34d6c8) 55%, transparent) 0, color-mix(in srgb, var(--c-turquoise, #34d6c8) 12%, transparent) 45%, transparent 85%);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 1px;
+  padding-bottom: 0.4rem;
+  letter-spacing: 0.01em;
+}
+body.mat .cp-side h2,
+body.mat .ch-side h2 {
+  background-color: transparent;
+}
+/* кнопки: свечение по наведению, кромка ярче */
+body.mat .btn:not(.ghost):not(.x):not(:disabled):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 0 rgba(0, 0, 0, 0.4), 0 0 0 1px color-mix(in srgb, var(--ac, #34d6c8) 35%, transparent), 0 4px 16px color-mix(in srgb, var(--ac, #34d6c8) 35%, transparent);
+}
+body.mat .btn.ghost:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--ac, #34d6c8) 55%, var(--glass-line));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px color-mix(in srgb, var(--ac, #34d6c8) 18%, transparent), 0 3px 12px color-mix(in srgb, var(--ac, #34d6c8) 18%, transparent);
+}
+/* поля в фокусе: мягкое свечение вокруг утопленного поля */
+body.mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):focus {
+  box-shadow: var(--mat-recess), 0 0 0 1px color-mix(in srgb, var(--c-focus, #8ff3ea) 60%, transparent), 0 0 14px color-mix(in srgb, var(--c-focus, #8ff3ea) 25%, transparent);
+}
+/* значки в кнопках и меню — тонкая тень, чтобы стояли над стеклом */
+body.mat :is(.btn, .tb-ib, .hot-s, .chs-list button) .i {
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.45));
+}
+/* полосы прокрутки: стеклянный бегунок */
+body.mat ::-webkit-scrollbar-thumb {
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+/* экраны с высокой плотностью: кромки в один физический пиксель */
+@media (min-resolution: 1.5dppx) {
+  body.mat :is(.blk, .mdl-b, .ch-side, .cp-side, .tray, .qwin, .card) {
+    border-width: 0.5px;
+  }
+}
+
+/* ============================================================================================
+   РИСОВАННЫЕ ДЕТАЛИ (0.037c, исходники — design/ui-hq/source, обработка — tools/ui-hq-import.js).
+   Сдержанно: рамка — только у модальных окон, плашка — только у их заголовка, фон — в темной теме,
+   фактура под стеклом блоков еле заметна. Все в высоком разрешении и уменьшается браузером — четко на любом экране.
+   ============================================================================================ */
+body.mat {
+  /* фактура под стеклом — по выбору в «Удобствах» (body[data-tex]); без нее — только тонкое зерно */
+  --hq-tex: var(--tex-grain);
+  --hq-tex-size: 180px 180px;
+}
+body.mat[data-tex='slate'] {
+  --hq-tex: url('assets/ui/hq/tex-slate.webp');
+  --hq-tex-size: 760px 760px;
+}
+body.mat[data-tex='frost'] {
+  --hq-tex: url('assets/ui/hq/tex-frost.webp');
+  --hq-tex-size: 512px 512px;
+}
+body.mat[data-tex='leather'] {
+  --hq-tex: url('assets/ui/hq/tex-leather.webp');
+  --hq-tex-size: 384px 384px;
+}
+body.mat[data-tex='metal'] {
+  --hq-tex: url('assets/ui/hq/tex-metal.webp');
+  --hq-tex-size: 512px 512px;
+}
+body.mat[data-tex='linen'] {
+  --hq-tex: url('assets/ui/hq/tex-linen.webp');
+  --hq-tex-size: 256px 256px;
+}
+body.mat[data-tex='mist'] {
+  --hq-tex: url('assets/ui/hq/tex-mist.webp');
+  --hq-tex-size: 900px 900px;
+}
+/* фон приложения в темной теме: рисунок, вуаль для спокойствия и зерно */
+:root:not([data-theme='light']):not(.ui-own-bg) body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
+  background-image: var(--tex-grain), radial-gradient(120% 95% at 50% 45%, rgba(4, 9, 15, 0.55) 0%, rgba(4, 9, 15, 0.25) 60%, rgba(0, 0, 0, 0.35) 100%), url('assets/ui/hq/bg-app.webp');
+  background-size: 180px 180px, 100% 100%, cover;
+  background-position: 0 0, center, center;
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+/* фактура сланца под стеклом блоков и окон — светом и тенью поверх цвета темы */
+body.mat :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
+  background-image: var(--glass-reflect), var(--hq-tex);
+  background-size: 100% 100%, 100% 100%, var(--hq-tex-size);
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+body.mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .rt-side) {
+  background-image: var(--glass-reflect), var(--hq-tex);
+  background-size: 100% 100%, 100% 100%, var(--hq-tex-size);
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+/* рамка модального окна: рисованный металл с углами, тонко (планка ~4px, угол ~28px) */
+body.mat .mdl-b {
+  border-image: url('assets/ui/hq/frame-window.webp') 290 / 29px / 6px stretch;
+}
+/* заголовок модального окна на рисованной плашке (темная тема): концы с орнаментом, середина тянется */
+:root:not([data-theme='light']) body.mat .mdl-b > h2 {
+  border: 0 solid transparent;
+  border-image: url('assets/ui/hq/title-bar.webp') 0 440 fill / 0 50px / 0 stretch;
+  background: none;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  padding: 0.35rem 3.6rem 0.35rem 3.4rem;
+  margin: 0 2.2rem 0.8rem 0;
+  color: #e6f4fa;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-size: 1.08rem;
+}
+/* полка быстрых действий на столе: рисованная рамка с ромбами по бокам */
+body.mat .tb-hot {
+  border: 1px solid transparent;
+  border-image: url('assets/ui/hq/frame-button.webp') 252 330 / 29px 38px / 3px 6px stretch;
+  padding-left: 30px;
+  padding-right: 30px;
+}
+/* полка быстрых действий ниже: ячейки 38px, рамка тоньше */
+body.mat .tb-hot {
+  border-image-width: 22px 29px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.hot-s {
+  height: 38px;
+}
+.hot-s .i {
+  width: 16px;
+  height: 16px;
+}
+.hot-bsk {
+  height: 38px;
+  min-height: 0;
+}
+.hot-set {
+  height: 38px;
+  gap: 0;
+}
+.hot-set .x {
+  height: 13px;
+  min-height: 0;
+  padding: 0;
+}
+.hot-set .x .i {
+  width: 12px;
+  height: 12px;
+}
+.hot-set b {
+  line-height: 12px;
+  font-size: 11px;
+}
+/* рамки тоньше, чтобы не было громоздко */
+body.mat .mdl-b {
+  border-image-width: 20px;
+  border-image-outset: 4px;
+}
+:root:not([data-theme='light']) body.mat .mdl-b > h2 {
+  border-image-width: 0 38px;
+  min-height: 30px;
+  padding: 0.2rem 2.8rem 0.2rem 2.6rem;
+  font-size: 1rem;
+}
+body.mat .tb-hot {
+  border-image-width: 16px 21px;
+  border-image-outset: 2px 4px;
+  padding-left: 22px;
+  padding-right: 22px;
+}
+
+/* ============================================================================================
+   ДВОЙНОЕ СТЕКЛО (0.037c): окна и блоки прозрачнее; под каждым — второй слой стекла со сдвигом
+   вправо-вниз и своей светлой кромкой (эффект толщины). Слой — тенью box-shadow: не меняет разметку
+   и не перехватывает щелчки. Текст на прозрачном — с мягкой тенью, чтобы читался.
+   ============================================================================================ */
+body.mat {
+  --glass: color-mix(in srgb, var(--c-panel-1, #18232b) 68%, transparent);
+  --glass-float: color-mix(in srgb, var(--c-panel-1, #18232b) 70%, transparent);
+  --glass-2: color-mix(in srgb, var(--c-panel-2, #1f2c35) 55%, transparent);
+  --pane-2: color-mix(in srgb, var(--c-panel-2, #1f2c35) 38%, transparent);
+  --pane-2-edge: rgba(190, 230, 245, 0.16);
+  /* второй слой: сам слой, затем его кромка (на 1px больше, видна вокруг) */
+  --double-1: 5px 6px 0 -1px var(--pane-2), 5px 6px 0 0 var(--pane-2-edge);
+  --double-2: 8px 9px 0 -1px var(--pane-2), 8px 9px 0 0 var(--pane-2-edge);
+}
+[data-theme='light'] body.mat {
+  --glass: color-mix(in srgb, var(--c-panel-1, #ffffff) 66%, transparent);
+  --glass-float: color-mix(in srgb, var(--c-panel-1, #ffffff) 74%, transparent);
+  --pane-2: rgba(255, 255, 255, 0.42);
+  --pane-2-edge: rgba(10, 60, 80, 0.14);
+}
+body.mat :is(.blk, .home > section, .jpage, .mm-blk, .mm-card) {
+  box-shadow: var(--glass-edge), var(--double-1), var(--mat-drop-1);
+}
+/* вложенные блоки — без второго слоя */
+body.mat :is(.blk, .home > section, .card) :is(.blk, .card) {
+  box-shadow: var(--glass-edge);
+}
+body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
+  box-shadow: var(--glass-edge), var(--double-2), var(--mat-drop-3);
+}
+/* текст на прозрачном стекле: мягкая тень под буквами (только темная тема) */
+:root:not([data-theme='light']) body.mat :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+:root:not([data-theme='light']) body.mat :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) :is(input, select, textarea) {
+  text-shadow: none;
+}
