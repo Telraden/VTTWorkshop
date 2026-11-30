@@ -551,17 +551,25 @@ function moveToken(e) {
   const ok = tk => (e.charId && tk.charId === e.charId && P.move !== false) || (tk.party && P.party);
   // стол закрыт: сцены в памяти могли устареть — ход пишется прямо в сохраненные сцены
   const S = G$.state;
-  if (!S || S.view !== 'table') return T.moveExternal && T.moveExternal(e.tokenId, e.x, e.y, ok);
+  const wall = () => toast(`${e.name || 'Игрок'}: стена мешает пройти`, 'bad');
+  if (!S || S.view !== 'table')
+    return (
+      T.moveExternal &&
+      T.moveExternal(e.tokenId, e.x, e.y, ok).then(r => {
+        if (r === 'wall') wall();
+      })
+    );
   const dbg = T._dbg(),
     scenes = (dbg.store && dbg.store.scenes) || (dbg.sc ? [dbg.sc] : []),
     tk = scenes.flatMap(s => s.tokens || []).find(t => t.id === e.tokenId);
   if (!tk || !ok(tk)) return;
   // на открытой сцене — как ход ведущего: к сетке, сквозь стену нельзя, зоны срабатывают
   if (dbg.sc && (dbg.sc.tokens || []).includes(tk) && T.kit && T.kit.stepTo) {
-    if (!T.kit.stepTo(tk, e.x, e.y)) toast(`${e.name || 'Игрок'}: стена мешает пройти`, 'bad');
+    if (!T.kit.stepTo(tk, e.x, e.y)) wall();
   } else {
-    tk.x = e.x;
-    tk.y = e.y;
+    // сцена не открыта у ведущего: стены проверяются по ее данным
+    const sc = scenes.find(s => (s.tokens || []).includes(tk));
+    if (T.stepOff && !T.stepOff(sc, tk, e.x, e.y)) wall();
   }
   if (T.kit && T.kit.save) T.kit.save();
   if (T.kit && T.kit.draw) T.kit.draw();

@@ -10,24 +10,50 @@ function face(x) {
   return `<span class="face ${x > 0 ? 'p' : x < 0 ? 'm' : 'z'}">${x > 0 ? '+' : x < 0 ? '−' : '0'}</span>`;
 }
 const die = (v, cls = '') => `<span class="face num ${cls}">${v}</span>`;
-// разбор выражения: 2d6+3, 4d6kh3, 2d20kl1, 4dF, d100, 1d8+1d6-1
+// разбор выражения: 2d6+3, 4d6kh3, 2d20kl1, 4dF, d100 (d%), 1d8+1d6-1, (1d4)*2+(1d6)*3
 function parseExpr(src) {
-  // группа со множителем: «(1d8+1)*2+1d10» или «2*(1d8+1)» — каждое слагаемое группы умножается
-  const g0 = String(src || '')
-    .replace(/\s+/g, '')
-    .replace(/[×х]/g, '*');
-  const gm = g0.match(/^\((.+)\)\*(\d+)(.*)$/) || g0.match(/^(\d+)\*\((.+)\)(.*)$/);
-  if (gm) {
-    const [inner, k] = /^\(/.test(g0) ? [gm[1], Number(gm[2])] : [gm[2], Number(gm[1])],
-      rest = gm[3];
-    return [...parseExpr(inner).map(t => ({ ...t, m: (t.m || 1) * k })), ...(rest ? parseExpr(rest.replace(/^(?=[^+-])/, '+')) : [])];
-  }
   const s = String(src || '')
     .toLowerCase()
     .replace(/\s+/g, '')
+    .replace(/[×х]/g, '*')
     .replace(/к/g, 'd')
-    .replace(/д/g, 'd');
+    .replace(/д/g, 'd')
+    .replace(/d%/g, 'd100');
   if (!s) throw 'пустое выражение';
+  // части верхнего уровня по знакам + и −: «(1d4)*2+(1d6)*3», «2*(1d8+1)-1», «1d6*2»; у каждой своя группа и множитель
+  const chunks = [];
+  let depth = 0,
+    st = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      if (--depth < 0) throw 'лишняя скобка';
+    } else if ((ch === '+' || ch === '-') && depth === 0 && i > st) {
+      chunks.push(s.slice(st, i));
+      st = i;
+    }
+  }
+  if (depth) throw 'не закрыта скобка';
+  chunks.push(s.slice(st));
+  if (chunks.length > 1 || /[()*]/.test(s)) {
+    const out = [];
+    for (const c0 of chunks) {
+      const neg = c0[0] === '-',
+        c = c0.replace(/^[+-]/, '');
+      const gm = c.match(/^\((.+)\)(?:\*(\d+))?$/) || c.match(/^(\d+)\*\((.+)\)$/) || c.match(/^([^()*]+)\*(\d+)$/),
+        inner = gm ? (/^\d+\*\(/.test(c) ? gm[2] : gm[1]) : null,
+        k = gm ? Number((/^\d+\*\(/.test(c) ? gm[1] : gm[2]) || 1) : 1;
+      if (gm && /[()*]/.test(c) && inner !== c) {
+        for (const t of parseExpr(inner)) out.push({ ...t, sg: neg ? -t.sg : t.sg, m: (t.m || 1) * k });
+      } else if (/[()*]/.test(c)) throw 'не понял: ' + c0;
+      else out.push(...parseFlat(c0));
+    }
+    return out;
+  }
+  return parseFlat(s);
+}
+function parseFlat(s) {
   const terms = [];
   const re = /([+-]?)(\d*)d(f|\d+)(?:(kh|kl)(\d+))?|([+-]?)(\d+)/gy;
   let m,
@@ -348,7 +374,7 @@ function trayOpen() {
         <label class="f grow">GURPS: 3d6 под цель<input type="number" id="trTg" value="12"></label><button type="button" class="btn ghost" data-tray="gurps">Бросить \
         3d6</button>\
         </div>
-    <div class="row gap"><label class="f grow">Свое выражение<input id="trExpr" placeholder="2d6+3, 1d8+1d6, 4dF+2">\
+    <div class="row gap"><label class="f grow">Свое выражение<input id="trExpr" placeholder="2d6+3, 1d8+1d6, 4dF+2, d%, (1d6)*2+1d4">\
         </label><button type="button" class="btn" data-tray="expr">Бросить</button></div>
     <h4>Журнал бросков</h4><ul class="log" id="trayLog">\
         </ul></aside>`

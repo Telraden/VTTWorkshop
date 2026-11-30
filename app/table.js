@@ -1420,14 +1420,38 @@ const Table = (() => {
   // сцена извне, без открытого стола (пробная кампания): добавить и убрать
   // ход токеном, когда стол закрыт (игрок по сети, а ведущий на другом экране): прямо в сохраненных сценах.
   // Сцены в памяти могли устареть (их меняли без открытого стола), поэтому они не записываются поверх диска
+  // ход токена по сцене, которая сейчас не открыта: к сетке, сквозь стену нельзя (как stepTo, но без зон —
+  // зоны срабатывают только на открытой сцене). Возвращает false, если мешает стена
+  function stepOff(s, t, x, y) {
+    if (!s || !t) return false;
+    const c = (s.grid || {}).size || 70,
+      nx = Math.round(x / c) * c,
+      ny = Math.round(y / c) * c;
+    if (t.charId && Array.isArray(s.walls)) {
+      const was = TS.sc;
+      try {
+        TS.sc = { ...s, grid: { ...(s.grid || {}), size: c }, walls: s.walls || [], drawings: s.drawings || [] };
+        const h = (c * (t.size || 1)) / 2,
+          ax = t.x + h,
+          ay = t.y + h,
+          bx = nx + h,
+          by = ny + h,
+          hit = cast(ax, ay, bx - ax, by - ay, moveBlockers({ ...t, size: t.size || 1 }));
+        if (hit && Math.hypot(hit[0] - ax, hit[1] - ay) < Math.hypot(bx - ax, by - ay) - 1) return false;
+      } finally {
+        TS.sc = was;
+      }
+    }
+    t.x = nx;
+    t.y = ny;
+    return true;
+  }
   async function moveExternal(id, x, y, ok) {
     const st = await Parts.load('table', 'scenes');
     const s = st && (st.scenes || []).find(q => (q.tokens || []).some(t => t.id === id)),
       t = s && s.tokens.find(q => q.id === id);
     if (!t || !ok(t)) return false;
-    const c = (s.grid || {}).size || 70;
-    t.x = Math.round(x / c) * c;
-    t.y = Math.round(y / c) * c;
+    if (!stepOff(s, t, x, y)) return 'wall';
     await Parts.save('table', 'scenes', st);
     return true;
   }
@@ -1459,6 +1483,7 @@ const Table = (() => {
     sceneAdd,
     sceneDrop,
     moveExternal,
+    stepOff,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,
     _dbg: () => ({

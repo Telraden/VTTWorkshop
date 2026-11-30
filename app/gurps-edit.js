@@ -417,6 +417,16 @@ function closeMenu() {
 }
 document.addEventListener('pointerdown', e => MENU && !MENU.contains(e.target) && closeMenu(), true);
 document.addEventListener('scroll', () => closeMenu(), true);
+// копия записи: свой номер для вложений и магазина (uid важнее id) — иначе содержимое, обвесы и магазин делились бы
+// с оригиналом; заряженное оружие копируется незаряженным: магазин один, он остается у оригинала
+function dupRec(rec) {
+  const n = clone(rec);
+  n.id = uid();
+  if (n.uid) n.uid = uid();
+  delete n.gcs;
+  delete n.loaded;
+  return n;
+}
 // el — строка записи (с data-grec="t|3"); save — сохранить и перерисовать
 function recMenu(ev, el, S, c, save) {
   const [k, si] = String(el.dataset.grec || '').split('|'),
@@ -479,10 +489,8 @@ function recMenu(ev, el, S, c, save) {
       return save();
     }
     if (a === 'dup') {
-      const n = clone(rec);
-      n.id = uid();
-      delete n.gcs;
-      L.splice(i + 1, 0, n);
+      L.splice(i + 1, 0, dupRec(rec));
+      if (rec.loaded) toast('Копия без магазина: заряди ее своим магазином');
       return save();
     }
     if (a === 'up' || a === 'down') {
@@ -574,4 +582,4 @@ function recRename(ev, el, S, c, save) {
   return true;
 }
 Object.assign(GURPS4, { recEdit, recMenu, afterTake, modLib, recRename });
-export { recEdit, recMenu, afterTake, modLib, recRename };
+export { recEdit, recMenu, afterTake, modLib, recRename, dupRec };
