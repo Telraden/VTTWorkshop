@@ -203,7 +203,9 @@ async function home(v) {
             кампании</button>\
             <button type="button" class="btn ghost sm" data-hnet="${B.id}" title="Провести кампанию по сети: игроки подключаются из своего приложения">${icon('u-party')}По сети</button>\
             <button type="button" class="btn ghost sm" data-hchron="${B.id}">${icon('journal')}Хроника</button><button type="button" class="btn ghost sm" data-hlore="${B.id}\
-            ">${icon('spellbook')}Лор</button>`
+            ">${icon('spellbook')}Лор</button><span class="sp"></span>\
+            <button type="button" class="btn ghost sm" data-hren="${B.id}" title="Переименовать кампанию: персонажи останутся в ней">${icon('wizard')}Переименовать</button>\
+            <button type="button" class="btn ghost sm danger-t" data-hdel="${B.id}" title="Удалить кампанию: книгу лора и хронику; персонажи останутся без кампании">${icon('delete')}Удалить кампанию</button>`
           : HTM`<button type="button" class="btn sm" data-hmk="${esc(k)}">${icon('plus')}Завести книгу кампании</button><span class="muted small">Книга дает кампании \
             систему, свой стол, хронику и лор.</span>`
       }\
@@ -299,7 +301,9 @@ async function home(v) {
         .join('') ||
       `<p class="muted">${
         list.length
-          ? 'Никого не нашлось.'
+          ? homeState.camp && homeState.camp !== '-' && !homeState.q.trim()
+            ? 'В этой кампании пока никого. Нажми «Новый персонаж» или привяжи готового: перетащи его карточку на вкладку кампании.'
+            : 'Никого не нашлось.'
           : 'Пока никого. Создай персонажа кнопкой «Новый персонаж» или импортируй файл: .json VTT Workshop, .gcs из GCS 5 или .xml из gmentor. Файл можно просто перетащить сюда.'
       }</p>`;
   };
@@ -771,6 +775,51 @@ async function home(v) {
     }
     if (b.dataset.hchron) return go('chron', { chronBook: b.dataset.hchron });
     if (b.dataset.hlore) return go('lore', { loreBook: b.dataset.hlore, lorePage: null });
+    // переименовать кампанию: имя книги, у персонажей — по номеру книги (Lore.relink)
+    if (b.dataset.hren) {
+      const B = Lore.book(b.dataset.hren);
+      if (!B) return;
+      const n = ((await askText('Новое название кампании', B.name)) || '').trim();
+      if (!n || n === B.name) return;
+      if (Lore.byName(n)) return toast('Кампания с таким названием уже есть', 'bad');
+      B.name = n;
+      await Lore.flush();
+      Lore.save();
+      await Lore.flush();
+      await Lore.relink();
+      homeState.camp = n;
+      saveHomeUi(homeState);
+      toast('Кампания переименована');
+      return render();
+    }
+    // удалить кампанию: книга лора с хроникой — после автокопии; персонажи остаются, без кампании
+    if (b.dataset.hdel) {
+      const B = Lore.book(b.dataset.hdel);
+      if (!B) return;
+      const mine = list.filter(c => c.campId === B.id || (!c.campId && c.campaign === B.name));
+      if (
+        !(await askOk(
+          `Удалить кампанию «${B.name}»? Удалятся ее книга лора и хроника${(B.pages || []).length ? ` (страниц: ${B.pages.length})` : ''}. ` +
+            (mine.length ? `Персонажи (${mine.length}) останутся — без кампании. ` : '') +
+            'Перед удалением приложение сделает автокопию всех данных — из нее кампанию можно вернуть (Настройки, «Автокопии»).'
+        ))
+      )
+        return;
+      if (api.bakAuto) await api.bakAuto().catch(() => null);
+      for (const x of mine) {
+        const c = await api.charLoad(x.id);
+        if (!c) continue;
+        delete c.campId;
+        c.campaign = '';
+        await api.charSave(c);
+      }
+      Lore.dropBook(B.id);
+      await Lore.flush();
+      homeState.camp = '';
+      saveHomeUi(homeState);
+      toast('Кампания удалена. Вернуть можно из автокопии');
+      return render();
+    }
     if (b.dataset.hnew) {
       const B = Lore.book(b.dataset.hnew);
       if (B.sys) return newChar(B.sys, B);

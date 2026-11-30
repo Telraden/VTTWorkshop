@@ -549,7 +549,23 @@ const uiIcon = (id, cls = '') => {
     ? `<span class="i ui-ic ${cls}" aria-hidden="true" style="--i:url('assets/ui/${n}.png')"></span>`
     : icon(id, cls);
 };
+// Подгонка под физические пиксели. Масштаб Windows (125%, 150%) и масштаб приложения дают дробные пиксели: ряды одинаковых
+// ячеек выходят разной ширины, рамки — то в один, то в два физических пикселя. snapPx — значение в CSS px, кратное
+// физическому пикселю; alignTo сдвигает абсолютно поставленный el (left в px) так, чтобы левый край ref лег на целый пиксель
+const snapPx = v => {
+  const d = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  return Math.round(v * d) / d;
+};
+function alignTo(el, ref) {
+  if (!el || !ref) return;
+  const d = window.devicePixelRatio || 1,
+    x = ref.getBoundingClientRect().left * d,
+    f = x - Math.round(x);
+  if (Math.abs(f) > 0.01) el.style.left = (parseFloat(el.style.left) || 0) - f / d + 'px';
+}
 export {
+  snapPx,
+  alignTo,
   emblem,
   uiIcon,
   $,

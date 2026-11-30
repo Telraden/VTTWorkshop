@@ -2151,7 +2151,8 @@ body.tb-on main:has(.tbwrap) { padding: 0; }
 /* панель быстрых действий */
 .tb-hot { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6; display: flex; align-items: stretch; gap: 4px; padding: 4px; max-width: calc(100% - 110px); background: rgba(8, 14, 20, .9); border: 1px solid var(--ln2); border-radius: 10px; }
 .tb2.no-hot .tb-hot { display: none; }
-.hot-cells { display: grid; grid-template-columns: repeat(10, minmax(36px, 58px)); gap: 3px; min-width: 0; }
+/* ячейки одной ширины в целых пикселях: при «от 36 до 58» дробные доли давали соседям разную ширину */
+.hot-cells { display: grid; grid-template-columns: repeat(10, var(--hot-w, 48px)); gap: var(--hot-g, 4px); min-width: 0; }
 .hot-s { position: relative; height: 50px; min-width: 0; display: grid; place-items: center; align-content: center; gap: 1px; padding: 2px; border: 1px solid var(--ln); border-radius: 7px; background: var(--c-panel-2); color: var(--c-text-3); font-size: 10px; line-height: 1.1; cursor: pointer; overflow: hidden; }
 .hot-s kbd { position: absolute; top: 1px; left: 4px; font: 600 9px/1 var(--font-ui); color: var(--mu); background: none; border: 0; padding: 0; }
 .hot-s .i { width: 18px; height: 18px; color: var(--c-turquoise); }
@@ -3539,3 +3540,29 @@ body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
 .wz-cc-r > .gq { margin-bottom: 0.5rem; }
 /* список наследий — целиком, без своей прокрутки (общие правила мастера ограничивают высоту длинных сеток) */
 .wz-body .wz-cc-r .wz-or > .sgrid.her { max-height: none; overflow: visible; padding: 0; }
+/* окно стола сетевого игрока: панель управления */
+.pl-bar { position: fixed; left: 10px; top: 10px; z-index: 30; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--c-line-strong, var(--ln2)); border-radius: 10px; background: rgba(8, 16, 24, 0.88); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); max-width: min(470px, calc(100vw - 20px)); }
+.pl-bar > button { display: inline-flex; align-items: center; gap: 6px; min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid var(--c-line, var(--ln)); border-radius: 8px; background: var(--c-panel-2, #13222c); color: var(--c-text, #e3eef5); font: 600 13px var(--font-ui, sans-serif); cursor: pointer; justify-content: center; }
+.pl-bar > button:hover, .pl-bar > button.on { border-color: var(--ac); color: var(--ac); }
+.pl-bar > button .i { width: 16px; height: 16px; }
+.pl-help { flex: 1 0 100%; padding: 6px 8px 2px; color: var(--c-text-2, #9fb3c2); font-size: 13px; }
+.pl-help ul { margin: 4px 0 0; padding-left: 1.1rem; } .pl-help b { color: var(--c-text, #e3eef5); }
+@media (max-width: 600px) { .pl-bar > button span { display: none; } }
+/* рамки ячеек полки — целый физический пиксель (table-hotbar.js, snap) */
+.tb-hot .hot-s, .tb-hot .hot-bsk { border-width: var(--hot-b, 1px); }
+.tb-hot, body.mat .tb-hot { border-width: var(--hot-b, 1px); gap: var(--hot-gap, 4px); }
+body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-pad, 36px); }
+.tb-hot .hot-bsk { min-width: var(--hot-bsk, 46px); width: var(--hot-bsk, 46px); padding: 0; }
+/* сворачиваемые группы навыков (лист GURPS) */
+.g-skt .g-grp-t { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.g-skt .g-grp-t .i { width: 14px; height: 14px; transition: transform var(--dur-fast, 0.15s); }
+.g-skt tbody.fold .g-grp-t .i { transform: rotate(-90deg); }
+.g-skt .g-grp-t:hover { color: var(--c-text, inherit); }
+/* выбор цвета: палитра и готовые варианты */
+.net-cpick { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border: 1px solid var(--c-line, var(--ln)); border-radius: 999px; cursor: pointer; color: var(--c-text-2, var(--mu)); font-size: 0.85rem; }
+.net-cpick input[type=color] { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.net-cpick input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.net-cpick input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.net-csw { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.net-csw.on, .net-csw:hover { border-color: var(--c-text, #e6f4fa); }
+.net-csw:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }

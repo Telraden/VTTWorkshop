@@ -1200,6 +1200,8 @@ const Table = (() => {
     }
     document.body.classList.add('player-mode');
     el.innerHTML = `<canvas class="tb-cv full"></canvas><div class="tb-notes"></div><div class="pl-wait muted" id="plWait">Ждем сцену от ведущего…</div>`;
+    // сетевой игрок: панель управления (окно у телевизора ведущего остается без кнопок)
+    if (TS.net) netBar(el);
     TS.cv = $('.tb-cv', el);
     TS.ctx = TS.cv.getContext('2d');
     TS.cv.onpointerdown = onDown;
@@ -1355,6 +1357,48 @@ const Table = (() => {
       .catch(() => {});
   }
   // раздаточный материал из лора: картинка и текст поверх стола игроков
+  // панель сетевого игрока: весь стол, к своему токену, масштаб, метка, подсказка
+  function netBar(el) {
+    const bar = document.createElement('div');
+    bar.className = 'pl-bar';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Управление столом');
+    bar.innerHTML = HTM`<button type="button" data-plb="fit" title="Показать всю карту">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me" title="Показать свой токен">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" title="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" title="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark" title="Метка: следующий щелчок по карте ставит метку твоим цветом — ее видят ведущий и все игроки (или двойной щелчок)">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" title="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
+    el.appendChild(bar);
+    const zoom = k => {
+      if (!TS.cv) return;
+      const mx = TS.cv.clientWidth / 2,
+        my = TS.cv.clientHeight / 2,
+        ns = Math.max(0.1, Math.min(4, TS.view.s * k));
+      TS.view.x = mx - ((mx - TS.view.x) * ns) / TS.view.s;
+      TS.view.y = my - ((my - TS.view.y) * ns) / TS.view.s;
+      TS.view.s = ns;
+      draw();
+    };
+    bar.onclick = e => {
+      const b = e.target.closest('[data-plb]');
+      if (!b) return;
+      const k = b.dataset.plb;
+      if (k === 'fit') return TS.sc && fit();
+      if (k === 'in') return zoom(1.25);
+      if (k === 'out') return zoom(1 / 1.25);
+      if (k === 'help') return void (bar.querySelector('.pl-help').hidden = !bar.querySelector('.pl-help').hidden);
+      if (k === 'mark') {
+        TS.markMode = !TS.markMode;
+        b.classList.toggle('on', TS.markMode);
+        TS.cv.style.cursor = TS.markMode ? 'crosshair' : '';
+        return;
+      }
+      if (k === 'me') {
+        const t = TS.sc && (TS.sc.tokens || []).find(x => x.charId && x.charId === TS.netChar);
+        if (!t) return toast('Твоего токена на этой сцене нет', 'bad');
+        const [cx, cy] = tc(t);
+        TS.view.x = TS.cv.clientWidth / 2 - cx * TS.view.s;
+        TS.view.y = TS.cv.clientHeight / 2 - cy * TS.view.s;
+        draw();
+      }
+    };
+  }
   function showHandout(el, h) {
     let o = $('#handout', el);
     if (o) o.remove();

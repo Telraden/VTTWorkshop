@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, dmgMin, esc, icon, rollAny, toast } from './util.js';
+import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, icon, rollAny, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 // Стол: панель быстрых действий внизу (как панель макросов Foundry). 10 наборов по 10 ячеек; клавиши 1…0 — ячейки текущего набора,
 // Shift+цифра или колесо мыши над панелью — набор. На ячейку перетаскивают кнопку броска с листа (в любом окне) или из окна персонажа,
@@ -300,12 +300,49 @@ function setSet(d, abs) {
   paint();
 }
 // ---------- подключение к столу ----------
+// масштаб Windows (125%, 150%) и масштаб приложения дают дробные пиксели: ячейки разной ширины и рамки то в один,
+// то в два физических пикселя. Ширина ячейки, зазор и левый край полки подгоняются под целые физические пиксели
+function snap() {
+  const el = host;
+  if (!el || !el.isConnected) return;
+  const dpr = window.devicePixelRatio || 1,
+    px = v => snapPx(v) + 'px';
+  el.style.setProperty('--hot-w', px(48));
+  el.style.setProperty('--hot-g', px(4));
+  el.style.setProperty('--hot-b', 1 / dpr >= 0.75 ? px(1) : '1px');
+  el.style.setProperty('--hot-pad', px(36));
+  el.style.setProperty('--hot-bsk', px(46));
+  el.style.setProperty('--hot-gap', px(4));
+  const p = el.offsetParent;
+  if (!p || getComputedStyle(el).position !== 'absolute') return;
+  el.style.transform = 'none';
+  el.style.left = Math.round(((p.clientWidth - el.offsetWidth) / 2) * dpr) / dpr + 'px';
+  // рамку браузер округляет по-своему: по факту меряется край первой ячейки, полка сдвигается на остаток
+  alignTo(el, el.querySelector('.hot-s'));
+}
+let snapQ = 0;
+const snapSoon = () => {
+  if (!snapQ) snapQ = requestAnimationFrame(() => ((snapQ = 0), snap()));
+};
 async function mount(el) {
   host = el;
   await load();
   paint();
+  snapSoon();
   if (el._hot) return;
   el._hot = true;
+  addEventListener('resize', snapSoon);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(snapSoon);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+  }
+  // смена масштаба экрана (окно перенесли на другой монитор, поменяли масштаб приложения)
+  const watchDpr = () => {
+    const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    mq.addEventListener('change', () => (snapSoon(), watchDpr()), { once: true });
+  };
+  if (typeof matchMedia === 'function') watchDpr();
   el.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;

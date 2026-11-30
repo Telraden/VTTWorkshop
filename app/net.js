@@ -48,17 +48,17 @@ const COLORS = [
   ['#9fb6c8', 'сталь'],
   ['#e6f2ff', 'лед'],
 ];
-const okCol = v => (COLORS.some(([c]) => c === v) ? v : '');
+const okCol = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const dot = c => (okCol(c) ? `<i class="net-dot" style="background:${c}" aria-hidden="true"></i>` : '');
-// выбор цвета кружками; name — поле формы
+// выбор цвета: палитра (любой цвет) и готовые варианты кружками — щелчок по кружку ставит его в палитру; name — поле формы
 const colorPick = (name, cur) =>
-  `<div class="net-cols" role="radiogroup" aria-label="Цвет">${COLORS.map(
+  `<div class="net-cols"><label class="net-cpick" title="Свой цвет: открыть палитру"><input type="color" data-netcol="${name}" value="${okCol(cur) || COLORS[0][0]}" aria-label="Свой цвет"><span>Палитра</span></label>${COLORS.map(
     ([c, n]) =>
-      `<label title="${n}"><input type="radio" name="${name}" value="${c}"${c === cur ? ' checked' : ''} aria-label="${n}"><span style="background:${c}"></span></label>`
+      `<button type="button" class="net-csw${c === okCol(cur) ? ' on' : ''}" data-netsw="${name}|${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`
   ).join('')}</div>`;
 const colVal = name => {
-  const r = root && root.querySelector(`input[name="${name}"]:checked`);
-  return r ? r.value : '';
+  const r = root && root.querySelector(`input[data-netcol="${name}"]`);
+  return r ? okCol(r.value) : '';
 };
 let root = null,
   st = { host: { on: false }, client: { on: false } },
@@ -107,7 +107,7 @@ function hostHtml() {
         .join('')}</select></label>
       <div class="grid2"><label class="f">Имя ведущего<input data-netf="gmName" value="${esc(P.gmName || 'Ведущий')}"></label>\
       <label class="f">Пароль игры<input data-netf="pw" type="text" value="${esc(P.pw || '')}" placeholder="без пароля — не советую"></label></div>
-      <div class="f"><span>Твой цвет — подпись в чате и метки на карте</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
+      <div class="f"><span>Твой цвет — подпись в чате, метки на карте. Любой: палитра или готовый вариант</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
       <details class="net-more"><summary>Порт</summary><label class="f">Порт<input data-netf="port" type="number" min="1024" max="65535" value="${esc(P.port || 30777)}"></label>\
       <p class="muted small">Обычно менять не нужно. Для прямого подключения через интернет этот порт пробрасывают на роутере.</p></details>
       <div class="row gap"><button type="button" class="btn" data-net="host"${busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button></div></section>`;
@@ -368,7 +368,7 @@ function clientHtml() {
       <label class="f">Ссылка или адрес ведущего<input data-netf="url" value="${esc(P.url || '')}" placeholder="https://….trycloudflare.com или 192.168.1.5:30777"></label>
       <div class="grid2"><label class="f">Твое имя<input data-netf="name" value="${esc(P.name || '')}" placeholder="как тебя зовут за столом"></label>\
       <label class="f">Пароль игры<input data-netf="cpw" type="password" value=""></label></div>
-      <div class="f"><span>Твой цвет — подпись в чате и метки на карте. Если цвет уже занят, ведущий даст свободный</span>${colorPick('color', okCol(P.color) || COLORS[1][0])}</div>
+      <div class="f"><span>Твой цвет — подпись в чате, метки на карте, кольцо у токена. Любой: палитра или готовый вариант</span>${colorPick('color', okCol(P.color) || COLORS[1][0])}</div>
       <div class="row gap"><button type="button" class="btn" data-net="join"${busy ? ' disabled' : ''}>${icon('u-play')}Подключиться</button></div></section>`;
   const me = C.charId && (C.chars || []).find(x => x.id === C.charId),
     live = C.live,
@@ -449,6 +449,14 @@ async function onClick(e) {
   if (!b || !root || !root.contains(b)) return;
   const ds = b.dataset;
   try {
+    // готовый вариант цвета — в палитру
+    if (ds.netsw) {
+      const [nm, c] = ds.netsw.split('|'),
+        inp = root.querySelector(`input[data-netcol="${nm}"]`);
+      if (inp) inp.value = c;
+      b.parentElement.querySelectorAll('.net-csw').forEach(x => x.classList.toggle('on', x === b));
+      return;
+    }
     if (ds.netcopy) {
       await navigator.clipboard.writeText(ds.netcopy);
       return toast('Скопировано: ' + ds.netcopy);

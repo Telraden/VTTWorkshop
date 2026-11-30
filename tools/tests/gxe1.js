@@ -127,7 +127,8 @@ const { chromium } = require('playwright');
   }
   const r4 = await p.evaluate(() => ({
     del: document.querySelectorAll('[data-grec^="s|"] .g-del').length,
-    grp: [...document.querySelectorAll('.g-skt .g-grp-h th')].map(x => x.firstChild.textContent.trim()),
+    // заголовок группы — кнопка сворачивания: название без счетчика
+    grp: [...document.querySelectorAll('.g-skt .g-grp-h th')].map(x => x.textContent.replace(/\s*\d+\s*$/, '').trim()),
   }));
   eq('навыки: «убрать» у каждого без режима правки', r4.del, 4);
   eq('навыки сгруппированы по видам', r4.grp.includes('Боевые') && r4.grp.includes('Атлетика') && r4.grp.includes('Социальные'), true);

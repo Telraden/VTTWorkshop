@@ -19,9 +19,10 @@ const VER = 1;
 // видимость записей чата, которые не рассылаются всем (chat.js, VIS): только ведущему, вслепую, только себе
 const SECRET = new Set(['gm', 'blind', 'self']);
 const PING_MS = 20000;
-// цвет игрока: подпись в чате и в списке, метки на карте. Только холодные цвета (палитра приложения); чужой — первый свободный
+// цвет игрока: подпись в чате и в списке, метки на карте, кольцо у токена. Любой цвет #rrggbb — игрок выбирает сам;
+// встроенные варианты (холодные) — только подсказка и запасной цвет, если свой не задан
 const COLORS = ['#2fb8ff', '#34d6c8', '#5b8cff', '#8f7bff', '#4be08a', '#7fd3ff', '#b9a7ff', '#2ee6e6', '#9fb6c8', '#e6f2ff'];
-const colorOk = v => (COLORS.includes(String(v || '').toLowerCase()) ? String(v).toLowerCase() : '');
+const colorOk = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
 const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
@@ -103,11 +104,12 @@ module.exports = function initNet(ctx) {
     for (let k = 2; [...H.clients.values()].some(o => o !== self && o.name === nm) || nm === H.name; k++) nm = `${base} (${k})`;
     return nm;
   };
-  // цвет: выбранный, если свободен; иначе первый свободный из палитры
+  // цвет: свой — какой выбран (совпадения допускаются: выбирает сам игрок); не задан — первый свободный из вариантов
   const freeColor = (want, self) => {
-    const used = new Set([H.color, ...[...H.clients.values()].filter(o => o !== self).map(o => o.color)]),
-      w = colorOk(want);
-    return w && !used.has(w) ? w : COLORS.find(x => !used.has(x)) || w || COLORS[0];
+    const w = colorOk(want);
+    if (w) return w;
+    const used = new Set([H.color, ...[...H.clients.values()].filter(o => o !== self).map(o => o.color)]);
+    return COLORS.find(x => !used.has(x)) || COLORS[0];
   };
   const permsOf = c => {
     const by = (H.perms && H.perms.by) || {};

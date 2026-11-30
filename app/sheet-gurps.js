@@ -9,6 +9,17 @@ import { GURPS4 } from './engine-gurps.js';
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
 // VTT Workshop © Sardor Isakhodjaev
+// свернутые группы навыков на листе GURPS (по названию группы)
+let SKF = null;
+const skFold = () => {
+  if (!SKF)
+    try {
+      SKF = new Set(JSON.parse(localStorage.getItem('vtt:skfold') || '[]'));
+    } catch (e) {
+      SKF = new Set();
+    }
+  return SKF;
+};
 const GSheet = (() => {
   let S,
     C,
@@ -490,7 +501,12 @@ const GSheet = (() => {
           L.length
             ? HTM`<table class="g-sk g-skt${L.length > 9 ? ' g-sk2' : ''}"><thead>${`<tr><th>Навык</th><th title="Уровень относительно атрибута">Отн.</th><th title="Вложено очков">Оч.</th><th title="Уровень навыка">Ур.</th></tr>`.repeat(L.length > 9 ? 2 : 1)}</thead>${G2.map(
                 ([g, X]) =>
-                  `<tbody>${g ? `<tr class="g-grp-h"><th colspan="4">${esc(g)} <small>${X.length}</small></th></tr>` : ''}${X.map(tr).join('')}</tbody>`
+                  // группа сворачивается щелчком по заголовку; что свернуто — помнит это приложение (для всех персонажей)
+                  `<tbody${g && skFold().has(g) ? ' class="fold"' : ''}>${
+                    g
+                      ? `<tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc(g)}" aria-expanded="${!skFold().has(g)}" title="Свернуть или развернуть группу">${icon('u-chevron-down')}${esc(g)} <small>${X.length}</small></button></th></tr>`
+                      : ''
+                  }${g && skFold().has(g) ? '' : X.map(tr).join('')}</tbody>`
               ).join('')}\
               </table>`
             : '<p class="muted">Нет навыков. Добавь во вкладке «Создание».</p>'
@@ -1581,6 +1597,17 @@ const GSheet = (() => {
           x.tabs = (x.tabs || (x.tab ? [x.tab] : [])).filter(t => t !== n);
           delete x.tab;
           if (!x.tabs.length) delete x.tabs;
+        }
+        return save(true);
+      }
+      if (b.dataset.gskfold !== undefined) {
+        const F = skFold(),
+          g = b.dataset.gskfold;
+        F.has(g) ? F.delete(g) : F.add(g);
+        try {
+          localStorage.setItem('vtt:skfold', JSON.stringify([...F]));
+        } catch (e) {
+          /* без запоминания */
         }
         return save(true);
       }

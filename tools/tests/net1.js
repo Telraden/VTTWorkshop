@@ -421,14 +421,20 @@ const PORT = 30991;
     );
     await p.evaluate(() => api.netMe({ name: 'Мастер' }));
     ok('ник ведущего занять нельзя', await wait(async () => (await p.evaluate(() => api.netStatus())).client.name === 'Мастер (2)'));
-    await p.evaluate(() => api.netMe({ name: 'Вася', color: '#ff0000' }));
+    // цвет — любой из палитры (игрок выбирает сам); не цвет — не принимается, остается прежний
+    await p.evaluate(() => api.netMe({ name: 'Вася', color: '#c0392b' }));
     ok(
-      'теплый или чужой цвет не принимается — остается прежний',
+      'свой цвет из палитры принимается (любой)',
       await wait(async () => {
         const C = (await p.evaluate(() => api.netStatus())).client;
-        return C.name === 'Вася' && C.color === '#8f7bff';
+        return C.name === 'Вася' && C.color === '#c0392b';
       })
     );
+    await p.evaluate(() => api.netMe({ name: 'Вася', color: 'red' }));
+    await new Promise(r => setTimeout(r, 800));
+    ok('не цвет не принимается — остается прежний', (await p.evaluate(() => api.netStatus())).client.color === '#c0392b');
+    await p.evaluate(() => api.netMe({ name: 'Вася', color: '#8f7bff' }));
+    await wait(async () => (await p.evaluate(() => api.netStatus())).client.color === '#8f7bff');
     await h.evaluate(
       () => (
         (window.__mk = []),

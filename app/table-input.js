@@ -84,8 +84,15 @@ function makeInput(T) {
         ld = TS.lastDown,
         dbl = ld && now - ld.t < 350 && Math.hypot(e.clientX - ld.x, e.clientY - ld.y) < 8;
       TS.lastDown = { t: now, x: e.clientX, y: e.clientY };
-      if (TS.net && e.button === 0 && (e.ctrlKey || dbl)) {
+      if (TS.net && e.button === 0 && (e.ctrlKey || dbl || TS.markMode)) {
         TS.lastDown = null;
+        // режим «Метка» с панели — на один щелчок
+        if (TS.markMode) {
+          TS.markMode = false;
+          TS.cv.style.cursor = '';
+          const mb = document.querySelector('.pl-bar [data-plb="mark"]');
+          if (mb) mb.classList.remove('on');
+        }
         TS.marks.push({ x, y, sid: TS.sc && TS.sc.id, name: TS.netName || '', color: TS.netColor || '', t: now });
         if (api.netMark) api.netMark({ x, y, sid: TS.sc && TS.sc.id });
         draw();
