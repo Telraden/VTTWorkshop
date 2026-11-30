@@ -1,8 +1,11 @@
 import { G$ } from './reg.js';
 import { cvFont } from './util.js';
 import { Conds } from './conds.js';
-import { TS } from './table-state.js';
+import { TS, layerOf, pickable } from './table-state.js';
 import { MAN } from './combat.js';
+import { Doors } from './table-doors.js';
+import { TableProps } from './table-props.js';
+import { floorTex, wallTex, pattern } from './wall-mats.js';
 import { sideColor } from './token-side.js';
 import { Facing } from './table-facing.js';
 // Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
@@ -44,6 +47,8 @@ function makeDraw(T) {
     if (m) TS.ctx.drawImage(m, 0, 0, TS.sc.w, TS.sc.h);
     drawGrid();
     drawDrawings();
+    drawWallTex();
+    T.drawRubble(TS.ctx, TS.sc);
     (TS.sc.templates || []).forEach(t => T.drawTpl(t, false));
     T.fx.under();
     if (!TS.player) {
@@ -83,9 +88,28 @@ function makeDraw(T) {
                   : []
         );
         TS.ctx.beginPath();
-        TS.ctx.moveTo(w.x1, w.y1);
-        TS.ctx.lineTo(w.x2, w.y2);
-        TS.ctx.stroke();
+        if (w.door) {
+          // дверь: створка на петле поворачивается при открытии; проем открытой двери — тонким пунктиром
+          const [a, b, c2, d2] = Doors.leaf(w);
+          TS.ctx.moveTo(a, b);
+          TS.ctx.lineTo(c2, d2);
+          TS.ctx.stroke();
+          if (Doors.angle(w) > 0.05) {
+            TS.ctx.save();
+            TS.ctx.globalAlpha = 0.35;
+            TS.ctx.lineWidth = 1.5 / TS.view.s;
+            TS.ctx.setLineDash([4 * k, 4 * k]);
+            TS.ctx.beginPath();
+            TS.ctx.moveTo(w.x1, w.y1);
+            TS.ctx.lineTo(w.x2, w.y2);
+            TS.ctx.stroke();
+            TS.ctx.restore();
+          }
+        } else {
+          TS.ctx.moveTo(w.x1, w.y1);
+          TS.ctx.lineTo(w.x2, w.y2);
+          TS.ctx.stroke();
+        }
         TS.ctx.setLineDash([]);
       }
       // высота стен подписью посередине (как в Wall Height): в режиме стен и у выбранной
@@ -136,7 +160,24 @@ function makeDraw(T) {
     reachRings();
     drawTurnStart();
     bossBar();
-    for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc || t.party) drawToken(t);
+    // слои: токены слоя карты — под остальными, слоя ведущего — только у ведущего, передний план — над всеми
+    const lay = t => layerOf(t, true);
+    for (const t of TS.sc.tokens) if (lay(t) === 'map' && (!TS.player || !t.hidden)) drawToken(t);
+    for (const t of TS.sc.tokens) {
+      const L = lay(t);
+      if (L === 'tok' && (!TS.player || t.charId || t.pc || t.party)) drawToken(t);
+      else if (L === 'gm' && !TS.player) {
+        TS.ctx.save();
+        TS.ctx.globalAlpha = 0.5;
+        drawToken(t);
+        TS.ctx.restore();
+      }
+    }
+    const fore = () => {
+      drawDrawings(true);
+      for (const t of TS.sc.tokens) if (lay(t) === 'fore' && (!TS.player || !t.hidden)) drawToken(t);
+    };
+    if (!TS.player) fore();
     // разведанное копится, даже когда ведущий не смотрит туман: иначе в сохранение ушла бы старая канва
     // (когда туман не показан, считаем с задержкой, чтобы не тормозить перетаскивание)
     const fogOn = T.fogOn(),
@@ -165,8 +206,25 @@ function makeDraw(T) {
         TS.ctx.globalAlpha = 1;
       }
     }
-    if (TS.player) for (const t of TS.sc.tokens.filter(t => !t.hidden && (t.charId || t.pc || !fogOn || seesToken(t)))) drawToken(t, true); // токены поверх тумана, если их видно
+    if (TS.player)
+      for (const t of TS.sc.tokens.filter(t => !t.hidden && layerOf(t, true) === 'tok' && (t.charId || t.pc || !fogOn || seesToken(t))))
+        drawToken(t, true); // токены поверх тумана, если их видно
+    if (TS.player) fore();
+    T.vfxDraw();
     drawDoorMarks();
+    // наведение эффекта: пунктир от источника до мыши
+    if (TS.drag && TS.drag.vfx && TS.drag.mx != null) {
+      const k = 1 / TS.view.s;
+      TS.ctx.save();
+      TS.ctx.strokeStyle = 'rgba(234,246,255,.8)';
+      TS.ctx.lineWidth = 2 * k;
+      TS.ctx.setLineDash([7 * k, 5 * k]);
+      TS.ctx.beginPath();
+      TS.ctx.moveTo(TS.drag.x, TS.drag.y);
+      TS.ctx.lineTo(TS.drag.mx, TS.drag.my);
+      TS.ctx.stroke();
+      TS.ctx.restore();
+    }
     T.fx.over();
     T.fog.drawCursor();
     // зажатый Alt (как в Foundry): у ведущего подсвечиваются все токены с именами, скрытые — пунктиром
@@ -293,7 +351,38 @@ function makeDraw(T) {
     T.fx.kick();
   }
 
+  // стены с материалом — картинкой материала (assets/walls/<материал>.webp), видны всем как часть карты.
+  // Толщина — по стене (дюймы; клетка — ярд), но не тоньше 6 точек. Нет картинки — ничего не рисуется (как раньше)
+  function drawWallTex() {
+    const c = TS.ctx,
+      cl = T.cell();
+    for (const w of TS.sc.walls || []) {
+      if (!w.mat || w.kind === 'invis' || (w.door && w.open)) continue;
+      const im = wallTex(w.mat);
+      if (!im) continue;
+      const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1),
+        th = Math.max(6, ((Number(w.thick) || 6) / 36) * cl);
+      c.save();
+      c.translate(w.x1, w.y1);
+      c.rotate(Math.atan2(w.y2 - w.y1, w.x2 - w.x1));
+      const p = pattern(c, im),
+        k = th / im.height;
+      if (p.setTransform) p.setTransform(new DOMMatrix().scale(k, k));
+      c.fillStyle = p;
+      c.fillRect(0, -th / 2, L, th);
+      c.restore();
+    }
+  }
   function drawShape(d, preview) {
+    // разбитый объект карты: бледнее и пунктиром (обзор больше не закрывает)
+    if (d.broken && !preview) {
+      TS.ctx.save();
+      TS.ctx.globalAlpha *= 0.45;
+      TS.ctx.setLineDash([6 / TS.view.s, 5 / TS.view.s]);
+      drawShape({ ...d, broken: false }, false);
+      TS.ctx.restore();
+      return;
+    }
     TS.ctx.save();
     if (d.gm) TS.ctx.globalAlpha = 0.55;
     TS.ctx.strokeStyle = d.color;
@@ -311,7 +400,18 @@ function makeDraw(T) {
         TS.ctx.beginPath();
         pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
         if (closed) TS.ctx.closePath();
-        if (d.fill && closed) {
+        // покрытие пола (доски, камень, трава…): картинка assets/floors/<вид>.webp узором; нет картинки — цвет заливки
+        const fl = d.pat && closed && floorTex(d.pat);
+        if (fl) {
+          TS.ctx.save();
+          // плитка пола — 2 × 2 клетки сцены
+          const pt = pattern(TS.ctx, fl),
+            k = (2 * T.cell()) / fl.width;
+          if (pt.setTransform) pt.setTransform(new DOMMatrix().scale(k, k));
+          TS.ctx.fillStyle = pt;
+          TS.ctx.fill();
+          TS.ctx.restore();
+        } else if ((d.fill || d.pat) && closed) {
           TS.ctx.globalAlpha *= 0.35;
           TS.ctx.fill();
           TS.ctx.globalAlpha = d.gm ? 0.55 : 1;
@@ -360,11 +460,20 @@ function makeDraw(T) {
     const P = T.shapePts(d).pts;
     return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
   }
-  function drawDrawings() {
+  // рисунки слоя карты и ведущего (передний план — отдельно, над токенами); слой ведущего у ведущего — полупрозрачным
+  function drawDrawings(fore = false) {
     for (const d of TS.sc.drawings || []) {
-      if (d.gm && TS.player) continue;
-      drawShape(d);
+      const L = layerOf(d, false);
+      if ((L === 'fore') !== fore) continue;
+      if (L === 'gm' && TS.player) continue;
+      if (L === 'gm') {
+        TS.ctx.save();
+        TS.ctx.globalAlpha = 0.55;
+        drawShape(d);
+        TS.ctx.restore();
+      } else drawShape(d);
     }
+    if (fore) return;
     if (TS.drag && TS.drag.shape) drawShape(TS.drag.shape, true);
     if (TS.drag && TS.drag.wshape) {
       TS.ctx.save();
@@ -396,7 +505,7 @@ function makeDraw(T) {
   function drawingAt(x, y) {
     const tol = 10 / TS.view.s;
     return [...(TS.sc.drawings || [])].reverse().find(d => {
-      if (d.gm && TS.player) return false;
+      if (!pickable(d, false)) return false;
       const b = bbox(d);
       if (d.type === 'text' || (d.fill && T.shapePts(d).closed))
         return x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol;
@@ -439,36 +548,15 @@ function makeDraw(T) {
   // двери, отмеченные значком у игроков (настройка сцены «Двери видны игрокам значками»): тайные не отмечаются;
   // seen — только те, чью середину сейчас видно (так рисует окно игроков)
   function doorMarks(seen) {
-    if (!TS.sc || !TS.sc.doorMarks) return [];
+    if (!TS.sc || TS.sc.doorMarks === false) return [];
     return TS.sc.walls.filter(w => w.door && !w.secret && (!seen || !T.fogOn() || seesPoint((w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2)));
   }
+  // значок двери под мышью (table-doors.js)
+  const doorAt = (x, y) => Doors.at(x, y, seesPoint, T.fogOn());
   function drawDoorMarks() {
-    if (!(TS.player || TS.preview)) return;
-    const c = TS.ctx,
-      k = 1 / TS.view.s,
-      r = 9 * k;
-    c.save();
-    for (const w of doorMarks(true)) {
-      const x = (w.x1 + w.x2) / 2,
-        y = (w.y1 + w.y2) / 2;
-      c.fillStyle = 'rgba(8,18,26,.88)';
-      c.strokeStyle = w.open ? '#5ee8dc' : '#bfe6f7';
-      c.lineWidth = 1.6 * k;
-      c.beginPath();
-      c.rect(x - r, y - r, 2 * r, 2 * r);
-      c.fill();
-      c.stroke();
-      // створка: закрытая — сплошная, открытая — только рамка проема
-      c.beginPath();
-      if (w.open) c.rect(x - r * 0.45, y - r * 0.6, r * 0.9, r * 1.2);
-      else {
-        c.rect(x - r * 0.45, y - r * 0.6, r * 0.9, r * 1.2);
-        c.fillStyle = '#bfe6f7';
-        c.fill();
-      }
-      c.stroke();
-    }
-    c.restore();
+    Doors.draw(TS.ctx, seesPoint, T.fogOn());
+    // створка еще поворачивается — следующий кадр
+    if (Doors.busy()) requestAnimationFrame(() => T.draw());
   }
   const seesToken = t => seesPoint(...T.tc(t));
   function seesPoint(x, y) {
@@ -753,20 +841,47 @@ function makeDraw(T) {
     c.restore();
   }
   function drawToken(t, over) {
-    if (t.hidden && TS.player) return;
+    if ((t.hidden || layerOf(t, true) === 'gm') && TS.player) return;
+    // обстановка: стол, шкаф, сундук… — картинкой по материалу
+    if (t.prop) {
+      const [px, py] = T.tc(t);
+      return TableProps.draw(TS.ctx, t, px, py, T.cell());
+    }
+    // вещь на полу — плитка со значком предмета
+    if (t.ground) {
+      const [gx, gy] = T.tc(t);
+      return T.items.drawGround(TS.ctx, t, gx, gy, t.size * T.cell(), t.img ? T.img(t.img) : null);
+    }
     const s = t.size * T.cell(),
       ch = t.charId && TS.chars[t.charId],
       src = t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)),
       im = T.img(src);
     TS.ctx.save();
     if (t.hidden) TS.ctx.globalAlpha = 0.45;
-    const [cx, cy] = T.tc(t);
-    TS.ctx.beginPath();
-    TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
-    TS.ctx.closePath();
-    TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#33306e');
-    TS.ctx.fill();
-    if (im) {
+    const [cx, cy] = T.tc(t),
+      // токен из мастерской с прозрачной формой: рисуется своей формой, кольца идут по ее контуру
+      P = im ? Facing.profile(im) : null,
+      // контур токена: окружность или форма картинки, с отступом pad
+      outline = pad => {
+        TS.ctx.beginPath();
+        if (P) {
+          Facing.arcPath(TS.ctx, P, cx, cy, s / 2, pad, 0, 360);
+          TS.ctx.closePath();
+        } else TS.ctx.arc(cx, cy, s / 2 - 2 + pad, 0, 7);
+      };
+    if (P) {
+      const k = Math.min(s / im.width, s / im.height);
+      TS.ctx.drawImage(im, cx - (im.width * k) / 2, cy - (im.height * k) / 2, im.width * k, im.height * k);
+    } else {
+      TS.ctx.beginPath();
+      TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
+      TS.ctx.closePath();
+      TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#33306e');
+      TS.ctx.fill();
+    }
+    if (P) {
+      /* форма уже нарисована */
+    } else if (im) {
       TS.ctx.save();
       TS.ctx.clip();
       const r = Math.max(s / im.width, s / im.height);
@@ -792,17 +907,19 @@ function makeDraw(T) {
     TS.ctx.lineWidth = (t === TS.sel ? 4 : 2.5) / Math.min(1, TS.view.s);
     // кольцо по стороне токена (token-side.js); выбранный и ходящий токены выделяются поверх
     TS.ctx.strokeStyle = active ? '#eaf6ff' : t === TS.sel ? '#5ee8dc' : sideColor(t, TS.player);
-    TS.ctx.beginPath();
-    TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
+    outline(P ? 1 / Math.min(1, TS.view.s) : 0);
     TS.ctx.stroke();
     // сетевая игра: персонаж подключенного игрока — тонкое внешнее кольцо цвета этого игрока
     // направление взгляда: стрелка у края токена; у выделенного (или у всех — настройка сцены) — сектора: перед, бока, тыл
+    // круг обзора (GURPS): зеленый — видит прямо, желтый — защита со штрафом, красный — слепая зона; размер — по токену;
+    // пока токен не повернули — ровное серое кольцо
+    if (Facing.ringOn(t))
+      Facing.ring(TS.ctx, t, cx, cy, P ? s / 2 : s / 2 - 2, 6.5 / Math.min(1, TS.view.s), 3.5 / Math.min(1, TS.view.s), P);
     if (Facing.has(t)) {
       const c = TS.ctx,
-        f = Number(t.face),
-        vs = Math.min(1, TS.view.s),
-        sel = t === TS.sel || (Array.isArray(TS.multi) && TS.multi.includes(t));
-      if (sel || TS.sc.faceAll) {
+        f = Facing.f(t),
+        vs = Math.min(1, TS.view.s);
+      if (TS.sc.faceAll && !Facing.ringOn(t)) {
         const R = s / 2 + s * 0.9,
           h = Facing.half(t),
           seg = (mid, half, [r, g, b], a) => {
@@ -823,7 +940,7 @@ function makeDraw(T) {
       }
       // стрелка: треугольник на краю токена
       const a = ((f - 90) * Math.PI) / 180,
-        r0 = s / 2 + 1 / vs,
+        r0 = (P ? (s / 2) * Facing.pr(P, f) : s / 2) + 1 / vs,
         w = Math.max(5, s * 0.13);
       c.beginPath();
       c.moveTo(cx + Math.cos(a) * (r0 + w * 1.3), cy + Math.sin(a) * (r0 + w * 1.3));
@@ -841,8 +958,7 @@ function makeDraw(T) {
       const [r, g, b] = rgbOf(own);
       TS.ctx.lineWidth = 2 / Math.min(1, TS.view.s);
       TS.ctx.strokeStyle = `rgba(${r},${g},${b},0.95)`;
-      TS.ctx.beginPath();
-      TS.ctx.arc(cx, cy, s / 2 + 2 / Math.min(1, TS.view.s), 0, 7);
+      outline(2 / Math.min(1, TS.view.s) + (P ? 1 : 0));
       TS.ctx.stroke();
     }
     Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s);
@@ -1008,6 +1124,6 @@ function makeDraw(T) {
     return o;
   }
 
-  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, tokenBars };
+  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, doorAt, tokenBars };
 }
 export { makeDraw };

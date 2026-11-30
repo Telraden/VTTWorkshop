@@ -5,6 +5,8 @@ import { Enc } from './table-enc.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { MAN, manText } from './combat.js';
+import { PHASES } from './table-sky.js';
+import { HouseGen } from './house-gen.js';
 // Стол: обработчики нажатий и полей ввода в панелях.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeEvents(T) {
@@ -70,6 +72,51 @@ function makeEvents(T) {
         if (api.netTurn) api.netTurn({ tokenId: A.id });
         return toast('Ход закончен — ведущий передаст его дальше');
       }
+    }
+    // список сцен слева сверху: открыть или свернуть
+    if (b.dataset.tsnav) return T.snav.toggle();
+    // стихия эффекта (строка инструмента «Эффекты»)
+    if (b.dataset.tvfxel) {
+      TS.vfx = TS.vfx || { k: 'cone', el: 'fire', r: 2 };
+      TS.vfx.el = b.dataset.tvfxel;
+      $('.tb-sub', TS.root).innerHTML = subBar();
+      return;
+    }
+    // активный слой (как в Roll20): выбор сбрасывается, выбирать можно только объекты этого слоя
+    if (b.dataset.tlayer) {
+      TS.layer = b.dataset.tlayer;
+      TS.sel = TS.selDraw = null;
+      TS.multi = [];
+      TS.root.querySelectorAll('[data-tlayer]').forEach(x => {
+        x.classList.toggle('on', x.dataset.tlayer === TS.layer);
+        x.setAttribute('aria-pressed', x.dataset.tlayer === TS.layer);
+      });
+      toast({ tok: 'Слой токенов', gm: 'Слой ведущего: игроки его не видят', map: 'Слой карты', fore: 'Передний план' }[TS.layer]);
+      panel();
+      return draw();
+    }
+    // перенести выбранное на другой слой (поле «Слой» у токена, рисунка или группы)
+    if (b.dataset.tmovelay) {
+      const L = b.dataset.tmovelay,
+        G = TS.multi.length ? TS.multi : TS.sel ? [TS.sel] : [],
+        D = TS.selDraw ? [TS.selDraw] : [];
+      for (const t of G)
+        if (L === 'tok') delete t.layer;
+        else t.layer = L;
+      for (const d of D) {
+        if (L === 'map') delete d.layer;
+        else d.layer = L;
+        if (L === 'gm') d.gm = true;
+        else delete d.gm;
+      }
+      TS.sel = TS.selDraw = null;
+      TS.multi = [];
+      TS.dirtyVis = true;
+      save();
+      push();
+      panel();
+      draw();
+      return toast(`Перенесено на слой: ${{ tok: 'токены', gm: 'ведущего', map: 'карты', fore: 'передний план' }[L]}`);
     }
     if (b.dataset.ttool) {
       // «Линейка» в группе «Токены» — инструмент шаблонов с формой «линия»
@@ -255,10 +302,36 @@ function makeEvents(T) {
       const s = TS.store.scenes.find(x => x.id === b.dataset.tscene);
       return s ? goScene(s) : null;
     }
+    // настройки сцены — отдельным видом вкладки «Сцены»; чужая сцена сначала открывается
+    if (b.dataset.tsset) {
+      const s = TS.store.scenes.find(x => x.id === b.dataset.tsset);
+      if (!s) return;
+      ui.scView = 'set';
+      if (s !== TS.sc) return goScene(s);
+      return panel();
+    }
+    if (b.dataset.tsback) {
+      ui.scView = '';
+      return panel();
+    }
+    // время суток одним щелчком (мини-панель «Атмосфера»)
+    if (b.dataset.tphase) {
+      const P = (PHASES.find(x => x[0] === b.dataset.tphase) || [])[2];
+      if (!P) return;
+      for (const [k, v] of Object.entries(P))
+        if (v === null) delete TS.sc[k];
+        else TS.sc[k] = v;
+      TS.dirtyVis = true;
+      save();
+      panel();
+      return draw();
+    }
     if (b.dataset.tsnew) {
       const s = blankScene('Сцена ' + (TS.store.scenes.filter(inCampScene).length + 1));
       if (TS.store.camp) s.camp = TS.store.camp;
       TS.store.scenes.push(s);
+      // новая сцена сразу открывается в настройках (как в Foundry): название, карта, сетка
+      ui.scView = 'set';
       return goScene(s);
     }
     if (b.dataset.tsdel) {
@@ -475,7 +548,87 @@ function makeEvents(T) {
     }
     if (b.dataset.tvs && TS.sel) return versus(TS.sel, b);
     if (b.dataset.txp) return xpDialog(b);
-    if (b.dataset.tgive && TS.sel) return give(TS.sel);
+    if (b.dataset.tgive && TS.sel) {
+      // на пол или в контейнер рядом — table-items.js
+      const w = ($('[data-tgvw]', TS.root) || {}).value || '';
+      if (w === '@floor' || w.startsWith('@c:'))
+        return T.items.give(
+          TS.sel,
+          TS.chars[TS.sel.charId],
+          Number(($('[data-tgvi]', TS.root) || {}).value),
+          Number(($('[data-tgvn]', TS.root) || {}).value) || 1,
+          w === '@floor' ? '@floor' : w.slice(3)
+        );
+      return give(TS.sel);
+    }
+    // перевернуть или поставить стол, лавку, стул
+    if (b.dataset.tflip && TS.sel && TS.sel.prop) {
+      TS.sel.prop.flip = !TS.sel.prop.flip;
+      if (!TS.sel.prop.flip) delete TS.sel.prop.flip;
+      save(true);
+      push();
+      panel();
+      toast(TS.sel.prop.flip ? `${TS.sel.name} перевернут: низкое укрытие` : `${TS.sel.name} снова стоит`);
+      return draw();
+    }
+    // вещь из контейнера — убрать
+    if (b.dataset.tcontx && TS.sel && TS.sel.items) {
+      TS.sel.items.splice(Number(b.dataset.tcontx), 1);
+      save();
+      push();
+      return panel();
+    }
+    // предмет обстановки — в центр видимой части карты, на слой карты
+    if (b.dataset.tpropadd) {
+      const [cx, cy] = T.viewCenter(),
+        c = cell(),
+        t = T.props.make(b.dataset.tpropadd, Math.round(cx / c) * c, Math.round(cy / c) * c);
+      if (!t) return;
+      TS.sc.tokens.push(t);
+      TS.layer = 'map';
+      TS.root.querySelectorAll('[data-tlayer]').forEach(x => x.classList.toggle('on', x.dataset.tlayer === 'map'));
+      TS.sel = t;
+      save();
+      push();
+      panel();
+      toast(`${t.name}: на слое карты`);
+      return draw();
+    }
+    // построить дом в выбранной области: комнаты, стены с дверями, полы и мебель
+    if (b.dataset.thouse && TS.selDraw) {
+      const B = T.bbox(TS.selDraw),
+        Hh = HouseGen.buildHouse(TS.houseK || 'house', B, cell(), {
+          style: TS.furnS || 'wood',
+          wall: TS.houseW || 'wood',
+          seed: Date.now(),
+        });
+      if (!Hh.rooms.length) return toast('Область мала для дома', 'bad');
+      TS.sc.drawings = TS.sc.drawings.filter(d => d !== TS.selDraw);
+      TS.sc.drawings.unshift(...Hh.drawings);
+      TS.sc.walls.push(...Hh.walls);
+      TS.sc.tokens.push(...Hh.tokens);
+      TS.selDraw = null;
+      TS.dirtyVis = true;
+      save();
+      push();
+      panel();
+      draw();
+      return toast(
+        `Построено: комнат ${Hh.rooms.length} (${Hh.rooms.map(r => HouseGen.TYPES[r.type][0].toLowerCase()).join(', ')}), предметов ${Hh.tokens.length}`
+      );
+    }
+    // расставить обстановку в выбранной области по правилам типа комнаты
+    if (b.dataset.tfurn && TS.selDraw) {
+      const B = T.bbox(TS.selDraw),
+        doors = TS.sc.walls.filter(w => w.door).map(w => ({ x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2 })),
+        L = HouseGen.furnishRoom(TS.furnK || 'hall', B, cell(), { style: TS.furnS || 'wood', doors, seed: Date.now() });
+      if (!L.length) return toast('Не поместилось: комната слишком мала', 'bad');
+      TS.sc.tokens.push(...L);
+      save();
+      push();
+      draw();
+      return toast(`Расставлено: ${L.length}. Предметы — на слое карты`);
+    }
     if (b.dataset.tflgo) {
       const s = floorNext(Number(b.dataset.tflgo));
       return s ? goScene(s) : null;
@@ -585,6 +738,28 @@ function makeEvents(T) {
       if (t) t.hidden = !t.hidden;
       TS.dirtyVis = true;
       save();
+      panel();
+      return draw();
+    }
+    // повержен (череп в строке трекера): ставит или снимает «Без сознания» (нет такого состояния — «Мертв»)
+    if (b.dataset.tcdown) {
+      for (const r of T.initGroup(b.dataset.tcdown)) {
+        const t = TS.sc.tokens.find(x => x.id === r.tid);
+        if (!t) continue;
+        const ch = t.charId && TS.chars[t.charId],
+          h = ch ? ch.data : t,
+          eng = Conds.eng(ch ? ch.system : TS.sc.csys);
+        if (T.multi.isDown(t)) {
+          for (const k of ['unconscious', 'dead', 'dying', 'down']) if (Conds.has(h, k)) Conds.remove(h, k);
+        } else {
+          const L = Conds.list(eng),
+            d = L.find(x => x.id === 'unconscious') || L.find(x => /без сознания/i.test(x.name)) || L.find(x => x.id === 'dead');
+          if (d) Conds.add(eng, h, d.id);
+        }
+        if (ch) api.charSave(ch);
+      }
+      save();
+      push();
       panel();
       return draw();
     }
@@ -1111,7 +1286,7 @@ function makeEvents(T) {
     if (t.dataset.twx) {
       const k = t.dataset.twx,
         w = (TS.sc.weather = TS.sc.weather || {});
-      w[k] = k === 'n' ? Number(t.value) : t.value;
+      w[k] = ['n', 'wind', 'freq'].includes(k) ? Number(t.value) : t.value;
       if (!w.kind) delete TS.sc.weather;
       save();
       if (k === 'kind' && fin) panel();
@@ -1122,6 +1297,31 @@ function makeEvents(T) {
       TS.wallDef = TS.wallDef || {};
       if (t.value === '') delete TS.wallDef[t.dataset.twdef];
       else TS.wallDef[t.dataset.twdef] = Number(t.value);
+      return;
+    }
+    // материал, толщина, СП и ЕЖ стены
+    if (t.dataset.twm && TS.selWall) {
+      const w = TS.selWall,
+        k = t.dataset.twm;
+      if (k === 'mat') {
+        if (t.value) w.mat = t.value;
+        else delete w.mat;
+        const M = T.wallMats.matOf(w.mat);
+        if (M && M[3].length && !M[3].some(x => x[1] === Number(w.thick))) w.thick = M[3][0][1];
+      } else if (t.value === '') delete w[k];
+      else w[k] = Number(t.value) || 0;
+      save();
+      push();
+      if (k === 'mat' || k === 'thick') panel();
+      return draw();
+    }
+    if (t.dataset.tvfxr) {
+      TS.vfx = TS.vfx || { k: 'burst', el: 'fire', r: 2 };
+      TS.vfx.r = Math.max(0.5, Math.min(12, Number(t.value) || 2));
+      return;
+    }
+    if (t.dataset.tbreakr) {
+      TS.breakR = Math.max(0.25, Math.min(6, Number(t.value) || 0.75));
       return;
     }
     if (t.dataset.tsel) {
@@ -1139,6 +1339,10 @@ function makeEvents(T) {
       if (k === 'draw') {
         TS.drawMode = v;
         TS.drag = null;
+      }
+      if (k === 'vfxk' || k === 'vfxel') {
+        TS.vfx = TS.vfx || { k: 'burst', el: 'fire', r: 2 };
+        TS.vfx[k === 'vfxk' ? 'k' : 'el'] = v;
       }
       $('.tb-sub', TS.root).innerHTML = subBar();
       return;
@@ -1232,7 +1436,22 @@ function makeEvents(T) {
       TS.sel[t.dataset.tt] = t.type === 'checkbox' ? t.checked : t.dataset.tt === 'size' ? Math.max(0.5, Number(t.value) || 1) : t.value;
       TS.dirtyVis = true;
       save();
+      // «Открывается» показывает или прячет содержимое
+      if (t.dataset.tt === 'cont') panel();
       return draw();
+    }
+    // материал предмета обстановки — меняет картинку
+    if (TS.sel && TS.sel.prop && t.dataset.tpmat) {
+      TS.sel.prop.mat = t.value;
+      save();
+      push();
+      return draw();
+    }
+    // тип комнаты для расстановки обстановки
+    if (t.dataset.tfurnk || t.dataset.tfurns || t.dataset.thousek || t.dataset.thousew) {
+      const k = t.dataset.tfurnk ? 'furnK' : t.dataset.tfurns ? 'furnS' : t.dataset.thousek ? 'houseK' : 'houseW';
+      TS[k] = t.value;
+      return;
     }
     if (TS.sel && (t.dataset.tb2 || t.dataset.tb3)) {
       const k = t.dataset.tb2 ? 'b2' : 'b3',

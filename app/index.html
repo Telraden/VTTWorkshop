@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/ux-sheet-dnd-pf2.css">
 <link rel="stylesheet" href="css/ux-table.css">
 <link rel="stylesheet" href="css/ux-net.css">
+<link rel="stylesheet" href="css/ux-0039.css">
 <link rel="icon" href="assets/brand/app-icon-256.png">
 </head>
 <body>
@@ -387,7 +388,7 @@
 <div class="dice" id="dice" hidden role="status" aria-live="polite">
   <div class="dice-t" id="dTitle"></div><div class="dice-f" id="dFaces"></div>
   <div class="dice-r" id="dTotal"></div><div class="dice-d" id="dDetail"></div><div class="dice-a" id="dAct"></div>
-  <button class="btn ghost" id="dClose" type="button">Закрыть</button>
+  <button class="btn ghost" id="dClose" type="button" title="Закрыть (Esc)" aria-label="Закрыть">×</button>
 </div>
 <script type="module" src="api.js"></script>
 <script type="module" src="u-base.js"></script>
@@ -441,12 +442,25 @@
 <script type="module" src="table-vision.js"></script>
 <script type="module" src="table-ruler.js"></script>
 <script type="module" src="table-zones.js"></script>
+<script type="module" src="wall-mats.js"></script>
+<script type="module" src="dir-list.js"></script>
+<script type="module" src="table-sky.js"></script>
+<script type="module" src="table-doors.js"></script>
+<script type="module" src="props.js"></script>
+<script type="module" src="house-gen.js"></script>
+<script type="module" src="table-props.js"></script>
+<script type="module" src="table-vfx.js"></script>
+<script type="module" src="table-break.js"></script>
+<script type="module" src="table-items.js"></script>
+<script type="module" src="table-users.js"></script>
+<script type="module" src="table-snav.js"></script>
+<script type="module" src="cal-edit.js"></script>
+<script type="module" src="dmg-apply.js"></script>
 <script type="module" src="table-panels.js"></script>
 <script type="module" src="table-events.js"></script>
 <script type="module" src="table-input.js"></script>
 <script type="module" src="table-draw.js"></script>
 <script type="module" src="table-fog.js"></script>
-<script type="module" src="table-sky.js"></script>
 <script type="module" src="table-fx.js"></script>
 <script type="module" src="travel-rules.js"></script>
 <script type="module" src="encounter-rules.js"></script>

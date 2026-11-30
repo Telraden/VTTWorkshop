@@ -26,6 +26,14 @@ import { makeAmb } from './table-amb.js';
 import { makeMenus } from './table-menus.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { Enc } from './table-enc.js';
+import { Vfx } from './table-vfx.js';
+import { Items } from './table-items.js';
+import { Users } from './table-users.js';
+import { SNav } from './table-snav.js';
+import { TableProps } from './table-props.js';
+import { Props } from './props.js';
+import * as WallMats from './wall-mats.js';
+import { breakAt, drawRubble } from './table-break.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Table: () => Table });
 // Стол (VTT): сцены с картой и сеткой, токены, линейка, стены и двери, свет, зрение и туман войны, бой и инициатива, окно для игроков.
@@ -38,7 +46,61 @@ const Table = (() => {
   // что открыто в интерфейсе стола: левая и правая панели, выпадающие блоки
 
   // части стола вынесены в отдельные модули-фабрики (attack.js, table-*.js); им нужны сцена, персонажи и функции стола — доступ через этот объект
+  // картинка обстановки, стены или пола загрузилась — перерисовать стол (не чаще раза в 100 мс)
+  let texT = 0;
+  document.addEventListener('vtt-tex', () => {
+    if (texT) return;
+    texT = setTimeout(() => {
+      texT = 0;
+      if (TS.root && TS.root.isConnected && TS.sc) draw();
+    }, 100);
+  });
+  // визуальные эффекты (table-vfx.js): кадры идут, пока эффект не догорит
+  let vfxRaf = 0;
+  const vfxDraw = () => {
+    if (Vfx.draw(TS.ctx) && !vfxRaf) vfxRaf = requestAnimationFrame(() => ((vfxRaf = 0), draw()));
+  };
   const T = {
+    get vfxDraw() {
+      return vfxDraw;
+    },
+    vfxRanged: k => Vfx.ranged(k),
+    // эффект ведущего: проиграть здесь и отправить игрокам вместе со сценой
+    vfxFire(e) {
+      Vfx.fire(e);
+      // горение и свечение идут потоком: игрокам сцена уходит не чаще трех раз в секунду
+      const n = Date.now();
+      if (!Vfx.hold(e.k) || n - (T._vfxPush || 0) > 300) {
+        T._vfxPush = n;
+        push();
+      }
+      draw();
+    },
+    vfxHold: k => Vfx.hold(k),
+    get items() {
+      return Items;
+    },
+    get snav() {
+      return SNav;
+    },
+    get wallMats() {
+      return WallMats;
+    },
+    get props() {
+      return Props;
+    },
+    get tprops() {
+      return TableProps;
+    },
+    get doorAt() {
+      return doorAt;
+    },
+    get breakAt() {
+      return breakAt;
+    },
+    get drawRubble() {
+      return drawRubble;
+    },
     get blockers() {
       return blockers;
     },
@@ -475,7 +537,16 @@ const Table = (() => {
   const histStr = { byStr: new Map(), byId: new Map(), next: 0 };
   const sceneSnap = () =>
     JSON.stringify(TS.sc, (k, v) => {
-      if (k === 'explored' || k === 'expTok' || k === '_ping' || k === '_hit' || k === '_sun' || k === '_hour' || k === '_roll')
+      if (
+        k === 'explored' ||
+        k === 'expTok' ||
+        k === '_ping' ||
+        k === '_fx' ||
+        k === '_hit' ||
+        k === '_sun' ||
+        k === '_hour' ||
+        k === '_roll'
+      )
         return undefined;
       if (typeof v === 'string' && v.length > 1500) {
         let i = histStr.byStr.get(v);
@@ -564,6 +635,8 @@ const Table = (() => {
   let saveHist = false;
   function save(now, noHist) {
     if (TS.netp) return netSave();
+    // перевернутые столы и лавки — низкие стены-укрытия вдоль них
+    if (TS.sc && !TS.player) TableProps.flipSync(TS.sc, cell());
     // окно игроков у телевизора показывает присланное: свои сцены у него пустые, писать их на диск нельзя
     if (TS.player) return;
     clearTimeout(TS.saveT);
@@ -725,7 +798,7 @@ const Table = (() => {
     { hpWord, hpSeg, drawWord, ribbon, curtain, rollPlaque } = makePlayer(T),
     { importUVTT } = makeUvtt(T),
     { partyOverview } = makeParty(T);
-  const { draw: drawCv, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, tokenBars } = makeDraw(T);
+  const { draw: drawCv, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, doorAt, tokenBars } = makeDraw(T);
   // звуки на карте
   const amb = makeAmb(T);
   // поверх полотна — булавки заметок и меню токена: они идут за видом карты при каждой перерисовке
@@ -832,6 +905,35 @@ const Table = (() => {
         )
       );
     if (TS.tool === 'ping') return tip('Щелчок ставит метку, ее видят все. Shift+щелчок еще и переводит к ней экраны игроков.');
+    if (TS.tool === 'vfx') {
+      const V = (TS.vfx = TS.vfx || { k: 'burst', el: 'fire', r: 2 });
+      return (
+        sel('vfxk', Vfx.KINDS, V.k, 'Эффект') +
+        `<div class="tb-vel" role="group" aria-label="Стихия">${Object.entries(Vfx.ELEM)
+          .map(
+            ([k, v]) =>
+              `<button type="button" class="tb-ib wide${V.el === k ? ' on' : ''}" data-tvfxel="${k}" aria-pressed="${V.el === k}"><i class="tb-vdot" style="background:${Vfx.DOT[k] || '#888'}"></i>${v[0]}</button>`
+          )
+          .join('')}</div>` +
+        (Vfx.ranged(V.k) || Vfx.hold(V.k)
+          ? ''
+          : HTM`<label class="tb-dd" title="Радиус в клетках"><small>Радиус</small><input type="number" min="0.5" max="12" step="0.5" data-tvfxr="1" value="${V.r}"></label>`) +
+        tip(
+          Vfx.ranged(V.k)
+            ? 'Протяни от источника до цели. Эффект видят все.'
+            : Vfx.hold(V.k)
+              ? 'Зажми кнопку и веди мышью: эффект идет за ней. Эффект видят все.'
+              : 'Щелчок по карте — эффект в этой точке. Эффект видят все.'
+        )
+      );
+    }
+    if (TS.tool === 'break') {
+      TS.breakR = TS.breakR || 0.75;
+      return (
+        HTM`<label class="tb-dd" title="Ширина пролома в клетках"><small>Пролом</small><input type="number" min="0.25" max="6" step="0.25" data-tbreakr="1" value="${TS.breakR}"></label>` +
+        tip('Щелчок по стене пробивает в ней проем; объект карты, закрывающий обзор, разбивается. Ctrl+Z — вернуть.')
+      );
+    }
     if (TS.tool === 'measure')
       return (
         sel(
@@ -921,6 +1023,8 @@ const Table = (() => {
     markedTargets,
   } = makeAttack(T);
   const { runZones, zonesWhen, zoneClick, inZone, stayDrop, tokMenu, tokAct, groupRoll } = makeZones(T);
+  // вещи на карте: на полу и в контейнерах (table-items.js)
+  Items.init(T);
   // зоны «по таймеру»: у ведущего, пока стол открыт
   setInterval(() => {
     if (TS.sc && !TS.player && !TS.netp && TS.root && TS.root.isConnected) zonesWhen('timer');
@@ -1029,10 +1133,19 @@ const Table = (() => {
       ['fog', 'Туман вручную', 'u-fog-brush', 'F'],
       ['note', 'Заметки на карте', 'u-pin', 'N'],
       ['ping', 'Метка для игроков', 'u-ping', 'P'],
+      ['vfx', 'Эффекты: взрыв, волна, луч, струя, брызги', 'u-magic', 'X'],
+      ['break', 'Разрушение: пробить стену, разбить объект карты', 'u-damage', 'B'],
+    ];
+    // слои (как в Roll20): выбирать и двигать можно только объекты активного слоя
+    const LAYERS = [
+      ['tok', 'Слой токенов: персонажи и существа', 'u-token'],
+      ['gm', 'Слой ведущего: игроки его не видят', 'u-lore-secret'],
+      ['map', 'Слой карты: предметы и рисунки под токенами', 'map'],
+      ['fore', 'Передний план: над токенами (кроны, крыши)', 'u-arrow-up'],
     ];
     TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
-      <button type="button" class="tb-ib wide tb-scb" data-ttab="scenes" title="Сцены: список, что видят игроки, настройки сцены">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
+      <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" title="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
       <button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>
         <span class="tb-fl row gap"></span>
         <span class="sp"></span>
@@ -1053,6 +1166,10 @@ const Table = (() => {
       ).join(
         ''
       )}<span class="tb-rsep"></span><button type="button" class="tb-ib" data-ttab="music" title="Звук и музыка (вкладка «Музыка» справа)" aria-label="Звук и музыка">${uiIcon('u-music')}</button>\
+      <span class="tb-rsep"></span><small class="tb-rlab">Слои</small>${LAYERS.map(
+        ([id, n, ic]) =>
+          `<button type="button" class="tb-ib tb-lay${(TS.layer || 'tok') === id ? ' on' : ''}" data-tlayer="${id}" title="${n}" aria-label="${n}" aria-pressed="${(TS.layer || 'tok') === id}">${uiIcon(ic)}</button>`
+      ).join('')}\
       </div>
       <div class="tb-sub"></div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}></aside>
@@ -1072,6 +1189,10 @@ const Table = (() => {
     panel();
     side.sync();
     Hotbar.mount($('.tb-hot', TS.root));
+    // панель игроков внизу слева (в сетевой игре)
+    Users.mount();
+    // список сцен слева сверху
+    SNav.mount(T);
     layout();
     TS.dirtyVis = true;
     TS.cv.onpointerdown = onDown;
@@ -1153,6 +1274,9 @@ const Table = (() => {
         'toggle',
         e => {
           if (e.target.classList && e.target.classList.contains('tb-scset')) TS.ui.scFold = !e.target.open;
+          // разделы панели токена (data-fold): открыт или свернут — помнится, пока открыт стол
+          const k = e.target.dataset && e.target.dataset.fold;
+          if (k) (TS.ui.fold = TS.ui.fold || {})[k] = e.target.open;
         },
         true
       );

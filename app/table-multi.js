@@ -1,4 +1,4 @@
-import { TS, dropToken } from './table-state.js';
+import { TS, dropToken, layRow } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { Conds } from './conds.js';
@@ -232,7 +232,7 @@ function makeMulti(T) {
     if (G.length < 2) return '';
     const eng = Conds.eng(TS.sc.csys),
       L = Conds.list(eng);
-    return HTM`<h3>Выбрано: ${G.length}</h3><p class="small muted">${G.map(t => esc(t.name || 'Токен')).join(', ')}</p>\
+    return HTM`<h3>Выбрано: ${G.length}</h3><p class="small muted">${G.map(t => esc(t.name || 'Токен')).join(', ')}</p>${layRow('')}\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tgm="hide">Скрыть от игроков</button>\
       <button type="button" class="btn ghost sm" data-tgm="show">Показать игрокам</button></div>\
       <div class="row gap tb-gm"><input type="number" min="1" value="${esc(String(TS.gmN || 1))}" data-tgmn="1" title="Сколько" aria-label="Сколько хитов">\

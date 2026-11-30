@@ -1,0 +1,123 @@
+import { TS } from './table-state.js';
+import { G$ } from './reg.js';
+import { GURPS4 } from './engine-gurps.js';
+import { toast } from './util.js';
+import { LOC_SHORT, gurpsHurt } from './u-dice.js';
+import { Facing } from './table-facing.js';
+// Урон из записи чата по цели на столе (как кнопки «Применить урон» в Foundry).
+// Цели: отмеченные клавишей T, иначе выбранные токены. GURPS: СП цели на выбранной части тела, тип урона и делитель брони
+// пересчитываются в травму тем же расчетом, что у атаки со стола (GURPS4.injury). Остальные системы — число как есть.
+// VTT Workshop © Sardor Isakhodjaev
+
+const LOC_OK = new Set(LOC_SHORT.map(x => x[0]));
+// запись из сети: только известные значения
+function safeHurt(h) {
+  if (!h || typeof h !== 'object') return null;
+  const t = String(h.type || '').toLowerCase();
+  return {
+    g: h.g ? 1 : 0,
+    type: /^(pi\+\+|pi\+|pi-|pi|cut|imp|burn|cor|tox|fat|cr)$/.test(t) ? t : '',
+    div: Math.max(0.1, Math.min(100, Number(h.div) || 1)),
+    loc: LOC_OK.has(h.loc) ? h.loc : 'torso',
+  };
+}
+const tableOn = () => !!(!TS.player && TS.sc && TS.root && TS.root.isConnected && G$.Table && G$.Table.kit && G$.Table.kit.hpTok);
+// на кого пойдет урон: цели (T), иначе выделенные токены
+function targets() {
+  if (!tableOn()) return [];
+  const all = TS.sc.tokens || [],
+    tg = (TS.tgts || []).map(id => all.find(t => t.id === id)).filter(Boolean);
+  if (tg.length) return tg;
+  const mul = (TS.multi || []).filter(t => all.includes(t));
+  return mul.length ? mul : TS.sel && all.includes(TS.sel) ? [TS.sel] : [];
+}
+const gurpsChar = ch => {
+  const S = ch && G$.Sys && G$.Sys.now(ch.system);
+  return !!(S && S.engine === 'gurps4') && S;
+};
+// одна цель: сколько хитов снять и пояснение
+function injuryOf(t, v, h) {
+  const ch = t.charId && TS.chars[t.charId],
+    S = gurpsChar(ch);
+  if (!h || !h.g || !h.type || (ch && !S)) return { inj: v, txt: `${v}` };
+  const loc = h.loc || 'torso',
+    dr = S ? GURPS4.drAt(ch.data, loc, h.type) : Number(t.dr) || 0,
+    P = S && GURPS4.targetProps ? GURPS4.targetProps(ch.data, loc) : { flex: !!t.flex, tol: t.tol || '' },
+    hp = S ? (GURPS4.defOf(S, ch.data) || {}).hpMax : (t.hp || {}).max,
+    w = GURPS4.injury({ dmg: v, type: h.type, dr, div: h.div, hardened: t.hard, loc, hp, flex: P.flex, tol: t.tol || P.tol, vuln: t.vuln });
+  const L = [
+    `${GURPS4.LOC[loc][0].toLowerCase()}, СП ${w.dr}`,
+    w.blunt ? `тупая травма ${w.inj}` : w.pen ? `пробило ${w.pen} ×${w.m} → ${w.inj}` : 'не пробило',
+  ];
+  if (w.crip) L.push('конечность искалечена');
+  if (w.major) L.push('тяжелая рана: бросок ЗД');
+  if (w.shock) L.push(`шок −${w.shock}`);
+  return { inj: w.inj, txt: L.join('; ') };
+}
+// mode: 'dmg' — урон, 'half' — половина, 'heal' — лечение
+function applyHurt(total, hurt, mode = 'dmg') {
+  const v0 = Math.abs(Math.round(Number(total) || 0));
+  if (!tableOn()) return toast('Открой стол со сценой, чтобы нанести урон', 'bad');
+  const G = targets();
+  if (!G.length) return toast('Отметь цель клавишей T или выбери токен', 'bad');
+  if (!v0) return toast('В записи нет числа урона', 'bad');
+  const v = mode === 'half' ? Math.floor(v0 / 2) : v0,
+    T = G$.Table.kit,
+    out = [];
+  for (const t of G) {
+    if (mode === 'heal') {
+      T.hpTok(t, v, true);
+      out.push(`${t.name || 'Токен'}: лечение ${v}`);
+      continue;
+    }
+    const r = injuryOf(t, v, hurt);
+    if (r.inj > 0) T.hpTok(t, -r.inj, true);
+    out.push(`${t.name || 'Токен'}: ${r.inj > 0 ? '−' + r.inj : 'без урона'}${r.txt !== String(v) ? ' (' + r.txt + ')' : ''}`);
+  }
+  const text = (mode === 'half' ? `Половина урона ${v}. ` : '') + out.join('\n');
+  if (G$.Chat) G$.Chat.add({ kind: 'sys', who: mode === 'heal' ? 'Лечение' : 'Урон', text, vis: TS.netp ? 'open' : 'gm' });
+  toast(out.join('; '));
+  return out;
+}
+// Активные защиты цели против атаки (GURPS, Basic Set, с. 374–376, 390–391): уклонение, парирование, блок.
+// Недоступная — с причиной: тотальная атака цели, стрелу и пулю не парируют, нет щита или оружия, атака сзади.
+// Направление: сбоку −2 ко всем защитам, сзади защит нет (Peripheral Vision и 360° Vision смягчают — table-facing.js).
+function defOptions(tgtId, atkId, ranged) {
+  if (!TS.sc) return null;
+  const g = TS.sc.tokens.find(t => t.id === tgtId),
+    a = atkId && TS.sc.tokens.find(t => t.id === atkId);
+  if (!g) return null;
+  const ch = g.charId && TS.chars[g.charId],
+    S = gurpsChar(ch),
+    num = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  let D;
+  if (S) {
+    const d = GURPS4.defOf(S, ch.data) || {};
+    D = { dodge: num(d.dodge), parry: num(d.parry != null ? d.parry : d.parryU), block: num(d.block) };
+  } else D = { dodge: num(g.def), parry: num(g.par), block: num(g.blk) };
+  const why = { dodge: '', parry: '', block: '' },
+    man = g.man || '';
+  if (D.parry == null) why.parry = 'нечем парировать';
+  if (D.block == null) why.block = 'нет щита';
+  if (D.dodge == null) why.dodge = 'нет уклонения';
+  if (ranged) why.parry = why.parry || 'стрелу и пулю не парируют';
+  if (man === 'move_attack') why.parry = why.parry || 'после движения и атаки не парирует';
+  if (/^aoa/.test(man)) for (const k of Object.keys(why)) why[k] = why[k] || 'тотальная атака: защит нет';
+  let note = '';
+  if (a && Facing.on() && G$.Table && G$.Table.kit) {
+    const [gx, gy] = T0().tc(g),
+      [ax, ay] = T0().tc(a),
+      fd = Facing.defense(g, gx, gy, ax, ay);
+    if (fd && fd.arc && fd.arc !== 'front') {
+      note = fd.note;
+      for (const k of Object.keys(D)) if (D[k] != null) D[k] += fd.all + (k === 'parry' ? fd.parry : 0);
+      if (fd.noBlock) why.block = why.block || 'удар сзади: блок невозможен';
+      if (fd.none) for (const k of Object.keys(why)) why[k] = why[k] || 'удар сзади: защиты нет';
+    }
+  }
+  // тотальная защита: +2 к выбранной
+  for (const k of Object.keys(D)) if (man === 'aod_' + k && D[k] != null) D[k] += 2;
+  return { name: g.name || 'Цель', D, why, note, ch };
+}
+const T0 = () => G$.Table.kit;
+export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, targets as hurtTargets };

@@ -2,6 +2,9 @@ import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, $$, esc, icon, uiIcon } from './util.js';
 import { tbIcon } from './table-pop.js';
+import { CalEdit } from './cal-edit.js';
+import { Dir } from './dir-list.js';
+import { Party } from './party.js';
 // Стол: правая боковая панель, как в Foundry — полоска значков-вкладок и панель активной вкладки.
 // Вкладки: чат, бой, сцены, персонажи, выбранный токен, журналы, справочник, музыка, настройки стола.
 // Содержимое вкладок «Бой», «Сцены» и «Токен» рисует table-panels.js (panel()); здесь — остальные вкладки и переключение.
@@ -23,6 +26,9 @@ const NETP_TABS = new Set(['chat', 'combat', 'token', 'comp', 'music', 'settings
 function makeSide(T) {
   const { ui } = TS;
   ui.tab = ui.tab || 'token';
+  // папки и поиск во вкладках «Персонажи» и «Журналы» (dir-list.js); папки хранятся вместе со столом
+  Dir.on('actors', { store: () => TS.store, save: () => T.save(), render: () => render('actors'), q: v => (ui.actQ = v) });
+  Dir.on('journal', { store: () => TS.store, save: () => T.save(), render: () => render('journal'), q: v => (ui.jrQ = v) });
   // портреты для списка персонажей: список с диска их не несет — читаются один раз
   const pics = new Map();
   function html() {
@@ -92,57 +98,70 @@ function makeSide(T) {
         .join('')
         .toUpperCase()
     );
+  // вкладка «Персонажи» (как каталог Foundry): создать, импорт, папки, поиск; сверху — партия кампании
   function actorsHTML() {
     const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
       all = TS.roster || [],
       L = B && ui.actCamp !== false ? all.filter(c => G$.Lore.inCamp(c, B)) : all,
-      q = (ui.actQ || '').toLowerCase(),
-      F = q ? L.filter(c => (c.name || '').toLowerCase().includes(q)) : L,
       on = new Set(TS.sc.tokens.map(t => t.charId).filter(Boolean)),
-      sn = id => ((G$.SYSLIST || []).find(x => x.id === id) || {}).name || id || '';
-    const miss = F.filter(c => !pics.has(c.id) && !TS.chars[c.id]);
+      sn = id => ((G$.SYSLIST || []).find(x => x.id === id) || {}).name || id || '',
+      P = Party.loaded ? Party.of(TS.store.camp || '') : { members: [], stash: [] };
+    if (!Party.loaded) Party.load().then(() => render('actors'));
+    const miss = L.filter(c => !pics.has(c.id) && !TS.chars[c.id]);
     if (miss.length)
       Promise.all(miss.map(c => api.charLoad(c.id).then(x => pics.set(c.id, (x && x.portrait) || '')))).then(() => render('actors'));
-    return HTM`<h3>Персонажи</h3><div class="row gap"><input type="search" data-tactq="1" value="${esc(ui.actQ || '')}" placeholder="Найти по имени" aria-label="Найти персонажа">${
-      B
-        ? `<label class="chk small" title="Показывать только персонажей выбранной кампании"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
-        : ''
-    }</div>\
-      <p class="small muted">Щелчок — окно персонажа с бросками. Перетащи на карту — поставить токен.</p>\
-      <ul class="tb-actors">${
-        F.map(c => {
-          const pic = (TS.chars[c.id] && TS.chars[c.id].portrait) || pics.get(c.id) || '';
-          return HTML_ACTOR(c, pic, on.has(c.id), sn(c.system), initials);
-        }).join('') || '<li class="muted small">Нет персонажей</li>'
-      }</ul>`;
+    const name = id => (all.find(c => c.id === id) || TS.chars[id] || {}).name || 'Персонаж';
+    const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем — в центр карты">${icon('u-party-stash')}Токен</button></span></div>${
+      P.members.length
+        ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" title="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
+        : '<p class="small muted">В партии никого: «+ в партию» у персонажа ниже.</p>'
+    }<small class="muted">Общий инвентарь: ${P.stash.length} ${P.stash.length === 1 ? 'вещь' : 'вещей'} (открывается с токена партии)</small></div>`;
+    return HTM`<h3>Персонажи</h3>${party}${Dir.html('actors', {
+      items: L.map(c => {
+        const pic = (TS.chars[c.id] && TS.chars[c.id].portrait) || pics.get(c.id) || '';
+        return {
+          id: c.id,
+          name: c.name || '',
+          html: HTML_ACTOR(c, pic, on.has(c.id), sn(c.system), initials, P.members.includes(c.id)).replace(/^<li>|<\/li>$/g, ''),
+        };
+      }),
+      create: `<button type="button" class="btn sm" data-tactnew="1" title="Новый персонаж (откроется главная)">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1" title="Файл персонажа: .json, .gcs, .xml gmentor, Pathbuilder">${icon('import')}Импорт</button>`,
+      extra: B
+        ? `<label class="chk small" title="Только персонажи выбранной кампании"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
+        : '',
+      q: ui.actQ || '',
+      ph: 'Найти по имени',
+      empty: 'Нет персонажей',
+    })}<p class="small muted">Щелчок — окно с бросками. Перетащи на карту — поставить токен, на папку — положить в нее.</p>`;
   }
-  const HTML_ACTOR = (c, pic, here, sys, ini) =>
+  const HTML_ACTOR = (c, pic, here, sys, ini, inParty) =>
     HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" title="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
       <span class="ava">${pic ? `<img src="${esc(pic)}" alt="">` : ini(c.name)}</span><span class="tb-an"><b>${esc(c.name || 'Без имени')}</b><small class="muted">${esc(sys)}${
         here ? ' · на сцене' : ''
       }</small></span></button>\
+      <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" title="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\
       <button type="button" class="x" data-tactadd="${c.id}" title="Поставить токен в центр карты" aria-label="Поставить токен">${icon('plus')}</button>\
       <button type="button" class="x" data-tactsheet="${c.id}" title="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
+  // вкладка «Журналы»: записи кампании с папками и поиском, создать запись; ниже — таблицы, итоги, нити и часы
   function journalHTML() {
     const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
-      q = (ui.jrQ || '').toLowerCase(),
-      P = B ? (B.pages || []).filter(p => !q || (p.title || '').toLowerCase().includes(q)).slice(0, 80) : [];
-    return HTM`<h3>Журналы</h3><div class="row gap wrap tb-qol"><button type="button" class="btn ghost sm" data-qol="tables" title="Случайные таблицы: бросок уходит в чат">${icon('dice')}Таблицы</button>\
-      <button type="button" class="btn ghost sm" data-qol="recap" title="Черновик итогов из чата и боев с начала сессии">${icon('texts')}Собрать итоги сессии</button></div>${
-        B
-          ? HTM`<p class="small muted">Кампания: ${esc(B.name)}</p><div class="row gap"><button type="button" class="btn ghost sm" data-tjchron="1">${icon('u-chronicle')}Хроника кампании</button>\
-            <button type="button" class="btn ghost sm" data-tjlore="1">${icon('u-lore')}Лор кампании</button></div>\
-            <input type="search" data-tjq="1" value="${esc(ui.jrQ || '')}" placeholder="Найти запись" aria-label="Найти запись">\
-            <ul class="tb-jl">${
-              P.map(
-                p =>
-                  HTM`<li><button type="button" data-tjopen="${esc(p.id)}" title="Открыть запись в лоре">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(
-                    p.title || 'Без названия'
-                  )}</span></button></li>`
-              ).join('') || '<li class="muted small">Записей нет</li>'
-            }</ul>`
-          : `<p class="muted small">Выбери кампанию во вкладке «Сцены», чтобы видеть ее записи и хронику.</p><button type="button" class="btn ghost sm" data-tjlore="1">${icon('u-lore')}Открыть лор</button>`
-      }<div data-tjextra="1">${T.questsHTML ? T.questsHTML() + T.clocksHTML() : ''}</div>`;
+      P = B ? B.pages || [] : [];
+    return HTM`<h3>Журналы</h3>${
+      B
+        ? Dir.html('journal', {
+            items: P.map(p => ({
+              id: p.id,
+              name: p.title || '',
+              html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
+            })),
+            create: `<button type="button" class="btn sm" data-tjnew="1" title="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
+            extra: `<button type="button" class="btn ghost sm" data-tjchron="1" title="Хроника кампании">${icon('u-chronicle')}Хроника</button>`,
+            q: ui.jrQ || '',
+            ph: 'Найти запись',
+            empty: 'Записей нет',
+          })
+        : `<p class="muted small">Выбери кампанию в списке сцен, чтобы видеть ее записи и хронику.</p><button type="button" class="btn ghost sm" data-tjlore="1">${icon('u-lore')}Открыть лор</button>`
+    }<div class="row gap wrap tb-qol"><button type="button" class="btn ghost sm" data-qol="tables" title="Случайные таблицы: бросок уходит в чат">${icon('dice')}Таблицы</button><button type="button" class="btn ghost sm" data-qol="recap" title="Черновик итогов из чата и боев с начала сессии">${icon('texts')}Итоги сессии</button></div><div data-tjextra="1">${T.questsHTML ? T.questsHTML() + T.clocksHTML() : ''}</div>`;
   }
   function compHTML() {
     return HTM`<h3>Справочник</h3><p class="small muted">Поиск по правилам системы сцены: навыки, черты, снаряжение, заклинания, состояния.</p>\
@@ -153,7 +172,14 @@ function makeSide(T) {
   function settingsHTML() {
     const ch = (k, n, t, def = true) =>
       `<label class="chk" title="${esc(t)}"><input type="checkbox" data-tset="${k}"${(ui[k] ?? def) ? ' checked' : ''}><span>${n}</span></label>`;
-    return HTM`<h3>Настройки стола</h3>\
+    // меню ведущего (как в Foundry): все частые окна в одном месте
+    const gb = (k, ic, n, t) => `<button type="button" class="btn ghost sm" data-tgmm="${k}" title="${esc(t)}">${icon(ic)}${n}</button>`;
+    const gm = TS.player
+      ? ''
+      : HTM`<div class="tb-gmm"><div class="tb-gmv"><b>VTT Workshop</b><small class="muted">версия ${esc((G$.APP && G$.APP.version) || '')}</small></div>
+        <h4>Настройки</h4><div class="tb-gmb">${gb('app', 'u-settings', 'Настройки приложения', 'Тема, шрифты, броски, клавиши, папка данных')}${gb('cal', 'u-timeline', 'Календарь кампании', 'Месяцы, дни недели, праздники, високосный день, эра')}${gb('net', 'u-party', 'Игроки и приглашение', 'Сетевая игра: адрес для игроков, разрешения')}${gb('home', 'u-characters', 'На главную', 'Список персонажей и кампаний')}</div>
+        <h4>Справка</h4><div class="tb-gmb">${gb('help', 'u-compendium', 'Справка и клавиши', 'Горячие клавиши и подсказки (F1)')}${gb('tour', 'u-play', 'Обучение', 'Короткий тур по экрану')}${gb('new', 'u-scroll', 'Что нового', 'Изменения по версиям')}</div></div>`;
+    return HTM`${gm}<h3>Настройки стола</h3>\
       ${ch('autoTok', 'Выбор токена открывает его свойства', 'Щелчок по токену переключает боковую панель на вкладку «Токен» (кроме чата и музыки)')}\
       ${ch('hint', 'Подсказка по мыши внизу карты', 'Строка с подсказкой: как двигать карту, выбирать, ставить цель')}\
       ${ch('hot', 'Панель быстрых действий внизу', 'Ячейки 1–0 для бросков и макросов, наборы колесом мыши')}\
@@ -196,6 +222,29 @@ function makeSide(T) {
       if (c) T.multi.dropAdd(c.id, '', ...T.viewCenter());
       return true;
     }
+    // в партию или из нее
+    if (d.tactpart) {
+      await Party.load();
+      const M = Party.of(TS.store.camp || '').members,
+        id = d.tactpart;
+      if (d.on === '1' && !M.includes(id)) M.push(id);
+      if (d.on === '0' && M.includes(id)) M.splice(M.indexOf(id), 1);
+      await Party.save();
+      render('actors');
+      return true;
+    }
+    // создать или импортировать персонажа — на главной (там выбор системы и кампании)
+    if (d.tactnew || d.tactimp) {
+      const camp = TS.store.camp;
+      await G$.go('home');
+      setTimeout(() => {
+        const q = d.tactimp
+          ? document.getElementById('imp')
+          : (camp && document.querySelector(`[data-hnew="${camp}"]`)) || document.querySelector('[data-pick="new"]');
+        if (q) q.click();
+      }, 150);
+      return true;
+    }
     if (d.tactsheet) {
       // лист — в отдельном окне: стол остается открытым, броски с листа приходят в чат стола
       if (G$.flushAll) await G$.flushAll({ final: false });
@@ -207,8 +256,45 @@ function makeSide(T) {
       G$.go('chron', { chronBook: TS.store.camp });
       return true;
     }
+    // меню ведущего
+    if (d.tgmm && ['app', 'cal', 'net', 'home', 'help', 'tour', 'new'].includes(d.tgmm)) {
+      const k = d.tgmm;
+      if (k === 'app') G$.go('about');
+      if (k === 'net') G$.go('net');
+      if (k === 'home') G$.go('home');
+      if (k === 'cal') CalEdit.open(TS.store.camp);
+      if (k === 'help') document.getElementById('helpBtn') && document.getElementById('helpBtn').click();
+      if (k === 'tour' || k === 'new') {
+        const q = document.createElement('button');
+        q.dataset.qol = k === 'tour' ? 'tour' : 'whatsnew';
+        q.hidden = true;
+        document.body.appendChild(q);
+        q.click();
+        q.remove();
+      }
+      return true;
+    }
     if (d.tjlore) {
       G$.go('lore', TS.store.camp ? { loreBook: TS.store.camp } : {});
+      return true;
+    }
+    // новая запись кампании: скрыта от игроков, открывается сразу
+    if (d.tjnew) {
+      const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp);
+      if (!B) return true;
+      const id = Math.random().toString(16).slice(2, 12);
+      (B.pages = B.pages || []).push({
+        id,
+        title: 'Новая запись',
+        cat: 'Журнал',
+        html: '',
+        tags: [],
+        img: '',
+        gm: true,
+        updated: new Date().toISOString(),
+      });
+      G$.Lore.persist();
+      G$.go('lore', { loreBook: B.id, lorePage: id });
       return true;
     }
     if (d.tjopen) {

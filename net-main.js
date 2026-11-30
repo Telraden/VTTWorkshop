@@ -129,6 +129,7 @@ module.exports = function initNet(ctx) {
       color: c.color || '',
       charId: c.charId || '',
       charName: c.charName || '',
+      rtt: Number.isFinite(c.rtt) ? c.rtt : null,
       ip: c.ip,
       perms: permsOf(c),
       pkey: pkey(c),
@@ -158,7 +159,7 @@ module.exports = function initNet(ctx) {
   const pushPlayers = () => {
     ev('players', { players: players() });
     for (const c of H.clients.values())
-      if (c.ok) send(c.ws, { t: 'players', gmColor: H.color, players: players().map(p => ({ name: p.name, color: p.color, charId: p.charId, charName: p.charName })) });
+      if (c.ok) send(c.ws, { t: 'players', gmColor: H.color, players: players().map(p => ({ name: p.name, color: p.color, charId: p.charId, charName: p.charName, rtt: p.rtt })) });
     pushParty();
   };
   const hostStatus = () => ({
@@ -203,7 +204,11 @@ module.exports = function initNet(ctx) {
   const fails = new Map();
   function onConn(ws, req) {
     const c = { id: crypto.randomBytes(6).toString('hex'), ws, ok: false, name: '', charId: '', ip: ipOf(req), alive: true };
-    ws.on('pong', () => (c.alive = true));
+    ws.on('pong', () => {
+      c.alive = true;
+      // задержка связи для панели игроков
+      if (c.pt) c.rtt = Date.now() - c.pt;
+    });
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
     ws.on('message', raw => {
       let m;
@@ -490,6 +495,21 @@ module.exports = function initNet(ctx) {
       srv.listen(H.port, '0.0.0.0', () => {
         H.server = srv;
         H.wss = wss;
+        // задержка связи: раз в 5 с короткая проверка, потом список игроков у всех обновляется
+        H.rtt = setInterval(() => {
+          let any = false;
+          for (const c of H.clients.values())
+            if (c.ok) {
+              c.pt = Date.now();
+              any = true;
+              try {
+                c.ws.ping();
+              } catch (e) {
+                /* закрылось */
+              }
+            }
+          if (any) setTimeout(pushPlayers, 1500);
+        }, 5000);
         H.ping = setInterval(() => {
           for (const c of H.clients.values()) {
             // не ответил на прошлую проверку — соединение мертвое (обрыв без закрытия): закрыть, игрок переподключится
@@ -516,6 +536,7 @@ module.exports = function initNet(ctx) {
   function hostStop() {
     tunnelStop();
     clearInterval(H.ping);
+    clearInterval(H.rtt);
     for (const c of H.clients.values()) {
       send(c.ws, { t: 'bye', text: 'Ведущий закончил игру' });
       try {

@@ -108,7 +108,11 @@ async function home(v) {
       if (b.sys && !SYS_CAL[b.sys]) SYS_CAL[b.sys] = Campaign.calendarOf(await api.sysGet(b.sys));
     })
   );
-  const calK = B => (B.sys && SYS_CAL[B.sys]) || Campaign.calendarOf(null);
+  // свой календарь кампании главнее календаря системы
+  const calK = B =>
+    Campaign.calendarOf(null, B.id) !== Campaign.GREG
+      ? Campaign.calendarOf(null, B.id)
+      : (B.sys && SYS_CAL[B.sys]) || Campaign.calendarOf(null);
   // задать дату кампании: она ложится в общий календарь и в календарь каждого персонажа кампании
   const setCampDate = async (B, t) => {
     for (const key of new Set(['cal:' + B.id, 'cal:' + B.name])) await api.kvSet(key, t);
@@ -125,7 +129,7 @@ async function home(v) {
   };
   const dateDlg = async B => {
     const S = B.sys ? await api.sysGet(B.sys) : null,
-      K = Campaign.calendarOf(S),
+      K = Campaign.calendarOf(S, B.id),
       t0 = CAMP_CAL[B.id] || { ...K.start, h: K.start.h ?? 8 };
     const box = Rules.modal(
       HTM`<h2>Дата в игре: ${esc(B.name)}</h2><p class="muted">Одна дата на всех персонажей кампании: календарь каждого станет общим и покажет \

@@ -1,0 +1,171 @@
+import { TS } from './table-state.js';
+import { G$ } from './reg.js';
+import { HTM, esc, toast, askOk } from './util.js';
+import { Pop } from './table-pop.js';
+// Панель игроков на столе (как в Foundry): внизу слева — кто в игре, его цвет, за кого играет и задержка связи.
+// Видна только в сетевой игре. Правый щелчок по строке:
+// по себе — имя, цвет и смена персонажа; ведущий по игроку — разрешения, показать его персонажа, отключить.
+// VTT Workshop © Sardor Isakhodjaev
+let st = null,
+  timer = 0;
+const ms = v => (Number.isFinite(v) ? `<small class="tu-ms${v > 250 ? ' bad' : v > 120 ? ' mid' : ''}">${v} мс</small>` : '');
+function rows() {
+  if (!st) return [];
+  const H = st.host || {},
+    C = st.client || {};
+  if (H.on)
+    return [
+      { me: true, gm: true, name: H.name || 'Ведущий', color: H.color, char: 'ведущий' },
+      ...(H.players || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        char: p.charName || 'без персонажа',
+        charId: p.charId,
+        rtt: p.rtt,
+        perms: p.perms,
+        pkey: p.pkey,
+      })),
+    ];
+  if (C.on)
+    return [
+      { gm: true, name: C.gm || 'Ведущий', color: C.gmColor, char: 'ведущий' },
+      ...(C.players || []).map(p => ({
+        me: p.name === C.name,
+        name: p.name,
+        color: p.color,
+        char: p.charName || 'без персонажа',
+        charId: p.charId,
+        rtt: p.rtt,
+      })),
+    ];
+  return [];
+}
+function html() {
+  const R = rows();
+  if (!R.length) return '';
+  const fold = !!TS.ui.usersFold;
+  return HTM`<div class="tu-h"><b>В игре: ${R.length}</b><button type="button" class="x" data-tufold="1" title="${fold ? 'Развернуть' : 'Свернуть'}" aria-label="${fold ? 'Развернуть' : 'Свернуть'}">${fold ? '▴' : '▾'}</button></div>${
+    fold
+      ? ''
+      : `<ul class="tu-l">${R.map(
+          (r, i) =>
+            `<li data-tu="${i}" title="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(вы)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
+        ).join('')}</ul>`
+  }`;
+}
+async function refresh() {
+  const el = TS.root && TS.root.querySelector('.tb-users');
+  if (!el || !el.isConnected) return stop();
+  try {
+    st = api.netStatus ? await api.netStatus() : null;
+  } catch {
+    st = null;
+  }
+  const h = html();
+  el.hidden = !h;
+  if (el.innerHTML !== h) el.innerHTML = h;
+}
+function stop() {
+  clearInterval(timer);
+  timer = 0;
+}
+function mount() {
+  const host = TS.root && TS.root.querySelector('.tb-c');
+  if (!host || !api.netStatus) return;
+  let el = host.querySelector('.tb-users');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'tb-users';
+    el.hidden = true;
+    host.appendChild(el);
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-tufold]')) {
+        TS.ui.usersFold = !TS.ui.usersFold;
+        el.innerHTML = html();
+      }
+    });
+    el.addEventListener('contextmenu', e => {
+      const li = e.target.closest('[data-tu]');
+      if (!li) return;
+      e.preventDefault();
+      menu(rows()[Number(li.dataset.tu)], { x: e.clientX, y: e.clientY });
+    });
+  }
+  stop();
+  refresh();
+  timer = setInterval(refresh, 3000);
+}
+// меню игрока по правому щелчку
+function menu(r, at) {
+  if (!r) return;
+  const Net = G$.Net,
+    host = st && st.host && st.host.on;
+  let body = '';
+  if (r.me && !host) {
+    // игрок о себе: имя, цвет, другой персонаж
+    body = HTM`<label class="f">Имя<input data-tuname="1" value="${esc(r.name)}" maxlength="40"></label>
+      <div class="f"><span>Цвет</span><div class="tu-cols">${((Net && Net.COLORS) || [])
+        .map(
+          ([c, n]) =>
+            `<button type="button" class="tu-col${c === r.color ? ' on' : ''}" data-tucol="${c}" style="background:${c}" title="${esc(n)}" aria-label="${esc(n)}"></button>`
+        )
+        .join('')}</div></div>
+      <div class="row gap wrap"><button type="button" class="btn sm" data-tusave="1">Сохранить</button><button type="button" class="btn ghost sm" data-tupick="1" title="Выбрать другого персонажа из списка ведущего">Сменить персонажа</button></div>`;
+  } else if (host && !r.gm) {
+    // ведущий об игроке: разрешения, персонаж, отключить
+    const P = r.perms || {};
+    body = HTM`<p class="small">Играет за: <b>${esc(r.char)}</b></p>
+      <div class="tu-perm">${((Net && Net.PERMS) || [])
+        .map(
+          ([k, n, t]) =>
+            `<label class="chk small" title="${esc(t)}"><input type="checkbox" data-tuperm="${k}"${P[k] !== false && (P[k] || k === 'sheet' || k === 'move') ? ' checked' : ''}><span>${esc(n)}</span></label>`
+        )
+        .join('')}</div>
+      <div class="row gap wrap">${r.charId ? '<button type="button" class="btn ghost sm" data-tugo="1">Показать персонажа</button>' : ''}<button type="button" class="btn danger sm" data-tukick="1">Отключить</button></div>`;
+  } else if (r.gm && host) body = '<p class="small muted">Имя и цвет ведущего меняются на экране «Сетевая игра».</p>';
+  else body = `<p class="small">${esc(r.name)} — ${esc(r.char)}</p>`;
+  const box = Pop.open(at, body, { title: r.name, id: 'tu-' + (r.id || r.name), cls: 'tu-pop' });
+  if (!box) return;
+  let col = r.color;
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.tucol) {
+      col = b.dataset.tucol;
+      box.querySelectorAll('[data-tucol]').forEach(x => x.classList.toggle('on', x === b));
+    }
+    if (b.dataset.tusave) {
+      const n = (box.querySelector('[data-tuname]') || {}).value || r.name;
+      await api.netMe({ name: n.trim(), color: col });
+      Pop.close();
+      toast('Сохранено');
+      setTimeout(refresh, 400);
+    }
+    if (b.dataset.tupick) {
+      Pop.close();
+      if (api.netPick) await api.netPick('');
+    }
+    if (b.dataset.tugo) {
+      const t = TS.sc && TS.sc.tokens.find(q => q.charId === r.charId);
+      Pop.close();
+      if (t && G$.Table && G$.Table.kit) G$.Table.kit.centerOn(t);
+      else toast('Персонажа нет на этой сцене');
+    }
+    if (b.dataset.tukick) {
+      if (!(await askOk(`Отключить игрока «${r.name}» до конца игры?`))) return;
+      await api.netKick(r.id);
+      Pop.close();
+      setTimeout(refresh, 300);
+    }
+  });
+  box.addEventListener('change', async e => {
+    const k = e.target.dataset.tuperm;
+    if (!k || !r.pkey) return;
+    await api.netPerms(r.pkey, { [k]: e.target.checked });
+    toast('Разрешения игрока изменены');
+    setTimeout(refresh, 300);
+  });
+}
+const Users = { mount, refresh, stop };
+export { Users };

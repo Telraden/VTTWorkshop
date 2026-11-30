@@ -121,7 +121,7 @@ function makeTravel(T) {
   const calK = async () => {
     const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
       S = B && B.sys ? await api.sysGet(B.sys).catch(() => null) : null;
-    return Campaign.calendarOf(S);
+    return Campaign.calendarOf(S, TS.store.camp);
   };
   // Ключи общего календаря: лист персонажа читает cal:<campId>, а у старых персонажей без campId — cal:<имя кампании>
   // (app.js, calKeyOf). Стол пишет в оба (как дата кампании на главной), читает самый свежий.

@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { G$, reg } from './reg.js';
 import { HTM, $, esc, icon, normQ, toast, uid, askOk } from './util.js';
 import { Tpl } from './tpl.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -39,12 +39,21 @@ const Campaign = (() => {
   ];
   let CAL = GREG;
   function bind(sys, c, saveFn, isBlank) {
-    CAL = sys.calendar || GREG;
+    CAL = campCal(c && (c.campId || c.campaign)) || sys.calendar || GREG;
     C = c;
     save = saveFn || (() => {});
     blank = !!isBlank;
   }
-  const yearDays = () => CAL.months.reduce((a, m) => a + m[1], 0);
+  // длина месяца m в году y: високосный день (CAL.leap = { m, every, d }) добавляется раз в every лет
+  const mdays = (m, y, K = CAL) =>
+    K.months[m][1] + (K.leap && K.leap.m === m && K.leap.every > 0 && y % K.leap.every === 0 ? K.leap.d || 1 : 0);
+  const yearDays = (y, K = CAL) => K.months.reduce((a, _, i) => a + mdays(i, y, K), 0);
+  // дней от начала летоисчисления до года y
+  const daysBefore = (y, K = CAL) => {
+    const base = K.months.reduce((a, m) => a + m[1], 0) * (y - 1),
+      L = K.leap && K.leap.every > 0 ? Math.floor((y - 1) / K.leap.every) * (K.leap.d || 1) : 0;
+    return base + L;
+  };
   function cal() {
     if (!C.calendar) C.calendar = { ...CAL.start, h: CAL.start.h ?? 8, log: [] };
     C.calendar.log = C.calendar.log || [];
@@ -52,8 +61,8 @@ const Campaign = (() => {
   }
   // порядковый номер дня от начала летоисчисления — для дня недели
   function dayIndex(t) {
-    let n = (t.y - 1) * yearDays();
-    for (let i = 0; i < t.m; i++) n += CAL.months[i][1];
+    let n = daysBefore(t.y);
+    for (let i = 0; i < t.m; i++) n += mdays(i, t.y);
     return n + t.d - 1;
   }
   function addHours(t, hrs) {
@@ -62,8 +71,8 @@ const Campaign = (() => {
     h = ((h % 24) + 24) % 24;
     let { y, m, d } = t;
     d += days;
-    while (d > CAL.months[m][1]) {
-      d -= CAL.months[m][1];
+    while (d > mdays(m, y)) {
+      d -= mdays(m, y);
       m++;
       if (m >= CAL.months.length) {
         m = 0;
@@ -76,7 +85,7 @@ const Campaign = (() => {
         m = CAL.months.length - 1;
         y--;
       }
-      d += CAL.months[m][1];
+      d += mdays(m, y);
     }
     return { ...t, y, m, d, h };
   }
@@ -85,10 +94,12 @@ const Campaign = (() => {
     for (const [from, n] of PARTS) if (h >= from) p = n;
     return p;
   };
+  // число и месяц; праздничный день вне месяцев — только название
+  const dayName = (K, t) => (K.months[t.m][2] && mdays(t.m, t.y, K) <= 1 ? K.months[t.m][0] : `${t.d} ${K.months[t.m][0]}`);
   const wd = t =>
     CAL.week[(((dayIndex(t) + (CAL.weekShift || 0) + (t.wshift || 0)) % CAL.week.length) + CAL.week.length) % CAL.week.length];
   function fmt(t, withTime = true) {
-    return `${wd(t)}, ${t.d} ${CAL.months[t.m][0]}${CAL.era ? ' ' + CAL.era : ''} ${t.y}${
+    return `${wd(t)}, ${dayName(CAL, t)}${CAL.era ? ' ' + CAL.era : ''} ${t.y}${
       withTime ? ` · ${String(t.h).padStart(2, '0')}:00, ${part(t.h).toLowerCase()}` : ''
     }`;
   }
@@ -138,7 +149,7 @@ const Campaign = (() => {
       const d1 = dayIndex(t),
         hit = (t.events || []).filter(ev => {
           let n = evDay({ ...t, y: t.y }, ev);
-          if (!ev.y && n < d0) n += yearDays();
+          if (!ev.y && n < d0) n += yearDays(t.y);
           return n > d0 && n <= d1;
         });
       if (hit.length) toast('Наступило: ' + hit.map(ev => ev.text).join('; '));
@@ -186,13 +197,13 @@ const Campaign = (() => {
   };
   const evDay = (t, ev) => {
     const y = ev.y || t.y;
-    let n = (y - 1) * yearDays();
-    for (let i = 0; i < ev.m; i++) n += CAL.months[i][1];
+    let n = daysBefore(y);
+    for (let i = 0; i < ev.m; i++) n += mdays(i, y);
     return n + ev.d - 1;
   };
   const evNext = (t, ev) => {
     let n = evDay(t, ev) - dayIndex(t);
-    if (!ev.y && n < 0) n += yearDays();
+    if (!ev.y && n < 0) n += yearDays(t.y);
     return n;
   };
   function calendarHTML(it) {
@@ -216,7 +227,7 @@ const Campaign = (() => {
         setOpen || (!t.log.length && !t.touchedOnce)
           ? HTM`<div class="card pad cal-setbox"><h4>Дата и время${!t.log.length ? ' начала кампании' : ''}</h4>
         <div class="grid3 cal-set">\
-            <label class="f">День<input type="number" min="1" max="${CAL.months[t.m][1]}" data-cals="d" value="${t.d}"></label>\
+            <label class="f">День<input type="number" min="1" max="${mdays(t.m, t.y)}" data-cals="d" value="${t.d}"></label>\
             <label class="f">Месяц<select data-cals="m">${opt(
               CAL.months.map(m => m[0]),
               t.m
@@ -723,7 +734,7 @@ const Campaign = (() => {
         k = t.dataset.cals;
       c[k] = Number(t.value) || 0;
       c.m = Math.max(0, Math.min(CAL.months.length - 1, c.m));
-      c.d = Math.max(1, Math.min(CAL.months[c.m][1], c.d));
+      c.d = Math.max(1, Math.min(mdays(c.m, c.y), c.d));
       c.h = Math.max(0, Math.min(23, c.h));
       touched('set');
       save(true);
@@ -785,14 +796,17 @@ const Campaign = (() => {
     ],
   });
   // календарь системы (или обычный) и дата текстом — для даты кампании на главной, без привязки к персонажу
-  const calendarOf = sys => (sys && sys.calendar) || GREG;
+  const campCal = campId => {
+    const B = campId && G$.Lore && G$.Lore.book && G$.Lore.book(campId);
+    return B && B.cal && Array.isArray(B.cal.months) && B.cal.months.length ? B.cal : null;
+  };
+  const calendarOf = (sys, campId) => campCal(campId) || (sys && sys.calendar) || GREG;
   function dateText(K, t) {
-    const yd = K.months.reduce((a, m) => a + m[1], 0);
-    let n = (t.y - 1) * yd;
-    for (let i = 0; i < t.m; i++) n += K.months[i][1];
+    let n = daysBefore(t.y, K);
+    for (let i = 0; i < t.m; i++) n += mdays(i, t.y, K);
     n += t.d - 1;
     const w = K.week[(((n + (K.weekShift || 0) + (t.wshift || 0)) % K.week.length) + K.week.length) % K.week.length];
-    return `${w}, ${t.d} ${K.months[t.m][0]}${K.era ? ' ' + K.era : ''} ${t.y} · ${String(t.h).padStart(2, '0')}:00`;
+    return `${w}, ${dayName(K, t)}${K.era ? ' ' + K.era : ''} ${t.y} · ${String(t.h).padStart(2, '0')}:00`;
   }
   // время и дата по календарю системы K без привязки к открытому персонажу (стол двигает время кампании в пути)
   const withCal = (K, fn) => {
@@ -806,7 +820,7 @@ const Campaign = (() => {
   };
   const plusHours = (K, t, hrs) => withCal(K, () => addHours(t, hrs));
   const dateAt = (K, t) => withCal(K, () => fmt(t, true));
-  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt };
+  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt, mdays, GREG };
 })();
 
 export { Campaign };

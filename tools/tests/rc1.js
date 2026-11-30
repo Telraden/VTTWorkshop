@@ -62,7 +62,7 @@ require('fs').mkdirSync(O, { recursive: true });
       await p.waitForTimeout(400);
       await step('roll', () => p.click('#view [data-wroll] >> nth=0'));
       await p.waitForTimeout(300);
-      console.log('  confirm:', (await p.textContent('#mdl')).replace(/\s+/g, ' ').slice(0, 90));
+      console.log('  confirm:', (await p.textContent('#rcWin')).replace(/\s+/g, ' ').slice(0, 90));
       await step('mod', () => p.fill('#rcMod', '-2'));
       await step('go', () => p.click('#rcGo'));
       await p.waitForTimeout(300);

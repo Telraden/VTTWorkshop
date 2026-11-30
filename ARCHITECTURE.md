@@ -92,7 +92,7 @@
 | `u-themes.js` | — | `app.js` |
 | `u-inv.js` | `u-base.js` | — |
 | `u-ammo.js` | `u-base.js` | — |
-| `u-dice.js` | `u-base.js`, `u-ammo.js` | `rules.js` |
+| `u-dice.js` | `u-base.js`, `u-ammo.js` | — |
 | `util.js` | `u-base.js`, `u-themes.js`, `u-inv.js`, `u-ammo.js`, `u-dice.js` | — |
 | `icons.js` | `util.js` | `rules.js` |
 | `checks.js` | — | — |
@@ -100,7 +100,7 @@
 | `wizard-fom2.js` | `util.js`, `engine-fom2.js` | — |
 | `tpl-editor.js` | `util.js` | — |
 | `tpl.js` | `util.js`, `tpl-editor.js` | `app.js` |
-| `campaign.js` | `util.js`, `tpl.js` | — |
+| `campaign.js` | `util.js`, `tpl.js` | `lore.js` |
 | `sheet.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js` | — |
 | `gurps-bs.js` | — | — |
 | `engine-gurps.js` | `util.js`, `gurps-bs.js` | `conds.js` |
@@ -139,12 +139,25 @@
 | `table-vision.js` | `util.js`, `table-state.js`, `table-facing.js` | `systems.js` |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-pop.js` | `systems.js`, `quick.js`, `sound.js`, `rtables.js` |
-| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `inv-move.js`, `party.js`, `table-enc.js` | `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `sound.js`, `turn.js`, `rtables.js`, `scene-presets.js` |
-| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js` | `table-vision.js`, `table.js`, `systems.js`, `shop.js`, `rules.js`, `quick.js`, `lore.js`, `chron.js`, `sound.js`, `qol.js`, `app.js` |
-| `table-input.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js` | `table-vision.js`, `systems.js` |
-| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js` | `table-vision.js`, `systems.js` |
-| `table-fog.js` | `util.js`, `table-state.js` | — |
+| `wall-mats.js` | — | — |
+| `dir-list.js` | `util.js` | — |
 | `table-sky.js` | `table-state.js` | — |
+| `table-doors.js` | `table-state.js` | — |
+| `props.js` | `util.js` | — |
+| `house-gen.js` | `util.js`, `props.js` | — |
+| `table-props.js` | `table-state.js`, `wall-mats.js`, `props.js` | — |
+| `table-vfx.js` | `util.js`, `table-state.js`, `wall-mats.js` | — |
+| `table-break.js` | — | — |
+| `table-items.js` | `util.js`, `table-state.js`, `table-pop.js`, `inv-move.js` | `engine-gurps.js`, `systems.js` |
+| `table-users.js` | `util.js`, `table-state.js`, `table-pop.js` | `table.js`, `net.js` |
+| `table-snav.js` | `util.js`, `table-state.js`, `table-pop.js` | — |
+| `cal-edit.js` | `util.js`, `campaign.js` | `rules.js`, `lore.js` |
+| `dmg-apply.js` | `u-dice.js`, `util.js`, `engine-gurps.js`, `table-state.js`, `table-facing.js` | `table.js`, `systems.js`, `chat.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `inv-move.js`, `party.js`, `table-enc.js`, `wall-mats.js`, `dir-list.js`, `table-sky.js`, `house-gen.js` | `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `sound.js`, `turn.js`, `rtables.js`, `scene-presets.js` |
+| `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js`, `table-sky.js`, `house-gen.js` | `table-vision.js`, `table.js`, `systems.js`, `shop.js`, `rules.js`, `quick.js`, `lore.js`, `chron.js`, `sound.js`, `qol.js`, `app.js` |
+| `table-input.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js` | `table-vision.js`, `systems.js` |
+| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js`, `wall-mats.js`, `table-doors.js`, `table-props.js` | `table-vision.js`, `systems.js` |
+| `table-fog.js` | `util.js`, `table-state.js` | — |
 | `table-fx.js` | `table-state.js` | `qol.js` |
 | `travel-rules.js` | — | — |
 | `encounter-rules.js` | — | — |
@@ -153,18 +166,18 @@
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
 | `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
 | `table-multi.js` | `util.js`, `conds.js`, `table-state.js` | `systems.js` |
-| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js` | `rules.js`, `quick.js`, `lore.js`, `home.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
+| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `dir-list.js`, `cal-edit.js` | `rules.js`, `quick.js`, `lore.js`, `home.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
 | `table-hud.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-pop.js` | `conds.js`, `systems.js`, `quick.js`, `app.js` |
 | `table-notes.js` | `util.js`, `table-state.js` | — |
 | `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js` | `rules.js`, `quick.js`, `chat.js`, `app.js` |
 | `table-amb.js` | `util.js`, `table-state.js` | `sound.js` |
 | `table-menus.js` | `util.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `table-vision.js` |
-| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `rtables.js`, `app.js` |
+| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `wall-mats.js`, `table-sky.js`, `props.js`, `table-props.js`, `table-vfx.js`, `table-break.js`, `table-items.js`, `table-users.js`, `table-snav.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `rtables.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `u-base.js`, `util.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `lore.js`, `app.js` |
 | `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `lore.js`, `app.js` |
-| `quick.js` | `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `fav.js`, `app.js` |
+| `quick.js` | `u-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `fav.js`, `app.js` |
 | `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
 | `graph-core.js` | `util.js` | — |
 | `lore-secrets.js` | `util.js` | — |
@@ -197,7 +210,7 @@
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
 | `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `versions.js`, `net.js` |
 | `tabs.js` | `util.js` | `app.js` |
-| `chat.js` | `u-dice.js`, `util.js` | `table.js` |
+| `chat.js` | `u-dice.js`, `util.js`, `dmg-apply.js` | `table.js` |
 | `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
@@ -214,7 +227,7 @@
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `net-lore.js` | `lore-secrets.js` | — |
-| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `sheet.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `app.js` |
+| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `sheet.js`, `table-items.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `app.js` |
 | `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js` | `u-themes.js`, `gurps.js`, `settings.js`, `chat.js`, `sound.js`, `gmscreen.js`, `versions.js`, `rtables.js`, `net.js` |
 <!-- deps:end -->
 
@@ -479,6 +492,18 @@
 - Партия кампании (`party.js`, ключ `party`, запись на кампанию): состав и общий инвентарь. Прежний общий инвентарь стола (`TS.store.stash`, до 0.038a) переносится туда при открытии стола. Запросы игроков (`req`: `join`, `quit`, `put`, `take`, `give`) выполняет приложение ведущего строго по очереди (`net.js`, `doReq`) общими функциями `inv-move.js` (сумка, «достать n штук», выдача в другую систему, сложение в общем инвентаре), ответ — `res`; в чат пишется запись о передаче. Состав и инвентарь игрокам рассылаются после каждой перемены (`Party.save` → `Net.partyChanged` → `net:party`).
 - Надежность связи (0.038b): правка в пути запоминается (`sent`); если связь оборвалась до подтверждения, после переподключения игрок сверяет ее с версией ведущего — совпала (версия на 1 больше, содержание то же без `rev`, `updated`, `netHost`) — считается принятой, иначе отправляется заново. Отказ до входа (пароль, версия протокола `VER`) выключает переподключение. Соединение игрока узнается по ключу приложения (`key` в `hello`): прежнее соединение с тем же ключом уступает место, одинаковые имена получают номер («Имя (2)»). Пять неверных паролей с одного адреса (за туннелем — из заголовков `cf-connecting-ip`, `x-forwarded-for`) — минута отказа. Туннель, закрывшийся после выдачи адреса, — событие `tunlost`. Игрок отпускает персонажа сообщением `pick` без номера (`unpick`). Запросы без ответа отклоняются при обрыве сразу. В `char:list` поле `net` — копия персонажа из сетевой игры (пометка на главной).
 - Проверки: `net1` (две копии приложения: пароль, выбор персонажа, правки в обе стороны, версии, запрет листа, чат, стол, картинки, партия, общий лут, передача, обрыв связи и переподключение, отключение), `net2` (localtunnel через интернет).
+
+## Бой из чата, слои, двери, эффекты, обстановка (0.039a)
+
+- Урон и защиты из чата — `dmg-apply.js`: `applyHurt(итог, hurt, режим)` снимает хиты с целей (T, иначе выбранные) через `T.hpTok`; у GURPS травма считается `GURPS4.injury` по СП части тела (`GURPS4.drAt` у персонажа, `t.dr` у статиста). `defOptions(цель, атакующий, дальняя)` — защиты с числами и причинами недоступности (маневр цели, дальняя атака, нет щита, `Facing.defense`). Тип урона и часть тела едут в броске: `spec.hurt`, `spec.dloc`, `spec.tgt/atk/rng`; поправки — `spec.mods` (прибавляются в `rollAny`, в чате — плашками). Записи чата из сети проверяет `fromNet` (`safeHurt`).
+- Окно подтверждения броска — `#rcWin` в `u-dice.js` (без затемнения, перетаскивается); итог `#dice` гаснет сам при открытом чате (`diceFade`).
+- Слои — `layerOf(o, токен)` и `pickable(o, токен)` в `table-state.js`: `tok`, `gm`, `map`, `fore`; активный — `TS.layer`. `table-draw.js` рисует по слоям (карта → токены → передний план), игрокам слой ведущего не рисуется. Перенос — `data-tmovelay`.
+- Круг обзора — `Facing.ringOn/zones/ring`, контур рамки токена — `Facing.profile(картинка)` (доли половины стороны по 144 углам, только у картинок с прозрачностью). Токен с контуром рисуется своей формой.
+- Двери — `table-doors.js` (значки, замок `w.locked`, угол створки с анимацией, `Doors.at`); щелчок — `table-input.js`, игрок — `api.netZone({ id: 'door:…' })` → `net.js`.
+- Материалы — `wall-mats.js` (`MATS` с СП и ЕЖ из Basic Set, с. 558; `FLOORS`; картинки `tex()` из `assets/tex` и `assets/vfx`). Разрушение — `table-break.js` (`breakAt` режет стены по кругу, `sc.rubble`). Эффекты — `table-vfx.js` (`Vfx.fire` пишет `sc._fx`, `Vfx.sync` проигрывает новые у всех; кадры — `T.vfxDraw`).
+- Обстановка — `props.js` (каталог `PROPS`, `make`, `furnish` по `ROOMS`), `table-props.js` (рисунок, `flipSync` — низкая стена у перевернутого, `at` — попадание с поворотом). Вещи — `table-items.js` (`t.ground`, `t.cont` + `t.items`/`t.loot`; игрок — `take:`, `stash:` через `net.js`).
+- Списки с папками — `dir-list.js` (`Dir.html(kind, …)`, `Dir.on(kind, …)`; папки в `TS.store.dirs[kind]`). Список сцен слева сверху — `table-snav.js`. Панель игроков — `table-users.js` (`api.netStatus` раз в 3 с; задержка `rtt` из `net-main.js`). Время суток — `PHASES` в `table-sky.js`.
+- Календарь: `mdays`, `daysBefore` с високосным днем (`K.leap`) и праздниками вне месяцев (третий элемент месяца) в `campaign.js`; календарь кампании (`B.cal` книги кампании) главнее календаря системы (`calendarOf(sys, campId)`); конструктор — `cal-edit.js`.
 
 ## Стол игрока, направление взгляда, звуки (0.038h)
 

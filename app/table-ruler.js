@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, pickable } from './table-state.js';
 import { cvFont } from './util.js';
 // Стол: линейка и шаблоны областей (линия, круг, квадрат, конус, луч), расстояния по сетке, привязка, поиск токена, света и стены под курсором.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -190,7 +190,10 @@ function makeRuler(T) {
   const tokenAt = (x, y) =>
     [...TS.sc.tokens].reverse().find(t => {
       const [cx, cy] = tc(t);
-      return Math.hypot(x - cx, y - cy) <= (t.size * cell()) / 2 && (!TS.player || !t.hidden);
+      if (!((!TS.player || !t.hidden) && pickable(t, true))) return false;
+      // обстановка — по своему прямоугольнику с поворотом
+      if (t.prop) return T.tprops.at(x, y, cell()) === t;
+      return Math.hypot(x - cx, y - cy) <= (t.size * cell()) / 2;
     });
   const lightAt = (x, y) => TS.sc.lights.find(l => Math.hypot(x - l.x, y - l.y) < 14 / TS.view.s);
   const wallAt = (x, y) =>

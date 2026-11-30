@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk } from './util.js';
-import { partsHTML } from './u-dice.js';
+import { partsHTML, LOC_SHORT } from './u-dice.js';
+import { applyHurt, safeHurt, defOptions } from './dmg-apply.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (u-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -112,6 +113,17 @@ function fromNet(m) {
   if (/^#[0-9a-f]{6}$/i.test(m.netColor || '')) x.netColor = m.netColor;
   for (const k of ['title', 'expr', 'verdict', 'detail', 'text', 'to']) if (m[k] !== undefined) x[k] = s(m[k]);
   if (m.dmg !== undefined) x.dmg = s(m.dmg).slice(0, 80);
+  if (m.dloc !== undefined) x.dloc = s(m.dloc).slice(0, 12);
+  if (m.tgt) {
+    x.tgt = s(m.tgt).slice(0, 40);
+    x.atk = s(m.atk).slice(0, 40);
+    x.rng = m.rng ? 1 : 0;
+  }
+  if (Array.isArray(m.mods)) {
+    x.base = Number(m.base) || 0;
+    x.mods = m.mods.slice(0, 12).map(q => ({ n: s(q && q.n).slice(0, 40), v: Number(q && q.v) || 0 }));
+  }
+  if (m.hurt) x.hurt = safeHurt(m.hurt);
   if (m.hidden) x.hidden = 1;
   if (IMG_OK(m.img)) x.img = m.img;
   if (m.reveal) x.reveal = 1;
@@ -163,6 +175,42 @@ if (BC)
       : e.data && e.data.del
         ? delMsg(e.data.del, true)
         : e.data && e.data.id && add(e.data, true);
+// запись урона: нанести по цели (T) или выбранному токену, половину или вылечить; у GURPS — часть тела и расчет по СП
+const isHurt = m => m.kind === 'roll' && !m.hidden && (m.hurt || /^Урон/.test(m.title || '')) && Number.isFinite(Number(m.total));
+function hurtRow(m) {
+  if (!isHurt(m)) return '';
+  const g = m.hurt && m.hurt.g && m.hurt.type,
+    loc = (m.hurt && m.hurt.loc) || 'torso';
+  return `<div class="ch-act ch-hurt" data-chhurt="${esc(m.id)}">${
+    g
+      ? `<select data-chloc="1" title="Куда попал урон: СП и множитель травмы считаются по этой части тела" aria-label="Часть тела">${LOC_SHORT.map(
+          ([k, n]) => `<option value="${k}"${k === loc ? ' selected' : ''}>${n}</option>`
+        ).join('')}</select>`
+      : ''
+  }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal" title="Вылечить на это число">Лечить</button></div>`;
+}
+// поправки броска плашками (как в логе GURPS Game Aid): исходное умение, каждая поправка, новая цель
+const sgn = v => (v > 0 ? '+' : '−') + Math.abs(v);
+function modsRow(m) {
+  if (!Array.isArray(m.mods) || !m.mods.length) return '';
+  const g = /против (-?\d+)/.exec(m.expr || '');
+  return `<div class="ch-mods"><span class="ch-base">${g ? 'Умение' : 'Основа'} ${esc(String(m.base))}</span>${m.mods
+    .map(x => `<span class="ch-mod ${x.v < 0 ? 'neg' : 'pos'}">${sgn(x.v)} ${esc(x.n)}</span>`)
+    .join('')}${g ? `<span class="ch-new">цель ${esc(g[1])}</span>` : ''}</div>`;
+}
+// успешная атака GURPS по цели: защиты цели кнопками; недоступные серые, причина — в подсказке
+const DEFN = { dodge: 'Уклонение', parry: 'Парирование', block: 'Блок' };
+function defRow(m) {
+  if (m.kind !== 'roll' || !m.tgt || m.hidden || /провал/i.test(m.verdict || '') || !/против/.test(m.expr || '')) return '';
+  const o = defOptions(m.tgt, m.atk, m.rng);
+  if (!o) return '';
+  return `<div class="ch-act ch-def" data-chdefm="${esc(m.id)}"><small class="muted">Защита: ${esc(o.name)}</small>${Object.keys(DEFN)
+    .map(k => {
+      const off = o.why[k] || o.D[k] == null;
+      return `<button type="button" class="btn ghost sm" data-chdef="${k}"${off ? ` disabled title="${esc(o.why[k] || 'нет')}"` : ` title="3d6 против ${o.D[k]}"`}>${DEFN[k]}${off ? '' : ' ' + o.D[k]}</button>`;
+    })
+    .join('')}${o.note ? `<small class="muted ch-defn">${esc(o.note)}</small>` : ''}</div>`;
+}
 // карточка броска или сообщения
 function card(m) {
   const vb =
@@ -174,8 +222,9 @@ function card(m) {
     return HTM`<li class="ch-m ch-roll sec" data-chmsg="${esc(m.id)}">${head(m, vb)}<div class="ch-title">Скрытый бросок</div><div class="ch-res"><b class="ch-total">???</b></div><small class="muted">Результат видит ${m.vis === 'blind' ? 'только ведущий' : 'ведущий'}</small></li>`;
   if (m.kind === 'roll')
     return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
-      <div class="ch-title">${esc(m.title || '')}</div>${m.expr ? `<div class="ch-expr">${esc(m.expr)}</div>` : ''}\
-      <div class="ch-res"><span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${
+      <div class="ch-title">${esc(m.title || '')}</div>${modsRow(m)}\
+      <div class="ch-box ch-fx">${m.expr ? `<span class="ch-expr">${esc(m.expr)}</span>` : ''}<span class="ch-faces">${m.parts || ''}</span></div>\
+      <div class="ch-box ch-res"><b class="ch-total">${esc(String(m.total))}</b></div>${
         m.verdict ? `<div class="ch-ver ${/провал/i.test(m.verdict) ? 'bad' : 'ok'}">${esc(m.verdict)}</div>` : ''
       }${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}${
         // свой скрытый бросок: открыть всем (у игроков «??? скрыто» сменится результатом)
@@ -185,9 +234,9 @@ function card(m) {
       }${
         // атака оружием: урон прямо из записи (как карточка атаки в Foundry); при провале не показывается
         m.dmg && !/провал/i.test(m.verdict || '')
-          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}">Урон ${esc(m.dmg)}</button></div>`
+          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}">Урон ${esc(m.dmg)}</button></div>`
           : ''
-      }</li>`;
+      }${defRow(m)}${hurtRow(m)}</li>`;
   // картинка, вставленная из буфера (по мотивам chat-images)
   if (m.kind === 'img' && IMG_OK(m.img))
     return HTM`<li class="ch-m ch-img" data-chmsg="${esc(m.id)}">${head(m, vb)}<img src="${m.img}" alt="Картинка в чате" loading="lazy">${m.text ? `<div class="ch-txt">${esc(m.text)}</div>` : ''}</li>`;
@@ -360,9 +409,41 @@ document.addEventListener('vtt-roll', e => {
     parts: r.parts ? partsHTML(r.parts) : '',
     detail: r.detail || '',
     ...(r.dmg ? { dmg: String(r.dmg).slice(0, 80) } : {}),
+    ...(r.dloc ? { dloc: String(r.dloc).slice(0, 12) } : {}),
+    ...(r.tgt ? { tgt: String(r.tgt).slice(0, 40), atk: String(r.atk || '').slice(0, 40), rng: r.rng ? 1 : 0 } : {}),
+    ...(Array.isArray(r.mods) && r.mods.length
+      ? { base: Number(r.base) || 0, mods: r.mods.slice(0, 12).map(x => ({ n: String(x.n).slice(0, 40), v: Number(x.v) || 0 })) }
+      : {}),
+    ...(r.hurt ? { hurt: safeHurt(r.hurt) } : {}),
   });
 });
 document.addEventListener('click', e => {
+  // бросок защиты цели
+  const db = e.target.closest('[data-chdef]');
+  if (db) {
+    const row = db.closest('[data-chdefm]'),
+      m = row && (msgs || []).find(x => x.id === row.dataset.chdefm),
+      o = m && defOptions(m.tgt, m.atk, m.rng),
+      k = db.dataset.chdef;
+    if (!o || o.D[k] == null || o.why[k]) return;
+    return rollAny({
+      kind: 'gurps',
+      title: `${o.name}: ${DEFN[k].toLowerCase()}`,
+      target: o.D[k],
+      tags: ['def'],
+      who: o.name,
+      detail: o.note || '',
+    });
+  }
+  const ap = e.target.closest('[data-chap]');
+  if (ap) {
+    const row = ap.closest('[data-chhurt]'),
+      m = row && (msgs || []).find(x => x.id === row.dataset.chhurt);
+    if (!m) return;
+    const sel = row.querySelector('[data-chloc]'),
+      hurt = m.hurt ? { ...m.hurt, loc: sel ? sel.value : m.hurt.loc } : null;
+    return applyHurt(m.total, hurt, ap.dataset.chap);
+  }
   const b = e.target.closest('#chatBtn, [data-chact], [data-chvis], [data-chdel], [data-chopen]');
   if (!b) return;
   if (b.id === 'chatBtn') return toggle();

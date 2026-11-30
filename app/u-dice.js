@@ -132,6 +132,15 @@ const dmgMin = str => {
 };
 function rollAny(spec) {
   const k = spec.kind || 'expr';
+  // исходное умение (до поправок) и поправки по одной — для записи в чате
+  const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
+    mods = (spec.mods || []).filter(x => x && Number(x.v)).map(x => ({ n: String(x.n || ''), v: Number(x.v) }));
+  if (mods.length && k !== 'expr') {
+    const sm = mods.reduce((n, x) => n + x.v, 0);
+    spec = { ...spec };
+    if (k === 'gurps') spec.target = base + sm;
+    else spec.mod = base + sm;
+  }
   let bnote = '';
   if (Basket.items.length && k !== 'expr' && !spec.noBasket) {
     const L = Basket.take(),
@@ -140,6 +149,7 @@ function rollAny(spec) {
     if (k === 'gurps') spec.target = (Number(spec.target) || 10) + sm;
     else spec.mod = (Number(spec.mod) || 0) + sm;
     bnote = 'Корзина: ' + L.map(x => `${x.name} ${sign(x.v)}`).join(', ');
+    mods.push(...L.map(x => ({ n: x.name, v: x.v })));
   }
   // постоянные эффекты по тегам: действуют на каждый подходящий бросок, пока их не уберут
   let fnote = '';
@@ -150,6 +160,7 @@ function rollAny(spec) {
       if (k === 'gurps') spec.target = (Number(spec.target) || 10) + fx.sum;
       else spec.mod = (Number(spec.mod) || 0) + fx.sum;
       fnote = fx.note;
+      mods.push(...fx.list.map(x => ({ n: x.name, v: x.v })));
     }
   }
   const r = { title: spec.title || 'Бросок', detail: spec.detail || '', notes: [bnote, fnote].filter(Boolean), bonus: 0, spec };
@@ -169,6 +180,7 @@ function rollAny(spec) {
   if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk')) Ammo.attackSfx({ name: String(spec.title || '').split(':')[0] });
   else Ammo.spellSfx(spec.title);
   $('#dice').hidden = false;
+  diceFade();
   trayLog();
   // бросок — в чат и окно игроков: кто видит — spec.vis или режим чата (открыто, только мастеру, вслепую)
   const vis = spec.vis || Dice.vis || 'open';
@@ -190,11 +202,37 @@ function rollAny(spec) {
         detail: r.detail || '',
         // урон оружия: кнопка «Урон» в записи чата
         dmg: spec.dmg || '',
+        // часть тела атаки GURPS: урон из записи чата пойдет туда же
+        dloc: spec.dloc || '',
+        // урон: тип и делитель брони GURPS для кнопки «Нанести» в чате
+        hurt: spec.hurt || null,
+        // атака по цели: защиты цели в записи чата
+        ...(spec.tgt ? { tgt: spec.tgt, atk: spec.atk || '', rng: spec.rng ? 1 : 0 } : {}),
+        // исходное умение и поправки: в записи чата — плашками
+        ...(mods.length && k !== 'expr' ? { base, mods, target: k === 'gurps' ? spec.target : undefined } : {}),
         t: Date.now(),
       },
     })
   );
   return r.log.total;
+}
+// когда открыт чат, бросок и так виден в ленте: карточка итога сама уходит через 6 с (пока на ней мышь — ждет)
+let fadeT = 0;
+function diceFade() {
+  const d = $('#dice');
+  clearTimeout(fadeT);
+  d.classList.remove('fade');
+  const ch = document.getElementById('chat');
+  if (!ch || ch.hidden || !ch.offsetParent || navigator.webdriver) return;
+  const tick = () => {
+    if (d.matches(':hover, :focus-within')) return (fadeT = setTimeout(tick, 1500));
+    d.classList.add('fade');
+    fadeT = setTimeout(() => {
+      d.hidden = true;
+      d.classList.remove('fade');
+    }, 260);
+  };
+  fadeT = setTimeout(tick, 6000);
 }
 function roll(title, mod, detail = '') {
   return rollAny({ kind: 'fate', title, mod, detail, tags: ['skill'] });
@@ -258,7 +296,7 @@ function showRoll() {
   if (r.spec && r.spec.dmg && !/провал/i.test(verdict || ''))
     $('#dTotal').insertAdjacentHTML(
       'beforeend',
-      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title)}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
+      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title.replace(/: атака$/, ''))}" data-rolldloc="${esc(r.spec.dloc || '')}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
     );
   $('#dDetail').textContent = [r.detail, r.notes.join('. ')].filter(Boolean).join('. ');
   // итог можно перетащить на токен на столе или на строку трекера: число снимется с хитов (как в Fantasy Grounds)
@@ -607,13 +645,45 @@ document.addEventListener('click', e => {
   Basket.paint();
 });
 
+// части тела GURPS (Basic Set, с. 398–399): короткие названия и поправка к попаданию
+const LOC_SHORT = [
+  ['torso', 'Торс', 0],
+  ['vitals', 'Жизненно важные', -3],
+  ['skull', 'Череп', -7],
+  ['eye', 'Глаз', -9],
+  ['face', 'Лицо', -5],
+  ['neck', 'Шея', -5],
+  ['groin', 'Пах', -3],
+  ['limb', 'Рука или нога', -2],
+  ['ext', 'Кисть или стопа', -4],
+];
+const GTYPE = /(?:^|[\s\d)])(pi\+\+|pi\+|pi-|pi|cut|imp|burn|cor|tox|fat|cr)(?![a-z+-])/i;
+// тип урона и делитель брони GURPS из строки урона («7d pi», «2d+1 cut (2)»); не GURPS — null
+function gurpsHurt(raw, loc) {
+  const s = String(raw || ''),
+    m = s.match(GTYPE);
+  if (!m) return null;
+  return {
+    g: 1,
+    type: m[1].toLowerCase(),
+    div: Number((s.match(/\((\d+(?:\.\d+)?)\)/) || [])[1]) || 1,
+    loc: LOC_SHORT.some(x => x[0] === loc) ? loc : 'torso',
+  };
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rolldmg]');
   if (!b) return;
+  // тип урона GURPS и часть тела: запись урона в чате получит кнопку «Нанести» с расчетом по СП цели
+  const hurt = gurpsHurt(b.dataset.rolldmg, b.dataset.rolldloc || '');
   // урон с размером кости (D&D и PF2: «1d4+3», «(1d6)*2+1d8») — как есть; GURPS («2d+1 cut», «6dx4») — кости d6
   const full = String(b.dataset.rolldmg).match(/^\s*([\d()+\-*×xdк\s]*\d[dк]\d+[\d()+\-*×xdк\s]*)/i);
   if (full)
-    return rollAny({ kind: 'expr', title: 'Урон: ' + b.dataset.rolldmgt, expr: full[1].replace(/\s+/g, '').replace(/[×x](?=\d)/g, '*') });
+    return rollAny({
+      kind: 'expr',
+      title: 'Урон: ' + b.dataset.rolldmgt,
+      expr: full[1].replace(/\s+/g, '').replace(/[×x](?=\d)/g, '*'),
+      hurt,
+    });
   const m = String(b.dataset.rolldmg).match(/(\d+)d(?:6)?([+-]\d+)?(?:\s*[x×*](\d+))?/);
   if (!m) return toast('Не понял урон: ' + b.dataset.rolldmg, 'bad');
   rollAny({
@@ -621,6 +691,7 @@ document.addEventListener('click', e => {
     title: 'Урон: ' + b.dataset.rolldmgt,
     expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
     ...dmgMin(b.dataset.rolldmg),
+    hurt,
   });
 });
 // Броски прямо в тексте: [[/r 2d6+3]] или [[/r 2d6+3|Урон мечом]]; для GURPS [[/r 3d6 против 12|Зрение]].
@@ -695,48 +766,106 @@ function rollConfirm(sp) {
     sp.detail ? esc(sp.detail) + '.' : '',
     'Enter — бросить. Чтобы бросать без этого окна, жми на кнопку листа с Shift.',
   ].filter(Boolean);
-  const box = G$.Rules.pop(
-    HTM`<h2>${esc(sp.title || 'Бросок')}</h2><p class="rc-l">${
-      k === 'gurps' ? `Цель <b>${base}</b>` : k === 'expr' ? `Бросок <b>${esc(sp.expr || '')}</b>` : `Модификатор <b>${sign(base)}</b>`
-    }${Basket.items.length && k !== 'expr' ? ` <span class="muted">· модификаторы ${sign(bs)}</span>` : ''}${
-      k === 'expr' ? '' : ` → итог <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}</b>`
-    }</p>
-    <div class="row gap rc-row">${
-      k === 'expr'
-        ? ''
-        : `<label class="f rc-f">Еще модификатор<span class="stepper"><button type="button" data-rcd="-1" title="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" title="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
-    }<button type="button" class="btn" id="rcGo">Бросить</button></div>
-    <details class="pop-more"><summary>Подробнее</summary>${more.map(x => `<p class="small muted">${x}</p>`).join('')}</details>`
+  // атака GURPS: выбор части тела прямо здесь (поправка к цели, урон из чата пойдет туда же)
+  const atkG = k === 'gurps' && (sp.tags || []).some(x => x === 'atk' || x === 'ratk'),
+    locOf = () => LOC_SHORT.find(x => x[0] === ((box.querySelector('#rcLoc') || {}).value || sp.dloc || 'torso')) || LOC_SHORT[0];
+  // малое окно без затемнения: стол и чат остаются доступны, окно двигается за заголовок; Esc закрывает
+  const old = $('#rcWin');
+  if (old) old.remove();
+  const box = h(
+    HTM`<section class="rc-win" id="rcWin" role="dialog" aria-label="${esc(sp.title || 'Бросок')}"><header class="rc-h" title="Перетащи, чтобы сдвинуть"><b>${esc(sp.title || 'Бросок')}</b><button type="button" class="x" data-rcx="1" title="Закрыть (Esc)" aria-label="Закрыть">×</button></header>\
+      <p class="rc-l">${
+        k === 'gurps' ? `Цель <b>${base}</b>` : k === 'expr' ? `Бросок <b>${esc(sp.expr || '')}</b>` : `Модификатор <b>${sign(base)}</b>`
+      }${Basket.items.length && k !== 'expr' ? ` <span class="muted">· модификаторы ${sign(bs)}</span>` : ''}${
+        k === 'expr' ? '' : ` → итог <b id="rcTot">${k === 'gurps' ? base + bs : sign(base + bs)}</b>`
+      }</p>\
+      <div class="rc-row">${
+        atkG
+          ? `<label class="f rc-f">Куда<select id="rcLoc">${LOC_SHORT.map(
+              ([id, n, p]) => `<option value="${id}"${id === (sp.dloc || 'torso') ? ' selected' : ''}>${n}${p ? ' ' + p : ''}</option>`
+            ).join('')}</select></label>`
+          : ''
+      }${
+        k === 'expr'
+          ? ''
+          : `<label class="f rc-f">Модификатор<span class="stepper"><button type="button" data-rcd="-1" title="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" title="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
+      }<button type="button" class="btn" id="rcGo">Бросить</button></div>\
+      <details class="pop-more"><summary>Подробнее</summary>${more.map(x => `<p class="small muted">${x}</p>`).join('')}</details></section>`
   );
+  document.body.appendChild(box);
+  // у места нажатия, не выходя за край экрана
+  const px = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, lastPt[0] - 40)),
+    py = lastPt[1] + 12 + box.offsetHeight > innerHeight - 8 ? Math.max(8, lastPt[1] - 12 - box.offsetHeight) : lastPt[1] + 12;
+  if (innerWidth > 600) {
+    box.style.left = px + 'px';
+    box.style.top = py + 'px';
+  }
   const m = $('#rcMod', box),
     upd = () => {
-      const t = base + bs + (Number(m.value) || 0);
+      if (!m) return;
+      const t = base + bs + (Number(m.value) || 0) + (atkG ? locOf()[2] : 0);
       $('#rcTot', box).textContent = k === 'gurps' ? t : sign(t);
     };
+  upd();
   if (m) {
     m.oninput = upd;
     setTimeout(() => m.select(), 30);
-    box.addEventListener('click', e => {
-      const b = e.target.closest('[data-rcd]');
-      if (!b) return;
-      m.value = (Number(m.value) || 0) + Number(b.dataset.rcd);
-      upd();
-    });
   }
+  box.addEventListener('change', e => e.target.id === 'rcLoc' && upd());
+  box.addEventListener('click', e => {
+    if (e.target.closest('[data-rcx]')) return box.remove();
+    const b = e.target.closest('[data-rcd]');
+    if (!b || !m) return;
+    m.value = (Number(m.value) || 0) + Number(b.dataset.rcd);
+    upd();
+  });
+  // перетаскивание за заголовок
+  box.querySelector('.rc-h').addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const r = box.getBoundingClientRect(),
+      ox = e.clientX - r.left,
+      oy = e.clientY - r.top,
+      mv = ev => {
+        box.style.left = Math.max(0, Math.min(innerWidth - 60, ev.clientX - ox)) + 'px';
+        box.style.top = Math.max(0, Math.min(innerHeight - 30, ev.clientY - oy)) + 'px';
+      },
+      up = () => {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+      };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+  });
   const go = () => {
-    const x = m ? Number(m.value) || 0 : 0;
-    const q = $('#mdl');
-    if (q) q.remove();
-    rollAny(k === 'gurps' ? { ...sp, target: base + x } : k === 'expr' ? sp : { ...sp, mod: base + x });
+    const x = m ? Number(m.value) || 0 : 0,
+      L = atkG ? locOf() : null;
+    box.remove();
+    const M = [...(sp.mods || []), ...(x ? [{ n: 'модификатор', v: x }] : [])];
+    if (L)
+      return rollAny({
+        ...sp,
+        mods: [...M, ...(L[2] ? [{ n: L[1].toLowerCase(), v: L[2] }] : [])],
+        dloc: L[0],
+        ...(L[2] ? { title: String(sp.title || '').replace(/(: [^:]*)?$/, ` (${L[1].toLowerCase()})$1`) } : {}),
+      });
+    rollAny(k === 'expr' ? sp : { ...sp, mods: M });
   };
   $('#rcGo', box).onclick = go;
   box.onkeydown = e => {
-    if (e.key === 'Enter' && !e.target.closest('summary, [data-rcd], .mdl-x')) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      return box.remove();
+    }
+    if (e.key === 'Enter' && !e.target.closest('summary, [data-rcd], [data-rcx], select')) {
       e.preventDefault();
       go();
     }
   };
+  setTimeout(() => (m || $('#rcGo', box)).focus({ preventScroll: true }), 20);
 }
+// место последнего нажатия: окно подтверждения броска встает рядом
+let lastPt = [innerWidth / 2, innerHeight / 3];
+document.addEventListener('pointerdown', e => (lastPt = [e.clientX, e.clientY]), true);
 api.kvGet('basketFx', []).then(v => {
   Basket.effects = v || [];
   Basket.paint();
@@ -745,6 +874,8 @@ api.kvGet('rollConfirm', false).then(v => {
   G$.ROLL_CONFIRM = !!v;
 });
 export {
+  LOC_SHORT,
+  gurpsHurt,
   Basket,
   Dice,
   ROLL_TAGS,

@@ -4,6 +4,7 @@ import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { Sys } from './systems.js';
 import { TS } from './table-state.js';
+import { LOC_SHORT } from './u-dice.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
 // Боковой быстрый лист: персонаж под рукой на любом экране (стол, другой лист, конструктор)
@@ -461,19 +462,39 @@ const Quick = (() => {
     }
     if (!L.length) return '';
     const who = X.c.name || '',
-      w = sp => esc(JSON.stringify({ ...sp, who }));
-    return HTM`<h4>Атаки</h4><div class="qw-atk">${L.slice(0, 24)
+      w = sp => esc(JSON.stringify({ ...sp, who })),
+      gurps = L.some(a => a.kind === 'gurps'),
+      // часть тела для атак GURPS (как выбор места удара в GURPS Game Aid): поправка к попаданию, урон из чата пойдет туда же
+      LC = LOC_SHORT.find(x => x[0] === X.loc) || LOC_SHORT[0];
+    const locSel = gurps
+      ? `<label class="qw-loc" title="Куда бьет: поправка к попаданию; урон из чата снимется по СП этой части тела"><span>Куда</span><select data-qwloc="1">${LOC_SHORT.map(
+          ([k, n, p]) => `<option value="${k}"${k === LC[0] ? ' selected' : ''}>${n}${p ? ' ' + p : ''}</option>`
+        ).join('')}</select></label>`
+      : '';
+    return HTM`<h4 class="qw-ah">Атаки${locSel}</h4><div class="qw-atk">${L.slice(0, 24)
       .map(a => {
-        const hit =
-            a.kind === 'gurps'
-              ? { kind: 'gurps', title: `${a.name}: атака`, target: Number(a.hit) || 10, tags: ['atk'] }
-              : { kind: 'd20', title: `${a.name}: атака`, mod: Number(a.hit) || 0, tags: ['atk'] },
+        const g = a.kind === 'gurps',
+          ttl = `${a.name}${g && LC[2] ? ` (${LC[1].toLowerCase()})` : ''}: атака`,
+          raw = a.raw || a.dmg,
+          hit = g
+            ? {
+                kind: 'gurps',
+                title: ttl,
+                target: Number(a.hit) || 10,
+                tags: [a.ranged ? 'ratk' : 'atk'],
+                ...(raw ? { dmg: raw, dloc: LC[0] } : {}),
+                ...(LC[2] ? { mods: [{ n: LC[1].toLowerCase(), v: LC[2] }] } : {}),
+                ...((TS.tgts || []).length ? { tgt: TS.tgts[0] } : {}),
+                ...(a.ranged ? { rng: 1 } : {}),
+                ...(TS.sc && TS.sc.tokens.some(t => t.charId === X.c.id) ? { atk: TS.sc.tokens.find(t => t.charId === X.c.id).id } : {}),
+              }
+            : { kind: 'd20', title: ttl, mod: Number(a.hit) || 0, tags: ['atk'], ...(raw ? { dmg: raw } : {}) },
           dm = a.dmg
             ? {
                 kind: 'expr',
                 title: `Урон: ${a.name}`,
                 expr: a.mul > 1 ? `(${a.dmg})*${a.mul}` : a.dmg,
-                ...(a.kind === 'gurps' ? dmgMin(a.raw || a.dmg) : {}),
+                ...(g ? { ...dmgMin(raw), hurt: { g: 1, type: a.type, div: a.div || 1, loc: LC[0] } } : {}),
               }
             : null;
         return HTM`<div class="qw-arow"><span title="${esc(a.name)}">${esc(a.name)}</span><button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${
@@ -533,6 +554,12 @@ const Quick = (() => {
       };
       window.addEventListener('pointermove', mv);
       window.addEventListener('pointerup', up);
+    });
+    // часть тела для атак: помнится, пока окно открыто
+    box.addEventListener('change', e => {
+      if (!e.target.dataset.qwloc) return;
+      X.loc = e.target.value;
+      X.draw();
     });
     box.addEventListener('click', async e => {
       const b = e.target.closest('button');

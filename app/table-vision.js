@@ -386,7 +386,8 @@ function makeVision(T) {
       z = eyes(t),
       S = sightOf(t),
       // зрение по направлению взгляда (сцена, «Зрение по направлению»): видна только дуга зрения, свой гекс и соседние — всегда
-      fh = Facing.visOn(t) && Facing.has(t) ? Facing.half(t) : 180,
+      // дуга зрения — только у токена, которого явно повернули (круг обзора без поворота зрение не сужает)
+      fh = Facing.visOn(t) && Number.isFinite(Number(t.face)) ? Facing.half(t) : 180,
       key = [
         W,
         H,
@@ -912,7 +913,7 @@ const TableVision = {
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="fogImg" title="Картинка поверх цвета там, где еще не были: старая карта, облака, узор">Картинка неразведанного…</button>${
         sc.fogImg ? '<button type="button" class="btn ghost sm" data-tvis="fogImgX">Без картинки</button>' : ''
       }</div>\
-      <label class="chk" title="В окне игроков закрытые и открытые двери отмечены значком, если их видно. Тайные двери не отмечаются, пока ведущий их не откроет или не покажет"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
+      <label class="chk" title="В окне игроков закрытые и открытые двери отмечены значком, если их видно. Тайные двери не отмечаются, пока ведущий их не откроет или не покажет"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
       <label class="chk" title="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="reset">Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
       <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;

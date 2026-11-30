@@ -162,4 +162,15 @@ function makeSky(T) {
   }
   return { daylight, sceneDark, syncSun, sunLine };
 }
-export { makeSky };
+// время суток одним щелчком (мини-панель «Атмосфера» во вкладке «Сцены»): темнота и ее оттенок в холодных тонах;
+// общий свет гаснет, когда темнота выше порога glThr
+const PHASES = [
+  ['dawn', 'Рассвет', { darkness: 0.35, darkHue: 200, darkSat: 0.45, globalLight: true, glThr: 0.5 }],
+  ['day', 'День', { darkness: 0, darkHue: null, globalLight: true, glThr: 0.5 }],
+  ['dusk', 'Закат', { darkness: 0.45, darkHue: 232, darkSat: 0.55, globalLight: true, glThr: 0.5 }],
+  ['twi', 'Сумерки', { darkness: 0.6, darkHue: 220, darkSat: 0.6, globalLight: true, glThr: 0.5 }],
+  ['moon', 'Лунная ночь', { darkness: 0.75, darkHue: 212, darkSat: 0.5, globalLight: true, glThr: 0.8 }],
+  ['night', 'Темная ночь', { darkness: 0.9, darkHue: 225, darkSat: 0.7, globalLight: true, glThr: 0.5 }],
+  ['dark', 'Полная тьма', { darkness: 1, darkHue: null, globalLight: false }],
+];
+export { makeSky, PHASES };

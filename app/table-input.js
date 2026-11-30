@@ -55,6 +55,44 @@ function makeInput(T) {
     TS.ui.autoTok !== false && !['chat', 'music'].includes(TS.ui.tab) && T.side && T.side.show('token', { keepFold: true });
   function onDown(e) {
     const [x, y] = toWorld(e);
+    // игрок в сетевой игре: щелчок по вещи на полу или открываемому контейнеру — окно с содержимым
+    if (TS.netp && e.button === 0) {
+      const it = tokenAt(x, y);
+      const it2 = it || T.tprops.at(x, y, cell());
+      if (it2 && (it2.ground || it2.cont)) return T.items.open(it2, { x: e.clientX, y: e.clientY });
+    }
+    // ведущий: открываемый предмет обстановки на другом слое — окно с содержимым (без выбора)
+    if (!TS.player && e.button === 0 && TS.tool === 'select' && !e.shiftKey && !tokenAt(x, y)) {
+      const pc = T.tprops.at(x, y, cell());
+      if (pc && pc.cont && (pc.layer || 'tok') !== (TS.layer || 'tok')) return T.items.open(pc, { x: e.clientX, y: e.clientY });
+    }
+    // значок двери (как в Foundry): щелчок — открыть или закрыть, правый щелчок у ведущего — запереть или отпереть
+    const dw = (e.button === 0 || e.button === 2) && !e.altKey && !TS.spaceDown && TS.tool !== 'walls' && T.doorAt(x, y);
+    if (dw && !(TS.player && !TS.netp)) {
+      e.preventDefault();
+      if (TS.netp) {
+        if (e.button !== 0) return;
+        if (dw.locked) return toast('Дверь заперта');
+        if (api.netZone) api.netZone({ id: 'door:' + dw.id, sid: TS.sc.id });
+        return;
+      }
+      if (e.button === 2) {
+        dw.locked = !dw.locked;
+        if (!dw.locked) delete dw.locked;
+        toast(dw.locked ? 'Дверь заперта: игроки ее не откроют' : 'Дверь отперта');
+      } else {
+        if (dw.locked) return toast('Дверь заперта. Правый щелчок по значку — отпереть');
+        dw.open = !dw.open;
+        if (dw.open && dw.secret) {
+          delete dw.secret;
+          toast('Тайная дверь открыта: игроки теперь видят ее как дверь');
+        }
+      }
+      TS.dirtyVis = true;
+      save();
+      push();
+      return draw();
+    }
     // прокладка маршрута партии: щелчки ставят точки
     if (!TS.player && T.travel.down(e, x, y)) return;
     if (e.button === 1 || (e.button === 2 && TS.tool !== 'walls') || (e.button === 0 && (e.altKey || TS.spaceDown))) {
@@ -130,6 +168,36 @@ function makeInput(T) {
       TS.marks.push({ x, y, sid: TS.sc.id, name: TS.netName || '', color: TS.netColor || '', t: Date.now() });
       if (api.netMark) api.netMark({ x, y, sid: TS.sc.id, pull });
       return draw();
+    }
+    // визуальный эффект: в точке — сразу; луч и струя — протянуть от источника до цели
+    if (TS.tool === 'vfx' && !TS.player) {
+      const V = (TS.vfx = TS.vfx || { k: 'burst', el: 'fire', r: 2 });
+      if (T.vfxRanged(V.k)) {
+        TS.drag = { vfx: true, x, y };
+        return;
+      }
+      if (T.vfxHold(V.k)) {
+        TS.drag = { vfxHold: true, last: Date.now() };
+        T.vfxFire({ k: V.k, el: V.el, x, y, x2: x, y2: y });
+        return;
+      }
+      T.vfxFire({ k: V.k, el: V.el, r: V.r, x, y, x2: x, y2: y });
+      return;
+    }
+    // разрушение: проем в стене и разбитые объекты карты в круге
+    if (TS.tool === 'break' && !TS.player) {
+      const r = (TS.breakR || 0.75) * cell(),
+        o = T.breakAt(TS.sc, x, y, r);
+      if (!o.walls && !o.doors && !o.objs) return toast('Здесь нечего ломать: щелкни по стене или объекту карты');
+      TS.dirtyVis = true;
+      save();
+      push();
+      draw();
+      return toast(
+        [o.walls && `стен пробито: ${o.walls}`, o.doors && `дверей выбито: ${o.doors}`, o.objs && `объектов разбито: ${o.objs}`]
+          .filter(Boolean)
+          .join(', ')
+      );
     }
     if (TS.tool === 'ping') {
       TS.pingAt = { x, y, t: Date.now(), focus: e.shiftKey, color: gmColor() };
@@ -423,6 +491,21 @@ function makeInput(T) {
     return L.join('');
   }
   function onMove(e) {
+    // место мыши на карте — для вставки Ctrl+V
+    if (TS.cv && e.target === TS.cv) TS.mouseW = toWorld(e);
+    // эффект: наведение — линия до цели; горение и свечение — поток за мышью
+    if (TS.drag && (TS.drag.vfx || TS.drag.vfxHold)) {
+      const [mx, my] = toWorld(e),
+        d = TS.drag;
+      d.mx = mx;
+      d.my = my;
+      if (d.vfxHold && Date.now() - d.last > 110) {
+        d.last = Date.now();
+        const V = TS.vfx || {};
+        T.vfxFire({ k: V.k, el: V.el, x: mx, y: my, x2: mx, y2: my });
+      }
+      return draw();
+    }
     if (TS.drag && TS.drag.netTok) {
       const [mx, my] = toWorld(e),
         t = TS.drag.netTok;
@@ -533,6 +616,26 @@ function makeInput(T) {
       return draw();
     }
     if (d.poly) return;
+    // щелчок без сдвига по вещи на полу или открываемому контейнеру — окно с содержимым
+    if (d.tok && (d.tok.ground || d.tok.cont) && d.tok.x === d.sx && d.tok.y === d.sy && !TS.player) {
+      TS.drag = null;
+      T.items.open(d.tok, { x: e.clientX, y: e.clientY });
+      return draw();
+    }
+    if (d.vfxHold) {
+      TS.drag = null;
+      push();
+      return draw();
+    }
+    if (d.vfx) {
+      TS.drag = null;
+      const [x2, y2] = toWorld(e),
+        V = TS.vfx || { k: 'beam', el: 'fire' },
+        far = Math.hypot(x2 - d.x, y2 - d.y) > cell() * 0.3;
+      // просто щелчок без протяжки — на 4 клетки вправо
+      T.vfxFire({ k: V.k, el: V.el, x: d.x, y: d.y, x2: far ? x2 : d.x + cell() * 4, y2: far ? y2 : d.y });
+      return;
+    }
     if (d.fogTool) {
       TS.drag = null;
       return T.fog.up(d);
@@ -707,7 +810,9 @@ function makeInput(T) {
       const [wx, wy] = toWorld(e),
         t = tokenAt(wx, wy) || TS.sel;
       if (canTurn(t)) {
-        Facing.turn(t, e.deltaY > 0 ? 1 : -1);
+        // плавно: 2° за щелчок колеса; с Shift — сразу на грань гекса (45° на квадратах)
+        if (e.shiftKey) Facing.turn(t, e.deltaY > 0 ? 1 : -1);
+        else Facing.turnDeg(t, e.deltaY > 0 ? 2 : -2);
         TS.dirtyVis = true;
         if (TS.player) {
           if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
@@ -748,6 +853,50 @@ function makeInput(T) {
     if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !TS.player) {
       e.preventDefault();
       return T.histGo(e.code === 'KeyY' || e.shiftKey ? 1 : -1);
+    }
+    // Ctrl+C — запомнить выбранные токены; Ctrl+V — вставить под мышью отдельными существами:
+    // у каждой копии свои хиты и состояния, имя со следующим номером («Гоблин 3»); копия персонажа — статист с его именем и картинкой
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && !TS.player) {
+      const G = TS.multi.length ? TS.multi.filter(t => TS.sc.tokens.includes(t)) : TS.sel ? [TS.sel] : [];
+      if (!G.length) return;
+      e.preventDefault();
+      TS.clip = G.map(t => JSON.parse(JSON.stringify(t)));
+      return toast(`Скопировано: ${G.length}. Ctrl+V — вставить под мышью`);
+    }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyV' && !TS.player && (TS.clip || []).length) {
+      e.preventDefault();
+      const c = cell(),
+        [mx, my] = TS.mouseW || T.viewCenter(),
+        A = TS.clip,
+        ox = Math.min(...A.map(t => t.x)),
+        oy = Math.min(...A.map(t => t.y)),
+        made = [];
+      for (const src of A) {
+        const t = JSON.parse(JSON.stringify(src));
+        t.id = uid();
+        // персонаж по ссылке — отдельный статист с его именем и картинкой, без связи с листом
+        if (t.charId) {
+          const ch = TS.chars[t.charId];
+          t.img = t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)) || '';
+          delete t.charId;
+          t.name = t.name || (ch && ch.name) || 'Статист';
+        }
+        if (!t.prop && !t.ground) t.name = T.multi.nextName(T.multi.baseName(t.name), true);
+        delete t.party;
+        delete t.att;
+        t.x = Math.round((mx - c / 2 + (src.x - ox)) / c) * c;
+        t.y = Math.round((my - c / 2 + (src.y - oy)) / c) * c;
+        TS.sc.tokens.push(t);
+        made.push(t);
+      }
+      TS.multi = made.length > 1 ? made : [];
+      TS.sel = made.length === 1 ? made[0] : null;
+      TS.dirtyVis = true;
+      save();
+      push();
+      panel();
+      draw();
+      return toast(`Вставлено: ${made.length}`);
     }
     if (e.key === 'Alt' && !e.repeat && !TS.player) {
       e.preventDefault(); // иначе Electron уводит фокус в меню окна
@@ -859,6 +1008,10 @@ function makeInput(T) {
       д: 'light',
       з: 'ping',
       в: 'draw',
+      x: 'vfx',
+      ч: 'vfx',
+      b: 'break',
+      и: 'break',
     }[e.key.toLowerCase()];
     if (k && !TS.player && !e.ctrlKey) setTool(k);
   }

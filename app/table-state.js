@@ -109,4 +109,27 @@ function combatOrder(sc = TS.sc) {
 // сетевая игра у игрока: свой токен (свой персонаж, если ведущий не запретил) или токен партии (если разрешил)
 const netOwn = t =>
   !!t && ((t.charId && t.charId === TS.netChar && (TS.netPerms || {}).move !== false) || (t.party && !!(TS.netPerms || {}).party));
-export { TS, dropToken, onTokenDrop, onSceneLeave, enterScene, combatOrder, netOwn };
+// слой объекта (как в Roll20): tok — токены, gm — только ведущему, map — под токенами, fore — над токенами.
+// По умолчанию токен — на слое токенов, рисунок — на слое карты (рисунок «только ведущему» — на слое ведущего)
+const layerOf = (o, tok) => (o && o.layer) || (tok ? 'tok' : o && o.gm ? 'gm' : 'map');
+// объект можно выбрать: у игрока — только слой токенов; у ведущего — активный слой (на слое токенов — и рисунки слоя карты)
+function pickable(o, tok) {
+  const L = layerOf(o, tok),
+    A = TS.player ? 'tok' : TS.layer || 'tok';
+  if (tok) return L === A;
+  if (TS.player) return L !== 'gm';
+  return L === A || (A === 'tok' && L === 'map');
+}
+// строка «Слой» в панели выбранного: текущий слой отмечен, щелчок по другому переносит туда
+const LAY_NAMES = [
+  ['tok', 'Токены'],
+  ['gm', 'Ведущий'],
+  ['map', 'Карта'],
+  ['fore', 'Передний'],
+];
+const layRow = cur =>
+  `<div class="tb-layrow" role="group" aria-label="Слой"><small>Слой</small>${LAY_NAMES.map(
+    ([k, n]) =>
+      `<button type="button" class="btn ghost sm${cur === k ? ' on' : ''}" data-tmovelay="${k}" aria-pressed="${cur === k}" title="${cur === k ? 'Сейчас здесь' : 'Перенести на этот слой'}">${n}</button>`
+  ).join('')}</div>`;
+export { TS, layerOf, pickable, layRow, dropToken, onTokenDrop, onSceneLeave, enterScene, combatOrder, netOwn };

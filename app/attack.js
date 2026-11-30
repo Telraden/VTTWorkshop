@@ -341,7 +341,7 @@ function makeAttack(T) {
     const g = r && r.g,
       gch = g && g.charId && chars[g.charId];
     const marked = markedTargets(t);
-    return HTM`<details class="tb-menu" open><summary>Цель и атака</summary><div>${
+    return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${
       G ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label>` : ''
     }${
       marked.length > 1
