@@ -1188,8 +1188,16 @@ const Table = (() => {
       api.netStatus().then(s => {
         TS.netChar = (s.client && s.client.charId) || '';
         TS.netPerms = (s.client && s.client.perms) || {};
+        TS.netName = (s.client && s.client.name) || '';
+        TS.netColor = (s.client && s.client.color) || '';
+        owners([...((s.client && s.client.players) || []), { charId: TS.netChar, color: TS.netColor }]);
       });
     if (TS.net) netMe();
+    // метки ведущего и других игроков
+    if (TS.net && api.onNetMark && !openPlayer._mk) {
+      openPlayer._mk = true;
+      api.onNetMark(mark);
+    }
     document.body.classList.add('player-mode');
     el.innerHTML = `<canvas class="tb-cv full"></canvas><div class="tb-notes"></div><div class="pl-wait muted" id="plWait">Ждем сцену от ведущего…</div>`;
     TS.cv = $('.tb-cv', el);
@@ -1446,6 +1454,29 @@ const Table = (() => {
     t.y = ny;
     return true;
   }
+  // метка на карте из сетевой игры: игрок (у ведущего и других игроков) или ведущий (у игроков)
+  // кто каким персонажем играет: [{ charId, color }] → кольца у токенов
+  function owners(list) {
+    const o = {};
+    for (const p of list || []) if (p && p.charId && /^#[0-9a-f]{6}$/i.test(p.color || '')) o[p.charId] = p.color;
+    const j = JSON.stringify(o);
+    if (j === JSON.stringify(TS.netOwners || {})) return;
+    TS.netOwners = Object.keys(o).length ? o : null;
+    if (TS.cv && TS.root && TS.root.isConnected) draw();
+  }
+  function mark(m) {
+    if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
+    TS.marks.push({
+      x: +m.x,
+      y: +m.y,
+      sid: String(m.sid || ''),
+      name: String(m.name || '').slice(0, 40),
+      color: /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '',
+      t: Date.now(),
+    });
+    if (TS.marks.length > 30) TS.marks.splice(0, TS.marks.length - 30);
+    if (TS.cv && TS.root && TS.root.isConnected) draw();
+  }
   async function moveExternal(id, x, y, ok) {
     const st = await Parts.load('table', 'scenes');
     const s = st && (st.scenes || []).find(q => (q.tokens || []).some(t => t.id === id)),
@@ -1484,6 +1515,8 @@ const Table = (() => {
     sceneDrop,
     moveExternal,
     stepOff,
+    mark,
+    owners,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,
     _dbg: () => ({

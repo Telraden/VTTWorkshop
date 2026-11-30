@@ -151,13 +151,13 @@ const DSheet = (() => {
           'Пассивная внимательность',
           'Размер',
         ]
-          .map(n => `<div><small>${n}</small>${line('c_' + n, 'num')}</div>`)
+          .map(n => `<div><small>${n.replace('внимательность', 'внима&shy;тельность')}</small>${line('c_' + n, 'num')}</div>`)
           .join('')}</div>\
           </section>`;
       const k = K();
       return HTM`<section class="blk"><div class="d-cb"><div title="Класс доспеха (AC): ${esc(k.acSrc)}"><small>КД</small><b class="big">${k.ac}</b>\
         </div><div><small>Инициатива</small>${R('Инициатива', k.init, undefined, 'init')}</div><div><small>Скорость</small>\
-        <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small>Пассивная внимательность</small>\
+        <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small>Пассивная внима&shy;тельность</small>\
         <b>${k.passive}</b></div><div><small>Размер</small><b>${esc((DND.SIZE_RU || {})[k.size] || k.size)}</b></div></div>${
           k.strShort
             ? HTM`<p class="bad d-warn" data-dwarn="str">Сила ${k.sc.str} ниже требования доспеха «${esc(k.armorName)}» (${k.strShort}): скорость −10 фт. (таблица доспехов SRD 5.2).</p>`

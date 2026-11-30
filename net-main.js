@@ -19,6 +19,9 @@ const VER = 1;
 // видимость записей чата, которые не рассылаются всем (chat.js, VIS): только ведущему, вслепую, только себе
 const SECRET = new Set(['gm', 'blind', 'self']);
 const PING_MS = 20000;
+// цвет игрока: подпись в чате и в списке, метки на карте. Только холодные цвета (палитра приложения); чужой — первый свободный
+const COLORS = ['#2fb8ff', '#34d6c8', '#5b8cff', '#8f7bff', '#4be08a', '#7fd3ff', '#b9a7ff', '#2ee6e6', '#9fb6c8', '#e6f2ff'];
+const colorOk = v => (COLORS.includes(String(v || '').toLowerCase()) ? String(v).toLowerCase() : '');
 const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
 const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
@@ -79,6 +82,18 @@ module.exports = function initNet(ctx) {
   };
   // ключ разрешений игрока: персонаж (имя игрок вводит сам — по имени права можно было бы получить чужие); до выбора — имя
   const pkey = c => (c.charId ? 'c:' + c.charId : 'n:' + c.name);
+  // ники не повторяются (по нику ведущий раздает разрешения до выбора персонажа); у ведущего ник свой
+  const freeName = (base, self) => {
+    let nm = base;
+    for (let k = 2; [...H.clients.values()].some(o => o !== self && o.name === nm) || nm === H.name; k++) nm = `${base} (${k})`;
+    return nm;
+  };
+  // цвет: выбранный, если свободен; иначе первый свободный из палитры
+  const freeColor = (want, self) => {
+    const used = new Set([H.color, ...[...H.clients.values()].filter(o => o !== self).map(o => o.color)]),
+      w = colorOk(want);
+    return w && !used.has(w) ? w : COLORS.find(x => !used.has(x)) || w || COLORS[0];
+  };
   const permsOf = c => {
     const by = (H.perms && H.perms.by) || {};
     return { ...PERMS, ...((H.perms && H.perms.def) || {}), ...(by[pkey(c)] || {}) };
@@ -87,6 +102,7 @@ module.exports = function initNet(ctx) {
     [...H.clients.values()].map(c => ({
       id: c.id,
       name: c.name,
+      color: c.color || '',
       charId: c.charId || '',
       charName: c.charName || '',
       ip: c.ip,
@@ -118,13 +134,14 @@ module.exports = function initNet(ctx) {
   const pushPlayers = () => {
     ev('players', { players: players() });
     for (const c of H.clients.values())
-      if (c.ok) send(c.ws, { t: 'players', players: players().map(p => ({ name: p.name, charId: p.charId, charName: p.charName })) });
+      if (c.ok) send(c.ws, { t: 'players', gmColor: H.color, players: players().map(p => ({ name: p.name, color: p.color, charId: p.charId, charName: p.charName })) });
     pushParty();
   };
   const hostStatus = () => ({
     on: !!H.server,
     port: H.port,
     name: H.name,
+    color: H.color,
     campId: H.campId,
     campName: H.campName || '',
     lan: lanIPs(),
@@ -207,15 +224,16 @@ module.exports = function initNet(ctx) {
           }
         // имена игроков не повторяются: по имени ведущий раздает разрешения
         const base = String(m.name || 'Игрок').trim().slice(0, 40) || 'Игрок';
-        let nm = base;
-        for (let k = 2; [...H.clients.values()].some(o => o.name === nm); k++) nm = `${base} (${k})`;
-        c.name = nm;
+        c.name = freeName(base, c);
+        c.color = freeColor(m.color, c);
         H.clients.set(c.id, c);
         send(ws, {
           t: 'welcome',
           v: VER,
           gm: H.name,
+          gmColor: H.color,
           name: c.name,
+          color: c.color,
           chars: listChars(H.campId, H.campName).map(x => ({ ...x, taken: takenBy(x.id, c.id, c.key) })),
           perms: permsOf(c),
           party: partyOut(),
@@ -297,7 +315,7 @@ module.exports = function initNet(ctx) {
         return send(ws, { t: 'ack', id: ch.id, rev: ch.rev });
       }
       if (m.t === 'chat' && m.m && typeof m.m === 'object') {
-        const msg = { ...m.m, net: c.name };
+        const msg = { ...m.m, net: c.name, netColor: c.color };
         logChat(msg);
         // скрытые броски игрока (только ведущему, вслепую) другим игрокам не уходят
         if (!SECRET.has(msg.vis)) for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'chat', m: msg });
@@ -323,6 +341,22 @@ module.exports = function initNet(ctx) {
         return evOne('req', { ...m, rid, cid: c.id, op, from: c.charId, who: c.name });
       }
       if (m.t === 'ping') return send(ws, { t: 'pong' });
+      // игрок меняет ник или цвет прямо в игре
+      if (m.t === 'me') {
+        const base = String(m.name || '').trim().slice(0, 40);
+        if (base && base !== c.name) c.name = freeName(base, c);
+        if (m.color) c.color = freeColor(m.color, c);
+        send(ws, { t: 'me', name: c.name, color: c.color });
+        return pushPlayers();
+      }
+      // метка игрока на карте: ведущему (все его окна) и другим игрокам; не чаще трех в секунду
+      if (m.t === 'mark' && Number.isFinite(+m.x) && Number.isFinite(+m.y)) {
+        if (now - (c.markT || 0) < 300) return;
+        c.markT = now;
+        const mk = { x: Math.max(0, +m.x), y: Math.max(0, +m.y), sid: String(m.sid || '').slice(0, 40), name: c.name, color: c.color, t: now };
+        for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'mark', m: mk });
+        return ev('mark', { m: mk });
+      }
     });
     ws.on('close', () => {
       clearTimeout(wait);
@@ -352,6 +386,7 @@ module.exports = function initNet(ctx) {
     H.port = Math.max(1024, Math.min(65535, Number(o.port) || 30777));
     H.pw = String(o.pw || '');
     H.name = String(o.name || 'Ведущий');
+    H.color = colorOk(o.color) || COLORS[0];
     H.campId = String(o.campId || '');
     H.campName = String(o.campName || '');
     H.last = null;
@@ -566,7 +601,9 @@ module.exports = function initNet(ctx) {
     state: C.state,
     url: C.http,
     gm: C.gm,
+    gmColor: C.gmColor || '',
     name: C.name,
+    color: C.color || '',
     charId: C.charId,
     // кто занят — по свежему списку игроков (в приветствии он на момент входа)
     chars: C.chars.map(x => {
@@ -625,7 +662,9 @@ module.exports = function initNet(ctx) {
     if (m.t === 'welcome') {
       C.state = 'в игре';
       C.gm = m.gm;
+      C.gmColor = colorOk(m.gmColor);
       if (m.name) C.name = String(m.name);
+      if (m.color) C.color = colorOk(m.color) || C.color;
       C.chars = m.chars || [];
       C.perms = m.perms || null;
       C.party = m.party || null;
@@ -720,7 +759,19 @@ module.exports = function initNet(ctx) {
     }
     if (m.t === 'chat' && m.m && typeof m.m === 'object') return ev('chat', { m: { ...m.m, net: m.m.net || '@gm' } });
     if (m.t === 'chatlog' && Array.isArray(m.list)) return ev('chatlog', { list: m.list });
+    if (m.t === 'me') {
+      if (m.name) C.name = String(m.name).slice(0, 60);
+      if (m.color) C.color = colorOk(m.color) || C.color;
+      return ev('client', { status: clientStatus() });
+    }
+    // метка другого игрока или ведущего — в окно стола
+    if (m.t === 'mark' && m.m && typeof m.m === 'object') {
+      const pw = getPlayerWin();
+      if (pw && !pw.isDestroyed()) pw.webContents.send('net:mark', m.m);
+      return;
+    }
     if (m.t === 'players') {
+      if (m.gmColor) C.gmColor = colorOk(m.gmColor);
       C.players = m.players || [];
       return ev('players', { players: m.players });
     }
@@ -760,7 +811,7 @@ module.exports = function initNet(ctx) {
       const ws = new WebSocket(C.url, { headers: { 'bypass-tunnel-reminder': '1' }, maxPayload: 64 * 1024 * 1024, handshakeTimeout: 15000 });
       C.ws = ws;
       C.seen = Date.now();
-      ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name, key: C.key }));
+      ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name, color: C.color, key: C.key }));
       ws.on('ping', () => (C.seen = Date.now()));
       ws.on('message', raw => {
         C.seen = Date.now();
@@ -808,7 +859,7 @@ module.exports = function initNet(ctx) {
   function clientConnect(o = {}) {
     clientLeave(true);
     const a = norm(o.url);
-    Object.assign(C, { url: a.ws, http: a.http, name: String(o.name || 'Игрок'), pw: String(o.pw || ''), state: 'подключение', want: true, retry: 0 });
+    Object.assign(C, { url: a.ws, http: a.http, name: String(o.name || 'Игрок'), color: colorOk(o.color), pw: String(o.pw || ''), state: 'подключение', want: true, retry: 0 });
     Object.assign(C, { charId: '', rev: 0, pending: null, sent: null, inflight: false, last: null, big: {}, players: null, perms: null, party: null });
     // ключ приложения: один на запуск (по нему ведущий узнает переподключение и того, кого отключил)
     C.key = C.key || crypto.randomBytes(12).toString('hex');
@@ -1023,11 +1074,28 @@ module.exports = function initNet(ctx) {
   ipcMain.on('net:chat', (_, m) => {
     if (!m || typeof m !== 'object') return;
     // скрытые броски ведущего игрокам не уходят
+    // подпись ведущего у игроков — его цветом
+    if (H.server) m = { ...m, netColor: H.color };
     if (H.server) logChat(m);
     if (H.server && !SECRET.has(m.vis)) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m });
     if (C.ws) send(C.ws, { t: 'chat', m });
   });
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
+  // метка на карте: у игрока — ведущему; у ведущего — всем игрокам (своим цветом)
+  ipcMain.on('net:mark', (_, m) => {
+    if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
+    if (C.ws) send(C.ws, { t: 'mark', x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40) });
+    if (H.server) {
+      const mk = { x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), name: H.name, color: H.color, t: Date.now(), gm: true };
+      for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'mark', m: mk });
+    }
+  });
+  // игрок меняет ник или цвет в игре
+  ipcMain.handle('net:me', (_, o = {}) => {
+    if (!C.ws) return false;
+    send(C.ws, { t: 'me', name: String(o.name || '').slice(0, 40), color: colorOk(o.color) });
+    return true;
+  });
 
   return { tablePush, beforeSave, charSaved, fetchAsset, playerWinReady, clientOn: () => !!C.want, stop: () => (hostStop(), clientLeave(true)) };
 };

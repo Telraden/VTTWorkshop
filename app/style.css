@@ -3390,29 +3390,30 @@ body.mat .tb-hot {
   padding-left: 30px;
   padding-right: 30px;
 }
-/* полка быстрых действий ниже: ячейки 38px, рамка тоньше */
+/* полка быстрых действий: верх и низ рамки вместе — вся высота картинки (срез 252 из 504), поэтому рамка
+   ровная, только когда ее верх и низ (29 px) вместе с выносом равны высоте полки: ячейка 40 + 2×6 + 2×1 + 2×2 = 58 */
 body.mat .tb-hot {
-  border-image-width: 22px 29px;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  border-image-width: 29px 38px;
+  border-image-outset: 2px 4px;
+  padding: 6px 36px;
 }
 .hot-s {
-  height: 38px;
+  height: 40px;
 }
 .hot-s .i {
   width: 16px;
   height: 16px;
 }
 .hot-bsk {
-  height: 38px;
+  height: 40px;
   min-height: 0;
 }
 .hot-set {
-  height: 38px;
+  height: 40px;
   gap: 0;
 }
 .hot-set .x {
-  height: 13px;
+  height: 14px;
   min-height: 0;
   padding: 0;
 }
@@ -3434,12 +3435,6 @@ body.mat .mdl-b {
   min-height: 30px;
   padding: 0.2rem 2.8rem 0.2rem 2.6rem;
   font-size: 1rem;
-}
-body.mat .tb-hot {
-  border-image-width: 16px 21px;
-  border-image-outset: 2px 4px;
-  padding-left: 22px;
-  padding-right: 22px;
 }
 
 /* ============================================================================================
@@ -3480,3 +3475,20 @@ body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
 :root:not([data-theme='light']) body.mat :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) :is(input, select, textarea) {
   text-shadow: none;
 }
+/* 0.038e: подсказка пустого списка не липнет к рамке; кнопки карточки не сжимаются и не вылезают за нее на узком экране;
+   подписи в узких ячейках листа D&D переносятся (мягкий перенос в длинных словах) */
+.home .clist > p.muted { margin: 0; padding: 0.75rem 0.9rem; }
+.home .citem > .row { flex: none; }
+.d-cb small { overflow-wrap: break-word; hyphens: manual; }
+/* сетевая игра: цвет игрока у записи чата и в списках */
+.ch-dot { display: inline-block; width: 8px; height: 8px; margin-right: 0.35rem; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.ch-net { color: var(--mu); font-size: 0.85em; }
+.net-dot { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 0.4rem; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+.net-cols { display: flex; flex-wrap: wrap; gap: 6px; margin: 0.2rem 0 0.4rem; }
+.net-cols label { position: relative; cursor: pointer; }
+.net-cols input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.net-cols span { display: block; width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.net-cols input:checked + span { border-color: var(--c-text, #e6f4fa); }
+.net-cols input:focus-visible + span { outline: 2px solid var(--ac); outline-offset: 2px; }
+.net-me-ed { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.8rem; }
+.net-me-ed .f { flex: 1 1 12rem; margin: 0; }

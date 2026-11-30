@@ -6,6 +6,8 @@ import { MAN } from './combat.js';
 import { sideColor } from './token-side.js';
 // Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
+// цвет метки: #rrggbb → [r, g, b]; чужое значение — бирюзовый
+const rgbOf = h => (/^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) : [52, 214, 200]);
 function makeDraw(T) {
   // ---------- отрисовка ----------
   // draw() только просит кадр: десяток вызовов за одно событие мыши дают одну перерисовку
@@ -225,10 +227,47 @@ function makeDraw(T) {
         requestAnimationFrame(draw);
       } else TS.beam = null;
     }
+    if (TS.marks && TS.marks.length) {
+      const now = Date.now();
+      TS.marks = TS.marks.filter(m => now - m.t < 2500);
+      for (const m of TS.marks) {
+        if (m.sid && TS.sc && m.sid !== TS.sc.id) continue;
+        const a = Math.max(0, 1 - (now - m.t) / 2500),
+          [r, g, b] = rgbOf(m.color),
+          s = TS.view.s,
+          c = TS.ctx;
+        c.lineWidth = 4 / s;
+        for (const k of [0, 0.35]) {
+          const f = Math.min(1, ((now - m.t) / 1200 + k) % 1);
+          c.strokeStyle = `rgba(${r},${g},${b},${a * (1 - f)})`;
+          c.beginPath();
+          c.arc(m.x, m.y, f * 90 + 8, 0, 7);
+          c.stroke();
+        }
+        c.fillStyle = `rgba(${r},${g},${b},${a})`;
+        c.beginPath();
+        c.arc(m.x, m.y, 6 / s, 0, 7);
+        c.fill();
+        if (m.name) {
+          const fs = 13 / s;
+          c.font = `600 ${fs}px Roboto, sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          const tw = c.measureText(m.name).width + 12 / s,
+            y = m.y - 34 / s;
+          c.fillStyle = `rgba(6,16,26,${0.85 * a})`;
+          c.fillRect(m.x - tw / 2, y - fs * 0.75, tw, fs * 1.5);
+          c.fillStyle = `rgba(${r},${g},${b},${a})`;
+          c.fillText(m.name, m.x, y);
+        }
+      }
+      if (TS.marks.length) requestAnimationFrame(draw);
+    }
     if (TS.pingAt) {
       const a = Math.max(0, 1 - (Date.now() - TS.pingAt.t) / 1500);
       if (a > 0) {
-        TS.ctx.strokeStyle = `rgba(52,214,200,${a})`;
+        const [pr, pg, pb] = rgbOf(TS.pingAt.color || '#34d6c8');
+        TS.ctx.strokeStyle = `rgba(${pr},${pg},${pb},${a})`;
         TS.ctx.lineWidth = 4 / TS.view.s;
         TS.ctx.beginPath();
         TS.ctx.arc(TS.pingAt.x, TS.pingAt.y, (1 - a) * 120 + 10, 0, 7);
@@ -520,6 +559,16 @@ function makeDraw(T) {
     TS.ctx.beginPath();
     TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
     TS.ctx.stroke();
+    // сетевая игра: персонаж подключенного игрока — тонкое внешнее кольцо цвета этого игрока
+    const own = t.charId && TS.netOwners && TS.netOwners[t.charId];
+    if (own) {
+      const [r, g, b] = rgbOf(own);
+      TS.ctx.lineWidth = 2 / Math.min(1, TS.view.s);
+      TS.ctx.strokeStyle = `rgba(${r},${g},${b},0.95)`;
+      TS.ctx.beginPath();
+      TS.ctx.arc(cx, cy, s / 2 + 2 / Math.min(1, TS.view.s), 0, 7);
+      TS.ctx.stroke();
+    }
     Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s);
     // маневр GURPS — подпись под токеном
     if (((t.man && MAN[t.man]) || t.reload) && !(TS.player && TS.sc.manVis === 'gm')) {

@@ -33,6 +33,31 @@ const PERMS = [
   ['loot', 'Общий инвентарь', 'Класть вещи в общий инвентарь партии и брать из него'],
   ['give', 'Передача', 'Передавать предметы другим персонажам'],
 ];
+// цвет игрока (как в net-main.js): только холодные цвета палитры приложения
+const COLORS = [
+  ['#2fb8ff', 'лазурный'],
+  ['#34d6c8', 'бирюзовый'],
+  ['#5b8cff', 'синий'],
+  ['#8f7bff', 'фиалковый'],
+  ['#4be08a', 'мятный'],
+  ['#7fd3ff', 'небесный'],
+  ['#b9a7ff', 'лавандовый'],
+  ['#2ee6e6', 'циан'],
+  ['#9fb6c8', 'сталь'],
+  ['#e6f2ff', 'лед'],
+];
+const okCol = v => (COLORS.some(([c]) => c === v) ? v : '');
+const dot = c => (okCol(c) ? `<i class="net-dot" style="background:${c}" aria-hidden="true"></i>` : '');
+// выбор цвета кружками; name — поле формы
+const colorPick = (name, cur) =>
+  `<div class="net-cols" role="radiogroup" aria-label="Цвет">${COLORS.map(
+    ([c, n]) =>
+      `<label title="${n}"><input type="radio" name="${name}" value="${c}"${c === cur ? ' checked' : ''} aria-label="${n}"><span style="background:${c}"></span></label>`
+  ).join('')}</div>`;
+const colVal = name => {
+  const r = root && root.querySelector(`input[name="${name}"]:checked`);
+  return r ? r.value : '';
+};
 let root = null,
   st = { host: { on: false }, client: { on: false } },
   busy = '',
@@ -50,6 +75,8 @@ async function refresh() {
     if (mine && G$.Sys) await G$.Sys.get(mine.system).catch(() => null);
   } else mine = null;
   if (st.host.on) await hostPartyState();
+  // стол ведущего: кольца цвета игрока у токенов их персонажей
+  if (G$.Table && G$.Table.owners) G$.Table.owners(st.host.on ? st.host.players : []);
   draw();
 }
 const copyBtn = v =>
@@ -77,6 +104,7 @@ function hostHtml() {
         .join('')}</select></label>
       <div class="grid2"><label class="f">Имя ведущего<input data-netf="gmName" value="${esc(P.gmName || 'Ведущий')}"></label>\
       <label class="f">Пароль игры<input data-netf="pw" type="text" value="${esc(P.pw || '')}" placeholder="без пароля — не советую"></label></div>
+      <div class="f"><span>Твой цвет — подпись в чате и метки на карте</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
       <details class="net-more"><summary>Порт</summary><label class="f">Порт<input data-netf="port" type="number" min="1024" max="65535" value="${esc(P.port || 30777)}"></label>\
       <p class="muted small">Обычно менять не нужно. Для прямого подключения через интернет этот порт пробрасывают на роутере.</p></details>
       <div class="row gap"><button type="button" class="btn" data-net="host"${busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button></div></section>`;
@@ -110,7 +138,7 @@ function hostHtml() {
         ? `<ul class="net-pl">${H.players
             .map(
               p =>
-                HTM`<li><div class="net-pl-h"><b>${esc(p.name)}</b><span class="muted">${p.charName ? esc(p.charName) : 'выбирает персонажа'}</span>\
+                HTM`<li><div class="net-pl-h">${dot(p.color)}<b>${esc(p.name)}</b><span class="muted">${p.charName ? esc(p.charName) : 'выбирает персонажа'}</span>\
                   ${p.own ? `<button type="button" class="btn ghost sm" data-netpreset="${esc(p.pkey || p.name)}" title="Вернуть этому игроку общие разрешения">Как у всех</button>` : ''}\
                   <button type="button" class="x" data-netkick="${esc(p.id)}" title="Отключить игрока" aria-label="Отключить игрока">×</button></div>${permChips(p.perms, p.pkey || p.name)}</li>`
             )
@@ -259,7 +287,7 @@ function journalHtml(C) {
     if (m.id !== C.charId) others.set(m.id, { id: m.id, name: m.name, player: m.player || '', member: true });
   for (const x of C.players || [])
     if (x.charId && x.charId !== C.charId && !others.has(x.charId))
-      others.set(x.charId, { id: x.charId, name: x.charName, player: x.name });
+      others.set(x.charId, { id: x.charId, name: x.charName, player: x.name, color: x.color });
   const items = bag
     .map(
       (x, i) =>
@@ -282,7 +310,7 @@ function journalHtml(C) {
             .map(
               o =>
                 HTM`<li${giveTo === o.id ? ' class="on"' : ''}><button type="button" class="net-jr-n" data-netgto="${esc(o.id)}"${P.give ? '' : ' disabled'} title="${P.give ? 'Передать предмет' : 'Ведущий не разрешил передачу'}">\
-                  <b>${esc(o.name)}</b><small class="muted">${o.player ? 'игрок ' + esc(o.player) : 'без игрока'}${o.member ? ' · в партии' : ''}</small></button>${giveTo === o.id ? giveForm(o.id) : ''}</li>`
+                  <b>${dot(o.color)}${esc(o.name)}</b><small class="muted">${o.player ? 'игрок ' + esc(o.player) : 'без игрока'}${o.member ? ' · в партии' : ''}</small></button>${giveTo === o.id ? giveForm(o.id) : ''}</li>`
             )
             .join('')}</ul><p class="muted small">Щелчок по персонажу — передать ему предмет.</p>`
         : '<p class="muted small">Других персонажей пока нет: когда подключатся игроки или кто-то вступит в партию, они появятся здесь.</p>'
@@ -316,6 +344,7 @@ function clientHtml() {
       <label class="f">Ссылка или адрес ведущего<input data-netf="url" value="${esc(P.url || '')}" placeholder="https://….trycloudflare.com или 192.168.1.5:30777"></label>
       <div class="grid2"><label class="f">Твое имя<input data-netf="name" value="${esc(P.name || '')}" placeholder="как тебя зовут за столом"></label>\
       <label class="f">Пароль игры<input data-netf="cpw" type="password" value=""></label></div>
+      <div class="f"><span>Твой цвет — подпись в чате и метки на карте. Если цвет уже занят, ведущий даст свободный</span>${colorPick('color', okCol(P.color) || COLORS[1][0])}</div>
       <div class="row gap"><button type="button" class="btn" data-net="join"${busy ? ' disabled' : ''}>${icon('u-play')}Подключиться</button></div></section>`;
   const me = C.charId && (C.chars || []).find(x => x.id === C.charId),
     live = C.live,
@@ -327,7 +356,8 @@ function clientHtml() {
         ? 'Связь есть' + (C.unsent ? ' · правки отправляются…' : '')
         : 'Нет связи — переподключаюсь сам. Правки листа сохранятся и уйдут ведущему, когда связь вернется.'
     }</p>
-    <p class="muted small">Ведущий — ${esc(C.gm || 'без имени')}, ты — ${esc(C.name)}. Адрес: ${esc(C.url)}</p>
+    <p class="muted small">Ведущий — ${dot(C.gmColor)}${esc(C.gm || 'без имени')}, ты — ${dot(C.color)}${esc(C.name)}. Адрес: ${esc(C.url)}</p>
+    <details class="net-more"><summary>Ник и цвет</summary><div class="net-me-ed"><label class="f">Ник<input data-netf="myname" value="${esc(C.name || '')}" maxlength="40"></label>      <button type="button" class="btn sm" data-net="me"${live ? '' : ' disabled'}>Сохранить</button></div>${colorPick('mycolor', okCol(C.color))}      <p class="muted small">Ник и цвет видят ведущий и другие игроки. Метку на карте ставит двойной щелчок или Ctrl+щелчок в окне стола.</p></details>
     ${
       me
         ? HTM`<p>Твой персонаж: <b>${esc(me.name)}</b>. ${perms.sheet === false ? 'Ведущий закрыл правку листа: смотреть можно, менять — нет.' : 'Правки листа сразу уходят ведущему; его правки приходят сюда.'}</p>\
@@ -366,6 +396,8 @@ function draw() {
   const C = st.client,
     H = st.host,
     cards = H.on ? hostHtml() : C.on ? clientHtml() : hostHtml() + clientHtml();
+  // раскрытые разделы остаются раскрытыми после перерисовки (события сети перерисовывают экран)
+  const open = new Set([...root.querySelectorAll('details[open] > summary')].map(x => x.textContent));
   root.innerHTML = HTM`<div class="net">${cards}
     <section class="blk net-help"><h3>Как это работает</h3><ul class="small">
       <li>Ведущий выбирает кампанию и запускает игру. Персонажи кампании и партия хранятся у него.</li>
@@ -375,6 +407,7 @@ function draw() {
       <li>Партия: игроки сами вступают в нее, кладут и берут общий лут, передают вещи друг другу. Что можно — решает ведущий галочками у игрока.</li>
       <li>Без белого IP — «Cloudflare» или «localtunnel». Программа Cloudflare (cloudflared) скачивается один раз с официальной страницы Cloudflare на GitHub по кнопке.</li>
     </ul></section></div>`;
+  for (const d of root.querySelectorAll('details')) if (open.has((d.querySelector(':scope > summary') || {}).textContent)) d.open = true;
 }
 const val = k => ($(`[data-netf="${k}"]`, root) || {}).value || '';
 // выбранный предмет в списке: номер и название (по названию ведущий найдет вещь, если список успел сдвинуться)
@@ -406,7 +439,7 @@ async function onClick(e) {
     if (ds.net === 'host') {
       const campId = val('campId'),
         camp = camps().find(x => x.id === campId);
-      remember({ campId, gmName: val('gmName'), pw: val('pw'), port: val('port') || 30777 });
+      remember({ campId, gmName: val('gmName'), gmColor: colVal('gmColor'), pw: val('pw'), port: val('port') || 30777 });
       if (!val('pw') && !(await askOk('Запустить игру без пароля? Подключиться сможет любой, у кого есть ссылка.'))) return;
       busy = 'Запуск…';
       draw();
@@ -414,6 +447,7 @@ async function onClick(e) {
         port: val('port') || 30777,
         pw: val('pw'),
         name: val('gmName') || 'Ведущий',
+        color: colVal('gmColor'),
         campId,
         campName: camp ? camp.name : '',
       });
@@ -452,11 +486,11 @@ async function onClick(e) {
     }
     if (ds.net === 'table') return G$.go('table', st.host.campId ? { tableCamp: st.host.campId } : {});
     if (ds.net === 'join') {
-      remember({ url: val('url'), name: val('name') });
+      remember({ url: val('url'), name: val('name'), color: colVal('color') });
       if (!val('name').trim()) return toast('Напиши свое имя — его увидит ведущий', 'bad');
       busy = 'Подключение…';
       draw();
-      await api.netConnect({ url: val('url'), pw: val('cpw'), name: val('name').trim() });
+      await api.netConnect({ url: val('url'), pw: val('cpw'), name: val('name').trim(), color: colVal('color') });
       busy = '';
       return refresh();
     }
@@ -469,6 +503,14 @@ async function onClick(e) {
     if (ds.net === 'sheet' && st.client.charId) return G$.go('char', { charId: st.client.charId, tab: 'sheet', char: null });
     if (ds.net === 'tablewin') return api.tableOpenPlayer();
     if (ds.net === 'leave') return (await api.netLeave(), refresh());
+    if (ds.net === 'me') {
+      const name = val('myname').trim(),
+        color = colVal('mycolor');
+      if (!name) return toast('Ник не может быть пустым', 'bad');
+      remember({ name, color: color || pref().color });
+      await api.netMe({ name, color });
+      return toast('Ник и цвет отправлены ведущему');
+    }
     // журнал партии
     if (ds.netgto !== undefined) {
       giveTo = giveTo === ds.netgto ? '' : ds.netgto;
@@ -583,6 +625,7 @@ if (has())
       return;
     }
     if (e.type === 'req') return onReq(e);
+    if (e.type === 'mark' && e.m) return G$.Table && G$.Table.mark && G$.Table.mark(e.m);
     if (e.type === 'char') {
       if (e.mine) {
         toast('Персонаж получен — открываю лист');

@@ -33,6 +33,15 @@ function makeInput(T) {
   const { chars, ui } = TS;
   // выбранный свет, рисунок или стена — их свойства во вкладке «Токен» (выбранное) боковой панели
   // токен персонажа не проходит сквозь стену: путь из (sx, sy) к новому месту пересекает стену — true
+  // цвет ведущего для метки (выбран на экране «Сетевая игра»); не выбран — бирюзовый
+  const gmColor = () => {
+    try {
+      const c = JSON.parse(localStorage.getItem('vtt:net') || '{}').gmColor;
+      return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
+    } catch (e) {
+      return '';
+    }
+  };
   function wallHit(t, sx, sy) {
     if (!t.charId) return false;
     const [ax, ay] = [sx + (t.size * cell()) / 2, sy + (t.size * cell()) / 2],
@@ -70,6 +79,18 @@ function makeInput(T) {
       return;
     }
     if (TS.player) {
+      // сетевая игра: метка на карте — двойной щелчок или Ctrl+щелчок; ее видят ведущий и другие игроки
+      const now = Date.now(),
+        ld = TS.lastDown,
+        dbl = ld && now - ld.t < 350 && Math.hypot(e.clientX - ld.x, e.clientY - ld.y) < 8;
+      TS.lastDown = { t: now, x: e.clientX, y: e.clientY };
+      if (TS.net && e.button === 0 && (e.ctrlKey || dbl)) {
+        TS.lastDown = null;
+        TS.marks.push({ x, y, sid: TS.sc && TS.sc.id, name: TS.netName || '', color: TS.netColor || '', t: now });
+        if (api.netMark) api.netMark({ x, y, sid: TS.sc && TS.sc.id });
+        draw();
+        return;
+      }
       // сетевая игра: токен своего персонажа игрок двигает сам
       const own = TS.net && TS.netChar && e.button === 0 && tokenAt(x, y),
         P = TS.netPerms || {};
@@ -94,7 +115,7 @@ function makeInput(T) {
       return;
     }
     if (TS.tool === 'ping') {
-      TS.pingAt = { x, y, t: Date.now(), focus: e.shiftKey };
+      TS.pingAt = { x, y, t: Date.now(), focus: e.shiftKey, color: gmColor() };
       TS.sc._ping = { ...TS.pingAt };
       draw();
       push();

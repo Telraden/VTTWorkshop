@@ -66,10 +66,12 @@ const ago = t => {
 };
 const full = t => new Date(t).toLocaleString('ru-RU');
 // шапка записи: кто, когда, удалить
+// цвет игрока сетевой игры (выбирает сам): точка у имени и его ник
+const netCol = m => (/^#[0-9a-f]{6}$/i.test(m.netColor || '') ? m.netColor : '');
 const head = (m, extra = '') =>
-  `<div class="ch-h"><b>${esc(m.who || 'Бросок')}</b>${
+  `<div class="ch-h">${netCol(m) ? `<i class="ch-dot" style="background:${netCol(m)}"></i>` : ''}<b>${esc(m.who || 'Бросок')}</b>${
     m.net && m.net !== '@gm' && m.net !== 'ведущий' && m.net !== m.who
-      ? `<small class="muted" title="Запись пришла по сети от этого игрока"> · игрок ${esc(m.net)}</small>`
+      ? `<small class="ch-net" title="Запись пришла по сети от этого игрока"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
       : ''
   }${extra}<span class="ch-t" title="${esc(full(m.t))}" data-t="${esc(String(m.t))}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" title="Удалить запись" aria-label="Удалить запись">×</button></div>`;
 // все окна приложения (стол, лист в отдельном окне, окно игроков) видят одну ленту: запись расходится по каналу,
@@ -105,6 +107,7 @@ function fromNet(m) {
     who: s(m.who).slice(0, 80),
     net: s(m.net).slice(0, 60),
   };
+  if (/^#[0-9a-f]{6}$/i.test(m.netColor || '')) x.netColor = m.netColor;
   for (const k of ['title', 'expr', 'verdict', 'detail', 'text', 'to']) if (m[k] !== undefined) x[k] = s(m[k]);
   if (m.total !== undefined) x.total = s(m.total).slice(0, 40);
   if (m.parts) x.parts = safeParts(m.parts);

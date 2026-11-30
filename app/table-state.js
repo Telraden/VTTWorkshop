@@ -36,6 +36,10 @@ const TS = {
   ui: { left: false, right: true },
   roster: [],
   pingAt: null,
+  // метки игроков и ведущего в сетевой игре: { x, y, sid, name, color, t } — гаснут за 2,5 с
+  marks: [],
+  // сетевая игра: id персонажа → цвет игрока, который им играет
+  netOwners: null,
   beam: null,
   sysCache: null,
   // кисть тумана вручную: открыть или закрыть, кисть или прямоугольник, радиус в клетках

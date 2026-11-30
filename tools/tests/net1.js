@@ -400,6 +400,56 @@ const PORT = 30991;
     const lock = await raw({ t: 'hello', v: 1, pw: 'секрет', name: 'Подбор' });
     ok('подбор пароля останавливается', /Слишком много/.test((lock.got.find(m => m.t === 'err') || {}).text || ''));
     lock.ws.close();
+    // цвет и ник: у игрока свой цвет из палитры, не как у ведущего; смена ника и цвета в игре; ник ведущего не занять;
+    // метка на карте доходит до ведущего с ником и цветом; запись чата игрока — с его цветом
+    const pal = ['#2fb8ff', '#34d6c8', '#5b8cff', '#8f7bff', '#4be08a', '#7fd3ff', '#b9a7ff', '#2ee6e6', '#9fb6c8', '#e6f2ff'];
+    const hs0 = (await h.evaluate(() => api.netStatus())).host,
+      me0 = hs0.players.find(x => x.name === 'Вася');
+    ok(
+      'цвет: у игрока цвет из палитры, не как у ведущего',
+      me0 && pal.includes(me0.color) && me0.color !== hs0.color,
+      me0 && me0.color + ' / ' + hs0.color
+    );
+    await p.evaluate(() => api.netMe({ name: 'Василий', color: '#8f7bff' }));
+    ok(
+      'смена ника и цвета в игре видна ведущему и игроку',
+      await wait(async () => {
+        const H = (await h.evaluate(() => api.netStatus())).host,
+          C = (await p.evaluate(() => api.netStatus())).client;
+        return H.players.some(x => x.name === 'Василий' && x.color === '#8f7bff') && C.name === 'Василий' && C.color === '#8f7bff';
+      })
+    );
+    await p.evaluate(() => api.netMe({ name: 'Мастер' }));
+    ok('ник ведущего занять нельзя', await wait(async () => (await p.evaluate(() => api.netStatus())).client.name === 'Мастер (2)'));
+    await p.evaluate(() => api.netMe({ name: 'Вася', color: '#ff0000' }));
+    ok(
+      'теплый или чужой цвет не принимается — остается прежний',
+      await wait(async () => {
+        const C = (await p.evaluate(() => api.netStatus())).client;
+        return C.name === 'Вася' && C.color === '#8f7bff';
+      })
+    );
+    await h.evaluate(
+      () => (
+        (window.__mk = []),
+        (window.__chc = []),
+        api.onNet(e => (e.type === 'mark' && window.__mk.push(e.m), e.type === 'chat' && window.__chc.push(e.m)))
+      )
+    );
+    await p.evaluate(() => api.netMark({ x: 140, y: 210, sid: 'sc-1' }));
+    ok(
+      'метка игрока пришла ведущему с ником и цветом',
+      await wait(() =>
+        h.evaluate(() =>
+          window.__mk.some(m => m.x === 140 && m.y === 210 && m.sid === 'sc-1' && m.name === 'Вася' && m.color === '#8f7bff')
+        )
+      )
+    );
+    await p.evaluate(() => api.netChat({ id: 'col-1', t: Date.now(), kind: 'text', who: 'Герой', text: 'цвет' }));
+    ok(
+      'запись чата игрока — с его цветом',
+      await wait(() => h.evaluate(() => window.__chc.some(m => m.id === 'col-1' && m.netColor === '#8f7bff')))
+    );
     // игрок отпускает персонажа и берет другого
     await p.evaluate(() => api.netPick(''));
     ok(
