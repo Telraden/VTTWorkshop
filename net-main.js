@@ -115,8 +115,15 @@ module.exports = function initNet(ctx) {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'bypass-tunnel-reminder': '1' });
     res.end('VTT Workshop: сервер игры. Подключайтесь из приложения: «Сетевая игра» → «Подключиться к игре».');
   }
+  // адрес игрока: за туннелем соединение приходит с этого же компьютера, настоящий адрес — в заголовке туннеля
+  const ipOf = req =>
+    String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
+      .split(',')[0]
+      .trim();
+  // подбор пароля: после 5 неверных попыток с одного адреса — минута отказа
+  const fails = new Map();
   function onConn(ws, req) {
-    const c = { id: crypto.randomBytes(6).toString('hex'), ws, ok: false, name: '', charId: '', ip: req.socket.remoteAddress || '', alive: true };
+    const c = { id: crypto.randomBytes(6).toString('hex'), ws, ok: false, name: '', charId: '', ip: ipOf(req), alive: true };
     ws.on('pong', () => (c.alive = true));
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
     ws.on('message', raw => {
@@ -128,21 +135,44 @@ module.exports = function initNet(ctx) {
       }
       if (!c.ok) {
         if (m.t !== 'hello') return;
+        const no = text => (send(ws, { t: 'err', text }), setTimeout(() => ws.close(), 200));
+        if (Number(m.v) !== VER) return no('Разные версии приложения у тебя и у ведущего: обновите приложение до одной версии');
+        const now = Date.now(),
+          fl = fails.get(c.ip);
+        if (fl && fl.until > now) return no('Слишком много неверных паролей: подожди минуту');
         // пароль сравнивается постоянным по времени способом
         const a = Buffer.from(String(m.pw || '')),
           b = Buffer.from(H.pw || '');
         if (H.pw && (a.length !== b.length || !crypto.timingSafeEqual(a, b))) {
-          send(ws, { t: 'err', text: 'Неверный пароль' });
-          return setTimeout(() => ws.close(), 200);
+          const k = ((fl && fl.n) || 0) + 1;
+          fails.set(c.ip, k >= 5 ? { n: 0, until: now + 60000 } : { n: k, until: 0 });
+          return no('Неверный пароль');
         }
+        fails.delete(c.ip);
         c.ok = true;
         clearTimeout(wait);
-        c.name = String(m.name || 'Игрок').slice(0, 40);
+        // переподключение: прежнее соединение того же приложения (тот же ключ) могло еще не закрыться — оно уступает место
+        c.key = String(m.key || '').slice(0, 40);
+        for (const o of [...H.clients.values()])
+          if (c.key && o.key === c.key) {
+            H.clients.delete(o.id);
+            try {
+              o.ws.terminate();
+            } catch (e) {
+              /* уже закрыто */
+            }
+          }
+        // имена игроков не повторяются: по имени ведущий раздает разрешения
+        const base = String(m.name || 'Игрок').trim().slice(0, 40) || 'Игрок';
+        let nm = base;
+        for (let k = 2; [...H.clients.values()].some(o => o.name === nm); k++) nm = `${base} (${k})`;
+        c.name = nm;
         H.clients.set(c.id, c);
         send(ws, {
           t: 'welcome',
           v: VER,
           gm: H.name,
+          name: c.name,
           chars: listChars(H.campId, H.campName).map(x => ({ ...x, taken: takenBy(x.id, c.id) })),
           perms: permsOf(c.name),
           party: partyOut(),
@@ -155,16 +185,12 @@ module.exports = function initNet(ctx) {
       }
       if (m.t === 'pick') {
         const id = String(m.id || '');
-        // переподключение: прежнее соединение того же игрока могло еще не закрыться — его место освобождается
-        for (const o of H.clients.values())
-          if (o !== c && o.charId === id && o.name === c.name) {
-            H.clients.delete(o.id);
-            try {
-              o.ws.terminate();
-            } catch (e) {
-              /* уже закрыто */
-            }
-          }
+        // без номера — игрок отпускает персонажа (выберет другого)
+        if (!id) {
+          c.charId = c.charName = '';
+          send(ws, { t: 'unpick' });
+          return pushPlayers();
+        }
         const other = takenBy(id, c.id);
         if (other) return send(ws, { t: 'err', text: 'Этого персонажа уже взял ' + other });
         const ch = readJSON(charPath(id));
@@ -190,8 +216,13 @@ module.exports = function initNet(ctx) {
         ch.updated = new Date().toISOString();
         writeJSON(charPath(ch.id), ch);
         bump();
-        send(ws, { t: 'ack', id: ch.id, rev: ch.rev });
-        return ev('char', { id: ch.id, from: c.name });
+        ev('char', { id: ch.id, from: c.name });
+        // для проверок: правка принята, но связь рвется до подтверждения
+        if (H.noAck) {
+          H.noAck = false;
+          return ws.terminate();
+        }
+        return send(ws, { t: 'ack', id: ch.id, rev: ch.rev });
       }
       if (m.t === 'chat' && m.m && typeof m.m === 'object') {
         const msg = { ...m.m, net: c.name };
@@ -201,7 +232,7 @@ module.exports = function initNet(ctx) {
         return ev('chat', { m: msg });
       }
       // ход токеном: свой токен или токен партии; что разрешено — решает стол ведущего по разрешениям игрока
-      if (m.t === 'move' && m.tokenId)
+      if (m.t === 'move' && m.tokenId && Number.isFinite(+m.x) && Number.isFinite(+m.y))
         return ev('move', { tokenId: String(m.tokenId), x: +m.x, y: +m.y, charId: c.charId, name: c.name, perms: permsOf(c.name) });
       // запросы к партии и вещам: состав партии (join, quit), общий инвентарь (put, take), передача другому (give).
       // Выполняет их приложение ведущего (net.js), ответ уходит игроку как res
@@ -247,6 +278,7 @@ module.exports = function initNet(ctx) {
     H.big = {};
     H.chatLog = [];
     H.party = null;
+    fails.clear();
     loadPerms();
     return new Promise((res, rej) => {
       const srv = http.createServer(onHttp);
@@ -372,6 +404,13 @@ module.exports = function initNet(ctx) {
       ev('host', { status: hostStatus() });
       rej(e);
     };
+    // туннель закрылся сам уже после выдачи адреса: ссылка больше не работает — сказать ведущему
+    const lost = () => {
+      if (H.tunnel !== t) return;
+      H.tunnel = null;
+      ev('tunlost', { kind });
+      ev('host', { status: hostStatus() });
+    };
     return new Promise((res, rej) => {
       if (kind === 'cloudflare') {
         const exe = cfPath();
@@ -383,7 +422,7 @@ module.exports = function initNet(ctx) {
         };
         t.proc.stdout.on('data', look);
         t.proc.stderr.on('data', look);
-        t.proc.on('exit', () => !t.url && fail(new Error('Cloudflare не дал адрес: проверь интернет'), rej));
+        t.proc.on('exit', () => (t.url ? lost() : fail(new Error('Cloudflare не дал адрес: проверь интернет'), rej)));
         setTimeout(() => !t.url && (t.proc.kill(), fail(new Error('Cloudflare не ответил за 40 секунд'), rej)), 40000);
         return;
       }
@@ -391,7 +430,7 @@ module.exports = function initNet(ctx) {
         require('localtunnel')({ port: H.port })
           .then(lt => {
             t.lt = lt;
-            lt.on('close', () => H.tunnel === t && ((H.tunnel = null), ev('host', { status: hostStatus() })));
+            lt.on('close', lost);
             res(done(lt.url));
           })
           .catch(e => fail(new Error('localtunnel: ' + e.message), rej));
@@ -400,6 +439,7 @@ module.exports = function initNet(ctx) {
       if (kind === 'ngrok') {
         t.proc = spawn('ngrok', ['http', String(H.port), '--log', 'stdout', '--log-format', 'json'], { windowsHide: true, shell: process.platform === 'win32' });
         t.proc.on('error', () => fail(new Error('ngrok не найден: установи его и войди в аккаунт (ngrok config add-authtoken …)'), rej));
+        t.proc.on('exit', () => t.url && lost());
         t.proc.stdout.on('data', d => {
           for (const line of String(d).split('\n')) {
             try {
@@ -419,9 +459,10 @@ module.exports = function initNet(ctx) {
   }
 
   // ---------- игрок ----------
-  // rev — версия своего персонажа у ведущего; inflight — правка в пути (ждет подтверждения); pending — следующая правка
+  // rev — версия своего персонажа у ведущего; inflight — правка в пути (ждет подтверждения), sent — она сама (если связь
+  // оборвется до подтверждения, после переподключения видно, дошла ли она); pending — следующая правка
   // (последняя по времени), уйдет после подтверждения или после переподключения. Так у ведущего и игрока одна версия.
-  const C = { ws: null, url: '', http: '', name: '', pw: '', charId: '', chars: [], gm: '', last: null, big: {}, state: '', rev: 0, inflight: false, pending: null, retry: 0, timer: null, seen: 0, beat: null, want: false };
+  const C = { ws: null, url: '', http: '', name: '', pw: '', charId: '', chars: [], gm: '', last: null, big: {}, state: '', rev: 0, inflight: false, sent: null, pending: null, key: '', retry: 0, timer: null, seen: 0, beat: null, want: false };
   // адрес из любого вида: «192.168.1.5:30777», «host», «https://xx.trycloudflare.com», «ws://…»
   function norm(a) {
     let s = String(a || '').trim();
@@ -440,8 +481,12 @@ module.exports = function initNet(ctx) {
     gm: C.gm,
     name: C.name,
     charId: C.charId,
-    chars: C.chars,
-    unsent: !!(C.pending || C.inflight),
+    // кто занят — по свежему списку игроков (в приветствии он на момент входа)
+    chars: C.chars.map(x => {
+      const p = C.players && C.players.find(o => o.charId === x.id && o.name !== C.name);
+      return C.players ? { ...x, taken: p ? p.name : '' } : x;
+    }),
+    unsent: !!(C.pending || C.inflight || (C.sent && C.state !== 'в игре')),
     perms: C.perms || null,
     party: C.party || null,
     players: C.players || [],
@@ -462,18 +507,30 @@ module.exports = function initNet(ctx) {
     writeJSON(charPath(ch.id), { ...ch, netHost: C.http });
     bump();
   };
+  // сравнение персонажей без служебных полей (версия, время записи, пометка адреса ведущего)
+  const bare = x => {
+    const y = { ...x };
+    delete y.rev;
+    delete y.updated;
+    delete y.netHost;
+    return JSON.stringify(y);
+  };
   function sendChar(copy) {
     C.inflight = true;
+    C.sent = copy;
     send(C.ws, { t: 'char', c: copy, base: C.rev });
   }
   function onClientMsg(m, ws, settle) {
     if (m.t === 'err') {
+      // отказ до входа в игру (пароль, версия): переподключаться незачем
+      if (C.state !== 'в игре') C.want = false;
       ev('err', { text: m.text });
       return settle(new Error(m.text));
     }
     if (m.t === 'welcome') {
       C.state = 'в игре';
       C.gm = m.gm;
+      if (m.name) C.name = String(m.name);
       C.chars = m.chars || [];
       C.perms = m.perms || null;
       C.party = m.party || null;
@@ -489,6 +546,7 @@ module.exports = function initNet(ctx) {
       if (m.conflict) {
         // правка не принята: ведущий успел поменять персонажа (или запретил править лист) — его версия заменяет свою
         C.inflight = false;
+        C.sent = null;
         C.pending = null;
         C.rev = hostRev;
         keepLocal(m.c);
@@ -497,14 +555,22 @@ module.exports = function initNet(ctx) {
       if (m.mine) {
         const again = C.charId === m.c.id;
         C.charId = m.c.id;
-        // правки, сделанные без связи: если ведущий персонажа не менял, они уходят ему; иначе — его версия
-        if (again && C.pending && hostRev === C.rev) {
-          const p = C.pending;
+        // правка, которая была в пути при обрыве: дошла (у ведущего следующая версия с тем же содержанием) — считается
+        // принятой; не дошла — отправляется заново вместе с правками, сделанными без связи
+        let sent = again ? C.sent : null;
+        C.sent = null;
+        if (sent && hostRev === C.rev + 1 && bare(sent) === bare(m.c)) {
+          C.rev = hostRev;
+          sent = null;
+        }
+        // если ведущий персонажа не менял, правки уходят ему; иначе — его версия
+        const p = again ? C.pending || sent : null;
+        if (p && hostRev === C.rev) {
           C.pending = null;
           sendChar(p);
           return ev('client', { status: clientStatus() });
         }
-        const lost = again && !!C.pending;
+        const lost = !!p;
         C.pending = null;
         C.rev = hostRev;
         keepLocal(m.c);
@@ -517,9 +583,16 @@ module.exports = function initNet(ctx) {
       keepLocal(m.c);
       return ev('char', { id: m.c.id, lost });
     }
+    if (m.t === 'unpick') {
+      C.charId = '';
+      C.pending = C.sent = null;
+      C.inflight = false;
+      return ev('client', { status: clientStatus() });
+    }
     if (m.t === 'ack') {
       C.rev = Number(m.rev) || C.rev;
       C.inflight = false;
+      C.sent = null;
       // версия своей копии — как у ведущего
       const cur = readJSON(charPath(m.id));
       if (cur) writeJSON(charPath(m.id), { ...cur, rev: C.rev });
@@ -577,7 +650,7 @@ module.exports = function initNet(ctx) {
       const ws = new WebSocket(C.url, { headers: { 'bypass-tunnel-reminder': '1' }, maxPayload: 64 * 1024 * 1024, handshakeTimeout: 15000 });
       C.ws = ws;
       C.seen = Date.now();
-      ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name }));
+      ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name, key: C.key }));
       ws.on('ping', () => (C.seen = Date.now()));
       ws.on('message', raw => {
         C.seen = Date.now();
@@ -593,6 +666,12 @@ module.exports = function initNet(ctx) {
         if (C.ws !== ws) return settle(new Error('Соединение закрыто'));
         C.ws = null;
         C.inflight = false;
+        // запросы к ведущему без ответа: не ждать 15 секунд
+        for (const w of waiting.values()) {
+          clearTimeout(w.t);
+          w.rej(new Error('Связь пропала: попробуй еще раз, когда она вернется'));
+        }
+        waiting.clear();
         if (!settled) {
           settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
           // первое подключение не удалось — повторять не нужно
@@ -618,7 +697,8 @@ module.exports = function initNet(ctx) {
     clientLeave(true);
     const a = norm(o.url);
     Object.assign(C, { url: a.ws, http: a.http, name: String(o.name || 'Игрок'), pw: String(o.pw || ''), state: 'подключение', want: true, retry: 0 });
-    Object.assign(C, { charId: '', rev: 0, pending: null, inflight: false, last: null, big: {} });
+    Object.assign(C, { charId: '', rev: 0, pending: null, sent: null, inflight: false, last: null, big: {}, players: null, perms: null, party: null });
+    C.key = crypto.randomBytes(12).toString('hex');
     // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
     clearInterval(C.beat);
     C.beat = setInterval(() => {
@@ -645,7 +725,7 @@ module.exports = function initNet(ctx) {
     C.ws = null;
     C.charId = '';
     C.state = '';
-    C.pending = null;
+    C.pending = C.sent = null;
     C.inflight = false;
     if (!quiet) ev('client', { status: clientStatus() });
     return clientStatus();
@@ -736,7 +816,9 @@ module.exports = function initNet(ctx) {
     return hostStatus();
   });
   // для проверок (tools/tests/net1.js): оборвать соединения игроков без прощания — как пропавшая сеть
-  ipcMain.handle('net:drop', () => {
+  ipcMain.handle('net:drop', (_, how) => {
+    // 'noack' — оборвать связь сразу после следующей принятой правки, не подтвердив ее
+    if (how === 'noack') return (H.noAck = true);
     for (const c of H.clients.values())
       try {
         c.ws.terminate();
@@ -757,7 +839,7 @@ module.exports = function initNet(ctx) {
   });
   ipcMain.handle('net:connect', (_, o) => clientConnect(o));
   ipcMain.handle('net:req', (_, q) => clientReq(q));
-  ipcMain.handle('net:pick', (_, id) => (C.ws ? ((C.charId = ''), send(C.ws, { t: 'pick', id }), true) : false));
+  ipcMain.handle('net:pick', (_, id) => (C.ws ? (id && (C.charId = ''), send(C.ws, { t: 'pick', id: id || '' }), true) : false));
   ipcMain.handle('net:leave', () => clientLeave());
   ipcMain.on('net:chat', (_, m) => {
     if (!m || typeof m !== 'object') return;

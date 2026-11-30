@@ -670,6 +670,8 @@ app.whenReady().then(() => {
             pts: Number(d.total) || 0,
           }))(j.data || {}),
           wiz: !!j.wiz,
+          // копия персонажа из сетевой игры: хранится у ведущего
+          net: j.netHost ? true : false,
         };
       })
       .filter(Boolean)

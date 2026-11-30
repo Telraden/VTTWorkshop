@@ -54,6 +54,9 @@ async function refresh() {
 }
 const copyBtn = v =>
   `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}" title="Скопировать">${icon('copy')}Копировать</button>`;
+// приглашение одним текстом: что открыть, адрес и пароль
+const invBtn = v =>
+  `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}" title="Скопировать текст для игроков: что открыть, адрес и пароль">${icon('copy')}Приглашение</button>`;
 const camps = () => (G$.Lore ? G$.Lore.books().filter(b => b.kind === 'campaign') : []);
 
 // ---------- ведущий ----------
@@ -88,7 +91,7 @@ function hostHtml() {
     <h3>Способ 1. Без белого IP — через интернет</h3>
     ${
       t && t.url
-        ? HTM`<div class="net-addr"><code>${esc(t.url)}</code>${copyBtn(t.url)}<button type="button" class="btn ghost sm" data-net="tunoff">Выключить</button></div>\
+        ? HTM`<div class="net-addr"><code>${esc(t.url)}</code>${copyBtn(t.url)}${invBtn(t.url)}<button type="button" class="btn ghost sm" data-net="tunoff">Выключить</button></div>\
           <p class="muted small">Ссылка работает, пока игра идет. При следующем запуске она будет новой.</p>`
         : HTM`<div class="row gap wrap">\
           <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''} title="Бесплатный туннель Cloudflare, аккаунт не нужен">Cloudflare (рекомендую)</button>\
@@ -97,7 +100,7 @@ function hostHtml() {
           ${busy ? `<p class="muted small">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает с серым IP и за любым роутером: приложение само держит туннель, игроки вводят ссылку.</p>'}`
     }
     <h3>Способ 2. Напрямую — локальная сеть, VPN или белый IP</h3>
-    ${(H.lan || []).map(ip => `<div class="net-addr"><code>${esc(ip)}:${H.port}</code>${copyBtn(ip + ':' + H.port)}</div>`).join('') || '<p class="muted small">Сетевых адресов не найдено.</p>'}
+    ${(H.lan || []).map(ip => `<div class="net-addr"><code>${esc(ip)}:${H.port}</code>${copyBtn(ip + ':' + H.port)}${invBtn(ip + ':' + H.port)}</div>`).join('') || '<p class="muted small">Сетевых адресов не найдено.</p>'}
     <p class="muted small">Подходит, если вы в одной сети (дома, Radmin VPN, ZeroTier, Tailscale) или порт ${H.port} проброшен на роутере.</p>
     </section>
     <section class="blk net-card on"><h2>${icon('u-party')}За столом</h2>
@@ -161,7 +164,14 @@ async function freshChar(id) {
 const say = text => G$.Chat && G$.Chat.add({ kind: 'sys', who: 'Партия', text });
 // запросы игроков выполняются строго по очереди: два «взять» одной вещи не выдадут ее дважды
 let reqChain = Promise.resolve();
-const onReq = e => (reqChain = reqChain.then(() => doReq(e)).catch(err => console.error(err)));
+const onReq = e =>
+  (reqChain = reqChain
+    .then(() => doReq(e))
+    .catch(err => {
+      // сбой у ведущего: игрок получает ответ сразу, а не ждет
+      console.error(err);
+      api.netReply({ cid: e.cid, rid: e.rid, ok: false, text: 'У ведущего не получилось выполнить запрос — попробуй еще раз' });
+    }));
 async function doReq(e) {
   const reply = (ok, text) => api.netReply({ cid: e.cid, rid: e.rid, ok, text });
   await Party.load();
@@ -313,7 +323,8 @@ function clientHtml() {
       me
         ? HTM`<p>Твой персонаж: <b>${esc(me.name)}</b>. ${perms.sheet === false ? 'Ведущий закрыл правку листа: смотреть можно, менять — нет.' : 'Правки листа сразу уходят ведущему; его правки приходят сюда.'}</p>\
           <div class="row gap"><button type="button" class="btn" data-net="sheet">${icon('sheet')}Открыть лист</button>\
-          <button type="button" class="btn ghost" data-net="tablewin">${icon('u-table')}Окно стола</button></div>\
+          <button type="button" class="btn ghost" data-net="tablewin">${icon('u-table')}Окно стола</button>\
+          <button type="button" class="btn ghost" data-net="unpick" title="Отпустить этого персонажа и выбрать другого">Сменить персонажа</button></div>\
           ${off.length ? `<p class="muted small">Ведущий не разрешил: ${esc(off.join('; '))}.</p>` : ''}\
           `
         : HTM`<h3>Выбери персонажа</h3><ul class="net-ch">${(C.chars || [])
@@ -376,6 +387,13 @@ async function onClick(e) {
       await navigator.clipboard.writeText(ds.netcopy);
       return toast('Скопировано: ' + ds.netcopy);
     }
+    if (ds.netinv) {
+      const pw = pref().pw;
+      await navigator.clipboard.writeText(
+        `Игра в VTT Workshop. Открой «Сетевая игра» → «Подключиться к игре». Адрес: ${ds.netinv}${pw ? '. Пароль: ' + pw : ''}`
+      );
+      return toast('Приглашение скопировано — отправь его игрокам');
+    }
     if (ds.net === 'host') {
       const campId = val('campId'),
         camp = camps().find(x => x.id === campId);
@@ -434,6 +452,11 @@ async function onClick(e) {
       return refresh();
     }
     if (ds.netpick) return void (await api.netPick(ds.netpick));
+    if (ds.net === 'unpick') {
+      if (st.client.unsent && !(await askOk('Последние правки листа еще не дошли до ведущего. Все равно сменить персонажа?'))) return;
+      giveTo = '';
+      return void (await api.netPick(''));
+    }
     if (ds.net === 'sheet' && st.client.charId) return G$.go('char', { charId: st.client.charId, tab: 'sheet', char: null });
     if (ds.net === 'tablewin') return api.tableOpenPlayer();
     if (ds.net === 'leave') return (await api.netLeave(), refresh());
@@ -542,6 +565,8 @@ if (has())
     if (e.type === 'leave') toast(`${e.name} отключился`);
     if (e.type === 'err') toast(e.text, 'bad');
     if (e.type === 'bye') toast(e.text, 'bad');
+    if (e.type === 'tunlost')
+      toast('Доступ через интернет закрылся: ссылка больше не работает. Открой его заново и дай игрокам новую ссылку.', 'bad');
     if (e.type === 'perms') toast('Ведущий поменял твои разрешения');
     if (e.type === 'cfdl') {
       cfPct = e.pct;

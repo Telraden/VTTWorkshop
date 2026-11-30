@@ -58,6 +58,8 @@ const PORT = 30991;
       PORT
     );
     ok('неверный пароль — отказ', /Неверный пароль/.test(bad), bad);
+    await new Promise(r => setTimeout(r, 2500));
+    ok('после отказа приложение не переподключается само', !(await p.evaluate(() => api.netStatus())).client.on);
     // подключение: адрес без схемы и порта по умолчанию не нужен — указан явно
     const cs = await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'секрет', name: 'Вася' }), PORT);
     ok(
@@ -256,6 +258,64 @@ const PORT = 30991;
     );
     ok('правка без связи дошла до ведущего', await wait(() => hj().name === 'Правка без связи', 8000), hj().name);
     ok('версии снова совпадают', await wait(() => pj().rev === hj().rev), `${hj().rev} / ${pj().rev}`);
+    // связь рвется, когда правка уже принята ведущим, но подтверждение не дошло: после переподключения она не считается потерянной
+    await p.evaluate(() => ((window.__lost = 0), api.onNet(e => e.type === 'char' && e.lost && window.__lost++)));
+    await h.evaluate(() => api.netDrop('noack'));
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.name = 'Правка в пути';
+      await api.charSave(c);
+    });
+    ok('правка в пути дошла до ведущего', await wait(() => hj().name === 'Правка в пути', 8000), hj().name);
+    ok(
+      'после обрыва без подтверждения — снова в игре, правка цела, версии совпадают',
+      await wait(async () => {
+        const c = (await p.evaluate(() => api.netStatus())).client;
+        return c.live && c.charId === 'n-hero' && !c.unsent && pj().name === 'Правка в пути' && pj().rev === hj().rev;
+      }, 15000),
+      `${hj().rev} / ${pj().rev}`
+    );
+    ok('и она не объявлена потерянной', (await p.evaluate(() => window.__lost)) === 0);
+    // второй игрок (соединение напрямую, без приложения): версия, одинаковое имя, занятый персонаж
+    const { WebSocket } = require('ws');
+    const raw = hello =>
+      new Promise(res => {
+        const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/vtt'),
+          got = [];
+        ws.on('open', () => ws.send(JSON.stringify(hello)));
+        ws.on('message', d => {
+          const m = JSON.parse(String(d));
+          got.push(m);
+          if (m.t === 'welcome') ws.send(JSON.stringify({ t: 'pick', id: 'n-hero' }));
+          if (m.t === 'err') res({ ws, got });
+        });
+        ws.on('error', () => res({ ws, got }));
+        setTimeout(() => res({ ws, got }), 4000);
+      });
+    const old = await raw({ t: 'hello', v: 99, pw: 'секрет', name: 'Старый' });
+    ok('другая версия приложения — понятный отказ', /верси/i.test((old.got.find(m => m.t === 'err') || {}).text || ''));
+    old.ws.close();
+    const twin = await raw({ t: 'hello', v: 1, pw: 'секрет', name: 'Вася', key: 'другой' });
+    ok('второй игрок с тем же именем получает свое имя', (twin.got.find(m => m.t === 'welcome') || {}).name === 'Вася (2)');
+    ok('занятого персонажа второй игрок не получает', /уже взял/.test((twin.got.find(m => m.t === 'err') || {}).text || ''));
+    twin.ws.close();
+    // пять неверных паролей подряд — минута отказа с этого адреса (и верный пароль не проходит)
+    for (let i = 0; i < 5; i++) (await raw({ t: 'hello', v: 1, pw: 'мимо' + i, name: 'Подбор' })).ws.close();
+    const lock = await raw({ t: 'hello', v: 1, pw: 'секрет', name: 'Подбор' });
+    ok('подбор пароля останавливается', /Слишком много/.test((lock.got.find(m => m.t === 'err') || {}).text || ''));
+    lock.ws.close();
+    // игрок отпускает персонажа и берет другого
+    await p.evaluate(() => api.netPick(''));
+    ok(
+      'игрок отпустил персонажа',
+      await wait(async () => {
+        const c = (await p.evaluate(() => api.netStatus())).client,
+          hp = (await h.evaluate(() => api.netStatus())).host.players;
+        return !c.charId && hp.every(x => !x.charId);
+      })
+    );
+    await p.evaluate(() => api.netPick('n-mage'));
+    ok('и взял другого', await wait(async () => (await p.evaluate(() => api.netStatus())).client.charId === 'n-mage'));
     // отключение игрока ведущим
     const pid = (await h.evaluate(() => api.netStatus())).host.players[0].id;
     await h.evaluate(id => api.netKick(id), pid);
