@@ -337,7 +337,7 @@ async function toGCS(S, c) {
         legality_class: e.lc,
         base_value: String(e.value || '0'),
         base_weight: e.weight || '0 lb',
-        quantity: e.qty || 1,
+        quantity: e.qty === 0 ? 0 : e.qty || 1,
         // у сложенного отдельно (other_equipment) отметка «надето» в GCS своя — возвращается как была
         equipped: e.stored && r ? r.equipped : e.equipped !== false,
         local_notes: e.notes || undefined,
@@ -650,7 +650,7 @@ function fromGCS(S, j) {
     notes: j.notes ? cl(j.notes) : undefined,
   };
   d.gcsBox = { t: {}, s: {}, p: {} };
-  d.total = j.total_points || 150;
+  d.total = Number.isFinite(j.total_points) ? j.total_points : 150;
   // очки: первая запись points_record — стартовые, остальные — заработанные (как их ведет GCS)
   const rec = (j.points_record || [])
     .filter(x => x && Number.isFinite(Number(x.points)))
@@ -819,7 +819,7 @@ function fromGCS(S, j) {
       ...(e.legality_class ? { lc: e.legality_class } : {}),
       value: e.base_value || e.value || '0',
       weight: e.base_weight || e.weight || '0 lb',
-      qty: e.quantity || 1,
+      qty: e.quantity === 0 ? 0 : e.quantity || 1,
       equipped: stored ? false : e.equipped !== false,
       ...(stored ? { stored: true } : {}),
       ...(e.local_notes || e.notes ? { notes: rep(e.local_notes || e.notes, e.replacements) } : {}),

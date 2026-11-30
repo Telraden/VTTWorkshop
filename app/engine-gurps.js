@@ -396,9 +396,8 @@ const GURPS4 = (() => {
     const bl = (st * st) / 5 >= 10 ? Math.round((st * st) / 5) : Math.round(((st * st) / 5) * 10) / 10;
     const row = [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
     const wt =
-      (d.equip || [])
-        .filter(e => !e.stored && Inv.carried(d.equip, e, 'equipped'))
-        .reduce((s, e) => s + lbs(e.weight) * (Number(e.qty) || 1), 0) + (GURPS4.Purse ? GURPS4.Purse.weight(d) : 0); // монеты кошелька — тоже вес
+      (d.equip || []).filter(e => !e.stored && Inv.carried(d.equip, e, 'equipped')).reduce((s, e) => s + lbs(e.weight) * Inv.qty(e), 0) +
+      (GURPS4.Purse ? GURPS4.Purse.weight(d) : 0); // монеты кошелька — тоже вес
     const encL = [1, 2, 3, 6, 10].findIndex(k => wt <= bl * k);
     const enc = encL < 0 ? 4 : encL;
     // бонус защиты щита (БЗ): ко всем активным защитам, если щит в руках (Basic Set, с. 287)

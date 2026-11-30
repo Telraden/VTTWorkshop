@@ -227,6 +227,11 @@ async function open() {
     if (k === 'back') {
       if (!(await askOk(`Вернуть версию от ${G$.Qol.dt(v.t)}? Текущее состояние сначала сохранится отдельной версией.`, 'Вернуть'))) return;
       await snap(c, 'back', 'Перед возвратом к версии от ' + G$.Qol.dt(v.t));
+      // правка листа идет: ее снимок (для «Отмена») старше возвращаемой версии и затер бы ее — правка закрывается
+      if (G$.Sheet && G$.Sheet.editing && G$.Sheet.editing()) {
+        G$.Sheet.edit(false);
+        if (G$.state) G$.state.editSnap = null;
+      }
       const o = unpack(v.j, c),
         id = c.id;
       for (const key of Object.keys(c)) delete c[key];

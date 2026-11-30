@@ -202,7 +202,7 @@
 | `gmscreen.js` | `util.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `lore-secrets.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
 | `qol.js` | `util.js` | `sound.js`, `backups.js`, `welcome.js` |
 | `fav.js` | `util.js` | `sheet.js`, `table-hotbar.js`, `app.js` |
-| `versions.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
+| `versions.js` | `util.js` | `sheet.js`, `rules.js`, `qol.js`, `app.js` |
 | `turn.js` | `util.js`, `table-state.js` | `conds.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `util.js`, `combat.js`, `table-state.js` | `conds.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `rtables.js` | `util.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js` |
@@ -211,8 +211,8 @@
 | `scene-presets.js` | `util.js`, `table-state.js` | `table.js`, `sound.js`, `qol.js` |
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
-| `net.js` | `util.js`, `inv-move.js`, `party.js` | `table.js`, `systems.js`, `lore.js`, `chat.js`, `app.js` |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js`, `versions.js` |
+| `net.js` | `util.js`, `inv-move.js`, `party.js` | `sheet.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `app.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js` | `u-themes.js`, `gurps.js`, `settings.js`, `chat.js`, `sound.js`, `gmscreen.js`, `versions.js`, `rtables.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
@@ -449,6 +449,17 @@
 - Стол отдает модулям свои функции через `Table.kit` (тот же объект `T`, что у частей стола), сцены без открытого стола — `Table.sceneAdd`, `Table.sceneDrop`; лор — `Lore.dropBook`; звук — `Sound.sceneMusic(id, { scm, scn })`.
 - Шпаргалка боя не содержит правил, записанных от руки: маневры — `MAN`, таблицы числа выстрелов и дальности получены вызовом `rofBonus` и `rangeModBy`, укрытие — `D20COVER`, состояния — `Conds.list`, FoM2 — `ladder`, `consequences`, `resources` из `system.json`. Списка действий боя для D&D, PF2e и FoM2 в данных приложения нет — окно говорит об этом прямо.
 - Контраст: `node tools/contrast.js` считает контраст текста подписей на панелях обеих тем (WCAG AA, 4,5:1); правки цветов — в конце `style.css`, блок «Удобства».
+
+## Ревизия 0.038c (исправления слабых мест)
+
+- Инвентарь: метка предмета `Inv.id` — `uid`, затем `id` (у D&D и PF2e `id` — номер записи библиотеки, общий у одинаковых предметов). Старые ссылки `inside` на id библиотеки `Inv.parent` переписывает на метку первого такого контейнера; `Inv.kids` идет через `Inv.parent`. `Inv.qty`: пусто — 1, 0 — 0 (вес и показ в листах).
+- Атака: отказ после расхода выстрелов (`refuse` в `attack.js`) возвращает их (`ammoBack`) и снимает автоматическую перезарядку.
+- Стол: `open()` после `load()` ищет выделенный токен заново по id, прочее выделение снимает. Ход группой: стена проверяется у каждого токена (`wallHit` в `table-input.js`), зоны срабатывают у всех. `stepTo` (к сетке, стены, зоны) — для хода игрока по сети на открытой сцене; при закрытом столе ход пишется прямо в сохраненные сцены (`Table.moveExternal`), сцены в памяти не записываются. `histGo` закрывает карточку заметки.
+- Чат: запись с `net` (из сети) проходит `fromNet` — известные поля, `vis` и `kind` из списка, кубики (`parts`) только `span` с классом; в шапке подпись «игрок …». Очистка расходится по окнам (`{clear}` в канале). У чата и таблиц есть `flush` (в `flushAll`), таблицы перечитываются после `staleReload` (`RTables.reload`).
+- Лор: импорт файла книги переносит `chron`, `sys`, `parent` (если сеттинг есть), страницам без названия дает его. Перед удалением книги — автокопия (`bak:auto`). `relink` не трогает копии персонажей из сетевой игры (`net` в `char:list`).
+- Прочее: корзина персонажей спрашивает, если старые записи пропадут; возврат версии закрывает правку листа; поля персоны сохраняются через общее отложенное сохранение листа; GCS — `quantity: 0` и `total_points: 0` как есть.
+- Сеть (0.038c): стол для игроков чистит главный процесс (`forPlayers` в `net-main.js`: скрытые токены, `side: secret` — имя «?», заметки `gm`, `encs`, тайные двери как стены, листы только под видимыми токенами); крупные части — по ссылкам, каждому игроку недостающие (`c.big`). Разрешения по ключу `c:<id персонажа>` (до выбора `n:<имя>`). Соединения с `Origin` отклоняются; адрес за туннелем — из заголовков только для соединений с loopback. Ограничения: приветствие до 4 КБ, 40 сообщений и 10 запросов в секунду, запись чата до 64 КБ. Отключенные — `H.banned` (ключ приложения, адрес); персонаж ждет игрока минуту (`H.hold`). Запросы и ходы — одному окну (`evOne`, окно, запустившее игру); ответы запоминаются по номеру (`H.done`), клиент после переподключения шлет неотвеченные снова. `beforeSave` не поднимает версию, если содержание то же, и тогда `charSaved` ничего не шлет. `Party.reload`. `table:player` у игрока в игре открывает сетевое окно (`playerNet`), локальный `table:push` в него не идет.
+- Проверка: `rvx1`.
 
 ## Сетевая игра (`net-main.js`, `app/net.js`, `app/party.js`, `app/inv-move.js`, 0.038a)
 

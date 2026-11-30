@@ -345,7 +345,8 @@ function bakTick(start) {
     console.error('autoBackup', e);
   }
 }
-let playerWin = null;
+let playerWin = null,
+  playerNet = false; // окно стола показывает стол ведущего сетевой игры
 // сетевая игра (net-main.js): создается при старте, до этого null
 let NET = null;
 // net — окно у игрока в сетевой игре: показывает только присланное ведущим
@@ -365,6 +366,7 @@ function openPlayerWindow(net) {
     // на втором экране не должно меняться вместе с окном ведущего (данные стол получает через IPC)
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, partition: 'player' },
   });
+  playerNet = net === true;
   playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: net === true ? { player: '1', net: '1' } : { player: '1' } });
   // новое окно игроков: окна ведущего отправят ему картинки заново (до этого они шли ссылками)
   playerWin.webContents.on('did-finish-load', () => {
@@ -1050,11 +1052,12 @@ app.whenReady().then(() => {
     return true;
   });
   ipcMain.handle('table:player', () => {
-    openPlayerWindow();
+    openPlayerWindow(NET && NET.clientOn() ? true : undefined);
     return true;
   });
   ipcMain.on('table:push', (_, data) => {
-    if (playerWin && !playerWin.isDestroyed()) playerWin.webContents.send('table:data', data);
+    // окно стола в сетевой игре показывает стол ведущего: свой стол игрока туда не идет
+    if (playerWin && !playerWin.isDestroyed() && !playerNet) playerWin.webContents.send('table:data', data);
     // сетевая игра: стол уходит и подключенным игрокам
     if (NET) NET.tablePush(data);
   });

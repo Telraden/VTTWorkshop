@@ -407,7 +407,7 @@ const DSheet = (() => {
           ${['ЗМ', 'СМ', 'ММ'].map(m => `${m} ${line('m_' + m, 'num')}`).join(' ')}</p>\
           </section>`;
       const eq = D.equip || [],
-        wOf = e => (Number(e.wt) || 0) * (e.qty || 1),
+        wOf = e => (Number(e.wt) || 0) * Inv.qty(e),
         wt = eq.filter(e => Inv.carried(eq, e)).reduce((s, e) => s + wOf(e), 0),
         wIn = b => Inv.kids(eq, b).reduce((n, x) => n + wOf(x) + wIn(x), 0),
         k = K(),
@@ -422,7 +422,7 @@ const DSheet = (() => {
           return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G$.GURPS4 ? G$.GURPS4.artOf(e, E.nmItem(S, e)) : ''}${esc(E.nmItem(S, e))}${
             e.magic ? ` <small class="muted">${esc(e.rarity || '')}</small>` : ''
           }</td>\
-            <td>${e.qty || 1}</td><td class="muted">${e.wt || ''}</td><td><input type="checkbox" data-geon="${i}"${e.equipped !== false && !Inv.inBox(eq, e) ? ' checked' : ''}\
+            <td>${Inv.qty(e)}</td><td class="muted">${e.wt || ''}</td><td><input type="checkbox" data-geon="${i}"${e.equipped !== false && !Inv.inBox(eq, e) ? ' checked' : ''}\
             ${Inv.inBox(eq, e) ? ' disabled title="Лежит в контейнере"' : ''}>\
             </td><td>${Inv.select(eq, e, `data-din="${i}"`)} <label class="chk small" title="Сделать контейнером"><input type="checkbox" data-dbox="${i}"${e.box ? ' checked' : ''}\
             >\

@@ -646,6 +646,12 @@ function makeAttack(T) {
       conds0 = JSON.stringify(g.conds || []);
     // атака не состоялась — модификаторы возвращаются в корзину
     const refuse = m => {
+      // выстрелы уже потрачены (отказ после расхода, например цель за полным укрытием) — вернуть их
+      if (ammoUsed) {
+        if (ammoUsed.reloadTok && t.reload && t.reload.auto) delete t.reload;
+        ammoBack(ammoUsed, 1);
+        ammoUsed = null;
+      }
       Basket.items = [...bk, ...Basket.items];
       Basket.paint();
       return toast(m, 'bad');

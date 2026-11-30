@@ -5,11 +5,23 @@ import { HTM, esc, toast, uid } from './u-base.js';
 // «с собой» и «надето или в руках». Контейнер можно сбросить — тогда он и все внутри не идут в нагрузку.
 // key — имя поля «не с собой»: в GURPS это equipped === false, в остальных листах — dropped.
 const Inv = {
+  // своя метка предмета: uid (у D&D и PF2e id — номер записи библиотеки, у двух рюкзаков он один и тот же), иначе id
   id(e) {
-    return e.id || e.uid || (e.uid = uid());
+    return e.uid || e.id || (e.uid = uid());
+  },
+  // количество: пустое поле — 1 штука, 0 — ноль (кончились стрелы)
+  qty(e) {
+    const q = e && e.qty;
+    return q === 0 || q === '0' ? 0 : Math.max(0, Number(q) || 1);
   },
   parent(L, e) {
-    return e.inside ? L.find(x => x !== e && Inv.id(x) === e.inside) || null : null;
+    if (!e.inside) return null;
+    const p = L.find(x => x !== e && Inv.id(x) === e.inside);
+    if (p) return p;
+    // до 0.038c контейнер D&D и PF2e узнавался по id библиотеки: прежняя ссылка переписывается на метку первого такого
+    const old = L.find(x => x !== e && x.id === e.inside);
+    if (old) e.inside = Inv.id(old);
+    return old || null;
   },
   off(e, key) {
     return key === 'equipped' ? e.equipped === false : !!e[key];
@@ -24,8 +36,7 @@ const Inv = {
     return true;
   },
   kids(L, e) {
-    const id = Inv.id(e);
-    return L.filter(x => x !== e && x.inside === id);
+    return L.filter(x => x !== e && x.inside && Inv.parent(L, x) === e);
   },
   // обвес (прицел, качество оружия): лежит не в контейнере, а прикреплен к предмету; att без живого родителя — обычный предмет
   isAtt(L, e) {

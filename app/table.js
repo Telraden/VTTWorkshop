@@ -517,6 +517,8 @@ const Table = (() => {
     clearTimeout(TS.saveT);
     if (TS.manC) TS.sc.fogMask = fog.maskURL();
     histNote();
+    // открытая карточка заметки держит прежний объект заметки: после отмены он уже не на сцене
+    if (T.notes && T.notes.shut) T.notes.shut();
     const from = dir < 0 ? H.back : H.fwd,
       to = dir < 0 ? H.fwd : H.back;
     if (!from.length) return toast(dir < 0 ? 'Отменять больше нечего' : 'Повторять нечего');
@@ -728,7 +730,8 @@ const Table = (() => {
   };
 
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt } = makeRuler(T);
-  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey } = makeInput(T);
+  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo } = makeInput(T);
+  T.stepTo = stepTo;
   function setTool(t) {
     const was = TS.tool;
     TS.tool = t;
@@ -952,6 +955,15 @@ const Table = (() => {
     // (очистка на месте: модули стола держат ссылку на этот объект)
     for (const k of Object.keys(TS.chars)) delete TS.chars[k];
     await load();
+    // выделение указывает на объекты прошлой загрузки: правки ушли бы мимо сцены. Токен ищется заново по id, остальное снимается
+    {
+      const sid = TS.sel && TS.sel.id;
+      TS.sel = (sid && TS.sc && (TS.sc.tokens || []).find(t => t.id === sid)) || null;
+      TS.selLight = TS.selDraw = TS.selWall = null;
+      TS.drag = TS.measure = TS.wallStart = null;
+      if (Array.isArray(TS.multi))
+        TS.multi = TS.multi.map(x => TS.sc && (TS.sc.tokens || []).find(t => t.id === (x && x.id))).filter(Boolean);
+    }
     // показ токенов на экране (tv) не переживает повторное открытие стола
     for (const s of TS.store.scenes) for (const t of s.tokens || []) if (t.tv) t.tv.on = false;
     TS.tvList = null;
@@ -1406,6 +1418,19 @@ const Table = (() => {
     });
   }
   // сцена извне, без открытого стола (пробная кампания): добавить и убрать
+  // ход токеном, когда стол закрыт (игрок по сети, а ведущий на другом экране): прямо в сохраненных сценах.
+  // Сцены в памяти могли устареть (их меняли без открытого стола), поэтому они не записываются поверх диска
+  async function moveExternal(id, x, y, ok) {
+    const st = await Parts.load('table', 'scenes');
+    const s = st && (st.scenes || []).find(q => (q.tokens || []).some(t => t.id === id)),
+      t = s && s.tokens.find(q => q.id === id);
+    if (!t || !ok(t)) return false;
+    const c = (s.grid || {}).size || 70;
+    t.x = Math.round(x / c) * c;
+    t.y = Math.round(y / c) * c;
+    await Parts.save('table', 'scenes', st);
+    return true;
+  }
   async function sceneAdd(name, more = {}) {
     await flush();
     const st = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
@@ -1433,6 +1458,7 @@ const Table = (() => {
     pickLib,
     sceneAdd,
     sceneDrop,
+    moveExternal,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,
     _dbg: () => ({

@@ -154,7 +154,7 @@ const PORT = 30991;
       `${hj().rev} / ${pj().rev}`
     );
     // запрет правки листа: правка игрока не принимается, у игрока — версия ведущего
-    await h.evaluate(() => api.netPerms('Вася', { sheet: false }));
+    await h.evaluate(() => api.netPerms('c:n-hero', { sheet: false }));
     ok('игрок видит свои разрешения', await wait(async () => (await p.evaluate(() => api.netStatus())).client.perms.sheet === false));
     await p.evaluate(async () => {
       const c = await api.charLoad('n-hero');
@@ -167,7 +167,7 @@ const PORT = 30991;
       hj().name === 'Герой (правка ведущего)' && pj().name === 'Герой (правка ведущего)',
       pj().name
     );
-    await h.evaluate(() => api.netPerms('Вася', null));
+    await h.evaluate(() => api.netPerms('c:n-hero', null));
     // партия: игрок вступает сам, кладет и берет общий лут, передает вещь другому персонажу
     await h.evaluate(async () => {
       const c = await api.charLoad('n-hero');
@@ -292,6 +292,102 @@ const PORT = 30991;
         ws.on('error', () => res({ ws, got }));
         setTimeout(() => res({ ws, got }), 4000);
       });
+    // стол по сети — без скрытого: скрытый токен, его лист и картинка, заметка ведущего, встречи, тайная дверь
+    await h.evaluate(() =>
+      api.tablePush({
+        scene: {
+          id: 's2',
+          name: 'Засада',
+          tokens: [
+            { id: 'tv', name: 'Видимый', img: '7' },
+            { id: 'th', name: 'Засада', hidden: true, charId: 'n-mage', img: '8' },
+            { id: 'ts', name: 'Тайный', side: 'secret' },
+          ],
+          notes: [
+            { id: 'n1', title: 'Всем' },
+            { id: 'n2', title: 'Тайник', gm: true },
+          ],
+          walls: [{ x1: 0, y1: 0, x2: 10, y2: 0, door: true, secret: true }],
+          encs: [{ id: 'e1', name: 'Орки' }],
+        },
+        big: { 7: 'x'.repeat(5000), 8: 'y'.repeat(5000) },
+        chars: { 'n-mage': { id: 'n-mage', name: 'Маг', data: { secret: 1 } } },
+        pscenes: [],
+        lead: 's2',
+      })
+    );
+    const tab = await new Promise(res => {
+      const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/vtt');
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 1, pw: 'секрет', name: 'Смотрящий', key: 'k4' })));
+      ws.on('message', d => {
+        const m = JSON.parse(String(d));
+        if (m.t === 'table') (ws.close(), res(m.d));
+      });
+      setTimeout(() => (ws.close(), res(null)), 4000);
+    });
+    const ts = (tab && tab.scene) || {};
+    ok(
+      'стол по сети: скрытого токена и его листа нет',
+      tab && ts.tokens.length === 2 && !ts.tokens.some(t => t.id === 'th') && !tab.chars['n-mage'],
+      JSON.stringify(ts.tokens)
+    );
+    ok(
+      'стол по сети: картинка скрытого токена не ушла, видимого — ушла',
+      tab && tab.big['7'] && !tab.big['8'],
+      Object.keys((tab && tab.big) || {}).join()
+    );
+    ok('стол по сети: имя тайного токена скрыто', tab && (ts.tokens.find(t => t.id === 'ts') || {}).name === '?');
+    ok(
+      'стол по сети: без заметок ведущего, встреч и тайной двери',
+      tab && ts.notes.length === 1 && !ts.encs && !ts.walls[0].door && !ts.walls[0].secret,
+      JSON.stringify({ n: ts.notes, w: ts.walls, e: ts.encs })
+    );
+    // страница в браузере (заголовок Origin) к серверу ведущего не подключается
+    const fromWeb = await new Promise(res => {
+      const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/vtt', { headers: { origin: 'https://example.invalid' } });
+      ws.on('open', () => (ws.close(), res('open')));
+      ws.on('error', () => res('refused'));
+      setTimeout(() => res('timeout'), 4000);
+    });
+    ok('страница из браузера не подключается', fromWeb === 'refused', fromWeb);
+    // персонажа не из этой игры (выдуманный номер) не выбрать
+    const alien = await new Promise(res => {
+      const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/vtt');
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 1, pw: 'секрет', name: 'Чужак', key: 'k3' })));
+      ws.on('message', d => {
+        const m = JSON.parse(String(d));
+        if (m.t === 'welcome') ws.send(JSON.stringify({ t: 'pick', id: '..\\main' }));
+        if (m.t === 'err') (ws.close(), res(m));
+      });
+      setTimeout(() => (ws.close(), res({})), 4000);
+    });
+    ok(
+      'чужой номер персонажа — отказ с пометкой выбора',
+      /не найден/.test(alien.text || '') && alien.pick === '..\\main',
+      JSON.stringify(alien)
+    );
+    // игрок не меняет кампанию своего персонажа; запись без изменений не поднимает версию
+    await h.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.campId = 'k-host';
+      c.campaign = 'Кампания ведущего';
+      await api.charSave(c);
+    });
+    await wait(() => pj().campId === 'k-host');
+    const r0 = hj().rev;
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.campId = 'k-player';
+      c.campaign = 'Чужая';
+      c.name = 'Правка с кампанией';
+      await api.charSave(c);
+    });
+    ok('правка игрока принята', await wait(() => hj().name === 'Правка с кампанией'), hj().name);
+    ok('а кампания осталась ведущего', hj().campId === 'k-host' && hj().campaign === 'Кампания ведущего', hj().campId);
+    const r1 = hj().rev;
+    await h.evaluate(async () => api.charSave(await api.charLoad('n-hero')));
+    await new Promise(r => setTimeout(r, 800));
+    ok('сохранение без изменений не поднимает версию', hj().rev === r1 && r1 === r0 + 1, `${r0} → ${r1} → ${hj().rev}`);
     const old = await raw({ t: 'hello', v: 99, pw: 'секрет', name: 'Старый' });
     ok('другая версия приложения — понятный отказ', /верси/i.test((old.got.find(m => m.t === 'err') || {}).text || ''));
     old.ws.close();

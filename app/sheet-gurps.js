@@ -654,7 +654,7 @@ const GSheet = (() => {
         ).join('')}</section>`;
       const L = D.equip || [],
         c = calc(),
-        wOf = e => G.lbs(e.weight) * (Number(e.qty) || 1),
+        wOf = e => G.lbs(e.weight) * Inv.qty(e),
         wIn = b => Inv.kids(L, b).reduce((n, k) => n + wOf(k) + wIn(k), 0);
       // вид инвентаря персонажа: вкладка, поиск, размер надписей, число столбцов, свернутые разделы
       const V = invView(),
@@ -690,7 +690,7 @@ const GSheet = (() => {
                 .join('')}${e.notes ? `<small class="muted">${esc(String(e.notes).slice(0, 90))}</small>` : ''}</div>`
             : ''
         }</td>\
-          <td class="inv-qty" data-l="Кол.">${e.qty || 1}</td><td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
+          <td class="inv-qty" data-l="Кол.">${Inv.qty(e)}</td><td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
       };
       // вложенный контейнер (обойма в разгрузке) — строкой в разделе родителя, его содержимое — строками с отступом
       const nested = e => Inv.inBox(L, e) && Inv.isBox(L, e);
@@ -801,7 +801,7 @@ const GSheet = (() => {
         \
             <td class="inv-qty" data-l="Кол.">${
               ED()
-                ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${e.qty || 1}</b><button type="button" data-geq="${i}|1">+</button>\
+                ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${Inv.qty(e)}</b><button type="button" data-geq="${i}|1">+</button>\
                   </span>`
                 : e.qty || 1
             }\

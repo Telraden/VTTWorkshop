@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { $, HTM, esc, icon, toast, askOk, askText } from './util.js';
+import { $, HTM, esc, icon, toast, toastUndo, askOk, askText } from './util.js';
 import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
 // Сетевая игра (экран «Сетевая игра»): ведущий запускает игру своей кампании, игроки подключаются из своего приложения.
@@ -63,7 +63,7 @@ const camps = () => (G$.Lore ? G$.Lore.books().filter(b => b.kind === 'campaign'
 function permChips(p, name) {
   return `<span class="net-perm">${PERMS.map(
     ([k, label, tip]) =>
-      `<label class="chk small" title="${esc(tip)}"><input type="checkbox" data-netperm="${k}" data-netpn="${esc(name)}"${p && p[k] ? ' checked' : ''}><span>${esc(label)}</span></label>`
+      `<label class="chk small" title="${esc(tip)}"><input type="checkbox" data-netperm="${k}" data-netpk="${esc(name)}"${p && p[k] ? ' checked' : ''}><span>${esc(label)}</span></label>`
   ).join('')}</span>`;
 }
 function hostHtml() {
@@ -111,8 +111,8 @@ function hostHtml() {
             .map(
               p =>
                 HTM`<li><div class="net-pl-h"><b>${esc(p.name)}</b><span class="muted">${p.charName ? esc(p.charName) : 'выбирает персонажа'}</span>\
-                  ${p.own ? `<button type="button" class="btn ghost sm" data-netpreset="${esc(p.name)}" title="Вернуть этому игроку общие разрешения">Как у всех</button>` : ''}\
-                  <button type="button" class="x" data-netkick="${esc(p.id)}" title="Отключить игрока" aria-label="Отключить игрока">×</button></div>${permChips(p.perms, p.name)}</li>`
+                  ${p.own ? `<button type="button" class="btn ghost sm" data-netpreset="${esc(p.pkey || p.name)}" title="Вернуть этому игроку общие разрешения">Как у всех</button>` : ''}\
+                  <button type="button" class="x" data-netkick="${esc(p.id)}" title="Отключить игрока" aria-label="Отключить игрока">×</button></div>${permChips(p.perms, p.pkey || p.name)}</li>`
             )
             .join('')}</ul>`
         : '<p class="muted small">Пока никто не подключился.</p>'
@@ -145,6 +145,7 @@ async function hostPartyState() {
   return hostParty;
 }
 let partyT = null;
+const fromSeen = {};
 // партия поменялась (стол ведущего или запрос игрока): игрокам — новое состояние
 function partyChanged() {
   if (!st.host.on) return;
@@ -174,6 +175,13 @@ const onReq = e =>
     }));
 async function doReq(e) {
   const reply = (ok, text) => api.netReply({ cid: e.cid, rid: e.rid, ok, text });
+  // отложенное сохранение открытого листа ведущего записало бы старую сумку поверх выполненного запроса
+  if (typeof G$.flushAll === 'function') await G$.flushAll();
+  if (Party.reload) await Party.reload();
+  const S0 = G$.state,
+    busyIds = [e.from, e.to].filter(Boolean);
+  if (G$.Sheet && G$.Sheet.editing && G$.Sheet.editing() && S0 && S0.char && busyIds.includes(S0.char.id))
+    return reply(false, 'Ведущий сейчас правит лист этого персонажа — попробуй чуть позже');
   await Party.load();
   const P = Party.of(st.host.campId || ''),
     me = await api.charLoad(e.from);
@@ -209,7 +217,8 @@ async function doReq(e) {
     const n = qty(qtyOf(ent.it), e.n);
     if (!(await putTo(me, { ...ent.it, qty: n }, ent.sys))) return reply(false, 'Вещь из другой системы: попроси ведущего');
     await api.charSave(me);
-    if (n >= qtyOf(ent.it)) P.stash.splice(k, 1);
+    // номер мог сдвинуться за время записи (ведущий брал из общего инвентаря на столе) — по самой записи
+    if (n >= qtyOf(ent.it)) P.stash.splice(P.stash.indexOf(ent), 1);
     else ent.it.qty = qtyOf(ent.it) - n;
     await Party.save();
     freshChar(me.id);
@@ -502,7 +511,7 @@ const val2 = sel => Number(($(sel, root) || {}).value) || 1;
 async function onChange(e) {
   const t = e.target;
   if (!root || !root.contains(t) || !t.dataset || !t.dataset.netperm) return;
-  st.host = await api.netPerms(t.dataset.netpn || '', { [t.dataset.netperm]: t.checked });
+  st.host = await api.netPerms(t.dataset.netpk || '', { [t.dataset.netperm]: t.checked });
   draw();
 }
 // открытый лист: перечитать персонажа, когда его поменял другой участник (не во время ввода в поле)
@@ -514,6 +523,20 @@ async function reloadChar(id) {
     a.addEventListener('blur', () => reloadChar(id), { once: true });
     return;
   }
+  if (G$.Sheet && G$.Sheet.editing && G$.Sheet.editing()) {
+    // идет правка листа: после «Готово» сохранится версия этого окна (она и уйдет игроку)
+    toastUndo(
+      'Персонажа поменяли по сети, а здесь идет правка листа',
+      async () => {
+        G$.Sheet.edit(false);
+        S.editSnap = null;
+        await reloadChar(id);
+      },
+      'Перечитать'
+    );
+    return;
+  }
+  // недописанное сохранение листа (пауза 0,4 с) потом запишет уже свежую копию — то же самое, версия не вырастет
   const fresh = await api.charLoad(id);
   if (!fresh) return;
   Object.keys(S.char).forEach(k => delete S.char[k]);
@@ -522,18 +545,24 @@ async function reloadChar(id) {
 }
 // ход игрока токеном: свой токен (если не запрещено) или токен партии (если разрешено); на любой сцене стола
 function moveToken(e) {
-  const T = G$.Table;
-  if (!T || !T._dbg) return;
+  const T = G$.Table,
+    P = e.perms || {};
+  if (!T || !T._dbg || !isFinite(e.x) || !isFinite(e.y)) return;
+  const ok = tk => (e.charId && tk.charId === e.charId && P.move !== false) || (tk.party && P.party);
+  // стол закрыт: сцены в памяти могли устареть — ход пишется прямо в сохраненные сцены
+  const S = G$.state;
+  if (!S || S.view !== 'table') return T.moveExternal && T.moveExternal(e.tokenId, e.x, e.y, ok);
   const dbg = T._dbg(),
     scenes = (dbg.store && dbg.store.scenes) || (dbg.sc ? [dbg.sc] : []),
-    tk = scenes.flatMap(s => s.tokens || []).find(t => t.id === e.tokenId),
-    P = e.perms || {};
-  if (!tk || !isFinite(e.x) || !isFinite(e.y)) return;
-  const own = e.charId && tk.charId === e.charId && P.move !== false,
-    party = tk.party && P.party;
-  if (!own && !party) return;
-  tk.x = e.x;
-  tk.y = e.y;
+    tk = scenes.flatMap(s => s.tokens || []).find(t => t.id === e.tokenId);
+  if (!tk || !ok(tk)) return;
+  // на открытой сцене — как ход ведущего: к сетке, сквозь стену нельзя, зоны срабатывают
+  if (dbg.sc && (dbg.sc.tokens || []).includes(tk) && T.kit && T.kit.stepTo) {
+    if (!T.kit.stepTo(tk, e.x, e.y)) toast(`${e.name || 'Игрок'}: стена мешает пройти`, 'bad');
+  } else {
+    tk.x = e.x;
+    tk.y = e.y;
+  }
   if (T.kit && T.kit.save) T.kit.save();
   if (T.kit && T.kit.draw) T.kit.draw();
 }
@@ -555,7 +584,11 @@ if (has())
       if (e.denied) toast('Ведущий закрыл правку листа: остается его версия', 'bad');
       else if (e.conflict) toast('Ведущий поменял персонажа одновременно с тобой: остается его версия', 'bad');
       else if (e.lost) toast('Пока не было связи, ведущий поменял персонажа: остается его версия', 'bad');
-      else if (e.from) toast(`${e.from} поменял(а) своего персонажа`);
+      else if (e.from && Date.now() - (fromSeen[e.from] || 0) > 60000) {
+        // не чаще раза в минуту на игрока: лист сохраняется сам после каждой правки
+        fromSeen[e.from] = Date.now();
+        toast(`${e.from} меняет своего персонажа`);
+      }
       freshChar(e.id);
       return refresh();
     }
@@ -567,7 +600,7 @@ if (has())
     if (e.type === 'bye') toast(e.text, 'bad');
     if (e.type === 'tunlost')
       toast('Доступ через интернет закрылся: ссылка больше не работает. Открой его заново и дай игрокам новую ссылку.', 'bad');
-    if (e.type === 'perms') toast('Ведущий поменял твои разрешения');
+    if (e.type === 'perms' && st.client.on && st.client.perms) toast('Ведущий поменял твои разрешения');
     if (e.type === 'cfdl') {
       cfPct = e.pct;
       const p = root && $('.net-card.on .muted.small', root);

@@ -158,6 +158,8 @@ const Lore = (() => {
     }
     for (const x of await api.charList()) {
       if (!x.campaign && !x.campId) continue;
+      // копия из сетевой игры: кампания у ведущего, своих книг игрока она не касается
+      if (x.net) continue;
       const b = x.campId ? camps.find(k => k.id === x.campId) : camps.find(k => k.name === x.campaign);
       if (!x.campId && b) {
         const f = await api.charLoad(x.id);

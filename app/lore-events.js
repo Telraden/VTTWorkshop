@@ -331,8 +331,15 @@ function makeEvents(X) {
           kind: j.kind === 'setting' ? 'setting' : 'campaign',
           desc: j.desc || '',
           cats: j.cats || X.CATS.campaign,
-          pages: j.pages.map(x => ({ ...x, id: x.id || uid() })),
+          // страница без названия (чужой или старый файл) получает его, иначе список книги и ссылки падали бы
+          pages: j.pages
+            .filter(x => x && typeof x === 'object')
+            .map(x => ({ ...x, id: x.id || uid(), title: String(x.title || x.name || 'Без названия') })),
         };
+        // хроника кампании (сессии, НИП, часы…) и система переносятся вместе с книгой; сеттинг — если он есть здесь
+        if (j.chron && typeof j.chron === 'object') nb.chron = j.chron;
+        if (j.sys) nb.sys = j.sys;
+        if (j.parent && X.db.books.some(k => k.id === j.parent)) nb.parent = j.parent;
         X.scrub(nb);
         X.db.books.push(nb);
         X.persist();
@@ -398,7 +405,14 @@ function makeEvents(X) {
       return;
     }
     if (t.dataset.lbdel) {
-      if (!(await askOk(`Удалить книгу «${b.name}» со всеми страницами? Сначала можно сохранить ее файлом.`))) return;
+      if (
+        !(await askOk(
+          `Удалить книгу «${b.name}» со всеми страницами? Перед удалением приложение сделает автокопию всех данных — из нее книгу можно вернуть (Настройки, «Автокопии»).`
+        ))
+      )
+        return;
+      // книга с хроникой пропадает целиком: свежая автокопия позволяет вернуть ее
+      if (api.bakAuto) await api.bakAuto().catch(() => null);
       X.db.books = X.db.books.filter(x => x !== b);
       X.db.books.forEach(x => {
         if (x.parent === b.id) delete x.parent;

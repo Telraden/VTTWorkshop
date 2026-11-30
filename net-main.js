@@ -30,6 +30,15 @@ module.exports = function initNet(ctx) {
     for (const w of BrowserWindow.getAllWindows())
       if (!w.isDestroyed() && w !== getPlayerWin()) w.webContents.send('net:ev', { type, ...x });
   };
+  // одно окно ведущего: то, что запустило игру (если закрыто — первое открытое)
+  const evOne = (type, x = {}) => {
+    let w = H.owner && !H.owner.isDestroyed() ? H.owner : null;
+    if (!w) {
+      const b = BrowserWindow.getAllWindows().find(o => !o.isDestroyed() && o !== getPlayerWin());
+      w = b ? b.webContents : null;
+    }
+    if (w) w.send('net:ev', { type, ...x });
+  };
   const send = (ws, m) => {
     try {
       if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
@@ -51,8 +60,16 @@ module.exports = function initNet(ctx) {
       .filter(c => c && c.id && !c.netHost && (!campId || c.campId === campId || (campName && c.campaign === campName)))
       .map(c => ({ id: c.id, name: c.name || 'Без имени', system: c.system, campId: c.campId || '' }));
 
+  // сравнение персонажей без служебных полей (версия, время записи, пометка адреса ведущего)
+  const bare = x => {
+    const y = { ...(x || {}) };
+    delete y.rev;
+    delete y.updated;
+    delete y.netHost;
+    return JSON.stringify(y);
+  };
   // ---------- ведущий ----------
-  const H = { server: null, wss: null, port: 0, pw: '', name: '', campId: '', clients: new Map(), last: null, big: {}, tunnel: null, chatLog: [], party: null };
+  const H = { server: null, wss: null, port: 0, pw: '', name: '', campId: '', clients: new Map(), last: null, big: {}, tunnel: null, chatLog: [], party: null, hold: new Map(), banned: new Set(), done: new Map(), running: new Map(), owner: null };
   // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
   const PERMS = { sheet: true, move: true, party: false, loot: true, give: true };
   const permFile = () => path.join(dirs().DATA, 'net-perms.json');
@@ -60,7 +77,12 @@ module.exports = function initNet(ctx) {
     const p = readJSON(permFile()) || {};
     H.perms = { def: { ...PERMS, ...(p.def || {}) }, by: p.by && typeof p.by === 'object' ? p.by : {} };
   };
-  const permsOf = name => ({ ...PERMS, ...((H.perms && H.perms.def) || {}), ...((H.perms && H.perms.by[name]) || {}) });
+  // ключ разрешений игрока: персонаж (имя игрок вводит сам — по имени права можно было бы получить чужие); до выбора — имя
+  const pkey = c => (c.charId ? 'c:' + c.charId : 'n:' + c.name);
+  const permsOf = c => {
+    const by = (H.perms && H.perms.by) || {};
+    return { ...PERMS, ...((H.perms && H.perms.def) || {}), ...(by[pkey(c)] || {}) };
+  };
   const players = () =>
     [...H.clients.values()].map(c => ({
       id: c.id,
@@ -68,8 +90,9 @@ module.exports = function initNet(ctx) {
       charId: c.charId || '',
       charName: c.charName || '',
       ip: c.ip,
-      perms: permsOf(c.name),
-      own: !!(H.perms && H.perms.by[c.name]),
+      perms: permsOf(c),
+      pkey: pkey(c),
+      own: !!(H.perms && H.perms.by[pkey(c)]),
     }));
   // партия для игроков: у участников — имя игрока, который сейчас за него играет
   const partyOut = () => {
@@ -80,6 +103,17 @@ module.exports = function initNet(ctx) {
   const pushParty = () => {
     const p = partyOut();
     for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'party', p });
+  };
+  // разрешения — только тем, у кого они поменялись
+  const sendPerms = () => {
+    for (const c of H.clients.values()) {
+      if (!c.ok) continue;
+      const p = permsOf(c),
+        j = JSON.stringify(p);
+      if (j === c.permSent) continue;
+      c.permSent = j;
+      send(c.ws, { t: 'perms', p });
+    }
   };
   const pushPlayers = () => {
     ev('players', { players: players() });
@@ -116,10 +150,14 @@ module.exports = function initNet(ctx) {
     res.end('VTT Workshop: сервер игры. Подключайтесь из приложения: «Сетевая игра» → «Подключиться к игре».');
   }
   // адрес игрока: за туннелем соединение приходит с этого же компьютера, настоящий адрес — в заголовке туннеля
-  const ipOf = req =>
-    String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
-      .split(',')[0]
-      .trim();
+  const LOOP = /^(::1|127\.|::ffff:127\.)/;
+  const ipOf = req => {
+    const a = String(req.socket.remoteAddress || '');
+    if (!LOOP.test(a)) return a;
+    const f = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || '').split(',');
+    // localtunnel и ngrok дописывают настоящий адрес последним, cloudflared кладет его в cf-connecting-ip
+    return (req.headers['cf-connecting-ip'] ? f[0] : f[f.length - 1]).trim() || a;
+  };
   // подбор пароля: после 5 неверных попыток с одного адреса — минута отказа
   const fails = new Map();
   function onConn(ws, req) {
@@ -133,8 +171,9 @@ module.exports = function initNet(ctx) {
       } catch (e) {
         return;
       }
+      // ограничения: до входа — только приветствие небольшого размера; потом — частота и размер сообщений
       if (!c.ok) {
-        if (m.t !== 'hello') return;
+        if (m.t !== 'hello' || String(raw).length > 4096) return ws.close();
         const no = text => (send(ws, { t: 'err', text }), setTimeout(() => ws.close(), 200));
         if (Number(m.v) !== VER) return no('Разные версии приложения у тебя и у ведущего: обновите приложение до одной версии');
         const now = Date.now(),
@@ -145,10 +184,14 @@ module.exports = function initNet(ctx) {
           b = Buffer.from(H.pw || '');
         if (H.pw && (a.length !== b.length || !crypto.timingSafeEqual(a, b))) {
           const k = ((fl && fl.n) || 0) + 1;
+          if (fails.size > 5000) fails.clear();
           fails.set(c.ip, k >= 5 ? { n: 0, until: now + 60000 } : { n: k, until: 0 });
           return no('Неверный пароль');
         }
         fails.delete(c.ip);
+        // отключенный ведущим не возвращается в эту игру
+        if (H.banned.has(String(m.key || '')) || (c.ip && !LOOP.test(c.ip) && H.banned.has('ip:' + c.ip)))
+          return no('Ведущий отключил тебя от этой игры');
         c.ok = true;
         clearTimeout(wait);
         // переподключение: прежнее соединение того же приложения (тот же ключ) могло еще не закрыться — оно уступает место
@@ -173,16 +216,27 @@ module.exports = function initNet(ctx) {
           v: VER,
           gm: H.name,
           name: c.name,
-          chars: listChars(H.campId, H.campName).map(x => ({ ...x, taken: takenBy(x.id, c.id) })),
-          perms: permsOf(c.name),
+          chars: listChars(H.campId, H.campName).map(x => ({ ...x, taken: takenBy(x.id, c.id, c.key) })),
+          perms: permsOf(c),
           party: partyOut(),
         });
+        c.permSent = JSON.stringify(permsOf(c));
         // стол сразу целиком: последнее состояние и все крупные части; пропущенный чат — последние записи
-        if (H.last) send(ws, { t: 'table', d: { ...H.last, big: H.big } });
+        if (H.last) sendTable(c, H.last, refsOf(H.last));
         if (H.chatLog.length) send(ws, { t: 'chatlog', list: H.chatLog });
         ev('join', { name: c.name });
         return pushPlayers();
       }
+      // частота: не больше 40 сообщений в секунду (ходы токеном при перетаскивании), запросов — 10 в секунду
+      const now = Date.now();
+      if (now - (c.win || 0) > 1000) {
+        c.win = now;
+        c.cnt = 0;
+        c.rq = 0;
+      }
+      if (++c.cnt > 40) return;
+      if (m.t === 'req' && ++c.rq > 10) return send(ws, { t: 'res', id: m.id, ok: false, text: 'Слишком часто — подожди секунду' });
+      if (m.t === 'chat' && String(raw).length > 64 * 1024) return;
       if (m.t === 'pick') {
         const id = String(m.id || '');
         // без номера — игрок отпускает персонажа (выберет другого)
@@ -191,13 +245,18 @@ module.exports = function initNet(ctx) {
           send(ws, { t: 'unpick' });
           return pushPlayers();
         }
-        const other = takenBy(id, c.id);
-        if (other) return send(ws, { t: 'err', text: 'Этого персонажа уже взял ' + other });
+        const no = text => send(ws, { t: 'err', text, pick: id });
+        // только персонажи этой игры: номер чужого (другой кампании) игрок мог бы подобрать или подсмотреть
+        if (!listChars(H.campId, H.campName).some(x => x.id === id)) return no('Персонаж не найден в этой игре');
+        const other = takenBy(id, c.id, c.key);
+        if (other) return no('Этого персонажа уже взял ' + other);
         const ch = readJSON(charPath(id));
-        if (!ch || ch.netHost) return send(ws, { t: 'err', text: 'Персонаж не найден' });
+        if (!ch || ch.netHost) return no('Персонаж не найден');
         c.charId = id;
         c.charName = ch.name || '';
+        H.hold.delete(id);
         send(ws, { t: 'char', c: ch, mine: true });
+        sendPerms();
         ev('pick', { name: c.name, charName: c.charName });
         return pushPlayers();
       }
@@ -206,12 +265,25 @@ module.exports = function initNet(ctx) {
         // на текущей версии (base = rev у ведущего): иначе ведущий успел поменять персонажа — игроку уходит его версия
         const ch = m.c;
         if (!ch || ch.id !== c.charId) return;
-        const cur = readJSON(charPath(ch.id)) || {},
-          rev = Number(cur.rev) || 0;
+        const cur = readJSON(charPath(ch.id));
+        if (!cur) {
+          c.charId = c.charName = '';
+          send(ws, { t: 'err', text: 'Ведущий удалил этого персонажа', pick: ch.id });
+          return pushPlayers();
+        }
+        const rev = Number(cur.rev) || 0;
+        if (String(raw).length > 32 * 1024 * 1024) return send(ws, { t: 'char', c: cur, conflict: true });
         // ведущий запретил править лист: правка не принимается, игроку — версия ведущего
-        if (!permsOf(c.name).sheet) return send(ws, { t: 'char', c: cur, conflict: true, denied: true });
+        if (!permsOf(c).sheet) return send(ws, { t: 'char', c: cur, conflict: true, denied: true });
         if (Number(m.base) !== rev) return send(ws, { t: 'char', c: cur, conflict: true });
         delete ch.netHost;
+        // кампанию персонажа меняет только ведущий: иначе игрок вывел бы персонажа из игры или перенес в чужую кампанию
+        for (const k of ['campId', 'campaign']) {
+          if (cur[k] !== undefined) ch[k] = cur[k];
+          else delete ch[k];
+        }
+        // правка без изменений (повторная запись того же) — версия не растет, у ведущего ничего не меняется
+        if (bare(ch) === bare(cur)) return send(ws, { t: 'ack', id: ch.id, rev });
         ch.rev = rev + 1;
         ch.updated = new Date().toISOString();
         writeJSON(charPath(ch.id), ch);
@@ -233,23 +305,29 @@ module.exports = function initNet(ctx) {
       }
       // ход токеном: свой токен или токен партии; что разрешено — решает стол ведущего по разрешениям игрока
       if (m.t === 'move' && m.tokenId && Number.isFinite(+m.x) && Number.isFinite(+m.y))
-        return ev('move', { tokenId: String(m.tokenId), x: +m.x, y: +m.y, charId: c.charId, name: c.name, perms: permsOf(c.name) });
+        return evOne('move', { tokenId: String(m.tokenId).slice(0, 40), x: Math.max(0, +m.x), y: Math.max(0, +m.y), charId: c.charId, name: c.name, perms: permsOf(c) });
       // запросы к партии и вещам: состав партии (join, quit), общий инвентарь (put, take), передача другому (give).
       // Выполняет их приложение ведущего (net.js), ответ уходит игроку как res
       if (m.t === 'req' && m.id) {
-        const P = permsOf(c.name),
+        const P = permsOf(c),
           op = String(m.op || ''),
           no = text => send(ws, { t: 'res', id: m.id, ok: false, text });
         if (!c.charId) return no('Сначала выбери персонажа');
         if (!['join', 'quit', 'put', 'take', 'give'].includes(op)) return no('Неизвестный запрос');
         if ((op === 'put' || op === 'take') && !P.loot) return no('Ведущий не разрешил брать и класть в общий инвентарь');
         if (op === 'give' && !P.give) return no('Ведущий не разрешил передавать предметы');
-        return ev('req', { ...m, rid: m.id, cid: c.id, op, from: c.charId, who: c.name });
+        const rid = String(m.id).slice(0, 40);
+        if (H.done.has(rid)) return send(ws, { t: 'res', id: rid, ...H.done.get(rid) });
+        if (H.running.has(rid)) return H.running.set(rid, c.key);
+        H.running.set(rid, c.key);
+        return evOne('req', { ...m, rid, cid: c.id, op, from: c.charId, who: c.name });
       }
       if (m.t === 'ping') return send(ws, { t: 'pong' });
     });
     ws.on('close', () => {
       clearTimeout(wait);
+      // персонаж ждет своего игрока минуту: за время переподключения его не займет другой
+      if (c.charId && c.key && !c.kicked) H.hold.set(c.charId, { key: c.key, name: c.name, until: Date.now() + 60000 });
       if (H.clients.delete(c.id) && c.ok) {
         ev('leave', { name: c.name });
         pushPlayers();
@@ -263,8 +341,10 @@ module.exports = function initNet(ctx) {
     H.chatLog.push(m);
     if (H.chatLog.length > 100) H.chatLog.splice(0, H.chatLog.length - 100);
   };
-  const takenBy = (charId, except) => {
+  const takenBy = (charId, except, key) => {
     for (const c of H.clients.values()) if (c.id !== except && c.charId === charId) return c.name;
+    const r = H.hold.get(charId);
+    if (r && r.until > Date.now() && r.key !== key) return r.name + ' (переподключается)';
     return '';
   };
   function hostStart(o = {}) {
@@ -278,6 +358,10 @@ module.exports = function initNet(ctx) {
     H.big = {};
     H.chatLog = [];
     H.party = null;
+    H.hold = new Map();
+    H.banned = new Set();
+    H.done = new Map();
+    H.running = new Map();
     fails.clear();
     loadPerms();
     return new Promise((res, rej) => {
@@ -285,6 +369,9 @@ module.exports = function initNet(ctx) {
       const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 });
       srv.on('upgrade', (req, sock, head) => {
         if (new URL(req.url, 'http://x').pathname !== '/vtt') return sock.destroy();
+        // страница в браузере (любой сайт, открытый у ведущего) могла бы подключиться к его серверу на этом компьютере:
+        // браузер всегда шлет Origin, приложение — нет
+        if (req.headers.origin) return sock.destroy();
         wss.handleUpgrade(req, sock, head, ws => onConn(ws, req));
       });
       srv.once('error', e => rej(new Error(e.code === 'EADDRINUSE' ? `Порт ${H.port} занят другой программой — выбери другой` : e.message)));
@@ -497,23 +584,22 @@ module.exports = function initNet(ctx) {
     if (!C.ws || C.state !== 'в игре') return Promise.reject(new Error('Нет связи с ведущим'));
     const id = crypto.randomBytes(5).toString('hex');
     return new Promise((res, rej) => {
-      const t = setTimeout(() => (waiting.delete(id), rej(new Error('Ведущий не ответил'))), 15000);
-      waiting.set(id, { res, rej, t });
+      const t = setTimeout(() => (waiting.delete(id), rej(new Error('Ведущий не ответил'))), 45000);
+      waiting.set(id, { res, rej, t, q: { ...q, t: 'req', id } });
       send(C.ws, { ...q, t: 'req', id });
     });
   }
   // своя копия персонажа: помечена адресом ведущего, версия — как у ведущего
   const keepLocal = ch => {
+    const cur = readJSON(charPath(ch.id));
+    // у игрока есть свой персонаж с тем же номером (например, тот же файл, что у ведущего) — свой не затирается
+    if (cur && !cur.netHost) {
+      ev('err', { text: `У тебя есть свой персонаж «${cur.name || 'Без имени'}» с тем же номером: копию ведущего не сохраняю. Переименуй или удали свой, затем выбери персонажа снова` });
+      return false;
+    }
     writeJSON(charPath(ch.id), { ...ch, netHost: C.http });
     bump();
-  };
-  // сравнение персонажей без служебных полей (версия, время записи, пометка адреса ведущего)
-  const bare = x => {
-    const y = { ...x };
-    delete y.rev;
-    delete y.updated;
-    delete y.netHost;
-    return JSON.stringify(y);
+    return true;
   };
   function sendChar(copy) {
     C.inflight = true;
@@ -524,6 +610,15 @@ module.exports = function initNet(ctx) {
     if (m.t === 'err') {
       // отказ до входа в игру (пароль, версия): переподключаться незачем
       if (C.state !== 'в игре') C.want = false;
+      // повторный выбор того же персонажа не прошел (его взял другой, ведущий убрал из игры): персонаж больше не свой
+      if (m.pick && m.pick === C.charId) {
+        const lost = !!(C.pending || C.sent);
+        C.charId = '';
+        C.pending = C.sent = null;
+        C.inflight = false;
+        ev('client', { status: clientStatus() });
+        if (lost) ev('err', { text: 'Правки листа без связи не дошли до ведущего: персонаж больше не за тобой' });
+      }
       ev('err', { text: m.text });
       return settle(new Error(m.text));
     }
@@ -554,7 +649,15 @@ module.exports = function initNet(ctx) {
       }
       if (m.mine) {
         const again = C.charId === m.c.id;
+        const mineOk = readJSON(charPath(m.c.id));
+        if (mineOk && !mineOk.netHost) {
+          keepLocal(m.c);
+          send(ws, { t: 'pick', id: '' });
+          return;
+        }
         C.charId = m.c.id;
+        // запросы, оставшиеся без ответа при обрыве, — снова (с тем же номером)
+        if (again) for (const w of waiting.values()) send(ws, w.q);
         // правка, которая была в пути при обрыве: дошла (у ведущего следующая версия с тем же содержанием) — считается
         // принятой; не дошла — отправляется заново вместе с правками, сделанными без связи
         let sent = again ? C.sent : null;
@@ -576,7 +679,8 @@ module.exports = function initNet(ctx) {
         keepLocal(m.c);
         return ev('char', { id: m.c.id, mine: !again, lost });
       }
-      // ведущий поменял персонажа: его версия; свои еще не отправленные правки уступают ей
+      // ведущий поменял персонажа: его версия; свои еще не отправленные правки уступают ей. Чужого персонажа не принимаем
+      if (m.c.id !== C.charId) return;
       const lost = !!C.pending;
       C.pending = null;
       C.rev = hostRev;
@@ -607,17 +711,23 @@ module.exports = function initNet(ctx) {
       C.big = { ...C.big, ...(m.d.big || {}) };
       C.last = m.d;
       const pw = getPlayerWin();
-      if (!pw || pw.isDestroyed()) return openPlayerWindow(true);
+      if (!pw || pw.isDestroyed()) {
+        if (!C.autoWin) return;
+        C.autoWin = false;
+        return openPlayerWindow(true);
+      }
       return pw.webContents.send('table:data', m.d);
     }
-    if (m.t === 'chat' && m.m) return ev('chat', { m: m.m });
+    if (m.t === 'chat' && m.m && typeof m.m === 'object') return ev('chat', { m: { ...m.m, net: m.m.net || '@gm' } });
     if (m.t === 'chatlog' && Array.isArray(m.list)) return ev('chatlog', { list: m.list });
     if (m.t === 'players') {
       C.players = m.players || [];
       return ev('players', { players: m.players });
     }
     if (m.t === 'perms') {
+      const was = JSON.stringify(C.perms || null);
       C.perms = m.p || null;
+      if (was === JSON.stringify(C.perms)) return;
       return ev('perms', { perms: C.perms });
     }
     if (m.t === 'party') {
@@ -666,12 +776,14 @@ module.exports = function initNet(ctx) {
         if (C.ws !== ws) return settle(new Error('Соединение закрыто'));
         C.ws = null;
         C.inflight = false;
-        // запросы к ведущему без ответа: не ждать 15 секунд
-        for (const w of waiting.values()) {
-          clearTimeout(w.t);
-          w.rej(new Error('Связь пропала: попробуй еще раз, когда она вернется'));
+        // запросы к ведущему без ответа ждут переподключения (уйдут снова); если переподключаться не будем — отказ
+        if (!C.want) {
+          for (const w of waiting.values()) {
+            clearTimeout(w.t);
+            w.rej(new Error('Связь с ведущим закрыта'));
+          }
+          waiting.clear();
         }
-        waiting.clear();
         if (!settled) {
           settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
           // первое подключение не удалось — повторять не нужно
@@ -698,7 +810,9 @@ module.exports = function initNet(ctx) {
     const a = norm(o.url);
     Object.assign(C, { url: a.ws, http: a.http, name: String(o.name || 'Игрок'), pw: String(o.pw || ''), state: 'подключение', want: true, retry: 0 });
     Object.assign(C, { charId: '', rev: 0, pending: null, sent: null, inflight: false, last: null, big: {}, players: null, perms: null, party: null });
-    C.key = crypto.randomBytes(12).toString('hex');
+    // ключ приложения: один на запуск (по нему ведущий узнает переподключение и того, кого отключил)
+    C.key = C.key || crypto.randomBytes(12).toString('hex');
+    C.autoWin = true;
     // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
     clearInterval(C.beat);
     C.beat = setInterval(() => {
@@ -713,6 +827,11 @@ module.exports = function initNet(ctx) {
   }
   function clientLeave(quiet) {
     C.want = false;
+    for (const w of waiting.values()) {
+      clearTimeout(w.t);
+      w.rej(new Error('Связь с ведущим закрыта'));
+    }
+    waiting.clear();
     clearTimeout(C.timer);
     clearInterval(C.beat);
     if (C.ws) {
@@ -737,21 +856,63 @@ module.exports = function initNet(ctx) {
 
   // ---------- связь с остальным приложением ----------
   // стол ведущего (то же, что уходит окну игроков): запомнить и разослать
+  // стол для игроков по сети: без скрытых токенов, заметок «только ведущему», заготовленных встреч, тайных дверей
+  // (для игроков это стены) и листов персонажей под скрытыми токенами. Окно игроков у ведущего получает полный стол
+  // (оно на его экране), по сети уходит только это
+  function forPlayers(d) {
+    const o = { ...d };
+    delete o.big;
+    if (o.scene && typeof o.scene === 'object') {
+      const s = { ...o.scene };
+      s.tokens = (s.tokens || []).filter(t => t && !t.hidden).map(t => (t.side === 'secret' ? { ...t, name: '?' } : t));
+      if (Array.isArray(s.notes)) s.notes = s.notes.filter(n => n && !n.gm);
+      if (Array.isArray(s.walls)) s.walls = s.walls.map(w => (w && w.secret ? { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 } : w));
+      delete s.encs;
+      o.scene = s;
+      if (o.chars && typeof o.chars === 'object') {
+        const keep = new Set(s.tokens.map(t => t.charId).filter(Boolean));
+        o.chars = Object.fromEntries(Object.entries(o.chars).filter(([k]) => keep.has(k)));
+      }
+    }
+    return o;
+  }
+  // крупные части (картинки), на которые ссылается стол: метки — строки-номера из пула H.big
+  function refsOf(o) {
+    const out = new Set();
+    JSON.stringify(o, (k, v) => (typeof v === 'string' && v.length < 12 && H.big[v] !== undefined && out.add(v), v));
+    return out;
+  }
+  // каждому игроку — недостающие ему крупные части (скрытый токен открылся — его картинка уходит тогда)
+  function sendTable(c, o, refs) {
+    c.big = c.big || new Set();
+    const big = {};
+    for (const r of refs) if (!c.big.has(r)) (big[r] = H.big[r]), c.big.add(r);
+    send(c.ws, { t: 'table', d: { ...o, big } });
+  }
   function tablePush(d) {
     if (!H.server || !d) return;
     H.big = { ...H.big, ...(d.big || {}) };
-    H.last = { ...d, big: {} };
-    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'table', d });
+    const o = forPlayers(d),
+      refs = refsOf(o);
+    H.last = o;
+    for (const c of H.clients.values()) if (c.ok) sendTable(c, o, refs);
   }
   // перед записью персонажа у ведущего: новая версия (по ней игроки узнают, что их правка устарела)
+  const same = new Set();
   function beforeSave(c) {
-    if (!H.server || !c || !c.id || c.netHost) return;
-    const cur = readJSON(charPath(c.id));
-    c.rev = ((cur && Number(cur.rev)) || 0) + 1;
+    if (!c || !c.id || c.netHost) return;
+    const cur = readJSON(charPath(c.id)),
+      rev = (cur && Number(cur.rev)) || 0;
+    // запись того же самого не меняет версию: иначе правка игрока, уже ушедшая на прежней версии, была бы отклонена
+    if (cur && bare(c) === bare(cur)) {
+      c.rev = rev;
+      same.add(c.id);
+    } else c.rev = rev + 1;
   }
   // персонаж сохранен в этом приложении
   function charSaved(c) {
     if (!c || !c.id) return;
+    if (same.delete(c.id)) return;
     // у ведущего: персонаж игрока поменялся — отправить игроку
     if (H.server) for (const x of H.clients.values()) if (x.ok && x.charId === c.id) send(x.ws, { t: 'char', c });
     // у игрока: свой персонаж — ведущему; одна правка в пути, следующая ждет; без связи — уйдет после переподключения
@@ -768,13 +929,19 @@ module.exports = function initNet(ctx) {
     const url = `${C.http}/${kind}/${name}`;
     return new Promise(res => {
       (url.startsWith('https') ? https : http)
-        .get(url, { headers: { 'bypass-tunnel-reminder': '1' } }, r => {
+        .get(url, { headers: { 'bypass-tunnel-reminder': '1' }, timeout: 30000 }, r => {
           if (r.statusCode !== 200) {
             r.resume();
             return res(null);
           }
           const bufs = [];
-          r.on('data', d => bufs.push(d));
+          let got = 0;
+          // не больше 40 МБ на файл
+          r.on('data', d => {
+            got += d.length;
+            if (got > 40 * 1024 * 1024) return r.destroy(), res(null);
+            bufs.push(d);
+          });
           r.on('end', () => {
             const b = Buffer.concat(bufs);
             try {
@@ -789,7 +956,7 @@ module.exports = function initNet(ctx) {
     });
   }
 
-  ipcMain.handle('net:hostStart', (_, o) => hostStart(o));
+  ipcMain.handle('net:hostStart', (e, o) => ((H.owner = e.sender), hostStart(o)));
   ipcMain.handle('net:hostStop', () => hostStop());
   ipcMain.handle('net:status', () => ({ host: hostStatus(), client: clientStatus() }));
   ipcMain.handle('net:tunnel', (_, kind) => tunnelStart(kind));
@@ -799,6 +966,11 @@ module.exports = function initNet(ctx) {
   ipcMain.handle('net:kick', (_, id) => {
     const c = H.clients.get(id);
     if (c) {
+      // до конца игры: тот же игрок (то же приложение, тот же адрес вне этого компьютера) не подключится снова
+      c.kicked = true;
+      if (c.key) H.banned.add(c.key);
+      if (c.ip && !LOOP.test(c.ip)) H.banned.add('ip:' + c.ip);
+      if (c.charId) H.hold.delete(c.charId);
       send(c.ws, { t: 'bye', text: 'Ведущий отключил тебя от игры' });
       c.ws.close();
     }
@@ -811,7 +983,7 @@ module.exports = function initNet(ctx) {
     else if (p === null) delete H.perms.by[name];
     else H.perms.by[name] = { ...(H.perms.by[name] || {}), ...(p || {}) };
     writeJSON(permFile(), H.perms);
-    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'perms', p: permsOf(c.name) });
+    sendPerms();
     pushPlayers();
     return hostStatus();
   });
@@ -834,8 +1006,15 @@ module.exports = function initNet(ctx) {
   });
   // ответ ведущего на запрос игрока
   ipcMain.on('net:reply', (_, r) => {
-    const c = r && H.clients.get(r.cid);
-    if (c) send(c.ws, { t: 'res', id: r.rid, ok: !!r.ok, text: String(r.text || '') });
+    if (!r) return;
+    const res = { ok: !!r.ok, text: String(r.text || '') },
+      key = H.running.get(r.rid);
+    H.running.delete(r.rid);
+    H.done.set(r.rid, res);
+    if (H.done.size > 300) H.done.delete(H.done.keys().next().value);
+    // ответ — тому соединению игрока, которое сейчас живо (после переподключения номер соединения другой)
+    const c = [...H.clients.values()].find(x => x.ok && key && x.key === key) || H.clients.get(r.cid);
+    if (c) send(c.ws, { t: 'res', id: r.rid, ...res });
   });
   ipcMain.handle('net:connect', (_, o) => clientConnect(o));
   ipcMain.handle('net:req', (_, q) => clientReq(q));
@@ -850,5 +1029,5 @@ module.exports = function initNet(ctx) {
   });
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
 
-  return { tablePush, beforeSave, charSaved, fetchAsset, playerWinReady, stop: () => (hostStop(), clientLeave(true)) };
+  return { tablePush, beforeSave, charSaved, fetchAsset, playerWinReady, clientOn: () => !!C.want, stop: () => (hostStop(), clientLeave(true)) };
 };

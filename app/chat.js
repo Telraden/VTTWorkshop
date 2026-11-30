@@ -48,7 +48,13 @@ let saveT = 0;
 function persist() {
   clearTimeout(saveT);
   // записи «только себе» на диск не попадают
-  saveT = setTimeout(() => api.kvSet(KEY, msgs.filter(m => m.vis !== 'self').slice(-MAX)), 300);
+  saveT = setTimeout(() => ((saveT = 0), api.kvSet(KEY, msgs.filter(m => m.vis !== 'self').slice(-MAX))), 300);
+}
+function flush() {
+  if (!saveT || !msgs) return;
+  clearTimeout(saveT);
+  saveT = 0;
+  return api.kvSet(KEY, msgs.filter(m => m.vis !== 'self').slice(-MAX));
 }
 const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 const time = t => hm(new Date(t));
@@ -61,12 +67,53 @@ const ago = t => {
 const full = t => new Date(t).toLocaleString('ru-RU');
 // шапка записи: кто, когда, удалить
 const head = (m, extra = '') =>
-  `<div class="ch-h"><b>${esc(m.who || 'Бросок')}</b>${extra}<span class="ch-t" title="${esc(full(m.t))}" data-t="${m.t}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" title="Удалить запись" aria-label="Удалить запись">×</button></div>`;
+  `<div class="ch-h"><b>${esc(m.who || 'Бросок')}</b>${
+    m.net && m.net !== '@gm' && m.net !== 'ведущий' && m.net !== m.who
+      ? `<small class="muted" title="Запись пришла по сети от этого игрока"> · игрок ${esc(m.net)}</small>`
+      : ''
+  }${extra}<span class="ch-t" title="${esc(full(m.t))}" data-t="${esc(String(m.t))}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" title="Удалить запись" aria-label="Удалить запись">×</button></div>`;
 // все окна приложения (стол, лист в отдельном окне, окно игроков) видят одну ленту: запись расходится по каналу,
 // сохраняет ее только окно, где она появилась
 const BC = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vtt-chat') : null;
+// кубики броска (partsHTML): только span с классами граней. Запись из сети приходит чужой — все прочее вырезается
+function safeParts(html) {
+  const tp = document.createElement('template');
+  tp.innerHTML = String(html || '');
+  const walk = el => {
+    for (const n of [...el.childNodes]) {
+      if (n.nodeType === 3) continue;
+      if (n.nodeType !== 1 || n.tagName !== 'SPAN') {
+        n.replaceWith(document.createTextNode(n.textContent || ''));
+        continue;
+      }
+      for (const a of [...n.attributes]) if (a.name !== 'class') n.removeAttribute(a.name);
+      walk(n);
+    }
+  };
+  walk(tp.content);
+  return tp.innerHTML;
+}
+const KINDS = new Set(['roll', 'text', 'me', 'ooc', 'w', 'sys']);
+// запись от игрока по сети: только известные поля и значения; кто писал на самом деле — в net
+function fromNet(m) {
+  const s = v => (v === undefined || v === null ? '' : String(v).slice(0, 2000));
+  const x = {
+    id: s(m.id).slice(0, 40) || undefined,
+    t: Number.isFinite(+m.t) ? +m.t : Date.now(),
+    kind: KINDS.has(m.kind) ? m.kind : 'text',
+    vis: VIS_NAME[m.vis] ? m.vis : 'open',
+    who: s(m.who).slice(0, 80),
+    net: s(m.net).slice(0, 60),
+  };
+  for (const k of ['title', 'expr', 'verdict', 'detail', 'text', 'to']) if (m[k] !== undefined) x[k] = s(m[k]);
+  if (m.total !== undefined) x.total = s(m.total).slice(0, 40);
+  if (m.parts) x.parts = safeParts(m.parts);
+  if (!x.id) delete x.id;
+  return x;
+}
 async function add(m, remote) {
   await load();
+  if (m && m.net) m = fromNet(m);
   const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), ...m };
   if (msgs.some(y => y.id === x.id)) return;
   msgs.push(x);
@@ -80,12 +127,18 @@ async function add(m, remote) {
   if (open) draw(true);
   document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));
 }
-if (BC) BC.onmessage = e => (e.data && e.data.del ? delMsg(e.data.del, true) : e.data && e.data.id && add(e.data, true));
+if (BC)
+  BC.onmessage = e =>
+    e.data && e.data.clear
+      ? ((msgs = []), open && draw())
+      : e.data && e.data.del
+        ? delMsg(e.data.del, true)
+        : e.data && e.data.id && add(e.data, true);
 // карточка броска или сообщения
 function card(m) {
   const vb =
-    m.vis && m.vis !== 'open'
-      ? `<span class="ch-vis ${m.vis}" title="${esc(VIS.find(v => v[0] === m.vis)[3])}">${esc(VIS_NAME[m.vis])}</span>`
+    m.vis && m.vis !== 'open' && VIS_NAME[m.vis]
+      ? `<span class="ch-vis ${esc(m.vis)}" title="${esc(VIS.find(v => v[0] === m.vis)[3])}">${esc(VIS_NAME[m.vis])}</span>`
       : '';
   if (m.kind === 'roll')
     return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
@@ -225,6 +278,8 @@ async function clear() {
   if (!(await askOk('Очистить ленту чата? Броски и сообщения пропадут.'))) return;
   msgs = [];
   persist();
+  // другие окна тоже очищают ленту, иначе их следующая запись вернула бы старую на диск
+  if (BC) BC.postMessage({ clear: 1 });
   draw();
 }
 function textOf() {
@@ -333,6 +388,7 @@ document.addEventListener('dragstart', e => {
 api.kvGet('chat-vis', 'open').then(v => (Dice.vis = Dice.vis || v || 'open'));
 const Chat = {
   toggle,
+  flush,
   dock,
   undock,
   run,

@@ -116,7 +116,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.038b', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.038c', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -1395,7 +1395,7 @@ async function flushAll({ final = false } = {}) {
     saveT = null;
     jobs.push(api.charSave(state.char));
   }
-  for (const m of [Table, Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps])
+  for (const m of [Table, Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps, G$.RTables, G$.Chat])
     try {
       if (m && m.flush) jobs.push(m.flush());
     } catch (e) {
@@ -1439,6 +1439,7 @@ async function staleReload() {
     state.editSnap = null;
   }
   await Lore.reload();
+  if (G$.RTables && G$.RTables.reload) G$.RTables.reload();
   // экран перечитывается на том же месте (персонаж, стол, карты — с диска)
   await navTo(Tabs.here() || navSnap());
   toast('Данные обновлены: их поменяли в другом окне');

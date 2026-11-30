@@ -725,8 +725,19 @@ async function home(v) {
     }
     if (b.dataset.bdel) {
       const L = list.filter(c => sel.has(c.id));
-      // удаление обратимо (корзина) — без вопроса: сообщение с кнопкой «Вернуть», Ctrl+Z тоже возвращает
+      // удаление обратимо (корзина) — без вопроса: сообщение с кнопкой «Вернуть», Ctrl+Z тоже возвращает.
+      // Корзина не резиновая: если в нее не влезет, самые старые записи пропадут насовсем — тогда спросить
       if (!L.length) return;
+      const over = (await trashGet()).length + L.length - TRASH_MAX;
+      if (
+        over > 0 &&
+        !(await askOk(
+          L.length > TRASH_MAX
+            ? `В корзину помещается ${TRASH_MAX} персонажей. Удалить ${L.length}? Вернуть получится только последние ${TRASH_MAX}, остальные удалятся насовсем.`
+            : `Корзина почти полна: самые старые записи в ней (${over}) удалятся насовсем. Продолжить?`
+        ))
+      )
+        return;
       for (const c of L) await toTrash(c.id);
       sel.clear();
       toastUndo(`Удалено: ${L.length}.`, () => fromTrash(L.map(c => c.id)));

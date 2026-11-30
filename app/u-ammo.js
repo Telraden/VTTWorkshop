@@ -87,7 +87,7 @@ const Ammo = {
     let rest = n;
     for (const k of (eq || []).filter(x => x !== m && x.inside === Ammo.id(m) && !x.att && !x.mag)) {
       if (!rest) break;
-      const q = Number(k.qty) || 1,
+      const q = k.qty === 0 ? 0 : Number(k.qty) || 1,
         t = Math.min(q, rest);
       k.qty = q - t;
       rest -= t;

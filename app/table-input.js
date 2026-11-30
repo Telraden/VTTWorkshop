@@ -32,6 +32,14 @@ function makeInput(T) {
   // постоянные объекты стола
   const { chars, ui } = TS;
   // выбранный свет, рисунок или стена — их свойства во вкладке «Токен» (выбранное) боковой панели
+  // токен персонажа не проходит сквозь стену: путь из (sx, sy) к новому месту пересекает стену — true
+  function wallHit(t, sx, sy) {
+    if (!t.charId) return false;
+    const [ax, ay] = [sx + (t.size * cell()) / 2, sy + (t.size * cell()) / 2],
+      [bx, by] = tc(t),
+      hit = cast(ax, ay, bx - ax, by - ay, moveBlockers(t));
+    return !!hit && Math.hypot(hit[0] - ax, hit[1] - ay) < Math.hypot(bx - ax, by - ay) - 1;
+  }
   const showSel = () =>
     TS.ui.autoTok !== false && !['chat', 'music'].includes(TS.ui.tab) && T.side && T.side.show('token', { keepFold: true });
   function onDown(e) {
@@ -485,17 +493,21 @@ function makeInput(T) {
         g.q.x = g.sx + t.x - d.sx;
         g.q.y = g.sy + t.y - d.sy;
       }
-      // токен игрока не проходит сквозь стену
-      if (t.charId && !TS.player) {
-        const [ax, ay] = [d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2],
-          [bx, by] = tc(t);
-        const S = moveBlockers(t);
-        const hit = cast(ax, ay, bx - ax, by - ay, S);
-        if (hit && Math.hypot(hit[0] - ax, hit[1] - ay) < Math.hypot(bx - ax, by - ay) - 1 && !e.ctrlKey) {
+      // токен игрока не проходит сквозь стену; в группе — каждый токен сам (вожак уперся — стоит вся группа)
+      if (!TS.player && !e.ctrlKey) {
+        let blocked = 0;
+        if (wallHit(t, d.sx, d.sy)) {
           t.x = d.sx;
           t.y = d.sy;
-          toast('Стена мешает пройти. Ctrl — пройти сквозь');
-        }
+          for (const g of d.group || []) [g.q.x, g.q.y] = [g.sx, g.sy];
+          blocked++;
+        } else
+          for (const g of d.group || [])
+            if (wallHit(g.q, g.sx, g.sy)) {
+              [g.q.x, g.q.y] = [g.sx, g.sy];
+              blocked++;
+            }
+        if (blocked) toast('Стена мешает пройти. Ctrl — пройти сквозь');
       }
       // маневр GURPS ограничивает перемещение в бою: превышение не запрещается, но о нем сообщается
       if (TS.sc.combat.on && t.man && MAN[t.man] && MAN[t.man][1] && (t.x !== d.sx || t.y !== d.sy)) {
@@ -513,6 +525,8 @@ function makeInput(T) {
         }
       }
       runZones(t, d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2);
+      for (const g of d.group || [])
+        if (g.q.x !== g.sx || g.q.y !== g.sy) runZones(g.q, g.sx + (g.q.size * cell()) / 2, g.sy + (g.q.size * cell()) / 2);
       if (TS.measure) {
         TS.measure = [d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2, ...tc(t)];
         if (TS.measure[0] === TS.measure[2] && TS.measure[1] === TS.measure[3]) TS.measure = null;
@@ -697,6 +711,19 @@ function makeInput(T) {
     }[e.key.toLowerCase()];
     if (k && !TS.player && !e.ctrlKey) setTool(k);
   }
-  return { onDown, onMove, onUp, onWheel, onKeyUp, onKey };
+  // ход токеном со стороны (игрок по сети): к сетке, стены, зоны. false — путь закрыт стеной
+  function stepTo(t, x, y) {
+    const sx = t.x,
+      sy = t.y;
+    t.x = Math.round(x / cell()) * cell();
+    t.y = Math.round(y / cell()) * cell();
+    if (wallHit(t, sx, sy)) {
+      [t.x, t.y] = [sx, sy];
+      return false;
+    }
+    if (t.x !== sx || t.y !== sy) runZones(t, sx + (t.size * cell()) / 2, sy + (t.size * cell()) / 2);
+    return true;
+  }
+  return { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo };
 }
 export { makeInput };

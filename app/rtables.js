@@ -21,8 +21,19 @@ async function load() {
 let saveT = 0;
 const save = () => {
   clearTimeout(saveT);
-  saveT = setTimeout(() => api.kvSet(KEY, D), 200);
+  saveT = setTimeout(() => ((saveT = 0), api.kvSet(KEY, D)), 200);
 };
+// дописать отложенное (закрытие окна, уход с экрана)
+function flush() {
+  if (!saveT) return;
+  clearTimeout(saveT);
+  saveT = 0;
+  return api.kvSet(KEY, D);
+}
+// данные поменяли в другом окне: при следующем открытии таблицы читаются заново, а не из памяти этого окна
+function reload() {
+  if (!saveT) D = null;
+}
 // пустые заготовки: названия нейтральные, строки — только примеры записи
 const EX = [
   '1 | Пример: замени эту строку своим текстом',
@@ -315,6 +326,8 @@ async function open() {
 G$.Qol.act('tables', open);
 const RTables = {
   open,
+  flush,
+  reload,
   roll,
   load,
   parse,

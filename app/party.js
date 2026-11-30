@@ -31,6 +31,13 @@ function adopt(old) {
     }
   return moved;
 }
+// перечитать с диска (партию могли поменять в другом окне): сначала дописать свое
+async function reload() {
+  await chain;
+  data = null;
+  loading = null;
+  return load();
+}
 let chain = Promise.resolve();
 // запись по очереди; после записи — рассылка игрокам (если идет сетевая игра)
 function save() {
@@ -41,6 +48,7 @@ function save() {
 }
 const Party = {
   load,
+  reload,
   of,
   adopt,
   save,

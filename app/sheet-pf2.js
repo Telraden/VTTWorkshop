@@ -431,7 +431,7 @@ const PSheet = (() => {
             head: '<tr><th>Предмет</th><th>Вид</th><th title="Количество">Кол.</th><th title="Масса (Bulk)">Масс.</th><th>Надето</th><th>Где</th></tr>',
             info: b => {
               const bl = Inv.kids(E, b).reduce(
-                (n, x) => n + (x.bulk === 'L' || x.bulk === 0.1 ? 0.1 : Number(x.bulk) || 0) * (x.qty || 1),
+                (n, x) => n + (x.bulk === 'L' || x.bulk === 0.1 ? 0.1 : Number(x.bulk) || 0) * Inv.qty(x),
                 0
               );
               return `внутри массивность ${Math.round(bl * 10) / 10}`;
@@ -440,7 +440,7 @@ const PSheet = (() => {
             row: e => {
               const i = E.indexOf(e),
                 t = e.type || 'custom';
-              return HTM`<tr><td>${G$.GURPS4 ? G$.GURPS4.artOf(e) : ''}${esc(e.name)}</td><td class="muted small">${T[t] || t}</td><td>×${e.qty || 1}</td><td class="muted">${e.bulk === 0.1 ? 'L' : e.bulk || '—'}</td>\
+              return HTM`<tr><td>${G$.GURPS4 ? G$.GURPS4.artOf(e) : ''}${esc(e.name)}</td><td class="muted small">${T[t] || t}</td><td>×${Inv.qty(e)}</td><td class="muted">${e.bulk === 0.1 ? 'L' : e.bulk || '—'}</td>\
                 <td>${
                   ['armor', 'shield', 'weapon'].includes(t) && !Inv.inBox(E, e)
                     ? HTM`<label class="chk small"><input type="checkbox" data-pwear="${i}"${e.worn ? ' checked' : ''}><span>${t === 'weapon' ? 'в руках' : 'надето'}</span>\

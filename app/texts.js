@@ -62,7 +62,6 @@ const personaHTML = c => {
     )
     .join('')}</div><button type="button" class="btn ghost sm" data-pfadd="1">+ свое поле</button></details>`;
 };
-let pfT = 0;
 const Texts = (() => {
   let C,
     save,
@@ -175,8 +174,7 @@ const Texts = (() => {
         }
         if (ds.pfk !== undefined) C.facts[Number(ds.pfk)].k = t.value;
         if (ds.pfv !== undefined) C.facts[Number(ds.pfv)].v = t.value;
-        clearTimeout(pfT);
-        pfT = setTimeout(() => save(), 400);
+        save();
       });
       root.addEventListener(
         'toggle',
