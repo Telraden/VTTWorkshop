@@ -118,7 +118,16 @@ function makePanels(T) {
       <details class="tb-face-set"><summary>Направление взгляда</summary>\
       <p class="muted small">Токен поворачивают Ctrl+колесо над ним или перетаскивание (по ходу; Alt — не поворачивать). Стрелка у края показывает, куда он смотрит.</p>\
       <label class="chk" title="GURPS и АвПП: атака из бокового гекса — защита −2, из заднего — защиты нет; удар вбок или назад — Wild Swing (Basic Set, с. 388–391)"><input type="checkbox" data-ts="facing"${TS.sc.facing !== false ? ' checked' : ''}><span>Правила направления в атаке</span></label>\
-      <label class="chk" title="Токен видит только свою дугу зрения: обычно передние гексы; Peripheral Vision — шире, 360° Vision — все вокруг"><input type="checkbox" data-ts="faceVis"${TS.sc.faceVis !== false ? ' checked' : ''}><span>Зрение по направлению</span></label>\
+      <label class="f" title="Токен видит только свою дугу зрения: обычно передние гексы; Peripheral Vision — шире, 360° Vision — все вокруг">Зрение по направлению<select data-ts="faceVis">${[
+        ['gurps', 'у GURPS и АвПП'],
+        ['all', 'у всех систем'],
+        ['off', 'выключено'],
+      ]
+        .map(
+          ([k, n]) =>
+            `<option value="${k}"${(TS.sc.faceVis === true ? 'all' : TS.sc.faceVis === false ? 'off' : TS.sc.faceVis || 'gurps') === k ? ' selected' : ''}>${n}</option>`
+        )
+        .join('')}</select></label>\
       <label class="chk" title="Перетаскивание токена поворачивает его по ходу движения"><input type="checkbox" data-ts="faceMove"${TS.sc.faceMove !== false ? ' checked' : ''}><span>Поворот по ходу</span></label>\
       <label class="chk" title="Сектора «перед, бока, тыл» у всех токенов с направлением, а не только у выделенного"><input type="checkbox" data-ts="faceAll"${TS.sc.faceAll ? ' checked' : ''}><span>Сектора у всех токенов</span></label>\
       <label class="chk" title="GURPS и АвПП: у выбранного токена круги досягаемости оружия ближнего боя (по удару с листа)"><input type="checkbox" data-ts="reach"${TS.sc.reach !== false ? ' checked' : ''}><span>Досягаемость оружия у выбранного</span></label></details>\

@@ -386,7 +386,7 @@ function makeVision(T) {
       z = eyes(t),
       S = sightOf(t),
       // зрение по направлению взгляда (сцена, «Зрение по направлению»): видна только дуга зрения, свой гекс и соседние — всегда
-      fh = TS.sc.faceVis !== false && Facing.has(t) ? Facing.half(t) : 180,
+      fh = Facing.visOn(t) && Facing.has(t) ? Facing.half(t) : 180,
       key = [
         W,
         H,

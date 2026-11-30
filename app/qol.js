@@ -298,7 +298,8 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
     document.addEventListener(
       'pointerdown',
       e => {
-        if (e.button !== 0 || Q.clickSnd === false || (typeof navigator !== 'undefined' && navigator.webdriver)) return;
+        if (e.button !== 0 || Q.clickSnd === false || Q.sfxAll === false || (typeof navigator !== 'undefined' && navigator.webdriver))
+          return;
         const el =
           e.target.closest &&
           e.target.closest(

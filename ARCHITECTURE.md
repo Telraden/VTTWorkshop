@@ -159,7 +159,7 @@
 | `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js` | `rules.js`, `quick.js`, `chat.js`, `app.js` |
 | `table-amb.js` | `util.js`, `table-state.js` | `sound.js` |
 | `table-menus.js` | `util.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `table-vision.js` |
-| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `rules.js`, `lore.js`, `qol.js`, `rtables.js`, `app.js` |
+| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `rtables.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `u-base.js`, `util.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `lore.js`, `app.js` |
@@ -197,7 +197,7 @@
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
 | `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `versions.js`, `net.js` |
 | `tabs.js` | `util.js` | `app.js` |
-| `chat.js` | `u-dice.js`, `util.js` | — |
+| `chat.js` | `u-dice.js`, `util.js` | `table.js` |
 | `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |

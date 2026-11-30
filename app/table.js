@@ -564,6 +564,8 @@ const Table = (() => {
   let saveHist = false;
   function save(now, noHist) {
     if (TS.netp) return netSave();
+    // окно игроков у телевизора показывает присланное: свои сцены у него пустые, писать их на диск нельзя
+    if (TS.player) return;
     clearTimeout(TS.saveT);
     if (!noHist) saveHist = true;
     TS.saveT = setTimeout(
@@ -921,7 +923,7 @@ const Table = (() => {
   const { runZones, zonesWhen, zoneClick, inZone, stayDrop, tokMenu, tokAct, groupRoll } = makeZones(T);
   // зоны «по таймеру»: у ведущего, пока стол открыт
   setInterval(() => {
-    if (TS.sc && !TS.player && TS.root && TS.root.isConnected) zonesWhen('timer');
+    if (TS.sc && !TS.player && !TS.netp && TS.root && TS.root.isConnected) zonesWhen('timer');
   }, 1000);
   const {
     hpTok,
@@ -1250,11 +1252,15 @@ const Table = (() => {
       was = TS.sc && TS.sc.combat && TS.sc.combat.on ? TS.sc.combat.active || '' : null;
     TS.store = { scenes: [sc], active: sc.id, camp: '' };
     TS.sc = sc;
-    Object.assign(TS.chars, netUnpack(p.chars || {}));
+    // копии персонажей от ведущего урезаны: помечаются, чтобы не легли на диск поверх своих (main.js char:save)
+    const PC = netUnpack(p.chars || {});
+    for (const c of Object.values(PC)) if (c && typeof c === 'object') c._netSlim = 1;
+    Object.assign(TS.chars, PC);
     TS.sel = (sid && sc.tokens.find(t => t.id === sid)) || null;
     TS.multi = [];
     // снимок присланного: с ним сравниваются правки игрока (netSave)
     TS.netBase = JSON.parse(JSON.stringify({ tokens: sc.tokens, combat: sc.combat }));
+    TS.netChp = charHp();
     if (prev !== sc.id) TS.expC = TS.visC = TS.manC = null;
     TS.dirtyVis = true;
     if (sc.combat.on && (sc.combat.active || '') !== was) turnNotice(sc);
@@ -1316,11 +1322,23 @@ const Table = (() => {
     else delete TS.netTgtsBy[m.name];
     if (TS.cv) draw();
   }
+  // хиты персонажей на сцене (первая полоса листа): по разнице урон по персонажу-цели уходит ведущему
+  function charHp() {
+    const o = {};
+    for (const t of (TS.sc && TS.sc.tokens) || []) {
+      const ch = t.charId && TS.chars[t.charId],
+        b = ch && G$.Sys && G$.Sys.bars ? (G$.Sys.bars(ch, () => {}) || [])[0] : null;
+      if (b && Number.isFinite(Number(b.v))) o[t.id] = Number(b.v);
+    }
+    return o;
+  }
   // свой персонаж, разрешения, ник и цвет — из состояния сетевой игры
   async function netMe() {
     const s = api.netStatus ? await api.netStatus().catch(() => null) : null,
       C = (s && s.client) || {};
     TS.net = !!C.on;
+    // связь с ведущим потеряна — чужие цели больше не показываются
+    if (!C.on) TS.netTgtsBy = {};
     TS.netChar = C.charId || '';
     TS.netPerms = C.perms || {};
     TS.netName = C.name || '';
@@ -1366,6 +1384,15 @@ const Table = (() => {
           t = TS.sc.tokens.find(q => q.id === r.tid);
         if (r0 && t && netOwn(t) && r.init !== r0.init) api.netPatch({ sid: TS.sc.id, tokenId: t.id, init: r.init });
       }
+      // урон или лечение чужого персонажа (у его токена своих хитов нет — они в листе)
+      const H0 = TS.netChp || {},
+        H1 = charHp();
+      for (const [id, v] of Object.entries(H1)) {
+        const t = TS.sc.tokens.find(q => q.id === id);
+        if (t && !netOwn(t) && H0[id] != null && v !== H0[id])
+          api.netPatch({ sid: TS.sc.id, tokenId: id, hp: v - H0[id], log: TS.lastAtk || '' });
+      }
+      TS.netChp = H1;
       TS.netBase = JSON.parse(JSON.stringify({ tokens: TS.sc.tokens, combat: TS.sc.combat }));
     }, 120);
   }

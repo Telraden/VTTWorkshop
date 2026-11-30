@@ -282,7 +282,7 @@ module.exports = function initNet(ctx) {
       }
       if (++c.cnt > 40) return;
       if (m.t === 'req' && ++c.rq > 10) return send(ws, { t: 'res', id: m.id, ok: false, text: 'Слишком часто — подожди секунду' });
-      if (m.t === 'chat' && String(raw).length > 64 * 1024) return;
+      if (m.t === 'chat' && String(raw).length > ((m.m && m.m.kind) === 'img' ? 800 * 1024 : 64 * 1024)) return;
       if (m.t === 'pick') {
         const id = String(m.id || '');
         // без номера — игрок отпускает персонажа (выберет другого)
@@ -409,7 +409,7 @@ module.exports = function initNet(ctx) {
       if (m.t === 'zone' && typeof m.id === 'string') {
         if (now - (c.zoneT || 0) < 500) return;
         c.zoneT = now;
-        return ev('zone', { id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40), charId: c.charId || '', name: c.name });
+        return evOne('zone', { id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40), charId: c.charId || '', name: c.name });
       }
       // цели игрока (клавиша T): видны ведущему и другим игрокам его цветом
       if (m.t === 'tgts' && Array.isArray(m.ids)) {
@@ -432,6 +432,10 @@ module.exports = function initNet(ctx) {
       if (c.charId && c.key && !c.kicked) H.hold.set(c.charId, { key: c.key, name: c.name, until: Date.now() + 60000 });
       if (H.clients.delete(c.id) && c.ok) {
         ev('leave', { name: c.name });
+        // его цели больше не показываются
+        const tg = { name: c.name, color: c.color, ids: [] };
+        for (const o of H.clients.values()) if (o.ok) send(o.ws, { t: 'tgts', m: tg });
+        ev('tgts', { m: tg });
         pushPlayers();
       }
     });
@@ -440,6 +444,8 @@ module.exports = function initNet(ctx) {
   // последние записи чата (без скрытых) — для подключившихся позже и после обрыва связи
   const logChat = m => {
     if (SECRET.has(m.vis)) return;
+    // картинку новому игроку не пересылаем: журнал входа остается небольшим
+    if (m.kind === 'img') m = { ...m, kind: 'text', text: '[картинка]', img: undefined };
     H.chatLog.push(m);
     if (H.chatLog.length > 100) H.chatLog.splice(0, H.chatLog.length - 100);
   };
@@ -873,7 +879,7 @@ module.exports = function initNet(ctx) {
         if (a && !fs.existsSync(path.join(dirs().AUDIODIR, a))) await fetchAsset('aud', a);
         const pw = getPlayerWin(),
           w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((x, y) => x.id - y.id)[0];
-        if (w) w.webContents.send('net:ev', { type: 'sfx', b, a, vol: Number(m.vol) || 1 });
+        if (w) w.webContents.send('net:ev', { type: 'sfx', b, a, vol: Number.isFinite(Number(m.vol)) ? Number(m.vol) : 1 });
       })().catch(() => {});
       return;
     }
@@ -1266,7 +1272,7 @@ module.exports = function initNet(ctx) {
     const b = /^[a-z0-9-]+\.(mp3|wav)$/.test(String(m.b || '')) ? m.b : '',
       a = AUD_RE.test(String(m.a || '')) ? m.a : '';
     if (!b && !a) return;
-    const vol = Math.max(0, Math.min(1, Number(m.vol) || 1));
+    const vol = Math.max(0, Math.min(1, Number.isFinite(Number(m.vol)) ? Number(m.vol) : 1));
     for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'sfx', b, a, vol });
   });
   // музыка и обстановка ведущего: что играет сейчас (имена файлов звука и громкость) — всем игрокам и новым при входе

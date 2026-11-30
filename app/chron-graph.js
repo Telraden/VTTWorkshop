@@ -35,7 +35,9 @@ function makeGraph(X) {
       if (X.st.gframes !== false) {
         const G = {};
         for (const n of N) {
-          const k = n.e.kind === 'crew' ? n.e.name : n.e.kind === 'npc' ? (n.e.x && n.e.x.faction) || '' : '';
+          // группа: команда (сама и ее участники) или фракция НИП
+          const crew = d.crews.find(c => (c.members || []).includes(n.ref)),
+            k = n.e.kind === 'crew' ? n.e.name : crew ? crew.name : n.e.kind === 'npc' ? (n.e.x && n.e.x.faction) || '' : '';
           if (k) (G[k] = G[k] || []).push(n);
         }
         for (const [k, L] of Object.entries(G)) {
@@ -178,6 +180,7 @@ function makeGraph(X) {
   function share() {
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px';
+    box.innerHTML = '<canvas></canvas>';
     document.body.appendChild(box);
     const cv = graph(box, { players: true }),
       url = cv && cv.toDataURL('image/png');

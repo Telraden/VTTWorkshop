@@ -60,7 +60,7 @@ function makeEvents(T) {
     const b = e.target.closest('button');
     if (!b) return;
     if (TS.netp) {
-      const keys = Object.keys(b.dataset);
+      const keys = Object.keys(b.dataset).filter(k => /^[th]/.test(k));
       if (keys.length && !keys.some(k => NETP_OK.test(k))) return toast('Это делает ведущий');
       if (b.dataset.ttool && !['select', 'measure', 'ping'].includes(b.dataset.ttool)) return toast('Это делает ведущий');
       // «Следующий» у игрока — закончить свой ход: ведущий передаст ход дальше

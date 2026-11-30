@@ -64,7 +64,7 @@ function makeMenus(T) {
           : HTM`<label class="f">${hpN}<input type="number" data-thp="v" value="${t.hp ? t.hp.v : ''}"></label><label class="f">Макс.<input type="number" data-thp="max" value="${t.hp ? t.hp.max : ''}"></label>`
       }</div>\
       <label class="chk"><input type="checkbox" data-tt="hidden"${t.hidden ? ' checked' : ''}><span>Скрыт от игроков</span></label>${Pop.more(
-        HTM`<div class="grid2 small"><label class="f" title="Насколько токен выше пола: летит, стоит на ящике, на балконе">Над полом, ${u}<input type="number" step="0.5" data-th="elev" value="${t.elev ?? ''}" placeholder="0"></label>\
+        HTM`<div class="grid2 small"><label class="f" title="Насколько токен выше пола: летит, стоит на ящике, на балконе">Над полом, ${u}<input type="number" step="0.5" data-th="elev" value="${esc(String(t.elev ?? ''))}" placeholder="0"></label>\
           <label class="f" title="Пусто — по размеру. Глаза — на этой высоте над полом">Рост, ${u}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label></div>\
           ${G$.TableVision ? G$.TableVision.tokenVisionHtml(t) : ''}\
           <div class="row gap"><button type="button" class="btn ghost sm" data-popgo="token" title="Ауры, состояния, сундук, картинка — во вкладке «Выбранное» справа">${icon('settings')}Все свойства токена</button></div>`

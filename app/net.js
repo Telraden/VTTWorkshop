@@ -630,6 +630,22 @@ async function reloadChar(id) {
 // стол игрока: правки со стола (свой токен, урон по цели, инициатива) и конец своего хода. Решает ведущий: свое — применяется,
 // чужое — урон или лечение по разрешению «Урон по целям» или кнопкой «Применить»
 const PATCH_FIELDS = ['face', 'man', 'reload', 'aimAt', 'evalAt', 'tdef', 'tloc', 'tgcov', 'tgcovdr', 'tgt', 'shots', 'elev'];
+// значение поля из сети: числа, короткие строки без разметки, да/нет, пусто; объекты — из таких же значений (не глубже 2)
+function safeVal(v, depth = 0) {
+  if (v === null || v === undefined || typeof v === 'boolean') return { ok: true, v };
+  if (typeof v === 'number') return { ok: Number.isFinite(v), v };
+  if (typeof v === 'string') return { ok: v.length <= 60 && /^[\p{L}\p{N}\s_.:+-]*$/u.test(v), v };
+  if (typeof v === 'object' && depth < 2 && !Array.isArray(v)) {
+    const o = {};
+    for (const [k, x] of Object.entries(v).slice(0, 12)) {
+      const r = safeVal(x, depth + 1);
+      if (!r.ok || !/^\w{1,20}$/.test(k)) return { ok: false };
+      o[k] = r.v;
+    }
+    return { ok: true, v: o };
+  }
+  return { ok: false };
+}
 async function sceneOf(e) {
   const T = G$.Table,
     S = G$.state,
@@ -648,13 +664,21 @@ async function applyPatch(e) {
   const P = e.perms || {},
     own = (e.charId && tk.charId === e.charId && P.move !== false) || (tk.party && P.party);
   let changed = false;
-  const done = async () => {
-    if (open) {
-      if (T._dbg().ts) T._dbg().ts.dirtyVis = true;
-      if (T.kit && T.kit.save) T.kit.save();
-      if (T.kit && T.kit.panel) T.kit.panel();
-      if (T.kit && T.kit.draw) T.kit.draw();
-    } else if (st) await Parts.save('table', 'scenes', st);
+  const doneOf = async X => {
+    if (X.open) {
+      if (X.T._dbg().ts) X.T._dbg().ts.dirtyVis = true;
+      if (X.T.kit && X.T.kit.save) X.T.kit.save();
+      if (X.T.kit && X.T.kit.panel) X.T.kit.panel();
+      if (X.T.kit && X.T.kit.draw) X.T.kit.draw();
+    } else if (X.st) await Parts.save('table', 'scenes', X.st);
+  };
+  const done = () => doneOf({ T, open, st });
+  // решение ведущего позже (кнопка): сцена перечитывается, иначе сохранился бы старый снимок поверх новых правок
+  const later = fn => async () => {
+    const X = await sceneOf(e);
+    if (!X.tk) return;
+    await fn(X);
+    await doneOf(X);
   };
   if (e.f && own) {
     const f = e.f;
@@ -665,11 +689,10 @@ async function applyPatch(e) {
     const C = sc.combat || {},
       stop = sc.moveRule === 'none' || (sc.moveRule === 'turn' && C.on && C.active && C.active !== tk.id);
     if (('x' in f || 'y' in f) && Number.isFinite(nx) && Number.isFinite(ny) && stop) {
-      const go = async () => {
-        if (onTable && T.kit && T.kit.stepTo) T.kit.stepTo(tk, nx, ny);
-        else if (T.stepOff) T.stepOff(sc, tk, nx, ny);
-        await done();
-      };
+      const go = later(X => {
+        if (X.onTable && X.T.kit && X.T.kit.stepTo) X.T.kit.stepTo(X.tk, nx, ny);
+        else if (X.T.stepOff) X.T.stepOff(X.sc, X.tk, nx, ny);
+      });
       toastUndo(
         `${e.name || 'Игрок'} просит сдвинуть «${tk.name || 'токен'}» (${sc.moveRule === 'none' ? 'движение остановлено' : 'сейчас не его ход'})`,
         go,
@@ -684,8 +707,10 @@ async function applyPatch(e) {
     }
     for (const k of PATCH_FIELDS)
       if (k in f) {
-        if (f[k] === null || f[k] === undefined) delete tk[k];
-        else tk[k] = f[k];
+        const r = safeVal(f[k]);
+        if (!r.ok) continue;
+        if (r.v === null || r.v === undefined) delete tk[k];
+        else tk[k] = r.v;
         changed = true;
       }
   }
@@ -699,12 +724,11 @@ async function applyPatch(e) {
 
   if (e.hp != null && e.hp !== 0 && !own) {
     const what = `${e.hp < 0 ? 'урон ' + -e.hp : 'лечение ' + e.hp} по «${tk.name || 'токену'}»`,
-      apply = async () => {
-        if (onTable && T.kit && T.kit.hpTok) T.kit.hpTok(tk, e.hp);
-        else if (tk.hp) tk.hp.v = Math.min(Number(tk.hp.max) || Infinity, (Number(tk.hp.v) || 0) + e.hp);
+      apply = later(X => {
+        if (X.onTable && X.T.kit && X.T.kit.hpTok) X.T.kit.hpTok(X.tk, e.hp);
+        else if (X.tk.hp) X.tk.hp.v = Math.max(0, Math.min(Number(X.tk.hp.max) || Infinity, (Number(X.tk.hp.v) || 0) + e.hp));
         if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Стол', text: `${e.name || 'Игрок'}: ${what} — применено` });
-        await done();
-      };
+      });
     if (P.dmg) await apply();
     else toastUndo(`${e.name || 'Игрок'}: ${what}`, apply, 'Применить');
   }
@@ -712,15 +736,17 @@ async function applyPatch(e) {
 }
 // игрок закончил свой ход: ход дальше, если сейчас ходит его токен
 async function applyTurn(e) {
-  const { T, open, sc, tk } = await sceneOf(e);
+  const { T, open, sc, tk, onTable } = await sceneOf(e);
   if (!tk || !sc || !sc.combat || sc.combat.active !== tk.id) return;
   const P = e.perms || {};
   if (!((e.charId && tk.charId === e.charId) || (tk.party && P.party))) return;
-  if (!open) return toast(`${e.name || 'Игрок'} закончил ход — открой стол, чтобы передать ход дальше`);
+  if (!open || !onTable)
+    return toast(`${e.name || 'Игрок'} закончил ход — открой сцену «${sc.name || 'Сцена'}», чтобы передать ход дальше`);
   if (T.kit && T.kit.side && T.kit.side.show) T.kit.side.show('combat', { keepFold: true });
   setTimeout(() => {
     const b = document.querySelector('[data-tcnext], [data-tcnext2]');
-    if (b) b.click();
+    if (!b) return toast(`${e.name || 'Игрок'} закончил ход — передай ход кнопкой «Следующий»`);
+    b.click();
     toast(`${e.name || 'Игрок'} закончил ход`);
   }, 60);
 }
@@ -770,7 +796,7 @@ if (has())
     }
     if (e.type === 'req') return onReq(e);
     // игрок: ведущий открыл стол — главное окно переходит на «Стол» (полный интерфейс с правами игрока)
-    if (e.type === 'tableopen') return G$.state && G$.state.view !== 'table' && G$.go('table');
+    if (e.type === 'tableopen') return !/[?&]player=/.test(location.search) && G$.state && G$.state.view !== 'table' && G$.go('table');
     if (e.type === 'mark' && e.m) return G$.Table && G$.Table.mark && G$.Table.mark(e.m);
     // у игрока: лор и хроника кампании от ведущего
     if (e.type === 'lore' && e.book && G$.Lore && G$.Lore.putNet) {
@@ -813,6 +839,7 @@ if (has())
     if (e.type === 'sfx') return G$.Sound && G$.Sound.netFx(e);
     // игрок щелкнул по зоне-триггеру — срабатывает на открытом столе ведущего (та же сцена)
     if (e.type === 'zone') {
+      if (/[?&]player=/.test(location.search)) return;
       const K = G$.Table && G$.Table.kit,
         sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc;
       if (K && K.zoneClick && sc && (!e.sid || e.sid === sc.id)) K.zoneClick(e.id, e.charId);

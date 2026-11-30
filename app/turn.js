@@ -225,7 +225,7 @@ function turnEnd(sc, id) {
 }
 function tick() {
   const sc = TS.sc,
-    live = !!(TS.root && TS.root.isConnected && !TS.player && sc && sc.combat);
+    live = !!(TS.root && TS.root.isConnected && !TS.player && !TS.netp && sc && sc.combat);
   if (!live) {
     if (rec) logEnd();
     last = undefined;
@@ -250,6 +250,25 @@ function tick() {
     if (key && !first && K0 && K0.zonesWhen && C.round !== lastRound) K0.zonesWhen('round');
     lastRound = C.round;
     if (ta && ta.snd && G$.Sound && G$.Sound.play) G$.Sound.play('fx:' + ta.snd);
+    // регенерация и быстрое лечение: в начале хода — плюс N хитов
+    if (ta) {
+      const ch = charOf(ta),
+        h = ch ? ch.data : ta,
+        n = G$.Conds.get(h)
+          .filter(c => c.id === 'regen' || c.id === 'fheal')
+          .reduce((s, c) => s + (Number(c.n) || 1), 0),
+        K1 = kit();
+      if (n > 0 && K1 && K1.hpTok) {
+        K1.hpTok(ta, n, true);
+        if (G$.Chat)
+          G$.Chat.add({
+            kind: 'sys',
+            who: 'Ход: ' + (ta.name || 'Токен'),
+            text: `Регенерация: +${n} хитов`,
+            vis: ta.charId ? 'open' : 'gm',
+          });
+      }
+    }
     if (key && !first && G$.Qol.get('remind')) {
       const t = sc.tokens.find(x => x.id === C.active);
       if (t) remind(t);

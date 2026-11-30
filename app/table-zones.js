@@ -100,7 +100,9 @@ function makeZones(T) {
     z.tdone = true;
     const d = Number(z.tdelay) || 0;
     if (d <= 0) return act(z, t);
+    const sc = TS.sc;
     setTimeout(() => {
+      if (TS.sc !== sc) return;
       act(z, t);
       TS.dirtyVis = true;
       save();

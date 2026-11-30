@@ -681,6 +681,8 @@ app.whenReady().then(() => {
   );
   ipcMain.handle('char:load', (_, id) => readJSON(path.join(CHARS, safeId(id) + '.json')));
   ipcMain.handle('char:save', (e, c) => {
+    // урезанная копия чужого стола (у игрока в сетевой игре) на диск не пишется
+    if (!c || c._netSlim) return null;
     wrote(e);
     c.updated = new Date().toISOString();
     if (NET) NET.beforeSave(c);

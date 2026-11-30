@@ -550,7 +550,7 @@ function makeAttack(T) {
                     .map(([k, n]) => `<option value="${k}"${(t.texd || '') === k ? ' selected' : ''}>${n}</option>`)
                     .join('')}\
                   </select>\
-                  </label><label class="f" title="СП преграды плюс четверть ее ЕЖ (Basic Set, с. 408, 559)">СП укрытия<input type="number" min="0" data-ttgcovdr="1" value="${t.tgcovdr ?? ''}\
+                  </label><label class="f" title="СП преграды плюс четверть ее ЕЖ (Basic Set, с. 408, 559)">СП укрытия<input type="number" min="0" data-ttgcovdr="1" value="${esc(String(t.tgcovdr ?? ''))}\
                   " \
                   placeholder="0"></label>`
                 : ''

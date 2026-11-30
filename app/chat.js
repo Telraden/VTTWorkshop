@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk } from './util.js';
 import { partsHTML } from './u-dice.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
@@ -120,6 +120,16 @@ function fromNet(m) {
   if (!x.id) delete x.id;
   return x;
 }
+// скрытые имена НИП (отметка «Имя скрыто» на столе): в записи, уходящей игрокам, настоящее имя заменяется подставным
+function anonize(x) {
+  const sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc,
+    L = ((sc && sc.tokens) || []).filter(t => t.anon && t.name && t.name.length > 1);
+  if (!L.length) return x;
+  const y = { ...x };
+  for (const k of ['who', 'title', 'text', 'detail', 'verdict'])
+    if (typeof y[k] === 'string') for (const t of L) y[k] = y[k].split(t.name).join(t.anonName || 'Неизвестный');
+  return y;
+}
 async function add(m, remote) {
   await load();
   if (m && m.net) m = fromNet(m);
@@ -127,7 +137,8 @@ async function add(m, remote) {
   // открытый позже скрытый бросок заменяет запись «??? скрыто» с тем же номером
   const was = msgs.findIndex(y => y.id === x.id);
   if (was >= 0) {
-    if (!x.reveal) return;
+    const o = msgs[was];
+    if (!x.reveal || (x.net && !(o.hidden && (o.net || '') === (x.net || '')))) return;
     delete x.hidden;
     msgs[was] = x;
     persist();
@@ -140,7 +151,7 @@ async function add(m, remote) {
     persist();
     if (BC) BC.postMessage(x);
     // сетевая игра: своя запись уходит ведущему или игрокам; пришедшая по сети (x.net) обратно не отправляется
-    if (api.netChat && !x.net) api.netChat(x);
+    if (api.netChat && !x.net) api.netChat(anonize(x));
   }
   if (open) draw(true);
   document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));
@@ -304,7 +315,7 @@ function reveal(id) {
   m.vis = 'open';
   persist();
   if (BC) BC.postMessage({ ...m, reveal: 1 });
-  if (api.netChat) api.netChat({ ...m, reveal: 1 });
+  if (api.netChat) api.netChat(anonize({ ...m, reveal: 1 }));
   if (open) draw(true);
 }
 function delMsg(id, remote) {

@@ -165,7 +165,8 @@ const Sound = (() => {
   // ---------- сетевая игра: музыка, обстановка и саундпад ведущего звучат у игроков ----------
   // ведущий: что играет сейчас (имена файлов звука, громкость дорожки, место в музыке) — игрокам при каждой смене
   const srcName = s => String(s || '').replace(/^.*\//, '');
-  let netKey = '';
+  let netKey = '',
+    netT = 0;
   function netPush() {
     if (PLAYER || TS.netp || !api.netMusic) return;
     const env = [...live.values()]
@@ -182,8 +183,9 @@ const Sound = (() => {
           ? { a: srcName(f.src), vol: clamp(l.vol ?? 0.8) * chv('music'), loop: l.mode === 'one', t: mus.a.currentTime || 0 }
           : null,
       key = JSON.stringify([env, m && [m.a, m.vol, m.loop]]);
-    if (key === netKey) return;
+    if (key === netKey && Date.now() - netT < 15000) return;
     netKey = key;
+    netT = Date.now();
     api.netMusic({ env, mus: m });
   }
   // игрок: свои громкость, выключение и громкость по видам (музыка, обстановка, эффекты) — к звуку ведущего
@@ -243,7 +245,7 @@ const Sound = (() => {
   }
   // саундпад ведущего у игрока: встроенный звук или свой файл ведущего
   async function netFx(e) {
-    const v = clamp((Number(e.vol) || 1) * gain() * chv('ui'));
+    const v = clamp((Number.isFinite(Number(e.vol)) ? Number(e.vol) : 1) * gain() * chv('ui'));
     if (!v) return;
     if (e.b) return sfx(e.b, v);
     if (!e.a) return;

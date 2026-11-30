@@ -16,6 +16,15 @@ const Facing = {
   COL,
   // направление задано и правила направления на сцене включены
   has: t => !!t && Number.isFinite(Number(t.face)),
+  // зрение по направлению: «gurps» (по умолчанию) — только у GURPS и АвПП, «all» — у всех систем, false — выключено
+  visOn(t, sc = TS.sc) {
+    const m = sc && sc.faceVis;
+    if (m === false || m === 'off') return false;
+    if (m === true || m === 'all') return true;
+    const ch = t && t.charId && TS.chars[t.charId],
+      sys = String((ch && ch.system) || (sc && sc.csys) || '');
+    return /gurps|avpp/.test(sys);
+  },
   on: (sc = TS.sc) => !!sc && sc.facing !== false,
   // шаг поворота: грань гекса — 60°, на квадратах и без сетки — 45°
   step: (sc = TS.sc) => (sc && sc.grid && sc.grid.type === 'hex' ? 60 : 45),
