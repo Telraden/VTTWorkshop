@@ -191,7 +191,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       VTT.Table.kit.draw();
     });
     // «Что нового»: список версий сбоку
-    await p.click('#wnBtn');
+    await p.evaluate(() => VTT.Qol.run('whatsnew'));
     await p.waitForTimeout(400);
     const wn = await p.evaluate(() => ({
       n: document.querySelectorAll('#mdl [data-wnv]').length,

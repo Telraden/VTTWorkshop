@@ -260,8 +260,6 @@ async function syncSample(root = document) {
 }
 G$.Qol.act('tour', tourStart);
 G$.Qol.act('whatsnew', whatsNew);
-// кнопка в шапке: «Что нового» со списком всех версий
-document.addEventListener('click', e => e.target.closest('#wnBtn') && whatsNew());
 G$.Qol.act('sample', sampleMake);
 // первый показ: после загрузки приложения
 document.addEventListener('vtt-ready', async () => {
