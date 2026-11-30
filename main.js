@@ -1064,7 +1064,7 @@ app.whenReady().then(() => {
   NET = require('./net-main')({
     ipcMain,
     BrowserWindow,
-    dirs: () => ({ DATA, CHARS, IMGDIR, AUDIODIR }),
+    dirs: () => ({ DATA, CHARS, IMGDIR, AUDIODIR, HIST }),
     readJSON,
     writeJSON,
     safeId,

@@ -30,7 +30,7 @@ async function wizard(root, S, c, save, rerender) {
   if (!STEPS.some(s => s[0] === step)) step = 'class';
   const C = calc(S, d),
     checks = validate(S, d, c),
-    okStep = id => checks.filter(x => x.step === id).every(x => x.ok);
+    okStep = id => checks.filter(x => (x.step === 'origin' ? 'class' : x.step) === id).every(x => x.ok);
   const nav = HTM`<ol class="wz-steps">${STEPS.map(
     ([id, t], i) =>
       HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${id !== 'done' && okStep(id) ? ' ok' : ''}" data-step="${id}">\
@@ -43,15 +43,17 @@ async function wizard(root, S, c, save, rerender) {
   const cl = by(L, 'classes', d.cls),
     an = by(L, 'ancestries', d.anc),
     bg = by(L, 'backgrounds', d.bg);
-  let body = '';
-  if (step === 'class')
-    body = HTM`<h2>Имя, класс и уровень</h2><div class="grid3"><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}">\
-      </label><label class="f">Уровень<select data-plv="1">${Array.from(
-        { length: 20 },
-        (_, i) => `<option${d.level === i + 1 ? ' selected' : ''}>${i + 1}</option>`
-      ).join('')}</select>\
-      </label></div>
-    <div class="sgrid">${L.classes
+  let body = '',
+    classPart = '',
+    ancPart = '',
+    levelSel = '';
+  if (step === 'class') {
+    levelSel = HTM`<label class="f">Уровень<select data-plv="1">${Array.from(
+      { length: 20 },
+      (_, i) => `<option${d.level === i + 1 ? ' selected' : ''}>${i + 1}</option>`
+    ).join('')}</select>\
+      </label>`;
+    classPart = HTM`<div class="sgrid">${L.classes
       .map(k =>
         card(
           'data-pcls',
@@ -68,17 +70,15 @@ async function wizard(root, S, c, save, rerender) {
         cl
           ? HTM`<details class="pickbox" open><summary>${esc(ru1(cl.id, cl.name))}: особенности 1 уровня</summary>${cl.features
               .filter(f => f.level === 1)
-              .map(
-                f =>
-                  `<p><b title="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(f.desc.slice(0, 500))}${f.desc.length > 500 ? '…' : ''}</p>`
-              )
+              .map(f => `<p><b title="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(f.desc)}</p>`)
               .join('')}\
             </details>`
           : ''
       }`;
-  if (step === 'origin') {
+  }
+  if (step === 'class') {
     const H = L.heritages.filter(h => h.anc === d.anc || !h.anc);
-    body = HTM`<h2>Народ и наследие</h2><input class="gq" data-gq="1" placeholder="Поиск народа" value="${esc(wst.q)}"><div class="sgrid">${L.ancestries
+    ancPart = HTM`<div class="sgrid">${L.ancestries
       .filter(x => !wst.q || x.id === d.anc || smartHit(x.name + ' ' + ru1(x.id, x.name), wst.q))
       .map(x =>
         card(
@@ -94,7 +94,7 @@ async function wizard(root, S, c, save, rerender) {
       ${
         an
           ? HTM`${(an.feats || []).length ? `<p class="small">Особенности народа: ${an.feats.map(n => `<b title="${esc(n)}">${esc(featRu(n))}</b>`).join(', ')}</p>` : ''}<details class="pickbox"><summary>О народе</summary><p>${esc(ancDesc(an)).replace(/\n/g, '<br>')}</p></details><h3>Наследие</h3>\
-            <div class="sgrid">${H.map(h =>
+            <div class="sgrid her">${H.map(h =>
               card(
                 'data-pher',
                 h.id,
@@ -105,6 +105,11 @@ async function wizard(root, S, c, save, rerender) {
             ).join('')}</div>`
           : ''
       }`;
+  }
+  // «Концепция»: слева — кто это (имя, пол, уровень), справа — вкладки «Класс | Народ»: список и полное описание
+  if (step === 'class') {
+    const tab = wst.otab === 'anc' ? 'anc' : 'class';
+    body = HTM`<h2>Концепция</h2><div class="wz-cc"><section class="wz-cc-l"><h3>Кто это</h3><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для случайного имени"><option value=""${c.gender ? '' : ' selected'}>не указан</option><option value="m"${c.gender === 'm' ? ' selected' : ''}>Мужчина</option><option value="f"${c.gender === 'f' ? ' selected' : ''}>Женщина</option></select></label>${levelSel}<h3>Выбрано</h3><p>${cl ? '<b>' + esc(ru1(cl.id, cl.name)) + '</b>' : '<span class="muted">класс не выбран</span>'} · ${an ? '<b>' + esc(ru1(an.id, an.name)) + '</b>' : '<span class="muted">народ не выбран</span>'}</p></section><section class="wz-cc-r"><div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${cl ? ': ' + esc(ru1(cl.id, cl.name)) : ''}</button><button type="button" role="tab" data-wotab="anc" aria-selected="${tab === 'anc'}" class="${tab === 'anc' ? 'on' : ''}">Народ${an ? ': ' + esc(ru1(an.id, an.name)) : ''}</button></div>${tab === 'anc' ? HTM`<input class="gq" data-gq="1" placeholder="Поиск народа" value="${esc(wst.q)}">` : ''}<div class="wz-or">${tab === 'class' ? classPart : ancPart}${(tab === 'class' ? cl : an) ? '' : '<p class="muted wz-or-hint">Выбери в списке: здесь появится полное описание.</p>'}</div></section></div>`;
   }
   if (step === 'bg')
     body = HTM`<h2>Предыстория</h2><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}"><div class="sgrid">${L.backgrounds
@@ -365,7 +370,7 @@ async function wizard(root, S, c, save, rerender) {
                                       }`)(preChk(L, d, f.pre, Number(lv), wst.slot))
                                   : ''
                               }</small>\
-                              <small class="muted">${esc(f.desc.slice(0, 220))}…</small></button></li>`
+                              <small class="muted">${esc(f.desc)}</small></button></li>`
                         )
                         .join('')}\
                       </ul>\
@@ -532,6 +537,11 @@ async function wizard(root, S, c, save, rerender) {
       if (t) t.click();
       return;
     }
+    if (ds.wotab) {
+      wst.otab = ds.wotab;
+      wst.q = '';
+      return rerender();
+    }
     if (ds.step) {
       root.dataset.step = ds.step;
       wst.q = '';
@@ -696,6 +706,12 @@ async function wizard(root, S, c, save, rerender) {
   root.onchange = e => {
     const t = e.target,
       ds = t.dataset;
+    // пол — для случайного имени (своего поля пола в PF2e нет)
+    if (ds.gsex !== undefined) {
+      if (t.value) c.gender = t.value;
+      else delete c.gender;
+      return save(true);
+    }
     if (ds.pfok) {
       wst.ok = t.checked;
       return rerender();

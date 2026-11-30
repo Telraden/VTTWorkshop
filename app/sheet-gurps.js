@@ -1517,6 +1517,8 @@ const GSheet = (() => {
       if (b.dataset.gedel) {
         const [k, i] = b.dataset.gedel.split('|');
         const x = D[k][i];
+        if (k === 'traits' && G.tplLocked && G.tplLocked(S, x))
+          return toast('Черта шаблона расы или класса: меняется вместе с расой или классом', 'bad');
         if (!x || !(await askOk(`Убрать «${(k === 'equip' && G.ruName(S, 'e', x)) || x.name}»?`))) return;
         if (k === 'equip') dropItem(x);
         else D[k].splice(Number(i), 1);

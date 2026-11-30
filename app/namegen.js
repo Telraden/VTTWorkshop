@@ -1,9 +1,10 @@
 import { G$, reg } from './reg.js';
 import { $, $$, esc, icon, toast, uid } from './util.js';
 // Случайные имена: кнопка с кубиком у полей имени (персонаж в «Создании», токен и статист на столе, карточка НИП хроники).
-// Готовых списков имен в данных приложения нет, поэтому имя собирается из слогов: начало + середина (не всегда) + конец.
-// Стили — наборы слогов в kv «namegen»: { style, styles: [{ id, name, a, b, c }] }; правятся в настройках.
-// Встроенные стили нейтральные (звучание, а не сеттинг); имен из чужих миров в поставке нет.
+// Основной способ — библиотека имен (names/names.json): свои имена по звучанию народов, мужские и женские; группа
+// выбирается по расе персонажа, список — по полу (у персонажа в «Создании»; у токена и НИП пол случайный).
+// Запасной — имя из слогов: начало + середина (не всегда) + конец; стили — наборы слогов в kv «namegen»:
+// { style, styles: [{ id, name, a, b, c }] }; style 'lib' — библиотека. Правятся в настройках.
 // VTT Workshop © Sardor Isakhodjaev
 reg({ NameGen: () => NameGen });
 const KEY = 'namegen';
@@ -19,7 +20,47 @@ const DEF = [
     c: 'ндр риан мон тар вен дис лан рин',
   },
 ];
-let N = null;
+let N = null,
+  LIB = null;
+const loadLib = async () => {
+  if (!LIB) LIB = (await api.assetJson('names/names.json').catch(() => null)) || { groups: {} };
+  return LIB;
+};
+// группа библиотеки по расе: части слов из match (русские и английские); не нашлась — люди
+const groupOf = race => {
+  const r = String(race || '').toLowerCase(),
+    G = (LIB && LIB.groups) || {};
+  if (r) for (const [k, g] of Object.entries(G)) if ((g.match || []).some(m => r.includes(m))) return k;
+  return G.human ? 'human' : Object.keys(G)[0];
+};
+// из библиотеки: пол m/f (другой — случайный), раса — строкой
+function fromLib(sex, race) {
+  const g = LIB && LIB.groups && LIB.groups[groupOf(race)];
+  if (!g) return '';
+  const sx = sex === 'm' || sex === 'f' ? sex : Math.random() < 0.5 ? 'm' : 'f';
+  return one(g[sx] || g.m || []);
+}
+// пол и раса персонажа, у поля имени которого нажали кубик (шаг «Концепция» и поля мастера)
+function ctxOf(input) {
+  const st = G$.state,
+    c = st && st.char,
+    inWiz = input && input.closest && input.closest('#cv');
+  if (!inWiz || !c) return { sex: '', race: '' };
+  const sel = input.closest('#cv').querySelector('[data-gsex]'),
+    d = c.data || {},
+    fact = ((c.facts || []).find(x => /^пол$/i.test(String(x.k || '').trim())) || {}).v || '';
+  const sex = sel
+    ? sel.value
+    : c.gender === 'm' || c.gender === 'f'
+      ? c.gender
+      : /^(ж|f)/i.test(fact)
+        ? 'f'
+        : /^(м|m)/i.test(fact)
+          ? 'm'
+          : '';
+  const race = [d.raceName, d.species, d.anc, d.race, d.origin && d.origin.race].filter(Boolean).join(' ');
+  return { sex, race };
+}
 const words = s =>
   String(s || '')
     .split(/[\s,;]+/)
@@ -27,13 +68,24 @@ const words = s =>
 async function load() {
   if (!N) {
     const v = await api.kvGet(KEY, null);
-    N = v && Array.isArray(v.styles) && v.styles.length ? v : { style: 'soft', styles: DEF.map(x => ({ ...x })) };
+    N = v && Array.isArray(v.styles) && v.styles.length ? v : { style: 'lib', styles: DEF.map(x => ({ ...x })) };
+    // до 0.038f основным был слоговой стиль «Мягкий» по умолчанию: такие настройки переходят на библиотеку
+    if (!N.libSeen) {
+      if (N.style === 'soft') N.style = 'lib';
+      N.libSeen = true;
+    }
   }
+  await loadLib();
   return N;
 }
 const save = () => api.kvSet(KEY, N);
 const one = L => L[Math.floor(Math.random() * L.length)] || '';
-function make(styleId) {
+function make(styleId, ctx = {}) {
+  const sid = styleId || (N && N.style) || 'lib';
+  if (sid === 'lib') {
+    const n = fromLib(ctx.sex, ctx.race);
+    if (n) return n;
+  }
   const S = N || { style: 'soft', styles: DEF },
     st = S.styles.find(x => x.id === (styleId || S.style)) || S.styles[0],
     a = words(st.a),
@@ -55,7 +107,7 @@ function deco() {
     b.className = 'ng-b';
     b.dataset.ngb = '1';
     b.dataset.ic = '0';
-    b.title = 'Случайное имя. Стили имен — в настройках, раздел «Удобства»';
+    b.title = 'Случайное имя: по полу и расе персонажа. Способ — в настройках, раздел «Удобства»';
     b.setAttribute('aria-label', 'Случайное имя');
     b.innerHTML = icon('dice');
     i.parentElement.classList.add('ng-host');
@@ -72,7 +124,7 @@ document.addEventListener(
     await load();
     const i = b.previousElementSibling;
     if (!i || i.tagName !== 'INPUT') return;
-    i.value = make();
+    i.value = make(null, ctxOf(i));
     i.dispatchEvent(new Event('input', { bubbles: true }));
     i.dispatchEvent(new Event('change', { bubbles: true }));
   },
@@ -102,8 +154,22 @@ async function open() {
     `<label class="f">Концы<textarea rows="2" data-ngf="c">${esc(s.c)}</textarea></label></div>` +
     `<p class="small muted">Примеры: <span data-ngex="${s.id}">${esc(sample(s.id))}</span></p></section>`;
   const sample = id => Array.from({ length: 5 }, () => make(id)).join(', ');
+  const libRow = () => {
+    const G = (LIB && LIB.groups) || {};
+    return `<section class="ng-s"><div class="row gap wrap"><label class="chk" title="Этим способом пользуется кнопка у полей имени"><input type="radio" name="ngcur" data-ngcur="lib"${
+      N.style === 'lib' ? ' checked' : ''
+    }><span>основной</span></label><b>Библиотека имен — по полу и расе</b></div><p class="small muted">Группы: ${Object.values(G)
+      .map(g => esc(g.name) + ' (' + ((g.m || []).length + (g.f || []).length) + ')')
+      .join(', ')}. Раса без своей группы — людские имена. Примеры: ${esc(
+      Array.from({ length: 6 }, () => {
+        const g = one(Object.values(G));
+        return g ? one([...(g.m || []), ...(g.f || [])]) : '';
+      }).join(', ')
+    )}</p></section>`;
+  };
   const body = () =>
-    '<h2>Стили случайных имен</h2><p class="muted small">Имя собирается из слогов: начало, иногда середина, конец. Слоги пишутся через пробел. Готовых списков имен в приложении нет — впиши свои слоги под свой мир.</p>' +
+    '<h2>Случайные имена</h2><p class="muted small">Основной способ — библиотека имен: кубик у имени персонажа берет его пол и расу. Можно выбрать и слоговой стиль: имя собирается из слогов (начало, иногда середина, конец), слоги пишутся через пробел.</p>' +
+    libRow() +
     N.styles.map(row).join('') +
     `<div class="row gap"><button type="button" class="btn ghost sm" data-ngadd="1">${icon('plus')}Стиль</button><button type="button" class="btn ghost sm" data-ngreset="1">Вернуть встроенные</button></div>`;
   const box = G$.Rules.modal(body(), 'wide ngm');
@@ -133,7 +199,7 @@ async function open() {
       if (N.styles.length < 2) return toast('Последний стиль удалить нельзя', 'bad');
       N.styles = N.styles.filter(x => x.id !== b.dataset.ngx);
       if (!N.styles.some(x => x.id === N.style)) N.style = N.styles[0].id;
-    } else if (b.dataset.ngreset) N = { style: 'soft', styles: DEF.map(x => ({ ...x })) };
+    } else if (b.dataset.ngreset) N = { style: 'lib', libSeen: true, styles: DEF.map(x => ({ ...x })) };
     else return;
     save();
     redraw();
@@ -141,5 +207,5 @@ async function open() {
 }
 G$.Qol.act('names', open);
 load().catch(() => {});
-const NameGen = { make, load, open, deco, DEF };
+const NameGen = { make, load, open, deco, DEF, groupOf, fromLib };
 export { NameGen };

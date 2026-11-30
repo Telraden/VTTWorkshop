@@ -11,7 +11,7 @@ async function wizard(root, S, c, save, rerender) {
   if (!STEPS.some(s => s[0] === step)) step = 'class';
   const C = calc(S, d),
     checks = validate(S, d, c),
-    okStep = id => checks.filter(x => x.step === id).every(x => x.ok);
+    okStep = id => checks.filter(x => (x.step === 'origin' ? 'class' : x.step) === id).every(x => x.ok);
   const nav = HTM`<ol class="wz-steps">${STEPS.map(
     ([id, t], i) =>
       HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${id !== 'done' && okStep(id) ? ' ok' : ''}" data-step="${id}">\
@@ -41,10 +41,12 @@ async function wizard(root, S, c, save, rerender) {
         )
         .join('')}${cur ? `<button type="button" class="btn ghost sm" data-dkit="${src}|">Убрать взятое</button>` : ''}</div></div>`;
   };
-  let body = '';
+  let body = '',
+    classPart = '',
+    spPart = '';
   if (step === 'class') {
     const cur = (d.hist[0] || {}).cls;
-    body = HTM`<h2>Имя и класс</h2><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><p class="muted">Класс первого уровня определяет \
+    classPart = HTM`<p class="muted small">Класс первого уровня определяет \
       спасброски и владения. Мультикласс и следующие уровни — кнопкой «Уровень» в шапке листа.</p>
       <div class="sgrid">${L.classes
         .map(k =>
@@ -64,19 +66,16 @@ async function wizard(root, S, c, save, rerender) {
           ? HTM`<details class="pickbox" open><summary>Особенности 1 уровня: ${esc(ru(cur, cls(L, cur).name))}</summary>${cls(L, cur)
               .levels[0].f.map(f => L.features[f])
               .filter(Boolean)
-              .map(
-                f =>
-                  `<p><b title="${esc(f.name)}">${esc(DND.featRu(f.name))}.</b> ${esc(f.desc.slice(0, 400))}${f.desc.length > 400 ? '…' : ''}</p>`
-              )
+              .map(f => `<p><b title="${esc(f.name)}">${esc(DND.featRu(f.name))}.</b> ${esc(f.desc)}</p>`)
               .join('')}\
             </details>
             ${kitBox('cls', cls(L, cur).equip.join(' '))}`
           : ''
       }`;
   }
-  if (step === 'origin') {
+  if (step === 'class') {
     const sp = L.species.find(x => x.id === d.species);
-    body = HTM`<h2>Вид</h2><div class="sgrid">${L.species
+    spPart = HTM`<div class="sgrid">${L.species
       .map(x =>
         card(
           'data-dsp',
@@ -103,12 +102,17 @@ async function wizard(root, S, c, save, rerender) {
             }\
             <details \
             class="pickbox" open>\
-            <summary>Черты вида</summary>${sp.traits
-              .map(t => `<p><b>${esc(t.name)}.</b> ${esc(t.desc.slice(0, 350))}${t.desc.length > 350 ? '…' : ''}</p>`)
-              .join('')}\
+            <summary>Черты вида</summary>${sp.traits.map(t => `<p><b>${esc(t.name)}.</b> ${esc(t.desc)}</p>`).join('')}\
             </details>`
           : ''
       }`;
+  }
+  // «Концепция»: слева — кто это (имя, пол), справа — вкладки «Класс | Вид»: список и полное описание выбранного
+  if (step === 'class') {
+    const curC = (d.hist[0] || {}).cls,
+      spc = L.species.find(x => x.id === d.species),
+      tab = wst.otab === 'sp' ? 'sp' : 'class';
+    body = HTM`<h2>Концепция</h2><div class="wz-cc"><section class="wz-cc-l"><h3>Кто это</h3><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для случайного имени"><option value=""${c.gender ? '' : ' selected'}>не указан</option><option value="m"${c.gender === 'm' ? ' selected' : ''}>Мужчина</option><option value="f"${c.gender === 'f' ? ' selected' : ''}>Женщина</option></select></label><h3>Выбрано</h3><p>${curC ? '<b>' + esc(ru(curC, cls(L, curC).name)) + '</b>' : '<span class="muted">класс не выбран</span>'} · ${spc ? '<b>' + esc(ru(spc.id, spc.name)) + '</b>' : '<span class="muted">вид не выбран</span>'}</p></section><section class="wz-cc-r"><div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${curC ? ': ' + esc(ru(curC, cls(L, curC).name)) : ''}</button><button type="button" role="tab" data-wotab="sp" aria-selected="${tab === 'sp'}" class="${tab === 'sp' ? 'on' : ''}">Вид${spc ? ': ' + esc(ru(spc.id, spc.name)) : ''}</button></div><div class="wz-or">${tab === 'class' ? classPart : spPart}${(tab === 'class' ? curC : spc) ? '' : '<p class="muted wz-or-hint">Выбери в списке: здесь появится полное описание.</p>'}</div></section></div>`;
   }
   if (step === 'bg') {
     const bg = L.backgrounds.find(b => b.id === d.bg);
@@ -424,6 +428,10 @@ async function wizard(root, S, c, save, rerender) {
       if (t) t.click();
       return;
     }
+    if (ds.wotab) {
+      wst.otab = ds.wotab;
+      return rerender();
+    }
     if (ds.step) {
       root.dataset.step = ds.step;
       wst.q = '';
@@ -637,6 +645,12 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.wcat) {
       wst.cat = t.value;
       return rerender();
+    }
+    // пол — для случайного имени (своего поля пола в D&D нет)
+    if (ds.gsex !== undefined) {
+      if (t.value) c.gender = t.value;
+      else delete c.gender;
+      return save(true);
     }
     if (ds.dasi) {
       d.bgAsi = { ...d.bgAsi, [ds.dasi]: Number(t.value) };

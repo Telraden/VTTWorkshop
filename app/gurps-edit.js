@@ -468,6 +468,8 @@ function recMenu(ev, el, S, c, save) {
     if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save });
     // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
     // ее не снимает смена расы сеттинга
+    if ((a === 'race' || a === 'raceg' || a === 'del') && k === 't' && GURPS4.tplLocked && GURPS4.tplLocked(S, rec))
+      return toast('Черта шаблона расы или класса: меняется вместе с расой или классом на шаге «Концепция»', 'bad');
     if (a === 'race') {
       if (rec.tpl === 'race') {
         delete rec.tpl;

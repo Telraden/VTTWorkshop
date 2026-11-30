@@ -69,7 +69,22 @@ module.exports = function initNet(ctx) {
     delete y.rev;
     delete y.updated;
     delete y.netHost;
+    delete y.netDirty;
     return JSON.stringify(y);
+  };
+  // снимок в истории версий персонажа (как app/versions.js: { id, t, kind, note, name, j }) — версия, которая иначе пропала бы
+  const histAdd = (ch, note) => {
+    try {
+      const p = path.join(dirs().HIST, safeId(ch.id) + '.json'),
+        L = readJSON(p, []) || [],
+        o = { ...ch };
+      for (const k of ['updated', 'netHost', 'netDirty']) delete o[k];
+      L.push({ id: crypto.randomBytes(6).toString('hex'), t: Date.now(), kind: 'manual', note, name: ch.name || '', j: JSON.stringify(o) });
+      while (L.length > 30) L.shift();
+      writeJSON(p, L);
+    } catch (e) {
+      console.error('histAdd', e);
+    }
   };
   // ---------- ведущий ----------
   const H = { server: null, wss: null, port: 0, pw: '', name: '', campId: '', clients: new Map(), last: null, big: {}, tunnel: null, chatLog: [], party: null, hold: new Map(), banned: new Set(), done: new Map(), running: new Map(), owner: null };
@@ -242,6 +257,8 @@ module.exports = function initNet(ctx) {
         // стол сразу целиком: последнее состояние и все крупные части; пропущенный чат — последние записи
         if (H.last) sendTable(c, H.last, refsOf(H.last));
         if (H.chatLog.length) send(ws, { t: 'chatlog', list: H.chatLog });
+        // лор и хроника кампании — то, что ведущий отдает игрокам
+        if (H.lore) send(ws, { t: 'lore', d: H.lore, gm: H.name });
         ev('join', { name: c.name });
         return pushPlayers();
       }
@@ -295,6 +312,7 @@ module.exports = function initNet(ctx) {
         if (!permsOf(c).sheet) return send(ws, { t: 'char', c: cur, conflict: true, denied: true });
         if (Number(m.base) !== rev) return send(ws, { t: 'char', c: cur, conflict: true });
         delete ch.netHost;
+        delete ch.netDirty;
         // кампанию персонажа меняет только ведущий: иначе игрок вывел бы персонажа из игры или перенес в чужую кампанию
         for (const k of ['campId', 'campaign']) {
           if (cur[k] !== undefined) ch[k] = cur[k];
@@ -313,6 +331,13 @@ module.exports = function initNet(ctx) {
           return ws.terminate();
         }
         return send(ws, { t: 'ack', id: ch.id, rev: ch.rev });
+      }
+      // правки игрока вне игры, когда ведущий тоже менял персонажа: версия игрока — в историю версий у ведущего
+      if (m.t === 'offline' && m.c && m.c.id === c.charId && String(raw).length < 32 * 1024 * 1024) {
+        const cur = readJSON(charPath(c.charId));
+        if (!cur || bare(m.c) === bare(cur)) return;
+        histAdd({ ...m.c, campId: cur.campId, campaign: cur.campaign }, `Версия игрока ${c.name}, сделанная вне игры (не принята: ведущий тоже менял персонажа)`);
+        return ev('char', { id: c.charId, from: c.name, offline: true });
       }
       if (m.t === 'chat' && m.m && typeof m.m === 'object') {
         const msg = { ...m.m, net: c.name, netColor: c.color };
@@ -393,6 +418,8 @@ module.exports = function initNet(ctx) {
     H.big = {};
     H.chatLog = [];
     H.party = null;
+    H.lore = null;
+    H.loreJ = '';
     H.hold = new Map();
     H.banned = new Set();
     H.done = new Map();
@@ -678,7 +705,13 @@ module.exports = function initNet(ctx) {
     if (m.t === 'char' && m.c && m.c.id) {
       const hostRev = Number(m.c.rev) || 0;
       if (m.conflict) {
-        // правка не принята: ведущий успел поменять персонажа (или запретил править лист) — его версия заменяет свою
+        // правка не принята: ведущий успел поменять персонажа (или запретил править лист) — его версия заменяет свою.
+        // Правки, сделанные вне игры, не пропадают: они остаются в истории версий
+        if (C.offline && C.sent) {
+          histAdd(C.sent, 'Моя версия, сделанная вне игры (ведущий ее не принял)');
+          send(ws, { t: 'offline', c: C.sent });
+        }
+        C.offline = false;
         C.inflight = false;
         C.sent = null;
         C.pending = null;
@@ -695,6 +728,26 @@ module.exports = function initNet(ctx) {
           return;
         }
         C.charId = m.c.id;
+        // копия с правками, сделанными вне игры (или не дошедшими до ведущего): ведущий не менял персонажа — правки уходят ему;
+        // менял — остается его версия, а версия игрока сохраняется в истории версий у обоих
+        if (!again && mineOk && mineOk.netHost === C.http && mineOk.netDirty && bare(mineOk) !== bare(m.c)) {
+          const copy = { ...mineOk };
+          delete copy.netHost;
+          delete copy.netDirty;
+          if (Number(mineOk.rev) === hostRev && C.perms && C.perms.sheet !== false) {
+            C.rev = hostRev;
+            C.offline = true;
+            sendChar(copy);
+            ev('char', { id: m.c.id, mine: true, offline: 'sent' });
+            return ev('client', { status: clientStatus() });
+          }
+          histAdd(mineOk, 'Моя версия, сделанная вне игры (ведущий тоже менял персонажа или закрыл правку листа)');
+          send(ws, { t: 'offline', c: copy });
+          C.pending = null;
+          C.rev = hostRev;
+          keepLocal(m.c);
+          return ev('char', { id: m.c.id, mine: true, offline: 'kept' });
+        }
         // запросы, оставшиеся без ответа при обрыве, — снова (с тем же номером)
         if (again) for (const w of waiting.values()) send(ws, w.q);
         // правка, которая была в пути при обрыве: дошла (у ведущего следующая версия с тем же содержанием) — считается
@@ -737,8 +790,14 @@ module.exports = function initNet(ctx) {
       C.inflight = false;
       C.sent = null;
       // версия своей копии — как у ведущего
+      C.offline = false;
       const cur = readJSON(charPath(m.id));
-      if (cur) writeJSON(charPath(m.id), { ...cur, rev: C.rev });
+      if (cur) {
+        const nx = { ...cur, rev: C.rev };
+        // все дошло до ведущего — копия чистая
+        if (!C.pending) delete nx.netDirty;
+        writeJSON(charPath(m.id), nx);
+      }
       if (C.pending) {
         const p = C.pending;
         C.pending = null;
@@ -759,6 +818,20 @@ module.exports = function initNet(ctx) {
     }
     if (m.t === 'chat' && m.m && typeof m.m === 'object') return ev('chat', { m: { ...m.m, net: m.m.net || '@gm' } });
     if (m.t === 'chatlog' && Array.isArray(m.list)) return ev('chatlog', { list: m.list });
+    // лор и хроника кампании от ведущего: книга сохраняется у игрока (одно окно), картинки скачиваются сразу
+    if (m.t === 'lore' && m.d && typeof m.d === 'object' && typeof m.d.id === 'string') {
+      C.lore = m.d;
+      const pw = getPlayerWin(),
+        w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((a, b) => a.id - b.id)[0];
+      if (w) w.webContents.send('net:ev', { type: 'lore', book: m.d, gm: String(m.gm || C.gm || ''), host: C.http });
+      const names = [...new Set([...JSON.stringify(m.d).matchAll(/vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g)].map(x => x[1]))].filter(
+        n => !fs.existsSync(path.join(dirs().IMGDIR, n))
+      );
+      (async () => {
+        for (const n of names.slice(0, 500)) await fetchAsset('img', n);
+      })().catch(() => {});
+      return;
+    }
     if (m.t === 'me') {
       if (m.name) C.name = String(m.name).slice(0, 60);
       if (m.color) C.color = colorOk(m.color) || C.color;
@@ -951,7 +1024,15 @@ module.exports = function initNet(ctx) {
   // перед записью персонажа у ведущего: новая версия (по ней игроки узнают, что их правка устарела)
   const same = new Set();
   function beforeSave(c) {
-    if (!c || !c.id || c.netHost) return;
+    if (!c || !c.id) return;
+    // копия персонажа из сетевой игры: поменялась — помечается «не у ведущего», пока ведущий не подтвердит правку
+    if (c.netHost) {
+      const cur = readJSON(charPath(c.id));
+      if (cur && cur.netDirty) c.netDirty = true;
+      else if (!cur || bare(c) !== bare(cur)) c.netDirty = true;
+      else delete c.netDirty;
+      return;
+    }
     const cur = readJSON(charPath(c.id)),
       rev = (cur && Number(cur.rev)) || 0;
     // запись того же самого не меняет версию: иначе правка игрока, уже ушедшая на прежней версии, была бы отклонена
@@ -1089,6 +1170,15 @@ module.exports = function initNet(ctx) {
       const mk = { x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), name: H.name, color: H.color, t: Date.now(), gm: true };
       for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'mark', m: mk });
     }
+  });
+  // ведущий: лор и хроника кампании для игроков (собирает окно ведущего, app/net-lore.js); то же самое повторно не рассылается
+  ipcMain.on('net:lore', (_, b) => {
+    if (!H.server || !b || typeof b !== 'object') return;
+    const j = JSON.stringify(b);
+    if (j === H.loreJ || j.length > 32 * 1024 * 1024) return;
+    H.loreJ = j;
+    H.lore = b;
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'lore', d: b, gm: H.name });
   });
   // игрок меняет ник или цвет в игре
   ipcMain.handle('net:me', (_, o = {}) => {

@@ -2,6 +2,8 @@ import { G$, reg } from './reg.js';
 import { $, HTM, esc, icon, toast, toastUndo, askOk, askText } from './util.js';
 import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
+import { Parts } from './util.js';
+import { SHARE, shareDef, playersBook } from './net-lore.js';
 // Сетевая игра (экран «Сетевая игра»): ведущий запускает игру своей кампании, игроки подключаются из своего приложения.
 // Связь, туннели и хранение — в главном процессе (net-main.js); здесь — экран, события и связка с листом, столом и чатом.
 // У ведущего: разрешения игрокам, партия кампании (состав, общий инвентарь) и выполнение запросов игроков к ней.
@@ -75,6 +77,7 @@ async function refresh() {
     if (mine && G$.Sys) await G$.Sys.get(mine.system).catch(() => null);
   } else mine = null;
   if (st.host.on) await hostPartyState();
+  if (st.host.on) loreTick();
   // стол ведущего: кольца цвета игрока у токенов их персонажей
   if (G$.Table && G$.Table.owners) G$.Table.owners(st.host.on ? st.host.players : []);
   draw();
@@ -145,6 +148,7 @@ function hostHtml() {
             .join('')}</ul>`
         : '<p class="muted small">Пока никто не подключился.</p>'
     }
+    ${st.host.campId ? shareHtml() : '<p class="muted small">Лор и хроника уходят игрокам, когда игра запущена для кампании.</p>'}
     <details class="net-more"><summary>Разрешения для всех игроков</summary>${permChips(def, '')}\
     <p class="muted small">Галочки у игрока выше меняют разрешения только ему. Разрешения запоминаются до следующей игры.</p></details>
     <h3>Партия</h3>
@@ -172,8 +176,28 @@ async function hostPartyState() {
   };
   return hostParty;
 }
+// лор и хроника кампании для игроков: окно ведущего собирает копию раз в 5 секунд (и сразу при перемене галочек);
+// главный процесс рассылает ее, только если она поменялась
+let loreT = null;
+const shareOf = () => ({ ...shareDef(), ...(pref().share || {}) });
+async function loreTick() {
+  if (!st.host.on || !st.host.campId || !api.netLore) return;
+  if (!loreT) loreT = setInterval(loreTick, 5000);
+  const db = await Parts.load('lore', 'books').catch(() => null),
+    B = db && (db.books || []).find(b => b.id === st.host.campId);
+  if (!B) return;
+  const pcs = (await api.charList())
+    .filter(c => !c.net && (c.campId === B.id || (!c.campId && c.campaign === B.name)))
+    .map(c => ({ id: c.id, name: c.name || 'Без имени' }));
+  api.netLore(playersBook(B, shareOf(), pcs));
+}
+function shareHtml() {
+  const S = shareOf();
+  return HTM`<details class="net-more"><summary>Лор и хроника для игроков</summary>    <p class="muted small">Отмеченное уходит игрокам и остается у них: смотреть можно и после игры. Страницы и записи «только ведущему», закрытые секреты, заметки ведущего, доска ведущего, генераторы и оракул не уходят никогда.</p>    <span class="net-perm">${SHARE.map(([k, n]) => `<label class="chk small"><input type="checkbox" data-netshare="${k}"${S[k] ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}</span></details>`;
+}
 let partyT = null;
 const fromSeen = {};
+const loreSeen = new Set();
 // партия поменялась (стол ведущего или запрос игрока): игрокам — новое состояние
 function partyChanged() {
   if (!st.host.on) return;
@@ -552,6 +576,10 @@ const val2 = sel => Number(($(sel, root) || {}).value) || 1;
 // галочки разрешений у ведущего
 async function onChange(e) {
   const t = e.target;
+  if (root && root.contains(t) && t.dataset && t.dataset.netshare) {
+    remember({ share: { ...shareOf(), [t.dataset.netshare]: t.checked } });
+    return loreTick();
+  }
   if (!root || !root.contains(t) || !t.dataset || !t.dataset.netperm) return;
   st.host = await api.netPerms(t.dataset.netpk || '', { [t.dataset.netperm]: t.checked });
   draw();
@@ -626,9 +654,27 @@ if (has())
     }
     if (e.type === 'req') return onReq(e);
     if (e.type === 'mark' && e.m) return G$.Table && G$.Table.mark && G$.Table.mark(e.m);
+    // у игрока: лор и хроника кампании от ведущего
+    if (e.type === 'lore' && e.book && G$.Lore && G$.Lore.putNet) {
+      G$.Lore.putNet(e.book, { gm: e.gm || '', host: e.host || '', t: Date.now() }).then(ok => {
+        if (!ok) toast(`У тебя есть своя книга с тем же номером, что кампания ведущего «${e.book.name}»: копию лора не сохраняю`, 'bad');
+        else if (!loreSeen.has(e.book.id)) {
+          loreSeen.add(e.book.id);
+          toast(`Лор и хроника кампании «${e.book.name}» получены — смотри в разделе «Лор»`);
+        }
+      });
+      return;
+    }
     if (e.type === 'char') {
+      // у ведущего: правки игрока вне игры не приняты (он тоже менял персонажа) — версия игрока в истории
+      if (e.offline === true) {
+        toast(`${e.from}: правки персонажа вне игры не приняты, раз ты тоже его менял. Версия игрока — в истории версий персонажа`);
+        return refresh();
+      }
       if (e.mine) {
-        toast('Персонаж получен — открываю лист');
+        if (e.offline === 'sent') toast('Твои правки, сделанные вне игры, отправлены ведущему');
+        else if (e.offline === 'kept') toast('Ведущий тоже менял персонажа: остается его версия, твоя сохранена в истории версий', 'bad');
+        else toast('Персонаж получен — открываю лист');
         refresh();
         return G$.go('char', { charId: e.id, tab: 'sheet', char: null });
       }

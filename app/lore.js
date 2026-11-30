@@ -12,6 +12,11 @@ reg({ Lore: () => Lore });
 // Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
 // заметками только для ведущего, показом игрокам и поиском через компендиум.
 // VTT Workshop © Sardor Isakhodjaev
+// копия книги кампании из сетевой игры: пометка с ведущим и временем; правки в ней заменятся при следующей игре
+const netTag = b =>
+  b && b.net
+    ? `<span class="lr-net" title="Копия от ведущего${b.net.gm ? ' «' + esc(b.net.gm) + '»' : ''}, обновлена ${new Date(b.net.t || Date.now()).toLocaleString('ru-RU')}. Своя правка здесь заменится его версией при следующей игре.">копия от ведущего${b.net.gm ? ' ' + esc(b.net.gm) : ''}</span>`
+    : '';
 const Lore = (() => {
   let db = { books: [] },
     loaded = false,
@@ -507,7 +512,7 @@ const Lore = (() => {
             .join('');
       root.innerHTML = HTM`<div class="lr lr3${p || st.graph ? ' lr-open' : ''}">
         <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку сеттингов и кампаний">← Библиотека</button>\
-        <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>\
+        <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
         <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Страницы узлами, [[ссылки]] ребрами">${icon('u-lore-graph')}Граф</button>\
         <nav class="lr-tabs" aria-label="Разделы">\
         <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
@@ -780,6 +785,17 @@ const Lore = (() => {
     reload: async () => {
       await flush();
       await load();
+    },
+    // сетевая игра у игрока: копия книги кампании от ведущего (app/net-lore.js). Своя книга с тем же номером не затирается
+    putNet: async (b, meta) => {
+      if (!loaded) await load();
+      const i = db.books.findIndex(x => x.id === b.id);
+      if (i >= 0 && !db.books[i].net) return false;
+      const nb = { ...b, net: meta };
+      if (i >= 0) db.books[i] = nb;
+      else db.books.push(nb);
+      await Parts.save('lore', 'books', db);
+      return true;
     },
     ensure: async () => {
       if (!loaded) await load();

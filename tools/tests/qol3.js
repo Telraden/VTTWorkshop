@@ -201,7 +201,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await wait(700);
     ok('имя: имя сохранено персонажу', (await p.evaluate(() => api.charLoad('qd'))).name === nm1);
     ok(
-      'имя: готовых списков имен нет, только слоги',
+      'имя: встроенные слоговые стили — короткие слоги',
       await p.evaluate(() => NameGen.DEF.every(s => s.a.split(' ').every(w => w.length <= 5)))
     );
     // стили в настройках
@@ -213,6 +213,9 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.fill('.ng-s textarea[data-ngf="a"]', 'Зю Жа');
     await p.fill('.ng-s textarea[data-ngf="b"]', '');
     await p.fill('.ng-s textarea[data-ngf="c"]', 'к');
+    await wait(300);
+    // основной способ — библиотека имен; проверяется слоговой стиль: он выбирается основным
+    await p.check('.ng-s input[data-ngcur]:not([data-ngcur="lib"])');
     await wait(300);
     const made = await p.evaluate(() => Array.from({ length: 8 }, () => NameGen.make()));
     ok(

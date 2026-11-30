@@ -1266,7 +1266,7 @@ main:has(.home) { max-width: 1480px; }
 
 /* мастер GURPS: сводка очков — остаток крупно, разбивка подписанными числами */
 .gp-bar { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem 1rem; padding: .6rem .8rem; }
-.gp-left { display: grid; align-content: center; padding-right: 1rem; border-right: 1px solid var(--c-line); }
+.gp-left { display: grid; align-content: center; padding: 0 1rem 0 0.5rem; border-right: 1px solid var(--c-line); }
 .gp-left b { font: 700 1.9rem/1 var(--font-ui); color: var(--c-text); font-variant-numeric: tabular-nums; } .gp-left.bad b { color: var(--c-crimson); }
 .gp-left small, .gp-it small { color: var(--c-text-2); font-size: .8rem; }
 .gp-parts { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; align-items: center; }
@@ -3492,3 +3492,50 @@ body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
 .net-cols input:focus-visible + span { outline: 2px solid var(--ac); outline-offset: 2px; }
 .net-me-ed { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.8rem; }
 .net-me-ed .f { flex: 1 1 12rem; margin: 0; }
+/* копия книги кампании от ведущего (сетевая игра) */
+.lr-net { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.45rem; border: 1px solid var(--c-line-strong, var(--ln2)); border-radius: 999px; color: var(--c-text-2, var(--mu)); font-size: 0.75rem; font-weight: 500; vertical-align: middle; white-space: nowrap; }
+/* 0.038f: шаг «Концепция» в две колонки (сеттинг АвПП): слева кто это, справа вкладки «Раса | Класс» — список и описание */
+.wz-cc { display: grid; grid-template-columns: minmax(280px, 330px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.wz-cc > section { min-width: 0; padding: 0.8rem 0.9rem; border: 1px solid var(--c-line, var(--ln)); border-radius: var(--r-md, 10px); background: var(--c-panel-1, var(--pan2)); }
+.wz-cc-l h3 { margin-top: 0; }
+.wz-cc-l .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wz-otabs { display: flex; gap: 4px; margin-bottom: 0.6rem; border-bottom: 1px solid var(--c-line, var(--ln)); }
+.wz-otabs button { padding: 0.45rem 0.9rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--c-text-2, var(--mu)); font: inherit; font-weight: 600; cursor: pointer; }
+.wz-otabs button.on { color: var(--c-text, inherit); border-bottom-color: var(--ac); }
+.wz-or { display: grid; grid-template-columns: minmax(170px, 210px) minmax(0, 1fr); column-gap: 14px; row-gap: 0; align-items: start; }
+.wz-or > :not(.av-r) + :not(.av-r) { margin-top: 0.4rem; }
+.wz-or > .av-r { grid-template-columns: 1fr; gap: 4px; max-height: 68vh; overflow: auto; padding-right: 4px; }
+.wz-or > .av-r .sys { display: grid; grid-template-columns: 34px 1fr; justify-items: start; align-items: center; text-align: left; column-gap: 8px; padding: 6px 8px; min-height: 0; }
+.wz-or > .av-r .sys .av-ic { width: 34px; height: 34px; margin: 0; grid-row: span 2; }
+.wz-or > .av-r .sys b, .wz-or > .av-r .sys small { grid-column: 2; }
+.wz-or > .av-r .sys .av-fc { width: 20px; height: 20px; top: 6px; right: 6px; }
+.wz-or > :not(.av-r) { min-width: 0; grid-column: 2; }
+.wz-or > .av-r { grid-column: 1; grid-row: 1 / span 40; }
+.wz-or > h4:first-of-type { margin-top: 0; }
+.wz-or .av-tl li { grid-template-columns: minmax(0, 1fr) 3em; }
+.wz-or .av-tl small { grid-column: 1 / -1; }
+.wz-or .av-tl small { white-space: normal; overflow: visible; }
+/* черты шаблонов расы и класса в списке «У персонажа»: группой, без корзины; описание целиком */
+.g-tgrp { margin: 0 0 0.6rem; border: 1px solid var(--c-line, var(--ln)); border-radius: var(--r-md, 10px); }
+.g-tgrp > summary { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: baseline; padding: 0.5rem 0.7rem; cursor: pointer; }
+.g-tgrp .g-tlock { margin: 0; padding: 0 0.7rem 0.4rem; }
+.g-tdesc { margin: 0.15rem 0 0.3rem; white-space: pre-wrap; }
+@media (max-width: 1100px) { .wz-cc { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .wz-or { grid-template-columns: 1fr; } .wz-or > .av-r { max-height: 40vh; grid-row: auto; } .wz-or > :not(.av-r) { grid-column: 1; } }
+
+.wz-or-hint { grid-column: 2; margin: 0.4rem 0 0; }
+@media (max-width: 700px) { .wz-or-hint { grid-column: 1; } }
+.gr-tag.gr-no { color: var(--c-text-3, var(--mu)); font-style: italic; }
+/* «Концепция» D&D и PF2e: карточки классов и народов — списком слева, описание справа */
+.wz-or > .sgrid { grid-column: 1; grid-row: 1 / span 40; grid-template-columns: 1fr; gap: 4px; max-height: 68vh; overflow: auto; padding-right: 4px; }
+.wz-or > .sgrid .sys { display: grid; grid-template-columns: 34px minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; column-gap: 8px; padding: 6px 8px; min-height: 0; }
+.wz-or > .sgrid .sys .emb { width: 34px; height: 34px; margin: 0; grid-row: span 2; }
+.wz-or > .sgrid .sys b, .wz-or > .sgrid .sys small { grid-column: 2; }
+.wz-or > .sgrid .sys:not(:has(.emb)) b, .wz-or > .sgrid .sys:not(:has(.emb)) small { grid-column: 1 / -1; }
+.wz-cc-l .f { margin-bottom: 0.5rem; }
+@media (max-width: 700px) { .wz-or > .sgrid { grid-row: auto; max-height: 40vh; } }
+.wz-or > .sgrid.her { grid-column: 2; grid-row: auto; max-height: none; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.wz-or p, .wz-or .pickbox p { text-align: left; }
+.wz-cc-r > .gq { margin-bottom: 0.5rem; }
+/* список наследий — целиком, без своей прокрутки (общие правила мастера ограничивают высоту длинных сеток) */
+.wz-body .wz-cc-r .wz-or > .sgrid.her { max-height: none; overflow: visible; padding: 0; }

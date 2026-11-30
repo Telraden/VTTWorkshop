@@ -1,0 +1,97 @@
+import { Secrets } from './lore-secrets.js';
+// Сетевая игра: лор и хроника кампании для игроков. Ведущий отмечает, какие разделы уходят (SHARE); записи и страницы
+// «только ведущему», закрытые секреты, заметки ведущего, доска ведущего, генераторы и оракул не уходят никогда.
+// Состав каждой записи — белый список полей: новое поле в данных само к игрокам не попадет.
+// У игрока копия хранится как книга кампании с пометкой net (кто ведущий, когда обновлена) и открывается и без связи.
+// VTT Workshop © Sardor Isakhodjaev
+
+// разделы, которые ведущий может отдать игрокам: ключ, подпись
+const SHARE = [
+  ['lore', 'Страницы лора'],
+  ['sess', 'Сессии и итоги'],
+  ['time', 'Хронология'],
+  ['cast', 'НИП'],
+  ['rels', 'Связи'],
+  ['hier', 'Иерархия'],
+  ['crews', 'Команды'],
+  ['favs', 'Услуги и долги'],
+  ['lines', 'Границы (линии и завесы)'],
+];
+const shareDef = () => Object.fromEntries(SHARE.map(([k]) => [k, true]));
+const pick = (o, keys) => {
+  const r = {};
+  for (const k of keys) if (o && o[k] !== undefined) r[k] = o[k];
+  return r;
+};
+
+// копия книги кампании для игроков. B — книга ведущего, sh — что отдавать, pcs — персонажи игроков кампании [{ id, name }]
+function playersBook(B, sh, pcs = []) {
+  sh = { ...shareDef(), ...(sh || {}) };
+  const out = { id: B.id, name: B.name, kind: 'campaign', desc: B.desc || '', cats: [...(B.cats || [])], pages: [] };
+  if (B.sys) out.sys = B.sys;
+  if (sh.lore) {
+    const ok = new Set((B.pages || []).filter(p => !p.gm).map(p => p.id));
+    out.pages = (B.pages || [])
+      .filter(p => ok.has(p.id))
+      .map(p => ({
+        ...pick(p, ['id', 'title', 'cat', 'ptype', 'tags', 'img', 'updated']),
+        // страница внутри скрытой — без родителя (иначе выдала бы, что скрытая есть)
+        ...(p.parent && ok.has(p.parent) ? { parent: p.parent } : {}),
+        html: Secrets.expand(p, 'players'),
+      }));
+  }
+  const d = B.chron || {},
+    npcs = sh.cast ? (d.npcs || []).filter(n => !n.gm) : [],
+    crews = sh.crews ? d.crews || [] : [],
+    okRef = new Set([...pcs.map(c => 'c:' + c.id), ...npcs.map(n => 'n:' + n.id), ...crews.map(g => 'g:' + g.id)]),
+    vis = ref => okRef.has(ref),
+    c = { pcs: pcs.map(x => pick(x, ['id', 'name'])) };
+  if (sh.sess) c.sess = (d.sess || []).map(x => pick(x, ['id', 'n', 'title', 'date', 'world', 'status', 'min', 'html']));
+  if (sh.time)
+    c.events = (d.events || [])
+      .filter(e => !e.gm)
+      .map(e => ({ ...pick(e, ['id', 'date', 'title', 'text', 'order']), refs: (e.refs || []).filter(vis) }));
+  if (sh.cast)
+    c.npcs = npcs.map(n => {
+      // как у кнопки «Показать игрокам»: только отмеченные поля; облик — текущий, остальные облики не уходят
+      const rv = n.reveal || {},
+        on = k => rv[k] !== false,
+        L = n.looks || [],
+        lk = L.find(l => l.id === n.look) || L[0];
+      return {
+        id: n.id,
+        name: on('name') ? n.name : 'Незнакомец',
+        role: on('role') ? n.role || '' : '',
+        faction: on('faction') ? n.faction || '' : '',
+        status: on('status') ? n.status || 'alive' : 'unknown',
+        bio: on('bio') ? n.bio || '' : '',
+        looks: on('img') && lk && lk.img ? [{ id: lk.id || 'l', img: lk.img, name: lk.name || '' }] : [],
+      };
+    });
+  if (sh.rels) c.rels = (d.rels || []).filter(r => !r.gm && vis(r.a) && vis(r.b)).map(r => pick(r, ['id', 'a', 'b', 'type', 'label']));
+  if (sh.hier)
+    c.orgs = (d.orgs || []).map(o => ({
+      id: o.id,
+      name: o.name,
+      nodes: (o.nodes || []).map(n => ({
+        ...pick(n, ['id', 'title', 'parent']),
+        hidden: !!n.hidden,
+        holder: !n.hidden && n.holder && vis(n.holder) ? n.holder : '',
+      })),
+    }));
+  if (sh.crews) c.crews = crews.map(g => ({ ...pick(g, ['id', 'name', 'desc', 'img']), members: (g.members || []).filter(vis) }));
+  if (sh.favs)
+    c.favs = (d.favs || [])
+      .filter(f => !f.gm && vis(f.debtor) && vis(f.creditor))
+      .map(f => pick(f, ['id', 'debtor', 'creditor', 'level', 'status', 'what', 'date']));
+  if (sh.lines) c.lines = (d.lines || []).map(x => pick(x, ['id', 'topic', 'kind']));
+  c.pos = Object.fromEntries(Object.entries(d.pos || {}).filter(([k]) => vis(k)));
+  out.chron = c;
+  return out;
+}
+
+// картинки копии (vttimg://имя): чтобы игрок мог смотреть и без связи, они скачиваются сразу
+const IMG = /vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
+const imagesOf = book => [...new Set([...JSON.stringify(book).matchAll(IMG)].map(m => m[1]))];
+
+export { SHARE, shareDef, playersBook, imagesOf };

@@ -315,7 +315,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.click('[data-pick="new"]');
     await p.click('[data-sysgo="pf2e"]');
     await p.waitForTimeout(1500);
-    await p.click('[data-step="origin"]');
+    await p.click('[data-wotab="anc"]');
     await p.waitForTimeout(600);
     const m = await p.evaluate(() => {
       const g = document.querySelector('.wz-body .sgrid');

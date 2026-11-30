@@ -151,6 +151,20 @@ const GR = {
       M = T.materials.find(x => x.id && x.id === g.m);
     return { text: [Q && Q.name.toLowerCase(), M && M.name.toLowerCase()].filter(Boolean).join(', '), color: Q ? Q.color : '' };
   },
+  // выбран материал, а предмету он не подходит (сеттинг: только металлическое оружие и доспехи; GURPS: только оружие ближнего боя) — пометка
+  miss(S, it) {
+    if (!SEL.m) return '';
+    const f = effect(S, it);
+    if (f.m) return '';
+    const M = tables(S).materials.find(x => x.id && x.id === SEL.m);
+    if (!M) return '';
+    const why = setting(S)
+      ? M.weaponOnly
+        ? 'только для металлического оружия'
+        : 'только для металлического оружия и доспехов'
+      : 'только для оружия ближнего боя';
+    return ` <small class="gr-tag gr-no" title="Материал меняет цену и свойства ${esc(why)} — у этого предмета цена обычная">${esc(M.name.toLowerCase())} не подходит</small>`;
+  },
   tag(S, it) {
     const l = GR.label(S, it);
     return l.text ? ` <small class="gr-tag"${l.color ? ` style="color:${l.color}"` : ''}>${esc(l.text)}</small>` : '';

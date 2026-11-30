@@ -21,6 +21,12 @@ const { chromium } = require('playwright');
   const go = async s => {
     await p.click(`[data-step="${s}"] >> nth=0`);
     await W(400);
+    // «Концепция»: по умолчанию — вкладка «Класс»
+    const t = s === 'class' && (await p.$('[data-wotab="class"]'));
+    if (t) {
+      await t.click();
+      await W(200);
+    }
   };
   const D = () => p.evaluate(() => state.char.data);
   await p.click('[data-pick="new"]');
@@ -112,7 +118,9 @@ const { chromium } = require('playwright');
   await p.fill('[data-c="name"]', 'Проверка');
   await p.click('[data-pcls="fighter"]');
   await W();
-  await go('origin');
+  // народ — вкладка «Народ» на шаге «Концепция»
+  await p.click('[data-wotab="anc"]');
+  await W();
   await p.click('[data-panc="human"]');
   await W();
   await p.click('[data-pher] >> nth=0');

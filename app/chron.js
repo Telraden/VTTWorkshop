@@ -96,6 +96,10 @@ const Chron = (() => {
         sub: 'Персонаж игрока',
         x: c,
       })),
+      // копия от ведущего: персонажи других игроков (их файлов у этого игрока нет) — по именам из копии
+      ...(d.pcs || [])
+        .filter(p => !C.some(c => c.id === p.id))
+        .map(p => ({ ref: 'c:' + p.id, name: p.name || 'Без имени', img: '', kind: 'pc', sub: 'Персонаж игрока', x: p })),
       ...d.npcs.map(n => ({
         ref: 'n:' + n.id,
         name: n.name || 'Без имени',
@@ -159,7 +163,7 @@ const Chron = (() => {
     C = (await Promise.all(list.map(c => api.charLoad(c.id)))).filter(Boolean);
     G$.crumbs(['Лор', B.name, 'Хроника']);
     const draw = () => {
-      root.innerHTML = HTM`<div class="ch"><nav class="ch-nav blk"><b class="lr-bt">${esc(B.name)}</b><small class="muted">хроника кампании</small>${SECS.map(
+      root.innerHTML = HTM`<div class="ch"><nav class="ch-nav blk"><b class="lr-bt">${esc(B.name)}</b><small class="muted">${B.net ? 'хроника кампании · копия от ведущего' + (B.net.gm ? ' ' + esc(B.net.gm) : '') : 'хроника кампании'}</small>${SECS.map(
         ([k, n, ic]) => `<button type="button" data-cs="${k}" class="${sec === k ? 'on' : ''}">${icon(ic)}${n}</button>`
       ).join('')}\
         </nav>\

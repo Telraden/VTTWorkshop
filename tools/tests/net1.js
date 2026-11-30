@@ -469,6 +469,140 @@ const PORT = 30991;
     // конец игры
     const end = await h.evaluate(() => api.netHostStop());
     ok('ведущий закончил игру', !end.on);
+    // лор и хроника кампании для игроков: без «только ведущему», закрытых секретов, заметок ведущего; галочки ведущего;
+    // правки игрока вне игры уходят ведущему, а при встречной правке ведущего версия игрока остается в истории версий
+    await h.evaluate(async () => {
+      const db = (await VTT.Parts.load('lore', 'books')) || { books: [] };
+      db.books = db.books.filter(b => b.id !== 'camp-t');
+      db.books.push({
+        id: 'camp-t',
+        name: 'Тест-кампания',
+        kind: 'campaign',
+        desc: '',
+        cats: ['Места'],
+        pages: [
+          {
+            id: 'p1',
+            title: 'Открытая',
+            cat: 'Места',
+            html: '<p>видно</p><div data-secret="s1"></div><div data-secret="s2"></div>',
+            tags: [],
+            img: '',
+            gm: false,
+            secrets: { s1: { html: '<p>ТАЙНА1</p>', open: false }, s2: { html: '<p>открытый секрет</p>', open: true } },
+          },
+          { id: 'p2', title: 'ТАЙНА2', cat: 'Места', html: '<p>ТАЙНА2</p>', tags: [], img: '', gm: true },
+        ],
+        chron: {
+          npcs: [
+            { id: 'n1', name: 'Открытый НИП', role: 'страж', gm: false, notes: 'ТАЙНА3', bio: 'био', looks: [], reveal: { bio: false } },
+            { id: 'n2', name: 'ТАЙНА4', gm: true, looks: [] },
+          ],
+          events: [
+            { id: 'e1', title: 'Событие', text: '', gm: false, refs: ['n:n1', 'n:n2'] },
+            { id: 'e2', title: 'ТАЙНА5', gm: true, refs: [] },
+          ],
+          sess: [{ id: 'ss1', n: 1, title: 'Сессия 1', html: '<p>итоги</p>', gm: 'ТАЙНА6', status: 'played' }],
+          threads: [{ id: 't1', title: 'ТАЙНА7' }],
+          rels: [{ id: 'r1', a: 'n:n1', b: 'n:n2', type: 'ally', label: 'ТАЙНА8' }],
+        },
+      });
+      await VTT.Parts.save('lore', 'books', db);
+      const c = await api.charLoad('n-hero');
+      await api.charSave({ ...c, campId: 'camp-t', campaign: 'Тест-кампания' });
+    });
+    await h.evaluate(p => api.netHostStart({ port: p, pw: 'секрет', name: 'Мастер', campId: 'camp-t', campName: 'Тест-кампания' }), PORT);
+    await h.evaluate(() => VTT.go('net'));
+    await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'секрет', name: 'Вася' }), PORT);
+    await p.evaluate(() => api.netPick('n-hero'));
+    await wait(async () => (await p.evaluate(() => api.netStatus())).client.charId === 'n-hero');
+    const pBook = async () =>
+      p.evaluate(async () => ((await VTT.Parts.load('lore', 'books')) || { books: [] }).books.find(b => b.id === 'camp-t') || null);
+    ok('лор и хроника кампании пришли игроку и сохранились у него', await wait(async () => !!(await pBook()), 12000));
+    const pb = (await pBook()) || {},
+      pbj = JSON.stringify(pb);
+    ok('у игрока — копия от ведущего', pb.net && pb.net.gm === 'Мастер', JSON.stringify(pb.net));
+    ok(
+      'страницы: открытая есть, с открытым секретом; скрытой и закрытого секрета нет',
+      (pb.pages || []).length === 1 && /видно/.test(pb.pages[0].html) && /открытый секрет/.test(pb.pages[0].html),
+      JSON.stringify((pb.pages || []).map(x => x.title))
+    );
+    ok(
+      'ничего «только ведущему» у игрока нет (страницы, НИП, события, заметки, доска, связи со скрытым)',
+      !/ТАЙНА/.test(pbj),
+      (pbj.match(/.{30}ТАЙНА.{10}/) || [''])[0]
+    );
+    ok(
+      'хроника: открытый НИП без скрытых полей, событие со ссылками только на видимое, сессия без заметок ведущего',
+      pb.chron &&
+        pb.chron.npcs.length === 1 &&
+        pb.chron.npcs[0].bio === '' &&
+        pb.chron.events.length === 1 &&
+        pb.chron.events[0].refs.join() === 'n:n1' &&
+        pb.chron.sess[0].title === 'Сессия 1' &&
+        !('gm' in pb.chron.sess[0]),
+      JSON.stringify(pb.chron && pb.chron.events)
+    );
+    // ведущий снимает галочку «Страницы лора» — у игрока страниц больше нет
+    await h.evaluate(() => {
+      const d = document.querySelector('details.net-more:has([data-netshare])');
+      if (d) d.open = true;
+      const cb = document.querySelector('[data-netshare="lore"]');
+      cb.checked = false;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    ok(
+      'галочка ведущего: страницы лора у игрока убраны, хроника осталась',
+      await wait(async () => {
+        const b = await pBook();
+        return b && b.pages.length === 0 && b.chron && b.chron.npcs.length === 1;
+      }, 12000)
+    );
+    // правка игрока вне игры уходит ведущему при подключении
+    await p.evaluate(() => api.netLeave());
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      await api.charSave({ ...c, name: 'Герой-офлайн' });
+    });
+    const dirty = JSON.parse(fs.readFileSync(path.join(udP, 'characters', 'n-hero.json'), 'utf8'));
+    ok('правка вне игры помечена «не у ведущего»', dirty.netDirty === true);
+    await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'секрет', name: 'Вася' }), PORT);
+    await p.evaluate(() => api.netPick('n-hero'));
+    ok(
+      'правка вне игры пришла ведущему при подключении',
+      await wait(async () => (await h.evaluate(() => api.charLoad('n-hero'))).name === 'Герой-офлайн')
+    );
+    ok(
+      'после подтверждения копия игрока чистая',
+      await wait(() => !JSON.parse(fs.readFileSync(path.join(udP, 'characters', 'n-hero.json'), 'utf8')).netDirty)
+    );
+    // встречная правка: игрок и ведущий меняли персонажа вне игры — остается версия ведущего, версия игрока в истории у обоих
+    await p.evaluate(() => api.netLeave());
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      await api.charSave({ ...c, name: 'Офлайн-2' });
+    });
+    await h.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      await api.charSave({ ...c, name: 'Ведущий-2' });
+    });
+    await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'секрет', name: 'Вася' }), PORT);
+    await p.evaluate(() => api.netPick('n-hero'));
+    ok(
+      'встречная правка: у обоих версия ведущего',
+      await wait(
+        async () =>
+          (await p.evaluate(() => api.charLoad('n-hero'))).name === 'Ведущий-2' &&
+          (await h.evaluate(() => api.charLoad('n-hero'))).name === 'Ведущий-2'
+      )
+    );
+    const histName = async (w, ud) => w.evaluate(() => api.histGet('n-hero')).then(L => (L || []).map(x => JSON.parse(x.j).name));
+    ok(
+      'версия игрока — в истории версий у ведущего и у игрока',
+      await wait(async () => (await histName(h)).includes('Офлайн-2') && (await histName(p)).includes('Офлайн-2')),
+      JSON.stringify(await histName(h))
+    );
+    await h.evaluate(() => api.netHostStop());
     // экран «Сетевая игра» открывается и рисуется без ошибок
     await h.evaluate(() => VTT.go('net'));
     ok(

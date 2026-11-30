@@ -31,6 +31,12 @@ const { chromium } = require('playwright');
   const step = async id => {
     await p.click(`.wz-s[data-step="${id}"]`);
     await W(300);
+    // «Концепция»: по умолчанию — вкладка «Класс»
+    const t = id === 'class' && (await p.$('[data-wotab="class"]'));
+    if (t) {
+      await t.click();
+      await W(200);
+    }
   };
   const rer = async () => {
     await p.evaluate(async () => {
@@ -150,7 +156,10 @@ const { chromium } = require('playwright');
   // ---------- навыки: экспертиза только у классов с ней, навык от вида ----------
   await step('skills');
   ok('8. Воин: столбца «Экспертиза» нет', !(await p.$('[data-dex]')));
-  await step('origin');
+  // вид — вкладка «Вид» на шаге «Концепция»
+  await step('class');
+  await p.click('[data-wotab="sp"]');
+  await W(300);
   await p.click('[data-dsp="elf"]');
   await W(300);
   await step('skills');
@@ -161,7 +170,10 @@ const { chromium } = require('playwright');
   await W(300);
   const per = await p.evaluate(() => DND.calc(state.sys, state.char.data).skills.find(s => s.id === 'perception').prof);
   ok('15. Внимательность стала навыком с владением', per);
-  await step('origin');
+  // вид — вкладка «Вид» на шаге «Концепция»
+  await step('class');
+  await p.click('[data-wotab="sp"]');
+  await W(300);
   await p.click('[data-dsp="human"]');
   await W(300);
   await step('skills');

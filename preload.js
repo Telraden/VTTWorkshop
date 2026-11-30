@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld('api', {
   netChat: m => ipcRenderer.send('net:chat', m),
   netMove: m => ipcRenderer.send('net:move', m),
   netMark: m => ipcRenderer.send('net:mark', m),
+  netLore: b => ipcRenderer.send('net:lore', b),
   netMe: o => ipcRenderer.invoke('net:me', o),
   onNetMark: cb => ipcRenderer.on('net:mark', (_, m) => cb(m)),
   netPerms: (name, p) => ipcRenderer.invoke('net:perms', name, p),

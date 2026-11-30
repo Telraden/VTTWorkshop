@@ -82,6 +82,10 @@ function applyOrigin(S, d) {
     d.sm = 0;
     delete d.smRace;
   }
+  // название расы — для куклы брони и случайного имени; свое название (не расы сеттинга) не трогаем
+  const names = X.races.map(r => r.name);
+  if (R) d.raceName = R.name;
+  else if (names.includes(d.raceName)) d.raceName = '';
   if (R) {
     R.traits.forEach(t => d.traits.push(trait(t, 'race', 'Раса: ' + R.name)));
     const op = R.options && R.options.items[Number(o.opt || 0)];
@@ -443,4 +447,6 @@ function validate(S, d, c) {
   );
   return out;
 }
-Object.assign(GURPS4, { applyOrigin, enOf, classSpells, cmpN, cmpS, powerLv, preCheck, preIndex, spellPre, validate });
+// черта из шаблона расы или класса сеттинга (АвПП): убрать нельзя, меняется вместе с расой или классом; уровень — только выше шаблонного
+const tplLocked = (S, t) => !!(S && S.lib && S.lib.setting) && !!t && (t.tpl === 'race' || t.tpl === 'class') && !t.tplOwn;
+Object.assign(GURPS4, { tplLocked, applyOrigin, enOf, classSpells, cmpN, cmpS, powerLv, preCheck, preIndex, spellPre, validate });

@@ -71,7 +71,7 @@ const { chromium } = require('playwright');
   await p.click('[data-pick="new"]');
   await p.click('[data-sysgo="avpp"]');
   await p.waitForTimeout(1500);
-  await (await p.$('.wz-s:has-text("Раса")')).click();
+  await (await p.$('.wz-s[data-step="name"]')).click();
   await p.waitForTimeout(900);
   // значок фракции — картинка или SVG-маска (icoTag): загружен, если у картинки есть размер, а у маски — url(…)
   console.log(

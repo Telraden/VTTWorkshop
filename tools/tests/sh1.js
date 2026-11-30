@@ -23,8 +23,9 @@ const { chromium } = require('playwright');
   await step('g', () => p.click('[data-sysgo="avpp"]'));
   await p.waitForTimeout(2500);
   await step('wiz', () => p.click('[data-tab="wizard"]'));
-  await step('origin', () => p.click('.wz-s[data-step="origin"]'));
+  await step('origin', () => p.click('.wz-s[data-step="name"]'));
   await step('race', () => p.click('[data-avrace] >> text=Орк'));
+  await step('ctab', () => p.click('[data-wotab="class"]'));
   await step('cls', () => p.click('[data-avcls] >> text=Шаман'));
   const sp = () =>
     p.evaluate(() =>

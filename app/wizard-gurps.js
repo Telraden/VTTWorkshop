@@ -57,7 +57,9 @@ const TFILT = [
   ['quirk', 'Причуды'],
 ];
 const M0 = S => GURPS4.moneyFor(S);
-const wst = { q: '', f: '', src: '', cat: '' };
+const wst = { q: '', f: '', src: '', cat: '', otab: 'race' };
+// черта шаблона расы или класса сеттинга (АвПП): ставится шаблоном, убрать ее нельзя — меняется вместе с расой или классом
+const tplLocked = (S, t) => GURPS4.tplLocked(S, t);
 // прокрутка списков библиотеки в мастере: запоминается по событию прокрутки
 const WZ_SCR = { step: '', tops: [] };
 if (typeof document !== 'undefined')
@@ -83,7 +85,8 @@ if (typeof document !== 'undefined')
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
     d = c.data,
-    STEPS = L.setting ? [STEPS0[0], ['origin', 'Раса и класс'], ...STEPS0.slice(1)] : STEPS0;
+    // сеттинг (АвПП): раса и класс выбираются на шаге «Концепция», в правой колонке
+    STEPS = STEPS0;
   let step = root.dataset.step || 'name';
   if (!STEPS.some(s => s[0] === step)) step = 'name';
   syncMoney(S, d);
@@ -189,8 +192,8 @@ async function wizard(root, S, c, save, rerender) {
       }`;
   };
   let body = '';
-  if (step === 'name')
-    body = HTM`<h2>Концепция</h2><div class="row gap"><label class="f grow">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для куклы брони и поля «Пол»">${[
+  if (step === 'name') {
+    body = HTM`<div class="row gap"><label class="f grow">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для куклы брони и поля «Пол»">${[
       ['m', 'Мужчина'],
       ['f', 'Женщина'],
     ]
@@ -218,6 +221,11 @@ async function wizard(root, S, c, save, rerender) {
       </div>
     \
       <p class="muted">Обычно герой стоит 100–150 очков, предел недостатков −50…−75, причуд −5.</p>`;
+    // сеттинг: слева — кто это (имя, пол, очки, пределы), справа — вкладки «Раса | Класс» со списком и полным описанием
+    body = L.setting
+      ? HTM`<h2>Концепция</h2>${ptsBar}<div class="wz-cc"><section class="wz-cc-l"><h3>Кто это</h3>${body}${GURPS4.dollFormHtml(c)}</section><section class="wz-cc-r">${originPanel()}</section></div>`
+      : '<h2>Концепция</h2>' + body;
+  }
   if (step === 'attrs')
     body = HTM`<h2>Атрибуты</h2>${ptsBar}<table class="sk-t g-att"><thead><tr><th>Характеристика</th><th>Изменение</th><th>Итог</th>\
       <th>Цена</th></tr></thead><tbody>${['st', 'dx', 'iq', 'ht', 'hp', 'will', 'per', 'fp', 'bs', 'bm']
@@ -237,6 +245,49 @@ async function wizard(root, S, c, save, rerender) {
     const mine = d.traits || [];
     // расовый шаблон (Basic Set, с. 11): стоит очки как набор черт; его недостатки и причуды снижают цену шаблона,
     // но в пределы недостатков и причуд персонажа не входят. Черты шаблона — отметка «раса» (tpl: 'race').
+    // черты шаблонов расы и класса сеттинга: группа на каждый шаблон; описание целиком; уровень — только выше шаблонного
+    // сеттинг: классовые приемы — только своего класса, перки «только для …» — только этого класса, расовые перки —
+    // только своей расы; общие — всем. Класс или раса не выбраны — их приемы и перки не показываются
+    const originOk = t => {
+      if (!L.setting || t.src !== 'S') return true;
+      const o = d.origin || {},
+        K = L.setting.classes.find(k => k.id === o.cls),
+        Rc = L.setting.races.find(r => r.id === o.race),
+        tags = t.tags || [],
+        txt = String(t.local_notes || '').toLowerCase(),
+        stem = (n, k) =>
+          String(n || '')
+            .toLowerCase()
+            .slice(0, k);
+      if (tags.includes('Классовое умение')) return !!K && tags.includes(K.name);
+      const only = txt.match(/только для ([^;.]+)/);
+      if (only) return !!K && only[1].includes(stem(K.name, 6));
+      if (/расовый перк/.test(txt)) {
+        const who = (String(t.name).match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+        return !!Rc && who.toLowerCase().includes(stem(Rc.name, 5));
+      }
+      return true;
+    };
+    const tplGroups = () =>
+      [
+        ['race', 'Раса'],
+        ['class', 'Класс'],
+      ]
+        .map(([k, n]) => {
+          const G = mine.map((t, i) => [t, i]).filter(([t]) => t.tpl === k && tplLocked(S, t));
+          if (!G.length) return '';
+          const from = ((G[0][0].tags || []).find(x => /^(Раса|Класс): /.test(x)) || n).replace(/^(Раса|Класс): /, ''),
+            sum = G.reduce((a, [t]) => a + traitCost(t), 0);
+          return HTM`<details class="g-tgrp" data-dk="tg-${k}"><summary><b>${n}: ${esc(from)}</b><span class="muted small">${G.length} черт · ${sum} оч. · меняется вместе с ${k === 'race' ? 'расой' : 'классом'} на шаге «Концепция»</span></summary><ul class="g-mine g-tlock">${G.map(
+            ([t, i]) =>
+              HTM`<li data-grec="t|${i}"><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
+                t.can_level || t.points_per_level
+                  ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1">−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button></span>`
+                  : ''
+              }<b class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b></span></div>${t.local_notes ? HTM`<p class="small muted g-tdesc">${esc(t.local_notes)}</p>` : ''}</li>`
+          ).join('')}</ul></details>`;
+        })
+        .join('');
     const raceBox = () => {
       const R = mine.filter(t => t.tpl === 'race'),
         plus = R.filter(t => traitCost(t) > 0).reduce((n, t) => n + traitCost(t), 0),
@@ -264,17 +315,18 @@ async function wizard(root, S, c, save, rerender) {
       <small class="muted">Стартовые деньги: ${mrule(S) ? coins(startMoney(S, d)) : '$' + startMoney(S, d)} (${
         mrule(S) ? 'по сеттингу' : 'ТУ ' + d.tl + ', Basic Set с. 27'
       }); сейчас на руках ${mrule(S) ? coins(d.money) : '$' + (Number(d.money) || 0)}.</small>\
-      </label>${raceBox()}<div class="g-two"><section><h3>У персонажа</h3>${
-        mine.length
+      </label>${mine.some(t => tplLocked(S, t) && t.tpl === 'race') ? '' : raceBox()}<div class="g-two"><section><h3>У персонажа</h3>${tplGroups()}${
+        mine.some(t => !tplLocked(S, t))
           ? HTM`<ul class="g-mine">${mine
-              .map(
-                (t, i) =>
-                  HTM`<li data-grec="t|${i}"><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
-                    t.can_level || t.points_per_level
-                      ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1">−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button>\
-                        </span>`
-                      : ''
-                  }\
+              .map((t, i) =>
+                tplLocked(S, t)
+                  ? ''
+                  : HTM`<li data-grec="t|${i}"><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
+                      t.can_level || t.points_per_level
+                        ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1">−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button>\
+                          </span>`
+                        : ''
+                    }\
                     <b \
                     class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b>\
                     <button type="button" class="ib g-race${t.tpl === 'race' ? ' on' : ''}" data-trace="${i}" aria-pressed="${t.tpl === 'race'}" title="Черта расового шаблона: недостатки и причуды расы не входят в предел (Basic Set, с. 11)">раса</button>\
@@ -327,7 +379,7 @@ async function wizard(root, S, c, save, rerender) {
       </div>
       \
       ${search(
-        L.traits.filter(t => !wst.f || kind(t) === wst.f),
+        L.traits.filter(t => (!wst.f || kind(t) === wst.f) && originOk(t)),
         t =>
           HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, t))}"><button type="button" data-tadd="${t.id}"><b>${iconOf(S, 't', t)}${nameHtml(S, 't', t)}</b><span>${traitCost(t)}${t.can_level || t.points_per_level ? '/ур.' : ''}\
             </span>\
@@ -522,7 +574,7 @@ async function wizard(root, S, c, save, rerender) {
         L.equipment,
         e0 => {
           const e = GURPS4.Grade.make(S, e0);
-          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="${wst.free ? 'Взять бесплатно' : 'Купить: списать деньги'}"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}</b><span>${pf(S, e)}</span>\
+          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="${wst.free ? 'Взять бесплатно' : 'Купить: списать деньги'}"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}${GURPS4.Grade.miss(S, e0)}</b><span>${pf(S, e)}</span>\
             <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
             " \
             title="Купить: списать деньги" aria-label="Купить">+</button></li>`;
@@ -539,7 +591,7 @@ async function wizard(root, S, c, save, rerender) {
       </ul>\
       <p>СЛ ${C.st}, ЛВ ${C.dx}, ИН ${C.iq}, ЗД ${C.ht}; ЕЖ ${C.hp}, ЕУ ${C.fp}, Воля ${C.will}, Восприятие ${C.per}; скорость ${String(C.bs).replace('.', ',')}, ход ${C.move}, уклонение \
       ${C.dodge}.</p>`;
-  if (step === 'origin') {
+  function originPanel() {
     const X = L.setting,
       o = (d.origin = d.origin || {}),
       R = X.races.find(r => r.id === o.race),
@@ -550,14 +602,14 @@ async function wizard(root, S, c, save, rerender) {
       L2.length
         ? HTM`<ul class="av-tl">${L2.map(
             t =>
-              HTM`<li><span>${esc(t.name)}</span><b class="${t.pts < 0 ? 'bad' : ''}">${t.pts}</b><small class="muted">${esc((t.text || '').slice(0, 220))}</small>\
+              HTM`<li><span>${esc(t.name)}</span><b class="${t.pts < 0 ? 'bad' : ''}">${t.pts}</b><small class="muted">${esc(t.text || '')}</small>\
                 </li>`
           ).join('')}\
           </ul>`
         : '<p class="muted">Шаблон пустой.</p>';
-    body = HTM`<h2>Раса и класс</h2>${ptsBar}<p class="muted">Шаблоны из «Азерот: в преддверии Пылающего похода». Черты, навыки и заклинания шаблона добавляются персонажу \
-      сами и меняются при смене выбора. Расовые недостатки в предел недостатков не входят.</p>
-      <h3>Раса</h3>\
+    // вкладки «Раса | Класс»: слева список, справа выбранное с полным описанием шаблона
+    const raceHtml = HTM`<div class="wz-or">
+      \
       <div class="sgrid tiles av-r">${X.races
         .map(
           r =>
@@ -574,7 +626,7 @@ async function wizard(root, S, c, save, rerender) {
         )
         .join('')}\
       </div>
-      ${GURPS4.dollFormHtml(c)}\n      ${
+      \n      ${
         R
           ? HTM`<h4>Шаблон расы: ${esc(R.name)}, ${esc(R.costNote || R.cost + ' оч.')}</h4>${
               R.options
@@ -601,18 +653,19 @@ async function wizard(root, S, c, save, rerender) {
       }\
       
       \
-      <h3>Класс</h3>${
-        R && !R.classes.length
-          ? '<p class="muted">Эта раса играет без класса.</p>'
-          : HTM`<div class="sgrid tiles av-r">${X.classes
-              .map(
-                k =>
-                  HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' disabled title="Недоступен этой расе"'}>\
-                    ${k.icon ? icoTag(k.icon, 'av-ic') : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
-              )
-              .join('')}\
-            </div>`
-      }\
+      ${R ? '' : '<p class="muted wz-or-hint">Выбери расу в списке: здесь появится ее шаблон с полным описанием черт.</p>'}</div>`;
+    const clsHtml = HTM`<div class="wz-or">${
+      R && !R.classes.length
+        ? '<p class="muted">Эта раса играет без класса.</p>'
+        : HTM`<div class="sgrid tiles av-r">${X.classes
+            .map(
+              k =>
+                HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' disabled title="Недоступен этой расе"'}>\
+                  ${k.icon ? icoTag(k.icon, 'av-ic') : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
+            )
+            .join('')}\
+          </div>`
+    }\
       
       \
       ${
@@ -694,7 +747,10 @@ async function wizard(root, S, c, save, rerender) {
                 : ''
             }`
           : ''
-      }`;
+      }${K ? '' : '<p class="muted wz-or-hint">Выбери класс в списке: здесь появится его шаблон — черты, навыки и заклинания.</p>'}</div>`;
+    const tab = wst.otab === 'class' ? 'class' : 'race';
+    return HTM`<div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="race" aria-selected="${tab === 'race'}" class="${tab === 'race' ? 'on' : ''}">Раса${R ? ': ' + esc(R.name) : ''}</button><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${K ? ': ' + esc(K.name) : ''}</button></div>${tab === 'race' ? raceHtml : clsHtml}<p class="muted small">Шаблоны из «Азерот: в преддверии Пылающего похода». Черты, навыки и заклинания шаблона добавляются персонажу \
+      сами и меняются при смене выбора. Расовые недостатки в предел недостатков не входят.</p>`;
   }
   const i = STEPS.findIndex(s => s[0] === step),
     prev = STEPS[i - 1],
@@ -749,6 +805,10 @@ async function wizard(root, S, c, save, rerender) {
       wst.q = '';
       wst.cat = '';
       window.scrollTo(0, 0);
+      return rerender();
+    }
+    if (ds.wotab) {
+      wst.otab = ds.wotab;
       return rerender();
     }
     if (ds.avrace) {
@@ -820,7 +880,12 @@ async function wizard(root, S, c, save, rerender) {
       const [i, n] = ds.tl.split('|');
       const t = d.traits[i];
       const was = t.levels;
+      if (tplLocked(S, t) && t.lv0 === undefined) t.lv0 = lv(t);
       t.levels = Math.max(1, lv(t) + Number(n));
+      if (tplLocked(S, t) && t.levels < t.lv0) {
+        t.levels = was;
+        return toast('Ниже уровня из шаблона расы или класса не опустить', 'bad');
+      }
       if (Number(n) > 0 && kind(t) === 'dis' && t.tpl !== 'race' && calc(d).pts.disCount < (Number(d.dlimit) || -75)) {
         t.levels = was;
         return toast(`Предел недостатков ${Number(d.dlimit) || -75}: уровень не повышен`, 'bad');
@@ -830,6 +895,7 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.trace !== undefined) {
       const t = d.traits[Number(ds.trace)];
       if (!t) return;
+      if (tplLocked(S, t)) return toast('Черта шаблона расы или класса: отметку не снять', 'bad');
       if (t.tpl === 'race') {
         delete t.tpl;
         delete t.tplOwn;
@@ -840,6 +906,8 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.tdel) {
+      if (tplLocked(S, d.traits[Number(ds.tdel)]))
+        return toast('Черта шаблона расы или класса: меняется вместе с расой или классом на шаге «Концепция»', 'bad');
       d.traits.splice(Number(ds.tdel), 1);
       return save(true);
     }

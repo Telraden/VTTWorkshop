@@ -206,12 +206,13 @@
 | `turn.js` | `util.js`, `table-state.js` | `conds.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `util.js`, `combat.js`, `table-state.js` | `conds.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `rtables.js` | `util.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js` |
-| `namegen.js` | `util.js` | `rules.js`, `qol.js` |
+| `namegen.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
 | `recap.js` | `util.js`, `table-state.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js`, `turn.js`, `app.js` |
 | `scene-presets.js` | `util.js`, `table-state.js` | `table.js`, `sound.js`, `qol.js` |
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
-| `net.js` | `util.js`, `inv-move.js`, `party.js` | `sheet.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `app.js` |
+| `net-lore.js` | `lore-secrets.js` | — |
+| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `sheet.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `app.js` |
 | `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js` | `u-themes.js`, `gurps.js`, `settings.js`, `chat.js`, `sound.js`, `gmscreen.js`, `versions.js`, `rtables.js` |
 <!-- deps:end -->
 
@@ -460,6 +461,7 @@
 - Прочее: корзина персонажей спрашивает, если старые записи пропадут; возврат версии закрывает правку листа; поля персоны сохраняются через общее отложенное сохранение листа; GCS — `quantity: 0` и `total_points: 0` как есть.
 - Сеть (0.038c): стол для игроков чистит главный процесс (`forPlayers` в `net-main.js`: скрытые токены, `side: secret` — имя «?», заметки `gm`, `encs`, тайные двери как стены, листы только под видимыми токенами); крупные части — по ссылкам, каждому игроку недостающие (`c.big`). Разрешения по ключу `c:<id персонажа>` (до выбора `n:<имя>`). Соединения с `Origin` отклоняются; адрес за туннелем — из заголовков только для соединений с loopback. Ограничения: приветствие до 4 КБ, 40 сообщений и 10 запросов в секунду, запись чата до 64 КБ. Отключенные — `H.banned` (ключ приложения, адрес); персонаж ждет игрока минуту (`H.hold`). Запросы и ходы — одному окну (`evOne`, окно, запустившее игру); ответы запоминаются по номеру (`H.done`), клиент после переподключения шлет неотвеченные снова. `beforeSave` не поднимает версию, если содержание то же, и тогда `charSaved` ничего не шлет. `Party.reload`. `table:player` у игрока в игре открывает сетевое окно (`playerNet`), локальный `table:push` в него не идет.
 - Проверка: `rvx1`.
+- 0.038f: `app/net-lore.js` — `playersBook` (копия книги кампании для игроков по белым спискам полей и галочкам `SHARE`); у ведущего окно собирает ее раз в 5 с (`loreTick`), главный процесс рассылает только перемены (`net:lore`, `H.lore`), у игрока одно окно пишет книгу (`Lore.putNet`, пометка `net`). Копия персонажа у игрока: `netDirty` до подтверждения ведущего; при выборе персонажа грязная копия уходит ведущему или в историю версий (`histAdd`). Имена: `app/names/names.json`, `NameGen.groupOf/fromLib`, стиль `lib`. «Концепция»: `wz-cc` (две колонки), `wz-otabs` (вкладки), `wz-or` (список и описание); `GURPS4.tplLocked` — черты шаблонов сеттинга.
 - 0.038e: цвет игрока — `COLORS` в `net-main.js` и `net.js` (одинаковые списки), `freeName`/`freeColor` у ведущего; сообщения `me` (смена ника и цвета) и `mark` (метка: ведущему — `ev`, всем окнам; игрокам — `net:mark` в окно стола). На столе `TS.marks` (гаснут за 2,5 с) и `TS.netOwners` (charId → цвет, кольцо у токена; у ведущего из `st.host.players`, у игрока из `client.players`). Рамка полки быстрых действий: `border-image-width` верх+низ = высота полки.
 - 0.038d: `parseExpr` (`u-dice.js`) делит строку на части верхнего уровня по знакам, у каждой — своя группа и множитель (`m` у слагаемого); `d%` — d100. `dupRec` (`gurps-edit.js`) — копия записи с новым `id` и `uid`, без `loaded`. `Table.stepOff(сцена, токен, x, y)` — шаг к сетке со стенами для неоткрытой сцены (временно подставляет сцену в `TS.sc`), его используют `moveExternal` и ход игрока по сети. Проверка: `rvx2`.
 
