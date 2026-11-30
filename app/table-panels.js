@@ -115,6 +115,24 @@ function makePanels(T) {
       <label class="chk" title="Хиты на нуле и ниже: состояние «Без сознания», боевые состояния снимаются, ход в бою пропускается"><input type="checkbox" data-ts="autoDown"${TS.sc.autoDown ? ' checked' : ''}><span>Повержен автоматически</span></label>\
       <label class="chk" title="Имена под токенами крупнее"><input type="checkbox" data-ts="bigLabels"${TS.sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
       <label class="chk" title="Токен проходит через стену или препятствие не выше половины своего роста"><input type="checkbox" data-ts="vault"${TS.sc.vault !== false ? ' checked' : ''}><span>Перелезать через низкие стены</span></label>\
+      <details class="tb-face-set"><summary>Направление взгляда</summary>\
+      <p class="muted small">Токен поворачивают Ctrl+колесо над ним или перетаскивание (по ходу; Alt — не поворачивать). Стрелка у края показывает, куда он смотрит.</p>\
+      <label class="chk" title="GURPS и АвПП: атака из бокового гекса — защита −2, из заднего — защиты нет; удар вбок или назад — Wild Swing (Basic Set, с. 388–391)"><input type="checkbox" data-ts="facing"${TS.sc.facing !== false ? ' checked' : ''}><span>Правила направления в атаке</span></label>\
+      <label class="chk" title="Токен видит только свою дугу зрения: обычно передние гексы; Peripheral Vision — шире, 360° Vision — все вокруг"><input type="checkbox" data-ts="faceVis"${TS.sc.faceVis !== false ? ' checked' : ''}><span>Зрение по направлению</span></label>\
+      <label class="chk" title="Перетаскивание токена поворачивает его по ходу движения"><input type="checkbox" data-ts="faceMove"${TS.sc.faceMove !== false ? ' checked' : ''}><span>Поворот по ходу</span></label>\
+      <label class="chk" title="Сектора «перед, бока, тыл» у всех токенов с направлением, а не только у выделенного"><input type="checkbox" data-ts="faceAll"${TS.sc.faceAll ? ' checked' : ''}><span>Сектора у всех токенов</span></label></details>\
+      <details class="tb-face-set"><summary>Подсказки и метки боя</summary>\
+      <label class="chk" title="Имя, здоровье, состояния, высота и расстояние до выбранного при наведении мыши"><input type="checkbox" data-ts="tips"${TS.sc.tips !== false ? ' checked' : ''}><span>Подсказка у токена при наведении</span></label>\
+      <label class="chk" title="Пунктирный круг там, где ходящий начал ход, и линия до него"><input type="checkbox" data-ts="turnStart"${TS.sc.turnStart !== false ? ' checked' : ''}><span>Метка начала хода</span></label>\
+      <label class="f" title="Пятна под токеном, когда у него падают хиты (холодные цвета)">Пятна под ранеными<select data-ts="splat">${opts(
+        [
+          ['', 'нет'],
+          ['on', 'синие'],
+          ['ink', 'чернильные'],
+          ['frost', 'иней'],
+        ],
+        TS.sc.splat || ''
+      )}</select></label>${(TS.sc.splats || []).length ? `<button type="button" class="btn ghost sm" data-tsplatclr="1">Убрать пятна (${TS.sc.splats.length})</button>` : ''}</details>\
       <div class="grid2 small"><label class="f" title="Сцены с одним названием здания — этажи одного места">Здание (для этажей)<input data-ts="stack" value="${esc(TS.sc.stack || '')}" placeholder="например, Башня"></label>\
       <label class="f">Этаж<input type="number" data-tfloor="1" value="${Number(TS.sc.floor) || 0}"></label></div>\
       <details class="tb-menu"${gurps ? ' open' : ''}><summary>Правила GURPS</summary><div>\
@@ -233,6 +251,8 @@ function makePanels(T) {
           ['', 'полоски'],
           ['on', 'словами'],
           ['combat', 'словами, только в бою'],
+          ['seg', 'полосой из 4 делений'],
+          ['segc', 'полосой из 4 делений, только в бою'],
         ],
         TS.sc.hpWords
       )}</select></label>\
@@ -448,7 +468,8 @@ function makePanels(T) {
           : ''
       }\
       <label class="chk">\
-      <input type="checkbox" data-tt="hidden"${t.hidden ? ' checked' : ''}><span>Скрыт от игроков</span></label>${
+      <input type="checkbox" data-tt="hidden"${t.hidden ? ' checked' : ''}><span>Скрыт от игроков</span></label>\
+      <label class="chk" title="Игроки видят подставное имя (по умолчанию «Неизвестный»), пока отметка стоит; настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}\n      <label class="chk" title="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>${
         ch
           ? ''
           : HTM`<label class="chk"><input type="checkbox" data-tt="pc"${t.pc ? ' checked' : ''}><span>Видит как игрок (открывает туман)</span>\
@@ -572,7 +593,7 @@ function makePanels(T) {
                   ? 'Модификатор к броску инициативы (сверх числа с листа)'
                   : 'Модификатор к броску инициативы; у статиста GURPS — его базовая скорость'
               }">`
-        }              <button               type="button" class="x" data-tcroll="${r.tid}" title="Бросок инициативы${many ? ' (один на группу)' : ''}">${icon('dice')}</button>              <button type="button" class="btn ghost sm" data-tcact="${r.tid}" title="Передать ход">${act ? 'Ходит' : r.mem.every(m => m.acted) ? 'Сходил' : 'Ход'}</button><span class="tb-crow-x"><button type="button" class="x${r.t.hidden ? ' on' : ''}" data-tchide="${r.tid}" title="${r.t.hidden ? 'Скрыт от игроков: в их ленте хода его нет. Щелчок — показать' : 'Спрятать от игроков'}" aria-label="Скрыт от игроков">${tbIcon(r.t.hidden ? 'u-hide' : 'u-show')}</button><button type="button" class="x" data-tcdel="${r.tid}" title="Убрать из боя" aria-label="Убрать из боя">×</button></span>${
+        }              <button               type="button" class="x" data-tcroll="${r.tid}" title="Бросок инициативы${many ? ' (один на группу)' : ''}">${icon('dice')}</button>              <button type="button" class="btn ghost sm" data-tcact="${r.tid}" title="Передать ход">${act ? 'Ходит' : r.mem.every(m => m.acted) ? 'Сходил' : 'Ход'}</button><span class="tb-crow-x"><button type="button" class="x" data-tcgo="${r.tid}" title="Перейти к токену" aria-label="Перейти к токену">${tbIcon('u-target')}</button><button type="button" class="x" data-tcping="${r.tid}" title="Показать всем: метка на токене" aria-label="Показать всем">${tbIcon('u-ping')}</button><button type="button" class="x${r.t.hidden ? ' on' : ''}" data-tchide="${r.tid}" title="${r.t.hidden ? 'Скрыт от игроков: в их ленте хода его нет. Щелчок — показать' : 'Спрятать от игроков'}" aria-label="Скрыт от игроков">${tbIcon(r.t.hidden ? 'u-hide' : 'u-show')}</button><button type="button" class="x" data-tcdel="${r.tid}" title="Убрать из боя" aria-label="Убрать из боя">×</button></span>${
           many
             ? HTM`<details class="tb-gmem"><summary>Состав</summary><div>${r.mem
                 .map(
@@ -1097,7 +1118,9 @@ function makePanels(T) {
     const C = TS.sc.combat;
     if (!C.on) return '';
     const a = C.active && TS.sc.tokens.find(t => t.id === C.active);
-    return HTM`<div class="tb-cstrip">${icon('u-initiative')}<span>Раунд ${C.round}${a ? ` · ходит <b>${esc(a.name || 'токен')}</b>` : ''}</span>\
+    // ходит скрытый (у игрока его нет на сцене) — «ход ведущего», а не пустое место
+    const who = a ? esc(a.name || 'токен') : C.active ? 'ход ведущего' : '';
+    return HTM`<div class="tb-cstrip">${icon('u-initiative')}<span>Раунд ${C.round}${who ? ` · ${a ? 'ходит ' : ''}<b>${who}</b>` : ''}</span>\
       <button type="button" class="btn ghost sm" data-tcnext2="1" title="Передать ход следующему">${C.active ? 'Следующий' : 'Начать с первого'}</button>\
       <button type="button" class="x" data-ttab="combat" title="Очередь хода (вкладка «Бой»)">${icon('u-turn-ribbon')}</button></div>`;
   }

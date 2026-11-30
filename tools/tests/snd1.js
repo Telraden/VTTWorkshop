@@ -62,6 +62,22 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await p.waitForTimeout(500);
     s = await snd();
     ok('эффект по кнопке играет без ошибок', s.last && s.last.id === fxId && !s.last.err, JSON.stringify(s.last));
+    // саундпад: группа своего эффекта и встроенные звуки по группам
+    await p.selectOption(`[data-sv="fxcat"][data-id="${fxId}"]`, 'magic');
+    const pad = await p.evaluate(() => {
+      const d = document.createElement('div');
+      d.className = 'snd';
+      document.body.appendChild(d);
+      VTT.Sound.mount(d);
+      const g = [...d.querySelectorAll('.snd-pg')].map(x => [x.querySelector('small').textContent, x.querySelectorAll('button').length]);
+      d.remove();
+      return { cat: VTT.Sound.data.fx[0].cat, g };
+    });
+    ok(
+      'саундпад: свой эффект в выбранной группе, встроенные звуки по группам',
+      pad.cat === 'magic' && pad.g.some(([n, c]) => n === 'Магия' && c === 10) && pad.g.some(([n]) => n === 'Огнестрельное оружие'),
+      JSON.stringify(pad)
+    );
     // обстановка боя: второй набор
     await p.click('[data-sk="newset"]');
     const fightId = await p.evaluate(() => VTT.Sound.data.sets[1].id);

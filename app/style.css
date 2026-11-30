@@ -2805,11 +2805,6 @@ svg.i { shape-rendering: geometricPrecision; }
 @media (min-width: 1401px) and (max-width: 1720px) {
   body[data-view="char"] #view:has(.wz .g-two), body[data-view="char"] #view:has(.ex-tab) { padding-left: 66px; }
 }
-/* окно «Звук»: громкость каналов — три ползунка в ряд */
-@media (min-width: 700px) {
-  .snd-ch { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.2rem 1.2rem; }
-  .snd-ch .snd-vol { grid-template-columns: auto 1fr; gap: 0.5rem; }
-}
 /* узкий экран: шапка в одну строку (без «вверх» и «обновить»), списки «Создания» листаются в своих панелях */
 @media (max-width: 600px) {
   .top { gap: 0.3rem; padding: 0.3rem 0.5rem; }
@@ -3566,3 +3561,44 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .net-csw { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
 .net-csw.on, .net-csw:hover { border-color: var(--c-text, #e6f4fa); }
 .net-csw:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.ch-act { margin-top: 0.35rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+/* стол игрока в сетевой игре: инструменты и кнопки ведущего скрыты (права проверяет и ведущий) */
+.tb.netp :is([data-ttool='draw'], [data-ttool='walls'], [data-ttool='light'], [data-ttool='sound'], [data-ttool='fog'], [data-ttool='note']),
+.tb.netp .tb-rail [data-ttab='music'], .tb.netp .tb-rail .tb-rsep,
+.tb.netp .tb-top :is([data-tscq], [data-tui='left'], [data-tcurtain], [data-tplayer], [data-tov]),
+.tb.netp .tb-top label:has(#tbFog), .tb.netp .tb-top label:has(#tbPrev),
+.tb.netp .tb-first, .tb.netp .tb-l { display: none !important; }
+.tb.netp .tb-scb { pointer-events: none; }
+.tb.netp .tb-scb::after { content: '· стол ведущего'; margin-left: 0.4rem; color: var(--c-text-2, var(--mu)); font-weight: 400; font-size: 0.85em; }
+.tb-netwait { max-width: 640px; margin: 1rem auto; }
+
+/* саундпад */
+.snd-pad { margin: 0.5rem 0; } .snd-pad > summary { cursor: pointer; font-weight: 600; } .snd-pg { margin: 0.35rem 0; } .snd-pg > small { color: var(--c-text-2, var(--mu)); }
+/* «Что нового»: список версий сбоку */
+.wn-m { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; min-height: 16rem; }
+.wn-m.wn-hide { grid-template-columns: 1fr; } .wn-m.wn-hide .wn-side { display: none; }
+.wn-side { display: flex; flex-direction: column; gap: 0.2rem; border-right: 1px solid var(--line, rgba(120,170,220,.25)); padding-right: 0.6rem; max-height: 70vh; overflow: auto; }
+.wn-sh { font-size: 0.8rem; color: var(--mu); margin-bottom: 0.2rem; }
+.wn-v { text-align: left; background: none; border: 1px solid transparent; border-radius: var(--r-sm, 6px); color: inherit; padding: 0.3rem 0.5rem; cursor: pointer; font: inherit; }
+.wn-v:hover { border-color: var(--line, rgba(120,170,220,.35)); } .wn-v.on { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
+.wn-v small { color: var(--mu); } .wn-main { min-width: 0; } .wn-tog { float: right; margin: 0 0 0.4rem 0.6rem; } .wn-body { max-height: 70vh; overflow: auto; }
+@media (max-width: 640px) { .wn-m { grid-template-columns: 1fr; } .wn-side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line, rgba(120,170,220,.25)); padding: 0 0 0.5rem; max-height: none; } .wn-sh { width: 100%; } }
+/* громкость: каждый ползунок на своей строке, одинаковой ширины, процент справа */
+.snd-ch { display: grid; gap: 0.35rem; margin: 0.4rem 0; }
+.snd-ch .snd-vol.snd-line { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; align-items: center; }
+.snd-r { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem; gap: 0.5rem; align-items: center; min-width: 0; flex: 1; }
+.snd-r input[type='range'] { width: 100%; min-width: 0; margin: 0; }
+.snd-pc { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--c-text-2, var(--mu)); }
+/* «Ваш ход» у игрока: крупно по центру стола, гаснет сама */
+.tb-turn { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; display: grid; justify-items: center; gap: 0.2rem; padding: 0.9rem 2.2rem; border: 1px solid var(--ac); border-radius: var(--r-md, 10px); background: color-mix(in srgb, var(--pan2, #0d1a24) 88%, transparent); box-shadow: 0 0 32px color-mix(in srgb, var(--ac) 40%, transparent); animation: tbTurn 2.6s ease forwards; }
+.tb-turn b { font-size: 2.2rem; letter-spacing: 0.02em; color: var(--ac); } .tb-turn small { color: var(--mu); }
+@keyframes tbTurn { 0% { opacity: 0; transform: translate(-50%, -40%); } 12% { opacity: 1; transform: translate(-50%, -50%); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tb-turn { animation: none; } }
+/* полоса босса вверху стола */
+.tb-boss { position: absolute; left: 50%; top: 3.4rem; transform: translateX(-50%); z-index: 12; display: grid; gap: 0.3rem; width: min(520px, calc(100% - 9rem)); pointer-events: none; }
+.tb-boss-r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; padding: 0.35rem 0.7rem; border: 1px solid color-mix(in srgb, var(--ac) 55%, transparent); border-radius: var(--r-md, 10px); background: color-mix(in srgb, var(--pan2, #0d1a24) 90%, transparent); }
+.tb-boss-r b { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tb-boss-r small { font-variant-numeric: tabular-nums; color: var(--mu); }
+.tb-boss-b { height: 0.7rem; border-radius: 999px; background: rgba(120, 150, 190, 0.18); overflow: hidden; } .tb-boss-b i { display: block; height: 100%; background: linear-gradient(90deg, #5b8cff, #34d6c8); transition: width 0.4s ease; }
+/* подсказка у токена при наведении */
+.tb-tip { position: absolute; z-index: 25; pointer-events: none; display: grid; gap: 0.15rem; max-width: 16rem; padding: 0.45rem 0.6rem; border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent); border-radius: var(--r-sm, 6px); background: color-mix(in srgb, var(--pan2, #0d1a24) 94%, transparent); box-shadow: var(--shadow-2); font-size: 0.85rem; }
+.tb-tip small { color: var(--mu); } .tb-tip-b { display: flex; align-items: center; gap: 0.35rem; font-variant-numeric: tabular-nums; } .tb-tip-b i { width: 0.6rem; height: 0.6rem; border-radius: 2px; }

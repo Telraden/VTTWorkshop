@@ -18,14 +18,16 @@ const TABS = [
   ['settings', 'Настройки стола', 'u-settings'],
 ];
 const PLAYER_TABS = new Set(['chat', 'combat']);
+// стол игрока в сетевой игре (полный интерфейс, права игрока)
+const NETP_TABS = new Set(['chat', 'combat', 'token', 'comp', 'music', 'settings']);
 function makeSide(T) {
   const { ui } = TS;
   ui.tab = ui.tab || 'token';
   // портреты для списка персонажей: список с диска их не несет — читаются один раз
   const pics = new Map();
   function html() {
-    return HTM`<aside class="tb-side" aria-label="Боковая панель стола"><nav class="tb-tabs" role="tablist">${TABS.filter(
-      ([k]) => !TS.player || PLAYER_TABS.has(k)
+    return HTM`<aside class="tb-side" aria-label="Боковая панель стола"><nav class="tb-tabs" role="tablist">${TABS.filter(([k]) =>
+      TS.netp ? NETP_TABS.has(k) : !TS.player || PLAYER_TABS.has(k)
     )
       .map(
         ([k, n, ic]) =>

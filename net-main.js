@@ -18,6 +18,8 @@ const { WebSocketServer, WebSocket } = require('ws');
 const VER = 1;
 // видимость записей чата, которые не рассылаются всем (chat.js, VIS): только ведущему, вслепую, только себе
 const SECRET = new Set(['gm', 'blind', 'self']);
+// скрытый бросок для тех, кому результат не положен: что бросок был, без чисел (у Foundry — «??? скрыто»); «себе» — ничего
+const stub = m => (m && m.kind === 'roll' && m.vis !== 'self' ? { id: m.id, t: m.t, kind: 'roll', vis: m.vis, who: m.who, net: m.net, netColor: m.netColor, hidden: 1 } : null);
 const PING_MS = 20000;
 // цвет игрока: подпись в чате и в списке, метки на карте, кольцо у токена. Любой цвет #rrggbb — игрок выбирает сам;
 // встроенные варианты (холодные) — только подсказка и запасной цвет, если свой не задан
@@ -28,7 +30,7 @@ const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
 
 module.exports = function initNet(ctx) {
-  const { ipcMain, BrowserWindow, dirs, readJSON, writeJSON, safeId, bump, openPlayerWindow, getPlayerWin } = ctx;
+  const { ipcMain, BrowserWindow, dirs, readJSON, writeJSON, safeId, bump, getPlayerWin } = ctx;
   // ---------- общее ----------
   const ev = (type, x = {}) => {
     for (const w of BrowserWindow.getAllWindows())
@@ -89,8 +91,13 @@ module.exports = function initNet(ctx) {
   };
   // ---------- ведущий ----------
   const H = { server: null, wss: null, port: 0, pw: '', name: '', campId: '', clients: new Map(), last: null, big: {}, tunnel: null, chatLog: [], party: null, hold: new Map(), banned: new Set(), done: new Map(), running: new Map(), owner: null };
+  // музыка ведущего для отправки: место в дорожке сдвинуто на время с последней перемены
+  const musicNow = () => {
+    const M = H.music || { env: [], mus: null, at: Date.now() };
+    return { t: 'music', env: M.env, mus: M.mus && { ...M.mus, t: M.mus.t + (Date.now() - M.at) / 1000 } };
+  };
   // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
-  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true };
+  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false };
   const permFile = () => path.join(dirs().DATA, 'net-perms.json');
   const loadPerms = () => {
     const p = readJSON(permFile()) || {};
@@ -261,6 +268,8 @@ module.exports = function initNet(ctx) {
         if (H.chatLog.length) send(ws, { t: 'chatlog', list: H.chatLog });
         // лор и хроника кампании — то, что ведущий отдает игрокам
         if (H.lore) send(ws, { t: 'lore', d: H.lore, gm: H.name });
+        // музыка и обстановка, что уже играют у ведущего: место в музыке — с поправкой на прошедшее время
+        if (H.music) send(ws, musicNow());
         ev('join', { name: c.name });
         return pushPlayers();
       }
@@ -345,12 +354,22 @@ module.exports = function initNet(ctx) {
         const msg = { ...m.m, net: c.name, netColor: c.color };
         logChat(msg);
         // скрытые броски игрока (только ведущему, вслепую) другим игрокам не уходят
-        if (!SECRET.has(msg.vis)) for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'chat', m: msg });
+        const hid = SECRET.has(msg.vis) ? stub(msg) : msg;
+        if (hid) for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'chat', m: hid });
         return ev('chat', { m: msg });
       }
       // ход токеном: свой токен или токен партии; что разрешено — решает стол ведущего по разрешениям игрока
       if (m.t === 'move' && m.tokenId && Number.isFinite(+m.x) && Number.isFinite(+m.y))
-        return evOne('move', { tokenId: String(m.tokenId).slice(0, 40), x: Math.max(0, +m.x), y: Math.max(0, +m.y), charId: c.charId, name: c.name, perms: permsOf(c) });
+        return evOne('move', {
+          tokenId: String(m.tokenId).slice(0, 40),
+          x: Math.max(0, +m.x),
+          y: Math.max(0, +m.y),
+          // направление взгляда (градусы), если задано
+          ...(Number.isFinite(+m.face) && m.face !== null ? { face: (((+m.face % 360) + 360) % 360) } : {}),
+          charId: c.charId,
+          name: c.name,
+          perms: permsOf(c),
+        });
       // запросы к партии и вещам: состав партии (join, quit), общий инвентарь (put, take), передача другому (give).
       // Выполняет их приложение ведущего (net.js), ответ уходит игроку как res
       if (m.t === 'req' && m.id) {
@@ -368,6 +387,15 @@ module.exports = function initNet(ctx) {
         return evOne('req', { ...m, rid, cid: c.id, op, from: c.charId, who: c.name });
       }
       if (m.t === 'ping') return send(ws, { t: 'pong' });
+      // стол игрока: правка своего токена, урон по цели, инициатива; конец своего хода — решает стол ведущего (net.js)
+      if (m.t === 'patch' && m.tokenId && String(raw).length < 64 * 1024) {
+        if (!c.charId) return;
+        return evOne('patch', { sid: String(m.sid || '').slice(0, 40), tokenId: String(m.tokenId).slice(0, 40), f: m.f && typeof m.f === 'object' ? m.f : null, hp: Number.isFinite(+m.hp) ? +m.hp : null, init: Number.isFinite(+m.init) ? +m.init : null, log: String(m.log || '').slice(0, 2000), charId: c.charId, name: c.name, perms: permsOf(c) });
+      }
+      if (m.t === 'turn' && m.tokenId) {
+        if (!c.charId) return;
+        return evOne('turn', { tokenId: String(m.tokenId).slice(0, 40), charId: c.charId, name: c.name, perms: permsOf(c) });
+      }
       // игрок меняет ник или цвет прямо в игре
       if (m.t === 'me') {
         const base = String(m.name || '').trim().slice(0, 40);
@@ -377,6 +405,12 @@ module.exports = function initNet(ctx) {
         return pushPlayers();
       }
       // метка игрока на карте: ведущему (все его окна) и другим игрокам; не чаще трех в секунду
+      // цели игрока (клавиша T): видны ведущему и другим игрокам его цветом
+      if (m.t === 'tgts' && Array.isArray(m.ids)) {
+        const tg = { name: c.name, color: c.color, ids: m.ids.map(x => String(x).slice(0, 40)).slice(0, 20) };
+        for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'tgts', m: tg });
+        return ev('tgts', { m: tg });
+      }
       if (m.t === 'mark' && Number.isFinite(+m.x) && Number.isFinite(+m.y)) {
         if (now - (c.markT || 0) < 300) return;
         c.markT = now;
@@ -421,6 +455,7 @@ module.exports = function initNet(ctx) {
     H.chatLog = [];
     H.party = null;
     H.lore = null;
+    H.music = null;
     H.loreJ = '';
     H.hold = new Map();
     H.banned = new Set();
@@ -810,16 +845,44 @@ module.exports = function initNet(ctx) {
     if (m.t === 'table' && m.d) {
       C.big = { ...C.big, ...(m.d.big || {}) };
       C.last = m.d;
-      const pw = getPlayerWin();
-      if (!pw || pw.isDestroyed()) {
-        if (!C.autoWin) return;
+      // стол ведущего на экране «Стол» в главном окне игрока (полный интерфейс, права игрока)
+      for (const w of BrowserWindow.getAllWindows()) if (w !== getPlayerWin() && !w.isDestroyed()) w.webContents.send('net:table', m.d);
+      // первый стол после подключения — главное окно игрока само переходит на «Стол» (отдельное окно не открывается)
+      if (C.autoWin) {
         C.autoWin = false;
-        return openPlayerWindow(true);
+        ev('tableopen', {});
       }
-      return pw.webContents.send('table:data', m.d);
+      const pw = getPlayerWin();
+      if (pw && !pw.isDestroyed()) pw.webContents.send('table:data', m.d);
+      return;
     }
     if (m.t === 'chat' && m.m && typeof m.m === 'object') return ev('chat', { m: { ...m.m, net: m.m.net || '@gm' } });
     if (m.t === 'chatlog' && Array.isArray(m.list)) return ev('chatlog', { list: m.list });
+    // звук саундпада ведущего: свой файл — докачать у ведущего, затем проиграть в главном окне
+    if (m.t === 'sfx') {
+      const b = /^[a-z0-9-]+\.(mp3|wav)$/.test(String(m.b || '')) ? m.b : '',
+        a = AUD_RE.test(String(m.a || '')) ? m.a : '';
+      (async () => {
+        if (a && !fs.existsSync(path.join(dirs().AUDIODIR, a))) await fetchAsset('aud', a);
+        const pw = getPlayerWin(),
+          w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((x, y) => x.id - y.id)[0];
+        if (w) w.webContents.send('net:ev', { type: 'sfx', b, a, vol: Number(m.vol) || 1 });
+      })().catch(() => {});
+      return;
+    }
+    // музыка и обстановка ведущего: недостающие файлы — докачать у ведущего, затем включить в главном окне
+    if (m.t === 'music') {
+      const ok = x => x && AUD_RE.test(String(x.a || ''));
+      const env = (Array.isArray(m.env) ? m.env : []).filter(ok).slice(0, 16),
+        mu = ok(m.mus) ? m.mus : null;
+      (async () => {
+        for (const x of [...env, ...(mu ? [mu] : [])]) if (!fs.existsSync(path.join(dirs().AUDIODIR, x.a))) await fetchAsset('aud', x.a);
+        const pw = getPlayerWin(),
+          w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((x, y) => x.id - y.id)[0];
+        if (w) w.webContents.send('net:ev', { type: 'music', env, mus: mu });
+      })().catch(() => {});
+      return;
+    }
     // лор и хроника кампании от ведущего: книга сохраняется у игрока (одно окно), картинки скачиваются сразу
     if (m.t === 'lore' && m.d && typeof m.d === 'object' && typeof m.d.id === 'string') {
       C.lore = m.d;
@@ -840,9 +903,9 @@ module.exports = function initNet(ctx) {
       return ev('client', { status: clientStatus() });
     }
     // метка другого игрока или ведущего — в окно стола
+    if (m.t === 'tgts' && m.m && typeof m.m === 'object' && Array.isArray(m.m.ids)) return ev('tgts', { m: m.m });
     if (m.t === 'mark' && m.m && typeof m.m === 'object') {
-      const pw = getPlayerWin();
-      if (pw && !pw.isDestroyed()) pw.webContents.send('net:mark', m.m);
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('net:mark', m.m);
       return;
     }
     if (m.t === 'players') {
@@ -1160,10 +1223,17 @@ module.exports = function initNet(ctx) {
     // подпись ведущего у игроков — его цветом
     if (H.server) m = { ...m, netColor: H.color };
     if (H.server) logChat(m);
-    if (H.server && !SECRET.has(m.vis)) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m });
+    const hid = SECRET.has(m.vis) ? stub(m) : m;
+    if (H.server && hid) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: hid });
     if (C.ws) send(C.ws, { t: 'chat', m });
   });
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
+  // цели (клавиша T): у игрока — ведущему (он разошлет другим); у ведущего — всем игрокам
+  ipcMain.on('net:tgts', (_, m) => {
+    const ids = (Array.isArray(m && m.ids) ? m.ids : []).map(x => String(x).slice(0, 40)).slice(0, 20);
+    if (C.ws) send(C.ws, { t: 'tgts', ids });
+    if (H.server) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'tgts', m: { name: H.name, color: H.color, ids, gm: true } });
+  });
   // метка на карте: у игрока — ведущему; у ведущего — всем игрокам (своим цветом)
   ipcMain.on('net:mark', (_, m) => {
     if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
@@ -1182,6 +1252,32 @@ module.exports = function initNet(ctx) {
     H.lore = b;
     for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'lore', d: b, gm: H.name });
   });
+  // саундпад ведущего: встроенный звук (по имени) или свой эффект (файл звука) — всем игрокам
+  ipcMain.on('net:sfx', (_, m) => {
+    if (!H.server || !m || typeof m !== 'object') return;
+    const b = /^[a-z0-9-]+\.(mp3|wav)$/.test(String(m.b || '')) ? m.b : '',
+      a = AUD_RE.test(String(m.a || '')) ? m.a : '';
+    if (!b && !a) return;
+    const vol = Math.max(0, Math.min(1, Number(m.vol) || 1));
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'sfx', b, a, vol });
+  });
+  // музыка и обстановка ведущего: что играет сейчас (имена файлов звука и громкость) — всем игрокам и новым при входе
+  ipcMain.on('net:music', (_, m) => {
+    if (!H.server || !m || typeof m !== 'object') return;
+    const vol = v => Math.max(0, Math.min(1, Number(v) || 0));
+    const env = (Array.isArray(m.env) ? m.env : [])
+      .filter(x => x && AUD_RE.test(String(x.a || '')))
+      .slice(0, 16)
+      .map(x => ({ a: x.a, vol: vol(x.vol) }));
+    const mu = m.mus && AUD_RE.test(String(m.mus.a || '')) ? { a: m.mus.a, vol: vol(m.mus.vol), loop: !!m.mus.loop, t: Math.max(0, Number(m.mus.t) || 0) } : null;
+    H.music = { env, mus: mu, at: Date.now() };
+    const msg = musicNow();
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, msg);
+  });
+  // стол игрока: последний присланный стол ведущего (с картинками), правки и конец хода
+  ipcMain.handle('net:tableLast', () => (C.want && C.last ? { ...C.last, big: C.big } : null));
+  ipcMain.on('net:patch', (_, m) => C.ws && m && typeof m === 'object' && send(C.ws, { ...m, t: 'patch' }));
+  ipcMain.on('net:turn', (_, m) => C.ws && m && typeof m === 'object' && send(C.ws, { t: 'turn', tokenId: m.tokenId }));
   // игрок меняет ник или цвет в игре
   ipcMain.handle('net:me', (_, o = {}) => {
     if (!C.ws) return false;

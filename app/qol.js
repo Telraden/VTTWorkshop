@@ -26,6 +26,21 @@ const DEF = {
   slate: false,
   tourDone: false,
   seenVer: '',
+  // звуки бросков: стук кубов при каждом броске, грустная труба при провале (assets/sfx)
+  diceSnd: true,
+  failSnd: true,
+  // тихий щелчок у кнопок интерфейса (assets/sfx/click.wav)
+  clickSnd: true,
+  // перезарядка оружия: пистолет и автоматическое (assets/sfx/reload-*.mp3)
+  reloadSnd: true,
+  // выстрел (assets/sfx/shot-*.mp3)
+  shotSnd: true,
+  // заклинания стихий по названию (assets/sfx/spell-*.mp3)
+  spellSnd: true,
+  // общий выключатель звуков приложения
+  sfxAll: true,
+  // звон «Ваш ход» в сетевой игре
+  turnSnd: true,
 };
 const Q = { ...DEF };
 // варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
@@ -122,6 +137,27 @@ function settingsHtml() {
     rng('scale', 'Масштаб интерфейса') +
     '<p class="muted small">То же делают Ctrl+колесо мыши и Ctrl+= / Ctrl+−; Ctrl+0 возвращает обычный размер.</p>' +
     rng('sheetText', 'Размер текста листа', 'Только лист персонажа: остальной интерфейс не меняется') +
+    '<h3>Звуки</h3>' +
+    chk(
+      'sfxAll',
+      'Звуки приложения',
+      'Общий выключатель: кубы, провал, атаки, заклинания, перезарядка, щелчки. Саундпад ведущего играет всегда'
+    ) +
+    chk('diceSnd', 'Звук кубов', 'Стук кубов при каждом броске') +
+    chk('failSnd', 'Звук провала', 'Грустная труба, когда бросок провален') +
+    chk(
+      'shotSnd',
+      'Звук атаки',
+      'Выстрел (револьвер, пистолет, дробовик, винтовка, автомат, лук, арбалет) и удар (клинки, ножи и кинжалы, топоры и палицы)'
+    ) +
+    chk(
+      'spellSnd',
+      'Звук заклинаний',
+      'Заклинания и атаки стихий по названию: огонь, молния, лед, вода, земля, воздух, тайная сила, святая и темная магия'
+    ) +
+    chk('reloadSnd', 'Звук перезарядки', 'Перезарядка: свой звук у револьвера, дробовика, пистолета и автоматического оружия') +
+    chk('turnSnd', 'Звук хода', 'Сетевая игра: короткий звон, когда наступает ход вашего персонажа') +
+    chk('clickSnd', 'Звук щелчков', 'Тихий щелчок у кнопок, вкладок и переключателей (карта стола не щелкает)') +
     '<h3>Доступность</h3>' +
     chk('noAnim', 'Без анимаций', 'Плавные переходы, мерцание света и погода на столе отключаются') +
     `<p class="muted small">По умолчанию — как задано в системе${sysStill() ? ' (сейчас система просит меньше движения)' : ''}.</p>` +
@@ -242,4 +278,35 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
     childList: true,
     subtree: true,
   });
+}
+// звук щелчков интерфейса: кнопки, вкладки, переключатели; не чаще раза в 40 мс; под автоматическими проверками — тихо
+{
+  let clickA = null,
+    clickT = 0;
+  if (typeof document !== 'undefined')
+    document.addEventListener(
+      'pointerdown',
+      e => {
+        if (e.button !== 0 || Q.clickSnd === false || (typeof navigator !== 'undefined' && navigator.webdriver)) return;
+        const el =
+          e.target.closest &&
+          e.target.closest(
+            'button, [role="tab"], [role="button"], summary, label.chk, select, input[type="checkbox"], input[type="radio"]'
+          );
+        if (!el || el.disabled) return;
+        const now = Date.now();
+        if (now - clickT < 40) return;
+        clickT = now;
+        try {
+          clickA = clickA || new Audio('assets/sfx/click.wav');
+          clickA.volume = 0.25;
+          clickA.currentTime = 0;
+          const p = clickA.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (err) {
+          /* без звука */
+        }
+      },
+      true
+    );
 }

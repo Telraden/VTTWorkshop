@@ -109,6 +109,9 @@ function fromNet(m) {
   };
   if (/^#[0-9a-f]{6}$/i.test(m.netColor || '')) x.netColor = m.netColor;
   for (const k of ['title', 'expr', 'verdict', 'detail', 'text', 'to']) if (m[k] !== undefined) x[k] = s(m[k]);
+  if (m.dmg !== undefined) x.dmg = s(m.dmg).slice(0, 80);
+  if (m.hidden) x.hidden = 1;
+  if (m.reveal) x.reveal = 1;
   if (m.total !== undefined) x.total = s(m.total).slice(0, 40);
   if (m.parts) x.parts = safeParts(m.parts);
   if (!x.id) delete x.id;
@@ -118,7 +121,16 @@ async function add(m, remote) {
   await load();
   if (m && m.net) m = fromNet(m);
   const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), ...m };
-  if (msgs.some(y => y.id === x.id)) return;
+  // открытый позже скрытый бросок заменяет запись «??? скрыто» с тем же номером
+  const was = msgs.findIndex(y => y.id === x.id);
+  if (was >= 0) {
+    if (!x.reveal) return;
+    delete x.hidden;
+    msgs[was] = x;
+    persist();
+    if (open) draw(true);
+    return;
+  }
   msgs.push(x);
   if (msgs.length > MAX) msgs.splice(0, msgs.length - MAX);
   if (!remote && x.vis !== 'self') {
@@ -143,12 +155,25 @@ function card(m) {
     m.vis && m.vis !== 'open' && VIS_NAME[m.vis]
       ? `<span class="ch-vis ${esc(m.vis)}" title="${esc(VIS.find(v => v[0] === m.vis)[3])}">${esc(VIS_NAME[m.vis])}</span>`
       : '';
+  // скрытый бросок другого участника: был, но без чисел
+  if (m.kind === 'roll' && m.hidden)
+    return HTM`<li class="ch-m ch-roll sec" data-chmsg="${esc(m.id)}">${head(m, vb)}<div class="ch-title">Скрытый бросок</div><div class="ch-res"><b class="ch-total">???</b></div><small class="muted">Результат видит ${m.vis === 'blind' ? 'только ведущий' : 'ведущий'}</small></li>`;
   if (m.kind === 'roll')
     return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
       <div class="ch-title">${esc(m.title || '')}</div>${m.expr ? `<div class="ch-expr">${esc(m.expr)}</div>` : ''}\
       <div class="ch-res"><span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${
         m.verdict ? `<div class="ch-ver ${/провал/i.test(m.verdict) ? 'bad' : 'ok'}">${esc(m.verdict)}</div>` : ''
-      }${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}</li>`;
+      }${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}${
+        // свой скрытый бросок: открыть всем (у игроков «??? скрыто» сменится результатом)
+        (m.vis === 'gm' || m.vis === 'blind') && !m.net
+          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-chopen="${esc(m.id)}">Открыть всем</button></div>`
+          : ''
+      }${
+        // атака оружием: урон прямо из записи (как карточка атаки в Foundry); при провале не показывается
+        m.dmg && !/провал/i.test(m.verdict || '')
+          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}">Урон ${esc(m.dmg)}</button></div>`
+          : ''
+      }</li>`;
   const cls = { me: 'ch-me', ooc: 'ch-ooc', w: 'ch-w', sys: 'ch-sys' }[m.kind] || '';
   const badge =
     (m.kind === 'w' ? `<span class="ch-vis gm">шепот${m.to ? ': ' + esc(m.to) : ''}</span>` : '') +
@@ -266,6 +291,16 @@ async function send(line, who) {
   toast(`Нет такой команды: /${c}. Список — /помощь`, 'bad');
 }
 // удалить одну запись (во всех окнах)
+// скрытый бросок — всем: здесь видимость «всем», по сети — та же запись с пометкой reveal
+function reveal(id) {
+  const m = (msgs || []).find(x => x.id === id);
+  if (!m) return;
+  m.vis = 'open';
+  persist();
+  if (BC) BC.postMessage({ ...m, reveal: 1 });
+  if (api.netChat) api.netChat({ ...m, reveal: 1 });
+  if (open) draw(true);
+}
 function delMsg(id, remote) {
   if (!msgs) return;
   const i = msgs.findIndex(m => m.id === id);
@@ -307,13 +342,15 @@ document.addEventListener('vtt-roll', e => {
     vis: r.vis || 'open',
     parts: r.parts ? partsHTML(r.parts) : '',
     detail: r.detail || '',
+    ...(r.dmg ? { dmg: String(r.dmg).slice(0, 80) } : {}),
   });
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('#chatBtn, [data-chact], [data-chvis], [data-chdel]');
+  const b = e.target.closest('#chatBtn, [data-chact], [data-chvis], [data-chdel], [data-chopen]');
   if (!b) return;
   if (b.id === 'chatBtn') return toggle();
   if (b.dataset.chdel) return delMsg(b.dataset.chdel);
+  if (b.dataset.chopen) return reveal(b.dataset.chopen);
   if (b.dataset.chvis) {
     Dice.vis = b.dataset.chvis;
     api.kvSet('chat-vis', Dice.vis);
@@ -401,6 +438,7 @@ const Chat = {
   add,
   load,
   textOf,
+  reveal,
   get msgs() {
     return msgs || [];
   },

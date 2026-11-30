@@ -19,3 +19,6 @@ design/art-gemini/current/
 design/art-gemini/*.zip
 design/icons-v2/*.zip
 design/ui-audit/
+
+# модули Foundry (обзор — design/foundry-modules/README.md): 0,9 ГБ, только для справки — не в репозиторий
+design/foundry-modules/modules/

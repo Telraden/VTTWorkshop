@@ -53,9 +53,24 @@ function makeEvents(T) {
   }
   // ---------- обработчики панелей стола ----------
   // нажатия кнопок в панелях и на полотне стола
+  // стол игрока в сетевой игре: разрешенные кнопки (как права игрока в Foundry); остальное делает ведущий
+  const NETP_OK =
+    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tov|tcsk|hslot|hset|thbsk)$/;
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    if (TS.netp) {
+      const keys = Object.keys(b.dataset);
+      if (keys.length && !keys.some(k => NETP_OK.test(k))) return toast('Это делает ведущий');
+      if (b.dataset.ttool && !['select', 'measure', 'ping'].includes(b.dataset.ttool)) return toast('Это делает ведущий');
+      // «Следующий» у игрока — закончить свой ход: ведущий передаст ход дальше
+      if (b.dataset.tcnext || b.dataset.tcnext2) {
+        const A = TS.sc.combat && TS.sc.combat.active && TS.sc.tokens.find(q => q.id === TS.sc.combat.active);
+        if (!A || !T.netOwn(A)) return toast('Ход передает ведущий — сейчас ход не твоего токена');
+        if (api.netTurn) api.netTurn({ tokenId: A.id });
+        return toast('Ход закончен — ведущий передаст его дальше');
+      }
+    }
     if (b.dataset.ttool) {
       // «Линейка» в группе «Токены» — инструмент шаблонов с формой «линия»
       if (b.dataset.tsubm) TS.mShape = b.dataset.tsubm;
@@ -490,6 +505,24 @@ function makeEvents(T) {
       toast(n ? `В бой добавлено: ${n}` : 'Выбранные уже в бою');
       save();
       return panel();
+    }
+    // строка боя: перейти к токену; метка на нем для всех (в сетевой игре — и у игроков)
+    if (b.dataset.tcgo || b.dataset.tcping) {
+      const t = TS.sc.tokens.find(x => x.id === (b.dataset.tcgo || b.dataset.tcping));
+      if (!t) return;
+      centerOn(t);
+      if (b.dataset.tcping) {
+        const [x, y] = T.tc(t);
+        if (G$.Table && G$.Table.mark) G$.Table.mark({ x, y, sid: TS.sc.id, name: TS.netName || '', color: TS.netColor || '' });
+        if (api.netMark) api.netMark({ x, y, sid: TS.sc.id });
+      }
+      return;
+    }
+    if (b.dataset.tsplatclr) {
+      TS.sc.splats = [];
+      save();
+      panel();
+      return draw();
     }
     if (b.dataset.tchide) {
       const t = TS.sc.tokens.find(x => x.id === b.dataset.tchide);
@@ -1048,6 +1081,7 @@ function makeEvents(T) {
         if (t.dataset.ts === 'autoDown' && t.checked) T.multi.autoDown();
         panel();
       }
+      if (/^fac/.test(t.dataset.ts)) draw();
       if (t.dataset.ts === 'outdoor') {
         T.syncSun();
         panel();

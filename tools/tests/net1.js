@@ -125,13 +125,25 @@ const PORT = 30991;
     ok('чат: сообщение ведущего у игрока', await wait(() => p.evaluate(() => VTT.Chat.msgs.some(m => m.text === 'привет от ведущего'))));
     await new Promise(r => setTimeout(r, 600));
     ok('чат: скрытый бросок ведущего игроку не ушел', !(await p.evaluate(() => VTT.Chat.msgs.some(m => m.text === 'тайный бросок'))));
+    // скрытый бросок ведущего: у игрока «??? скрыто» без чисел; «Открыть всем» — результат
+    await h.evaluate(() => VTT.Chat.add({ id: 'hidroll1', kind: 'roll', who: 'Мастер', title: 'Тайна', total: 17, vis: 'gm' }));
+    ok(
+      'чат: скрытый бросок ведущего у игрока — без чисел',
+      await wait(() => p.evaluate(() => VTT.Chat.msgs.some(m => m.id === 'hidroll1' && m.hidden && m.total === undefined)))
+    );
+    await h.evaluate(() => VTT.Chat.reveal('hidroll1'));
+    ok(
+      'чат: «Открыть всем» — у игрока результат',
+      await wait(() => p.evaluate(() => VTT.Chat.msgs.some(m => m.id === 'hidroll1' && !m.hidden && String(m.total) === '17')))
+    );
     // стол: состояние ведущего → окно игроков у игрока
     await h.evaluate(() =>
       api.tablePush({ scene: { id: 's1', name: 'Сцена сети', tokens: [] }, big: {}, chars: {}, pscenes: [], lead: 's1' })
     );
     ok(
-      'стол: у игрока открылось окно стола',
-      await wait(() => pl.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length >= 2))
+      'стол: главное окно игрока само перешло на «Стол», отдельное окно не открылось',
+      (await wait(() => p.evaluate(() => VTT.state.view === 'table'))) &&
+        (await pl.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1
     );
     // картинка с сервера ведущего: у игрока ее нет, протокол берет у ведущего и сохраняет
     const got = await p.evaluate(
@@ -608,6 +620,138 @@ const PORT = 30991;
       await wait(async () => (await histName(h)).includes('Офлайн-2') && (await histName(p)).includes('Офлайн-2')),
       JSON.stringify(await histName(h))
     );
+    // стол игрока в приложении (как в Foundry: тот же стол, права игрока): сцена ведущего без скрытого, свой токен двигается
+    // и поворачивается, урон по чужой цели — по разрешению «Урон по целям», «Закончить ход» передает ход
+    await h.evaluate(async () => {
+      VTT.go('table');
+      await new Promise(r => setTimeout(r, 1500));
+      const D = VTT.Table._dbg(),
+        sc = D.sc;
+      // токены — по клеткам сетки сцены (ведущий ставит ход в клетку)
+      const g = sc.grid.size;
+      sc.tokens.push(
+        { id: 'tp-hero', name: 'Герой', charId: 'n-hero', x: g * 2, y: g * 2, size: 1 },
+        { id: 'tp-orc', name: 'Орк', x: g * 6, y: g * 2, size: 1, hp: { v: 20, max: 20 } },
+        { id: 'tp-hid', name: 'Засада', x: g * 8, y: g * 4, size: 1, hidden: true }
+      );
+      sc.combat = {
+        on: true,
+        round: 1,
+        list: [
+          { tid: 'tp-hero', init: 12 },
+          { tid: 'tp-orc', init: 10 },
+        ],
+        active: 'tp-hero',
+        mode: 'init',
+      };
+      document.querySelector('.tb-first') && document.querySelector('.tb-first').remove();
+      VTT.Table.kit.save(true);
+      VTT.Table.kit.draw();
+    });
+    await p.evaluate(() => VTT.go('table'));
+    ok(
+      'стол игрока: экран «Стол» показывает стол ведущего в роли игрока',
+      await wait(
+        () => p.evaluate(() => !!document.querySelector('.tb.netp') && VTT.Table._dbg().sc.tokens.some(t => t.id === 'tp-orc')),
+        15000
+      )
+    );
+    const pv = await p.evaluate(() => {
+      const D = VTT.Table._dbg();
+      return {
+        hid: D.sc.tokens.some(t => t.id === 'tp-hid'),
+        walls:
+          !!document.querySelector('.tb.netp [data-ttool="walls"]') &&
+          getComputedStyle(document.querySelector('.tb.netp [data-ttool="walls"]')).display !== 'none',
+        tabs: [...document.querySelectorAll('.tb-tabs [data-ttab]')].map(b => b.dataset.ttab).join(','),
+      };
+    });
+    ok('стол игрока: скрытого токена нет, инструментов ведущего не видно', !pv.hid && !pv.walls, JSON.stringify(pv));
+    ok(
+      'стол игрока: вкладки игрока — чат, бой, токен, справочник, звук, настройки',
+      pv.tabs === 'chat,combat,token,comp,music,settings',
+      pv.tabs
+    );
+    // ход и поворот своего токена
+    await p.evaluate(() => {
+      const D = VTT.Table._dbg(),
+        t = D.sc.tokens.find(x => x.id === 'tp-hero');
+      // ровно на клетку вправо: ведущий ставит ход в клетку сетки
+      window.__nx = t.x + D.sc.grid.size;
+      t.x = window.__nx;
+      t.face = 90;
+      VTT.Table.kit.save();
+    });
+    const nx = await p.evaluate(() => window.__nx);
+    ok(
+      'стол игрока: ход и поворот своего токена дошли до ведущего',
+      await wait(() =>
+        h.evaluate(nx => (t => t && t.x === nx && t.face === 90)(VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-hero')), nx)
+      ),
+      JSON.stringify({
+        host: await h.evaluate(() => (t => t && { x: t.x, face: t.face })(VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-hero'))),
+        me: await p.evaluate(() => ({
+          ch: VTT.Table._dbg().ts.netChar,
+          perms: VTT.Table._dbg().ts.netPerms,
+          own: VTT.Table.netOwn(VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-hero')),
+          patch: !!api.netPatch,
+        })),
+      })
+    );
+    // чужой токен: игрок не двигает его — у ведущего на месте
+    await p.evaluate(() => {
+      const t = VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc');
+      t.x += VTT.Table._dbg().sc.grid.size * 3;
+      VTT.Table.kit.save();
+    });
+    await new Promise(r => setTimeout(r, 900));
+    ok(
+      'стол игрока: чужой токен игрок не сдвинет',
+      await h.evaluate(() => (D => D.sc.tokens.find(x => x.id === 'tp-orc').x === D.sc.grid.size * 6)(VTT.Table._dbg()))
+    );
+    // урон по чужой цели: без разрешения — не сам, с разрешением «Урон по целям» — сам
+    await p.evaluate(() => {
+      const t = VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc');
+      t.hp.v = 14;
+      VTT.Table.kit.save();
+    });
+    await new Promise(r => setTimeout(r, 900));
+    ok(
+      'стол игрока: урон без разрешения ведущего не применяется сам',
+      (await h.evaluate(() => VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc').hp.v)) === 20
+    );
+    await h.evaluate(() => api.netPerms('', { dmg: true }));
+    await new Promise(r => setTimeout(r, 400));
+    await p.evaluate(() => {
+      const t = VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc');
+      t.hp.v = Math.max(0, t.hp.v - 5);
+      VTT.Table.kit.save();
+    });
+    ok(
+      'стол игрока: с разрешением «Урон по целям» урон применяется',
+      await wait(() => h.evaluate(() => VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc').hp.v === 15))
+    );
+    // конец своего хода
+    await p.evaluate(() => api.netTurn({ tokenId: 'tp-hero' }));
+    ok(
+      'стол игрока: «Закончить ход» передает ход дальше',
+      await wait(() => h.evaluate(() => VTT.Table._dbg().sc.combat.active === 'tp-orc'))
+    );
+    // музыка и обстановка ведущего: файл докачивается у ведущего, у игрока играет с его громкостью
+    const aud = 'a1b2c3d4e5f6a7b8c9d0.wav';
+    fs.mkdirSync(path.join(udH, 'audio'), { recursive: true });
+    fs.copyFileSync(path.join(__dirname, 'fixtures', 'beep.wav'), path.join(udH, 'audio', aud));
+    await h.evaluate(a => api.netMusic({ env: [{ a, vol: 0.5 }], mus: { a, vol: 0.7, loop: true, t: 0 } }), aud);
+    ok(
+      'звук ведущего: музыка и обстановка доходят до игрока, файл докачан',
+      await wait(
+        () =>
+          fs.existsSync(path.join(udP, 'audio', aud)) &&
+          p.evaluate(() => /Играет музыка/.test(VTT.Sound._netText ? VTT.Sound._netText() : ''))
+      )
+    );
+    await h.evaluate(() => api.netMusic({ env: [], mus: null }));
+    ok('звук ведущего: «тишина» у ведущего — тишина у игрока', await wait(() => p.evaluate(() => VTT.Sound._netText() === '')));
     await h.evaluate(() => api.netHostStop());
     // экран «Сетевая игра» открывается и рисуется без ошибок
     await h.evaluate(() => VTT.go('net'));

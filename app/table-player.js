@@ -14,12 +14,21 @@ function makePlayer(T) {
   // слово вместо полосок у токена противника; null — показывать как обычно
   function hpWord(t, sc = TS.sc) {
     const m = sc.hpWords;
-    if (!TS.player || !m || isPC(t) || (m === 'combat' && !sc.combat.on)) return null;
+    if (!TS.player || !m || /^seg/.test(m) || isPC(t) || (m === 'combat' && !sc.combat.on)) return null;
     const max = t.hp && Number(t.hp.max);
     if (!max) return null;
     const k = (Number(t.hp.v) || 0) / max;
     if (k <= 0) return 'повержен';
     return (HP_WORDS.find(([f]) => (f === 1 ? k >= 1 : k > f)) || HP_WORDS[3])[1];
+  }
+  // приблизительное здоровье противника: сколько из четырех делений полосы заполнено (по мотивам barbrawl); null — как обычно
+  function hpSeg(t, sc = TS.sc) {
+    const m = sc.hpWords;
+    if (!TS.player || !/^seg/.test(m || '') || isPC(t) || (m === 'segc' && !sc.combat.on)) return null;
+    const max = t.hp && Number(t.hp.max);
+    if (!max) return null;
+    const k = Math.max(0, (Number(t.hp.v) || 0) / max);
+    return k <= 0 ? 0 : Math.max(1, Math.min(4, Math.ceil(k * 4)));
   }
   // слово под токеном, на месте полосок
   function drawWord(t, w, cx, s) {
@@ -144,6 +153,6 @@ function makePlayer(T) {
     clearTimeout(box._t);
     box._t = setTimeout(() => (box.hidden = true), 5000);
   }
-  return { hpWord, drawWord, ribbonHTML, ribbon, curtain, rollPlaque };
+  return { hpWord, hpSeg, drawWord, ribbonHTML, ribbon, curtain, rollPlaque };
 }
 export { makePlayer, HP_WORDS };

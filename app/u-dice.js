@@ -1,5 +1,6 @@
 import { G$ } from './reg.js';
-import { $, HTM, esc, h, icon, sign, toast } from './u-base.js';
+import { $, HTM, esc, h, icon, sfx, sign, toast } from './u-base.js';
+import { Ammo } from './u-ammo.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Кубы для всех систем: Fate 4dF, d20 (D&D, PF2e) с преимуществом и степенями успеха, 3d6 под цель (GURPS), любые выражения 2d6+3, 4d6kh3, d100.
@@ -113,6 +114,11 @@ function partsHTML(parts) {
     .join('');
 }
 
+// звуки броска (настройки «Удобств»): стук кубов; при провале после него — грустная труба
+function rollSound(verdict) {
+  sfx('dice.mp3', 0.6, 'diceSnd');
+  if (/провал/i.test(verdict)) setTimeout(() => sfx('fail.mp3', 0.5, 'failSnd'), 450);
+}
 // spec: {title, kind:'fate'|'d20'|'gurps'|'expr', mod, expr, adv:1|-1, dc, target, detail, system}
 // минимум урона GURPS по типу (Basic Set, с. 378): дробящий — не ниже 0, любой другой — не ниже 1
 const dmgMin = str => {
@@ -158,6 +164,10 @@ function rollAny(spec) {
   rollLog.length = Math.min(rollLog.length, 50);
   Dice.cur = r;
   showRoll();
+  rollSound(r.log.v || '');
+  // атака оружием с листа: выстрел или взмах (название оружия — до двоеточия в заголовке)
+  if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk')) Ammo.attackSfx({ name: String(spec.title || '').split(':')[0] });
+  else Ammo.spellSfx(spec.title);
   $('#dice').hidden = false;
   trayLog();
   // бросок — в чат и окно игроков: кто видит — spec.vis или режим чата (открыто, только мастеру, вслепую)
@@ -178,6 +188,8 @@ function rollAny(spec) {
         expr: k === 'gurps' ? '3d6 против ' + spec.target : k === 'd20' ? 'd20' : spec.expr || '',
         parts: r.res.parts,
         detail: r.detail || '',
+        // урон оружия: кнопка «Урон» в записи чата
+        dmg: spec.dmg || '',
         t: Date.now(),
       },
     })

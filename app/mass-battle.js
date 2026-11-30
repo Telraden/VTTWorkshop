@@ -1,4 +1,4 @@
-import { HTM, clone, sign, toast, uid } from './util.js';
+import { HTM, clone, sign, toast, uid, sfx } from './util.js';
 import { ST, TR } from './mass-data.js';
 import {
   M,
@@ -510,9 +510,10 @@ export function wmd(kind, k, tlAtk) {
   );
   const nm = T.map(A => A.name).join(' + ');
   let line;
-  if (kind === 'nuke')
+  if (kind === 'nuke') {
+    sfx('nuke.mp3', 0.7, 'shotSnd');
     line = `Ядерный удар по «${nm}»: уничтожено элементов ${hit} из ${n} (90%, герметичные 40%). Силы тылового обеспечения уничтожены.`;
-  else {
+  } else {
     B.chem = B.chem || {};
     const o = k === 'a' ? 'b' : 'a';
     if (B.chem[k + 'Used']) {

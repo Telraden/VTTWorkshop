@@ -50,6 +50,15 @@ function notes(t, sc = TS.sc) {
     if (ONGOING.has(c.id)) s += ' — действует каждый ход';
     out.push([s, c.rounds === 1 || ONGOING.has(c.id) || c.id === 'concentration']);
   }
+  // PF2: сколько действий в этот ход (3, +1 при «Ускорен», минус «Замедлен» и «Оглушен» со значением)
+  if (eng === 'pf2e') {
+    const val = id => {
+        const c = G$.Conds.get(h).find(x => x.id === id);
+        return c ? Number(c.n) || 1 : 0;
+      },
+      n = Math.max(0, 3 + (val('quickened') ? 1 : 0) - val('slowed') - val('stunned'));
+    out.unshift([`Действий в этот ход: ${n}`, n < 3]);
+  }
   if (t.reload && t.reload.left > 0) out.push([`Перезарядка: осталось ходов — ${t.reload.left}`, true]);
   // боезапас: оружие, к которому привязан магазин
   const eq = ch ? ch.data.equip || [] : [];
@@ -190,6 +199,29 @@ function logTick(sc) {
 // ---------- наблюдение ----------
 let last; // ключ прошлого хода; undefined — стол только что открыт (идущий ход не напоминается заново)
 let lastOn = false;
+// конец хода PF2: продолжительный урон — напоминание бросить урон и чистая проверка КС 15 (успех снимает состояние)
+function turnEnd(sc, id) {
+  const t = sc.tokens.find(x => x.id === id),
+    ch = charOf(t),
+    h = ch ? ch.data : t;
+  if (!t || G$.Conds.eng(ch ? ch.system : sc.csys) !== 'pf2e' || !G$.Conds.has(h, 'persistent')) return;
+  const d = 1 + Math.floor(Math.random() * 20),
+    ok = d >= 15;
+  if (ok) G$.Conds.remove(h, 'persistent');
+  if (G$.Chat)
+    G$.Chat.add({
+      kind: 'sys',
+      who: 'Конец хода: ' + (t.name || 'Токен'),
+      text: `Продолжительный урон: брось урон. Чистая проверка КС 15: ${d} — ${ok ? 'урон прекратился, состояние снято' : 'урон продолжается'}`,
+      vis: t.charId ? 'open' : 'gm',
+    });
+  if (ok) {
+    if (ch) api.charSave(ch);
+    const K = kit();
+    if (K && K.save) K.save();
+    if (K && K.draw) K.draw();
+  }
+}
 function tick() {
   const sc = TS.sc,
     live = !!(TS.root && TS.root.isConnected && !TS.player && sc && sc.combat);
@@ -203,8 +235,10 @@ function tick() {
   const C = sc.combat,
     key = C.on && C.active ? [sc.id, sc.enc || '', C.round, C.active].join('|') : '';
   if (key !== last) {
-    const first = last === undefined;
+    const first = last === undefined,
+      prevId = !first && last ? last.split('|')[3] : '';
     last = key;
+    if (prevId) turnEnd(sc, prevId);
     hideBubble();
     timerReset();
     if (key && !first && G$.Qol.get('remind')) {

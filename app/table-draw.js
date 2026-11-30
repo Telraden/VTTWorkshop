@@ -4,6 +4,7 @@ import { Conds } from './conds.js';
 import { TS } from './table-state.js';
 import { MAN } from './combat.js';
 import { sideColor } from './token-side.js';
+import { Facing } from './table-facing.js';
 // Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 // цвет метки: #rrggbb → [r, g, b]; чужое значение — бирюзовый
@@ -130,6 +131,9 @@ function makeDraw(T) {
     }
     drawAuras();
     T.travel.drawRoutes();
+    splats();
+    drawTurnStart();
+    bossBar();
     for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc || t.party) drawToken(t);
     // разведанное копится, даже когда ведущий не смотрит туман: иначе в сохранение ушла бы старая канва
     // (когда туман не показан, считаем с задержкой, чтобы не тормозить перетаскивание)
@@ -516,6 +520,135 @@ function makeDraw(T) {
     TS.ctx.stroke();
     TS.ctx.restore();
   }
+  // полоса босса вверху стола (по мотивам bossbar): у токенов с отметкой «Босс»; игрок видит полосу без чисел
+  let bossKey = '';
+  function bossBar() {
+    // над картой: блок холста задает координаты (корень стола их не задает)
+    const root = TS.cv && TS.cv.parentElement;
+    if (!root) return;
+    const L = TS.sc.tokens.filter(t => t.boss && !(t.hidden && TS.player)),
+      rows = L.map(t => {
+        const b = tokenBars(t)[0];
+        return { id: t.id, name: t.name || 'Босс', v: b ? Number(b.v) || 0 : null, max: b ? Number(b.max) || 0 : 0 };
+      }),
+      key = JSON.stringify([rows, !!TS.player]);
+    let el = root.querySelector('.tb-boss');
+    // блок могли перерисовать — тогда полосу ставим заново
+    if (key === bossKey && (el || !rows.length)) return;
+    bossKey = key;
+    if (!rows.length) return el && el.remove();
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tb-boss';
+      el.setAttribute('aria-label', 'Здоровье босса');
+      root.appendChild(el);
+    }
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    el.innerHTML = rows
+      .map(r => {
+        const p = r.max ? Math.max(0, Math.min(100, (r.v / r.max) * 100)) : 100;
+        return `<div class="tb-boss-r" data-boss="${esc(r.id)}"><b>${esc(r.name)}</b><span class="tb-boss-b"><i style="width:${p.toFixed(1)}%"></i></span>${
+          TS.player || r.v == null ? '' : `<small>${r.v} / ${r.max}</small>`
+        }</div>`;
+      })
+      .join('');
+  }
+  // пятна под ранеными (по мотивам splatter, в холодной палитре): включаются в настройках сцены; хиты упали — новое пятно
+  const hpSeen = new Map();
+  function splats() {
+    const sc = TS.sc;
+    if (!sc.splat) return void hpSeen.clear();
+    if (!TS.player)
+      for (const t of sc.tokens) {
+        const b = tokenBars(t)[0];
+        if (!b || !b.max) continue;
+        const k = t.id + '|' + sc.id,
+          was = hpSeen.get(k),
+          v = Number(b.v) || 0;
+        hpSeen.set(k, v);
+        if (was === undefined || v >= was) continue;
+        const [cx, cy] = T.tc(t),
+          r = (t.size * T.cell()) / 2;
+        sc.splats = (sc.splats || [])
+          .concat({
+            x: Math.round(cx + (Math.random() - 0.5) * r * 0.6),
+            y: Math.round(cy + (Math.random() - 0.5) * r * 0.6),
+            r: Math.round(r * (0.45 + Math.min(1, (was - v) / b.max) * 0.6)),
+            s: Math.floor(Math.random() * 1e6),
+            c: sc.splat,
+          })
+          .slice(-120);
+        if (T.save) setTimeout(T.save, 0);
+      }
+    const col = { on: [70, 90, 190], ink: [60, 50, 150], frost: [80, 170, 210] },
+      c = TS.ctx;
+    for (const p of sc.splats || []) {
+      const [r, g, b] = col[p.c] || col.on;
+      let q = p.s;
+      const rnd = () => (q = (q * 9301 + 49297) % 233280) / 233280;
+      c.fillStyle = `rgba(${r},${g},${b},0.38)`;
+      c.beginPath();
+      c.arc(p.x, p.y, p.r * 0.55, 0, 7);
+      for (let i = 0; i < 7; i++) {
+        const a = rnd() * 6.28,
+          d = p.r * (0.3 + rnd() * 0.7);
+        c.moveTo(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
+        c.arc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.r * (0.08 + rnd() * 0.2), 0, 7);
+      }
+      c.fill();
+    }
+  }
+  // уголки-прицел вокруг точки
+  function corners(cx, cy, R, k, color, w) {
+    const c = TS.ctx;
+    c.save();
+    c.strokeStyle = color;
+    c.lineWidth = w / TS.view.s;
+    c.beginPath();
+    for (const [sx, sy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      c.moveTo(cx + sx * R, cy + sy * (R - k));
+      c.lineTo(cx + sx * R, cy + sy * R);
+      c.lineTo(cx + sx * (R - k), cy + sy * R);
+    }
+    c.stroke();
+    c.restore();
+  }
+  // в бою: откуда ходящий начал ход — пунктирный круг и линия до токена (видно, сколько уже прошел)
+  function drawTurnStart() {
+    const C = TS.sc.combat;
+    if (!C || !C.on || !C.active || TS.sc.turnStart === false) return;
+    const at = TS.sc.tokens.find(t => t.id === C.active);
+    if (!at) return;
+    const S = TS.turnStart;
+    if (!S || S.id !== C.active || S.sid !== TS.sc.id || S.r !== C.round) {
+      TS.turnStart = { id: C.active, sid: TS.sc.id, r: C.round, x: at.x, y: at.y };
+      return;
+    }
+    if ((at.hidden && TS.player) || (at.x === S.x && at.y === S.y)) return;
+    const [ax, ay] = T.tc(at),
+      [sx, sy] = T.tc({ ...at, x: S.x, y: S.y }),
+      r = (at.size * T.cell()) / 2 - 2,
+      c = TS.ctx,
+      k = 1 / TS.view.s;
+    c.save();
+    c.setLineDash([6 * k, 5 * k]);
+    c.lineWidth = 2 * k;
+    c.strokeStyle = 'rgba(52,214,200,0.75)';
+    c.beginPath();
+    c.arc(sx, sy, r, 0, 7);
+    c.stroke();
+    c.globalAlpha = 0.5;
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(ax, ay);
+    c.stroke();
+    c.restore();
+  }
   function drawToken(t, over) {
     if (t.hidden && TS.player) return;
     const s = t.size * T.cell(),
@@ -560,6 +693,46 @@ function makeDraw(T) {
     TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
     TS.ctx.stroke();
     // сетевая игра: персонаж подключенного игрока — тонкое внешнее кольцо цвета этого игрока
+    // направление взгляда: стрелка у края токена; у выделенного (или у всех — настройка сцены) — сектора: перед, бока, тыл
+    if (Facing.has(t)) {
+      const c = TS.ctx,
+        f = Number(t.face),
+        vs = Math.min(1, TS.view.s),
+        sel = t === TS.sel || (Array.isArray(TS.multi) && TS.multi.includes(t));
+      if (sel || TS.sc.faceAll) {
+        const R = s / 2 + s * 0.9,
+          h = Facing.half(t),
+          seg = (mid, half, [r, g, b], a) => {
+            c.beginPath();
+            Facing.wedge(c, cx, cy, R, mid, half);
+            c.fillStyle = `rgba(${r},${g},${b},${a})`;
+            c.fill();
+            c.strokeStyle = `rgba(${r},${g},${b},${Math.min(1, a * 5)})`;
+            c.lineWidth = 1.5 / vs;
+            c.stroke();
+          },
+          K = Facing.COL;
+        // перед — дуга зрения (с Peripheral Vision шире), бока и тыл — по углам гекса
+        seg(f + 180, 60, K.back, 0.1);
+        seg(f + 90, 30, K.side, 0.1);
+        seg(f - 90, 30, K.side, 0.1);
+        seg(f, Math.min(h, 180), K.front, 0.14);
+      }
+      // стрелка: треугольник на краю токена
+      const a = ((f - 90) * Math.PI) / 180,
+        r0 = s / 2 + 1 / vs,
+        w = Math.max(5, s * 0.13);
+      c.beginPath();
+      c.moveTo(cx + Math.cos(a) * (r0 + w * 1.3), cy + Math.sin(a) * (r0 + w * 1.3));
+      c.lineTo(cx + Math.cos(a + 0.32) * r0, cy + Math.sin(a + 0.32) * r0);
+      c.lineTo(cx + Math.cos(a - 0.32) * r0, cy + Math.sin(a - 0.32) * r0);
+      c.closePath();
+      c.fillStyle = 'rgba(52,214,200,0.95)';
+      c.fill();
+      c.strokeStyle = 'rgba(4,20,24,0.9)';
+      c.lineWidth = 1 / vs;
+      c.stroke();
+    }
     const own = t.charId && TS.netOwners && TS.netOwners[t.charId];
     if (own) {
       const [r, g, b] = rgbOf(own);
@@ -597,8 +770,19 @@ function makeDraw(T) {
     }
     // полоски: стресс и мана для персонажей FoM2, хиты для статистов; у игроков противник может показывать слово вместо них
     const word = T.hpWord(t),
-      bars = word ? [] : tokenBars(t);
+      seg = word || !T.hpSeg ? null : T.hpSeg(t),
+      bars = word || seg != null ? [] : tokenBars(t);
     if (word) T.drawWord(t, word, cx, s);
+    if (seg != null) {
+      const bw = s * 0.8,
+        gap = Math.max(1, s * 0.02),
+        sw = (bw - gap * 3) / 4,
+        by = t.y + s - 8;
+      for (let i = 0; i < 4; i++) {
+        TS.ctx.fillStyle = i < seg ? (seg <= 1 ? '#8f7bff' : '#5b8cff') : 'rgba(0,0,0,.7)';
+        TS.ctx.fillRect(cx - bw / 2 + i * (sw + gap), by, sw, 5);
+      }
+    }
     bars.forEach((b, i) => {
       const bw = s * 0.8,
         bx = cx - bw / 2,
@@ -633,11 +817,15 @@ function makeDraw(T) {
       TS.ctx.stroke();
       TS.ctx.setLineDash([]);
     }
-    // цель атаки (клавиша T): четыре уголка-прицела вокруг токена
-    if (!TS.player && (TS.tgts || []).includes(t.id)) {
+    // цели других участников сетевой игры: уголки их цветом, чуть шире своих
+    Object.values(TS.netTgtsBy || {})
+      .filter(m => (m.ids || []).includes(t.id))
+      .forEach((m, i) => corners(cx, cy, s / 2 + (12 + i * 5) / TS.view.s, Math.min(s * 0.18, 11 / TS.view.s), m.color || '#8fd8ff', 2));
+    // цель атаки (клавиша T): четыре уголка-прицела вокруг токена (у игрока в сетевой игре — его цветом)
+    if ((!TS.player || TS.netp) && (TS.tgts || []).includes(t.id)) {
       const R = s / 2 + 7 / TS.view.s,
         k = Math.min(s * 0.22, 14 / TS.view.s);
-      TS.ctx.strokeStyle = '#8fd8ff';
+      TS.ctx.strokeStyle = TS.netp && TS.netColor ? TS.netColor : '#8fd8ff';
       TS.ctx.lineWidth = 3 / TS.view.s;
       TS.ctx.beginPath();
       for (const [sx, sy] of [
@@ -717,6 +905,6 @@ function makeDraw(T) {
     return o;
   }
 
-  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks };
+  return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, tokenBars };
 }
 export { makeDraw };

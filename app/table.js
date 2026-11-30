@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, toast, uiIcon, uid } from './util.js';
-import { TS, enterScene } from './table-state.js';
+import { TS, enterScene, netOwn, combatOrder } from './table-state.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
@@ -300,6 +300,10 @@ const Table = (() => {
     get seesToken() {
       return seesToken;
     },
+    shownName: t => (t && t.anon && TS.player ? t.anonName || 'Неизвестный' : (t && t.name) || 'Токен'),
+    get tokenBars() {
+      return tokenBars;
+    },
     get ribbon() {
       return ribbon;
     },
@@ -320,6 +324,9 @@ const Table = (() => {
     },
     get hpWord() {
       return hpWord;
+    },
+    get hpSeg() {
+      return hpSeg;
     },
     get drawWord() {
       return drawWord;
@@ -547,6 +554,7 @@ const Table = (() => {
   // noHist — сохранить без шага истории (частые служебные правки); если раньше уже ждало обычное сохранение, шаг все равно пишется
   let saveHist = false;
   function save(now, noHist) {
+    if (TS.netp) return netSave();
     clearTimeout(TS.saveT);
     if (!noHist) saveHist = true;
     TS.saveT = setTimeout(
@@ -611,6 +619,7 @@ const Table = (() => {
     };
   // не чаще раза в 150 мс: уже назначенная отправка не откладывается (иначе частые вызовы не дали бы отправить ничего)
   function push() {
+    if (TS.netp) return;
     if (TS.pushT) return;
     TS.pushT = setTimeout(() => {
       TS.pushT = null;
@@ -621,7 +630,11 @@ const Table = (() => {
       // игрокам уходит свежее разведанное каждого токена
       if (own) storeExp();
       const big = {},
-        scene = packBig({ ...P, explored: null, fogMask: null }, big);
+        // скрытое имя (отметка «Имя скрыто»): игроки видят подставное, настоящее к ним не уходит
+        scene = packBig(
+          { ...P, explored: null, fogMask: null, tokens: P.tokens.map(t => (t.anon ? { ...t, name: t.anonName || 'Неизвестный' } : t)) },
+          big
+        );
       scene.explored = slot('explored', own && TS.expC ? TS.expC.toDataURL('image/png') : P.explored);
       scene.fogMask = slot('fogMask', own ? fog.maskURL() : P.fogMask || null);
       const payload = {
@@ -698,10 +711,10 @@ const Table = (() => {
     { sceneDark, syncSun, sunLine } = makeSky(T),
     fx = makeFx(T),
     travel = makeTravel(T),
-    { hpWord, drawWord, ribbon, curtain, rollPlaque } = makePlayer(T),
+    { hpWord, hpSeg, drawWord, ribbon, curtain, rollPlaque } = makePlayer(T),
     { importUVTT } = makeUvtt(T),
     { partyOverview } = makeParty(T);
-  const { draw: drawCv, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks } = makeDraw(T);
+  const { draw: drawCv, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, tokenBars } = makeDraw(T);
   // звуки на карте
   const amb = makeAmb(T);
   // поверх полотна — булавки заметок и меню токена: они идут за видом карты при каждой перерисовке
@@ -946,9 +959,22 @@ const Table = (() => {
     enterScene(s);
     needThen();
   };
-  async function open(el, camp) {
+  // net — стол ведущего у игрока в сетевой игре ({ scene, chars }): свои сцены игрока не загружаются и не сохраняются
+  async function open(el, camp, net) {
     TS.root = el;
     TS.player = false;
+    TS.netp = !!net;
+    if (net) {
+      clearTimeout(TS.saveT);
+      TS.saveT = null;
+      for (const k of Object.keys(TS.chars)) delete TS.chars[k];
+      netTake(net);
+      TS.roster = [];
+    } else await openLocal(camp);
+    TS.sysCache = await api.sysGet('fom2').catch(() => null);
+    return build();
+  }
+  async function openLocal(camp) {
     // недописанное сохранение прошлого открытия пишется сразу, иначе загрузка с диска его потеряла бы
     await flush();
     // персонажи перечитываются при каждом открытии стола: пока он был закрыт, их могли поменять на листе
@@ -972,7 +998,8 @@ const Table = (() => {
     if (TS.store.camp && !G$.Lore.book(TS.store.camp)) TS.store.camp = '';
     if (camp !== undefined) useCamp(camp);
     else if (!inCampScene(TS.sc)) useCamp(TS.store.camp);
-    TS.sysCache = await api.sysGet('fom2').catch(() => null);
+  }
+  function build() {
     syncSun();
     // левая полоска инструментов (как управление сценой в Foundry): у каждой группы свои подрежимы в строке рядом
     const TL = [
@@ -1113,6 +1140,14 @@ const Table = (() => {
         true
       );
     }
+    // стол игрока: рисуется глазами игрока (туман, скрытое, слова вместо хитов), интерфейс — полный, права — игрока
+    if (TS.netp) {
+      TS.player = true;
+      $('.tb', TS.root).classList.add('netp');
+      TS.dirtyVis = true;
+      panel();
+      draw();
+    }
   }
 
   // холст сменил размер (свернули правую панель, окно шире): вписанная карта вписывается заново,
@@ -1146,7 +1181,7 @@ const Table = (() => {
   }
   if (!layout._on) {
     layout._on = true;
-    addEventListener('resize', () => TS.root && TS.root.isConnected && !TS.player && layout());
+    addEventListener('resize', () => TS.root && TS.root.isConnected && (!TS.player || TS.netp) && layout());
     // страница стола не сдвигается: даже если фокус в поле панели потянул прокрутку окна, она возвращается
     addEventListener('scroll', () => {
       const se = document.scrollingElement;
@@ -1155,10 +1190,10 @@ const Table = (() => {
     // шапка окна могла стать выше (перенос строки, вкладки): высота стола пересчитывается
     const hd = document.querySelector('header.top');
     if (hd && typeof ResizeObserver !== 'undefined')
-      new ResizeObserver(() => TS.root && TS.root.isConnected && !TS.player && layout()).observe(hd);
+      new ResizeObserver(() => TS.root && TS.root.isConnected && (!TS.player || TS.netp) && layout()).observe(hd);
     // правка персонажа в окне персонажа или на листе: полоски и панель стола обновляются
     document.addEventListener('vtt-char', e => {
-      if (!TS.root || !TS.root.isConnected || TS.player) return;
+      if (!TS.root || !TS.root.isConnected || (TS.player && !TS.netp)) return;
       const d = e.detail || {};
       if (d.char && TS.chars[d.id] && TS.chars[d.id] !== d.char) TS.chars[d.id] = d.char;
       if (!TS.sc || !TS.sc.tokens.some(t => t.charId === d.id)) return;
@@ -1176,6 +1211,173 @@ const Table = (() => {
       }
     }).observe(document.getElementById('view') || document.body, { childList: true });
   }
+  // ---------- стол игрока в сетевой игре (как в Foundry: тот же стол, права игрока) ----------
+  // крупные части (картинки) приходят один раз, дальше — ссылкой; разведанное и маска тумана — своим местом
+  const netBig = new Map(),
+    netSlot = { explored: null, fogMask: null },
+    netUnpack = o =>
+      JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '\u0001' && netBig.has(v) ? netBig.get(v) : v));
+  // присланное ведущим → сцена стола игрока (выделение и вид сохраняются)
+  function netTake(p) {
+    if (!p || !p.scene) return false;
+    for (const [k, v] of Object.entries(p.big || {})) netBig.set(k, v);
+    const sc = netUnpack(p.scene);
+    for (const k of ['explored', 'fogMask']) {
+      if (sc[k] === '\u0002same') sc[k] = netSlot[k];
+      else netSlot[k] = sc[k] || null;
+    }
+    sc.drawings = sc.drawings || [];
+    sc.tokens = sc.tokens || [];
+    sc.walls = sc.walls || [];
+    sc.combat = sc.combat || { on: false, list: [] };
+    const sid = TS.sel && TS.sel.id,
+      prev = TS.sc && TS.sc.id,
+      was = TS.sc && TS.sc.combat && TS.sc.combat.on ? TS.sc.combat.active || '' : null;
+    TS.store = { scenes: [sc], active: sc.id, camp: '' };
+    TS.sc = sc;
+    Object.assign(TS.chars, netUnpack(p.chars || {}));
+    TS.sel = (sid && sc.tokens.find(t => t.id === sid)) || null;
+    TS.multi = [];
+    // снимок присланного: с ним сравниваются правки игрока (netSave)
+    TS.netBase = JSON.parse(JSON.stringify({ tokens: sc.tokens, combat: sc.combat }));
+    if (prev !== sc.id) TS.expC = TS.visC = TS.manC = null;
+    TS.dirtyVis = true;
+    if (sc.combat.on && (sc.combat.active || '') !== was) turnNotice(sc);
+    return true;
+  }
+  // игрок: «Ваш ход» крупно со звуком, «Вы следующий» — подсказкой (по мотивам monks-combat-details)
+  function turnNotice(sc) {
+    const C = sc.combat,
+      a = C.active && sc.tokens.find(t => t.id === C.active);
+    if (a && netOwn(a)) {
+      turnBanner('Ваш ход', a.name || '');
+      return chime();
+    }
+    const L = combatOrder(sc),
+      i = L.findIndex(x => x.tid === C.active),
+      nx = i >= 0 && L.length > 1 ? sc.tokens.find(t => t.id === L[(i + 1) % L.length].tid) : null;
+    if (nx && netOwn(nx)) toast(`Вы следующий: ${nx.name || 'ваш токен'}`);
+  }
+  function turnBanner(big, small) {
+    const host = TS.cv && TS.cv.parentElement;
+    if (!host) return;
+    const old = host.querySelector('.tb-turn');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'tb-turn';
+    el.setAttribute('role', 'status');
+    el.innerHTML = HTM`<b>${esc(big)}</b>${small ? `<small>${esc(small)}</small>` : ''}`;
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+  // короткий звон без файла (два тона); выключается «Звук хода» и общим выключателем звуков
+  function chime() {
+    const Q = G$.Qol;
+    if ((Q && (Q.get('sfxAll') === false || Q.get('turnSnd') === false)) || navigator.webdriver) return;
+    try {
+      const ac = new AudioContext(),
+        t0 = ac.currentTime;
+      [660, 990].forEach((f, i) => {
+        const o = ac.createOscillator(),
+          g = ac.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.16 + 0.5);
+        o.connect(g).connect(ac.destination);
+        o.start(t0 + i * 0.16);
+        o.stop(t0 + i * 0.16 + 0.55);
+      });
+      setTimeout(() => ac.close(), 1200);
+    } catch {
+      /* без звука */
+    }
+  }
+  // цели других участников (ник → { color, ids }); пустой список убирает
+  function netTgts(m) {
+    if (!m || !m.name) return;
+    TS.netTgtsBy = TS.netTgtsBy || {};
+    if ((m.ids || []).length) TS.netTgtsBy[m.name] = { color: m.color || '', ids: m.ids };
+    else delete TS.netTgtsBy[m.name];
+    if (TS.cv) draw();
+  }
+  // свой персонаж, разрешения, ник и цвет — из состояния сетевой игры
+  async function netMe() {
+    const s = api.netStatus ? await api.netStatus().catch(() => null) : null,
+      C = (s && s.client) || {};
+    TS.net = !!C.on;
+    TS.netChar = C.charId || '';
+    TS.netPerms = C.perms || {};
+    TS.netName = C.name || '';
+    TS.netColor = C.color || '';
+    owners([...(C.players || []), { charId: TS.netChar, color: TS.netColor }]);
+    return C;
+  }
+  // правки игрока на своей копии сцены → ведущему: свой токен (место, направление, маневр, цель…), урон по чужим — запросом,
+  // инициатива своих. Ведущий применяет разрешенное и рассылает стол — остальное само вернется как было
+  const NET_FIELDS = ['x', 'y', 'face', 'man', 'reload', 'aimAt', 'evalAt', 'tdef', 'tloc', 'tgcov', 'tgcovdr', 'tgt', 'shots', 'elev'];
+  let netSaveT = null;
+  function netSave() {
+    clearTimeout(netSaveT);
+    netSaveT = setTimeout(() => {
+      const B = TS.netBase;
+      if (!B || !TS.sc || !api.netPatch) return;
+      const by = id => B.tokens.find(t => t.id === id),
+        same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      for (const t of TS.sc.tokens) {
+        const o = by(t.id);
+        if (!o) continue;
+        if (netOwn(t)) {
+          const f = {};
+          for (const k of NET_FIELDS) if (!same(t[k], o[k])) f[k] = t[k] ?? null;
+          if (Object.keys(f).length) api.netPatch({ sid: TS.sc.id, tokenId: t.id, f });
+        } else if (t.hp && o.hp && Number(t.hp.v) !== Number(o.hp.v)) {
+          // урон или лечение чужой цели (атака игрока): решает ведущий
+          api.netPatch({ sid: TS.sc.id, tokenId: t.id, hp: Number(t.hp.v) - Number(o.hp.v), log: TS.lastAtk || '' });
+        }
+      }
+      // инициатива своих участников
+      const L = (TS.sc.combat && TS.sc.combat.list) || [],
+        L0 = (B.combat && B.combat.list) || [];
+      for (const r of L) {
+        const r0 = L0.find(x => x.tid === r.tid),
+          t = TS.sc.tokens.find(q => q.id === r.tid);
+        if (r0 && t && netOwn(t) && r.init !== r0.init) api.netPatch({ sid: TS.sc.id, tokenId: t.id, init: r.init });
+      }
+      TS.netBase = JSON.parse(JSON.stringify({ tokens: TS.sc.tokens, combat: TS.sc.combat }));
+    }, 120);
+  }
+  // экран «Стол» у игрока в сетевой игре: последний присланный стол ведущего; пока его нет — ожидание
+  async function openNet(el) {
+    TS.root = el;
+    const C = await netMe();
+    const last = api.netTableLast ? await api.netTableLast().catch(() => null) : null;
+    if (!last || !last.scene) {
+      el.innerHTML = HTM`<section class="blk tb-netwait"><h2>Стол ведущего</h2><p class="muted">Ведущий ${esc(C.gm || '')} еще не открыл стол. Как только откроет, сцена появится здесь сама.</p></section>`;
+      TS.netWait = true;
+      return;
+    }
+    TS.netWait = false;
+    // метки ведущего и других игроков — на столе игрока в главном окне
+    if (api.onNetMark && !openNet._mk) {
+      openNet._mk = true;
+      api.onNetMark(m => TS.netp && mark(m));
+    }
+    return open(el, undefined, last);
+  }
+  // обновление стола от ведущего: на открытом столе игрока — сразу (не посреди перетаскивания)
+  if (api.onNetTable)
+    api.onNetTable(d => {
+      if (!TS.root || !TS.root.isConnected) return;
+      if (TS.netWait) return openNet(TS.root);
+      if (!TS.netp) return;
+      if (TS.drag) return void (TS.netPend = d);
+      netMe().then(() => {
+        if (!netTake(d)) return;
+        panel();
+        draw();
+      });
+    });
   // ---------- окно игроков ----------
   function openPlayer(el) {
     TS.root = el;
@@ -1521,12 +1723,13 @@ const Table = (() => {
     if (TS.marks.length > 30) TS.marks.splice(0, TS.marks.length - 30);
     if (TS.cv && TS.root && TS.root.isConnected) draw();
   }
-  async function moveExternal(id, x, y, ok) {
+  async function moveExternal(id, x, y, ok, face) {
     const st = await Parts.load('table', 'scenes');
     const s = st && (st.scenes || []).find(q => (q.tokens || []).some(t => t.id === id)),
       t = s && s.tokens.find(q => q.id === id);
     if (!t || !ok(t)) return false;
     if (!stepOff(s, t, x, y)) return 'wall';
+    if (Number.isFinite(face)) t.face = face;
     await Parts.save('table', 'scenes', st);
     return true;
   }
@@ -1560,7 +1763,10 @@ const Table = (() => {
     moveExternal,
     stepOff,
     mark,
+    netTgts,
     owners,
+    openNet,
+    netOwn,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,
     _dbg: () => ({

@@ -123,11 +123,52 @@ async function news() {
 }
 const newsHtml = (ver, L) =>
   `<h3>Что нового в ${esc(ver)}</h3>${L.length ? `<ul class="wn-l">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">Для этой версии список не записан. Полная история — в файле ROADMAP.md.</p>'}`;
-async function whatsNew() {
-  const ver = G$.APP.version,
-    L = (await news())[ver] || [];
-  G$.Rules.modal(newsHtml(ver, L).replace(/h3>/g, 'h2>'), 'wn');
-  G$.Qol.set('seenVer', ver);
+// окно «Что нового»: слева (на узком экране — сверху) список всех версий, справа пункты выбранной; кнопка «Все версии» сворачивает список
+async function whatsNew(pick) {
+  const N = await news(),
+    cur = G$.APP.version,
+    vers = Object.keys(N);
+  if (!vers.includes(cur)) vers.unshift(cur);
+  let ver = typeof pick === 'string' && vers.includes(pick) ? pick : cur;
+  const side = () =>
+    vers
+      .map(
+        v =>
+          `<button type="button" class="wn-v${v === ver ? ' on' : ''}" data-wnv="${esc(v)}" aria-pressed="${v === ver}">${esc(v)}${v === cur ? ' <small>текущая</small>' : ''}</button>`
+      )
+      .join('');
+  const box = G$.Rules.modal(
+    `<div class="wn-m"><nav class="wn-side" aria-label="Версии"><div class="wn-sh">Все версии</div>${side()}</nav><div class="wn-main"><button type="button" class="btn ghost sm wn-tog" data-wnt="1" aria-expanded="true">${icon('update')}Все версии</button><div class="wn-body">${newsHtml(ver, N[ver] || []).replace(/h3>/g, 'h2>')}</div></div></div>`,
+    'wn wide'
+  );
+  const m = box.querySelector('.wn-m');
+  try {
+    if (localStorage.getItem('vtt:wnside') === '0') m.classList.add('wn-hide');
+  } catch {
+    /* без хранилища */
+  }
+  const tog = () => {
+    const hide = m.classList.toggle('wn-hide');
+    box.querySelector('[data-wnt]').setAttribute('aria-expanded', String(!hide));
+    try {
+      localStorage.setItem('vtt:wnside', hide ? '0' : '1');
+    } catch {
+      /* без хранилища */
+    }
+  };
+  box.addEventListener('click', e => {
+    if (e.target.closest('[data-wnt]')) return tog();
+    const b = e.target.closest('[data-wnv]');
+    if (!b) return;
+    ver = b.dataset.wnv;
+    box.querySelector('.wn-body').innerHTML = newsHtml(ver, N[ver] || []).replace(/h3>/g, 'h2>');
+    box.querySelectorAll('[data-wnv]').forEach(x => {
+      x.classList.toggle('on', x.dataset.wnv === ver);
+      x.setAttribute('aria-pressed', String(x.dataset.wnv === ver));
+    });
+  });
+  G$.Qol.set('seenVer', cur);
+  return box;
 }
 async function newsCard() {
   const ver = G$.APP.version,
@@ -139,7 +180,7 @@ async function newsCard() {
   el.setAttribute('aria-label', 'Что нового');
   el.innerHTML =
     `<button type="button" class="x wn-x" data-wn="x" title="Закрыть" aria-label="Закрыть">×</button>${newsHtml(ver, L.slice(0, 4))}` +
-    `<div class="row gap"><button type="button" class="btn ghost sm" data-wn="all">Весь список</button><button type="button" class="btn sm" data-wn="x">Понятно</button></div>`;
+    `<div class="row gap"><button type="button" class="btn ghost sm" data-wn="all">Весь список и прошлые версии</button><button type="button" class="btn sm" data-wn="x">Понятно</button></div>`;
   document.body.appendChild(el);
   el.onclick = e => {
     const b = e.target.closest('[data-wn]');
@@ -219,6 +260,8 @@ async function syncSample(root = document) {
 }
 G$.Qol.act('tour', tourStart);
 G$.Qol.act('whatsnew', whatsNew);
+// кнопка в шапке: «Что нового» со списком всех версий
+document.addEventListener('click', e => e.target.closest('#wnBtn') && whatsNew());
 G$.Qol.act('sample', sampleMake);
 // первый показ: после загрузки приложения
 document.addEventListener('vtt-ready', async () => {

@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { $, HTM, esc, icon, toast, uid, askOk } from './util.js';
+import { $, HTM, esc, icon, sfx, toast, uid, askOk } from './util.js';
 import { TS } from './table-state.js';
 import { Rules } from './rules.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -139,6 +139,7 @@ const Sound = (() => {
     for (const k of [...live.keys()]) if (!want.has(k)) stopTrack(k);
     if (set) for (const tr of set.tracks) if (!live.has(tr.id)) startTrack(tr);
     redraw();
+    netPush();
   }
   // короткий эффект: каждый раз новый звук, можно наложить несколько
   async function fire(fx) {
@@ -158,9 +159,106 @@ const Sound = (() => {
     a.onended = drop;
     a.onerror = drop;
     if (!(await start(a, fx.name || f.name))) drop();
+    // свой эффект в сетевой игре — и у игроков (файл игрок докачивает у ведущего)
+    else if (api.netSfx) api.netSfx({ a: srcName(f.src), vol: a._v });
+  }
+  // ---------- сетевая игра: музыка, обстановка и саундпад ведущего звучат у игроков ----------
+  // ведущий: что играет сейчас (имена файлов звука, громкость дорожки, место в музыке) — игрокам при каждой смене
+  const srcName = s => String(s || '').replace(/^.*\//, '');
+  let netKey = '';
+  function netPush() {
+    if (PLAYER || TS.netp || !api.netMusic) return;
+    const env = [...live.values()]
+        .map(L => {
+          const f = file(L.tr.fid);
+          return f && { a: srcName(f.src), vol: clamp(trNow(L).vol ?? 1) * chv('env') };
+        })
+        .filter(Boolean),
+      l = listOf(mus.lid),
+      tr = l && l.tracks.find(t => t.id === mus.tid),
+      f = tr && file(tr.fid),
+      m =
+        f && mus.a
+          ? { a: srcName(f.src), vol: clamp(l.vol ?? 0.8) * chv('music'), loop: l.mode === 'one', t: mus.a.currentTime || 0 }
+          : null,
+      key = JSON.stringify([env, m && [m.a, m.vol, m.loop]]);
+    if (key === netKey) return;
+    netKey = key;
+    api.netMusic({ env, mus: m });
+  }
+  // игрок: свои громкость, выключение и громкость по видам (музыка, обстановка, эффекты) — к звуку ведущего
+  const net = { env: new Map(), mus: null, musA: '' };
+  const netUrl = n => (api.audioUrl ? api.audioUrl('vttaudio://a/' + n) : 'vttaudio://a/' + n);
+  const netVol = () => {
+    net.env.forEach(x => x.au && (x.au.volume = clamp(x.v * gain() * chv('env'))));
+    if (net.mus && net.mus.au) net.mus.au.volume = clamp(net.mus.v * gain() * chv('music'));
+  };
+  const netOff = au => {
+    if (!au) return;
+    au.pause();
+    au.removeAttribute('src');
+  };
+  async function netApply(st) {
+    const want = new Map(((st && st.env) || []).map(x => [x.a, x]));
+    for (const [k, x] of [...net.env])
+      if (!want.has(k)) {
+        net.env.delete(k);
+        netOff(x.au);
+      }
+    for (const [k, x] of want) {
+      let N = net.env.get(k);
+      if (!N) {
+        N = { au: null, v: clamp(x.vol) };
+        net.env.set(k, N);
+        const u = await netUrl(k);
+        if (net.env.get(k) !== N) continue;
+        N.au = new Audio(u);
+        N.au.loop = true;
+        start(N.au, 'обстановка ведущего');
+      }
+      N.v = clamp(x.vol);
+    }
+    const m = st && st.mus;
+    if (!m) {
+      if (net.mus) netOff(net.mus.au);
+      net.mus = null;
+      net.musA = '';
+    } else if (net.musA !== m.a) {
+      if (net.mus) netOff(net.mus.au);
+      net.musA = m.a;
+      const u = await netUrl(m.a);
+      if (net.musA !== m.a) return;
+      const au = new Audio(u);
+      au.loop = !!m.loop;
+      net.mus = { au, v: clamp(m.vol) };
+      au.addEventListener('loadedmetadata', () => (au.currentTime = Math.max(0, Number(m.t) || 0)), { once: true });
+      start(au, 'музыка ведущего');
+    } else if (net.mus) {
+      net.mus.v = clamp(m.vol);
+      net.mus.au.loop = !!m.loop;
+    }
+    net.st = st;
+    netVol();
+    redraw();
+  }
+  // саундпад ведущего у игрока: встроенный звук или свой файл ведущего
+  async function netFx(e) {
+    const v = clamp((Number(e.vol) || 1) * gain() * chv('ui'));
+    if (!v) return;
+    if (e.b) return sfx(e.b, v);
+    if (!e.a) return;
+    const au = new Audio(await netUrl(e.a));
+    au.volume = v;
+    au.play().catch(() => {});
+  }
+  // панель игрока: громкость и выключение звука ведущего, что играет
+  function netPanel() {
+    const L = net.st || {};
+    return HTM`<h3>${icon('u-music')} Звук ведущего</h3><p class="muted small">Музыку, обстановку и звуки саундпада включает ведущий; громкость здесь — только у тебя.</p>      ${chans()}<div class="snd-row">${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}</div>      <p class="small">${L.mus ? icon('u-music') + ' Играет музыка' : 'Музыка не играет'}${(L.env || []).length ? ` · обстановка: дорожек ${L.env.length}` : ''}</p>`;
   }
   // общая громкость и выключение действуют сразу на все, что звучит
   function applyAll() {
+    netVol();
     live.forEach(apply);
     shots.forEach(a => (a.volume = a._v * gain() * chv('ui')));
     ambs.forEach(ambApply);
@@ -223,6 +321,7 @@ const Sound = (() => {
       mus.idx = -1;
     }
     redraw();
+    netPush();
   }
   async function musPlay(lid, tid) {
     const l = listOf(lid);
@@ -252,6 +351,7 @@ const Sound = (() => {
     a.onerror = () => musNext(true);
     start(a, f.name);
     redraw();
+    netPush();
   }
   let musErr = 0;
   function musNext(err) {
@@ -382,6 +482,11 @@ const Sound = (() => {
       redraw();
     },
     fx: id => fxOf(id) && fire(fxOf(id)),
+    // встроенный звук саундпада: здесь и, в сетевой игре, у игроков
+    bfx: f => {
+      sfx(f, Math.min(1, gain() * chv('ui')));
+      if (api.netSfx) api.netSfx({ b: f, vol: 1 });
+    },
     delfx: id => {
       S.fx = S.fx.filter(f => f.id !== id);
       save();
@@ -470,6 +575,12 @@ const Sound = (() => {
   const folderOf = id => (S.lfolders || []).find(f => f.id === id);
   // поля панели: data-sv — что меняется; ползунки двигают звук сразу, сохранение — с задержкой
   function onInput(t) {
+    if (t.type === 'range' && t.nextElementSibling && t.nextElementSibling.classList.contains('snd-pc')) {
+      const v = pct(t.value) + '%';
+      t.nextElementSibling.textContent = v;
+      t.title = v;
+      t.setAttribute('aria-valuetext', v);
+    }
     const k = t.dataset.sv,
       id = t.dataset.id,
       tr = id && t.dataset.id2 ? (setOf(id) || { tracks: [] }).tracks.find(x => x.id === t.dataset.id2) : null;
@@ -521,6 +632,7 @@ const Sound = (() => {
     if (fx && k === 'fxname') fx.name = t.value;
     if (fx && k === 'fxfile') fx.fid = t.value;
     if (fx && k === 'fxvol') fx.vol = clamp(t.value);
+    if (fx && k === 'fxcat') fx.cat = t.value;
     if (fx && k === 'fxkey') {
       S.fx.forEach(o => o !== fx && o.key === t.value && (o.key = ''));
       fx.key = t.value;
@@ -531,8 +643,12 @@ const Sound = (() => {
 
   // ---------- разметка ----------
   const pct = v => Math.round(clamp(v) * 100);
+  // ползунок громкости с процентом справа (шаг 1%)
   const range = (sv, v, id = '', id2 = '') =>
-    `<input type="range" min="0" max="1" step="0.05" value="${clamp(v)}" data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%">`;
+    `<span class="snd-r"><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc">${pct(v)}%</output></span>`;
+  // строка громкости: подпись слева, ползунок, процент — у всех одинаковой ширины
+  const volRow = (name, sv, v, id = '', id2 = '', tip = '') =>
+    `<label class="snd-vol snd-line"${tip ? ` title="${esc(tip)}"` : ''}><small>${name}</small>${range(sv, v, id, id2)}</label>`;
   const fileSel = (sv, cur, id, id2 = '') =>
     `<select data-sv="${sv}" data-id="${id}" data-id2="${id2}"><option value="">— файл —</option>${S.files
       .map(f => `<option value="${f.id}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`)
@@ -544,20 +660,78 @@ const Sound = (() => {
   const btn = (sk, id, text, cls = 'ghost', id2 = '') =>
     `<button type="button" class="btn sm ${cls}" data-sk="${sk}" data-id="${id}" data-id2="${id2}">${text}</button>`;
   // общая строка: громкость, выключение, тишина
+  // кнопки: выключить звук и тишина
+  const btns = () =>
+    `<div class="snd-row">${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}${btn('stop', '', icon('u-stop') + 'Тишина')}</div>`;
   const head = () =>
-    HTM`<div class="snd-row"><label class="snd-vol">${icon('u-sound-on')}Громкость${range('vol', S.vol)}</label>\
+    HTM`<div class="snd-ch">${volRow('Общая', 'vol', S.vol)}</div><div class="snd-row">\
       ${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}\
       ${btn('stop', '', icon('u-stop') + 'Тишина')}</div>`;
-  // кнопки наборов и эффектов — общие для панели и карточки экрана ведущего
-  const board = () =>
-    HTM`<div class="snd-board">${S.sets
-      .map(s => btn('set', s.id, (playing === s.id ? icon('u-pause') : icon('u-play')) + esc(s.name), playing === s.id ? 'on' : 'ghost'))
-      .join('')}</div><div class="snd-board">${S.fx
-      .map(f => btn('fx', f.id, icon('u-music') + esc(f.name || 'Эффект') + (f.key ? ` <kbd>Alt+${f.key}</kbd>` : ''), 'ghost'))
-      .join('')}</div>`;
+  // саундпад: группы звуков — встроенные (assets/sfx, есть у всех игроков) и свои эффекты (группа у эффекта, поле cat)
+  const GROUPS = [
+    ['amb', 'Эмбиент и обстановка'],
+    ['melee', 'Холодное оружие'],
+    ['gun', 'Огнестрельное оружие'],
+    ['bow', 'Луки и арбалеты'],
+    ['boom', 'Взрывы'],
+    ['magic', 'Магия'],
+    ['beast', 'Существа'],
+    ['ui', 'Броски и интерфейс'],
+    ['misc', 'Прочее'],
+  ];
+  const BUILTIN = [
+    ['ui', 'dice.mp3', 'Кубы'],
+    ['ui', 'fail.mp3', 'Провал'],
+    ['ui', 'click.wav', 'Щелчок'],
+    ['melee', 'swing-sword.mp3', 'Удар мечом'],
+    ['melee', 'swing-knife.mp3', 'Удар ножом'],
+    ['melee', 'swing-axe.mp3', 'Удар топором, палицей'],
+    ['gun', 'shot-pistol.mp3', 'Выстрел: пистолет'],
+    ['gun', 'shot-revolver.mp3', 'Выстрел: револьвер'],
+    ['gun', 'shot-rifle.mp3', 'Выстрел: винтовка'],
+    ['gun', 'shot-burst.mp3', 'Очередь: автомат'],
+    ['gun', 'shot-shotgun.mp3', 'Выстрел: дробовик'],
+    ['gun', 'reload-pistol.mp3', 'Перезарядка: пистолет'],
+    ['gun', 'reload-revolver.mp3', 'Перезарядка: револьвер'],
+    ['gun', 'reload-rifle.mp3', 'Перезарядка: автомат'],
+    ['gun', 'reload-shotgun.mp3', 'Перезарядка: дробовик'],
+    ['bow', 'shot-bow.mp3', 'Выстрел: лук'],
+    ['bow', 'shot-crossbow.mp3', 'Выстрел: арбалет'],
+    ['boom', 'explosion.mp3', 'Взрыв'],
+    ['boom', 'nuke.mp3', 'Ядерный взрыв'],
+    ['magic', 'spell-fire.mp3', 'Огненное заклинание'],
+    ['magic', 'spell-lightning.mp3', 'Молния'],
+    ['magic', 'spell-ice.mp3', 'Ледяное заклинание'],
+    ['magic', 'spell-water.mp3', 'Водное заклинание'],
+    ['magic', 'spell-earth.mp3', 'Заклинание земли'],
+    ['magic', 'spell-air.mp3', 'Заклинание воздуха'],
+    ['magic', 'spell-arcane.mp3', 'Тайная магия, сила'],
+    ['magic', 'spell-holy.mp3', 'Святая магия'],
+    ['magic', 'spell-dark.mp3', 'Темная магия, тень, бездна'],
+  ];
+  const groupSel = (cur, id) =>
+    `<select data-sv="fxcat" data-id="${id}" title="Группа в саундпаде">${GROUPS.map(([k, n]) => `<option value="${k}"${(cur || 'misc') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+  // наборы обстановки (эмбиент) — в первой группе; в каждой группе — встроенные и свои вместе
+  const pad = () =>
+    HTM`<details class="snd-pad" open><summary>Саундпад</summary>${GROUPS.map(([k, n]) => {
+      const B = BUILTIN.filter(x => x[0] === k).map(([, f, t]) => btn('bfx', f, icon('u-play') + esc(t))),
+        U = S.fx
+          .filter(x => (x.cat || 'misc') === k)
+          .map(x => btn('fx', x.id, icon('u-music') + esc(x.name || 'Эффект') + (x.key ? ` <kbd>Alt+${x.key}</kbd>` : ''))),
+        A =
+          k === 'amb'
+            ? S.sets.map(x =>
+                btn('set', x.id, (playing === x.id ? icon('u-pause') : icon('u-play')) + esc(x.name), playing === x.id ? 'on' : 'ghost')
+              )
+            : [];
+      const L = [...A, ...B, ...U];
+      return L.length ? HTM`<div class="snd-pg"><small>${esc(n)}</small><div class="snd-board">${L.join('')}</div></div>` : '';
+    }).join(
+      ''
+    )}<p class="muted small">Свои звуки — «Настроить звук» → «Эффекты»: файл, название, громкость, клавиша и группа; наборы обстановки — в «Эмбиенте». В сетевой игре звук саундпада слышат и игроки.</p></details>`;
   function compact() {
     const empty = !S.sets.length && !S.fx.length;
-    return HTM`${head()}${empty ? '<p class="muted small">Наборов и эффектов пока нет.</p>' : board()}\
+    return HTM`${head()}${pad()}${empty ? '<p class="muted small">Своих наборов и эффектов пока нет: загрузи файлы в «Настроить звук».</p>' : ''}\
       <p>${btn('open', '', icon('settings') + 'Настроить звук')}</p>`;
   }
   const fileRows = () =>
@@ -583,17 +757,15 @@ const Sound = (() => {
       ${range('fxvol', f.vol ?? 1, f.id)}<select data-sv="fxkey" data-id="${f.id}" title="Клавиша"><option value="">без клавиши</option>${KEYS.map(
         k => `<option value="${k}"${f.key === k ? ' selected' : ''}>Alt+${k}</option>`
       ).join('')}\
-      </select>${btn('fx', f.id, icon('u-play'))}${btn('delfx', f.id, icon('delete'))}</div>`;
+      </select>${groupSel(f.cat, f.id)}${btn('fx', f.id, icon('u-play'))}${btn('delfx', f.id, icon('delete'))}</div>`;
   // громкость по видам звука (как у каждого пользователя в Foundry: музыка, окружение, интерфейс)
   const chans = () =>
-    HTM`<div class="snd-ch">${[
+    HTM`<div class="snd-ch">${volRow('Общая', 'vol', S.vol, '', '', 'Вся громкость приложения')}${[
       ['music', 'Музыка', 'Плейлисты'],
       ['env', 'Обстановка', 'Наборы обстановки: дождь, таверна, лес'],
       ['ui', 'Эффекты', 'Короткие звуки по кнопке и Alt+цифра'],
     ]
-      .map(
-        ([k, n, t]) => `<label class="snd-vol" title="${esc(t)}"><small>${n}</small>${range('ch', (S.ch || {})[k] ?? 0.8, '', k)}</label>`
-      )
+      .map(([k, n, t]) => volRow(n, 'ch', (S.ch || {})[k] ?? 0.8, '', k, t))
       .join('')}</div>`;
   let lfind = '';
   const MODES = [
@@ -682,7 +854,7 @@ const Sound = (() => {
     const l = listOf(mus.lid),
       tr = l && l.tracks.find(t => t.id === mus.tid),
       f = tr && file(tr.fid);
-    return HTM`<h3>${icon('u-music')} Музыка и звук</h3>${head()}${chans()}\
+    return HTM`<h3>${icon('u-music')} Музыка и звук</h3>${chans()}${btns()}\
       <p><button type="button" class="btn ghost sm" data-sndopen="1" title="Все настройки звука: файлы, обстановка, эффекты, звук в бою и у сцены">${icon('settings')}Все настройки звука</button></p>\
       <div class="snd-row"><input type="search" data-sv="lfind" value="${esc(lfind)}" placeholder="Найти плейлист" aria-label="Найти плейлист">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>\
       <div class="snd-row snd-opts"><select data-sv="lsort" title="Порядок плейлистов и папок" aria-label="Порядок плейлистов"><option value="">Порядок: как расставлены</option><option value="name"${S.lsort === 'name' ? ' selected' : ''}>Порядок: по названию</option></select>\
@@ -695,7 +867,7 @@ const Sound = (() => {
   }
   function full() {
     const sc = TS.sc;
-    return HTM`<h2>${icon('u-music')} Звук</h2>${head()}<div class="snd-row"><label class="f">Плавный вход и уход, секунд\
+    return HTM`<h2>${icon('u-music')} Звук</h2>${chans()}${btns()}<div class="snd-row"><label class="f">Плавный вход и уход, секунд\
       <input type="number" min="0" max="30" step="0.5" value="${S.fade}" data-sv="fade"></label>\
       <label class="f">Обстановка в бою${setSel('combat', S.combat, '— как была —')}</label>${
         sc
@@ -703,7 +875,7 @@ const Sound = (() => {
           : ''
       }\
       </div>
-      ${chans()}<h3>Музыка: плейлисты</h3>\
+      <h3>Музыка: плейлисты</h3>\
       <div class="snd-row">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>${listsHTML()}
       <h3>Файлы</h3>${fileRows()}<p>${btn('files', '', icon('u-upload') + 'Добавить файлы', '')}</p>
       <h3>Обстановка</h3><p class="muted small">Набор из нескольких дорожек по кругу. У каждой своя громкость.</p>${S.sets
@@ -719,7 +891,7 @@ const Sound = (() => {
   function mount(el, isFull = false) {
     el._sndFull = isFull;
     mounts.add(el);
-    el.innerHTML = isFull === 'music' ? music() : isFull ? full() : compact();
+    el.innerHTML = isFull === 'net' ? netPanel() : isFull === 'music' ? music() : isFull ? full() : compact();
     if (el._snd) return el;
     el._snd = true;
     el.addEventListener('click', e => {
@@ -778,7 +950,11 @@ const Sound = (() => {
   });
 
   if (!PLAYER) {
-    load().then(() => setInterval(watch, 1000));
+    // громкость ведущего могла поменяться ползунком — раз в 2 секунды сверка, уходит только перемена
+    load().then(() => {
+      setInterval(watch, 1000);
+      setInterval(netPush, 2000);
+    });
     document.addEventListener('click', e => e.target.closest('[data-sndopen]') && panel());
     document.addEventListener('click', e => e.target.closest('[data-scmplay]') && CLICK.scmplay());
     // Alt+цифра — эффект с этой клавишей; в полях ввода не мешает
@@ -807,7 +983,12 @@ const Sound = (() => {
       await api.kvSet(KEY, S);
     },
     mount,
-    mountMusic: el => mount(el, 'music'),
+    // у игрока в сетевой игре — панель громкости звука ведущего
+    mountMusic: el => mount(el, TS.netp ? 'net' : 'music'),
+    netApply,
+    netFx,
+    // для проверок: что играет от ведущего
+    _netText: () => [net.mus ? 'Играет музыка' : '', net.env.size ? 'обстановка ' + net.env.size : ''].filter(Boolean).join(' · '),
     playList: musPlay,
     stopList: () => musStop(),
     // звуки на карте (table-amb.js): какие слышны сейчас; файлы для списка выбора; добавить свои файлы

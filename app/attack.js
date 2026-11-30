@@ -5,6 +5,7 @@ import { Pop } from './table-pop.js';
 import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
+import { Facing } from './table-facing.js';
 import {
   coverByShare,
   rangeModBy,
@@ -194,6 +195,7 @@ function makeAttack(T) {
       if (x.loaded === rl.mag) delete x.loaded;
     });
     w.loaded = rl.mag;
+    Ammo.reloadSfx(w);
     await api.charSave(ch);
     return `${t.name || ch.name}: ${w.name} заряжено (${m.mag.cur} из ${m.mag.cap})`;
   }
@@ -229,6 +231,7 @@ function makeAttack(T) {
       turns = Math.max(0, R.n * (R.each ? nx.mag.cur : 1) - (fd && fd.ok ? 1 : 0));
     if (R.n && turns === 0) {
       w.loaded = Ammo.id(nx);
+      Ammo.reloadSfx(w);
       await api.charSave(ch);
       panel();
       return toast(`${w.name}: заряжено сразу. ${fd.text}`);
@@ -245,6 +248,7 @@ function makeAttack(T) {
       return draw();
     }
     w.loaded = Ammo.id(nx);
+    Ammo.reloadSfx(w);
     await api.charSave(ch);
     panel();
     toast(`${w.name}: заряжено — ${nx.name || 'магазин'} (${nx.mag.cur} из ${nx.mag.cap})`);
@@ -673,10 +677,19 @@ function makeAttack(T) {
       a.kind === 'gurps' && NO_ATK.includes(t.man || '') && !opt.second ? `Внимание: маневр «${MAN[t.man][0]}» не предполагает атаки.` : '';
     if (a.kind === 'gurps' && (Conds.has(ch.data, 'stun') || Conds.has(ch.data, 'mstun')))
       return refuse(`${ch.name}: оглушен — только «Ничего не делать». Сними состояние броском на листе`);
+    // D&D и PF2: в этих состояниях действовать нельзя (недееспособен, парализован, окаменел, оглушен, без сознания)
+    if (a.kind !== 'gurps' && !opt.second) {
+      const bad = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'].find(id => Conds.has(ch.data, id));
+      if (bad)
+        return refuse(
+          `${ch.name}: «${Conds.def(Conds.eng(ch.system), bad).name}» — действовать нельзя. Сними состояние, когда оно пройдет`
+        );
+    }
     // очередь не длиннее скорострельности оружия
     const shots = Math.max(1, Math.min(Number(t.tshots) || 1, a.kind === 'gurps' && a.ranged ? a.rof || 1 : 999)),
       wItem = (ch.data.equip || []).find(x => x.name === (a.item || a.name)) || null;
     let ammoLine = '';
+    const atkSfx = () => Ammo.attackSfx(wItem || { name: a.item || a.name, en: a.name }, shots, !!a.ex);
     if (wItem && t.reload && t.reload.wid === Ammo.id(wItem)) return refuse(`${AN}: идет перезарядка, осталось ходов: ${t.reload.left}`);
     // тип боеприпасов заряженного магазина меняет тип урона и делитель брони (Basic Set, с. 277, 279–280)
     const kf = a.kind === 'gurps' && wItem ? Ammo.kindFx(a, Ammo.loaded(ch.data.equip, wItem), Ammo.caliber(wItem.name)) : null;
@@ -718,6 +731,8 @@ function makeAttack(T) {
       }
     }
     if (kf) ammoLine += `${ammoLine ? ' ' : ''}Боеприпасы: ${kf.note}.`;
+    // атака состоялась (патроны потрачены): выстрел или взмах; повторный удар той же атаки не звучит
+    if (!opt.second && !opt.noSfx) atkSfx();
     let track = '';
     // финт (Basic Set, с. 365): быстрое состязание боевых навыков; запас победы снижает защиту цели при следующей атаке
     if (a.kind === 'gurps' && !a.ranged && (t.man === 'feint' || t.man === 'aoa_feint') && !opt.second) {
@@ -799,8 +814,13 @@ function makeAttack(T) {
         // укрытие (Basic Set, с. 407–408): наполовину открытая часть тела или стрельба сквозь укрытие — еще −2; только дальний бой
         covM = a.ranged && t.tgcov ? -2 : 0,
         covDR = a.ranged && t.tgcov === 'through' ? Number(t.tgcovdr) || 0 : 0,
-        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM,
-        tg = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
+        // направление взгляда (table-facing.js): цель сбоку или сзади от атакующего — Wild Swing или стрельба вслепую
+        [fx, fy] = tc(t),
+        [gx, gy] = tc(g),
+        fo = Facing.on() ? Facing.offense(t, fx, fy, gx, gy, !!a.ranged) : { mod: 0, cap: null, note: '' },
+        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod,
+        tg1 = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
+        tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
         roll = d6() + d6() + d6(),
         crit = roll <= 4 || (roll === 5 && tg >= 15) || (roll === 6 && tg >= 16),
         hit = crit || (roll <= tg && roll < 17);
@@ -811,6 +831,7 @@ function makeAttack(T) {
           ${am === 'aoa_supp' && tg !== tg0 ? ` (огонь на подавление: не выше ${6 + rofB})` : ''}${extra ? ` (${extra})` : ''}${note} \
           — ${crit ? 'критическое попадание' : hit ? 'попадание' : 'промах'}.`
       );
+      if (fo.note) L.push(fo.note);
       // взрывная атака при промахе падает рядом: разброс на запас провала, не больше половины дистанции (Basic Set, с. 414)
       if (!hit && a.ex) exScat = Math.max(1, roll - tg);
       if (hit) {
@@ -821,6 +842,14 @@ function makeAttack(T) {
             ? { dodge: def.dodge, parry: bare ? (a.natural || a.thrust ? def.parryU : def.parryUW) : def.parry, block: def.block }
             : { dodge: num(g.def), parry: num(g.par), block: num(g.blk) },
           DN = { dodge: 'уклонение', parry: bare ? 'парирование без оружия' : 'парирование', block: 'блок' };
+        // направление цели: атака из ее бокового или заднего гекса (Basic Set, с. 390–391)
+        const fd = Facing.on() ? Facing.defense(g, gx, gy, fx, fy) : null;
+        if (fd && fd.note) L.push(fd.note);
+        if (fd && fd.arc && fd.arc !== 'front') {
+          for (const k of Object.keys(D)) if (D[k] != null) D[k] += fd.all + (k === 'parry' ? fd.parry : 0);
+          if (fd.noBlock) D.block = null;
+          if (fd.none) D.dodge = D.parry = D.block = null;
+        }
         // выбор защиты: стрелу и пулю парировать нельзя, поэтому в дальнем бою «лучшая» выбирает из уклонения и блока
         let dk = t.tdef || 'auto';
         if (dk === 'auto')

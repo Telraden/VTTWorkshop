@@ -1,7 +1,9 @@
-import { TS, dropToken } from './table-state.js';
+import { TS, dropToken, netOwn } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards } from './combat.js';
+import { Facing } from './table-facing.js';
+import { Conds } from './conds.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
@@ -78,7 +80,7 @@ function makeInput(T) {
       TS.wallStart = null;
       return;
     }
-    if (TS.player) {
+    if (TS.player && !TS.netp) {
       // сетевая игра: метка на карте — двойной щелчок или Ctrl+щелчок; ее видят ведущий и другие игроки
       const now = Date.now(),
         ld = TS.lastDown,
@@ -280,6 +282,7 @@ function makeInput(T) {
     if (
       t &&
       !t.locked &&
+      !TS.netp &&
       !e.ctrlKey &&
       (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id))
     ) {
@@ -292,8 +295,22 @@ function makeInput(T) {
       );
     }
     // «предупреждать» (как режим Warning в модуле Not Your Turn): токен двигается, но ведущий видит, что ход чужой
+    // игрок в сетевой игре: при остановленном движении или чужом ходе ход уходит ведущему запросом
+    if (
+      t &&
+      TS.netp &&
+      netOwn(t) &&
+      (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id))
+    )
+      toast('Сейчас двигаться нельзя: ход уйдет ведущему запросом, он решит');
     if (t && TS.sc.moveRule === 'warn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id)
       toast(`${t.name || 'Токен'}: сейчас не его ход`, 'bad');
+    // стол игрока в сетевой игре: чужой токен только выбирается (свойства, цель), двигать — только свой
+    if (t && TS.netp && !netOwn(t)) {
+      TS.sel = t;
+      panel();
+      return draw();
+    }
     if (t && t.locked) {
       panel();
       draw();
@@ -326,6 +343,66 @@ function makeInput(T) {
     panel();
     draw();
   }
+  // подсказка у токена при наведении (по мотивам token-tooltip-alt): имя, здоровье, состояния, высота, расстояние до выбранного.
+  // Игроку числа здоровья — только у своих; у чужих — слово или деления, если ведущий так настроил сцену
+  let tipT = null,
+    tipTok = null;
+  function tipHover(t, e) {
+    const host = TS.cv && TS.cv.parentElement,
+      box = host && host.querySelector('.tb-tip');
+    if (TS.sc && TS.sc.tips === false) t = null;
+    if (t && t.hidden && TS.player) t = null;
+    if (t === tipTok) {
+      if (t && box && e) place(box, e);
+      return;
+    }
+    tipTok = t;
+    clearTimeout(tipT);
+    if (box) box.remove();
+    if (!t || !e) return;
+    const ev = { clientX: e.clientX, clientY: e.clientY };
+    tipT = setTimeout(() => {
+      if (tipTok !== t || !host) return;
+      const el = document.createElement('div');
+      el.className = 'tb-tip';
+      el.innerHTML = tipHtml(t);
+      host.appendChild(el);
+      place(el, ev);
+    }, 450);
+  }
+  function place(el, e) {
+    const r = el.parentElement.getBoundingClientRect(),
+      x = Math.min(e.clientX - r.left + 16, r.width - el.offsetWidth - 8),
+      y = Math.min(e.clientY - r.top + 16, r.height - el.offsetHeight - 8);
+    el.style.left = Math.max(4, x) + 'px';
+    el.style.top = Math.max(4, y) + 'px';
+  }
+  function tipHtml(t) {
+    const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+      ch = t.charId && TS.chars[t.charId],
+      mine = !TS.player || (TS.netp && netOwn(t)),
+      L = [`<b>${e(T.shownName ? T.shownName(t) : t.name || 'Токен')}</b>`];
+    const word = T.hpWord && T.hpWord(t),
+      seg = T.hpSeg && T.hpSeg(t);
+    if (mine)
+      for (const b of (T.tokenBars ? T.tokenBars(t) : []).slice(0, 3))
+        L.push(`<span class="tb-tip-b"><i style="background:${e(b.color)}"></i>${e(b.v)} / ${e(b.max)}</span>`);
+    else if (word) L.push(`<span>${e(word)}</span>`);
+    else if (seg != null) L.push(`<span>здоровье: ${'▮'.repeat(seg)}${'▯'.repeat(4 - seg)}</span>`);
+    const cs = Conds.get(ch ? ch.data : t)
+      .map(c => (Conds.def(Conds.eng(ch ? ch.system : TS.sc.csys), c.id) || {}).name)
+      .filter(Boolean);
+    if (cs.length) L.push(`<small>${e(cs.join(', '))}</small>`);
+    const u = (TS.sc.grid && TS.sc.grid.unitName) || '';
+    if (Number(t.elev)) L.push(`<small>высота ${e(t.elev)} ${e(u)}</small>`);
+    if (TS.sel && TS.sel !== t && T.cellsD) {
+      const [ax, ay] = T.tc(TS.sel),
+        [bx, by] = T.tc(t),
+        d = T.cellsD(bx - ax, by - ay) * (Number(TS.sc.grid.unit) || 1);
+      L.push(`<small>до «${e(TS.sel.name || 'выбранного')}»: ${Math.round(d * 10) / 10} ${e(u)}</small>`);
+    }
+    return L.join('');
+  }
   function onMove(e) {
     if (TS.drag && TS.drag.netTok) {
       const [mx, my] = toWorld(e),
@@ -334,11 +411,12 @@ function makeInput(T) {
       t.y = my - TS.drag.oy;
       return draw();
     }
-    // токен под курсором — для клавиши T (цель атаки)
-    if (TS.cv && e.target === TS.cv && !TS.player) {
+    // токен под курсором — для клавиши T (цель атаки) и подсказки
+    if (TS.cv && e.target === TS.cv && (!TS.player || TS.netp)) {
       const [hx, hy] = toWorld(e);
       TS.hoverAt = [hx, hy];
-    }
+      if (!TS.drag) tipHover(tokenAt(hx, hy), e);
+    } else tipHover(null);
     // круг кисти тумана идет за курсором
     if (TS.tool === 'fog' && !TS.player && TS.cv && e.target === TS.cv) {
       TS.fogCur = toWorld(e);
@@ -429,7 +507,10 @@ function makeInput(T) {
       TS.drag = null;
       t.x = Math.round(t.x / cell()) * cell();
       t.y = Math.round(t.y / cell()) * cell();
-      if ((t.x !== d.sx || t.y !== d.sy) && api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y });
+      if (t.x !== d.sx || t.y !== d.sy) {
+        if (TS.sc.faceMove !== false && !e.altKey) Facing.toward(t, d.sx, d.sy, t.x, t.y);
+        if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: Facing.has(t) ? t.face : undefined });
+      }
       return draw();
     }
     if (d.poly) return;
@@ -537,6 +618,11 @@ function makeInput(T) {
             }
         if (blocked) toast('Стена мешает пройти. Ctrl — пройти сквозь');
       }
+      // направление взгляда — по ходу движения (Basic Set, с. 386: шаг вперед поворачивает на грань); Alt — не поворачивать
+      if (TS.sc.faceMove !== false && !e.altKey && (t.x !== d.sx || t.y !== d.sy)) {
+        Facing.toward(t, d.sx, d.sy, t.x, t.y);
+        for (const g of d.group || []) if (g.q.x !== g.sx || g.q.y !== g.sy) Facing.toward(g.q, g.sx, g.sy, g.q.x, g.q.y);
+      }
       // маневр GURPS ограничивает перемещение в бою: превышение не запрещается, но о нем сообщается
       if (TS.sc.combat.on && t.man && MAN[t.man] && MAN[t.man][1] && (t.x !== d.sx || t.y !== d.sy)) {
         const gch2 = t.charId && chars[t.charId],
@@ -591,8 +677,26 @@ function makeInput(T) {
     panel();
     draw();
   }
+  // поворот токена: свой (у игрока в сетевой игре) или любой (у ведущего); окно игроков у телевизора не поворачивает
+  const canTurn = t =>
+    !!t &&
+    (!TS.player ||
+      (TS.net && ((t.charId && t.charId === TS.netChar && (TS.netPerms || {}).move !== false) || (t.party && (TS.netPerms || {}).party))));
   function onWheel(e) {
     e.preventDefault();
+    if (e.ctrlKey && TS.sc) {
+      const [wx, wy] = toWorld(e),
+        t = tokenAt(wx, wy) || TS.sel;
+      if (canTurn(t)) {
+        Facing.turn(t, e.deltaY > 0 ? 1 : -1);
+        TS.dirtyVis = true;
+        if (TS.player) {
+          if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
+        } else save();
+        draw();
+        return;
+      }
+    }
     const r = TS.cv.getBoundingClientRect(),
       mx = e.clientX - r.left,
       my = e.clientY - r.top,
@@ -665,7 +769,7 @@ function makeInput(T) {
     if (e.key === 'Enter' && TS.drag && TS.drag.poly) return finishPoly(true);
     // T над токеном — цель атаки (повторное T снимает), Shift+T — еще одна цель; над пустым местом — снять цели.
     // По коду клавиши: работает и в русской раскладке (там это «Е»)
-    if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey && !TS.player && !e.repeat) {
+    if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey && (!TS.player || TS.netp) && !e.repeat) {
       e.preventDefault();
       const [hx, hy] = TS.hoverAt || [-1e9, -1e9];
       return T.multi.target(tokenAt(hx, hy), e.shiftKey);

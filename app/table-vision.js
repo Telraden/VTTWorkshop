@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { TS, onSceneLeave } from './table-state.js';
 import { HTM, esc, imgX, numRu } from './util.js';
+import { Facing } from './table-facing.js';
 // Стол: геометрия фигур, стены как отрезки, линия видимости, зрение и свет токенов, туман войны.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeVision(T) {
@@ -384,7 +385,21 @@ function makeVision(T) {
     const [x, y] = tc(t),
       z = eyes(t),
       S = sightOf(t),
-      key = [W, H, Math.round(x), Math.round(y), z, S.dark, S.range, amb, lit.key, t.size].join('|');
+      // зрение по направлению взгляда (сцена, «Зрение по направлению»): видна только дуга зрения, свой гекс и соседние — всегда
+      fh = TS.sc.faceVis !== false && Facing.has(t) ? Facing.half(t) : 180,
+      key = [
+        W,
+        H,
+        Math.round(x),
+        Math.round(y),
+        z,
+        S.dark,
+        S.range,
+        amb,
+        lit.key,
+        t.size,
+        fh < 180 ? Math.round(t.face) + '/' + fh : '',
+      ].join('|');
     let e = SEER.get(t.id);
     if (e && e.key === key) return e;
     if (!e) SEER.set(t.id, (e = {}));
@@ -424,6 +439,13 @@ function makeVision(T) {
       polyPath(cc, P, k);
       cc.fillStyle = '#fff';
       cc.fill();
+      if (fh < 180) {
+        cc.beginPath();
+        Facing.wedge(cc, X, Y, Math.hypot(W, H) * 2, Number(t.face), fh);
+        cc.moveTo(X + ((Number(t.size) || 1) / 2 + 0.5) * C, Y);
+        cc.arc(X, Y, ((Number(t.size) || 1) / 2 + 0.5) * C, 0, 7);
+        cc.fill();
+      }
       cc.globalCompositeOperation = 'source-over';
     };
     clip(c);

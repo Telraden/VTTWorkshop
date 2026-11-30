@@ -171,6 +171,8 @@ function makeMulti(T) {
     // выбранный атакующий сразу смотрит на первую цель: расстояние и поправки в панели — по ней
     const first = TS.tgts.map(id => TS.sc.tokens.find(q => q.id === id)).find(q => q && q !== TS.sel);
     if (TS.sel && first) TS.sel.tgt = first.id;
+    // в сетевой игре цели видны всем цветом того, кто их отметил
+    if (api.netTgts) api.netTgts({ ids: TS.tgts });
     T.panel();
     T.draw();
     const n = TS.tgts.length;

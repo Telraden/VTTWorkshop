@@ -1,0 +1,30 @@
+Звуки бросков и интерфейса (присланы пользователем):
+- dice.mp3 — «dice» (freesound_community, Pixabay, номер 95077; Pixabay Content License): стук кубов при каждом броске.
+- fail.mp3 — «sad trumpet» (Universfield, Pixabay, номер 278822; Pixabay Content License): проваленный бросок.
+- click.wav — «cool interface click tone» (Mixkit, номер 2568; Mixkit Free License): щелчок кнопок интерфейса.
+- reload-pistol.mp3 — «1911 reload» (freesound_community, Pixabay, номер 6248; Pixabay Content License): перезарядка пистолета.
+- reload-rifle.mp3 — «gun reload 2» (Dragon Studio, Pixabay, номер 504027; Pixabay Content License): перезарядка автоматического оружия.
+- reload-shotgun.mp3 — «shotgun reload sfx» (freesound_community, Pixabay, номер 36524; Pixabay Content License): перезарядка дробовика.
+- reload-revolver.mp3 — «clean revolver reload» (freesound_community, Pixabay, номер 6889; Pixabay Content License): перезарядка револьвера.
+- shot-revolver.mp3 — «single pistol gunshot 33» (freesound_community, Pixabay, номер 37187; Pixabay Content License): выстрел револьвера.
+- shot-pistol.mp3 — «pistol shot» (mrfriends, Pixabay, номер 233473; Pixabay Content License): выстрел пистолета.
+- shot-rifle.mp3 — «shot rifle 39 mm» (freesound_community, Pixabay, номер 37542; Pixabay Content License): выстрел винтовки.
+- shot-burst.mp3 — «burst fire» (freesound_community, Pixabay, номер 14443; Pixabay Content License): выстрел автоматического оружия (очередь).
+- swing-sword.mp3 — «sword slash» (Pixabay, номер 476148; Pixabay Content License): взмах клинка.
+- swing-axe.mp3 — «axe slash 1» (freesound_community, Pixabay, номер 106748; Pixabay Content License): взмах топора, булавы, палицы.
+- shot-bow.mp3 — «bow sound» (Pixabay, номер 596323; Pixabay Content License): выстрел из лука.
+- shot-crossbow.mp3 — «crossbow firing» (freesound_community, Pixabay, номер 95020; Pixabay Content License): выстрел из арбалета.
+- swing-knife.mp3 — «knife slice» (freesound_community, Pixabay, номер 41231; Pixabay Content License): удар ножом и кинжалом.
+- shot-shotgun.mp3 — «shotgun» (freesound_community, Pixabay, номер 39753; Pixabay Content License): выстрел дробовика.
+- explosion.mp3 — «hq explosion» (freesound_community, Pixabay, номер 6288; Pixabay Content License): взрыв (гранаты, взрывчатка, взрывной урон).
+- nuke.mp3 — «nuke» (Soumages, Pixabay, номер 333673; Pixabay Content License): ядерный удар (массовый бой).
+- spell-fire.mp3 — «fireball impact» (Koiroylers, Pixabay, номер 351961; Pixabay Content License): огненные заклинания и атаки огнем.
+- spell-lightning.mp3 — «lightning strike» (Dragon Studio, Pixabay, номер 386161; Pixabay Content License): заклинания и атаки молнией.
+- spell-water.mp3 — «elemental spell impact water» (Dragon Studio, Pixabay, номер 478377; Pixabay Content License): заклинания воды.
+- spell-earth.mp3 — «earth spell impact» (Dragon Studio, Pixabay, номер 478381; Pixabay Content License): заклинания земли и камня.
+- spell-air.mp3 — «elemental spell impact wind» (Dragon Studio, Pixabay, номер 478376; Pixabay Content License): заклинания воздуха и ветра.
+- spell-arcane.mp3 — «casting magic 4» (Yodguard, Pixabay, номер 382380; Pixabay Content License): тайная магия и силовые заклинания.
+- spell-ice.mp3 — «ice spell impact» (Dragon Studio, Pixabay, номер 448563; Pixabay Content License): заклинания льда и холода.
+- spell-holy.mp3 — «holy spell cast» (Dragon Studio, Pixabay, номер 450460; Pixabay Content License): святая магия, исцеление, благословения.
+- spell-dark.mp3 — «dark magic 6» (Yodguard, Pixabay, номер 378652; Pixabay Content License): темная магия, тень, бездна, проклятия.
+Включаются и выключаются в настройках: «Удобства» → «Звуки бросков» (кубы, провал, атака, перезарядка, щелчки).

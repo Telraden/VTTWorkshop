@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { reg, G$ } from './reg.js';
 // Основа: выбор элементов, разметка HTM, экранирование, сообщения, значки, окно ввода, чистка чужой разметки, хранение частями
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Общие помощники
@@ -549,6 +549,22 @@ const uiIcon = (id, cls = '') => {
     ? `<span class="i ui-ic ${cls}" aria-hidden="true" style="--i:url('assets/ui/${n}.png')"></span>`
     : icon(id, cls);
 };
+// Звуки (assets/sfx): кубы, провал, перезарядка… Настройка «Удобств» key (false — выключено); под автоматическими проверками — тихо
+const SFX = {};
+function sfx(file, vol = 0.5, key = '') {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+    // sfxAll — общий выключатель звуков приложения (саундпад ведущего вызывает без ключа и играет всегда)
+    if (key && G$.Qol && (G$.Qol.get('sfxAll') === false || G$.Qol.get(key) === false)) return;
+    const a = (SFX[file] = SFX[file] || new Audio('assets/sfx/' + file));
+    a.volume = vol;
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {
+    /* без звука */
+  }
+}
 // Подгонка под физические пиксели. Масштаб Windows (125%, 150%) и масштаб приложения дают дробные пиксели: ряды одинаковых
 // ячеек выходят разной ширины, рамки — то в один, то в два физических пикселя. snapPx — значение в CSS px, кратное
 // физическому пикселю; alignTo сдвигает абсолютно поставленный el (left в px) так, чтобы левый край ref лег на целый пиксель
@@ -564,6 +580,7 @@ function alignTo(el, ref) {
   if (Math.abs(f) > 0.01) el.style.left = (parseFloat(el.style.left) || 0) - f / d + 'px';
 }
 export {
+  sfx,
   snapPx,
   alignTo,
   emblem,

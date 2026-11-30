@@ -106,4 +106,7 @@ function combatOrder(sc = TS.sc) {
     L = C.list.filter(x => sc.tokens.some(t => t.id === x.tid && !t.party));
   return C.mode === 'init' ? L.sort((a, b) => (b.init ?? -99) - (a.init ?? -99)) : L;
 }
-export { TS, dropToken, onTokenDrop, onSceneLeave, enterScene, combatOrder };
+// сетевая игра у игрока: свой токен (свой персонаж, если ведущий не запретил) или токен партии (если разрешил)
+const netOwn = t =>
+  !!t && ((t.charId && t.charId === TS.netChar && (TS.netPerms || {}).move !== false) || (t.party && !!(TS.netPerms || {}).party));
+export { TS, dropToken, onTokenDrop, onSceneLeave, enterScene, combatOrder, netOwn };

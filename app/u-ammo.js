@@ -1,4 +1,4 @@
-import { HTM, esc, toast, uid } from './u-base.js';
+import { HTM, esc, sfx, toast, uid } from './u-base.js';
 // Боезапас: магазины, зарядка, расход выстрелов, типы боеприпасов
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // ---------- боезапас ----------
@@ -17,6 +17,106 @@ const Ammo = {
   // характеристика «Выстрелы» оружия GURPS и время перезарядки из нее (Basic Set, с. 270, 373):
   // «30+1(3)» — 3 маневра «Подготовка» на смену магазина; «6(3i)» — по 3 на каждый выстрел; «1(2)» — 2 на каждую стрелу
   shotsStr: w => String(((w && w.weapons) || []).find(x => x.shots)?.shots || ''),
+  // вид оружия по названию (русскому и английскому) — для звуков: огнестрел, луки и арбалеты, клинки, топоры и палицы
+  gunKind(w) {
+    const n = `${(w && w.name) || ''} ${(w && w.en) || ''}`.toLowerCase();
+    if (/grenade|граната|dynamite|динамит|explosive|взрывчат|\bc-?4\b|tnt|тротил|мина\b|\bmine\b/.test(n)) return 'explosive';
+    if (/revolver|револьвер/.test(n)) return 'revolver';
+    if (/shotgun|дробовик|ружь/.test(n)) return 'shotgun';
+    if (/smg|submachine|пистолет-пулемет|machine ?gun|пулемет|автомат|assault/.test(n)) return 'auto';
+    if (/rifle|винтовк|carbine|карабин|musket|мушкет/.test(n)) return 'rifle';
+    if (/pistol|пистолет/.test(n)) return 'pistol';
+    if (/crossbow|арбалет/.test(n)) return 'crossbow';
+    if (/\bbow\b|longbow|shortbow|\bлук\b|длинный лук|короткий лук/.test(n)) return 'bow';
+    if (/\baxe\b|hatchet|mace|club|maul|hammer|flail|morningstar|топор|секир|булав|палиц|молот|дубин|кистен|цеп/.test(n)) return 'axe';
+    if (/knife|dagger|stiletto|нож|кинжал|стилет/.test(n)) return 'knife';
+    if (/sword|sabre|saber|blade|rapier|scimitar|katana|меч|сабл|клинок|шпаг|рапир|катан|ятаган/.test(n)) return 'sword';
+    const sp = Ammo.spellOf(n);
+    if (sp) return sp[0];
+    return '';
+  },
+  // заклинания и атаки стихий — по названию (русскому и английскому): [вид, образец, звук]
+  SPELLS: [
+    [
+      'fire',
+      /fire ?ball|fire ?bolt|flame|burning hands|scorching|ignite|inferno|огненн|пламен|пламя|огнешар|испепел|поджиг|воспламен/,
+      'spell-fire.mp3',
+    ],
+    ['bolt', /lightning|shocking|thunder|electr|молни|гром|электр|разряд/, 'spell-lightning.mp3'],
+    [
+      'ice',
+      /frost|\bice\b|cold|freez|blizzard|ray of frost|cone of cold|ледян|(^|[^а-я])лед|мороз|иней|холод|стуж|замороз|вьюг|метел/,
+      'spell-ice.mp3',
+    ],
+    ['water', /water|\bwaves?\b|\btide|aqua|водян|воды|вода|волна|прилив/, 'spell-water.mp3'],
+    ['earth', /earth|stone|\brocks?\b|quake|boulder|земл|камен|камн|скал|валун|трясени/, 'spell-earth.mp3'],
+    ['air', /wind|\bair\b|gust|storm|tornado|whirlwind|cyclone|ветер|ветр|воздух|вихр|смерч|ураган|буря|бури/, 'spell-air.mp3'],
+    [
+      'arcane',
+      /arcane|\bforce\b|magic missile|eldritch|mystic|\bmana\b|disintegrat|аркан|магическ|чародейск|волшебн|мистическ|стрела силы|силов/,
+      'spell-arcane.mp3',
+    ],
+    [
+      'holy',
+      /holy|divine|sacred|smite|radian|bless|heal|\bcure|sanctuar|turn undead|guiding bolt|свят|божеств|священ|благослов|исцел|лечен|небесн|изгнание нежити/,
+      'spell-holy.mp3',
+    ],
+    [
+      'dark',
+      /dark|shadow|\bvoid|abyss|necro|curse|\bhex(es)?\b|death|\bdrain|umbra|темн|(^|[^а-я])тен[ьиея]|бездн|некро|прокля|порч|смерт|иссуш|мрак|мрач|скверн/,
+      'spell-dark.mp3',
+    ],
+  ],
+  spellOf: n => Ammo.SPELLS.find(x => x[1].test(String(n || '').toLowerCase())),
+  // бросок заклинания со стихией в названии — свой звук
+  spellSfx(title) {
+    const x = Ammo.spellOf(title);
+    if (x) sfx(x[2], 0.55, 'spellSnd');
+  },
+  // звуки по виду оружия (assets/sfx); вида нет в таблице — без звука
+  SFX_RELOAD: {
+    revolver: 'reload-revolver.mp3',
+    shotgun: 'reload-shotgun.mp3',
+    auto: 'reload-rifle.mp3',
+    rifle: 'reload-rifle.mp3',
+    pistol: 'reload-pistol.mp3',
+  },
+  SFX_SHOT: {
+    explosive: 'explosion.mp3',
+    revolver: 'shot-revolver.mp3',
+    shotgun: 'shot-shotgun.mp3',
+    pistol: 'shot-pistol.mp3',
+    rifle: 'shot-rifle.mp3',
+    auto: 'shot-burst.mp3',
+    bow: 'shot-bow.mp3',
+    crossbow: 'shot-crossbow.mp3',
+    fire: 'spell-fire.mp3',
+    bolt: 'spell-lightning.mp3',
+    water: 'spell-water.mp3',
+    earth: 'spell-earth.mp3',
+    air: 'spell-air.mp3',
+    arcane: 'spell-arcane.mp3',
+    ice: 'spell-ice.mp3',
+    holy: 'spell-holy.mp3',
+    dark: 'spell-dark.mp3',
+  },
+  SFX_SWING: { sword: 'swing-sword.mp3', knife: 'swing-knife.mp3', axe: 'swing-axe.mp3' },
+  reloadSfx(w) {
+    const f = Ammo.SFX_RELOAD[Ammo.gunKind(w)];
+    if (f) sfx(f, 0.55, 'reloadSnd');
+  },
+  // атака оружием: выстрел (очередь из автомата — один звук очереди, остальное — по выстрелу, не больше пяти) или взмах
+  attackSfx(w, n = 1, ex = false) {
+    // ex — взрывная атака (граната, взрывной урон): звук взрыва
+    const k = ex ? 'explosive' : Ammo.gunKind(w),
+      shot = Ammo.SFX_SHOT[k],
+      swing = Ammo.SFX_SWING[k];
+    if (swing) return sfx(swing, 0.55, 'shotSnd');
+    if (!shot) return;
+    if (Ammo.SPELLS.some(x => x[0] === k)) return sfx(shot, 0.55, 'spellSnd');
+    if (k === 'auto' || k === 'explosive') return sfx(shot, 0.5, 'shotSnd');
+    for (let i = 0; i < Math.min(5, Math.max(1, n)); i++) setTimeout(() => sfx(shot, 0.5, 'shotSnd'), i * 140);
+  },
   reload(w) {
     const m = Ammo.shotsStr(w).match(/\((\d+)(i)?\)/);
     return m ? { n: Number(m[1]), each: !!m[2] } : { n: 0, each: false };
@@ -264,6 +364,7 @@ document.addEventListener('click', e => {
     const w = by(id),
       n = Number((q(`[data-am-n="${id}"]`) || {}).value) || 1,
       r = w ? Ammo.spend(eq, w, n) : null;
+    if (r && r.ok) Ammo.attackSfx(w, n);
     if (!r) return;
     toast(r.ok ? `${w.name}: выстрелов ${n}, осталось ${r.left}` : `${w.name}: ${r.why}`, r.ok ? '' : 'bad');
     if (!r.ok) return;
@@ -278,6 +379,7 @@ document.addEventListener('click', e => {
       if (x.loaded === v) delete x.loaded;
     });
     w.loaded = v;
+    Ammo.reloadSfx(w);
   }
   if (act === 'unmag') {
     eq.forEach(x => {
@@ -308,7 +410,10 @@ document.addEventListener('click', e => {
         mag: { cap, cur: cap, wpn: id },
       };
     eq.push(m);
-    if (!Ammo.loaded(eq, w)) w.loaded = m.id;
+    if (!Ammo.loaded(eq, w)) {
+      w.loaded = m.id;
+      Ammo.reloadSfx(w);
+    }
   }
   if (act === 'mk') {
     const x = by((q('#amNewI') || {}).value),
