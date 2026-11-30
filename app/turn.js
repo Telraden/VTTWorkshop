@@ -198,7 +198,8 @@ function logTick(sc) {
 }
 // ---------- наблюдение ----------
 let last; // ключ прошлого хода; undefined — стол только что открыт (идущий ход не напоминается заново)
-let lastOn = false;
+let lastOn = false,
+  lastRound = 0;
 // конец хода PF2: продолжительный урон — напоминание бросить урон и чистая проверка КС 15 (успех снимает состояние)
 function turnEnd(sc, id) {
   const t = sc.tokens.find(x => x.id === id),
@@ -241,6 +242,14 @@ function tick() {
     if (prevId) turnEnd(sc, prevId);
     hideBubble();
     timerReset();
+    // звук токена (эффект из окна «Звук») — в начале его хода
+    const ta = key && !first ? sc.tokens.find(x => x.id === C.active) : null;
+    // зоны «в начале хода» и «каждый раунд»
+    const K0 = kit();
+    if (ta && K0 && K0.zonesWhen) K0.zonesWhen('turn', ta);
+    if (key && !first && K0 && K0.zonesWhen && C.round !== lastRound) K0.zonesWhen('round');
+    lastRound = C.round;
+    if (ta && ta.snd && G$.Sound && G$.Sound.play) G$.Sound.play('fx:' + ta.snd);
     if (key && !first && G$.Qol.get('remind')) {
       const t = sc.tokens.find(x => x.id === C.active);
       if (t) remind(t);

@@ -489,7 +489,7 @@ const GSheet = (() => {
           <td class="g-skl">${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>\
           </td>\
           </tr>`;
-      return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
+      return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gdefroll="1" title="Бросок навыка, которого нет на листе: уровень по умолчанию от атрибута или другого навыка">${icon('dice')}По умолчанию…</button><button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
         навык</button><span class="seg g-skv" title="Как группировать навыки">${[
           ['cat', 'По видам'],
           ['attr', 'По атрибутам'],
@@ -1397,6 +1397,45 @@ const GSheet = (() => {
       save(true);
     });
   }
+  // бросок навыка по умолчанию (по мотивам gurps-instant-defaults): навыки библиотеки, которых нет на листе,
+  // уровень — лучший из умолчаний (атрибут или навык на листе с поправкой, B173); нет умолчания — бросить нельзя
+  function defRoll() {
+    const c = calc(),
+      have = new Set((D.skills || []).filter(s => (Number(s.points) || 0) > 0).map(s => s.name)),
+      lib = ((S.lib || {}).skills || []).filter(x => !x.tech && !/@/.test(x.name) && !have.has(x.name)),
+      rows = lib
+        .map(x => {
+          const r = G.skillLevel(D, { ...x, points: 0, specialization: x.specialization || '' }, c);
+          return { x, r, ru: G.ruName(S, 's', x) || x.name };
+        })
+        .filter(o => o.r && o.r.lvl != null)
+        .sort((a, b) => a.ru.localeCompare(b.ru, 'ru'));
+    const box = G$.Rules.modal(
+      HTM`<h2>Бросок по умолчанию</h2><p class="muted small">Навыки, которых нет на листе: уровень по умолчанию (Basic Set, с. 173). Поиск по-русски и по-английски.</p><input type="search" class="g-defq" placeholder="Начни печатать: Лазание, Climbing…" aria-label="Поиск навыка"><div class="g-defl"></div>`,
+      'wide'
+    );
+    const L = box.querySelector('.g-defl'),
+      q = box.querySelector('.g-defq');
+    const draw = () => {
+      const k = q.value.trim().toLowerCase(),
+        F = rows.filter(o => !k || o.ru.toLowerCase().includes(k) || o.x.name.toLowerCase().includes(k)).slice(0, 60);
+      L.innerHTML = F.length
+        ? F.map(
+            o =>
+              HTM`<div class="g-defr"><span><b>${esc(o.ru)}</b>${o.ru !== o.x.name ? ` <small class="muted">${esc(o.x.name)}</small>` : ''}${
+                o.x.reference ? ` <small class="muted">${esc(o.x.reference)}</small>` : ''
+              }</span>${R(o.ru + ' (по умолчанию)', o.r.lvl, 'skill', String(o.r.attr || '').toLowerCase())}<button type="button" class="x" data-gdefinfo="${esc(o.x.name)}" title="Описание в компендиуме">?</button></div>`
+          ).join('')
+        : '<p class="muted small">Ничего не нашлось или у навыка нет умолчания.</p>';
+    };
+    q.addEventListener('input', draw);
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-gdefinfo]');
+      if (b) G$.Rules.compendium(b.dataset.gdefinfo, 'skill', { side: true });
+    });
+    draw();
+    q.focus();
+  }
   // урон: "2d+1 cut" → бросок
   function rollDmg(str, title) {
     const m = String(str).match(/(\d+)d([+-]\d+)?(?:x(\d+))?/);
@@ -1487,6 +1526,8 @@ const GSheet = (() => {
         return save(true);
       }
       if (b.dataset.gadd) return G$.Rules.compendium('', b.dataset.gadd, { side: true });
+      if (b.dataset.gdefroll) return defRoll();
+      if (b.dataset.gdefinfo) return G$.Rules.compendium(b.dataset.gdefinfo, 'skill', { side: true });
       if (b.dataset.gesort) {
         // порядок предметов: по названию (как показано), категории, цене или весу; повторное нажатие ничего не ломает
         const k = b.dataset.gesort,

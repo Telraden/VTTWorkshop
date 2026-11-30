@@ -34,6 +34,7 @@ const PERMS = [
   ['party', 'Токен партии', 'Двигать токен «Партия» на столе'],
   ['loot', 'Общий инвентарь', 'Класть вещи в общий инвентарь партии и брать из него'],
   ['give', 'Передача', 'Передавать предметы другим персонажам'],
+  ['pull', 'Сдвиг экранов', 'Метка с Shift переносит взгляд ведущего и других игроков к ней'],
   [
     'dmg',
     'Урон по целям',
@@ -810,6 +811,13 @@ if (has())
     if (e.type === 'patch') return applyPatch(e);
     // звук саундпада ведущего
     if (e.type === 'sfx') return G$.Sound && G$.Sound.netFx(e);
+    // игрок щелкнул по зоне-триггеру — срабатывает на открытом столе ведущего (та же сцена)
+    if (e.type === 'zone') {
+      const K = G$.Table && G$.Table.kit,
+        sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc;
+      if (K && K.zoneClick && sc && (!e.sid || e.sid === sc.id)) K.zoneClick(e.id, e.charId);
+      return;
+    }
     // цели другого участника — уголки его цветом
     if (e.type === 'tgts' && e.m) return G$.Table && G$.Table.netTgts && G$.Table.netTgts(e.m);
     // музыка и обстановка ведущего

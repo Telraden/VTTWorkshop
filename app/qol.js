@@ -41,6 +41,8 @@ const DEF = {
   sfxAll: true,
   // звон «Ваш ход» в сетевой игре
   turnSnd: true,
+  // окно «После боя» при окончании боя
+  afterBattle: true,
 };
 const Q = { ...DEF };
 // варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
@@ -121,6 +123,7 @@ function turnHtml() {
       'Напоминания в начале хода',
       'Когда в бою начинается ход, в чат и рядом с токеном выводится короткая заметка: состояния и их срок, концентрация, боезапас, хиты'
     ) +
+    chk('afterBattle', 'Окно после боя', 'Когда бой закончен: хиты и состояния участников, чем они заняты, пропуск времени кампании') +
     chk('timer', 'Таймер хода', 'Отсчет времени на ход во вкладке «Бой». Ход сам не заканчивается: это только подсказка') +
     `<div class="row gap qol-tm"><label class="f">Секунд на ход<input type="number" min="10" max="900" step="5" data-qset="timerSec" value="${Number(Q.timerSec) || 60}"></label>` +
     `<label class="f" title="Короткий звук, когда время вышло: эффект из окна «Звук»">Звук в конце<select data-qset="timerSnd"><option value="">без звука</option>${fx

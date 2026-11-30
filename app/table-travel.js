@@ -563,6 +563,6 @@ function makeTravel(T) {
     T.save();
     if (fin || el.tagName === 'SELECT') T.panel();
   }
-  return { html, click, field, down, key, drawRoutes, speed, routeMi, endRoute };
+  return { html, click, field, down, key, drawRoutes, speed, routeMi, endRoute, addHours };
 }
 export { makeTravel };

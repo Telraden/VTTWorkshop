@@ -131,7 +131,9 @@ function makeDraw(T) {
     }
     drawAuras();
     T.travel.drawRoutes();
+    attachFollow();
     splats();
+    reachRings();
     drawTurnStart();
     bossBar();
     for (const t of TS.sc.tokens) if (!TS.player || t.charId || t.pc || t.party) drawToken(t);
@@ -596,6 +598,94 @@ function makeDraw(T) {
         c.arc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.r * (0.08 + rnd() * 0.2), 0, 7);
       }
       c.fill();
+    }
+  }
+  // досягаемость оружия ближнего боя GURPS у выбранного токена (по мотивам gurps-gridless): круг на каждую досягаемость
+  const reachCache = new Map();
+  function reachList(t) {
+    const ch = t.charId && TS.chars[t.charId];
+    if (!ch) return [];
+    const S = G$.Sys.now(ch.system),
+      E = S && G$.Sys.eng(S);
+    if (!E || !E.strikeList || (S.engine || '') !== 'gurps4') return [];
+    const key = ch.id + '|' + (ch.rev || 0) + '|' + (ch.data.equip || []).length;
+    if (reachCache.has(key)) return reachCache.get(key);
+    let L = [];
+    try {
+      const set = new Set();
+      for (const x of E.strikeList(S, ch.data, ch)) {
+        if (!x.reach || x.ranged) continue;
+        for (const m of String(x.reach).matchAll(/\d+/g)) set.add(Number(m[0]));
+        if (/C/i.test(x.reach)) set.add(0);
+      }
+      L = [...set].filter(n => n <= 10).sort((a, b) => a - b);
+    } catch {
+      L = [];
+    }
+    reachCache.set(key, L);
+    return L;
+  }
+  function reachRings() {
+    const t = TS.sel;
+    if (!t || TS.sc.reach === false || (t.hidden && TS.player)) return;
+    const L = reachList(t).filter(n => n > 0);
+    if (!L.length) return;
+    const [cx, cy] = T.tc(t),
+      c = TS.ctx,
+      cell = T.cell(),
+      s = t.size * cell,
+      k = 1 / TS.view.s;
+    c.save();
+    c.setLineDash([4 * k, 4 * k]);
+    c.lineWidth = 1.5 * k;
+    L.forEach((n, i) => {
+      const r = s / 2 + n * cell;
+      c.strokeStyle = `rgba(143,123,255,${0.75 - i * 0.12})`;
+      c.fillStyle = 'rgba(143,123,255,0.05)';
+      c.beginPath();
+      c.arc(cx, cy, r, 0, 7);
+      if (i === 0) c.fill();
+      c.stroke();
+      c.font = `${11 * k}px ${cvFont()}`;
+      c.fillStyle = 'rgba(190,180,255,0.9)';
+      c.textAlign = 'center';
+      c.fillText(`досягаемость ${n}`, cx, cy - r - 3 * k);
+    });
+    c.restore();
+  }
+  // привязанные к токену объекты (по мотивам token-attacher): свет, рисунки и токены едут вместе с ним
+  const attLast = new Map();
+  function attachFollow() {
+    if (TS.player) return;
+    let moved = false;
+    for (const t of TS.sc.tokens) {
+      if (!(t.att || []).length) {
+        attLast.delete(t.id);
+        continue;
+      }
+      const L = attLast.get(t.id),
+        dx = L ? t.x - L[0] : 0,
+        dy = L ? t.y - L[1] : 0;
+      if (TS.drag && TS.drag.tok === t) continue; // во время перетаскивания — после отпускания (база не сдвигается)
+      attLast.set(t.id, [t.x, t.y]);
+      if (!dx && !dy) continue;
+      for (const a of t.att) {
+        if (a.k === 'light') {
+          const l = TS.sc.lights.find(q => q.id === a.id);
+          if (l) ((l.x += dx), (l.y += dy));
+        } else if (a.k === 'draw') {
+          const d = (TS.sc.drawings || []).find(q => q.id === a.id);
+          if (d && d.pts) d.pts = d.pts.map(([x, y, ...r]) => [x + dx, y + dy, ...r]);
+        } else if (a.k === 'tok') {
+          const q = TS.sc.tokens.find(z => z.id === a.id);
+          if (q && q !== t) ((q.x += dx), (q.y += dy), attLast.has(q.id) && attLast.set(q.id, [q.x, q.y]));
+        }
+      }
+      moved = true;
+    }
+    if (moved) {
+      TS.dirtyVis = true;
+      if (T.save) setTimeout(T.save, 0);
     }
   }
   // уголки-прицел вокруг точки

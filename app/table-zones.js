@@ -27,56 +27,129 @@ function makeZones(T) {
   function runZones(t, fx, fy) {
     const [x, y] = tc(t);
     for (const z of TS.sc.drawings || []) {
-      if (!z.trig || z.type === 'text' || (z.tonce && z.tdone) || (z.tpc && !t.charId) || !inZone(z, x, y) || inZone(z, fx, fy)) continue;
-      z.tdone = true;
-      const nm = z.name || 'Зона',
-        who = t.name || 'Токен';
-      if (z.trig === 'msg') {
-        toast(`${nm}: ${z.tmsg || ''}`);
-        if (z.tshow) handout({ title: nm, html: `<p>${esc(z.tmsg || '')}</p>` });
-      }
-      if (z.trig === 'tp') {
-        const to = TS.sc.drawings.find(q => q.id === z.tto);
-        if (to) {
-          const b = bbox(to),
-            c = cell();
-          t.x = Math.round(((b[0] + b[2]) / 2 - (t.size * c) / 2) / c) * c;
-          t.y = Math.round(((b[1] + b[3]) / 2 - (t.size * c) / 2) / c) * c;
-          TS.dirtyVis = true;
-          toast(`${who}: перенос в «${to.name}»`);
-        }
-      }
-      if (z.trig === 'reveal') {
-        const L = TS.sc.tokens.filter(q => q.hidden && inZone(z, ...tc(q)));
-        L.forEach(q => (q.hidden = false));
-        toast(`${nm}: показано токенов — ${L.length}`);
-      }
-      if (z.trig === 'doors') {
-        const L = TS.sc.walls.filter(w => w.door && inZone(z, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2));
-        L.forEach(w => (w.open = !w.open));
-        TS.dirtyVis = true;
-        toast(`${nm}: дверей переключено — ${L.length}`);
-      }
-      if (z.trig === 'snd' && G$.Sound) G$.Sound.play(z.tsnd);
-      if (z.trig === 'hurt') {
-        let n = 0;
-        try {
-          n = rollExpr(
-            String(z.thurt || '0')
-              .replace(/\s+/g, '')
-              .replace(/d(?!\d)/g, 'd6')
-          ).total;
-        } catch (e) {
-          n = Number(z.thurt) || 0;
-        }
-        if (!t.charId && t.hp) {
-          t.hp.v = Math.max(0, (Number(t.hp.v) || 0) - n);
-          toast(`${nm}: ${who} получает ${n} урона`);
-        } else toast(`${nm}: ${who} получает ${n} урона — сними с листа`);
-      }
+      if (
+        (z.when || 'enter') !== 'enter' ||
+        !z.trig ||
+        z.type === 'text' ||
+        (z.tonce && z.tdone) ||
+        (z.tpc && !t.charId) ||
+        !inZone(z, x, y) ||
+        inZone(z, fx, fy)
+      )
+        continue;
+      fire(z, t);
     }
     stayZones(t, fx, fy);
   }
+  // действие зоны: t — токен, который ее задел (null — таймер)
+  function act(z, t) {
+    const nm = z.name || 'Зона',
+      who = (t && t.name) || 'Токен';
+    if (z.trig === 'msg') {
+      toast(`${nm}: ${z.tmsg || ''}`);
+      if (z.tshow) handout({ title: nm, html: `<p>${esc(z.tmsg || '')}</p>` });
+    }
+    if (z.trig === 'tp' && t) {
+      const to = TS.sc.drawings.find(q => q.id === z.tto);
+      if (to) {
+        const b = bbox(to),
+          c = cell();
+        t.x = Math.round(((b[0] + b[2]) / 2 - (t.size * c) / 2) / c) * c;
+        t.y = Math.round(((b[1] + b[3]) / 2 - (t.size * c) / 2) / c) * c;
+        TS.dirtyVis = true;
+        toast(`${who}: перенос в «${to.name}»`);
+      }
+    }
+    if (z.trig === 'reveal') {
+      const L = TS.sc.tokens.filter(q => q.hidden && inZone(z, ...tc(q)));
+      L.forEach(q => (q.hidden = false));
+      toast(`${nm}: показано токенов — ${L.length}`);
+    }
+    if (z.trig === 'doors') {
+      const L = TS.sc.walls.filter(w => w.door && inZone(z, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2));
+      L.forEach(w => (w.open = !w.open));
+      TS.dirtyVis = true;
+      toast(`${nm}: дверей переключено — ${L.length}`);
+    }
+    if (z.trig === 'snd' && G$.Sound) G$.Sound.play(z.tsnd);
+    if (z.trig === 'hurt' && t) {
+      let n = 0;
+      try {
+        n = rollExpr(
+          String(z.thurt || '0')
+            .replace(/\s+/g, '')
+            .replace(/d(?!\d)/g, 'd6')
+        ).total;
+      } catch (e) {
+        n = Number(z.thurt) || 0;
+      }
+      if (!t.charId && t.hp) {
+        t.hp.v = Math.max(0, (Number(t.hp.v) || 0) - n);
+        toast(`${nm}: ${who} получает ${n} урона`);
+      } else toast(`${nm}: ${who} получает ${n} урона — сними с листа`);
+    }
+    // бросок по случайной таблице; смена сцены
+    if (z.trig === 'table' && G$.RTables && z.ttab) G$.RTables.roll(z.ttab);
+    if (z.trig === 'scene') {
+      const s = TS.store.scenes.find(q => q.id === z.tscn);
+      if (s && s !== TS.sc && T.goScene) T.goScene(s);
+    }
+  }
+  // сработать (с задержкой, если задана); один раз — помечается
+  function fire(z, t) {
+    z.tdone = true;
+    const d = Number(z.tdelay) || 0;
+    if (d <= 0) return act(z, t);
+    setTimeout(() => {
+      act(z, t);
+      TS.dirtyVis = true;
+      save();
+      panel();
+      draw();
+    }, d * 1000);
+  }
+  // другие поводы: начало хода токена внутри, новый раунд (все токены внутри), таймер, щелчок игрока
+  function zonesWhen(kind, t) {
+    let n = 0;
+    for (const z of TS.sc.drawings || []) {
+      if (z.when !== kind || !z.trig || z.type === 'text' || (z.tonce && z.tdone)) continue;
+      if (kind === 'timer') {
+        const now = Date.now();
+        if (now - (z.tlast || 0) < Math.max(5, Number(z.tsec) || 60) * 1000) continue;
+        z.tlast = now;
+        fire(z, null);
+        n++;
+        continue;
+      }
+      const L = t ? [t] : TS.sc.tokens.filter(q => !q.hidden);
+      for (const q of L) {
+        if ((z.tpc && !q.charId) || !inZone(z, ...tc(q))) continue;
+        fire(z, q);
+        n++;
+        if (z.tonce) break;
+      }
+    }
+    if (n) {
+      TS.dirtyVis = true;
+      save();
+      panel();
+      draw();
+    }
+    return n;
+  }
+  // щелчок игрока по зоне «по щелчку» (id зоны): срабатывает для его токена, если он внутри, иначе без токена
+  function zoneClick(id, charId) {
+    const z = (TS.sc.drawings || []).find(q => q.id === id && q.when === 'click');
+    if (!z || (z.tonce && z.tdone)) return false;
+    const t = TS.sc.tokens.find(q => q.charId && q.charId === charId && inZone(z, ...tc(q))) || null;
+    fire(z, t);
+    TS.dirtyVis = true;
+    save();
+    panel();
+    draw();
+    return true;
+  }
+
   // «пока внутри»: при входе в зону токен получает состояние, при выходе оно снимается.
   // Снимается только то, что поставила сама зона (t.zstay: id зоны → id состояния)
   function stayZones(t, fx, fy) {
@@ -314,6 +387,6 @@ function makeZones(T) {
         `<table class="g-sk"><tr><th>Кто</th><th>Значение</th><th>Бросок</th><th>Итог</th></tr>${rows.join('')}</table>`;
     });
   }
-  return { runZones, stayDrop, tokMenu, tokAct, groupRoll };
+  return { runZones, zonesWhen, zoneClick, inZone, stayDrop, tokMenu, tokAct, groupRoll };
 }
 export { makeZones };

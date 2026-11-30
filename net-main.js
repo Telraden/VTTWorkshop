@@ -97,7 +97,7 @@ module.exports = function initNet(ctx) {
     return { t: 'music', env: M.env, mus: M.mus && { ...M.mus, t: M.mus.t + (Date.now() - M.at) / 1000 } };
   };
   // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
-  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false };
+  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false, pull: false };
   const permFile = () => path.join(dirs().DATA, 'net-perms.json');
   const loadPerms = () => {
     const p = readJSON(permFile()) || {};
@@ -405,6 +405,12 @@ module.exports = function initNet(ctx) {
         return pushPlayers();
       }
       // метка игрока на карте: ведущему (все его окна) и другим игрокам; не чаще трех в секунду
+      // щелчок игрока по зоне-триггеру: действие выполняет стол ведущего
+      if (m.t === 'zone' && typeof m.id === 'string') {
+        if (now - (c.zoneT || 0) < 500) return;
+        c.zoneT = now;
+        return ev('zone', { id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40), charId: c.charId || '', name: c.name });
+      }
       // цели игрока (клавиша T): видны ведущему и другим игрокам его цветом
       if (m.t === 'tgts' && Array.isArray(m.ids)) {
         const tg = { name: c.name, color: c.color, ids: m.ids.map(x => String(x).slice(0, 40)).slice(0, 20) };
@@ -414,7 +420,8 @@ module.exports = function initNet(ctx) {
       if (m.t === 'mark' && Number.isFinite(+m.x) && Number.isFinite(+m.y)) {
         if (now - (c.markT || 0) < 300) return;
         c.markT = now;
-        const mk = { x: Math.max(0, +m.x), y: Math.max(0, +m.y), sid: String(m.sid || '').slice(0, 40), name: c.name, color: c.color, t: now };
+        // сдвиг экранов к метке — только с разрешением ведущего
+        const mk = { x: Math.max(0, +m.x), y: Math.max(0, +m.y), sid: String(m.sid || '').slice(0, 40), name: c.name, color: c.color, t: now, pull: !!m.pull && !!permsOf(c).pull };
         for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'mark', m: mk });
         return ev('mark', { m: mk });
       }
@@ -1228,6 +1235,7 @@ module.exports = function initNet(ctx) {
     if (C.ws) send(C.ws, { t: 'chat', m });
   });
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
+  ipcMain.on('net:zone', (_, m) => C.ws && m && typeof m.id === 'string' && send(C.ws, { t: 'zone', id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40) }));
   // цели (клавиша T): у игрока — ведущему (он разошлет другим); у ведущего — всем игрокам
   ipcMain.on('net:tgts', (_, m) => {
     const ids = (Array.isArray(m && m.ids) ? m.ids : []).map(x => String(x).slice(0, 40)).slice(0, 20);
@@ -1237,7 +1245,7 @@ module.exports = function initNet(ctx) {
   // метка на карте: у игрока — ведущему; у ведущего — всем игрокам (своим цветом)
   ipcMain.on('net:mark', (_, m) => {
     if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
-    if (C.ws) send(C.ws, { t: 'mark', x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40) });
+    if (C.ws) send(C.ws, { t: 'mark', x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), pull: !!m.pull });
     if (H.server) {
       const mk = { x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), name: H.name, color: H.color, t: Date.now(), gm: true };
       for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'mark', m: mk });

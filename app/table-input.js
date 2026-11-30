@@ -123,6 +123,14 @@ function makeInput(T) {
       TS.drag = { measure: true };
       return;
     }
+    // игрок в сетевой игре: метка своим цветом ведущему и другим игрокам; Shift — сдвинуть их экраны (если ведущий разрешил)
+    if (TS.tool === 'ping' && TS.netp) {
+      const pull = e.shiftKey && !!(TS.netPerms || {}).pull;
+      if (e.shiftKey && !pull) toast('Сдвигать экраны других ведущий не разрешил: метка поставлена без сдвига');
+      TS.marks.push({ x, y, sid: TS.sc.id, name: TS.netName || '', color: TS.netColor || '', t: Date.now() });
+      if (api.netMark) api.netMark({ x, y, sid: TS.sc.id, pull });
+      return draw();
+    }
     if (TS.tool === 'ping') {
       TS.pingAt = { x, y, t: Date.now(), focus: e.shiftKey, color: gmColor() };
       TS.sc._ping = { ...TS.pingAt };
@@ -310,6 +318,17 @@ function makeInput(T) {
       TS.sel = t;
       panel();
       return draw();
+    }
+    // зона «игрок щелкает по зоне»: у игрока — запрос ведущему, у ведущего — Alt+щелчок для проверки
+    if (!t && (TS.netp || e.altKey) && T.inZone) {
+      const zc = (TS.sc.drawings || []).find(q => q.when === 'click' && q.trig && T.inZone(q, x, y));
+      if (zc) {
+        if (TS.netp) {
+          if (api.netZone) api.netZone({ id: zc.id, sid: TS.sc.id });
+          return toast(`${zc.name || 'Зона'}: ведущему отправлено`);
+        }
+        return T.zoneClick(zc.id, '');
+      }
     }
     if (t && t.locked) {
       panel();

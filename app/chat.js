@@ -95,7 +95,9 @@ function safeParts(html) {
   walk(tp.content);
   return tp.innerHTML;
 }
-const KINDS = new Set(['roll', 'text', 'me', 'ooc', 'w', 'sys']);
+const KINDS = new Set(['roll', 'text', 'me', 'ooc', 'w', 'sys', 'img']);
+// картинка в чате: только уменьшенная копия в data:, не больше 700 КБ
+const IMG_OK = v => typeof v === 'string' && v.length < 700000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
 // запись от игрока по сети: только известные поля и значения; кто писал на самом деле — в net
 function fromNet(m) {
   const s = v => (v === undefined || v === null ? '' : String(v).slice(0, 2000));
@@ -111,6 +113,7 @@ function fromNet(m) {
   for (const k of ['title', 'expr', 'verdict', 'detail', 'text', 'to']) if (m[k] !== undefined) x[k] = s(m[k]);
   if (m.dmg !== undefined) x.dmg = s(m.dmg).slice(0, 80);
   if (m.hidden) x.hidden = 1;
+  if (IMG_OK(m.img)) x.img = m.img;
   if (m.reveal) x.reveal = 1;
   if (m.total !== undefined) x.total = s(m.total).slice(0, 40);
   if (m.parts) x.parts = safeParts(m.parts);
@@ -174,6 +177,9 @@ function card(m) {
           ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}">Урон ${esc(m.dmg)}</button></div>`
           : ''
       }</li>`;
+  // картинка, вставленная из буфера (по мотивам chat-images)
+  if (m.kind === 'img' && IMG_OK(m.img))
+    return HTM`<li class="ch-m ch-img" data-chmsg="${esc(m.id)}">${head(m, vb)}<img src="${m.img}" alt="Картинка в чате" loading="lazy">${m.text ? `<div class="ch-txt">${esc(m.text)}</div>` : ''}</li>`;
   const cls = { me: 'ch-me', ooc: 'ch-ooc', w: 'ch-w', sys: 'ch-sys' }[m.kind] || '';
   const badge =
     (m.kind === 'w' ? `<span class="ch-vis gm">шепот${m.to ? ': ' + esc(m.to) : ''}</span>` : '') +
@@ -363,6 +369,29 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset && e.target.dataset.chspk) speaker = e.target.value;
+});
+// вставка картинки в поле чата (Ctrl+V): уменьшается до 900 точек по большей стороне и уходит записью
+document.addEventListener('paste', async e => {
+  const inp = e.target.closest && e.target.closest('[data-chin]');
+  if (!inp) return;
+  const f = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.kind === 'file' && /^image\//.test(i.type));
+  if (!f) return;
+  e.preventDefault();
+  try {
+    const bmp = await createImageBitmap(f.getAsFile()),
+      k = Math.min(1, 900 / Math.max(bmp.width, bmp.height)),
+      cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k);
+    cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    let url = cv.toDataURL('image/webp', 0.8);
+    if (!IMG_OK(url)) url = cv.toDataURL('image/jpeg', 0.7);
+    if (!IMG_OK(url)) return toast('Картинка слишком большая для чата', 'bad');
+    const sp = document.querySelector('[data-chspk]');
+    add({ kind: 'img', who: (sp && sp.value) || 'Ведущий', img: url, vis: Dice.vis === 'self' ? 'self' : 'open' });
+  } catch {
+    toast('Не удалось вставить картинку', 'bad');
+  }
 });
 document.addEventListener('keydown', e => {
   const t = e.target;

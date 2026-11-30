@@ -22,9 +22,15 @@ const WEATHER = [
   ['snow', 'снег'],
   ['fog', 'туман'],
   ['clouds', 'облака'],
+  ['storm', 'гроза'],
+  ['dust', 'пыльная буря'],
+  ['sparks', 'искры'],
+  ['flies', 'светлячки'],
+  ['ghosts', 'призраки'],
+  ['flock', 'стая птиц или летучих мышей'],
 ];
 // предел частиц на всю сцену при силе 1
-const CAP = { rain: 420, snow: 300, fog: 14, clouds: 8 };
+const CAP = { rain: 420, snow: 300, fog: 14, clouds: 8, storm: 520, dust: 360, sparks: 160, flies: 70, ghosts: 9, flock: 26 };
 function makeFx(T) {
   const draw = (...a) => T.draw(...a);
   // ---------- свет ----------
@@ -95,10 +101,40 @@ function makeFx(T) {
       H = y1 - y0,
       cl = T.cell();
     const p = { x: x0 + Math.random() * W, y: any ? y0 + Math.random() * H : y0 - 20, z: 0.5 + Math.random() * 0.5 };
-    if (kind === 'fog' || kind === 'clouds') {
+    if (kind === 'storm') {
+      p.vx = cl * 3;
+      p.vy = cl * (12 + Math.random() * 5);
+    } else if (kind === 'fog' || kind === 'clouds') {
       p.r = cl * (kind === 'clouds' ? 4 + Math.random() * 4 : 2 + Math.random() * 3);
       p.vx = cl * (0.08 + Math.random() * 0.12) * (kind === 'clouds' ? 1.6 : 1);
       p.vy = cl * (Math.random() - 0.5) * 0.04;
+    } else if (kind === 'dust') {
+      p.vx = cl * (10 + Math.random() * 8);
+      p.vy = cl * (Math.random() - 0.5) * 1.2;
+      p.y = y0 + Math.random() * H;
+      if (!any) p.x = x0 - 10;
+    } else if (kind === 'sparks') {
+      p.vx = cl * (Math.random() - 0.5) * 0.6;
+      p.vy = -cl * (0.8 + Math.random() * 1.2);
+      if (!any) p.y = y1 + 10;
+      p.life = Math.random();
+    } else if (kind === 'flies') {
+      p.vx = cl * (Math.random() - 0.5) * 0.5;
+      p.vy = cl * (Math.random() - 0.5) * 0.5;
+      p.y = y0 + Math.random() * H;
+      p.ph = Math.random() * 6.28;
+    } else if (kind === 'ghosts') {
+      p.r = cl * (0.8 + Math.random() * 0.8);
+      p.vx = cl * (0.15 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1 : 1);
+      p.vy = cl * (Math.random() - 0.5) * 0.1;
+      p.y = y0 + Math.random() * H;
+      p.ph = Math.random() * 6.28;
+    } else if (kind === 'flock') {
+      p.vx = cl * (2.5 + Math.random());
+      p.vy = cl * (Math.random() - 0.5) * 0.4;
+      p.y = y0 + H * 0.2 + Math.random() * H * 0.2;
+      if (!any) p.x = x0 - 20;
+      p.ph = Math.random() * 6.28;
     } else if (kind === 'snow') {
       p.vx = cl * (Math.random() - 0.5) * 0.4;
       p.vy = cl * (0.6 + Math.random() * 0.5);
@@ -117,6 +153,17 @@ function makeFx(T) {
       p.x += p.vx * dt * p.z;
       p.y += p.vy * dt * p.z;
       if (kind === 'snow') p.x += Math.sin(p.y * 0.03 + p.z * 9) * 0.4;
+      if (kind === 'flies' || kind === 'ghosts' || kind === 'flock') {
+        p.ph += dt * (kind === 'flock' ? 9 : 1.4);
+        if (kind === 'flies') {
+          p.vx += Math.cos(p.ph) * 2;
+          p.vy += Math.sin(p.ph * 1.3) * 2;
+        }
+        if (p.y > y1) p.y = y0;
+        if (p.y < y0) p.y = y1;
+      }
+      if (kind === 'sparks' && p.y < y0 - 10) Object.assign(p, spawn(kind, b, false));
+      if (kind === 'dust' && p.x > x1 + 10) Object.assign(p, spawn(kind, b, false));
       if (p.y > y1 + 20) Object.assign(p, spawn(kind, b, false));
       if (p.x > x1 + (p.r || 20)) p.x -= W + 2 * (p.r || 20);
       if (p.x < x0 - (p.r || 20)) p.x += W + 2 * (p.r || 20);
@@ -139,13 +186,61 @@ function makeFx(T) {
     else c.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
     c.closePath();
     c.clip();
-    if (w.kind === 'rain') {
+    // гроза: ливень и редкие вспышки молнии (холодный свет на всю зону)
+    if (w.kind === 'storm' && Math.random() < dt * 0.25) TS.flashT = now;
+    if (w.kind === 'storm' && TS.flashT && now - TS.flashT < 220) {
+      c.fillStyle = `rgba(200,225,255,${0.35 * (1 - (now - TS.flashT) / 220)})`;
+      c.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    }
+    if (w.kind === 'rain' || w.kind === 'storm') {
       c.strokeStyle = 'rgba(159,212,255,.55)';
       c.lineWidth = 1.5;
       c.beginPath();
       for (const p of P) {
         c.moveTo(p.x, p.y);
         c.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+      }
+      c.stroke();
+    } else if (w.kind === 'dust') {
+      c.strokeStyle = 'rgba(190,205,220,.35)';
+      c.lineWidth = 2;
+      c.beginPath();
+      for (const p of P) {
+        c.moveTo(p.x, p.y);
+        c.lineTo(p.x - p.vx * 0.02, p.y - p.vy * 0.02);
+      }
+      c.stroke();
+    } else if (w.kind === 'sparks' || w.kind === 'flies') {
+      c.globalCompositeOperation = 'lighter';
+      for (const p of P) {
+        const a = w.kind === 'flies' ? 0.4 + 0.6 * Math.abs(Math.sin(now / 500 + p.ph)) : 0.8,
+          r = (w.kind === 'flies' ? 4 : 2.5) * p.z;
+        c.fillStyle = w.kind === 'flies' ? `rgba(150,255,220,${a})` : `rgba(120,220,255,${a})`;
+        c.beginPath();
+        c.arc(p.x, p.y, r, 0, 7);
+        c.fill();
+      }
+    } else if (w.kind === 'ghosts') {
+      for (const p of P) {
+        const a = 0.12 + 0.1 * Math.sin(now / 900 + p.ph),
+          g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        g.addColorStop(0, `rgba(210,230,255,${a + 0.12})`);
+        g.addColorStop(1, 'rgba(210,230,255,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.ellipse(p.x, p.y, p.r * 0.7, p.r, Math.sin(p.ph) * 0.3, 0, 7);
+        c.fill();
+      }
+    } else if (w.kind === 'flock') {
+      c.strokeStyle = 'rgba(10,18,30,.85)';
+      c.lineWidth = 2;
+      c.beginPath();
+      for (const p of P) {
+        const s = 7 * p.z,
+          f = Math.sin(p.ph) * s * 0.6;
+        c.moveTo(p.x - s, p.y - f);
+        c.lineTo(p.x, p.y);
+        c.lineTo(p.x + s * 0.2, p.y - f);
       }
       c.stroke();
     } else if (w.kind === 'snow') {

@@ -19,6 +19,102 @@ function makeSky(T) {
       set = Number(s.set) || 0;
     return { dawn: [rise - 1, rise + 1], dusk: [set - 1, set + 1] };
   }
+  // погода по календарю (по мотивам calendaria): вид на день выбирается по времени года и климату сцены.
+  // Доли — свои ориентиры для игры, не правило систем; один и тот же день сцены дает одну и ту же погоду
+  const WX = {
+    temperate: {
+      winter: [
+        ['snow', 5],
+        ['clouds', 2],
+        ['fog', 1],
+        ['', 2],
+      ],
+      spring: [
+        ['rain', 3.5],
+        ['clouds', 2.5],
+        ['fog', 1],
+        ['', 3],
+      ],
+      summer: [
+        ['', 5],
+        ['rain', 1.5],
+        ['storm', 1.5],
+        ['clouds', 2],
+      ],
+      autumn: [
+        ['rain', 3.5],
+        ['fog', 2.5],
+        ['clouds', 2],
+        ['', 2],
+      ],
+    },
+    cold: {
+      winter: [
+        ['snow', 6],
+        ['clouds', 2],
+        ['', 2],
+      ],
+      any: [
+        ['snow', 3],
+        ['clouds', 3],
+        ['fog', 1.5],
+        ['', 2.5],
+      ],
+    },
+    arid: {
+      any: [
+        ['', 5.5],
+        ['dust', 3],
+        ['clouds', 1],
+        ['storm', 0.5],
+      ],
+    },
+    tropical: {
+      any: [
+        ['rain', 3.5],
+        ['storm', 2.5],
+        ['clouds', 1.5],
+        ['', 2.5],
+      ],
+    },
+  };
+  const seasonKey = s => {
+    const n = String((s && s.name) || '').toLowerCase();
+    return /зим|winter/.test(n)
+      ? 'winter'
+      : /весн|spring/.test(n)
+        ? 'spring'
+        : /лет|summer/.test(n)
+          ? 'summer'
+          : /осен|autumn|fall/.test(n)
+            ? 'autumn'
+            : 'any';
+  };
+  function autoWeather(sc, K) {
+    if (!sc.autoWx || !K || !WX[sc.autoWx]) return false;
+    const day = [K.y, K.m, K.d].join('-');
+    if (sc._wxDay === day) return false;
+    sc._wxDay = day;
+    const C = WX[sc.autoWx],
+      L = C[seasonKey(seasonNow(K))] || C.any || Object.values(C)[0];
+    // число от дня и сцены: стабильно для одного дня
+    let h = 0;
+    for (const ch of day + sc.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const r = (h % 1000) / 1000,
+      sum = L.reduce((a, x) => a + x[1], 0);
+    let acc = 0,
+      kind = '';
+    for (const [k, w] of L) {
+      acc += w / sum;
+      if (r < acc) {
+        kind = k;
+        break;
+      }
+    }
+    if (!kind) delete sc.weather;
+    else sc.weather = { ...(sc.weather || {}), kind, n: 0.4 + ((h >> 10) % 50) / 100 };
+    return true;
+  }
   // сколько дневного света в этот час: 0 — ночь, 1 — день, между — плавно
   function daylight(t) {
     const h = Number(t.h) || 0,
@@ -36,11 +132,15 @@ function makeSky(T) {
     const sc = TS.sc;
     if (!sc || TS.player) return;
     const id = sc.camp || TS.store.camp || '',
-      K = sc.outdoor && id ? await api.kvGet('cal:' + id, null) : null,
+      K = (sc.outdoor || sc.autoWx) && id ? await api.kvGet('cal:' + id, null) : null,
       sun = K ? daylight(K) : null,
       hour = K ? Number(K.h) || 0 : null;
-    if (TS.sc !== sc || (sc._sun === sun && sc._hour === hour)) return;
-    if (sun == null) {
+    const wx = TS.sc === sc && autoWeather(sc, K);
+    if (TS.sc !== sc || (sc._sun === sun && sc._hour === hour && !wx)) return;
+    if (!sc.outdoor) {
+      delete sc._sun;
+      delete sc._hour;
+    } else if (sun == null) {
       delete sc._sun;
       delete sc._hour;
     } else {

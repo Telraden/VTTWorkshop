@@ -240,6 +240,15 @@ const Table = (() => {
     get runZones() {
       return runZones;
     },
+    get zonesWhen() {
+      return zonesWhen;
+    },
+    get zoneClick() {
+      return zoneClick;
+    },
+    get inZone() {
+      return inZone;
+    },
     get stayDrop() {
       return stayDrop;
     },
@@ -909,7 +918,11 @@ const Table = (() => {
     atkName,
     markedTargets,
   } = makeAttack(T);
-  const { runZones, stayDrop, tokMenu, tokAct, groupRoll } = makeZones(T);
+  const { runZones, zonesWhen, zoneClick, inZone, stayDrop, tokMenu, tokAct, groupRoll } = makeZones(T);
+  // зоны «по таймеру»: у ведущего, пока стол открыт
+  setInterval(() => {
+    if (TS.sc && !TS.player && TS.root && TS.root.isConnected) zonesWhen('timer');
+  }, 1000);
   const {
     hpTok,
     inCampScene,
@@ -1000,6 +1013,8 @@ const Table = (() => {
     else if (!inCampScene(TS.sc)) useCamp(TS.store.camp);
   }
   function build() {
+    // случайные таблицы — для зон «бросить по таблице»
+    if (G$.RTables && G$.RTables.load) G$.RTables.load().catch(() => {});
     syncSun();
     // левая полоска инструментов (как управление сценой в Foundry): у каждой группы свои подрежимы в строке рядом
     const TL = [
@@ -1528,6 +1543,14 @@ const Table = (() => {
         }
       }
       TS.dirtyVis = true;
+      // второй экран следит за токеном (по мотивам monks-common-display): за ходящим в бою или за выбранным ведущим
+      const fw = TS.sc.follow === 'active' ? TS.sc.combat && TS.sc.combat.on && TS.sc.combat.active : TS.sc.follow,
+        ft = fw && TS.sc.tokens.find(t => t.id === fw && !t.hidden);
+      if (ft && TS.cv && !first && prevId === TS.sc.id) {
+        const [fx, fy] = tc(ft);
+        TS.view.x = TS.cv.clientWidth / 2 - fx * TS.view.s;
+        TS.view.y = TS.cv.clientHeight / 2 - fy * TS.view.s;
+      }
       if (first || prevId !== TS.sc.id) {
         first = false;
         setTimeout(fit, 20);
@@ -1712,6 +1735,11 @@ const Table = (() => {
   }
   function mark(m) {
     if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
+    // метка с разрешенным сдвигом: экран переходит к ней (своя сцена)
+    if (m.pull && TS.cv && TS.sc && (!m.sid || m.sid === TS.sc.id)) {
+      TS.view.x = TS.cv.clientWidth / 2 - +m.x * TS.view.s;
+      TS.view.y = TS.cv.clientHeight / 2 - +m.y * TS.view.s;
+    }
     TS.marks.push({
       x: +m.x,
       y: +m.y,

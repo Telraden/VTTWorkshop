@@ -518,6 +518,41 @@ function makeEvents(T) {
       }
       return;
     }
+    // пропуск времени кампании: календарь сдвигается для всех, темнота и погода по календарю обновляются
+    if (b.dataset.tskip) {
+      if (!T.travel || !T.travel.addHours) return;
+      const h = Number(b.dataset.tskip) || 0;
+      await T.travel.addHours(h);
+      if (T.syncSun) await T.syncSun();
+      return toast(`Прошло: ${h < 1 ? Math.round(h * 60) + ' мин' : h + ' ч'}`);
+    }
+    // привязка к токену: соседние свет и рисунки, выбранные вместе токены; или отвязать
+    if (b.dataset.tatt && TS.sel) {
+      const t = TS.sel;
+      if (b.dataset.tatt === 'clear') delete t.att;
+      else {
+        const [cx, cy] = T.tc(t),
+          R = (t.size * T.cell()) / 2 + 2 * T.cell(),
+          near = (x, y) => Math.hypot(x - cx, y - cy) <= R,
+          A = [
+            ...TS.sc.lights.filter(l => near(l.x, l.y)).map(l => ({ k: 'light', id: l.id })),
+            ...(TS.sc.drawings || [])
+              .filter(q => q.pts && q.type !== 'text' && !q.trig)
+              .filter(q => {
+                const bb = T.bbox(q);
+                return near((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2);
+              })
+              .map(q => ({ k: 'draw', id: q.id })),
+            ...(TS.multi || []).filter(q => q !== t).map(q => ({ k: 'tok', id: q.id })),
+          ];
+        if (!A.length) return toast('Рядом нет света и рисунков, и других токенов не выбрано (Shift+щелчок)');
+        t.att = [...(t.att || []).filter(a => !A.some(b2 => b2.id === a.id)), ...A];
+        toast(`Привязано к «${t.name || 'токену'}»: ${A.length}`);
+      }
+      save();
+      panel();
+      return draw();
+    }
     if (b.dataset.tsplatclr) {
       TS.sc.splats = [];
       save();
@@ -584,6 +619,7 @@ function makeEvents(T) {
       return panel();
     }
     if (b.dataset.tcend) {
+      const was = (C.list || []).map(r => TS.sc.tokens.find(t => t.id === r.tid)).filter(Boolean);
       C.on = false;
       C.active = null;
       // бой окончен: начатые перезарядки заканчиваются, маневры снимаются
@@ -593,7 +629,49 @@ function makeEvents(T) {
       }
       save();
       panel();
-      return draw();
+      draw();
+      // под автопроверками окно не мешает прочим шагам (проверка его включает значением 'force')
+      const ab = G$.Qol && G$.Qol.get('afterBattle');
+      if (was.length && (ab === 'force' || (ab !== false && !navigator.webdriver))) afterBattle(was);
+      return;
+    }
+    // окно «После боя» (по мотивам monks-pf2e-encounter-aftermath): кто как вышел из боя и чем заняться — с пропуском времени кампании
+    function afterBattle(L) {
+      const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const rows = L.filter(t => t.charId || t.pc || t.party).map(t => {
+        const ch = t.charId && chars[t.charId],
+          bar = (T.tokenBars ? T.tokenBars(t) : [])[0],
+          cs = Conds.get(ch ? ch.data : t)
+            .map(c => (Conds.def(Conds.eng(ch ? ch.system : TS.sc.csys), c.id) || {}).name)
+            .filter(Boolean);
+        return `<tr><td><b>${e(t.name || 'Токен')}</b></td><td>${bar ? e(bar.v) + ' / ' + e(bar.max) : '—'}</td><td class="small">${e(cs.join(', ') || 'без состояний')}</td>          <td><select data-aft="${e(t.id)}"><option value="0">ничего</option><option value="10">перевязать раны, 10 мин</option><option value="10">обыскать, 10 мин</option><option value="60">короткий отдых, 1 ч</option><option value="60">починить снаряжение, 1 ч</option><option value="480">долгий отдых, 8 ч</option></select></td></tr>`;
+      });
+      const foes = L.filter(t => !(t.charId || t.pc || t.party)),
+        down = foes.filter(t => {
+          const b = (T.tokenBars ? T.tokenBars(t) : [])[0];
+          return b && Number(b.v) <= 0;
+        }).length;
+      const box = G$.Rules.modal(
+        `<h2>После боя</h2><p class="muted small">Раундов: ${e(C.round || 0)}. Противников: ${foes.length}, повержено: ${down}.</p>${
+          rows.length
+            ? `<table class="tb-aft"><tr><th>Участник</th><th>Хиты</th><th>Состояния</th><th>Чем занят</th></tr>${rows.join('')}</table>`
+            : '<p class="muted">Персонажей в бою не было.</p>'
+        }<p class="row gap"><button type="button" class="btn" data-aftgo="1">Пропустить время: <span class="aft-t">0 мин</span></button><button type="button" class="btn ghost" data-mclose="1">Закрыть</button></p><p class="muted small">Время идет по самому долгому занятию; календарь кампании сдвигается для всех. Окно выключается в настройках («Удобства» → «Окно после боя»).</p>`,
+        'wide'
+      );
+      const total = () => Math.max(0, ...[...box.querySelectorAll('[data-aft]')].map(s => Number(s.value) || 0));
+      const show = () => (box.querySelector('.aft-t').textContent = total() >= 60 ? total() / 60 + ' ч' : total() + ' мин');
+      box.addEventListener('change', show);
+      box.addEventListener('click', async ev => {
+        if (!ev.target.closest('[data-aftgo]')) return;
+        const m = total();
+        if (!m) return toast('Никто ничем не занят: время не сдвинуто');
+        if (!TS.store.camp || !T.travel || !T.travel.addHours) return toast('Сцена без кампании: календаря нет, время не сдвинуто', 'bad');
+        await T.travel.addHours(m / 60);
+        toast(`Прошло: ${m >= 60 ? m / 60 + ' ч' : m + ' мин'}`);
+        G$.Rules.close && G$.Rules.close();
+        box.closest('#mdl') && box.closest('#mdl').remove();
+      });
     }
     // Бросок инициативы одного участника. FoM2 — выбранный навык; GURPS — базовая скорость (у статиста — из поля «поправка»);
     // D&D и PF2e — d20 + инициатива с листа (D&D: «Инициатива», PF2e: «Восприятие») + поправка; статист — d20 + поправка.
@@ -1077,6 +1155,12 @@ function makeEvents(T) {
       TS.dirtyVis = true;
       save();
       if (t.dataset.ts === 'name' && fin) panel();
+      // погода по календарю: выбрать заново на сегодняшний день
+      if (t.dataset.ts === 'autoWx') {
+        delete TS.sc._wxDay;
+        if (T.syncSun) T.syncSun();
+      }
+      if (['splat', 'follow', 'reach', 'tips', 'turnStart'].includes(t.dataset.ts)) panel();
       if (['sharedInit', 'autoDown', 'bigLabels'].includes(t.dataset.ts)) {
         if (t.dataset.ts === 'autoDown' && t.checked) T.multi.autoDown();
         panel();

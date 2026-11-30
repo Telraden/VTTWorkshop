@@ -120,7 +120,8 @@ function makePanels(T) {
       <label class="chk" title="GURPS и АвПП: атака из бокового гекса — защита −2, из заднего — защиты нет; удар вбок или назад — Wild Swing (Basic Set, с. 388–391)"><input type="checkbox" data-ts="facing"${TS.sc.facing !== false ? ' checked' : ''}><span>Правила направления в атаке</span></label>\
       <label class="chk" title="Токен видит только свою дугу зрения: обычно передние гексы; Peripheral Vision — шире, 360° Vision — все вокруг"><input type="checkbox" data-ts="faceVis"${TS.sc.faceVis !== false ? ' checked' : ''}><span>Зрение по направлению</span></label>\
       <label class="chk" title="Перетаскивание токена поворачивает его по ходу движения"><input type="checkbox" data-ts="faceMove"${TS.sc.faceMove !== false ? ' checked' : ''}><span>Поворот по ходу</span></label>\
-      <label class="chk" title="Сектора «перед, бока, тыл» у всех токенов с направлением, а не только у выделенного"><input type="checkbox" data-ts="faceAll"${TS.sc.faceAll ? ' checked' : ''}><span>Сектора у всех токенов</span></label></details>\
+      <label class="chk" title="Сектора «перед, бока, тыл» у всех токенов с направлением, а не только у выделенного"><input type="checkbox" data-ts="faceAll"${TS.sc.faceAll ? ' checked' : ''}><span>Сектора у всех токенов</span></label>\
+      <label class="chk" title="GURPS и АвПП: у выбранного токена круги досягаемости оружия ближнего боя (по удару с листа)"><input type="checkbox" data-ts="reach"${TS.sc.reach !== false ? ' checked' : ''}><span>Досягаемость оружия у выбранного</span></label></details>\
       <details class="tb-face-set"><summary>Подсказки и метки боя</summary>\
       <label class="chk" title="Имя, здоровье, состояния, высота и расстояние до выбранного при наведении мыши"><input type="checkbox" data-ts="tips"${TS.sc.tips !== false ? ' checked' : ''}><span>Подсказка у токена при наведении</span></label>\
       <label class="chk" title="Пунктирный круг там, где ходящий начал ход, и линия до него"><input type="checkbox" data-ts="turnStart"${TS.sc.turnStart !== false ? ' checked' : ''}><span>Метка начала хода</span></label>\
@@ -240,7 +241,32 @@ function makePanels(T) {
       <label class="f">Сила<input type="range" min="0.1" max="1" step="0.05" data-twx="n" value="${w.n ?? 0.5}"></label></div>\
       <label class="f">Где<select data-twx="area"><option value="">вся сцена</option>${D.map(
         (d, i) => `<option value="${d.id}"${w.area === d.id ? ' selected' : ''}>${esc(d.name || `Рисунок ${i + 1}`)}</option>`
-      ).join('')}</select></label><p class="small muted">Видна и игрокам. В скрытом окне не рисуется.</p></div></details>`;
+      ).join(
+        ''
+      )}</select></label><label class="f" title="Каждый новый день календаря кампании погода выбирается по времени года и климату">По календарю<select data-ts="autoWx">${opts(
+        [
+          ['', 'нет, вручную'],
+          ['temperate', 'умеренный климат'],
+          ['cold', 'холодный'],
+          ['arid', 'засушливый'],
+          ['tropical', 'тропический'],
+        ],
+        TS.sc.autoWx || ''
+      )}</select></label><p class="small muted">Видна и игрокам. В скрытом окне не рисуется.</p></div></details>${
+        TS.store.camp
+          ? `<div class="row gap wrap tb-skip"><small class="muted">Время кампании:</small>${[
+              [1 / 6, '+10 мин'],
+              [1, '+1 ч'],
+              [8, '+8 ч'],
+              [24, '+сутки'],
+            ]
+              .map(
+                ([h, n]) =>
+                  `<button type="button" class="btn ghost sm" data-tskip="${h}" title="Сдвинуть календарь кампании для всех">${n}</button>`
+              )
+              .join('')}</div>`
+          : ''
+      }`;
   }
   // окно игроков: здоровье противников словами, лента хода, занавес
   function playersHTML() {
@@ -255,6 +281,14 @@ function makePanels(T) {
           ['segc', 'полосой из 4 делений, только в бою'],
         ],
         TS.sc.hpWords
+      )}</select></label>\
+      <label class="f" title="Окно игроков у телевизора держит токен в центре экрана">Окно игроков следит<select data-ts="follow">${opts(
+        [
+          ['', 'ни за кем'],
+          ['active', 'за ходящим в бою'],
+          ...TS.sc.tokens.filter(t => !t.hidden).map(t => [t.id, 'за «' + (t.name || 'токен') + '»']),
+        ],
+        TS.sc.follow || ''
       )}</select></label>\
       <label class="chk"><input type="checkbox" data-ts="ribbon"${TS.sc.ribbon !== false ? ' checked' : ''}><span>Лента очереди хода в бою</span></label>\
       <label class="chk"><input type="checkbox" data-tcuron="1"${cu.on ? ' checked' : ''}><span>Занавес</span></label>\
@@ -326,7 +360,19 @@ function makePanels(T) {
         <input type="checkbox" data-td="gm"${d.gm ? ' checked' : ''}><span>Только ведущему</span></label>${d.type !== 'text' ? roughHTML(d) : ''}
       <details class="tb-menu"${d.trig ? ' open' : ''}>\
         <summary>Зона-триггер</summary><div><label class="f">Название зоны<input data-td="name" value="${esc(d.name || '')}">\
-        </label><label class="f">Когда токен входит<select data-td="trig">${[
+        </label><label class="f" title="Повод: вход токена, начало его хода внутри, каждый новый раунд, таймер или щелчок игрока по зоне">Когда<select data-td="when">${[
+          ['', 'токен входит'],
+          ['turn', 'начинается ход токена внутри'],
+          ['round', 'новый раунд (все внутри)'],
+          ['timer', 'по таймеру'],
+          ['click', 'игрок щелкает по зоне'],
+        ]
+          .map(([k, n]) => `<option value="${k}"${(d.when || '') === k ? ' selected' : ''}>${n}</option>`)
+          .join('')}</select></label>${
+          d.when === 'timer'
+            ? `<label class="f">Каждые, секунд<input type="number" min="5" step="5" data-td="tsec" value="${esc(d.tsec || 60)}"></label>`
+            : ''
+        }<label class="f" title="Пауза перед действием, секунд">Задержка, с<input type="number" min="0" step="1" data-td="tdelay" value="${esc(d.tdelay || '')}" placeholder="сразу"></label><label class="f">Действие<select data-td="trig">${[
           ['', 'ничего'],
           ['msg', 'показать сообщение'],
           ['tp', 'перенести в другую зону'],
@@ -334,6 +380,8 @@ function makePanels(T) {
           ['doors', 'открыть или закрыть двери в зоне'],
           ['hurt', 'нанести урон статисту'],
           ['snd', 'включить звук'],
+          ['table', 'бросить по случайной таблице'],
+          ['scene', 'перейти на другую сцену'],
         ]
           .map(([k, n]) => `<option value="${k}"${(d.trig || '') === k ? ' selected' : ''}>${n}</option>`)
           .join('')}</select>\
@@ -360,6 +408,20 @@ function makePanels(T) {
         \
         ${
           (d.trig === 'snd' && G$.Sound ? G$.Sound.zoneField(d) : '') +
+          (d.trig === 'table'
+            ? HTM`<label class="f">Таблица<select data-td="ttab"><option value="">— таблица —</option>${(
+                (G$.RTables && G$.RTables.data && G$.RTables.data.tables) ||
+                []
+              )
+                .map(x => `<option value="${esc(x.id)}"${d.ttab === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
+                .join('')}</select></label>`
+            : '') +
+          (d.trig === 'scene'
+            ? HTM`<label class="f">Сцена<select data-td="tscn"><option value="">— сцена —</option>${TS.store.scenes
+                .filter(s => s !== TS.sc)
+                .map(s => `<option value="${esc(s.id)}"${d.tscn === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
+                .join('')}</select></label>`
+            : '') +
           (d.trig === 'hurt'
             ? `<label class="f">Урон (число или 2d6+1)<input data-td="thurt" value="${esc(d.thurt || '1d6')}"></label>`
             : '')
@@ -469,7 +531,14 @@ function makePanels(T) {
       }\
       <label class="chk">\
       <input type="checkbox" data-tt="hidden"${t.hidden ? ' checked' : ''}><span>Скрыт от игроков</span></label>\
-      <label class="chk" title="Игроки видят подставное имя (по умолчанию «Неизвестный»), пока отметка стоит; настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}\n      <label class="chk" title="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>${
+      <label class="chk" title="Игроки видят подставное имя (по умолчанию «Неизвестный»), пока отметка стоит; настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}\n      <label class="f" title="Эффект из окна «Звук»: играет в начале хода этого токена (и у игроков)">Звук токена<select data-tt="snd"><option value="">без звука</option>${(
+        (G$.Sound && G$.Sound.data && G$.Sound.data.fx) ||
+        []
+      )
+        .map(f => `<option value="${esc(f.id)}"${t.snd === f.id ? ' selected' : ''}>${esc(f.name || 'Эффект')}</option>`)
+        .join('')}</select></label>\
+      <div class="row gap wrap small" title="Свет и рисунки под токеном (в пределах двух клеток) и токены, выбранные вместе с ним, двигаются вместе с ним"><span class="muted">Привязано: ${(t.att || []).length}</span><button type="button" class="btn ghost sm" data-tatt="add">Привязать соседнее</button>${(t.att || []).length ? '<button type="button" class="btn ghost sm" data-tatt="clear">Отвязать</button>' : ''}</div>\
+      <label class="chk" title="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>${
         ch
           ? ''
           : HTM`<label class="chk"><input type="checkbox" data-tt="pc"${t.pc ? ' checked' : ''}><span>Видит как игрок (открывает туман)</span>\
