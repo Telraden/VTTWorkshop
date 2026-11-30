@@ -123,6 +123,7 @@
 | `engine-pf2.js` | `util.js`, `conds.js` | `shop.js`, `rules.js`, `app.js` |
 | `wizard-pf2.js` | `util.js`, `engine-pf2.js` | `shop.js`, `rules.js` |
 | `sheet-pf2.js` | `util.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-pf2.js` | `engine-gurps.js`, `rules.js` |
+| `pf2-pathbuilder.js` | `util.js`, `engine-pf2.js` | `app.js` |
 | `texts.js` | `util.js`, `checks.js` | — |
 | `gurps.js` | `util.js` | — |
 | `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `systems.js` |
@@ -174,7 +175,7 @@
 | `tokens-cut.js` | `util.js` | — |
 | `tokens-minis.js` | `util.js` | — |
 | `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `app.js` |
-| `chron-graph.js` | `util.js`, `graph-core.js` | `app.js` |
+| `chron-graph.js` | `util.js`, `graph-core.js` | `table.js`, `app.js` |
 | `chron-clues.js` | `util.js`, `lore.js` | `app.js` |
 | `chron-play.js` | `util.js`, `table.js` | — |
 | `chron-views.js` | `util.js` | — |
@@ -194,7 +195,7 @@
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
-| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | `versions.js`, `net.js` |
+| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `versions.js`, `net.js` |
 | `tabs.js` | `util.js` | `app.js` |
 | `chat.js` | `u-dice.js`, `util.js` | — |
 | `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
@@ -300,6 +301,7 @@
 - Экраны и общие части лежат отдельно: `home.js` (главная), `settings.js` (настройки), `export-tab.js` (вкладка «Экспорт»), `sheet-export.js` (PDF и HTML), `ui-common.js` (общие обработчики).
 - `ui-common.js` экспортирует `initUi({ UI, go, render, state, uiFlip, uiSave })`: приложение один раз передает ему свои имена. Внутри — высота верхней строки, значки у действий, ярлыки в шапке листа, всплывающие описания, меню вкладок листа, сворачивание блоков, ввод числа в счетчик.
 - Мастера создания всех четырех систем отделены от движков: `wizard-fom2.js`, `wizard-gurps.js`, `wizard-dnd.js`, `wizard-pf2.js`. Движок отвечает за правила и расчеты, мастер — за экран шагов.
+- Импорт из Pathbuilder 2e (`pf2-pathbuilder.js`, `PF2PB`): `home.js` узнает JSON с `build.class` и `build.ancestry` и строит персонажа PF2e той же формы, что новый. Народ, наследие, предыстория, класс, черты, заклинания и снаряжение сверяются с данными по английскому имени; повышения характеристик и навыков раскладываются по выборам движка (`boosts`, `skills`, `inc`, `choices`), итоговые ранги считает движок, расхождения с файлом и ненайденное пишутся в заметку `data.notes` и раздел «Импорт из Pathbuilder», ненайденное — еще и в сообщение. Предмет не из данных остается названием без свойств.
 - Реестр имен: модуль объявляет свои имена одной записью `reg({ имя: () => имя, … }, { имя: v => (имя = v) })` из `reg.js` (раньше — одиннадцать строк на имя; запись сократила код на 1,5 тыс. строк). `npm run deps` понимает обе записи.
 
 ## Вид интерфейса (`G$.UI`, `app.js`)
@@ -486,3 +488,9 @@
 - Звуки приложения — `app/assets/sfx` (источники и лицензии — `CREDITS.txt`, исходники и таблица соответствия — `design/sfx`). `sfx(файл, громкость, ключ)` в `u-base.js` молчит, если ключ выключен в «Удобствах» (`diceSnd`, `failSnd`, `clickSnd`, `reloadSnd`, `shotSnd`) или приложение под webdriver. Вид оружия — `Ammo.gunKind` по названию; звуки — `SFX_SHOT`, `SFX_SWING`, `SFX_RELOAD`; заклинания — `Ammo.SPELLS` (вид, образец названия, файл; огонь, молния, лед, вода, земля, воздух, тайная сила, святая и темная магия), `Ammo.spellSfx(заголовок броска)` в `u-dice.js` для бросков не-атак.
 - Саундпад (`sound.js`, `pad()`): группы `GROUPS` (эмбиент, холодное и огнестрельное оружие, луки и арбалеты, взрывы, магия, существа, броски и интерфейс, прочее); встроенные звуки — `BUILTIN`, свои эффекты — по полю `fx.cat` (выбор в строке эффекта), наборы обстановки — в «Эмбиенте». Встроенный звук и свой эффект ведущего уходят игрокам (`net:sfx`; свой файл игрок докачивает у ведущего).
 - Чат: у записи броска атаки — `dmg` (выражение урона) и кнопка «Урон» (`data-rolldmg`, общий обработчик в `u-dice.js`), если бросок не провален.
+- Игрок в сетевой игре: `turnNotice` в `table.js` («Ваш ход», «Вы следующий»), `netTgts` (цели других по нику), `TS.netPend` (стол во время перетаскивания). Сообщения сети: `tgts`, `zone`, `music`, `tableopen`; скрытые броски — заглушка `stub()` в `net-main.js` и `reveal` в `chat.js`. Разрешения игрока: `dmg`, `pull`.
+- Музыка ведущего у игроков (`sound.js`): ведущий `netPush()` — что играет (имена файлов, громкость, место в музыке) при каждой смене и сверка раз в 2 с; `net-main.js` хранит `H.music` и шлет новому игроку; у игрока `netApply()` и `netFx()` с его громкостью, панель `netPanel()` во вкладке «Звук» (`mountMusic` при `TS.netp`).
+- Стол, новое в `table-draw.js`: `bossBar()` (DOM над картой в блоке холста), `drawTurnStart()`, `splats()` (`sc.splat`, `sc.splats`), `reachRings()` (GURPS, `strikeList`), `attachFollow()` (`t.att` — свет, рисунки, токены), уголки целей других (`TS.netTgtsBy`), вспышка попадания у `TS.beam`. `table-player.js`: `hpSeg()` (`sc.hpWords` = `seg`/`segc`). Подсказка у токена — `tipHover()` в `table-input.js` (`sc.tips`).
+- Зоны (`table-zones.js`): `act(z, t)` — действие, `fire()` — с задержкой `z.tdelay`, `zonesWhen(kind)` — повод `z.when` (`turn`, `round`, `timer` с `z.tsec`), `zoneClick(id, charId)`; таймер раз в секунду в `table.js`, ход и раунд — из `turn.js`. Погода по календарю — `autoWeather()` в `table-sky.js` (`sc.autoWx`, доли — ориентир для игры, не правило). Пропуск времени — `T.travel.addHours`.
+- После боя — `afterBattle()` в `table-events.js` (Qol `afterBattle`; под webdriver только при значении `force`). PF2: действия в начале хода — `notes()` в `turn.js`, продолжительный урон — `turnEnd()`.
+- Ровные кнопки: `qol.js` ставит `--dpx` (1 физический пиксель в CSS px), в `style.css` размеры `.x`, `.btn` — `round(…, var(--dpx))`.

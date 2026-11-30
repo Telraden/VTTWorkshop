@@ -1333,6 +1333,13 @@ const Table = (() => {
   const NET_FIELDS = ['x', 'y', 'face', 'man', 'reload', 'aimAt', 'evalAt', 'tdef', 'tloc', 'tgcov', 'tgcovdr', 'tgt', 'shots', 'elev'];
   let netSaveT = null;
   function netSave() {
+    // стол, пришедший посреди перетаскивания: если за 1,5 с не придет свежий, применяется отложенный
+    if (TS.netPend && !TS.drag) {
+      const d = TS.netPend,
+        t0 = Date.now();
+      TS.netPend = null;
+      setTimeout(() => (TS.netLastT || 0) <= t0 && !TS.drag && netApplyTable(d), 1500);
+    }
     clearTimeout(netSaveT);
     netSaveT = setTimeout(() => {
       const B = TS.netBase;
@@ -1386,13 +1393,17 @@ const Table = (() => {
       if (!TS.root || !TS.root.isConnected) return;
       if (TS.netWait) return openNet(TS.root);
       if (!TS.netp) return;
+      TS.netLastT = Date.now();
       if (TS.drag) return void (TS.netPend = d);
-      netMe().then(() => {
-        if (!netTake(d)) return;
-        panel();
-        draw();
-      });
+      netApplyTable(d);
     });
+  function netApplyTable(d) {
+    netMe().then(() => {
+      if (!netTake(d)) return;
+      panel();
+      draw();
+    });
+  }
   // ---------- окно игроков ----------
   function openPlayer(el) {
     TS.root = el;

@@ -246,7 +246,17 @@ function makeViews(X) {
       </label><label class="f">С кем${X.entSel(`rf="${r.id}|b"`, r.b)}</label><label class="f">Своя подпись<input data-rf="${r.id}|label" value="${esc(r.label || '')}\
       " \
       placeholder="например, кровные узы">\
-      </label><label class="chk"><input type="checkbox" data-rf="${r.id}|gm"${r.gm ? ' checked' : ''}><span>Только ведущему</span>\
+      </label><label class="f">Линия<select data-rf="${r.id}|style">${[
+        ['', 'по типу связи'],
+        ['solid', 'сплошная'],
+        ['dash', 'пунктир'],
+        ['dot', 'точки'],
+        ['bold', 'жирная'],
+      ]
+        .map(([k, n]) => `<option value="${k}"${(r.style || '') === k ? ' selected' : ''}>${n}</option>`)
+        .join(
+          ''
+        )}</select></label><label class="chk"><input type="checkbox" data-rf="${r.id}|gm"${r.gm ? ' checked' : ''}><span>Только ведущему</span>\
       </label></div><label class="f">Заметка<textarea rows="2" data-rf="${r.id}|note">${esc(r.note || '')}</textarea>\
       </label><div class="row gap"><button type="button" class="btn sm" data-rdone="1">Готово</button><button type="button" class="btn danger sm" data-rdel="${r.id}\
       ">Удалить \
@@ -377,6 +387,7 @@ function makeViews(X) {
       .map(c => `<option${f === c ? ' selected' : ''}>${c}</option>`)
       .join('')}\
       </select>\
+      ${X.st.view === 'list' ? '' : `<label class="chk small" title="НИП одной фракции и ее команда — в общей рамке"><input type="checkbox" data-rgframes${X.st.gframes !== false ? ' checked' : ''}><span>Рамки фракций</span></label><button type="button" class="btn ghost sm" data-rshare="1" title="Картинка карты без скрытых связей и НИП — в окно игроков">${icon('u-show')}Показать игрокам</button>`}\
       <button type="button" class="btn ghost sm" data-rview="${X.st.view === 'list' ? 'map' : 'list'}">${X.st.view === 'list' ? 'Карта' : 'Список'}</button>\
       <button type="button" class="btn" data-rnew="1">${icon('plus')}Связь</button></span></div>
       ${

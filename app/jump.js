@@ -65,6 +65,8 @@ async function collect() {
       kind: 'Персонаж',
       sub: [c.campaign].filter(Boolean).join(''),
       go: () => G$.go('char', { charId: c.id, tab: 'sheet', char: null }),
+      // персонажа можно перетащить из палитры прямо на стол (по мотивам quick-insert)
+      drag: ['text/vtt-char', c.id],
     });
   const L = G$.Lore;
   if (L) {
@@ -98,7 +100,7 @@ function paint(q) {
     hits
       .map(
         (x, i) =>
-          HTM`<li><button type="button" class="${i === cur ? 'on' : ''}" data-jp="${i}"><b>${esc(x.name)}</b>\
+          HTM`<li><button type="button" class="${i === cur ? 'on' : ''}" data-jp="${i}"${x.drag ? ` draggable="true" title="Перетащи на стол, чтобы поставить токен"` : ''}><b>${esc(x.name)}</b>\
             <small>${esc(x.kind)}${x.sub ? ' · ' + esc(x.sub) : ''}</small>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button></li>`
       )
       .join('') || '<li class="muted">Ничего не нашлось.</li>';
@@ -125,6 +127,16 @@ async function open() {
     cur = 0;
     paint(q.value);
   };
+  // перетаскивание найденного: палитра становится прозрачной для мыши, чтобы стол под ней принял бросок
+  box.ondragstart = e => {
+    const b = e.target.closest('[data-jp]'),
+      x = b && (box._hits || [])[Number(b.dataset.jp)];
+    if (!x || !x.drag) return e.preventDefault();
+    e.dataTransfer.setData(x.drag[0], x.drag[1]);
+    e.dataTransfer.setData('text/plain', x.name);
+    setTimeout(() => box && ((box.style.pointerEvents = 'none'), (box.style.opacity = '0.25')), 0);
+  };
+  box.ondragend = () => close();
   box.onclick = e => {
     if (e.target === box) return close();
     const b = e.target.closest('[data-jp]');

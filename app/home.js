@@ -5,10 +5,11 @@ import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
 import { normQ } from './u-base.js';
+import { PF2PB } from './pf2-pathbuilder.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
-const FORMATS = 'Поддерживаются .json VTT Workshop, .gcs (GCS 5) и .xml gmentor';
+const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml gmentor';
 // корзина: удаленные персонажи целиком (kv home:trash), не больше TRASH_MAX и не дольше TRASH_DAYS
 const TRASH_MAX = 40,
   TRASH_DAYS = 30;
@@ -454,8 +455,21 @@ async function home(v) {
       return false;
     }
     let c = j,
-      ext = false;
-    if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
+      ext = false,
+      pb = false;
+    // экспорт Pathbuilder 2e ({ build: { class, ancestry, … } }) — персонаж PF2e (pf2-pathbuilder.js)
+    if (!gmx && PF2PB.detect(j)) {
+      ext = pb = true;
+      const S = await api.sysGet('pf2e');
+      await PF2PB.load(S);
+      try {
+        c = PF2PB.toChar(j, S);
+      } catch (err) {
+        console.warn('импорт', f.name, err);
+        toast(nm + 'файл Pathbuilder не удалось разобрать: в нем нет нужных данных персонажа', 'bad');
+        return false;
+      }
+    } else if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
       ext = true;
       const S = await api.sysGet('gurps4');
       await GURPS4.lib(S);
@@ -529,7 +543,7 @@ async function home(v) {
       // история версий: состояние до обновления из файла остается снимком
       if (G$.Versions && old.id) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
       await api.charSave(n);
-      toast('Персонаж обновлен из файла: ' + (n.name || 'без имени'));
+      toast('Персонаж обновлен из файла: ' + (n.name || 'без имени') + pbMiss(c));
       return true;
     }
     c.id = uid();
@@ -541,10 +555,22 @@ async function home(v) {
     await api.charSave(c);
     (have || []).push({ id: c.id, name: c.name, system: c.system });
     toast(
-      (ext ? (gmx ? 'Персонаж GURPS из gmentor добавлен: ' : 'Персонаж GURPS из GCS добавлен: ') : 'Персонаж добавлен: ') +
-        (c.name || 'без имени')
+      (pb
+        ? 'Персонаж PF2e из Pathbuilder добавлен: '
+        : ext
+          ? gmx
+            ? 'Персонаж GURPS из gmentor добавлен: '
+            : 'Персонаж GURPS из GCS добавлен: '
+          : 'Персонаж добавлен: ') +
+        (c.name || 'без имени') +
+        pbMiss(c)
     );
     return true;
+  };
+  // что из файла Pathbuilder не нашлось в данных приложения (полный список — в тексте «Импорт из Pathbuilder»)
+  const pbMiss = c => {
+    const m = c.pbMiss || [];
+    return m.length ? `. Не найдено в данных приложения: ${m.slice(0, 6).join(', ')}${m.length > 6 ? ` и еще ${m.length - 6}` : ''}` : '';
   };
   // удаление — в корзину: персонаж целиком ложится в kv home:trash, потом стирается
   const toTrash = async id => {

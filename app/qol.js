@@ -97,6 +97,14 @@ function set(k, v) {
     }
   }
 }
+// один физический пиксель в CSS px (масштаб Windows и масштаб приложения меняют devicePixelRatio): размеры кнопок
+// по всему приложению округляются до целых физических пикселей (style.css, --dpx), иначе соседние кнопки и рамки выходят неровными
+function syncDpx() {
+  const r = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1;
+  document.documentElement.style.setProperty('--dpx', 1 / r + 'px');
+}
+syncDpx();
+addEventListener('resize', syncDpx);
 const ready = api
   .kvGet(KEY, null)
   .then(v => {

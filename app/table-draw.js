@@ -230,6 +230,15 @@ function makeDraw(T) {
           TS.beam.a[1] + (TS.beam.b[1] - TS.beam.a[1]) * Math.min(1, (1 - a) * 3)
         );
         TS.ctx.stroke();
+        // попадание: когда луч долетел — расходящееся кольцо на цели
+        if (TS.beam.hit && a < 0.67) {
+          const k = (0.67 - a) / 0.67;
+          TS.ctx.strokeStyle = `rgba(120,220,255,${0.9 * (1 - k)})`;
+          TS.ctx.lineWidth = (3 * (1 - k) + 1) / TS.view.s;
+          TS.ctx.beginPath();
+          TS.ctx.arc(TS.beam.b[0], TS.beam.b[1], T.cell() * (0.2 + 0.9 * k), 0, 7);
+          TS.ctx.stroke();
+        }
         requestAnimationFrame(draw);
       } else TS.beam = null;
     }
@@ -654,31 +663,35 @@ function makeDraw(T) {
     c.restore();
   }
   // привязанные к токену объекты (по мотивам token-attacher): свет, рисунки и токены едут вместе с ним
-  const attLast = new Map();
+  // база — место токена при привязке (t.attXY): перенос не зависит от того, сколько раз стол успел перерисоваться
   function attachFollow() {
     if (TS.player) return;
     let moved = false;
     for (const t of TS.sc.tokens) {
       if (!(t.att || []).length) {
-        attLast.delete(t.id);
+        delete t.attXY;
         continue;
       }
-      const L = attLast.get(t.id),
-        dx = L ? t.x - L[0] : 0,
-        dy = L ? t.y - L[1] : 0;
-      if (TS.drag && TS.drag.tok === t) continue; // во время перетаскивания — после отпускания (база не сдвигается)
-      attLast.set(t.id, [t.x, t.y]);
+      if (TS.drag && TS.drag.tok === t) continue; // во время перетаскивания — после отпускания
+      const L = t.attXY || [t.x, t.y],
+        dx = t.x - L[0],
+        dy = t.y - L[1];
+      t.attXY = [t.x, t.y];
       if (!dx && !dy) continue;
       for (const a of t.att) {
         if (a.k === 'light') {
           const l = TS.sc.lights.find(q => q.id === a.id);
           if (l) ((l.x += dx), (l.y += dy));
         } else if (a.k === 'draw') {
-          const d = (TS.sc.drawings || []).find(q => q.id === a.id);
-          if (d && d.pts) d.pts = d.pts.map(([x, y, ...r]) => [x + dx, y + dy, ...r]);
+          const q = (TS.sc.drawings || []).find(z => z.id === a.id);
+          if (q && q.pts) q.pts = q.pts.map(([x, y, ...r]) => [x + dx, y + dy, ...r]);
         } else if (a.k === 'tok') {
           const q = TS.sc.tokens.find(z => z.id === a.id);
-          if (q && q !== t) ((q.x += dx), (q.y += dy), attLast.has(q.id) && attLast.set(q.id, [q.x, q.y]));
+          if (q && q !== t) {
+            q.x += dx;
+            q.y += dy;
+            if (q.attXY) q.attXY = [q.attXY[0] + dx, q.attXY[1] + dy];
+          }
         }
       }
       moved = true;

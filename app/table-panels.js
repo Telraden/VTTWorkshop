@@ -123,6 +123,18 @@ function makePanels(T) {
       <label class="chk" title="Сектора «перед, бока, тыл» у всех токенов с направлением, а не только у выделенного"><input type="checkbox" data-ts="faceAll"${TS.sc.faceAll ? ' checked' : ''}><span>Сектора у всех токенов</span></label>\
       <label class="chk" title="GURPS и АвПП: у выбранного токена круги досягаемости оружия ближнего боя (по удару с листа)"><input type="checkbox" data-ts="reach"${TS.sc.reach !== false ? ' checked' : ''}><span>Досягаемость оружия у выбранного</span></label></details>\
       <details class="tb-face-set"><summary>Подсказки и метки боя</summary>\
+      <div class="row gap small" title="Выделить все токены сцены с этим тегом (по мотивам tagger)"><input data-tseltagq placeholder="тег" list="tbTags" style="max-width:9rem"><datalist id="tbTags">${[
+        ...new Set(
+          TS.sc.tokens.flatMap(q =>
+            String(q.tags || '')
+              .split(',')
+              .map(s => s.trim())
+              .filter(Boolean)
+          )
+        ),
+      ]
+        .map(s => `<option value="${esc(s)}">`)
+        .join('')}</datalist><button type="button" class="btn ghost sm" data-tseltag="1">Выбрать по тегу</button></div>\
       <label class="chk" title="Имя, здоровье, состояния, высота и расстояние до выбранного при наведении мыши"><input type="checkbox" data-ts="tips"${TS.sc.tips !== false ? ' checked' : ''}><span>Подсказка у токена при наведении</span></label>\
       <label class="chk" title="Пунктирный круг там, где ходящий начал ход, и линия до него"><input type="checkbox" data-ts="turnStart"${TS.sc.turnStart !== false ? ' checked' : ''}><span>Метка начала хода</span></label>\
       <label class="f" title="Пятна под токеном, когда у него падают хиты (холодные цвета)">Пятна под ранеными<select data-ts="splat">${opts(
@@ -538,6 +550,7 @@ function makePanels(T) {
         .map(f => `<option value="${esc(f.id)}"${t.snd === f.id ? ' selected' : ''}>${esc(f.name || 'Эффект')}</option>`)
         .join('')}</select></label>\
       <div class="row gap wrap small" title="Свет и рисунки под токеном (в пределах двух клеток) и токены, выбранные вместе с ним, двигаются вместе с ним"><span class="muted">Привязано: ${(t.att || []).length}</span><button type="button" class="btn ghost sm" data-tatt="add">Привязать соседнее</button>${(t.att || []).length ? '<button type="button" class="btn ghost sm" data-tatt="clear">Отвязать</button>' : ''}</div>\
+      <label class="f" title="Метки через запятую: по ним можно выбрать все такие токены (настройки сцены)">Теги<input data-tt="tags" value="${esc(t.tags || '')}" placeholder="стража, второй этаж"></label>\
       <label class="chk" title="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>${
         ch
           ? ''

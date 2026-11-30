@@ -5,13 +5,16 @@ import { G$ } from './reg.js';
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из chron.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeGraph(X) {
   // ---------- карта связей ----------
-  function graph(box) {
+  // opt.players — для показа игрокам: без связей и НИП «только ведущему», без сохранения мест
+  function graph(box, opt = {}) {
     if (!box) return;
     const d = X.D(),
       S = Graph.stage(box),
       { cv, g, W, H, col } = S,
       f = X.st.rf,
-      R = d.rels.filter(r => !f || (X.RT[r.type] || X.RT.knows)[0] === f),
+      R = d.rels.filter(
+        r => (!f || (X.RT[r.type] || X.RT.knows)[0] === f) && !(opt.players && (r.gm || (X.ent(r.a) || {}).gm || (X.ent(r.b) || {}).gm))
+      ),
       refs = [...new Set(R.flatMap(r => [r.a, r.b]))].filter(r => X.ent(r)),
       N = refs.map(ref => ({ ref, e: X.ent(ref), ...Graph.seed(d.pos[ref], W, H) }));
     const by = Object.fromEntries(N.map(n => [n.ref, n])),
@@ -28,14 +31,56 @@ function makeGraph(X) {
       g.font = `600 11px ${cvFont()}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
+      // рамки групп (по мотивам relationship-map-pwd): НИП одной фракции и ее команда — в общей рамке
+      if (X.st.gframes !== false) {
+        const G = {};
+        for (const n of N) {
+          const k = n.e.kind === 'crew' ? n.e.name : n.e.kind === 'npc' ? (n.e.x && n.e.x.faction) || '' : '';
+          if (k) (G[k] = G[k] || []).push(n);
+        }
+        for (const [k, L] of Object.entries(G)) {
+          if (L.length < 2) continue;
+          const x0 = Math.min(...L.map(n => n.x)) - 100,
+            y0 = Math.min(...L.map(n => n.y)) - 44,
+            x1 = Math.max(...L.map(n => n.x)) + 100,
+            y1 = Math.max(...L.map(n => n.y)) + 34;
+          g.fillStyle = 'rgba(52,214,200,0.05)';
+          g.strokeStyle = 'rgba(52,214,200,0.45)';
+          g.lineWidth = 1.5;
+          g.setLineDash([6, 4]);
+          g.beginPath();
+          if (g.roundRect) g.roundRect(x0, y0, x1 - x0, y1 - y0, 12);
+          else g.rect(x0, y0, x1 - x0, y1 - y0);
+          g.fill();
+          g.stroke();
+          g.setLineDash([]);
+          g.fillStyle = 'rgba(120,230,220,0.9)';
+          g.textAlign = 'left';
+          g.fillText(k, x0 + 10, y0 + 11);
+          g.textAlign = 'center';
+        }
+      }
       for (const r of R) {
         const a = by[r.a],
           b = by[r.b];
         if (!a || !b) continue;
         const T = X.RT[r.type] || X.RT.knows;
         g.strokeStyle = T[2];
-        g.lineWidth = 2;
-        g.setLineDash(['enemy', 'distrust', 'rival'].includes(r.type) ? [7, 5] : r.gm ? [2, 4] : []);
+        // стиль линии: свой у связи (сплошная, пунктир, точки, жирная) или по типу
+        g.lineWidth = r.style === 'bold' ? 4 : 2;
+        g.setLineDash(
+          r.style === 'dash'
+            ? [7, 5]
+            : r.style === 'dot'
+              ? [2, 4]
+              : r.style === 'solid' || r.style === 'bold'
+                ? []
+                : ['enemy', 'distrust', 'rival'].includes(r.type)
+                  ? [7, 5]
+                  : r.gm
+                    ? [2, 4]
+                    : []
+        );
         g.beginPath();
         g.moveTo(a.x, a.y);
         g.lineTo(b.x, b.y);
@@ -112,6 +157,7 @@ function makeGraph(X) {
       hit: (x, y) => N.find(n => Math.abs(n.x - x) < 84 && Math.abs(n.y - y) < 23),
       paint,
       onMoved: () => {
+        if (opt.players) return;
         N.forEach(n => (d.pos[n.ref] = { x: Math.round(n.x), y: Math.round(n.y) }));
         X.save();
       },
@@ -123,9 +169,23 @@ function makeGraph(X) {
         X.draw();
       },
     });
+    if (opt.players) return cv;
     N.forEach(n => (d.pos[n.ref] = d.pos[n.ref] || { x: Math.round(n.x), y: Math.round(n.y) }));
     X.save();
+    return cv;
   }
-  return { graph };
+  // показать карту игрокам: картинка без скрытого — в окно игроков (раздаточный материал)
+  function share() {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px';
+    document.body.appendChild(box);
+    const cv = graph(box, { players: true }),
+      url = cv && cv.toDataURL('image/png');
+    box.remove();
+    if (!url || !G$.Table || !G$.Table.handout) return false;
+    G$.Table.handout({ title: 'Карта связей', html: `<img src="${url}" alt="Карта связей" style="max-width:100%">` });
+    return true;
+  }
+  return { graph, share };
 }
 export { makeGraph };

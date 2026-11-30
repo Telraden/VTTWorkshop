@@ -313,6 +313,7 @@ function makeEvents(X) {
       X.st.view = ds.rview;
       return X.draw();
     }
+    if (ds.rshare) return X.st._share && X.st._share() ? toast('Карта связей — в окне игроков') : toast('Окно игроков недоступно', 'bad');
     if (ds.rpng) {
       const cv = $('.ch-g canvas', X.root);
       if (cv) {
@@ -680,6 +681,10 @@ function makeEvents(X) {
       const g = d.crews.find(y => 'g:' + y.id === X.st.cur);
       if (!g.members.includes(t.value)) g.members.push(t.value);
       X.save();
+      return X.draw();
+    }
+    if (ds.rgframes !== undefined) {
+      X.st.gframes = t.checked;
       return X.draw();
     }
     if (ds.rft !== undefined) {

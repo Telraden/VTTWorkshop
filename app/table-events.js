@@ -547,11 +547,32 @@ function makeEvents(T) {
           ];
         if (!A.length) return toast('Рядом нет света и рисунков, и других токенов не выбрано (Shift+щелчок)');
         t.att = [...(t.att || []).filter(a => !A.some(b2 => b2.id === a.id)), ...A];
+        t.attXY = [t.x, t.y];
         toast(`Привязано к «${t.name || 'токену'}»: ${A.length}`);
       }
       save();
       panel();
       return draw();
+    }
+    // выбор по тегу: все токены сцены с этим тегом
+    if (b.dataset.tseltag) {
+      const inp = b.parentElement.querySelector('[data-tseltagq]'),
+        q = String((inp && inp.value) || '')
+          .trim()
+          .toLowerCase();
+      if (!q) return toast('Впиши тег');
+      const L = TS.sc.tokens.filter(t =>
+        String(t.tags || '')
+          .toLowerCase()
+          .split(',')
+          .map(s => s.trim())
+          .includes(q)
+      );
+      TS.multi = L;
+      TS.sel = L[0] || null;
+      panel();
+      draw();
+      return toast(L.length ? `Выбрано по тегу «${q}»: ${L.length}` : `С тегом «${q}» токенов нет`);
     }
     if (b.dataset.tsplatclr) {
       TS.sc.splats = [];

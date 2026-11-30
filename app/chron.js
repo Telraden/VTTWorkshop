@@ -344,7 +344,9 @@ const Chron = (() => {
         return st;
       },
     };
-    const { graph } = makeGraph($Graph);
+    const { graph, share } = makeGraph($Graph);
+    // «Показать игрокам» на карте связей (chron-events.js)
+    st._share = share;
     draw();
   }
 

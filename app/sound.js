@@ -729,9 +729,10 @@ const Sound = (() => {
     }).join(
       ''
     )}<p class="muted small">Свои звуки — «Настроить звук» → «Эффекты»: файл, название, громкость, клавиша и группа; наборы обстановки — в «Эмбиенте». В сетевой игре звук саундпада слышат и игроки.</p></details>`;
-  function compact() {
+  // inMusic — внутри вкладки «Музыка»: громкость там уже есть выше
+  function compact(inMusic) {
     const empty = !S.sets.length && !S.fx.length;
-    return HTM`${head()}${pad()}${empty ? '<p class="muted small">Своих наборов и эффектов пока нет: загрузи файлы в «Настроить звук».</p>' : ''}\
+    return HTM`${inMusic ? '' : head()}${pad()}${empty ? '<p class="muted small">Своих наборов и эффектов пока нет: загрузи файлы в «Настроить звук».</p>' : ''}\
       <p>${btn('open', '', icon('settings') + 'Настроить звук')}</p>`;
   }
   const fileRows = () =>
@@ -863,7 +864,7 @@ const Sound = (() => {
       <div class="snd-now${S.lpin ? ' pin' : ''}"${f ? '' : ' hidden'}>${icon('u-music')}<span class="snd-n">${S.lpin && l ? `<b>${esc(l.name)}</b> ` : ''}${esc(f ? f.name : '')}</span>${
         S.lpin && l ? `<label class="snd-vol" title="Громкость плейлиста">${range('lvol', l.vol ?? 0.8, l.id)}</label>` : ''
       }${btn('lnext', '', icon('u-chevron-right') + 'Дальше')}${btn('lstop', '', icon('u-stop'))}</div>\
-      <details class="tb-menu"><summary>Обстановка и эффекты</summary><div>${compact()}</div></details>`;
+      <details class="tb-menu"><summary>Обстановка и эффекты</summary><div>${compact(true)}</div></details>`;
   }
   function full() {
     const sc = TS.sc;
