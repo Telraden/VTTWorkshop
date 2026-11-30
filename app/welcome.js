@@ -143,10 +143,13 @@ async function whatsNew(pick) {
   );
   const m = box.querySelector('.wn-m');
   try {
-    if (localStorage.getItem('vtt:wnside') === '0') m.classList.add('wn-hide');
+    const pref = localStorage.getItem('vtt:wnside');
+    // на узком экране список версий по умолчанию свернут: текст важнее
+    if (pref === '0' || (pref === null && innerWidth < 640)) m.classList.add('wn-hide');
   } catch {
     /* без хранилища */
   }
+  box.querySelector('[data-wnt]').setAttribute('aria-expanded', String(!m.classList.contains('wn-hide')));
   const tog = () => {
     const hide = m.classList.toggle('wn-hide');
     box.querySelector('[data-wnt]').setAttribute('aria-expanded', String(!hide));

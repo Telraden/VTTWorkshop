@@ -3582,7 +3582,7 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .wn-v { text-align: left; background: none; border: 1px solid transparent; border-radius: var(--r-sm, 6px); color: inherit; padding: 0.3rem 0.5rem; cursor: pointer; font: inherit; }
 .wn-v:hover { border-color: var(--line, rgba(120,170,220,.35)); } .wn-v.on { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
 .wn-v small { color: var(--mu); } .wn-main { min-width: 0; } .wn-tog { float: right; margin: 0 0 0.4rem 0.6rem; } .wn-body { max-height: 70vh; overflow: auto; }
-@media (max-width: 640px) { .wn-m { grid-template-columns: 1fr; } .wn-side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line, rgba(120,170,220,.25)); padding: 0 0 0.5rem; max-height: none; } .wn-sh { width: 100%; } }
+@media (max-width: 640px) { .wn-tog { float: none; margin: 0 0 0.5rem; } .wn-body { max-height: none; overflow: visible; } .wn-m { grid-template-columns: 1fr; } .wn-side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line, rgba(120,170,220,.25)); padding: 0 0 0.5rem; max-height: none; } .wn-sh { width: 100%; } }
 /* громкость: каждый ползунок на своей строке, одинаковой ширины, процент справа */
 .snd-ch { display: grid; gap: 0.35rem; margin: 0.4rem 0; }
 .snd-ch .snd-vol.snd-line { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; align-items: center; }
@@ -3617,3 +3617,10 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 }
 .btn { min-height: round(var(--ctl-h), var(--dpx)); }
 .btn.sm { min-height: round(var(--ctl-h-sm), var(--dpx)); }
+@media (max-width: 640px) {
+  .tb-aft tr:first-child { display: none; }
+  .tb-aft tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--line, rgba(120, 170, 220, 0.15)); }
+  .tb-aft td { border: 0; padding: 0; }
+  .tb-aft td:nth-child(3), .tb-aft td:nth-child(4) { grid-column: 1 / -1; }
+  .tb-aft select { max-width: none; width: 100%; }
+}

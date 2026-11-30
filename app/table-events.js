@@ -677,11 +677,14 @@ function makeEvents(T) {
           rows.length
             ? `<table class="tb-aft"><tr><th>Участник</th><th>Хиты</th><th>Состояния</th><th>Чем занят</th></tr>${rows.join('')}</table>`
             : '<p class="muted">Персонажей в бою не было.</p>'
-        }<p class="row gap"><button type="button" class="btn" data-aftgo="1">Пропустить время: <span class="aft-t">0 мин</span></button><button type="button" class="btn ghost" data-mclose="1">Закрыть</button></p><p class="muted small">Время идет по самому долгому занятию; календарь кампании сдвигается для всех. Окно выключается в настройках («Удобства» → «Окно после боя»).</p>`,
+        }<p class="row gap"><button type="button" class="btn" data-aftgo="1" disabled>Пропустить время: <span class="aft-t">0 мин</span></button><button type="button" class="btn ghost" data-mclose="1">Закрыть</button></p><p class="muted small">Время идет по самому долгому занятию. Окно выключается в «Удобствах».</p>`,
         'wide'
       );
       const total = () => Math.max(0, ...[...box.querySelectorAll('[data-aft]')].map(s => Number(s.value) || 0));
-      const show = () => (box.querySelector('.aft-t').textContent = total() >= 60 ? total() / 60 + ' ч' : total() + ' мин');
+      const show = () => {
+        box.querySelector('.aft-t').textContent = total() >= 60 ? total() / 60 + ' ч' : total() + ' мин';
+        box.querySelector('[data-aftgo]').disabled = !total();
+      };
       box.addEventListener('change', show);
       box.addEventListener('click', async ev => {
         if (!ev.target.closest('[data-aftgo]')) return;
