@@ -62,6 +62,14 @@ function makeInput(T) {
       return;
     }
     if (TS.player) {
+      // сетевая игра: токен своего персонажа игрок двигает сам
+      const own = TS.net && TS.netChar && e.button === 0 && tokenAt(x, y),
+        P = TS.netPerms || {};
+      // свой токен (если ведущий не запретил) или токен партии (если разрешил)
+      if (own && ((own.charId === TS.netChar && P.move !== false) || (own.party && P.party))) {
+        TS.drag = { netTok: own, ox: x - own.x, oy: y - own.y, sx: own.x, sy: own.y };
+        return;
+      }
       TS.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: TS.view.x, vy: TS.view.y };
       return;
     }
@@ -283,6 +291,13 @@ function makeInput(T) {
     draw();
   }
   function onMove(e) {
+    if (TS.drag && TS.drag.netTok) {
+      const [mx, my] = toWorld(e),
+        t = TS.drag.netTok;
+      t.x = mx - TS.drag.ox;
+      t.y = my - TS.drag.oy;
+      return draw();
+    }
     // токен под курсором — для клавиши T (цель атаки)
     if (TS.cv && e.target === TS.cv && !TS.player) {
       const [hx, hy] = toWorld(e);
@@ -372,6 +387,15 @@ function makeInput(T) {
   function onUp(e) {
     if (!TS.drag) return;
     const d = TS.drag;
+    // свой токен в сетевой игре: к сетке и ход ведущему (он проверит, что токен твой, и разошлет стол)
+    if (d.netTok) {
+      const t = d.netTok;
+      TS.drag = null;
+      t.x = Math.round(t.x / cell()) * cell();
+      t.y = Math.round(t.y / cell()) * cell();
+      if ((t.x !== d.sx || t.y !== d.sy) && api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y });
+      return draw();
+    }
     if (d.poly) return;
     if (d.fogTool) {
       TS.drag = null;

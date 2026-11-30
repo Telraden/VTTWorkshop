@@ -43,6 +43,7 @@ export const NAMES = {
   maps: 'Картограф',
   tokens: 'Мастерская токенов',
   mass: 'Массовый бой',
+  net: 'Сетевая игра',
   gurps: 'Мастерская GURPS',
   systems: 'Системы и пакеты',
   about: 'Настройки',

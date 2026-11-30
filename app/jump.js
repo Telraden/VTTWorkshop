@@ -7,7 +7,7 @@ import { normQ } from './u-base.js';
 // Стрелки выбирают, Enter выполняет, Esc закрывает.
 // VTT Workshop © Sardor Isakhodjaev.
 // экраны в быстром переходе — те же названия, что у вкладок
-const SCREENS = ['home', 'table', 'lore', 'maps', 'tokens', 'mass', 'gurps', 'systems', 'about'].map(v => [NAMES[v], v]);
+const SCREENS = ['home', 'table', 'net', 'lore', 'maps', 'tokens', 'mass', 'gurps', 'systems', 'about'].map(v => [NAMES[v], v]);
 let box = null,
   items = [],
   cur = 0;

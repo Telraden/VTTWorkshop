@@ -130,12 +130,14 @@
 | `token-side.js` | — | — |
 | `table-state.js` | — | — |
 | `table-pop.js` | `util.js` | — |
+| `inv-move.js` | `util.js`, `conds.js` | `systems.js` |
+| `party.js` | — | `net.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
 | `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js`, `table-pop.js` | `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js` | `systems.js` |
 | `table-ruler.js` | `util.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-pop.js` | `systems.js`, `quick.js`, `sound.js` |
-| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `table-enc.js` | `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `sound.js`, `turn.js`, `scene-presets.js` |
+| `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `inv-move.js`, `party.js`, `table-enc.js` | `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `sound.js`, `turn.js`, `scene-presets.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js` | `table-vision.js`, `systems.js`, `shop.js`, `quick.js`, `lore.js`, `chron.js`, `sound.js`, `app.js` |
 | `table-input.js` | `util.js`, `combat.js`, `table-state.js` | `table-vision.js`, `systems.js` |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js` | `table-vision.js`, `systems.js` |
@@ -155,7 +157,7 @@
 | `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js` | `rules.js`, `quick.js`, `chat.js`, `app.js` |
 | `table-amb.js` | `util.js`, `table-state.js` | `sound.js` |
 | `table-menus.js` | `util.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `table-vision.js` |
-| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `rules.js`, `lore.js`, `app.js` |
+| `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `rules.js`, `lore.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `u-base.js`, `util.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `lore.js`, `app.js` |
@@ -191,7 +193,7 @@
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
-| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | `versions.js` |
+| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `rules.js`, `lore.js` | `versions.js`, `net.js` |
 | `tabs.js` | `util.js` | `app.js` |
 | `chat.js` | `u-dice.js`, `util.js` | — |
 | `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
@@ -209,7 +211,8 @@
 | `scene-presets.js` | `util.js`, `table-state.js` | `table.js`, `sound.js`, `qol.js` |
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
-| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js`, `versions.js` |
+| `net.js` | `util.js`, `inv-move.js`, `party.js` | `table.js`, `systems.js`, `lore.js`, `chat.js`, `app.js` |
+| `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js` | `u-themes.js`, `gurps.js`, `settings.js`, `sound.js`, `gmscreen.js`, `versions.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
@@ -446,3 +449,14 @@
 - Стол отдает модулям свои функции через `Table.kit` (тот же объект `T`, что у частей стола), сцены без открытого стола — `Table.sceneAdd`, `Table.sceneDrop`; лор — `Lore.dropBook`; звук — `Sound.sceneMusic(id, { scm, scn })`.
 - Шпаргалка боя не содержит правил, записанных от руки: маневры — `MAN`, таблицы числа выстрелов и дальности получены вызовом `rofBonus` и `rangeModBy`, укрытие — `D20COVER`, состояния — `Conds.list`, FoM2 — `ladder`, `consequences`, `resources` из `system.json`. Списка действий боя для D&D, PF2e и FoM2 в данных приложения нет — окно говорит об этом прямо.
 - Контраст: `node tools/contrast.js` считает контраст текста подписей на панелях обеих тем (WCAG AA, 4,5:1); правки цветов — в конце `style.css`, блок «Удобства».
+
+## Сетевая игра (`net-main.js`, `app/net.js`, `app/party.js`, `app/inv-move.js`, 0.038a)
+
+- Главный процесс (`net-main.js`, подключается из `main.js`): у ведущего — HTTP-сервер (картинки `/img/<имя>` и звук `/aud/<имя>` по запросу) и WebSocket `/vtt` с паролем (сравнение `timingSafeEqual`), проверка живости каждые 20 с (`ping`, мертвое соединение закрывается). У игрока — клиент с переподключением (2, 4, 8 … до 30 с), сторож молчания 45 с.
+- Доступ без белого IP: туннель Cloudflare (`cloudflared` из `userData/bin` или PATH; скачивается только по кнопке пользователя с официальной страницы Cloudflare на GitHub), `localtunnel` (встроен, пакет npm), `ngrok` (если установлен). Напрямую — адреса локальной сети, порт по умолчанию 30777.
+- Персонажи хранятся у ведущего. Копия у игрока помечена `netHost` (адрес ведущего). Защита от рассинхрона: у персонажа есть версия `rev`; ведущий повышает ее при каждой записи (`beforeSave` в `char:save`), игрок шлет правку с `base` — версией, на которой правил. Не совпало — правка отклоняется, игроку уходит версия ведущего (`conflict`). У игрока одна правка в пути (`inflight`), следующая ждет (`pending`, последняя по времени); без связи правка ждет и уходит после переподключения, если ведущий персонажа не менял, иначе остается версия ведущего (`lost`).
+- Стол: ведущий рассылает то же, что уходит окну игроков (`table:push`), с запомненными крупными частями (`big`) — новый или переподключившийся игрок получает стол целиком. Игрок двигает свой токен и (если разрешено) токен партии: `move` → стол ведущего (`net.js`, `moveToken`) проверяет токен и разрешения.
+- Чат: записи расходятся всем, кроме скрытых (`gm`, `blind`, `self`); последние 100 открытых записей ведущий отдает при подключении (`chatlog`), повторы отсекаются по id.
+- Разрешения игрокам (`net-perms.json` у ведущего): `sheet` (править лист), `move` (свой токен), `party` (токен партии), `loot` (общий инвентарь), `give` (передача вещей); общие и для отдельного игрока по имени. Главный процесс отклоняет запрещенное сам, стол и `net.js` проверяют еще раз.
+- Партия кампании (`party.js`, ключ `party`, запись на кампанию): состав и общий инвентарь. Прежний общий инвентарь стола (`TS.store.stash`, до 0.038a) переносится туда при открытии стола. Запросы игроков (`req`: `join`, `quit`, `put`, `take`, `give`) выполняет приложение ведущего строго по очереди (`net.js`, `doReq`) общими функциями `inv-move.js` (сумка, «достать n штук», выдача в другую систему, сложение в общем инвентаре), ответ — `res`; в чат пишется запись о передаче. Состав и инвентарь игрокам рассылаются после каждой перемены (`Party.save` → `Net.partyChanged` → `net:party`).
+- Проверки: `net1` (две копии приложения: пароль, выбор персонажа, правки в обе стороны, версии, запрет листа, чат, стол, картинки, партия, общий лут, передача, обрыв связи и переподключение, отключение), `net2` (localtunnel через интернет).

@@ -38,6 +38,7 @@ import { Lore } from './lore.js';
 import { Tokens } from './tokens.js';
 import { Chron } from './chron.js';
 import { Mass } from './mass.js';
+import { Net } from './net.js';
 import { Maps } from './mapmaker.js';
 import { flowCols, printSheet } from './sheet-export.js';
 import { about, helpHTML, hotkeysHTML } from './settings.js';
@@ -115,7 +116,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.037d', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.038a', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -280,6 +281,13 @@ async function render() {
     const cur = state.chronCur;
     state.chronCur = null;
     return Chron.open($('#cv'), state.chronBook, state.chronSec, cur);
+  }
+  if (state.view === 'net') {
+    setTheme(null);
+    crumbs(['Сетевая игра']);
+    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    v.innerHTML = '<div class="cv" id="cv"></div>';
+    return Net.open($('#cv'));
   }
   if (state.view === 'mass') {
     setTheme(null);

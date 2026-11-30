@@ -74,6 +74,8 @@ async function add(m, remote) {
   if (!remote && x.vis !== 'self') {
     persist();
     if (BC) BC.postMessage(x);
+    // сетевая игра: своя запись уходит ведущему или игрокам; пришедшая по сети (x.net) обратно не отправляется
+    if (api.netChat && !x.net) api.netChat(x);
   }
   if (open) draw(true);
   document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));

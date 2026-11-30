@@ -16,6 +16,7 @@ import { makeTravel } from './table-travel.js';
 import { makePlayer } from './table-player.js';
 import { makeUvtt } from './table-uvtt.js';
 import { makeParty } from './table-party.js';
+import { Party } from './party.js';
 import { makeMulti } from './table-multi.js';
 import { makeSide } from './table-side.js';
 import { makeHud } from './table-hud.js';
@@ -139,6 +140,9 @@ const Table = (() => {
     },
     get partyTake() {
       return partyTake;
+    },
+    get partyMember() {
+      return partyMember;
     },
     get goScene() {
       return goScene;
@@ -429,6 +433,12 @@ const Table = (() => {
   }
   async function load() {
     TS.store = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
+    // партия кампании (состав и общий инвентарь) — отдельное хранилище; прежний общий инвентарь стола переносится туда
+    await Party.load();
+    if (TS.store.stash) {
+      if (Party.adopt(TS.store.stash)) await Party.save();
+      delete TS.store.stash;
+    }
     if (!TS.store.scenes.length) {
       const s = blankScene('Первая сцена');
       TS.store.scenes.push(s);
@@ -893,6 +903,7 @@ const Table = (() => {
     give,
     partyPut,
     partyTake,
+    partyMember,
     xpDialog,
     command,
     versus,
@@ -1157,6 +1168,16 @@ const Table = (() => {
   function openPlayer(el) {
     TS.root = el;
     TS.player = true;
+    // сетевая игра у игрока: только присланное ведущим, свой токен можно двигать (ход уходит ведущему)
+    TS.net = /[?&]net=1/.test(location.search);
+    // свой персонаж и разрешения ведущего (двигать свой токен, токен партии)
+    const netMe = () =>
+      api.netStatus &&
+      api.netStatus().then(s => {
+        TS.netChar = (s.client && s.client.charId) || '';
+        TS.netPerms = (s.client && s.client.perms) || {};
+      });
+    if (TS.net) netMe();
     document.body.classList.add('player-mode');
     el.innerHTML = `<canvas class="tb-cv full"></canvas><div class="tb-notes"></div><div class="pl-wait muted" id="plWait">Ждем сцену от ведущего…</div>`;
     TS.cv = $('.tb-cv', el);
@@ -1214,6 +1235,11 @@ const Table = (() => {
     const recv = (p, again) => {
       if (p && 'handout' in p) return showHandout(el, p.handout);
       if (!p || !p.scene) return;
+      if (TS.net) {
+        netMe();
+        // своих сцен у игрока по сети нет — выбирать не из чего
+        p.pscenes = [];
+      }
       for (const [k, v] of Object.entries(p.big || {})) bigGot.set(k, v);
       if (!p.local) {
         if (p.pscenes) plList = p.pscenes;
@@ -1290,7 +1316,7 @@ const Table = (() => {
       new BroadcastChannel('vtt-table-hello').postMessage(1);
     }
     Parts.load('table', 'scenes').then(s => {
-      if (s && !TS.sc) {
+      if (s && !TS.sc && !TS.net) {
         const scene = s.scenes.find(x => x.id === s.active) || s.scenes[0];
         if (scene)
           Promise.all(scene.tokens.filter(t => t.charId).map(t => api.charLoad(t.charId))).then(cs => {

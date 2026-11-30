@@ -160,6 +160,14 @@ async function home(v) {
       render();
     };
   };
+  // сетевая игра по этой кампании идет: сколько игроков подключено
+  const netLine = B => {
+    const N = B && G$.Net && G$.Net.status(),
+      H = N && N.host;
+    if (!H || !H.on || (H.campId || '') !== B.id) return '';
+    const n = (H.players || []).length;
+    return HTM`<p class="small net-live">Сетевая игра идет · игроков: ${n}${n ? ' (' + esc(H.players.map(p => p.name).join(', ')) + ')' : ''}</p>`;
+  };
   // вкладка кампании: система, персонажи, свой стол, хроника и лор
   const hub = () => {
     const k = homeState.camp;
@@ -187,11 +195,13 @@ async function home(v) {
             }</b></span><button type="button" class="btn ghost sm" data-hdate="${B.id}">Задать дату</button></div>`
           : ''
       }\
+      ${netLine(B)}\
       <div class="row gap">${
         B
           ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost sm" data-htable="${B.id}\
             ">${icon('map')}Стол \
             кампании</button>\
+            <button type="button" class="btn ghost sm" data-hnet="${B.id}" title="Провести кампанию по сети: игроки подключаются из своего приложения">${icon('u-party')}По сети</button>\
             <button type="button" class="btn ghost sm" data-hchron="${B.id}">${icon('journal')}Хроника</button><button type="button" class="btn ghost sm" data-hlore="${B.id}\
             ">${icon('spellbook')}Лор</button>`
           : HTM`<button type="button" class="btn sm" data-hmk="${esc(k)}">${icon('plus')}Завести книгу кампании</button><span class="muted small">Книга дает кампании \
@@ -364,6 +374,7 @@ async function home(v) {
     из любого места: Ctrl+Q.</small>\
     </button>
       <button type="button" class="sys" data-qol="tables">${icon('dice')}<b>Таблицы</b><small>Случайные таблицы ведущего: встречи, добыча, погода, слухи. Итог броска уходит в чат.</small></button>
+      <button type="button" class="sys" data-go2="net">${icon('u-party')}<b>Сетевая игра</b><small>Провести игру для игроков по сети или подключиться к ведущему</small></button>
       <button type="button" class="sys" data-go2="mass">${icon('shield')}<b>Массовый бой</b><small>Армии, сила отрядов, стратегии и раунды \
     боя по GURPS Mass Combat.</small>\
     </button>
@@ -743,6 +754,10 @@ async function home(v) {
       return render();
     }
     if (b.dataset.htable) return go('table', { tableCamp: b.dataset.htable });
+    if (b.dataset.hnet) {
+      if (G$.Net) G$.Net.prefer(b.dataset.hnet);
+      return go('net');
+    }
     if (b.dataset.hchron) return go('chron', { chronBook: b.dataset.hchron });
     if (b.dataset.hlore) return go('lore', { loreBook: b.dataset.hlore, lorePage: null });
     if (b.dataset.hnew) {

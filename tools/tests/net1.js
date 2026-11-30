@@ -1,0 +1,284 @@
+// Сетевая игра (net-main.js, app/net.js) на двух копиях приложения из исходников, у каждой свои данные:
+// ведущий запускает игру с паролем, игрок подключается, выбирает персонажа, правки листа идут в обе стороны,
+// чат общий, стол приходит в окно игроков, картинки подтягиваются с сервера ведущего, отключение и пароль.
+// Запуск: node tools/tests/net1.js [папка сборки]
+const { _electron } = require('playwright');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { elLaunch } = require('./el-launch.js');
+const PORT = 30991;
+(async () => {
+  const udH = fs.mkdtempSync(path.join(os.tmpdir(), 'vtt-net-h-')),
+    udP = fs.mkdtempSync(path.join(os.tmpdir(), 'vtt-net-p-')),
+    res = [];
+  const ok = (name, cond, info = '') => {
+    res.push(!!cond);
+    console.log(cond ? 'OK  ' : 'FAIL', name, info);
+  };
+  const wait = async (f, ms = 8000) => {
+    const t = Date.now();
+    while (Date.now() - t < ms) {
+      try {
+        if (await f()) return true;
+      } catch (e) {
+        /* еще нет */
+      }
+      await new Promise(r => setTimeout(r, 150));
+    }
+    return false;
+  };
+  const host = await _electron.launch(elLaunch(process.argv[2], {}, ['--user-data-dir=' + udH]));
+  const pl = await _electron.launch(elLaunch(process.argv[2], {}, ['--user-data-dir=' + udP]));
+  try {
+    const h = await host.firstWindow(),
+      p = await pl.firstWindow();
+    await h.waitForSelector('.home', { timeout: 30000 });
+    await p.waitForSelector('.home', { timeout: 30000 });
+    // у ведущего: два персонажа и картинка
+    const img = 'ab12cd34ef56ab12cd34.png';
+    fs.mkdirSync(path.join(udH, 'images'), { recursive: true });
+    fs.writeFileSync(
+      path.join(udH, 'images', img),
+      Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    );
+    await h.evaluate(async () => {
+      await api.charSave({ id: 'n-hero', name: 'Герой', system: 'gurps4', data: { total: 150 }, fields: {} });
+      await api.charSave({ id: 'n-mage', name: 'Маг', system: 'gurps4', data: { total: 150 }, fields: {} });
+    });
+    const st = await h.evaluate(p => api.netHostStart({ port: p, pw: 'секрет', name: 'Мастер' }), PORT);
+    ok('ведущий: сервер запущен, адреса локальной сети есть', st.on && st.port === PORT && Array.isArray(st.lan), JSON.stringify(st.lan));
+    // неверный пароль
+    const bad = await p.evaluate(
+      p =>
+        api.netConnect({ url: '127.0.0.1:' + p, pw: 'не тот', name: 'Вася' }).then(
+          () => 'ok',
+          e => e.message
+        ),
+      PORT
+    );
+    ok('неверный пароль — отказ', /Неверный пароль/.test(bad), bad);
+    // подключение: адрес без схемы и порта по умолчанию не нужен — указан явно
+    const cs = await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'секрет', name: 'Вася' }), PORT);
+    ok(
+      'игрок подключился, видит ведущего и персонажей',
+      cs.on && cs.gm === 'Мастер' && cs.chars.length === 2,
+      JSON.stringify(cs.chars.map(c => c.name))
+    );
+    ok('ведущий видит игрока', await wait(async () => (await h.evaluate(() => api.netStatus())).host.players.some(x => x.name === 'Вася')));
+    // выбор персонажа: копия у игрока с адресом ведущего, лист открывается сам
+    await p.evaluate(() => api.netPick('n-hero'));
+    ok('персонаж пришел игроку и помечен адресом ведущего', await wait(() => fs.existsSync(path.join(udP, 'characters', 'n-hero.json'))));
+    const pc = JSON.parse(fs.readFileSync(path.join(udP, 'characters', 'n-hero.json'), 'utf8'));
+    ok('копия игрока: netHost = адрес ведущего', /^http:\/\/127\.0\.0\.1:30991$/.test(pc.netHost), pc.netHost);
+    ok(
+      'у игрока открылся лист персонажа',
+      await wait(() => p.evaluate(() => VTT.state.view === 'char' && VTT.state.char && VTT.state.char.id === 'n-hero'))
+    );
+    // второй игрок не может взять того же персонажа — проверяется списком: персонаж помечен занятым
+    const st2 = await h.evaluate(() => api.netStatus());
+    ok(
+      'ведущий видит выбор игрока',
+      st2.host.players.some(x => x.charName === 'Герой')
+    );
+    // правка игрока → у ведущего
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.name = 'Герой (правка игрока)';
+      await api.charSave(c);
+    });
+    ok(
+      'правка игрока сохранилась у ведущего (без пометки адреса)',
+      await wait(() => {
+        const j = JSON.parse(fs.readFileSync(path.join(udH, 'characters', 'n-hero.json'), 'utf8'));
+        return j.name === 'Герой (правка игрока)' && !j.netHost;
+      })
+    );
+    // игрок не может поменять чужого персонажа: подмена id — у ведущего без изменений
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      await api.charSave({ ...c, id: 'n-mage', name: 'Взлом' });
+    });
+    await new Promise(r => setTimeout(r, 800));
+    ok('чужого персонажа игрок не меняет', JSON.parse(fs.readFileSync(path.join(udH, 'characters', 'n-mage.json'), 'utf8')).name === 'Маг');
+    // правка ведущего → у игрока, открытый лист перечитывается
+    await h.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.name = 'Герой (правка ведущего)';
+      await api.charSave(c);
+    });
+    ok(
+      'правка ведущего пришла игроку',
+      await wait(() => JSON.parse(fs.readFileSync(path.join(udP, 'characters', 'n-hero.json'), 'utf8')).name === 'Герой (правка ведущего)')
+    );
+    ok(
+      'открытый лист у игрока перечитан',
+      await wait(() => p.evaluate(() => VTT.state.char && VTT.state.char.name === 'Герой (правка ведущего)'))
+    );
+    // чат в обе стороны; скрытый бросок ведущего игроку не уходит
+    await p.evaluate(() => VTT.Chat.add({ who: 'Вася', text: 'привет от игрока', kind: 'say' }));
+    ok('чат: сообщение игрока у ведущего', await wait(() => h.evaluate(() => VTT.Chat.msgs.some(m => m.text === 'привет от игрока'))));
+    await h.evaluate(() => VTT.Chat.add({ who: 'Мастер', text: 'привет от ведущего', kind: 'say' }));
+    await h.evaluate(() => VTT.Chat.add({ who: 'Мастер', text: 'тайный бросок', kind: 'say', vis: 'gm' }));
+    ok('чат: сообщение ведущего у игрока', await wait(() => p.evaluate(() => VTT.Chat.msgs.some(m => m.text === 'привет от ведущего'))));
+    await new Promise(r => setTimeout(r, 600));
+    ok('чат: скрытый бросок ведущего игроку не ушел', !(await p.evaluate(() => VTT.Chat.msgs.some(m => m.text === 'тайный бросок'))));
+    // стол: состояние ведущего → окно игроков у игрока
+    await h.evaluate(() =>
+      api.tablePush({ scene: { id: 's1', name: 'Сцена сети', tokens: [] }, big: {}, chars: {}, pscenes: [], lead: 's1' })
+    );
+    ok(
+      'стол: у игрока открылось окно стола',
+      await wait(() => pl.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length >= 2))
+    );
+    // картинка с сервера ведущего: у игрока ее нет, протокол берет у ведущего и сохраняет
+    const got = await p.evaluate(
+      n =>
+        new Promise(r => {
+          const i = new Image();
+          i.onload = () => r(200);
+          i.onerror = () => r(404);
+          i.src = 'vttimg://i/' + n;
+        }),
+      img
+    );
+    ok('картинка пришла с сервера ведущего', got === 200 && fs.existsSync(path.join(udP, 'images', img)), String(got));
+    // версии: у ведущего и у игрока одна и та же версия персонажа
+    const hj = () => JSON.parse(fs.readFileSync(path.join(udH, 'characters', 'n-hero.json'), 'utf8')),
+      pj = () => JSON.parse(fs.readFileSync(path.join(udP, 'characters', 'n-hero.json'), 'utf8'));
+    ok(
+      'версия персонажа у ведущего и игрока совпадает',
+      await wait(() => hj().rev > 0 && pj().rev === hj().rev),
+      `${hj().rev} / ${pj().rev}`
+    );
+    // запрет правки листа: правка игрока не принимается, у игрока — версия ведущего
+    await h.evaluate(() => api.netPerms('Вася', { sheet: false }));
+    ok('игрок видит свои разрешения', await wait(async () => (await p.evaluate(() => api.netStatus())).client.perms.sheet === false));
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.name = 'Запрещенная правка';
+      await api.charSave(c);
+    });
+    await new Promise(r => setTimeout(r, 900));
+    ok(
+      'запрет листа: у ведущего без изменений, у игрока откат',
+      hj().name === 'Герой (правка ведущего)' && pj().name === 'Герой (правка ведущего)',
+      pj().name
+    );
+    await h.evaluate(() => api.netPerms('Вася', null));
+    // партия: игрок вступает сам, кладет и берет общий лут, передает вещь другому персонажу
+    await h.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.data.equip = [
+        { name: 'Веревка', qty: 3 },
+        { name: 'Факел', qty: 1 },
+      ];
+      await api.charSave(c);
+      await VTT.Party.load();
+      VTT.Party.of('').members.push('n-mage');
+      await VTT.Party.save();
+    });
+    await wait(() => (pj().data.equip || []).length === 2);
+    const jr = await p.evaluate(() => api.netReq({ op: 'join' }).then(String, e => 'ERR ' + e.message));
+    ok(
+      'игрок вступил в партию',
+      await wait(async () => (await p.evaluate(() => api.netStatus())).client.party.members.some(m => m.id === 'n-hero')),
+      jr
+    );
+    const put = await p.evaluate(() => api.netReq({ op: 'put', idx: 0, name: 'Веревка', n: 2 }).then(String, e => 'ERR ' + e.message));
+    ok(
+      'положил 2 веревки в общий инвентарь',
+      await wait(async () => {
+        const P = (await p.evaluate(() => api.netStatus())).client.party;
+        return P.stash.some(x => x.name === 'Веревка' && x.qty === 2) && hj().data.equip.find(x => x.name === 'Веревка').qty === 1;
+      }),
+      put
+    );
+    ok('у игрока в листе осталась 1 веревка', await wait(() => (pj().data.equip.find(x => x.name === 'Веревка') || {}).qty === 1));
+    const take = await p.evaluate(() => api.netReq({ op: 'take', k: 0, name: 'Веревка', n: 1 }).then(String, e => 'ERR ' + e.message));
+    ok(
+      'взял 1 веревку из общего',
+      await wait(async () => {
+        const P = (await p.evaluate(() => api.netStatus())).client.party;
+        return (
+          P.stash.some(x => x.name === 'Веревка' && x.qty === 1) &&
+          hj()
+            .data.equip.filter(x => x.name === 'Веревка')
+            .reduce((a, x) => a + x.qty, 0) === 2
+        );
+      }),
+      take
+    );
+    const fi = await p.evaluate(async () => (await api.charLoad('n-hero')).data.equip.findIndex(x => x.name === 'Факел'));
+    const gv = await p.evaluate(
+      i => api.netReq({ op: 'give', to: 'n-mage', idx: i, name: 'Факел', n: 1 }).then(String, e => 'ERR ' + e.message),
+      fi
+    );
+    ok(
+      'передал факел Магу (участнику партии)',
+      await wait(() => {
+        const m = JSON.parse(fs.readFileSync(path.join(udH, 'characters', 'n-mage.json'), 'utf8'));
+        return (m.data.equip || []).some(x => x.name === 'Факел') && !hj().data.equip.some(x => x.name === 'Факел');
+      }),
+      gv
+    );
+    const far = await p.evaluate(() =>
+      api.netReq({ op: 'give', to: 'нет-такого', idx: 0, name: 'Веревка', n: 1 }).then(String, e => 'ERR ' + e.message)
+    );
+    ok('передать постороннему нельзя', /^ERR/.test(far), far);
+    await h.evaluate(() => api.netPerms('', { loot: false }));
+    const nol = await p.evaluate(() => api.netReq({ op: 'take', k: 0, name: 'Веревка', n: 1 }).then(String, e => 'ERR ' + e.message));
+    ok('без разрешения общий инвентарь закрыт', /не разрешил/.test(nol), nol);
+    await h.evaluate(() => api.netPerms('', { loot: true }));
+    ok('в чате запись о передаче', await wait(() => p.evaluate(() => VTT.Chat.msgs.some(m => /Факел/.test(m.text || '')))));
+    // журнал партии у игрока рисуется
+    await p.evaluate(() => VTT.go('net'));
+    ok(
+      'журнал партии на экране игрока',
+      await wait(() =>
+        p.evaluate(() => /Журнал партии/.test(document.body.textContent) && !!document.querySelector('[data-netgto="n-mage"]'))
+      )
+    );
+    // обрыв связи: игрок переподключается сам, тот же персонаж; правка без связи уходит ведущему после восстановления
+    await h.evaluate(() => api.netDrop());
+    ok('обрыв связи замечен', await wait(async () => !(await p.evaluate(() => api.netStatus())).client.live, 5000));
+    await p.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.name = 'Правка без связи';
+      await api.charSave(c);
+    });
+    ok(
+      'переподключился сам, персонаж тот же',
+      await wait(async () => {
+        const c = (await p.evaluate(() => api.netStatus())).client;
+        return c.live && c.charId === 'n-hero';
+      }, 15000)
+    );
+    ok('правка без связи дошла до ведущего', await wait(() => hj().name === 'Правка без связи', 8000), hj().name);
+    ok('версии снова совпадают', await wait(() => pj().rev === hj().rev), `${hj().rev} / ${pj().rev}`);
+    // отключение игрока ведущим
+    const pid = (await h.evaluate(() => api.netStatus())).host.players[0].id;
+    await h.evaluate(id => api.netKick(id), pid);
+    ok('ведущий отключил игрока', await wait(async () => !(await p.evaluate(() => api.netStatus())).client.on));
+    // конец игры
+    const end = await h.evaluate(() => api.netHostStop());
+    ok('ведущий закончил игру', !end.on);
+    // экран «Сетевая игра» открывается и рисуется без ошибок
+    await h.evaluate(() => VTT.go('net'));
+    ok(
+      'экран «Сетевая игра» у ведущего',
+      await wait(() =>
+        h.evaluate(() => /Провести игру/.test(document.body.textContent) && /Подключиться к игре/.test(document.body.textContent))
+      )
+    );
+  } catch (e) {
+    ok('без исключений', false, e.message);
+  } finally {
+    await host.close().catch(() => {});
+    await pl.close().catch(() => {});
+    for (const d of [udH, udP]) fs.rmSync(d, { recursive: true, force: true });
+  }
+  const bad = res.filter(x => !x).length;
+  console.log(`net1: ${res.length - bad} из ${res.length} ${bad ? 'ЕСТЬ ОШИБКИ' : 'OK'}`);
+  process.exit(bad ? 1 : 0);
+})();

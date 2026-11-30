@@ -346,7 +346,10 @@ function bakTick(start) {
   }
 }
 let playerWin = null;
-function openPlayerWindow() {
+// сетевая игра (net-main.js): создается при старте, до этого null
+let NET = null;
+// net — окно у игрока в сетевой игре: показывает только присланное ведущим
+function openPlayerWindow(net) {
   if (playerWin && !playerWin.isDestroyed()) {
     playerWin.focus();
     return;
@@ -362,9 +365,10 @@ function openPlayerWindow() {
     // на втором экране не должно меняться вместе с окном ведущего (данные стол получает через IPC)
     webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false, partition: 'player' },
   });
-  playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: { player: '1' } });
+  playerWin.loadFile(path.join(ROOT, 'app', 'index.html'), { query: net === true ? { player: '1', net: '1' } : { player: '1' } });
   // новое окно игроков: окна ведущего отправят ему картинки заново (до этого они шли ссылками)
   playerWin.webContents.on('did-finish-load', () => {
+    if (NET) NET.playerWinReady(playerWin);
     for (const w of BrowserWindow.getAllWindows()) if (w !== playerWin && !w.isDestroyed()) w.webContents.send('app:key', 'playerNew');
   });
   stdKeys(playerWin, { tabs: false });
@@ -585,6 +589,13 @@ app.whenReady().then(() => {
     try {
       const name = path.basename(new URL(req.url).pathname);
       if (!/^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/.test(name)) return new Response('', { status: 404 });
+      // сетевая игра: у игрока картинки нет — она берется с сервера ведущего (и сохраняется)
+      if (!fs.existsSync(path.join(IMGDIR, name)) && NET)
+        return NET.fetchAsset('img', name).then(b =>
+          b
+            ? new Response(b, { headers: { 'content-type': 'image/' + name.split('.')[1], 'access-control-allow-origin': '*' } })
+            : new Response('', { status: 404 })
+        );
       return new Response(fs.readFileSync(path.join(IMGDIR, name)), {
         headers: {
           'content-type': 'image/' + name.split('.')[1],
@@ -668,7 +679,9 @@ app.whenReady().then(() => {
   ipcMain.handle('char:save', (e, c) => {
     wrote(e);
     c.updated = new Date().toISOString();
+    if (NET) NET.beforeSave(c);
     writeJSON(path.join(CHARS, safeId(c.id) + '.json'), c);
+    if (NET) NET.charSaved(c);
     return c.updated;
   });
   ipcMain.handle('char:delete', (e, id) => {
@@ -1040,7 +1053,22 @@ app.whenReady().then(() => {
   });
   ipcMain.on('table:push', (_, data) => {
     if (playerWin && !playerWin.isDestroyed()) playerWin.webContents.send('table:data', data);
+    // сетевая игра: стол уходит и подключенным игрокам
+    if (NET) NET.tablePush(data);
   });
+  NET = require('./net-main')({
+    ipcMain,
+    BrowserWindow,
+    dirs: () => ({ DATA, CHARS, IMGDIR, AUDIODIR }),
+    readJSON,
+    writeJSON,
+    safeId,
+    // запись из сети: окна приложения перечитают данные (тот же счетчик, что у своих записей)
+    bump: () => dataVer++,
+    openPlayerWindow,
+    getPlayerWin: () => playerWin,
+  });
+  app.on('before-quit', () => NET && NET.stop());
   ipcMain.handle('app:dataDir', () => DATA);
   ipcMain.handle('app:fonts', () => fontFamilies());
   ipcMain.handle('app:openData', () => shell.openPath(DATA));

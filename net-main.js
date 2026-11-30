@@ -1,0 +1,772 @@
+// VTT Workshop — сетевая игра (главный процесс): ведущий поднимает сервер, игроки подключаются из своего приложения.
+// © Sardor Isakhodjaev. Все права защищены.
+//
+// Ведущий: HTTP-сервер (картинки и звук по запросу) + WebSocket /vtt с паролем. Персонажи и кампания хранятся у ведущего.
+// Игрок выбирает своего персонажа; его правки приходят к ведущему и сохраняются там, правки ведущего уходят игроку.
+// Стол (то же, что в окне игроков) рассылается всем; чат общий.
+// Доступ: напрямую (локальная сеть, белый IP, VPN) или туннелем без белого IP — Cloudflare (cloudflared, без аккаунта),
+// localtunnel (встроен) или ngrok (если установлен). Игрокам нужно только это приложение.
+const http = require('http');
+const https = require('https');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const { WebSocketServer, WebSocket } = require('ws');
+
+const VER = 1;
+// видимость записей чата, которые не рассылаются всем (chat.js, VIS): только ведущему, вслепую, только себе
+const SECRET = new Set(['gm', 'blind', 'self']);
+const PING_MS = 20000;
+const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
+const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
+const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
+
+module.exports = function initNet(ctx) {
+  const { ipcMain, BrowserWindow, dirs, readJSON, writeJSON, safeId, bump, openPlayerWindow, getPlayerWin } = ctx;
+  // ---------- общее ----------
+  const ev = (type, x = {}) => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (!w.isDestroyed() && w !== getPlayerWin()) w.webContents.send('net:ev', { type, ...x });
+  };
+  const send = (ws, m) => {
+    try {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+    } catch (e) {
+      /* соединение закрылось */
+    }
+  };
+  const lanIPs = () =>
+    Object.values(os.networkInterfaces())
+      .flat()
+      .filter(a => a && a.family === 'IPv4' && !a.internal)
+      .map(a => a.address);
+  const charPath = id => path.join(dirs().CHARS, safeId(id) + '.json');
+  const listChars = (campId, campName) =>
+    fs
+      .readdirSync(dirs().CHARS)
+      .filter(f => f.endsWith('.json'))
+      .map(f => readJSON(path.join(dirs().CHARS, f)))
+      .filter(c => c && c.id && !c.netHost && (!campId || c.campId === campId || (campName && c.campaign === campName)))
+      .map(c => ({ id: c.id, name: c.name || 'Без имени', system: c.system, campId: c.campId || '' }));
+
+  // ---------- ведущий ----------
+  const H = { server: null, wss: null, port: 0, pw: '', name: '', campId: '', clients: new Map(), last: null, big: {}, tunnel: null, chatLog: [], party: null };
+  // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
+  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true };
+  const permFile = () => path.join(dirs().DATA, 'net-perms.json');
+  const loadPerms = () => {
+    const p = readJSON(permFile()) || {};
+    H.perms = { def: { ...PERMS, ...(p.def || {}) }, by: p.by && typeof p.by === 'object' ? p.by : {} };
+  };
+  const permsOf = name => ({ ...PERMS, ...((H.perms && H.perms.def) || {}), ...((H.perms && H.perms.by[name]) || {}) });
+  const players = () =>
+    [...H.clients.values()].map(c => ({
+      id: c.id,
+      name: c.name,
+      charId: c.charId || '',
+      charName: c.charName || '',
+      ip: c.ip,
+      perms: permsOf(c.name),
+      own: !!(H.perms && H.perms.by[c.name]),
+    }));
+  // партия для игроков: у участников — имя игрока, который сейчас за него играет
+  const partyOut = () => {
+    if (!H.party) return null;
+    const by = id => ([...H.clients.values()].find(c => c.ok && c.charId === id) || {}).name || '';
+    return { ...H.party, members: (H.party.members || []).map(x => ({ ...x, player: by(x.id) })) };
+  };
+  const pushParty = () => {
+    const p = partyOut();
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'party', p });
+  };
+  const pushPlayers = () => {
+    ev('players', { players: players() });
+    for (const c of H.clients.values())
+      if (c.ok) send(c.ws, { t: 'players', players: players().map(p => ({ name: p.name, charId: p.charId, charName: p.charName })) });
+    pushParty();
+  };
+  const hostStatus = () => ({
+    on: !!H.server,
+    port: H.port,
+    name: H.name,
+    campId: H.campId,
+    campName: H.campName || '',
+    lan: lanIPs(),
+    tunnel: H.tunnel ? { kind: H.tunnel.kind, url: H.tunnel.url || '', state: H.tunnel.state || '' } : null,
+    players: players(),
+    perms: H.perms || { def: { ...PERMS }, by: {} },
+  });
+  function onHttp(req, res) {
+    const u = new URL(req.url, 'http://x'),
+      m = u.pathname.match(/^\/(img|aud)\/([^/]+)$/);
+    if (m) {
+      const name = path.basename(m[2]),
+        ok = m[1] === 'img' ? IMG_RE.test(name) : AUD_RE.test(name),
+        p = path.join(m[1] === 'img' ? dirs().IMGDIR : dirs().AUDIODIR, name);
+      if (ok && fs.existsSync(p)) {
+        res.writeHead(200, { 'content-type': m[1] === 'img' ? 'image/' + name.split('.')[1] : 'application/octet-stream', 'cache-control': 'max-age=31536000' });
+        return fs.createReadStream(p).pipe(res);
+      }
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'bypass-tunnel-reminder': '1' });
+    res.end('VTT Workshop: сервер игры. Подключайтесь из приложения: «Сетевая игра» → «Подключиться к игре».');
+  }
+  function onConn(ws, req) {
+    const c = { id: crypto.randomBytes(6).toString('hex'), ws, ok: false, name: '', charId: '', ip: req.socket.remoteAddress || '', alive: true };
+    ws.on('pong', () => (c.alive = true));
+    const wait = setTimeout(() => !c.ok && ws.close(), 15000);
+    ws.on('message', raw => {
+      let m;
+      try {
+        m = JSON.parse(String(raw));
+      } catch (e) {
+        return;
+      }
+      if (!c.ok) {
+        if (m.t !== 'hello') return;
+        // пароль сравнивается постоянным по времени способом
+        const a = Buffer.from(String(m.pw || '')),
+          b = Buffer.from(H.pw || '');
+        if (H.pw && (a.length !== b.length || !crypto.timingSafeEqual(a, b))) {
+          send(ws, { t: 'err', text: 'Неверный пароль' });
+          return setTimeout(() => ws.close(), 200);
+        }
+        c.ok = true;
+        clearTimeout(wait);
+        c.name = String(m.name || 'Игрок').slice(0, 40);
+        H.clients.set(c.id, c);
+        send(ws, {
+          t: 'welcome',
+          v: VER,
+          gm: H.name,
+          chars: listChars(H.campId, H.campName).map(x => ({ ...x, taken: takenBy(x.id, c.id) })),
+          perms: permsOf(c.name),
+          party: partyOut(),
+        });
+        // стол сразу целиком: последнее состояние и все крупные части; пропущенный чат — последние записи
+        if (H.last) send(ws, { t: 'table', d: { ...H.last, big: H.big } });
+        if (H.chatLog.length) send(ws, { t: 'chatlog', list: H.chatLog });
+        ev('join', { name: c.name });
+        return pushPlayers();
+      }
+      if (m.t === 'pick') {
+        const id = String(m.id || '');
+        // переподключение: прежнее соединение того же игрока могло еще не закрыться — его место освобождается
+        for (const o of H.clients.values())
+          if (o !== c && o.charId === id && o.name === c.name) {
+            H.clients.delete(o.id);
+            try {
+              o.ws.terminate();
+            } catch (e) {
+              /* уже закрыто */
+            }
+          }
+        const other = takenBy(id, c.id);
+        if (other) return send(ws, { t: 'err', text: 'Этого персонажа уже взял ' + other });
+        const ch = readJSON(charPath(id));
+        if (!ch || ch.netHost) return send(ws, { t: 'err', text: 'Персонаж не найден' });
+        c.charId = id;
+        c.charName = ch.name || '';
+        send(ws, { t: 'char', c: ch, mine: true });
+        ev('pick', { name: c.name, charName: c.charName });
+        return pushPlayers();
+      }
+      if (m.t === 'char') {
+        // игрок меняет только своего персонажа; сохраняется у ведущего. Правка принимается, только если сделана
+        // на текущей версии (base = rev у ведущего): иначе ведущий успел поменять персонажа — игроку уходит его версия
+        const ch = m.c;
+        if (!ch || ch.id !== c.charId) return;
+        const cur = readJSON(charPath(ch.id)) || {},
+          rev = Number(cur.rev) || 0;
+        // ведущий запретил править лист: правка не принимается, игроку — версия ведущего
+        if (!permsOf(c.name).sheet) return send(ws, { t: 'char', c: cur, conflict: true, denied: true });
+        if (Number(m.base) !== rev) return send(ws, { t: 'char', c: cur, conflict: true });
+        delete ch.netHost;
+        ch.rev = rev + 1;
+        ch.updated = new Date().toISOString();
+        writeJSON(charPath(ch.id), ch);
+        bump();
+        send(ws, { t: 'ack', id: ch.id, rev: ch.rev });
+        return ev('char', { id: ch.id, from: c.name });
+      }
+      if (m.t === 'chat' && m.m && typeof m.m === 'object') {
+        const msg = { ...m.m, net: c.name };
+        logChat(msg);
+        // скрытые броски игрока (только ведущему, вслепую) другим игрокам не уходят
+        if (!SECRET.has(msg.vis)) for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'chat', m: msg });
+        return ev('chat', { m: msg });
+      }
+      // ход токеном: свой токен или токен партии; что разрешено — решает стол ведущего по разрешениям игрока
+      if (m.t === 'move' && m.tokenId)
+        return ev('move', { tokenId: String(m.tokenId), x: +m.x, y: +m.y, charId: c.charId, name: c.name, perms: permsOf(c.name) });
+      // запросы к партии и вещам: состав партии (join, quit), общий инвентарь (put, take), передача другому (give).
+      // Выполняет их приложение ведущего (net.js), ответ уходит игроку как res
+      if (m.t === 'req' && m.id) {
+        const P = permsOf(c.name),
+          op = String(m.op || ''),
+          no = text => send(ws, { t: 'res', id: m.id, ok: false, text });
+        if (!c.charId) return no('Сначала выбери персонажа');
+        if (!['join', 'quit', 'put', 'take', 'give'].includes(op)) return no('Неизвестный запрос');
+        if ((op === 'put' || op === 'take') && !P.loot) return no('Ведущий не разрешил брать и класть в общий инвентарь');
+        if (op === 'give' && !P.give) return no('Ведущий не разрешил передавать предметы');
+        return ev('req', { ...m, rid: m.id, cid: c.id, op, from: c.charId, who: c.name });
+      }
+      if (m.t === 'ping') return send(ws, { t: 'pong' });
+    });
+    ws.on('close', () => {
+      clearTimeout(wait);
+      if (H.clients.delete(c.id) && c.ok) {
+        ev('leave', { name: c.name });
+        pushPlayers();
+      }
+    });
+    ws.on('error', () => {});
+  }
+  // последние записи чата (без скрытых) — для подключившихся позже и после обрыва связи
+  const logChat = m => {
+    if (SECRET.has(m.vis)) return;
+    H.chatLog.push(m);
+    if (H.chatLog.length > 100) H.chatLog.splice(0, H.chatLog.length - 100);
+  };
+  const takenBy = (charId, except) => {
+    for (const c of H.clients.values()) if (c.id !== except && c.charId === charId) return c.name;
+    return '';
+  };
+  function hostStart(o = {}) {
+    if (H.server) hostStop();
+    H.port = Math.max(1024, Math.min(65535, Number(o.port) || 30777));
+    H.pw = String(o.pw || '');
+    H.name = String(o.name || 'Ведущий');
+    H.campId = String(o.campId || '');
+    H.campName = String(o.campName || '');
+    H.last = null;
+    H.big = {};
+    H.chatLog = [];
+    H.party = null;
+    loadPerms();
+    return new Promise((res, rej) => {
+      const srv = http.createServer(onHttp);
+      const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 });
+      srv.on('upgrade', (req, sock, head) => {
+        if (new URL(req.url, 'http://x').pathname !== '/vtt') return sock.destroy();
+        wss.handleUpgrade(req, sock, head, ws => onConn(ws, req));
+      });
+      srv.once('error', e => rej(new Error(e.code === 'EADDRINUSE' ? `Порт ${H.port} занят другой программой — выбери другой` : e.message)));
+      srv.listen(H.port, '0.0.0.0', () => {
+        H.server = srv;
+        H.wss = wss;
+        H.ping = setInterval(() => {
+          for (const c of H.clients.values()) {
+            // не ответил на прошлую проверку — соединение мертвое (обрыв без закрытия): закрыть, игрок переподключится
+            if (!c.alive) {
+              try {
+                c.ws.terminate();
+              } catch (e) {
+                /* уже закрыто */
+              }
+              continue;
+            }
+            c.alive = false;
+            try {
+              c.ws.ping();
+            } catch (e) {
+              /* закрылось */
+            }
+          }
+        }, PING_MS);
+        res(hostStatus());
+      });
+    });
+  }
+  function hostStop() {
+    tunnelStop();
+    clearInterval(H.ping);
+    for (const c of H.clients.values()) {
+      send(c.ws, { t: 'bye', text: 'Ведущий закончил игру' });
+      try {
+        c.ws.close();
+      } catch (e) {
+        /* уже закрыто */
+      }
+    }
+    H.clients.clear();
+    if (H.wss) H.wss.close();
+    if (H.server) H.server.close();
+    H.server = H.wss = null;
+    return hostStatus();
+  }
+  // ---------- туннели (доступ без белого IP) ----------
+  const binDir = () => path.join(dirs().DATA, 'bin');
+  const cfPath = () => {
+    const local = path.join(binDir(), 'cloudflared.exe');
+    if (fs.existsSync(local)) return local;
+    // установлен в системе — тоже годится
+    for (const d of String(process.env.PATH || '').split(path.delimiter)) {
+      const p = path.join(d, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+      if (d && fs.existsSync(p)) return p;
+    }
+    return '';
+  };
+  // скачивание по кнопке пользователя: официальный выпуск Cloudflare на GitHub, с переходами по ссылкам
+  function download(url, dest, onPct, hops = 0) {
+    return new Promise((res, rej) => {
+      https
+        .get(url, { headers: { 'user-agent': 'VTT-Workshop' } }, r => {
+          if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 6) {
+            r.resume();
+            return download(new URL(r.headers.location, url).toString(), dest, onPct, hops + 1).then(res, rej);
+          }
+          if (r.statusCode !== 200) {
+            r.resume();
+            return rej(new Error('Скачивание: ответ ' + r.statusCode));
+          }
+          const total = Number(r.headers['content-length']) || 0,
+            tmp = dest + '.part',
+            f = fs.createWriteStream(tmp);
+          let got = 0;
+          r.on('data', d => {
+            got += d.length;
+            if (total) onPct(Math.round((got / total) * 100));
+          });
+          r.pipe(f);
+          f.on('finish', () => f.close(() => (fs.renameSync(tmp, dest), res(dest))));
+          f.on('error', rej);
+        })
+        .on('error', rej);
+    });
+  }
+  async function cfGet() {
+    fs.mkdirSync(binDir(), { recursive: true });
+    const dest = path.join(binDir(), 'cloudflared.exe');
+    await download(CF_URL, dest, p => ev('cfdl', { pct: p }));
+    return dest;
+  }
+  function tunnelStop() {
+    const t = H.tunnel;
+    H.tunnel = null;
+    if (!t) return;
+    try {
+      if (t.proc) t.proc.kill();
+      if (t.lt) t.lt.close();
+    } catch (e) {
+      /* уже закрыт */
+    }
+  }
+  function tunnelStart(kind) {
+    if (!H.server) return Promise.reject(new Error('Сначала запусти сервер'));
+    tunnelStop();
+    const t = { kind, state: 'запуск', url: '' };
+    H.tunnel = t;
+    const done = url => {
+      t.url = url;
+      t.state = 'готово';
+      ev('host', { status: hostStatus() });
+      return hostStatus();
+    };
+    const fail = (e, rej) => {
+      if (H.tunnel === t) H.tunnel = null;
+      ev('host', { status: hostStatus() });
+      rej(e);
+    };
+    return new Promise((res, rej) => {
+      if (kind === 'cloudflare') {
+        const exe = cfPath();
+        if (!exe) return fail(new Error('NO_CLOUDFLARED'), rej);
+        t.proc = spawn(exe, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + H.port], { windowsHide: true });
+        const look = d => {
+          const m = String(d).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+          if (m && !t.url) res(done(m[0]));
+        };
+        t.proc.stdout.on('data', look);
+        t.proc.stderr.on('data', look);
+        t.proc.on('exit', () => !t.url && fail(new Error('Cloudflare не дал адрес: проверь интернет'), rej));
+        setTimeout(() => !t.url && (t.proc.kill(), fail(new Error('Cloudflare не ответил за 40 секунд'), rej)), 40000);
+        return;
+      }
+      if (kind === 'localtunnel') {
+        require('localtunnel')({ port: H.port })
+          .then(lt => {
+            t.lt = lt;
+            lt.on('close', () => H.tunnel === t && ((H.tunnel = null), ev('host', { status: hostStatus() })));
+            res(done(lt.url));
+          })
+          .catch(e => fail(new Error('localtunnel: ' + e.message), rej));
+        return;
+      }
+      if (kind === 'ngrok') {
+        t.proc = spawn('ngrok', ['http', String(H.port), '--log', 'stdout', '--log-format', 'json'], { windowsHide: true, shell: process.platform === 'win32' });
+        t.proc.on('error', () => fail(new Error('ngrok не найден: установи его и войди в аккаунт (ngrok config add-authtoken …)'), rej));
+        t.proc.stdout.on('data', d => {
+          for (const line of String(d).split('\n')) {
+            try {
+              const j = JSON.parse(line);
+              if (j.url && /^https:/.test(j.url) && !t.url) res(done(j.url));
+              if (j.lvl === 'eror' && !t.url) fail(new Error('ngrok: ' + (j.err || j.msg)), rej);
+            } catch (e) {
+              /* не JSON */
+            }
+          }
+        });
+        setTimeout(() => !t.url && (t.proc.kill(), fail(new Error('ngrok не ответил за 40 секунд'), rej)), 40000);
+        return;
+      }
+      fail(new Error('Неизвестный способ доступа'), rej);
+    });
+  }
+
+  // ---------- игрок ----------
+  // rev — версия своего персонажа у ведущего; inflight — правка в пути (ждет подтверждения); pending — следующая правка
+  // (последняя по времени), уйдет после подтверждения или после переподключения. Так у ведущего и игрока одна версия.
+  const C = { ws: null, url: '', http: '', name: '', pw: '', charId: '', chars: [], gm: '', last: null, big: {}, state: '', rev: 0, inflight: false, pending: null, retry: 0, timer: null, seen: 0, beat: null, want: false };
+  // адрес из любого вида: «192.168.1.5:30777», «host», «https://xx.trycloudflare.com», «ws://…»
+  function norm(a) {
+    let s = String(a || '').trim();
+    if (!s) throw new Error('Укажи адрес ведущего');
+    if (!/^[a-z]+:\/\//i.test(s)) s = (/(trycloudflare\.com|loca\.lt|ngrok)/i.test(s) ? 'https://' : 'http://') + s;
+    const u = new URL(s);
+    if (u.protocol === 'http:' && !u.port && !/(loca\.lt|ngrok)/.test(u.hostname)) u.port = '30777';
+    const httpU = (u.protocol === 'https:' || u.protocol === 'wss:' ? 'https://' : 'http://') + u.host;
+    return { ws: httpU.replace(/^http/, 'ws') + '/vtt', http: httpU };
+  }
+  const clientStatus = () => ({
+    on: !!C.want,
+    live: !!C.ws && C.state === 'в игре',
+    state: C.state,
+    url: C.http,
+    gm: C.gm,
+    name: C.name,
+    charId: C.charId,
+    chars: C.chars,
+    unsent: !!(C.pending || C.inflight),
+    perms: C.perms || null,
+    party: C.party || null,
+    players: C.players || [],
+  });
+  // запрос к ведущему (партия, вещи): ответ — по id, без ответа 15 секунд — ошибка
+  const waiting = new Map();
+  function clientReq(q = {}) {
+    if (!C.ws || C.state !== 'в игре') return Promise.reject(new Error('Нет связи с ведущим'));
+    const id = crypto.randomBytes(5).toString('hex');
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => (waiting.delete(id), rej(new Error('Ведущий не ответил'))), 15000);
+      waiting.set(id, { res, rej, t });
+      send(C.ws, { ...q, t: 'req', id });
+    });
+  }
+  // своя копия персонажа: помечена адресом ведущего, версия — как у ведущего
+  const keepLocal = ch => {
+    writeJSON(charPath(ch.id), { ...ch, netHost: C.http });
+    bump();
+  };
+  function sendChar(copy) {
+    C.inflight = true;
+    send(C.ws, { t: 'char', c: copy, base: C.rev });
+  }
+  function onClientMsg(m, ws, settle) {
+    if (m.t === 'err') {
+      ev('err', { text: m.text });
+      return settle(new Error(m.text));
+    }
+    if (m.t === 'welcome') {
+      C.state = 'в игре';
+      C.gm = m.gm;
+      C.chars = m.chars || [];
+      C.perms = m.perms || null;
+      C.party = m.party || null;
+      C.retry = 0;
+      C.inflight = false;
+      settle(null);
+      // после обрыва связи — тот же персонаж снова
+      if (C.charId) send(ws, { t: 'pick', id: C.charId });
+      return ev('client', { status: clientStatus() });
+    }
+    if (m.t === 'char' && m.c && m.c.id) {
+      const hostRev = Number(m.c.rev) || 0;
+      if (m.conflict) {
+        // правка не принята: ведущий успел поменять персонажа (или запретил править лист) — его версия заменяет свою
+        C.inflight = false;
+        C.pending = null;
+        C.rev = hostRev;
+        keepLocal(m.c);
+        return ev('char', { id: m.c.id, conflict: true, denied: !!m.denied });
+      }
+      if (m.mine) {
+        const again = C.charId === m.c.id;
+        C.charId = m.c.id;
+        // правки, сделанные без связи: если ведущий персонажа не менял, они уходят ему; иначе — его версия
+        if (again && C.pending && hostRev === C.rev) {
+          const p = C.pending;
+          C.pending = null;
+          sendChar(p);
+          return ev('client', { status: clientStatus() });
+        }
+        const lost = again && !!C.pending;
+        C.pending = null;
+        C.rev = hostRev;
+        keepLocal(m.c);
+        return ev('char', { id: m.c.id, mine: !again, lost });
+      }
+      // ведущий поменял персонажа: его версия; свои еще не отправленные правки уступают ей
+      const lost = !!C.pending;
+      C.pending = null;
+      C.rev = hostRev;
+      keepLocal(m.c);
+      return ev('char', { id: m.c.id, lost });
+    }
+    if (m.t === 'ack') {
+      C.rev = Number(m.rev) || C.rev;
+      C.inflight = false;
+      // версия своей копии — как у ведущего
+      const cur = readJSON(charPath(m.id));
+      if (cur) writeJSON(charPath(m.id), { ...cur, rev: C.rev });
+      if (C.pending) {
+        const p = C.pending;
+        C.pending = null;
+        sendChar(p);
+      }
+      return;
+    }
+    if (m.t === 'table' && m.d) {
+      C.big = { ...C.big, ...(m.d.big || {}) };
+      C.last = m.d;
+      const pw = getPlayerWin();
+      if (!pw || pw.isDestroyed()) return openPlayerWindow(true);
+      return pw.webContents.send('table:data', m.d);
+    }
+    if (m.t === 'chat' && m.m) return ev('chat', { m: m.m });
+    if (m.t === 'chatlog' && Array.isArray(m.list)) return ev('chatlog', { list: m.list });
+    if (m.t === 'players') {
+      C.players = m.players || [];
+      return ev('players', { players: m.players });
+    }
+    if (m.t === 'perms') {
+      C.perms = m.p || null;
+      return ev('perms', { perms: C.perms });
+    }
+    if (m.t === 'party') {
+      C.party = m.p || null;
+      return ev('party', { party: C.party });
+    }
+    if (m.t === 'res' && waiting.has(m.id)) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      clearTimeout(w.t);
+      return m.ok ? w.res(m.text || '') : w.rej(new Error(m.text || 'Отказ'));
+    }
+    if (m.t === 'bye') {
+      // ведущий закончил игру или отключил: без переподключения
+      C.want = false;
+      return ev('bye', { text: m.text });
+    }
+  }
+  // одно соединение; при обрыве — переподключение с растущей паузой (2, 4, 8 … до 30 секунд)
+  function open(first) {
+    return new Promise((res, rej) => {
+      let settled = false;
+      const settle = err => {
+        if (settled) return;
+        settled = true;
+        if (err) rej(err);
+        else res(clientStatus());
+      };
+      // localtunnel просит заголовок, чтобы пропустить свою страницу-напоминание
+      const ws = new WebSocket(C.url, { headers: { 'bypass-tunnel-reminder': '1' }, maxPayload: 64 * 1024 * 1024, handshakeTimeout: 15000 });
+      C.ws = ws;
+      C.seen = Date.now();
+      ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name }));
+      ws.on('ping', () => (C.seen = Date.now()));
+      ws.on('message', raw => {
+        C.seen = Date.now();
+        let m;
+        try {
+          m = JSON.parse(String(raw));
+        } catch (e) {
+          return;
+        }
+        onClientMsg(m, ws, settle);
+      });
+      ws.on('close', () => {
+        if (C.ws !== ws) return settle(new Error('Соединение закрыто'));
+        C.ws = null;
+        C.inflight = false;
+        if (!settled) {
+          settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
+          // первое подключение не удалось — повторять не нужно
+          if (first) C.want = false;
+        }
+        if (!C.want) {
+          C.state = '';
+          return ev('client', { status: clientStatus() });
+        }
+        C.state = 'нет связи';
+        ev('client', { status: clientStatus() });
+        const ms = Math.min(30000, 2000 * 2 ** C.retry++);
+        clearTimeout(C.timer);
+        C.timer = setTimeout(() => C.want && open(false).catch(() => {}), ms);
+      });
+      ws.on('error', e => {
+        if (!settled && first)
+          settle(new Error('Не удалось подключиться: ' + (e.code === 'ECONNREFUSED' ? 'ведущий не запустил игру или адрес неверный' : e.message)));
+      });
+    });
+  }
+  function clientConnect(o = {}) {
+    clientLeave(true);
+    const a = norm(o.url);
+    Object.assign(C, { url: a.ws, http: a.http, name: String(o.name || 'Игрок'), pw: String(o.pw || ''), state: 'подключение', want: true, retry: 0 });
+    Object.assign(C, { charId: '', rev: 0, pending: null, inflight: false, last: null, big: {} });
+    // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
+    clearInterval(C.beat);
+    C.beat = setInterval(() => {
+      if (C.ws && Date.now() - C.seen > 45000)
+        try {
+          C.ws.terminate();
+        } catch (e) {
+          /* уже закрыто */
+        }
+    }, 5000);
+    return open(true);
+  }
+  function clientLeave(quiet) {
+    C.want = false;
+    clearTimeout(C.timer);
+    clearInterval(C.beat);
+    if (C.ws) {
+      try {
+        C.ws.close();
+      } catch (e) {
+        /* уже закрыто */
+      }
+    }
+    C.ws = null;
+    C.charId = '';
+    C.state = '';
+    C.pending = null;
+    C.inflight = false;
+    if (!quiet) ev('client', { status: clientStatus() });
+    return clientStatus();
+  }
+  // окно игроков у игрока: при открытии — стол целиком из запомненного
+  function playerWinReady(pw) {
+    if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
+  }
+
+  // ---------- связь с остальным приложением ----------
+  // стол ведущего (то же, что уходит окну игроков): запомнить и разослать
+  function tablePush(d) {
+    if (!H.server || !d) return;
+    H.big = { ...H.big, ...(d.big || {}) };
+    H.last = { ...d, big: {} };
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'table', d });
+  }
+  // перед записью персонажа у ведущего: новая версия (по ней игроки узнают, что их правка устарела)
+  function beforeSave(c) {
+    if (!H.server || !c || !c.id || c.netHost) return;
+    const cur = readJSON(charPath(c.id));
+    c.rev = ((cur && Number(cur.rev)) || 0) + 1;
+  }
+  // персонаж сохранен в этом приложении
+  function charSaved(c) {
+    if (!c || !c.id) return;
+    // у ведущего: персонаж игрока поменялся — отправить игроку
+    if (H.server) for (const x of H.clients.values()) if (x.ok && x.charId === c.id) send(x.ws, { t: 'char', c });
+    // у игрока: свой персонаж — ведущему; одна правка в пути, следующая ждет; без связи — уйдет после переподключения
+    if (C.want && c.id === C.charId && c.netHost === C.http) {
+      const copy = { ...c };
+      delete copy.netHost;
+      if (!C.ws || C.state !== 'в игре' || C.inflight) C.pending = copy;
+      else sendChar(copy);
+    }
+  }
+  // недостающая картинка у игрока — с сервера ведущего (и сохраняется)
+  async function fetchAsset(kind, name) {
+    if (!C.http) return null;
+    const url = `${C.http}/${kind}/${name}`;
+    return new Promise(res => {
+      (url.startsWith('https') ? https : http)
+        .get(url, { headers: { 'bypass-tunnel-reminder': '1' } }, r => {
+          if (r.statusCode !== 200) {
+            r.resume();
+            return res(null);
+          }
+          const bufs = [];
+          r.on('data', d => bufs.push(d));
+          r.on('end', () => {
+            const b = Buffer.concat(bufs);
+            try {
+              fs.writeFileSync(path.join(kind === 'img' ? dirs().IMGDIR : dirs().AUDIODIR, name), b);
+            } catch (e) {
+              /* не сохранилось — отдаем из памяти */
+            }
+            res(b);
+          });
+        })
+        .on('error', () => res(null));
+    });
+  }
+
+  ipcMain.handle('net:hostStart', (_, o) => hostStart(o));
+  ipcMain.handle('net:hostStop', () => hostStop());
+  ipcMain.handle('net:status', () => ({ host: hostStatus(), client: clientStatus() }));
+  ipcMain.handle('net:tunnel', (_, kind) => tunnelStart(kind));
+  ipcMain.handle('net:tunnelStop', () => (tunnelStop(), hostStatus()));
+  ipcMain.handle('net:cfHave', () => !!cfPath());
+  ipcMain.handle('net:cfGet', () => cfGet().then(() => true));
+  ipcMain.handle('net:kick', (_, id) => {
+    const c = H.clients.get(id);
+    if (c) {
+      send(c.ws, { t: 'bye', text: 'Ведущий отключил тебя от игры' });
+      c.ws.close();
+    }
+    return hostStatus();
+  });
+  // разрешения: name — игрок ('' — общие для всех), p — что поменять; null — вернуть игроку общие
+  ipcMain.handle('net:perms', (_, name, p) => {
+    if (!H.perms) loadPerms();
+    if (!name) Object.assign(H.perms.def, p || {});
+    else if (p === null) delete H.perms.by[name];
+    else H.perms.by[name] = { ...(H.perms.by[name] || {}), ...(p || {}) };
+    writeJSON(permFile(), H.perms);
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'perms', p: permsOf(c.name) });
+    pushPlayers();
+    return hostStatus();
+  });
+  // для проверок (tools/tests/net1.js): оборвать соединения игроков без прощания — как пропавшая сеть
+  ipcMain.handle('net:drop', () => {
+    for (const c of H.clients.values())
+      try {
+        c.ws.terminate();
+      } catch (e) {
+        /* уже закрыто */
+      }
+    return true;
+  });
+  // партия (состав, общий инвентарь) из приложения ведущего — игрокам
+  ipcMain.on('net:party', (_, p) => {
+    H.party = p && typeof p === 'object' ? p : null;
+    pushParty();
+  });
+  // ответ ведущего на запрос игрока
+  ipcMain.on('net:reply', (_, r) => {
+    const c = r && H.clients.get(r.cid);
+    if (c) send(c.ws, { t: 'res', id: r.rid, ok: !!r.ok, text: String(r.text || '') });
+  });
+  ipcMain.handle('net:connect', (_, o) => clientConnect(o));
+  ipcMain.handle('net:req', (_, q) => clientReq(q));
+  ipcMain.handle('net:pick', (_, id) => (C.ws ? ((C.charId = ''), send(C.ws, { t: 'pick', id }), true) : false));
+  ipcMain.handle('net:leave', () => clientLeave());
+  ipcMain.on('net:chat', (_, m) => {
+    if (!m || typeof m !== 'object') return;
+    // скрытые броски ведущего игрокам не уходят
+    if (H.server) logChat(m);
+    if (H.server && !SECRET.has(m.vis)) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m });
+    if (C.ws) send(C.ws, { t: 'chat', m });
+  });
+  ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
+
+  return { tablePush, beforeSave, charSaved, fetchAsset, playerWinReady, stop: () => (hostStop(), clientLeave(true)) };
+};

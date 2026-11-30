@@ -321,6 +321,8 @@ function makeEvents(T) {
     }
     if (b.dataset.tv !== undefined) return T.travel.click(b);
     if (b.dataset.tpput && TS.sel) return T.partyPut();
+    if (b.dataset.tpmadd) return T.partyMember(($('[data-tpmw]', TS.root) || {}).value, true);
+    if (b.dataset.tpmdel) return T.partyMember(b.dataset.tpmdel, false);
     if (b.dataset.tptake !== undefined && TS.sel) return T.partyTake(Number(b.dataset.tptake));
     // статисты: сколько — из поля «×», хиты и защита — из «Новые статисты этой сцены», номер — следующий после самого большого
     if (b.dataset.taddn) return T.multi.addMooks(TS.addN || 1);

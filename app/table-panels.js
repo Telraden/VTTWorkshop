@@ -1,12 +1,14 @@
 import { TS, combatOrder, enterScene } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, $, Ammo, clone, esc, icon, rollExpr, sign, toast, uid } from './util.js';
+import { HTM, $, clone, esc, icon, rollExpr, sign, toast, uid } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { d20, d6, dF, fTxt } from './combat.js';
 import { SIDES, sideDef, sideName } from './token-side.js';
 import { Enc } from './table-enc.js';
 import { Pop, tbIcon } from './table-pop.js';
+import { bagOf, takeOut, putTo, stashPut, qtyOf } from './inv-move.js';
+import { Party } from './party.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -675,14 +677,10 @@ function makePanels(T) {
         : '';
   }
   // передача предмета между персонажами на сцене (по мотивам обмена в Item Piles)
-  const bagOf = ch => {
-    const S = G$.Sys.now(ch.system),
-      E = S && G$.Sys.eng(S);
-    return E && E.fate ? (ch.items = ch.items || []) : (ch.data.equip = ch.data.equip || []);
-  };
+  // (сумка, «достать n штук», выдача в другую систему — inv-move.js)
   function giveHTML(t, ch) {
     const bag = bagOf(ch),
-      others = TS.sc.tokens.filter(q => q !== t && q.charId && chars[q.charId] && chars[q.charId].system === ch.system);
+      others = TS.sc.tokens.filter(q => q !== t && q.charId && chars[q.charId] && q.charId !== t.charId);
     if (!bag.length || !others.length) return '';
     return HTM`<details class="tb-menu"><summary>Передать предмет</summary><div><select data-tgvi="1">${bag
       .map((x, i) => `<option value="${i}">${esc(x.name || 'Предмет')}${Number(x.qty) > 1 ? ' ×' + x.qty : ''}</option>`)
@@ -702,55 +700,59 @@ function makePanels(T) {
       it = bag[i];
     if (!to || !it) return;
     const n = Number(($('[data-tgvn]', TS.root) || {}).value) || 1,
+      snap = clone({ data: ch.data, items: ch.items }),
       copy = takeOut(bag, i, n);
-    bagOf(to).push(copy);
+    if (!(await putTo(to, copy, ch.system))) {
+      ch.data = snap.data;
+      if (snap.items !== undefined) ch.items = snap.items;
+      return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
+    }
     await api.charSave(ch);
     await api.charSave(to);
     panel();
     toast(`${ch.name} → ${to.name}: ${it.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
   }
-  // достать n штук предмета из сумки: возвращает копию для нового владельца, у старого остаток или ничего
-  function takeOut(bag, i, want) {
-    const it = bag[i],
-      have = Math.max(1, Number(it.qty) || 1),
-      n = Math.max(1, Math.min(have, Number(want) || 1)),
-      copy = { ...clone(it), qty: n };
-    // у получателя предмет лежит «с собой», не надет и вне контейнеров
-    delete copy.inside;
-    if ('worn' in copy) copy.worn = false;
-    if ('id' in copy && !('uid' in copy)) copy.id = uid();
-    if ('uid' in copy) copy.uid = uid();
-    // боезапас: отданный магазин вынимается из оружия; отданное оружие уходит незаряженным
-    delete copy.loaded;
-    if (it.mag && n >= have)
-      bag.forEach(x => {
-        if (x.loaded === Ammo.id(it)) delete x.loaded;
-      });
-    if (n >= have) bag.splice(i, 1);
-    else it.qty = have - n;
-    // содержимое переданного контейнера остается у владельца россыпью
-    bag.forEach(x => {
-      if (x.inside && x.inside === (it.uid || it.id) && n >= have) delete x.inside;
-    });
-    return copy;
+  // партия кампании (party.js): состав и общий инвентарь, одни и те же на всех сценах кампании
+  const partyOf = () => Party.of(TS.store.camp || ''),
+    stashOf = () => partyOf().stash,
+    onScene = () => [...new Set(TS.sc.tokens.filter(q => q.charId && chars[q.charId]).map(q => chars[q.charId]))];
+  // состав партии: кто в ней, убрать; добавить персонажа со сцены
+  function membersHTML() {
+    const M = partyOf().members,
+      add = onScene().filter(c => !M.includes(c.id));
+    return HTM`<h4>${icon('u-party-overview')}Состав <small class="muted">${M.length}</small></h4>${
+      M.length
+        ? HTM`<ul class="tb-loot">${M.map(
+            id =>
+              HTM`<li><span>${esc((chars[id] && chars[id].name) || 'Персонаж не на этой сцене')}</span>\
+                <button type="button" class="btn ghost sm" data-tpmdel="${esc(id)}" title="Убрать из партии">Убрать</button></li>`
+          ).join('')}</ul>`
+        : '<p class="muted small">В партии пока никого. Игроки добавляют своих персонажей сами (экран «Сетевая игра»), ведущий — здесь.</p>'
+    }${
+      add.length
+        ? HTM`<div class="row gap"><select data-tpmw="1" style="flex:1">${add
+            .map(c => `<option value="${esc(c.id)}">${esc(c.name || 'Без имени')}</option>`)
+            .join('')}</select><button type="button" class="btn ghost sm" data-tpmadd="1">В партию</button></div>`
+        : ''
+    }`;
   }
-  // общий инвентарь партии (по мотивам Item Piles): хранится у стола отдельно для каждой кампании,
-  // токен «Партия» на любой сцене этой кампании открывает один и тот же инвентарь
-  const stashOf = () => {
-      const S = (TS.store.stash = TS.store.stash || {}),
-        k = TS.store.camp || '';
-      return (S[k] = S[k] || []);
-    },
-    onScene = () => [...new Set(TS.sc.tokens.filter(q => q.charId && chars[q.charId]).map(q => chars[q.charId]))],
-    qtyOf = x => Math.max(1, Number(x.qty) || 1);
+  async function partyMember(id, on) {
+    const M = partyOf().members;
+    if (!id) return;
+    if (on && !M.includes(id)) M.push(id);
+    if (!on && M.includes(id)) M.splice(M.indexOf(id), 1);
+    await Party.save();
+    panel();
+  }
   function partyHTML(t) {
     const L = stashOf(),
       P = onScene(),
       who = P.map(c => `<option value="${c.id}"${TS.partyWho === c.id ? ' selected' : ''}>${esc(c.name || 'Без имени')}</option>`).join(''),
       me = P.find(c => c.id === TS.partyWho) || P[0],
       bag = me ? bagOf(me) : [];
-    return HTM`<h3>${esc(t.name)}</h3><p class="muted">Общий инвентарь партии${TS.store.camp ? ' этой кампании' : ''}: один и тот же на всех сценах. Кладут и берут персонажи, стоящие на сцене.</p>\
+    return HTM`<h3>${esc(t.name)}</h3><p class="muted">Партия${TS.store.camp ? ' этой кампании' : ''}: состав и общий инвентарь одни и те же на всех сценах. Игроки в сетевой игре видят их у себя.</p>\
       <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>\
+      ${membersHTML()}\
       <h4>${icon('u-party-stash')}В общем инвентаре <small class="muted">${L.length}</small></h4>${
         L.length
           ? HTM`<ul class="tb-loot">${L.map(
@@ -785,20 +787,10 @@ function makePanels(T) {
       i = Number(($('[data-tpi]', TS.root) || {}).value),
       bag = ch && bagOf(ch);
     if (!bag || !bag[i]) return;
-    const copy = takeOut(bag, i, ($('[data-tpn]', TS.root) || {}).value),
-      L = stashOf(),
-      same = L.find(
-        e =>
-          e.sys === ch.system &&
-          e.it.name === copy.name &&
-          !e.it.mag &&
-          !copy.mag &&
-          JSON.stringify({ ...e.it, qty: 0, id: 0, uid: 0 }) === JSON.stringify({ ...copy, qty: 0, id: 0, uid: 0 })
-      );
-    if (same) same.it.qty = qtyOf(same.it) + copy.qty;
-    else L.push({ it: copy, sys: ch.system, by: ch.name || '' });
-    // сначала сразу пишется инвентарь стола, потом персонаж: при сбое между ними вещь не пропадет
-    save(true);
+    const copy = takeOut(bag, i, ($('[data-tpn]', TS.root) || {}).value);
+    stashPut(stashOf(), copy, ch.system, ch.name);
+    // сначала пишется партия, потом персонаж: при сбое между ними вещь не пропадет
+    await Party.save();
     await api.charSave(ch);
     TS.partyItem = null; // список вещей персонажа сдвинулся
     panel();
@@ -823,17 +815,7 @@ function makePanels(T) {
   async function takeTo(L, e, ch) {
     const n = Math.max(1, Math.min(qtyOf(e.it), Number(($('[data-tpn]', TS.root) || {}).value) || 1)),
       snap = clone({ data: ch.data, items: ch.items }); // у Fate предметы в ch.items, у остальных — в ch.data
-    if (Conds.eng(e.sys) === Conds.eng(ch.system)) {
-      const copy = { ...clone(e.it), qty: n };
-      if ('id' in copy) copy.id = uid();
-      if ('uid' in copy) copy.uid = uid();
-      bagOf(ch).push(copy);
-    } else {
-      const S = await G$.Sys.get(ch.system),
-        E = G$.Sys.eng(S);
-      if (!E || !E.addItem) return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
-      E.addItem(S, ch, { name: e.it.name, qty: n, price: Number(e.it.price || e.it.value) || 0 });
-    }
+    if (!(await putTo(ch, { ...e.it, qty: n }, e.sys))) return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
     // из общего инвентаря — только когда персонаж записан: при сбое лист откатывается, вещь остается в общем
     try {
       await api.charSave(ch);
@@ -850,7 +832,7 @@ function makePanels(T) {
       if (n >= qtyOf(e.it)) L.splice(at, 1);
       else e.it.qty = qtyOf(e.it) - n;
     }
-    save(true);
+    await Party.save();
     panel();
     toast(`Общий инвентарь → ${ch.name}: ${e.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
   }
@@ -1297,6 +1279,7 @@ function makePanels(T) {
     give,
     partyPut,
     partyTake,
+    partyMember,
     xpDialog,
     command,
     versus,
