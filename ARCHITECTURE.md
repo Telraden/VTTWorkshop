@@ -139,7 +139,7 @@
 | `actor.js` | `table-state.js` | `conds.js`, `systems.js` |
 | `table-float.js` | `table-state.js` | `conds.js`, `table.js` |
 | `turn-act.js` | `table-state.js`, `actor.js` | `conds.js`, `table.js` |
-| `commands.js` | `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `actor.js`, `turn-act.js`, `fright.js`, `table.js`, `systems.js`, `chat.js`, `app.js` |
+| `commands.js` | `util.js`, `combat.js`, `table-state.js` | `util.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `spell-fx.js`, `actor.js`, `turn-act.js`, `fright.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `rtables.js`, `app.js` |
 | `fright.js` | `util.js` | `engine-gurps.js`, `conds.js`, `rules.js`, `chat.js` |
 | `table-facing.js` | `table-state.js` | — |
 | `table-pop.js` | `util.js` | — |

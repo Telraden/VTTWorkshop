@@ -972,9 +972,37 @@ const Sound = (() => {
       fire(fx);
     });
   }
+  // звук по имени (команда /sound): свой эффект, набор обстановки или встроенный звук саундпада; «стоп» — тишина
+  async function playName(q) {
+    await load();
+    const s = String(q || '')
+        .trim()
+        .toLowerCase(),
+      hit = L =>
+        L.find(x => String(x.name || '').toLowerCase() === s) ||
+        L.find(x =>
+          String(x.name || '')
+            .toLowerCase()
+            .includes(s)
+        );
+    if (!s) return '';
+    if (/^(стоп|stop|тишина)$/.test(s)) return (playSet(''), 'тишина');
+    const f = hit(S.fx);
+    if (f) return (fire(f), f.name);
+    const st = hit(S.sets);
+    if (st) return (playSet(st.id), st.name);
+    const b = hit(BUILTIN.map(([, file, name]) => ({ file, name })));
+    if (b) {
+      sfx(b.file, Math.min(1, gain() * chv('ui')));
+      if (api.netSfx) api.netSfx({ b: b.file, vol: 1 });
+      return b.name;
+    }
+    return '';
+  }
   return {
     load,
     play,
+    playName,
     playSet,
     sets: () => (S.sets || []).map(s => ({ id: s.id, name: s.name })),
     fire,

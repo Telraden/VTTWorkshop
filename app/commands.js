@@ -211,7 +211,98 @@ const CMDS = [
       toast(TS.sc.paused ? 'Пауза' : 'Игра продолжается');
     },
   ],
+  [
+    ['dr', 'сп'],
+    '/dr [корпус | череп | лицо | шея | пах | конечность | кисть | глаз | жизненно] — СП выбранных персонажей GURPS',
+    a => {
+      const L = selected().map(t => [t, chOf(t)]),
+        G = G$.GURPS4;
+      if (G$.state && G$.state.view === 'char' && G$.state.char) L.splice(0, L.length, [null, G$.state.char]);
+      if (!L.length || !G) return toast('Выбери токен персонажа GURPS или открой его лист', 'bad');
+      const loc = Object.entries(DRL).find(([re]) => new RegExp(re, 'i').test(a))?.[1] || (String(a).trim() ? '' : 'torso');
+      if (!loc) return toast('Не знаю такую часть тела: ' + a, 'bad');
+      const out = L.map(([t, ch]) => {
+        if (!ch || !['gurps4', 'avpp'].includes(ch.system)) return `${(t && t.name) || '?'}: СП ${(t && t.dr) || 0}`;
+        const all = G.drAt(ch.data, loc, ''),
+          by = ['cr', 'cut', 'imp', 'pi', 'burn', 'cor', 'tox'].map(k => [k, G.drAt(ch.data, loc, k)]).filter(([, v]) => v !== all);
+        return `${ch.name}: СП ${all}${by.length ? ' (' + by.map(([k, v]) => `${k} ${v}`).join(', ') + ')' : ''}`;
+      });
+      say(`СП, ${DRN[loc]}:${String.fromCharCode(10)}${out.join(String.fromCharCode(10))}`, 'СП');
+    },
+  ],
+  [
+    ['mod', 'мод'],
+    '/mod +2 прицел — модификатор к следующему броску (в корзину)',
+    a => {
+      const m = String(a).match(/^([+\-−]?\d+)\s*(.*)$/);
+      if (!m || !G$.Basket) return toast('Формат: /mod +2 прицел', 'bad');
+      const v = num(m[1]);
+      G$.Basket.add(m[2] || (v > 0 ? '+' + v : String(v)), v);
+      toast(`К следующему броску: ${m[2] ? m[2] + ' ' : ''}${v > 0 ? '+' + v : v}`);
+    },
+  ],
+  [
+    ['rolltable', 'таблица'],
+    '/rolltable Встречи в лесу [2] — бросок по случайной таблице',
+    async a => {
+      const m = String(a).match(/^(.*?)(?:\s+(\d+))?$/);
+      if (!G$.RTables || !m[1]) return toast('Укажи имя таблицы', 'bad');
+      const r = await G$.RTables.roll(m[1].trim(), Math.min(20, Number(m[2]) || 1));
+      if (!r) toast('Нет таблицы «' + m[1].trim() + '»', 'bad');
+    },
+  ],
+  [
+    ['anim', 'эффект'],
+    '/anim огонь [луч | конус] — магический эффект от выбранного токена к цели',
+    a => {
+      const sc = TS.sc,
+        from = selected()[0],
+        to = sc && sc.tokens.find(t => t.id === (TS.tgts || [])[0]);
+      if (!from || !to || !G$.SpellFx) return toast('Нужен выбранный токен и цель (T)', 'bad');
+      const fx = G$.SpellFx.spellFx({ name: a }, { force: true });
+      if (/луч|beam|молни/i.test(a)) fx.k = 'beam';
+      else if (/конус|cone|струя/i.test(a)) fx.k = 'cone';
+      if (!G$.SpellFx.play(fx, from, to)) toast('Эффект не показан: стол закрыт', 'bad');
+    },
+  ],
+  [
+    ['wait', 'ждать'],
+    '/wait 2 — пауза в цепочке команд (секунды; больше 50 — миллисекунды)',
+    a => new Promise(r => setTimeout(r, Math.min(30000, (n => (n > 50 ? n : n * 1000))(Math.max(0, num(a) || 1))))),
+  ],
+  [
+    ['sound', 'звук'],
+    '/sound Взрыв — звук саундпада, свой эффект или набор обстановки; /sound стоп — тишина',
+    async a => {
+      if (!G$.Sound || !G$.Sound.playName) return;
+      const n = await G$.Sound.playName(a);
+      if (!n) toast('Нет звука «' + a + '»', 'bad');
+    },
+  ],
 ];
+// части тела для /dr: слово → ключ СП (engine-gurps.js, DRLOC)
+const DRL = {
+  'корп|торс|torso': 'torso',
+  'жизн|vital': 'vitals',
+  'череп|skull|голов': 'skull',
+  'глаз|eye': 'eye',
+  'лиц|face': 'face',
+  'ше[яи]|neck': 'neck',
+  'пах|groin': 'groin',
+  'кист|ступн|hand|foot': 'ext',
+  'рук|ног|конеч|arm|leg|limb': 'limb',
+};
+const DRN = {
+  torso: 'корпус',
+  vitals: 'жизненно важные органы',
+  skull: 'череп',
+  eye: 'глаз',
+  face: 'лицо',
+  neck: 'шея',
+  groin: 'пах',
+  ext: 'кисть и ступня',
+  limb: 'конечности',
+};
 // таран (Basic Set, с. 371): оба получают дробящий урон — кубиков (ЕЖ × скорость) / 100 своего тела, скорость — пройдено
 // за ход; урон тарана не меньше урона цели — цель бросает ЛВ или падает, вдвое больше — падает сама; вдвое меньше — падает таран
 function slam(t, g) {
@@ -273,6 +364,16 @@ function itemAdj(a, key) {
 const find = c => CMDS.find(([n]) => n.includes(String(c).toLowerCase()));
 // выполнить строку: «/команда аргументы»; false — такой команды нет
 async function run(line, ctx = {}) {
+  // несколько строк — цепочка команд по очереди (с /wait между ними)
+  const lines = String(line || '')
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (lines.length > 1) {
+    let any = false;
+    for (const l of lines) any = (await run(l, ctx)) || any;
+    return any;
+  }
   const m = String(line || '')
     .trim()
     .match(/^\/(\S+)\s*([\s\S]*)$/);

@@ -150,6 +150,30 @@ const { chromium } = require('playwright');
     return { fc: !!C.find('fc'), hp: !!C.find('hp'), help: String(C.help ? C.help() : '').length };
   });
   ok('команды: /fc и /hp в реестре, есть справка', cm.fc && cm.hp && cm.help > 50, JSON.stringify(cm));
+  // новые команды: /mod в корзину, /dr по открытому листу, цепочка с /wait, /sound по имени, /rolltable без таблицы
+  const cx = await p.evaluate(async () => {
+    const C = VTT.Commands;
+    VTT.Basket.items.length = 0;
+    await C.run('/mod +3 подготовка');
+    const bm = VTT.Basket.items.map(x => [x.name || x.n, Number(x.v)]);
+    VTT.Basket.items.length = 0;
+    const n0 = VTT.Chat.msgs.length;
+    await C.run('/dr череп');
+    await new Promise(r => setTimeout(r, 200));
+    const dr = VTT.Chat.msgs.slice(n0).map(m => m.text).join(' ');
+    const t0 = Date.now();
+    await C.run('/mod +1 a\n/wait 300\n/mod +1 b');
+    const dt = Date.now() - t0,
+      chain = VTT.Basket.items.length;
+    VTT.Basket.items.length = 0;
+    const snd = await VTT.Sound.playName('взрыв');
+    return { bm, dr, dt, chain, snd, all: ['dr', 'mod', 'rolltable', 'anim', 'wait', 'sound'].every(k => C.find(k)) };
+  });
+  ok('/mod +3 — в корзину', cx.bm.some(x => /подготовка/.test(x[0]) && x[1] === 3), JSON.stringify(cx.bm));
+  ok('/dr череп — СП персонажа в чат', /СП, череп/.test(cx.dr) && /Страхолюд: СП \d/.test(cx.dr), cx.dr);
+  ok('цепочка команд с /wait 300', cx.chain === 2 && cx.dt >= 280, JSON.stringify({ dt: cx.dt, n: cx.chain }));
+  ok('/sound — встроенный звук по имени', !!cx.snd, String(cx.snd));
+  ok('все новые команды в реестре', cx.all);
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`otf1: ${good} из ${res.length}`);
