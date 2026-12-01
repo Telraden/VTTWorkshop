@@ -120,6 +120,7 @@ function fromNet(m) {
     x.rcl = Math.max(1, Number(m.rcl) || 1);
   }
   if (m.defended) x.defended = 1;
+  if (Number(m.dec) > 0) x.dec = Math.min(5, Number(m.dec));
   if (m.tgt) {
     x.tgt = s(m.tgt).slice(0, 40);
     x.atk = s(m.atk).slice(0, 40);
@@ -213,14 +214,29 @@ function defRow(m) {
   // критическое попадание: защиты нет (так же решает атака со стола)
   if (/критическ\S* (успех|попадание)/i.test(m.verdict || ''))
     return `<div class="ch-act ch-def"><small class="muted">Критическое попадание — без защиты</small></div>`;
-  const o = defOptions(m.tgt, m.atk, m.rng, m.nat);
+  const o = defOptions(m.tgt, m.atk, m.rng, m.nat, m.dec);
   if (!o) return '';
+  // защитные опции (Basic Set, с. 375, 377): отступление — против ближнего боя, нырок — против дальнего, акробатика — с навыком
+  const TA = G$.TurnAct,
+    rq = TA && o.g ? TA.canRetreat(o.g, o.ch ? o.ch.data : o.g) : '',
+    acro = o.ch && (o.ch.data.skills || []).some(s => /^acrobatics/i.test(s.en || s.name) && (Number(s.points) || 0) > 0),
+    opt = [
+      !m.rng && !rq
+        ? `<label class="chk sm" title="+3 к уклонению, +1 к парированию и блоку (фехтование, Бокс, Дзюдо, Карате — +3 к парированию); раз за ход"><input type="checkbox" data-chopt="retreat"><span>Отступить</span></label>`
+        : '',
+      m.rng
+        ? `<label class="chk sm" title="+3 к уклонению от дальней атаки, после — лежит"><input type="checkbox" data-chopt="drop"><span>Нырнуть</span></label>`
+        : '',
+      acro && !(TA && TA.ta(o.g).acro)
+        ? `<label class="chk sm" title="Сначала бросок Акробатики: успех +2 к уклонению, провал −2; раз за ход"><input type="checkbox" data-chopt="acro"><span>Акробатика</span></label>`
+        : '',
+    ].join('');
   return `<div class="ch-act ch-def" data-chdefm="${esc(m.id)}"><small class="muted">Защита: ${esc(o.name)}</small>${Object.keys(DEFN)
     .map(k => {
       const off = o.why[k] || o.D[k] == null;
       return `<button type="button" class="btn ghost sm" data-chdef="${k}"${off ? ` disabled title="${esc(o.why[k] || 'нет')}"` : ` title="3d6 против ${o.D[k]}"`}>${DEFN[k]}${off ? '' : ' ' + o.D[k]}</button>`;
     })
-    .join('')}${o.note ? `<small class="muted ch-defn">${esc(o.note)}</small>` : ''}</div>`;
+    .join('')}${opt}${o.note ? `<small class="muted ch-defn">${esc(o.note)}</small>` : ''}</div>`;
 }
 // карточка броска или сообщения
 function card(m) {
@@ -458,6 +474,7 @@ document.addEventListener('vtt-roll', e => {
     // очередь: выстрелов, попаданий, отдача; расход патронов
     ...(Number(r.shots) > 1 ? { shots: Number(r.shots), hits: Number(r.hits) || 0, rcl: Number(r.rcl) || 1 } : {}),
     ...(r.ammo ? { ammo: String(r.ammo).slice(0, 80) } : {}),
+    ...(Number(r.dec) > 0 ? { dec: Math.min(5, Number(r.dec)) } : {}),
   });
 });
 document.addEventListener('click', e => {
@@ -466,9 +483,38 @@ document.addEventListener('click', e => {
   if (db) {
     const row = db.closest('[data-chdefm]'),
       m = row && (msgs || []).find(x => x.id === row.dataset.chdefm),
-      o = m && defOptions(m.tgt, m.atk, m.rng, m.nat),
+      o = m && defOptions(m.tgt, m.atk, m.rng, m.nat, m.dec),
       k = db.dataset.chdef;
     if (!o || o.D[k] == null || o.why[k]) return;
+    // защитные опции и учет за ход
+    const on = n => !!(row.querySelector(`[data-chopt="${n}"]`) || {}).checked,
+      TA = G$.TurnAct,
+      hh = o.ch ? o.ch.data : o.g,
+      sk = n => (o.ch ? (o.ch.data.skills || []).some(s => n.test(s.en || s.name) && (Number(s.points) || 0) > 0) : false),
+      bonus = [];
+    let tgD = o.D[k];
+    if (on('retreat')) {
+      const b = k === 'dodge' ? 3 : k === 'parry' && sk(/^(boxing|judo|karate|main-gauche|rapier|saber|smallsword)/i) ? 3 : 1;
+      tgD += b;
+      bonus.push(`отступление +${b}`);
+      if (TA) TA.count(o.g, 'retreat');
+    }
+    if (on('drop') && k === 'dodge') {
+      tgD += 3;
+      bonus.push('нырок +3, после — лежит');
+      if (G$.Conds && !G$.Conds.has(hh, 'prone')) G$.Conds.add('gurps4', hh, 'prone');
+    }
+    if (on('acro') && k === 'dodge' && o.ch && G$.GURPS4) {
+      const s = (o.ch.data.skills || []).find(x => /^acrobatics/i.test(x.en || x.name)),
+        lv = s ? G$.GURPS4.skillLevel(o.ch.data, s).lvl : 0,
+        r = 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6),
+        okA = r <= 4 || (r <= lv && r < 17);
+      tgD += okA ? 2 : -2;
+      bonus.push(`акробатика 3d6 = ${r} против ${lv}: ${okA ? '+2' : '−2'}`);
+      if (TA) TA.count(o.g, 'acro');
+    }
+    if (TA && (k === 'parry' || k === 'block')) TA.count(o.g, k);
+    if (o.ch) api.charSave(o.ch);
     // финт израсходован этой защитой
     if (o.feint && o.g) {
       delete o.g.feint;
@@ -477,11 +523,12 @@ document.addEventListener('click', e => {
     rollAny({
       kind: 'gurps',
       title: `${o.name}: ${DEFN[k].toLowerCase()}`,
-      target: o.D[k],
+      target: tgD,
       tags: ['def'],
       who: o.name,
       detail: [
         o.note || '',
+        bonus.join(', '),
         m.shots > 1 ? 'От очереди: успешная защита снимает одно попадание и еще по одному за каждую единицу запаса' : '',
       ]
         .filter(Boolean)

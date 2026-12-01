@@ -836,7 +836,8 @@ const Table = (() => {
   };
 
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt } = makeRuler(T);
-  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo } = makeInput(T);
+  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit } = makeInput(T);
+  T.moveLimit = moveLimit;
   T.stepTo = stepTo;
   function setTool(t) {
     const was = TS.tool;
@@ -1504,6 +1505,8 @@ const Table = (() => {
     'tcov',
     'tfk',
     'tfd',
+    'tdec',
+    'trapid',
     'elev',
   ];
   let netSaveT = null;

@@ -1,5 +1,6 @@
 import { TS, pickable } from './table-state.js';
 import { cvFont } from './util.js';
+import { rangeModBy } from './combat.js';
 // Стол: линейка и шаблоны областей (линия, круг, квадрат, конус, луч), расстояния по сетке, привязка, поиск токена, света и стены под курсором.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeRuler(T) {
@@ -114,7 +115,10 @@ function makeRuler(T) {
         (t.shape === 'circle' ? 'радиус ' : t.shape === 'square' ? 'сторона ' : '') +
         `${d} кл. · ${m} ${TS.sc.grid.unitName}` +
         (t.shape !== 'line' && t._hit ? ` · задевает ${t._hit}` : '') +
-        (pc && pc.rough ? ' · трудная местность' : '');
+        (pc && pc.rough ? ' · трудная местность' : '') +
+        (t.shape === 'line' && rangeYd(m) != null
+          ? ` · дальность ${(v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v))(rangeModBy(rangeYd(m), TS.sc.rangeTable || ''))}`
+          : '');
       TS.ctx.font = `${16 / TS.view.s}px ${cvFont()}`;
       TS.ctx.fillStyle = 'rgba(4,19,18,.85)';
       const tw = TS.ctx.measureText(txt).width;
@@ -123,6 +127,12 @@ function makeRuler(T) {
       TS.ctx.fillText(txt, x2 + 16 / TS.view.s, y2 - 4 / TS.view.s);
     }
     TS.ctx.restore();
+  }
+  // GURPS и АвПП: длина линейки в ярдах для штрафа за дальность (Basic Set, с. 550); метры — ×1,094, футы — ÷3
+  function rangeYd(m) {
+    if (!['gurps4', 'avpp'].includes(TS.sc.csys)) return null;
+    const u = String(TS.sc.grid.unitName || '');
+    return /м/i.test(u) ? m * 1.094 : /фт|ft|фут/i.test(u) ? m / 3 : m;
   }
   // счет диагоналей: cheb — каждая клетка 1 (D&D 5e), alt — 1-2-1 (Pathfinder, вариант D&D), euclid — по прямой
   function cellsD(dx, dy) {

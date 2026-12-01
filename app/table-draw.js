@@ -838,6 +838,20 @@ function makeDraw(T) {
     c.moveTo(sx, sy);
     c.lineTo(ax, ay);
     c.stroke();
+    // пройдено за ход и предел (turn-act.js: t.ta.moved; T.moveLimit — маневр GURPS или скорость D&D и PF2)
+    const done = (at.ta && at.ta.moved) || 0,
+      L = !TS.player && T.moveLimit ? T.moveLimit(at) : null;
+    if (done) {
+      const txt = `${done}${L ? ' / ' + L.lim : ''} ${TS.sc.grid.unitName || ''}`;
+      c.globalAlpha = 1;
+      c.setLineDash([]);
+      c.font = `${13 * k}px ${cvFont()}`;
+      c.fillStyle = 'rgba(4,19,18,.8)';
+      const tw = c.measureText(txt).width;
+      c.fillRect(sx - tw / 2 - 5 * k, sy + r + 4 * k, tw + 10 * k, 18 * k);
+      c.fillStyle = L && done > L.lim ? '#ff8a8a' : '#5ee8dc';
+      c.fillText(txt, sx - tw / 2, sy + r + 17 * k);
+    }
     c.restore();
   }
   function drawToken(t, over) {

@@ -1297,8 +1297,13 @@ function makeEvents(T) {
           const k = t.value === 'aim' ? 'aimAt' : 'evalAt',
             same = q[k] && q[k].tgt === q.tgt,
             c = same ? q[k].n : 0;
-          // одно и то же изменение приходит двумя событиями подряд — второй раз не считаем
-          if (!(same && Date.now() - (q[k].at || 0) < 800)) q[k] = { tgt: q.tgt || '', n: Math.min(3, c + 1), at: Date.now() };
+          // по ходам: за один ход — один шаг серии (turn-act.js, в начале хода без этого маневра серия обрывается)
+          const flag = t.value === 'aim' ? 'aimed' : 'evaled',
+            A = G$.TurnAct ? G$.TurnAct.ta(q) : {};
+          if (!A[flag]) {
+            q[k] = { tgt: q.tgt || '', n: Math.min(3, c + 1), at: Date.now() };
+            A[flag] = true;
+          }
         }
         if (t.value && manText(t.value)) toast(`${q.name || 'Токен'}: ${MAN[t.value][0]} — ${manText(t.value)}`);
         draw();
@@ -1315,6 +1320,17 @@ function makeEvents(T) {
     }
     if (t.dataset.ttshots && TS.sel) {
       TS.sel.tshots = Math.max(1, Number(t.value) || 1);
+      return save();
+    }
+    // боевые опции атаки: обманная атака и быстрый удар
+    if (t.dataset.ttdec && TS.sel) {
+      if (Number(t.value) > 0) TS.sel.tdec = Number(t.value);
+      else delete TS.sel.tdec;
+      return save();
+    }
+    if (t.dataset.ttrapid && TS.sel) {
+      if (t.checked) TS.sel.trapid = true;
+      else delete TS.sel.trapid;
       return save();
     }
     if (t.dataset.ttfd && TS.sel) {

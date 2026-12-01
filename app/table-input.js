@@ -1,13 +1,32 @@
 import { TS, clampZoom, dropToken, netOwn } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, toast, uid } from './util.js';
-import { MAN, MOVE_RU, manYards } from './combat.js';
+import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
 import { Facing } from './table-facing.js';
 import { Conds } from './conds.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  // предел движения за ход в единицах сцены: GURPS — по маневру (Basic Set, с. 363), D&D и PF2 — скорость персонажа
+  const moveLimit = t => {
+    const ch = t.charId && chars[t.charId],
+      E = ch && engOf(t),
+      S = ch && G$.Sys.now(ch.system);
+    if (!ch || !E || !S) return null;
+    try {
+      if (S.engine === 'gurps4') {
+        const mv = E.defOf(S, ch.data).move;
+        return t.man && MAN[t.man] && MAN[t.man][1]
+          ? { lim: manYards(t.man, mv), why: `маневр «${MAN[t.man][0]}» (${MOVE_RU[MAN[t.man][1]]})` }
+          : { lim: mv, why: 'ход' };
+      }
+      const K = E.calc ? E.calc(S, ch.data) : null;
+      return K && K.speed ? { lim: Number(K.speed) || 0, why: 'скорость' } : null;
+    } catch (e) {
+      return null;
+    }
+  };
   // ход токена: он сам или член его группы с общей инициативой
   const turnMine = t => {
     const C = TS.sc.combat;
@@ -726,6 +745,18 @@ function makeInput(T) {
         if (sb) sb.innerHTML = subBar();
         return draw();
       }
+      // GURPS и АвПП: штраф за дальность с линейки — в корзину модификаторов (как линейка GURPS Game Aid); прежний заменяется
+      if (['gurps4', 'avpp'].includes(TS.sc.csys) && G$.Basket && (TS.measure[0] !== TS.measure[2] || TS.measure[1] !== TS.measure[3])) {
+        const [x1, y1, x2, y2] = TS.measure,
+          m = T.cellsD(x2 - x1, y2 - y1) * (Number(TS.sc.grid.unit) || 1),
+          u = String(TS.sc.grid.unitName || ''),
+          yd = /м/i.test(u) ? m * 1.094 : /фт|ft|фут/i.test(u) ? m / 3 : m,
+          v = rangeModBy(yd, TS.sc.rangeTable || ''),
+          B = G$.Basket;
+        B.items = B.items.filter(x => !/^дальность /.test(x.name));
+        if (v) B.add(`дальность ${Math.round(yd)} ярд.`, v);
+        else B.paint();
+      }
       const lg = ui.linger ?? 1500;
       if (lg >= 0)
         setTimeout(() => {
@@ -769,20 +800,14 @@ function makeInput(T) {
         Facing.toward(t, d.sx, d.sy, t.x, t.y);
         for (const g of d.group || []) if (g.q.x !== g.sx || g.q.y !== g.sy) Facing.toward(g.q, g.sx, g.sy, g.q.x, g.q.y);
       }
-      // маневр GURPS ограничивает перемещение в бою: превышение не запрещается, но о нем сообщается
-      if (TS.sc.combat.on && t.man && MAN[t.man] && MAN[t.man][1] && (t.x !== d.sx || t.y !== d.sy)) {
-        const gch2 = t.charId && chars[t.charId],
-          GE2 = gch2 && engOf(t),
-          mv = gch2 && GE2 && GE2.defOf ? GE2.defOf(G$.Sys.now(gch2.system), gch2.data).move : null,
-          yd = (Math.hypot(t.x - d.sx, t.y - d.sy) / cell()) * (Number(TS.sc.grid.unit) || 1);
-        if (mv != null) {
-          const lim = manYards(t.man, mv);
-          if (yd > lim + 0.01)
-            toast(
-              `${t.name}: пройдено ${Math.round(yd * 10) / 10}, а маневр «${MAN[t.man][0]}» позволяет ${lim} (${MOVE_RU[MAN[t.man][1]]})`,
-              'bad'
-            );
-        }
+      // движение за ход копится (несколько коротких перетаскиваний — одно движение); предел — по маневру GURPS или скорости
+      // D&D и PF2; превышение не запрещается, но о нем сообщается
+      if (TS.sc.combat.on && turnMine(t) && (t.x !== d.sx || t.y !== d.sy)) {
+        const step = T.cellsD(t.x - d.sx, t.y - d.sy) * (Number(TS.sc.grid.unit) || 1),
+          A = G$.TurnAct ? G$.TurnAct.ta(t) : (t.ta = t.ta || {});
+        A.moved = Math.round(((Number(A.moved) || 0) + step) * 10) / 10;
+        const L = moveLimit(t);
+        if (L && A.moved > L.lim + 0.01) toast(`${t.name}: за ход пройдено ${A.moved}, ${L.why} позволяет ${L.lim}`, 'bad');
       }
       runZones(t, d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2);
       for (const g of d.group || [])
@@ -1065,6 +1090,6 @@ function makeInput(T) {
     if (t.x !== sx || t.y !== sy) runZones(t, sx + (t.size * cell()) / 2, sy + (t.size * cell()) / 2);
     return true;
   }
-  return { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo };
+  return { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit };
 }
 export { makeInput };

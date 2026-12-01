@@ -343,7 +343,15 @@ function makeAttack(T) {
       gch = g && g.charId && chars[g.charId];
     const marked = markedTargets(t);
     return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${
-      G ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label>` : ''
+      G
+        ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label><div class="row gap tb-aopt"><label class="f sm" title="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select data-ttdec="1">${[
+            0, 1, 2, 3, 4,
+          ]
+            .map(n => `<option value="${n}"${(Number(t.tdec) || 0) === n ? ' selected' : ''}>${n ? '−' + n + ' к защите' : 'нет'}</option>`)
+            .join(
+              ''
+            )}</select></label><label class="chk sm" title="Basic Set, с. 370: две атаки ближнего боя, обе −6"><input type="checkbox" data-ttrapid="1"${t.trapid ? ' checked' : ''}><span>Быстрый удар</span></label></div>`
+        : ''
     }${
       // АвПП: школа урона атаки (по умолчанию — из описания заклинания или предмета)
       G && ch.system === 'avpp' && G$.AvSchools
@@ -851,11 +859,16 @@ function makeAttack(T) {
         rofB = a.ranged ? rofBonus(effShots) : 0,
         // состояния атакующего (лежит, ослеплен, схвачен…) — так же, как у броска из листа
         cndA = Conds.gurps(ch.data, a.ranged ? 'ratk' : 'atk', 'dx') || 0,
+        // обманная атака (с. 369: −2 к навыку за −1 к защите, итог не ниже 10) и быстрый удар (с. 370: −6)
+        rapidM = !a.ranged && t.trapid ? -6 : 0,
+        decN = !a.ranged ? Math.max(0, Math.min(Number(t.tdec) || 0, Math.floor((a.hit + bs + cndA + rapidM - 10) / 2))) : 0,
         extra = [
           aimB && `прицеливание ${sign(aimB)}`,
           evalB && `оценка ${sign(evalB)}`,
           rofB && `очередь ${sign(rofB)}`,
           cndA && `состояния ${sign(cndA)}`,
+          rapidM && `быстрый удар ${sign(rapidM)}`,
+          decN && `обманная атака ${sign(-2 * decN)}, защита цели −${decN}`,
         ]
           .filter(Boolean)
           .join(', '),
@@ -867,7 +880,7 @@ function makeAttack(T) {
         [fx, fy] = tc(t),
         [gx, gy] = tc(g),
         fo = Facing.on() ? Facing.offense(t, fx, fy, gx, gy, !!a.ranged) : { mod: 0, cap: null, note: '' },
-        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA,
+        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM - 2 * decN,
         tg1 = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
         tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
         roll = d6() + d6() + d6(),
@@ -900,6 +913,12 @@ function makeAttack(T) {
                 block: num(g.blk) == null ? null : num(g.blk) + cm,
               }))(Conds.gurps(g, 'def', '')),
           DN = { dodge: 'уклонение', parry: bare ? 'парирование без оружия' : 'парирование', block: 'блок' };
+        // учет за ход цели (turn-act.js): блок — раз за ход, повторное парирование — со штрафом (с. 375–376)
+        if (G$.TurnAct) {
+          if (!G$.TurnAct.canBlock(g)) D.block = null;
+          const pp = G$.TurnAct.parryPen(g, gch);
+          if (pp && D.parry != null) D.parry += pp;
+        }
         // направление цели: атака из ее бокового или заднего гекса (Basic Set, с. 390–391)
         const fd = Facing.on() ? Facing.defense(g, gx, gy, fx, fy) : null;
         if (fd && fd.note) L.push(fd.note);
@@ -925,7 +944,7 @@ function makeAttack(T) {
           noDef = out || /^aoa/.test(gm) || (gm === 'move_attack' && dk === 'parry') || (noParry && dk === 'parry'),
           aod = gm === 'aod_' + dk ? 2 : 0,
           fe = g.feint && g.feint.by === t.id ? g.feint.n : 0,
-          dv = dk === 'none' || noDef || D[dk] == null ? null : D[dk] + aod - fe;
+          dv = dk === 'none' || noDef || D[dk] == null ? null : D[dk] + aod - fe - decN;
         if (fe && !noDef) L.push(`Финт: защита цели −${fe}.`);
         if (g.feint && g.feint.by === t.id) delete g.feint;
         if (noDef && !crit)
@@ -949,6 +968,7 @@ function makeAttack(T) {
         let dodged = false;
         if (!crit && dv != null) {
           const dr2 = d6() + d6() + d6();
+          if (G$.TurnAct && (dk === 'parry' || dk === 'block')) G$.TurnAct.count(g, dk);
           dodged = dr2 <= 4 || (dr2 <= dv && dr2 < 17);
           // взрывная атака, от которой защитились, падает рядом: разброс по запасу успеха защиты (Basic Set, с. 414)
           if (dodged && a.ex && hits <= 1) exScat = Math.max(0, dv - dr2);
@@ -1446,6 +1466,9 @@ function makeAttack(T) {
     }
     // двойная тотальная атака: вторая атака по той же цели сразу за первой
     if (a.kind === 'gurps' && t.man === 'aoa_double' && !a.ranged && !opt.second) await attack(t, i, { second: true });
+    // быстрый удар (Basic Set, с. 370): вторая атака, обе с −6
+    else if (a.kind === 'gurps' && t.trapid && !a.ranged && !opt.second && /^(attack|aoa_)/.test(t.man || 'attack'))
+      await attack(t, i, { second: true });
   }
   // поменяла ли запись что-то у цели (старые записи без поля fx — по урону и отбрасыванию)
   const effOf = x => (x.fx !== undefined ? !!x.fx : x.dmg > 0 || !!x.pos);

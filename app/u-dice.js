@@ -153,6 +153,14 @@ function atkNow(spec) {
     sel = ts.sel && mine.includes(ts.sel) ? ts.sel : mine[0];
   if (sel) out.atk = sel.id;
   else if (out.atk === out.tgt) delete out.atk;
+  // маневр атакующего не предполагает атаки (как «Warn» в GURPS Game Aid): предупреждение в записи, бросок не запрещается
+  const me = sel || sc.tokens.find(t => t.id === out.atk);
+  if (me && me.man && (G$.NO_ATK || []).includes(me.man) && G$.MAN && G$.MAN[me.man]) {
+    out.detail = [spec.detail || '', `Внимание: маневр «${G$.MAN[me.man][0]}» не предполагает атаки`].filter(Boolean).join('. ');
+    toast(`${me.name || 'Токен'}: маневр «${G$.MAN[me.man][0]}» не предполагает атаки`, 'bad');
+  }
+  // учет за ход: атака
+  if (me && G$.TurnAct) G$.TurnAct.count(me, 'atk');
   return out;
 }
 // урон АвПП: школа атакующего (выбор у его токена, описание заклинания или предмета) — для «Нанести» из чата
@@ -278,6 +286,7 @@ function rollAny(spec) {
       detail: {
         ...(k === 'gurps' && spec.shots > 1 ? { shots: spec.shots, hits, rcl: Number(spec.rcl) || 1 } : {}),
         ...(spec.ammoNote ? { ammo: spec.ammoNote } : {}),
+        ...(Number(spec.dec) > 0 ? { dec: Number(spec.dec) } : {}),
         title: r.title,
         total: r.log.total,
         verdict: r.log.v || '',
@@ -897,7 +906,18 @@ function rollConfirm(sp) {
         k === 'expr'
           ? ''
           : `<label class="f rc-f">Модификатор<span class="stepper"><button type="button" data-rcd="-1" title="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" title="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
-      }<button type="button" class="btn" id="rcGo">Бросить</button></div>\
+      }<button type="button" class="btn" id="rcGo">Бросить</button></div>${
+        // ближний бой GURPS: обманная атака (−2 к навыку за −1 к защитам цели, навык не ниже 10) и быстрый удар (две атаки по −6)
+        atkG && !sp.ranged
+          ? `<div class="rc-row rc-opts"><label class="f rc-f" title="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select id="rcDec">${[
+              0, 1, 2, 3, 4,
+            ]
+              .map(n => `<option value="${n}">${n ? '−' + n + ' к защите (−' + 2 * n + ')' : 'нет'}</option>`)
+              .join(
+                ''
+              )}</select></label><label class="chk sm" title="Basic Set, с. 370: две атаки, обе −6"><input type="checkbox" id="rcRapid"><span>Быстрый удар</span></label></div>`
+          : ''
+      }\
       <details class="pop-more"><summary>Подробнее</summary>${more.map(x => `<p class="small muted">${x}</p>`).join('')}</details></section>`
   );
   document.body.appendChild(box);
@@ -946,9 +966,33 @@ function rollConfirm(sp) {
   });
   const go = () => {
     const x = m ? Number(m.value) || 0 : 0,
-      L = atkG ? locOf() : null;
+      L = atkG ? locOf() : null,
+      dec = Number(($('#rcDec', box) || {}).value) || 0,
+      rapid = !!($('#rcRapid', box) || {}).checked;
     box.remove();
     const M = [...(sp.mods || []), ...(x ? [{ n: 'модификатор', v: x }] : [])];
+    if (dec) {
+      // обманная атака не опускает итог ниже 10
+      const eff = base + bs + x + (L ? L[2] : 0) + (rapid ? -6 : 0),
+        d2 = Math.max(0, Math.min(dec, Math.floor((eff - 10) / 2)));
+      if (d2 < dec) toast(`Обманная атака: навык не ниже 10 — только −${d2} к защите`, d2 ? '' : 'bad');
+      if (d2) {
+        M.push({ n: `обманная атака −${d2} к защите`, v: -2 * d2 });
+        sp = { ...sp, dec: d2 };
+      }
+    }
+    if (rapid) {
+      M.push({ n: 'быстрый удар', v: -6 });
+      const one = n =>
+        rollAny({
+          ...sp,
+          mods: L ? [...M.filter(q => !q.loc), ...(L[2] ? [{ n: L[1].toLowerCase(), v: L[2], loc: 1 }] : [])] : M,
+          ...(L ? { dloc: L[0] } : {}),
+          title: `${sp.title || 'Атака'} (быстрый удар ${n} из 2)`,
+        });
+      one(1);
+      return one(2);
+    }
     if (L) {
       // часть тела, выбранная заранее (быстрое окно), заменяется выбранной здесь: штраф не вычитается дважды
       const old = (sp.mods || []).find(q => q.loc),

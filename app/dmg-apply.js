@@ -146,7 +146,7 @@ function tgtName(id) {
   const g = id && TS.sc && TS.sc.tokens.find(t => t.id === id);
   return g ? (g.hidden && TS.player ? 'кто-то' : g.name || 'цель') : '';
 }
-function defOptions(tgtId, atkId, ranged, natural) {
+function defOptions(tgtId, atkId, ranged, natural, dec) {
   if (!TS.sc) return null;
   const g = TS.sc.tokens.find(t => t.id === tgtId),
     a = atkId && TS.sc.tokens.find(t => t.id === atkId);
@@ -199,6 +199,21 @@ function defOptions(tgtId, atkId, ranged, natural) {
   }
   // тотальная защита: +2 к выбранной
   for (const k of Object.keys(D)) if (man === 'aod_' + k && D[k] != null) D[k] += 2;
+  // учет за ход (turn-act.js): блок — раз за ход, повторное парирование — со штрафом (Basic Set, с. 375–376)
+  const TA = G$.TurnAct;
+  if (TA) {
+    if (!TA.canBlock(g)) why.block = why.block || 'блок уже был в этом ходу';
+    const pp = TA.parryPen(g, ch);
+    if (pp && D.parry != null) {
+      D.parry += pp;
+      note = [note, `повторное парирование ${pp}`].filter(Boolean).join(' ');
+    }
+  }
+  // обманная атака (Basic Set, с. 369): −1 к защитам за каждые −2 атакующего
+  if (Number(dec) > 0) {
+    for (const k of Object.keys(D)) if (D[k] != null) D[k] -= Number(dec);
+    note = [note, `обманная атака: защита −${dec}`].filter(Boolean).join(' ');
+  }
   // финт этого атакующего (маневр на столе): защита цели ниже на запас финта, действует на одну атаку
   const feint = !!(a && g.feint && g.feint.by === a.id && Number(g.feint.n));
   if (feint) {
