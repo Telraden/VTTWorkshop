@@ -1204,6 +1204,9 @@ const GURPS4 = (() => {
     R('silver coin|серебряная монета', 'coin-silver'),
     R('gold coin|золотая монета', 'coin-gold'),
     R('powerstone|камень силы', 'powerstone'),
+    // АвПП: камень возвращения и обучение верховой езде
+    R('камень возвращения|hearthstone', 'rune-stone'),
+    R('обучение верховой езде', 'mount-horse'),
     R('thread|' + NB + 'нить', 'thread'),
     R(NB + 'bait|наживк', 'bait-jar'),
     R('handcuff|наручник', 'handcuffs'),

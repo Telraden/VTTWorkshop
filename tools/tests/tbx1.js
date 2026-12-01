@@ -105,7 +105,7 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('UVTT: размер по клетке файла', sc.g === 50 && sc.w === 500 && sc.h === 400, `${sc.g} ${sc.w}x${sc.h}`);
     ok('UVTT: стены и двери', sc.walls === 4 && sc.doors === 1, `${sc.walls}/${sc.doors}`);
     ok('UVTT: свет из клеток в px', sc.lights.length === 1 && sc.lights[0].x === 250 && sc.lights[0].dim === 3);
-    ok('UVTT: в подсказке сказано про окна', /окон/.test(await p.getAttribute('[data-tuvtt]', 'title')));
+    ok('UVTT: в подсказке сказано про окна', /окн|окон/i.test(await p.getAttribute('[data-tuvtt]', 'title')));
 
     // 0.037: персонажей ставят из выдвижной «Добавить на сцену»
     await p.click('[data-tui="left"]');

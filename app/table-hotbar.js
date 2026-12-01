@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$, reg } from './reg.js';
-import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, icon, rollAny, toast } from './util.js';
+import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, icon, rollAny, rollConfirm, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 // Стол: панель быстрых действий внизу (как панель макросов Foundry). 10 наборов по 10 ячеек; клавиши 1…0 — ячейки текущего набора,
 // Shift+цифра или колесо мыши над панелью — набор. На ячейку перетаскивают кнопку броска с листа (в любом окне) или из окна персонажа,
@@ -138,7 +138,30 @@ async function charName(id) {
   const c = TS.chars[id] || (G$.state && G$.state.char && G$.state.char.id === id ? G$.state.char : await api.charLoad(id));
   return (c && c.name) || '';
 }
-async function run(s) {
+// атака из окна персонажа в ячейке старой версии: без урона и персонажа — урон берется из текущего листа
+async function atkFill(s) {
+  const sp = s.spec;
+  if (sp.kind !== 'gurps' || !/: атака$/.test(sp.title || '') || (sp.dmg && sp.cid) || !s.charId) return sp;
+  try {
+    const c = TS.chars[s.charId] || (await api.charLoad(s.charId)),
+      S = await api.sysGet(c.system),
+      E = G$.Sys.eng(S);
+    if (E && E.lib) await E.lib(S);
+    const L = (E && E.strikeList && E.strikeList(S, c.data)) || [],
+      a = L.filter(x => String(sp.title).startsWith(x.name)).sort((x, y) => y.name.length - x.name.length)[0],
+      raw = a && (a.raw || a.dmg);
+    return {
+      ...sp,
+      cid: s.charId,
+      tags: sp.tags || [a && a.ranged ? 'ratk' : 'atk'],
+      ...(raw && !sp.dmg ? { dmg: raw, dloc: sp.dloc || 'torso' } : {}),
+    };
+  } catch (e) {
+    return { ...sp, cid: s.charId };
+  }
+}
+// fast — без окна подтверждения броска (Shift при щелчке), как у кнопок листа
+async function run(s, fast = false) {
   if (!s) return;
   if (s.kind === 'macro') {
     if (!G$.Chat) return toast('Чат недоступен', 'bad');
@@ -146,7 +169,8 @@ async function run(s) {
   }
   if (s.kind === 'roll') {
     const who = s.spec.who || (await charName(s.charId));
-    return rollAny({ ...s.spec, who });
+    const sp = { ...(await atkFill(s)), who };
+    return G$.ROLL_CONFIRM && !fast ? rollConfirm(sp) : rollAny(sp);
   }
   if (s.kind === 'quick') return G$.Quick.replay(s.charId, s.attrs);
   if (s.kind === 'fom') {
@@ -350,7 +374,7 @@ async function mount(el) {
     if (b.dataset.hset) return setSet(Number(b.dataset.hset));
     if (b.dataset.hslot !== undefined) {
       const s = slotOf(Number(b.dataset.hslot));
-      return s ? run(s) : menu(Number(b.dataset.hslot), e.clientX, e.clientY);
+      return s ? run(s, e.shiftKey) : menu(Number(b.dataset.hslot), e.clientX, e.clientY);
     }
   });
   el.addEventListener('contextmenu', e => {

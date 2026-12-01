@@ -74,6 +74,8 @@ const GSheet = (() => {
         detail: [why, m ? 'Состояния: ' + m : ''].filter(Boolean).join('; '),
         tags: [kind, attr].filter(Boolean),
         ...(dmg ? { dmg } : {}),
+        // атака: цель и атакующий токен подставляются при броске (u-dice, atkNow)
+        ...(/atk$/.test(kind) && C && C.id ? { cid: C.id } : {}),
       })
     )}' title="3d6 под ${t2}${why ? '. ' + esc(why) : ''}${m ? ` (было ${target}, состояния ${m})` : ''}">${t2}</button>`;
   };

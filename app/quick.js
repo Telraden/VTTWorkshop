@@ -485,6 +485,7 @@ const Quick = (() => {
                 title: ttl,
                 target: Number(a.hit) || 10,
                 tags: [a.ranged ? 'ratk' : 'atk'],
+                cid: X.c.id,
                 ...(raw ? { dmg: raw, dloc: LC[0] } : {}),
                 ...(LC[2] ? { mods: [{ n: LC[1].toLowerCase(), v: LC[2], loc: 1 }] } : {}),
                 ...((TS.tgts || []).length ? { tgt: TS.tgts[0] } : {}),

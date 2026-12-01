@@ -214,6 +214,7 @@ export {
   imgX,
   roll,
   rollAny,
+  rollConfirm,
   dmgMin,
   rollExpr,
   rollLog,

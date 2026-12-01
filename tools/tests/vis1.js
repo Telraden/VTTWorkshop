@@ -255,8 +255,15 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('«Ночь»: темнота 1', await p.evaluate(() => VTT.Table._dbg().sc.darkness === 1));
     // сброс разведанного
     await p.evaluate(() => VTT.TableVision.day());
-    await p.evaluate(() => VTT.TableVision.resetExplored());
-    ok('«Сбросить разведанное»', await p.evaluate(() => VTT.Table._dbg().sc.explored === null && !VTT.Table._dbg().ts.expC));
+    // проверка в том же такте: следующая отрисовка сразу заводит новую память из того, что видно сейчас
+    ok(
+      '«Сбросить разведанное»',
+      await p.evaluate(() => {
+        VTT.TableVision.resetExplored();
+        const D = VTT.Table._dbg();
+        return D.sc.explored === null && Object.keys(D.sc.expTok || {}).length === 0;
+      })
+    );
     // темнота без зрения токенов: затемнение есть, свет его снимает
     await setting('fog', false);
     await setting('darkness', 0.8);

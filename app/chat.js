@@ -240,7 +240,7 @@ function card(m) {
       }${
         // атака оружием: урон прямо из записи (как карточка атаки в Foundry); при провале не показывается
         m.dmg && !/провал/i.test(m.verdict || '')
-          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}">Урон ${esc(m.dmg)}</button></div>`
+          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}">Урон ${esc(m.dmg)}</button></div>`
           : ''
       }${defRow(m)}${hurtRow(m)}</li>`;
   // картинка, вставленная из буфера (по мотивам chat-images)

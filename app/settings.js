@@ -189,6 +189,11 @@ function about(v) {
       const P = uiPreset(),
         c = { ...(P && P !== 'fav' ? presetCols(P) : uiColors() || {}) };
       c[t.dataset.uic] = t.value;
+      // свой фон: шапка, панели, линии и текст берут оттенок от него, если их цвета пришли из готовой раскраски
+      if (t.dataset.uic === 'bg' && P && P !== 'fav') {
+        const src = presetCols(P);
+        for (const k of ['panel-1', 'panel-2', 'line', 'text', 'text-2']) if (c[k] && c[k] === src[k]) delete c[k];
+      }
       uiColors(c);
       about(v);
     }

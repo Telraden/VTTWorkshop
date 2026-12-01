@@ -425,11 +425,23 @@ function bind() {
     if (e.target === bar) open();
   });
   // средняя кнопка закрывает
-  bar.addEventListener('auxclick', e => {
+  // (auxclick приходит не везде: у перетаскиваемой вкладки Chromium его не шлет — нажатие и отпускание на одной вкладке)
+  let midDown = null;
+  bar.addEventListener('mousedown', e => {
+    if (e.button !== 1) return;
     const t = e.target.closest('[data-tabid]');
-    if (t && e.button === 1) {
+    midDown = t ? t.dataset.tabid : null;
+    // без автопрокрутки средней кнопкой
+    if (t) e.preventDefault();
+  });
+  bar.addEventListener('mouseup', e => {
+    if (e.button !== 1) return;
+    const t = e.target.closest('[data-tabid]'),
+      id = t && t.dataset.tabid === midDown ? midDown : null;
+    midDown = null;
+    if (id) {
       e.preventDefault();
-      close(t.dataset.tabid);
+      close(id);
     }
   });
   bar.addEventListener('contextmenu', e => {

@@ -19,6 +19,8 @@ function safeHurt(h) {
     type: /^(pi\+\+|pi\+|pi-|pi|cut|imp|burn|cor|tox|fat|cr)$/.test(t) ? t : '',
     div: Math.max(0.1, Math.min(100, Number(h.div) || 1)),
     loc: LOC_OK.has(h.loc) ? h.loc : 'torso',
+    // школа урона АвПП
+    ...(/^(phys|fire|frost|nature|arcane|shadow|holy)$/.test(h.sch || '') ? { sch: h.sch, av: 1 } : {}),
   };
 }
 const tableOn = () => !!(!TS.player && TS.sc && TS.root && TS.root.isConnected && G$.Table && G$.Table.kit && G$.Table.kit.hpTok);
@@ -44,11 +46,26 @@ function injuryOf(t, v, h) {
     dr = S ? GURPS4.drAt(ch.data, loc, h.type) : Number(t.dr) || 0,
     P = S && GURPS4.targetProps ? GURPS4.targetProps(ch.data, loc) : { flex: !!t.flex, tol: t.tol || '' },
     hp = S ? (GURPS4.defOf(S, ch.data) || {}).hpMax : (t.hp || {}).max,
-    w = GURPS4.injury({ dmg: v, type: h.type, dr, div: h.div, hardened: t.hard, loc, hp, flex: P.flex, tol: t.tol || P.tol, vuln: t.vuln });
+    // школа урона АвПП: сопротивление, слабость и неуязвимость цели
+    SC = h.sch && h.sch !== 'phys' && G$.AvSchools && (h.av || (ch && ch.system === 'avpp')) ? G$.AvSchools.targetVs(t, ch, h.sch) : null,
+    w = GURPS4.injury({
+      dmg: v,
+      type: h.type,
+      dr,
+      div: h.div,
+      hardened: t.hard,
+      loc,
+      hp,
+      flex: P.flex,
+      tol: t.tol || P.tol,
+      vuln: t.vuln,
+      ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune, sname: SC.sname } : {}),
+    });
   const L = [
     `${GURPS4.LOC[loc][0].toLowerCase()}, СП ${w.dr}`,
     w.blunt ? `тупая травма ${w.inj}` : w.pen ? `пробило ${w.pen} ×${w.m} → ${w.inj}` : 'не пробило',
   ];
+  if (SC) L.push(...w.note.filter(n => /школ/.test(n)));
   if (w.crip) L.push('конечность искалечена');
   if (w.major) L.push('тяжелая рана: бросок ЗД');
   if (w.shock) L.push(`шок −${w.shock}`);

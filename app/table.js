@@ -1836,6 +1836,8 @@ const Table = (() => {
       });
       save();
       draw();
+      // лист нового персонажа: без него у токена нет защит, атак и хитов персонажа
+      if (o && o.charId) await needThen();
       return TS.sc.name;
     }
     const st = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };

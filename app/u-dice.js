@@ -133,7 +133,30 @@ const dmgMin = str => {
       }
     : {};
 };
+// атака GURPS: цель и атакующий — те, что на столе сейчас (а не при отрисовке окна, сохранении ячейки панели или «Еще раз»)
+function atkNow(spec) {
+  if ((spec.kind || 'expr') !== 'gurps' || !(spec.tags || []).some(t => t === 'atk' || t === 'ratk')) return spec;
+  const T = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+    sc = T && T.sc,
+    ts = (T && T.ts) || {};
+  if (!sc) return spec;
+  const has = id => id && sc.tokens.some(t => t.id === id),
+    out = { ...spec },
+    now = (ts.tgts || []).find(has);
+  if (now) out.tgt = now;
+  else if (!has(out.tgt)) delete out.tgt;
+  // дальняя атака из листа без пометки: стрелу не парируют
+  if (out.tgt && out.rng === undefined && spec.tags.includes('ratk')) out.rng = 1;
+  // атакующий: выбранный токен этого персонажа, иначе любой его токен, кроме цели
+  const cid = spec.cid || (sc.tokens.find(t => t.id === spec.atk) || {}).charId,
+    mine = sc.tokens.filter(t => (cid ? t.charId === cid : t.id === spec.atk) && t.id !== out.tgt),
+    sel = ts.sel && mine.includes(ts.sel) ? ts.sel : mine[0];
+  if (sel) out.atk = sel.id;
+  else if (out.atk === out.tgt) delete out.atk;
+  return out;
+}
 function rollAny(spec) {
+  spec = atkNow(spec);
   const k = spec.kind || 'expr';
   // исходное умение (до поправок) и поправки по одной — для записи в чате
   const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
@@ -474,11 +497,6 @@ document.addEventListener('click', e => {
   if (b && !b.closest('.editing')) {
     try {
       const sp = JSON.parse(b.dataset.wroll);
-      // атака по цели: цель — та, что выбрана сейчас (клавишей T), а не на момент отрисовки окна
-      if (sp.tgt && G$.Table && G$.Table._dbg) {
-        const now = ((G$.Table._dbg().ts || {}).tgts || [])[0];
-        if (now) sp.tgt = now;
-      }
       if (G$.ROLL_CONFIRM && !e.shiftKey) return rollConfirm(sp);
       rollAny(sp);
     } catch (err) {
@@ -688,6 +706,16 @@ document.addEventListener('click', e => {
   if (!b) return;
   // тип урона GURPS и часть тела: запись урона в чате получит кнопку «Нанести» с расчетом по СП цели
   const hurt = gurpsHurt(b.dataset.rolldmg, b.dataset.rolldloc || '');
+  // АвПП: школа урона атакующего (выбор в панели атаки, описание заклинания или предмета) — для «Нанести» из чата
+  if (hurt && G$.AvSchools && b.dataset.rolldatk && G$.Table && G$.Table._dbg) {
+    const D = G$.Table._dbg(),
+      at = D.sc && D.sc.tokens.find(t => t.id === b.dataset.rolldatk),
+      ach = at && at.charId && D.chars[at.charId];
+    if (at && ((ach && ach.system === 'avpp') || D.sc.csys === 'avpp')) {
+      hurt.sch = G$.AvSchools.schoolOf(at, { name: String(b.dataset.rolldmgt || '').replace(/\s*\([^)]*\)$/, '') }, ach);
+      hurt.av = 1;
+    }
+  }
   // урон с размером кости (D&D и PF2: «1d4+3», «(1d6)*2+1d8») — как есть; GURPS («2d+1 cut», «6dx4») — кости d6
   const full = String(b.dataset.rolldmg).match(/^\s*([\d()+\-*×xdк\s]*\d[dк]\d+[\d()+\-*×xdк\s]*)/i);
   if (full)

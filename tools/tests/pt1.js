@@ -65,6 +65,8 @@ const { chromium } = require('playwright');
     // инвентарь не пропадает вместе с токеном
     await p.click('[data-tdel]');
     await p.waitForTimeout(300);
+    // «Добавить на сцену» закрывается щелчком мимо нее (0.039d) — открыть снова
+    if (!(await p.isVisible('[data-taddp]'))) await p.click('[data-tui="left"]');
     await p.click('[data-taddp]');
     await p.waitForTimeout(300);
     ok('после удаления и нового токена инвентарь на месте', /Веревка.*×2/.test(await p.textContent('.tb-loot')));
