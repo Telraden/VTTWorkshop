@@ -22,3 +22,5 @@ design/ui-audit/
 
 # модули Foundry (обзор — design/foundry-modules/README.md): 0,9 ГБ, только для справки — не в репозиторий
 design/foundry-modules/modules/
+tools/tests/m3x-dialogs-*.txt
+tools/tests/sweep*-*.png
