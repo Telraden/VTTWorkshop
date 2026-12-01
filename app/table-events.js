@@ -1565,7 +1565,8 @@ function makeEvents(T) {
       if (!fin) return;
       const v = t.value;
       t.value = '';
-      return v.trim() ? command(v) : null;
+      // одна таблица команд (commands.js): стол, чат и панель быстрых действий понимают одно и то же
+      return v.trim() ? (G$.Commands ? G$.Commands.run(v) : command(v)) : null;
     }
     if (t.dataset.tfloor) {
       TS.sc.floor = Number(t.value) || 0;

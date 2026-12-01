@@ -907,7 +907,9 @@ function rollDmgBtn(b, suf) {
 // Броски прямо в тексте: [[/r 2d6+3]] или [[/r 2d6+3|Урон мечом]]; для GURPS [[/r 3d6 против 12|Зрение]].
 // Работает в любом тексте, который показывается (лор, итоги сессий, заметки, тексты листа), кроме полей правки.
 (function () {
-  const RE = /\[\[\s*\/(?:r|б)\s+([^\]|]{1,60})(?:\|([^\]]{1,80}))?\]\]/gi;
+  const RE = /\[\[\s*\/(?:r|б)\s+([^\]|]{1,60})(?:\|([^\]]{1,80}))?\]\]/gi,
+    // ссылка-бросок по персонажу (как OtF в GURPS Game Aid): [[Скрытность -2]], [[ЛВ]], [[Уклонение]]; [[+2 прицел]] — в корзину
+    OTF = /\[\[\s*([^\]/][^\]]{0,60}?)\s*\]\]/g;
   let t = 0;
   function scan(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -918,15 +920,25 @@ function rollDmgBtn(b, suf) {
     let n;
     while ((n = w.nextNode())) L.push(n);
     for (const n of L) {
+      const v = n.nodeValue;
       RE.lastIndex = 0;
-      if (!RE.test(n.nodeValue)) continue;
+      OTF.lastIndex = 0;
+      if (!RE.test(v) && !OTF.test(v)) continue;
+      RE.lastIndex = 0;
+      OTF.lastIndex = 0;
       const span = document.createElement('span');
-      span.innerHTML = esc(n.nodeValue).replace(
-        RE,
-        (m, ex, lb) =>
-          HTM`<button type="button" class="rl" data-rl="${esc(ex.trim())}" data-rlt="${esc((lb || '').trim())}" title="Бросить ${esc(ex.trim())}">${esc((lb || ex).trim())}\
-            </button>`
-      );
+      span.innerHTML = esc(v)
+        .replace(
+          RE,
+          (m, ex, lb) =>
+            HTM`<button type="button" class="rl" data-rl="${esc(ex.trim())}" data-rlt="${esc((lb || '').trim())}" title="Бросить ${esc(ex.trim())}">${esc((lb || ex).trim())}\
+              </button>`
+        )
+        .replace(OTF, (m, q) => {
+          const x = q.trim(),
+            md = /^[+\-−]\d/.test(x);
+          return `<button type="button" class="rl rl-otf" data-otf="${x}" title="${md ? 'В корзину модификаторов' : 'Бросок выбранного персонажа: лист или токен'}">${x}</button>`;
+        });
       n.replaceWith(...span.childNodes);
     }
   }
@@ -946,6 +958,12 @@ function rollDmgBtn(b, suf) {
   document.addEventListener(
     'click',
     e => {
+      const o = e.target.closest('.rl[data-otf]');
+      if (o) {
+        e.preventDefault();
+        e.stopPropagation();
+        return otfRun(o.dataset.otf);
+      }
       const b = e.target.closest('.rl[data-rl]');
       if (!b) return;
       e.preventDefault();
@@ -964,6 +982,66 @@ function rollDmgBtn(b, suf) {
   );
 })();
 
+// Ссылка-бросок: «+2 прицел» — в корзину; иначе атрибут, защита, навык или заклинание персонажа GURPS/АвПП
+// (открытый лист или выбранный токен), с необязательной поправкой в конце: «Скрытность -2».
+const OTF_ATR = {
+  сл: ['st', 'СЛ'],
+  лв: ['dx', 'ЛВ'],
+  ин: ['iq', 'ИН'],
+  зд: ['ht', 'ЗД'],
+  воля: ['will', 'Воля'],
+  восприятие: ['per', 'Восприятие'],
+};
+function otfFind(ch, q) {
+  const G = G$.GURPS4,
+    d = ch.data,
+    S = G$.Sys && G$.Sys.now(ch.system),
+    low = q.toLowerCase();
+  if (OTF_ATR[low]) {
+    const K = G.calc(d);
+    return { target: K[OTF_ATR[low][0]], title: OTF_ATR[low][1], tags: ['attr', OTF_ATR[low][0]] };
+  }
+  if (/^(уклонение|парирование|блок)$/.test(low)) {
+    const D = (S && G.defOf(S, d)) || {},
+      v = { уклонение: D.dodge, парирование: D.parry, блок: D.block }[low];
+    return v == null ? null : { target: v, title: q, tags: ['def'] };
+  }
+  const nm = (kind, x) => [x.name, x.en, x.ru, S && G.ruName ? G.ruName(S, kind, x) : ''].map(y => String(y || '').toLowerCase());
+  for (const [list, kind] of [
+    [d.skills, 's'],
+    [d.spells, 'p'],
+  ]) {
+    const x = (list || []).find(y => nm(kind, y).includes(low));
+    if (x) return { target: G.skillLevel(d, x).lvl, title: q, tags: ['skill'] };
+  }
+  return null;
+}
+function otfRun(q) {
+  const s = String(q).trim(),
+    mm = s.match(/^([+\-−]\d+)\s*(.*)$/);
+  if (mm) {
+    const v = Number(mm[1].replace('−', '-'));
+    Basket.add(mm[2] || sign(v), v);
+    return toast(`К следующему броску: ${mm[2] ? mm[2] + ' ' : ''}${sign(v)}`);
+  }
+  const ch = Basket.charFor();
+  if (!ch || !G$.GURPS4 || !['gurps4', 'avpp'].includes(ch.system))
+    return toast('Открой лист или выбери токен персонажа GURPS или АвПП', 'bad');
+  const m2 = s.match(/^(.*?)\s*([+\-−]\d+)?$/),
+    name = (m2[1] || '').trim(),
+    mod = m2[2] ? Number(m2[2].replace('−', '-')) : 0,
+    f = otfFind(ch, name);
+  if (!f || f.target == null) return toast(`У ${ch.name} нет «${name}»`, 'bad');
+  return rollAny({
+    kind: 'gurps',
+    title: `${ch.name}: ${f.title}`,
+    target: f.target,
+    who: ch.name,
+    tags: f.tags,
+    cid: ch.id,
+    ...(mod ? { mods: [{ n: 'из ссылки', v: mod }] } : {}),
+  });
+}
 // Окно подтверждения броска (настройка «Подтверждать бросок»): видно цель или модификатор и корзину, можно дописать поправку.
 // Shift+клик бросает сразу.
 function rollConfirm(sp) {

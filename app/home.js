@@ -535,6 +535,24 @@ async function home(v) {
           else if (t.html || t.text) T[i] = { ...T[i], ...t };
         }
         n.texts = T;
+        // GURPS: свое из приложения остается (состояния, ресурсы, эффекты корзины, рецепты); раны и усталость — по выбору
+        if (c.system === 'gurps4' && old.data && n.data) {
+          for (const k of ['conds', 'res', 'bfx', 'recipes', 'origin', 'craftOpen', 'wndOpen'])
+            if (old.data[k] !== undefined && n.data[k] === undefined) n.data[k] = old.data[k];
+          if (
+            (old.data.hpLost || old.data.fpLost) &&
+            (await askOk('Оставить текущие раны и усталость (потерянные ЕЖ и ЕУ)?', 'Оставить'))
+          ) {
+            n.data.hpLost = old.data.hpLost || 0;
+            n.data.fpLost = old.data.fpLost || 0;
+          }
+          // свои заметки к записям (по имени) остаются, если в файле их нет
+          for (const k of ['traits', 'skills', 'spells', 'equip'])
+            for (const x of n.data[k] || []) {
+              const o = (old.data[k] || []).find(y => y.name === x.name && (y.specialization || '') === (x.specialization || ''));
+              if (o && o.unotes && !x.unotes) x.unotes = o.unotes;
+            }
+        }
       } else n = { ...c, id: old.id || same.id };
       // кампания, календарь и журнал остаются свои, если в файле их нет
       for (const k of ['campaign', 'campId', 'calendar', 'calShared', 'journal'])

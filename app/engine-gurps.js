@@ -2061,6 +2061,8 @@ GURPS4.bars = (S, d) => {
   return [
     { v: K.hp - (d.hpLost || 0), max: K.hp, color: '#ef4a5f' },
     { v: K.fp - (d.fpLost || 0), max: K.fp, color: '#4cc98a' },
+    // свои ресурсы с отметкой «на токене» (лист → «Ресурсы»)
+    ...(d.res || []).filter(r => r.bar && Number(r.max) > 0).map(r => ({ v: Number(r.v) || 0, max: Number(r.max), color: '#7aa7ff' })),
   ];
 };
 GURPS4.moneyFor = S => {

@@ -112,6 +112,38 @@ const GSheet = (() => {
   };
   // скорострельность оружия: «3», «3×9» (дробь — по выстрелам), «1(2)»
   const rofOf = w => Number(String(w.rof || 1).match(/\d+/)) || 1;
+  // виды передвижения (Basic Set, с. 18, 56): вплавь — Базовый ход / 5 (Амфибия — как по суше), в полете с «Полетом» — Базовая
+  // скорость × 2 (без дробей), в воде с «Полетом» без крыльев — вдвое медленнее
+  const moveModes = c => {
+    const has = n => (D.traits || []).some(t => (t.en || t.name) === n || String(t.en || t.name).startsWith(n + ' ')),
+      water = has('Amphibious') ? c.bm : Math.floor(c.bm / 5),
+      fly = has('Flight') ? Math.floor(c.bs * 2) : null;
+    return `<div><small>Вплавь</small><b>${G.lf(S, D, water)}</b></div>${fly != null ? `<div><small>В полете</small><b>${G.lf(S, D, fly)}</b></div>` : ''}`;
+  };
+  // свои ресурсы (как resource-tracker GURPS Game Aid): имя, значение, пределы, подписи порогов «0: пусто; 3: мало»,
+  // полоса на токене; команда /tr Имя -2
+  const resLabel = r => {
+    const L = String(r.th || '')
+      .split(';')
+      .map(s => s.split(':'))
+      .filter(x => x.length > 1 && x[0].trim() !== '' && !isNaN(Number(x[0])))
+      .map(([n, t]) => [Number(n), t.trim()])
+      .sort((a, b) => a[0] - b[0]);
+    let lab = '';
+    for (const [n, t] of L) if ((Number(r.v) || 0) <= n) return t;
+    return lab;
+  };
+  const resHtml = () =>
+    `<details class="g-res"${(D.res || []).length ? ' open' : ''}><summary>Ресурсы<small class="muted"> · свои счетчики: запас энергии, заряды, очки</small></summary>${(
+      D.res || []
+    )
+      .map(
+        (r, i) =>
+          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label><button type="button" class="x" data-gresdel="${i}" title="Убрать">×</button></div>`
+      )
+      .join(
+        ''
+      )}<div class="row gap g-res-add"><input data-gresn placeholder="Название" maxlength="30"><input type="number" data-gresm placeholder="макс." style="width:5em"><input data-gresth placeholder="пороги: 0: пусто; 3: мало" style="flex:1"><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
   // направленное заклинание: эффект на столе при успешном броске (spell-fx.js)
   const spFx = s => {
     const AS = G$.AvSchools,
@@ -418,7 +450,8 @@ const GSheet = (() => {
         <div class="row \
         gap">\
         <button type="button" class="btn ghost sm" data-ginj="1" title="Посчитать травму: урон, СП, тип урона, часть тела">Получить урон…</button>\
-        </div>${woundsHtml(c)}
+        <button type="button" class="btn ghost sm" data-gfright="1" title="Проверка страха: Воля с поправками, провал — по таблице (B360)">Проверка страха…</button>\
+        </div>${woundsHtml(c)}${resHtml()}
         <h4>Состояния</h4>${G$.Conds.chips('gurps4', D)}${[
           ['stun', 'ЗД', c.ht, 'Оглушение'],
           ['mstun', 'ИН', c.iq, 'Ошеломление'],
@@ -435,7 +468,7 @@ const GSheet = (() => {
         <div class="g-der">\
         <div><small>Воля</small>${lim('will', R('Воля', c.will))}</div><div><small>Восприятие</small>${lim('per', R('Восприятие', c.per))}</div>\
         <div><small>Базовая скорость</small>${lim('bs', `<b>${String(c.bs).replace('.', ',')}</b>`)}</div><div><small>Базовый ход</small>${lim('bm', `<b>${G.lf(S, D, c.bm)}</b>`)}</div>\
-        <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div><div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
+        <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div>${moveModes(c)}<div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
         <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол" title="Бросить урон укола">${c.thr}</button> · замах \
         <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах" title="Бросить урон замаха">${c.sw}</button></b></div>\
         </div></section>`;
@@ -1572,6 +1605,30 @@ const GSheet = (() => {
         });
         return;
       }
+      if (b.dataset.gres) {
+        const [i, n] = b.dataset.gres.split('|').map(Number),
+          r = D.res[i];
+        r.v = Math.max(r.min ?? -Infinity, Math.min(r.max === '' || r.max == null ? Infinity : Number(r.max), (Number(r.v) || 0) + n));
+        return save(true);
+      }
+      if (b.dataset.gresdel) {
+        D.res.splice(Number(b.dataset.gresdel), 1);
+        return save(true);
+      }
+      if (b.dataset.gresadd) {
+        const box = b.closest('.g-res'),
+          nm = (box.querySelector('[data-gresn]').value || '').trim(),
+          mx = box.querySelector('[data-gresm]').value;
+        if (!nm) return toast('Название ресурса', 'bad');
+        (D.res = D.res || []).push({
+          name: nm,
+          v: mx !== '' ? Number(mx) : 0,
+          max: mx !== '' ? Number(mx) : null,
+          min: 0,
+          th: box.querySelector('[data-gresth]').value || '',
+        });
+        return save(true);
+      }
       if (b.dataset.glost) {
         const [k, n] = b.dataset.glost.split('|');
         // через общий расчет раны: пороги ЕЖ и ЕУ, состояния, ярость берсерка, броски сознания и жизни
@@ -1580,6 +1637,7 @@ const GSheet = (() => {
       }
       if (b.dataset.gdmg) return rollDmg(b.dataset.gdmg, b.dataset.gdt);
       if (b.dataset.ginj) return injuryDialog();
+      if (b.dataset.gfright) return G$.Fright && C && G$.Fright.open([C]);
       if (b.dataset.gdrop !== undefined) {
         const it = D.equip[b.dataset.gdrop];
         it.equipped = it.equipped === false;
@@ -2054,6 +2112,10 @@ const GSheet = (() => {
       }
       if (t.dataset.geon !== undefined && live) {
         D.equip[t.dataset.geon].equipped = t.checked;
+        return save(true);
+      }
+      if (t.dataset.gresbar !== undefined && live) {
+        D.res[t.dataset.gresbar].bar = t.checked;
         return save(true);
       }
     };

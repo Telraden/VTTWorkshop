@@ -401,7 +401,13 @@ async function send(line, who) {
   }
   if (['clear', 'очистить'].includes(c)) return clear();
   if (['help', 'помощь', '?'].includes(c))
-    return add({ kind: 'sys', who: 'Команды', text: CMDS.map(([k, d]) => `${k} — ${d}`).join('\n') });
+    return add({
+      kind: 'sys',
+      who: 'Команды',
+      text: [...CMDS.map(([k, d]) => `${k} — ${d}`), ...(G$.Commands ? G$.Commands.help() : [])].join('\n'),
+    });
+  // общая таблица команд стола и чата (commands.js)
+  if (G$.Commands && G$.Commands.find(c)) return G$.Commands.run(s, { who: speaker });
   toast(`Нет такой команды: /${c}. Список — /помощь`, 'bad');
 }
 // удалить одну запись (во всех окнах)
