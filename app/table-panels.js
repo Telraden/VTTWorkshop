@@ -66,7 +66,7 @@ function makePanels(T) {
     }${atmoHTML()}${scenePlayers()}${Dir.html('scenes', {
       items: TS.store.scenes.filter(inCampScene).map(card),
       create: `<button type="button" class="btn sm" data-tsnew="1">${icon('plus')}Сцена</button>`,
-      extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt): картинка, сетка, стены, двери и свет">${icon('u-map-import-uvtt')}UVTT</button>`,
+      extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt): картинка, сетка, стены, двери и свет. Формат не отличает двери от окон — все проемы станут дверями">${icon('u-map-import-uvtt')}UVTT</button>`,
       q: ui.scQ || '',
       ph: 'Найти сцену',
       empty: 'Сцен нет',
@@ -1134,7 +1134,7 @@ function makePanels(T) {
           <label class="f">Прозрачность<input type="range" min="0.05" max="0.8" step="0.05" data-tau="${i}|op" value="${a.op ?? 0.25}"></label>\
           <label class="f">Видна<select data-tau="${i}|who"><option value="">всем</option><option value="gm"${a.who === 'gm' ? ' selected' : ''}>только ведущему</option></select></label></div>\
           <label class="chk small"><input type="checkbox" data-tau="${i}|sq"${a.sq ? ' checked' : ''}><span>Квадратом (по клеткам)</span></label></div>`;
-    return HTM`<details class="tb-menu"${A.some(a => a.r) ? ' open' : ''}><summary>Ауры</summary><div>${[0, 1].map(i => row(A[i] || {}, i)).join('')}\
+    return HTM`<details class="tb-menu tb-fold" data-fold="aura"${A.some(a => a.r) || (TS.ui.fold || {}).aura ? ' open' : ''}><summary>Ауры</summary><div>${[0, 1].map(i => row(A[i] || {}, i)).join('')}\
       <p class="muted small">Например, радиус заклинания, зона страха или свет факела для глаз ведущего.</p></div></details>`;
   }
   // хиты токена: статисту — число в его хитах, персонажу — урон через движок системы (лечение — на листе)
@@ -1369,7 +1369,7 @@ function makePanels(T) {
       $('.tb-scp', TS.root),
       ui.scView === 'set'
         ? `<section class="tb-box"><div class="tb-scback"><button type="button" class="btn ghost sm" data-tsback="1">${icon('u-chevron-left')}Сцены</button><b>${esc(TS.sc.name)}</b></div>${sceneProps()}</section>`
-        : `<section class="tb-box">${sceneList()}</section>`
+        : `<section class="tb-box">${sceneList()}${ui.scBoth ? sceneProps() : ''}</section>`
     );
     // выдвижная панель «Добавить на сцену»
     fill($('.tb-l', TS.root), `<section class="tb-box">${addPanel()}</section>`);

@@ -21,7 +21,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(1200);
-  await p.evaluate(() => VTT.go('table'));
+  await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
   await p.waitForTimeout(1400);
   // пересчет и чтение карт в точках сцены: v — видимость, f — туман поверх карты, e — разведанное (0…255)
   const probe = (pg, pts) =>

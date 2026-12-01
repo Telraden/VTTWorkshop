@@ -24,7 +24,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
   await p.waitForTimeout(1200);
   try {
     await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
-    await p.evaluate(() => VTT.go('table'));
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
     await p.waitForTimeout(1400);
     // сцена с боссом, героем и статистом
     await p.evaluate(() => {

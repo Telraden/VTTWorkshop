@@ -57,7 +57,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
         E = VTT.Sys.eng(S);
       await api.charSave({ id: 't4g', name: 'Гурпс4', system: 'gurps4', data: E.blank ? E.blank(S) : {} });
     });
-    await p.evaluate(() => VTT.go('table'));
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
     await p.waitForTimeout(1400);
     // чистая сцена для проверок
     await p.click('.tb-tabs [data-ttab="scenes"]');
@@ -564,7 +564,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     const sid = await dbg(() => VTT.Table._dbg().sc.id);
     await p.reload();
     await p.waitForTimeout(1200);
-    await p.evaluate(() => VTT.go('table'));
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
     await p.waitForTimeout(1500);
     const Y = await dbg(sid => {
       const d = VTT.Table._dbg(),

@@ -79,7 +79,7 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
       })
     );
     await p.evaluate(() => api.charSave({ id: 'tx-b', name: 'Берта', system: 'fom2', data: {} }));
-    await p.evaluate(() => VTT.go('table'));
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
     await p.waitForTimeout(1400);
     await tab('scenes');
     await p.waitForTimeout(300);

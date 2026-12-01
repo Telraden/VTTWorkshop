@@ -60,7 +60,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       window.__camp = B.id;
     });
     const camp = await p.evaluate(() => window.__camp);
-    await p.evaluate(id => go('table', { tableCamp: id }), camp);
+    await p.evaluate(async id => (await go('table', { tableCamp: id }), VTT.Table.openAll()), camp);
     await wait(2000);
     await p.evaluate(async () => {
       const K = Table.kit,
@@ -343,7 +343,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       /Своя правка ведущего/.test(await p.$eval('.ch-ed', x => x.textContent).catch(() => ''))
     );
     // имя НИП в хронике
-    await p.evaluate(id => go('table', { tableCamp: id }), camp);
+    await p.evaluate(async id => (await go('table', { tableCamp: id }), VTT.Table.openAll()), camp);
     await wait(1800);
     // ---------- 9. заготовки сцены ----------
     await tab('scenes');
@@ -422,7 +422,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     });
     await p.reload();
     await wait(1500);
-    await p.evaluate(id => go('table', { tableCamp: id }), camp);
+    await p.evaluate(async id => (await go('table', { tableCamp: id }), VTT.Table.openAll()), camp);
     await wait(1800);
     await p.evaluate(() => Quick.win('qa'));
     await wait(900);

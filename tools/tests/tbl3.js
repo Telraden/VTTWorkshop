@@ -75,7 +75,7 @@ const FIX = __dirname + '/fixtures/beep.wav';
       await api.charSave(c);
       await api.charSave({ id: 't3f', name: 'Фейт', system: 'fom2', data: {} });
     });
-    await p.evaluate(() => VTT.go('table'));
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
     await p.waitForTimeout(1400);
     const tabs0 = (await layout()).tabsTop;
 

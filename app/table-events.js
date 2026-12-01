@@ -331,7 +331,7 @@ function makeEvents(T) {
       if (TS.store.camp) s.camp = TS.store.camp;
       TS.store.scenes.push(s);
       // новая сцена сразу открывается в настройках (как в Foundry): название, карта, сетка
-      ui.scView = 'set';
+      if (!ui.scBoth) ui.scView = 'set';
       return goScene(s);
     }
     if (b.dataset.tsdel) {

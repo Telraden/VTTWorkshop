@@ -1959,6 +1959,14 @@ const Table = (() => {
     netOwn,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,
+    // для проверок: все разделы панелей открыты, список сцен вместе с настройками сцены, все поля трекера
+    openAll() {
+      TS.ui.fold = new Proxy({}, { get: () => true });
+      TS.ui.scBoth = true;
+      TS.ui.scView = '';
+      TS.ui.initFull = true;
+      if (TS.root && TS.root.isConnected) T.panel();
+    },
     _dbg: () => ({
       view: TS.view,
       sc: TS.sc,

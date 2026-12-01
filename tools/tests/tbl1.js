@@ -79,7 +79,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       await api.charSave(d);
       await api.charSave({ id: 'tf', name: 'Фейт', system: 'fom2', data: {} });
     });
-    await p.evaluate(() => VTT.go('table'));
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
     await p.waitForTimeout(1400);
     await p.evaluate(() => (window.__r = Math.random));
 
@@ -389,7 +389,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     // общая инициатива одинаковым — настройка ведущего
     await p.check('[data-ts="sharedInit"]');
     await p.waitForTimeout(300);
-    const rows = await p.$$eval('[data-tcrow] b', x => x.map(y => y.textContent.trim()));
+    const rows = await p.$$eval('[data-tcrow] .tb-ct-nm', x => x.map(y => y.textContent.trim()));
     ok(
       'общая инициатива: «Статист ×2» одной строкой',
       rows.some(r => /^Статист ×2/.test(r)),
@@ -420,7 +420,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       (c3.conds || []).some(c => /unconscious|dead|down/.test(c.id)),
       JSON.stringify(c3.conds)
     );
-    ok('поверженный помечен в трекере', /повержен/.test(await p.textContent('.tb-init')));
+    ok('поверженный помечен в трекере', !!(await p.$('.tb-init li.down')));
     await tab('combat');
     await p.click('[data-tcend]');
 

@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(1200);
-  await p.evaluate(() => VTT.go('table'));
+  await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
   await p.waitForTimeout(1400);
   try {
     // сцена: клетка 70 px = 1,5 м; персонаж в (0..70), стена по x = 280, точка проверки за стеной
@@ -118,8 +118,8 @@ const { chromium } = require('playwright');
       return { w: s.walls[0].h, t: s.tokens[0].h };
     });
     ok('рост пишется в выбранный токен, а не в прежнюю стену', wh.w === undefined && wh.t === 2, JSON.stringify(wh));
-    // ауры и высота над полом у токена
-    await p.mouse.click(...(await at(105, 315)));
+    // ауры и высота над полом у токена (токен уже выбран — повторный щелчок не нужен)
+    if (!(await p.$('[data-th="elev"]'))) await p.mouse.click(...(await at(105, 315)));
     await p.waitForTimeout(300);
     await p.fill('[data-th="elev"]', '3');
     await p.press('[data-th="elev"]', 'Tab');
@@ -201,7 +201,7 @@ const { chromium } = require('playwright');
     ok('/status ставит и снимает состояние', st1.includes('wounded') && !st2.includes('wounded'), st1 + ' / ' + st2);
     ok('/help показывает список команд', /\/mook/.test(await cmd('/help')));
   } catch (e) {
-    ok('сценарий прошел без сбоя', false, e.message.split('\n')[0]);
+    ok('сценарий прошел без сбоя', false, e.message.slice(0, 400).replace(/\s+/g, ' '));
     await p.screenshot({ path: 'tools/tests/hw1-fail.png' });
   }
   ok('ошибок страницы нет', !errs.length, errs.slice(0, 3).join(' | '));
