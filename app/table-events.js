@@ -1,5 +1,5 @@
 import { TS, combatOrder, dropToken, netMine } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { $, Basket, askText, clone, imgX, rollAny, toast, uid, askOk } from './util.js';
 import { Enc } from './table-enc.js';
 import { FOM2 } from './engine-fom2.js';
@@ -784,7 +784,7 @@ function makeEvents(T) {
       const h = Number(b.dataset.tskip) || 0;
       await T.travel.addHours(h);
       // часы сцены: истекшие по времени состояния снимаются (turn.js)
-      G$.bus.emit('timePass', { min: h * 60 });
+      bus.emit('timePass', { min: h * 60 });
       if (T.syncSun) await T.syncSun();
       return toast(`Прошло: ${h < 1 ? Math.round(h * 60) + ' мин' : h + ' ч'}`);
     }
@@ -944,7 +944,7 @@ function makeEvents(T) {
         const ended = Conds.combatEnd(h, Number(TS.sc.wmin) || 0, ['gurps4', 'avpp'].includes(TS.sc.csys) ? 1 : 6);
         if ((tmp.length || ended.length) && qc) api.charSave(qc);
       }
-      G$.bus.emit('combatEnd', { sc: TS.sc });
+      bus.emit('combatEnd', { sc: TS.sc });
       save();
       panel();
       draw();
@@ -1005,7 +1005,7 @@ function makeEvents(T) {
         if (rested.length) toast('Долгий отдых: ' + rested.join(', '));
         if (!TS.store.camp || !T.travel || !T.travel.addHours) return toast('Сцена без кампании: календаря нет, время не сдвинуто', 'bad');
         await T.travel.addHours(m / 60);
-        G$.bus.emit('timePass', { min: m });
+        bus.emit('timePass', { min: m });
         toast(`Прошло: ${m >= 60 ? m / 60 + ' ч' : m + ' мин'}`);
         G$.Rules.close && G$.Rules.close();
         box.closest('#mdl') && box.closest('#mdl').remove();
@@ -1566,7 +1566,10 @@ function makeEvents(T) {
       const v = t.value;
       t.value = '';
       // одна таблица команд (commands.js): стол, чат и панель быстрых действий понимают одно и то же
-      return v.trim() ? (G$.Commands ? G$.Commands.run(v) : command(v)) : null;
+      // свои команды реестра — им; броски и прочее (/r, /hp…) — строке стола, как раньше (итог во всплывающем сообщении)
+      const cm = v.trim().match(/^\/(\S+)/),
+        R = G$.Commands;
+      return v.trim() ? (R && cm && R.find(cm[1]) && !/^(hp|хп|fp|еу|mook|статист)$/i.test(cm[1]) ? R.run(v) : command(v)) : null;
     }
     if (t.dataset.tfloor) {
       TS.sc.floor = Number(t.value) || 0;

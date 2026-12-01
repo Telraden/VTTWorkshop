@@ -1,5 +1,5 @@
 import { TS, combatOrder, enterScene, layerOf, layRow, netMine } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { HTM, $, clone, esc, icon, imgX, rollExpr, sign, toast, uid } from './util.js';
 import { Dir } from './dir-list.js';
 import { PHASES } from './table-sky.js';
@@ -1283,11 +1283,11 @@ function makePanels(T) {
   const gurpsScene = () => TS.sc.csys === 'gurps4' || TS.sc.csys === 'avpp';
   // Единый путь урона (как документ и хуки Foundry): preDamage (можно поправить или отменить) → травма персонажу или
   // статисту → последствия (GURPS и АвПП: шок, пороги ЕЖ, сознание, смерть) → «повержен» → число над токеном → damage.
-  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet }
+  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet, gurps }
   function injure(t, inj, o = {}) {
     const A = actorOf(t),
       ev = { t, inj: Math.max(0, Math.round(Number(inj) || 0)), o };
-    if (!ev.inj || G$.bus.emit('preDamage', ev) === false || !ev.inj) return [];
+    if (!ev.inj || bus.emit('preDamage', ev) === false || !ev.inj) return [];
     inj = ev.inj;
     let lines = [];
     if (A.ch) {
@@ -1303,15 +1303,17 @@ function makePanels(T) {
     } else if (t.hp && t.hp.max) {
       const hb = Number(t.hp.v) || 0;
       // GURPS и АвПП: ЕЖ статиста уходят ниже нуля (пороги −1×ЕЖ … −5×ЕЖ, Basic Set, с. 419)
-      t.hp.v = A.gurps || gurpsScene() ? Math.max(-10 * t.hp.max, hb - inj) : Math.max(0, hb - inj);
-      if ((A.gurps || gurpsScene()) && G$.GURPS4) {
+      // атака или взрыв по правилам GURPS (o.gurps) — тоже, даже если у сцены система не задана
+      const gu = A.gurps || gurpsScene() || !!o.gurps;
+      t.hp.v = gu ? Math.max(-10 * t.hp.max, hb - inj) : Math.max(0, hb - inj);
+      if (gu && G$.GURPS4) {
         if (!o.noShock) G$.GURPS4.shock(t, inj, t.hp.max, [], !!o.acted);
         lines = G$.GURPS4.hpEffects(t, { hp: { cur: t.hp.v, max: t.hp.max }, before: hb, ht: Number(t.ht) || 10 });
       }
     } else return [];
     T.multi.autoDown();
     if (G$.TableFloat) G$.TableFloat.float(t, '−' + inj, '#ff6b6b');
-    G$.bus.emit('damage', { t, inj, lines, o });
+    bus.emit('damage', { t, inj, lines, o });
     if (!o.noSave) {
       save();
       push();

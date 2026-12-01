@@ -1266,7 +1266,13 @@ function makeAttack(T) {
         // единый путь урона (table-panels.js, injure): шок, пороги ЕЖ, «повержен», число над токеном
         {
           const C = TS.sc.combat || {};
-          L.push(...T.injure(g, dmg, { noSave: true, acted: !!((C.list || []).find(r => r.tid === g.id) || {}).acted }));
+          L.push(
+            ...T.injure(g, dmg, {
+              noSave: true,
+              gurps: a.kind === 'gurps',
+              acted: !!((C.list || []).find(r => r.tid === g.id) || {}).acted,
+            })
+          );
         }
         L.push(`${nm}: осталось ${g.hp.v} из ${g.hp.max}.`);
       } else L.push(`${nm}: хиты не заданы — урон ${dmg} запиши вручную.`);
@@ -1422,11 +1428,11 @@ function makeAttack(T) {
           out.push(`осколки (${how}): ${n ? fl.join(', ') : 'мимо'}`);
         }
         if (qch) {
-          if (inj > 0 && QE && QE.hurt) out.push(...T.injure(q, inj, { noSave: true }));
+          if (inj > 0 && QE && QE.hurt) out.push(...T.injure(q, inj, { noSave: true, gurps: true }));
           const ue = exUndo.filter(u => u.charId === qch.id).pop();
           if (ue) ue.after = JSON.stringify(qch.data);
           await api.charSave(qch);
-        } else if (inj > 0 && q.hp && q.hp.max) out.push(...T.injure(q, inj, { noSave: true }));
+        } else if (inj > 0 && q.hp && q.hp.max) out.push(...T.injure(q, inj, { noSave: true, gurps: true }));
         if (!out.length) continue;
         EL.push(`${q.name || 'Токен'}${direct ? '' : ` в ${yd} ярд.`} — ${out.join('; ')}`);
       }

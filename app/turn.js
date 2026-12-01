@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { TS, combatOrder } from './table-state.js';
 import { Ammo, Dice, esc, icon, rollAny, uid } from './util.js';
 // Ход в бою на столе: напоминания в начале хода, таймер хода и журнал боев для итогов сессии.
@@ -317,16 +317,15 @@ function timePassAll(sc, min) {
   return any;
 }
 // пропуск времени (+10 мин, путешествие, отдых, «После боя»): событие шины timePass { min }
-if (G$.bus)
-  G$.bus.on('timePass', e => {
-    const sc = TS.sc;
-    if (!sc || TS.player || !(Number(e && e.min) > 0)) return;
-    if (timePassAll(sc, Number(e.min))) {
-      const K = kit();
-      if (K && K.save) K.save();
-      if (K && K.draw) K.draw();
-    }
-  });
+bus.on('timePass', e => {
+  const sc = TS.sc;
+  if (!sc || TS.player || !(Number(e && e.min) > 0)) return;
+  if (timePassAll(sc, Number(e.min))) {
+    const K = kit();
+    if (K && K.save) K.save();
+    if (K && K.draw) K.draw();
+  }
+});
 // откат хода (как combatRewind в Foundry): перед событиями смены хода — снимок состояний, хитов и часов сцены;
 // «Ход назад» и «Раунд назад» возвращают снимок, и события повторно не срабатывают
 const SNAPS = [];
@@ -368,8 +367,8 @@ function back() {
   return true;
 }
 function roundEvents(sc, C, nR) {
-  G$.bus.emit('roundEnd', { sc, round: C.round - 1 });
-  G$.bus.emit('roundStart', { sc, round: C.round });
+  bus.emit('roundEnd', { sc, round: C.round - 1 });
+  bus.emit('roundStart', { sc, round: C.round });
   const K1 = kit();
   if (K1 && K1.zonesWhen) K1.zonesWhen('round');
   // раунд боя двигает часы сцены
@@ -412,12 +411,12 @@ function tick() {
     if (prevId) {
       turnEnd(sc, prevId);
       durEvent(sc, 'end', prevId);
-      G$.bus.emit('turnEnd', { sc, tid: prevId });
+      bus.emit('turnEnd', { sc, tid: prevId });
     }
     if (roundCh) roundEvents(sc, C, nR);
     if (key && !first && C.active) {
       durEvent(sc, 'start', C.active);
-      G$.bus.emit('turnStart', { sc, tid: C.active });
+      bus.emit('turnStart', { sc, tid: C.active });
     }
     hideBubble();
     timerReset();

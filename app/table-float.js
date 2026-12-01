@@ -1,7 +1,7 @@
 // Всплывающий текст над токеном (как в Foundry при уроне и состояниях): «−7», «+3», «Шок», «Без сознания».
 // Ведущий кладет запись в сцену (sc._flt, живет несколько секунд) — у игроков она всплывает со следующей сценой.
 // VTT Workshop © Sardor Isakhodjaev
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { TS } from './table-state.js';
 
 const LIVE = 4000,
@@ -48,12 +48,12 @@ setInterval(() => {
 // состояние наложено или снято — его название над токеном (holder — данные персонажа или сам статист)
 const tokOf = h =>
   TS.sc && TS.sc.tokens.find(t => t === h || (t.charId && TS.chars && TS.chars[t.charId] && TS.chars[t.charId].data === h));
-if (G$.bus) {
-  G$.bus.on('condAdd', e => {
+{
+  bus.on('condAdd', e => {
     const t = tokOf(e.h);
     if (t && TS.root && TS.root.isConnected) float(t, e.name || e.id, '#ffd166');
   });
-  G$.bus.on('condRemove', e => {
+  bus.on('condRemove', e => {
     const t = tokOf(e.h),
       C = G$.Conds,
       nm = C ? (C.def(C.eng(t && t.charId && TS.chars[t.charId] ? TS.chars[t.charId].system : TS.sc && TS.sc.csys), e.id) || {}).name : '';

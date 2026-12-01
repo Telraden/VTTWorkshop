@@ -160,7 +160,10 @@ const { chromium } = require('playwright');
     const n0 = VTT.Chat.msgs.length;
     await C.run('/dr череп');
     await new Promise(r => setTimeout(r, 200));
-    const dr = VTT.Chat.msgs.slice(n0).map(m => m.text).join(' ');
+    const dr = VTT.Chat.msgs
+      .slice(n0)
+      .map(m => m.text)
+      .join(' ');
     const t0 = Date.now();
     await C.run('/mod +1 a\n/wait 300\n/mod +1 b');
     const dt = Date.now() - t0,
@@ -169,7 +172,11 @@ const { chromium } = require('playwright');
     const snd = await VTT.Sound.playName('взрыв');
     return { bm, dr, dt, chain, snd, all: ['dr', 'mod', 'rolltable', 'anim', 'wait', 'sound'].every(k => C.find(k)) };
   });
-  ok('/mod +3 — в корзину', cx.bm.some(x => /подготовка/.test(x[0]) && x[1] === 3), JSON.stringify(cx.bm));
+  ok(
+    '/mod +3 — в корзину',
+    cx.bm.some(x => /подготовка/.test(x[0]) && x[1] === 3),
+    JSON.stringify(cx.bm)
+  );
   ok('/dr череп — СП персонажа в чат', /СП, череп/.test(cx.dr) && /Страхолюд: СП \d/.test(cx.dr), cx.dr);
   ok('цепочка команд с /wait 300', cx.chain === 2 && cx.dt >= 280, JSON.stringify({ dt: cx.dt, n: cx.chain }));
   ok('/sound — встроенный звук по имени', !!cx.snd, String(cx.snd));

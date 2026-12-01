@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { cvFont, HTM, $, esc, icon, smartHit } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Conds: () => Conds });
@@ -467,13 +467,13 @@ const Conds = (() => {
     }
     const n = { id, n: d.max ? 1 : 0, rounds: 0 };
     L.push(n);
-    if (G$.bus) G$.bus.emit('condAdd', { h, id, name: d.name, eng });
+    bus.emit('condAdd', { h, id, name: d.name, eng });
     return n;
   }
   function remove(h, id) {
     const had = get(h).some(x => x.id === id);
     h.conds = get(h).filter(x => x.id !== id);
-    if (had && G$.bus) G$.bus.emit('condRemove', { h, id });
+    if (had) bus.emit('condRemove', { h, id });
   }
   // сводка автоматики
   function fx(eng, h) {

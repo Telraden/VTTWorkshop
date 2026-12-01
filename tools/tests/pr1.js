@@ -77,6 +77,18 @@ require('fs').mkdirSync(O, { recursive: true });
   for (const d of ['auto', 'parry', 'block', 'dodge']) {
     await step('d', () => p.selectOption('[data-ttd]', d));
     for (let k = 0; k < 3; k++) {
+      // каждая атака — как в новом ходу защитника: блок раз за ход и −4 за повторное парирование (B375–376) здесь не проверяются
+      await p.evaluate(async () => {
+        const { TS } = await import('./table-state.js');
+        for (const t of TS.sc.tokens) if (t.mod) delete t.mod.turn;
+        // и свежий защитник: раны с потерей сознания (новая автоматика) здесь тоже не проверяются
+        for (const c of Object.values(TS.chars || {}))
+          if (c && c.name === 'Защитник' && c.data) {
+            c.data.hpLost = 0;
+            c.data.fpLost = 0;
+            c.data.conds = [];
+          }
+      });
       await step('atk', () => p.click('[data-tatk] >> nth=0'));
       await p.waitForTimeout(150);
       const l = await p.$eval('.tb-alog li', x => x.innerText);
