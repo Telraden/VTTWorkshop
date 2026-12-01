@@ -260,6 +260,9 @@ const Table = (() => {
     get hpTok() {
       return hpTok;
     },
+    get injure() {
+      return injure;
+    },
     get freeCell() {
       return freeCell;
     },
@@ -543,6 +546,7 @@ const Table = (() => {
         k === 'expTok' ||
         k === '_ping' ||
         k === '_fx' ||
+        k === '_flt' ||
         k === '_hit' ||
         k === '_sun' ||
         k === '_hour' ||
@@ -1036,6 +1040,7 @@ const Table = (() => {
   }, 1000);
   const {
     hpTok,
+    injure,
     inCampScene,
     floors,
     floorNext,

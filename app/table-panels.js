@@ -16,6 +16,7 @@ import { Enc } from './table-enc.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { bagOf, takeOut, putTo, stashPut, qtyOf } from './inv-move.js';
 import { Party } from './party.js';
+import { actorOf } from './actor.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -1251,8 +1252,57 @@ function makePanels(T) {
       });
   };
   const gurpsScene = () => TS.sc.csys === 'gurps4' || TS.sc.csys === 'avpp';
+  // Единый путь урона (как документ и хуки Foundry): preDamage (можно поправить или отменить) → травма персонажу или
+  // статисту → последствия (GURPS и АвПП: шок, пороги ЕЖ, сознание, смерть) → «повержен» → число над токеном → damage.
+  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet }
+  function injure(t, inj, o = {}) {
+    const A = actorOf(t),
+      ev = { t, inj: Math.max(0, Math.round(Number(inj) || 0)), o };
+    if (!ev.inj || G$.bus.emit('preDamage', ev) === false || !ev.inj) return [];
+    inj = ev.inj;
+    let lines = [];
+    if (A.ch) {
+      const E = engOf(t),
+        S = G$.Sys.now(A.ch.system);
+      if (!E || !E.hurt) return [];
+      const r = E.hurt(S, A.ch.data, inj, o.track || (o.crit ? { crit: o.crit } : undefined));
+      if (Array.isArray(r)) lines = r;
+      else if (r === 'dead') lines.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
+      if (A.gurps && o.track !== 'fp' && !o.noShock && G$.GURPS4)
+        G$.GURPS4.shock(A.ch.data, inj, (A.hp() || {}).max || 10, A.ch.data.traits, !!o.acted);
+      if (!o.noSave) api.charSave(A.ch);
+    } else if (t.hp && t.hp.max) {
+      const hb = Number(t.hp.v) || 0;
+      // GURPS и АвПП: ЕЖ статиста уходят ниже нуля (пороги −1×ЕЖ … −5×ЕЖ, Basic Set, с. 419)
+      t.hp.v = A.gurps || gurpsScene() ? Math.max(-10 * t.hp.max, hb - inj) : Math.max(0, hb - inj);
+      if ((A.gurps || gurpsScene()) && G$.GURPS4) {
+        if (!o.noShock) G$.GURPS4.shock(t, inj, t.hp.max, [], !!o.acted);
+        lines = G$.GURPS4.hpEffects(t, { hp: { cur: t.hp.v, max: t.hp.max }, before: hb, ht: Number(t.ht) || 10 });
+      }
+    } else return [];
+    T.multi.autoDown();
+    if (G$.TableFloat) G$.TableFloat.float(t, '−' + inj, '#ff6b6b');
+    G$.bus.emit('damage', { t, inj, lines, o });
+    if (!o.noSave) {
+      save();
+      push();
+      panel();
+      draw();
+    }
+    return lines;
+  }
   function hpTok(t, n, quiet) {
     const ch = t.charId && chars[t.charId];
+    // урон — единым путем; у сетевого игрока свой персонаж правится в полном листе (ниже)
+    if (n < 0 && !(TS.netp && ch && t.charId === TS.netChar)) {
+      const E0 = ch && engOf(t);
+      if (ch ? E0 && E0.hurt : t.hp && t.hp.max) {
+        woundLog(t, injure(t, -n));
+        if (quiet) return null;
+        const hp = actorOf(t).hp();
+        return toast(`${actorOf(t).name}: урон ${-n}${hp ? `, ${hp.cur} из ${hp.max}` : ''}`);
+      }
+    }
     if (!ch && t.hp && t.hp.max) {
       const before = Number(t.hp.v) || 0;
       // GURPS: у статиста ЕЖ уходят ниже нуля (пороги −1×ЕЖ … −5×ЕЖ, Basic Set, с. 419)
@@ -1260,6 +1310,7 @@ function makePanels(T) {
       if (gurpsScene() && G$.GURPS4 && G$.GURPS4.hpEffects)
         woundLog(t, G$.GURPS4.hpEffects(t, { hp: { cur: t.hp.v, max: t.hp.max }, before, ht: Number(t.ht) || 10, roll: n < 0 }));
       T.multi.autoDown();
+      if (n > 0 && G$.TableFloat) G$.TableFloat.float(t, '+' + n, '#5fe39a');
       save();
       panel();
       draw();
@@ -1649,6 +1700,7 @@ function makePanels(T) {
 
   return {
     hpTok,
+    injure,
     inCampScene,
     floors,
     floorNext,

@@ -111,7 +111,7 @@ function applyHurt(total, hurt, mode = 'dmg') {
         h = ch ? ch.data : t,
         C = TS.sc.combat || {},
         acted = !!((C.list || []).find(x => x.tid === t.id) || {}).acted;
-      GURPS4.shock(h, r.inj, r.hp || 10, ch ? ch.data.traits : [], acted);
+      void acted; // шок ставит общий путь урона (table-panels.js, injure)
       if (r.major && !Conds0().has(h, 'berserk')) {
         const mw = ch
           ? GURPS4.majorWound(ch.data, r.kd)

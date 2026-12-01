@@ -1243,13 +1243,10 @@ function makeAttack(T) {
             Conds.has(g, 'prone') || Conds.add('gurps4', g, 'prone');
           }
         }
-        const hb = Number(g.hp.v) || 0;
-        // GURPS: ЕЖ статиста уходят ниже нуля; шок и пороги — как у персонажа
-        g.hp.v = a.kind === 'gurps' ? Math.max(-10 * g.hp.max, hb - dmg) : Math.max(0, hb - dmg);
-        if (a.kind === 'gurps') {
+        // единый путь урона (table-panels.js, injure): шок, пороги ЕЖ, «повержен», число над токеном
+        {
           const C = TS.sc.combat || {};
-          GURPS4.shock(g, dmg, g.hp.max, [], !!((C.list || []).find(r => r.tid === g.id) || {}).acted);
-          L.push(...GURPS4.hpEffects(g, { hp: { cur: g.hp.v, max: g.hp.max }, before: hb, ht: Number(g.ht) || 10 }));
+          L.push(...T.injure(g, dmg, { noSave: true, acted: !!((C.list || []).find(r => r.tid === g.id) || {}).acted }));
         }
         L.push(`${nm}: осталось ${g.hp.v} из ${g.hp.max}.`);
       } else L.push(`${nm}: хиты не заданы — урон ${dmg} запиши вручную.`);
@@ -1405,11 +1402,11 @@ function makeAttack(T) {
           out.push(`осколки (${how}): ${n ? fl.join(', ') : 'мимо'}`);
         }
         if (qch) {
-          if (inj > 0 && QE && QE.hurt) QE.hurt(QS, qch.data, inj);
+          if (inj > 0 && QE && QE.hurt) out.push(...T.injure(q, inj, { noSave: true }));
           const ue = exUndo.filter(u => u.charId === qch.id).pop();
           if (ue) ue.after = JSON.stringify(qch.data);
           await api.charSave(qch);
-        } else if (inj > 0 && q.hp && q.hp.max) q.hp.v = Math.max(0, (Number(q.hp.v) || 0) - inj);
+        } else if (inj > 0 && q.hp && q.hp.max) out.push(...T.injure(q, inj, { noSave: true }));
         if (!out.length) continue;
         EL.push(`${q.name || 'Токен'}${direct ? '' : ` в ${yd} ярд.`} — ${out.join('; ')}`);
       }

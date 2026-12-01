@@ -1,6 +1,26 @@
 // Общий реестр имен модулей. Нужен для обратных ссылок: модуль, подключенный раньше, обращается к более позднему только во время работы — через G$.
 // Прямые зависимости (на модули, подключенные раньше) идут обычным import.
 export const G$ = {};
+// Общая шина событий (как хуки Foundry): on(событие, обработчик) → отписка; emit(событие, данные).
+// Обработчик «pre…» может вернуть false — действие отменяется. События: preDamage, damage, condAdd, condRemove,
+// turnStart, turnEnd, roundStart, roundEnd, combatEnd, roll.
+const SUBS = {};
+export const bus = {
+  on(ev, fn) {
+    (SUBS[ev] = SUBS[ev] || []).push(fn);
+    return () => (SUBS[ev] = (SUBS[ev] || []).filter(f => f !== fn));
+  },
+  emit(ev, d) {
+    for (const f of [...(SUBS[ev] || [])])
+      try {
+        if (f(d) === false) return false;
+      } catch (e) {
+        console.error(e);
+      }
+    return true;
+  },
+};
+G$.bus = bus;
 // Объявить свои имена в реестре одной записью: reg({ имя: () => имя, … }, { имя: v => (имя = v), … }).
 // Чтение до объявления переменной (порядок загрузки модулей) дает undefined, а не ошибку.
 export const reg = (get, set = {}) => {

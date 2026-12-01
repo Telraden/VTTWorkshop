@@ -139,6 +139,14 @@ const { chromium } = require('playwright');
   await W(300);
   const dr = await lastRoll();
   ok('GURPS: бросок защиты цели в чате', /Мишень: уклонение/.test(dr.title), dr.title + ' ' + dr.v);
+  // защита удалась — урона нет («Цель защитилась»); для проверки урона — новая атака без защиты
+  if (!(await p.$(`[data-chmsg="${m.id}"] [data-rolldmg]`))) {
+    ok(
+      'успешная защита: кнопки урона нет, «Цель защитилась»',
+      /защитилась/.test(await p.$eval(`[data-chmsg="${m.id}"]`, x => x.innerText))
+    );
+    m = await attackFrom(ids.a, 'Боец', 'Мишень');
+  }
   const hp0 = await hp('Мишень');
   await p.click(`[data-chmsg="${m.id}"] [data-rolldmg]`);
   await W(300);
