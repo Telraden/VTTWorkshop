@@ -453,5 +453,14 @@ import { G$ } from './reg.js';
     async checkUpdate() {
       return { error: 'проверка обновлений есть только в установленном приложении' };
     },
+    async downloadUpdate() {
+      return { error: 'обновление есть только в установленном приложении' };
+    },
+    async installUpdate() {
+      return { error: 'обновление есть только в установленном приложении' };
+    },
+    onUpdProgress() {
+      return () => {};
+    },
   };
 })();

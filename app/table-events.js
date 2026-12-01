@@ -955,12 +955,22 @@ function makeEvents(T) {
     }
     if (b.dataset.tcact) {
       C.active = b.dataset.tcact;
+      if (C.mode === 'init') {
+        const t1 = TS.sc.tokens.find(x => x.id === C.active);
+        if (t1 && !t1.reload) delete t1.man;
+      }
       const t = TS.sc.tokens.find(x => x.id === C.active);
       if (t) centerOn(t);
       save();
       panel();
       return draw();
     }
+    // начало хода токена (и его группы с общей инициативой): прежний маневр больше не действует
+    const turnStart = id => {
+      if (!id) return;
+      const ids = new Set([id, ...((T.initGroup && T.initGroup(id)) || []).map(x => x.tid)]);
+      for (const t of TS.sc.tokens) if (ids.has(t.id) && !t.reload) delete t.man;
+    };
     if (b.dataset.tcnext || b.dataset.tcnext2) {
       // поверженные (без сознания, мертвы; при «Повержен автоматически» — хиты на нуле) ход пропускают
       const tok = x => TS.sc.tokens.find(q => q.id === x.tid),
@@ -972,6 +982,7 @@ function makeEvents(T) {
         const first = order.find(x => !x.acted && alive(x)) || order.find(alive);
         if (!first) return toast('В очереди нет никого, кто может ходить', 'bad');
         C.active = first.tid;
+        turnStart(C.active);
         const t0 = tok(first);
         if (t0) centerOn(t0);
         toast('Ходит: ' + name(first));
@@ -988,9 +999,12 @@ function makeEvents(T) {
         C.list.forEach(x => (x.acted = false));
         const f = order.find(alive);
         C.active = C.mode === 'init' && f ? f.tid : null;
+        turnStart(C.active);
         toast(`Раунд ${C.round}${C.active ? '. Ходит: ' + name(f) : ''}`);
-      } else if (C.mode === 'init') C.active = nx.tid;
-      else C.active = null;
+      } else if (C.mode === 'init') {
+        C.active = nx.tid;
+        turnStart(C.active);
+      } else C.active = null;
       save();
       panel();
       return draw();

@@ -124,7 +124,7 @@ const { chromium } = require('playwright');
     document.querySelector('[data-mpurs="4"]').click();
     eq('остались на поле: 35% − 5% = 30%, после боя 15%', [B.afterRaw, B.after.a], [30, 15]);
     const EL = await api.assetJson('data/masscombat.json');
-    eq('элементов в справочнике (+6 строк авиации с. 36)', EL.length, 110);
+    eq('элементов в справочнике (сверено с английским оригиналом: 116)', EL.length, 116);
     // ---------- 29.11.2026: передвижение (с. 39–40, 69) ----------
     eq('скорость: механизированные ТУ8 без дорог 60 + 2 × 15 = 90 (с. 39)', Mass.mobSpeed('Мех', 8, 'off').land, 90);
     eq(

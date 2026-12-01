@@ -117,7 +117,9 @@ function fromNet(m) {
   if (m.tgt) {
     x.tgt = s(m.tgt).slice(0, 40);
     x.atk = s(m.atk).slice(0, 40);
-    x.rng = m.rng ? 1 : 0;
+    // дальняя атака: 1, метательная: 't' (мелкая — 'ts'); nat — естественное оружие или укол (парирование без оружия)
+    x.rng = ['t', 'ts'].includes(m.rng) ? m.rng : m.rng ? 1 : 0;
+    x.nat = m.nat ? 1 : 0;
   }
   if (Array.isArray(m.mods)) {
     x.base = Number(m.base) || 0;
@@ -202,7 +204,10 @@ function modsRow(m) {
 const DEFN = { dodge: 'Уклонение', parry: 'Парирование', block: 'Блок' };
 function defRow(m) {
   if (m.kind !== 'roll' || !m.tgt || m.hidden || /провал/i.test(m.verdict || '') || !/против/.test(m.expr || '')) return '';
-  const o = defOptions(m.tgt, m.atk, m.rng);
+  // критическое попадание: защиты нет (так же решает атака со стола)
+  if (/критическ\S* (успех|попадание)/i.test(m.verdict || ''))
+    return `<div class="ch-act ch-def"><small class="muted">Критическое попадание — без защиты</small></div>`;
+  const o = defOptions(m.tgt, m.atk, m.rng, m.nat);
   if (!o) return '';
   return `<div class="ch-act ch-def" data-chdefm="${esc(m.id)}"><small class="muted">Защита: ${esc(o.name)}</small>${Object.keys(DEFN)
     .map(k => {
@@ -410,7 +415,14 @@ document.addEventListener('vtt-roll', e => {
     detail: r.detail || '',
     ...(r.dmg ? { dmg: String(r.dmg).slice(0, 80) } : {}),
     ...(r.dloc ? { dloc: String(r.dloc).slice(0, 12) } : {}),
-    ...(r.tgt ? { tgt: String(r.tgt).slice(0, 40), atk: String(r.atk || '').slice(0, 40), rng: r.rng ? 1 : 0 } : {}),
+    ...(r.tgt
+      ? {
+          tgt: String(r.tgt).slice(0, 40),
+          atk: String(r.atk || '').slice(0, 40),
+          rng: ['t', 'ts'].includes(r.rng) ? r.rng : r.rng ? 1 : 0,
+          nat: r.nat ? 1 : 0,
+        }
+      : {}),
     ...(Array.isArray(r.mods) && r.mods.length
       ? { base: Number(r.base) || 0, mods: r.mods.slice(0, 12).map(x => ({ n: String(x.n).slice(0, 40), v: Number(x.v) || 0 })) }
       : {}),
@@ -423,7 +435,7 @@ document.addEventListener('click', e => {
   if (db) {
     const row = db.closest('[data-chdefm]'),
       m = row && (msgs || []).find(x => x.id === row.dataset.chdefm),
-      o = m && defOptions(m.tgt, m.atk, m.rng),
+      o = m && defOptions(m.tgt, m.atk, m.rng, m.nat),
       k = db.dataset.chdef;
     if (!o || o.D[k] == null || o.why[k]) return;
     return rollAny({
@@ -441,8 +453,21 @@ document.addEventListener('click', e => {
       m = row && (msgs || []).find(x => x.id === row.dataset.chhurt);
     if (!m) return;
     const sel = row.querySelector('[data-chloc]'),
-      hurt = m.hurt ? { ...m.hurt, loc: sel ? sel.value : m.hurt.loc } : null;
-    return applyHurt(m.total, hurt, ap.dataset.chap);
+      hurt = m.hurt ? { ...m.hurt, loc: sel ? sel.value : m.hurt.loc } : null,
+      mode = ap.dataset.chap;
+    // повторное нанесение того же урона — только после подтверждения (двойной щелчок не снимает хиты дважды)
+    const go = () => {
+      if (mode !== 'heal') {
+        m.applied = (m.applied || 0) + 1;
+        persist();
+      }
+      return applyHurt(m.total, hurt, mode);
+    };
+    if (mode !== 'heal' && m.applied) {
+      askOk(`Этот урон уже нанесен (${m.applied} раз). Нанести еще раз?`, 'Нанести').then(ok => ok && go());
+      return;
+    }
+    return go();
   }
   const b = e.target.closest('#chatBtn, [data-chact], [data-chvis], [data-chdel], [data-chopen]');
   if (!b) return;

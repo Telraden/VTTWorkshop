@@ -92,7 +92,7 @@
 | `u-themes.js` | — | `app.js` |
 | `u-inv.js` | `u-base.js` | — |
 | `u-ammo.js` | `u-base.js` | — |
-| `u-dice.js` | `u-base.js`, `u-ammo.js` | — |
+| `u-dice.js` | `u-base.js`, `u-ammo.js` | `table.js` |
 | `util.js` | `u-base.js`, `u-themes.js`, `u-inv.js`, `u-ammo.js`, `u-dice.js` | — |
 | `icons.js` | `util.js` | `rules.js` |
 | `checks.js` | — | — |
@@ -152,7 +152,7 @@
 | `table-users.js` | `util.js`, `table-state.js`, `table-pop.js` | `table.js`, `net.js` |
 | `table-snav.js` | `util.js`, `table-state.js`, `table-pop.js` | — |
 | `cal-edit.js` | `util.js`, `campaign.js` | `rules.js`, `lore.js` |
-| `dmg-apply.js` | `u-dice.js`, `util.js`, `engine-gurps.js`, `table-state.js`, `table-facing.js` | `table.js`, `systems.js`, `chat.js` |
+| `dmg-apply.js` | `u-dice.js`, `util.js`, `engine-gurps.js`, `table-state.js`, `table-facing.js` | `conds.js`, `table.js`, `systems.js`, `chat.js` |
 | `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `inv-move.js`, `party.js`, `table-enc.js`, `wall-mats.js`, `dir-list.js`, `table-sky.js`, `house-gen.js` | `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `sound.js`, `turn.js`, `rtables.js`, `scene-presets.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js`, `table-sky.js`, `house-gen.js` | `table-vision.js`, `table.js`, `systems.js`, `shop.js`, `rules.js`, `quick.js`, `lore.js`, `chron.js`, `sound.js`, `qol.js`, `app.js` |
 | `table-input.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js` | `table-vision.js`, `systems.js` |
@@ -204,7 +204,8 @@
 | `mapmaker-scale.js` | `util.js` | — |
 | `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `props.js`, `house-gen.js`, `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
-| `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `qol.js`, `app.js` |
+| `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `updates.js`, `qol.js` |
+| `updates.js` | `util.js` | `app.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |

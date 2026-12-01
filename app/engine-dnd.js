@@ -1328,7 +1328,12 @@ DND.damage = (S, d, n, crit = false) => {
   const tk = Math.min(hp.temp || 0, dmg);
   hp.temp = (hp.temp || 0) - tk;
   dmg -= tk;
+  // мгновенная смерть (SRD 5.2, Instant Death): урон опустил хиты до 0, а остаток не меньше максимума хитов
+  const left = K.hp - (hp.lost || 0),
+    over = dmg - Math.max(0, left);
+  if (left > 0 && over >= K.hp) d.death = { s: 0, f: 3, instant: true };
   hp.lost = Math.min(K.hp, (hp.lost || 0) + dmg);
+  return d.death && d.death.instant ? 'dead' : undefined;
 };
 DND.heal = (S, d, n) => {
   const K = DND.calc(S, d),
@@ -1363,8 +1368,8 @@ DND.defOf = (S, d) => {
   return { ac: K.ac, hp: K.hp - ((d.hp || {}).lost || 0), hpMax: K.hp };
 };
 // урон со стола: n > 0 — урон (сперва временные хиты), n < 0 — лечение
-DND.hurt = (S, d, n) => {
-  if (n > 0) DND.damage(S, d, n);
+DND.hurt = (S, d, n, opt = {}) => {
+  if (n > 0) DND.damage(S, d, n, !!(opt && opt.crit));
   else if (n < 0) DND.heal(S, d, -n);
 };
 

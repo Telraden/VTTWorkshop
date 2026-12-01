@@ -82,7 +82,8 @@ function applyHurt(total, hurt, mode = 'dmg') {
 // Активные защиты цели против атаки (GURPS, Basic Set, с. 374–376, 390–391): уклонение, парирование, блок.
 // Недоступная — с причиной: тотальная атака цели, стрелу и пулю не парируют, нет щита или оружия, атака сзади.
 // Направление: сбоку −2 ко всем защитам, сзади защит нет (Peripheral Vision и 360° Vision смягчают — table-facing.js).
-function defOptions(tgtId, atkId, ranged) {
+// ranged: 1 — дальняя атака, 't' — метательная (мелкая — 'ts'); natural — естественное оружие или укол
+function defOptions(tgtId, atkId, ranged, natural) {
   if (!TS.sc) return null;
   const g = TS.sc.tokens.find(t => t.id === tgtId),
     a = atkId && TS.sc.tokens.find(t => t.id === atkId);
@@ -93,14 +94,26 @@ function defOptions(tgtId, atkId, ranged) {
   let D;
   if (S) {
     const d = GURPS4.defOf(S, ch.data) || {};
-    D = { dodge: num(d.dodge), parry: num(d.parry != null ? d.parry : d.parryU), block: num(d.block) };
-  } else D = { dodge: num(g.def), parry: num(g.par), block: num(g.blk) };
+    // без оружия в руках — парирование рукой: против оружия −3, против естественного оружия и укола — без штрафа (с. 376)
+    D = {
+      dodge: num(d.dodge),
+      parry: num(d.parry != null ? d.parry : natural ? d.parryU : d.parryUW != null ? d.parryUW : d.parryU),
+      block: num(d.block),
+    };
+  } else {
+    // статист: защиты с поправками его состояний (лежит, оглушен…)
+    const cm = (G$.Conds && G$.Conds.gurps(g, 'def', '')) || 0,
+      add = v => (num(v) == null ? null : num(v) + cm);
+    D = { dodge: add(g.def), parry: add(g.par), block: add(g.blk) };
+  }
   const why = { dodge: '', parry: '', block: '' },
     man = g.man || '';
   if (D.parry == null) why.parry = 'нечем парировать';
   if (D.block == null) why.block = 'нет щита';
   if (D.dodge == null) why.dodge = 'нет уклонения';
-  if (ranged) why.parry = why.parry || 'стрелу и пулю не парируют';
+  if (ranged === 't' || ranged === 'ts') {
+    if (D.parry != null) D.parry -= ranged === 'ts' ? 2 : 1;
+  } else if (ranged) why.parry = why.parry || 'стрелу и пулю не парируют';
   if (man === 'move_attack') why.parry = why.parry || 'после движения и атаки не парирует';
   if (/^aoa/.test(man)) for (const k of Object.keys(why)) why[k] = why[k] || 'тотальная атака: защит нет';
   let note = '';

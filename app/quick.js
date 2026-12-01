@@ -483,9 +483,10 @@ const Quick = (() => {
                 target: Number(a.hit) || 10,
                 tags: [a.ranged ? 'ratk' : 'atk'],
                 ...(raw ? { dmg: raw, dloc: LC[0] } : {}),
-                ...(LC[2] ? { mods: [{ n: LC[1].toLowerCase(), v: LC[2] }] } : {}),
+                ...(LC[2] ? { mods: [{ n: LC[1].toLowerCase(), v: LC[2], loc: 1 }] } : {}),
                 ...((TS.tgts || []).length ? { tgt: TS.tgts[0] } : {}),
-                ...(a.ranged ? { rng: 1 } : {}),
+                ...(a.ranged ? { rng: a.thrown ? (a.small ? 'ts' : 't') : 1 } : {}),
+                ...(a.natural || a.thrust ? { nat: 1 } : {}),
                 ...(TS.sc && TS.sc.tokens.some(t => t.charId === X.c.id) ? { atk: TS.sc.tokens.find(t => t.charId === X.c.id).id } : {}),
               }
             : { kind: 'd20', title: ttl, mod: Number(a.hit) || 0, tags: ['atk'], ...(raw ? { dmg: raw } : {}) },

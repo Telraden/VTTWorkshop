@@ -23,6 +23,9 @@ GURPS4.strikeList = (S, d) => {
         item: w.item,
         natural: !!w.natural,
         thrust: /thrust|укол/i.test(w.usage || ''),
+        // метательное: парируется с −1, мелкое (до 1 фунта) — с −2 (Basic Set, с. 376)
+        thrown: /thrown|бросок|метани/i.test(w.usage || ''),
+        small: (w.lbs || 0) > 0 && w.lbs <= 1,
         rof: Number(String(w.rof).match(/\d+/) || 1) || 1,
         // дробь: «3×9» — три выстрела по девять дробин (Basic Set, с. 409)
         pellets: Number((String(w.rof).match(/[x×](\d+)/i) || [])[1]) || 1,

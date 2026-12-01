@@ -59,6 +59,13 @@ contextBridge.exposeInMainWorld('api', {
   fonts: inv('app:fonts'),
   openData: inv('app:openData'),
   checkUpdate: inv('app:checkUpdate'),
+  downloadUpdate: inv('app:downloadUpdate'),
+  installUpdate: inv('app:installUpdate'),
+  onUpdProgress: cb => {
+    const f = (e, p) => cb(p);
+    ipcRenderer.on('upd:progress', f);
+    return () => ipcRenderer.removeListener('upd:progress', f);
+  },
   tableOpenPlayer: inv('table:player'),
   tablePush: d => ipcRenderer.send('table:push', d),
   onTableData: cb => ipcRenderer.on('table:data', (_, d) => cb(d)),

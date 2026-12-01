@@ -816,7 +816,13 @@ function makeInput(T) {
         else Facing.turnDeg(t, e.deltaY > 0 ? 2 : -2);
         TS.dirtyVis = true;
         if (TS.player) {
-          if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
+          // поворот колесом — не чаще раза в 100 мс (последний уходит с задержкой): иначе сообщения упрутся в предел частоты
+          clearTimeout(TS.turnT);
+          const send = () => api.netMove && api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
+          if (Date.now() - (TS.turnAt || 0) > 100) {
+            TS.turnAt = Date.now();
+            send();
+          } else TS.turnT = setTimeout(send, 120);
         } else save();
         draw();
         return;

@@ -37,7 +37,8 @@ module.exports = function initNet(ctx) {
   // ---------- общее ----------
   const ev = (type, x = {}) => {
     for (const w of BrowserWindow.getAllWindows())
-      if (!w.isDestroyed() && w !== getPlayerWin()) w.webContents.send('net:ev', { type, ...x });
+      // тип события — последним: поле type из сообщения игрока его не подменит
+      if (!w.isDestroyed() && w !== getPlayerWin()) w.webContents.send('net:ev', { ...x, type });
   };
   // одно окно ведущего: то, что запустило игру (если закрыто — первое открытое)
   const evOne = (type, x = {}) => {
@@ -46,7 +47,7 @@ module.exports = function initNet(ctx) {
       const b = BrowserWindow.getAllWindows().find(o => !o.isDestroyed() && o !== getPlayerWin());
       w = b ? b.webContents : null;
     }
-    if (w) w.send('net:ev', { type, ...x });
+    if (w) w.send('net:ev', { ...x, type });
   };
   const send = (ws, m) => {
     try {
@@ -225,9 +226,13 @@ module.exports = function initNet(ctx) {
   const ipOf = req => {
     const a = String(req.socket.remoteAddress || '');
     if (!LOOP.test(a)) return a;
-    const f = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || '').split(',');
-    // localtunnel и ngrok дописывают настоящий адрес последним, cloudflared кладет его в cf-connecting-ip
-    return (req.headers['cf-connecting-ip'] ? f[0] : f[f.length - 1]).trim() || a;
+    // cloudflared кладет настоящий адрес в cf-connecting-ip; через другие туннели этот заголовок мог прислать сам
+    // игрок (обход предела паролей и бана) — ему верим только при туннеле Cloudflare. localtunnel и ngrok дописывают
+    // настоящий адрес последним в x-forwarded-for
+    const cf = H.tunnel && /cloudflare|cf/i.test(String(H.tunnel.kind || '')) && req.headers['cf-connecting-ip'];
+    if (cf) return String(cf).split(',')[0].trim() || a;
+    const f = String(req.headers['x-forwarded-for'] || '').split(',');
+    return f[f.length - 1].trim() || a;
   };
   // подбор пароля: после 5 неверных попыток с одного адреса — минута отказа
   const fails = new Map();
@@ -321,7 +326,8 @@ module.exports = function initNet(ctx) {
         c.cnt = 0;
         c.rq = 0;
       }
-      if (++c.cnt > 40) return;
+      // предел частоты: правки листа и просьбы (у них свой предел и ответ) не выбрасываются молча
+      if (++c.cnt > 40 && m.t !== 'char' && m.t !== 'req') return;
       if (m.t === 'req' && ++c.rq > 10) return send(ws, { t: 'res', id: m.id, ok: false, text: 'Слишком часто — подожди секунду' });
       if (m.t === 'chat' && String(raw).length > ((m.m && m.m.kind) === 'img' ? 800 * 1024 : 64 * 1024)) return;
       if (m.t === 'pick') {
@@ -428,7 +434,8 @@ module.exports = function initNet(ctx) {
         if (H.done.has(rid)) return send(ws, { t: 'res', id: rid, ...H.done.get(rid) });
         if (H.running.has(rid)) return H.running.set(rid, c.key);
         H.running.set(rid, c.key);
-        return evOne('req', { ...m, rid, cid: c.id, op, from: c.charId, who: c.name });
+        // персонаж, имя и разрешения — с сервера, а не из сообщения игрока
+        return evOne('req', { ...m, rid, cid: c.id, op, from: c.charId, who: c.name, charId: c.charId, perms: permsOf(c) });
       }
       if (m.t === 'ping') return send(ws, { t: 'pong' });
       // стол игрока: правка своего токена, урон по цели, инициатива; конец своего хода — решает стол ведущего (net.js)
@@ -455,8 +462,15 @@ module.exports = function initNet(ctx) {
         const base = String(m.name || '')
           .trim()
           .slice(0, 40);
+        const old = c.name;
         if (base && base !== c.name) c.name = freeName(base, c);
         if (m.color) c.color = freeColor(m.color, c);
+        // цели хранятся по нику: прежний ник — пустой список, иначе его уголки остались бы до конца игры
+        if (old && old !== c.name) {
+          const tg = { name: old, color: c.color, ids: [] };
+          for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'tgts', m: tg });
+          ev('tgts', { m: tg });
+        }
         send(ws, { t: 'me', name: c.name, color: c.color });
         return pushPlayers();
       }
@@ -528,6 +542,7 @@ module.exports = function initNet(ctx) {
     H.campId = String(o.campId || '');
     H.campName = String(o.campName || '');
     H.last = null;
+    H.slot = {};
     H.big = {};
     H.chatLog = [];
     H.party = null;
@@ -1207,14 +1222,30 @@ module.exports = function initNet(ctx) {
     delete o.big;
     if (o.scene && typeof o.scene === 'object') {
       const s = { ...o.scene };
-      s.tokens = (s.tokens || []).filter(t => t && !t.hidden).map(t => (t.side === 'secret' ? { ...t, name: '?' } : t));
+      // игрокам не уходят: скрытые токены и слой ведущего, рисунки и зоны «только ведущему», ауры для ведущего;
+      // у тайных и безымянных токенов имя подменяется и в листе
+      const secret = new Map();
+      s.tokens = (s.tokens || [])
+        .filter(t => t && !t.hidden && t.layer !== 'gm' && !t.gm)
+        .map(t => {
+          if (t.side === 'secret' || t.anon) {
+            if (t.charId) secret.set(t.charId, '?');
+            t = { ...t, name: '?' };
+          }
+          return Array.isArray(t.auras) ? { ...t, auras: t.auras.filter(a => a && a.who !== 'gm') } : t;
+        });
+      if (Array.isArray(s.drawings)) s.drawings = s.drawings.filter(d => d && !d.gm && d.layer !== 'gm');
       if (Array.isArray(s.notes)) s.notes = s.notes.filter(n => n && !n.gm);
       if (Array.isArray(s.walls)) s.walls = s.walls.map(w => (w && w.secret ? { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 } : w));
       delete s.encs;
       o.scene = s;
       if (o.chars && typeof o.chars === 'object') {
         const keep = new Set(s.tokens.map(t => t.charId).filter(Boolean));
-        o.chars = Object.fromEntries(Object.entries(o.chars).filter(([k]) => keep.has(k)));
+        o.chars = Object.fromEntries(
+          Object.entries(o.chars)
+            .filter(([k]) => keep.has(k))
+            .map(([k, v]) => [k, secret.has(k) && v && typeof v === 'object' ? { ...v, name: '?', portrait: '' } : v])
+        );
       }
     }
     return o;
@@ -1237,7 +1268,11 @@ module.exports = function initNet(ctx) {
     H.big = { ...H.big, ...(d.big || {}) };
     const o = forPlayers(d),
       refs = refsOf(o);
-    H.last = o;
+    // новому игроку — последнее настоящее разведанное и маска тумана, а не метка «без изменений»
+    const sc = o.scene || {};
+    H.slot = H.slot || {};
+    for (const k of ['explored', 'fogMask']) if (sc[k] !== '\u0002same') H.slot[k] = sc[k] || null;
+    H.last = o.scene ? { ...o, scene: { ...sc, explored: H.slot.explored || null, fogMask: H.slot.fogMask || null } } : o;
     for (const c of H.clients.values()) if (c.ok) sendTable(c, o, refs);
   }
   // перед записью персонажа у ведущего: новая версия (по ней игроки узнают, что их правка устарела)
@@ -1258,7 +1293,15 @@ module.exports = function initNet(ctx) {
     if (cur && bare(c) === bare(cur)) {
       c.rev = rev;
       same.add(c.id);
-    } else c.rev = rev + 1;
+    } else {
+      // ведущий правил старую версию, а на диске уже новее (принятая правка игрока): она уходит в историю версий
+      // и ведущему — предупреждение, чтобы правка игрока не пропала молча
+      if (H.server && cur && Number.isFinite(Number(c.rev)) && Number(c.rev) < rev) {
+        histAdd(cur, 'Правка игрока до записи ведущего');
+        ev('toast', { text: `«${cur.name || 'Персонаж'}»: записана ваша правка поверх правки игрока — прежняя версия в истории листа` });
+      }
+      c.rev = rev + 1;
+    }
   }
   // персонаж сохранен в этом приложении
   function charSaved(c) {

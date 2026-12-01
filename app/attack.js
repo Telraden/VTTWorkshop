@@ -528,7 +528,23 @@ function makeAttack(T) {
                   </label>`
                 : ''
             }\
-            ${G && !gch ? `<label class="f">СП цели<input type="number" min="0" data-ttf="dr" value="${g.dr || 0}"></label>` : ''}${
+            ${
+              // D&D и PF2: стойкость цели к урону этой атаки (как «Уязвимость» у GURPS — задается на цель)
+              G
+                ? ''
+                : L.some(x => x.kind === 'pf2')
+                  ? `<label class="f" title="Слабость прибавляется к урону, сопротивление вычитается (Player Core)">Слабость цели к этому урону<input type="number" min="0" data-ttf="pfweak" value="${g.pfweak || 0}"></label><label class="f">Сопротивление цели этому урону<input type="number" min="0" data-ttf="pfres" value="${g.pfres || 0}"></label>`
+                  : !L.some(x => x.kind === 'd20')
+                    ? ''
+                    : `<label class="f" title="SRD 5.2: сопротивление — урон вдвое меньше (с округлением вниз), уязвимость — вдвое больше, иммунитет — урона нет">Цель к этому урону<select data-ttp="dmul">${[
+                        ['', 'обычно'],
+                        ['half', 'сопротивление (½)'],
+                        ['double', 'уязвимость (×2)'],
+                        ['immune', 'иммунитет (0)'],
+                      ]
+                        .map(([k, n]) => `<option value="${k}"${(g.dmul || '') === k ? ' selected' : ''}>${n}</option>`)
+                        .join('')}</select></label>`
+            }            ${G && !gch ? `<label class="f">СП цели<input type="number" min="0" data-ttf="dr" value="${g.dr || 0}"></label>` : ''}${
               G && gch ? '<p class="small muted">СП цели берется с ее листа по части тела.</p>' : ''
             }\
             ${gch || !G ? '' : `<label class="f">Размер цели<input type="number" data-ttsm="1" value="${r.sm}"></label>`}${
@@ -668,7 +684,8 @@ function makeAttack(T) {
       kbFall = false,
       exBasic = 0,
       // критическое попадание PF2: «при смерти» от крита растет сильнее (передается в PF2.hurt)
-      pfCrit = false;
+      pfCrit = false,
+      dndCrit = false;
     let dmg = 0,
       note = bk.length || fxA.list.length ? ` (модификаторы и эффекты ${sign(bs)})` : '';
     // боезапас (все системы): оружие с магазином тратит выстрелы; пусто — атаки нет
@@ -834,13 +851,19 @@ function makeAttack(T) {
       if (fo.note) L.push(fo.note);
       // взрывная атака при промахе падает рядом: разброс на запас провала, не больше половины дистанции (Basic Set, с. 414)
       if (!hit && a.ex) exScat = Math.max(1, roll - tg);
+      // финт действует на одну следующую атаку этого атакующего по цели — и при промахе тоже
+      if (!hit && g.feint && g.feint.by === t.id) delete g.feint;
       if (hit) {
         const num = v => (v === '' || v == null ? null : Number(v)),
           // без оружия в руках цель парирует рукой: против оружия −3, кроме колющей атаки (Basic Set, с. 376)
           bare = gch && def.parry == null && def.parryU != null,
           D = gch
             ? { dodge: def.dodge, parry: bare ? (a.natural || a.thrust ? def.parryU : def.parryUW) : def.parry, block: def.block }
-            : { dodge: num(g.def), parry: num(g.par), block: num(g.blk) },
+            : (cm => ({
+                dodge: num(g.def) == null ? null : num(g.def) + cm,
+                parry: num(g.par) == null ? null : num(g.par) + cm,
+                block: num(g.blk) == null ? null : num(g.blk) + cm,
+              }))(Conds.gurps(g, 'def', '')),
           DN = { dodge: 'уклонение', parry: bare ? 'парирование без оружия' : 'парирование', block: 'блок' };
         // направление цели: атака из ее бокового или заднего гекса (Basic Set, с. 390–391)
         const fd = Facing.on() ? Facing.defense(g, gx, gy, fx, fy) : null;
@@ -850,15 +873,19 @@ function makeAttack(T) {
           if (fd.noBlock) D.block = null;
           if (fd.none) D.dodge = D.parry = D.block = null;
         }
-        // выбор защиты: стрелу и пулю парировать нельзя, поэтому в дальнем бою «лучшая» выбирает из уклонения и блока
+        // метательное оружие парируется с −1 (мелкое — с −2), стрелу и пулю парировать нельзя (Basic Set, с. 376)
+        const noParry = a.ranged && !a.thrown;
+        if (a.ranged && a.thrown && D.parry != null) D.parry -= a.small ? 2 : 1;
+        // выбор защиты: «лучшая» — с учетом +2 тотальной защиты к той защите, что выбрана маневром
         let dk = t.tdef || 'auto';
+        const aodOf = k => (gm === 'aod_' + k ? 2 : 0);
         if (dk === 'auto')
           dk =
             Object.keys(D)
-              .filter(k => D[k] != null && !(a.ranged && k === 'parry') && !(gm === 'move_attack' && k === 'parry'))
-              .sort((x, y) => D[y] - D[x])[0] || 'none';
+              .filter(k => D[k] != null && !(noParry && k === 'parry') && !(gm === 'move_attack' && k === 'parry'))
+              .sort((x, y) => D[y] + aodOf(y) - (D[x] + aodOf(x)))[0] || 'none';
         // маневр цели: после тотальной атаки защит нет; тотальная защита дает +2 к выбранной защите
-        const noDef = /^aoa/.test(gm) || (gm === 'move_attack' && dk === 'parry'),
+        const noDef = /^aoa/.test(gm) || (gm === 'move_attack' && dk === 'parry') || (noParry && dk === 'parry'),
           aod = gm === 'aod_' + dk ? 2 : 0,
           fe = g.feint && g.feint.by === t.id ? g.feint.n : 0,
           dv = dk === 'none' || noDef || D[dk] == null ? null : D[dk] + aod - fe;
@@ -1008,10 +1035,39 @@ function makeAttack(T) {
       if (covK === 'total') return refuse(`${nm}: за полным укрытием — атаковать нельзя (или выбери укрытие вручную)`);
       const cov = (D20COVER[CK].list.find(x => x[0] === covK) || [])[2] || 0,
         flBy = a.kind === 'pf2' && !a.ranged && !t.tflank ? mapFlank(t, g, !!a.reach) : null,
-        flank = a.kind === 'pf2' && !a.ranged && (t.tflank === true || t.tflank === 'yes' || flBy) ? 2 : 0,
-        ac = (gch && def.ac != null ? def.ac : Number(g.ac) || 10) + cov - flank,
-        roll = d20(),
-        tot = roll + a.hit + bs;
+        // фланг дает цели «застигнут врасплох»; если это состояние уже стоит (оно в КД персонажа), второй раз не вычитается
+        flank =
+          a.kind === 'pf2' && !a.ranged && (t.tflank === true || t.tflank === 'yes' || flBy) && !Conds.has(gch ? gch.data : g, 'off-guard')
+            ? 2
+            : 0,
+        ac = (gch && def.ac != null ? def.ac : Number(g.ac) || 10) + cov - flank;
+      // D&D: преимущество и помеха от состояний атакующего и цели (SRD 5.2, Conditions); есть и то и другое — обычный бросок.
+      // Вплотную (в пределах 1 клетки) по парализованному или бессознательному попадание — критическое
+      let advNote = '',
+        autoCrit = false,
+        roll = d20();
+      if (a.kind === 'd20') {
+        const ah = ch.data,
+          th = gch ? gch.data : g,
+          near = cellsD(tc(g)[0] - tc(t)[0], tc(g)[1] - tc(t)[1]) <= 1.01,
+          sg = new Set(),
+          why = [];
+        const A = Conds.dnd(ah, 'atk');
+        if (A.adv) (sg.add(A.adv), why.push(...(A.why || [])));
+        const on = id => Conds.has(th, id);
+        for (const id of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'])
+          if (on(id)) (sg.add(1), why.push('цель: ' + id));
+        if (on('prone')) (sg.add(near && !a.ranged ? 1 : -1), why.push('цель лежит'));
+        if (on('invisible')) (sg.add(-1), why.push('цель невидима'));
+        const adv = sg.has(1) && sg.has(-1) ? 0 : sg.has(1) ? 1 : sg.has(-1) ? -1 : 0;
+        if (adv) {
+          const r2 = d20();
+          advNote = ` (${adv > 0 ? 'преимущество' : 'помеха'}: ${roll} и ${r2})`;
+          roll = adv > 0 ? Math.max(roll, r2) : Math.min(roll, r2);
+        }
+        autoCrit = near && (on('paralyzed') || on('unconscious'));
+      }
+      const tot = roll + a.hit + bs;
       let deg = tot >= ac ? 2 : 1;
       if (a.kind === 'pf2') {
         deg = tot >= ac + 10 ? 3 : tot >= ac ? 2 : tot <= ac - 10 ? 0 : 1;
@@ -1020,9 +1076,10 @@ function makeAttack(T) {
       } else {
         if (roll === 20) deg = 3;
         if (roll === 1) deg = 0;
+        if (autoCrit && deg === 2) deg = 3;
       }
       L.push(
-        HTM`${AN}: d20 = ${roll} ${sign(a.hit + bs)} = ${tot} против КД ${ac}${
+        HTM`${AN}: d20 = ${roll}${advNote} ${sign(a.hit + bs)} = ${tot} против КД ${ac}${
           cov ? ` (укрытие +${cov}${MC && MC.why ? ': ' + MC.why : ''})` : ''
         }${flank ? ` (фланг −2${flBy ? ' с «' + flBy + '»' : ''})` : ''}${note} \
           — ${['критический промах', 'промах', 'попадание', 'критическое попадание'][deg]}.`
@@ -1034,6 +1091,7 @@ function makeAttack(T) {
           critF = (pfStrike && pfStrike.crit) || a.crit || '';
         if (deg === 3) {
           pfCrit = a.kind === 'pf2';
+          dndCrit = a.kind === 'd20';
           if (a.kind === 'pf2') dmg = critF ? Math.max(0, xr(critF)) : base * 2;
           else {
             const dice = (a.dmg.match(/\d*d\d+/g) || []).join('+');
@@ -1041,8 +1099,22 @@ function makeAttack(T) {
           }
         } else dmg = base;
         dmg = Math.max(deg >= 2 ? 1 : 0, dmg);
+        // стойкость цели: D&D — сопротивление ½ (вниз), уязвимость ×2, иммунитет 0; PF2 — + слабость, − сопротивление
+        const raw0 = dmg;
+        let resNote = '';
+        if (a.kind === 'pf2') {
+          const wk = Number(g.pfweak) || 0,
+            rs = Number(g.pfres) || 0;
+          if (wk || rs) {
+            dmg = Math.max(0, dmg + wk - rs);
+            resNote = ` (${wk ? 'слабость +' + wk : ''}${wk && rs ? ', ' : ''}${rs ? 'сопротивление −' + rs : ''}: ${raw0} → ${dmg})`;
+          }
+        } else if (g.dmul && a.kind === 'd20') {
+          dmg = g.dmul === 'half' ? Math.floor(dmg / 2) : g.dmul === 'double' ? dmg * 2 : g.dmul === 'immune' ? 0 : dmg;
+          resNote = ` (${{ half: 'сопротивление', double: 'уязвимость', immune: 'иммунитет' }[g.dmul]}: ${raw0} → ${dmg})`;
+        }
         L.push(
-          `Урон ${deg === 3 && a.kind === 'pf2' && critF ? critF : a.dmg}${deg === 3 ? (a.kind === 'pf2' ? (critF ? '' : ' ×2') : ' + кости еще раз') : ''} ${dmgRu(a.type)} = ${dmg}.`
+          `Урон ${deg === 3 && a.kind === 'pf2' && critF ? critF : a.dmg}${deg === 3 ? (a.kind === 'pf2' ? (critF ? '' : ' ×2') : ' + кости еще раз') : ''} ${dmgRu(a.type)} = ${raw0}${resNote}.`
         );
       }
     }
@@ -1072,14 +1144,34 @@ function makeAttack(T) {
     if (dmg > 0) {
       if (gch && GE && GE.hurt) {
         rec.before = JSON.stringify(gch.data);
-        const left = a.kind === 'pf2' ? GE.hurt(GS, gch.data, dmg, { crit: pfCrit }) : GE.hurt(GS, gch.data, dmg, track);
+        const left =
+          a.kind === 'pf2'
+            ? GE.hurt(GS, gch.data, dmg, { crit: pfCrit })
+            : GS.engine === 'dnd2024'
+              ? GE.hurt(GS, gch.data, dmg, { crit: dndCrit })
+              : GE.hurt(GS, gch.data, dmg, track);
+        if (left === 'dead') L.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
         if (GE.fate && left > 0)
           L.push(`Стресса не хватило на ${left}: нужно последствие (легкое 2, среднее 4, серьезное 6) или цель выбывает.`);
         if (a.kind === 'gurps' && track !== 'fp') {
-          Conds.remove(gch.data, 'shock');
-          const x = Conds.add('gurps4', gch.data, 'shock');
-          x.n = Math.min(4, dmg);
-          x.rounds = 1;
+          // шок (Basic Set, с. 419): −1 за ЕЖ травмы (при 20+ ЕЖ — за каждые ЕЖ/10), до −4; попадания в один ход
+          // складываются; Высокий болевой порог — без шока, Низкий — вдвое (до −8). Держится до конца следующего хода цели:
+          // если цель в этом раунде уже ходила — еще раунд
+          const tr = n => (gch.data.traits || []).some(t => (t.en || t.name) === n),
+            hpMax = (GURPS4.calc(gch.data) || {}).hp || 10,
+            per = hpMax >= 20 ? Math.floor(hpMax / 10) : 1,
+            lpt = tr('Low Pain Threshold'),
+            cap = lpt ? 8 : 4,
+            add = tr('High Pain Threshold') ? 0 : Math.floor(dmg / per) * (lpt ? 2 : 1);
+          if (add > 0) {
+            const prev = Conds.has(gch.data, 'shock') || null,
+              C = TS.sc.combat || {},
+              acted = !!((C.list || []).find(r => r.tid === g.id) || {}).acted;
+            Conds.remove(gch.data, 'shock');
+            const x = Conds.add('gurps4', gch.data, 'shock');
+            x.n = Math.min(cap, (prev ? prev.n || 0 : 0) + add);
+            x.rounds = acted ? 2 : 1;
+          }
           if (kbFall) Conds.has(gch.data, 'prone') || Conds.add('gurps4', gch.data, 'prone');
           // тяжелая рана: бросок ЗД сразу; провал — оглушен и падает
           if (gInj && gInj.major && GE.majorWound) {

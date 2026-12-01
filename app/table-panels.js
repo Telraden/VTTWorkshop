@@ -1491,8 +1491,9 @@ function makePanels(T) {
         twice = ch && seen.has(ch.id),
         r = twice ? [] : Conds.tick(h, Conds.eng(ch ? ch.system : TS.sc.csys));
       if (ch) seen.add(ch.id);
-      // маневр действует до своего следующего хода — в новом раунде выбирается заново
-      delete t.man;
+      // маневр действует до своего следующего хода: при ходе по инициативе он снимается в начале хода токена
+      // (table-events.js, turnStart); при ходе сторонами — с новым раундом
+      if (TS.sc.combat.mode !== 'init') delete t.man;
       // перезарядка: каждый раунд уходит на «Подготовку», пока не кончится время
       if (t.reload) {
         t.man = 'ready';

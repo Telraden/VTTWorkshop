@@ -128,8 +128,7 @@ function about(v) {
     <p class="muted">Значки систем и символы Картографа — game-icons.net (Lorc, Delapouite и другие авторы) \
     под лицензией Creative Commons Attribution 3.0, перекрашены в стиль приложения; список авторов — assets/CREDITS-game-icons.txt.</p>
     <p class="muted">Где хранятся данные: <span id="dd">\
-    </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p>\
-    <p class="muted">Обновления: <button type="button" class="btn ghost sm" data-updchk="1">Проверить обновления</button> <span id="updRes"></span></p></section>`;
+    </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p></section>${G$.Updates ? G$.Updates.html() : ''}`;
   if (G$.Qol) G$.Qol.settingsMount(v);
   api.dataDir().then(d => {
     const el = $('#dd');
@@ -137,6 +136,7 @@ function about(v) {
   });
   v.onchange = e => {
     const t = e.target;
+    if (G$.Updates && G$.Updates.onChange(t)) return;
     if (t.id === 'uiDense') {
       UI.dense = t.checked;
       uiApply();
@@ -224,28 +224,7 @@ function about(v) {
       return about(v);
     }
     if (b.dataset.opendata) api.openData();
-    // проверка обновлений: последний выпуск на GitHub; установщик скачивается в браузере по ссылке
-    if (b.dataset.updchk) {
-      const out = $('#updRes');
-      out.textContent = 'проверяю…';
-      const r = await api.checkUpdate(),
-        num = v =>
-          String(v || '')
-            .replace(/^v/i, '')
-            .split(/[.\-]/)
-            .map(x => parseInt(x, 36) || 0),
-        newer = (a, c) => {
-          const A = num(a),
-            B = num(c);
-          for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) > (B[i] || 0);
-          return false;
-        };
-      if (r.error) out.textContent = r.error;
-      else if (r.none) out.textContent = 'выпусков на GitHub пока нет';
-      else if (newer(r.tag, G$.APP.version))
-        out.innerHTML = `есть ${esc(r.tag)}: <a href="${esc(r.url)}" target="_blank" rel="noopener">скачать установщик</a>`;
-      else out.textContent = `у вас последняя версия (${G$.APP.version})`;
-    }
+    if (b.dataset.upd && G$.Updates && G$.Updates.onClick(b)) return;
   };
 }
 let UI_THEMES = [];

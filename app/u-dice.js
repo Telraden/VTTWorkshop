@@ -207,7 +207,9 @@ function rollAny(spec) {
         // урон: тип и делитель брони GURPS для кнопки «Нанести» в чате
         hurt: spec.hurt || null,
         // атака по цели: защиты цели в записи чата
-        ...(spec.tgt ? { tgt: spec.tgt, atk: spec.atk || '', rng: spec.rng ? 1 : 0 } : {}),
+        ...(spec.tgt
+          ? { tgt: spec.tgt, atk: spec.atk || '', rng: ['t', 'ts'].includes(spec.rng) ? spec.rng : spec.rng ? 1 : 0, nat: spec.nat ? 1 : 0 }
+          : {}),
         // исходное умение и поправки: в записи чата — плашками
         ...(mods.length && k !== 'expr' ? { base, mods, target: k === 'gurps' ? spec.target : undefined } : {}),
         t: Date.now(),
@@ -466,6 +468,11 @@ document.addEventListener('click', e => {
   if (b && !b.closest('.editing')) {
     try {
       const sp = JSON.parse(b.dataset.wroll);
+      // атака по цели: цель — та, что выбрана сейчас (клавишей T), а не на момент отрисовки окна
+      if (sp.tgt && G$.Table && G$.Table._dbg) {
+        const now = ((G$.Table._dbg().ts || {}).tgts || [])[0];
+        if (now) sp.tgt = now;
+      }
       if (G$.ROLL_CONFIRM && !e.shiftKey) return rollConfirm(sp);
       rollAny(sp);
     } catch (err) {
@@ -841,13 +848,17 @@ function rollConfirm(sp) {
       L = atkG ? locOf() : null;
     box.remove();
     const M = [...(sp.mods || []), ...(x ? [{ n: 'модификатор', v: x }] : [])];
-    if (L)
+    if (L) {
+      // часть тела, выбранная заранее (быстрое окно), заменяется выбранной здесь: штраф не вычитается дважды
+      const old = (sp.mods || []).find(q => q.loc),
+        title0 = old ? String(sp.title || '').replace(` (${old.n})`, '') : String(sp.title || '');
       return rollAny({
         ...sp,
-        mods: [...M, ...(L[2] ? [{ n: L[1].toLowerCase(), v: L[2] }] : [])],
+        mods: [...M.filter(q => !q.loc), ...(L[2] ? [{ n: L[1].toLowerCase(), v: L[2], loc: 1 }] : [])],
         dloc: L[0],
-        ...(L[2] ? { title: String(sp.title || '').replace(/(: [^:]*)?$/, ` (${L[1].toLowerCase()})$1`) } : {}),
+        title: L[2] ? title0.replace(/(: [^:]*)?$/, ` (${L[1].toLowerCase()})$1`) : title0,
       });
+    }
     rollAny(k === 'expr' ? sp : { ...sp, mods: M });
   };
   $('#rcGo', box).onclick = go;

@@ -810,6 +810,8 @@ const GURPS4 = (() => {
           block:
             w.block && !/no/i.test(w.block) && best != null ? Math.floor(best / 2) + 3 + (bm ? Number(bm[0]) : 0) + C.blockBonus : null,
           st: w.strength || '',
+          // вес предмета (фунты): мелкое метательное до 1 фунта парируется с −2 (Basic Set, с. 376)
+          lbs: GURPS4.lbs ? GURPS4.lbs(e.weight) || 0 : 0,
         });
       }
     // атаки без оружия есть у всех (Basic Set, с. 271): удар рукой — укол-1 дроб. по ЛВ, Боксу, Драке или Карате; удар ногой — укол дроб.

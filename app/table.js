@@ -663,13 +663,15 @@ const Table = (() => {
   // иначе каждое сохранение гнало бы через IPC мегабайты. Новое окно игроков сообщает о себе — и все отправляется заново.
   const BIG = 4096;
   const bigSent = new Map();
+  // номера крупных частей только растут: после «отправить заново» старый номер не получит другое содержимое
+  let bigN = 0;
   const packBig = (obj, add) =>
     JSON.parse(
       JSON.stringify(obj, (k, v) => {
         if (typeof v !== 'string' || v.length < BIG) return v;
         let r = bigSent.get(v);
         if (!r) {
-          r = '' + (bigSent.size + 1);
+          r = '\u0002' + ++bigN;
           bigSent.set(v, r);
           add[r] = v;
         }
@@ -1359,7 +1361,7 @@ const Table = (() => {
   const netBig = new Map(),
     netSlot = { explored: null, fogMask: null },
     netUnpack = o =>
-      JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '\u0001' && netBig.has(v) ? netBig.get(v) : v));
+      JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '\u0002' && netBig.has(v) ? netBig.get(v) : v));
   // присланное ведущим → сцена стола игрока (выделение и вид сохраняются)
   function netTake(p) {
     if (!p || !p.scene) return false;
@@ -1920,6 +1922,13 @@ const Table = (() => {
     const s = st && (st.scenes || []).find(q => (q.tokens || []).some(t => t.id === id)),
       t = s && s.tokens.find(q => q.id === id);
     if (!t || !ok(t)) return false;
+    // правило движения сцены: остановлено или только в свой ход (поворот на месте разрешен)
+    const C = s.combat || {};
+    if (
+      (Math.abs(x - t.x) > 0.5 || Math.abs(y - t.y) > 0.5) &&
+      (s.moveRule === 'none' || (s.moveRule === 'turn' && C.on && C.active && C.active !== t.id))
+    )
+      return false;
     if (!stepOff(s, t, x, y)) return 'wall';
     if (Number.isFinite(face)) t.face = face;
     await Parts.save('table', 'scenes', st);

@@ -39,6 +39,12 @@ VIAddVersionKey "ProductVersion" "${DISPLAYVER}"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Russian"
 
+; после тихой установки (обновление из приложения, ключ /S) программа запускается снова
+Function .onInstSuccess
+  IfSilent 0 +2
+  Exec '"$INSTDIR\${EXE}"'
+FunctionEnd
+
 Section "Install"
   ; закрыть запущенную программу перед обновлением
   nsExec::Exec 'taskkill /F /IM "${EXE}"'

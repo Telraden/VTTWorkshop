@@ -140,9 +140,11 @@ function makeZones(T) {
     return n;
   }
   // щелчок игрока по зоне «по щелчку» (id зоны): срабатывает для его токена, если он внутри, иначе без токена
-  function zoneClick(id, charId) {
+  // net — просьба игрока: зона «только ведущему» или на слое ведущего ему недоступна, без персонажа — тоже
+  function zoneClick(id, charId, net) {
     const z = (TS.sc.drawings || []).find(q => q.id === id && q.when === 'click');
     if (!z || (z.tonce && z.tdone)) return false;
+    if (net && (z.gm || z.layer === 'gm' || !charId)) return false;
     const t = TS.sc.tokens.find(q => q.charId && q.charId === charId && inZone(z, ...tc(q))) || null;
     fire(z, t);
     TS.dirtyVis = true;

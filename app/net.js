@@ -646,6 +646,8 @@ function safeVal(v, depth = 0) {
   }
   return { ok: false };
 }
+let netQ = Promise.resolve();
+const netQueue = fn => (netQ = netQ.then(fn).catch(err => console.error(err)));
 async function sceneOf(e) {
   const T = G$.Table,
     S = G$.state,
@@ -744,6 +746,8 @@ async function applyTurn(e) {
     return toast(`${e.name || 'Игрок'} закончил ход — открой сцену «${sc.name || 'Сцена'}», чтобы передать ход дальше`);
   if (T.kit && T.kit.side && T.kit.side.show) T.kit.side.show('combat', { keepFold: true });
   setTimeout(() => {
+    // двойное «Закончить ход»: к этому моменту ход мог уже уйти дальше
+    if (sc.combat.active !== tk.id) return;
     const b = document.querySelector('[data-tcnext], [data-tcnext2]');
     if (!b) return toast(`${e.name || 'Игрок'} закончил ход — передай ход кнопкой «Следующий»`);
     b.click();
@@ -770,6 +774,16 @@ function moveToken(e) {
     scenes = (dbg.store && dbg.store.scenes) || (dbg.sc ? [dbg.sc] : []),
     tk = scenes.flatMap(s => s.tokens || []).find(t => t.id === e.tokenId);
   if (!tk || !ok(tk)) return;
+  // правило движения сцены (остановлено или только в свой ход) — как у просьбы через patch; поворот на месте разрешен
+  {
+    const sc0 = scenes.find(s => (s.tokens || []).includes(tk)) || {},
+      C = sc0.combat || {},
+      moved = Math.abs(e.x - tk.x) > 0.5 || Math.abs(e.y - tk.y) > 0.5;
+    if (moved && (sc0.moveRule === 'none' || (sc0.moveRule === 'turn' && C.on && C.active && C.active !== tk.id))) {
+      if (T.kit && T.kit.push) T.kit.push();
+      return toast(`${e.name || 'Игрок'}: ${sc0.moveRule === 'none' ? 'движение остановлено' : 'сейчас не его ход'}`, 'bad');
+    }
+  }
   // на открытой сцене — как ход ведущего: к сетке, сквозь стену нельзя, зоны срабатывают
   if (dbg.sc && (dbg.sc.tokens || []).includes(tk) && T.kit && T.kit.stepTo) {
     if (!T.kit.stepTo(tk, e.x, e.y)) wall();
@@ -786,9 +800,25 @@ function moveToken(e) {
   if (T.kit && T.kit.save) T.kit.save();
   if (T.kit && T.kit.draw) T.kit.draw();
 }
+// ведущий закрыл правку листа: поля своего листа не принимают ввод (правку все равно отклонил бы ведущий)
+document.addEventListener(
+  'focusin',
+  e => {
+    const C = st.client || {},
+      S = G$.state;
+    if (!C.on || !C.perms || C.perms.sheet !== false || !S || S.view !== 'char' || S.charId !== C.charId) return;
+    const t = e.target;
+    if (!t.matches || !t.matches('#view input, #view select, #view textarea, #view [contenteditable="true"]')) return;
+    if (t.closest('[data-gq], .gq, [data-roll], .search')) return;
+    t.blur();
+    toast('Ведущий закрыл правку листа: смотреть можно, менять — нет', 'bad');
+  },
+  true
+);
 if (has())
   api.onNet(e => {
     if (e.type === 'chat' && e.m && G$.Chat) return G$.Chat.add(e.m, !st.host.on);
+    if (e.type === 'toast' && e.text) return toast(String(e.text).slice(0, 300));
     // пропущенный чат после (пере)подключения: записи с теми же id не дублируются
     if (e.type === 'chatlog' && G$.Chat) {
       for (const m of e.list || []) G$.Chat.add({ ...m, net: m.net || 'ведущий' }, true);
@@ -833,8 +863,10 @@ if (has())
       freshChar(e.id);
       return refresh();
     }
-    if (e.type === 'move') return moveToken(e);
-    if (e.type === 'patch') return applyPatch(e);
+    // ходы и правки игроков — по очереди: при закрытом столе каждая читает сцены с диска и записывает обратно,
+    // одновременные записи затирали бы друг друга
+    if (e.type === 'move') return netQueue(() => moveToken(e));
+    if (e.type === 'patch') return netQueue(() => applyPatch(e));
     // звук саундпада ведущего
     if (e.type === 'sfx') return G$.Sound && G$.Sound.netFx(e);
     // игрок щелкнул по зоне-триггеру — срабатывает на открытом столе ведущего (та же сцена)
@@ -842,15 +874,16 @@ if (has())
       if (/[?&]player=/.test(location.search)) return;
       const K = G$.Table && G$.Table.kit,
         sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc;
+      // двери, вещи и зоны меняет только открытый стол ведущего с той же сценой: иначе запись устаревшего стола
+      // затерла бы ходы, записанные мимо стола. Ведущему — подсказка, что игрок просит
+      if (!G$.state || G$.state.view !== 'table' || !sc || (e.sid && e.sid !== sc.id))
+        return toast(`${e.name || 'Игрок'} просит действие на сцене, которая у вас не открыта`);
       // вещи на карте: взять из контейнера или с пола своему персонажу, убрать вещь с пола в контейнер
       const tm = String(e.id || '').match(/^(take|stash):([^:]+):([^:]+)(?::(.*))?$/);
       if (tm) {
-        if (!sc || (e.sid && e.sid !== sc.id) || !G$.TableItems) return;
+        if (!G$.TableItems) return;
         if (tm[1] === 'take') return G$.TableItems.netTake(tm[2], Number(tm[3]), e.charId, e.name, tm[4]);
-        return G$.TableItems.stash(
-          sc.tokens.find(q => q.id === tm[2]),
-          tm[3]
-        );
+        return G$.TableItems.stash((t => (t && !t.hidden && t.layer !== 'gm' ? t : null))(sc.tokens.find(q => q.id === tm[2])), tm[3]);
       }
       // щелчок игрока по значку двери: незапертая и не тайная дверь открывается или закрывается
       if (/^door:/.test(String(e.id || ''))) {
@@ -874,7 +907,7 @@ if (has())
         }
         return;
       }
-      if (K && K.zoneClick && sc && (!e.sid || e.sid === sc.id)) K.zoneClick(e.id, e.charId);
+      if (K && K.zoneClick && sc && (!e.sid || e.sid === sc.id)) K.zoneClick(e.id, e.charId, true);
       return;
     }
     // цели другого участника — уголки его цветом
