@@ -131,7 +131,20 @@ const FLOOR_STYLES = [
 for (const [k, n, c] of FLOOR_STYLES) for (let i = 1; i <= c; i++) FLOORS.push([`${k}-${i}`, `${n}: ${i}`]);
 // картинки: загружаются один раз; нет файла — null (без повторных попыток)
 const IMG = new Map();
+// какие картинки есть (assets/assets-index.json): нет в списке — не запрашивается (без ошибок 404)
+let HAVE = null;
+(typeof api !== 'undefined' && api.assetJson ? api.assetJson('assets/assets-index.json') : Promise.reject())
+  .then(j => {
+    HAVE = new Set(
+      Object.values(j || {})
+        .flat()
+        .map(p => 'assets/' + p)
+    );
+    document.dispatchEvent(new CustomEvent('vtt-tex'));
+  })
+  .catch(() => (HAVE = null));
 function tex(path) {
+  if (!HAVE || !HAVE.has(path)) return null;
   let r = IMG.get(path);
   if (!r) {
     const i = new Image();
