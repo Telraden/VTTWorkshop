@@ -1026,7 +1026,24 @@ const DND = (() => {
     };
     draw();
   }
+  // долгий отдых (SRD 5.2): хиты, ячейки, магия договора, спасброски от смерти, все кости хитов; истощение −1
+  function longRest(D) {
+    const hp = (D.hp = D.hp || { lost: 0, temp: 0 });
+    hp.lost = 0;
+    hp.temp = 0;
+    D.slotsUsed = Array(9).fill(0);
+    D.pactUsed = 0;
+    D.death = { s: 0, f: 0 };
+    D.hdUsed = 0;
+    D.hdBy = {};
+    const ex = Conds.has(D, 'exhaustion');
+    if (ex) {
+      ex.n = (ex.n || 1) - 1;
+      if (ex.n <= 0) Conds.remove(D, 'exhaustion');
+    }
+  }
   return {
+    longRest,
     featPre,
     mcReq,
     mcCheck,

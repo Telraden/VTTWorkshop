@@ -6,6 +6,7 @@ import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { Facing } from './table-facing.js';
+import { sideOf } from './token-side.js';
 import {
   coverByShare,
   rangeModBy,
@@ -317,7 +318,7 @@ function makeAttack(T) {
         q !== t &&
         q !== g &&
         !q.hidden &&
-        !!q.charId === !!t.charId &&
+        sideOf(q) === sideOf(t) &&
         acts(q) &&
         adj(q, reachOf(q)) &&
         flankLine(tc(t), tc(q), [g.x, g.y, sz(g), sz(g)])
@@ -831,7 +832,14 @@ function makeAttack(T) {
         pelM = close ? Math.max(1, Math.floor(a.pellets / 2)) : 1,
         effShots = a.pellets > 1 && !close ? shots * a.pellets : shots,
         rofB = a.ranged ? rofBonus(effShots) : 0,
-        extra = [aimB && `прицеливание ${sign(aimB)}`, evalB && `оценка ${sign(evalB)}`, rofB && `очередь ${sign(rofB)}`]
+        // состояния атакующего (лежит, ослеплен, схвачен…) — так же, как у броска из листа
+        cndA = Conds.gurps(ch.data, a.ranged ? 'ratk' : 'atk', 'dx') || 0,
+        extra = [
+          aimB && `прицеливание ${sign(aimB)}`,
+          evalB && `оценка ${sign(evalB)}`,
+          rofB && `очередь ${sign(rofB)}`,
+          cndA && `состояния ${sign(cndA)}`,
+        ]
           .filter(Boolean)
           .join(', '),
         auto = (a.ranged ? r.range + r.sm + (r.post ? r.post[1] : 0) : r.smM) + lp,
@@ -842,7 +850,7 @@ function makeAttack(T) {
         [fx, fy] = tc(t),
         [gx, gy] = tc(g),
         fo = Facing.on() ? Facing.offense(t, fx, fy, gx, gy, !!a.ranged) : { mod: 0, cap: null, note: '' },
-        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod,
+        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA,
         tg1 = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
         tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
         roll = d6() + d6() + d6(),
@@ -1058,6 +1066,7 @@ function makeAttack(T) {
       // Вплотную (в пределах 1 клетки) по парализованному или бессознательному попадание — критическое
       let advNote = '',
         autoCrit = false,
+        dmod = 0,
         roll = d20();
       if (a.kind === 'd20') {
         const ah = ch.data,
@@ -1067,6 +1076,8 @@ function makeAttack(T) {
           why = [];
         const A = Conds.dnd(ah, 'atk');
         if (A.adv) (sg.add(A.adv), why.push(...(A.why || [])));
+        // поправка к d20 от состояний атакующего (истощение) — как у броска из листа
+        dmod = Number(A.mod) || 0;
         const on = id => Conds.has(th, id);
         for (const id of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'])
           if (on(id)) (sg.add(1), why.push('цель: ' + id));
@@ -1080,7 +1091,7 @@ function makeAttack(T) {
         }
         autoCrit = near && (on('paralyzed') || on('unconscious'));
       }
-      const tot = roll + a.hit + bs;
+      const tot = roll + a.hit + bs + dmod;
       let deg = tot >= ac ? 2 : 1;
       if (a.kind === 'pf2') {
         deg = tot >= ac + 10 ? 3 : tot >= ac ? 2 : tot <= ac - 10 ? 0 : 1;
@@ -1093,7 +1104,7 @@ function makeAttack(T) {
       }
       if (deg === 0) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
       L.push(
-        HTM`${AN}: d20 = ${roll}${advNote} ${sign(a.hit + bs)} = ${tot} против КД ${ac}${
+        HTM`${AN}: d20 = ${roll}${advNote} ${sign(a.hit + bs)}${dmod ? ` (состояния ${sign(dmod)})` : ''} = ${tot} против КД ${ac}${
           cov ? ` (укрытие +${cov}${MC && MC.why ? ': ' + MC.why : ''})` : ''
         }${flank ? ` (фланг −2${flBy ? ' с «' + flBy + '»' : ''})` : ''}${note} \
           — ${['критический промах', 'промах', 'попадание', 'критическое попадание'][deg]}.`

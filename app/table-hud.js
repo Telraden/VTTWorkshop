@@ -4,6 +4,7 @@ import { HTM, $, esc, icon, toast } from './util.js';
 import { Conds } from './conds.js';
 import { MAN, manText } from './combat.js';
 import { tbIcon } from './table-pop.js';
+import { combatSide } from './token-side.js';
 // Стол: круговое меню токена (правый щелчок), как HUD токена в Foundry.
 // Слева — высота над полом (▲ ▼), передний и задний план, настройки токена; сверху — вторая полоска (ЕУ, мана), снизу — хиты;
 // справа — спрятать от игроков, состояния и эффекты, маневр GURPS, цель, в бой и из боя, прочие действия.
@@ -243,7 +244,7 @@ function makeHud(T) {
       if (C.active === t.id) C.active = null;
       toast(`${t.name || 'Токен'}: из боя`);
     } else {
-      C.list.push({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false });
+      C.list.push({ tid: t.id, side: combatSide(t), acted: false });
       toast(`${t.name || 'Токен'}: в бою (участников ${combatOrder().length})`);
     }
   }

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, Ammo, Dice, Inv, dmgMin, esc, icon, rollAny, rollLog, setTheme, sign, toast, askOk } from './util.js';
+import { HTM, $, $$, Ammo, Dice, Inv, dmgMin, esc, gurpsHurt, icon, rollAny, rollLog, setTheme, sign, toast, askOk } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
 import { Campaign } from './campaign.js';
@@ -1458,6 +1458,9 @@ const GSheet = (() => {
       title: 'Урон: ' + title,
       expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
       ...dmgMin(str),
+      // тип и делитель брони: «Нанести» в чате считает травму по СП цели и части тела
+      hurt: gurpsHurt(str, 'torso'),
+      ...(C && C.id ? { cid: C.id } : {}),
     });
   }
   function render(root, sys, c, saveFn, rer) {

@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$, reg } from './reg.js';
-import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, icon, rollAny, rollConfirm, toast } from './util.js';
+import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, gurpsHurt, icon, rollAny, rollConfirm, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 // Стол: панель быстрых действий внизу (как панель макросов Foundry). 10 наборов по 10 ячеек; клавиши 1…0 — ячейки текущего набора,
 // Shift+цифра или колесо мыши над панелью — набор. На ячейку перетаскивают кнопку броска с листа (в любом окне) или из окна персонажа,
@@ -76,7 +76,13 @@ function fromButton(b) {
       kind: 'roll',
       name: title,
       charId: cid,
-      spec: { kind: 'expr', title, expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`, ...dmgMin(d.gdmg) },
+      spec: {
+        kind: 'expr',
+        title,
+        expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
+        ...dmgMin(d.gdmg),
+        hurt: gurpsHurt(d.gdmg, 'torso'),
+      },
     };
   }
   if (d.qg) {

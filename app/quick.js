@@ -500,6 +500,7 @@ const Quick = (() => {
                 title: `Урон: ${a.name}`,
                 expr: a.mul > 1 ? `(${a.dmg})*${a.mul}` : a.dmg,
                 ...(g ? { ...dmgMin(raw), hurt: { g: 1, type: a.type, div: a.div || 1, loc: LC[0] } } : {}),
+                cid: X.c.id,
               }
             : null;
         return HTM`<div class="qw-arow"><span title="${esc(a.name)}">${esc(a.name)}</span><button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${

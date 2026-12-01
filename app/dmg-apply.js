@@ -23,7 +23,9 @@ function safeHurt(h) {
     ...(/^(phys|fire|frost|nature|arcane|shadow|holy)$/.test(h.sch || '') ? { sch: h.sch, av: 1 } : {}),
   };
 }
-const tableOn = () => !!(!TS.player && TS.sc && TS.root && TS.root.isConnected && G$.Table && G$.Table.kit && G$.Table.kit.hpTok);
+// у сетевого игрока свой стол тоже годится: без разрешения «Урон по целям» ведущий получает просьбу, а не правку
+const tableOn = () =>
+  !!((!TS.player || TS.netp) && TS.sc && TS.root && TS.root.isConnected && G$.Table && G$.Table.kit && G$.Table.kit.hpTok);
 // на кого пойдет урон: цели (T), иначе выделенные токены
 function targets() {
   if (!tableOn()) return [];
@@ -41,7 +43,21 @@ const gurpsChar = ch => {
 function injuryOf(t, v, h) {
   const ch = t.charId && TS.chars[t.charId],
     S = gurpsChar(ch);
-  if (!h || !h.g || !h.type || (ch && !S)) return { inj: v, txt: `${v}` };
+  if (!h || !h.g || !h.type || (ch && !S)) {
+    // D&D: сопротивление ½ (вниз), уязвимость ×2, иммунитет 0; PF2: + слабость, − сопротивление — поля цели, как у атаки со стола
+    let x = v,
+      why = '';
+    if (t.dmul === 'half' || t.dmul === 'double' || t.dmul === 'immune') {
+      x = t.dmul === 'half' ? Math.floor(v / 2) : t.dmul === 'double' ? v * 2 : 0;
+      why = { half: 'сопротивление', double: 'уязвимость', immune: 'иммунитет' }[t.dmul];
+    } else if (Number(t.pfweak) || Number(t.pfres)) {
+      const wk = Number(t.pfweak) || 0,
+        rs = Number(t.pfres) || 0;
+      x = Math.max(0, v + wk - rs);
+      why = [wk ? 'слабость +' + wk : '', rs ? 'сопротивление −' + rs : ''].filter(Boolean).join(', ');
+    }
+    return { inj: x, txt: why ? `${why}: ${v} → ${x}` : `${v}` };
+  }
   const loc = h.loc || 'torso',
     dr = S ? GURPS4.drAt(ch.data, loc, h.type) : Number(t.dr) || 0,
     P = S && GURPS4.targetProps ? GURPS4.targetProps(ch.data, loc) : { flex: !!t.flex, tol: t.tol || '' },
@@ -154,7 +170,13 @@ function defOptions(tgtId, atkId, ranged, natural) {
   }
   // тотальная защита: +2 к выбранной
   for (const k of Object.keys(D)) if (man === 'aod_' + k && D[k] != null) D[k] += 2;
-  return { name: g.name || 'Цель', D, why, note, ch };
+  // финт этого атакующего (маневр на столе): защита цели ниже на запас финта, действует на одну атаку
+  const feint = !!(a && g.feint && g.feint.by === a.id && Number(g.feint.n));
+  if (feint) {
+    for (const k of Object.keys(D)) if (D[k] != null) D[k] -= Number(g.feint.n);
+    note = [note, `Финт: защита −${g.feint.n}.`].filter(Boolean).join(' ');
+  }
+  return { name: g.name || 'Цель', D, why, note, ch, g, feint };
 }
 const T0 = () => G$.Table.kit;
 export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, targets as hurtTargets, tgtName };

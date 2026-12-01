@@ -2,6 +2,7 @@ import { TS, dropToken, layRow } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { Conds } from './conds.js';
+import { combatSide, charSide } from './token-side.js';
 // Стол: несколько выбранных токенов (рамка мышью, Shift+щелчок) и действия над группой; статисты — сразу несколько,
 // значения по умолчанию сцены, заготовки статистов; цели атаки по клавише T; «Повержен автоматически».
 // T — доступ к состоянию и функциям стола.
@@ -137,7 +138,7 @@ function makeMulti(T) {
       await T.need([cid]);
       const c = chars[cid];
       if (!c) return toast('Персонаж не найден');
-      return T.addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1 }, [x, y]);
+      return T.addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1, ...charSide(c) }, [x, y]);
     }
     const m = TS.mooks.find(q => q.id === mk);
     if (m) addMooks(1, [x, y], m);
@@ -208,7 +209,19 @@ function makeMulti(T) {
     for (const t of TS.sc.tokens) {
       if (t.party) continue;
       const v = hpLeft(t);
-      if (v == null || v > 0) continue;
+      if (v == null) continue;
+      // вылечили выше нуля: снимается только то, что поставлено здесь автоматически (свое ведущего не трогается)
+      if (v > 0) {
+        const c0 = t.charId && chars[t.charId],
+          h0 = c0 ? c0.data : t;
+        if (h0.autoDown) {
+          if (Conds.has(h0, h0.autoDown)) Conds.remove(h0, h0.autoDown);
+          delete h0.autoDown;
+          if (c0) api.charSave(c0);
+          out.push(`${t.name || 'Токен'}: снова в строю`);
+        }
+        continue;
+      }
       const ch = t.charId && chars[t.charId],
         eng = Conds.eng(ch ? ch.system : TS.sc.csys),
         h = ch ? ch.data : t,
@@ -217,11 +230,12 @@ function makeMulti(T) {
       if (!down || Conds.has(h, down.id)) continue;
       for (const k of COMBAT_CONDS) if (Conds.has(h, k)) Conds.remove(h, k);
       Conds.add(eng, h, down.id);
+      h.autoDown = down.id;
       delete t.man;
       if (ch) api.charSave(ch);
       out.push(`${t.name || 'Токен'}: ${down.name.toLowerCase()}`);
     }
-    if (out.length) toast('Повержен: ' + out.join('; '));
+    if (out.length) toast(out.join('; ').replace(/^/, out.some(x => !/снова в строю/.test(x)) ? 'Повержен: ' : ''));
     return out;
   }
   // токен выбыл из боя: хиты на нуле при «Повержен автоматически» или состояние без сознания или смерти
@@ -232,6 +246,18 @@ function makeMulti(T) {
     if (!TS.sc.autoDown) return false;
     const v = hpLeft(t);
     return v != null && v <= 0;
+  }
+  // умирающий персонаж D&D и PF2e ход не пропускает: в свой ход он бросает спасбросок от смерти или проверку восстановления
+  function dyingActs(t) {
+    const ch = t.charId && chars[t.charId];
+    if (!ch || !['dnd2024', 'pf2e'].includes(ch.system)) return false;
+    const d = ch.data || {};
+    if (Conds.has(d, 'dead')) return false;
+    if (ch.system === 'dnd2024') {
+      const dd = d.death || {};
+      return (Number(dd.f) || 0) < 3 && (Number(dd.s) || 0) < 3 && (hpLeft(t) ?? 1) <= 0;
+    }
+    return Number(d.dying) > 0;
   }
   // ---------- действия над группой ----------
   function groupHTML() {
@@ -267,17 +293,28 @@ function makeMulti(T) {
       toast(`${k === 'dmg' ? 'Урон' : 'Лечение'} ${n}: ${G.length} ток.`);
     }
     if (k === 'cond') {
-      const id = TS.gmC || (Conds.list(Conds.eng(TS.sc.csys))[0] || {}).id;
+      const e0 = Conds.eng(TS.sc.csys),
+        id = TS.gmC || (Conds.list(e0)[0] || {}).id,
+        nm = ((Conds.list(e0).find(x => x.id === id) || {}).name || '').toLowerCase();
+      let n = 0;
+      const miss = [];
       for (const t of G) {
         const ch = t.charId && chars[t.charId],
           eng = Conds.eng(ch ? ch.system : TS.sc.csys),
           h = ch ? ch.data : t,
-          d = Conds.def(eng, id) || Conds.list(eng).find(x => x.id === id);
-        if (!d || Conds.has(h, d.id)) continue;
+          L = Conds.list(eng),
+          // у токена другой системы — такое же состояние по id или по названию; нет такого — пропуск (не «?»)
+          d = L.find(x => x.id === id) || (nm && L.find(x => String(x.name || '').toLowerCase() === nm));
+        if (!d) {
+          miss.push(t.name || 'токен');
+          continue;
+        }
+        if (Conds.has(h, d.id)) continue;
         Conds.add(eng, h, d.id);
+        n++;
         if (ch) await api.charSave(ch);
       }
-      toast('Состояние поставлено: ' + G.length);
+      toast('Состояние поставлено: ' + n + (miss.length ? `. Нет такого состояния в системе: ${miss.join(', ')}` : ''));
     }
     if (k === 'combat') {
       const C = TS.sc.combat;
@@ -291,7 +328,7 @@ function makeMulti(T) {
       let add = 0;
       for (const t of G)
         if (!t.party && !C.list.some(x => x.tid === t.id)) {
-          C.list.push({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false });
+          C.list.push({ tid: t.id, side: combatSide(t), acted: false });
           add++;
         }
       toast(add ? `В бою: +${add}` : 'Все выбранные уже в бою');
@@ -328,6 +365,7 @@ function makeMulti(T) {
     target,
     autoDown,
     isDown,
+    dyingActs,
     groupHTML,
     groupAct,
   };

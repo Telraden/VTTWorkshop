@@ -640,8 +640,8 @@ const DSheet = (() => {
         });
         return;
       }
-      const hp = (D.hp = D.hp || { lost: 0, temp: 0 }),
-        k = K();
+      D.hp = D.hp || { lost: 0, temp: 0 };
+      const k = K();
       if (ds.dhp) {
         // «−» — урон 1 (сперва временные хиты), «+» — лечение 1 (выше 0 — сброс спасбросков от смерти)
         if (Number(ds.dhp) > 0) E.damage(S, D, 1);
@@ -734,19 +734,8 @@ const DSheet = (() => {
         return save(true);
       }
       if (ds.drest === 'long') {
-        hp.lost = 0;
-        hp.temp = 0;
-        D.slotsUsed = Array(9).fill(0);
-        D.pactUsed = 0;
-        D.death = { s: 0, f: 0 };
         // SRD 5.2 (2024): долгий отдых возвращает все потраченные кости хитов
-        D.hdUsed = 0;
-        D.hdBy = {};
-        const ex = Conds.has(D, 'exhaustion');
-        if (ex) {
-          ex.n = (ex.n || 1) - 1;
-          if (ex.n <= 0) Conds.remove(D, 'exhaustion');
-        }
+        E.longRest(D);
         toast('Долгий отдых: хиты, ячейки и все кости хитов восстановлены');
         return save(true);
       }

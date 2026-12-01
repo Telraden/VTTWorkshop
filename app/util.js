@@ -33,6 +33,7 @@ import {
 } from './u-base.js';
 import {
   Basket,
+  gurpsHurt,
   Dice,
   TRAY_QUICK,
   die,
@@ -152,6 +153,7 @@ reg({
   Parts: () => Parts,
 });
 export {
+  gurpsHurt,
   HTM,
   cvFont,
   uiFonts,

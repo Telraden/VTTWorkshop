@@ -7,6 +7,7 @@ import { Conds } from './conds.js';
 import { MAN, manText } from './combat.js';
 import { PHASES } from './table-sky.js';
 import { HouseGen } from './house-gen.js';
+import { combatSide, charSide } from './token-side.js';
 // Стол: обработчики нажатий и полей ввода в панелях.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeEvents(T) {
@@ -443,7 +444,7 @@ function makeEvents(T) {
       await need([b.dataset.taddc]);
       const c = chars[b.dataset.taddc];
       if (!c) return toast('Персонаж не найден');
-      return addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1 });
+      return addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1, ...charSide(c) });
     }
     // токен партии: один на сцене; если уже есть — просто выбрать его
     if (b.dataset.tfoe) return G$.FoeMaker && G$.FoeMaker.open();
@@ -717,7 +718,7 @@ function makeEvents(T) {
       let n = 0;
       for (const t of G)
         if (!C.list.some(x => x.tid === t.id)) {
-          C.list.push({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false });
+          C.list.push({ tid: t.id, side: combatSide(t), acted: false });
           n++;
         }
       toast(n ? `В бой добавлено: ${n}` : 'Выбранные уже в бою');
@@ -875,18 +876,24 @@ function makeEvents(T) {
       // порядок по системам сцены: FoM2 — передача хода, остальные — по инициативе (переключается списком «Порядок»)
       C.mode = T.defaultMode();
       // токен партии — общий инвентарь, а не участник боя
-      C.list = TS.sc.tokens.filter(t => !t.party).map(t => ({ tid: t.id, side: t.charId || t.pc ? 'Игроки' : 'Противники', acted: false }));
+      C.list = TS.sc.tokens.filter(t => !t.party).map(t => ({ tid: t.id, side: combatSide(t), acted: false }));
       save();
       return panel();
     }
     if (b.dataset.tcend) {
+      if (C.on && !navigator.webdriver && !(await askOk('Закончить бой? Очередь ходов и раунды сбросятся.', 'Закончить бой'))) return;
       const was = (C.list || []).map(r => TS.sc.tokens.find(t => t.id === r.tid)).filter(Boolean);
       C.on = false;
       C.active = null;
-      // бой окончен: начатые перезарядки заканчиваются, маневры снимаются
+      // бой окончен: начатые перезарядки заканчиваются, маневры снимаются, состояния с отсчетом раундов (шок, прицеливание…) — тоже
       for (const q of TS.sc.tokens) {
         delete q.man;
         if (q.reload) await reloadDone(q);
+        const qc = q.charId && chars[q.charId],
+          h = qc ? qc.data : q,
+          tmp = Conds.get(h).filter(c => Number(c.rounds) > 0);
+        for (const c of tmp) Conds.remove(h, c.id);
+        if (tmp.length && qc) api.charSave(qc);
       }
       save();
       panel();
@@ -930,6 +937,22 @@ function makeEvents(T) {
         if (!ev.target.closest('[data-aftgo]')) return;
         const m = total();
         if (!m) return toast('Никто ничем не занят: время не сдвинуто');
+        // долгий отдых восстанавливает персонажей D&D и PF2e так же, как кнопка отдыха в листе
+        const rested = [];
+        for (const s of box.querySelectorAll('[data-aft]')) {
+          if (Number(s.value) < 480) continue;
+          const t = TS.sc.tokens.find(x => x.id === s.dataset.aft),
+            ch = t && t.charId && chars[t.charId];
+          if (!ch) continue;
+          const S = G$.Sys.now(ch.system),
+            E = S && G$.Sys.eng(S);
+          if (ch.system === 'dnd2024' && E && E.longRest) E.longRest(ch.data);
+          else if (ch.system === 'pf2e' && E && E.rest) E.rest(S, ch.data);
+          else continue;
+          await api.charSave(ch);
+          rested.push(ch.name);
+        }
+        if (rested.length) toast('Долгий отдых: ' + rested.join(', '));
         if (!TS.store.camp || !T.travel || !T.travel.addHours) return toast('Сцена без кампании: календаря нет, время не сдвинуто', 'bad');
         await T.travel.addHours(m / 60);
         toast(`Прошло: ${m >= 60 ? m / 60 + ' ч' : m + ' мин'}`);
@@ -951,11 +974,13 @@ function makeEvents(T) {
         // порядок хода GURPS: базовая скорость, при равенстве ЛВ, затем случай (Basic Set, с. 363)
         const dq = engOf(t).defOf(G$.Sys.now(ch.system), ch.data);
         r.init = Math.round((dq.bs * 100 + dq.dx / 100 + Math.random() / 1000) * 1000) / 1000;
+        r.gk = 1;
         if (!quiet) toast(`${t.name}: ход по базовой скорости ${dq.bs} (при равенстве — по ЛВ ${dq.dx})`);
       } else if (!ch && (TS.sc.csys === 'gurps4' || TS.sc.tokens.some(q => q.charId && gurpsTok(q)))) {
         // статист в бою GURPS: базовая скорость — из поля «поправка» (пусто — 5)
         const bsv = Number(r.mod) || 5;
         r.init = Math.round((bsv * 100 + 0.1 + Math.random() / 1000) * 1000) / 1000;
+        r.gk = 1;
         if (!quiet)
           toast(`${t.name}: ход по базовой скорости ${bsv}${r.mod ? '' : ' (впиши базовую скорость статиста в поле «±» рядом с ним)'}`);
       } else {
@@ -1039,7 +1064,7 @@ function makeEvents(T) {
     if (b.dataset.tcnext || b.dataset.tcnext2) {
       // поверженные (без сознания, мертвы; при «Повержен автоматически» — хиты на нуле) ход пропускают
       const tok = x => TS.sc.tokens.find(q => q.id === x.tid),
-        alive = x => tok(x) && !T.multi.isDown(tok(x)),
+        alive = x => tok(x) && (!T.multi.isDown(tok(x)) || T.multi.dyingActs(tok(x))),
         order = combatOrder(),
         name = x => (tok(x) || {}).name || 'Токен';
       // ход еще никому не передан: начинает первый в очереди
@@ -1622,8 +1647,16 @@ function makeEvents(T) {
       return save();
     }
     if (t.dataset.tcinit) {
-      for (const r of T.initGroup(t.dataset.tcinit)) r.init = t.value === '' ? null : Number(t.value);
+      // GURPS: в поле — базовая скорость; ключ очереди (скорость ×100 + доли ЛВ и случая) пересчитывается
+      for (const r of T.initGroup(t.dataset.tcinit))
+        r.init =
+          t.value === ''
+            ? null
+            : r.gk && r.init != null
+              ? Math.round((Number(t.value) * 100 + (Number(r.init) - Math.floor(Number(r.init)))) * 1000) / 1000
+              : Number(t.value);
       save();
+      panel();
       return;
     }
     if (t.dataset.tcsk && fin) {

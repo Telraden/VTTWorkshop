@@ -8,6 +8,14 @@ import { Conds } from './conds.js';
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
+  // ход токена: он сам или член его группы с общей инициативой
+  const turnMine = t => {
+    const C = TS.sc.combat;
+    if (!C || !C.active) return true;
+    if (C.active === t.id) return true;
+    const G = (T.initGroup && T.initGroup(C.active)) || [];
+    return G.some(x => x.tid === t.id);
+  };
   const bbox = (...a) => T.bbox(...a),
     moveBlockers = (...a) => T.moveBlockers(...a),
     cast = (...a) => T.cast(...a),
@@ -361,7 +369,7 @@ function makeInput(T) {
       !t.locked &&
       !TS.netp &&
       !e.ctrlKey &&
-      (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id))
+      (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && !turnMine(t)))
     ) {
       panel();
       draw();
@@ -377,10 +385,10 @@ function makeInput(T) {
       t &&
       TS.netp &&
       netOwn(t) &&
-      (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id))
+      (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && !turnMine(t)))
     )
       toast('Сейчас двигаться нельзя: ход уйдет ведущему запросом, он решит');
-    if (t && TS.sc.moveRule === 'warn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id)
+    if (t && TS.sc.moveRule === 'warn' && TS.sc.combat.on && TS.sc.combat.active && !turnMine(t))
       toast(`${t.name || 'Токен'}: сейчас не его ход`, 'bad');
     // игрок: токен партии открывает окно партии — состав и общий инвентарь (взять, положить)
     if (t && TS.netp && t.party && !netOwn(t) && G$.Net && G$.Net.partyPop) {
@@ -871,6 +879,13 @@ function makeInput(T) {
     // фокус в поле (командная строка, числа панели): Enter и Backspace принадлежат полю, а не прокладке маршрута
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
     if (T.travel.key(e)) return;
+    // ход в бою: PageDown — следующий (завершить ход), PageUp — ход назад; Ctrl+PageDown/PageUp остаются за вкладками
+    if ((e.key === 'PageDown' || e.key === 'PageUp') && !e.ctrlKey && !e.metaKey && !TS.player && TS.sc.combat && TS.sc.combat.on) {
+      e.preventDefault();
+      const btn = document.createElement('button');
+      btn.dataset[e.key === 'PageDown' ? 'tcnext' : 'tcprev'] = '1';
+      return T.onClick({ target: btn, preventDefault() {}, stopPropagation() {} });
+    }
     // отмена и повтор правок сцены: токены, стены, рисунки, свет, туман
     if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !TS.player) {
       e.preventDefault();

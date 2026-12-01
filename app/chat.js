@@ -452,6 +452,11 @@ document.addEventListener('click', e => {
       o = m && defOptions(m.tgt, m.atk, m.rng, m.nat),
       k = db.dataset.chdef;
     if (!o || o.D[k] == null || o.why[k]) return;
+    // финт израсходован этой защитой
+    if (o.feint && o.g) {
+      delete o.g.feint;
+      if (G$.Table && G$.Table.kit && G$.Table.kit.save) G$.Table.kit.save();
+    }
     return rollAny({
       kind: 'gurps',
       title: `${o.name}: ${DEFN[k].toLowerCase()}`,

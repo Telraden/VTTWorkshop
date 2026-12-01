@@ -155,8 +155,21 @@ function atkNow(spec) {
   else if (out.atk === out.tgt) delete out.atk;
   return out;
 }
+// урон АвПП: школа атакующего (выбор у его токена, описание заклинания или предмета) — для «Нанести» из чата
+function hurtSchool(spec) {
+  const h = spec.hurt;
+  if (!h || h.sch || !spec.cid || !G$.AvSchools || !G$.Table || !G$.Table._dbg) return spec;
+  const D = G$.Table._dbg(),
+    ch = (D.chars || {})[spec.cid];
+  if (!ch || ch.system !== 'avpp') return spec;
+  const at = D.sc && D.sc.tokens.find(t => t.charId === spec.cid),
+    name = String(spec.title || '')
+      .replace(/^Урон:\s*/, '')
+      .replace(/\s*\([^)]*\)$/, '');
+  return { ...spec, hurt: { ...h, sch: G$.AvSchools.schoolOf(at || {}, { name }, ch), av: 1 } };
+}
 function rollAny(spec) {
-  spec = atkNow(spec);
+  spec = hurtSchool(atkNow(spec));
   const k = spec.kind || 'expr';
   // исходное умение (до поправок) и поправки по одной — для записи в чате
   const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
@@ -327,7 +340,7 @@ function showRoll() {
   if (r.spec && r.spec.dmg && !/провал/i.test(verdict || ''))
     $('#dTotal').insertAdjacentHTML(
       'beforeend',
-      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title.replace(/: атака$/, ''))}" data-rolldloc="${esc(r.spec.dloc || '')}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
+      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title.replace(/: атака$/, ''))}" data-rolldloc="${esc(r.spec.dloc || '')}" data-rolldatk="${esc(r.spec.atk || '')}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
     );
   $('#dDetail').textContent = [r.detail, r.notes.join('. ')].filter(Boolean).join('. ');
   // итог можно перетащить на токен на столе или на строку трекера: число снимется с хитов (как в Fantasy Grounds)

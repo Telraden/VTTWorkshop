@@ -647,7 +647,25 @@ async function reloadChar(id) {
 }
 // стол игрока: правки со стола (свой токен, урон по цели, инициатива) и конец своего хода. Решает ведущий: свое — применяется,
 // чужое — урон или лечение по разрешению «Урон по целям» или кнопкой «Применить»
-const PATCH_FIELDS = ['face', 'man', 'reload', 'aimAt', 'evalAt', 'tdef', 'tloc', 'tgcov', 'tgcovdr', 'tgt', 'shots', 'elev'];
+const PATCH_FIELDS = [
+  'face',
+  'man',
+  'reload',
+  'aimAt',
+  'evalAt',
+  'tdef',
+  'tloc',
+  'tgcov',
+  'tgcovdr',
+  'tgt',
+  'tshots',
+  'tflank',
+  'tschool',
+  'tcov',
+  'tfk',
+  'tfd',
+  'elev',
+];
 // значение поля из сети: числа, короткие строки без разметки, да/нет, пусто; объекты — из таких же значений (не глубже 2)
 function safeVal(v, depth = 0) {
   if (v === null || v === undefined || typeof v === 'boolean') return { ok: true, v };

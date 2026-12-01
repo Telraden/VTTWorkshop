@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { TS, combatOrder } from './table-state.js';
-import { Ammo, Dice, esc, icon, uid } from './util.js';
+import { Ammo, Dice, esc, icon, rollAny, uid } from './util.js';
 // Ход в бою на столе: напоминания в начале хода, таймер хода и журнал боев для итогов сессии.
 // Раз в 400 мс смотрит на бой открытой сцены (как sound.js смотрит на смену сцены): сам стол не меняется.
 // Напоминание собирается только из того, что приложение уже отслеживает: состояния и их срок (conds.js), концентрация,
@@ -73,7 +73,13 @@ function notes(t, sc = TS.sc) {
   }
   const hp = hpOf(t);
   if (hp && hp.hp <= 0) out.push(['Хиты на нуле или ниже', true]);
-  if (ch && Number(ch.data.dying) > 0) out.push([`При смерти: ${ch.data.dying}`, true]);
+  if (ch && Number(ch.data.dying) > 0) out.push([`При смерти: ${ch.data.dying} — проверка восстановления`, true]);
+  // D&D: на нуле хитов — спасбросок от смерти (кнопка в листе, раздел хитов)
+  if (ch && ch.system === 'dnd2024' && hp && hp.hp <= 0) {
+    const dd = ch.data.death || {};
+    if ((Number(dd.f) || 0) < 3 && (Number(dd.s) || 0) < 3)
+      out.push([`Спасбросок от смерти: успехов ${Number(dd.s) || 0}, провалов ${Number(dd.f) || 0}`, true]);
+  }
   return out;
 }
 // заметка у токена: поверх стола, мышь не перехватывает, сама уходит
@@ -206,7 +212,10 @@ function turnEnd(sc, id) {
     ch = charOf(t),
     h = ch ? ch.data : t;
   if (!t || G$.Conds.eng(ch ? ch.system : sc.csys) !== 'pf2e' || !G$.Conds.has(h, 'persistent')) return;
-  const d = 1 + Math.floor(Math.random() * 20),
+  // бросок виден в журнале бросков, как все остальные
+  const d =
+      Number(rollAny({ kind: 'expr', expr: '1d20', title: 'Чистая проверка КС 15: продолжительный урон', who: t.name || '' })) ||
+      1 + Math.floor(Math.random() * 20),
     ok = d >= 15;
   if (ok) G$.Conds.remove(h, 'persistent');
   if (G$.Chat)
@@ -235,6 +244,12 @@ function tick() {
   logTick(sc);
   const C = sc.combat,
     key = C.on && C.active ? [sc.id, sc.enc || '', C.round, C.active].join('|') : '';
+  // зоны «каждый раунд»: по смене номера раунда, даже если ход никому не передан («Передача хода», «Следующий раунд»)
+  if (C.on && last !== undefined && lastRound && C.round > lastRound) {
+    const K1 = kit();
+    if (K1 && K1.zonesWhen) K1.zonesWhen('round');
+  }
+  lastRound = C.on ? C.round : 0;
   if (key !== last) {
     const first = last === undefined,
       prevId = !first && last ? last.split('|')[3] : '';
@@ -247,8 +262,6 @@ function tick() {
     // зоны «в начале хода» и «каждый раунд»
     const K0 = kit();
     if (ta && K0 && K0.zonesWhen) K0.zonesWhen('turn', ta);
-    if (key && !first && K0 && K0.zonesWhen && C.round !== lastRound) K0.zonesWhen('round');
-    lastRound = C.round;
     if (ta && ta.snd && G$.Sound && G$.Sound.play) G$.Sound.play('fx:' + ta.snd);
     // регенерация и быстрое лечение: в начале хода — плюс N хитов
     if (ta) {

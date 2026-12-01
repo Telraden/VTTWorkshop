@@ -1480,7 +1480,27 @@ const Table = (() => {
   }
   // правки игрока на своей копии сцены → ведущему: свой токен (место, направление, маневр, цель…), урон по чужим — запросом,
   // инициатива своих. Ведущий применяет разрешенное и рассылает стол — остальное само вернется как было
-  const NET_FIELDS = ['x', 'y', 'face', 'man', 'reload', 'aimAt', 'evalAt', 'tdef', 'tloc', 'tgcov', 'tgcovdr', 'tgt', 'shots', 'elev'];
+  const NET_FIELDS = [
+    'x',
+    'y',
+    'face',
+    'man',
+    'reload',
+    'aimAt',
+    'evalAt',
+    'tdef',
+    'tloc',
+    'tgcov',
+    'tgcovdr',
+    'tgt',
+    'tshots',
+    'tflank',
+    'tschool',
+    'tcov',
+    'tfk',
+    'tfd',
+    'elev',
+  ];
   let netSaveT = null;
   function netSave() {
     // стол, пришедший посреди перетаскивания: если за 1,5 с не придет свежий, применяется отложенный

@@ -9,7 +9,9 @@ import { TableProps } from './table-props.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { d20, d6, dF, fTxt } from './combat.js';
-import { SIDES, sideDef, sideName } from './token-side.js';
+import { SIDES, combatSide, sideDef, sideName } from './token-side.js';
+// инициатива в трекере: у GURPS ключ очереди — скорость ×100 с долями ЛВ и случая, показывается базовая скорость
+const initShow = r => (r.init == null ? '' : r.gk ? String(Math.floor(Number(r.init)) / 100) : String(r.init));
 import { Enc } from './table-enc.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { bagOf, takeOut, putTo, stashPut, qtyOf } from './inv-move.js';
@@ -759,8 +761,8 @@ function makePanels(T) {
                 ? ib('tcroll', r.tid, icon('dice'), 'Бросок инициативы')
                 : '<span class="muted">—</span>'
               : my
-                ? `<input type="number" data-tcinit="${r.tid}" value="${esc(String(r.init))}" title="Инициатива" aria-label="Инициатива">`
-                : `<b>${esc(String(r.init))}</b>`
+                ? `<input type="number" step="any" data-tcinit="${r.tid}" value="${esc(initShow(r))}" title="${r.gk ? 'Базовая скорость (при равенстве ходит тот, у кого выше ЛВ)' : 'Инициатива'}" aria-label="Инициатива">`
+                : `<b>${esc(initShow(r))}</b>`
           }</div></li>`;
         })
         .join('')}</ul>${
@@ -796,11 +798,11 @@ function makePanels(T) {
           }</div><div class="tb-ct-v">${
             r.init == null || r.init === ''
               ? ib('tcroll', r.tid, icon('dice'), 'Бросок инициативы' + (many ? ' (один на группу)' : ''))
-              : `<input type="number" data-tcinit="${r.tid}" value="${esc(String(r.init))}" title="Инициатива: впиши сам или очисти и брось кубиком" aria-label="Инициатива">`
+              : `<input type="number" data-tcinit="${r.tid}" value="${esc(initShow(r))}" step="any" title="${r.gk ? 'Базовая скорость' : 'Инициатива'}: впиши сам или очисти и брось кубиком" aria-label="Инициатива">`
           }</div></li>`;
         })
         .join('')}</ul>
-      <div class="tb-ct-nav"><button type="button" class="x" data-tcprev="1" title="Вернуть ход предыдущему" aria-label="Ход назад">${icon('u-chevron-left')}</button><button type="button" class="btn sm" data-tcnext="1" title="${C.active ? 'Отметить ход сделанным и передать следующему' : 'Ход еще никому не передан: начать с первого в очереди'}">${
+      <div class="tb-ct-nav"><button type="button" class="x" data-tcprev="1" title="Вернуть ход предыдущему (PageUp)" aria-label="Ход назад">${icon('u-chevron-left')}</button><button type="button" class="btn sm" data-tcnext="1" title="${C.active ? 'Отметить ход сделанным и передать следующему (PageDown)' : 'Ход еще никому не передан: начать с первого в очереди (PageDown)'}">${
         !C.active ? 'Начать с первого' : C.mode === 'init' ? 'Следующий' : 'Завершить ход'
       }</button><button type="button" class="btn ghost sm" data-tcend="1">Закончить бой</button></div>
       <details class="tb-menu tb-fold tb-ct-set" data-fold="ctset"${(TS.ui.fold || {}).ctset ? ' open' : ''}><summary>Настройки боя и общие броски</summary><div>
@@ -1569,7 +1571,7 @@ function makePanels(T) {
     TS.sel = t;
     TS.multi = [];
     TS.dirtyVis = true;
-    if (TS.sc.combat.on && !t.party) TS.sc.combat.list.push({ tid: t.id, side: t.charId ? 'Игроки' : 'Противники', acted: false });
+    if (TS.sc.combat.on && !t.party) TS.sc.combat.list.push({ tid: t.id, side: combatSide(t), acted: false });
     save();
     // на телефоне левая панель закрывает почти всю карту: после добавления она убирается, чтобы был виден новый токен
     if (!quiet && ui.left && TS.cv && TS.cv.clientWidth < 600) {

@@ -16,4 +16,8 @@ function sideColor(t, player = false) {
   return SIDES.find(s => s[0] === (player && k === 'secret' ? 'neutral' : k))[2];
 }
 const sideName = k => (SIDES.find(s => s[0] === k) || [])[1] || '';
-export { SIDES, sideDef, sideOf, sideColor, sideName };
+// группа в трекере боя: по стороне токена (кольцо на карте), а не по тому, есть ли у него лист
+const combatSide = t => (['ally', 'neutral'].includes(sideOf(t)) ? 'Игроки' : 'Противники');
+// враг, созданный персонажем (конструктор врагов, метка «Враг»), ставится на стол врагом
+const charSide = c => (c && c.npc && (c.tags || []).includes('Враг') ? { side: 'enemy' } : {});
+export { SIDES, sideDef, sideOf, sideColor, sideName, combatSide, charSide };
