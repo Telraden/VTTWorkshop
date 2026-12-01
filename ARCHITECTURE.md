@@ -202,7 +202,7 @@
 | `mass.js` | `util.js`, `mass-data.js`, `mass-calc.js`, `mass-battle.js`, `mass-move.js`, `mass-view.js` | — |
 | `mapmaker-gen.js` | — | — |
 | `mapmaker-scale.js` | `util.js` | — |
-| `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `lore.js`, `app.js` |
+| `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `props.js`, `house-gen.js`, `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
 | `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `qol.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |

@@ -1,5 +1,6 @@
 import { Props } from './props.js';
 import { uid } from './util.js';
+import { reg } from './reg.js';
 // Генератор помещений: обстановка комнаты по правилам и дом целиком (комнаты, стены, двери, полы, мебель).
 // Правила расстановки: «у стены» — спиной к стене, лицом в комнату; «в углу»; «в центре»; «вокруг» — стулья вокруг стола
 // лицом к нему; «рядом» — тумба у изголовья кровати; «сетка» — столы таверны рядами. Перед каждой дверью внутри комнаты
@@ -461,4 +462,5 @@ function buildHouse(kind, rect, c, opt = {}) {
   return { walls, doors, drawings, tokens, rooms };
 }
 const HouseGen = { TYPES, HOUSES, furnishRoom, buildHouse };
+reg({ HouseGen: () => HouseGen });
 export { HouseGen };

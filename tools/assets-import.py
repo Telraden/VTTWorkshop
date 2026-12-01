@@ -51,8 +51,36 @@ def load(name):
     return Image.open(os.path.join(SRC, name + '.webp')).convert('RGBA')
 
 
+# единый вид всех картинок: листы разных генераций приводятся к одной яркости, контрасту и насыщенности
+GRADE = {'lo': 0.04, 'hi': 0.96, 'mix': 0.5, 'sat': 0.62, 'gamma': 1.0}
+
+
+def grade(im):
+    """мягкая коррекция по непрозрачной части: растяжение яркости 2–98 % наполовину, насыщенность к общему уровню"""
+    a = np.array(im.convert('RGBA')).astype(np.float32) / 255.0
+    rgb, al = a[..., :3], a[..., 3]
+    m = al > 0.5
+    if m.sum() < 64:
+        return im
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    lo, hi = np.percentile(lum[m], 2), np.percentile(lum[m], 98)
+    if hi - lo > 0.05:
+        k = (GRADE['hi'] - GRADE['lo']) / (hi - lo)
+        st = (rgb - lo) * k + GRADE['lo']
+        rgb = rgb * (1 - GRADE['mix']) + st * GRADE['mix']
+    # насыщенность: средняя по картинке тянется к общей (не больше чем вдвое в любую сторону)
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    sat = np.where(mx > 1e-3, (mx - mn) / np.maximum(mx, 1e-3), 0)
+    cur = float(np.median(sat[m])) or 1e-3
+    k = max(0.6, min(1.6, GRADE['sat'] / cur)) if cur > 0.08 else 1.0
+    lum = (rgb @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+    rgb = lum + (rgb - lum) * (1 + (k - 1) * 0.6)
+    a[..., :3] = np.clip(rgb, 0, 1)
+    return Image.fromarray((a * 255 + 0.5).astype(np.uint8), 'RGBA')
+
+
 def save(im, path, maxside=512, q=86):
-    im = im.copy()
+    im = grade(im)
     w, h = im.size
     k = min(1.0, maxside / max(w, h))
     if k < 1:
@@ -151,6 +179,12 @@ def grid(im, counts, thr_frac=0.002):
     for (y0, y1), n in zip(rows, counts):
         band = m[y0:y1]
         cols = gaps(band.sum(axis=0), n, thr_frac * (y1 - y0))
+        # пустой или слишком узкий отрезок — разрез попал внутрь предмета: ровные клетки по ширине ряда
+        ws = sorted(b - a for a, b in cols)
+        if cols and (ws[0] < 0.45 * ws[len(ws) // 2] or len(cols) != n):
+            nz = np.where(band.sum(axis=0) > 0)[0]
+            a, b = (nz[0], nz[-1] + 1) if len(nz) else (0, W)
+            cols = [(round(a + t * (b - a) / n), round(a + (t + 1) * (b - a) / n)) for t in range(n)]
         out.append([(x0, y0, x1, y1) for x0, x1 in cols])
     return out
 

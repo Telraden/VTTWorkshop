@@ -210,3 +210,7 @@
 .chat .ch-mod.neg { border-color: #8f86ff; color: #c9c3ff; }
 .chat .ch-mod.pos { border-color: #4cc98a; color: #9fe8c2; }
 .chat .ch-new { border-color: var(--c-accent, #34d6c8) !important; color: var(--c-accent, #34d6c8); }
+
+/* ассеты в Картографе */
+.mm-assets .mm-spr img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.mm-assets { max-height: 18rem; overflow: auto; }

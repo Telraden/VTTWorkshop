@@ -1,4 +1,5 @@
 import { uid } from './util.js';
+import { reg } from './reg.js';
 // Обстановка на карте: столы, стулья, кровати, шкафы, сундуки и прочее — токены с отметкой prop ({ id, mat, flip }).
 // Картинка: app/assets/props/<стиль>/<предмет>.webp (свет — assets/lights/<стиль>, обломки — assets/rubble); нет — подписанная заглушка.
 // Перевернутый стол или лавка — низкое укрытие: под токеном появляется низкая стена его материала (table-props в table.js).
@@ -191,4 +192,5 @@ function furnish(kind, [x0, y0, x1, y1], c, mats = []) {
   return out;
 }
 const Props = { PM, RUB, FURN, LSTY, PROPS, ROOMS, propOf, srcs, make, furnish };
+reg({ Props: () => Props });
 export { Props };
