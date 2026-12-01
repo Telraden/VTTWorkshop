@@ -168,8 +168,42 @@ function hurtSchool(spec) {
       .replace(/\s*\([^)]*\)$/, '');
   return { ...spec, hurt: { ...h, sch: G$.AvSchools.schoolOf(at || {}, { name }, ch), av: 1 } };
 }
+// стрельба GURPS (Basic Set, с. 373): очередь не длиннее скорострельности, бонус к попаданию за число выстрелов,
+// патроны тратятся из заряженного магазина или снаряды (стрелы, болты) — из снаряжения
+const rofBonusN = n => (n >= 50 ? 6 : n >= 25 ? 5 : n >= 17 ? 4 : n >= 13 ? 3 : n >= 9 ? 2 : n >= 5 ? 1 : 0);
+function charById(id) {
+  if (!id) return [];
+  const st = G$.state,
+    a = st && st.char && st.char.id === id ? st.char : null,
+    D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+    b = D && D.chars ? D.chars[id] : null;
+  return [a || b, a && b && a !== b ? b : null];
+}
+function burst(spec) {
+  if ((spec.kind || 'expr') !== 'gurps' || !spec.ranged) return spec;
+  const shots = Math.max(1, Math.min(Number(spec.shots) || 1, Number(spec.rof) || 1)),
+    out = { ...spec, shots },
+    b = rofBonusN(shots);
+  if (b) out.mods = [...(spec.mods || []), { n: `очередь ${shots}`, v: b }];
+  const [ch, twin] = charById(spec.cid),
+    w = ch && spec.item && (ch.data.equip || []).find(x => x.name === spec.item || x.ru === spec.item);
+  if (w && !spec.noAmmo) {
+    const sp = Ammo.tracked(ch.data.equip, w) ? Ammo.spend(ch.data.equip, w, shots) : Ammo.spendLoose(ch.data.equip, w, shots);
+    if (sp && !sp.ok) {
+      toast(`${spec.item}: ${sp.why}`, 'bad');
+      return null;
+    }
+    if (sp) {
+      out.ammoNote = `выстрелов ${shots}${sp.left != null ? ', осталось ' + sp.left : ''}`;
+      if (twin) twin.data.equip = JSON.parse(JSON.stringify(ch.data.equip));
+      api.charSave(ch);
+    }
+  }
+  return out;
+}
 function rollAny(spec) {
-  spec = hurtSchool(atkNow(spec));
+  spec = burst(hurtSchool(atkNow(spec)));
+  if (!spec) return null;
   const k = spec.kind || 'expr';
   // исходное умение (до поправок) и поправки по одной — для записи в чате
   const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
@@ -219,7 +253,8 @@ function rollAny(spec) {
   rollSound(r.log.v || '', r.notes);
   setTimeout(() => (G$.SFX_PRIVATE = false), 1000);
   // атака оружием с листа: выстрел или взмах (название оружия — до двоеточия в заголовке)
-  if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk')) Ammo.attackSfx({ name: String(spec.title || '').split(':')[0] });
+  if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk'))
+    Ammo.attackSfx({ name: spec.item || String(spec.title || '').split(':')[0] }, Number(spec.shots) || 1);
   else Ammo.spellSfx(spec.title);
   $('#dice').hidden = false;
   diceFade();
@@ -231,9 +266,18 @@ function rollAny(spec) {
       'beforeend',
       ` <small class="d-vis">${vis === 'gm' ? 'только ведущему' : vis === 'self' ? 'только себе' : 'вслепую'}</small>`
     );
+  // очередь: одно попадание и еще по одному за каждую полную отдачу в запасе успеха, не больше числа выстрелов (с. 373)
+  let hits = 0;
+  if (k === 'gurps' && spec.shots > 1) {
+    const raw = r.res.total,
+      tg = Number(spec.target) || 10;
+    hits = /провал/i.test(r.log.v || '') ? 0 : Math.min(spec.shots, 1 + Math.floor(Math.max(0, tg - raw) / (Number(spec.rcl) || 1)));
+  }
   document.dispatchEvent(
     new CustomEvent('vtt-roll', {
       detail: {
+        ...(k === 'gurps' && spec.shots > 1 ? { shots: spec.shots, hits, rcl: Number(spec.rcl) || 1 } : {}),
+        ...(spec.ammoNote ? { ammo: spec.ammoNote } : {}),
         title: r.title,
         total: r.log.total,
         verdict: r.log.v || '',
@@ -258,6 +302,8 @@ function rollAny(spec) {
       },
     })
   );
+  // направленное заклинание: снаряд, луч или струя от заклинателя к цели на столе (успешный бросок)
+  if (spec.fx && G$.SpellFx) G$.SpellFx.fromRoll(spec, !/провал/i.test(r.log.v || ''));
   return r.log.total;
 }
 // когда открыт чат, бросок и так виден в ленте: карточка итога сама уходит через 6 с (пока на ней мышь — ждет)
@@ -510,6 +556,9 @@ document.addEventListener('click', e => {
   if (b && !b.closest('.editing')) {
     try {
       const sp = JSON.parse(b.dataset.wroll);
+      // очередь: число выстрелов — из поля рядом с кнопкой (окно персонажа, лист)
+      const sh = b.parentElement && b.parentElement.querySelector('[data-shots]');
+      if (sh && sp.rof > 1) sp.shots = Math.max(1, Math.min(sp.rof, Number(sh.value) || 1));
       if (G$.ROLL_CONFIRM && !e.shiftKey) return rollConfirm(sp);
       rollAny(sp);
     } catch (err) {
@@ -717,6 +766,11 @@ function gurpsHurt(raw, loc) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rolldmg]');
   if (!b) return;
+  // очередь: урон по каждому попаданию — отдельной записью (у каждой своя кнопка «Нанести»)
+  const n = Math.max(1, Math.min(100, Number(b.dataset.rollhits) || 1));
+  for (let i = 1; i <= n; i++) rollDmgBtn(b, n > 1 ? ` (попадание ${i} из ${n})` : '');
+});
+function rollDmgBtn(b, suf) {
   // тип урона GURPS и часть тела: запись урона в чате получит кнопку «Нанести» с расчетом по СП цели
   const hurt = gurpsHurt(b.dataset.rolldmg, b.dataset.rolldloc || '');
   // АвПП: школа урона атакующего (выбор в панели атаки, описание заклинания или предмета) — для «Нанести» из чата
@@ -734,7 +788,7 @@ document.addEventListener('click', e => {
   if (full)
     return rollAny({
       kind: 'expr',
-      title: 'Урон: ' + b.dataset.rolldmgt,
+      title: 'Урон: ' + b.dataset.rolldmgt + suf,
       expr: full[1].replace(/\s+/g, '').replace(/[×x](?=\d)/g, '*'),
       hurt,
     });
@@ -742,12 +796,12 @@ document.addEventListener('click', e => {
   if (!m) return toast('Не понял урон: ' + b.dataset.rolldmg, 'bad');
   rollAny({
     kind: 'expr',
-    title: 'Урон: ' + b.dataset.rolldmgt,
+    title: 'Урон: ' + b.dataset.rolldmgt + suf,
     expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
     ...dmgMin(b.dataset.rolldmg),
     hurt,
   });
-});
+}
 // Броски прямо в тексте: [[/r 2d6+3]] или [[/r 2d6+3|Урон мечом]]; для GURPS [[/r 3d6 против 12|Зрение]].
 // Работает в любом тексте, который показывается (лор, итоги сессий, заметки, тексты листа), кроме полей правки.
 (function () {

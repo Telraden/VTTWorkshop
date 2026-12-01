@@ -62,7 +62,7 @@ const GSheet = (() => {
     return Ammo.panel(eq, W, { gurps: true, noWeapons: true });
   };
   // бросок 3d6 под уровень с поправками от состояний (шок, позы, оглушение, захват)
-  const R = (title, target, kind = '', attr = '', dmg = '', why = '') => {
+  const R = (title, target, kind = '', attr = '', dmg = '', why = '', extra = null) => {
     if (blank) return '';
     const m = G$.Conds.gurps(D, kind, attr),
       t2 = target + m;
@@ -76,8 +76,47 @@ const GSheet = (() => {
         ...(dmg ? { dmg } : {}),
         // атака: цель и атакующий токен подставляются при броске (u-dice, atkNow)
         ...(/atk$/.test(kind) && C && C.id ? { cid: C.id } : {}),
+        ...(extra || {}),
       })
     )}' title="3d6 под ${t2}${why ? '. ' + esc(why) : ''}${m ? ` (было ${target}, состояния ${m})` : ''}">${t2}</button>`;
+  };
+  // желтые и красные значения (как в gmentor): на пределе Basic Set или снижено ранами, усталостью, нагрузкой — желтое;
+  // за пределом или снижено сильно — красное; причина — в подсказке
+  const lim = (k, html) => {
+    if (blank || !G.limits) return html;
+    const x = G.limits(D, calc())[k];
+    return x ? `<span class="lim lim-${x.lv}" title="${esc(x.why)}">${html}</span>` : html;
+  };
+  // последствия раны в чат (и всплывающим сообщением, если чата нет)
+  const woundOut = lines => {
+    if (!Array.isArray(lines) || !lines.length) return;
+    if (G$.Chat) G$.Chat.add({ kind: 'sys', who: (C && C.name) || 'Персонаж', text: lines.join(String.fromCharCode(10)) });
+    else toast(lines.join('. '));
+  };
+  // раны и усталость: пороги в потерянных очках, пройденные отмечены, текущий — выделен (Basic Set, с. 419, 426)
+  const woundsHtml = c => {
+    if (!G.thresholds) return '';
+    const TH = G.thresholds(c),
+      lostH = Number(D.hpLost) || 0,
+      lostF = Number(D.fpLost) || 0,
+      rows = (L, lost) => {
+        const cur = L.reduce((i, r, j) => (lost >= r[0] ? j : i), -1);
+        return L.map(([n, t], j) => `<tr class="${j === cur ? 'cur' : j < cur ? 'past' : ''}"><td>${n}</td><td>${esc(t)}</td></tr>`).join(
+          ''
+        );
+      };
+    return `<details class="g-wnd"${D.wndOpen === false ? '' : ' open'} data-gwnd="1"><summary>Раны и усталость<small class="muted"> · потеряно ЕЖ ${lostH}, ЕУ ${lostF}</small></summary><div class="g-wnd-t"><table class="g-sk"><tr><th>Потеряно ЕЖ</th><th>Что происходит</th></tr>${rows(
+      TH.hp,
+      lostH
+    )}</table><table class="g-sk"><tr><th>Потеряно ЕУ</th><th>Что происходит</th></tr>${rows(TH.fp, lostF)}</table></div></details>`;
+  };
+  // скорострельность оружия: «3», «3×9» (дробь — по выстрелам), «1(2)»
+  const rofOf = w => Number(String(w.rof || 1).match(/\d+/)) || 1;
+  // направленное заклинание: эффект на столе при успешном броске (spell-fx.js)
+  const spFx = s => {
+    const AS = G$.AvSchools,
+      fx = G$.SpellFx ? G$.SpellFx.spellFx(s, { school: AS ? AS.schoolOfText(s.local_notes || s.notes || '') : '' }) : null;
+    return fx && C && C.id ? { fx, cid: C.id } : null;
   };
   // полный текст для карточки записи: свои заметки (текст сеттинга, пояснения), примечание из библиотеки и краткое описание
   const tipOf = x => [...new Set([x.local_notes, x.notes, x.text, G.descOf(S, x)].filter(Boolean).map(String))].join('\n\n');
@@ -342,7 +381,7 @@ const GSheet = (() => {
                 : ED()
                   ? HTM`<span class="stepper"><button type="button" data-gea="${k}|-1">−</button><b>${c[k]}</b><button type="button" data-gea="${k}|1">+</button>\
                     </span>`
-                  : R(n, c[k], 'attr', k)
+                  : lim(k, R(n, k === 'st' ? c.stE : c[k], 'attr', k))
             }\
               </div>`
         )
@@ -371,15 +410,15 @@ const GSheet = (() => {
       const track = (k, n, max) => {
         const lost = Number(D[k]) || 0;
         return HTM`<div class="g-trk"><small>${n}</small><span class="stepper"><button type="button" data-glost="${k}|1">−</button>\
-          <b class="${max - lost <= 0 ? 'bad' : ''}" data-ff="t" data-fn="${k}_now" data-fv="${max - lost}">${max - lost}</b>\
-          <small>/ ${max}</small><button type="button" data-glost="${k}|-1">+</button></span></div>`;
+          ${lim(k === 'hpLost' ? 'hpNow' : 'fpNow', `<b class="${max - lost <= 0 ? 'bad' : ''}" data-ff="t" data-fn="${k}_now" data-fv="${max - lost}">${max - lost}</b>`)}\
+          <small>/ ${lim(k === 'hpLost' ? 'hp' : 'fp', String(max))}</small><button type="button" data-glost="${k}|-1">+</button></span></div>`;
       };
       const J = joined();
       return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>${J ? B.attrs(true) : ''}<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}</div>
         <div class="row \
         gap">\
         <button type="button" class="btn ghost sm" data-ginj="1" title="Посчитать травму: урон, СП, тип урона, часть тела">Получить урон…</button>\
-        </div>
+        </div>${woundsHtml(c)}
         <h4>Состояния</h4>${G$.Conds.chips('gurps4', D)}${[
           ['stun', 'ЗД', c.ht, 'Оглушение'],
           ['mstun', 'ИН', c.iq, 'Ошеломление'],
@@ -394,8 +433,9 @@ const GSheet = (() => {
         
         \
         <div class="g-der">\
-        <div><small>Воля</small>${R('Воля', c.will)}</div><div><small>Восприятие</small>${R('Восприятие', c.per)}</div>\
-        <div><small>Базовая скорость</small><b>${String(c.bs).replace('.', ',')}</b></div><div><small>Базовый ход</small><b>${G.lf(S, D, c.bm)}</b></div><div>\
+        <div><small>Воля</small>${lim('will', R('Воля', c.will))}</div><div><small>Восприятие</small>${lim('per', R('Восприятие', c.per))}</div>\
+        <div><small>Базовая скорость</small>${lim('bs', `<b>${String(c.bs).replace('.', ',')}</b>`)}</div><div><small>Базовый ход</small>${lim('bm', `<b>${G.lf(S, D, c.bm)}</b>`)}</div>\
+        <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div><div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
         <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол" title="Бросить урон укола">${c.thr}</button> · замах \
         <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах" title="Бросить урон замаха">${c.sw}</button></b></div>\
         </div></section>`;
@@ -525,7 +565,7 @@ const GSheet = (() => {
             ? HTM`<table class="g-sk">${L.map(s => {
                 const r = G.skillLevel(D, s, c);
                 return HTM`<tr><td>${esc(s.name)}</td><td class="muted">${esc((s.default || {}).name || '')}</td><td>${
-                  r.lvl == null ? '—' : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
+                  r.lvl == null ? '—' : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase(), '', '', spFx(s))
                 }</td>\
                   </tr>`;
               }).join('')}\
@@ -628,7 +668,21 @@ const GSheet = (() => {
                     }>${w.parry ?? ''}${esc(w.parryTag || '')}</td><td class="g-ws">${
                       w.skill == null
                         ? '—'
-                        : R(w.item + ': ' + (w.skillName || 'атака'), w.skill, w.ranged ? 'ratk' : 'atk', 'dx', w.damage)
+                        : (rofOf(w) > 1
+                            ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${rofOf(w)}" value="1" title="Выстрелов (скорострельность ${rofOf(w)})" aria-label="Выстрелов">`
+                            : '') +
+                          R(
+                            w.item + ': ' + (w.skillName || 'атака'),
+                            w.skill,
+                            w.ranged ? 'ratk' : 'atk',
+                            'dx',
+                            w.damage,
+                            '',
+                            // стрельба: скорострельность, отдача, оружие — для очереди и расхода патронов
+                            w.ranged
+                              ? { ranged: 1, rof: rofOf(w), rcl: Number(String(w.rcl || w.recoil || 1).match(/\d+/)) || 1, item: w.item }
+                              : null
+                          )
                     }\
                     </td>\
                     </tr>` + ammoRow(w)
@@ -1395,18 +1449,21 @@ const GSheet = (() => {
         $('#mdl').remove();
         return toast('Урон не прошел броню');
       }
-      if (r.fat) D.fpLost = (Number(D.fpLost) || 0) + r.inj;
-      else D.hpLost = (Number(D.hpLost) || 0) + r.inj;
-      if (r.shock && $('[data-ijshock]', box).checked) {
-        G$.Conds.remove(D, 'shock');
-        const x = G$.Conds.add('gurps4', D, 'shock');
-        x.n = r.shock;
-        x.rounds = 1;
+      const lines = G.hurt(S, D, r.inj, r.fat ? 'fp' : '') || [];
+      if (!r.fat && $('[data-ijshock]', box).checked) G.shock(D, r.inj, c.hp, D.traits, false);
+      // тяжелая рана: бросок ЗД сразу; провал — оглушен и падает (под яростью берсерка оглушения нет)
+      if (r.major && !r.fat && G.majorWound && !G$.Conds.has(D, 'berserk')) {
+        const mw = G.majorWound(D, r.kd);
+        lines.unshift(`Тяжелая рана: бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${mw.ok ? 'устоял' : 'оглушен и падает'}`);
+        if (!mw.ok) {
+          G$.Conds.has(D, 'stun') || G$.Conds.add('gurps4', D, 'stun');
+          G$.Conds.has(D, 'prone') || G$.Conds.add('gurps4', D, 'prone');
+        }
       }
       $('#mdl').remove();
-      toast(
-        `Травма ${r.inj} ${r.fat ? 'ЕУ' : 'ЕЖ'}${r.shock ? ', шок −' + r.shock : ''}${r.major ? '. Тяжелая рана: бросок ЗД' + (r.kd || '') : ''}`
-      );
+      const sh = (G$.Conds.has(D, 'shock') || {}).n;
+      toast(`Травма ${r.inj} ${r.fat ? 'ЕУ' : 'ЕЖ'}${sh && !r.fat ? ', шок −' + sh : ''}`);
+      woundOut(lines);
       save(true);
     });
   }
@@ -1517,7 +1574,8 @@ const GSheet = (() => {
       }
       if (b.dataset.glost) {
         const [k, n] = b.dataset.glost.split('|');
-        D[k] = Math.max(0, (Number(D[k]) || 0) + Number(n));
+        // через общий расчет раны: пороги ЕЖ и ЕУ, состояния, ярость берсерка, броски сознания и жизни
+        woundOut(G.hurt(S, D, Number(n), k === 'fpLost' ? 'fp' : ''));
         return save(true);
       }
       if (b.dataset.gdmg) return rollDmg(b.dataset.gdmg, b.dataset.gdt);

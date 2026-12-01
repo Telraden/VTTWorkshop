@@ -202,13 +202,54 @@ function logTick(sc) {
   }
   rec.rounds = Math.max(rec.rounds, C.round || 1);
 }
+// GURPS и АвПП: что бросается само в начале хода (сознание при 0 ЕЖ, Воля при 0 ЕУ) и в конце (выход из оглушения)
+function gurpsTurn(sc, t, when) {
+  const G = G$.GURPS4,
+    ch = charOf(t),
+    eng = G$.Conds.eng(ch ? ch.system : sc.csys);
+  if (!G || eng !== 'gurps4' || !G.turnChecks) return;
+  let o, h;
+  if (ch) {
+    h = ch.data;
+    const K = G.calc(h);
+    o = {
+      hp: { cur: K.hpCur, max: K.hp },
+      fp: { cur: K.fpCur, max: K.fp },
+      ht: K.ht,
+      will: K.will,
+      iq: K.iq,
+      hts: G.traitLv(h, 'Hard to Subdue'),
+      cr6: G.traitLv(h, 'Combat Reflexes') > 0,
+    };
+  } else {
+    if (!t.hp || !t.hp.max) return;
+    h = t;
+    const ht = Number(t.ht) || 10;
+    o = { hp: { cur: Number(t.hp.v) || 0, max: t.hp.max }, ht, will: 10, iq: 10 };
+  }
+  const L = when === 'start' ? G.turnChecks(h, o) : G.stunChecks(h, o);
+  if (!L.length) return;
+  if (ch) api.charSave(ch);
+  const K = kit();
+  if (K && K.save) K.save();
+  if (K && K.draw) K.draw();
+  if (G$.Chat)
+    G$.Chat.add({
+      kind: 'sys',
+      who: (when === 'start' ? 'Начало хода: ' : 'Конец хода: ') + (t.name || 'Токен'),
+      text: L.join(String.fromCharCode(10)),
+      vis: t.charId && !t.hidden ? 'open' : 'gm',
+    });
+}
 // ---------- наблюдение ----------
 let last; // ключ прошлого хода; undefined — стол только что открыт (идущий ход не напоминается заново)
 let lastOn = false,
   lastRound = 0;
 // конец хода PF2: продолжительный урон — напоминание бросить урон и чистая проверка КС 15 (успех снимает состояние)
 function turnEnd(sc, id) {
-  const t = sc.tokens.find(x => x.id === id),
+  const t0 = sc.tokens.find(x => x.id === id);
+  if (t0) gurpsTurn(sc, t0, 'end');
+  const t = t0,
     ch = charOf(t),
     h = ch ? ch.data : t;
   if (!t || G$.Conds.eng(ch ? ch.system : sc.csys) !== 'pf2e' || !G$.Conds.has(h, 'persistent')) return;
@@ -282,6 +323,8 @@ function tick() {
           });
       }
     }
+    // GURPS: при 0 ЕЖ или 0 ЕУ и ниже — бросок сознания или Воли в начале хода (сам)
+    if (ta) gurpsTurn(sc, ta, 'start');
     if (key && !first && G$.Qol.get('remind')) {
       const t = sc.tokens.find(x => x.id === C.active);
       if (t) remind(t);

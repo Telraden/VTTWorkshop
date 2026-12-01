@@ -490,6 +490,8 @@ const Quick = (() => {
                 ...(LC[2] ? { mods: [{ n: LC[1].toLowerCase(), v: LC[2], loc: 1 }] } : {}),
                 ...((TS.tgts || []).length ? { tgt: TS.tgts[0] } : {}),
                 ...(a.ranged ? { rng: a.thrown ? (a.small ? 'ts' : 't') : 1 } : {}),
+                // стрельба: скорострельность, отдача и оружие (патроны тратятся при броске)
+                ...(a.ranged ? { ranged: 1, rof: a.rof || 1, rcl: a.rcl || 1, item: a.item || a.name } : {}),
                 ...(a.natural || a.thrust ? { nat: 1 } : {}),
                 ...(TS.sc && TS.sc.tokens.some(t => t.charId === X.c.id) ? { atk: TS.sc.tokens.find(t => t.charId === X.c.id).id } : {}),
               }
@@ -503,7 +505,11 @@ const Quick = (() => {
                 cid: X.c.id,
               }
             : null;
-        return HTM`<div class="qw-arow"><span title="${esc(a.name)}">${esc(a.name)}</span><button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${
+        return HTM`<div class="qw-arow"><span title="${esc(a.name)}">${esc(a.name)}</span>${
+          g && a.ranged && a.rof > 1
+            ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${a.rof}" value="1" title="Выстрелов (скорострельность ${a.rof}, отдача ${a.rcl || 1})" aria-label="Выстрелов">`
+            : ''
+        }<button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${
           a.kind === 'gurps' ? esc(String(a.hit)) : sign(Number(a.hit) || 0)
         }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' title="Бросок урона">${esc(a.raw || a.dmg)}</button>` : ''}</div>`;
       })

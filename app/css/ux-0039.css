@@ -533,3 +533,21 @@ body.net-off::after {
 .g-tl { align-items: flex-end; flex-wrap: wrap; margin: 0.3rem 0; }
 .g-tl label { flex: 1 1 12rem; }
 .g-tl input[type='range'] { accent-color: var(--c-turquoise); height: 14px; padding: 0; border: 0; background: none; }
+
+/* значения листа GURPS и АвПП на пределе или сниженные (как в gmentor): желтое — на пределе или снижено, красное — за пределом */
+.lim { display: inline-flex; align-items: center; border-radius: 4px; }
+.lim-y, .lim-y b, .lim-y .roll { color: #e3b341 !important; }
+.lim-r, .lim-r b, .lim-r .roll { color: var(--bad, #ef4a5f) !important; }
+.lim-y .roll { box-shadow: inset 0 0 0 1px rgba(227, 179, 65, 0.55); }
+.lim-r .roll { box-shadow: inset 0 0 0 1px rgba(239, 74, 95, 0.6); }
+/* раны и усталость: пороги */
+.g-wnd { margin: 0.4rem 0; }
+.g-wnd > summary { cursor: pointer; font-weight: 600; }
+.g-wnd-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.5rem; margin-top: 0.3rem; }
+.g-wnd-t td:first-child { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.g-wnd-t tr.past td { color: var(--c-text-3, #8a9aa8); }
+.g-wnd-t tr.cur td { color: var(--bad, #ef4a5f); font-weight: 600; }
+.blk.g-ad > .g-wnd { grid-column: 1 / -1; }
+.g-wnd-t { align-items: start; }
+.qw-shots { width: 3.2em; padding: 0.1rem 0.25rem; margin-right: 0.25rem; }
+.ch-burst { color: var(--c-text-2); }

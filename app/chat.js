@@ -114,6 +114,12 @@ function fromNet(m) {
   for (const k of ['title', 'expr', 'verdict', 'detail', 'text', 'to']) if (m[k] !== undefined) x[k] = s(m[k]);
   if (m.dmg !== undefined) x.dmg = s(m.dmg).slice(0, 80);
   if (m.dloc !== undefined) x.dloc = s(m.dloc).slice(0, 12);
+  if (Number(m.shots) > 1) {
+    x.shots = Math.min(200, Number(m.shots) || 1);
+    x.hits = Math.max(0, Math.min(x.shots, Number(m.hits) || 0));
+    x.rcl = Math.max(1, Number(m.rcl) || 1);
+  }
+  if (m.defended) x.defended = 1;
   if (m.tgt) {
     x.tgt = s(m.tgt).slice(0, 40);
     x.atk = s(m.atk).slice(0, 40);
@@ -239,9 +245,17 @@ function card(m) {
           : ''
       }${
         // атака оружием: урон прямо из записи (как карточка атаки в Foundry); при провале не показывается
-        m.dmg && !/провал/i.test(m.verdict || '')
-          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}">Урон ${esc(m.dmg)}</button></div>`
-          : ''
+        // очередь: сколько попало; после успешной защиты урон не предлагается
+        (m.shots > 1
+          ? `<div class="ch-act small ch-burst">Очередь ${m.shots}: попаданий ${m.hits ?? 0} (отдача ${m.rcl || 1})${m.ammo ? ' · ' + esc(m.ammo) : ''}</div>`
+          : m.ammo
+            ? `<div class="ch-act small muted">${esc(m.ammo)}</div>`
+            : '') +
+        (m.defended
+          ? `<div class="ch-act small muted">Цель защитилась${m.shots > 1 ? ' от всех попаданий' : ''}</div>`
+          : m.dmg && !/провал/i.test(m.verdict || '') && !(m.shots > 1 && !m.hits)
+            ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rollhits="${m.shots > 1 ? m.hits : 1}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}">Урон ${esc(m.dmg)}${m.shots > 1 && m.hits > 1 ? ' ×' + m.hits : ''}</button></div>`
+            : '')
       }${defRow(m)}${hurtRow(m)}</li>`;
   // картинка, вставленная из буфера (по мотивам chat-images)
   if (m.kind === 'img' && IMG_OK(m.img))
@@ -441,6 +455,9 @@ document.addEventListener('vtt-roll', e => {
       ? { base: Number(r.base) || 0, mods: r.mods.slice(0, 12).map(x => ({ n: String(x.n).slice(0, 40), v: Number(x.v) || 0 })) }
       : {}),
     ...(r.hurt ? { hurt: safeHurt(r.hurt) } : {}),
+    // очередь: выстрелов, попаданий, отдача; расход патронов
+    ...(Number(r.shots) > 1 ? { shots: Number(r.shots), hits: Number(r.hits) || 0, rcl: Number(r.rcl) || 1 } : {}),
+    ...(r.ammo ? { ammo: String(r.ammo).slice(0, 80) } : {}),
   });
 });
 document.addEventListener('click', e => {
@@ -457,14 +474,30 @@ document.addEventListener('click', e => {
       delete o.g.feint;
       if (G$.Table && G$.Table.kit && G$.Table.kit.save) G$.Table.kit.save();
     }
-    return rollAny({
+    rollAny({
       kind: 'gurps',
       title: `${o.name}: ${DEFN[k].toLowerCase()}`,
       target: o.D[k],
       tags: ['def'],
       who: o.name,
-      detail: o.note || '',
+      detail: [
+        o.note || '',
+        m.shots > 1 ? 'От очереди: успешная защита снимает одно попадание и еще по одному за каждую единицу запаса' : '',
+      ]
+        .filter(Boolean)
+        .join('. '),
     });
+    // итог защиты: успех снимает попадание (от очереди — одно и еще по одному за единицу запаса, Basic Set, с. 375)
+    const cur = Dice.cur;
+    if (cur && cur.res && !/провал/i.test((cur.log || {}).v || '')) {
+      const margin = Math.max(0, (Number(cur.spec.target) || 0) - cur.res.total),
+        left = m.shots > 1 ? Math.max(0, (m.hits || 0) - (1 + margin)) : 0;
+      if (m.shots > 1) m.hits = left;
+      if (!left) m.defended = 1;
+      persist();
+      if (open) draw(true);
+    }
+    return;
   }
   const ap = e.target.closest('[data-chap]');
   if (ap) {

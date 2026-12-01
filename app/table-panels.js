@@ -1240,10 +1240,25 @@ function makePanels(T) {
   }
   // хиты токена: статисту — число в его хитах, персонажу — урон через движок системы (лечение — на листе)
   // n > 0 — лечение (у персонажа — через тот же расчет урона с обратным знаком; FoM2 лечится на листе). quiet — без сообщения
+  // последствия раны GURPS (пороги ЕЖ, ярость берсерка, сознание, смерть) — в чат
+  const woundLog = (t, lines) => {
+    if (lines && lines.length && G$.Chat)
+      G$.Chat.add({
+        kind: 'sys',
+        who: t.name || 'Токен',
+        text: lines.join(String.fromCharCode(10)),
+        vis: t.charId && !t.hidden ? 'open' : 'gm',
+      });
+  };
+  const gurpsScene = () => TS.sc.csys === 'gurps4' || TS.sc.csys === 'avpp';
   function hpTok(t, n, quiet) {
     const ch = t.charId && chars[t.charId];
     if (!ch && t.hp && t.hp.max) {
-      t.hp.v = Math.max(0, Math.min(t.hp.max, (Number(t.hp.v) || 0) + n));
+      const before = Number(t.hp.v) || 0;
+      // GURPS: у статиста ЕЖ уходят ниже нуля (пороги −1×ЕЖ … −5×ЕЖ, Basic Set, с. 419)
+      t.hp.v = Math.max(gurpsScene() ? -10 * t.hp.max : 0, Math.min(t.hp.max, before + n));
+      if (gurpsScene() && G$.GURPS4 && G$.GURPS4.hpEffects)
+        woundLog(t, G$.GURPS4.hpEffects(t, { hp: { cur: t.hp.v, max: t.hp.max }, before, ht: Number(t.ht) || 10, roll: n < 0 }));
       T.multi.autoDown();
       save();
       panel();
@@ -1256,7 +1271,7 @@ function makePanels(T) {
     if (TS.netp && ch && t.charId === TS.netChar && E && E.hurt && (n < 0 || !E.fate)) {
       api.charLoad(t.charId).then(full => {
         if (!full || !full.data) return;
-        E.hurt(G$.Sys.now(full.system), full.data, -n);
+        woundLog(t, E.hurt(G$.Sys.now(full.system), full.data, -n));
         E.hurt(G$.Sys.now(ch.system), ch.data, -n);
         api.charSave(full);
         panel();
@@ -1265,7 +1280,8 @@ function makePanels(T) {
       return quiet ? null : toast(`${ch.name}: ${n < 0 ? 'урон ' + -n : 'лечение ' + n}`);
     }
     if (ch && E && E.hurt && (n < 0 || !E.fate)) {
-      E.hurt(G$.Sys.now(ch.system), ch.data, -n);
+      const res = E.hurt(G$.Sys.now(ch.system), ch.data, -n);
+      if (Array.isArray(res)) woundLog(t, res);
       T.multi.autoDown();
       api.charSave(ch);
       save();

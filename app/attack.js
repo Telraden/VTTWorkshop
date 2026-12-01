@@ -631,7 +631,12 @@ function makeAttack(T) {
               const N = atkName(a, S);
               return `<button type="button" class="btn sm" data-tatk="${i}" title="${esc(N.en ? N.en + ': ' : '')}${esc(a.dmg)} ${esc(dmgRu(a.type))}">${esc(N.ru)} <b>${a.kind === 'gurps' ? a.hit : sign(a.hit)}</b></button>`;
             }).join('') || '<span class="muted small">Атак нет: дай персонажу оружие.</span>'
-          }</div>`
+          }</div>${
+            // стрельба очередью: число выстрелов прямо в окне атаки (до скорострельности оружия)
+            L.some(a => a.kind === 'gurps' && a.ranged && a.rof > 1)
+              ? `<label class="f sm tb-shots" title="Очередь: бонус к попаданию, попадания по запасу успеха и отдаче (Basic Set, с. 373)">Выстрелов (до ${Math.max(...L.filter(a => a.ranged).map(a => a.rof || 1))})<input type="number" min="1" data-ttshots="1" value="${Number(t.tshots) || 1}"></label>`
+              : ''
+          }`
         : '<p class="small muted">Выбери цель в списке или нажми T над ее токеном — появятся кнопки атак.</p>'
     }${Pop.more(targetBox(t))}</div>`;
   }
@@ -656,6 +661,18 @@ function makeAttack(T) {
       E = G$.Sys.eng(S),
       a = E.strikeList(S, ch.data, ch)[i];
     if (!a) return;
+    // атака заклинанием или врожденной атакой (не оружием из снаряжения): снаряд, луч или струя к цели
+    if (G$.SpellFx && r.g) {
+      const nm = String(a.item || a.name || ''),
+        isEq = (ch.data.equip || []).some(e => e.name === nm || e.ru === nm),
+        sp = (ch.data.spells || []).find(x => x.name === nm || x.ru === nm),
+        sc = t.tschool || (G$.AvSchools ? G$.AvSchools.schoolOfText((sp || {}).local_notes || (sp || {}).notes || '') : ''),
+        fx = isEq
+          ? null
+          : G$.SpellFx.spellFx(sp || { name: a.name, item: a.item }, { school: sc, type: a.type, force: !!sp || !!a.natural });
+      if (fx && !(a.natural && !sp && !/burn|cor|tox/.test(a.type || '') && !G$.SpellFx.spellFx({ name: a.name })))
+        G$.SpellFx.play(fx, t, r.g);
+    }
     const gch = g.charId && chars[g.charId],
       GS = gch && (await G$.Sys.get(gch.system)),
       GE = GS && G$.Sys.eng(GS),
@@ -878,7 +895,7 @@ function makeAttack(T) {
           D = gch
             ? { dodge: def.dodge, parry: bare ? (a.natural || a.thrust ? def.parryU : def.parryUW) : def.parry, block: def.block }
             : (cm => ({
-                dodge: num(g.def) == null ? null : num(g.def) + cm,
+                dodge: num(g.def) == null ? null : (v => (Conds.has(g, 'reeling') ? Math.ceil(v / 2) : v))(num(g.def) + cm),
                 parry: num(g.par) == null ? null : num(g.par) + cm,
                 block: num(g.blk) == null ? null : num(g.blk) + cm,
               }))(Conds.gurps(g, 'def', '')),
@@ -903,14 +920,22 @@ function makeAttack(T) {
               .filter(k => D[k] != null && !(noParry && k === 'parry') && !(gm === 'move_attack' && k === 'parry'))
               .sort((x, y) => D[y] + aodOf(y) - (D[x] + aodOf(x)))[0] || 'none';
         // маневр цели: после тотальной атаки защит нет; тотальная защита дает +2 к выбранной защите
-        const noDef = /^aoa/.test(gm) || (gm === 'move_attack' && dk === 'parry') || (noParry && dk === 'parry'),
+        // без сознания или мертвый не защищается
+        const out = ['unconscious', 'dead', 'down'].some(id => Conds.has(gch ? gch.data : g, id)),
+          noDef = out || /^aoa/.test(gm) || (gm === 'move_attack' && dk === 'parry') || (noParry && dk === 'parry'),
           aod = gm === 'aod_' + dk ? 2 : 0,
           fe = g.feint && g.feint.by === t.id ? g.feint.n : 0,
           dv = dk === 'none' || noDef || D[dk] == null ? null : D[dk] + aod - fe;
         if (fe && !noDef) L.push(`Финт: защита цели −${fe}.`);
         if (g.feint && g.feint.by === t.id) delete g.feint;
         if (noDef && !crit)
-          L.push(/^aoa/.test(gm) ? 'Цель в тотальной атаке: активных защит нет.' : 'Цель после движения и атаки не парирует.');
+          L.push(
+            out
+              ? 'Цель без сознания: защит нет.'
+              : /^aoa/.test(gm)
+                ? 'Цель в тотальной атаке: активных защит нет.'
+                : 'Цель после движения и атаки не парирует.'
+          );
         // очередь: одно попадание и еще по одному за каждую полную отдачу в запасе успеха (Basic Set, с. 373), не больше числа выстрелов
         let hits = a.ranged && effShots > 1 ? Math.min(effShots, 1 + Math.floor(Math.max(0, tg - roll) / (a.rcl || 1))) : 1;
         if (a.ranged && effShots > 1)
@@ -974,7 +999,7 @@ function makeAttack(T) {
             any = any || w;
             if (hits === 1)
               L.push(
-                HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)}${a.div && a.div !== 1 ? ` (${a.div})` : ''} = ${w.basic}; ${GURPS4.LOC[loc][0].toLowerCase()}; СП ${w.dr}; \
+                HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)}${a.div && a.div !== 1 ? ` (${a.div})` : ''} = ${w.basic}; ${GURPS4.LOC[w.loc || loc][0].toLowerCase()}; СП ${w.dr}; \
                   ${
                     w.blunt ? 'не пробило, тупая травма' : `пробило ${w.pen}; ×${w.m}`
                   } — травма ${w.inj}${w.crip ? ' (конечность искалечена)' : ''}.`
@@ -982,7 +1007,7 @@ function makeAttack(T) {
           }
           if (hits > 1)
             L.push(
-              HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)} × ${hits}; ${GURPS4.LOC[loc][0].toLowerCase()}; СП ${parts[0].dr}; травмы ${parts.map(w => w.inj).join(' + ')} \
+              HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)} × ${hits}; ${GURPS4.LOC[parts[0].loc || loc][0].toLowerCase()}; СП ${parts[0].dr}; травмы ${parts.map(w => w.inj).join(' + ')} \
                 = ${dmg}.`
             );
           const notes = [...new Set(parts.flatMap(w => w.note))];
@@ -1178,28 +1203,16 @@ function makeAttack(T) {
         if (left === 'dead') L.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
         if (GE.fate && left > 0)
           L.push(`Стресса не хватило на ${left}: нужно последствие (легкое 2, среднее 4, серьезное 6) или цель выбывает.`);
+        // последствия раны GURPS: пороги ЕЖ, ярость берсерка, сознание и смерть (GURPS4.hurt)
+        if (Array.isArray(left)) L.push(...left);
         if (a.kind === 'gurps' && track !== 'fp') {
-          // шок (Basic Set, с. 419): −1 за ЕЖ травмы (при 20+ ЕЖ — за каждые ЕЖ/10), до −4; попадания в один ход
-          // складываются; Высокий болевой порог — без шока, Низкий — вдвое (до −8). Держится до конца следующего хода цели:
-          // если цель в этом раунде уже ходила — еще раунд
-          const tr = n => (gch.data.traits || []).some(t => (t.en || t.name) === n),
-            hpMax = (GURPS4.calc(gch.data) || {}).hp || 10,
-            per = hpMax >= 20 ? Math.floor(hpMax / 10) : 1,
-            lpt = tr('Low Pain Threshold'),
-            cap = lpt ? 8 : 4,
-            add = tr('High Pain Threshold') ? 0 : Math.floor(dmg / per) * (lpt ? 2 : 1);
-          if (add > 0) {
-            const prev = Conds.has(gch.data, 'shock') || null,
-              C = TS.sc.combat || {},
-              acted = !!((C.list || []).find(r => r.tid === g.id) || {}).acted;
-            Conds.remove(gch.data, 'shock');
-            const x = Conds.add('gurps4', gch.data, 'shock');
-            x.n = Math.min(cap, (prev ? prev.n || 0 : 0) + add);
-            x.rounds = acted ? 2 : 1;
-          }
+          const C = TS.sc.combat || {},
+            acted = !!((C.list || []).find(r => r.tid === g.id) || {}).acted;
+          // шок (Basic Set, с. 419): Высокий болевой порог — без шока, Низкий — вдвое; под яростью — нет
+          GURPS4.shock(gch.data, dmg, (GURPS4.calc(gch.data) || {}).hp || 10, gch.data.traits, acted);
           if (kbFall) Conds.has(gch.data, 'prone') || Conds.add('gurps4', gch.data, 'prone');
-          // тяжелая рана: бросок ЗД сразу; провал — оглушен и падает
-          if (gInj && gInj.major && GE.majorWound) {
+          // тяжелая рана: бросок ЗД сразу; провал — оглушен и падает (под яростью оглушения нет)
+          if (gInj && gInj.major && GE.majorWound && !Conds.has(gch.data, 'berserk')) {
             const mw = GE.majorWound(gch.data, gInj.kd);
             L.push(
               `Тяжелая рана${gInj.crip ? ', конечность искалечена' : ''}: бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${mw.ok ? 'устоял' : 'оглушен и падает'}.`
@@ -1230,7 +1243,14 @@ function makeAttack(T) {
             Conds.has(g, 'prone') || Conds.add('gurps4', g, 'prone');
           }
         }
-        g.hp.v = Math.max(0, (Number(g.hp.v) || 0) - dmg);
+        const hb = Number(g.hp.v) || 0;
+        // GURPS: ЕЖ статиста уходят ниже нуля; шок и пороги — как у персонажа
+        g.hp.v = a.kind === 'gurps' ? Math.max(-10 * g.hp.max, hb - dmg) : Math.max(0, hb - dmg);
+        if (a.kind === 'gurps') {
+          const C = TS.sc.combat || {};
+          GURPS4.shock(g, dmg, g.hp.max, [], !!((C.list || []).find(r => r.tid === g.id) || {}).acted);
+          L.push(...GURPS4.hpEffects(g, { hp: { cur: g.hp.v, max: g.hp.max }, before: hb, ht: Number(g.ht) || 10 }));
+        }
         L.push(`${nm}: осталось ${g.hp.v} из ${g.hp.max}.`);
       } else L.push(`${nm}: хиты не заданы — урон ${dmg} запиши вручную.`);
     }

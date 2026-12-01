@@ -103,7 +103,11 @@ const { chromium } = require('playwright');
   await p.click(`[data-chhurt="${d1.id}"] [data-chap="dmg"]`);
   await W(300);
   const s1 = await lastMsg('sys');
-  ok('урон из листа GURPS: тип в записи, «Нанести» по СП кольчуги', sheetBtn && d1.hurt && d1.hurt.type === 'cut' && /СП \d/.test(s1.text), s1.text);
+  ok(
+    'урон из листа GURPS: тип в записи, «Нанести» по СП кольчуги',
+    sheetBtn && d1.hurt && d1.hurt.type === 'cut' && /СП \d/.test(s1.text),
+    s1.text
+  );
   // 2. состояния атакующего в атаке со стола (лежит: −4 в ближнем бою)
   const atk = await p.evaluate(async t => {
     const { TS } = await import('./table-state.js');
@@ -116,7 +120,9 @@ const { chromium } = require('playwright');
     await VTT.Table.kit.attack(a, 0);
     await new Promise(r => setTimeout(r, 200));
     Conds.remove(ch.data, 'prone');
-    return document.querySelector('.tb-alog li') ? document.querySelector('.tb-alog li').innerText : JSON.stringify((TS.sc.atkLog || []).slice(-1));
+    return document.querySelector('.tb-alog li')
+      ? document.querySelector('.tb-alog li').innerText
+      : JSON.stringify((TS.sc.atkLog || []).slice(-1));
   }, T);
   ok('атака со стола: поправка от состояний атакующего', /состояния −4|состояния -4/.test(atk), atk.slice(0, 200));
   // 3. D&D: сопротивление цели в «Нанести»
@@ -143,14 +149,28 @@ const { chromium } = require('playwright');
     g.feint = { by: t.a, n: 3 };
     const o = defOptions(t.d, t.a, 0, 0);
     const { Chat } = await import('./chat.js');
-    Chat.add({ id: 'f1', kind: 'roll', who: 'Боец', title: 'Атака', expr: '3d6 против 14', total: 9, verdict: 'Успех', tgt: t.d, atk: t.a });
+    Chat.add({
+      id: 'f1',
+      kind: 'roll',
+      who: 'Боец',
+      title: 'Атака',
+      expr: '3d6 против 14',
+      total: 9,
+      verdict: 'Успех',
+      tgt: t.d,
+      atk: t.a,
+    });
     await new Promise(r => setTimeout(r, 200));
     const btn = document.querySelector('[data-chdefm="f1"] [data-chdef="dodge"]');
     if (btn) btn.click();
     await new Promise(r => setTimeout(r, 200));
     return { before, after: o.D.dodge, note: o.note, left: !!g.feint };
   }, T);
-  ok('финт: защита ниже на 3, после броска защиты финт израсходован', fe.after === fe.before - 3 && /Финт/.test(fe.note) && !fe.left, JSON.stringify(fe));
+  ok(
+    'финт: защита ниже на 3, после броска защиты финт израсходован',
+    fe.after === fe.before - 3 && /Финт/.test(fe.note) && !fe.left,
+    JSON.stringify(fe)
+  );
   // 5. «Повержен автоматически»: 0 хитов — без сознания, лечение — снова в строю
   const ad = await p.evaluate(async () => {
     const { TS } = await import('./table-state.js');

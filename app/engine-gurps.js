@@ -451,7 +451,24 @@ const GURPS4 = (() => {
         .filter(x => eqx(x).db && Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x))
         .map(x => Number(eqx(x).db) || 0)
     );
-    const dodge = Math.floor(bs) + 3 + ab('dodge') - enc + db;
+    const dodge0 = Math.floor(bs) + 3 + ab('dodge') - enc + db,
+      move0 = Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc]));
+    // раны и усталость (Basic Set, с. 419, 426): меньше 1/3 ЕЖ — «Шатается», ход и уклонение вдвое; меньше 1/3 ЕУ — «Вымотан»,
+    // ход, уклонение и СЛ вдвое (СЛ — без влияния на урон и ЕЖ); эффекты складываются, округление вверх.
+    // Действует состояние: рана ставит его сама (GURPS4.afterHurt), снять можно в меню состояний
+    const hpCur = hp - (Number(d.hpLost) || 0),
+      fpCur = fp - (Number(d.fpLost) || 0),
+      hasC = id => (d.conds || []).some(c => c && c.id === id),
+      reeling = hasC('reeling'),
+      tired = hasC('tired'),
+      half = v => Math.ceil(v / 2),
+      cut = v => (reeling && tired ? half(half(v)) : reeling || tired ? half(v) : v),
+      // ярость берсерка: раны не снижают ход (Basic Set, с. 124)
+      rage = hasC('berserk'),
+      cutM = v => (rage ? (tired ? half(v) : v) : cut(v));
+    const dodge = dodge0 > 0 ? Math.max(1, cut(dodge0)) : dodge0,
+      move = Math.max(1, cutM(move0)),
+      stE = tired ? half(st) : st;
     // СП по частям тела: надетые доспехи (данные GCS) и черта Damage Resistance; слои складываются
     const dr = Object.fromEntries(Object.keys(DRLOC).map(k => [k, drAt(d, k, '')]));
     // СЛ и ЕЖ дешевле на 10% за каждую единицу размера больше нуля, не больше чем на 80% (Basic Set, с. 15, 16);
@@ -526,7 +543,15 @@ const GURPS4 = (() => {
       wt,
       enc,
       dodge,
-      move: Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc])),
+      move,
+      dodge0,
+      move0,
+      hpCur,
+      fpCur,
+      reeling,
+      tired,
+      stE,
+      raceA,
       pts,
       B,
       magery,

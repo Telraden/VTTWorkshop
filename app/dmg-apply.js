@@ -78,14 +78,14 @@ function injuryOf(t, v, h) {
       ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune, sname: SC.sname } : {}),
     });
   const L = [
-    `${GURPS4.LOC[loc][0].toLowerCase()}, СП ${w.dr}`,
+    `${GURPS4.LOC[w.loc || loc][0].toLowerCase()}, СП ${w.dr}`,
     w.blunt ? `тупая травма ${w.inj}` : w.pen ? `пробило ${w.pen} ×${w.m} → ${w.inj}` : 'не пробило',
   ];
   if (SC) L.push(...w.note.filter(n => /школ/.test(n)));
   if (w.crip) L.push('конечность искалечена');
   if (w.major) L.push('тяжелая рана: бросок ЗД');
   if (w.shock) L.push(`шок −${w.shock}`);
-  return { inj: w.inj, txt: L.join('; ') };
+  return { inj: w.inj, txt: L.join('; '), g: true, major: !!w.major, kd: w.kd || 0, hp };
 }
 // mode: 'dmg' — урон, 'half' — половина, 'heal' — лечение
 function applyHurt(total, hurt, mode = 'dmg') {
@@ -105,6 +105,29 @@ function applyHurt(total, hurt, mode = 'dmg') {
     }
     const r = injuryOf(t, v, hurt);
     if (r.inj > 0) T.hpTok(t, -r.inj, true);
+    // GURPS: шок и тяжелая рана — как у атаки со стола (Basic Set, с. 419–420); под яростью берсерка их нет
+    if (r.g && r.inj > 0 && mode !== 'heal') {
+      const ch = t.charId && TS.chars[t.charId],
+        h = ch ? ch.data : t,
+        C = TS.sc.combat || {},
+        acted = !!((C.list || []).find(x => x.tid === t.id) || {}).acted;
+      GURPS4.shock(h, r.inj, r.hp || 10, ch ? ch.data.traits : [], acted);
+      if (r.major && !Conds0().has(h, 'berserk')) {
+        const mw = ch
+          ? GURPS4.majorWound(ch.data, r.kd)
+          : (x => ({ roll: x, tg: (Number(t.ht) || 10) + r.kd, ok: x <= 4 || (x <= (Number(t.ht) || 10) + r.kd && x < 17) }))(
+              3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6)
+            );
+        out.push(
+          `${t.name || 'Токен'}: тяжелая рана, бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${mw.ok ? 'устоял' : 'оглушен и падает'}`
+        );
+        if (!mw.ok) {
+          Conds0().has(h, 'stun') || Conds0().add('gurps4', h, 'stun');
+          Conds0().has(h, 'prone') || Conds0().add('gurps4', h, 'prone');
+        }
+      }
+      if (ch) api.charSave(ch);
+    }
     out.push(`${t.name || 'Токен'}: ${r.inj > 0 ? '−' + r.inj : 'без урона'}${r.txt !== String(v) ? ' (' + r.txt + ')' : ''}`);
   }
   // игрок без разрешения «Урон по целям»: урон — только просьба, решает ведущий; в чате так и написано
@@ -145,6 +168,8 @@ function defOptions(tgtId, atkId, ranged, natural) {
     const cm = (G$.Conds && G$.Conds.gurps(g, 'def', '')) || 0,
       add = v => (num(v) == null ? null : num(v) + cm);
     D = { dodge: add(g.def), parry: add(g.par), block: add(g.blk) };
+    // «Шатается» (меньше 1/3 ЕЖ): уклонение вдвое, округление вверх (Basic Set, с. 419)
+    if (D.dodge != null && (g.conds || []).some(c => c && c.id === 'reeling')) D.dodge = Math.ceil(D.dodge / 2);
   }
   const why = { dodge: '', parry: '', block: '' },
     man = g.man || '';
@@ -156,6 +181,10 @@ function defOptions(tgtId, atkId, ranged, natural) {
   } else if (ranged) why.parry = why.parry || 'стрелу и пулю не парируют';
   if (man === 'move_attack') why.parry = why.parry || 'после движения и атаки не парирует';
   if (/^aoa/.test(man)) for (const k of Object.keys(why)) why[k] = why[k] || 'тотальная атака: защит нет';
+  // без сознания, мертв или оглушен по GURPS без защит нельзя только при сознании: недееспособный не защищается
+  const hh = ch ? ch.data : g;
+  if (['unconscious', 'dead', 'down'].some(id => (hh.conds || []).some(c => c && c.id === id)))
+    for (const k of Object.keys(why)) why[k] = why[k] || 'без сознания: защит нет';
   let note = '';
   if (a && Facing.on() && G$.Table && G$.Table.kit) {
     const [gx, gy] = T0().tc(g),
@@ -179,4 +208,5 @@ function defOptions(tgtId, atkId, ranged, natural) {
   return { name: g.name || 'Цель', D, why, note, ch, g, feint };
 }
 const T0 = () => G$.Table.kit;
+const Conds0 = () => G$.Conds;
 export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, targets as hurtTargets, tgtName };

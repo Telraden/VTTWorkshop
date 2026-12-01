@@ -13,6 +13,50 @@ const safeName = n =>
     .replace(/[\\/:*?"<>|]+/g, '_')
     .trim() || 'файл';
 let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR, AUDIODIR, HIST;
+// Куда сохранять файлы на компьютере: корень (по умолчанию «Документы\VTT Workshop»), внутри — папка кампании
+// (без кампании — «Общее»), внутри — папка по виду файла и группы из приложения (папки персонажей, сцен, токенов).
+// where: { camp, kind, sub: [папки] } приходит из окна (app/save-dirs.js). Выключено в настройках — окно Windows как раньше.
+const SAVE_KINDS = {
+  char: 'Персонажи',
+  pdf: 'Листы PDF',
+  sheet: 'Шаблоны листов',
+  token: 'Токены',
+  map: 'Карты и картинки',
+  img: 'Карты и картинки',
+  scene: 'Сцены',
+  lore: 'Лор',
+  chron: 'Хроника и тексты',
+  text: 'Хроника и тексты',
+  chat: 'Чат',
+  table: 'Таблицы',
+  backup: 'Резервные копии',
+  other: 'Разное',
+};
+function saveCfg(v) {
+  const f = path.join(DATA, 'save-dirs.json');
+  if (v) writeJSON(f, v);
+  const c = readJSON(f) || {};
+  return { on: c.on !== false, root: c.root || path.join(app.getPath('documents'), 'VTT Workshop') };
+}
+// путь для окна «Сохранить»: папки создаются заранее, чтобы окно открылось сразу в нужной
+function savePath(name, where) {
+  const c = saveCfg();
+  if (!c.on || !where) return safeName(name);
+  const part = s => safeName(String(s || '').slice(0, 80)).replace(/^\.+/, '') || '_';
+  const dirs = [c.root];
+  if (where.kind === 'backup') dirs.push(SAVE_KINDS.backup);
+  else {
+    dirs.push(part(where.camp || 'Общее'), SAVE_KINDS[where.kind] || part(where.kind || SAVE_KINDS.other));
+    for (const s of (Array.isArray(where.sub) ? where.sub : []).slice(0, 4)) if (s) dirs.push(part(s));
+  }
+  const dir = path.join(...dirs);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (e) {
+    return safeName(name);
+  }
+  return path.join(dir, safeName(name));
+}
 protocol.registerSchemesAsPrivileged([
   { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   { scheme: 'vttaudio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -700,9 +744,25 @@ app.whenReady().then(() => {
     if (fs.existsSync(p)) fs.unlinkSync(p);
     return true;
   });
-  ipcMain.handle('char:export', async (e, c) => {
+  ipcMain.handle('save:cfg', (e, v) =>
+    saveCfg(v && typeof v === 'object' ? { on: v.on !== false, root: String(v.root || '') || undefined } : null)
+  );
+  ipcMain.handle('save:pick', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Папка для сохранений VTT Workshop',
+      defaultPath: saveCfg().root,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
+  ipcMain.handle('save:open', () => {
+    const c = saveCfg();
+    fs.mkdirSync(c.root, { recursive: true });
+    return shell.openPath(c.root);
+  });
+  ipcMain.handle('char:export', async (e, c, where) => {
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: safeName(c.name || 'персонаж') + '.json',
+      defaultPath: savePath((c.name || 'персонаж') + '.json', where || { camp: c.campaign, kind: 'char' }),
       filters: [{ name: 'Персонаж', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -764,7 +824,7 @@ app.whenReady().then(() => {
     const r = TEST_SAVE
       ? { filePath: path.join(TEST_SAVE, (o.name || 'лист') + '.pdf') }
       : await dialog.showSaveDialog(win, {
-          defaultPath: safeName(o.name || 'лист') + '.pdf',
+          defaultPath: savePath((o.name || 'лист') + '.pdf', o.where),
           filters: [{ name: 'PDF', extensions: ['pdf'] }],
         });
     if (r.canceled || !r.filePath) return null;
@@ -801,7 +861,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('tpl:export', async (e, t) => {
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: safeName(t.name || 'шаблон') + '.vttsheet.json',
+      defaultPath: savePath((t.name || 'шаблон') + '.vttsheet.json', { kind: 'sheet' }),
       filters: [{ name: 'Шаблон листа', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -821,7 +881,7 @@ app.whenReady().then(() => {
   ipcMain.handle('print:paper', e => new Promise(res => e.sender.print({ printBackground: true }, ok => res(ok))));
   ipcMain.handle('bak:make', async e => {
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: 'VTT Workshop копия ' + new Date().toISOString().slice(0, 10) + '.json',
+      defaultPath: savePath('VTT Workshop копия ' + new Date().toISOString().slice(0, 10) + '.json', { kind: 'backup' }),
       filters: [{ name: 'Резервная копия', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -960,22 +1020,22 @@ app.whenReady().then(() => {
     if (typeof f === 'number' && f >= 0.5 && f <= 2) e.sender.setZoomFactor(f);
     return e.sender.getZoomFactor();
   });
-  ipcMain.handle('file:saveDataUrl', async (e, name, url) => {
+  ipcMain.handle('file:saveDataUrl', async (e, name, url, where) => {
     const ext = path.extname(name).slice(1) || 'png';
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: safeName(name),
+      defaultPath: savePath(name, where),
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
     });
     if (r.canceled || !r.filePath) return null;
     wfile(r.filePath, Buffer.from(String(inl(url)).split(',')[1] || '', 'base64'));
     return r.filePath;
   });
-  ipcMain.handle('file:saveText', async (e, name, text) => {
+  ipcMain.handle('file:saveText', async (e, name, text, where) => {
     const ext = path.extname(name).slice(1) || 'txt';
     const r = TEST_SAVE
       ? { filePath: path.join(TEST_SAVE, name) }
       : await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-          defaultPath: safeName(name),
+          defaultPath: savePath(name, where),
           filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
         });
     if (r.canceled || !r.filePath) return null;
