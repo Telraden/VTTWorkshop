@@ -295,7 +295,7 @@ async function sheetHtml(c, S) {
   pr.className = '';
   setTheme(c.theme, c.colors);
   setBg(G$.state && G$.state.tab === 'sheet' ? c.bg : null, c.bgDim);
-  const f = await api.saveText((c.name || 'персонаж') + '.html', full);
+  const f = await api.saveText((c.name || 'персонаж') + '.html', full, G$.SaveDirs ? G$.SaveDirs.where('pdf', { char: c }) : null);
   if (f) toast('HTML-файл листа сохранен');
 }
 async function printSheet({ c, S, t, blank = false, name = 'лист', paper = false, color = false, land = false }) {
@@ -369,7 +369,12 @@ async function printSheet({ c, S, t, blank = false, name = 'лист', paper = f
   try {
     if (paper) await api.printPaper();
     else {
-      const f = await api.printPdf({ name, fields: api.desktop ? fields : [], canvas });
+      const f = await api.printPdf({
+        name,
+        fields: api.desktop ? fields : [],
+        canvas,
+        where: G$.SaveDirs ? G$.SaveDirs.where('pdf', { char: c }) : null,
+      });
       if (f) toast(fields.length ? `PDF сохранен, полей: ${fields.length}` : 'PDF сохранен');
     }
   } finally {

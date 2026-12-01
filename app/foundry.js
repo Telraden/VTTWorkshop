@@ -458,7 +458,11 @@ const Foundry = (() => {
     if (!E) return toast('Для этой системы экспорт в Foundry пока не готов', 'bad');
     const E2 = G$.Sys.eng(S);
     if (E2 && E2.lib) await E2.lib(S);
-    const f = await api.saveText(`${c.name || 'персонаж'} (Foundry, ${E[1]}).json`, JSON.stringify(E[0](S, c), null, 2));
+    const f = await api.saveText(
+      `${c.name || 'персонаж'} (Foundry, ${E[1]}).json`,
+      JSON.stringify(E[0](S, c), null, 2),
+      G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null
+    );
     if (f) toast('Сохранено: ' + f);
   }
   return { exportChar, fom2, dnd, pf2, key };

@@ -119,6 +119,7 @@ function about(v) {
     <h2>Броски</h2><label class="chk"><input type="checkbox" id="rcOn"${G$.ROLL_CONFIRM ? ' checked' : ''}><span>Подтверждать бросок: перед броском с листа \
     показывать цель, добавленные модификаторы и поле для еще одного. Shift+щелчок бросает сразу.</span>\
     </label></section>
+    <section class="blk" id="saveDirs"><h2>Сохранения на компьютер</h2><p class="muted small">Загрузка…</p></section>
     ${G$.Qol ? G$.Qol.settingsHtml() : ''}
     <section class="blk"><h2>Горячие клавиши</h2>${hotkeysHTML()}</section>
     <section class="blk about">\
@@ -143,7 +144,17 @@ function about(v) {
     const el = $('#dd');
     if (el) el.textContent = d;
   });
-  v.onchange = e => {
+  // сохранения на компьютер: корень и раскладка по папкам кампаний (save-dirs.js, main.js savePath)
+  const sdFill = async () => {
+    const box = $('#saveDirs');
+    if (!box) return;
+    if (!api.saveCfg)
+      return void (box.innerHTML = '<h2>Сохранения на компьютер</h2><p class="muted small">Есть только в приложении для компьютера.</p>');
+    const c = await api.saveCfg();
+    box.innerHTML = HTM`<h2>Сохранения на компьютер</h2><label class="chk"><input type="checkbox" id="sdOn"${c.on ? ' checked' : ''}><span>Раскладывать по папкам: кампания → вид файла (персонажи, листы PDF, токены, карты, хроника, чат…) → папки из приложения</span></label>      <p class="small">Корень: <b>${esc(c.root)}</b></p><div class="row gap"><button type="button" class="btn ghost sm" data-sdpick="1">Выбрать папку</button><button type="button" class="btn ghost sm" data-sdopen="1">Открыть</button></div>      <p class="muted small">Без кампании — папка «Общее». Окно сохранения открывается сразу в нужной папке, имя и место можно поменять.</p>`;
+  };
+  sdFill();
+  v.onchange = async e => {
     const t = e.target;
     if (G$.Updates && G$.Updates.onChange(t)) return;
     if (t.id === 'uiDense') {
@@ -154,6 +165,11 @@ function about(v) {
     if (t.dataset.uitab) {
       UI.hideTabs = UI.hideTabs.filter(x => x !== t.dataset.uitab).concat(t.checked ? [] : [t.dataset.uitab]);
       return void uiSave();
+    }
+    if (t.id === 'sdOn' && api.saveCfg) {
+      const c = await api.saveCfg();
+      await api.saveCfg({ on: t.checked, root: c.root });
+      return toast(t.checked ? 'Файлы раскладываются по папкам кампаний' : 'Раскладка по папкам выключена');
     }
     if (t.id === 'rcOn') {
       G$.ROLL_CONFIRM = t.checked;
@@ -199,6 +215,17 @@ function about(v) {
     }
   };
   v.onclick = async e => {
+    if (e.target.closest('[data-sdpick]') && api.savePick) {
+      const d = await api.savePick();
+      if (d) {
+        const c = await api.saveCfg();
+        await api.saveCfg({ on: c.on, root: d });
+        toast('Папка для сохранений: ' + d);
+        return sdFill();
+      }
+      return;
+    }
+    if (e.target.closest('[data-sdopen]') && api.saveOpen) return void api.saveOpen();
     const del = e.target.closest('[data-uidel]');
     if (del) {
       e.stopPropagation();

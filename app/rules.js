@@ -830,7 +830,11 @@ const Rules = (() => {
       if (b.dataset.pexp) {
         const p = all().find(x => x.id === b.dataset.pexp);
         const { folder, file, ...out } = p;
-        await api.saveText(`${p.name || p.id}.vttpack.json`, JSON.stringify({ format: 'vtt-pack', ...out }, null, 1));
+        await api.saveText(
+          `${p.name || p.id}.vttpack.json`,
+          JSON.stringify({ format: 'vtt-pack', ...out }, null, 1),
+          G$.SaveDirs ? G$.SaveDirs.where('lib') : null
+        );
         return;
       }
       if (b.dataset.pdel) {

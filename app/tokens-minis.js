@@ -1,3 +1,4 @@
+import { G$ } from './reg.js';
 import { HTM, $, $$, esc, h, toast } from './util.js';
 // Мастерская токенов: бумажные фигурки для печати. Лист A4, на нем полоски-фигурки:
 // опорный клапан, оборот (перевернут), лицо, второй клапан. Сгиб по пунктиру, ширина фигурки — клетка поля.
@@ -63,7 +64,14 @@ async function print(items, opt, paper) {
   document.body.classList.add('printing');
   try {
     if (paper) await api.printPaper();
-    else if (await api.printPdf({ name: 'Бумажные фигурки', canvas: true })) toast('PDF сохранен');
+    else if (
+      await api.printPdf({
+        name: 'Бумажные фигурки',
+        canvas: true,
+        where: G$.SaveDirs ? G$.SaveDirs.where('token', { name: 'Бумажные фигурки' }) : null,
+      })
+    )
+      toast('PDF сохранен');
   } finally {
     document.body.classList.remove('printing');
     pr.innerHTML = '';

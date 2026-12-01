@@ -638,7 +638,11 @@ const Tokens = (() => {
         return render();
       }
       if (a === 'save') {
-        const f = await api.saveDataUrl(`${(st.label || st.name || 'токен').replace(/[\\/:*?"<>|]/g, '')}.png`, png());
+        const f = await api.saveDataUrl(
+          `${(st.label || st.name || 'токен').replace(/[\\/:*?"<>|]/g, '')}.png`,
+          png(),
+          G$.SaveDirs ? G$.SaveDirs.where('token', { name: st.name || st.label }) : null
+        );
         if (f) toast('Сохранено: ' + f);
       }
       if (a === 'lib') {
@@ -660,7 +664,11 @@ const Tokens = (() => {
       if (b.dataset.tkx) {
         const t = lib.find(x => x.id === b.dataset.tkx);
         if (t) {
-          const f = await api.saveDataUrl(`${(t.name || 'токен').replace(/[\\/:*?"<>|]/g, '')}.png`, t.png);
+          const f = await api.saveDataUrl(
+            `${(t.name || 'токен').replace(/[\\/:*?"<>|]/g, '')}.png`,
+            t.png,
+            G$.SaveDirs ? G$.SaveDirs.where('token', { name: t.name }) : null
+          );
           if (f) toast('Сохранено: ' + f);
         }
         return;

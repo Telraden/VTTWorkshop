@@ -112,7 +112,7 @@
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-gmx.js` | `util.js`, `engine-gurps.js`, `gurps-gcs.js` | — |
 | `gurps-edit.js` | `util.js`, `gurps-bs.js`, `engine-gurps.js` | `rules.js`, `ui-common.js` |
-| `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `app.js` |
+| `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `save-dirs.js`, `app.js` |
 | `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
 | `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js`, `lore.js`, `app.js` |
 | `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js` |
@@ -127,14 +127,15 @@
 | `sheet-pf2.js` | `util.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-pf2.js` | `engine-gurps.js`, `rules.js` |
 | `pf2-pathbuilder.js` | `util.js`, `engine-pf2.js` | `app.js` |
 | `texts.js` | `util.js`, `checks.js` | — |
-| `gurps.js` | `util.js` | — |
-| `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `systems.js` |
+| `gurps.js` | `util.js` | `save-dirs.js` |
+| `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `save-dirs.js`, `systems.js` |
 | `combat.js` | `util.js` | — |
 | `token-side.js` | — | — |
 | `table-state.js` | — | — |
 | `man-pick.js` | `util.js`, `combat.js`, `table-state.js` | `table.js` |
 | `avpp-schools.js` | `table-state.js` | `systems.js` |
 | `spell-fx.js` | — | `table.js` |
+| `save-dirs.js` | — | `table.js`, `lore.js`, `app.js` |
 | `table-facing.js` | `table-state.js` | — |
 | `table-pop.js` | `util.js` | — |
 | `inv-move.js` | `util.js`, `conds.js` | `systems.js` |
@@ -181,23 +182,23 @@
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `rules-compendium.js` | `u-base.js`, `util.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `lore.js`, `app.js` |
-| `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `lore.js`, `app.js` |
+| `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `save-dirs.js`, `lore.js`, `app.js` |
 | `quick.js` | `u-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `man-pick.js`, `fav.js`, `app.js` |
 | `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
 | `graph-core.js` | `util.js` | — |
 | `lore-secrets.js` | `util.js` | — |
 | `lore-graph.js` | `u-base.js`, `util.js`, `graph-core.js`, `lore-secrets.js` | — |
-| `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js`, `lore-secrets.js` | `app.js` |
+| `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js`, `lore-secrets.js` | `save-dirs.js`, `app.js` |
 | `lore-views.js` | `util.js`, `lore-secrets.js` | `home.js` |
 | `lore.js` | `u-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
 | `tokens-cut.js` | `util.js` | — |
-| `tokens-minis.js` | `util.js` | — |
-| `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `app.js` |
+| `tokens-minis.js` | `util.js` | `save-dirs.js` |
+| `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `save-dirs.js`, `app.js` |
 | `chron-graph.js` | `util.js`, `graph-core.js` | `table.js`, `app.js` |
 | `chron-clues.js` | `util.js`, `lore.js` | `app.js` |
 | `chron-play.js` | `util.js`, `table.js` | — |
 | `chron-views.js` | `util.js` | — |
-| `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `app.js` |
+| `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `save-dirs.js`, `app.js` |
 | `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-clues.js`, `chron-play.js`, `chron-views.js`, `chron-events.js` | `app.js` |
 | `mass-data.js` | — | — |
 | `mass-calc.js` | `util.js`, `mass-data.js` | — |
@@ -207,16 +208,16 @@
 | `mass.js` | `util.js`, `mass-data.js`, `mass-calc.js`, `mass-battle.js`, `mass-move.js`, `mass-view.js` | — |
 | `mapmaker-gen.js` | — | — |
 | `mapmaker-scale.js` | `util.js` | — |
-| `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `props.js`, `house-gen.js`, `lore.js`, `app.js` |
-| `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
+| `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `save-dirs.js`, `props.js`, `house-gen.js`, `lore.js`, `app.js` |
+| `sheet-export.js` | `util.js`, `tpl.js` | `save-dirs.js`, `app.js` |
 | `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `updates.js`, `qol.js` |
 | `updates.js` | `util.js` | `app.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
-| `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |
-| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `foe-maker.js`, `versions.js`, `net.js` |
+| `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js`, `save-dirs.js` |
+| `home.js` | `u-base.js`, `util.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `foe-maker.js`, `save-dirs.js`, `versions.js`, `net.js` |
 | `tabs.js` | `util.js` | `app.js` |
-| `chat.js` | `u-dice.js`, `util.js`, `dmg-apply.js` | `table.js` |
+| `chat.js` | `u-dice.js`, `util.js`, `dmg-apply.js` | `save-dirs.js`, `table.js` |
 | `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
@@ -226,7 +227,7 @@
 | `versions.js` | `util.js` | `sheet.js`, `rules.js`, `qol.js`, `app.js` |
 | `turn.js` | `util.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
-| `rtables.js` | `util.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js` |
+| `rtables.js` | `util.js` | `save-dirs.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js` |
 | `namegen.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
 | `recap.js` | `util.js`, `table-state.js` | `rules.js`, `lore.js`, `chat.js`, `qol.js`, `turn.js`, `app.js` |
 | `scene-presets.js` | `util.js`, `table-state.js` | `table.js`, `sound.js`, `qol.js` |

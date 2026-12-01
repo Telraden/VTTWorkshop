@@ -4043,7 +4043,8 @@ const Maps = (() => {
     document.body.classList.add('printing', 'mmprint');
     try {
       if (o.to === 'paper') await api.printPaper();
-      else if (await api.printPdf({ name: M.name, canvas: true })) toast(`PDF сохранен: листов ${P.pages.length + 1}`);
+      else if (await api.printPdf({ name: M.name, canvas: true, where: G$.SaveDirs ? G$.SaveDirs.where('map') : null }))
+        toast(`PDF сохранен: листов ${P.pages.length + 1}`);
     } finally {
       document.body.classList.remove('printing', 'mmprint');
       pr.innerHTML = '';
@@ -4696,13 +4697,17 @@ const Maps = (() => {
   }
   async function exportNow(kind) {
     if (kind === 'svg') {
-      const f = await api.saveText(fileName('svg'), '<?xml version="1.0" encoding="UTF-8"?>\n' + svgOf(M, { inkscape: true }));
+      const f = await api.saveText(
+        fileName('svg'),
+        '<?xml version="1.0" encoding="UTF-8"?>\n' + svgOf(M, { inkscape: true }),
+        G$.SaveDirs ? G$.SaveDirs.where('map') : null
+      );
       if (f) toast('SVG сохранен: слои откроются в Inkscape');
       return;
     }
     if (kind === 'png') {
       const scale = Math.min(2, 8000 / Math.max(M.w, M.h));
-      const f = await api.saveDataUrl(fileName('png'), await toPng(scale));
+      const f = await api.saveDataUrl(fileName('png'), await toPng(scale), G$.SaveDirs ? G$.SaveDirs.where('map') : null);
       if (f) toast('PNG сохранен');
       return;
     }

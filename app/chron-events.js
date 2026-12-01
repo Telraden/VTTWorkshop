@@ -317,7 +317,11 @@ function makeEvents(X) {
     if (ds.rpng) {
       const cv = $('.ch-g canvas', X.root);
       if (cv) {
-        const f = await api.saveDataUrl(X.B.name + ' — связи.png', cv.toDataURL('image/png'));
+        const f = await api.saveDataUrl(
+          X.B.name + ' — связи.png',
+          cv.toDataURL('image/png'),
+          G$.SaveDirs ? G$.SaveDirs.where('chron', { camp: X.B.name }) : null
+        );
         if (f) toast('Сохранено: ' + f);
       }
       return;

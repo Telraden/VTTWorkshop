@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { G$, reg } from './reg.js';
 import { HTM, $, clone, esc, icon, toast, uid, askOk } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Gurps: () => Gurps });
@@ -544,14 +544,18 @@ const Gurps = (() => {
       const items = picked();
       const p = pack(items);
       const out = { version: 5, id: gid('T'), ...p, notes: [] };
-      const f = await api.saveText('Мастерская GURPS.gct', JSON.stringify(out, null, 2));
+      const f = await api.saveText('Мастерская GURPS.gct', JSON.stringify(out, null, 2), G$.SaveDirs ? G$.SaveDirs.where('lib') : null);
       if (f) toast(`Шаблон сохранен: ${items.length} записей`);
       return;
     }
     if (mode === 'lib') {
       const ext = { trait: 'adq', skill: 'skl', spell: 'spl', equip: 'eqp' }[kind];
       const items = picked([kind]);
-      const f = await api.saveText(`Мастерская GURPS.${ext}`, JSON.stringify({ version: 5, rows: items.map(toGCS) }, null, 2));
+      const f = await api.saveText(
+        `Мастерская GURPS.${ext}`,
+        JSON.stringify({ version: 5, rows: items.map(toGCS) }, null, 2),
+        G$.SaveDirs ? G$.SaveDirs.where('lib') : null
+      );
       if (f) toast(`Библиотека сохранена: ${items.length} записей`);
       return;
     }
@@ -569,7 +573,7 @@ const Gurps = (() => {
       for (const k of ['traits', 'skills', 'spells', 'equipment']) if (p[k].length) j[k] = [...(j[k] || []), ...p[k]];
       j.modified_date = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
       const name = src.name.replace(/\.gcs$/i, '') + ' + мастерская.gcs';
-      const f = await api.saveText(name, JSON.stringify(j, null, 2));
+      const f = await api.saveText(name, JSON.stringify(j, null, 2), G$.SaveDirs ? G$.SaveDirs.where('lib') : null);
       if (f) toast(`Добавлено записей: ${items.length}. Файл: ${f}`);
     }
   }

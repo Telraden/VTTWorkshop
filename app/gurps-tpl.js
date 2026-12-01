@@ -448,7 +448,11 @@ async function click(b, S, c, save, rerender) {
     return true;
   }
   if (a === 'export') {
-    await api.saveText(T.name.replace(/[\\/:*?"<>|]/g, '_') + '.json', JSON.stringify({ vttTemplate: T }, null, 1));
+    await api.saveText(
+      T.name.replace(/[\\/:*?"<>|]/g, '_') + '.json',
+      JSON.stringify({ vttTemplate: T }, null, 1),
+      G$.SaveDirs ? G$.SaveDirs.where('sheet') : null
+    );
     return true;
   }
   if (a === 'del') {

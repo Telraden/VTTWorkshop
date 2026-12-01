@@ -534,7 +534,8 @@ document.addEventListener('click', e => {
   const a = b.dataset.chact;
   if (a === 'close') return toggle(false);
   if (a === 'clear') return clear();
-  if (a === 'save') return api.saveText('чат ' + new Date().toISOString().slice(0, 10) + '.txt', textOf());
+  if (a === 'save')
+    return api.saveText('чат ' + new Date().toISOString().slice(0, 10) + '.txt', textOf(), G$.SaveDirs ? G$.SaveDirs.where('chat') : null);
 });
 document.addEventListener('change', e => {
   if (e.target.dataset && e.target.dataset.chspk) speaker = e.target.value;

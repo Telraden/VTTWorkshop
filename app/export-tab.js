@@ -217,20 +217,28 @@ function exportTab(root, c, S, E, save) {
       return save(true);
     }
     if (b.dataset.ex === 'json') {
-      const f = await api.charExport(c);
+      const f = await api.charExport(c, G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null);
       if (f) toast('Сохранено: ' + f);
     }
     if (b.dataset.ex === 'sheetpdf') return sheetPdf(c, S);
     if (b.dataset.ex === 'landpdf') return sheetPdf(c, S, false, true);
     if (b.dataset.ex === 'html') return sheetHtml(c, S);
     if (b.dataset.ex === 'gmx') {
-      const f = await api.saveText(`${c.name || 'персонаж'}.xml`, GURPS4.toGMX(S, c));
+      const f = await api.saveText(
+        `${c.name || 'персонаж'}.xml`,
+        GURPS4.toGMX(S, c),
+        G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null
+      );
       if (f) toast('Сохранено: ' + f);
       return;
     }
     if (b.dataset.ex === 'gcs') {
       const j = await GURPS4.toGCS(S, c);
-      const f = await api.saveText(`${c.name || 'персонаж'}.gcs`, JSON.stringify(j, null, 1));
+      const f = await api.saveText(
+        `${c.name || 'персонаж'}.gcs`,
+        JSON.stringify(j, null, 1),
+        G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null
+      );
       if (f) toast('Сохранено: ' + f);
       return;
     }
@@ -332,7 +340,7 @@ async function exportTexts(c, kind) {
   const name = (c.name || 'персонаж') + ' — тексты';
   if (kind === 'md') {
     const md = `# ${c.name || ''}\n\n` + (c.texts || []).map(t => `## ${t.title}\n\n${htmlToMd(t.html)}`).join('\n\n') + '\n';
-    const f = await api.saveText(name + '.md', md);
+    const f = await api.saveText(name + '.md', md, G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null);
     if (f) toast('Сохранено: ' + f);
     return;
   }
@@ -340,7 +348,7 @@ async function exportTexts(c, kind) {
     New Roman'}</style>\
     </head><body><h1>${esc(c.name || '')}</h1>${(c.texts || []).map(t => `<h2>${esc(t.title)}</h2>${t.html || ''}`).join('')}</body>\
     </html>`;
-  const f = await api.saveText(name + '.doc', html);
+  const f = await api.saveText(name + '.doc', html, G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null);
   if (f) toast('Сохранено: ' + f);
 }
 export { exportTab, htmlToMd, exportTexts };

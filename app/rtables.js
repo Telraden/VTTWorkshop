@@ -314,9 +314,14 @@ async function open() {
     } else if (k === 'imp') await importFile();
     else if (k === 'chron') await fromChron();
     else if (k === 'expall')
-      return void api.saveText('Таблицы.json', JSON.stringify({ app: 'VTT Workshop', kind: 'rtables', tables: D.tables }, null, 1));
-    else if (k === 'expjson' && tb) return void api.saveText(tb.name + '.json', JSON.stringify(tb, null, 1));
-    else if (k === 'expcsv' && tb) return void api.saveText(tb.name + '.csv', toCsv(tb));
+      return void api.saveText(
+        'Таблицы.json',
+        JSON.stringify({ app: 'VTT Workshop', kind: 'rtables', tables: D.tables }, null, 1),
+        G$.SaveDirs ? G$.SaveDirs.where('table') : null
+      );
+    else if (k === 'expjson' && tb)
+      return void api.saveText(tb.name + '.json', JSON.stringify(tb, null, 1), G$.SaveDirs ? G$.SaveDirs.where('table') : null);
+    else if (k === 'expcsv' && tb) return void api.saveText(tb.name + '.csv', toCsv(tb), G$.SaveDirs ? G$.SaveDirs.where('table') : null);
 
     redraw();
   };

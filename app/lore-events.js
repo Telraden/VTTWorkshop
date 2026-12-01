@@ -311,12 +311,20 @@ function makeEvents(X) {
       return G$.go('char', { charId: t.dataset.lch, tab: 'sheet', char: null });
     }
     if (t.dataset.lexp === 'json') {
-      await api.saveText(`${b.name}.vttlore.json`, JSON.stringify({ format: 'vtt-lore', ...b }, null, 1));
+      await api.saveText(
+        `${b.name}.vttlore.json`,
+        JSON.stringify({ format: 'vtt-lore', ...b }, null, 1),
+        G$.SaveDirs ? G$.SaveDirs.where('lore', { camp: b.name }) : null
+      );
       return;
     }
     if (t.dataset.lexp === 'md' || t.dataset.lexp === 'mdp') {
       const pl = t.dataset.lexp === 'mdp';
-      await api.saveText(`${b.name}${pl ? ' (игрокам)' : ''}.md`, mdOf(b, pl));
+      await api.saveText(
+        `${b.name}${pl ? ' (игрокам)' : ''}.md`,
+        mdOf(b, pl),
+        G$.SaveDirs ? G$.SaveDirs.where('lore', { camp: b.name }) : null
+      );
       return;
     }
     if (t.dataset.limp) {

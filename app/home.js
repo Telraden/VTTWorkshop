@@ -745,7 +745,7 @@ async function home(v) {
       let n = 0;
       for (const id of [...sel]) {
         const c = await api.charLoad(id);
-        if (c && (await api.charExport(c))) n++;
+        if (c && (await api.charExport(c, G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null))) n++;
       }
       return toast(`Сохранено в файлы: ${n} из ${sel.size}`);
     }
