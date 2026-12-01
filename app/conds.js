@@ -452,7 +452,8 @@ const Conds = (() => {
   const list = eng => cache(eng).L;
   const def = (eng, id) => cache(eng).by.get(id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
   const get = h => (h && (h.conds = h.conds || [])) || [];
-  const has = (h, id) => get(h).find(x => x.id === id);
+  // приостановленное состояние (off) не действует, но остается со своим сроком и ступенью
+  const has = (h, id) => get(h).find(x => x.id === id && !x.off);
   function add(eng, h, id) {
     const d = def(eng, id),
       L = get(h),
@@ -495,6 +496,7 @@ const Conds = (() => {
     };
     let post = 0;
     for (const c of get(h)) {
+      if (c.off) continue;
       const f = def(eng, c.id).fx || {},
         n = c.n || 1;
       if (eng === 'dnd2024') {
@@ -645,10 +647,7 @@ const Conds = (() => {
       }\
         ${
           opt.rounds
-            ? HTM`<span class="cnd-r" title="Раундов осталось (0 — без срока)"><button type="button" data-cnd="${c.id}|r|-1">−</button>${c.rounds ? c.rounds + ' р.' : '∞'}\
-              <button \
-              type="button" data-cnd="${c.id}|r|1">+</button>\
-              </span>`
+            ? `<button type="button" class="cnd-r" data-cnd="${c.id}|dur" title="Срок: до начала или конца хода (своего или источника), раунды, минуты, часы, до конца боя">${esc(durText(c) || '∞')}</button><button type="button" class="cnd-off${c.off ? ' on' : ''}" data-cnd="${c.id}|off" title="${c.off ? 'Включить снова' : 'Приостановить: не действует, срок и ступень сохраняются'}">${c.off ? '▶' : '⏸'}</button>`
             : ''
         }\
         <button \
@@ -680,10 +679,72 @@ const Conds = (() => {
         if (!c.n) remove(h, id);
       }
       if (k === 'r') c.rounds = Math.max(0, (c.rounds || 0) + Number(v));
+      if (k === 'off') {
+        c.off = !c.off;
+        if (!c.off) delete c.off;
+      }
+      if (k === 'dur') {
+        durPick(h, c, done);
+        return true;
+      }
       done();
       return true;
     }
     return false;
+  }
+  // окно срока состояния: что и сколько; источник — тот, чей сейчас ход
+  function durPick(h, c, done) {
+    const D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+      sc = D && D.sc,
+      now = (sc && Number(sc.wmin)) || 0,
+      src = sc && sc.combat && sc.combat.on ? sc.combat.active : '',
+      d = c.dur || {},
+      cur =
+        d.unit === 'combat'
+          ? 'combat'
+          : d.unit === 'min' || d.unit === 'hour'
+            ? d.unit
+            : d.unit
+              ? `${d.until}-${d.who}`
+              : c.rounds
+                ? 'rounds'
+                : '',
+      O = [
+        ['', 'Без срока'],
+        ['end-self', 'До конца своего хода'],
+        ['start-self', 'До начала своего хода'],
+        ['end-src', 'До конца хода источника (кто сейчас ходит)'],
+        ['start-src', 'До начала хода источника'],
+        ['rounds', 'Раундов (уменьшается в начале раунда)'],
+        ['min', 'Минут'],
+        ['hour', 'Часов'],
+        ['combat', 'До конца боя'],
+      ];
+    const box = G$.Rules.pop(
+      `<h2>Срок состояния</h2><label class="f">Когда кончается<select data-durk>${O.map(
+        ([k, n]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${n}</option>`
+      ).join(
+        ''
+      )}</select></label><label class="f">Сколько<input type="number" min="1" data-durn value="${Number(d.n || c.rounds) || 1}"></label><div class="row gap"><button type="button" class="btn" data-durok>Готово</button></div>`,
+      'pop-w'
+    );
+    box.addEventListener('click', e => {
+      if (!e.target.closest('[data-durok]')) return;
+      const k = $('[data-durk]', box).value,
+        n = Math.max(1, Number($('[data-durn]', box).value) || 1);
+      delete c.dur;
+      c.rounds = 0;
+      if (k === 'rounds') c.rounds = n;
+      else if (k === 'min' || k === 'hour') c.dur = { n, unit: k, exp: now + n * (k === 'hour' ? 60 : 1), now };
+      else if (k === 'combat') c.dur = { n: 1, unit: 'combat' };
+      else if (k) {
+        const [until, who] = k.split('-');
+        c.dur = { n, unit: 'turn', until, who, ...(who === 'src' ? { src } : {}) };
+      }
+      const m = box.closest('#mdl, .pop, [role="dialog"]');
+      if (m) m.remove();
+      done();
+    });
   }
   function pick(eng, onPick) {
     const st = { q: '' };
@@ -753,6 +814,72 @@ const Conds = (() => {
     h.conds = get(h).filter(c => !c._end);
     return out;
   }
+  // ---------- сроки (как у эффектов Foundry) ----------
+  // c.dur = { n, unit: 'turn' | 'round' | 'min' | 'hour' | 'combat', until: 'start' | 'end', who: 'self' | 'src', src, exp }
+  // turn и round — по событиям хода: «до начала или конца своего хода» (who: self) или хода источника (who: src);
+  // min и hour — по часам сцены (sc.wmin, минуты): exp — когда истекает; combat — до конца боя
+  const DUR_NAME = { turn: 'ход.', round: 'р.', min: 'мин', hour: 'ч', combat: 'до конца боя' };
+  function durText(c) {
+    const d = c.dur;
+    if (!d) return c.rounds ? c.rounds + ' р.' : '';
+    if (d.unit === 'combat') return 'до конца боя';
+    const left =
+      d.unit === 'min' || d.unit === 'hour' ? Math.max(0, Math.ceil(((d.exp || 0) - (d.now || 0)) / (d.unit === 'hour' ? 60 : 1))) : d.n;
+    return `${left} ${DUR_NAME[d.unit] || ''}${d.unit === 'turn' || d.unit === 'round' ? (d.until === 'end' ? ', до конца' : ', до начала') + (d.who === 'src' ? ' хода источника' : ' хода') : ''}`;
+  }
+  function setDur(h, id, dur) {
+    const c = get(h).find(x => x.id === id);
+    if (!c) return null;
+    if (!dur || !dur.n) delete c.dur;
+    else c.dur = { until: 'end', who: 'self', unit: 'turn', ...dur };
+    c.rounds = 0;
+    return c;
+  }
+  // событие хода: kind — 'start' | 'end', tid — чей ход, mine — holder принадлежит токену tid
+  function turnEvent(h, kind, tid, mine) {
+    const out = [];
+    for (const c of [...get(h)]) {
+      const d = c.dur;
+      if (!d || (d.unit !== 'turn' && d.unit !== 'round') || d.until !== kind) continue;
+      if (!((d.who === 'self' && mine) || (d.who === 'src' && d.src === tid))) continue;
+      d.n = (Number(d.n) || 1) - 1;
+      if (d.n <= 0) {
+        remove(h, c.id);
+        out.push(c.id);
+      }
+    }
+    return out;
+  }
+  // часы сцены сдвинулись: истекшее по минутам и часам снимается
+  function timePass(h, nowMin) {
+    const out = [];
+    for (const c of [...get(h)]) {
+      const d = c.dur;
+      if (!d || (d.unit !== 'min' && d.unit !== 'hour')) continue;
+      d.now = nowMin;
+      if (d.exp != null && nowMin >= d.exp) {
+        remove(h, c.id);
+        out.push(c.id);
+      }
+    }
+    return out;
+  }
+  // конец боя: «до конца боя» снимается; остаток ходов и раундов переходит в минуты по часам сцены (раунд — secRound секунд)
+  function combatEnd(h, nowMin, secRound) {
+    const out = [];
+    for (const c of [...get(h)]) {
+      const d = c.dur;
+      if (!d) continue;
+      if (d.unit === 'combat') {
+        remove(h, c.id);
+        out.push(c.id);
+      } else if (d.unit === 'turn' || d.unit === 'round') {
+        const min = ((Number(d.n) || 1) * (secRound || 6)) / 60;
+        c.dur = { n: Math.max(1, Math.ceil(min)), unit: 'min', exp: nowMin + min, now: nowMin };
+      }
+    }
+    return out;
+  }
   // значки на токене
   function drawOn(ctx, eng, h, cx, top, s) {
     const L = get(h);
@@ -796,7 +923,31 @@ const Conds = (() => {
   }
   // ключ списка состояний по id системы: сеттинг (например, АвПП поверх GURPS) берет состояния своего движка
   const eng = sysId => (!sysId ? '' : BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId);
-  return { list, def, get, has, add, remove, fx, dnd, gurps, pf2, chips, click, pick, tick, drawOn, eng, symHtml, icoOf };
+  return {
+    list,
+    def,
+    get,
+    has,
+    add,
+    remove,
+    fx,
+    dnd,
+    gurps,
+    pf2,
+    chips,
+    click,
+    pick,
+    tick,
+    drawOn,
+    eng,
+    symHtml,
+    icoOf,
+    setDur,
+    durText,
+    turnEvent,
+    timePass,
+    combatEnd,
+  };
 })();
 
 export { Conds };

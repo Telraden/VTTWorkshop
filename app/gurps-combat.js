@@ -395,7 +395,7 @@ GURPS4.thresholds = K => {
 const d6x3 = () => 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6);
 const ok3 = (r, tg) => r <= 4 || (r <= tg && r < 17);
 const C$ = () => (typeof G$ !== 'undefined' ? G$.Conds : null);
-const has = (h, id) => (h.conds || []).some(c => c && c.id === id);
+const has = (h, id) => (h.conds || []).some(c => c && c.id === id && !c.off);
 const put = (h, id) => {
   const C = C$();
   if (C && !has(h, id)) C.add('gurps4', h, id);
@@ -417,7 +417,28 @@ GURPS4.shock = (h, inj, hpMax, traits, acted) => {
   drop(h, 'shock');
   const x = C$().add('gurps4', h, 'shock');
   x.n = n;
-  x.rounds = acted ? 2 : 1;
+  // до конца следующего хода цели (по событиям хода, turn.js); рана в ее же ход — до конца следующего за ним
+  let own = false;
+  try {
+    const D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+      at = D && D.sc && D.sc.combat && D.sc.combat.on && D.sc.tokens.find(t => t.id === D.sc.combat.active);
+    own = !!(at && (at === h || (at.charId && D.chars[at.charId] && D.chars[at.charId].data === h)));
+  } catch (e) {
+    own = false;
+  }
+  void acted;
+  x.rounds = 0;
+  let inCombat = false,
+    wmin = 0;
+  try {
+    const D = G$.Table._dbg();
+    inCombat = !!(D.sc && D.sc.combat && D.sc.combat.on);
+    wmin = Number(D.sc.wmin) || 0;
+  } catch (e) {
+    inCombat = false;
+  }
+  // вне боя ходов нет: шок держится секунду времени сцены
+  x.dur = inCombat ? { n: own ? 2 : 1, unit: 'turn', until: 'end', who: 'self' } : { n: 1, unit: 'min', exp: wmin + 1 / 60, now: wmin };
   return n;
 };
 // после изменения ЕЖ или ЕУ: состояния «Шатается», «Вымотан», «Без сознания», «Мертв» и броски ЗД от смерти на порогах.

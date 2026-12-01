@@ -273,6 +273,105 @@ function turnEnd(sc, id) {
     if (K && K.draw) K.draw();
   }
 }
+// ---------- сроки состояний и часы сцены ----------
+// раунд в секундах: GURPS и АвПП — 1 с, D&D и PF2 — 6 с (Basic Set, с. 362; SRD; Player Core)
+const secRound = sc => (['gurps4', 'avpp'].includes(sc.csys) ? 1 : 6);
+// у каждого держателя состояний (персонаж — один раз, даже с двумя токенами)
+function eachHolder(sc, fn) {
+  const seen = new Set();
+  for (const t of sc.tokens) {
+    const ch = charOf(t),
+      h = ch ? ch.data : t;
+    if (seen.has(h)) continue;
+    seen.add(h);
+    fn(t, h, ch);
+  }
+}
+// событие хода для сроков «до начала / конца своего хода или хода источника»
+function durEvent(sc, kind, tid) {
+  const tok = sc.tokens.find(x => x.id === tid),
+    ended = [];
+  eachHolder(sc, (t, h, ch) => {
+    const mine = t.id === tid || !!(tok && tok.charId && tok.charId === t.charId);
+    const r = G$.Conds.turnEvent(h, kind, tid, mine);
+    if (r.length) {
+      ended.push(t.name || 'Токен');
+      if (ch) api.charSave(ch);
+    }
+  });
+  return ended;
+}
+// часы сцены сдвинулись на min минут: снять истекшее по минутам и часам
+function timePassAll(sc, min) {
+  sc.wmin = (Number(sc.wmin) || 0) + min;
+  let any = false;
+  eachHolder(sc, (t, h, ch) => {
+    if (G$.Conds.timePass(h, sc.wmin).length) {
+      any = true;
+      if (ch) api.charSave(ch);
+    }
+  });
+  return any;
+}
+// пропуск времени (+10 мин, путешествие, отдых, «После боя»): событие шины timePass { min }
+if (G$.bus)
+  G$.bus.on('timePass', e => {
+    const sc = TS.sc;
+    if (!sc || TS.player || !(Number(e && e.min) > 0)) return;
+    if (timePassAll(sc, Number(e.min))) {
+      const K = kit();
+      if (K && K.save) K.save();
+      if (K && K.draw) K.draw();
+    }
+  });
+// откат хода (как combatRewind в Foundry): перед событиями смены хода — снимок состояний, хитов и часов сцены;
+// «Ход назад» и «Раунд назад» возвращают снимок, и события повторно не срабатывают
+const SNAPS = [];
+let skipKey = null;
+function snapAll(sc) {
+  const o = { wmin: sc.wmin || 0, t: {}, c: {} };
+  for (const t of sc.tokens) {
+    const ch = charOf(t);
+    if (ch && !o.c[ch.id])
+      o.c[ch.id] = JSON.stringify({
+        conds: ch.data.conds || [],
+        hpLost: ch.data.hpLost,
+        fpLost: ch.data.fpLost,
+        hp: ch.data.hp,
+        death: ch.data.death,
+        dying: ch.data.dying,
+      });
+    if (!ch) o.t[t.id] = JSON.stringify({ conds: t.conds || [], hp: t.hp, man: t.man });
+  }
+  return o;
+}
+function restore(sc, o) {
+  sc.wmin = o.wmin;
+  for (const t of sc.tokens) {
+    const ch = charOf(t);
+    if (ch && o.c[ch.id]) {
+      Object.assign(ch.data, JSON.parse(o.c[ch.id]));
+      api.charSave(ch);
+    } else if (!ch && o.t[t.id]) Object.assign(t, JSON.parse(o.t[t.id]));
+  }
+}
+// вызывает table-events.js перед «Ход назад»: вернуть все, что случилось при переходе на нынешний ход
+function back() {
+  const sc = TS.sc,
+    s = SNAPS.pop();
+  if (!sc || !s || s.sid !== sc.id) return false;
+  restore(sc, s.o);
+  skipKey = s.prev;
+  return true;
+}
+function roundEvents(sc, C, nR) {
+  G$.bus.emit('roundEnd', { sc, round: C.round - 1 });
+  G$.bus.emit('roundStart', { sc, round: C.round });
+  const K1 = kit();
+  if (K1 && K1.zonesWhen) K1.zonesWhen('round');
+  // раунд боя двигает часы сцены
+  timePassAll(sc, (nR * secRound(sc)) / 60);
+}
 function tick() {
   const sc = TS.sc,
     live = !!(TS.root && TS.root.isConnected && !TS.player && !TS.netp && sc && sc.combat);
@@ -285,17 +384,38 @@ function tick() {
   logTick(sc);
   const C = sc.combat,
     key = C.on && C.active ? [sc.id, sc.enc || '', C.round, C.active].join('|') : '';
-  // зоны «каждый раунд»: по смене номера раунда, даже если ход никому не передан («Передача хода», «Следующий раунд»)
-  if (C.on && last !== undefined && lastRound && C.round > lastRound) {
-    const K1 = kit();
-    if (K1 && K1.zonesWhen) K1.zonesWhen('round');
-  }
+  // порядок событий как в Foundry: конец хода → конец раунда → начало раунда → начало хода.
+  // Раунд считается и без переданного хода («Передача хода», «Следующий раунд»)
+  const roundCh = !!(C.on && last !== undefined && lastRound && C.round > lastRound),
+    nR = roundCh ? C.round - lastRound : 0;
   lastRound = C.on ? C.round : 0;
+  if (key === last && roundCh) roundEvents(sc, C, nR);
   if (key !== last) {
     const first = last === undefined,
-      prevId = !first && last ? last.split('|')[3] : '';
+      prevId = !first && last ? last.split('|')[3] : '',
+      prevKey = last;
     last = key;
-    if (prevId) turnEnd(sc, prevId);
+    // возврат «Ход назад»: события не повторяются
+    if (skipKey !== null && key === skipKey) {
+      skipKey = null;
+      hideBubble();
+      return timerPaint();
+    }
+    skipKey = null;
+    if (!first && C.on) {
+      SNAPS.push({ sid: sc.id, prev: prevKey, o: snapAll(sc) });
+      if (SNAPS.length > 30) SNAPS.shift();
+    }
+    if (prevId) {
+      turnEnd(sc, prevId);
+      durEvent(sc, 'end', prevId);
+      G$.bus.emit('turnEnd', { sc, tid: prevId });
+    }
+    if (roundCh) roundEvents(sc, C, nR);
+    if (key && !first && C.active) {
+      durEvent(sc, 'start', C.active);
+      G$.bus.emit('turnStart', { sc, tid: C.active });
+    }
     hideBubble();
     timerReset();
     // звук токена (эффект из окна «Звук») — в начале его хода
@@ -353,6 +473,7 @@ G$.Qol.onChange(k => {
   if ((k === 'timer' || k === 'timerSec') && kit() && TS.root && TS.root.isConnected) kit().panel();
 });
 const Turn = {
+  back,
   notes,
   remind,
   timerHtml,

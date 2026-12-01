@@ -742,6 +742,8 @@ function makeEvents(T) {
       if (!T.travel || !T.travel.addHours) return;
       const h = Number(b.dataset.tskip) || 0;
       await T.travel.addHours(h);
+      // часы сцены: истекшие по времени состояния снимаются (turn.js)
+      G$.bus.emit('timePass', { min: h * 60 });
       if (T.syncSun) await T.syncSun();
       return toast(`Прошло: ${h < 1 ? Math.round(h * 60) + ' мин' : h + ' ч'}`);
     }
@@ -841,6 +843,8 @@ function makeEvents(T) {
     if (b.dataset.tcprev || b.dataset.tcprevr) {
       const order = combatOrder();
       if (!order.length) return;
+      // откат: состояния, хиты и часы сцены — как были на тот ход (turn.js, снимки на смене хода)
+      if (b.dataset.tcprev && G$.Turn && G$.Turn.back && G$.Turn.back()) toast('Состояния и хиты возвращены на начало того хода');
       if (b.dataset.tcprevr) {
         if (C.round <= 1) return toast('Это первый раунд');
         C.round--;
@@ -891,10 +895,13 @@ function makeEvents(T) {
         if (q.reload) await reloadDone(q);
         const qc = q.charId && chars[q.charId],
           h = qc ? qc.data : q,
-          tmp = Conds.get(h).filter(c => Number(c.rounds) > 0);
+          tmp = Conds.get(h).filter(c => Number(c.rounds) > 0 && !c.dur);
         for (const c of tmp) Conds.remove(h, c.id);
-        if (tmp.length && qc) api.charSave(qc);
+        // сроки: «до конца боя» снимаются, остаток ходов и раундов переходит в минуты часов сцены
+        const ended = Conds.combatEnd(h, Number(TS.sc.wmin) || 0, ['gurps4', 'avpp'].includes(TS.sc.csys) ? 1 : 6);
+        if ((tmp.length || ended.length) && qc) api.charSave(qc);
       }
+      G$.bus.emit('combatEnd', { sc: TS.sc });
       save();
       panel();
       draw();
@@ -955,6 +962,7 @@ function makeEvents(T) {
         if (rested.length) toast('Долгий отдых: ' + rested.join(', '));
         if (!TS.store.camp || !T.travel || !T.travel.addHours) return toast('Сцена без кампании: календаря нет, время не сдвинуто', 'bad');
         await T.travel.addHours(m / 60);
+        G$.bus.emit('timePass', { min: m });
         toast(`Прошло: ${m >= 60 ? m / 60 + ' ч' : m + ' мин'}`);
         G$.Rules.close && G$.Rules.close();
         box.closest('#mdl') && box.closest('#mdl').remove();

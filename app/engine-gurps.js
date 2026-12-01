@@ -458,7 +458,7 @@ const GURPS4 = (() => {
     // Действует состояние: рана ставит его сама (GURPS4.afterHurt), снять можно в меню состояний
     const hpCur = hp - (Number(d.hpLost) || 0),
       fpCur = fp - (Number(d.fpLost) || 0),
-      hasC = id => (d.conds || []).some(c => c && c.id === id),
+      hasC = id => (d.conds || []).some(c => c && c.id === id && !c.off),
       reeling = hasC('reeling'),
       tired = hasC('tired'),
       half = v => Math.ceil(v / 2),
