@@ -204,7 +204,7 @@
 | `mapmaker-scale.js` | `util.js` | — |
 | `mapmaker.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | `props.js`, `house-gen.js`, `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `tpl.js` | `app.js` |
-| `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `qol.js` |
+| `settings.js` | `util.js`, `icons.js` | `u-dice.js`, `qol.js`, `app.js` |
 | `ui-common.js` | `util.js`, `sheet.js`, `rules.js` | — |
 | `side-panel.js` | `util.js` | `ui-common.js` |
 | `export-tab.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `foundry.js`, `sheet-export.js` | `u-themes.js` |

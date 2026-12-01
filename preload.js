@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('api', {
   dataDir: inv('app:dataDir'),
   fonts: inv('app:fonts'),
   openData: inv('app:openData'),
+  checkUpdate: inv('app:checkUpdate'),
   tableOpenPlayer: inv('table:player'),
   tablePush: d => ipcRenderer.send('table:push', d),
   onTableData: cb => ipcRenderer.on('table:data', (_, d) => cb(d)),

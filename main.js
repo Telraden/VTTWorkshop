@@ -1079,6 +1079,27 @@ app.whenReady().then(() => {
   ipcMain.handle('app:dataDir', () => DATA);
   ipcMain.handle('app:fonts', () => fontFamilies());
   ipcMain.handle('app:openData', () => shell.openPath(DATA));
+  // проверка обновлений по кнопке: последний выпуск репозитория на GitHub (только чтение, ничего не отправляется)
+  ipcMain.handle('app:checkUpdate', async () => {
+    try {
+      const r = await fetch('https://api.github.com/repos/Telraden/VTTWorkshop/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VTT-Workshop' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (r.status === 404) return { none: true };
+      if (!r.ok) return { error: 'GitHub ответил ' + r.status };
+      const j = await r.json(),
+        exe = (j.assets || []).find(a => /\.exe$/i.test(a.name));
+      return {
+        tag: String(j.tag_name || ''),
+        name: String(j.name || ''),
+        url: exe ? exe.browser_download_url : j.html_url,
+        page: j.html_url,
+      };
+    } catch (e) {
+      return { error: 'нет связи с GitHub' };
+    }
+  });
   // библиотека иконок: файлы в userData/icons/<раздел>/, список в index.json
   const ICO = path.join(DATA, 'icons'),
     ICOIX = path.join(ICO, 'index.json');

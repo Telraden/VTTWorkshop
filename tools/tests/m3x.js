@@ -19,7 +19,12 @@ const W = Number(process.argv[2] || 1440);
   p.on('close', () => {
     console.log('CLOSED at', ctx);
   });
-  p.on('dialog', d => d.accept('Тест'));
+  // окна подтверждения (askOk под Playwright — системный confirm): какие открывались за прогон
+  const asked = new Set();
+  p.on('dialog', d => {
+    if (d.type() === 'confirm') asked.add(d.message().replace(/\d+/g, 'N').slice(0, 90));
+    d.accept('Тест');
+  });
   p.on('console', m => {
     if (m.type() === 'error') errs.push('CE ' + m.text().slice(0, 200));
   });
@@ -269,6 +274,8 @@ const W = Number(process.argv[2] || 1440);
     } catch (e) {}
     await monkey('builder ' + sys, 25);
   }
+  require('fs').writeFileSync(`tools/tests/m3x-dialogs-${W}.txt`, [...asked].sort().join('\n') + '\n');
+  console.log(`окон подтверждения открыто: ${asked.size} (список — tools/tests/m3x-dialogs-${W}.txt)`);
   console.log([...new Set(errs)].join('\n') || 'NO ERRORS');
   await b.close();
 })();

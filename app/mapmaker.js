@@ -183,6 +183,7 @@ const Maps = (() => {
     vfx: 'Эффекты',
     walls: 'Стены',
     floors: 'Полы',
+    kits: 'Наборы городов и мира',
   };
   const ASTYLE = {
     wood: 'дерево',
@@ -204,12 +205,55 @@ const Maps = (() => {
   (api.assetJson ? api.assetJson('assets/assets-index.json') : fetch('assets/assets-index.json').then(r => r.json()))
     .then(j => (ASSETS = j || {}))
     .catch(() => (ASSETS = {}));
+  // наборы (tools/kits-import.py): набор → ракурс → раздел; русские названия разделов и предметов — kits.json
+  let KITS = {};
+  (api.assetJson ? api.assetJson('assets/kits/kits.json') : fetch('assets/kits/kits.json').then(r => r.json()))
+    .then(j => (KITS = j || {}))
+    .catch(() => (KITS = {}));
+  const VIEWN = { iso: 'изометрия (3/4)', top: 'вид сверху' };
   const assetName = src => {
-    const P = String(src || '').split('/'),
-      n = P[P.length - 1].replace(/\.webp$/, ''),
+    const P = String(src || '').split('/');
+    if (P[0] === 'kits') {
+      const K = KITS[P[1]] || {},
+        sec = ((K.views || {})[P[2]] || {})[P[3]] || P[3];
+      return ((K.items || {})[P.slice(1).join('/')] || sec) + ' · ' + (K.name || P[1]);
+    }
+    const n = P[P.length - 1].replace(/\.webp$/, ''),
       it = G$.Props && G$.Props.propOf ? G$.Props.propOf(P[0] === 'lights' ? 'light-' + n : n) : null;
     return (it ? it[1] : n) + (P.length > 2 ? ' · ' + (ASTYLE[P[1]] || P[1]) : '');
   };
+  // группа «Наборы»: выбор набора, ракурса и раздела
+  function kitsBlock() {
+    const L = ASSETS.kits || [],
+      part = (p, i) => p.split('/')[i],
+      kits = [...new Set(L.map(p => part(p, 1)))].sort((a, b) =>
+        String((KITS[a] || {}).name || a).localeCompare(String((KITS[b] || {}).name || b), 'ru')
+      ),
+      kit = kits.includes(opt.akit) ? opt.akit : kits[0] || '',
+      inKit = L.filter(p => part(p, 1) === kit),
+      views = [...new Set(inKit.map(p => part(p, 2)))],
+      view = views.includes(opt.aview) ? opt.aview : views.includes('top') ? 'top' : views[0] || '',
+      inView = inKit.filter(p => part(p, 2) === view),
+      secs = [...new Set(inView.map(p => part(p, 3)))],
+      SN = ((KITS[kit] || {}).views || {})[view] || {},
+      secName = k => SN[k] || (k === 'misc' ? 'Прочее' : k),
+      sec = secs.includes(opt.asec) ? opt.asec : secs.find(k => k !== 'misc') || secs[0] || '',
+      shown = inView.filter(p => part(p, 3) === sec),
+      sel = (ds, arr, cur, name, lab) =>
+        `<select data-${ds}="1" aria-label="${lab}">${arr.map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select>`;
+    return `${sel('mmak', kits, kit, k => (KITS[k] || {}).name || k, 'Набор')}${views.length > 1 ? sel('mmav', views, view, k => VIEWN[k] || k, 'Ракурс') : ''}${sel(
+      'mmasec',
+      secs.sort((a, b) => (a === 'misc') - (b === 'misc') || secName(a).localeCompare(secName(b), 'ru')),
+      sec,
+      secName,
+      'Раздел'
+    )}</div><div class="mm-sprs mm-assets">${shown
+      .map(
+        p =>
+          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+      )
+      .join('')}</div></div>`;
+  }
   function assetsBlock() {
     if (!ASSETS) return '';
     const g = opt.agroup || 'props',
@@ -217,10 +261,14 @@ const Maps = (() => {
       styles = [...new Set(L.map(p => (p.split('/').length > 2 ? p.split('/')[1] : '')))],
       st = styles.includes(opt.astyle) ? opt.astyle : styles[0] || '',
       shown = L.filter(p => (p.split('/').length > 2 ? p.split('/')[1] : '') === st);
-    return `<div class="mm-blk"><h4>Ассеты</h4><div class="row gap"><select data-mmag="1" aria-label="Группа">${Object.entries(AGROUP)
+    const gsel = `<div class="mm-blk"><h4>Ассеты</h4><div class="row gap wrap"><select data-mmag="1" aria-label="Группа">${Object.entries(
+      AGROUP
+    )
       .filter(([k]) => (ASSETS[k] || []).length)
       .map(([k, n]) => `<option value="${k}"${k === g ? ' selected' : ''}>${n}</option>`)
-      .join('')}</select>${
+      .join('')}</select>`;
+    if (g === 'kits') return gsel + kitsBlock();
+    return `${gsel}${
       styles.length > 1
         ? `<select data-mmas="1" aria-label="Стиль">${styles.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(ASTYLE[k] || k)}</option>`).join('')}</select>`
         : ''
@@ -4452,9 +4500,12 @@ const Maps = (() => {
       return sprFilter();
     }
     // ассеты: группа, стиль, размер при установке
-    if (ds.mmag || ds.mmas || ds.mmac) {
+    if (ds.mmag || ds.mmas || ds.mmac || ds.mmak || ds.mmav || ds.mmasec) {
       if (ds.mmag) opt.agroup = t.value;
       if (ds.mmas) opt.astyle = t.value;
+      if (ds.mmak) opt.akit = t.value;
+      if (ds.mmav) opt.aview = t.value;
+      if (ds.mmasec) opt.asec = t.value;
       if (ds.mmac) opt.assetCells = Math.max(0.25, Number(t.value) || 1);
       if (e.type === 'change' && !ds.mmac) side();
       return;
