@@ -37,6 +37,27 @@ function actorOf(t) {
     },
   };
 }
-const Actor = { actorOf };
+// Данные модуля на токене — в своем пространстве t.mod.<имя> (как flags.<модуль> в Foundry), а не в корне токена.
+// legacy — прежнее имя поля в корне: при первом обращении оно переносится и удаляется.
+function tokNs(t, name, init = {}, legacy = '') {
+  if (!t) return Array.isArray(init) ? [...init] : { ...init };
+  const M = (t.mod = t.mod && typeof t.mod === 'object' ? t.mod : {});
+  // новое пишется только в пространство, поэтому поле в корне — из старой записи или чужого кода: оно и берется
+  if (legacy && t[legacy] !== undefined) {
+    M[name] = t[legacy];
+    delete t[legacy];
+  }
+  if (M[name] === undefined || M[name] === null)
+    M[name] = Array.isArray(init) ? [...init] : init && typeof init === 'object' ? { ...init } : init;
+  return M[name];
+}
+function tokNsSet(t, name, v) {
+  if (!t) return v;
+  t.mod = t.mod && typeof t.mod === 'object' ? t.mod : {};
+  if (v === undefined) delete t.mod[name];
+  else t.mod[name] = v;
+  return v;
+}
+const Actor = { actorOf, tokNs, tokNsSet };
 reg({ Actor: () => Actor });
-export { Actor, actorOf };
+export { Actor, actorOf, tokNs, tokNsSet };

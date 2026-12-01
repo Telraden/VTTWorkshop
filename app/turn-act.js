@@ -7,8 +7,10 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, bus, reg } from './reg.js';
 import { TS } from './table-state.js';
+import { tokNs, tokNsSet } from './actor.js';
 
-const ta = t => (t.ta = t.ta || { atk: 0, parry: 0, block: 0 });
+// счетчики хода — в пространстве токена t.mod.turn (прежнее поле в корне — t.ta, переносится само)
+const ta = t => tokNs(t, 'turn', { atk: 0, parry: 0, block: 0 }, 'ta');
 const FENCE = /^(main-gauche|rapier|saber|smallsword)/i;
 // штраф к следующему парированию
 function parryPen(t, ch) {
@@ -41,8 +43,8 @@ bus.on('turnStart', e => {
     ids = new Set([e.tid, ...((K && K.initGroup && K.initGroup(e.tid)) || []).map(x => x.tid)]);
   for (const t of sc.tokens) {
     if (!ids.has(t.id)) continue;
-    const was = t.ta || {};
-    t.ta = { atk: 0, parry: 0, block: 0 };
+    const was = ta(t);
+    tokNsSet(t, 'turn', { atk: 0, parry: 0, block: 0 });
     if (!was.aimed) delete t.aimAt;
     if (!was.evaled) delete t.evalAt;
   }
@@ -53,13 +55,13 @@ bus.on('turnEnd', e => {
   const sc = e.sc || TS.sc,
     t = sc && sc.tokens.find(x => x.id === e.tid);
   if (!t || sc.keepTgt === false) return;
-  t.tgtSaved = [...(TS.tgts || [])];
+  tokNsSet(t, 'tgts', [...(TS.tgts || [])]);
 });
 bus.on('turnStart', e => {
   const sc = e.sc || TS.sc,
     t = sc && sc.tokens.find(x => x.id === e.tid);
   if (!t || TS.player) return;
-  if (sc.keepTgt !== false) TS.tgts = (t.tgtSaved || []).filter(id => sc.tokens.some(q => q.id === id));
+  if (sc.keepTgt !== false) TS.tgts = tokNs(t, 'tgts', [], 'tgtSaved').filter(id => sc.tokens.some(q => q.id === id));
   if (sc.selTurn !== false) {
     TS.sel = t;
     TS.multi = [];

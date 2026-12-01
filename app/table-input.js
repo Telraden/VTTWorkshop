@@ -810,7 +810,7 @@ function makeInput(T) {
       // D&D и PF2; превышение не запрещается, но о нем сообщается
       if (TS.sc.combat.on && turnMine(t) && (t.x !== d.sx || t.y !== d.sy)) {
         const step = T.cellsD(t.x - d.sx, t.y - d.sy) * (Number(TS.sc.grid.unit) || 1),
-          A = G$.TurnAct ? G$.TurnAct.ta(t) : (t.ta = t.ta || {});
+          A = G$.TurnAct ? G$.TurnAct.ta(t) : {};
         A.moved = Math.round(((Number(A.moved) || 0) + step) * 10) / 10;
         const L = moveLimit(t);
         if (L && A.moved > L.lim + 0.01) toast(`${t.name}: за ход пройдено ${A.moved}, ${L.why} позволяет ${L.lim}`, 'bad');

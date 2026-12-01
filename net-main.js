@@ -517,6 +517,12 @@ module.exports = function initNet(ctx) {
         const P = permsOf(c),
           op = String(m.op || ''),
           no = text => send(ws, { t: 'res', id: m.id, ok: false, text });
+        // полная сцена заново: у игрока не сошлась версия разницы по токенам
+        if (op === 'table') {
+          c.tv = 0;
+          if (H.last) sendTable(c, H.last, refsOf(H.last), true);
+          return send(ws, { t: 'res', id: m.id, ok: true });
+        }
         if (!c.charId) return no('Сначала выбери персонажа');
         if (!['join', 'quit', 'put', 'take', 'give'].includes(op)) return no('Неизвестный запрос');
         if ((op === 'put' || op === 'take') && !P.loot) return no('Ведущий не разрешил брать и класть в общий инвентарь');
@@ -889,6 +895,8 @@ module.exports = function initNet(ctx) {
     on: !!C.want,
     live: !!C.ws && C.state === 'в игре',
     state: C.state,
+    // сколько раз стол пришел целиком и разницей по токенам (для проверки, что разница работает)
+    tbl: { full: C.nFull || 0, diff: C.nDiff || 0 },
     url: C.http,
     gm: C.gm,
     gmColor: C.gmColor || '',
@@ -1108,7 +1116,26 @@ module.exports = function initNet(ctx) {
       }
       return;
     }
+    if (m.t === 'tdiff') {
+      const sc = C.last && C.last.scene;
+      if (!sc || !Array.isArray(sc.tokens) || C.tv !== m.base) {
+        // пропущена версия — полная сцена по запросу
+        C.tv = 0;
+        clientReq({ op: 'table' }).catch(() => {});
+        return;
+      }
+      const map = new Map(sc.tokens.map(t => [String(t && t.id), t]));
+      for (const id of m.del || []) map.delete(String(id));
+      for (const t of m.up || []) if (t && typeof t === 'object') map.set(String(t.id), t);
+      const was = sc.tokens.map(t => String(t && t.id)).filter(id => map.has(id)),
+        ids = Array.isArray(m.ord) ? m.ord.map(String) : [...was, ...[...map.keys()].filter(id => !was.includes(id))];
+      C.tv = m.v;
+      C.nDiff = (C.nDiff || 0) + 1;
+      m = { t: 'table', fromDiff: true, v: m.v, d: { ...C.last, scene: { ...sc, tokens: ids.map(id => map.get(id)).filter(Boolean) }, big: m.big || {} } };
+    }
     if (m.t === 'table' && m.d) {
+      if (m.v) C.tv = m.v;
+      if (!m.fromDiff) C.nFull = (C.nFull || 0) + 1;
       C.big = { ...C.big, ...(m.d.big || {}) };
       C.last = m.d;
       // стол ведущего на экране «Стол» в главном окне игрока (полный интерфейс, права игрока)
@@ -1390,11 +1417,42 @@ module.exports = function initNet(ctx) {
     return out;
   }
   // каждому игроку — недостающие ему крупные части (скрытый токен открылся — его картинка уходит тогда)
-  function sendTable(c, o, refs) {
+  // Разница по токенам с номером версии (как правки документов в Foundry): если у сцены поменялись только токены,
+  // игроку уходят лишь измененные, удаленные и порядок; клиент собирает полную сцену у себя (onClientMsg, 'tdiff').
+  // Версия не совпала — клиент просит полную сцену общим запросом (req, op 'table').
+  function sendTable(c, o, refs, full) {
     c.big = c.big || new Set();
     const big = {};
     for (const r of refs) if (!c.big.has(r)) ((big[r] = H.big[r]), c.big.add(r));
-    send(c.ws, { t: 'table', d: { ...o, big } });
+    const sc = o && o.scene,
+      toks = sc && typeof sc === 'object' && Array.isArray(sc.tokens) ? sc.tokens : null;
+    if (!toks) {
+      c.tv = 0;
+      return send(c.ws, { t: 'table', d: { ...o, big } });
+    }
+    const rest = JSON.stringify({ ...o, scene: { ...sc, tokens: 0 } }),
+      now = new Map(toks.map(t => [String(t && t.id), JSON.stringify(t)])),
+      ord = [...now.keys()].join('\u0001');
+    if (!full && c.tv && c.tRest === rest && c.tTok) {
+      const up = [],
+        del = [];
+      toks.forEach(t => c.tTok.get(String(t && t.id)) !== now.get(String(t && t.id)) && up.push(t));
+      for (const id of c.tTok.keys()) if (!now.has(id)) del.push(id);
+      const moved = ord !== c.tOrd;
+      // ничего не поменялось — игроку слать нечего
+      if (!up.length && !del.length && !moved && !Object.keys(big).length) return;
+      const msg = { t: 'tdiff', base: c.tv, v: c.tv + 1, up, del, big };
+      if (moved) msg.ord = [...now.keys()];
+      c.tv++;
+      c.tTok = now;
+      c.tOrd = ord;
+      return send(c.ws, msg);
+    }
+    c.tv = (c.tv || 0) + 1;
+    c.tRest = rest;
+    c.tTok = now;
+    c.tOrd = ord;
+    send(c.ws, { t: 'table', v: c.tv, d: { ...o, big } });
   }
   function tablePush(d) {
     if (!H.server || !d) return;

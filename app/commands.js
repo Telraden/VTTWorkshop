@@ -218,7 +218,7 @@ function slam(t, g) {
   const A = G$.Actor,
     a = A.actorOf(t),
     b = A.actorOf(g),
-    v = Math.max(1, Math.round(Number((t.ta || {}).moved) || 1)),
+    v = Math.max(1, Math.round(Number((G$.TurnAct ? G$.TurnAct.ta(t) : {}).moved) || 1)),
     hpA = (a.hp() || {}).max || 10,
     hpB = (b.hp() || {}).max || 10,
     dA = collisionDice(hpA, v),

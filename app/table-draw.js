@@ -873,8 +873,8 @@ function makeDraw(T) {
     c.moveTo(sx, sy);
     c.lineTo(ax, ay);
     c.stroke();
-    // пройдено за ход и предел (turn-act.js: t.ta.moved; T.moveLimit — маневр GURPS или скорость D&D и PF2)
-    const done = (at.ta && at.ta.moved) || 0,
+    // пройдено за ход и предел (turn-act.js: t.mod.turn.moved; T.moveLimit — маневр GURPS или скорость D&D и PF2)
+    const done = (G$.TurnAct ? G$.TurnAct.ta(at).moved : 0) || 0,
       L = !TS.player && T.moveLimit ? T.moveLimit(at) : null;
     if (done) {
       const txt = `${done}${L ? ' / ' + L.lim : ''} ${TS.sc.grid.unitName || ''}`;

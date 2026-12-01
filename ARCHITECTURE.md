@@ -138,8 +138,8 @@
 | `save-dirs.js` | — | `table.js`, `lore.js`, `app.js` |
 | `actor.js` | `table-state.js` | `conds.js`, `systems.js` |
 | `table-float.js` | `table-state.js` | `conds.js`, `table.js` |
-| `turn-act.js` | `table-state.js` | `conds.js`, `table.js` |
-| `commands.js` | `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `actor.js`, `fright.js`, `table.js`, `systems.js`, `chat.js`, `app.js` |
+| `turn-act.js` | `table-state.js`, `actor.js` | `conds.js`, `table.js` |
+| `commands.js` | `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `actor.js`, `turn-act.js`, `fright.js`, `table.js`, `systems.js`, `chat.js`, `app.js` |
 | `fright.js` | `util.js` | `engine-gurps.js`, `conds.js`, `rules.js`, `chat.js` |
 | `table-facing.js` | `table-state.js` | — |
 | `table-pop.js` | `util.js` | — |
@@ -167,7 +167,7 @@
 | `table-panels.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `actor.js`, `table-pop.js`, `inv-move.js`, `party.js`, `table-enc.js`, `wall-mats.js`, `dir-list.js`, `table-sky.js`, `house-gen.js`, `table-props.js` | `engine-gurps.js`, `man-pick.js`, `table-float.js`, `table-vision.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `chat.js`, `sound.js`, `turn.js`, `rtables.js`, `scene-presets.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-enc.js`, `table-sky.js`, `house-gen.js` | `foe-maker.js`, `turn-act.js`, `commands.js`, `table-vision.js`, `table.js`, `systems.js`, `shop.js`, `rules.js`, `quick.js`, `lore.js`, `chron.js`, `sound.js`, `qol.js`, `turn.js`, `app.js` |
 | `table-input.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js` | `util.js`, `turn-act.js`, `table-vision.js`, `systems.js`, `net.js` |
-| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js`, `wall-mats.js`, `table-doors.js`, `table-props.js` | `table-vision.js`, `systems.js` |
+| `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js`, `wall-mats.js`, `table-doors.js`, `table-props.js` | `turn-act.js`, `table-vision.js`, `systems.js` |
 | `table-fog.js` | `util.js`, `table-state.js` | — |
 | `table-fx.js` | `table-state.js` | `qol.js` |
 | `travel-rules.js` | — | — |

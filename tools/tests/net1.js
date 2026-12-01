@@ -757,6 +757,21 @@ const PORT = 30991;
       'стол игрока: «Закончить ход» передает ход дальше',
       await wait(() => h.evaluate(() => VTT.Table._dbg().sc.combat.active === 'tp-orc'))
     );
+    // правка одного токена у ведущего уходит игроку разницей по токенам (не всей сценой) и доходит до его стола
+    const tb0 = (await p.evaluate(() => api.netStatus())).client.tbl;
+    await h.evaluate(() => {
+      const D = VTT.Table._dbg(),
+        t = D.sc.tokens.find(x => x.id === 'tp-orc');
+      t.x = D.sc.grid.size * 8;
+      VTT.Table.kit.save();
+    });
+    ok(
+      'сеть: правка токена ведущим — разницей, у игрока на месте',
+      await wait(() => p.evaluate(() => (D => D.sc.tokens.find(x => x.id === 'tp-orc').x === D.sc.grid.size * 8)(VTT.Table._dbg()))),
+      JSON.stringify({ before: tb0, after: (await p.evaluate(() => api.netStatus())).client.tbl })
+    );
+    const tb1 = (await p.evaluate(() => api.netStatus())).client.tbl;
+    ok('сеть: разница по токенам используется', tb1.diff > tb0.diff, JSON.stringify({ tb0, tb1 }));
     // музыка и обстановка ведущего: файл докачивается у ведущего, у игрока играет с его громкостью
     const aud = 'a1b2c3d4e5f6a7b8c9d0.wav';
     fs.mkdirSync(path.join(udH, 'audio'), { recursive: true });

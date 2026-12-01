@@ -75,7 +75,7 @@ const { chromium } = require('playwright');
   const reset = await p.evaluate(async () => {
     const { TS } = await import('./table-state.js');
     VTT.bus.emit('turnStart', { sc: TS.sc, tid: 'st' });
-    return TS.sc.tokens.find(t => t.id === 'st').ta;
+    return VTT.TurnAct.ta(TS.sc.tokens.find(t => t.id === 'st'));
   });
   ok('начало хода цели: блок и парирования снова доступны', reset.block === 0 && reset.parry === 0, JSON.stringify(reset));
   // отступление в чате: +3 к уклонению
@@ -103,7 +103,7 @@ const { chromium } = require('playwright');
     document.querySelector('[data-chdefm="r1"] [data-chdef="dodge"]').click();
     await new Promise(r => setTimeout(r, 200));
     const d = Chat.msgs.filter(x => x.kind === 'roll').at(-1);
-    return { t: d.title, expr: d.expr, ta: TS.sc.tokens.find(t => t.id === 'st').ta };
+    return { t: d.title, expr: d.expr, ta: VTT.TurnAct.ta(TS.sc.tokens.find(t => t.id === 'st')) };
   });
   ok('отступление: уклонение 9 + 3 = 12, отмечено за ход', /против 12/.test(rt.expr || '') && rt.ta && rt.ta.retreat, JSON.stringify(rt));
   // атака со стола: обманная и быстрый удар
@@ -144,8 +144,10 @@ const { chromium } = require('playwright');
     TS.sc.combat.on = true;
     TS.sc.combat.active = a.id;
     a.ta = { atk: 0, parry: 0, block: 0, moved: 3 };
-    return VTT.Table.kit.moveLimit(a);
+    const m = VTT.TurnAct.ta(a);
+    return { ...VTT.Table.kit.moveLimit(a), mig: m.moved === 3 && a.ta === undefined && a.mod.turn.moved === 3 };
   });
+  ok('старое поле t.ta переносится в t.mod.turn', mv && mv.mig, JSON.stringify(mv));
   ok('предел движения за ход GURPS — по маневру', mv && mv.lim >= 1 && /маневр|ход/.test(mv.why), JSON.stringify(mv));
   // линейка: штраф дальности в корзину
   const rb = await p.evaluate(async () => {
