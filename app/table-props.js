@@ -54,12 +54,35 @@ function draw(c, t, cx, cy, cell) {
       }
       c.stroke();
     }
-    c.rotate(-a);
-    c.fillStyle = '#eaf6ff';
-    c.font = `600 ${Math.max(9 * k, Math.min(w, h) * 0.22)}px sans-serif`;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(t.name + (p.flip ? ' ⟂' : ''), 0, 0);
+    // уборная и лохань — простые фигуры вместо надписи (своих картинок пока нет)
+    if (p.id === 'privy' || p.id === 'washtub') {
+      const r = Math.min(w, h) * 0.32;
+      c.fillStyle = p.id === 'privy' ? 'rgba(10,16,22,.85)' : 'rgba(90,170,210,.8)';
+      c.beginPath();
+      c.ellipse(
+        0,
+        p.id === 'privy' ? h * 0.06 : 0,
+        r * (p.id === 'privy' ? 0.7 : 1.15),
+        r * (p.id === 'privy' ? 0.9 : 1.15),
+        0,
+        0,
+        Math.PI * 2
+      );
+      c.fill();
+    } else {
+      c.rotate(-a);
+      c.fillStyle = '#eaf6ff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      // подпись ужимается по ширине предмета, чтобы не вылезать за рамку
+      const label = t.name + (p.flip ? ' ⟂' : ''),
+        fs = Math.max(9 * k, Math.min(w, h) * 0.22);
+      c.font = `600 ${fs}px sans-serif`;
+      const tw = c.measureText(label).width,
+        room = Math.max(w, h) * 0.92;
+      if (tw > room) c.font = `600 ${Math.max(6 * k, (fs * room) / tw)}px sans-serif`;
+      c.fillText(label, 0, 0);
+    }
   }
   c.restore();
   if (t === TS.sel) {

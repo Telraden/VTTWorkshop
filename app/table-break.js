@@ -26,7 +26,8 @@ function breakAt(sc, x, y, r) {
     keep = [],
     min = 4;
   for (const w of sc.walls || []) {
-    const I = inside(w, x, y, r);
+    // укрытие у мебели (w.prop) строится из самого предмета — его не режут, ломают сам предмет
+    const I = !w.prop && inside(w, x, y, r);
     if (!I) {
       keep.push(w);
       continue;

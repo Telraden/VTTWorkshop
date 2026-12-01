@@ -111,9 +111,10 @@ function makePanels(T) {
       wn = (T.fx.WEATHER.find(x => x[0] === (w.kind || '')) || ['', 'нет'])[1],
       rng = (k, n, def, t) =>
         `<label class="f" title="${t}">${n}<input type="range" min="0" max="1" step="0.05" data-twx="${k}" value="${w[k] ?? def}"${w.kind ? '' : ' disabled'}></label>`;
-    return HTM`<details class="tb-menu tb-fold tb-atmo" data-fold="atmo"${(TS.ui.fold || {}).atmo === false ? '' : ' open'}><summary>Атмосфера: ${esc(
-      ph ? PHASES.find(x => x[0] === ph)[1] : 'своя'
-    )}${w.kind ? ', ' + esc(wn) : ''}</summary><div>
+    return HTM`<details class="tb-menu tb-fold tb-atmo" data-fold="atmo"${
+      // на узком экране по умолчанию свернута, чтобы список сцен был виден
+      (TS.ui.fold || {}).atmo === false || ((TS.ui.fold || {}).atmo === undefined && innerWidth < 700) ? '' : ' open'
+    }><summary>Атмосфера: ${esc(ph ? PHASES.find(x => x[0] === ph)[1] : 'своя')}${w.kind ? ', ' + esc(wn) : ''}</summary><div>
       <div class="tb-atmo-ph" role="group" aria-label="Время суток">${PHASES.map(
         ([k, n]) =>
           `<button type="button" class="btn ghost sm${ph === k ? ' on' : ''}" data-tphase="${k}" aria-pressed="${ph === k}">${n}</button>`

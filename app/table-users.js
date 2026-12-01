@@ -50,7 +50,7 @@ function html() {
       ? ''
       : `<ul class="tu-l">${R.map(
           (r, i) =>
-            `<li data-tu="${i}" title="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(вы)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
+            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" title="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(вы)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
         ).join('')}</ul>`
   }`;
 }
@@ -89,7 +89,11 @@ function mount() {
       const li = e.target.closest('[data-tu]');
       if (!li) return;
       e.preventDefault();
-      menu(rows()[Number(li.dataset.tu)], { x: e.clientX, y: e.clientY });
+      // строка ищется по id игрока: список мог обновиться (кто-то вышел), номер строки уже другой
+      const R = rows(),
+        k = li.dataset.tuk,
+        r = R.find(q => (q.id || q.name || '') === k);
+      if (r) menu(r, { x: e.clientX, y: e.clientY });
     });
   }
   stop();

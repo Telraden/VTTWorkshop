@@ -313,9 +313,51 @@ def styles():
     report['styles'] = got
 
 
+def row_items(im, rows, n, alpha=140, grow=2):
+    """предметы ряда по плотной части (без ореолов): связные области по x; лишние склеиваются по самому узкому зазору"""
+    out = []
+    for r in rows:
+        if not r:
+            out.append(r)
+            continue
+        y0, y1 = r[0][1], r[0][3]
+        band = np.array(im)[y0:y1, :, 3] > alpha
+        cols = band.sum(axis=0) > max(1, 0.02 * (y1 - y0))
+        cols = ndimage.binary_closing(cols, iterations=grow)
+        lab, k = ndimage.label(cols)
+        segs = [(s[0].start, s[0].stop) for s in ndimage.find_objects(lab) if s and s[0].stop - s[0].start >= 6]
+        while len(segs) > n:
+            i = min(range(len(segs) - 1), key=lambda j: segs[j + 1][0] - segs[j][1])
+            segs[i:i + 2] = [(segs[i][0], segs[i + 1][1])]
+        proj = band.sum(axis=0)
+        while 0 < len(segs) < n:
+            # делится тот из широких отрезков, где «перешеек» тоньше всего относительно самого предмета
+            med = sorted(b - a for a, b in segs)[len(segs) // 2]
+
+            def neck(j):
+                a, b = segs[j]
+                if b - a < 1.4 * med:
+                    return 9.0
+                lo, hi = a + (b - a) // 5, b - (b - a) // 5
+                return proj[lo:hi].min() / max(1, proj[a:b].max())
+
+            i = min(range(len(segs)), key=neck)
+            a, b = segs[i]
+            lo, hi = a + (b - a) // 5, b - (b - a) // 5
+            c = lo + int(np.argmin(proj[lo:hi]))
+            segs[i:i + 1] = [(a, c), (c, b)]
+        if len(segs) != n:
+            out.append(r)
+            continue
+        # границы клеток — середины зазоров, чтобы ореол остался при своем предмете
+        ed = [0] + [(segs[j][1] + segs[j + 1][0]) // 2 for j in range(n - 1)] + [im.width]
+        out.append([(ed[j], y0, ed[j + 1], y1) for j in range(n)])
+    return out
+
+
 def lights():
     im = load('lights')
-    rows = grid(im, [14] * 8)
+    rows = row_items(im, grid(im, [14] * 8), 14)
     report['lights'] = [len(r) for r in rows]
     for ri, r in enumerate(rows[:8]):
         for ci, b in enumerate(r[:14]):

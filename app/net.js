@@ -843,10 +843,10 @@ if (has())
       const K = G$.Table && G$.Table.kit,
         sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc;
       // вещи на карте: взять из контейнера или с пола своему персонажу, убрать вещь с пола в контейнер
-      const tm = String(e.id || '').match(/^(take|stash):([^:]+):(.+)$/);
+      const tm = String(e.id || '').match(/^(take|stash):([^:]+):([^:]+)(?::(.*))?$/);
       if (tm) {
         if (!sc || (e.sid && e.sid !== sc.id) || !G$.TableItems) return;
-        if (tm[1] === 'take') return G$.TableItems.netTake(tm[2], Number(tm[3]), e.charId, e.name);
+        if (tm[1] === 'take') return G$.TableItems.netTake(tm[2], Number(tm[3]), e.charId, e.name, tm[4]);
         return G$.TableItems.stash(
           sc.tokens.find(q => q.id === tm[2]),
           tm[3]
@@ -854,7 +854,14 @@ if (has())
       }
       // щелчок игрока по значку двери: незапертая и не тайная дверь открывается или закрывается
       if (/^door:/.test(String(e.id || ''))) {
-        const w = sc && (!e.sid || e.sid === sc.id) && (sc.walls || []).find(q => q.door && q.id === String(e.id).slice(5));
+        const key = String(e.id).slice(5),
+          at = key.match(/^@(-?\d+),(-?\d+)$/),
+          w =
+            sc &&
+            (!e.sid || e.sid === sc.id) &&
+            (sc.walls || []).find(
+              q => q.door && (at ? Math.abs((q.x1 + q.x2) / 2 - at[1]) <= 1 && Math.abs((q.y1 + q.y2) / 2 - at[2]) <= 1 : q.id === key)
+            );
         if (!w || w.secret) return;
         if (w.locked) return toast(`${e.name || 'Игрок'} дергает запертую дверь`);
         w.open = !w.open;

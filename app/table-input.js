@@ -73,7 +73,8 @@ function makeInput(T) {
       if (TS.netp) {
         if (e.button !== 0) return;
         if (dw.locked) return toast('Дверь заперта');
-        if (api.netZone) api.netZone({ id: 'door:' + dw.id, sid: TS.sc.id });
+        if (api.netZone)
+          api.netZone({ id: 'door:' + (dw.id || `@${Math.round((dw.x1 + dw.x2) / 2)},${Math.round((dw.y1 + dw.y2) / 2)}`), sid: TS.sc.id });
         return;
       }
       if (e.button === 2) {

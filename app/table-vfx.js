@@ -172,8 +172,22 @@ function fire(e) {
   return x;
 }
 // у всех: новые эффекты из пришедшей сцены (старше LIVE — уже не играются)
+// Часы ведущего и игрока могут расходиться, поэтому время эффекта (часы ведущего) сравнивается только у ведущего;
+// у игрока при первом приходе сцены все прежние эффекты считаются увиденными, играются только пришедшие потом.
+let seenSc = null;
 function sync() {
-  for (const e of (TS.sc && TS.sc._fx) || []) if (!seen.has(e.id) && Date.now() - e.t < LIVE) start(e);
+  const L = (TS.sc && TS.sc._fx) || [],
+    sid = TS.sc && TS.sc.id;
+  if (sid !== seenSc) {
+    seenSc = sid;
+    seen.clear();
+    if (TS.netp || TS.player) {
+      for (const e of L) seen.add(e.id);
+      return;
+    }
+  }
+  for (const e of L) if (!seen.has(e.id) && (TS.netp || TS.player || Date.now() - e.t < LIVE)) start(e);
+  if (seen.size > 200) for (const id of [...seen].slice(0, seen.size - 100)) seen.delete(id);
 }
 const DUR = { burst: 1.3, nova: 0.9, splat: 2.4, cone: 1.2, beam: 1.0, rocket: 2.2, burn: 0.95, glow: 0.8 };
 // снаряд летит со скоростью 20 клеток в секунду, но не меньше 0,25 и не больше 0,9 с

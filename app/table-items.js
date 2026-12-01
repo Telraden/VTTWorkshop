@@ -40,8 +40,8 @@ function drop(t, it, sys) {
   return g;
 }
 // забрать вещь n (из пола или контейнера) персонажу ch; true — получилось
-async function take(t, n, ch) {
-  if (!t || !ch) return false;
+async function take(t, n, ch, want) {
+  if (!t || !ch || t._busy) return false;
   let it, sys;
   if (t.ground) {
     it = t.ground.it;
@@ -49,6 +49,8 @@ async function take(t, n, ch) {
   } else {
     const L = contents(t)[n];
     if (!L) return false;
+    // просьба по сети: номер строки сверяется с названием (список у ведущего мог измениться)
+    if (want && !String((L.x.it ? L.x.it.name : L.x.name) || '').startsWith(want)) return false;
     if (L.k === 'i') {
       it = L.x.it;
       sys = L.x.sys;
@@ -57,22 +59,33 @@ async function take(t, n, ch) {
       sys = '';
     }
   }
+  // вещь снимается с места до ожидания: повторный щелчок или вторая просьба ее уже не найдут
+  t._busy = 1;
+  const where = t.ground ? null : contents(t)[n],
+    arr = where ? (where.k === 'i' ? t.items : t.loot) : null,
+    row = arr ? arr.splice(where.i, 1)[0] : null,
+    tix = t.ground ? TS.sc.tokens.indexOf(t) : -1;
+  if (t.ground) TS.sc.tokens = TS.sc.tokens.filter(q => q !== t);
   let ok = false;
-  if (sys) ok = await putTo(ch, it, sys);
-  else {
-    const S = await G$.Sys.get(ch.system),
-      E = G$.Sys.eng(S);
-    if (E && E.addItem) {
-      E.addItem(S, ch, { name: it.name, qty: qtyOf(it), price: Number(it.price) || 0 });
-      ok = true;
+  try {
+    if (sys) ok = await putTo(ch, it, sys);
+    else {
+      const S = await G$.Sys.get(ch.system),
+        E = G$.Sys.eng(S);
+      if (E && E.addItem) {
+        E.addItem(S, ch, { name: it.name, qty: qtyOf(it), price: Number(it.price) || 0 });
+        ok = true;
+      }
+    }
+  } finally {
+    delete t._busy;
+    if (!ok) {
+      // не получилось — вещь возвращается на место
+      if (row) arr.splice(where.i, 0, row);
+      if (t.ground && !TS.sc.tokens.includes(t)) TS.sc.tokens.splice(Math.max(0, tix), 0, t);
     }
   }
   if (!ok) return (toast('Предмет из другой системы: добавь его на листе вручную', 'bad'), false);
-  if (t.ground) TS.sc.tokens = TS.sc.tokens.filter(q => q !== t);
-  else {
-    const L = contents(t)[n];
-    (L.k === 'i' ? t.items : t.loot).splice(L.i, 1);
-  }
   await api.charSave(ch);
   T.save();
   T.push();
@@ -136,13 +149,18 @@ function open(t, at) {
       sel = box.querySelector('[data-tiwho]'),
       cid = sel ? sel.value : (takers()[0] || {}).id;
     if (TS.netp) {
-      if (api.netZone) api.netZone({ id: `take:${t.id}:${n}`, sid: TS.sc.id });
+      if (api.netZone)
+        api.netZone({
+          id: `take:${t.id}:${n}:${String((contents(t)[n] || {}).x ? (x => (x.it ? x.it.name : x.name) || '')(contents(t)[n].x) : '').slice(0, 24)}`,
+          sid: TS.sc.id,
+        });
       Pop.close();
       return toast('Просьба взять вещь ушла ведущему');
     }
     await take(t, n, TS.chars[cid]);
     if (t.ground || !TS.sc.tokens.includes(t)) return Pop.close();
-    Pop.fill(popHTML(t));
+    // окно могли закрыть или открыть другое, пока сохранялся персонаж
+    if (box.isConnected) Pop.fill(popHTML(t));
   });
   return true;
 }
@@ -160,23 +178,23 @@ function stash(t, cid) {
   return true;
 }
 // просьба игрока (net.js): взять вещь n из токена tid своему персонажу
-async function netTake(tid, n, charId, name) {
+async function netTake(tid, n, charId, name, want) {
   const t = TS.sc && TS.sc.tokens.find(q => q.id === tid),
     ch = charId && TS.chars[charId];
-  if (!t || !ch || !(t.ground || t.cont)) return;
-  if (await take(t, n, ch)) toast(`${name || 'Игрок'} взял вещь`);
+  // скрытое и слой ведущего игроку недоступны
+  if (!t || !ch || !(t.ground || t.cont) || t.hidden || t.layer === 'gm') return;
+  if (await take(t, n, ch, want)) toast(`${name || 'Игрок'} взял вещь`);
 }
 // «Передать предмет» → на пол или в контейнер рядом
 function give(t, ch, i, n, where) {
   const bag = bagOf(ch);
   if (!bag[i]) return false;
+  // контейнер ищется до того, как вещь вынута из сумки: если его уже нет, вещь остается у персонажа
+  const c = where === '@floor' ? null : TS.sc.tokens.find(q => q.id === where && q.cont);
+  if (where !== '@floor' && !c) return false;
   const copy = takeOut(bag, i, n);
-  if (where === '@floor') drop(t, copy, ch.system);
-  else {
-    const c = TS.sc.tokens.find(q => q.id === where && q.cont);
-    if (!c) return false;
-    (c.items = c.items || []).push({ it: copy, sys: ch.system });
-  }
+  if (!c) drop(t, copy, ch.system);
+  else (c.items = c.items || []).push({ it: copy, sys: ch.system });
   api.charSave(ch);
   T.save();
   T.push();

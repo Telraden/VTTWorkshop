@@ -159,12 +159,16 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       const K = CalEdit.HARPTOS;
       return {
         fest: Campaign.dateText(K, { y: 1491, m: 1, d: 1, h: 8 }),
+        // 1 Альтуриака: декада начинается заново после праздника, как 1 Хаммера
+        w1: Campaign.dateText(K, { y: 1491, m: 0, d: 1, h: 8 }).split(',')[0],
+        w2: Campaign.dateText(K, { y: 1491, m: 2, d: 1, h: 8 }).split(',')[0],
         y4: Campaign.mdays(10, 1492, K),
         y3: Campaign.mdays(10, 1491, K),
         days: K.months.reduce((a, m) => a + m[1], 0),
       };
     });
-    ok('Харптос: «Середина зимы» без числа', /, Середина зимы DR 1491/.test(cal.fest), cal.fest);
+    ok('Харптос: «Середина зимы» без числа и без дня декады', /^Середина зимы DR 1491/.test(cal.fest), cal.fest);
+    ok('Харптос: после праздника декада с первого дня', cal.w1 === cal.w2, cal.w1 + ' / ' + cal.w2);
     ok('Харптос: 365 дней, Встреча щитов — раз в 4 года', cal.days === 365 && cal.y4 === 1 && cal.y3 === 0, JSON.stringify(cal));
     // 11. материалы стен: кирпич 9″ — СП 24, ЕЖ 77 (Basic Set, с. 558)
     const wm = await p.evaluate(async () => {
@@ -201,6 +205,28 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       };
     });
     ok('трекер боя: портрет, «повержен», число инициативы', ct.pic && ct.down && ct.init, JSON.stringify(ct));
+    // 14. вещь на полу: двойное «Поднять» не удваивает; передать в пропавший контейнер — вещь остается у персонажа
+    const tk = await p.evaluate(async () => {
+      const { TS } = await import('./table-state.js');
+      const I = VTT.Table.kit.items || (await import('./table-items.js')).Items;
+      const ch = { id: 'cX', name: 'Тест', system: 'gurps4', inv: [] };
+      TS.chars.cX = ch;
+      const g = { id: 'gX', name: 'Кинжал', x: 0, y: 0, size: 0.5, ground: { it: { name: 'Кинжал', qty: 1 }, sys: 'gurps4' } };
+      TS.sc.tokens.push(g);
+      const [a, b] = await Promise.all([I.take(g, 0, ch), I.take(g, 0, ch)]);
+      const bag = JSON.stringify(ch).match(/Кинжал/g) || [];
+      return { a, b, n: bag.length, left: TS.sc.tokens.includes(g) };
+    });
+    ok('двойное «Поднять» — одна вещь', tk.a !== tk.b && tk.n === 1 && !tk.left, JSON.stringify(tk));
+    // 15. дверь без id (UVTT, Картограф) открывается по просьбе игрока по координатам
+    const dr = await p.evaluate(async () => {
+      const { TS } = await import('./table-state.js');
+      const g = TS.sc.grid.size;
+      TS.sc.walls.push({ x1: g * 20, y1: g * 2, x2: g * 21, y2: g * 2, door: true });
+      VTT.Table.kit.save();
+      return TS.sc.walls.filter(w => w.door).every(w => !!w.id);
+    });
+    ok('у всех дверей есть id после записи сцены', dr);
   } catch (e) {
     ok('без исключений', false, e.message);
   }

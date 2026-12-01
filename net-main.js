@@ -19,7 +19,10 @@ const VER = 1;
 // видимость записей чата, которые не рассылаются всем (chat.js, VIS): только ведущему, вслепую, только себе
 const SECRET = new Set(['gm', 'blind', 'self']);
 // скрытый бросок для тех, кому результат не положен: что бросок был, без чисел (у Foundry — «??? скрыто»); «себе» — ничего
-const stub = m => (m && m.kind === 'roll' && m.vis !== 'self' ? { id: m.id, t: m.t, kind: 'roll', vis: m.vis, who: m.who, net: m.net, netColor: m.netColor, hidden: 1 } : null);
+const stub = m =>
+  m && m.kind === 'roll' && m.vis !== 'self'
+    ? { id: m.id, t: m.t, kind: 'roll', vis: m.vis, who: m.who, net: m.net, netColor: m.netColor, hidden: 1 }
+    : null;
 const PING_MS = 20000;
 // цвет игрока: подпись в чате и в списке, метки на карте, кольцо у токена. Любой цвет #rrggbb — игрок выбирает сам;
 // встроенные варианты (холодные) — только подсказка и запасной цвет, если свой не задан
@@ -90,7 +93,25 @@ module.exports = function initNet(ctx) {
     }
   };
   // ---------- ведущий ----------
-  const H = { server: null, wss: null, port: 0, pw: '', name: '', campId: '', clients: new Map(), last: null, big: {}, tunnel: null, chatLog: [], party: null, hold: new Map(), banned: new Set(), done: new Map(), running: new Map(), owner: null };
+  const H = {
+    server: null,
+    wss: null,
+    port: 0,
+    pw: '',
+    name: '',
+    campId: '',
+    clients: new Map(),
+    last: null,
+    big: {},
+    tunnel: null,
+    chatLog: [],
+    party: null,
+    hold: new Map(),
+    banned: new Set(),
+    done: new Map(),
+    running: new Map(),
+    owner: null,
+  };
   // музыка ведущего для отправки: место в дорожке сдвинуто на время с последней перемены
   const musicNow = () => {
     const M = H.music || { env: [], mus: null, at: Date.now() };
@@ -159,7 +180,12 @@ module.exports = function initNet(ctx) {
   const pushPlayers = () => {
     ev('players', { players: players() });
     for (const c of H.clients.values())
-      if (c.ok) send(c.ws, { t: 'players', gmColor: H.color, players: players().map(p => ({ name: p.name, color: p.color, charId: p.charId, charName: p.charName, rtt: p.rtt })) });
+      if (c.ok)
+        send(c.ws, {
+          t: 'players',
+          gmColor: H.color,
+          players: players().map(p => ({ name: p.name, color: p.color, charId: p.charId, charName: p.charName, rtt: p.rtt })),
+        });
     pushParty();
   };
   const hostStatus = () => ({
@@ -182,7 +208,10 @@ module.exports = function initNet(ctx) {
         ok = m[1] === 'img' ? IMG_RE.test(name) : AUD_RE.test(name),
         p = path.join(m[1] === 'img' ? dirs().IMGDIR : dirs().AUDIODIR, name);
       if (ok && fs.existsSync(p)) {
-        res.writeHead(200, { 'content-type': m[1] === 'img' ? 'image/' + name.split('.')[1] : 'application/octet-stream', 'cache-control': 'max-age=31536000' });
+        res.writeHead(200, {
+          'content-type': m[1] === 'img' ? 'image/' + name.split('.')[1] : 'application/octet-stream',
+          'cache-control': 'max-age=31536000',
+        });
         return fs.createReadStream(p).pipe(res);
       }
       res.writeHead(404);
@@ -207,7 +236,11 @@ module.exports = function initNet(ctx) {
     ws.on('pong', () => {
       c.alive = true;
       // задержка связи для панели игроков
-      if (c.pt) c.rtt = Date.now() - c.pt;
+      // первый ответ после проверки задержки; ответы на проверку живости (раз в 20 с) не считаются
+      if (c.pt) {
+        c.rtt = Date.now() - c.pt;
+        c.pt = 0;
+      }
     });
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
     ws.on('message', raw => {
@@ -252,7 +285,10 @@ module.exports = function initNet(ctx) {
             }
           }
         // имена игроков не повторяются: по имени ведущий раздает разрешения
-        const base = String(m.name || 'Игрок').trim().slice(0, 40) || 'Игрок';
+        const base =
+          String(m.name || 'Игрок')
+            .trim()
+            .slice(0, 40) || 'Игрок';
         c.name = freeName(base, c);
         c.color = freeColor(m.color, c);
         H.clients.set(c.id, c);
@@ -352,7 +388,10 @@ module.exports = function initNet(ctx) {
       if (m.t === 'offline' && m.c && m.c.id === c.charId && String(raw).length < 32 * 1024 * 1024) {
         const cur = readJSON(charPath(c.charId));
         if (!cur || bare(m.c) === bare(cur)) return;
-        histAdd({ ...m.c, campId: cur.campId, campaign: cur.campaign }, `Версия игрока ${c.name}, сделанная вне игры (не принята: ведущий тоже менял персонажа)`);
+        histAdd(
+          { ...m.c, campId: cur.campId, campaign: cur.campaign },
+          `Версия игрока ${c.name}, сделанная вне игры (не принята: ведущий тоже менял персонажа)`
+        );
         return ev('char', { id: c.charId, from: c.name, offline: true });
       }
       if (m.t === 'chat' && m.m && typeof m.m === 'object') {
@@ -370,7 +409,7 @@ module.exports = function initNet(ctx) {
           x: Math.max(0, +m.x),
           y: Math.max(0, +m.y),
           // направление взгляда (градусы), если задано
-          ...(Number.isFinite(+m.face) && m.face !== null ? { face: (((+m.face % 360) + 360) % 360) } : {}),
+          ...(Number.isFinite(+m.face) && m.face !== null ? { face: ((+m.face % 360) + 360) % 360 } : {}),
           charId: c.charId,
           name: c.name,
           perms: permsOf(c),
@@ -395,7 +434,17 @@ module.exports = function initNet(ctx) {
       // стол игрока: правка своего токена, урон по цели, инициатива; конец своего хода — решает стол ведущего (net.js)
       if (m.t === 'patch' && m.tokenId && String(raw).length < 64 * 1024) {
         if (!c.charId) return;
-        return evOne('patch', { sid: String(m.sid || '').slice(0, 40), tokenId: String(m.tokenId).slice(0, 40), f: m.f && typeof m.f === 'object' ? m.f : null, hp: Number.isFinite(+m.hp) ? +m.hp : null, init: Number.isFinite(+m.init) ? +m.init : null, log: String(m.log || '').slice(0, 2000), charId: c.charId, name: c.name, perms: permsOf(c) });
+        return evOne('patch', {
+          sid: String(m.sid || '').slice(0, 40),
+          tokenId: String(m.tokenId).slice(0, 40),
+          f: m.f && typeof m.f === 'object' ? m.f : null,
+          hp: Number.isFinite(+m.hp) ? +m.hp : null,
+          init: Number.isFinite(+m.init) ? +m.init : null,
+          log: String(m.log || '').slice(0, 2000),
+          charId: c.charId,
+          name: c.name,
+          perms: permsOf(c),
+        });
       }
       if (m.t === 'turn' && m.tokenId) {
         if (!c.charId) return;
@@ -403,7 +452,9 @@ module.exports = function initNet(ctx) {
       }
       // игрок меняет ник или цвет прямо в игре
       if (m.t === 'me') {
-        const base = String(m.name || '').trim().slice(0, 40);
+        const base = String(m.name || '')
+          .trim()
+          .slice(0, 40);
         if (base && base !== c.name) c.name = freeName(base, c);
         if (m.color) c.color = freeColor(m.color, c);
         send(ws, { t: 'me', name: c.name, color: c.color });
@@ -426,7 +477,15 @@ module.exports = function initNet(ctx) {
         if (now - (c.markT || 0) < 300) return;
         c.markT = now;
         // сдвиг экранов к метке — только с разрешением ведущего
-        const mk = { x: Math.max(0, +m.x), y: Math.max(0, +m.y), sid: String(m.sid || '').slice(0, 40), name: c.name, color: c.color, t: now, pull: !!m.pull && !!permsOf(c).pull };
+        const mk = {
+          x: Math.max(0, +m.x),
+          y: Math.max(0, +m.y),
+          sid: String(m.sid || '').slice(0, 40),
+          name: c.name,
+          color: c.color,
+          t: now,
+          pull: !!m.pull && !!permsOf(c).pull,
+        };
         for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'mark', m: mk });
         return ev('mark', { m: mk });
       }
@@ -491,7 +550,9 @@ module.exports = function initNet(ctx) {
         if (req.headers.origin) return sock.destroy();
         wss.handleUpgrade(req, sock, head, ws => onConn(ws, req));
       });
-      srv.once('error', e => rej(new Error(e.code === 'EADDRINUSE' ? `Порт ${H.port} занят другой программой — выбери другой` : e.message)));
+      srv.once('error', e =>
+        rej(new Error(e.code === 'EADDRINUSE' ? `Порт ${H.port} занят другой программой — выбери другой` : e.message))
+      );
       srv.listen(H.port, '0.0.0.0', () => {
         H.server = srv;
         H.wss = wss;
@@ -657,7 +718,10 @@ module.exports = function initNet(ctx) {
         return;
       }
       if (kind === 'ngrok') {
-        t.proc = spawn('ngrok', ['http', String(H.port), '--log', 'stdout', '--log-format', 'json'], { windowsHide: true, shell: process.platform === 'win32' });
+        t.proc = spawn('ngrok', ['http', String(H.port), '--log', 'stdout', '--log-format', 'json'], {
+          windowsHide: true,
+          shell: process.platform === 'win32',
+        });
         t.proc.on('error', () => fail(new Error('ngrok не найден: установи его и войди в аккаунт (ngrok config add-authtoken …)'), rej));
         t.proc.on('exit', () => t.url && lost());
         t.proc.stdout.on('data', d => {
@@ -682,7 +746,29 @@ module.exports = function initNet(ctx) {
   // rev — версия своего персонажа у ведущего; inflight — правка в пути (ждет подтверждения), sent — она сама (если связь
   // оборвется до подтверждения, после переподключения видно, дошла ли она); pending — следующая правка
   // (последняя по времени), уйдет после подтверждения или после переподключения. Так у ведущего и игрока одна версия.
-  const C = { ws: null, url: '', http: '', name: '', pw: '', charId: '', chars: [], gm: '', last: null, big: {}, state: '', rev: 0, inflight: false, sent: null, pending: null, key: '', retry: 0, timer: null, seen: 0, beat: null, want: false };
+  const C = {
+    ws: null,
+    url: '',
+    http: '',
+    name: '',
+    pw: '',
+    charId: '',
+    chars: [],
+    gm: '',
+    last: null,
+    big: {},
+    state: '',
+    rev: 0,
+    inflight: false,
+    sent: null,
+    pending: null,
+    key: '',
+    retry: 0,
+    timer: null,
+    seen: 0,
+    beat: null,
+    want: false,
+  };
   // адрес из любого вида: «192.168.1.5:30777», «host», «https://xx.trycloudflare.com», «ws://…»
   function norm(a) {
     let s = String(a || '').trim();
@@ -729,7 +815,9 @@ module.exports = function initNet(ctx) {
     const cur = readJSON(charPath(ch.id));
     // у игрока есть свой персонаж с тем же номером (например, тот же файл, что у ведущего) — свой не затирается
     if (cur && !cur.netHost) {
-      ev('err', { text: `У тебя есть свой персонаж «${cur.name || 'Без имени'}» с тем же номером: копию ведущего не сохраняю. Переименуй или удали свой, затем выбери персонажа снова` });
+      ev('err', {
+        text: `У тебя есть свой персонаж «${cur.name || 'Без имени'}» с тем же номером: копию ведущего не сохраняю. Переименуй или удали свой, затем выбери персонажа снова`,
+      });
       return false;
     }
     writeJSON(charPath(ch.id), { ...ch, netHost: C.http });
@@ -899,7 +987,9 @@ module.exports = function initNet(ctx) {
       (async () => {
         if (a && !fs.existsSync(path.join(dirs().AUDIODIR, a))) await fetchAsset('aud', a);
         const pw = getPlayerWin(),
-          w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((x, y) => x.id - y.id)[0];
+          w = BrowserWindow.getAllWindows()
+            .filter(x => x !== pw && !x.isDestroyed())
+            .sort((x, y) => x.id - y.id)[0];
         if (w) w.webContents.send('net:ev', { type: 'sfx', b, a, vol: Number.isFinite(Number(m.vol)) ? Number(m.vol) : 1 });
       })().catch(() => {});
       return;
@@ -912,7 +1002,9 @@ module.exports = function initNet(ctx) {
       (async () => {
         for (const x of [...env, ...(mu ? [mu] : [])]) if (!fs.existsSync(path.join(dirs().AUDIODIR, x.a))) await fetchAsset('aud', x.a);
         const pw = getPlayerWin(),
-          w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((x, y) => x.id - y.id)[0];
+          w = BrowserWindow.getAllWindows()
+            .filter(x => x !== pw && !x.isDestroyed())
+            .sort((x, y) => x.id - y.id)[0];
         if (w) w.webContents.send('net:ev', { type: 'music', env, mus: mu });
       })().catch(() => {});
       return;
@@ -921,11 +1013,13 @@ module.exports = function initNet(ctx) {
     if (m.t === 'lore' && m.d && typeof m.d === 'object' && typeof m.d.id === 'string') {
       C.lore = m.d;
       const pw = getPlayerWin(),
-        w = BrowserWindow.getAllWindows().filter(x => x !== pw && !x.isDestroyed()).sort((a, b) => a.id - b.id)[0];
+        w = BrowserWindow.getAllWindows()
+          .filter(x => x !== pw && !x.isDestroyed())
+          .sort((a, b) => a.id - b.id)[0];
       if (w) w.webContents.send('net:ev', { type: 'lore', book: m.d, gm: String(m.gm || C.gm || ''), host: C.http });
-      const names = [...new Set([...JSON.stringify(m.d).matchAll(/vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g)].map(x => x[1]))].filter(
-        n => !fs.existsSync(path.join(dirs().IMGDIR, n))
-      );
+      const names = [
+        ...new Set([...JSON.stringify(m.d).matchAll(/vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g)].map(x => x[1])),
+      ].filter(n => !fs.existsSync(path.join(dirs().IMGDIR, n)));
       (async () => {
         for (const n of names.slice(0, 500)) await fetchAsset('img', n);
       })().catch(() => {});
@@ -980,7 +1074,11 @@ module.exports = function initNet(ctx) {
         else res(clientStatus());
       };
       // localtunnel просит заголовок, чтобы пропустить свою страницу-напоминание
-      const ws = new WebSocket(C.url, { headers: { 'bypass-tunnel-reminder': '1' }, maxPayload: 64 * 1024 * 1024, handshakeTimeout: 15000 });
+      const ws = new WebSocket(C.url, {
+        headers: { 'bypass-tunnel-reminder': '1' },
+        maxPayload: 64 * 1024 * 1024,
+        handshakeTimeout: 15000,
+      });
       C.ws = ws;
       C.seen = Date.now();
       ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name, color: C.color, key: C.key }));
@@ -1024,15 +1122,37 @@ module.exports = function initNet(ctx) {
       });
       ws.on('error', e => {
         if (!settled && first)
-          settle(new Error('Не удалось подключиться: ' + (e.code === 'ECONNREFUSED' ? 'ведущий не запустил игру или адрес неверный' : e.message)));
+          settle(
+            new Error('Не удалось подключиться: ' + (e.code === 'ECONNREFUSED' ? 'ведущий не запустил игру или адрес неверный' : e.message))
+          );
       });
     });
   }
   function clientConnect(o = {}) {
     clientLeave(true);
     const a = norm(o.url);
-    Object.assign(C, { url: a.ws, http: a.http, name: String(o.name || 'Игрок'), color: colorOk(o.color), pw: String(o.pw || ''), state: 'подключение', want: true, retry: 0 });
-    Object.assign(C, { charId: '', rev: 0, pending: null, sent: null, inflight: false, last: null, big: {}, players: null, perms: null, party: null });
+    Object.assign(C, {
+      url: a.ws,
+      http: a.http,
+      name: String(o.name || 'Игрок'),
+      color: colorOk(o.color),
+      pw: String(o.pw || ''),
+      state: 'подключение',
+      want: true,
+      retry: 0,
+    });
+    Object.assign(C, {
+      charId: '',
+      rev: 0,
+      pending: null,
+      sent: null,
+      inflight: false,
+      last: null,
+      big: {},
+      players: null,
+      perms: null,
+      party: null,
+    });
     // ключ приложения: один на запуск (по нему ведущий узнает переподключение и того, кого отключил)
     C.key = C.key || crypto.randomBytes(12).toString('hex');
     C.autoWin = true;
@@ -1109,7 +1229,7 @@ module.exports = function initNet(ctx) {
   function sendTable(c, o, refs) {
     c.big = c.big || new Set();
     const big = {};
-    for (const r of refs) if (!c.big.has(r)) (big[r] = H.big[r]), c.big.add(r);
+    for (const r of refs) if (!c.big.has(r)) ((big[r] = H.big[r]), c.big.add(r));
     send(c.ws, { t: 'table', d: { ...o, big } });
   }
   function tablePush(d) {
@@ -1170,7 +1290,7 @@ module.exports = function initNet(ctx) {
           // не больше 40 МБ на файл
           r.on('data', d => {
             got += d.length;
-            if (got > 40 * 1024 * 1024) return r.destroy(), res(null);
+            if (got > 40 * 1024 * 1024) return (r.destroy(), res(null));
             bufs.push(d);
           });
           r.on('end', () => {
@@ -1262,12 +1382,17 @@ module.exports = function initNet(ctx) {
     if (C.ws) send(C.ws, { t: 'chat', m });
   });
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
-  ipcMain.on('net:zone', (_, m) => C.ws && m && typeof m.id === 'string' && send(C.ws, { t: 'zone', id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40) }));
+  ipcMain.on(
+    'net:zone',
+    (_, m) =>
+      C.ws && m && typeof m.id === 'string' && send(C.ws, { t: 'zone', id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40) })
+  );
   // цели (клавиша T): у игрока — ведущему (он разошлет другим); у ведущего — всем игрокам
   ipcMain.on('net:tgts', (_, m) => {
     const ids = (Array.isArray(m && m.ids) ? m.ids : []).map(x => String(x).slice(0, 40)).slice(0, 20);
     if (C.ws) send(C.ws, { t: 'tgts', ids });
-    if (H.server) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'tgts', m: { name: H.name, color: H.color, ids, gm: true } });
+    if (H.server)
+      for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'tgts', m: { name: H.name, color: H.color, ids, gm: true } });
   });
   // метка на карте: у игрока — ведущему; у ведущего — всем игрокам (своим цветом)
   ipcMain.on('net:mark', (_, m) => {
@@ -1304,7 +1429,10 @@ module.exports = function initNet(ctx) {
       .filter(x => x && AUD_RE.test(String(x.a || '')))
       .slice(0, 16)
       .map(x => ({ a: x.a, vol: vol(x.vol) }));
-    const mu = m.mus && AUD_RE.test(String(m.mus.a || '')) ? { a: m.mus.a, vol: vol(m.mus.vol), loop: !!m.mus.loop, t: Math.max(0, Number(m.mus.t) || 0) } : null;
+    const mu =
+      m.mus && AUD_RE.test(String(m.mus.a || ''))
+        ? { a: m.mus.a, vol: vol(m.mus.vol), loop: !!m.mus.loop, t: Math.max(0, Number(m.mus.t) || 0) }
+        : null;
     H.music = { env, mus: mu, at: Date.now() };
     const msg = musicNow();
     for (const c of H.clients.values()) if (c.ok) send(c.ws, msg);
@@ -1320,5 +1448,13 @@ module.exports = function initNet(ctx) {
     return true;
   });
 
-  return { tablePush, beforeSave, charSaved, fetchAsset, playerWinReady, clientOn: () => !!C.want, stop: () => (hostStop(), clientLeave(true)) };
+  return {
+    tablePush,
+    beforeSave,
+    charSaved,
+    fetchAsset,
+    playerWinReady,
+    clientOn: () => !!C.want,
+    stop: () => (hostStop(), clientLeave(true)),
+  };
 };

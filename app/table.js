@@ -637,6 +637,8 @@ const Table = (() => {
     if (TS.netp) return netSave();
     // перевернутые столы и лавки — низкие стены-укрытия вдоль них
     if (TS.sc && !TS.player) TableProps.flipSync(TS.sc, cell());
+    // у каждой двери свой id: по нему игрок открывает дверь через ведущего (двери из UVTT, Картографа и инструмента стен)
+    if (TS.sc && !TS.player) for (const w of TS.sc.walls || []) if (w.door && !w.id) w.id = uid();
     // окно игроков у телевизора показывает присланное: свои сцены у него пустые, писать их на диск нельзя
     if (TS.player) return;
     clearTimeout(TS.saveT);

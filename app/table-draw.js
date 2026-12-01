@@ -1084,7 +1084,8 @@ function makeDraw(T) {
       gap = 4 / (TS.view.s || 1);
     let room = Infinity;
     for (const o of TS.sc.tokens) {
-      if (o === t || (TS.player && o.hidden)) continue;
+      // мебель, вещи на полу и слой карты подписей не имеют — им место под подпись не нужно
+      if (o === t || (TS.player && o.hidden) || o.prop || o.ground || (o.layer && o.layer !== 'tok')) continue;
       const os = (Number(o.size) || 1) * c;
       if (Math.abs(o.y + os - ly) >= lh) continue;
       const dx = Math.abs(o.x + os / 2 - cx);

@@ -47,7 +47,6 @@ const Campaign = (() => {
   // длина месяца m в году y: високосный день (CAL.leap = { m, every, d }) добавляется раз в every лет
   const mdays = (m, y, K = CAL) =>
     K.months[m][1] + (K.leap && K.leap.m === m && K.leap.every > 0 && y % K.leap.every === 0 ? K.leap.d || 1 : 0);
-  const yearDays = (y, K = CAL) => K.months.reduce((a, _, i) => a + mdays(i, y, K), 0);
   // дней от начала летоисчисления до года y
   const daysBefore = (y, K = CAL) => {
     const base = K.months.reduce((a, m) => a + m[1], 0) * (y - 1),
@@ -96,10 +95,20 @@ const Campaign = (() => {
   };
   // число и месяц; праздничный день вне месяцев — только название
   const dayName = (K, t) => (K.months[t.m][2] && mdays(t.m, t.y, K) <= 1 ? K.months[t.m][0] : `${t.d} ${K.months[t.m][0]}`);
-  const wd = t =>
-    CAL.week[(((dayIndex(t) + (CAL.weekShift || 0) + (t.wshift || 0)) % CAL.week.length) + CAL.week.length) % CAL.week.length];
+  // день недели: праздничные дни вне месяцев (Харптос) в счет недели не входят — декада начинается заново с месяца
+  const fest = (i, K = CAL) => !!(K.months[i] && K.months[i][2]);
+  const weekIndex = (t, K = CAL) => {
+    const isF = i => fest(i, K),
+      L = K.leap && K.leap.every > 0 && !isF(K.leap.m) ? Math.floor((t.y - 1) / K.leap.every) * (K.leap.d || 1) : 0;
+    let n = K.months.reduce((a, m) => a + (m[2] ? 0 : m[1]), 0) * (t.y - 1) + L;
+    for (let i = 0; i < t.m; i++) if (!isF(i)) n += mdays(i, t.y, K);
+    return n + (isF(t.m) ? 0 : t.d - 1);
+  };
+  const wdOf = (t, K = CAL) =>
+    K.week[(((weekIndex(t, K) + (K.weekShift || 0) + (t.wshift || 0)) % K.week.length) + K.week.length) % K.week.length];
+  const wd = t => wdOf(t);
   function fmt(t, withTime = true) {
-    return `${wd(t)}, ${dayName(CAL, t)}${CAL.era ? ' ' + CAL.era : ''} ${t.y}${
+    return `${fest(t.m) ? '' : wd(t) + ', '}${dayName(CAL, t)}${CAL.era ? ' ' + CAL.era : ''} ${t.y}${
       withTime ? ` · ${String(t.h).padStart(2, '0')}:00, ${part(t.h).toLowerCase()}` : ''
     }`;
   }
@@ -149,7 +158,8 @@ const Campaign = (() => {
       const d1 = dayIndex(t),
         hit = (t.events || []).filter(ev => {
           let n = evDay({ ...t, y: t.y }, ev);
-          if (!ev.y && n < d0) n += yearDays(t.y);
+          // ежегодное событие уже прошло — его день в следующем году (с учетом високосного дня того года)
+          if (!ev.y && n < d0) n = evDay({ ...t, y: t.y + 1 }, ev);
           return n > d0 && n <= d1;
         });
       if (hit.length) toast('Наступило: ' + hit.map(ev => ev.text).join('; '));
@@ -203,7 +213,7 @@ const Campaign = (() => {
   };
   const evNext = (t, ev) => {
     let n = evDay(t, ev) - dayIndex(t);
-    if (!ev.y && n < 0) n += yearDays(t.y);
+    if (!ev.y && n < 0) n = evDay({ ...t, y: t.y + 1 }, ev) - dayIndex(t);
     return n;
   };
   function calendarHTML(it) {
@@ -213,7 +223,7 @@ const Campaign = (() => {
     const t = cal();
     const opt = (arr, v) => arr.map((x, i) => `<option value="${i}"${i === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
     return HTM`<h3>Календарь кампании</h3>
-      <div class="cal-now"><div class="cal-date">${esc(wd(t))}, <b>${t.d} ${esc(CAL.months[t.m][0])}</b>${CAL.era ? ' ' + esc(CAL.era) : ''} \
+      <div class="cal-now"><div class="cal-date">${fest(t.m) ? '' : esc(wd(t)) + ', '}<b>${t.d} ${esc(CAL.months[t.m][0])}</b>${CAL.era ? ' ' + esc(CAL.era) : ''} \
       ${t.y} <button type="button" class="btn ghost sm" data-calopen="1" title="Задать дату и время">${icon('wizard')}Задать дату</button>\
       </div><div class="cal-time"><span class="cal-h">${String(t.h).padStart(2, '0')}:00</span> <span class="badge">${part(t.h)}</span>\
       </div></div>
@@ -734,6 +744,12 @@ const Campaign = (() => {
         k = t.dataset.cals;
       c[k] = Number(t.value) || 0;
       c.m = Math.max(0, Math.min(CAL.months.length - 1, c.m));
+      // праздничного дня в этом году нет (не високосный) — дата переходит на 1-е число следующего месяца
+      if (!mdays(c.m, c.y)) {
+        c.d = 1;
+        if (c.m < CAL.months.length - 1) c.m++;
+        else ((c.m = 0), c.y++);
+      }
       c.d = Math.max(1, Math.min(mdays(c.m, c.y), c.d));
       c.h = Math.max(0, Math.min(23, c.h));
       touched('set');
@@ -802,11 +818,7 @@ const Campaign = (() => {
   };
   const calendarOf = (sys, campId) => campCal(campId) || (sys && sys.calendar) || GREG;
   function dateText(K, t) {
-    let n = daysBefore(t.y, K);
-    for (let i = 0; i < t.m; i++) n += mdays(i, t.y, K);
-    n += t.d - 1;
-    const w = K.week[(((n + (K.weekShift || 0) + (t.wshift || 0)) % K.week.length) + K.week.length) % K.week.length];
-    return `${w}, ${dayName(K, t)}${K.era ? ' ' + K.era : ''} ${t.y} · ${String(t.h).padStart(2, '0')}:00`;
+    return `${fest(t.m, K) ? '' : wdOf(t, K) + ', '}${dayName(K, t)}${K.era ? ' ' + K.era : ''} ${t.y} · ${String(t.h).padStart(2, '0')}:00`;
   }
   // время и дата по календарю системы K без привязки к открытому персонажу (стол двигает время кампании в пути)
   const withCal = (K, fn) => {

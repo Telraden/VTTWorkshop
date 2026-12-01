@@ -97,10 +97,8 @@ function mount(t) {
       const b = e.target.closest('[data-snav]');
       if (!b) return;
       e.preventDefault();
-      menu(
-        TS.store.scenes.find(s => s.id === b.dataset.snav),
-        { x: e.clientX, y: e.clientY }
-      );
+      const s = TS.store.scenes.find(q => q.id === b.dataset.snav);
+      if (s) menu(s, { x: e.clientX, y: e.clientY });
     });
   }
   paint();

@@ -303,6 +303,12 @@ function furnishRoom(type, rect, c, opt = {}) {
         for (let a = x0 + m + c * 1.2; a + w <= x1 - m - c * 0.8; a += stepX) {
           if (fits(a - c * 0.5, b - c * 0.5, w + c, h + c)) lastCenter.push(put(id, snap(a), snap(b), 0));
         }
+      // сетка не поместилась — хотя бы один стол посередине
+      if (!lastCenter.length) {
+        const a = snap((x0 + x1) / 2 - w / 2),
+          b = snap((y0 + y1) / 2 - h / 2);
+        if (fits(a, b, w, h)) lastCenter.push(put(id, a, b, 0));
+      }
     } else if (rule === 'rows') {
       // ряды лавок лицом к «голове» комнаты (к верхней стене)
       const [w, h] = size(id, 180);
@@ -381,12 +387,15 @@ function buildHouse(kind, rect, c, opt = {}) {
     const vert = w > h ? true : w < h ? false : R() < 0.5,
       len = vert ? w : h;
     if (len < 6) return leaves.push(r);
-    const at = 3 + Math.floor(R() * (len - 5)),
+    // первый разрез отделяет главную комнату (зал, гостиную) — около 45 % площади, дальше она не делится
+    const main = depth === 0 && want > 3 && len >= 8,
+      at = main ? Math.max(4, Math.round(len * 0.45)) : 3 + Math.floor(R() * (len - 5)),
       p = (vert ? a : b) + at * c;
     const A = vert ? [a, b, p, d] : [a, b, cc, p],
       B = vert ? [p, b, cc, d] : [a, p, cc, d];
     splits.push({ vert, p, from: vert ? b : a, to: vert ? d : cc });
-    split(A, depth + 1);
+    if (main) leaves.push(A);
+    else split(A, depth + 1);
     split(B, depth + 1);
   };
   split([X0, Y0, X1, Y1], 0);
