@@ -117,7 +117,7 @@ function makeSide(T) {
           ? HTM`<div class="tb-actor-me"><span class="ava">${c.portrait ? `<img src="${esc(c.portrait)}" alt="">` : esc((c.name || '?')[0])}</span><b>${esc(c.name || 'Без имени')}</b></div>${
               here
                 ? '<p class="small muted">Твой токен уже на этой сцене.</p>'
-                : `<button type="button" class="btn" data-tactplace="1">${icon('plus')}Поставить на стол</button><p class="small muted">Токен появится в середине того, что ты сейчас видишь на карте. Ставит его стол ведущего — он должен быть открыт на этой же сцене.</p>`
+                : `<button type="button" class="btn" data-tactplace="1">${icon('plus')}Поставить на стол</button><p class="small muted">Токен появится в центре экрана. У ведущего должна быть открыта эта же сцена.</p>`
             }`
           : '<p class="small muted">Персонаж еще не выбран: возьми одного из персонажей игры или принеси своего.</p>'
       }${netPickHTML()}`;
@@ -361,7 +361,7 @@ function makeSide(T) {
         )
         .join(
           ''
-        )}<input data-taccnew="1" placeholder="Ник игрока" aria-label="Ник игрока" style="max-width:12rem"></div>        <label class="chk"><input type="radio" name="tacc" value="hidden"${A.mode === 'hidden' ? ' checked' : ''}><span>Скрыт от игроков</span></label>        <div class="row gap"><button type="button" class="btn sm" data-taccok="1">Сохранить</button></div>        <p class="small muted">Игрок видит в списке и может взять только доступных ему персонажей; если доступ забрать, он отпустит персонажа.</p></div>`;
+        )}<input data-taccnew="1" placeholder="Ник игрока" aria-label="Ник игрока" style="max-width:12rem"></div>        <label class="chk"><input type="radio" name="tacc" value="hidden"${A.mode === 'hidden' ? ' checked' : ''}><span>Скрыт от игроков</span></label>        <div class="row gap"><button type="button" class="btn sm" data-taccok="1">Сохранить</button></div>        <p class="small muted">Игрок может взять только доступных ему персонажей.</p></div>`;
       const box = Pop.open(b, html, { title: 'Игроки: ' + (ch.name || 'персонаж'), id: 'acc-' + ch.id });
       if (box)
         box.addEventListener('click', async e => {

@@ -1128,8 +1128,7 @@ async function systems(v) {
     </div>
     \
     <button type="button" class="btn" id="inst">Установить систему из файла</button>\
-    <p class="muted">Пакет системы — файл system.json: навыки, народы, трюки, снаряжение, правила создания и оригинальные макеты листа. Новая система подключается \
-    таким же файлом.</p>\
+    <p class="muted">Пакет системы — файл system.json с навыками, народами, трюками, снаряжением, правилами создания и макетами листа.</p>\
     </section>`;
   const pk = h('<div id="packs"></div>');
   v.appendChild(pk);

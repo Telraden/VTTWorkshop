@@ -1981,7 +1981,7 @@ const Maps = (() => {
   function list() {
     const L = [...store.maps].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Картограф <span class="badge">${L.length}</span></h2></div>
-      <p class="muted">Карты мира и регионов, боевые карты и подземелья. Рисуешь сушу, реки, дороги, комнаты, ставишь значки и подписи. Готовую карту можно сохранить картинкой (SVG или PNG) или сразу перенести на стол.</p>
+      <p class="muted">Карты мира, регионов, боевые карты и подземелья. Готовую карту можно сохранить картинкой или перенести на стол.</p>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
         .map(
           ([k, K]) =>
@@ -2342,7 +2342,7 @@ const Maps = (() => {
         .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
-      <label class="f" title="Во сколько раз крупнее узоры леса, гор, воды и других областей на всей карте (у отдельной области — свой множитель в ее свойствах)">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
+      <label class="f" title="Размер узоров леса, гор и воды на всей карте">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
       <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
       <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button></div></div>
       ${genBlock()}${lookBlock()}${keyBlock()}

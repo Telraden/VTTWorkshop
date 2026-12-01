@@ -68,7 +68,7 @@ function makeEditor(X) {
             <button type="button" class="btn ghost sm" data-moveto="1">Перенести</button></div>`
           : '';
       if (multi.size > 1)
-        return HTM`<h3>Выбрано блоков: ${multi.size}</h3><p class="muted">Shift+щелчок или Ctrl+щелчок добавляет блок к выбранным или убирает его. Если потянуть любой из них, сдвинутся все.</p>
+        return HTM`<h3>Выбрано блоков: ${multi.size}</h3><p class="muted">Shift+щелчок добавляет или убирает блок. Выбранные блоки двигаются вместе.</p>
         \
           ${
             t.mode === 'canvas'
@@ -195,7 +195,7 @@ function makeEditor(X) {
         <button type="button" class="btn" data-lib="save">Сохранить текущий</button><button type="button" class="btn ghost" data-lib="import">Из файла</button>\
         </div>${
           opts.library.reset
-            ? `<div class="row gap ted-reset"><button type="button" class="btn ghost" data-lib="reset" title="Вернуть раскладку по умолчанию этой системы: вкладки и блоки встанут как у нового персонажа. Данные персонажа не меняются">Сбросить макет к новому виду</button></div>`
+            ? `<div class="row gap ted-reset"><button type="button" class="btn ghost" data-lib="reset" title="Вернуть исходный макет. Данные персонажа не меняются">Сбросить макет к новому виду</button></div>`
             : ''
         }`;
     }

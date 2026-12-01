@@ -269,7 +269,7 @@ function makeVision(T) {
     }
     if (E === 'pf2e' || (!E && d.anc)) {
       const an = (L.ancestries || []).find(x => x.id === d.anc);
-      if (an && an.vision === 'darkvision') return { cells: 0, label: 'Народ с темным зрением: дальности в данных нет — задайте вручную' };
+      if (an && an.vision === 'darkvision') return { cells: 0, label: 'Темное зрение: задай дальность вручную' };
       if (an && an.vision === 'low-light-vision') return { cells: 0, label: 'Народ с сумеречным зрением: задается вручную' };
       return null;
     }
@@ -913,7 +913,7 @@ const TableVision = {
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="fogImg" title="Картинка поверх цвета там, где еще не были: старая карта, облака, узор">Картинка неразведанного…</button>${
         sc.fogImg ? '<button type="button" class="btn ghost sm" data-tvis="fogImgX">Без картинки</button>' : ''
       }</div>\
-      <label class="chk" title="В окне игроков закрытые и открытые двери отмечены значком, если их видно. Тайные двери не отмечаются, пока ведущий их не откроет или не покажет"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
+      <label class="chk" title="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
       <label class="chk" title="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="reset">Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
       <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;
@@ -939,7 +939,7 @@ const TableVision = {
         D.who
       )}</select></label>\
       <label class="f" title="Дальше токены не видят, даже при свете. Пусто — без предела">Дальность зрения, клеток<input type="number" min="0" step="1" data-tvis="defSight" value="${numOr(sc.defSight)}" placeholder="без предела"></label></div>\
-      <p class="small muted">Клетка — ${esc(String(sc.grid.unit))} ${u}. Свет: яркий круг, за ним сумрак, к краю гаснет. Темное зрение берется из листа, где оно есть в данных системы.</p>`;
+      <p class="small muted">Клетка — ${esc(String(sc.grid.unit))} ${u}. Свет: яркий круг, за ним сумрак. Темное зрение берется из листа.</p>`;
     return `<div class="tv-set">${part === 'vis' ? vis : part === 'light' ? light : vis + light}</div>`;
   },
   // поле или кнопка из settingsHtml; true — обработано (сцена изменена, вызывающий сохраняет и перерисовывает)

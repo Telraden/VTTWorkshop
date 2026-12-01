@@ -61,9 +61,7 @@ function makeViews(X) {
         .join('')}</div>
       \
         <div class="lr-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
-      <p class="muted small">Ссылка на другую \
-        страницу: [[Название]] или [[Название|текст ссылки]]. Если такой страницы нет, по клику она создастся. \
-        «Секрет» прячет абзац под курсором от игроков, пока ты его не откроешь.</p>
+      <p class="muted small">Ссылка на страницу: [[Название]] или [[Название|текст]]. «Секрет» скрывает абзац от игроков.</p>
       <div class="row gap">\
         <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''

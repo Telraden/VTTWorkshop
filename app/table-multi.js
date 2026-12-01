@@ -89,6 +89,13 @@ function makeMulti(T) {
       })
       .catch(() => {});
   const mookSave = () => api.kvSet && api.kvSet('tableMooks', TS.mooks);
+  // заготовки поменялись снаружи (конструктор врагов): перечитать
+  const reloadMooks = () =>
+    api.kvGet &&
+    api.kvGet('tableMooks', []).then(v => {
+      TS.mooks = Array.isArray(v) ? v : [];
+      if (TS.root && TS.root.isConnected && !TS.player) T.panel();
+    });
   function saveMook(t) {
     if (!t || t.charId || t.party) return toast('Заготовкой сохраняется статист', 'bad');
     const tok = {};
@@ -302,6 +309,7 @@ function makeMulti(T) {
     T.push();
   }
   return {
+    reloadMooks,
     nextName,
     baseName,
     sceneKind,

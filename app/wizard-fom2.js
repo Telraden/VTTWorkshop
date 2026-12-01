@@ -31,7 +31,7 @@ function wizard(root, sys, c, save, rerender) {
     \
       <p class="muted">Поля шапки листа (возраст, рост, родина и т. п.) можно поменять во вкладке «Макет».</p>${hint('name')}`;
   if (step === 'aspects')
-    body = HTM`<h2>Аспекты</h2><p class="muted">Народ указывается одним из аспектов. Сначала «Мое занятие» — концепция, затем «Маленький секрет» — то, что мешает.</p>
+    body = HTM`<h2>Аспекты</h2><p class="muted">Сначала «Мое занятие» — концепция героя, затем «Маленький секрет» — то, что ему мешает. Народ указывается в одном из аспектов.</p>
     \
       ${d.aspects
         .map(
@@ -49,7 +49,7 @@ function wizard(root, sys, c, save, rerender) {
       cal = sys.calendar || { months: [] },
       bm = d.birth && d.birth.m !== '' && d.birth.m != null ? Number(d.birth.m) : null,
       inSeason = G.filter(x => bm != null && (x.months || []).includes(bm));
-    body = HTM`<h2>Знак</h2><p class="muted">Созвездие, под которым родился герой. Шаг необязательный: по книге знак вписывают отдельным аспектом, если хочется (с. 37–39).</p>\
+    body = HTM`<h2>Знак</h2><p class="muted">Созвездие, под которым родился герой. Шаг необязательный (с. 37–39).</p>\
       <div class="row gap sign-date"><label class="f">День рождения<input type="number" min="1" max="${bm != null ? cal.months[bm][1] : 31}" data-bd="d" value="${esc((d.birth || {}).d ?? '')}" style="width:5rem"></label>\
       <label class="f">Месяц<select data-bd="m"><option value="">—</option>${cal.months
         .map((m, i) => `<option value="${i}"${bm === i ? ' selected' : ''}>${esc(m[0])}</option>`)
@@ -144,8 +144,7 @@ function wizard(root, sys, c, save, rerender) {
     const ex = Object.entries(sys.stunts.examples)
       .filter(([k]) => (v[k] || 0) > 0)
       .concat(Object.entries(sys.stunts.examples).filter(([k]) => !(v[k] || 0)));
-    body = HTM`<h2>Трюки</h2><p class="muted">Бесплатно ${sys.stunts.free}. Сейчас трюков: ${allStunts(sys, d).length}, обновление: ${refresh(sys, d)}. Тексты из книги \
-      переносятся дословно.</p>
+    body = HTM`<h2>Трюки</h2><p class="muted">Бесплатно ${sys.stunts.free}. Сейчас трюков: ${allStunts(sys, d).length}, обновление: ${refresh(sys, d)}.</p>
     <h3>Взяты</h3>${
       allStunts(sys, d)
         .map(
@@ -206,8 +205,7 @@ function wizard(root, sys, c, save, rerender) {
         .join('')}\
       </tbody>\
       </table>
-    <p class="muted">Предметы добавляются и правятся во вкладке «Инвентарь» листа. Каждая вещь должна опираться на аспект, трюк или навык \
-      не ниже +1.</p>${hint('gear')}`;
+    <p class="muted">Предметы добавляются во вкладке «Инвентарь». Каждая вещь опирается на аспект, трюк или навык не ниже +1.</p>${hint('gear')}`;
   }
   if (step === 'done') {
     const res = resources(sys, d);

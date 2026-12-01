@@ -380,7 +380,7 @@ const PSheet = (() => {
           f
             ? HTM`<details class="d-ft"><summary><b>${esc(f.name)}</b> <small class="p2-src">от предыстории</small> <small class="muted">${P.traitsHTML(f.traits)}</small>\
               </summary><p class="small">${esc(f.desc)}</p></details>`
-            : HTM`<p><b>${esc(name)}</b> <small class="p2-src">от предыстории</small> <small class="muted">текста черты нет в данных</small></p>`
+            : HTM`<p><b>${esc(name)}</b> <small class="p2-src">от предыстории</small> <small class="muted">без описания</small></p>`
         )
         .join('')}${
         F.map(

@@ -70,7 +70,7 @@ function makeLoreGraph(X) {
       }${M.cur ? '' : ' disabled'}> Только соседи открытой страницы</label>      <button type="button" class="btn ghost sm" data-lgfit="1" title="Вписать весь граф в окно">Показать весь граф</button></div>
       ${M.q ? HTM`<p class="small muted">Поиск «${esc(X.st.q.trim())}»: на графе только найденные страницы.</p>` : ''}
       <div class="lg-box" data-nodes="${M.N.length}" data-edges="${M.E.length}" data-orphans="${orph.length}"><canvas></canvas></div>
-      <p class="muted small">Страниц: ${M.N.length}, связей: ${M.E.length}. Узлы можно таскать, колесо мыши приближает (подписей становится больше),       наведение показывает название, щелчок открывает страницу.</p>
+      <p class="muted small">Страниц: ${M.N.length}, связей: ${M.E.length}. Узлы можно перетаскивать, колесо мыши меняет масштаб, щелчок открывает страницу.</p>
       ${
         orph.length
           ? HTM`<p class="small lg-orph"><b>Без связей (${orph.length}):</b> ${orph

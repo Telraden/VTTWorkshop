@@ -108,7 +108,7 @@ function makeInfo(state) {
               .join('')}</table>`
         )
         .join('')}${!text.length && e.nodesc ? `<p class="muted">${esc(e.nodesc)}</p>` : ''}${
-        !text.length && !props.length && !tables.length && !e.nodesc ? '<p class="muted">Описания в данных нет.</p>' : ''
+        !text.length && !props.length && !tables.length && !e.nodesc ? '<p class="muted">Описания нет.</p>' : ''
       }</div>`;
   };
   const tipHTML = (title, sub, text) =>

@@ -880,7 +880,7 @@ const PF2 = (() => {
         add(!!d.choices[ch.flag], 'skills', 'Навык класса: ' + ch.options.map(o => (SK[o] || [o])[0]).join(' или '))
       );
       const bf = bgFeats(L, d).filter(x => !x.f);
-      if (bf.length) add(true, 'bg', `Черта предыстории «${bf.map(x => x.name).join(', ')}» есть только названием: в данных нет ее текста`);
+      if (bf.length) add(true, 'bg', `Черта предыстории «${bf.map(x => x.name).join(', ')}» без описания`);
       {
         const R0 = {};
         const base = ranks(L, { ...d, inc: {} }).sk;
@@ -960,8 +960,7 @@ const PF2 = (() => {
         .join('')}\
         </table>
       \
-        <p class="muted small">Бонусы и штрафы одного типа (статус, обстоятельство, предмет) не складываются: берется лучший бонус и худший штраф. Невошедшие \
-        — бледнее.</p>
+        <p class="muted small">Бонусы и штрафы одного типа не складываются: берется лучший бонус и худший штраф. Неучтенные показаны бледнее.</p>
       <div class="row gap">\
         <input type="number" data-prx="v" placeholder="±" style="width:5rem" value="${st.ex.v}"><select data-prx="type">${[
           'circumstance',

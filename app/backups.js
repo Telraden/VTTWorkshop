@@ -17,7 +17,7 @@ async function html() {
     `<div class="row gap wrap"><label class="f">Раз в сколько часов<input type="number" min="0.25" max="24" step="0.25" data-qset="bakHours" value="${Number(Q.get('bakHours')) || 1}"></label>` +
     `<button type="button" class="btn ghost sm" data-qol="bakNow">${icon('export')}Сделать копию сейчас</button>` +
     `<button type="button" class="btn ghost sm" data-qol="bakDir">Открыть папку</button></div>` +
-    `<p class="muted small">Копия — все данные одним файлом, как у кнопки «Резервная копия» на главной (без файлов звука). Хранятся последние 10.${dir}</p>` +
+    `<p class="muted small">Копия — все данные одним файлом, кроме звуков. Хранятся последние 10.${dir}</p>` +
     (L.length
       ? `<ul class="bak-l">${L.map(
           b =>

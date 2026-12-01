@@ -132,19 +132,14 @@ async function home(v) {
       K = Campaign.calendarOf(S, B.id),
       t0 = CAMP_CAL[B.id] || { ...K.start, h: K.start.h ?? 8 };
     const box = Rules.modal(
-      HTM`<h2>Дата в игре</h2><p><b>${esc(B.name)}</b></p><p class="muted">Одна дата на всех персонажей кампании: календарь каждого станет общим и покажет \
-        эту дату. Дальше время, пропущенное у одного персонажа, идет у всех.</p>
+      HTM`<h2>Дата в игре</h2><p><b>${esc(B.name)}</b></p><p class="muted">Общая дата для всех персонажей кампании. Время, прошедшее у одного, идет у всех.</p>
         <div class="row gap"><label class="f">День<input type="number" min="1" data-cd="d" value="${t0.d}" style="width:5rem"></label>\
         <label class="f">Месяц<select data-cd="m" style="min-width:9rem">${K.months
           .map((m, i) => `<option value="${i}"${i === t0.m ? ' selected' : ''}>${esc(m[0])}</option>`)
           .join('')}</select></label>\
         <label class="f">Год${K.era ? ' (' + esc(K.era) + ')' : ''}<input type="number" data-cd="y" value="${t0.y}" style="width:7rem"></label>\
         <label class="f">Час<input type="number" min="0" max="23" data-cd="h" value="${t0.h}" style="width:5rem"></label></div>
-        ${
-          B.sys
-            ? ''
-            : '<p class="muted small">Система кампании не задана — календарь обычный. Свой календарь сеттинга (например, тамриэльский) будет, когда у кампании появится система.</p>'
-        }
+        ${B.sys ? '' : '<p class="muted small">У кампании не задана система, поэтому календарь обычный.</p>'}
         <div class="row gap"><button type="button" class="btn" data-cdok="1">Сохранить дату</button></div>`
     );
     box.onclick = async ev => {
@@ -260,7 +255,7 @@ async function home(v) {
       HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
         <label class="csel" title="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
         aria-label="Выбрать ${esc(c.name || 'Без имени')}"></label><span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
-        <small>${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" title="Персонаж хранится у ведущего. Правки вне игры уйдут ему при следующем подключении; если он тоже менял персонажа, останется его версия, а твоя — в истории версий.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
+        <small>${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" title="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
@@ -307,9 +302,9 @@ async function home(v) {
       `<p class="muted">${
         list.length
           ? homeState.camp && homeState.camp !== '-' && !homeState.q.trim()
-            ? 'В этой кампании пока никого. Нажми «Новый персонаж» или привяжи готового: перетащи его карточку на вкладку кампании.'
+            ? 'В этой кампании пока никого. Создай персонажа или перетащи готового на вкладку кампании.'
             : 'Никого не нашлось.'
-          : 'Пока никого. Создай персонажа кнопкой «Новый персонаж» или импортируй файл: .json VTT Workshop, .gcs из GCS 5 или .xml из gmentor. Файл можно просто перетащить сюда.'
+          : 'Пока никого. Создай персонажа или перетащи сюда файл .json, .gcs или .xml.'
       }</p>`;
   };
   let shown = [];
@@ -345,8 +340,7 @@ async function home(v) {
     <section class="blk"><div class="row between gap"><h2>Персонажи <span class="badge">${list.length}</span>\
     </h2><span class="row gap"><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
     этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="bkMake" \
-    title="Сохранить все одним файлом: персонажи, макеты и фрагменты листов, лор и хроника, столы и сцены, звуки и другие сохраненные данные. \
-    Свои цвета и шрифт интерфейса в копию не входят">${icon('export')}Резервная копия</button>\
+    title="Сохранить все данные одним файлом: персонажей, лор, хронику, столы и звуки">${icon('export')}Резервная копия</button>\
     <button type="button" class="btn ghost" id="bkLoad" title="Вернуть данные из файла резервной копии">${icon('update')}Восстановить из копии</button>${
       trash.length
         ? `<button type="button" class="btn ghost" id="hTrash" title="Удаленные персонажи: вернуть или удалить навсегда">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
@@ -387,6 +381,7 @@ async function home(v) {
       <button type="button" class="sys" data-go2="mass">${icon('shield')}<b>Массовый бой</b><small>Армии, сила отрядов, стратегии и раунды \
     боя по GURPS Mass Combat.</small>\
     </button>
+      <button type="button" class="sys" data-foe="1">${icon('shield')}<b>Конструктор врагов</b><small>Враг GURPS или АвПП из расы и шаблона: звери, нежить, бойцы.</small></button>
       <button type="button" class="sys" data-go2="gurps">${icon('spellbook')}<b>Мастерская GURPS</b>\
     <small>Свои черты, навыки, заклинания и снаряжение для gmentor и GCS.</small></button>
       <button type="button" class="sys" data-go2="systems">${icon('package')}<b>Системы и пакеты</b>\
@@ -603,22 +598,19 @@ async function home(v) {
   const trashDlg = async () => {
     const l = await trashGet();
     const box = Rules.modal(
-      HTM`<h2>Корзина</h2><p class="muted">Удаленные персонажи хранятся ${TRASH_DAYS} дней (не больше ${TRASH_MAX}). \
-        «Вернуть» кладет персонажа обратно в список.</p>${
-          l.length
-            ? HTM`<ul class="htrash">${l
-                .map(
-                  (x, i) =>
-                    HTM`<li class="row gap between"><span><b>${esc(x.c.name || 'Без имени')}</b> <small class="muted">${esc(sysName(x.c.system))}${
-                      x.c.campaign ? ' · ' + esc(x.c.campaign) : ''
-                    } · удален ${new Date(x.at).toLocaleDateString('ru-RU')}</small></span><span class="row gap">\
-                      <button type="button" class="btn sm" data-trback="${i}">Вернуть</button><button type="button" class="btn ghost sm" data-trkill="${i}">Удалить навсегда</button></span></li>`
-                )
-                .join(
-                  ''
-                )}</ul><div class="row gap"><button type="button" class="btn ghost sm" data-trall="1">Очистить корзину</button></div>`
-            : '<p class="muted">Корзина пуста.</p>'
-        }`,
+      HTM`<h2>Корзина</h2><p class="muted">Удаленные персонажи хранятся ${TRASH_DAYS} дней (не больше ${TRASH_MAX}).</p>${
+        l.length
+          ? HTM`<ul class="htrash">${l
+              .map(
+                (x, i) =>
+                  HTM`<li class="row gap between"><span><b>${esc(x.c.name || 'Без имени')}</b> <small class="muted">${esc(sysName(x.c.system))}${
+                    x.c.campaign ? ' · ' + esc(x.c.campaign) : ''
+                  } · удален ${new Date(x.at).toLocaleDateString('ru-RU')}</small></span><span class="row gap">\
+                    <button type="button" class="btn sm" data-trback="${i}">Вернуть</button><button type="button" class="btn ghost sm" data-trkill="${i}">Удалить навсегда</button></span></li>`
+              )
+              .join('')}</ul><div class="row gap"><button type="button" class="btn ghost sm" data-trall="1">Очистить корзину</button></div>`
+          : '<p class="muted">Корзина пуста.</p>'
+      }`,
       'wide'
     );
     box.onclick = async ev => {
@@ -899,6 +891,7 @@ async function home(v) {
     }
     if (b.dataset.new) return newChar(b.dataset.new);
     if (b.dataset.builder) return openBuilder(b.dataset.builder);
+    if (b.dataset.foe) return G$.FoeMaker && G$.FoeMaker.open();
     if (b.dataset.go2) return go(b.dataset.go2);
     if (b.id === 'hComp') return Rules.compendium();
     if (b.dataset.del) {

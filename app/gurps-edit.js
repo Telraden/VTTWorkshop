@@ -215,7 +215,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
           : ''
       }${
         k === 't'
-          ? `<div class="gx-row"><label class="chk" title="Черты расового шаблона: недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11); на листе — под заголовком «Раса», в GCS и gmentor — в контейнере расы"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
+          ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
           : ''
       }${
         (k === 's' && !w.tech) || (k === 'p' && w.specialization !== undefined)

@@ -235,8 +235,7 @@ function sideHTML(k, A, bs, B) {
 export function detachDialog(A) {
   const box = Rules.modal(
     HTM`<h2>Выделить отряд из «${esc(A.name)}»</h2>
-    <p class="small muted">Отряд станет отдельной армией. Так делят силы между двумя сражениями (три враждебные \
-      стороны) и отделяют подчиненную команду персонажа. Против подчиненной команды ведущий выставляет ту же долю войск противника (по числу элементов).</p>
+    <p class="small muted">Отряд станет отдельной армией: так силы делят между двумя сражениями или выделяют команду персонажа.</p>
       <div class="row gap">\
       <label class="f">Доля от каждого элемента, %<input type="number" min="1" max="99" id="mdPct" value="50"></label>\
       <button type="button" class="btn" id="mdGoP">Выделить долю</button></div>
@@ -399,8 +398,7 @@ function logiHTML(A) {
     </details>`;
 }
 function wmdHTML(B, A, E) {
-  return HTM`<details class="ms-logi"><summary>Оружие массового поражения</summary><p class="small muted">Применяется вне раунда: потери сразу вычитаются из армий, \
-    СО пересчитывается. В книге это сюжетный прием, а не обычное оружие боя.</p>
+  return HTM`<details class="ms-logi"><summary>Оружие массового поражения</summary><p class="small muted">Применяется вне раунда: потери сразу вычитаются из армий.</p>
     <div class="row gap ms-f">\
     <label class="f">ТУ атакующего<input type="number" id="mwTl" value="7" min="0" max="12" style="width:5rem"></label>
     <button type="button" class="btn \
@@ -445,9 +443,7 @@ export function draw() {
     return X && revoltTarget(sum(X, B, k)) > 0;
   });
   root.classList.add('ms-page');
-  root.innerHTML = HTM`<h1>Массовый бой</h1><p class="muted">По правилам GURPS Mass Combat: собери армии из элементов, выбери условия и стратегии — приложение посчитает силу \
-    отрядов, превосходство классов, бросит раунд и запишет потери. Решения остаются за ведущим: бонус защиты, действия героев и особые обстоятельства вводятся \
-    вручную.</p>
+  root.innerHTML = HTM`<h1>Массовый бой</h1><p class="muted">Бой армий по GURPS Mass Combat. Собери армии, выбери условия и стратегии и бросай раунды: сила, превосходство и потери считаются сами.</p>
     <h2>Армии</h2>${db.armies.map(armyHTML).join('') || '<p class="muted">Армий нет.</p>'}<div class="row gap">\
     <button type="button" class="btn" data-manew="1">${icon('plus')}Новая армия</button></div>
     <h2>Бой</h2><section class="blk">\

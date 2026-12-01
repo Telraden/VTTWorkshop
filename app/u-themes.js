@@ -27,6 +27,27 @@ const SH_KEYS = [
 // Готовые схемы по классам и народам и сочетания цветов: устроены как свои темы (основа + цвета), но встроены и не удаляются.
 // Схемы классов и народов — в холодной палитре; «Сочетания» (черный и золото, серебро и золото, черный и алый…) добавлены по просьбе пользователя.
 const PRESET_THEMES = [
+  // схема путеводителя АвПП: темная, с золотом WoW
+  {
+    id: 'p-avpp',
+    name: 'АвПП: как в путеводителе',
+    group: 'Основные',
+    base: 'depth',
+    preset: true,
+    colors: {
+      bg: '#0a0b0f',
+      panel: '#11141b',
+      'panel-2': '#1d1a12',
+      line: '#3a3426',
+      frame: '#c9a227',
+      text: '#e8e2d0',
+      'text-2': '#a59f8c',
+      title: '#ffd100',
+      accent: '#ffd100',
+      mana: '#3fc7eb',
+      danger: '#b3261e',
+    },
+  },
   {
     id: 'p-warrior',
     name: 'Воин: сталь',
@@ -963,6 +984,29 @@ const UI_PRESETS = {
       'text-2': '#55555c',
       turquoise: '#1f5fae',
       sea: '#66666e',
+    },
+  },
+  avpp: {
+    name: 'АвПП: как в путеводителе',
+    dark: {
+      bg: '#0a0b0f',
+      'panel-1': '#11141b',
+      'panel-2': '#1d1a12',
+      line: '#3a3426',
+      text: '#e8e2d0',
+      'text-2': '#a59f8c',
+      turquoise: '#ffd100',
+      sea: '#c9a227',
+    },
+    light: {
+      bg: '#f6f1e3',
+      'panel-1': '#fffaf0',
+      'panel-2': '#ece3cc',
+      line: '#cdbf9c',
+      text: '#1f1a10',
+      'text-2': '#6b5f45',
+      turquoise: '#9a7400',
+      sea: '#7a5c12',
     },
   },
   fav: { name: 'One of my favorites', dark: {}, light: {} },

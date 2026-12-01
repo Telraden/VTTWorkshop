@@ -310,7 +310,7 @@ const Ammo = {
                           .join('')}\
                         </select>${
                           ['aphc', 'apds'].includes(m.mag.kind)
-                            ? `<label class="chk small" title="У бронебойных тип урона падает только при калибре меньше 20 мм (Basic Set, с. 279). Отметь, если калибр оружия 20 мм или больше, а в названии его нет"><input type="checkbox" data-am-f="${Ammo.id(m)}|big"${m.mag.big ? ' checked' : ''}><span>от 20 мм</span></label>`
+                            ? `<label class="chk small" title="Калибр 20 мм и больше: у бронебойных тип урона не снижается (Basic Set, с. 279)"><input type="checkbox" data-am-f="${Ammo.id(m)}|big"${m.mag.big ? ' checked' : ''}><span>от 20 мм</span></label>`
                             : ''
                         }`
                       : `<input data-am-f="${Ammo.id(m)}|kind" value="${esc(m.mag.kind || '')}" placeholder="обычные" style="width:7rem">`
@@ -348,8 +348,7 @@ const Ammo = {
             </div>`
           : ''
       }\
-      <p class="small muted">Магазином может быть обойма, колчан или пояс с патронами. Выстрел тратит заряженный магазин; атака дальним оружием на столе тратит \
-      его сама.</p></details>`;
+      <p class="small muted">Магазин — это обойма, колчан или лента. Выстрел тратит заряженный магазин.</p></details>`;
   },
 };
 document.addEventListener('click', e => {

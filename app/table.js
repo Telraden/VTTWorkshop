@@ -269,6 +269,7 @@ const Table = (() => {
     get multi() {
       return multi;
     },
+    reloadMooks: () => multi && multi.reloadMooks && multi.reloadMooks(),
     get defaultMode() {
       return defaultMode;
     },
@@ -1762,7 +1763,7 @@ const Table = (() => {
     bar.className = 'pl-bar';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Управление столом');
-    bar.innerHTML = HTM`<button type="button" data-plb="fit" title="Показать всю карту">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me" title="Показать свой токен">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" title="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" title="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark" title="Метка: следующий щелчок по карте ставит метку твоим цветом — ее видят ведущий и все игроки (или двойной щелчок)">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" title="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
+    bar.innerHTML = HTM`<button type="button" data-plb="fit" title="Показать всю карту">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me" title="Показать свой токен">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" title="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" title="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark" title="Поставить метку на карте: ее увидят все">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" title="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
     el.appendChild(bar);
     const zoom = k => {
       if (!TS.cv) return;
@@ -1993,6 +1994,7 @@ const Table = (() => {
     owners,
     openNet,
     netOwn,
+    reloadMooks: () => multi && multi.reloadMooks && multi.reloadMooks(),
     netMine,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,

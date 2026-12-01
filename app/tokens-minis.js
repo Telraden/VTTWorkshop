@@ -94,8 +94,7 @@ function makeMinis(box, libOf) {
   function render() {
     const S = sources(),
       L = layout(opt);
-    box.innerHTML = HTM`<p class="muted small">Отметь токены и портреты. Фигурка печатается полосой: клапан, оборот, лицо, клапан. Режь по краю, сгибай по пунктиру, \
-      клапаны склей или вставь в подставку.</p>
+    box.innerHTML = HTM`<p class="muted small">Отметь токены и портреты для печати. Вырежи по краю, согни по пунктиру и вставь в подставку.</p>
       <div class="tk-g"><label class="f">Клетка${sel('cell', CELLS)}</label><label class="f">Высота фигурки${sel('tall', HEIGHTS)}</label>\
       <label class="f">Копий каждой<input type="number" min="1" max="20" data-mn="copies" value="${opt.copies}"></label>\
       <label class="f">Картинка${sel('pic', [

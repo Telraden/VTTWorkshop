@@ -75,7 +75,7 @@ async function open(b) {
     '<h2>Итоги сессии: черновик</h2>' +
       `<div class="row gap wrap"><label class="f">Собирать с<input type="datetime-local" data-rcf="since" value="${local(since)}"></label>` +
       `<button type="button" class="btn ghost sm" data-rc="again" title="Собрать заново с этого времени: правки в тексте пропадут">${icon('update')}Собрать заново</button></div>` +
-      `<p class="muted small">${cur && cur.t0 ? 'Отметка — время «Начать сессию» в хронике.' : 'Идущей сессии в хронике нет: взято начало сегодняшнего дня.'} Текст можно править; сам он никуда не сохраняется.</p>` +
+      `<p class="muted small">${cur && cur.t0 ? 'Отметка — время «Начать сессию» в хронике.' : 'Идущей сессии в хронике нет: взято начало сегодняшнего дня.'} Текст можно править, сам он не сохраняется.</p>` +
       `<textarea class="rc-t" rows="16" aria-label="Черновик итогов">${esc(text)}</textarea>` +
       '<div class="row gap wrap">' +
       (B
@@ -83,7 +83,7 @@ async function open(b) {
             x => `<option value="${x.id}"${cur && x.id === cur.id ? ' selected' : ''}>Сессия ${x.n}: ${esc(x.title || '')}</option>`
           ).join('')}<option value="__new"${cur || S.length ? '' : ' selected'}>Новая сессия</option></select></label>` +
           `<button type="button" class="btn" data-rc="save">${icon('check')}Сохранить в итоги сессии</button>`
-        : '<span class="muted small">Кампания не выбрана: текст можно скопировать. Сохранение в хронику — со страницы сессии или со стола кампании.</span>') +
+        : '<span class="muted small">Кампания не выбрана: текст можно только скопировать.</span>') +
       `<button type="button" class="btn ghost sm" data-rc="copy">${icon('copy')}Скопировать</button></div>`,
     'wide rcm'
   );

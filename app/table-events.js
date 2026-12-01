@@ -446,6 +446,7 @@ function makeEvents(T) {
       return addToken({ name: c.name || 'Персонаж', charId: c.id, size: Number((c.token || {}).size) || 1 });
     }
     // токен партии: один на сцене; если уже есть — просто выбрать его
+    if (b.dataset.tfoe) return G$.FoeMaker && G$.FoeMaker.open();
     if (b.dataset.taddp) {
       const have = TS.sc.tokens.find(q => q.party);
       if (have) {
@@ -1293,6 +1294,11 @@ function makeEvents(T) {
     }
     if (t.dataset.ttexd !== undefined && TS.sel) {
       TS.sel.texd = t.value;
+      return save();
+    }
+    if (t.dataset.ttschool && TS.sel) {
+      if (t.value) TS.sel.tschool = t.value;
+      else delete TS.sel.tschool;
       return save();
     }
     if (t.dataset.ttgcov && TS.sel) {

@@ -64,7 +64,66 @@ function gurps() {
       rng.map((x, i) => [i === rng.length - 1 ? `больше ${x.a - 1}` : `до ${x.b}`, sg(x.v)])
     ) +
     '</section>' +
+    avpp() +
     conds('gurps4')
+  );
+}
+// АвПП (путеводитель, 9.1, 9.3, 9.4, 6.4): школы урона, слабости, упрощенная дальность, отношения рас
+function avpp() {
+  let R = null;
+  try {
+    const S = G$.Sys && G$.Sys.now('avpp');
+    R = S && S.lib && S.lib.setting && S.lib.setting.rules;
+  } catch (e) {
+    R = null;
+  }
+  if (!R || !R.schools) return '';
+  const RN = id => {
+    try {
+      return (G$.Sys.now('avpp').lib.setting.races.find(r => r.id === id) || {}).name || id;
+    } catch (e) {
+      return id;
+    }
+  };
+  const SN = id => (R.schools.find(s => s.id === id) || {}).name || id;
+  return (
+    `<section class="cs-s cs-wide"><h3>АвПП: школы урона <small class="muted">путеводитель 9.3</small></h3>` +
+    '<p class="small">Урон, прошедший СП, уменьшается на сопротивление цели этой школе, затем умножается на слабость, потом — на множитель раны.</p>' +
+    tbl(
+      ['Школа', 'Что сюда входит', 'Урон в GURPS', 'Чем защищаются', 'Расовая устойчивость'],
+      R.schools.map(s => [`<b>${esc(s.name)}</b>`, esc(s.what), esc(s.gurps), esc(s.defense), esc(s.races.map(RN).join(', ') || '—')])
+    ) +
+    '</section>' +
+    `<section class="cs-s"><h3>АвПП: слабости <small class="muted">9.4</small></h3>` +
+    tbl(
+      ['Кто', 'Слабость', 'Заметка'],
+      (R.weak || []).map(w => [
+        esc(w.who),
+        `${esc(SN(w.school))} ×${w.x}`,
+        esc([w.note, w.immune ? SN(w.immune) + ' не вредит' : ''].filter(Boolean).join('; ')),
+      ])
+    ) +
+    '</section>' +
+    (R.combat && R.combat.simpleRange
+      ? `<section class="cs-s"><h3>АвПП: упрощенная дальность <small class="muted">9.1, B577</small></h3>` +
+        tbl(
+          ['Полоса', 'Ярдов', 'Штраф'],
+          R.combat.simpleRange.map(([to, m, n], i, L) => [
+            esc(n),
+            i === L.length - 1 ? `${L[i - 1][0] + 1}+` : `${i ? L[i - 1][0] + 1 : 0}–${to}`,
+            sg(m),
+          ])
+        ) +
+        `<p class="small">Ослабление контроля: за каждый эффект контроля на цели в последнюю минуту — +${R.combat.controlFade} к ее сопротивлению.</p></section>`
+      : '') +
+    (R.reactions
+      ? `<section class="cs-s"><h3>АвПП: отношения рас <small class="muted">6.4</small></h3><p class="small">К расам враждебной фракции ${R.reactions.faction} к реакции; сверх того:</p>` +
+        tbl(
+          ['Раса', 'Хуже относится к', 'Реакция'],
+          R.reactions.list.map(([a, b, v]) => [esc(RN(a)), esc(RN(b)), sg(v)])
+        ) +
+        '</section>'
+      : '')
   );
 }
 // строка действия: имя, цена, одна строка пересказа и «подробнее» с полным пересказом, признаками и книгой
@@ -134,8 +193,7 @@ const FOM_OUT = [
 ];
 function fomActs(S) {
   const sk = (S.skills || []).filter(x => x.info && (x.info.acts || []).length);
-  if (!sk.length)
-    return `<section class="cs-s"><h3>Действия в бою</h3>${none('Описаний действий по умениям в данных FoM2 нет.')}</section>`;
+  if (!sk.length) return `<section class="cs-s"><h3>Действия в бою</h3>${none('Для FoM2 описаний действий нет.')}</section>`;
   return (
     `<section class="cs-s"><h3>Исход броска</h3>${tbl(
       ['Результат минус трудность', 'Исход'],
@@ -198,6 +256,11 @@ let cur = 'gurps4';
 async function open(b, e, eng) {
   cur = eng || engHere() || cur;
   if (!SYS.some(x => x[0] === cur)) cur = 'gurps4';
+  // справочник АвПП для раздела GURPS: правила сеттинга грузятся заранее
+  if (cur === 'gurps4' && G$.Sys && G$.GURPS4)
+    await G$.Sys.get('avpp')
+      .then(X => G$.GURPS4.lib(X))
+      .catch(() => null);
   const S = cur === 'fate-fom2' ? await api.sysGet('fom2').catch(() => null) : null,
     A = cur === 'pf2e' ? await actLoad('pf2e') : cur === 'dnd2024' ? await actLoad('dnd') : null;
   const body =
@@ -215,7 +278,7 @@ async function open(b, e, eng) {
           `<button type="button" role="tab" class="btn sm${k === cur ? '' : ' ghost'}" data-cssys="${k}" aria-selected="${k === cur}">${n}</button>`
       ).join('')}</span><input type="search" class="cs-q" placeholder="Найти в шпаргалке" aria-label="Найти в шпаргалке"></div>` +
       `<div class="cs-body" data-cseng="${cur}">${body}</div>` +
-      `<p class="muted small">Собрано из данных приложения; формулировки свои. Полные правила — в книгах системы.${
+      `<p class="muted small">Краткая памятка. Полные правила — в книгах системы.${
         cur === 'pf2e'
           ? ' Действия PF2e: Pathfinder Player Core и GM Core, Paizo Inc., лицензия ORC.'
           : cur === 'dnd2024'

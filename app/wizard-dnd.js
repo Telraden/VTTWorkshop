@@ -46,8 +46,7 @@ async function wizard(root, S, c, save, rerender) {
     spPart = '';
   if (step === 'class') {
     const cur = (d.hist[0] || {}).cls;
-    classPart = HTM`<p class="muted small">Класс первого уровня определяет \
-      спасброски и владения. Мультикласс и следующие уровни — кнопкой «Уровень» в шапке листа.</p>
+    classPart = HTM`<p class="muted small">Класс первого уровня задает спасброски и владения. Новые уровни — кнопкой «Уровень» в шапке листа.</p>
       <div class="sgrid">${L.classes
         .map(k =>
           card(
@@ -173,7 +172,7 @@ async function wizard(root, S, c, save, rerender) {
       </div>
       ${
         fc && d.method !== 'manual'
-          ? `<p class="row gap"><button type="button" class="btn ghost sm" data-ddist="1" title="Наибольшие числа 15, 14, 13, 12, 10, 8 — основным характеристикам класса, следующее — Телосложению, остальные по порядку">Распределить по классу (${fc.primary
+          ? `<p class="row gap"><button type="button" class="btn ghost sm" data-ddist="1" title="Большие числа — основным характеристикам класса, затем Телосложению">Распределить по классу (${fc.primary
               .map(a => ABN[a])
               .join(', ')} — выше всех)</button></p>`
           : ''
@@ -183,11 +182,11 @@ async function wizard(root, S, c, save, rerender) {
         d.method === 'pointbuy'
           ? `<p>Потрачено: <b class="${spent > 27 ? 'bad' : ''}">${spent}</b> из 27 (от 8 до 15).</p>`
           : d.method === 'array'
-            ? `<p class="muted">Распредели 15, 14, 13, 12, 10, 8 — каждое число один раз. Выбор занятого числа меняет две характеристики местами.</p>`
-            : HTM`<p class="muted">Впиши значения 3–18 или брось кубики: на каждую характеристику 4d6, складываются три старших (SRD 5.2.1, «Создание персонажа»).</p>\
+            ? `<p class="muted">Распредели числа 15, 14, 13, 12, 10, 8, каждое один раз.</p>`
+            : HTM`<p class="muted">Впиши значения 3–18 или брось кубики: 4d6, три старших складываются.</p>\
               <p class="row gap"><button type="button" class="btn sm" data-droll="1">${icon('dice')}Бросить 4d6 шесть раз</button>${
                 d.rolled
-                  ? `<span class="muted">Выпало: ${d.rolled.map(r => `${r.sum} <small>(${r.dice.join(', ')})</small>`).join(' · ')} — значения записаны по порядку, их можно переставить вручную.</span>`
+                  ? `<span class="muted">Выпало: ${d.rolled.map(r => `${r.sum} <small>(${r.dice.join(', ')})</small>`).join(' · ')}. Значения можно переставить.</span>`
                   : ''
               }</p>`
       }

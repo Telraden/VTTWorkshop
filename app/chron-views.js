@@ -498,8 +498,7 @@ function makeViews(X) {
     const open = L.filter(f => ['open', 'called', 'disputed'].includes(f.status)),
       done = L.filter(f => !open.includes(f));
     return HTM`<div class="row between"><h2>Услуги и долги</h2><button type="button" class="btn" data-fnew="1">${icon('plus')}Услуга</button>\
-      </div><p class="muted small">Кто кому должен и за что: мелкая, малая, крупная услуга или долг жизни. Статус: открыта → востребована → закрыта, или спорная, \
-      или недействительна.</p>
+      </div><p class="muted small">Кто кому должен и за что: от мелкой услуги до долга жизни.</p>
       <h3>Открытые <small class="muted">${open.length}</small>\
       </h3>${open.map(favRow).join('') || '<p class="muted">Нет.</p>'}${
         done.length ? `<h3>Закрытые</h3>${done.map(favRow).join('')}` : ''
@@ -617,8 +616,7 @@ function makeViews(X) {
       HTM`<div class="ch-fav"><span>${esc(x.topic)}</span><b>${x.kind === 'line' ? 'Линия' : 'Завеса'}</b><small class="muted">${x.who ? esc(x.who) : 'анонимно'}\
         </small>\
         <span class="muted">${esc(x.note || '')}</span><button type="button" class="x" data-lvx="${x.id}">×</button></div>`;
-    return HTM`<h2>Границы стола</h2><p class="muted">Линия — этого не будет в игре вообще. Завеса — может случиться, но «за кадром», без подробностей. Список ведет \
-      ведущий по словам игроков; имя можно не указывать.</p>
+    return HTM`<h2>Границы стола</h2><p class="muted">Линия — этого не будет в игре. Завеса — может случиться, но за кадром. Имя игрока указывать не обязательно.</p>
       <div class="grid3">\
       <label class="f">Тема<input data-lvt list="lvcat" placeholder="тема своими словами или из списка"><datalist id="lvcat">${CAT.map(c => `<option>${c}</option>`).join('')}\
       </datalist>\
@@ -638,8 +636,7 @@ function makeViews(X) {
   function gen() {
     const d = X.D();
     return HTM`<div class="row between"><h2>Генераторы</h2><button type="button" class="btn" data-gtnew="1">${icon('plus')}Таблица</button>\
-      </div><p class="muted small">Свои случайные таблицы: имена, слухи, погода, встречи. Строка «3 | Волки» — вес 3 (выпадает в 3 раза чаще). Бросок — без \
-      ИИ, просто случайный выбор.</p>
+      </div><p class="muted small">Свои случайные таблицы: имена, слухи, погода, встречи. Строка «3 | Волки» выпадает в 3 раза чаще.</p>
       ${
         d.gens
           .map(

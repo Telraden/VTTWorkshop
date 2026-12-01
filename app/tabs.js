@@ -105,7 +105,7 @@ function paint() {
     const g = t.g && grp(t.g);
     if (g && g.id !== lastG)
       h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" \
-title="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать, правая кнопка — цвет и другое">${esc(g.name || 'Группа')}${
+title="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать">${esc(g.name || 'Группа')}${
         g.fold ? ` <small>${tabs.filter(x => x.g === g.id).length}</small>` : ''
       }</button>`;
     lastG = g ? g.id : null;

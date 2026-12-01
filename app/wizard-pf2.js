@@ -136,7 +136,7 @@ async function wizard(root, S, c, save, rerender) {
                 ? '; черту ' +
                   esc(
                     bgFeats(L, d)
-                      .map(x => x.name + (x.f ? '' : ' (текста нет в данных)'))
+                      .map(x => x.name + (x.f ? '' : ' (без описания)'))
                       .join(', ')
                   )
                 : ''
@@ -299,86 +299,85 @@ async function wizard(root, S, c, save, rerender) {
   if (step === 'feats') {
     const P = plan(L, d),
       q = wst.q.toLowerCase();
-    body = HTM`<h2>Черты и план развития</h2><p class="muted">Все 20 уровней сразу. Доступно до текущего уровня ${d.level}; уровень меняется на шаге «Класс» или кнопкой \
-      «Уровень» в шапке.</p>${
-        bgFeats(L, d).length
-          ? `<p class="p2-note">Черта от предыстории уже взята: ${esc(
-              bgFeats(L, d)
-                .map(x => x.name)
-                .join(', ')
-            )}. Слот для нее не нужен.</p>`
-          : ''
-      }${
-        !cl
-          ? '<p class="muted">Сначала выбери класс.</p>'
-          : HTM`<div class="pp">${P.map(
-              r =>
-                HTM`<section class="pp-r${r.lv > d.level ? ' fut' : ''}"><b class="pp-l">${r.lv}</b><div>${
-                  r.feats.length
-                    ? `<small class="muted">Особенности класса: ${r.feats.map(n => `<span title="${esc(n)}">${esc(featRu(n))}</span>`).join(', ')}</small>`
+    body = HTM`<h2>Черты и план развития</h2><p class="muted">План на все 20 уровней. Доступно до текущего уровня ${d.level}.</p>${
+      bgFeats(L, d).length
+        ? `<p class="p2-note">Черта от предыстории уже взята: ${esc(
+            bgFeats(L, d)
+              .map(x => x.name)
+              .join(', ')
+          )}. Слот для нее не нужен.</p>`
+        : ''
+    }${
+      !cl
+        ? '<p class="muted">Сначала выбери класс.</p>'
+        : HTM`<div class="pp">${P.map(
+            r =>
+              HTM`<section class="pp-r${r.lv > d.level ? ' fut' : ''}"><b class="pp-l">${r.lv}</b><div>${
+                r.feats.length
+                  ? `<small class="muted">Особенности класса: ${r.feats.map(n => `<span title="${esc(n)}">${esc(featRu(n))}</span>`).join(', ')}</small>`
+                  : ''
+              }\
+                <div \
+                class="row gap">${r.slots
+                  .map(([cat, lv]) => {
+                    const f = (L.feats || []).find(x => x.id === d.feats[cat + '-' + lv]);
+                    return HTM`<button type="button" class="pp-s${f ? ' set' : ''}${wst.slot === cat + '-' + lv ? ' on' : ''}" data-pslot="${cat}-${lv}"${r.lv > d.level ? ' disabled' : ''}\
+                      >\
+                      <small>${SLN[cat]}</small>${f ? esc(f.name) : 'Выбрать черту'}</button>`;
+                  })
+                  .join('')}\
+                ${
+                  r.inc
+                    ? HTM`<label class="pp-s${(d.inc || {})[r.lv] ? ' set' : ''}"><small>Повышение навыка</small><select data-pinc="${r.lv}"${r.lv > d.level ? ' disabled' : ''}\
+                      >\
+                      <option value="">— выбери навык —</option>${Object.entries(SK)
+                        .map(([k, [n]]) => `<option value="${k}"${(d.inc || {})[r.lv] === k ? ' selected' : ''}>${n}</option>`)
+                        .join('')}\
+                      </select>\
+                      </label>`
                     : ''
                 }\
-                  <div \
-                  class="row gap">${r.slots
-                    .map(([cat, lv]) => {
-                      const f = (L.feats || []).find(x => x.id === d.feats[cat + '-' + lv]);
-                      return HTM`<button type="button" class="pp-s${f ? ' set' : ''}${wst.slot === cat + '-' + lv ? ' on' : ''}" data-pslot="${cat}-${lv}"${r.lv > d.level ? ' disabled' : ''}\
-                        >\
-                        <small>${SLN[cat]}</small>${f ? esc(f.name) : 'Выбрать черту'}</button>`;
-                    })
-                    .join('')}\
-                  ${
-                    r.inc
-                      ? HTM`<label class="pp-s${(d.inc || {})[r.lv] ? ' set' : ''}"><small>Повышение навыка</small><select data-pinc="${r.lv}"${r.lv > d.level ? ' disabled' : ''}\
-                        >\
-                        <option value="">— выбери навык —</option>${Object.entries(SK)
-                          .map(([k, [n]]) => `<option value="${k}"${(d.inc || {})[r.lv] === k ? ' selected' : ''}>${n}</option>`)
-                          .join('')}\
-                        </select>\
-                        </label>`
-                      : ''
-                  }\
-                  ${r.boost ? `<span class="pp-s set"><small>4 повышения</small>шаг «Характеристики»</span>` : ''}</div>\
-                  </div></section>`
-            ).join('')}\
-            </div>
+                ${r.boost ? `<span class="pp-s set"><small>4 повышения</small>шаг «Характеристики»</span>` : ''}</div>\
+                </div></section>`
+          ).join('')}\
+          </div>
       \
-            ${
-              wst.slot
-                ? (() => {
-                    const [cat, lv] = wst.slot.split('-'),
-                      pool = featPool(L, d, cat, Number(lv))
-                        .filter(f => !q || smartHit(f.name + ' ' + f.traits.join(' '), q))
-                        // «только доступные»: прячет черты с невыполненным требованием (как фильтр по предпосылкам в Demiplane)
-                        .filter(f => !wst.ok || !f.pre || !preChk(L, d, f.pre, Number(lv), wst.slot).bad.length)
-                        .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name));
-                    return HTM`<div class="pp-pick"><h3>${SLN[cat]} ${lv} уровня</h3><input class="gq" data-gq="1" placeholder="Поиск по названию и признакам" value="${esc(wst.q)}">\
-                      <label class="chk" title="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button>${pool.length > 300 ? `<p class="muted small">Показаны первые 300 из ${pool.length}: уточни поиск.</p>` : ''}<ul class="g-lib">${pool
-                        .slice(0, 300)
-                        .map(
-                          f =>
-                            HTM`<li><button type="button" data-pfeat="${f.id}"><b>${esc(f.name)}</b><span>${f.lvl} ур.</span><small>${
-                              f.act ? '◆'.repeat(Number(f.act) || 1) + ' ' : f.atype === 'reaction' ? '⤾ ' : f.atype === 'free' ? '◇ ' : ''
-                            }\
-                              ${traitsHTML(f.traits)}${
-                                f.pre
-                                  ? (r =>
-                                      ` · <span class="${r.bad.length ? 'bad' : ''}">требует: ${esc(f.pre)}</span>${
-                                        (r.self || []).length || (r.unk || []).length
-                                          ? ` · <span class="pre-self">проверь сам: ${esc([...(r.self || []), ...(r.unk || [])].join('; '))}</span>`
-                                          : ''
-                                      }`)(preChk(L, d, f.pre, Number(lv), wst.slot))
-                                  : ''
-                              }</small>\
-                              <small class="muted">${esc(f.desc)}</small></button></li>`
-                        )
-                        .join('')}\
-                      </ul>\
-                      </div>`;
-                  })()
-                : ''
-            }`
-      }`;
+          ${
+            wst.slot
+              ? (() => {
+                  const [cat, lv] = wst.slot.split('-'),
+                    pool = featPool(L, d, cat, Number(lv))
+                      .filter(f => !q || smartHit(f.name + ' ' + f.traits.join(' '), q))
+                      // «только доступные»: прячет черты с невыполненным требованием (как фильтр по предпосылкам в Demiplane)
+                      .filter(f => !wst.ok || !f.pre || !preChk(L, d, f.pre, Number(lv), wst.slot).bad.length)
+                      .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name));
+                  return HTM`<div class="pp-pick"><h3>${SLN[cat]} ${lv} уровня</h3><input class="gq" data-gq="1" placeholder="Поиск по названию и признакам" value="${esc(wst.q)}">\
+                    <label class="chk" title="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button>${pool.length > 300 ? `<p class="muted small">Показаны первые 300 из ${pool.length}: уточни поиск.</p>` : ''}<ul class="g-lib">${pool
+                      .slice(0, 300)
+                      .map(
+                        f =>
+                          HTM`<li><button type="button" data-pfeat="${f.id}"><b>${esc(f.name)}</b><span>${f.lvl} ур.</span><small>${
+                            f.act ? '◆'.repeat(Number(f.act) || 1) + ' ' : f.atype === 'reaction' ? '⤾ ' : f.atype === 'free' ? '◇ ' : ''
+                          }\
+                            ${traitsHTML(f.traits)}${
+                              f.pre
+                                ? (r =>
+                                    ` · <span class="${r.bad.length ? 'bad' : ''}">требует: ${esc(f.pre)}</span>${
+                                      (r.self || []).length || (r.unk || []).length
+                                        ? ` · <span class="pre-self">проверь сам: ${esc([...(r.self || []), ...(r.unk || [])].join('; '))}</span>`
+                                        : ''
+                                    }`)(preChk(L, d, f.pre, Number(lv), wst.slot))
+                                : ''
+                            }</small>\
+                            <small class="muted">${esc(f.desc)}</small></button></li>`
+                      )
+                      .join('')}\
+                    </ul>\
+                    </div>`;
+                })()
+              : ''
+          }`
+    }`;
   }
   if (step === 'spells') {
     const caster = isCaster(cl),
@@ -416,7 +415,7 @@ async function wizard(root, S, c, save, rerender) {
     }</ul></section>`;
     const focusBox = fl.length
       ? HTM`<h3>Фокусные заклинания класса${TRN[trad] ? ` (${TRN[trad].toLowerCase()} традиция)` : ''}</h3>\
-        <p class="muted small">Тратят очки фокуса; дают их особенности и черты класса. Запас фокуса — по числу фокусных заклинаний, но не больше 3.</p>\
+        <p class="muted small">Тратят очки фокуса. Запас — по числу фокусных заклинаний, не больше 3.</p>\
         <ul class="g-lib" data-p2focus="1">${fl.map(li).join('')}</ul>`
       : '';
     body = HTM`<h2>Заклинания</h2>${
@@ -435,7 +434,7 @@ async function wizard(root, S, c, save, rerender) {
               .join('')}</select>\
             </label><div><small>Атака заклинанием</small><b>${sg(C.spAtk.v)}</b></div><div><small>КС заклинаний</small><b>${C.spDC.v}</b>\
             </div></div>
-        <p class="muted small">Ячейки по рангам задаются на листе (блок «Заклинания»): таблицы ячеек нет в данных. Доступны заклинания до ${maxR} ранга.</p>
+        <p class="muted small">Ячейки задаются на листе, в блоке «Заклинания». Доступны заклинания до ${maxR} ранга.</p>
             <div class="g-two">${mine}<section><h3>Список: ${TRN[trad] || 'все'} <small class="muted" data-p2n="1">${pool.length}</small></h3>\
             <input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}">\
             <ul class="g-lib" data-p2list="1">${pool.map(li).join('')}</ul>${focusBox}</section></div>`

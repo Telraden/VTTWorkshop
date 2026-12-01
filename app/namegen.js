@@ -168,7 +168,7 @@ async function open() {
     )}</p></section>`;
   };
   const body = () =>
-    '<h2>Случайные имена</h2><p class="muted small">Основной способ — библиотека имен: кубик у имени персонажа берет его пол и расу. Можно выбрать и слоговой стиль: имя собирается из слогов (начало, иногда середина, конец), слоги пишутся через пробел.</p>' +
+    '<h2>Случайные имена</h2><p class="muted small">Кубик у имени персонажа берет имя из библиотеки по полу и расе. В слоговом стиле имя собирается из слогов; слоги пишутся через пробел.</p>' +
     libRow() +
     N.styles.map(row).join('') +
     `<div class="row gap"><button type="button" class="btn ghost sm" data-ngadd="1">${icon('plus')}Стиль</button><button type="button" class="btn ghost sm" data-ngreset="1">Вернуть встроенные</button></div>`;

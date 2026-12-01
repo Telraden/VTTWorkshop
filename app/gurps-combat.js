@@ -142,8 +142,22 @@ GURPS4.injury = o => {
     div = STEPS[Math.max(0, STEPS.indexOf(div) - Number(o.hardened))] || 1;
     note.push(`усиленное СП: делитель брони (${div})`);
   }
-  const drEff = div > 1 ? Math.floor(dr / div) : div > 0 && div < 1 ? Math.max(1, Math.round(dr / div)) : dr,
-    pen = Math.max(0, basic - drEff);
+  const drEff = div > 1 ? Math.floor(dr / div) : div > 0 && div < 1 ? Math.max(1, Math.round(dr / div)) : dr;
+  let pen = Math.max(0, basic - drEff);
+  // школа урона АвПП (9.3–9.4): сопротивление школе снимает N после СП; слабость умножает прошедший урон; неуязвимость — 0
+  if (o.simm) {
+    pen = 0;
+    note.push('эта школа не вредит');
+  } else {
+    if (Number(o.sres) > 0 && pen > 0) {
+      pen = Math.max(0, pen - Number(o.sres));
+      note.push(`сопротивление школе ${o.sres}`);
+    }
+    if (Number(o.svuln) > 1 && pen > 0) {
+      pen *= Number(o.svuln);
+      note.push(`слабость к школе ×${o.svuln}`);
+    }
+  }
   const WM = { cut: 1.5, imp: 2, 'pi-': 0.5, pi: 1, 'pi+': 1.5, 'pi++': 2 };
   let m = WM[type] || 1;
   const TOL = {

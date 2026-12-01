@@ -788,7 +788,7 @@ const GSheet = (() => {
             /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || '')) ||
             (G.eqx(e).dr || []).length > 0;
         return (
-          HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи: на другой предмет — поставить перед ним, на контейнер — положить внутрь, на свою вкладку — добавить туда. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
+          HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
             flatKid(e)
               ? (k =>
                   ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${G.iconOf(S, 'e', k)}${k.qty || 1} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
@@ -1114,7 +1114,7 @@ const GSheet = (() => {
       ].filter(Boolean);
       return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение</h3>${G.moneyHtml(S, D, 'Деньги')}
         \
-        <p class="small muted">В нагрузке: ${G.wf(S, D, c.wt ?? 0)}. Базовый груз ${G.wf(S, D, c.bl)}. Сброшенные контейнеры и все, что в них, не считаются.</p>
+        <p class="small muted">В нагрузке: ${G.wf(S, D, c.wt ?? 0)}. Базовый груз ${G.wf(S, D, c.bl)}. Сброшенные контейнеры не считаются.</p>
         <div \
         class="row gap g-addrow">\
         <button type="button" class="btn ghost sm" data-gadd="item">${icon('plus')}Добавить или купить предмет</button>${

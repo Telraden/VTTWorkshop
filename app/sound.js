@@ -730,7 +730,7 @@ const Sound = (() => {
       return L.length ? HTM`<div class="snd-pg"><small>${esc(n)}</small><div class="snd-board">${L.join('')}</div></div>` : '';
     }).join(
       ''
-    )}<p class="muted small">Свои звуки — «Настроить звук» → «Эффекты»: файл, название, громкость, клавиша и группа; наборы обстановки — в «Эмбиенте». В сетевой игре звук саундпада слышат и игроки.</p></details>`;
+    )}<p class="muted small">Свои звуки добавляются в «Настроить звук» → «Эффекты». В сетевой игре их слышат и игроки.</p></details>`;
   // inMusic — внутри вкладки «Музыка»: громкость там уже есть выше
   function compact(inMusic) {
     const empty = !S.sets.length && !S.fx.length;

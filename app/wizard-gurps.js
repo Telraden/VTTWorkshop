@@ -254,7 +254,7 @@ async function wizard(root, S, c, save, rerender) {
       <label class="f">Единицы расстояния<select data-gunit="lunit">${GURPS4.LUNITS.map(
         ([k, n]) => `<option value="${k}"${GURPS4.unitsOf(S, d).l === k ? ' selected' : ''}>${n}</option>`
       ).join('')}</select></label></div>
-      <p class="small muted">Единицы меняют только показ: вес и расстояния пересчитываются по Basic Set, с. 9 (1 фунт = 0,5 кг, 1 ярд = 1 м = 3 фута).</p>
+      <p class="small muted">Единицы меняют только показ веса и расстояний (Basic Set, с. 9).</p>
     <div class="facts-ed">${(c.facts || [])
       // поле «Пол» не повторяем: его ведет список «Пол» выше (GURPS4.setGender пишет и в это поле, данные не теряются)
       .map((f, i) =>
@@ -504,8 +504,7 @@ async function wizard(root, S, c, save, rerender) {
         : '<p class="muted">Пока нет навыков. Щелкни по строке в библиотеке справа, чтобы добавить; правый щелчок покажет описание.</p>'
     }\
       <details class="pickbox"><summary>Свой или универсальный навык</summary>\
-      <p class="small muted">Универсальный навык пишется с восклицательным знаком в конце («Наука!», «Оружие!») и обычно стоит как Джокер (Дж). \
-      К нему можно привязать навыки персонажа: каждый привязанный будет не ниже уровня универсала.</p>\
+      <p class="small muted">Универсальный навык пишется с «!» в конце («Наука!»). Привязанные к нему навыки не ниже его уровня.</p>\
       <div class="row gap"><input id="csN" placeholder="Например, Наука!"><select id="csA" title="Атрибут">${[
         'iq',
         'dx',
@@ -572,7 +571,7 @@ async function wizard(root, S, c, save, rerender) {
               !CS.cls
                 ? 'Сначала выбери класс на шаге «Раса и класс» — от него зависит список заклинаний.'
                 : spLib.length
-                  ? `Показаны только заклинания класса «${esc(CS.cls.name)}»: ${spLib.length}. Свои заклинания класса (без аналога в GURPS Magic) выдаются шаблоном класса.${CS.note ? ' ' + esc(CS.note) : ''}${CS.src ? ' Источник: ' + esc(CS.src) + '.' : ''}`
+                  ? `Показаны только заклинания класса «${esc(CS.cls.name)}»: ${spLib.length}. Особые заклинания класса дает шаблон класса.${CS.note ? ' ' + esc(CS.note) : ''}${CS.src ? ' Источник: ' + esc(CS.src) + '.' : ''}`
                   : `Класс «${esc(CS.cls.name)}» заклинания из библиотеки не учит.`
             }</p>`
           : ''
@@ -634,7 +633,7 @@ async function wizard(root, S, c, save, rerender) {
               )
               .join('')}\
             </ul>`
-          : '<p class="muted">Пока ничего нет. В библиотеке справа «+» покупает предмет за деньги персонажа, а щелчок по строке дает его бесплатно.</p>'
+          : '<p class="muted">Пока ничего нет. «+» в библиотеке покупает предмет, щелчок по строке дает его бесплатно.</p>'
       }\
       
       \
@@ -832,8 +831,7 @@ async function wizard(root, S, c, save, rerender) {
                   <option value="">— выбери —</option>${opts}</select></label>${
                     x.choose === 'totem'
                       ? ''
-                      : '<p class="small muted">В списке все заклинания школ Огня, Воды, Воздуха, Земли, Погоды и лечение из списка шамана. Доступность с Дарованной силой 1 по ' +
-                        'требованиям заклинания проверь сам: в данных этой отметки нет.</p>'
+                      : '<p class="small muted">Заклинания школ Огня, Воды, Воздуха, Земли, Погоды и лечение. Доступность с Дарованной силой 1 проверь по требованиям заклинания.</p>'
                   }`;
               })
               .join('')}\
@@ -847,8 +845,7 @@ async function wizard(root, S, c, save, rerender) {
           : ''
       }${K ? '' : '<p class="muted wz-or-hint">Выбери класс в списке: здесь появится его шаблон — черты, навыки и заклинания.</p>'}</div>`;
     const tab = wst.otab === 'class' ? 'class' : 'race';
-    return HTM`<div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="race" aria-selected="${tab === 'race'}" class="${tab === 'race' ? 'on' : ''}">Раса${R ? ': ' + esc(R.name) : ''}</button><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${K ? ': ' + esc(K.name) : ''}</button></div>${tab === 'race' ? raceHtml : clsHtml}<p class="muted small">Шаблоны из «Азерот: в преддверии Пылающего похода». Черты, навыки и заклинания шаблона добавляются персонажу \
-      сами и меняются при смене выбора. Расовые недостатки в предел недостатков не входят.</p>`;
+    return HTM`<div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="race" aria-selected="${tab === 'race'}" class="${tab === 'race' ? 'on' : ''}">Раса${R ? ': ' + esc(R.name) : ''}</button><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${K ? ': ' + esc(K.name) : ''}</button></div>${tab === 'race' ? raceHtml : clsHtml}<p class="muted small">Шаблоны из «Азерот: в преддверии Пылающего похода» добавляют черты, навыки и заклинания сами. Расовые недостатки в предел недостатков не входят.</p>`;
   }
   const i = STEPS.findIndex(s => s[0] === step),
     prev = STEPS[i - 1],

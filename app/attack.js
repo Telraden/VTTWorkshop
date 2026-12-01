@@ -344,6 +344,13 @@ function makeAttack(T) {
     return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${
       G ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label>` : ''
     }${
+      // АвПП: школа урона атаки (по умолчанию — из описания заклинания или предмета)
+      G && ch.system === 'avpp' && G$.AvSchools
+        ? `<label class="f">Школа урона<select data-ttschool="1"><option value="">как у атаки</option>${G$.AvSchools.list()
+            .map(s => `<option value="${s.id}"${t.tschool === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
+            .join('')}</select></label>`
+        : ''
+    }${
       marked.length > 1
         ? `<p class="small tb-tgts">Цели (отмечены клавишей T): <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
         : ''
@@ -573,7 +580,7 @@ function makeAttack(T) {
             }\
             </div>${G ? '</details>' : ''}${ammoLines(t, ch)}
         \
-            <p class="small muted">Атака по цели: бросок попадания, защита, урон, броня — и урон сразу снимается с цели. Модификаторы к броску тоже учитываются.${
+            <p class="small muted">Бросок попадания, защита, урон и броня за один раз. Урон сразу снимается с цели.${
               G ? ' Для дальнего боя дальность, размер и поза считаются сами.' : ''
             }\
             </p>
@@ -937,8 +944,11 @@ function makeAttack(T) {
             half = !!(a.ranged && a.halfD && r.yd > a.halfD),
             parts = [];
           let any = null;
+          // школа урона АвПП: сопротивление и слабость цели
+          const SC = G$.AvSchools ? G$.AvSchools.forHit(t, g, ch, gch, a) : null;
           for (let k = 0; k < hits; k++) {
             const w = GURPS4.injury({
+              ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune } : {}),
               dmg: Math.max(0, Math.max(a.type === 'cr' ? 0 : 1, xr(a.dmg)) * (a.mul || 1) + strong + (a.kdie || 0) * dice) * pelM,
               type: a.type,
               dr: drv * pelM,

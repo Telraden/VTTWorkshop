@@ -337,8 +337,7 @@ const Sheet = (() => {
       const v = FOM2.skills(S, D),
         rows = [6, 5, 4, 3, 2, 1, 0];
       if (ED())
-        return HTM`<section class="blk"><h2>Навыки</h2><p class="muted">Ручная правка поверх правил создания: видна в подсказке «откуда число». Основное распределение \
-          — во вкладке «Создание».</p>\
+        return HTM`<section class="blk"><h2>Навыки</h2><p class="muted">Ручная правка поверх правил. Основное распределение — во вкладке «Создание».</p>\
           <div class="ed-sk">${S.skills
             .map(s => {
               const m = Number((D.manual || {})[s.name]) || 0;

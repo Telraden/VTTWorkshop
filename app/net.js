@@ -109,7 +109,7 @@ function hostHtml() {
     P = pref();
   if (!H.on)
     return HTM`<section class="blk net-card"><h2>${icon('u-table')}Провести игру</h2>
-      <p class="muted small">Ты ведущий: игроки подключаются к твоему приложению. Персонажи и кампания хранятся у тебя, правки игроков приходят сюда.</p>
+      <p class="muted small">Игроки подключаются к тебе. Персонажи и кампания хранятся у тебя.</p>
       <label class="f">Кампания<select data-netf="campId"><option value="">Все персонажи</option>${camps()
         .map(b => `<option value="${esc(b.id)}"${P.campId === b.id ? ' selected' : ''}>${esc(b.name)}</option>`)
         .join('')}</select></label>
@@ -126,21 +126,21 @@ function hostHtml() {
   return HTM`<section class="blk net-card on"><h2>${icon('u-table')}Игра идет${camp ? ': ' + esc(camp.name) : ''}</h2>
     <div class="row gap"><button type="button" class="btn" data-net="table">${icon('u-table')}Открыть стол${camp ? ' кампании' : ''}</button>\
     <button type="button" class="btn ghost" data-net="stop">Закончить игру</button></div>
-    <p class="muted small">Дай игрокам адрес одним из способов ниже и пароль. Им нужно только это приложение: «Сетевая игра» → «Подключиться к игре».</p>
+    <p class="muted small">Дай игрокам адрес и пароль. Они подключаются через «Сетевая игра» → «Подключиться к игре».</p>
     <h3>Способ 1. Без белого IP — через интернет</h3>
     ${
       t && t.url
         ? HTM`<div class="net-addr"><code>${esc(t.url)}</code>${copyBtn(t.url)}${invBtn(t.url)}<button type="button" class="btn ghost sm" data-net="tunoff">Выключить</button></div>\
           <p class="muted small">Ссылка работает, пока игра идет. При следующем запуске она будет новой.</p>`
         : HTM`<div class="row gap wrap">\
-          <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''} title="Бесплатный туннель Cloudflare, аккаунт не нужен">Cloudflare (рекомендую)</button>\
-          <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''} title="Встроенный запасной туннель, ничего скачивать не нужно">localtunnel (запасной)</button>\
-          <button type="button" class="btn ghost sm" data-nettun="ngrok"${busy ? ' disabled' : ''} title="Если у тебя установлен ngrok и выполнен вход в аккаунт">ngrok</button></div>\
-          ${busy ? `<p class="muted small">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает с серым IP и за любым роутером: приложение само держит туннель, игроки вводят ссылку.</p>'}`
+          <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''} title="Бесплатно, без регистрации">Cloudflare (рекомендую)</button>\
+          <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''} title="Запасной вариант, ничего скачивать не нужно">localtunnel (запасной)</button>\
+          <button type="button" class="btn ghost sm" data-nettun="ngrok"${busy ? ' disabled' : ''} title="Нужен установленный ngrok с входом в аккаунт">ngrok</button></div>\
+          ${busy ? `<p class="muted small">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает за любым роутером: игроки подключаются по ссылке.</p>'}`
     }
     <h3>Способ 2. Напрямую — локальная сеть, VPN или белый IP</h3>
     ${(H.lan || []).map(ip => `<div class="net-addr"><code>${esc(ip)}:${H.port}</code>${copyBtn(ip + ':' + H.port)}${invBtn(ip + ':' + H.port)}</div>`).join('') || '<p class="muted small">Сетевых адресов не найдено.</p>'}
-    <p class="muted small">Подходит, если вы в одной сети (дома, Radmin VPN, ZeroTier, Tailscale) или порт ${H.port} проброшен на роутере.</p>
+    <p class="muted small">Подходит, если вы в одной сети или VPN, либо порт ${H.port} открыт на роутере.</p>
     </section>
     <section class="blk net-card on"><h2>${icon('u-party')}За столом</h2>
     <h3>Игроки <small class="muted">${(H.players || []).length}</small></h3>
@@ -201,7 +201,7 @@ async function loreTick() {
 }
 function shareHtml() {
   const S = shareOf();
-  return HTM`<details class="net-more"><summary>Лор и хроника для игроков</summary>    <p class="muted small">Отмеченное уходит игрокам и остается у них: смотреть можно и после игры. Страницы и записи «только ведущему», закрытые секреты, заметки ведущего, доска ведущего, генераторы и оракул не уходят никогда.</p>    <span class="net-perm">${SHARE.map(([k, n]) => `<label class="chk small"><input type="checkbox" data-netshare="${k}"${S[k] ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}</span></details>`;
+  return HTM`<details class="net-more"><summary>Лор и хроника для игроков</summary>    <p class="muted small">Отмеченное получат игроки. Записи «только ведущему» и закрытые секреты им не уходят.</p>    <span class="net-perm">${SHARE.map(([k, n]) => `<label class="chk small"><input type="checkbox" data-netshare="${k}"${S[k] ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}</span></details>`;
 }
 let partyT = null;
 const fromSeen = {};

@@ -520,8 +520,7 @@ const Gurps = (() => {
       <p class="muted small">В gmentor: «Загрузить файл поверх текущего персонажа», либо в GCS как шаблон.</p>
         <button type="button" class="btn ghost" \
       data-gex="merge">${icon('character')}Добавить в персонажа (.gcs)</button>\
-      <p class="muted small">Открой .gcs персонажа (например, скачанный из gmentor), к нему добавятся отмеченные записи, и сохранится новый файл. Его можно \
-      загрузить в gmentor поверх персонажа без потери остального.</p>
+      <p class="muted small">Открой файл .gcs персонажа: отмеченные записи добавятся к нему и сохранятся в новый файл.</p>
         <button type="button" class="btn ghost" data-gex="lib">${icon('package')}Библиотека \
       GCS</button>\
       <p class="muted small">Файл библиотеки текущего раздела: .adq, .skl, .spl или .eqp.</p>

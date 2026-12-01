@@ -31,7 +31,7 @@ const TRAVEL = {
   manual: {
     manual: true,
     hours: 0,
-    note: 'Правил путешествия этой системы в данных приложения нет: скорость и часы в пути задает ведущий.',
+    note: 'Для этой системы правил путешествия нет: скорость и время в пути задает ведущий.',
   },
   // D&D 5.5e: SRD 5.2.1 (CC BY 4.0), Playing the Game › Exploration › Travel Pace, с. 12 (таблица: миль в час и в день);
   // Gameplay Toolbox › Travel Pace, Travel Terrain, Extended Travel, с. 192. То же в Книге игрока 2024, гл. 1 «Путешествие»

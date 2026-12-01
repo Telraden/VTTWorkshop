@@ -427,8 +427,7 @@ const Chron = (() => {
               <p>\
               <button type="button" class="btn ghost" data-chopen="${camp.id}">${icon('journal')}Открыть хронику кампании</button>\
               </p>`
-            : HTM`<section class="blk"><p class="muted">Связи, таймлайн и долги ведутся в хронике кампании. Укажи у персонажа кампанию (на главной, поле «Кампания») и \
-              создай книгу кампании с тем же названием в «Лор и кампании».</p>\
+            : HTM`<section class="blk"><p class="muted">Связи, таймлайн и долги ведутся в хронике кампании. Укажи кампанию у персонажа на главной и создай книгу с тем же названием в «Лор и кампании».</p>\
               </section>`
         }\
         </div>`;
@@ -440,7 +439,7 @@ const Chron = (() => {
     };
     const looks = () => {
       const L = c.looks || [];
-      return HTM`<h3>Облики</h3><p class="muted small">Несколько артов одного персонажа (маскировка, превращение, возраст). Выбранный становится портретом и токеном.</p>\
+      return HTM`<h3>Облики</h3><p class="muted small">Разные образы персонажа. Выбранный становится портретом и токеном.</p>\
         <div class="ch-looks">${L.map(
           l =>
             HTM`<figure class="${(c.look || (L[0] || {}).id) === l.id ? 'on' : ''}"><button type="button" data-lkset="${l.id}" title="Сделать текущим">\

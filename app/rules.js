@@ -682,8 +682,7 @@ const Rules = (() => {
       \
         <label class="f">Текст<textarea data-ef="text" rows="5">${esc(e.text || '')}</textarea>\
         </label>
-      <h4>Правила элемента</h4><p class="muted">Бонус меняет число на листе и видно в подсказке «откуда число». «Дает элемент» добавляет другой \
-        элемент вместе с этим. «Выбор» оставляет игроку незакрытый выбор.</p>
+      <h4>Правила элемента</h4><p class="muted">Бонус меняет число на листе. «Дает элемент» добавляет еще один элемент. «Выбор» оставляет выбор игроку.</p>
       <div class="hbrs">${e.rules.map(ruleRow).join('') || '<p class="muted">Правил нет — элемент просто текстовый.</p>'}\
         </div>
       \
@@ -771,8 +770,7 @@ const Rules = (() => {
   async function packsUI(el) {
     if (!loaded) await load();
     const S = await api.sysGet('fom2');
-    el.innerHTML = HTM`<section class="blk"><h2>Пакеты контента</h2><p class="muted">Пакет — файл .json с трюками, особенностями, заклинаниями и предметами. Его элементы появляются \
-      в компендиуме (Ctrl+Q) и могут менять числа на листе. Выключенный пакет не виден в компендиуме, но то, что уже взято персонажем, остается у него.</p>
+    el.innerHTML = HTM`<section class="blk"><h2>Пакеты контента</h2><p class="muted">Пакет — файл .json с трюками, особенностями, заклинаниями и предметами. Его элементы появляются в компендиуме (Ctrl+Q).</p>
       \
       <div class="clist">${all()
         .map(
@@ -810,8 +808,7 @@ const Rules = (() => {
       <button type="button" class="btn" data-pimp="1">Установить из файла</button><button type="button" class="btn ghost" data-purl="1">Установить по ссылке</button>\
       <button type="button" class="btn ghost" data-phb="1" title="Папка с файлами своих правил (.json)">Папка своих правил</button><button type="button" class="btn ghost" data-pcomp="1">Компендиум (Ctrl+Q)</button>\
       </div>
-      <p class="muted">По ссылке можно дать сам пакет или индекс со списком пакетов. «Обновить» скачивает пакет заново. Файлы .json из папки хоумбрю \
-      подхватываются при запуске.</p>\
+      <p class="muted">Укажи ссылку на пакет или на список пакетов. «Обновить» скачивает пакет заново.</p>\
       </section>`;
     el.onchange = async e => {
       const t = e.target;
