@@ -800,6 +800,37 @@ const Lore = (() => {
     ensure: async () => {
       if (!loaded) await load();
     },
+    // страница справочника из комплекта (lore/<std>.json) по названию: справочник ставится, если его еще нет;
+    // возвращает { book, page } или null. Нужна мастеру персонажа: «Лор расы»
+    stdPage: async (std, title) => {
+      if (!loaded) await load();
+      let b = db.books.find(x => x.std === std);
+      if (!b) {
+        let j;
+        try {
+          j = await api.assetJson('lore/' + std + '.json');
+        } catch (e) {
+          return null;
+        }
+        if (!j || !Array.isArray(j.pages)) return null;
+        b = {
+          id: uid(),
+          std,
+          stdRev: Number(j.rev) || 1,
+          name: j.name,
+          kind: j.kind || 'setting',
+          desc: j.desc,
+          cats: j.cats,
+          pages: j.pages,
+        };
+        scrub(b);
+        db.books.push(b);
+        persist();
+      }
+      const t = String(title || '').toLowerCase(),
+        page = (b.pages || []).find(p => String(p.title || '').toLowerCase() === t);
+      return page ? { book: b.id, page: page.id } : null;
+    },
   };
 })();
 

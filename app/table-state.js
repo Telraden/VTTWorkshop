@@ -109,6 +109,8 @@ function combatOrder(sc = TS.sc) {
 // сетевая игра у игрока: свой токен (свой персонаж, если ведущий не запретил) или токен партии (если разрешил)
 const netOwn = t =>
   !!t && ((t.charId && t.charId === TS.netChar && (TS.netPerms || {}).move !== false) || (t.party && !!(TS.netPerms || {}).party));
+// свой токен вообще (без учета запрета двигать): ход, маневр, инициатива, «Ваш ход» — даже когда ведущий запретил движение
+const netMine = t => !!t && ((t.charId && t.charId === TS.netChar) || (t.party && !!(TS.netPerms || {}).party));
 // слой объекта (как в Roll20): tok — токены, gm — только ведущему, map — под токенами, fore — над токенами.
 // По умолчанию токен — на слое токенов, рисунок — на слое карты (рисунок «только ведущему» — на слое ведущего)
 const layerOf = (o, tok) => (o && o.layer) || (tok ? 'tok' : o && o.gm ? 'gm' : 'map');
@@ -132,4 +134,29 @@ const layRow = cur =>
     ([k, n]) =>
       `<button type="button" class="btn ghost sm${cur === k ? ' on' : ''}" data-tmovelay="${k}" aria-pressed="${cur === k}" title="${cur === k ? 'Сейчас здесь' : 'Перенести на этот слой'}">${n}</button>`
   ).join('')}</div>`;
-export { TS, layerOf, pickable, layRow, dropToken, onTokenDrop, onSceneLeave, enterScene, combatOrder, netOwn };
+// пределы масштаба стола: отдалить — вчетверо мельче «весь стол» (большая карта мира целиком), приблизить — до ×12
+const zoomLim = () => {
+  const cv = TS.cv,
+    sc = TS.sc || {},
+    fit = cv && sc.w && sc.h ? Math.min(cv.clientWidth / sc.w, cv.clientHeight / sc.h) : 0.1;
+  return [Math.min(0.1, fit / 4), 12];
+};
+const clampZoom = s => {
+  const [lo, hi] = zoomLim();
+  return Math.max(lo, Math.min(hi, s));
+};
+export {
+  zoomLim,
+  clampZoom,
+  TS,
+  layerOf,
+  pickable,
+  layRow,
+  dropToken,
+  onTokenDrop,
+  onSceneLeave,
+  enterScene,
+  combatOrder,
+  netOwn,
+  netMine,
+};

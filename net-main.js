@@ -68,7 +68,49 @@ module.exports = function initNet(ctx) {
       .filter(f => f.endsWith('.json'))
       .map(f => readJSON(path.join(dirs().CHARS, f)))
       .filter(c => c && c.id && !c.netHost && (!campId || c.campId === campId || (campName && c.campaign === campName)))
-      .map(c => ({ id: c.id, name: c.name || 'Без имени', system: c.system, campId: c.campId || '' }));
+      .map(c => ({
+        id: c.id,
+        name: c.name || 'Без имени',
+        system: c.system,
+        campId: c.campId || '',
+        acc: c.netAccess || null,
+        byKey: c.netByKey || '',
+        look: lookOf(c),
+        pic: String(c.portrait || '').length < 400 * 1024 ? c.portrait || '' : '',
+      }));
+  // что видно другим игрокам у чужого закрепленного персонажа (как «ограниченный» доступ в Foundry): портрет и внешность
+  const LOOK = /^(внешность|пол|возраст|рост|вес|волосы|глаза|кожа|раса|особые приметы)$/i;
+  function lookOf(c) {
+    return (c.facts || [])
+      .filter(x => x && LOOK.test(String(x.k || '').trim()) && x.v)
+      .map(x => [String(x.k).slice(0, 40), String(x.v).slice(0, 600)])
+      .slice(0, 12);
+  }
+  // персонаж для игрока: без ключа приложения хозяина (ключ — только для узнавания у ведущего)
+  const pub = c => {
+    if (!c || !c.netByKey) return c;
+    const { netByKey: _k, ...x } = c;
+    return x;
+  };
+  // персонажи, которых этот игрок видит и может взять: «всем» (по умолчанию), «выбранным» (по нику), «скрыт»
+  // свой принесенный персонаж узнается и по постоянному ключу приложения игрока (ник мог смениться или получить «(2)»)
+  const accOk = (x, name, key) => {
+    const A = x.acc;
+    if (!A || !A.mode || A.mode === 'all') return true;
+    if (A.mode === 'hidden') return false;
+    if (key && x.byKey && x.byKey === key) return true;
+    const n = String(name || '').trim().toLowerCase();
+    return (A.who || []).some(w => String(w).trim().toLowerCase() === n);
+  };
+  // свои и общие — целиком; закрепленные за другими — только портрет и внешность (взять нельзя); скрытые — не видны
+  const charsFor = c =>
+    listChars(H.campId, H.campName)
+      .filter(x => !x.acc || x.acc.mode !== 'hidden')
+      .map(({ acc, byKey, look, pic, ...x }) =>
+        accOk({ acc, byKey }, c.name, c.key)
+          ? { ...x, taken: takenBy(x.id, c.id, c.key), own: !!(acc && acc.mode === 'owners') }
+          : { id: x.id, name: x.name, system: x.system, limited: true, look, pic }
+      );
 
   // сравнение персонажей без служебных полей (версия, время записи, пометка адреса ведущего)
   const bare = x => {
@@ -304,7 +346,7 @@ module.exports = function initNet(ctx) {
           gmColor: H.color,
           name: c.name,
           color: c.color,
-          chars: listChars(H.campId, H.campName).map(x => ({ ...x, taken: takenBy(x.id, c.id, c.key) })),
+          chars: charsFor(c),
           perms: permsOf(c),
           party: partyOut(),
         });
@@ -341,6 +383,7 @@ module.exports = function initNet(ctx) {
         const no = text => send(ws, { t: 'err', text, pick: id });
         // только персонажи этой игры: номер чужого (другой кампании) игрок мог бы подобрать или подсмотреть
         if (!listChars(H.campId, H.campName).some(x => x.id === id)) return no('Персонаж не найден в этой игре');
+        if (!charsFor(c).some(x => x.id === id && !x.limited)) return no('Ведущий не выдал вам этого персонажа');
         const other = takenBy(id, c.id, c.key);
         if (other) return no('Этого персонажа уже взял ' + other);
         const ch = readJSON(charPath(id));
@@ -348,10 +391,49 @@ module.exports = function initNet(ctx) {
         c.charId = id;
         c.charName = ch.name || '';
         H.hold.delete(id);
-        send(ws, { t: 'char', c: ch, mine: true });
+        send(ws, { t: 'char', c: pub(ch), mine: true });
         sendPerms();
         ev('pick', { name: c.name, charName: c.charName });
         return pushPlayers();
+      }
+      // игрок приносит своего персонажа из своего приложения: он ложится у ведущего в кампанию игры, выдан этому игроку
+      // и сразу становится его персонажем. Повторная отправка того же персонажа тем же игроком обновляет его
+      if (m.t === 'upload') {
+        const src = m.c,
+          no = text => send(ws, { t: 'err', text });
+        if (!src || typeof src !== 'object' || !src.system || !src.data || typeof src.data !== 'object') return no('Это не персонаж');
+        if (String(raw).length > 8 * 1024 * 1024) return no('Персонаж слишком большой (больше 8 МБ)');
+        let id = safeId(String(src.id || ''));
+        const ex = id ? readJSON(charPath(id)) : null;
+        const ownsEx =
+          ex &&
+          (ex.netBy === c.name ||
+            (c.key && ex.netByKey === c.key) ||
+            (ex.netAccess && ex.netAccess.mode === 'owners' && accOk({ acc: ex.netAccess, byKey: ex.netByKey }, c.name, c.key)));
+        if (!id || (ex && !ownsEx)) id = crypto.randomBytes(6).toString('hex');
+        else if (ex && bare(ex) !== bare(src)) histAdd(ex, `Версия ведущего до подключения игрока ${c.name}`);
+        const ch = {
+          ...src,
+          id,
+          name: String(src.name || 'Без имени').slice(0, 120),
+          campId: H.campId || '',
+          campaign: H.campName || '',
+          netBy: c.name,
+          netByKey: c.key || '',
+          // ник мог смениться: прежние имена в списке остаются, новое добавляется
+          netAccess: { mode: 'owners', who: [...new Set([...((ex && ex.netAccess && ex.netAccess.who) || []), c.name])] },
+          rev: ((ex && Number(ex.rev)) || 0) + 1,
+        };
+        for (const k of ['netHost', 'netDirty', 'netKey', 'netMine']) delete ch[k];
+        writeJSON(charPath(id), ch);
+        c.charId = id;
+        c.charName = ch.name;
+        H.hold.delete(id);
+        send(ws, { t: 'char', c: pub(ch), mine: true });
+        sendPerms();
+        ev('roster', {});
+        ev('toast', { text: `${c.name} ${ex ? 'обновил' : 'принес'} персонажа «${ch.name}»` });
+        return refreshChars();
       }
       if (m.t === 'char') {
         // игрок меняет только своего персонажа; сохраняется у ведущего. Правка принимается, только если сделана
@@ -365,10 +447,10 @@ module.exports = function initNet(ctx) {
           return pushPlayers();
         }
         const rev = Number(cur.rev) || 0;
-        if (String(raw).length > 32 * 1024 * 1024) return send(ws, { t: 'char', c: cur, conflict: true });
+        if (String(raw).length > 32 * 1024 * 1024) return send(ws, { t: 'char', c: pub(cur), conflict: true });
         // ведущий запретил править лист: правка не принимается, игроку — версия ведущего
-        if (!permsOf(c).sheet) return send(ws, { t: 'char', c: cur, conflict: true, denied: true });
-        if (Number(m.base) !== rev) return send(ws, { t: 'char', c: cur, conflict: true });
+        if (!permsOf(c).sheet) return send(ws, { t: 'char', c: pub(cur), conflict: true, denied: true });
+        if (Number(m.base) !== rev) return send(ws, { t: 'char', c: pub(cur), conflict: true });
         delete ch.netHost;
         delete ch.netDirty;
         // кампанию персонажа меняет только ведущий: иначе игрок вывел бы персонажа из игры или перенес в чужую кампанию
@@ -401,8 +483,17 @@ module.exports = function initNet(ctx) {
         return ev('char', { id: c.charId, from: c.name, offline: true });
       }
       if (m.t === 'chat' && m.m && typeof m.m === 'object') {
-        const msg = { ...m.m, net: c.name, netColor: c.color };
+        // игрок говорит только от своего персонажа (без него — от своего ника), не от ведущего и не от чужих
+        const msg = { ...m.m, who: c.charName || c.name, net: c.name, netColor: c.color };
         logChat(msg);
+        // шепот: адресату (по нику или имени персонажа) и ведущему
+        if (msg.kind === 'w') {
+          const to = String(msg.to || '').toLowerCase();
+          for (const o of H.clients.values())
+            if (o !== c && o.ok && to && (String(o.name).toLowerCase() === to || String(o.charName || '').toLowerCase() === to))
+              send(o.ws, { t: 'chat', m: msg });
+          return ev('chat', { m: msg });
+        }
         // скрытые броски игрока (только ведущему, вслепую) другим игрокам не уходят
         const hid = SECRET.has(msg.vis) ? stub(msg) : msg;
         if (hid) for (const o of H.clients.values()) if (o !== c && o.ok) send(o.ws, { t: 'chat', m: hid });
@@ -827,15 +918,17 @@ module.exports = function initNet(ctx) {
   }
   // своя копия персонажа: помечена адресом ведущего, версия — как у ведущего
   const keepLocal = ch => {
-    const cur = readJSON(charPath(ch.id));
+    const cur = readJSON(charPath(ch.id)),
+      // свой персонаж, принесенный в эту игру: копия ведущего встает на его место и помечается «мой» (netMine)
+      mine = !!((cur && cur.netMine) || C.uploaded === ch.id);
     // у игрока есть свой персонаж с тем же номером (например, тот же файл, что у ведущего) — свой не затирается
-    if (cur && !cur.netHost) {
+    if (cur && !cur.netHost && !mine) {
       ev('err', {
         text: `У тебя есть свой персонаж «${cur.name || 'Без имени'}» с тем же номером: копию ведущего не сохраняю. Переименуй или удали свой, затем выбери персонажа снова`,
       });
       return false;
     }
-    writeJSON(charPath(ch.id), { ...ch, netHost: C.http });
+    writeJSON(charPath(ch.id), { ...ch, netHost: C.http, ...(mine ? { netMine: true } : {}) });
     bump();
     return true;
   };
@@ -873,7 +966,35 @@ module.exports = function initNet(ctx) {
       C.inflight = false;
       settle(null);
       // после обрыва связи — тот же персонаж снова
-      if (C.charId) send(ws, { t: 'pick', id: C.charId });
+      // свой персонаж, принесенный в эту игру раньше: при каждом подключении ведущему уходит версия игрока (она главнее);
+      // с другого устройства персонажа нет — тогда как обычно выбирается выданный ведущим
+      const ALL = fs
+        .readdirSync(dirs().CHARS)
+        .filter(f => f.endsWith('.json'))
+        .map(f => readJSON(path.join(dirs().CHARS, f)))
+        .filter(Boolean);
+      // свой персонаж у этого ведущего: принесенный раньше или с тем же именем и системой, что закрепленный за мной
+      // у ведущего; из нескольких — самый свежий (версия игрока главнее)
+      const nm = x => String(x.name || '').trim().toLowerCase();
+      const cands = [];
+      for (const x of ALL) if (x.netMine && x.netHost === C.http) cands.push({ x, as: x.id });
+      for (const o of (C.chars || []).filter(q => q.own && !q.limited))
+        for (const x of ALL)
+          if (!x.netHost && !x.netMine && x.system === o.system && nm(x) && nm(x) === nm(o))
+            cands.push({ x, as: o.id });
+      const pick = cands.sort(
+        (a, b) => (b.as === C.charId) - (a.as === C.charId) || String(b.x.updated || '').localeCompare(String(a.x.updated || ''))
+      )[0];
+      const myOwn = pick && pick.x;
+      if (myOwn) {
+        const copy = { ...myOwn, id: pick.as };
+        for (const k of ['netHost', 'netDirty', 'netMine']) delete copy[k];
+        C.uploaded = pick.as;
+        // повторная отправка при подключении: без перехода на лист, ждущие запросы уходят снова
+        C.autoUp = pick.as;
+        C.charId = '';
+        send(ws, { t: 'upload', c: copy });
+      } else if (C.charId) send(ws, { t: 'pick', id: C.charId });
       return ev('client', { status: clientStatus() });
     }
     if (m.t === 'char' && m.c && m.c.id) {
@@ -894,9 +1015,11 @@ module.exports = function initNet(ctx) {
         return ev('char', { id: m.c.id, conflict: true, denied: !!m.denied });
       }
       if (m.mine) {
-        const again = C.charId === m.c.id;
+        const auto = C.autoUp === m.c.id;
+        C.autoUp = '';
+        const again = C.charId === m.c.id || auto;
         const mineOk = readJSON(charPath(m.c.id));
-        if (mineOk && !mineOk.netHost) {
+        if (mineOk && !mineOk.netHost && C.uploaded !== m.c.id) {
           keepLocal(m.c);
           send(ws, { t: 'pick', id: '' });
           return;
@@ -957,6 +1080,12 @@ module.exports = function initNet(ctx) {
       C.charId = '';
       C.pending = C.sent = null;
       C.inflight = false;
+      if (m.text) ev('toast', { text: String(m.text).slice(0, 200) });
+      return ev('client', { status: clientStatus() });
+    }
+    // ведущий поменял доступ к персонажам: новый список, кого можно взять
+    if (m.t === 'chars' && Array.isArray(m.chars)) {
+      C.chars = m.chars.slice(0, 500);
       return ev('client', { status: clientStatus() });
     }
     if (m.t === 'ack') {
@@ -1308,7 +1437,7 @@ module.exports = function initNet(ctx) {
     if (!c || !c.id) return;
     if (same.delete(c.id)) return;
     // у ведущего: персонаж игрока поменялся — отправить игроку
-    if (H.server) for (const x of H.clients.values()) if (x.ok && x.charId === c.id) send(x.ws, { t: 'char', c });
+    if (H.server) for (const x of H.clients.values()) if (x.ok && x.charId === c.id) send(x.ws, { t: 'char', c: pub(c) });
     // у игрока: свой персонаж — ведущему; одна правка в пути, следующая ждет; без связи — уйдет после переподключения
     if (C.want && c.id === C.charId && c.netHost === C.http) {
       const copy = { ...c };
@@ -1414,6 +1543,18 @@ module.exports = function initNet(ctx) {
   ipcMain.handle('net:req', (_, q) => clientReq(q));
   ipcMain.handle('net:pick', (_, id) => (C.ws ? (id && (C.charId = ''), send(C.ws, { t: 'pick', id: id || '' }), true) : false));
   ipcMain.handle('net:leave', () => clientLeave());
+  // игрок: свой персонаж из этого приложения — ведущему (ляжет в кампанию игры и станет моим персонажем)
+  ipcMain.handle('net:upload', (_, id) => {
+    if (!C.ws) return false;
+    const ch = readJSON(charPath(safeId(String(id || ''))));
+    if (!ch || (ch.netHost && !ch.netMine)) return false;
+    const copy = { ...ch };
+    for (const k of ['netHost', 'netDirty', 'netMine']) delete copy[k];
+    C.charId = '';
+    C.uploaded = ch.id;
+    send(C.ws, { t: 'upload', c: copy });
+    return true;
+  });
   ipcMain.on('net:chat', (_, m) => {
     if (!m || typeof m !== 'object') return;
     // скрытые броски ведущего игрокам не уходят
@@ -1421,7 +1562,12 @@ module.exports = function initNet(ctx) {
     if (H.server) m = { ...m, netColor: H.color };
     if (H.server) logChat(m);
     const hid = SECRET.has(m.vis) ? stub(m) : m;
-    if (H.server && hid) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: hid });
+    // шепот ведущего — только адресату
+    if (H.server && m.kind === 'w') {
+      const to = String(m.to || '').toLowerCase();
+      for (const c of H.clients.values())
+        if (c.ok && to && (String(c.name).toLowerCase() === to || String(c.charName || '').toLowerCase() === to)) send(c.ws, { t: 'chat', m });
+    } else if (H.server && hid) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: hid });
     if (C.ws) send(C.ws, { t: 'chat', m });
   });
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
@@ -1455,6 +1601,20 @@ module.exports = function initNet(ctx) {
     H.lore = b;
     for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'lore', d: b, gm: H.name });
   });
+  // ведущий поменял, кто из игроков видит и может взять персонажа: у каждого игрока — свой список
+  ipcMain.on('net:access', () => refreshChars());
+  function refreshChars() {
+    if (!H.server) return;
+    for (const c of H.clients.values()) {
+      if (!c.ok) continue;
+      if (c.charId && !charsFor(c).some(x => x.id === c.charId)) {
+        c.charId = c.charName = '';
+        send(c.ws, { t: 'unpick', text: 'Ведущий забрал персонажа' });
+      }
+      send(c.ws, { t: 'chars', chars: charsFor(c) });
+    }
+    pushPlayers();
+  }
   // саундпад ведущего: встроенный звук (по имени) или свой эффект (файл звука) — всем игрокам
   ipcMain.on('net:sfx', (_, m) => {
     if (!H.server || !m || typeof m !== 'object') return;

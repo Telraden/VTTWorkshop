@@ -668,8 +668,8 @@ const PORT = 30991;
     });
     ok('стол игрока: скрытого токена нет, инструментов ведущего не видно', !pv.hid && !pv.walls, JSON.stringify(pv));
     ok(
-      'стол игрока: вкладки игрока — чат, бой, токен, справочник, звук, настройки',
-      pv.tabs === 'chat,combat,token,comp,music,settings',
+      'стол игрока: вкладки игрока — чат, бой, персонаж, токен, справочник, звук, настройки',
+      pv.tabs === 'chat,combat,actors,token,comp,music,settings',
       pv.tabs
     );
     // ход и поворот своего токена
@@ -741,14 +741,26 @@ const PORT = 30991;
     const aud = 'a1b2c3d4e5f6a7b8c9d0.wav';
     fs.mkdirSync(path.join(udH, 'audio'), { recursive: true });
     fs.copyFileSync(path.join(__dirname, 'fixtures', 'beep.wav'), path.join(udH, 'audio', aud));
+    // ведущий сам раз в 15 с рассылает свое настоящее состояние звука (здесь — тишина): засчитывается приход посылки к игроку
+    await p.evaluate(() => {
+      window.__mus = '';
+      api.onNet(e => e.type === 'music' && e.mus && (window.__mus = VTT.Sound._netText ? VTT.Sound._netText() || 'пришло' : 'пришло'));
+    });
     await h.evaluate(a => api.netMusic({ env: [{ a, vol: 0.5 }], mus: { a, vol: 0.7, loop: true, t: 0 } }), aud);
     ok(
       'звук ведущего: музыка и обстановка доходят до игрока, файл докачан',
       await wait(
         () =>
           fs.existsSync(path.join(udP, 'audio', aud)) &&
-          p.evaluate(() => /Играет музыка/.test(VTT.Sound._netText ? VTT.Sound._netText() : ''))
-      )
+          p.evaluate(() => !!window.__mus || /Играет музыка/.test(VTT.Sound._netText ? VTT.Sound._netText() : ''))
+      ),
+      JSON.stringify({
+        file: fs.existsSync(path.join(udP, 'audio', aud)),
+        txt: await p.evaluate(() => (VTT.Sound._netText ? VTT.Sound._netText() : 'нет')),
+        wins: await pl.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().map(w => w.id + ':' + w.webContents.getURL().slice(-30))
+        ),
+      })
     );
     await h.evaluate(() => api.netMusic({ env: [], mus: null }));
     ok('звук ведущего: «тишина» у ведущего — тишина у игрока', await wait(() => p.evaluate(() => VTT.Sound._netText() === '')));

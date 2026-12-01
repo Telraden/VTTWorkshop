@@ -1,4 +1,4 @@
-import { TS, dropToken, netOwn } from './table-state.js';
+import { TS, clampZoom, dropToken, netOwn } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards } from './combat.js';
@@ -382,6 +382,12 @@ function makeInput(T) {
       toast('Сейчас двигаться нельзя: ход уйдет ведущему запросом, он решит');
     if (t && TS.sc.moveRule === 'warn' && TS.sc.combat.on && TS.sc.combat.active && TS.sc.combat.active !== t.id)
       toast(`${t.name || 'Токен'}: сейчас не его ход`, 'bad');
+    // игрок: токен партии открывает окно партии — состав и общий инвентарь (взять, положить)
+    if (t && TS.netp && t.party && !netOwn(t) && G$.Net && G$.Net.partyPop) {
+      TS.sel = t;
+      G$.Net.partyPop({ x: e.clientX, y: e.clientY });
+      return draw();
+    }
     // стол игрока в сетевой игре: чужой токен только выбирается (свойства, цель), двигать — только свой
     if (t && TS.netp && !netOwn(t)) {
       TS.sel = t;
@@ -591,7 +597,7 @@ function makeInput(T) {
       t.x = x - TS.drag.ox;
       t.y = y - TS.drag.oy;
       const h = (t.size * cell()) / 2,
-        sn = v => (e.shiftKey ? v : Math.round(v / cell()) * cell());
+        sn = v => (e.shiftKey || t.free ? v : Math.round(v / cell()) * cell());
       TS.measure = [TS.drag.sx + h, TS.drag.sy + h, sn(t.x) + h, sn(t.y) + h];
       for (const g of TS.drag.group || []) {
         g.q.x = g.sx + t.x - TS.drag.sx;
@@ -617,6 +623,14 @@ function makeInput(T) {
       return draw();
     }
     if (d.poly) return;
+    // щелчок без сдвига по токену партии: у ведущего — панель партии (состав, сводка, общий инвентарь), как сундук
+    if (d.tok && d.tok.party && d.tok.x === d.sx && d.tok.y === d.sy && !TS.player) {
+      TS.drag = null;
+      TS.sel = d.tok;
+      if (T.side) T.side.show('token');
+      panel();
+      return draw();
+    }
     // щелчок без сдвига по вещи на полу или открываемому контейнеру — окно с содержимым
     if (d.tok && (d.tok.ground || d.tok.cont) && d.tok.x === d.sx && d.tok.y === d.sy && !TS.player) {
       TS.drag = null;
@@ -716,7 +730,8 @@ function makeInput(T) {
     }
     if (d.tok) {
       const t = d.tok;
-      if (!e.shiftKey) {
+      // без привязки к сетке (флажок у предмета обстановки или токена) — где отпустили, там и стоит
+      if (!e.shiftKey && !t.free) {
         t.x = Math.round(t.x / cell()) * cell();
         t.y = Math.round(t.y / cell()) * cell();
       }
@@ -832,7 +847,7 @@ function makeInput(T) {
       mx = e.clientX - r.left,
       my = e.clientY - r.top,
       k = e.deltaY < 0 ? 1.12 : 1 / 1.12,
-      ns = Math.max(0.1, Math.min(4, TS.view.s * k));
+      ns = clampZoom(TS.view.s * k);
     TS.view.x = mx - ((mx - TS.view.x) * ns) / TS.view.s;
     TS.view.y = my - ((my - TS.view.y) * ns) / TS.view.s;
     TS.view.s = ns;

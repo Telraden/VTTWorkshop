@@ -1,4 +1,4 @@
-import { HTM, esc, sfx, toast, uid } from './u-base.js';
+import { HTM, esc, sfxShare as sfx, toast, uid } from './u-base.js';
 // Боезапас: магазины, зарядка, расход выстрелов, типы боеприпасов
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // ---------- боезапас ----------

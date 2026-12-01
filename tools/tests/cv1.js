@@ -33,12 +33,13 @@ const { chromium } = require('playwright');
     await step('home', () => p.click('#goHome'));
     await step('table', () => p.click('[data-go2="table"]'));
     await p.waitForTimeout(900);
-    await step('left', () => p.click('[data-tui="left"]'));
     if (sys === 'pf2e') {
       await step('scenes', () => p.click('[data-ttab="scenes"]'));
       await step('snew', () => p.click('[data-tsnew]'));
       await p.waitForTimeout(400);
     }
+    // панель «Добавить на сцену» закрывается щелчком мимо нее — открывается после новой сцены
+    await step('left', () => p.click('[data-tui="left"]'));
     for (const n of N) await step('add ' + n, () => p.click(`[data-taddc] >> text=${n}`));
     await step('left', () => p.click('[data-tui="left"]'));
     const pt = async (wx, wy) =>

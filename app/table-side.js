@@ -1,7 +1,7 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, $, $$, esc, icon, uiIcon } from './util.js';
-import { tbIcon } from './table-pop.js';
+import { HTM, $, $$, esc, icon, toast, uiIcon } from './util.js';
+import { Pop, tbIcon } from './table-pop.js';
 import { CalEdit } from './cal-edit.js';
 import { Dir } from './dir-list.js';
 import { Party } from './party.js';
@@ -22,7 +22,7 @@ const TABS = [
 ];
 const PLAYER_TABS = new Set(['chat', 'combat']);
 // стол игрока в сетевой игре (полный интерфейс, права игрока)
-const NETP_TABS = new Set(['chat', 'combat', 'token', 'comp', 'music', 'settings']);
+const NETP_TABS = new Set(['chat', 'combat', 'actors', 'token', 'comp', 'music', 'settings']);
 function makeSide(T) {
   const { ui } = TS;
   ui.tab = ui.tab || 'token';
@@ -100,6 +100,28 @@ function makeSide(T) {
     );
   // вкладка «Персонажи» (как каталог Foundry): создать, импорт, папки, поиск; сверху — партия кампании
   function actorsHTML() {
+    // игрок сетевой игры: только свой персонаж и «Поставить на стол» (токен ставит ведущий)
+    if (TS.netp) {
+      // свой персонаж: данные стола несут его только вместе с токеном на сцене — иначе берется своя копия
+      if (TS.netChar && !TS.chars[TS.netChar] && !mineLoading && !(TS.myChar && TS.myChar.id === TS.netChar)) {
+        mineLoading = true;
+        api.charLoad(TS.netChar).then(x => {
+          mineLoading = false;
+          if (x) ((TS.myChar = x), render('actors'));
+        });
+      }
+      const c = TS.netChar && (TS.chars[TS.netChar] || (TS.myChar && TS.myChar.id === TS.netChar ? TS.myChar : null)),
+        here = c && TS.sc.tokens.some(t => t.charId === c.id);
+      return HTM`<h3>Персонаж</h3>${
+        c
+          ? HTM`<div class="tb-actor-me"><span class="ava">${c.portrait ? `<img src="${esc(c.portrait)}" alt="">` : esc((c.name || '?')[0])}</span><b>${esc(c.name || 'Без имени')}</b></div>${
+              here
+                ? '<p class="small muted">Твой токен уже на этой сцене.</p>'
+                : `<button type="button" class="btn" data-tactplace="1">${icon('plus')}Поставить на стол</button><p class="small muted">Токен появится в середине того, что ты сейчас видишь на карте. Ставит его стол ведущего — он должен быть открыт на этой же сцене.</p>`
+            }`
+          : '<p class="small muted">Персонаж еще не выбран: возьми одного из персонажей игры или принеси своего.</p>'
+      }${netPickHTML()}`;
+    }
     const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
       all = TS.roster || [],
       L = B && ui.actCamp !== false ? all.filter(c => G$.Lore.inCamp(c, B)) : all,
@@ -134,6 +156,52 @@ function makeSide(T) {
       empty: 'Нет персонажей',
     })}<p class="small muted">Щелчок — окно с бросками. Перетащи на карту — поставить токен, на папку — положить в нее.</p>`;
   }
+  // игрок: персонажи игры, которых ведущий ему открыл (взять), и свои персонажи из этого приложения (принести ведущему)
+  let netSt = null,
+    myChars = null,
+    mineLoading = false;
+  function netPickHTML() {
+    if (!netSt) {
+      netSt = {};
+      Promise.all([api.netStatus ? api.netStatus() : null, api.charList()]).then(([st, L]) => {
+        netSt = (st && st.client) || {};
+        myChars = (L || []).filter(c => !c.net || c.netMine);
+        render('actors');
+        setTimeout(() => (netSt = null), 3000);
+      });
+      return '';
+    }
+    const all = (netSt.chars || []).filter(c => c.id !== netSt.charId),
+      game = all.filter(c => !c.limited),
+      others = all.filter(c => c.limited),
+      // уже принесенный в эту игру (копия у ведущего) второй раз не предлагается
+      mine = (myChars || []).filter(c => !c.netMine);
+    const look = c =>
+      `<details class="tb-look"><summary><span class="ava">${c.pic ? `<img src="${esc(c.pic)}" alt="">` : ''}</span><b>${esc(c.name)}</b></summary>${
+        (c.look || []).length
+          ? `<div class="av-rfacts small">${c.look.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>`
+          : '<p class="small muted">Описания внешности нет.</p>'
+      }</details>`;
+    return HTM`${
+      game.length
+        ? HTM`<h4>Персонажи игры</h4><ul class="tb-plist">${game
+            .map(
+              c =>
+                `<li><span>${esc(c.name)}</span>${c.taken ? `<small class="muted">у ${esc(c.taken)}</small>` : `<button type="button" class="btn ghost sm" data-tactpick="${esc(c.id)}">Взять</button>`}</li>`
+            )
+            .join('')}</ul>`
+        : ''
+    }${others.length ? `<h4>Персонажи других игроков</h4><div class="tb-looks">${others.map(look).join('')}</div>` : ''}<h4>Свои персонажи</h4>${
+      mine.length
+        ? HTM`<ul class="tb-plist">${mine
+            .map(
+              c =>
+                `<li><span>${esc(c.name || 'Без имени')}</span><button type="button" class="btn ghost sm" data-tactup="${esc(c.id)}" title="Отдать ведущему: персонаж ляжет в кампанию игры и станет твоим">Принести в игру</button></li>`
+            )
+            .join('')}</ul>`
+        : '<p class="small muted">В этом приложении своих персонажей нет — создай на главной или импортируй файл.</p>'
+    }`;
+  }
   const HTML_ACTOR = (c, pic, here, sys, ini, inParty) =>
     HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" title="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
       <span class="ava">${pic ? `<img src="${esc(pic)}" alt="">` : ini(c.name)}</span><span class="tb-an"><b>${esc(c.name || 'Без имени')}</b><small class="muted">${esc(sys)}${
@@ -141,7 +209,16 @@ function makeSide(T) {
       }</small></span></button>\
       <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" title="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\
       <button type="button" class="x" data-tactadd="${c.id}" title="Поставить токен в центр карты" aria-label="Поставить токен">${icon('plus')}</button>\
-      <button type="button" class="x" data-tactsheet="${c.id}" title="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
+      <button type="button" class="x${c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'all' ? ' on' : ''}" data-tactacc="${c.id}" title="${esc(accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" title="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
+  // доступ игроков сетевой игры к персонажу (c.netAccess): все видят и берут / только выбранные по нику / скрыт
+  const accTitle = c => {
+    const A = c.netAccess || {};
+    return A.mode === 'hidden'
+      ? 'Игроки: скрыт. Щелчок — кто видит и может взять'
+      : A.mode === 'owners'
+        ? `Закреплен за: ${(A.who || []).join(', ') || 'никем'}; другим игрокам видны только портрет и внешность. Щелчок — изменить`
+        : 'Игроки: видят все, взять может любой. Щелчок — выдать конкретному игроку';
+  };
   // вкладка «Журналы»: записи кампании с папками и поиском, создать запись; ниже — таблицы, итоги, нити и часы
   function journalHTML() {
     const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
@@ -183,13 +260,19 @@ function makeSide(T) {
       ${ch('autoTok', 'Выбор токена открывает его свойства', 'Щелчок по токену переключает боковую панель на вкладку «Токен» (кроме чата и музыки)')}\
       ${ch('hint', 'Подсказка по мыши внизу карты', 'Строка с подсказкой: как двигать карту, выбирать, ставить цель')}\
       ${ch('hot', 'Панель быстрых действий внизу', 'Ячейки 1–0 для бросков и макросов, наборы колесом мыши')}\
-      ${ch('hudOn', 'Правый щелчок по токену — круговое меню', 'Без него правый щелчок открывает прежнее короткое меню токена')}\
+      ${TS.player || TS.netp ? '' : ch('hudOn', 'Правый щелчок по токену — круговое меню', 'Без него правый щелчок открывает прежнее короткое меню токена')}\
       ${ch('fade', 'Интерфейс гаснет без наведения', 'Боковые панели и панель быстрых действий становятся прозрачнее, пока над ними нет мыши; при наведении возвращаются', false)}\
       ${G$.Qol ? G$.Qol.tableSettingsHtml() : ''}\
-      <h4>Окно игроков</h4><p class="small muted">Что видят игроки — во вкладке «Сцены»: глаз у сцены и «Позвать всех сюда».</p>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tplayer="1">${tbIcon('u-player-window', 'export')}Открыть окно игроков</button>\
-      <button type="button" class="btn ghost sm" data-tcurtain="1">${tbIcon('u-curtain')}Занавес</button></div>\
-      <h4>Клавиши</h4><p class="small muted">V — выбор, T — цель над токеном, Alt — все токены, R — линейка, W — стены, D — рисование, L — свет, S — звуки на карте, F — туман, N — заметка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек. Ctrl+Z — отменить.</p>`;
+      ${
+        TS.netp || TS.player
+          ? ''
+          : `<h4>Окно игроков</h4><p class="small muted">Что видят игроки — во вкладке «Сцены»: глаз у сцены и «Позвать всех сюда».</p><div class="row gap"><button type="button" class="btn ghost sm" data-tplayer="1">${tbIcon('u-player-window', 'export')}Открыть окно игроков</button><button type="button" class="btn ghost sm" data-tcurtain="1">${tbIcon('u-curtain')}Занавес</button></div>`
+      }\
+      <h4>Клавиши</h4><p class="small muted">${
+        TS.player || TS.netp
+          ? 'V — выбор, T — цель над токеном, Alt — все токены, R — линейка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек.'
+          : 'V — выбор, T — цель над токеном, Alt — все токены, R — линейка, W — стены, D — рисование, L — свет, S — звуки на карте, F — туман, N — заметка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек. Ctrl+Z — отменить.'
+      }</p>`;
   }
   // перерисовать вкладку (кроме той, где сейчас набирают текст)
   function render(k = ui.tab) {
@@ -214,6 +297,25 @@ function makeSide(T) {
     }
     if (d.tactor) {
       if (G$.Quick) G$.Quick.win(d.tactor);
+      return true;
+    }
+    if (d.tactpick) {
+      await api.netPick(d.tactpick);
+      netSt = null;
+      setTimeout(() => render('actors'), 600);
+      return true;
+    }
+    if (d.tactup) {
+      const ok = api.netUpload && (await api.netUpload(d.tactup));
+      toast(ok ? 'Персонаж отправлен ведущему' : 'Не отправилось: нет связи с игрой', ok ? '' : 'bad');
+      netSt = null;
+      setTimeout(() => render('actors'), 1200);
+      return true;
+    }
+    if (d.tactplace) {
+      const [x, y] = T.viewCenter();
+      if (api.netZone) api.netZone({ id: `place:${Math.round(x)},${Math.round(y)}`, sid: TS.sc.id });
+      toast('Просьба поставить токен ушла ведущему');
       return true;
     }
     if (d.tactadd) {
@@ -243,6 +345,47 @@ function makeSide(T) {
           : (camp && document.querySelector(`[data-hnew="${camp}"]`)) || document.querySelector('[data-pick="new"]');
         if (q) q.click();
       }, 150);
+      return true;
+    }
+    if (d.tactacc) {
+      const ch = TS.chars[d.tactacc] || (await api.charLoad(d.tactacc));
+      if (!ch) return true;
+      const A = ch.netAccess || { mode: 'all', who: [] },
+        st = api.netStatus ? await api.netStatus().catch(() => null) : null,
+        online = ((st && st.host && st.host.players) || []).map(p => p.name).filter(Boolean),
+        names = [...new Set([...online, ...(A.who || [])])];
+      const html = HTM`<div class="tb-acc"><label class="chk"><input type="radio" name="tacc" value="all"${!A.mode || A.mode === 'all' ? ' checked' : ''}><span>Видят все игроки, взять может любой</span></label>        <label class="chk"><input type="radio" name="tacc" value="owners"${A.mode === 'owners' ? ' checked' : ''}><span>Закреплен за выбранными игроками: они берут и правят, остальные видят только портрет и внешность</span></label>        <div class="tb-acc-who">${names
+        .map(
+          n =>
+            `<label class="chk"><input type="checkbox" data-taccwho="${esc(n)}"${(A.who || []).includes(n) ? ' checked' : ''}><span>${esc(n)}${online.includes(n) ? '' : ' <small class="muted">(не в игре)</small>'}</span></label>`
+        )
+        .join(
+          ''
+        )}<input data-taccnew="1" placeholder="Ник игрока" aria-label="Ник игрока" style="max-width:12rem"></div>        <label class="chk"><input type="radio" name="tacc" value="hidden"${A.mode === 'hidden' ? ' checked' : ''}><span>Скрыт от игроков</span></label>        <div class="row gap"><button type="button" class="btn sm" data-taccok="1">Сохранить</button></div>        <p class="small muted">Игрок видит в списке и может взять только доступных ему персонажей; если доступ забрать, он отпустит персонажа.</p></div>`;
+      const box = Pop.open(b, html, { title: 'Игроки: ' + (ch.name || 'персонаж'), id: 'acc-' + ch.id });
+      if (box)
+        box.addEventListener('click', async e => {
+          if (!e.target.closest('[data-taccok]')) return;
+          const mode = (box.querySelector('input[name="tacc"]:checked') || {}).value || 'all',
+            who = [...box.querySelectorAll('[data-taccwho]:checked')].map(x => x.dataset.taccwho),
+            extra = String((box.querySelector('[data-taccnew]') || {}).value || '').trim();
+          if (extra) who.push(extra.slice(0, 40));
+          ch.netAccess = mode === 'all' ? undefined : { mode, who: [...new Set(who)] };
+          if (!ch.netAccess) delete ch.netAccess;
+          await api.charSave(ch);
+          const r = (TS.roster || []).find(x => x.id === ch.id);
+          if (r) r.netAccess = ch.netAccess;
+          if (api.netAccess) api.netAccess();
+          Pop.close();
+          render('actors');
+          toast(
+            mode === 'all'
+              ? 'Персонаж доступен всем игрокам'
+              : mode === 'hidden'
+                ? 'Персонаж скрыт от игроков'
+                : `Персонаж выдан: ${who.join(', ') || 'никому'}`
+          );
+        });
       return true;
     }
     if (d.tactsheet) {

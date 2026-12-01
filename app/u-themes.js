@@ -441,6 +441,42 @@ let USER_THEMES = [];
 const themeOf = id => USER_THEMES.find(t => t.id === id) || PRESET_THEMES.find(t => t.id === id);
 // все темы для выбора: встроенные, готовые по классам и народам, свои
 const allThemes = () => [...THEMES, ...PRESET_THEMES, ...USER_THEMES];
+// группа раскраски листа для меню: основные, классы, народы, сочетания, свои
+const themeGroup = t => (t.group ? t.group : t.colors && !t.preset ? 'Мои темы' : 'Основные');
+// меню раскрасок листа: attr — data-атрибут выбора (theme-pick во «Экспорте», wtheme в мастере), del — крестик у своих тем
+const sheetThemeMenu = (curId, attr, del = false) => {
+  const btn = (t, on, pick = true) =>
+    `<${pick ? 'button type="button"' : 'span'} class="theme${on ? ' on' : ''}"${pick ? ` data-${attr}="${t.id}"` : ''} data-sheet="${sheetTheme(t.id)}"${
+      t.colors
+        ? ` style="${Object.entries(t.colors)
+            .filter(([k]) => SH_KEYS.some(x => x[0] === k))
+            .map(([k, v]) => `--sh-${k}:${v}`)
+            .join(';')}"`
+        : ''
+    }><span class="sw"></span>${String(t.name).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])}${
+      pick && del && t.colors && !t.preset ? `<span class="x" data-utdel="${t.id}" title="Удалить тему">×</span>` : ''
+    }</${pick ? 'button' : 'span'}>`;
+  const L = allThemes(),
+    cur = L.find(t => t.id === (curId || 'sea-night')) || L[0];
+  return themeMenu(
+    btn(cur, false, false),
+    L.map(t => ({ group: themeGroup(t), html: btn(t, t.id === cur.id) })),
+    'Тема листа'
+  );
+};
+// меню раскрасок: кнопка с текущей (cur — готовая разметка кнопки), по щелчку — раскраски по группам.
+// items — [{ group, html }] в нужном порядке; кнопки внутри несут свои data-атрибуты, обработчики прежние
+const themeMenu = (cur, items, title = 'Раскраска') => {
+  const G = [];
+  for (const it of items) {
+    let g = G.find(x => x[0] === it.group);
+    if (!g) G.push((g = [it.group, []]));
+    g[1].push(it.html);
+  }
+  return `<details class="thm-menu"><summary title="${title}: выбрать из списка">${cur}<span class="thm-caret" aria-hidden="true">▾</span></summary><div class="thm-pop">${G.map(
+    ([g, L]) => `<div class="thm-g"><b>${g}</b><div class="themes">${L.join('')}</div></div>`
+  ).join('')}</div></details>`;
+};
 // Готовые фоны листа: рисуются градиентами, картинок не требуют. Значение фона персонажа — «g:<id>» или своя картинка.
 const BACKDROPS = [
   {
@@ -834,6 +870,115 @@ function applyUiColors(col) {
   if (c.success) set('success-tint', tintHex(c.success, 0.13));
 }
 const uiKey = () => 'vtt:uiColors:' + (document.documentElement.dataset.theme || 'dark');
+// готовые раскраски: «Базовый» — черно-белая (по умолчанию у всех, пока не выбрано другое), «One of my favorites» — прежняя
+// бирюзовая (цвета style.css без замен). Опасность, мана и успех в обеих — свои (по ним читается смысл)
+const UI_PRESETS = {
+  base: {
+    name: 'Базовый (черно-белый)',
+    dark: {
+      bg: '#0e0e10',
+      'panel-1': '#16161a',
+      'panel-2': '#202024',
+      line: '#3a3a40',
+      text: '#f0f0f2',
+      'text-2': '#a8a8ae',
+      turquoise: '#e4e4e8',
+      sea: '#9c9ca4',
+    },
+    light: {
+      bg: '#f3f3f4',
+      'panel-1': '#ffffff',
+      'panel-2': '#e9e9eb',
+      line: '#cfcfd4',
+      text: '#121214',
+      'text-2': '#55555c',
+      turquoise: '#2a2a2e',
+      sea: '#66666e',
+    },
+  },
+  steel: {
+    name: 'Черно-белый: сталь',
+    dark: {
+      bg: '#0e0f11',
+      'panel-1': '#16181b',
+      'panel-2': '#202328',
+      line: '#383d45',
+      text: '#eef0f3',
+      'text-2': '#a3a9b2',
+      turquoise: '#b9c6d6',
+      sea: '#7f8a99',
+    },
+    light: {
+      bg: '#f2f3f5',
+      'panel-1': '#ffffff',
+      'panel-2': '#e7e9ed',
+      line: '#cbd0d8',
+      text: '#111317',
+      'text-2': '#525862',
+      turquoise: '#3d4b5e',
+      sea: '#6b7686',
+    },
+  },
+  ice: {
+    name: 'Черно-белый: лед',
+    dark: {
+      bg: '#0d0f11',
+      'panel-1': '#15181b',
+      'panel-2': '#1e2226',
+      line: '#353c44',
+      text: '#eef2f5',
+      'text-2': '#a0aab3',
+      turquoise: '#bfe3f2',
+      sea: '#8fb4c4',
+    },
+    light: {
+      bg: '#f2f4f5',
+      'panel-1': '#ffffff',
+      'panel-2': '#e6eaec',
+      line: '#c9d1d6',
+      text: '#101315',
+      'text-2': '#4f5960',
+      turquoise: '#2b6f8c',
+      sea: '#5b8597',
+    },
+  },
+  azure: {
+    name: 'Черно-белый: лазурь',
+    dark: {
+      bg: '#0e0e10',
+      'panel-1': '#16161a',
+      'panel-2': '#202024',
+      line: '#3a3a40',
+      text: '#f0f0f2',
+      'text-2': '#a8a8ae',
+      turquoise: '#8fc2ff',
+      sea: '#9c9ca4',
+    },
+    light: {
+      bg: '#f3f3f4',
+      'panel-1': '#ffffff',
+      'panel-2': '#e9e9eb',
+      line: '#cfcfd4',
+      text: '#121214',
+      'text-2': '#55555c',
+      turquoise: '#1f5fae',
+      sea: '#66666e',
+    },
+  },
+  fav: { name: 'One of my favorites', dark: {}, light: {} },
+};
+const presetCols = k => (UI_PRESETS[k] || UI_PRESETS.base)[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+// какая раскраска сейчас: без своих цветов — «Базовый», пустые свои — «One of my favorites», иначе — свои
+const uiPreset = () => {
+  const c = uiColors();
+  if (!c) return 'base';
+  if (!Object.keys(c).length) return 'fav';
+  const same = (a, b) =>
+    Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => String(a[k]).toLowerCase() === String(b[k]).toLowerCase());
+  return Object.keys(UI_PRESETS).find(k => k !== 'fav' && k !== 'base' && same(c, presetCols(k))) || '';
+};
+// цвета, которые действуют: свои или «Базовый»
+const uiEffective = () => uiColors() || presetCols('base');
 function uiColors(col) {
   if (col !== undefined) {
     try {
@@ -842,7 +987,7 @@ function uiColors(col) {
     } catch (e) {
       /* сбой не мешает работе: остается значение по умолчанию */
     }
-    applyUiColors(col);
+    applyUiColors(col || presetCols('base'));
     return col;
   }
   try {
@@ -851,7 +996,7 @@ function uiColors(col) {
     return null;
   }
 }
-applyUiColors(uiColors());
+applyUiColors(uiEffective());
 function uiVars() {
   const cs = getComputedStyle(document.documentElement),
     o = {};
@@ -861,12 +1006,19 @@ function uiVars() {
 document.addEventListener('click', e => {
   if (e.target.closest('#appTheme')) {
     appTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-    applyUiColors(uiColors());
+    applyUiColors(uiEffective());
     if (typeof G$.render === 'function' && typeof G$.state !== 'undefined' && G$.state.view === 'char') G$.render();
   }
 });
 reg({ USER_THEMES: () => USER_THEMES }, { USER_THEMES: v => (USER_THEMES = v) });
 export {
+  sheetThemeMenu,
+  themeGroup,
+  themeMenu,
+  UI_PRESETS,
+  uiPreset,
+  uiEffective,
+  presetCols,
   BACKDROPS,
   SHEET_ART,
   bgCss,

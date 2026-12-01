@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { $, HTM, esc, h, icon, sfx, sign, toast } from './u-base.js';
+import { $, HTM, esc, h, icon, sfxShare, sign, toast } from './u-base.js';
 import { Ammo } from './u-ammo.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
@@ -114,10 +114,13 @@ function partsHTML(parts) {
     .join('');
 }
 
-// звуки броска (настройки «Удобств»): стук кубов; при провале после него — грустная труба
-function rollSound(verdict) {
-  sfx('dice.mp3', 0.6, 'diceSnd');
-  if (/провал/i.test(verdict)) setTimeout(() => sfx('fail.mp3', 0.5, 'failSnd'), 450);
+// звуки броска (настройки «Удобств»): стук кубов; при критическом провале (промахе) после него — грустный тромбон.
+// Обычный провал — без него: во всех системах
+function rollSound(verdict, notes = []) {
+  sfxShare('dice.mp3', 0.6, 'diceSnd');
+  // D&D: натуральная 1 на d20 — тоже провал «на кубике»
+  if (/критическ\S*\s+(провал|промах)/i.test(verdict) || (notes || []).includes('Натуральная 1'))
+    setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
 }
 // spec: {title, kind:'fate'|'d20'|'gurps'|'expr', mod, expr, adv:1|-1, dc, target, detail, system}
 // минимум урона GURPS по типу (Basic Set, с. 378): дробящий — не ниже 0, любой другой — не ниже 1
@@ -175,7 +178,10 @@ function rollAny(spec) {
   rollLog.length = Math.min(rollLog.length, 50);
   Dice.cur = r;
   showRoll();
-  rollSound(r.log.v || '');
+  // скрытый бросок (видимость чата не «Открыто») — звуки только у себя
+  G$.SFX_PRIVATE = !!(Dice.vis && Dice.vis !== 'open');
+  rollSound(r.log.v || '', r.notes);
+  setTimeout(() => (G$.SFX_PRIVATE = false), 1000);
   // атака оружием с листа: выстрел или взмах (название оружия — до двоеточия в заголовке)
   if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk')) Ammo.attackSfx({ name: String(spec.title || '').split(':')[0] });
   else Ammo.spellSfx(spec.title);

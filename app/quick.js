@@ -339,7 +339,8 @@ const Quick = (() => {
         }<button type="button" ${plus} title="${lbl}: больше">+</button></span></span>`;
     let res = '',
       rolls = '',
-      info = '';
+      info = '',
+      man = '';
     if (S0.engine === 'fate-fom2') {
       const R = FOM2.resources(S0, D),
         rf = FOM2.refresh(S0, D),
@@ -378,6 +379,8 @@ const Quick = (() => {
         R('Осязание', K.per + bn('touch')) +
         R('Уклонение', K.dodge, 'def');
       info = `Ход ${K.move}`;
+      // текущий маневр — если токен персонажа на открытой сцене
+      man = (G$.ManPick ? G$.ManPick.html : () => '')(c0.id, '', 'sm');
     } else if (E === G$.DND) {
       const K = E.calc(S0, D),
         R = (t, n, k = 'chk', a = '') =>
@@ -409,7 +412,7 @@ const Quick = (() => {
           : E === G$.PF2
             ? '<button type="button" class="btn ghost sm" data-fw="1" data-prest="1" title="Отдых (ночь)">Отдых</button>'
             : '';
-    return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" title="Панель персонажа: оформление, токен, лавка, разделы">${c0.portrait ? `<img src="${c0.portrait}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
+    return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" title="Панель персонажа: оформление, токен, лавка, разделы">${c0.portrait ? `<img src="${c0.portrait}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}${man ? `<span class="q-man">${man}</span>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
   }
   // нажатие в шапке листа: тот же разбор, что у быстрого листа, но для открытого персонажа
   function headClick(e) {

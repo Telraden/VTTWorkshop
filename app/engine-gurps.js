@@ -141,7 +141,22 @@ const GURPS4 = (() => {
             src: 'S',
             reference: tg,
             // значок умения — свой рисунок (X.art.abilities), иначе значок его класса
-            icon: X.art && X.art.abilities ? X.art.abilities + i + '.svg' : ((X.classes || []).find(k => k.name === a.cls) || {}).icon,
+            icon:
+              X.art && X.art.abilities && !a.noArt
+                ? X.art.abilities + i + '.svg'
+                : ((X.classes || []).find(k => k.name === a.cls) || {}).icon,
+          })),
+          // черты кампании (АвПП: владение доспехами, сопротивление и уязвимость к школе)
+          ...(X.ctraits || []).map((c, i) => ({
+            id: 'sc-' + i,
+            name: c.name,
+            ...(c.base_points != null ? { base_points: c.base_points } : {}),
+            ...(c.can_level ? { can_level: true, points_per_level: c.points_per_level, levels: 1 } : {}),
+            ...(c.mods ? { mods: c.mods.map(m => ({ ...m })) } : {}),
+            tags: [/^Уязвимость/.test(c.name) ? 'Disadvantage' : 'Advantage', 'Черта кампании', tg],
+            local_notes: c.text,
+            src: 'S',
+            reference: tg,
           })),
         ];
         const sk = [
@@ -152,6 +167,18 @@ const GURPS4 = (() => {
             difficulty: w.difficulty,
             tags: ['Combat', 'Weapon', tg],
             local_notes: w.text,
+            src: 'S',
+            reference: tg,
+          })),
+          // профессии сеттинга (АвПП, раздел «Ремесло»): обычные навыки со ступенями и требованиями
+          ...(X.profs || []).map((w, i) => ({
+            id: 'spr-' + i,
+            name: w.name,
+            en: w.en,
+            difficulty: w.difficulty,
+            tags: ['Craft', 'Профессия', tg],
+            local_notes: w.text,
+            ...(w.prereqs ? { prereqs: w.prereqs } : {}),
             src: 'S',
             reference: tg,
           })),
@@ -170,7 +197,24 @@ const GURPS4 = (() => {
           })),
         ];
         L.traits = [...tr, ...L.traits];
-        L.skills = [...sk, ...L.skills];
+        // свои заклинания сеттинга (АвПП: Цепное исцеление) — в общую библиотеку заклинаний
+        L.spells = [
+          ...(X.xspells || []).map((w, i) => ({
+            id: 'sx-' + i,
+            ...w,
+            name: w.en || w.name,
+            ru: w.name,
+            local_notes: w.text,
+            src: 'S',
+            reference: tg,
+          })),
+          ...(L.spells || []),
+        ];
+        // навыки GURPS, которые сеттинг заменил своими профессиями (АвПП: Кузнец → Кузнечное дело и т. п.), в библиотеке
+        // не показываются; требование к ним засчитывает профессия-замена (L.replBy: «Smith» → «Blacksmithing»)
+        L.replBy = new Map();
+        for (const w of X.profs || []) for (const r of w.replaces || []) L.replBy.set(r, w.en);
+        L.skills = [...sk, ...L.skills.filter(x => !L.replBy.has(x.name) && !L.replBy.has(`${x.name}|${x.specialization || ''}`))];
       }
     }
     // СП и бонус защиты из библиотеки по названию предмета (для предметов персонажа без этих полей)
@@ -456,9 +500,15 @@ const GURPS4 = (() => {
     pts.earned = (Array.isArray(d.ptsLog) ? d.ptsLog : []).reduce((s, x) => s + (Number(x.pts) || 0), 0);
     pts.start = (Number(d.total) || 0) - pts.earned;
     // Магичность или Дарованная сила (Power Investiture, B77) — прибавка к уровню заклинаний; уровень — у черты или числом в конце имени («Дарованная сила (Свет) 1»)
+    // уровень — большее из поля уровня и числа в названии: у персонажа из другой программы они могут расходиться
+    // («Магичность 2» с полем уровня 1); «Магичность 0» без уровней прибавки не дает
     const magery = (d.traits || [])
-      .filter(t => /^(magery|power investiture|дарованная сила|магичность)/i.test(t.en || t.name) && !/ 0$/.test(t.name))
-      .reduce((m, t) => Math.max(m, t.levels != null ? lv(t) : Number((String(t.name).match(/(\d+)\s*$/) || [])[1]) || lv(t)), 0);
+      .filter(t => /^(magery|power investiture|дарованная сила|магичность)/i.test(t.en || t.name))
+      .reduce((m, t) => {
+        const byName = Number((String(t.name).match(/(\d+)\s*$/) || [])[1]) || 0,
+          byLv = t.levels != null ? lv(t) : 0;
+        return Math.max(m, byName, byLv);
+      }, 0);
     return {
       st,
       dx,

@@ -74,7 +74,9 @@ function applyHurt(total, hurt, mode = 'dmg') {
     if (r.inj > 0) T.hpTok(t, -r.inj, true);
     out.push(`${t.name || 'Токен'}: ${r.inj > 0 ? '−' + r.inj : 'без урона'}${r.txt !== String(v) ? ' (' + r.txt + ')' : ''}`);
   }
-  const text = (mode === 'half' ? `Половина урона ${v}. ` : '') + out.join('\n');
+  // игрок без разрешения «Урон по целям»: урон — только просьба, решает ведущий; в чате так и написано
+  const ask = TS.netp && !(TS.netPerms || {}).dmg;
+  const text = (ask ? 'Просьба ведущему: ' : '') + (mode === 'half' ? `Половина урона ${v}. ` : '') + out.join('\n');
   if (G$.Chat) G$.Chat.add({ kind: 'sys', who: mode === 'heal' ? 'Лечение' : 'Урон', text, vis: TS.netp ? 'open' : 'gm' });
   toast(out.join('; '));
   return out;
@@ -83,6 +85,11 @@ function applyHurt(total, hurt, mode = 'dmg') {
 // Недоступная — с причиной: тотальная атака цели, стрелу и пулю не парируют, нет щита или оружия, атака сзади.
 // Направление: сбоку −2 ко всем защитам, сзади защит нет (Peripheral Vision и 360° Vision смягчают — table-facing.js).
 // ranged: 1 — дальняя атака, 't' — метательная (мелкая — 'ts'); natural — естественное оружие или укол
+// имя цели для записи чата (скрытый токен — без имени)
+function tgtName(id) {
+  const g = id && TS.sc && TS.sc.tokens.find(t => t.id === id);
+  return g ? (g.hidden && TS.player ? 'кто-то' : g.name || 'цель') : '';
+}
 function defOptions(tgtId, atkId, ranged, natural) {
   if (!TS.sc) return null;
   const g = TS.sc.tokens.find(t => t.id === tgtId),
@@ -133,4 +140,4 @@ function defOptions(tgtId, atkId, ranged, natural) {
   return { name: g.name || 'Цель', D, why, note, ch };
 }
 const T0 = () => G$.Table.kit;
-export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, targets as hurtTargets };
+export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, targets as hurtTargets, tgtName };

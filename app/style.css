@@ -2284,7 +2284,8 @@ body:has(.has-sheet-bg) #view, body:has(.has-sheet-bg) main { background: transp
   .side-art figcaption { margin-top: 0.35rem; font-family: var(--serif); font-size: 1.05rem; color: var(--tx); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
   .side-art figcaption small { display: block; font-family: var(--font); font-size: 0.72rem; color: var(--mu); }
   /* бросок «±0 к броску» стоит ниже эмблем */
-  body[data-view="char"]:has(.side-art) #bskBtn { top: auto; bottom: 5rem; transform: none; }
+  body[data-view="char"]:has(.side-art:not(.no-room)) #bskBtn { top: auto; bottom: 5rem; transform: none; }
+  .side-art.no-room { display: none; }
 }
 
 /* GURPS: «Атрибуты и вторичные» одним блоком — атрибуты, полоски ЕЖ и ЕУ, вторичные числа в один ряд, состояния ниже */
@@ -3375,6 +3376,12 @@ body.mat .mdl-b {
   align-items: center;
   padding: 0.35rem 3.6rem 0.35rem 3.4rem;
   margin: 0 2.2rem 0.8rem 0;
+  /* плашка не растягивается в высоту: заголовок в одну строку, длинный — с многоточием (целиком — в подсказке) */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  line-height: 28px;
   color: #e6f4fa;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   font-size: 1.08rem;

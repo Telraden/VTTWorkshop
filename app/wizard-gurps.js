@@ -82,6 +82,43 @@ if (typeof document !== 'undefined')
     },
     true
   );
+// описания рас из лора АвПП (lore/avpp.json, раздел «Расы»): название → { short, more }; null — страницы нет
+const RACE_LORE = new Map();
+let raceLoreP = null,
+  raceLoreDone = false;
+function loadRaceLore() {
+  if (!raceLoreP)
+    raceLoreP = api
+      .assetJson('lore/avpp.json')
+      .then(j => {
+        const txt = h =>
+          String(h || '')
+            .replace(/<\/(p|li|h\d)>/gi, '\n')
+            .replace(/<[^>]+>/g, '')
+            .replace(/&nbsp;/g, ' ')
+            .replace(/&amp;/g, '&')
+            .replace(/&quot;/g, '"')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .split('\n')
+            .map(x => x.trim())
+            .filter(Boolean);
+        for (const p of (j && j.pages) || []) {
+          if (p.cat !== 'Расы') continue;
+          // раздел «Описание и история расы»: пары «подпись — значение» (рост, родина, языки, внешность, история…)
+          const k = String(p.html || '').indexOf('Описание и история'),
+            sec = k >= 0 ? String(p.html).slice(k) : '',
+            facts = [];
+          const re = /<b>(?:<abbr>)?([^<]+?)(?:<\/abbr>)?<\/b><div>([\s\S]*?)<\/div><\/div>/g;
+          let m;
+          while ((m = re.exec(sec))) facts.push([m[1].trim(), txt(m[2]).join('; ')]);
+          if (facts.length) RACE_LORE.set(p.title, { facts });
+        }
+      })
+      .catch(() => {})
+      .finally(() => (raceLoreDone = true));
+  return raceLoreP;
+}
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
     d = c.data,
@@ -133,7 +170,7 @@ async function wizard(root, S, c, save, rerender) {
     if (n) return n.length > 24 ? n.slice(0, 22) + '…' : n;
     return TECH_ATTR[String(d.type || '').toLowerCase()] || '—';
   };
-  const search = (list, rowFn, ph) => {
+  const search = (list, rowFn, ph, tlOk = false) => {
     const q = wst.q.trim().toLowerCase();
     const catOf = x => (x.tags && x.tags.length ? x.tags : x.college || []).filter(t => !/^(Uses)?AmmoType:|^Money/.test(t));
     const cnt = {};
@@ -147,6 +184,8 @@ async function wizard(root, S, c, save, rerender) {
       x =>
         (!wst.src || x.src === wst.src) &&
         (!wst.cat || catOf(x).includes(wst.cat)) &&
+        // лавка: предметы не выше выбранного ТУ (wst.tl; пусто — все)
+        (wst.tl === undefined || wst.tl === '' || !tlOk || (parseInt(x.tl, 10) || 0) <= Number(wst.tl)) &&
         (!q ||
           hitW
             .set(
@@ -187,7 +226,11 @@ async function wizard(root, S, c, save, rerender) {
             </select>`
           : ''
       }\
-      <label class="chk" title="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Правый щелчок по строке покажет описание</span></div><ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
+      <label class="chk" title="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Правый щелчок по строке покажет описание</span></div>${
+        tlOk
+          ? `<div class="row gap g-tl"><label class="f sm">Технологический уровень: ${wst.tl === undefined || wst.tl === '' ? 'любой' : 'до ' + wst.tl}<input type="range" min="0" max="12" step="1" data-nopct data-gtl="1" value="${wst.tl === undefined || wst.tl === '' ? 12 : wst.tl}" aria-label="Технологический уровень, не выше"></label><button type="button" class="btn ghost sm" data-gtlset="">Любой</button><button type="button" class="btn ghost sm" data-gtlset="${esc(String(d.tl ?? ''))}">Как у персонажа</button></div>`
+          : ''
+      }<ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
         l.length > 120 ? '<p class="muted small">Показаны первые 120, уточни поиск.</p>' : ''
       }`;
   };
@@ -545,10 +588,39 @@ async function wizard(root, S, c, save, rerender) {
   }
   if (step === 'equip') {
     const mine = d.equip || [];
+    // стартовое снаряжение класса (АвПП 7.1): по расе и классу, бесплатно
+    const kitHtml = (() => {
+      const X = L.setting,
+        o = d.origin || {},
+        K = X && X.classes.find(k => k.id === o.cls),
+        Rc = X && X.races.find(r => r.id === o.race);
+      if (!K || !K.kit) return '';
+      const kit = K.kit,
+        opts = kit.opts.filter(x => (!x.races || x.races.includes(o.race)) && !(x.noRaces || []).includes(o.race)),
+        oi = Math.min(Number(wst.kitOpt) || 0, opts.length - 1),
+        list = L2 => L2.map(x => `${esc(x.n)}${x.q > 1 ? ' ×' + x.q : ''}`).join(', '),
+        hint = Rc && (kit.byRace || []).find(l => l.toLowerCase().includes(Rc.name.toLowerCase().split(' ')[0].slice(0, 5))),
+        given = mine.some(e => e.kit);
+      return HTM`<section class="wz-kit"><h3>Стартовое снаряжение: ${esc(K.name.toLowerCase())}</h3>        <p class="small">Всегда: ${list(kit.always)}.</p>        ${
+        opts.length > 1
+          ? `<label class="f sm">Оружие<select data-wkitopt="1">${opts
+              .map((x, i) => `<option value="${i}"${i === oi ? ' selected' : ''}>${esc(x.name)}: ${list(x.items)}</option>`)
+              .join('')}</select></label>`
+          : opts.length
+            ? `<p class="small">Оружие: ${list(opts[0].items)}.</p>`
+            : ''
+      }${
+        kit.totem
+          ? `<label class="f sm">Тотем<select data-wkittot="1">${kit.totem
+              .map(n => `<option${wst.kitTot === n ? ' selected' : ''}>${esc(n)}</option>`)
+              .join('')}</select></label>`
+          : ''
+      }${hint ? `<p class="small muted">Обычно у этой расы: ${esc(hint.replace(/^[^:]*:\s*/, ''))}.</p>` : ''}        <button type="button" class="btn sm" data-wkit="1">${given ? 'Выдать заново' : 'Выдать снаряжение'}</button></section>`;
+    })();
     body = HTM`<h2>Снаряжение</h2><p>Вес ${GURPS4.wf(S, d, C.wt)} при базовом грузе ${GURPS4.wf(S, d, C.bl)}: нагрузка ${
       ['нет', 'легкая', 'средняя', 'тяжелая', 'очень тяжелая'][C.enc]
     }, ход ${GURPS4.lf(S, d, C.move)}, уклонение ${C.dodge}.</p>\
-      <div class="g-two"><section><h3>У персонажа</h3>${
+      ${kitHtml}<div class="g-two"><section><h3>У персонажа</h3>${
         mine.length
           ? HTM`<ul class="g-mine">${mine
               .map(
@@ -579,7 +651,8 @@ async function wizard(root, S, c, save, rerender) {
             " \
             title="Купить: списать деньги" aria-label="Купить">+</button></li>`;
         },
-        'Поиск предмета'
+        'Поиск предмета',
+        true
       )}\
       </section>\
       </div>`;
@@ -600,13 +673,34 @@ async function wizard(root, S, c, save, rerender) {
       alts = K ? (K.spells || []).map((x, i) => [x, i]).filter(([x], i) => x.alt || (i === 0 && (K.spells || []).some(y => y.alt))) : [];
     const tl = L2 =>
       L2.length
-        ? HTM`<ul class="av-tl">${L2.map(
+        ? HTM`<div class="av-tl2"><div class="row between av-tl2-h"><small class="muted">Черт: ${L2.length}. Щелчок по строке — описание</small>\
+          <button type="button" class="btn ghost sm" data-avtlall="1">${wst.tlAll ? 'Свернуть все' : 'Развернуть все'}</button></div>${L2.map(
             t =>
-              HTM`<li><span>${esc(t.name)}</span><b class="${t.pts < 0 ? 'bad' : ''}">${t.pts}</b><small class="muted">${esc(t.text || '')}</small>\
-                </li>`
+              HTM`<details class="av-tlr"${wst.tlAll ? ' open' : ''}><summary><span>${esc(t.name)}</span><b class="${t.pts < 0 ? 'bad' : ''}">${t.pts}</b></summary>\
+                ${t.text ? `<p class="small muted">${esc(t.text)}</p>` : ''}</details>`
           ).join('')}\
-          </ul>`
+          </div>`
         : '<p class="muted">Шаблон пустой.</p>';
+    // описание расы — первые абзацы страницы расы из лора АвПП (раздел «Расы»), целиком — по «Лор расы»
+    const raceLore = R => {
+      if (!R) return '';
+      if (!raceLoreDone) {
+        loadRaceLore().then(() => rerender());
+        return '';
+      }
+      const P = RACE_LORE.get(R.name);
+      if (!P) return '';
+      // сразу — внешность и характер, рядом коротко рост, родина, языки; остальное и история — под «Подробнее»
+      const MAIN = ['Внешность', 'Характер и культура'],
+        SHORT = ['Рост', 'Родина', 'Языки', 'Срок жизни'],
+        get = n => (P.facts.find(x => x[0] === n) || [])[1],
+        row = n => (get(n) ? `<div><b>${esc(n)}</b><span>${esc(get(n))}</span></div>` : ''),
+        rest = P.facts.filter(([n]) => !MAIN.includes(n) && !SHORT.includes(n));
+      return HTM`<div class="av-rlore">${MAIN.map(n => (get(n) ? `<p class="small">${esc(get(n))}</p>` : '')).join('')}<div class="av-rfacts small">${[
+        ...SHORT.map(row),
+        ...rest.map(([n, v]) => `<div><b>${esc(n)}</b><span>${esc(v)}</span></div>`),
+      ].join('')}</div></div>`;
+    };
     // вкладки «Раса | Класс»: слева список, справа выбранное с полным описанием шаблона
     const raceHtml = HTM`<div class="wz-or">
       \
@@ -628,7 +722,14 @@ async function wizard(root, S, c, save, rerender) {
       </div>
       \n      ${
         R
-          ? HTM`<h4>Шаблон расы: ${esc(R.name)}, ${esc(R.costNote || R.cost + ' оч.')}</h4>${
+          ? HTM`<h4>${esc(R.name)} · ${esc(R.faction)} · ${esc(R.costNote || R.cost + ' оч.')}</h4>\
+            <details class="av-sec" data-avsec="desc"${(wst.avSec || {}).desc === false ? '' : ' open'}><summary>Описание</summary>${raceLore(R) || '<p class="muted small">Описание загружается…</p>'}</details>\
+            <details class="av-sec" data-avsec="lore"${(wst.avSec || {}).lore ? ' open' : ''}><summary>Лор</summary>${(R.notes || [])
+              .map(n => `<details class="small"><summary>${esc(n.split(':')[0])}</summary><p>${esc(n)}</p></details>`)
+              .join(
+                ''
+              )}<button type="button" class="btn ghost sm" data-avlore="${esc(R.name)}">${icon('journal')}Лор расы целиком</button></details>\
+            <details class="av-sec" data-avsec="traits"${(wst.avSec || {}).traits === false ? '' : ' open'}><summary>Черты шаблона · ${esc(R.costNote || R.cost + ' оч.')}</summary>${
               R.options
                 ? HTM`<label class="f">${esc(R.options.title)}<select data-avopt="1">${R.options.items
                     .map(
@@ -640,15 +741,12 @@ async function wizard(root, S, c, save, rerender) {
                   </label><p class="small muted">${esc((R.options.items[Number(o.opt || 0)] || {}).text || '')}</p>`
                 : ''
             }\
-            ${(R.notes || [])
-              .map(n => `<details class="small"><summary>${esc(n.split(':')[0])}</summary><p>${esc(n)}</p></details>`)
-              .join('')}\
             ${
               R.sum !== undefined && R.sum !== R.cost
                 ? `<p class="bad small">В путеводителе шаблон стоит ${R.cost} оч., а черт разобрано на ${R.sum}. Недостающее добавь вручную на шаге «Черты».</p>`
                 : ''
             }\
-            ${tl(R.traits)}`
+            ${tl(R.traits)}</details>`
           : ''
       }\
       
@@ -788,6 +886,11 @@ async function wizard(root, S, c, save, rerender) {
     GURPS4.recMenu && GURPS4.recMenu(e, el, S, c, () => save(true));
   };
   root.onclick = async e => {
+    const tb = e.target.closest && e.target.closest('[data-gtlset]');
+    if (tb) {
+      wst.tl = tb.dataset.gtlset;
+      return rerender();
+    }
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
@@ -810,6 +913,15 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.wotab) {
       wst.otab = ds.wotab;
       return rerender();
+    }
+    if (ds.avtlall) {
+      wst.tlAll = !wst.tlAll;
+      return rerender();
+    }
+    if (ds.avlore) {
+      const at = G$.Lore && G$.Lore.stdPage ? await G$.Lore.stdPage('avpp', ds.avlore) : null;
+      if (!at) return toast('Страница расы в лоре не найдена', 'bad');
+      return G$.go('lore', { loreBook: at.book, lorePage: at.page, char: null });
     }
     if (ds.avrace) {
       const o = (d.origin = d.origin || {});
@@ -990,6 +1102,28 @@ async function wizard(root, S, c, save, rerender) {
         () => save(true)
       );
     }
+    // выдать стартовое снаряжение класса: прежняя выдача заменяется
+    if (ds.wkit) {
+      const X = L.setting,
+        o = d.origin || {},
+        K = X && X.classes.find(k => k.id === o.cls);
+      if (!K || !K.kit) return;
+      const opts = K.kit.opts.filter(x => (!x.races || x.races.includes(o.race)) && !(x.noRaces || []).includes(o.race)),
+        opt = opts[Math.min(Number(wst.kitOpt) || 0, opts.length - 1)],
+        want = [...K.kit.always, ...((opt && opt.items) || []), ...(K.kit.totem ? [{ n: wst.kitTot || K.kit.totem[0], q: 1 }] : [])];
+      d.equip = (d.equip || []).filter(e => !e.kit);
+      const miss = [];
+      for (const w of want) {
+        const x = L.equipment.find(y => y.name === w.n && y.src === 'S') || L.equipment.find(y => y.name === w.n);
+        if (!x) {
+          miss.push(w.n);
+          continue;
+        }
+        d.equip.push(take(x, { qty: w.q, equipped: true, kit: true }));
+      }
+      toast(miss.length ? 'Нет в библиотеке: ' + miss.join(', ') : 'Стартовое снаряжение выдано');
+      return save(true);
+    }
     if (ds.eadd) {
       const x = GURPS4.Grade.make(
         S,
@@ -1048,6 +1182,18 @@ async function wizard(root, S, c, save, rerender) {
     }
   };
   let qt;
+  // разделы расы (описание, лор, черты): какие открыты — запоминается
+  if (!root._avsec) {
+    root._avsec = true;
+    root.addEventListener(
+      'toggle',
+      e => {
+        const d = e.target;
+        if (d.classList && d.classList.contains('av-sec')) wst.avSec = { ...(wst.avSec || {}), [d.dataset.avsec]: d.open };
+      },
+      true
+    );
+  }
   root.oninput = e => {
     const t = e.target,
       ds = t.dataset;
@@ -1055,7 +1201,8 @@ async function wizard(root, S, c, save, rerender) {
       wst.q = t.value;
       clearTimeout(qt);
       qt = setTimeout(() => {
-        const pos = t.selectionStart;
+        const pos = t.selectionStart,
+          atEnd = pos === t.value.length;
         rerender();
         // перерисовка листа асинхронная: ждем новое поле поиска (до секунды) и возвращаем в него курсор
         // (за это время лист может перерисоваться и не один раз): если фокус ушел со страницы — вернуть в поле поиска
@@ -1064,8 +1211,11 @@ async function wizard(root, S, c, save, rerender) {
           const g = (root.isConnected ? root : document).querySelector('.gq'),
             a = document.activeElement;
           if (g && g.isConnected && a !== g && (!a || a === document.body || !a.isConnected || a === t)) {
+            // пока список строился, могли допечатать: поле берет последний текст, курсор в конце, если был в конце
+            if (g.value !== wst.q) g.value = wst.q;
+            const p = atEnd ? g.value.length : Math.min(pos, g.value.length);
             g.focus();
-            g.setSelectionRange(pos, pos);
+            g.setSelectionRange(p, p);
           }
           if (n++ < 90) requestAnimationFrame(back);
         };
@@ -1166,6 +1316,19 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.gok) {
       wst.ok = t.checked;
+      return rerender();
+    }
+    if (ds.wkitopt) {
+      wst.kitOpt = t.value;
+      return;
+    }
+    if (ds.wkittot) {
+      wst.kitTot = t.value;
+      return;
+    }
+    // лавка: технологический уровень не выше выбранного
+    if (ds.gtl) {
+      wst.tl = Number(t.value) >= 12 ? '' : t.value;
       return rerender();
     }
     if (ds.tm) {

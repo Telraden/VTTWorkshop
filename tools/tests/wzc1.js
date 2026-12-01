@@ -27,9 +27,9 @@ const { chromium } = require('playwright');
   const full = await p.evaluate(() => {
     const R = state.sys.lib.setting.races.find(r => r.id === 'орк'),
       long = R.traits.reduce((a, t) => ((t.text || '').length > (a.text || '').length ? t : a), {});
-    return { len: (long.text || '').length, shown: [...document.querySelectorAll('.av-tl small')].some(s => s.textContent === long.text) };
+    return { len: (long.text || '').length, shown: [...document.querySelectorAll('.av-tlr > p')].some(s => s.textContent === long.text) };
   });
-  ok('АвПП: описание черты расы целиком', full.shown, JSON.stringify(full));
+  ok('АвПП: описание черты расы целиком (в раскрывающейся строке)', full.shown, JSON.stringify(full));
   await p.click('[data-wotab="class"]');
   await W(400);
   await p.click('[data-avcls="шаман"]');

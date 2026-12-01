@@ -233,3 +233,24 @@
     transition: none;
   }
 }
+/* 0.039d: короткая подсказка стола видна пару секунд после открытия и гаснет; снова — при наведении на «?» */
+.tb-hint .tb-hs {
+  animation: tbHsOut 0.5s ease 2.5s forwards;
+}
+.tb-hint:hover .tb-hs,
+.tb-hint:focus-within .tb-hs {
+  animation: none;
+  opacity: 1;
+  visibility: visible;
+}
+@keyframes tbHsOut {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-hint .tb-hs {
+    animation-duration: 0.01s;
+  }
+}

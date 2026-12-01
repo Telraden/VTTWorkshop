@@ -97,6 +97,8 @@ function makeFx(T) {
     sig = '',
     last = 0;
   // где идет погода: выбранный рисунок (его рамка) или вся сцена
+  // единица погоды — 40 точек экрана в координатах карты: хлопья, капли и скорость не зависят от размера клетки и масштаба карты
+  const wu = () => 40 / Math.max(0.05, (TS.view && TS.view.s) || 1);
   function zone() {
     const w = TS.sc.weather || {},
       d = w.area && (TS.sc.drawings || []).find(q => q.id === w.area);
@@ -118,7 +120,7 @@ function makeFx(T) {
   function spawn(kind, [x0, y0, x1, y1], any) {
     const W = x1 - x0,
       H = y1 - y0,
-      cl = T.cell();
+      cl = wu();
     const p = { x: x0 + Math.random() * W, y: any ? y0 + Math.random() * H : y0 - 20, z: 0.5 + Math.random() * 0.5 };
     if (kind === 'storm') {
       p.vx = cl * 3;
@@ -185,11 +187,11 @@ function makeFx(T) {
       fq = Math.max(0, Math.min(1, Number(w.freq ?? 0.5))),
       gust = 1 + fq * 1.5 * Math.max(0, Math.sin(performance.now() / (2600 - fq * 1800))) ** 3,
       drift = ['fog', 'clouds', 'flies', 'ghosts', 'sparks'].includes(kind) ? 0.25 : 1,
-      wx = T.cell() * 8 * wind * gust * drift;
+      wx = wu() * 8 * wind * gust * drift;
     for (const p of P) {
       p.x += (p.vx * (kind === 'wind' || kind === 'blizzard' || kind === 'dust' ? gust : 1) + wx) * dt * p.z;
       p.y += p.vy * dt * p.z;
-      if (kind === 'snow') p.x += Math.sin(p.y * 0.03 + p.z * 9) * 0.4;
+      if (kind === 'snow') p.x += Math.sin(p.y * 0.03 + p.z * 9) * 0.01 * wu();
       if (kind === 'flies' || kind === 'ghosts' || kind === 'flock') {
         p.ph += dt * (kind === 'flock' ? 9 : 1.4);
         if (kind === 'flies') {
@@ -223,6 +225,7 @@ function makeFx(T) {
     else c.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
     c.closePath();
     c.clip();
+    const px = wu() / 40;
     // гроза: ливень и редкие вспышки молнии (холодный свет на всю зону)
     // частота явлений: молнии в грозе (от редких до частых)
     if (w.kind === 'storm' && Math.random() < dt * (0.05 + 0.9 * Math.max(0, Math.min(1, Number(w.freq ?? 0.3))))) TS.flashT = now;
@@ -232,10 +235,10 @@ function makeFx(T) {
     }
     if (w.kind === 'rain' || w.kind === 'storm' || w.kind === 'hail') {
       c.strokeStyle = w.kind === 'hail' ? 'rgba(220,238,255,.8)' : 'rgba(159,212,255,.55)';
-      c.lineWidth = w.kind === 'hail' ? 2.5 : 1.5;
+      c.lineWidth = (w.kind === 'hail' ? 2.5 : 1.5) * px;
       c.beginPath();
       const k = w.kind === 'hail' ? 0.012 : 0.03,
-        wx = T.cell() * 8 * (Number(w.wind) || 0);
+        wx = wu() * 8 * (Number(w.wind) || 0);
       for (const p of P) {
         c.moveTo(p.x, p.y);
         c.lineTo(p.x - (p.vx + wx) * k, p.y - p.vy * k);
@@ -243,16 +246,16 @@ function makeFx(T) {
       c.stroke();
     } else if (w.kind === 'wind') {
       c.strokeStyle = 'rgba(200,225,240,.22)';
-      c.lineWidth = 1.5;
+      c.lineWidth = 1.5 * px;
       c.beginPath();
       for (const p of P) {
         c.moveTo(p.x, p.y);
-        c.quadraticCurveTo(p.x - p.len / 2, p.y - 3 * p.z, p.x - p.len, p.y);
+        c.quadraticCurveTo(p.x - p.len / 2, p.y - 3 * p.z * px, p.x - p.len, p.y);
       }
       c.stroke();
     } else if (w.kind === 'dust') {
       c.strokeStyle = 'rgba(190,205,220,.35)';
-      c.lineWidth = 2;
+      c.lineWidth = 2 * px;
       c.beginPath();
       for (const p of P) {
         c.moveTo(p.x, p.y);
@@ -263,7 +266,7 @@ function makeFx(T) {
       c.globalCompositeOperation = 'lighter';
       for (const p of P) {
         const a = w.kind === 'flies' ? 0.4 + 0.6 * Math.abs(Math.sin(now / 500 + p.ph)) : 0.8,
-          r = (w.kind === 'flies' ? 4 : 2.5) * p.z;
+          r = (w.kind === 'flies' ? 4 : 2.5) * p.z * px;
         c.fillStyle = w.kind === 'flies' ? `rgba(150,255,220,${a})` : `rgba(120,220,255,${a})`;
         c.beginPath();
         c.arc(p.x, p.y, r, 0, 7);
@@ -282,10 +285,10 @@ function makeFx(T) {
       }
     } else if (w.kind === 'flock') {
       c.strokeStyle = 'rgba(10,18,30,.85)';
-      c.lineWidth = 2;
+      c.lineWidth = 2 * px;
       c.beginPath();
       for (const p of P) {
-        const s = 7 * p.z,
+        const s = 7 * p.z * px,
           f = Math.sin(p.ph) * s * 0.6;
         c.moveTo(p.x - s, p.y - f);
         c.lineTo(p.x, p.y);
@@ -296,8 +299,8 @@ function makeFx(T) {
       c.fillStyle = w.kind === 'ash' ? 'rgba(150,160,170,.75)' : 'rgba(234,246,255,.85)';
       c.beginPath();
       for (const p of P) {
-        c.moveTo(p.x + 3 * p.z, p.y);
-        c.arc(p.x, p.y, 3 * p.z, 0, 7);
+        c.moveTo(p.x + 2.2 * p.z * px, p.y);
+        c.arc(p.x, p.y, 2.2 * p.z * px, 0, 7);
       }
       c.fill();
     } else {

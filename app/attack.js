@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, Ammo, Basket, esc, sign, toast, uid } from './util.js';
+import { HTM, Ammo, Basket, esc, sfxShare, sign, toast, uid } from './util.js';
 import { Pop } from './table-pop.js';
 import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
@@ -840,13 +840,16 @@ function makeAttack(T) {
         tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
         roll = d6() + d6() + d6(),
         crit = roll <= 4 || (roll === 5 && tg >= 15) || (roll === 6 && tg >= 16),
-        hit = crit || (roll <= tg && roll < 17);
+        hit = crit || (roll <= tg && roll < 17),
+        // критический промах (Basic Set, с. 348): 18, 17 при навыке до 15, провал на 10 и больше
+        cfail = !crit && (roll === 18 || (roll === 17 && tg <= 15) || roll - tg >= 10);
+      if (cfail) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
       L.push(
         HTM`${AN}: 3d6 = ${roll} против ${tg}${auto ? ` (по цели ${sign(auto)})` : ''}${
           manMod ? ` (${MAN[am][0].toLowerCase()} ${sign(manMod)}${tg !== tg0 ? ', не выше 9' : ''})` : ''
         }\
           ${am === 'aoa_supp' && tg !== tg0 ? ` (огонь на подавление: не выше ${6 + rofB})` : ''}${extra ? ` (${extra})` : ''}${note} \
-          — ${crit ? 'критическое попадание' : hit ? 'попадание' : 'промах'}.`
+          — ${crit ? 'критическое попадание' : hit ? 'попадание' : cfail ? 'критический промах' : 'промах'}.`
       );
       if (fo.note) L.push(fo.note);
       // взрывная атака при промахе падает рядом: разброс на запас провала, не больше половины дистанции (Basic Set, с. 414)
@@ -1078,6 +1081,7 @@ function makeAttack(T) {
         if (roll === 1) deg = 0;
         if (autoCrit && deg === 2) deg = 3;
       }
+      if (deg === 0) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
       L.push(
         HTM`${AN}: d20 = ${roll}${advNote} ${sign(a.hit + bs)} = ${tot} против КД ${ac}${
           cov ? ` (укрытие +${cov}${MC && MC.why ? ': ' + MC.why : ''})` : ''

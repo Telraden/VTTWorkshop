@@ -132,10 +132,10 @@ async function home(v) {
       K = Campaign.calendarOf(S, B.id),
       t0 = CAMP_CAL[B.id] || { ...K.start, h: K.start.h ?? 8 };
     const box = Rules.modal(
-      HTM`<h2>Дата в игре: ${esc(B.name)}</h2><p class="muted">Одна дата на всех персонажей кампании: календарь каждого станет общим и покажет \
+      HTM`<h2>Дата в игре</h2><p><b>${esc(B.name)}</b></p><p class="muted">Одна дата на всех персонажей кампании: календарь каждого станет общим и покажет \
         эту дату. Дальше время, пропущенное у одного персонажа, идет у всех.</p>
         <div class="row gap"><label class="f">День<input type="number" min="1" data-cd="d" value="${t0.d}" style="width:5rem"></label>\
-        <label class="f">Месяц<select data-cd="m">${K.months
+        <label class="f">Месяц<select data-cd="m" style="min-width:9rem">${K.months
           .map((m, i) => `<option value="${i}"${i === t0.m ? ' selected' : ''}>${esc(m[0])}</option>`)
           .join('')}</select></label>\
         <label class="f">Год${K.era ? ' (' + esc(K.era) + ')' : ''}<input type="number" data-cd="y" value="${t0.y}" style="width:7rem"></label>\
@@ -852,8 +852,10 @@ async function home(v) {
     }
     if (b.dataset.hnew) {
       const B = Lore.book(b.dataset.hnew);
-      if (B.sys) return newChar(B.sys, B);
+      // у системы кампании есть сеттинги (GURPS → АвПП с расами и классами): выбор между ней и ее сеттингами
+      if (B.sys && !sys.some(y => y.base === B.sys)) return newChar(B.sys, B);
       state.newCamp = B.id;
+      state.pickOnly = B.sys || '';
       b = $('[data-pick="new"]', v);
     }
     if (b.dataset.open) {
@@ -868,6 +870,7 @@ async function home(v) {
           ...sys.filter(x => x.base && !sys.some(y => y.id === x.base)),
         ]
           .flatMap(x => [x, ...sys.filter(y => y.base === x.id)])
+          .filter(x => !state.pickOnly || x.id === state.pickOnly || x.base === state.pickOnly)
           .map(
             x =>
               HTM`<button type="button" class="sys${x.base ? ' sub' : ''}" data-sysgo="${x.id}"${ENGINES[x.engine] || kind === 'builder' ? '' : ' disabled'}>${icon(x.base ? 'map' : 'package')}\
@@ -883,6 +886,7 @@ async function home(v) {
           <p class="muted">Другие системы ставятся в «Системы и пакеты».</p>`,
         'wide'
       );
+      state.pickOnly = '';
       box.onclick = ev => {
         const t = ev.target.closest('[data-sysgo]');
         if (!t) return;

@@ -674,6 +674,10 @@ app.whenReady().then(() => {
           wiz: !!j.wiz,
           // копия персонажа из сетевой игры: хранится у ведущего
           net: j.netHost ? true : false,
+          // свой персонаж, принесенный в сетевую игру: у игрока он остается своим
+          ...(j.netMine ? { netMine: true } : {}),
+          // кто из игроков сетевой игры видит и может взять персонажа
+          ...(j.netAccess ? { netAccess: j.netAccess } : {}),
         };
       })
       .filter(Boolean)

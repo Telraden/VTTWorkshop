@@ -316,7 +316,7 @@ const GSheet = (() => {
                         const v = G.factF(S, D, f.k, f.v);
                         return `<div class="fact"${v !== String(f.v) ? ` title="${esc('В записи: ' + f.v)}"` : ''}><b>${esc(f.k)}</b>${esc(v)}</div>`;
                       })),
-                `<div class="fact" title="Технологический уровень (TL)"><b>ТУ</b>${D.tl}</div>`,
+                `<div class="fact" title="Технологический уровень (TL)"><b>ТУ</b>${D.tl ?? '—'}</div>`,
                 // очки под именем — только если в макете нет блока «Очки» (там те же числа и кнопка «+ очки»)
                 hasBlk('points') ? '' : ptsFacts(),
               ].join('')
@@ -592,7 +592,8 @@ const GSheet = (() => {
           .join('; '),
         bp = W.filter(w => w.parry != null).sort((p, q) => q.parry - p.parry)[0],
         parryWhy = bp ? `${G.ruName(S, 'e', { name: bp.item }) || bp.item}: ${bp.parryWhy || ''}` : '';
-      return HTM`<section class="blk"><h3>Защита и атаки</h3><div class="g-def"><div><small>Уклонение</small>${R('Уклонение', c.dodge, 'def', '', '', dodgeWhy)}</div>${
+      const mp = C && C.id ? (G$.ManPick ? G$.ManPick.html : () => '')(C.id) : '';
+      return HTM`<section class="blk"><h3>Защита и атаки</h3>${mp ? `<label class="f man-row"><small>Текущий маневр</small>${mp}</label>` : ''}<div class="g-def"><div><small>Уклонение</small>${R('Уклонение', c.dodge, 'def', '', '', dodgeWhy)}</div>${
         isFinite(best('parry'))
           ? `<div><small>Парирование</small>${R('Парирование', best('parry'), 'def', '', '', parryWhy)}</div>`
           : `<div title="Без оружия: против оружия −3, кроме колющих атак и парирования Дзюдо или Карате (Basic Set, с. 376)"><small>Парирование без оружия</small>${R('Парирование без оружия', G.defOf(S, D).parryU, 'def')}</div>`
@@ -1136,7 +1137,17 @@ const GSheet = (() => {
               : '<p class="muted">Ничего не найдено.</p>'
             : '<p class="muted">Пусто.</p>'
         }\
-        </section>`;
+        ${
+          G$.Craft && C
+            ? G$.Craft.html(
+                S,
+                D,
+                C,
+                () => save(),
+                () => rerender()
+              )
+            : ''
+        }</section>`;
     },
     texts: () =>
       blank

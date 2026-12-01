@@ -93,17 +93,26 @@ function applyOrigin(S, d) {
   }
   if (K) {
     K.traits.forEach(t => d.traits.push(trait(t, 'class', 'Класс: ' + K.name)));
-    K.skills.forEach(k =>
-      d.skills.push({
-        id: uid(),
-        name: k.name + (k.note ? ` (${k.note})` : ''),
-        difficulty: k.attr + '/' + k.diff,
-        points: k.pts,
-        tags: ['Класс: ' + K.name],
-        tpl: 'class',
-        ...(k.en ? { en: k.en } : {}),
-      })
-    );
+    // дворфы и гоблины берут огнестрел вместо лука (АвПП 7.1): Огнестрельное оружие (мушкет), ЛВ/Л
+    const gun = ['дворф', 'гоблин'].includes(o.race);
+    K.skills
+      .map(k =>
+        gun && k.en === 'Bow'
+          ? { name: 'Огнестрельное оружие', en: 'Guns', spec: 'Musket', attr: 'dx', diff: 'e', pts: k.pts, note: 'мушкет' }
+          : k
+      )
+      .forEach(k =>
+        d.skills.push({
+          id: uid(),
+          name: k.name + (k.note ? ` (${k.note})` : ''),
+          difficulty: k.attr + '/' + k.diff,
+          points: k.pts,
+          tags: ['Класс: ' + K.name],
+          tpl: 'class',
+          ...(k.en ? { en: k.en } : {}),
+          ...(k.spec ? { specialization: k.spec } : {}),
+        })
+      );
     const sets = K.spells || [],
       hasAlt = sets.some(x => x.alt),
       chosen = hasAlt ? sets.filter((x, n) => (x.alt || n === 0 ? n === Number(o.set || 0) : true)) : sets;
@@ -202,8 +211,47 @@ const cmpS = (c, have) => {
 const cmpN = (c, n) =>
   !c || !c.compare ? n >= 1 : ({ at_least: n >= c.qualifier, at_most: n <= c.qualifier, is: n === c.qualifier }[c.compare] ?? true);
 
+// английские названия записей персонажа: данные хранят английские (как GCS), но персонаж из другой программы мог прийти
+// с русскими — тогда название ищется в словаре names.json в обратную сторону
+const REV = new WeakMap();
+const enNames = (kind, name) => {
+  const nm = String(name || '');
+  if (!LAST_S || !/[А-Яа-яЁё]/.test(nm)) return [nm];
+  const N = (LAST_S.lib || {}).names || {};
+  let r = REV.get(N);
+  if (!r) {
+    r = {};
+    for (const k of ['t', 's', 'p']) {
+      r[k] = {};
+      for (const [en, ru] of Object.entries(N[k] || {})) r[k][String(ru).toLowerCase()] = en;
+    }
+    REV.set(N, r);
+  }
+  const m = nm.match(/^(.*?)(?: \((.*)\))?$/) || [],
+    full = r[kind][nm.toLowerCase()],
+    base =
+      r[kind][
+        String(m[1] || nm)
+          .trim()
+          .toLowerCase()
+      ];
+  return full ? [nm, full] : base ? [nm, base + (m[2] ? ` (${m[2]})` : '')] : [nm];
+};
+const cmpAny = (c, names) => names.some(n => cmpS(c, n));
+
+// требование с битыми полями (из чужого файла) не ломает лист: считается выполненным, в списке не показывается
 function preCheck(d, C, p) {
+  try {
+    return preCheck0(d, C, p);
+  } catch (e) {
+    console.warn('требование не разобрано', p, e);
+    return { ok: true, txt: '' };
+  }
+}
+function preCheck0(d, C, p) {
   if (!p) return { ok: true, txt: '' };
+  // требование только для части технологических уровней («при ТУ 8 и выше», «при ТУ до 4»): у других ТУ его нет
+  if (p.when_tl && !cmpN(p.when_tl, Number(d.tl) || 0)) return { ok: true, txt: '' };
   if (p.type === 'prereq_list') {
     const R = (p.prereqs || []).map(x => preCheck(d, C, x)).filter(r => r.txt);
     if (!R.length) return { ok: true, txt: '' };
@@ -219,7 +267,7 @@ function preCheck(d, C, p) {
         ? new Set(sp.flatMap(x => x.college || [])).size
         : sp.filter(x =>
             p.sub_type === 'name'
-              ? cmpS(p.qualifier, x.name)
+              ? cmpAny(p.qualifier, [x.name, x.en, ...enNames('p', x.name)])
               : p.sub_type === 'college'
                 ? (x.college || []).some(k => cmpS(p.qualifier, k))
                 : p.sub_type === 'tag'
@@ -239,33 +287,53 @@ function preCheck(d, C, p) {
   if (p.type === 'trait_prereq') {
     const hit = (d.traits || []).some(
       t =>
-        cmpS(p.name, t.name) &&
+        cmpAny(p.name, [t.name, t.en, ...enNames('t', t.name)]) &&
         (!p.level || cmpN(p.level, lv(t))) &&
-        cmpS(p.notes, [t.note, t.local_notes, ...(t.mods || []).filter(m => m.on).map(m => m.name)].filter(Boolean).join(' '))
+        // модификатор с пометкой (язык: «Written» + «Native») сравнивается как «Written (Native)», как в GCS
+        cmpS(
+          p.notes,
+          [
+            t.note,
+            t.local_notes,
+            ...(t.mods || []).filter(m => m.on).map(m => (m.note || m.notes ? `${m.name} (${m.note || m.notes})` : m.name)),
+          ]
+            .filter(Boolean)
+            .join(' ')
+        )
     );
-    const one = p.notes && p.notes.compare === 'contains' ? ` (${p.notes.qualifier})` : '';
+    // пометка из требования («Written (Native» в GCS без закрывающей скобки) — через двоеточие, скобки выровнены
+    const nq = p.notes && p.notes.compare === 'contains' ? String(p.notes.qualifier || '') : '',
+      one = nq ? `: ${nq}${(nq.match(/\(/g) || []).length > (nq.match(/\)/g) || []).length ? ')' : ''}` : '';
     return {
       ok: hit === (p.has !== false),
-      txt: (p.has === false ? 'нет черты ' : '') + `${p.name.qualifier}${p.level ? ' ' + p.level.qualifier : ''}${one}`,
+      txt:
+        (p.has === false ? 'нет черты ' : '') + `${(p.name || {}).qualifier || ''}${p.level ? ' ' + (p.level.qualifier ?? '') : ''}${one}`,
     };
   }
   if (p.type === 'attribute_prereq') {
     const v = (Number(C[p.which]) || 0) + (p.combined_with ? Number(C[p.combined_with]) || 0 : 0);
     return {
       ok: cmpN(p.qualifier, v),
-      txt: `${ANAME[p.which] || p.which}${p.combined_with ? ' + ' + (ANAME[p.combined_with] || p.combined_with) : ''} от ${p.qualifier.qualifier}`,
+      txt: `${ANAME[p.which] || p.which}${p.combined_with ? ' + ' + (ANAME[p.combined_with] || p.combined_with) : ''} от ${(p.qualifier || {}).qualifier ?? ''}`,
     };
   }
   if (p.type === 'skill_prereq') {
     // навык засчитывается и через навык-универсал («Наука!»), если в его списке covers есть нужный навык
     const fits = k => !p.level || cmpN(p.level, skillLevel(d, k, C).lvl || 0);
+    // профессия сеттинга засчитывается за навык GURPS, который она заменяет (АвПП: Кузнечное дело — за Кузнеца)
+    const RB = (LAST_S && LAST_S.lib && LAST_S.lib.replBy) || null,
+      alias = k => (RB ? [...RB].filter(([, e]) => e === k.en || e === k.name).map(([r]) => r.split('|')[0]) : []);
     const hit = (d.skills || []).some(
-      k => (cmpS(p.name, k.name) || (/!\s*$/.test(String(k.name || '')) && (k.covers || []).some(n => cmpS(p.name, n)))) && fits(k)
+      k =>
+        (cmpAny(p.name, [k.name, k.en, ...enNames('s', k.name), ...alias(k)]) ||
+          (/!\s*$/.test(String(k.name || '')) && (k.covers || []).some(n => cmpS(p.name, n)))) &&
+        fits(k)
     );
-    const q = String(p.name.qualifier || ''),
+    const q = String((p.name || {}).qualifier || ''),
       Q = q.replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase()),
-      ru = (LAST_S && GURPS4.ruName(LAST_S, 's', { name: Q })) || Q;
-    return { ok: hit === (p.has !== false), txt: `навык ${ru}${p.level ? ' от ' + p.level.qualifier : ''}` };
+      setSk = LAST_S && LAST_S.lib && (LAST_S.lib.skills || []).find(x => x.src === 'S' && x.en === Q),
+      ru = (setSk && setSk.name) || (LAST_S && GURPS4.ruName(LAST_S, 's', { name: Q })) || Q;
+    return { ok: hit === (p.has !== false), txt: `навык ${ru}${p.level ? ' от ' + (p.level.qualifier ?? '') : ''}` };
   }
   return { ok: true, txt: '' };
 }

@@ -992,24 +992,28 @@ function makeDraw(T) {
       seg = word || !T.hpSeg ? null : T.hpSeg(t),
       bars = word || seg != null ? [] : tokenBars(t);
     if (word) T.drawWord(t, word, cx, s);
+    // высота полоски: тонкая при любом размере клетки и масштабе — не больше 9% токена и 5 точек экрана, не меньше 2 точек
+    const bh = Math.max(2 / TS.view.s, Math.min(s * 0.09, 5 / TS.view.s)),
+      bstep = bh + Math.max(1 / TS.view.s, bh * 0.35),
+      bbot = t.y + s - bh - Math.max(1.5 / TS.view.s, s * 0.04);
     if (seg != null) {
       const bw = s * 0.8,
         gap = Math.max(1, s * 0.02),
         sw = (bw - gap * 3) / 4,
-        by = t.y + s - 8;
+        by = bbot;
       for (let i = 0; i < 4; i++) {
         TS.ctx.fillStyle = i < seg ? (seg <= 1 ? '#8f7bff' : '#5b8cff') : 'rgba(0,0,0,.7)';
-        TS.ctx.fillRect(cx - bw / 2 + i * (sw + gap), by, sw, 5);
+        TS.ctx.fillRect(cx - bw / 2 + i * (sw + gap), by, sw, bh);
       }
     }
     bars.forEach((b, i) => {
       const bw = s * 0.8,
         bx = cx - bw / 2,
-        by = t.y + s - 8 - i * 7;
+        by = bbot - i * bstep;
       TS.ctx.fillStyle = 'rgba(0,0,0,.7)';
-      TS.ctx.fillRect(bx, by, bw, 5);
+      TS.ctx.fillRect(bx, by, bw, bh);
       TS.ctx.fillStyle = b.color;
-      TS.ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, b.v / Math.max(1, b.max))), 5);
+      TS.ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, b.v / Math.max(1, b.max))), bh);
     });
     {
       // подпись читается при любом масштабе: не мельче 11 px на экране (13 px с «Крупными подписями»),

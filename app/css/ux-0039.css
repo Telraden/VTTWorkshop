@@ -229,3 +229,307 @@
 }
 .net-cols .net-cpick:hover { border-color: var(--ac); }
 .net-cols .net-cpick:focus-within { outline: 2px solid var(--ac); outline-offset: 2px; }
+
+/* мастер АвПП, «Раса» и «Класс»: компактные плитки — значок слева, название и строка «фракция · очки», значок фракции мелко */
+.wz-or .av-r { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.wz-or .av-r .sys {
+  grid-template-columns: 32px 1fr;
+  justify-items: start;
+  text-align: left;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+  padding: 6px 8px;
+  min-height: 0;
+}
+.wz-or .av-r .sys .av-ic { width: 32px; height: 32px; margin: 0; grid-column: 1; grid-row: 1 / span 2; }
+.wz-or > .sgrid.av-r .sys:not(.x) b { grid-column: 2; grid-row: 1; font-size: 0.9rem; line-height: 1.15; align-self: end; }
+body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; grid-row: 2; font-size: 0.72rem; line-height: 1.2; align-self: start; opacity: 0.8; }
+.wz-or .av-r .av-fc { width: 18px; height: 18px; right: 4px; top: 4px; opacity: 0.8; }
+/* черты шаблона: строка «название — очки», описание раскрывается */
+.av-tl2 { display: grid; gap: 0; margin: 4px 0 10px; }
+.av-tl2-h { margin-bottom: 4px; }
+.av-tlr { border-bottom: 1px solid var(--ln); }
+.av-tlr > summary { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; padding: 4px 0; cursor: pointer; list-style: none; }
+.av-tlr > summary::-webkit-details-marker { display: none; }
+.av-tlr > summary::before { content: '▸'; position: absolute; margin-left: -0.9em; opacity: 0.6; font-size: 0.75em; }
+.av-tlr[open] > summary::before { content: '▾'; }
+.av-tlr > summary { position: relative; padding-left: 0.9em; }
+.av-tlr > summary b { text-align: right; }
+.av-tlr > p { margin: 0 0 6px 0.9em; }
+.av-rlore { margin: 2px 0 8px; }
+.av-rlore > p { margin: 0 0 4px; }
+.av-rlore details { margin-bottom: 6px; }
+.av-sub { margin: 6px 0 2px; font-size: 0.9rem; opacity: 0.85; }
+.av-rfacts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 4px 0 6px; }
+.av-rfacts > div { display: contents; }
+.av-rfacts b { opacity: 0.75; font-weight: 600; }
+
+/* служебные сообщения синхронизации сетевой игры (net.js, netNote): внизу справа, мелко и полупрозрачно */
+#netNotes { position: fixed; right: 12px; bottom: 10px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; max-width: min(420px, 70vw); }
+.net-note { pointer-events: auto; display: flex; align-items: center; gap: 6px; font-size: 0.72rem; line-height: 1.3; color: var(--c-text-2, var(--mu)); background: rgba(10, 18, 24, 0.55); border: 1px solid rgba(127, 200, 230, 0.18); border-radius: 8px; padding: 4px 8px; opacity: 0.75; cursor: pointer; }
+.net-note:hover { opacity: 1; }
+.net-note svg.i { width: 0.9rem; height: 0.9rem; flex: none; color: var(--ac); }
+/* вкладка «Персонаж» игрока сетевой игры: персонажи игры и свои */
+.tb-plist { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; }
+.tb-plist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--ln); }
+.tb-actor-me { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.tb-actor-me .ava { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--c-panel-2, rgba(127, 200, 230, 0.1)); }
+.tb-actor-me .ava img { width: 100%; height: 100%; object-fit: cover; }
+/* 0.039d: ползунки — тонкая полоска с заливкой до значения, маленький бегунок, проценты и деления 0–100 */
+.rng {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+.rng > input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  grid-column: 1;
+  grid-row: 1;
+  cursor: pointer;
+}
+.rng > input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c-turquoise) var(--rng-p, 50%), var(--c-line-strong, var(--c-line)) var(--rng-p, 50%));
+}
+.rng > input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--c-text);
+  border: 2px solid var(--c-turquoise);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-bg) 60%, transparent);
+  transition: transform 0.12s;
+}
+.rng > input[type='range']:hover::-webkit-slider-thumb,
+.rng > input[type='range']:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.rng > input[type='range']:focus-visible {
+  outline: none;
+}
+.rng > input[type='range']:focus-visible::-webkit-slider-runnable-track {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-turquoise) 40%, transparent);
+}
+.rng > input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.rng-v {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 2.6em;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+.rng-t {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 3px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--c-text-3, var(--c-text-2));
+  opacity: 0.75;
+  pointer-events: none;
+}
+.rng-t i {
+  position: relative;
+  width: 0;
+  display: flex;
+  justify-content: center;
+  font-style: normal;
+  padding-top: 4px;
+}
+.rng-t i::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: currentColor;
+}
+.rng-t i:first-child {
+  justify-content: flex-start;
+}
+.rng-t i:last-child {
+  justify-content: flex-end;
+}
+/* 0.039d: меню раскрасок — одна кнопка с текущей, по щелчку раскраски по группам */
+.thm-menu {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 0.8rem;
+}
+.thm-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.thm-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.thm-menu > summary > .theme,
+.thm-menu > summary > .thm-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-panel-2);
+}
+.thm-menu > summary:hover > :is(.theme, .thm-cur),
+.thm-menu[open] > summary > :is(.theme, .thm-cur) {
+  border-color: var(--c-turquoise);
+}
+.thm-cur .sw {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+}
+.thm-caret {
+  color: var(--c-text-2);
+  transition: transform 0.15s;
+}
+.thm-menu[open] .thm-caret {
+  transform: rotate(180deg);
+}
+.thm-pop {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 4px);
+  left: 0;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(60vh, 30rem);
+  overflow: auto;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-panel-1);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.thm-g + .thm-g {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--c-line);
+}
+.thm-g > b {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: var(--fs-ui-sm, 12px);
+  color: var(--c-text-2);
+  font-weight: 600;
+}
+.thm-g .themes {
+  margin-bottom: 0;
+  gap: 0.35rem;
+}
+.thm-g .theme {
+  padding: 0.3rem 0.55rem;
+  font-size: var(--fs-ui-sm, 12px);
+}
+/* 0.039d: карточка броска в чате компактнее — кубики и итог в одной строке, цель рядом с названием */
+.chat .ch-fx.ch-row { justify-content: flex-start; gap: 0.4rem; padding: 0.15rem 0.45rem; }
+.chat .ch-fx.ch-row .ch-faces { flex: 1 1 auto; justify-content: flex-start; }
+.chat .ch-fx.ch-row .ch-total { margin-left: auto; font-size: 1.15rem; line-height: 1.25; min-width: 0; color: var(--c-text); }
+.chat .ch-title { margin: 0.05rem 0 0.2rem; }
+.chat .ch-tgt { margin-left: 0.35rem; color: var(--c-text); font-weight: 600; }
+.chat .ch-ver { margin-top: 0.1rem; }
+/* 0.039d: текущий маневр в трекере, листе и мини-листе */
+.man-pick { width: auto; max-width: 100%; min-width: 0; }
+.man-pick.sm { padding: 0.1rem 0.35rem; font-size: var(--fs-ui-xs, 11px); height: auto; line-height: 1.4; }
+.tb-ct-man { margin: 0.1rem 0; min-width: 0; }
+.tb-ct-man .man-pick { width: 100%; }
+.man-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.man-row .man-pick { max-width: 18rem; }
+.q-man { display: inline-block; margin-left: 0.4rem; vertical-align: middle; }
+.q-man .man-pick { max-width: 11rem; }
+/* 0.039d: окна стола перетаскиваются за заголовок */
+.tb-pop:not(.sheet) > .tb-pop-h { cursor: move; user-select: none; }
+.tb.fv .tb-l > h3:first-child { cursor: move; user-select: none; }
+.tb-topg { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 0.3rem; max-height: 16rem; overflow: auto; margin-top: 0.3rem; }
+.tb-topi { aspect-ratio: 1; padding: 2px; border: 1px solid var(--c-line); border-radius: 6px; background: var(--c-panel-2); display: grid; place-items: center; font-size: 10px; color: var(--c-text-2); }
+.tb-topi img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tb-topi.on, .tb-topi:hover { border-color: var(--c-turquoise); }
+/* 0.039d: раса в мастере АвПП — разделы «Описание», «Лор», «Черты шаблона», сворачиваются */
+.av-sec { border: 1px solid var(--c-line); border-radius: 8px; padding: 0 0.6rem; margin: 0 0 0.5rem; background: color-mix(in srgb, var(--c-panel-2) 45%, transparent); }
+.av-sec > summary { cursor: pointer; padding: 0.4rem 0; font-weight: 600; color: var(--c-text); list-style: none; display: flex; align-items: center; gap: 0.4rem; }
+.av-sec > summary::-webkit-details-marker { display: none; }
+.av-sec > summary::before { content: '▸'; color: var(--c-text-2); transition: transform 0.15s; }
+.av-sec[open] > summary::before { transform: rotate(90deg); }
+.av-sec[open] { padding-bottom: 0.5rem; }
+.av-sec .av-rlore p { margin: 0 0 0.4rem; }
+/* 0.039d: сводка партии */
+.tb-psum { width: 100%; border-collapse: collapse; margin: 0.2rem 0 0.4rem; font-variant-numeric: tabular-nums; }
+.tb-psum th, .tb-psum td { padding: 0.15rem 0.3rem; border-bottom: 1px solid var(--c-line); text-align: right; white-space: nowrap; }
+.tb-psum th:first-child, .tb-psum td:first-child { text-align: left; white-space: normal; }
+.tb-psum th { color: var(--c-text-2); font-weight: 600; }
+.netp-pop .net-card { margin: 0; border: 0; padding: 0; background: none; }
+.netp-pop .net-card > h2 { display: none; }
+/* 0.039d: чужой закрепленный персонаж у игрока — только портрет и внешность */
+.tb-looks { display: grid; gap: 0.3rem; margin-bottom: 0.5rem; }
+.tb-look { border: 1px solid var(--c-line); border-radius: 8px; padding: 0.25rem 0.45rem; }
+.tb-look > summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none; }
+.tb-look > summary::-webkit-details-marker { display: none; }
+.tb-look .ava { width: 2rem; height: 2rem; border-radius: 50%; overflow: hidden; background: var(--c-panel-2); flex: none; }
+.tb-look .ava img { width: 100%; height: 100%; object-fit: cover; }
+.tb-look .av-rfacts { margin-top: 0.35rem; }
+/* 0.039d: у игрока пропала связь с ведущим */
+body.net-off::after {
+  content: 'Нет связи с ведущим — переподключаюсь. Ходы и правки дойдут после восстановления связи';
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  max-width: calc(100vw - 32px);
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--c-crimson, #e0566a);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c-panel-1) 92%, transparent);
+  color: var(--c-text);
+  font-size: 12px;
+  pointer-events: none;
+}
+/* 0.039d: ремесло АвПП в блоке «Снаряжение» */
+.craft { margin-top: 0.8rem; border-top: 1px solid var(--c-line); padding-top: 0.5rem; }
+.craft > summary { cursor: pointer; font-weight: 600; font-size: 1rem; }
+.cf-profs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.3rem 0; }
+.cf-p { border: 1px solid var(--c-line); border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 12px; }
+.cf-opts { align-items: flex-end; flex-wrap: wrap; }
+.cf-opts select { width: auto; }
+.cf-list { width: 100%; border-collapse: collapse; margin: 0.3rem 0; }
+.cf-list td { padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--c-line); vertical-align: middle; }
+.cf-list td:last-child { white-space: nowrap; text-align: right; }
+.cf-list .ok { color: var(--c-success, #4be08a); }
+.cf-list .bad { color: var(--c-crimson, #e0566a); }
+.cf-add select, .cf-own select { flex: 1 1 10rem; min-width: 0; width: auto; }
+/* 0.039d: лавка — технологический уровень */
+.g-tl { align-items: flex-end; flex-wrap: wrap; margin: 0.3rem 0; }
+.g-tl label { flex: 1 1 12rem; }
+.g-tl input[type='range'] { accent-color: var(--c-turquoise); height: 14px; padding: 0; border: 0; background: none; }

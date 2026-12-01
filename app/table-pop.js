@@ -33,6 +33,12 @@ function place() {
     return;
   }
   el.style.maxHeight = vh - 2 * M + 'px';
+  // окно перетащили за заголовок — остается там, где его оставили (только не выходит за край)
+  if (cur.moved) {
+    el.style.left = Math.round(clamp(parseFloat(el.style.left) || 0, M, vw - M - el.offsetWidth)) + 'px';
+    el.style.top = Math.round(clamp(parseFloat(el.style.top) || 0, M, vh - M - el.offsetHeight)) + 'px';
+    return;
+  }
   const r = (cur.rect = rectOf(cur.anchor) || cur.rect || rectOf(null)),
     w = el.offsetWidth,
     h = el.offsetHeight;
@@ -92,6 +98,27 @@ function open(anchor, html, opt = {}) {
   document.body.appendChild(el);
   cur = { el, anchor, opt, rect: r0 };
   el.addEventListener('click', e => e.target.closest('[data-popx]') && close());
+  // перетаскивание за заголовок
+  el.querySelector('.tb-pop-h').addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button') || el.classList.contains('sheet')) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect(),
+      dx = e.clientX - r.left,
+      dy = e.clientY - r.top;
+    const mv = ev => {
+      if (!cur || cur.el !== el) return;
+      cur.moved = true;
+      el.style.left = ev.clientX - dx + 'px';
+      el.style.top = ev.clientY - dy + 'px';
+      place();
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+  });
   // раскрыли «Подробнее»: окно стало выше — место пересчитывается
   el.addEventListener('toggle', place, true);
   if (typeof ResizeObserver !== 'undefined') {

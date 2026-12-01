@@ -110,7 +110,8 @@ function setEffect(T, it, q, m) {
     Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !isW));
   if (Qr) {
     r.q = Qr.id;
-    r.mult *= Qr.mult;
+    // легендарное (АвПП): не продается — цены нет, множитель не применяется
+    if (Qr.mult != null) r.mult *= Qr.mult;
     if (isW) {
       r.wsk += Qr.wsk || 0;
       add(Qr.dmg);
@@ -194,6 +195,7 @@ const GR = {
   bar(S) {
     const T = tables(S);
     return HTM`<div class="gr-bar" title="${esc(T.src || '')}"><span class="gr-l">Качество</span><span class="gr-q">${T.quality
+      .filter(x => !x.nosale)
       .map(
         x =>
           `<button type="button" class="gr-c${SEL.q === x.id ? ' on' : ''}" data-grq="${x.id}" ${x.color ? ` style="--gr:${x.color}"` : ''} title="${esc(

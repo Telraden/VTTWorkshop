@@ -3,6 +3,11 @@ import {
   HTM,
   $,
   UI_KEYS,
+  UI_PRESETS,
+  presetCols,
+  themeMenu,
+  uiEffective,
+  uiPreset,
   appTheme,
   applyUiColors,
   askText,
@@ -57,6 +62,22 @@ function about(v) {
           .map(([k, n]) => `<label class="f">${n}<select data-uif="${k}">${opts(F[k])}</select></label>`)
           .join('')}</div></details>`;
     })()}
+    <h3>Раскраска интерфейса</h3>${(() => {
+      const P = uiPreset(),
+        sw = c =>
+          `<span class="sw" style="background:linear-gradient(135deg, ${c.bg || 'var(--c-bg)'} 50%, ${c.turquoise || 'var(--c-turquoise)'} 50%)"></span>`,
+        pb = k =>
+          `<button type="button" class="theme${P === k ? ' on' : ''}" data-uipreset="${k}">${sw(k === 'fav' ? {} : presetCols(k))}${esc(UI_PRESETS[k].name)}</button>`,
+        items = [
+          ...Object.keys(UI_PRESETS).map(k => ({ group: 'Готовые', html: pb(k) })),
+          ...UI_THEMES.map(t => ({
+            group: 'Мои темы интерфейса',
+            html: HTM`<button type="button" class="theme" data-uiload="${t.id}">${sw(t.colors)}${esc(t.name)}<span class="x" data-uidel="${t.id}" title="Удалить">×</span></button>`,
+          })),
+        ],
+        cur = `<span class="thm-cur">${sw(P === 'fav' ? {} : uiEffective())}${esc(P ? UI_PRESETS[P].name : 'Свои цвета')}</span>`;
+      return `<div class="row gap">${themeMenu(cur, items, 'Раскраска интерфейса')}</div>`;
+    })()}
     <h3>Свои цвета интерфейса</h3>\
     <p class="muted">Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки (подсветка, рамки, наведение) подбираются сами. Цвета \
     листа персонажа настраиваются у персонажа во вкладке «Экспорт» → «Оформление».</p>
@@ -71,18 +92,6 @@ function about(v) {
     <button type="button" class="btn ghost sm" data-uireset="1">Сбросить</button><button type="button" class="btn ghost sm" data-uisave="1">Сохранить как \
     тему</button>\
     </div>
-    ${
-      UI_THEMES.length
-        ? HTM`<h3>Мои темы интерфейса</h3><div class="themes">${UI_THEMES.map(
-            t =>
-              HTM`<button type="button" class="theme" data-uiload="${t.id}" style="background:${t.colors.bg || ''};color:${t.colors.text || ''};border-color:${t.colors.turquoise || ''}\
-                ">\
-                <span class="sw" style="background:${t.colors.turquoise || ''}"></span>${esc(t.name)}<span class="x" data-uidel="${t.id}" title="Удалить">×</span>\
-                </button>`
-          ).join('')}\
-          </div>`
-        : ''
-    }\
     </section>
     \
     <section class="blk">\
@@ -92,7 +101,14 @@ function about(v) {
     <button type="button" class="btn" data-icolib="1">${icon('search')}Открыть библиотеку</button><button type="button" class="btn ghost" data-icoimp="file">${icon('import')}\
     Добавить \
     архив или картинки</button>\
-    <button type="button" class="btn ghost" data-icoimp="folder">Добавить папку</button></div></section>
+    <button type="button" class="btn ghost" data-icoimp="folder">Добавить папку</button></div>\
+    <label class="chk"><input type="checkbox" data-avmono="1"${(() => {
+      try {
+        return localStorage.getItem('vtt:avMono') === '1' ? ' checked' : '';
+      } catch (e) {
+        return '';
+      }
+    })()}><span>Одноцветные значки рас, классов и фракций АвПП (без цветов WoW)</span></label></section>
     <section class="blk"><h2>Вид и вкладки</h2>\
     <label class="chk"><input type="checkbox" id="uiDense"${UI.dense ? ' checked' : ''}><span>Компактный вид: меньше отступы и шрифт, на главной — плитки без пояснений.</span></label>
     <p class="muted small" style="margin:.6rem 0 .3rem">Вкладки персонажа в верхней строке. «Лист» и «Создание» показаны всегда.</p>
@@ -167,8 +183,18 @@ function about(v) {
       toast('Шрифт приложения изменен');
       return about(v);
     }
+    if (t.dataset.avmono) {
+      try {
+        localStorage.setItem('vtt:avMono', t.checked ? '1' : '0');
+      } catch (e) {
+        /* без хранилища — до перезапуска как было */
+      }
+      return toast(t.checked ? 'Значки АвПП: одноцветные' : 'Значки АвПП: цвета WoW');
+    }
     if (t.dataset.uic) {
-      const c = uiColors() || {};
+      // правка поверх «Базового» и других готовых начинается с их цветов, а не с бирюзовой
+      const P = uiPreset(),
+        c = { ...(P && P !== 'fav' ? presetCols(P) : uiColors() || {}) };
       c[t.dataset.uic] = t.value;
       uiColors(c);
       about(v);
@@ -191,13 +217,20 @@ function about(v) {
     }
     if (b.dataset.uimode) {
       appTheme(b.dataset.uimode);
-      applyUiColors(uiColors());
+      applyUiColors(uiEffective());
       return about(v);
     }
     if (b.dataset.uicx) {
       const c = uiColors() || {};
       delete c[b.dataset.uicx];
       uiColors(Object.keys(c).length ? c : null);
+      return about(v);
+    }
+    if (b.dataset.uipreset) {
+      const k = b.dataset.uipreset;
+      uiColors(k === 'base' ? null : k === 'fav' ? {} : { ...presetCols(k) });
+      b.closest('details')?.removeAttribute('open');
+      toast('Раскраска: ' + UI_PRESETS[k].name);
       return about(v);
     }
     if (b.dataset.uireset) {

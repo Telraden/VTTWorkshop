@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, toast, uiIcon, uid } from './util.js';
-import { TS, enterScene, netOwn, combatOrder } from './table-state.js';
+import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder } from './table-state.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
@@ -1079,7 +1079,10 @@ const Table = (() => {
       if (TS.store.camp) s.camp = TS.store.camp;
       TS.store.scenes.push(s);
     }
+    // та же сцена (стол открыли снова): выделенный токен остается выделенным
+    const keep = TS.sc && TS.sc.id === s.id && TS.sel && TS.sel.id;
     enterScene(s);
+    if (keep) TS.sel = s.tokens.find(t => t.id === keep) || null;
     needThen();
   };
   // net — стол ведущего у игрока в сетевой игре ({ scene, chars }): свои сцены игрока не загружаются и не сохраняются
@@ -1176,7 +1179,7 @@ const Table = (() => {
       ).join('')}\
       </div>
       <div class="tb-sub"></div>
-      <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}></aside>
+      <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}${TS.ui.lpos ? ` style="left:${TS.ui.lpos[0]}px;top:${TS.ui.lpos[1]}px"` : ''}></aside>
       <div class="tb-hot" role="toolbar" aria-label="Панель быстрых действий"></div>
       <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" title="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">Колесо — масштаб, правая кнопка — карта и меню токена</span>\
       <div class="tb-hf" id="tbHintFull" role="tooltip"><b>Мышь и клавиши</b><ul>\
@@ -1398,14 +1401,14 @@ const Table = (() => {
   function turnNotice(sc) {
     const C = sc.combat,
       a = C.active && sc.tokens.find(t => t.id === C.active);
-    if (a && netOwn(a)) {
+    if (a && netMine(a)) {
       turnBanner('Ваш ход', a.name || '');
       return chime();
     }
     const L = combatOrder(sc),
       i = L.findIndex(x => x.tid === C.active),
       nx = i >= 0 && L.length > 1 ? sc.tokens.find(t => t.id === L[(i + 1) % L.length].tid) : null;
-    if (nx && netOwn(nx)) toast(`Вы следующий: ${nx.name || 'ваш токен'}`);
+    if (nx && netMine(nx)) toast(`Вы следующий: ${nx.name || 'ваш токен'}`);
   }
   function turnBanner(big, small) {
     const host = TS.cv && TS.cv.parentElement;
@@ -1495,9 +1498,14 @@ const Table = (() => {
       for (const t of TS.sc.tokens) {
         const o = by(t.id);
         if (!o) continue;
-        if (netOwn(t)) {
+        if (netMine(t)) {
           const f = {};
           for (const k of NET_FIELDS) if (!same(t[k], o[k])) f[k] = t[k] ?? null;
+          // движение запрещено ведущим — место токена не уходит
+          if (!netOwn(t)) {
+            delete f.x;
+            delete f.y;
+          }
           if (Object.keys(f).length) api.netPatch({ sid: TS.sc.id, tokenId: t.id, f });
         } else if (t.hp && o.hp && Number(t.hp.v) !== Number(o.hp.v)) {
           // урон или лечение чужой цели (атака игрока): решает ведущий
@@ -1510,14 +1518,14 @@ const Table = (() => {
       for (const r of L) {
         const r0 = L0.find(x => x.tid === r.tid),
           t = TS.sc.tokens.find(q => q.id === r.tid);
-        if (r0 && t && netOwn(t) && r.init !== r0.init) api.netPatch({ sid: TS.sc.id, tokenId: t.id, init: r.init });
+        if (r0 && t && netMine(t) && r.init !== r0.init) api.netPatch({ sid: TS.sc.id, tokenId: t.id, init: r.init });
       }
       // урон или лечение чужого персонажа (у его токена своих хитов нет — они в листе)
       const H0 = TS.netChp || {},
         H1 = charHp();
       for (const [id, v] of Object.entries(H1)) {
         const t = TS.sc.tokens.find(q => q.id === id);
-        if (t && !netOwn(t) && H0[id] != null && v !== H0[id])
+        if (t && !netMine(t) && H0[id] != null && v !== H0[id])
           api.netPatch({ sid: TS.sc.id, tokenId: id, hp: v - H0[id], log: TS.lastAtk || '' });
       }
       TS.netChp = H1;
@@ -1760,7 +1768,7 @@ const Table = (() => {
       if (!TS.cv) return;
       const mx = TS.cv.clientWidth / 2,
         my = TS.cv.clientHeight / 2,
-        ns = Math.max(0.1, Math.min(4, TS.view.s * k));
+        ns = clampZoom(TS.view.s * k);
       TS.view.x = mx - ((mx - TS.view.x) * ns) / TS.view.s;
       TS.view.y = my - ((my - TS.view.y) * ns) / TS.view.s;
       TS.view.s = ns;
@@ -1812,6 +1820,23 @@ const Table = (() => {
   }
   // добавить токен на активную сцену извне (хроника, мастерская токенов), без открытого стола
   async function addExternal(o) {
+    // стол открыт (у ведущего): токен идет в открытую сцену, иначе запись с диска потом перезаписал бы открытый стол
+    if (TS.sc && TS.store && !TS.player && !TS.netp && TS.root && TS.root.isConnected) {
+      const c = cell(),
+        n = TS.sc.tokens.length;
+      TS.sc.tokens.push({
+        id: uid(),
+        size: 1,
+        x: (2 + (n % 8)) * c,
+        y: (2 + Math.floor(n / 8)) * c,
+        vision: { dark: 0 },
+        light: { dim: 0 },
+        ...o,
+      });
+      save();
+      draw();
+      return TS.sc.name;
+    }
     const st = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
     if (!st.scenes.length) {
       const s = blankScene('Первая сцена');
@@ -1968,6 +1993,7 @@ const Table = (() => {
     owners,
     openNet,
     netOwn,
+    netMine,
     // функции стола для модулей удобств: напоминания хода, заготовки сцены (save, draw, panel, tc, multi)
     kit: T,
     // для проверок: все разделы панелей открыты, список сцен вместе с настройками сцены, все поля трекера

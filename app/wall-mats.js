@@ -143,6 +143,13 @@ let HAVE = null;
     document.dispatchEvent(new CustomEvent('vtt-tex'));
   })
   .catch(() => (HAVE = null));
+// картинки наборов с видом сверху (мебель и свет): для выбора вида предмета обстановки
+const kitTops = (kit = '') =>
+  HAVE
+    ? [...HAVE]
+        .filter(p => /^assets\/kits\/[^/]+\/top\/(furniture|lights|decor)\//.test(p) && (!kit || p.startsWith(`assets/kits/${kit}/`)))
+        .sort()
+    : [];
 function tex(path) {
   if (!HAVE || !HAVE.has(path)) return null;
   let r = IMG.get(path);
@@ -171,4 +178,4 @@ function pattern(c, im) {
   if (!m.has(im)) m.set(im, c.createPattern(im, 'repeat'));
   return m.get(im);
 }
-export { MATS, FLOORS, matOf, stats, tex, wallTex, floorTex, vfxTex, pattern };
+export { MATS, FLOORS, matOf, stats, tex, kitTops, wallTex, floorTex, vfxTex, pattern };

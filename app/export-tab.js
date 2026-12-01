@@ -7,7 +7,7 @@ import {
   fontChoices,
   SH_KEYS,
   USER_THEMES,
-  allThemes,
+  sheetThemeMenu,
   themeOf,
   applyFont,
   askText,
@@ -105,24 +105,7 @@ function exportTab(root, c, S, E, save) {
     </div>
     \
     </section>\
-    <section class="blk"><h2>Оформление</h2><h3>Тема листа</h3><div class="themes">${allThemes()
-      .map(
-        t =>
-          HTM`<button type="button" class="theme${(c.theme || 'sea-night') === t.id ? ' on' : ''}" data-theme-pick="${t.id}" data-sheet="${sheetTheme(t.id)}"${
-            t.colors
-              ? ` style="${Object.entries(t.colors)
-                  .filter(([k]) => SH_KEYS.some(x => x[0] === k))
-                  .map(([k, v]) => `--sh-${k}:${v}`)
-                  .join(';')}"`
-              : ''
-          }\
-            >\
-            <span class="sw"></span>${esc(t.name)}${
-              t.colors && !t.preset ? `<span class="x" data-utdel="${t.id}" title="Удалить тему">×</span>` : ''
-            }</button>`
-      )
-      .join('')}\
-    </div>
+    <section class="blk"><h2>Оформление</h2><h3>Тема листа</h3>${sheetThemeMenu(c.theme, 'theme-pick', true)}
     \
     <h3>Свои цвета</h3>\
     <p class="muted">Эти цвета меняются только у этого персонажа, поверх темы. Пустое поле — цвет из темы.</p>

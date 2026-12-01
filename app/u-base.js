@@ -132,7 +132,21 @@ function h(html) {
 // путь для url("…") в style: кодируются только опасные знаки (кавычки, скобки, \, &, ;, < >) — иначе путь вроде
 // «Hunter's Mark.svg» ломал бы правило; уже закодированные пути (%20 от icoSrc) не трогаются. more — только готовые атрибуты
 const cssUrl = src => String(src).replace(/["'()\\&;<>]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
-const icoTag = (src, cls = 'ico', more = '') =>
+// значки рас, классов и фракций АвПП: цветные (по WoW) или одноцветные — настройка «Иконки»
+const avMono = () => {
+  try {
+    return localStorage.getItem('vtt:avMono') === '1';
+  } catch (e) {
+    return false;
+  }
+};
+const avIco = src =>
+  avMono() ? String(src || '').replace(/systems\/avpp\/art\/(races|classes|factions)\//, 'systems/avpp/art/mono/$1/') : src;
+const icoTag = (src0, cls = 'ico', more = '') => {
+  const src = avIco(src0);
+  return icoTag0(src, cls, more);
+};
+const icoTag0 = (src, cls = 'ico', more = '') =>
   /\.svg(\?|$)/i.test(String(src || ''))
     ? `<span class="${cls} ico-m" aria-hidden="true" style="--i:url(&quot;${cssUrl(src)}&quot;)"${more}></span>`
     : `<img class="${cls}" src="${esc(src)}" alt=""${more}>`;
@@ -565,6 +579,18 @@ function sfx(file, vol = 0.5, key = '') {
     /* без звука */
   }
 }
+// Звук действия на столе (выстрел, взмах, заклинание, перезарядка, кубы, провал): у ведущего в сетевой игре — и у игроков.
+// Скрытый бросок (видимость не «Открыто») звук игрокам не отдает: по звуку провала угадывался бы результат
+function sfxShare(file, vol = 0.5, key = '') {
+  sfx(file, vol, key);
+  try {
+    if (G$.SFX_PRIVATE || typeof api === 'undefined' || !api.netSfx) return;
+    if (key && G$.Qol && (G$.Qol.get('sfxAll') === false || G$.Qol.get(key) === false)) return;
+    api.netSfx({ b: file, vol: Math.min(1, vol * 1.6) });
+  } catch (e) {
+    /* без сети */
+  }
+}
 // Подгонка под физические пиксели. Масштаб Windows (125%, 150%) и масштаб приложения дают дробные пиксели: ряды одинаковых
 // ячеек выходят разной ширины, рамки — то в один, то в два физических пикселя. snapPx — значение в CSS px, кратное
 // физическому пикселю; alignTo сдвигает абсолютно поставленный el (left в px) так, чтобы левый край ref лег на целый пиксель
@@ -581,6 +607,7 @@ function alignTo(el, ref) {
 }
 export {
   sfx,
+  sfxShare,
   snapPx,
   alignTo,
   emblem,
@@ -611,3 +638,83 @@ export {
   toast,
   uid,
 };
+
+// ползунки везде: тонкая полоска, текущее значение в процентах и деления 0, 25, 50, 75, 100 под ней.
+// Ползунок оборачивается в span.rng (события всплывают как раньше); data-nopct — без процентов
+const rngPct = r => {
+  const lo = Number(r.min || 0),
+    hi = Number(r.max || 100),
+    v = Number(r.value);
+  return hi > lo ? Math.round(((v - lo) / (hi - lo)) * 100) : 0;
+};
+const rngWrap = r => {
+  if (r.closest('.rng') || r.dataset.nopct !== undefined) return;
+  const w = document.createElement('span');
+  w.className = 'rng';
+  r.before(w);
+  w.append(r);
+  w.insertAdjacentHTML(
+    'beforeend',
+    '<span class="rng-v"></span><span class="rng-t" aria-hidden="true"><i>0</i><i>25</i><i>50</i><i>75</i><i>100</i></span>'
+  );
+  const show = () => {
+    const p = rngPct(r);
+    w.querySelector('.rng-v').textContent = p + '%';
+    r.style.setProperty('--rng-p', p + '%');
+  };
+  show();
+  r.addEventListener('input', show);
+  // значение, поставленное из кода
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(r, 'value', {
+    configurable: true,
+    get: () => d.get.call(r),
+    set: v => {
+      d.set.call(r, v);
+      show();
+    },
+  });
+};
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const scan = n => {
+    if (n.nodeType !== 1) return;
+    if (n.matches('input[type=range]')) rngWrap(n);
+    n.querySelectorAll && n.querySelectorAll('input[type=range]').forEach(rngWrap);
+  };
+  const start = () => {
+    scan(document.body);
+    new MutationObserver(L => L.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start);
+}
+
+// всплывающие меню (details с выпадающей частью поверх страницы) закрываются щелчком мимо них — везде в приложении.
+// Раскрывающиеся разделы внутри страницы (выпадающая часть в потоке) не трогаются
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      for (const d of document.querySelectorAll('details[open]')) {
+        if (d.contains(e.target)) continue;
+        const pop = d.querySelector(':scope > :not(summary)');
+        if (!pop) continue;
+        const pos = getComputedStyle(pop).position;
+        if (pos === 'absolute' || pos === 'fixed') d.removeAttribute('open');
+      }
+    },
+    true
+  );
+
+// заголовок окна в одну строку: полный текст — в подсказке (длинные обрезаются многоточием)
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const tip = n => {
+    if (n.nodeType !== 1) return;
+    const L = n.matches('.mdl-b > h2') ? [n] : n.querySelectorAll ? n.querySelectorAll('.mdl-b > h2') : [];
+    L.forEach(h => !h.title && (h.title = h.textContent.trim()));
+  };
+  const go = () =>
+    new MutationObserver(M => M.forEach(m => m.addedNodes.forEach(tip))).observe(document.body, { childList: true, subtree: true });
+  if (document.body) go();
+  else document.addEventListener('DOMContentLoaded', go);
+}

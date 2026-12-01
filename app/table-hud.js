@@ -1,4 +1,4 @@
-import { TS, combatOrder } from './table-state.js';
+import { TS, combatOrder, netMine } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, esc, icon, toast } from './util.js';
 import { Conds } from './conds.js';
@@ -282,6 +282,8 @@ function makeHud(T) {
       pal = pal === k ? '' : k;
       return draw();
     }
+    // игрок: состояния и маневр — только у своего токена; чужим их ставит ведущий
+    if ((b.dataset.hcnd || b.dataset.hman !== undefined) && TS.netp && !netMine(t)) return toast('Это делает ведущий');
     if (b.dataset.hcnd) {
       const H = holder(t),
         id = b.dataset.hcnd;

@@ -1,7 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk } from './util.js';
 import { partsHTML, LOC_SHORT } from './u-dice.js';
-import { applyHurt, safeHurt, defOptions } from './dmg-apply.js';
+import { applyHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (u-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -227,9 +227,10 @@ function card(m) {
     return HTM`<li class="ch-m ch-roll sec" data-chmsg="${esc(m.id)}">${head(m, vb)}<div class="ch-title">Скрытый бросок</div><div class="ch-res"><b class="ch-total">???</b></div><small class="muted">Результат видит ${m.vis === 'blind' ? 'только ведущий' : 'ведущий'}</small></li>`;
   if (m.kind === 'roll')
     return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
-      <div class="ch-title">${esc(m.title || '')}</div>${modsRow(m)}\
-      <div class="ch-box ch-fx">${m.expr ? `<span class="ch-expr">${esc(m.expr)}</span>` : ''}<span class="ch-faces">${m.parts || ''}</span></div>\
-      <div class="ch-box ch-res"><b class="ch-total">${esc(String(m.total))}</b></div>${
+      <div class="ch-title">${esc(m.title || '')}${
+        m.tgt && (m.tgtN || tgtName(m.tgt)) ? `<span class="ch-tgt" title="Цель">→ ${esc(m.tgtN || tgtName(m.tgt))}</span>` : ''
+      }</div>${modsRow(m)}\
+      <div class="ch-box ch-fx ch-row">${m.expr ? `<span class="ch-expr">${esc(m.expr)}</span>` : ''}<span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${
         m.verdict ? `<div class="ch-ver ${/провал/i.test(m.verdict) ? 'bad' : 'ok'}">${esc(m.verdict)}</div>` : ''
       }${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}${
         // свой скрытый бросок: открыть всем (у игроков «??? скрыто» сменится результатом)
@@ -252,6 +253,18 @@ function card(m) {
   return HTM`<li class="ch-m ${cls}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, badge)}<div class="ch-txt">${m.kind === 'me' ? `<i>${esc(m.who)} ${esc(m.text)}</i>` : esc(m.text)}</div></li>`;
 }
 async function speakers() {
+  // игрок в сетевой игре говорит только от своего персонажа (ведущий подставит то же имя у себя)
+  try {
+    const st = api.netStatus ? await api.netStatus() : null;
+    if (st && st.client && st.client.on && !(st.host && st.host.on)) {
+      const ch = st.client.charId && (st.client.chars || []).find(x => x.id === st.client.charId),
+        me = (ch && ch.name) || st.client.name || 'Игрок';
+      speaker = me;
+      return [me];
+    }
+  } catch (e) {
+    /* без сети — как обычно */
+  }
   const L = [];
   try {
     (await api.charList()).forEach(c => c.name && L.push(c.name));
@@ -418,6 +431,7 @@ document.addEventListener('vtt-roll', e => {
     ...(r.tgt
       ? {
           tgt: String(r.tgt).slice(0, 40),
+          tgtN: String(r.tgtN || tgtName(r.tgt) || '').slice(0, 60),
           atk: String(r.atk || '').slice(0, 40),
           rng: ['t', 'ts'].includes(r.rng) ? r.rng : r.rng ? 1 : 0,
           nat: r.nat ? 1 : 0,

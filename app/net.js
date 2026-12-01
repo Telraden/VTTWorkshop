@@ -87,6 +87,8 @@ async function refresh() {
   // стол ведущего: кольца цвета игрока у токенов их персонажей
   if (G$.Table && G$.Table.owners) G$.Table.owners(st.host.on ? st.host.players : []);
   draw();
+  // открыто окно партии на столе — обновить и его
+  if (popRoot() && G$.TablePop && st.client.on) G$.TablePop.fill(`<div class="netp-pop">${journalHtml(st.client)}</div>`);
 }
 const copyBtn = v =>
   `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}" title="Скопировать">${icon('copy')}Копировать</button>`;
@@ -397,6 +399,7 @@ function clientHtml() {
           ${off.length ? `<p class="muted small">Ведущий не разрешил: ${esc(off.join('; '))}.</p>` : ''}\
           `
         : HTM`<h3>Выбери персонажа</h3><ul class="net-ch">${(C.chars || [])
+            .filter(x => !x.limited)
             .map(
               x =>
                 HTM`<li><button type="button" class="btn ghost" data-netpick="${esc(x.id)}"${x.taken ? ' disabled' : ''}>${esc(x.name)}${
@@ -405,7 +408,7 @@ function clientHtml() {
             )
             .join(
               ''
-            )}</ul>${(C.chars || []).length ? '' : '<p class="muted small">У ведущего нет персонажей для этой игры — попроси его создать или добавить тебя в кампанию.</p>'}`
+            )}</ul>${(C.chars || []).filter(x => !x.limited).length ? '' : '<p class="muted small">У ведущего нет персонажей для этой игры — попроси его создать или добавить тебя в кампанию.</p>'}`
     }
     <div class="row gap"><button type="button" class="btn ghost sm" data-net="leave">Отключиться</button></div></section>${me ? journalHtml(C) : ''}`;
 }
@@ -441,8 +444,23 @@ function draw() {
 }
 const val = k => ($(`[data-netf="${k}"]`, root) || {}).value || '';
 // выбранный предмет в списке: номер и название (по названию ведущий найдет вещь, если список успел сдвинуться)
+// игрок: окно партии у токена партии на столе (тот же журнал: состав, общий инвентарь, взять и положить)
+const popRoot = () => document.querySelector('.netp-pop');
+const scope = () => popRoot() || root;
+async function partyPop(at) {
+  if (!st || !st.client || !st.client.on) {
+    st = await api.netStatus();
+    if (!st.client.on) return false;
+  }
+  await refresh();
+  const P = G$.TablePop;
+  if (!P) return false;
+  const box = P.open(at, `<div class="netp-pop">${journalHtml(st.client)}</div>`, { title: 'Партия', id: 'netparty', cls: 'ti-pop' });
+  if (box) box.addEventListener('click', onClick);
+  return true;
+}
 const pickItem = sel => {
-  const s = $(sel, root),
+  const s = $(sel, scope()),
     o = s && s.selectedOptions[0];
   return o ? { idx: Number(s.value), name: o.dataset.n || '' } : null;
 };
@@ -452,7 +470,7 @@ async function req(q, okText) {
 }
 async function onClick(e) {
   const b = e.target.closest('button');
-  if (!b || !root || !root.contains(b)) return;
+  if (!b || !((root && root.contains(b)) || b.closest('.netp-pop'))) return;
   const ds = b.dataset;
   try {
     // готовый вариант цвета — в палитру
@@ -586,7 +604,7 @@ async function onClick(e) {
     refresh();
   }
 }
-const val2 = sel => Number(($(sel, root) || {}).value) || 1;
+const val2 = sel => Number(($(sel, scope()) || {}).value) || 1;
 // галочки разрешений у ведущего
 async function onChange(e) {
   const t = e.target;
@@ -800,6 +818,27 @@ function moveToken(e) {
   if (T.kit && T.kit.save) T.kit.save();
   if (T.kit && T.kit.draw) T.kit.draw();
 }
+// служебные сообщения синхронизации (затертая правка, забранный персонаж): внизу в углу мелко и полупрозрачно, со значком
+// синхронизации; сами гаснут через 10 с, наведение мыши их задерживает, щелчок закрывает
+function netNote(text) {
+  let box = document.getElementById('netNotes');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'netNotes';
+    box.setAttribute('aria-live', 'polite');
+    document.body.appendChild(box);
+  }
+  const n = document.createElement('div');
+  n.className = 'net-note';
+  n.innerHTML = `${icon('update')}<span>${esc(text)}</span>`;
+  n.title = 'Синхронизация сетевой игры. Щелчок — закрыть';
+  n.onclick = () => n.remove();
+  box.appendChild(n);
+  while (box.children.length > 4) box.firstChild.remove();
+  let t = setTimeout(() => n.remove(), 10000);
+  n.onmouseenter = () => clearTimeout(t);
+  n.onmouseleave = () => (t = setTimeout(() => n.remove(), 4000));
+}
 // ведущий закрыл правку листа: поля своего листа не принимают ввод (правку все равно отклонил бы ведущий)
 document.addEventListener(
   'focusin',
@@ -815,10 +854,15 @@ document.addEventListener(
   },
   true
 );
+// игрок: связь с ведущим пропала (идет переподключение) — плашка на экране, ходы и правки до ведущего пока не доходят
+if (has())
+  api.onNet(e => {
+    if (e.type === 'client' && e.status) document.body.classList.toggle('net-off', !!(e.status.on && e.status.state === 'нет связи'));
+  });
 if (has())
   api.onNet(e => {
     if (e.type === 'chat' && e.m && G$.Chat) return G$.Chat.add(e.m, !st.host.on);
-    if (e.type === 'toast' && e.text) return toast(String(e.text).slice(0, 300));
+    if (e.type === 'toast' && e.text) return netNote(String(e.text).slice(0, 300));
     // пропущенный чат после (пере)подключения: записи с теми же id не дублируются
     if (e.type === 'chatlog' && G$.Chat) {
       for (const m of e.list || []) G$.Chat.add({ ...m, net: m.net || 'ведущий' }, true);
@@ -878,6 +922,18 @@ if (has())
       // затерла бы ходы, записанные мимо стола. Ведущему — подсказка, что игрок просит
       if (!G$.state || G$.state.view !== 'table' || !sc || (e.sid && e.sid !== sc.id))
         return toast(`${e.name || 'Игрок'} просит действие на сцене, которая у вас не открыта`);
+      // игрок просит поставить токен своего персонажа (вкладка «Персонаж»): один токен на сцену, в точку его взгляда
+      const pm = String(e.id || '').match(/^place:(-?\d+),(-?\d+)$/);
+      if (pm) {
+        if (!e.charId || !K) return;
+        if (sc.tokens.some(t => t.charId === e.charId)) return toast(`${e.name || 'Игрок'}: токен уже на сцене`);
+        (async () => {
+          await K.need([e.charId]);
+          K.multi.dropAdd(e.charId, '', Number(pm[1]), Number(pm[2]));
+          toast(`${e.name || 'Игрок'} поставил токен своего персонажа`);
+        })().catch(err => console.error(err));
+        return;
+      }
       // вещи на карте: взять из контейнера или с пола своему персонажу, убрать вещь с пола в контейнер
       const tm = String(e.id || '').match(/^(take|stash):([^:]+):([^:]+)(?::(.*))?$/);
       if (tm) {
@@ -917,6 +973,18 @@ if (has())
     if (e.type === 'turn') return applyTurn(e);
     if (e.type === 'join') toast(`${e.name} подключается к игре`);
     if (e.type === 'pick') toast(`${e.name} играет за: ${e.charName}`);
+    // игрок принес персонажа: у ведущего список персонажей стола и главной перечитывается
+    if (e.type === 'roster') {
+      const T = G$.Table;
+      if (T && T._dbg && T._dbg().ts) {
+        api.charList().then(L => {
+          T._dbg().ts.roster = L;
+          if (T.kit && T.kit.side) T.kit.side.render('actors');
+        });
+      }
+      if (G$.state && G$.state.view === 'home' && G$.go) G$.go('home');
+      return;
+    }
     if (e.type === 'leave') toast(`${e.name} отключился`);
     if (e.type === 'err') toast(e.text, 'bad');
     if (e.type === 'bye') toast(e.text, 'bad');
@@ -935,6 +1003,7 @@ document.addEventListener('click', onClick);
 document.addEventListener('change', onChange);
 
 const Net = {
+  partyPop,
   open(el) {
     root = el;
     draw();

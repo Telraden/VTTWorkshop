@@ -1,4 +1,4 @@
-import { TS, combatOrder, dropToken } from './table-state.js';
+import { TS, combatOrder, dropToken, netMine } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, Basket, askText, clone, imgX, rollAny, toast, uid, askOk } from './util.js';
 import { Enc } from './table-enc.js';
@@ -57,7 +57,52 @@ function makeEvents(T) {
   // нажатия кнопок в панелях и на полотне стола
   // стол игрока в сетевой игре: разрешенные кнопки (как права игрока в Foundry); остальное делает ведущий
   const NETP_OK =
-    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tov|tcsk|hslot|hset|thbsk)$/;
+    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tov|tcsk|hslot|hset|thbsk|tactpick|tactup|tactplace|tactme|topen|tquick|tptake|tpput|tpopen)$/;
+  // панель «Добавить на сцену» слева: закрывается щелчком по карте, сменой инструмента и щелчком мимо нее
+  function closeLeft() {
+    if (!ui.left) return;
+    ui.left = false;
+    const l = $('.tb-l', TS.root);
+    if (l) l.hidden = true;
+    const bt = $('[data-tui="left"]', TS.root);
+    if (bt) bt.classList.remove('on');
+  }
+  // панель «Добавить на сцену» можно перетащить за заголовок; место запоминается
+  document.addEventListener('pointerdown', e => {
+    const hd = e.button === 0 && e.target.closest && e.target.closest('.tb.fv .tb-l > h3:first-child');
+    if (!hd) return;
+    const l = hd.parentElement,
+      box = l.offsetParent || l.parentElement,
+      R = box.getBoundingClientRect(),
+      r = l.getBoundingClientRect(),
+      dx = e.clientX - r.left,
+      dy = e.clientY - r.top;
+    e.preventDefault();
+    const mv = ev => {
+      const x = Math.max(0, Math.min(R.width - r.width, ev.clientX - R.left - dx)),
+        y = Math.max(0, Math.min(R.height - 40, ev.clientY - R.top - dy));
+      l.style.left = x + 'px';
+      l.style.top = y + 'px';
+      ui.lpos = [Math.round(x), Math.round(y)];
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+  });
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (!ui.left || !TS.root || !TS.root.isConnected) return;
+      const l = $('.tb-l', TS.root);
+      if (!l || l.hidden || l.contains(e.target) || e.target.closest('[data-tui="left"],[data-tfirst]')) return;
+      // перетаскивание из панели на карту начинается внутри панели — сюда не попадает
+      if (TS.root.contains(e.target) || e.target === TS.cv) closeLeft();
+    },
+    true
+  );
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
@@ -65,10 +110,19 @@ function makeEvents(T) {
       const keys = Object.keys(b.dataset).filter(k => /^[th]/.test(k));
       if (keys.length && !keys.some(k => NETP_OK.test(k))) return toast('Это делает ведущий');
       if (b.dataset.ttool && !['select', 'measure', 'ping'].includes(b.dataset.ttool)) return toast('Это делает ведущий');
+      // лист со стола — только своего персонажа
+      if ((b.dataset.topen || b.dataset.tquick) && (b.dataset.topen || b.dataset.tquick) !== TS.netChar)
+        return toast('Лист чужого персонажа открывает ведущий');
+      // бросок инициативы — только за свои строки трекера
+      if (b.dataset.tcroll) {
+        const r = TS.sc.combat && TS.sc.combat.list.find(x => x.tid === b.dataset.tcroll || x.id === b.dataset.tcroll);
+        const t = r && TS.sc.tokens.find(q => q.id === r.tid);
+        if (r && !netMine(t)) return toast('Инициативу этого участника бросает ведущий');
+      }
       // «Следующий» у игрока — закончить свой ход: ведущий передаст ход дальше
       if (b.dataset.tcnext || b.dataset.tcnext2) {
         const A = TS.sc.combat && TS.sc.combat.active && TS.sc.tokens.find(q => q.id === TS.sc.combat.active);
-        if (!A || !T.netOwn(A)) return toast('Ход передает ведущий — сейчас ход не твоего токена');
+        if (!A || !netMine(A)) return toast('Ход передает ведущий — сейчас ход не твоего токена');
         if (api.netTurn) api.netTurn({ tokenId: A.id });
         return toast('Ход закончен — ведущий передаст его дальше');
       }
@@ -185,6 +239,16 @@ function makeEvents(T) {
       if (bt) bt.classList.add('on');
       return;
     }
+    // картинка сверху для предмета обстановки
+    if (b.dataset.tptop !== undefined && TS.sel && TS.sel.prop) {
+      if (b.dataset.tptop) TS.sel.prop.top = b.dataset.tptop;
+      else delete TS.sel.prop.top;
+      save();
+      panel();
+      return draw();
+    }
+    // смена инструмента закрывает панель «Добавить на сцену»
+    if (b.dataset.ttool && ui.left) closeLeft();
     if (b.dataset.tui) {
       const k = b.dataset.tui;
       ui[k] = !ui[k];
@@ -1020,8 +1084,26 @@ function makeEvents(T) {
     }
   }
   // поля ввода панелей: fin — значение введено окончательно (change), иначе идет набор (input)
+  // игрок: у чужого токена поля только для чтения (имя, хиты, сторона, лут…); у своего — маневр, защиты, цель, инициатива и т. п.
+  const NETP_FIELD =
+    /^(tt[a-z0-9]+|tdef|tloc|tcov|tshots|tatk|tcinit|tset|tui|tsearch|hslot|chspk|cman|tpopen|tptopkit|tpwho|tpn|tpi|tqg|tlwho)$/;
   function onField(e, fin) {
     const t = e.target;
+    if (TS.netp && t.dataset) {
+      const keys = Object.keys(t.dataset).filter(k => /^[tch]/.test(k));
+      if (keys.length && !keys.some(k => NETP_FIELD.test(k))) {
+        if (fin) {
+          toast('Это делает ведущий');
+          panel();
+        }
+        return;
+      }
+      if (t.dataset.tcinit) {
+        const r = TS.sc.combat && TS.sc.combat.list.find(x => x.tid === t.dataset.tcinit);
+        if (r && !netMine(TS.sc.tokens.find(q => q.id === r.tid)))
+          return fin && (toast('Инициативу этого участника меняет ведущий'), panel());
+      }
+    }
     // боевая встреча из списка
     if (t.dataset.tencsel) {
       if (Enc.go(t.value)) {
@@ -1443,6 +1525,28 @@ function makeEvents(T) {
     if (t.dataset.tl && TS.selLight) {
       TS.selLight[t.dataset.tl] = Number(t.value) || 0;
       TS.dirtyVis = true;
+      save();
+      return draw();
+    }
+    if (t.dataset.tptopkit) {
+      TS.ui.topKit = t.value;
+      return panel();
+    }
+    // вид предмета: рисунок или схема сверху
+    if (TS.sel && TS.sel.prop && t.dataset.tpview) {
+      if (t.value) TS.sel.prop.view = t.value;
+      else delete TS.sel.prop.view;
+      save();
+      panel();
+      return draw();
+    }
+    // привязка к сетке у предмета: флажок включен — к клеткам, снят — свободно (поле free)
+    if (TS.sel && t.dataset.tt === 'snapg') {
+      if (t.checked) {
+        delete TS.sel.free;
+        TS.sel.x = Math.round(TS.sel.x / T.cell()) * T.cell();
+        TS.sel.y = Math.round(TS.sel.y / T.cell()) * T.cell();
+      } else TS.sel.free = true;
       save();
       return draw();
     }

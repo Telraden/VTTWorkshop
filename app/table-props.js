@@ -1,6 +1,18 @@
 import { TS } from './table-state.js';
 import { Props } from './props.js';
 import { tex } from './wall-mats.js';
+// стиль предмета → набор города с картинками сверху
+const KIT_OF = {
+  wood: 'humans',
+  orc: 'orcs',
+  undead: 'undead',
+  nelf: 'nelf',
+  belf: 'belf',
+  draenei: 'draenei',
+  goblin: 'goblins',
+  stone: 'dwarves',
+  human: 'humans',
+};
 // Обстановка на столе: рисунок предмета (картинка по материалу или заглушка), поворот по направлению токена,
 // перевернутый стол — низкая стена-укрытие вдоль него (высота — половина клетки в единицах сцены).
 // VTT Workshop © Sardor Isakhodjaev
@@ -23,19 +35,60 @@ function img(p) {
   }
   return null;
 }
+// размеры предмета на карте: перевернутый (столешница на ребре) — узкая полоса вдоль длинной стороны, там же стена-укрытие
+const FLIP_K = 0.32;
+function dims(p, cell) {
+  let w = (p.w || 1) * cell,
+    h = (p.h || 1) * cell;
+  if (p.flip) {
+    if (w >= h) h *= FLIP_K;
+    else w *= FLIP_K;
+  }
+  return [w, h];
+}
 function draw(c, t, cx, cy, cell) {
   const p = t.prop,
-    w = (p.w || 1) * cell,
-    h = (p.h || 1) * cell,
-    a = (((Number(t.face) || 0) + (p.flip ? 90 : 0)) * Math.PI) / 180,
-    im = img(p),
+    [w, h] = dims(p, cell),
+    a = ((Number(t.face) || 0) * Math.PI) / 180,
+    // вид: рисунок (арт сбоку) или сверху: выбранная картинка набора, иначе схема
+    top = (p.view || (TS.sc && TS.sc.propView) || 'art') === 'top',
+    im = top ? (p.top ? tex(p.top) : null) : img(p),
     k = 1 / TS.view.s;
   c.save();
   c.translate(cx, cy);
   c.rotate(a);
-  if (im) {
-    const k = Math.min(w / im.width, h / im.height) * 1.08;
-    c.drawImage(im, (-im.width * k) / 2, (-im.height * k) / 2, im.width * k, im.height * k);
+  if (!im && p.id.startsWith('light-')) {
+    // огонь сверху: чаша (по материалу) и свечение
+    const r = Math.min(w, h) * 0.42;
+    c.fillStyle = MAT_COL[p.mat] || '#3b434c';
+    c.strokeStyle = 'rgba(220,236,245,.55)';
+    c.lineWidth = 1.2 * k;
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r * 0.8);
+    g.addColorStop(0, 'rgba(235,250,255,.95)');
+    g.addColorStop(0.35, 'rgba(120,220,255,.85)');
+    g.addColorStop(1, 'rgba(40,110,180,0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+    c.fill();
+  } else if (im) {
+    // перевернутый: картинка сжата поперек длинной стороны (вид сверху на опрокинутый стол)
+    const W0 = (p.w || 1) * cell,
+      H0 = (p.h || 1) * cell,
+      k0 = Math.min(W0 / im.width, H0 / im.height) * 1.08,
+      sx = p.flip && W0 < H0 ? FLIP_K : 1,
+      sy = p.flip && W0 >= H0 ? FLIP_K : 1;
+    if (p.flip) {
+      c.save();
+      c.shadowColor = 'rgba(0,0,0,.55)';
+      c.shadowBlur = 6 * k;
+    }
+    c.drawImage(im, (-im.width * k0 * sx) / 2, (-im.height * k0 * sy) / 2, im.width * k0 * sx, im.height * k0 * sy);
+    if (p.flip) c.restore();
   } else {
     // заглушка: прямоугольник цвета материала и название
     c.fillStyle = MAT_COL[p.mat] || '#5a6570';
@@ -182,11 +235,13 @@ function at(x, y, cell) {
     const p = t.prop,
       cx = t.x + (t.size * cell) / 2,
       cy = t.y + (t.size * cell) / 2,
-      a = (-((Number(t.face) || 0) + (p.flip ? 90 : 0)) * Math.PI) / 180,
+      a = (-(Number(t.face) || 0) * Math.PI) / 180,
       lx = (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a),
-      ly = (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a);
-    return Math.abs(lx) <= ((p.w || 1) * cell) / 2 && Math.abs(ly) <= ((p.h || 1) * cell) / 2;
+      ly = (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a),
+      [w, h] = dims(p, cell);
+    // узкую полосу перевернутого легче попасть с запасом
+    return Math.abs(lx) <= Math.max(w, cell * 0.3) / 2 && Math.abs(ly) <= Math.max(h, cell * 0.3) / 2;
   });
 }
-const TableProps = { draw, flipSync, at };
+const TableProps = { draw, flipSync, at, KIT_OF };
 export { TableProps };

@@ -1,24 +1,5 @@
 import { G$, reg } from './reg.js';
-import {
-  HTM,
-  $,
-  $$,
-  Dice,
-  SH_KEYS,
-  allThemes,
-  applyFont,
-  cleanChar,
-  clone,
-  esc,
-  h,
-  icon,
-  setBg,
-  setTheme,
-  sheetTheme,
-  toast,
-  uid,
-  askOk,
-} from './util.js';
+import { HTM, $, $$, Dice, sheetThemeMenu, applyFont, cleanChar, clone, esc, h, icon, setBg, setTheme, toast, uid, askOk } from './util.js';
 import { Icons } from './icons.js';
 import { Tpl } from './tpl.js';
 import { Sheet } from './sheet.js';
@@ -116,7 +97,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.039c', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.039d', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -161,7 +142,24 @@ function topAct(html) {
 const NAV = { back: [], fwd: [], busy: false };
 let Side = null; // боковая панель листа (side-panel.js), создается в конце файла
 const NAV_KEYS = ['view', 'charId', 'tab', 'sys', 'tokChar', 'loreBook', 'lorePage', 'chronBook', 'chronSec', 'chronCur', 'tableCamp'];
-const navSnap = () => Object.fromEntries(NAV_KEYS.map(k => [k, state[k] ?? null]));
+// кампания открытого стола: вкладка и история запоминают ее, чтобы при возврате открылся тот же стол, а не общий
+let lastTableCamp;
+const tableCampNow = () => {
+  try {
+    const st = G$.Table && G$.Table._dbg && G$.Table._dbg().store;
+    return st ? st.camp || '' : undefined;
+  } catch (e) {
+    return undefined;
+  }
+};
+const navSnap = () => {
+  const o = Object.fromEntries(NAV_KEYS.map(k => [k, state[k] ?? null]));
+  if (o.view === 'table') {
+    const c = tableCampNow();
+    if (c !== undefined) o.tableCamp = lastTableCamp = c;
+  }
+  return o;
+};
 const navSame = (a, b) => NAV_KEYS.every(k => (a[k] ?? null) === (b[k] ?? null));
 // запомнить текущее место перед переходом
 function navPush() {
@@ -258,10 +256,14 @@ async function render() {
     crumbs(['Стол']);
     topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
     v.innerHTML = '<div class="cv wide tbwrap" id="cv"></div>';
-    const tc = state.tableCamp;
-    state.tableCamp = undefined;
     // игрок в сетевой игре: стол ведущего с правами игрока (свои сцены вернутся, когда он отключится)
     const ns = G$.Net && G$.Net.status && G$.Net.status();
+    // какой стол открыть: заданная кампания, иначе та, что была открыта в этой вкладке, иначе кампания идущей игры
+    let tc = state.tableCamp ?? undefined;
+    if (tc === undefined) tc = lastTableCamp;
+    if (tc === undefined && ns && ns.host && ns.host.on && ns.host.campId) tc = ns.host.campId;
+    state.tableCamp = undefined;
+    if (tc !== undefined) lastTableCamp = tc;
     if (ns && ns.client && ns.client.on && !(ns.host && ns.host.on) && Table.openNet) return Table.openNet($('#cv'));
     return Table.open($('#cv'), tc);
   }
@@ -636,6 +638,25 @@ function sideArt(v, c, S) {
     true
   );
   v.appendChild(box);
+  // эмблемы — только в свободном поле слева от листа: открытая справа панель («Добавить», компендиум) сдвигает лист
+  // влево, и тогда эмблемы легли бы поверх таблиц — в этом случае они прячутся
+  const fit = () => {
+    if (!box.isConnected) return (ro.disconnect(), document.removeEventListener('transitionend', late));
+    const xs = [...v.children].filter(e => e !== box && e.offsetWidth > 200).map(e => e.getBoundingClientRect().left);
+    // правый край эмблем меряется без скрытия (в том же кадре, без отрисовки) и сравнивается с левым краем листа
+    box.classList.remove('no-room');
+    const r = box.getBoundingClientRect();
+    box.classList.toggle('no-room', !xs.length || r.left < 0 || r.right + 12 > Math.min(...xs));
+  };
+  const ro = new ResizeObserver(() => requestAnimationFrame(fit));
+  ro.observe(v);
+  ro.observe(document.body);
+  for (const e of v.children) if (e !== box) ro.observe(e);
+  // боковая панель выезжает с анимацией и сдвигает лист без смены размеров — проверка и после нее
+  const late = () => setTimeout(fit, 350);
+  document.addEventListener('transitionend', late);
+  new MutationObserver((_, mo) => (box.isConnected ? late() : mo.disconnect())).observe(document.body, { childList: true });
+  requestAnimationFrame(fit);
 }
 
 // ---------- персонаж ----------
@@ -925,21 +946,7 @@ async function charView(v) {
     if ((state.step || 'name') === 'name')
       root.after(
         h(
-          HTM`<details class="blk wz-theme"><summary><h3>Цветовая схема листа</h3></summary><div class="themes">${allThemes()
-            .map(
-              t =>
-                HTM`<button type="button" class="theme${(c.theme || 'sea-night') === t.id ? ' on' : ''}" data-wtheme="${t.id}" data-sheet="${sheetTheme(t.id)}"${
-                  t.colors
-                    ? ` style="${Object.entries(t.colors)
-                        .filter(([k]) => SH_KEYS.some(x => x[0] === k))
-                        .map(([k, v]) => `--sh-${k}:${v}`)
-                        .join(';')}"`
-                    : ''
-                }><span class="sw"></span>${esc(t.name)}</button>`
-            )
-            .join(
-              ''
-            )}</div><p class="muted small">Схему можно поменять потом, а цвета настроить по одному во вкладке «Экспорт».</p></details>`
+          HTM`<details class="blk wz-theme"><summary><h3>Цветовая схема листа</h3></summary>${sheetThemeMenu(c.theme, 'wtheme')}<p class="muted small">Схему можно поменять потом, а цвета настроить по одному во вкладке «Экспорт».</p></details>`
         )
       );
   }

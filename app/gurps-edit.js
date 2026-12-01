@@ -43,11 +43,15 @@ const VAR = 'Вариант';
 const keyOf = (t, m) =>
   m.grp !== undefined
     ? m.grp || 'solo|' + m.name + '|' + (m.note || m.notes || '')
-    : /доли кубика/.test(m.name)
-      ? 'Доли кубика'
-      : t && !(Number(t.base_points) || 0) && flat(m.adj)
-        ? VAR
-        : grpKey(m.name);
+    : /^(Spoken|Written)$/.test(m.name)
+      ? m.name === 'Spoken'
+        ? 'Речь'
+        : 'Письмо'
+      : /доли кубика/.test(m.name)
+        ? 'Доли кубика'
+        : t && !(Number(t.base_points) || 0) && flat(m.adj)
+          ? VAR
+          : grpKey(m.name);
 function groups(mods, t) {
   const by = new Map();
   mods.forEach((m, i) => {
