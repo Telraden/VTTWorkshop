@@ -147,15 +147,15 @@ GURPS4.injury = o => {
   // школа урона АвПП (9.3–9.4): сопротивление школе снимает N после СП; слабость умножает прошедший урон; неуязвимость — 0
   if (o.simm) {
     pen = 0;
-    note.push('эта школа не вредит');
+    note.push(o.sname ? `школа «${o.sname}» не вредит` : 'эта школа не вредит');
   } else {
     if (Number(o.sres) > 0 && pen > 0) {
       pen = Math.max(0, pen - Number(o.sres));
-      note.push(`сопротивление школе ${o.sres}`);
+      note.push(`сопротивление школе${o.sname ? ` «${o.sname}»` : ''} ${o.sres}`);
     }
     if (Number(o.svuln) > 1 && pen > 0) {
       pen *= Number(o.svuln);
-      note.push(`слабость к школе ×${o.svuln}`);
+      note.push(`слабость к школе${o.sname ? ` «${o.sname}»` : ''} ×${o.svuln}`);
     }
   }
   const WM = { cut: 1.5, imp: 2, 'pi-': 0.5, pi: 1, 'pi+': 1.5, 'pi++': 2 };

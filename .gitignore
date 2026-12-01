@@ -24,3 +24,5 @@ design/ui-audit/
 design/foundry-modules/modules/
 tools/tests/m3x-dialogs-*.txt
 tools/tests/sweep*-*.png
+
+tools/tests/out/

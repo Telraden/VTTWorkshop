@@ -223,6 +223,26 @@ const PORT = 30991;
       }),
       take
     );
+    // окно партии у токена партии на столе игрока: состав, общий инвентарь, «Взять» кнопкой
+    const pop = await p.evaluate(async () => {
+      const okp = await VTT.Net.partyPop({ x: 400, y: 300 });
+      await new Promise(r => setTimeout(r, 400));
+      const b = document.querySelector('.netp-pop');
+      return { okp, text: b ? b.innerText : '', take: !!(b && b.querySelector('[data-nettake]')) };
+    });
+    ok(
+      'окно партии у игрока: состав и общий лут',
+      pop.okp && /Веревка/.test(pop.text) && pop.take,
+      pop.text.slice(0, 160).replace(/\n/g, ' / ')
+    );
+    if (pop.take) {
+      await p.click('.netp-pop [data-nettake]');
+      ok(
+        '«Взять» в окне партии забирает вещь',
+        await wait(async () => !(await p.evaluate(() => api.netStatus())).client.party.stash.some(x => x.name === 'Веревка'))
+      );
+      await p.keyboard.press('Escape');
+    }
     const fi = await p.evaluate(async () => (await api.charLoad('n-hero')).data.equip.findIndex(x => x.name === 'Факел'));
     const gv = await p.evaluate(
       i => api.netReq({ op: 'give', to: 'n-mage', idx: i, name: 'Факел', n: 1 }).then(String, e => 'ERR ' + e.message),

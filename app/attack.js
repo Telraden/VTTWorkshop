@@ -948,7 +948,7 @@ function makeAttack(T) {
           const SC = G$.AvSchools ? G$.AvSchools.forHit(t, g, ch, gch, a) : null;
           for (let k = 0; k < hits; k++) {
             const w = GURPS4.injury({
-              ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune } : {}),
+              ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune, sname: SC.sname } : {}),
               dmg: Math.max(0, Math.max(a.type === 'cr' ? 0 : 1, xr(a.dmg)) * (a.mul || 1) + strong + (a.kdie || 0) * dice) * pelM,
               type: a.type,
               dr: drv * pelM,

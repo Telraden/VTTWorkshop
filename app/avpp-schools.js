@@ -13,7 +13,7 @@ const rules = () => {
 };
 // слова в названиях черт → школа
 const WORD = [
-  [/огн|пламен/i, 'fire'],
+  [/огон|огн|пламен/i, 'fire'],
   [/льд|лед|холод|стуж/i, 'frost'],
   [/природ|молни|яд/i, 'nature'],
   [/тайн|аркан/i, 'arcane'],
@@ -43,6 +43,8 @@ function targetVs(g, gch, school) {
   if (!R || school === 'phys') return out;
   const name = (R.schools || []).find(s => s.id === school),
     sn = name ? name.name : school,
+    // отдельные устойчивости к ядам, болезням, сну и ранениям — не школа
+    notSchool = /^ядам|болезн|очаров|ранени/i,
     traits = (gch && gch.data && gch.data.traits) || [],
     tn = x => String(x.ru || x.name || '');
   for (const tr of traits) {
@@ -53,7 +55,11 @@ function targetVs(g, gch, school) {
     if (/^Сопротивление всей магии, кроме Света/.test(n) && school !== 'holy') out.res = Math.max(out.res, lv);
     // расовая устойчивость дает Сопротивление 1
     m = /^Устойчивость к (.+?) \(\+3\)/.exec(n);
-    if (m && (/всех школ/.test(m[1]) ? school !== 'holy' : WORD.some(([re, id]) => id === school && re.test(m[1]))))
+    if (
+      m &&
+      !notSchool.test(m[1]) &&
+      (/всех школ/.test(m[1]) ? school !== 'holy' : WORD.some(([re, id]) => id === school && re.test(m[1])))
+    )
       out.res = Math.max(out.res, 1);
     m = /^Уязвимость(?: к школе)? \((.+?)(?: ×(\d))?[,)]/.exec(n);
     if (m && WORD.some(([re, id]) => id === school && re.test(m[1]))) out.x = Math.max(out.x, Number(m[2]) || 2);
@@ -68,6 +74,7 @@ function targetVs(g, gch, school) {
   if (out.res) out.notes.push(`сопротивление школе «${sn}» ${out.res}`);
   if (out.x > 1) out.notes.push(`слабость к школе «${sn}» ×${out.x}`);
   if (out.immune) out.notes.push(`школа «${sn}» не вредит`);
+  out.sname = sn;
   return out;
 }
 // для атаки со стола: null — правило не действует (не АвПП)
