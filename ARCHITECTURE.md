@@ -92,7 +92,7 @@
 | `u-themes.js` | — | `app.js` |
 | `u-inv.js` | `u-base.js` | — |
 | `u-ammo.js` | `u-base.js` | — |
-| `u-dice.js` | `u-base.js`, `u-ammo.js` | `combat.js`, `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `app.js` |
+| `u-dice.js` | `u-base.js`, `u-ammo.js` | `combat.js`, `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `net.js`, `app.js` |
 | `util.js` | `u-base.js`, `u-themes.js`, `u-inv.js`, `u-ammo.js`, `u-dice.js` | — |
 | `icons.js` | `util.js` | `rules.js` |
 | `checks.js` | — | — |
@@ -147,7 +147,7 @@
 | `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js`, `table-facing.js` | `systems.js` |
 | `table-ruler.js` | `util.js`, `combat.js`, `table-state.js` | — |
-| `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-pop.js` | `systems.js`, `quick.js`, `sound.js`, `rtables.js` |
+| `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-pop.js` | `systems.js`, `quick.js`, `chat.js`, `sound.js`, `rtables.js` |
 | `wall-mats.js` | — | — |
 | `dir-list.js` | `util.js` | — |
 | `table-sky.js` | `table-state.js` | — |
@@ -237,7 +237,7 @@
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `net-lore.js` | `lore-secrets.js` | — |
-| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `sheet.js`, `table-pop.js`, `table-items.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `app.js` |
+| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `util.js`, `sheet.js`, `table-pop.js`, `table-items.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `app.js` |
 | `app.js` | `util.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js` | `u-themes.js`, `gurps.js`, `table.js`, `settings.js`, `chat.js`, `sound.js`, `gmscreen.js`, `versions.js`, `rtables.js`, `net.js` |
 <!-- deps:end -->
 

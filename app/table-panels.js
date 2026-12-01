@@ -472,11 +472,27 @@ function makePanels(T) {
         <label \
         class="chk">\
         <input type="checkbox" data-td="gm"${d.gm ? ' checked' : ''}><span>Только ведущему</span></label>${d.type !== 'text' ? roughHTML(d) : ''}${d.type !== 'text' && d.type !== 'free' && d.type !== 'line' ? furnHTML() : ''}
+      ${
+        d.type !== 'text'
+          ? `<div class="row gap tb-zarea"><label class="f sm" title="Темнее внутри области: пещера или подвал на открытой карте">Затемнение внутри<select data-td="zdark">${[
+              ['', 'нет'],
+              ['0.35', 'сумрак'],
+              ['0.6', 'темно'],
+              ['0.85', 'тьма'],
+            ]
+              .map(([k, n]) => `<option value="${k}"${String(d.zdark || '') === k ? ' selected' : ''}>${n}</option>`)
+              .join(
+                ''
+              )}</select></label><label class="chk sm" title="Под крышей: дождь, снег и туман сцены здесь не идут"><input type="checkbox" data-td="znowx"${d.znowx ? ' checked' : ''}><span>Без погоды</span></label></div>`
+          : ''
+      }
       <details class="tb-menu"${d.trig ? ' open' : ''}>\
         <summary>Зона-триггер</summary><div><label class="f">Название зоны<input data-td="name" value="${esc(d.name || '')}">\
         </label><label class="f" title="Повод: вход токена, начало его хода внутри, каждый новый раунд, таймер или щелчок игрока по зоне">Когда<select data-td="when">${[
           ['', 'токен входит'],
+          ['exit', 'токен выходит'],
           ['turn', 'начинается ход токена внутри'],
+          ['turnEnd', 'кончается ход токена внутри'],
           ['round', 'новый раунд (все внутри)'],
           ['timer', 'по таймеру'],
           ['click', 'игрок щелкает по зоне'],
@@ -492,7 +508,7 @@ function makePanels(T) {
           ['tp', 'перенести в другую зону'],
           ['reveal', 'показать скрытые токены в зоне'],
           ['doors', 'открыть или закрыть двери в зоне'],
-          ['hurt', 'нанести урон статисту'],
+          ['hurt', 'нанести урон'],
           ['snd', 'включить звук'],
           ['table', 'бросить по случайной таблице'],
           ['scene', 'перейти на другую сцену'],
@@ -782,7 +798,11 @@ function makePanels(T) {
             act = r.mem.some(m => m.tid === C.active),
             dn = down(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button><div class="tb-ct-i">${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${ib('tcdel', r.tid, '×', 'Убрать из боя')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div>${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button><div class="tb-ct-i">${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
+            C.mode === 'init' && act && !r.delayed
+              ? ib('tcdelay', r.tid, '⏸', 'Отложить ход: ход переходит дальше, этот участник вступит, когда захочет')
+              : ''
+          }${r.delayed ? ib('tcjoin', r.tid, '▶', 'Вступить сейчас: ходит перед текущим', true) : ''}${ib('tcdel', r.tid, '×', 'Убрать из боя')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div>${
             !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''
           }${
             full
@@ -809,6 +829,15 @@ function makePanels(T) {
       <details class="tb-menu tb-fold tb-ct-set" data-fold="ctset"${(TS.ui.fold || {}).ctset ? ' open' : ''}><summary>Настройки боя и общие броски</summary><div>
       <label class="f">Порядок<select data-tcmode="1"><option value="pass"${C.mode === 'pass' ? ' selected' : ''}>Передача хода</option><option value="init"${C.mode === 'init' ? ' selected' : ''}>По инициативе</option></select></label>
       <label class="chk small" title="Статисты с одним именем ходят вместе: одна строка и один бросок на всех"><input type="checkbox" data-ts="sharedInit"${TS.sc.sharedInit ? ' checked' : ''}><span>Общая инициатива одинаковым</span></label>
+      <label class="chk small" title="В начале хода ходящий токен выбирается сам (свойства и атаки — справа)"><input type="checkbox" data-ts="selTurn"${TS.sc.selTurn !== false ? ' checked' : ''}><span>Выбирать ходящего</span></label>
+      <label class="chk small" title="Цели (T) запоминаются у токена в конце его хода и возвращаются в его следующий ход"><input type="checkbox" data-ts="keepTgt"${TS.sc.keepTgt !== false ? ' checked' : ''}><span>Цели по ходам</span></label>
+      ${
+        G$.Sound && G$.Sound.sets
+          ? `<label class="f sm" title="Обстановка из окна «Звук» включается, когда начинается бой">Музыка боя<select data-ts="cmus"><option value="">без музыки</option>${G$.Sound.sets()
+              .map(s => `<option value="${esc(s.id)}"${TS.sc.cmus === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
+              .join('')}</select></label>`
+          : ''
+      }
       <label class="chk small" title="Сторона и модификатор броска в каждой строке"><input type="checkbox" data-tinitfull="1"${full ? ' checked' : ''}><span>Сторона и модификатор в строках</span></label>
       <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1" title="Раздать опыт персонажам сцены">${icon('plus')}Раздать опыт</button><button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
   }

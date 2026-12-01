@@ -835,7 +835,8 @@ const Table = (() => {
     return [(e.clientX - r.left - TS.view.x) / TS.view.s, (e.clientY - r.top - TS.view.y) / TS.view.s];
   };
 
-  const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt } = makeRuler(T);
+  const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt, inTpl } = makeRuler(T);
+  T.inTpl = inTpl;
   const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit } = makeInput(T);
   T.moveLimit = moveLimit;
   T.stepTo = stepTo;
@@ -982,7 +983,7 @@ const Table = (() => {
             <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" title="Цвет шаблона области">`
           : '') +
         ((TS.sc.templates || []).length
-          ? `<button type="button" class="tb-ib wide" data-tmclr="1" title="Убрать шаблоны областей с карты">× ${TS.sc.templates.length}</button>`
+          ? `<button type="button" class="tb-ib wide" data-tmclr="1" title="Убрать шаблоны областей с карты">× ${TS.sc.templates.length}</button><button type="button" class="tb-ib wide" data-tmtgt="1" title="Все, кого задевает последний шаблон области, — в цели (T): дальше «Нанести» и групповой бросок идут по ним">Цели</button>`
           : '') +
         tip('Shift — без привязки. Токены в области подсвечиваются.')
       );
@@ -1171,6 +1172,7 @@ const Table = (() => {
         <button type="button" class="tb-ib" data-tfit="1" title="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
         <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>
         <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" title="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
+        <button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" title="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>
         <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>
         <button type="button" class="tb-ib wide" data-tplayer="1" title="Окно игроков: открыть на втором экране" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>\
       </div>

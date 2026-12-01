@@ -249,6 +249,9 @@ let lastOn = false,
 function turnEnd(sc, id) {
   const t0 = sc.tokens.find(x => x.id === id);
   if (t0) gurpsTurn(sc, t0, 'end');
+  // зоны «кончается ход токена внутри»
+  const Kz = kit();
+  if (t0 && Kz && Kz.zonesWhen) Kz.zonesWhen('turnEnd', t0);
   const t = t0,
     ch = charOf(t),
     h = ch ? ch.data : t;

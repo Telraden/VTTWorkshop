@@ -976,6 +976,7 @@ const Sound = (() => {
     load,
     play,
     playSet,
+    sets: () => (S.sets || []).map(s => ({ id: s.id, name: s.name })),
     fire,
     panel,
     // записать недописанное сразу (уход из окна)

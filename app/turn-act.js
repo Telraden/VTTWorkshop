@@ -47,6 +47,27 @@ bus.on('turnStart', e => {
     if (!was.evaled) delete t.evalAt;
   }
 });
+// удобства хода (как monks-combat-details): цели запоминаются у токена в конце хода и возвращаются в его следующий ход;
+// ходящий токен выбирается сам (свойства и атаки — справа)
+bus.on('turnEnd', e => {
+  const sc = e.sc || TS.sc,
+    t = sc && sc.tokens.find(x => x.id === e.tid);
+  if (!t || sc.keepTgt === false) return;
+  t.tgtSaved = [...(TS.tgts || [])];
+});
+bus.on('turnStart', e => {
+  const sc = e.sc || TS.sc,
+    t = sc && sc.tokens.find(x => x.id === e.tid);
+  if (!t || TS.player) return;
+  if (sc.keepTgt !== false) TS.tgts = (t.tgtSaved || []).filter(id => sc.tokens.some(q => q.id === id));
+  if (sc.selTurn !== false) {
+    TS.sel = t;
+    TS.multi = [];
+  }
+  const K = G$.Table && G$.Table.kit;
+  if (K && K.panel) K.panel();
+  if (K && K.draw) K.draw();
+});
 const TurnAct = { ta, parryPen, canBlock, canRetreat, count };
 reg({ TurnAct: () => TurnAct });
 export { TurnAct };

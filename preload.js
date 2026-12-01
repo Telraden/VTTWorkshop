@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld('api', {
   netPatch: m => ipcRenderer.send('net:patch', m),
   netTurn: m => ipcRenderer.send('net:turn', m),
   netSfx: m => ipcRenderer.send('net:sfx', m),
+  netMod: m => ipcRenderer.send('net:mod', m),
   netAccess: () => ipcRenderer.send('net:access'),
   netMusic: m => ipcRenderer.send('net:music', m),
   netTgts: m => ipcRenderer.send('net:tgts', m),

@@ -407,6 +407,12 @@ function makeInput(T) {
       (TS.sc.moveRule === 'none' || (TS.sc.moveRule === 'turn' && TS.sc.combat.on && TS.sc.combat.active && !turnMine(t)))
     )
       toast('Сейчас двигаться нельзя: ход уйдет ведущему запросом, он решит');
+    // пауза ведущего: игрок токен не двигает
+    if (t && TS.netp && TS.sc.paused) {
+      panel();
+      draw();
+      return toast('Пауза: ведущий остановил игру');
+    }
     if (t && TS.sc.moveRule === 'warn' && TS.sc.combat.on && TS.sc.combat.active && !turnMine(t))
       toast(`${t.name || 'Токен'}: сейчас не его ход`, 'bad');
     // игрок: токен партии открывает окно партии — состав и общий инвентарь (взять, положить)

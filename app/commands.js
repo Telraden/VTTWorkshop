@@ -1,0 +1,292 @@
+// Одна таблица команд для чата, строки команд стола и панели быстрых действий (как чат-команды GURPS Game Aid).
+// Команда: [имена, справка, обработчик(аргументы, ctx)]; ctx.who — от чьего имени, ctx.sel — выбранные токены.
+// Чат сначала разбирает свои (/r, /g, /me, /w…), остальное — здесь; строка стола — наоборот.
+// VTT Workshop © Sardor Isakhodjaev
+import { G$, reg } from './reg.js';
+import { TS } from './table-state.js';
+import { toast, smartHit, rollExpr } from './util.js';
+import { collisionDice } from './combat.js';
+
+const K = () => (G$.Table && G$.Table.kit) || null;
+const on = () => !!(TS.sc && TS.root && TS.root.isConnected);
+const chOf = t => (t && t.charId && TS.chars && TS.chars[t.charId]) || null;
+const say = (text, who = 'Команда', vis = 'open') => G$.Chat && G$.Chat.add({ kind: 'sys', who, text, vis });
+const selected = () => (TS.multi && TS.multi.length ? TS.multi : TS.sel ? [TS.sel] : []);
+const pcs = () => (TS.sc ? TS.sc.tokens.filter(t => t.charId && !t.hidden && (t.pc || (chOf(t) && !chOf(t).npc))) : []);
+const num = s => Number(String(s || '').replace('−', '-'));
+const nameHit = (list, q, f = x => x.name) => {
+  const s = String(q || '').toLowerCase();
+  return list.find(x => String(f(x) || '').toLowerCase() === s) || list.find(x => smartHit(String(f(x) || ''), s));
+};
+// срок для /status: «2 хода», «3 раунда», «5 мин», «1 ч», «до конца боя»
+function durOf(s) {
+  const m = String(s || '').match(/(\d+)\s*(ход|раунд|мин|ч)/i);
+  if (/до конца боя/i.test(s)) return { n: 1, unit: 'combat' };
+  if (!m) return null;
+  const n = Number(m[1]),
+    u = m[2].toLowerCase();
+  const now = Number(TS.sc && TS.sc.wmin) || 0;
+  if (u === 'мин') return { n, unit: 'min', exp: now + n, now };
+  if (u === 'ч') return { n, unit: 'hour', exp: now + n * 60, now };
+  if (u === 'раунд') return { rounds: n };
+  return { n, unit: 'turn', until: 'end', who: 'self' };
+}
+const CMDS = [
+  [['hp', 'хп'], '/hp -5 — урон (или +3 лечение) выбранному токену', a => K() && K().command('/hp ' + a)],
+  [['fp', 'еу'], '/fp -2 — ЕУ персонажа GURPS', a => K() && K().command('/fp ' + a)],
+  [['mook', 'статист'], '/mook Орк 12 — новый статист с хитами', a => K() && K().command('/mook ' + a)],
+  [
+    ['status', 'st', 'сост'],
+    '/status Шок [2 хода | 3 раунда | 5 мин | 1 ч | до конца боя] — поставить или снять состояние выбранным',
+    a => {
+      const L = selected();
+      if (!L.length) return toast('Сначала выбери токен', 'bad');
+      const dur = durOf(a),
+        nm = String(a)
+          .replace(/(\d+)\s*(ход\S*|раунд\S*|мин\S*|ч\S*)|до конца боя/gi, '')
+          .trim();
+      for (const t of L) {
+        const ch = chOf(t),
+          C = G$.Conds,
+          eng = C.eng(ch ? ch.system : TS.sc.csys),
+          h = ch ? ch.data : t,
+          d = nameHit(C.list(eng), nm);
+        if (!d) return toast(`Нет состояния «${nm}»`, 'bad');
+        if (C.get(h).some(x => x.id === d.id) && !dur) C.remove(h, d.id);
+        else {
+          C.add(eng, h, d.id);
+          if (dur && dur.rounds) C.get(h).find(x => x.id === d.id).rounds = dur.rounds;
+          else if (dur) C.setDur(h, d.id, dur);
+        }
+        if (ch) api.charSave(ch);
+      }
+      const k = K();
+      if (k) (k.save(), k.panel(), k.draw());
+    },
+  ],
+  [
+    ['everyone', 'всем'],
+    '/everyone /fp -1 — команда каждому персонажу игроков на сцене',
+    async a => {
+      if (!on()) return toast('Открой стол', 'bad');
+      const keep = TS.sel,
+        keepM = TS.multi;
+      for (const t of pcs()) {
+        TS.sel = t;
+        TS.multi = [];
+        await run(a);
+      }
+      TS.sel = keep;
+      TS.multi = keepM;
+    },
+  ],
+  [
+    ['if', 'если'],
+    '/if 12 /status Шок | /hp -2 — бросок 3d6 против числа: успех — первая команда, провал — вторая',
+    async (a, ctx) => {
+      const m = String(a).match(/^(-?\d+)\s+([\s\S]*)$/);
+      if (!m) return toast('Формат: /if 12 команда | команда', 'bad');
+      const [ok, bad] = m[2].split('|').map(x => x.trim()),
+        r = 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6),
+        tg = Number(m[1]),
+        win = r <= 4 || (r <= tg && r < 17);
+      say(`3d6 = ${r} против ${tg}: ${win ? 'успех' : 'провал'}`, ctx.who || 'Если');
+      const next = win ? ok : bad;
+      if (next) await run(next, ctx);
+    },
+  ],
+  [
+    ['sendmb', 'всемод'],
+    '/sendmb Темно -3 — модификатор ведущего в корзины всех игроков',
+    a => {
+      const m = String(a).match(/^(.*?)\s*([+-−]?\d+)\s*$/);
+      if (!m || !api.netMod) return toast('Формат: /sendmb Название -3 (сетевая игра ведущего)', 'bad');
+      api.netMod({ name: m[1] || 'Модификатор ведущего', v: num(m[2]) });
+      toast(`Всем игрокам: ${m[1] || 'модификатор'} ${m[2]}`);
+    },
+  ],
+  [['uses', 'заряды'], '/uses Аптечка -1 — заряды (использования) предмета выбранного персонажа', a => itemAdj(a, 'uses')],
+  [['qty', 'кол'], '/qty Стрела -3 — количество предмета выбранного персонажа', a => itemAdj(a, 'qty')],
+  [
+    ['li', 'свет'],
+    '/li 4 [8] — свет на выбранный токен: яркий и тусклый, клеток (/li 0 — погасить)',
+    a => {
+      const [b, d] = String(a).split(/\s+/).map(num);
+      for (const t of selected())
+        t.light = Number(b) > 0 ? { ...(t.light || {}), bright: b, dim: Number(d) || b * 2 } : { ...(t.light || {}), bright: 0, dim: 0 };
+      TS.dirtyVis = true;
+      const k = K();
+      if (k) (k.save(), k.draw());
+    },
+  ],
+  [
+    ['show', 'сравнить'],
+    '/show Скрытность — уровни навыка у персонажей сцены',
+    a => {
+      const G = G$.GURPS4,
+        rows = [];
+      for (const t of pcs()) {
+        const ch = chOf(t);
+        if (!ch || !G || !['gurps4', 'avpp'].includes(ch.system)) continue;
+        const sk =
+          nameHit(ch.data.skills || [], a, s => s.ru || G.ruName(G$.Sys.now(ch.system), 's', s) || s.name) ||
+          nameHit(ch.data.skills || [], a);
+        rows.push(`${ch.name}: ${sk ? G.skillLevel(ch.data, sk).lvl : '—'}`);
+      }
+      say(rows.length ? rows.join('\n') : 'На сцене нет персонажей GURPS', `Навык: ${a}`);
+    },
+  ],
+  [
+    ['select', 'выбрать'],
+    '/select Орк — выбрать токен по имени',
+    a => {
+      const t = TS.sc && nameHit(TS.sc.tokens, a);
+      if (!t) return toast(`Нет токена «${a}»`, 'bad');
+      TS.sel = t;
+      TS.multi = [];
+      const k = K();
+      if (k) (k.panel(), k.draw());
+    },
+  ],
+  [
+    ['man', 'маневр'],
+    '/man Атака — маневр выбранного токена GURPS',
+    a => {
+      const M = G$.MAN || {},
+        k0 =
+          Object.keys(M).find(k => k && String(M[k][0]).toLowerCase() === String(a).toLowerCase()) ||
+          Object.keys(M).find(k => k && smartHit(M[k][0], String(a).toLowerCase()));
+      if (!k0) return toast(`Нет маневра «${a}»`, 'bad');
+      for (const t of selected()) t.man = k0;
+      const k = K();
+      if (k) (k.save(), k.panel(), k.draw());
+      toast(`Маневр: ${M[k0][0]}`);
+    },
+  ],
+  [
+    ['tr', 'ресурс'],
+    '/tr Энергия -2 — свой ресурс персонажа (лист GURPS → «Ресурсы»)',
+    a => {
+      const m = String(a).match(/^(.*?)\s*([+-−]?\d+)\s*$/),
+        t = selected()[0],
+        ch = chOf(t) || (G$.state && G$.state.char);
+      if (!m || !ch) return toast('Формат: /tr Имя -2, нужен выбранный персонаж', 'bad');
+      const R = nameHit(ch.data.res || [], m[1]);
+      if (!R) return toast(`У ${ch.name} нет ресурса «${m[1]}»`, 'bad');
+      R.v = Math.max(R.min ?? -Infinity, Math.min(R.max ?? Infinity, (Number(R.v) || 0) + num(m[2])));
+      api.charSave(ch);
+      say(`${R.name}: ${R.v}${R.max != null ? ' из ' + R.max : ''}`, ch.name);
+    },
+  ],
+  [
+    ['fc', 'frightcheck', 'страх'],
+    '/fc [-3] — проверка страха выбранным персонажам GURPS',
+    a => {
+      const L = selected().map(chOf).filter(Boolean);
+      if (!L.length && G$.state && G$.state.char) L.push(G$.state.char);
+      if (!G$.Fright) return;
+      if (String(a).trim()) for (const c of L) G$.Fright.check(c, num(a), 'поправка');
+      else G$.Fright.open(L);
+    },
+  ],
+  [
+    ['slam', 'таран'],
+    '/slam — таран выбранным токеном по цели (T): урон обоим по скорости за ход (Basic Set, с. 371)',
+    () => {
+      const t = selected()[0],
+        g = TS.sc && TS.sc.tokens.find(x => x.id === (TS.tgts || [])[0]);
+      if (!t || !g || !K()) return toast('Выбери тарана и отметь цель клавишей T', 'bad');
+      return slam(t, g);
+    },
+  ],
+  [
+    ['pause', 'пауза'],
+    '/pause — пауза игры для игроков',
+    () => {
+      if (!TS.sc) return;
+      TS.sc.paused = !TS.sc.paused;
+      if (!TS.sc.paused) delete TS.sc.paused;
+      const k = K();
+      if (k) (k.save(), k.draw());
+      toast(TS.sc.paused ? 'Пауза' : 'Игра продолжается');
+    },
+  ],
+];
+// таран (Basic Set, с. 371): оба получают дробящий урон — кубиков (ЕЖ × скорость) / 100 своего тела, скорость — пройдено
+// за ход; урон тарана не меньше урона цели — цель бросает ЛВ или падает, вдвое больше — падает сама; вдвое меньше — падает таран
+function slam(t, g) {
+  const A = G$.Actor,
+    a = A.actorOf(t),
+    b = A.actorOf(g),
+    v = Math.max(1, Math.round(Number((t.ta || {}).moved) || 1)),
+    hpA = (a.hp() || {}).max || 10,
+    hpB = (b.hp() || {}).max || 10,
+    dA = collisionDice(hpA, v),
+    dB = collisionDice(hpB, v),
+    r = s => (s ? Math.max(0, rollExpr(String(s).replace(/d(?!\d)/g, 'd6')).total) : 0),
+    xa = r(dA),
+    xb = r(dB),
+    k = K(),
+    L = [`Таран на скорости ${v}: ${a.name} ${dA || '0'} = ${xa}, ${b.name} ${dB || '0'} = ${xb}`];
+  // урон по СП корпуса через общий путь (GURPS: СП торса)
+  const hit = (tok, ch, n) => {
+    if (!n) return;
+    let inj = n;
+    if (G$.GURPS4 && G$.GURPS4.injury) {
+      const dr = ch ? G$.GURPS4.drAt(ch.data, 'torso', 'cr') : Number(tok.dr) || 0;
+      inj = G$.GURPS4.injury({
+        dmg: n,
+        type: 'cr',
+        dr,
+        loc: 'torso',
+        hp: ch ? (G$.Actor.actorOf(tok).hp() || {}).max : (tok.hp || {}).max,
+      }).inj;
+    }
+    if (inj > 0 && k) L.push(`${tok.name}: травма ${inj}`, ...k.injure(tok, inj, { noSave: true }));
+  };
+  hit(g, b.ch, xa);
+  hit(t, a.ch, xb);
+  const C = G$.Conds,
+    fall = (tok, ch) => {
+      const h = ch ? ch.data : tok;
+      if (C && !C.has(h, 'prone')) C.add(C.eng(ch ? ch.system : TS.sc.csys), h, 'prone');
+    };
+  if (xa >= 2 * xb && xa > 0) (fall(g, b.ch), L.push(`${b.name} сбит с ног`));
+  else if (xb >= 2 * xa && xb > 0) (fall(t, a.ch), L.push(`${a.name} падает сам`));
+  else if (xa >= xb) L.push(`${b.name}: бросок ЛВ, иначе падает`);
+  say(L.join(String.fromCharCode(10)), 'Таран');
+  if (k) (k.save(), k.panel(), k.draw());
+}
+// изменить счетчик предмета выбранного персонажа (или открытого листа)
+function itemAdj(a, key) {
+  const m = String(a).match(/^(.*?)\s*([+-−]?\d+)\s*$/),
+    t = selected()[0],
+    ch = chOf(t) || (G$.state && G$.state.char);
+  if (!m || !ch) return toast('Формат: имя предмета и число; нужен выбранный персонаж', 'bad');
+  const it = nameHit(ch.data.equip || [], m[1], x => x.ru || x.name);
+  if (!it) return toast(`У ${ch.name} нет «${m[1]}»`, 'bad');
+  const k = key === 'qty' ? (it.qty != null ? 'qty' : 'quantity') : 'uses';
+  it[k] = Math.max(0, (Number(it[k]) || 0) + num(m[2]));
+  api.charSave(ch);
+  say(`${it.ru || it.name}: ${key === 'qty' ? 'количество' : 'заряды'} ${it[k]}`, ch.name);
+}
+const find = c => CMDS.find(([n]) => n.includes(String(c).toLowerCase()));
+// выполнить строку: «/команда аргументы»; false — такой команды нет
+async function run(line, ctx = {}) {
+  const m = String(line || '')
+    .trim()
+    .match(/^\/(\S+)\s*([\s\S]*)$/);
+  if (!m) return false;
+  const C = find(m[1]);
+  if (!C) {
+    // чат: броски, реплики, шепот
+    if (G$.Chat && G$.Chat.send) return (G$.Chat.send(line, ctx.who), true);
+    return false;
+  }
+  await C[2](m[2].trim(), ctx);
+  return true;
+}
+const help = () => CMDS.map(([n, h]) => `/${n[0]} — ${h.replace(/^\/\S+\s*/, '')}`);
+const Commands = { run, find, help, CMDS };
+reg({ Commands: () => Commands });
+export { Commands };

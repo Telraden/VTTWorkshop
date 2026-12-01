@@ -1124,6 +1124,10 @@ module.exports = function initNet(ctx) {
     }
     if (m.t === 'chat' && m.m && typeof m.m === 'object') return ev('chat', { m: { ...m.m, net: m.m.net || '@gm' } });
     if (m.t === 'chatlog' && Array.isArray(m.list)) return ev('chatlog', { list: m.list });
+    if (m.t === 'mod') {
+      const v = Math.max(-20, Math.min(20, Math.round(Number(m.v) || 0)));
+      return v ? ev('mod', { name: String(m.name || 'Модификатор ведущего').slice(0, 60), v }) : undefined;
+    }
     // звук саундпада ведущего: свой файл — докачать у ведущего, затем проиграть в главном окне
     if (m.t === 'sfx') {
       const b = /^[a-z0-9-]+\.(mp3|wav)$/.test(String(m.b || '')) ? m.b : '',
@@ -1623,6 +1627,14 @@ module.exports = function initNet(ctx) {
     if (!b && !a) return;
     const vol = Math.max(0, Math.min(1, Number.isFinite(Number(m.vol)) ? Number(m.vol) : 1));
     for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'sfx', b, a, vol });
+  });
+  // модификатор ведущего в корзины игроков (как /sendmb в GURPS Game Aid): «Темно» −3 всем
+  ipcMain.on('net:mod', (_, m) => {
+    if (!H.server || !m || typeof m !== 'object') return;
+    const v = Math.max(-20, Math.min(20, Math.round(Number(m.v) || 0)));
+    if (!v) return;
+    const name = String(m.name || 'Модификатор ведущего').slice(0, 60);
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'mod', name, v });
   });
   // музыка и обстановка ведущего: что играет сейчас (имена файлов звука и громкость) — всем игрокам и новым при входе
   ipcMain.on('net:music', (_, m) => {

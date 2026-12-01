@@ -20,12 +20,19 @@ function makeZones(T) {
   // постоянные объекты стола
   const { chars } = TS;
   // зоны-триггеры: рисунок с действием срабатывает, когда токен входит в него (по мотивам Monk's Active Tile Triggers)
+  // попадание в зону — по самой фигуре (многоугольник, круг, прямоугольник), как зоны Foundry; без контура — по рамке
   const inZone = (z, x, y) => {
+    if (T.inShape && z.type !== 'text') return T.inShape(z, x, y);
     const b = bbox(z);
     return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
   };
   function runZones(t, fx, fy) {
     const [x, y] = tc(t);
+    // токен вышел из зоны «токен выходит»
+    for (const z of TS.sc.drawings || []) {
+      if (z.when !== 'exit' || !z.trig || z.type === 'text' || (z.tonce && z.tdone) || (z.tpc && !t.charId)) continue;
+      if (inZone(z, fx, fy) && !inZone(z, x, y)) fire(z, t);
+    }
     for (const z of TS.sc.drawings || []) {
       if (
         (z.when || 'enter') !== 'enter' ||
@@ -83,10 +90,13 @@ function makeZones(T) {
       } catch (e) {
         n = Number(z.thurt) || 0;
       }
-      if (!t.charId && t.hp) {
-        t.hp.v = Math.max(0, (Number(t.hp.v) || 0) - n);
+      // единый путь урона (персонажу — через лист, статисту — хиты; шок и пороги GURPS тоже)
+      if (n > 0 && T.injure) {
+        const L = T.injure(t, n, { noSave: true });
         toast(`${nm}: ${who} получает ${n} урона`);
-      } else toast(`${nm}: ${who} получает ${n} урона — сними с листа`);
+        if (L.length && G$.Chat)
+          G$.Chat.add({ kind: 'sys', who, text: L.join(String.fromCharCode(10)), vis: t.charId && !t.hidden ? 'open' : 'gm' });
+      }
     }
     // бросок по случайной таблице; смена сцены
     if (z.trig === 'table' && G$.RTables && z.ttab) G$.RTables.roll(z.ttab);

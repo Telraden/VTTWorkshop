@@ -16,6 +16,26 @@ function makeDraw(T) {
   // ---------- отрисовка ----------
   // draw() только просит кадр: десяток вызовов за одно событие мыши дают одну перерисовку
   let drawQ = 0;
+  // надпись «Пауза» поверх стола (в экранных точках): у игроков крупно, у ведущего — напоминанием
+  function drawPause() {
+    if (!TS.sc || !TS.sc.paused || !TS.cv) return;
+    const c = TS.ctx,
+      W = TS.cv.width,
+      H = TS.cv.height;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const big = TS.player || TS.netp,
+      fs = Math.round((big ? 44 : 20) * (W / Math.max(1, TS.cv.getBoundingClientRect().width)));
+    c.font = `700 ${fs}px ${cvFont()}`;
+    const txt = 'Пауза',
+      tw = c.measureText(txt).width,
+      y = big ? H / 2 : fs * 2.2;
+    c.fillStyle = 'rgba(4,19,18,.72)';
+    c.fillRect(W / 2 - tw / 2 - fs * 0.6, y - fs * 1.05, tw + fs * 1.2, fs * 1.5);
+    c.fillStyle = '#5ee8dc';
+    c.fillText(txt, W / 2 - tw / 2, y);
+    c.restore();
+  }
   function draw() {
     // новая сцена: запомнить исходное состояние для отмены, пока ее еще не меняли
     if (TS.sc && !TS.player && (!TS.hist || TS.hist.sid !== TS.sc.id)) {
@@ -172,6 +192,20 @@ function makeDraw(T) {
         drawToken(t);
         TS.ctx.restore();
       }
+    }
+    // зоны с затемнением внутри (пещера на открытой карте): темная заливка по контуру
+    for (const z of TS.sc.drawings || []) {
+      const a = Number(z.zdark) || 0;
+      if (!a || z.type === 'text') continue;
+      const P = T.shapePts(z).pts;
+      if (P.length < 3) continue;
+      TS.ctx.save();
+      TS.ctx.fillStyle = `rgba(0,0,0,${TS.player ? a : a * 0.7})`;
+      TS.ctx.beginPath();
+      P.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
+      TS.ctx.closePath();
+      TS.ctx.fill();
+      TS.ctx.restore();
     }
     const fore = () => {
       drawDrawings(true);
@@ -348,6 +382,7 @@ function makeDraw(T) {
         requestAnimationFrame(draw);
       } else TS.pingAt = null;
     }
+    drawPause();
     T.fx.kick();
   }
 

@@ -728,6 +728,8 @@ async function applyPatch(e) {
     // правило движения сцены (стоп или только в свой ход): ход игрока — запросом, ведущий решает «Разрешить»
     const C = sc.combat || {},
       stop = sc.moveRule === 'none' || (sc.moveRule === 'turn' && C.on && C.active && C.active !== tk.id);
+    // пауза ведущего: ход игрока не принимается (токен вернется со следующим столом)
+    if (sc.paused && ('x' in f || 'y' in f)) return;
     if (('x' in f || 'y' in f) && Number.isFinite(nx) && Number.isFinite(ny) && stop) {
       const go = later(X => {
         if (X.onTable && X.T.kit && X.T.kit.stepTo) X.T.kit.stepTo(X.tk, nx, ny);
@@ -883,6 +885,11 @@ if (has())
   api.onNet(e => {
     if (e.type === 'chat' && e.m && G$.Chat) return G$.Chat.add(e.m, !st.host.on);
     if (e.type === 'toast' && e.text) return netNote(String(e.text).slice(0, 300));
+    // модификатор от ведущего — в корзину к следующему броску
+    if (e.type === 'mod' && G$.Basket) {
+      G$.Basket.add('Ведущий: ' + e.name, e.v);
+      return netNote(`Ведущий: ${e.name} ${e.v > 0 ? '+' : ''}${e.v} к следующему броску`);
+    }
     // пропущенный чат после (пере)подключения: записи с теми же id не дублируются
     if (e.type === 'chatlog' && G$.Chat) {
       for (const m of e.list || []) G$.Chat.add({ ...m, net: m.net || 'ведущий' }, true);
@@ -961,7 +968,8 @@ if (has())
         if (tm[1] === 'take') return G$.TableItems.netTake(tm[2], Number(tm[3]), e.charId, e.name, tm[4]);
         return G$.TableItems.stash((t => (t && !t.hidden && t.layer !== 'gm' ? t : null))(sc.tokens.find(q => q.id === tm[2])), tm[3]);
       }
-      // щелчок игрока по значку двери: незапертая и не тайная дверь открывается или закрывается
+      // щелчок игрока по значку двери: незапертая и не тайная дверь открывается или закрывается (не во время паузы)
+      if (/^door:/.test(String(e.id || '')) && sc.paused) return;
       if (/^door:/.test(String(e.id || ''))) {
         const key = String(e.id).slice(5),
           at = key.match(/^@(-?\d+),(-?\d+)$/),
@@ -1024,6 +1032,8 @@ document.addEventListener('change', onChange);
 
 const Net = {
   partyPop,
+  // ведущий сейчас ведет сетевую игру
+  isHost: () => !!(st && st.host && st.host.on),
   open(el) {
     root = el;
     draw();

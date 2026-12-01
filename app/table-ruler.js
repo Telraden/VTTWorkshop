@@ -214,6 +214,6 @@ function makeRuler(T) {
         u = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / L));
       return Math.hypot(x - (w.x1 + u * dx), y - (w.y1 + u * dy)) < 8 / TS.view.s;
     });
-  return { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt };
+  return { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt, inTpl };
 }
 export { makeRuler };

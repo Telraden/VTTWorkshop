@@ -225,6 +225,18 @@ function makeFx(T) {
     else c.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
     c.closePath();
     c.clip();
+    // зоны «без погоды» (под крышей): вырезаются из области погоды
+    const roof = (TS.sc.drawings || []).filter(z => z.znowx && z.type !== 'text');
+    if (roof.length) {
+      c.beginPath();
+      c.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+      for (const z of roof) {
+        const P = T.shapePts(z).pts;
+        P.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+        c.closePath();
+      }
+      c.clip('evenodd');
+    }
     const px = wu() / 40;
     // гроза: ливень и редкие вспышки молнии (холодный свет на всю зону)
     // частота явлений: молнии в грозе (от редких до частых)

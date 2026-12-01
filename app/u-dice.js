@@ -161,6 +161,22 @@ function atkNow(spec) {
   }
   // учет за ход: атака
   if (me && G$.TurnAct) G$.TurnAct.count(me, 'atk');
+  // модификаторы от цели (как target-модификаторы GGA): дальность, размер и поза цели — так же, как у атаки со стола
+  const K = G$.Table && G$.Table.kit;
+  if (me && out.tgt && K && K.targetCalc && !(spec.mods || []).some(x => x.tgtm)) {
+    const prev = me.tgt;
+    me.tgt = out.tgt;
+    let r = null;
+    try {
+      r = K.targetCalc(me);
+    } catch (e) {
+      r = null;
+    }
+    me.tgt = prev;
+    const rng = spec.ranged || (spec.tags || []).includes('ratk');
+    const auto = r ? (rng ? (r.range || 0) + (r.sm || 0) + (r.post ? r.post[1] : 0) : r.smM || 0) : 0;
+    if (auto) out.mods = [...(out.mods || []), { n: rng ? 'по цели: дальность, размер, поза' : 'по цели: размер', v: auto, tgtm: 1 }];
+  }
   return out;
 }
 // урон АвПП: школа атакующего (выбор у его токена, описание заклинания или предмета) — для «Нанести» из чата
@@ -235,7 +251,7 @@ function rollAny(spec) {
   // постоянные эффекты по тегам: действуют на каждый подходящий бросок, пока их не уберут
   let fnote = '';
   if (k !== 'expr' && !spec.noBasket) {
-    const fx = Basket.fx(spec.tags);
+    const fx = Basket.fx(spec.tags, spec.cid);
     if (fx.sum || fx.list.length) {
       spec = { ...spec };
       if (k === 'gurps') spec.target = (Number(spec.target) || 10) + fx.sum;
@@ -597,10 +613,21 @@ const Basket = {
   items: [],
   own: [],
   effects: [],
-  // сумма постоянных эффектов для броска с такими тегами
-  fx(tags) {
+  // персонаж, чьи постоянные эффекты действуют: из броска (cid), открытый лист или выбранный на столе
+  charFor(cid) {
+    const st = G$.state,
+      D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null;
+    if (cid) return (st && st.char && st.char.id === cid ? st.char : null) || (D && D.chars && D.chars[cid]) || null;
+    if (st && st.view === 'char' && st.char) return st.char;
+    const sel = D && D.ts && D.ts.sel;
+    return (sel && sel.charId && D.chars && D.chars[sel.charId]) || null;
+  },
+  // сумма постоянных эффектов для броска с такими тегами: общие и персонажа (как свои модификаторы у актера в GGA)
+  fx(tags, cid) {
     const T = tags || [],
-      L = this.effects.filter(x => !x.tag || T.includes(x.tag));
+      ch = this.charFor(cid),
+      own = ch ? (ch.data.bfx || []).map(x => ({ ...x, name: x.name + ' (' + (ch.name || 'персонаж') + ')' })) : [],
+      L = [...this.effects, ...own].filter(x => !x.tag || T.includes(x.tag));
     return {
       list: L,
       sum: L.reduce((n, x) => n + x.v, 0),
@@ -678,8 +705,29 @@ const Basket = {
     }\
       <div \
       class="row gap"><select id="bskTag">${ROLL_TAGS.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('')}</select>\
-      <button type="button" class="btn ghost sm" data-bsk="fadd" title="Название и число берутся из полей выше">Сделать постоянным</button>\
-      </div></div>
+      <button type="button" class="btn ghost sm" data-bsk="fadd" title="Общий для всех бросков">Сделать постоянным</button>${
+        this.charFor()
+          ? '<button type="button" class="btn ghost sm" data-bsk="cadd" title="Только для этого персонажа">Персонажу</button>'
+          : ''
+      }</div>${(() => {
+        const ch = this.charFor();
+        return ch && (ch.data.bfx || []).length
+          ? `<div class="bsk-c-l"><small class="muted">У персонажа «${esc(ch.name || '')}»</small>${(ch.data.bfx || [])
+              .map(
+                (x, i) =>
+                  `<span class="bsk-c"><span class="chip">${esc(x.name)} ${sign(x.v)} · ${esc((ROLL_TAGS.find(t => t[0] === x.tag) || ROLL_TAGS[0])[1])}</span><button type="button" class="x" data-bsk="cdel" data-i="${i}" title="Убрать эффект">×</button></span>`
+              )
+              .join('')}</div>`
+          : '';
+      })()}</div>
+    <details class="bsk-sec"><summary>Готовые модификаторы</summary>${BSK_SECTIONS.map(
+      ([hd, L]) =>
+        `<div class="bsk-o"><small class="muted">${hd}</small><div class="bsk-n">${L.map(([n, v]) => `<button type="button" class="btn ghost sm" data-bskadd="${esc(n)}|${v}">${esc(n)} ${sign(v)}</button>`).join('')}</div></div>`
+    ).join('')}</details>${
+      G$.Net && G$.Net.isHost && G$.Net.isHost() && api.netMod
+        ? '<div class="row gap"><button type="button" class="btn ghost sm" data-bsk="send" title="Название и число из полей выше уходят в корзины всех игроков к следующему броску">Всем игрокам</button></div>'
+        : ''
+    }
     ${
       this.own.length
         ? HTM`<div class="bsk-o"><small class="muted">Сохраненные</small>${this.own
@@ -739,6 +787,20 @@ document.addEventListener('click', e => {
     Basket.effects.splice(i, 1);
     api.kvSet('basketFx', Basket.effects);
   }
+  // постоянный эффект персонажа — в его листе (data.bfx)
+  if ((a === 'cadd' && vl()) || a === 'cdel') {
+    const ch = Basket.charFor();
+    if (ch) {
+      ch.data.bfx = ch.data.bfx || [];
+      if (a === 'cadd') ch.data.bfx.push({ name: nm() || 'Эффект', v: vl(), tag: ($('#bskTag') || {}).value || '' });
+      else ch.data.bfx.splice(i, 1);
+      api.charSave(ch);
+    }
+  }
+  if (a === 'send' && vl() && api.netMod) {
+    api.netMod({ name: nm() || 'Модификатор ведущего', v: vl() });
+    toast(`Всем игрокам: ${nm() || 'модификатор'} ${sign(vl())}`);
+  }
   if (a === 'own') Basket.add(Basket.own[i].name, Basket.own[i].v);
   if (a === 'odel') {
     Basket.own.splice(i, 1);
@@ -747,6 +809,37 @@ document.addEventListener('click', e => {
   Basket.paint();
 });
 
+// готовые разделы корзины (как в GURPS Game Aid): сложность задачи (Basic Set, с. 345), дальность (с. 550), часть тела (с. 398)
+const BSK_SECTIONS = [
+  [
+    'Сложность задачи',
+    [
+      ['Автоматическая', 10],
+      ['Пустяковая', 8],
+      ['Очень легкая', 6],
+      ['Легкая', 4],
+      ['Очень благоприятная', 2],
+      ['Благоприятная', 1],
+      ['Неблагоприятная', -1],
+      ['Очень неблагоприятная', -2],
+      ['Трудная', -4],
+    ],
+  ],
+  ['Дальность, ярдов', [2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200].map((y, i) => [`до ${y}`, -i])],
+  [
+    'Часть тела',
+    [
+      ['Жизненно важные', -3],
+      ['Череп', -7],
+      ['Глаз', -9],
+      ['Лицо', -5],
+      ['Шея', -5],
+      ['Пах', -3],
+      ['Рука или нога', -2],
+      ['Кисть или стопа', -4],
+    ],
+  ],
+];
 // части тела GURPS (Basic Set, с. 398–399): короткие названия и поправка к попаданию
 const LOC_SHORT = [
   ['torso', 'Торс', 0],

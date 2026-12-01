@@ -121,6 +121,29 @@ function makeEvents(T) {
         if (r && !netMine(t)) return toast('Инициативу этого участника бросает ведущий');
       }
       // «Следующий» у игрока — закончить свой ход: ведущий передаст ход дальше
+      // отложить ход: участник пропускает очередь, пока не вступит («Вступить сейчас» — ходит перед текущим)
+      if (b.dataset.tcdelay) {
+        for (const x of T.initGroup(b.dataset.tcdelay)) x.delayed = true;
+        const nb = document.createElement('button');
+        nb.dataset.tcnext = '1';
+        await onClick({ target: nb });
+        for (const x of T.initGroup(b.dataset.tcdelay)) x.acted = false;
+        save();
+        return panel();
+      }
+      if (b.dataset.tcjoin) {
+        const cur = C.list.find(x => x.tid === C.active);
+        for (const x of T.initGroup(b.dataset.tcjoin)) {
+          delete x.delayed;
+          if (cur && cur.init != null && x.init != null) x.init = Number(cur.init) + 0.001;
+        }
+        C.active = b.dataset.tcjoin;
+        turnStart(C.active);
+        save();
+        panel();
+        const t = TS.sc.tokens.find(x => x.id === C.active);
+        return toast(`${(t && t.name) || 'Токен'} вступает и ходит перед текущим`);
+      }
       if (b.dataset.tcnext || b.dataset.tcnext2) {
         const A = TS.sc.combat && TS.sc.combat.active && TS.sc.tokens.find(q => q.id === TS.sc.combat.active);
         if (!A || !netMine(A)) return toast('Ход передает ведущий — сейчас ход не твоего токена');
@@ -300,6 +323,24 @@ function makeEvents(T) {
       TS.mSnap = b.dataset.tmsn;
       $('.tb-sub', TS.root).innerHTML = subBar();
       return;
+    }
+    // пауза игры (как в Foundry): у игроков стоит движение и двери, у всех надпись по центру
+    if (b.dataset.tpause) {
+      TS.sc.paused = !TS.sc.paused;
+      if (!TS.sc.paused) delete TS.sc.paused;
+      b.classList.toggle('on', !!TS.sc.paused);
+      save();
+      draw();
+      return toast(TS.sc.paused ? 'Пауза: игроки ждут' : 'Игра продолжается');
+    }
+    // цели из шаблона области: все, кого задевает последний шаблон
+    if (b.dataset.tmtgt) {
+      const tp = (TS.sc.templates || []).at(-1);
+      if (!tp || !T.inTpl) return;
+      const L = TS.sc.tokens.filter(k => !k.hidden && T.inTpl(tp, ...T.tc(k)));
+      TS.tgts = L.map(k => k.id);
+      draw();
+      return toast(L.length ? `Цели: ${L.map(k => k.name || 'токен').join(', ')}` : 'Шаблон никого не задевает');
     }
     if (b.dataset.tmclr) {
       TS.sc.templates = [];
@@ -881,6 +922,8 @@ function makeEvents(T) {
       C.mode = T.defaultMode();
       // токен партии — общий инвентарь, а не участник боя
       C.list = TS.sc.tokens.filter(t => !t.party).map(t => ({ tid: t.id, side: combatSide(t), acted: false }));
+      // музыка боя (обстановка из окна «Звук»)
+      if (TS.sc.cmus && G$.Sound && G$.Sound.playSet) G$.Sound.playSet(TS.sc.cmus);
       save();
       return panel();
     }
@@ -1072,7 +1115,7 @@ function makeEvents(T) {
     if (b.dataset.tcnext || b.dataset.tcnext2) {
       // поверженные (без сознания, мертвы; при «Повержен автоматически» — хиты на нуле) ход пропускают
       const tok = x => TS.sc.tokens.find(q => q.id === x.tid),
-        alive = x => tok(x) && (!T.multi.isDown(tok(x)) || T.multi.dyingActs(tok(x))),
+        alive = x => tok(x) && !x.delayed && (!T.multi.isDown(tok(x)) || T.multi.dyingActs(tok(x))),
         order = combatOrder(),
         name = x => (tok(x) || {}).name || 'Токен';
       // ход еще никому не передан: начинает первый в очереди
