@@ -559,3 +559,39 @@ body.net-off::after {
 .g-res > summary { cursor: pointer; font-weight: 600; }
 .g-res-r { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.15rem 0; }
 .blk.g-ad > .g-res { grid-column: 1 / -1; }
+/* значок синхронизации (u-base.js syncMark): маленький, в левом верхнем углу шапки; зеленый — записано, красный — ошибка */
+.sync-dot { order: -1; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; display: inline-grid; place-items: center; color: var(--c-text-3); cursor: pointer; margin-right: -.4rem; }
+.sync-dot .i { width: 13px; height: 13px; }
+.sync-dot.ok { color: #3ecf8e; }
+.sync-dot.busy { color: var(--c-accent, #2fb8ff); }
+.sync-dot.busy .i { animation: syncSpin 1s linear infinite; }
+.sync-dot.bad { color: #ff5d6c; }
+.sync-dot.pulse { animation: syncPulse .6s ease-out; }
+@keyframes syncSpin { to { transform: rotate(360deg); } }
+@keyframes syncPulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .sync-dot.busy .i, .sync-dot.pulse { animation: none; } }
+body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
+#saved, #netNotes { display: none !important; }
+/* заклинания, техники и дополнительные разделы окна персонажа (spell-cast.js, quick-more.js) */
+.sp-ctl { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.sp-ctl .sp-en { width: 3.2em; }
+.sp-ctl .sp-atk { display: inline-flex; align-items: center; gap: 3px; }
+.sp-ctl .sp-atk .i { width: 12px; height: 12px; }
+.sp-res { opacity: .55; } .sp-res.on { opacity: 1; color: var(--c-accent, #2fb8ff); }
+.qw-sp, .qw-more { margin: 8px 0; }
+.qw-sp summary, .qw-more summary { cursor: pointer; }
+.sp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--c-line); }
+.sp-row .sp-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin-top: 6px; }
+.qm-c { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.qm-c small { color: var(--c-text-3); font-size: var(--fs-ui-xs); }
+.qm-find { width: 100%; margin: 6px 0; }
+.qm-skl { max-height: 220px; overflow: auto; }
+.qm-sk, .qm-res, .qm-eq { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--c-line); }
+.qm-sk[hidden] { display: none; }
+/* подсказка «Мышь и клавиши» поверх плашек стола (окно «В игре», панели) */
+.tb-hint:has(.tb-hq:hover, .tb-hq:focus-visible) { z-index: 45; }
+.tb-hint .tb-hf { z-index: 45; }
+/* окно персонажа на столе: просторнее (заклинания, техники, навыки, ресурсы) */
+.qwin { width: min(460px, 96vw); height: min(720px, 86vh); }
+.qwin .qw-b { padding-bottom: 12px; }

@@ -329,6 +329,8 @@ function rollAny(spec) {
   );
   // направленное заклинание: снаряд, луч или струя от заклинателя к цели на столе (успешный бросок)
   if (spec.fx && G$.SpellFx) G$.SpellFx.fromRoll(spec, !/провал/i.test(r.log.v || ''));
+  // цена заклинания или техники — с выбранного ресурса (ЕУ или свой счетчик)
+  if (spec.pay && spec.spell && G$.SpellCast) G$.SpellCast.after(spec, r.log.v || '');
   return r.log.total;
 }
 // когда открыт чат, бросок и так виден в ленте: карточка итога сама уходит через 6 с (пока на ней мышь — ждет)
@@ -584,6 +586,8 @@ document.addEventListener('click', e => {
       // очередь: число выстрелов — из поля рядом с кнопкой (окно персонажа, лист)
       const sh = b.parentElement && b.parentElement.querySelector('[data-shots]');
       if (sh && sp.rof > 1) sp.shots = Math.max(1, Math.min(sp.rof, Number(sh.value) || 1));
+      // заклинание: энергия из поля рядом — урон и цена (spell-cast.js)
+      if ((sp.sd || sp.pay) && G$.SpellCast) G$.SpellCast.prep(sp, b.closest('[data-sprow]'));
       if (G$.ROLL_CONFIRM && !e.shiftKey) return rollConfirm(sp);
       rollAny(sp);
     } catch (err) {

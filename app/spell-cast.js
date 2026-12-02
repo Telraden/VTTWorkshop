@@ -1,0 +1,311 @@
+// Заклинания и техники в бою GURPS и АвПП: строки для листа и мини-листа (сотворение, энергия, атака, урон) и списание
+// ресурса после броска. Правила Basic Set: цена по умению (B236: с 15 — минус 1, с 20 — минус 2 и еще по 1 за каждые
+// полные 5), при успехе платится цена, при обычном провале — 1 (если цена не нулевая), при критическом успехе — ничего,
+// при критическом провале — полная цена; защитные заклинания (Blocking) цену не снижают. Ресурс — ЕУ или любой свой
+// счетчик персонажа (`d.res`, например Мана или Ярость АвПП); выбор запоминается у заклинания: `s.spend = { res, n }`.
+// VTT Workshop © Sardor Isakhodjaev
+import { G$, reg } from './reg.js';
+import { HTM, esc, sign, toast } from './util.js';
+import { spellDmg, dmgFor, costCut } from './spell-dmg.js';
+
+const TN = { burn: 'ожог', cr: 'дробящий', imp: 'колющий', cor: 'коррозия', tox: 'токсичный', cut: 'рубящий', pi: 'прокалывающий' };
+// число из выражения цены: «3», «2x3» (произведение); без eval — приложение запрещает его политикой безопасности
+const num = e => {
+  const t = String(e || '')
+    .replace(/magery#?|магичность#?/gi, '')
+    .replace(/[x×]/gi, '*')
+    .replace(/\s+/g, '');
+  return /^\d+(\*\d+)*$/.test(t) ? t.split('*').reduce((n, x) => n * Number(x), 1) : NaN;
+};
+// допустимая энергия: { min, max } или { fixed }
+function costRange(s, mg) {
+  const raw = String(s.casting_cost || '').trim();
+  if (!raw || raw === '-') return null;
+  const sub = x => x.replace(/magery#?|магичность#?/gi, String(mg || 0));
+  let m = raw.match(/^(\d+)\s*-\s*(.+)$/);
+  if (m) {
+    const mx = num(sub(m[2]));
+    if (Number.isFinite(mx)) return { min: Number(m[1]), max: Math.max(Number(m[1]), mx) };
+  }
+  m = raw.match(/^(\d+)$/);
+  if (m) return { fixed: Number(m[1]) };
+  m = raw.match(/^(\d+)\b/);
+  return m ? { fixed: Number(m[1]), approx: 1 } : null;
+}
+const levelOf = (D, s, K) => {
+  try {
+    return G$.GURPS4.skillLevel(D, { ...s, _spell: true }, K).lvl;
+  } catch (e) {
+    return null;
+  }
+};
+// умение для попадания: Врожденная атака нужной специализации (между собой −2), иначе ЛВ−4 (B201)
+const SPEC = { missile: 'Projectile', jet: 'Beam' };
+function hitLevel(D, K, info, s) {
+  const spec = /breath|дыхани|spit|изо рта/i.test(s.en || s.name)
+      ? 'Breath'
+      : /stare|gaze/i.test(s.en || s.name)
+        ? 'Gaze'
+        : SPEC[info.k] || 'Beam',
+    L = (D.skills || []).filter(x => /^Innate Attack/i.test(x.en || x.name) || /Врожденная атака/i.test(x.name));
+  const mine = L.map(x => ({ x, sp: String(x.specialization || ((x.name || '').match(/\(([^)]+)\)/) || [])[1] || '') }));
+  const own = mine.find(m => new RegExp(spec, 'i').test(m.sp)),
+    pick = own || mine[0];
+  if (pick) {
+    const lv = G$.GURPS4.skillLevel(D, pick.x, K).lvl;
+    if (lv != null) return { lvl: lv - (own ? 0 : 2), why: `Врожденная атака (${spec})${own ? '' : ', другая специализация −2'}` };
+  }
+  const base = K.dx + (Number(info.hit) || -4);
+  return { lvl: base, why: `ЛВ ${sign(Number(info.hit) || -4)} (нет Врожденной атаки)` };
+}
+// ресурс: что платить и где оно лежит
+function resOf(D, s) {
+  const sp = s.spend && typeof s.spend === 'object' ? s.spend : {};
+  return { res: sp.res || 'fp', n: sp.n != null && sp.n !== '' ? Math.max(0, Number(sp.n) || 0) : null };
+}
+const resName = (D, k) => (k === 'fp' || !k ? 'ЕУ' : k);
+// сколько заплатить за бросок: energy — вложенная энергия (переменная цена) или фиксированная цена; lvl — умение
+function payFor(s, info, energy, lvl, D) {
+  const blocking = /block/i.test(String(s.spell_class || s.cls || '')) && !/regular/i.test(String(s.spell_class || '')),
+    cut = blocking ? 0 : costCut(Number(lvl) || 0),
+    o = resOf(D, s);
+  if (o.n != null && !energy) return { full: o.n, cut: 0 };
+  return { full: Math.max(0, Number(energy) || 0), cut };
+}
+// строка для листа и окна: сотворение, энергия, атака. s — заклинание, c — персонаж
+function rowSpecs(S, c, s) {
+  const D = c.data,
+    G = G$.GURPS4,
+    K = G.calc(D),
+    info = spellDmg(s),
+    lvl = levelOf(D, s, K);
+  if (lvl == null) return null;
+  const rg = costRange(s, K.magery || 0),
+    m = G$.Conds ? G$.Conds.gurps(D, 'skill', 'iq') : 0,
+    energy = info && info.k !== 'melee' ? (rg && rg.min) || 1 : info ? (rg && rg.min) || 1 : null,
+    name = G.ruName && S ? G.ruName(S, 'p', s) : s.name,
+    ro = resOf(D, s);
+  const cast = {
+    kind: 'gurps',
+    title: name,
+    target: lvl + m,
+    tags: ['skill', 'iq'],
+    cid: c.id,
+    who: c.name,
+    detail: [m ? 'Состояния: ' + m : '', rg ? 'цена ' + (rg.fixed != null ? rg.fixed : rg.min + '–' + rg.max) : '']
+      .filter(Boolean)
+      .join('; '),
+    spell: 1,
+    sk: s.en || s.name,
+    pay: { res: ro.res, fixed: rg && rg.fixed != null ? rg.fixed : null, n: ro.n },
+  };
+  let atk = null;
+  if (info) {
+    const hl = hitLevel(D, K, info, s),
+      at = m2 => ({
+        kind: 'gurps',
+        title: `${name}: атака`,
+        target: hl.lvl + (G$.Conds ? G$.Conds.gurps(D, 'ratk', 'dx') : 0),
+        tags: ['ratk', 'dx'],
+        cid: c.id,
+        who: c.name,
+        detail: hl.why,
+        ranged: 1,
+        sd: s.en || s.name,
+        dmg: dmgFor(info, energy) ? `${dmgFor(info, energy)} ${info.t || ''}`.trim() : '',
+        item: name,
+        rng: 1,
+        noParry: 1,
+      });
+    atk = at();
+    cast.sd = s.en || s.name;
+  }
+  return { cast, atk, info, rg, lvl, energy, pay: payFor(s, info, energy, lvl, D), ro, name };
+}
+const jq = o => esc(JSON.stringify(o));
+// html строки: [энергия] [сотворить] [атака] [⚡ ресурс]
+function controls(S, c, s, idx) {
+  const R = rowSpecs(S, c, s);
+  if (!R) return '<span class="muted">—</span>';
+  const { cast, atk, info, rg, lvl, ro } = R,
+    ens =
+      info && rg && rg.max != null
+        ? `<input type="number" class="qw-shots sp-en" data-en="1" min="${rg.min}" max="${rg.max}" value="${R.energy}" title="Энергии вложить: от ${rg.min} до ${rg.max}${info.per > 1 ? '; 1 кость за каждые ' + info.per : ''}" aria-label="Энергия">`
+        : '',
+    note = [
+      info ? `${info.d} ${TN[info.t] || ''}${info.per > 1 ? ' за ' + info.per : ''} за энергию`.replace(/\s+/g, ' ') : '',
+      info && info.half ? `½D ${info.half}, макс. ${info.max}, Точ. ${info.acc}` : '',
+      info ? info.note || '' : '',
+    ]
+      .filter(Boolean)
+      .join('. '),
+    cut = costCut(lvl);
+  return HTM`<span class="sp-ctl" data-sprow="${idx}">${ens}<button type="button" class="roll" data-wroll='${jq(cast)}' title="3d6 под ${cast.target}. Сотворить${cut ? '; цена снижена на ' + cut : ''}">${cast.target}</button>${
+    atk ? `<button type="button" class="roll sp-atk" data-wroll='${jq(atk)}' title="${esc(note)}">${icon2()}${atk.target}</button>` : ''
+  }<button type="button" class="ib sp-res${ro.res !== 'fp' || ro.n != null ? ' on' : ''}" data-gspend="${idx}" data-cid="${esc(c.id)}" title="Ресурс: ${esc(resName(c.data, ro.res))}${ro.n != null ? ', ' + ro.n : ''}. Нажми, чтобы выбрать, что тратить">⚡</button></span>`;
+}
+const icon2 = () => '<svg class="i" aria-hidden="true"><use href="#i-u-dice-roller"/></svg>';
+// ---------- перед броском: энергия из поля, урон и цена ----------
+function prep(sp, scope) {
+  if (!sp || (!sp.sd && !sp.pay)) return sp;
+  const box = scope && scope.querySelector ? scope : null,
+    inp = box && box.querySelector('[data-en]'),
+    key = sp.sd || sp.sk,
+    s = lookup(sp.cid, key);
+  const energy = inp ? Math.max(Number(inp.min) || 0, Math.min(Number(inp.max) || 99, Number(inp.value) || 1)) : null;
+  if (sp.sd && s) {
+    const info = spellDmg(s);
+    if (info && energy != null) {
+      const d = dmgFor(info, energy);
+      if (!d) toast(`Для урона нужна энергия от ${info.per}`, 'bad');
+      else sp.dmg = `${d} ${info.t || ''}`.trim();
+    }
+  }
+  if (sp.pay) {
+    // заданная вручную цена важнее вложенной энергии и цены из книги
+    const full = sp.pay.n != null ? sp.pay.n : energy != null ? energy : sp.pay.fixed != null ? sp.pay.fixed : 0;
+    sp.pay = { ...sp.pay, full };
+  }
+  return sp;
+}
+function lookup(cid, key) {
+  const ch = chOf(cid);
+  return ch && ch.data && (ch.data.spells || []).find(x => (x.en || x.name) === key || x.name === key);
+}
+// ---------- после броска: списание ресурса ----------
+function after(spec, verdict) {
+  if (!spec || !spec.pay || !spec.spell) return;
+  const v = String(verdict || ''),
+    ch = chOf(spec.cid);
+  if (!ch) return;
+  const crit = /критическ/i.test(v),
+    ok = /успех/i.test(v) && !/провал/i.test(v);
+  const D = ch.data,
+    s = lookup(spec.cid, spec.sk || spec.sd) || {},
+    lvl = levelOf(D, s, G$.GURPS4.calc(D)),
+    full = Number(spec.pay.full) || 0,
+    cut = /block/i.test(String(s.spell_class || '')) && !/regular/i.test(String(s.spell_class || '')) ? 0 : costCut(lvl || 0);
+  let pay = 0,
+    why = '';
+  if (ok && crit) why = 'критический успех — энергия не тратится';
+  else if (ok) {
+    pay = Math.max(0, full - cut);
+    why = `цена ${full}${cut ? ' − ' + cut + ' за умение' : ''}`;
+  } else if (crit) {
+    pay = full;
+    why = 'критический провал — полная цена';
+  } else if (full - cut > 0 || full > 0) {
+    pay = full > 0 ? 1 : 0;
+    why = 'провал — 1 энергия';
+  }
+  if (!pay) return pay === 0 && why ? note(ch, `${spec.title}: ${why}`) : undefined;
+  const ro = resOf(D, s),
+    S = G$.Sys.now(ch.system);
+  if (ro.res === 'fp') {
+    const lines = G$.GURPS4.hurt(S, D, pay, 'fp') || [];
+    note(ch, [`${spec.title}: −${pay} ЕУ (${why})`, ...lines].join(String.fromCharCode(10)));
+  } else {
+    const r = (D.res || []).find(x => x.name === ro.res);
+    if (!r) return toast(`Нет ресурса «${ro.res}»: энергия не списана`, 'bad');
+    const was = Number(r.v) || 0;
+    r.v = Math.max(0, was - pay);
+    note(ch, `${spec.title}: −${pay} ${r.name} (${why})${was < pay ? '; не хватило ' + (pay - was) : ''}; осталось ${r.v}`);
+  }
+  persist(ch);
+}
+// персонаж: открытый лист, стол или окно персонажа
+const chOf = cid => (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Quick.charOf ? G$.Quick.charOf(cid) : null);
+const note = (ch, text) => G$.Chat && G$.Chat.add({ kind: 'sys', who: ch.name || 'Персонаж', text, vis: 'open' });
+function persist(ch) {
+  ch.updated = new Date().toISOString();
+  api.charSave(ch);
+  const st = G$.state;
+  if (st && st.view === 'char' && st.char && st.char.id === ch.id) {
+    if (typeof G$.snap === 'function') G$.snap(ch);
+    G$.render();
+  }
+  document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: ch.id, char: ch } }));
+}
+// ---------- окно выбора ресурса и цены ----------
+function pickSpend(c, rec, done) {
+  const R = G$.Rules;
+  if (!R || !R.modal) return;
+  const D = c.data,
+    cur = resOf(D, rec),
+    opts = [['fp', 'ЕУ'], ...(D.res || []).map(r => [r.name, r.name])],
+    box = R.modal(
+      HTM`<h2>Что тратить</h2><p class="small muted">После успешного броска списывается выбранный ресурс. Для заклинаний цена считается по книге (с умением 15 и выше — меньше), для техник и умений — число ниже.</p>\
+        <label class="f">Ресурс<select data-spr>${opts.map(([k, n]) => `<option value="${esc(k)}"${k === cur.res ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="-"${cur.res === '-' ? ' selected' : ''}>Ничего</option></select></label>\
+        <label class="f">Цена за бросок (пусто — по книге)<input type="number" min="0" data-spn value="${cur.n != null ? cur.n : ''}"></label>\
+        <div class="row gap"><button type="button" class="btn" data-spok>Готово</button></div>`
+    );
+  box.addEventListener('click', e => {
+    if (!e.target.closest('[data-spok]')) return;
+    const res = box.querySelector('[data-spr]').value,
+      n = box.querySelector('[data-spn]').value;
+    if (res === '-') delete rec.spend;
+    else rec.spend = { res, ...(n !== '' ? { n: Math.max(0, Number(n) || 0) } : {}) };
+    const m = box.closest('#mdl');
+    if (m) m.remove();
+    done();
+  });
+}
+// мини-лист стола: заклинания и техники персонажа
+function winHtml(S, c) {
+  const D = c.data || {},
+    G = G$.GURPS4;
+  if (!G || !['gurps4', 'avpp'].includes(c.system)) return '';
+  const sp = (D.spells || []).filter(s => s && levelOf(D, s, G.calc(D)) != null),
+    tech = (D.skills || []).filter(s => s.tech);
+  if (!sp.length && !tech.length) return '';
+  const K = G.calc(D),
+    rows = sp
+      .map((s, i) => {
+        const idx = D.spells.indexOf(s),
+          nm = G.ruName && S ? G.ruName(S, 'p', s) : s.name;
+        return `<div class="sp-row"><span class="sp-n" title="${esc((s.college || []).join(', '))} · цена ${esc(s.casting_cost || '—')}">${esc(nm)}</span>${controls(S, c, s, idx)}</div>`;
+      })
+      .join(''),
+    trows = tech
+      .map(s => {
+        const r = G.skillLevel(D, s, K);
+        if (r.lvl == null) return '';
+        const ro = resOf(D, s),
+          m = G$.Conds ? G$.Conds.gurps(D, 'skill', 'dx') : 0,
+          spec = {
+            kind: 'gurps',
+            title: s.name,
+            target: r.lvl + m,
+            tags: ['skill'],
+            cid: c.id,
+            who: c.name,
+            spell: 1,
+            sk: s.name,
+            tech: 1,
+            pay: { res: ro.res, fixed: null, n: ro.n, full: ro.n || 0 },
+          };
+        return `<div class="sp-row"><span class="sp-n">${esc(s.name)}</span><span class="sp-ctl"><button type="button" class="roll" data-wroll='${jq(spec)}'>${r.lvl + m}</button><button type="button" class="ib sp-res${ro.n != null ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(c.id)}" title="Ресурс: ${esc(resName(D, ro.res))}${ro.n != null ? ', ' + ro.n : ''}">⚡</button></span></div>`;
+      })
+      .join('');
+  return `<details class="qw-sp" open><summary><b>Заклинания и техники</b><small class="muted"> · ${sp.length + tech.length}</small></summary>${rows}${trows ? '<h5>Техники</h5>' + trows : ''}</details>`;
+}
+// кнопка «⚡»: выбор ресурса и цены (лист и мини-лист)
+document.addEventListener(
+  'click',
+  async e => {
+    const b = e.target.closest('[data-gspend]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cid = b.dataset.cid,
+      ch = chOf(cid) || (await api.charLoad(cid));
+    if (!ch) return;
+    const [k, i] = b.dataset.gspend.includes('|') ? b.dataset.gspend.split('|') : ['s', b.dataset.gspend],
+      rec = (k === 't' ? ch.data.skills : ch.data.spells || [])[Number(i)];
+    if (rec) pickSpend(ch, rec, () => persist(ch));
+  },
+  true
+);
+const SpellCast = { rowSpecs, controls, prep, after, pickSpend, winHtml, costRange, resOf, persist };
+reg({ SpellCast: () => SpellCast });
+export { SpellCast };

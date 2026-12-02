@@ -378,6 +378,16 @@ function makeInput(T) {
     // щелчок по токену вне группы снимает выделение группы
     if (!t || !T.multi.inMulti(t)) TS.multi = [];
     TS.sel = t || null;
+    // двойной щелчок по токену персонажа — его окно (мини-лист: заклинания, техники, атаки, состояния); у игрока — только свой
+    // (pointerdown не считает щелчки — своя отметка времени и токена)
+    const lt = TS._lastTok,
+      dbl2 = !!(t && lt && lt.id === t.id && Date.now() - lt.t < 400);
+    TS._lastTok = t && e.button === 0 ? { id: t.id, t: Date.now() } : null;
+    if (dbl2 && t.charId && G$.Quick && G$.Quick.win && (!TS.player || (TS.netp && netOwn(t)))) {
+      TS._lastTok = null;
+      G$.Quick.win(t.charId);
+      return;
+    }
     TS.selLight = null;
     TS.selDraw = null;
     TS.selWall = null;

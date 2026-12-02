@@ -1,6 +1,6 @@
 /* global Highlight */
 import { G$ } from './reg.js';
-import { toast } from './util.js';
+import { syncMark, toast } from './util.js';
 import { Sheet } from './sheet.js';
 // Общие сочетания клавиш, как в браузере и офисных программах:
 // Ctrl+F — поиск по тексту на экране (F3 / Shift+F3 или Enter / Shift+Enter — следующее и предыдущее, Esc — закрыть),
@@ -173,9 +173,9 @@ document.addEventListener(
         if (st && st.view === 'char' && st.char && Sheet.editing()) return toast('Идет правка: сохранить — кнопкой «Готово»');
         if (st && st.view === 'char' && st.char) {
           await api.charSave(st.char);
-          return toast('Сохранено');
+          return syncMark('ok', 'Лист сохранен (Ctrl+S)');
         }
-        toast('Сохранено: остальное тоже сохраняется само');
+        syncMark('ok', 'Сохранено (Ctrl+S): остальное тоже сохраняется само');
       })();
     }
     if (mod && !e.altKey && e.code === 'Comma' && !inField()) {

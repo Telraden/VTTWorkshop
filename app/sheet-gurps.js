@@ -598,7 +598,21 @@ const GSheet = (() => {
             ? HTM`<table class="g-sk">${L.map(s => {
                 const r = G.skillLevel(D, s, c);
                 return HTM`<tr><td>${esc(s.name)}</td><td class="muted">${esc((s.default || {}).name || '')}</td><td>${
-                  r.lvl == null ? '—' : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase(), '', '', spFx(s))
+                  r.lvl == null
+                    ? '—'
+                    : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase(), '', '', {
+                        ...(spFx(s) || {}),
+                        spell: 1,
+                        sk: s.name,
+                        tech: 1,
+                        pay: {
+                          res: (s.spend || {}).res || 'fp',
+                          fixed: null,
+                          n: (s.spend || {}).n != null ? Number(s.spend.n) : null,
+                          full: (s.spend || {}).n != null ? Number(s.spend.n) : 0,
+                        },
+                      }) +
+                      `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`
                 }</td>\
                   </tr>`;
               }).join('')}\
@@ -625,7 +639,11 @@ const GSheet = (() => {
                   const r = G.skillLevel(D, { ...s, _spell: true }, c);
                   return HTM`<tr data-grec="p|${D.spells.indexOf(s)}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
                     <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td>${
-                      r.lvl == null ? '—' : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
+                      r.lvl == null
+                        ? '—'
+                        : G$.SpellCast
+                          ? G$.SpellCast.controls(S, C, s, D.spells.indexOf(s))
+                          : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
                     }<button type="button" class="ib x g-del" data-gedel="spells|${D.spells.indexOf(s)}" title="Убрать заклинание">×</button></td>\
                     </tr>`;
                 }).join('')}\

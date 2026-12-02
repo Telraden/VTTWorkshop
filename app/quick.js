@@ -452,7 +452,7 @@ const Quick = (() => {
     body = body.replace(/<div class="row gap">\s*<button type="button" class="btn ghost sm" data-qopen="1">[\s\S]*?<\/div>/, '');
     const eng = G$.Conds ? G$.Conds.eng(X.c.system) : '',
       cnd = G$.Conds ? G$.Conds.chips(eng, X.c.data, { rounds: true }) : '';
-    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>`;
+    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c) : ''}<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>`;
   }
   // атаки и урон в окне персонажа: те же броски, что на листе (кнопки data-wroll: бросок и перетаскивание на панель стола)
   function atkHTML(X, E) {
@@ -639,6 +639,8 @@ const Quick = (() => {
     winClose,
     replay,
     wins: () => [...wins.keys()],
+    // персонаж из открытого окна (для списания ресурса заклинанием и счетчиков окна)
+    charOf: id => (wins.get(id) || {}).c || null,
   };
 })();
 

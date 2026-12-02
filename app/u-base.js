@@ -122,6 +122,46 @@ function toast(msg, kind = '') {
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.className = 'toast'), 2600);
 }
+// Значок синхронизации в левом верхнем углу (вместо всплывающих «Сохранено» и сообщений сети): зеленый — записано,
+// красный — ошибка или нет связи; последние сообщения — в подсказке и по щелчку. kind: 'ok' | 'bad' | 'busy'
+const SYNC = [];
+function syncMark(kind = 'ok', text = '') {
+  if (typeof document === 'undefined') return;
+  let b = document.getElementById('syncDot');
+  if (!b) {
+    b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'syncDot';
+    b.className = 'sync-dot';
+    b.setAttribute('aria-live', 'polite');
+    b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-update"/></svg>`;
+    b.onclick = () => toast(SYNC.length ? SYNC[0].t + ' ' + SYNC[0].m : 'Все сохранено', b.classList.contains('bad') ? 'bad' : '');
+    const top = document.querySelector('header.top');
+    // окно игроков без шапки — значок сам по себе в углу
+    if (top && !document.body.classList.contains('player-mode')) top.prepend(b);
+    else document.body.appendChild(b);
+  }
+  if (text) {
+    const d = new Date();
+    // одно и то же сообщение подряд не копится
+    if (!SYNC.length || SYNC[0].m !== text)
+      SYNC.unshift({ m: String(text), t: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') });
+    else SYNC[0].t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    SYNC.length = Math.min(SYNC.length, 8);
+  }
+  b.classList.remove('ok', 'bad', 'busy', 'pulse');
+  b.classList.add(kind);
+  void b.offsetWidth;
+  b.classList.add('pulse');
+  b.title =
+    (kind === 'bad' ? 'Ошибка синхронизации' : kind === 'busy' ? 'Синхронизация…' : 'Все сохранено') +
+    (SYNC.length ? ':' + String.fromCharCode(10) + SYNC.map(x => x.t + ' ' + x.m).join(String.fromCharCode(10)) : '');
+}
+// значок виден сразу после запуска
+if (typeof document !== 'undefined')
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', () => syncMark('ok'))
+    : setTimeout(() => syncMark('ok'), 0);
 function h(html) {
   const t = document.createElement('template');
   t.innerHTML = html.trim();
@@ -635,6 +675,7 @@ export {
   normQ,
   numRu,
   sign,
+  syncMark,
   toast,
   uid,
 };

@@ -1,5 +1,23 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, Dice, sheetThemeMenu, applyFont, cleanChar, clone, esc, h, icon, setBg, setTheme, toast, uid, askOk } from './util.js';
+import {
+  HTM,
+  $,
+  $$,
+  Dice,
+  sheetThemeMenu,
+  applyFont,
+  cleanChar,
+  clone,
+  esc,
+  h,
+  icon,
+  setBg,
+  setTheme,
+  syncMark,
+  toast,
+  uid,
+  askOk,
+} from './util.js';
 import { Icons } from './icons.js';
 import { Tpl } from './tpl.js';
 import { Sheet } from './sheet.js';
@@ -212,7 +230,7 @@ async function go(view, extra = {}) {
     state.editSnap = null;
     if (state.char) {
       await api.charSave(state.char);
-      toast('Изменения сохранены');
+      syncMark('ok', 'Изменения сохранены');
     }
   }
   // уход с листа: отложенное сохранение пишется сразу, иначе перечитанный потом файл был бы без последних правок
@@ -329,13 +347,9 @@ async function render() {
   }
 }
 
+// запись листа: значок синхронизации в левом верхнем углу (u-base.js syncMark), а не надпись посреди экрана
 function saved(t) {
-  const el = $('#saved');
-  if (!el) return;
-  el.textContent = t;
-  el.classList.add('show');
-  clearTimeout(saved.t);
-  saved.t = setTimeout(() => el.classList.remove('show'), 1600);
+  syncMark(t === '…' ? 'busy' : 'ok', t === '…' ? '' : 'Лист сохранен');
 }
 // отмена на листе: снимки персонажа после каждого изменения
 const snapJ = c => JSON.stringify({ ...c, updated: undefined });
@@ -816,8 +830,12 @@ async function charView(v) {
     saved('…');
     saveT = setTimeout(async () => {
       snap(c);
-      await api.charSave(c);
-      saved('Сохранено');
+      try {
+        await api.charSave(c);
+        saved('Сохранено');
+      } catch (e) {
+        syncMark('bad', 'Лист не сохранен: ' + ((e && e.message) || 'ошибка записи'));
+      }
     }, 400);
   };
   // перерисовка откладывается на следующий такт: иначе потеря фокуса (blur → change) во время перерисовки ломает DOM
@@ -1193,7 +1211,7 @@ document.addEventListener('click', async e => {
         state.editSnap = null;
         snap(state.char);
         await api.charSave(state.char);
-        toast('Изменения сохранены');
+        syncMark('ok', 'Изменения сохранены');
       }
       navPush();
       state.tab = b.dataset.tab;
@@ -1210,8 +1228,7 @@ document.addEventListener('click', async e => {
       state.editSnap = null;
       snap(state.char);
       await api.charSave(state.char);
-      saved('Сохранено');
-      toast('Изменения сохранены');
+      syncMark('ok', 'Изменения сохранены');
       return render();
     }
     if (b.dataset.act === 'editcancel') {

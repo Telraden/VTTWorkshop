@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { $, HTM, esc, icon, toast, toastUndo, askOk, askText } from './util.js';
+import { $, HTM, esc, icon, syncMark, toast, toastUndo, askOk, askText } from './util.js';
 import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
 import { Parts } from './util.js';
@@ -840,26 +840,10 @@ function moveToken(e) {
   if (T.kit && T.kit.save) T.kit.save();
   if (T.kit && T.kit.draw) T.kit.draw();
 }
-// служебные сообщения синхронизации (затертая правка, забранный персонаж): внизу в углу мелко и полупрозрачно, со значком
-// синхронизации; сами гаснут через 10 с, наведение мыши их задерживает, щелчок закрывает
-function netNote(text) {
-  let box = document.getElementById('netNotes');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'netNotes';
-    box.setAttribute('aria-live', 'polite');
-    document.body.appendChild(box);
-  }
-  const n = document.createElement('div');
-  n.className = 'net-note';
-  n.innerHTML = `${icon('update')}<span>${esc(text)}</span>`;
-  n.title = 'Синхронизация сетевой игры. Щелчок — закрыть';
-  n.onclick = () => n.remove();
-  box.appendChild(n);
-  while (box.children.length > 4) box.firstChild.remove();
-  let t = setTimeout(() => n.remove(), 10000);
-  n.onmouseenter = () => clearTimeout(t);
-  n.onmouseleave = () => (t = setTimeout(() => n.remove(), 4000));
+// служебные сообщения синхронизации (затертая правка, забранный персонаж): не всплывают, а отмечаются значком
+// синхронизации в левом верхнем углу (u-base.js syncMark); текст — в его подсказке
+function netNote(text, kind = 'ok') {
+  syncMark(kind, text);
 }
 // ведущий закрыл правку листа: поля своего листа не принимают ввод (правку все равно отклонил бы ведущий)
 document.addEventListener(
@@ -879,7 +863,12 @@ document.addEventListener(
 // игрок: связь с ведущим пропала (идет переподключение) — плашка на экране, ходы и правки до ведущего пока не доходят
 if (has())
   api.onNet(e => {
-    if (e.type === 'client' && e.status) document.body.classList.toggle('net-off', !!(e.status.on && e.status.state === 'нет связи'));
+    if (e.type === 'client' && e.status) {
+      const off = !!(e.status.on && e.status.state === 'нет связи');
+      if (off !== document.body.classList.contains('net-off'))
+        syncMark(off ? 'bad' : 'ok', off ? 'Нет связи с ведущим' : 'Связь с ведущим есть');
+      document.body.classList.toggle('net-off', off);
+    }
   });
 if (has())
   api.onNet(e => {
@@ -888,7 +877,7 @@ if (has())
     // модификатор от ведущего — в корзину к следующему броску
     if (e.type === 'mod' && G$.Basket) {
       G$.Basket.add('Ведущий: ' + e.name, e.v);
-      return netNote(`Ведущий: ${e.name} ${e.v > 0 ? '+' : ''}${e.v} к следующему броску`);
+      return toast(`Ведущий: ${e.name} ${e.v > 0 ? '+' : ''}${e.v} к следующему броску`);
     }
     // пропущенный чат после (пере)подключения: записи с теми же id не дублируются
     if (e.type === 'chatlog' && G$.Chat) {

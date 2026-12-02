@@ -28,6 +28,7 @@ import {
   numRu,
   normQ,
   sign,
+  syncMark,
   toast,
   uid,
 } from './u-base.js';
@@ -106,6 +107,7 @@ reg({
   uid: () => uid,
   clone: () => clone,
   toast: () => toast,
+  syncMark: () => syncMark,
   h: () => h,
   rollLog: () => rollLog,
   Dice: () => Dice,
@@ -224,6 +226,7 @@ export {
   shVars,
   sheetTheme,
   sign,
+  syncMark,
   toast,
   trayLog,
   uiColors,
