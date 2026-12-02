@@ -33,6 +33,14 @@ const { chromium } = require('playwright');
   await mk('дворф', 'шаман');
   const btns = await p.$$eval('[data-avpickopen]', x => x.map(y => y.textContent.trim()));
   ok('в мастере две кнопки выбора (тотем и заклинание)', btns.length === 2, btns.join(' | '));
+  const info = await p.evaluate(() => document.body.innerText);
+  ok(
+    'в информации класса: открытые школы и закрытые (из путеводителя)',
+    /Заклинания открыты:.*Огонь/.test(info) &&
+      /Заклинания закрыты:.*Вызов демона/.test(info) &&
+      /Сила для заклинаний:.*Дарованная сила/.test(info),
+    (info.match(/Заклинания (открыты|закрыты):.*/g) || []).join(' | ').slice(0, 300)
+  );
   // тотем
   await p.click('[data-avpickopen="0"]');
   await W(600);

@@ -1,8 +1,8 @@
 // Выбор стартовых заклинаний и тотема АвПП окном (мастер создания, шаг «Концепция»):
 // - заклинание «на выбор» — весь список класса по школам, поиск, уровень при одном очке, цена и требования (с Дарованной силой
 //   или Магичностью персонажа); недоступные показаны серыми с причиной;
-// - тотем посвящения — четыре стихии, на старте у каждой один тотем: самый слабый (правило автора, `rules.startTotem` в данных
-//   сеттинга); остальные тотемы стихии показаны списком «изучаются позже».
+// - тотем посвящения — четыре стихии, у каждой один начальный тотем (`rules.startTotem` в данных сеттинга); остальные
+//   тотемы стихии показаны списком «изучаются позже».
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { HTM, esc } from './util.js';
@@ -124,6 +124,22 @@ function label(S, set, cur) {
   const s = ((S.lib || {}).spells || []).find(x => x.id === cur);
   return s ? (G$.GURPS4.ruName ? G$.GURPS4.ruName(S, 'p', s) : s.name) : 'Выбрать…';
 }
-const AvPick = { open, label, startOf };
+// строки «Заклинания класса» для карточки класса: чем платит сила, какие школы открыты, что закрыто (путеводитель АвПП)
+function learnInfo(K) {
+  const L = (K && K.learn) || null;
+  if (!L) return [];
+  const cols = [...new Set(L.colleges || [])].map(c => COL_RU[c] || c),
+    out = [];
+  if (L.power) out.push(['Сила для заклинаний', `${L.power}; нужный уровень каждого заклинания показан в окне выбора`]);
+  const open = [
+    cols.length ? 'школы: ' + cols.join(', ') : '',
+    (L.spells || []).length ? `отдельные заклинания (${L.spells.length})` : '',
+    L.like ? 'контроль элементалей' : '',
+  ].filter(Boolean);
+  if (open.length) out.push(['Заклинания открыты', open.join('; ') + (L.note ? '. ' + L.note : '')]);
+  if (L.locked) out.push(['Заклинания закрыты', L.locked]);
+  return out;
+}
+const AvPick = { open, label, startOf, learnInfo };
 reg({ AvPick: () => AvPick });
 export { AvPick };

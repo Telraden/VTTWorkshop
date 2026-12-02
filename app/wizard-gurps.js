@@ -767,7 +767,10 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         K
-          ? HTM`<h4>Шаблон класса: ${esc(K.name)}, ${K.cost} оч.</h4>${Object.entries(K.info || {})
+          ? HTM`<h4>Шаблон класса: ${esc(K.name)}, ${K.cost} оч.</h4>${[
+              ...Object.entries(K.info || {}),
+              ...(G$.AvPick ? G$.AvPick.learnInfo(K) : []),
+            ]
               .map(([a, b]) => `<p class="small"><b>${esc(a)}:</b> ${esc(b)}</p>`)
               .join('')}${tl(K.traits)}
         <p class="small">\
@@ -808,7 +811,7 @@ async function wizard(root, S, c, save, rerender) {
                   G$.AvPick ? G$.AvPick.label(S, x, cur) : cur || 'Выбрать…'
                 )}</button></div>${
                   x.choose === 'totem'
-                    ? '<p class="small muted">На старте у каждой стихии один тотем — самый слабый; остальные изучаются позже.</p>'
+                    ? '<p class="small muted">Начальный тотем — один из четырех, по стихии; остальные эффекты изучаются позже.</p>'
                     : '<p class="small muted">Недоступные сейчас заклинания в окне показаны серыми, причина написана под названием.</p>'
                 }`;
               })
