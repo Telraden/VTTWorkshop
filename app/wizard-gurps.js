@@ -801,38 +801,16 @@ async function wizard(root, S, c, save, rerender) {
               .map((x, i) => [x, i])
               .filter(([x]) => x.choose)
               .map(([x, i]) => {
-                const cur = (o.pick || {})[i] || '',
-                  inSet = s => x.colleges.some(c => String(s.college).includes(c)) || (x.extra || []).includes(s.name),
-                  opts =
-                    x.choose === 'totem'
-                      ? [...new Set(x.list.map(t => t.elem))]
-                          .map(
-                            el =>
-                              HTM`<optgroup label="Тотемы ${esc(el)}">${x.list
-                                .filter(t => t.elem === el && !t.ds)
-                                .map(t => `<option value="${esc(t.name)}"${cur === t.name ? ' selected' : ''}>${esc(t.name)}</option>`)
-                                .join('')}\
-                                </optgroup>`
-                          )
-                          .join('')
-                      : (S.lib.spells || [])
-                          .filter(inSet)
-                          .sort((a, b) => a.name.localeCompare(b.name))
-                          .map(
-                            s =>
-                              `<option value="${s.id}"${cur === s.id ? ' selected' : ''}>${esc(nice(s.name))} — ${esc(String(s.college).replace(/[[\]']/g, ''))}</option>`
-                          )
-                          .join('');
-                return HTM`<label class="f">${
-                  x.choose === 'totem' ? 'Тотем посвящения (стихия и эффект)' : 'Заклинание на выбор (школы шамана и лечение)'
-                }\
-                  <select \
-                  data-avpick="${i}">\
-                  <option value="">— выбери —</option>${opts}</select></label>${
-                    x.choose === 'totem'
-                      ? ''
-                      : '<p class="small muted">Заклинания школ Огня, Воды, Воздуха, Земли, Погоды и лечение. Доступность с Дарованной силой 1 проверь по требованиям заклинания.</p>'
-                  }`;
+                const cur = (o.pick || {})[i] || '';
+                return HTM`<div class="f"><span>${
+                  x.choose === 'totem' ? 'Тотем посвящения (стихия и эффект)' : 'Заклинание на выбор (весь список класса, по школам)'
+                }</span><button type="button" class="btn ghost av-pickbtn" data-avpickopen="${i}" title="Открыть окно выбора">${esc(
+                  G$.AvPick ? G$.AvPick.label(S, x, cur) : cur || 'Выбрать…'
+                )}</button></div>${
+                  x.choose === 'totem'
+                    ? '<p class="small muted">На старте у каждой стихии один тотем — самый слабый; остальные изучаются позже.</p>'
+                    : '<p class="small muted">Недоступные сейчас заклинания в окне показаны серыми, причина написана под названием.</p>'
+                }`;
               })
               .join('')}\
             
@@ -910,6 +888,24 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.wotab) {
       wst.otab = ds.wotab;
       return rerender();
+    }
+    if (ds.avpickopen !== undefined) {
+      const og = (d.origin = d.origin || {}),
+        Kc = (L.setting || {}).classes.find(k => k.id === og.cls),
+        n = Number(ds.avpickopen),
+        set = Kc && (Kc.spells || [])[n];
+      if (!set || !G$.AvPick) return;
+      return G$.AvPick.open({
+        S,
+        d,
+        set,
+        cur: (og.pick || {})[n] || '',
+        done: v => {
+          (og.pick = og.pick || {})[n] = v;
+          applyOrigin(S, d);
+          save(true);
+        },
+      });
     }
     if (ds.avtlall) {
       wst.tlAll = !wst.tlAll;

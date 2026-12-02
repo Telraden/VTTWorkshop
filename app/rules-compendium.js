@@ -2,6 +2,7 @@ import { G$ } from './reg.js';
 import { Sys } from './systems.js';
 import { $, $$, HTM, askText, esc, icoTag, h, icon, toast, uid } from './util.js';
 import { Shop } from './shop.js';
+import { COL_RU, SCL_RU } from './spell-cols.js';
 import { normQ, smartHit } from './u-base.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
@@ -140,44 +141,7 @@ function makeCompendium(X) {
         df,
       });
     };
-    // школы и виды заклинаний GURPS по-русски; требования открытого персонажа считаются по правилам создания (gurps-rules.js)
-    const COL_RU = {
-      Air: 'Воздух',
-      Animal: 'Животные',
-      'Body Control': 'Управление телом',
-      'Communication & Empathy': 'Общение и эмпатия',
-      Earth: 'Земля',
-      Enchantment: 'Зачарование',
-      Fire: 'Огонь',
-      Food: 'Пища',
-      Gate: 'Врата',
-      Healing: 'Исцеление',
-      'Illusion & Creation': 'Иллюзии и создание',
-      Knowledge: 'Знание',
-      'Light & Darkness': 'Свет и тьма',
-      'Making & Breaking': 'Создание и разрушение',
-      Meta: 'Мета',
-      'Mind Control': 'Контроль разума',
-      Movement: 'Движение',
-      Necromancy: 'Некромантия',
-      Plant: 'Растения',
-      'Protection & Warning': 'Защита и предупреждение',
-      Sound: 'Звук',
-      Technological: 'Технологии',
-      Water: 'Вода',
-      Weather: 'Погода',
-    };
-    const SCL_RU = {
-      Regular: 'Обычное',
-      Missile: 'Снаряд',
-      Melee: 'Касание',
-      Area: 'Область',
-      Blocking: 'Защитное',
-      Info: 'Информационное',
-      Information: 'Информационное',
-      Enchantment: 'Зачарование',
-      Special: 'Особое',
-    };
+    // школы и виды заклинаний GURPS по-русски — spell-cols.js; требования открытого персонажа считаются по правилам создания (gurps-rules.js)
     // выполнены ли требования заклинания у открытого персонажа: true, false или null (персонажа нет или требований нет)
     const preOk = e => {
       if (e._pre !== undefined && e._preC === X.ctxChar()) return e._pre;

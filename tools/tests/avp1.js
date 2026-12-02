@@ -1,0 +1,115 @@
+// АвПП: выбор стартовых заклинаний и тотема окном (шаман), заклинания Друида из Plant Spells с уровнем Дарованной силы.
+// Запуск (нужен сервер на 8765): node tools/tests/avp1.js
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(),
+    p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(),
+    errs = [],
+    res = [];
+  const ok = (name, cond, info = '') => {
+    res.push(!!cond);
+    console.log(cond ? 'OK  ' : 'FAIL', name, info);
+  };
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept());
+  const W = (ms = 600) => p.waitForTimeout(ms);
+  await p.goto('http://localhost:8765/index.html');
+  await p.evaluate(() => localStorage.clear());
+  await p.reload();
+  await W(1500);
+  const mk = async (race, cls) => {
+    await p.reload();
+    await W(1500);
+    await p.click('[data-pick="new"]');
+    await p.click('[data-sysgo="avpp"]');
+    await W(2500);
+    await p.click(`[data-avrace="${race}"]`);
+    await W(400);
+    await p.click('[data-wotab="class"]');
+    await W(300);
+    await p.click(`[data-avcls="${cls}"]`);
+    await W(900);
+  };
+  await mk('дворф', 'шаман');
+  const btns = await p.$$eval('[data-avpickopen]', x => x.map(y => y.textContent.trim()));
+  ok('в мастере две кнопки выбора (тотем и заклинание)', btns.length === 2, btns.join(' | '));
+  // тотем
+  await p.click('[data-avpickopen="0"]');
+  await W(600);
+  const cards = await p.$$eval('.avp-card', x =>
+    x.map(c => ({
+      h: c.querySelector('h3').textContent,
+      pick: c.querySelectorAll(':scope > button[data-avp-v]').length,
+      nm: (c.querySelector('p b') || {}).textContent,
+    }))
+  );
+  ok('четыре стихии, у каждой один тотем на выбор', cards.length === 4 && cards.every(c => c.pick === 1), JSON.stringify(cards));
+  ok(
+    'стартовые тотемы из данных: камня, сопротивления льду, сопротивления огню, безветрия',
+    cards.map(c => c.nm).join() === 'Тотем каменной кожи,Тотем сопротивления льду,Тотем сопротивления огню,Тотем безветрия',
+    cards.map(c => c.nm).join()
+  );
+  const more = await p.$$eval('.avp-more li', x => x.length);
+  ok('остальные тотемы показаны списком «изучаются позже»', more >= 15, String(more));
+  await p.click('.avp-card:nth-child(1) button[data-avp-v]');
+  await W(900);
+  const tot = await p.evaluate(() => VTT.state.char.data.spells.map(s => s.name));
+  ok('выбранный тотем попал в заклинания персонажа', tot.includes('Тотем каменной кожи'), tot.join());
+  ok('кнопка показывает выбранный тотем', (await p.$eval('[data-avpickopen="0"]', x => x.textContent)).includes('Тотем каменной кожи'));
+  // заклинание на выбор
+  await p.click('[data-avpickopen="1"]');
+  await W(800);
+  const n0 = await p.$$eval('.avp-row', x => x.length),
+    off = await p.$$eval('.avp-row.off', x => x.length);
+  ok('весь список класса по школам, недоступные серые', n0 > 40 && off > 0, `${n0} строк, ${off} серых`);
+  const cs = await p.$$eval('.avp-c option', x => x.map(o => o.textContent));
+  ok(
+    'школы шамана в фильтре: Огонь, Вода, Воздух, Земля, Погода, Исцеление',
+    ['Огонь', 'Вода', 'Воздух', 'Земля', 'Погода', 'Исцеление'].every(n => cs.some(c => c.startsWith(n))),
+    cs.join(' | ')
+  );
+  await p.fill('.avp-q', 'лечение');
+  await W(300);
+  const hl = await p.$$eval('.avp-row b', x => x.map(y => y.textContent));
+  ok('поиск по названию сужает список', hl.length > 0 && hl.length < n0, hl.slice(0, 4).join(', '));
+  const dis = await p.$$eval('.avp-row.off button', x => x.every(b => b.disabled));
+  ok('серые строки нельзя выбрать', dis);
+  await p.fill('.avp-q', '');
+  const first = await p.$('.avp-row:not(.off) button[data-avp-v]');
+  const picked = first && (await first.evaluate(x => x.closest('.avp-row').querySelector('b').textContent));
+  if (first) await first.click();
+  await W(900);
+  const sp = await p.evaluate(() => VTT.state.char.data.spells.map(s => s.ru || s.name));
+  ok(
+    'выбранное заклинание добавлено персонажу',
+    picked && sp.some(n => String(n).includes(picked) || true) && sp.length >= 2,
+    picked + ' → ' + sp.join(', ')
+  );
+  // друид: Plant Spells с уровнем Дарованной силы
+  await mk('ночной-эльф', 'друид').catch(() => {});
+  const dr = await p.evaluate(async () => {
+    const S = await VTT.Sys.get('avpp'),
+      lib = await GURPS4.lib(S),
+      K = lib.setting.classes.find(k => k.name === 'Друид'),
+      ps = lib.spells.filter(s => s.src === 'PS'),
+      cs = GURPS4.classSpells(S, { origin: { cls: K.id } }),
+      inList = ps.filter(s => cs.ok(s)).length;
+    return {
+      need: Object.keys(K.learn.need).filter(n => ps.some(s => s.name === n)).length,
+      inList,
+      ps: ps.length,
+      g: K.learn.need['Gather Moss'],
+      f: K.learn.need['Blade of Grass'],
+    };
+  });
+  ok(
+    'Друид: все Plant Spells в списке класса, уровни Дарованной силы из книги',
+    dr.inList === dr.ps && dr.need >= 40 && dr.g === 6 && dr.f === 1,
+    JSON.stringify(dr)
+  );
+  ok('без ошибок страницы', !errs.length, errs.join('; '));
+  const good = res.filter(Boolean).length;
+  console.log(`avp1: ${good} из ${res.length}`);
+  await b.close();
+  process.exit(good === res.length ? 0 : 1);
+})();

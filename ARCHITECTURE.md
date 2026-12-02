@@ -114,7 +114,7 @@
 | `gurps-edit.js` | `util.js`, `gurps-bs.js`, `engine-gurps.js` | `rules.js`, `ui-common.js` |
 | `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `save-dirs.js`, `app.js` |
 | `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
-| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `shop.js`, `rules.js`, `lore.js`, `app.js` |
+| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `avpp-pick.js`, `shop.js`, `rules.js`, `lore.js`, `app.js` |
 | `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js` |
 | `foe-maker.js` | `util.js` | `engine-gurps.js`, `table.js`, `systems.js`, `rules.js`, `app.js` |
 | `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `u-base.js`, `avpp-craft.js`, `conds.js`, `man-pick.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-cast.js`, `rules.js`, `chat.js`, `app.js` |
@@ -143,6 +143,8 @@
 | `fright.js` | `util.js` | `engine-gurps.js`, `conds.js`, `rules.js`, `chat.js` |
 | `spell-dmg.js` | — | — |
 | `spell-cast.js` | `util.js`, `spell-dmg.js` | `util.js`, `engine-gurps.js`, `conds.js`, `systems.js`, `rules.js`, `quick.js`, `chat.js`, `app.js` |
+| `spell-cols.js` | — | — |
+| `avpp-pick.js` | `util.js`, `spell-cols.js` | `engine-gurps.js`, `rules.js` |
 | `quick-more.js` | `util.js` | `util.js`, `engine-gurps.js`, `conds.js`, `spell-cast.js`, `quick.js` |
 | `table-facing.js` | `table-state.js` | — |
 | `table-pop.js` | `util.js` | — |
@@ -189,7 +191,7 @@
 | `table.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `table-enc.js`, `attack.js`, `table-vision.js`, `table-ruler.js`, `table-zones.js`, `wall-mats.js`, `table-sky.js`, `props.js`, `table-props.js`, `table-vfx.js`, `table-break.js`, `table-items.js`, `table-users.js`, `table-snav.js`, `table-panels.js`, `table-events.js`, `table-input.js`, `table-draw.js`, `table-fog.js`, `table-fx.js`, `table-travel.js`, `table-player.js`, `table-uvtt.js`, `table-party.js`, `table-multi.js`, `table-side.js`, `table-hud.js`, `table-notes.js`, `table-hotbar.js`, `table-amb.js`, `table-menus.js` | `table-vision.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `rtables.js`, `app.js` |
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
-| `rules-compendium.js` | `u-base.js`, `util.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `lore.js`, `app.js` |
+| `rules-compendium.js` | `u-base.js`, `util.js`, `spell-cols.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `lore.js`, `app.js` |
 | `rules.js` | `util.js`, `systems.js`, `rules-compendium.js` | `save-dirs.js`, `lore.js`, `app.js` |
 | `quick.js` | `u-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `systems.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `man-pick.js`, `spell-cast.js`, `quick-more.js`, `fav.js`, `app.js` |
 | `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
@@ -558,3 +560,10 @@
 - `quick-more.js`: разделы окна персонажа GURPS и АвПП (чувства, парирование и блок, навыки с поиском, ресурсы, заряды); `charOf(id)` в `Quick` отдает персонажа окна, чтобы списание шло в тот же объект.
 - Двойной щелчок по токену (`table-input.js`): `pointerdown` не считает щелчки, поэтому отметка времени и токена в `TS._lastTok`.
 - Значок синхронизации: `syncMark(kind, text)` в `u-base.js` (kind: `ok`, `bad`, `busy`) ставит кнопку `#syncDot` первой в шапке; `saved()` в `app.js` и `netNote()` в `net.js` теперь только отмечают его. `#saved` и `#netNotes` скрыты. Ошибка записи листа — красный значок.
+
+## Библиотека заклинаний и выбор для АвПП (0.039h)
+
+- `spells-plant.json` (в `app/systems/gurps4/lib`) дописывается к библиотеке GCS при загрузке (`engine-gurps.js`, `lib()`), одно имя — одна запись; у АвПП та же библиотека (`libFrom: gurps4`). Поля как у GCS плюс `ru` (русское имя, его берет `ruName`) и `text` (пересказ). Файл собирает `tools/plant-build.py` из таблицы в самом скрипте.
+- Фильтры заклинаний в компендиуме (`rules-compendium.js`): метаданные `meta(e)` — `col`, `scl`, `df`; «Требования» считает `preOk(e)` через `GURPS4.spellPre` для открытого персонажа.
+- `avpp-pick.js` (`AvPick.open({ S, d, set, cur, done })`): окно тотема (по одному стартовому на стихию из `rules.startTotem`) и окно заклинания (список `classSpells(S, d).ok`, по школам, требования `spellPre`). Мастер (`wizard-gurps.js`, кнопка `data-avpickopen`) пишет выбор в `d.origin.pick[i]` и вызывает `applyOrigin`, как прежний список.
+- Уровни Дарованной силы Друида для Plant Spells — `learn.need` в `avpp.json`.

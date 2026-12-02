@@ -33,6 +33,10 @@ const { chromium } = require('playwright');
       none: m.spellDmg({ name: 'Light', spell_class: 'Regular' }),
     };
   });
+  ok(
+    'Shuriken Leaf (Plant Spells): 1d рубящего',
+    (await p.evaluate(async () => (await import('./spell-dmg.js')).spellDmg({ en: 'Shuriken Leaf' }).t)) === 'cut'
+  );
   ok('Fireball: 1d ожог, 3 энергии = 3d', T.fb.join() === '1d,burn,3d', T.fb.join());
   ok('Breathe Fire: 1d+1 за энергию (2 → 2d+2)', T.bf.join() === '1d+1,2d+2', T.bf.join());
   ok('Lightning: 1d−1 за энергию (3 → 3d−3)', T.lt.join() === '1d-1,3d-3', T.lt.join());
