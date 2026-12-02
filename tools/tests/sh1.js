@@ -32,9 +32,12 @@ const { chromium } = require('playwright');
       JSON.stringify(state.char.data.spells.map(s => [s.name, String(s.college), s.points, (s.local_notes || '').slice(0, 50)]))
     );
   console.log('до выбора:', await sp());
-  console.log('выборов:', await p.$$eval('[data-avpick]', x => x.map(s => s.options.length)));
-  await step('totem', () => p.selectOption('[data-avpick="0"]', 'Тотем каменной кожи'));
-  await step('spell', () => p.selectOption('[data-avpick="1"]', { index: 5 }));
+  // выбор окнами (avpp-pick.js): тотем — по одному на стихию, заклинание — список класса по школам
+  console.log('выборов:', await p.$$eval('[data-avpickopen]', x => x.length));
+  await step('totem-open', () => p.click('[data-avpickopen="0"]'));
+  await step('totem', () => p.click('.avp-card:nth-child(1) button[data-avp-v]'));
+  await step('spell-open', () => p.click('[data-avpickopen="1"]'));
+  await step('spell', () => p.click('.avp-row:not(.off) >> nth=5 >> button[data-avp-v]'));
   console.log('после:', await sp());
   console.log('очки:', await p.evaluate(() => JSON.stringify(GURPS4.calc(state.char.data).pts)));
   console.log(errs.length ? errs.join('\n') : 'OK');

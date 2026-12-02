@@ -90,13 +90,20 @@ const GURPS4 = (() => {
         }
       })
     );
-    // заклинания, которых нет в библиотеке GCS (Plant Spells, 2010): дописываются, если такого имени еще нет
-    try {
-      const X = await api.assetJson(`systems/${from}/lib/spells-plant.json`),
-        have = new Set((L.spells || []).map(x => x.name));
-      L.spells = [...(L.spells || []), ...(X || []).filter(x => !have.has(x.name))];
-    } catch (e) {
-      /* дополнения нет — остается библиотека GCS */
+    // записи, которых нет в библиотеке GCS, дописываются, если такого имени еще нет: заклинания Plant Spells (2010),
+    // навык Жезл (Wand), черта Запас сил (Energy Reserve)
+    for (const [k, f] of [
+      ['spells', 'spells-plant'],
+      ['skills', 'skills-extra'],
+      ['traits', 'traits-extra'],
+    ]) {
+      try {
+        const X = await api.assetJson(`systems/${from}/lib/${f}.json`),
+          have = new Set((L[k] || []).map(x => x.name + '|' + (x.specialization || '')));
+        L[k] = [...(L[k] || []), ...(X || []).filter(x => !have.has(x.name + '|' + (x.specialization || '')))];
+      } catch (e) {
+        /* дополнения нет — остается библиотека GCS */
+      }
     }
     iaPrep(L.traits);
     // поправки по Basic Set: варианты цены, частота появления, «часть силы», модификаторы с количеством (app/gurps-bs.js)
@@ -173,6 +180,7 @@ const GURPS4 = (() => {
             name: w.name,
             en: w.en,
             difficulty: w.difficulty,
+            ...(w.defaults ? { defaults: w.defaults } : {}),
             tags: ['Combat', 'Weapon', tg],
             local_notes: w.text,
             src: 'S',
@@ -222,7 +230,13 @@ const GURPS4 = (() => {
         // не показываются; требование к ним засчитывает профессия-замена (L.replBy: «Smith» → «Blacksmithing»)
         L.replBy = new Map();
         for (const w of X.profs || []) for (const r of w.replaces || []) L.replBy.set(r, w.en);
-        L.skills = [...sk, ...L.skills.filter(x => !L.replBy.has(x.name) && !L.replBy.has(`${x.name}|${x.specialization || ''}`))];
+        const mine = new Set(sk.filter(y => y.en).map(y => y.en));
+        L.skills = [
+          ...sk,
+          ...L.skills.filter(
+            x => !L.replBy.has(x.name) && !L.replBy.has(`${x.name}|${x.specialization || ''}`) && !(x.src === 'X' && mine.has(x.name))
+          ),
+        ];
       }
     }
     // СП и бонус защиты из библиотеки по названию предмета (для предметов персонажа без этих полей)
@@ -431,7 +445,42 @@ const GURPS4 = (() => {
       ? ''
       : { is: `«${c.qualifier}»`, starts_with: `«${c.qualifier}…»`, contains: `с «${c.qualifier}» в названии` }[c.compare] ||
         `«${c.qualifier}»`;
+  // Запас сил (Energy Reserve, B326): отдельный запас энергии (мана, Ярость и т. п.), не входит в общие ЕУ.
+  // Размер — уровень черты («Запас сил 3 (Мана)» в шаблоне или уровень записи), название запаса — в скобках.
+  const ER_RE = /^(?:Energy Reserve|Запас сил)/i;
+  function reservesOf(d) {
+    const L = [];
+    for (const t of d.traits || []) {
+      const nm = String(t.name || '');
+      if (!ER_RE.test(nm) && !ER_RE.test(String(t.en || ''))) continue;
+      const byName = Number((nm.match(/Запас сил\s+(\d+)/i) || [])[1]);
+      L.push({
+        n: byName > 0 ? byName : Math.max(1, Number(t.levels) || 1),
+        res: ((nm.match(/\(([^)]+)\)/) || [])[1] || String(t.note || t.notes || '')).trim(),
+      });
+    }
+    // запас без названия пополняет первый названный (купленная черта «Запас сил» к шаблонной «Запас сил 1 (Мана)»)
+    const dflt = (L.find(x => x.res) || {}).res || 'Запас сил',
+      by = new Map();
+    for (const x of L) by.set(x.res || dflt, (by.get(x.res || dflt) || 0) + x.n);
+    return [...by].map(([name, max]) => ({ name, max }));
+  }
+  // счетчики запасов в d.res (с пометкой rsv): размер берется из черт, остаток сохраняется; лишние убираются
+  function syncReserves(d) {
+    const R = reservesOf(d);
+    if (!R.length && !(d.res || []).some(r => r.rsv)) return;
+    const cur = (d.res = d.res || []);
+    for (const r of R) {
+      const x = cur.find(q => q.rsv && q.name === r.name);
+      if (x) {
+        x.max = r.max;
+        x.v = Math.min(Number(x.v) || 0, r.max);
+      } else cur.push({ name: r.name, v: r.max, max: r.max, rsv: 1, bar: true });
+    }
+    d.res = cur.filter(q => !q.rsv || R.some(r => r.name === q.name));
+  }
   function calc(d) {
+    syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
       ab = k => Number(B.attr[k]) || 0;
@@ -2053,6 +2102,8 @@ const GURPS4 = (() => {
     descOf,
     iconOf,
     ruName,
+    reservesOf,
+    syncReserves,
     nameHtml,
     diffOf,
     explain: () => [],

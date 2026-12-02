@@ -90,6 +90,14 @@ const price = (S, it) => {
 };
 const qty = e => Number(e.qty ?? e.quantity ?? 1) || 1;
 const have = (D, n) => (D.equip || []).filter(e => String(e.name || '').toLowerCase() === n.toLowerCase()).reduce((s, e) => s + qty(e), 0);
+// инструменты профессии (профессия в данных сеттинга: tools — названия предметов): есть любой — берется выбранное качество,
+// нет — без инструментов −5 или подручные −2 (АвПП 10.3, B345)
+const toolsOf = (S, en) => ((((S.lib || {}).setting || {}).profs || []).find(p => p.en === en) || {}).tools || [];
+function toolKey(S, D, en) {
+  const L = toolsOf(S, en);
+  if (!L.length || L.some(n => have(D, n) > 0)) return st.tools;
+  return st.tools === 'makeshift' ? 'makeshift' : 'none';
+}
 // время работы: день (8 часов) за каждые 20с цены, не меньше часа
 const timeTxt = s => {
   const h = Math.max(1, Math.ceil((s / 20) * 8));
@@ -123,6 +131,14 @@ function html(S, D, c) {
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
   return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло</summary>
     <p class="small muted">Вещь делают по рецепту. Нужны ступень профессии не ниже ступени рецепта, инструменты и материалы.</p>
+    <p class="small ${P.some(p => toolsOf(S, p.en).length && !toolsOf(S, p.en).some(n => have(D, n) > 0)) ? 'bad' : 'muted'}">${P.filter(
+      p => toolsOf(S, p.en).length
+    )
+      .map(
+        p =>
+          `${esc(p.ru)}: ${toolsOf(S, p.en).some(n => have(D, n) > 0) ? 'инструменты есть' : 'нет (' + esc(toolsOf(S, p.en).join(' или ')) + ') — −5'}`
+      )
+      .join('; ')}</p>
     <div class="cf-profs">${P.map(p => `<span class="cf-p"><b>${esc(p.ru)}</b> ${tierName(p.tier)} · ${p.lvl}</span>`).join('')}</div>
     <div class="row gap cf-opts"><label class="f sm">Качество<select data-cfq="1">${QUAL.map(
       ([k, n, m]) => `<option value="${k}"${st.q === k ? ' selected' : ''}>${n}${m ? ' (' + m + ')' : ''}</option>`
@@ -163,7 +179,8 @@ async function make(S, D, i) {
     if (miss.length) return toast('Не хватает: ' + miss.map(([n, q]) => `${n} ${have(D, n)}/${q}`).join(', '), 'bad');
   }
   const qi = QUAL.findIndex(x => x[0] === st.q),
-    tm = TOOLS.find(x => x[0] === st.tools)[2],
+    tk = toolKey(S, D, P.en),
+    tm = TOOLS.find(x => x[0] === tk)[2],
     qm = QUAL[qi][2],
     eff = P.lvl + tm + qm,
     // итог броска GURPS приходит строкой «выпало/цель»
@@ -173,7 +190,7 @@ async function make(S, D, i) {
         target: P.lvl,
         title: `${r.prof}: ${r.name}`,
         mods: [
-          { n: 'инструменты', v: tm },
+          { n: tk !== st.tools ? 'нет инструментов профессии' : 'инструменты', v: tm },
           { n: 'качество', v: qm },
         ],
         noBasket: true,

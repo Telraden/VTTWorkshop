@@ -1,0 +1,16 @@
+[
+  {
+    "id": "x-wand",
+    "name": "Wand",
+    "ru": "Жезл",
+    "reference": "АвПП 8.6",
+    "tags": ["Combat", "Ranged Combat", "Weapon"],
+    "difficulty": "dx/e",
+    "defaults": [
+      { "type": "dx", "modifier": -4 },
+      { "type": "skill", "name": "Innate Attack", "specialization": "Beam", "modifier": -2 }
+    ],
+    "local_notes": "Стрельба из магических жезлов: луч наводят, как оружие, и бросают на попадание по этому умению. Заменяет Врожденную атаку (Beam) для жезлов. Умение сеттинга АвПП (путеводитель, 8.6), доступно и в обычном GURPS.",
+    "src": "X"
+  }
+]

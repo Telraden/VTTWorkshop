@@ -59,9 +59,13 @@ function hitLevel(D, K, info, s) {
   return { lvl: base, why: `ЛВ ${sign(Number(info.hit) || -4)} (нет Врожденной атаки)` };
 }
 // ресурс: что платить и где оно лежит
+// по умолчанию заклинания платятся запасом сил (мана, Сила Света, Водоворот), если он есть: свои ЕУ на них не идут (АвПП);
+// Ярость, Концентрация и Кураж — для классовых умений, не для заклинаний
+const NOT_SPELL = /^(Ярость|Концентрация|Кураж)$/;
 function resOf(D, s) {
-  const sp = s.spend && typeof s.spend === 'object' ? s.spend : {};
-  return { res: sp.res || 'fp', n: sp.n != null && sp.n !== '' ? Math.max(0, Number(sp.n) || 0) : null };
+  const sp = s.spend && typeof s.spend === 'object' ? s.spend : {},
+    rs = (D.res || []).find(r => r.rsv && !NOT_SPELL.test(r.name));
+  return { res: sp.res || (rs && !s.tech ? rs.name : 'fp'), n: sp.n != null && sp.n !== '' ? Math.max(0, Number(sp.n) || 0) : null };
 }
 const resName = (D, k) => (k === 'fp' || !k ? 'ЕУ' : k);
 // сколько заплатить за бросок: energy — вложенная энергия (переменная цена) или фиксированная цена; lvl — умение

@@ -139,7 +139,7 @@ const GSheet = (() => {
     )
       .map(
         (r, i) =>
-          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label><button type="button" class="x" data-gresdel="${i}" title="Убрать">×</button></div>`
+          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label>${r.rsv ? '<small class="muted" title="Размер — уровень черты «Запас сил»; чтобы изменить, поправь черту">от черты</small>' : `<button type="button" class="x" data-gresdel="${i}" title="Убрать">×</button>`}</div>`
       )
       .join(
         ''

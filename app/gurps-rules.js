@@ -437,6 +437,13 @@ function validate(S, d, c) {
     }`
   );
   {
+    // Запас сил (мана, Ярость): размер не больше ИН плюс уровень Дарованной силы или Магичности (путеводитель АвПП, «Запас сил»)
+    {
+      const sum = (GURPS4.reservesOf ? GURPS4.reservesOf(d) : []).reduce((n, r) => n + r.max, 0),
+        lim = C.iq + powerLv(d);
+      if (sum && (S.lib || {}).setting)
+        add(sum <= lim, 'traits', `Запас сил: ${sum} (предел — ИН ${C.iq} плюс сила ${powerLv(d)} = ${lim})`);
+    }
     const X = (S.lib || {}).setting;
     if (X) {
       const o = d.origin || {},
