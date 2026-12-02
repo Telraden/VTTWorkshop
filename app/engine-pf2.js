@@ -1048,7 +1048,7 @@ const PF2 = (() => {
     const box = $('#dTotal');
     if (!box) return;
     const v = ($('.verdict', box) || {}).textContent || '',
-      crit = /^Критический успех/.test(v),
+      crit = /^[^А-Яа-яЁё]*Критический успех/.test(v),
       fail = /провал/i.test(v);
     if (fail || (v && !crit)) return;
     if (crit) box.querySelectorAll('[data-rolldmg]').forEach(x => x.remove());

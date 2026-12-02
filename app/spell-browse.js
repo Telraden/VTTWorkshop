@@ -76,7 +76,7 @@ function open(o) {
         ${o.mode === 'pick' ? '' : '<label class="sb-l">Известные<select class="sb-kn"><option value="">Все</option><option value="only">Только известные</option><option value="hide">Скрыть известные</option></select></label>'}\
         </div>\
         <p class="small muted sb-note"></p>\
-        <ul class="sb-list"></ul><div class="row gap sb-foot"><span class="muted small sb-n"></span><span class="sp"></span><button type="button" class="btn ghost sm sb-more" hidden>Показать еще</button>${o.mode === 'pick' ? '' : '<button type="button" class="btn sb-ok">Готово</button>'}</div>`,
+        <ul class="sb-list"></ul><div class="sb-tech"></div><div class="row gap sb-foot"><span class="muted small sb-n"></span><span class="sp"></span><button type="button" class="btn ghost sm sb-more" hidden>Показать еще</button>${o.mode === 'pick' ? '' : '<button type="button" class="btn sb-ok">Готово</button>'}</div>`,
       'wide sb'
     ),
     $ = s => box.querySelector(s),
@@ -114,7 +114,37 @@ function open(o) {
         )
         .join('');
   };
+  // техники заклинаний класса (learn.techs, Plant Spells): строка на технику, «+» добавляет в навыки как технику от заклинания-родителя
+  const techs = () => {
+    const L = (cs && cs.cls && cs.cls.learn && cs.cls.learn.techs) || [];
+    if (!L.length || o.mode === 'pick') return [];
+    return (S.lib.skills || []).filter(x => x.tech && L.includes(x.name));
+  };
+  const drawTech = () => {
+    const T = techs(),
+      box2 = $('.sb-tech');
+    if (!box2) return;
+    box2.hidden = !T.length;
+    if (!T.length) return (box2.innerHTML = '');
+    const have = new Set((d.skills || []).filter(x => x.tech).map(x => x.name)),
+      sp = new Set((d.spells || []).flatMap(x => [x.name, x.en].filter(Boolean)));
+    box2.innerHTML =
+      `<h4>Техники класса</h4><p class="small muted">Техника строится от заклинания и не может быть выше его уровня: сначала выучи заклинание-родителя.</p><ul class="sb-list">` +
+      T.map(t => {
+        const par = (t.default || {}).name,
+          ok = sp.has(par),
+          pr = (S.lib.spells || []).find(x => x.name === par),
+          pn = pr ? nameOf(pr) : par;
+        return `<li class="sb-trow${ok ? '' : ' off'}${have.has(t.name) ? ' kn' : ''}"><div class="sb-nm"><b>${esc(t.ru || t.name)}</b> <small class="muted">${esc(t.ru ? t.name : '')}</small><br><small class="${ok ? 'muted' : 'bad'}">От заклинания: ${esc(pn)}${ok ? '' : ' — его пока нет у персонажа'}</small></div>${
+          have.has(t.name)
+            ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
+            : `<button type="button" class="btn ghost sm" data-sbtech="${esc(t.id)}"${ok ? '' : ' disabled'} title="Добавить технику">+ Добавить</button>`
+        }</li>`;
+      }).join('') +
+      '</ul>';
+  };
   const draw = () => {
+    drawTech();
     drawTabs();
     const P = rows
         .filter(r => pass(r))
@@ -186,6 +216,19 @@ function open(o) {
       const m = box.closest('#mdl');
       if (m) m.remove();
       return o.done && o.done(v.dataset.sbv);
+    }
+    const tb = e.target.closest('[data-sbtech]');
+    if (tb && !tb.disabled) {
+      const t = techs().find(x => x.id === tb.dataset.sbtech);
+      if (!t) return;
+      const x = clone(t);
+      delete x.src;
+      x.id = uid();
+      x.points = 1;
+      (d.skills = d.skills || []).push(x);
+      toast(`Добавлена техника: ${t.ru || t.name}`);
+      if (o.after) o.after(x);
+      return draw();
     }
     const a = e.target.closest('[data-sba]');
     if (a) {

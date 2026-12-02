@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { G$, reg } from './reg.js';
 import { HTM, $, Parts, cleanHTML, esc, icon, uid } from './util.js';
 
 import { icoSrc } from './icons.js';
@@ -837,6 +837,29 @@ const Lore = (() => {
         persist();
       }
       return b;
+    },
+    // новая запись в книге: init { title, cat, text, gm, tags } (text — простой текст, абзацы по пустой строке); возвращает страницу
+    addPage: (id, init = {}) => {
+      const b = db.books.find(x => x.id === id);
+      if (!b) return null;
+      const p = newPage(b, init.title || 'Новая запись', init.cat);
+      if (init.gm != null) p.gm = !!init.gm;
+      if (init.tags) p.tags = init.tags;
+      if (init.text)
+        p.html = String(init.text)
+          .split(/\n{2,}/)
+          .map(t => '<p>' + esc(t).replace(/\n/g, '<br>') + '</p>')
+          .join('');
+      persist();
+      return p;
+    },
+    // окно записи поверх текущего экрана (lore-win.js): { book, id } или { book, new: { title, cat, text, gm } }
+    openWindow: o => (G$.LoreWin ? G$.LoreWin.open(o) : null),
+    // страница по названию из ссылки [[…]] (своя книга или книга сеттинга): { book, id } или null; игроку — без страниц только для ведущего
+    resolve: (id, title, who = 'gm') => {
+      const b = db.books.find(x => x.id === id),
+        f = b && findAny(b, title);
+      return f && f.p && (who === 'gm' || !f.p.gm) ? { book: f.b.id, id: f.p.id } : null;
     },
     // страница для чтения вне лора (справочник на столе): { title, cat, html }; игрокам — без заметок ведущего
     read: (id, pid, who = 'gm') => {

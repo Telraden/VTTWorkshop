@@ -70,6 +70,12 @@ bus.on('turnStart', e => {
   if (K && K.panel) K.panel();
   if (K && K.draw) K.draw();
 });
+// оглушение и ошеломление (GURPS, B420): оглушенный выбирает маневр «Ничего не делать» — из любого источника (атака, панель состояний, шок)
+bus.on('condAdd', e => {
+  if (!['stun', 'mstun'].includes(e.id) || !['gurps4', 'avpp'].includes(e.eng) || !TS.sc) return;
+  const t = TS.sc.tokens.find(q => q === e.h || (q.charId && TS.chars && TS.chars[q.charId] && TS.chars[q.charId].data === e.h));
+  if (t && t.man !== 'nothing') t.man = 'nothing';
+});
 const TurnAct = { ta, parryPen, canBlock, canRetreat, count };
 reg({ TurnAct: () => TurnAct });
 export { TurnAct };

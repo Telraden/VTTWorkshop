@@ -5,6 +5,7 @@ import { Conds } from './conds.js';
 import { Sys } from './systems.js';
 import { TS } from './table-state.js';
 import { LOC_SHORT } from './u-dice.js';
+import './spell-cast5.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
 // Боковой быстрый лист: персонаж под рукой на любом экране (стол, другой лист, конструктор)
@@ -208,6 +209,14 @@ const Quick = (() => {
     if (b.dataset.qg) {
       const [t, n] = b.dataset.qg.split('|');
       return rollAny({ kind: 'gurps', title: `${c.name}: ${t}`, target: Number(n), who: c.name || '' });
+    }
+    // заклинания D&D и PF2: «Сотворить» списывает ячейку или очко фокуса (spell-cast5.js)
+    if (b.dataset.sc5 && G$.SpellCast5) {
+      if (G$.SpellCast5.click(S, c, b)) {
+        persist();
+        redraw();
+      }
+      return;
     }
     if (b.dataset.qd) {
       const [t, n, k, a] = b.dataset.qd.split('|'),
@@ -452,7 +461,7 @@ const Quick = (() => {
     body = body.replace(/<div class="row gap">\s*<button type="button" class="btn ghost sm" data-qopen="1">[\s\S]*?<\/div>/, '');
     const eng = G$.Conds ? G$.Conds.eng(X.c.system) : '',
       cnd = G$.Conds ? G$.Conds.chips(eng, X.c.data, { rounds: true }) : '';
-    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c) : ''}<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>`;
+    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c) : ''}<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>`;
   }
   // атаки и урон в окне персонажа: те же броски, что на листе (кнопки data-wroll: бросок и перетаскивание на панель стола)
   function atkHTML(X, E) {

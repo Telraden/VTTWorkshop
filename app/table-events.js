@@ -543,6 +543,14 @@ function makeEvents(T) {
     }
     if (b.dataset.tmookx) return T.multi.dropMook(b.dataset.tmookx);
     if (b.dataset.tmooksave && TS.sel) return T.multi.saveMook(TS.sel);
+    if (b.dataset.tmooksync && TS.sel) {
+      const n = T.multi.syncMook(TS.sel);
+      if (n < 0) return toast('Заготовка этого статиста не найдена: сохрани токен заготовкой заново', 'bad');
+      save();
+      panel();
+      draw();
+      return toast(n ? `Обновлено из заготовки: полей ${n}` : 'Статист уже совпадает с заготовкой');
+    }
     if (b.dataset.tgm) return T.multi.groupAct(b.dataset.tgm);
     if (b.dataset.tundolast) return T.undoLast();
     if (b.dataset.tcpick) {

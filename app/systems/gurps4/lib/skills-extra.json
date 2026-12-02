@@ -4,13 +4,131 @@
     "name": "Wand",
     "ru": "Жезл",
     "reference": "АвПП 8.6",
-    "tags": ["Combat", "Ranged Combat", "Weapon"],
+    "tags": [
+      "Combat",
+      "Ranged Combat",
+      "Weapon"
+    ],
     "difficulty": "dx/e",
     "defaults": [
-      { "type": "dx", "modifier": -4 },
-      { "type": "skill", "name": "Innate Attack", "specialization": "Beam", "modifier": -2 }
+      {
+        "type": "dx",
+        "modifier": -4
+      },
+      {
+        "type": "skill",
+        "name": "Innate Attack",
+        "specialization": "Beam",
+        "modifier": -2
+      }
     ],
     "local_notes": "Стрельба из магических жезлов: луч наводят, как оружие, и бросают на попадание по этому умению. Заменяет Врожденную атаку (Beam) для жезлов. Умение сеттинга АвПП (путеводитель, 8.6), доступно и в обычном GURPS.",
     "src": "X"
+  },
+  {
+    "id": "x-tech-bf",
+    "name": "Branch Fingers",
+    "ru": "Ветвистые пальцы",
+    "reference": "Plant Spells 18",
+    "tags": [
+      "Technique",
+      "Magical"
+    ],
+    "difficulty": "h",
+    "tech": true,
+    "default": {
+      "type": "skill",
+      "of": "spell",
+      "name": "Wooden Arm",
+      "modifier": -2
+    },
+    "limit": 0,
+    "extra": 2,
+    "local_notes": "Пальцы вытягиваются тонкими ветвями: эффективный РМ +1 для досягаемости, но СП от заклинания вдвое меньше (2), а рука уязвима как обычно; удар — колющий вместо дробящего. Цена заклинания +2 энергии. Предпосылка: Деревянная рука (Wooden Arm)."
+  },
+  {
+    "id": "x-tech-cb",
+    "name": "Create Book",
+    "ru": "Создание книги",
+    "reference": "Plant Spells 18",
+    "tags": [
+      "Technique",
+      "Magical"
+    ],
+    "difficulty": "h",
+    "tech": true,
+    "default": {
+      "type": "skill",
+      "of": "spell",
+      "name": "Create Paper",
+      "modifier": -4
+    },
+    "limit": 0,
+    "extra": 2,
+    "local_notes": "Созданная бумага сразу переплетается в книгу по ТУ заклинателя. К цене заклинания: +2 энергии — дешевый тонкий переплет, +4 — прочный мягкий, +6 — качественный твердый. Здесь взят вариант +2, остальные добавляются вручную в поле цены. Предпосылка: Создание бумаги (Create Paper)."
+  },
+  {
+    "id": "x-tech-sc",
+    "name": "Seaweed Clutch",
+    "ru": "Хватка водорослей",
+    "reference": "Plant Spells 18",
+    "tags": [
+      "Technique",
+      "Magical"
+    ],
+    "difficulty": "h",
+    "tech": true,
+    "default": {
+      "type": "skill",
+      "of": "spell",
+      "name": "Capturing Vines",
+      "modifier": -4
+    },
+    "limit": 0,
+    "extra": 4,
+    "local_notes": "Оживляет массу водорослей вместо лоз: нужен минимум 1 гекс водорослей на жертву, СП нет; жертвы в воде рискуют утонуть. Цена заклинания +4 энергии. Предпосылка: Хватающие лозы (Capturing Vines)."
+  },
+  {
+    "id": "x-tech-cm",
+    "name": "Contagious Creeping Moss",
+    "ru": "Заразный ползучий мох",
+    "reference": "Plant Spells 18",
+    "tags": [
+      "Technique",
+      "Magical"
+    ],
+    "difficulty": "h",
+    "tech": true,
+    "default": {
+      "type": "skill",
+      "of": "spell",
+      "name": "Gather Moss",
+      "modifier": -4
+    },
+    "limit": 0,
+    "extra": 4,
+    "local_notes": "Каждый, кто коснулся цели заклинания Сбор мха, бросает ЗД: при провале заражается и страдает вместе с целью; при успехе — иммунитет на 5 секунд. Цена заклинания +4 энергии. Предпосылки: Сбор мха (Gather Moss) и Мор (Pestilence).",
+    "also": "Pestilence"
+  },
+  {
+    "id": "x-tech-tm",
+    "name": "Targeted Creeping Moss",
+    "ru": "Направленный ползучий мох",
+    "reference": "Plant Spells 18",
+    "tags": [
+      "Technique",
+      "Magical"
+    ],
+    "difficulty": "h",
+    "tech": true,
+    "default": {
+      "type": "skill",
+      "of": "spell",
+      "name": "Gather Moss",
+      "modifier": -4
+    },
+    "limit": 0,
+    "extra": 4,
+    "local_notes": "Мох начинает расти в любом месте, которого коснулся заклинатель, и оттуда расходится по остальным местам в обычном порядке. Цена заклинания +4 энергии. Предпосылка: Сбор мха (Gather Moss)."
   }
 ]

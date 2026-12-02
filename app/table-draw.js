@@ -230,6 +230,15 @@ function makeDraw(T) {
       TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.55;
       TS.ctx.drawImage(TS.fogC, 0, 0, TS.sc.w, TS.sc.h);
       TS.ctx.globalAlpha = 1;
+      // цветовое зрение (table-vision.js, buildMono): серая картинка там, где видно только темным зрением; холодный оттенок у ночного
+      if (TS.monoC) {
+        TS.ctx.globalCompositeOperation = 'saturation';
+        TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.8;
+        TS.ctx.drawImage(TS.monoC, 0, 0, TS.sc.w, TS.sc.h);
+        TS.ctx.globalCompositeOperation = 'source-over';
+        if (TS.coolC) TS.ctx.drawImage(TS.coolC, 0, 0, TS.sc.w, TS.sc.h);
+        TS.ctx.globalAlpha = 1;
+      }
     } else if (!fogOn) {
       // зрение и туман выключены, а темнота есть: только затемнение, свет его снимает (у ведущего — слабее)
       const TV = G$.TableVision,

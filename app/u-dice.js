@@ -176,6 +176,23 @@ function atkNow(spec) {
     const rng = spec.ranged || (spec.tags || []).includes('ratk');
     const auto = r ? (rng ? (r.range || 0) + (r.sm || 0) + (r.post ? r.post[1] : 0) : r.smM || 0) : 0;
     if (auto) out.mods = [...(out.mods || []), { n: rng ? 'по цели: дальность, размер, поза' : 'по цели: размер', v: auto, tgtm: 1 }];
+    // темнота и свет у цели (light-fx.js; Basic Set, с. 394): штраф атаке GURPS
+    if (
+      r &&
+      r.g &&
+      spec.kind === 'gurps' &&
+      ((spec.tags || []).includes('atk') || (spec.tags || []).includes('ratk')) &&
+      G$.LightFx &&
+      K.lookAt
+    ) {
+      let lg = { mod: 0 };
+      try {
+        lg = G$.LightFx.gurps(K.lookAt(me, r.g));
+      } catch (e) {
+        lg = { mod: 0 };
+      }
+      if (lg.mod) out.mods = [...(out.mods || []), { n: 'по цели: ' + lg.note, v: lg.mod, tgtm: 1 }];
+    }
   }
   return out;
 }
@@ -306,6 +323,7 @@ function rollAny(spec) {
         title: r.title,
         total: r.log.total,
         verdict: r.log.v || '',
+        ...(r.notes.includes('Натуральная 20') ? { crit: 'n20' } : r.notes.includes('Натуральная 1') ? { crit: 'n1' } : {}),
         vis,
         who: spec.who || '',
         expr: k === 'gurps' ? '3d6 против ' + spec.target : k === 'd20' ? 'd20' : spec.expr || '',
@@ -408,7 +426,17 @@ function showRoll() {
   }
   $('#dTitle').textContent = r.title;
   $('#dFaces').innerHTML = partsHTML(r.res.parts);
-  $('#dTotal').innerHTML = line + (verdict ? `<div class="verdict ${/провал/i.test(verdict) ? 'bad' : 'ok'}">${verdict}</div>` : '');
+  const nat20 = k === 'd20' && r.notes.includes('Натуральная 20') ? 'n20' : k === 'd20' && r.notes.includes('Натуральная 1') ? 'n1' : '',
+    RF = G$.RollFx;
+  // исход цветом, значком и словом: успех — зеленый ✔, провал — красный ✖, критический — ★ и ☠ (roll-fx.js)
+  const vcls = RF ? RF.cls(verdict, nat20) : /провал/i.test(verdict) ? 'bad' : 'ok';
+  $('#dTotal').innerHTML =
+    line +
+    (verdict
+      ? `<div class="verdict ${vcls}">${RF ? RF.badge(verdict, nat20) : ''}${verdict}</div>`
+      : RF && nat20
+        ? `<div class="verdict ${vcls}">${RF.badge('', nat20)}${nat20 === 'n20' ? 'Натуральная 20' : 'Натуральная 1'}</div>`
+        : '');
   // бросок атаки с известным уроном: кнопка урона прямо в итоге броска (как ссылка на урон в сообщении GURPS Game Aid)
   if (r.spec && r.spec.dmg && !/провал/i.test(verdict || ''))
     $('#dTotal').insertAdjacentHTML(
@@ -648,6 +676,19 @@ const Basket = {
     this.items.push({ name: String(name || 'Модификатор').slice(0, 60), v });
     this.paint();
   },
+  // колесо мыши над кнопкой модификатора (как в Foundry): вверх +1, вниз −1, с Shift — по 5; ноль убирает запись
+  nudge(d) {
+    let it = this.items.find(x => x.wheel);
+    if (!it) {
+      it = { name: 'Быстрый модификатор', v: 0, wheel: true };
+      this.items.push(it);
+    }
+    it.v += d;
+    if (!it.v) this.items = this.items.filter(x => x !== it);
+    this.paint();
+    const h = $('.hot-bsk');
+    if (h) h.textContent = ($('#bskBtn') || {}).textContent || '±0';
+  },
   take() {
     const l = this.items;
     this.items = [];
@@ -760,6 +801,17 @@ const Basket = {
     this.paint();
   },
 };
+document.addEventListener(
+  'wheel',
+  e => {
+    const t = e.target.closest && e.target.closest('#bskBtn, .hot-bsk');
+    if (!t || !e.deltaY) return;
+    e.preventDefault();
+    e.stopPropagation();
+    Basket.nudge((e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 5 : 1));
+  },
+  { passive: false, capture: true }
+);
 document.addEventListener('click', e => {
   const q = e.target.closest('[data-bskadd]');
   if (q) {

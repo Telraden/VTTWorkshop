@@ -42,34 +42,68 @@ function cellsOf(G) {
 
 // ---------- подземелье: комнаты ----------
 const ROOM_SIDE = { tight: [3, 5], normal: [4, 8], wide: [6, 11] }; // сторона комнаты, клеток
-const ROOM_FILL = { few: 0.16, mid: 0.26, many: 0.36 }; // доля площади под комнатами
+const ROOM_FILL = { few: 0.2, mid: 0.32, many: 0.44 }; // доля площади под комнатами
 const GAP = { short: 1, normal: 3, long: 6 }; // промежуток между комнатами — от него длина коридоров
 const DOOR_P = { none: 0, few: 0.3, mid: 0.6, many: 0.9 }; // доля проходов с дверью
 
-// комнаты-прямоугольники в клетках, не ближе промежутка друг к другу
+// размеры комнат смешиваются: маленькие кельи, средние комнаты и большие залы (веса по настройке «Комнаты»)
+const SIZE_MIX = { tight: [0.55, 0.38, 0.07], normal: [0.3, 0.45, 0.25], wide: [0.12, 0.38, 0.5] };
+const SIZE_CLASS = [
+  [3, 4],
+  [5, 7],
+  [8, 11],
+];
+const fitsShape = (shape, rw, rh) =>
+  shape === 'hall' ? rw >= 7 && rh >= 5 : shape === 'cross' || shape === 'ell' ? rw >= 5 && rh >= 5 : true;
+// комнаты-прямоугольники в клетках, не ближе промежутка друг к другу.
+// hub — первая комната большая, ближе к середине (центральный зал), остальные вокруг нее
 function placeRooms(o, w, h, R) {
-  const [a, b] = ROOM_SIDE[o.rsize] || ROOM_SIDE.normal,
+  const mix = SIZE_MIX[o.rsize] || SIZE_MIX.normal,
+    [a, b] = ROOM_SIDE[o.rsize] || ROOM_SIDE.normal,
     gap = GAP[o.clen] ?? GAP.normal,
     want = Math.max(2, Math.round((w * h * (ROOM_FILL[o.rooms] ?? ROOM_FILL.mid)) / ((a + b) / 2) ** 2)),
     shapes = o.shapes && o.shapes.length ? o.shapes : ['square'],
     out = [];
+  const shapeFor = (rw, rh) => {
+    const ok = shapes.filter(sh => fitsShape(sh, rw, rh));
+    return ok.length ? ok[Math.floor(R() * ok.length)] : 'square';
+  };
+  const free = (x, y, rw, rh, g) => !out.some(r => x < r.x + r.w + g && r.x < x + rw + g && y < r.y + r.h + g && r.y < y + rh + g);
+  const sideOf = () => {
+    const t = R(),
+      cls = t < mix[0] ? 0 : t < mix[0] + mix[1] ? 1 : 2;
+    return pick(R, SIZE_CLASS[cls][0], SIZE_CLASS[cls][1]);
+  };
+  // центральный зал
+  if (o.hub && w >= 22 && h >= 16) {
+    const rw = Math.max(9, Math.min(15, Math.round(w * 0.3))),
+      rh = Math.max(7, Math.min(11, Math.round(h * 0.32))),
+      x = Math.round((w - rw) / 2) + pick(R, -2, 2),
+      y = Math.round((h - rh) / 2) + pick(R, -1, 1);
+    out.push({ x, y, w: rw, h: rh, shape: shapes.includes('hall') || !shapes.length ? 'hall' : shapeFor(rw, rh), hub: true });
+  }
   // если места мало (малое подземелье, просторные комнаты, длинные коридоры), вторая комната ищется с промежутком в клетку
   for (const [g, n] of [
     [gap, want],
     [1, 2],
   ])
-    for (let k = 0; k < want * 80 && out.length < n; k++) {
-      const rw = pick(R, a, b),
-        rh = pick(R, a, b);
-      if (rw > w - 2 || rh > h - 2) continue;
+    for (let k = 0; k < want * 90 && out.length < n; k++) {
+      const rw = Math.min(sideOf(), w - 3),
+        rh = Math.min(sideOf(), h - 3);
+      if (rw > w - 2 || rh > h - 2 || rw < 3 || rh < 3) continue;
+      // слишком вытянутые комнаты (1:4 и уже) — ленты без смысла
+      if (Math.max(rw, rh) > 2.6 * Math.min(rw, rh)) continue;
       const x = pick(R, 1, w - rw - 1),
         y = pick(R, 1, h - rh - 1);
-      if (out.some(r => x < r.x + r.w + g && r.x < x + rw + g && y < r.y + r.h + g && r.y < y + rh + g)) continue;
-      out.push({ x, y, w: rw, h: rh, shape: shapes[Math.floor(R() * shapes.length)] });
+      if (!free(x, y, rw, rh, g)) continue;
+      out.push({ x, y, w: rw, h: rh, shape: shapeFor(rw, rh) });
     }
+  // у каждой Г-образной комнаты — свой срезанный угол (0–3 по часовой с верхнего левого)
+  for (const r of out) if (r.shape === 'ell') r.cut = Math.floor(R() * 4);
   return out;
 }
-// комната на сетке: прямоугольная, круглая (овал по полуклеткам) или неровная (срезанные углы)
+// комната на сетке: прямоугольная, круглая (овал по полуклеткам), неровная (срезанные углы), крестом, Г-образная
+// или зал с колоннами (прямоугольник; колонны — в genDungeon)
 function carveRoom(G, r, id, R) {
   const x0 = r.x * 2,
     y0 = r.y * 2,
@@ -78,9 +112,21 @@ function carveRoom(G, r, id, R) {
     cut = [0, 0, 0, 0];
   if (r.shape === 'rough')
     for (let k = 0; k < 4; k++) cut[k] = R() < 0.7 ? pick(R, 1, Math.max(1, Math.floor((Math.min(W, H) * 2) / 5))) : 0;
+  const bw = Math.floor(W / 3) - (Math.floor(W / 3) % 2),
+    bh = Math.floor(H / 3) - (Math.floor(H / 3) % 2);
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
       if (r.shape === 'round' && ((i + 0.5 - W / 2) / (W / 2)) ** 2 + ((j + 0.5 - H / 2) / (H / 2)) ** 2 > 1) continue;
+      // крест: вырезаны четыре угла по трети стороны
+      if (r.shape === 'cross' && (i < bw || i >= W - bw) && (j < bh || j >= H - bh)) continue;
+      // Г-образная: срезан один угол на половину сторон (по четным полуклеткам — стена идет по линиям клеток)
+      if (r.shape === 'ell') {
+        const hx = W / 2 - ((W / 2) % 2),
+          hy = H / 2 - ((H / 2) % 2),
+          right = r.cut === 1 || r.cut === 2,
+          low = r.cut === 2 || r.cut === 3;
+        if ((right ? i >= W - hx : i < hx) && (low ? j >= H - hy : j < hy)) continue;
+      }
       // срез угла — ступенька по диагонали: углы по часовой с верхнего левого
       const ci = i < W / 2 ? i : W - 1 - i,
         cj = j < H / 2 ? j : H - 1 - j,
@@ -89,6 +135,14 @@ function carveRoom(G, r, id, R) {
       G.floor[at(G, x0 + i, y0 + j)] = 1;
       G.room[at(G, x0 + i, y0 + j)] = id;
     }
+}
+// колонны зала: ряды вдоль длинных сторон с отступом в клетку от стен, через клетку; у проходов не ставятся (убираются позже)
+function pillarsOf(r) {
+  if (r.shape !== 'hall') return [];
+  // два ряда вдоль длинных сторон на клетку от стен: у стен остается место для мебели, середина зала свободна
+  const out = [];
+  for (const j of [r.y + 1, r.y + r.h - 2]) for (let i = r.x + 2; i <= r.x + r.w - 3; i += 2) out.push([i, j]);
+  return out;
 }
 
 // ---------- подземелье: связи и коридоры ----------
@@ -105,7 +159,7 @@ function links(C, o, R) {
     E.push([best[0], best[1]]);
     inT.push(best[1]);
   }
-  const extra = Math.round(n * ({ branch: 0.3, winding: 0.15 }[o.layout] || 0));
+  const extra = Math.round(n * (o.loops !== '' && o.loops != null ? Number(o.loops) : { branch: 0.3, winding: 0.15 }[o.layout] || 0));
   for (let k = 0, tries = 0; k < extra && tries < n * 4; tries++) {
     const a = Math.floor(R() * n),
       near = [...Array(n).keys()].filter(b => b !== a && !has(a, b)).sort((p, q) => d(a, p) - d(a, q))[0];
@@ -233,23 +287,59 @@ function doorsOf(G, chance, cw, R) {
   return out;
 }
 // подземелье w×h клеток. o: rooms (few|mid|many), rsize (tight|normal|wide), clen (short|normal|long), cw (1|2),
-// layout (straight|branch|winding), doors (none|few|mid|many), shapes ['square','rough','round'], rough 0–3, seed.
-// Возвращает клетки и двери в полуклетках, комнаты — в клетках.
+// layout (straight|branch|winding), doors (none|few|mid|many), shapes ['square','rough','round','cross','ell','hall'], rough 0–3,
+// hub (центральный зал), loops (доля лишних связей: петли), seed.
+// Возвращает клетки и двери в полуклетках, комнаты — в клетках (с формой, числом проходов deg, колоннами зала и якорем-клеткой пола).
 function genDungeon(o) {
   const R = rnd(o.seed),
     { w, h } = o,
     G = grid(w * 2, h * 2),
     rooms = placeRooms(o, w, h, R);
   rooms.forEach((r, id) => carveRoom(G, r, id, R));
-  const C = rooms.map(r => [Math.floor(r.x + r.w / 2), Math.floor(r.y + r.h / 2)]);
-  for (const [a, b] of links(C, o, R)) carveHall(G, C[a], C[b], o, R, w, h);
+  // якорь комнаты — клетка, гарантированно лежащая на полу (у Г-образной центр может попасть в срез)
+  const anchor = r => {
+    let cx = Math.floor(r.x + r.w / 2),
+      cy = Math.floor(r.y + r.h / 2);
+    if (r.shape === 'ell') {
+      cx += r.cut === 0 || r.cut === 3 ? Math.floor(r.w / 4) : -Math.floor(r.w / 4);
+      cy += r.cut === 0 || r.cut === 1 ? Math.floor(r.h / 4) : -Math.floor(r.h / 4);
+    }
+    return [cx, cy];
+  };
+  const C = rooms.map(anchor);
+  // связи: остов от зала (если есть) или от первой комнаты, затем петли
+  const E = links(C, o, R);
+  for (const [a, b] of E) carveHall(G, C[a], C[b], o, R, w, h);
   carveStubs(G, C, o, R, w, h);
   if (o.rough) roughRooms(G, Math.min(3, o.rough), R);
   joinParts(G); // неровные края могли оставить отдельные полуклетки
+  const doors = doorsOf(G, DOOR_P[o.doors] ?? DOOR_P.mid, o.cw === 2 ? 2 : 1, R),
+    deg = rooms.map(() => 0);
+  for (const [a, b] of E) {
+    deg[a]++;
+    deg[b]++;
+  }
+  // колонны не ставятся у дверей (ближе клетки с половиной)
+  const dc = doors.map(d => [d.x / 2, d.y / 2]);
   return {
     cells: cellsOf(G),
-    doors: doorsOf(G, DOOR_P[o.doors] ?? DOOR_P.mid, o.cw === 2 ? 2 : 1, R),
-    rooms: rooms.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, round: r.shape === 'round' })),
+    doors,
+    edges: E,
+    rooms: rooms.map((r, k) => ({
+      x: r.x,
+      y: r.y,
+      w: r.w,
+      h: r.h,
+      round: r.shape === 'round',
+      shape: r.shape,
+      cut: r.cut,
+      hub: !!r.hub,
+      deg: deg[k],
+      anchor: C[k],
+      pillars: pillarsOf(r).filter(
+        ([i, j]) => isFloor(G, i * 2, j * 2) && !dc.some(([dx, dy]) => Math.hypot(dx - (i + 0.5), dy - (j + 0.5)) < 1.6)
+      ),
+    })),
   };
 }
 

@@ -6,6 +6,7 @@ import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { Facing } from './table-facing.js';
+import { LightFx } from './light-fx.js';
 import { sideOf } from './token-side.js';
 import {
   coverByShare,
@@ -137,6 +138,31 @@ function makeAttack(T) {
     }
     return { ru: a.name, en: '' };
   }
+  // остаток хода токена в бою: движение, парирования, блок, отступление (GURPS), удары и множественный штраф (PF2e)
+  function turnLine(t, ch) {
+    const C = TS.sc.combat;
+    if (!C || !C.on || !G$.TurnAct || !ch) return '';
+    const A = G$.TurnAct.ta(t),
+      L = T.moveLimit ? T.moveLimit(t) : null,
+      u = String(TS.sc.grid.unitName || ''),
+      P = [];
+    if (L) {
+      const done = Number(A.moved) || 0,
+        rest = Math.round((L.lim - done) * 10) / 10;
+      P.push(`движение ${done} из ${L.lim} ${u}${rest >= 0 ? `, осталось ${rest}` : `, превышено на ${-rest}`} (${L.why})`);
+    }
+    if (ch.system === 'gurps4' || ch.system === 'avpp') {
+      if (A.parry) P.push(`парирований ${A.parry} (следующее ${G$.TurnAct.parryPen(t, ch)})`);
+      if (A.block) P.push('блок использован');
+      if (A.retreat) P.push('отступление использовано');
+    } else if (ch.system === 'pf2e') {
+      const n = Number(A.atk) || 0;
+      P.push(`ударов ${n}${n ? '' : ' (первый без штрафа)'}`);
+    }
+    return P.length
+      ? `<p class="small tb-turnrem" title="Учет хода: сбрасывается в начале хода токена"><b>Ход:</b> ${esc(P.join('; '))}.</p>`
+      : '';
+  }
   // цели, отмеченные клавишей T (как в Foundry): атака со стола идет по ним, без выбора в списке
   const markedTargets = t => (TS.tgts || []).map(id => TS.sc.tokens.find(q => q.id === id)).filter(q => q && q !== t);
   // редкие поля цели свернуты; состояние блока помнится, пока открыт стол
@@ -148,6 +174,15 @@ function makeAttack(T) {
     },
     true
   );
+  // отметка «реакция: без штрафа» у PF2 (множественный штраф атаки не считается)
+  document.addEventListener('change', e => {
+    const c = e.target;
+    if (!c.dataset || c.dataset.ttnomap === undefined || !TS.sel) return;
+    if (c.checked) TS.sel.tnomap = true;
+    else delete TS.sel.tnomap;
+    const K = G$.Table && G$.Table.kit;
+    if (K && K.save) K.save();
+  });
   // боезапас у стола: что заряжено и кнопка смены магазина (берется самый полный подходящий)
   const nextMag = (eq, w) =>
     Ammo.fits(eq, w)
@@ -257,7 +292,7 @@ function makeAttack(T) {
   // укрытие по карте. PF2e (Player Core, с. 424): линия от центра к центру; преграда — обычное укрытие, существо на линии — малое.
   // D&D (SRD 5.2.1, Cover): половинное — закрыта хотя бы половина цели или мешает существо, три четверти — хотя бы три четверти, полное — вся;
   // доля считается по девяти точкам клетки цели, закрытым стенами от центра атакующего
-  function mapCover(t, g, K) {
+  function mapCover(t, g, K, wallsOnly = false) {
     const [ax, ay] = tc(t),
       [bx, by] = tc(g),
       S = blockers(eyes(t)),
@@ -265,9 +300,11 @@ function makeAttack(T) {
         const h = cast(ax, ay, x - ax, y - ay, S);
         return !!h && Math.hypot(h[0] - ax, h[1] - ay) < Math.hypot(x - ax, y - ay) - 1;
       },
-      body = TS.sc.tokens.find(
-        q => q !== t && q !== g && !q.hidden && segCircle([ax, ay], [bx, by], tc(q), ((Number(q.size) || 1) * cell()) / 2 - 2)
-      );
+      body = wallsOnly
+        ? null
+        : TS.sc.tokens.find(
+            q => q !== t && q !== g && !q.hidden && segCircle([ax, ay], [bx, by], tc(q), ((Number(q.size) || 1) * cell()) / 2 - 2)
+          );
     if (K === 'pf2e') {
       if (blocked(bx, by)) return { k: 'std', why: 'преграда на линии' };
       if (!body) return { k: '' };
@@ -341,7 +378,26 @@ function makeAttack(T) {
     }
     const g = r && r.g,
       gch = g && g.charId && chars[g.charId];
-    const marked = markedTargets(t);
+    const marked = markedTargets(t),
+      // свет у цели и что он значит для броска (light-fx.js): строка в панели с причиной
+      lkP = (() => {
+        if (!r) return '';
+        try {
+          const look = T.lookAt(t, r.g);
+          if (!look || !look.on) return '';
+          const eng = ch && ch.system,
+            m = G
+              ? LightFx.gurps(look).note
+              : eng === 'pf2e'
+                ? LightFx.pf2(look).why
+                : eng === 'dnd2024'
+                  ? LightFx.dnd(look).why && 'помеха на атаку: ' + LightFx.dnd(look).why
+                  : '';
+          return `<p class="small tb-light">${esc(LightFx.line(look))}${m ? '. <b>' + esc(m) + '</b>' : ''}</p>`;
+        } catch (e) {
+          return '';
+        }
+      })();
     return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${
       G
         ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label><div class="row gap tb-aopt"><label class="f sm" title="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select data-ttdec="1">${[
@@ -363,7 +419,7 @@ function makeAttack(T) {
       marked.length > 1
         ? `<p class="small tb-tgts">Цели (отмечены клавишей T): <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
         : ''
-    }<select title="Цель атаки. Быстрее: наведи мышь на токен и нажми T (Shift+T — добавить еще цель)" \
+    }${lkP}<select title="Цель атаки. Быстрее: наведи мышь на токен и нажми T (Shift+T — добавить еще цель)" \
       data-ttgt="1"><option value="">— цель —</option>${others
         .map(q => `<option value="${q.id}"${t.tgt === q.id ? ' selected' : ''}>${esc(q.name || 'Токен')}</option>`)
         .join('')}\
@@ -497,7 +553,10 @@ function makeAttack(T) {
                                   }>${esc(n)}</option>`
                               )
                               .join('')}\
-                            </select></label>`
+                            </select></label><label class="chk small" title="Множественный штраф атаки (Player Core, с. 415): второй удар за ход −5 (ловкое −4), третий и далее −10 (−8). Реакция (удар по возможности) считается без штрафа: отметь, чтобы не копить">\
+                            <input type="checkbox" data-ttnomap="1"${t.tnomap ? ' checked' : ''}><span>Реакция: без штрафа и счета ударов (ударов за ход: ${
+                              (G$.TurnAct && Number(G$.TurnAct.ta(t).atk)) || 0
+                            })</span></label>`
                           : ''
                       }`;
                   })()
@@ -565,8 +624,15 @@ function makeAttack(T) {
             }\
             ${gch || !G ? '' : `<label class="f">Размер цели<input type="number" data-ttsm="1" value="${r.sm}"></label>`}${
               G
-                ? HTM`<label class="f" title="Basic Set, с. 407–408. Действует на дальние атаки">Укрытие цели<select data-ttgcov="1">${[
-                    ['', 'нет'],
+                ? HTM`<label class="f" title="Basic Set, с. 407–408. Действует на дальние атаки. «По карте»: стены и токены на линии выстрела считаются сами">Укрытие цели<select data-ttgcov="1">${[
+                    [
+                      '',
+                      (() => {
+                        const m = mapCover(t, g, 'dnd', true);
+                        return m.k ? `по карте: −2 (${m.why})` : 'по карте: нет';
+                      })(),
+                    ],
+                    ['none', 'нет (не учитывать карту)'],
                     ['half', 'часть тела открыта наполовину (−2)'],
                     ['through', 'стреляю сквозь укрытие (−2, СП укрытия)'],
                   ]
@@ -587,7 +653,7 @@ function makeAttack(T) {
                   placeholder="0"></label>`
                 : ''
             }\
-            </div>${G ? '</details>' : ''}${ammoLines(t, ch)}
+            </div>${G ? '</details>' : ''}${turnLine(t, ch)}${ammoLines(t, ch)}
         \
             <p class="small muted">Бросок попадания, защита, урон и броня за один раз. Урон сразу снимается с цели.${
               G ? ' Для дальнего боя дальность, размер и поза считаются сами.' : ''
@@ -862,7 +928,10 @@ function makeAttack(T) {
         // обманная атака (с. 369: −2 к навыку за −1 к защите, итог не ниже 10) и быстрый удар (с. 370: −6)
         rapidM = !a.ranged && t.trapid ? -6 : 0,
         decN = !a.ranged ? Math.max(0, Math.min(Number(t.tdec) || 0, Math.floor((a.hit + bs + cndA + rapidM - 10) / 2))) : 0,
+        // темнота и свет у цели (Basic Set, с. 394; light-fx.js): штраф к попаданию, ночное зрение его снижает
+        lk = LightFx.gurps(T.lookAt(t, g)),
         extra = [
+          lk.mod && lk.note,
           aimB && `прицеливание ${sign(aimB)}`,
           evalB && `оценка ${sign(evalB)}`,
           rofB && `очередь ${sign(rofB)}`,
@@ -874,13 +943,16 @@ function makeAttack(T) {
           .join(', '),
         auto = (a.ranged ? r.range + r.sm + (r.post ? r.post[1] : 0) : r.smM) + lp,
         // укрытие (Basic Set, с. 407–408): наполовину открытая часть тела или стрельба сквозь укрытие — еще −2; только дальний бой
-        covM = a.ranged && t.tgcov ? -2 : 0,
-        covDR = a.ranged && t.tgcov === 'through' ? Number(t.tgcovdr) || 0 : 0,
+        // «по карте» (пусто): укрытие считается по стенам и токенам на линии, как у D&D (mapCover); ручной выбор — поверх, «нет» — без укрытия
+        covMap = a.ranged && !t.tgcov ? mapCover(t, g, 'dnd', true) : null,
+        covKind = t.tgcov === 'none' ? '' : t.tgcov || (covMap && covMap.k ? 'half' : ''),
+        covM = a.ranged && covKind ? -2 : 0,
+        covDR = a.ranged && covKind === 'through' ? Number(t.tgcovdr) || 0 : 0,
         // направление взгляда (table-facing.js): цель сбоку или сзади от атакующего — Wild Swing или стрельба вслепую
         [fx, fy] = tc(t),
         [gx, gy] = tc(g),
         fo = Facing.on() ? Facing.offense(t, fx, fy, gx, gy, !!a.ranged) : { mod: 0, cap: null, note: '' },
-        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM - 2 * decN,
+        tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM + lk.mod - 2 * decN,
         tg1 = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
         tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
         roll = d6() + d6() + d6(),
@@ -1031,7 +1103,12 @@ function makeAttack(T) {
                 = ${dmg}.`
             );
           const notes = [...new Set(parts.flatMap(w => w.note))];
-          if (covM) notes.push(covDR ? `укрытие: −2 к попаданию, СП укрытия ${covDR}` : 'укрытие: −2 к попаданию');
+          if (covM)
+            notes.push(
+              covDR
+                ? `укрытие: −2 к попаданию, СП укрытия ${covDR}`
+                : `укрытие: −2 к попаданию${covMap && covMap.k ? ' (по карте: ' + covMap.why + ')' : ''}`
+            );
           if (notes.length) L.push('Учтено: ' + notes.join('; ') + '.');
           // последствия: тяжелая рана — самая большая травма одним попаданием больше половины ЕЖ
           gInj = parts.reduce((b, w) => (w.inj > b.inj ? w : b), parts[0]);
@@ -1128,6 +1205,9 @@ function makeAttack(T) {
           if (on(id)) (sg.add(1), why.push('цель: ' + id));
         if (on('prone')) (sg.add(near && !a.ranged ? 1 : -1), why.push('цель лежит'));
         if (on('invisible')) (sg.add(-1), why.push('цель невидима'));
+        // темнота: атакующий цель не видит (SRD 5.2.1, Blinded / Heavily Obscured) — помеха
+        const lkD = LightFx.dnd(T.lookAt(t, g));
+        if (lkD.dis) (sg.add(-1), why.push(lkD.why));
         const adv = sg.has(1) && sg.has(-1) ? 0 : sg.has(1) ? 1 : sg.has(-1) ? -1 : 0;
         if (adv) {
           const r2 = d20();
@@ -1136,7 +1216,19 @@ function makeAttack(T) {
         }
         autoCrit = near && (on('paralyzed') || on('unconscious'));
       }
-      const tot = roll + a.hit + bs + dmod;
+      // PF2e: множественный штраф атаки (Player Core, с. 415): второй удар за ход −5 (ловкое −4), третий и далее −10 (−8); счет — t.mod.turn.atk
+      const nAtk = a.kind === 'pf2' && G$.TurnAct ? Number(G$.TurnAct.ta(t).atk) || 0 : 0,
+        mapPen = a.kind === 'pf2' && Array.isArray(a.map) && a.map.length ? a.map[Math.min(nAtk, a.map.length - 1)] : 0;
+      if (a.kind === 'pf2' && G$.TurnAct && !t.tnomap) G$.TurnAct.count(t, 'atk');
+      // PF2e: цель в слабом свете («Concealed», КС 5) или в темноте («Hidden», КС 11) — сначала плоская проверка d20, иначе атака не удается
+      const lkP = a.kind === 'pf2' ? LightFx.pf2(T.lookAt(t, g)) : { flat: 0 },
+        flatRoll = lkP.flat ? d20() : 0,
+        flatMiss = !!lkP.flat && flatRoll < lkP.flat;
+      if (lkP.flat)
+        L.push(
+          `${lkP.why}: d20 = ${flatRoll} — ${flatMiss ? 'атака не удалась (цель не затронута)' : 'цель затронута, атака идет дальше'}.`
+        );
+      const tot = roll + a.hit + bs + dmod + (t.tnomap ? 0 : mapPen);
       let deg = tot >= ac ? 2 : 1;
       if (a.kind === 'pf2') {
         deg = tot >= ac + 10 ? 3 : tot >= ac ? 2 : tot <= ac - 10 ? 0 : 1;
@@ -1147,9 +1239,10 @@ function makeAttack(T) {
         if (roll === 1) deg = 0;
         if (autoCrit && deg === 2) deg = 3;
       }
+      if (flatMiss) deg = Math.min(deg, 1);
       if (deg === 0) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
       L.push(
-        HTM`${AN}: d20 = ${roll}${advNote} ${sign(a.hit + bs)}${dmod ? ` (состояния ${sign(dmod)})` : ''} = ${tot} против КД ${ac}${
+        HTM`${AN}: d20 = ${roll}${advNote} ${sign(a.hit + bs)}${dmod ? ` (состояния ${sign(dmod)})` : ''}${mapPen && !t.tnomap ? ` (множественный штраф ${sign(mapPen)}: удар ${nAtk + 1} за ход)` : ''} = ${tot} против КД ${ac}${
           cov ? ` (укрытие +${cov}${MC && MC.why ? ': ' + MC.why : ''})` : ''
         }${flank ? ` (фланг −2${flBy ? ' с «' + flBy + '»' : ''})` : ''}${note} \
           — ${['критический промах', 'промах', 'попадание', 'критическое попадание'][deg]}.`

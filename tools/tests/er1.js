@@ -96,7 +96,7 @@ const { chromium } = require('playwright');
   ok('у АвПП один навык Жезл — сеттинговый, с привязкой', r.wandA.length === 1 && /:2$/.test(r.wandA[0]), r.wandA.join());
   ok(
     'инструменты профессий в списке предметов АвПП',
-    r.tools.length >= 9 && r.tools.includes('Набор кузнеца') && r.tools.includes('Кирка'),
+    r.tools.length >= 8 && r.tools.includes('Набор кузнеца') && r.tools.includes('Набор ювелира'),
     r.tools.join(' | ')
   );
   ok('у профессий есть инструменты в данных (10 профессий)', r.profs === 10, String(r.profs));

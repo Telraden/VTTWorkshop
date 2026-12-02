@@ -41,7 +41,7 @@ function exportTab(root, c, S, E, save) {
     <div class="sys"><b>PDF альбомный</b><small>Лист A4 в альбомной ориентации: блоки идут в три колонки, \
     таблицы — во всю ширину, высота блоков по содержимому, ничего не обрезается. Цвета — как выбрано для «PDF листа».</small>\
     <label class="chk"><input type="checkbox" data-popen="1"${c.printOpen !== false ? ' checked' : ''}>\
-    <span>Раскрывать все описания (навыки, карточки, тексты) — для альбомного PDF и HTML</span></label>\
+    <span>Раскрывать все описания (навыки, карточки, тексты) — для альбомного PDF. В HTML описания закрыты и раскрываются щелчком</span></label>\
     <button type="button" class="btn ghost sm" data-ex="landpdf">Сохранить альбомный PDF</button></div>
     <button type="button" class="sys" data-ex="html"><b>HTML-файл листа</b><small>Один файл со всеми вкладками, стилями и картинками внутри. \
     Открывается в любом браузере, подстраивается под ширину окна, печатается альбомно.</small>\

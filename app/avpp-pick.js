@@ -74,6 +74,9 @@ function learnInfo(K) {
   ].filter(Boolean);
   if (open.length) out.push(['Заклинания открыты', open.join('; ') + (L.note ? '. ' + L.note : '')]);
   if (L.locked) out.push(['Заклинания закрыты', L.locked]);
+  if ((L.techs || []).length) {
+    out.push(['Техники заклинаний', (L.techsRu || L.techs).join(', ') + (L.techsNote ? '. ' + L.techsNote : '')]);
+  }
   return out;
 }
 const AvPick = { open, label, startOf, learnInfo };

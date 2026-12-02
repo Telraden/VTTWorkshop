@@ -191,6 +191,37 @@ const { chromium } = require('playwright');
   await p.click('[data-cfdel="1"]').catch(() => {});
   await W(300);
   ok('рецепт убран', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 1);
+  // качество набора инструментов: хорошие +1, отличные +2 (Basic Set, с. 345; зеленое и синее в АвПП)
+  const panel = async () => {
+    await p.evaluate(() => window.G$ && G$.render && G$.render());
+    await W(600);
+    await findCraft();
+    return (await p.$eval('.craft', x => x.innerText).catch(() => '')).replace(/\n/g, ' ');
+  };
+  const t0 = await panel();
+  ok('без набора кузнеца: «нет (…) — −5»', /нет \(Набор кузнеца\) — −5/.test(t0), t0.slice(0, 160));
+  await p.evaluate(async () => {
+    const d = state.char.data;
+    d.equip.push({ id: 'kit1', name: 'Набор кузнеца', qty: 1, grade: { q: '', m: '' } });
+    await api.charSave(state.char);
+  });
+  const t1 = await panel();
+  ok(
+    'обычный набор: «инструменты есть» без бонуса',
+    /Кузнечное дело: инструменты есть;|Кузнечное дело: инструменты есть\s*$/.test(t1) ||
+      (/инструменты есть/.test(t1) && !/хорошие|отличные/.test(t1)),
+    t1.slice(0, 200)
+  );
+  await p.evaluate(async () => {
+    state.char.data.equip.find(e => e.id === 'kit1').grade = { q: 'green', m: '' };
+    await api.charSave(state.char);
+  });
+  ok('зеленый набор: «хорошие +1»', /инструменты есть \(хорошие \+1\)/.test(await panel()));
+  await p.evaluate(async () => {
+    state.char.data.equip.find(e => e.id === 'kit1').grade = { q: 'blue', m: '' };
+    await api.charSave(state.char);
+  });
+  ok('синий набор: «отличные +2»', /инструменты есть \(отличные \+2\)/.test(await panel()));
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));
   await b.close();
   const n = res.filter(Boolean).length;

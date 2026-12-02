@@ -609,8 +609,8 @@ const GSheet = (() => {
                         pay: {
                           res: (s.spend || {}).res || 'fp',
                           fixed: null,
-                          n: (s.spend || {}).n != null ? Number(s.spend.n) : null,
-                          full: (s.spend || {}).n != null ? Number(s.spend.n) : 0,
+                          n: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(D, s),
+                          full: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(D, s) || 0,
                         },
                       }) +
                       `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`

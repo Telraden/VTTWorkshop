@@ -395,8 +395,10 @@ function makeSide(T) {
       api.winOpen({ view: 'char', charId: d.tactsheet, tab: 'sheet', title: (c && c.name) || 'Лист' });
       return true;
     }
+    // хроника и весь «Лор» — отдельным окном приложения: стол остается на месте
     if (d.tjchron) {
-      G$.go('chron', { chronBook: TS.store.camp });
+      if (G$.flushAll) await G$.flushAll({ final: false });
+      api.winOpen({ view: 'chron', chronBook: TS.store.camp, title: 'Хроника' });
       return true;
     }
     // меню ведущего
@@ -418,30 +420,19 @@ function makeSide(T) {
       return true;
     }
     if (d.tjlore) {
-      G$.go('lore', TS.store.camp ? { loreBook: TS.store.camp } : {});
+      if (G$.flushAll) await G$.flushAll({ final: false });
+      api.winOpen({ view: 'lore', ...(TS.store.camp ? { loreBook: TS.store.camp } : {}), title: 'Лор' });
       return true;
     }
-    // новая запись кампании: скрыта от игроков, открывается сразу
+    // новая запись кампании: скрыта от игроков, открывается окном с редактором поверх стола
     if (d.tjnew) {
       const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp);
       if (!B) return true;
-      const id = Math.random().toString(16).slice(2, 12);
-      (B.pages = B.pages || []).push({
-        id,
-        title: 'Новая запись',
-        cat: 'Журнал',
-        html: '',
-        tags: [],
-        img: '',
-        gm: true,
-        updated: new Date().toISOString(),
-      });
-      G$.Lore.persist();
-      G$.go('lore', { loreBook: B.id, lorePage: id });
+      G$.Lore.openWindow({ book: B.id, new: { title: 'Новая запись', cat: 'Журнал', gm: true } });
       return true;
     }
     if (d.tjopen) {
-      G$.go('lore', { loreBook: TS.store.camp, lorePage: d.tjopen });
+      G$.Lore.openWindow({ book: TS.store.camp, id: d.tjopen });
       return true;
     }
     if (d.tcomp !== undefined) {

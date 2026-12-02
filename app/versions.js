@@ -120,6 +120,7 @@ const SKIP = new Set([
   'portrait',
   'bg',
   'bgDim',
+  'bgPal',
   'calendar',
   'id',
   'wiz',

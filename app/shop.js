@@ -105,7 +105,7 @@ const Shop = (() => {
       after && after();
     });
   }
-  return { unit, can, price, wallet, pay, form, bind, open, fmt, CP, coinsTxt, coinsPay };
+  return { unit, can, price, cost, shown, wallet, pay, form, bind, open, fmt, CP, coinsTxt, coinsPay };
 })();
 
 export { Shop };

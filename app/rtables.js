@@ -247,7 +247,7 @@ function html() {
         last && last.id === tb.id ? last.out.map(esc).join('<br>') + ' <small class="muted">— отправлено в чат</small>' : ''
       }</div></div>`
     : '<div class="rt-ed"><p class="muted">Выбери таблицу слева или создай новую.</p></div>';
-  return `<h2>Таблицы</h2><div class="rt"><div class="rt-side">${list}${tools}</div>${ed}</div>`;
+  return `<h2>Таблицы</h2><div class="rt${tb ? '' : ' one'}"><div class="rt-side">${list}${tools}</div>${ed}</div>`;
 }
 const info = (tb, P) =>
   (tb.mode === 'range'

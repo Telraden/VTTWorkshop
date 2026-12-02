@@ -26,3 +26,6 @@ tools/tests/m3x-dialogs-*.txt
 tools/tests/sweep*-*.png
 
 tools/tests/out/
+
+# чужие карты для понимания стиля — не в репозиторий
+design/Free-Valor-Maps*.zip

@@ -360,6 +360,15 @@ const Table = (() => {
     get lightSources() {
       return lightSources;
     },
+    get lightLvl() {
+      return lightLvl;
+    },
+    get lookAt() {
+      return lookAt;
+    },
+    get lightFxOn() {
+      return lightFxOn;
+    },
     get lightPoly() {
       return lightPoly;
     },
@@ -793,6 +802,9 @@ const Table = (() => {
     computeVis,
     inShape,
     lightSources,
+    lightLvl,
+    lookAt,
+    lightFxOn,
     lightPoly,
     losFresh,
     mk,

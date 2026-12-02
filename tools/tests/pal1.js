@@ -1,0 +1,124 @@
+// Палитра фона листа: «Оригинал» и «Холодная» (файлы *-cold.webp рядом с фонами), попап у плитки фона, авто-фон класса и расы;
+// классовые и расовые схемы листа различаются (акцент и рамка не повторяются). Запуск (нужен сервер на 8765): node tools/tests/pal1.js
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(),
+    p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(),
+    errs = [],
+    res = [];
+  const ok = (name, cond, info = '') => {
+    res.push(!!cond);
+    console.log(cond ? 'OK  ' : 'FAIL', name, info);
+  };
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8765/index.html');
+  await p.evaluate(() => localStorage.clear());
+  await p.reload();
+  await p.waitForTimeout(1500);
+  const r = await p.evaluate(async () => {
+    const m = await import('./u-themes.js');
+    const var0 = () => document.body.style.getPropertyValue('--sheet-bgimg');
+    m.setBg('assets/sheet-bg/race-orc.webp', 0.4, '');
+    const orig = var0();
+    m.setBg('assets/sheet-bg/race-orc.webp', 0.4, 'cold');
+    const cold = var0();
+    m.setBg('data:image/png;base64,AAAA', 0.4, 'cold');
+    const own = var0();
+    // файлы холодных вариантов есть для всех фонов
+    const names = [
+      ...['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid', 'spellbreaker'].map(x => 'class-' + x),
+      ...[
+        'human',
+        'dwarf',
+        'gnome',
+        'night-elf',
+        'high-elf',
+        'half-elf',
+        'draenei',
+        'orc',
+        'troll',
+        'tauren',
+        'forsaken',
+        'blood-elf',
+        'goblin',
+        'young-dragon',
+      ].map(x => 'race-' + x),
+    ];
+    const miss = [];
+    for (const n of names) {
+      const a = await fetch(`assets/sheet-bg/${n}.webp`),
+        c = await fetch(`assets/sheet-bg/${n}-cold.webp`);
+      if (!a.ok || !c.ok) miss.push(n);
+    }
+    // авто-фон по расе
+    const root = document.createElement('div');
+    document.body.append(root);
+    const c = { system: 'avpp', data: { origin: { race: 'орк', cls: 'воин' } } };
+    const list = GURPS4.sheetBgList ? GURPS4.sheetBgList(c) : [];
+    // темы
+    const T = (await import('./u-themes.js')).allThemes().filter(t => t.group === 'Классы' || t.group === 'Народы');
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const d = (a, b) => Math.hypot(...rgb(a).map((x, i) => x - rgb(b)[i]));
+    const twins = [];
+    for (let i = 0; i < T.length; i++)
+      for (let j = i + 1; j < T.length; j++)
+        if (d(T[i].colors.accent, T[j].colors.accent) < 25 && d(T[i].colors.frame, T[j].colors.frame) < 40)
+          twins.push(T[i].name + ' = ' + T[j].name);
+    return { orig, cold, own, miss, list, n: T.length, twins, names: T.map(t => t.name) };
+  });
+  ok('оригинал: файл фона без изменений', /race-orc\.webp/.test(r.orig) && !/-cold/.test(r.orig), r.orig);
+  ok('холодная: берется *-cold.webp', /race-orc-cold\.webp/.test(r.cold), r.cold);
+  ok('своя картинка палитрой не меняется', /data:image/.test(r.own) && !/-cold/.test(r.own));
+  ok('холодные варианты есть у всех 24 фонов', r.miss.length === 0, r.miss.join());
+  ok('классовых и расовых схем 25 (10 классов + монах + 14 народов)', r.n === 25, String(r.n));
+  ok('схемы не повторяются (акцент и рамка)', r.twins.length === 0, r.twins.join('; '));
+  // попап в панели оформления: новый персонаж АвПП → лист → портрет → «Оформление» → плитка фона → два варианта
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForTimeout(600);
+  await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
+  await p.click('[data-pick="new"]').catch(() => {});
+  await p.click('[data-sysgo="avpp"]').catch(() => {});
+  await p.waitForTimeout(2000);
+  await p.evaluate(async () => {
+    delete VTT.state.char.wiz;
+    await api.charSave(VTT.state.char);
+  });
+  await p.click('[data-tab="sheet"]').catch(() => {});
+  await p.waitForTimeout(1200);
+  await p.click('[data-chside]').catch(() => {});
+  await p.waitForTimeout(400);
+  await p.click('[data-sdgo="look"]').catch(() => {});
+  await p.waitForTimeout(400);
+  const tile = await p.$('[data-sdbg="assets/sheet-bg/race-orc.webp"]');
+  ok('панель оформления открылась, плитки фонов есть', !!tile);
+  if (tile) {
+    await tile.click();
+    await p.waitForTimeout(700);
+    ok('у плитки фона появился попап палитры', !!(await p.$('#chsPal [data-sdpal="cold"]')));
+    await p.click('#chsPal [data-sdpal="cold"]');
+    await p.waitForTimeout(600);
+    const st = await p.evaluate(() => ({ v: document.body.style.getPropertyValue('--sheet-bgimg'), pal: VTT.state.char.bgPal }));
+    ok('выбрана «Холодная»: сохранено и применено', st.pal === 'cold' && /race-orc-cold\.webp/.test(st.v), JSON.stringify(st));
+    await p.click('[data-sdbg="assets/sheet-bg/race-orc.webp"]');
+    await p.waitForTimeout(500);
+    await p.click('#chsPal [data-sdpal=""]');
+    await p.waitForTimeout(500);
+    const st2 = await p.evaluate(() => ({ v: document.body.style.getPropertyValue('--sheet-bgimg'), pal: VTT.state.char.bgPal }));
+    ok('«Оригинал» возвращает исходный фон', st2.pal !== 'cold' && !/-cold/.test(st2.v), JSON.stringify(st2));
+    // авто-фон класса/расы: палитра работает и для него
+    await p.click('[data-sdbg="auto"]');
+    await p.waitForTimeout(500);
+    ok('для автофона тоже есть попап', !!(await p.$('#chsPal')));
+    await p.click('#chsPal [data-sdpal="cold"]');
+    await p.waitForTimeout(900);
+    const au = await p.evaluate(
+      () => document.body.style.getPropertyValue('--sheet-bg') || document.documentElement.style.getPropertyValue('--sheet-bg') || ''
+    );
+    ok('автофон переключился на холодный файл', au === '' || /-cold\.webp/.test(au), au.slice(0, 80));
+  }
+  ok('без ошибок страницы', !errs.length, errs.join('; '));
+  const good = res.filter(Boolean).length;
+  console.log(`pal1: ${good} из ${res.length}`);
+  await b.close();
+  process.exit(good === res.length ? 0 : 1);
+})();

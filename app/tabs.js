@@ -162,6 +162,20 @@ function open(s = { view: 'home' }, at = tabs.length, g = null) {
   tabs.splice(at, 0, t);
   return show(t.id);
 }
+// вкладка → плавающее окно поверх приложения (WinDock): вкладка закрывается, ее место занимает окно
+async function floatTab(id, at) {
+  const t = tabs.find(z => z.id === id);
+  if (!t || !G$.WinDock) return;
+  const s = id === act ? snap() : t.snap;
+  if (!G$.WinDock.canUndock(s)) return;
+  if (tabs.length === 1) {
+    // единственная вкладка: окно открывается, а вкладка уходит к списку персонажей
+    await G$.WinDock.undock(s, at);
+    return close(id);
+  }
+  await close(id);
+  await G$.WinDock.undock(s, at);
+}
 function close(id = act) {
   const i = tabs.findIndex(t => t.id === id);
   if (i < 0) return;
@@ -302,6 +316,7 @@ function tabMenu(id, x, y) {
       ['new', 'Новая вкладка рядом'],
       ['dup', 'Дублировать'],
       ['win', 'Открыть в новом окне'],
+      ...(G$.WinDock && G$.WinDock.canUndock(t.snap) ? [['float', 'В окно поверх приложения']] : []),
       ['-'],
       ['gnew', 'Добавить в новую группу'],
       ...groups.filter(g => g.id !== t.g).map(g => ['gto|' + g.id, 'В группу «' + g.name + '»']),
@@ -318,6 +333,7 @@ function tabMenu(id, x, y) {
       if (k === 'new') return open({ view: 'home' }, i + 1, t.g);
       if (k === 'dup') return open(id === act ? snap() : { ...t.snap }, i + 1, t.g);
       if (k === 'win') return detach(id);
+      if (k === 'float') return floatTab(id);
       if (k === 'gnew') {
         // в новую группу: вкладка встает отдельно, если была в другой группе
         if (t.g) {
@@ -542,6 +558,14 @@ function bind() {
       farFromBar = e.clientY > br.bottom + 60 || e.clientY < br.top - 40,
       pos = { x: Math.max(0, e.screenX - 120), y: Math.max(0, e.screenY - 20) };
     // отпустили за пределами строки вкладок (координаты 0,0 бывают, когда окно потеряло мышь — тоже считаем «снаружи»)
+    // вкладку с местом, для которого есть плавающее окно (лист персонажа и др.), опустили в само приложение — окно поверх, а не новое окно ОС
+    if (d.tab && !outWin && farFromBar && e.clientY > br.bottom && !(e.screenX === 0 && e.screenY === 0)) {
+      const t = tabs.find(z => z.id === d.tab);
+      if (t && G$.WinDock && G$.WinDock.canUndock(t.snap)) {
+        undo();
+        return floatTab(d.tab, { x: Math.max(8, e.clientX - 120), y: Math.max(48, e.clientY - 20) });
+      }
+    }
     if (outWin || farFromBar || (e.screenX === 0 && e.screenY === 0)) {
       undo();
       return d.tab ? detach(d.tab, pos) : detachGroup(d.group, pos);

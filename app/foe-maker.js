@@ -552,6 +552,8 @@ async function open() {
         ...(D.parry != null ? { par: D.parry } : {}),
         ...(D.block != null ? { blk: D.block } : {}),
         ...(r.d.sm ? { sm: r.d.sm } : {}),
+        // метки для правил школ АвПП (нежить, демон…: слабость к Свету и т.д. — rules.weak): без них статист «не знает», кто он
+        tags: [...new Set([r.T.tag, ...(st.race === 'отрекшийся' ? ['нежить'] : [])].filter(Boolean))],
       };
       const L = (await api.kvGet('tableMooks', [])) || [];
       const have = L.find(m => m.name === r.name);

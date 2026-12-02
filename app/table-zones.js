@@ -48,6 +48,79 @@ function makeZones(T) {
     }
     stayZones(t, fx, fy);
   }
+  // Спасбросок цели от урона зоны. Запись в поле урона: «8d6 КС 15 Лов» (d20: бросок + модификатор против КС, успех — половина урона;
+  // PF2: степени успеха, успех — половина, критический успех — ничего, критический провал — вдвое) или «3d6 Здоровье −2» (GURPS: бросок
+  // сопротивления, успех — урона нет). Название проверки — начало слова из листа: «Лов», «Реакция», «Воля», «Здоровье». Без записи
+  // КС, у статиста без листа или при неизвестной проверке — урон целиком, как раньше.
+  const ABIL = {
+    str: 'сил',
+    dex: 'лов',
+    con: 'тел',
+    int: 'инт',
+    wis: 'мудр',
+    cha: 'хар',
+    мдр: 'мудр',
+    fort: 'стойк',
+    ref: 'реакц',
+    will: 'воля',
+  };
+  function zoneSave(z, t) {
+    const raw = String(z.thurt || '0'),
+      m = /(?:КС|DC)\s*(\d+)\s*([^\d\s+\-−][^\s]*)?/i.exec(raw) || (z.tdc ? [null, z.tdc, z.tsave] : null),
+      g = /(?:^|\s)(здоровье|зд|воля|воли|сл|лв|ин)\s*([+\-−]\s*\d+)?\s*$/i.exec(raw);
+    const out = {
+      dmg:
+        raw
+          .replace(/(?:КС|DC)\s*\d+\s*[^\d\s+\-−]*/i, '')
+          .replace(g ? g[0] : '\u0000', '')
+          .trim() || '0',
+      mul: 1,
+      note: '',
+    };
+    const ch = t && t.charId && chars[t.charId];
+    if (!ch || !G$.Sys || !(m || g)) return out;
+    const L = G$.Sys.checks(ch);
+    if (!L.length) return out;
+    const word = String((m ? m[2] : g[1]) || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е'),
+      key = g && !m ? { здоровье: 'зд', воли: 'воля' }[word] || word : ABIL[word] || word,
+      c = L.find(x =>
+        x.name
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .replace(/^спасбросок:\s*/, '')
+          .startsWith(key)
+      );
+    if (!c || !key) return out;
+    const d20 = () => 1 + Math.floor(Math.random() * 20);
+    if (c.kind === 'gurps') {
+      if (!g) return out;
+      const mod = g[2] ? Number(g[2].replace(/[−\s]/g, x => (x === '−' ? '-' : ''))) : 0,
+        r = 1 + Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6),
+        tg = c.v + mod,
+        ok = r <= 4 || (r <= tg && r < 17);
+      out.mul = ok ? 0 : 1;
+      out.note = `${t.name || ch.name}: ${c.name} ${r} против ${tg} — ${ok ? 'успех, урона нет' : 'провал'}`;
+      return out;
+    }
+    if (!m) return out;
+    const dc = Number(m[1]),
+      r = d20(),
+      tot = r + c.v;
+    if (c.kind === 'pf2') {
+      let deg = tot >= dc + 10 ? 3 : tot >= dc ? 2 : tot <= dc - 10 ? 0 : 1;
+      if (r === 20) deg = Math.min(3, deg + 1);
+      if (r === 1) deg = Math.max(0, deg - 1);
+      out.mul = [2, 1, 0.5, 0][deg];
+      out.note = `${t.name || ch.name}: ${c.name} ${r} ${sign(c.v)} = ${tot} против КС ${dc} — ${['критический провал, урон вдвое', 'провал, урон целиком', 'успех, урон вдвое меньше', 'критический успех, урона нет'][deg]}`;
+    } else {
+      const ok = tot >= dc;
+      out.mul = ok ? 0.5 : 1;
+      out.note = `${t.name || ch.name}: ${c.name.replace(/^Спасбросок: /, 'Спасбросок ')} ${r} ${sign(c.v)} = ${tot} против КС ${dc} — ${ok ? 'успех, урон вдвое меньше' : 'провал, урон целиком'}`;
+    }
+    return out;
+  }
   // действие зоны: t — токен, который ее задел (null — таймер)
   function act(z, t) {
     const nm = z.name || 'Зона',
@@ -81,14 +154,16 @@ function makeZones(T) {
     if (z.trig === 'snd' && G$.Sound) G$.Sound.play(z.tsnd);
     if (z.trig === 'hurt' && t) {
       let n = 0;
+      // «2d6 КС 14 Лов»: спасбросок цели против КС зоны (в поле урона зоны; тот же текст понимают поля tdc и tsave)
+      const sv = zoneSave(z, t);
       try {
-        n = rollExpr(
-          String(z.thurt || '0')
-            .replace(/\s+/g, '')
-            .replace(/d(?!\d)/g, 'd6')
-        ).total;
+        n = rollExpr(sv.dmg.replace(/\s+/g, '').replace(/d(?!\d)/g, 'd6')).total;
       } catch (e) {
-        n = Number(z.thurt) || 0;
+        n = Number(sv.dmg) || 0;
+      }
+      if (sv.note) {
+        n = Math.floor(n * sv.mul);
+        if (G$.Chat) G$.Chat.add({ kind: 'sys', who, text: `${nm}: ${sv.note}`, vis: t.charId && !t.hidden ? 'open' : 'gm' });
       }
       // единый путь урона (персонажу — через лист, статисту — хиты; шок и пороги GURPS тоже)
       if (n > 0 && T.injure) {

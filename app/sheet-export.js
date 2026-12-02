@@ -122,7 +122,8 @@ async function sheetHtml(c, S) {
   pr.className = 'measuring';
   applyFont(pr, c && c.font);
   Tpl.render(pr, t, SH(S).ctx(), { all: true });
-  if (c.printOpen !== false) $$('details', pr).forEach(d => (d.open = true));
+  // HTML-файл открывается с закрытыми описаниями (раскрываются щелчком); раскрытие всех — только для альбомного PDF
+  $$('details', pr).forEach(d => (d.open = false));
   // счетчики (ЕЖ, ЕУ, очки, запасы) в файле остаются живыми: значение меняется кнопками и запоминается браузером
   $$('.stepper', pr).forEach(x => {
     if ($('b', x) && $$('button', x).length >= 2) x.classList.add('ex-step');
@@ -176,7 +177,7 @@ async function sheetHtml(c, S) {
     applyColors(null);
   } else {
     setTheme(t.theme || c.theme, c.colors);
-    setBg(c.bg, c.bgDim); // фон листа переносится в файл
+    setBg(c.bg, c.bgDim, c.bgPal); // фон листа переносится в файл
   }
   const bodySheet = document.body.dataset.sheet || '',
     bodyStyle = document.body.getAttribute('style') || '',
@@ -294,7 +295,7 @@ async function sheetHtml(c, S) {
   pr.innerHTML = '';
   pr.className = '';
   setTheme(c.theme, c.colors);
-  setBg(G$.state && G$.state.tab === 'sheet' ? c.bg : null, c.bgDim);
+  setBg(G$.state && G$.state.tab === 'sheet' ? c.bg : null, c.bgDim, c.bgPal);
   const f = await api.saveText((c.name || 'персонаж') + '.html', full, G$.SaveDirs ? G$.SaveDirs.where('pdf', { char: c }) : null);
   if (f) toast('HTML-файл листа сохранен');
 }

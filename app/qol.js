@@ -43,6 +43,8 @@ const DEF = {
   turnSnd: true,
   // окно «После боя» при окончании боя
   afterBattle: true,
+  // цветные исходы бросков: успех зеленым, провал красным, критические — отдельно; над токеном на столе всплывает итог цветом исхода
+  rollColors: true,
 };
 const Q = { ...DEF };
 // варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
@@ -75,6 +77,7 @@ function apply() {
   const de = document.documentElement;
   de.classList.toggle('no-anim', still());
   document.body.classList.toggle('big-conds', !!Q.bigConds);
+  document.body.classList.toggle('no-rollfx', Q.rollColors === false);
   document.body.classList.toggle('mat', !Q.flat);
   const tex = Q.tex || (Q.slate ? 'slate' : '');
   if (tex) document.body.dataset.tex = tex;
@@ -148,12 +151,18 @@ function settingsHtml() {
     rng('scale', 'Масштаб интерфейса') +
     '<p class="muted small">То же делают Ctrl+колесо мыши и Ctrl+= / Ctrl+−; Ctrl+0 возвращает обычный размер.</p>' +
     rng('sheetText', 'Размер текста листа', 'Только лист персонажа: остальной интерфейс не меняется') +
-    '<h3>Звуки</h3>' +
     chk(
       'sfxAll',
       'Звуки приложения',
       'Общий выключатель: кубы, провал, атаки, заклинания, перезарядка, щелчки. Саундпад ведущего играет всегда'
     ) +
+    '<h3>Броски</h3>' +
+    chk(
+      'rollColors',
+      'Цветные броски',
+      'Успех зеленым, провал красным, критические — золотым и малиновым, со значком и словом; на столе над токеном всплывает итог цветом исхода'
+    ) +
+    '<h3>Звуки</h3>' +
     chk('diceSnd', 'Звук кубов', 'Стук кубов при каждом броске') +
     chk('failSnd', 'Звук провала', 'Грустная труба, когда бросок провален') +
     chk(

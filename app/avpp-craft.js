@@ -27,13 +27,14 @@ const QUAL = [
   ['purple', 'Фиолетовое', -6],
 ];
 const TOOLS = [
+  ['auto', 'По набору в инвентаре', 0],
   ['none', 'Без инструментов', -5],
   ['makeshift', 'Подручные', -2],
   ['basic', 'Обычные', 0],
   ['good', 'Хорошие', 1],
   ['fine', 'Отличные', 2],
 ];
-const st = { q: '', tools: 'basic', buy: false, add: '' };
+const st = { q: '', tools: 'auto', buy: false, add: '' };
 let ctx = null;
 
 // профессии сеттинга (и второстепенные), которые есть у персонажа
@@ -93,9 +94,22 @@ const have = (D, n) => (D.equip || []).filter(e => String(e.name || '').toLowerC
 // инструменты профессии (профессия в данных сеттинга: tools — названия предметов): есть любой — берется выбранное качество,
 // нет — без инструментов −5 или подручные −2 (АвПП 10.3, B345)
 const toolsOf = (S, en) => ((((S.lib || {}).setting || {}).profs || []).find(p => p.en === en) || {}).tools || [];
+// качество набора (Basic Set, с. 345: хорошие +1, отличные +2; в АвПП это зеленое и синее; фиолетовое — как отличное, выше предела книги нет)
+const GRADE_TOOL = { green: 'good', blue: 'fine', purple: 'fine' };
+const toolGradeKey = (D, L) => {
+  const rank = ['basic', 'good', 'fine'];
+  let best = 'basic';
+  for (const e of D.equip || [])
+    if (L.some(n => String(e.name || '').toLowerCase() === n.toLowerCase()) && qty(e) > 0) {
+      const k = GRADE_TOOL[(e.grade || {}).q] || 'basic';
+      if (rank.indexOf(k) > rank.indexOf(best)) best = k;
+    }
+  return best;
+};
 function toolKey(S, D, en) {
   const L = toolsOf(S, en);
-  if (!L.length || L.some(n => have(D, n) > 0)) return st.tools;
+  if (!L.length) return st.tools === 'auto' ? 'basic' : st.tools;
+  if (L.some(n => have(D, n) > 0)) return st.tools === 'auto' ? toolGradeKey(D, L) : st.tools;
   return st.tools === 'makeshift' ? 'makeshift' : 'none';
 }
 // время работы: день (8 часов) за каждые 20с цены, не меньше часа
@@ -136,7 +150,7 @@ function html(S, D, c) {
     )
       .map(
         p =>
-          `${esc(p.ru)}: ${toolsOf(S, p.en).some(n => have(D, n) > 0) ? 'инструменты есть' : 'нет (' + esc(toolsOf(S, p.en).join(' или ')) + ') — −5'}`
+          `${esc(p.ru)}: ${toolsOf(S, p.en).some(n => have(D, n) > 0) ? 'инструменты есть' + (st.tools === 'auto' && toolGradeKey(D, toolsOf(S, p.en)) !== 'basic' ? ' (' + (toolGradeKey(D, toolsOf(S, p.en)) === 'good' ? 'хорошие +1' : 'отличные +2') + ')' : '') : 'нет (' + esc(toolsOf(S, p.en).join(' или ')) + ') — −5'}`
       )
       .join('; ')}</p>
     <div class="cf-profs">${P.map(p => `<span class="cf-p"><b>${esc(p.ru)}</b> ${tierName(p.tier)} · ${p.lvl}</span>`).join('')}</div>
@@ -190,7 +204,7 @@ async function make(S, D, i) {
         target: P.lvl,
         title: `${r.prof}: ${r.name}`,
         mods: [
-          { n: tk !== st.tools ? 'нет инструментов профессии' : 'инструменты', v: tm },
+          { n: ['none', 'makeshift'].includes(tk) && tk !== st.tools ? 'нет инструментов профессии' : 'инструменты', v: tm },
           { n: 'качество', v: qm },
         ],
         noBasket: true,

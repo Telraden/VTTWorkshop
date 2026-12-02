@@ -1,0 +1,69 @@
+/* Цветные исходы бросков (roll-fx.js): чат, окно кубов, итог над токеном. Выключается настройкой «Цветные броски» (body.no-rollfx).
+   Цвет — не единственный признак: у исхода есть значок и слово. Токены ниже заданы для темной и светлой темы с запасом контраста. */
+:root {
+  --roll-crit: #ffd34d; /* критический успех: золото */
+  --roll-ok: #4cd68a; /* успех: зеленый */
+  --roll-bad: #ff5d57; /* провал: красный */
+  --roll-cfail: #e23fd6; /* критический провал: маджента */
+  --roll-neutral: #d6cf9a; /* без исхода (Fate): желто-серый */
+  --roll-title: #ffc247; /* название атаки или навыка: янтарь */
+  --roll-dmg: #ff8a3d; /* урон: оранжевый */
+  --roll-pos: #4cc98a; /* бонус: зеленовато-бирюзовый */
+  --roll-neg: #e0937a; /* штраф: коричнево-красный */
+  --roll-new: #34d6c8; /* новая цель */
+}
+:root[data-theme="light"],
+[data-theme="light"] {
+  --roll-crit: #7d5600;
+  --roll-ok: #12703c;
+  --roll-bad: #b3261e;
+  --roll-cfail: #9c1a8f;
+  --roll-neutral: #5f5a2c;
+  --roll-title: #7a5200;
+  --roll-dmg: #9a3f00;
+  --roll-pos: #12703c;
+  --roll-neg: #8a3d1f;
+  --roll-new: #0b6f68;
+}
+:root[data-theme="light"] .chat,
+[data-theme="light"] .chat { --roll-bad: #b3261e; }
+
+/* строка исхода: плашка с значком и словом */
+body:not(.no-rollfx) .chat .ch-ver,
+body:not(.no-rollfx) .dice .verdict {
+  display: flex; align-items: center; justify-content: center; gap: .35rem;
+  margin-top: .3rem; padding: .12rem .5rem; border-radius: 999px; font-weight: 700; font-size: .82rem;
+  border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent);
+}
+body:not(.no-rollfx) .chat .ch-ver .ro-ic,
+body:not(.no-rollfx) .dice .verdict .ro-ic { font-style: normal; font-weight: 800; line-height: 1; }
+body:not(.no-rollfx) .chat .ch-ver.ok, body:not(.no-rollfx) .dice .verdict.ok { color: var(--roll-ok); }
+body:not(.no-rollfx) .chat .ch-ver.bad, body:not(.no-rollfx) .dice .verdict.bad { color: var(--roll-bad); }
+body:not(.no-rollfx) .chat .ch-ver.crit, body:not(.no-rollfx) .dice .verdict.crit { color: var(--roll-crit); }
+body:not(.no-rollfx) .chat .ch-ver.cfail, body:not(.no-rollfx) .dice .verdict.cfail { color: var(--roll-cfail); }
+/* критические — чуть заметнее: двойная рамка */
+body:not(.no-rollfx) .chat .ch-ver.crit, body:not(.no-rollfx) .chat .ch-ver.cfail,
+body:not(.no-rollfx) .dice .verdict.crit, body:not(.no-rollfx) .dice .verdict.cfail { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent); }
+
+/* запись броска: полоска исхода слева и цвет итога */
+body:not(.no-rollfx) .chat .ch-roll { border-left: 3px solid var(--roll-neutral); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-ok { border-left-color: var(--roll-ok); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-bad { border-left-color: var(--roll-bad); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-crit { border-left-color: var(--roll-crit); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-cfail { border-left-color: var(--roll-cfail); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-ok .ch-total { color: var(--roll-ok); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-bad .ch-total { color: var(--roll-bad); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-crit .ch-total { color: var(--roll-crit); }
+body:not(.no-rollfx) .chat .ch-roll.ch-o-cfail .ch-total { color: var(--roll-cfail); }
+body:not(.no-rollfx) .chat .ch-roll.ch-k-dmg { border-left-color: var(--roll-dmg); }
+body:not(.no-rollfx) .chat .ch-roll.ch-k-dmg .ch-total { color: var(--roll-dmg); }
+
+/* плашки: название (янтарь), урон (оранжевый), бонусы и штрафы */
+body:not(.no-rollfx) .chat .ch-roll .ch-title {
+  display: inline-block; padding: .08rem .55rem; border-radius: 999px; font-weight: 600;
+  color: var(--roll-title); border: 1px solid var(--roll-title); background: color-mix(in srgb, var(--roll-title) 14%, transparent);
+}
+body:not(.no-rollfx) .chat .ch-roll.ch-k-dmg .ch-title { color: var(--roll-dmg); border-color: var(--roll-dmg); background: color-mix(in srgb, var(--roll-dmg) 14%, transparent); }
+body:not(.no-rollfx) .chat .ch-mod.pos { border-color: var(--roll-pos); color: var(--roll-pos); background: color-mix(in srgb, var(--roll-pos) 12%, transparent); }
+body:not(.no-rollfx) .chat .ch-mod.neg { border-color: var(--roll-neg); color: var(--roll-neg); background: color-mix(in srgb, var(--roll-neg) 14%, transparent); }
+body:not(.no-rollfx) .chat .ch-new { border-color: var(--roll-new) !important; color: var(--roll-new); background: color-mix(in srgb, var(--roll-new) 12%, transparent); }

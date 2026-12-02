@@ -238,6 +238,19 @@ function defRow(m) {
     })
     .join('')}${opt}${o.note ? `<small class="muted ch-defn">${esc(o.note)}</small>` : ''}</div>`;
 }
+// цвет исхода: класс записи (рамка и итог), строка вердикта со значком и словом (roll-fx.js); урон — своя плашка
+const rollCls = m => {
+  const RF = G$.RollFx,
+    o = RF ? RF.outcome(m.verdict, m.crit) : { k: '' };
+  return (o.k ? ' ch-o-' + o.k : '') + (m.hurt || (!m.verdict && /урон|damage/i.test(m.title || '')) ? ' ch-k-dmg' : '');
+};
+const verHtml = m => {
+  const RF = G$.RollFx,
+    nat = m.crit === 'n20' ? 'Натуральная 20' : m.crit === 'n1' ? 'Натуральная 1' : '';
+  if (m.verdict)
+    return `<div class="ch-ver ${RF ? RF.cls(m.verdict, m.crit) : /провал/i.test(m.verdict) ? 'bad' : 'ok'}">${RF ? RF.badge(m.verdict, m.crit) : ''}${esc(m.verdict)}</div>`;
+  return nat && RF ? `<div class="ch-ver ${RF.cls('', m.crit)}">${RF.badge('', m.crit)}${nat}</div>` : '';
+};
 // карточка броска или сообщения
 function card(m) {
   const vb =
@@ -248,13 +261,13 @@ function card(m) {
   if (m.kind === 'roll' && m.hidden)
     return HTM`<li class="ch-m ch-roll sec" data-chmsg="${esc(m.id)}">${head(m, vb)}<div class="ch-title">Скрытый бросок</div><div class="ch-res"><b class="ch-total">???</b></div><small class="muted">Результат видит ${m.vis === 'blind' ? 'только ведущий' : 'ведущий'}</small></li>`;
   if (m.kind === 'roll')
-    return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
+    return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}${rollCls(m)}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
       <div class="ch-title">${esc(m.title || '')}${
         m.tgt && (m.tgtN || tgtName(m.tgt)) ? `<span class="ch-tgt" title="Цель">→ ${esc(m.tgtN || tgtName(m.tgt))}</span>` : ''
       }</div>${modsRow(m)}\
-      <div class="ch-box ch-fx ch-row">${m.expr ? `<span class="ch-expr">${esc(m.expr)}</span>` : ''}<span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${
-        m.verdict ? `<div class="ch-ver ${/провал/i.test(m.verdict) ? 'bad' : 'ok'}">${esc(m.verdict)}</div>` : ''
-      }${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}${
+      <div class="ch-box ch-fx ch-row">${m.expr ? `<span class="ch-expr">${esc(m.expr)}</span>` : ''}<span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${verHtml(
+        m
+      )}${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}${
         // свой скрытый бросок: открыть всем (у игроков «??? скрыто» сменится результатом)
         (m.vis === 'gm' || m.vis === 'blind') && !m.net
           ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-chopen="${esc(m.id)}">Открыть всем</button></div>`
@@ -459,6 +472,7 @@ document.addEventListener('vtt-roll', e => {
     expr: r.expr,
     total: r.total,
     verdict: r.verdict,
+    ...(r.crit ? { crit: r.crit } : {}),
     vis: r.vis || 'open',
     parts: r.parts ? partsHTML(r.parts) : '',
     detail: r.detail || '',

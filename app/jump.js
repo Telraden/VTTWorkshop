@@ -74,7 +74,15 @@ async function collect() {
     for (const bb of L.books()) {
       const b = L.book(bb.id) || bb;
       for (const p of b.pages || [])
-        out.push({ name: p.title, kind: 'Лор', sub: b.name, go: () => G$.go('lore', { loreBook: b.id, lorePage: p.id }) });
+        out.push({
+          name: p.title,
+          kind: 'Лор',
+          sub: b.name,
+          go: () =>
+            G$.state && G$.state.view === 'table' && L.openWindow
+              ? L.openWindow({ book: b.id, id: p.id })
+              : G$.go('lore', { loreBook: b.id, lorePage: p.id }),
+        });
     }
   }
   return out;

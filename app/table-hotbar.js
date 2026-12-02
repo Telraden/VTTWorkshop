@@ -2,6 +2,7 @@ import { TS } from './table-state.js';
 import { G$, reg } from './reg.js';
 import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, gurpsHurt, icon, rollAny, rollConfirm, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
+import { Vfx } from './table-vfx.js';
 // Стол: панель быстрых действий внизу (как панель макросов Foundry). 10 наборов по 10 ячеек; клавиши 1…0 — ячейки текущего набора,
 // Shift+цифра или колесо мыши над панелью — набор. На ячейку перетаскивают кнопку броска с листа (в любом окне) или из окна персонажа,
 // атаку из панели токена, запись чата; правый щелчок — макрос (команды чата по строке), свой бросок, переименовать, значок, очистить.
@@ -167,7 +168,7 @@ async function atkFill(s) {
   }
 }
 // fast — без окна подтверждения броска (Shift при щелчке), как у кнопок листа
-async function run(s, fast = false) {
+async function run(s, fast = false, quick = false) {
   if (!s) return;
   if (s.kind === 'macro') {
     if (!G$.Chat) return toast('Чат недоступен', 'bad');
@@ -177,6 +178,29 @@ async function run(s, fast = false) {
     const who = s.spec.who || (await charName(s.charId));
     const sp = { ...(await atkFill(s)), who };
     return G$.ROLL_CONFIRM && !fast ? rollConfirm(sp) : rollAny(sp);
+  }
+  // эффект (взрыв, луч, струя…): ячейка включает инструмент «Эффекты» с сохраненными видом, стихией и радиусом — дальше щелчок или протяжка по карте
+  if (s.kind === 'vfx') {
+    if (!TS.sc || !Hotbar.T) return toast('Открой стол, чтобы поставить эффект', 'bad');
+    TS.vfx = { k: s.vfx.k, el: s.vfx.el, r: s.vfx.r || 2 };
+    // квиккаст (клавиша ячейки): цель — там, куда наведена мышь, без щелчка; струя, луч и снаряд идут от выбранного токена
+    if (quick && s.vfx.quick !== false && TS.mouseW && Date.now() - (TS.mouseWAt || 0) < 8000) {
+      const [mx, my] = TS.mouseW,
+        V = TS.vfx,
+        cs = Hotbar.T.cell ? Hotbar.T.cell() : 50;
+      if (Vfx.ranged(V.k)) {
+        const t = TS.sel && TS.sc && TS.sc.tokens.includes(TS.sel) ? TS.sel : null;
+        if (!t) return toast('Выбери токен-источник: эффект пойдет от него к курсору', 'bad');
+        const sx = t.x + (t.size * cs) / 2,
+          sy = t.y + (t.size * cs) / 2;
+        return Hotbar.T.vfxFire({ k: V.k, el: V.el, x: sx, y: sy, x2: mx, y2: my });
+      }
+      return Hotbar.T.vfxFire({ k: V.k, el: V.el, r: V.r, x: mx, y: my, x2: mx, y2: my });
+    }
+    Hotbar.T.setTool('vfx');
+    return toast(
+      `${s.name}: ${Vfx.ranged(s.vfx.k) ? 'протяни от источника до цели' : Vfx.hold(s.vfx.k) ? 'зажми кнопку и веди мышью' : 'щелкни по карте'}`
+    );
   }
   if (s.kind === 'quick') return G$.Quick.replay(s.charId, s.attrs);
   if (s.kind === 'fom') {
@@ -212,11 +236,13 @@ const ICO = s =>
       : /^\/(r|gr|br|g)\b/.test(s.text || '')
         ? 'dice'
         : 'u-chat'
-    : s.kind === 'tatk'
-      ? 'u-attack'
-      : /урон/i.test(s.name || '')
-        ? 'u-damage'
-        : 'dice');
+    : s.kind === 'vfx'
+      ? 'u-magic'
+      : s.kind === 'tatk'
+        ? 'u-attack'
+        : /урон/i.test(s.name || '')
+          ? 'u-damage'
+          : 'dice');
 function html() {
   const cells = KEYS.map((k, i) => {
     const s = slotOf(i);
@@ -269,6 +295,54 @@ function editRoll(i, s) {
     $('#mdl').remove();
   });
 }
+function editVfx(i, s) {
+  const o = s && s.kind === 'vfx' ? s.vfx : { k: 'burst', el: 'fire', r: 2 },
+    st = { quick: true, ...o };
+  const nm = () => `${Vfx.ELEM[st.el][0]} · ${(Vfx.KINDS.find(k => k[0] === st.k) || [])[1].split(' · ')[0]}`;
+  const draw = box => {
+    const radius = !(Vfx.ranged(st.k) || Vfx.hold(st.k));
+    box.querySelector('.hv-b').innerHTML =
+      HTM`<label class="f">Эффект<select data-hv="k">${Vfx.KINDS.map(([k, n]) => `<option value="${k}"${st.k === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>      <div class="tb-vel" role="group" aria-label="Стихия">${Object.entries(
+        Vfx.ELEM
+      )
+        .map(
+          ([k, v]) =>
+            `<button type="button" class="tb-ib wide${st.el === k ? ' on' : ''}" data-hvel="${k}" aria-pressed="${st.el === k}"><i class="tb-vdot" style="background:${Vfx.DOT[k] || '#888'}"></i>${v[0]}</button>`
+        )
+        .join(
+          ''
+        )}</div>      ${radius ? HTM`<label class="f">Радиус, клеток<input type="number" min="0.5" max="12" step="0.5" data-hv="r" value="${st.r}"></label>` : ''}      <label class="chk small"><input type="checkbox" data-hv="quick"${st.quick === false ? '' : ' checked'}><span>Клавиша ячейки применяет сразу: куда наведена мышь (у луча — от выбранного токена)</span></label>      <label class="f">Название<input data-hv="name" value="${esc(s && s.kind === 'vfx' && s.name !== nm0 ? s.name : '')}" placeholder="${esc(nm())}"></label>`;
+  };
+  const nm0 = s && s.kind === 'vfx' ? `${Vfx.ELEM[o.el][0]} · ${(Vfx.KINDS.find(k => k[0] === o.k) || ['', ''])[1].split(' · ')[0]}` : '';
+  const box = G$.Rules.modal(
+    HTM`<h2>Эффект в ячейке ${KEYS[i]}</h2><p class="small muted">Ячейка включает инструмент «Эффекты» с этими настройками. Дальше щелчок по карте, а у струи, луча и снаряда — протяжка.</p><div class="hv-b"></div><div class="row gap"><button type="button" class="btn" data-hvok="1">Сохранить</button></div>`
+  );
+  draw(box);
+  box.addEventListener('change', e => {
+    const k = e.target.dataset.hv;
+    if (k === 'k') {
+      st.k = e.target.value;
+      draw(box);
+    }
+  });
+  box.addEventListener('click', e => {
+    const el = e.target.closest('[data-hvel]');
+    if (el) {
+      st.el = el.dataset.hvel;
+      return draw(box);
+    }
+    if (!e.target.closest('[data-hvok]')) return;
+    const r = $('[data-hv="r"]', box);
+    const v = {
+      k: st.k,
+      el: st.el,
+      r: r ? Math.max(0.5, Math.min(12, Number(r.value) || 2)) : st.r || 2,
+      quick: $('[data-hv="quick"]', box).checked,
+    };
+    put(i, { kind: 'vfx', vfx: v, name: $('[data-hv="name"]', box).value.trim() || nm(), icon: s && s.icon });
+    $('#mdl').remove();
+  });
+}
 function rename(i, s) {
   const box = G$.Rules.modal(
     HTM`<h2>Ячейка ${KEYS[i]}</h2><label class="f">Название<input data-hn="name" value="${esc(s.name || '')}"></label>\
@@ -297,8 +371,8 @@ function menu(i, x, y) {
   m.innerHTML = s
     ? HTM`<b>${esc(s.name)}</b><button type="button" data-hk="run">${icon('u-play')}Выполнить</button><button type="button" data-hk="ren">${icon('u-edit')}Переименовать и значок</button>${
         s.kind === 'macro' ? `<button type="button" data-hk="mac">${icon('u-edit')}Изменить макрос</button>` : ''
-      }${s.kind === 'roll' && s.spec.kind === 'expr' ? `<button type="button" data-hk="roll">${icon('dice')}Изменить бросок</button>` : ''}<button type="button" data-hk="clr" class="bad">${icon('delete')}Очистить</button>`
-    : HTM`<b>Ячейка ${KEYS[i]}</b><button type="button" data-hk="mac">${icon('u-chat')}Макрос…</button><button type="button" data-hk="roll">${icon('dice')}Свой бросок…</button>`;
+      }${s.kind === 'roll' && s.spec.kind === 'expr' ? `<button type="button" data-hk="roll">${icon('dice')}Изменить бросок</button>` : ''}${s.kind === 'vfx' ? `<button type="button" data-hk="vfx">${icon('u-magic')}Изменить эффект</button>` : ''}<button type="button" data-hk="clr" class="bad">${icon('delete')}Очистить</button>`
+    : HTM`<b>Ячейка ${KEYS[i]}</b><button type="button" data-hk="mac">${icon('u-chat')}Макрос…</button><button type="button" data-hk="roll">${icon('dice')}Свой бросок…</button><button type="button" data-hk="vfx">${icon('u-magic')}Эффект…</button>`;
   m.style.left = Math.min(x, innerWidth - 220) + 'px';
   m.style.top = Math.max(8, y - 150) + 'px';
   document.body.appendChild(m);
@@ -311,6 +385,7 @@ function menu(i, x, y) {
     if (k === 'ren') return rename(i, s);
     if (k === 'mac') return editMacro(i, s);
     if (k === 'roll') return editRoll(i, s);
+    if (k === 'vfx') return editVfx(i, s);
     if (k === 'clr') return put(i, null);
   };
   setTimeout(() => document.addEventListener('pointerdown', offMenu, true), 0);
@@ -445,7 +520,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (e.shiftKey) return setSet(0, i);
   const s = slotOf(i);
-  if (s) run(s);
+  if (s) run(s, false, true);
 });
 const Hotbar = {
   mount,

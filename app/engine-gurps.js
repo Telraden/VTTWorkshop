@@ -721,8 +721,12 @@ const GURPS4 = (() => {
   }
   function techLevel(d, s, C, depth) {
     const df = s.default || {},
-      par = (d.skills || []).find(x => !x.tech && x.name === df.name && (!df.specialization || x.specialization === df.specialization));
-    const pl = par ? skillLevel(d, par, C, depth + 1).lvl : null;
+      // техника заклинания (Plant Spells): родитель — заклинание персонажа, а не навык
+      par =
+        df.of === 'spell'
+          ? (d.spells || []).find(x => x.name === df.name || x.en === df.name)
+          : (d.skills || []).find(x => !x.tech && x.name === df.name && (!df.specialization || x.specialization === df.specialization));
+    const pl = par ? skillLevel(d, df.of === 'spell' ? { ...par, _spell: true } : par, C, depth + 1).lvl : null;
     if (pl == null) return { lvl: null, rel: null, attr: 'dx' };
     const p = Number(s.points) || 0,
       base = pl + (df.modifier || 0),
@@ -1101,6 +1105,17 @@ const GURPS4 = (() => {
     const I = (S.lib || {}).icons || {},
       n = String((x && x.name) || ''),
       v = I[kind + '|' + n] || I[kind + '|' + n.split(' (')[0]];
+    // новый цветной рисунок (расходники по виду и ступени, материалы, рецепты, наборы мастеров) главнее собственного значка предмета
+    if (x && x.icon && kind === 'e' && ART_HAVE) {
+      const art = itemArt([x.name || '', x.ru || ''].join(' | '));
+      if (
+        art &&
+        /^(mat-|recipe-|blueprint-|kit-|rod-|potion-|elixir-|tincture-|ointment-|powder-|oil-|scroll-rank-|bandage-|flask-travel-)/.test(
+          art
+        )
+      )
+        return eqIcon(S, x);
+    }
     if (x && x.icon) return /\.svg$/i.test(x.icon) ? `<span class="g-ic" style="--i:url('${x.icon}')"></span>` : icoTag(x.icon);
     if (kind === 'e') return eqIcon(S, x);
     const c = v || (x ? 'c/' + catIcon(kind, x) : '');
@@ -1194,6 +1209,28 @@ const GURPS4 = (() => {
   // точное имя предмета целиком (англ. или рус.): для редкого оружия, у которого нет своего рисунка, — ближайший по виду из имеющихся
   const RX = (names, n) => R('(^|\\| )(' + names + ')( \\||,| \\(|$)', n);
   const ITEM_ART = [
+    // поправки по обходу значков всех систем (названия, которые общие правила путали): идут первыми
+    R(NB + 'ring mail|кольчужное кольцо|' + NB + 'кольчатый доспех', 'body-ringmail'),
+    R(NB + 'chain mail|elven chain|кольчуга', 'body-mail'),
+    R('adamantine armor|адамантитовый доспех', 'body-plate'),
+    R('(light )?scale (armor|mail|sleeves)|dragon scale mail|чешуйчатая броня|чешуйчатый доспех', 'body-scale'),
+    R('scale leggings|чешуйчатые поножи', 'legs-scale'),
+    R('(^|\\| )saw, 5\\.56|(^|\\| )SAW,', 'lmg-light'),
+    R('dart rifle|духовое ружье со шприц|дротиковая винтовка', 'gun-rifle'),
+    R('(^|\\| )sap( \\||$)|(^|\\| )sap,|кистень свинцовый', 'baton'),
+    R('arrow-catching shield|щит.*ловл.* стрел', 'shield-round'),
+    R('yurt|юрта', 'tent'),
+    R('trident of fish command|трезубец повеления рыбами', 'pole-spear'),
+    R('matchstick|спичк', 'matches'),
+    R('taper of sanctification|свеча освящ', 'candle'),
+    R('(^|\\| )ink( \\||$)|ghost ink|чернила', 'bottle'),
+    R('(^|\\| )barrel( \\||$)|(^|\\| )бочк', 'chest'),
+    R('(^|\\| )bucket( \\||$)|(^|\\| )ведро', 'cookpot'),
+    R('concealed sheath|parrying scabbard|ножны', 'holster-belt'),
+    R('hearing aid|brass ear|слуховой аппарат', 'headphones'),
+    R('wheelchair|traveler.s chair|кресло', 'camp-chair'),
+    R('(heavy )?plate arms|тяжелые пластинчатые наруч', 'bracers-steel'),
+    R('goggles of night|очки ночного', 'nvg'),
     // клинки
     RX('Dao|Дао', 'blade-saber'),
     RX('Jian|Цзянь', 'blade-arming'),
@@ -1339,10 +1376,103 @@ const GURPS4 = (() => {
     R('bandage|бинт', 'bandages'),
     R(NB + 'saw([^a-z]|$)|' + NB + 'пила', 'saw'),
     R('whetstone|точильн', 'whetstone'),
-    R('набор травника', 'herbs'),
-    R('алхимическая лаборатория', 'potion-flask'),
-    R('набор кузнеца', 'hammer-smith'),
-    R('набор (кожевника|портного|инженера|ювелира)', 'toolkit'),
+    // наборы мастеров АвПП и мелкие предметы со своими рисунками
+    R('набор травника', 'kit-herbalist'),
+    R('алхимическая лаборатория', 'kit-alchemy-lab'),
+    R('набор кузнеца', 'kit-blacksmith'),
+    R('набор кожевника', 'kit-leatherworker'),
+    R('набор портного', 'kit-tailor'),
+    R('набор инженера', 'kit-engineer'),
+    R('набор ювелира', 'kit-jeweler'),
+    R('copper rod|медный жезл', 'rod-copper'),
+    R('wristwatch|wrist watch|наручные часы', 'watch-wrist'),
+    R('pocket ?watch|карманные часы|' + NB + 'watch' + '(?!man)', 'watch-pocket'),
+    R('magnifying|magnifier|' + NB + 'loupe|лупа|монокль', 'magnifier'),
+    R(NB + 'mirror|зеркал', 'mirror-hand'),
+    R(NB + '(barrel|keg|cask)|бочк|бочонок', 'barrel'),
+    R(NB + '(bucket|pail)|ведро|ведр', 'bucket'),
+    R('prosthe|peg leg|протез', 'prosthetic-leg'),
+    R(NB + 'crutch|костыл', 'crutch'),
+    R('bear trap|капкан', 'trap-bear'),
+    R(NB + '(snare|trap)|силок|силки|ловушк', 'trap-snare'),
+    R(NB + 'scythe|' + NB + 'коса', 'scythe'),
+    R('war fan|боевой веер', 'war-fan'),
+    R(NB + 'stake(?!s)|осиновый кол', 'stake'),
+    R('flintlock pistol|кремнев\S* пистолет', 'pistol-flint'),
+    R(NB + 'musket|мушкет(?!он)', 'musket'),
+    R('blunderbuss|мушкетон', 'blunderbuss'),
+    R('mining hammer|горный молот', 'hammer-mining'),
+    R(NB + 'anvil|наковальн', 'anvil'),
+    R(NB + 'needle|игла|иголк', 'sewing-needle'),
+    R(NB + 'crucible|тигель', 'crucible'),
+    // сырье и ремесло АвПП (листы 4×4 из ChatGPT, mat-*, recipe-*): по названию; общие правила для других систем
+    R('медная руда|copper ore', 'mat-ore-1'),
+    R('оловянная руда|tin ore', 'mat-ore-2'),
+    R('серебряная руда|silver ore', 'mat-ore-3'),
+    R('железная руда|iron ore', 'mat-ore-4'),
+    R('мифриловая руда|mithril ore', 'mat-ore-5'),
+    R('золотая руда|gold ore', 'mat-ore-6'),
+    R('ториевая руда|thorium ore', 'mat-ore-7'),
+    R('руда истинного серебра|truesilver ore', 'mat-ore-8'),
+    RX('Темное железо', 'mat-ore-9'),
+    R('(слиток|ingot|\\bbar\\b).*(медн|copper)|(медн|copper).*(слиток|ingot)', 'mat-ingot-1'),
+    R('(слиток|ingot|\\bbar\\b).*(олов|\\btin\\b)|(олов|\\btin\\b).*(слиток|ingot)', 'mat-ingot-2'),
+    R('(слиток|ingot|\\bbar\\b).*(бронз|bronze)|(бронз|bronze).*(слиток|ingot)', 'mat-ingot-3'),
+    R('(слиток|ingot|\\bbar\\b).*(желез|\\biron\\b)|(желез|\\biron\\b).*(слиток|ingot)', 'mat-ingot-4'),
+    R('(слиток|ingot|\\bbar\\b).*(стал|steel)|(стал|steel).*(слиток|ingot)', 'mat-ingot-5'),
+    R('(слиток|ingot|\\bbar\\b).*(мифрил|mithril)|(мифрил|mithril).*(слиток|ingot)', 'mat-ingot-6'),
+    R('(слиток|ingot|\\bbar\\b).*(тори|thorium)|(тори|thorium).*(слиток|ingot)', 'mat-ingot-7'),
+    R('(слиток|ingot|\\bbar\\b).*(истинн\\S* серебр|truesilver)|(истинн\\S* серебр|truesilver).*(слиток|ingot)', 'mat-ingot-8'),
+    R('(слиток|ingot|\\bbar\\b).*(темн\\S* желез|dark ?iron)|(темн\\S* желез|dark ?iron).*(слиток|ingot)', 'mat-ingot-9'),
+    R('(слиток|ingot|\\bbar\\b).*(арканит|arcanite)|(арканит|arcanite).*(слиток|ingot)', 'mat-ingot-10'),
+    R('(слиток|ingot|\\bbar\\b).*(серебр|silver)|(серебр|silver).*(слиток|ingot)', 'mat-ingot-11'),
+    R('(слиток|ingot|\\bbar\\b).*(золот|\\bgold\\b)|(золот|\\bgold\\b).*(слиток|ingot)', 'mat-ingot-12'),
+    R('(слиток|ingot|\\bbar\\b).*(латун|brass)|(латун|brass).*(слиток|ingot)', 'mat-ingot-13'),
+    R('мироцвет', 'mat-herb-1'),
+    R('сребролист', 'mat-herb-2'),
+    R('магороза', 'mat-herb-3'),
+    R('королевская кровь', 'mat-herb-4'),
+    R('златошип', 'mat-herb-5'),
+    R('солнечник', 'mat-herb-6'),
+    R('чумоцвет', 'mat-herb-7'),
+    R('черный лотос', 'mat-herb-8'),
+    R('грубая кожа', 'mat-leather-1'),
+    R('легкая кожа', 'mat-leather-2'),
+    R('средняя кожа', 'mat-leather-3'),
+    R('тяжелая кожа', 'mat-leather-4'),
+    R('толстая кожа', 'mat-leather-5'),
+    R('рунная кожа|руническая кожа', 'mat-leather-6'),
+    R('сырая шкура|raw hide', 'mat-leather-7'),
+    R('шкура волка|wolf pelt', 'mat-leather-8'),
+    R('льняная ткань|linen cloth', 'mat-cloth-1'),
+    R('шерстяная ткань|wool cloth', 'mat-cloth-2'),
+    R('шелковая ткань|silk cloth', 'mat-cloth-3'),
+    R('магическая ткань', 'mat-cloth-4'),
+    R('руническая ткань|runecloth', 'mat-cloth-5'),
+    R('луноткан', 'mat-cloth-6'),
+    R('черный бархат|black velvet', 'mat-cloth-7'),
+    R('странная пыль|strange dust', 'mat-reagent-1'),
+    R('малая магическая сущность|lesser magic essence', 'mat-reagent-3'),
+    R('малый мерцающий осколок|small glimmering shard', 'mat-reagent-5'),
+    R('большой сияющий осколок|large radiant shard', 'mat-reagent-6'),
+    RX('Ruby|Рубин', 'mat-gem-1'),
+    RX('Sapphire|Сапфир', 'mat-gem-2'),
+    RX('Emerald|Изумруд', 'mat-gem-3'),
+    RX('Topaz|Топаз', 'mat-gem-4'),
+    RX('Amethyst|Аметист', 'mat-gem-5'),
+    RX('Diamond|Алмаз|Бриллиант', 'mat-gem-6'),
+    RX('Onyx|Оникс', 'mat-gem-7'),
+    RX('Citrine|Цитрин', 'mat-gem-8'),
+    RX('Rose Quartz|Розовый кварц', 'mat-gem-9'),
+    RX('Moonstone|Лунный камень', 'mat-gem-13'),
+    RX('Jade|Нефрит', 'mat-gem-14'),
+    RX('Pearl|Жемчуг|Жемчужина', 'mat-gem-15'),
+    RX('Amber|Янтарь', 'mat-gem-16'),
+    R('Рецепт обычный', 'recipe-plain'),
+    R('выкройка|sewing pattern', 'recipe-pattern'),
+    R('blueprint|чертеж|чертёж', 'blueprint-roll'),
+    R('schematic|схема', 'recipe-schematic'),
+    R('(^|[^а-яёa-z])recipe|(^|[^а-яё])рецепт', 'recipe-plain'),
     R('blacksmith|smith.?s hammer|кузнечный молот', 'hammer-smith'),
     R('miner|шахтер', 'pickaxe-miner'),
     R('skinning|снятия шкур', 'knife-skinning'),
@@ -1552,7 +1682,7 @@ const GURPS4 = (() => {
     R('gauntlet|латные (рукавиц|перчат)', 'gauntlets-plate'),
     R('mitten|варежк|рукавиц', 'mittens-fur'),
     R('steel bracer|стальные наруч', 'bracers-steel'),
-    R('bracer|vambrace|наруч(?!ник)', 'bracers-leather'),
+    R('bracer|vambrace|наруч(?!ник|ные час)', 'bracers-leather'),
     R('mail gloves|кольчужные перчат', 'gloves-mail'),
     R('cloth gloves|тканевые перчат', 'gloves-cloth'),
     R('glove|перчат', 'gloves-leather'),
@@ -1602,7 +1732,66 @@ const GURPS4 = (() => {
   // не предметы этих видов, хотя слово в названии есть
   const ART_NOT =
     /^(?!(molotov cocktail|коктейль молотова|oil, lantern|масло для фонаря|cutting torch \||газовый резак \||portable tool kit|переносной набор инструментов)).*(molotov|молотов|услуга|service|масло|(^|[^a-z])oil|cutting|резак|баллон|detector|металлоиск|electronic|электрон|глушител|suppressor|silencer|копьеметалк|microphone|микрофон)/i;
-  const itemArt = t => (ART_HAVE && !ART_NOT.test(t) ? (ITEM_ART.find(([r, n]) => ART_HAVE.has(n) && r.test(t)) || [])[1] : null);
+  // Расходники по виду и ступени: зелья (цвет жидкости и форма стекла по виду), эликсиры, настойки, мази, порошки, масла, бинты, свитки,
+  // походные фляги. Файлы <вид>-<1..4>.webp; ступень — по словам названия (малое 1 … великое 4), без слов у зелья — 2, у прочих — по названию.
+  const POTION_KIND = [
+    ['cure', /лечение болезн|излечение|cure disease|remove disease|disease cure/i],
+    ['antidote', /противояд|antidote|antivenom|antiplague|antitoxin|panacea|нейтрализатор/i],
+    ['poison', /poison|venom|(^|[^а-яё])яд([^а-яё]|$)|ядовит|отрав/i],
+    ['mana', /\bmana\b|(^|[^а-яё])(мана|маны|ману|маной)([^а-яё]|$)|arcane essence/i],
+    ['energy', /энерги|запаса сил|energy|fatigue|stamina|vigor|бодрост/i],
+    ['fire', /огнен|огнестойк|fire|flame|пламен/i],
+    ['frost', /ледян|frost|\bice\b|\bcold\b|холод|мороз/i],
+    ['lightning', /молни|lightning|electric|шторм/i],
+    ['holy', /свят|holy|radiant|благослов|bless/i],
+    ['dark', /тьм|тен[ьи]|dark|shadow|necrotic|void|мрак/i],
+    ['strength', /(^|[^а-яё])сил[аыу]([^а-яё]|$)|strength|giant|bull.s|мощь/i],
+    ['speed', /скорост|ловкост|speed|haste|agility|swift|ускорен|проворн/i],
+    ['endurance', /выносливост|стойкост|endurance|fortitude|toughness/i],
+    ['invisible', /невидим|invisib/i],
+    ['nightvision', /ночн\S* зрен|night ?vision|darkvision|cat.s eye|кошачий глаз/i],
+    ['health', /леч[еи]б|исцел|здоров|heal|health|vitality|regenerat|восстановлен|cure (light|moderate|serious|critical|wounds)/i],
+  ];
+  const consumableArt = t => {
+    const T4 = /supreme|greatest|\btrue\b|major|epic|великое|великий|превосходн|совершенн|легендарн/i,
+      T3 = /greater|superior|большое|большая|большой|крупное|крупная|крупный|сильн/i,
+      T1 = /lesser|minor|\bleast\b|малое|малая|малый|слабое|слабая|слабый|мелк/i;
+    const tier = T4.test(t) ? 4 : T3.test(t) ? 3 : T1.test(t) ? 1 : 0,
+      h = [...t].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
+      any = tier || 1 + (h % 4);
+    if (/gunpowder|порох|lamp|lantern|фонар|ламп|torch|факел|spell|заклинани|oil of vitriol/i.test(t) && !/potion|зель|эликсир/i.test(t))
+      return '';
+    if (/potion|elixir|draught|philter|brew|зель|эликсир|настой|снадоб|отвар/i.test(t)) {
+      const k = POTION_KIND.find(([, r]) => r.test(t));
+      if (k) return `potion-${k[0]}-${tier || 2}`;
+      if (/настой|tincture|decoction|отвар/i.test(t)) return `tincture-${any}`;
+      if (/elixir|эликсир/i.test(t)) return `elixir-${any}`;
+      // зелье без узнаваемого действия: один из «нейтральных» видов по названию (чтобы зелья не сливались в один флакон)
+      const N = [
+        'elixir',
+        'tincture',
+        'potion-speed',
+        'potion-endurance',
+        'potion-nightvision',
+        'potion-energy',
+        'potion-invisible',
+        'potion-cure',
+      ];
+      return `${N[h % N.length]}-${tier || 1 + ((h >>> 5) % 4)}`;
+    }
+    if (/\bscroll\b|свиток/i.test(t)) return `scroll-rank-${any}`;
+    if (/ointment|salve|balm|unguent|мазь|бальзам/i.test(t)) return `ointment-${any}`;
+    if (/bandage|first aid|бинт|перевязк/i.test(t)) return `bandage-${any}`;
+    if (/waterskin|canteen|бурдюк|фляг/i.test(t)) return `flask-travel-${any}`;
+    if (/powder|порошок|пыль|\bdust\b/i.test(t) && !/странн\S* пыль|strange dust/i.test(t)) return `powder-${any}`;
+    if (/\boil\b|масло/i.test(t)) return `oil-${any}`;
+    return '';
+  };
+  const itemArt = t => {
+    const c = consumableArt(String(t || ''));
+    if (c && ART_HAVE && ART_HAVE.has(c)) return c;
+    return ART_HAVE && !ART_NOT.test(t) ? (ITEM_ART.find(([r, n]) => ART_HAVE.has(n) && r.test(t)) || [])[1] : null;
+  };
   // Вариации: у похожих предметов разный рисунок — по калибру, размеру и ТУ (не случайно).
   // Калибр из названия: «9 мм», «.45», «.357 Магнум» → миллиметры.
   const calMM = t => {
@@ -2484,7 +2673,10 @@ GURPS4.sheetBgList = c => {
 };
 // ставит первый найденный фон на корень листа (картинка под затемнением цвета темы, текст остается читаемым)
 GURPS4.sheetBg = (root, c) => {
-  const list = c && (c.bgOff || c.bg) ? [] : GURPS4.sheetBgList(c),
+  const list0 = c && (c.bgOff || c.bg) ? [] : GURPS4.sheetBgList(c),
+    cold = c && c.bgPal === 'cold',
+    // холодный вариант встроенных фонов лежит рядом: *-cold.webp (tools/bg-cold.py)
+    list = cold ? list0.map(u => (/^assets\/sheet-bg\/[\w-]+\.webp$/.test(u) ? u.replace(/\.webp$/, '-cold.webp') : u)) : list0,
     key = list.join('|');
   if (root._bgKey === key) return;
   root._bgKey = key;

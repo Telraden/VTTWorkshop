@@ -79,6 +79,11 @@ function makeMulti(T) {
     'h',
     'b2',
     'b3',
+    // стойкость цели: теги (нежить, демон… — по ним АвПП считает слабость к школам), D&D иммунитет/сопротивление/уязвимость, PF2e слабость и сопротивление
+    'tags',
+    'dmul',
+    'pfweak',
+    'pfres',
   ];
   TS.mooks = TS.mooks || [];
   if (typeof api !== 'undefined' && api.kvGet)
@@ -110,6 +115,35 @@ function makeMulti(T) {
     T.panel();
     toast(`Заготовка «${name}» ${have ? 'обновлена' : 'сохранена'}: она в «Добавить на сцену»`);
   }
+  // найти заготовку по имени (без регистра; допускается начало названия)
+  function findMook(name) {
+    const q = String(name || '')
+      .trim()
+      .toLowerCase();
+    if (!q) return null;
+    const L = TS.mooks || [];
+    return L.find(m => String(m.name).toLowerCase() === q) || L.find(m => String(m.name).toLowerCase().startsWith(q)) || null;
+  }
+  // обновить защиты и стойкость статиста из его заготовки (хиты и состояния не трогаются); возвращает число обновленных полей
+  function syncMook(t) {
+    const m = t && (TS.mooks || []).find(x => x.id === t.from);
+    if (!m) return -1;
+    let n = 0;
+    for (const k of KEEP) {
+      if (k === 'hp' || k === 'img' || k === 'color') continue;
+      const v = m.tok[k];
+      if (v === undefined || v === '') {
+        if (t[k] !== undefined && ['def', 'par', 'blk', 'dr', 'ac', 'vuln', 'tags', 'dmul', 'pfweak', 'pfres'].includes(k)) {
+          delete t[k];
+          n++;
+        }
+      } else if (JSON.stringify(t[k]) !== JSON.stringify(v)) {
+        t[k] = clone(v);
+        n++;
+      }
+    }
+    return n;
+  }
   function dropMook(id) {
     TS.mooks = TS.mooks.filter(m => m.id !== id);
     mookSave();
@@ -121,6 +155,8 @@ function makeMulti(T) {
     const made = [];
     for (let i = 0; i < n; i++) {
       const o = mook ? clone(mook.tok) : mookBase();
+      // токен помнит, из какой заготовки он сделан: «Обновить из заготовки» пересчитывает его защиты и стойкость
+      if (mook) o.from = mook.id;
       o.name = mook ? nextName(mook.name, false) : nextName((TS.sc.mookDef || {}).name || 'Статист');
       made.push(T.addToken(o, at, i < n - 1));
     }
@@ -354,6 +390,8 @@ function makeMulti(T) {
     ARM,
     mookBase,
     saveMook,
+    findMook,
+    syncMook,
     dropMook,
     addMooks,
     dropAdd,

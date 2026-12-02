@@ -48,7 +48,7 @@ function makeCompendium(X) {
       </div>
       <details class="cp-more"><summary>Еще фильтры</summary><div class="row gap cp-f cp-f2"></div></details>
       <div class="cp-head"></div><ul class="cp-list"></ul><p class="muted cp-n"></p></div>\
-      <div class="cp-r"></div></div>`;
+      <div class="cp-r"></div><div class="cart-slot"></div></div>`;
     const old = $('#cpSide');
     if (old) old.remove();
     let box;
@@ -429,10 +429,21 @@ function makeCompendium(X) {
           : '');
       detail();
     };
+    // корзина лавки внизу окна: пока не пуста, видна при любой выбранной записи
+    const cartSlot = () => {
+      const slot = $('.cart-slot', box),
+        C = X.ctxChar();
+      if (slot)
+        slot.innerHTML =
+          C && G$.Cart && C.sys.id === S.id && Shop.can(C.sys)
+            ? G$.Cart.html(C.sys, C.char, async () => (await afterChar(), detail()))
+            : '';
+    };
     const detail = () => {
       const e = st.cur && E().find(x => x.ref === st.cur),
         r = $('.cp-r', box);
       if (!e) {
+        cartSlot();
         r.innerHTML = opt.side ? '' : '<p class="muted">Выбери запись слева. Ctrl+Q открывает компендиум из любого места.</p>';
         return;
       }
@@ -512,7 +523,7 @@ function makeCompendium(X) {
         
         \
         ${(e.tags || []).length && !(e.props || []).length ? `<p class="muted">Метки: ${e.tags.map(esc).join(', ')}</p>` : ''}
-        ${GRD ? GRD.bar(C.sys) : ''}${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}</div>` : ''}\
+        ${GRD ? GRD.bar(C.sys) : ''}${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1" title="Положить в корзину: потом купить несколько предметов сразу">${icon('u-cart')}В корзину</button></div>` : ''}\
         
         \
         <div class="row gap cp-acts">${
@@ -541,9 +552,29 @@ function makeCompendium(X) {
           x.onclick = ev => GRD.pick(ev.target) && detail();
           x.onchange = ev => GRD.pick(ev.target) && detail();
         });
+      // корзина лавки: панель внизу окна, пока она не пуста (предметы с ценой, любая система кроме FoM2)
+      cartSlot();
       const bw = $('.buywrap', r);
       if (bw) {
         const C2 = X.ctxChar();
+        bw.addEventListener('click', ev => {
+          if (!ev.target.closest('[data-cptocart]')) return;
+          const P = Math.max(0, Number(($('[data-buyp]', bw) || {}).value) || 0),
+            Q = Math.max(1, Math.floor(Number(($('[data-buyq]', bw) || {}).value) || 1)),
+            g = (graded && graded.grade) || {};
+          G$.Cart.add(C2.sys, C2.char, {
+            key: e.ref + '~' + (g.q || '') + '~' + (g.m || ''),
+            item: graded,
+            name: Shop.shown(C2.sys, graded) + (GRD && GRD.tag ? ' ' + String(GRD.tag(C2.sys, graded)).replace(/<[^>]*>/g, '') : ''),
+            price: P,
+            qty: Q,
+            give: (c2, q) => {
+              take(C2.sys, c2, GRD ? { ...e, raw: graded } : e);
+              const L2 = c2.data.equip || [];
+              if (L2.length) L2[L2.length - 1].qty = q;
+            },
+          });
+        });
         Shop.bind(
           bw,
           C2.sys,
@@ -655,7 +686,12 @@ function makeCompendium(X) {
       if (!e) return;
       if (b.dataset.cplore) {
         X.close();
-        if (e.npc) return G$.go('chron', { chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id, char: null });
+        const onTable = typeof G$.state !== 'undefined' && G$.state.view === 'table';
+        if (e.npc) {
+          const nav = { view: 'chron', chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id };
+          return onTable ? api.winOpen({ ...nav, title: 'Хроника' }) : G$.go('chron', { ...nav, view: undefined, char: null });
+        }
+        if (onTable && G$.Lore && G$.Lore.openWindow) return G$.Lore.openWindow({ book: e.lore.book, id: e.lore.page });
         return G$.go('lore', { loreBook: e.lore.book, lorePage: e.lore.page, char: null });
       }
       if (b.dataset.cpbk || b.dataset.cpbkset) {

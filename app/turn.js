@@ -1,6 +1,7 @@
 import { G$, reg, bus } from './reg.js';
 import { TS, combatOrder } from './table-state.js';
 import { Ammo, Dice, esc, icon, rollAny, uid } from './util.js';
+import { Ongoing } from './ongoing.js';
 // Ход в бою на столе: напоминания в начале хода, таймер хода и журнал боев для итогов сессии.
 // Раз в 400 мс смотрит на бой открытой сцены (как sound.js смотрит на смену сцены): сам стол не меняется.
 // Напоминание собирается только из того, что приложение уже отслеживает: состояния и их срок (conds.js), концентрация,
@@ -8,8 +9,7 @@ import { Ammo, Dice, esc, icon, rollAny, uid } from './util.js';
 // Таймер ход не заканчивает: это только подсказка. Журнал боев — kv «combat-log» (последние 60 записей).
 // VTT Workshop © Sardor Isakhodjaev
 reg({ Turn: () => Turn });
-const LOG = 'combat-log',
-  ONGOING = new Set(['burning', 'bleeding', 'persistent', 'poisoned', 'suffocating']);
+const LOG = 'combat-log';
 const kit = () => (G$.Table && G$.Table.kit) || null;
 const charOf = t => (t && t.charId && TS.chars[t.charId]) || null;
 // хиты: у персонажа — из расчета системы, у статиста — его полоска
@@ -47,8 +47,8 @@ function notes(t, sc = TS.sc) {
     let s = d.name + (c.n && d.max ? ' ' + c.n : '');
     if (c.id === 'concentration') s = 'Концентрация: заклинание поддерживается';
     if (c.rounds > 0) s += c.rounds === 1 ? ' — последний раунд, закончится с началом следующего' : ` — осталось раундов: ${c.rounds}`;
-    if (ONGOING.has(c.id)) s += ' — действует каждый ход';
-    out.push([s, c.rounds === 1 || ONGOING.has(c.id) || c.id === 'concentration']);
+    if (G$.Conds.ongoing(c.id)) s += c.dmg ? ` — каждый ход ${c.dmg}${c.dtype ? ' ' + c.dtype : ''}` : ' — действует каждый ход';
+    out.push([s, c.rounds === 1 || G$.Conds.ongoing(c.id) || c.id === 'concentration']);
   }
   // PF2: сколько действий в этот ход (3, +1 при «Ускорен», минус «Замедлен» и «Оглушен» со значением)
   if (eng === 'pf2e') {
@@ -256,6 +256,8 @@ function turnEnd(sc, id) {
     ch = charOf(t),
     h = ch ? ch.data : t;
   if (!t || G$.Conds.eng(ch ? ch.system : sc.csys) !== 'pf2e' || !G$.Conds.has(h, 'persistent')) return;
+  // урон по формуле состояния (если задана) — до чистой проверки: сначала урон, потом шанс, что он прекратится
+  const dl = Ongoing.pf2End(t);
   // бросок виден в журнале бросков, как все остальные
   const d =
       Number(rollAny({ kind: 'expr', expr: '1d20', title: 'Чистая проверка КС 15: продолжительный урон', who: t.name || '' })) ||
@@ -266,7 +268,7 @@ function turnEnd(sc, id) {
     G$.Chat.add({
       kind: 'sys',
       who: 'Конец хода: ' + (t.name || 'Токен'),
-      text: `Продолжительный урон: брось урон. Чистая проверка КС 15: ${d} — ${ok ? 'урон прекратился, состояние снято' : 'урон продолжается'}`,
+      text: `${dl ? dl + String.fromCharCode(10) : 'Продолжительный урон: брось урон. '}Чистая проверка КС 15: ${d} — ${ok ? 'урон прекратился, состояние снято' : 'урон продолжается'}`,
       vis: t.charId ? 'open' : 'gm',
     });
   if (ok) {
@@ -446,6 +448,8 @@ function tick() {
       }
     }
     // GURPS: при 0 ЕЖ или 0 ЕУ и ниже — бросок сознания или Воли в начале хода (сам)
+    // продолжающийся урон (формула на состоянии; GURPS, удушье — 1 ЕУ) и спасбросок от смерти D&D
+    if (ta) Ongoing.startOf(sc, ta);
     if (ta) gurpsTurn(sc, ta, 'start');
     if (key && !first && G$.Qol.get('remind')) {
       const t = sc.tokens.find(x => x.id === C.active);

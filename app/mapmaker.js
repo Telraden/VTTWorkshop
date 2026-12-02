@@ -1,6 +1,10 @@
 import { G$, reg } from './reg.js';
 import { $, Parts, askText, esc, icon, toast, uid, askOk } from './util.js';
 import { rnd, genDungeon, genCave, chambers, riverPath, hexAt, hexXY, hexLine, hexSteps, wobble } from './mapmaker-gen.js';
+import { LEVELS, assignPurposes } from './mapmaker-levels.js';
+import { furnishLevel, furnishOne, floorsOf } from './mapmaker-furnish.js';
+import { genForest, genTown, ROOFS } from './mapmaker-outdoor.js';
+import { MapNest } from './map-nest.js';
 import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Maps: () => Maps });
@@ -181,8 +185,6 @@ const Maps = (() => {
     lights: 'Источники света',
     rubble: 'Обломки',
     vfx: 'Эффекты',
-    walls: 'Стены',
-    floors: 'Полы',
     kits: 'Наборы городов и мира',
   };
   const ASTYLE = {
@@ -210,7 +212,90 @@ const Maps = (() => {
   (api.assetJson ? api.assetJson('assets/kits/kits.json') : fetch('assets/kits/kits.json').then(r => r.json()))
     .then(j => (KITS = j || {}))
     .catch(() => (KITS = {}));
+  // текстуры для кисти «Пол» и узора областей (tools/textures-import.py): материалы, а не предметы
+  const TEXREG = new Map();
+  let TEXS = [];
+  (api.assetJson ? api.assetJson('assets/textures.json') : fetch('assets/textures.json').then(r => r.json()))
+    .then(j => {
+      TEXS = Array.isArray(j) ? j : [];
+      for (const t of TEXS) TEXREG.set(t.id, t);
+    })
+    .catch(() => (TEXS = []));
   const VIEWN = { iso: 'изометрия (3/4)', top: 'вид сверху' };
+  // размер предмета при установке: своя цифра «клеток», иначе по самому предмету — как на столе (мебель, свет, обломки: по таблице
+  // Props), у картинок наборов — по размеру картинки (около 72 пикселей на клетку), чтобы мебель не сжималась в одну клетку
+  const ADIM = new Map();
+  function loadDim(src) {
+    if (!src || ADIM.has(src)) return;
+    const im = new Image();
+    im.onload = () => ADIM.set(src, [im.naturalWidth, im.naturalHeight]);
+    im.src = 'assets/' + src;
+  }
+  // место предмета по таблице обстановки: [клеток по ширине, по высоте] или null
+  const propAt = src => {
+    const P = String(src).split('/'),
+      n = P[P.length - 1].replace(/\.webp$/, '');
+    return G$.Props && G$.Props.propOf
+      ? G$.Props.propOf(P[0] === 'lights' ? 'light-' + n : P[0] === 'rubble' ? 'rubble' : P[0] === 'props' ? n : '')
+      : null;
+  };
+  const assetAr = src => {
+    const pr = propAt(src);
+    return pr ? { pid: pr[0], ...(pr[2][0] !== pr[2][1] ? { ar: Math.round((pr[2][0] / pr[2][1]) * 1000) / 1000 } : {}) } : {};
+  };
+  // картинка предмета: размеры (для подбора по форме)
+  const dimsOf = src =>
+    ADIM.has(src)
+      ? Promise.resolve(ADIM.get(src))
+      : new Promise(ok => {
+          const im = new Image();
+          im.onload = () => {
+            ADIM.set(src, [im.naturalWidth, im.naturalHeight]);
+            ok(ADIM.get(src));
+          };
+          im.onerror = () => ok(null);
+          im.src = 'assets/' + src;
+        });
+  // место предмета в клетках: по таблице обстановки (id предмета запоминается в pid), иначе по размеру картинки
+  async function footOf(it) {
+    const pr = (it.pid && G$.Props && G$.Props.propOf(it.pid)) || propAt(it.src);
+    if (pr) return pr[2];
+    const d = await dimsOf(it.src);
+    return d ? [d[0] / 72, d[1] / 72] : [1, 1];
+  }
+  // тот же по смыслу предмет в другом ракурсе: вернуться к своему рисунку по pid (точно), иначе ближайший по форме и размеру
+  // (названий у картинок наборов нет, поэтому «кровать → кровать» ищется по месту предмета: 1×2 клетки — вытянутая картинка и т. д.)
+  async function nearestAlt(it, v) {
+    const L = altList(it.src, v);
+    if (!L.length) return null;
+    if (v === 'art' && it.pid) {
+      const hit = L.find(p => (propAt(p) || [])[0] === it.pid);
+      if (hit) return { src: hit, exact: true };
+    }
+    const [fw, fh] = await footOf(it),
+      C = L.slice(0, 120),
+      sizes = await Promise.all(C.map(async p => (v === 'top' ? await dimsOf(p) : (propAt(p) || [])[2] && propAt(p)[2].map(x => x * 72))));
+    let best = null,
+      bs = Infinity;
+    C.forEach((p, i) => {
+      const d = sizes[i];
+      if (!d) return;
+      const w = d[0] / 72,
+        h = d[1] / 72,
+        sc = Math.abs(Math.log(w / h / (fw / fh))) + 0.25 * Math.abs(Math.log(Math.max(w, h) / Math.max(fw, fh)));
+      if (sc < bs) [bs, best] = [sc, p];
+    });
+    return best ? { src: best, exact: false } : null;
+  }
+  function assetSize(src) {
+    const c = Number(opt.assetCells);
+    if (c > 0) return Math.round(M.cell * c);
+    const pr = propAt(src);
+    if (pr) return Math.round(Math.max(pr[2][0], pr[2][1]) * M.cell);
+    const d = ADIM.get(src);
+    if (d) return Math.round(M.cell * Math.min(8, Math.max(0.5, Math.max(d[0], d[1]) / 72)));
+    return M.cell;
+  }
   const assetName = src => {
     const P = String(src || '').split('/');
     if (P[0] === 'kits') {
@@ -222,6 +307,56 @@ const Maps = (() => {
       it = G$.Props && G$.Props.propOf ? G$.Props.propOf(P[0] === 'lights' ? 'light-' + n : n) : null;
     return (it ? it[1] : n) + (P.length > 2 ? ' · ' + (ASTYLE[P[1]] || P[1]) : '');
   };
+  // Ракурс мебели, света и обломков, как на столе: «рисунок» (3/4) — картинки групп props, lights, rubble; «сверху» — картинки
+  // наборов городов kits/<набор>/top/<раздел>. Набор по стилю предмета (как у обстановки на столе).
+  const KIT_OF = {
+    wood: 'humans',
+    human: 'humans',
+    orc: 'orcs',
+    undead: 'undead',
+    nelf: 'nelf',
+    belf: 'belf',
+    draenei: 'draenei',
+    goblin: 'goblins',
+    stone: 'dwarves',
+    dwarf: 'dwarves',
+  };
+  const SECOF = { props: ['furniture'], lights: ['lights'] };
+  // группы с картинками «рисунок»; у обломков своих видов сверху нет, переключатель ракурса им не показывается
+  const ART_G = ['props', 'lights', 'rubble'];
+  const GOFSEC = { furniture: 'props', lights: 'lights' };
+  const kitName = k => (KITS[k] || {}).name || k;
+  const viewOf = src => (/^kits\/[^/]+\/top\//.test(src) ? 'top' : 'art');
+  const groupOf = src => {
+    const P = String(src || '').split('/');
+    return P[0] === 'kits' ? GOFSEC[P[3]] || '' : ART_G.includes(P[0]) ? P[0] : '';
+  };
+  const topKits = g =>
+    [
+      ...new Set(
+        ((ASSETS || {}).kits || [])
+          .filter(p => p.split('/')[2] === 'top' && (SECOF[g] || []).includes(p.split('/')[3]))
+          .map(p => p.split('/')[1])
+      ),
+    ].sort((a, b) => kitName(a).localeCompare(kitName(b), 'ru'));
+  const topList = (g, kit) =>
+    ((ASSETS || {}).kits || []).filter(p => p.startsWith(`kits/${kit}/top/`) && (SECOF[g] || []).includes(p.split('/')[3]));
+  // подходящие картинки в другом ракурсе: для «сверху» — набор по стилю предмета, для «рисунка» — стиль набора
+  function altList(src, v) {
+    const g = groupOf(src),
+      P = String(src || '').split('/');
+    if (!g) return [];
+    if (v === 'top') {
+      const kit = P[0] === 'kits' ? P[1] : KIT_OF[P[1]] || topKits(g)[0];
+      return topList(g, kit);
+    }
+    const st = P[0] === 'kits' ? Object.keys(KIT_OF).find(k => KIT_OF[k] === P[1]) : P[1];
+    const L = (ASSETS || {})[g] || [];
+    return L.filter(p => g === 'rubble' || p.split('/')[1] === st);
+  }
+  const ARTV = { art: 'Рисунок (3/4)', top: 'Сверху' };
+  const viewSeg = (cur, attr, title) =>
+    `<div class="mm-seg" role="group" aria-label="Ракурс" title="${esc(title)}">${['art', 'top'].map(v => `<button type="button" class="${cur === v ? 'on' : ''}" ${attr}="${v}">${ARTV[v]}</button>`).join('')}</div>`;
   // группа «Наборы»: выбор набора, ракурса и раздела
   function kitsBlock() {
     const L = ASSETS.kits || [],
@@ -268,11 +403,29 @@ const Maps = (() => {
       .map(([k, n]) => `<option value="${k}"${k === g ? ' selected' : ''}>${n}</option>`)
       .join('')}</select>`;
     if (g === 'kits') return gsel + kitsBlock();
-    return `${gsel}${
+    // мебель, свет и обломки: рисунок (3/4) или сверху (картинки наборов городов)
+    if (SECOF[g] && opt.pview === 'top') {
+      const kits = topKits(g),
+        kit = kits.includes(opt.pkit)
+          ? opt.pkit
+          : KIT_OF[opt.astyle] && kits.includes(KIT_OF[opt.astyle])
+            ? KIT_OF[opt.astyle]
+            : kits[0] || '';
+      return `${gsel}</div>${viewSeg('top', 'data-mmpv', 'Как предмет выглядит на карте: рисунок (3/4) или вид сверху')}<div class="row gap wrap"><select data-mmpk="1" aria-label="Набор">${kits.map(k => `<option value="${esc(k)}"${k === kit ? ' selected' : ''}>${esc(kitName(k))}</option>`).join('')}</select><label class="f small" title="Размер при установке, клеток">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4.5rem"></label></div><div class="mm-sprs mm-assets">${topList(
+        g,
+        kit
+      )
+        .map(
+          p =>
+            `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+        )
+        .join('')}</div></div>`;
+    }
+    return `${gsel}${g === 'rubble' ? '</div><p class="small muted">У обломков нет вида сверху: картинки одни для всех ракурсов.</p><div class="row gap wrap">' : ''}${SECOF[g] ? '</div>' + viewSeg('art', 'data-mmpv', 'Как предмет выглядит на карте: рисунок (3/4) или вид сверху') + '<div class="row gap wrap">' : ''}${
       styles.length > 1
         ? `<select data-mmas="1" aria-label="Стиль">${styles.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(ASTYLE[k] || k)}</option>`).join('')}</select>`
         : ''
-    }<label class="f small" title="Размер при установке, клеток">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || 1}" style="width:4rem"></label></div><div class="mm-sprs mm-assets">${shown
+    }<label class="f small" title="Размер при установке, клеток">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4rem"></label></div><div class="mm-sprs mm-assets">${shown
       .map(
         p =>
           `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
@@ -281,7 +434,10 @@ const Maps = (() => {
   }
   const sprDef = m => (m.kind === 'dungeon' ? { color: dst(m).wall, fill: dst(m).floor } : { color: '#1d2c33', fill: '#a9c0c9' });
   // материал пола: встроенный или свой узор (u_…) с его фоном
-  const matOf = id => MATS[id] || (lib().pat[id] && { name: lib().pat[id].name, fill: lib().pat[id].fill || '#a9bcc4', pat: id });
+  const matOf = id =>
+    MATS[id] ||
+    (lib().pat[id] && { name: lib().pat[id].name, fill: lib().pat[id].fill || '#a9bcc4', pat: id }) ||
+    (TEXREG.has(id) && { name: TEXREG.get(id).name, fill: '#7f8f96', pat: id, tex: true });
   // уровни высоты: тень и обрыв растут с уровнем
   const ELEV = [1, 2, 3, 4, 5];
   // значки: viewBox 0 0 100 100, цвет — currentColor и вторая краска var(--mm2)
@@ -682,6 +838,11 @@ const Maps = (() => {
         doors: 'mid',
         shapes: ['square', 'rough', 'round'],
         rough: 0,
+        level: '', // тип уровня (LEVELS): настройки, назначение комнат, полы и свет
+        hub: '', // центральный зал
+        loops: '', // петли: пусто — по плану
+        ruin: 0, // заброшенность 0–3
+        light: '', // свет: пусто — по уровню
         furn: '',
         seed: '',
       },
@@ -1074,12 +1235,27 @@ const Maps = (() => {
     }
     return used.size ? gid : null;
   }
+  // нарисованная комната: картинки по назначению (house-gen.js), форма — по клеткам пола слоя
+  function furnishDrawn(x1, y1, x2, y2, type, seed, round, gid = 'f' + uid()) {
+    const H = G$.HouseGen,
+      P = G$.Props;
+    if (!H || !P || !H.TYPES[type]) return null;
+    const L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
+      doors = M.layers.flatMap(X => X.items.filter(x => x.t === 'door')).map(d => ({ x: d.x, y: d.y })),
+      pad = round ? M.cell * 0.2 : 0,
+      rect = [Math.min(x1, x2) + pad, Math.min(y1, y2) + pad, Math.max(x1, x2) - pad, Math.max(y1, y2) - pad],
+      items = furnishOne({ type, rect, cell: M.cell, style: 'stone', doors, seed, gid, Props: P, HouseGen: H, uid });
+    L.items.push(...items);
+    return items.length ? gid : null;
+  }
   let lastFurn = null; // { r: [x1, y1, x2, y2], theme, gid } — последняя обставленная комната
   function refurnish() {
     if (!lastFurn) return;
     snapshot();
     for (const L of M.layers) L.items = L.items.filter(x => x.furn !== lastFurn.gid);
-    lastFurn.gid = furnish(...lastFurn.r, lastFurn.theme, uid(), lastFurn.round);
+    lastFurn.gid = String(lastFurn.theme).startsWith('purpose:')
+      ? furnishDrawn(...lastFurn.r, lastFurn.theme.slice(8), uid(), lastFurn.round)
+      : furnish(...lastFurn.r, lastFurn.theme, uid(), lastFurn.round);
     persist();
     paint();
     side();
@@ -1691,6 +1867,32 @@ const Maps = (() => {
         .join('')
     );
   };
+  // текстуры, которые есть на карте (в материалах пола и узорах областей): замощение 2×2 с отражением — швов нет
+  const texUsed = m => {
+    if (!TEXREG.size) return [];
+    const ids = new Set(JSON.stringify(m.layers || []).match(/tx_[a-z0-9_]+/g) || []);
+    return [...ids].filter(id => TEXREG.has(id));
+  };
+  const texDefs = m => {
+    return texUsed(m)
+      .map(id => {
+        const t = TEXREG.get(id),
+          // готовые плитки — клетка пола 2,5 клетки карты; зеркалимые — крупнее, чтобы отражение не бросалось в глаза
+          S = m.cell * (t.tile === 'plain' ? 2.5 : 4),
+          ar = t.ar || 1,
+          w = ar >= 1 ? S : S * ar,
+          h = ar >= 1 ? S / ar : S,
+          href = esc(ASSET_DATA.get(t.src) || 'assets/' + t.src),
+          im = tr =>
+            `<image href="${href}" x="0" y="0" width="${w.toFixed(2)}" height="${h.toFixed(2)}" preserveAspectRatio="none"${tr ? ` transform="${tr}"` : ''}/>`,
+          W2 = (2 * w).toFixed(2),
+          H2 = (2 * h).toFixed(2);
+        if (t.tile === 'plain')
+          return `<pattern id="mm-p-${id}" patternUnits="userSpaceOnUse" width="${w.toFixed(2)}" height="${h.toFixed(2)}">${im('')}</pattern>`;
+        return `<pattern id="mm-p-${id}" patternUnits="userSpaceOnUse" width="${W2}" height="${H2}">${im('')}${im(`translate(${W2} 0) scale(-1 1)`)}${im(`translate(0 ${H2}) scale(1 -1)`)}${im(`translate(${W2} ${H2}) scale(-1 -1)`)}</pattern>`;
+      })
+      .join('');
+  };
   const sprName = id => (SPR[id] || [])[0] || (lib().spr[id] || {}).name;
   const spriteDefs = () => (SPR_DEFS || (SPR_DEFS = spriteDefsNow())) + userDefs();
   const spriteDefsNow = () =>
@@ -1830,9 +2032,14 @@ const Maps = (() => {
     }
     // ассет (картинка из app/assets: мебель, свет, обломки, эффекты по стилям); при выгрузке — встроенной картинкой
     if (it.t === 'asset') {
+      // коробка предмета: size — длинная сторона, ar — отношение сторон «клеток по ширине / по высоте» (у мебели из таблицы
+      // обстановки); картинка вписывается в коробку без искажения (meet), поэтому предмет не вылезает за свое место
       const z = it.size || m.cell,
+        ar = Number(it.ar) > 0 ? Number(it.ar) : 1,
+        bw = z * Math.min(1, ar),
+        bh = z * Math.min(1, 1 / ar),
         href = ASSET_DATA.get(it.src) || 'assets/' + it.src;
-      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.rot || 0})${it.flip ? ' scale(-1 1)' : ''}"${(it.op ?? 1) < 1 ? ` opacity="${it.op}"` : ''}><image href="${esc(href)}" x="${-z / 2}" y="${-z / 2}" width="${z}" height="${z}" preserveAspectRatio="xMidYMid meet"/></g>`;
+      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.rot || 0})${it.flip ? ' scale(-1 1)' : ''}"${(it.op ?? 1) < 1 ? ` opacity="${it.op}"` : ''}><image href="${esc(href)}" x="${(-bw / 2).toFixed(1)}" y="${(-bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
     }
     if (it.t === 'door') {
       const st = dst(m),
@@ -1960,7 +2167,7 @@ const Maps = (() => {
     const grid = m.kind === 'dungeon' || o.noGrid ? '' : gridSVG(m);
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${
       o.inkscape ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : ''
-    } viewBox="0 0 ${m.w} ${m.h}" width="${o.w || m.w}" height="${o.h || m.h}"><defs>${PATS(st)}${spriteDefs()}<filter id="mm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(m.cell * 0.12).toFixed(1)}"/></filter></defs>\
+    } viewBox="0 0 ${m.w} ${m.h}" width="${o.w || m.w}" height="${o.h || m.h}"><defs>${PATS(st)}${spriteDefs()}${texDefs(m)}<filter id="mm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(m.cell * 0.12).toFixed(1)}"/></filter></defs>\
 <rect width="${m.w}" height="${m.h}" fill="${bg}"/>${layers}${
       m.tex ? `<rect width="${m.w}" height="${m.h}" fill="url(#mm-p-tex)" opacity="${m.tex}" pointer-events="none"/>` : ''
     }${grid ? `<g${o.inkscape ? ' inkscape:groupmode="layer" inkscape:label="Сетка"' : ''}>${grid}</g>` : ''}</svg>`;
@@ -1999,7 +2206,9 @@ const Maps = (() => {
         L.length
           ? `<h3>Мои карты</h3><div class="mm-cards">${L.map(
               m => `<article class="mm-card"><button type="button" class="mm-th" data-mmopen="${m.id}" title="Открыть">${thumb(m)}</button>
-        <div class="mm-cap"><b>${esc(m.name)}</b><small class="muted">${KINDS[m.kind].name} · ${Math.round(m.w / m.cell)}×${Math.round(m.h / m.cell)} кл.</small></div>
+        <div class="mm-cap"><b>${esc(m.name)}</b><small class="muted">${KINDS[m.kind].name} · ${Math.round(m.w / m.cell)}×${Math.round(m.h / m.cell)} кл.${
+          m.parent && MapNest.byId(store.maps, m.parent) ? ' · в «' + esc(MapNest.byId(store.maps, m.parent).name) + '»' : ''
+        }</small></div>
         <div class="row gap"><button type="button" class="x" data-mmcopy="${m.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-mmdel="${m.id}" title="Удалить">${icon('delete')}</button></div></article>`
             ).join('')}</div>`
           : ''
@@ -2027,6 +2236,9 @@ const Maps = (() => {
           L.id = nid;
         });
         m.name += ' (копия)';
+        // у копии нет родителя и связей: иначе у одной дочерней карты было бы два родителя
+        delete m.parent;
+        for (const L of m.layers) for (const x of L.items || []) delete x.child;
         store.maps.push(m);
         persist();
         return list();
@@ -2035,6 +2247,7 @@ const Maps = (() => {
         const m = store.maps.find(x => x.id === ds.mmdel);
         if (!(await askOk(`Удалить карту «${m.name}»? Это необратимо.`))) return;
         store.maps = store.maps.filter(x => x !== m);
+        MapNest.forget(store.maps, m.id);
         persist();
         return list();
       }
@@ -2236,13 +2449,15 @@ const Maps = (() => {
         opt.pmode === 'brush' ? br() : ''
       }${hint('Каждый следующий уровень выше предыдущего, тень и обрыв растут. С Alt — стирать')}`;
     if (tool === 'room')
-      h += `<select data-mmo="furn" title="Обставить новую комнату значками по теме"><option value="">Без обстановки</option>${Object.entries(
-        ROOM_THEMES
+      h += `<select data-mmo="furn" title="Обставить новую комнату значками по теме"><option value="">Без обстановки</option><optgroup label="Картинки по назначению">${Object.entries(
+        G$.HouseGen ? G$.HouseGen.TYPES : {}
       )
+        .map(([k, v]) => `<option value="purpose:${k}"${opt.furn === 'purpose:' + k ? ' selected' : ''}>${v[0]}</option>`)
+        .join('')}</optgroup><optgroup label="Значки">${Object.entries(ROOM_THEMES)
         .map(([k, v]) => `<option value="${k}"${opt.furn === k ? ' selected' : ''}>${v[0]}</option>`)
         .join(
           ''
-        )}</select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1" title="Расставить обстановку последней комнаты заново">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${
+        )}</optgroup></select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1" title="Расставить обстановку последней комнаты заново">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${
         opt.rshape === 'rect'
           ? num('rrad', 'Скругление углов, кл.', ' min="0" max="10" step="0.5" title="Радиус скругления углов комнаты"')
           : ''
@@ -2326,11 +2541,65 @@ const Maps = (() => {
       )}</select></label><label class="f inl">Пол<input type="color" data-mmd="floor" value="${st.floor}"></label><label class="f inl">Стены<input type="color" data-mmd="wall" value="${st.wall}"></label><label class="f inl">Фон<input type="color" data-mmd="bg" value="${st.bg}"></label>`;
   };
   // правая панель: карта, слои, значки, свойства выбранного
+  // ---------- вложенные карты («матрешка»): мир → материк → зона → подробная карта ----------
+  // хлебные крошки «Мир › Материк › Зона»: щелчок открывает эту карту
+  function crumbsHTML() {
+    const C = MapNest.chain(store.maps, M.id);
+    if (C.length < 2 && !MapNest.children(store.maps, M.id).length) return '';
+    const kids = MapNest.children(store.maps, M.id);
+    return `<nav class="mm-crumbs" aria-label="Вложенность карт">${C.map((m, i) =>
+      i === C.length - 1
+        ? `<b>${esc(m.name)}</b>`
+        : `<button type="button" class="mm-crumb" data-mmcrumb="${esc(m.id)}">${esc(m.name)}</button>`
+    ).join('<span class="muted"> › </span>')}${
+      kids.length
+        ? `<div class="small muted">Вложены: ${kids.map(k => `<button type="button" class="mm-crumb" data-mmcrumb="${esc(k.id)}">${esc(k.name)}</button>`).join(', ')}</div>`
+        : ''
+    }</nav>`;
+  }
+  // блок «Вложенная карта» у выбранного предмета: открыть, связать с картой, создать новую, снять связь
+  function nestBlock(it) {
+    const cur = it.child && MapNest.byId(store.maps, it.child);
+    if (cur)
+      return `<div class="mm-blk-in mm-nest"><label class="small muted">Вложенная карта</label><div class="row gap"><b>${esc(cur.name)}</b></div><div class="row gap wrap"><button type="button" class="btn sm" data-mmnest="open">Открыть</button><button type="button" class="btn ghost sm" data-mmnest="unlink" title="Связь снимется, карты останутся">Убрать связь</button></div><p class="small muted">Двойной щелчок по этому предмету тоже открывает карту.</p></div>`;
+    const free = store.maps.filter(m => MapNest.canLink(store.maps, M.id, m.id).ok);
+    return `<div class="mm-blk-in mm-nest"><label class="small muted">Вложенная карта</label>${
+      free.length
+        ? `<div class="row gap wrap"><select data-mmnestmap="1" aria-label="Существующая карта">${free.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select><button type="button" class="btn ghost sm" data-mmnest="link">Связать</button></div>`
+        : ''
+    }<div class="row gap wrap"><select data-mmnestkind="1" aria-label="Вид новой карты">${Object.entries(KINDS)
+      .map(([k, K]) => `<option value="${k}"${k === (MapNest.KIND_NEXT[M.kind] || 'battle') ? ' selected' : ''}>${esc(K.name)}</option>`)
+      .join(
+        ''
+      )}</select><button type="button" class="btn sm" data-mmnest="new" title="Создать карту и привязать к этому предмету">Создать вложенную</button></div></div>`;
+  }
+  // отметка связанных предметов на карте: пунктирное кольцо и значок «⤵» (только в редакторе, в выгрузку не попадает)
+  function nestMarks() {
+    if (!M) return '';
+    return MapNest.linksOf(store.maps, M)
+      .map(l => {
+        const [x1, y1, x2, y2] = l.anchor.box,
+          p = 5 / view.s,
+          r = 9 / view.s;
+        return `<g class="mm-nestmark" pointer-events="none"><rect x="${x1 - p}" y="${y1 - p}" width="${x2 - x1 + 2 * p}" height="${y2 - y1 + 2 * p}" rx="${p}" fill="none" stroke="#f0c36a" stroke-width="${1.6 / view.s}" stroke-dasharray="${5 / view.s} ${4 / view.s}"/><circle cx="${x2 + p}" cy="${y1 - p}" r="${r}" fill="#f0c36a" stroke="#0e1a20" stroke-width="${1 / view.s}"/><text x="${x2 + p}" y="${y1 - p}" font-size="${12 / view.s}" text-anchor="middle" dominant-baseline="central" fill="#0e1a20">⤵</text></g>`;
+      })
+      .join('');
+  }
+  // открыть другую карту редактором (с записью текущей)
+  async function gotoMap(id) {
+    if (!MapNest.byId(store.maps, id)) return;
+    await flush();
+    edit(id);
+  }
   function side() {
     const el = $('.mm-side', root);
     if (!el) return;
     const it = sel && findItem(sel);
-    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1" title="Назад к списку карт">${icon('u-chevron-left')}Все карты</button></div>
+    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1" title="Назад к списку карт">${icon('u-chevron-left')}Все карты</button>${
+      M.parent && MapNest.byId(store.maps, M.parent)
+        ? `<button type="button" class="btn ghost sm" data-mmnestup="1" title="К родительской карте: ${esc(MapNest.byId(store.maps, M.parent).name)}">↑ Вверх</button>`
+        : ''
+    }</div>${crumbsHTML()}
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
       <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="2000" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="2000" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
       <div class="grid2 small"><label class="f">Сетка<select data-mmm="grid">${[
@@ -2357,14 +2626,14 @@ const Maps = (() => {
         .join('')}</ul></div>
       ${
         it
-          ? `<div class="mm-blk"><h4>Выбрано: ${esc(itemName(it))}</h4>${props(it)}<div class="row gap"><button type="button" class="btn ghost sm" data-mmdup="1">Копия</button><button type="button" class="btn ghost sm" data-mmup="1">Выше</button><button type="button" class="btn ghost sm" data-mmdn="1">Ниже</button><button type="button" class="btn danger sm" data-mmdelit="1">Убрать</button></div>${
+          ? `<div class="mm-blk"><h4>Выбрано: ${esc(itemName(it))}</h4>${props(it)}${['area', 'pin', 'sprite', 'asset', 'label'].includes(it.t) ? nestBlock(it) : ''}<div class="row gap"><button type="button" class="btn ghost sm" data-mmdup="1">Копия</button><button type="button" class="btn ghost sm" data-mmup="1">Выше</button><button type="button" class="btn ghost sm" data-mmdn="1">Ниже</button><button type="button" class="btn danger sm" data-mmdelit="1">Убрать</button></div>${
               it.t !== 'door'
                 ? `<button type="button" class="btn ghost sm" data-mmtplit="1" title="Сделать из этого предмета свой значок или узор">Сохранить как значок или узор</button>`
                 : ''
             }</div>`
           : ''
       }
-      ${assetsBlock()}
+      ${texBlock(it)}${assetsBlock()}
       <div class="mm-blk"><div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="${esc(sprQ)}">${sprCats()
         .map(
           c =>
@@ -2503,8 +2772,22 @@ const Maps = (() => {
         f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"')
       )}${cols}${tf}`;
     }
-    if (it.t === 'asset')
-      return `${grid2(f('size', 'Размер', it.size || M.cell, 'number', ' min="8" max="4000" step="2"'), f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"'))}${opac(it.op)}${tf}`;
+    if (it.t === 'asset') {
+      // ракурс: рисунок (3/4) или сверху, и замена картинки другой из той же группы и стиля
+      const cv = viewOf(it.src),
+        alts = groupOf(it.src) ? altList(it.src, cv).slice(0, 36) : [],
+        other = groupOf(it.src) && altList(it.src, cv === 'top' ? 'art' : 'top').length;
+      return `${grid2(f('size', 'Размер', it.size || M.cell, 'number', ' min="8" max="4000" step="2"'), f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="5"'))}${opac(it.op)}${
+        groupOf(it.src)
+          ? `<div class="mm-blk-in"><label class="small muted">Ракурс</label>${other ? viewSeg(cv, 'data-mmiv', 'Показать этот предмет в другом ракурсе') : groupOf(it.src) === 'rubble' ? '<p class="small muted">У обломков нет вида сверху: картинки одни для всех ракурсов.</p>' : ''}<div class="mm-sprs mm-assets">${alts
+              .map(
+                p =>
+                  `<button type="button" class="mm-spr${it.src === p ? ' on' : ''}" data-mmswap="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+              )
+              .join('')}</div></div>`
+          : ''
+      }${tf}`;
+    }
     if (it.t === 'sprite') {
       const D = sprDef(M);
       return `${grid2(f('size', 'Размер', it.size || 48, 'number', ' min="8" max="4000" step="2"'), f('rot', 'Поворот, °', it.rot || 0, 'number', ' min="-180" max="180" step="15"'))}${grid2(
@@ -2566,7 +2849,7 @@ const Maps = (() => {
   function selBox() {
     const g = $('.mm-selbox', root);
     if (!g) return;
-    g.innerHTML = '';
+    g.innerHTML = nestMarks();
     if (!sel) return;
     const el = svgEl().querySelector(`[data-id="${sel}"]`);
     if (!el || !el.getBBox) return;
@@ -2610,7 +2893,7 @@ const Maps = (() => {
           `<circle class="mm-vtx${vsel && vsel.id === it.id && vsel.i === i ? ' on' : ''}" data-vtx="${i}" cx="${q[0]}" cy="${q[1]}" r="${r}" fill="${vsel && vsel.id === it.id && vsel.i === i ? '#5fb8ff' : '#eef6f9'}" stroke="#1f8f86" stroke-width="${2 / view.s}"/>`
       ).join('');
     }
-    g.innerHTML = h;
+    g.innerHTML = nestMarks() + h;
   }
   // предмет-фигура из черновика ведения
   function shapeItem(d) {
@@ -2846,6 +3129,15 @@ const Maps = (() => {
       }
       if (e.button !== 0) return;
       const hitId = ((e.target.closest && e.target.closest('[data-id]')) || {}).dataset?.id;
+      // двойной щелчок по предмету с вложенной картой — открыть ее
+      if (dbl && !draft) {
+        const L1 = hitId ? findItem(hitId) : null,
+          lk = (L1 && L1.child && MapNest.byId(store.maps, L1.child) && { child: L1.child }) || MapNest.hitLink(store.maps, M, p[0], p[1]);
+        if (lk) {
+          drag = null;
+          return void gotoMap(lk.child);
+        }
+      }
       if (tool === 'select') {
         // двойной щелчок по контуру выбранной фигуры — новая точка
         if (dbl && e.button === 0 && !(e.target.closest && e.target.closest('[data-vtx], [data-vh]')) && insertOnContour(p)) return;
@@ -3025,7 +3317,7 @@ const Maps = (() => {
       if (tool === 'asset' && opt.asset) {
         if (!canEdit()) return;
         snapshot();
-        const it = addItem({ t: 'asset', src: opt.asset, x: p[0], y: p[1], size: Math.round(M.cell * (Number(opt.assetCells) || 1)) });
+        const it = addItem({ t: 'asset', src: opt.asset, x: p[0], y: p[1], size: assetSize(opt.asset), ...assetAr(opt.asset) });
         if (it) sel = it.id;
         persist();
         paint();
@@ -3269,7 +3561,11 @@ const Maps = (() => {
             // при включенных номерах новая комната получает свой номер
             else if (M.nums) L.items.push({ id: uid(), t: 'room', x: (x1 + x2) / 2, y: (y1 + y2) / 2 });
           }
-          if (!d.field && !d.erase && !e.altKey && opt.furn && ROOM_THEMES[opt.furn]) {
+          if (!d.field && !d.erase && !e.altKey && String(opt.furn).startsWith('purpose:')) {
+            const gid = furnishDrawn(x1, y1, x2, y2, opt.furn.slice(8), uid(), round);
+            lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid, round } : null;
+            tools();
+          } else if (!d.field && !d.erase && !e.altKey && opt.furn && ROOM_THEMES[opt.furn]) {
             const gid = furnish(x1, y1, x2, y2, opt.furn, uid(), round);
             lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid, round } : null;
             tools();
@@ -3553,8 +3849,9 @@ const Maps = (() => {
   const GEN_SIZE = { s: [26, 18], m: [38, 26], l: [56, 40] }; // размер подземелья, клеток
   // поля генератора: [подпись, варианты, только для комнат (не для пещеры)]
   const GEN_OPTS = {
-    kind: ['Вид', { rooms: 'Комнаты и коридоры', cave: 'Пещера' }],
+    kind: ['Вид', { rooms: 'Комнаты и коридоры', cave: 'Пещера', forest: 'Лесная поляна', town: 'Улица города' }],
     size: ['Размер', { s: 'Малое', m: 'Среднее', l: 'Большое' }],
+    level: ['Тип уровня', { '': 'Свой', ...Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name])) }, true],
     rooms: ['Комнат', { few: 'Мало', mid: 'Средне', many: 'Много' }],
     rsize: ['Комнаты', { tight: 'Тесные', normal: 'Обычные', wide: 'Просторные' }, true],
     clen: ['Коридоры', { short: 'Короткие', normal: 'Обычные', long: 'Длинные' }, true],
@@ -3562,18 +3859,32 @@ const Maps = (() => {
     layout: ['План', { straight: 'Прямо', branch: 'С развилками', winding: 'Извилисто' }, true],
     doors: ['Двери', { none: 'Нет', few: 'Мало', mid: 'Средне', many: 'Много' }, true],
     rough: ['Неровность стен', { 0: 'Нет', 1: 'Слабая', 2: 'Средняя', 3: 'Сильная' }],
+    hub: ['Центральный зал', { '': 'Нет', on: 'Есть' }, true],
+    loops: ['Петли', { '': 'По плану', 0: 'Нет', 0.15: 'Мало', 0.3: 'Средне', 0.5: 'Много' }, true],
+    ruin: ['Заброшенность', { 0: 'Нет', 1: 'Слабая', 2: 'Средняя', 3: 'Сильная' }],
+    light: ['Свет', { '': 'По уровню', none: 'Нет', few: 'Мало', many: 'Много' }],
   };
-  const GEN_SHAPES = { square: 'Квадратные', rough: 'Неровные', round: 'Круглые' };
+  const GEN_SHAPES = {
+    square: 'Квадратные',
+    rough: 'Неровные',
+    round: 'Круглые',
+    cross: 'Крест',
+    ell: 'Г-образные',
+    hall: 'Залы с колоннами',
+  };
   function genBlock() {
     if (!tactical(M)) return '';
     const g = opt.gen,
       cave = g.kind === 'cave',
-      head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать подземелье</h4><button type="button" class="x" data-mmgenfold="1" title="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
+      outdoor = g.kind === 'forest' || g.kind === 'town',
+      head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать карту</h4><button type="button" class="x" data-mmgenfold="1" title="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
     if (!opt.genOpen) return `<div class="mm-blk mm-gen">${head}</div>`;
     const field = (k, [label, vals, onlyRooms]) =>
-        onlyRooms && cave
+        (onlyRooms && (cave || outdoor)) || (outdoor && ['rough', 'ruin', 'light', 'level'].includes(k))
           ? ''
-          : `<label class="f">${k === 'rooms' && cave ? 'Пустот' : label}<select data-mmg="${k}">${Object.entries(vals)
+          : `<label class="f">${k === 'rooms' && cave ? 'Пустот' : k === 'rooms' && outdoor ? 'Густота' : label}<select data-mmg="${k}">${Object.entries(
+              vals
+            )
               .map(([v, n]) => `<option value="${v}"${String(g[k]) === v ? ' selected' : ''}>${n}</option>`)
               .join('')}</select></label>`,
       themes = Object.entries(ROOM_THEMES)
@@ -3582,7 +3893,7 @@ const Maps = (() => {
     return `<div class="mm-blk mm-gen">${head}<div class="grid2 small">${Object.entries(GEN_OPTS)
       .map(([k, v]) => field(k, v))
       .join('')}</div>${
-      cave
+      cave || outdoor
         ? ''
         : `<div class="mm-gsh"><span class="muted small">Формы комнат</span>${Object.entries(GEN_SHAPES)
             .map(
@@ -3590,7 +3901,13 @@ const Maps = (() => {
                 `<label class="chk"><input type="checkbox" data-mmgs="${k}"${g.shapes.includes(k) ? ' checked' : ''}><span>${n}</span></label>`
             )
             .join('')}</div>`
-    }<div class="grid2 small"><label class="f">Обстановка<select data-mmg="furn"><option value="">Без обстановки</option><option value="random"${
+    }${
+      outdoor
+        ? `<div class="grid2 small"><label class="f" title="Одно и то же зерно с теми же настройками дает ту же карту">Зерно<input data-mmg="seed" value="${esc(g.seed)}" placeholder="случайное"></label></div>`
+        : ''
+    }<div class="grid2 small"${outdoor ? ' style="display:none"' : ''}><label class="f">Обстановка<select data-mmg="furn"><option value="">Без обстановки</option><option value="purpose"${
+      g.furn === 'purpose' ? ' selected' : ''
+    }>По назначению комнат (картинки)</option><option value="random"${
       g.furn === 'random' ? ' selected' : ''
     }>Случайная</option><optgroup label="Картинки, по правилам">${['wood', 'stone', 'scifi', 'orc', 'belf', 'nelf', 'goblin', 'draenei']
       .map(k => `<option value="art:${k}"${g.furn === 'art:' + k ? ' selected' : ''}>Мебель: ${esc(ASTYLE[k])}</option>`)
@@ -3603,7 +3920,7 @@ const Maps = (() => {
         genLast
           ? '<button type="button" class="btn ghost sm" data-mmgen="again" title="Та же генерация с новым зерном">Еще раз</button>'
           : ''
-      }${genLast ? `<span class="muted small">зерно ${esc(genLast.seed)}</span>` : ''}</div>
+      }${genLast ? '<button type="button" class="btn ghost sm" data-mmgen="undo" title="Вернуть карту к виду до генерации">Отменить</button>' : ''}${genLast ? `<span class="muted small">зерно ${esc(genLast.seed)}</span>` : ''}</div>
       <p class="muted small">Получатся обычные комнаты, коридоры и двери на слое подземелья: их можно править всеми инструментами. Ctrl+Z убирает все сразу.</p></div>`;
   }
   // слой для генерации: текущий, если он подземелья или свой; иначе слой подземелья карты (layerFor); нет — null
@@ -3645,9 +3962,10 @@ const Maps = (() => {
       snapshot();
       genLast = { base: hist[hist.length - 1] };
     }
+    const [w, h] = GEN_SIZE[g.size] || GEN_SIZE.m,
+      seed = again || !String(g.seed).trim() ? String(Math.floor(Math.random() * 1e6)) : String(g.seed).trim();
+    if (g.kind === 'forest' || g.kind === 'town') return generateOutdoor(g, w, h, seed);
     const L = genLayer() || addDungeonLayer(),
-      [w, h] = GEN_SIZE[g.size] || GEN_SIZE.m,
-      seed = again || !String(g.seed).trim() ? String(Math.floor(Math.random() * 1e6)) : String(g.seed).trim(),
       grew = M.w < w * M.cell || M.h < h * M.cell,
       R = (g.kind === 'cave' ? genCave : genDungeon)({ ...g, w, h, seed }),
       s = step();
@@ -3659,12 +3977,20 @@ const Maps = (() => {
     L.cells = R.cells.map(([i, j]) => ck(i + ox, j + oy));
     L.items = L.items.filter(it => it.t !== 'door' && it.t !== 'room');
     for (const d of R.doors) L.items.push({ id: uid(), t: 'door', x: (d.x + ox) * s, y: (d.y + oy) * s, v: d.v });
-    const rooms = genRooms(R.rooms, g.kind === 'cave', ox, oy);
+    const rooms = genRooms(R.rooms, g.kind === 'cave', ox, oy),
+      lvl = LEVELS[g.level] ? g.level : g.furn === 'purpose' ? (g.kind === 'cave' ? 'lair' : 'fortress') : '',
+      purposes = g.kind === 'cave' || !lvl ? [] : assignPurposes(R.rooms, lvl, seed);
+    rooms.forEach(r => (r.purpose = purposes[r.meta.i] || ''));
     M.nums = true;
     for (const r of rooms) L.items.push({ id: uid(), t: 'room', x: (r.rect[0] + r.rect[2]) / 2, y: (r.rect[1] + r.rect[3]) / 2 });
     // обстановка генератора — группы «fg:…» (у ручной в номере двоеточия не бывает); закрытые слои не трогаются
     for (const X of M.layers) if (!X.locked) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg:'));
-    if (g.furn) furnishRooms(rooms, g, seed, new Set(L.cells));
+    // материалы пола: комнаты по назначению, коридоры — общий для уровня
+    L.mat = {};
+    const floorSet = new Set(L.cells);
+    if (lvl && g.floors !== false) L.mat = floorsOf({ level: lvl, floor: floorSet, rooms, s });
+    if (g.furn === 'purpose') await furnishPurpose(rooms, g, seed, floorSet, lvl, ox, oy, g.kind === 'cave');
+    else if (g.furn) furnishRooms(rooms, g, seed, floorSet);
     genLast.seed = seed;
     sel = null;
     lastFurn = null;
@@ -3680,14 +4006,35 @@ const Maps = (() => {
   // комнаты генератора → прямоугольники в px по порядку чтения (сверху вниз полосами по 4 клетки, слева направо)
   function genRooms(list, cave, ox, oy) {
     const s = step(),
-      out = list.map(r => {
+      out = list.map((r, i) => {
         if (cave) {
           const cx = (r.i + ox + 0.5) * s,
             cy = (r.j + oy + 0.5) * s,
-            d = r.d * s;
-          return { rect: [cx - d, cy - d, cx + d, cy + d], round: true };
+            d = r.d * s,
+            c = M.cell;
+          // зал пещеры для расстановки: круг как прямоугольник в клетках карты без сдвига
+          return {
+            rect: [cx - d, cy - d, cx + d, cy + d],
+            round: true,
+            meta: {
+              i,
+              x: (cx - d - ox * s) / c,
+              y: (cy - d - oy * s) / c,
+              w: (2 * d) / c,
+              h: (2 * d) / c,
+              shape: 'round',
+              round: true,
+              hub: false,
+              deg: 2,
+              pillars: [],
+            },
+          };
         }
-        return { rect: [(r.x * 2 + ox) * s, (r.y * 2 + oy) * s, ((r.x + r.w) * 2 + ox) * s, ((r.y + r.h) * 2 + oy) * s], round: r.round };
+        return {
+          rect: [(r.x * 2 + ox) * s, (r.y * 2 + oy) * s, ((r.x + r.w) * 2 + ox) * s, ((r.y + r.h) * 2 + oy) * s],
+          round: r.round,
+          meta: { ...r, i },
+        };
       });
     return out.sort(byReading(r => [(r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2]));
   }
@@ -3734,11 +4081,113 @@ const Maps = (() => {
           x: t.x + (t.size * M.cell) / 2,
           y: t.y + (t.size * M.cell) / 2,
           size: Math.round(z),
+          pid: t.prop.id,
+          ...((t.prop.w || 1) !== (t.prop.h || 1) ? { ar: Math.round(((t.prop.w || 1) / (t.prop.h || 1)) * 1000) / 1000 } : {}),
           ...(t.face ? { rot: ((t.face + 180) % 360) - 180 } : {}),
           furn: gid,
         });
       }
     });
+  }
+  // обстановка «по назначению»: мебель, колонны, декор, свет и следы разрушения (mapmaker-furnish.js)
+  async function furnishPurpose(rooms, g, seed, floor, lvl, ox, oy, cave) {
+    const H = G$.HouseGen,
+      P = G$.Props;
+    if (!H || !P) return;
+    const L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
+      doors = M.layers.flatMap(X => X.items.filter(x => x.t === 'door')).map(d => ({ x: d.x, y: d.y })),
+      style = g.style || 'stone';
+    const items = await furnishLevel({
+      rooms,
+      doors,
+      cell: M.cell,
+      s: step(),
+      floor,
+      ox,
+      oy,
+      seed,
+      level: lvl,
+      ruin: g.ruin,
+      light: g.light,
+      style,
+      Props: P,
+      HouseGen: H,
+      dims: dimsOf,
+      uid,
+      caveDecor: cave,
+    });
+    L.items.push(...items);
+  }
+  // лесная поляна и улица города: земля — материалами текстур на слое земли, деревья, крыши и прочее — предметами слоя объектов
+  async function generateOutdoor(g, w, h, seed) {
+    const c = M.cell,
+      T = M.layers.find(l => l.role === 'terrain') || layer(),
+      O = M.layers.find(l => l.role === 'icons') || layer(),
+      dens = { few: 0.6, mid: 1, many: 1.4 }[g.rooms] || 1;
+    M.w = w * c;
+    M.h = h * c;
+    const roofs = {};
+    if (g.kind === 'town')
+      for (const f of ROOFS) roofs['kits/nature/top/' + f + '.webp'] = (await dimsOf('kits/nature/top/' + f + '.webp')) || [160, 128];
+    const R = g.kind === 'forest' ? genForest({ w, h, seed, density: dens }) : genTown({ w, h, seed, density: dens, roofs });
+    T.mat = R.mats;
+    T.cells = [];
+    const gid = 'fg:' + uid();
+    for (const X of M.layers) if (!X.locked) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg:'));
+    // сначала земля, крыши и стволы, потом кусты и деревья: порядок слоя — порядок отрисовки
+    const order = { roof: 0, well: 0, log: 0, barrel: 1, plant: 2, tree: 3 };
+    for (const o of [...R.objs].sort((a, b) => (order[a.kind] ?? 1) - (order[b.kind] ?? 1))) {
+      const long = Math.max(o.w, o.h);
+      O.items.push({
+        id: uid(),
+        t: 'asset',
+        src: o.file,
+        x: Math.round(o.x * c),
+        y: Math.round(o.y * c),
+        size: Math.round(long * c),
+        ...(Math.abs(o.w - o.h) > 0.02 ? { ar: Math.round((o.w / o.h) * 1000) / 1000 } : {}),
+        ...(o.rot ? { rot: o.rot } : {}),
+        furn: gid,
+      });
+    }
+    const P = G$.Props;
+    for (const l of R.lamps || []) {
+      const src = P && P.srcs({ id: 'light-lamppost', mat: 'neutral' })[0];
+      if (src)
+        O.items.push({
+          id: uid(),
+          t: 'asset',
+          src: src.replace(/^assets\//, ''),
+          x: Math.round(l.x * c),
+          y: Math.round(l.y * c),
+          size: Math.round(c),
+          pid: 'light-lamppost',
+          furn: gid,
+        });
+    }
+    genLast.seed = seed;
+    sel = null;
+    lastFurn = null;
+    persist();
+    paint();
+    fit();
+    tools();
+    side();
+    toast(g.kind === 'forest' ? `Готово: лесная поляна ${w}×${h} клеток` : `Готово: улица города ${w}×${h} клеток, домов ${R.houses}`);
+  }
+  // «Отменить»: карта до генерации (то же, что «Еще раз» делает перед новой)
+  function undoGen() {
+    if (!genLast) return;
+    M = JSON.parse(genLast.base);
+    store.maps[store.maps.findIndex(m => m.id === M.id)] = M;
+    genLast = null;
+    sel = null;
+    lastFurn = null;
+    persist();
+    paint();
+    tools();
+    side();
+    toast('Карта возвращена к виду до генерации');
   }
   function furnishRooms(rooms, g, seed, floor) {
     if (String(g.furn).startsWith('art:')) return furnishArt(rooms, g, seed);
@@ -4089,12 +4538,44 @@ const Maps = (() => {
       PAT_NAMES
     )
       .map(([k, n]) => optOf(k, n, cur))
-      .join('')}</optgroup>${userOptgroups(cur)}</select>`;
+      .join('')}</optgroup>${userOptgroups(cur)}${texOptgroups(cur)}</select>`;
   }
+  // текстуры по разделам: <optgroup> в списках материалов и узоров
+  const texCats = () => [...new Set(TEXS.map(t => t.cat))];
+  const texOptgroups = cur =>
+    texCats()
+      .map(
+        c =>
+          `<optgroup label="Текстуры: ${esc(c)}">${TEXS.filter(t => t.cat === c)
+            .map(t => optOf(t.id, t.name, cur))
+            .join('')}</optgroup>`
+      )
+      .join('');
+  // выбор текстуры с превью: раздел и плитки; kind — куда пишется: mat (кисть пола), apat (узор новых областей), ipat (узор выбранной области)
+  function texPicker(kind, cur) {
+    if (!TEXS.length) return '';
+    const cats = texCats(),
+      cat = cats.includes(opt.texcat) ? opt.texcat : cats.includes((TEXREG.get(cur) || {}).cat) ? TEXREG.get(cur).cat : cats[0];
+    return `<details class="mm-tex" open><summary>Текстуры (картинки)</summary><select data-mmtexcat="${kind}" aria-label="Раздел текстур">${cats
+      .map(c => `<option value="${esc(c)}"${c === cat ? ' selected' : ''}>${esc(c)}</option>`)
+      .join('')}</select><div class="mm-sprs mm-texs">${TEXS.filter(t => t.cat === cat)
+      .map(
+        t =>
+          `<button type="button" class="mm-spr${cur === t.id ? ' on' : ''}" data-mmtex="${t.id}" data-mmtexk="${kind}" title="${esc(t.name)}"><img src="assets/${esc(t.src)}" alt="${esc(t.name)}" loading="lazy"></button>`
+      )
+      .join('')}</div></details>`;
+  }
+  // боковая панель: текстуры для кисти «Пол», узора новых областей и узора выбранной области
+  const texBlock = it => {
+    if (it && it.t === 'area') return `<div class="mm-blk"><h4>Текстура области</h4>${texPicker('ipat', it.pat || '')}</div>`;
+    if (tool === 'floor') return `<div class="mm-blk"><h4>Текстура пола</h4>${texPicker('mat', opt.mat)}</div>`;
+    if (tool === 'area') return `<div class="mm-blk"><h4>Текстура области</h4>${texPicker('apat', opt.apat || '')}</div>`;
+    return '';
+  };
   const matSelect = () =>
     `<select data-mmo="mat"><optgroup label="Материалы">${Object.entries(MATS)
       .map(([k, v]) => optOf(k, v.name, opt.mat))
-      .join('')}</optgroup>${userOptgroups(opt.mat)}</select>`;
+      .join('')}</optgroup>${userOptgroups(opt.mat)}${texOptgroups(opt.mat)}</select>`;
   // категории для сохранения: у значков — встроенные и свои, у узоров — свои
   const tplCats = kind =>
     kind === 'spr'
@@ -4302,6 +4783,7 @@ const Maps = (() => {
       opt.genOpen = !opt.genOpen;
       return side();
     }
+    if (ds.mmgen === 'undo') return undoGen();
     if (ds.mmgen) return generate(ds.mmgen === 'again');
     if (ds.mmrenum) return renumber();
     if (ds.mmrsel || ds.mmrlink || ds.mmropen) return roomAct(ds);
@@ -4389,9 +4871,94 @@ const Maps = (() => {
       opt.sprite = ds.mmspr;
       return setTool('sprite');
     }
+    if (ds.mmcrumb) return gotoMap(ds.mmcrumb);
+    if (ds.mmnestup) return gotoMap(M.parent);
+    if (ds.mmnest && sel) {
+      const it = findItem(sel);
+      if (!it) return;
+      if (ds.mmnest === 'open') return gotoMap(it.child);
+      if (ds.mmnest === 'unlink') {
+        snapshot();
+        MapNest.unlink(store.maps, M.id, it.id);
+        persist();
+        return (side(), paint());
+      }
+      if (ds.mmnest === 'link') {
+        const cid = ($('[data-mmnestmap]', root) || {}).value,
+          r = MapNest.link(store.maps, M.id, it.id, cid);
+        if (!r.ok) return toast(r.why, 'bad');
+        snapshot();
+        persist();
+        toast(`Связано: «${MapNest.byId(store.maps, cid).name}»`);
+        return (side(), paint());
+      }
+      if (ds.mmnest === 'new') {
+        const kind = ($('[data-mmnestkind]', root) || {}).value || 'battle',
+          def = it.name || it.title || itemName(it),
+          n = await askText('Название вложенной карты', String(def || KINDS[kind].name).slice(0, 60));
+        if (n === null || n === undefined) return;
+        const m = newMap(kind, String(n).trim() || KINDS[kind].name);
+        store.maps.push(m);
+        const r = MapNest.link(store.maps, M.id, it.id, m.id);
+        if (!r.ok) {
+          store.maps = store.maps.filter(x => x !== m);
+          return toast(r.why, 'bad');
+        }
+        snapshot();
+        persist();
+        toast(`Создана «${m.name}» и привязана`);
+        return (side(), paint());
+      }
+      return;
+    }
     if (ds.mmasset) {
       opt.asset = ds.mmasset;
+      loadDim(opt.asset);
       return setTool('asset');
+    }
+    // ракурс в панели «Ассеты» и у выбранного предмета
+    if (ds.mmpv) {
+      opt.pview = ds.mmpv;
+      return side();
+    }
+    if (ds.mmiv && sel) {
+      const it = findItem(sel),
+        r = it ? await nearestAlt(it, ds.mmiv) : null;
+      if (!it || !r) return;
+      snapshot();
+      if (!it.pid && propAt(it.src)) it.pid = propAt(it.src)[0];
+      // та же роль: если сейчас картинка набора с тем же номером раздела — берется первая подходящая
+      it.src = r.src;
+      persist();
+      paint();
+      if (!r.exact) toast('Точного варианта нет — подобран ближайший');
+      return side();
+    }
+    if (ds.mmswap && sel) {
+      const it = findItem(sel);
+      if (!it) return;
+      snapshot();
+      it.src = ds.mmswap;
+      persist();
+      paint();
+      return side();
+    }
+    // текстура: кисть пола, узор новых областей или узор выбранной области
+    if (ds.mmtex) {
+      if (ds.mmtexk === 'mat') opt.mat = ds.mmtex;
+      else if (ds.mmtexk === 'apat') opt.apat = ds.mmtex;
+      else if (ds.mmtexk === 'ipat' && sel) {
+        const it = findItem(sel),
+          LL = layerOf(sel);
+        if (!it) return;
+        if (LL && LL.locked) return toast(`Слой «${LL.name}» закрыт от правки`, 'bad');
+        snapshot();
+        it.pat = ds.mmtex;
+        persist();
+        paint();
+      }
+      if (ds.mmtexk !== 'ipat') tools();
+      return side();
     }
     if (ds.mmlact) {
       if (M.active === ds.mmlact && e.detail === 2) {
@@ -4500,20 +5067,43 @@ const Maps = (() => {
       sprQ = t.value;
       return sprFilter();
     }
+    // раздел текстур в выборе материала
+    if (ds.mmtexcat) {
+      opt.texcat = t.value;
+      return side();
+    }
     // ассеты: группа, стиль, размер при установке
+    if (ds.mmpk) {
+      opt.pkit = t.value;
+      return side();
+    }
     if (ds.mmag || ds.mmas || ds.mmac || ds.mmak || ds.mmav || ds.mmasec) {
       if (ds.mmag) opt.agroup = t.value;
       if (ds.mmas) opt.astyle = t.value;
       if (ds.mmak) opt.akit = t.value;
       if (ds.mmav) opt.aview = t.value;
       if (ds.mmasec) opt.asec = t.value;
-      if (ds.mmac) opt.assetCells = Math.max(0.25, Number(t.value) || 1);
+      if (ds.mmac) opt.assetCells = Number(t.value) > 0 ? Math.max(0.25, Number(t.value)) : '';
       if (e.type === 'change' && !ds.mmac) side();
       return;
     }
     // настройки генератора: только запоминаются; вид (комнаты или пещера) меняет набор полей
     if (ds.mmg) {
-      opt.gen[ds.mmg] = ds.mmg === 'cw' || ds.mmg === 'rough' ? Number(t.value) : t.value;
+      opt.gen[ds.mmg] = ds.mmg === 'cw' || ds.mmg === 'rough' || ds.mmg === 'ruin' ? Number(t.value) : t.value;
+      // тип уровня подставляет настройки комнат, формы, свет и заброшенность; дальше их можно менять по одному
+      if (ds.mmg === 'level' && LEVELS[t.value]) {
+        const Lv = LEVELS[t.value],
+          near = (v, list) => String(list.map(Number).reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)));
+        Object.assign(opt.gen, Lv.p, {
+          hub: Lv.p.hub ? 'on' : '',
+          loops: near(Lv.p.loops ?? 0.3, [0, 0.15, 0.3, 0.5]),
+          shapes: [...new Set(Lv.p.shapes)],
+          ruin: Lv.ruin,
+          light: '',
+          furn: 'purpose',
+        });
+        side();
+      }
       if (ds.mmg === 'kind' && e.type === 'change') side();
       return;
     }
@@ -4649,7 +5239,10 @@ const Maps = (() => {
   const fileName = ext => (M.name || 'Карта').replace(/[\\/:*?"<>|]+/g, '_') + '.' + ext;
   // картинка карты: SVG → холст → PNG. Шрифт подписей внутри картинки — системный (Roboto, если установлен)
   async function inlineAssets() {
-    const need = new Set(M.layers.flatMap(L => L.items.filter(x => x.t === 'asset').map(x => x.src)));
+    const need = new Set([
+      ...M.layers.flatMap(L => L.items.filter(x => x.t === 'asset').map(x => x.src)),
+      ...texUsed(M).map(id => TEXREG.get(id).src),
+    ]);
     for (const src of need) {
       if (ASSET_DATA.has(src)) continue;
       try {
@@ -4746,11 +5339,34 @@ const Maps = (() => {
       toast('Карта не перенесена на стол: ' + (e.message || e), 'bad');
     }
   }
+  // сцена стола для карты id без перехода на стол (вложенные карты: «+» и «−» на столе); сцену кладет в список вызывающий
+  async function sceneOf(id) {
+    await load();
+    const m = store.maps.find(x => x.id === id);
+    if (!m) return null;
+    const keep = M;
+    M = m;
+    try {
+      return await buildScene();
+    } finally {
+      M = keep;
+    }
+  }
   async function toTableNow() {
+    const S = (await Parts.load('table', 'scenes')) || { scenes: [], active: null },
+      sc = await buildScene();
+    S.scenes.push(sc);
+    S.active = sc.id;
+    await Parts.save('table', 'scenes', S);
+    toast(
+      `На столе новая сцена «${sc.name}»${sc.walls.length ? `: стен ${sc.walls.filter(w => !w.door).length}, дверей ${sc.walls.filter(w => w.door).length}` : ''}`
+    );
+    if (G$.go) G$.go('table');
+  }
+  async function buildScene() {
     const TCELL = 70,
       scale = Math.min(TCELL / M.cell, 8000 / Math.max(M.w, M.h)),
       png = await toPng(scale, true),
-      S = (await Parts.load('table', 'scenes')) || { scenes: [], active: null },
       k = scale;
     const walls = [],
       // двери всех видимых слоев: разрывают и стены подземелья, и линии-стены
@@ -4793,6 +5409,9 @@ const Maps = (() => {
     }
     const sc = {
       id: uid(),
+      // связь сцены с картой (вложенные карты: стол переходит между сценами, не плодя дубли)
+      mapId: M.id,
+      mapK: k,
       name: M.name,
       map: png,
       w: Math.round(M.w * k),
@@ -4815,13 +5434,7 @@ const Maps = (() => {
       combat: { on: false, round: 1, mode: 'pass', list: [], active: null },
       explored: null,
     };
-    S.scenes.push(sc);
-    S.active = sc.id;
-    await Parts.save('table', 'scenes', S);
-    toast(
-      `На столе новая сцена «${sc.name}»${walls.length ? `: стен ${walls.filter(w => !w.door).length}, дверей ${walls.filter(w => w.door).length}` : ''}`
-    );
-    if (G$.go) G$.go('table');
+    return sc;
   }
 
   function attachKeys() {
@@ -4836,7 +5449,10 @@ const Maps = (() => {
       return open(el);
     },
     flush,
+    sceneOf,
     svgOf,
+    inline: inlineAssets,
+    toPng,
     loops,
     wallSegs,
     newMap,

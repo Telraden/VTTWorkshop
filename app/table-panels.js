@@ -681,7 +681,10 @@ function makePanels(T) {
       <div class="row gap tb-tokbtn">${
         ch
           ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Лист</button><button type="button" class="btn ghost sm" data-tquick="${ch.id}" title="Броски и ресурсы этого персонажа, не открывая лист">Быстрый лист</button>`
-          : '<button type="button" class="btn ghost sm" data-tmooksave="1" title="Сохранить токен как заготовку для «Добавить на сцену»">Сохранить заготовкой</button>'
+          : '<button type="button" class="btn ghost sm" data-tmooksave="1" title="Сохранить токен как заготовку для «Добавить на сцену»">Сохранить заготовкой</button>' +
+            (t.from && (TS.mooks || []).some(m => m.id === t.from)
+              ? '<button type="button" class="btn ghost sm" data-tmooksync="1" title="Пересчитать защиты, уязвимости и теги из заготовки, по которой сделан статист: хиты и состояния не меняются">Обновить из заготовки</button>'
+              : '')
       }<button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button></div>`;
   }
   // участники боя одной группы: при «Общая инициатива одинаковым» статисты с одним именем (без номера) и стороной идут одной строкой,
@@ -1427,8 +1430,24 @@ function makePanels(T) {
     }
     if (m[1] === 'mook') {
       const [, name, hp] = /^(.*?)\s*(\d+)?$/.exec(m[2].trim()),
-        n = Number(hp) || 0;
-      addToken({ name: name || 'Статист', ...(n ? { hp: { v: n, max: n } } : {}) });
+        n = Number(hp) || 0,
+        // имя совпало с заготовкой (конструктор врагов, «Сохранить заготовкой»): защиты, СП, теги и стойкость берутся из нее, хиты можно задать
+        tpl = T.multi && T.multi.findMook ? T.multi.findMook(name) : null;
+      if (tpl) {
+        const made = T.multi.addMooks(1, null, tpl);
+        if (n && made && made[0]) made[0].hp = { v: n, max: n };
+        save();
+        return toast(`Добавлен статист «${tpl.name}» из заготовки${n ? `, хиты ${n}` : ''}`);
+      }
+      // защита и СП новых статистов сцены («Новые статисты этой сцены») подставляются сами: уклонение/КД и СП/броня по системе сцены
+      const dflt = {};
+      try {
+        const b = T.multi.mookBase();
+        for (const k of ['def', 'ac', 'fdef', 'dr', 'farm']) if (b[k] !== undefined) dflt[k] = b[k];
+      } catch (e) {
+        /* без значений сцены — как раньше */
+      }
+      addToken({ name: name || 'Статист', ...dflt, ...(n ? { hp: { v: n, max: n } } : {}) });
       return toast(`Добавлен статист «${name || 'Статист'}»${n ? `, хиты ${n}` : ''}`);
     }
     if (m[1] === 'r' || m[1] === 'roll') {

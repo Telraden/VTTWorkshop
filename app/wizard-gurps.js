@@ -648,11 +648,11 @@ async function wizard(root, S, c, save, rerender) {
           return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="${wst.free ? 'Взять бесплатно' : 'Купить: списать деньги'}"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}${GURPS4.Grade.miss(S, e0)}</b><span>${pf(S, e)}</span>\
             <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
             " \
-            title="Купить: списать деньги" aria-label="Купить">+</button></li>`;
+            title="Купить: списать деньги" aria-label="Купить">+</button><button type="button" class="btn ghost sm g-buy" data-ecart="${e.id}" title="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`;
         },
         'Поиск предмета',
         true
-      )}\
+      )}${G$.Cart ? G$.Cart.html(S, c, () => save(true)) : ''}\
       </section>\
       </div>`;
   }
@@ -1085,6 +1085,22 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.pdel) {
       d.spells.splice(Number(ds.pdel), 1);
       return save(true);
+    }
+    if (ds.ecart) {
+      const x = GURPS4.Grade.make(
+        S,
+        L.equipment.find(y => y.id === ds.ecart)
+      );
+      const g = x.grade || {};
+      return G$.Cart.add(S, c, {
+        key: x.id + '~' + (g.q || '') + '~' + (g.m || ''),
+        item: x,
+        name: (ruName(S, 'e', x) || x.name) + (GURPS4.Grade.tag ? ' ' + String(GURPS4.Grade.tag(S, x)).replace(/<[^>]*>/g, '') : ''),
+        price: G$.Shop.cost(S, c, x),
+        qty: 1,
+        // цена за штуку записывается, чтобы «+», «−» и удаление в создании доплачивали и возвращали деньги
+        give: (c2, q, p) => c2.data.equip.push(take(x, { qty: q, equipped: true, ...(Number(p) > 0 ? { paid: Number(p) } : {}) })),
+      });
     }
     if (ds.ebuy) {
       const x = GURPS4.Grade.make(

@@ -115,7 +115,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.039h', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.040a', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -754,7 +754,7 @@ async function charView(v) {
     }
   }
   setTheme(['sheet', 'layout'].includes(state.tab) ? c.theme : null, c.colors);
-  setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim);
+  setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim, c.bgPal);
   crumbs(['Персонажи', c.name || 'Без имени']);
   const P = Rules.pending(S, c),
     bad = P.bad.length,

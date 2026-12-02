@@ -384,10 +384,10 @@ async function wizard(root, S, c, save, rerender) {
               }\
               </small>\
               </button><button type="button" class="btn ghost sm g-buy" data-debuy="${e.id}" title="Купить: списать монеты">Купить</button>\
-              </li>`
+              <button type="button" class="btn ghost sm g-buy" data-decart="${e.id}" title="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`
         )
         .join('')}\
-      </ul>\
+      </ul>${G$.Cart ? G$.Cart.html(S, c, () => save(true)) : ''}\
       </section></div>`;
   }
   if (step === 'done')
@@ -562,6 +562,24 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.dspdel) {
       d.spells.splice(Number(ds.dspdel), 1);
       return save(true);
+    }
+    if (ds.decart) {
+      const x = L.equipment.find(y => y.id === ds.decart) || L.magic.find(y => y.id === ds.decart);
+      return G$.Cart.add(S, c, {
+        key: x.id,
+        item: x,
+        name: DND.nmItem(S, x),
+        price: G$.Shop.cost(S, c, x),
+        qty: 1,
+        give: (c2, q) => {
+          const o = clone(x);
+          o.uid = uid();
+          o.qty = q;
+          o.equipped = false;
+          if (L.magic.includes(x)) o.magic = true;
+          c2.data.equip.push(o);
+        },
+      });
     }
     if (ds.debuy) {
       const x = L.equipment.find(y => y.id === ds.debuy) || L.magic.find(y => y.id === ds.debuy);

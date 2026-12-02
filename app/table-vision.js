@@ -269,17 +269,30 @@ function makeVision(T) {
     }
     if (E === 'pf2e' || (!E && d.anc)) {
       const an = (L.ancestries || []).find(x => x.id === d.anc);
-      if (an && an.vision === 'darkvision') return { cells: 0, label: 'Темное зрение: задай дальность вручную' };
-      if (an && an.vision === 'low-light-vision') return { cells: 0, label: 'Народ с сумеречным зрением: задается вручную' };
+      // черты персонажа PF2e: слот → id черты; названия берутся из библиотеки
+      const fn = Object.values(d.feats || {}).map(id => {
+        const f = (L.feats || []).find(x => x.id === id);
+        return String((f && f.name) || id || '');
+      });
+      if (fn.some(n => /^darkvision$/i.test(n)))
+        return {
+          dvAny: true,
+          cells: 0,
+          label: 'Темное зрение (черта): дальность не ограничена по правилам, на столе задай вручную для тумана',
+        };
+      if (fn.some(n => /^low-light vision$/i.test(n))) return { ll: true, cells: 0, label: 'Сумеречное зрение (черта)' };
+      if (an && an.vision === 'darkvision') return { dvAny: true, cells: 0, label: 'Темное зрение: задай дальность вручную' };
+      if (an && an.vision === 'low-light-vision') return { ll: true, cells: 0, label: 'Народ с сумеречным зрением: задается вручную' };
       return null;
     }
     const T2 = (d.traits || []).filter(on),
-      nm = x => String((x && x.name) || '');
-    if (T2.some(x => /^Dark Vision\b/i.test(nm(x))))
+      nm = x => [String((x && x.en) || ''), String((x && x.name) || '')].join(' | ');
+    if (T2.some(x => /(^|\| )(Dark Vision|Темное зрение)\b/i.test(nm(x))))
       return { cells: Infinity, label: 'Темное зрение (Dark Vision): видит в полной темноте' };
-    const nv = T2.find(x => /^Night Vision\b/i.test(nm(x)));
+    const nv = T2.find(x => /(^|\| )(Night Vision|Ночное зрение|Адаптация к темноте)\b/i.test(nm(x)));
     if (nv)
       return {
+        nv: Math.max(1, Math.min(9, Number(nv.levels) || Number((/(\d+)\s*$/.exec(String(nv.name || '')) || [])[1]) || 1)),
         cells: 0,
         label: `Ночное зрение ${Number(nv.levels) || ''}: меньше штраф за темноту, дальность не меняется`.replace('  ', ' '),
       };
@@ -322,6 +335,59 @@ function makeVision(T) {
         })
         .filter(l => l.r > 0),
     ];
+  }
+  // ---------- освещенность в точке и видимость цели для расчета атаки ----------
+  // свободна ли прямая между точками (стены, закрытые двери; окна и невидимые стены не мешают свету)
+  function lineClear(x1, y1, x2, y2, z) {
+    const dx = x2 - x1,
+      dy = y2 - y1,
+      len = Math.hypot(dx, dy);
+    if (len < 1) return true;
+    const h = cast(x1, y1, dx, dy, blockers(z));
+    return !h || Math.hypot(h[0] - x1, h[1] - y1) >= len - 0.5;
+  }
+  // сцена влияет на броски: настройка сцены «Освещение влияет на броски» (по умолчанию да) и есть темнота
+  const lightFxOn = (sc = TS.sc) => sc.lightFx !== false && T.sceneDark(sc) > 0.0001;
+  // уровень света в точке: 'bright' (яркий радиус или общий свет), 'dim' (сумрак источника), 'dark' (нет света)
+  function lightLvl(x, y, z = null) {
+    const dark = T.sceneDark();
+    if (!lightFxOn()) return { on: false, level: 'bright', dark };
+    if (ambient(dark)) return { on: true, level: 'bright', amb: true, dark };
+    losFresh();
+    let v = 0,
+      src = null;
+    for (const s of lightSources()) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d > s.r || !lineClear(s.x, s.y, x, y, z == null ? s.z : z)) continue;
+      const q = d <= s.b ? 2 : 1;
+      if (q > v) {
+        v = q;
+        src = s;
+      }
+    }
+    return { on: true, level: v === 2 ? 'bright' : v === 1 ? 'dim' : 'dark', dark, src: !!src };
+  }
+  // видит ли атакующий t цель g: свет в точке цели и зрение атакующего (темное зрение: дальность в клетках, Infinity — без предела;
+  // ночное зрение GURPS — уровни, снижающие штраф за неполную темноту)
+  function lookAt(t, g) {
+    const [gx, gy] = tc(g),
+      [tx, ty] = tc(t),
+      L = lightLvl(gx, gy, eyes(g)),
+      sg = sightOf(t),
+      cells = Math.hypot(gx - tx, gy - ty) / cell(),
+      dv = sg.dark > 0 && cells <= sg.dark + 0.01,
+      nv = (sg.auto && sg.auto.nv) || 0,
+      dvAny = !!(sg.auto && sg.auto.dvAny),
+      ll = !!(sg.auto && (sg.auto.ll || sg.auto.dvAny));
+    return {
+      ...L,
+      dv: dv || dvAny,
+      nv,
+      ll,
+      seen: !L.on || L.level !== 'dark' || dv || dvAny,
+      cells: Math.round(cells * 10) / 10,
+      sight: sg.auto ? sg.auto.label : '',
+    };
   }
   // многоугольник, освещенный источником (из кэша линии видимости): для маски света и для свечения в каждом кадре
   const lightPoly = s => los(s.x, s.y, s.z, s.r + 2);
@@ -699,11 +765,64 @@ function makeVision(T) {
       dc.globalCompositeOperation = 'source-over';
       f.drawImage(dl, 0, 0);
     }
+    // цветовое зрение: что токен видит только благодаря темному зрению — серым, ночное и сумеречное — приглушенно и холодно
+    buildMono(W, H, dark, amb, lit, S, L);
     // прозрачность видимого читается лениво, при первой проверке токена (seesToken): ведущему она почти не нужна
     TS.visA = null;
     // счетчик пересчетов: по нему проверки видят, что анимация света зрение не пересчитывает
     TS.visN = (TS.visN || 0) + 1;
     TS.dirtyVis = false;
+  }
+  // маска «серого» (TS.monoC, белая с прозрачностью) и холодного оттенка (TS.coolC): рисуются у стола после тумана
+  // ведущий видит от лица выбранного токена-зрячего, иначе по всем; только при слабом свете (не при общем свете и не при ярком)
+  function buildMono(W, H, dark, amb, lit, S, L) {
+    const sc = TS.sc;
+    if (sc.colorVis === false || !(dark > 0) || amb >= 1) {
+      TS.monoC = TS.coolC = null;
+      return;
+    }
+    const sel = !TS.player && S.includes(TS.sel) ? TS.sel : null,
+      use = L.map((e, i) => ({ e, t: S[i], A: sightOf(S[i]).auto || {} })).filter(x => !sel || x.t === sel);
+    let dvAny = false,
+      nvAny = false;
+    const M = fresh(TS.monoC, W, H),
+      mc = M.getContext('2d'),
+      C = fresh(TS.coolC, W, H),
+      cc = C.getContext('2d');
+    for (const { e, A } of use) {
+      if (e.hasD) {
+        mc.drawImage(e.d, 0, 0);
+        dvAny = true;
+      } else if (A.nv || A.ll) {
+        // ночное и сумеречное зрение: видимое, но не залитое светом — приглушенно
+        mc.globalAlpha = 0.45;
+        mc.drawImage(e.v, 0, 0);
+        mc.globalAlpha = 1;
+        cc.drawImage(e.v, 0, 0);
+        nvAny = true;
+      }
+    }
+    if (!dvAny && !nvAny) {
+      TS.monoC = TS.coolC = null;
+      return;
+    }
+    for (const x of [mc, cc]) {
+      x.globalCompositeOperation = 'destination-out';
+      x.drawImage(lit, 0, 0);
+      x.globalCompositeOperation = 'source-over';
+    }
+    if (dvAny) {
+      // сероватость темного зрения плотнее: поверх себя
+      const tmp = scratch(3, W, H);
+      tmp.getContext('2d').drawImage(M, 0, 0);
+      mc.drawImage(tmp, 0, 0);
+    }
+    cc.globalCompositeOperation = 'source-in';
+    cc.fillStyle = 'rgba(70,120,190,0.22)';
+    cc.fillRect(0, 0, W, H);
+    cc.globalCompositeOperation = 'source-over';
+    TS.monoC = M;
+    TS.coolC = nvAny ? C : null;
   }
   // канва под размер: создать или очистить
   const fresh = (c, w, h) => {
@@ -755,6 +874,9 @@ function makeVision(T) {
     computeVis,
     inShape,
     lightSources,
+    lightLvl,
+    lookAt,
+    lightFxOn,
     lightPoly,
     losFresh,
     mk,
@@ -928,6 +1050,8 @@ const TableVision = {
       <label class="f" title="Тон цвета темноты: от бирюзового до синего">Тон <output data-tvo="darkHueN">${sc.darkHue ? esc(String(sc.darkHue)) + '°' : '—'}</output><input type="range" min="170" max="250" step="1" data-tvis="darkHueN" value="${Number(sc.darkHue) || 215}"${sc.darkHue ? '' : ' disabled'}></label>\
       <label class="f tb-span" title="Насколько оттенок заметен">Насыщенность оттенка <output data-tvo="darkSat">${pct(sc.darkSat ?? 0.6)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkSat" value="${sc.darkSat ?? 0.6}"${sc.darkHue ? '' : ' disabled'}></label></div>\
       <label class="chk" title="Пока темнота ниже порога, в поле зрения видно все и без источников света"><input type="checkbox" data-tvis="globalLight"${sc.globalLight !== false ? ' checked' : ''}><span>Общий свет</span></label>\
+      <label class="chk" title="Темнота и свет сцены меняют броски атаки: штраф GURPS за темноту, помеха D&D, скрытая цель PF2e. Без темноты на сцене ничего не меняется"><input type="checkbox" data-tvis="lightFx"${sc.lightFx !== false ? ' checked' : ''}><span>Освещение влияет на броски атаки</span></label>
+      <label class="chk" title="У токенов с темным зрением область, которую видно только благодаря ему, показывается серой; у ночного и сумеречного зрения — приглушенно, с холодным оттенком. При ярком свете фильтра нет"><input type="checkbox" data-tvis="colorVis"${sc.colorVis !== false ? ' checked' : ''}><span>Цветовое зрение (серая картинка в темноте у темного зрения)</span></label>
       <label class="f">Общий свет, пока темнота ниже <output data-tvo="glThr">${pct(sc.glThr ?? 0.5)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="glThr" value="${sc.glThr ?? 0.5}"${sc.globalLight === false ? ' disabled' : ''}></label>\
       <div class="grid2 small"><label class="f" title="Свет у токенов, у которых своего нет">Свет по умолчанию: ярко, клеток<input type="number" min="0" step="0.5" data-tvis="dlBright" value="${numOr(D.bright)}" placeholder="0"></label>\
       <label class="f">Сумрак, клеток<input type="number" min="0" step="0.5" data-tvis="dlDim" value="${numOr(D.dim)}" placeholder="0"></label>\
@@ -974,7 +1098,7 @@ const TableVision = {
       }
       return true;
     }
-    if (k === 'fog' || k === 'fogMan' || k === 'globalLight' || k === 'doorMarks') sc[k] = t.checked;
+    if (k === 'fog' || k === 'fogMan' || k === 'globalLight' || k === 'doorMarks' || k === 'lightFx' || k === 'colorVis') sc[k] = t.checked;
     else if (k === 'darkHue' || k === 'darkHueN') {
       if (t.value) sc.darkHue = Number(t.value);
       else delete sc.darkHue;

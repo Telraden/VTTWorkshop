@@ -1,6 +1,6 @@
 import { TS, clampZoom, dropToken, netOwn } from './table-state.js';
 import { G$ } from './reg.js';
-import { $, toast, uid } from './util.js';
+import { $, askOk, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
 import { Facing } from './table-facing.js';
 import { Conds } from './conds.js';
@@ -542,7 +542,11 @@ function makeInput(T) {
   }
   function onMove(e) {
     // место мыши на карте — для вставки Ctrl+V
-    if (TS.cv && e.target === TS.cv) TS.mouseW = toWorld(e);
+    // плашка «пустая сцена» лежит поверх карты: мышь над ней тоже над картой
+    if (TS.cv && (e.target === TS.cv || (e.target.closest && e.target.closest('.tb-first')))) {
+      TS.mouseW = toWorld(e);
+      TS.mouseWAt = Date.now();
+    }
     // эффект: наведение — линия до цели; горение и свечение — поток за мышью
     if (TS.drag && (TS.drag.vfx || TS.drag.vfxHold)) {
       const [mx, my] = toWorld(e),
@@ -817,31 +821,52 @@ function makeInput(T) {
         for (const g of d.group || []) if (g.q.x !== g.sx || g.q.y !== g.sy) Facing.toward(g.q, g.sx, g.sy, g.q.x, g.q.y);
       }
       // движение за ход копится (несколько коротких перетаскиваний — одно движение); предел — по маневру GURPS или скорости
-      // D&D и PF2; превышение не запрещается, но о нем сообщается
+      // D&D и PF2; при превышении спрашивается подтверждение (один раз за ход), отказ возвращает токен на место
+      const fin = () => {
+        runZones(t, d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2);
+        for (const g of d.group || [])
+          if (g.q.x !== g.sx || g.q.y !== g.sy) runZones(g.q, g.sx + (g.q.size * cell()) / 2, g.sy + (g.q.size * cell()) / 2);
+        if (TS.measure) {
+          TS.measure = [d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2, ...tc(t)];
+          if (TS.measure[0] === TS.measure[2] && TS.measure[1] === TS.measure[3]) TS.measure = null;
+          else
+            setTimeout(() => {
+              if (!TS.drag) {
+                TS.measure = null;
+                draw();
+              }
+            }, 1200);
+        }
+        TS.dirtyVis = true;
+        save();
+        draw();
+      };
+      let held = false;
       if (TS.sc.combat.on && turnMine(t) && (t.x !== d.sx || t.y !== d.sy)) {
         const step = T.cellsD(t.x - d.sx, t.y - d.sy) * (Number(TS.sc.grid.unit) || 1),
           A = G$.TurnAct ? G$.TurnAct.ta(t) : {};
         A.moved = Math.round(((Number(A.moved) || 0) + step) * 10) / 10;
         const L = moveLimit(t);
-        if (L && A.moved > L.lim + 0.01) toast(`${t.name}: за ход пройдено ${A.moved}, ${L.why} позволяет ${L.lim}`, 'bad');
+        if (L && A.moved > L.lim + 0.01) {
+          const msg = `${t.name}: за ход выйдет ${A.moved}, ${L.why} позволяет ${L.lim}`;
+          if (A.moveOk || e.ctrlKey) toast(msg.replace('выйдет', 'пройдено'), 'bad');
+          else {
+            held = true;
+            draw();
+            askOk(`${msg}. Все равно идти?`, 'Идти').then(yes => {
+              if (yes) A.moveOk = true;
+              else {
+                t.x = d.sx;
+                t.y = d.sy;
+                for (const g of d.group || []) [g.q.x, g.q.y] = [g.sx, g.sy];
+                A.moved = Math.max(0, Math.round((A.moved - step) * 10) / 10);
+              }
+              fin();
+            });
+          }
+        }
       }
-      runZones(t, d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2);
-      for (const g of d.group || [])
-        if (g.q.x !== g.sx || g.q.y !== g.sy) runZones(g.q, g.sx + (g.q.size * cell()) / 2, g.sy + (g.q.size * cell()) / 2);
-      if (TS.measure) {
-        TS.measure = [d.sx + (t.size * cell()) / 2, d.sy + (t.size * cell()) / 2, ...tc(t)];
-        if (TS.measure[0] === TS.measure[2] && TS.measure[1] === TS.measure[3]) TS.measure = null;
-        else
-          setTimeout(() => {
-            if (!TS.drag) {
-              TS.measure = null;
-              draw();
-            }
-          }, 1200);
-      }
-      TS.dirtyVis = true;
-      save();
-      draw();
+      if (!held) fin();
     }
     if (d.light) save();
     if (d.snd) T.amb.up(d);

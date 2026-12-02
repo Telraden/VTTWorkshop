@@ -81,7 +81,7 @@ function initSide({ state, go, render, TABS }) {
         ${['Классы', 'Народы']
           .map(
             g =>
-              `<h4>Картина: ${g.toLowerCase()}</h4><div class="chs-bgs chs-art">${SHEET_ART.filter(a => a.group === g)
+              `<h4>${g === 'Классы' ? 'АвПП: классы' : 'АвПП: расы'}</h4><div class="chs-bgs chs-art">${SHEET_ART.filter(a => a.group === g)
                 .map(
                   a =>
                     `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
@@ -125,8 +125,39 @@ function initSide({ state, go, render, TABS }) {
     mode = m;
     draw();
   };
+  // мелкий попап у плитки фона: палитра «Оригинал» или «Холодная»
+  const palOff = e => {
+    const m = document.getElementById('chsPal');
+    if (m && !m.contains(e.target)) palClose();
+  };
+  function palClose() {
+    const m = document.getElementById('chsPal');
+    if (m) m.remove();
+    document.removeEventListener('pointerdown', palOff, true);
+  }
+  function palPop(tile) {
+    palClose();
+    if (!tile || !c()) return;
+    const r = tile.getBoundingClientRect(),
+      cur = c().bgPal === 'cold' ? 'cold' : '',
+      m = h(
+        `<div id="chsPal" class="chs-pal" role="group" aria-label="Палитра фона"><small>Палитра</small><button type="button" data-sdpal=""${cur ? '' : ' class="on"'}>Оригинал</button><button type="button" data-sdpal="cold"${cur ? ' class="on"' : ''}>Холодная</button></div>`
+      );
+    document.body.append(m);
+    m.style.left = Math.max(8, Math.min(r.left, innerWidth - 220)) + 'px';
+    m.style.top = Math.min(r.bottom + 6, innerHeight - 52) + 'px';
+    setTimeout(() => document.addEventListener('pointerdown', palOff, true), 0);
+  }
   document.addEventListener('click', async e => {
     const t = e.target;
+    if (t.closest && t.closest('[data-sdpal]') && c()) {
+      const b = t.closest('[data-sdpal]');
+      c().bgPal = b.dataset.sdpal === 'cold' ? 'cold' : undefined;
+      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
+      palClose();
+      await save();
+      return render();
+    }
     if (!t.closest) return;
     // портрет в шапке листа
     if (t.closest('[data-chside]') && c()) return open(mode === 'char' ? '' : 'char');
@@ -177,23 +208,26 @@ function initSide({ state, go, render, TABS }) {
     if (ds.sdtheme) {
       c().theme = ds.sdtheme;
       setTheme(c().theme, c().colors);
-      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim);
+      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
       return save();
     }
     if (ds.sdbg !== undefined) {
       // «Авто» — фон по классу и расе; «Нет» — без фона совсем; иначе выбранный фон (он главнее автоматического)
       c().bg = ds.sdbg === 'auto' ? '' : ds.sdbg || '';
       c().bgOff = ds.sdbg === '' ? true : undefined;
-      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim);
+      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
       // лист перерисовывается: автофон GURPS и АвПП включается или уходит
       await save();
-      return render();
+      await render();
+      // у картинки (не градиента и не «Нет») — мелкий выбор палитры: оригинал или наш холодный тон
+      if (!String(ds.sdbg).startsWith('g:') && ds.sdbg !== '') palPop(t.closest('[data-sdbg]'));
+      return;
     }
     if (ds.sdbgpick) {
       const img = await api.imgPick();
       if (!img) return;
       c().bg = await shrinkImg(img);
-      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim);
+      setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
       return save();
     }
     if (ds.sdpic) {
@@ -208,7 +242,7 @@ function initSide({ state, go, render, TABS }) {
     const t = e.target;
     if (!t.dataset || !t.dataset.sddim || !c()) return;
     c().bgDim = Number(t.value);
-    setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim);
+    setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
   });
   document.addEventListener('change', e => {
     if (e.target.dataset && e.target.dataset.sddim && c()) save(false);

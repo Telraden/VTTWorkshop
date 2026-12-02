@@ -151,6 +151,132 @@ const TYPES = {
       ['fireplace', 'wall', { opt: 1 }],
     ],
   ],
+  // комнаты подземелья
+  greathall: [
+    'Большой зал',
+    'stone',
+    [
+      ['fireplace', 'wall', { outer: 1 }],
+      ['table', 'grid'],
+      ['bench', 'around', 2],
+      ['barrel', 'corner'],
+      ['barrel', 'corner', { opt: 1 }],
+      ['chest', 'wall', { opt: 1 }],
+    ],
+  ],
+  guard: [
+    'Караулка',
+    'stone',
+    [
+      ['table', 'center'],
+      ['bench', 'around', 2],
+      ['rack', 'wall'],
+      ['rack', 'wall', { opt: 1 }],
+      ['bunk', 'wall', { opt: 1 }],
+      ['chest', 'wall', { opt: 1 }],
+      ['barrel', 'corner'],
+    ],
+  ],
+  armory: [
+    'Оружейная',
+    'stone',
+    [
+      ['rack', 'wall'],
+      ['rack', 'wall'],
+      ['rack', 'wall'],
+      ['workbench', 'wall'],
+      ['chest', 'wall'],
+      ['anvil', 'center', { opt: 1 }],
+    ],
+  ],
+  prison: [
+    'Темница',
+    'stone',
+    [
+      ['bunk', 'wall'],
+      ['bunk', 'wall'],
+      ['bench', 'wall', { opt: 1 }],
+      ['sack', 'corner'],
+      ['barrel', 'corner', { opt: 1 }],
+      ['rubble', 'corner', { opt: 1 }],
+    ],
+  ],
+  treasury: [
+    'Сокровищница',
+    'ornate',
+    [
+      ['chest', 'wall'],
+      ['chest', 'wall'],
+      ['chest', 'wall'],
+      ['chest', 'corner'],
+      ['crate', 'corner', { opt: 1 }],
+      ['rug', 'center'],
+    ],
+  ],
+  lab: [
+    'Лаборатория',
+    'stone',
+    [
+      ['workbench', 'wall'],
+      ['workbench', 'wall'],
+      ['bookshelf', 'wall'],
+      ['cauldron', 'wall', { opt: 1 }],
+      ['table', 'center'],
+      ['stool', 'around', 2],
+      ['barrel', 'corner', { opt: 1 }],
+    ],
+  ],
+  crypt: [
+    'Склеп',
+    'stone',
+    [
+      ['altar', 'head', { opt: 1 }],
+      ['chest', 'wall', { opt: 1 }],
+      ['rubble', 'corner', { opt: 1 }],
+    ],
+  ],
+  ossuary: [
+    'Костница',
+    'dirt',
+    [
+      ['rubble', 'corner', { mat: 'bones' }],
+      ['rubble', 'corner', { mat: 'bones' }],
+      ['rubble', 'corner', { mat: 'bones', opt: 1 }],
+      ['crate', 'wall', { opt: 1 }],
+    ],
+  ],
+  lair: [
+    'Логово',
+    'dirt',
+    [
+      ['rubble', 'corner', { mat: 'bones' }],
+      ['rubble', 'corner'],
+      ['light-firepit', 'center', { opt: 1 }],
+      ['sack', 'wall', { opt: 1 }],
+      ['chest', 'wall', { opt: 1 }],
+    ],
+  ],
+  mine: [
+    'Выработка',
+    'dirt',
+    [
+      ['crate', 'corner'],
+      ['barrel', 'corner'],
+      ['rubble', 'corner', { mat: 'mine' }],
+      ['rubble', 'corner', { mat: 'mine', opt: 1 }],
+      ['workbench', 'wall', { opt: 1 }],
+      ['anvil', 'center', { opt: 1 }],
+    ],
+  ],
+  sewer: [
+    'Сток',
+    'stone',
+    [
+      ['rubble', 'corner'],
+      ['barrel', 'corner', { opt: 1 }],
+      ['crate', 'wall', { opt: 1 }],
+    ],
+  ],
   bridge: [
     'Рубка',
     'metal',
@@ -199,11 +325,17 @@ function furnishRoom(type, rect, c, opt = {}) {
     outer = opt.outer || { top: 1, right: 1, bottom: 1, left: 1 };
   // проходы перед дверями
   for (const d of opt.doors || []) busy.push([d.x - c * 0.9, d.y - c * 0.9, d.x + c * 0.9, d.y + c * 0.9, 'door']);
+  // занятые места снаружи: колонны, саркофаги, предметы соседних частей комнаты
+  for (const q of opt.busy || []) busy.push(q);
+  // мелочь (бочки, ящики, мешки, обломки, табуреты) лежит с небольшим наклоном, не кратным 90°; мебель стоит строго по стенам
+  const CLUTTER = new Set(['barrel', 'crate', 'sack', 'rubble', 'stool', 'washtub', 'cauldron']);
+  let curMat = '';
   const fits = (a, b, w, h) =>
     a >= x0 + m &&
     b >= y0 + m &&
     a + w <= x1 - m &&
     b + h <= y1 - m &&
+    (!opt.inside || opt.inside(a, b, w, h)) &&
     !busy.some(q => a < q[2] && a + w > q[0] && b < q[3] && b + h > q[1]);
   const size = (id, face) => {
     const P = Props.propOf(id);
@@ -215,13 +347,29 @@ function furnishRoom(type, rect, c, opt = {}) {
     const [w, h] = size(id, face);
     busy.push([a - c * 0.05, b - c * 0.05, a + w + c * 0.05, b + h + c * 0.05, id]);
     const S = Math.max(...Props.propOf(id)[2]) * c,
-      t = Props.make(id, a + w / 2 - S / 2, b + h / 2 - S / 2, { mat: style, face });
+      t = Props.make(id, a + w / 2 - S / 2, b + h / 2 - S / 2, { mat: curMat || style, face });
     if (!t) return null;
+    if (CLUTTER.has(id)) t.jit = Math.round((R() - 0.5) * (extra.side ? 14 : 30));
     Object.assign(t, extra);
     out.push(t);
     return { t, a, b, w, h, face };
   };
   const snap = v => Math.round(v / (c / 4)) * (c / 4);
+  // спина предмета у стены должна упираться в настоящую стену (за краем прямоугольника — не пол): у креста, Г-образной и круглой комнаты
+  // край части комнаты бывает проходом внутри комнаты
+  const backWall = (s, a, b, w, h) => {
+    if (!opt.floorAt) return true;
+    const d = c * 0.3,
+      P =
+        s === 'top'
+          ? [0.2, 0.5, 0.8].map(k => [a + w * k, b - d])
+          : s === 'bottom'
+            ? [0.2, 0.5, 0.8].map(k => [a + w * k, b + h + d])
+            : s === 'left'
+              ? [0.2, 0.5, 0.8].map(k => [a - d, b + h * k])
+              : [0.2, 0.5, 0.8].map(k => [a + w + d, b + h * k]);
+    return P.every(([x, y]) => !opt.floorAt(x, y));
+  };
   let lastCenter = null,
     lastBed = null;
   const tryWall = (id, outerOnly) => {
@@ -239,7 +387,7 @@ function furnishRoom(type, rect, c, opt = {}) {
         const v = snap(along[0] + (((start + k) % (n + 1)) * (along[1] - along[0])) / Math.max(1, n)),
           a = s === 'left' ? x0 + m : s === 'right' ? x1 - m - w : v,
           b = s === 'top' ? y0 + m : s === 'bottom' ? y1 - m - h : v;
-        if (fits(a, b, w, h)) return put(id, a, b, face, { side: s });
+        if (fits(a, b, w, h) && backWall(s, a, b, w, h)) return put(id, a, b, face, { side: s });
       }
     }
     return null;
@@ -249,6 +397,7 @@ function furnishRoom(type, rect, c, opt = {}) {
       n = typeof arg === 'number' ? arg : 1;
     if (!Props.propOf(id)) continue;
     if (o.opt && R() < 0.4) continue;
+    curMat = o.mat || '';
     if (rule === 'wall') {
       const r = (o.outer && tryWall(id, true)) || tryWall(id, false);
       if (id === 'bed' || id === 'bunk') lastBed = r;
@@ -281,6 +430,7 @@ function furnishRoom(type, rect, c, opt = {}) {
         }
         continue;
       }
+      if (rule === 'head' && opt.floorAt && !backWall('top', cx - w / 2, y0 + m + c * 0.6, w, h)) continue;
       for (let k = 0; k < 24; k++) {
         const dx = k ? (R() - 0.5) * (x1 - x0) * 0.5 : 0,
           dy = k ? (R() - 0.5) * (y1 - y0) * 0.5 : 0,

@@ -679,3 +679,61 @@ select option { line-height: 1.4; }
 .gu-bl { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
 .gu-bl button { display: flex; justify-content: space-between; width: 100%; padding: .4rem .5rem; background: none; border: 0; border-bottom: 1px solid var(--c-line); color: var(--c-text); cursor: pointer; font: inherit; text-align: left; }
 .gu-bl button:hover { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 12%, transparent); }
+
+/* таблицы случайностей: без выбранной таблицы — одна колонка (справа нечего показывать), кнопки ровной сеткой */
+.rt.one { grid-template-columns: 1fr; }
+.rt.one > :not(.rt-side) { display: none; }
+.rt-side .rt-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.rt-side .rt-tools .btn { justify-content: center; width: 100%; min-height: 2rem; }
+.rt-side .rt-l { max-height: 26vh; }
+
+/* Картограф: превью текстур (материалы пола и узоры областей) */
+.mm-tex summary { cursor: pointer; margin: 4px 0; font-size: .85rem; }
+.mm-tex select { width: 100%; margin: 4px 0; }
+.mm-texs { grid-template-columns: repeat(5, 1fr); max-height: 260px; overflow: auto; }
+.mm-texs .mm-spr { padding: 2px; }
+.mm-texs .mm-spr img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 3px; }
+
+/* окно → вкладка: строка вкладок подсвечивается, пока окно тащат к ней */
+#tabs.wd-hot { outline: 2px dashed var(--c-accent, #2fb8ff); outline-offset: -2px; background: color-mix(in srgb, var(--c-accent, #2fb8ff) 14%, transparent); }
+.wd-hint { position: fixed; z-index: 3000; padding: .35rem .7rem; border-radius: 8px; background: var(--c-accent, #2fb8ff); color: #04202b; font-weight: 600; font-size: .85rem; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.qw-h [data-wdtab] { flex: none; }
+
+/* Картограф: переключатель ракурса «рисунок / сверху» у мебели, света и обломков */
+.mm-seg { display: flex; gap: 0; margin: 6px 0; border: 1px solid var(--ln); border-radius: var(--r-sm); overflow: hidden; }
+.mm-seg button { flex: 1; padding: 5px 6px; background: transparent; color: inherit; border: 0; cursor: pointer; font: inherit; font-size: .85rem; }
+.mm-seg button + button { border-left: 1px solid var(--ln); }
+.mm-seg button.on { background: color-mix(in srgb, var(--c-turquoise, #34d6c8) 28%, transparent); font-weight: 600; }
+.mm-blk-in { margin-top: 6px; }
+
+/* вложенные карты: крошки в Картографе, блок «масштаб карты» на столе */
+.mm-crumbs { margin: 6px 0; font-size: .85rem; line-height: 1.6; }
+.mm-crumb, .tb-nest-c { background: none; border: 0; padding: 0 2px; color: var(--c-turquoise, #34d6c8); cursor: pointer; font: inherit; text-decoration: underline dotted; }
+.mm-nest .row { margin-top: 4px; }
+.tb-nest { position: absolute; right: 12px; bottom: 12px; z-index: 7; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: min(46vw, 420px); padding: 6px 8px; border: 1px solid var(--ln); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--c-bg, #0d1418) 88%, transparent); backdrop-filter: blur(4px); font-size: .8rem; }
+.tb-nest-cr { text-align: right; line-height: 1.5; }
+.tb-nest-b { display: flex; gap: 4px; }
+.tb-nest-b .tb-ib { width: 2rem; height: 2rem; font-size: 1.2rem; }
+.tb-nest-l { list-style: none; margin: 0; padding: 0; text-align: right; }
+
+/* «⋯» в строке вкладок листа: список вкладок — всплывающая панель поверх листа, а не позади него */
+.stabs-m[open] > .stabs-l { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 190px; max-height: min(60vh, 420px); overflow: auto; display: grid; gap: .1rem; padding: .5rem .6rem; background: var(--c-surface, var(--bg)); border: 1px solid var(--ln); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+.stabs-m:not([open]) > .stabs-l { display: none; }
+.stabs { z-index: 30; }
+
+/* ячейки стресса, брони и маны: цифра по центру и в HTML-файле, где ячейка — span, а не кнопка */
+.pip { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; line-height: 1; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.pip.box { display: inline-flex; }
+
+/* техники класса в окне подбора заклинаний (свой класс строки, чтобы не считаться заклинанием) */
+.sb-trow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: .4rem .5rem; border-bottom: 1px solid var(--c-line, rgba(255,255,255,.08)); }
+.sb-trow.off { opacity: .6; }
+.sb-trow.kn { opacity: .75; }
+.sb-tech { margin-top: .6rem; }
+.sb-tech h4 { margin: .2rem 0; }
+
+/* палитра фона листа: «Холодная» — наш холодный тон поверх картинки (цвет класса сохраняется в яркости), «Оригинал» — как нарисовано */
+.chs-pal { position: fixed; z-index: 90; display: flex; gap: .3rem; align-items: center; padding: .35rem .45rem; background: var(--c-surface, #101820); border: 1px solid var(--ln, #2a3a4d); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+.chs-pal small { color: var(--mu, #8aa); margin-right: .2rem; }
+.chs-pal button { padding: .25rem .6rem; border-radius: 999px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: var(--tx, #e6f4fa); cursor: pointer; font: inherit; }
+.chs-pal button.on { border-color: var(--ac, #2fb8ff); color: var(--ac, #2fb8ff); }

@@ -492,10 +492,10 @@ async function wizard(root, S, c, save, rerender) {
                       ? `КД +${e.ac}, прочность ${e.hardness}`
                       : e.type
               } · ${e.lvl} ур. · массивность ${e.bulk === 0.1 ? 'L' : e.bulk}</small>\
-              </button><button type="button" class="btn ghost sm g-buy" data-pebuy="${e.id}">Купить</button></li>`
+              </button><button type="button" class="btn ghost sm g-buy" data-pebuy="${e.id}">Купить</button><button type="button" class="btn ghost sm g-buy" data-pecart="${e.id}" title="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`
         )
         .join('')}\
-      </ul>\
+      </ul>${G$.Cart ? G$.Cart.html(S, c, () => save(true)) : ''}\
       </section></div>`;
   }
   if (step === 'done')
@@ -650,6 +650,17 @@ async function wizard(root, S, c, save, rerender) {
       takeItem(L, d, ds.peadd, 1);
       toast('Добавлено');
       return save(true);
+    }
+    if (ds.pecart) {
+      const x = L.equipment.find(y => y.id === ds.pecart);
+      return G$.Cart.add(S, c, {
+        key: x.id,
+        item: x,
+        name: x.name,
+        price: G$.Shop.cost(S, c, x),
+        qty: 1,
+        give: (c2, q) => takeItem(L, c2.data, x.id, q),
+      });
     }
     if (ds.pebuy) {
       const x = L.equipment.find(y => y.id === ds.pebuy);

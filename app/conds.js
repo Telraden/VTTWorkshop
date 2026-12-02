@@ -457,6 +457,9 @@ const Conds = (() => {
   const get = h => (h && (h.conds = h.conds || [])) || [];
   // приостановленное состояние (off) не действует, но остается со своим сроком и ступенью
   const has = (h, id) => get(h).find(x => x.id === id && !x.off);
+  // состояния с уроном каждый ход: формула (c.dmg) и вид урона (c.dtype) вводятся в окне срока; бросает turn.js через ongoing.js
+  const ONGOING = new Set(['burning', 'bleeding', 'persistent', 'poisoned', 'suffocating']);
+  const ongoing = id => ONGOING.has(id);
   function add(eng, h, id) {
     const d = def(eng, id),
       L = get(h),
@@ -728,7 +731,11 @@ const Conds = (() => {
         ([k, n]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${n}</option>`
       ).join(
         ''
-      )}</select></label><label class="f">Сколько<input type="number" min="1" data-durn value="${Number(d.n || c.rounds) || 1}"></label><div class="row gap"><button type="button" class="btn" data-durok>Готово</button></div>`,
+      )}</select></label><label class="f">Сколько<input type="number" min="1" data-durn value="${Number(d.n || c.rounds) || 1}"></label>${
+        ongoing(c.id)
+          ? `<label class="f" title="Бросается сам в начале хода носителя (PF2 — в конце хода) и проходит как урон; пусто — только напоминание">Урон каждый ход<input data-durd value="${esc(c.dmg || '')}" placeholder="например, 1d6"></label><label class="f">Вид урона<input data-durt value="${esc(c.dtype || '')}" placeholder="огонь, яд…"></label>`
+          : ''
+      }<div class="row gap"><button type="button" class="btn" data-durok>Готово</button></div>`,
       'pop-w'
     );
     box.addEventListener('click', e => {
@@ -737,6 +744,14 @@ const Conds = (() => {
         n = Math.max(1, Number($('[data-durn]', box).value) || 1);
       delete c.dur;
       c.rounds = 0;
+      if (ongoing(c.id)) {
+        const dd = $('[data-durd]', box),
+          dt = $('[data-durt]', box);
+        if (dd && dd.value.trim()) c.dmg = dd.value.trim();
+        else delete c.dmg;
+        if (dt && dt.value.trim()) c.dtype = dt.value.trim();
+        else delete c.dtype;
+      }
       if (k === 'rounds') c.rounds = n;
       else if (k === 'min' || k === 'hour') c.dur = { n, unit: k, exp: now + n * (k === 'hour' ? 60 : 1), now };
       else if (k === 'combat') c.dur = { n: 1, unit: 'combat' };
@@ -931,6 +946,7 @@ const Conds = (() => {
     def,
     get,
     has,
+    ongoing,
     add,
     remove,
     fx,

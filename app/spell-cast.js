@@ -5,7 +5,7 @@
 // счетчик персонажа (`d.res`, например Мана или Ярость АвПП); выбор запоминается у заклинания: `s.spend = { res, n }`.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { HTM, askOk, askText, esc, sign, toast, uid } from './util.js';
+import { HTM, askOk, askText, esc, rollExpr, sign, toast, uid } from './util.js';
 import { spellDmg, dmgFor, costCut } from './spell-dmg.js';
 
 const TN = { burn: 'ожог', cr: 'дробящий', imp: 'колющий', cor: 'коррозия', tox: 'токсичный', cut: 'рубящий', pi: 'прокалывающий' };
@@ -75,6 +75,16 @@ function resOf(D, s) {
     n: sp.n != null && sp.n !== '' ? Math.max(0, Number(sp.n) || 0) : null,
     pool: pl,
   };
+}
+// техника заклинания (Plant Spells): цена родителя плюс надбавка из книги (s.extra); свое число в «ресурсе» важнее
+function techCost(D, s) {
+  if (s.spend && s.spend.n != null && s.spend.n !== '') return Math.max(0, Number(s.spend.n) || 0);
+  if (s.extra == null) return null;
+  const df = s.default || {},
+    par = (D.spells || []).find(x => x.name === df.name || x.en === df.name);
+  if (!par) return null;
+  const rg = costRange(par, G$.GURPS4.calc(D).magery || 0);
+  return (rg ? (rg.fixed != null ? rg.fixed : rg.min) : 0) + Number(s.extra);
 }
 const resName = (D, k) => (k === 'fp' || !k ? 'ЕУ' : k);
 // сколько заплатить за бросок: energy — вложенная энергия (переменная цена) или фиксированная цена; lvl — умение
@@ -185,6 +195,62 @@ function lookup(cid, key) {
   const ch = chOf(cid);
   return ch && ch.data && (ch.data.spells || []).find(x => (x.en || x.name) === key || x.name === key);
 }
+// ---------- до броска: хватает ли ресурса ----------
+// Не хватает — предупреждение с вопросом, а не молчаливый ноль: «Да» — бросок идет как обычно (ЕУ уйдут в ЕЖ по правилам, у
+// счетчика остаток станет 0), «Нет» — броска нет. Нужная цена — минимум на успехе (с учетом скидки за умение); перехватывается
+// нажатие до общего обработчика бросков, повторное нажатие после «Да» помечено и проходит без вопроса.
+function shortOf(sp, scope) {
+  const ch = chOf(sp.cid);
+  if (!ch || !ch.data || !sp.pay) return null;
+  const D = ch.data,
+    G = G$.GURPS4,
+    s = lookup(sp.cid, sp.sk || sp.sd) || {},
+    inp = scope && scope.querySelector ? scope.querySelector('[data-en]') : null,
+    energy = inp ? Math.max(Number(inp.min) || 0, Math.min(Number(inp.max) || 99, Number(inp.value) || 1)) : null,
+    full = sp.pay.n != null ? Number(sp.pay.n) : energy != null ? energy : sp.pay.fixed != null ? Number(sp.pay.fixed) : 0,
+    K = G.calc(D),
+    blocking = /block/i.test(String(s.spell_class || '')) && !/regular/i.test(String(s.spell_class || '')),
+    lvl = s.name ? levelOf(D, s, K) : null,
+    need = Math.max(0, full - (blocking ? 0 : costCut(lvl || 0))),
+    ro = resOf(D, s);
+  if (!need) return null;
+  let avail;
+  if (ro.res === 'fp') avail = Number(K.fpCur);
+  else {
+    const r = (D.res || []).find(x => x.name === ro.res);
+    if (!r) return null;
+    avail = Number(r.v) || 0;
+  }
+  return avail < need ? { need, avail, res: resName(D, ro.res), fp: ro.res === 'fp' } : null;
+}
+document.addEventListener(
+  'click',
+  e => {
+    const b = e.target.closest && e.target.closest('[data-wroll]');
+    if (!b || b.dataset.spOk || b.closest('.editing')) return;
+    let sp;
+    try {
+      sp = JSON.parse(b.dataset.wroll);
+    } catch (err) {
+      return;
+    }
+    if (!sp.pay || !sp.spell || e.shiftKey) return;
+    const w = shortOf(sp, b.closest('[data-sprow]'));
+    if (!w) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    askOk(
+      `«${sp.title}»: не хватает ресурса «${w.res}» — нужно ${w.need}, есть ${w.avail}.${w.fp ? ' Недостающее уйдет в ЕЖ (Basic Set, с. 426).' : ''} Сотворить всё равно?`,
+      'Сотворить'
+    ).then(yes => {
+      if (!yes) return;
+      b.dataset.spOk = '1';
+      b.click();
+      delete b.dataset.spOk;
+    });
+  },
+  true
+);
 // ---------- после броска: списание ресурса ----------
 function after(spec, verdict) {
   if (!spec || !spec.pay || !spec.spell) return;
@@ -211,6 +277,7 @@ function after(spec, verdict) {
     pay = full > 0 ? 1 : 0;
     why = 'провал — 1 энергия';
   }
+  offerBlast(spec, s, ok);
   if (!pay) return pay === 0 && why ? note(ch, `${spec.title}: ${why}`) : undefined;
   const ro = resOf(D, s),
     S = G$.Sys.now(ch.system);
@@ -225,6 +292,26 @@ function after(spec, verdict) {
     note(ch, `${spec.title}: −${pay} ${r.name} (${why})${was < pay ? '; не хватило ' + (pay - was) : ''}; осталось ${r.v}`);
   }
   persist(ch);
+}
+// взрывные заклинания бьют без отдельного броска попадания: после успешного сотворения предлагается нанести урон отмеченным целям
+// (полный — для цели в центре; для остальных он делится по расстоянию, как в описании заклинания)
+async function offerBlast(spec, s, ok) {
+  const { applyHurt, hurtTargets } = await import('./dmg-apply.js');
+  if (!ok || !spec.sd || !spec.dmg) return;
+  const info = spellDmg(s);
+  if (!info || !info.boom) return;
+  const m = /^([0-9dD+-]+)\s*(\S+)?/.exec(String(spec.dmg).trim());
+  if (!m || !hurtTargets().length) return;
+  let n = 0;
+  try {
+    n = rollExpr(m[1].replace(/d(?!\d)/g, 'd6')).total;
+  } catch (err) {
+    return;
+  }
+  if (!(n > 0)) return;
+  if (!(await askOk(`«${spec.title}»: взрыв, урон ${m[1]} = ${n}${m[2] ? ' (' + m[2] + ')' : ''}. Нанести отмеченным целям?`, 'Нанести')))
+    return;
+  applyHurt(n, { g: 1, type: m[2] || '', div: 1, loc: 'torso' });
 }
 // персонаж: открытый лист, стол или окно персонажа
 const chOf = cid => (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Quick.charOf ? G$.Quick.charOf(cid) : null);
@@ -461,7 +548,7 @@ function winHtml(S, c) {
             spell: 1,
             sk: s.name,
             tech: 1,
-            pay: { res: ro.res, fixed: null, n: ro.n, full: ro.n || 0 },
+            pay: { res: ro.res, fixed: null, n: ro.n != null ? ro.n : techCost(D, s), full: (ro.n != null ? ro.n : techCost(D, s)) || 0 },
           };
         return `<div class="sp-row"><span class="sp-n">${esc(s.name)}</span><span class="sp-ctl"><button type="button" class="roll" data-wroll='${jq(spec)}'>${r.lvl + m}</button><button type="button" class="ib sp-res${ro.n != null ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(c.id)}" title="Ресурс: ${esc(resName(D, ro.res))}${ro.n != null ? ', ' + ro.n : ''}">⚡</button></span></div>`;
       })
@@ -487,4 +574,5 @@ document.addEventListener(
 );
 const SpellCast = { rowSpecs, controls, prep, after, pickSpend, winHtml, costRange, resOf, persist, poolOf, poolSel, groupHead };
 reg({ SpellCast: () => SpellCast });
+SpellCast.techCost = techCost;
 export { SpellCast };

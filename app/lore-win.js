@@ -1,0 +1,161 @@
+import { G$, reg } from './reg.js';
+import { HTM, esc, icon, toast } from './util.js';
+import { Secrets } from './lore-secrets.js';
+// Окно записи лора поверх любого экрана (стол, чат, хроника): то, что раньше уводило со стола на экран «Лор»
+// (новая запись, открыть запись), теперь открывается окном с редактором, а стол остается на месте.
+// Lore.openWindow({ book, id }) — открыть запись; Lore.openWindow({ book, new: { title, cat, text, gm } }) — создать и открыть.
+// Поля: название, раздел, «Показывать игрокам», текст с секретами (как в «Лоре»). Сохраняется сразу при вводе.
+// Положение и размер окна помнятся (kv «lore-win»). «В Лоре» открывает экран «Лор» отдельным окном приложения.
+// VTT Workshop © Sardor Isakhodjaev
+
+let geo = null;
+if (window.api && api.kvGet)
+  api
+    .kvGet('lore-win', null)
+    .then(g => g && (geo = g))
+    .catch(() => {});
+const win = () => document.querySelector('.lw-win');
+const saveGeo = () => {
+  const w = win();
+  if (!w) return;
+  const r = w.getBoundingClientRect();
+  geo = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+  if (window.api && api.kvSet) api.kvSet('lore-win', geo);
+};
+let geoT = 0;
+function close() {
+  const w = win();
+  if (!w) return;
+  saveGeo();
+  w.remove();
+}
+function draw(w, B, p) {
+  const cats = [
+    ...new Set([
+      ...(B.cats || []).map(x => (typeof x === 'string' ? x : x && x.name)).filter(Boolean),
+      ...(B.pages || []).map(x => x.cat).filter(Boolean),
+    ]),
+  ];
+  w.dataset.book = B.id;
+  w.dataset.page = p.id;
+  w.querySelector('.qw-nm').textContent = p.title || 'Запись';
+  w.querySelector('.lw-b').innerHTML =
+    HTM`<div class="row gap lw-top"><label class="f grow">Название<input data-lwt value="${esc(p.title || '')}"></label>\
+      <label class="f">Раздел<input data-lwc list="lw-cats" value="${esc(p.cat || '')}" placeholder="например, Журнал"></label></div>\
+      <datalist id="lw-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>\
+      <label class="chk small"><input type="checkbox" data-lwp${p.gm ? '' : ' checked'}><span>Показывать игрокам (иначе только ведущему)</span></label>\
+      <div class="lr-ed tx-ed lw-ed" contenteditable="true" spellcheck="true" lang="ru" data-lwe>${Secrets.expand(p, 'edit') || '<p></p>'}</div>\
+      <p class="muted small">Ссылка на страницу: [[Название]] или [[Название|текст]]. Сохраняется сразу.</p>`;
+  const ed = w.querySelector('[data-lwe]');
+  ed.addEventListener('input', () => {
+    Secrets.store(p, ed);
+    stamp(p);
+  });
+  ed.focus();
+}
+const stamp = p => {
+  p.updated = new Date().toISOString();
+  G$.Lore.persist();
+  const s = win() && win().querySelector('.lw-st');
+  if (s) s.textContent = 'Сохранено';
+};
+async function open(o = {}) {
+  const L = G$.Lore;
+  if (!L) return null;
+  await L.ensure();
+  let B = L.book(o.book),
+    p = null;
+  if (!B && !o.book) B = (L.books().find(b => b.kind === 'campaign') || {}).id && L.book(L.books().find(b => b.kind === 'campaign').id);
+  if (!B) return toast('Книга не найдена: создай книгу кампании в «Лоре»', 'bad');
+  if (o.new) {
+    p = L.addPage(B.id, o.new);
+  } else {
+    p = (B.pages || []).find(x => x.id === o.id);
+    if (!p) return toast('Запись не найдена', 'bad');
+  }
+  let w = win();
+  if (!w) {
+    w = document.createElement('section');
+    w.className = 'qwin lw-win';
+    w.setAttribute('role', 'dialog');
+    w.setAttribute('aria-label', 'Запись лора');
+    const g = geo || {},
+      W = Math.min(g.w || 640, innerWidth - 16),
+      H = Math.min(g.h || 560, innerHeight - 16),
+      X = Math.max(0, Math.min(innerWidth - Math.min(W, 120), g.x != null ? g.x : Math.round((innerWidth - W) / 2))),
+      Y = Math.max(0, Math.min(innerHeight - 60, g.y != null ? g.y : 80));
+    w.style.cssText = `left:${X}px;top:${Y}px;width:${W}px;height:${H}px;z-index:75`;
+    w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-lwgo="1" title="Открыть в «Лоре» (отдельное окно)">${icon('u-lore')}</button><button type="button" class="x" data-lwx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body lw-b"></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('pointerdown', () => (w.style.zIndex = '76'));
+    w.querySelector('.qw-h').addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const r = w.getBoundingClientRect(),
+        ox = e.clientX - r.left,
+        oy = e.clientY - r.top;
+      const mv = ev => {
+        w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
+        w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        saveGeo();
+      };
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+    });
+    if (window.ResizeObserver) {
+      let first = true;
+      new ResizeObserver(() => {
+        if (first) return (first = false);
+        clearTimeout(geoT);
+        geoT = setTimeout(saveGeo, 250);
+      }).observe(w);
+    }
+  }
+  draw(w, B, p);
+  return p;
+}
+document.addEventListener('click', e => {
+  const w = e.target.closest && e.target.closest('.lw-win');
+  if (!w) return;
+  if (e.target.closest('[data-lwx]')) return close();
+  if (e.target.closest('[data-lwgo]')) {
+    const b = w.dataset.book,
+      id = w.dataset.page;
+    if (G$.flushAll) G$.flushAll({ final: false });
+    return api.winOpen({ view: 'lore', loreBook: b, lorePage: id, title: 'Лор' });
+  }
+});
+document.addEventListener('input', e => {
+  const w = e.target.closest && e.target.closest('.lw-win');
+  if (!w || !G$.Lore) return;
+  const B = G$.Lore.book(w.dataset.book),
+    p = B && (B.pages || []).find(x => x.id === w.dataset.page);
+  if (!p) return;
+  if (e.target.matches('[data-lwt]')) {
+    p.title = e.target.value;
+    w.querySelector('.qw-nm').textContent = p.title || 'Запись';
+    return stamp(p);
+  }
+  if (e.target.matches('[data-lwc]')) {
+    p.cat = e.target.value.trim();
+    return stamp(p);
+  }
+});
+document.addEventListener('change', e => {
+  const w = e.target.closest && e.target.closest('.lw-win');
+  if (!w || !e.target.matches('[data-lwp]') || !G$.Lore) return;
+  const B = G$.Lore.book(w.dataset.book),
+    p = B && (B.pages || []).find(x => x.id === w.dataset.page);
+  if (!p) return;
+  p.gm = !e.target.checked;
+  stamp(p);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && win() && !document.querySelector('#mdl') && !document.querySelector('.trf-win:hover')) close();
+});
+const LoreWin = { open, close, win };
+reg({ LoreWin: () => LoreWin });
+export { LoreWin };
