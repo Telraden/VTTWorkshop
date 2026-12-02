@@ -567,3 +567,6 @@
 - Фильтры заклинаний в компендиуме (`rules-compendium.js`): метаданные `meta(e)` — `col`, `scl`, `df`; «Требования» считает `preOk(e)` через `GURPS4.spellPre` для открытого персонажа.
 - `avpp-pick.js` (`AvPick.open({ S, d, set, cur, done })`): окно тотема (по одному стартовому на стихию из `rules.startTotem`) и окно заклинания (список `classSpells(S, d).ok`, по школам, требования `spellPre`). Мастер (`wizard-gurps.js`, кнопка `data-avpickopen`) пишет выбор в `d.origin.pick[i]` и вызывает `applyOrigin`, как прежний список.
 - Уровни Дарованной силы Друида для Plant Spells — `learn.need` в `avpp.json`.
+- Запас сил (`reservesOf`, `syncReserves` в `engine-gurps.js`): счетчики в `d.res` с пометкой `rsv`; общие ЕУ (`calc().fp`) от черты не растут. Пулы заклинаний — `spell-cast.js` (`resOf`: s.spend → ресурс пула → запас класса → ЕУ; `poolsDialog`, `poolSel`). Дополнения библиотеки GCS — `spells-plant.json`, `skills-extra.json`, `traits-extra.json` (loader в `lib()`).
+- Профессии АвПП: поле `tools` (названия предметов) в данных; `avpp-craft.js` `toolKey` — без инструментов профессии −5.
+

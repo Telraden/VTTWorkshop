@@ -101,6 +101,64 @@ const { chromium } = require('playwright');
   );
   ok('у профессий есть инструменты в данных (10 профессий)', r.profs === 10, String(r.profs));
   ok('цена набора кузнеца: $600 по курсу 0,25 = 150 с', r.price === 150, String(r.price));
+  // пулы заклинаний: ресурс пула списывается сам; свой выбор у заклинания важнее; запас по умолчанию — классовый
+  const pl = await p.evaluate(async () => {
+    const A = await VTT.Sys.get('avpp'),
+      L = await GURPS4.lib(A),
+      sp = JSON.parse(JSON.stringify(L.spells.find(s => s.name === 'Fireball')));
+    delete sp.src;
+    sp.points = 8;
+    const mg = JSON.parse(JSON.stringify(L.traits.find(t => /^Magery/.test(t.name))));
+    delete mg.src;
+    mg.levels = 3;
+    const d = {
+      total: 300,
+      tl: 3,
+      attrs: { iq: 5 },
+      traits: [{ name: 'Запас сил 5 (Мана)', points: 15 }, mg],
+      skills: [],
+      spells: [sp],
+      equip: [],
+      conds: [],
+    };
+    const ch = { id: 'er1-c', name: 'Маг', system: 'avpp', data: d };
+    GURPS4.calc(d);
+    const R = s => VTT.SpellCast.resOf(d, s).res;
+    const out = { byDefault: R(sp) };
+    d.pools = [{ id: 'p1', name: 'Базовая магия', res: 'fp' }];
+    sp.pool = 'p1';
+    out.byPool = R(sp);
+    sp.spend = { res: 'Мана' };
+    out.byOwn = R(sp);
+    delete sp.spend;
+    // платит ЕУ: успех при подставных кубиках
+    await api.charSave(ch);
+    VTT.state.view = 'char';
+    VTT.state.charId = ch.id;
+    VTT.state.sys = A;
+    VTT.state.char = ch;
+    const real = Math.random,
+      q = [3, 3, 2].map(x => (x - 1) / 6 + 0.01);
+    Math.random = () => (q.length ? q.shift() : real());
+    const row = VTT.SpellCast.rowSpecs(A, ch, sp);
+    VTT.rollAny({ ...row.cast, pay: { ...row.cast.pay, full: 2 } });
+    await new Promise(r => setTimeout(r, 400));
+    Math.random = real;
+    const c2 = VTT.state.char;
+    out.fpLost = c2.data.fpLost;
+    out.mana = (c2.data.res.find(x => x.name === 'Мана') || {}).v;
+    out.sel = VTT.SpellCast.poolSel(c2, c2.data.spells[0], 0).includes('Базовая магия');
+    return out;
+  });
+  ok('по умолчанию заклинание платится запасом класса (Мана)', pl.byDefault === 'Мана', pl.byDefault);
+  ok('пул «Базовая магия» на ЕУ переопределяет запас класса', pl.byPool === 'fp', pl.byPool);
+  ok('свой выбор у заклинания важнее пула', pl.byOwn === 'Мана', pl.byOwn);
+  ok(
+    'бросок заклинания из пула списывает ЕУ сам, Мана цела',
+    pl.fpLost > 0 && pl.mana === 5,
+    JSON.stringify({ fp: pl.fpLost, mana: pl.mana })
+  );
+  ok('в строке заклинания есть выбор пула', pl.sel);
   // изготовление: без инструментов −5
   const c = await p.evaluate(async () => {
     const A = await VTT.Sys.get('avpp');

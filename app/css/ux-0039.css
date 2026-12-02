@@ -612,3 +612,5 @@ body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
 .avp-card p.small { flex: 1 1 auto; }
 .avp-card > button { margin-top: 6px; }
 .avp-grid { align-items: stretch; }
+.sp-pool { max-width: 9rem; font-size: var(--fs-ui-xs, .75rem); margin-left: 4px; }
+.sp-pool-r input { flex: 1 1 auto; }

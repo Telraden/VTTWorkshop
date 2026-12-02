@@ -623,33 +623,51 @@ const GSheet = (() => {
     },
     spells: () => {
       const c = blank ? null : calc(),
-        L = blank ? [] : D.spells || [];
+        SC = G$.SpellCast;
+      // заклинания, добавленные кнопкой «Добавить сюда» у списка, попадают в этот список
+      if (!blank && D.pendPool && (D.spells || []).length > (Number(D.pendCount) || 0)) {
+        for (let k = Number(D.pendCount) || 0; k < D.spells.length; k++) D.spells[k].pool = D.pendPool;
+        delete D.pendPool;
+        delete D.pendCount;
+        api.charSave(C);
+      }
+      const L = blank ? [] : D.spells || [],
+        pools = blank ? [] : D.pools || [],
+        spRow = s => {
+          const r = G.skillLevel(D, { ...s, _spell: true }, c),
+            ix = D.spells.indexOf(s);
+          return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}${SC ? SC.poolSel(C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
+            <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td>${
+              r.lvl == null ? '—' : SC ? SC.controls(S, C, s, ix) : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
+            }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" title="Убрать заклинание">×</button></td>\
+            </tr>`;
+        },
+        tbl = arr =>
+          arr.length
+            ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th title="Уровень заклинания">Ур.</th>\
+              </tr>${arr.map(spRow).join('')}\
+              </table>`
+            : '<p class="muted empty small">В списке пока ничего нет.</p>';
+      // один общий список, пока своих нет; со своими — отдельный блок на каждый: название, ресурс, остаток, «Добавить сюда»
+      const body = blank
+        ? Array.from({ length: 10 }, (_, i) => `<div class="row between">${line('sp_' + i)}${line('spl_' + i, 'num')}</div>`).join('')
+        : !pools.length
+          ? L.length
+            ? tbl(L)
+            : '<p class="muted empty">Заклинаний пока нет. Нажми «Добавить заклинание».</p>'
+          : [{ id: '', name: 'Общий список' }, ...pools]
+              .map(
+                pl =>
+                  HTM`<div class="sp-grp">${SC ? SC.groupHead(C, pl, c) : ''}${tbl(L.filter(s => (s.pool || '') === pl.id || (pl.id && s.pool === pl.id) || (!pl.id && !pools.some(q => q.id === s.pool))))}</div>`
+              )
+              .join('');
       return HTM`<section class="blk"><h3>Заклинания</h3>${
         blank
           ? ''
-          : HTM`<div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button>\
+          : HTM`<div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>\
             </div>`
       }\
-        ${
-          blank
-            ? Array.from({ length: 10 }, (_, i) => `<div class="row between">${line('sp_' + i)}${line('spl_' + i, 'num')}</div>`).join('')
-            : L.length
-              ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th title="Уровень заклинания">Ур.</th>\
-                </tr>${L.map(s => {
-                  const r = G.skillLevel(D, { ...s, _spell: true }, c);
-                  return HTM`<tr data-grec="p|${D.spells.indexOf(s)}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
-                    <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td>${
-                      r.lvl == null
-                        ? '—'
-                        : G$.SpellCast
-                          ? G$.SpellCast.controls(S, C, s, D.spells.indexOf(s))
-                          : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
-                    }<button type="button" class="ib x g-del" data-gedel="spells|${D.spells.indexOf(s)}" title="Убрать заклинание">×</button></td>\
-                    </tr>`;
-                }).join('')}\
-                </table>`
-              : '<p class="muted empty">Заклинаний пока нет. Нажми «Добавить заклинание».</p>'
-        }\
+        ${body}\
         </section>`;
     },
     defense: () => {

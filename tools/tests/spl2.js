@@ -114,6 +114,77 @@ const { chromium } = require('playwright');
     no.length + ' записей'
   );
   void count;
+  // доступность: по умолчанию — только доступные персонажу
+  const cnt = async () => {
+    await p.selectOption('.cp-pre', '');
+    await p.selectOption('.cp-col', '');
+    await W(400);
+    return Number(await p.$eval('.cp-n', x => x.textContent.replace(/[^0-9]/g, '')).catch(() => 0));
+  };
+  ok('фильтр «Доступность» есть и по умолчанию — «Доступные персонажу»', (await p.$eval('.cp-av', x => x.value)) === 'mine');
+  const mine = await cnt();
+  await p.selectOption('.cp-av', '');
+  await W(500);
+  const all = await cnt();
+  ok(
+    '«Все заклинания» показывает больше, чем «Доступные персонажу»... или столько же без классов',
+    all >= mine && all > 300,
+    `${mine} из ${all}`
+  );
+  // без магических черт заклинания закрыты
+  await p.evaluate(async () => {
+    VTT.state.char.data.traits = [];
+    VTT.Rules.compendium('', 'spell', { side: true });
+  });
+  await W(1500);
+  const none = await cnt();
+  ok('без Магичности и других магических черт доступных заклинаний нет', none === 0, String(none));
+  // АвПП: список класса
+  await p.evaluate(async () => {
+    const A = await VTT.Sys.get('avpp'),
+      lib = await GURPS4.lib(A),
+      K = lib.setting.classes.find(k => k.name === 'Шаман'),
+      pi = JSON.parse(JSON.stringify(lib.traits.find(t => /^Power Investiture/.test(t.name))));
+    delete pi.src;
+    pi.levels = 1;
+    const ch = {
+      id: 'spl2-a',
+      name: 'Шаман',
+      system: 'avpp',
+      data: {
+        total: 200,
+        tl: 3,
+        attrs: {},
+        traits: [pi],
+        skills: [],
+        spells: [],
+        equip: [],
+        conds: [],
+        origin: { race: 'дворф', cls: K.id },
+      },
+    };
+    await api.charSave(ch);
+    VTT.state.sys = A;
+    VTT.state.charId = ch.id;
+    VTT.state.char = ch;
+    VTT.Rules.compendium('', 'spell', { side: true });
+  });
+  await W(1800);
+  const shN = Number(await p.$eval('.cp-n', x => x.textContent.replace(/[^0-9]/g, '')));
+  await p.selectOption('.cp-col', 'Mind Control');
+  await W(400);
+  const shFire = await names();
+  await p.selectOption('.cp-av', '');
+  await W(500);
+  const allFire = await names();
+  await p.selectOption('.cp-col', '');
+  await W(300);
+  const shAllN = Number(await p.$eval('.cp-n', x => x.textContent.replace(/[^0-9]/g, '')));
+  ok(
+    'АвПП, шаман: «Доступные» — список класса (меньше всех); школа «Контроль разума» шаману закрыта',
+    shN > 40 && shN < shAllN && shFire.length === 0 && allFire.length > 20,
+    `${shN} из ${shAllN}`
+  );
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`spl2: ${good} из ${res.length}`);

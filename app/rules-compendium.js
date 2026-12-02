@@ -143,6 +143,18 @@ function makeCompendium(X) {
     };
     // школы и виды заклинаний GURPS по-русски — spell-cols.js; требования открытого персонажа считаются по правилам создания (gurps-rules.js)
     // выполнены ли требования заклинания у открытого персонажа: true, false или null (персонажа нет или требований нет)
+    // доступно ли заклинание открытому персонажу: у класса сеттинга (АвПП) — список класса; без черт магии (Магичность, Дарованная
+    // сила, Magery, Power Investiture) заклинания закрыты. null — персонажа нет или система другая
+    const MAGIC_TR = /^(magery|power investiture|дарованная сила|магичность)/i;
+    const availOk = e => {
+      const C = X.ctxChar(),
+        G = G$.GURPS4;
+      if (!C || C.sys.id !== S.id || !G || e.type !== 'spell' || !e.raw) return null;
+      const d = C.char.data || {};
+      if (!(d.traits || []).some(t => MAGIC_TR.test(String(t.en || t.name || '')) || MAGIC_TR.test(String(t.name || '')))) return false;
+      const cs = G.classSpells ? G.classSpells(C.sys, d) : null;
+      return cs ? !!cs.ok(e.raw) : true;
+    };
     const preOk = e => {
       if (e._pre !== undefined && e._preC === X.ctxChar()) return e._pre;
       const C = X.ctxChar(),
@@ -178,6 +190,11 @@ function makeCompendium(X) {
       const trs = Object.keys(cnt)
         .filter(t => cnt[t] > 1)
         .sort((x, y) => x.localeCompare(y, 'ru'));
+      // в окне добавления для открытого персонажа сразу показаны только доступные ему заклинания (класс, магические черты)
+      {
+        const Cx = X.ctxChar();
+        st.av = Cx && Cx.sys.id === S.id && Cx.char && ['gurps4', 'avpp'].includes(Cx.char.system) ? 'mine' : '';
+      }
       st.col = '';
       st.scl = '';
       st.df = '';
@@ -211,6 +228,9 @@ function makeCompendium(X) {
               .map(t => `<option value="${esc(t)}">${esc(SCL_RU[t] || t)} (${sk[t]})</option>`)
               .join('')}</select></label>` +
             `<label class="cp-lbl">Сложность<select class="cp-df"><option value="">Любая</option><option value="h">Трудное (${sd.h})</option><option value="vh">Очень трудное (${sd.vh})</option></select></label>` +
+            (C0 && C0.sys.id === S.id
+              ? `<label class="cp-lbl" title="Класс и магические черты персонажа: Магичность, Дарованная сила, Magery">Доступность<select class="cp-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>`
+              : '') +
             `<label class="cp-lbl" title="По требованиям открытого персонажа">Требования<select class="cp-pre"><option value="">Любые</option><option value="none">Без требований</option>${
               C0 && C0.sys.id === S.id
                 ? '<option value="ok">Выполнены у персонажа</option><option value="no">Пока не выполнены</option>'
@@ -285,7 +305,7 @@ function makeCompendium(X) {
     };
     const draw = () => {
       const qq = normQ(st.q.trim()),
-        ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl || st.col || st.scl || st.df || st.pre,
+        ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl || st.col || st.scl || st.df || st.pre || st.av,
         // все условия, кроме типа: по ним же считаются числа на вкладках типов
         pass = e =>
           (!st.pack || e.packId === st.pack) &&
@@ -300,6 +320,7 @@ function makeCompendium(X) {
               (!st.col || m.col.includes(st.col)) &&
               (!st.scl || m.scl === st.scl) &&
               (!st.df || m.df === st.df) &&
+              (st.av !== 'mine' || e.type !== 'spell' || availOk(e) !== false) &&
               (!st.pre ||
                 (st.pre === 'none'
                   ? !(e.raw && e.raw.prereqs && JSON.stringify(e.raw.prereqs).length > 60)
@@ -542,6 +563,7 @@ function makeCompendium(X) {
         ['cp-scl', 'scl'],
         ['cp-df', 'df'],
         ['cp-pre', 'pre'],
+        ['cp-av', 'av'],
         ['cp-tr', 'tr'],
         ['cp-cat', 'cat'],
         ['cp-tl', 'tl'],
