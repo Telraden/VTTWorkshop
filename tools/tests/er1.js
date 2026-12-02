@@ -39,7 +39,17 @@ const { chromium } = require('playwright');
     const t2 = { name: 'Запас сил 1 (Мана)', points: 3 },
       t3 = cp(er);
     t3.levels = 7;
-    const d2 = { total: 200, tl: 3, attrs: {}, traits: [t2, t3], skills: [], spells: [], equip: [], conds: [], res: [{ name: 'Свой', v: 2, max: 5 }] };
+    const d2 = {
+      total: 200,
+      tl: 3,
+      attrs: {},
+      traits: [t2, t3],
+      skills: [],
+      spells: [],
+      equip: [],
+      conds: [],
+      res: [{ name: 'Свой', v: 2, max: 5 }],
+    };
     d2.res = [{ name: 'Свой', v: 2, max: 5 }];
     const K2 = GURPS4.calc(d2),
       mana = d2.res.find(x => x.name === 'Мана');
@@ -70,13 +80,25 @@ const { chromium } = require('playwright');
     };
   });
   ok('черта «Запас сил» есть в библиотеке (3 очка за уровень)', r.erLib);
-  ok('Запас сил 3 — отдельный счетчик, общие ЕУ не растут', r.fp1 === r.ht1 && r.res1.length === 1 && r.res1[0].max === 3 && r.res1[0].rsv === 1, JSON.stringify(r.res1) + ' ЕУ ' + r.fp1);
+  ok(
+    'Запас сил 3 — отдельный счетчик, общие ЕУ не растут',
+    r.fp1 === r.ht1 && r.res1.length === 1 && r.res1[0].max === 3 && r.res1[0].rsv === 1,
+    JSON.stringify(r.res1) + ' ЕУ ' + r.fp1
+  );
   ok('шаблонный и купленный запас складываются в «Ману» (1 + 7), ЕУ не меняются', r.fp2 === 10, 'ЕУ ' + r.fp2);
-  ok('убрали купленный — запас уменьшился, остаток 3 сохранен, свой счетчик цел', r.mana.join() === 'Свой:2/5,Мана:1/1' || r.mana.join() === 'Свой:2/5,Мана:3/1' || /Мана:1\/1/.test(r.mana.join()), r.mana.join());
+  ok(
+    'убрали купленный — запас уменьшился, остаток 3 сохранен, свой счетчик цел',
+    r.mana.join() === 'Свой:2/5,Мана:1/1' || r.mana.join() === 'Свой:2/5,Мана:3/1' || /Мана:1\/1/.test(r.mana.join()),
+    r.mana.join()
+  );
   ok('заклинание по умолчанию платится запасом «Мана», не общими ЕУ', r.pay === 'Мана', String(r.pay));
   ok('навык Жезл в общей библиотеке GURPS: ЛВ/Л, привязка к ЛВ−4 и Врожденной атаке (Beam)', r.wand === 2, String(r.wand));
   ok('у АвПП один навык Жезл — сеттинговый, с привязкой', r.wandA.length === 1 && /:2$/.test(r.wandA[0]), r.wandA.join());
-  ok('инструменты профессий в списке предметов АвПП', r.tools.length >= 9 && r.tools.includes('Набор кузнеца') && r.tools.includes('Кирка'), r.tools.join(' | '));
+  ok(
+    'инструменты профессий в списке предметов АвПП',
+    r.tools.length >= 9 && r.tools.includes('Набор кузнеца') && r.tools.includes('Кирка'),
+    r.tools.join(' | ')
+  );
   ok('у профессий есть инструменты в данных (10 профессий)', r.profs === 10, String(r.profs));
   ok('цена набора кузнеца: $600 по курсу 0,25 = 150 с', r.price === 150, String(r.price));
   // изготовление: без инструментов −5
