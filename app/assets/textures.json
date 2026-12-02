@@ -1,0 +1,1114 @@
+[
+ {
+  "id": "tx_floor_brick",
+  "src": "textures/tx_floor_brick.webp",
+  "name": "Кирпич",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_cobble",
+  "src": "textures/tx_floor_cobble.webp",
+  "name": "Брусчатка",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_dirt",
+  "src": "textures/tx_floor_dirt.webp",
+  "name": "Земля",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_metal",
+  "src": "textures/tx_floor_metal.webp",
+  "name": "Металл",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_ornate",
+  "src": "textures/tx_floor_ornate.webp",
+  "name": "Орнамент",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_sand",
+  "src": "textures/tx_floor_sand.webp",
+  "name": "Песок",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_stone",
+  "src": "textures/tx_floor_stone.webp",
+  "name": "Камень",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_tiles",
+  "src": "textures/tx_floor_tiles.webp",
+  "name": "Плитка",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_wood",
+  "src": "textures/tx_floor_wood.webp",
+  "name": "Дерево",
+  "cat": "Полы и земля",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_floor_belf_1",
+  "src": "textures/tx_floor_belf_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: эльфы крови",
+  "ar": 1.11,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_belf_2",
+  "src": "textures/tx_floor_belf_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: эльфы крови",
+  "ar": 1.11,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_belf_3",
+  "src": "textures/tx_floor_belf_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: эльфы крови",
+  "ar": 1.11,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_belf_4",
+  "src": "textures/tx_floor_belf_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: эльфы крови",
+  "ar": 1.099,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_belf_5",
+  "src": "textures/tx_floor_belf_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: эльфы крови",
+  "ar": 1.099,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_belf_6",
+  "src": "textures/tx_floor_belf_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: эльфы крови",
+  "ar": 1.088,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_1",
+  "src": "textures/tx_floor_draenei_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: дренеи",
+  "ar": 1.096,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_2",
+  "src": "textures/tx_floor_draenei_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: дренеи",
+  "ar": 1.184,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_3",
+  "src": "textures/tx_floor_draenei_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: дренеи",
+  "ar": 1.287,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_4",
+  "src": "textures/tx_floor_draenei_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: дренеи",
+  "ar": 1.265,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_5",
+  "src": "textures/tx_floor_draenei_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: дренеи",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_6",
+  "src": "textures/tx_floor_draenei_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: дренеи",
+  "ar": 1.096,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_7",
+  "src": "textures/tx_floor_draenei_7.webp",
+  "name": "Узор 7",
+  "cat": "Полы: дренеи",
+  "ar": 1.154,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_draenei_8",
+  "src": "textures/tx_floor_draenei_8.webp",
+  "name": "Узор 8",
+  "cat": "Полы: дренеи",
+  "ar": 1.103,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_dwarf_1",
+  "src": "textures/tx_floor_dwarf_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: дворфы",
+  "ar": 1.133,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_dwarf_2",
+  "src": "textures/tx_floor_dwarf_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: дворфы",
+  "ar": 1.122,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_dwarf_3",
+  "src": "textures/tx_floor_dwarf_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: дворфы",
+  "ar": 1.122,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_dwarf_4",
+  "src": "textures/tx_floor_dwarf_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: дворфы",
+  "ar": 1.089,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_dwarf_5",
+  "src": "textures/tx_floor_dwarf_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: дворфы",
+  "ar": 1.088,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_dwarf_6",
+  "src": "textures/tx_floor_dwarf_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: дворфы",
+  "ar": 1.077,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_fel_1",
+  "src": "textures/tx_floor_fel_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: скверна",
+  "ar": 1.042,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_fel_2",
+  "src": "textures/tx_floor_fel_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: скверна",
+  "ar": 1.053,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_fel_3",
+  "src": "textures/tx_floor_fel_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: скверна",
+  "ar": 1.052,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_fel_4",
+  "src": "textures/tx_floor_fel_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: скверна",
+  "ar": 1.053,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_fel_5",
+  "src": "textures/tx_floor_fel_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: скверна",
+  "ar": 1.042,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_fel_6",
+  "src": "textures/tx_floor_fel_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: скверна",
+  "ar": 1.042,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_goblin_1",
+  "src": "textures/tx_floor_goblin_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: гоблины",
+  "ar": 1.136,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_goblin_2",
+  "src": "textures/tx_floor_goblin_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: гоблины",
+  "ar": 1.136,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_goblin_3",
+  "src": "textures/tx_floor_goblin_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: гоблины",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_goblin_4",
+  "src": "textures/tx_floor_goblin_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: гоблины",
+  "ar": 1.124,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_goblin_5",
+  "src": "textures/tx_floor_goblin_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: гоблины",
+  "ar": 1.124,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_goblin_6",
+  "src": "textures/tx_floor_goblin_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: гоблины",
+  "ar": 1.114,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_human_1",
+  "src": "textures/tx_floor_human_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: люди",
+  "ar": 1.098,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_human_2",
+  "src": "textures/tx_floor_human_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: люди",
+  "ar": 1.087,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_human_3",
+  "src": "textures/tx_floor_human_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: люди",
+  "ar": 1.087,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_human_4",
+  "src": "textures/tx_floor_human_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: люди",
+  "ar": 1.065,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_human_5",
+  "src": "textures/tx_floor_human_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: люди",
+  "ar": 1.076,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_human_6",
+  "src": "textures/tx_floor_human_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: люди",
+  "ar": 1.065,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_nelf_1",
+  "src": "textures/tx_floor_nelf_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: ночные эльфы",
+  "ar": 1.17,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_nelf_2",
+  "src": "textures/tx_floor_nelf_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: ночные эльфы",
+  "ar": 1.124,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_nelf_3",
+  "src": "textures/tx_floor_nelf_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: ночные эльфы",
+  "ar": 1.135,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_nelf_4",
+  "src": "textures/tx_floor_nelf_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: ночные эльфы",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_nelf_5",
+  "src": "textures/tx_floor_nelf_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: ночные эльфы",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_nelf_6",
+  "src": "textures/tx_floor_nelf_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: ночные эльфы",
+  "ar": 1.101,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_orc_1",
+  "src": "textures/tx_floor_orc_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: орки",
+  "ar": 1.075,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_orc_2",
+  "src": "textures/tx_floor_orc_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: орки",
+  "ar": 1.075,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_orc_3",
+  "src": "textures/tx_floor_orc_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: орки",
+  "ar": 1.086,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_orc_4",
+  "src": "textures/tx_floor_orc_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: орки",
+  "ar": 1.064,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_orc_5",
+  "src": "textures/tx_floor_orc_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: орки",
+  "ar": 1.074,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_orc_6",
+  "src": "textures/tx_floor_orc_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: орки",
+  "ar": 1.042,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_scifi_1",
+  "src": "textures/tx_floor_scifi_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: будущее",
+  "ar": 1.041,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_scifi_2",
+  "src": "textures/tx_floor_scifi_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: будущее",
+  "ar": 1.031,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_scifi_3",
+  "src": "textures/tx_floor_scifi_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: будущее",
+  "ar": 1.063,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_scifi_4",
+  "src": "textures/tx_floor_scifi_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: будущее",
+  "ar": 1.042,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_scifi_5",
+  "src": "textures/tx_floor_scifi_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: будущее",
+  "ar": 1.064,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_scifi_6",
+  "src": "textures/tx_floor_scifi_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: будущее",
+  "ar": 1.043,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_undead_1",
+  "src": "textures/tx_floor_undead_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: нежить",
+  "ar": 1.259,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_undead_2",
+  "src": "textures/tx_floor_undead_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: нежить",
+  "ar": 1.235,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_undead_3",
+  "src": "textures/tx_floor_undead_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: нежить",
+  "ar": 1.275,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_undead_4",
+  "src": "textures/tx_floor_undead_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: нежить",
+  "ar": 1.21,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_undead_5",
+  "src": "textures/tx_floor_undead_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: нежить",
+  "ar": 1.235,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_undead_6",
+  "src": "textures/tx_floor_undead_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: нежить",
+  "ar": 1.21,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_void_1",
+  "src": "textures/tx_floor_void_1.webp",
+  "name": "Узор 1",
+  "cat": "Полы: бездна",
+  "ar": 1.247,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_void_2",
+  "src": "textures/tx_floor_void_2.webp",
+  "name": "Узор 2",
+  "cat": "Полы: бездна",
+  "ar": 1.247,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_void_3",
+  "src": "textures/tx_floor_void_3.webp",
+  "name": "Узор 3",
+  "cat": "Полы: бездна",
+  "ar": 1.247,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_void_4",
+  "src": "textures/tx_floor_void_4.webp",
+  "name": "Узор 4",
+  "cat": "Полы: бездна",
+  "ar": 1.222,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_void_5",
+  "src": "textures/tx_floor_void_5.webp",
+  "name": "Узор 5",
+  "cat": "Полы: бездна",
+  "ar": 1.235,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_floor_void_6",
+  "src": "textures/tx_floor_void_6.webp",
+  "name": "Узор 6",
+  "cat": "Полы: бездна",
+  "ar": 1.222,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_01",
+  "src": "textures/tx_atlas_01.webp",
+  "name": "Трава",
+  "cat": "Земля и местность",
+  "ar": 1.08,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_02",
+  "src": "textures/tx_atlas_02.webp",
+  "name": "Земля",
+  "cat": "Земля и местность",
+  "ar": 1.1,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_03",
+  "src": "textures/tx_atlas_03.webp",
+  "name": "Сухая глина",
+  "cat": "Земля и местность",
+  "ar": 1.1,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_04",
+  "src": "textures/tx_atlas_04.webp",
+  "name": "Песок",
+  "cat": "Земля и местность",
+  "ar": 1.08,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_atlas_05",
+  "src": "textures/tx_atlas_05.webp",
+  "name": "Булыжник светлый",
+  "cat": "Земля и местность",
+  "ar": 1.08,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_06",
+  "src": "textures/tx_atlas_06.webp",
+  "name": "Булыжник бурый",
+  "cat": "Земля и местность",
+  "ar": 1.1,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_07",
+  "src": "textures/tx_atlas_07.webp",
+  "name": "Снег",
+  "cat": "Земля и местность",
+  "ar": 1.1,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_atlas_08",
+  "src": "textures/tx_atlas_08.webp",
+  "name": "Лед",
+  "cat": "Земля и местность",
+  "ar": 1.08,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_atlas_09",
+  "src": "textures/tx_atlas_09.webp",
+  "name": "Мох и дерн",
+  "cat": "Земля и местность",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_10",
+  "src": "textures/tx_atlas_10.webp",
+  "name": "Темная земля",
+  "cat": "Земля и местность",
+  "ar": 1.146,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_11",
+  "src": "textures/tx_atlas_11.webp",
+  "name": "Заросшая брусчатка",
+  "cat": "Земля и местность",
+  "ar": 1.146,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_12",
+  "src": "textures/tx_atlas_12.webp",
+  "name": "Брусчатка",
+  "cat": "Земля и местность",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_13",
+  "src": "textures/tx_atlas_13.webp",
+  "name": "Камень",
+  "cat": "Земля и местность",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_14",
+  "src": "textures/tx_atlas_14.webp",
+  "name": "Камень темный",
+  "cat": "Земля и местность",
+  "ar": 1.146,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_atlas_15",
+  "src": "textures/tx_atlas_15.webp",
+  "name": "Лава",
+  "cat": "Земля и местность",
+  "ar": 1.146,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_atlas_16",
+  "src": "textures/tx_atlas_16.webp",
+  "name": "Скверна",
+  "cat": "Земля и местность",
+  "ar": 1.125,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_water_01",
+  "src": "textures/tx_water_01.webp",
+  "name": "Вода",
+  "cat": "Земля и местность",
+  "ar": 1.094,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_water_02",
+  "src": "textures/tx_water_02.webp",
+  "name": "Вода светлая",
+  "cat": "Земля и местность",
+  "ar": 1.075,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_water_03",
+  "src": "textures/tx_water_03.webp",
+  "name": "Глубокая вода",
+  "cat": "Земля и местность",
+  "ar": 1.038,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_water_04",
+  "src": "textures/tx_water_04.webp",
+  "name": "Мелководье",
+  "cat": "Земля и местность",
+  "ar": 1.019,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_water_06",
+  "src": "textures/tx_water_06.webp",
+  "name": "Озерная вода",
+  "cat": "Земля и местность",
+  "ar": 1.143,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_bone",
+  "src": "textures/tx_wall_bone.webp",
+  "name": "Кость",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_brick",
+  "src": "textures/tx_wall_brick.webp",
+  "name": "Кирпич",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_clay",
+  "src": "textures/tx_wall_clay.webp",
+  "name": "Глина",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_copper",
+  "src": "textures/tx_wall_copper.webp",
+  "name": "Медь с патиной",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_darkwood",
+  "src": "textures/tx_wall_darkwood.webp",
+  "name": "Темное дерево с оковкой",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_dwarf",
+  "src": "textures/tx_wall_dwarf.webp",
+  "name": "Дворфы",
+  "cat": "Стены (полосы)",
+  "ar": 3.284,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_fel",
+  "src": "textures/tx_wall_fel.webp",
+  "name": "Скверна",
+  "cat": "Стены (полосы)",
+  "ar": 3.493,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_wall_fieldstone",
+  "src": "textures/tx_wall_fieldstone.webp",
+  "name": "Полевой камень",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_goblin",
+  "src": "textures/tx_wall_goblin.webp",
+  "name": "Гоблины",
+  "cat": "Стены (полосы)",
+  "ar": 3.346,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_wall_gothic",
+  "src": "textures/tx_wall_gothic.webp",
+  "name": "Готическая кладка",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_human",
+  "src": "textures/tx_wall_human.webp",
+  "name": "Люди",
+  "cat": "Стены (полосы)",
+  "ar": 3.321,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_ice",
+  "src": "textures/tx_wall_ice.webp",
+  "name": "Лед",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_lava",
+  "src": "textures/tx_wall_lava.webp",
+  "name": "Вулканический камень",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_logs",
+  "src": "textures/tx_wall_logs.webp",
+  "name": "Бревна",
+  "cat": "Стены (полосы)",
+  "ar": 6.957,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_marble",
+  "src": "textures/tx_wall_marble.webp",
+  "name": "Мрамор",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_nelf",
+  "src": "textures/tx_wall_nelf.webp",
+  "name": "Ночные эльфы",
+  "cat": "Стены (полосы)",
+  "ar": 3.427,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_wall_ornate",
+  "src": "textures/tx_wall_ornate.webp",
+  "name": "Отделанный металл",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_rubblestone",
+  "src": "textures/tx_wall_rubblestone.webp",
+  "name": "Бутовый камень",
+  "cat": "Стены (полосы)",
+  "ar": 6.957,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_ruins",
+  "src": "textures/tx_wall_ruins.webp",
+  "name": "Древняя кладка",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_sandstone",
+  "src": "textures/tx_wall_sandstone.webp",
+  "name": "Песчаник",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_scifi",
+  "src": "textures/tx_wall_scifi.webp",
+  "name": "Будущее",
+  "cat": "Стены (полосы)",
+  "ar": 3.312,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_wall_steel",
+  "src": "textures/tx_wall_steel.webp",
+  "name": "Сталь",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_void",
+  "src": "textures/tx_wall_void.webp",
+  "name": "Бездна",
+  "cat": "Стены (полосы)",
+  "ar": 3.362,
+  "tile": "plain"
+ },
+ {
+  "id": "tx_wall_wattle",
+  "src": "textures/tx_wall_wattle.webp",
+  "name": "Плетень",
+  "cat": "Стены (полосы)",
+  "ar": 6.957,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_wall_wood",
+  "src": "textures/tx_wall_wood.webp",
+  "name": "Дерево",
+  "cat": "Стены (полосы)",
+  "ar": 7.033,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_cobble",
+  "src": "textures/tx_gnd_cobble.webp",
+  "name": "Булыжник (улица)",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_dirt",
+  "src": "textures/tx_gnd_dirt.webp",
+  "name": "Утоптанная земля",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_grass1",
+  "src": "textures/tx_gnd_grass1.webp",
+  "name": "Трава темная",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_grass2",
+  "src": "textures/tx_gnd_grass2.webp",
+  "name": "Трава луговая",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_rock",
+  "src": "textures/tx_gnd_rock.webp",
+  "name": "Темная скала",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_planks",
+  "src": "textures/tx_gnd_planks.webp",
+  "name": "Доски",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_slab_l",
+  "src": "textures/tx_gnd_slab_l.webp",
+  "name": "Плиты светлые",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_slab_d",
+  "src": "textures/tx_gnd_slab_d.webp",
+  "name": "Плиты темные",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_sand",
+  "src": "textures/tx_gnd_sand.webp",
+  "name": "Песок золотой",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_snow",
+  "src": "textures/tx_gnd_snow.webp",
+  "name": "Снег",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_lava",
+  "src": "textures/tx_gnd_lava.webp",
+  "name": "Лава",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_swamp",
+  "src": "textures/tx_gnd_swamp.webp",
+  "name": "Болотная жижа",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_pave",
+  "src": "textures/tx_gnd_pave.webp",
+  "name": "Мостовая города",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_gravel",
+  "src": "textures/tx_gnd_gravel.webp",
+  "name": "Гравий",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_grass3",
+  "src": "textures/tx_gnd_grass3.webp",
+  "name": "Трава лесная с листьями",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ },
+ {
+  "id": "tx_gnd_moss",
+  "src": "textures/tx_gnd_moss.webp",
+  "name": "Замшелый камень",
+  "cat": "Земля и местность",
+  "ar": 1.0,
+  "tile": "mirror"
+ }
+]
