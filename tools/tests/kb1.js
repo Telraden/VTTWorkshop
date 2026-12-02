@@ -54,7 +54,7 @@ const { chromium } = require('playwright');
     // Ctrl+S вне листа
     await p.keyboard.press('Control+s');
     await p.waitForTimeout(200);
-    ok('Ctrl+S вне листа подсказывает про автосохранение', /сохраняется само/.test(await p.textContent('#toast')));
+    ok('Ctrl+S вне листа подсказывает про автосохранение', /сохраняется само/.test(await p.getAttribute('#syncDot', 'title')));
     // русская раскладка: событие с key «а» и code KeyF
     await p.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'а', code: 'KeyF', ctrlKey: true, bubbles: true })));
     await p.waitForTimeout(200);

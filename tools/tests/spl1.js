@@ -201,6 +201,24 @@ const { chromium } = require('playwright');
     JSON.stringify(qw)
   );
   await p.screenshot({ path: 'tools/tests/out/spl1-win.png' });
+  // значок синхронизации вместо всплывающих «Сохранено» и сообщений сети
+  const sy = await p.evaluate(() => {
+    VTT.syncMark('ok', 'Лист сохранен');
+    const d = document.getElementById('syncDot'),
+      a = d && d.className;
+    VTT.syncMark('bad', 'Нет связи с ведущим');
+    return {
+      ok: /ok/.test(a || ''),
+      bad: /bad/.test(d.className),
+      title: d.title,
+      fixed: getComputedStyle(document.getElementById('saved') || document.body).display,
+    };
+  });
+  ok(
+    'значок синхронизации: зеленый — записано, красный — ошибка, сообщения в подсказке',
+    sy.ok && sy.bad && /Нет связи/.test(sy.title) && /Лист сохранен/.test(sy.title),
+    JSON.stringify(sy)
+  );
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`spl1: ${good} из ${res.length}`);
