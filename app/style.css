@@ -1229,7 +1229,8 @@ body[data-view="table"]:has(.tb-l:not([hidden])) #bskBtn { display: none; }
 main:has(.home) { max-width: 1480px; }
 .home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; gap: 1rem; align-items: start; }
 .home > section:first-child { grid-row: span 2; }
-.home > section:not(:first-child) { position: sticky; top: calc(var(--top-h, 48px) + 12px); }
+/* правая колонка не липнет: липкий «Создать» наезжал на «Инструменты» при прокрутке */
+.home > section:not(:first-child) { position: static; }
 .home > section:nth-child(3) { top: auto; position: static; }
 .home > section:not(:first-child) .sgrid.tiles { grid-template-columns: 1fr; gap: .25rem; }
 .home > section:not(:first-child) .tiles .sys { padding: .5rem .6rem; border-color: transparent; background: none; border-radius: var(--r-md); }

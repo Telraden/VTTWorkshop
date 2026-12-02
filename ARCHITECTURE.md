@@ -128,7 +128,7 @@
 | `sheet-pf2.js` | `util.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-pf2.js` | `engine-gurps.js`, `spell-browse5.js`, `rules.js` |
 | `pf2-pathbuilder.js` | `util.js`, `engine-pf2.js` | `app.js` |
 | `texts.js` | `util.js`, `checks.js` | — |
-| `gurps.js` | `util.js` | `save-dirs.js` |
+| `gurps.js` | `util.js` | `engine-gurps.js`, `save-dirs.js`, `systems.js`, `rules.js` |
 | `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `save-dirs.js`, `systems.js` |
 | `combat.js` | `util.js` | — |
 | `token-side.js` | — | — |
@@ -574,4 +574,5 @@
 - Профессии АвПП: поле `tools` (названия предметов) в данных; `avpp-craft.js` `toolKey` — без инструментов профессии −5.
 - Окна подбора заклинаний: `spell-browse.js` (GURPS, АвПП; `SpellBrowse.open({ S, c|d, mode: 'add'|'pick', set, pool, cur, done, after, close })`) и `spell-browse5.js` (D&D, PF2e; `SpellBrowse5.open({ S, c, kind: 'dnd'|'pf2' })`). Общие названия школ и видов — `spell-cols.js`. Доступность — `classSpells(S, d).ok` и наличие магической черты; требования — `GURPS4.spellPre`.
 - Справочник мира на столе: `table-ref.js` (вкладка «Справочник» в `table-side.js`), страницы читаются через `Lore.read`, комплект системы ставится `Lore.stdBook`; вкладка перерисовывается при каждом `render('comp')`.
+- Мастерская и библиотека: `gurps.js` `cacheLib()` пишет записи мастерской в kv `gurps-lib-gcs` (формат GCS, `src: 'W'`, `replaces: []`), `engine-gurps.js` `lib()` подмешивает их первыми; `GURPS4.applyReplace(d, key, entry)` вызывают `GURPS4.take`, окно подбора и мастер.
 

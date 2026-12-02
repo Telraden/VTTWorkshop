@@ -668,3 +668,14 @@ tr[hidden] { display: none; }
 .trf-win { width: min(560px, 94vw); height: min(640px, 80vh); }
 .trf-body { padding: 10px 14px; overflow: auto; }
 .sb [hidden] { display: none !important; }
+/* надписи в списках и полях не режутся при другом шрифте и масштабе Windows: своя высота строки и нижний предел высоты */
+select { line-height: 1.4; min-height: 2.1rem; padding-top: .3rem; padding-bottom: .3rem; text-overflow: ellipsis; }
+.small select, select.small, .row.small select { line-height: 1.4; min-height: 2rem; padding-top: .28rem; padding-bottom: .28rem; font-size: var(--fs-ui-sm, .85rem); }
+select option { line-height: 1.4; }
+.tb-scrm { color: #ff7a85; }
+.tb-scrm:hover { background: rgba(255, 90, 105, .15); }
+
+/* мастерская GURPS: выбор основы из библиотеки */
+.gu-bl { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
+.gu-bl button { display: flex; justify-content: space-between; width: 100%; padding: .4rem .5rem; background: none; border: 0; border-bottom: 1px solid var(--c-line); color: var(--c-text); cursor: pointer; font: inherit; text-align: left; }
+.gu-bl button:hover { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 12%, transparent); }

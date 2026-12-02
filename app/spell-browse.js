@@ -197,6 +197,8 @@ function open(o) {
       x.points = 1;
       if (o.pool) x.pool = o.pool;
       (d.spells = d.spells || []).push(x);
+      const was = G.applyReplace ? G.applyReplace(d, 'spells', x) : '';
+      if (was) toast(`Заменено: ${was} → ${nameOf(s)}`);
       memo.clear();
       draw();
       toast(`Добавлено: ${nameOf(s)}`);

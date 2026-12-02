@@ -92,6 +92,20 @@ const GURPS4 = (() => {
     );
     // записи, которых нет в библиотеке GCS, дописываются, если такого имени еще нет: заклинания Plant Spells (2010),
     // навык Жезл (Wand), черта Запас сил (Energy Reserve)
+    // записи мастерской GURPS (src: 'W'): такие же, как библиотека GCS, поверх нее
+    try {
+      const W = await api.kvGet('gurps-lib-gcs', null);
+      if (W && S.base !== 'fom2')
+        for (const [k, kk] of [
+          ['traits', 'traits'],
+          ['skills', 'skills'],
+          ['spells', 'spells'],
+          ['equipment', 'equipment'],
+        ])
+          if (Array.isArray(W[kk]) && W[kk].length) L[k] = [...W[kk], ...(L[k] || [])];
+    } catch (e) {
+      /* мастерской нет — остается библиотека GCS */
+    }
     for (const [k, f] of [
       ['spells', 'spells-plant'],
       ['skills', 'skills-extra'],
@@ -2164,7 +2178,21 @@ GURPS4.take = (S, c, e) => {
   }
   if (k === 'skills' || k === 'spells') o.points = 1;
   (d[k] = d[k] || []).push(o);
+  GURPS4.applyReplace(d, k, o);
   return true;
+};
+// Запись мастерской заменяет другую (поле replaces): если прежняя есть у персонажа, она убирается, очки переходят
+GURPS4.applyReplace = (d, k, e) => {
+  const R = (e.replaces || []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+  if (!R.length) return '';
+  const L = d[k] || [],
+    i = L.findIndex(x => x !== e && (R.includes(String(x.name || '').toLowerCase()) || R.includes(String(x.en || '').toLowerCase())));
+  if (i < 0) return '';
+  const old = L.splice(i, 1)[0];
+  if ((k === 'skills' || k === 'spells') && Number(old.points) > 0) e.points = Number(old.points);
+  if (k === 'equip') e.qty = old.qty ?? e.qty;
+  if (k === 'traits' && old.levels != null && e.can_level) e.levels = old.levels;
+  return old.name;
 };
 GURPS4.checks = (S, d) => {
   const K = GURPS4.calc(d);

@@ -60,7 +60,7 @@ function makePanels(T) {
           pl ? ` <small class="tb-plnow" title="Эту сцену сейчас видят игроки">${icon('u-show-players')}у игроков</small>` : ''
         }</button><span class="tb-scx"><button type="button" class="x" data-tsvis="${s.id}" aria-pressed="${!!s.plVis}" title="${
           s.plVis ? 'Игроки могут выбрать эту сцену сами. Щелчок — скрыть' : 'Игроки не могут выбрать эту сцену сами. Щелчок — разрешить'
-        }">${tbIcon(vis ? 'u-show' : 'u-hide')}</button><button type="button" class="x" data-tspull="${s.id}" title="Позвать всех сюда: игроки переходят на эту сцену">${icon('u-teleport')}</button><button type="button" class="x" data-tsset="${s.id}" title="Настройки сцены">${icon('u-settings')}</button></span></div>`,
+        }">${tbIcon(vis ? 'u-show' : 'u-hide')}</button><button type="button" class="x" data-tspull="${s.id}" title="Позвать всех сюда: игроки переходят на эту сцену">${icon('u-teleport')}</button><button type="button" class="x" data-tsset="${s.id}" title="Настройки сцены">${icon('u-settings')}</button><button type="button" class="x tb-scrm" data-tsrm="${s.id}" title="Удалить сцену">${icon('u-delete')}</button></span></div>`,
       };
     };
     return HTM`${

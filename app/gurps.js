@@ -95,6 +95,15 @@ const Gurps = (() => {
       .map(x => x.trim())
       .filter(Boolean);
   function toGCS(it) {
+    const o = toGCS0(it);
+    // «Заменяет» у GCS нет своего поля: пишется строкой в заметки
+    if (it.replaces && String(it.replaces).trim()) {
+      const t = 'Заменяет: ' + String(it.replaces).trim();
+      o.local_notes = o.local_notes ? o.local_notes + '\n' + t : t;
+    }
+    return o;
+  }
+  function toGCS0(it) {
     if (it.kind === 'trait') {
       const o = { id: it.gid || (it.gid = gid('t')), name: it.name || 'Без названия' };
       if (it.reference) o.reference = it.reference;
@@ -297,7 +306,30 @@ const Gurps = (() => {
     saveT = setTimeout(() => {
       saveT = null;
       api.kvSet('gurps-lib', lib);
+      cacheLib();
     }, 300);
+  }
+  // записи мастерской в виде библиотеки GCS для самого приложения (engine-gurps.js, lib()): попадают в «Добавить» и подбор;
+  // `replaces` — что заменяет запись у персонажа (см. GURPS4.applyReplace)
+  function cacheLib() {
+    const as = it => {
+      const o = toGCS(it);
+      return {
+        ...o,
+        id: 'w-' + it.id,
+        src: 'W',
+        reference: o.reference || 'Мастерская',
+        ...(o.description ? { name: o.description } : {}),
+        replaces: tagList(it.replaces),
+      };
+    };
+    const by = k => lib.items.filter(x => x.kind === k).map(as);
+    api.kvSet('gurps-lib-gcs', { traits: by('trait'), skills: by('skill'), spells: by('spell'), equipment: by('equip') });
+    // библиотеки систем перечитаются при следующем обращении
+    for (const id of ['gurps4', 'avpp'])
+      Promise.resolve(G$.Sys && G$.Sys.get ? G$.Sys.get(id) : null)
+        .then(S => S && (S.lib = null))
+        .catch(() => {});
   }
   function blank(k) {
     const id = uid();
@@ -464,6 +496,11 @@ const Gurps = (() => {
         }\
         </div>`;
     return HTM`<div class="gu-head"><h3>${esc(it.name)}</h3><span class="gu-cost">${costLabel(it)}</span></div>${body}
+      <label class="f" title="Название записи из библиотеки, которую эта заменяет. Если она есть у персонажа, при добавлении этой прежняя убирается, а очки переходят. Требования, где названа прежняя, засчитывают и эту.">Заменяет<input data-g="replaces" list="gu-rep" value="${esc(it.replaces || '')}" placeholder="например, Natural Attack или Stealth"></label>\
+      <datalist id="gu-rep">${(BASE[it.kind] || [])
+        .slice(0, 1500)
+        .map(x => `<option value="${esc(baseName(x))}">`)
+        .join('')}</datalist>
       <label class="f">Заметки<textarea data-g="notes" rows="3">${esc(it.notes || '')}</textarea>\
       </label>
       <div class="row gap"><button type="button" class="btn ghost sm" data-gdup="1">${icon('copy')}Копировать</button>\
@@ -487,7 +524,7 @@ const Gurps = (() => {
       <input id="gq" placeholder="Поиск" value="${esc(q)}"><button type="button" class="btn sm" data-gnew="1">${icon('plus')}${
         { trait: 'Черта', skill: 'Навык', spell: 'Заклинание', equip: 'Предмет' }[kind]
       }\
-      </button>\
+      </button><button type="button" class="btn ghost sm" data-gtpl="1" title="Взять готовую запись из библиотеки как основу">${icon('copy')}Из библиотеки…</button>\
       </div>
         <ul class="gu-list">${
           list
@@ -606,9 +643,63 @@ const Gurps = (() => {
     toast(`Импортировано: ${add.length}`);
     draw();
   }
+  // библиотека GURPS по разделам: основа для шаблона и подсказки поля «Заменяет»
+  let BASE = { trait: [], skill: [], spell: [], equip: [] };
+  async function loadBase() {
+    try {
+      const S = await G$.Sys.get('gurps4'),
+        L = await G$.GURPS4.lib(S);
+      BASE = { trait: L.traits || [], skill: L.skills || [], spell: L.spells || [], equip: L.equipment || [] };
+    } catch (e) {
+      /* без библиотеки шаблон и подсказки пусты */
+    }
+  }
+  const baseName = x => (x.description || x.name || '') + (x.specialization ? ` (${x.specialization})` : '');
+  function pickBase() {
+    const R = G$.Rules;
+    if (!R || !R.modal) return;
+    const kindName = { trait: 'черту', skill: 'навык', spell: 'заклинание', equip: 'предмет' }[kind];
+    const box = R.modal(
+      HTM`<h2>Взять за основу</h2><p class="small muted">Выбери ${kindName} из библиотеки: в мастерской появится ее копия, которую можно править.</p>\
+        <input type="search" class="gu-bq" placeholder="Поиск по названию" aria-label="Поиск по названию"><ul class="gu-bl"></ul>`,
+      'wide'
+    );
+    const ul = box.querySelector('.gu-bl'),
+      qi = box.querySelector('.gu-bq'),
+      list = BASE[kind] || [];
+    const paint = () => {
+      const s = qi.value.trim().toLowerCase(),
+        P = list.filter(x => !s || baseName(x).toLowerCase().includes(s)).slice(0, 120);
+      ul.innerHTML =
+        P.map(
+          x =>
+            `<li><button type="button" data-gbase="${esc(x.id)}"><b>${esc(baseName(x))}</b><small class="muted">${esc(x.reference || '')}</small></button></li>`
+        ).join('') || '<li class="muted">Ничего не найдено.</li>';
+    };
+    paint();
+    qi.addEventListener('input', paint);
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-gbase]');
+      if (!b) return;
+      const src = list.find(x => x.id === b.dataset.gbase);
+      if (!src) return;
+      const n = fromGCS(clone(src), kind);
+      n.id = uid();
+      delete n.gid;
+      n.name = baseName(src).replace(/\s*\(.*\)$/, '') + ' (своя)';
+      n.points = n.points || (kind === 'skill' || kind === 'spell' ? 1 : n.points);
+      lib.items.unshift(n);
+      cur = n.id;
+      save();
+      const m = box.closest('#mdl');
+      if (m) m.remove();
+      draw();
+    });
+  }
   async function open(el) {
     root = el;
     await load();
+    await loadBase();
     draw();
     root.onclick = async e => {
       const b = e.target.closest('button');
@@ -619,6 +710,7 @@ const Gurps = (() => {
         cur = null;
         return draw();
       }
+      if (b.dataset.gtpl) return pickBase();
       if (b.dataset.gnew) {
         const n = blank(kind);
         lib.items.unshift(n);

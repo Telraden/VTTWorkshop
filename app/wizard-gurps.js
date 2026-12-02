@@ -1031,7 +1031,7 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.sadd) {
       const s = L.skills.find(x => x.id === ds.sadd);
-      d.skills.push(take(s, { points: 1 }));
+      (x => (d.skills.push(x), GURPS4.applyReplace(d, 'skills', x)))(take(s, { points: 1 }));
       toast('Добавлено: ' + s.name);
       return save(true);
     }
@@ -1071,7 +1071,7 @@ async function wizard(root, S, c, save, rerender) {
       const s = L.spells.find(x => x.id === ds.padd);
       const CS = classSpells(S, d);
       if (CS && !CS.ok(s)) return toast('Это заклинание классу недоступно', 'bad');
-      d.spells.push(take(s, { points: 1 }));
+      (x => (d.spells.push(x), GURPS4.applyReplace(d, 'spells', x)))(take(s, { points: 1 }));
       toast('Добавлено: ' + s.name);
       return save(true);
     }

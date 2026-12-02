@@ -440,6 +440,22 @@ function makeEvents(T) {
       if (!ui.scBoth) ui.scView = 'set';
       return goScene(s);
     }
+    // удаление сцены прямо из списка (корзина в строке сцены)
+    if (b.dataset.tsrm) {
+      const sc = TS.store.scenes.find(s => s.id === b.dataset.tsrm);
+      if (!sc) return;
+      if (TS.store.scenes.length < 2) return toast('Нужна хотя бы одна сцена: эту удалить нельзя');
+      if (!(await askOk(`Удалить сцену «${sc.name}»? Токены, рисунки и стены на ней пропадут.`))) return;
+      const was = sc === TS.sc;
+      TS.store.scenes = TS.store.scenes.filter(s => s !== sc);
+      if (was) {
+        useCamp(TS.store.camp);
+      }
+      save();
+      panel();
+      if (was) fit();
+      return toast(`Сцена «${sc.name}» удалена`);
+    }
     if (b.dataset.tsdel) {
       if (TS.store.scenes.length < 2) return toast('Нужна хотя бы одна сцена');
       if (!(await askOk(`Удалить сцену «${TS.sc.name}»?`))) return;

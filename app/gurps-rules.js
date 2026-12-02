@@ -267,7 +267,7 @@ function preCheck0(d, C, p) {
         ? new Set(sp.flatMap(x => x.college || [])).size
         : sp.filter(x =>
             p.sub_type === 'name'
-              ? cmpAny(p.qualifier, [x.name, x.en, ...enNames('p', x.name)])
+              ? cmpAny(p.qualifier, [x.name, x.en, ...enNames('p', x.name), ...(x.replaces || [])])
               : p.sub_type === 'college'
                 ? (x.college || []).some(k => cmpS(p.qualifier, k))
                 : p.sub_type === 'tag'
@@ -287,7 +287,7 @@ function preCheck0(d, C, p) {
   if (p.type === 'trait_prereq') {
     const hit = (d.traits || []).some(
       t =>
-        cmpAny(p.name, [t.name, t.en, ...enNames('t', t.name)]) &&
+        cmpAny(p.name, [t.name, t.en, ...enNames('t', t.name), ...(t.replaces || [])]) &&
         (!p.level || cmpN(p.level, lv(t))) &&
         // модификатор с пометкой (язык: «Written» + «Native») сравнивается как «Written (Native)», как в GCS
         cmpS(
@@ -325,7 +325,7 @@ function preCheck0(d, C, p) {
       alias = k => (RB ? [...RB].filter(([, e]) => e === k.en || e === k.name).map(([r]) => r.split('|')[0]) : []);
     const hit = (d.skills || []).some(
       k =>
-        (cmpAny(p.name, [k.name, k.en, ...enNames('s', k.name), ...alias(k)]) ||
+        (cmpAny(p.name, [k.name, k.en, ...enNames('s', k.name), ...alias(k), ...(k.replaces || [])]) ||
           (/!\s*$/.test(String(k.name || '')) && (k.covers || []).some(n => cmpS(p.name, n)))) &&
         fits(k)
     );
