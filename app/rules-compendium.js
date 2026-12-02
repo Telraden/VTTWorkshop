@@ -83,14 +83,29 @@ function makeCompendium(X) {
           trait: 'Черты',
           technique: 'Техники',
         };
+        // значки разделов (обзор, как «Browse» в D&D Beyond): без поиска и выбранного раздела — крупные плитки
+        const TYI = {
+          stunt: 'u-stunt',
+          feature: 'u-advantage-trait',
+          spell: 'u-spellbook',
+          item: 'u-inventory',
+          skill: 'u-skills',
+          race: 'u-characters',
+          racestunt: 'u-token-npc',
+          consequence: 'u-consequence',
+          rule: 'scroll',
+          lore: 'u-lore',
+          trait: 'u-traits',
+          technique: 'u-maneuver',
+        };
         const tabs = h(
-          `<div class="cp-tabs" role="tablist" aria-label="Тип записи"><button type="button" data-cpty="" class="${type ? '' : 'on'}">Все</button>${Object.keys(
+          `<div class="cp-tabs" role="tablist" aria-label="Тип записи"><button type="button" data-cpty="" class="${type ? '' : 'on'}">${icon('u-compendium')}<span>Все</span></button>${Object.keys(
             X.TYPES
           )
             .filter(k => cnt[k])
             .map(
               k =>
-                `<button type="button" data-cpty="${k}" class="${type === k ? 'on' : ''}">${MANY[k] || X.TYPES[k]} <small>${cnt[k]}</small></button>`
+                `<button type="button" data-cpty="${k}" class="${type === k ? 'on' : ''}">${TYI[k] ? icon(TYI[k]) : ''}<span>${MANY[k] || X.TYPES[k]}</span> <small>${cnt[k]}</small></button>`
             )
             .join('')}</div>`
         );
@@ -328,8 +343,10 @@ function makeCompendium(X) {
               (!st.rar || m.rar === st.rar))(meta(e))),
         P = E().filter(pass),
         L = st.type ? P.filter(e => e.type === st.type) : P.slice();
-      // вкладки типов: сколько найдено каждого типа при нынешнем поиске и фильтрах
+      // вкладки типов: сколько найдено каждого типа при нынешнем поиске и фильтрах; без поиска и раздела — плитки обзора
       {
+        const tb = $('.cp-tabs', box);
+        if (tb) tb.classList.toggle('hub', !st.type && !qq && !opt.side);
         const tc = {};
         P.forEach(e => (tc[e.type] = (tc[e.type] || 0) + 1));
         $$('.cp-tabs [data-cpty]', box).forEach(b => {
@@ -405,7 +422,11 @@ function makeCompendium(X) {
             ? `<button type="button" data-cpsort="${st.sort === 'lvl' ? 'lvld' : 'lvl'}" class="${st.sort ? 'on' : ''}">Уровень${st.sort === 'lvl' ? ' ↑' : st.sort === 'lvld' ? ' ↓' : ''}</button>`
             : ''
         }<span class="sp"></span><span class="muted">Найдено: ${L.length}</span>`;
-      $('.cp-n', box).textContent = `Найдено: ${L.length}`;
+      $('.cp-n', box).textContent =
+        `Найдено: ${L.length}` +
+        (st.av === 'mine' && (!st.type || st.type === 'spell') && !L.some(e => e.type === 'spell') && E().some(e => e.type === 'spell')
+          ? ' · заклинания скрыты: у персонажа нет подходящих магических черт или класса. «Доступность → Все заклинания» покажет всю библиотеку.'
+          : '');
       detail();
     };
     const detail = () => {

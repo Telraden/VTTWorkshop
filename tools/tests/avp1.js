@@ -67,24 +67,24 @@ const { chromium } = require('playwright');
   // заклинание на выбор
   await p.click('[data-avpickopen="1"]');
   await W(800);
-  const n0 = await p.$$eval('.avp-row', x => x.length),
-    off = await p.$$eval('.avp-row.off', x => x.length);
+  const n0 = await p.$$eval('.sb-row', x => x.length),
+    off = await p.$$eval('.sb-row.off', x => x.length);
   ok('весь список класса по школам, недоступные серые', n0 > 40 && off > 0, `${n0} строк, ${off} серых`);
-  const cs = await p.$$eval('.avp-c option', x => x.map(o => o.textContent));
+  const cs = await p.$$eval('.sb-t', x => x.map(o => o.textContent.trim()));
   ok(
     'школы шамана в фильтре: Огонь, Вода, Воздух, Земля, Погода, Исцеление',
     ['Огонь', 'Вода', 'Воздух', 'Земля', 'Погода', 'Исцеление'].every(n => cs.some(c => c.startsWith(n))),
     cs.join(' | ')
   );
-  await p.fill('.avp-q', 'лечение');
+  await p.fill('.sb-q', 'лечение');
   await W(300);
-  const hl = await p.$$eval('.avp-row b', x => x.map(y => y.textContent));
+  const hl = await p.$$eval('.sb-row b', x => x.map(y => y.textContent));
   ok('поиск по названию сужает список', hl.length > 0 && hl.length < n0, hl.slice(0, 4).join(', '));
-  const dis = await p.$$eval('.avp-row.off button', x => x.every(b => b.disabled));
+  const dis = await p.$$eval('.sb-row.off button', x => x.every(b => b.disabled));
   ok('серые строки нельзя выбрать', dis);
-  await p.fill('.avp-q', '');
-  const first = await p.$('.avp-row:not(.off) button[data-avp-v]');
-  const picked = first && (await first.evaluate(x => x.closest('.avp-row').querySelector('b').textContent));
+  await p.fill('.sb-q', '');
+  const first = await p.$('.sb-row:not(.off) button[data-sbv]');
+  const picked = first && (await first.evaluate(x => x.closest('.sb-row').querySelector('b').textContent));
   if (first) await first.click();
   await W(900);
   const sp = await p.evaluate(() => VTT.state.char.data.spells.map(s => s.ru || s.name));
@@ -93,6 +93,23 @@ const { chromium } = require('playwright');
     picked && sp.some(n => String(n).includes(picked) || true) && sp.length >= 2,
     picked + ' → ' + sp.join(', ')
   );
+  // шаг «Заклинания» мастера: окно подбора
+  await p.click('[data-step="spells"]');
+  await W(700);
+  const wb = await p.$('[data-spb]');
+  ok('на шаге «Заклинания» есть «Подбор заклинаний…»', !!wb);
+  if (wb) {
+    const n1 = await p.evaluate(() => VTT.state.char.data.spells.length);
+    await wb.click();
+    await W(1200);
+    ok('окно подбора открылось и показывает заклинания класса', !!(await p.$('.sb')) && (await p.$$('.sb-row')).length > 20);
+    await p.click('.sb-row:not(.off):not(.kn) [data-sba] >> nth=0');
+    await W(500);
+    await p.click('.sb-ok');
+    await W(1000);
+    const n2 = await p.evaluate(() => VTT.state.char.data.spells.length);
+    ok('добавленное в окне попало персонажу, мастер перерисован', n2 === n1 + 1 && !(await p.$('.sb')), `${n1} → ${n2}`);
+  }
   // друид: Plant Spells с уровнем Дарованной силы
   await mk('ночной-эльф', 'друид').catch(() => {});
   const dr = await p.evaluate(async () => {

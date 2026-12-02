@@ -114,17 +114,18 @@
 | `gurps-edit.js` | `util.js`, `gurps-bs.js`, `engine-gurps.js` | `rules.js`, `ui-common.js` |
 | `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `save-dirs.js`, `app.js` |
 | `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
-| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `avpp-pick.js`, `shop.js`, `rules.js`, `lore.js`, `app.js` |
+| `wizard-gurps.js` | `util.js`, `engine-gurps.js`, `gurps-rules.js` | `spell-browse.js`, `avpp-pick.js`, `shop.js`, `rules.js`, `lore.js`, `app.js` |
 | `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js` |
 | `foe-maker.js` | `util.js` | `engine-gurps.js`, `table.js`, `systems.js`, `rules.js`, `app.js` |
-| `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `u-base.js`, `avpp-craft.js`, `conds.js`, `man-pick.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-cast.js`, `rules.js`, `chat.js`, `app.js` |
+| `spell-cols.js` | — | — |
+| `sheet-gurps.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js`, `spell-cols.js` | `u-base.js`, `avpp-craft.js`, `conds.js`, `man-pick.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-dmg.js`, `spell-cast.js`, `spell-browse.js`, `rules.js`, `chat.js`, `app.js` |
 | `conds.js` | `util.js` | `table.js`, `systems.js`, `rules.js`, `qol.js` |
 | `engine-dnd.js` | `util.js`, `conds.js` | `shop.js`, `rules.js` |
-| `wizard-dnd.js` | `util.js`, `engine-dnd.js` | `shop.js`, `rules.js` |
-| `sheet-dnd.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-dnd.js` | `engine-gurps.js`, `rules.js` |
+| `wizard-dnd.js` | `util.js`, `engine-dnd.js` | `spell-browse5.js`, `shop.js`, `rules.js` |
+| `sheet-dnd.js` | `util.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-dnd.js` | `engine-gurps.js`, `spell-browse5.js`, `rules.js` |
 | `engine-pf2.js` | `util.js`, `conds.js` | `shop.js`, `rules.js`, `app.js` |
-| `wizard-pf2.js` | `util.js`, `engine-pf2.js` | `shop.js`, `rules.js` |
-| `sheet-pf2.js` | `util.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-pf2.js` | `engine-gurps.js`, `rules.js` |
+| `wizard-pf2.js` | `util.js`, `engine-pf2.js` | `spell-browse5.js`, `shop.js`, `rules.js` |
+| `sheet-pf2.js` | `util.js`, `tpl.js`, `campaign.js`, `sheet.js`, `conds.js`, `engine-pf2.js` | `engine-gurps.js`, `spell-browse5.js`, `rules.js` |
 | `pf2-pathbuilder.js` | `util.js`, `engine-pf2.js` | `app.js` |
 | `texts.js` | `util.js`, `checks.js` | — |
 | `gurps.js` | `util.js` | `save-dirs.js` |
@@ -142,9 +143,11 @@
 | `commands.js` | `util.js`, `combat.js`, `table-state.js` | `util.js`, `engine-gurps.js`, `conds.js`, `combat.js`, `spell-fx.js`, `actor.js`, `turn-act.js`, `fright.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `rtables.js`, `app.js` |
 | `fright.js` | `util.js` | `engine-gurps.js`, `conds.js`, `rules.js`, `chat.js` |
 | `spell-dmg.js` | — | — |
-| `spell-cast.js` | `util.js`, `spell-dmg.js` | `util.js`, `engine-gurps.js`, `conds.js`, `systems.js`, `rules.js`, `quick.js`, `chat.js`, `app.js` |
-| `spell-cols.js` | — | — |
-| `avpp-pick.js` | `util.js`, `spell-cols.js` | `engine-gurps.js`, `rules.js` |
+| `spell-cast.js` | `util.js`, `spell-dmg.js` | `util.js`, `engine-gurps.js`, `conds.js`, `spell-browse.js`, `systems.js`, `rules.js`, `quick.js`, `chat.js`, `app.js` |
+| `spell-browse.js` | `util.js`, `spell-cols.js` | `engine-gurps.js`, `rules.js` |
+| `spell-browse5.js` | `util.js` | `engine-dnd.js`, `engine-pf2.js`, `rules.js` |
+| `avpp-pick.js` | `util.js`, `spell-cols.js` | `engine-gurps.js`, `spell-browse.js`, `rules.js` |
+| `table-ref.js` | `util.js`, `table-state.js` | `lore.js`, `app.js` |
 | `quick-more.js` | `util.js` | `util.js`, `engine-gurps.js`, `conds.js`, `spell-cast.js`, `quick.js` |
 | `table-facing.js` | `table-state.js` | — |
 | `table-pop.js` | `util.js` | — |
@@ -182,7 +185,7 @@
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
 | `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
 | `table-multi.js` | `util.js`, `conds.js`, `token-side.js`, `table-state.js` | `systems.js` |
-| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `dir-list.js`, `cal-edit.js` | `rules.js`, `quick.js`, `lore.js`, `home.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
+| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `dir-list.js`, `cal-edit.js` | `table-ref.js`, `rules.js`, `quick.js`, `lore.js`, `home.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
 | `table-hud.js` | `util.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `conds.js`, `systems.js`, `quick.js`, `app.js` |
 | `table-notes.js` | `util.js`, `table-state.js` | — |
 | `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js` | `u-dice.js`, `systems.js`, `rules.js`, `quick.js`, `chat.js`, `app.js` |
@@ -569,4 +572,6 @@
 - Уровни Дарованной силы Друида для Plant Spells — `learn.need` в `avpp.json`.
 - Запас сил (`reservesOf`, `syncReserves` в `engine-gurps.js`): счетчики в `d.res` с пометкой `rsv`; общие ЕУ (`calc().fp`) от черты не растут. Пулы заклинаний — `spell-cast.js` (`resOf`: s.spend → ресурс пула → запас класса → ЕУ; `poolsDialog`, `poolSel`). Дополнения библиотеки GCS — `spells-plant.json`, `skills-extra.json`, `traits-extra.json` (loader в `lib()`).
 - Профессии АвПП: поле `tools` (названия предметов) в данных; `avpp-craft.js` `toolKey` — без инструментов профессии −5.
+- Окна подбора заклинаний: `spell-browse.js` (GURPS, АвПП; `SpellBrowse.open({ S, c|d, mode: 'add'|'pick', set, pool, cur, done, after, close })`) и `spell-browse5.js` (D&D, PF2e; `SpellBrowse5.open({ S, c, kind: 'dnd'|'pf2' })`). Общие названия школ и видов — `spell-cols.js`. Доступность — `classSpells(S, d).ok` и наличие магической черты; требования — `GURPS4.spellPre`.
+- Справочник мира на столе: `table-ref.js` (вкладка «Справочник» в `table-side.js`), страницы читаются через `Lore.read`, комплект системы ставится `Lore.stdBook`; вкладка перерисовывается при каждом `render('comp')`.
 

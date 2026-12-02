@@ -299,7 +299,7 @@ async function wizard(root, S, c, save, rerender) {
         cnt.prep > cnt.maxP ? 'bad' : ''
       }">${cnt.prep}/${cnt.maxP}</b>${cnt.cantr > cnt.maxC || cnt.prep > cnt.maxP ? ' — <span class="bad">больше, чем позволяет класс</span>' : ''}</p>
       <div class="g-two">\
-          <section><h3>Выбраны (${(d.spells || []).length})</h3><ul class="g-mine">${
+          <section><h3>Выбраны (${(d.spells || []).length})</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1" title="Окно подбора: круги, школы, время, концентрация, доступность по классу">Подбор заклинаний…</button></div><ul class="g-mine">${
             (d.spells || [])
               .map((id, i) => {
                 const s = L.spells.find(x => x.id === id);
@@ -419,6 +419,10 @@ async function wizard(root, S, c, save, rerender) {
     if (d.kitPick) delete d.kitPick[src];
   };
   root.onclick = async e => {
+    {
+      const sb = e.target.closest && e.target.closest('[data-spb]');
+      if (sb && G$.SpellBrowse5) return void G$.SpellBrowse5.open({ S, c, kind: 'dnd', after: () => save(false), close: () => save(true) });
+    }
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;

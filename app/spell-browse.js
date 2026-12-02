@@ -1,0 +1,217 @@
+// Подбор заклинаний GURPS и АвПП окном: поиск, вкладки школ с числами, фильтры (вид, сложность, доступность, требования,
+// известные), строки по школам с уровнем при одном очке, ценой, временем и причиной, почему нельзя. Режимы:
+//   add  — добавляет заклинания персонажу (окно остается открытым, можно набрать несколько), список можно задать: o.pool;
+//   pick — выбор одного заклинания (стартовое заклинание класса АвПП): o.done(id).
+// Доступность: у класса сеттинга — список класса, и нужна магическая черта (Магичность, Дарованная сила, Magery, Power Investiture).
+// VTT Workshop © Sardor Isakhodjaev
+import { G$, reg } from './reg.js';
+import { HTM, clone, esc, toast, uid } from './util.js';
+import { COL_RU, SCL_RU } from './spell-cols.js';
+
+const MAGIC_TR = /^(magery|power investiture|дарованная сила|магичность)/i;
+const DF = { h: 'Трудное', vh: 'Очень трудное' };
+const CH = 120;
+function open(o) {
+  const G = G$.GURPS4,
+    R = G$.Rules,
+    S = o.S,
+    d = o.d || (o.c && o.c.data);
+  if (!G || !R || !R.modal || !d || !S.lib) return;
+  const K = G.calc(d),
+    lib = S.lib.spells || [],
+    cs = G.classSpells ? G.classSpells(S, d) : null,
+    magic = (d.traits || []).some(t => MAGIC_TR.test(String(t.en || '')) || MAGIC_TR.test(String(t.name || ''))),
+    inSet = s => !o.set || (o.set.colleges || []).some(c => String(s.college).includes(c)) || (o.set.extra || []).includes(s.name),
+    nameOf = s => (G.ruName ? G.ruName(S, 'p', s) : s.name),
+    known = () => new Set((d.spells || []).map(s => s.name)),
+    memo = new Map();
+  // уровень при одном очке и требования — считаются по требованию (900 заклинаний сразу не нужны)
+  const info = s => {
+    let m = memo.get(s.id);
+    if (!m) {
+      m = { lv: null, pre: { ok: true, txt: '' } };
+      try {
+        m.lv = G.skillLevel(d, { ...s, points: (o.set && o.set.pts) || 1, _spell: true }, K).lvl;
+        m.pre = G.spellPre(S, d, K, s);
+      } catch (e) {
+        /* запись без нужных полей — без уровня и требований */
+      }
+      memo.set(s.id, m);
+    }
+    return m;
+  };
+  const avail = s => magic && (!cs || cs.ok(s) || (o.set && inSet(s) && !!o.set.choose));
+  const rows = lib.map(s => {
+    const cols = (s.college || []).map(String);
+    return {
+      s,
+      ru: nameOf(s),
+      cols,
+      col: (cols.find(c => cs && cs.colleges && cs.colleges.includes(c)) || cols[0] || '').toString(),
+      scl: String(s.spell_class || '').split(/[;/ ]/)[0],
+      df: /vh/i.test(s.difficulty || '') ? 'vh' : 'h',
+    };
+  });
+  const st = { q: '', col: '', scl: '', df: '', av: magic && o.mode !== 'all' ? 'mine' : '', pre: '', kn: '', n: CH };
+  if (o.mode === 'pick') st.av = 'mine';
+  const colCnt = {},
+    sclCnt = {};
+  rows.forEach(r => {
+    r.cols.forEach(c => (colCnt[c] = (colCnt[c] || 0) + 1));
+    if (r.scl) sclCnt[r.scl] = (sclCnt[r.scl] || 0) + 1;
+  });
+  const title = o.title || (o.mode === 'pick' ? 'Заклинание на выбор' : o.pool ? 'Добавить в список' : 'Подбор заклинаний'),
+    box = R.modal(
+      HTM`<h2>${esc(title)}</h2>\
+        <div class="sb-top"><input type="search" class="sb-q" placeholder="Название, школа, вид…" aria-label="Поиск заклинаний"></div>\
+        <div class="sb-tabs" role="tablist"></div>\
+        <div class="sb-flt row gap">\
+        <label class="sb-l">Вид<select class="sb-scl"><option value="">Любой</option>${Object.keys(sclCnt)
+          .sort((a, b) => (SCL_RU[a] || a).localeCompare(SCL_RU[b] || b, 'ru'))
+          .map(c => `<option value="${esc(c)}">${esc(SCL_RU[c] || c)} (${sclCnt[c]})</option>`)
+          .join('')}</select></label>\
+        <label class="sb-l">Сложность<select class="sb-df"><option value="">Любая</option><option value="h">Трудное</option><option value="vh">Очень трудное</option></select></label>\
+        <label class="sb-l" title="Класс и магические черты персонажа: Магичность, Дарованная сила, Magery">Доступность<select class="sb-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>\
+        <label class="sb-l" title="По требованиям персонажа: выученные заклинания и черты">Требования<select class="sb-pre"><option value="">Любые</option><option value="ok">Выполнены</option><option value="no">Не выполнены</option></select></label>\
+        ${o.mode === 'pick' ? '' : '<label class="sb-l">Известные<select class="sb-kn"><option value="">Все</option><option value="only">Только известные</option><option value="hide">Скрыть известные</option></select></label>'}\
+        </div>\
+        <p class="small muted sb-note"></p>\
+        <ul class="sb-list"></ul><div class="row gap sb-foot"><span class="muted small sb-n"></span><span class="sp"></span><button type="button" class="btn ghost sm sb-more" hidden>Показать еще</button>${o.mode === 'pick' ? '' : '<button type="button" class="btn sb-ok">Готово</button>'}</div>`,
+      'wide sb'
+    ),
+    $ = s => box.querySelector(s),
+    list = $('.sb-list');
+  const pass = (r, except = '') => {
+    const s = r.s,
+      q = st.q.trim().toLowerCase();
+    if (o.mode === 'pick' && !(avail(s) || (o.set && inSet(s)))) return false;
+    if (st.av === 'mine' && !avail(s) && o.mode !== 'pick') return false;
+    if (q && !(r.ru + ' ' + s.name + ' ' + r.cols.map(c => COL_RU[c] || c).join(' ')).toLowerCase().includes(q)) return false;
+    if (except !== 'col' && st.col && !r.cols.includes(st.col)) return false;
+    if (st.scl && r.scl !== st.scl) return false;
+    if (st.df && r.df !== st.df) return false;
+    if (st.kn) {
+      const k = known().has(s.name);
+      if ((st.kn === 'only') !== k) return false;
+    }
+    if (st.pre) {
+      const ok = info(s).pre.ok !== false;
+      if ((st.pre === 'ok') !== ok) return false;
+    }
+    return true;
+  };
+  const drawTabs = () => {
+    const base = rows.filter(r => pass(r, 'col')),
+      cnt = {};
+    base.forEach(r => r.cols.forEach(c => (cnt[c] = (cnt[c] || 0) + 1)));
+    const ks = Object.keys(cnt).sort((a, b) => (COL_RU[a] || a).localeCompare(COL_RU[b] || b, 'ru'));
+    $('.sb-tabs').innerHTML =
+      `<button type="button" role="tab" class="sb-t${st.col ? '' : ' on'}" data-sbt="">Все <small>${base.length}</small></button>` +
+      ks
+        .map(
+          c =>
+            `<button type="button" role="tab" class="sb-t${st.col === c ? ' on' : ''}" data-sbt="${esc(c)}">${esc(COL_RU[c] || c)} <small>${cnt[c]}</small></button>`
+        )
+        .join('');
+  };
+  const draw = () => {
+    drawTabs();
+    const P = rows
+        .filter(r => pass(r))
+        .sort((a, b) => (COL_RU[a.col] || a.col).localeCompare(COL_RU[b.col] || b.col, 'ru') || a.ru.localeCompare(b.ru, 'ru')),
+      kn = known(),
+      show = P.slice(0, st.n);
+    let last = null,
+      html = '';
+    for (const r of show) {
+      const s = r.s,
+        m = info(s),
+        bad = m.pre.ok === false || (o.mode === 'pick' && !avail(s)),
+        isKnown = kn.has(s.name);
+      if (!st.col && r.col !== last) {
+        last = r.col;
+        html += `<li class="sb-h">${esc(COL_RU[r.col] || r.col || 'Без школы')}</li>`;
+      }
+      const act =
+        o.mode === 'pick'
+          ? `<button type="button" class="btn ghost sm" data-sbv="${esc(s.id)}"${bad ? ' disabled' : ''}>${o.cur === s.id ? 'Выбрано' : 'Выбрать'}</button>`
+          : isKnown
+            ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
+            : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}"${bad && st.av === 'mine' ? '' : ''} title="Добавить персонажу${o.pool ? ' в этот список' : ''}">+ Добавить</button>`;
+      html += `<li class="sb-row${bad ? ' off' : ''}${isKnown ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? '' : s.name)}</small><br><small class="muted">${esc(r.cols.map(c => COL_RU[c] || c).join(' и ') || '—')} · ${esc(SCL_RU[r.scl] || r.scl || '—')} · цена ${esc(s.casting_cost || '—')} · время ${esc(s.casting_time || '—')}${s.duration && s.duration !== '-' ? ' · ' + esc(s.duration) : ''}</small>${
+        m.pre.txt ? `<br><small class="${bad ? 'bad' : 'muted'}">Нужно: ${esc(m.pre.txt)}${bad ? ' — не выполнено' : ''}</small>` : ''
+      }</div><span class="sb-chip" title="${DF[r.df]}">${r.df === 'vh' ? 'ОТ' : 'Т'}</span><span class="sb-chip lv" title="Уровень при ${(o.set && o.set.pts) || 1} оч.">${m.lv != null ? m.lv : '—'}</span>${act}</li>`;
+    }
+    list.innerHTML = html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>';
+    $('.sb-more').hidden = P.length <= st.n;
+    $('.sb-n').textContent = `Найдено: ${P.length}` + (magic ? '' : ' · у персонажа нет Магичности или другой магической черты');
+    $('.sb-note').textContent =
+      st.av === 'mine' && cs && cs.cls
+        ? `Показаны заклинания класса «${cs.cls.name}» и то, что доступно по магическим чертам. «Все заклинания» снимает ограничение.`
+        : st.av === 'mine'
+          ? 'Показаны заклинания, доступные персонажу по магическим чертам. «Все заклинания» снимает ограничение.'
+          : '';
+  };
+  draw();
+  const ch = (sel, k) =>
+    $(sel) &&
+    $(sel).addEventListener('change', e => {
+      st[k] = e.target.value;
+      st.n = CH;
+      draw();
+    });
+  ch('.sb-scl', 'scl');
+  ch('.sb-df', 'df');
+  ch('.sb-av', 'av');
+  ch('.sb-pre', 'pre');
+  ch('.sb-kn', 'kn');
+  $('.sb-q').addEventListener('input', e => {
+    st.q = e.target.value;
+    st.n = CH;
+    draw();
+  });
+  box.addEventListener('click', e => {
+    const t = e.target.closest('[data-sbt]');
+    if (t) {
+      st.col = t.dataset.sbt;
+      st.n = CH;
+      return draw();
+    }
+    if (e.target.closest('.sb-more')) {
+      st.n += CH;
+      return draw();
+    }
+    const v = e.target.closest('[data-sbv]');
+    if (v && !v.disabled) {
+      const m = box.closest('#mdl');
+      if (m) m.remove();
+      return o.done && o.done(v.dataset.sbv);
+    }
+    const a = e.target.closest('[data-sba]');
+    if (a) {
+      const s = lib.find(x => x.id === a.dataset.sba);
+      if (!s) return;
+      const x = clone(s);
+      delete x.src;
+      x.id = uid();
+      x.points = 1;
+      if (o.pool) x.pool = o.pool;
+      (d.spells = d.spells || []).push(x);
+      memo.clear();
+      draw();
+      toast(`Добавлено: ${nameOf(s)}`);
+      if (o.after) o.after(x);
+      return;
+    }
+    if (e.target.closest('.sb-ok')) {
+      const m = box.closest('#mdl');
+      if (m) m.remove();
+      if (o.close) o.close();
+    }
+  });
+  $('.sb-q').focus();
+  return box;
+}
+const SpellBrowse = { open };
+reg({ SpellBrowse: () => SpellBrowse });
+export { SpellBrowse };

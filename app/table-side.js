@@ -244,7 +244,7 @@ function makeSide(T) {
     return HTM`<h3>Справочник</h3><p class="small muted">Поиск по правилам системы сцены: навыки, черты, снаряжение, заклинания, состояния.</p>\
       <div class="row gap"><input type="search" data-tcq="1" value="${esc(ui.cpQ || '')}" placeholder="Что найти" aria-label="Что найти в справочнике">\
       <button type="button" class="btn sm" data-tcomp="1">${icon('u-search')}Найти</button></div>\
-      <p><button type="button" class="btn ghost sm" data-tcomp="0">${icon('u-compendium')}Открыть справочник целиком</button></p>`;
+      <p><button type="button" class="btn ghost sm" data-tcomp="0">${icon('u-compendium')}Открыть справочник целиком</button></p>${G$.TableRef ? G$.TableRef.html(() => render('comp')) : ''}`;
   }
   function settingsHTML() {
     const ch = (k, n, t, def = true) =>
@@ -278,10 +278,10 @@ function makeSide(T) {
   function render(k = ui.tab) {
     const P = pane(k);
     if (!P || P.hidden) return;
-    if (P.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    if (k !== 'comp' && P.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
     if (k === 'actors') P.innerHTML = actorsHTML();
     if (k === 'journal') P.innerHTML = journalHTML();
-    if (k === 'comp' && !P.innerHTML) P.innerHTML = compHTML();
+    if (k === 'comp') P.innerHTML = compHTML();
     if (k === 'settings') P.innerHTML = settingsHTML();
   }
   // ---------- нажатия и поля ----------

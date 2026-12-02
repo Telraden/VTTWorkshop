@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, $, $$, Ammo, Dice, Inv, dmgMin, esc, gurpsHurt, icon, rollAny, rollLog, setTheme, sign, toast, askOk } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
+import { COL_RU } from './spell-cols.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
@@ -623,7 +624,8 @@ const GSheet = (() => {
     },
     spells: () => {
       const c = blank ? null : calc(),
-        SC = G$.SpellCast;
+        SC = G$.SpellCast,
+        SF = (G.spellFilter = G.spellFilter || { q: '', col: '' });
       // заклинания, добавленные кнопкой «Добавить сюда» у списка, попадают в этот список
       if (!blank && D.pendPool && (D.spells || []).length > (Number(D.pendCount) || 0)) {
         for (let k = Number(D.pendCount) || 0; k < D.spells.length; k++) D.spells[k].pool = D.pendPool;
@@ -631,20 +633,33 @@ const GSheet = (() => {
         delete D.pendCount;
         api.charSave(C);
       }
-      const L = blank ? [] : D.spells || [],
+      const L0 = blank ? [] : D.spells || [],
         pools = blank ? [] : D.pools || [],
+        sq = String(SF.q || '').toLowerCase(),
+        // поиск и вкладка школы листа: по названию и школе, без перерисовки при вводе (см. обработчик ввода)
+        L = L0.filter(
+          s =>
+            (!SF.col || (s.college || []).map(String).includes(SF.col)) &&
+            (!sq || (G.ruName(S, 'p', s) + ' ' + s.name + ' ' + (s.college || []).join(' ')).toLowerCase().includes(sq))
+        ),
         spRow = s => {
           const r = G.skillLevel(D, { ...s, _spell: true }, c),
             ix = D.spells.indexOf(s);
           return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}${SC ? SC.poolSel(C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
-            <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td>${
+            <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td class="sp-fx">${fxChip(s)}</td><td>${
               r.lvl == null ? '—' : SC ? SC.controls(S, C, s, ix) : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
             }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" title="Убрать заклинание">×</button></td>\
             </tr>`;
         },
+        TNm = { burn: 'ожог', cr: 'дробящий', imp: 'колющий', cor: 'кислота', tox: 'яд', cut: 'рубящий', pi: 'прокалывающий' },
+        fxChip = s => {
+          const SD = G$.SpellDmg,
+            f = SD && SD.spellDmg(s);
+          return f ? `<span class="sb-chip fx" title="Урон за единицу энергии">${esc(f.d)} ${esc(TNm[f.t] || '')}</span>` : '';
+        },
         tbl = arr =>
           arr.length
-            ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th title="Уровень заклинания">Ур.</th>\
+            ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th>Эффект</th><th title="Бросок сотворения, энергия и атака">Бросок</th>\
               </tr>${arr.map(spRow).join('')}\
               </table>`
             : '<p class="muted empty small">В списке пока ничего нет.</p>';
@@ -661,7 +676,22 @@ const GSheet = (() => {
                   HTM`<div class="sp-grp">${SC ? SC.groupHead(C, pl, c) : ''}${tbl(L.filter(s => (s.pool || '') === pl.id || (pl.id && s.pool === pl.id) || (!pl.id && !pools.some(q => q.id === s.pool))))}</div>`
               )
               .join('');
-      return HTM`<section class="blk"><h3>Заклинания</h3>${
+      const schools = {};
+      L0.forEach(s => (s.college || []).forEach(k => (schools[k] = (schools[k] || 0) + 1)));
+      const bar =
+        blank || L0.length < 6
+          ? ''
+          : HTM`<div class="sp-bar"><input type="search" data-spq value="${esc(SF.q || '')}" placeholder="Найти заклинание у персонажа" aria-label="Поиск среди заклинаний персонажа"><div class="sp-chips">${
+              `<button type="button" class="sb-t${SF.col ? '' : ' on'}" data-spc="">Все <small>${L0.length}</small></button>` +
+              Object.keys(schools)
+                .sort()
+                .map(
+                  k =>
+                    `<button type="button" class="sb-t${SF.col === k ? ' on' : ''}" data-spc="${esc(k)}">${esc(COL_RU[k] || k)} <small>${schools[k]}</small></button>`
+                )
+                .join('')
+            }</div></div>`;
+      return HTM`<section class="blk"><h3>Заклинания</h3>${bar}${
         blank
           ? ''
           : HTM`<div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>\
@@ -1589,6 +1619,15 @@ const GSheet = (() => {
       ...(C && C.id ? { cid: C.id } : {}),
     });
   }
+  // поиск среди заклинаний листа: строки прячутся на месте, без перерисовки (ввод не теряет фокус)
+  document.addEventListener('input', e => {
+    const f = e.target.closest && e.target.closest('[data-spq]');
+    if (!f) return;
+    (G.spellFilter = G.spellFilter || { q: '', col: '' }).q = f.value;
+    const q = f.value.trim().toLowerCase(),
+      blk = f.closest('.blk');
+    if (blk) blk.querySelectorAll('tr[data-grec]').forEach(r => (r.hidden = !!q && !r.textContent.toLowerCase().includes(q)));
+  });
   function render(root, sys, c, saveFn, rer) {
     bind(sys, c, saveFn, rer, false);
     Dice.fate = null;
@@ -1673,6 +1712,10 @@ const GSheet = (() => {
       }
       if (b.dataset.gdmg) return rollDmg(b.dataset.gdmg, b.dataset.gdt);
       if (b.dataset.ginj) return injuryDialog();
+      if (b.dataset.spc !== undefined) {
+        (G.spellFilter = G.spellFilter || { q: '', col: '' }).col = b.dataset.spc;
+        return rerender();
+      }
       if (b.dataset.gfright) return G$.Fright && C && G$.Fright.open([C]);
       if (b.dataset.gdrop !== undefined) {
         const it = D.equip[b.dataset.gdrop];
@@ -1693,6 +1736,9 @@ const GSheet = (() => {
         [D.traits[i], D.traits[k]] = [D.traits[k], D.traits[i]];
         return save(true);
       }
+      // заклинания GURPS и АвПП — окно подбора (вкладки школ, фильтры, доступность); остальное — компендиум сбоку
+      if (b.dataset.gadd === 'spell' && G$.SpellBrowse)
+        return G$.SpellBrowse.open({ S, c, mode: 'add', after: () => save(true), close: () => save(true) });
       if (b.dataset.gadd) return G$.Rules.compendium('', b.dataset.gadd, { side: true });
       if (b.dataset.gdefroll) return defRoll();
       if (b.dataset.gdefinfo) return G$.Rules.compendium(b.dataset.gdefinfo, 'skill', { side: true });

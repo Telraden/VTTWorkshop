@@ -546,7 +546,7 @@ async function wizard(root, S, c, save, rerender) {
         : 'нет Магичности (Magery) или Дарованной силы — заклинания без прибавки'
     }\
       .</p>\
-      <div class="g-two"><section><h3>У персонажа</h3>${
+      <div class="g-two"><section><h3>У персонажа</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1" title="Окно подбора: вкладки школ, фильтры, доступность по классу и магическим чертам">Подбор заклинаний…</button></div>${
         mine.length
           ? HTM`<ul class="g-mine">${mine
               .map((s, i) => {
@@ -909,6 +909,10 @@ async function wizard(root, S, c, save, rerender) {
           save(true);
         },
       });
+    }
+    if (ds.spb) {
+      if (G$.SpellBrowse) G$.SpellBrowse.open({ S, c, mode: 'add', after: () => save(false), close: () => save(true) });
+      return;
     }
     if (ds.avtlall) {
       wst.tlAll = !wst.tlAll;

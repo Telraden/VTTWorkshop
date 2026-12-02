@@ -311,7 +311,15 @@ const DSheet = (() => {
           .filter(Boolean)
           .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
       // галочка «Подготовлено» (параметр шаблона prepared): снятые записываются в D.unprep; заговоры всегда готовы
-      const showPrep = p.prepared !== false && SP.some(s => s.level),
+      // поиск и плашка круга над списком (состояние живет, пока открыт лист; строки прячутся на месте)
+      const SPU = (E.spellUi = E.spellUi || { q: '', lv: '' }),
+        spOk = s =>
+          (SPU.lv === '' || String(s.level) === SPU.lv) &&
+          (!SPU.q ||
+            (E.nm(S, 'spells', s) + ' ' + s.name + ' ' + (E.schoolRu ? E.schoolRu(s.school) : ''))
+              .toLowerCase()
+              .includes(SPU.q.toLowerCase())),
+        showPrep = p.prepared !== false && SP.some(s => s.level),
         un = new Set(D.unprep || []),
         cnt = E.spellCount(S, D, k);
       if (!k.cast.length && !SP.length)
@@ -346,6 +354,18 @@ const DSheet = (() => {
         }</div>
         \
         ${
+          SP.length > 5
+            ? HTM`<div class="sp-bar"><input type="search" data-dspq value="${esc(SPU.q)}" placeholder="Найти заклинание у персонажа" aria-label="Поиск среди заклинаний персонажа"><div class="sp-chips"><button type="button" class="sb-t${SPU.lv === '' ? ' on' : ''}" data-dspl="">Все <small>${SP.length}</small></button>${[
+                ...new Set(SP.map(s => s.level)),
+              ]
+                .map(
+                  l =>
+                    `<button type="button" class="sb-t${SPU.lv === String(l) ? ' on' : ''}" data-dspl="${l}">${l ? l + ' круг' : 'Заговоры'} <small>${SP.filter(s => s.level === l).length}</small></button>`
+                )
+                .join('')}</div></div>`
+            : ''
+        }\
+        ${
           SP.length > 4
             ? HTM`<div class="fchips" data-fkey="dnd-sp"><button type="button" data-fchip="" class="on">Все</button><button type="button" data-fchip="act">Действие</button>\
               <button type="button" data-fchip="bonus">Бонусное</button><button type="button" data-fchip="react">Реакция</button><button type="button" data-fchip="long">Дольше</button></div>`
@@ -366,7 +386,7 @@ const DSheet = (() => {
               beams = E.cantripBeams(s, k.total),
               cs = k.cast.find(c => s.classes.includes(c.id)) || k.cast[0],
               dx = x ? { expr: x, mod: 0, type: s.dmg.type } : null;
-            return HTM`<tr data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}">${
+            return HTM`<tr data-lv="${s.level}"${!spOk(s) ? ' hidden' : ''} data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}">${
               showPrep
                 ? `<td>${s.level ? `<input type="checkbox" data-dprep="${s.id}"${un.has(s.id) ? '' : ' checked'} title="Подготовлено">` : '<small class="muted" title="Заговоры всегда готовы">—</small>'}</td>`
                 : ''
@@ -624,6 +644,12 @@ const DSheet = (() => {
         toast(it.dropped ? `Сброшен: ${E.nmItem(S, it)}` : `Поднят: ${E.nmItem(S, it)}`);
         return save(true);
       }
+      if (ds.dspl !== undefined) {
+        (E.spellUi = E.spellUi || { q: '', lv: '' }).lv = ds.dspl;
+        return rerender();
+      }
+      if (ds.dadd === 'spell' && G$.SpellBrowse5)
+        return G$.SpellBrowse5.open({ S, c, kind: 'dnd', after: () => save(false), close: () => save(true) });
       if (ds.dadd) return G$.Rules.compendium('', ds.dadd, { side: true });
       if (Conds.click(b, 'dnd2024', D, () => save(true))) return;
       if (Campaign.onClick(b, rerender)) return;
@@ -745,6 +771,16 @@ const DSheet = (() => {
         live = e.type === 'change',
         ds = t.dataset;
       if (Campaign.onInput(t, live)) return;
+      // поиск среди заклинаний листа: строки прячутся на месте, без перерисовки (ввод не теряет фокус)
+      if (ds.dspq !== undefined) {
+        (E.spellUi = E.spellUi || { q: '', lv: '' }).q = t.value;
+        const q = t.value.trim().toLowerCase();
+        root.querySelectorAll('.d-spt tr[data-lv]').forEach(r => {
+          const lvOk = !E.spellUi.lv || r.dataset.lv === E.spellUi.lv;
+          r.hidden = !(lvOk && (!q || r.textContent.toLowerCase().includes(q)));
+        });
+        return;
+      }
       if (ds.dbgt) {
         (D.bgText = D.bgText || {})[ds.dbgt] = t.value;
         return save(false);

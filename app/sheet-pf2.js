@@ -636,6 +636,8 @@ const PSheet = (() => {
         toast(it.dropped ? `Сброшен: ${it.name}` : `Поднят: ${it.name}`);
         return save(true);
       }
+      if (ds.padd === 'spell' && G$.SpellBrowse5)
+        return G$.SpellBrowse5.open({ S, c, kind: 'pf2', after: () => save(false), close: () => save(true) });
       if (ds.padd) return G$.Rules.compendium('', ds.padd, { side: true });
       if (ds.pbdel !== undefined) {
         D.buffs.splice(Number(ds.pbdel), 1);

@@ -97,21 +97,24 @@ const { chromium } = require('playwright');
     return { fp: d.fpLost, mana: (d.res.find(r => r.name === 'Мана') || {}).v };
   });
   ok('бросок заклинания из списка на ЕУ: ЕУ списаны, Мана 5 цела', st.fp > 0 && st.mana === 5, JSON.stringify(st));
-  // «Добавить сюда»: окно добавления открывается, заклинание попадает в этот список
+  // «Добавить сюда»: окно подбора заклинаний, добавленное попадает в этот список
   await p.click('[data-gpadd]');
   await W(1200);
-  const add = await p.$('.cp-add[data-cpq]');
-  ok('«Добавить сюда» открывает окно добавления заклинаний', !!add);
-  if (add) {
+  const win = await p.$('.sb');
+  ok('«Добавить сюда» открывает окно подбора заклинаний', !!win);
+  if (win) {
+    await p.selectOption('.sb-av', '');
+    await W(400);
+    const add = await p.$('.sb-row:not(.kn) [data-sba]');
     await add.click();
-    await W(900);
-    await p.keyboard.press('Escape');
-    await W(900);
+    await W(600);
+    await p.click('.sb-ok');
+    await W(1000);
     const n = await p.evaluate(() => {
       const d = VTT.state.char.data;
-      return { all: d.spells.length, pool: d.spells.filter(s => s.pool).length, pend: !!d.pendPool };
+      return { all: d.spells.length, pool: d.spells.filter(s => s.pool).length };
     });
-    ok('добавленное заклинание попало в выбранный список', n.all === 3 && n.pool === 2 && !n.pend, JSON.stringify(n));
+    ok('добавленное заклинание попало в выбранный список', n.all === 3 && n.pool === 2, JSON.stringify(n));
   }
   // удаление списка
   await p.click('[data-gpdel]');

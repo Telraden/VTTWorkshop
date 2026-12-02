@@ -803,6 +803,15 @@ const Lore = (() => {
     // страница справочника из комплекта (lore/<std>.json) по названию: справочник ставится, если его еще нет;
     // возвращает { book, page } или null. Нужна мастеру персонажа: «Лор расы»
     stdPage: async (std, title) => {
+      const b = await Lore.stdBook(std);
+      if (!b) return null;
+      const t = String(title || '').toLowerCase(),
+        page = (b.pages || []).find(p => String(p.title || '').toLowerCase() === t);
+      return page ? { book: b.id, page: page.id } : null;
+    },
+    // справочник из комплекта целиком (lore/<std>.json): ставится, если его еще нет; нужен справочнику мира на столе
+    stdBook: async std => {
+      if (!std) return null;
       if (!loaded) await load();
       let b = db.books.find(x => x.std === std);
       if (!b) {
@@ -827,9 +836,13 @@ const Lore = (() => {
         db.books.push(b);
         persist();
       }
-      const t = String(title || '').toLowerCase(),
-        page = (b.pages || []).find(p => String(p.title || '').toLowerCase() === t);
-      return page ? { book: b.id, page: page.id } : null;
+      return b;
+    },
+    // страница для чтения вне лора (справочник на столе): { title, cat, html }; игрокам — без заметок ведущего
+    read: (id, pid, who = 'gm') => {
+      const b = db.books.find(x => x.id === id),
+        p = b && (b.pages || []).find(x => x.id === pid);
+      return p && (who === 'gm' || !p.gm) ? { title: p.title, cat: p.cat || '', html: linkify(b, Secrets.expand(p, who)) } : null;
     },
   };
 })();

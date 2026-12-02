@@ -402,7 +402,7 @@ async function wizard(root, S, c, save, rerender) {
       HTM`<li><button type="button" data-pspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(s.name)}</b>\
         <span>${rk(s)}${s.focus ? ' · фокус' : ''}</span><small>${traitsHTML(s.traits)} · ${esc(s.time || '')} · ${esc(s.range || '')}</small>\
         </button></li>`;
-    const mine = HTM`<section><h3>Выбраны (${(d.spells || []).length})</h3><ul class="g-mine">${
+    const mine = HTM`<section><h3>Выбраны (${(d.spells || []).length})</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1" title="Окно подбора: ранги, традиции, время, известные">Подбор заклинаний…</button></div><ul class="g-mine">${
       (d.spells || [])
         .map((id, i) => {
           const s = L.spells.find(x => x.id === id);
@@ -527,6 +527,10 @@ async function wizard(root, S, c, save, rerender) {
     f.used = Math.min(f.used || 0, f.max);
   };
   root.onclick = e => {
+    {
+      const sb = e.target.closest && e.target.closest('[data-spb]');
+      if (sb && G$.SpellBrowse5) return void G$.SpellBrowse5.open({ S, c, kind: 'pf2', after: () => save(false), close: () => save(true) });
+    }
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset,

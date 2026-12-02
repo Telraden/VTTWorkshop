@@ -614,3 +614,57 @@ body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
 .avp-grid { align-items: stretch; }
 .sp-pool { max-width: 9rem; font-size: var(--fs-ui-xs, .75rem); margin-left: 4px; }
 .sp-pool-r input { flex: 1 1 auto; }
+
+/* окно подбора заклинаний (spell-browse.js) */
+.sb { max-width: min(960px, 96vw); }
+.sb-top { margin: 4px 0 8px; }
+.sb-q { width: 100%; font-size: 1rem; padding: .55rem .8rem; border-radius: 10px; }
+.sb-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; border-bottom: 1px solid var(--c-line); scrollbar-width: thin; }
+.sb-t { flex: none; padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--c-line); background: transparent; color: var(--c-text-2); cursor: pointer; font: inherit; font-size: var(--fs-ui-sm, .85rem); }
+.sb-t small { opacity: .7; margin-left: 2px; }
+.sb-t.on { background: var(--c-accent, #2fb8ff); color: #04141c; border-color: transparent; font-weight: 600; }
+.sb-flt { flex-wrap: wrap; margin: 8px 0 2px; align-items: end; }
+.sb-l { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-ui-xs, .75rem); color: var(--c-text-3); }
+.sb-note { margin: 2px 0 6px; min-height: 1.1em; }
+.sb-list { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; border-top: 1px solid var(--c-line); }
+.sb-h { position: sticky; top: 0; z-index: 1; padding: .3rem .4rem; background: var(--c-panel-1); color: var(--c-text-3); font-size: var(--fs-ui-xs, .75rem); letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid var(--c-line); }
+.sb-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; padding: .4rem .4rem; border-bottom: 1px solid var(--c-line); }
+.sb-row:hover { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 8%, transparent); }
+.sb-row.off { opacity: .6; }
+.sb-row.kn { opacity: .75; }
+.sb-chip { min-width: 2rem; text-align: center; padding: .1rem .4rem; border-radius: 6px; border: 1px solid var(--c-line); font-size: var(--fs-ui-xs, .75rem); }
+.sb-chip.lv { font-weight: 700; color: var(--c-accent, #2fb8ff); }
+.sb-known { color: #3ecf8e; font-size: var(--fs-ui-sm, .85rem); white-space: nowrap; }
+.sb-foot { align-items: center; margin-top: 8px; }
+@media (max-width: 720px) { .sb-row { grid-template-columns: 1fr auto; } .sb-chip { display: none; } }
+/* список заклинаний листа: поиск, вкладки школ, эффект */
+.sp-bar { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.sp-bar input[type="search"] { width: 100%; padding: .45rem .7rem; border-radius: 10px; }
+.sp-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.sp-fx .sb-chip { white-space: nowrap; }
+.sp-grp { margin: 10px 0; padding: 6px 8px; border: 1px solid var(--c-line); border-radius: 10px; }
+.sp-gh { align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.sp-gh input { flex: 1 1 10rem; font-weight: 600; }
+tr[hidden] { display: none; }
+
+/* обзор компендиума: плитки разделов со значком и числом записей (как «Browse») */
+.cp-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.cp-tabs button .i { width: 16px; height: 16px; flex: none; }
+.cp-tabs.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.cp-tabs.hub button { flex-direction: column; justify-content: center; padding: .8rem .5rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-panel-2, rgba(255,255,255,.03)); font-weight: 600; text-align: center; }
+.cp-tabs.hub button .i { width: 30px; height: 30px; color: var(--c-accent, #2fb8ff); }
+.cp-tabs.hub button small { opacity: .7; font-weight: 400; }
+.cp-tabs.hub button:hover { border-color: var(--c-accent, #2fb8ff); }
+
+/* справочник мира на столе (table-ref.js): папки по темам и окно чтения */
+.trf-top select { width: 100%; }
+[data-trfq] { width: 100%; margin: 6px 0; }
+.trf-tree { display: flex; flex-direction: column; gap: 4px; }
+.trf-f { border: 1px solid var(--c-line); border-radius: 8px; padding: 2px 8px; }
+.trf-f > summary { cursor: pointer; padding: 4px 0; }
+.trf-f ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.trf-p { width: 100%; text-align: left; background: none; border: 0; padding: 3px 4px; border-radius: 6px; color: var(--c-text); cursor: pointer; font: inherit; }
+.trf-p:hover { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 12%, transparent); }
+.trf-win { width: min(560px, 94vw); height: min(640px, 80vh); }
+.trf-body { padding: 10px 14px; overflow: auto; }
+.sb [hidden] { display: none !important; }

@@ -413,9 +413,9 @@ document.addEventListener(
       return persist(ch);
     }
     if (b.dataset.gpadd !== undefined) {
-      D.pendPool = b.dataset.gpadd;
-      D.pendCount = (D.spells || []).length;
-      if (G$.Rules && G$.Rules.compendium) G$.Rules.compendium('', 'spell', { side: true });
+      const S = G$.Sys && G$.Sys.now ? G$.Sys.now(ch.system) : null;
+      if (S && G$.SpellBrowse)
+        G$.SpellBrowse.open({ S, c: ch, mode: 'add', pool: b.dataset.gpadd, after: () => persist(ch), close: () => persist(ch) });
       return;
     }
     if (b.dataset.gpdel !== undefined) {
