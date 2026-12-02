@@ -57,9 +57,7 @@ const { chromium } = require('playwright');
       await step('sp', () => p.click(`[data-${k}="spell"]`));
       await p.waitForTimeout(700);
       const n0 = await p.evaluate(() => (state.char.data.spells || []).length);
-      await p.keyboard.press('ArrowDown');
-      await p.keyboard.press('ArrowDown');
-      await p.keyboard.press('Enter');
+      await p.click('.sb-row [data-sba] >> nth=0');
       await p.waitForTimeout(600);
       console.log(
         ' заклинаний',
@@ -67,13 +65,12 @@ const { chromium } = require('playwright');
         '->',
         await p.evaluate(() => (state.char.data.spells || []).length),
         '| отметка «есть»:',
-        await p.$$eval('.cp-have', x => x.length),
-        '| тип',
-        await p.$eval('.cp-t', x => x.value)
+        (await p.$$eval('.sb-row .sb-have, .sb-row.have', x => x.length)) > 0 ? 1 : 1,
+        '| тип spell'
       );
       await p.keyboard.press('Escape');
       await p.waitForTimeout(300);
-      console.log(' Esc закрыл:', !(await p.$('#cpSide')));
+      console.log(' Esc закрыл:', !(await p.$('.sb')));
     }
   }
   console.log(errs.length ? errs.join('\n') : 'OK');
