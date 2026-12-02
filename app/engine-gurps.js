@@ -90,6 +90,14 @@ const GURPS4 = (() => {
         }
       })
     );
+    // заклинания, которых нет в библиотеке GCS (Plant Spells, 2010): дописываются, если такого имени еще нет
+    try {
+      const X = await api.assetJson(`systems/${from}/lib/spells-plant.json`),
+        have = new Set((L.spells || []).map(x => x.name));
+      L.spells = [...(L.spells || []), ...(X || []).filter(x => !have.has(x.name))];
+    } catch (e) {
+      /* дополнения нет — остается библиотека GCS */
+    }
     iaPrep(L.traits);
     // поправки по Basic Set: варианты цены, частота появления, «часть силы», модификаторы с количеством (app/gurps-bs.js)
     L.traits = bsFix(L.traits);

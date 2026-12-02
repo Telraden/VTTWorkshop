@@ -125,13 +125,75 @@ function makeCompendium(X) {
       // категории (вид предмета) — отдельно от признаков; служебные метки GCS вида «UsesAmmoType:…» в фильтр не идут
       const cats = (Array.isArray(e.cats) ? e.cats : []).map(String).filter(x => !/^(Uses)?AmmoType:|^Money/.test(x)),
         tl = r.tl != null && r.tl !== '' && e.type === 'item' ? String(r.tl) : '';
+      // заклинания GURPS: школы, вид, сложность (из записи GCS)
+      const isSp = e.type === 'spell' && Array.isArray(r.college),
+        scl = isSp ? String(r.spell_class || '').split(/[;/ ]/)[0] : '',
+        df = isSp ? (/vh/i.test(r.difficulty || '') ? 'vh' : 'h') : '';
       return (e._m = {
         lvl: Number.isFinite(Number(lv)) && lv !== '' && lv != null ? Number(lv) : null,
         tr: tr.filter(x => !cats.includes(x) && !/^(Uses)?AmmoType:|^Money/.test(x)),
         rar,
         cats,
         tl,
+        col: isSp ? r.college.map(String) : [],
+        scl,
+        df,
       });
+    };
+    // школы и виды заклинаний GURPS по-русски; требования открытого персонажа считаются по правилам создания (gurps-rules.js)
+    const COL_RU = {
+      Air: 'Воздух',
+      Animal: 'Животные',
+      'Body Control': 'Управление телом',
+      'Communication & Empathy': 'Общение и эмпатия',
+      Earth: 'Земля',
+      Enchantment: 'Зачарование',
+      Fire: 'Огонь',
+      Food: 'Пища',
+      Gate: 'Врата',
+      Healing: 'Исцеление',
+      'Illusion & Creation': 'Иллюзии и создание',
+      Knowledge: 'Знание',
+      'Light & Darkness': 'Свет и тьма',
+      'Making & Breaking': 'Создание и разрушение',
+      Meta: 'Мета',
+      'Mind Control': 'Контроль разума',
+      Movement: 'Движение',
+      Necromancy: 'Некромантия',
+      Plant: 'Растения',
+      'Protection & Warning': 'Защита и предупреждение',
+      Sound: 'Звук',
+      Technological: 'Технологии',
+      Water: 'Вода',
+      Weather: 'Погода',
+    };
+    const SCL_RU = {
+      Regular: 'Обычное',
+      Missile: 'Снаряд',
+      Melee: 'Касание',
+      Area: 'Область',
+      Blocking: 'Защитное',
+      Info: 'Информационное',
+      Information: 'Информационное',
+      Enchantment: 'Зачарование',
+      Special: 'Особое',
+    };
+    // выполнены ли требования заклинания у открытого персонажа: true, false или null (персонажа нет или требований нет)
+    const preOk = e => {
+      if (e._pre !== undefined && e._preC === X.ctxChar()) return e._pre;
+      const C = X.ctxChar(),
+        G = G$.GURPS4;
+      let v = null;
+      if (C && C.sys.id === S.id && G && G.spellPre && e.raw) {
+        try {
+          const r = G.spellPre(C.sys, C.char.data, G.calc(C.char.data), e.raw);
+          v = r.txt ? !!r.ok : null;
+        } catch (er) {
+          v = null;
+        }
+      }
+      e._preC = C;
+      return (e._pre = v);
     };
     // русские названия категорий предметов из библиотек GURPS (GCS), D&D (SRD) и PF2e
     const filters = () => {
@@ -152,6 +214,10 @@ function makeCompendium(X) {
       const trs = Object.keys(cnt)
         .filter(t => cnt[t] > 1)
         .sort((x, y) => x.localeCompare(y, 'ru'));
+      st.col = '';
+      st.scl = '';
+      st.df = '';
+      st.pre = '';
       st.lmin = '';
       st.lmax = '';
       st.tr = '';
@@ -159,7 +225,36 @@ function makeCompendium(X) {
       st.tl = '';
       st.rar = '';
       st.sort = '';
+      // заклинания GURPS: школа, вид, сложность, требования
+      const sc = {},
+        sk = {},
+        sd = { h: 0, vh: 0 };
+      all.forEach(e => {
+        const m = meta(e);
+        m.col.forEach(c => (sc[c] = (sc[c] || 0) + 1));
+        if (m.scl) sk[m.scl] = (sk[m.scl] || 0) + 1;
+        if (m.df) sd[m.df]++;
+      });
+      const hasSp = Object.keys(sc).length > 0,
+        C0 = X.ctxChar(),
+        spf = hasSp
+          ? `<label class="cp-lbl">Школа<select class="cp-col"><option value="">Любая</option>${Object.keys(sc)
+              .sort((x, y) => (COL_RU[x] || x).localeCompare(COL_RU[y] || y, 'ru'))
+              .map(t => `<option value="${esc(t)}">${esc(COL_RU[t] || t)} (${sc[t]})</option>`)
+              .join('')}</select></label>` +
+            `<label class="cp-lbl">Вид<select class="cp-scl"><option value="">Любой</option>${Object.keys(sk)
+              .sort((x, y) => (SCL_RU[x] || x).localeCompare(SCL_RU[y] || y, 'ru'))
+              .map(t => `<option value="${esc(t)}">${esc(SCL_RU[t] || t)} (${sk[t]})</option>`)
+              .join('')}</select></label>` +
+            `<label class="cp-lbl">Сложность<select class="cp-df"><option value="">Любая</option><option value="h">Трудное (${sd.h})</option><option value="vh">Очень трудное (${sd.vh})</option></select></label>` +
+            `<label class="cp-lbl" title="По требованиям открытого персонажа">Требования<select class="cp-pre"><option value="">Любые</option><option value="none">Без требований</option>${
+              C0 && C0.sys.id === S.id
+                ? '<option value="ok">Выполнены у персонажа</option><option value="no">Пока не выполнены</option>'
+                : ''
+            }</select></label>`
+          : '';
       $('.cp-f2', box).innerHTML =
+        spf +
         (lv
           ? HTM`<label class="cp-lv">Уровень <input type="number" class="cp-lmin" placeholder="от" min="0" max="30"><input type="number" class="cp-lmax" placeholder="до" \
             min="0" max="30">\
@@ -199,6 +294,8 @@ function makeCompendium(X) {
       if (oldLv) oldLv.remove();
       if (lvEl) $('.cp-f:not(.cp-f2)', box).append(lvEl);
       if (mo) mo.hidden = !$('.cp-f2', box).innerHTML.trim();
+      // у заклинаний школа, вид и требования — главные фильтры: список сразу раскрыт
+      if (mo && hasSp) mo.open = true;
     };
     filters();
     // запись можно добавить сразу, если открыт персонаж этой системы
@@ -224,7 +321,7 @@ function makeCompendium(X) {
     };
     const draw = () => {
       const qq = normQ(st.q.trim()),
-        ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl,
+        ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl || st.col || st.scl || st.df || st.pre,
         // все условия, кроме типа: по ним же считаются числа на вкладках типов
         pass = e =>
           (!st.pack || e.packId === st.pack) &&
@@ -236,6 +333,13 @@ function makeCompendium(X) {
               (!st.tr || m.tr.includes(st.tr)) &&
               (!st.cat || m.cats.includes(st.cat)) &&
               (!st.tl || m.tl === st.tl) &&
+              (!st.col || m.col.includes(st.col)) &&
+              (!st.scl || m.scl === st.scl) &&
+              (!st.df || m.df === st.df) &&
+              (!st.pre ||
+                (st.pre === 'none'
+                  ? !(e.raw && e.raw.prereqs && JSON.stringify(e.raw.prereqs).length > 60)
+                  : (preOk(e) === true) === (st.pre === 'ok') && preOk(e) !== null)) &&
               (!st.rar || m.rar === st.rar))(meta(e))),
         P = E().filter(pass),
         L = st.type ? P.filter(e => e.type === st.type) : P.slice();
@@ -470,6 +574,10 @@ function makeCompendium(X) {
       const cl = e.target.classList;
       if (cl.contains('cp-sysel')) return void compendium(st.q, '', { sys: e.target.value });
       for (const [c, k] of [
+        ['cp-col', 'col'],
+        ['cp-scl', 'scl'],
+        ['cp-df', 'df'],
+        ['cp-pre', 'pre'],
         ['cp-tr', 'tr'],
         ['cp-cat', 'cat'],
         ['cp-tl', 'tl'],
