@@ -607,3 +607,8 @@ body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
 .avp-row.off { opacity: .6; }
 .avp-row.on { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 12%, transparent); }
 .av-pickbtn { min-width: 12rem; justify-content: flex-start; }
+/* карточки тотемов: кнопки «Выбрать» на одной линии, текст по левому краю */
+.avp-card, .avp-card p, .avp-card h3 { text-align: left; }
+.avp-card p.small { flex: 1 1 auto; }
+.avp-card > button { margin-top: 6px; }
+.avp-grid { align-items: stretch; }
