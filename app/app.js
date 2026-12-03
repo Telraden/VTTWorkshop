@@ -30,6 +30,7 @@ import { Texts } from './texts.js';
 import { Gurps } from './gurps.js';
 import './foundry.js';
 import { Table } from './table.js';
+import { charOwn } from './table-state.js';
 import { Sys } from './systems.js';
 import { Rules } from './rules.js';
 import { Quick } from './quick.js';
@@ -882,7 +883,9 @@ async function charView0(v) {
       HTM`<button type="button" class="x" data-act="undo" title="Отменить (Ctrl+Z)">${icon('undo')}</button>\
         <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
       `<button type="button" class="x" data-qol="versions" title="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
-      `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>` +
+      (charOwn(c)
+        ? `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
+        : '') +
       `<button type="button" class="x" data-qol="cheat" title="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
@@ -1382,7 +1385,7 @@ document.addEventListener('click', async e => {
     // импорт поверх персонажа: после него и после «Вернуть» лист открывается заново из записанного
     if (b.dataset.act === 'charimp') {
       const cid = state.char && state.char.id;
-      if (!cid || !G$.importOver) return;
+      if (!cid || !G$.importOver || !charOwn(state.char)) return;
       await flushAll();
       await G$.importOver(cid, async c => {
         if (state.view === 'char' && state.char && state.char.id === c.id) await go('char', { charId: c.id, tab: state.tab, char: null });

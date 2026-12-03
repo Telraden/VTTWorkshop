@@ -216,6 +216,23 @@ const gcs = v2 => ({
     !(await p.$('.imo')) && /нельзя|не удалось/.test(await p.textContent('#toast')),
     await p.textContent('#toast')
   );
+  // игрок в сетевой игре: значок только у своего персонажа
+  const netv = await p.evaluate(async id => {
+    const { TS } = await import('./table-state.js');
+    TS.netp = true;
+    TS.netChar = 'someone-else';
+    await VTT.go('char', { charId: id, tab: 'sheet', char: null });
+    await new Promise(r => setTimeout(r, 800));
+    const other = !!document.querySelector('#topAct [data-act="charimp"]');
+    TS.netChar = id;
+    await VTT.go('char', { charId: id, tab: 'sheet', char: null });
+    await new Promise(r => setTimeout(r, 800));
+    const own = !!document.querySelector('#topAct [data-act="charimp"]');
+    TS.netp = false;
+    TS.netChar = '';
+    return { other, own };
+  }, aid);
+  ok('сетевой игрок: значка «Импорт» нет у чужого персонажа, есть у своего', !netv.other && netv.own, netv);
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5));
   console.log(`\n${n - bad}/${n}`);
   await b.close();

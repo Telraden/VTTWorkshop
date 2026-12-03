@@ -1,4 +1,4 @@
-import { TS, netOwn, can } from './table-state.js';
+import { TS, netOwn, can, charOwn } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { HTM, cleanHTML, esc, icon } from './util.js';
 // Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
@@ -171,7 +171,7 @@ function makeMini(T) {
         ? `<button type="button" class="btn ghost sm" data-mnscfg="1" title="Имя, вид, зрение, свет, полоски">${icon('u-settings')}Настройки токена</button>`
         : ''
     }${
-      ch && own
+      ch && own && charOwn(ch)
         ? `<button type="button" class="btn ghost sm" data-mnsimp="1" title="Обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder): раны, состояния и траты остаются">${icon('u-import')}Импорт</button>`
         : ''
     }`;
@@ -275,7 +275,7 @@ function makeMini(T) {
       }
       if (d.mnsimp) {
         const ch = chOf(t);
-        if (!ch || !G$.importOver) return;
+        if (!ch || !G$.importOver || !mine(t) || !charOwn(ch)) return;
         if (G$.flushAll) await G$.flushAll({ final: false });
         // после импорта и после «Вернуть»: свежий персонаж на столе и в окне
         return G$.importOver(ch.id, async c => {

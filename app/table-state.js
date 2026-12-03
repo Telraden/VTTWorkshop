@@ -217,7 +217,11 @@ const keysText = () =>
   KEYS.filter(([, , a]) => (a === 'rotate' ? !TS.player || TS.netp : can(a)))
     .map(([k, n]) => `${k} — ${n}`)
     .join(', ') + '.';
+// импорт поверх персонажа (мини-лист, шапка листа): ведущему и тому, кто играет без сети, — любой; игроку в сетевой
+// игре — только свой персонаж
+const charOwn = c => !!c && (!TS.netp || (!!TS.netChar && c.id === TS.netChar));
 export {
+  charOwn,
   can,
   ACT,
   KEYS,
