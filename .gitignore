@@ -29,3 +29,9 @@ tools/tests/out/
 
 # чужие карты для понимания стиля — не в репозиторий
 design/Free-Valor-Maps*.zip
+
+# скриншоты проверок в корне и выгрузки проверок
+/_*.png
+tools/tests/ex_*
+tools/tests/land_*.pdf
+tools/tests/c1/

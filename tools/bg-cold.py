@@ -1,5 +1,6 @@
-# Холодные версии фонов листа: class-*.webp и race-*.webp → *-cold.webp. Оригинал остается как есть («Оригинал» в попапе палитры),
-# холодный вариант — двухцветная раскраска по яркости (глубокий синий → ледяной голубой) с 25% исходных красок, чтобы цвет класса угадывался.
+# Холодные версии фонов листа: class-*.webp и race-*.webp → *-cold.webp. Оригинал остается как есть («Оригинал» в попапе палитры).
+# Картинка та же, меняются только цвета: теплые оттенки (красный, оранжевый, желтый) сдвигаются в холодные (индиго, синий, бирюзовый),
+# холодные и зеленые остаются как были; насыщенность и яркость сохраняются, поэтому цвет класса и детали не теряются.
 # Запуск: py tools/bg-cold.py   (после замены оригиналов нужно запускать заново)
 # VTT Workshop © Sardor Isakhodjaev
 import glob, os
@@ -7,20 +8,60 @@ import numpy as np
 from PIL import Image
 
 D = 'app/assets/sheet-bg'
-LO = np.array([6, 14, 26], dtype=np.float32)
-MID = np.array([22, 78, 118], dtype=np.float32)
-HI = np.array([170, 222, 240], dtype=np.float32)
+# теплый диапазон оттенка (градусы): от -45 (пурпурно-красный) до 80 (желто-зеленый) → переносится на 250…170 (индиго → бирюза)
+W0, W1 = -45.0, 80.0
+C0, C1 = 250.0, 172.0
+
+
+def to_cold(rgb):
+    a = rgb.astype(np.float32) / 255.0
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mx = a.max(-1)
+    mn = a.min(-1)
+    d = mx - mn
+    h = np.zeros_like(mx)
+    m = d > 1e-6
+    rc = np.where(m & (mx == r), ((g - b) / np.where(m, d, 1)) % 6, 0)
+    gc = np.where(m & (mx == g) & (mx != r), (b - r) / np.where(m, d, 1) + 2, 0)
+    bc = np.where(m & (mx == b) & (mx != r) & (mx != g), (r - g) / np.where(m, d, 1) + 4, 0)
+    h = (rc + gc + bc) * 60.0
+    s = np.where(mx > 1e-6, d / np.where(mx > 1e-6, mx, 1), 0)
+    v = mx
+    hw = np.where(h > 180, h - 360, h)  # -180..180
+    inw = (hw >= W0) & (hw <= W1)
+    t = np.clip((hw - W0) / (W1 - W0), 0, 1)
+    new = C0 + (C1 - C0) * t
+    # плавный край: у границ диапазона сдвиг ослабляется
+    edge = np.clip(np.minimum(hw - W0, W1 - hw) / 18.0, 0, 1)
+    wgt = np.where(inw, edge, 0) * np.clip(s * 2.2, 0, 1)
+    h2 = np.where(wgt > 0, (h * (1 - wgt) + ((new + 360) % 360) * wgt), h)
+    # круговое смешение: считаем через разницу, чтобы не шло через весь круг
+    dh = ((new - h + 540) % 360) - 180
+    h2 = (h + dh * wgt) % 360
+    # приглушаем яркость теплых бликов чуть-чуть, чтобы синее не слепило
+    v2 = v * (1 - 0.08 * wgt)
+    s2 = np.clip(s * (1 + 0.10 * wgt), 0, 1)
+    hh = h2 / 60.0
+    i = np.floor(hh).astype(int) % 6
+    f = hh - np.floor(hh)
+    p = v2 * (1 - s2)
+    q = v2 * (1 - s2 * f)
+    tt = v2 * (1 - s2 * (1 - f))
+    out = np.zeros_like(a)
+    for k, (rr, gg, bb) in enumerate([(v2, tt, p), (q, v2, p), (p, v2, tt), (p, q, v2), (tt, p, v2), (v2, p, q)]):
+        sel = i == k
+        out[..., 0] = np.where(sel, rr, out[..., 0])
+        out[..., 1] = np.where(sel, gg, out[..., 1])
+        out[..., 2] = np.where(sel, bb, out[..., 2])
+    return np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8)
+
+
 n = 0
 for f in sorted(glob.glob(f'{D}/*.webp')):
     if f.endswith('-cold.webp'):
         continue
     im = Image.open(f).convert('RGB')
-    a = np.asarray(im).astype(np.float32)
-    lum = (a[..., 0] * 0.3 + a[..., 1] * 0.59 + a[..., 2] * 0.11) / 255.0
-    lum = np.clip((lum - 0.03) / 0.9, 0, 1) ** 0.9
-    t = lum[..., None]
-    duo = np.where(t < 0.5, LO + (MID - LO) * (t / 0.5), MID + (HI - MID) * ((t - 0.5) / 0.5))
-    out = np.clip(duo * 0.75 + a * 0.25, 0, 255).astype(np.uint8)
+    out = to_cold(np.asarray(im))
     o = f[:-5] + '-cold.webp'
     Image.fromarray(out).save(o, 'WEBP', quality=90, method=6)
     n += 1
