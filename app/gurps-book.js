@@ -247,10 +247,12 @@ GURPS4.book = S => {
           id: 'r-' + r.id,
           ref: 'setting/r-' + r.id,
           type: 'race',
-          name: r.name + ' (раса)',
+          name: r.name,
+          // связный текст: вводный абзац, разделы («## заголовок»), черты шаблона списком («- строка»)
           text: [
-            `${r.faction} · шаблон ${r.cost} оч. Классы: ${r.classes.join(', ') || 'без класса'}`,
-            ...r.traits.map(t => `${t.name} [${t.pts}] — ${t.text}`),
+            `${r.faction} · шаблон ${r.costNote || r.cost + ' оч.'} · классы: ${r.classes.join(', ').toLowerCase() || 'без класса'}`,
+            ...(r.about ? [r.about.intro, ...(r.about.sections || []).flatMap(([t, x]) => ['## ' + t, x])] : r.blurb ? [r.blurb] : []),
+            ...(r.traits.length ? ['## Черты шаблона', ...r.traits.map(t => `- ${t.name} [${t.pts}] — ${t.text}`)] : []),
           ].join('\n'),
         })
       );

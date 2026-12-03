@@ -1,21 +1,21 @@
-// Школы (колледжи) и виды заклинаний GURPS по-русски: окно «Добавить» и выбор заклинаний АвПП.
+// Школы и классы заклинаний GURPS по-русски, как в русском издании «Магии» (оглавление и таблица заклинаний): окно «Добавить» и выбор заклинаний АвПП.
 // VTT Workshop © Sardor Isakhodjaev
 export const COL_RU = {
   Air: 'Воздух',
   Animal: 'Животные',
-  'Body Control': 'Управление телом',
-  'Communication & Empathy': 'Общение и эмпатия',
+  'Body Control': 'Контроль тела',
+  'Communication & Empathy': 'Общение и понимание',
   Earth: 'Земля',
-  Enchantment: 'Зачарование',
+  Enchantment: 'Наложение чар',
   Fire: 'Огонь',
   Food: 'Пища',
   Gate: 'Врата',
-  Healing: 'Исцеление',
-  'Illusion & Creation': 'Иллюзии и создание',
+  Healing: 'Лечение',
+  'Illusion & Creation': 'Иллюзия и создание',
   Knowledge: 'Знание',
   'Light & Darkness': 'Свет и тьма',
-  'Making & Breaking': 'Создание и разрушение',
-  Meta: 'Мета',
+  'Making & Breaking': 'Починка и поломка',
+  Meta: 'Метамагия',
   'Mind Control': 'Контроль разума',
   Movement: 'Движение',
   Necromancy: 'Некромантия',
@@ -28,12 +28,12 @@ export const COL_RU = {
 };
 export const SCL_RU = {
   Regular: 'Обычное',
-  Missile: 'Снаряд',
-  Melee: 'Касание',
-  Area: 'Область',
-  Blocking: 'Защитное',
+  Missile: 'Метательное',
+  Melee: 'Касательное',
+  Area: 'Областное',
+  Blocking: 'Блокирующее',
   Info: 'Информационное',
   Information: 'Информационное',
-  Enchantment: 'Зачарование',
+  Enchantment: 'Чары',
   Special: 'Особое',
 };

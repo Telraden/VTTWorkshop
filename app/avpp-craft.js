@@ -19,7 +19,7 @@ const tierOf = pts => {
 const tierName = i => (i >= 0 ? TIERS[i][0] : 'без ступени');
 const tierIdx = n => TIERS.findIndex(([x]) => x.toLowerCase() === String(n || '').toLowerCase());
 // второстепенные профессии — обычные навыки GURPS
-const SECOND = { Кулинария: 'Cooking', 'Первая помощь': 'First Aid', 'Рыбная ловля': 'Fishing' };
+const SECOND = { Повар: 'Cooking', 'Первая помощь': 'First Aid', 'Рыбная ловля': 'Fishing' };
 const QUAL = [
   ['', 'Белое', 0],
   ['green', 'Зеленое', -2],

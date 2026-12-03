@@ -577,7 +577,7 @@ function makeAttack(T) {
             ${
               G && !gch
                 ? HTM`<label class="f">Броня цели<select data-ttp="flex"><option value="">жесткая или нет</option><option value="1"${g.flex ? ' selected' : ''}>гибкая</option>\
-                  </select></label><label class="f">Устойчивость к травмам<select data-ttp="tol">${[
+                  </select></label><label class="f">Устойчивость к ранениям<select data-ttp="tol">${[
                     ['', 'нет'],
                     ['unliving', 'неживой'],
                     ['homog', 'однородный'],

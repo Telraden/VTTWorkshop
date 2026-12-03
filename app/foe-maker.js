@@ -480,7 +480,7 @@ async function form() {
             )
             .join(
               ''
-            )}<label class="f sm fm-tr">Черты через запятую<input data-fmc="traits" value="${esc(st.cr.traits)}" placeholder="Ночное зрение, Высокий болевой порог"></label></div>`
+            )}<label class="f sm fm-tr">Черты через запятую<input data-fmc="traits" value="${esc(st.cr.traits)}" placeholder="Адаптация к темноте, Высокий болевой порог"></label></div>`
         : ''
     }\
     <label class="f">Шаблон<select data-fm="tpl">${groups

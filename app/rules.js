@@ -22,8 +22,8 @@ const Rules = (() => {
     spell: 'Заклинание',
     item: 'Предмет',
     skill: 'Навык',
-    race: 'Народ',
-    racestunt: 'Трюк народа',
+    race: 'Раса',
+    racestunt: 'Трюк расы',
     consequence: 'Последствие',
     rule: 'Правило',
     lore: 'Лор',
@@ -432,15 +432,15 @@ const Rules = (() => {
     Knowledge: 'Знание',
     'Mind Control': 'Контроль разума',
     Air: 'Воздух',
-    Enchantment: 'Зачарование',
+    Enchantment: 'Наложение чар',
     Necromancy: 'Некромантия',
     Movement: 'Движение',
     Technological: 'Технологии',
     Healing: 'Лечение',
     Meta: 'Метамагия',
     'Protection & Warning': 'Защита и предупреждение',
-    'Making & Breaking': 'Создание и разрушение',
-    'Communication & Empathy': 'Общение и эмпатия',
+    'Making & Breaking': 'Починка и поломка',
+    'Communication & Empathy': 'Общение и понимание',
     Animal: 'Животные',
     Plant: 'Растения',
     'Light & Darkness': 'Свет и тьма',
@@ -450,16 +450,16 @@ const Rules = (() => {
     Gate: 'Врата',
     Sound: 'Звук',
     Food: 'Пища',
-    'Illusion & Creation': 'Иллюзии и творение',
+    'Illusion & Creation': 'Иллюзия и создание',
     'Weapon Enchantment': 'Зачарование оружия',
     Energy: 'Энергия',
-    Machine: 'Машины',
-    Radiation: 'Излучение',
+    Machine: 'Механизмы',
+    Radiation: 'Радиация',
     Plastic: 'Пластик',
     'Armor Enchantment': 'Зачарование доспехов',
     'Limiting Enchantment': 'Ограничивающие зачарования',
     Metal: 'Металл',
-    Linking: 'Связывание',
+    Linking: 'Связующие',
     Mental: 'Ментальные',
     Physical: 'Физические',
     Disadvantage: 'Недостатки',
@@ -626,7 +626,7 @@ const Rules = (() => {
         \
         ${
           kind === 'grant'
-            ? HTM`<select data-rf="grant"><option value="">— выбери —</option>${names
+            ? HTM`<select data-rf="grant"><option value="">— выбрать —</option>${names
                 .map(
                   x => `<option value="${esc(x.ref)}"${r.grant === x.ref ? ' selected' : ''}>${esc(x.name)} (${esc(x.packName)})</option>`
                 )
@@ -911,9 +911,9 @@ const Rules = (() => {
 
   // ---------- выборы и опции персонажа ----------
   const OPTIONS = [
-    ['noCap', 'Без потолка навыков', 'Создание и проверка не ограничивают навык потолком из правил создания.'],
-    ['freeRace', 'Очки народа в любые навыки', 'Очки народа можно класть не только в связанные навыки.'],
-    ['noGear', 'Снаряжение без ограничения богатством', 'Не проверять рейтинг оружия и доспехов по богатству.'],
+    ['noCap', 'Без потолка навыков', 'Навык выше потолка создания.'],
+    ['freeRace', 'Очки народа в любые навыки', 'Очки народа не только в связанные навыки.'],
+    ['noGear', 'Снаряжение без лимита богатства', 'Рейтинг оружия и доспехов не зависит от богатства.'],
   ];
   function pending(S, c) {
     const E = G$.ENGINES[S.engine];
@@ -964,8 +964,8 @@ const Rules = (() => {
             ? HTM`<ul class="chz-l">${P.open
                 .map(o => {
                   const C = candidates(S, d, o.rule.select);
-                  return HTM`<li><span><b>${esc(o.inst.el.name)}</b>: ${esc(ruleText(S, o.rule))} (выбрано ${o.have} из ${o.need})</span><select data-pick="${o.inst.uid}|${o.ri}">\
-                    <option value="">— выбери —</option>${C.map(
+                  return HTM`<li><span><b>${esc(o.inst.el.name)}</b>: ${esc(ruleText(S, o.rule))} (${o.have} из ${o.need})</span><select data-pick="${o.inst.uid}|${o.ri}">\
+                    <option value="">— выбрать —</option>${C.map(
                       e => `<option value="${esc(e.ref)}">${esc(e.name)} · ${esc(e.packName)}</option>`
                     ).join('')}</select>\
                     </li>`;
@@ -1000,14 +1000,14 @@ const Rules = (() => {
                       )
                       .join('')}\
                     </ul>`
-                  : '<p class="muted">Пока нет. Элементы берутся из компендиума (Ctrl+Q) кнопкой «Взять персонажу».</p>'
+                  : '<p class="muted">Пусто. Берите из компендиума (Ctrl+Q): «Взять персонажу».</p>'
               }\
               
         \
               <div class="row gap">\
               <button type="button" class="btn ghost sm" data-ccomp="1">${icon('search')}Компендиум</button></div>
         <h3>Послабления правил</h3>\
-              <p class="muted">Ослабляют проверки только у этого персонажа.</p>${OPTIONS.map(
+              <p class="muted">Только для этого персонажа.</p>${OPTIONS.map(
                 ([k, n, t]) =>
                   HTM`<label class="chk opt"><input type="checkbox" data-opt="${k}"${d.options[k] ? ' checked' : ''}><span><b>${n}</b>\
                     <small class="muted">${t}</small></span></label>`

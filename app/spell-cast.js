@@ -39,7 +39,7 @@ const levelOf = (D, s, K) => {
     return null;
   }
 };
-// умение для попадания: Врожденная атака нужной специализации (между собой −2), иначе ЛВ−4 (B201)
+// умение для попадания: Природная атака нужной специализации (между собой −2), иначе ЛВ−4 (B201)
 const SPEC = { missile: 'Projectile', jet: 'Beam' };
 function hitLevel(D, K, info, s) {
   const spec = /breath|дыхани|spit|изо рта/i.test(s.en || s.name)
@@ -47,13 +47,13 @@ function hitLevel(D, K, info, s) {
       : /stare|gaze/i.test(s.en || s.name)
         ? 'Gaze'
         : SPEC[info.k] || 'Beam',
-    L = (D.skills || []).filter(x => /^Innate Attack/i.test(x.en || x.name) || /Врожденная атака/i.test(x.name));
+    L = (D.skills || []).filter(x => /^Innate Attack/i.test(x.en || x.name) || /Врожденная атака|Природная атака/i.test(x.name));
   const mine = L.map(x => ({ x, sp: String(x.specialization || ((x.name || '').match(/\(([^)]+)\)/) || [])[1] || '') }));
   const own = mine.find(m => new RegExp(spec, 'i').test(m.sp)),
     pick = own || mine[0];
   if (pick) {
     const lv = G$.GURPS4.skillLevel(D, pick.x, K).lvl;
-    if (lv != null) return { lvl: lv - (own ? 0 : 2), why: `Врожденная атака (${spec})${own ? '' : ', другая специализация −2'}` };
+    if (lv != null) return { lvl: lv - (own ? 0 : 2), why: `Природная атака (${spec})${own ? '' : ', другая специализация −2'}` };
   }
   const base = K.dx + (Number(info.hit) || -4);
   return { lvl: base, why: `ЛВ ${sign(Number(info.hit) || -4)} (нет Врожденной атаки)` };

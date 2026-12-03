@@ -6,6 +6,27 @@ import { COL_RU, SCL_RU } from './spell-cols.js';
 import { normQ, smartHit } from './u-base.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+// текст записи: строка — абзац, «## заголовок» — подзаголовок, подряд идущие «- пункт» — список
+const cpText = t => {
+  const out = [];
+  let ul = [];
+  const flush = () => {
+    if (ul.length) out.push(`<ul class="cp-ul">${ul.join('')}</ul>`);
+    ul = [];
+  };
+  for (const p of String(t || '').split('\n')) {
+    const x = p.trim();
+    if (!x) continue;
+    if (x.startsWith('- ')) {
+      ul.push(`<li>${esc(x.slice(2))}</li>`);
+      continue;
+    }
+    flush();
+    out.push(x.startsWith('## ') ? `<h4>${esc(x.slice(3))}</h4>` : `<p>${esc(x)}</p>`);
+  }
+  flush();
+  return out.join('');
+};
 function makeCompendium(X) {
   let cpSys = '';
   async function compendium(q = '', type = '', opt = {}) {
@@ -75,7 +96,7 @@ function makeCompendium(X) {
           spell: 'Заклинания',
           item: 'Предметы',
           skill: 'Навыки',
-          race: 'Народы',
+          race: 'Расы',
           racestunt: 'Трюки народов',
           consequence: 'Последствия',
           rule: 'Правила',
@@ -490,11 +511,7 @@ function makeCompendium(X) {
         
         \
         ${(e.props || []).length && (e.text || '').trim() ? '<h4>Описание</h4>' : ''}
-        ${(e.text || '')
-          .split('\n')
-          .filter(p => p.trim())
-          .map(p => `<p>${esc(p)}</p>`)
-          .join('')}
+        ${cpText(e.text)}
         \
         ${e.nodesc && !ud ? `<p class="small muted">${esc(e.nodesc)}</p>` : ''}
         ${
