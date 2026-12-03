@@ -306,11 +306,11 @@ function makeHud(T) {
     if (k === 'front') TS.sc.tokens = [...TS.sc.tokens.filter(q => q !== t), t];
     if (k === 'back') TS.sc.tokens = [t, ...TS.sc.tokens.filter(q => q !== t)];
     if (k === 'front' || k === 'back') return done();
-    // настройки токена и атака по цели — компактным окном у токена
+    // настройки токена — окном «Настройки токена» (tok-cfg.js), атака по цели — компактным окном у токена
     if (k === 'cfg' || k === 'atk') {
       const r = T.menus.tokRect(t);
       close();
-      return k === 'cfg' ? T.menus.token(t, r) : T.menus.attack(t, r);
+      return k === 'cfg' ? T.tokCfg.open(t) : T.menus.attack(t, r);
     }
     if (k === 'hide') {
       t.hidden = !t.hidden;

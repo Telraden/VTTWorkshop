@@ -147,7 +147,82 @@ const clampZoom = s => {
   const [lo, hi] = zoomLim();
   return Math.max(lo, Math.min(hi, s));
 };
+// поле стола по селектору: в боковой панели или в окнах у токена (мини-лист, «Настройки токена» живут в document.body) —
+// первое видимое, иначе любое
+const tField = sel => [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null) || document.querySelector(sel);
+// ---------- права на столе: одна проверка can(действие, токен) ----------
+// Ведущий может все. Окно игроков у второго экрана (TS.player без TS.netp) — только смотрит. Сетевой игрок — по таблице ACT
+// и разрешениям, которые выдал ведущий (TS.netPerms, net-main.js PERMS). Чего игрок не может, то ему не рисуется:
+// шаблоны, подсказки и список клавиш берут ответ отсюда. Белые списки нажатий (table-events.js NETP_OK, NETP_FIELD) и проверки
+// ведущего (net.js applyPatch) остаются страховкой.
+// Значения: 'all' — любой игрок; 'own' — свой токен (свой персонаж или токен партии с разрешением); 'move' — свой токен, который
+// ему разрешено двигать; ключ разрешения со знаком '+' — свой токен и это разрешение; нет в таблице — только ведущий.
+const ACT = {
+  'tool:select': 'all',
+  'tool:target': 'all',
+  'tool:measure': 'all',
+  'tool:ping': 'all',
+  target: 'all', // клавиша T и подрежим «Цель атаки»
+  zoom: 'all',
+  pan: 'all',
+  hotbar: 'all', // панель быстрых действий и клавиши 1…0
+  mini: 'own', // мини-лист своего токена
+  menu: 'own', // короткое меню своего токена по правой кнопке
+  res: 'own', // полоски, состояния, маневр своего токена
+  light: 'own', // свет своего предмета (факел, фонарь)
+  move: 'move',
+  rotate: 'move',
+  look: '+look', // имя и картинка своего токена («Настройки токена»)
+  // только ведущий (для ясности перечислены явно): слои, сцены, инструменты карты, пауза, занавес, окно игроков, отмена,
+  // все токены по Alt, напоминания и окно после боя, сводка отряда, правка чужих токенов
+  layer: '',
+  pause: '',
+  undo: '',
+  allTok: '',
+  remind: '',
+  overview: '',
+};
+function can(act, t) {
+  if (!TS.player) return true;
+  if (!TS.netp) return false;
+  const r = ACT[act];
+  if (!r) return false;
+  if (r === 'all') return true;
+  if (r === 'own') return netMine(t);
+  if (r === 'move') return netOwn(t);
+  if (r[0] === '+') return netMine(t) && !!(TS.netPerms || {})[r.slice(1)];
+  return false;
+}
+// клавиши и мышь стола: [клавиша, что делает, действие для can] — строка подсказки внизу карты и список «Клавиши» в настройках
+const KEYS = [
+  ['V', 'выбор', 'tool:select'],
+  ['T', 'цель над токеном', 'target'],
+  ['Alt', 'все токены', 'allTok'],
+  ['R', 'линейка и шаблоны', 'tool:measure'],
+  ['W', 'стены', 'tool:walls'],
+  ['D', 'рисование', 'tool:draw'],
+  ['L', 'свет', 'tool:light'],
+  ['S', 'звуки на карте', 'tool:sound'],
+  ['F', 'туман', 'tool:fog'],
+  ['N', 'заметка', 'tool:note'],
+  ['P', 'метка', 'tool:ping'],
+  ['X', 'эффекты', 'tool:vfx'],
+  ['B', 'разрушение', 'tool:break'],
+  ['1…0', 'ячейки панели внизу, Shift+цифра — набор ячеек', 'hotbar'],
+  ['Ctrl+колесо', 'повернуть свой токен', 'rotate'],
+  ['Ctrl+Z', 'отменить', 'undo'],
+];
+// список клавиш, которые работают у этого пользователя (для игрока — без инструментов ведущего)
+const keysText = () =>
+  KEYS.filter(([, , a]) => (a === 'rotate' ? !TS.player || TS.netp : can(a)))
+    .map(([k, n]) => `${k} — ${n}`)
+    .join(', ') + '.';
 export {
+  can,
+  ACT,
+  KEYS,
+  keysText,
+  tField,
   zoomLim,
   clampZoom,
   TS,

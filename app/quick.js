@@ -464,7 +464,45 @@ const Quick = (() => {
     if (G$.state && G$.state.char && G$.state.char.id === id) return G$.state.char;
     return api.charLoad(id);
   }
-  async function winBody(X) {
+  // ---------- мини-лист стола (mini-sheet.js): части окна персонажа в чужом окне, нажатия — как в окне персонажа ----------
+  const emb = new Map();
+  async function embX(id, draw) {
+    const ch = await charOf(id);
+    if (!ch) return null;
+    const S0 = await api.sysGet(ch.system),
+      E = Sys.eng(S0);
+    if (E && E.lib) await E.lib(S0);
+    const X = { id, c: ch, S: S0, draw: draw || (() => {}) };
+    emb.set(id, X);
+    return X;
+  }
+  // шапка: ресурсы с «+»/«−», маневр, главные броски (как шапка листа)
+  async function embHead(id, draw) {
+    const X = await embX(id, draw);
+    return X ? head(X.S, X.c) : '';
+  }
+  // тело: характеристики, защиты, навыки, атаки, заклинания, разделы; conds: false — без состояний (они есть в мини-листе)
+  async function embBody(id, draw, conds = true) {
+    const X = await embX(id, draw);
+    if (!X) return '';
+    return winBody(X, conds);
+  }
+  // нажатие в мини-листе: true — разобрано здесь
+  function embClick(id, e) {
+    const X = emb.get(id),
+      b = e.target.closest && e.target.closest('button');
+    if (!X || !b) return false;
+    if ((b.dataset.cnd || b.dataset.cndadd !== undefined) && G$.Conds) {
+      G$.Conds.click(b, G$.Conds.eng(X.c.system), X.c.data, async () => {
+        persist(X.c);
+        X.draw();
+      });
+      return true;
+    }
+    swap(X, () => onClick({ target: b }));
+    return true;
+  }
+  async function winBody(X, conds = true) {
     const E = Sys.eng(X.S);
     if (E && E.lib) await E.lib(X.S);
     let body = E && E.quick ? E.quick(X.S, X.c, '') : X.S.engine === 'fate-fom2' ? fomBody(X.S, X.c) : '';
@@ -472,7 +510,7 @@ const Quick = (() => {
     body = body.replace(/<div class="row gap">\s*<button type="button" class="btn ghost sm" data-qopen="1">[\s\S]*?<\/div>/, '');
     const eng = G$.Conds ? G$.Conds.eng(X.c.system) : '',
       cnd = G$.Conds ? G$.Conds.chips(eng, X.c.data, { rounds: true }) : '';
-    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c) : ''}<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>`;
+    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c) : ''}${conds ? `<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>` : ''}`;
   }
   // атаки и урон в окне персонажа: те же броски, что на листе (кнопки data-wroll: бросок и перетаскивание на панель стола)
   function atkHTML(X, E) {
@@ -564,6 +602,7 @@ const Quick = (() => {
         <header class="qw-h"><span class="qw-pic"></span><b class="qw-nm"></b><span class="sp"></span>\
         <button type="button" class="x" data-qwopen="tab" title="Открыть полный лист вкладкой (стол остается на месте; Ctrl+Shift — сразу перейти)">${icon('sheet')}</button>\
         <button type="button" class="x" data-qwopen="win" title="Открыть полный лист в отдельном окне">${icon('u-window-detach')}</button>\
+        ${TS.player || !G$.TokCfg ? '' : `<button type="button" class="x" data-qwopen="tok" title="Настройки токена этого персонажа на сцене">${icon('u-settings')}</button>`}\
         <button type="button" class="x" data-qwx="1" title="Закрыть окно (Esc)">${icon('close')}</button></header><div class="qw-b q-body"></div></section>`
     );
     document.body.appendChild(box);
@@ -604,6 +643,11 @@ const Quick = (() => {
           return G$.Tabs.openBg({ view: 'char', charId: id, tab: 'sheet', title: X.c.name || 'Лист' });
         }
         return G$.go('char', { charId: id, tab: 'sheet', char: null });
+      }
+      if (b.dataset.qwopen === 'tok') {
+        const t = TS.sc && TS.sc.tokens.find(q => q.charId === id);
+        if (!t || !G$.TokCfg) return toast('Токена этого персонажа нет на текущей сцене', 'bad');
+        return G$.TokCfg.open(t);
       }
       if (b.dataset.qwopen === 'win') {
         if (G$.flushAll) await G$.flushAll({ final: false });
@@ -663,6 +707,9 @@ const Quick = (() => {
     win,
     winClose,
     replay,
+    embHead,
+    embBody,
+    embClick,
     wins: () => [...wins.keys()],
     // персонаж из открытого окна (для списания ресурса заклинанием и счетчиков окна)
     charOf: id => (wins.get(id) || {}).c || null,

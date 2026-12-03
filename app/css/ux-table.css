@@ -198,10 +198,14 @@
 }
 [data-theme='light'] body.mat .tb-c .tb-ib {
   border-top-color: var(--c-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 4px rgba(10, 30, 40, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 4px rgba(10, 30, 40, 0.22);
 }
 [data-theme='light'] body.mat .tb-c :is(.tb-ib.on, .tb-ib.tg:has(input:checked)) {
-  box-shadow: inset 0 0 0 1px var(--ac), 0 1px 4px rgba(10, 30, 40, 0.22);
+  box-shadow:
+    inset 0 0 0 1px var(--ac),
+    0 1px 4px rgba(10, 30, 40, 0.22);
 }
 [data-theme='light'] body.mat .tb-c .tb-hot {
   border-top-color: var(--c-line);
@@ -211,7 +215,9 @@
   box-shadow: inset 0 1px 3px rgba(10, 30, 40, 0.16);
 }
 [data-theme='light'] body.mat .tb-c .hot-s.on {
-  box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.18);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 3px rgba(10, 30, 40, 0.18);
 }
 [data-theme='light'] body.mat .tb-c :is(.btn, .tb-ib, .hot-s) .i {
   filter: none;
@@ -253,4 +259,502 @@
   .tb-hint .tb-hs {
     animation-duration: 0.01s;
   }
+}
+
+/* окно «Настройки токена» (tok-cfg.js): плавающее, тянется за угол, вкладки сверху, кнопки внизу */
+.tkc {
+  position: fixed;
+  min-width: 300px;
+  min-height: 240px;
+  max-width: 96vw;
+  max-height: 92vh;
+  resize: both;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-panel-1);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  color: var(--c-text);
+}
+.tkc-h {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--c-panel-2);
+  border-bottom: 1px solid var(--ln);
+  cursor: move;
+  user-select: none;
+}
+.tkc-h b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.tkc-h .sp {
+  flex: 1;
+}
+.tkc-h .x {
+  width: 28px;
+  height: 28px;
+}
+.tkc-tabs[hidden] {
+  display: none;
+}
+.tkc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0.3rem 0.4rem 0;
+  border-bottom: 1px solid var(--ln);
+}
+.tkc-tab {
+  background: none;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  color: var(--c-text-2);
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.tkc-tab:hover {
+  color: var(--c-text);
+}
+.tkc-tab.on {
+  color: var(--c-text);
+  background: var(--c-panel-2);
+  border-color: var(--ln);
+}
+.tkc-b {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 0.7rem 0.7rem;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.tkc-b h4 {
+  margin: 0.5rem 0 0.1rem;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.tkc-f {
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--ln);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tkc-f .sp {
+  flex: 1;
+}
+.tkc-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.tkc-sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 0.4rem;
+  vertical-align: -1px;
+}
+/* мини-лист у токена (mini-sheet.js) */
+.mns {
+  position: fixed;
+  min-width: 280px;
+  min-height: 220px;
+  max-width: 96vw;
+  max-height: 92vh;
+  resize: both;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-panel-1);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  color: var(--c-text);
+}
+.mns-h {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--c-panel-2);
+  border-bottom: 1px solid var(--ln);
+  cursor: move;
+  user-select: none;
+}
+.mns-h b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+.mns-h .sp {
+  flex: 1;
+}
+.mns-h .x {
+  width: 28px;
+  height: 28px;
+}
+.mns-pic {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--c-panel-3, rgba(255, 255, 255, 0.05));
+}
+.mns-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mns-tabs {
+  align-items: flex-end;
+}
+.mns-tabs .sp {
+  flex: 1;
+}
+.mns-modes {
+  display: inline-flex;
+  gap: 2px;
+  padding-bottom: 3px;
+}
+.mns-m {
+  background: none;
+  border: 1px solid var(--ln);
+  border-radius: 5px;
+  color: var(--c-text-2);
+  padding: 0.15rem 0.45rem;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.mns-m:hover {
+  color: var(--c-text);
+}
+.mns-m.on {
+  color: var(--c-text);
+  background: var(--c-accent-soft, rgba(80, 160, 220, 0.2));
+  border-color: var(--c-accent, #4aa3df);
+}
+.mns-b {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 0.7rem 0.7rem;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.mns-b h4 {
+  margin: 0.4rem 0 0.1rem;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.mns-tbl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.mns-q.q-body {
+  border-top: 1px solid var(--ln);
+  padding-top: 0.4rem;
+}
+.mns-f {
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--ln);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mns-f:empty {
+  display: none;
+}
+.mns-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.mns-desc h3 {
+  margin: 0.2rem 0 0;
+}
+.mns-art {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.mns-noart {
+  height: 120px;
+  display: grid;
+  place-items: center;
+  color: var(--c-text-3);
+}
+.mns-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.7rem;
+  margin: 0;
+}
+.mns-facts dt {
+  color: var(--c-text-3);
+}
+.mns-facts dd {
+  margin: 0;
+}
+.mns-txt {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.mns-f [hidden] {
+  display: none;
+}
+/* журнал атак токена в мини-листе (как .tb-alog в боковой панели; свое имя, чтобы проверки не путали две копии) */
+.mns-alog {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.mns-alog li {
+  border-left: 2px solid var(--ac);
+  padding-left: 6px;
+}
+.mns-alog li.off {
+  opacity: 0.5;
+  border-color: var(--ln);
+}
+.mns-alog p {
+  margin: 1px 0;
+  font-size: 12px;
+}
+/* порядок слоев окон стола: окно «Настройки токена» 56, мини-лист 57–58, круговое меню 59, модальные окна 60,
+   всплывающие окна стола (.tb-pop) 70, вопросы (.mdl.ask) 90 */
+.tb-hud {
+  z-index: 59;
+}
+/* короткое меню своего токена у игрока: выбор маневра подписью сверху */
+.tkm .tkm-f {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.15rem 0.5rem 0.3rem;
+}
+.tkm .tkm-f select {
+  width: 100%;
+}
+
+/* окно «Календарь» стола (table-cal.js): плавающее, тянется за угол; сетка месяца, луны, пропуск времени, события дня */
+.tcal {
+  position: fixed;
+  min-width: 280px;
+  min-height: 240px;
+  max-width: 96vw;
+  max-height: 92vh;
+  resize: both;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-panel-1);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  color: var(--c-text);
+}
+.tcal-h {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--c-panel-2);
+  border-bottom: 1px solid var(--ln);
+  cursor: move;
+  user-select: none;
+}
+.tcal-h b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.tcal-h .sp,
+.tcal-f .sp {
+  flex: 1;
+}
+.tcal-h .x {
+  width: 28px;
+  height: 28px;
+}
+.tcal-b {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 0.7rem 0.7rem;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.tcal-b h4 {
+  margin: 0.3rem 0 0;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.tcal-f {
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--ln);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tcal-now {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.tcal-clock {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--c-accent, #6fb7d8);
+}
+.tcal-moons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+}
+.tcal-mn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.tcal-moon {
+  flex: none;
+}
+.tcal-mdk {
+  fill: #1b2536;
+  stroke: #4d6380;
+  stroke-width: 1;
+}
+.tcal-mlt {
+  fill: #dbe8f6;
+}
+.tcal-skip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.tcal-cus {
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+.tcal-cus select {
+  width: auto;
+  padding: 0.15rem 0.3rem;
+}
+.tcal-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tcal-nav b {
+  flex: 1;
+  text-align: center;
+}
+.tcal-g {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr));
+  gap: 2px;
+}
+.tcal-wd {
+  text-align: center;
+  font-size: 11px;
+  color: var(--c-text-3);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tcal-c {
+  position: relative;
+  min-height: 30px;
+  padding: 2px 3px;
+  border: 1px solid var(--ln);
+  border-radius: 5px;
+  background: var(--c-panel-2);
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.tcal-e {
+  border: none;
+  background: none;
+}
+.tcal-c:hover {
+  color: var(--c-text);
+  border-color: var(--c-line-strong);
+}
+.tcal-c.now {
+  border-color: var(--c-accent, #6fb7d8);
+  color: var(--c-text);
+  box-shadow: inset 0 0 0 1px var(--c-accent, #6fb7d8);
+}
+.tcal-c.sel {
+  background: color-mix(in srgb, var(--c-accent, #6fb7d8) 22%, var(--c-panel-2));
+}
+.tcal-c.ev b {
+  color: var(--c-text);
+}
+.tcal-dot {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #e0a84a;
+}
+.tcal-day {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.tcal-evr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  align-items: center;
+}
+.tcal-evr > input:not([type='checkbox']) {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.tcal-up {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
 }

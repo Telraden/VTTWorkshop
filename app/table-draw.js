@@ -1,7 +1,7 @@
 import { G$ } from './reg.js';
 import { cvFont } from './util.js';
 import { Conds } from './conds.js';
-import { TS, layerOf, pickable } from './table-state.js';
+import { TS, layerOf, netOwn, pickable } from './table-state.js';
 import { MAN } from './combat.js';
 import { Doors } from './table-doors.js';
 import { TableProps } from './table-props.js';
@@ -73,27 +73,28 @@ function makeDraw(T) {
     T.fx.under();
     if (!TS.player) {
       // стены и свет видит только ведущий
+      // выбранные стены: одна или группа (Shift+щелчок, table-input.js)
+      const wSel = new Set(TS.selWall ? ((TS.selWalls || []).includes(TS.selWall) ? TS.selWalls : [TS.selWall]) : []);
       for (const w of TS.sc.walls) {
         const low = w.b != null || w.t != null,
           k = 1 / TS.view.s;
         // вид стены цветом и штрихом: окно — голубой короткий штрих, невидимая — редкие точки, тайная дверь — синий штрих
-        TS.ctx.strokeStyle =
-          w === TS.selWall
-            ? '#ffffff'
-            : w.door
-              ? w.open
-                ? '#4cc98a'
-                : w.secret
-                  ? '#5a8dff'
-                  : '#eaf6ff'
-              : w.kind === 'window'
-                ? '#7fd4ff'
-                : w.kind === 'invis'
-                  ? '#5fb4ff'
-                  : low
-                    ? '#4fb6e8'
-                    : '#8f86ff';
-        TS.ctx.lineWidth = (w === TS.selWall ? 6 : w.kind === 'invis' ? 2.5 : 4) / TS.view.s;
+        TS.ctx.strokeStyle = wSel.has(w)
+          ? '#ffffff'
+          : w.door
+            ? w.open
+              ? '#4cc98a'
+              : w.secret
+                ? '#5a8dff'
+                : '#eaf6ff'
+            : w.kind === 'window'
+              ? '#7fd4ff'
+              : w.kind === 'invis'
+                ? '#5fb4ff'
+                : low
+                  ? '#4fb6e8'
+                  : '#8f86ff';
+        TS.ctx.lineWidth = (wSel.has(w) ? 6 : w.kind === 'invis' ? 2.5 : 4) / TS.view.s;
         TS.ctx.setLineDash(
           w.door
             ? w.secret
@@ -149,11 +150,20 @@ function makeDraw(T) {
           TS.ctx.fillText(s, mx, my + 4 * k);
         }
       }
+      // выбранные источники: один или группа — белым с бирюзовым кольцом
+      const lSel = new Set(TS.selLight ? ((TS.selLights || []).includes(TS.selLight) ? TS.selLights : [TS.selLight]) : []);
       for (const l of TS.sc.lights) {
-        TS.ctx.fillStyle = l === TS.selLight ? '#ffffff' : '#eaf6ff';
+        TS.ctx.fillStyle = lSel.has(l) ? '#ffffff' : '#eaf6ff';
         TS.ctx.beginPath();
         TS.ctx.arc(l.x, l.y, 9 / TS.view.s, 0, 7);
         TS.ctx.fill();
+        if (lSel.has(l)) {
+          TS.ctx.strokeStyle = '#5ee8dc';
+          TS.ctx.lineWidth = 2.5 / TS.view.s;
+          TS.ctx.beginPath();
+          TS.ctx.arc(l.x, l.y, 13 / TS.view.s, 0, 7);
+          TS.ctx.stroke();
+        }
         TS.ctx.strokeStyle = 'rgba(120,200,255,.35)';
         TS.ctx.lineWidth = 1 / TS.view.s;
         TS.ctx.beginPath();
@@ -970,16 +980,18 @@ function makeDraw(T) {
     // сетевая игра: персонаж подключенного игрока — тонкое внешнее кольцо цвета этого игрока
     // направление взгляда: стрелка у края токена; у выделенного (или у всех — настройка сцены) — сектора: перед, бока, тыл
     // круг обзора (GURPS): зеленый — видит прямо, желтый — защита со штрафом, красный — слепая зона; размер — по токену;
-    // пока токен не повернули — ровное серое кольцо
-    if (Facing.ringOn(t))
-      Facing.ring(TS.ctx, t, cx, cy, P ? s / 2 : s / 2 - 2, 6.5 / Math.min(1, TS.view.s), 3.5 / Math.min(1, TS.view.s), P);
+    // пока токен не повернули — ровное серое кольцо. Линия тонкая и одной толщины на экране при любом масштабе: 1,5 точки, отступ 3 точки
+    const ringPad = 3 / TS.view.s,
+      ringW = 1.5 / TS.view.s,
+      ringOn = Facing.ringOn(t);
+    if (ringOn) Facing.ring(TS.ctx, t, cx, cy, P ? s / 2 : s / 2 - 2, ringPad, ringW, P);
     if (Facing.has(t)) {
       const c = TS.ctx,
         f = Facing.f(t),
         vs = Math.min(1, TS.view.s);
       if (TS.sc.faceAll && !Facing.ringOn(t)) {
         const R = s / 2 + s * 0.9,
-          h = Facing.half(t),
+          [fr, sd] = Facing.edges(t),
           seg = (mid, half, [r, g, b], a) => {
             c.beginPath();
             Facing.wedge(c, cx, cy, R, mid, half);
@@ -990,11 +1002,13 @@ function makeDraw(T) {
             c.stroke();
           },
           K = Facing.COL;
-        // перед — дуга зрения (с Peripheral Vision шире), бока и тыл — по углам гекса
-        seg(f + 180, 60, K.back, 0.1);
-        seg(f + 90, 30, K.side, 0.1);
-        seg(f - 90, 30, K.side, 0.1);
-        seg(f, Math.min(h, 180), K.front, 0.14);
+        // перед, бока и тыл — по секторам гексов (Basic Set, с. 385, 151): перед до 90°, бока до 150°, тыл дальше
+        if (sd < 180) seg(f + 180, 180 - sd, K.back, 0.1);
+        if (sd > fr) {
+          seg(f + (fr + sd) / 2, (sd - fr) / 2, K.side, 0.1);
+          seg(f - (fr + sd) / 2, (sd - fr) / 2, K.side, 0.1);
+        }
+        seg(f, fr, K.front, 0.14);
       }
       // стрелка: треугольник на краю токена
       const a = ((f - 90) * Math.PI) / 180,
@@ -1054,11 +1068,10 @@ function makeDraw(T) {
     // полоски: стресс и мана для персонажей FoM2, хиты для статистов; у игроков противник может показывать слово вместо них
     const word = T.hpWord(t),
       seg = word || !T.hpSeg ? null : T.hpSeg(t),
-      bars = word || seg != null ? [] : tokenBars(t);
+      bars = word || seg != null ? [] : barsShown(t);
     if (word) T.drawWord(t, word, cx, s);
-    // высота полоски: тонкая при любом размере клетки и масштабе — не больше 9% токена и 5 точек экрана, не меньше 2 точек
+    // деления «примерного здоровья» у игрока — тонкая полоска внизу токена
     const bh = Math.max(2 / TS.view.s, Math.min(s * 0.09, 5 / TS.view.s)),
-      bstep = bh + Math.max(1 / TS.view.s, bh * 0.35),
       bbot = t.y + s - bh - Math.max(1.5 / TS.view.s, s * 0.04);
     if (seg != null) {
       const bw = s * 0.8,
@@ -1070,15 +1083,9 @@ function makeDraw(T) {
         TS.ctx.fillRect(cx - bw / 2 + i * (sw + gap), by, sw, bh);
       }
     }
-    bars.forEach((b, i) => {
-      const bw = s * 0.8,
-        bx = cx - bw / 2,
-        by = bbot - i * bstep;
-      TS.ctx.fillStyle = 'rgba(0,0,0,.7)';
-      TS.ctx.fillRect(bx, by, bw, bh);
-      TS.ctx.fillStyle = b.color;
-      TS.ctx.fillRect(bx, by, bw * Math.max(0, Math.min(1, b.v / Math.max(1, b.max))), bh);
-    });
+    // полоски ресурсов — под токеном (под кругом обзора), сверху вниз: хиты, ЕУ, запасы сил. Размер постоянный на экране;
+    // на крупном токене в полоске название и «сейчас/всего» из листа. Игрок видит числа только у персонажей, у статистов — полосу
+    const barsH = drawBars(t, bars, cx, cy + s / 2 + (ringOn ? ringPad + ringW : 2 / TS.view.s), s);
     {
       // подпись читается при любом масштабе: не мельче 11 px на экране (13 px с «Крупными подписями»),
       // но и не больше токена, когда карта сильно отдалена
@@ -1089,10 +1096,11 @@ function makeDraw(T) {
       TS.ctx.textBaseline = 'top';
       const nm = labelFit(t.name || '', labelRoom(t, s, cx, fs + pad));
       const w = TS.ctx.measureText(nm).width;
+      const ly = Math.max(t.y + s + 2, barsH);
       TS.ctx.fillStyle = 'rgba(5,8,10,.75)';
-      TS.ctx.fillRect(cx - w / 2 - pad, t.y + s + 2, w + pad * 2, fs + pad);
+      TS.ctx.fillRect(cx - w / 2 - pad, ly, w + pad * 2, fs + pad);
       TS.ctx.fillStyle = '#e9eff1';
-      TS.ctx.fillText(nm, cx, t.y + s + 2 + pad / 2);
+      TS.ctx.fillText(nm, cx, ly + pad / 2);
     }
     // выбран вместе с другими (рамка, Shift+щелчок): пунктирное кольцо
     if (!TS.player && (TS.multi || []).includes(t)) {
@@ -1143,6 +1151,65 @@ function makeDraw(T) {
     }
     TS.ctx.restore();
   }
+  // полоски ресурсов токена от верхнего края y0 вниз; возвращает нижний край (или y0, если полосок нет)
+  function drawBars(t, bars, cx, y0, s) {
+    if (!bars.length) return y0;
+    const c = TS.ctx,
+      u = 1 / TS.view.s,
+      // подписи и числа — когда токен на экране не меньше 40 точек; иначе узкие полоски без текста
+      big = s * TS.view.s >= 40,
+      nums = barNums(t),
+      bh = (big ? 12 : 4) * u,
+      gap = (big ? 2 : 1.5) * u,
+      bw = big ? Math.max(s * 0.9, 72 * u) : s * 0.8,
+      bx = cx - bw / 2;
+    let y = y0 + 2 * u;
+    for (const b of bars) {
+      const max = Number(b.max) || 0,
+        v = Number(b.v) || 0,
+        k = Math.max(0, Math.min(1, v / Math.max(1, max)));
+      c.fillStyle = 'rgba(4,10,14,.82)';
+      c.fillRect(bx, y, bw, bh);
+      c.fillStyle = b.color;
+      c.fillRect(bx, y, bw * k, bh);
+      if (big) {
+        c.strokeStyle = 'rgba(233,239,241,.28)';
+        c.lineWidth = 1 * u;
+        c.strokeRect(bx, y, bw, bh);
+        c.font = `700 ${9.5 * u}px ${cvFont()}`;
+        c.textBaseline = 'middle';
+        c.lineJoin = 'round';
+        c.lineWidth = 2.5 * u;
+        c.strokeStyle = 'rgba(0,0,0,.85)';
+        c.fillStyle = '#ffffff';
+        const ty = y + bh / 2 + 0.5 * u,
+          num = nums ? `${v}/${max}` : '',
+          nw = num ? c.measureText(num).width : 0,
+          room = bw - 8 * u - (nw ? nw + 6 * u : 0);
+        let lab = String(b.n || '');
+        if (lab && c.measureText(lab).width > room) lab = labelFitW(lab, room);
+        if (lab) {
+          c.textAlign = 'left';
+          c.strokeText(lab, bx + 4 * u, ty);
+          c.fillText(lab, bx + 4 * u, ty);
+        }
+        if (num) {
+          c.textAlign = lab ? 'right' : 'center';
+          const nx = lab ? bx + bw - 4 * u : cx;
+          c.strokeText(num, nx, ty);
+          c.fillText(num, nx, ty);
+        }
+      }
+      y += bh + gap;
+    }
+    return y;
+  }
+  // текст под ширину room с многоточием (шрифт уже выставлен); не помещается и одна буква — пусто
+  function labelFitW(txt, room) {
+    const m = x => TS.ctx.measureText(x).width;
+    for (let n = txt.length - 1; n > 0; n--) if (m(txt.slice(0, n).trimEnd() + '…') <= room) return txt.slice(0, n).trimEnd() + '…';
+    return '';
+  }
   // ширина, доступная подписи: подписи соседей в той же строке не должны налезать друг на друга
   // (каждая не шире расстояния между центрами); у выбранного токена подпись целиком
   function labelRoom(t, s, cx, lh) {
@@ -1187,10 +1254,27 @@ function makeDraw(T) {
       if (b) return b;
     }
     const o = [];
-    if (t.hp && t.hp.max) o.push({ v: t.hp.v, max: t.hp.max, color: '#ef4a5f' });
-    if (t.b2 && t.b2.max) o.push({ v: t.b2.v, max: t.b2.max, color: '#4a8fe7' });
-    if (t.b3 && t.b3.max) o.push({ v: t.b3.v, max: t.b3.max, color: '#4cc98a' });
+    if (t.hp && t.hp.max) o.push({ k: 'hp', v: t.hp.v, max: t.hp.max, color: '#ef4a5f' });
+    if (t.b2 && t.b2.max) o.push({ k: 'b2', v: t.b2.v, max: t.b2.max, color: '#4a8fe7' });
+    if (t.b3 && t.b3.max) o.push({ k: 'b3', v: t.b3.v, max: t.b3.max, color: '#4cc98a' });
     return o;
+  }
+  // полоски, которые видны на токене: в «Настройках токена» (tok-cfg.js) часть можно скрыть (t.barOff — ключи полосок)
+  function barsShown(t) {
+    const L = tokenBars(t),
+      off = t.barOff;
+    return off && off.length ? L.filter((b, i) => !off.includes(String(b.k || b.n || i))) : L;
+  }
+  // кто видит «сейчас/всего» на полосках (t.barNums): по умолчанию ведущий, а игроки — у персонажей
+  function barNums(t) {
+    const m = t.barNums || '',
+      gm = !TS.player,
+      own = gm || !!(TS.netp && netOwn(t));
+    if (m === 'none') return false;
+    if (m === 'all') return true;
+    if (m === 'gm') return gm;
+    if (m === 'own') return own;
+    return gm || !!t.charId;
   }
 
   return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, doorAt, tokenBars };

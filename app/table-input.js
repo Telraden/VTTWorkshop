@@ -1,4 +1,4 @@
-import { TS, clampZoom, dropToken, netOwn } from './table-state.js';
+import { TS, clampZoom, dropToken, netOwn, can } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, askOk, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
@@ -78,6 +78,67 @@ function makeInput(T) {
       hit = cast(ax, ay, bx - ax, by - ay, moveBlockers(t));
     return !!hit && Math.hypot(hit[0] - ax, hit[1] - ay) < Math.hypot(bx - ax, by - ay) - 1;
   }
+  // выбранная группа света или стен (TS.selLights, TS.selWalls): действует, пока в ней есть «главный» выбранный (cur);
+  // иначе — только он сам. Так любой сброс TS.selLight или TS.selWall (отмена, другая сцена) снимает и группу
+  const selGroup = (k, cur) => {
+    if (!cur) return [];
+    const G = (TS[k] || []).filter(q => (k === 'selLights' ? TS.sc.lights : TS.sc.walls).includes(q));
+    return G.includes(cur) ? G : [cur];
+  };
+  // Shift+щелчок: добавить к группе или убрать из нее; возвращает нового «главного»
+  function selToggle(k, cur, q) {
+    const G = selGroup(k, cur),
+      i = G.indexOf(q);
+    if (i >= 0) G.splice(i, 1);
+    else G.push(q);
+    TS[k] = G;
+    return G.length ? (i >= 0 ? G[G.length - 1] : q) : null;
+  }
+  // Окно или дверь поверх стены: стена, на линии которой они лежат, делится на две части по их краям, а кусок под ними
+  // убирается. Части наследуют все поля стены (вид, высоту, материал); id получает только одна. Края проема ставятся на линию
+  // стены. Режутся только сплошные стены и невидимые (окна и двери друг друга не режут)
+  function cutUnder(nw) {
+    const tol = Math.max(2, cell() * 0.12),
+      out = [];
+    for (const w of TS.sc.walls) {
+      if (w.door || w.kind === 'window') {
+        out.push(w);
+        continue;
+      }
+      const vx = w.x2 - w.x1,
+        vy = w.y2 - w.y1,
+        L2 = vx * vx + vy * vy;
+      if (!L2) {
+        out.push(w);
+        continue;
+      }
+      const L = Math.sqrt(L2),
+        // расстояние от концов проема до линии стены и их место вдоль стены (0 — начало, 1 — конец)
+        off = (x, y) => Math.abs((x - w.x1) * vy - (y - w.y1) * vx) / L,
+        par = (x, y) => ((x - w.x1) * vx + (y - w.y1) * vy) / L2;
+      if (off(nw.x1, nw.y1) > tol || off(nw.x2, nw.y2) > tol) {
+        out.push(w);
+        continue;
+      }
+      const a = Math.max(0, Math.min(par(nw.x1, nw.y1), par(nw.x2, nw.y2))),
+        b = Math.min(1, Math.max(par(nw.x1, nw.y1), par(nw.x2, nw.y2)));
+      // проем не лежит на этой стене (меньше 2 px общего)
+      if ((b - a) * L < 2) {
+        out.push(w);
+        continue;
+      }
+      const at = t => [w.x1 + vx * t, w.y1 + vy * t],
+        { id, ...rest } = w;
+      if (a * L >= 2) out.push({ ...w, x2: at(a)[0], y2: at(a)[1] });
+      if ((1 - b) * L >= 2) out.push({ ...(a * L >= 2 ? rest : w), x1: at(b)[0], y1: at(b)[1] });
+      // края проема — точно на линии стены
+      const t1 = par(nw.x1, nw.y1),
+        t2 = par(nw.x2, nw.y2);
+      [nw.x1, nw.y1] = at(t1);
+      [nw.x2, nw.y2] = at(t2);
+    }
+    TS.sc.walls = out;
+  }
   const showSel = () =>
     TS.ui.autoTok !== false && !['chat', 'music'].includes(TS.ui.tab) && T.side && T.side.show('token', { keepFold: true });
   function onDown(e) {
@@ -130,7 +191,7 @@ function makeInput(T) {
         sy: e.clientY,
         vx: TS.view.x,
         vy: TS.view.y,
-        menuTok: e.button === 2 && !TS.player && TS.tool === 'select' ? tokenAt(x, y) : null,
+        menuTok: e.button === 2 && TS.tool === 'select' ? menuTokAt(x, y) : null,
       };
       return;
     }
@@ -318,7 +379,7 @@ function makeInput(T) {
         TS.drag = { cur: [sx, sy] };
       } else {
         // вид новой стены — из строки инструмента (стена, окно, невидимая, дверь, тайная дверь); с Ctrl — всегда дверь
-        TS.sc.walls.push({
+        const nw = {
           x1: TS.wallStart[0],
           y1: TS.wallStart[1],
           x2: sx,
@@ -326,7 +387,10 @@ function makeInput(T) {
           door: e.ctrlKey,
           ...(TS.wallDef || {}),
           ...(e.ctrlKey || !G$.TableVision ? {} : G$.TableVision.wallProps(TS.wallKind || '')),
-        });
+        };
+        // окно и дверь на готовой стене встают в нее: отрезок стены под ними вырезается (Ctrl+Z — одним шагом)
+        if (nw.door || nw.kind === 'window') cutUnder(nw);
+        TS.sc.walls.push(nw);
         TS.wallStart = [sx, sy];
         TS.dirtyVis = true;
         save();
@@ -335,19 +399,30 @@ function makeInput(T) {
       return;
     }
     if (TS.tool === 'light') {
+      // несколько источников — как токены: Shift+щелчок добавляет или убирает, рамка по пустому месту выбирает;
+      // за любой выбранный тянется вся группа; Delete убирает все выбранные; Esc снимает выбор (selGroup)
       const l = lightAt(x, y);
-      if (l) {
-        TS.selLight = l;
-        TS.sel = null;
-        TS.drag = { light: l };
-      } else {
-        const n = { id: uid(), x, y, bright: 2, dim: 4 };
-        TS.sc.lights.push(n);
-        TS.selLight = n;
-        TS.sel = null;
-        TS.dirtyVis = true;
-        save();
+      TS.sel = null;
+      if (l && e.shiftKey) {
+        TS.selLight = selToggle('selLights', TS.selLight, l);
+        showSel();
+        panel();
+        return draw();
       }
+      if (l) {
+        if (!selGroup('selLights', TS.selLight).includes(l)) TS.selLights = [];
+        TS.selLight = l;
+        TS.drag = {
+          light: l,
+          ox: x - l.x,
+          oy: y - l.y,
+          group: selGroup('selLights', l)
+            .filter(q => q !== l)
+            .map(q => ({ q, sx: q.x - l.x, sy: q.y - l.y })),
+        };
+      } else
+        // пустое место: щелчок ставит новый источник (на отпускании), протяжка — рамка выбора
+        TS.drag = { lbox: true, box: [x, y, x, y], add: e.shiftKey, sx: e.clientX, sy: e.clientY };
       showSel();
       panel();
       draw();
@@ -382,17 +457,32 @@ function makeInput(T) {
     // (pointerdown не считает щелчки — своя отметка времени и токена)
     const lt = TS._lastTok,
       dbl2 = !!(t && lt && lt.id === t.id && Date.now() - lt.t < 400);
-    TS._lastTok = t && e.button === 0 ? { id: t.id, t: Date.now() } : null;
+    TS._lastTok = t && e.button === 0 ? { id: t.id, t: Date.now(), x: e.clientX, y: e.clientY } : null;
     if (dbl2 && t.charId && G$.Quick && G$.Quick.win && (!TS.player || (TS.netp && netOwn(t)))) {
       TS._lastTok = null;
       G$.Quick.win(t.charId);
       return;
     }
+    // двойной щелчок по статисту у ведущего — окно «Настройки токена» (tok-cfg.js)
+    // (только щелчок на том же месте: два быстрых перетаскивания подряд — не двойной щелчок)
+    if (dbl2 && !t.charId && !TS.player && !TS.netp && T.tokCfg && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 8) {
+      TS._lastTok = null;
+      TS.sel = t;
+      T.tokCfg.open(t);
+      T.panel();
+      return draw();
+    }
     TS.selLight = null;
     TS.selDraw = null;
+    const wasWall = TS.selWall;
     TS.selWall = null;
-    // выбор токена открывает его свойства справа (настройка стола), если там не чат и не музыка
-    if (t && TS.ui.autoTok !== false && !['chat', 'music'].includes(TS.ui.tab) && T.side) T.side.show('token', { keepFold: true });
+    // щелчок по токену открывает его мини-лист у токена (mini-sheet.js; настройка стола «Щелчок по токену открывает мини-лист»).
+    // Чужой статист у игрока — без окна (у чужого персонажа — только описание)
+    if (t && TS.ui.autoTok !== false && e.button === 0) {
+      if (T.mini && (!TS.player || t.charId || netOwn(t))) T.mini.open(t);
+      // справа — вкладка «Токен»: журнал атак, командная строка, кнопки окон (если там не чат и не музыка)
+      if (!['chat', 'music'].includes(TS.ui.tab) && T.side) T.side.show('token', { keepFold: true });
+    }
     if (
       t &&
       !t.locked &&
@@ -462,7 +552,18 @@ function makeInput(T) {
         ww = !d && !TS.player && wallAt(x, y);
       // щелчок по стене или двери — выбрать ее: высота, дверь, удалить
       if (ww) {
+        // Shift+щелчок — добавить стену к выбранным или убрать; за уже выбранную стену тянется вся группа (с привязкой к сетке, с Shift — без)
+        if (e.shiftKey) {
+          TS.selWall = selToggle('selWalls', wasWall, ww);
+          showSel();
+          panel();
+          return draw();
+        }
+        const G = selGroup('selWalls', wasWall),
+          was = G.includes(ww);
+        if (!was) TS.selWalls = [];
         TS.selWall = ww;
+        if (was) TS.drag = { walls: G.map(q => ({ q, x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 })), ox: x, oy: y };
         showSel();
         panel();
         return draw();
@@ -634,8 +735,28 @@ function makeInput(T) {
       return draw();
     }
     if (TS.drag.light) {
-      TS.drag.light.x = x;
-      TS.drag.light.y = y;
+      const L = TS.drag.light;
+      L.x = x - (TS.drag.ox || 0);
+      L.y = y - (TS.drag.oy || 0);
+      for (const g of TS.drag.group || []) {
+        g.q.x = L.x + g.sx;
+        g.q.y = L.y + g.sy;
+      }
+      TS.drag.moved = true;
+      TS.dirtyVis = true;
+      return draw();
+    }
+    if (TS.drag.walls) {
+      const D = TS.drag,
+        dx = e.shiftKey ? x - D.ox : snap(x) - snap(D.ox),
+        dy = e.shiftKey ? y - D.oy : snap(y) - snap(D.oy);
+      for (const g of D.walls) {
+        g.q.x1 = g.x1 + dx;
+        g.q.y1 = g.y1 + dy;
+        g.q.x2 = g.x2 + dx;
+        g.q.y2 = g.y2 + dy;
+      }
+      if (dx || dy) D.moved = true;
       TS.dirtyVis = true;
       return draw();
     }
@@ -709,7 +830,36 @@ function makeInput(T) {
       panel();
       draw();
       // круговое меню токена (как HUD в Foundry); в настройках стола можно вернуть короткое меню
-      return TS.ui.hudOn !== false && T.hud ? T.hud.open(d.menuTok) : tokMenu(d.menuTok, e.clientX, e.clientY);
+      // у игрока — короткое меню своего токена (ресурсы, поворот, свет предмета)
+      return !TS.player && TS.ui.hudOn !== false && T.hud ? T.hud.open(d.menuTok) : tokMenu(d.menuTok, e.clientX, e.clientY);
+    }
+    if (d.lbox) {
+      const [x1, y1, x2, y2] = d.box;
+      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) {
+        if (d.add) return draw();
+        // щелчок по пустому месту — новый источник света
+        const n = { id: uid(), x: x1, y: y1, bright: 2, dim: 4 };
+        TS.sc.lights.push(n);
+        TS.selLight = n;
+        TS.selLights = [];
+        TS.dirtyVis = true;
+        save();
+      } else {
+        const [ax, bx, ay, by] = [Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2)],
+          inBox = TS.sc.lights.filter(l => l.x >= ax && l.x <= bx && l.y >= ay && l.y <= by),
+          G = d.add ? [...new Set([...selGroup('selLights', TS.selLight), ...inBox])] : inBox;
+        TS.selLights = G;
+        TS.selLight = G[G.length - 1] || null;
+      }
+      panel();
+      return draw();
+    }
+    if (d.walls) {
+      if (d.moved) {
+        TS.dirtyVis = true;
+        save();
+      }
+      return draw();
     }
     if (d.box) {
       const [x1, y1, x2, y2] = d.box;
@@ -868,7 +1018,7 @@ function makeInput(T) {
       }
       if (!held) fin();
     }
-    if (d.light) save();
+    if (d.light && d.moved) save();
     if (d.snd) T.amb.up(d);
   }
   function finishPoly(close) {
@@ -889,6 +1039,11 @@ function makeInput(T) {
     panel();
     draw();
   }
+  // токен под правой кнопкой для меню: у ведущего любой, у сетевого игрока только свой
+  const menuTokAt = (x, y) => {
+    const t = tokenAt(x, y);
+    return t && can('menu', t) ? t : null;
+  };
   // поворот токена: свой (у игрока в сетевой игре) или любой (у ведущего); окно игроков у телевизора не поворачивает
   const canTurn = t =>
     !!t &&
@@ -1033,6 +1188,13 @@ function makeInput(T) {
       if (T.hud && T.hud.cur) return T.hud.close();
       if (T.notes && $('.tb-note', TS.root)) return T.notes.shut();
       if (TS.drag && TS.drag.poly) return finishPoly(false);
+      // выбранные свет и стены — снять выбор
+      if (!TS.wallStart && !TS.drag && (TS.selLight || TS.selWall)) {
+        TS.selLight = TS.selWall = null;
+        TS.selLights = [];
+        TS.selWalls = [];
+        panel();
+      }
       TS.wallStart = null;
       TS.drag = null;
       draw();
@@ -1080,12 +1242,21 @@ function makeInput(T) {
       panel();
       return draw();
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && (TS.sel || TS.selLight) && !TS.player) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (TS.sel || TS.selLight || TS.selWall) && !TS.player) {
       if (TS.sel) {
         dropToken(TS.sel);
-      } else {
-        TS.sc.lights = TS.sc.lights.filter(l => l !== TS.selLight);
+      } else if (TS.selLight) {
+        const G = new Set(selGroup('selLights', TS.selLight));
+        TS.sc.lights = TS.sc.lights.filter(l => !G.has(l));
         TS.selLight = null;
+        TS.selLights = [];
+        if (G.size > 1) toast(`Убрано источников света: ${G.size}. Вернуть — Ctrl+Z`);
+      } else {
+        const G = new Set(selGroup('selWalls', TS.selWall));
+        TS.sc.walls = TS.sc.walls.filter(w => !G.has(w));
+        TS.selWall = null;
+        TS.selWalls = [];
+        if (G.size > 1) toast(`Убрано стен: ${G.size}. Вернуть — Ctrl+Z`);
       }
       TS.dirtyVis = true;
       save();
@@ -1116,7 +1287,7 @@ function makeInput(T) {
       b: 'break',
       и: 'break',
     }[e.key.toLowerCase()];
-    if (k && !TS.player && !e.ctrlKey) setTool(k);
+    if (k && !e.ctrlKey && can('tool:' + k)) setTool(k);
   }
   // ход токеном со стороны (игрок по сети): к сетке, стены, зоны. false — путь закрыт стеной
   function stepTo(t, x, y) {

@@ -1,0 +1,404 @@
+import { TS, netOwn, can } from './table-state.js';
+import { G$, bus, reg } from './reg.js';
+import { HTM, cleanHTML, esc, icon } from './util.js';
+// Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
+// его двигают за шапку и растягивают за угол; место (после перетаскивания) и размер помнятся у пользователя (localStorage).
+// Вкладки: «Лист» и «Описание». «Лист» в трех видах:
+//   компактный — ресурсы с «+»/«−», маневр, главные броски (шапка листа из quick.js), состояния, цель и атаки, предметы в руках;
+//   гибридный — то же плюс характеристики, защиты, навыки, все атаки, заклинания (тело окна персонажа) и журнал атак токена;
+//   полный — полный лист открывается вкладкой или отдельным окном (лист Forge не встраивается: он завязан на экран листа).
+// Вид по умолчанию задает ведущий в «Настройках стола» (у кампании), свой выбор пользователя важнее. «Описание» — портрет
+// и внешность из листа; его видят все, а игрок, которому персонаж не принадлежит, видит только его (без чисел листа).
+// Поля стола (data-tt, data-ttgt, data-tatk, состояния…) разбирают обычные обработчики стола, кнопки шапки и тела листа —
+// окно персонажа (Quick.embClick). T — доступ к состоянию и функциям стола. VTT Workshop © Sardor Isakhodjaev
+const KEY = 'vtt:mnsWin',
+  MKEY = 'vtt:mnsMode';
+const MODES = [
+  ['compact', 'Компактный', 'Ресурсы, маневр, цель, состояния, атаки'],
+  ['hybrid', 'Гибридный', 'Плюс характеристики, защиты, навыки, заклинания и журнал атак'],
+  ['full', 'Полный', 'Полный лист персонажа'],
+];
+// что видно другим игрокам у чужого персонажа (как «ограниченный» доступ; net-main.js, lookOf)
+const LOOK = /^(внешность|пол|возраст|рост|вес|волосы|глаза|кожа|раса|особые приметы)$/i;
+const ld = k => {
+  try {
+    return JSON.parse(localStorage.getItem(k) || 'null');
+  } catch (e) {
+    return null;
+  }
+};
+const sv = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {
+    /* без памяти */
+  }
+};
+function makeMini(T) {
+  let W = null; // { el, tid, tab, moved, seq }
+  const tok = () => (W && TS.sc && TS.sc.tokens.find(q => q.id === W.tid)) || null;
+  const chOf = t => (t && t.charId && TS.chars[t.charId]) || null;
+  // свой ли токен: ведущему — все, игроку в сетевой игре — свои
+  const mine = t => !TS.player || !!(TS.netp && netOwn(t));
+  // ---------- вид по умолчанию: у кампании (ведущий), у пользователя — свой ----------
+  const book = () => (TS.sc && TS.sc.camp && G$.Lore && G$.Lore.book(TS.sc.camp)) || null;
+  const campMode = () => {
+    const B = book();
+    return (B ? B.mnsMode : TS.store && TS.store.mnsMode) || 'hybrid';
+  };
+  const mode = () => {
+    const m = ld(MKEY);
+    return MODES.some(x => x[0] === m) ? m : campMode();
+  };
+  function setUserMode(v) {
+    if (v) sv(MKEY, v);
+    else
+      try {
+        localStorage.removeItem(MKEY);
+      } catch (e) {
+        /* без памяти */
+      }
+    refresh(true);
+  }
+  const userMode = () => {
+    const m = ld(MKEY);
+    return MODES.some(x => x[0] === m) ? m : '';
+  };
+  function setCampMode(v) {
+    const B = book(),
+      m = MODES.some(x => x[0] === v) ? v : 'hybrid';
+    if (B) {
+      B.mnsMode = m;
+      G$.Lore.save();
+    } else if (TS.store) {
+      TS.store.mnsMode = m;
+      T.save();
+    }
+    refresh(true);
+  }
+  // ---------- содержимое ----------
+  function descHTML(t, ch) {
+    const pic = (ch && (ch.portrait || ch.pic)) || t.img || (ch && ch.token && ch.token.img) || '',
+      name = (T.shownName ? T.shownName(t) : t.name) || 'Без имени',
+      facts = ch ? (ch.facts || []).filter(x => x && x.v && LOOK.test(String(x.k || '').trim())) : [],
+      // у чужого персонажа игрок получает только внешность (look из сети: [[k, v]])
+      look = ch && Array.isArray(ch.look) ? ch.look.map(([k, v]) => ({ k, v })) : [],
+      txt = ch
+        ? (ch.texts || [])
+            .filter(x => x && x.html && /внешност|описани|облик/i.test(String(x.title || '')))
+            .map(x => ({ title: x.title, html: x.html }))
+        : [];
+    const rows = [...facts, ...look];
+    return HTM`<div class="mns-desc">${pic ? `<img class="mns-art" src="${esc(pic)}" alt="">` : `<div class="mns-art mns-noart">${icon('character')}</div>`}\
+      <h3>${esc(name)}</h3>${
+        rows.length ? `<dl class="mns-facts">${rows.map(x => `<dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd>`).join('')}</dl>` : ''
+      }${txt.map(x => `<h4>${esc(x.title)}</h4><div class="mns-txt">${cleanHTML(x.html)}</div>`).join('')}${
+        !rows.length && !txt.length ? '<p class="small muted">Описания нет: его заполняют в листе персонажа (внешность, тексты).</p>' : ''
+      }</div>`;
+  }
+  // журнал атак этого токена (последние, с «Отменить»): обработчики стола (data-tundo)
+  function logHTML(t) {
+    const L = (TS.sc.atkLog || []).filter(x => x.who === t.name || x.tgt === t.name).slice(0, 4);
+    if (!L.length) return '';
+    return HTM`<h4>Последние атаки</h4><ul class="mns-alog">${L.map(
+      x =>
+        `<li class="${x.undone ? 'off' : ''}"><small class="muted">${esc(x.t)} · ${esc(x.who)} → ${esc(x.tgt)}</small>${x.lines
+          .map(l => `<p>${esc(l)}</p>`)
+          .join(
+            ''
+          )}${x.undone ? '<small class="muted">отменено</small>' : x.id ? `<button type="button" class="btn ghost sm" data-tundo="${esc(x.id)}">Отменить</button>` : ''}</li>`
+    ).join('')}</ul>`;
+  }
+  async function sheetHTML(t, ch, m) {
+    const P = T.tokParts(t),
+      redraw = () => refresh(true);
+    if (!ch) {
+      // статист: хиты и полоски, состояния
+      return `<div class="mns-tbl"><div class="grid2 small">${P.hp}</div>${P.bars}${P.conds}</div>`;
+    }
+    if (m === 'full')
+      return HTM`<p class="small muted">Полный лист открывается вкладкой рядом со столом или отдельным окном.</p>\
+        <div class="row gap"><button type="button" class="btn sm" data-mnsfull="tab">${icon('sheet')}Открыть вкладкой</button><button type="button" class="btn ghost sm" data-mnsfull="win">${icon('u-window-detach')}Отдельным окном</button></div>`;
+    const Q = G$.Quick,
+      head = Q && Q.embHead ? await Q.embHead(ch.id, redraw) : '',
+      tbl = `<div class="mns-tbl">${P.conds}${P.tgt}${P.use}${P.give}${P.fom}</div>`;
+    if (m === 'compact') return `<div class="mns-q mns-head">${head}</div>${tbl}`;
+    const body = Q && Q.embBody ? await Q.embBody(ch.id, redraw, false) : '';
+    return `<div class="mns-q mns-head">${head}</div>${tbl}<div class="mns-q q-body">${body}</div><div class="mns-tbl">${logHTML(t)}</div>`;
+  }
+  async function render() {
+    const t = tok();
+    if (!t) return close();
+    const ch = chOf(t),
+      own = mine(t),
+      m = mode(),
+      seq = ++W.seq;
+    if (!own) W.tab = 'desc';
+    const el = W.el;
+    el.querySelector('.mns-nm').textContent = (T.shownName ? T.shownName(t) : t.name) || 'Токен';
+    const pic = (ch && ch.portrait) || t.img || '';
+    el.querySelector('.mns-pic').innerHTML = pic ? `<img src="${esc(pic)}" alt="">` : icon('character');
+    el.querySelector('.mns-tabs').innerHTML = own
+      ? [
+          ['sheet', 'Лист'],
+          ['desc', 'Описание'],
+        ]
+          .map(
+            ([k, n]) =>
+              `<button type="button" role="tab" class="tkc-tab${W.tab === k ? ' on' : ''}" aria-selected="${W.tab === k}" data-mnstab="${k}">${n}</button>`
+          )
+          .join('') +
+        (W.tab === 'sheet' && ch
+          ? `<span class="sp"></span><span class="mns-modes" role="group" aria-label="Вид листа">${MODES.map(
+              ([k, n, tip]) =>
+                `<button type="button" class="mns-m${m === k ? ' on' : ''}" data-mnsmode="${k}" title="${esc(tip)}" aria-pressed="${m === k}">${n}</button>`
+            ).join('')}</span>`
+          : '')
+      : '<button type="button" role="tab" class="tkc-tab on" aria-selected="true">Описание</button>';
+    const html = W.tab === 'desc' || !own ? descHTML(t, ch) : await sheetHTML(t, ch, m);
+    // пока считали, окно закрыли или перерисовали еще раз
+    if (!W || W.el !== el || seq !== W.seq) return;
+    const B = el.querySelector('.mns-b'),
+      top = B.scrollTop;
+    B.innerHTML = html;
+    B.scrollTop = top;
+    el.querySelector('.mns-f').innerHTML = `${
+      ch && own
+        ? `<button type="button" class="btn ghost sm" data-mnsfull="tab" title="Полный лист вкладкой рядом со столом">${icon('sheet')}Полный лист</button>`
+        : ''
+    }${
+      own && T.tokCfg && can('look', t)
+        ? `<button type="button" class="btn ghost sm" data-mnscfg="1" title="Имя, вид, зрение, свет, полоски">${icon('u-settings')}Настройки токена</button>`
+        : ''
+    }${
+      ch && own
+        ? `<button type="button" class="btn ghost sm" data-mnsimp="1" title="Обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder): раны, состояния и траты остаются">${icon('u-import')}Импорт</button>`
+        : ''
+    }`;
+    W.done = seq;
+  }
+  // ---------- окно ----------
+  const remember = () => {
+    if (!W) return;
+    const r = W.el.getBoundingClientRect(),
+      o = ld(KEY) || {};
+    sv(KEY, {
+      ...o,
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      ...(W.moved ? { x: Math.round(r.left), y: Math.round(r.top), moved: true } : {}),
+    });
+  };
+  // у токена: справа от него, иначе слева; место после перетаскивания — как запомнено
+  function place(t) {
+    const el = W.el,
+      M = ld(KEY) || {},
+      w = el.offsetWidth,
+      h = el.offsetHeight;
+    let x, y;
+    if (M.moved && Number.isFinite(M.x)) {
+      x = M.x;
+      y = M.y;
+    } else {
+      // у токена — справа, слева, снизу или сверху: где окно закроет меньше других токенов (и меньше вылезет за экран)
+      const R = T.menus && T.menus.tokRect,
+        r = R ? R(t) : { left: innerWidth / 2, right: innerWidth / 2, top: 120, bottom: 160 },
+        clamp = ([cx, cy]) => [Math.max(8, Math.min(innerWidth - w - 8, cx)), Math.max(8, Math.min(innerHeight - h - 8, cy))],
+        cand = [
+          [r.right + 16, r.top - 20],
+          [r.left - 16 - w, r.top - 20],
+          [r.left - 20, r.bottom + 12],
+          [r.left - 20, r.top - 12 - h],
+        ],
+        others = R ? TS.sc.tokens.filter(q => q !== t && !q.hidden).map(R) : [],
+        over = (a, b) =>
+          Math.max(0, Math.min(a.r, b.right) - Math.max(a.l, b.left)) * Math.max(0, Math.min(a.b, b.bottom) - Math.max(a.t, b.top));
+      let best = null;
+      for (const c of cand) {
+        const [cx, cy] = clamp(c),
+          box = { l: cx, t: cy, r: cx + w, b: cy + h },
+          // сам токен окно не закрывает никогда; чужие — чем меньше, тем лучше; сдвиг от желаемого места — небольшой штраф
+          cost = over(box, r) * 1000 + others.reduce((s, o) => s + over(box, o), 0) + Math.hypot(cx - c[0], cy - c[1]) * 2;
+        if (!best || cost < best[2]) best = [cx, cy, cost];
+      }
+      [x, y] = best;
+    }
+    el.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x))) + 'px';
+    el.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, y))) + 'px';
+  }
+  // нажатие в поле стола: на время разбора выбран токен окна
+  async function run(fn) {
+    const t = tok();
+    if (!t) return close();
+    const keep = TS.sel;
+    TS.sel = t;
+    try {
+      await fn();
+    } finally {
+      const gone = !TS.sc.tokens.includes(t);
+      if (keep && keep !== t && TS.sc.tokens.includes(keep)) TS.sel = keep;
+      else if (gone) TS.sel = null;
+      if (gone) close();
+    }
+  }
+  function wire(el) {
+    const inTbl = e => e.target.closest && e.target.closest('.mns-tbl');
+    el.addEventListener('input', e => {
+      if (inTbl(e)) run(() => T.onField(e, false));
+    });
+    el.addEventListener('change', e => {
+      if (inTbl(e)) return void run(() => T.onField(e, true)).then(() => refresh(true));
+      // часть тела для атак в теле окна персонажа — как в окне персонажа (Quick)
+    });
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const d = b.dataset,
+        t = tok();
+      if (d.mnsx) return close();
+      if (d.mnstab) {
+        W.tab = d.mnstab;
+        return render();
+      }
+      if (d.mnsmode) {
+        sv(MKEY, d.mnsmode);
+        return render();
+      }
+      if (d.mnscfg) return t && T.tokCfg && T.tokCfg.open(t);
+      if (d.mnsfull) {
+        const ch = chOf(t);
+        if (!ch) return;
+        if (G$.flushAll) await G$.flushAll({ final: false });
+        if (d.mnsfull === 'win') return api.winOpen({ view: 'char', charId: ch.id, tab: 'sheet', title: ch.name || 'Лист' });
+        if (G$.Tabs && G$.Tabs.openBg) return G$.Tabs.openBg({ view: 'char', charId: ch.id, tab: 'sheet', title: ch.name || 'Лист' });
+        return G$.go('char', { charId: ch.id, tab: 'sheet', char: null });
+      }
+      if (d.mnsimp) {
+        const ch = chOf(t);
+        if (!ch || !G$.importOver) return;
+        if (G$.flushAll) await G$.flushAll({ final: false });
+        // после импорта и после «Вернуть»: свежий персонаж на столе и в окне
+        return G$.importOver(ch.id, async c => {
+          TS.chars[c.id] = c;
+          T.draw();
+          T.panel();
+          refresh(true);
+        });
+      }
+      if (inTbl(e)) {
+        await run(() => T.onClick(e));
+        return refresh(true);
+      }
+      const ch = chOf(t);
+      if (ch && e.target.closest('.mns-q') && G$.Quick && G$.Quick.embClick) {
+        G$.Quick.embClick(ch.id, e);
+        setTimeout(() => refresh(true), 0);
+      }
+    });
+    el.addEventListener('pointerdown', () => (el.style.zIndex = '58'));
+    el.querySelector('.mns-h').addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect(),
+        dx = e.clientX - r.left,
+        dy = e.clientY - r.top;
+      const mv = ev => {
+        W.moved = true;
+        el.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)) + 'px';
+        el.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)) + 'px';
+      };
+      const up = () => {
+        removeEventListener('pointermove', mv);
+        removeEventListener('pointerup', up);
+        remember();
+      };
+      addEventListener('pointermove', mv);
+      addEventListener('pointerup', up);
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      let rt = 0,
+        first = true;
+      new ResizeObserver(() => {
+        if (first) return void (first = false);
+        clearTimeout(rt);
+        rt = setTimeout(remember, 300);
+      }).observe(el);
+    }
+  }
+  function open(t) {
+    if (!t || !TS.sc || !TS.sc.tokens.includes(t) || t.prop || t.ground || t.party) return null;
+    // окно игроков (не сетевая игра) — только смотрят
+    if (TS.player && !TS.netp) return null;
+    const M = ld(KEY) || {};
+    if (!W) {
+      const el = document.createElement('section');
+      el.className = 'mns';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'Мини-лист');
+      el.style.width = Math.min(innerWidth - 16, Math.max(280, M.w || 380)) + 'px';
+      el.style.height = Math.min(innerHeight - 16, Math.max(220, M.h || 520)) + 'px';
+      el.innerHTML = HTM`<header class="mns-h"><span class="qw-pic mns-pic"></span><b class="mns-nm"></b><span class="sp"></span>\
+        <button type="button" class="x" data-mnsx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
+        <div class="mns-tabs tkc-tabs" role="tablist" aria-label="Мини-лист"></div><div class="mns-b"></div><footer class="mns-f row gap"></footer>`;
+      document.body.appendChild(el);
+      W = { el, tid: t.id, tab: 'sheet', moved: !!M.moved, seq: 0 };
+      wire(el);
+      place(t);
+    } else if (W.tid !== t.id) {
+      W.tid = t.id;
+      W.tab = 'sheet';
+      if (!W.moved) place(t);
+    }
+    W.el.style.zIndex = '57';
+    render();
+    return W.el;
+  }
+  function close() {
+    if (!W) return;
+    remember();
+    W.el.remove();
+    W = null;
+  }
+  // перерисовка после правок стола и персонажа; поле, в котором сейчас набирают, не трогается
+  let rq = 0;
+  function refresh(now) {
+    if (!W) return;
+    const a = document.activeElement;
+    if (!now && a && W.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    cancelAnimationFrame(rq);
+    rq = requestAnimationFrame(() => {
+      rq = 0;
+      if (W) render();
+    });
+  }
+  bus.on('sceneEnter', d => {
+    if (W && !(d && d.sc && d.sc.tokens.some(q => q.id === W.tid))) close();
+  });
+  document.addEventListener('vtt-char', () => refresh());
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !W || document.querySelector('#mdl, .tb-pop, .tb-hud, .tkc')) return;
+    const a = document.activeElement;
+    if (W.el.contains(a) || !a || a === document.body) close();
+  });
+  const Mini = {
+    open,
+    close,
+    refresh,
+    mode,
+    campMode,
+    setCampMode,
+    setUserMode,
+    userMode,
+    MODES,
+    // окно еще перерисовывается (содержимое считается асинхронно)
+    get busy() {
+      return !!W && (W.done !== W.seq || !!rq);
+    },
+    get tid() {
+      return W ? W.tid : '';
+    },
+  };
+  reg({ MiniSheet: () => Mini });
+  return Mini;
+}
+export { makeMini };

@@ -1,7 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk } from './util.js';
 import { partsHTML, LOC_SHORT } from './u-dice.js';
-import { applyHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
+import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (u-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -151,6 +151,8 @@ function anonize(x) {
     if (typeof y[k] === 'string') for (const t of L) y[k] = y[k].split(t.name).join(t.anonName || 'Неизвестный');
   return y;
 }
+// урон после проваленной защиты (настройка «Применять урон автоматически»): следующая запись урона снимается с цели атаки сама
+let autoQ = null;
 async function add(m, remote) {
   await load();
   if (m && m.net) m = fromNet(m);
@@ -168,6 +170,15 @@ async function add(m, remote) {
   }
   msgs.push(x);
   if (msgs.length > MAX) msgs.splice(0, msgs.length - MAX);
+  if (autoQ && !remote && !x.net && isHurt(x) && Date.now() - autoQ.t < 4000) {
+    // очередь: каждое попадание — своя запись урона, каждая снимается с цели
+    const q = autoQ,
+      done = [];
+    if (!(--q.n > 0)) autoQ = null;
+    applyHurt(x.total, x.hurt, 'dmg', [q.tgt], done);
+    x.applied = 1;
+    if (done.length) x.auto = done;
+  }
   if (!remote && x.vis !== 'self') {
     persist();
     if (BC) BC.postMessage(x);
@@ -188,6 +199,15 @@ if (BC)
 const isHurt = m => m.kind === 'roll' && !m.hidden && (m.hurt || /^Урон/.test(m.title || '')) && Number.isFinite(Number(m.total));
 function hurtRow(m) {
   if (!isHurt(m)) return '';
+  // урон снят сам после проваленной защиты: «Вернуть» отдает хиты обратно
+  const auto =
+    Array.isArray(m.auto) && m.auto.length && !m.net
+      ? `<div class="ch-act ch-auto"><small class="muted">${m.reverted ? 'Урон возвращен' : 'Урон нанесен сам'}</small>${
+          m.reverted
+            ? ''
+            : `<button type="button" class="btn ghost sm" data-chrev="${esc(m.id)}" title="Вернуть цели снятые хиты">Вернуть</button>`
+        }</div>`
+      : '';
   const g = m.hurt && m.hurt.g && m.hurt.type,
     loc = (m.hurt && m.hurt.loc) || 'torso';
   return `<div class="ch-act ch-hurt" data-chhurt="${esc(m.id)}">${
@@ -196,7 +216,7 @@ function hurtRow(m) {
           ([k, n]) => `<option value="${k}"${k === loc ? ' selected' : ''}>${n}</option>`
         ).join('')}</select>`
       : ''
-  }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal" title="Вылечить на это число">Лечить</button></div>`;
+  }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal" title="Вылечить на это число">Лечить</button></div>${auto}`;
 }
 // поправки броска плашками (как в логе GURPS Game Aid): исходное умение, каждая поправка, новая цель
 const sgn = v => (v > 0 ? '+' : '−') + Math.abs(v);
@@ -222,7 +242,7 @@ function defRow(m) {
     acro = o.ch && (o.ch.data.skills || []).some(s => /^acrobatics/i.test(s.en || s.name) && (Number(s.points) || 0) > 0),
     opt = [
       !m.rng && !rq
-        ? `<label class="chk sm" title="+3 к уклонению, +1 к парированию и блоку (фехтование, Бокс, Дзюдо, Карате — +3 к парированию); раз за ход"><input type="checkbox" data-chopt="retreat"><span>Отступить</span></label>`
+        ? `<label class="chk sm" title="+3 к уклонению, +1 к парированию и блоку (фехтование, Бокс, Дзюдо, Каратэ — +3 к парированию); раз за ход"><input type="checkbox" data-chopt="retreat"><span>Отступить</span></label>`
         : '',
       m.rng
         ? `<label class="chk sm" title="+3 к уклонению от дальней атаки, после — лежит"><input type="checkbox" data-chopt="drop"><span>Нырнуть</span></label>`
@@ -556,6 +576,33 @@ document.addEventListener('click', e => {
     });
     // итог защиты: успех снимает попадание (от очереди — одно и еще по одному за единицу запаса, Basic Set, с. 375)
     const cur = Dice.cur;
+    // защита провалена — урон бросается и снимается с цели сам (настройка «Применять урон автоматически»)
+    if (
+      cur &&
+      cur.res &&
+      /провал/i.test((cur.log || {}).v || '') &&
+      m.dmg &&
+      !(m.shots > 1 && !m.hits) &&
+      !(G$.Qol && G$.Qol.get('autoDmg') === false)
+    ) {
+      autoQ = { tgt: m.tgt, t: Date.now(), n: m.shots > 1 ? m.hits : 1 };
+      // та же кнопка «Урон», что в записи атаки (обработчик бросков u-dice.js), — даже если чат сейчас закрыт
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.hidden = true;
+      Object.assign(b.dataset, {
+        rolldmg: m.dmg,
+        rollhits: String(m.shots > 1 ? m.hits : 1),
+        rolldmgt: String(m.title || '').replace(/: атака$/, ''),
+        rolldloc: m.dloc || '',
+        rolldatk: m.atk || '',
+      });
+      document.body.appendChild(b);
+      setTimeout(() => {
+        b.click();
+        b.remove();
+      }, 0);
+    }
     if (cur && cur.res && !/провал/i.test((cur.log || {}).v || '')) {
       const margin = Math.max(0, (Number(cur.spec.target) || 0) - cur.res.total),
         left = m.shots > 1 ? Math.max(0, (m.hits || 0) - (1 + margin)) : 0;
@@ -564,6 +611,15 @@ document.addEventListener('click', e => {
       persist();
       if (open) draw(true);
     }
+    return;
+  }
+  const rv = e.target.closest('[data-chrev]');
+  if (rv) {
+    const m = (msgs || []).find(x => x.id === rv.dataset.chrev);
+    if (!m || m.reverted || !revertHurt(m.auto)) return;
+    m.reverted = 1;
+    persist();
+    if (open) draw(true);
     return;
   }
   const ap = e.target.closest('[data-chap]');

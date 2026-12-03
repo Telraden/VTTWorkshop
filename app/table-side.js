@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, keysText } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, $$, esc, icon, toast, uiIcon } from './util.js';
 import { Pop, tbIcon } from './table-pop.js';
@@ -246,6 +246,36 @@ function makeSide(T) {
       <button type="button" class="btn sm" data-tcomp="1">${icon('u-search')}Найти</button></div>\
       <p><button type="button" class="btn ghost sm" data-tcomp="0">${icon('u-compendium')}Открыть справочник целиком</button></p>${G$.TableRef ? G$.TableRef.html(() => render('comp')) : ''}`;
   }
+  // схема света GURPS у кампании (gurps-light.js): только ведущему и только в кампании GURPS или АвПП
+  function gLightHTML() {
+    const GL = G$.GLight;
+    if (TS.player || TS.netp || !GL || !TS.sc || !GL.gurpsCamp(TS.sc)) return '';
+    const v = GL.mode(TS.sc) === 'b574' ? 'b574' : '';
+    return HTM`<h4>Свет GURPS</h4><label class="f" title="Простое (с. 394): свет в виду дает −3. По таблице (с. 574): штраф зависит от освещения и расстояния до источника">Как темнота меняет броски атаки<select data-tglight="1">${[
+      ['', 'Простое правило (с. 394)'],
+      ['b574', 'По таблице освещенности (с. 574)'],
+    ]
+      .map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`)
+      .join('')}</select></label><p class="small muted">${
+      GL.campBook(TS.sc) ? 'Для всей кампании.' : 'Для сцен без кампании.'
+    } Общий штраф сцены по таблице — в настройках сцены.</p>`;
+  }
+  // вид мини-листа (mini-sheet.js): по умолчанию у кампании задает ведущий, свой выбор пользователя важнее
+  function miniHTML() {
+    const M = T.mini;
+    if (!M) return '';
+    const opt = cur => M.MODES.map(([k, n]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${n}</option>`).join(''),
+      cn = (M.MODES.find(x => x[0] === M.campMode()) || [0, ''])[1].toLowerCase();
+    return HTM`<h4>Мини-лист</h4>${
+      TS.player || TS.netp
+        ? ''
+        : `<label class="f" title="Каким мини-лист открывается у всех, пока пользователь не выбрал свой вид">Вид по умолчанию${
+            TS.sc && TS.sc.camp ? ' у кампании' : ''
+          }<select data-tmns="camp">${opt(M.campMode())}</select></label>`
+    }<label class="f" title="Только у тебя; «как у кампании» — вид, заданный ведущим">Мой вид<select data-tmns="me"><option value="">как у кампании (${esc(cn)})</option>${opt(
+      M.userMode()
+    )}</select></label>`;
+  }
   function settingsHTML() {
     const ch = (k, n, t, def = true) =>
       `<label class="chk" title="${esc(t)}"><input type="checkbox" data-tset="${k}"${(ui[k] ?? def) ? ' checked' : ''}><span>${n}</span></label>`;
@@ -257,22 +287,20 @@ function makeSide(T) {
         <h4>Настройки</h4><div class="tb-gmb">${gb('app', 'u-settings', 'Настройки приложения', 'Тема, шрифты, броски, клавиши, папка данных')}${gb('cal', 'u-timeline', 'Календарь кампании', 'Месяцы, дни недели, праздники, високосный день, эра')}${gb('net', 'u-party', 'Игроки и приглашение', 'Сетевая игра: адрес для игроков, разрешения')}${gb('home', 'u-characters', 'На главную', 'Список персонажей и кампаний')}</div>
         <h4>Справка</h4><div class="tb-gmb">${gb('help', 'u-compendium', 'Справка и клавиши', 'Горячие клавиши и подсказки (F1)')}${gb('tour', 'u-play', 'Обучение', 'Короткий тур по экрану')}${gb('new', 'u-scroll', 'Что нового', 'Изменения по версиям')}</div></div>`;
     return HTM`${gm}<h3>Настройки стола</h3>\
-      ${ch('autoTok', 'Выбор токена открывает его свойства', 'Щелчок по токену переключает боковую панель на вкладку «Токен» (кроме чата и музыки)')}\
+      ${ch('autoTok', 'Щелчок по токену открывает мини-лист', 'Окно у токена: ресурсы, цель, атаки, состояния, описание')}\
+      ${miniHTML()}\
       ${ch('hint', 'Подсказка по мыши внизу карты', 'Строка с подсказкой: как двигать карту, выбирать, ставить цель')}\
       ${ch('hot', 'Панель быстрых действий внизу', 'Ячейки 1–0 для бросков и макросов, наборы колесом мыши')}\
       ${TS.player || TS.netp ? '' : ch('hudOn', 'Правый щелчок по токену — круговое меню', 'Без него правый щелчок открывает прежнее короткое меню токена')}\
       ${ch('fade', 'Интерфейс гаснет без наведения', 'Боковые панели и панель быстрых действий становятся прозрачнее, пока над ними нет мыши; при наведении возвращаются', false)}\
-      ${G$.Qol ? G$.Qol.tableSettingsHtml() : ''}\
+      ${G$.Qol ? G$.Qol.tableSettingsHtml(!TS.player) : ''}\
+      ${gLightHTML()}\
       ${
         TS.netp || TS.player
           ? ''
           : `<h4>Окно игроков</h4><p class="small muted">Что видят игроки — во вкладке «Сцены»: глаз у сцены и «Позвать всех сюда».</p><div class="row gap"><button type="button" class="btn ghost sm" data-tplayer="1">${tbIcon('u-player-window', 'export')}Открыть окно игроков</button><button type="button" class="btn ghost sm" data-tcurtain="1">${tbIcon('u-curtain')}Занавес</button></div>`
       }\
-      <h4>Клавиши</h4><p class="small muted">${
-        TS.player || TS.netp
-          ? 'V — выбор, T — цель над токеном, Alt — все токены, R — линейка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек.'
-          : 'V — выбор, T — цель над токеном, Alt — все токены, R — линейка, W — стены, D — рисование, L — свет, S — звуки на карте, F — туман, N — заметка, P — метка. 1…0 — ячейки панели внизу, Shift+цифра — набор ячеек. Ctrl+Z — отменить.'
-      }</p>`;
+      <h4>Клавиши</h4><p class="small muted">${esc(keysText())}</p>`;
   }
   // перерисовать вкладку (кроме той, где сейчас набирают текст)
   function render(k = ui.tab) {
@@ -452,6 +480,37 @@ function makeSide(T) {
   }
   function onField(t, fin) {
     const d = t.dataset;
+    if (d.tmns && T.mini) {
+      if (d.tmns === 'camp') T.mini.setCampMode(t.value);
+      else T.mini.setUserMode(t.value);
+      render('settings');
+      return true;
+    }
+    if (d.tglight) {
+      // схема — в книге кампании; в сцены кампании копируется для игроков в сетевой игре и для старых сцен
+      const v = t.value === 'b574' ? 'b574' : '',
+        camp = TS.sc.camp || '',
+        B = G$.GLight.campBook(TS.sc);
+      if (B) {
+        B.gLight = v || 'simple';
+        G$.Lore.save();
+      }
+      for (const s of TS.store.scenes)
+        if ((s.camp || '') === camp) {
+          if (!v) delete s.gLight;
+          else {
+            s.gLight = 'b574';
+            // начальный общий штраф сцены — по ее темноте (100% = −10)
+            if (s.gAmb == null) s.gAmb = -Math.round(10 * (Number(s.darkness) || 0));
+          }
+        }
+      TS.dirtyVis = true;
+      T.save();
+      render('settings');
+      T.panel();
+      T.draw();
+      return true;
+    }
     if (d.tset) {
       ui[d.tset] = t.checked;
       saveUi();

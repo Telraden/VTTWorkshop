@@ -1,7 +1,8 @@
 import { G$, reg } from './reg.js';
 import { TS, onSceneLeave } from './table-state.js';
-import { HTM, esc, imgX, numRu } from './util.js';
+import { HTM, esc, imgX, numRu, toast } from './util.js';
 import { Facing } from './table-facing.js';
+import { GLight } from './gurps-light.js';
 // Стол: геометрия фигур, стены как отрезки, линия видимости, зрение и свет токенов, туман войны.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeVision(T) {
@@ -219,13 +220,17 @@ function makeVision(T) {
     const ch = t.charId && chars[t.charId],
       // свет от предметов в руках (факел, фонарь: item-light.js) — под светом токена, который задал ведущий
       l = { ...((ch && ch.token && ch.token.light) || {}), ...((ch && G$.ItemLight && G$.ItemLight.of(ch)) || {}), ...own(t.light) };
-    return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0, color: l.color || '' };
+    return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0, color: l.color || '', gp: gpOf(l.gp), flk: Number(l.flk) || 0 };
+  }
+  // штраф источника GURPS на 1 ярде (с. 574): число или null, если не задан
+  function gpOf(v) {
+    return v === '' || v == null || isNaN(Number(v)) ? null : Math.max(-10, Math.min(0, Number(v)));
   }
   // свет токена с учетом «света по умолчанию» сцены (у кого своего нет)
   function tokLightEff(t) {
     const L = tokLight(t),
       D = TS.sc.defLight;
-    if (L.bright || L.dim || !D) return L;
+    if (L.bright || L.dim || L.gp != null || !D) return L;
     const b = Number(D.bright) || 0,
       d = Number(D.dim) || 0;
     if (!(b || d) || !(D.who === 'all' || t.charId || t.pc)) return L;
@@ -295,16 +300,34 @@ function makeVision(T) {
     }
     const T2 = (d.traits || []).filter(on),
       nm = x => [String((x && x.en) || ''), String((x && x.name) || '')].join(' | ');
-    if (T2.some(x => /(^|\| )(Dark Vision|Темное зрение)\b/i.test(nm(x))))
-      return { cells: Infinity, label: 'Темное зрение (Dark Vision): видит в полной темноте' };
+    // GURPS (Basic Set Revised): Dark Vision (с. 47; с улучшением Color Vision видит цвета), Night Vision (с. 71),
+    // Infravision (с. 60), Night Blindness (с. 144) — черты складываются
+    const A = { cells: 0 },
+      lab = [];
+    const dvT = T2.find(x => /(^|\| )(Dark Vision|Темное зрение|Зрение в темноте)\b/i.test(nm(x)));
+    if (dvT) {
+      A.cells = Infinity;
+      A.dvColor = (dvT.mods || []).some(m => m && m.on && /color vision|цветное зрение|видит цвета/i.test(String(m.name || '')));
+      lab.push(`Зрение в темноте (Dark Vision): видит в полной темноте${A.dvColor ? ', в цвете' : ', без цветов'}`);
+    }
     const nv = T2.find(x => /(^|\| )(Night Vision|Ночное зрение|Адаптация к темноте)\b/i.test(nm(x)));
-    if (nv)
-      return {
-        nv: Math.max(1, Math.min(9, Number(nv.levels) || Number((/(\d+)\s*$/.exec(String(nv.name || '')) || [])[1]) || 1)),
-        cells: 0,
-        label: `Ночное зрение ${Number(nv.levels) || ''}: меньше штраф за темноту, дальность не меняется`.replace('  ', ' '),
-      };
-    return null;
+    if (nv && !dvT) {
+      A.nv = Math.max(1, Math.min(9, Number(nv.levels) || Number((/(\d+)\s*$/.exec(String(nv.name || '')) || [])[1]) || 1));
+      lab.push(
+        `Адаптация к темноте (Night Vision) ${Number(nv.levels) || ''}: меньше штраф за темноту, дальность не меняется`.replace('  ', ' ')
+      );
+    }
+    if (T2.some(x => /(^|\| )(Infravision|Инфразрение)\b/i.test(nm(x)))) {
+      A.ir = true;
+      lab.push('Инфразрение (Infravision): теплые цели видны и в полной темноте');
+    }
+    if (!dvT && !nv && T2.some(x => /(^|\| )(Night Blindness|Куриная слепота)\b/i.test(nm(x)))) {
+      A.nb = true;
+      lab.push('Куриная слепота (Night Blindness): штраф за темноту больше');
+    }
+    if (!lab.length) return null;
+    A.label = lab.join('; ');
+    return A;
   }
   // итоговое зрение токена: темное зрение (клетки, Infinity — без предела) и дальность (0 — без предела)
   function sightOf(t) {
@@ -316,32 +339,58 @@ function makeVision(T) {
   }
   const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
   // источники света сцены и токенов: точка, высота, радиус r и яркий радиус b в px
+  // у источника со штрафом GURPS (схема с. 574) радиусы считаются из штрафа. Для расчета (rr) — докуда он светлее общего
+  // освещения сцены (по формуле с. 574 факел в полной темноте дает −9 и за сотни ярдов). Для картинки: круг света r — докуда штраф
+  // лучше −5, яркая середина b — лучше −3 (и то и другое не дальше rr). Без схемы с. 574 источник светит своими радиусами
+  function gpRadii(gp, flk, r0, b0) {
+    if (gp == null || GLight.mode(TS.sc) !== 'b574') return [r0, b0, r0];
+    const k = cell() / GLight.ydPerCell(TS.sc.grid),
+      amb = ambPen(),
+      rr = GLight.reach(gp, amb, flk) * k;
+    return [Math.min(rr, GLight.reach(gp, Math.max(amb, -5), flk) * k), Math.min(rr, GLight.reach(gp, Math.max(amb, -3), flk) * k), rr];
+  }
   function lightSources() {
     return [
-      ...TS.sc.lights.map(l => ({
-        x: l.x,
-        y: l.y,
-        z: l.elev === '' || l.elev == null ? null : Number(l.elev),
-        r: Math.max(Number(l.dim) || 0, Number(l.bright) || 0) * cell(),
-        b: (Number(l.bright) || 0) * cell(),
-        l,
-      })),
+      ...TS.sc.lights.map(l => {
+        const gp = gpOf(l.gp),
+          [r, b, rr] = gpRadii(
+            gp,
+            Number(l.flk) || 0,
+            Math.max(Number(l.dim) || 0, Number(l.bright) || 0) * cell(),
+            (Number(l.bright) || 0) * cell()
+          );
+        return {
+          x: l.x,
+          y: l.y,
+          z: l.elev === '' || l.elev == null ? null : Number(l.elev),
+          r,
+          b,
+          rr,
+          gp,
+          flk: Number(l.flk) || 0,
+          l,
+        };
+      }),
       // скрытый токен не светит: его свет открыл бы игрокам область (и попал бы в разведанное, которое уходит игрокам)
       ...TS.sc.tokens
         .filter(t => !t.hidden)
         .map(t => {
           const L = tokLightEff(t),
-            [x, y] = tc(t);
+            [x, y] = tc(t),
+            [r, b, rr] = gpRadii(L.gp, L.flk, Math.max(L.dim, L.bright) * cell(), L.bright * cell());
           return {
             x,
             y,
             z: eyes(t),
-            r: Math.max(L.dim, L.bright) * cell(),
-            b: L.bright * cell(),
+            r,
+            b,
+            rr,
+            gp: L.gp,
+            flk: L.flk,
             l: L.color ? { color: L.color, x, y } : null,
           };
         })
-        .filter(l => l.r > 0),
+        .filter(l => l.rr > 0),
     ];
   }
   // ---------- освещенность в точке и видимость цели для расчета атаки ----------
@@ -355,11 +404,34 @@ function makeVision(T) {
     return !h || Math.hypot(h[0] - x1, h[1] - y1) >= len - 0.5;
   }
   // сцена влияет на броски: настройка сцены «Освещение влияет на броски» (по умолчанию да) и есть темнота
-  const lightFxOn = (sc = TS.sc) => sc.lightFx !== false && T.sceneDark(sc) > 0.0001;
+  const lightFxOn = (sc = TS.sc) => sc.lightFx !== false && (GLight.mode(sc) === 'b574' ? ambPen(sc) < 0 : T.sceneDark(sc) > 0.0001);
+  // общий штраф сцены GURPS по таблице с. 574 (схема 'b574'); не задан — по темноте сцены (100% = −10)
+  function ambPen(sc = TS.sc) {
+    if (sc.gAmb !== '' && sc.gAmb != null && !isNaN(Number(sc.gAmb))) return Math.max(-10, Math.min(0, Math.round(Number(sc.gAmb))));
+    return -Math.round(10 * (T.sceneDark(sc) || 0));
+  }
   // уровень света в точке: 'bright' (яркий радиус или общий свет), 'dim' (сумрак источника), 'dark' (нет света)
   function lightLvl(x, y, z = null) {
     const dark = T.sceneDark();
     if (!lightFxOn()) return { on: false, level: 'bright', dark };
+    // GURPS по таблице с. 574: лучший штраф из общего освещения и видимых источников (каждый слабеет с расстоянием)
+    if (GLight.mode(TS.sc) === 'b574') {
+      losFresh();
+      const ypc = GLight.ydPerCell(TS.sc.grid);
+      let pen = ambPen(),
+        src = false;
+      for (const s of lightSources()) {
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (d > s.rr || !lineClear(s.x, s.y, x, y, z == null ? s.z : z)) continue;
+        const p = s.gp != null ? GLight.srcPen(s.gp, (d / cell()) * ypc, s.flk) : d <= s.b ? 0 : -3;
+        if (p > pen) {
+          pen = p;
+          src = true;
+        }
+      }
+      pen = Math.max(-10, pen);
+      return { on: true, level: pen >= 0 ? 'bright' : pen <= -10 ? 'dark' : 'dim', dark, src, pen, b574: true };
+    }
     if (ambient(dark)) return { on: true, level: 'bright', amb: true, dark };
     losFresh();
     let v = 0,
@@ -386,13 +458,18 @@ function makeVision(T) {
       dv = sg.dark > 0 && cells <= sg.dark + 0.01,
       nv = (sg.auto && sg.auto.nv) || 0,
       dvAny = !!(sg.auto && sg.auto.dvAny),
-      ll = !!(sg.auto && (sg.auto.ll || sg.auto.dvAny));
+      ll = !!(sg.auto && (sg.auto.ll || sg.auto.dvAny)),
+      // Infravision (с. 60): теплую цель видно и в полной темноте — все токены, кроме мебели и вещей, считаются теплыми
+      ir = !!(sg.auto && sg.auto.ir) && !g.prop && !g.ground,
+      nb = !!(sg.auto && sg.auto.nb);
     return {
       ...L,
       dv: dv || dvAny,
       nv,
       ll,
-      seen: !L.on || L.level !== 'dark' || dv || dvAny,
+      ir,
+      nb,
+      seen: !L.on || L.level !== 'dark' || dv || dvAny || ir,
       cells: Math.round(cells * 10) / 10,
       sight: sg.auto ? sg.auto.label : '',
     };
@@ -798,7 +875,7 @@ function makeVision(T) {
       C = fresh(TS.coolC, W, H),
       cc = C.getContext('2d');
     for (const { e, A } of use) {
-      if (e.hasD) {
+      if (e.hasD && !A.dvColor) {
         mc.drawImage(e.d, 0, 0);
         dvAny = true;
       } else if (A.nv || A.ll) {
@@ -864,7 +941,7 @@ function makeVision(T) {
     return c;
   };
 
-  VIS = { T, tokVision, tokLight, sightOf, autoSight, expMode, ambient, darkOnly, storeExp, packExp, unpackExp };
+  VIS = { T, tokVision, tokLight, sightOf, autoSight, expMode, ambPen, ambient, darkOnly, storeExp, packExp, unpackExp };
   return {
     shapePts,
     outlineSegs,
@@ -883,6 +960,7 @@ function makeVision(T) {
     inShape,
     lightSources,
     lightLvl,
+    ambPen,
     lookAt,
     lightFxOn,
     lightPoly,
@@ -987,8 +1065,16 @@ const TableVision = {
   // день и ночь: темнота плавно уходит в 0 или 1 (сохранение и перерисовка — сами)
   day: sc => fadeDark(sc || TS.sc, 0),
   night: sc => fadeDark(sc || TS.sc, 1),
-  // забыть разведанное сцены (у всех токенов)
+  // забыть разведанное сцены (у всех токенов). Ctrl+Z возвращает: прежнее разведанное запоминается под номером сброса
+  // (sc.expReset — в истории стола, сами картинки — в TS.expUndo, их в историю не кладем: они большие), table.js histGo
   resetExplored(sc = TS.sc) {
+    if (sc === TS.sc && VIS && VIS.storeExp) VIS.storeExp(sc);
+    const n = (Number(sc.expReset) || 0) + 1;
+    (TS.expUndo = TS.expUndo || new Map()).set(sc.id + ':' + n, {
+      explored: sc === TS.sc && TS.expC ? TS.expC.toDataURL('image/png') : sc.explored || null,
+      expTok: sc.expTok ? JSON.parse(JSON.stringify(sc.expTok)) : null,
+    });
+    sc.expReset = n;
     sc.explored = null;
     // у каждого токена память тоже чистая (пустая запись: новые канвы не берут общее разведанное)
     if (sc.expTok) sc.expTok = {};
@@ -1018,6 +1104,8 @@ const TableVision = {
     return n;
   },
   expMode: sc => (VIS ? VIS.expMode(sc || TS.sc) : 'shared'),
+  // общий штраф сцены GURPS (схема с. 574)
+  ambPen: sc => (VIS ? VIS.ambPen(sc || TS.sc) : 0),
   sightOf: t => (VIS ? VIS.sightOf(t) : null),
   // затемнение сцены без тумана (для отрисовки, когда зрение и туман выключены)
   darkOnly: () => (VIS ? VIS.darkOnly() : null),
@@ -1060,6 +1148,14 @@ const TableVision = {
       <label class="chk" title="Пока темнота ниже порога, в поле зрения видно все и без источников света"><input type="checkbox" data-tvis="globalLight"${sc.globalLight !== false ? ' checked' : ''}><span>Общий свет</span></label>\
       <label class="chk" title="Темнота и свет сцены меняют броски атаки: штраф GURPS за темноту, помеха D&D, скрытая цель PF2e. Без темноты на сцене ничего не меняется"><input type="checkbox" data-tvis="lightFx"${sc.lightFx !== false ? ' checked' : ''}><span>Освещение влияет на броски атаки</span></label>
       <label class="chk" title="У токенов с темным зрением область, которую видно только благодаря ему, показывается серой; у ночного и сумеречного зрения — приглушенно, с холодным оттенком. При ярком свете фильтра нет"><input type="checkbox" data-tvis="colorVis"${sc.colorVis !== false ? ' checked' : ''}><span>Цветовое зрение (серая картинка в темноте у темного зрения)</span></label>
+      ${
+        GLight.mode(sc) === 'b574'
+          ? HTM`<label class="f" title="Общий штраф сцены по примерам с. 574; при сильной облачности ночью — еще −1. Затемнение на экране следует за ним">Освещение сцены (GURPS)<select data-tvis="gAmb">${opt(
+              GLight.AMB.map(([v, n]) => [String(v), n]),
+              String(TableVision.ambPen(sc))
+            )}</select></label>`
+          : ''
+      }\
       <label class="f">Общий свет, пока темнота ниже <output data-tvo="glThr">${pct(sc.glThr ?? 0.5)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="glThr" value="${sc.glThr ?? 0.5}"${sc.globalLight === false ? ' disabled' : ''}></label>\
       <div class="grid2 small"><label class="f" title="Свет у токенов, у которых своего нет">Свет по умолчанию: ярко, клеток<input type="number" min="0" step="0.5" data-tvis="dlBright" value="${numOr(D.bright)}" placeholder="0"></label>\
       <label class="f">Сумрак, клеток<input type="number" min="0" step="0.5" data-tvis="dlDim" value="${numOr(D.dim)}" placeholder="0"></label>\
@@ -1087,8 +1183,8 @@ const TableVision = {
       if (k === 'day') TableVision.day(sc);
       else if (k === 'night') TableVision.night(sc);
       else if (k === 'reset') {
-        if (typeof confirm === 'function' && !confirm('Сбросить разведанную область?')) return true;
         TableVision.resetExplored(sc);
+        toast('Туман сброшен. Ctrl+Z — вернуть');
       } else if (k === 'doors') TableVision.closeDoors(sc);
       else if (k === 'fogImg' || k === 'fogImgX') {
         const set = src => {
@@ -1107,7 +1203,18 @@ const TableVision = {
       return true;
     }
     if (k === 'fog' || k === 'fogMan' || k === 'globalLight' || k === 'doorMarks' || k === 'lightFx' || k === 'colorVis') sc[k] = t.checked;
-    else if (k === 'darkHue' || k === 'darkHueN') {
+    else if (k === 'gLight') {
+      if (t.value === 'b574') {
+        sc.gLight = 'b574';
+        // начальный штраф сцены — по текущей темноте (100% = −10)
+        if (sc.gAmb == null) sc.gAmb = -Math.round(10 * (Number(sc.darkness) || 0));
+      } else delete sc.gLight;
+    } else if (k === 'gAmb') {
+      // затемнение на экране следует за штрафом: −10 — полная темнота
+      anim++;
+      sc.gAmb = Math.max(-10, Math.min(0, Number(t.value) || 0));
+      sc.darkness = -sc.gAmb / 10;
+    } else if (k === 'darkHue' || k === 'darkHueN') {
       if (t.value) sc.darkHue = Number(t.value);
       else delete sc.darkHue;
       if (k === 'darkHueN') {
@@ -1138,8 +1245,8 @@ const TableVision = {
     if (sc === TS.sc) TS.dirtyVis = true;
     return true;
   },
-  // поля зрения и света у токена
-  tokenVisionHtml(tok) {
+  // поля зрения и света у токена; part: 'vis' — только зрение, 'light' — только свет (окно «Настройки токена»), без part — все
+  tokenVisionHtml(tok, part = '') {
     if (!VIS) return '';
     const V = VIS.tokVision(tok),
       L = VIS.tokLight(tok),
@@ -1147,16 +1254,37 @@ const TableVision = {
       S = VIS.sightOf(tok),
       A = S && S.auto,
       ds = Number(TS.sc && TS.sc.defSight) || 0;
-    return HTM`<div class="tv-tok"><h4>Зрение и свет</h4><div class="grid2 small">\
+    const sight = HTM`\
       <label class="f" title="Дальше токен не видит, даже при свете">Видит, кл.<input type="number" min="0" step="1" data-tvt="range" value="${V.range || ''}" placeholder="${ds ? ds : 'без предела'}"></label>\
-      <label class="f" title="Видит без света на это расстояние, с мягким краем">Темное зрение, кл.<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>\
-      <label class="f">Свет ярко, кл.<input type="number" min="0" step="0.5" data-tvt="lBright" value="${L.bright || ''}" placeholder="0"></label>\
-      <label class="f">Свет сумрак, кл.<input type="number" min="0" step="0.5" data-tvt="lDim" value="${L.dim || ''}" placeholder="0"></label>\
-      <label class="f tb-span">Свечение света<select data-tvt="lColor">${opt(LIGHT_COLORS, L.color)}</select></label></div>${
+      <label class="f" title="Видит без света на это расстояние, с мягким краем">Темное зрение, кл.<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>`,
+      light = HTM`\
+        <label class="f">Свет ярко, кл.<input type="number" min="0" step="0.5" data-tvt="lBright" value="${L.bright || ''}" placeholder="0"></label>\
+        <label class="f">Свет сумрак, кл.<input type="number" min="0" step="0.5" data-tvt="lDim" value="${L.dim || ''}" placeholder="0"></label>\
+        <label class="f tb-span">Свечение света<select data-tvt="lColor">${opt(LIGHT_COLORS, L.color)}</select></label>${
+          GLight.mode(TS.sc) === 'b574'
+            ? HTM`<label class="f" title="Штраф на 1 ярде по таблице Basic Set, с. 574; дальше он растет с расстоянием. Задан — радиусы света считаются из него">Свет GURPS<select data-tvt="lgp">${opt(
+                [['', 'нет'], ...GLight.SRC],
+                L.gp == null ? '' : String(L.gp)
+              )}</select></label>\
+              <label class="f" title="Мерцающий свет и тени: еще −1…−3 (с. 574)">Мерцание<select data-tvt="lflk">${opt(
+                [
+                  ['', 'нет'],
+                  ['1', '−1'],
+                  ['2', '−2'],
+                  ['3', '−3'],
+                ],
+                L.flk ? String(L.flk) : ''
+              )}</select></label>`
+            : ''
+        }`,
+      own = HTM`${
         ch
           ? HTM`<label class="chk" title="Темное зрение из данных персонажа, если оно там есть"><input type="checkbox" data-tvt="auto"${V.auto ? ' checked' : ''}><span>Темное зрение из листа</span></label>`
           : ''
-      }${A ? HTM`<p class="small muted" data-tvauto="1">${esc(A.label)}</p>` : ''}</div>`;
+      }${A ? HTM`<p class="small muted" data-tvauto="1">${esc(A.label)}</p>` : ''}`;
+    if (part === 'vis') return `<div class="tv-tok"><div class="grid2 small">${sight}</div>${own}</div>`;
+    if (part === 'light') return `<div class="tv-tok"><div class="grid2 small">${light}</div></div>`;
+    return `<div class="tv-tok"><h4>Зрение и свет</h4><div class="grid2 small">${sight}${light}</div>${own}</div>`;
   },
   // поле из tokenVisionHtml; true — обработано
   onTokenVision(t, tok) {
@@ -1174,7 +1302,11 @@ const TableVision = {
       if (n == null) delete tok.light[f];
       else tok.light[f] = n;
     } else if (k === 'lColor') tok.light.color = t.value;
-    else return false;
+    else if (k === 'lgp' || k === 'lflk') {
+      const f = k === 'lgp' ? 'gp' : 'flk';
+      if (t.value === '') delete tok.light[f];
+      else tok.light[f] = Number(t.value);
+    } else return false;
     TS.dirtyVis = true;
     return true;
   },

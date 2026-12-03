@@ -87,11 +87,12 @@ function injuryOf(t, v, h) {
   if (w.shock) L.push(`шок −${w.shock}`);
   return { inj: w.inj, txt: L.join('; '), g: true, major: !!w.major, kd: w.kd || 0, hp };
 }
-// mode: 'dmg' — урон, 'half' — половина, 'heal' — лечение
-function applyHurt(total, hurt, mode = 'dmg') {
+// mode: 'dmg' — урон, 'half' — половина, 'heal' — лечение. ids — свои цели (урон после проваленной защиты идет по цели атаки),
+// иначе отмеченные клавишей T или выбранные. done (необязательно) получает [{ tid, inj }] — сколько хитов снято (для «Вернуть»)
+function applyHurt(total, hurt, mode = 'dmg', ids, done) {
   const v0 = Math.abs(Math.round(Number(total) || 0));
   if (!tableOn()) return toast('Открой стол со сценой, чтобы нанести урон', 'bad');
-  const G = targets();
+  const G = ids ? ids.map(id => TS.sc.tokens.find(t => t.id === id)).filter(Boolean) : targets();
   if (!G.length) return toast('Отметь цель клавишей T или выбери токен', 'bad');
   if (!v0) return toast('В записи нет числа урона', 'bad');
   const v = mode === 'half' ? Math.floor(v0 / 2) : v0,
@@ -105,6 +106,7 @@ function applyHurt(total, hurt, mode = 'dmg') {
     }
     const r = injuryOf(t, v, hurt);
     if (r.inj > 0) T.hpTok(t, -r.inj, true);
+    if (r.inj > 0 && done) done.push({ tid: t.id, inj: r.inj });
     // GURPS: шок и тяжелая рана — как у атаки со стола (Basic Set, с. 419–420); под яростью берсерка их нет
     if (r.g && r.inj > 0 && mode !== 'heal') {
       const ch = t.charId && TS.chars[t.charId],
@@ -222,6 +224,22 @@ function defOptions(tgtId, atkId, ranged, natural, dec) {
   }
   return { name: g.name || 'Цель', D, why, note, ch, g, feint };
 }
+// «Вернуть» урон, снятый сам после проваленной защиты: хиты возвращаются тем же токенам (состояния — шок, оглушение — снимаются вручную)
+function revertHurt(done) {
+  if (!tableOn() || !Array.isArray(done) || !done.length) return false;
+  const T = G$.Table.kit,
+    out = [];
+  for (const d of done) {
+    const t = TS.sc.tokens.find(q => q.id === d.tid);
+    if (!t || !(Number(d.inj) > 0)) continue;
+    T.hpTok(t, Number(d.inj), true);
+    out.push(`${t.name || 'Токен'}: +${d.inj}`);
+  }
+  if (!out.length) return false;
+  if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Урон', text: 'Урон возвращен: ' + out.join(', '), vis: TS.netp ? 'open' : 'gm' });
+  toast('Урон возвращен: ' + out.join('; '));
+  return true;
+}
 const T0 = () => G$.Table.kit;
 const Conds0 = () => G$.Conds;
-export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, targets as hurtTargets, tgtName };
+export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, revertHurt, targets as hurtTargets, tgtName };

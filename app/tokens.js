@@ -83,6 +83,30 @@ const Tokens = (() => {
   const frameUrl = id => `assets/frames/${['circle', 'hex', 'oct', 'dodec', 'wave'].includes(st.shape) ? st.shape : 'square'}/${id}.webp`;
   let frGrp = '',
     frQ = '';
+  // свернутые группы рамок помнятся между запусками (только у этого пользователя)
+  const FRK = 'vtt:tkFrClosed';
+  const frClosed = (() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FRK) || '[]'));
+    } catch (e) {
+      return new Set();
+    }
+  })();
+  document.addEventListener(
+    'toggle',
+    e => {
+      const d = e.target;
+      if (!d.matches || !d.matches('.tk-frd') || frQ.trim()) return;
+      if (d.open) frClosed.delete(d.dataset.tfd);
+      else frClosed.add(d.dataset.tfd);
+      try {
+        localStorage.setItem(FRK, JSON.stringify([...frClosed]));
+      } catch (er) {
+        /* хранилище недоступно: просто не запомнится */
+      }
+    },
+    true
+  );
   // галерея рамок: группы, поиск по названию; вид рамки (круг или квадрат) берется по форме токена
   const frameGal = () => {
     const q = frQ.trim().toLowerCase(),
@@ -98,11 +122,12 @@ const Tokens = (() => {
         (frGrp ? [frGrp] : grp)
           .map(g => {
             const R = L.filter(f => f[2] === g);
+            // при поиске группы раскрыты, иначе — как оставил пользователь
             return R.length
-              ? HTM`<h4>${esc(g)}</h4><div class="tk-frg">${R.map(
+              ? HTM`<details class="tk-frd" data-tfd="${esc(g)}"${q || !frClosed.has(g) ? ' open' : ''}><summary>${esc(g)} <small>${R.length}</small></summary><div class="tk-frg">${R.map(
                   f =>
                     `<button type="button" class="tk-fri${st.frame === frameUrl(f[0]) ? ' on' : ''}" data-tfr="${f[0]}" title="${esc(f[1])}"><img src="${frameUrl(f[0]).replace('assets/frames/', 'assets/frames/thumb/')}" alt="" loading="lazy"><span>${esc(f[1])}</span></button>`
-                ).join('')}</div>`
+                ).join('')}</div></details>`
               : '';
           })
           .join('') || '<p class="muted">Ничего не нашлось</p>'

@@ -1,4 +1,4 @@
-import { TS, combatOrder, dropToken, netMine } from './table-state.js';
+import { TS, tField, combatOrder, dropToken, netMine, can } from './table-state.js';
 import { G$, bus } from './reg.js';
 import { $, Basket, askText, clone, imgX, rollAny, toast, uid, askOk } from './util.js';
 import { Enc } from './table-enc.js';
@@ -58,7 +58,7 @@ function makeEvents(T) {
   // нажатия кнопок в панелях и на полотне стола
   // стол игрока в сетевой игре: разрешенные кнопки (как права игрока в Foundry); остальное делает ведущий
   const NETP_OK =
-    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tov|tcsk|hslot|hset|thbsk|tactpick|tactup|tactplace|tactme|topen|tquick|tptake|tpput|tpopen)$/;
+    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tcsk|hslot|hset|thbsk|tactpick|tactup|tactplace|tactme|topen|tquick|tmini|tcfg|tptake|tpput|tpopen)$/;
   // панель «Добавить на сцену» слева: закрывается щелчком по карте, сменой инструмента и щелчком мимо нее
   function closeLeft() {
     if (!ui.left) return;
@@ -104,13 +104,32 @@ function makeEvents(T) {
     },
     true
   );
+  // картинка с диска, уменьшенная до size точек по большей стороне (WebP); не вышло — null
+  function shrinkImg(src, size) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, size / Math.max(im.width, im.height)),
+          c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k));
+        c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        let out = c.toDataURL('image/webp', 0.85);
+        if (out.length > 62000) out = c.toDataURL('image/webp', 0.6);
+        res(out.length > 62000 ? null : out);
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
     if (TS.netp) {
-      const keys = Object.keys(b.dataset).filter(k => /^[th]/.test(k));
-      if (keys.length && !keys.some(k => NETP_OK.test(k))) return toast('Это делает ведущий');
-      if (b.dataset.ttool && !['select', 'measure', 'ping'].includes(b.dataset.ttool)) return toast('Это делает ведущий');
+      const keys = Object.keys(b.dataset).filter(k => /^[th]/.test(k)),
+        look = (b.dataset.timg || b.dataset.timglib) && can('look', TS.sel);
+      if (keys.length && !look && !keys.some(k => NETP_OK.test(k))) return toast('Это делает ведущий');
+      if (b.dataset.ttool && !can('tool:' + b.dataset.ttool)) return toast('Это делает ведущий');
       // лист со стола — только своего персонажа
       if ((b.dataset.topen || b.dataset.tquick) && (b.dataset.topen || b.dataset.tquick) !== TS.netChar)
         return toast('Лист чужого персонажа открывает ведущий');
@@ -233,12 +252,11 @@ function makeEvents(T) {
         if (!n) return;
         Enc.rename('', n);
       } else if (k === 'del') {
-        if (
-          !(await askOk(L.length > 1 ? `Убрать встречу «${c.name}»? Ее очередь хода пропадет.` : 'Очистить встречу: очередь хода и раунд?'))
-        )
-          return;
+        // без вопроса: встреча живет в сцене, Ctrl+Z возвращает ее вместе с очередью и маневрами
+        const many = L.length > 1;
         for (const q of TS.sc.tokens) delete q.man;
         Enc.remove('');
+        toast(many ? `Встреча «${c.name}» убрана. Ctrl+Z — вернуть` : 'Бой очищен. Ctrl+Z — вернуть');
       }
       save();
       panel();
@@ -354,6 +372,24 @@ function makeEvents(T) {
       $('.tb-sub', TS.root).innerHTML = subBar();
       return;
     }
+    // все стены сцены разом (двери и окна — те же стены: sc.walls); Ctrl+Z возвращает одним шагом
+    if (b.dataset.twclear) {
+      const W = TS.sc.walls,
+        nd = W.filter(w => w.door).length,
+        nw = W.filter(w => !w.door && w.kind === 'window').length;
+      if (!W.length) return toast('Стен на сцене нет');
+      const parts = [`стен ${W.length - nd - nw}`, nw ? `окон ${nw}` : '', nd ? `дверей ${nd}` : ''].filter(Boolean).join(', ');
+      if (!(await askOk(`Удалить все стены и двери на этой сцене (${W.length} шт.: ${parts})? Вернуть — Ctrl+Z.`))) return;
+      TS.sc.walls = [];
+      TS.selWall = null;
+      TS.wallStart = null;
+      TS.dirtyVis = true;
+      save();
+      toast(`Удалено: ${parts}. Вернуть — Ctrl+Z`);
+      if (T.setTool) T.setTool(TS.tool);
+      panel();
+      return draw();
+    }
     if (b.dataset.twdel && TS.selWall && !TS.sel && !TS.selDraw) {
       TS.sc.walls = TS.sc.walls.filter(w => w !== TS.selWall);
       TS.selWall = null;
@@ -433,8 +469,7 @@ function makeEvents(T) {
       return draw();
     }
     if (b.dataset.tsnew) {
-      const s = blankScene('Сцена ' + (TS.store.scenes.filter(inCampScene).length + 1));
-      if (TS.store.camp) s.camp = TS.store.camp;
+      const s = blankScene('Сцена ' + (TS.store.scenes.filter(inCampScene).length + 1), TS.store.camp);
       TS.store.scenes.push(s);
       // новая сцена сразу открывается в настройках (как в Foundry): название, карта, сетка
       if (!ui.scBoth) ui.scView = 'set';
@@ -489,13 +524,10 @@ function makeEvents(T) {
       panel();
       return draw();
     }
+    // сброс разведанного — без вопроса: Ctrl+Z возвращает (table-vision.js resetExplored)
     if (b.dataset.tfogreset) {
-      if (!(await askOk('Сбросить разведанную область?'))) return;
-      TS.sc.explored = null;
-      TS.expC = null;
-      TS.dirtyVis = true;
-      save();
-      return draw();
+      G$.TableVision.resetExplored(TS.sc);
+      return toast('Туман сброшен. Ctrl+Z — вернуть');
     }
     if (b.dataset.taddc) {
       await need([b.dataset.taddc]);
@@ -533,7 +565,7 @@ function makeEvents(T) {
     if (b.dataset.tv !== undefined) return T.travel.click(b);
     if (b.dataset.tpc && G$.PartyMoney) return G$.PartyMoney.click(b, { panel });
     if (b.dataset.tpput && TS.sel) return T.partyPut();
-    if (b.dataset.tpmadd) return T.partyMember(($('[data-tpmw]', TS.root) || {}).value, true);
+    if (b.dataset.tpmadd) return T.partyMember((tField('[data-tpmw]') || {}).value, true);
     if (b.dataset.tpmdel) return T.partyMember(b.dataset.tpmdel, false);
     if (b.dataset.tptake !== undefined && TS.sel) return T.partyTake(Number(b.dataset.tptake));
     // статисты: сколько — из поля «×», хиты и защита — из «Новые статисты этой сцены», номер — следующий после самого большого
@@ -569,6 +601,11 @@ function makeEvents(T) {
       panel();
       return draw();
     }
+    // «Убрать выбранные» у группы света или стен — как Delete на столе (table-input.js)
+    if (b.dataset.tgrpdel) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+      return;
+    }
     if (b.dataset.tldel && TS.selLight) {
       TS.sc.lights = TS.sc.lights.filter(l => l !== TS.selLight);
       TS.selLight = null;
@@ -578,7 +615,9 @@ function makeEvents(T) {
       return draw();
     }
     if (b.dataset.timg && TS.sel) {
-      const src = await api.imgPick();
+      const src0 = await api.imgPick();
+      // игрок по сети: картинка уменьшается до 256 точек, иначе правка не пройдет к ведущему (предел сообщения 64 КБ)
+      const src = src0 && TS.netp ? await shrinkImg(src0, 256) : src0;
       if (src) {
         TS.sel.img = src;
         save();
@@ -618,7 +657,7 @@ function makeEvents(T) {
     if (b.dataset.tlgive && TS.sel) {
       const [i, pay] = b.dataset.tlgive.split('|').map(Number),
         x = TS.sel.loot[i],
-        ch = chars[TS.sel.lootWho || ($('[data-tlwho]', TS.root) || {}).value];
+        ch = chars[TS.sel.lootWho || (tField('[data-tlwho]') || {}).value];
       if (!ch) return toast('Выбери, кому отдать: персонаж должен стоять на сцене', 'bad');
       const S = await G$.Sys.get(ch.system),
         E = G$.Sys.eng(S);
@@ -679,7 +718,10 @@ function makeEvents(T) {
       save();
       return panel();
     }
-    if (b.dataset.tquick) return G$.Quick.openFor(b.dataset.tquick);
+    if (b.dataset.tquick)
+      return T.mini && TS.sel && TS.sel.charId === b.dataset.tquick ? T.mini.open(TS.sel) : G$.Quick.openFor(b.dataset.tquick);
+    if (b.dataset.tmini && TS.sel) return T.mini && T.mini.open(TS.sel);
+    if (b.dataset.tcfg && TS.sel) return T.tokCfg && T.tokCfg.open(TS.sel);
     if (b.dataset.ttok) return G$.go('tokens');
     if (b.dataset.tgroup) return groupRoll(b);
     if (b.dataset.tmag && TS.sel) return swapMag(TS.sel, b.dataset.tmag);
@@ -693,13 +735,13 @@ function makeEvents(T) {
     if (b.dataset.txp) return xpDialog(b);
     if (b.dataset.tgive && TS.sel) {
       // на пол или в контейнер рядом — table-items.js
-      const w = ($('[data-tgvw]', TS.root) || {}).value || '';
+      const w = (tField('[data-tgvw]') || {}).value || '';
       if (w === '@floor' || w.startsWith('@c:'))
         return T.items.give(
           TS.sel,
           TS.chars[TS.sel.charId],
-          Number(($('[data-tgvi]', TS.root) || {}).value),
-          Number(($('[data-tgvn]', TS.root) || {}).value) || 1,
+          Number((tField('[data-tgvi]') || {}).value),
+          Number((tField('[data-tgvn]') || {}).value) || 1,
           w === '@floor' ? '@floor' : w.slice(3)
         );
       return give(TS.sel);
@@ -1038,7 +1080,7 @@ function makeEvents(T) {
         const xb = ev.target.closest('[data-aftxp]');
         if (xb) {
           box.closest('#mdl') && box.closest('#mdl').remove();
-          return xpDialog($('[data-txp]', TS.root) || TS.root, {
+          return xpDialog(tField('[data-txp]') || TS.root, {
             n: Number(xb.dataset.aftxp) || 1,
             split: TS.sc.csys !== 'pf2e',
             why: 'за побежденных',
@@ -1227,8 +1269,9 @@ function makeEvents(T) {
   function onField(e, fin) {
     const t = e.target;
     if (TS.netp && t.dataset) {
-      const keys = Object.keys(t.dataset).filter(k => /^[tch]/.test(k));
-      if (keys.length && !keys.some(k => NETP_FIELD.test(k))) {
+      const keys = Object.keys(t.dataset).filter(k => /^[tch]/.test(k)),
+        look = (t.dataset.tt === 'name' && can('look', TS.sel)) || ((t.dataset.tb2 || t.dataset.tb3) && can('res', TS.sel));
+      if (keys.length && !look && !keys.some(k => NETP_FIELD.test(k))) {
         if (fin) {
           toast('Это делает ведущий');
           panel();
@@ -1520,6 +1563,8 @@ function makeEvents(T) {
     if (t.dataset.tlx && TS.selLight) {
       if (t.value) TS.selLight[t.dataset.tlx] = t.value;
       else delete TS.selLight[t.dataset.tlx];
+      // штраф GURPS и мерцание меняют радиус света (table-vision.js, gpRadii)
+      if (t.dataset.tlx === 'gp' || t.dataset.tlx === 'flk') TS.dirtyVis = true;
       save();
       if (t.dataset.tlx === 'anim') panel();
       return draw();

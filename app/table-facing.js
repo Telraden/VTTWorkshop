@@ -1,13 +1,16 @@
 import { TS } from './table-state.js';
+import { Inv } from './util.js';
 // Стол: направление взгляда токена (все системы) и его правила в GURPS и АвПП.
 // Направление t.face — градусы, 0 — вверх, по часовой стрелке; нет поля — направление не задано (правила не действуют).
 // Basic Set: токен смотрит на грань своего гекса (с. 385); передние гексы — куда он видит; атака из бокового гекса —
 // защита −2, из заднего — защиты нет (с. 390–391; Peripheral Vision, с. 74, и 360° Vision, с. 34, это смягчают);
 // атака вбок или назад — Wild Swing (с. 388–389), выстрел вне дуги зрения — стрельба вслепую (с. 389).
-// Деление на стороны одно для гексов и квадратов (по углам гекса): перед — до 60° от направления, бока — до 120°, тыл — дальше.
+// Деление на стороны — по секторам гексов (Basic Set, с. 385, 151): три передних гекса — до 90° от направления (вместе 180°,
+// обычная дуга зрения), два боковых — от 90° до 150°, задний гекс — дальше. «Без бокового зрения»: боковые гексы
+// становятся задними; «Туннельное зрение»: передний гекс один (до 30°), боковые — до 90°, остальное — тыл.
 // VTT Workshop © Sardor Isakhodjaev
-const FRONT = 60,
-  SIDE = 120,
+const FRONT = 90,
+  SIDE = 150,
   EPS = 1;
 // цвета секторов: перед, бока, тыл (холодная палитра)
 const COL = { front: [52, 214, 200], side: [91, 140, 255], back: [143, 123, 255] };
@@ -16,6 +19,30 @@ const RING = { see: [64, 201, 120], pen: [230, 196, 64], blind: [226, 76, 76] };
 // контуры картинок токенов (по одной на картинку) и число углов в контуре
 const PROF = new WeakMap(),
   N = 144;
+// шлемы и маски, которые дают «Нет бокового зрения», пока надеты (Basic Set, с. 284–285, примечания [4] и [7] к таблицам доспехов):
+// Barrel Helm, Greathelm; Gas Mask и шлемы скафандров до ТУ9. В данных GCS у таких предметов пометка «No peripheral vision»
+const HELM_NOP = /barrel helm|greathelm|great helm|gas mask|space helmet|ведерный шлем|большой шлем|противогаз|космический шлем/i,
+  NOTE_NOP = /no peripheral vision|нет бокового зрения|без бокового зрения/i;
+// надетый предмет, который сужает обзор (или null)
+function helmOf(ch) {
+  const L = (ch && ch.data && ch.data.equip) || [];
+  return (
+    L.find(
+      e =>
+        !e.disabled &&
+        !e.destroyed &&
+        Inv.carried(L, e, 'equipped') &&
+        Inv.worn(L, e) &&
+        (NOTE_NOP.test(String(e.notes || '')) || HELM_NOP.test(`${e.en || ''} ${e.name || ''}`)) &&
+        // шлемы скафандров с ТУ9 и выше бокового зрения не отнимают (примечание [7])
+        !(
+          /space helmet|космический шлем|helmet|шлем/i.test(`${e.en || ''} ${e.name || ''}`) &&
+          Number(e.tl) >= 9 &&
+          !NOTE_NOP.test(String(e.notes || ''))
+        )
+    ) || null
+  );
+}
 const norm = a => ((((a + 180) % 360) + 360) % 360) - 180;
 // система токена: персонаж — его система, статист — система сцены
 const sysOf = (t, sc) => {
@@ -35,21 +62,31 @@ const Facing = {
   f: t => (Number.isFinite(Number(t && t.face)) ? Number(t.face) : 0),
   // направление задано (токен повернули рукой или движением): только тогда действуют правила направления
   has: t => !!t && Number.isFinite(Number(t.face)),
-  // зоны круга: [середина, половина угла, цвет] по чертам (Basic Set, с. 74, 34, 390–391)
+  // границы сторон по чертам зрения: [перед, бок] — половины углов в градусах (Basic Set, с. 385, 151)
+  edges(t) {
+    const s = Facing.sight(t);
+    if (s.v360 || s.pv) return [FRONT, SIDE];
+    if (s.tunnel) return [30, FRONT];
+    if (s.nop) return [FRONT, FRONT];
+    return [FRONT, SIDE];
+  },
+  // зоны круга: [середина, половина угла, цвет] по чертам (Basic Set, с. 74, 34, 151, 390–391):
+  // перед — зеленый; бока — желтый (защита −2), с Peripheral Vision и 360° Vision — зеленый (штрафа нет);
+  // тыл — красный (защиты нет), с Peripheral Vision — желтый (защита −2), с 360° Vision — желтый (парирование −2, блока нет)
   zones(t) {
     const s = Facing.sight(t),
-      f = Facing.f(t);
+      f = Facing.f(t),
+      [fr, sd] = Facing.edges(t),
+      back = s.v360 || s.pv ? RING.pen : RING.blind;
     if (s.v360 || s.pv)
       return [
-        [f, SIDE, RING.see],
-        [f + 180, 180 - SIDE, RING.pen],
+        [f, sd, RING.see],
+        [f + 180, 180 - sd, back],
       ];
-    return [
-      [f, FRONT, RING.see],
-      [f + 90, (SIDE - FRONT) / 2, RING.pen],
-      [f - 90, (SIDE - FRONT) / 2, RING.pen],
-      [f + 180, 180 - SIDE, RING.blind],
-    ];
+    const z = [[f, fr, RING.see]];
+    if (sd > fr) z.push([f + (fr + sd) / 2, (sd - fr) / 2, RING.pen], [f - (fr + sd) / 2, (sd - fr) / 2, RING.pen]);
+    z.push([f + 180, 180 - sd, back]);
+    return z;
   },
   // контур токена с прозрачной формой (мастерская токенов: шестиугольник, квадрат, волна…): для каждого из N углов —
   // доля половины стороны до края непрозрачной части. Портрет без прозрачности — null (токен круглый)
@@ -118,7 +155,7 @@ const Facing = {
       else c.lineTo(x, y);
     }
   },
-  // нарисовать круг обзора: тонкое кольцо вокруг токена; P — контур формы токена (повторяет рамку), R — половина размера
+  // нарисовать круг обзора: тонкая линия вокруг токена; P — контур формы токена (повторяет рамку), R — половина размера
   ring(c, t, cx, cy, R, pad, w, P = null) {
     // направление не задано: ровное серое кольцо без зон (правила направления к токену пока не применяются)
     if (!Facing.has(t)) {
@@ -155,8 +192,10 @@ const Facing = {
   // сторона, с которой точка относительно токена: front, side, back (нет направления — null)
   arc(t, cx, cy, x, y) {
     if (!Facing.has(t)) return null;
-    const a = Math.abs(Facing.rel(t, cx, cy, x, y));
-    return a <= FRONT + EPS ? 'front' : a <= SIDE + EPS ? 'side' : 'back';
+    // граница сектора относится к следующей стороне: на квадратной сетке клетка точно сбоку (90°) — бок
+    const a = Math.abs(Facing.rel(t, cx, cy, x, y)),
+      [fr, sd] = Facing.edges(t);
+    return a < fr - EPS ? 'front' : a < sd - EPS ? 'side' : 'back';
   },
   // правая или левая сторона (для щита и одноручного оружия)
   hand: (t, cx, cy, x, y) => (Facing.rel(t, cx, cy, x, y) >= 0 ? 'right' : 'left'),
@@ -164,23 +203,28 @@ const Facing = {
   sight(t) {
     const ch = t && t.charId && TS.chars[t.charId],
       L = (ch && ch.data && ch.data.traits) || [],
-      has = re => L.some(x => re.test(`${x.en || ''} ${x.name || ''}`)) || false;
+      NOP = /no peripheral vision|без бокового зрения|нет бокового зрения|без периферийного|нет периферийного/i,
+      // недостаток «Без бокового зрения» тоже содержит слова «peripheral vision» — его не считать преимуществом
+      has = (re, not) =>
+        L.some(x => re.test(`${x.en || ''} ${x.name || ''}`) && !(not && not.test(`${x.en || ''} ${x.name || ''}`))) || false;
+    // надетый шлем дает недостаток «Нет бокового зрения» (с. 284), поэтому и Peripheral Vision, пока он надет, не действует
+    const helm = ch && /gurps|avpp/.test(String(ch.system || '')) ? helmOf(ch) : null;
     return {
-      pv: !!(t && t.pv) || has(/peripheral vision|периферийн|боковое зрение/i),
+      helm: helm ? String(helm.name || helm.en || '') : '',
+      pv: !helm && (!!(t && t.pv) || has(/peripheral vision|периферийн|боковое зрение/i, NOP)),
       v360: !!(t && t.v360) || has(/360\s*°?\s*vision|зрение 360|круговое зрение/i),
       // недостатки Basic Set, с. 151: «Без бокового зрения» (дуга 120°) и «Туннельное зрение» (60°)
-      nop: !!(t && t.nop) || has(/no peripheral vision|без бокового зрения|нет бокового зрения/i),
+      nop: !!(t && t.nop) || !!helm || has(NOP),
       tunnel: !!(t && t.tunnel) || has(/tunnel vision|туннельное зрение/i),
     };
   },
-  // половина дуги зрения в градусах: обычная — 60 (передние гексы), Peripheral — 120, 360° — 180
+  // половина передней стороны в градусах: три передних гекса — 90, «Туннельное зрение» — 30
   half(t) {
-    const s = Facing.sight(t);
-    return s.v360 ? 180 : s.pv ? SIDE : FRONT;
+    return Facing.edges(t)[0];
   },
   // половина ДУГИ ЗРЕНИЯ для обзора и дальних атак (Basic Set, с. 74 и 151): обычный человек — 120° спереди и по 30° боковых, всего 180°
   // (половина 90); Peripheral Vision — 180° и по 30° — 240° (120); «Без бокового зрения» — 120° (60); «Туннельное зрение» — 60° (30);
-  // 360° — 180. Передние гексы для ближнего боя остаются в Facing.half (60).
+  // 360° — 180. Передние гексы для ближнего боя — Facing.half (90, три передних гекса).
   visHalf(t) {
     const s = Facing.sight(t);
     return s.v360 ? 180 : s.tunnel ? 30 : s.nop ? 60 : s.pv ? 120 : 90;

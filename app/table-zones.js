@@ -1,4 +1,5 @@
-import { TS, dropToken, onTokenDrop } from './table-state.js';
+import { TS, dropToken, onTokenDrop, can } from './table-state.js';
+import { Facing } from './table-facing.js';
 import { G$ } from './reg.js';
 import { Pop } from './table-pop.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
@@ -312,17 +313,82 @@ function makeZones(T) {
     });
   });
   // меню токена по правой кнопке (по мотивам меню токена Roll20)
+  // свет от предметов своего персонажа (факел, фонарь, лампа, свеча): включен — предмет в руках (D&D, PF2e: отметка «в руках»,
+  // GURPS и АвПП: не снят флажок «надето»)
+  const LIGHT_SRC = /torch|факел|lantern|фонар|lamp|ламп|candle|свеч/i;
+  const lightItems = ch =>
+    ch && ch.data && ch.data.equip ? ch.data.equip.filter(e => LIGHT_SRC.test(`${e.en || ''} ${e.name || ''}`)) : [];
+  const gurpsSys = ch => ch && ['gurps4', 'avpp'].includes(ch.system);
+  const lightOn = (ch, e) => (gurpsSys(ch) ? e.equipped !== false : !!e.equipped);
+  // короткое меню своего токена у сетевого игрока: только то, что ему можно (can() в table-state.js)
+  function tokMenuPlayer(t, cx, cy) {
+    const ch = t.charId && chars[t.charId],
+      L = lightItems(ch),
+      man = ch && gurpsSys(ch) && G$.ManPick ? G$.ManPick.html(ch.id, t.id, 'tkm-man') : '';
+    const m = h(
+      HTM`<div class="tkm" id="tkm" style="left:${Math.min(cx, innerWidth - 240)}px;top:${Math.min(cy, innerHeight - 320)}px">\
+        <b>${esc(t.name || 'Токен')}</b>\
+        <button type="button" data-k="quick">${icon('sheet')}Мини-лист: ресурсы и состояния</button>${
+          man ? `<label class="tkm-f"><small>Маневр</small>${man}</label>` : ''
+        }${
+          can('rotate', t)
+            ? `<button type="button" data-k="rotl">↶ Повернуть влево</button><button type="button" data-k="rotr">↷ Повернуть вправо</button>`
+            : ''
+        }${L.slice(0, 4)
+          .map(
+            (e, i) =>
+              HTM`<button type="button" data-k="light" data-i="${i}">${icon('u-light-source')}${lightOn(ch, e) ? 'Погасить' : 'Зажечь'}: ${esc(e.name || 'свет')}</button>`
+          )
+          .join('')}${can('look', t) ? `<button type="button" data-k="cfg">${icon('settings')}Имя и картинка токена</button>` : ''}\
+        </div>`
+    );
+    document.body.appendChild(m);
+    const off = ev => {
+      if (!m.contains(ev.target)) {
+        m.remove();
+        document.removeEventListener('pointerdown', off, true);
+      }
+    };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+    m.onclick = async ev => {
+      const b = ev.target.closest('button[data-k]');
+      if (!b) return;
+      const k = b.dataset.k;
+      m.remove();
+      document.removeEventListener('pointerdown', off, true);
+      if (k === 'quick') return T.mini && T.mini.open(t);
+      if (k === 'cfg') return T.tokCfg.open(t);
+      if (k === 'rotl' || k === 'rotr') {
+        Facing.turn(t, k === 'rotr' ? 1 : -1);
+        TS.dirtyVis = true;
+        if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
+        return draw();
+      }
+      if (k === 'light' && ch) {
+        const e = L[Number(b.dataset.i)];
+        if (!e) return;
+        const on = !lightOn(ch, e);
+        e.equipped = on;
+        await api.charSave(ch);
+        TS.dirtyVis = true;
+        draw();
+        return toast(`${e.name || 'Свет'}: ${on ? 'горит' : 'погашен'}`);
+      }
+    };
+  }
   function tokMenu(t, cx, cy) {
     const old = $('#tkm');
     if (old) old.remove();
+    if (TS.player) return TS.netp && can('menu', t) ? tokMenuPlayer(t, cx, cy) : undefined;
     const ch = t.charId && chars[t.charId],
       m = h(
         HTM`<div class="tkm" id="tkm" style="left:${Math.min(cx, innerWidth - 220)}px;top:${Math.min(cy, innerHeight - 320)}px">\
           <b>${esc(t.name || 'Токен')}</b>
       ${
-        ch ? `<button type="button" data-k="quick">${icon('sheet')}Быстрый лист</button>` : ''
+        ch ? `<button type="button" data-k="quick">${icon('sheet')}Мини-лист</button>` : ''
       }<button type="button" data-k="ping">${icon('vision')}Метка сюда и экраны игроков</button>\
           <button type="button" data-k="hide">${icon('fog')}${t.hidden ? 'Показать игрокам' : 'Скрыть от игроков'}</button>\
+          ${TS.player && !TS.netp ? '' : `<button type="button" data-k="cfg">${icon('settings')}Настройки токена</button>`}\
           <button type="button" data-k="lock">${icon('shield')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>\
           <details class="tkm-more"><summary>Еще</summary>\
           <button type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>${
@@ -351,7 +417,8 @@ function makeZones(T) {
       const k = b.dataset.k;
       m.remove();
       document.removeEventListener('pointerdown', off, true);
-      if (k === 'quick') return G$.Quick.openFor(ch.id);
+      if (k === 'quick') return T.mini ? T.mini.open(t) : G$.Quick.openFor(ch.id);
+      if (k === 'cfg') return T.tokCfg.open(t);
       tokAct(t, k);
     };
   }

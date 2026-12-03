@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, can } from './table-state.js';
 import { G$, reg } from './reg.js';
 import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, gurpsHurt, icon, rollAny, rollConfirm, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
@@ -246,7 +246,7 @@ const ICO = s =>
 function html() {
   const cells = KEYS.map((k, i) => {
     const s = slotOf(i);
-    return HTM`<button type="button" class="hot-s${s ? ' on' : ''}" data-hslot="${i}" title="${esc(s ? s.name + ' (' + k + '). Правый щелчок — изменить' : 'Пустая ячейка ' + k + ' (клавиша ' + k + '): перетащи сюда бросок с листа или правый щелчок — макрос')}">\
+    return HTM`<button type="button" class="hot-s${s ? ' on' : ''}" data-hslot="${i}" title="${esc(s ? s.name + ' (' + k + '). Правый щелчок — изменить' : 'Ячейка ' + k + ': перетащите бросок с листа или правый щелчок — макрос')}">\
       <kbd>${k}</kbd>${s ? icon(ICO(s)) : ''}<span>${esc(s ? s.name : '')}</span></button>`;
   }).join('');
   return HTM`<button type="button" class="hot-bsk" data-thbsk="1" title="Модификаторы к следующему броску">${esc(($('#bskBtn') || {}).textContent || '±0')}</button>\
@@ -267,7 +267,7 @@ function editMacro(i, s) {
       <label class="f">Название<input data-hm="name" value="${esc(o.name || '')}"></label>\
       <label class="f">Значок<select data-hm="icon"><option value="">по смыслу</option>${ICONS.map(([k, n]) => `<option value="${k}"${o.icon === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
       <label class="f">Команды, по одной в строке<textarea rows="5" data-hm="text" placeholder="/r 3d6&#10;/me достает меч">${esc(o.text || '')}</textarea></label>\
-      <details class="tb-menu"><summary>Какие команды есть</summary><div><ul class="small">${CM.map(([k, d]) => `<li><b>${esc(k)}</b> — ${esc(d)}</li>`).join('')}</ul><p class="small muted">Строка без «/» уходит в чат обычным сообщением.</p></div></details>\
+      <details class="tb-menu"><summary>Команды</summary><div><ul class="small">${CM.map(([k, d]) => `<li><b>${esc(k)}</b> — ${esc(d)}</li>`).join('')}</ul><p class="small muted">Без «/» — обычное сообщение.</p></div></details>\
       <div class="row gap"><button type="button" class="btn" data-hmok="1">Сохранить</button></div>`
   );
   box.addEventListener('click', e => {
@@ -315,7 +315,7 @@ function editVfx(i, s) {
   };
   const nm0 = s && s.kind === 'vfx' ? `${Vfx.ELEM[o.el][0]} · ${(Vfx.KINDS.find(k => k[0] === o.k) || ['', ''])[1].split(' · ')[0]}` : '';
   const box = G$.Rules.modal(
-    HTM`<h2>Эффект в ячейке ${KEYS[i]}</h2><p class="small muted">Ячейка включает инструмент «Эффекты» с этими настройками. Дальше щелчок по карте, а у струи, луча и снаряда — протяжка.</p><div class="hv-b"></div><div class="row gap"><button type="button" class="btn" data-hvok="1">Сохранить</button></div>`
+    HTM`<h2>Эффект в ячейке ${KEYS[i]}</h2><p class="small muted">Включает инструмент «Эффекты». Дальше щелчок по карте; у струи, луча и снаряда — протяжка.</p><div class="hv-b"></div><div class="row gap"><button type="button" class="btn" data-hvok="1">Сохранить</button></div>`
   );
   draw(box);
   box.addEventListener('change', e => {
@@ -508,9 +508,9 @@ if (typeof MutationObserver !== 'undefined')
         subtree: true,
       });
   }, 0);
-// клавиши: 1…0 — ячейки текущего набора, Shift+цифра — набор (только на столе ведущего и вне полей ввода)
+// клавиши: 1…0 — ячейки текущего набора, Shift+цифра — набор (у ведущего и сетевого игрока, вне полей ввода)
 document.addEventListener('keydown', e => {
-  if (!host || !host.isConnected || TS.player || !H || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (!host || !host.isConnected || !can('hotbar') || !H || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (!m) return;
   const a = document.activeElement;

@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, toast, uiIcon, uid } from './util.js';
-import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder } from './table-state.js';
+import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, sfxGain, toast, uiIcon, uid } from './util.js';
+import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can, keysText } from './table-state.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
@@ -24,6 +24,9 @@ import { makeNotes } from './table-notes.js';
 import { Hotbar } from './table-hotbar.js';
 import { makeAmb } from './table-amb.js';
 import { makeMenus } from './table-menus.js';
+import { makeTokCfg } from './tok-cfg.js';
+import { makeTableCal } from './table-cal.js';
+import { makeMini } from './mini-sheet.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { Enc } from './table-enc.js';
 import { Vfx } from './table-vfx.js';
@@ -454,6 +457,18 @@ const Table = (() => {
     get menus() {
       return menus;
     },
+    get tokCfg() {
+      return tokCfg;
+    },
+    get cal() {
+      return tcal;
+    },
+    get mini() {
+      return mini;
+    },
+    get tokParts() {
+      return tokParts;
+    },
     get attackPop() {
       return attackPop;
     },
@@ -468,7 +483,25 @@ const Table = (() => {
     },
   };
   // ---------- данные ----------
-  function blankScene(n) {
+  // camp — книга кампании новой сцены: в кампании GURPS и АвПП сетка сразу гексы, гекс = 1 ярд (Basic Set), и схема света кампании;
+  // сетку можно поменять или выключить в настройках сцены. Без camp (импорт, Картограф) — как раньше
+  function blankScene(n, camp) {
+    const s = blankScene0(n);
+    if (!camp) return s;
+    s.camp = camp;
+    const B = G$.Lore && G$.Lore.book(camp);
+    if (B && (B.sys === 'gurps4' || B.sys === 'avpp')) {
+      s.grid.type = 'hex';
+      s.grid.unit = 1;
+      s.grid.unitName = 'ярд';
+    }
+    if (B && B.gLight === 'b574') {
+      s.gLight = 'b574';
+      s.gAmb = 0;
+    }
+    return s;
+  }
+  function blankScene0(n) {
     return {
       id: uid(),
       name: n || 'Новая сцена',
@@ -626,11 +659,22 @@ const Table = (() => {
     to.push(H.last);
     H.last = from.pop();
     const o = sceneParse(H.last),
-      prevLog = TS.sc.atkLog || [];
+      prevLog = TS.sc.atkLog || [],
+      r0 = Number(TS.sc.expReset) || 0;
     for (const k of Object.keys(TS.sc)) if (!(k in o) && !['explored', 'expTok', '_sun', '_hour', '_roll'].includes(k)) delete TS.sc[k];
     Object.assign(TS.sc, o);
     // урон персонажам записан в их листы: отмена и повтор шага с атакой возвращают и его (как кнопка «Отменить» в журнале)
     T.atkHist(prevLog, TS.sc.atkLog || []);
+    // сброс разведанного: отмена возвращает прежнее разведанное, повтор снова сбрасывает
+    const r1 = Number(TS.sc.expReset) || 0;
+    if (r1 !== r0) {
+      const E = r1 < r0 && TS.expUndo && TS.expUndo.get(TS.sc.id + ':' + r0);
+      TS.sc.explored = E ? E.explored : null;
+      TS.sc.expTok = E ? (E.expTok ? JSON.parse(JSON.stringify(E.expTok)) : undefined) : TS.sc.expTok ? {} : undefined;
+      if (TS.sc.expTok === undefined) delete TS.sc.expTok;
+      TS.expC = null;
+      TS.expBy = null;
+    }
     TS.sel = TS.selLight = TS.selDraw = TS.selWall = TS.selSnd = null;
     TS.multi = [];
     TS.drag = null;
@@ -750,6 +794,8 @@ const Table = (() => {
           .map(s => ({ id: s.id, name: s.name })),
         lead: P.id,
         pull: TS.store.plPull || 0,
+        // календарь кампании без скрытых событий (table-cal.js)
+        cal: TS.calPub || null,
       };
       payload.chars = packBig(payload.chars, big);
       payload.big = big;
@@ -909,6 +955,9 @@ const Table = (() => {
           : '') +
         HTM`<label class="tb-dd" title="Низ новых стен; пусто — от пола"><small>Низ</small><input type="number" step="0.5" data-twdef="b" value="${(TS.wallDef || {}).b ?? ''}" placeholder="пол" style="width:4.5rem"></label>\
           <label class="tb-dd" title="Верх новых стен; пусто — до потолка (закрывает все)"><small>Верх</small><input type="number" step="0.5" data-twdef="t" value="${(TS.wallDef || {}).t ?? ''}" placeholder="потолок" style="width:4.5rem"></label>` +
+        (TS.sc
+          ? `<button type="button" class="tb-ib ico" data-twclear="1" title="Удалить все стены, окна и двери этой сцены (Ctrl+Z возвращает)" aria-label="Удалить все стены">${uiIcon('u-delete')}<span>Удалить все</span></button>`
+          : '') +
         tip(
           'Щелкай, чтобы ставить точки стены. «Вид» — что ставится: стена, окно (проход закрыт, обзор открыт), невидимая стена (только проход), дверь или тайная дверь (игроки видят стену, пока ее не открыть). С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее. Низ и верх задают высоту новых стен. Вид и высоту готовой стены меняют, выбрав ее щелчком в режиме выбора.'
         )
@@ -1089,6 +1138,7 @@ const Table = (() => {
     initGroup,
     questsHTML,
     clocksHTML,
+    tokParts,
   } = makePanels(T);
   // выделение нескольких токенов и действия над группой (table-multi.js)
   const multi = makeMulti(T);
@@ -1099,6 +1149,12 @@ const Table = (() => {
   Hotbar.T = T;
   // компактные окна у места действия: атака по цели, настройки токена, быстрые настройки сцены
   const menus = makeMenus(T);
+  // окно «Настройки токена» (tok-cfg.js)
+  const tokCfg = makeTokCfg(T);
+  // окно «Календарь» (table-cal.js)
+  const tcal = makeTableCal(T);
+  // мини-лист у токена (mini-sheet.js)
+  const mini = makeMini(T);
   side.loadUi();
   const { onClick, onField } = makeEvents(T);
   // ---------- открыть стол ----------
@@ -1106,8 +1162,7 @@ const Table = (() => {
     TS.store.camp = id || '';
     let s = TS.store.scenes.find(x => x.id === TS.store.active && inCampScene(x)) || TS.store.scenes.find(inCampScene);
     if (!s) {
-      s = blankScene('Первая сцена');
-      if (TS.store.camp) s.camp = TS.store.camp;
+      s = blankScene('Первая сцена', TS.store.camp);
       TS.store.scenes.push(s);
     }
     // та же сцена (стол открыли снова): выделенный токен остается выделенным
@@ -1119,7 +1174,8 @@ const Table = (() => {
   // net — стол ведущего у игрока в сетевой игре ({ scene, chars }): свои сцены игрока не загружаются и не сохраняются
   async function open(el, camp, net) {
     TS.root = el;
-    TS.player = false;
+    // игрок в сетевой игре: права игрока уже при сборке экрана — элементы ведущего не рисуются (can())
+    TS.player = !!net;
     TS.netp = !!net;
     if (net) {
       clearTimeout(TS.saveT);
@@ -1181,43 +1237,59 @@ const Table = (() => {
       ['map', 'Слой карты: предметы и рисунки под токенами', 'map'],
       ['fore', 'Передний план: над токенами (кроны, крыши)', 'u-arrow-up'],
     ];
+    // элементы ведущего у игрока не рисуются (права — can() в table-state.js)
+    const GM = !TS.player;
     TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
       <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" title="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
-      <button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>
+      ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
         <span class="tb-fl row gap"></span>
         <span class="sp"></span>
-        <button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Добавить на сцену: персонажа, статистов или токен партии" aria-label="Добавить на сцену">${icon('u-add')}<span>Добавить на сцену</span></button>
-        <label class="tb-ib wide tg" title="Туман для меня: ведущий видит карту под туманом войны, как игроки">\
-      <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''} aria-label="Туман для меня">${icon('fog')}<span>Туман для меня</span></label>
-        <label class="tb-ib wide tg" title="Глазами игроков: показать карту так, как ее видят игроки">\
-      <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''} aria-label="Глазами игроков">${icon('vision')}<span>Глазами игроков</span></label>
+        ${GM ? HTM`<button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Добавить на сцену: персонажа, статистов или токен партии" aria-label="Добавить на сцену">${icon('u-add')}<span>Добавить на сцену</span></button>` : ''}
+        ${
+          GM
+            ? HTM`<label class="tb-ib wide tg" title="Туман для меня: ведущий видит карту под туманом войны, как игроки">\
+              <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''} aria-label="Туман для меня">${icon('fog')}<span>Туман для меня</span></label>`
+            : ''
+        }
+        ${
+          GM
+            ? HTM`<label class="tb-ib wide tg" title="Глазами игроков: показать карту так, как ее видят игроки">\
+              <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''} aria-label="Глазами игроков">${icon('vision')}<span>Глазами игроков</span></label>`
+            : ''
+        }
         <button type="button" class="tb-ib" data-tfit="1" title="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
-        <button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>
+        ${GM ? HTM`<button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>` : ''}
         <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" title="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
-        <button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" title="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>
-        <button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>
-        <button type="button" class="tb-ib wide" data-tplayer="1" title="Окно игроков: открыть на втором экране" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>\
+        ${can('pause') ? HTM`<button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" title="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>` : ''}
+        ${GM ? HTM`<button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>` : ''}
+        ${GM ? HTM`<button type="button" class="tb-ib wide" data-tplayer="1" title="Окно игроков: открыть на втором экране" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>` : ''}\
       </div>
-      <div class="tb-rail" role="toolbar" aria-label="Инструменты карты">${TL.map(
-        ([id, n, ic, k]) =>
-          `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" title="${n} (${k})" aria-label="${n}">${uiIcon(ic)}</button>`
-      ).join(
-        ''
-      )}<span class="tb-rsep"></span><button type="button" class="tb-ib" data-ttab="music" title="Звук и музыка (вкладка «Музыка» справа)" aria-label="Звук и музыка">${uiIcon('u-music')}</button>\
-      <span class="tb-rsep"></span><small class="tb-rlab">Слои</small>${LAYERS.map(
-        ([id, n, ic]) =>
-          `<button type="button" class="tb-ib tb-lay${(TS.layer || 'tok') === id ? ' on' : ''}" data-tlayer="${id}" title="${n}" aria-label="${n}" aria-pressed="${(TS.layer || 'tok') === id}">${uiIcon(ic)}</button>`
-      ).join('')}\
+      <div class="tb-rail" role="toolbar" aria-label="Инструменты карты">${TL.filter(([id]) => can('tool:' + id))
+        .map(
+          ([id, n, ic, k]) =>
+            `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" title="${n} (${k})" aria-label="${n}">${uiIcon(ic)}</button>`
+        )
+        .join(
+          ''
+        )}${GM ? HTM`<span class="tb-rsep"></span><button type="button" class="tb-ib" data-ttab="music" title="Звук и музыка (вкладка «Музыка» справа)" aria-label="Звук и музыка">${uiIcon('u-music')}</button>` : '<span class="tb-rsep"></span>'}<button type="button" class="tb-ib${tcal.isOpen ? ' on' : ''}" data-tcalopen="1" title="Календарь кампании: дата и время, луны, события" aria-label="Календарь">${uiIcon('u-calendar')}</button>\
+      ${can('layer') ? HTM`<span class="tb-rsep"></span><small class="tb-rlab">Слои</small>` : ''}${LAYERS.filter(() => can('layer'))
+        .map(
+          ([id, n, ic]) =>
+            `<button type="button" class="tb-ib tb-lay${(TS.layer || 'tok') === id ? ' on' : ''}" data-tlayer="${id}" title="${n}" aria-label="${n}" aria-pressed="${(TS.layer || 'tok') === id}">${uiIcon(ic)}</button>`
+        )
+        .join('')}\
       </div>
       <div class="tb-sub"></div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}${TS.ui.lpos ? ` style="left:${TS.ui.lpos[0]}px;top:${TS.ui.lpos[1]}px"` : ''}></aside>
       <div class="tb-hot" role="toolbar" aria-label="Панель быстрых действий"></div>
-      <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" title="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">Колесо — масштаб, правая кнопка — карта и меню токена</span>\
+      <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" title="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">${
+        GM ? 'Колесо — масштаб, правая кнопка — карта и меню токена' : 'Колесо — масштаб, правая кнопка — карта и меню своего токена'
+      }</span>\
       <div class="tb-hf" id="tbHintFull" role="tooltip"><b>Мышь и клавиши</b><ul>\
-      <li>Левая кнопка по пустому месту — рамка выбора (с Shift — добавить).</li>\
-      <li>Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по токену — его меню.</li>\
-      <li>Колесо — масштаб. T над токеном — цель. Alt — все токены. Ctrl+Z — отменить.</li></ul></div></div>\
+      <li>${GM ? 'Левая кнопка по пустому месту — рамка выбора (с Shift — добавить).' : 'Левая кнопка по своему токену — выбрать и вести, по чужому — посмотреть.'}</li>\
+      <li>Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по ${GM ? 'токену' : 'своему токену'} — его меню.</li>\
+      <li>Колесо — масштаб. ${keysText()}</li></ul></div></div>\
       <div class="tb-first" hidden><b>Пустая сцена</b><p class="muted">С чего начать:</p><div class="tb-first-b">\
       <button type="button" class="btn sm" data-tmap="1" title="Картинка карты с диска: размер сцены станет как у картинки">${icon('map')}Загрузить карту</button>\
       <button type="button" class="btn ghost sm" data-tfirst="add" title="Открыть «Добавить на сцену»: персонажи, статисты, токен партии">${icon('u-add')}Добавить токены</button>\
@@ -1420,6 +1492,8 @@ const Table = (() => {
     if (prev !== sc.id) TS.expC = TS.visC = TS.manC = null;
     TS.dirtyVis = true;
     if (sc.combat.on && (sc.combat.active || '') !== was) turnNotice(sc);
+    // календарь кампании от ведущего (без скрытых событий) — окну «Календарь»
+    tcal.recv(p.cal || null);
     return true;
   }
   // игрок: «Ваш ход» крупно со звуком, «Вы следующий» — подсказкой (по мотивам monks-combat-details)
@@ -1451,6 +1525,9 @@ const Table = (() => {
   function chime() {
     const Q = G$.Qol;
     if ((Q && (Q.get('sfxAll') === false || Q.get('turnSnd') === false)) || navigator.webdriver) return;
+    // регулятор «Звуки приложения» (sound.js)
+    const k = sfxGain();
+    if (!k) return;
     try {
       const ac = new AudioContext(),
         t0 = ac.currentTime;
@@ -1459,7 +1536,7 @@ const Table = (() => {
           g = ac.createGain();
         o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t0 + i * 0.16);
-        g.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.18 * k, t0 + i * 0.16 + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.16 + 0.5);
         o.connect(g).connect(ac.destination);
         o.start(t0 + i * 0.16);
@@ -1526,6 +1603,12 @@ const Table = (() => {
     'tdec',
     'trapid',
     'elev',
+    // имя и картинка — ведущий примет только с разрешением «Имя и картинка» (net.js applyPatch)
+    'name',
+    'img',
+    // полоски 2 и 3 своего токена (мана, броня…)
+    'b2',
+    'b3',
   ];
   let netSaveT = null;
   function netSave() {
@@ -1740,6 +1823,7 @@ const Table = (() => {
       ribbon(el);
       curtain(el, p.curtain);
       rollPlaque(el, p.roll);
+      if (!p.local) tcal.recv(p.cal || null);
       pickUI();
       // то же разведанное заново не читается
       if (prevId === TS.sc.id && p.scene.explored && !expSame) {
