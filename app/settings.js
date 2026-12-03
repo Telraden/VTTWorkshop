@@ -77,7 +77,7 @@ function about(v) {
       return `<div class="row gap">${themeMenu(cur, items, 'Раскраска интерфейса')}</div>`;
     })()}
     <h3>Свои цвета интерфейса</h3>\
-    <p class="muted">Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки подбираются сами. Цвета листа задаются у персонажа: «Экспорт» → «Оформление».</p>
+    <p class="muted">Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки подбираются сами. Цвета листа задаются у персонажа во вкладке «Оформление».</p>
     <div class="colgrid">${UI_KEYS.map(
       ([k, n]) =>
         HTM`<label class="colf${cur[k] ? ' set' : ''}"><input type="color" data-uic="${k}" value="${cur[k] || vals[k] || '#000000'}">\
@@ -120,6 +120,9 @@ function about(v) {
     показывать цель, добавленные модификаторы и поле для еще одного. Shift+щелчок бросает сразу.</span>\
     </label></section>
     <section class="blk" id="saveDirs"><h2>Сохранения на компьютер</h2><p class="muted small">Загрузка…</p></section>
+    <section class="blk" id="sndSet"><h2>Звук</h2><p class="muted small">Громкость та же, что в окне «Звук» и во вкладке «Музыка» на столе. Щелчок по числу — ввести значение: 45, +10 или −10.</p><div class="snd" id="sndApp"></div>${
+      G$.Qol ? `<h3>Какие звуки приложения играют</h3>${G$.Qol.sndChecksHtml()}` : ''
+    }</section>
     ${G$.Qol ? G$.Qol.settingsHtml() : ''}
     <section class="blk"><h2>Горячие клавиши</h2>${hotkeysHTML()}</section>
     <section class="blk about">\
@@ -137,9 +140,12 @@ function about(v) {
     под лицензией Mozilla Public License 2.0; текст лицензии лежит в systems/gurps4/lib.</p>
     <p class="muted">Значки систем и символы Картографа — game-icons.net (Lorc, Delapouite и другие авторы) \
     под лицензией Creative Commons Attribution 3.0, перекрашены в стиль приложения; список авторов — assets/CREDITS-game-icons.txt.</p>
+    <p class="muted">Заметки по расам: Wowpedia (CC BY-SA).</p>
     <p class="muted">Где хранятся данные: <span id="dd">\
     </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p></section>${G$.Updates ? G$.Updates.html() : ''}`;
   if (G$.Qol) G$.Qol.settingsMount(v);
+  // громкость: панель из sound.js (те же значения и сохранение, что у окна «Звук»)
+  if (G$.Sound && $('#sndApp', v)) G$.Sound.mount($('#sndApp', v), 'app');
   api.dataDir().then(d => {
     const el = $('#dd');
     if (el) el.textContent = d;
@@ -297,6 +303,7 @@ const HOTKEYS = [
       ['Alt+1…Alt+0', 'Звуковой эффект с этой клавишей (настраивается в окне «Звук»)'],
       ['Ctrl+F', 'Найти на экране; Enter или F3 — следующее, Shift+Enter или Shift+F3 — предыдущее'],
       ['Ctrl+S', 'Сохранить сейчас (вообще все сохраняется само)'],
+      ['Ctrl+N', 'Новый персонаж: главная и выбор системы'],
       ['Ctrl+= / Ctrl+− / Ctrl+0', 'Крупнее, мельче, обычный размер'],
       ['F11', 'Во весь экран'],
       ['Ctrl+,', 'Настройки'],
@@ -323,6 +330,7 @@ const HOTKEYS = [
     [
       ['Ctrl+Z / Ctrl+Y', 'Отменить и повторить'],
       ['Ctrl+P', 'PDF листа'],
+      ['Ctrl+Enter', 'Мастер создания: следующий шаг'],
     ],
   ],
   [
@@ -350,6 +358,11 @@ const HOTKEYS = [
       ['Esc', 'Закончить стену или фигуру'],
       ['Alt (зажать)', 'Показать все токены с именами'],
       ['PageDown / PageUp', 'В бою: следующий ход / ход назад'],
+      ['Enter или PageDown', 'Игрок в сетевой игре: закончить свой ход'],
+      ['1…0 / Shift+1…0', 'Ячейка панели быстрых действий / другой набор ячеек'],
+      ['Стрелки (Shift — на полклетки)', 'Сдвинуть выбранные токены на клетку'],
+      ['Ctrl+C / Ctrl+V', 'Скопировать выбранные токены / вставить под мышью'],
+      ['Пробел (зажать)', 'Двигать карту мышью'],
       ['T / Shift+T', 'Цель под мышью / добавить еще цель'],
       ['Ctrl+Z / Ctrl+Y', 'Отменить и повторить правки сцены'],
       ['Маршрут партии', 'Щелчки по карте — точки; Backspace — убрать последнюю; Enter, Esc или правая кнопка — готово'],

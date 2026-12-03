@@ -605,13 +605,22 @@ const uiIcon = (id, cls = '') => {
 };
 // Звуки (assets/sfx): кубы, провал, перезарядка… Настройка «Удобств» key (false — выключено); под автоматическими проверками — тихо
 const SFX = {};
+// множитель звуков приложения (кубы, атаки, щелчки, звон хода): регулятор «Звуки приложения» (sound.js, по умолчанию 1);
+// «Выключить звук» окна «Звук» глушит и их. От «Общей» громкости не зависит
+const sfxGain = () => {
+  const S = G$.Sound;
+  return S && S.appGain ? S.appGain() : 1;
+};
 function sfx(file, vol = 0.5, key = '') {
   try {
     if (typeof navigator !== 'undefined' && navigator.webdriver) return;
     // sfxAll — общий выключатель звуков приложения (саундпад ведущего вызывает без ключа и играет всегда)
     if (key && G$.Qol && (G$.Qol.get('sfxAll') === false || G$.Qol.get(key) === false)) return;
+    // звуки приложения (с ключом) — еще и на регулятор «Звуки приложения»; без ключа громкость уже посчитал звук ведущего
+    const v = Math.max(0, Math.min(1, key ? vol * sfxGain() : vol));
+    if (!v) return;
     const a = (SFX[file] = SFX[file] || new Audio('assets/sfx/' + file));
-    a.volume = vol;
+    a.volume = v;
     a.currentTime = 0;
     const p = a.play();
     if (p && p.catch) p.catch(() => {});
@@ -646,7 +655,11 @@ function alignTo(el, ref) {
   if (Math.abs(f) > 0.01) el.style.left = (parseFloat(el.style.left) || 0) - f / d + 'px';
 }
 export {
+  numEdit,
+  numAsk,
+  stepEdit,
   sfx,
+  sfxGain,
   sfxShare,
   snapPx,
   alignTo,
@@ -716,6 +729,153 @@ const rngWrap = r => {
     },
   });
 };
+// Ввод числа по щелчку (общий помощник): щелчок по элементу с data-numed — число у ползунка — открывает на его месте маленькое поле.
+// «45» — новое значение, «+10» и «−10» — сдвиг; Enter применяет, Esc и уход из поля отменяют. Значение — в пределах
+// и с шагом ползунка; ползунок получает события input и change, как при движении мышью. Ползунок — input[type=range]
+// в ближайшем [data-numbox] или соседний слева. data-numed="pct" — число в процентах от min…max (0…1 → 0…100)
+const numRange = el => {
+  const box = el.closest('[data-numbox]'),
+    r = box ? box.querySelector('input[type=range]') : el.previousElementSibling;
+  return r && r.matches && r.matches('input[type=range]') ? r : null;
+};
+// поле ввода числа на месте элемента el: cur — нынешнее значение; apply(v) получает новое («45» — само число, «+10»/«−10» — cur±10)
+function numAsk(el, cur, apply, w) {
+  if (typeof document === 'undefined' || !el || el.hidden) return null;
+  const tip = 'Число: 45 — задать, +10 или −10 — сдвинуть. Enter — применить, Esc — отменить',
+    inp = document.createElement('input');
+  inp.type = 'text';
+  inp.className = 'num-ed';
+  inp.inputMode = 'decimal';
+  inp.value = String(cur);
+  inp.title = tip;
+  inp.setAttribute('aria-label', tip);
+  inp.style.width = Math.max(w || 48, el.offsetWidth + 12) + 'px';
+  // события поля не уходят выше: панели вокруг не принимают его за свое поле
+  ['input', 'change', 'click', 'keyup', 'pointerdown', 'mousedown'].forEach(k => inp.addEventListener(k, e => e.stopPropagation()));
+  el.hidden = true;
+  el.after(inp);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const close = ok => {
+    if (done) return;
+    done = true;
+    const s = String(inp.value).trim().replace(/[−–]/g, '-').replace(',', '.').replace(/%$/, '').trim(),
+      m = ok && /^([+-])?\s*(\d+(?:\.\d+)?)$/.exec(s);
+    inp.remove();
+    el.hidden = false;
+    if (el.isConnected && ok !== null) el.focus();
+    if (m) {
+      const n = Number(m[2]);
+      apply(m[1] ? cur + (m[1] === '-' ? -n : n) : n);
+    }
+  };
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      close(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close(false);
+    }
+  });
+  inp.addEventListener('blur', () => close(null));
+  return inp;
+}
+function numEdit(el, r = numRange(el)) {
+  if (!r || r.disabled) return null;
+  const lo = Number(r.min || 0),
+    hi = Number(r.max || 100),
+    st = Number(r.step) || 0,
+    pc = el.dataset.numed === 'pct',
+    toShow = v => (pc ? (hi > lo ? ((v - lo) / (hi - lo)) * 100 : 0) : v),
+    fromShow = s => (pc ? lo + (s / 100) * (hi - lo) : s),
+    cur = Math.round(toShow(Number(r.value)) * 100) / 100;
+  return numAsk(el, cur, x => {
+    let v = fromShow(x);
+    if (st > 0) v = lo + Math.round((v - lo) / st) * st;
+    v = Number(Math.max(lo, Math.min(hi, v)).toFixed(6));
+    r.value = String(v);
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+    r.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+// Число в счетчике «−  число  +» (.stepper > b) — тоже щелчком: «12» — задать, «+2» и «−3» — сдвинуть. Кнопки остаются.
+// Новое значение уходит обработчику самих кнопок: нажимается копия «+» или «−», у которой шаг (последнее число в data-…)
+// умножен на разницу. Так работают все счетчики листов, окна персонажа и мини-листа без своего кода. Счетчики, где шаг
+// не линейный (очки навыка идут по таблице 1, 2, 4, 8…), — без ввода (STEP_SKIP)
+const STEP_SKIP = /^(ges|sp)$/;
+// служебные data- у кнопок (data-ic — значок кнопки) не считаются
+const stepKey = b => {
+  const ks = Object.keys(b.dataset).filter(k => k !== 'ic');
+  return ks.length === 1 ? ks[0] : '';
+};
+const scaleStep = (v, m) => {
+  const p = String(v).split('|'),
+    n = Number(p[p.length - 1]);
+  if (!p[p.length - 1] || !Number.isFinite(n)) return null;
+  p[p.length - 1] = String(n * m);
+  return p.join('|');
+};
+function stepTarget(el) {
+  // число — прямо в счетчике или в обертке (подсветка предела ЕЖ и ЕУ в листе GURPS)
+  const sp = el.closest('.stepper'),
+    bs = sp ? [...sp.children].filter(x => x.tagName === 'BUTTON') : [];
+  if (bs.length < 2) return null;
+  const minus = bs[0],
+    plus = bs[bs.length - 1],
+    k = stepKey(minus);
+  // число стоит между «−» и «+», у обеих кнопок один ключ
+  if (!k || k !== stepKey(plus) || STEP_SKIP.test(k) || !(minus.compareDocumentPosition(el) & 4) || !(el.compareDocumentPosition(plus) & 4))
+    return null;
+  const cur = Number(String(el.textContent).replace(/[−–]/g, '-').trim());
+  return Number.isFinite(cur) && /^-?\d+$/.test(String(el.textContent).replace(/[−–]/g, '-').trim()) ? { sp, minus, plus, k, cur } : null;
+}
+function stepEdit(el) {
+  const T = stepTarget(el);
+  if (!T) return null;
+  return numAsk(el, T.cur, v => {
+    const d = Math.round(v - T.cur);
+    if (!d || !T.sp.isConnected) return;
+    const src = d > 0 ? T.plus : T.minus,
+      val = scaleStep(src.dataset[T.k], Math.abs(d));
+    if (val == null || src.disabled) return;
+    const c = src.cloneNode(false);
+    c.dataset[T.k] = val;
+    c.hidden = true;
+    T.sp.appendChild(c);
+    c.click();
+    setTimeout(() => c.remove(), 0);
+  });
+}
+if (typeof document !== 'undefined') {
+  // щелчок по числу (внутри label не передается ползунку) и Enter или пробел на нем
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-numed]');
+    if (!el) return;
+    e.preventDefault();
+    numEdit(el);
+  });
+  // число счетчика: раньше обработчиков панелей (щелчок по нему не должен пересобирать окно)
+  document.addEventListener(
+    'click',
+    e => {
+      const st = e.target.closest && e.target.closest('.stepper > b, .stepper > .lim > b');
+      if (!st || !stepTarget(st)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      stepEdit(st);
+    },
+    true
+  );
+  document.addEventListener('keydown', e => {
+    const el = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-numed]');
+    if (!el) return;
+    e.preventDefault();
+    numEdit(el);
+  });
+}
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
   const scan = n => {
     if (n.nodeType !== 1) return;

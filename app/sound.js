@@ -29,6 +29,8 @@ const Sound = (() => {
     // музыка сцены: id сцены → { list, track } — плейлист (и дорожка), который включается вместе со сценой
     scm: {},
     ch: { music: 0.8, env: 0.8, ui: 0.8 },
+    // «Звуки приложения» (кубы, атаки, щелчки, звон хода; sfx в u-base.js): отдельно от «Общей», по умолчанию 100%
+    app: 1,
     combat: '',
     scn: {},
   });
@@ -46,6 +48,8 @@ const Sound = (() => {
   const clamp = v => Math.max(0, Math.min(1, Number(v) || 0));
   const gain = () => (S.mute ? 0 : clamp(S.vol));
   const chv = k => clamp((S.ch || {})[k] ?? 0.8);
+  // множитель звуков приложения: «Выключить звук» глушит и их, «Общая» — нет
+  const appGain = () => (S.mute ? 0 : clamp(S.app ?? 1));
   const file = id => S.files.find(f => f.id === id);
   const setOf = id => S.sets.find(s => s.id === id);
   const fxOf = id => S.fx.find(f => f.id === id);
@@ -576,18 +580,36 @@ const Sound = (() => {
   };
   const folderOf = id => (S.lfolders || []).find(f => f.id === id);
   // поля панели: data-sv — что меняется; ползунки двигают звук сразу, сохранение — с задержкой
+  // процент справа у ползунка: ищется в его строке (.snd-r), а не соседним элементом
+  function showPct(t) {
+    const v = pct(t.value) + '%',
+      o = t.closest('.snd-r') && t.closest('.snd-r').querySelector('.snd-pc');
+    if (o) o.textContent = v;
+    t.title = v;
+    t.setAttribute('aria-valuetext', v);
+  }
+  // тот же ползунок в других открытых панелях (окно «Звук», вкладка «Музыка», настройки приложения) — то же значение
+  function syncSame(t) {
+    const q = `input[type=range][data-sv="${t.dataset.sv}"][data-id="${t.dataset.id || ''}"][data-id2="${t.dataset.id2 || ''}"]`;
+    for (const el of mounts)
+      if (el.isConnected)
+        el.querySelectorAll(q).forEach(r => {
+          if (r === t || r.value === t.value) return;
+          r.value = t.value;
+          showPct(r);
+        });
+  }
   function onInput(t) {
-    if (t.type === 'range' && t.nextElementSibling && t.nextElementSibling.classList.contains('snd-pc')) {
-      const v = pct(t.value) + '%';
-      t.nextElementSibling.textContent = v;
-      t.title = v;
-      t.setAttribute('aria-valuetext', v);
+    if (t.type === 'range') {
+      showPct(t);
+      syncSame(t);
     }
     const k = t.dataset.sv,
       id = t.dataset.id,
       tr = id && t.dataset.id2 ? (setOf(id) || { tracks: [] }).tracks.find(x => x.id === t.dataset.id2) : null;
     if (k === 'vol') S.vol = clamp(t.value);
     if (k === 'ch') S.ch = { ...S.ch, [t.dataset.id2]: clamp(t.value) };
+    if (k === 'app') S.app = clamp(t.value);
     const L = id && listOf(id);
     if (L && k === 'lname') L.name = t.value;
     if (L && k === 'lvol') L.vol = clamp(t.value);
@@ -645,9 +667,10 @@ const Sound = (() => {
 
   // ---------- разметка ----------
   const pct = v => Math.round(clamp(v) * 100);
-  // ползунок громкости с процентом справа (шаг 1%)
+  // ползунок громкости с процентом справа (шаг 1%). data-nopct — без общей подписи ползунков (u-base.js): число одно, справа;
+  // щелчок по числу — ввод числом (numEdit в u-base.js)
   const range = (sv, v, id = '', id2 = '') =>
-    `<span class="snd-r"><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc">${pct(v)}%</output></span>`;
+    `<span class="snd-r" data-numbox><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-nopct data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc" data-numed="pct" tabindex="0" role="button" title="Щелчок — ввести число: 45, +10 или −10">${pct(v)}%</output></span>`;
   // строка громкости: подпись слева, ползунок, процент — у всех одинаковой ширины
   const volRow = (name, sv, v, id = '', id2 = '', tip = '') =>
     `<label class="snd-vol snd-line"${tip ? ` title="${esc(tip)}"` : ''}><small>${name}</small>${range(sv, v, id, id2)}</label>`;
@@ -770,6 +793,16 @@ const Sound = (() => {
     ]
       .map(([k, n, t]) => volRow(n, 'ch', (S.ch || {})[k] ?? 0.8, '', k, t))
       .join('')}</div>`;
+  // настройки приложения: те же громкости по видам, что в окне «Звук», и отдельный регулятор звуков приложения
+  const appPanel = () =>
+    HTM`${chans()}<div class="snd-ch">${volRow(
+      'Звуки приложения',
+      'app',
+      S.app ?? 1,
+      '',
+      '',
+      'Кубы, провал, атаки, заклинания, перезарядка, щелчки, звон хода. От «Общей» не зависит; «Выключить звук» глушит и их'
+    )}</div><div class="snd-row">${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}</div>`;
   let lfind = '';
   const MODES = [
     ['seq', 'По порядку'],
@@ -894,7 +927,8 @@ const Sound = (() => {
   function mount(el, isFull = false) {
     el._sndFull = isFull;
     mounts.add(el);
-    el.innerHTML = isFull === 'net' ? netPanel() : isFull === 'music' ? music() : isFull ? full() : compact();
+    el.innerHTML =
+      isFull === 'net' ? netPanel() : isFull === 'app' ? appPanel() : isFull === 'music' ? music() : isFull ? full() : compact();
     if (el._snd) return el;
     el._snd = true;
     el.addEventListener('click', e => {
@@ -1015,6 +1049,7 @@ const Sound = (() => {
       await api.kvSet(KEY, S);
     },
     mount,
+    appGain,
     // у игрока в сетевой игре — панель громкости звука ведущего
     mountMusic: el => mount(el, TS.netp ? 'net' : 'music'),
     netApply,
