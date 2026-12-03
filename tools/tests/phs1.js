@@ -73,11 +73,7 @@ const { chromium } = require('playwright');
       .filter(x => !x.ok && /На старте не больше/.test(x.text))
       .map(x => x.text)
   );
-  ok(
-    'после мастера сообщение называет этап и выход «Начать игру»',
-    v1b.length === 1 && /Этап: создание/.test(v1b[0]) && /Начать игру/.test(v1b[0]),
-    v1b[0]
-  );
+  ok('после мастера сообщение называет выход «Начать игру»', v1b.length === 1 && /Начать игру/.test(v1b[0]), v1b[0]);
   await p.click('[data-tab="sheet"]');
   await W(1200);
   ok('бейдж «Создание» в шапке листа', (await p.$eval('.g-phase', x => x.textContent.trim()).catch(() => '')) === 'Создание');

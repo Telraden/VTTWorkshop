@@ -8,6 +8,8 @@ const { chromium } = require('playwright');
   p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(1200);
   const step = async (n, fn) => {
@@ -142,6 +144,8 @@ const { chromium } = require('playwright');
     '| поля:',
     await p.$$eval('.tb-menu label.f', x => x.map(y => y.firstChild.textContent).join(' | '))
   );
+  // остальные поля токена — в окне «Настройки токена»
+  console.log('поля, окно настроек:', await require('./tok-ui').cfgFields(p));
   await step('shots', async () => {
     await p.fill('[data-ttshots]', '2');
     await p.dispatchEvent('[data-ttshots]', 'change');

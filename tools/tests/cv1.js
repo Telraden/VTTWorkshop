@@ -7,6 +7,8 @@ const { chromium } = require('playwright');
   p.on('console', m => m.type() === 'error' && errs.push('CE ' + m.text()));
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(1200);
   const step = async (n, fn) => {

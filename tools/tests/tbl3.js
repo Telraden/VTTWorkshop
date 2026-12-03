@@ -65,6 +65,8 @@ const FIX = __dirname + '/fixtures/beep.wav';
     });
   await p.goto(BASE);
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(1200);
   try {
@@ -177,7 +179,8 @@ const FIX = __dirname + '/fixtures/beep.wav';
     await p.mouse.click(...(await tokAt('Гурпс')));
     await p.waitForTimeout(500);
     let L = await layout();
-    ok('1440: выбор токена открыл его свойства', await paneOn('token'));
+    // с 0.041 щелчок по токену открывает мини-лист у токена (mini-sheet.js), а не вкладку «Токен» справа
+    ok('1440: выбор токена открыл его мини-лист', !!(await p.$('.mns')));
     ok('1440: страница не прокручена и не сдвинута', L.st === 0 && L.sh <= L.ih + 1 && L.tabsTop === tabs0, JSON.stringify(L));
     ok('1440: стол — ровно до низа окна', Math.abs(L.tbBottom - L.ih) <= 1, JSON.stringify(L));
     ok('1440: верхние кнопки и инструменты ничем не закрыты', !L.covered.length, L.covered.join(','));
@@ -275,7 +278,7 @@ const FIX = __dirname + '/fixtures/beep.wav';
     await p.click('.tb-hud [data-hman="aim"]');
     ok('маневр ставится из меню', (await tok('Гурпс')).man === 'aim');
     await p.click('.tb-hud [data-hud="cfg"]');
-    ok('«Настройки токена» — вкладка «Токен»', (await paneOn('token')) && !(await p.$('.tb-hud')));
+    ok('«Настройки токена» — окно настроек токена', !!(await p.$('.tkc')) && !(await p.$('.tb-hud')));
     await p.mouse.click(...(await at(1300, 150)));
     // бой: ход назад, статисты
     await tab('combat');

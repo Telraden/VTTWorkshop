@@ -253,9 +253,16 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     );
     await p.click('.tb-hud [data-hud="cfg"]');
     await p.waitForTimeout(300);
-    B = await popBox();
-    ok('настройки токена — компактное окно у токена', B && B.id === 'tok' && B.in, JSON.stringify(B));
-    await p.fill('.tb-pop [data-tt="name"]', 'Герой');
+    // 0.041: настройки токена — окно «Настройки токена» (tok-cfg.js), а не компактное окно у токена
+    B = await p.evaluate(() => {
+      const e = document.querySelector('.tkc');
+      if (!e) return null;
+      const r = e.getBoundingClientRect();
+      return { in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 };
+    });
+    ok('настройки токена — окно «Настройки токена» на экране', B && B.in, JSON.stringify(B));
+    await p.fill('.tkc [data-tt="name"]', 'Герой');
+    await p.dispatchEvent('.tkc [data-tt="name"]', 'change');
     await p.waitForTimeout(150);
     ok('имя из окна записано токену', await dbg(() => VTT.Table._dbg().sc.tokens.some(t => t.name === 'Герой')));
     await p.keyboard.press('Escape');

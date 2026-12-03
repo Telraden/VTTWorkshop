@@ -98,8 +98,8 @@ const { chromium } = require('playwright');
     ok(`[${w}] окно помещается в экран, без прокрутки вбок`, dims.right <= dims.vw + 1 && !dims.sx, JSON.stringify(dims));
     const tab = await p.$$eval('.sb .sb-t', x => x.map(y => y.textContent.trim()));
     ok(
-      `[${w}] вкладки школ с числами: Все, Растения, Исцеление…`,
-      tab[0].startsWith('Все') && tab.some(t => t.startsWith('Растения')) && tab.some(t => t.startsWith('Исцеление')),
+      `[${w}] вкладки школ с числами: Все, Растения, Лечение…`,
+      tab[0].startsWith('Все') && tab.some(t => t.startsWith('Растения')) && tab.some(t => t.startsWith('Лечение')),
       tab.slice(0, 6).join(' | ')
     );
     const nMine = Number((await p.$eval('.sb-n', x => x.textContent)).replace(/\D/g, ''));

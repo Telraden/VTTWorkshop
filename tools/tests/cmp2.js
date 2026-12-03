@@ -17,6 +17,8 @@ const { chromium } = require('playwright');
   const W = (ms = 400) => p.waitForTimeout(ms);
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await W(1500);
   await p.evaluate(() => VTT.go('table'));
@@ -59,9 +61,13 @@ const { chromium } = require('playwright');
     TS.sc.tokens.push({ id: 'mk1', name: 'Волк', x: 100, y: 100, size: 1, color: '#c44', hp: { v: 11, max: 11 } });
     TS.sel = TS.sc.tokens[TS.sc.tokens.length - 1];
     VTT.Table.kit.panel();
-    return !!document.querySelector('[data-tt="xpv"]');
+    // поле опыта статиста с 0.041 — в окне «Настройки токена», вкладка «Основное»
+    VTT.Table.kit.tokCfg.open(TS.sel, 'main');
+    const has = !!document.querySelector('[data-tt="xpv"]');
+    VTT.Table.kit.tokCfg.close();
+    return has;
   });
-  ok('у статиста D&D в панели токена есть «Класс опасности (опыт за него)»', r2b);
+  ok('у статиста D&D в настройках токена есть «Класс опасности (опыт за него)»', r2b);
 
   // 3. казна партии: взнос, деление поровну с остатком, налог
   const r3 = await p.evaluate(async () => {

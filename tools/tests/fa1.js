@@ -8,6 +8,8 @@ const { chromium } = require('playwright');
   p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(900);
   await p.evaluate(() => {
@@ -70,6 +72,8 @@ const { chromium } = require('playwright');
     '| атаки:',
     await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim()).join(' | '))
   );
+  // остальные поля токена — в окне «Настройки токена»
+  console.log('поля, окно настроек:', await require('./tok-ui').cfgFields(p));
   console.log('защита по умолчанию:', await p.$eval('[data-ttfd]', s => s.value));
   await step('def', () => p.selectOption('[data-ttfd]', 'Драка'));
   await p.evaluate(async () => {

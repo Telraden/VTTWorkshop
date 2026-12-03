@@ -21,6 +21,8 @@ const { chromium } = require('playwright');
   const W = (ms = 400) => p.waitForTimeout(ms);
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await W(1500);
   const ids = await p.evaluate(async () => {

@@ -10,6 +10,8 @@ require('fs').mkdirSync(O, { recursive: true });
   p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(900);
   await p.evaluate(() => {
@@ -41,7 +43,8 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('left', () => p.click('[data-tui="left"]'));
   await p.waitForTimeout(400);
   // статист выбран: сундук
-  await step('loot open', () => p.click('summary:has-text("Сундук или торговец")'));
+  // сундук и торговец — во вкладке «Ресурсы и бой» окна «Настройки токена» (tok-ui.js откроет ее по полю)
+  await step('loot open', () => p.$('[data-tloot]'));
   await step('loot', () => p.fill('[data-tloot]', 'Зелье | 2 | 50\nКлюч | 1'));
   await p.locator('[data-tloot]').dispatchEvent('change');
   await p.waitForTimeout(400);
@@ -81,7 +84,16 @@ require('fs').mkdirSync(O, { recursive: true });
   console.log('target box:', await p.$$eval('[data-ttgt]', x => x.length));
   await step('tgt', () => p.selectOption('[data-ttgt]', { index: 1 }));
   await p.waitForTimeout(300);
-  console.log(await p.$eval('.tb-r', x => (x.innerText.match(/До цели[^\n]*/) || [''])[0]));
+  // строка дальности — в мини-листе (раньше — во вкладке «Токен» боковой панели)
+  console.log(
+    await p.evaluate(
+      () =>
+        ([...document.querySelectorAll('.mns-b, .tb-r')]
+          .map(x => x.innerText)
+          .join('\n')
+          .match(/До цели[^\n]*/) || [''])[0]
+    )
+  );
   await step('ttb', () => p.click('[data-ttb="r"]'));
   console.log('basket:', await p.textContent('#bskBtn'));
   // меню токена правой кнопкой

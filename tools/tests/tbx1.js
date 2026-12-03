@@ -65,6 +65,8 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
   };
   await p.goto(BASE);
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(1200);
   let pl = null;

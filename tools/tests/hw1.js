@@ -14,6 +14,8 @@ const { chromium } = require('playwright');
   p.setDefaultTimeout(5000);
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(1200);
   await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));

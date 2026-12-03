@@ -666,7 +666,7 @@ b`,
           GURPS4.ruName(G, 'e', '7 pt Powerstone'),
           GURPS4.ruName(G, 'e', 'Potion: Invisibility'),
         ],
-        ['Акрофобия (высота)', 'Язык (Orcish)', 'Ранг (Military)', 'Камень силы, 7 ед.', 'Зелье: невидимость']
+        ['Акрофобия (высота)', 'Язык (Orcish)', 'Звание (Military)', 'Энергокамень, 7 ед.', 'Зелье: невидимость']
       );
       eq('GURPS: в названиях нет буквы «е с точками»', /ё/i.test(JSON.stringify(L.names) + JSON.stringify(L.desc)), false);
       eq(
@@ -677,7 +677,7 @@ b`,
       eq(
         'GURPS: описания есть у техник Basic Set и Martial Arts (29 + 86) и заклинаний Basic Set',
         [
-          /^Захват руки: /.test(GURPS4.descOf(G, { name: 'Arm Lock (Judo)', difficulty: 'tech/a', tech: true })),
+          /^Залом руки: /.test(GURPS4.descOf(G, { name: 'Arm Lock (Judo)', difficulty: 'tech/a', tech: true })),
           /^Огненный шар: /.test(GURPS4.descOf(G, { name: 'Fireball', college: ['Fire'], difficulty: 'iq/h' })),
           Object.keys(L.desc).filter(k => k.startsWith('q|')).length,
           Object.keys(L.desc).filter(k => k.startsWith('p|')).length,
@@ -685,7 +685,7 @@ b`,
         [true, true, 183, 867]
       );
     }
-    // атаки без оружия есть всегда (Basic Set, с. 271); надбавка Карате — за кубик базового укола (с. 203)
+    // атаки без оружия есть всегда (Basic Set, с. 271); надбавка Каратэ — за кубик базового укола (с. 203)
     {
       const d0 = { attrs: {}, skills: [], equip: [], traits: [] },
         row = (d, n) => {
@@ -702,12 +702,12 @@ b`,
         ]
       );
       eq(
-        'GURPS: парирование без оружия — 3 + ЛВ/2, против оружия −3; Карате штрафа не дает',
+        'GURPS: парирование без оружия — 3 + ЛВ/2, против оружия −3; Каратэ штрафа не дает',
         [GURPS4.defOf(G, d0).parryU, GURPS4.defOf(G, d0).parryUW, GURPS4.defOf(G, kar).parryU, GURPS4.defOf(G, kar).parryUW],
         [8, 5, 8, 8]
       );
       eq(
-        'GURPS: Карате на ЛВ+1 дает +2 за кубик',
+        'GURPS: Каратэ на ЛВ+1 дает +2 за кубик',
         [row(kar, 'Punch'), row(kar, 'Kick')],
         [
           ['1d+1 cr', 11, 'Karate'],

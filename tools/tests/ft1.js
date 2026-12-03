@@ -8,6 +8,8 @@ const { chromium } = require('playwright');
   p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(900);
   await p.evaluate(() => {
@@ -62,6 +64,7 @@ const { chromium } = require('playwright');
     await p.mouse.click(sx, sy);
     await p.waitForTimeout(500);
   }
+  const cfgFields = () => require('./tok-ui').cfgFields(p);
   await step('tgt', () => p.selectOption('[data-ttgt]', { label: 'Защитник' }));
   await p.waitForTimeout(500);
   console.log(
@@ -70,6 +73,7 @@ const { chromium } = require('playwright');
     '| атаки:',
     await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim()).join(' | '))
   );
+  console.log('поля, окно настроек:', await cfgFields());
   console.log('защита по умолчанию:', await p.$eval('[data-ttfd]', s => s.value));
   await step('def', () => p.selectOption('[data-ttfd]', 'Драка'));
   for (let k = 0; k < 8; k++) {
@@ -99,6 +103,7 @@ const { chromium } = require('playwright');
   await step('tgt2', () => p.selectOption('[data-ttgt]', { label: 'Статист 1' }));
   await p.waitForTimeout(400);
   console.log('поля статиста:', await p.$$eval('.tb-menu label.f', x => x.map(y => y.firstChild.textContent).join(' | ')));
+  console.log('поля статиста, окно настроек:', await cfgFields());
   console.log(errs.length ? errs.join('\n') : 'OK');
   await b.close();
 })();

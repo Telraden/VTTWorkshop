@@ -19,6 +19,9 @@ const { chromium } = require('playwright');
   await p.reload();
   await W(1500);
   await p.evaluate(() => (window.__ownDialogs = true));
+  // прежние шаги «Урон» и «Нанести» вручную — при выключенном «Применять урон автоматически»; сам урон проверяется в конце
+  const autoDmg = v => p.evaluate(async v => (await import('./qol.js')).Qol.set('autoDmg', v), v);
+  await autoDmg(false);
   // персонажи: GURPS-боец, GURPS-мишень в кольчуге, АвПП-паладин, АвПП-скелет (метка «нежить»)
   const ids = await p.evaluate(async () => {
     const mk = async (sys, name, fn, id) => {
@@ -236,6 +239,41 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Escape');
   const toastT = await p.textContent('#toast').catch(() => '');
   ok('без цели: подсказка «Отметь цель…», хиты те же', /Отметь цель|уже нанесен/.test(toastT) || (await mh()) === 14, toastT);
+  // ---------- «Применять урон автоматически»: провал защиты — урон снят сам, «Вернуть» отдает хиты ----------
+  await autoDmg(true);
+  let au = null;
+  for (let k = 0; k < 12 && !au; k++) {
+    const hpA = await hp('Мишень');
+    const ma = await attackFrom(ids.a, 'Боец', 'Мишень');
+    if (!(await p.$(`[data-chmsg="${ma.id}"] [data-chdef="dodge"]`))) continue;
+    await p.click(`[data-chmsg="${ma.id}"] [data-chdef="dodge"]`);
+    await W(700);
+    const r = await p.evaluate(async () => {
+      const { Chat } = await import('./chat.js');
+      const m = Chat.msgs.filter(x => x.kind === 'roll').at(-1);
+      return m && { id: m.id, title: m.title, auto: m.auto || null, applied: m.applied || 0 };
+    });
+    if (r && /^Урон/.test(r.title) && r.auto) au = { ...r, hpA, hpB: await hp('Мишень') };
+  }
+  ok(
+    'урон сам: защита провалена — запись урона и хиты сняты',
+    au && au.applied && au.hpB < au.hpA && au.auto[0].inj === au.hpA - au.hpB,
+    JSON.stringify(au)
+  );
+  ok(
+    'урон сам: в записи «Урон нанесен сам» и «Вернуть»',
+    au && /Урон нанесен сам/.test(await p.$eval(`[data-chmsg="${au.id}"]`, x => x.innerText)) && !!(await p.$(`[data-chrev="${au.id}"]`))
+  );
+  if (au) {
+    await p.click(`[data-chrev="${au.id}"]`);
+    await W(400);
+  }
+  const hpR = au ? await hp('Мишень') : null;
+  ok(
+    '«Вернуть»: хиты как до атаки, кнопки больше нет',
+    au && hpR === au.hpA && !(await p.$(`[data-chrev="${au.id}"]`)) && /Урон возвращен/.test(await lastSys()),
+    au && `${au.hpB} → ${hpR}`
+  );
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));
   await b.close();
   const n = res.filter(Boolean).length;

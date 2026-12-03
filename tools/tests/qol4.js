@@ -29,6 +29,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
   const chat = () => p.evaluate(() => Chat.msgs.map(m => ({ who: m.who, text: m.text, vis: m.vis, kind: m.kind })));
   await p.goto(BASE);
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await wait(1500);
   try {

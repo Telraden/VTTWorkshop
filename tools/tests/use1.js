@@ -268,17 +268,18 @@ const { chromium } = require('playwright');
       VTT.Table.kit.panel();
     });
     await W(500);
-    if (!(await p.$('.tb-use'))) await p.click('[data-tui="right"]').catch(() => {});
-    await W(400);
+    // «Расходники» — в мини-листе у токена (mini-sheet.js, P.use; раньше — в боковой панели)
+    await p.evaluate(() => VTT.Table.kit.mini.open(Table._dbg().sc.tokens[0]));
+    for (let i = 0; i < 20 && !(await p.$('.mns .tb-use')); i++) await W(100);
     console.log(
       'панель:',
-      (await p.evaluate(() => (document.querySelector('.tb-r') || document.querySelector('.tb-box') || {}).innerText || ''))
+      (await p.evaluate(() => (document.querySelector('.mns') || document.querySelector('.tb-r') || {}).innerText || ''))
         .slice(0, 160)
         .split(String.fromCharCode(10))
         .join(' / ')
     );
-    const hasUse = await p.$('.tb-use [data-use]');
-    ok('в панели токена есть «Расходники» с кнопкой', !!hasUse);
+    const hasUse = await p.$('.mns .tb-use [data-use]');
+    ok('в мини-листе токена есть «Расходники» с кнопкой', !!hasUse);
     if (hasUse) {
       await hasUse.evaluate(x => x.click());
       await W(700);

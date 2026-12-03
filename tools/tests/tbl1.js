@@ -38,6 +38,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     return at(x + (s * 70) / 2, y + (s * 70) / 2);
   };
   const left = async on => {
+    // всплывающее сообщение (например, «Заготовка сохранена») встает над кнопками шапки — человек дождался бы, пока оно уйдет
+    await p.evaluate(() => document.querySelector('#toast').classList.remove('show'));
     if ((await p.$eval('.tb-l', x => !x.hidden)) !== on) await p.click('[data-tui="left"]');
     await p.waitForTimeout(150);
   };
@@ -53,6 +55,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
   const tok = name => p.evaluate(n => JSON.parse(JSON.stringify(VTT.Table._dbg().sc.tokens.find(q => q.name === n) || null)), name);
   await p.goto(BASE);
   await p.evaluate(() => localStorage.clear());
+  // поля выбранного токена — в окнах «Настройки токена» и мини-листе (tok-ui.js открывает нужное)
+  require('./tok-ui').tokUI(p);
   await p.reload();
   await p.waitForTimeout(1200);
   try {
@@ -157,7 +161,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     const btns = await p.$$eval('[data-tatk]', x => x.map(y => [y.textContent.trim(), y.title]));
     ok(
       'атаки GURPS на столе по-русски, английское — в подсказке',
-      btns.some(([t, ti]) => /Широкий меч \(замах\)/.test(t) && /Broadsword/.test(ti)),
+      btns.some(([t, ti]) => /Палаш \(замах\)/.test(t) && /Broadsword/.test(ti)),
       JSON.stringify(btns)
     );
     const iSw = btns.findIndex(([t]) => /замах/.test(t)),
@@ -180,12 +184,12 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     );
     ok(
       'журнал атак по-русски (название и тип урона)',
-      /Широкий меч/.test(log[1].l) && /режущий/.test(log[1].l) && !/Broadsword|\bcut\b/.test(log[1].l),
+      /Палаш/.test(log[1].l) && /режущий/.test(log[1].l) && !/Broadsword|\bcut\b/.test(log[1].l),
       log[1].l
     );
-    ok('у промаха без последствий нет «Отменить»', (await p.$$('[data-tundo]')).length === 1);
+    ok('у промаха без последствий нет «Отменить»', (await p.$$('.tb-r [data-tundo]')).length === 1);
     ok('есть «Отменить последнюю атаку»', !!(await p.$('[data-tundolast]')));
-    await p.click('[data-tundo]');
+    await p.click('.tb-r [data-tundo]');
     await p.waitForTimeout(300);
     ok(
       'после промаха попадание по той же цели отменяется',
@@ -261,7 +265,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.keyboard.press('Shift+T');
     await p.waitForTimeout(300);
     ok('T и Shift+T отмечают две цели', (await dbg(() => VTT.Table._dbg().ts.tgts.length)) === 2);
-    ok('панель атаки пишет, что целей две', /Цели \(отмечены клавишей T\)/.test(await p.textContent('.tb-r')));
+    ok('панель атаки пишет, что целей две', /Цели \(отмечены клавишей T\)/.test((await p.$('[data-ttgt]'), await p.textContent('.mns-b'))));
     const nLog = await dbg(() => VTT.Table._dbg().sc.atkLog.length);
     await p.click(`[data-tatk="${iSw}"]`);
     await p.waitForTimeout(500);
@@ -520,7 +524,12 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('бой только с персонажами FoM2 — передача хода', (await dbg(() => VTT.Table._dbg().sc.combat.mode)) === 'pass');
     await p.click('[data-tcend]');
   } catch (e) {
-    errs.push('THROW ' + e.message.split('\n')[0]);
+    errs.push(
+      'THROW ' +
+        e.message.replace(/\s+/g, ' ').slice(0, 900) +
+        ' @' +
+        [...(e.stack || '').matchAll(/tbl1\.js:(\d+)/g)].map(m => m[1]).join(',')
+    );
   }
   ok('нет ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));
   const bad = res.filter(r => !r.ok).length;

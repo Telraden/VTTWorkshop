@@ -113,13 +113,24 @@ const { chromium } = require('playwright');
     JSON.stringify(r.sync)
   );
   ok('у статиста без заготовки обновлять нечего (−1)', r.nomatch === -1);
-  // кнопка в панели токена
-  await p.evaluate(async () => {
-    const K = VTT.Table.kit;
-    K.panel();
+  // кнопка «Обновить из заготовки» — внизу окна «Настройки токена» (tok-cfg.js, P.mook; раньше — в боковой панели)
+  const has = await p.evaluate(async () => {
+    const K = VTT.Table.kit,
+      { TS } = await import('./table-state.js');
+    for (const t of TS.sc.tokens) {
+      if (!K.tokCfg.open(t, 'main')) continue;
+      await new Promise(r => setTimeout(r, 80));
+      const b = document.querySelector('.tkc .tkc-f [data-tmooksync]');
+      if (b) {
+        const name = t.name;
+        K.tokCfg.close();
+        return name;
+      }
+    }
+    K.tokCfg.close();
+    return '';
   });
-  await W(400);
-  ok('в панели токена есть «Обновить из заготовки»', !!(await p.$('[data-tmooksync]')));
+  ok('в окне «Настройки токена» есть «Обновить из заготовки»', !!has, has);
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`mook1: ${good} из ${res.length}`);

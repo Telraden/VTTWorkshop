@@ -86,11 +86,11 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.waitForTimeout(300);
     const id = await p.evaluate(async () => (await api.charList()).find(c => c.name === 'Сила Импортовна').id);
     await p.click(`[data-del="${id}"]`);
+    await p.waitForSelector('.mdl.ask.ask-ok');
+    ok('удаление спрашивает даже в корзину', /в корзину/i.test(await p.$eval('.mdl.ask', x => x.textContent)));
+    await p.keyboard.press('Enter');
     await p.waitForTimeout(600);
-    ok(
-      'удаление без вопроса: персонаж в корзине, окно не появлялось',
-      !(await names()).includes('Сила Импортовна') && !(await p.$('.mdl.ask'))
-    );
+    ok('после согласия персонаж в корзине, окно закрыто', !(await names()).includes('Сила Импортовна') && !(await p.$('.mdl.ask')));
     ok('сообщение об удалении с кнопкой «Вернуть»', await p.$('#toast.show .toast-undo'));
     await p.click('#toast .toast-undo');
     await p.waitForTimeout(700);
@@ -100,12 +100,16 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     );
     // Ctrl+Z, пока висит сообщение
     await p.click(`[data-del="${id}"]`);
+    await p.waitForSelector('.mdl.ask.ask-ok');
+    await p.keyboard.press('Enter');
     await p.waitForTimeout(500);
     await p.keyboard.press('Control+z');
     await p.waitForTimeout(700);
     ok('Ctrl+Z, пока видно сообщение, тоже возвращает', (await names()).includes('Сила Импортовна'));
     // свое окно подтверждения: удаление навсегда
     await p.click(`[data-del="${id}"]`);
+    await p.waitForSelector('.mdl.ask.ask-ok');
+    await p.keyboard.press('Enter');
     await p.waitForTimeout(500);
     await p.click('#hTrash');
     await p.waitForSelector('[data-trkill]');

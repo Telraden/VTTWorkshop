@@ -3,6 +3,7 @@
 // - ведущий выдает персонажа только одному нику, скрывает другого: игрок видит и берет только выданного;
 // - игрок приносит своего персонажа: он ложится у ведущего в кампанию, выдан этому игроку и сразу его;
 // - правка ведущего, пока игрок в игре, доходит до игрока; при новом подключении ведущему уходит версия игрока;
+// - сессия (0.041): выход по кнопке виден ведущему; возврат в ту же сессию — главный ведущий; после «Закончить игру» — главный игрок;
 // - тип события от игрока не подменяется (просьба с полем type не становится правкой токена).
 // Запуск: node tools/tests/net3.js [папка сборки]
 const { _electron } = require('playwright');
@@ -151,6 +152,51 @@ const PORT = 30993;
       10000
     );
     ok('при новом подключении у ведущего — версия игрока', back);
+    // штатный выход: ведущий узнает, что игрок ушел сам, а не потерял связь
+    await h.evaluate(() => {
+      window.__lv = [];
+      api.onNet(e => e.type === 'leave' && window.__lv.push(e));
+    });
+    await p.evaluate(() => api.netLeave());
+    const lv = await wait(async () => (await h.evaluate(() => window.__lv)).some(e => e.bye));
+    ok('выход по кнопке: ведущий видит «вышел», а не обрыв связи', lv);
+    // та же сессия: ведущий меняет персонажа без игрока, игрок правит у себя — при возврате главный ведущий
+    await h.evaluate(async () => {
+      const c = await api.charLoad('p-own');
+      c.data.note = 'урон без игрока';
+      await api.charSave(c);
+    });
+    await p.evaluate(async () => {
+      const c = await api.charLoad('p-own');
+      c.data.note = 'игрок без связи';
+      await api.charSave(c);
+    });
+    await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Вася' }), PORT);
+    const keepGm = await wait(
+      async () => ((await p.evaluate(() => api.charLoad('p-own'))) || { data: {} }).data.note === 'урон без игрока',
+      10000
+    );
+    const gmStill = ((await h.evaluate(() => api.charLoad('p-own'))) || { data: {} }).data.note;
+    ok('возврат в ту же сессию: главный ведущий, его правка не затерта', keepGm && gmStill === 'урон без игрока', gmStill);
+    // ведущий закончил игру: сессия закрыта, следующий вход — новая игра, главный игрок
+    await p.evaluate(() => api.netLeave());
+    const r1 = await h.evaluate(() => api.netRunInfo(''));
+    ok('незакрытая сессия видна, пока игра не закончена', !!r1, JSON.stringify(r1));
+    await h.evaluate(() => api.netHostStop());
+    const r2 = await h.evaluate(() => api.netRunInfo(''));
+    ok('«Закончить игру» закрывает сессию', !r2, JSON.stringify(r2));
+    await p.evaluate(async () => {
+      const c = await api.charLoad('p-own');
+      c.data.note = 'прокачка дома';
+      await api.charSave(c);
+    });
+    await h.evaluate(p => api.netHostStart({ port: p, pw: '', name: 'Мастер' }), PORT);
+    await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Вася' }), PORT);
+    const newWin = await wait(
+      async () => ((await h.evaluate(() => api.charLoad('p-own'))) || { data: {} }).data.note === 'прокачка дома',
+      10000
+    );
+    ok('новая сессия: главный игрок, его версия у ведущего', newWin);
     // подмена типа события: просьба с type 'patch' не трогает токены
     const evs = await h.evaluate(() => {
       window.__evs = [];
