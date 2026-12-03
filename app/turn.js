@@ -379,6 +379,16 @@ function roundEvents(sc, C, nR) {
 function tick() {
   const sc = TS.sc,
     live = !!(TS.root && TS.root.isConnected && !TS.player && !TS.netp && sc && sc.combat);
+  // сетевой игрок: события хода считает ведущий, здесь только таймер — заново с каждым новым ходом и раундом
+  if (!live && TS.player && TS.netp && TS.root && TS.root.isConnected && sc && sc.combat) {
+    const C = sc.combat,
+      key = C.on && C.active ? [sc.id, C.round, C.active].join('|') : '';
+    if (key !== last) {
+      last = key;
+      timerReset();
+    }
+    return timerPaint();
+  }
   if (!live) {
     if (rec) logEnd();
     last = undefined;

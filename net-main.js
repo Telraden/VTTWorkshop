@@ -82,6 +82,54 @@ function sendRaw(ws, s, type) {
   ws.send(s);
 }
 
+// Лист персонажа по сети: первый раз в соединении — целиком, дальше — только поля верхнего уровня, которые поменялись
+// (cp: { set, del }). Обе стороны помнят последнюю версию каждого персонажа в этом соединении; новое соединение — снова целиком.
+// Нет основы у получателя (не должно случаться) — он просит полный лист (cpfull), отправитель шлет последнее сообщение заново.
+// Старые копии приложения без флага cp в приветствии получают листы целиком.
+function cpOut(ws, m) {
+  if (!ws || !ws._cp || !m || m.t !== 'char' || !m.c || !m.c.id) return m;
+  const S = (ws.__cs = ws.__cs || new Map()),
+    id = m.c.id,
+    keys = {};
+  for (const k of Object.keys(m.c)) if (m.c[k] !== undefined) keys[k] = JSON.stringify(m.c[k]);
+  const prev = S.get(id);
+  S.set(id, { keys, msg: m });
+  if (!prev) return m;
+  const set = {},
+    del = [];
+  for (const k in keys) if (prev.keys[k] !== keys[k]) set[k] = m.c[k];
+  for (const k in prev.keys) if (!(k in keys)) del.push(k);
+  const { c: _c, ...rest } = m;
+  return { ...rest, id, cp: { set, del } };
+}
+// возвращает сообщение с полным листом или null (основы нет — попрошен полный лист)
+function cpIn(ws, m, ask) {
+  if (!m || m.t !== 'char') return m;
+  const R = (ws.__cr = ws.__cr || new Map());
+  if (m.cp) {
+    const base = typeof m.id === 'string' && R.get(m.id);
+    if (!base || typeof m.cp !== 'object') {
+      ask({ t: 'cpfull', id: String(m.id || '') });
+      return null;
+    }
+    const c = structuredClone(base);
+    for (const k of Array.isArray(m.cp.del) ? m.cp.del : []) delete c[k];
+    Object.assign(c, m.cp.set && typeof m.cp.set === 'object' ? m.cp.set : {});
+    const { cp: _p, id: _i, ...rest } = m;
+    m = { ...rest, c };
+  }
+  if (m.c && typeof m.c === 'object' && typeof m.c.id === 'string') R.set(m.c.id, structuredClone(m.c));
+  return m;
+}
+// получатель потерял основу: последнее сообщение об этом персонаже — заново и целиком
+function cpFull(ws, m) {
+  const S = ws.__cs,
+    e = S && S.get(String(m.id || ''));
+  if (!e) return null;
+  S.delete(m.id);
+  return e.msg;
+}
+
 module.exports = function initNet(ctx) {
   const { ipcMain, BrowserWindow, dirs, readJSON, writeJSON, safeId, bump, getPlayerWin } = ctx;
   // ---------- общее ----------
@@ -101,7 +149,7 @@ module.exports = function initNet(ctx) {
   };
   const send = (ws, m) => {
     try {
-      sendRaw(ws, JSON.stringify(m), m && m.t);
+      sendRaw(ws, JSON.stringify(cpOut(ws, m)), m && m.t);
     } catch (e) {
       /* соединение закрылось */
     }
@@ -178,6 +226,7 @@ module.exports = function initNet(ctx) {
     delete y.updated;
     delete y.netHost;
     delete y.netDirty;
+    delete y.netRun;
     return JSON.stringify(y);
   };
   // снимок в истории версий персонажа (как app/versions.js: { id, t, kind, note, name, j }) — версия, которая иначе пропала бы
@@ -220,8 +269,37 @@ module.exports = function initNet(ctx) {
     return { t: 'music', env: M.env, mus: M.mus && { ...M.mus, t: M.mus.t + (Date.now() - M.at) / 1000 } };
   };
   // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
-  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false, pull: false };
+  const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false, pull: false, look: false };
   const permFile = () => path.join(dirs().DATA, 'net-perms.json');
+  // игровая сессия ведущего: номер живет, пока ведущий сам не закончил игру (кнопка «Закончить игру»), и переживает
+  // вылет или перезапуск его приложения. По номеру игрок понимает, вернулся он в ту же игру (главный ведущий: раны и
+  // прочее, что ведущий сделал без него, не пропадают) или пришел в новую (главная версия игрока)
+  const runFile = () => path.join(dirs().DATA, 'net-run.json');
+  // незакрытая сессия этой кампании; без игры дольше 12 часов (по часам ведущего) — считается закрытой
+  const RUN_IDLE = 12 * 3600 * 1000;
+  const runOpen = campId => {
+    const r = readJSON(runFile(), null);
+    return r && r.id && r.camp === campId && Date.now() - (Number(r.seen) || Number(r.t) || 0) < RUN_IDLE ? r : null;
+  };
+  // fresh — ведущий выбрал «Начать новую»
+  const runOf = (campId, fresh) => {
+    const r = !fresh && runOpen(campId);
+    const o = r ? { ...r, seen: Date.now() } : { camp: campId, id: crypto.randomBytes(6).toString('hex'), t: Date.now(), seen: Date.now() };
+    writeJSON(runFile(), o);
+    return String(o.id);
+  };
+  // отметка «игра шла» — от нее считаются 12 часов простоя
+  const runSeen = () => {
+    const r = readJSON(runFile(), null);
+    if (r && r.id === H.run) writeJSON(runFile(), { ...r, seen: Date.now() });
+  };
+  const runEnd = () => {
+    try {
+      fs.unlinkSync(runFile());
+    } catch (e) {
+      /* файла нет */
+    }
+  };
   const loadPerms = () => {
     const p = readJSON(permFile()) || {};
     H.perms = { def: { ...PERMS, ...(p.def || {}) }, by: p.by && typeof p.by === 'object' ? p.by : {} };
@@ -376,6 +454,15 @@ module.exports = function initNet(ctx) {
       } catch (e) {
         return;
       }
+      // лист изменениями — собрать целиком; просьба прислать лист целиком
+      if (c.ok) {
+        m = cpIn(ws, m, q => send(ws, q));
+        if (!m) return;
+        if (m.t === 'cpfull') {
+          const r = cpFull(ws, m);
+          return r && send(ws, r);
+        }
+      }
       // ограничения: до входа — только приветствие небольшого размера; потом — частота и размер сообщений
       if (!c.ok) {
         if (m.t !== 'hello' || String(raw).length > 4096) return ws.close();
@@ -422,9 +509,13 @@ module.exports = function initNet(ctx) {
         H.partySent = null;
         // собеседник умеет двоичные сжатые кадры: дальше большие сообщения идут сжатыми
         ws._z = !!m.z && !process.env.VTT_NET_NOZ;
+        // и листы персонажей изменениями (cpOut)
+        ws._cp = !!m.cp && !process.env.VTT_NET_NOCP;
         send(ws, {
           t: 'welcome',
           z: 1,
+          cp: 1,
+          run: H.run || '',
           v: VER,
           gm: H.name,
           gmColor: H.color,
@@ -480,6 +571,18 @@ module.exports = function initNet(ctx) {
         ev('pick', { name: c.name, charName: c.charName });
         return pushPlayers();
       }
+      // игрок уходит сам («Выйти из игры» или закрытие приложения): дальше закрытие связи — штатный выход, а не вылет
+      if (m.t === 'leave') {
+        c.bye = true;
+        return;
+      }
+      // сверка раз в минуту: у игрока не та версия его персонажа (потерялась рассылка) — ему уходит версия ведущего
+      if (m.t === 'rev') {
+        if (!c.charId || m.id !== c.charId) return;
+        const cur = readJSON(charPath(c.charId));
+        if (cur && (Number(cur.rev) || 0) !== Number(m.rev)) send(ws, { t: 'char', c: pub(cur) });
+        return;
+      }
       // игрок приносит своего персонажа из своего приложения: он ложится у ведущего в кампанию игры, выдан этому игроку
       // и сразу становится его персонажем. Повторная отправка того же персонажа тем же игроком обновляет его
       if (m.t === 'upload') {
@@ -508,7 +611,7 @@ module.exports = function initNet(ctx) {
           netAccess: { mode: 'owners', who: [...new Set([...((ex && ex.netAccess && ex.netAccess.who) || []), c.name])] },
           rev: ((ex && Number(ex.rev)) || 0) + 1,
         };
-        for (const k of ['netHost', 'netDirty', 'netKey', 'netMine']) delete ch[k];
+        for (const k of ['netHost', 'netDirty', 'netKey', 'netMine', 'netRun']) delete ch[k];
         writeJSON(charPath(id), ch);
         c.charId = id;
         c.charName = ch.name;
@@ -537,6 +640,8 @@ module.exports = function initNet(ctx) {
         if (Number(m.base) !== rev) return send(ws, { t: 'char', c: pub(cur), conflict: true });
         delete ch.netHost;
         delete ch.netDirty;
+        delete ch.netRun;
+        delete ch.netMine;
         // кампанию персонажа меняет только ведущий: иначе игрок вывел бы персонажа из игры или перенес в чужую кампанию
         for (const k of ['campId', 'campaign']) {
           if (cur[k] !== undefined) ch[k] = cur[k];
@@ -690,7 +795,8 @@ module.exports = function initNet(ctx) {
       // персонаж ждет своего игрока минуту: за время переподключения его не займет другой
       if (c.charId && c.key && !c.kicked) H.hold.set(c.charId, { key: c.key, name: c.name, until: Date.now() + 60000 });
       if (H.clients.delete(c.id) && c.ok) {
-        ev('leave', { name: c.name });
+        // вышел сам (прислал «ухожу») или пропала связь — ведущему пишется по-разному
+        ev('leave', { name: c.name, bye: !!c.bye || !!c.kicked });
         // его цели больше не показываются
         const tg = { name: c.name, color: c.color, ids: [] };
         for (const o of H.clients.values()) if (o.ok) send(o.ws, { t: 'tgts', m: tg });
@@ -722,6 +828,7 @@ module.exports = function initNet(ctx) {
     H.color = colorOk(o.color) || COLORS[0];
     H.campId = String(o.campId || '');
     H.campName = String(o.campName || '');
+    H.run = runOf(H.campId, !!o.newRun);
     H.last = null;
     H.playersSent = null;
     H.partySent = null;
@@ -796,7 +903,14 @@ module.exports = function initNet(ctx) {
       });
     });
   }
-  function hostStop() {
+  // end — ведущий сам закончил игру: игровая сессия закрыта, следующий вход каждого игрока — новая игра
+  function hostStop(end) {
+    if (end) runEnd();
+    else if (H.server) runSeen();
+    clearTimeout(H.tunT);
+    H.tunN = 0;
+    clearTimeout(H.cqT);
+    H.cqT = H.cq = null;
     tunnelStop();
     clearInterval(H.ping);
     clearInterval(H.rtt);
@@ -874,8 +988,44 @@ module.exports = function initNet(ctx) {
       /* уже закрыт */
     }
   }
-  function tunnelStart(kind) {
+  // localtunnel: постоянный адрес за кампанией (forge-….loca.lt). Одно приглашение на всю кампанию, и после обрыва туннеля
+  // игроки переподключаются сами. Адрес занят кем-то еще — сервер localtunnel выдаст случайный, ведущему об этом сказано
+  const ltFile = () => path.join(dirs().DATA, 'net-lt.json');
+  function ltSub() {
+    const all = readJSON(ltFile(), null) || {},
+      k = H.campId || '_';
+    if (!/^forge-[a-f0-9]{10}$/.test(all[k] || '')) {
+      all[k] = 'forge-' + crypto.randomBytes(5).toString('hex');
+      writeJSON(ltFile(), all);
+    }
+    return all[k];
+  }
+  // туннель упал сам: localtunnel поднимается заново с тем же адресом (паузы 2, 4, 8 … 60 с, до 8 попыток)
+  function tunnelRetry(kind, url) {
+    clearTimeout(H.tunT);
+    const n = (H.tunN = (H.tunN || 0) + 1);
+    if (n > 8 || !H.server) {
+      H.tunN = 0;
+      return ev('tunlost', { kind });
+    }
+    if (n === 1) ev('tunretry', { kind });
+    H.tunT = setTimeout(
+      () => {
+        if (!H.server || H.tunnel) return;
+        tunnelStart(kind, true)
+          .then(st => {
+            H.tunN = 0;
+            const now = st.tunnel && st.tunnel.url;
+            ev('tunback', { kind, url: now || '', changed: !!url && !!now && now !== url });
+          })
+          .catch(() => tunnelRetry(kind, url));
+      },
+      Math.min(60000, 2000 * 2 ** (n - 1))
+    );
+  }
+  function tunnelStart(kind, again) {
     if (!H.server) return Promise.reject(new Error('Сначала запусти сервер'));
+    if (!again) (clearTimeout(H.tunT), (H.tunN = 0));
     tunnelStop();
     const t = { kind, state: 'запуск', url: '' };
     H.tunnel = t;
@@ -894,8 +1044,9 @@ module.exports = function initNet(ctx) {
     const lost = () => {
       if (H.tunnel !== t) return;
       H.tunnel = null;
-      ev('tunlost', { kind });
       ev('host', { status: hostStatus() });
+      if (kind === 'localtunnel' && H.server) return tunnelRetry(kind, t.url);
+      ev('tunlost', { kind });
     };
     return new Promise((res, rej) => {
       if (kind === 'cloudflare') {
@@ -913,10 +1064,18 @@ module.exports = function initNet(ctx) {
         return;
       }
       if (kind === 'localtunnel') {
-        require('localtunnel')({ port: H.port })
+        require('localtunnel')({ port: H.port, subdomain: ltSub() })
           .then(lt => {
             t.lt = lt;
             lt.on('close', lost);
+            // ошибка связи туннеля без слушателя уронила бы сетевую часть: закрыть его, дальше — перезапуск
+            lt.on('error', () => {
+              try {
+                lt.close();
+              } catch (e) {
+                /* уже закрыт */
+              }
+            });
             res(done(lt.url));
           })
           .catch(e => fail(new Error('localtunnel: ' + e.message), rej));
@@ -1029,7 +1188,7 @@ module.exports = function initNet(ctx) {
       });
       return false;
     }
-    writeJSON(charPath(ch.id), { ...ch, netHost: C.http, ...(mine ? { netMine: true } : {}) });
+    writeJSON(charPath(ch.id), { ...ch, netHost: C.http, ...(C.run ? { netRun: C.run } : {}), ...(mine ? { netMine: true } : {}) });
     bump();
     return true;
   };
@@ -1057,8 +1216,11 @@ module.exports = function initNet(ctx) {
     if (m.t === 'welcome') {
       // ведущий принимает и шлет сжатые кадры
       ws._z = !!m.z && !process.env.VTT_NET_NOZ;
+      ws._cp = !!m.cp && !process.env.VTT_NET_NOCP;
       C.state = 'в игре';
       C.gm = m.gm;
+      // номер игровой сессии ведущего: та же — возврат (главный ведущий), другая — новая игра (главный игрок)
+      C.run = String(m.run || '');
       C.gmColor = colorOk(m.gmColor);
       if (m.name) C.name = String(m.name);
       if (m.color) C.color = colorOk(m.color) || C.color;
@@ -1090,9 +1252,16 @@ module.exports = function initNet(ctx) {
         (a, b) => (b.as === C.charId) - (a.as === C.charId) || String(b.x.updated || '').localeCompare(String(a.x.updated || ''))
       )[0];
       const myOwn = pick && pick.x;
-      if (myOwn) {
+      if (myOwn && C.run && myOwn.netMine && myOwn.netRun === C.run) {
+        // та же игровая сессия (вылет, переподключение, перезапуск приложения): главный ведущий — приходит его версия;
+        // правки без связи принимаются, только если ведущий персонажа не менял, иначе они остаются в истории версий
+        C.uploaded = pick.as;
+        C.autoUp = '';
+        C.charId = '';
+        send(ws, { t: 'pick', id: pick.as });
+      } else if (myOwn) {
         const copy = { ...myOwn, id: pick.as };
-        for (const k of ['netHost', 'netDirty', 'netMine']) delete copy[k];
+        for (const k of ['netHost', 'netDirty', 'netMine', 'netRun']) delete copy[k];
         C.uploaded = pick.as;
         // повторная отправка при подключении: без перехода на лист, ждущие запросы уходят снова
         C.autoUp = pick.as;
@@ -1375,7 +1544,7 @@ module.exports = function initNet(ctx) {
       });
       C.ws = ws;
       C.seen = Date.now();
-      ws.on('open', () => send(ws, { t: 'hello', v: VER, z: 1, pw: C.pw, name: C.name, color: C.color, key: C.key }));
+      ws.on('open', () => send(ws, { t: 'hello', v: VER, z: 1, cp: 1, pw: C.pw, name: C.name, color: C.color, key: C.key }));
       ws.on('ping', () => (C.seen = Date.now()));
       ws.on('message', (raw, isBin) => {
         C.seen = Date.now();
@@ -1384,6 +1553,12 @@ module.exports = function initNet(ctx) {
           m = JSON.parse(textOf(ws, raw, isBin));
         } catch (e) {
           return;
+        }
+        m = cpIn(ws, m, q => send(ws, q));
+        if (!m) return;
+        if (m.t === 'cpfull') {
+          const r = cpFull(ws, m);
+          return r && send(ws, r);
         }
         onClientMsg(m, ws, settle);
       });
@@ -1454,6 +1629,11 @@ module.exports = function initNet(ctx) {
     // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
     clearInterval(C.beat);
     C.beat = setInterval(() => {
+      // раз в минуту — сверка версии своего персонажа с ведущим (на случай потерянной рассылки)
+      if (C.ws && C.state === 'в игре' && C.charId && !C.inflight && !C.pending && Date.now() - (C.chk || 0) > 60000) {
+        C.chk = Date.now();
+        send(C.ws, { t: 'rev', id: C.charId, rev: C.rev });
+      }
       if (C.ws && Date.now() - C.seen > 45000)
         try {
           C.ws.terminate();
@@ -1465,6 +1645,8 @@ module.exports = function initNet(ctx) {
   }
   function clientLeave(quiet) {
     C.want = false;
+    // штатный выход: ведущий узнает, что игрок ушел сам, а не потерял связь
+    if (C.ws && C.state === 'в игре') send(C.ws, { t: 'leave' });
     for (const w of waiting.values()) {
       clearTimeout(w.t);
       w.rej(new Error('Связь с ведущим закрыта'));
@@ -1500,6 +1682,9 @@ module.exports = function initNet(ctx) {
   function forPlayers(d) {
     const o = { ...d };
     delete o.big;
+    // календарь кампании: скрытые от игроков события не уходят (их убирает и стол ведущего, table-cal.js)
+    if (o.cal && o.cal.t && Array.isArray(o.cal.t.events))
+      o.cal = { ...o.cal, t: { ...o.cal.t, events: o.cal.t.events.filter(e => e && !e.hid) } };
     if (o.scene && typeof o.scene === 'object') {
       const s = { ...o.scene };
       // игрокам не уходят: скрытые токены и слой ведущего, рисунки и зоны «только ведущему», ауры для ведущего;
@@ -1792,12 +1977,27 @@ module.exports = function initNet(ctx) {
       c.rev = rev + 1;
     }
   }
+  function charFlush() {
+    H.cqT = null;
+    const ids = H.cq || new Set();
+    H.cq = null;
+    if (!H.server) return;
+    for (const id of ids) {
+      const cur = readJSON(charPath(id));
+      if (cur) for (const x of H.clients.values()) if (x.ok && x.charId === id) send(x.ws, { t: 'char', c: pub(cur) });
+    }
+  }
   // персонаж сохранен в этом приложении
   function charSaved(c) {
     if (!c || !c.id) return;
     if (same.delete(c.id)) return;
-    // у ведущего: персонаж игрока поменялся — отправить игроку
-    if (H.server) for (const x of H.clients.values()) if (x.ok && x.charId === c.id) send(x.ws, { t: 'char', c: pub(c) });
+    // у ведущего: персонаж игрока поменялся — отправить игроку. Частые правки («+/−» подряд) копятся четверть секунды
+    // и уходят одной, последней версией с диска
+    if (H.server && [...H.clients.values()].some(x => x.ok && x.charId === c.id)) {
+      H.cq = H.cq || new Set();
+      H.cq.add(c.id);
+      if (!H.cqT) H.cqT = setTimeout(charFlush, 250);
+    }
     // у игрока: свой персонаж — ведущему; одна правка в пути, следующая ждет; без связи — уйдет после переподключения
     if (C.want && c.id === C.charId && c.netHost === C.http) {
       const copy = { ...c };
@@ -1840,7 +2040,12 @@ module.exports = function initNet(ctx) {
   }
 
   ipcMain.handle('net:hostStart', (e, o) => ((H.owner = e.sender), hostStart(o)));
-  ipcMain.handle('net:hostStop', () => hostStop());
+  ipcMain.handle('net:hostStop', () => hostStop(true));
+  // незакрытая сессия кампании (для вопроса «Продолжить или начать новую» при запуске игры)
+  ipcMain.handle('net:runInfo', (_, campId) => {
+    const r = runOpen(String(campId || ''));
+    return r ? { t: Number(r.t) || 0, seen: Number(r.seen) || 0 } : null;
+  });
   ipcMain.handle('net:status', () => ({ host: hostStatus(), client: clientStatus() }));
   // счетчики для экрана и проверок: у каждого игрока — задержка, КБ/с, сообщений, байт (на проводе и до сжатия), по типам
   ipcMain.handle('net:stats', () => ({
@@ -1934,7 +2139,7 @@ module.exports = function initNet(ctx) {
     const ch = readJSON(charPath(safeId(String(id || ''))));
     if (!ch || (ch.netHost && !ch.netMine)) return false;
     const copy = { ...ch };
-    for (const k of ['netHost', 'netDirty', 'netMine']) delete copy[k];
+    for (const k of ['netHost', 'netDirty', 'netMine', 'netRun']) delete copy[k];
     C.charId = '';
     C.uploaded = ch.id;
     send(C.ws, { t: 'upload', c: copy });

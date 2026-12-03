@@ -34,6 +34,7 @@ const PERMS = [
   ['party', 'Токен партии', 'Двигать токен «Партия» на столе'],
   ['loot', 'Общий инвентарь', 'Класть вещи в общий инвентарь партии и брать из него'],
   ['give', 'Передача', 'Передавать предметы другим персонажам'],
+  ['look', 'Имя и картинка', 'Менять имя и картинку токена своего персонажа'],
   ['pull', 'Сдвиг экранов', 'Метка с Shift переносит взгляд ведущего и других игроков к ней'],
   [
     'dmg',
@@ -103,7 +104,7 @@ const copyBtn = v =>
   `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}" title="Скопировать">${icon('copy')}Копировать</button>`;
 // приглашение одним текстом: что открыть, адрес и пароль
 const invBtn = v =>
-  `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}" title="Скопировать текст для игроков: что открыть, адрес и пароль">${icon('copy')}Приглашение</button>`;
+  `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}" title="Скопировать адрес и пароль для игроков">${icon('copy')}Приглашение</button>`;
 const camps = () => (G$.Lore ? G$.Lore.books().filter(b => b.kind === 'campaign') : []);
 
 // ---------- ведущий ----------
@@ -143,7 +144,7 @@ function hostHtml() {
           <p class="muted small">Ссылка работает, пока игра идет. При следующем запуске она будет новой.</p>`
         : HTM`<div class="row gap wrap">\
           <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''} title="Бесплатно, без регистрации">Cloudflare (рекомендую)</button>\
-          <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''} title="Запасной вариант, ничего скачивать не нужно">localtunnel (запасной)</button>\
+          <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''} title="Запасной вариант, без установки">localtunnel (запасной)</button>\
           <button type="button" class="btn ghost sm" data-nettun="ngrok"${busy ? ' disabled' : ''} title="Нужен установленный ngrok с входом в аккаунт">ngrok</button></div>\
           ${busy ? `<p class="muted small">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает за любым роутером: игроки подключаются по ссылке.</p>'}`
     }
@@ -169,7 +170,7 @@ function hostHtml() {
     <details class="net-more"><summary>Разрешения для всех игроков</summary>${permChips(def, '')}\
     <p class="muted small">Галочки у игрока выше меняют разрешения только ему. Разрешения запоминаются до следующей игры.</p></details>
     <h3>Партия</h3>
-    <p class="small">${hp.members.length ? hp.members.map(m => esc(m.name)).join(', ') : '<span class="muted">В партии пока никого: игроки добавляют своих персонажей сами.</span>'}</p>
+    <p class="small">${hp.members.length ? hp.members.map(m => esc(m.name)).join(', ') : '<span class="muted">В партии пока никого.</span>'}</p>
     <p class="muted small">Общий инвентарь: ${hp.stash.length ? hp.stash.map(x => esc(x.name) + (x.qty > 1 ? ' ×' + x.qty : '')).join(', ') : 'пусто'}. Положить, взять и убрать участника можно на столе — у токена «Партия».</p></section>`;
 }
 // что видят игроки: участники партии по именам и общий инвентарь (без лишних полей предметов)
@@ -215,6 +216,62 @@ function shareHtml() {
 let partyT = null;
 const fromSeen = {};
 const loreSeen = new Set();
+// у игрока: номера сессий, у которых в новой копии от ведущего появились или поменялись итоги (по сравнению с сохраненной копией).
+// Первая копия кампании — без списка: о ней говорит сообщение «Лор и хроника получены»
+function sessNews(nb) {
+  const old = G$.Lore && G$.Lore.book ? G$.Lore.book(nb.id) : null;
+  if (!old || !old.net) return [];
+  const was = new Map(((old.chron && old.chron.sess) || []).map(x => [x.id, x.html || ''])),
+    txt = h =>
+      String(h || '')
+        .replace(/<p><\/p>/g, '')
+        .trim();
+  return ((nb.chron && nb.chron.sess) || [])
+    .filter(x => x.status === 'played' && txt(x.html) && txt(x.html) !== txt(was.get(x.id)))
+    .map(x => x.n)
+    .sort((a, b) => a - b);
+}
+// ведущий закончил игру: идущая сессия хроники становится сыгранной (время прибавляется, как у «Закончить сессию»),
+// потом открывается черновик итогов. Нет идущей — берется последняя запланированная. Сохраненные итоги (без поля
+// «Заметки ведущего») уйдут игрокам вместе с хроникой при их следующем входе в игру (net-lore.js, раздел «Сессии и итоги»)
+async function endSession(campId) {
+  if (!G$.Lore || !G$.Recap) return;
+  await G$.Lore.ensure();
+  const B = G$.Lore.book(campId);
+  if (!B) return;
+  const S = (B.chron && B.chron.sess) || [],
+    byN = (a, b) => (b.n || 0) - (a.n || 0),
+    x = S.find(y => y.status === 'playing') || S.filter(y => y.status === 'planned').sort(byN)[0] || null,
+    since = (x && x.t0) || 0;
+  if (x) {
+    if (x.t0) x.min = (x.min || 0) + (Date.now() - x.t0) / 60000;
+    x.t0 = null;
+    x.status = 'played';
+    G$.Lore.save();
+    await G$.Lore.flush();
+  }
+  return G$.Recap.open({ dataset: { book: B.id, sess: x ? x.id : '__new', since: since || '' } });
+}
+// ведущий запустил игру: ближайшая запланированная сессия хроники становится идущей (с отметкой времени начала),
+// чтобы «Закончить игру» посчитал время. Уже идущая сессия (игра продолжается после вылета) только получает время начала.
+// Возвращает номер сессии или 0, если в хронике нечего отмечать
+async function startSession(campId) {
+  if (!G$.Lore) return 0;
+  try {
+    await G$.Lore.ensure();
+    const B = G$.Lore.book(campId),
+      S = (B && B.chron && B.chron.sess) || [],
+      x = S.find(y => y.status === 'playing') || S.filter(y => y.status === 'planned').sort((a, b) => (a.n || 0) - (b.n || 0))[0];
+    if (!x) return 0;
+    x.status = 'playing';
+    if (!x.t0) x.t0 = Date.now();
+    G$.Lore.save();
+    return x.n || 0;
+  } catch (e) {
+    console.error(e);
+    return 0;
+  }
+}
 // партия поменялась (стол ведущего или запрос игрока): игрокам — новое состояние
 function partyChanged() {
   if (!st.host.on) return;
@@ -506,7 +563,23 @@ async function onClick(e) {
       const campId = val('campId'),
         camp = camps().find(x => x.id === campId);
       remember({ campId, gmName: val('gmName'), gmColor: colVal('gmColor'), pw: val('pw'), port: val('port') || 30777 });
-      if (!val('pw') && !(await askOk('Запустить игру без пароля? Подключиться сможет любой, у кого есть ссылка.'))) return;
+      // без пароля спрашивается один раз на кампанию: ответ «Запустить» запоминается
+      const noPw = pref().noPw || {};
+      if (!val('pw') && !noPw[campId]) {
+        if (
+          !(await askOk('Запустить игру без пароля? Подключиться сможет любой, у кого есть ссылка. Для этой кампании я больше не спрошу.'))
+        )
+          return;
+        remember({ noPw: { ...noPw, [campId]: 1 } });
+      }
+      // незакрытая сессия кампании (ведущий вылетел или закрыл приложение, не закончив игру): продолжить или начать новую
+      const run = api.netRunInfo ? await api.netRunInfo(campId) : null;
+      const newRun =
+        !!run &&
+        !(await askOk(
+          `Прошлая сессия этой кампании не закончена (игра шла ${new Date(run.seen || run.t).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}). Продолжить ее? Тогда у вернувшихся игроков останется твоя версия их персонажей. Иначе начнется новая сессия, и главной будет версия игрока.`,
+          'Продолжить'
+        ));
       busy = 'Запуск…';
       draw();
       await api.netHostStart({
@@ -516,9 +589,11 @@ async function onClick(e) {
         color: colVal('gmColor'),
         campId,
         campName: camp ? camp.name : '',
+        newRun,
       });
       busy = '';
-      toast('Игра запущена. Дай игрокам адрес и пароль.');
+      const sn = await startSession(campId);
+      toast('Игра запущена. Дай игрокам адрес и пароль.' + (sn ? ` Сессия ${sn} в хронике отмечена как идущая.` : ''));
       await refresh();
       return partyChanged();
     }
@@ -546,9 +621,18 @@ async function onClick(e) {
     if (ds.netkick) return (await api.netKick(ds.netkick), refresh());
     if (ds.netpreset) return (await api.netPerms(ds.netpreset, null), refresh());
     if (ds.net === 'stop') {
-      if (!(await askOk('Закончить игру? Игроки отключатся.'))) return;
+      const camp = st.host.campId || '';
+      if (
+        !(await askOk(
+          'Закончить игру? Игроки отключатся, сессия закроется: при следующем входе главной станет версия игрока.' +
+            (camp ? ' Потом откроется черновик итогов сессии: игроки получат итоги при следующем входе в игру.' : '')
+        ))
+      )
+        return;
       await api.netHostStop();
-      return refresh();
+      await refresh();
+      if (camp) await endSession(camp);
+      return;
     }
     if (ds.net === 'table') return G$.go('table', st.host.campId ? { tableCamp: st.host.campId } : {});
     if (ds.net === 'join') {
@@ -677,6 +761,9 @@ const PATCH_FIELDS = [
   'tdec',
   'trapid',
   'elev',
+  // полоски 2 и 3 своего токена: { v, max }
+  'b2',
+  'b3',
 ];
 // значение поля из сети: числа, короткие строки без разметки, да/нет, пусто; объекты — из таких же значений (не глубже 2)
 function safeVal(v, depth = 0) {
@@ -694,6 +781,10 @@ function safeVal(v, depth = 0) {
   }
   return { ok: false };
 }
+// картинка токена от игрока: уменьшенная картинка с диска (data:image, не больше ~60 КБ) или файл из библиотеки приложения
+const imgOk = v =>
+  (v.length <= 62000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) ||
+  (v.length <= 200 && /^[\w\-./]+$/.test(v) && !v.includes('..') && !v.startsWith('/'));
 let netQ = Promise.resolve();
 const netQueue = fn => (netQ = netQ.then(fn).catch(err => console.error(err)));
 async function sceneOf(e) {
@@ -765,6 +856,21 @@ async function applyPatch(e) {
         else tk[k] = r.v;
         changed = true;
       }
+  }
+  // имя и картинка своего токена — с разрешением «Имя и картинка» (двигать токен для этого не нужно)
+  const mine = (e.charId && tk.charId === e.charId) || (tk.party && P.party);
+  if (e.f && mine && P.look) {
+    if (typeof e.f.name === 'string') {
+      const n = e.f.name.replace(/[<>]/g, '').trim().slice(0, 60);
+      if (n && n !== tk.name) {
+        tk.name = n;
+        changed = true;
+      }
+    }
+    if (typeof e.f.img === 'string' && e.f.img !== tk.img && imgOk(e.f.img)) {
+      tk.img = e.f.img;
+      changed = true;
+    }
   }
   if (e.init != null && own && sc.combat) {
     const r = (sc.combat.list || []).find(x => x.tid === tk.id);
@@ -900,13 +1006,21 @@ if (has())
     if (e.type === 'mark' && e.m) return G$.Table && G$.Table.mark && G$.Table.mark(e.m);
     // у игрока: лор и хроника кампании от ведущего
     if (e.type === 'lore' && e.book && G$.Lore && G$.Lore.putNet) {
-      G$.Lore.putNet(e.book, { gm: e.gm || '', host: e.host || '', t: Date.now() }).then(ok => {
-        if (!ok) toast(`У тебя есть своя книга с тем же номером, что кампания ведущего «${e.book.name}»: копию лора не сохраняю`, 'bad');
-        else if (!loreSeen.has(e.book.id)) {
-          loreSeen.add(e.book.id);
-          toast(`Лор и хроника кампании «${e.book.name}» получены — смотри в разделе «Лор»`);
-        }
-      });
+      let news = [];
+      G$.Lore.ensure()
+        .then(() => ((news = sessNews(e.book)), G$.Lore.putNet(e.book, { gm: e.gm || '', host: e.host || '', t: Date.now() })))
+        .then(ok => {
+          if (!ok) toast(`У тебя есть своя книга с тем же номером, что кампания ведущего «${e.book.name}»: копию лора не сохраняю`, 'bad');
+          else if (news.length) {
+            loreSeen.add(e.book.id);
+            toast(
+              `«${e.book.name}»: ${news.length > 1 ? 'добавлены итоги сессий ' : 'добавлены итоги сессии '}${news.join(', ')}. Смотри в разделе «Хроника»`
+            );
+          } else if (!loreSeen.has(e.book.id)) {
+            loreSeen.add(e.book.id);
+            toast(`Лор и хроника кампании «${e.book.name}» получены — смотри в разделе «Лор»`);
+          }
+        });
       return;
     }
     if (e.type === 'char') {
@@ -917,7 +1031,8 @@ if (has())
       }
       if (e.mine) {
         if (e.offline === 'sent') toast('Твои правки, сделанные вне игры, отправлены ведущему');
-        else if (e.offline === 'kept') toast('Ведущий тоже менял персонажа: остается его версия, твоя сохранена в истории версий', 'bad');
+        else if (e.offline === 'kept')
+          toast('Лист обновлен по игре: пока тебя не было, ведущий менял персонажа. Твоя версия сохранена в истории версий', 'bad');
         // игрок уже на столе ведущего: стол остается, лист открывается его действием (двойной щелчок по своему токену или «Персонажи»)
         else if (G$.state && G$.state.view === 'table')
           toast('Персонаж получен — лист открывается двойным щелчком по твоему токену или в «Персонажах»');
@@ -1016,11 +1131,18 @@ if (has())
       if (G$.state && G$.state.view === 'home' && G$.go) G$.go('home');
       return;
     }
-    if (e.type === 'leave') toast(`${e.name} отключился`);
+    if (e.type === 'leave')
+      toast(
+        e.bye ? `${e.name} вышел из игры` : `${e.name}: связь потеряна. Вернется в эту игру — главной останется твоя версия его персонажа`
+      );
     if (e.type === 'err') toast(e.text, 'bad');
     if (e.type === 'bye') toast(e.text, 'bad');
     if (e.type === 'tunlost')
       toast('Доступ через интернет закрылся: ссылка больше не работает. Открой его заново и дай игрокам новую ссылку.', 'bad');
+    if (e.type === 'tunretry') toast('Доступ через интернет оборвался. Поднимаю заново с той же ссылкой, игроки переподключатся сами');
+    if (e.type === 'tunback' && e.changed)
+      toast('Доступ через интернет снова открыт, но ссылка поменялась: прежняя занята. Дай игрокам новое приглашение', 'bad');
+    else if (e.type === 'tunback') toast('Доступ через интернет снова открыт, ссылка прежняя');
     if (e.type === 'perms' && st.client.on && st.client.perms) toast('Ведущий поменял твои разрешения');
     if (e.type === 'cfdl') {
       cfPct = e.pct;
