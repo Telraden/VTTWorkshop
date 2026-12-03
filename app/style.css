@@ -391,6 +391,13 @@ body[data-sheet] { background: var(--sh-bg); }
 .gu-mod { display: grid; grid-template-columns: auto 1fr 9rem 1fr auto; gap: .4rem; align-items: center; margin-bottom: .3rem; }
 .gu-r .btn { width: 100%; margin-top: .4rem; } .gu-r h3 { margin-top: .8rem; } .danger-t { color: var(--bad) !important; }
 .gu-empty { display: grid; place-items: center; min-height: 40vh; }
+/* мастерская: расы, классы, шаблоны — разделы описания, состав, карточка предпросмотра */
+.gu-sec { display: grid; grid-template-columns: 1fr auto; gap: .3rem; margin-bottom: .5rem; } .gu-sec textarea { grid-column: 1 / -1; }
+.gu-parts { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .3rem; }
+.gu-parts li { display: grid; grid-template-columns: minmax(8rem, 1.2fr) 5.5rem 1fr auto; gap: .4rem; align-items: center; }
+.gu-parts li.muted { display: block; } .gu-parts .f.sm { margin: 0; font-size: .75rem; } .gu-parts .f.sm input { width: 100%; }
+.gu-card { padding: .8rem 1rem; background: var(--pan2); border: 1px solid var(--ln); border-radius: var(--r-sm, 8px); }
+.gu-card h4 { margin: 0 0 .2rem; } .gu-card p { text-align: justify; }
 @media (max-width: 1100px) { .gu { grid-template-columns: 1fr; } .gu-l, .gu-r { position: static; max-height: none; } }
 
 
@@ -890,8 +897,16 @@ button.pal-i { cursor: pointer; }
 .top .btn.ghost.warn { border-color: var(--bad); color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; }
 /* галерея готовых рамок токена */
 .tk-fr { margin-top: .6rem; } .tk-fr h4 { margin: .7rem 0 .35rem; font-size: .8rem;  color: var(--mu); }
-.tk-frg { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: .4rem; }
-.tk-fri { display: grid; gap: .15rem; justify-items: center; padding: .35rem .2rem; background: var(--pan2); border: 1px solid var(--ln); border-radius: 8px; font-size: .8rem; color: var(--mu); line-height: 1.15; }
+/* группы рамок сворачиваются: заголовок со стрелкой */
+.tk-frd > summary { display: flex; align-items: center; gap: .35rem; margin: .7rem 0 .35rem; font-size: .8rem; font-weight: 600; color: var(--mu); cursor: pointer; list-style: none; }
+.tk-frd > summary::-webkit-details-marker { display: none; }
+.tk-frd > summary::before { content: '▸'; display: inline-block; width: .8rem; transition: transform .15s; }
+.tk-frd[open] > summary::before { transform: rotate(90deg); }
+.tk-frd > summary small { font-weight: 400; opacity: .7; } .tk-frd > summary:hover { color: var(--tx, inherit); }
+.tk-frg { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: .4rem; }
+/* подпись плитки не выходит за края: длинное слово переносится по слогам, плитки одной ширины */
+.tk-fri { display: grid; grid-template-rows: auto 1fr; gap: .15rem; justify-items: center; align-items: center; min-width: 0; padding: .35rem .25rem; background: var(--pan2); border: 1px solid var(--ln); border-radius: 8px; font-size: .75rem; color: var(--mu); line-height: 1.15; }
+.tk-fri span { max-width: 100%; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
 .tk-fri img { width: 3.6rem; height: 3.6rem; } .tk-fri:hover { border-color: var(--ac); } .tk-fri.on { border-color: var(--ac); color: var(--ac); box-shadow: 0 0 0 1px var(--ac) inset; }
 .tk-fr input[type=search] { flex: 1; min-width: 8rem; width: auto; }
 .tk-rng .row { align-items: center; } .tk-num { width: 4.6rem; padding: .1rem .3rem; margin-left: auto; } .tk-rng .x { width: 1.7rem; height: 1.7rem; }
@@ -1238,6 +1253,16 @@ main:has(.home) { max-width: 1480px; }
 .home > section:not(:first-child) .tiles .sys > svg.i { width: 1.3rem; height: 1.3rem; }
 .home > section:not(:first-child) .tiles .sys small { color: var(--c-text-2); font-size: .85rem; line-height: 1.35; }
 .home > section:not(:first-child) h2 { font-size: 1.1rem; margin-bottom: .4rem; }
+/* главное — 4 крупные плитки; «Инструменты» сворачиваются */
+.home > section .tiles.h-main .sys { border-color: var(--c-line); background: var(--c-panel-1); padding: .65rem .7rem; }
+.home > section .tiles.h-main .sys > svg.i { width: 1.6rem; height: 1.6rem; }
+.home > section .tiles.h-main .sys b { font-size: 1.02rem; }
+.home .h-tools > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .4rem; }
+.home .h-tools > summary::-webkit-details-marker { display: none; }
+.home .h-tools > summary::after { content: '▾'; color: var(--c-text-3); transition: transform .15s; }
+.home .h-tools:not([open]) > summary::after { transform: rotate(-90deg); }
+.home .h-tools > summary h2 { margin: 0; }
+.home .h-tools[open] > summary { margin-bottom: .4rem; }
 /* список персонажей плотнее: строка, а не карточка */
 /* без overflow: hidden — иначе меню кампании у нижних строк обрезается; углы скругляются у крайних строк */
 .home .clist { display: grid; gap: 0; border: 1px solid var(--c-line); border-radius: var(--r-md); }
@@ -3367,25 +3392,26 @@ body.mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .t
 body.mat .mdl-b {
   border-image: url('assets/ui/hq/frame-window.webp') 290 / 29px / 6px stretch;
 }
-/* заголовок модального окна на рисованной плашке (темная тема): концы с орнаментом, середина тянется */
+/* заголовок модального окна на рисованной плашке (темная тема): концы с орнаментом, середина тянется.
+   Плашка одной высоты (--plate-h), текст по центру по вертикали, поля слева и справа равные (--plate-pad);
+   заголовок в одну строку, длинный — с многоточием (целиком — в подсказке) */
 :root:not([data-theme='light']) body.mat .mdl-b > h2 {
   border: 0 solid transparent;
-  border-image: url('assets/ui/hq/title-bar.webp') 0 440 fill / 0 50px / 0 stretch;
+  border-image: url('assets/ui/hq/title-bar.webp') 0 440 fill / 0 38px / 0 stretch;
   background: none;
-  min-height: 38px;
-  display: flex;
-  align-items: center;
-  padding: 0.35rem 3.6rem 0.35rem 3.4rem;
-  margin: 0 2.2rem 0.8rem 0;
-  /* плашка не растягивается в высоту: заголовок в одну строку, длинный — с многоточием (целиком — в подсказке) */
+  display: block;
+  box-sizing: border-box;
+  height: var(--plate-h);
+  min-height: 0;
+  line-height: var(--plate-h);
+  padding: 0 var(--plate-pad);
+  margin: 0 calc(var(--plate-h) + 0.4rem) var(--frame-gap) 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: block;
-  line-height: 28px;
   color: #e6f4fa;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-  font-size: 1.08rem;
+  font-size: 1rem;
 }
 /* полка быстрых действий на столе: рисованная рамка с ромбами по бокам */
 body.mat .tb-hot {
@@ -3429,16 +3455,24 @@ body.mat .tb-hot {
   line-height: 12px;
   font-size: 11px;
 }
-/* рамки тоньше, чтобы не было громоздко */
+/* рамка окна: толщина рисунка (--frame) и отступ текста от него (--frame-gap) — одно правило на все стороны,
+   чтобы текст не налезал на рамку и стоял ровно: сверху = снизу, слева = справа */
 body.mat .mdl-b {
-  border-image-width: 20px;
+  --frame: 20px;
+  --frame-gap: 8px;
+  --plate-h: 32px;
+  --plate-pad: 2.6rem;
+  border-image-width: var(--frame);
   border-image-outset: 4px;
+  padding: calc(var(--frame) + var(--frame-gap));
 }
-:root:not([data-theme='light']) body.mat .mdl-b > h2 {
-  border-image-width: 0 38px;
-  min-height: 30px;
-  padding: 0.2rem 2.8rem 0.2rem 2.6rem;
-  font-size: 1rem;
+/* крестик закрытия — по центру плашки заголовка, справа на том же отступе от рамки */
+body.mat .mdl-b > .mdl-x {
+  right: calc(var(--frame) + var(--frame-gap));
+}
+:root:not([data-theme='light']) body.mat .mdl-b > .mdl-x {
+  top: calc(var(--frame) + var(--frame-gap) + var(--plate-h) / 2);
+  transform: translateY(-50%);
 }
 
 /* ============================================================================================
@@ -3570,11 +3604,8 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .net-csw.on, .net-csw:hover { border-color: var(--c-text, #e6f4fa); }
 .net-csw:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 .ch-act { margin-top: 0.35rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
-/* стол игрока в сетевой игре: инструменты и кнопки ведущего скрыты (права проверяет и ведущий) */
-.tb.netp :is([data-ttool='draw'], [data-ttool='walls'], [data-ttool='light'], [data-ttool='sound'], [data-ttool='fog'], [data-ttool='note']),
-.tb.netp .tb-rail [data-ttab='music'], .tb.netp .tb-rail .tb-rsep,
-.tb.netp .tb-top :is([data-tscq], [data-tui='left'], [data-tcurtain], [data-tplayer], [data-tov]),
-.tb.netp .tb-top label:has(#tbFog), .tb.netp .tb-top label:has(#tbPrev),
+/* стол игрока в сетевой игре: кнопки и инструменты ведущего не рисуются (can() в table-state.js); карточка пустой сцены и
+   панель «Добавить на сцену» — тоже ведущего */
 .tb.netp .tb-first, .tb.netp .tb-l { display: none !important; }
 .tb.netp .tb-scb { pointer-events: none; }
 .tb.netp .tb-scb::after { content: '· стол ведущего'; margin-left: 0.4rem; color: var(--c-text-2, var(--mu)); font-weight: 400; font-size: 0.85em; }
@@ -3597,6 +3628,10 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .snd-r { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem; gap: 0.5rem; align-items: center; min-width: 0; flex: 1; }
 .snd-r input[type='range'] { width: 100%; min-width: 0; margin: 0; }
 .snd-pc { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--c-text-2, var(--mu)); }
+/* ввод числа по щелчку (numEdit в u-base.js): число у ползунка — как кнопка, поле на его месте */
+[data-numed] { cursor: text; border-radius: var(--r-sm, 6px); padding: 0 0.15rem; }
+[data-numed]:hover, [data-numed]:focus-visible { color: var(--c-text, inherit); background: rgba(120, 200, 230, 0.12); outline: none; }
+.num-ed { font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; padding: 0.05rem 0.3rem; min-width: 0; box-sizing: border-box; }
 /* «Ваш ход» у игрока: крупно по центру стола, гаснет сама */
 .tb-turn { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; display: grid; justify-items: center; gap: 0.2rem; padding: 0.9rem 2.2rem; border: 1px solid var(--ac); border-radius: var(--r-md, 10px); background: color-mix(in srgb, var(--pan2, #0d1a24) 88%, transparent); box-shadow: 0 0 32px color-mix(in srgb, var(--ac) 40%, transparent); animation: tbTurn 2.6s ease forwards; }
 .tb-turn b { font-size: 2.2rem; letter-spacing: 0.02em; color: var(--ac); } .tb-turn small { color: var(--mu); }
@@ -3632,3 +3667,15 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
   .tb-aft td:nth-child(3), .tb-aft td:nth-child(4) { grid-column: 1 / -1; }
   .tb-aft select { max-width: none; width: 100%; }
 }
+/* пакетный импорт персонажей (home.js importBatch): ход, сводка по группам */
+.himpb .hb-bar { width: 100%; height: 8px; }
+.himpb .hb-prog { overflow-wrap: anywhere; min-height: 1.4em; }
+.himpb .hb-sum { margin: .3rem 0 .6rem; }
+.himpb h3 { margin: .8rem 0 .2rem; font-size: 1rem; }
+.himpb .hb-res { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
+.himpb .hb-res li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--c-line); }
+.himpb .hb-t { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.himpb .hb-note { display: block; color: var(--muted, #8fa3b3); }
+.himpb .hb-bad .hb-note { color: var(--bad); }
+.himpb .hb-dup .hb-note { color: var(--warn); }
+.himpb .hb-foot { margin-top: .8rem; }

@@ -2,7 +2,8 @@ import { G$, reg } from './reg.js';
 import { HTM, $, clone, esc, icon, toast, uid, askOk } from './util.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Gurps: () => Gurps });
-// Мастерская GURPS: свои черты, навыки, заклинания и снаряжение в формате GCS 5.
+// Мастерская GURPS: свои черты, навыки, заклинания и снаряжение в формате GCS 5; расы, классы и шаблоны — наборы этих записей
+// с описанием (вводный абзац и разделы, как у рас АвПП) и предпросмотром карточки.
 // Выгрузка: шаблон .gct и персонаж .gcs (их принимает gmentor), библиотеки GCS .adq/.skl/.spl/.eqp.
 // VTT Workshop © Sardor Isakhodjaev
 const Gurps = (() => {
@@ -11,7 +12,22 @@ const Gurps = (() => {
     ['skill', 'Навыки'],
     ['spell', 'Заклинания'],
     ['equip', 'Снаряжение'],
+    ['race', 'Расы'],
+    ['class', 'Классы'],
+    ['tpl', 'Шаблоны'],
   ];
+  // наборы: раса, класс, шаблон — одно устройство, разный тип
+  const PACK = new Set(['race', 'class', 'tpl']);
+  const ONE = { trait: 'Черта', skill: 'Навык', spell: 'Заклинание', equip: 'Предмет', race: 'Раса', class: 'Класс', tpl: 'Шаблон' };
+  const EMPTY = {
+    trait: 'Здесь пока нет черт',
+    skill: 'Здесь пока нет навыков',
+    spell: 'Здесь пока нет заклинаний',
+    equip: 'Здесь пока нет снаряжения',
+    race: 'Здесь пока нет рас',
+    class: 'Здесь пока нет классов',
+    tpl: 'Здесь пока нет шаблонов',
+  };
   const TRAIT_TAGS = [
     ['Advantage', 'Преимущество'],
     ['Disadvantage', 'Недостаток'],
@@ -333,6 +349,19 @@ const Gurps = (() => {
   }
   function blank(k) {
     const id = uid();
+    if (PACK.has(k))
+      return {
+        id,
+        kind: k,
+        name: 'Новый ' + ONE[k].toLowerCase(),
+        reference: '',
+        faction: '',
+        classes: '',
+        intro: '',
+        secs: [],
+        parts: [],
+        notes: '',
+      };
     if (k === 'trait')
       return {
         id,
@@ -397,8 +426,127 @@ const Gurps = (() => {
       tagsText: '',
     };
   }
+  // стоимость набора — сумма очков его частей (очки части можно поправить в самом наборе)
+  const packCost = it => (it.parts || []).reduce((n, x) => n + (Number(x.pts) || 0), 0);
   const costLabel = it =>
-    it.kind === 'trait' ? `${traitCost(it)} оч.` : it.kind === 'equip' ? `$${it.value || 0}` : `${skillPts(it)} оч.`;
+    PACK.has(it.kind)
+      ? `${packCost(it)} оч.`
+      : it.kind === 'trait'
+        ? `${traitCost(it)} оч.`
+        : it.kind === 'equip'
+          ? `$${it.value || 0}`
+          : `${skillPts(it)} оч.`;
+  // очки записи мастерской или библиотеки, если они известны; иначе 0 — впишешь в наборе
+  function ptsOf(x, k, fromLib) {
+    if (!fromLib) return k === 'trait' ? traitCost(x) : k === 'equip' ? 0 : skillPts(x);
+    const c = x.calc && Number(x.calc.points);
+    if (Number.isFinite(c)) return c;
+    // черта с уровнями: база плюс цена уровня (уровней в библиотеке нет — считается один)
+    const lv = x.can_level || x.points_per_level ? Number(x.levels) || 1 : 0;
+    return (Number(x.base_points ?? x.points) || 0) + lv * (Number(x.points_per_level) || 0);
+  }
+  // карточка набора: так же, как раса в компендиуме и у мастера персонажа
+  function packCard(it) {
+    const by = k => (it.parts || []).filter(x => x.kind === k);
+    const meta = [ONE[it.kind], it.faction, `${packCost(it)} оч.`, it.kind === 'race' && it.classes ? 'классы: ' + it.classes : '']
+      .filter(Boolean)
+      .map(esc)
+      .join(' · ');
+    const list = (title, R) =>
+      R.length
+        ? `<h5 class="av-rh">${title}</h5><ul class="cp-ul">${R.map(
+            x => `<li>${esc(x.name)}${x.pts ? ` [${x.pts}]` : ''}${x.note ? ' — ' + esc(x.note) : ''}</li>`
+          ).join('')}</ul>`
+        : '';
+    return HTM`<div class="gu-card av-rlore"><h4>${esc(it.name)}</h4><p class="muted small">${meta}</p>${
+      it.intro ? `<p>${esc(it.intro)}</p>` : '<p class="muted small">Вводный абзац пока не написан.</p>'
+    }${(it.secs || [])
+      .filter(x => x[0] || x[1])
+      .map(x => `<h5 class="av-rh">${esc(x[0])}</h5><p class="small">${esc(x[1])}</p>`)
+      .join('')}${list('Черты', by('trait'))}${list('Навыки', by('skill'))}${list('Заклинания', by('spell'))}${list(
+      'Снаряжение',
+      by('equip')
+    )}</div>`;
+  }
+  function packEditor(it) {
+    const KL = { trait: 'черта', skill: 'навык', spell: 'заклинание', equip: 'предмет' };
+    return HTM`<div class="grid2">${fld('Название', 'name', it)}${fld('Ссылка на книгу', 'reference', it, 'text', 'placeholder="B40, MA43"')}      ${fld('Фракция или сторона', 'faction', it, 'text', 'placeholder="например, Альянс"')}${
+      it.kind === 'race' ? fld('Разрешенные классы через запятую', 'classes', it) : ''
+    }</div>
+      <label class="f">Вводный абзац<textarea data-g="intro" rows="4" placeholder="Кто это, откуда, чем известны — двумя-тремя предложениями">${esc(it.intro || '')}</textarea></label>
+      <h4>Разделы описания</h4>
+      <div class="gu-secs">${(it.secs || [])
+        .map(
+          (x, i) =>
+            `<div class="gu-sec"><input data-gs="${i}" data-k="0" value="${esc(x[0] || '')}" placeholder="Заголовок, например «Облик»"><button type="button" class="x" data-gsdel="${i}" title="Убрать раздел">×</button><textarea data-gs="${i}" data-k="1" rows="3">${esc(x[1] || '')}</textarea></div>`
+        )
+        .join('')}</div>
+      <button type="button" class="btn ghost sm" data-gsadd="1">${icon('plus')}Раздел</button>
+      <h4>Состав</h4>
+      <ul class="gu-parts">${
+        (it.parts || [])
+          .map(
+            (x, i) =>
+              `<li><span><b>${esc(x.name)}</b> <small class="muted">${KL[x.kind] || ''}${x.src === 'b' ? ' · библиотека' : ' · мастерская'}</small></span><label class="f sm">Очков<input type="number" data-gp="${i}" data-k="pts" value="${esc(x.pts ?? '')}"></label><input data-gp="${i}" data-k="note" value="${esc(x.note || '')}" placeholder="Пояснение одной строкой"><button type="button" class="x" data-gwdel="${i}" title="Убрать из состава">×</button></li>`
+          )
+          .join('') || '<li class="muted">Состав пуст. Добавь черты, навыки, заклинания или снаряжение.</li>'
+      }</ul>
+      <button type="button" class="btn ghost sm" data-gwadd="1">${icon('plus')}Добавить в состав</button>
+      <h4>Предпросмотр</h4>${packCard(it)}`;
+  }
+  // выбор части набора: записи мастерской и библиотеки GURPS
+  function pickPart(it) {
+    const R = G$.Rules;
+    if (!R || !R.modal) return;
+    let pk = 'trait';
+    const box = R.modal(
+      HTM`<h2>Добавить в состав</h2><div class="row gap"><select class="gu-pk" aria-label="Вид записи">${KINDS.filter(([k]) => !PACK.has(k))
+        .map(([k, n]) => `<option value="${k}">${n}</option>`)
+        .join(
+          ''
+        )}</select><input type="search" class="gu-bq" placeholder="Поиск по названию" aria-label="Поиск по названию"></div><ul class="gu-bl"></ul>`,
+      'wide'
+    );
+    const ul = box.querySelector('.gu-bl'),
+      qi = box.querySelector('.gu-bq'),
+      ks = box.querySelector('.gu-pk');
+    const paint = () => {
+      const s = qi.value.trim().toLowerCase(),
+        mine = lib.items.filter(x => x.kind === pk && (!s || x.name.toLowerCase().includes(s))).slice(0, 60),
+        base = (BASE[pk] || []).filter(x => !s || baseName(x).toLowerCase().includes(s)).slice(0, 120);
+      ul.innerHTML =
+        mine
+          .map(
+            x =>
+              `<li><button type="button" data-gpw="${esc(x.id)}"><b>${esc(x.name)}</b><small class="muted">мастерская · ${costLabel(x)}</small></button></li>`
+          )
+          .join('') +
+          base
+            .map(
+              x =>
+                `<li><button type="button" data-gpb="${esc(x.id)}"><b>${esc(baseName(x))}</b><small class="muted">библиотека${x.reference ? ' · ' + esc(x.reference) : ''}</small></button></li>`
+            )
+            .join('') || '<li class="muted">Ничего не найдено.</li>';
+    };
+    paint();
+    qi.addEventListener('input', paint);
+    ks.addEventListener('change', () => ((pk = ks.value), paint()));
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-gpw],[data-gpb]');
+      if (!b) return;
+      const w = b.dataset.gpw && lib.items.find(x => x.id === b.dataset.gpw),
+        o = b.dataset.gpb && (BASE[pk] || []).find(x => x.id === b.dataset.gpb);
+      if (!w && !o) return;
+      (it.parts = it.parts || []).push(
+        w
+          ? { kind: pk, src: 'w', id: w.id, name: w.name, pts: ptsOf(w, pk, false) }
+          : { kind: pk, src: 'b', id: o.id, name: baseName(o), pts: ptsOf(o, pk, true) }
+      );
+      save();
+      toast(`Добавлено: ${w ? w.name : baseName(o)}`);
+      draw();
+    });
+  }
 
   // ---------- интерфейс ----------
   const fld = (l, k, it, type = 'text', extra = '') =>
@@ -411,7 +559,12 @@ const Gurps = (() => {
       </select>\
       </label>`;
   function editor(it) {
-    if (!it) return `<div class="gu-empty"><p class="muted">Выбери запись слева или создай новую.</p></div>`;
+    if (!it)
+      return `<div class="gu-empty"><p class="muted">Выбери запись в списке слева или создай новую кнопкой «${ONE[kind]}».</p></div>`;
+    if (PACK.has(it.kind))
+      return HTM`<div class="gu-head"><h3>${esc(it.name)}</h3><span class="gu-cost">${costLabel(it)}</span></div>${packEditor(it)}
+      <label class="f">Заметки<textarea data-g="notes" rows="2">${esc(it.notes || '')}</textarea></label>
+      <div class="row gap"><button type="button" class="btn ghost sm" data-gdup="1">${icon('copy')}Копировать</button>      <button type="button" class="btn ghost sm danger-t" data-gdel="1">${icon('delete')}Удалить</button></div>`;
     const common = `<div class="grid2">${fld('Название', 'name', it)}${fld(
       'Ссылка на книгу',
       'reference',
@@ -521,10 +674,12 @@ const Gurps = (() => {
       </nav>
         \
       <div class="row gap">\
-      <input id="gq" placeholder="Поиск" value="${esc(q)}"><button type="button" class="btn sm" data-gnew="1">${icon('plus')}${
-        { trait: 'Черта', skill: 'Навык', spell: 'Заклинание', equip: 'Предмет' }[kind]
+      <input id="gq" placeholder="Поиск" aria-label="Поиск" value="${esc(q)}"><button type="button" class="btn sm" data-gnew="1">${icon('plus')}${ONE[kind]}\
+      </button>${
+        PACK.has(kind)
+          ? ''
+          : `<button type="button" class="btn ghost sm" data-gtpl="1" title="Взять готовую запись из библиотеки как основу">${icon('copy')}Из библиотеки…</button>`
       }\
-      </button><button type="button" class="btn ghost sm" data-gtpl="1" title="Взять готовую запись из библиотеки как основу">${icon('copy')}Из библиотеки…</button>\
       </div>
         <ul class="gu-list">${
           list
@@ -543,7 +698,10 @@ const Gurps = (() => {
                   }</small>\
                   </button></li>`
             )
-            .join('') || '<li class="muted">Пусто. Создай запись кнопкой «+» или импортируй файл GCS.</li>'
+            .join('') ||
+          `<li class="muted">${EMPTY[kind]}. ${
+            PACK.has(kind) ? `Создай первую кнопкой «${ONE[kind]}».` : `Создай первую кнопкой «${ONE[kind]}» или загрузи файл GCS справа.`
+          }</li>`
         }\
       </ul>
         \
@@ -552,18 +710,19 @@ const Gurps = (() => {
       </div></aside>
       <section class="gu-c blk">${editor(it)}</section>
       <aside class="gu-r blk"><h3>Экспорт</h3>\
-      <p class="muted">Отмечено: <b>${nsel}</b>. Если ничего не отмечено, экспортируется текущий раздел целиком.</p>
-        <button type="button" class="btn" data-gex="gct">${icon('export')}Шаблон GCS (.gct)</button>\
-      <p class="muted small">В gmentor: «Загрузить файл поверх текущего персонажа», либо в GCS как шаблон.</p>
-        <button type="button" class="btn ghost" \
-      data-gex="merge">${icon('character')}Добавить в персонажа (.gcs)</button>\
-      <p class="muted small">Открой файл .gcs персонажа: отмеченные записи добавятся к нему и сохранятся в новый файл.</p>
-        <button type="button" class="btn ghost" data-gex="lib">${icon('package')}Библиотека \
-      GCS</button>\
-      <p class="muted small">Файл библиотеки текущего раздела: .adq, .skl, .spl или .eqp.</p>
+      <p class="muted">Выбрано: <b>${nsel}</b>. Без выбора выгружается весь раздел.</p>${
+        PACK.has(kind)
+          ? '<p class="muted small">Расы, классы и шаблоны пока не выгружаются в файл: это следующий этап.</p>'
+          : HTM`<button type="button" class="btn" data-gex="gct">${icon('export')}Шаблон GCS (.gct)</button>\
+            <p class="muted small">В gmentor открой его через «Загрузить файл поверх текущего персонажа», в GCS — как шаблон.</p>
+        <button type="button" class="btn ghost" data-gex="merge">${icon('character')}Добавить в персонажа (.gcs)</button>\
+            <p class="muted small">Выбери файл персонажа: записи добавятся к нему, результат сохранится новым файлом.</p>
+        <button type="button" class="btn ghost" data-gex="lib">${icon('package')}Библиотека GCS</button>\
+            <p class="muted small">Только этот раздел: .adq, .skl, .spl или .eqp.</p>`
+      }
         <h3>Импорт</h3>\
-      <button type="button" class="btn ghost" data-gimp="1">${icon('import')}Из файла GCS</button><p class="muted small">.gcs, .gct, .adq, .skl, .spl, .eqp \
-      — записи попадут в мастерскую для правки.</p>\
+      <button type="button" class="btn ghost" data-gimp="1">${icon('import')}Из файла GCS</button><p class="muted small">.gcs, .gct, .adq, .skl, .spl, .eqp. \
+      Записи появятся в мастерской, их можно править.</p>\
       </aside></div>`;
   }
   function picked(kinds) {
@@ -749,6 +908,22 @@ const Gurps = (() => {
         save();
         return draw();
       }
+      if (b.dataset.gsadd && it) {
+        (it.secs = it.secs || []).push(['', '']);
+        save();
+        return draw();
+      }
+      if (b.dataset.gsdel && it) {
+        it.secs.splice(Number(b.dataset.gsdel), 1);
+        save();
+        return draw();
+      }
+      if (b.dataset.gwadd && it) return pickPart(it);
+      if (b.dataset.gwdel && it) {
+        it.parts.splice(Number(b.dataset.gwdel), 1);
+        save();
+        return draw();
+      }
       if (b.dataset.gmadd && it) {
         (it.mods = it.mods || []).push({ name: '', adj: '+10%', on: true });
         save();
@@ -761,6 +936,12 @@ const Gurps = (() => {
       }
       if (b.dataset.gex) return exportAs(b.dataset.gex);
       if (b.dataset.gimp) return importFile();
+    };
+    // набор: после правки поля обновляются только карточка и сумма, без перерисовки (фокус и щелчок по кнопке не теряются)
+    const packFresh = it => {
+      const c = $('.gu-card', root);
+      if (c) c.outerHTML = packCard(it);
+      for (const el of [$('.gu-cost', root), $('.gu-list li.on small', root)]) if (el) el.textContent = costLabel(it);
     };
     const onField = (e, final) => {
       const t = e.target,
@@ -787,6 +968,20 @@ const Gurps = (() => {
         save();
         return draw();
       }
+      // разделы описания и состав набора: текст пишется сразу, карточка и сумма — по выходу из поля
+      if (t.dataset.gs !== undefined) {
+        it.secs[Number(t.dataset.gs)][Number(t.dataset.k)] = t.value;
+        save();
+        if (final) packFresh(it);
+        return;
+      }
+      if (t.dataset.gp !== undefined) {
+        const x = it.parts[Number(t.dataset.gp)];
+        x[t.dataset.k] = t.dataset.k === 'pts' ? (t.value === '' ? '' : Number(t.value)) : t.value;
+        save();
+        if (final) packFresh(it);
+        return;
+      }
       if (t.dataset.gm !== undefined) {
         const m = it.mods[Number(t.dataset.gm)];
         m[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
@@ -805,6 +1000,7 @@ const Gurps = (() => {
         it[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
         save();
         if (t.tagName === 'SELECT' || t.type === 'checkbox') return draw();
+        if (final && PACK.has(it.kind)) packFresh(it);
         const c = $('.gu-cost', root);
         if (c) c.textContent = costLabel(it);
         const li = $('.gu-list li.on small', root);
