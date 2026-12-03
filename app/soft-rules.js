@@ -10,9 +10,9 @@ import { askOk, toast } from './util.js';
 // или «Отвязать от шаблона», никогда не глухой запрет.
 // VTT Workshop © Sardor Isakhodjaev
 const MODES = {
-  soft: 'Мягко: предупреждать, но не мешать',
-  strict: 'Строго: спрашивать «Все равно?» перед нарушением',
-  off: 'Выкл: правила не проверять',
+  soft: 'Мягко',
+  strict: 'Строго',
+  off: 'Выкл',
 };
 const mode = c => {
   const own = c && c.data && c.data.rulesMode;
@@ -24,13 +24,13 @@ const mode = c => {
 async function ok(c, text, okText = 'Продолжить') {
   const m = mode(c);
   if (m === 'off') return true;
-  if (m === 'strict') return askOk(`${String(text).replace(/[.\s]+$/, '')}. Продолжить все равно?`, okText);
-  toast(`${text} Не по правилам, но так можно.`);
+  if (m === 'strict') return askOk(`${String(text).replace(/[.\s]+$/, '')}. Продолжить?`, okText);
+  toast(`${text} Не по правилам.`);
   return true;
 }
 // то же без вопроса (синхронные места): строго — тоже только сообщение, мягко — сообщение, выкл — молчит
 function note(c, text) {
-  if (mode(c) !== 'off') toast(`${text} Не по правилам, но так можно.`);
+  if (mode(c) !== 'off') toast(`${text} Не по правилам.`);
 }
 // замечания проверки правил для бейджа и окна: выкл — пусто
 const filter = (c, fails) => (mode(c) === 'off' ? [] : fails);
@@ -46,7 +46,9 @@ function unlink(rec) {
   return true;
 }
 const select = (c, attr = 'data-rmode') =>
-  `<label class="f" title="Что делать, когда запись или значение не по правилам">Строгость правил<select ${attr}="1">${Object.entries(MODES)
+  `<label class="f" title="Мягко: только предупредить. Строго: спросить перед нарушением. Выкл: не проверять.">Строгость<select ${attr}="1">${Object.entries(
+    MODES
+  )
     .map(([k, n]) => `<option value="${k}"${mode(c) === k ? ' selected' : ''}>${n}</option>`)
     .join('')}</select></label>`;
 const Soft = { MODES, mode, ok, note, filter, set, unlink, select };

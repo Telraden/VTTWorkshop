@@ -158,7 +158,7 @@ function wizard(root, sys, c, save, rerender) {
               <div>${esc(s.text)}</div>\
               </div>`
         )
-        .join('') || '<p class="muted">Пока нет.</p>'
+        .join('') || '<p class="muted">Трюков пока нет. Отметь примеры из книги ниже или придумай свой.</p>'
     }\
       
     \

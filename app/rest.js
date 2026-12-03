@@ -60,7 +60,7 @@ function plan(ch, min, ctx) {
       items.push({
         k: 'fp',
         label: 'ЕУ',
-        detail: `+${fpN} (по 1 за 10 минут тихого отдыха, Basic Set, с. 427): ${K.fp - fpLost} → ${K.fp - fpLost + fpN} из ${K.fp}`,
+        detail: `+${fpN} (1 за 10 минут, B427): ${K.fp - fpLost} → ${K.fp - fpLost + fpN} из ${K.fp}`,
         n: fpN,
         on: true,
       });
@@ -69,7 +69,7 @@ function plan(ch, min, ctx) {
       items.push({
         k: 'hp',
         label: 'ЕЖ',
-        detail: `${days} ${days === 1 ? 'день' : 'дн.'} отдыха: ${days} ${days === 1 ? 'бросок' : 'бросков'} ЗД ${K.ht} (успех — +${hpMult(K.hp)} ЕЖ, Basic Set, с. 424), сейчас ${K.hp - hpLost} из ${K.hp}`,
+        detail: `${days} ${days === 1 ? 'бросок' : 'бросков'} ЗД ${K.ht}, успех — +${hpMult(K.hp)} ЕЖ (B424). Сейчас ${K.hp - hpLost} из ${K.hp}`,
         n: days,
         on: true,
       });
@@ -102,7 +102,7 @@ function plan(ch, min, ctx) {
               k: 'burn',
               res: r.name,
               label: r.name,
-              detail: `сгорает вне боя: ${cur} → 0 (путеводитель АвПП)`,
+              detail: `сгорает вне боя: ${cur} → 0`,
               n: -cur,
               on: true,
             });
@@ -123,9 +123,9 @@ function plan(ch, min, ctx) {
       }
     }
   } else if (ch.system === 'dnd2024' && min >= 480 && E && E.longRest)
-    items.push({ k: 'dnd', label: 'Долгий отдых', detail: 'хиты, ячейки, кости хитов, 1 уровень истощения (SRD)', n: 1, on: true });
+    items.push({ k: 'dnd', label: 'Долгий отдых', detail: 'хиты, ячейки, кости хитов, −1 истощение', n: 1, on: true });
   else if (ch.system === 'pf2e' && min >= 480 && E && E.rest)
-    items.push({ k: 'pf2', label: 'Ночной отдых', detail: 'ОЗ, ячейки, ночные восстановления (ORC)', n: 1, on: true });
+    items.push({ k: 'pf2', label: 'Ночной отдых', detail: 'ОЗ, ячейки, суточные способности', n: 1, on: true });
   return items;
 }
 
@@ -183,15 +183,15 @@ async function ask(min, skip) {
   if (!box) return;
   const draw = () => {
     const rows = L.map(ch => ({ ch, items: plan(ch, min, ctx) })).filter(r => r.items.length);
-    box.innerHTML = HTM`<h2>Отдых: что восстановить?</h2><p class="small muted">Прошло ${hm(min)}.${min < 480 ? '' : ' Это долгий отдых.'} Отметь, что вернуть; «Отменить» ничего не меняет.</p>\
+    box.innerHTML = HTM`<h2>Отдых: что восстановить?</h2><p class="small muted">Прошло ${hm(min)}.${min < 480 ? '' : ' Долгий отдых.'} Отметьте, что вернуть.</p>\
       ${
         L.some(c => c.system === 'avpp')
           ? HTM`<div class="row gap wrap rest-ctx"><label class="f sm">Место<select data-rctx="place">${PLACES.map(p => `<option value="${p[0]}"${ctx.place === p[0] ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></label>\
-            <label class="chk small"><input type="checkbox" data-rctx="drink"${ctx.drink ? ' checked' : ''}><span>Отдых с питьем (+1 к мане за 10 минут)</span></label>\
+            <label class="chk small"><input type="checkbox" data-rctx="drink"${ctx.drink ? ' checked' : ''}><span>С питьем: +1 маны за 10 минут</span></label>\
             <label class="chk small"><input type="checkbox" data-rctx="slept"${ctx.slept ? ' checked' : ''}><span>Выспался</span></label></div>`
           : ''
       }\
-      ${rows.length ? rows.map((r, i) => HTM`<div class="rest-ch"><b>${esc(r.ch.name || 'Персонаж')}</b>${r.items.map((it, j) => `<label class="chk small${it.off ? ' muted' : ''}"><input type="checkbox" data-ri="${i}|${j}"${it.on ? ' checked' : ''}${it.off ? ' disabled' : ''}><span><b>${esc(it.label)}</b> — ${esc(it.detail)}</span></label>`).join('')}</div>`).join('') : '<p class="muted">Восстанавливать нечего: ЕУ, ЕЖ и запасы полные.</p>'}\
+      ${rows.length ? rows.map((r, i) => HTM`<div class="rest-ch"><b>${esc(r.ch.name || 'Персонаж')}</b>${r.items.map((it, j) => `<label class="chk small${it.off ? ' muted' : ''}"><input type="checkbox" data-ri="${i}|${j}"${it.on ? ' checked' : ''}${it.off ? ' disabled' : ''}><span><b>${esc(it.label)}</b> — ${esc(it.detail)}</span></label>`).join('')}</div>`).join('') : '<p class="muted">Все полное, восстанавливать нечего.</p>'}\
       <div class="row gap"><button type="button" class="btn" data-rok="1"${rows.length ? '' : ' disabled'}>Применить</button><button type="button" class="btn ghost" data-rcancel="1">Отменить</button></div>`;
     box._rows = rows;
   };

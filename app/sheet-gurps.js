@@ -1,5 +1,23 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, $$, Ammo, Dice, Inv, dmgMin, esc, gurpsHurt, icon, rollAny, rollLog, setTheme, sign, toast, askOk } from './util.js';
+import {
+  HTM,
+  $,
+  $$,
+  Ammo,
+  Dice,
+  Inv,
+  dmgMin,
+  esc,
+  gurpsHurt,
+  icon,
+  rollAny,
+  rollLog,
+  setTheme,
+  sign,
+  toast,
+  toastUndo,
+  askOk,
+} from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
 import { COL_RU } from './spell-cols.js';
@@ -793,7 +811,7 @@ const GSheet = (() => {
       return HTM`<section class="blk"><h3>Защита и атаки</h3>${mp ? `<label class="f man-row"><small>Текущий маневр</small>${mp}</label>` : ''}<div class="g-def"><div><small>Уклонение</small>${R('Уклонение', c.dodge, 'def', '', '', dodgeWhy)}</div>${
         isFinite(best('parry'))
           ? `<div><small>Парирование</small>${R('Парирование', best('parry'), 'def', '', '', parryWhy)}</div>`
-          : `<div title="Без оружия: против оружия −3, кроме колющих атак и парирования Дзюдо или Карате (Basic Set, с. 376)"><small>Парирование без оружия</small>${R('Парирование без оружия', G.defOf(S, D).parryU, 'def')}</div>`
+          : `<div title="Без оружия: против оружия −3, кроме колющих атак и парирования Дзюдо или Каратэ (Basic Set, с. 376)"><small>Парирование без оружия</small>${R('Парирование без оружия', G.defOf(S, D).parryU, 'def')}</div>`
       }\
         ${isFinite(best('block')) ? `<div><small>Блок</small>${R('Блок', best('block'), 'def')}</div>` : ''}</div>
         \
@@ -1551,7 +1569,7 @@ const GSheet = (() => {
       <label class="f">Уязвимость к этому урону<select data-ij="vuln">\
         <option value="1">нет</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option>\
         </select></label>
-      <label class="f">Устойчивость к травмам<select data-ij="tol"><option value="">нет</option>\
+      <label class="f">Устойчивость к ранениям<select data-ij="tol"><option value="">нет</option>\
         <option value="unliving">неживой</option><option value="homog">однородный</option><option value="diffuse">рассеянный</option>\
         </select></label>
       <label class="f">Дальше половинной дистанции<select data-ij="half"><option value="0">нет</option>\
@@ -1716,6 +1734,19 @@ const GSheet = (() => {
         true
       );
     }
+    // колесо мыши над счетчиком ЕЖ, ЕУ или запаса сил: вверх — плюс, вниз — минус (Shift — шаг 5)
+    root.onwheel = e => {
+      const st = e.target.closest && e.target.closest('.g-trk .stepper');
+      if (!st) return;
+      const bs = st.querySelectorAll('button');
+      if (bs.length < 2) return;
+      // с Shift колесо на Windows крутит вбок: берется то смещение, что есть
+      const dy = e.deltaY || e.deltaX;
+      if (!dy) return;
+      e.preventDefault();
+      const t = dy < 0 ? bs[bs.length - 1] : bs[0];
+      t.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey }));
+    };
     root.onclick = async e => {
       const b = e.target.closest('button,[data-act]');
       if (!b) return;
@@ -1737,7 +1768,9 @@ const GSheet = (() => {
         return;
       }
       if (b.dataset.gres) {
-        const [i, n] = b.dataset.gres.split('|').map(Number),
+        // Shift+щелчок — шаг 5
+        const [i, n0] = b.dataset.gres.split('|').map(Number),
+          n = n0 * (e.shiftKey ? 5 : 1),
           r = D.res[i];
         r.v = Math.max(r.min ?? -Infinity, Math.min(r.max === '' || r.max == null ? Infinity : Number(r.max), (Number(r.v) || 0) + n));
         return save(true);
@@ -1762,8 +1795,8 @@ const GSheet = (() => {
       }
       if (b.dataset.glost) {
         const [k, n] = b.dataset.glost.split('|');
-        // через общий расчет раны: пороги ЕЖ и ЕУ, состояния, ярость берсерка, броски сознания и жизни
-        woundOut(G.hurt(S, D, Number(n), k === 'fpLost' ? 'fp' : ''));
+        // через общий расчет раны: пороги ЕЖ и ЕУ, состояния, ярость берсерка, броски сознания и жизни; Shift+щелчок — шаг 5
+        woundOut(G.hurt(S, D, Number(n) * (e.shiftKey ? 5 : 1), k === 'fpLost' ? 'fp' : ''));
         return save(true);
       }
       if (b.dataset.gdmg) return rollDmg(b.dataset.gdmg, b.dataset.gdt);
@@ -1859,16 +1892,14 @@ const GSheet = (() => {
         const x = D[k][i];
         // черта шаблона расы или класса тоже убирается (с вопросом и откатом): при смене расы или класса она не вернется сама, если отвязана
         const fromTpl = k === 'traits' && G.tplLocked && G.tplLocked(S, x);
-        if (
-          !x ||
-          !(await askOk(
-            `Убрать «${(k === 'equip' && G.ruName(S, 'e', x)) || x.name}»?${fromTpl ? ' Это черта шаблона расы или класса: вернуть ее можно кнопкой «Сменить» на шаге «Концепция».' : ''}`
-          ))
-        )
-          return;
+        if (!x) return;
+        // без вопроса: убирается сразу, вернуть — кнопкой в сообщении или Ctrl+Z (история листа)
+        const nm = (k === 'equip' && G.ruName(S, 'e', x)) || x.name;
         if (k === 'equip') dropItem(x);
         else D[k].splice(Number(i), 1);
-        return save(true);
+        save(true);
+        toastUndo(`Убрано: «${nm}».${fromTpl ? ' Это черта шаблона расы или класса.' : ''}`, () => G$.undoChar && G$.undoChar(-1));
+        return;
       }
       // продажа за полцены: одна штука; последняя — вместе с обвесами, содержимое контейнера остается у персонажа
       if (b.dataset.gesell !== undefined) {

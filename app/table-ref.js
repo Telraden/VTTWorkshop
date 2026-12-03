@@ -61,7 +61,7 @@ function html(rerender) {
       .map(b => `<option value="${esc(b.id)}"${b.id === st.book ? ' selected' : ''}>${esc(b.name)}</option>`)
       .join(
         ''
-      )}</select><button type="button" class="btn ghost sm" data-trfj="1" title="Открыть справочник мира целиком: папки слева, страница справа">${icon('u-lore')}Журнал</button></div>\
+      )}</select><button type="button" class="btn ghost sm" data-trfj="1" title="Справочник целиком: папки слева, страница справа">${icon('u-lore')}Журнал</button></div>\
     <input type="search" data-trfq value="${esc(st.q)}" placeholder="Найти страницу, раздел или метку" aria-label="Поиск по справочнику мира">\
     <p class="small muted">Страниц: ${pg.length}${q ? '' : ' · папки — разделы книги'}</p>\
     <div class="trf-tree">${
@@ -150,7 +150,7 @@ function jrPage(w) {
   w.querySelector('.jr-cat').textContent = r ? r.cat : '';
   w.querySelector('.trf-body').innerHTML = r
     ? cleanHTML(String(r.html))
-    : '<p class="muted">Выбери страницу слева. Поиск работает по названию, папке и меткам.</p>';
+    : '<p class="muted">Выберите страницу слева. Поиск — по названию, папке и меткам.</p>';
   w.querySelector('.trf-body').scrollTop = 0;
   w.querySelector('[data-jrprev]').disabled = i <= 0;
   w.querySelector('[data-jrnext]').disabled = i < 0 || i >= M.flat.length - 1;

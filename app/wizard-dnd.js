@@ -312,7 +312,7 @@ async function wizard(root, S, c, save, rerender) {
                     <button type="button" class="x" data-dspdel="${i}" title="Убрать">${icon('delete')}</button></span></div></li>`
                   : '';
               })
-              .join('') || '<li class="muted">Пока нет.</li>'
+              .join('') || '<li class="muted">Заклинаний пока нет. Выбери их в списке класса справа.</li>'
           }\
           </ul>\
           </section>
@@ -355,7 +355,7 @@ async function wizard(root, S, c, save, rerender) {
               } · ${esc(e.cost || '')} · ${e.wt || 0} фнт.</small>\
               </li>`
         )
-        .join('') || '<li class="muted">Пусто.</li>'
+        .join('') || '<li class="muted">Снаряжения пока нет. Возьми его в библиотеке справа или добавь свой предмет.</li>'
     }\
       </ul>
       \

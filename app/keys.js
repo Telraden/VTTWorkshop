@@ -2,9 +2,11 @@
 import { G$ } from './reg.js';
 import { syncMark, toast } from './util.js';
 import { Sheet } from './sheet.js';
+import { TS } from './table-state.js';
 // Общие сочетания клавиш, как в браузере и офисных программах:
 // Ctrl+F — поиск по тексту на экране (F3 / Shift+F3 или Enter / Shift+Enter — следующее и предыдущее, Esc — закрыть),
-// Ctrl+S — сохранить сейчас, Ctrl+, — настройки.
+// Ctrl+S — сохранить сейчас, Ctrl+, — настройки, Ctrl+N — новый персонаж, Ctrl+Enter — следующий шаг мастера создания,
+// Enter или PageDown у игрока на столе — «Закончить ход» (у ведущего PageDown обрабатывает сам стол).
 // Клавиши проверяются по физической кнопке (e.code), поэтому работают и на русской раскладке.
 // Найденное подсвечивается через CSS Custom Highlight API: текст страницы не меняется.
 // VTT Workshop © Sardor Isakhodjaev.
@@ -177,6 +179,33 @@ document.addEventListener(
         }
         syncMark('ok', 'Сохранено (Ctrl+S): остальное тоже сохраняется само');
       })();
+    }
+    // новый персонаж: главная и окно выбора системы
+    if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyN' && !inField() && !document.querySelector('#mdl')) {
+      e.preventDefault();
+      return Promise.resolve(G$.go('home')).then(() =>
+        setTimeout(() => {
+          const b = document.querySelector('[data-pick="new"]');
+          if (b) b.click();
+        }, 60)
+      );
+    }
+    // мастер создания: следующий шаг (кнопка «… →» внизу шага)
+    if (mod && !e.altKey && e.key === 'Enter' && !document.querySelector('#mdl')) {
+      const nx = document.querySelector('.wz-foot .btn[data-step]:not(.ghost)');
+      if (nx && nx.offsetParent) {
+        e.preventDefault();
+        return nx.click();
+      }
+    }
+    // игрок на столе: «Закончить ход», если сейчас его ход (кнопка видна)
+    if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Enter' || e.key === 'PageDown') && !inField() && !document.querySelector('#mdl')) {
+      const a = document.activeElement,
+        fin = TS.player ? document.querySelector('.tb-ct-nav [data-tcnext]') : null;
+      if (fin && fin.offsetParent && (!a || a === document.body || e.key === 'PageDown')) {
+        e.preventDefault();
+        return fin.click();
+      }
     }
     if (mod && !e.altKey && e.code === 'Comma' && !inField()) {
       e.preventDefault();

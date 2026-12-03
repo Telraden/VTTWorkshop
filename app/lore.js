@@ -571,7 +571,7 @@ const Lore = (() => {
             : ''
         }
           \
-        <ul class="lr-list">${list || '<li class="muted">Пусто</li>'}</ul>\
+        <ul class="lr-list">${list || '<li class="muted">Страниц нет. Создай первую или поменяй поиск.</li>'}</ul>\
         </aside>
         <section class="lr-m blk">${
           p || st.graph ? '<button type="button" class="btn ghost sm lr-back" data-lback="1">← Список страниц</button>' : ''

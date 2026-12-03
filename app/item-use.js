@@ -171,13 +171,13 @@ async function pickRes(ch, ef) {
   if (cands.length === 1) return cands[0].name;
   if (!cands.length) {
     const v = await ask(
-      HTM`<h2>Нет подходящего запаса</h2><p class="small muted">У персонажа нет запаса «${esc(ef.name || 'маны')}». Восстановить ЕУ вместо этого?</p>\
+      HTM`<h2>Нет запаса</h2><p class="small muted">У персонажа нет запаса «${esc(ef.name || 'маны')}». Восстановить ЕУ?</p>\
         <div class="row gap"><button type="button" class="btn" data-uv="fp">Восстановить ЕУ</button><button type="button" class="btn ghost" data-ucancel="1">Отмена</button></div>`
     );
     return v;
   }
   return ask(
-    HTM`<h2>Какой ресурс восстановить?</h2><p class="small muted">Предмет подходит нескольким запасам персонажа.</p><div class="row gap wrap">${cands
+    HTM`<h2>Какой запас восстановить?</h2><div class="row gap wrap">${cands
       .map(
         r =>
           HTM`<button type="button" class="btn" data-uv="${esc(r.name)}">${esc(r.name)} <small>${Number(r.v) || 0}/${r.max}</small></button>`
@@ -190,11 +190,11 @@ async function manual(ch, e, text) {
   const D = ch.data,
     res = (D.res || []).filter(r => r.rsv);
   const v = await ask(
-    HTM`<h2>Что дает предмет?</h2><p class="small muted">${esc(e.name || 'Предмет')}: в описании нет эффекта, который приложение может посчитать само. Укажи, что должно произойти; выбор запомнится на этом предмете.</p>${
+    HTM`<h2>Что дает предмет?</h2><p class="small muted">${esc(e.name || 'Предмет')}: эффект в описании не распознан. Выберите его; запомню для этого предмета.</p>${
       text ? `<p class="small muted">${esc(text.slice(0, 260))}</p>` : ''
     }\
-      <label class="f">Эффект<select data-uk><option value="hp">Лечение (ЕЖ / ОЗ)</option><option value="fp">Восстановить ЕУ</option>${res.length ? '<option value="res">Восстановить запас сил</option>' : ''}<option value="cure">Снять яд</option><option value="invis">Невидимость</option><option value="none">Только потратить (эффект применю сам)</option></select></label>\
-      <label class="f">Сколько (число или кубы: 5, 2d6+1, 2к)<input data-ue value="1"></label>\
+      <label class="f">Эффект<select data-uk><option value="hp">Лечение (ЕЖ / ОЗ)</option><option value="fp">Восстановить ЕУ</option>${res.length ? '<option value="res">Восстановить запас сил</option>' : ''}<option value="cure">Снять яд</option><option value="invis">Невидимость</option><option value="none">Только потратить</option></select></label>\
+      <label class="f">Сколько (5, 2d6+1, 2к)<input data-ue value="1"></label>\
       ${res.length ? `<label class="f">Запас<select data-ur>${res.map(r => `<option>${esc(r.name)}</option>`).join('')}</select></label>` : ''}\
       <div class="row gap"><button type="button" class="btn" data-uok="1">Применить</button><button type="button" class="btn ghost" data-ucancel="1">Отмена</button></div>`
   );
@@ -215,7 +215,7 @@ async function manual(ch, e, text) {
             ? [{ k: 'cond', cond: 'invisible' }]
             : [{ k: 'text', text: 'эффект применяется вручную' }];
   if (!list.length) {
-    toast('Впиши число или кубы', 'bad');
+    toast('Введите число или кубы', 'bad');
     return null;
   }
   e.use = { list };

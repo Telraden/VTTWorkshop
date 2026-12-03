@@ -376,7 +376,7 @@ function makeViews(X) {
         '<p class="muted">Нет. У персонажа на главной укажи кампанию «' + esc(X.B.name) + '».</p>'
       }</div>
       <h3>НИП <small class="muted">${d.npcs.length}</small>\
-      </h3><div class="ch-cards">${N.map(n => card(X.ent('n:' + n.id))).join('') || '<p class="muted">Пока нет.</p>'}</div>`;
+      </h3><div class="ch-cards">${N.map(n => card(X.ent('n:' + n.id))).join('') || '<p class="muted">НИП пока нет. Добавь первого кнопкой «НИП» вверху.</p>'}</div>`;
   }
   function rels() {
     const d = X.D(),

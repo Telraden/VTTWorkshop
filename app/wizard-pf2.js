@@ -417,7 +417,7 @@ async function wizard(root, S, c, save, rerender) {
               <button type="button" class="x" data-pspdel="${i}" title="Убрать заклинание">${icon('delete')}</button></span></div></li>`
             : '';
         })
-        .join('') || '<li class="muted">Пока нет.</li>'
+        .join('') || '<li class="muted">Заклинаний пока нет. Выбери их в списке справа.</li>'
     }</ul></section>`;
     const focusBox = fl.length
       ? HTM`<h3>Фокусные заклинания класса${TRN[trad] ? ` (${TRN[trad].toLowerCase()} традиция)` : ''}</h3>\
@@ -470,7 +470,7 @@ async function wizard(root, S, c, save, rerender) {
                 type="button" class="x" data-pedel="${i}">${icon('delete')}</button>\
                 </span></div></li>`
           )
-          .join('') || '<li class="muted">Пусто.</li>'
+          .join('') || '<li class="muted">Снаряжения пока нет. Возьми его в библиотеке справа.</li>'
       }\
       </ul>\
       </section>

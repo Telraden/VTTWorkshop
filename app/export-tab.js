@@ -25,9 +25,10 @@ import { Foundry } from './foundry.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Sheet } from './sheet.js';
 import { printSheet, sheetHtml } from './sheet-export.js';
-// Вкладка «Экспорт» персонажа: печать и PDF, файлы и другие программы, оформление листа, токен; выгрузка текстов
+// Вкладки «Экспорт» (печать и PDF, файлы и другие программы, токен; выгрузка текстов) и «Оформление» (тема, цвета, шрифты листа)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
-function exportTab(root, c, S, E, save) {
+// mode 'look' — вкладка «Оформление» (тема, свои цвета, шрифты), иначе «Экспорт» (все остальное)
+function exportTab(root, c, S, E, save, mode = 'export') {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
   const { sheetPdf, snap } = G$;
   root.classList.add('ex-tab');
@@ -169,11 +170,24 @@ function exportTab(root, c, S, E, save) {
     </label><label class="f">Свой свет: яркий<input type="number" min="0" data-tl="bright" value="${c.token.light.bright}">\
     </label><label class="f">Свой свет: тусклый<input type="number" min="0" data-tl="dim" value="${c.token.light.dim}">\
     </label></div></section>`;
+  // одна разметка на обе вкладки: «Оформление» оставляет свой раздел, «Экспорт» — все остальные
+  const look = [...root.children].find(x => x.tagName === 'SECTION' && ($('h2', x) || {}).textContent === 'Оформление');
+  if (look) {
+    const dd = $('#dd', look),
+      dir = dd && dd.closest('p');
+    if (mode === 'look') {
+      [...root.children].forEach(x => x !== look && x.remove());
+      if (dir) dir.remove();
+    } else {
+      if (dir && root.firstElementChild) root.firstElementChild.appendChild(dir);
+      look.remove();
+    }
+  }
   api.dataDir().then(d => {
     const el = $('#dd');
     if (el) el.textContent = d;
   });
-  applyFont($('#fntPrev'), c.font);
+  if ($('#fntPrev')) applyFont($('#fntPrev'), c.font);
   root.onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;

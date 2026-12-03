@@ -19,6 +19,7 @@ import {
   askOk,
 } from './util.js';
 import { Icons } from './icons.js';
+import { Morph } from './morph.js';
 import { Tpl } from './tpl.js';
 import { Sheet } from './sheet.js';
 import './engine-gurps.js';
@@ -143,8 +144,13 @@ const DEFAULT_TEXTS = () => [
 const state = { view: 'home', charId: null, tab: 'sheet', sys: null, char: null, tplKind: 'screen', bt: null, btSaved: false };
 let saveT;
 
+// шапка не переписывается, если ее разметка та же: иначе при каждом «+» на листе она мигает
 function crumbs(items) {
-  $('#crumbs').innerHTML = items.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>');
+  const el = $('#crumbs'),
+    html = items.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>');
+  if (el._h === html && el.childNodes.length) return;
+  el._h = html;
+  el.innerHTML = html;
 }
 // опыт до следующего уровня и готовность кнопки «Уровень» (xp-level.js; у D&D чисел нет, пока не заполнен systems/dnd2024/lib/xp.json)
 const xpTail = (S, c) => {
@@ -156,6 +162,9 @@ const xpTail = (S, c) => {
 const xpReady = (S, c) => !!(G$.XpLevel && (G$.XpLevel.info(S, c) || {}).ready);
 function topAct(html) {
   const t = $('#topAct');
+  // та же разметка на листе — кнопки остаются на месте (не мигают, не теряют фокус); мастер и другие экраны пишутся заново
+  if (t._h === html && t.childNodes.length && state.view === 'char' && state.tab === 'sheet') return;
+  t._h = html;
   t.innerHTML = html;
   // на узком экране у кнопок остается только значок: подпись уходит в подсказку
   if (innerWidth <= 1180)
@@ -258,6 +267,12 @@ async function go(view, extra = {}) {
     const sp = $('#cpSide');
     if (sp) sp.remove();
     document.body.classList.remove('has-cpside');
+  }
+  // окна у токена (мини-лист, настройки токена) живут только на столе
+  if (view !== 'table') {
+    if (G$.MiniSheet) G$.MiniSheet.close();
+    if (G$.TokCfg) G$.TokCfg.close();
+    if (G$.TableCal) G$.TableCal.close();
   }
   navPush();
   Object.assign(state, { view }, extra);
@@ -642,7 +657,15 @@ function sideArt(v, c, S) {
     if (r) add(`assets/emblems/race-${r.id}.webp`, 'Народ', ru ? ru(r.id, r.name) : r.name);
   }
   if (!items.length || !['sheet', 'texts', 'chron'].includes(state.tab)) return;
+  // те же эмблемы — прежний блок возвращается на место, картинки не перезагружаются
+  const key = JSON.stringify(items);
+  if (v._sideBox && v._sideKey === key) {
+    v.appendChild(v._sideBox);
+    return;
+  }
   const box = document.createElement('aside');
+  v._sideKey = key;
+  v._sideBox = box;
   box.className = 'side-art';
   box.setAttribute('aria-hidden', 'true');
   box.innerHTML = items
@@ -688,6 +711,7 @@ const TABS = [
   ['texts', 'Тексты', 'texts'],
   ['chron', 'Хроника', 'journal'],
   ['layout', 'Макет', 'template'],
+  ['look', 'Оформление', 'u-draw'],
   ['export', 'Экспорт', 'export'],
 ];
 // имена для модулей, подключенных раньше (settings.js)
@@ -711,7 +735,34 @@ for (const [k, f] of Object.entries({
   snap,
 }))
   if (!(k in G$)) G$[k] = f;
+// Картинки (портрет, значки класса и расы) при перерисовке не создаются заново: прежние, уже показанные, возвращаются на место.
+// Иначе на каждое нажатие «+» они на кадр пропадают и лист мигает.
 async function charView(v) {
+  if (charView._busy) return charView0(v);
+  const old = [...v.querySelectorAll('img')].filter(x => x.complete && x.naturalWidth);
+  try {
+    return await charView0(v);
+  } finally {
+    const used = new Set();
+    for (const n of v.querySelectorAll('img')) {
+      const o = old.find(
+        // только отсоединенные: морф уже мог вернуть прежнюю картинку на ее место (портрет в шапке), ее нельзя уводить оттуда
+        x =>
+          !used.has(x) &&
+          !x.isConnected &&
+          x !== n &&
+          x.getAttribute('src') === n.getAttribute('src') &&
+          x.className === n.className &&
+          x.alt === n.alt
+      );
+      if (o) {
+        used.add(o);
+        n.replaceWith(o);
+      }
+    }
+  }
+}
+async function charView0(v) {
   // имя персонажа — в название вкладки (новый персонаж получает имя на шаге «Концепция»)
   setTimeout(() => Tabs.paint && Tabs.paint(), 0);
   if (charView._busy) {
@@ -831,6 +882,7 @@ async function charView(v) {
       HTM`<button type="button" class="x" data-act="undo" title="Отменить (Ctrl+Z)">${icon('undo')}</button>\
         <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
       `<button type="button" class="x" data-qol="versions" title="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
+      `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>` +
       `<button type="button" class="x" data-qol="cheat" title="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
@@ -844,6 +896,8 @@ async function charView(v) {
     same: charView._scr === scrKey && !!oldCv && (state.tab !== 'wizard' || oldCv.dataset.step === (state.step || 'name')),
   };
   charView._scr = scrKey;
+  // прежний лист и шапка: после сборки неизменившиеся куски возвращаются на место (morph.js), экран не мигает
+  const prev = keep.same && state.tab === 'sheet' ? { cv: oldCv, head: $('.shead', v) } : null;
   charView._busy = true;
   try {
     v.innerHTML = `<div class="cv${state.tab === 'layout' ? ' wide' : ''}" id="cv"></div>`;
@@ -999,6 +1053,10 @@ async function charView(v) {
         )
       );
   }
+  if (prev) {
+    Morph.reuse(prev.cv, root);
+    Morph.reuse(prev.head, $('.shead', v));
+  }
   if (keep.same) {
     lists().forEach((x, i) => (x.scrollTop = keep.l[i] || 0));
     window.scrollTo(0, keep.y);
@@ -1006,7 +1064,7 @@ async function charView(v) {
   }
   if (state.tab === 'texts') await Texts.render(root, c, () => save(false));
   if (state.tab === 'layout') layoutTab(root, c, S, persist, v);
-  if (state.tab === 'export') exportTab(root, c, S, E, save);
+  if (state.tab === 'export' || state.tab === 'look') exportTab(root, c, S, E, save, state.tab);
 }
 function layoutTab(root, c, S, persist, v) {
   const kind = state.tplKind;
@@ -1318,6 +1376,16 @@ document.addEventListener('click', async e => {
         Rules.close();
         toast(to === 'play' ? 'Этап: игра' : 'Этап: создание');
         render();
+      });
+      return;
+    }
+    // импорт поверх персонажа: после него и после «Вернуть» лист открывается заново из записанного
+    if (b.dataset.act === 'charimp') {
+      const cid = state.char && state.char.id;
+      if (!cid || !G$.importOver) return;
+      await flushAll();
+      await G$.importOver(cid, async c => {
+        if (state.view === 'char' && state.char && state.char.id === c.id) await go('char', { charId: c.id, tab: state.tab, char: null });
       });
       return;
     }

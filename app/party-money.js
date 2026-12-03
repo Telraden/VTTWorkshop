@@ -53,9 +53,9 @@ function html() {
     c = cashOf(P),
     unit = c.unit || who().map(unitOf).find(Boolean) || '';
   return HTM`<h4>Казна <small class="muted">${esc(String(r2(c.amount)))} ${esc(unit)}</small></h4>
-    <div class="row gap"><input type="number" step="0.01" min="0" data-tpcv="1" placeholder="сумма" style="width:6.5rem"><button type="button" class="btn ghost sm" data-tpc="add">В казну</button><button type="button" class="btn ghost sm" data-tpc="give" title="Выдать из казны персонажу, выбранному ниже">Из казны выбранному</button><button type="button" class="btn sm" data-tpc="share" title="Поровну между персонажами партии на сцене (с той же денежной единицей); остаток остается в казне">Поделить поровну</button></div>
-    <div class="grid2 small"><label class="f" title="Сколько процентов суммы остается в казне при делении (налог партии); решает ведущий">Остается в казне при делении, %<input type="number" min="0" max="100" data-tpcs="tax" value="${c.tax}"></label>
-    <label class="f" title="Какую долю цены дают за вещь из общего инвентаря; решает ведущий">Цена продажи, % от цены<input type="number" min="0" data-tpcs="sell" value="${c.sell}"></label></div>`;
+    <div class="row gap"><input type="number" step="0.01" min="0" data-tpcv="1" placeholder="сумма" style="width:6.5rem"><button type="button" class="btn ghost sm" data-tpc="add">В казну</button><button type="button" class="btn ghost sm" data-tpc="give" title="Выдать выбранному ниже">Выдать из казны</button><button type="button" class="btn sm" data-tpc="share" title="Поровну между персонажами на сцене; остаток в казне">Поделить</button></div>
+    <div class="grid2 small"><label class="f" title="Налог партии: доля, что остается в казне">Налог при делении, %<input type="number" min="0" max="100" data-tpcs="tax" value="${c.tax}"></label>
+    <label class="f" title="Доля цены за вещь из общего инвентаря">Продажа, % цены<input type="number" min="0" data-tpcs="sell" value="${c.sell}"></label></div>`;
 }
 async function click(b, ctx = {}) {
   const k = b.dataset.tpc,
@@ -69,7 +69,7 @@ async function click(b, ctx = {}) {
       if (text) toast(text);
     };
   if (k === 'add') {
-    if (val <= 0) return toast('Впиши сумму', 'bad');
+    if (val <= 0) return toast('Введите сумму', 'bad');
     c.unit = c.unit || who().map(unitOf).find(Boolean) || '';
     c.amount = r2(c.amount + val);
     if (G$.CampLog) G$.CampLog.add('money', `В казну: ${val} ${c.unit}, всего ${c.amount}`, { amount: val, unit: c.unit });
@@ -77,7 +77,7 @@ async function click(b, ctx = {}) {
   }
   if (k === 'give') {
     const ch = TS.chars[((root && root.querySelector('[data-tpwho]')) || {}).value];
-    if (!ch) return toast('Выбери персонажа ниже: он должен стоять на сцене', 'bad');
+    if (!ch) return toast('Выберите персонажа на сцене', 'bad');
     if (unitOf(ch) !== c.unit)
       return toast(`У ${ch.name} другая денежная единица (${unitOf(ch) || 'денег нет'}), в казне — ${c.unit}`, 'bad');
     const n = val > 0 ? Math.min(val, c.amount) : c.amount;
@@ -93,7 +93,7 @@ async function click(b, ctx = {}) {
       skip = who()
         .filter(ch => !L.includes(ch))
         .map(ch => ch.name);
-    if (!c.unit || !L.length) return toast('Нет персонажей с денежной единицей казны на сцене', 'bad');
+    if (!c.unit || !L.length) return toast('На сцене нет персонажей с такой валютой', 'bad');
     if (c.amount <= 0) return toast('В казне пусто', 'bad');
     const pool = r2((c.amount * (100 - c.tax)) / 100),
       part = Math.floor((pool * 100) / L.length) / 100,
@@ -115,12 +115,12 @@ async function click(b, ctx = {}) {
       e = P.stash[i];
     if (!e) return;
     const S = await G$.Sys.get(e.sys);
-    if (!G$.Shop.can(S)) return toast('В системе этой вещи деньги не считаются', 'bad');
+    if (!G$.Shop.can(S)) return toast('В этой системе деньги не считаются', 'bad');
     const unit = G$.Shop.unit(S);
     if (c.unit && c.unit !== unit) return toast(`Цена вещи в ${unit}, в казне — ${c.unit}`, 'bad');
     const one = G$.Shop.price(S, e.it),
       total = r2((one * qtyOf(e.it) * c.sell) / 100);
-    if (!one) return toast('У вещи нет цены в данных: продать нельзя', 'bad');
+    if (!one) return toast('У вещи нет цены', 'bad');
     c.unit = c.unit || unit;
     c.amount = r2(c.amount + total);
     P.stash.splice(i, 1);

@@ -264,7 +264,14 @@ function applyOrigin(S, d) {
         const L = sp.en && (S.lib.spells || []).find(x => x.name === sp.en);
         d.spells.push(
           L
-            ? { ...clone(L), id: uid(), points: 1, local_notes: [sp.name, sp.text].filter(Boolean).join(': '), tpl: 'class' }
+            ? {
+                ...clone(L),
+                id: uid(),
+                points: 1,
+                ...(sp.name ? { ru: sp.name } : {}),
+                local_notes: [sp.name, sp.text].filter(Boolean).join(': '),
+                tpl: 'class',
+              }
             : {
                 id: uid(),
                 name: sp.name,
@@ -557,7 +564,7 @@ function validate(S, d, c) {
       'done',
       C.pts.left >= 0
         ? `Очки в пределах: потрачено ${C.pts.spent} из ${d.total}`
-        : `Не хватает ${-C.pts.left} оч. Добавить их в «Заработано»?`,
+        : `Не хватает ${-C.pts.left} оч. Добавить в «Заработано»?`,
       C.pts.left >= 0 ? null : { act: 'needpts', need: -C.pts.left }
     );
   else
@@ -580,8 +587,7 @@ function validate(S, d, c) {
     {
       const sum = (GURPS4.reservesOf ? GURPS4.reservesOf(d) : []).reduce((n, r) => n + r.max, 0),
         lim = C.iq + powerLv(d);
-      if (sum && (S.lib || {}).setting)
-        add(sum <= lim, 'traits', `Запас сил: ${sum} (предел — ИН ${C.iq} плюс сила ${powerLv(d)} = ${lim})`);
+      if (sum && (S.lib || {}).setting) add(sum <= lim, 'traits', `Запас сил: ${sum} (предел ${lim}: ИН ${C.iq} + сила ${powerLv(d)})`);
     }
     const X = (S.lib || {}).setting;
     if (X) {
@@ -602,8 +608,8 @@ function validate(S, d, c) {
           !over.length,
           'skills',
           over.length
-            ? `На старте не больше ${cap} очков в одном навыке (правило сеттинга): ${over.map(s => s.name).join(', ')}${
-                c && c.wiz ? '' : '. Этап: создание. Чтобы прокачивать выше, нажми «Начать игру»'
+            ? `На старте не больше ${cap} очков в навыке: ${over.map(s => s.name).join(', ')}${
+                c && c.wiz ? '' : '. Для прокачки нажмите «Начать игру»'
               }`
             : `В навыках не больше ${cap} очков на старте`
         );

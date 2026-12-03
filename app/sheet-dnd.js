@@ -755,8 +755,10 @@ const DSheet = (() => {
       const k = K();
       if (ds.dhp) {
         // «−» — урон 1 (сперва временные хиты), «+» — лечение 1 (выше 0 — сброс спасбросков от смерти)
-        if (Number(ds.dhp) > 0) E.damage(S, D, 1);
-        else E.heal(S, D, 1);
+        // число в счетчике можно ввести щелчком (u-base.js, stepEdit): шаг тогда больше 1
+        const n = Math.abs(Number(ds.dhp)) || 1;
+        if (Number(ds.dhp) > 0) E.damage(S, D, n);
+        else E.heal(S, D, n);
         return save(true);
       }
       if (ds.dhd) {

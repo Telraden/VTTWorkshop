@@ -115,8 +115,11 @@ title="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' :
     }><button type="button" class="tab-b" data-tabgo="${t.id}">${esc(t.title)}</button>\
 <button type="button" class="tab-x" data-tabx="${t.id}" title="Закрыть вкладку (Ctrl+W)" aria-label="Закрыть вкладку">✕</button></div>`;
   }
-  bar.innerHTML =
-    h + '<button type="button" class="tab-add" data-tabnew="1" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
+  h += '<button type="button" class="tab-add" data-tabnew="1" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
+  // те же вкладки — строка не переписывается (не мигает при каждой перерисовке листа)
+  if (bar._h === h && bar.childNodes.length) return;
+  bar._h = h;
+  bar.innerHTML = h;
   reportRect();
   // активная вкладка всегда видна: строка прокручивается к ней
   const on = bar.querySelector('.tab.on');
@@ -302,7 +305,7 @@ async function detach(id = act, pos = null) {
   await flush(id);
   await api.winOpen({ ...t.snap, title: t.title }, pos);
   close(id);
-  if (tabs.length === 1 && tabs[0].id === id) toast('Вкладка открыта в новом окне, здесь — список персонажей');
+  if (tabs.length === 1 && tabs[0].id === id) toast('Вкладка открыта в новом окне');
 }
 // вынести всю группу: новое окно открывается с теми же вкладками и той же группой
 async function detachGroup(gid, pos = null) {

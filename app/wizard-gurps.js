@@ -683,6 +683,12 @@ async function wizard(root, S, c, save, rerender) {
     // описание расы — первые абзацы страницы расы из лора АвПП (раздел «Расы»), целиком — по «Лор расы»
     const raceLore = R => {
       if (!R) return '';
+      // связный текст расы из данных сеттинга (races[].about): разделы с подзаголовками; вводный абзац — над «Описанием»
+      if (R.about && (R.about.sections || []).length)
+        return HTM`<div class="av-rlore">${R.about.sections
+          .map(([t, x]) => `<h5 class="av-rh">${esc(t)}</h5><p class="small">${esc(x)}</p>`)
+          .join('')}\
+          </div>`;
       if (!raceLoreDone) {
         loadRaceLore().then(() => rerender());
         return '';
@@ -722,6 +728,7 @@ async function wizard(root, S, c, save, rerender) {
       \n      ${
         R
           ? HTM`<h4>${esc(R.name)} · ${esc(R.faction)} · ${esc(R.costNote || R.cost + ' оч.')}</h4>\
+            ${(R.about && R.about.intro) || R.blurb ? HTM`<p class="small av-blurb">${esc((R.about && R.about.intro) || R.blurb)}</p>` : ''}\
             <details class="av-sec" data-avsec="desc"${(wst.avSec || {}).desc === false ? '' : ' open'}><summary>Описание</summary>${raceLore(R) || '<p class="muted small">Описание загружается…</p>'}</details>\
             <details class="av-sec" data-avsec="lore"${(wst.avSec || {}).lore ? ' open' : ''}><summary>Лор</summary>${(R.notes || [])
               .map(n => `<details class="small"><summary>${esc(n.split(':')[0])}</summary><p>${esc(n)}</p></details>`)
@@ -828,9 +835,13 @@ async function wizard(root, S, c, save, rerender) {
     const tab = wst.otab === 'class' ? 'class' : 'race';
     return HTM`<div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="race" aria-selected="${tab === 'race'}" class="${tab === 'race' ? 'on' : ''}">Раса${R ? ': ' + esc(R.name) : ''}</button><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${K ? ': ' + esc(K.name) : ''}</button></div>${tab === 'race' ? raceHtml : clsHtml}<p class="muted small">Шаблоны из «Азерот: в преддверии Пылающего похода» добавляют черты, навыки и заклинания сами. Расовые недостатки в предел недостатков не входят.</p>`;
   }
-  const i = STEPS.findIndex(s => s[0] === step),
-    prev = STEPS[i - 1],
-    next = STEPS[i + 1];
+  // без Магичности, Дарованной силы, заклинаний класса и своих заклинаний кнопки «Далее» и «Назад» обходят шаг «Заклинания»;
+  // в списке шагов он остается: заклинания можно взять и без Магичности
+  const noMag = !C.magery && !(d.spells || []).length && !classSpells(S, d),
+    SEQ = noMag && step !== 'spells' ? STEPS.filter(s => s[0] !== 'spells') : STEPS,
+    i = SEQ.findIndex(s => s[0] === step),
+    prev = SEQ[i - 1],
+    next = SEQ[i + 1];
   // раскрытые списки (модификаторы черты) остаются раскрытыми после перерисовки: закрывает их сам пользователь
   if (step !== 'traits') WZ_OPEN.clear();
   root.innerHTML = HTM`<div class="wz">${nav}<section class="blk wz-body">${body}<div class="wz-foot">${
@@ -882,26 +893,29 @@ async function wizard(root, S, c, save, rerender) {
         c,
         GURPS4.validate(S, d, c).filter(x => !x.ok)
       );
-      // замечания не запрещают завершить: мягко — предупреждение, строго — вопрос «Все равно?»
-      if (
-        bad.length &&
-        !(await G$.Soft.ok(
-          c,
-          `Не по правилам: ${bad[0].text}${bad.length > 1 ? ` (и еще ${bad.length - 1})` : ''}.`,
-          'Завершить все равно'
-        ))
-      ) {
-        wst.q = '';
-        root.dataset.step = (bad.find(x => x.step && x.step !== 'done') || bad[0]).step || 'done';
-        return rerender();
-      }
-      if (
-        !(await askOk(
-          'Завершить создание? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).',
-          'Завершить создание'
-        ))
-      )
+      // одно окно: замечания (если есть) и сам вопрос вместе. Мягко — замечание еще и сообщением, строго — кнопка «Завершить все равно»
+      const why = bad.length ? `Не по правилам: ${bad[0].text}${bad.length > 1 ? ` (и еще ${bad.length - 1})` : ''}. ` : '',
+        strict = bad.length && G$.Soft.mode(c) === 'strict';
+      if (bad.length && !strict) G$.Soft.note(c, why.trim());
+      // два вызова с готовыми строками: подпись кнопки видна проверке окон (tools/tests/ask1.js)
+      const yes = strict
+        ? await askOk(
+            `${why}Завершить создание? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).`,
+            'Завершить все равно'
+          )
+        : await askOk(
+            'Завершить создание? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).',
+            'Завершить создание'
+          );
+      if (!yes) {
+        // строго и отказ — к шагу с первым замечанием
+        if (strict) {
+          wst.q = '';
+          root.dataset.step = (bad.find(x => x.step && x.step !== 'done') || bad[0]).step || 'done';
+          return rerender();
+        }
         return;
+      }
       GURPS4.setPhase(d, 'play');
       delete c.wiz;
       save();

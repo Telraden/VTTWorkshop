@@ -265,7 +265,7 @@ const Sheet = (() => {
       const t = (C.texts || []).find(x => x.id === id || x.title === id) || (C.texts || [])[0];
       if (blank) return `<h3>${esc(t ? t.title : 'История')}</h3>${box('text_' + (t ? t.title : 'story'), 20)}`;
       return t
-        ? `<h3>${esc(t.title)}</h3><div class="story-body">${t.html || '<p class="muted">Пусто.</p>'}</div>`
+        ? `<h3>${esc(t.title)}</h3><div class="story-body">${t.html || '<p class="muted">Пусто. Напиши во вкладке «Тексты».</p>'}</div>`
         : '<p class="muted">Нет текстов.</p>';
     },
     attacks: (filter, rows) => {
@@ -289,7 +289,7 @@ const Sheet = (() => {
           ).join('')}\
           </tbody>\
           </table>`;
-      return `<div class="list">${l.map(atkCard).join('') || '<p class="muted">Пусто.</p>'}</div>`;
+      return `<div class="list">${l.map(atkCard).join('') || '<p class="muted">Атак пока нет. Добавь оружие во вкладке «Создание».</p>'}</div>`;
     },
     items: (cat, rows) => {
       if (blank)
@@ -303,7 +303,7 @@ const Sheet = (() => {
           </tbody>\
           </table>`;
       const l = (C.items || []).filter(i => cat === 'all' || (i.cat || 'Прочее') === cat);
-      return `<div class="list">${l.map(itemCard).join('') || '<p class="muted">Пусто.</p>'}</div>`;
+      return `<div class="list">${l.map(itemCard).join('') || '<p class="muted">Предметов пока нет. Добавь их во вкладке «Создание».</p>'}</div>`;
     },
   };
 

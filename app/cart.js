@@ -68,8 +68,8 @@ function inner(S, c) {
 <ul class="cart-l">${rows}</ul>\
 <p class="cart-t small">Итого: <b>${Shop.fmt(T.sum)} ${esc(u)}</b>${wt ? ` · ${/^массив/.test(wt) ? '' : 'вес '}${esc(wt)}` : ''} · в кошельке: ${esc(Shop.wallet(S, c.data))}</p>\
 ${pay.ok ? '' : `<p class="cart-bad small bad" role="alert">${esc(pay.text)}: купить всё не получится. Убери часть или добавь без оплаты.</p>`}\
-<div class="row gap cart-a"><button type="button" class="btn sm" data-cart="buy"${pay.ok ? '' : ' disabled'} title="Списать деньги и добавить все предметы">${icon('check')}Купить всё</button>\
-<button type="button" class="btn ghost sm" data-cart="free" title="Добавить все предметы без списания денег (выдал ведущий, трофей)">Добавить без оплаты</button>\
+<div class="row gap cart-a"><button type="button" class="btn sm" data-cart="buy"${pay.ok ? '' : ' disabled'} title="Списать деньги, добавить предметы">${icon('check')}Купить всё</button>\
+<button type="button" class="btn ghost sm" data-cart="free" title="Выдал ведущий, трофей">Добавить без оплаты</button>\
 <button type="button" class="btn ghost sm" data-cart="clear">Очистить</button></div></div>`;
 }
 // узел панели: вставляется в разметку лавки; after — что сделать после покупки (сохранить, перерисовать)
