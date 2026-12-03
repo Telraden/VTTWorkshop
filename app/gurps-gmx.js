@@ -169,7 +169,9 @@ function traitIn(el) {
     tags: tagsIn(el),
     base_points: num(txt(el, 'base_points')),
   };
-  if (ppl) Object.assign(o, { points_per_level: ppl, levels: lvls || 1, can_level: true });
+  // уровень 0 — настоящий (Магичность 0: 5 очков без уровней); 1 — только если уровня в файле нет
+  const lvRaw = String(txt(el, 'levels') || '').trim();
+  if (ppl) Object.assign(o, { points_per_level: ppl, levels: lvRaw !== '' && Number.isFinite(lvls) ? lvls : 1, can_level: true });
   const cr = kid(el, 'cr');
   if (cr && num(txt(cr))) {
     o.cr = num(txt(cr));
@@ -592,7 +594,12 @@ function traitOut(D, t) {
   const r = t.gcs || {},
     el = r._gmx ? elOf(D, r._gmx) : D.createElement('advantage');
   if (!r._gmx) el.setAttribute('version', '2');
-  put(D, el, 'name', t.ruOrig ? t.ru || t.name : t.name);
+  // ключ записи — английское название (как в GCS и gmentor), русское — в name-loc; у новых записей с `en` ключ берется из него
+  const enT =
+    !r._gmx && t.en && t.en !== t.name && !t.ruOrig
+      ? t.en + (/\(/.test(t.en) ? '' : (String(t.name).match(/\s*\([^)]*\)\s*$/) || [''])[0])
+      : '';
+  put(D, el, 'name', enT || (t.ruOrig ? t.ru || t.name : t.name));
   put(D, el, 'name-loc', t.ru || (r._gmx ? txt(el, 'name-loc') || t.name : t.name));
   const lvl = !!(t.points_per_level || t.can_level);
   put(D, el, 'base_points', t.base_points || (kid(el, 'base_points') ? 0 : null));
@@ -645,7 +652,8 @@ function skillOut(D, s, d) {
   const r = s.gcs || {},
     el = r._gmx ? elOf(D, r._gmx) : D.createElement(s.tech ? 'technique' : 'skill');
   if (!r._gmx) el.setAttribute('version', '2');
-  put(D, el, 'name', s.ruOrig ? s.ru || s.name : s.name);
+  const enS = !r._gmx && s.en && s.en !== s.name && !s.ruOrig ? s.en : '';
+  put(D, el, 'name', enS || (s.ruOrig ? s.ru || s.name : s.name));
   put(D, el, 'name-loc', s.ru || (r._gmx ? txt(el, 'name-loc') || GURPS4.sName(s) : GURPS4.sName(s)));
   if (!s.tech) put(D, el, 'specialization', s.specialization || null);
   const df = String(s.difficulty || 'iq/a'),

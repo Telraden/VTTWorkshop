@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('api', {
   savePick: inv('save:pick'),
   saveOpen: inv('save:open'),
   openText: inv('file:openText'),
+  openTexts: inv('file:openTexts'),
   kvGet: inv('kv:get'),
   hbList: inv('hb:list'),
   assetJson: inv('asset:json'),
@@ -76,6 +77,7 @@ contextBridge.exposeInMainWorld('api', {
   // сетевая игра: ведущий и игрок (net-main.js)
   netHostStart: inv('net:hostStart'),
   netHostStop: inv('net:hostStop'),
+  netRunInfo: inv('net:runInfo'),
   netStatus: inv('net:status'),
   netStats: inv('net:stats'),
   netStatsReset: inv('net:statsReset'),

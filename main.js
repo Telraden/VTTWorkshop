@@ -1171,6 +1171,50 @@ app.whenReady().then(() => {
     if (r.canceled || !r.filePaths[0]) return null;
     return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\ufeff/, '') };
   });
+  // пакетный импорт персонажей: несколько файлов или папка (с вложенными, до 4 уровней). Не больше max файлов (over — сколько
+  // не вошло), прочие файлы папки только считаются (other), большие и нечитаемые — с причиной в err
+  ipcMain.handle('file:openTexts', async (e, exts, dir, max) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: dir ? 'Папка с персонажами' : 'Файлы персонажей',
+      ...(dir ? {} : { filters: [{ name: 'Файлы', extensions: exts || ['json'] }] }),
+      properties: dir ? ['openDirectory'] : ['openFile', 'multiSelections'],
+    });
+    if (r.canceled || !r.filePaths.length) return null;
+    const ok = new RegExp('[.](' + (exts || ['json']).map(x => String(x).replace(/\W/g, '')).join('|') + ')$', 'i');
+    const lim = Math.max(1, Math.min(Number(max) || 200, 1000));
+    let paths = [],
+      other = 0;
+    if (dir) {
+      const walk = (d, depth) => {
+        let L = [];
+        try {
+          L = fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+        } catch (err) {
+          return;
+        }
+        for (const n of L) {
+          const p = path.join(d, n.name);
+          if (n.isDirectory()) {
+            if (depth < 4) walk(p, depth + 1);
+          } else if (ok.test(n.name)) paths.push(p);
+          else other++;
+        }
+      };
+      walk(r.filePaths[0], 0);
+    } else paths = r.filePaths;
+    const over = Math.max(0, paths.length - lim);
+    const files = paths.slice(0, lim).map(p => {
+      const name = path.basename(p);
+      if (!ok.test(name)) return { name, err: 'формат не распознан' };
+      try {
+        if (fs.statSync(p).size > 20 * 1024 * 1024) return { name, err: 'файл больше 20 МБ' };
+        return { name, text: fs.readFileSync(p, 'utf8').replace(/^\ufeff/, '') };
+      } catch (err) {
+        return { name, err: 'ошибка чтения файла' };
+      }
+    });
+    return { files, over, other };
+  });
   ipcMain.handle('kv:get', (_, k, d) => kvRead(k, d ?? null));
   ipcMain.handle('kv:set', (e, k, v) => {
     wrote(e);

@@ -266,6 +266,28 @@ import { G$ } from './reg.js';
       a.click();
       return name;
     },
+    // пакетный импорт: несколько файлов или папка (webkitdirectory), как file:openTexts в main.js
+    async openTexts(exts, dir, max) {
+      const L = await new Promise(res => {
+        const i = document.createElement('input');
+        i.type = 'file';
+        i.multiple = true;
+        if (dir) i.webkitdirectory = true;
+        else i.accept = exts.map(e => '.' + e).join(',');
+        i.onchange = () => res([...i.files]);
+        i.click();
+      });
+      if (!L.length) return null;
+      const ok = new RegExp('\\.(' + exts.join('|') + ')$', 'i'),
+        lim = max || 200;
+      const want = dir ? L.filter(f => ok.test(f.name)) : L;
+      const files = [];
+      // метка порядка байтов в начале файла снимается
+      const noBom = t => (t.charCodeAt(0) === 0xfeff ? t.slice(1) : t);
+      for (const f of want.slice(0, lim))
+        files.push(ok.test(f.name) ? { name: f.name, text: noBom(await f.text()) } : { name: f.name, err: 'формат не распознан' });
+      return { files, over: Math.max(0, want.length - lim), other: L.length - want.length };
+    },
     async openText(exts) {
       const f = await pickFile(exts.map(e => '.' + e).join(','));
       return f ? { name: f.name, text: (await f.text()).replace(/^\ufeff/, '') } : null;

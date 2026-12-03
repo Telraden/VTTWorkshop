@@ -1,4 +1,4 @@
-import { G$ } from './reg.js';
+import { G$, reg } from './reg.js';
 import { $, $$, HTM, askOk, askText, cleanChar, clone, esc, icon, setTheme, smartHit, toast, toastUndo, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Campaign } from './campaign.js';
@@ -10,6 +10,8 @@ import { PF2PB } from './pf2-pathbuilder.js';
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
 const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml gmentor';
+// пакетный импорт: не больше стольких файлов за раз
+const BATCH_MAX = 200;
 // корзина: удаленные персонажи целиком (kv home:trash), не больше TRASH_MAX и не дольше TRASH_DAYS
 const TRASH_MAX = 40,
   TRASH_DAYS = 30;
@@ -36,7 +38,7 @@ function copyName(name, names) {
 // окно выбора из нескольких кнопок: возвращает ключ нажатой или null (Esc, щелчок мимо)
 // Импортированный GURPS-персонаж похож на АвПП (черты, навыки, заклинания шаблона класса или контейнер расы): предложить стать АвПП
 // и привязать заклинания к ресурсу. Отказ или несколько равных кандидатов класса — окна выбора, ничего не теряется.
-async function avppImport(c, nm, ensureTpl) {
+async function avppImport(c, nm, ensureTpl, more) {
   const d = c.data;
   const SA = await api.sysGet('avpp');
   await GURPS4.lib(SA);
@@ -46,11 +48,10 @@ async function avppImport(c, nm, ensureTpl) {
   const how = await choose(
     `${nm}«${c.name || 'Без имени'}» похож на персонажа Warcraft АвПП`,
     `Нашел: ${what || 'признаки шаблона'}. Как АвПП запас сил (мана, Ярость…) станет отдельным счетчиком, заклинания привяжутся к ресурсу, а раса и класс откроют свои списки. Как обычный GURPS файл останется как есть.`,
-    [
-      ['avpp', 'Импортировать как АвПП', true],
-      ['gurps', 'Как обычный GURPS'],
-    ]
+    [['avpp', 'Импортировать как АвПП', true], ['gurps', 'Как обычный GURPS'], ...(more || [])]
   );
+  // пакетный импорт: свои кнопки («Пропустить файл», «Пропустить все») — ответ уходит вызывающему
+  if (more && more.some(m => m[0] === how)) return how;
   if (how !== 'avpp') return;
   let pick = '';
   if (!det.cls && det.cands.length > 1) {
@@ -75,6 +76,19 @@ async function avppImport(c, nm, ensureTpl) {
     if (r) GURPS4.bindSpells(d, r);
   }
 }
+// похож ли GURPS-персонаж на АвПП — без вопроса (пакетный импорт откладывает вопрос до конца прохода)
+async function avppSeen(c) {
+  const SA = await api.sysGet('avpp');
+  await GURPS4.lib(SA);
+  return !!(GURPS4.avppDetect && GURPS4.avppDetect(SA, c.data, c.name));
+}
+// очередь вопросов пакетного импорта: окно после ответа остается (неактивным) до следующего, иначе между вопросами
+// на кадр-другой мелькает подложка
+const Hold = { on: false, el: null };
+function dropHold() {
+  if (Hold.el) Hold.el.remove();
+  Hold.el = null;
+}
 function choose(title, text, buttons) {
   return new Promise(res => {
     const o = document.createElement('div');
@@ -84,6 +98,7 @@ function choose(title, text, buttons) {
         .map(([k, n, main]) => `<button type="button" class="btn sm${main ? '' : ' ghost'}" data-ch="${esc(k)}">${esc(n)}</button>`)
         .join('')}</div></div>`;
     document.body.appendChild(o);
+    dropHold();
     const key = e => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -91,7 +106,11 @@ function choose(title, text, buttons) {
       }
     };
     const done = v => {
-      o.remove();
+      if (Hold.on) {
+        o.classList.add('held');
+        o.querySelectorAll('button').forEach(b => (b.disabled = true));
+        Hold.el = o;
+      } else o.remove();
       document.removeEventListener('keydown', key, true);
       res(v);
     };
@@ -105,9 +124,427 @@ function choose(title, text, buttons) {
     if (f) f.focus();
   });
 }
+// ---------- импорт персонажа из файла (главная, мини-лист и лист — importChar) ----------
+// название системы для вопросов: список систем главная кладет в G$.SYSLIST
+const sysName0 = id => ((G$.SYSLIST || []).find(s => s.id === id) || {}).name || id;
+// что из файла Pathbuilder не нашлось в данных приложения (полный список — в тексте «Импорт из Pathbuilder»)
+const pbMiss = c => {
+  const m = c.pbMiss || [];
+  return m.length ? `. Не найдено в данных приложения: ${m.slice(0, 6).join(', ')}${m.length > 6 ? ` и еще ${m.length - 6}` : ''}` : '';
+};
+// разбор файла в персонажа: без вопросов и без записи. Ошибка — { err } (fmt — дописать в сообщение список форматов);
+// GURPS, похожий на персонажа АвПП, — avpp: true, вопрос задает вызывающий
+const parseFile = async f => {
+  const text = String(f.text || '');
+  if (!text.trim()) return { err: 'файл пустой, это не персонаж', fmt: true };
+  let j;
+  // «Файл ментора» (.xml gmentor) — свой разбор; остальное — JSON
+  const gmx = GURPS4.isGmx && GURPS4.isGmx(text);
+  try {
+    j = gmx ? { gmx: true } : JSON.parse(text);
+  } catch (err) {
+    console.warn('импорт', f.name, err);
+    return {
+      err: /^\s*</.test(text) ? 'это не персонаж (XML, но не из gmentor)' : 'это не персонаж или файл поврежден (не читается как JSON)',
+      fmt: true,
+    };
+  }
+  if (j && j.kind === 'backup') return { err: 'это резервная копия, а не персонаж. Ее открывает кнопка «Восстановить из копии»' };
+  let c = j,
+    ext = false,
+    pb = false;
+  // экспорт Pathbuilder 2e ({ build: { class, ancestry, … } }) — персонаж PF2e (pf2-pathbuilder.js)
+  if (!gmx && PF2PB.detect(j)) {
+    ext = pb = true;
+    const S = await api.sysGet('pf2e');
+    await PF2PB.load(S);
+    try {
+      c = PF2PB.toChar(j, S);
+    } catch (err) {
+      console.warn('импорт', f.name, err);
+      return { err: 'файл Pathbuilder не удалось разобрать: в нем нет нужных данных персонажа' };
+    }
+  } else if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
+    ext = true;
+    const S = await api.sysGet('gurps4');
+    await GURPS4.lib(S);
+    let g;
+    try {
+      g = gmx ? GURPS4.fromGMX(S, text) : GURPS4.fromGCS(S, j);
+    } catch (err) {
+      console.warn('импорт', f.name, err);
+      return {
+        err: gmx
+          ? 'файл gmentor не удалось разобрать: в нем нет нужных данных персонажа или он поврежден'
+          : 'файл GCS не удалось разобрать: в нем нет нужных данных персонажа или он от другой версии GCS (поддерживается GCS 5)',
+      };
+    }
+    c = {
+      system: 'gurps4',
+      portrait: '',
+      theme: 'sea-night',
+      items: [],
+      attacks: [],
+      journal: [],
+      fields: {},
+      token: G$.blankToken(),
+      ...g,
+      // заметки из GCS — после обычных разделов «Биография», «История», «Близкие»
+      texts: [...G$.DEFAULT_TEXTS(), ...(g.texts || [])],
+    };
+    G$.ensureTpl(c, S);
+  }
+  if (!c || typeof c !== 'object' || !c.system || !c.data) return { err: 'это не персонаж', fmt: true };
+  let avpp = false;
+  if (ext && !pb)
+    try {
+      avpp = await avppSeen(c);
+    } catch (err) {
+      console.warn('импорт АвПП', f.name, err);
+    }
+  return { c, ext, pb, gmx, avpp };
+};
+// после вопросов: чистка и предупреждение о свойствах записей, которые приложение не считает (weapon_bonus, spell_bonus…)
+const parsedWarn = P => {
+  cleanChar(P.c);
+  return P.ext && P.c.data && G$.ImportWarn ? G$.ImportWarn.text(P.c.data) : '';
+};
+// тот же персонаж уже есть: имя и система совпадают
+const sameIn = (c, have) => (have || []).find(x => x.system === c.system && normQ((x.name || '').trim()) === normQ((c.name || '').trim()));
+// запись разобранного персонажа: how — new (новый), copy (копия с «(копия)» в имени) или upd (обновить same: кампания,
+// портрет и журнал остаются). Возвращает записанного персонажа
+// своя запись к записи из файла: то же имя или тот же английский ключ (en), та же специализация
+const sameRec = (a, b) =>
+  !!a &&
+  !!b &&
+  (a.name === b.name || (!!a.en && (a.en === b.en || a.en === b.name)) || (!!b.en && b.en === a.name)) &&
+  (a.specialization || '') === (b.specialization || '');
+const GURPSY = s => s === 'gurps4' || s === 'avpp';
+// игровое состояние, которое живет в приложении, а не в файле: состояния, эффекты, рецепты, траты ресурсов
+const PLAY = {
+  gurps: ['conds', 'bfx', 'recipes', 'origin', 'craftOpen', 'wndOpen'],
+  dnd: ['hp', 'hdUsed', 'slotsUsed', 'death', 'insp', 'conds'],
+  pf2e: ['hp', 'slotsUsed', 'dying', 'wounded', 'hero', 'conds', 'shieldUp'],
+};
+const playKeys = sys => PLAY[GURPSY(sys) ? 'gurps' : sys] || ['conds', 'hp'];
+// новые данные из файла поверх прежнего персонажа old. ask — спрашивать про раны (главная); без него (импорт поверх
+// персонажа из листа и мини-листа) все свое остается: раны и усталость с тем же текущим значением, запасы сил, состояния
+async function mergeUpd(P, old, ask) {
+  const { c, ext } = P;
+  let n;
+  if (ext || !ask) {
+    // из GCS/gmentor приходят только данные листа: свое (портрет, токен, оформление, тексты) остается
+    n = { ...old, ...c, id: old.id };
+    for (const k of ['portrait', 'token', 'theme', 'tpl', 'fields', 'items', 'attacks'])
+      if (old[k] !== undefined && (ext || k === 'token' || !c[k])) n[k] = old[k];
+    const T = [...(old.texts || [])];
+    for (const t of c.texts || []) {
+      const i = T.findIndex(x => x && t && x.title === t.title);
+      if (i < 0) T.push(t);
+      else if (t.html || t.text) T[i] = { ...T[i], ...t };
+    }
+    n.texts = T;
+  } else n = { ...c, id: old.id };
+  if (old.data && n.data && (ext || !ask)) {
+    const od = old.data,
+      nd = n.data;
+    for (const k of [...playKeys(n.system), ...(ask ? ['res'] : [])])
+      if (od[k] !== undefined && (!ask || nd[k] === undefined)) nd[k] = clone(od[k]);
+    if (GURPSY(n.system) && GURPSY(old.system)) {
+      if (ask) {
+        if ((od.hpLost || od.fpLost) && (await askOk('Оставить текущие раны и усталость (потерянные ЕЖ и ЕУ)?', 'Оставить'))) {
+          nd.hpLost = od.hpLost || 0;
+          nd.fpLost = od.fpLost || 0;
+        }
+      } else keepPools(od, nd);
+      // запасы сил (счетчики d.res): потраченное остается, размер — из файла
+      if (!ask && Array.isArray(od.res)) {
+        const R = Array.isArray(nd.res) ? nd.res : [];
+        for (const o of od.res) {
+          const x = R.find(r => r.name === o.name);
+          if (!x) R.push(clone(o));
+          else if (x.v !== undefined || o.v !== undefined) x.v = Math.min(Number(o.v) || 0, Number(x.max ?? o.max) || 0);
+        }
+        nd.res = R;
+      }
+    }
+    // свои заметки к записям остаются, если в файле их нет (по имени или английскому ключу)
+    for (const k of ['traits', 'skills', 'spells', 'equip'])
+      for (const x of nd[k] || []) {
+        const o = (od[k] || []).find(y => sameRec(y, x));
+        if (o && o.unotes && !x.unotes) x.unotes = o.unotes;
+      }
+  }
+  // кампания, календарь и журнал остаются свои, если в файле их нет
+  for (const k of ['campaign', 'campId', 'calendar', 'calShared', 'journal'])
+    if (old[k] !== undefined && (n[k] === undefined || n[k] === '' || (Array.isArray(n[k]) && !n[k].length))) n[k] = old[k];
+  return n;
+}
+// ЕЖ и ЕУ: текущее значение остается, меняется только максимум (текущее — не больше нового максимума)
+function keepPools(od, nd) {
+  let K0, K1;
+  try {
+    K0 = GURPS4.calc(clone(od));
+    K1 = GURPS4.calc(clone(nd));
+  } catch (e) {
+    console.warn('импорт: расчет ЕЖ и ЕУ', e);
+  }
+  for (const [p, lost] of [
+    ['hp', 'hpLost'],
+    ['fp', 'fpLost'],
+  ]) {
+    const was = Number(od[lost]) || 0;
+    if (!K0 || !K1 || !Number.isFinite(K0[p]) || !Number.isFinite(K1[p])) {
+      nd[lost] = was;
+      continue;
+    }
+    const cur = Math.min(K0[p] - was, K1[p]);
+    nd[lost] = Math.max(0, K1[p] - cur);
+  }
+}
+const storeChar = async (P, how, same, have) => {
+  const { c } = P;
+  if (how === 'upd') {
+    const old = (await api.charLoad(same.id)) || { id: same.id };
+    const n = await mergeUpd(P, old, true);
+    // история версий: состояние до обновления из файла остается снимком
+    if (G$.Versions && old.data) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
+    await api.charSave(n);
+    return n;
+  }
+  c.id = uid();
+  if (how === 'copy')
+    c.name = copyName(
+      c.name,
+      (have || []).map(x => x.name)
+    );
+  await api.charSave(c);
+  (have || []).push({ id: c.id, name: c.name, system: c.system });
+  return c;
+};
+// импорт одного файла: персонаж VTT Workshop (.json), GCS 5 (.gcs) или gmentor (.xml). Тот же персонаж (имя и система)
+// уже есть — спрашивается, обновить его или добавить копию. Возвращает true, если что-то записано.
+const importFile = async (f, have) => {
+  const nm = f.name ? `«${f.name}»: ` : '';
+  const P = await parseFile(f);
+  if (P.err) {
+    toast(nm + P.err + (P.fmt ? '. ' + FORMATS : ''), 'bad');
+    return false;
+  }
+  const { c, ext, pb, gmx } = P;
+  // файл персонажа Warcraft АвПП (gmentor, GCS): раса и класс сеттинга, запас сил отдельным счетчиком, ресурс для заклинаний
+  if (P.avpp)
+    try {
+      await avppImport(c, nm, G$.ensureTpl);
+    } catch (err) {
+      console.warn('импорт АвПП', f.name, err);
+    }
+  const warn = parsedWarn(P);
+  if (warn) toast(nm + warn);
+  // тот же персонаж уже есть: обновить его (кампания, портрет и журнал остаются) или добавить копию
+  const same = sameIn(c, have);
+  let how = 'new';
+  if (same) {
+    how = await choose(
+      `«${c.name || 'Без имени'}» уже есть`,
+      `Персонаж с таким именем и системой «${sysName0(c.system)}» уже есть в списке. Обновить его данными из файла или добавить отдельной копией?`,
+      [
+        ['upd', 'Обновить существующего', true],
+        ['copy', 'Добавить копию'],
+        ['no', 'Отмена'],
+      ]
+    );
+    if (!how || how === 'no') return false;
+  }
+  const n = await storeChar(P, how, same, have);
+  if (how === 'upd') toast('Персонаж обновлен из файла: ' + (n.name || 'без имени') + pbMiss(c));
+  else
+    toast(
+      (pb
+        ? 'Персонаж PF2e из Pathbuilder добавлен: '
+        : ext
+          ? gmx
+            ? 'Персонаж GURPS из gmentor добавлен: '
+            : 'Персонаж GURPS из GCS добавлен: '
+          : 'Персонаж добавлен: ') +
+        (c.name || 'без имени') +
+        pbMiss(c)
+    );
+  return true;
+};
+
+// ---------- импорт поверх персонажа (мини-лист, лист): importChar(file, { into }) ----------
+const LBL = {
+  attrs: 'Характеристики',
+  base: 'Характеристики',
+  traits: 'Черты',
+  feats: 'Черты',
+  skills: 'Умения',
+  spells: 'Заклинания',
+  equip: 'Снаряжение',
+};
+const ORDER = ['attrs', 'base', 'traits', 'feats', 'skills', 'spells', 'equip'];
+// число записи для сравнения: уровень, очки, количество
+const recNum = x =>
+  ['points', 'level', 'qty', 'count', 'rank', 'lv']
+    .filter(k => x[k] !== undefined)
+    .map(k => `${k}:${x[k]}`)
+    .join(' ');
+const recTxt = x => {
+  const p = [];
+  if (x.level !== undefined && x.level !== '') p.push('ур. ' + x.level);
+  if (x.points !== undefined) p.push(x.points + ' оч.');
+  if (x.qty !== undefined && Number(x.qty) !== 1) p.push('×' + x.qty);
+  return p.join(', ');
+};
+const recName = x => (typeof x === 'string' ? x : `${x.name || x.en || x.id || '?'}${x.specialization ? ` (${x.specialization})` : ''}`);
+// что поменяется: по разделам — добавится, уберется, поменяется
+function diffChars(old, n) {
+  const out = [],
+    od = old.data || {},
+    nd = n.data || {},
+    skip = new Set([...playKeys(n.system), 'hpLost', 'fpLost', 'res']);
+  if ((old.name || '') !== (n.name || '')) out.push({ sec: 'Имя', ch: [`${old.name || '—'} → ${n.name || '—'}`], add: [], del: [] });
+  const keys = [...new Set([...ORDER, ...Object.keys(nd), ...Object.keys(od)])].filter(k => LBL[k] && !skip.has(k));
+  for (const k of keys) {
+    const a = od[k],
+      b = nd[k];
+    const S = { sec: LBL[k], add: [], del: [], ch: [] };
+    if (Array.isArray(a) || Array.isArray(b)) {
+      const A = Array.isArray(a) ? a : [],
+        B = Array.isArray(b) ? b : [];
+      const eq = (x, y) => (typeof x === 'string' || typeof y === 'string' ? x === y : sameRec(x, y));
+      const used = new Set();
+      for (const y of B) {
+        const i = A.findIndex((x, j) => !used.has(j) && eq(x, y));
+        if (i < 0) S.add.push(recName(y) + (typeof y === 'object' && recTxt(y) ? ` — ${recTxt(y)}` : ''));
+        else {
+          used.add(i);
+          const x = A[i];
+          if (typeof x === 'object' && recNum(x) !== recNum(y)) S.ch.push(`${recName(y)}: ${recTxt(x) || '—'} → ${recTxt(y) || '—'}`);
+        }
+      }
+      A.forEach((x, j) => !used.has(j) && S.del.push(recName(x)));
+    } else if ((a && typeof a === 'object') || (b && typeof b === 'object')) {
+      const A = a || {},
+        B = b || {},
+        names = (GURPSY(n.system) && GURPS4.ANAME) || {},
+        base = GURPSY(n.system) ? { st: 10, dx: 10, iq: 10, ht: 10 } : {};
+      for (const f of [...new Set([...Object.keys(A), ...Object.keys(B)])]) {
+        const x = Number(A[f]) || 0,
+          y = Number(B[f]) || 0;
+        if (x === y || typeof (A[f] ?? B[f]) === 'object') continue;
+        const show = v => (base[f] !== undefined ? base[f] + v : (v > 0 ? '+' : '') + v);
+        S.ch.push(`${names[f] || f.toUpperCase()}: ${show(x)} → ${show(y)}`);
+      }
+    }
+    if (S.add.length || S.del.length || S.ch.length) out.push(S);
+  }
+  return out;
+}
+// окно «что изменится»: «Обновить» — true, «Отмена» и Esc — false
+function confirmDiff(old, n, D, fileName) {
+  const li = (cls, arr, sign) => arr.map(x => `<li class="${cls}"><b>${sign}</b><span>${esc(x)}</span></li>`).join('');
+  const body = D.length
+    ? D.map(
+        S =>
+          `<section class="imo-s"><h4>${esc(S.sec)} <small class="muted">${[S.add.length && `+${S.add.length}`, S.del.length && `−${S.del.length}`, S.ch.length && `~${S.ch.length}`].filter(Boolean).join(' ')}</small></h4><ul>${li('add', S.add, '+')}${li('del', S.del, '−')}${li('ch', S.ch, '~')}</ul></section>`
+      ).join('')
+    : '<p class="muted">В файле те же данные: характеристики, черты, умения, заклинания и снаряжение не меняются.</p>';
+  return new Promise(res => {
+    const o = document.createElement('div');
+    o.className = 'mdl ask imo';
+    o.innerHTML = HTM`<div class="mdl-b" role="dialog" aria-label="Обновить персонажа из файла"><h3>Обновить «${esc(old.name || 'Без имени')}» из файла</h3>\
+      <p class="small muted">${esc(fileName || '')}. Остается свое: состояния, раны и потраченные ЕЖ, ЕУ и запасы сил, рецепты, заметки к записям, кампания, токен, журнал.</p>\
+      <div class="imo-b">${body}</div><div class="row gap"><span class="sp"></span><button type="button" class="btn sm ghost" data-ch="no">Отмена</button><button type="button" class="btn sm" data-ch="upd">Обновить</button></div></div>`;
+    document.body.appendChild(o);
+    const key = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        done(false);
+      }
+    };
+    const done = v => {
+      o.remove();
+      document.removeEventListener('keydown', key, true);
+      res(v);
+    };
+    document.addEventListener('keydown', key, true);
+    o.addEventListener('click', e => {
+      const b = e.target.closest('[data-ch]');
+      if (b) done(b.dataset.ch === 'upd');
+      else if (e.target === o) done(false);
+    });
+    o.querySelector('[data-ch="upd"]').focus();
+  });
+}
+// АвПП-персонаж обновляется GURPS-файлом (GCS, gmentor): раса, класс и запас сил — без вопроса
+async function asAvpp(c) {
+  const SA = await api.sysGet('avpp');
+  await GURPS4.lib(SA);
+  const det = GURPS4.avppDetect && GURPS4.avppDetect(SA, c.data, c.name);
+  c.system = 'avpp';
+  if (det) GURPS4.avppApply(SA, c.data, det, '');
+  G$.ensureTpl(c, SA);
+  const R = GURPS4.spellResources(c.data);
+  if (R.length === 1) GURPS4.bindSpells(c.data, R[0]);
+}
+// Импорт файла персонажа. Без into — как на главной (новый или тот же по имени). С into — обновить именно этого персонажа:
+// окно со списком изменений, применить по «Обновить»; свое игровое остается (mergeUpd); «Вернуть» и Ctrl+Z в сообщении
+// после импорта откатывают к снимку до импорта. after(c) — перерисовать открытое (лист, мини-лист, стол). Возвращает
+// записанного персонажа или false.
+async function importChar(f, opt = {}) {
+  if (!opt.into) return importFile(f, opt.have || (await api.charList()));
+  const nm = f.name ? `«${f.name}»: ` : '';
+  const old = await api.charLoad(opt.into);
+  if (!old) {
+    toast('Персонаж не найден', 'bad');
+    return false;
+  }
+  const P = await parseFile(f);
+  if (P.err) {
+    toast(nm + P.err + (P.fmt ? '. ' + FORMATS : ''), 'bad');
+    return false;
+  }
+  const { c } = P;
+  if (GURPSY(old.system) && GURPSY(c.system)) {
+    if (old.system === 'avpp' && c.system === 'gurps4')
+      try {
+        await asAvpp(c);
+      } catch (err) {
+        console.warn('импорт АвПП', f.name, err);
+      }
+    else c.system = old.system === 'gurps4' && c.system === 'avpp' ? 'avpp' : c.system;
+  } else if (c.system !== old.system) {
+    toast(
+      `${nm}в файле персонаж системы «${sysName0(c.system)}», а «${old.name || 'этот'}» — «${sysName0(old.system)}». Обновить нельзя`,
+      'bad'
+    );
+    return false;
+  }
+  const warn = parsedWarn(P);
+  const n = await mergeUpd(P, clone(old), false);
+  if (!(await confirmDiff(old, n, diffChars(old, n), f.name))) return false;
+  if (G$.Versions) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
+  await api.charSave(n);
+  if (opt.after) await opt.after(n);
+  toastUndo(`«${n.name || 'Персонаж'}» обновлен из файла${warn ? '. ' + warn : ''}${pbMiss(c)}`, async () => {
+    await api.charSave(old);
+    if (opt.after) await opt.after(old);
+    toast(`«${old.name || 'Персонаж'}»: импорт отменен, все как до него`);
+  });
+  return n;
+}
+// выбор файла и импорт поверх персонажа: кнопки «Импорт» в мини-листе и в шапке листа
+async function importOver(charId, after) {
+  const f = await api.openText(['json', 'gcs', 'xml']);
+  if (!f) return false;
+  return importChar(f, { into: charId, after });
+}
+reg({ importChar: () => importChar, importOver: () => importOver });
 async function home(v) {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
-  const { DEFAULT_TEXTS, ENGINES, blankToken, crumbs, ensureTpl, go, homeState, newChar, openBuilder, render, state, topAct } = G$;
+  const { ENGINES, crumbs, ensureTpl, go, homeState, newChar, openBuilder, render, state, topAct } = G$;
   if (!uiLoaded) {
     uiLoaded = true;
     const u = await api.kvGet('home:ui', null);
@@ -164,6 +601,8 @@ async function home(v) {
       const old = c.calendar || {};
       c.calShared = true;
       c.calendar = { ...old, y: t.y, m: t.m, d: t.d, h: t.h, stamp: t.stamp, log: old.log || [] };
+      if (t.min) c.calendar.min = t.min;
+      else delete c.calendar.min;
       delete c.calendar.wshift;
       await api.charSave(c);
     }
@@ -377,10 +816,18 @@ async function home(v) {
     await Lore.flush();
     return n.trim();
   };
+  // «Инструменты» сворачиваются; свернутое состояние запоминается
+  let toolsOpen = true;
+  try {
+    toolsOpen = localStorage.getItem('vtt:homeTools') !== '0';
+  } catch (e) {
+    /* без запоминания */
+  }
   v.innerHTML = HTM`<div class="home">
     <section class="blk"><div class="row between gap"><h2>Персонажи <span class="badge">${list.length}</span>\
     </h2><span class="row gap"><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
-    этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="bkMake" \
+    этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" title="Загрузить сразу \
+    много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake" \
     title="Сохранить все данные одним файлом: персонажей, лор, хронику, столы и звуки">${icon('export')}Резервная копия</button>\
     <button type="button" class="btn ghost" id="bkLoad" title="Вернуть данные из файла резервной копии">${icon('update')}Восстановить из копии</button>${
       trash.length
@@ -393,22 +840,22 @@ async function home(v) {
     </select></div><div class="ctabs" id="ctabs"></div><div id="chub"></div><div id="cbatch"></div>
     <div class="clist" id="clist">\
     </div></section>
-    <section class="blk"><h2>Создать</h2><div class="sgrid tiles"><button type="button" class="sys" data-pick="new">${icon('wizard')}\
+    <section class="blk"><h2>Главное</h2><div class="sgrid tiles h-main"><button type="button" class="sys" data-pick="new">${icon('wizard')}\
     <b>Новый \
     персонаж</b>\
     <small>Выбери систему. Пошаговое создание с проверкой правил.</small></button>
-      <button type="button" class="sys" data-pick="builder">${icon('template')}<b>Пустой бланк</b>\
-    <small>Выбери систему. Собери лист под себя, распечатай или сохрани PDF с полями.</small>\
-    </button>\
-    </div></section>
-    <section class="blk"><h2>Инструменты</h2><div class="sgrid tiles">
       <button type="button" class="sys" data-go2="table">${icon('map')}<b>Стол</b>\
     <small>Карта, токены, стены, свет, туман войны и бой. Для игроков — отдельное окно на второй экран.</small></button>
-      <button type="button" class="sys" data-sndopen="1">${icon('u-music')}<b>Музыка</b><small>Плейлисты, обстановка и эффекты: загрузи свои файлы и собери плейлисты.</small></button>
       <button type="button" class="sys" \
     data-go2="lore">${icon('journal')}<b>Лор и кампании</b>\
     <small>Миры и кампании: места, НИП, фракции, сессии, раздаточные материалы. Можно показывать игрокам на втором экране.</small>\
     </button>
+      <button type="button" class="sys" data-go2="net">${icon('u-party')}<b>Сетевая игра</b><small>Провести игру для игроков по сети или подключиться к ведущему</small></button></div></section>
+    <section class="blk"><details class="h-tools" id="hTools"${toolsOpen ? ' open' : ''}><summary><h2>Инструменты</h2></summary><div class="sgrid tiles">
+      <button type="button" class="sys" data-pick="builder">${icon('template')}<b>Пустой бланк</b>\
+    <small>Выбери систему. Собери лист под себя, распечатай или сохрани PDF с полями.</small>\
+    </button>
+      <button type="button" class="sys" data-sndopen="1">${icon('u-music')}<b>Музыка</b><small>Плейлисты, обстановка и эффекты: загрузи свои файлы и собери плейлисты.</small></button>
       <button type="button" class="sys" data-go2="maps">${icon('u-builder-map')}<b>Картограф</b>\
     <small>Карты мира и регионов, боевые карты и подземелья. Сохраняются картинкой или переносятся на стол.</small></button>
       <button type="button" class="sys" data-go2="tokens">${icon('character')}<b>Мастерская токенов</b>\
@@ -418,7 +865,6 @@ async function home(v) {
     из любого места: Ctrl+Q.</small>\
     </button>
       <button type="button" class="sys" data-qol="tables">${icon('dice')}<b>Таблицы</b><small>Случайные таблицы ведущего: встречи, добыча, погода, слухи. Итог броска уходит в чат.</small></button>
-      <button type="button" class="sys" data-go2="net">${icon('u-party')}<b>Сетевая игра</b><small>Провести игру для игроков по сети или подключиться к ведущему</small></button>
       <button type="button" class="sys" data-go2="mass">${icon('shield')}<b>Массовый бой</b><small>Армии, сила отрядов, стратегии и раунды \
     боя по GURPS Mass Combat.</small>\
     </button>
@@ -426,8 +872,15 @@ async function home(v) {
       <button type="button" class="sys" data-go2="gurps">${icon('spellbook')}<b>Мастерская GURPS</b>\
     <small>Свои черты, навыки, заклинания и снаряжение для gmentor и GCS.</small></button>
       <button type="button" class="sys" data-go2="systems">${icon('package')}<b>Системы и пакеты</b>\
-    <small>Установленные системы, пакеты контента, папка своих правил.</small></button></div></section></div>`;
+    <small>Установленные системы, пакеты контента, папка своих правил.</small></button></div></details></section></div>`;
   $('#hsort').value = homeState.sort;
+  $('#hTools').addEventListener('toggle', e => {
+    try {
+      localStorage.setItem('vtt:homeTools', e.target.open ? '1' : '0');
+    } catch (err) {
+      /* без запоминания */
+    }
+  });
   if (homeState.camp && homeState.camp !== '-' && !camps.includes(homeState.camp)) homeState.camp = '';
   draw();
   $('#hq').oninput = e => {
@@ -465,179 +918,259 @@ async function home(v) {
     if (!quiet) toast(name ? `${c.name || 'Персонаж'} → кампания «${name}»` : 'Убран из кампании');
     return true;
   };
-  // импорт одного файла: персонаж VTT Workshop (.json), GCS 5 (.gcs) или gmentor (.xml). Тот же персонаж (имя и система)
-  // уже есть — спрашивается, обновить его или добавить копию. Возвращает true, если что-то записано.
-  const importFile = async (f, have) => {
-    const nm = f.name ? `«${f.name}»: ` : '';
-    const text = String(f.text || '');
-    if (!text.trim()) {
-      toast(nm + `файл пустой, это не персонаж. ${FORMATS}`, 'bad');
-      return false;
-    }
-    let j;
-    // «Файл ментора» (.xml gmentor) — свой разбор; остальное — JSON
-    const gmx = GURPS4.isGmx && GURPS4.isGmx(text);
-    try {
-      j = gmx ? { gmx: true } : JSON.parse(text);
-    } catch (err) {
-      console.warn('импорт', f.name, err);
-      toast(
-        nm +
-          (/^\s*</.test(text)
-            ? `это не персонаж (XML, но не из gmentor). ${FORMATS}`
-            : `это не персонаж или файл поврежден (не читается как JSON). ${FORMATS}`),
-        'bad'
-      );
-      return false;
-    }
-    if (j && j.kind === 'backup') {
-      toast(nm + 'это резервная копия, а не персонаж. Ее открывает кнопка «Восстановить из копии»', 'bad');
-      return false;
-    }
-    let c = j,
-      ext = false,
-      pb = false;
-    // экспорт Pathbuilder 2e ({ build: { class, ancestry, … } }) — персонаж PF2e (pf2-pathbuilder.js)
-    if (!gmx && PF2PB.detect(j)) {
-      ext = pb = true;
-      const S = await api.sysGet('pf2e');
-      await PF2PB.load(S);
-      try {
-        c = PF2PB.toChar(j, S);
-      } catch (err) {
-        console.warn('импорт', f.name, err);
-        toast(nm + 'файл Pathbuilder не удалось разобрать: в нем нет нужных данных персонажа', 'bad');
-        return false;
-      }
-    } else if (gmx || (j && j.version && j.attributes && (j.traits || j.skills))) {
-      ext = true;
-      const S = await api.sysGet('gurps4');
-      await GURPS4.lib(S);
-      let g;
-      try {
-        g = gmx ? GURPS4.fromGMX(S, text) : GURPS4.fromGCS(S, j);
-      } catch (err) {
-        console.warn('импорт', f.name, err);
-        toast(
-          nm +
-            (gmx
-              ? 'файл gmentor не удалось разобрать: в нем нет нужных данных персонажа или он поврежден'
-              : 'файл GCS не удалось разобрать: в нем нет нужных данных персонажа или он от другой версии GCS (поддерживается GCS 5)'),
-          'bad'
-        );
-        return false;
-      }
-      c = {
-        system: 'gurps4',
-        portrait: '',
-        theme: 'sea-night',
-        items: [],
-        attacks: [],
-        journal: [],
-        fields: {},
-        token: blankToken(),
-        ...g,
-        // заметки из GCS — после обычных разделов «Биография», «История», «Близкие»
-        texts: [...DEFAULT_TEXTS(), ...(g.texts || [])],
-      };
-      ensureTpl(c, S);
-      // файл персонажа Warcraft АвПП (gmentor, GCS): раса и класс сеттинга, запас сил отдельным счетчиком, ресурс для заклинаний
-      try {
-        await avppImport(c, nm, ensureTpl);
-      } catch (err) {
-        console.warn('импорт АвПП', f.name, err);
-      }
-    }
-    if (!c || typeof c !== 'object' || !c.system || !c.data) {
-      toast(nm + `это не персонаж. ${FORMATS}`, 'bad');
-      return false;
-    }
-    cleanChar(c);
-    // свойства записей, которые приложение не считает (weapon_bonus, spell_bonus…): предупреждение, данные остаются
-    const warn = ext && c.data && G$.ImportWarn ? G$.ImportWarn.text(c.data) : '';
-    if (warn) toast(nm + warn);
-    // тот же персонаж уже есть: обновить его (кампания, портрет и журнал остаются) или добавить копию
-    const same = (have || []).find(x => x.system === c.system && normQ((x.name || '').trim()) === normQ((c.name || '').trim()));
-    let how = 'new';
-    if (same) {
-      how = await choose(
-        `«${c.name || 'Без имени'}» уже есть`,
-        `Персонаж с таким именем и системой «${sysName(c.system)}» уже есть в списке. Обновить его данными из файла или добавить отдельной копией?`,
-        [
-          ['upd', 'Обновить существующего', true],
-          ['copy', 'Добавить копию'],
-          ['no', 'Отмена'],
-        ]
-      );
-      if (!how || how === 'no') return false;
-    }
-    if (how === 'upd') {
-      const old = (await api.charLoad(same.id)) || {};
-      let n;
-      if (ext) {
-        // из GCS/gmentor приходят только данные листа: свое (портрет, токен, оформление, тексты) остается
-        n = { ...old, ...c, id: old.id || same.id };
-        for (const k of ['portrait', 'token', 'theme', 'tpl', 'fields', 'items', 'attacks']) if (old[k] !== undefined) n[k] = old[k];
-        const T = [...(old.texts || [])];
-        for (const t of c.texts || []) {
-          const i = T.findIndex(x => x && t && x.title === t.title);
-          if (i < 0) T.push(t);
-          else if (t.html || t.text) T[i] = { ...T[i], ...t };
-        }
-        n.texts = T;
-        // GURPS: свое из приложения остается (состояния, ресурсы, эффекты корзины, рецепты); раны и усталость — по выбору
-        if (c.system === 'gurps4' && old.data && n.data) {
-          for (const k of ['conds', 'res', 'bfx', 'recipes', 'origin', 'craftOpen', 'wndOpen'])
-            if (old.data[k] !== undefined && n.data[k] === undefined) n.data[k] = old.data[k];
-          if (
-            (old.data.hpLost || old.data.fpLost) &&
-            (await askOk('Оставить текущие раны и усталость (потерянные ЕЖ и ЕУ)?', 'Оставить'))
-          ) {
-            n.data.hpLost = old.data.hpLost || 0;
-            n.data.fpLost = old.data.fpLost || 0;
-          }
-          // свои заметки к записям (по имени) остаются, если в файле их нет
-          for (const k of ['traits', 'skills', 'spells', 'equip'])
-            for (const x of n.data[k] || []) {
-              const o = (old.data[k] || []).find(y => y.name === x.name && (y.specialization || '') === (x.specialization || ''));
-              if (o && o.unotes && !x.unotes) x.unotes = o.unotes;
-            }
-        }
-      } else n = { ...c, id: old.id || same.id };
-      // кампания, календарь и журнал остаются свои, если в файле их нет
-      for (const k of ['campaign', 'campId', 'calendar', 'calShared', 'journal'])
-        if (old[k] !== undefined && (n[k] === undefined || n[k] === '' || (Array.isArray(n[k]) && !n[k].length))) n[k] = old[k];
-      // история версий: состояние до обновления из файла остается снимком
-      if (G$.Versions && old.id) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
-      await api.charSave(n);
-      toast('Персонаж обновлен из файла: ' + (n.name || 'без имени') + pbMiss(c));
-      return true;
-    }
-    c.id = uid();
-    if (how === 'copy')
-      c.name = copyName(
-        c.name,
-        (have || []).map(x => x.name)
-      );
-    await api.charSave(c);
-    (have || []).push({ id: c.id, name: c.name, system: c.system });
-    toast(
-      (pb
-        ? 'Персонаж PF2e из Pathbuilder добавлен: '
-        : ext
-          ? gmx
-            ? 'Персонаж GURPS из gmentor добавлен: '
-            : 'Персонаж GURPS из GCS добавлен: '
-          : 'Персонаж добавлен: ') +
-        (c.name || 'без имени') +
-        pbMiss(c)
+  // ---------- пакетный импорт ----------
+  // Много файлов сразу (выбор нескольких, папка, перетаскивание пачки): по ходу ничего не спрашивается, файлы с вопросом
+  // (похож на АвПП, такой персонаж уже есть) ждут в очереди до конца прохода, потом — по одному окну. В конце — сводка.
+  // files — [{ name, text } | { name, err }]; info — { over, other }: сколько файлов не вошло в предел и сколько прочих в папке.
+  const importBatch = async (files, info = {}) => {
+    const R = [],
+      Q = [];
+    let skipAll = false,
+      saved = 0;
+    const box = Rules.modal(
+      HTM`<div class="hb-body"><h2>Загрузка персонажей</h2><p class="hb-prog muted" aria-live="polite">Подготовка…</p>\
+        <progress class="hb-bar" max="${files.length}" value="0"></progress></div>`,
+      'wide himpb'
     );
-    return true;
+    const body = $('.hb-body', box),
+      prog = $('.hb-prog', box),
+      bar = $('.hb-bar', box);
+    const store = async (it, how, same) => {
+      const n = await storeChar(it.P, how, same, list);
+      Object.assign(it, { st: how === 'new' ? 'ok' : how, id: n.id, name: n.name || 'Без имени', why: '' });
+      saved++;
+    };
+    const mark = (it, P) => {
+      const w = parsedWarn(P);
+      it.note = [w, pbMiss(P.c).replace(/^\. /, '')].filter(Boolean).join('. ');
+    };
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i],
+        it = { file: f.name };
+      R.push(it);
+      prog.textContent = `${i + 1} из ${files.length}: ${f.name}`;
+      bar.value = i;
+      // окно успевает показать ход, интерфейс не замирает
+      await new Promise(r => setTimeout(r, 0));
+      if (f.err) {
+        Object.assign(it, { st: 'err', why: f.err });
+        continue;
+      }
+      if (!/\.(json|gcs|xml)$/i.test(f.name)) {
+        Object.assign(it, { st: 'err', why: 'формат не распознан' });
+        continue;
+      }
+      let P;
+      try {
+        P = await parseFile(f);
+      } catch (err) {
+        console.warn('импорт', f.name, err);
+        P = { err: 'ошибка разбора: ' + err.message };
+      }
+      if (P.err) {
+        Object.assign(it, { st: 'err', why: P.err });
+        continue;
+      }
+      it.P = P;
+      it.name = P.c.name || 'Без имени';
+      it.sys = P.c.system;
+      if (P.avpp || sameIn(P.c, list)) {
+        Q.push(it);
+        continue;
+      }
+      mark(it, P);
+      await store(it, 'new');
+    }
+    bar.value = files.length;
+    // очередь вопросов: по одному окну; «Пропустить все» — остальные файлы с вопросом не загружаются
+    Hold.on = true;
+    try {
+      await askQueue();
+    } finally {
+      Hold.on = false;
+    }
+    async function askQueue() {
+      for (let k = 0; k < Q.length; k++) {
+        const it = Q[k],
+          nm = `«${it.file}»: `;
+        if (skipAll) {
+          Object.assign(it, { st: 'skip', why: 'вопросы пропущены («Пропустить все»)' });
+          continue;
+        }
+        prog.textContent = `Вопросы: ${k + 1} из ${Q.length}`;
+        const more = [
+          ['skip', 'Пропустить файл'],
+          ['skipall', 'Пропустить все'],
+        ];
+        if (it.P.avpp) {
+          let a;
+          try {
+            a = await avppImport(it.P.c, nm, ensureTpl, more);
+          } catch (err) {
+            console.warn('импорт АвПП', it.file, err);
+          }
+          if (a === 'skipall') skipAll = true;
+          if (a === 'skip' || a === 'skipall') {
+            Object.assign(it, { st: 'skip', why: 'отказ пользователя' });
+            continue;
+          }
+          it.sys = it.P.c.system;
+        }
+        mark(it, it.P);
+        const same = sameIn(it.P.c, list);
+        let how = 'new';
+        if (same) {
+          how = await choose(
+            `«${it.name}» уже есть`,
+            `${nm}персонаж с таким именем и системой «${sysName(it.P.c.system)}» уже есть в списке. Пропустить файл, заменить существующего данными из файла или добавить копию?`,
+            [
+              ['skip', 'Пропустить', true],
+              ['upd', 'Заменить'],
+              ['copy', 'Добавить копию'],
+              ['skipall', 'Пропустить все'],
+            ]
+          );
+          if (how === 'skipall') skipAll = true;
+          if (!how || how === 'skip' || how === 'skipall') {
+            Object.assign(it, { st: 'dup', why: 'такой персонаж уже есть', same });
+            continue;
+          }
+        }
+        await store(it, how, same);
+      }
+    }
+    // список за окном — один раз, после всех записей
+    if (saved) render();
+    if (!box.isConnected) {
+      dropHold();
+      return R;
+    }
+    const row = (it, i) => {
+      const meta = [it.file, it.sys && sysName(it.sys)].filter(Boolean).map(esc).join(' · ');
+      if (it.id)
+        return HTM`<li class="hb-ok" data-hbrow="${i}"><span class="hb-t"><b>${esc(it.name)}</b>${
+          it.st === 'copy' ? ' <span class="badge">копия</span>' : it.st === 'upd' ? ' <span class="badge">заменен</span>' : ''
+        } <small class="muted">${meta}</small>${it.note ? `<small class="hb-note">${esc(it.note)}</small>` : ''}</span>\
+          <button type="button" class="btn sm ghost" data-hbopen="${esc(it.id)}">Открыть</button></li>`;
+      if (it.st === 'dup')
+        return HTM`<li class="hb-dup" data-hbrow="${i}"><span class="hb-t"><b>${esc(it.name)}</b> <small class="muted">${meta}</small>\
+          <small class="hb-note">Уже есть в списке — пропущен</small></span><span class="row gap">\
+          <button type="button" class="btn sm ghost" data-hbdo="upd" data-hbi="${i}">Заменить</button>\
+          <button type="button" class="btn sm ghost" data-hbdo="copy" data-hbi="${i}">Добавить копию</button></span></li>`;
+      return HTM`<li class="hb-bad" data-hbrow="${i}"><span class="hb-t"><b>${esc(it.file)}</b> <small class="hb-note">${esc(it.why)}</small></span></li>`;
+    };
+    const head = () => {
+      const ok = R.filter(x => x.id),
+        cp = ok.filter(x => x.st === 'copy').length,
+        up = ok.filter(x => x.st === 'upd').length,
+        dup = R.filter(x => x.st === 'dup').length,
+        bad = R.filter(x => !x.id && x.st !== 'dup').length;
+      return [
+        `Загружено: ${ok.length}${cp || up ? ` (копий: ${cp}, заменено: ${up})` : ''}`,
+        dup ? `Уже были в списке: ${dup}` : '',
+        bad ? `Пропущено: ${bad}` : '',
+        info.over ? `Сверх предела ${BATCH_MAX} файлов не загружено: ${info.over}` : '',
+        info.other ? `Прочие файлы в папке (не персонажи) пропущены: ${info.other}` : '',
+      ].filter(Boolean);
+    };
+    const report = () =>
+      [
+        ...head(),
+        '',
+        ...R.map(x =>
+          x.id
+            ? `+ ${x.name} — ${x.file}${x.st === 'copy' ? ' (копия)' : x.st === 'upd' ? ' (заменен)' : ''}${x.note ? ' — ' + x.note : ''}`
+            : x.st === 'dup'
+              ? `= ${x.name} — ${x.file}: уже есть, пропущен`
+              : `- ${x.file}: ${x.why}`
+        ),
+      ].join('\n');
+    const groups = [
+      ['Загружены', R.map((x, i) => [x, i]).filter(([x]) => x.id)],
+      ['Уже есть в списке', R.map((x, i) => [x, i]).filter(([x]) => !x.id && x.st === 'dup')],
+      ['Пропущены', R.map((x, i) => [x, i]).filter(([x]) => !x.id && x.st !== 'dup')],
+    ];
+    body.innerHTML = HTM`<h2>Загрузка завершена</h2><p class="hb-sum">${head().map(esc).join('<br>')}</p>${groups
+      .filter(g => g[1].length)
+      .map(([t, L]) => `<h3>${t}</h3><ul class="hb-res">${L.map(([x, i]) => row(x, i)).join('')}</ul>`)
+      .join(
+        ''
+      )}<div class="row gap hb-foot"><button type="button" class="btn ghost sm" data-hbrep="1">${icon('copy')}Скопировать отчет</button>\
+      <span class="sp"></span><button type="button" class="btn sm" data-mclose="1">Готово</button></div>`;
+    dropHold();
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.hbopen) {
+        Rules.close();
+        try {
+          return await go('char', { charId: b.dataset.hbopen, tab: 'sheet', char: null });
+        } catch (err) {
+          console.warn('импорт: лист не открылся', err);
+          return go('home');
+        }
+      }
+      if (b.dataset.hbrep) {
+        try {
+          await navigator.clipboard.writeText(report());
+          toast('Отчет скопирован');
+        } catch (err) {
+          toast('Не удалось скопировать отчет', 'bad');
+        }
+        return;
+      }
+      if (b.dataset.hbdo) {
+        const i = Number(b.dataset.hbi),
+          it = R[i];
+        if (!it || it.id) return;
+        b.disabled = true;
+        await store(it, b.dataset.hbdo, b.dataset.hbdo === 'upd' ? sameIn(it.P.c, list) || it.same : null);
+        // строка и итог меняются на месте, окно не перестраивается
+        const li = $(`[data-hbrow="${i}"]`, box);
+        if (li) li.outerHTML = row(it, i);
+        $('.hb-sum', box).innerHTML = head().map(esc).join('<br>');
+        render();
+      }
+    });
+    return R;
   };
-  // что из файла Pathbuilder не нашлось в данных приложения (полный список — в тексте «Импорт из Pathbuilder»)
-  const pbMiss = c => {
-    const m = c.pbMiss || [];
-    return m.length ? `. Не найдено в данных приложения: ${m.slice(0, 6).join(', ')}${m.length > 6 ? ` и еще ${m.length - 6}` : ''}` : '';
+  // файлы из перетаскивания: отдельные и папки (с вложенными, до 4 уровней), не больше BATCH_MAX
+  const dropFiles = async dt => {
+    const out = [],
+      info = { over: 0, other: 0 };
+    const add = async f => {
+      if (!/\.(json|gcs|xml)$/i.test(f.name)) {
+        out.push({ name: f.name, err: 'формат не распознан' });
+        return;
+      }
+      if (out.length >= BATCH_MAX) return void info.over++;
+      try {
+        out.push({ name: f.name, text: (await f.text()).replace(/^\ufeff/, '') });
+      } catch (err) {
+        out.push({ name: f.name, err: 'ошибка чтения файла' });
+      }
+    };
+    const fileOf = en => new Promise(res => en.file(res, () => res(null)));
+    const walk = async (en, depth) => {
+      if (en.isFile) {
+        const f = await fileOf(en);
+        if (!f) return out.push({ name: en.name, err: 'ошибка чтения файла' });
+        // в папке прочие файлы (картинки, заметки) не считаются ошибкой — только числом в сводке
+        if (depth && !/\.(json|gcs|xml)$/i.test(f.name)) return void info.other++;
+        return add(f);
+      }
+      if (!en.isDirectory || depth > 4) return;
+      const rd = en.createReader();
+      for (;;) {
+        const part = await new Promise(res => rd.readEntries(res, () => res([])));
+        if (!part.length) break;
+        for (const x of part.sort((a, b) => a.name.localeCompare(b.name))) await walk(x, depth + 1);
+      }
+    };
+    const ens = [...(dt.items || [])].map(x => x.webkitGetAsEntry && x.webkitGetAsEntry()).filter(Boolean);
+    if (ens.length) for (const en of ens) await walk(en, 0);
+    else for (const f of [...dt.files]) await add(f);
+    return { files: out, info, dir: ens.some(x => x.isDirectory) };
   };
   // удаление — в корзину: персонаж целиком ложится в kv home:trash, потом стирается
   const toTrash = async id => {
@@ -741,15 +1274,17 @@ async function home(v) {
     if (isFiles(e)) {
       e.preventDefault();
       $$('.home.fdrop', v).forEach(x => x.classList.remove('fdrop'));
-      let n = 0;
-      for (const f of [...e.dataTransfer.files]) {
-        if (!/\.(json|gcs|xml)$/i.test(f.name)) {
-          toast(`«${f.name}»: это не персонаж. ${FORMATS}`, 'bad');
-          continue;
-        }
-        if (await importFile({ name: f.name, text: (await f.text()).replace(/^\ufeff/, '') }, list)) n++;
+      // один файл — как кнопка «Импорт»; несколько или папка — пакетом со сводкой
+      const D = await dropFiles(e.dataTransfer);
+      if (D.files.length + D.info.over > 1 || D.dir) {
+        if (D.files.length) await importBatch(D.files, D.info);
+        else toast(`В папке нет файлов персонажей. ${FORMATS}`, 'bad');
+        return;
       }
-      if (n) render();
+      const f = D.files[0];
+      if (!f) return;
+      if (f.err) return toast(`«${f.name}»: ${f.err === 'формат не распознан' ? 'это не персонаж' : f.err}. ${FORMATS}`, 'bad');
+      if (await importFile(f, list)) render();
       return;
     }
     const t = e.target.closest('[data-ctab]'),
@@ -819,16 +1354,19 @@ async function home(v) {
     }
     if (b.dataset.bdel) {
       const L = list.filter(c => sel.has(c.id));
-      // удаление обратимо (корзина) — без вопроса: сообщение с кнопкой «Вернуть», Ctrl+Z тоже возвращает.
-      // Корзина не резиновая: если в нее не влезет, самые старые записи пропадут насовсем — тогда спросить
+      // удаление обратимо (корзина), но всегда с вопросом; после — сообщение с кнопкой «Вернуть», Ctrl+Z тоже возвращает.
+      // Корзина не резиновая: если в нее не влезет, самые старые записи пропадут насовсем — об этом в том же вопросе
       if (!L.length) return;
-      const over = (await trashGet()).length + L.length - TRASH_MAX;
+      const over = (await trashGet()).length + L.length - TRASH_MAX,
+        who = L.length > 1 ? `персонажей (${L.length})` : `«${L[0].name || 'Без имени'}»`;
       if (
-        over > 0 &&
         !(await askOk(
           L.length > TRASH_MAX
-            ? `В корзину помещается ${TRASH_MAX} персонажей. Удалить ${L.length}? Вернуть получится только последние ${TRASH_MAX}, остальные удалятся насовсем.`
-            : `Корзина почти полна: самые старые записи в ней (${over}) удалятся насовсем. Продолжить?`
+            ? `В корзину помещается ${TRASH_MAX} персонажей. Убрать ${who}? Вернуть получится только последних ${TRASH_MAX}, остальные удалятся насовсем.`
+            : over > 0
+              ? `Убрать ${who} в корзину? Она почти полна: самые старые записи в ней (${over}) удалятся насовсем.`
+              : `Убрать ${who} в корзину? ${L.length > 1 ? 'Их' : 'Его'} можно будет вернуть оттуда ${TRASH_DAYS} дней.`,
+          'В корзину'
         ))
       )
         return;
@@ -964,6 +1502,12 @@ async function home(v) {
     if (b.id === 'hComp') return Rules.compendium();
     if (b.dataset.del) {
       const c = list.find(x => x.id === b.dataset.del);
+      // удаление обратимо (корзина), но все равно спрашиваем: случайный щелчок не должен убирать персонажа (просьба автора)
+      if (
+        !c ||
+        !(await askOk(`Убрать «${c.name || 'Без имени'}» в корзину? Его можно будет вернуть оттуда ${TRASH_DAYS} дней.`, 'В корзину'))
+      )
+        return;
       await toTrash(c.id);
       toastUndo('Персонаж удален: ' + (c.name || 'без имени') + '.', () => fromTrash([c.id]));
       return render();
@@ -978,6 +1522,23 @@ async function home(v) {
       );
       await api.charSave(n);
       return render();
+    }
+    if (b.id === 'impMany') {
+      const how = await choose(
+        'Загрузить несколько',
+        `Отдельные файлы или папку целиком (с вложенными папками), до ${BATCH_MAX} файлов. ${FORMATS}.`,
+        [
+          ['files', 'Выбрать файлы', true],
+          ['dir', 'Выбрать папку'],
+          ['', 'Отмена'],
+        ]
+      );
+      if (!how) return;
+      const r = await api.openTexts(['json', 'gcs', 'xml'], how === 'dir', BATCH_MAX);
+      if (!r) return;
+      if (!r.files.length) return toast(`${how === 'dir' ? 'В папке' : 'Среди выбранных'} нет файлов персонажей. ${FORMATS}`, 'bad');
+      await importBatch(r.files, r);
+      return;
     }
     if (b.id === 'imp') {
       const f = await api.openText(['json', 'gcs', 'xml']);
@@ -1016,4 +1577,4 @@ async function home(v) {
     }
   };
 }
-export { home };
+export { home, importChar, diffChars };
