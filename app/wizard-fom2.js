@@ -1,5 +1,6 @@
 import { $, HTM, esc, icoTag, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
+import { G$ } from './reg.js';
 // Мастер создания персонажа FoM2: шаги, выбор народа, навыков, знака
 // Вынесено из engine-fom2.js: правила и расчеты остаются в движке, здесь только экран создания.
 const { RACE_IC, STEPS, allStunts, cap, race, refresh, resources, skills, validate, wealth } = FOM2;
@@ -255,7 +256,7 @@ function wizard(root, sys, c, save, rerender) {
         name = 'Рожден под знаком: ' + g.name;
       if (d.aspects.some(x => x.name === name)) return toast('Знак уже вписан аспектом');
       const slot = d.aspects.find(x => !x.name.trim() && /Прочее/.test(x.slot)) || d.aspects.find(x => !x.name.trim());
-      if (!slot) return toast('Свободных строк аспектов нет: освободи строку на шаге «Аспекты»', 'bad');
+      if (!slot) return toast('Свободных строк аспектов нет: впиши знак в любую строку на шаге «Аспекты» вручную');
       slot.name = name;
       slot.note = `Призыв: ${g.invoke} Навязывание: ${g.compel}`;
       toast(`Вписано в строку «${slot.slot}»`);
@@ -274,9 +275,9 @@ function wizard(root, sys, c, save, rerender) {
         dd = Number(b.dataset.d),
         B = sys.budget;
       const sum = Object.values(d.racePts || {}).reduce((a, n) => a + Number(n || 0), 0);
-      if (dd > 0 && sum >= B.racePoints) return toast(`Все ${B.racePoints} очков народа уже распределены`, 'bad');
-      if (dd > 0 && !(d.options || {}).noCap && (skills(sys, d)[k] || 0) + 1 > cap(sys, d))
-        return toast(`${k} уже на потолке +${cap(sys, d)}`, 'bad');
+      if (dd > 0 && sum >= B.racePoints) G$.Soft.note(c, `Все ${B.racePoints} очков народа уже распределены.`);
+      else if (dd > 0 && !(d.options || {}).noCap && (skills(sys, d)[k] || 0) + 1 > cap(sys, d))
+        G$.Soft.note(c, `${k} выше потолка +${cap(sys, d)}.`);
       d.racePts[k] = Math.max(0, (d.racePts[k] || 0) + dd);
       return save(true);
     }
@@ -288,12 +289,10 @@ function wizard(root, sys, c, save, rerender) {
       if (d[R].includes(k)) d[R] = d[R].filter(x => x !== k);
       else {
         const lim = R === 'main' ? B.main : B.important;
-        if (d[R].length >= lim.count)
-          return toast(`${R === 'main' ? 'Главных' : 'Важных'} навыков уже ${lim.count}. Сними роль с другого навыка.`, 'bad');
+        if (d[R].length >= lim.count) G$.Soft.note(c, `${R === 'main' ? 'Главных' : 'Важных'} навыков больше ${lim.count}.`);
         const t = { ...d, main: d.main.filter(x => x !== k), important: d.important.filter(x => x !== k) };
         t[R] = [...t[R], k];
-        if (!(d.options || {}).noCap && (skills(sys, t)[k] || 0) > cap(sys, d))
-          return toast(`${k} выйдет выше потолка +${cap(sys, d)}`, 'bad');
+        if (!(d.options || {}).noCap && (skills(sys, t)[k] || 0) > cap(sys, d)) G$.Soft.note(c, `${k} выше потолка +${cap(sys, d)}.`);
         d[O] = d[O].filter(x => x !== k);
         d[R].push(k);
       }

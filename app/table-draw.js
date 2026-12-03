@@ -1019,7 +1019,7 @@ function makeDraw(T) {
       outline(2 / Math.min(1, TS.view.s) + (P ? 1 : 0));
       TS.ctx.stroke();
     }
-    Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s);
+    Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s, TS.view.s);
     // маневр GURPS — подпись под токеном
     if (((t.man && MAN[t.man]) || t.reload) && !(TS.player && TS.sc.manVis === 'gm')) {
       // в окне игроков маневр можно показывать без подробностей (настройка сцены, как в GURPS Game Aid):
@@ -1036,14 +1036,20 @@ function makeDraw(T) {
                   ? 'Тотальная атака'
                   : MAN[t.man] && MAN[t.man][0];
       const txt = t.reload ? `Перезарядка: еще ${t.reload.left}` : mk.replace('Тотальная атака', 'ТА').replace('Тотальная защита', 'ТЗ');
-      TS.ctx.font = `600 ${Math.max(10, s * 0.14)}px ${cvFont()}`;
-      TS.ctx.textAlign = 'center';
-      TS.ctx.textBaseline = 'bottom';
-      const w = TS.ctx.measureText(txt).width;
-      TS.ctx.fillStyle = 'rgba(5,8,10,.8)';
-      TS.ctx.fillRect(cx - w / 2 - 4, t.y - Math.max(13, s * 0.18), w + 8, Math.max(13, s * 0.18));
-      TS.ctx.fillStyle = t.man && MAN[t.man] && MAN[t.man][2] === 'none' ? '#8f86ff' : '#5ee8dc';
-      TS.ctx.fillText(txt, cx, t.y - 1);
+      // подпись маневра — мелкая и постоянного размера на экране (при приближении карты не раздувается); на очень мелком токене не рисуется
+      const px = 1 / TS.view.s;
+      if (s * TS.view.s >= 26) {
+        const short = txt.length > 12 ? txt.slice(0, 11) + '…' : txt;
+        TS.ctx.font = `600 ${10.5 * px}px ${cvFont()}`;
+        TS.ctx.textAlign = 'center';
+        TS.ctx.textBaseline = 'bottom';
+        const w = TS.ctx.measureText(short).width,
+          h = 14 * px;
+        TS.ctx.fillStyle = 'rgba(5,8,10,.72)';
+        TS.ctx.fillRect(cx - w / 2 - 4 * px, t.y - h - 1 * px, w + 8 * px, h);
+        TS.ctx.fillStyle = t.man && MAN[t.man] && MAN[t.man][2] === 'none' ? '#8f86ff' : '#5ee8dc';
+        TS.ctx.fillText(short, cx, t.y - 2 * px);
+      }
     }
     // полоски: стресс и мана для персонажей FoM2, хиты для статистов; у игроков противник может показывать слово вместо них
     const word = T.hpWord(t),

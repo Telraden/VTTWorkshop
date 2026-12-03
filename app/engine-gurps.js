@@ -77,6 +77,8 @@ const GURPS4 = (() => {
     return L ? { ...x, dr: L.dr, db: L.db } : x;
   };
   async function lib(S) {
+    // последняя загруженная система: нужна расчету для разовой правки шаблонных черт старых персонажей (GURPS4.migrateTpl)
+    GURPS4._S = S;
     if (S.lib) return S.lib;
     const L = {},
       from = S.libFrom || S.id;
@@ -318,7 +320,8 @@ const GURPS4 = (() => {
       sm: 0,
     };
   }
-  const lv = t => (t.can_level || t.points_per_level ? Math.max(1, Number(t.levels) || 1) : 1);
+  // уровень черты; явные 0 (Магичность 0: только базовая цена) остаются нулем, пустое поле — 1
+  const lv = t => (t.can_level || t.points_per_level ? (t.levels === 0 || t.levels === '0' ? 0 : Math.max(1, Number(t.levels) || 1)) : 1);
   // части тела листа → части тела в данных GCS; у руки и ноги, кисти и стопы берется меньшее СП
   const DRLOC = {
     torso: ['torso'],
@@ -431,6 +434,8 @@ const GURPS4 = (() => {
     for (const t of src)
       for (const f of t.features || []) {
         const n = (Number(f.amount) || 0) * (f.per_level ? lv(t) : 1);
+        // запас сил (мана и т. п.) — отдельный запас: прибавка к ЕУ из импортированной записи (gmentor, GCS) не засчитывается
+        if (f.type === 'attribute_bonus' && /^fp$|fatigue/i.test(String(f.attribute || '')) && isER(t)) continue;
         if (f.type === 'attribute_bonus') {
           const a = f.attribute;
           b.attr[a] = (b.attr[a] || 0) + n;
@@ -461,16 +466,49 @@ const GURPS4 = (() => {
         `«${c.qualifier}»`;
   // Запас сил (Energy Reserve, B326): отдельный запас энергии (мана, Ярость и т. п.), не входит в общие ЕУ.
   // Размер — уровень черты («Запас сил 3 (Мана)» в шаблоне или уровень записи), название запаса — в скобках.
-  const ER_RE = /^(?:Energy Reserve|Запас сил)/i;
+  // «Energy Reserve», «Запас сил», «Запас энергии», «Запас маны», «Запас магии» (gmentor и GCS, шаблоны АвПП): отдельный запас, не ЕУ
+  const ER_RE = /^(?:Energy Reserve|Запас (?:сил|энерги\S*|маны|магии))/i;
+  const isER = t => !!t && [t.name, t.en, t.ru, ((t.third_party || {}).gmentor || {}).loc].some(x => ER_RE.test(String(x || '')));
+  // англоязычное название запаса из скобок → наше («Energy Reserve (Mana)», «(Magical)» → Мана)
+  const RES_RU = {
+    mana: 'Мана',
+    magical: 'Мана',
+    magic: 'Мана',
+    'magic energy': 'Мана',
+    arcane: 'Мана',
+    rage: 'Ярость',
+    fury: 'Ярость',
+    concentration: 'Концентрация',
+    focus: 'Концентрация',
+    'power of light': 'Сила Света',
+    light: 'Сила Света',
+    holy: 'Сила Света',
+    whirlpool: 'Водоворот',
+    maelstrom: 'Водоворот',
+    'soul shards': 'Осколки души',
+    'soul shard': 'Осколки души',
+    'stolen mana': 'Украденная мана',
+    cunning: 'Кураж',
+    bravado: 'Кураж',
+    spirit: 'Кураж',
+  };
+  const resName = raw => {
+    const x = String(raw || '').trim();
+    return RES_RU[x.toLowerCase()] || x;
+  };
   function reservesOf(d) {
     const L = [];
     for (const t of d.traits || []) {
-      const nm = String(t.name || '');
-      if (!ER_RE.test(nm) && !ER_RE.test(String(t.en || ''))) continue;
-      const byName = Number((nm.match(/Запас сил\s+(\d+)/i) || [])[1]);
+      if (!isER(t)) continue;
+      const nm = String(t.name || ''),
+        all = [nm, String(t.en || ''), String(t.ru || '')].join(' | '),
+        byName = Number((all.match(/Запас (?:сил|энерги\S*|маны|магии)\s+(\d+)/i) || [])[1]),
+        paren = (all.match(/\(([^)]+)\)/) || [])[1] || String(t.note || t.notes || ''),
+        // «Запас маны» без скобок — запас «Мана»
+        byWord = /Запас маны|Запас магии/i.test(all) ? 'Мана' : '';
       L.push({
         n: byName > 0 ? byName : Math.max(1, Number(t.levels) || 1),
-        res: ((nm.match(/\(([^)]+)\)/) || [])[1] || String(t.note || t.notes || '')).trim(),
+        res: resName(paren) || byWord,
       });
     }
     // запас без названия пополняет первый названный (купленная черта «Запас сил» к шаблонной «Запас сил 1 (Мана)»)
@@ -494,6 +532,7 @@ const GURPS4 = (() => {
     d.res = cur.filter(q => !q.rsv || R.some(r => r.name === q.name));
   }
   function calc(d) {
+    if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -502,12 +541,16 @@ const GURPS4 = (() => {
       dx = 10 + (A.dx || 0) + ab('dx'),
       iq = 10 + (A.iq || 0) + ab('iq'),
       ht = 10 + (A.ht || 0) + ab('ht');
-    const hp = st + (A.hp || 0) + ab('hp'),
-      will = iq + (A.will || 0) + ab('will'),
-      per = iq + (A.per || 0) + ab('per'),
-      fp = ht + (A.fp || 0) + ab('fp');
-    const bs = (dx + ht) / 4 + (A.bs || 0) * 0.25 + ab('basic_speed'),
-      bm = Math.floor(bs) + (A.bm || 0) + ab('basic_move');
+    // «Свое значение» (d.over): производная величина вносится руками, как в gmentor; на очки не влияет, помечается в листе
+    const O = d.over || {},
+      ov = (v, k) => (O[k] !== undefined && O[k] !== '' && O[k] !== null && Number.isFinite(Number(O[k])) ? Number(O[k]) : v),
+      ovKeys = Object.keys(O).filter(k => O[k] !== undefined && O[k] !== '' && O[k] !== null && Number.isFinite(Number(O[k])));
+    const hp = ov(st + (A.hp || 0) + ab('hp'), 'hp'),
+      will = ov(iq + (A.will || 0) + ab('will'), 'will'),
+      per = ov(iq + (A.per || 0) + ab('per'), 'per'),
+      fp = ov(ht + (A.fp || 0) + ab('fp'), 'fp');
+    const bs = ov((dx + ht) / 4 + (A.bs || 0) * 0.25 + ab('basic_speed'), 'bs'),
+      bm = ov(Math.floor(bs) + (A.bm || 0) + ab('basic_move'), 'bm');
     const bl = (st * st) / 5 >= 10 ? Math.round((st * st) / 5) : Math.round(((st * st) / 5) * 10) / 10;
     const row = [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
     const wt =
@@ -608,6 +651,7 @@ const GURPS4 = (() => {
       fp,
       bs,
       bm,
+      over: ovKeys,
       bl,
       thr: row[1],
       sw: row[2],
@@ -1398,7 +1442,7 @@ const GURPS4 = (() => {
     R(NB + 'scythe|' + NB + 'коса', 'scythe'),
     R('war fan|боевой веер', 'war-fan'),
     R(NB + 'stake(?!s)|осиновый кол', 'stake'),
-    R('flintlock pistol|кремнев\S* пистолет', 'pistol-flint'),
+    R('flintlock pistol|кремнев\\S* пистолет', 'pistol-flint'),
     R(NB + 'musket|мушкет(?!он)', 'musket'),
     R('blunderbuss|мушкетон', 'blunderbuss'),
     R('mining hammer|горный молот', 'hammer-mining'),
@@ -1787,10 +1831,29 @@ const GURPS4 = (() => {
     if (/\boil\b|масло/i.test(t)) return `oil-${any}`;
     return '';
   };
-  const itemArt = t => {
+  // рисунок по названию считается перебором ~900 регулярных выражений: результат запоминается (одно и то же название в каждой
+  // перерисовке списков и компендиума); память сбрасывается, когда список файлов рисунков (ART_HAVE) заменили
+  let artMemo = new Map(),
+    artMemoFor = null;
+  const itemArt0 = t => {
     const c = consumableArt(String(t || ''));
     if (c && ART_HAVE && ART_HAVE.has(c)) return c;
     return ART_HAVE && !ART_NOT.test(t) ? (ITEM_ART.find(([r, n]) => ART_HAVE.has(n) && r.test(t)) || [])[1] : null;
+  };
+  const itemArt = t => {
+    if (!ART_HAVE) return itemArt0(t);
+    if (artMemoFor !== ART_HAVE) {
+      artMemo = new Map();
+      artMemoFor = ART_HAVE;
+    }
+    const k = String(t);
+    let v = artMemo.get(k);
+    if (v === undefined) {
+      v = itemArt0(t);
+      if (artMemo.size > 20000) artMemo.clear();
+      artMemo.set(k, v == null ? null : v);
+    }
+    return v;
   };
   // Вариации: у похожих предметов разный рисунок — по калибру, размеру и ТУ (не случайно).
   // Калибр из названия: «9 мм», «.45», «.357 Магнум» → миллиметры.
@@ -2322,13 +2385,27 @@ const GURPS4 = (() => {
   };
 })();
 // --- общий интерфейс систем (см. systems.js): полоски токена, книга для компендиума, «взять», деньги ---
+// цвета запасов сил: у каждого запаса свой, чтобы на токене и в листе они не сливались с ЕУ и друг с другом
+const RES_COL = {
+  Мана: '#4a8fe7',
+  Ярость: '#e0603a',
+  'Сила Света': '#f1c75b',
+  Концентрация: '#5cc9a7',
+  Кураж: '#e6c84a',
+  Водоворот: '#38bdf8',
+  'Осколки души': '#a98bff',
+  'Украденная мана': '#b48cff',
+};
+GURPS4.resColor = n => RES_COL[String(n || '').trim()] || '#7aa7ff';
 GURPS4.bars = (S, d) => {
   const K = GURPS4.calc(d);
   return [
-    { v: K.hp - (d.hpLost || 0), max: K.hp, color: '#ef4a5f' },
-    { v: K.fp - (d.fpLost || 0), max: K.fp, color: '#4cc98a' },
-    // свои ресурсы с отметкой «на токене» (лист → «Ресурсы»)
-    ...(d.res || []).filter(r => r.bar && Number(r.max) > 0).map(r => ({ v: Number(r.v) || 0, max: Number(r.max), color: '#7aa7ff' })),
+    { v: K.hp - (d.hpLost || 0), max: K.hp, color: '#ef4a5f', n: 'ЕЖ', k: 'hp' },
+    { v: K.fp - (d.fpLost || 0), max: K.fp, color: '#4cc98a', n: 'ЕУ', k: 'fp' },
+    // запасы сил и свои ресурсы с отметкой «на токене» (лист → «Ресурсы»): отдельные полосы, не часть ЕУ
+    ...(d.res || [])
+      .filter(r => r.bar && Number(r.max) > 0)
+      .map(r => ({ v: Number(r.v) || 0, max: Number(r.max), color: GURPS4.resColor(r.name), n: r.name, k: 'res:' + r.name })),
   ];
 };
 GURPS4.moneyFor = S => {
@@ -2365,6 +2442,8 @@ GURPS4.take = (S, c, e) => {
   o.id = uid();
   const k = e.type === 'trait' ? 'traits' : e.type === 'item' ? 'equip' : e.type === 'spell' ? 'spells' : 'skills';
   if (k === 'traits' && (o.can_level || o.points_per_level)) o.levels = 1;
+  // та же уровневая черта уже есть (в том числе из шаблона класса): уровни складываются в одну запись, второй записи нет
+  if (k === 'traits' && GURPS4.mergeLeveled && GURPS4.mergeLeveled(d, o)) return true;
   if (k === 'equip') {
     o.qty = 1;
     o.equipped = true;

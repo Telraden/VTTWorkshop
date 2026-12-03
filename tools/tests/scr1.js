@@ -53,22 +53,22 @@ const { chromium } = require('playwright');
     const host = document.getElementById('scrHost');
     host.onclick = null;
     host.addEventListener('click', e => {
-      if (!e.target.closest('[data-go]')) return;
+      if (!e.target.closest('[data-scrgo]')) return;
       setTimeout(
         () =>
           (host.innerHTML =
-            '<div class="scr-body" style="overflow-y:auto;flex:1"><p>Короткая страница</p></div><button data-go="1">назад</button>'),
+            '<div class="scr-body" style="overflow-y:auto;flex:1"><p>Короткая страница</p></div><button data-scrgo="1">назад</button>'),
         20
       );
     });
     host.innerHTML =
       '<div class="scr-body" style="overflow-y:auto;flex:1">' +
       Array.from({ length: 40 }, (_, i) => `<p style="height:40px">${i}</p>`).join('') +
-      '</div><button type="button" data-go="1">дальше</button>';
+      '</div><button type="button" data-scrgo="1">дальше</button>';
     document.querySelector('.scr-body').scrollTop = 500;
   });
   await p.waitForTimeout(100);
-  await p.evaluate(() => document.querySelector('[data-go]').click());
+  await p.evaluate(() => document.querySelector('[data-scrgo]').click());
   await p.waitForTimeout(500);
   const t2 = await p.evaluate(() => [
     document.querySelector('.scr-body').scrollTop,

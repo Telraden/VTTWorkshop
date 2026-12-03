@@ -74,7 +74,6 @@ const { chromium } = require('playwright');
     '| chem',
     await p.evaluate(() => JSON.stringify(Mass._db().battle.chem))
   );
-  await step('wopen', () => p.click('summary:has-text("Оружие массового поражения")'));
   await step('undo', () => p.click('[data-mwundo]'));
   console.log('отмена:', await p.evaluate(() => JSON.stringify(Mass._db().armies.map(a => a.units.map(u => u.qty)))));
   // выделение отряда 30%

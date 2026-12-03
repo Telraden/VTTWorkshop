@@ -531,6 +531,7 @@ function makeEvents(T) {
       return toast('Часы показаны игрокам');
     }
     if (b.dataset.tv !== undefined) return T.travel.click(b);
+    if (b.dataset.tpc && G$.PartyMoney) return G$.PartyMoney.click(b, { panel });
     if (b.dataset.tpput && TS.sel) return T.partyPut();
     if (b.dataset.tpmadd) return T.partyMember(($('[data-tpmw]', TS.root) || {}).value, true);
     if (b.dataset.tpmdel) return T.partyMember(b.dataset.tpmdel, false);
@@ -586,6 +587,11 @@ function makeEvents(T) {
       return;
     }
     if (b.dataset.topen) {
+      // лист из ростера и партии — вкладкой в фоне: стол остается на месте (Ctrl+Shift+щелчок — перейти сразу)
+      if (G$.Tabs && G$.Tabs.openBg) {
+        if (G$.flushAll) await G$.flushAll({ final: false });
+        return G$.Tabs.openBg({ view: 'char', charId: b.dataset.topen, tab: 'sheet' });
+      }
       return G$.go('char', { charId: b.dataset.topen, tab: 'sheet', char: null });
     }
     if (TS.sel && (b.dataset.cnd || b.dataset.cndadd !== undefined)) {
@@ -628,6 +634,12 @@ function makeEvents(T) {
       if (x.qty <= 0) TS.sel.loot.splice(i, 1);
       save();
       panel();
+      if (G$.CampLog)
+        G$.CampLog.add(
+          'loot',
+          `${ch.name || 'Персонаж'} получает: ${x.name}${pay ? ' (куплено за ' + x.price + ' ' + G$.Shop.unit(S) + ')' : ''}`,
+          { who: ch.name, item: x.name }
+        );
       return toast(`${ch.name || 'Персонаж'} получает: ${x.name}${pay ? ', оплачено ' + x.price + ' ' + G$.Shop.unit(S) : ''}`);
     }
     if (b.dataset.ttb && TS.sel) {
@@ -808,7 +820,7 @@ function makeEvents(T) {
       const h = Number(b.dataset.tskip) || 0;
       await T.travel.addHours(h);
       // часы сцены: истекшие по времени состояния снимаются (turn.js)
-      bus.emit('timePass', { min: h * 60 });
+      bus.emit('timePass', { min: h * 60, src: 'skip' });
       if (T.syncSun) await T.syncSun();
       return toast(`Прошло: ${h < 1 ? Math.round(h * 60) + ' мин' : h + ' ч'}`);
     }
@@ -993,8 +1005,23 @@ function makeEvents(T) {
           const b = (T.tokenBars ? T.tokenBars(t) : [])[0];
           return b && Number(b.v) <= 0;
         }).length;
+      // опыт за побежденных: по полю «опыт за него» у статистов (D&D — класс опасности, PF2e — уровень существа; таблицы encounter-rules.js)
+      const R = G$.EncRules && G$.EncRules[TS.sc.csys],
+        pcs = L.map(t => t.charId && chars[t.charId]).filter(Boolean),
+        pl = Math.round(pcs.reduce((n, c) => n + (Number(c.data.level) || 1), 0) / (pcs.length || 1)),
+        beaten = foes.filter(t => {
+          const b = (T.tokenBars ? T.tokenBars(t) : [])[0];
+          return b && Number(b.v) <= 0 && t.xpv !== undefined && t.xpv !== '';
+        }),
+        xpSum = R ? beaten.reduce((n, t) => n + (R.xp(t.xpv, pl) || 0), 0) : 0;
       const box = G$.Rules.modal(
         `<h2>После боя</h2><p class="muted small">Раундов: ${e(C.round || 0)}. Противников: ${foes.length}, повержено: ${down}.</p>${
+          R && beaten.length
+            ? `<p><b>Опыт за побежденных: ${xpSum}</b> <small class="muted">(${beaten.length} с отметкой опыта; ${
+                TS.sc.csys === 'pf2e' ? 'каждому персонажу, по уровню партии ' + pl : 'делится на персонажей сцены'
+              })</small> <button type="button" class="btn sm" data-aftxp="${xpSum}">Раздать опыт…</button></p>`
+            : ''
+        }${
           rows.length
             ? `<table class="tb-aft"><tr><th>Участник</th><th>Хиты</th><th>Состояния</th><th>Чем занят</th></tr>${rows.join('')}</table>`
             : '<p class="muted">Персонажей в бою не было.</p>'
@@ -1008,6 +1035,15 @@ function makeEvents(T) {
       };
       box.addEventListener('change', show);
       box.addEventListener('click', async ev => {
+        const xb = ev.target.closest('[data-aftxp]');
+        if (xb) {
+          box.closest('#mdl') && box.closest('#mdl').remove();
+          return xpDialog($('[data-txp]', TS.root) || TS.root, {
+            n: Number(xb.dataset.aftxp) || 1,
+            split: TS.sc.csys !== 'pf2e',
+            why: 'за побежденных',
+          });
+        }
         if (!ev.target.closest('[data-aftgo]')) return;
         const m = total();
         if (!m) return toast('Никто ничем не занят: время не сдвинуто');
@@ -1029,7 +1065,7 @@ function makeEvents(T) {
         if (rested.length) toast('Долгий отдых: ' + rested.join(', '));
         if (!TS.store.camp || !T.travel || !T.travel.addHours) return toast('Сцена без кампании: календаря нет, время не сдвинуто', 'bad');
         await T.travel.addHours(m / 60);
-        bus.emit('timePass', { min: m });
+        bus.emit('timePass', { min: m, src: 'after', rested });
         toast(`Прошло: ${m >= 60 ? m / 60 + ' ч' : m + ' мин'}`);
         G$.Rules.close && G$.Rules.close();
         box.closest('#mdl') && box.closest('#mdl').remove();
@@ -1676,6 +1712,8 @@ function makeEvents(T) {
       save();
       return draw();
     }
+    if (t.dataset.tpcs && G$.PartyMoney) return G$.PartyMoney.setting(t);
+    if (t.dataset.tsup && G$.TravelSupply) return G$.TravelSupply.setting(t);
     if (TS.sel && t.dataset.tt) {
       TS.sel[t.dataset.tt] = t.type === 'checkbox' ? t.checked : t.dataset.tt === 'size' ? Math.max(0.5, Number(t.value) || 1) : t.value;
       TS.dirtyVis = true;

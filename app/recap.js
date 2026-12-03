@@ -47,11 +47,25 @@ async function build(since) {
     out.push('Случайные таблицы:');
     tabs.forEach(m => out.push(`— ${m.who.replace(/^Таблица: /, '')}: ${String(m.text).replace(/\n/g, '; ')}`));
   }
-  const gain = msgs.filter(m => m.kind !== 'roll' && !SERVICE.test(m.who || '') && /опыт|получ|наград|добыч/i.test(m.text || ''));
+  // журнал кампании (camp-log.js): опыт, добыча, деньги, повышения уровня, итоги массового боя, сцены и время — данными, без разбора текста
+  const ev = G$.CampLog ? await G$.CampLog.since(since) : [],
+    scenes = [...new Set(ev.filter(e => e.kind === 'scene').map(e => e.text.replace(/^Сцена: /, '')))],
+    mins = ev.filter(e => e.kind === 'time').reduce((n, e) => n + (Number((e.data || {}).min) || 0), 0),
+    gains = ev.filter(e => ['xp', 'loot', 'money', 'level', 'mass'].includes(e.kind));
+  out.push('');
+  out.push('Сцены:');
+  out.push(scenes.length ? '— ' + scenes.join(' → ') : '— смены сцен на столе с этой отметки не записано');
+  out.push('');
+  out.push('Прошло времени: ' + (mins ? G$.CampLog.fmtMin(mins) : 'на календаре не двигалось'));
+  const OWN = /^(Награда|Повышение уровня|Массовый бой)/,
+    gain = msgs.filter(
+      m => m.kind !== 'roll' && !SERVICE.test(m.who || '') && !OWN.test(m.who || '') && /опыт|получ|наград|добыч/i.test(m.text || '')
+    );
   out.push('');
   out.push('Опыт и предметы:');
-  if (gain.length) gain.forEach(m => out.push(`— ${m.who}: ${String(m.text).replace(/\n/g, '; ')}`));
-  else out.push('— в ленте чата записей о выдаче нет: впиши сам, если что-то раздавалось');
+  gains.forEach(e => out.push(`— ${hm(e.t)} ${e.text}`));
+  gain.forEach(m => out.push(`— ${m.who}: ${String(m.text).split(String.fromCharCode(10)).join('; ')}`));
+  if (!gains.length && !gain.length) out.push('— записей о выдаче нет: впиши сам, если что-то раздавалось');
   out.push('');
   out.push(
     `Всего в ленте с отметки: бросков ${msgs.filter(m => m.kind === 'roll').length}, сообщений ${msgs.filter(m => m.kind !== 'roll').length}.`

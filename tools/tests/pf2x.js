@@ -147,8 +147,9 @@ const { chromium } = require('playwright');
     await W(250);
   }
   const picked = (await D()).skills.length;
-  ok(`навыки: больше ${need} не отмечается`, picked === need, picked);
-  ok('счетчик «выбрано X из Y»', (await p.textContent('[data-p2cnt]')).includes(`выбрано ${need} из ${need}`));
+  // правила предупреждают, но не запрещают: отмечается и больше, счетчик показывает превышение
+  ok(`навыки: больше ${need} отмечается с предупреждением`, picked > need, picked);
+  ok('счетчик «выбрано X из Y»', (await p.textContent('[data-p2cnt]')).includes(`из ${need}`));
   // лишние, если отметки уже есть (старый персонаж): итог красный
   await p.evaluate(() => {
     state.char.data.skills = Object.keys(PF2.SK);

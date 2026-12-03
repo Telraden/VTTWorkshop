@@ -819,7 +819,18 @@ const Table = (() => {
     { hpWord, hpSeg, drawWord, ribbon, curtain, rollPlaque } = makePlayer(T),
     { importUVTT } = makeUvtt(T),
     { partyOverview } = makeParty(T);
-  const { draw: drawCv, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, doorAt, tokenBars } = makeDraw(T);
+  const {
+    draw: drawCv,
+    drawNow: drawCvNow,
+    bbox,
+    wallShapePts,
+    drawingAt,
+    seesToken,
+    seesPoint,
+    doorMarks,
+    doorAt,
+    tokenBars,
+  } = makeDraw(T);
   // звуки на карте
   const amb = makeAmb(T);
   // поверх полотна — булавки заметок и меню токена: они идут за видом карты при каждой перерисовке
@@ -1319,19 +1330,12 @@ const Table = (() => {
     }
   }
 
-  // холст сменил размер (свернули правую панель, окно шире): вписанная карта вписывается заново,
-  // сдвинутая или приближенная вручную — остается на месте относительно центра холста
+  // холст сменил размер (открыли или закрыли панель, окно стало шире или уже): вид стола не трогаем — ни масштаб, ни положение;
+  // карта остается на месте на экране, холст просто длиннее или короче (раньше вписанная карта пересчитывалась и «прыгала»)
   function resized() {
     const W = TS.cv.clientWidth,
-      H = TS.cv.clientHeight,
-      was = TS.cvSz;
+      H = TS.cv.clientHeight;
     TS.cvSz = { W, H };
-    if (!was || !W || !H || (was.W === W && was.H === H)) return;
-    const f = TS.fitV,
-      fitted = f && Math.abs(f.s - TS.view.s) < 1e-6 && Math.abs(f.x - TS.view.x) < 0.5 && Math.abs(f.y - TS.view.y) < 0.5;
-    if (fitted) return fit();
-    TS.view.x += (W - was.W) / 2;
-    TS.view.y += (H - was.H) / 2;
   }
   // высота стола — ровно до низа окна: страница не листается, панели листаются внутри себя
   function layout() {
@@ -2065,6 +2069,8 @@ const Table = (() => {
       hpWord,
       store: TS.store,
       ts: TS,
+      draw,
+      drawNow: drawCvNow,
       // новое на столе 0.036h: звуки на карте, боевые встречи, компактные окна, значки дверей у игроков, разведанное токенов
       amb,
       enc: Enc,

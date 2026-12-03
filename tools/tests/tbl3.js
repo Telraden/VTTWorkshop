@@ -267,7 +267,9 @@ const FIX = __dirname + '/fixtures/beep.wav';
     ok('Esc закрывает меню', !(await p.$('.tb-hud')));
     await p.mouse.click(...(await tokAt('Гурпс')), { button: 'right' });
     await p.waitForTimeout(300);
-    ok('у персонажа GURPS — ЕЖ и ЕУ', /ЕЖ/.test(await p.textContent('.tb-hud')) && /ЕУ/.test(await p.textContent('.tb-hud')));
+    const hudT = await p.textContent('.tb-hud'),
+      hudH = await p.$$eval('.tb-hud [title]', x => x.map(y => y.title).join(' | '));
+    ok('у персонажа GURPS — ЕЖ и ЕУ', /ЕЖ/.test(hudT + hudH) && /ЕУ/.test(hudT + hudH), hudT.slice(0, 80) + ' / ' + hudH.slice(0, 120));
     ok('у персонажа GURPS — палитра маневров', !!(await p.$('.tb-hud [data-hud="man"]')));
     await p.click('.tb-hud [data-hud="man"]');
     await p.click('.tb-hud [data-hman="aim"]');

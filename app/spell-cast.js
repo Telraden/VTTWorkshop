@@ -62,6 +62,12 @@ function hitLevel(D, K, info, s) {
 // по умолчанию заклинания платятся запасом сил (мана, Сила Света, Водоворот), если он есть: свои ЕУ на них не идут (АвПП);
 // Ярость, Концентрация и Кураж — для классовых умений, не для заклинаний
 const NOT_SPELL = /^(Ярость|Концентрация|Кураж)$/;
+// запас, которым платятся заклинания без своего списка: выбранный при импорте или в настройках (D.spellRes), иначе первый подходящий
+const spellRs = D => {
+  const L = (D.res || []).filter(r => r.rsv && !NOT_SPELL.test(r.name));
+  if (D.spellRes === 'fp') return undefined; // выбрано «платить ЕУ»
+  return (D.spellRes && L.find(r => r.name === D.spellRes)) || L[0];
+};
 // Пул заклинаний (d.pools = [{ id, name, res }], у заклинания — s.pool): группа заклинаний с общим ресурсом. Порядок выбора
 // ресурса: свой выбор у заклинания (s.spend) → ресурс пула → запас сил класса → ЕУ. Так базовое заклинание, выученное через
 // Магичность, можно отнести в свой пул и колдовать на ЕУ или ману, а не на классовый ресурс.
@@ -69,7 +75,7 @@ const poolOf = (D, s) => (D.pools || []).find(p => p.id === s.pool) || null;
 function resOf(D, s) {
   const sp = s.spend && typeof s.spend === 'object' ? s.spend : {},
     pl = poolOf(D, s),
-    rs = (D.res || []).find(r => r.rsv && !NOT_SPELL.test(r.name));
+    rs = spellRs(D);
   return {
     res: sp.res || (pl && pl.res) || (rs && !s.tech ? rs.name : 'fp'),
     n: sp.n != null && sp.n !== '' ? Math.max(0, Number(sp.n) || 0) : null,
@@ -397,7 +403,7 @@ function poolsDialog(c, done) {
   box.addEventListener('click', e => {
     if (e.target.closest('[data-padd]')) {
       grab();
-      const rs = (D.res || []).find(r => r.rsv && !NOT_SPELL.test(r.name));
+      const rs = spellRs(D);
       list.push({ id: uid(), name: 'Пул ' + (list.length + 1), res: rs ? rs.name : 'fp' });
       return paint();
     }
@@ -452,7 +458,7 @@ const poolSel = (c, s, idx) =>
 // шапка списка заклинаний на листе: название, ресурс и его остаток, «Добавить сюда», удаление
 function groupHead(c, pl, K) {
   const D = c.data,
-    res = pl.id ? pl.res : (D.res || []).find(r => r.rsv && !NOT_SPELL.test(r.name))?.name || 'fp',
+    res = pl.id ? pl.res : spellRs(D)?.name || 'fp',
     cur =
       res === 'fp'
         ? (K ? K.fp - (Number(D.fpLost) || 0) : '') + (K ? ' / ' + K.fp : '')
@@ -463,14 +469,31 @@ function groupHead(c, pl, K) {
     opts = [['fp', 'ЕУ'], ...(D.res || []).map(r => [r.name, r.name])]
       .map(([k, n]) => `<option value="${esc(k)}"${k === res ? ' selected' : ''}>${esc(n)}</option>`)
       .join('');
-  if (!pl.id)
-    return `<div class="row gap sp-gh"><b>${esc(pl.name)}</b><small class="muted">платится: ${esc(resName(D, res))} ${esc(String(cur))} — запас класса, а без него ЕУ</small></div>`;
+  if (!pl.id) {
+    const have = (D.res || []).filter(r => r.rsv && !NOT_SPELL.test(r.name));
+    // у персонажа несколько запасов или запас и ЕУ: ресурс общего списка выбирается здесь (D.spellRes, запоминается)
+    const pick = have.length
+      ? `<label class="chk sm">платится<select data-gspres="1" data-cid="${esc(c.id)}">${[...have.map(r => r.name), 'fp']
+          .map(k => `<option value="${esc(k)}"${k === res ? ' selected' : ''}>${esc(k === 'fp' ? 'ЕУ' : k)}</option>`)
+          .join('')}</select></label>`
+      : '';
+    return `<div class="row gap sp-gh"><b>${esc(pl.name)}</b>${pick}<small class="muted">${pick ? esc(String(cur)) : 'платится: ' + esc(resName(D, res)) + ' ' + esc(String(cur)) + ' — запас класса, а без него ЕУ'}</small></div>`;
+  }
   return `<div class="row gap sp-gh"><input data-gpname="${esc(pl.id)}" data-cid="${esc(c.id)}" value="${esc(pl.name)}" maxlength="40" aria-label="Название списка"><label class="chk sm">платится<select data-gpres="${esc(pl.id)}" data-cid="${esc(c.id)}" aria-label="Ресурс списка">${opts}</select></label><small class="muted">${esc(String(cur))}</small><button type="button" class="btn ghost sm" data-gpadd="${esc(pl.id)}" data-cid="${esc(c.id)}">Добавить сюда</button><button type="button" class="x" data-gpdel="${esc(pl.id)}" data-cid="${esc(c.id)}" title="Убрать список: заклинания вернутся в общий">×</button></div>`;
 }
 // новый список, смена названия и ресурса, удаление, «добавить сюда»
 document.addEventListener(
   'change',
   async e => {
+    const sr = e.target.closest && e.target.closest('[data-gspres]');
+    if (sr) {
+      const ch0 = chOf(sr.dataset.cid) || (await api.charLoad(sr.dataset.cid));
+      if (ch0) {
+        ch0.data.spellRes = sr.value;
+        persist(ch0);
+      }
+      return;
+    }
     const t = e.target.closest && e.target.closest('[data-gpname], [data-gpres]');
     if (!t) return;
     const ch = chOf(t.dataset.cid) || (await api.charLoad(t.dataset.cid)),
@@ -495,7 +518,7 @@ document.addEventListener(
     if (b.dataset.gpnew !== undefined) {
       const name = await askText('Название списка (например, «Базовая магия»)', 'Новый список');
       if (!name) return;
-      const rs = (D.res || []).find(r => r.rsv && !NOT_SPELL.test(r.name));
+      const rs = spellRs(D);
       (D.pools = D.pools || []).push({ id: uid(), name: String(name).trim().slice(0, 40), res: rs ? rs.name : 'fp' });
       return persist(ch);
     }

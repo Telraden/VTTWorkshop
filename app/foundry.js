@@ -243,6 +243,8 @@ const Foundry = (() => {
       const cl = by('classes', id);
       items.push({ name: cl.name || id, type: 'class', system: { identifier: id, levels: lv, hitDice: 'd' + (cl.hd || 8) } });
     });
+    // подготовленность: заговоры всегда готовы, остальные — если не отмечены «не подготовлено» (d.unprep, как в листе)
+    const unprep = new Set(d.unprep || []);
     (d.spells || []).forEach(id => {
       const sp = by('spells', id);
       if (sp.name)
@@ -253,16 +255,82 @@ const Foundry = (() => {
             level: sp.level || 0,
             school: SCH[String(sp.school || '').toLowerCase()] || '',
             description: { value: `<p>${esc(sp.desc || '')}</p>` },
+            preparation: { mode: 'prepared', prepared: !sp.level || !unprep.has(id) },
           },
         });
     });
-    (d.equip || []).forEach(e =>
-      items.push({
-        name: e.name,
-        type: e.dmg ? 'weapon' : e.ac ? 'equipment' : 'loot',
-        system: { quantity: e.qty || 1, equipped: !!e.equipped, description: { value: `<p>${esc(e.desc || '')}</p>` } },
-      })
-    );
+    // оружие: кость урона, вид урона, свойства и дальность берутся из библиотеки предметов (запись листа хранит только название и количество);
+    // доспех: КС и вид (легкий, средний, тяжелый, щит) — по категориям библиотеки
+    const DT = { bludgeoning: 'bludgeoning', piercing: 'piercing', slashing: 'slashing' },
+      PROP = {
+        ammunition: 'amm',
+        finesse: 'fin',
+        heavy: 'hvy',
+        light: 'lgt',
+        loading: 'lod',
+        reach: 'rch',
+        thrown: 'thr',
+        'two-handed': 'two',
+        versatile: 'ver',
+      };
+    (d.equip || []).forEach(e => {
+      const li = (L.equipment || []).find(x => x.id === e.id || x.name === e.name) || {},
+        cats = li.cats || e.cats || [],
+        dmg = li.dmg || e.dmg,
+        ac = li.ac || e.ac,
+        base = { quantity: e.qty || 1, equipped: !!e.equipped, description: { value: `<p>${esc(e.desc || li.desc || '')}</p>` } };
+      if (dmg) {
+        const m = /^(\d*)d(\d+)\s*([+-]\s*\d+)?/i.exec(String(dmg));
+        const rng = li.range || {};
+        return items.push({
+          name: e.name,
+          type: 'weapon',
+          system: {
+            ...base,
+            damage: {
+              base: {
+                number: m ? Number(m[1] || 1) : 1,
+                denomination: m ? Number(m[2]) : 6,
+                bonus: m && m[3] ? m[3].replace(/\s/g, '') : '',
+                types: [DT[String(li.dt || e.dt || '').toLowerCase()] || 'slashing'],
+              },
+            },
+            properties: (li.props || []).map(p => PROP[p]).filter(Boolean),
+            range: rng.normal ? { value: rng.normal, long: rng.long || null, units: 'ft' } : {},
+            type: {
+              value: cats.includes('martial-weapons')
+                ? cats.includes('ranged-weapons')
+                  ? 'martialR'
+                  : 'martialM'
+                : cats.includes('ranged-weapons')
+                  ? 'simpleR'
+                  : 'simpleM',
+            },
+            mastery: li.mastery ? String(li.mastery).toLowerCase() : '',
+          },
+        });
+      }
+      if (ac)
+        return items.push({
+          name: e.name,
+          type: 'equipment',
+          system: {
+            ...base,
+            armor: { value: Number(ac.base) || 0, dex: ac.dex_bonus === false ? 0 : ac.max_bonus ? Number(ac.max_bonus) : null },
+            type: {
+              value: cats.includes('shields')
+                ? 'shield'
+                : cats.includes('heavy-armor')
+                  ? 'heavy'
+                  : cats.includes('medium-armor')
+                    ? 'medium'
+                    : 'light',
+            },
+            strength: Number(li.str) || null,
+          },
+        });
+      items.push({ name: e.name, type: 'loot', system: base });
+    });
     (d.feats || []).forEach(f => {
       const ft = by('feats', f.id);
       if (ft.name) items.push({ name: ft.name, type: 'feat', system: { description: { value: `<p>${esc(ft.desc || '')}</p>` } } });

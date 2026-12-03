@@ -77,6 +77,8 @@ contextBridge.exposeInMainWorld('api', {
   netHostStart: inv('net:hostStart'),
   netHostStop: inv('net:hostStop'),
   netStatus: inv('net:status'),
+  netStats: inv('net:stats'),
+  netStatsReset: inv('net:statsReset'),
   netTunnel: inv('net:tunnel'),
   netTunnelStop: inv('net:tunnelStop'),
   netCfHave: inv('net:cfHave'),
@@ -110,6 +112,12 @@ contextBridge.exposeInMainWorld('api', {
   onNet: cb => ipcRenderer.on('net:ev', (_, e) => cb(e)),
   // вкладка в новом окне; клавиши, которые перехватывает оболочка (Ctrl+W)
   winOpen: inv('win:open'),
+  // окно ↔ панель вкладок: размеры панели (оболочка сверяет с курсором), подсветка, прием вкладок, сбор вкладок окна
+  tabsRect: r => ipcRenderer.send('tabs:rect', r),
+  onTabsHot: cb => ipcRenderer.on('tabs:hot', (_, on) => cb(!!on)),
+  onTabsDock: cb => ipcRenderer.on('tabs:dock', (_, list) => cb(list)),
+  onTabsCollect: cb => ipcRenderer.on('tabs:collect', (_, t) => ipcRenderer.send('tabs:collected', t, cb())),
+  winDbg: o => ipcRenderer.invoke('win:dbg', o),
   dataStale: inv('data:stale'),
   onAppKey: cb => ipcRenderer.on('app:key', (_, k) => cb(k)),
   // оболочка просит дописать отложенные сохранения (перед закрытием окна, перед проверкой свежести в другом окне);

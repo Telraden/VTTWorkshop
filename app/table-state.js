@@ -1,3 +1,4 @@
+import { bus } from './reg.js';
 // Состояние стола: одна точка, откуда его читают и куда пишут table.js и его части (table-*.js, attack.js).
 // Здесь только данные; функции стола живут в своих модулях.
 const TS = {
@@ -78,6 +79,7 @@ function dropToken(t, sc = TS.sc) {
 // (иначе панель показывала бы рисунок прошлой сцены, а правка меняла бы его)
 function enterScene(s) {
   clearTimeout(TS.visT);
+  if (TS.sc !== s && s) bus.emit('sceneEnter', { sc: s });
   if (TS.sc && TS.sc !== s)
     for (const f of leaveHooks) {
       try {

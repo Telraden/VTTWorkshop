@@ -58,6 +58,11 @@ function makeParty(T) {
       name: ch.name || t.name || 'Персонаж',
       hp: D && D.hpMax ? `${D.hp} / ${D.hpMax}` : frac(B[0]),
       b2: frac(B[1]),
+      rsv:
+        (d.res || [])
+          .filter(r => r.rsv)
+          .map(r => `${r.name} ${Number(r.v) || 0}/${r.max}`)
+          .join('; ') || NONE,
       def: defText(D),
       per: perText(L),
       lang: langText(d),
@@ -81,12 +86,13 @@ function makeParty(T) {
       ['name', 'Персонаж'],
       ['hp', 'Хиты / стресс'],
       ['b2', 'ЕУ / мана'],
+      ['rsv', 'Запасы сил'],
       ['def', 'Защита'],
       ['per', 'Восприятие'],
       ['lang', 'Языки'],
       ['money', 'Деньги'],
       ['light', 'Свет'],
-    ];
+    ].filter(h => h[0] !== 'rsv' || R.some(r => r.rsv !== NONE));
     G$.Rules.modal(
       HTM`<h2>Сводка отряда</h2><div class="tb-ov"><table class="g-sk"><tr>${H.map(h => `<th>${h[1]}</th>`).join('')}</tr>${R.map(
         r => `<tr data-tov="${esc(r.id)}">${H.map(h => `<td>${esc(r[h[0]])}</td>`).join('')}</tr>`

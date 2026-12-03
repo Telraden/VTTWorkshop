@@ -34,6 +34,47 @@ function copyName(name, names) {
   return `${base} (копия ${k})`;
 }
 // окно выбора из нескольких кнопок: возвращает ключ нажатой или null (Esc, щелчок мимо)
+// Импортированный GURPS-персонаж похож на АвПП (черты, навыки, заклинания шаблона класса или контейнер расы): предложить стать АвПП
+// и привязать заклинания к ресурсу. Отказ или несколько равных кандидатов класса — окна выбора, ничего не теряется.
+async function avppImport(c, nm, ensureTpl) {
+  const d = c.data;
+  const SA = await api.sysGet('avpp');
+  await GURPS4.lib(SA);
+  const det = GURPS4.avppDetect && GURPS4.avppDetect(SA, d, c.name);
+  if (!det) return;
+  const what = [det.raceName && `раса «${det.raceName}»`, det.clsName && `класс «${det.clsName}»`].filter(Boolean).join(', ');
+  const how = await choose(
+    `${nm}«${c.name || 'Без имени'}» похож на персонажа Warcraft АвПП`,
+    `Нашел: ${what || 'признаки шаблона'}. Как АвПП запас сил (мана, Ярость…) станет отдельным счетчиком, заклинания привяжутся к ресурсу, а раса и класс откроют свои списки. Как обычный GURPS файл останется как есть.`,
+    [
+      ['avpp', 'Импортировать как АвПП', true],
+      ['gurps', 'Как обычный GURPS'],
+    ]
+  );
+  if (how !== 'avpp') return;
+  let pick = '';
+  if (!det.cls && det.cands.length > 1) {
+    pick =
+      (await choose('Какой класс?', 'Черты и навыки подходят нескольким классам одинаково.', [
+        ...det.cands.map(k => [k.id, k.name, false]),
+        ['', 'Не выбирать'],
+      ])) || '';
+  }
+  c.system = 'avpp';
+  GURPS4.avppApply(SA, d, det, pick);
+  ensureTpl(c, SA);
+  // ресурс заклинаний: один запас — он; несколько — выбор
+  const R = GURPS4.spellResources(d);
+  if (R.length === 1) GURPS4.bindSpells(d, R[0]);
+  else if (R.length > 1 && (d.spells || []).length) {
+    const r = await choose(
+      'К какому ресурсу привязать заклинания?',
+      'Заклинания общего списка будут платиться этим запасом. Позже можно сменить в списке на вкладке «Магия».',
+      [...R.map((n, i) => [n, n, i === 0]), ['', 'Позже']]
+    );
+    if (r) GURPS4.bindSpells(d, r);
+  }
+}
 function choose(title, text, buttons) {
   return new Promise(res => {
     const o = document.createElement('div');
@@ -500,12 +541,21 @@ async function home(v) {
         texts: [...DEFAULT_TEXTS(), ...(g.texts || [])],
       };
       ensureTpl(c, S);
+      // файл персонажа Warcraft АвПП (gmentor, GCS): раса и класс сеттинга, запас сил отдельным счетчиком, ресурс для заклинаний
+      try {
+        await avppImport(c, nm, ensureTpl);
+      } catch (err) {
+        console.warn('импорт АвПП', f.name, err);
+      }
     }
     if (!c || typeof c !== 'object' || !c.system || !c.data) {
       toast(nm + `это не персонаж. ${FORMATS}`, 'bad');
       return false;
     }
     cleanChar(c);
+    // свойства записей, которые приложение не считает (weapon_bonus, spell_bonus…): предупреждение, данные остаются
+    const warn = ext && c.data && G$.ImportWarn ? G$.ImportWarn.text(c.data) : '';
+    if (warn) toast(nm + warn);
     // тот же персонаж уже есть: обновить его (кампания, портрет и журнал остаются) или добавить копию
     const same = (have || []).find(x => x.system === c.system && normQ((x.name || '').trim()) === normQ((c.name || '').trim()));
     let how = 'new';

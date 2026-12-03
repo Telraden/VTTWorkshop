@@ -14,8 +14,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { WebSocketServer, WebSocket } = require('ws');
+const zlib = require('zlib');
 
-const VER = 1;
+const VER = 2;
 // видимость записей чата, которые не рассылаются всем (chat.js, VIS): только ведущему, вслепую, только себе
 const SECRET = new Set(['gm', 'blind', 'self']);
 // скрытый бросок для тех, кому результат не положен: что бросок был, без чисел (у Foundry — «??? скрыто»); «себе» — ничего
@@ -31,6 +32,55 @@ const colorOk = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowe
 const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
 const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
+
+// ---------- счетчики и сжатие ----------
+// Каждое соединение считает исходящие байты за последнюю минуту (по типам сообщений) — по ним экран «Сетевая игра» показывает КБ/с.
+// Сообщения длиннее ZMIN сжимаются (deflate) один раз на рассылку и уходят двоичным кадром с меткой 1, если собеседник сказал «z» в приветствии.
+const ZMIN = 1024;
+const ZMARK = Buffer.from([1]);
+const stOf = ws => (ws.__st = ws.__st || { out: 0, inn: 0, msgs: 0, win: [], types: {}, raw: 0 });
+function note(ws, bytes, type, raw) {
+  const s = stOf(ws),
+    t = Date.now();
+  s.out += bytes;
+  s.raw += raw;
+  s.msgs++;
+  s.types[type || '?'] = (s.types[type || '?'] || 0) + bytes;
+  s.win.push(t, bytes);
+  while (s.win.length && s.win[0] < t - 60000) s.win.splice(0, 2);
+}
+// средний исходящий поток за последнюю минуту, КБ/с
+function kbpsOf(ws) {
+  const s = stOf(ws),
+    t = Date.now();
+  let b = 0;
+  for (let i = 0; i < s.win.length; i += 2) if (s.win[i] >= t - 60000) b += s.win[i + 1];
+  return b / 1024 / 60;
+}
+let zLastS = null,
+  zLastB = null;
+// текст сообщения из кадра: двоичный с меткой 1 — сжатый
+function textOf(ws, raw, isBin) {
+  const b = Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw);
+  stOf(ws).inn += b.length;
+  if (isBin && b.length && b[0] === 1) return zlib.inflateRawSync(b.subarray(1)).toString();
+  return b.toString();
+}
+function sendRaw(ws, s, type) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (ws._z && s.length > ZMIN) {
+    // одна и та же строка подряд (рассылка всем) сжимается один раз
+    if (s !== zLastS) {
+      zLastB = Buffer.concat([ZMARK, zlib.deflateRawSync(s, { level: 1 })]);
+      zLastS = s;
+    }
+    note(ws, zLastB.length, type, s.length);
+    ws.send(zLastB, { binary: true });
+    return;
+  }
+  note(ws, Buffer.byteLength(s), type, s.length);
+  ws.send(s);
+}
 
 module.exports = function initNet(ctx) {
   const { ipcMain, BrowserWindow, dirs, readJSON, writeJSON, safeId, bump, getPlayerWin } = ctx;
@@ -51,7 +101,14 @@ module.exports = function initNet(ctx) {
   };
   const send = (ws, m) => {
     try {
-      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+      sendRaw(ws, JSON.stringify(m), m && m.t);
+    } catch (e) {
+      /* соединение закрылось */
+    }
+  };
+  const sendS = (ws, s, type) => {
+    try {
+      sendRaw(ws, s, type);
     } catch (e) {
       /* соединение закрылось */
     }
@@ -99,7 +156,9 @@ module.exports = function initNet(ctx) {
     if (!A || !A.mode || A.mode === 'all') return true;
     if (A.mode === 'hidden') return false;
     if (key && x.byKey && x.byKey === key) return true;
-    const n = String(name || '').trim().toLowerCase();
+    const n = String(name || '')
+      .trim()
+      .toLowerCase();
     return (A.who || []).some(w => String(w).trim().toLowerCase() === n);
   };
   // свои и общие — целиком; закрепленные за другими — только портрет и внешность (взять нельзя); скрытые — не видны
@@ -186,6 +245,12 @@ module.exports = function initNet(ctx) {
     const by = (H.perms && H.perms.by) || {};
     return { ...PERMS, ...((H.perms && H.perms.def) || {}), ...(by[pkey(c)] || {}) };
   };
+  // качество связи игрока: по задержке и по очереди неотправленного (если ведущий не успевает отдавать — «плохо»)
+  const qualityOf = c => {
+    const r = Number.isFinite(c.rtt) ? c.rtt : 0,
+      b = (c.ws && c.ws.bufferedAmount) || 0;
+    return r >= 300 || b > 1024 * 1024 ? 'bad' : r >= 120 || b > 256 * 1024 ? 'mid' : 'good';
+  };
   const players = () =>
     [...H.clients.values()].map(c => ({
       id: c.id,
@@ -194,6 +259,8 @@ module.exports = function initNet(ctx) {
       charId: c.charId || '',
       charName: c.charName || '',
       rtt: Number.isFinite(c.rtt) ? c.rtt : null,
+      kbps: Math.round(kbpsOf(c.ws) * 10) / 10,
+      q: qualityOf(c),
       ip: c.ip,
       perms: permsOf(c),
       pkey: pkey(c),
@@ -205,9 +272,12 @@ module.exports = function initNet(ctx) {
     const by = id => ([...H.clients.values()].find(c => c.ok && c.charId === id) || {}).name || '';
     return { ...H.party, members: (H.party.members || []).map(x => ({ ...x, player: by(x.id) })) };
   };
+  // партия и список игроков уходят всем одной строкой и только когда изменились (раньше — каждому отдельно и каждые 5 секунд из-за задержки)
   const pushParty = () => {
-    const p = partyOut();
-    for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'party', p });
+    const str = JSON.stringify({ t: 'party', p: partyOut() });
+    if (str === H.partySent) return;
+    H.partySent = str;
+    for (const c of H.clients.values()) if (c.ok) sendS(c.ws, str, 'party');
   };
   // разрешения — только тем, у кого они поменялись
   const sendPerms = () => {
@@ -221,14 +291,22 @@ module.exports = function initNet(ctx) {
     }
   };
   const pushPlayers = () => {
-    ev('players', { players: players() });
-    for (const c of H.clients.values())
-      if (c.ok)
-        send(c.ws, {
-          t: 'players',
-          gmColor: H.color,
-          players: players().map(p => ({ name: p.name, color: p.color, charId: p.charId, charName: p.charName, rtt: p.rtt })),
-        });
+    const all = players();
+    ev('players', { players: all });
+    // задержка округляется до 20 мс: мелкие колебания не вызывают рассылку
+    const list = all.map(p => ({
+      name: p.name,
+      color: p.color,
+      charId: p.charId,
+      charName: p.charName,
+      rtt: p.rtt == null ? null : Math.round(p.rtt / 20) * 20,
+      q: p.q,
+    }));
+    const str = JSON.stringify({ t: 'players', gmColor: H.color, players: list });
+    if (str !== H.playersSent) {
+      H.playersSent = str;
+      for (const c of H.clients.values()) if (c.ok) sendS(c.ws, str, 'players');
+    }
     pushParty();
   };
   const hostStatus = () => ({
@@ -290,10 +368,11 @@ module.exports = function initNet(ctx) {
       }
     });
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
-    ws.on('message', raw => {
-      let m;
+    ws.on('message', (raw0, isBin) => {
+      let m, raw;
       try {
-        m = JSON.parse(String(raw));
+        raw = textOf(ws, raw0, isBin);
+        m = JSON.parse(raw);
       } catch (e) {
         return;
       }
@@ -339,8 +418,13 @@ module.exports = function initNet(ctx) {
         c.name = freeName(base, c);
         c.color = freeColor(m.color, c);
         H.clients.set(c.id, c);
+        H.playersSent = null;
+        H.partySent = null;
+        // собеседник умеет двоичные сжатые кадры: дальше большие сообщения идут сжатыми
+        ws._z = !!m.z && !process.env.VTT_NET_NOZ;
         send(ws, {
           t: 'welcome',
+          z: 1,
           v: VER,
           gm: H.name,
           gmColor: H.color,
@@ -352,7 +436,7 @@ module.exports = function initNet(ctx) {
         });
         c.permSent = JSON.stringify(permsOf(c));
         // стол сразу целиком: последнее состояние и все крупные части; пропущенный чат — последние записи
-        if (H.last) sendTable(c, H.last, refsOf(H.last));
+        fullTable(c);
         if (H.chatLog.length) send(ws, { t: 'chatlog', list: H.chatLog });
         // лор и хроника кампании — то, что ведущий отдает игрокам
         if (H.lore) send(ws, { t: 'lore', d: H.lore, gm: H.name });
@@ -520,7 +604,7 @@ module.exports = function initNet(ctx) {
         // полная сцена заново: у игрока не сошлась версия разницы по токенам
         if (op === 'table') {
           c.tv = 0;
-          if (H.last) sendTable(c, H.last, refsOf(H.last), true);
+          fullTable(c);
           return send(ws, { t: 'res', id: m.id, ok: true });
         }
         if (!c.charId) return no('Сначала выбери персонажа');
@@ -639,6 +723,11 @@ module.exports = function initNet(ctx) {
     H.campId = String(o.campId || '');
     H.campName = String(o.campName || '');
     H.last = null;
+    H.playersSent = null;
+    H.partySent = null;
+    H.P = null;
+    H.refs = null;
+    H.tPend = null;
     H.slot = {};
     H.big = {};
     H.chatLog = [];
@@ -683,6 +772,7 @@ module.exports = function initNet(ctx) {
             }
           if (any) setTimeout(pushPlayers, 1500);
         }, 5000);
+        H.lag = setInterval(lagFlush, 150);
         H.ping = setInterval(() => {
           for (const c of H.clients.values()) {
             // не ответил на прошлую проверку — соединение мертвое (обрыв без закрытия): закрыть, игрок переподключится
@@ -710,6 +800,9 @@ module.exports = function initNet(ctx) {
     tunnelStop();
     clearInterval(H.ping);
     clearInterval(H.rtt);
+    clearInterval(H.lag);
+    clearTimeout(H.tTimer);
+    H.tTimer = null;
     for (const c of H.clients.values()) {
       send(c.ws, { t: 'bye', text: 'Ведущий закончил игру' });
       try {
@@ -962,6 +1055,8 @@ module.exports = function initNet(ctx) {
       return settle(new Error(m.text));
     }
     if (m.t === 'welcome') {
+      // ведущий принимает и шлет сжатые кадры
+      ws._z = !!m.z && !process.env.VTT_NET_NOZ;
       C.state = 'в игре';
       C.gm = m.gm;
       C.gmColor = colorOk(m.gmColor);
@@ -983,13 +1078,14 @@ module.exports = function initNet(ctx) {
         .filter(Boolean);
       // свой персонаж у этого ведущего: принесенный раньше или с тем же именем и системой, что закрепленный за мной
       // у ведущего; из нескольких — самый свежий (версия игрока главнее)
-      const nm = x => String(x.name || '').trim().toLowerCase();
+      const nm = x =>
+        String(x.name || '')
+          .trim()
+          .toLowerCase();
       const cands = [];
       for (const x of ALL) if (x.netMine && x.netHost === C.http) cands.push({ x, as: x.id });
       for (const o of (C.chars || []).filter(q => q.own && !q.limited))
-        for (const x of ALL)
-          if (!x.netHost && !x.netMine && x.system === o.system && nm(x) && nm(x) === nm(o))
-            cands.push({ x, as: o.id });
+        for (const x of ALL) if (!x.netHost && !x.netMine && x.system === o.system && nm(x) && nm(x) === nm(o)) cands.push({ x, as: o.id });
       const pick = cands.sort(
         (a, b) => (b.as === C.charId) - (a.as === C.charId) || String(b.x.updated || '').localeCompare(String(a.x.updated || ''))
       )[0];
@@ -1116,6 +1212,20 @@ module.exports = function initNet(ctx) {
       }
       return;
     }
+    // крупная часть пришла кусками (между ними идут чат и броски): собирается и ждет сообщения о столе, которое на нее ссылается
+    if (m.t === 'bigc') {
+      C.bigAsm = C.bigAsm || {};
+      const a = (C.bigAsm[m.k] = C.bigAsm[m.k] || { n: m.n, parts: [], got: 0 });
+      if (!a.parts[m.i]) {
+        a.parts[m.i] = String(m.d || '');
+        a.got++;
+      }
+      if (a.got >= a.n) {
+        (C.bigPre = C.bigPre || {})[m.k] = a.parts.join('');
+        delete C.bigAsm[m.k];
+      }
+      return;
+    }
     if (m.t === 'tdiff') {
       const sc = C.last && C.last.scene;
       if (!sc || !Array.isArray(sc.tokens) || C.tv !== m.base) {
@@ -1131,9 +1241,18 @@ module.exports = function initNet(ctx) {
         ids = Array.isArray(m.ord) ? m.ord.map(String) : [...was, ...[...map.keys()].filter(id => !was.includes(id))];
       C.tv = m.v;
       C.nDiff = (C.nDiff || 0) + 1;
-      m = { t: 'table', fromDiff: true, v: m.v, d: { ...C.last, scene: { ...sc, tokens: ids.map(id => map.get(id)).filter(Boolean) }, big: m.big || {} } };
+      const scene = { ...sc, tokens: ids.map(id => map.get(id)).filter(Boolean), ...(m.sc || {}), ...(m.slots || {}) };
+      for (const k of m.scDel || []) delete scene[k];
+      const top = { ...C.last, ...(m.top || {}) };
+      for (const k of m.topDel || []) delete top[k];
+      m = { t: 'table', fromDiff: true, v: m.v, d: { ...top, scene, big: { ...(C.bigPre || {}), ...(m.big || {}) } } };
+      C.bigPre = null;
     }
     if (m.t === 'table' && m.d) {
+      if (!m.fromDiff && C.bigPre) {
+        m.d.big = { ...C.bigPre, ...(m.d.big || {}) };
+        C.bigPre = null;
+      }
       if (m.v) C.tv = m.v;
       if (!m.fromDiff) C.nFull = (C.nFull || 0) + 1;
       C.big = { ...C.big, ...(m.d.big || {}) };
@@ -1256,13 +1375,13 @@ module.exports = function initNet(ctx) {
       });
       C.ws = ws;
       C.seen = Date.now();
-      ws.on('open', () => send(ws, { t: 'hello', v: VER, pw: C.pw, name: C.name, color: C.color, key: C.key }));
+      ws.on('open', () => send(ws, { t: 'hello', v: VER, z: 1, pw: C.pw, name: C.name, color: C.color, key: C.key }));
       ws.on('ping', () => (C.seen = Date.now()));
-      ws.on('message', raw => {
+      ws.on('message', (raw, isBin) => {
         C.seen = Date.now();
         let m;
         try {
-          m = JSON.parse(String(raw));
+          m = JSON.parse(textOf(ws, raw, isBin));
         } catch (e) {
           return;
         }
@@ -1291,7 +1410,8 @@ module.exports = function initNet(ctx) {
         }
         C.state = 'нет связи';
         ev('client', { status: clientStatus() });
-        const ms = Math.min(30000, 2000 * 2 ** C.retry++);
+        // пауза растет вдвое (1, 2, 4 … 30 с) и чуть дрожит: игроки после обрыва ведущего не бьются о него все сразу
+        const ms = Math.min(30000, 1000 * 2 ** C.retry++) + Math.floor(Math.random() * 800);
         clearTimeout(C.timer);
         C.timer = setTimeout(() => C.want && open(false).catch(() => {}), ms);
       });
@@ -1410,61 +1530,239 @@ module.exports = function initNet(ctx) {
     }
     return o;
   }
-  // крупные части (картинки), на которые ссылается стол: метки — строки-номера из пула H.big
-  function refsOf(o) {
-    const out = new Set();
-    JSON.stringify(o, (k, v) => (typeof v === 'string' && v.length < 12 && H.big[v] !== undefined && out.add(v), v));
-    return out;
+  // ---------- стол игрокам ----------
+  // Что уходит игроку: после полной сцены (при входе, смене сцены, по запросу) — только разница с тем, что у него уже есть:
+  // изменившиеся и удаленные токены с порядком, измененные поля сцены и верхнего уровня (стены, рисунки, заметки, персонажи…), разведанное и маска тумана.
+  // Состояние игрока — ссылка на слепок рассылки (c.tP): игроки с одним и тем же слепком получают одну и ту же строку (сериализуется и сжимается один раз).
+  // Игрок, у которого очередь отправки переполнена (медленная связь), пропускает промежуточные состояния: следующая отправка уже сравнивается с тем, что у него реально есть.
+  const SLOTS = ['explored', 'fogMask'];
+  const SAMEM = '\u0002same';
+  const LAGB = 384 * 1024; // больше этого в очереди — игрок не успевает, новые состояния ждут
+  const CHUNK = 160 * 1024; // крупные части режутся на куски: между ними проходят чат и броски
+  const BIGMIN = 200 * 1024; // меньше этого крупные части уходят внутри сообщения о столе
+  function snap(o, prev) {
+    const sc = o && o.scene;
+    if (!sc || typeof sc !== 'object' || !Array.isArray(sc.tokens)) return null;
+    const P = { o, tok: new Map(), tv: new Map(), ordL: [], sc: new Map(), scV: {}, top: new Map(), topV: {}, slot: {} };
+    for (const t of sc.tokens) {
+      const id = String(t && t.id);
+      P.tok.set(id, JSON.stringify(t));
+      P.tv.set(id, t);
+      P.ordL.push(id);
+    }
+    P.ord = P.ordL.join('\u0001');
+    for (const k of Object.keys(sc))
+      if (k !== 'tokens' && !SLOTS.includes(k)) {
+        P.sc.set(k, JSON.stringify(sc[k]));
+        P.scV[k] = sc[k];
+      }
+    for (const k of Object.keys(o))
+      if (k !== 'scene') {
+        P.top.set(k, JSON.stringify(o[k]));
+        P.topV[k] = o[k];
+      }
+    // метка «без изменений» берет прежнее настоящее значение
+    for (const k of SLOTS) P.slot[k] = sc[k] === SAMEM || sc[k] === undefined ? (prev ? prev.slot[k] : null) : sc[k] || null;
+    return P;
   }
-  // каждому игроку — недостающие ему крупные части (скрытый токен открылся — его картинка уходит тогда)
-  // Разница по токенам с номером версии (как правки документов в Foundry): если у сцены поменялись только токены,
-  // игроку уходят лишь измененные, удаленные и порядок; клиент собирает полную сцену у себя (onClientMsg, 'tdiff').
-  // Версия не совпала — клиент просит полную сцену общим запросом (req, op 'table').
-  function sendTable(c, o, refs, full) {
+  function diffP(A, B) {
+    const up = [],
+      del = [],
+      sc = {},
+      scDel = [],
+      top = {},
+      topDel = [],
+      slots = {};
+    for (const [id, j] of B.tok) if (A.tok.get(id) !== j) up.push(B.tv.get(id));
+    for (const id of A.tok.keys()) if (!B.tok.has(id)) del.push(id);
+    const moved = A.ord !== B.ord;
+    for (const [k, j] of B.sc) if (A.sc.get(k) !== j) sc[k] = B.scV[k];
+    for (const k of A.sc.keys()) if (!B.sc.has(k)) scDel.push(k);
+    for (const [k, j] of B.top) if (A.top.get(k) !== j) top[k] = B.topV[k];
+    for (const k of A.top.keys()) if (!B.top.has(k)) topDel.push(k);
+    for (const k of SLOTS) if (A.slot[k] !== B.slot[k]) slots[k] = B.slot[k];
+    const d = {};
+    if (up.length) d.up = up;
+    if (del.length) d.del = del;
+    if (moved) d.ord = B.ordL;
+    if (Object.keys(sc).length) d.sc = sc;
+    if (scDel.length) d.scDel = scDel;
+    if (Object.keys(top).length) d.top = top;
+    if (topDel.length) d.topDel = topDel;
+    if (Object.keys(slots).length) d.slots = slots;
+    const hasSlots = !!d.slots,
+      json = JSON.stringify(d);
+    if (hasSlots) delete d.slots;
+    // то же без тумана: разведанное и маска — самые тяжелые строки, они уходят не чаще раза в 0,7 с
+    return {
+      empty: !Object.keys(d).length && !hasSlots,
+      emptyNo: !Object.keys(d).length,
+      json,
+      jsonNo: hasSlots ? JSON.stringify(d) : json,
+      hasSlots,
+    };
+  }
+  // очередь «не срочного» (крупные картинки по кускам и стол после них): мелкие сообщения (чат, броски, ходы) идут мимо нее
+  function qsend(c, s, type, low) {
+    if (!c.lowQ) c.lowQ = [];
+    if (!low && !c.lowQ.length) return sendS(c.ws, s, type);
+    c.lowQ.push([s, type]);
+    pump(c);
+  }
+  function pump(c) {
+    if (c.pump) return;
+    const step = () => {
+      c.pump = null;
+      const ws = c.ws;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        c.lowQ.length = 0;
+        return;
+      }
+      let n = 0;
+      while (c.lowQ.length && ws.bufferedAmount < 256 * 1024 && n++ < 8) {
+        const [s, t] = c.lowQ.shift();
+        sendS(ws, s, t);
+      }
+      if (c.lowQ.length) c.pump = setTimeout(step, 15);
+    };
+    c.pump = setTimeout(step, 0);
+  }
+  const lagging = c => !!c.ws && (c.ws.bufferedAmount > LAGB || (c.lowQ && c.lowQ.length > 40));
+  function sendBig(c, big) {
+    const ks = Object.keys(big);
+    if (!ks.length) return false;
+    const bytes = ks.reduce((n, k) => n + String(big[k]).length, 0);
+    if (bytes < BIGMIN) return false;
+    for (const k of ks) {
+      const v = String(big[k]),
+        n = Math.max(1, Math.ceil(v.length / CHUNK));
+      for (let i = 0; i < n; i++) qsend(c, JSON.stringify({ t: 'bigc', k, i, n, d: v.slice(i * CHUNK, (i + 1) * CHUNK) }), 'bigc', true);
+    }
+    return true;
+  }
+  function sendTable(c, o, refs, full, P, memo) {
     c.big = c.big || new Set();
-    const big = {};
+    let big = {};
     for (const r of refs) if (!c.big.has(r)) ((big[r] = H.big[r]), c.big.add(r));
-    const sc = o && o.scene,
-      toks = sc && typeof sc === 'object' && Array.isArray(sc.tokens) ? sc.tokens : null;
-    if (!toks) {
+    P = P || snap(o, H.P);
+    if (!P) {
       c.tv = 0;
+      c.tP = null;
       return send(c.ws, { t: 'table', d: { ...o, big } });
     }
-    const rest = JSON.stringify({ ...o, scene: { ...sc, tokens: 0 } }),
-      now = new Map(toks.map(t => [String(t && t.id), JSON.stringify(t)])),
-      ord = [...now.keys()].join('\u0001');
-    if (!full && c.tv && c.tRest === rest && c.tTok) {
-      const up = [],
-        del = [];
-      toks.forEach(t => c.tTok.get(String(t && t.id)) !== now.get(String(t && t.id)) && up.push(t));
-      for (const id of c.tTok.keys()) if (!now.has(id)) del.push(id);
-      const moved = ord !== c.tOrd;
-      // ничего не поменялось — игроку слать нечего
-      if (!up.length && !del.length && !moved && !Object.keys(big).length) return;
-      const msg = { t: 'tdiff', base: c.tv, v: c.tv + 1, up, del, big };
-      if (moved) msg.ord = [...now.keys()];
+    if (!full && c.tv && c.tP) {
+      // не успевает: состояние не отправляется, а сравнивается позже с тем, что у игрока есть сейчас; недосланные картинки — вернуть в «не отправлены»
+      if (lagging(c)) {
+        for (const r of Object.keys(big)) c.big.delete(r);
+        c.tLag = true;
+        return;
+      }
+      let d = memo && memo.get(c.tP);
+      if (!d) {
+        d = diffP(c.tP, P);
+        if (memo) memo.set(c.tP, d);
+      }
+      // туман не чаще раза в 0,7 с: остальное уходит сразу, а туман — следующей отправкой (c.tLag будит lagFlush)
+      const hold = d.hasSlots && Date.now() - (c.slotAt || 0) < 700;
+      if (hold ? d.emptyNo && !Object.keys(big).length : d.empty && !Object.keys(big).length) {
+        if (hold) c.tLag = true;
+        else c.tP = P;
+        return;
+      }
+      const chunked = sendBig(c, big);
+      const head =
+        `{"t":"tdiff","base":${c.tv},"v":${c.tv + 1},` + (!chunked && Object.keys(big).length ? `"big":${JSON.stringify(big)},` : '');
       c.tv++;
-      c.tTok = now;
-      c.tOrd = ord;
-      return send(c.ws, msg);
+      if (hold) {
+        // у игрока прежний туман: состояние для следующего сравнения — новое, но с его разведанным и маской
+        c.tP = { ...P, slot: c.tP.slot };
+        c.tLag = true;
+      } else {
+        if (d.hasSlots) c.slotAt = Date.now();
+        c.tP = P;
+        c.tLag = false;
+      }
+      return qsend(c, head + (hold ? d.jsonNo : d.json).slice(1), 'tdiff', chunked);
     }
+    // полная сцена: настоящее разведанное и маска (метка «без изменений» игроку, у которого прежнего нет, ничего не даст)
+    const chunked = sendBig(c, big);
     c.tv = (c.tv || 0) + 1;
-    c.tRest = rest;
-    c.tTok = now;
-    c.tOrd = ord;
-    send(c.ws, { t: 'table', v: c.tv, d: { ...o, big } });
+    c.tP = P;
+    c.tLag = false;
+    const sc = o.scene;
+    const msg = {
+      t: 'table',
+      v: c.tv,
+      d: { ...o, scene: { ...sc, explored: P.slot.explored || null, fogMask: P.slot.fogMask || null }, big: chunked ? {} : big },
+    };
+    qsend(c, JSON.stringify(msg), 'table', chunked);
   }
+  // полная сцена одному игроку: вход, обрыв и возврат, просьба «пришли заново»
+  function fullTable(c) {
+    if (!H.last) return;
+    c.tP = null;
+    c.tv = 0;
+    sendTable(c, H.last, refsOf(H.last), true, H.P && H.P.o === H.last ? H.P : snap(H.last, null));
+  }
+  // игроки с накопившейся очередью получают последнее состояние, когда очередь рассосалась
+  function lagFlush() {
+    if (!H.P) return;
+    const memo = new Map();
+    for (const c of H.clients.values())
+      if (c.ok && c.tLag && !lagging(c) && (!c.ws || c.ws.bufferedAmount < LAGB / 4))
+        sendTable(c, H.P.o, H.refs || new Set(), false, H.P, memo);
+  }
+  // разведанное и маска тумана — большие строки: в перечне ссылок на картинки не просматриваются
+  function refsOf(o) {
+    const out = new Set(),
+      sc = o && o.scene && typeof o.scene === 'object' ? { ...o.scene, explored: 0, fogMask: 0 } : o && o.scene;
+    JSON.stringify({ ...o, scene: sc }, (k, v) => (typeof v === 'string' && v.length < 12 && H.big[v] !== undefined && out.add(v), v));
+    return out;
+  }
+  // стол ведущего приходит от окна стола (до 7 раз в секунду); игрокам — не чаще 20 раз в секунду с самым свежим состоянием
   function tablePush(d) {
     if (!H.server || !d) return;
     H.big = { ...H.big, ...(d.big || {}) };
+    if (!d.scene) {
+      flushTable();
+      return applyTable(d);
+    }
+    // разведанное и маска: настоящее значение, пропущенное при слиянии, не теряется (в новом — метка «без изменений»)
+    const prev = H.tPend && H.tPend.scene;
+    if (prev) {
+      const sc = { ...d.scene };
+      for (const k of SLOTS) if (sc[k] === SAMEM && prev[k] !== undefined && prev[k] !== SAMEM) sc[k] = prev[k];
+      d = { ...d, scene: sc };
+    }
+    H.tPend = d;
+    const wait = 50 - (Date.now() - (H.tAt || 0));
+    if (wait <= 0) return flushTable();
+    if (!H.tTimer) H.tTimer = setTimeout(flushTable, wait);
+  }
+  function flushTable() {
+    clearTimeout(H.tTimer);
+    H.tTimer = null;
+    const d = H.tPend;
+    H.tPend = null;
+    if (!d) return;
+    H.tAt = Date.now();
+    applyTable(d);
+  }
+  function applyTable(d) {
     const o = forPlayers(d),
       refs = refsOf(o);
     // новому игроку — последнее настоящее разведанное и маска тумана, а не метка «без изменений»
     const sc = o.scene || {};
     H.slot = H.slot || {};
-    for (const k of ['explored', 'fogMask']) if (sc[k] !== '\u0002same') H.slot[k] = sc[k] || null;
+    for (const k of ['explored', 'fogMask']) if (sc[k] !== SAMEM) H.slot[k] = sc[k] || null;
     H.last = o.scene ? { ...o, scene: { ...sc, explored: H.slot.explored || null, fogMask: H.slot.fogMask || null } } : o;
-    for (const c of H.clients.values()) if (c.ok) sendTable(c, o, refs);
+    const P = snap(o.scene ? H.last : o, H.P);
+    if (P) {
+      H.P = P;
+      H.refs = refs;
+    }
+    const memo = new Map();
+    for (const c of H.clients.values()) if (c.ok) sendTable(c, P ? P.o : o, refs, false, P, memo);
   }
   // перед записью персонажа у ведущего: новая версия (по ней игроки узнают, что их правка устарела)
   const same = new Set();
@@ -1544,6 +1842,31 @@ module.exports = function initNet(ctx) {
   ipcMain.handle('net:hostStart', (e, o) => ((H.owner = e.sender), hostStart(o)));
   ipcMain.handle('net:hostStop', () => hostStop());
   ipcMain.handle('net:status', () => ({ host: hostStatus(), client: clientStatus() }));
+  // счетчики для экрана и проверок: у каждого игрока — задержка, КБ/с, сообщений, байт (на проводе и до сжатия), по типам
+  ipcMain.handle('net:stats', () => ({
+    clients: [...H.clients.values()]
+      .filter(c => c.ok)
+      .map(c => {
+        const st = stOf(c.ws);
+        return {
+          name: c.name,
+          rtt: c.rtt == null ? null : c.rtt,
+          kbps: kbpsOf(c.ws),
+          out: st.out,
+          raw: st.raw,
+          inn: st.inn,
+          msgs: st.msgs,
+          types: { ...st.types },
+          buffered: c.ws.bufferedAmount || 0,
+          q: qualityOf(c),
+          z: !!c.ws._z,
+        };
+      }),
+  }));
+  ipcMain.handle('net:statsReset', () => {
+    for (const c of H.clients.values()) if (c.ws) c.ws.__st = null;
+    return true;
+  });
   ipcMain.handle('net:tunnel', (_, kind) => tunnelStart(kind));
   ipcMain.handle('net:tunnelStop', () => (tunnelStop(), hostStatus()));
   ipcMain.handle('net:cfHave', () => !!cfPath());
@@ -1628,7 +1951,8 @@ module.exports = function initNet(ctx) {
     if (H.server && m.kind === 'w') {
       const to = String(m.to || '').toLowerCase();
       for (const c of H.clients.values())
-        if (c.ok && to && (String(c.name).toLowerCase() === to || String(c.charName || '').toLowerCase() === to)) send(c.ws, { t: 'chat', m });
+        if (c.ok && to && (String(c.name).toLowerCase() === to || String(c.charName || '').toLowerCase() === to))
+          send(c.ws, { t: 'chat', m });
     } else if (H.server && hid) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: hid });
     if (C.ws) send(C.ws, { t: 'chat', m });
   });

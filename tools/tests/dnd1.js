@@ -194,7 +194,8 @@ const { chromium } = require('playwright');
   await p.check('[data-dex="deception"]').catch(() => {});
   await W(300);
   const ex = await p.evaluate(() => state.char.data.expertise.length);
-  ok('8. Плут: третью экспертизу взять нельзя (2 по данным)', ex === 2, String(ex));
+  // правила предупреждают, но не запрещают: третья экспертиза берется, счетчик показывает превышение (2 по данным)
+  ok('8. Плут: третья экспертиза берется с предупреждением (2 по данным)', ex === 3, String(ex));
   await p.evaluate(() => (state.char.data.subs = { rogue: 'thief' }));
   await rer();
   await step('class');

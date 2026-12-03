@@ -117,6 +117,7 @@ title="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' :
   }
   bar.innerHTML =
     h + '<button type="button" class="tab-add" data-tabnew="1" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
+  reportRect();
   // активная вкладка всегда видна: строка прокручивается к ней
   const on = bar.querySelector('.tab.on');
   if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -155,6 +156,93 @@ async function showNow(id) {
   paint();
   // место записывает sync() в конце go()
   await A.navTo(t.snap);
+}
+// Ctrl+Shift+щелчок и Ctrl+Enter — «открыть и перейти»: действие, которое сразу следом открывает вкладку, не остается в фоне
+const lastGo = { t: 0, go: false };
+document.addEventListener('click', e => ((lastGo.t = Date.now()), (lastGo.go = !!(e.ctrlKey && e.shiftKey))), true);
+document.addEventListener('keydown', e => e.key === 'Enter' && ((lastGo.t = Date.now()), (lastGo.go = !!e.ctrlKey)), true);
+// два места — один и тот же экран (персонаж, страница лора, хроника)
+const same = (a, b) =>
+  !!a &&
+  !!b &&
+  a.view === b.view &&
+  (a.charId || '') === (b.charId || '') &&
+  (a.loreBook || '') === (b.loreBook || '') &&
+  (a.lorePage || '') === (b.lorePage || '') &&
+  (a.chronBook || '') === (b.chronBook || '') &&
+  (a.mapId || '') === (b.mapId || '');
+// сообщение с кнопкой «Перейти»: вкладка открыта в фоне, текущий экран на месте
+function toastGo(msg, id) {
+  const t = $('#toast');
+  if (!t) return;
+  t.textContent = msg + ' ';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'toast-undo';
+  b.dataset.tabgoto = id;
+  b.textContent = 'Перейти';
+  b.onclick = () => {
+    t.className = 'toast';
+    show(id);
+  };
+  t.appendChild(b);
+  t.className = 'toast show has-undo';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (t.className = 'toast'), 7000);
+}
+// вкладка, открытая приложением (не самим пользователем на панели): появляется рядом с текущей и НЕ перехватывает экран; ev с Ctrl+Shift
+// или o.go открывает и переходит. Вкладка того же экрана не дублируется. Без панели вкладок (окно игроков) — отдельное окно.
+async function openBg(s = { view: 'home' }, o = {}) {
+  if (!A || !bar) return api.winOpen(s);
+  const ev = o.ev || null,
+    go = !!o.go || !!(ev && ev.ctrlKey && ev.shiftKey) || (lastGo.go && Date.now() - lastGo.t < 700),
+    here = cur(),
+    lone = tabs.length === 1 && here && (A.state.view === 'home' || !A.state.view),
+    ex = tabs.find(t => same(t.snap, s) || (t.id === act && same(snap(), s)));
+  if (ex) {
+    if (go) return show(ex.id);
+    return toastGo('Уже открыто во вкладке «' + ex.title + '»', ex.id);
+  }
+  // вкладка персонажа называется по его имени (персонаж фоном не загружается: имя берется с диска)
+  if (s.view === 'char' && s.charId && !(A.state.char && A.state.char.id === s.charId)) {
+    try {
+      const c = await api.charLoad(s.charId);
+      if (c && c.name) o = { ...o, title: c.name };
+    } catch (e) {
+      /* без имени вкладка называется по месту */
+    }
+  }
+  // сдвиг вкладок: рядом с текущей (и в ее группе)
+  const at = here ? tabs.indexOf(here) + 1 : tabs.length,
+    g = here && here.g,
+    q = { id: uid(), snap: s, title: o.title || titleOf(s), back: [], fwd: [], ...(g ? { g } : {}) };
+  tabs.splice(at, 0, q);
+  if (go || lone || (G$.Qol && G$.Qol.get('bgTabs') === false)) return show(q.id);
+  paint();
+  persist();
+  toastGo('Открыто во вкладке «' + q.title + '»', q.id);
+  return q.id;
+}
+// окно, вернувшееся на панель: все его вкладки встают рядом с текущей, первая (активная в том окне) открывается
+async function dockIn(list) {
+  if (!Array.isArray(list) || !list.length || !bar) return;
+  let first = null;
+  for (const it of list) {
+    const s = it && (it.snap || it);
+    if (!s || !s.view) continue;
+    const id = await openBg(s, { title: it.title, go: false });
+    if (!first && typeof id === 'string') first = id;
+  }
+  const act0 = list.findIndex(x => x && x.active);
+  const target = tabs.find(t => same(t.snap, (list[act0 >= 0 ? act0 : 0] || {}).snap || list[0]));
+  const id = (target && target.id) || first;
+  if (id) await show(id);
+}
+// чем занята панель: окно, перетаскиваемое над ней, подсвечивает ее (оболочка присылает tabs:hot)
+function reportRect() {
+  if (!bar || !api.tabsRect) return;
+  const r = bar.getBoundingClientRect();
+  api.tabsRect({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
 }
 // новая вкладка; рядом с вкладкой из группы она попадает в ту же группу
 function open(s = { view: 'home' }, at = tabs.length, g = null) {
@@ -636,6 +724,19 @@ async function initTabs(a) {
   bar.setAttribute('aria-label', 'Вкладки');
   $('.top').appendChild(bar);
   bind();
+  addEventListener('resize', reportRect);
+  // оболочка: окно приложения перетаскивают над панелью (подсветка) и отпускают на ней (вкладки окна приходят сюда)
+  if (api.onTabsHot)
+    api.onTabsHot(on =>
+      G$.WinDock && G$.WinDock.hot ? G$.WinDock.hot(on, 'Отпусти — окно вернется вкладкой') : bar.classList.toggle('wd-hot', !!on)
+    );
+  if (api.onTabsDock) api.onTabsDock(list => dockIn(list));
+  // оболочка просит вкладки этого окна (чтобы унести их в главное окно)
+  if (api.onTabsCollect)
+    api.onTabsCollect(() => {
+      keep();
+      return tabs.map(t => ({ snap: t.id === act ? snap() : t.snap, title: t.title, active: t.id === act }));
+    });
   // окно, вынесенное из другого: одна вкладка или целая группа
   if (q.get('tab')) {
     own = true;
@@ -682,6 +783,8 @@ export const Tabs = {
   sync,
   keep,
   open,
+  openBg,
+  dockIn,
   close,
   detach,
   detachGroup,

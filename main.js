@@ -1,6 +1,6 @@
 // VTT Workshop — главный процесс Electron
 // © Sardor Isakhodjaev. Все права защищены.
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, protocol, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, protocol, session, screen } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
@@ -445,6 +445,71 @@ ipcMain.on('win:flushed', (_, t) => {
   const done = flushWait.get(t);
   if (done) done();
 });
+// ---- окно приложения ↔ панель вкладок ----
+// Отдельное окно, вынесенное из вкладки (createWindow с tab), можно перетащить обратно на панель вкладок другого окна приложения:
+// пока окно двигают над панелью, она подсвечивается, при отпускании вкладки окна переходят в то окно, а само окно закрывается.
+// Прямоугольники панелей присылают окна (tabs:rect, координаты в окне), курсор — screen.getCursorScreenPoint().
+const barRect = new Map(); // webContents.id → { x, y, w, h }
+ipcMain.on('tabs:rect', (e, r) => {
+  if (r && Number.isFinite(r.x) && Number.isFinite(r.w)) barRect.set(e.sender.id, { x: r.x, y: r.y, w: r.w, h: r.h });
+});
+// проверки подменяют курсор (--dbg): настоящий курсор в автоматических проверках не двигается
+let fakeCursor = null;
+const cursorAt = () => fakeCursor || screen.getCursorScreenPoint();
+// окно, на чьей панели вкладок сейчас курсор (кроме самого окна; главные окна раньше вынесенных)
+function dockTarget(self) {
+  const p = cursorAt(),
+    L = [...appWins].filter(w => w !== self && !w.isDestroyed()).sort((a, b) => Number(!!a._child) - Number(!!b._child));
+  for (const w of L) {
+    const r = barRect.get(w.webContents.id);
+    if (!r) continue;
+    const cb = w.getContentBounds(),
+      x = cb.x + r.x,
+      y = cb.y + r.y;
+    if (p.x >= x - 4 && p.x <= x + r.w + 4 && p.y >= y - 10 && p.y <= y + r.h + 24) return w;
+  }
+  return null;
+}
+// вкладки окна: просим окно прислать их (win:collect → tabs:collected)
+let collectSeq = 0;
+const collectWait = new Map();
+ipcMain.on('tabs:collected', (_, t, list) => {
+  const f = collectWait.get(t);
+  if (f) f(list);
+});
+function collectTabs(win, ms = 1500) {
+  return new Promise(res => {
+    if (!win || win.isDestroyed()) return res([]);
+    const t = ++collectSeq;
+    const tm = setTimeout(() => (collectWait.delete(t), res([])), ms);
+    collectWait.set(t, list => (clearTimeout(tm), collectWait.delete(t), res(Array.isArray(list) ? list : [])));
+    try {
+      win.webContents.send('tabs:collect', t);
+    } catch (e) {
+      clearTimeout(tm);
+      collectWait.delete(t);
+      res([]);
+    }
+  });
+}
+// вернуть окно вкладками в окно target: сначала окно дописывает сохранения, потом вкладки уходят и окно закрывается
+async function dockWindow(win, target) {
+  if (win._docking || win.isDestroyed() || !target || target.isDestroyed()) return false;
+  win._docking = true;
+  try {
+    const list = await collectTabs(win);
+    await askFlush(win, 3000, 'close');
+    if (!list.length) return false;
+    target.webContents.send('tabs:hot', false);
+    target.webContents.send('tabs:dock', list);
+    target.show();
+    target.focus();
+    win.destroy();
+    return true;
+  } finally {
+    win._docking = false;
+  }
+}
 function askFlush(win, ms, why = 'stale') {
   return new Promise(res => {
     if (!win || win.isDestroyed() || win.webContents.isCrashed()) return res();
@@ -586,6 +651,29 @@ function createWindow(q = {}, pos = null) {
   stdKeys(win);
   appWins.add(win);
   const wcId = win.webContents.id;
+  // вкладка, вынесенная из другого окна, возвращается перетаскиванием на панель вкладок
+  if (q.tab) {
+    win._child = true;
+    let hotWin = null;
+    const hot = on => {
+      if (hotWin && !hotWin.isDestroyed()) hotWin.webContents.send('tabs:hot', false);
+      hotWin = on;
+      if (on) on.webContents.send('tabs:hot', true);
+    };
+    win.on('move', () => {
+      const t = dockTarget(win);
+      if (t !== hotWin) hot(t);
+    });
+    win.on('moved', () => {
+      const t = dockTarget(win);
+      hot(null);
+      if (t) dockWindow(win, t);
+    });
+    win.on('closed', () => {
+      hot(null);
+      barRect.delete(wcId);
+    });
+  }
   // новое окно видело данные на момент загрузки: первый фокус не считает его устаревшим
   win.webContents.on('did-finish-load', () => seen.set(wcId, dataVer));
   // закрытие: сначала окно дописывает отложенные сохранения (лист, стол, лор, звук) и правку листа, потом закрывается.
@@ -1114,6 +1202,22 @@ app.whenReady().then(() => {
     seen.set(id, dataVer);
     return stale;
   });
+  // только с --dbg: проверки двигают «курсор» и вызывают те же события, что настоящее перетаскивание окна
+  if (process.argv.includes('--dbg'))
+    ipcMain.handle('win:dbg', (_, o) => {
+      if (o && 'cursor' in o) fakeCursor = o.cursor;
+      const ws = [...appWins].filter(w => !w.isDestroyed());
+      if (o && o.move) {
+        const w = ws.find(x => x._child && (o.id == null || x.webContents.id === o.id));
+        if (w) w.emit(o.move);
+      }
+      return ws.map(w => ({
+        id: w.webContents.id,
+        child: !!w._child,
+        rect: barRect.get(w.webContents.id) || null,
+        b: w.getContentBounds(),
+      }));
+    });
   ipcMain.handle('win:open', (_, snap, pos) => {
     createWindow({ tab: JSON.stringify(snap || {}) }, pos);
     return true;

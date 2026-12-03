@@ -2,6 +2,7 @@ import { G$ } from './reg.js';
 import { HTM, esc, toast, uid, clone, askOk } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
+import * as X from './gurps-edit-x.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.
 //
@@ -233,7 +234,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
             <div class="gx-libw">${libHtml()}</div></details>`
           : ''
       }\
-      <div class="gx-row"><label class="f grow">Заметка<input data-gxf="notes" value="${esc(w.notes || '')}"></label></div>\
+      ${X.html(k, w)}      <div class="gx-row"><label class="f grow">Заметка<input data-gxf="notes" value="${esc(w.notes || '')}"></label></div>\
       <details class="gx-adv pop-more"${more ? ' open' : ''}><summary>Подробнее: русское имя и свое описание</summary>\
       <div class="gx-row"><label class="f grow">Русское имя<input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(G.ruName(S, LK[k], { ...w, ru: '' }) || 'как в словаре')}"></label></div>\
       <label class="f grow">Свое описание<textarea data-gxf="desc" rows="4" placeholder="${esc(lib ? 'Сейчас: ' + lib.slice(0, 160) + (lib.length > 160 ? '…' : '') : 'Описания нет')}">${esc(w.desc || '')}</textarea></label></details>\
@@ -399,6 +400,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       if (f === 'specialization' || f === 'ru') refreshCost();
     }
   });
+  X.attach(OV, w, k, { redraw: draw, cost: refreshCost });
   draw();
   // фокус — в окно: Tab идет по его полям, Esc закрывает
   {
@@ -448,6 +450,7 @@ function recMenu(ev, el, S, c, save) {
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
     ['edit', k === 't' ? 'Изменить: модификаторы, имя, описание…' : 'Изменить: имя, заметка, описание…'],
     ['dup', 'Дублировать'],
+    rec.tpl && !rec.tplOwn ? ['unlink', 'Отвязать от шаблона (сделать своей)'] : null,
     k === 't' ? ['race', rec.tpl === 'race' ? '✓ Расовый шаблон (снять отметку)' : 'Расовый шаблон: не в предел недостатков'] : null,
     k === 't' && rec.group ? ['raceg', `Вся группа «${rec.group}» — расовый шаблон`] : null,
     i > 0 ? ['up', 'Выше'] : null,
@@ -472,8 +475,12 @@ function recMenu(ev, el, S, c, save) {
     if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save });
     // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
     // ее не снимает смена расы сеттинга
-    if ((a === 'race' || a === 'raceg' || a === 'del') && k === 't' && GURPS4.tplLocked && GURPS4.tplLocked(S, rec))
-      return toast('Черта шаблона расы или класса: меняется вместе с расой или классом на шаге «Концепция»', 'bad');
+    // запись из шаблона расы или класса правится, помечается и убирается как любая: «Отвязать от шаблона» делает ее своей
+    if (a === 'unlink') {
+      rec.tplOwn = true;
+      toast('Запись отвязана от шаблона: смена расы и класса ее не заменит');
+      return save();
+    }
     if (a === 'race') {
       if (rec.tpl === 'race') {
         delete rec.tpl;

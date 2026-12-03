@@ -757,7 +757,7 @@ async function wizard(root, S, c, save, rerender) {
         : HTM`<div class="sgrid tiles av-r">${X.classes
             .map(
               k =>
-                HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' disabled title="Недоступен этой расе"'}>\
+                HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' title="Обычно эта раса таким классом не играет, но выбрать можно" data-offrace="1"'}>\
                   ${k.icon ? icoTag(k.icon, 'av-ic') : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
             )
             .join('')}\
@@ -839,7 +839,7 @@ async function wizard(root, S, c, save, rerender) {
     ${
       next
         ? `<button type="button" class="btn" data-step="${next[0]}">${next[1]} →</button>`
-        : '<button type="button" class="btn" data-step="open-sheet">Открыть лист</button>'
+        : '<span class="wz-end"><button type="button" class="btn ghost" data-step="open-sheet" title="Лист откроется, персонаж останется на этапе «Создание»: стартовые лимиты действуют">Открыть лист</button> <button type="button" class="btn" data-wzfinish="1" title="Создание закончено: дальше очки тратятся из заработанных">Завершить создание</button></span>'
     }\
     </div>\
     </section></div>`;
@@ -876,6 +876,39 @@ async function wizard(root, S, c, save, rerender) {
     if (GURPS4.Purse && GURPS4.Purse.click(b, S, c, save)) return;
     // шаблоны: взять, снять, создать из персонажа, файл
     if (ds.tpa && GURPS4.Tpl) return void GURPS4.Tpl.click(b, S, c, save, rerender);
+    if (ds.wzfinish) {
+      // «Завершить создание»: этап «Игра» — лимиты старта больше не действуют, очки тратятся из заработанных
+      const bad = G$.Soft.filter(
+        c,
+        GURPS4.validate(S, d, c).filter(x => !x.ok)
+      );
+      // замечания не запрещают завершить: мягко — предупреждение, строго — вопрос «Все равно?»
+      if (
+        bad.length &&
+        !(await G$.Soft.ok(
+          c,
+          `Не по правилам: ${bad[0].text}${bad.length > 1 ? ` (и еще ${bad.length - 1})` : ''}.`,
+          'Завершить все равно'
+        ))
+      ) {
+        wst.q = '';
+        root.dataset.step = (bad.find(x => x.step && x.step !== 'done') || bad[0]).step || 'done';
+        return rerender();
+      }
+      if (
+        !(await askOk(
+          'Завершить создание? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).',
+          'Завершить создание'
+        ))
+      )
+        return;
+      GURPS4.setPhase(d, 'play');
+      delete c.wiz;
+      save();
+      const t = document.querySelector('#topAct [data-tab="sheet"]');
+      if (t) t.click();
+      return;
+    }
     if (ds.step === 'open-sheet') {
       const t = document.querySelector('#topAct [data-tab="sheet"]');
       if (t) t.click();
@@ -953,7 +986,7 @@ async function wizard(root, S, c, save, rerender) {
       if (!t) return;
       // одна и та же черта дважды не берется (и та, что уже дала раса или класс); исключение — черты с уточнением
       if (!/@/.test(t.name) && d.traits.some(x => x.name === t.name || x.en === t.name))
-        return toast(`«${ruName(S, 't', t)}» уже взята`, 'bad');
+        if (!(await G$.Soft.ok(c, `«${ruName(S, 't', t)}» уже взята.`, 'Взять еще раз'))) return;
       let asRace = !!wst.race;
       if (!asRace) {
         // предел недостатков и причуд: сверх него черта не берется (предел задается на шаге «Замысел»)
@@ -967,20 +1000,26 @@ async function wizard(root, S, c, save, rerender) {
             `Предел недостатков ${Number(d.dlimit) || -75}: уже ${P.disCount}, «${nice(t.name)}» стоит ${cost}.\n\nВзять как черту расового шаблона? Расовые недостатки в предел не входят. Сам предел меняется на шаге «Концепция».`,
             'Взять как расовую'
           );
-          if (!asRace) return;
+          if (!asRace) G$.Soft.note(c, `Предел недостатков ${Number(d.dlimit) || -75}: черта взята сверх него.`);
         }
         if (k === 'quirk' && qNow + cost < (Number(d.qlimit) || -5)) {
           asRace = await askOk(
             `Предел причуд ${Number(d.qlimit) || -5}: уже ${qNow}.\n\nВзять как причуду расового шаблона? Расовые причуды в предел не входят.`,
             'Взять как расовую'
           );
-          if (!asRace) return;
+          if (!asRace) G$.Soft.note(c, `Предел причуд ${Number(d.qlimit) || -5}: причуда взята сверх него.`);
         }
       }
       const nt = take(t, { levels: t.can_level || t.points_per_level ? 1 : undefined });
       if (asRace) {
         nt.tpl = 'race';
         nt.tplOwn = true;
+      }
+      // такая же уровневая черта уже есть (в том числе из шаблона класса: Магичность, Запас сил): уровни складываются в одну запись
+      const same = !asRace && GURPS4.mergeLeveled ? GURPS4.mergeLeveled(d, nt) : null;
+      if (same) {
+        toast(`«${nice(same.ru || same.name)}»: уровень ${lv(same)}`);
+        return save(true);
       }
       d.traits.push(nt);
       // у черты есть варианты (модификаторы, подстановки @…@) — окно выбора с ценой, как в gmentor; отмена убирает черту
@@ -991,23 +1030,21 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.tl) {
       const [i, n] = ds.tl.split('|');
       const t = d.traits[i];
-      const was = t.levels;
       if (tplLocked(S, t) && t.lv0 === undefined) t.lv0 = lv(t);
-      t.levels = Math.max(1, lv(t) + Number(n));
+      t.levels = Math.max(tplLocked(S, t) && t.lv0 === 0 ? 0 : 1, lv(t) + Number(n));
       if (tplLocked(S, t) && t.levels < t.lv0) {
-        t.levels = was;
-        return toast('Ниже уровня из шаблона расы или класса не опустить', 'bad');
+        // ниже уровня шаблона — можно: черта отвязывается и остается своей
+        G$.Soft.unlink(t);
+        G$.Soft.note(c, 'Ниже уровня из шаблона: черта отвязана от шаблона и осталась своей.');
       }
-      if (Number(n) > 0 && kind(t) === 'dis' && t.tpl !== 'race' && calc(d).pts.disCount < (Number(d.dlimit) || -75)) {
-        t.levels = was;
-        return toast(`Предел недостатков ${Number(d.dlimit) || -75}: уровень не повышен`, 'bad');
-      }
+      if (Number(n) > 0 && kind(t) === 'dis' && t.tpl !== 'race' && calc(d).pts.disCount < (Number(d.dlimit) || -75))
+        G$.Soft.note(c, `Предел недостатков ${Number(d.dlimit) || -75}: уровень повышен сверх него.`);
       return save(true);
     }
     if (ds.trace !== undefined) {
       const t = d.traits[Number(ds.trace)];
       if (!t) return;
-      if (tplLocked(S, t)) return toast('Черта шаблона расы или класса: отметку не снять', 'bad');
+      if (tplLocked(S, t)) G$.Soft.unlink(t);
       if (t.tpl === 'race') {
         delete t.tpl;
         delete t.tplOwn;
@@ -1019,7 +1056,8 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.tdel) {
       if (tplLocked(S, d.traits[Number(ds.tdel)]))
-        return toast('Черта шаблона расы или класса: меняется вместе с расой или классом на шаге «Концепция»', 'bad');
+        if (!(await askOk('Убрать черту шаблона расы или класса? Она вернется при новом выборе расы или класса на шаге «Концепция».')))
+          return;
       d.traits.splice(Number(ds.tdel), 1);
       return save(true);
     }
@@ -1070,7 +1108,7 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.padd) {
       const s = L.spells.find(x => x.id === ds.padd);
       const CS = classSpells(S, d);
-      if (CS && !CS.ok(s)) return toast('Это заклинание классу недоступно', 'bad');
+      if (CS && !CS.ok(s) && !(await G$.Soft.ok(c, 'Это заклинание вне списка класса.', 'Взять все равно'))) return;
       (x => (d.spells.push(x), GURPS4.applyReplace(d, 'spells', x)))(take(s, { points: 1 }));
       toast('Добавлено: ' + s.name);
       return save(true);
@@ -1165,7 +1203,8 @@ async function wizard(root, S, c, save, rerender) {
         M = GURPS4.moneyFor(S);
       if (Number(n) > 0 && e.paid > 0) {
         const r = M.pay(d, e.paid);
-        if (!r.ok) return toast(r.text, 'bad');
+        // денег не хватает — предмет все равно добавляется, без списания: правила только предупреждают
+        if (!r.ok) G$.Soft.note(c, r.text);
       }
       if (Number(n) < 0 && q0 > 1 && e.paid > 0) d.money = Math.round(((Number(d.money) || 0) + e.paid) * 100) / 100;
       e.qty = Math.max(1, q0 + Number(n));

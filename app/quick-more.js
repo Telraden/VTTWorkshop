@@ -7,6 +7,15 @@ import { esc } from './util.js';
 
 const roll = (c, title, target, tags = ['skill'], extra = {}) =>
   `<button type="button" class="roll" data-wroll='${esc(JSON.stringify({ kind: 'gurps', title: `${title}`, target, tags, cid: c.id, who: c.name, ...extra }))}' title="3d6 под ${target}">${target}</button>`;
+// название предмета в строке: русское по словарю, иначе своё; у записей без name (из gmentor, слитые стопки) — запасные поля, но не пустая строка
+const itemName = (G, S, it) =>
+  (G.ruName && S ? G.ruName(S, 'e', it) : '') ||
+  it.name ||
+  it.description ||
+  it.ru ||
+  it.en ||
+  (it.gcs && (it.gcs.name || it.gcs.description)) ||
+  'Предмет без названия';
 const cell = (n, b) => `<span class="qm-c"><small>${esc(n)}</small>${b}</span>`;
 function html(S, c) {
   const G = G$.GURPS4,
@@ -53,7 +62,7 @@ function html(S, c) {
     skRows = sk
       .map(
         ({ s, lvl, attr }) =>
-          `<div class="qm-sk" data-qmn="${esc((G.ruName && S ? G.ruName(S, 's', s) : s.name).toLowerCase())}"><span>${esc(G.ruName && S ? G.ruName(S, 's', s) : s.name)}</span>${roll(c, G.ruName && S ? G.ruName(S, 's', s) : s.name, lvl + cm('skill', attr), ['skill', attr])}</div>`
+          `<div class="qm-sk" data-qmn="${esc(((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык').toLowerCase())}"><span>${esc((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык')}</span>${roll(c, (G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык', lvl + cm('skill', attr), ['skill', attr])}</div>`
       )
       .join(''),
     res = (D.res || [])
@@ -68,7 +77,7 @@ function html(S, c) {
       .slice(0, 40)
       .map(({ it, i }) => {
         const k = it.uses != null ? 'uses' : it.qty != null ? 'qty' : 'quantity';
-        return `<div class="qm-eq"><span>${esc(G.ruName && S ? G.ruName(S, 'e', it) : it.name)}</span><span class="stepper"><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|-1">−</button><b>${Number(it[k]) || 0}</b><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|1">+</button></span></div>`;
+        return `<div class="qm-eq"><span>${esc(itemName(G, S, it))}${G$.ItemUse ? ' ' + G$.ItemUse.btn(S, it, i, c.id) : ''}</span><span class="stepper"><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|-1">−</button><b>${Number(it[k]) || 0}</b><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|1">+</button></span></div>`;
       })
       .join('');
   return `<details class="qw-more" open><summary><b>Чувства и защиты</b></summary><div class="qm-grid">${A}${Df}</div></details>${
@@ -109,6 +118,76 @@ document.addEventListener('input', e => {
   const q = f.value.trim().toLowerCase();
   f.parentElement.querySelectorAll('.qm-sk').forEach(r => (r.hidden = !!q && !r.dataset.qmn.includes(q)));
 });
-const QuickMore = { html };
+// ---------- открытые разделы и поиск переживают перерисовку окна ----------
+// мини-лист перерисовывается целиком при каждом щелчке «+», «−», броске, правке: раздел с <details> без open закрывался, поле поиска
+// терялось вместе с введенным текстом и фокусом. Состояние хранится по персонажу и названию раздела; после вставки узлов применяется.
+const OPEN = new Map(),
+  FIND = new Map();
+let wantFind = false;
+const secKey = d => {
+  const w = d.closest('[data-qcid]');
+  const t = d.querySelector(':scope > summary b');
+  return w && t ? w.dataset.qcid + '|' + t.textContent.trim() : '';
+};
+const SEC = 'details.qw-more, details.qw-sp';
+document.addEventListener(
+  'toggle',
+  e => {
+    const d = e.target;
+    if (!d || !d.matches || !d.matches(SEC)) return;
+    const k = secKey(d);
+    if (k) OPEN.set(k, d.open);
+  },
+  true
+);
+const cidOf = n => (n.closest('[data-qcid]') || {}).dataset?.qcid || '';
+const filterRows = f => {
+  const q = f.value.trim().toLowerCase();
+  f.parentElement.querySelectorAll('.qm-sk').forEach(r => (r.hidden = !!q && !r.dataset.qmn.includes(q)));
+};
+const restore = root => {
+  if (!root || root.nodeType !== 1) return;
+  const L = root.matches && root.matches(SEC) ? [root] : [];
+  L.push(...(root.querySelectorAll ? root.querySelectorAll(SEC) : []));
+  for (const d of L) {
+    const k = secKey(d);
+    if (k && OPEN.has(k) && d.open !== OPEN.get(k)) d.open = OPEN.get(k);
+  }
+  const F =
+    root.matches && root.matches('[data-qmfind]') ? [root] : [...(root.querySelectorAll ? root.querySelectorAll('[data-qmfind]') : [])];
+  for (const f of F) {
+    const k = cidOf(f);
+    if (k && FIND.has(k) && f.value !== FIND.get(k)) {
+      f.value = FIND.get(k);
+      filterRows(f);
+    }
+    if (wantFind && document.activeElement !== f) {
+      f.focus();
+      try {
+        f.setSelectionRange(f.value.length, f.value.length);
+      } catch (e) {
+        /* поле без выделения */
+      }
+    }
+  }
+};
+if (typeof MutationObserver !== 'undefined')
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(restore))).observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+document.addEventListener('input', e => {
+  const f = e.target.closest && e.target.closest('[data-qmfind]');
+  if (f) {
+    wantFind = true;
+    const k = cidOf(f);
+    if (k) FIND.set(k, f.value);
+  }
+});
+document.addEventListener('focusin', e => {
+  // фокус ушел в другое поле или кнопку — поиск больше не возвращает его себе
+  if (!(e.target.closest && e.target.closest('[data-qmfind]'))) wantFind = false;
+});
+const QuickMore = { html, itemName, OPEN, FIND };
 reg({ QuickMore: () => QuickMore });
 export { QuickMore };

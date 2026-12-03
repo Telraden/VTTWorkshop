@@ -91,6 +91,85 @@ const DSheet = (() => {
   }
   const ctx = () => ({ sys: S, c: C, blank, vals: () => (S.lib ? E.values(S, C) : {}) });
   const L = () => S.lib || {};
+  // ресурсы класса (ветка таблиц `cs`): счетчики с отдыхом по тексту особенностей, Ярость, кость боевых искусств, Скрытая атака
+  const restTxt = r =>
+    r.short === 'all'
+      ? 'Короткий и долгий отдых возвращают все.'
+      : r.short === 'one'
+        ? 'Короткий отдых возвращает одно, долгий — все.'
+        : 'Долгий отдых возвращает все.';
+  const resBlock = k => {
+    const rs = k.res || [],
+      cn = k.cn || {},
+      info = [
+        cn.rageDmg ? `Урон Ярости +${cn.rageDmg}` : '',
+        cn.dieMA ? `Кость боевых искусств d${cn.dieMA}` : '',
+        cn.sneak ? `Скрытая атака ${cn.sneak}` : '',
+        cn.moveBonus ? `Бег без доспеха +${cn.moveBonus} фт.` : '',
+      ].filter(Boolean);
+    if (!rs.length && !info.length) return '';
+    const rage = rs.find(r => r.id === 'rage');
+    return HTM`<h4>Ресурсы класса</h4><div class="d-cres">${rs
+      .map(
+        r =>
+          HTM`<div class="d-cr" title="${esc(restTxt(r))}"><b>${esc(r.name)}</b>${r.die ? ` <small class="muted">к${r.die}</small>` : ''}\
+            <span class="stepper"><button type="button" data-dres="${r.id}|1" title="Потратить одно">−</button><b>${r.max - r.used}</b><small>/ ${r.max}</small>\
+            <button type="button" data-dres="${r.id}|-1" title="Вернуть одно">+</button></span></div>`
+      )
+      .join('')}${
+      rage
+        ? HTM`<div class="d-cr"><b>Ярость</b> ${
+            D.rage
+              ? HTM`<span class="badge ok">идет</span> <button type="button" class="btn ghost sm" data-drage="0">Закончить</button>`
+              : HTM`<button type="button" class="btn sm" data-drage="1" title="Бонусное действие: тратит одно использование Ярости; урон Силой +${cn.rageDmg || 0}">Войти в Ярость</button>`
+          }</div>`
+        : ''
+    }</div>${info.length ? HTM`<p class="muted small">${esc(info.join(' · '))}</p>` : ''}`;
+  };
+  // предупреждения под КД: владение доспехом (SRD «Armor Training»), эффекты вида и черт, магические предметы, настройка
+  const warnBlock = k => {
+    const out = [],
+      X = G$.DndX;
+    if (!X) return '';
+    for (const e of (D.equip || []).filter(e => e.ac && e.equipped !== false && !Inv.inBox(D.equip, e) && Inv.carried(D.equip, e))) {
+      const miss = X.untrained(e, k.profs);
+      if (miss)
+        out.push(
+          HTM`<p class="bad d-warn" data-dwarn="train" title="${esc(X.ARMOR_TRAIN_RULE)}">«${esc(e.name)}»: нет владения (${esc(X.ARMOR_RU[miss])}). ${esc(X.ARMOR_TRAIN_RULE)}</p>`
+        );
+    }
+    const info = [...((k.fx && k.fx.notes) || []), ...((k.mg && k.mg.list) || [])];
+    if (info.length) out.push(HTM`<p class="muted small d-warn" data-dwarn="fx">${esc(info.join(' · '))}</p>`);
+    if (k.mg && k.mg.need.length)
+      out.push(HTM`<p class="muted small d-warn" data-dwarn="attune">Не настроены (бонус не действует): ${esc(k.mg.need.join(', '))}.</p>`);
+    if (k.mg && k.mg.attuned)
+      out.push(
+        HTM`<p class="${k.mg.over ? 'bad' : 'muted'} small d-warn" data-dwarn="attn">Настроено ${k.mg.attuned} из ${X.MAX_ATTUNE}${k.mg.over ? ': слишком много, сними настройку с одного из предметов' : ''}.</p>`
+      );
+    return out.join('');
+  };
+  // у магического предмета: «Настроен» (если предмет требует настройки) и числовой бонус +N
+  const magicCtl = (e, i) => {
+    const X = G$.DndX;
+    if (!X || !(e.magic || e.rarity)) return '';
+    const m = X.magicEntry(L(), e),
+      b = X.bonusOf(e, m.lib);
+    return HTM` ${m.attune ? HTM`<label class="chk small" title="Предмет требует настройки (не больше ${X.MAX_ATTUNE}); бонус действует только у настроенного"><input type="checkbox" data-dattune="${i}"${e.attuned ? ' checked' : ''}><span>настроен</span></label>` : ''}<label class="small muted" title="Бонус +N: к КД, атаке и урону, если предмет это дает (правится вручную)"><input type="number" min="0" max="9" data-dmb="${i}" value="${b || ''}" style="width:3rem" placeholder="+N"></label>`;
+  };
+  // черта «Умелый» (Skilled): три навыка на выбор — владение засчитывается в проверках (инструменты в списке навыков не отмечаются)
+  const skilledBox = () => {
+    const X = G$.DndX;
+    if (blank || !X || !X.featIds(L(), D).has('skilled')) return '';
+    const sel = new Set(D.skilledSkills || []);
+    return HTM`<details class="d-ft pickbox" open><summary><b>Умелый: владение тремя навыками</b> <small class="muted">выбрано ${sel.size} из 3</small></summary><div class="row gap wrap">${(
+      L().skills || []
+    )
+      .map(
+        sk =>
+          HTM`<label class="chk small"><input type="checkbox" data-dskl="${sk.id}"${sel.has(sk.id) ? ' checked' : ''}${!sel.has(sk.id) && sel.size >= 3 ? ' disabled' : ''}><span>${esc(E.RU[sk.id] || sk.name)}</span></label>`
+      )
+      .join('')}</div></details>`;
+  };
   const B = {
     hero: () => {
       if (blank)
@@ -166,7 +245,7 @@ const DSheet = (() => {
           k.stealthDis
             ? HTM`<p class="muted d-warn" data-dwarn="stealth">«${esc(k.armorName)}»: помеха на проверки Ловкости (Скрытность).</p>`
             : ''
-        }</section>`;
+        }${warnBlock(k)}</section>`;
     },
     hp: () => {
       if (blank)
@@ -192,7 +271,7 @@ const DSheet = (() => {
           .map(([id, l]) => {
             const hd = ((L().classes || []).find(x => x.id === id) || {}).hd;
             return hd
-              ? HTM`<button type="button" class="btn ghost sm" data-dhdroll="${id}"${left <= 0 || (by[id] || 0) >= l ? ' disabled' : ''} title="Бросить d${hd} + Телосложение и вылечить столько хитов">\
+              ? HTM`<button type="button" class="btn ghost sm" data-dhdroll="${id}"${left <= 0 || (by[id] || 0) >= l ? ' data-off="1"' : ''} title="Бросить d${hd} + Телосложение и вылечить столько хитов">\
                 Потратить кость хитов d${hd}</button>`
               : '';
           })
@@ -209,6 +288,7 @@ const DSheet = (() => {
         <span class="stepper"><button type="button" data-dhd="-1" title="Вернуть кость">−</button><button type="button" data-dhd="1" title="Отметить потраченной">+</button>\
         </span>${hdBtns}\
         </div>
+        ${resBlock(k)}
         ${
           cur === 0
             ? HTM`<div class="row gap d-death"><span>Спасброски от смерти:</span><span>успехи ${pips('s', (D.death || {}).s || 0)}</span>\
@@ -223,7 +303,9 @@ const DSheet = (() => {
       return HTM`<section class="blk"><h3>Спасброски</h3><table class="g-sk">${E.AB.map(
         a =>
           HTM`<tr><td>${blank ? '○' : k.saves.has(a) ? '●' : '○'}</td><td>${E.ABN[a]}</td><td>${
-            blank ? line('sv_' + a, 'num') : R('Спасбросок: ' + E.ABN[a], k.M[a] + (k.saves.has(a) ? k.pb : 0), undefined, 'save', a)
+            blank
+              ? line('sv_' + a, 'num')
+              : R('Спасбросок: ' + E.ABN[a], k.M[a] + (k.saves.has(a) ? k.pb : 0) + (k.svb || 0), undefined, 'save', a)
           }\
             </td>\
             </tr>`
@@ -273,7 +355,8 @@ const DSheet = (() => {
           const um = !a.base,
             sp = atkSpec(a.base, a.mod, a.type, a.crit, um ? 1 : undefined),
             sp2 = a.base2 ? atkSpec(a.base2, a.mod, a.type, a.crit) : null;
-          return HTM`<tr><td>${esc(a.name)}</td><td>${R('Атака: ' + a.name, a.hit, undefined, 'atk', '', sp)}</td><td><button type="button" class="roll" data-wroll='${esc(
+          const sn = a.sneak ? atkSpec(a.sneak, 0, a.type, a.crit) : null;
+          return HTM`<tr><td>${esc(a.name)}${a.plus ? HTM` <small class="ok" title="Магический бонус оружия">+${a.plus}</small>` : ''}${a.rage ? ' <small class="ok" title="Урон Ярости включен в урон">Ярость</small>' : ''}${a.savage ? ' <small class="muted" title="Дикий атакующий: раз за ход кости урона бросаются дважды, берется лучший">★</small>' : ''}</td><td>${R('Атака: ' + a.name, a.hit, undefined, 'atk', '', sp)}</td><td><button type="button" class="roll" data-wroll='${esc(
             dmgRoll('Урон: ' + a.name, sp.dmgx)
           )}\
             ' title="Бросить урон">${esc(a.dmg)}</button>${
@@ -282,8 +365,10 @@ const DSheet = (() => {
                 : ''
             } \
             <small class="muted" title="${esc(a.type || '')}">${esc(E.dmgRu(a.type))}</small>${
-              a.crit < 20 ? ` <small class="muted" title="Критическое попадание с ${a.crit} на d20">крит ${a.crit}–20</small>` : ''
-            }\
+              sn
+                ? HTM` <button type="button" class="roll" data-wroll='${esc(dmgRoll('Скрытая атака: ' + a.name, sn.dmgx))}' title="Скрытая атака: раз за ход, оружие с Фехтованием или дальнее при преимуществе или союзнике рядом с целью">+ ${esc(a.sneak)} скрытая</button>`
+                : ''
+            }${a.crit < 20 ? ` <small class="muted" title="Критическое попадание с ${a.crit} на d20">крит ${a.crit}–20</small>` : ''}\
             </td><td class="muted"${a.thrown ? ' title="Метательное оружие: обычная и предельная дальность броска"' : ''}>${
               a.range ? esc(a.range) + ' фт.' : ''
             }${a.thrown ? ' ' + R('Атака (метание): ' + a.name, a.hit, 'метнуть', 'atk', '', sp) : ''}</td><td class="muted" title="${esc(a.props)}">${esc(E.propsRu(a.propsList))}</td><td class="muted" title="${esc(
@@ -441,7 +526,7 @@ const DSheet = (() => {
           const i = eq.indexOf(e);
           return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G$.GURPS4 ? G$.GURPS4.artOf(e, E.nmItem(S, e)) : ''}${esc(E.nmItem(S, e))}${
             e.magic ? ` <small class="muted">${esc(e.rarity || '')}</small>` : ''
-          }</td>\
+          }${G$.ItemUse ? ' ' + G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}${magicCtl(e, i)}</td>\
             <td>${Inv.qty(e)}</td><td class="muted">${e.wt || ''}</td><td><input type="checkbox" data-geon="${i}"${e.equipped !== false && !Inv.inBox(eq, e) ? ' checked' : ''}\
             ${Inv.inBox(eq, e) ? ' disabled title="Лежит в контейнере"' : ''}>\
             </td><td>${Inv.select(eq, e, `data-din="${i}"`)} <label class="chk small" title="Сделать контейнером"><input type="checkbox" data-dbox="${i}"${e.box ? ' checked' : ''}\
@@ -480,7 +565,7 @@ const DSheet = (() => {
                   </details>`
             ).join('')
           : '<p class="muted empty">Пока пусто: особенности появятся с классом, видом и уровнем. <button type="button" class="btn ghost sm" data-wzgo="class">Открыть «Создание»</button></p>'
-      }\
+      }${skilledBox()}\
         </section>`;
     },
     background: () => {
@@ -690,7 +775,8 @@ const DSheet = (() => {
         // кость хитов: бросок кости класса + модификатор Телосложения, столько хитов возвращается
         const c = (L().classes || []).find(x => x.id === ds.dhdroll),
           by = (D.hdBy = D.hdBy || {});
-        if (!c || (D.hdUsed || 0) >= k.total || (by[c.id] || 0) >= (k.lv[c.id] || 0)) return toast('Кости хитов кончились', 'bad');
+        if (!c) return toast('Нет такого класса', 'bad');
+        if ((D.hdUsed || 0) >= k.total || (by[c.id] || 0) >= (k.lv[c.id] || 0)) G$.Soft.note(C, 'Кости хитов кончились.');
         const v = Math.max(
           0,
           Number(
@@ -755,8 +841,30 @@ const DSheet = (() => {
         return save(true);
       }
       if (ds.drest === 'short') {
-        D.pactUsed = 0;
-        toast('Короткий отдых: магия договора восстановлена. Хиты — кнопкой «Потратить кость хитов».');
+        const lines = E.shortRest(S, D);
+        toast(
+          'Короткий отдых: ' +
+            (lines.length ? lines.join('; ') + '. ' : '') +
+            'Магия договора восстановлена. Хиты — кнопкой «Потратить кость хитов».'
+        );
+        return save(true);
+      }
+      if (ds.dres) {
+        const [id, n] = ds.dres.split('|'),
+          r = ((S.lib && E.calc(S, D).res) || []).find(x => x.id === id);
+        if (r) {
+          D.cres = D.cres || {};
+          D.cres[id] = Math.max(0, Math.min(r.max, r.used + Number(n)));
+        }
+        return save(true);
+      }
+      if (ds.drage !== undefined) {
+        if (ds.drage === '1') {
+          const r = (E.calc(S, D).res || []).find(x => x.id === 'rage');
+          if (!r || r.used >= r.max) return toast('Нет использований Ярости: отдохни', 'bad');
+          (D.cres = D.cres || {}).rage = r.used + 1;
+          D.rage = true;
+        } else D.rage = false;
         return save(true);
       }
       if (ds.drest === 'long') {
@@ -787,7 +895,37 @@ const DSheet = (() => {
       }
       if (!live) return;
       if (ds.geon !== undefined) {
-        D.equip[ds.geon].equipped = t.checked;
+        const it = D.equip[ds.geon];
+        it.equipped = t.checked;
+        // надеваешь доспех или щит — прежний той же вещи снимается (SRD: один доспех и один щит)
+        if (t.checked && it.ac) {
+          const sh = (it.cats || []).includes('shields'),
+            off = [];
+          (D.equip || []).forEach(x => {
+            if (x !== it && x.ac && x.equipped !== false && (x.cats || []).includes('shields') === sh) {
+              x.equipped = false;
+              off.push(x.name);
+            }
+          });
+          if (off.length) toast(`Снято: ${off.join(', ')} (${sh ? 'щит' : 'доспех'} один)`);
+        }
+        return save(true);
+      }
+      if (ds.dattune !== undefined) {
+        D.equip[ds.dattune].attuned = t.checked;
+        return save(true);
+      }
+      if (ds.dmb !== undefined) {
+        const v = t.value === '' ? null : Math.max(0, Math.min(9, Number(t.value) || 0));
+        if (v == null) delete D.equip[ds.dmb].bonus;
+        else D.equip[ds.dmb].bonus = v;
+        return save(true);
+      }
+      if (ds.dskl !== undefined) {
+        const set = new Set(D.skilledSkills || []);
+        if (t.checked) set.add(ds.dskl);
+        else set.delete(ds.dskl);
+        D.skilledSkills = [...set].slice(0, 3);
         return save(true);
       }
       if (ds.din !== undefined) {

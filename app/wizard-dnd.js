@@ -549,9 +549,11 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.dpb) {
       const [a, n] = ds.dpb.split('|'),
         v = d.base[a] + Number(n);
-      if (v < 8 || v > 15) return;
+      if (v < 3 || v > 20) return;
       const t = { ...d.base, [a]: v };
-      if (AB.reduce((s, x) => s + PB_COST[t[x]], 0) > 27) return toast('Очки покупки кончились', 'bad');
+      // покупка очков: вне 8–15 и сверх 27 очков — можно, правила только предупреждают
+      if (v < 8 || v > 15) G$.Soft.note(c, 'Покупка очков дает значения от 8 до 15.');
+      else if (AB.reduce((s, x) => s + PB_COST[t[x]], 0) > 27) G$.Soft.note(c, 'Очки покупки (27) кончились.');
       d.base[a] = v;
       return save(true);
     }
@@ -726,11 +728,8 @@ async function wizard(root, S, c, save, rerender) {
     }
     if (ds.dex) {
       const n = DND.expertN(S, d);
-      if (t.checked && (d.expertise || []).length >= n) {
-        toast(n ? `Экспертиза — не больше ${n} навыков` : 'У класса нет экспертизы', 'bad');
-        t.checked = false;
-        return;
-      }
+      if (t.checked && (d.expertise || []).length >= n)
+        G$.Soft.note(c, n ? `Экспертиза — не больше ${n} навыков.` : 'У класса нет экспертизы.');
       d.expertise = t.checked ? [...new Set([...(d.expertise || []), ds.dex])] : d.expertise.filter(x => x !== ds.dex);
       return save(true);
     }

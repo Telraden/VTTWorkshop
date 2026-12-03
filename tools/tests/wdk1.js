@@ -66,6 +66,10 @@ const { chromium } = require('playwright');
         !(await p.$('.qwin')) && (await titles()).includes('Окно Первый'),
         (await titles()).join(' | ')
       );
+      // вкладка открывается в фоне: экран остается прежним (стол), на лист переходят щелчком по вкладке
+      ok(`[${w}] вкладка в фоне: экран остался столом`, (await p.evaluate(() => VTT.state.view)) === 'table');
+      await p.click('#tabs .tab-b:has-text("Окно Первый")');
+      await W(1000);
       ok(`[${w}] вкладка — полный лист персонажа`, (await p.evaluate(() => VTT.state.view + ':' + VTT.state.charId)) === 'char:wdk-a');
       ok(`[${w}] подсветка снята`, !(await p.$('.wd-hint')) && !(await p.$eval('#tabs', x => x.classList.contains('wd-hot'))));
       // обычное перетаскивание окна по экрану вкладку не открывает
@@ -95,6 +99,9 @@ const { chromium } = require('playwright');
     const n1 = (await titles()).length;
     await p.click('.qwin [data-wdtab]');
     await W(1200);
+    // вкладка пришла в фоне; открываем ее, чтобы дальше работать с ее меню
+    await p.click('#tabs .tab-b:has-text("Окно Второй")').catch(() => {});
+    await W(900);
     ok(
       `[${w}] кнопка: окно закрыто, вкладка добавлена`,
       !(await p.$('.qwin')) && (await titles()).length === n1 + 1 && (await titles()).includes('Окно Второй'),

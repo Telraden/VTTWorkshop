@@ -245,18 +245,23 @@ function burst(spec) {
 function rollAny(spec) {
   spec = burst(hurtSchool(atkNow(spec)));
   if (!spec) return null;
+  // навыки влияния (Дипломатия, Запугивание…): личные модификаторы реакции персонажа (Basic Set, с. 359)
+  // повтор броска («Еще раз», _final): поправки уже внесены в цель/модификатор — второй раз не прибавляются
+  const fin = !!spec._final;
+  if (G$.Influence && !fin) spec = G$.Influence.apply(spec);
+  if (!spec) return null;
   const k = spec.kind || 'expr';
   // исходное умение (до поправок) и поправки по одной — для записи в чате
   const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
     mods = (spec.mods || []).filter(x => x && Number(x.v)).map(x => ({ n: String(x.n || ''), v: Number(x.v) }));
-  if (mods.length && k !== 'expr') {
+  if (mods.length && k !== 'expr' && !fin) {
     const sm = mods.reduce((n, x) => n + x.v, 0);
     spec = { ...spec };
     if (k === 'gurps') spec.target = base + sm;
     else spec.mod = base + sm;
   }
   let bnote = '';
-  if (Basket.items.length && k !== 'expr' && !spec.noBasket) {
+  if (Basket.items.length && k !== 'expr' && !spec.noBasket && !fin) {
     const L = Basket.take(),
       sm = L.reduce((n, x) => n + x.v, 0);
     spec = { ...spec };
@@ -267,7 +272,7 @@ function rollAny(spec) {
   }
   // постоянные эффекты по тегам: действуют на каждый подходящий бросок, пока их не уберут
   let fnote = '';
-  if (k !== 'expr' && !spec.noBasket) {
+  if (k !== 'expr' && !spec.noBasket && !fin) {
     const fx = Basket.fx(spec.tags, spec.cid);
     if (fx.sum || fx.list.length) {
       spec = { ...spec };
@@ -277,7 +282,13 @@ function rollAny(spec) {
       mods.push(...fx.list.map(x => ({ n: x.name, v: x.v })));
     }
   }
-  const r = { title: spec.title || 'Бросок', detail: spec.detail || '', notes: [bnote, fnote].filter(Boolean), bonus: 0, spec };
+  const r = {
+    title: spec.title || 'Бросок',
+    detail: spec.detail || '',
+    notes: fin ? spec._notes || [] : [bnote, fnote].filter(Boolean),
+    bonus: 0,
+    spec,
+  };
   if (k === 'fate') r.res = rollExpr('4dF');
   else if (k === 'd20') {
     r.res = rollExpr(spec.adv ? `2d20${spec.adv > 0 ? 'kh1' : 'kl1'}` : '1d20');
@@ -480,7 +491,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'dClose') $('#dice').hidden = true;
   const b = e.target.closest('[data-dice]');
   if (!b || !Dice.cur) return;
-  if (b.dataset.dice === 'again') return rollAny(Dice.cur.spec);
+  if (b.dataset.dice === 'again') return rollAny({ ...Dice.cur.spec, _final: true, _notes: Dice.cur.notes });
   if (b.dataset.dice === 'log') {
     $('#dice').hidden = true;
     trayOpen();
@@ -765,6 +776,7 @@ const Basket = {
               .join('')}</div>`
           : '';
       })()}</div>
+    ${G$.Influence ? G$.Influence.panel(this.charFor()) : ''}
     <details class="bsk-sec"><summary>Готовые модификаторы</summary>${BSK_SECTIONS.map(
       ([hd, L]) =>
         `<div class="bsk-o"><small class="muted">${hd}</small><div class="bsk-n">${L.map(([n, v]) => `<button type="button" class="btn ghost sm" data-bskadd="${esc(n)}|${v}">${esc(n)} ${sign(v)}</button>`).join('')}</div></div>`

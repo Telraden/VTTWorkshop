@@ -899,11 +899,38 @@ const Conds = (() => {
     return out;
   }
   // значки на токене
-  function drawOn(ctx, eng, h, cx, top, s) {
-    const L = get(h);
+  // vs — масштаб стола: значки состояний держат размер на экране (не растут вместе с картой при приближении)
+  function drawOn(ctx, eng, h, cx, top, s, vs = 1) {
+    const L0 = get(h);
+    if (!L0.length) return;
+    // смерть — крупный полупрозрачный череп поверх токена, а не отдельный значок: токен под ним слегка обесцвечен
+    const dead = L0.find(c => c.id === 'dead' && !c.off),
+      L = L0.filter(c => c !== dead);
+    if (dead) {
+      const n = icoOf('dead'),
+        pic = n && tinted(n, '#eef3f6'),
+        k = s * 0.7;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, top + s / 2, s / 2, 0, 7);
+      ctx.fillStyle = 'rgba(46,50,54,.42)';
+      ctx.fill();
+      ctx.globalAlpha = 0.55;
+      if (pic) ctx.drawImage(pic, cx - k / 2, top + s / 2 - k / 2, k, k);
+      else {
+        ctx.fillStyle = '#eef3f6';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${k * 0.8}px ${cvFont()}`;
+        ctx.fillText('☠', cx, top + s / 2);
+      }
+      ctx.restore();
+    }
     if (!L.length) return;
     // «Крупные значки состояний» (настройки, раздел «Удобства») — в полтора раза больше
-    const r = Math.max(7, s * 0.12) * (G$.Qol && G$.Qol.get('bigConds') ? 1.5 : 1),
+    const big = G$.Qol && G$.Qol.get('bigConds') ? 1.5 : 1,
+      px = 1 / Math.max(0.05, vs),
+      r = Math.min(Math.max(7, s * 0.12), Math.max(7 * px, Math.min(s * 0.2, 11 * px))) * big,
       per = Math.max(1, Math.floor(s / (r * 2.1)));
     L.slice(0, per * 2).forEach((c, i) => {
       const d = def(eng, c.id),

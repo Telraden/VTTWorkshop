@@ -389,16 +389,20 @@ function makeSide(T) {
       return true;
     }
     if (d.tactsheet) {
-      // лист — в отдельном окне: стол остается открытым, броски с листа приходят в чат стола
+      // лист — вкладкой в фоне: стол остается открытым (в окно лист выносится из меню вкладки), броски с листа приходят в чат стола
       if (G$.flushAll) await G$.flushAll({ final: false });
-      const c = (TS.roster || []).find(x => x.id === d.tactsheet);
-      api.winOpen({ view: 'char', charId: d.tactsheet, tab: 'sheet', title: (c && c.name) || 'Лист' });
+      const c = (TS.roster || []).find(x => x.id === d.tactsheet),
+        s = { view: 'char', charId: d.tactsheet, tab: 'sheet', title: (c && c.name) || 'Лист' };
+      if (G$.Tabs && G$.Tabs.openBg) G$.Tabs.openBg(s);
+      else api.winOpen(s);
       return true;
     }
-    // хроника и весь «Лор» — отдельным окном приложения: стол остается на месте
+    // хроника и весь «Лор» — вкладкой в фоне: стол остается на месте
     if (d.tjchron) {
       if (G$.flushAll) await G$.flushAll({ final: false });
-      api.winOpen({ view: 'chron', chronBook: TS.store.camp, title: 'Хроника' });
+      const s = { view: 'chron', chronBook: TS.store.camp, title: 'Хроника' };
+      if (G$.Tabs && G$.Tabs.openBg) G$.Tabs.openBg(s);
+      else api.winOpen(s);
       return true;
     }
     // меню ведущего
@@ -421,7 +425,9 @@ function makeSide(T) {
     }
     if (d.tjlore) {
       if (G$.flushAll) await G$.flushAll({ final: false });
-      api.winOpen({ view: 'lore', ...(TS.store.camp ? { loreBook: TS.store.camp } : {}), title: 'Лор' });
+      const s = { view: 'lore', ...(TS.store.camp ? { loreBook: TS.store.camp } : {}), title: 'Лор' };
+      if (G$.Tabs && G$.Tabs.openBg) G$.Tabs.openBg(s);
+      else api.winOpen(s);
       return true;
     }
     // новая запись кампании: скрыта от игроков, открывается окном с редактором поверх стола

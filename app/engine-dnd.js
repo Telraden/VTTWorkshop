@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, Inv, clone, esc, icon, toast, uid } from './util.js';
 import { Conds } from './conds.js';
+import { DndX } from './dnd-extra.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ DND: () => DND });
 // Движок D&D 5.5e (SRD 5.2, CC BY 4.0; данные 5e-database, MIT): классы, мультикласс, виды, предыстории,
@@ -118,6 +119,7 @@ const DND = (() => {
     'skills',
     'conditions',
     'mastery',
+    'xp',
   ];
   let LAST = null;
   async function lib(S) {
@@ -265,7 +267,7 @@ const DND = (() => {
       first = cls(L, (d.hist[0] || {}).cls);
     const saves = new Set(first ? first.saves : []);
     const bg = (L.backgrounds || []).find(b => b.id === d.bg),
-      skP = new Set([...(d.skills || []), ...(d.spSkills || []), ...(bg ? bg.skills : [])]),
+      skP = new Set([...(d.skills || []), ...(d.spSkills || []), ...(d.skilledSkills || []), ...(bg ? bg.skills : [])]),
       exP = new Set(d.expertise || []);
     const skills = (L.skills || []).map(s => ({
       ...s,
@@ -299,6 +301,16 @@ const DND = (() => {
       acSrc = 'Защита без доспехов (монах)';
     }
     if (shield) ac += 2;
+    // эффекты вида и черт (Стойкость дварфа, Защита, Стрельба, Дикий атакующий) и магические предметы (+N к КД и спасброскам, настройка)
+    const carriedFn = e => Inv.carried(d.equip, e) && !Inv.inBox(d.equip, e),
+      fxs = DndX.effects(L, d, { total, armor: !!armor }),
+      mg = DndX.magic(L, d, null, carriedFn),
+      pl = x => (x && /\+\s?(\d)\b/.test(x.name || '') ? Number(/\+\s?(\d)\b/.exec(x.name)[1]) : 0),
+      armorPlus =
+        (armor ? pl(armor) : 0) + (shield ? eq.filter(e => (e.cats || []).includes('shields')).reduce((n, e) => n + pl(e), 0) : 0);
+    ac += fxs.acArmor + mg.ac + armorPlus;
+    hp += fxs.hp;
+    const cn = DndX.classNums(S, d, { lv, M });
     // требование Силы и помеха Скрытности у надетого доспеха (таблица доспехов SRD 5.2: без нужной Силы скорость −10 фт.)
     const aLib = armor ? (L.equipment || []).find(x => x.id === armor.id) || {} : {},
       aStr = armor ? Number(armor.str ?? aLib.str) || 0 : 0,
@@ -333,7 +345,7 @@ const DND = (() => {
         name: c.name,
         abil: c.cast,
         dc: 8 + pb + M[c.cast],
-        atk: pb + M[c.cast],
+        atk: pb + M[c.cast] + mg.spell,
         cantrips: (r.sp || {}).cantrips || 0,
         prepared: (r.sp || {}).prepared || 0,
       };
@@ -342,7 +354,7 @@ const DND = (() => {
     const alert =
       (d.feats || []).some(f => f.id === 'alert') || (d.hist || []).some(h => h.feat === 'alert') || (bg && bg.feat === 'alert');
     const per = skills.find(s => s.id === 'perception');
-    return {
+    const out = {
       sc,
       M,
       pb,
@@ -359,7 +371,9 @@ const DND = (() => {
       init: M.dex + (alert ? pb : 0),
       speed: (() => {
         const f = typeof Conds !== 'undefined' ? Conds.fx('dnd2024', { conds: d.conds || [] }) : { speed: 0 };
-        return f.speed0 ? 0 : Math.max(0, (Number(sp && sp.speed) || 30) + f.speed - (strShort ? 10 : 0));
+        return f.speed0
+          ? 0
+          : Math.max(0, (Number(sp && sp.speed) || 30) + f.speed - (strShort ? 10 : 0) + (!armor && !shield ? cn.moveBonus : 0));
       })(),
       slots,
       pact,
@@ -367,7 +381,13 @@ const DND = (() => {
       passive: 10 + (per ? per.v : M.wis),
       size: (sp && sp.size) || 'Medium',
       profs: profList(L, d),
+      svb: mg.save,
+      mg,
+      fx: fxs,
+      cn,
     };
+    out.res = DndX.resources(S, d, out);
+    return out;
   }
   function profList(L, d) {
     const o = new Set();
@@ -396,20 +416,29 @@ const DND = (() => {
     const L = S.lib || {},
       crit = S.lib ? critAt(S, d) : 20,
       um = Math.max(1, 1 + C.M.str);
+    const cn = C.cn || {},
+      fxs = C.fx || {},
+      rage = !!d.rage && cn.rageDmg ? cn.rageDmg : 0;
+    // Боевые искусства монаха: кость и Ловкость вместо Силы в безоружном ударе (SRD 5.2.1, Martial Arts)
+    const ua = cn.dieMA && C.M.dex > C.M.str ? 'dex' : 'str',
+      uDie = cn.dieMA ? `1d${cn.dieMA}` : '',
+      umod = cn.dieMA ? C.M[ua] : um;
     const out = [
       {
         name: 'Безоружный удар',
-        hit: C.M.str + C.pb,
-        dmg: `${um}`,
-        base: '',
-        mod: um,
+        hit: C.M[ua] + C.pb,
+        dmg: uDie ? withMod(uDie, C.M[ua]) : `${um + (ua === 'str' ? rage : 0)}`,
+        base: uDie,
+        mod: umod + (ua === 'str' ? rage : 0),
         crit,
-        critDmg: `${um}`,
+        critDmg: uDie ? withMod(critDice(uDie), C.M[ua]) : `${um + (ua === 'str' ? rage : 0)}`,
         type: 'Bludgeoning',
         props: '',
         propsList: [],
+        rage: !!(rage && ua === 'str'),
       },
     ];
+    let gen = { hit: (C.mg || {}).hit || 0, dmg: (C.mg || {}).dmg || 0 };
     const pr = C.profs.join(' ').toLowerCase();
     for (const e of (d.equip || []).filter(e => e.dmg && e.equipped !== false && !Inv.inBox(d.equip, e) && Inv.carried(d.equip, e))) {
       const fin = (e.props || []).includes('finesse'),
@@ -419,21 +448,31 @@ const DND = (() => {
         ((e.cats || []).includes('simple-weapons') && pr.includes('simple weapons')) ||
         ((e.cats || []).includes('martial-weapons') && pr.includes('martial weapons')) ||
         pr.includes(e.name.toLowerCase());
+      const own = DndX.weaponBonus(L, e),
+        gb = !own && (gen.hit || gen.dmg) ? { ...gen } : { hit: 0, dmg: 0 },
+        plus = own || gb.hit,
+        rg = rage && a === 'str' && !rng ? rage : 0;
+      if (gb.hit || gb.dmg) gen = { hit: 0, dmg: 0 };
       const m = C.M[a],
+        mdm = m + (own || gb.dmg) + rg,
         lib = (L.equipment || []).find(x => x.id === e.id) || {},
         // метательное оружие: дальность броска из данных (свойство Thrown, SRD 5.2); у старых записей — из библиотеки
         thr = (e.props || []).includes('thrown') && !rng ? e.thrown || lib.thrown || null : null;
       out.push({
         name: e.name,
-        hit: m + (prof ? C.pb : 0),
+        hit: m + (prof ? C.pb : 0) + plus + (rng ? fxs.rangedHit || 0 : 0),
         prof,
-        dmg: withMod(e.dmg, m),
+        dmg: withMod(e.dmg, mdm),
         base: e.dmg,
-        mod: m,
-        dmg2: e.dmg2 ? withMod(e.dmg2, m) : '',
+        mod: mdm,
+        dmg2: e.dmg2 ? withMod(e.dmg2, mdm) : '',
         base2: e.dmg2 || '',
         crit,
-        critDmg: withMod(critDice(e.dmg), m),
+        critDmg: withMod(critDice(e.dmg), mdm),
+        plus: own || gb.hit || 0,
+        rage: !!rg,
+        sneak: cn.sneak && (fin || rng) ? cn.sneak : '',
+        savage: !!fxs.savage,
         type: e.dt,
         props: (e.props || []).join(', '),
         propsList: e.props || [],
@@ -1027,6 +1066,11 @@ const DND = (() => {
     draw();
   }
   // долгий отдых (SRD 5.2): хиты, ячейки, магия договора, спасброски от смерти, все кости хитов; истощение −1
+  // короткий отдых: магия договора и ресурсы класса по тексту их особенностей; возвращает строки для сообщения
+  function shortRest(S, D) {
+    D.pactUsed = 0;
+    return DndX.rest(S, D, calc(S, D), 'short');
+  }
   function longRest(D) {
     const hp = (D.hp = D.hp || { lost: 0, temp: 0 });
     hp.lost = 0;
@@ -1036,6 +1080,9 @@ const DND = (() => {
     D.death = { s: 0, f: 0 };
     D.hdUsed = 0;
     D.hdBy = {};
+    // ресурсы класса (Ярость, Второе дыхание, очки…) — все возвращаются; Ярость кончается
+    D.cres = {};
+    D.rage = false;
     const ex = Conds.has(D, 'exhaustion');
     if (ex) {
       ex.n = (ex.n || 1) - 1;
@@ -1043,6 +1090,7 @@ const DND = (() => {
     }
   }
   return {
+    shortRest,
     longRest,
     featPre,
     mcReq,
@@ -1278,7 +1326,7 @@ DND.checks = (S, d) => {
     ...['str', 'dex', 'con', 'int', 'wis', 'cha'].map(a => ({
       name: 'Спасбросок: ' + (DND.ABN[a] || a),
       kind: 'd20',
-      v: K.M[a] + (sv.has(a) ? K.pb : 0),
+      v: K.M[a] + (sv.has(a) ? K.pb : 0) + (K.svb || 0),
     })),
     { name: 'Инициатива', kind: 'd20', v: K.init },
     ...(K.skills || []).map(x => ({ name: x.name, kind: 'd20', v: x.v })),
@@ -1312,7 +1360,7 @@ DND.quick = (S, c, head) => {
       <b>${cur}</b><small>/ ${K.hp}</small><button type="button" data-qdhp="-1">+</button></span></div>
         <h4>Характеристики и спасброски</h4>\
       <div class="q-sk">${R('Инициатива', K.init, 'init')}${DND.AB.map(a => R(DND.ABR[a], K.M[a])).join('')}${DND.AB.map(a =>
-        R('Спас ' + DND.ABR[a], K.M[a] + (K.saves.has(a) ? K.pb : 0), 'save', a)
+        R('Спас ' + DND.ABR[a], K.M[a] + (K.saves.has(a) ? K.pb : 0) + (K.svb || 0), 'save', a)
       ).join('')}\
       </div>
         \

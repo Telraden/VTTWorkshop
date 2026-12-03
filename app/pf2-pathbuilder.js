@@ -177,15 +177,23 @@ const PF2PB = (() => {
         it.qty = Math.max(1, Number(qty) || 1);
         it.worn = o.worn != null ? !!o.worn : PF2.wearIfFree(d, it);
         if (o.pot) it.potency = Number(o.pot) || 0;
+        // руны Pathbuilder: «Striking / Greater Striking / Major Striking», «Resilient / Greater / Major»
+        const lvl = t => (/^major/i.test(t) ? 3 : /^greater/i.test(t) ? 2 : t ? 1 : 0);
+        if (o.str) it.striking = lvl(String(o.str));
+        if (o.res) it.resilient = lvl(String(o.res));
         d.equip.push(it);
       };
-    (Array.isArray(B.weapons) ? B.weapons : []).forEach(w => w && w.name && put(w.name, w.qty, { pot: w.pot }));
-    (Array.isArray(B.armor) ? B.armor : []).forEach(a => a && a.name && put(a.name, a.qty, { worn: !!a.worn }));
+    (Array.isArray(B.weapons) ? B.weapons : []).forEach(w => w && w.name && put(w.name, w.qty, { pot: w.pot, str: w.str }));
+    (Array.isArray(B.armor) ? B.armor : []).forEach(a => a && a.name && put(a.name, a.qty, { worn: !!a.worn, pot: a.pot, res: a.res }));
     (Array.isArray(B.equipment) ? B.equipment : []).forEach(e => Array.isArray(e) && e[0] && put(e[0], e[1]));
     const runes = [...(B.weapons || []), ...(B.armor || [])]
       .filter(x => x && (x.str || x.res || (x.runes || []).length || x.mat))
       .map(x => `${x.display || x.name}`);
-    if (runes.length) notes.push('Руны и материалы (в листе не учитываются, кроме бонуса оружия к атаке): ' + runes.join(', '));
+    if (runes.length)
+      notes.push(
+        'Руны и материалы (в листе учтены потенция, разящий удар и устойчивость; остальные руны и материалы — только в заметке): ' +
+          runes.join(', ')
+      );
     // ---------- деньги ----------
     const M = B.money || {};
     d.coins = { pp: Number(M.pp) || 0, gp: Number(M.gp) || 0, sp: Number(M.sp) || 0, cp: Number(M.cp) || 0 };

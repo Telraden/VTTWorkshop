@@ -592,12 +592,22 @@ function makeCompendium(X) {
         );
       }
     };
+    // поиск: список перерисовывается не на каждую букву (около 100 мс на 900 записей), а через 120 мс после последней; Enter — сразу
+    let qT = 0;
     box.oninput = e => {
       if (e.target.classList.contains('cp-q')) {
         st.q = e.target.value;
-        draw();
+        clearTimeout(qT);
+        qT = setTimeout(draw, 120);
       }
     };
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('cp-q') && qT) {
+        clearTimeout(qT);
+        qT = 0;
+        draw();
+      }
+    });
     box.addEventListener('change', async e => {
       if (!e.target.dataset.cpud) return;
       const t = e.target.value.trim();
@@ -689,7 +699,11 @@ function makeCompendium(X) {
         const onTable = typeof G$.state !== 'undefined' && G$.state.view === 'table';
         if (e.npc) {
           const nav = { view: 'chron', chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id };
-          return onTable ? api.winOpen({ ...nav, title: 'Хроника' }) : G$.go('chron', { ...nav, view: undefined, char: null });
+          return onTable
+            ? G$.Tabs
+              ? G$.Tabs.openBg({ ...nav, title: 'Хроника' })
+              : api.winOpen({ ...nav, title: 'Хроника' })
+            : G$.go('chron', { ...nav, view: undefined, char: null });
         }
         if (onTable && G$.Lore && G$.Lore.openWindow) return G$.Lore.openWindow({ book: e.lore.book, id: e.lore.page });
         return G$.go('lore', { loreBook: e.lore.book, lorePage: e.lore.page, char: null });

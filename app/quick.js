@@ -203,6 +203,9 @@ const Quick = (() => {
     if (b.dataset.qx) return toggle(false);
     if (b.dataset.qopen) {
       toggle(false);
+      // из стола — вкладкой в фоне; с других экранов — как раньше, здесь
+      if (G$.Tabs && G$.Tabs.openBg && G$.state && G$.state.view === 'table')
+        return G$.Tabs.openBg({ view: 'char', charId: c.id, tab: 'sheet' });
       return G$.go('char', { charId: c.id, tab: 'sheet', char: null });
     }
     const D = c.data;
@@ -378,7 +381,15 @@ const Quick = (() => {
         };
       res =
         st('ЕЖ', K.hp - (D.hpLost || 0), K.hp, 'data-qhp="hpLost|1"', 'data-qhp="hpLost|-1"') +
-        st('ЕУ', K.fp - (D.fpLost || 0), K.fp, 'data-qhp="fpLost|1"', 'data-qhp="fpLost|-1"');
+        st('ЕУ', K.fp - (D.fpLost || 0), K.fp, 'data-qhp="fpLost|1"', 'data-qhp="fpLost|-1"') +
+        // запасы сил — отдельные счетчики (в ЕУ не входят)
+        (D.res || [])
+          .map((r, i) =>
+            r.rsv
+              ? st(esc(r.name), Number(r.v) || 0, Number(r.max) || 0, `data-qres="${c0.id}|${i}|-1"`, `data-qres="${c0.id}|${i}|1"`)
+              : ''
+          )
+          .join('');
       rolls =
         R('Воля', K.will) +
         R('Восприятие', K.per) +
@@ -399,7 +410,7 @@ const Quick = (() => {
       rolls =
         R('Инициатива', K.init, 'init') +
         (per ? R('Восприятие', per.v, 'skill') : '') +
-        E.AB.map(a => R('Спас ' + E.ABR[a], K.M[a] + (K.saves.has(a) ? K.pb : 0), 'save', a)).join('');
+        E.AB.map(a => R('Спас ' + E.ABR[a], K.M[a] + (K.saves.has(a) ? K.pb : 0) + (K.svb || 0), 'save', a)).join('');
       info = `КД ${K.ac}`;
     } else if (E === G$.PF2) {
       const K = E.calc(S0, D),
@@ -551,7 +562,7 @@ const Quick = (() => {
     const box = h(
       HTM`<section class="qwin" data-qcid="${esc(id)}" role="dialog" aria-label="Окно персонажа" style="left:${x}px;top:${y}px;z-index:${++zTop}">\
         <header class="qw-h"><span class="qw-pic"></span><b class="qw-nm"></b><span class="sp"></span>\
-        <button type="button" class="x" data-qwopen="tab" title="Открыть полный лист (здесь, вместо стола)">${icon('sheet')}</button>\
+        <button type="button" class="x" data-qwopen="tab" title="Открыть полный лист вкладкой (стол остается на месте; Ctrl+Shift — сразу перейти)">${icon('sheet')}</button>\
         <button type="button" class="x" data-qwopen="win" title="Открыть полный лист в отдельном окне">${icon('u-window-detach')}</button>\
         <button type="button" class="x" data-qwx="1" title="Закрыть окно (Esc)">${icon('close')}</button></header><div class="qw-b q-body"></div></section>`
     );
@@ -587,6 +598,11 @@ const Quick = (() => {
       if (!b) return;
       if (b.dataset.qwx) return winClose(id);
       if (b.dataset.qwopen === 'tab') {
+        // вкладка рядом с текущей, текущий экран (стол) остается; без панели вкладок — как раньше, здесь
+        if (G$.Tabs && G$.Tabs.openBg) {
+          if (G$.flushAll) await G$.flushAll({ final: false });
+          return G$.Tabs.openBg({ view: 'char', charId: id, tab: 'sheet', title: X.c.name || 'Лист' });
+        }
         return G$.go('char', { charId: id, tab: 'sheet', char: null });
       }
       if (b.dataset.qwopen === 'win') {

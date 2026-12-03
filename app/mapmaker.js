@@ -5456,7 +5456,7 @@ const Maps = (() => {
     loops,
     wallSegs,
     newMap,
-    _dbg: () => ({ M, store, view, tool, opt, sel, areaBool, steps: hist.length }),
+    _dbg: () => ({ M, store, view, tool, opt, sel, areaBool, steps: hist.length, paintNow, setView }),
   };
 })();
 

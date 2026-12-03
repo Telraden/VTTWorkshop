@@ -88,9 +88,11 @@ const Lore = (() => {
     loaded = true;
     try {
       if (await stdSync()) await Parts.save('lore', 'books', db);
-      if (stdMark) {
+      if (stdMark || stdVer) {
+        const was = (await api.kvGet('lore:std', null)) || {};
+        if (stdMark || was.seeded) await api.kvSet('lore:std', { ...was, seeded: true, ver: stdVer });
         stdMark = false;
-        await api.kvSet('lore:std', { seeded: true });
+        stdVer = '';
       }
     } catch (e) {
       console.error('stdSync', e);
@@ -108,9 +110,15 @@ const Lore = (() => {
   //   свои страницы и свои правки остаются.
   const STD_AUTO = ['tes', 'wow', 'touhou', 'dnd', 'pf'];
   const untouched = p => /T00:00:00(\.000)?Z$/.test(String(p.updated || ''));
-  let stdMark = false;
+  let stdMark = false,
+    stdVer = '';
   async function stdSync() {
-    const mark = (await api.kvGet('lore:std', null)) || {};
+    const mark = (await api.kvGet('lore:std', null)) || {},
+      ver = (G$.APP && G$.APP.version) || '';
+    // справочники комплекта меняются только с выпуском: при той же версии пять больших файлов (≈1,5 МБ) при запуске не читаются
+    // (проверки Playwright и отметка vtt-lore-resync в localStorage всегда читают их, как раньше)
+    if (mark.seeded && ver && mark.ver === ver && !navigator.webdriver && !localStorage.getItem('vtt-lore-resync')) return false;
+    stdVer = ver;
     let changed = false;
     for (const k of STD_AUTO) {
       let j;

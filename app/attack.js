@@ -1,5 +1,5 @@
 import { TS } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { HTM, Ammo, Basket, esc, sfxShare, sign, toast, uid } from './util.js';
 import { Pop } from './table-pop.js';
 import { FOM2 } from './engine-fom2.js';
@@ -960,6 +960,8 @@ function makeAttack(T) {
         hit = crit || (roll <= tg && roll < 17),
         // критический промах (Basic Set, с. 348): 18, 17 при навыке до 15, провал на 10 и больше
         cfail = !crit && (roll === 18 || (roll === 17 && tg <= 15) || roll - tg >= 10);
+      // событие для ресурсов классов АвПП (avpp-res.js): бросок атаки сделан
+      bus.emit('attackRoll', { att: t, tgt: g, hit, crit, gurps: true });
       if (cfail) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
       L.push(
         HTM`${AN}: 3d6 = ${roll} против ${tg}${auto ? ` (по цели ${sign(auto)})` : ''}${
@@ -1305,6 +1307,8 @@ function makeAttack(T) {
       }
     }
     if (dmg > 0) {
+      // атака прошла защиту и нанесла урон (ресурсы классов АвПП)
+      bus.emit('attackLanded', { att: t, tgt: g, dmg, kind: a.kind });
       if (gch && GE && GE.hurt) {
         rec.before = JSON.stringify(gch.data);
         const left =

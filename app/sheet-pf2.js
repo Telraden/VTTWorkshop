@@ -60,6 +60,18 @@ const PSheet = (() => {
     if (key.startsWith('sk:')) return k.skills.find(s => s.id === key.slice(3)) || k.lore.find(s => s.id === key.slice(3));
     return null;
   }
+  // руны предмета: оружие — потенция (+N к атаке) и «Разящий удар» (кости урона), доспех — потенция (+N к КД) и «Устойчивость» (+N к спасброскам)
+  const runeCtl = (e, i, t) => {
+    const sel = (key, ttl, lab) =>
+      HTM`<label class="small muted" title="${esc(ttl)}">${lab} <select data-prune="${i}|${key}">${[0, 1, 2, 3]
+        .map(n => `<option value="${n}"${(Number(e[key]) || 0) === n ? ' selected' : ''}>${n ? '+' + n : '—'}</option>`)
+        .join('')}</select></label>`;
+    if (t === 'weapon')
+      return HTM` <span class="p2-rune">${sel('potency', 'Руна потенции оружия: бонус предмета к атаке', 'пот.')}${sel('striking', 'Руна «Разящий удар»: +1 кость урона (улучшенный +2, высший +3)', 'раз.')}</span>`;
+    if (t === 'armor')
+      return HTM` <span class="p2-rune">${sel('potency', 'Руна потенции доспеха: бонус предмета к КД', 'пот.')}${sel('resilient', 'Руна устойчивости: бонус предмета к спасброскам', 'уст.')}</span>`;
+    return '';
+  };
   const B = {
     hero: () => {
       if (blank)
@@ -440,7 +452,7 @@ const PSheet = (() => {
             row: e => {
               const i = E.indexOf(e),
                 t = e.type || 'custom';
-              return HTM`<tr><td>${G$.GURPS4 ? G$.GURPS4.artOf(e) : ''}${esc(e.name)}</td><td class="muted small">${T[t] || t}</td><td>×${Inv.qty(e)}</td><td class="muted">${e.bulk === 0.1 ? 'L' : e.bulk || '—'}</td>\
+              return HTM`<tr><td>${G$.GURPS4 ? G$.GURPS4.artOf(e) : ''}${esc(e.name)}${G$.ItemUse ? ' ' + G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? ' ' + G$.ItemGive.btn(i) : ''}${runeCtl(e, i, t)}</td><td class="muted small">${T[t] || t}</td><td>×${Inv.qty(e)}</td><td class="muted">${e.bulk === 0.1 ? 'L' : e.bulk || '—'}</td>\
                 <td>${
                   ['armor', 'shield', 'weapon'].includes(t) && !Inv.inBox(E, e)
                     ? HTM`<label class="chk small"><input type="checkbox" data-pwear="${i}"${e.worn ? ' checked' : ''}><span>${t === 'weapon' ? 'в руках' : 'надето'}</span>\
@@ -692,15 +704,19 @@ const PSheet = (() => {
       }
       if (ds.pinv !== undefined) {
         const it = D.equip[ds.pinv];
-        if (t.checked && D.equip.filter(x => x.invested).length >= 10) {
-          t.checked = false;
-          return toast('Вложить можно не больше 10 предметов в день', 'bad');
-        }
+        if (t.checked && D.equip.filter(x => x.invested).length >= 10) G$.Soft.note(C, 'Вложить можно не больше 10 предметов в день.');
         it.invested = t.checked;
         return save(true);
       }
       if (ds.pbon !== undefined) {
         D.buffs[ds.pbon].on = t.checked;
+        return save(true);
+      }
+      if (ds.prune !== undefined) {
+        const [i, key] = ds.prune.split('|'),
+          v = Math.max(0, Math.min(3, Number(t.value) || 0));
+        if (v) D.equip[i][key] = v;
+        else delete D.equip[i][key];
         return save(true);
       }
       if (ds.pwear !== undefined) {

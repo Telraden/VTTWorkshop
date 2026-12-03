@@ -22,6 +22,7 @@ import {
 } from './mass-calc.js';
 import { detach, prisoners } from './mass-battle.js';
 import { moveHTML } from './mass-move.js';
+import { MassCmd } from './mass-cmd.js';
 // Массовый бой (GURPS Mass Combat): разметка экрана — армии, элементы и особенности, тыл и содержание, передвижение,
 // стороны боя, оружие массового поражения, пленные. Страницы («с. N») — по копии книги пользователя (перевод AntiFriz).
 // VTT Workshop © Sardor Isakhodjaev
@@ -119,6 +120,7 @@ export function armyHTML(A) {
     value="${A.lead ?? ''}" placeholder="${A.skill}" style="width:5rem"></label><button type="button" class="btn ghost sm" data-madup="${A.id}">Копировать</button><button \
     type="button" class="btn danger sm" data-madel="${A.id}">Удалить</button>\
     </span></div>
+    ${MassCmd.html(A, esc)}
     ${
       A.units.length
         ? HTM`<div class="ms-tw"><table class="g-sk ms-t"><tr><th>Элемент</th><th title="Количество">Кол.</th><th title="Технологический уровень">ТУ</th><th>Снаряжение</th><th>Солдаты</th>\
@@ -587,6 +589,11 @@ export function draw() {
             B.after && !B.pursued && /Победа/.test(B.over || '')
               ? HTM`<button type="button" class="btn ghost" data-mpurs="0" title="Командир не удержал войска: бросок 1d">Преследование: бросок 1d</button>\
                 <button type="button" class="btn ghost" data-mpurs="1">Преследовать</button><button type="button" class="btn ghost" data-mpurs="4">Остаться на поле</button>`
+              : ''
+          }\
+          ${
+            B.over
+              ? HTM`<button type="button" class="btn ghost" data-mcamp="chron" title="Записать итог события на таймлайн хроники кампании и в итоги сессии">В хронику</button><button type="button" class="btn ghost" data-mcamp="loot" title="Добыча победителя ($, Mass Combat с. 59) уходит в казну партии кампании">Трофеи в казну</button>`
               : ''
           }\
           ${

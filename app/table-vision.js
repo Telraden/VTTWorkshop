@@ -217,7 +217,8 @@ function makeVision(T) {
   }
   function tokLight(t) {
     const ch = t.charId && chars[t.charId],
-      l = { ...((ch && ch.token && ch.token.light) || {}), ...own(t.light) };
+      // свет от предметов в руках (факел, фонарь: item-light.js) — под светом токена, который задал ведущий
+      l = { ...((ch && ch.token && ch.token.light) || {}), ...((ch && G$.ItemLight && G$.ItemLight.of(ch)) || {}), ...own(t.light) };
     return { bright: Number(l.bright) || 0, dim: Number(l.dim) || 0, color: l.color || '' };
   }
   // свет токена с учетом «света по умолчанию» сцены (у кого своего нет)
@@ -278,11 +279,18 @@ function makeVision(T) {
         return {
           dvAny: true,
           cells: 0,
-          label: 'Темное зрение (черта): дальность не ограничена по правилам, на столе задай вручную для тумана',
+          label: 'Темное зрение (черта): в темноте видит как при ярком свете, дальности нет (Player Core); учитывается само',
         };
-      if (fn.some(n => /^low-light vision$/i.test(n))) return { ll: true, cells: 0, label: 'Сумеречное зрение (черта)' };
-      if (an && an.vision === 'darkvision') return { dvAny: true, cells: 0, label: 'Темное зрение: задай дальность вручную' };
-      if (an && an.vision === 'low-light-vision') return { ll: true, cells: 0, label: 'Народ с сумеречным зрением: задается вручную' };
+      if (fn.some(n => /^low-light vision$/i.test(n)))
+        return { ll: true, cells: 0, label: 'Сумеречное зрение (черта): тусклый свет — как яркий, учитывается само' };
+      if (an && an.vision === 'darkvision')
+        return {
+          dvAny: true,
+          cells: 0,
+          label: 'Темное зрение народа: в темноте видит как при ярком свете, дальности нет; учитывается само',
+        };
+      if (an && an.vision === 'low-light-vision')
+        return { ll: true, cells: 0, label: 'Сумеречное зрение народа: тусклый свет — как яркий, учитывается само' };
       return null;
     }
     const T2 = (d.traits || []).filter(on),
@@ -453,7 +461,7 @@ function makeVision(T) {
       S = sightOf(t),
       // зрение по направлению взгляда (сцена, «Зрение по направлению»): видна только дуга зрения, свой гекс и соседние — всегда
       // дуга зрения — только у токена, которого явно повернули (круг обзора без поворота зрение не сужает)
-      fh = Facing.visOn(t) && Number.isFinite(Number(t.face)) ? Facing.half(t) : 180,
+      fh = Facing.visOn(t) && Number.isFinite(Number(t.face)) ? Facing.visHalf(t) : 180,
       key = [
         W,
         H,
@@ -1140,10 +1148,10 @@ const TableVision = {
       A = S && S.auto,
       ds = Number(TS.sc && TS.sc.defSight) || 0;
     return HTM`<div class="tv-tok"><h4>Зрение и свет</h4><div class="grid2 small">\
-      <label class="f" title="Дальше токен не видит, даже при свете">Видит, клеток<input type="number" min="0" step="1" data-tvt="range" value="${V.range || ''}" placeholder="${ds ? ds : 'без предела'}"></label>\
-      <label class="f" title="Видит без света на это расстояние, с мягким краем">Темное зрение, клеток<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>\
-      <label class="f">Свет: ярко, клеток<input type="number" min="0" step="0.5" data-tvt="lBright" value="${L.bright || ''}" placeholder="0"></label>\
-      <label class="f">Свет: сумрак, клеток<input type="number" min="0" step="0.5" data-tvt="lDim" value="${L.dim || ''}" placeholder="0"></label>\
+      <label class="f" title="Дальше токен не видит, даже при свете">Видит, кл.<input type="number" min="0" step="1" data-tvt="range" value="${V.range || ''}" placeholder="${ds ? ds : 'без предела'}"></label>\
+      <label class="f" title="Видит без света на это расстояние, с мягким краем">Темное зрение, кл.<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>\
+      <label class="f">Свет ярко, кл.<input type="number" min="0" step="0.5" data-tvt="lBright" value="${L.bright || ''}" placeholder="0"></label>\
+      <label class="f">Свет сумрак, кл.<input type="number" min="0" step="0.5" data-tvt="lDim" value="${L.dim || ''}" placeholder="0"></label>\
       <label class="f tb-span">Свечение света<select data-tvt="lColor">${opt(LIGHT_COLORS, L.color)}</select></label></div>${
         ch
           ? HTM`<label class="chk" title="Темное зрение из данных персонажа, если оно там есть"><input type="checkbox" data-tvt="auto"${V.auto ? ' checked' : ''}><span>Темное зрение из листа</span></label>`

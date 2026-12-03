@@ -726,7 +726,13 @@ const SHEET_ART = [
   ['race-blood-elf', 'Эльф крови'],
   ['race-goblin', 'Гоблин'],
   ['race-young-dragon', 'Юный дракон'],
-].map(([id, name]) => ({ id, name, src: `assets/sheet-bg/${id}.webp`, group: id.startsWith('class-') ? 'Классы' : 'Народы' }));
+].map(([id, name]) => ({
+  id,
+  name,
+  src: `assets/sheet-bg/${id}.webp`,
+  thumb: `assets/sheet-bg/thumb/${id}.webp`,
+  group: id.startsWith('class-') ? 'Классы' : 'Народы',
+}));
 const bgCss = v => {
   if (!v) return '';
   if (String(v).startsWith('g:')) return (BACKDROPS.find(x => 'g:' + x.id === v) || {}).css || '';

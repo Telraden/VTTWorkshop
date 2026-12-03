@@ -115,7 +115,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.040a', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.041a', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -146,6 +146,14 @@ let saveT;
 function crumbs(items) {
   $('#crumbs').innerHTML = items.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>');
 }
+// опыт до следующего уровня и готовность кнопки «Уровень» (xp-level.js; у D&D чисел нет, пока не заполнен systems/dnd2024/lib/xp.json)
+const xpTail = (S, c) => {
+  const i = G$.XpLevel && G$.XpLevel.info(S, c);
+  return i && i.next
+    ? ` <small class="${i.ready ? 'ok' : 'muted'}" title="Опыта на следующий уровень: ${i.next}">${i.ready ? 'хватает на уровень' : 'до уровня ' + i.need}</small>`
+    : '';
+};
+const xpReady = (S, c) => !!(G$.XpLevel && (G$.XpLevel.info(S, c) || {}).ready);
 function topAct(html) {
   const t = $('#topAct');
   t.innerHTML = html;
@@ -741,14 +749,26 @@ async function charView(v) {
   // Персонаж в создании (c.wiz): лист открывается только без нарушений правил — очки, пределы, специализации, требования.
   // Иначе остается мастер на первом шаге с нарушением. Первый выход на лист снимает признак; дальше проверка не мешает.
   if (c.wiz && state.tab === 'sheet') {
-    const fails = E.validate(S, c.data, c).filter(x => !x.ok);
-    if (fails.length) {
+    const fails = G$.Soft
+      ? G$.Soft.filter(
+          c,
+          E.validate(S, c.data, c).filter(x => !x.ok)
+        )
+      : E.validate(S, c.data, c).filter(x => !x.ok);
+    // правила предупреждают, но не запрещают: лист открывается всегда; в строгом режиме перед этим спрашивается «Открыть все равно?»
+    const stay =
+      fails.length &&
+      G$.Soft &&
+      G$.Soft.mode(c) === 'strict' &&
+      !(await askOk(`Персонаж собран не по правилам (замечаний: ${fails.length}). Открыть лист все равно?`, 'Открыть лист'));
+    if (stay) {
       state.tab = 'wizard';
       const st = (fails.find(x => x.step && x.step !== 'done') || fails[0]).step;
       if (st) state.step = st;
-      // короткое сообщение (сверху, под шапкой): что именно не выполнено, мастер показывает в самом шаге
-      toast('Лист откроется, когда персонаж собран по правилам: что не выполнено, видно в шаге мастера.', 'bad');
     } else {
+      if (fails.length) toast(`Лист открыт, но замечаний по правилам: ${fails.length}. Они в бейдже «Проверка правил».`);
+      // лист открылся в первый раз: этап остается «создание» (стартовые лимиты), пока автор сам не нажмет «Начать игру»
+      if (S.engine === 'gurps4' && !c.data.phase) c.data.phase = 'create';
       delete c.wiz;
       await api.charSave(c);
     }
@@ -758,7 +778,18 @@ async function charView(v) {
   crumbs(['Персонажи', c.name || 'Без имени']);
   const P = Rules.pending(S, c),
     bad = P.bad.length,
-    todo = P.bad.length + P.open.length;
+    todo = P.bad.length + P.open.length,
+    // игра (GURPS, АвПП): замечания тихие — без тревожной подсветки кнопки, окно открывается только щелчком
+    quiet = S.engine === 'gurps4' && E.phaseOf(c.data, c) === 'play',
+    // этап персонажа (GURPS, АвПП): всегда виден в шапке листа; щелчок объясняет и переключает
+    phaseChip =
+      S.engine === 'gurps4'
+        ? HTM`<button type="button" class="g-phase ${quiet ? 'play' : 'create'}" data-act="phase" title="${
+            quiet
+              ? 'Этап: игра. Стартовые лимиты не действуют, повышения тратят заработанные очки. Щелчок — подробнее'
+              : 'Этап: создание. Действуют стартовые лимиты. Щелчок — подробнее и «Начать игру»'
+          }">${quiet ? 'Игра' : 'Создание'}</button>`
+        : '';
   Quick.follow(c);
   UI.cid = c.id;
   UI.shop = S.engine !== 'fate-fom2'; // у FoM2 нет лавки: предметы там вписываются от руки
@@ -781,10 +812,10 @@ async function charView(v) {
       // счетчик опыта у систем, где его нет на листе (FoM2, PF2e); в GURPS опыт — очки персонажа, в D&D — поле листа
       ((['fate-fom2', 'pf2e'].includes(S.engine)
         ? HTM`<label class="xp-chip" title="Опыт персонажа: правится здесь и кнопкой «Раздать опыт» на столе">Опыт<input type="number" data-cxp="1" value="${Number(c.xp) || 0}\
-          ">\
+          ">${xpTail(S, c)}\
           </label>`
         : '') +
-        HTM`<button type="button" class="btn ghost${P.bad.length || bad ? ' warn' : ''}" data-act="choices" title="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
+        HTM`${phaseChip}<button type="button" class="btn ghost${(P.bad.length || bad) && !quiet ? ' warn' : ''}" data-act="choices" title="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
           Проверка правил${todo ? ` <span class="badge bad">${todo}</span>` : ''}</button>${
             S.engine === 'fate-fom2'
               ? `<button type="button" class="x" data-act="grow" title="Развитие персонажа: вехи и прорывы">${icon('levelup')}</button>`
@@ -792,7 +823,7 @@ async function charView(v) {
           }\
           ${
             ['dnd2024', 'pf2e'].includes(S.engine)
-              ? HTM`<button type="button" class="btn ghost" data-act="dlevel" title="Новый уровень, мультикласс, подкласс, увеличение характеристик или черта; отмена последнего \
+              ? HTM`<button type="button" class="btn ghost" data-act="dlevel" data-ready="${xpReady(S, c) ? 1 : 0}" title="Новый уровень, мультикласс, подкласс, увеличение характеристик или черта; отмена последнего \
                 уровня">${icon('levelup')}Уровень</button>`
               : ''
           }\
@@ -1252,7 +1283,47 @@ document.addEventListener('click', async e => {
         api.charSave(state.char);
         render();
       });
+    // этап персонажа: пояснение и переключение «Создание ↔ Игра» (с подтверждением)
+    if (b.dataset.act === 'phase') {
+      const ch = state.char,
+        EN = ENGINES[state.sys.engine],
+        play = EN.phaseOf(ch.data, ch) === 'play',
+        box = Rules.modal(
+          HTM`<h2>Этап: ${play ? 'игра' : 'создание'}</h2>${
+            play
+              ? HTM`<p>Стартовые лимиты не действуют. Повышение навыков и черт тратит <b>заработанные очки</b> (кнопка «+ очки» на листе; Basic Set, с. 290). Если очков не хватает, лист предложит добавить их. Новые недостатки, полученные в игре, очков не дают (с. 291).</p>
+                <p class="muted small">Ошиблись при создании или хотите править старт? Верните персонажа в создание: заработанные очки останутся в журнале.</p>
+                <div class="row gap"><button type="button" class="btn ghost" data-phgo="create">Вернуть в создание</button></div>`
+              : HTM`<p>Действуют <b>стартовые лимиты</b>: недостатки не ниже −75, причуды не ниже −5, у АвПП — не больше 4 очков в одном навыке. Очки тратятся из стартовых.</p>
+                <p class="muted small">Когда персонаж готов, начните игру: лимиты старта перестанут проверяться, а прокачка будет тратить заработанные очки.</p>
+                <div class="row gap"><button type="button" class="btn" data-phgo="play">Начать игру</button></div>`
+          }`
+        );
+      box.addEventListener('click', async ev => {
+        const g = ev.target.closest('[data-phgo]');
+        if (!g) return;
+        const to = g.dataset.phgo;
+        if (
+          !(await askOk(
+            to === 'play'
+              ? 'Начать игру? Стартовые лимиты перестанут проверяться, очки дальше тратятся из заработанных.'
+              : 'Вернуть в создание? Снова будут действовать стартовые лимиты.',
+            to === 'play' ? 'Начать игру' : 'Вернуть в создание'
+          ))
+        )
+          return;
+        EN.setPhase(ch.data, to);
+        snap(ch);
+        await api.charSave(ch);
+        Rules.close();
+        toast(to === 'play' ? 'Этап: игра' : 'Этап: создание');
+        render();
+      });
+      return;
+    }
     if (b.dataset.act === 'choices' || b.dataset.act === 'next') {
+      // окно «Проверка правил» открывается только живым щелчком или с клавиатуры по кнопке в фокусе; программные клики его не вызывают
+      if (e.detail === 0 && !b.matches(':focus-visible')) return;
       const sv = () => {
         snap(state.char);
         api.charSave(state.char);

@@ -17,6 +17,7 @@ import { Pop, tbIcon } from './table-pop.js';
 import { bagOf, takeOut, putTo, stashPut, qtyOf } from './inv-move.js';
 import { Party } from './party.js';
 import { actorOf } from './actor.js';
+import { ENC } from './encounter-rules.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -655,6 +656,7 @@ function makePanels(T) {
         }`;
     const more = HTM`<label class="chk" title="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>
       <label class="chk" title="Игроки видят подставное имя (по умолчанию «Неизвестный»); настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}
+      ${xpField(t, ch)}
       <label class="f" title="Метки через запятую: по ним можно выбрать все такие токены (настройки сцены)">Теги<input data-tt="tags" value="${esc(t.tags || '')}" placeholder="стража, второй этаж"></label>
       <label class="f" title="Эффект из окна «Звук»: играет в начале хода этого токена (и у игроков)">Звук в его ход<select data-tt="snd"><option value="">без звука</option>${(
         (G$.Sound && G$.Sound.data && G$.Sound.data.fx) ||
@@ -667,7 +669,7 @@ function makePanels(T) {
     const fom = ch && ch.system === 'fom2';
     return HTM`<h3>${esc(t.name)}</h3>${(TS.tgts || []).includes(t.id) ? '<p class="small tb-tgts">Отмечен целью (T)</p>' : ''}
       ${main}
-      ${ch && engOf(t) && engOf(t).strikeList ? targetBox(t) : ''}${ch ? giveHTML(t, ch) : ''}${
+      ${ch && engOf(t) && engOf(t).strikeList ? targetBox(t) : ''}${ch ? giveHTML(t, ch) : ''}${ch && G$.ItemUse ? G$.ItemUse.tokenList(t, ch) : ''}${
         fom
           ? `<div class="row gap"><button type="button" class="btn ghost sm" data-tres="phys:1">Стресс +1</button><button type="button" class="btn ghost sm" data-tres="phys:-1">Стресс −1</button><button type="button" class="btn ghost sm" data-tres="mana:1">Мана −1</button><button type="button" class="btn ghost sm" data-tres="mana:-1">Мана +1</button></div>`
           : ''
@@ -677,7 +679,7 @@ function makePanels(T) {
       ${fold('bars', 'Полоски', bars)}
       ${fold('fcov', 'Укрытие от осколков', fcov, !!t.fcov)}
       ${fold('loot', 'Сундук или торговец', loot, !!(t.loot || []).length)}
-      ${fold('more', 'Еще: босс, скрытое имя, теги, звук, картинка', more, !!(t.boss || t.anon || t.tags || t.snd))}
+      ${fold('more', 'Еще: босс, скрытое имя, теги, звук, картинка', more, !!(t.boss || t.anon || t.tags || t.snd || t.xpv))}
       <div class="row gap tb-tokbtn">${
         ch
           ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Лист</button><button type="button" class="btn ghost sm" data-tquick="${ch.id}" title="Броски и ресурсы этого персонажа, не открывая лист">Быстрый лист</button>`
@@ -1129,7 +1131,7 @@ function makePanels(T) {
           ? HTM`<ul class="tb-loot">${L.map(
               (e, i) =>
                 HTM`<li><span>${esc(e.it.name || 'Предмет')} <small class="muted">×${qtyOf(e.it)}${e.by ? ' · положил ' + esc(e.by) : ''}</small></span>\
-                  <span class="row"><button type="button" class="btn ghost sm" data-tptake="${i}" title="Отдать выбранному ниже персонажу">Взять</button></span></li>`
+                  <span class="row"><button type="button" class="btn ghost sm" data-tpc="sell|${i}" title="Продать по цене из данных (доля цены — в настройках казны): деньги идут в казну">Продать</button><button type="button" class="btn ghost sm" data-tptake="${i}" title="Отдать выбранному ниже персонажу">Взять</button></span></li>`
             ).join('')}</ul>`
           : '<p class="muted small">Пока пусто.</p>'
       }\
@@ -1148,9 +1150,21 @@ function makePanels(T) {
             }`
           : '<p class="muted small">Поставь на сцену токены персонажей, чтобы класть и брать.</p>'
       }\
+      ${G$.PartyMoney ? G$.PartyMoney.html() : ''}${G$.TravelSupply ? G$.TravelSupply.html() : ''}\
       ${T.travel.html(t)}\
       <div class="row gap"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать токен</button></div>\
       <p class="muted small">Убрать токен можно спокойно: инвентарь останется у кампании.</p>`;
+  }
+  // опыт за противника (D&D: класс опасности, PF2e: уровень существа): по таблице бюджета встречи, нужен для «Опыт за побежденных» в «После боя»
+  function xpField(t, ch) {
+    const R = !ch && ENC[TS.sc.csys];
+    if (!R) return '';
+    return HTM`<label class="f" title="${esc(R.src)}. Нужно для строки «Опыт за побежденных» после боя">${R.unitRu} (опыт за него)<select data-tt="xpv"><option value="">нет</option>${R.opts
+      .map(
+        o =>
+          `<option value="${esc(o)}"${String(t.xpv ?? '') === o ? ' selected' : ''}>${esc(o)}${R.xp(o, 0) != null && R.unit === 'cr' ? ' · ' + R.xp(o, 0) + ' опыта' : ''}</option>`
+      )
+      .join('')}</select></label>`;
   }
   // положить: предмет уходит от персонажа в общий инвентарь
   async function partyPut() {
@@ -1206,10 +1220,15 @@ function makePanels(T) {
     await Party.save();
     panel();
     toast(`Общий инвентарь → ${ch.name}: ${e.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
+    if (G$.CampLog)
+      G$.CampLog.add('loot', `${ch.name}: ${e.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''} из общего инвентаря`, {
+        who: ch.name,
+        item: e.it.name,
+      });
   }
   // раздача опыта персонажам сцены (по мотивам Monk's TokenBar): GURPS — очки персонажа, D&D — опыт на листе, остальные — счетчик опыта у персонажа
   // компактное окно у кнопки: сколько и «Раздать»; кому именно — под «Подробнее»
-  function xpDialog(anchor) {
+  function xpDialog(anchor, preset = {}) {
     const P = [...new Set(TS.sc.tokens.filter(t => t.charId && chars[t.charId]).map(t => chars[t.charId]))];
     if (!P.length) return toast('На сцене нет персонажей', 'bad');
     const cur = c => {
@@ -1223,8 +1242,8 @@ function makePanels(T) {
       },
       box = Pop.open(
         anchor,
-        HTM`<div class="row gap"><label class="f">Сколько<input type="number" id="xpN" value="1" style="width:5.5rem"></label><button type="button" class="btn" id="xpGo">Раздать</button></div>\
-          <label class="chk small"><input type="checkbox" id="xpSplit"><span>поделить поровну (иначе каждому столько)</span></label>\
+        HTM`<div class="row gap"><label class="f">Сколько<input type="number" id="xpN" value="${Number(preset.n) || 1}" style="width:5.5rem"></label><button type="button" class="btn" id="xpGo">Раздать</button></div>\
+          <label class="chk small"><input type="checkbox" id="xpSplit"${preset.split ? ' checked' : ''}><span>поделить поровну (иначе каждому столько)</span></label>\
           <p class="small muted">Получат персонажи сцены: ${P.length}. Убрать кого-то — в «Подробнее».</p>${Pop.more(
             HTM`<table class="g-sk">${P.map(
               c =>
@@ -1239,9 +1258,11 @@ function makePanels(T) {
         total = Number(box.querySelector('#xpN').value) || 0;
       if (!ids.length || !total) return;
       const each = box.querySelector('#xpSplit').checked ? Math.floor(total / ids.length) : total;
+      const names = [];
       for (const id of ids) {
         const c = chars[id],
           S = await G$.Sys.get(c.system);
+        names.push(c.name || 'Персонаж');
         if (S.engine === 'gurps4') {
           c.data.total = (Number(c.data.total) || 0) + each;
           // в журнал заработанных очков: лист показывает стартовые и заработанные отдельно
@@ -1256,6 +1277,9 @@ function makePanels(T) {
       }
       Pop.close();
       toast(`Опыт роздан: по ${each} — ${ids.length} персонажам`);
+      // в чат и в журнал кампании (итоги сессии берут оттуда)
+      if (G$.CampLog)
+        G$.CampLog.add('xp', `Опыт${preset.why ? ' ' + preset.why : ''}: по ${each} — ${names.join(', ')}`, { each, who: names });
     };
   }
   // ауры токена (по мотивам модуля Token Auras): до двух кругов или квадратов вокруг токена; радиус — от края токена, в единицах сцены

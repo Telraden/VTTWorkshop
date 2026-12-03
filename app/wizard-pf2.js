@@ -145,7 +145,8 @@ async function wizard(root, S, c, save, rerender) {
           : ''
       }`;
   if (step === 'abil') {
-    const b = d.boosts,
+    const c0 = by(L, 'classes', d.cls),
+      b = d.boosts,
       cell = (row, a, on, dis, cls = 'boost') =>
         HTM`<td><button type="button" class="pb-b ${cls}${on ? ' on' : ''}" data-pbst="${row}|${a}"${dis ? ' disabled' : ''}>${cls === 'flaw' ? 'Изъян' : cls === 'key' ? 'Ключ' : 'Повыш.'}\
           </button>\
@@ -187,6 +188,11 @@ async function wizard(root, S, c, save, rerender) {
       }\
       
       \
+      ${
+        c0
+          ? HTM`<p class="row gap"><button type="button" class="btn ghost sm" data-pdist="1" title="Ключевая характеристика класса — первой, затем Телосложение, Ловкость, Мудрость; повышения не повторяются внутри одного шага">Распределить по классу (ключевая: ${esc(ABR[b.cls || c0.key[0]] || '')})</button></p>`
+          : ''
+      }
       <div class="pb-wrap">\
       <table class="pb-t"><tr><th></th>${AB.map(a => `<th>${ABR[a]}</th>`).join('')}</tr>${ancRow()}
       ${
@@ -583,6 +589,28 @@ async function wizard(root, S, c, save, rerender) {
       }
       return save(true);
     }
+    if (ds.pdist) {
+      // «Распределить по классу»: ключевая характеристика, потом Телосложение, Ловкость, Мудрость, остальные; внутри шага без повторов
+      const cl = by(L, 'classes', d.cls);
+      if (!cl) return;
+      const key = B.cls || cl.key[0],
+        pr = [...new Set([key, 'con', 'dex', 'wis', 'int', 'str', 'cha'])],
+        pick = (n, not = []) => pr.filter(x => !not.includes(x)).slice(0, n);
+      B.cls = key;
+      if (an) {
+        const fixed = B.alt ? [] : an.boosts.filter(o => o.length === 1).map(o => o[0]),
+          need = B.alt ? 2 : an.boosts.filter(o => o.length > 1).length;
+        B.anc = pick(need, [...fixed, ...(B.alt ? [] : an.flaws || [])]);
+      }
+      if (bg) {
+        const first = bg.boosts[0],
+          one = pr.find(x => first.includes(x)) || first[0];
+        B.bg = [one, ...pick(1, [one])];
+      }
+      B.l1 = pick(4);
+      for (const r of [5, 10, 15, 20]) if ((d.level || 1) >= r) B['l' + r] = pick(4);
+      return save(true);
+    }
     if (ds.pbst) {
       const [row, a] = ds.pbst.split('|');
       if (row === 'cls') {
@@ -598,16 +626,16 @@ async function wizard(root, S, c, save, rerender) {
       if (row === 'anc') {
         const need = B.alt ? 2 : an.boosts.filter(o => o.length > 1).length,
           fixed = B.alt ? [] : an.boosts.filter(o => o.length === 1).map(o => o[0]);
-        if (fixed.includes(a)) return toast('Это повышение уже дает народ', 'bad');
-        if (arr.length >= need) return toast(`Народ дает ${need} свободных`, 'bad');
+        if (fixed.includes(a)) G$.Soft.note(c, 'Это повышение уже дает народ.');
+        else if (arr.length >= need) G$.Soft.note(c, `Народ дает ${need} свободных повышения.`);
       }
       if (row === 'bg') {
-        if (arr.length >= 2) return toast('Предыстория дает 2 повышения', 'bad');
         const first = bg.boosts[0];
-        if (!arr.some(x => first.includes(x)) && !first.includes(a) && arr.length === 1)
-          return toast(`Одно из повышений должно быть ${first.map(x => ABR[x]).join(' или ')}`, 'bad');
+        if (arr.length >= 2) G$.Soft.note(c, 'Предыстория дает 2 повышения.');
+        else if (!arr.some(x => first.includes(x)) && !first.includes(a) && arr.length === 1)
+          G$.Soft.note(c, `Одно из повышений должно быть ${first.map(x => ABR[x]).join(' или ')}.`);
       }
-      if (/^l\d+/.test(row) && arr.length >= 4) return toast('Четыре повышения на уровне', 'bad');
+      if (/^l\d+/.test(row) && arr.length >= 4) G$.Soft.note(c, 'На уровне дается четыре повышения.');
       arr.push(a);
       B[row] = arr;
       return save(true);
@@ -750,10 +778,7 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.psk) {
       const cl2 = by(L, 'classes', d.cls),
         need = cl2 ? cl2.addSkills + Math.max(0, calc(S, d).M.int) : 0;
-      if (t.checked && freePicks(L, d).length >= need) {
-        t.checked = false;
-        return toast(`Навыков на выбор ${need}: сначала сними другую отметку`, 'bad');
-      }
+      if (t.checked && freePicks(L, d).length >= need) G$.Soft.note(c, `Навыков на выбор ${need}: выбрано больше.`);
       d.skills = t.checked ? [...new Set([...(d.skills || []), ds.psk])] : d.skills.filter(x => x !== ds.psk);
       return save(true);
     }

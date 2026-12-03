@@ -84,7 +84,7 @@ function initSide({ state, go, render, TABS }) {
               `<h4>${g === 'Классы' ? 'АвПП: классы' : 'АвПП: расы'}</h4><div class="chs-bgs chs-art">${SHEET_ART.filter(a => a.group === g)
                 .map(
                   a =>
-                    `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
+                    `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.thumb || a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
                 )
                 .join('')}</div>`
           )

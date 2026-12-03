@@ -165,6 +165,24 @@ const GSheet = (() => {
     Campaign.bind(sys, c, save, blank);
   }
   const ED = () => !blank && Sheet.editing();
+  // «Свои значения» производных (режим «Редактировать»): вносятся руками, на очки не влияют, помечаются; пусто — по правилам
+  const OVR = [
+    ['hp', 'ЕЖ'],
+    ['fp', 'ЕУ'],
+    ['will', 'Воля'],
+    ['per', 'Восприятие'],
+    ['bs', 'Базовая скорость'],
+    ['bm', 'Базовый ход'],
+  ];
+  const ovNote = c =>
+    (c.over || []).length
+      ? `<p class="small muted g-ovn" title="Эти значения внесены руками (режим «Редактировать» → «Свои значения производных»), на очки не влияют">✎ Вручную: ${c.over.map(k => (OVR.find(x => x[0] === k) || [k, k])[1]).join(', ')}</p>`
+      : '';
+  const ovBlock = c =>
+    `<details class="g-ovr"${(c.over || []).length ? ' open' : ''}><summary>Свои значения производных${(c.over || []).length ? ` <small class="muted">· изменено вручную: ${c.over.length}</small>` : ''}</summary><div class="row gap wrap">${OVR.map(
+      ([k, n]) =>
+        `<label class="f${(c.over || []).includes(k) ? ' on' : ''}" title="Свое значение вместо расчета: на очки не влияет. Пусто — по правилам.">${n}<input type="number" step="${k === 'bs' ? '0.25' : '1'}" data-gov="${k}" value="${(D.over || {})[k] ?? ''}" placeholder="по правилам: ${String(c[k]).replace('.', ',')}"></label>`
+    ).join('')}<button type="button" class="btn ghost sm" data-govreset="1">Сбросить все</button></div></details>`;
   // вид навыка по меткам библиотеки GCS (первое совпадение по порядку); универсальные («Наука!») — отдельно
   const SK_CATS = [
     ['Универсальные', s => /!\s*$/.test(s.name || '')],
@@ -330,12 +348,18 @@ const GSheet = (() => {
     }).join('');
     return HTM`<div class="g-drt" title="При атаке на столе СП берется по выбранной части тела и виду урона">${tiles}</div>`;
   }
+  // этап персонажа: в игре нехватка очков — тихая кнопка «добавить в «Заработано»», не окно
+  const phaseNow = () => (blank ? 'play' : G.phaseOf(D, C));
+  const needPts = P =>
+    !blank && !ED() && phaseNow() === 'play' && P.left < 0
+      ? ` <button type="button" class="btn sm g-need" data-gneed="${-P.left}" title="Прокачка тратит заработанные очки: добавить недостающие в журнал выдач">Не хватает ${-P.left}: добавить в «Заработано»</button>`
+      : '';
   function ptsFacts() {
     if (blank) return '<div class="fact"><b>Очки</b>—</div>';
     const P = calc().pts,
       V = P.view,
       part = (n, v) => `<span>${n}: <b>${v}</b></span>`;
-    return HTM`<div class="fact g-pts"><b>Очки</b><span class="g-pts-m">Стартовых: <b>${P.start}</b> · Заработано: <b>${P.earned}</b> ·       Осталось: <b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b>${
+    return HTM`<div class="fact g-pts"><b>Очки</b><span class="g-pts-m">Стартовых: <b>${P.start}</b> · Заработано: <b>${P.earned}</b> ·       Осталось: <b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b>${needPts(P)}${
       ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1" title="Выдать заработанные очки">+ очки</button>`
     }</span><small class="g-pts-d">${[
       part('Атрибуты', V.attrs),
@@ -358,9 +382,14 @@ const GSheet = (() => {
     const j = JSON.stringify((C.tpl || {}).screen || '');
     return j.includes('gurps.attrs') && j.includes('gurps.derived');
   };
+  // персонаж на этапе «Создание» без мастера: на листе напоминание, что действуют стартовые лимиты
+  const phaseBar = () =>
+    !blank && !ED() && !C.wiz && phaseNow() === 'create'
+      ? `<div class="g-phasebar" role="note"><span><b>Персонаж создается.</b> Действуют стартовые лимиты: прокачка выше предела и новые недостатки проверяются по правилам старта.</span> <button type="button" class="btn sm" data-act="phase">Начать игру</button></div>`
+      : '';
   const B = {
     hero: () =>
-      HTM`<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
+      HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
         !blank && C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет</span>'
       }</div>\
         <div>${
@@ -446,8 +475,17 @@ const GSheet = (() => {
           ${lim(k === 'hpLost' ? 'hpNow' : 'fpNow', `<b class="${max - lost <= 0 ? 'bad' : ''}" data-ff="t" data-fn="${k}_now" data-fv="${max - lost}">${max - lost}</b>`)}\
           <small>/ ${lim(k === 'hpLost' ? 'hp' : 'fp', String(max))}</small><button type="button" data-glost="${k}|-1">+</button></span></div>`;
       };
+      // запасы сил (мана, Ярость…) — отдельные счетчики рядом с ЕЖ и ЕУ, с шагом ± и своим цветом; в ЕУ не входят
+      const resTracks = () =>
+        (D.res || [])
+          .map((r, i) =>
+            r.rsv
+              ? `<div class="g-trk g-trk-res" style="--rc:${G.resColor ? G.resColor(r.name) : '#7aa7ff'}" title="Запас сил «${esc(r.name)}»: отдельный счетчик, в ЕУ не входит (Basic Set, с. 326)"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1">+</button></span></div>`
+              : ''
+          )
+          .join('');
       const J = joined();
-      return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>${J ? B.attrs(true) : ''}<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}</div>
+      return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>${J ? B.attrs(true) : ''}<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}${resTracks()}</div>
         <div class="row \
         gap">\
         <button type="button" class="btn ghost sm" data-ginj="1" title="Посчитать травму: урон, СП, тип урона, часть тела">Получить урон…</button>\
@@ -472,7 +510,7 @@ const GSheet = (() => {
         <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div>${moveModes(c)}<div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
         <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол" title="Бросить урон укола">${c.thr}</button> · замах \
         <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах" title="Бросить урон замаха">${c.sw}</button></b></div>\
-        </div></section>`;
+        </div>${ED() ? ovBlock(c) : ovNote(c)}</section>`;
     },
     points: () => {
       if (blank)
@@ -507,7 +545,7 @@ const GSheet = (() => {
         .map(([k, v]) => `<tr><td>${k}</td><td class="${v < 0 && k === 'Не потрачено' ? 'bad' : ''}">${v}</td></tr>`)
         .join('')}\
         </table>\
-        <div class="g-pts-x">Стартовых: <b>${p.start}</b> · Заработано: <b>${p.earned}</b>${
+        <div class="g-pts-x">Стартовых: <b>${p.start}</b> · Заработано: <b>${p.earned}</b>${needPts(p)}${
           ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1" title="Выдать заработанные очки">+ очки</button>`
         }</div>\
         </section>`;
@@ -565,7 +603,7 @@ const GSheet = (() => {
           <td class="g-skl">${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>\
           </td>\
           </tr>`;
-      return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gdefroll="1" title="Бросок навыка, которого нет на листе: уровень по умолчанию от атрибута или другого навыка">${icon('dice')}По умолчанию…</button><button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
+      return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gdefroll="1" title="Бросок навыка, которого нет на листе: уровень по умолчанию от атрибута или другого навыка">${icon('dice')}По умолчанию…</button>${G.customBtn ? G.customBtn('s') : ''}<button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
         навык</button><span class="seg g-skv" title="Как группировать навыки">${[
           ['cat', 'По видам'],
           ['attr', 'По атрибутам'],
@@ -668,7 +706,7 @@ const GSheet = (() => {
         ? Array.from({ length: 10 }, (_, i) => `<div class="row between">${line('sp_' + i)}${line('spl_' + i, 'num')}</div>`).join('')
         : !pools.length
           ? L.length
-            ? tbl(L)
+            ? HTM`${(D.res || []).some(r => r.rsv) && SC ? HTM`<div class="sp-solo">${SC.groupHead(C, { id: '', name: 'Заклинания' }, c)}</div>` : ''}${tbl(L)}`
             : '<p class="muted empty">Заклинаний пока нет. Нажми «Добавить заклинание».</p>'
           : [{ id: '', name: 'Общий список' }, ...pools]
               .map(
@@ -678,6 +716,24 @@ const GSheet = (() => {
               .join('');
       const schools = {};
       L0.forEach(s => (s.college || []).forEach(k => (schools[k] = (schools[k] || 0) + 1)));
+      // счетчики запасов сил (мана и др.) — над списками заклинаний, рядом с ЕУ, чтобы видеть, чем платятся заклинания
+      const spRes = (blank ? [] : D.res || [])
+        .map((r, i) => [r, i])
+        .filter(([r]) => r.rsv)
+        .map(
+          ([r, i]) =>
+            `<div class="g-trk g-trk-res" style="--rc:${G.resColor ? G.resColor(r.name) : '#7aa7ff'}" title="Запас сил «${esc(r.name)}»: отдельный счетчик, в ЕУ не входит (Basic Set, с. 326)"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1">+</button></span></div>`
+        )
+        .join('');
+      const spFp =
+        blank || !spRes
+          ? ''
+          : (() => {
+              const mx = c.fp,
+                now = mx - (Number(D.fpLost) || 0);
+              return `<div class="g-trk" title="Обычные ЕУ: отдельно от запасов сил"><small>ЕУ</small><span class="stepper"><button type="button" data-glost="fpLost|1">−</button><b class="${now <= 0 ? 'bad' : ''}">${now}</b><small>/ ${mx}</small><button type="button" data-glost="fpLost|-1">+</button></span></div>`;
+            })();
+
       const bar =
         blank || L0.length < 6
           ? ''
@@ -691,10 +747,10 @@ const GSheet = (() => {
                 )
                 .join('')
             }</div></div>`;
-      return HTM`<section class="blk"><h3>Заклинания</h3>${bar}${
+      return HTM`<section class="blk"><h3>Заклинания</h3>${spRes ? `<div class="g-trks g-sp-res">${spFp}${spRes}</div>` : ''}${bar}${
         blank
           ? ''
-          : HTM`<div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>\
+          : HTM`<div class="row gap g-addrow">${G.customBtn ? G.customBtn('p') : ''}<button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>\
             </div>`
       }\
         ${body}\
@@ -852,7 +908,7 @@ const GSheet = (() => {
           V.tab && !V.tab.startsWith('auto:')
             ? `<button type="button" class="ib" data-geuntab="${i}" title="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)">−</button>`
             : ''
-        }<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
+        }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
       const att = (e, dep = 0) => {
         const i = L.indexOf(e);
         return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${G.iconOf(S, 'e', e)}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${
@@ -1267,12 +1323,12 @@ const GSheet = (() => {
         }),
         away.length ? card('away', 'Не с собой', `${away.length} · не идет в нагрузку и атаки`, tbl(away), '', ' inv-away', '!away') : '',
       ].filter(Boolean);
-      return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение</h3>${G.moneyHtml(S, D, 'Деньги')}
+      return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение${G$.Hands ? G$.Hands.chip(D, S) : ''}</h3>${G.moneyHtml(S, D, 'Деньги')}
         \
         <p class="small muted">В нагрузке: ${G.wf(S, D, c.wt ?? 0)}. Базовый груз ${G.wf(S, D, c.bl)}. Сброшенные контейнеры не считаются.</p>
         <div \
         class="row gap g-addrow">\
-        <button type="button" class="btn ghost sm" data-gadd="item">${icon('plus')}Добавить или купить предмет</button>${
+        ${G.customBtn ? G.customBtn('e') : ''}<button type="button" class="btn ghost sm" data-gadd="item">${icon('plus')}Добавить или купить предмет</button>${
           L.length > 1
             ? `<span class="g-sort"><small class="muted">Порядок:</small>${[
                 ['name', 'А–Я'],
@@ -1391,7 +1447,7 @@ const GSheet = (() => {
           sum = T.reduce((n, t) => n + (Number(G.traitCost(t)) || 0), 0);
         return `<details class="g-grpd" data-tgfold="${esc(key)}"${shut.includes(key) ? '' : ' open'}><summary><h4 class="g-grp">${esc(g)}</h4><small class="muted">${T.length} · ${sum} оч.</small></summary>${ul}</details>`;
       };
-    return HTM`<section class="blk"><h3>${title}</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gadd="trait">${icon('plus')}Добавить \
+    return HTM`<section class="blk"><h3>${title}</h3><div class="row gap g-addrow">${G.customBtn ? G.customBtn('t') : ''}<button type="button" class="btn ghost sm" data-gadd="trait">${icon('plus')}Добавить \
       черту</button>\
       </div><datalist id="gtgl">${[...new Set((D.traits || []).map(t => t.group).filter(Boolean))]
         .map(g => `<option value="${esc(g)}">`)
@@ -1726,7 +1782,14 @@ const GSheet = (() => {
       if (b.dataset.gtl) {
         const [i, n] = b.dataset.gtl.split('|'),
           t = D.traits[i];
-        t.levels = Math.max(1, (Number(t.levels) || 1) + Number(n));
+        // шаблонная уровневая черта (Магичность, Запас сил…) повышается, но ниже уровня шаблона (lv0) не опускается
+        // ниже уровня из шаблона расы или класса — можно: запись отвязывается от шаблона (останется своей), правила только предупреждают
+        const nx = Math.max(1, G.lv(t) + Number(n));
+        if (G.tplLocked && G.tplLocked(S, t) && nx < (t.lv0 === undefined ? 1 : t.lv0)) {
+          G$.Soft && G$.Soft.unlink(t);
+          G$.Soft && G$.Soft.note(C, 'Ниже уровня из шаблона: черта отвязана от шаблона и осталась своей.');
+        }
+        t.levels = nx;
         return save(true);
       }
       if (b.dataset.gtmv) {
@@ -1736,6 +1799,12 @@ const GSheet = (() => {
         [D.traits[i], D.traits[k]] = [D.traits[k], D.traits[i]];
         return save(true);
       }
+      if (b.dataset.govreset) {
+        delete D.over;
+        return save(true);
+      }
+      // «Своя запись»: пустая заготовка нужного вида и окно правки со всеми полями (как в gmentor)
+      if (b.dataset.gnew) return G.addCustom(S, C, b.dataset.gnew, () => save(true));
       // заклинания GURPS и АвПП — окно подбора (вкладки школ, фильтры, доступность); остальное — компендиум сбоку
       if (b.dataset.gadd === 'spell' && G$.SpellBrowse)
         return G$.SpellBrowse.open({ S, c, mode: 'add', after: () => save(true), close: () => save(true) });
@@ -1788,9 +1857,15 @@ const GSheet = (() => {
       if (b.dataset.gedel) {
         const [k, i] = b.dataset.gedel.split('|');
         const x = D[k][i];
-        if (k === 'traits' && G.tplLocked && G.tplLocked(S, x))
-          return toast('Черта шаблона расы или класса: меняется вместе с расой или классом', 'bad');
-        if (!x || !(await askOk(`Убрать «${(k === 'equip' && G.ruName(S, 'e', x)) || x.name}»?`))) return;
+        // черта шаблона расы или класса тоже убирается (с вопросом и откатом): при смене расы или класса она не вернется сама, если отвязана
+        const fromTpl = k === 'traits' && G.tplLocked && G.tplLocked(S, x);
+        if (
+          !x ||
+          !(await askOk(
+            `Убрать «${(k === 'equip' && G.ruName(S, 'e', x)) || x.name}»?${fromTpl ? ' Это черта шаблона расы или класса: вернуть ее можно кнопкой «Сменить» на шаге «Концепция».' : ''}`
+          ))
+        )
+          return;
         if (k === 'equip') dropItem(x);
         else D[k].splice(Number(i), 1);
         return save(true);
@@ -1951,12 +2026,19 @@ const GSheet = (() => {
           save(true);
         })();
       }
+      if (b.dataset.gneed) {
+        const n = Number(b.dataset.gneed) || 0;
+        if (!n || !(await askOk(`Не хватает ${n} оч. Добавить их в «Заработано»?`, 'Добавить'))) return;
+        G.grantPts(D, n, 'Прокачка: не хватало очков');
+        toast(`В «Заработано» добавлено ${n} оч.`);
+        return save(true);
+      }
       if (b.dataset.gpts) {
         // малое окно у кнопки: число и причина в одном месте; журнал выдач — под «Подробнее»
         const log = Array.isArray(D.ptsLog) ? D.ptsLog : [],
           box = G$.Rules.pop(
             HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f" title="Можно со знаком минус">Сколько<input type="number" step="1" data-gpn value="5"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
-            <div class="row gap pop-act"><button type="button" class="btn" data-gpok="1">${icon('check')}Выдать</button><span class="small muted">сейчас осталось ${calc().pts.left}</span></div>${
+            <div class="row gap pop-act"><button type="button" class="btn" data-gpok="1">${icon('check')}Выдать</button><span class="small muted">сейчас осталось ${calc().pts.left}</span></div>${G$.Improve ? G$.Improve.html(D, (C && C.name) || '') : ''}${
               log.length
                 ? `<details class="pop-more"><summary>Подробнее: журнал выдач (${log.length})</summary><ul class="pop-log">${log
                     .slice()
@@ -1975,8 +2057,7 @@ const GSheet = (() => {
             why = $('[data-gpw]', box).value.trim() || 'Заработано';
           if (!Number.isFinite(n) || !n) return toast('Укажи число очков, не ноль', 'bad');
           G$.Rules.close();
-          (D.ptsLog = Array.isArray(D.ptsLog) ? D.ptsLog : []).push({ when: new Date().toISOString().replace(/\.\d+Z/, 'Z'), pts: n, why });
-          D.total = (Number(D.total) || 0) + n;
+          G.grantPts(D, n, why);
           toast(`Очки: ${n > 0 ? '+' : ''}${n} — ${why}`);
           save(true);
         });
@@ -2119,6 +2200,17 @@ const GSheet = (() => {
       // кошелек: валюты, курсы, количество (правка — по change, чтобы не перерисовывать на каждый символ)
       if (live && G.Purse && t.dataset && (t.dataset.gpf !== undefined || t.dataset.gpadd !== undefined))
         return void G.Purse.change(t, S, C, save);
+      if (t.dataset && t.dataset.gov !== undefined) {
+        if (live) {
+          const o = (D.over = D.over || {}),
+            v = t.value.trim();
+          if (v === '' || !Number.isFinite(Number(v))) delete o[t.dataset.gov];
+          else o[t.dataset.gov] = Number(v);
+          if (!Object.keys(o).length) delete D.over;
+          save(true);
+        }
+        return;
+      }
       if (t.dataset && t.dataset.gform) {
         if (live) {
           C.data.dollForm = t.value;

@@ -44,7 +44,12 @@ function makeHud(T) {
         }
       : null;
     let b2 = null;
-    if (B[1]) b2 = { v: B[1].v, max: B[1].max, n: sys === 'fom2' ? 'Мана' : 'ЕУ', k: sys === 'fom2' ? 'mana' : 'fp' };
+    // GURPS и АвПП: вторая полоска — ЕУ или один из запасов сил (мана, Ярость…); выбор у токена (t.b2k), кнопка-название переключает
+    const opts = ['gurps4', 'avpp'].includes(sys) ? B.slice(1).filter(x => x && x.k) : [],
+      pick = opts.find(x => x.k === t.b2k) || opts[0];
+    if (opts.length && pick) b2 = { v: pick.v, max: pick.max, n: pick.n, k: pick.k, cyc: opts.length > 1, col: pick.color };
+    else if (B[1]) b2 = { v: B[1].v, max: B[1].max, n: sys === 'fom2' ? 'Мана' : 'ЕУ', k: sys === 'fom2' ? 'mana' : 'fp' };
+    if (b2) void 0;
     else {
       const E = T.engOf(t),
         S = G$.Sys.now(sys);
@@ -82,6 +87,13 @@ function makeHud(T) {
     else if (k === 'fp') {
       ch.data.fpLost = Math.max(0, (Number(ch.data.fpLost) || 0) - d);
       api.charSave(ch);
+    } else if (String(k).startsWith('res:')) {
+      // запас сил — свой счетчик персонажа, ЕУ не трогаем
+      const r = (ch.data.res || []).find(x => x.name === String(k).slice(4));
+      if (r) {
+        r.v = Math.max(0, Math.min(Number(r.max) || Infinity, (Number(r.v) || 0) + d));
+        api.charSave(ch);
+      }
     } else T.hpTok(t, d, true);
     T.push();
     T.panel();
@@ -97,7 +109,7 @@ function makeHud(T) {
       nc = (H.conds || []).length,
       bar = (b, cls) =>
         b
-          ? HTM`<label class="hud-bar ${cls}" title="${esc(b.n)}${b.ro ? ' (с листа)' : ': число, или +3 / −2'}"><small>${esc(b.n)}</small><input data-hbar="${b.k}" value="${esc(String(b.v ?? ''))}"${b.ro ? ' readonly' : ''} inputmode="numeric" aria-label="${esc(b.n)}">${
+          ? HTM`<label class="hud-bar ${cls}"${b.col ? ` style="--bc:${b.col}"` : ''} title="${esc(b.n)}${b.ro ? ' (с листа)' : ': число, или +3 / −2'}${b.cyc ? '. Щелчок по названию — другая полоска (ЕУ, запасы)' : ''}"><small${b.cyc ? ' class="hud-cyc" data-hcyc="1"' : ''}>${esc(b.n)}</small><input data-hbar="${b.k}" value="${esc(String(b.v ?? ''))}"${b.ro ? ' readonly' : ''} inputmode="numeric" aria-label="${esc(b.n)}">${
               b.max !== undefined && b.max !== '' ? `<small>/ ${esc(String(b.max))}</small>` : ''
             }</label>`
           : '',
@@ -175,6 +187,22 @@ function makeHud(T) {
       fix = Math.min(0, c.height - 8 - (top + ph)) + Math.max(0, 8 - top);
     P.style.marginTop = Math.round(fix) + 'px';
   }
+  // числа в полосках ЕЖ и ЕУ — актуальные: любое изменение (урон, лечение, трата, предмет, правка листа, сеть) подтягивается без перерисовки меню
+  function sync() {
+    const el = TS.root && $('.tb-hud', TS.root);
+    if (!el || !cur || !TS.sc.tokens.includes(cur)) return;
+    const a = document.activeElement,
+      [hp, b2] = bars(cur);
+    el.querySelectorAll('.hud-bar').forEach(L => {
+      const b = L.classList.contains('hud-top') ? b2 : hp,
+        inp = L.querySelector('input');
+      if (!b || !inp || inp === a) return;
+      const v = String(b.v == null ? '' : b.v);
+      if (inp.value !== v) inp.value = v;
+      const sm = L.querySelector('small');
+      if (sm && b.max !== undefined && b.max !== '') sm.textContent = '/ ' + b.max;
+    });
+  }
   function draw() {
     const el = TS.root && $('.tb-hud', TS.root);
     if (!el || !cur) return;
@@ -184,6 +212,7 @@ function makeHud(T) {
     el.innerHTML = html(cur);
     place();
   }
+  let syncT = 0;
   function open(t) {
     close();
     if (!t || TS.player) return;
@@ -206,6 +235,8 @@ function makeHud(T) {
     el.addEventListener('pointerdown', e => e.stopPropagation());
     el.addEventListener('contextmenu', e => e.preventDefault());
     draw();
+    clearInterval(syncT);
+    syncT = setInterval(sync, 250);
     setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
   }
   const off = e => {
@@ -214,6 +245,7 @@ function makeHud(T) {
     close();
   };
   function close() {
+    clearInterval(syncT);
     document.removeEventListener('pointerdown', off, true);
     const el = TS.root && $('.tb-hud', TS.root);
     if (el) el.remove();
@@ -249,6 +281,19 @@ function makeHud(T) {
     }
   }
   async function onClick(e) {
+    // название второй полоски: следующая по кругу (ЕУ → запасы сил)
+    const cyc = e.target.closest('[data-hcyc]');
+    if (cyc && cur) {
+      e.preventDefault();
+      const ch = charOf(cur),
+        S = ch && G$.Sys && G$.Sys.now(ch.system),
+        E = S && G$.Sys.eng(S),
+        L = ((E && E.bars && E.bars(S, ch.data)) || []).slice(1).filter(x => x && x.k),
+        i = L.findIndex(x => x.k === (cur.b2k || L[0].k));
+      cur.b2k = L[(i + 1) % L.length].k;
+      T.save();
+      return draw();
+    }
     const b = e.target.closest('button');
     if (!b || !cur) return;
     const t = cur,
@@ -312,6 +357,11 @@ function makeHud(T) {
     }
     if (m === 'sheet') {
       close();
+      // лист из меню токена — вкладкой в фоне, стол остается
+      if (G$.Tabs && G$.Tabs.openBg) {
+        if (G$.flushAll) await G$.flushAll({ final: false });
+        return G$.Tabs.openBg({ view: 'char', charId: t.charId, tab: 'sheet' });
+      }
       return G$.go('char', { charId: t.charId, tab: 'sheet', char: null });
     }
     // остальное — те же действия, что у короткого меню токена
@@ -336,6 +386,6 @@ function makeHud(T) {
       setBar(cur, k, v);
     }
   }
-  return { open, close, place, draw, get cur() { return cur; } }; // prettier-ignore
+  return { open, close, place, draw, sync, get cur() { return cur; } }; // prettier-ignore
 }
 export { makeHud };

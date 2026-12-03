@@ -54,6 +54,102 @@ const enOf = (S, ru, kind = 't') => {
     .trim();
   return R[ru] || R[b] || '';
 };
+// ---------- уровневые черты шаблона (Магичность, Запас сил, Дарованная сила…) ----------
+// Шаблон сеттинга хранит черту плоско («Магичность 1» — 15 очков). Если у такой черты есть запись в библиотеке с уровнями
+// и цена за N уровней совпадает с ценой шаблона, черта строится настоящей записью: en, уровни, цена за уровень. Тогда ее можно
+// повышать кнопками ±, добавленная из библиотеки такая же черта складывается с ней в одну запись, а уровень шаблона (lv0)
+// остается нижним пределом.
+const parseLevelName = nm => {
+  const n = String(nm || '').trim();
+  let m = n.match(/^(.*?)\s*\((.+)\)\s+(\d+)$/); // «Дарованная сила (Свет) 1»
+  if (m) return { base: m[1].trim(), spec: m[2].trim(), lv: Number(m[3]) };
+  m = n.match(/^(.*?)\s+(\d+)\s*\((.+)\)$/); // «Запас сил 1 (Мана)»
+  if (m) return { base: m[1].trim(), spec: m[3].trim(), lv: Number(m[2]) };
+  m = n.match(/^(.*?)\s+(\d+)$/); // «Магичность 1»
+  if (m) return { base: m[1].trim(), spec: '', lv: Number(m[2]) };
+  return null;
+};
+const libTrait = (S, en) => ((S.lib || {}).traits || []).find(x => x.name === en);
+function levelTrait(S, t, tpl, from) {
+  const pr = parseLevelName(t.name);
+  if (!pr || !pr.base) return null;
+  const en = enOf(S, pr.base),
+    L = en && libTrait(S, en);
+  if (!L || !(L.can_level || L.points_per_level)) return null;
+  const cost = (Number(L.base_points) || 0) + pr.lv * (Number(L.points_per_level) || 0);
+  if (cost !== Number(t.pts)) return null;
+  const o = clone(L);
+  delete o.src;
+  const tags = (L.tags || []).filter(x => !/^(Раса|Класс): /.test(x));
+  return Object.assign(o, {
+    id: uid(),
+    name: pr.spec ? `${L.name} (${pr.spec})` : L.name,
+    en: L.name,
+    ru: pr.spec ? `${pr.base} (${pr.spec})` : pr.base,
+    levels: pr.lv,
+    lv0: pr.lv,
+    tags: [...tags, from],
+    local_notes: t.text || L.local_notes || '',
+    ...(t.features ? { features: clone(t.features) } : {}),
+    tpl,
+  });
+}
+// ключ «та же уровневая черта»: английское имя без скобок + уточнение (Мана = Mana = Magical)
+const baseEn = t =>
+  String(t.en || t.name || '')
+    .replace(/\s*\(.*\)\s*$/, '')
+    .trim();
+const specKey = t => {
+  const m = (String(t.ru || '').match(/\(([^)]+)\)/) || String(t.name || '').match(/\(([^)]+)\)/) || [])[1] || '';
+  const k = m.trim().toLowerCase();
+  return /^(mana|magical|мана|магия)$/.test(k) ? 'мана' : k;
+};
+const isLeveled = t => !!t && (t.can_level || t.points_per_level);
+// уровневая черта nt добавляется к d.traits: если такая уже есть — складываются уровни, возвращается существующая запись
+function mergeLeveled(d, nt) {
+  if (!isLeveled(nt)) return null;
+  const L = d.traits || [],
+    key = baseEn(nt),
+    sk = specKey(nt),
+    pool = L.filter(x => x !== nt && isLeveled(x) && baseEn(x) === key);
+  // без уточнения — к первой такой же черте (запас без названия пополняет названный), с уточнением — к такой же по уточнению
+  const ex = pool.find(x => (sk ? specKey(x) === sk : true));
+  if (!ex) return null;
+  const was = lv(ex);
+  ex.levels = was + lv(nt);
+  if (ex.lv0 === undefined && ex.tpl) ex.lv0 = was;
+  return ex;
+}
+// разовая правка персонажа (calc, d.tplMig): плоские шаблонные черты → уровневые записи, одинаковые уровневые черты → одна запись
+function migrateTpl(S, d) {
+  if (!S || !S.lib || !(S.lib.traits || []).length || !Array.isArray(d.traits)) return;
+  d.traits = d.traits.map(t => {
+    if (!(t.tpl === 'race' || t.tpl === 'class') || t.tplOwn || isLeveled(t) || !t.name || t.levels !== undefined) return t;
+    const from = (t.tags || []).find(x => /^(Раса|Класс): /.test(x)) || '',
+      r = levelTrait(S, { name: t.name, pts: Number(t.base_points) || 0, text: t.local_notes, features: t.features }, t.tpl, from);
+    if (!r) return t;
+    r.id = t.id || r.id;
+    return r;
+  });
+  const out = [];
+  for (const t of d.traits) {
+    const ex = isLeveled(t)
+      ? out.find(x => isLeveled(x) && baseEn(x) === baseEn(t) && (specKey(t) === specKey(x) || !specKey(t) || !specKey(x)))
+      : null;
+    if (ex) {
+      const was = lv(ex);
+      ex.levels = was + lv(t);
+      // запись шаблона остается основной (id, tpl, нижний предел)
+      if (!ex.tpl && t.tpl) {
+        Object.assign(ex, { tpl: t.tpl, tplOwn: t.tplOwn, lv0: t.lv0 ?? lv(t), id: t.id || ex.id });
+        if (t.ru) ex.ru = t.ru;
+        if (t.name) ex.name = t.name;
+      }
+    } else out.push(t);
+  }
+  d.traits = out;
+  d.tplMig = 3;
+}
 function applyOrigin(S, d) {
   const X = (S.lib || {}).setting;
   if (!X) return;
@@ -61,16 +157,17 @@ function applyOrigin(S, d) {
     R = X.races.find(r => r.id === o.race),
     K = X.classes.find(k => k.id === o.cls);
   ['traits', 'skills', 'spells'].forEach(k => (d[k] = (d[k] || []).filter(x => !x.tpl || x.tpl === 'wealth' || x.tplOwn)));
-  const trait = (t, tpl, from) => ({
-    id: uid(),
-    name: t.name,
-    ...(enOf(S, t.name) ? { en: enOf(S, t.name) } : {}),
-    base_points: t.pts,
-    tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
-    local_notes: t.text || '',
-    ...(t.features ? { features: clone(t.features) } : {}),
-    tpl,
-  });
+  const trait = (t, tpl, from) =>
+    levelTrait(S, t, tpl, from) || {
+      id: uid(),
+      name: t.name,
+      ...(enOf(S, t.name) ? { en: enOf(S, t.name) } : {}),
+      base_points: t.pts,
+      tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
+      local_notes: t.text || '',
+      ...(t.features ? { features: clone(t.features) } : {}),
+      tpl,
+    };
   // модификатор размера расы (таурен +1) — в размер персонажа: от него скидка на СЛ и ЕЖ (Basic Set, с. 15, 16, 19);
   // при смене расы снимается, если его ставила раса
   const smT = R && R.traits.find(t => /^Модификатор размера\s*[+−-]?\d+/.test(t.name));
@@ -419,23 +516,65 @@ const spellPre = (S, d, C, s) => {
   return { ok: r.ok, txt: r.txt.replace(/^\((.*)\)$/, '$1') };
 };
 
+// Этап персонажа. 'create' — создание: действуют стартовые лимиты (пределы недостатков и причуд, потолок очков в навыке по правилу сеттинга);
+// 'play' — игра: лимиты старта не действуют, очки тратятся из заработанных (Basic Set, «Improvement Through Adventure», с. 290).
+// Явное поле d.phase главнее. Без него: идет мастер (c.wiz) → создание; иначе — игра (старые персонажи и импорт).
+const phaseOf = (d, c) => {
+  const p = d && d.phase;
+  if (p === 'create' || p === 'play') return p;
+  return c && c.wiz ? 'create' : 'play';
+};
+const PHASE_RU = { create: 'Создание', play: 'Игра' };
+// выдать очки в «Заработано»: запись в журнал и общий итог (то же делает кнопка «+ очки» на листе)
+function grantPts(d, n, why) {
+  n = Number(n) || 0;
+  if (!n) return 0;
+  (d.ptsLog = Array.isArray(d.ptsLog) ? d.ptsLog : []).push({
+    when: new Date().toISOString().replace(/\.\d+Z/, 'Z'),
+    pts: n,
+    why: why || 'Заработано',
+  });
+  d.total = (Number(d.total) || 0) + n;
+  return n;
+}
+// сменить этап; при возврате в создание заработанные очки остаются в журнале
+function setPhase(d, p) {
+  d.phase = p === 'create' ? 'create' : 'play';
+  return d.phase;
+}
+
 function validate(S, d, c) {
   const C = calc(d),
+    ph = phaseOf(d, c),
+    play = ph === 'play',
     out = [],
-    add = (ok, step, text) => out.push({ ok, step, text });
+    add = (ok, step, text, more) => out.push({ ok, step, text, ...(more || {}) });
   add(!!(c.name || '').trim(), 'name', 'У персонажа есть имя');
-  add(
-    C.pts.left >= 0,
-    'done',
-    C.pts.left >= 0 ? `Очки в пределах: потрачено ${C.pts.spent} из ${d.total}` : `Перерасход очков: ${-C.pts.left}`
-  );
-  add(
-    C.pts.disCount >= (Number(d.dlimit) || -75),
-    'traits',
-    `Недостатки: ${C.pts.disCount} (предел ${d.dlimit})${C.pts.disAttr ? `; из них сниженные атрибуты ${C.pts.disAttr}` : ''}${
-      C.pts.disRace ? `; расовые ${C.pts.disRace} в предел не входят` : ''
-    }`
-  );
+  if (play)
+    // игра: нехватка очков — не нарушение правил, а предложение добавить очки в «Заработано» (кнопка в окне и на листе)
+    add(
+      C.pts.left >= 0,
+      'done',
+      C.pts.left >= 0
+        ? `Очки в пределах: потрачено ${C.pts.spent} из ${d.total}`
+        : `Не хватает ${-C.pts.left} оч. Добавить их в «Заработано»?`,
+      C.pts.left >= 0 ? null : { act: 'needpts', need: -C.pts.left }
+    );
+  else
+    add(
+      C.pts.left >= 0,
+      'done',
+      C.pts.left >= 0 ? `Очки в пределах: потрачено ${C.pts.spent} из ${d.total}` : `Перерасход очков: ${-C.pts.left}`
+    );
+  // пределы недостатков и причуд — только при создании (Basic Set, с. 11, 162); в игре новые недостатки очков не дают (с. 291)
+  if (!play)
+    add(
+      C.pts.disCount >= (Number(d.dlimit) || -75),
+      'traits',
+      `Недостатки: ${C.pts.disCount} (предел ${d.dlimit})${C.pts.disAttr ? `; из них сниженные атрибуты ${C.pts.disAttr}` : ''}${
+        C.pts.disRace ? `; расовые ${C.pts.disRace} в предел не входят` : ''
+      }`
+    );
   {
     // Запас сил (мана, Ярость): размер не больше ИН плюс уровень Дарованной силы или Магичности (путеводитель АвПП, «Запас сил»)
     {
@@ -457,24 +596,27 @@ function validate(S, d, c) {
         K ? `Класс: ${K.name}` : R && !R.classes.length ? 'Эта раса играет без класса' : 'Выбран класс'
       );
       if (R && K) add(K.races.includes(R.name), 'origin', `Класс «${K.name}» доступен расе «${R.name}»`);
-      if (cap) {
+      if (cap && !play) {
         const over = (d.skills || []).filter(s => !s.tech && (Number(s.points) || 0) > cap);
         add(
           !over.length,
           'skills',
           over.length
-            ? `На старте не больше ${cap} очков в одном навыке: ${over.map(s => s.name).join(', ')}`
+            ? `На старте не больше ${cap} очков в одном навыке (правило сеттинга): ${over.map(s => s.name).join(', ')}${
+                c && c.wiz ? '' : '. Этап: создание. Чтобы прокачивать выше, нажми «Начать игру»'
+              }`
             : `В навыках не больше ${cap} очков на старте`
         );
       }
     }
   }
   // расовые причуды в предел не входят — как и расовые недостатки
-  add(
-    C.pts.quirk - (C.pts.quirkRace || 0) >= (Number(d.qlimit) || -5),
-    'traits',
-    `Причуды: ${C.pts.quirk - (C.pts.quirkRace || 0)} (предел ${Number(d.qlimit) || -5})`
-  );
+  if (!play)
+    add(
+      C.pts.quirk - (C.pts.quirkRace || 0) >= (Number(d.qlimit) || -5),
+      'traits',
+      `Причуды: ${C.pts.quirk - (C.pts.quirkRace || 0)} (предел ${Number(d.qlimit) || -5})`
+    );
   {
     for (const [key, step, title] of [
       ['spells', 'spells', 'Заклинания'],
@@ -524,4 +666,23 @@ function validate(S, d, c) {
 }
 // черта из шаблона расы или класса сеттинга (АвПП): убрать нельзя, меняется вместе с расой или классом; уровень — только выше шаблонного
 const tplLocked = (S, t) => !!(S && S.lib && S.lib.setting) && !!t && (t.tpl === 'race' || t.tpl === 'class') && !t.tplOwn;
-Object.assign(GURPS4, { tplLocked, applyOrigin, enOf, classSpells, cmpN, cmpS, powerLv, preCheck, preIndex, spellPre, validate });
+Object.assign(GURPS4, {
+  phaseOf,
+  PHASE_RU,
+  grantPts,
+  setPhase,
+  tplLocked,
+  levelTrait,
+  mergeLeveled,
+  migrateTpl,
+  applyOrigin,
+  enOf,
+  classSpells,
+  cmpN,
+  cmpS,
+  powerLv,
+  preCheck,
+  preIndex,
+  spellPre,
+  validate,
+});

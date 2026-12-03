@@ -27,12 +27,12 @@ const { chromium } = require('playwright');
     await p.click(`[data-sysgo="${sys}"]`);
     await p.waitForTimeout(2200);
     ok(`${sys}: создание открылось`, await p.$('[data-step]'));
-    // новый персонаж с нарушениями правил (пустой мастер) на лист не выходит: остается мастер и сообщение
+    // правила предупреждают, но не запрещают: новый персонаж с нарушениями (пустой мастер) открывает лист с предупреждением
     await p.click('[data-tab="sheet"]');
     await p.waitForTimeout(500);
     ok(
-      `${sys}: лист закрыт, пока персонаж нарушает правила`,
-      (await p.$('[data-step]')) && /Лист откроется/.test((await p.textContent('#toast').catch(() => '')) || '')
+      `${sys}: лист открывается и при нарушениях правил, с предупреждением`,
+      !(await p.$('[data-step]')) && /Лист открыт, но замечаний/.test((await p.textContent('#toast').catch(() => '')) || '')
     );
     // дальше проверяется сам лист: персонаж считается уже созданным
     await p.evaluate(async s => {

@@ -350,7 +350,7 @@ const PORT = 30991;
     );
     const tab = await new Promise(res => {
       const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/vtt');
-      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 1, pw: 'секрет', name: 'Смотрящий', key: 'k4' })));
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 2, pw: 'секрет', name: 'Смотрящий', key: 'k4' })));
       ws.on('message', d => {
         const m = JSON.parse(String(d));
         if (m.t === 'table') (ws.close(), res(m.d));
@@ -385,7 +385,7 @@ const PORT = 30991;
     // персонажа не из этой игры (выдуманный номер) не выбрать
     const alien = await new Promise(res => {
       const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/vtt');
-      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 1, pw: 'секрет', name: 'Чужак', key: 'k3' })));
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', v: 2, pw: 'секрет', name: 'Чужак', key: 'k3' })));
       ws.on('message', d => {
         const m = JSON.parse(String(d));
         if (m.t === 'welcome') ws.send(JSON.stringify({ t: 'pick', id: '..\\main' }));
@@ -423,13 +423,13 @@ const PORT = 30991;
     const old = await raw({ t: 'hello', v: 99, pw: 'секрет', name: 'Старый' });
     ok('другая версия приложения — понятный отказ', /верси/i.test((old.got.find(m => m.t === 'err') || {}).text || ''));
     old.ws.close();
-    const twin = await raw({ t: 'hello', v: 1, pw: 'секрет', name: 'Вася', key: 'другой' });
+    const twin = await raw({ t: 'hello', v: 2, pw: 'секрет', name: 'Вася', key: 'другой' });
     ok('второй игрок с тем же именем получает свое имя', (twin.got.find(m => m.t === 'welcome') || {}).name === 'Вася (2)');
     ok('занятого персонажа второй игрок не получает', /уже взял/.test((twin.got.find(m => m.t === 'err') || {}).text || ''));
     twin.ws.close();
     // пять неверных паролей подряд — минута отказа с этого адреса (и верный пароль не проходит)
-    for (let i = 0; i < 5; i++) (await raw({ t: 'hello', v: 1, pw: 'мимо' + i, name: 'Подбор' })).ws.close();
-    const lock = await raw({ t: 'hello', v: 1, pw: 'секрет', name: 'Подбор' });
+    for (let i = 0; i < 5; i++) (await raw({ t: 'hello', v: 2, pw: 'мимо' + i, name: 'Подбор' })).ws.close();
+    const lock = await raw({ t: 'hello', v: 2, pw: 'секрет', name: 'Подбор' });
     ok('подбор пароля останавливается', /Слишком много/.test((lock.got.find(m => m.t === 'err') || {}).text || ''));
     lock.ws.close();
     // цвет и ник: у игрока свой цвет из палитры, не как у ведущего; смена ника и цвета в игре; ник ведущего не занять;

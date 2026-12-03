@@ -56,6 +56,17 @@ const COLORS = [
 ];
 const okCol = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const dot = c => (okCol(c) ? `<i class="net-dot" style="background:${c}" aria-hidden="true"></i>` : '');
+// качество связи: задержка, исходящий поток и слово («хорошая», «средняя», «плохая») — цвет не единственный признак
+const Q_WORD = { good: 'связь хорошая', mid: 'связь средняя', bad: 'связь плохая' };
+const Q_HINT = {
+  good: 'Связь хорошая.',
+  mid: 'Связь средняя. Если игроки жалуются на задержки: запусти туннель Cloudflare вместо localtunnel (он обычно быстрее) или дай прямой адрес по сети или VPN.',
+  bad: 'Связь плохая: большая задержка или ведущий не успевает отдавать. Попробуй туннель Cloudflare, прямой адрес по сети или VPN, закрой тяжелые окна у себя и у игрока.',
+};
+const qBadge = p =>
+  p && (p.rtt != null || p.kbps)
+    ? `<span class="net-q ${esc(p.q || 'good')}" title="${esc(Q_HINT[p.q] || Q_HINT.good)}"><i aria-hidden="true"></i>${p.rtt == null ? '…' : p.rtt + ' мс'}${p.kbps != null ? ' · ' + p.kbps + ' КБ/с' : ''} · ${Q_WORD[p.q] || Q_WORD.good}</span>`
+    : '';
 // выбор цвета: палитра (любой цвет) и готовые варианты кружками — щелчок по кружку ставит его в палитру; name — поле формы
 // цвет игрока: одна палитра (выбор любого цвета), без набора готовых кружков
 const colorPick = (name, cur) =>
@@ -147,7 +158,7 @@ function hostHtml() {
         ? `<ul class="net-pl">${H.players
             .map(
               p =>
-                HTM`<li><div class="net-pl-h">${dot(p.color)}<b>${esc(p.name)}</b><span class="muted">${p.charName ? esc(p.charName) : 'выбирает персонажа'}</span>\
+                HTM`<li><div class="net-pl-h">${dot(p.color)}<b>${esc(p.name)}</b><span class="muted">${p.charName ? esc(p.charName) : 'выбирает персонажа'}</span>${qBadge(p)}\
                   ${p.own ? `<button type="button" class="btn ghost sm" data-netpreset="${esc(p.pkey || p.name)}" title="Вернуть этому игроку общие разрешения">Как у всех</button>` : ''}\
                   <button type="button" class="x" data-netkick="${esc(p.id)}" title="Отключить игрока" aria-label="Отключить игрока">×</button></div>${permChips(p.perms, p.pkey || p.name)}</li>`
             )
@@ -387,6 +398,7 @@ function clientHtml() {
         : 'Нет связи — переподключаюсь сам. Правки листа сохранятся и уйдут ведущему, когда связь вернется.'
     }</p>
     <p class="muted small">Ведущий — ${dot(C.gmColor)}${esc(C.gm || 'без имени')}, ты — ${dot(C.color)}${esc(C.name)}. Адрес: ${esc(C.url)}</p>
+    ${live ? `<p class="small">${qBadge((C.players || []).find(p => p.name === C.name))}</p>` : ''}
     <details class="net-more"><summary>Ник и цвет</summary><div class="net-me-ed"><label class="f">Ник<input data-netf="myname" value="${esc(C.name || '')}" maxlength="40"></label>      <button type="button" class="btn sm" data-net="me"${live ? '' : ' disabled'}>Сохранить</button></div>${colorPick('mycolor', okCol(C.color))}      <p class="muted small">Ник и цвет видят ведущий и другие игроки. Метку на карте ставит двойной щелчок или Ctrl+щелчок в окне стола.</p></details>
     ${
       me
@@ -906,8 +918,12 @@ if (has())
       if (e.mine) {
         if (e.offline === 'sent') toast('Твои правки, сделанные вне игры, отправлены ведущему');
         else if (e.offline === 'kept') toast('Ведущий тоже менял персонажа: остается его версия, твоя сохранена в истории версий', 'bad');
+        // игрок уже на столе ведущего: стол остается, лист открывается его действием (двойной щелчок по своему токену или «Персонажи»)
+        else if (G$.state && G$.state.view === 'table')
+          toast('Персонаж получен — лист открывается двойным щелчком по твоему токену или в «Персонажах»');
         else toast('Персонаж получен — открываю лист');
         refresh();
+        if (G$.state && G$.state.view === 'table') return;
         return G$.go('char', { charId: e.id, tab: 'sheet', char: null });
       }
       if (e.denied) toast('Ведущий закрыл правку листа: остается его версия', 'bad');

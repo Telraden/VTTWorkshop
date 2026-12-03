@@ -917,21 +917,40 @@ const Rules = (() => {
   ];
   function pending(S, c) {
     const E = G$.ENGINES[S.engine];
-    return { bad: E.validate(S, c.data, c).filter(x => !x.ok), open: open(c.data) };
+    // строгость «выкл» — замечаний нет совсем; правила предупреждают, но ничего не запрещают
+    const fails = E.validate(S, c.data, c).filter(x => !x.ok);
+    return { bad: G$.Soft ? G$.Soft.filter(c, fails) : fails, open: open(c.data) };
   }
   async function choices(c, S, save, opt = {}) {
     if (!loaded) await load();
     const d = c.data;
     d.options = d.options || {};
-    const box = modal(`<h2>Проверка правил</h2><div class="chz"></div>`, 'wide');
+    // у GURPS и АвПП в заголовке этап: создание (стартовые лимиты) или игра (очки тратятся из заработанных)
+    const G4 = S.engine === 'gurps4' && G$.GURPS4 && G$.GURPS4.phaseOf,
+      phTxt = G4 ? G$.GURPS4.PHASE_RU[G$.GURPS4.phaseOf(d, c)] : '';
+    const box = modal(
+      `<h2>Проверка правил${phTxt ? ` <small class="muted">· этап: ${esc(phTxt)}</small>` : ''}</h2><div class="chz"></div>`,
+      'wide'
+    );
+    // строгость правил этого персонажа: мягко / строго / выкл (общая — в «Удобствах»)
+    box.addEventListener('change', e => {
+      if (!e.target.dataset || !e.target.dataset.rmode) return;
+      G$.Soft.set(c, e.target.value);
+      save && save();
+      draw();
+    });
     const draw = () => {
       const P = pending(S, c);
-      $('.chz', box).innerHTML = HTM`${
+      $('.chz', box).innerHTML = HTM`${G$.Soft ? G$.Soft.select(c) : ''}${
         P.bad.length
           ? HTM`<h3>Не по правилам</h3><ul class="chz-l">${P.bad
               .map(
                 x =>
-                  HTM`<li><span>${esc(x.text)}</span><button type="button" class="btn ghost sm" data-gostep="${x.step}">Исправить</button>\
+                  HTM`<li><span>${esc(x.text)}</span>${
+                    x.act === 'needpts'
+                      ? HTM`<button type="button" class="btn sm" data-gpneed="${x.need}">Добавить ${x.need} оч.</button>`
+                      : HTM`<button type="button" class="btn ghost sm" data-gostep="${x.step}">Исправить</button>`
+                  }\
                     </li>`
               )
               .join('')}\
@@ -1022,6 +1041,14 @@ const Rules = (() => {
         return draw();
       }
       if (b.dataset.ccomp) return compendium();
+      if (b.dataset.gpneed) {
+        // игра: не хватает очков на повышение — выдать их в «Заработано» (журнал выдач, как кнопка «+ очки» на листе)
+        const n = Number(b.dataset.gpneed) || 0;
+        G$.GURPS4.grantPts(d, n, 'Прокачка: не хватало очков');
+        toast(`В «Заработано» добавлено ${n} оч.`);
+        save();
+        return draw();
+      }
       if (b.dataset.gostep) {
         close();
         G$.state.step = b.dataset.gostep;

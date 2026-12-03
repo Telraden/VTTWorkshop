@@ -20,6 +20,8 @@ import {
 import { round, recon, pursuit, wmd, revolt, prisoners } from './mass-battle.js';
 import { armySpeed, mobSpeed, marchDay, moveClick, moveChange } from './mass-move.js';
 import { draw, detachDialog, disbandDialog, disbandPay, logi } from './mass-view.js';
+import { MassCmd } from './mass-cmd.js';
+import { MassCamp } from './mass-camp.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Mass: () => Mass });
 // Массовый бой по GURPS Mass Combat: армии из элементов, сила отряда (СО), превосходство классов,
@@ -75,6 +77,13 @@ const Mass = (() => {
       const ds = b.dataset,
         db = M.db;
       if (ds.madet) return detachDialog(army(ds.madet));
+      if (ds.mcamp) return ds.mcamp === 'chron' ? MassCamp.toChron() : MassCamp.lootToCash();
+      if (ds.maherodel) {
+        const [a, h] = ds.maherodel.split('|');
+        MassCmd.delHero(army(a), h);
+        save();
+        return draw();
+      }
       if (ds.mudis) {
         const [a, i] = ds.mudis.split('|');
         return disbandDialog(army(a), Number(i));
@@ -233,6 +242,20 @@ const Mass = (() => {
         save();
         return draw();
       }
+      if (ds.macmd !== undefined) {
+        MassCmd.setCmd(army(ds.macmd), t.value).then(() => {
+          save();
+          draw();
+        });
+        return;
+      }
+      if (ds.mahero !== undefined) {
+        MassCmd.addHero(army(ds.mahero), t.value).then(() => {
+          save();
+          draw();
+        });
+        return;
+      }
       if (ds.ma) {
         const [a, k] = ds.ma.split('|');
         if (k === 'ready') army(a).logiOpen = true;
@@ -356,6 +379,7 @@ const Mass = (() => {
   async function open(el) {
     M.root = el;
     await load();
+    await MassCmd.loadChars();
     bind();
     draw();
   }

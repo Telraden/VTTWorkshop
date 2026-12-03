@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, bus, reg } from './reg.js';
 import { HTM, $, esc, icon, normQ, toast, uid, askOk } from './util.js';
 import { Tpl } from './tpl.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -63,6 +63,23 @@ const Campaign = (() => {
     let n = daysBefore(t.y);
     for (let i = 0; i < t.m; i++) n += mdays(i, t.y);
     return n + t.d - 1;
+  }
+  // сколько месяцев начинается между датами a и b (праздничные дни вне месяцев не считаются): для стоимости жизни (living.js)
+  function monthsBetween(K, a, b) {
+    K = K || CAL;
+    let n = 0,
+      y = a.y,
+      m = a.m;
+    const L = K.months.length;
+    for (let guard = 0; guard < 2000 && (y < b.y || (y === b.y && m < b.m)); guard++) {
+      m++;
+      if (m >= L) {
+        m = 0;
+        y++;
+      }
+      if (!(K.months[m] && K.months[m][2])) n++;
+    }
+    return n;
   }
   function addHours(t, hrs) {
     let h = t.h + hrs,
@@ -152,7 +169,8 @@ const Campaign = (() => {
   function skip(hrs, why) {
     const t = cal(),
       from = fmt(t),
-      d0 = dayIndex(t);
+      d0 = dayIndex(t),
+      m0 = { y: t.y, m: t.m };
     Object.assign(t, addHours(t, hrs));
     {
       const d1 = dayIndex(t),
@@ -168,6 +186,10 @@ const Campaign = (() => {
     t.log.length = Math.min(t.log.length, 40);
     touched('skip', hrs);
     save(true);
+    // календарь листнули вперед: время отдыха (rest.js предложит восстановление)
+    if (hrs > 0) bus.emit('timePass', { min: Math.round(hrs * 60), src: 'calendar' });
+    const nm = hrs > 0 ? monthsBetween(CAL, m0, t) : 0;
+    if (nm > 0) bus.emit('monthPass', { n: nm, src: 'calendar' });
   }
   function untilMorning() {
     const t = cal();
@@ -832,7 +854,7 @@ const Campaign = (() => {
   };
   const plusHours = (K, t, hrs) => withCal(K, () => addHours(t, hrs));
   const dateAt = (K, t) => withCal(K, () => fmt(t, true));
-  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt, mdays, GREG };
+  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt, mdays, GREG, monthsBetween };
 })();
 
 export { Campaign };

@@ -1,3 +1,4 @@
+import { reg } from './reg.js';
 // Бюджет боевой встречи по системам — только из открытых текстов (источник у каждой системы).
 // Поля системы: unit — что вводится у противника (cr или level); opts — варианты для выбора; partyLevel — вводится ли
 // уровень партии одним числом; budget(уровни персонажей) — пороги угрозы; xp(значение противника, уровень партии) — опыт
@@ -121,4 +122,5 @@ function judge(R, lv, pl, foes) {
   let at = B.findIndex(b => total <= b);
   return { B, total, off, at };
 }
+reg({ EncRules: () => ENC });
 export { ENC, judge };

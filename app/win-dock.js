@@ -25,13 +25,13 @@ const overBar = (x, y) => {
   return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 10 && y <= r.bottom + 24;
 };
 let hint = null;
-function hot(on) {
+function hot(on, text = 'Отпусти — окно станет вкладкой') {
   const b = bar();
   if (b) b.classList.toggle('wd-hot', !!on);
   if (on && !hint) {
     hint = document.createElement('div');
     hint.className = 'wd-hint';
-    hint.textContent = 'Отпусти — окно станет вкладкой';
+    hint.textContent = text;
     hint.setAttribute('role', 'status');
     document.body.appendChild(hint);
     const r = b ? b.getBoundingClientRect() : { bottom: 40, left: 8 };
@@ -55,7 +55,8 @@ async function dock(el) {
   if (G$.flushAll) await G$.flushAll({ final: false }).catch(() => {});
   if (a.close) a.close(el);
   else el.remove();
-  await G$.Tabs.open(s);
+  // вкладка встает рядом с текущей и открывается в фоне, пока пользователь сам не перейдет (настройка «Открывать вкладки в фоне»)
+  await (G$.Tabs.openBg ? G$.Tabs.openBg(s, { title: s.title }) : G$.Tabs.open(s));
   return true;
 }
 // вкладка → плавающее окно: true, если для такого места есть окно (тогда вкладку закрывает вызывающий)
@@ -138,6 +139,6 @@ function register(a) {
   if (!A.some(x => x.name === a.name)) A.push(a);
   decorate(document.body);
 }
-const WinDock = { register, dock, undock, canUndock, adapters: () => A.map(a => a.name) };
+const WinDock = { register, dock, undock, canUndock, hot, adapters: () => A.map(a => a.name) };
 reg({ WinDock: () => WinDock });
 export { WinDock };

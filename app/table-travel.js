@@ -1,5 +1,5 @@
 import { TS } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { HTM, esc, icon, numRu, toast } from './util.js';
 import { Campaign } from './campaign.js';
 import { TRAVEL } from './travel-rules.js';
@@ -171,7 +171,11 @@ function makeTravel(T) {
       if (!TS.store.camp || !hrs) return;
       const K = await calK(),
         t0 = (await readCal()) || (await firstCal(K));
-      await writeCal(K, Campaign.plusHours(K, t0, hrs));
+      const t1 = Campaign.plusHours(K, t0, hrs),
+        nm = hrs > 0 ? Campaign.monthsBetween(K, t0, t1) : 0;
+      await writeCal(K, t1);
+      // начался новый месяц: стоимость жизни (living.js)
+      if (nm > 0) bus.emit('monthPass', { n: nm, src: 'travel' });
     });
   const readDate = async () => {
     if (!TS.store.camp) return (TS.tvDate = '');
@@ -246,6 +250,8 @@ function makeTravel(T) {
       moveBy(t, (mi / cellMi()) * T.cell());
       const was = Number(v.dayH) || 0;
       v.dayH = was + hrs;
+      // случайные встречи в пути (travel-supply.js): раз в N часов бросок по таблице, при встрече токен останавливается
+      if (G$.TravelSupply) G$.TravelSupply.step(t, hrs, why => stop(t, why));
       // часы сверх нормы системы (если ведущий разрешил идти дольше): напоминание о последствиях по правилам
       const from = R.extraFrom ? R.extraFrom(sp.pace) : R.hours;
       if (R.extra && from && v.dayH > from) {
@@ -291,13 +297,20 @@ function makeTravel(T) {
     const carry = Math.round(v.carry || 0);
     v.carry = 0;
     try {
+      let restH = 0;
       if (TS.store.camp)
         await calStep(async () => {
           const K = await calK(),
             t0 = Campaign.plusHours(K, (await readCal()) || (await firstCal(K)), carry),
             h = Number(t0.h ?? 8);
-          await writeCal(K, Campaign.plusHours(K, t0, h < 7 ? 7 - h : 24 - h + 7));
+          restH = h < 7 ? 7 - h : 24 - h + 7;
+          const t1 = Campaign.plusHours(K, t0, restH),
+            nm = Campaign.monthsBetween(K, t0, t1);
+          await writeCal(K, t1);
+          if (nm > 0) bus.emit('monthPass', { n: nm, src: 'camp' });
         });
+      // привал — время отдыха: предложить восстановление (rest.js)
+      if (restH > 0) bus.emit('timePass', { min: restH * 60, src: 'camp' });
       v.dayH = 0;
       toast('Привал: утро, можно идти дальше');
     } catch (e) {

@@ -594,6 +594,17 @@ const PF2 = (() => {
       R = ranks(L, d),
       c = by(L, 'classes', d.cls),
       an = by(L, 'ancestries', d.anc);
+    // перегруз по массивности (Player Core, «Bulk»: больше 5 + модификатор Силы — Перегружен: Неуклюж 1 и скорость −10 фт.): состояние ставится само
+    // и снимается само; поставленное вручную не трогается (флаг auto только у автоматического)
+    {
+      const b0 = (d.equip || [])
+          .filter(e => Inv.carried(d.equip, e))
+          .reduce((s, e) => s + (e.bulk === 'L' || e.bulk === 0.1 ? 0.1 : Number(e.bulk) || 0) * (e.qty || 1), 0),
+        over = Math.floor(b0 + 1e-9) > 5 + M.str,
+        cur = (d.conds || []).find(x => x.id === 'encumbered');
+      if (over && !cur) (d.conds = d.conds || []).push({ id: 'encumbered', n: 0, rounds: 0, auto: true });
+      else if (!over && cur && cur.auto) d.conds = d.conds.filter(x => x !== cur);
+    }
     const stat = (name, base, attr, rank, sel, extra = []) => {
       const mods = [
         { label: ABN[attr] || attr, type: 'attribute', v: M[attr] || 0 },
@@ -603,6 +614,7 @@ const PF2 = (() => {
       ];
       return { name, mods, v: base + total(mods), rank };
     };
+    const resilMod = (a, n) => (n ? [{ label: `Руна устойчивости (${a.name}) +${n}`, type: 'item', v: n }] : []);
     const onMe = e => e.worn && !Inv.inBox(d.equip, e) && Inv.carried(d.equip, e),
       armor = (d.equip || []).find(e => e.type === 'armor' && onMe(e)),
       shield = (d.equip || []).find(e => e.type === 'shield' && onMe(e));
@@ -621,14 +633,17 @@ const PF2 = (() => {
         v: prof(R[aCat] || 0, lv),
       },
     ];
-    if (armor) acMods.push({ label: armor.name, type: 'item', v: Number(armor.ac) || 0 });
+    const pot = armor ? Math.max(0, Math.min(3, Number(armor.potency) || 0)) : 0,
+      resil = armor ? Math.max(0, Math.min(3, Number(armor.resilient) || 0)) : 0;
+    // бонус предмета к КД — броня и руна потенции одного предмета складываются (Player Core, «Armor Potency»)
+    if (armor) acMods.push({ label: armor.name + (pot ? ` (руна потенции +${pot})` : ''), type: 'item', v: (Number(armor.ac) || 0) + pot });
     if (shield && d.shieldUp) acMods.push({ label: 'Поднятый щит', type: 'circumstance', v: Number(shield.ac) || 0 });
     const AC = { name: 'КД', mods: [...acMods, ...condMods(d, ['all', 'dc', 'ac', 'dex'])] };
     AC.v = 10 + total(AC.mods);
     const saves = {
-      fortitude: stat('Стойкость', 0, 'con', R.fortitude, ['all', 'check', 'save', 'fortitude', 'con']),
-      reflex: stat('Реакция', 0, 'dex', R.reflex, ['all', 'check', 'save', 'reflex', 'dex']),
-      will: stat('Воля', 0, 'wis', R.will, ['all', 'check', 'save', 'will', 'wis']),
+      fortitude: stat('Стойкость', 0, 'con', R.fortitude, ['all', 'check', 'save', 'fortitude', 'con'], resilMod(armor, resil)),
+      reflex: stat('Реакция', 0, 'dex', R.reflex, ['all', 'check', 'save', 'reflex', 'dex'], resilMod(armor, resil)),
+      will: stat('Воля', 0, 'wis', R.will, ['all', 'check', 'save', 'will', 'wis'], resilMod(armor, resil)),
     };
     const per = stat('Восприятие', 0, 'wis', R.perception, ['all', 'check', 'perception', 'wis']);
     const chk = armor && !strOk ? Number(armor.check) || 0 : 0;
@@ -768,7 +783,7 @@ const PF2 = (() => {
         const args = [
           e.cat || 'simple',
           e.traits || [],
-          (e.dmg || {}).dice || 1,
+          ((e.dmg || {}).dice || 1) + Math.max(0, Math.min(3, Number(e.striking) || 0)), // Striking: +1 кость; Greater — +2; Major — +3
           (e.dmg || {}).die || 'd4',
           dtRu((e.dmg || {}).damageType) || '',
         ];
@@ -1185,6 +1200,7 @@ const PF2 = (() => {
     const d = c.data;
     if (d.level >= 20) return toast('Уже 20 уровень');
     d.level++;
+    if (G$.XpLevel) G$.XpLevel.spend(S, c); // 1000 опыта за уровень, лишнее остается
     save();
     toast(`Уровень ${d.level}: выбери черты и повышения в плане развития`);
     const st = document.querySelector('#topAct [data-tab="wizard"]');

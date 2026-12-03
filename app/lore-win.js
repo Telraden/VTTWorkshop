@@ -125,7 +125,8 @@ document.addEventListener('click', e => {
     const b = w.dataset.book,
       id = w.dataset.page;
     if (G$.flushAll) G$.flushAll({ final: false });
-    return api.winOpen({ view: 'lore', loreBook: b, lorePage: id, title: 'Лор' });
+    const s = { view: 'lore', loreBook: b, lorePage: id, title: 'Лор' };
+    return G$.Tabs ? G$.Tabs.openBg(s) : api.winOpen(s);
   }
 });
 document.addEventListener('input', e => {
