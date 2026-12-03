@@ -177,6 +177,15 @@ function makeTravel(T) {
       // начался новый месяц: стоимость жизни (living.js)
       if (nm > 0) bus.emit('monthPass', { n: nm, src: 'travel' });
     });
+  // правка календаря кампании (события, луны; «Вернуть» окна календаря, table-cal.js) — в той же очереди записей
+  const calEdit = fn =>
+    calStep(async () => {
+      if (!TS.store.camp) return;
+      const K = await calK(),
+        t = (await readCal()) || (await firstCal(K));
+      fn(t, K);
+      await writeCal(K, t);
+    });
   const readDate = async () => {
     if (!TS.store.camp) return (TS.tvDate = '');
     const K = await calK(),
@@ -576,6 +585,6 @@ function makeTravel(T) {
     T.save();
     if (fin || el.tagName === 'SELECT') T.panel();
   }
-  return { html, click, field, down, key, drawRoutes, speed, routeMi, endRoute, addHours };
+  return { html, click, field, down, key, drawRoutes, speed, routeMi, endRoute, addHours, calEdit, readCal, firstCal, calK };
 }
 export { makeTravel };

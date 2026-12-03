@@ -1,4 +1,5 @@
 import { TS } from './table-state.js';
+import { hm, hourF } from './cal-calc.js';
 // Стол: темнота сцены «на улице» идет за часом календаря кампании (kv `cal:<id кампании>`, его ведет календарь листа и главной).
 // Календарь здесь только читается. T — доступ к состоянию и функциям стола.
 function makeSky(T) {
@@ -117,7 +118,7 @@ function makeSky(T) {
   }
   // сколько дневного света в этот час: 0 — ночь, 1 — день, между — плавно
   function daylight(t) {
-    const h = Number(t.h) || 0,
+    const h = hourF(t),
       { dawn, dusk } = ramps(t),
       part = (v, [a, b]) => Math.max(0, Math.min(1, (v - a) / Math.max(0.01, b - a)));
     return Math.min(part(h, dawn), 1 - part(h, dusk));
@@ -131,10 +132,12 @@ function makeSky(T) {
   async function syncSun() {
     const sc = TS.sc;
     if (!sc || TS.player) return;
+    // окно календаря и игроки: дата и луны кампании (table-cal.js)
+    if (T.cal) T.cal.sync().catch(e => console.error(e));
     const id = sc.camp || TS.store.camp || '',
       K = (sc.outdoor || sc.autoWx) && id ? await api.kvGet('cal:' + id, null) : null,
       sun = K ? daylight(K) : null,
-      hour = K ? Number(K.h) || 0 : null;
+      hour = K ? hm(K) : null;
     const wx = TS.sc === sc && autoWeather(sc, K);
     if (TS.sc !== sc || (sc._sun === sun && sc._hour === hour && !wx)) return;
     if (!sc.outdoor) {
@@ -158,7 +161,7 @@ function makeSky(T) {
     if (sc._sun == null) return 'Нет даты кампании: темнота как на ползунке. Время ставится в календаре кампании.';
     const k = sc._sun,
       w = k >= 1 ? 'день' : k <= 0 ? 'ночь' : 'рассвет или сумерки';
-    return `По календарю ${String(sc._hour).padStart(2, '0')}:00 — ${w}, темнота ${Math.round(sceneDark(sc) * 100)}%. Ползунок задает темноту ночи.`;
+    return `По календарю ${typeof sc._hour === 'number' ? String(sc._hour).padStart(2, '0') + ':00' : sc._hour} — ${w}, темнота ${Math.round(sceneDark(sc) * 100)}%. Ползунок задает темноту ночи.`;
   }
   return { daylight, sceneDark, syncSun, sunLine };
 }

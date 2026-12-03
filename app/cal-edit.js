@@ -5,7 +5,15 @@ import { Campaign } from './campaign.js';
 // Календарь хранится в книге кампании (B.cal) и главнее календаря системы: его видят лист, главная и стол.
 // Готовые календари: григорианский; Тамриэль — из данных FoM2; Харптос и Абсаломский счет — по справочникам лора проекта
 // (lore/dnd.json «Календарь Харптоса», lore/pf.json «Время и календарь»).
+// Луны календаря (K.moons: название, цикл в днях, сдвиг в днях) видны на листе и в окне календаря стола, пока на листе
+// не задали свои. У Тамриэля — Массер и Секунда: цикл 24 дня (8 фаз по 3 дня); полнолуние Массера начинается 17 Последнего
+// зерна 201 года 4Э, у Секунды на день раньше (Skyrim Lunar Calendar by LeftoverPat, по игре Skyrim). Сдвиги подобраны под
+// счет дней календаря FoM2 (cal-calc.js, phase): 17 Последнего зерна 201 — первый день полной фазы Массера.
 // VTT Workshop © Sardor Isakhodjaev
+const TES_MOONS = [
+  { name: 'Массер', cycle: 24, shift: 7 },
+  { name: 'Секунда', cycle: 24, shift: 8 },
+];
 const HARPTOS = {
   name: 'Календарь Харптоса (Фаэрун)',
   era: 'DR',
@@ -71,7 +79,7 @@ async function presets() {
   const L = [['greg', 'Григорианский', { ...Campaign.GREG, name: 'Григорианский' }]];
   try {
     const S = await api.sysGet('fom2');
-    if (S && S.calendar) L.push(['tes', 'Тамриэль (FoM2)', { ...S.calendar, name: 'Тамриэль' }]);
+    if (S && S.calendar) L.push(['tes', 'Тамриэль (FoM2)', { ...S.calendar, name: 'Тамриэль', moons: TES_MOONS }]);
   } catch {
     /* системы FoM2 нет — без Тамриэля */
   }
@@ -79,6 +87,7 @@ async function presets() {
   return L;
 }
 const monthsText = K => K.months.map(m => `${m[2] ? '* ' : ''}${m[0]} | ${m[1]}`).join('\n');
+const moonsText = K => (K.moons || []).map(m => `${m.name} | ${m.cycle} | ${m.shift || 0}`).join('\n');
 function parse(box) {
   const v = k => box.querySelector(`[data-ce="${k}"]`).value,
     months = v('months')
@@ -101,6 +110,21 @@ function parse(box) {
       .split('\n')
       .map(l => l.trim().slice(0, 40))
       .filter(Boolean),
+    moons = v('moons')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map(l => {
+        const [n, c, sh] = l.split('|');
+        return {
+          name: String(n || '')
+            .trim()
+            .slice(0, 40),
+          cycle: Math.max(1, Math.min(1000, Math.round(Number(c) || 0))),
+          shift: Math.round(Number(sh) || 0),
+        };
+      })
+      .filter(m => m.name && m.cycle > 1),
     lm = Number(v('leapm')),
     ev = Math.round(Number(v('leape')) || 0);
   if (!months.length || !months.some(m => m[1] > 0)) return { err: 'Нужен хотя бы один месяц с днями' };
@@ -113,6 +137,7 @@ function parse(box) {
     weekShift: 0,
     start: { y: Math.round(Number(v('y')) || 1), m: 0, d: 1, h: 8 },
   };
+  if (moons.length) K.moons = moons;
   if (lm >= 0 && ev > 0 && months[lm]) K.leap = { m: lm, every: ev, d: Math.max(1, Math.round(Number(v('leapd')) || 1)) };
   return { K };
 }
@@ -127,6 +152,7 @@ function form(K, P) {
       .join(
         ''
       )}</select></label><label class="f">каждые, лет<input type="number" min="0" data-ce="leape" value="${K.leap ? K.leap.every : ''}" style="width:5rem"></label><label class="f">дней<input type="number" min="1" data-ce="leapd" value="${K.leap ? K.leap.d || 1 : 1}" style="width:4rem"></label><label class="f">Год начала<input type="number" data-ce="y" value="${(K.start || {}).y || 1}" style="width:6rem"></label></div>
+    <label class="f">Луны: «название | цикл, дней | сдвиг, дней», по строке<textarea data-ce="moons" rows="3" placeholder="Массер | 24 | 7">${esc(moonsText(K))}</textarea><small class="muted">Сдвиг подгоняет фазу под счет дней календаря. Луны, заданные на листе персонажа, главнее.</small></label>
     <p class="small muted" data-ce-sum></p>
     <div class="row gap"><button type="button" class="btn" data-ce-save="1">Сохранить</button><button type="button" class="btn ghost" data-ce-reset="1" title="Вернуть календарь системы кампании">Календарь системы</button></div>`;
 }
@@ -142,7 +168,7 @@ async function open(campId) {
       el = box.querySelector('[data-ce-sum]');
     if (r.err) return (el.textContent = r.err);
     const days = r.K.months.reduce((a, m) => a + m[1], 0);
-    el.textContent = `В году ${days} дней${r.K.leap ? `, в високосный — ${days + r.K.leap.d}` : ''}; месяцев ${r.K.months.filter(m => !m[2]).length}, праздников вне месяцев ${r.K.months.filter(m => m[2]).length}; в неделе ${r.K.week.length} дней.`;
+    el.textContent = `В году ${days} дней${r.K.leap ? `, в високосный — ${days + r.K.leap.d}` : ''}; месяцев ${r.K.months.filter(m => !m[2]).length}, праздников вне месяцев ${r.K.months.filter(m => m[2]).length}; в неделе ${r.K.week.length} дней${r.K.moons ? `; лун ${r.K.moons.length}` : ''}.`;
   };
   sum();
   box.addEventListener('input', sum);
@@ -170,5 +196,5 @@ async function open(campId) {
     }
   });
 }
-const CalEdit = { open, HARPTOS, GOLARION };
+const CalEdit = { open, presets, HARPTOS, GOLARION };
 export { CalEdit };
