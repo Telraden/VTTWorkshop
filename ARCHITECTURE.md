@@ -170,7 +170,7 @@
 | `travel-supply.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
 | `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
-| `table-vision.js` | `util.js`, `table-state.js`, `gurps-light.js`, `table-facing.js` | `item-light.js`, `systems.js` |
+| `table-vision.js` | `util.js`, `table-state.js`, `gurps-light.js`, `table-facing.js` | `conds.js`, `item-light.js`, `systems.js` |
 | `table-ruler.js` | `util.js`, `combat.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `man-pick.js`, `systems.js`, `quick.js`, `chat.js`, `sound.js`, `rtables.js` |
 | `wall-mats.js` | — | — |
@@ -595,6 +595,13 @@
 - Эффекты заклинаний — `spell-fx.js` (`spellFx` распознает направленное заклинание и стихию, `play` от токена к токену через `T.vfxFire`, `fromRoll` после успешного броска).
 - Сохранения на компьютер — `save-dirs.js` (`SaveDirs.where(kind, o)` → `{ kind, camp, sub }`) и `main.js` (`SAVE_KINDS`, `saveCfg`, `savePath`; IPC `save:cfg`, `save:pick`, `save:open`). Путь: корень (по умолчанию Документы\VTT Workshop) → кампания или «Общее» → вид файла → группа. Все окна «Сохранить» получают `where`.
 - Сеть: `sendTable` в `net-main.js` у каждого игрока помнит отправленное (`c.tv`, `c.tRest`, `c.tTok`); если поменялись только токены — сообщение `tdiff` (`base`, `v`, `up`, `del`, `ord`, `big`), клиент собирает полную сцену и дальше все как раньше (`net:table`, `table:data`). Не сошлась версия — `req` с `op: 'table'`. Счетчики — `netStatus().client.tbl`.
+
+## Состояния токенов работают числами (0.042b)
+
+- Поправки к броскам GURPS — `Conds.gurps(h, kind, attr)`, причина текстом — `Conds.gurpsWhy` (строка «Состояния» в окне броска). Позы не складываются (берется худшая), остальные штрафы складываются.
+- Ход GURPS: `GURPS4.calc` считает `moveFull` (раны, усталость, нагрузка) и `move` (еще и поза: пригнувшись ×2/3, колени и ползком ×1/3, лежа 1, сидя и оглушен 0, спринт +20%); `movePost` — причина текстом. `defOf` отдает все три поля, `moveLimit` в `table-input.js` — предел за ход (шаг считается от `moveFull`).
+- Зрение: `sightOf` в `table-vision.js` у ослепленного токена (`blind`, `blinded`) возвращает `{ dark: 0, range: свой круг, blind: true }`; ключ кэша слоя зрения содержит дальность, поэтому пересчет идет сам.
+- D&D и PF2e: предел хода от состояний — в `moveLimit` (лежа — вдвое меньше, скорость 0, PF2e не перемещаются); штрафы PF2e — `fx.pen` в `conds.js`.
 
 ## Заклинания в бою, окно персонажа, значок синхронизации (0.039g)
 

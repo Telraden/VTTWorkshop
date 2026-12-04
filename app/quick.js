@@ -377,7 +377,7 @@ const Quick = (() => {
         bn = k => Number((K.B.attr || {})[k]) || 0,
         R = (t, n0, k = '', a = '') => {
           const n = n0 + G$.Conds.gurps(D, k, a);
-          return `<button type="button" data-qg="${esc(t)}|${n}" title="3d6 под ${n}"><span>${esc(t)}</span><b>${n}</b></button>`;
+          return `<button type="button" data-qg="${esc(t)}|${n}" title="3d6 под ${n}${n !== n0 ? ` (было ${n0}: ${esc(G$.Conds.gurpsWhy(D, k, a))})` : ''}"><span>${esc(t)}</span><b>${n}</b></button>`;
         };
       res =
         st('ЕЖ', K.hp - (D.hpLost || 0), K.hp, 'data-qhp="hpLost|1"', 'data-qhp="hpLost|-1"') +

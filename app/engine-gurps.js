@@ -581,7 +581,23 @@ const GURPS4 = (() => {
       rage = hasC('berserk'),
       cutM = v => (rage ? (tired ? half(v) : v) : cut(v));
     const dodge = dodge0 > 0 ? Math.max(1, cut(dodge0)) : dodge0,
-      move = Math.max(1, cutM(move0)),
+      // поза и состояние меняют Ход (Basic Set, с. 387, «Movement Point Costs»): пригнувшись +1/2 очка движения за гекс (Ход ×2/3),
+      // на коленях и ползком +2 (Ход ×1/3), лежа — все очки на один гекс (1), сидя двигаться нельзя; оглушенный делает «Ничего не делать»
+      // (с. 364, «Movement: None!»). Всегда можно пройти хотя бы один гекс, кроме сидя и оглушения
+      movePost = (m => {
+        if (hasC('unconscious')) return { v: 0, why: 'без сознания' };
+        if (hasC('stun') || hasC('mstun')) return { v: 0, why: 'оглушен: «Ничего не делать»' };
+        if (hasC('sit')) return { v: 0, why: 'сидя двигаться нельзя' };
+        if (hasC('prone')) return { v: 1, why: 'лежа: все очки движения на один гекс' };
+        if (hasC('crawl')) return { v: Math.max(1, Math.floor(m / 3)), why: 'ползком: ход ×1/3' };
+        if (hasC('kneel')) return { v: Math.max(1, Math.floor(m / 3)), why: 'на коленях: ход ×1/3' };
+        if (hasC('crouch')) return { v: Math.max(1, Math.floor((m * 2) / 3)), why: 'пригнувшись: ход ×2/3' };
+        // спринт (с. 354): +20% к Ходу после первой секунды бега, дроби отбрасываются, но не меньше +1 гекса; пригнувшись бежать нельзя (с. 364)
+        if (hasC('sprinting')) return { v: Math.max(m + 1, Math.floor(m * 1.2)), why: 'бежит: Ход +20%, не меньше +1 (с. 354)' };
+        return null;
+      })(Math.max(1, cutM(move0))),
+      moveFull = Math.max(1, cutM(move0)),
+      move = movePost ? (hasC('sprinting') && movePost.v > moveFull ? movePost.v : Math.min(moveFull, movePost.v)) : moveFull,
       stE = tired ? half(st) : st;
     // СП по частям тела: надетые доспехи (данные GCS) и черта Damage Resistance; слои складываются
     const dr = Object.fromEntries(Object.keys(DRLOC).map(k => [k, drAt(d, k, '')]));
@@ -659,6 +675,8 @@ const GURPS4 = (() => {
       enc,
       dodge,
       move,
+      moveFull,
+      movePost: movePost ? movePost.why : '',
       dodge0,
       move0,
       hpCur,

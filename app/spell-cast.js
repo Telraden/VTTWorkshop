@@ -121,7 +121,10 @@ function rowSpecs(S, c, s) {
     tags: ['skill', 'iq'],
     cid: c.id,
     who: c.name,
-    detail: [m ? 'Состояния: ' + m : '', rg ? 'цена ' + (rg.fixed != null ? rg.fixed : rg.min + '–' + rg.max) : '']
+    detail: [
+      m ? 'Состояния: ' + (m > 0 ? '+' : '−') + Math.abs(m) + ' (' + G$.Conds.gurpsWhy(D, 'skill', 'iq') + ')' : '',
+      rg ? 'цена ' + (rg.fixed != null ? rg.fixed : rg.min + '–' + rg.max) : '',
+    ]
       .filter(Boolean)
       .join('; '),
     spell: 1,

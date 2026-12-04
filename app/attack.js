@@ -935,7 +935,7 @@ function makeAttack(T) {
           aimB && `прицеливание ${sign(aimB)}`,
           evalB && `оценка ${sign(evalB)}`,
           rofB && `очередь ${sign(rofB)}`,
-          cndA && `состояния ${sign(cndA)}`,
+          cndA && `состояния ${sign(cndA)} (${Conds.gurpsWhy(ch.data, a.ranged ? 'ratk' : 'atk', 'dx')})`,
           rapidM && `быстрый удар ${sign(rapidM)}`,
           decN && `обманная атака ${sign(-2 * decN)}, защита цели −${decN}`,
         ]

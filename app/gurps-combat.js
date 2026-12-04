@@ -62,6 +62,8 @@ GURPS4.defOf = (S, d) => {
   return {
     db,
     move: K.move,
+    moveFull: K.moveFull,
+    movePost: K.movePost,
     st: K.st,
     dx: K.dx,
     bs: K.bs,
@@ -354,7 +356,7 @@ GURPS4.limits = (d, K = GURPS4.calc(d)) => {
     else if (m === 3) mark('bm', 'y', 'Базовый ход на пределе: ±3');
   }
   // снижение сейчас: раны, усталость, нагрузка
-  const why = [K.reeling && 'Измотан (меньше 1/3 ЕЖ)', K.tired && 'Устал (меньше 1/3 ЕУ)', K.enc && `нагрузка ${K.enc}`]
+  const why = [K.reeling && 'Измотан (меньше 1/3 ЕЖ)', K.tired && 'Устал (меньше 1/3 ЕУ)', K.enc && `нагрузка ${K.enc}`, K.movePost]
     .filter(Boolean)
     .join(', ');
   const base = Math.floor(K.bs) + 3 + (Number((K.B || {}).attr && K.B.attr.dodge) || 0) + (K.db || 0);

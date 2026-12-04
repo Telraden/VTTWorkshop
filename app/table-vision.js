@@ -335,7 +335,16 @@ function makeVision(T) {
       A = V.auto ? autoSight(t) : null,
       dark = Math.max(V.dark, V.dim, V.bright, (A && A.cells) || 0),
       range = V.range > 0 ? V.range : Number(TS.sc.defSight) > 0 ? Number(TS.sc.defSight) : 0;
+    // ослепленный ничего не видит (GURPS «Blindness», D&D и PF2e «Blinded»): остается только своя клетка и соседние,
+    // темное зрение не помогает
+    if (isBlind(t)) return { dark: 0, range: (Number(t.size) || 1) / 2 + 0.5, auto: null, blind: true };
     return { dark, range, auto: A };
+  }
+  function isBlind(t) {
+    const C = G$.Conds,
+      ch = t.charId && chars[t.charId],
+      h = ch ? ch.data : t;
+    return !!(C && h && (C.has(h, 'blind') || C.has(h, 'blinded')));
   }
   const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
   // источники света сцены и токенов: точка, высота, радиус r и яркий радиус b в px
@@ -941,7 +950,7 @@ function makeVision(T) {
     return c;
   };
 
-  VIS = { T, tokVision, tokLight, sightOf, autoSight, expMode, ambPen, ambient, darkOnly, storeExp, packExp, unpackExp };
+  VIS = { T, tokVision, tokLight, sightOf, isBlind, autoSight, expMode, ambPen, ambient, darkOnly, storeExp, packExp, unpackExp };
   return {
     shapePts,
     outlineSegs,
@@ -1107,6 +1116,7 @@ const TableVision = {
   // общий штраф сцены GURPS (схема с. 574)
   ambPen: sc => (VIS ? VIS.ambPen(sc || TS.sc) : 0),
   sightOf: t => (VIS ? VIS.sightOf(t) : null),
+  isBlind: t => !!(VIS && VIS.isBlind(t)),
   // затемнение сцены без тумана (для отрисовки, когда зрение и туман выключены)
   darkOnly: () => (VIS ? VIS.darkOnly() : null),
   // раздел настроек сцены: зрение, туман, темнота, свет по умолчанию.

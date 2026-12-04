@@ -90,7 +90,9 @@ const GSheet = (() => {
         kind: 'gurps',
         title,
         target: t2,
-        detail: [why, m ? 'Состояния: ' + m : ''].filter(Boolean).join('; '),
+        detail: [why, m ? 'Состояния: ' + (m > 0 ? '+' : '−') + Math.abs(m) + ' (' + G$.Conds.gurpsWhy(D, kind, attr) + ')' : '']
+          .filter(Boolean)
+          .join('; '),
         tags: [kind, attr].filter(Boolean),
         ...(dmg ? { dmg } : {}),
         // атака: цель и атакующий токен подставляются при броске (u-dice, atkNow)

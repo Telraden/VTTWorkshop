@@ -16,13 +16,33 @@ function makeInput(T) {
     if (!ch || !E || !S) return null;
     try {
       if (S.engine === 'gurps4') {
-        const mv = E.defOf(S, ch.data).move;
-        return t.man && MAN[t.man] && MAN[t.man][1]
-          ? { lim: manYards(t.man, mv), why: `маневр «${MAN[t.man][0]}» (${MOVE_RU[MAN[t.man][1]]})` }
-          : { lim: mv, why: 'ход' };
+        const D = E.defOf(S, ch.data),
+          mv = D.move,
+          post = D.movePost ? ` (${D.movePost})` : '';
+        // сидя и оглушенным двигаться нельзя совсем; шаг (с. 368) от позы не зависит, кроме этих запретов
+        if (mv === 0) return { lim: 0, why: D.movePost || 'ход 0' };
+        if (t.man && MAN[t.man] && MAN[t.man][1]) {
+          const base = MAN[t.man][1] === 'step' ? D.moveFull || mv : mv;
+          return {
+            lim: manYards(t.man, base),
+            why: `маневр «${MAN[t.man][0]}» (${MOVE_RU[MAN[t.man][1]]})${MAN[t.man][1] === 'step' ? '' : post}`,
+          };
+        }
+        return { lim: mv, why: 'ход' + post };
       }
       const K = E.calc ? E.calc(S, ch.data) : null;
-      return K && K.speed ? { lim: Number(K.speed) || 0, why: 'скорость' } : null;
+      if (!K) return null;
+      // PF2e: обездвиженный, схваченный, опутанный, парализованный и без сознания не могут перемещаться (описания состояний ORC)
+      if (
+        S.engine === 'pf2e' &&
+        ['immobilized', 'grabbed', 'restrained', 'paralyzed', 'unconscious', 'petrified'].some(id => Conds.has(ch.data, id))
+      )
+        return { lim: 0, why: 'состояние не дает перемещаться' };
+      // D&D 5.5e (SRD): лежащий ползет — каждый фут стоит лишний фут, то есть скорость вдвое меньше (правила перемещения: «Crawling»)
+      if (S.engine === 'dnd2024' && Conds.has(ch.data, 'prone') && K.speed)
+        return { lim: Math.floor(Number(K.speed) / 2), why: 'скорость, лежа ползком (лишний фут за фут)' };
+      if (K.speed === 0 && S.engine === 'dnd2024' && (ch.data.conds || []).length) return { lim: 0, why: 'скорость 0 из-за состояния' };
+      return K.speed ? { lim: Number(K.speed) || 0, why: 'скорость' } : null;
     } catch (e) {
       return null;
     }
