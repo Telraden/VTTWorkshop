@@ -16,7 +16,7 @@ export function gurpsRoll(c) {
   const { T, tc, mapCover } = h;
   // слепой бьет наугад: часть тела случайная по таблице людей и гуманоидов (Basic Set, с. 394, 400, 552), без штрафа за часть
   const blindA = !!(ch && (Conds.has(ch.data, 'blind') || Conds.has(ch.data, 'blindness'))),
-    rnd3 = d6() + d6() + d6(),
+    rnd3 = blindA ? d6() + d6() + d6() : 0,
     locRnd =
       rnd3 <= 4
         ? 'skull'
