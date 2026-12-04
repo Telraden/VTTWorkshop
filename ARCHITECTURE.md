@@ -56,7 +56,12 @@
 | `combat.js` | Правила боя без состояния стола: маневры GURPS, бонус скорострельности, укрытие d20, кубы |
 | `table-draw.js`, `table-vision.js`, `table-ruler.js`, `table-input.js`, `table-events.js`, `table-zones.js`, `table-panels.js` | Части стола: отрисовка; геометрия и зрение; линейка и шаблоны областей; мышь и клавиатура на полотне; нажатия и поля панелей; зоны-триггеры, меню токена, групповой бросок; панели сцены, токена и боя |
 | `table-fog.js`, `table-sky.js`, `table-fx.js`, `table-player.js`, `table-uvtt.js`, `table-party.js` | Части стола: туман вручную; темнота по часу кампании; свечение, живой свет и погода; то, что видят только игроки (здоровье словами, лента хода, занавес); импорт Universal VTT; сводка отряда |
-| `attack.js` | Атака по цели на столе: поправки на цель, боезапас у стола, расчет по системам, отмена, пересчет FoM2. Фабрика `makeAttack(T)`: стол передает доступ к сцене, персонажам и своим функциям |
+| `attack.js` | Атака по цели на столе: поправки на цель, боезапас у стола, общая обвязка атаки, отмена, пересчет FoM2 (ветки по системам вынесены в `attack-*.js`, 04.12.2026). Фабрика `makeAttack(T)`: стол передает доступ к сцене, персонажам и своим функциям |
+| `attack-gurps.js` | Атака GURPS: `gurpsRoll` (поправки и бросок), `gurpsDefend` (защита цели, очередь), `gurpsInjure` (урон по СП и части тела), `gurpsKnock` (отбрасывание), `gurpsStrike` (порядок). Получает контекст атаки `c` и общее состояние `s` |
+| `attack-d20.js` | Атаки D&D 5.5e и PF2e (`d20Strike`: КД, укрытие, фланг, преимущество, множественный штраф, урон) и FoM2 (`fateStrike`: 4dF против защиты) |
+| `attack-blast.js` | Взрыв и осколки после атаки GURPS (`blastStrike`): урон соседям, нырок, разброс при промахе |
+| `attack-hurt.js` | Занесение урона цели (`applyHurt`): хиты персонажа или статиста, шок, тяжелая рана, падение |
+| `attack-util.js` | Мелочи атаки: `hhmm`, `dmgRu`, `recId` |
 | `table.js` | Стол: сцены, токены, стены, свет, туман, бой, триггеры |
 | `lore.js`, `chron.js`, `campaign.js` | Лор, хроника кампании, календарь и журналы |
 | `sound.js`, `gmscreen.js` | Звук ведущего (обстановка, эффекты, бой, зона-триггер) и экран ведущего (Ctrl+G) |
@@ -169,7 +174,7 @@
 | `party-money.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
 | `travel-supply.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
-| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
+| `attack.js` | `attack-gurps.js`, `attack-d20.js`, `attack-blast.js`, `attack-hurt.js`, `attack-util.js`, `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js`, `gurps-light.js`, `table-facing.js` | `conds.js`, `item-light.js`, `systems.js` |
 | `table-ruler.js` | `util.js`, `combat.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `man-pick.js`, `systems.js`, `quick.js`, `chat.js`, `sound.js`, `rtables.js` |
@@ -420,8 +425,7 @@
 ## Известные слабые места
 
 - Установка на Windows: установщик и приложение проверяются под Electron на Linux; запуск установщика на Windows проверяет пользователь.
-- `mass.js` разобран 29.11.2026 (см. таблицу модулей). Самые большие из оставшихся — `attack.js` (1,5 тыс. строк) и `sheet.js` (1,1 тыс.). В `attack.js` основной объем — одна функция расчета атаки (`attack`, строки ~622–1285) с общими локальными переменными; резать ее по строкам значило бы передавать между частями десятки значений. Как их разобрать без смены поведения (не сделано: рядом правят другие):
-  - `attack.js` → `attack-target.js` (цель и окружение: `targetCalc`, `smPost`, `mapCover`, `mapFlank`, `targetBox`, `attackPop`), `attack-ammo.js` (боезапас: `nextMag`, `ammoLines`, `reloadDone`, `fastDraw`, `swapMag`, `ammoBack`), `attack-log.js` (журнал и отмена: `undoAttack`, `undoLast`, `atkHist`, `fateAdjust`, `atkLogHTML`); в `attack.js` остаются `makeAttack(T)` и `attack()`. Части получают `T` и общие функции фабрики параметром, как сейчас `makeAttack`. Саму `attack()` делить по системам (ветки FoM2, GURPS, d20) — после выноса общих значений в объект хода атаки.
+- `mass.js` разобран 29.11.2026 (см. таблицу модулей). `attack.js` разобран 04.12.2026: ветки по системам и крупные шаги вынесены в `attack-gurps.js`, `attack-d20.js`, `attack-blast.js`, `attack-hurt.js`, `attack-util.js` (1,8 тыс. строк → 1,2 тыс.); функции получают контекст атаки `c` и общее состояние `s` (`dmg`, `track`, `exScat`, …), после вызова `attack()` забирает значения из `s`. Помощники стола (`tc`, `cell`, `mapCover`, …) передаются в `c.h`. Осталось в `attack.js` (~1,2 тыс. строк): сама `attack()` (подготовка, боезапас, финт, запись журнала), цель и окружение (`targetCalc`, `mapCover`, `mapFlank`, `targetBox`, `attackPop`), боезапас (`ammoLines`, `reloadDone`, `swapMag`), журнал и отмена (`undoAttack`, `atkHist`, `fateAdjust`, `atkLogHTML`). Следующие шаги: `attack-target.js`, `attack-ammo.js`, `attack-log.js` как части фабрики с параметром `T`. Самые большие из оставшихся — `attack.js` и `sheet.js` (разбор `sheet.js` идет отдельно).
   - `sheet.js` → `sheet-widgets.js` (словарь виджетов листа FoM2, строки ~94–480), `sheet-cards.js` (карточки атак и предметов и раскладка `cardsTemplate`, ~480–740); в `sheet.js` остаются `bind`, `render`, `onClick`, `onInput` и общее состояние листа (передается объектом, как `M` в массовом бою).
 
 ## Вкладки, окна, сочетания клавиш, токен партии (0.034a)
