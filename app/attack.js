@@ -909,8 +909,25 @@ function makeAttack(T) {
         L.push('Аспекты и броня — кнопками под записью: приложение пересчитает итог.');
       }
     } else if (a.kind === 'gurps') {
-      const loc = t.tloc || 'torso',
-        lp = GURPS4.LOC[loc][1],
+      // слепой бьет наугад: часть тела случайная по таблице людей и гуманоидов (Basic Set, с. 394, 400, 552), без штрафа за часть
+      const blindA = !!(ch && (Conds.has(ch.data, 'blind') || Conds.has(ch.data, 'blindness'))),
+        rnd3 = d6() + d6() + d6(),
+        locRnd =
+          rnd3 <= 4
+            ? 'skull'
+            : rnd3 === 5
+              ? 'face'
+              : rnd3 === 11
+                ? 'groin'
+                : rnd3 >= 17
+                  ? 'neck'
+                  : rnd3 >= 15
+                    ? 'ext'
+                    : [9, 10].includes(rnd3)
+                      ? 'torso'
+                      : 'limb',
+        loc = blindA ? locRnd : t.tloc || 'torso',
+        lp = blindA ? 0 : GURPS4.LOC[loc][1],
         am = t.man || '',
         gm = g.man || '',
         manMod = am === 'aoa_det' ? (a.ranged ? 1 : 4) : am === 'move_attack' ? (a.ranged ? -2 : -4) : 0,
@@ -930,7 +947,12 @@ function makeAttack(T) {
         decN = !a.ranged ? Math.max(0, Math.min(Number(t.tdec) || 0, Math.floor((a.hit + bs + cndA + rapidM - 10) / 2))) : 0,
         // темнота и свет у цели (Basic Set, с. 394; light-fx.js): штраф к попаданию, ночное зрение его снижает
         lk = LightFx.gurps(T.lookAt(t, g)),
+        // слепой или в полной темноте находит врага броском Слух −2 (Basic Set, с. 394); провал — удар в случайный гекс, то есть промах
+        hearT = blindA && ch ? Math.max(3, (GURPS4.calc(ch.data).per || 10) - 2) : 0,
+        hearR = hearT ? d6() + d6() + d6() : 0,
+        blindMiss = !!hearT && hearR > hearT,
         extra = [
+          hearT && `Слух −2: ${hearR} против ${hearT} — ${blindMiss ? 'врага не нашел, бьет наугад' : 'враг найден'}`,
           lk.mod && lk.note,
           aimB && `прицеливание ${sign(aimB)}`,
           evalB && `оценка ${sign(evalB)}`,
@@ -956,10 +978,10 @@ function makeAttack(T) {
         tg1 = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
         tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
         roll = d6() + d6() + d6(),
-        crit = roll <= 4 || (roll === 5 && tg >= 15) || (roll === 6 && tg >= 16),
-        hit = crit || (roll <= tg && roll < 17),
+        crit = !blindMiss && (roll <= 4 || (roll === 5 && tg >= 15) || (roll === 6 && tg >= 16)),
+        hit = !blindMiss && (crit || (roll <= tg && roll < 17)),
         // критический промах (Basic Set, с. 348): 18, 17 при навыке до 15, провал на 10 и больше
-        cfail = !crit && (roll === 18 || (roll === 17 && tg <= 15) || roll - tg >= 10);
+        cfail = !blindMiss && !crit && (roll === 18 || (roll === 17 && tg <= 15) || roll - tg >= 10);
       // событие для ресурсов классов АвПП (avpp-res.js): бросок атаки сделан
       bus.emit('attackRoll', { att: t, tgt: g, hit, crit, gurps: true });
       if (cfail) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
@@ -971,6 +993,7 @@ function makeAttack(T) {
           — ${crit ? 'критическое попадание' : hit ? 'попадание' : cfail ? 'критический промах' : 'промах'}.`
       );
       if (fo.note) L.push(fo.note);
+      if (blindA && hit) L.push(`Бьет вслепую: часть тела случайная — ${GURPS4.LOC[loc][0].toLowerCase()} (с. 400, 552).`);
       // взрывная атака при промахе падает рядом: разброс на запас провала, не больше половины дистанции (Basic Set, с. 414)
       if (!hit && a.ex) exScat = Math.max(1, roll - tg);
       // финт действует на одну следующую атаку этого атакующего по цели — и при промахе тоже
