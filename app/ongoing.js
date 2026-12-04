@@ -34,6 +34,11 @@ function applyOne(t, c, opt = {}) {
   if (!K || !K.injure) return '';
   const A = actorOf(t),
     nm = G$.Conds.def(A.eng, c.id).name;
+  // формулы урона в ход из книги (горение GURPS: 1d−4 и 1d−1, Basic Set, с. 434), если ведущий своей не вписал
+  if (!c.dmg && A.eng === 'gurps4') {
+    const f = G$.Conds.def(A.eng, c.id).fx || {};
+    if (f.dmg) c = { ...c, dmg: f.dmg, dtype: c.dtype || f.dtype || '' };
+  }
   let n = rollDmg(t, c, `${nm}: ${t.name || 'Токен'}`),
     o = { gurps: A.eng === 'gurps4' };
   if (!n && opt.fp1 && A.eng === 'gurps4' && c.id === 'suffocating') {

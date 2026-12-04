@@ -200,6 +200,16 @@ const CMDS = [
     },
   ],
   [
+    ['fall', 'падение'],
+    '/fall 10 [мягкая] — падение выбранных токенов GURPS на 10 ярдов: дробящий урон (Basic Set, с. 430–431), мягкая поверхность — без удвоения ЕЖ',
+    a => {
+      const m = String(a).match(/(\d+(?:[.,]\d+)?)/),
+        L = selected();
+      if (!m || !L.length || !K()) return toast('Формат: /fall 10 [мягкая]; нужен выбранный токен', 'bad');
+      return fallTo(L, num(String(m[1]).replace(',', '.')), /мягк|soft|вод|сен|болот/i.test(String(a)));
+    },
+  ],
+  [
     ['pause', 'пауза'],
     '/pause — пауза игры для игроков',
     () => {
@@ -347,6 +357,82 @@ function slam(t, g) {
   else if (xa >= xb) L.push(`${b.name}: бросок ЛВ, иначе падает`);
   say(L.join(String.fromCharCode(10)), 'Таран');
   if (k) (k.save(), k.panel(), k.draw());
+}
+// скорость падения (Basic Set, с. 431, «Falling Velocity Table»): [до скольки ярдов, ярд/с]; дальше — корень из 21,4 × высота
+const FALLV = [
+  [1, 5],
+  [2, 7],
+  [3, 8],
+  [4, 9],
+  [5, 10],
+  [6, 11],
+  [7, 12],
+  [8, 13],
+  [9, 14],
+  [11, 15],
+  [12, 16],
+  [14, 17],
+  [15, 18],
+  [17, 19],
+  [19, 20],
+  [21, 21],
+  [23, 22],
+  [25, 23],
+  [27, 24],
+  [29, 25],
+  [32, 26],
+  [34, 27],
+  [37, 28],
+  [39, 29],
+  [42, 30],
+  [45, 31],
+  [48, 32],
+  [51, 33],
+  [54, 34],
+  [57, 35],
+  [61, 36],
+  [64, 37],
+  [67, 38],
+  [71, 39],
+  [75, 40],
+  [79, 41],
+  [82, 42],
+  [86, 43],
+  [90, 44],
+  [95, 45],
+  [99, 46],
+  [103, 47],
+  [108, 48],
+  [112, 49],
+];
+const fallVel = yd => {
+  const d = Math.max(0, Number(yd) || 0);
+  if (!d) return 0;
+  const r = FALLV.find(x => d <= x[0]);
+  return r ? r[1] : Math.round(Math.sqrt(21.4 * d));
+};
+// падение (с. 430–431): столкновение с землей; твердая поверхность — вдвое больше ЕЖ падающего; урон дробящий, СП торса
+function fallTo(list, yd, soft) {
+  const v = fallVel(yd),
+    k = K(),
+    r = x => (x ? Math.max(0, rollExpr(String(x).replace(/d(?!\d)/g, 'd6')).total) : 0),
+    L = [`Падение на ${yd} яр.: скорость ${v} яр/с${soft ? ', мягкая поверхность' : ', твердая поверхность (ЕЖ ×2)'}`];
+  if (v > 60) L.push('Это выше предела скорости человека (60–100 яр/с, с. 431): предел решает ведущий');
+  for (const t of list) {
+    const A = G$.Actor.actorOf(t),
+      ch = A.ch,
+      hp = (A.hp() || {}).max || Number((t.hp || {}).max) || 10,
+      dice = collisionDice(hp * (soft ? 1 : 2), v),
+      n = r(dice),
+      dr = ch && G$.GURPS4 ? G$.GURPS4.drAt(ch.data, 'torso', 'cr') : Number(t.dr) || 0,
+      inj = G$.GURPS4 && G$.GURPS4.injury ? G$.GURPS4.injury({ dmg: n, type: 'cr', dr, loc: 'torso', hp }).inj : Math.max(0, n - dr);
+    L.push(`${t.name}: ${dice || '0'} = ${n}${dr ? ', СП ' + dr : ''}, травма ${inj}`);
+    if (inj > 0) L.push(...k.injure(t, inj, { noSave: true, gurps: true }));
+  }
+  say(L.join(String.fromCharCode(10)), 'Падение');
+  k.save();
+  k.panel();
+  k.draw();
 }
 // изменить счетчик предмета выбранного персонажа (или открытого листа)
 function itemAdj(a, key) {

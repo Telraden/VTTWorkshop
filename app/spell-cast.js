@@ -123,6 +123,14 @@ function rowSpecs(S, c, s) {
     who: c.name,
     detail: [
       m ? 'Состояния: ' + (m > 0 ? '+' : '−') + Math.abs(m) + ' (' + G$.Conds.gurpsWhy(D, 'skill', 'iq') + ')' : '',
+      // нем: слова нужны при навыке заклинания до 14, при 15–19 хватает жеста, с 20 ритуала нет (Basic Set, с. 237)
+      G$.Conds && G$.Conds.has(D, 'mute')
+        ? lvl <= 14
+          ? 'Нем: слова нужны — прочитать нельзя (с. 237)'
+          : lvl <= 19
+            ? 'Нем: только жестом (с. 237)'
+            : ''
+        : '',
       rg ? 'цена ' + (rg.fixed != null ? rg.fixed : rg.min + '–' + rg.max) : '',
     ]
       .filter(Boolean)

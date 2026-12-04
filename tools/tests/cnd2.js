@@ -188,6 +188,88 @@ const { chromium } = require('playwright');
     O.pfFright.some(x => x.sel.includes('all') && x.v === -2),
     JSON.stringify(O.pfFright)
   );
+  // ---------- GURPS: состояния с цифрами из Basic Set (0.042b, второй заход) ----------
+  const B = await p.evaluate(async () => {
+    const C = VTT.Conds,
+      h = ids => ({ conds: ids.map(id => ({ id })) });
+    const { TS } = await import('./table-state.js');
+    const { Ongoing } = await import('./ongoing.js');
+    const g = TS.sc.grid.size;
+    TS.sc.csys = 'gurps4';
+    const tk = { id: 'bn1', name: 'Горелый', x: g * 6, y: g * 6, size: 1, hp: { v: 40, max: 40 }, def: 8, conds: [] };
+    TS.sc.tokens.push(tk);
+    const added = C.add('gurps4', tk, 'burning'),
+      added2 = C.add('gurps4', tk, 'burning2');
+    // начало хода десять раз: ЕЖ не растут, хоть раз падают (1d−4 и 1d−1 бросаются сами)
+    let lo = 40,
+      up = false,
+      msgs = 0;
+    const n0 = VTT.Chat.msgs.length;
+    for (let i = 0; i < 12; i++) {
+      const before = tk.hp.v;
+      Ongoing.startOf(TS.sc, tk);
+      if (tk.hp.v > before) up = true;
+      lo = Math.min(lo, tk.hp.v);
+    }
+    msgs = VTT.Chat.msgs.slice(n0).filter(m => /Горит/.test(m.text || '')).length;
+    // старый токен без записанной формулы тоже берет ее из книги
+    const old = { id: 'bn2', name: 'Старый', x: g * 7, y: g * 6, size: 1, hp: { v: 40, max: 40 }, def: 8, conds: [{ id: 'burning2' }] };
+    TS.sc.tokens.push(old);
+    for (let i = 0; i < 12; i++) Ongoing.startOf(TS.sc, old);
+    // падение: 17 ярдов — скорость 19 (с. 431), ЕЖ 10 ×2 → 4d, как в примере книги
+    const fl = { id: 'bn3', name: 'Падающий', x: g * 8, y: g * 6, size: 1, hp: { v: 10, max: 10 }, def: 8, conds: [] };
+    TS.sc.tokens.push(fl);
+    TS.sel = fl;
+    TS.multi = [];
+    const m0 = VTT.Chat.msgs.length;
+    await VTT.Commands.run('/fall 17');
+    const fm = VTT.Chat.msgs
+      .slice(m0)
+      .map(m => m.text || '')
+      .join(' | ');
+    const fl2 = { id: 'bn4', name: 'Мягкий', x: g * 9, y: g * 6, size: 1, hp: { v: 10, max: 10 }, def: 8, conds: [] };
+    TS.sc.tokens.push(fl2);
+    TS.sel = fl2;
+    const m1 = VTT.Chat.msgs.length;
+    await VTT.Commands.run('/fall 17 мягкая');
+    const fm2 = VTT.Chat.msgs
+      .slice(m1)
+      .map(m => m.text || '')
+      .join(' | ');
+    return {
+      d1: [added.dmg, added.dtype],
+      d2: [added2.dmg],
+      bAtk: C.gurps(h(['burning']), 'atk', 'dx'),
+      b2Atk: C.gurps(h(['burning2']), 'atk', 'dx'),
+      cough: [C.gurps(h(['coughing']), 'skill', 'dx'), C.gurps(h(['coughing']), 'skill', 'iq')],
+      up,
+      lo,
+      msgs,
+      oldHp: old.hp.v,
+      fm,
+      fm2,
+      desc: ['burning', 'burning2', 'bleeding', 'poisoned', 'suffocating', 'falling', 'pinned', 'sneaking', 'deaf', 'mute'].map(id => [
+        id,
+        /B\d+/.test(C.def('gurps4', id).desc),
+      ]),
+    };
+  });
+  ok('Горит: ЛВ −2, Горит вся одежда: ЛВ −3', B.bAtk === -2 && B.b2Atk === -3, [B.bAtk, B.b2Atk]);
+  ok('Кашель: ЛВ −3, ИН −1', B.cough[0] === -3 && B.cough[1] === -1, JSON.stringify(B.cough));
+  ok('Состояние берет формулу из книги: 1d6-4 и 1d6-1', B.d1[0] === '1d6-4' && B.d2[0] === '1d6-1', JSON.stringify([B.d1, B.d2]));
+  ok('Горение бросает урон в начале хода и ЕЖ не растут', !B.up && B.lo < 40, JSON.stringify([B.up, B.lo]));
+  ok('Токен без записанной формулы горит по книге', B.oldHp < 40, B.oldHp);
+  ok(
+    '/fall 17: скорость 19, ЕЖ ×2 → 4d (пример книги, с. 431)',
+    /скорость 19/.test(B.fm) && /твердая/.test(B.fm) && /4d/.test(B.fm),
+    B.fm.slice(0, 200)
+  );
+  ok('/fall 17 мягкая: ЕЖ не удваиваются → 2d', /мягкая/.test(B.fm2) && /2d/.test(B.fm2), B.fm2.slice(0, 200));
+  ok(
+    'У состояний из книги в описании номера страниц',
+    B.desc.every(x => x[1]),
+    JSON.stringify(B.desc.filter(x => !x[1]))
+  );
   ok('Без ошибок страницы', !errs.length, errs.join(' | '));
   await b.close();
   const bad = res.filter(x => !x).length;
