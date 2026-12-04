@@ -102,6 +102,11 @@ const { chromium } = require('playwright');
   // защита: успех снимает попадания
   const h0 = m.hits;
   let after = null;
+  // защита проверяется на успех: бросок кубиков подменен на минимум (3d6 = 3), иначе тест зависит от удачи
+  await p.evaluate(() => {
+    window.__rnd = Math.random;
+    Math.random = () => 0.01;
+  });
   for (let i = 0; i < 8; i++) {
     const btn = await p.$(`[data-chmsg="${m.id}"] [data-chdef="dodge"]:not([disabled])`);
     if (!btn) break;
@@ -125,11 +130,12 @@ const { chromium } = require('playwright');
         d = Chat.msgs.filter(y => y.kind === 'roll').at(-1);
       return { hits: x.hits, defended: x.defended, dv: d.verdict };
     }, m.id);
-    if (!/провал/i.test(mm.dv)) {
+    if (mm.hits < h0 || mm.defended) {
       after = mm;
       break;
     }
   }
+  await p.evaluate(() => (Math.random = window.__rnd));
   ok('успешная защита снимает попадания', after && (after.hits < h0 || after.defended), JSON.stringify({ h0, after }));
   // урон по каждому оставшемуся попаданию
   const left = await p.evaluate(async id => (await import('./chat.js')).Chat.msgs.find(y => y.id === id).hits, m.id);
