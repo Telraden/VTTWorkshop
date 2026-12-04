@@ -110,7 +110,7 @@ function makeHud(T) {
       bar = (b, cls) =>
         b
           ? HTM`<label class="hud-bar ${cls}"${b.col ? ` style="--bc:${b.col}"` : ''} title="${esc(b.n)}${b.ro ? ' (с листа)' : ': число, или +3 / −2'}${b.cyc ? '. Щелчок по названию — другая полоска (ЕУ, запасы)' : ''}"><small${b.cyc ? ' class="hud-cyc" data-hcyc="1"' : ''}>${esc(b.n)}</small><input data-hbar="${b.k}" value="${esc(String(b.v ?? ''))}"${b.ro ? ' readonly' : ''} inputmode="numeric" aria-label="${esc(b.n)}">${
-              b.max !== undefined && b.max !== '' ? `<small>/ ${esc(String(b.max))}</small>` : ''
+              b.max !== undefined && b.max !== '' ? `<small class="hud-mx">/ ${esc(String(b.max))}</small>` : ''
             }</label>`
           : '',
       btn = (k, ic, title, on) =>
@@ -199,7 +199,7 @@ function makeHud(T) {
       if (!b || !inp || inp === a) return;
       const v = String(b.v == null ? '' : b.v);
       if (inp.value !== v) inp.value = v;
-      const sm = L.querySelector('small');
+      const sm = L.querySelector('.hud-mx');
       if (sm && b.max !== undefined && b.max !== '') sm.textContent = '/ ' + b.max;
     });
   }

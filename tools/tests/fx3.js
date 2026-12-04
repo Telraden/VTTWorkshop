@@ -78,9 +78,14 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       t.x -= T.sc.grid.size * 2;
       VTT.Table.kit.draw();
       T.ts.sel = t;
+      // привязка живет в окне «Настройки токена», вкладка «Вид» (0.042a)
       VTT.Table.kit.panel();
     });
     await p.waitForTimeout(200);
+    await p.evaluate(() => document.querySelector('[data-tcfg]') && document.querySelector('[data-tcfg]').click());
+    await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('[data-tkctab="look"]') && document.querySelector('[data-tkctab="look"]').click());
+    await p.waitForTimeout(300);
     await p.evaluate(() => document.querySelector('[data-tatt="add"]') && document.querySelector('[data-tatt="add"]').click());
     await p.waitForTimeout(200);
     const att = await p.evaluate(async () => {

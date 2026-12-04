@@ -749,7 +749,7 @@ select option { line-height: 1.4; }
 /* запасы сил: свой цвет у счетчика в листе и у полосы в меню токена; название второй полоски переключает ЕУ и запасы */
 .g-trk-res > small:first-child { color: var(--rc, #7aa7ff); font-weight: 600; }
 .g-trk-res .stepper b { color: var(--rc, #7aa7ff); }
-.hud-bar .hud-cyc { cursor: pointer; text-decoration: underline dotted; }
+.hud-bar { font-variant-numeric: tabular-nums; } .hud-bar .hud-cyc { cursor: pointer; text-decoration: underline dotted; }
 .hud-bar[style*="--bc"] small:first-child { color: var(--bc); }
 
 /* использование расходников: кнопка в строке, список в панели токена, плашка «Отменить» */
