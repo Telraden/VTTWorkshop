@@ -140,6 +140,8 @@ const W = Number(process.argv[2] || 1440);
       await p.evaluate(() => {
         const m = document.querySelector('#mdl');
         m && m.remove();
+        // окна выбора «Загрузить несколько», «Персонаж уже есть» и др. (home.js choose) остаются, пока не отвечено
+        document.querySelectorAll('.hchoose').forEach(o => o.remove());
         const d = document.querySelector('#dice');
         if (d) d.hidden = true;
         const k = document.querySelector('#bsk');
