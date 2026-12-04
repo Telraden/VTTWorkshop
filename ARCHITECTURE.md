@@ -177,11 +177,12 @@
 | `travel-supply.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
 | `attack-util.js` | `util.js` | — |
+| `attack-ammo.js` | `util.js`, `combat.js`, `table-state.js` | `systems.js` |
 | `attack-hurt.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | — |
 | `attack-blast.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js`, `attack-util.js` | `systems.js` |
 | `attack-d20.js` | `util.js`, `light-fx.js`, `conds.js`, `combat.js`, `attack-util.js` | `turn-act.js` |
 | `attack-gurps.js` | `util.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `attack-util.js` | `avpp-schools.js`, `turn-act.js` |
-| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `attack-util.js`, `attack-hurt.js`, `attack-blast.js`, `attack-d20.js`, `attack-gurps.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
+| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `attack-util.js`, `attack-ammo.js`, `attack-hurt.js`, `attack-blast.js`, `attack-d20.js`, `attack-gurps.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js`, `gurps-light.js`, `table-facing.js` | `conds.js`, `item-light.js`, `systems.js` |
 | `table-ruler.js` | `util.js`, `combat.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `man-pick.js`, `systems.js`, `quick.js`, `chat.js`, `sound.js`, `rtables.js` |
@@ -387,6 +388,7 @@
 - `ui-common.js` экспортирует `initUi({ UI, go, render, state, uiFlip, uiSave })`: приложение один раз передает ему свои имена. Внутри — высота верхней строки, значки у действий, ярлыки в шапке листа, всплывающие описания, меню вкладок листа, сворачивание блоков, ввод числа в счетчик.
 - Мастера создания всех четырех систем отделены от движков: `wizard-fom2.js`, `wizard-gurps.js`, `wizard-dnd.js`, `wizard-pf2.js`. Движок отвечает за правила и расчеты, мастер — за экран шагов.
 - Класс и раса АвПП при импорте GURPS (0.042b, `import-avpp.js`): сначала метки «Класс: X» и «Раса: X» на записях (gmentor: категории; GCS: теги), затем контейнер расы и поле `<race>` профиля, затем совпадение названий черт, навыков и заклинаний. Метка сильнее названий. Шаблон и `avppApply` ставят метки, выгрузка в gmentor их сохраняет. Проверка `hk1`.
+- Стабильные id расы и класса (0.042b, `hk2`): выгрузка пишет `d.origin.race` и `d.origin.cls` в профиль gmentor (`vtt_race`, `vtt_class`) и в GCS (`third_party.vtt.origin`); импорт кладет их в `d.avppIds`, `detect` сверяет их первыми (id → метки → названия), `apply` потом удаляет `avppIds`. Работает, даже если все записи шаблона удалены.
 - Импорт из Pathbuilder 2e (`pf2-pathbuilder.js`, `PF2PB`): `home.js` узнает JSON с `build.class` и `build.ancestry` и строит персонажа PF2e той же формы, что новый. Народ, наследие, предыстория, класс, черты, заклинания и снаряжение сверяются с данными по английскому имени; повышения характеристик и навыков раскладываются по выборам движка (`boosts`, `skills`, `inc`, `choices`), итоговые ранги считает движок, расхождения с файлом и ненайденное пишутся в заметку `data.notes` и раздел «Импорт из Pathbuilder», ненайденное — еще и в сообщение. Предмет не из данных остается названием без свойств.
 - Реестр имен: модуль объявляет свои имена одной записью `reg({ имя: () => имя, … }, { имя: v => (имя = v) })` из `reg.js` (раньше — одиннадцать строк на имя; запись сократила код на 1,5 тыс. строк). `npm run deps` понимает обе записи.
 
