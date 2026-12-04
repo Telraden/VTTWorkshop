@@ -6,14 +6,14 @@ import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { LightFx } from './light-fx.js';
-import { sideOf } from './token-side.js';
 import { gurpsStrike } from './attack-gurps.js';
 import { fateStrike, d20Strike } from './attack-d20.js';
 import { blastStrike } from './attack-blast.js';
 import { applyHurt } from './attack-hurt.js';
 import { makeAmmo } from './attack-ammo.js';
+import { makeTarget } from './attack-target.js';
 import { dmgRu, hhmm, recId } from './attack-util.js';
-import { coverByShare, rangeModBy, flankLine, segCircle, D20COVER, MAN, NO_ATK, d6, manSel, xr } from './combat.js';
+import { D20COVER, MAN, NO_ATK, d6, manSel, xr } from './combat.js';
 // Атака по цели на столе: поправки на цель, боезапас у стола, расчет попадания, защиты и урона по системам, отмена, пересчет FoM2.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола (сцена, персонажи, перерисовка, сохранение).
 const USE_RU = { swung: 'замах', swing: 'замах', thrust: 'укол', thrown: 'бросок', shooting: 'выстрел', shot: 'выстрел' };
@@ -32,6 +32,8 @@ function makeAttack(T) {
     tc = (...a) => T.tc(...a);
   // постоянные объекты стола
   const { chars } = TS;
+  // цель и окружение: дальность, размер и поза, укрытие и фланг по карте (attack-target.js)
+  const { gurpsTok, rangeMod, targetCalc, smPost, mapCover, mapFlank } = makeTarget({ tc, cell, cast, cellsD, blockers, eyes });
   // помощники стола для вынесенных модулей атаки
   const stolHelpers = {
     T,
@@ -50,46 +52,6 @@ function makeAttack(T) {
     fateDef: (...a) => fateDef(...a),
     fateSkills: (...a) => fateSkills(...a),
   };
-  // GURPS, поправки «на цель»: дальность по таблице скорости и дальности (Basic Set, с. 550), модификатор размера цели,
-  // поза цели для дальнего боя (с. 551). Считаются по расстоянию между токенами и состояниям цели, уходят в корзину.
-  const gurpsTok = t => {
-    const ch = t.charId && chars[t.charId],
-      S = ch && G$.Sys.now(ch.system);
-    return !!(S && S.engine === 'gurps4');
-  };
-  const rangeMod = yd => rangeModBy(yd, TS.sc.rangeTable || '');
-  function targetCalc(t) {
-    const g = TS.sc.tokens.find(q => q.id === t.tgt);
-    if (!g) return null;
-    const [ax, ay] = tc(t),
-      [bx, by] = tc(g),
-      cells = cellsD(bx - ax, by - ay),
-      dist = Math.round(cells * TS.sc.grid.unit * 10) / 10,
-      yd = /м/i.test(TS.sc.grid.unitName || '') ? dist * 1.094 : dist;
-    const P = smPost(g),
-      // размер в ближнем бою: обычно размер цели; с настройкой сцены — разница размеров цели и атакующего (как в GURPS Game Aid)
-      own = TS.sc.relSM ? smPost(t).sm : 0;
-    return { g, dist, yd: Math.round(yd * 10) / 10, range: rangeMod(yd), ...P, smM: P.sm - own };
-  }
-  // размер и поза токена как поправки стрелку (Basic Set, с. 551)
-  function smPost(g) {
-    const gch = g.charId && chars[g.charId],
-      sm = Number(gch ? gch.data.sm || 0 : g.sm || 0) || 0,
-      C = gch ? gch.data.conds || [] : g.conds || [],
-      has = id => C.some(c => c.id === id);
-    const post = has('prone')
-      ? ['лежит', -2]
-      : has('crawl')
-        ? ['ползет', -2]
-        : has('sit')
-          ? ['сидит', -2]
-          : has('kneel')
-            ? ['на коленях', -2]
-            : has('crouch')
-              ? ['пригнулась', -2]
-              : null;
-    return { sm, post };
-  }
   const engOf = t => {
     const ch = t.charId && chars[t.charId],
       S = ch && G$.Sys.now(ch.system, () => panel());
@@ -153,79 +115,6 @@ function makeAttack(T) {
     if (K && K.save) K.save();
   });
   const { ammoLines, reloadDone, fastDraw, swapMag } = makeAmmo({ gurpsTok, panel, save, draw });
-  // укрытие по карте. PF2e (Player Core, с. 424): линия от центра к центру; преграда — обычное укрытие, существо на линии — малое.
-  // D&D (SRD 5.2.1, Cover): половинное — закрыта хотя бы половина цели или мешает существо, три четверти — хотя бы три четверти, полное — вся;
-  // доля считается по девяти точкам клетки цели, закрытым стенами от центра атакующего
-  function mapCover(t, g, K, wallsOnly = false) {
-    const [ax, ay] = tc(t),
-      [bx, by] = tc(g),
-      S = blockers(eyes(t)),
-      blocked = (x, y) => {
-        const h = cast(ax, ay, x - ax, y - ay, S);
-        return !!h && Math.hypot(h[0] - ax, h[1] - ay) < Math.hypot(x - ax, y - ay) - 1;
-      },
-      body = wallsOnly
-        ? null
-        : TS.sc.tokens.find(
-            q => q !== t && q !== g && !q.hidden && segCircle([ax, ay], [bx, by], tc(q), ((Number(q.size) || 1) * cell()) / 2 - 2)
-          );
-    if (K === 'pf2e') {
-      if (blocked(bx, by)) return { k: 'std', why: 'преграда на линии' };
-      if (!body) return { k: '' };
-      // существо на два размера больше и атакующего, и цели дает обычное укрытие (Player Core, с. 424)
-      // категории размера по клеткам токена: меньше клетки — крошечный, 1 — маленький или средний, 2 — большой, 3 — огромный, 4+ — исполинский
-      const cat = q => ((Number(q.size) || 1) < 1 ? 0 : Math.min(5, Math.floor(Number(q.size) || 1) + 1)),
-        big = cat(body) >= Math.max(cat(t), cat(g)) + 2;
-      return { k: big ? 'std' : 'lesser', why: `на линии ${body.name || 'токен'}${big ? ' (намного крупнее)' : ''}` };
-    }
-    const sz = (Number(g.size) || 1) * cell(),
-      P = [];
-    for (const fx of [0.1, 0.5, 0.9]) for (const fy of [0.1, 0.5, 0.9]) P.push([g.x + sz * fx, g.y + sz * fy]);
-    const n = P.filter(p => blocked(p[0], p[1])).length,
-      k = coverByShare(n / P.length);
-    if (k) return { k, why: `закрыто ${n} из ${P.length} точек цели` };
-    return body ? { k: 'half', why: 'на линии ' + (body.name || 'токен') } : { k: '' };
-  }
-  // фланг PF2e по карте: союзник (та же сторона: персонажи или статисты) вплотную к цели, и линия между центрами проходит через
-  // противоположные стороны или углы ее клетки
-  function mapFlank(t, g, reachA = false) {
-    const c = cell(),
-      sz = q => (Number(q.size) || 1) * c,
-      // в досягаемости: вплотную, с «длинным» оружием — на клетку дальше
-      adj = (q, reach) => {
-        const [qx, qy] = tc(q),
-          [gx, gy] = tc(g),
-          lim = (sz(q) + sz(g)) / 2 + c * 0.1 + (reach ? c : 0);
-        return Math.abs(qx - gx) <= lim && Math.abs(qy - gy) <= lim;
-      },
-      // длинное оружие союзника — по его ударам; способен действовать — не без сознания, не парализован, не окаменел, не при смерти
-      reachOf = q => {
-        const qc = q.charId && chars[q.charId],
-          QS = qc && G$.Sys.now(qc.system),
-          QE = QS && G$.Sys.eng(QS);
-        try {
-          return !!(QE && QE.strikeList && QE.strikeList(QS, qc.data, qc).some(x => x.reach && !x.ranged));
-        } catch (e) {
-          return false;
-        }
-      },
-      acts = q => {
-        const hold = q.charId && chars[q.charId] ? chars[q.charId].data : q;
-        return !['unconscious', 'paralyzed', 'petrified', 'dying', 'dead'].some(k => Conds.has(hold, k));
-      };
-    if (!adj(t, reachA)) return null;
-    const ally = TS.sc.tokens.find(
-      q =>
-        q !== t &&
-        q !== g &&
-        !q.hidden &&
-        sideOf(q) === sideOf(t) &&
-        acts(q) &&
-        adj(q, reachOf(q)) &&
-        flankLine(tc(t), tc(q), [g.x, g.y, sz(g), sz(g)])
-    );
-    return ally ? ally.name || 'союзник' : null;
-  }
   function targetBox(t) {
     const r = targetCalc(t),
       others = TS.sc.tokens.filter(q => q !== t),
