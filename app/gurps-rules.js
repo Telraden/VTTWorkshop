@@ -261,7 +261,9 @@ function applyOrigin(S, d) {
                 power_source: 'Arcane',
               }),
           id: uid(),
-          name: t ? t.name : 'Тотем: не выбран',
+          // у тотемов и заклинаний сеттинга есть английское название (enName): в name оно, русское — в ru, как у заклинаний библиотеки
+          name: t ? t.enName || t.name : 'Тотем: не выбран',
+          ...(t && t.enName ? { ru: t.name } : {}),
           college: [t ? t.college : 'Тотемы'],
           local_notes: t ? t.text : cut(set.text),
           reference: X.name || '',
@@ -301,7 +303,8 @@ function applyOrigin(S, d) {
               }
             : {
                 id: uid(),
-                name: sp.name,
+                name: sp.enName || sp.name,
+                ...(sp.enName ? { ru: sp.name } : {}),
                 difficulty: sp.hard ? 'iq/vh' : 'iq/h',
                 college: [sp.college || X.name || 'Сеттинг'],
                 spell_class: sp.cls || '',

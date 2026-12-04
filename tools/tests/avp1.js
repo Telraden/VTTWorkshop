@@ -61,7 +61,7 @@ const { chromium } = require('playwright');
   ok('остальные тотемы показаны списком «изучаются позже»', more >= 15, String(more));
   await p.click('.avp-card:nth-child(1) button[data-avp-v]');
   await W(900);
-  const tot = await p.evaluate(() => VTT.state.char.data.spells.map(s => s.name));
+  const tot = await p.evaluate(() => VTT.state.char.data.spells.map(s => s.ru || s.name));
   ok('выбранный тотем попал в заклинания персонажа', tot.includes('Тотем каменной кожи'), tot.join());
   ok('кнопка показывает выбранный тотем', (await p.$eval('[data-avpickopen="0"]', x => x.textContent)).includes('Тотем каменной кожи'));
   // заклинание на выбор
