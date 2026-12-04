@@ -107,6 +107,18 @@ const { chromium } = require('playwright');
     if (!btn) break;
     await btn.click();
     await W(250);
+    // ждем запись броска защиты: исход бывает пуст, пока чат не дорисован
+    await p
+      .waitForFunction(
+        async () => {
+          const { Chat } = await import('./chat.js');
+          const d = Chat.msgs.filter(y => y.kind === 'roll').at(-1);
+          return d && d.verdict;
+        },
+        null,
+        { timeout: 3000 }
+      )
+      .catch(() => {});
     const mm = await p.evaluate(async id => {
       const { Chat } = await import('./chat.js');
       const x = Chat.msgs.find(y => y.id === id),
