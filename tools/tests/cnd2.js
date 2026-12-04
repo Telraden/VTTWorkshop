@@ -76,6 +76,7 @@ const { chromium } = require('playwright');
       crouch: [C.gurps(h(['crouch']), 'atk', 'dx'), C.gurps(h(['crouch']), 'def', '')],
       sit: [C.gurps(h(['sit']), 'atk', 'dx'), C.gurps(h(['sit']), 'def', '')],
       blind: [C.gurps(h(['blind']), 'atk', 'dx'), C.gurps(h(['blind']), 'ratk', 'dx'), C.gurps(h(['blind']), 'def', '')],
+      blindness: [C.gurps(h(['blindness']), 'atk', 'dx'), C.gurps(h(['blindness']), 'ratk', 'dx'), C.gurps(h(['blindness']), 'def', '')],
       stun: C.gurps(h(['stun']), 'def', ''),
       shock: [C.gurps(h([{ id: 'shock', n: 3 }]), 'skill', 'dx'), C.gurps(h([{ id: 'shock', n: 6 }]), 'skill', 'iq')],
       grappled: C.gurps(h(['grappled']), 'skill', 'dx'),
@@ -89,6 +90,11 @@ const { chromium } = require('playwright');
   ok('На коленях: атака −2, защита −2', G.kneel[0] === -2 && G.kneel[1] === -2, JSON.stringify(G.kneel));
   ok('Пригнувшись: атака −2, защита 0', G.crouch[0] === -2 && G.crouch[1] === 0, JSON.stringify(G.crouch));
   ok('Сидя: атака −2, защита −2', G.sit[0] === -2 && G.sit[1] === -2, JSON.stringify(G.sit));
+  ok(
+    'Слепота (привык): атака −6, защита −4',
+    G.blindness[0] === -6 && G.blindness[1] === -6 && G.blindness[2] === -4,
+    JSON.stringify(G.blindness)
+  );
   ok('Ослеплен: попадание −10, защита −4', G.blind[0] === -10 && G.blind[1] === -10 && G.blind[2] === -4, JSON.stringify(G.blind));
   ok('Оглушен: защита −4', G.stun === -4, G.stun);
   ok('Шок −3 к ЛВ, не больше −4 к ИН', G.shock[0] === -3 && G.shock[1] === -4, JSON.stringify(G.shock));
@@ -96,7 +102,7 @@ const { chromium } = require('playwright');
   ok('«Плохо 2»: −2 ко всем броскам', G.bad === -2, G.bad);
   ok('Позы не складываются: берется худшая', G.worst === -3, G.worst);
   ok('Причина в строке: Лежа −4, Шок −2', /Лежа −4/.test(G.why) && /Шок −2/.test(G.why), G.why);
-  ok('Причина защиты: Ослеплен и Оглушен', /Ослеплен −4/.test(G.whyDef) && /Оглушен −4/.test(G.whyDef), G.whyDef);
+  ok('Причина защиты: Слепой и Оглушен', /Слепой −4/.test(G.whyDef) && /Оглушен −4/.test(G.whyDef), G.whyDef);
   // ---------- зрение на столе ----------
   const V = await p.evaluate(() => {
     const TV = VTT.TableVision,
@@ -104,9 +110,19 @@ const { chromium } = require('playwright');
     const a = TV.sightOf(mk('a', [])),
       b = TV.sightOf(mk('b', ['blind'])),
       d = TV.sightOf(mk('d', ['blinded'])),
+      bn = TV.sightOf(mk('n', ['blindness'])),
       e = TV.sightOf({ ...mk('e', ['blind']), vision: { dark: 60, range: 30 } }),
       off = TV.sightOf({ ...mk('f', ['blind']), conds: [{ id: 'blind', off: true }] });
-    return { a: !!a.blind, b, d, e, off: !!off.blind, fn: TV.isBlind(mk('g', ['blind'])), fn0: TV.isBlind(mk('h', ['deaf'])) };
+    return {
+      bn: !!bn.blind,
+      a: !!a.blind,
+      b,
+      d,
+      e,
+      off: !!off.blind,
+      fn: TV.isBlind(mk('g', ['blind'])),
+      fn0: TV.isBlind(mk('h', ['deaf'])),
+    };
   });
   ok('Зрячий не слепой', V.a === false && V.fn0 === false);
   ok(
@@ -114,6 +130,7 @@ const { chromium } = require('playwright');
     V.b.blind && V.b.dark === 0 && V.b.range === 1,
     JSON.stringify(V.b)
   );
+  ok('Слепота: зрение режется так же', V.bn);
   ok('Ослеплен (D&D, PF2e): то же', V.d.blind && V.d.dark === 0 && V.d.range === 1, JSON.stringify(V.d));
   ok('Свое темное зрение и дальность слепого не спасают', V.e.blind && V.e.dark === 0 && V.e.range === 1, JSON.stringify(V.e));
   ok('Выключенное состояние не слепит', V.off === false);

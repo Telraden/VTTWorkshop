@@ -344,7 +344,7 @@ function makeVision(T) {
     const C = G$.Conds,
       ch = t.charId && chars[t.charId],
       h = ch ? ch.data : t;
-    return !!(C && h && (C.has(h, 'blind') || C.has(h, 'blinded')));
+    return !!(C && h && (C.has(h, 'blind') || C.has(h, 'blindness') || C.has(h, 'blinded')));
   }
   const seers = () => TS.sc.tokens.filter(t => (t.charId || t.pc) && !t.hidden);
   // источники света сцены и токенов: точка, высота, радиус r и яркий радиус b в px
