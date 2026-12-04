@@ -161,7 +161,7 @@ const Facing = {
     if (!Facing.has(t)) {
       c.beginPath();
       Facing.arcPath(c, P, cx, cy, R, pad, 0, 360);
-      c.strokeStyle = 'rgba(150,170,185,0.55)';
+      c.strokeStyle = 'rgba(150,170,185,0.75)';
       c.lineWidth = w * 0.7;
       c.stroke();
       return;
@@ -169,7 +169,7 @@ const Facing = {
     for (const [mid, half, [Rr, G, B]] of Facing.zones(t)) {
       c.beginPath();
       Facing.arcPath(c, P, cx, cy, R, pad, mid - half + 2.5, mid + half - 2.5);
-      c.strokeStyle = `rgba(${Rr},${G},${B},0.9)`;
+      c.strokeStyle = `rgba(${Rr},${G},${B},1)`;
       c.lineWidth = w;
       c.lineJoin = 'round';
       c.stroke();

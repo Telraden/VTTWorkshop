@@ -209,7 +209,13 @@ function makeHud(T) {
     // поле, в котором набирают, не перерисовывается
     const a = document.activeElement;
     if (a && el.contains(a) && a.tagName === 'INPUT') return place();
-    el.innerHTML = html(cur);
+    // после действия стол зовет draw несколько раз подряд (панель, шина, само действие): разметка, не изменившаяся с прошлого раза,
+    // не пересоздается, чтобы значки и цифры меню не мигали
+    const h = html(cur);
+    if (el._h !== h) {
+      el._h = h;
+      el.innerHTML = h;
+    }
     place();
   }
   let syncT = 0;

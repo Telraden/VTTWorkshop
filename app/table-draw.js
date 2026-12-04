@@ -972,17 +972,17 @@ function makeDraw(T) {
       );
     }
     const active = TS.sc.combat.on && TS.sc.combat.active === t.id;
-    TS.ctx.lineWidth = (t === TS.sel ? 4 : 2.5) / Math.min(1, TS.view.s);
+    TS.ctx.lineWidth = (t === TS.sel ? 3 : 2) / TS.view.s; // толщина кольца постоянна на экране: при приближении оно не закрывает круг обзора и стрелку
     // кольцо по стороне токена (token-side.js); выбранный и ходящий токены выделяются поверх
     TS.ctx.strokeStyle = active ? '#eaf6ff' : t === TS.sel ? '#5ee8dc' : sideColor(t, TS.player);
-    outline(P ? 1 / Math.min(1, TS.view.s) : 0);
+    outline(P ? 1 / TS.view.s : 0);
     TS.ctx.stroke();
     // сетевая игра: персонаж подключенного игрока — тонкое внешнее кольцо цвета этого игрока
     // направление взгляда: стрелка у края токена; у выделенного (или у всех — настройка сцены) — сектора: перед, бока, тыл
     // круг обзора (GURPS): зеленый — видит прямо, желтый — защита со штрафом, красный — слепая зона; размер — по токену;
     // пока токен не повернули — ровное серое кольцо. Линия тонкая и одной толщины на экране при любом масштабе: 1,5 точки, отступ 3 точки
-    const ringPad = 3 / TS.view.s,
-      ringW = 1.5 / TS.view.s,
+    const ringPad = 4 / TS.view.s,
+      ringW = 3.5 / TS.view.s,
       ringOn = Facing.ringOn(t);
     if (ringOn) Facing.ring(TS.ctx, t, cx, cy, P ? s / 2 : s / 2 - 2, ringPad, ringW, P);
     if (Facing.has(t)) {
@@ -1085,23 +1085,7 @@ function makeDraw(T) {
     }
     // полоски ресурсов — под токеном (под кругом обзора), сверху вниз: хиты, ЕУ, запасы сил. Размер постоянный на экране;
     // на крупном токене в полоске название и «сейчас/всего» из листа. Игрок видит числа только у персонажей, у статистов — полосу
-    const barsH = drawBars(t, bars, cx, cy + s / 2 + (ringOn ? ringPad + ringW : 2 / TS.view.s), s);
-    {
-      // подпись читается при любом масштабе: не мельче 11 px на экране (13 px с «Крупными подписями»),
-      // но и не больше токена, когда карта сильно отдалена
-      const fs = labelPx(s),
-        pad = fs * 0.3;
-      TS.ctx.font = `500 ${fs}px ${cvFont()}`;
-      TS.ctx.textAlign = 'center';
-      TS.ctx.textBaseline = 'top';
-      const nm = labelFit(t.name || '', labelRoom(t, s, cx, fs + pad));
-      const w = TS.ctx.measureText(nm).width;
-      const ly = Math.max(t.y + s + 2, barsH);
-      TS.ctx.fillStyle = 'rgba(5,8,10,.75)';
-      TS.ctx.fillRect(cx - w / 2 - pad, ly, w + pad * 2, fs + pad);
-      TS.ctx.fillStyle = '#e9eff1';
-      TS.ctx.fillText(nm, cx, ly + pad / 2);
-    }
+    drawBars(t, bars, cx, cy + s / 2 + (ringOn ? ringPad + ringW : 2 / TS.view.s), s);
     // выбран вместе с другими (рамка, Shift+щелчок): пунктирное кольцо
     if (!TS.player && (TS.multi || []).includes(t)) {
       TS.ctx.setLineDash([6 / TS.view.s, 4 / TS.view.s]);
@@ -1209,43 +1193,6 @@ function makeDraw(T) {
     const m = x => TS.ctx.measureText(x).width;
     for (let n = txt.length - 1; n > 0; n--) if (m(txt.slice(0, n).trimEnd() + '…') <= room) return txt.slice(0, n).trimEnd() + '…';
     return '';
-  }
-  // ширина, доступная подписи: подписи соседей в той же строке не должны налезать друг на друга
-  // (каждая не шире расстояния между центрами); у выбранного токена подпись целиком
-  function labelRoom(t, s, cx, lh) {
-    if (t === TS.sel) return Infinity;
-    const c = T.cell(),
-      ly = t.y + s,
-      gap = 4 / (TS.view.s || 1);
-    let room = Infinity;
-    for (const o of TS.sc.tokens) {
-      // мебель, вещи на полу и слой карты подписей не имеют — им место под подпись не нужно
-      if (o === t || (TS.player && o.hidden) || o.prop || o.ground || (o.layer && o.layer !== 'tok')) continue;
-      const os = (Number(o.size) || 1) * c;
-      if (Math.abs(o.y + os - ly) >= lh) continue;
-      const dx = Math.abs(o.x + os / 2 - cx);
-      if (dx < 1) continue;
-      room = Math.min(room, dx - gap);
-    }
-    return room;
-  }
-  // подпись по ширине: не помещается — обрезается многоточием (шрифт уже выставлен)
-  function labelFit(nm, room) {
-    const m = s => TS.ctx.measureText(s).width;
-    if (!nm || room === Infinity || m(nm) <= room) return nm;
-    let lo = 0,
-      hi = nm.length;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (m(nm.slice(0, mid).trimEnd() + '…') <= room) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo ? nm.slice(0, lo).trimEnd() + '…' : nm.slice(0, 1) + '…';
-  }
-  // размер подписи токена в единицах сцены
-  function labelPx(s) {
-    const min = (TS.sc && TS.sc.bigLabels ? 13 : 11) / (TS.view.s || 1);
-    return Math.min(Math.max(s * 0.16, min), s * 0.8);
   }
   function tokenBars(t) {
     const ch = t.charId && TS.chars[t.charId];

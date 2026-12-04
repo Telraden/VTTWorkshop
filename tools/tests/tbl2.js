@@ -64,7 +64,7 @@ const OUT = __dirname + '/tbl2.png';
     ok('кнопка справа вверху прячет панель токена', await p.$eval('.tb-r', r => getComputedStyle(r).display === 'none'));
     await p.click('[data-tui="right"]');
     ok('страница не листается вбок', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    // подпись токена: не мельче 11 px на экране даже на мелком масштабе
+    // имя под токеном не рисуется (решение автора 04.12.2026): текст «Фейт» на холсте не выводится
     await p.evaluate(() => {
       const d = VTT.Table._dbg(),
         ctx = document.querySelector('.tb-cv').getContext('2d'),
@@ -72,7 +72,7 @@ const OUT = __dirname + '/tbl2.png';
       d.view.s = 0.3;
       window.__lp = [];
       ctx.fillText = function (txt, ...a) {
-        if (txt === 'Фейт') window.__lp.push(parseFloat((/([0-9.]+)px/.exec(ctx.font) || [0, 0])[1]) * d.view.s);
+        if (txt === 'Фейт') window.__lp.push(1);
         return orig.call(this, txt, ...a);
       };
     });
@@ -85,7 +85,7 @@ const OUT = __dirname + '/tbl2.png';
     await p.mouse.wheel(0, 1);
     await p.waitForTimeout(300);
     const lp = await p.evaluate(() => window.__lp);
-    ok('подпись токена на мелком масштабе — не меньше 10 px на экране', lp.length && lp[0] >= 10, JSON.stringify(lp));
+    ok('имя под токеном не рисуется', lp.length === 0, JSON.stringify(lp));
     await p.screenshot({ path: OUT });
   } catch (e) {
     errs.push('THROW ' + e.message.split('\n')[0]);
