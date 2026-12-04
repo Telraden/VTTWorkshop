@@ -41,23 +41,55 @@ const spellKeys = L => {
   return set;
 };
 const flat = L => (L || []).flatMap(x => (x.children ? flat(x.children) : [x]));
+// метки «Класс: X» / «Раса: X» у записей: имя → число записей с такой меткой
+const tagLabels = d => {
+  const out = { cls: new Map(), race: new Map() };
+  for (const k of ['traits', 'skills', 'spells'])
+    for (const t of flat(d[k]))
+      for (const g of t.tags || []) {
+        const m = /^(Класс|Раса): (.+)$/.exec(String(g).trim());
+        if (m) {
+          const M = out[m[1] === 'Класс' ? 'cls' : 'race'];
+          M.set(m[2].trim(), (M.get(m[2].trim()) || 0) + 1);
+        }
+      }
+  return out;
+};
 
 // d — данные персонажа GURPS после fromGCS/fromGMX, SA — система АвПП с загруженной библиотекой, name — имя персонажа
 // → { race, cls, cands, evidence } или null, если на АвПП не похоже
 function detect(SA, d, name = '') {
   const X = ((SA || {}).lib || {}).setting;
   if (!X || !Array.isArray(X.classes)) return null;
+  // метки «Класс: X» и «Раса: X» на записях (ставит шаблон приложения и выгрузка; в gmentor это категории) надежнее названий:
+  // название можно перевести или поменять, метка остается. Сначала смотрим их, потом — названия
+  const tg = tagLabels(d),
+    byTag = (L, names) => {
+      const out = new Map();
+      for (const [lab, n] of tg[names]) {
+        const k = norm(lab);
+        const x = L.find(y => norm(y.name) === k || norm(y.id) === k);
+        if (x) out.set(x, (out.get(x) || 0) + n);
+      }
+      return out;
+    };
   const T = keysOf(flat(d.traits)),
     Sk = skillKeys(flat(d.skills)),
     Sp = spellKeys(flat(d.spells)),
     nm = norm(name);
   // раса: контейнер «раса» в файле или совпадение черт шаблона
   let race = null,
-    raceStrong = false;
+    raceStrong = false,
+    raceBy = '';
+  // 1) явная метка расы
+  {
+    const m = [...byTag(X.races, 'race')].sort((p, q) => q[1] - p[1]);
+    if (m.length && (m.length === 1 || m[0][1] > m[1][1])) ((race = m[0][0]), (raceStrong = true), (raceBy = 'метка «Раса»'));
+  }
   const rn = norm(d.raceName || '');
-  if (rn) {
+  if (rn && !race) {
     const R = X.races.find(r => norm(r.name) === rn || norm(r.id) === rn);
-    if (R) ((race = R), (raceStrong = true));
+    if (R) ((race = R), (raceStrong = true), (raceBy = 'контейнер расы'));
   }
   if (!race) {
     let best = [0, null];
@@ -70,6 +102,19 @@ function detect(SA, d, name = '') {
     if (best[1]) race = best[1];
     // в имени профиля «АвПП раса — Дворф»
     if (!race && /авпп раса/.test(nm)) race = X.races.find(r => nm.includes(norm(r.name))) || null;
+  }
+  // класс: сначала метка на записях; одна преобладающая — класс определен, равные — на выбор
+  const ct = [...byTag(X.classes, 'cls')].sort((p, q) => q[1] - p[1]);
+  if (ct.length) {
+    const top = ct.filter(x => x[1] === ct[0][1]).map(x => x[0]);
+    return {
+      race: race ? race.id : '',
+      raceName: race ? race.name : '',
+      cls: top.length === 1 ? top[0].id : '',
+      clsName: top.length === 1 ? top[0].name : '',
+      cands: top.length > 1 ? top.map(k => ({ id: k.id, name: k.name })) : [],
+      evidence: { race: race ? raceBy || 'черты расы' : '', cls: `метка «Класс»: ${ct[0][1]} зап.` },
+    };
   }
   // класс: черты шаблона, навыки, заклинания, имя профиля
   const sc = [];
@@ -96,7 +141,7 @@ function detect(SA, d, name = '') {
     clsName: classOk && cands.length === 1 ? top.K.name : '',
     cands: cands.length > 1 ? cands.map(k => ({ id: k.id, name: k.name })) : [],
     evidence: {
-      race: raceStrong ? 'контейнер расы' : race ? 'черты расы' : '',
+      race: raceStrong ? raceBy : race ? 'черты расы' : '',
       cls: classOk ? `черт ${top.tHit}, навыков ${top.sHit}, заклинаний ${top.pHit}` : '',
     },
   };
@@ -121,8 +166,23 @@ function apply(SA, d, det, pick = '') {
       if (want.some(s => [...s].some(x => k.has(x)))) t.tpl = tpl;
     }
   };
+  // метка «Класс: X» / «Раса: X» — запись в файле хранит принадлежность шаблону независимо от названий
+  const label = (L, lab, src) => {
+    const want = new Set((src || []).flatMap(t => [...nameKeys({ name: t.name || t.en })]));
+    for (const t of flat(L)) {
+      if (!t.tags) t.tags = [];
+      if (t.tags.includes(lab)) continue;
+      if (t.tpl ? (lab.startsWith('Класс') ? t.tpl === 'class' : t.tpl === 'race') : [...nameKeys(t)].some(x => want.has(x)))
+        t.tags.push(lab);
+    }
+  };
   if (K) mark('class', K.traits);
   if (R) mark('race', R.traits);
+  if (K) {
+    label(d.traits, 'Класс: ' + K.name, K.traits);
+    label(d.skills, 'Класс: ' + K.name, K.skills);
+  }
+  if (R) label(d.traits, 'Раса: ' + R.name, R.traits);
   if (GURPS4.calc) GURPS4.calc(d); // создает счетчики запасов (d.res)
   return d;
 }

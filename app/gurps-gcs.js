@@ -689,6 +689,8 @@ function fromGCS(S, j) {
     });
   const TL = [];
   walk(j.traits, 't', TL);
+  // раса из профиля (поле «race» gmentor), если контейнера расы в файле нет
+  if (!d.raceName && P.race) d.raceName = String(P.race).trim();
   d.traits = TL.map(({ r: t, race, grp }) => {
     // природная атака с модификатором «Ближний бой» (Melee Attack): досягаемость из его заметки («Дистанция C,1»)
     const mel = (t.modifiers || []).find(m => !m.disabled && /Ближний бой|Melee Attack/i.test(m.name || ''));
@@ -698,7 +700,7 @@ function fromGCS(S, j) {
       ...(race ? { tpl: 'race' } : {}),
       ...(grp ? { grp } : {}),
       reference: t.reference || '',
-      tags: [...(t.tags || []), ...(race && d.raceName ? ['Раса: ' + d.raceName] : [])],
+      tags: [...(t.tags || []), ...(race && d.raceName && !(t.tags || []).includes('Раса: ' + d.raceName) ? ['Раса: ' + d.raceName] : [])],
       base_points: t.base_points || 0,
       points_per_level: t.points_per_level,
       levels: t.levels,

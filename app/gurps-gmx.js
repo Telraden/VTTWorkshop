@@ -368,6 +368,7 @@ function fromGMX(S, text) {
       religion: p('religion'),
       tech_level: p('tech_level'),
       SM: num(p('sm')),
+      race: p('race'),
     },
     attributes: [
       { attr_id: 'st', adj: ST - 10 },
@@ -585,7 +586,7 @@ const dtOut = sp =>
 const catsOut = (D, el, tags) => {
   const c = kid(el, 'categories');
   if (c) return;
-  const L = (tags || []).filter(t => !/^Раса: /.test(t) && !/^(Mental|Physical|Social|Exotic|Supernatural)$/.test(t));
+  const L = (tags || []).filter(t => !/^(Mental|Physical|Social|Exotic|Supernatural)$/.test(t));
   if (L.length) el.appendChild(elOf(D, `<categories>${L.map(t => `<category>${esc(t)}</category>`).join('')}</categories>`));
 };
 const J = x => JSON.stringify(x === undefined ? null : x);
