@@ -383,6 +383,11 @@ function fromGMX(S, text) {
       { attr_id: 'hp', adj: num(txt(X, 'hp')) },
     ],
   };
+  // id расы и класса АвПП (элементы профиля vtt_race и vtt_class) — как third_party.vtt.origin у GCS
+  if (p('vtt_race') || p('vtt_class'))
+    j.third_party = {
+      vtt: { origin: { ...(p('vtt_race') ? { race: p('vtt_race') } : {}), ...(p('vtt_class') ? { cls: p('vtt_class') } : {}) } },
+    };
   const portrait = p('portrait').replace(/^data:image\/\w+;base64,/, '');
   if (portrait && /^[A-Za-z0-9+/=\s]+$/.test(portrait)) j.profile.portrait = portrait.replace(/\s/g, '');
   // черты; контейнер расы (type="race") и прочие контейнеры
@@ -798,6 +803,9 @@ function toGMX(S, c) {
   put(D, P, 'sm', d.sm || 0);
   for (const [k, n] of Object.entries(FACT)) if (fact(n)) put(D, P, k, fact(n).v || '');
   if (d.raceName) put(D, P, 'race', d.raceName);
+  // стабильные id расы и класса АвПП: при импорте сверяются раньше меток и названий; gmentor лишние элементы профиля не трогает
+  put(D, P, 'vtt_race', (d.origin || {}).race || null);
+  put(D, P, 'vtt_class', (d.origin || {}).cls || null);
   const pm = String(c.portrait || '').match(/^data:image\/[a-z]+;base64,(.+)$/);
   if (pm) put(D, P, 'portrait', pm[1]);
   const set = (k, v) => put(D, X, k, v);

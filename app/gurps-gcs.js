@@ -201,6 +201,18 @@ async function toGCS(S, c) {
   if (!T0.profile && f('внешность') && !prof.hair) prof.hair = f('внешность');
   const pm = String(c.portrait || '').match(/^data:image\/[a-z]+;base64,(.+)$/);
   if (pm) prof.portrait = pm[1];
+  // id расы и класса АвПП (стабильные, не зависят от названий и меток): third_party.vtt.origin; при импорте их смотрят первыми
+  const tpTop = (() => {
+    const tp = T0.third_party ? cl(T0.third_party) : {},
+      o = d.origin || {},
+      ids = { ...(o.race ? { race: o.race } : {}), ...(o.cls ? { cls: o.cls } : {}) };
+    if (Object.keys(ids).length) tp.vtt = { ...(tp.vtt || {}), origin: ids };
+    else if (tp.vtt) {
+      delete tp.vtt.origin;
+      if (!Object.keys(tp.vtt).length) delete tp.vtt;
+    }
+    return Object.keys(tp).length ? tp : null;
+  })();
   const out = {
     version: 5,
     id: T0.id || gid('C'),
@@ -208,7 +220,7 @@ async function toGCS(S, c) {
     points_record: pointsRecord(d),
     profile: prof,
     settings,
-    ...(T0.third_party ? { third_party: cl(T0.third_party) } : {}),
+    ...(tpTop ? { third_party: tpTop } : {}),
     created_date: T0.created_date || now,
     modified_date: now,
     attributes: [
@@ -637,6 +649,9 @@ function fromGCS(S, j) {
   const d = blank();
   const P = j.profile || {};
   // все, что приложению не нужно, но нужно GCS и gmentor при обратной загрузке
+  // id расы и класса АвПП из файла (third_party.vtt.origin): сверка по ним идет раньше меток и названий
+  const io = ((j.third_party || {}).vtt || {}).origin;
+  if (io && (io.race || io.cls)) d.avppIds = { race: String(io.race || ''), cls: String(io.cls || '') };
   d.gcsTop = {
     id: j.id,
     created_date: j.created_date,

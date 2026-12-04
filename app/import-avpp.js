@@ -73,6 +73,11 @@ function detect(SA, d, name = '') {
       }
       return out;
     };
+  // id расы и класса из файла (gmentor: vtt_race и vtt_class в профиле; GCS: third_party.vtt.origin) — надежнее меток: остаются,
+  // даже если все записи шаблона удалены или переименованы
+  const ids = d.avppIds || {},
+    idRace = ids.race && X.races.find(r => r.id === ids.race),
+    idCls = ids.cls && X.classes.find(k => k.id === ids.cls);
   const T = keysOf(flat(d.traits)),
     Sk = skillKeys(flat(d.skills)),
     Sp = spellKeys(flat(d.spells)),
@@ -81,8 +86,9 @@ function detect(SA, d, name = '') {
   let race = null,
     raceStrong = false,
     raceBy = '';
+  if (idRace) ((race = idRace), (raceStrong = true), (raceBy = 'id расы в файле'));
   // 1) явная метка расы
-  {
+  if (!race) {
     const m = [...byTag(X.races, 'race')].sort((p, q) => q[1] - p[1]);
     if (m.length && (m.length === 1 || m[0][1] > m[1][1])) ((race = m[0][0]), (raceStrong = true), (raceBy = 'метка «Раса»'));
   }
@@ -103,6 +109,15 @@ function detect(SA, d, name = '') {
     // в имени профиля «АвПП раса — Дворф»
     if (!race && /авпп раса/.test(nm)) race = X.races.find(r => nm.includes(norm(r.name))) || null;
   }
+  if (idCls)
+    return {
+      race: race ? race.id : '',
+      raceName: race ? race.name : '',
+      cls: idCls.id,
+      clsName: idCls.name,
+      cands: [],
+      evidence: { race: race ? raceBy || 'черты расы' : '', cls: 'id класса в файле' },
+    };
   // класс: сначала метка на записях; одна преобладающая — класс определен, равные — на выбор
   const ct = [...byTag(X.classes, 'cls')].sort((p, q) => q[1] - p[1]);
   if (ct.length) {
@@ -152,6 +167,7 @@ function detect(SA, d, name = '') {
 function apply(SA, d, det, pick = '') {
   const X = ((SA || {}).lib || {}).setting;
   if (!X || !det) return d;
+  delete d.avppIds; // id из файла использованы при определении: дальше их хранит d.origin
   const cls = det.cls || pick;
   d.origin = { ...(d.origin || {}), ...(det.race ? { race: det.race } : {}), ...(cls ? { cls } : {}) };
   const R = X.races.find(r => r.id === det.race),

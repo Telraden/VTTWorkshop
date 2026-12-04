@@ -25,7 +25,11 @@ const { chromium } = require('playwright');
       Mg = X.classes.find(k => k.name === 'Маг');
     const d = { total: 150, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: [], origin: { race: Rc.id, cls: K.id } };
     GURPS4.applyOrigin(SA, d);
-    const xml = GURPS4.toGMX(SA, { name: 'Х', data: JSON.parse(JSON.stringify(d)), facts: [] });
+    // здесь проверяются метки: id профиля (vtt_race, vtt_class) убираем, их проверяет hk2
+    const xml = GURPS4.toGMX(SA, { name: 'Х', data: JSON.parse(JSON.stringify(d)), facts: [] }).replace(
+      /<vtt_(race|class)>[^<]*<\/vtt_(race|class)>/g,
+      ''
+    );
     const det = (x, nm = '') => GURPS4.avppDetect(SA, GURPS4.fromGMX(SA, x).data, nm);
     const tagged = det(xml);
     // метка сильнее названий: имена воина, метки мага
