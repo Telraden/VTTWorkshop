@@ -107,7 +107,9 @@
 | `tpl.js` | `util.js`, `tpl-editor.js` | `app.js` |
 | `cal-calc.js` | — | — |
 | `campaign.js` | `util.js`, `tpl.js`, `cal-calc.js` | `lore.js` |
-| `sheet.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js` | — |
+| `sheet-widgets.js` | `util.js`, `icons.js`, `engine-fom2.js`, `campaign.js` | — |
+| `sheet-cards.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `sheet-widgets.js` | — |
+| `sheet.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js`, `sheet-widgets.js`, `sheet-cards.js` | — |
 | `gurps-bs.js` | — | — |
 | `engine-gurps.js` | `util.js`, `gurps-bs.js` | `conds.js` |
 | `gurps-gcs.js` | `util.js`, `engine-gurps.js` | — |
@@ -174,7 +176,12 @@
 | `party-money.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
 | `travel-supply.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
-| `attack.js` | `attack-gurps.js`, `attack-d20.js`, `attack-blast.js`, `attack-hurt.js`, `attack-util.js`, `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
+| `attack-util.js` | `util.js` | — |
+| `attack-hurt.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js` | — |
+| `attack-blast.js` | `engine-gurps.js`, `conds.js`, `combat.js`, `table-state.js`, `attack-util.js` | `systems.js` |
+| `attack-d20.js` | `util.js`, `light-fx.js`, `conds.js`, `combat.js`, `attack-util.js` | `turn-act.js` |
+| `attack-gurps.js` | `util.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `attack-util.js` | `avpp-schools.js`, `turn-act.js` |
+| `attack.js` | `util.js`, `engine-fom2.js`, `engine-gurps.js`, `light-fx.js`, `conds.js`, `combat.js`, `token-side.js`, `table-state.js`, `table-pop.js`, `attack-util.js`, `attack-hurt.js`, `attack-blast.js`, `attack-d20.js`, `attack-gurps.js` | `avpp-schools.js`, `spell-fx.js`, `turn-act.js`, `table.js`, `systems.js` |
 | `table-vision.js` | `util.js`, `table-state.js`, `gurps-light.js`, `table-facing.js` | `conds.js`, `item-light.js`, `systems.js` |
 | `table-ruler.js` | `util.js`, `combat.js`, `table-state.js` | — |
 | `table-zones.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `man-pick.js`, `systems.js`, `quick.js`, `chat.js`, `sound.js`, `rtables.js` |
@@ -426,7 +433,7 @@
 
 - Установка на Windows: установщик и приложение проверяются под Electron на Linux; запуск установщика на Windows проверяет пользователь.
 - `mass.js` разобран 29.11.2026 (см. таблицу модулей). `attack.js` разобран 04.12.2026: ветки по системам и крупные шаги вынесены в `attack-gurps.js`, `attack-d20.js`, `attack-blast.js`, `attack-hurt.js`, `attack-util.js` (1,8 тыс. строк → 1,2 тыс.); функции получают контекст атаки `c` и общее состояние `s` (`dmg`, `track`, `exScat`, …), после вызова `attack()` забирает значения из `s`. Помощники стола (`tc`, `cell`, `mapCover`, …) передаются в `c.h`. Осталось в `attack.js` (~1,2 тыс. строк): сама `attack()` (подготовка, боезапас, финт, запись журнала), цель и окружение (`targetCalc`, `mapCover`, `mapFlank`, `targetBox`, `attackPop`), боезапас (`ammoLines`, `reloadDone`, `swapMag`), журнал и отмена (`undoAttack`, `atkHist`, `fateAdjust`, `atkLogHTML`). Следующие шаги: `attack-target.js`, `attack-ammo.js`, `attack-log.js` как части фабрики с параметром `T`. Самые большие из оставшихся — `attack.js` и `sheet.js` (разбор `sheet.js` идет отдельно).
-  - `sheet.js` → `sheet-widgets.js` (словарь виджетов листа FoM2, строки ~94–480), `sheet-cards.js` (карточки атак и предметов и раскладка `cardsTemplate`, ~480–740); в `sheet.js` остаются `bind`, `render`, `onClick`, `onInput` и общее состояние листа (передается объектом, как `M` в массовом бою).
+  - `sheet.js` разобран (0.042b): `sheet-widgets.js` — общее состояние листа FoM2 (`S`, `C`, `D`, `save`, `rerender`, `blank`, `editing` — живые экспортируемые переменные, меняются только через `bind` и `setEditing`), значки и вспомогательные строки, словарь частей `P` и блоков `B`, карточки `atkCard` и `itemCard` (их зовет `B`, поэтому они здесь, а не в карточках); `sheet-cards.js` — `blockDefs`, `part` и `cardsTemplate`; в `sheet.js` остались `render`, `onClick`, `onInput` (376 строк вместо 1100). Поведение, тексты и разметка не менялись.
 
 ## Вкладки, окна, сочетания клавиш, токен партии (0.034a)
 - `tabs.js` — вкладки. Вкладка — снимок навигации (`navSnap()` из `app.js`, для лора и хроники уточняется через `Lore.where()` и `Chron.where()`) плюс своя история «назад/вперед» (подменяет массивы `NAV.back/fwd` при переключении). `go()` в конце зовет `Tabs.sync()`, переключение идет через `navTo()`. Группы: `{ id, name, color, fold }`, у вкладки поле `g`; `normalize()` держит вкладки группы подряд. Главное окно хранит вкладки в `localStorage['vtt-tabs']`; окно, открытое из вкладки (`?tab=<JSON>`: один снимок или `{ multi, group }`), свои вкладки не сохраняет.
