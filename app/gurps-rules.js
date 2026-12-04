@@ -69,6 +69,21 @@ const parseLevelName = nm => {
   if (m) return { base: m[1].trim(), spec: '', lv: Number(m[2]) };
   return null;
 };
+// английские названия ресурсов и школ в скобках уровневых черт АвПП (WoW): в экспорте gmentor ключ записи целиком английский
+const SPEC_EN = {
+  Мана: 'Mana',
+  Ярость: 'Rage',
+  Природа: 'Nature',
+  Свет: 'Light',
+  Стихии: 'Elements',
+  Концентрация: 'Focus',
+  Кураж: 'Energy',
+  Водоворот: 'Maelstrom',
+  'Сила Света': 'Holy Power',
+  'Украденная мана': 'Stolen Mana',
+  'Осколки души': 'Soul Shards',
+  'Свет, Тьма или Послушание': 'Holy, Shadow or Discipline',
+};
 const libTrait = (S, en) => ((S.lib || {}).traits || []).find(x => x.name === en);
 function levelTrait(S, t, tpl, from) {
   const pr = parseLevelName(t.name);
@@ -83,7 +98,7 @@ function levelTrait(S, t, tpl, from) {
   const tags = (L.tags || []).filter(x => !/^(Раса|Класс): /.test(x));
   return Object.assign(o, {
     id: uid(),
-    name: pr.spec ? `${L.name} (${pr.spec})` : L.name,
+    name: pr.spec ? `${L.name} (${SPEC_EN[pr.spec] || pr.spec})` : L.name,
     en: L.name,
     ru: pr.spec ? `${pr.base} (${pr.spec})` : pr.base,
     levels: pr.lv,
@@ -161,7 +176,7 @@ function applyOrigin(S, d) {
     levelTrait(S, t, tpl, from) || {
       id: uid(),
       name: t.name,
-      ...(enOf(S, t.name) ? { en: enOf(S, t.name) } : {}),
+      ...(t.en || enOf(S, t.name) ? { en: t.en || enOf(S, t.name) } : {}),
       base_points: t.pts,
       tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
       local_notes: t.text || '',
@@ -186,7 +201,19 @@ function applyOrigin(S, d) {
   if (R) {
     R.traits.forEach(t => d.traits.push(trait(t, 'race', 'Раса: ' + R.name)));
     const op = R.options && R.options.items[Number(o.opt || 0)];
-    if (op) d.traits.push(trait({ name: `${R.options.title}: ${op.name}`, pts: op.pts, text: op.text }, 'race', 'Раса: ' + R.name));
+    if (op)
+      d.traits.push(
+        trait(
+          {
+            name: `${R.options.title}: ${op.name}`,
+            ...(op.en ? { en: `${R.options.en || R.options.title}: ${op.en}` } : {}),
+            pts: op.pts,
+            text: op.text,
+          },
+          'race',
+          'Раса: ' + R.name
+        )
+      );
   }
   if (K) {
     K.traits.forEach(t => d.traits.push(trait(t, 'class', 'Класс: ' + K.name)));

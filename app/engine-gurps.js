@@ -181,6 +181,7 @@ const GURPS4 = (() => {
           ...(X.ctraits || []).map((c, i) => ({
             id: 'sc-' + i,
             name: c.name,
+            ...(c.en ? { en: c.en } : {}),
             ...(c.base_points != null ? { base_points: c.base_points } : {}),
             ...(c.can_level ? { can_level: true, points_per_level: c.points_per_level, levels: 1 } : {}),
             ...(c.mods ? { mods: c.mods.map(m => ({ ...m })) } : {}),
