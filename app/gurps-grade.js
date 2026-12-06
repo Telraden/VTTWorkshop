@@ -202,7 +202,9 @@ const GR = {
             (x.full || x.name) + (x.for ? ' — ' + x.for : '') + (x.mult ? ' · цена ×' + String(x.mult).replace('.', ',') : '')
           )}">${esc(x.name)}</button>`
       )
-      .join('')}</span><label class="gr-m"><span class="gr-l">Материал</span><select data-grm="1">${T.materials
+      .join(
+        ''
+      )}</span><label class="gr-m"><span class="gr-l">Материал</span>${(M0 => (M0 && M0.icon ? `<img class="g-ic g-art" src="${esc(M0.icon)}" alt="">` : ''))(T.materials.find(x => x.id === SEL.m))}<select data-grm="1">${T.materials
       .map(
         x =>
           `<option value="${x.id}"${SEL.m === x.id ? ' selected' : ''}>${esc(x.name)}${x.mult && x.mult !== 1 ? ' ×' + String(x.mult).replace('.', ',') : ''}</option>`

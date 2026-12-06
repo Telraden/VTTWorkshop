@@ -38,6 +38,30 @@ const st = { q: '', tools: 'auto', buy: false, add: '' };
 let ctx = null;
 
 // профессии сеттинга (и второстепенные), которые есть у персонажа
+// значки профессий из пакета v1.22b: русское имя -> файл в systems/avpp/art/crafts
+const PROF_ART = {
+  Травничество: 'herbalism',
+  'Горное дело': 'mining',
+  'Снятие шкур': 'skinning',
+  Алхимия: 'alchemy',
+  'Кузнечное дело': 'blacksmithing',
+  Кожевничество: 'leatherworking',
+  'Портняжное дело': 'tailoring',
+  'Инженерное дело': 'engineering',
+  'Наложение чар': 'enchanting',
+  'Ювелирное дело': 'jewelcrafting',
+  Кулинария: 'cooking',
+  'Первая помощь': 'first-aid',
+  'Рыбная ловля': 'fishing',
+  Знахарь: 'herb-lore',
+  Тауматология: 'thaumatology',
+  'Торговое дело': 'trade',
+  'Верховая езда': 'riding',
+  Яды: 'poisons',
+  Взлом: 'lockpicking',
+};
+const profIco = ru =>
+  PROF_ART[ru] ? `<img class="g-ic g-art" src="systems/avpp/art/crafts/${PROF_ART[ru]}.webp" alt="" loading="lazy">` : '';
 function profsOf(S, D) {
   const X = (S.lib || {}).setting || {},
     P = new Map((X.profs || []).map(p => [p.en, p.name]));
@@ -153,7 +177,7 @@ function html(S, D, c) {
           `${esc(p.ru)}: ${toolsOf(S, p.en).some(n => have(D, n) > 0) ? 'инструменты есть' + (st.tools === 'auto' && toolGradeKey(D, toolsOf(S, p.en)) !== 'basic' ? ' (' + (toolGradeKey(D, toolsOf(S, p.en)) === 'good' ? 'хорошие +1' : 'отличные +2') + ')' : '') : 'нет (' + esc(toolsOf(S, p.en).join(' или ')) + ') — −5'}`
       )
       .join('; ')}</p>
-    <div class="cf-profs">${P.map(p => `<span class="cf-p"><b>${esc(p.ru)}</b> ${tierName(p.tier)} · ${p.lvl}</span>`).join('')}</div>
+    <div class="cf-profs">${P.map(p => `<span class="cf-p">${profIco(p.ru)}<b>${esc(p.ru)}</b> ${tierName(p.tier)} · ${p.lvl}</span>`).join('')}</div>
     <div class="row gap cf-opts"><label class="f sm">Качество<select data-cfq="1">${QUAL.map(
       ([k, n, m]) => `<option value="${k}"${st.q === k ? ' selected' : ''}>${n}${m ? ' (' + m + ')' : ''}</option>`
     ).join('')}</select></label><label class="f sm">Инструменты<select data-cft="1">${TOOLS.map(

@@ -1168,6 +1168,9 @@ const GURPS4 = (() => {
     const I = (S.lib || {}).icons || {},
       n = String((x && x.name) || ''),
       v = I[kind + '|' + n] || I[kind + '|' + n.split(' (')[0]];
+    // рисунок предмета АвПП из пакета v1.22b — свой, главнее общих цветных значков
+    if (x && kind === 'e' && /^systems\/avpp\/art\/items\/.+\.webp$/.test(x.icon || ''))
+      return `<img class="g-ic g-art" src="${x.icon}" alt="" loading="lazy">`;
     // новый цветной рисунок (расходники по виду и ступени, материалы, рецепты, наборы мастеров) главнее собственного значка предмета
     if (x && x.icon && kind === 'e' && ART_HAVE) {
       const art = itemArt([x.name || '', x.ru || ''].join(' | '));
@@ -2746,7 +2749,7 @@ GURPS4.diffRu = s => {
     .toLowerCase()
     .split('/');
   if (!d) return a ? GURPS4.DNAME[a] || a.toUpperCase() : '';
-  return;
+  return `${GURPS4.ANAME[a] || a.toUpperCase()}/${GURPS4.DNAME[d] || d.toUpperCase()}`;
 };
 
 // фон листа по классу и расе (АвПП): assets/sheet-bg/class-<имя>.webp, затем race-<имя>.webp; нет файла — фона нет
