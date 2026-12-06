@@ -530,7 +530,7 @@ const GSheet = (() => {
         <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div>${moveModes(c)}<div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
         <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол" title="Бросить урон укола">${c.thr}</button> · замах \
         <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах" title="Бросить урон замаха">${c.sw}</button></b></div>\
-        </div>${ED() ? ovBlock(c) : ovNote(c)}</section>`;
+        </div>${reactLine()}${ED() ? ovBlock(c) : ovNote(c)}</section>`;
     },
     points: () => {
       if (blank)
@@ -1397,6 +1397,49 @@ const GSheet = (() => {
             )
             .join(''),
   };
+  // Внешность (Basic Set, с. 21): включенный уровень задает поправку к реакции. [для всех, наибольшая]: Красивый +4 у тех, кого привлекает ваш пол, +2 у остальных;
+  // «Андрогинный», «Внушительный» и «Универсальный» дают одну плоскую поправку (+3, +4, +5)
+  const APPEAR = [
+    [/^Horrific/, [-6, -6]],
+    [/^Monstrous/, [-5, -5]],
+    [/^Hideous/, [-4, -4]],
+    [/^Ugly/, [-2, -2]],
+    [/^Unattractive/, [-1, -1]],
+    [/^Attractive/, [1, 1]],
+    [/^(Very Handsome|Very Beautiful)/, [2, 6], 4],
+    [/^(Handsome|Beautiful)/, [2, 4], 3],
+    [/^Transcendent/, [2, 8], 5],
+  ];
+  function appearReact(t) {
+    const on = (t.mods || []).filter(m => m.on).map(m => String(m.name || '')),
+      lv = on.map(nm => APPEAR.find(a => a[0].test(nm))).find(Boolean);
+    if (!lv) return [0, 0];
+    const flat = on.some(nm => /Androgynous|Impressive|Universal/.test(nm)) && lv[2] ? lv[2] : null;
+    return flat != null ? [flat, flat] : lv[1];
+  }
+  // «Модификатор реакции: +1 от Appearance, −2 от Social Stigma = −1» — как на листе GCS: сумма поправок реакции из черт (reaction_bonus)
+  function reactLine() {
+    const L = [];
+    (D.traits || []).forEach(t => {
+      if (t.disabled) return;
+      let n = 0,
+        hi = 0;
+      (t.features || []).forEach(f => {
+        if (f.type === 'reaction_bonus') n += (Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1);
+      });
+      hi = n;
+      if (t.name === 'Appearance') {
+        const ap = appearReact(t);
+        n = ap[0];
+        hi = ap[1];
+      }
+      if (n || hi) L.push([G.ruName(S, 't', t) || t.name, n, hi]);
+    });
+    if (!L.length) return '';
+    const tot = L.reduce((m, x) => m + x[1], 0),
+      top = L.reduce((m, x) => m + x[2], 0);
+    return HTM`<p class="g-react small" title="Поправки к броску реакции из черт (Basic Set, с. 560); условные — в блоке «Условные модификаторы и реакции»">Модификатор реакции: ${L.map(([nm, n, hi]) => `${sign(n)}${hi !== n ? ' (до ' + sign(hi) + ')' : ''} от ${esc(nm)}`).join(', ')} <b>= ${sign(tot)}${top !== tot ? ' (до ' + sign(top) + ')' : ''}</b></p>`;
+  }
   // условные модификаторы и реакции из черт (данные GCS): клик кладет поправку в корзину к следующему броску
   function cmods() {
     const L = [];
