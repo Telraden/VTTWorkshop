@@ -109,6 +109,8 @@ const Lore = (() => {
   //   (у страниц комплекта время правки — ровно полночь, правка в приложении ставит настоящее время), и добавляются новые;
   //   свои страницы и свои правки остаются.
   const STD_AUTO = ['tes', 'wow', 'touhou', 'dnd', 'pf'];
+  // АвПП ставится по требованию (stdBook), сам не появляется, но у уже поставленного страницы обновляются по rev
+  const STD_UPD = ['avpp'];
   const untouched = p => /T00:00:00(\.000)?Z$/.test(String(p.updated || ''));
   let stdMark = false,
     stdVer = '';
@@ -120,7 +122,7 @@ const Lore = (() => {
     if (mark.seeded && ver && mark.ver === ver && !navigator.webdriver && !localStorage.getItem('vtt-lore-resync')) return false;
     stdVer = ver;
     let changed = false;
-    for (const k of STD_AUTO) {
+    for (const k of [...STD_AUTO, ...STD_UPD]) {
       let j;
       try {
         j = await api.assetJson('lore/' + k + '.json');
@@ -131,6 +133,7 @@ const Lore = (() => {
       const rev = Number(j.rev) || 1,
         b = db.books.find(x => x.std === k);
       if (!b) {
+        if (STD_UPD.includes(k)) continue;
         // автопроверки (Playwright) начинают с пустого лора: ставим справочники только по их просьбе (vtt-test-std)
         if (mark.seeded || (navigator.webdriver && !localStorage.getItem('vtt-test-std'))) continue;
         const nb = { id: uid(), std: k, stdRev: rev, name: j.name, kind: j.kind || 'setting', desc: j.desc, cats: j.cats, pages: j.pages };
