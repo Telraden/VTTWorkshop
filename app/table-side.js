@@ -135,7 +135,7 @@ function makeSide(T) {
     const name = id => (all.find(c => c.id === id) || TS.chars[id] || {}).name || 'Персонаж';
     const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем — в центр карты">${icon('u-party-stash')}Токен</button></span></div>${
       P.members.length
-        ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" title="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
+        ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(all.find(c => c.id === id) || TS.chars[id]) : ''}${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" title="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
         : '<p class="small muted">В партии никого: «+ в партию» у персонажа ниже.</p>'
     }<small class="muted">Общий инвентарь: ${P.stash.length} ${P.stash.length === 1 ? 'вещь' : 'вещей'} (открывается с токена партии)</small></div>`;
     return HTM`<h3>Персонажи</h3>${party}${Dir.html('actors', {
@@ -204,7 +204,7 @@ function makeSide(T) {
   }
   const HTML_ACTOR = (c, pic, here, sys, ini, inParty) =>
     HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" title="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
-      <span class="ava">${pic ? `<img src="${esc(pic)}" alt="">` : ini(c.name)}</span><span class="tb-an"><b>${esc(c.name || 'Без имени')}</b><small class="muted">${esc(sys)}${
+      <span class="ava">${pic ? `<img src="${esc(pic)}" alt="">` : ini(c.name)}</span><span class="tb-an"><b>${esc(c.name || 'Без имени')}</b><small class="muted">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(c) : ''}${esc(sys)}${
         here ? ' · на сцене' : ''
       }</small></span></button>\
       <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" title="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\

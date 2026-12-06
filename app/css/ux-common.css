@@ -254,3 +254,12 @@ body.mat .jp {
 .imo-s li.ch b {
   color: #6fb7d8;
 }
+
+/* значки АвПП: малый значок класса рядом с именем и монеты фракции (art/classes/s*, art/money) */
+.ico.av-cls { width: 1.1rem; height: 1.1rem; margin-right: .3rem; vertical-align: -.2em; flex: none; image-rendering: auto; }
+.ico.av-cls-h { width: 1.5rem; height: 1.5rem; vertical-align: -.2em; }
+.tb-ct-i .ico.av-cls { margin-right: .15rem; }
+.mns-cls { display: inline-flex; align-items: center; flex: none; margin-left: .35rem; }
+.mns-cls:empty { display: none; }
+.mns-cls .ico.av-cls { margin: 0; width: 1.25rem; height: 1.25rem; }
+.coin.coin-art { background: none; box-shadow: none; border-radius: 0; object-fit: contain; width: 1.5rem; height: 1.5rem; }

@@ -417,7 +417,7 @@ const GSheet = (() => {
             ? `<div class="w-name-blank"><small>Имя</small>${line('name', 'big')}</div>`
             : ED()
               ? `<input class="ed-name" data-gen="name" value="${esc(C.name || '')}" placeholder="Имя">`
-              : `<h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>`
+              : `<h1 class="w-h1">${G.avClassIco ? G.avClassIco(C, 'ico av-cls av-cls-h') : ''}${esc(C.name || 'Без имени')}</h1>`
         }
       \
         <div class="facts">${

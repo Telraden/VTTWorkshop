@@ -287,7 +287,14 @@ const GURPS4 = (() => {
         ? GURPS4.Purse.html(S, d, label)
         : HTM`<label class="f g-money">${label}, $<input type="number" min="0" step="0.01" data-gmoney value="${v}"></label>`;
     const c = Math.round(v * 100),
-      part = [Math.floor(c / 10000), Math.floor((c % 10000) / 100), c % 100];
+      part = [Math.floor(c / 10000), Math.floor((c % 10000) / 100), c % 100],
+      // монеты фракции расы персонажа (art/money): Альянс или Орда; без фракции — прежние нарисованные монеты
+      R = (((S.lib || {}).setting || {}).races || []).find(r => r.id === (d.origin || {}).race),
+      fac = R ? { Альянс: 'alliance', Орда: 'horde' }[R.faction] : '',
+      coinIc = k =>
+        fac
+          ? `<img class="coin coin-art" src="systems/avpp/art/money/${fac}-${{ g: 'gold', s: 'silver', m: 'copper' }[k]}.webp" alt="">`
+          : `<span class="coin ${k}" aria-hidden="true"></span>`;
     return HTM`<div class="f g-money g-coins"><span>${label}</span><div class="row gap">${[
       ['g', 'золото', 'з'],
       ['s', 'серебро', 'с'],
@@ -295,7 +302,7 @@ const GURPS4 = (() => {
     ]
       .map(
         ([k, n, sh], i) =>
-          `<label class="g-coin" title="${n}"><span class="coin ${k}" aria-hidden="true"></span><input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
+          `<label class="g-coin" title="${n}">${coinIc(k)}<input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
       )
       .join('')}</div><small class="muted">1з = 100с, 1с = 100м; при покупке монеты пересчитываются сами</small></div>`;
   };
@@ -2750,6 +2757,16 @@ GURPS4.diffRu = s => {
     .split('/');
   if (!d) return a ? GURPS4.DNAME[a] || a.toUpperCase() : '';
   return `${GURPS4.ANAME[a] || a.toUpperCase()}/${GURPS4.DNAME[d] || d.toUpperCase()}`;
+};
+
+// малый значок класса АвПП персонажа (art/classes/s0…s9, одноцветный при настройке «Иконки»): мини-лист, трекер, партия, списки.
+// Порядок классов — как в app/systems/avpp/lib/avpp.json (classes[]); у других систем и без класса — пустая строка
+GURPS4.AV_CLASSES = ['воин', 'паладин', 'охотник', 'разбойник', 'жрец', 'шаман', 'маг', 'чернокнижник', 'друид', 'разрушитель-чар'];
+GURPS4.AV_CLASS_RU = ['Воин', 'Паладин', 'Охотник', 'Разбойник', 'Жрец', 'Шаман', 'Маг', 'Чернокнижник', 'Друид', 'Разрушитель чар'];
+GURPS4.avClassIco = (c, cls = 'ico av-cls') => {
+  // полный персонаж (data.origin) или строка списка (peek.acls)
+  const i = c && c.system === 'avpp' ? GURPS4.AV_CLASSES.indexOf(((c.data || {}).origin || {}).cls || (c.peek || {}).acls) : -1;
+  return i < 0 ? '' : icoTag(`systems/avpp/art/classes/c${i}.webp`, cls, ` title="${GURPS4.AV_CLASS_RU[i]}"`);
 };
 
 // фон листа по классу и расе (АвПП): assets/sheet-bg/class-<имя>.webp, затем race-<имя>.webp; нет файла — фона нет

@@ -803,6 +803,7 @@ app.whenReady().then(() => {
             cls: Array.isArray(d.hist) ? [...new Set(d.hist.map(h => h && h.cls).filter(Boolean))] : d.cls ? [d.cls] : [],
             race: d.species || d.anc || d.race || (d.origin && d.origin.race) || '',
             pts: Number(d.total) || 0,
+            acls: (d.origin && d.origin.cls) || '',
           }))(j.data || {}),
           wiz: !!j.wiz,
           // копия персонажа из сетевой игры: хранится у ведущего

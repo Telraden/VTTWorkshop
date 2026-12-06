@@ -170,7 +170,7 @@ function hostHtml() {
     <details class="net-more"><summary>Разрешения для всех игроков</summary>${permChips(def, '')}\
     <p class="muted small">Галочки у игрока выше меняют разрешения только ему. Разрешения запоминаются до следующей игры.</p></details>
     <h3>Партия</h3>
-    <p class="small">${hp.members.length ? hp.members.map(m => esc(m.name)).join(', ') : '<span class="muted">В партии пока никого.</span>'}</p>
+    <p class="small">${hp.members.length ? hp.members.map(m => (G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco({ system: m.system, peek: { acls: m.acls } }) : '') + esc(m.name)).join(', ') : '<span class="muted">В партии пока никого.</span>'}</p>
     <p class="muted small">Общий инвентарь: ${hp.stash.length ? hp.stash.map(x => esc(x.name) + (x.qty > 1 ? ' ×' + x.qty : '')).join(', ') : 'пусто'}. Положить, взять и убрать участника можно на столе — у токена «Партия».</p></section>`;
 }
 // что видят игроки: участники партии по именам и общий инвентарь (без лишних полей предметов)
@@ -181,7 +181,7 @@ async function hostPartyState() {
       await Promise.all(
         p.members.map(id =>
           api.charLoad(id).then(
-            c => (c ? { id, name: c.name || 'Без имени', system: c.system } : null),
+            c => (c ? { id, name: c.name || 'Без имени', system: c.system, acls: ((c.data || {}).origin || {}).cls || '' } : null),
             () => null
           )
         )

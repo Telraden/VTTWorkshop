@@ -183,7 +183,8 @@ const avMono = () => {
 const avIco = src =>
   avMono() ? String(src || '').replace(/systems\/avpp\/art\/(races|classes|factions)\//, 'systems/avpp/art/mono/$1/') : src;
 // малый значок класса АвПП (48 px, art/classes/s0…s9) — там, где значок мелкий (обычный .ico); крупные места берут c0…c9
-const avSmall = (src, cls) => (cls === 'ico' ? String(src || '').replace(/(systems\/avpp\/art\/classes\/)c(\d)\.webp/, '$1s$2.webp') : src);
+const avSmall = (src, cls) =>
+  /(^|\s)ico(\s|$)/.test(cls) ? String(src || '').replace(/(systems\/avpp\/art\/classes\/)c(\d)\.webp/, '$1s$2.webp') : src;
 const icoTag = (src0, cls = 'ico', more = '') => {
   const src = avIco(avSmall(src0, cls));
   return icoTag0(src, cls, more);

@@ -804,6 +804,11 @@ function makePanels(T) {
                 .toUpperCase()
             )}</span>`;
       },
+      // малый значок класса АвПП у персонажа токена
+      ci = t => {
+        const ch = t && t.charId && chars[t.charId];
+        return ch && G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(ch) : '';
+      },
       ib = (k, id, ic, title, on = false) =>
         `<button type="button" class="x${on ? ' on' : ''}" data-${k}="${id}" title="${title}" aria-label="${title}">${ic}</button>`;
     // как трекер Foundry: сверху раунд и броски, строка — портрет, имя, значки и инициатива, внизу — ходы и раунды
@@ -820,7 +825,7 @@ function makePanels(T) {
             act = r.mem.some(m => m.tid === C.active),
             my = mineRow(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${down(r) ? ' down' : ''}${my ? ' mine' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><span class="tb-ct-nm">${esc(nm)}</span>${my && !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''}<div class="tb-ct-i">${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div></div><div class="tb-ct-v">${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${down(r) ? ' down' : ''}${my ? ' mine' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><span class="tb-ct-nm">${esc(nm)}</span>${my && !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div></div><div class="tb-ct-v">${
             r.init == null || r.init === ''
               ? my
                 ? ib('tcroll', r.tid, icon('dice'), 'Бросок инициативы')
@@ -846,7 +851,7 @@ function makePanels(T) {
             act = r.mem.some(m => m.tid === C.active),
             dn = down(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button><div class="tb-ct-i">${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button><div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
             C.mode === 'init' && act && !r.delayed
               ? ib('tcdelay', r.tid, '⏸', 'Отложить ход: ход переходит дальше, этот участник вступит, когда захочет')
               : ''
@@ -980,7 +985,7 @@ function makePanels(T) {
                   .slice(0, 2)
                   .join('')
                   .toUpperCase()
-              )}</span>${esc(c.name || 'Без имени')}</button></li>`
+              )}</span>${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(c) : ''}${esc(c.name || 'Без имени')}</button></li>`
           )
           .join('') || '<li class="muted">Нет персонажей</li>'
       }\
@@ -1092,7 +1097,7 @@ function makePanels(T) {
       M.length
         ? HTM`<ul class="tb-loot">${M.map(
             id =>
-              HTM`<li><span>${esc((chars[id] && chars[id].name) || 'Персонаж не на этой сцене')}</span>\
+              HTM`<li><span>${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(chars[id]) : ''}${esc((chars[id] && chars[id].name) || 'Персонаж не на этой сцене')}</span>\
                 <button type="button" class="btn ghost sm" data-tpmdel="${esc(id)}" title="Убрать из партии">Убрать</button></li>`
           ).join('')}</ul>`
         : '<p class="muted small">В партии пока никого. Игроки добавляют персонажей на экране «Сетевая игра», ведущий — здесь.</p>'

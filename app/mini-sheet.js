@@ -136,6 +136,7 @@ function makeMini(T) {
     if (!own) W.tab = 'desc';
     const el = W.el;
     el.querySelector('.mns-nm').textContent = (T.shownName ? T.shownName(t) : t.name) || 'Токен';
+    el.querySelector('.mns-cls').innerHTML = ch && G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(ch) : '';
     const pic = (ch && ch.portrait) || t.img || '';
     el.querySelector('.mns-pic').innerHTML = pic ? `<img src="${esc(pic)}" alt="">` : icon('character');
     el.querySelector('.mns-tabs').innerHTML = own
@@ -337,7 +338,7 @@ function makeMini(T) {
       el.setAttribute('aria-label', 'Мини-лист');
       el.style.width = Math.min(innerWidth - 16, Math.max(280, M.w || 380)) + 'px';
       el.style.height = Math.min(innerHeight - 16, Math.max(220, M.h || 520)) + 'px';
-      el.innerHTML = HTM`<header class="mns-h"><span class="qw-pic mns-pic"></span><b class="mns-nm"></b><span class="sp"></span>\
+      el.innerHTML = HTM`<header class="mns-h"><span class="qw-pic mns-pic"></span><b class="mns-nm"></b><span class="mns-cls"></span><span class="sp"></span>\
         <button type="button" class="x" data-mnsx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <div class="mns-tabs tkc-tabs" role="tablist" aria-label="Мини-лист"></div><div class="mns-b"></div><footer class="mns-f row gap"></footer>`;
       document.body.appendChild(el);
