@@ -287,14 +287,7 @@ const GURPS4 = (() => {
         ? GURPS4.Purse.html(S, d, label)
         : HTM`<label class="f g-money">${label}, $<input type="number" min="0" step="0.01" data-gmoney value="${v}"></label>`;
     const c = Math.round(v * 100),
-      part = [Math.floor(c / 10000), Math.floor((c % 10000) / 100), c % 100],
-      // монеты фракции расы персонажа (art/money): Альянс или Орда; без фракции — прежние нарисованные монеты
-      R = (((S.lib || {}).setting || {}).races || []).find(r => r.id === (d.origin || {}).race),
-      fac = R ? { Альянс: 'alliance', Орда: 'horde' }[R.faction] : '',
-      coinIc = k =>
-        fac
-          ? `<img class="coin coin-art" src="systems/avpp/art/money/${fac}-${{ g: 'gold', s: 'silver', m: 'copper' }[k]}.webp" alt="">`
-          : `<span class="coin ${k}" aria-hidden="true"></span>`;
+      part = [Math.floor(c / 10000), Math.floor((c % 10000) / 100), c % 100];
     return HTM`<div class="f g-money g-coins"><span>${label}</span><div class="row gap">${[
       ['g', 'золото', 'з'],
       ['s', 'серебро', 'с'],
@@ -302,7 +295,7 @@ const GURPS4 = (() => {
     ]
       .map(
         ([k, n, sh], i) =>
-          `<label class="g-coin" title="${n}">${coinIc(k)}<input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
+          `<label class="g-coin" title="${n}"><span class="coin ${k}" aria-hidden="true"></span><input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
       )
       .join('')}</div><small class="muted">1з = 100с, 1с = 100м; при покупке монеты пересчитываются сами</small></div>`;
   };
