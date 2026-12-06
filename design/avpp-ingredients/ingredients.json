@@ -1,0 +1,862 @@
+[
+ {
+  "ru": "Кусок кабанины",
+  "en": "Chunk of Boar Meat",
+  "wowRuName": "Кусок кабанины",
+  "wowItemId": 769,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=769",
+  "wowPriceCopper": 3,
+  "wowAhAvgBuyoutCopper": 98,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Жареное кабанье мясо"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Рулон льняной ткани",
+  "en": "Bolt of Linen Cloth",
+  "wowRuName": "Рулон льняной ткани",
+  "wowItemId": 2996,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=2996",
+  "wowPriceCopper": 40,
+  "wowAhAvgBuyoutCopper": 83,
+  "value": null,
+  "cur": "с",
+  "weight": "0.25 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Сумка"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Рулон рунической ткани",
+  "en": "Bolt of Runecloth",
+  "wowRuName": null,
+  "wowItemId": null,
+  "sourceUrl": null,
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": null,
+  "value": null,
+  "cur": "с",
+  "weight": "0.25 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Сумка из руноткани"
+  ],
+  "enSource": "наш перевод по смыслу, в поиске Wowhead по русскому имени не найден",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Малая ядовитая железа",
+  "en": "Small Venom Sac",
+  "wowRuName": "Малая ядовитая железа",
+  "wowItemId": 1475,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=1475",
+  "wowPriceCopper": 82,
+  "wowAhAvgBuyoutCopper": 916,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Противоядие"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Остротерн",
+  "en": "Briarthorn",
+  "wowRuName": "Остротерн",
+  "wowItemId": 2450,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=2450",
+  "wowPriceCopper": 25,
+  "wowAhAvgBuyoutCopper": 366,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Слабое лечебное зелье",
+   "Лечебное зелье"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Синячник",
+  "en": "Bruiseweed",
+  "wowRuName": "Синячник",
+  "wowItemId": 2453,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=2453",
+  "wowPriceCopper": 25,
+  "wowAhAvgBuyoutCopper": 299,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Лечебное зелье"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Жизнекорень",
+  "en": "Liferoot",
+  "wowRuName": "Жизнекорень",
+  "wowItemId": 3357,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3357",
+  "wowPriceCopper": 75,
+  "wowAhAvgBuyoutCopper": 587,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Большое лечебное зелье"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Кадгаров ус",
+  "en": "Khadgar's Whisker",
+  "wowRuName": "Кадгаров ус",
+  "wowItemId": 3358,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3358",
+  "wowPriceCopper": 175,
+  "wowAhAvgBuyoutCopper": 832,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Превосходное лечебное зелье"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Золотой сансам",
+  "en": "Golden Sansam",
+  "wowRuName": "Золотой сансам",
+  "wowItemId": 13464,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=13464",
+  "wowPriceCopper": 100,
+  "wowAhAvgBuyoutCopper": 483,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Крупное лечебное зелье"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Горный серебряный шалфей",
+  "en": "Mountain Silversage",
+  "wowRuName": "Горный серебряный шалфей",
+  "wowItemId": 13465,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=13465",
+  "wowPriceCopper": 150,
+  "wowAhAvgBuyoutCopper": 9930,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Крупное лечебное зелье",
+   "Эликсир мангуста"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Удавник",
+  "en": "Stranglekelp",
+  "wowRuName": "Удавник",
+  "wowItemId": 3820,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3820",
+  "wowPriceCopper": 100,
+  "wowAhAvgBuyoutCopper": 1425,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Зелье маны",
+   "Зелье свободы действий"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Снолист",
+  "en": "Dreamfoil",
+  "wowRuName": "Снолист",
+  "wowItemId": 13463,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=13463",
+  "wowPriceCopper": 100,
+  "wowAhAvgBuyoutCopper": 9496,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Крупное зелье маны"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Ледяной зев",
+  "en": "Icecap",
+  "wowRuName": "Ледяной зев",
+  "wowItemId": 13467,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=13467",
+  "wowPriceCopper": 250,
+  "wowAhAvgBuyoutCopper": 5131,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Крупное зелье маны"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Кровь Грома",
+  "en": "Gromsblood",
+  "wowRuName": "Кровь Грома",
+  "wowItemId": 8846,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=8846",
+  "wowPriceCopper": 250,
+  "wowAhAvgBuyoutCopper": null,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Эликсир великанов",
+   "Настой титанов"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Масло черноротика",
+  "en": "Blackmouth Oil",
+  "wowRuName": "Масло черноротика",
+  "wowItemId": 6370,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=6370",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": null,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Зелье свободы действий"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Бледнолист",
+  "en": "Fadeleaf",
+  "wowRuName": "Бледнолист",
+  "wowItemId": 3818,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3818",
+  "wowPriceCopper": 125,
+  "wowAhAvgBuyoutCopper": null,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Слабое зелье невидимости"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Дикий сталецвет",
+  "en": "Wild Steelbloom",
+  "wowRuName": "Дикий сталецвет",
+  "wowItemId": 3355,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3355",
+  "wowPriceCopper": 50,
+  "wowAhAvgBuyoutCopper": null,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Слабое зелье невидимости",
+   "Эликсир стойкости"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Масло каменного угря",
+  "en": "Stonescale Oil",
+  "wowRuName": "Масло каменного угря",
+  "wowItemId": 13423,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=13423",
+  "wowPriceCopper": 125,
+  "wowAhAvgBuyoutCopper": null,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Настой титанов"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Грубое взрывчатое вещество",
+  "en": "Rough Blasting Powder",
+  "wowRuName": "Грубое взрывчатое вещество",
+  "wowItemId": 4357,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=4357",
+  "wowPriceCopper": 4,
+  "wowAhAvgBuyoutCopper": 17,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Грубая динамитная шашка"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Железный слиток",
+  "en": "Iron Bar",
+  "wowRuName": "Железный слиток",
+  "wowItemId": 3575,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3575",
+  "wowPriceCopper": 200,
+  "wowAhAvgBuyoutCopper": 1360,
+  "value": null,
+  "cur": "с",
+  "weight": "1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Железная граната"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Тяжелое взрывчатое вещество",
+  "en": "Heavy Blasting Powder",
+  "wowRuName": "Тяжелое взрывчатое вещество",
+  "wowItemId": 4377,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=4377",
+  "wowPriceCopper": 150,
+  "wowAhAvgBuyoutCopper": 889,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Железная граната"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Ториевое устройство",
+  "en": "Thorium Widget",
+  "wowRuName": "Ториевое устройство",
+  "wowItemId": 15994,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=15994",
+  "wowPriceCopper": 2500,
+  "wowAhAvgBuyoutCopper": 8770,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Ториевая граната"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Ториевый слиток",
+  "en": "Thorium Bar",
+  "wowRuName": "Ториевый слиток",
+  "wowItemId": 12359,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=12359",
+  "wowPriceCopper": 600,
+  "wowAhAvgBuyoutCopper": 3226,
+  "value": null,
+  "cur": "с",
+  "weight": "1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Ториевая граната",
+   "Полевой ремонтный робот 74A"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Концентрированное взрывчатое вещество",
+  "en": "Dense Blasting Powder",
+  "wowRuName": "Концентрированное взрывчатое вещество",
+  "wowItemId": 15992,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=15992",
+  "wowPriceCopper": 250,
+  "wowAhAvgBuyoutCopper": 4456,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Ториевая граната"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Бронзовая трубка",
+  "en": "Bronze Tube",
+  "wowRuName": "Бронзовая трубка",
+  "wowItemId": 4371,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=4371",
+  "wowPriceCopper": 200,
+  "wowAhAvgBuyoutCopper": 752,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Точный прицел"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Нефрит",
+  "en": "Jade",
+  "wowRuName": "Нефрит",
+  "wowItemId": 1529,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=1529",
+  "wowPriceCopper": 700,
+  "wowAhAvgBuyoutCopper": 1783,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Точный прицел"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Цитрин",
+  "en": "Citrine",
+  "wowRuName": "Цитрин",
+  "wowItemId": 3864,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3864",
+  "wowPriceCopper": 800,
+  "wowAhAvgBuyoutCopper": 1115,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Точный прицел"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Мифриловая труба",
+  "en": "Mithril Tube",
+  "wowRuName": "Мифриловая труба",
+  "wowItemId": 10559,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=10559",
+  "wowPriceCopper": 750,
+  "wowAhAvgBuyoutCopper": 6672,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Сетемет",
+   "Гоблинские ракетные сапоги",
+   "Гномский уменьшитель"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Тенешелк",
+  "en": "Shadow Silk",
+  "wowRuName": "Тенешелк",
+  "wowItemId": 10285,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=10285",
+  "wowPriceCopper": 1000,
+  "wowAhAvgBuyoutCopper": 1049,
+  "value": null,
+  "cur": "с",
+  "weight": "0.25 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Сетемет"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Плотная паутина",
+  "en": "Thick Spider's Silk",
+  "wowRuName": "Плотная паутина",
+  "wowItemId": 4337,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=4337",
+  "wowPriceCopper": 750,
+  "wowAhAvgBuyoutCopper": 771,
+  "value": null,
+  "cur": "с",
+  "weight": "0.25 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Сетемет"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Твердое взрывчатое вещество",
+  "en": "Solid Blasting Powder",
+  "wowRuName": "Твердое взрывчатое вещество",
+  "wowItemId": 10505,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=10505",
+  "wowPriceCopper": 250,
+  "wowAhAvgBuyoutCopper": 2901,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Гоблинский саперный заряд",
+   "Сетемет"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Мифриловый слиток",
+  "en": "Mithril Bar",
+  "wowRuName": "Мифриловый слиток",
+  "wowItemId": 3860,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=3860",
+  "wowPriceCopper": 400,
+  "wowAhAvgBuyoutCopper": 2167,
+  "value": null,
+  "cur": "с",
+  "weight": "1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Гномский уменьшитель",
+   "Гоблинский транспортер (Прибамбасск)"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Кабельная система с плавкими предохранителями",
+  "en": "Fused Wiring",
+  "wowRuName": "Кабельная система с плавкими предохранителями",
+  "wowItemId": 7191,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=7191",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": 33900,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Полевой ремонтный робот 74A"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Первородная земля",
+  "en": "Elemental Earth",
+  "wowRuName": "Первородная земля",
+  "wowItemId": 7067,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=7067",
+  "wowPriceCopper": 400,
+  "wowAhAvgBuyoutCopper": 20680,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Полевой ремонтный робот 74A"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Первородный огонь",
+  "en": "Elemental Fire",
+  "wowRuName": "Первородный огонь",
+  "wowItemId": 7068,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=7068",
+  "wowPriceCopper": 400,
+  "wowAhAvgBuyoutCopper": 24856,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Полевой ремонтный робот 74A"
+  ],
+  "enSource": "Wowhead (заголовок страницы предмета)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Грубый камень",
+  "en": "Rough Stone",
+  "wowRuName": "Грубый камень",
+  "wowItemId": 2835,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=2835",
+  "wowPriceCopper": 2,
+  "wowAhAvgBuyoutCopper": 29,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Грубый точильный камень",
+   "Грубый утяжелитель"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Массивный камень",
+  "en": "Dense Stone",
+  "wowRuName": "Массивный камень",
+  "wowItemId": 12365,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=12365",
+  "wowPriceCopper": 250,
+  "wowAhAvgBuyoutCopper": 1412,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Плотный точильный камень",
+   "Плотный утяжелитель"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Семена клена",
+  "en": "Maple Seed",
+  "wowRuName": "Семена клена",
+  "wowItemId": 17034,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=17034",
+  "wowPriceCopper": 50,
+  "wowAhAvgBuyoutCopper": 582,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Малое волшебное масло",
+   "Малое масло маны"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Пыль иллюзий",
+  "en": "Illusion Dust",
+  "wowRuName": "Пыль иллюзий",
+  "wowItemId": 16204,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=16204",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": 1992,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Волшебное масло"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Огнецвет",
+  "en": "Firebloom",
+  "wowRuName": "Огнецвет",
+  "wowItemId": 4625,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=4625",
+  "wowPriceCopper": 250,
+  "wowAhAvgBuyoutCopper": 4413,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Волшебное масло"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Пыль духа",
+  "en": "Soul Dust",
+  "wowRuName": "Пыль духа",
+  "wowItemId": 11083,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=11083",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": 668,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Малое масло маны"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Ткань Скверны",
+  "en": "Felcloth",
+  "wowRuName": "Ткань Скверны",
+  "wowItemId": 14256,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=14256",
+  "wowPriceCopper": 2000,
+  "wowAhAvgBuyoutCopper": 28250,
+  "value": null,
+  "cur": "с",
+  "weight": "0.25 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Рулон луноткани"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Большая магическая субстанция",
+  "en": "Greater Magic Essence",
+  "wowRuName": "Большая магическая субстанция",
+  "wowItemId": 10939,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=10939",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": 1361,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Услуга: чары оружия +1 урона"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Малый светозарный осколок",
+  "en": "Small Radiant Shard",
+  "wowRuName": "Малый светозарный осколок",
+  "wowItemId": 11177,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=11177",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": 28473,
+  "value": null,
+  "cur": "с",
+  "weight": "0.1 kg",
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Услуга: чары сапог «малая скорость»"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Аквамарин",
+  "en": "Aquamarine",
+  "wowRuName": "Аквамарин",
+  "wowItemId": 7909,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=7909",
+  "wowPriceCopper": 1000,
+  "wowAhAvgBuyoutCopper": 3006,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Гоблинский транспортер (Прибамбасск)",
+   "Услуга: чары сапог «малая скорость»"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Простая субстанция Пустоты",
+  "en": "Lesser Nether Essence",
+  "wowRuName": "Простая субстанция Пустоты",
+  "wowItemId": 11174,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=11174",
+  "wowPriceCopper": null,
+  "wowAhAvgBuyoutCopper": 10345,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Услуга: чары сапог «малая скорость»"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "у предмета нет цены продажи торговцу в данных Wowhead; value не выведено: нет проверенных пар для пересчета (см. README)"
+ },
+ {
+  "ru": "Сфера Праведности",
+  "en": "Righteous Orb",
+  "wowRuName": "Сфера Праведности",
+  "wowItemId": 12811,
+  "sourceUrl": "https://www.wowhead.com/classic/ru/item=12811",
+  "wowPriceCopper": 20000,
+  "wowAhAvgBuyoutCopper": 379719,
+  "value": null,
+  "cur": "с",
+  "weight": null,
+  "grp": "Сырье и ремесло / Ингредиенты рецептов",
+  "usedIn": [
+   "Услуга: чары оружия «Рыцарь»"
+  ],
+  "enSource": "по памяти/смыслу, страница не открылась (проверка Wowhead)",
+  "note": "value не выведено: нет проверенных пар для пересчета (см. README)"
+ }
+]
