@@ -719,6 +719,8 @@ function buildAlly(S, id) {
     qlimit = Math.trunc((Number((X.rules || {}).qlimit) || -5) * pc),
     d = { total: budget, dlimit, qlimit, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: [], conds: [], allyOf: A.id };
   for (const k of ['st', 'dx', 'iq', 'ht']) d.attrs[k] = (A.attrs[k] || 10) - 10;
+  // атрибуты беса — расовые (цена шаблона), сниженная СЛ в предел личных недостатков не входит
+  d.tplAttr = { ally: { kind: 'race', attrs: { ...d.attrs } } };
   if (A.sm) d.sm = A.sm;
   d.raceName = A.name;
   const tags = A.tags || [],
@@ -749,6 +751,11 @@ function buildAlly(S, id) {
         tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
         local_notes: t.text || '',
       };
+    }
+    // недостатки шаблона беса — расовые (решение автора): в предел личных недостатков не входят
+    if (t.pts < 0) {
+      o.tpl = 'race';
+      o.tags = [...(o.tags || []).filter(x => !/^(Раса|Класс): /.test(x)), 'Раса: ' + A.name];
     }
     d.traits.push(o);
   }
