@@ -112,11 +112,18 @@ const bowOut = (e, w) => {
 };
 function bowTP(e, o) {
   const st = bowOf(e),
+    gr = e.grade && (e.grade.q || e.grade.m) ? { q: e.grade.q || '', m: e.grade.m || '' } : null,
     tp = o.third_party ? cl(o.third_party) : {};
-  if (!st && !tp.vtt) return;
+  if (!st && !gr && !tp.vtt) return;
   if (st && (e.weapons || []).some(bowLike)) tp.vtt = { ...(tp.vtt || {}), bowST: st };
   else if (tp.vtt) {
     delete tp.vtt.bowST;
+    if (!Object.keys(tp.vtt).length) delete tp.vtt;
+  }
+  // качество и материал (АвПП): цена, вес и урон уже в записи, а сама отметка хранится отдельно — чтобы подпись и расчет СП не терялись
+  if (gr) tp.vtt = { ...(tp.vtt || {}), grade: gr };
+  else if (tp.vtt) {
+    delete tp.vtt.grade;
     if (!Object.keys(tp.vtt).length) delete tp.vtt;
   }
   if (Object.keys(tp).length) o.third_party = tp;
@@ -856,6 +863,7 @@ function fromGCS(S, j) {
       weapons: (e.weapons || []).map(w => wIn(w, e.replacements)),
       // СЛ лука, выбранная в приложении (см. bowTP)
       ...(Number(((e.third_party || {}).vtt || {}).bowST) > 0 ? { bowST: Math.round(Number(e.third_party.vtt.bowST)) } : {}),
+      ...(((e.third_party || {}).vtt || {}).grade ? { grade: { ...e.third_party.vtt.grade } } : {}),
       gcs: raw(e),
     };
     o.dr0 = J(o.dr);

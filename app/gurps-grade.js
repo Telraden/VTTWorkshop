@@ -96,7 +96,7 @@ function baseEffect(it, q, m) {
     if (q === 'good') Q(q, 4, 'хорошее снаряжение: +1 к навыку (B345)');
     if (q === 'fine') Q(q, 19, 'отличное снаряжение: +2 к навыку (B345)');
   }
-  return { mult: Math.max(0, 1 + r.cf), notes: r.notes, dmg: r.dmg, acc: r.acc, wsk: 0, wt: 1, q: r.q, m: r.m };
+  return { mult: Math.max(0, 1 + r.cf), notes: r.notes, dmg: r.dmg, adr: {}, acc: r.acc, wsk: 0, wt: 1, q: r.q, m: r.m };
 }
 // сеттинг: множители и эффекты из таблиц rules.grades
 function setEffect(T, it, q, m) {
@@ -104,7 +104,7 @@ function setEffect(T, it, q, m) {
     isW = (it.weapons || []).length > 0,
     isA = it.kind === 'armor',
     metal = /Металл/.test(it.notes || '') && (isW || isA),
-    r = { mult: 1, notes: [], dmg: {}, acc: 0, wsk: 0, wt: 1, q: '', m: '' };
+    r = { mult: 1, notes: [], dmg: {}, adr: {}, acc: 0, wsk: 0, wt: 1, q: '', m: '' };
   const add = o => Object.keys(o || {}).forEach(k => (r.dmg[k] = (r.dmg[k] || 0) + o[k]));
   const Qr = !food && T.quality.find(x => x.id && x.id === q),
     Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !isW));
@@ -124,6 +124,7 @@ function setEffect(T, it, q, m) {
     r.mult *= Mr.mult;
     r.wt *= Mr.wt || 1;
     if (isW) add(Mr.dmg);
+    else if (isA) Object.keys(Mr.adr || {}).forEach(k => (r.adr[k] = (r.adr[k] || 0) + Mr.adr[k]));
     const n = isW ? Mr.wnote : Mr.anote;
     if (n) r.notes.push(n);
   }
@@ -140,8 +141,31 @@ const bump = (dmg, by) => {
   const v = Number((m[2] || '0').replace(/\s/g, '')) + n;
   return (m[1] + (v ? (v > 0 ? '+' : '') + v : '') + ' ' + m[3].trim()).trim();
 };
+// СП доспеха с поправками материала (adr: all — ко всей СП, остальные ключи — СП только против этого вида урона): в расчет куклы идет через dr
+const armorDr = (dr, adr) => {
+  const out = dr.map(z => ({ ...z, loc: [...(z.loc || [])] }));
+  for (const z of dr) {
+    if (!(Number(z.n) > 0) || z.spec) continue;
+    const i = dr.indexOf(z);
+    if (adr.all) out[i].n = Math.max(0, z.n + adr.all);
+    for (const k of Object.keys(adr)) if (k !== 'all') out.push({ loc: [...(z.loc || [])], n: adr[k], spec: k });
+  }
+  return out;
+};
+// СП торса из записи dr (только обычная, без видов урона): для подписи у доспеха
+const torsoSP = it =>
+  ((it && it.dr) || []).filter(z => !z.spec && (z.loc || []).includes('torso')).reduce((n, z) => n + (Number(z.n) || 0), 0);
+// стартовое снаряжение АвПП: оружие, доспехи и щиты — серое качество; металлическое — еще и медь (сама запись библиотеки не меняется)
+const startGrade = (S, it) => {
+  const T = setting(S);
+  if (!T || !(T.quality || []).some(x => x.id === 'gray')) return it;
+  if (!((it.weapons || []).length || it.kind === 'armor' || it.kind === 'shield')) return it;
+  return GR.make(S, it, 'gray', 'copper');
+};
 const GR = {
   SEL,
+  start: (S, it) => startGrade(S, it),
+  sp: torsoSP,
   tables,
   effect,
   // запись таблицы по id: для подписи на листе
@@ -150,7 +174,9 @@ const GR = {
       g = it.grade || {},
       Q = T.quality.find(x => x.id && x.id === g.q),
       M = T.materials.find(x => x.id && x.id === g.m);
-    return { text: [Q && Q.name.toLowerCase(), M && M.name.toLowerCase()].filter(Boolean).join(', '), color: Q ? Q.color : '' };
+    const t = [Q && Q.name.toLowerCase(), M && M.name.toLowerCase()].filter(Boolean).join(', ');
+    // у доспеха с качеством или материалом — итоговая СП торса
+    return { text: t && it.kind === 'armor' && torsoSP(it) ? t + ' · СП ' + torsoSP(it) : t, color: Q ? Q.color : '' };
   },
   // выбран материал, а предмету он не подходит (сеттинг: только металлическое оружие и доспехи; GURPS: только оружие ближнего боя) — пометка
   miss(S, it) {
@@ -187,6 +213,7 @@ const GR = {
       if (f.acc && w.accuracy) w.accuracy = String(w.accuracy).replace(/^\d+/, a => Number(a) + f.acc);
     }
     if (f.wsk) o.wsk = f.wsk;
+    if (o.dr && Object.keys(f.adr || {}).length) o.dr = armorDr(o.dr, f.adr);
     o.grade = { q: f.q, m: f.m };
     if (f.notes.length) o.notes = [o.notes, f.notes.join('; ')].filter(Boolean).join('; ');
     return o;

@@ -1187,7 +1187,8 @@ async function wizard(root, S, c, save, rerender) {
           miss.push(w.n);
           continue;
         }
-        d.equip.push(take(x, { qty: w.q, equipped: true, kit: true }));
+        // АвПП: оружие, доспехи и щиты стартового набора — серое качество, металлические еще и медь
+        d.equip.push(take(GURPS4.Grade.start(S, x), { qty: w.q, equipped: true, kit: true }));
       }
       toast(miss.length ? 'Нет в библиотеке: ' + miss.join(', ') : 'Стартовое снаряжение выдано');
       return save(true);
