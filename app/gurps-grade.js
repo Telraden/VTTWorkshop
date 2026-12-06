@@ -62,7 +62,7 @@ function baseEffect(it, q, m) {
     sword = sk.some(n => SWORD.includes(n)),
     blade = sword || sk.includes('Knife'),
     cuts = W.some(w => dtype(w) === 'cut'),
-    r = { cf: 0, notes: [], dmg: {}, acc: 0, q: '', m: '' };
+    r = { cf: 0, notes: [], dmg: {}, acc: 0, rng: 1, q: '', m: '' };
   const Q = (id, cf, note, extra = {}) => {
     r.q = id;
     r.cf += cf;
@@ -87,7 +87,7 @@ function baseEffect(it, q, m) {
     if (q === 'vfine' && !solid && sword)
       Q(q, hi ? 3 : 19, 'превосходное: −2 к шансу поломки; +2 к режущему и колющему урону (B274)', { dmg: { cut: 2, imp: 2 } });
   }
-  if (k === 'bow' && q === 'fine') Q(q, 3, 'отличное: половинная и предельная дальность +20% (B277)');
+  if (k === 'bow' && q === 'fine') Q(q, 3, 'отличное: половинная и предельная дальность +20% (B277)', { rng: 1.2 });
   if (k === 'gun') {
     if (q === 'fine') Q(q, 1, 'отличное: +1 к точности, +1 к порогу осечки (B280)', { acc: 1 });
     if (q === 'vfine') Q(q, 4, 'превосходное: +2 к точности, +1 к порогу осечки (B280)', { acc: 2 });
@@ -96,7 +96,7 @@ function baseEffect(it, q, m) {
     if (q === 'good') Q(q, 4, 'хорошее снаряжение: +1 к навыку (B345)');
     if (q === 'fine') Q(q, 19, 'отличное снаряжение: +2 к навыку (B345)');
   }
-  return { mult: Math.max(0, 1 + r.cf), notes: r.notes, dmg: r.dmg, adr: {}, acc: r.acc, wsk: 0, wt: 1, q: r.q, m: r.m };
+  return { mult: Math.max(0, 1 + r.cf), notes: r.notes, dmg: r.dmg, adr: {}, acc: r.acc, rng: r.rng, wsk: 0, wt: 1, q: r.q, m: r.m };
 }
 // сеттинг: множители и эффекты из таблиц rules.grades
 function setEffect(T, it, q, m) {
@@ -105,7 +105,7 @@ function setEffect(T, it, q, m) {
     isA = it.kind === 'armor',
     isS = it.kind === 'shield',
     metal = /Металл/.test(it.notes || '') && (isW || isA || isS),
-    r = { mult: 1, notes: [], dmg: {}, adr: {}, acc: 0, wsk: 0, wt: 1, q: '', m: '' };
+    r = { mult: 1, notes: [], dmg: {}, adr: {}, acc: 0, rng: 1, wsk: 0, wt: 1, q: '', m: '' };
   const add = o => Object.keys(o || {}).forEach(k => (r.dmg[k] = (r.dmg[k] || 0) + o[k]));
   const Qr = !food && T.quality.find(x => x.id && x.id === q),
     Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !isW));
@@ -114,9 +114,16 @@ function setEffect(T, it, q, m) {
     // легендарное (АвПП): не продается — цены нет, множитель не применяется
     if (Qr.mult != null) r.mult *= Qr.mult;
     if (isA || isS) Object.keys(Qr.adr || {}).forEach(k => (r.adr[k] = (r.adr[k] || 0) + Qr.adr[k]));
+    // вес по качеству (АвПП): чем лучше сделано, тем легче; у серого тяжелее (решение автора 06.12.2026)
+    if (Qr.wt && (isA || isS || isW)) r.wt *= Qr.wt;
     if (isW) {
       r.wsk += Qr.wsk || 0;
       add(Qr.dmg);
+      // дальность дальнобойного оружия (АвПП): серое ×0,9, зеленое ×1,1, синее ×1,2, фиолетовое ×1,3; у остальных качеств ×1
+      if (Qr.range && (it.weapons || []).some(w => /\d/.test(w.range || ''))) {
+        r.rng = Qr.range;
+        r.notes.push('дальность ×' + String(Qr.range).replace('.', ','));
+      }
     }
     const n = (isW && Qr.wnote) || Qr.note || (!isW && Qr.name.toLowerCase() + ' качество');
     if (n) r.notes.push(n);
@@ -144,13 +151,44 @@ const bump = (dmg, by) => {
   const v = Number((m[2] || '0').replace(/\s/g, '')) + n;
   return (m[1] + (v ? (v > 0 ? '+' : '') + v : '') + ' ' + m[3].trim()).trim();
 };
+// дальность «x15/x20» или «100/600» с множителем (числа в обоих видах)
+const scaleRange = (s, k) =>
+  String(s || '').replace(/\d+(?:[.,]\d+)?/g, a => String(Math.round(parseFloat(a.replace(',', '.')) * k * 100) / 100));
+const fmtN = x => String(Math.round(x * 100) / 100).replace('.', ',');
+// в «notes» записи стоят «Вес N кг», «СП N/M», «Урон …», «Дальность …» — после качества и материала пересчитываются, чтобы карточка совпадала с итогом
+const notesFix = (it, o, f) => {
+  let n = String(o.notes || '');
+  const wm = String(o.weight || '').match(/^([\d.,]+)\s*(kg|кг)/i);
+  if (f.wt !== 1 && wm) n = n.replace(/Вес\s*[\d.,]+\s*кг/, 'Вес ' + fmtN(parseFloat(wm[1].replace(',', '.'))) + ' кг');
+  if (it.kind === 'armor' && o.dr && Object.keys(f.adr || {}).length) {
+    const a1 = torsoSP(o);
+    n = n.replace(/СП (\d+)(?:\/(\d+))?/, (s, a, b) => 'СП ' + a1 + (b != null ? '/' + Math.max(0, a1 + Number(b) - Number(a)) : ''));
+  }
+  const disp = s =>
+    String(s || '')
+      .replace(/(\d)d\b/, '$1к')
+      .replace(/-/g, '−');
+  const pairs = [];
+  (it.weapons || []).forEach((w, i) => {
+    const d1 = ((o.weapons || [])[i] || {}).damage;
+    if (d1 && d1 !== w.damage) pairs.push([disp(w.damage), disp(d1)]);
+  });
+  if (pairs.length)
+    n = n.replace(/Урон [^;]+/, seg => {
+      const keys = [...new Set(pairs.map(x => x[0]))].sort((x, y) => y.length - x.length),
+        map = Object.fromEntries(pairs);
+      return seg.replace(new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), k => map[k]);
+    });
+  if (f.rng && f.rng !== 1) n = n.replace(/Дальность\s*([^;]+)/, (s, r) => 'Дальность ' + scaleRange(r, f.rng).replace(/\./g, ','));
+  return n;
+};
 // СП доспеха с поправками материала (adr: all — ко всей СП, остальные ключи — СП только против этого вида урона): в расчет куклы идет через dr
 const armorDr = (dr, adr) => {
   const out = dr.map(z => ({ ...z, loc: [...(z.loc || [])] }));
   for (const z of dr) {
     if (!(Number(z.n) > 0) || z.spec) continue;
     const i = dr.indexOf(z);
-    if (adr.all) out[i].n = Math.max(0, z.n + adr.all);
+    if (adr.all) out[i].n = Math.max(1, z.n + adr.all); // поправка не опускает СП ниже 1
     for (const k of Object.keys(adr)) if (k !== 'all') out.push({ loc: [...(z.loc || [])], n: adr[k], spec: k });
   }
   return out;
@@ -217,6 +255,11 @@ const GR = {
     }
     for (const w of o.weapons || []) {
       w.damage = bump(w.damage, f.dmg);
+      // дальность запекается в запись (как урон); rangeK — признак, что поправка уже внесена
+      if (f.rng && f.rng !== 1 && /\d/.test(w.range || '')) {
+        w.range = scaleRange(w.range, f.rng);
+        w.rangeK = f.rng;
+      }
       if (f.acc && w.accuracy) w.accuracy = String(w.accuracy).replace(/^\d+/, a => Number(a) + f.acc);
     }
     if (f.wsk) o.wsk = f.wsk;
@@ -224,7 +267,11 @@ const GR = {
     o.grade = { q: f.q, m: f.m };
     // щит: СП щита стоит в тексте записи («СП / ЕЖ щита 5/20») — поправка материала ко всей СП правит число
     if (it.kind === 'shield' && f.adr && f.adr.all)
-      o.notes = String(o.notes || '').replace(/(СП \/ ЕЖ щита\s*)(\d+)/, (m, a, n) => a + Math.max(0, Number(n) + f.adr.all));
+      o.notes = String(o.notes || '').replace(
+        /(СП \/ ЕЖ щита\s*)(\d+)/,
+        (m, a, n) => a + Math.max(Number(n) > 0 ? 1 : 0, Number(n) + f.adr.all)
+      );
+    o.notes = notesFix(it, o, f);
     if (f.notes.length) o.notes = [o.notes, f.notes.join('; ')].filter(Boolean).join('; ');
     return o;
   },

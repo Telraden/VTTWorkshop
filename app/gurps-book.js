@@ -57,6 +57,56 @@ GURPS4.GLOC = {
   foot: 'стопы',
 };
 
+// карточка предмета: свойства и таблицы оружия и СП; для вещи с качеством считается по готовой записи (цена, вес, урон, СП — с качеством)
+const itemView = (S, t) => ({
+  props: [
+    ['Категория', (t.tags || []).filter(x => !/AmmoType:|^Money/.test(x)).join(' | ')],
+    ['Цена', GURPS4.pf(S, t)],
+    ['Вес', t.weight && t.weight !== '0' ? GURPS4.wf(S, null, t.weight) : ''],
+    ['Технологический уровень', t.tl || ''],
+    ['Бонус защиты щита', t.db ? '+' + t.db : ''],
+    ['Примечание', t.notes || ''],
+    ['Книга', GURPS4.refText(t.reference)],
+  ],
+  tables: [
+    {
+      title: 'Ближний бой',
+      head: ['Режим', 'Урон', 'Досягаемость', 'Парирование', 'Блок', 'СЛ', 'Навык'],
+      rows: (t.weapons || [])
+        .filter(w => !(w.ranged || w.range))
+        .map(w => [w.usage || 'атака', w.damage, w.reach, w.parry, w.block, w.strength, GURPS4.wSkill(w)]),
+    },
+    {
+      title: 'Дальний бой',
+      head: ['Режим', 'Урон', 'Точность', 'Дальность', 'Скорострельность', 'Выстрелы', 'Отдача', 'Громоздкость', 'СЛ', 'Навык'],
+      rows: (t.weapons || [])
+        .filter(w => w.ranged || w.range)
+        .map(w => [
+          w.usage || 'выстрел',
+          w.damage,
+          w.accuracy,
+          w.range,
+          w.rate_of_fire,
+          w.shots,
+          w.recoil,
+          w.bulk,
+          w.strength,
+          GURPS4.wSkill(w),
+        ]),
+    },
+    {
+      title: 'Сопротивление повреждениям',
+      head: ['Части тела', 'СП', 'Против'],
+      rows: (t.dr || []).map(q => [
+        (q.loc || []).map(l => GURPS4.GLOC[l] || l).join(', '),
+        (q.n > 0 && q.spec ? '+' : '') + q.n,
+        q.spec ? { crushing: 'дробящего (поправка)', 'burning or corrosion': 'огня и кислоты' }[q.spec] || q.spec : 'любого урона',
+      ]),
+    },
+  ],
+});
+GURPS4.itemView = itemView;
+
 GURPS4.book = S => {
   const L = S.lib || {},
     src = { B: 'Basic Set', MA: 'Martial Arts', M: 'Magic', S: (L.setting || {}).name || 'Сеттинг' },
@@ -183,51 +233,7 @@ GURPS4.book = S => {
       alt: GURPS4.ruName(S, 'e', t) ? t.name : '',
       // короткая строка в списке: чем отличаются одноименные предметы
       sub: [t.notes, t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)].filter(Boolean).join(' · '),
-      props: [
-        ['Категория', (t.tags || []).filter(x => !/AmmoType:|^Money/.test(x)).join(' | ')],
-        ['Цена', GURPS4.pf(S, t)],
-        ['Вес', t.weight && t.weight !== '0' ? GURPS4.wf(S, null, t.weight) : ''],
-        ['Технологический уровень', t.tl || ''],
-        ['Бонус защиты щита', t.db ? '+' + t.db : ''],
-        ['Примечание', t.notes || ''],
-        ['Книга', GURPS4.refText(t.reference)],
-      ],
-      tables: [
-        {
-          title: 'Ближний бой',
-          head: ['Режим', 'Урон', 'Досягаемость', 'Парирование', 'Блок', 'СЛ', 'Навык'],
-          rows: (t.weapons || [])
-            .filter(w => !(w.ranged || w.range))
-            .map(w => [w.usage || 'атака', w.damage, w.reach, w.parry, w.block, w.strength, GURPS4.wSkill(w)]),
-        },
-        {
-          title: 'Дальний бой',
-          head: ['Режим', 'Урон', 'Точность', 'Дальность', 'Скорострельность', 'Выстрелы', 'Отдача', 'Громоздкость', 'СЛ', 'Навык'],
-          rows: (t.weapons || [])
-            .filter(w => w.ranged || w.range)
-            .map(w => [
-              w.usage || 'выстрел',
-              w.damage,
-              w.accuracy,
-              w.range,
-              w.rate_of_fire,
-              w.shots,
-              w.recoil,
-              w.bulk,
-              w.strength,
-              GURPS4.wSkill(w),
-            ]),
-        },
-        {
-          title: 'Сопротивление повреждениям',
-          head: ['Части тела', 'СП', 'Против'],
-          rows: (t.dr || []).map(q => [
-            (q.loc || []).map(l => GURPS4.GLOC[l] || l).join(', '),
-            (q.n > 0 && q.spec ? '+' : '') + q.n,
-            q.spec ? { crushing: 'дробящего (поправка)', 'burning or corrosion': 'огня и кислоты' }[q.spec] || q.spec : 'любого урона',
-          ]),
-        },
-      ],
+      ...itemView(S, t),
       text: '',
       nodesc: 'В библиотеке GCS есть только характеристики, без описания. Правила смотри в книге на указанной странице.',
       packId: 'book',

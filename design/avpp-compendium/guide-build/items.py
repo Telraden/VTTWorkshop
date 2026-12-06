@@ -1,0 +1,258 @@
+"""Предметы и цены гайда по данным приложения (avpp.json): имена, цены, вес, профессии, ингредиенты, значки, металл, качество."""
+import base64, json, os, re
+from dom import Node, parse
+from items_lib import *
+
+ART = 'D:/Claude Projects/forge/app/'
+CH = []  # журнал изменений
+
+
+def ch(*a):
+    CH.append(' '.join(str(x) for x in a))
+
+
+def frag(html):
+    return parse(html).kids
+
+
+def first(n, tag, c):
+    for x in n.iter():
+        if x.tag == tag and x.has(c):
+            return x
+    return None
+
+
+ICON_CACHE = {}
+
+
+def icon_uri(x):
+    p = x.get('icon')
+    if not p:
+        return None
+    f = ART + p
+    if not os.path.exists(f):
+        return None
+    if f not in ICON_CACHE:
+        ICON_CACHE[f] = 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+    return ICON_CACHE[f]
+
+
+def set_text_after_b(p, label, new_nodes):
+    """В p.istat заменить значение после <b>label</b> до ';'."""
+    ks = p.kids
+    i = next((j for j, k in enumerate(ks) if k.tag == 'b' and k.textc().strip() == label), None)
+    if i is None:
+        return False
+    j = i + 1
+    tail = None
+    while j < len(ks):
+        k = ks[j]
+        if k.tag is None and ';' in k.text:
+            tail = k.text[k.text.index(';'):]
+            break
+        j += 1
+    rep = [Node(None, text=' ')] + new_nodes + ([Node(None, text=tail)] if tail is not None else [])
+    p.kids[i + 1:j + 1 if tail is not None else len(ks)] = rep
+    for r in rep:
+        r.parent = p
+    return True
+
+
+def chips_node(lst):
+    d = Node('div', [('class', 'ichips')])
+    for c in lst:
+        s = Node('span', [('class', 'ichip')]); s.append(Node(None, text=c)); d.append(s)
+    return d
+
+
+def want_chips(x):
+    pf = prof(x['notes'])
+    c = ([pf[0]] + ([pf[1]] if pf[1] else [])) if pf else []
+    if x.get('kind') and 'Металл' in x['notes'] and 'Металл' not in c:
+        c.append('Металл')
+    return c
+
+
+def update_item(it, x):
+    card = first(it, 'div', 'icard')
+    gear = it.has('gear')
+    # имя
+    nm = first(it, 'span', 'inm')
+    old = ''.join(k.textc() for k in nm.kids if k.tag != 'span').strip()
+    if old != x['name']:
+        t = next(k for k in nm.kids if k.tag is None)
+        t.text = x['name'] + (' ' if gear and any(k.tag == 'span' for k in nm.kids) else '')
+        ch('имя', x['id'], old, '→', x['name'])
+    en = first(it, 'p', 'ien')
+    if en.textc() != x['en']:
+        ch('en', x['id'], en.textc(), '→', x['en'])
+        en.kids = []; en.append(Node(None, text=x['en']))
+    # значок
+    pic = first(it, 'img', 'picon')
+    u = icon_uri(x)
+    if pic is not None and u and pic.get('src') != u:
+        pic.set('src', u)
+        ch('значок', x['id'])
+    cp = copper(x)
+    coins = coins_html(cp)
+    ipr = first(it, 'span', 'ipr')
+    st = first(card, 'p', 'istat')
+    oldp = re.sub(r'\s', '', ipr.textc())
+    if gear:
+        if it.get('data-p') != str(cp):
+            ch('цена', x['id'], x['name'], it.get('data-p'), '→', cp, 'м')
+            it.set('data-p', str(cp))
+        ipr.kids = []; [ipr.append(k) for k in frag(coins)]
+        gp2 = first(st, 'span', 'gp2'); gp2.kids = []; [gp2.append(k) for k in frag(coins)]
+        met = '1' if 'Металл' in x['notes'] else '0'
+        if it.get('data-m') != met:
+            ch('металл', x['id'], x['name'], it.get('data-m'), '→', met)
+            it.set('data-m', met)
+        if x.get('fixQ') == 'gray' and it.get('data-fq') != 'g':
+            it.set('data-fq', 'g'); ch('всегда серое', x['id'], x['name'])
+    else:
+        # одна цена: качества у прочих предметов нет
+        ipr.kids = []; [ipr.append(k) for k in frag(coins)]
+        set_text_after_b(st, 'Цена', frag(coins))
+        if oldp != re.sub(r'\s', '', re.sub('<[^>]+>', '', coins)):
+            ch('цена', x['id'], x['name'], oldp, '→', re.sub('<[^>]+>', '', coins))
+    # вес
+    w = kg(x['weight'])
+    if w:
+        wtv = first(st, 'span', 'wtv')
+        if wtv is not None:
+            if abs(float(wtv.get('data-w')) - w[1]) > 1e-9:
+                ch('вес', x['id'], wtv.get('data-w'), '→', w[1])
+            wtv.set('data-w', ('%g' % w[1])); wtv.kids = []; wtv.append(Node(None, text=w[0]))
+        else:
+            ks = st.kids
+            i = next((j for j, k in enumerate(ks) if k.tag == 'b' and k.textc().strip() == 'Вес'), None)
+            if i is not None:
+                oldw = ''.join(k.textc() for k in ks[i + 1:]).split(';')[0].strip()
+                if oldw != w[0]:
+                    ch('вес', x['id'], oldw, '→', w[0])
+                set_text_after_b(st, 'Вес', [Node(None, text=w[0])])
+    # чипы
+    want = want_chips(x)
+    cn = first(card, 'div', 'ichips')
+    have = [c.textc() for c in cn.iter() if c.tag == 'span' and c.has('ichip')] if cn is not None else []
+    if have != want:
+        ch('чипы', x['id'], x['name'], have, '→', want)
+        if cn is not None:
+            card.kids.remove(cn)
+        if want:
+            i = card.kids.index(en) + 1
+            nn = chips_node(want); nn.parent = card; card.kids.insert(i, nn)
+    # ингредиенты
+    ig = ingr(x['notes'])
+    pi = first(card, 'p', 'iing')
+    oldi = pi.textc().replace('Ингредиенты:', '').strip() if pi is not None else None
+    if oldi != ig:
+        ch('ингредиенты', x['id'], x['name'], oldi, '→', ig)
+        if ig is None:
+            card.kids.remove(pi)
+        else:
+            if pi is None:
+                pi = Node('p', [('class', 'iing')])
+                # после описания/цены
+                anchor = first(card, 'p', 'idesc') or st
+                card.kids.insert(card.kids.index(anchor) + 1, pi); pi.parent = card
+            pi.kids = []
+            for k in frag('<b>Ингредиенты:</b> ' + ig):
+                pi.append(k)
+    # описание у простых предметов (не оружие/доспехи): по notes, если текст поменялся
+    if not gear:
+        de = first(card, 'p', 'idesc'); sr = first(card, 'p', 'isrc')
+        gn = ((de.textc() if de else '') + ' ' + (sr.textc() if sr else '')).strip()
+        bn = base_notes(x['notes'])
+        if re.sub(r'\W', '', gn) != re.sub(r'\W', '', bn) and de is not None:
+            s = sr.textc().strip() if sr else ''
+            nd = bn[:-len(s)].strip() if s and bn.endswith(s) else bn
+            ch('описание', x['id'], de.textc(), '→', nd)
+            de.kids = []; de.append(Node(None, text=nd))
+    # дальность и СП щита — для пересчета по качеству
+    if gear and it.get('data-k') == 'ranged':
+        for i, k in enumerate(st.kids):
+            if k.tag == 'b' and k.textc().strip() == 'Дальность':
+                t = st.kids[i + 1]
+                if t.tag is None and re.search(r'\d', t.text.split(';')[0]):
+                    val = t.text.split(';')[0].strip()
+                    rest = t.text[t.text.index(';'):] if ';' in t.text else ''
+                    sp = Node('span', [('class', 'rgv'), ('data-r', val)]); sp.append(Node(None, text=val))
+                    rep = [Node(None, text=' '), sp, Node(None, text=rest)]
+                    st.kids[i + 1:i + 2] = rep
+                    for r in rep: r.parent = st
+                break
+    if gear and it.get('data-k') == 'shield' and first(st, 'span', 'drv') is None:
+        for i, k in enumerate(st.kids):
+            if k.tag is None and re.match(r'\s*\d+/\d+', k.text) and i > 0 and 'щита' in st.kids[i - 1].textc():
+                m = re.match(r'(\s*)(\d+)(/\d+.*)', k.text, re.S)
+                sp = Node('span', [('class', 'drv'), ('data-b', m.group(2))]); sp.append(Node(None, text=m.group(2)))
+                rep = [Node(None, text=m.group(1)), sp, Node(None, text=m.group(3))]
+                st.kids[i:i + 1] = rep
+                for r in rep: r.parent = st
+                break
+        # подпись в строке: «(БЗ 1)» — СП щита в карточке
+
+
+def new_item_html(x):
+    cp = copper(x)
+    coins = coins_html(cp)
+    u = icon_uri(x)
+    w = kg(x['weight'])
+    notes = x['notes']
+    # описание: первая фраза записи (служебные пометки приложения о цене не переносятся)
+    if x['id'].startswith('av-ing'):
+        m = re.match(r'Ингредиент рецептов(?: \(([^)]*)\))?', notes)
+        desc = 'Ингредиент рецептов' + (': ' + m.group(1) if m and m.group(1) else '') + '.'
+    else:
+        desc = re.split(r'(?<=\))\.\s|(?<=\.)\s(?=Цена)', notes)[0].strip()
+        if not desc.endswith('.'):
+            desc += '.'
+    h = '<div class="it"><button type="button" class="irow">'
+    if u:
+        h += '<img class="picon" src="%s" alt="">' % u
+    h += '<span class="inm">%s</span><span class="ipr qc">%s</span></button>' % (x['name'], coins)
+    h += '<div class="icard" hidden><p class="ien">%s</p>' % x['en']
+    wc = want_chips(x)
+    if wc:
+        h += '<div class="ichips">' + ''.join('<span class="ichip">%s</span>' % c for c in wc) + '</div>'
+    h += '<p class="istat"><b>Цена</b> %s' % coins + ('; <b>Вес</b> %s' % w[0] if w and w[1] else '') + '</p>'
+    h += '<p class="idesc">%s</p>' % desc
+    ig = ingr(notes)
+    if ig:
+        h += '<p class="iing"><b>Ингредиенты:</b> %s</p>' % ig
+    h += '</div></div>'
+    return h
+
+
+def run(R):
+    t13 = next(n for n in R.iter() if n.tag == 'section' and n.get('id') == 't13')
+    seen = set()
+    for it in t13.find_all(lambda n: n.tag == 'div' and n.has('it')):
+        nm = first(it, 'span', 'inm')
+        nmt = ''.join(k.textc() for k in nm.kids if k.tag != 'span').strip()
+        en = first(it, 'p', 'ien').textc()
+        x = find(nmt, en)
+        if x is None:
+            ch('НЕ НАЙДЕН', nmt, en); continue
+        seen.add(x['id'])
+        update_item(it, x)
+    # переключатель «Серое / Белое» у снаряжения: качества у прочих предметов больше нет
+    for d in t13.find_all(lambda n: n.tag == 'div' and n.has('iqs')):
+        d.parent.kids.remove(d); ch('убран переключатель Серое/Белое (качество только у оружия, доспехов и щитов)')
+    # новые группы: инструменты и ингредиенты рецептов
+    pg = next(n for n in t13.find_all(lambda n: n.tag == 'div' and n.has('pgrp')) if 'Сырье и ремесло' in n.kids[0].textc())
+    added = []
+    for grp, title in [('Сырье и ремесло / Инструменты', 'Инструменты профессий'), ('Сырье и ремесло / Ингредиенты рецептов', 'Ингредиенты рецептов')]:
+        xs = [x for x in ITEMS if x['grp'] == grp and x['id'] not in seen]
+        if not xs:
+            continue
+        h = '<details class="pt"><summary>%s</summary><div class="ilist">' % title + ''.join(new_item_html(x) for x in xs) + '</div></details>'
+        for k in frag(h):
+            pg.append(k)
+        added.append((title, len(xs)))
+        for x in xs:
+            seen.add(x['id'])
+    rest = [x for x in ITEMS if x['id'] not in seen]
+    return added, rest

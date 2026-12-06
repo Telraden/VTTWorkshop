@@ -9,7 +9,7 @@ items = d['items']
 byname = {i['name']: i for i in items}
 # 1) недостающие ингредиенты (цены — предложение design/avpp-prices/missing.json; английские названия из WoW, не сверенные помечены в notes)
 EN = {
- 'Рулон шерстяной ткани': ('Bolt of Woolen Cloth', 1), 'Пыль тления': ('Dust of Decay', 1), 'Смерть-трава': ('Deathweed', 1),
+ 'Рулон шерсти': ('Bolt of Woolen Cloth', 1), 'Пыль тления': ('Dust of Decay', 1), 'Смерть-трава': ('Deathweed', 1),
  'Субстанция боли': ('Essence of Pain', 1), 'Нестабильное пусковое устройство': ('Unstable Trigger', 1),
  'Черные сапоги из магической ткани': ('Black Mageweave Boots', 1), 'Гоблинское ракетное топливо': ('Goblin Rocket Fuel', 1),
  'Настой колдунства': ('Sorcery Infusion', 0), 'Преобразователь истинного серебра': ('Truesilver Transformer', 1),

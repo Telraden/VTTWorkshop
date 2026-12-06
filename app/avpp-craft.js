@@ -19,7 +19,13 @@ const tierOf = pts => {
 const tierName = i => (i >= 0 ? TIERS[i][0] : 'без ступени');
 const tierIdx = n => TIERS.findIndex(([x]) => x.toLowerCase() === String(n || '').toLowerCase());
 // второстепенные профессии — обычные навыки GURPS
-const SECOND = { Повар: 'Cooking', 'Первая помощь': 'First Aid', 'Рыбная ловля': 'Fishing' };
+const SECOND = { Кулинария: 'Cooking', 'Первая помощь': 'First Aid', 'Рыбная ловля': 'Fishing', Яды: 'Poisons' };
+// в описании предмета профессия может быть названа иначе: распыление — часть Наложения чар
+const PROF_ALIAS = { Распыление: 'Наложение чар' };
+// сбор сырья и распыление: предметы с такой профессией в описании получают добычей, а не по рецепту
+const GATHER = new Set(['Горное дело', 'Травничество', 'Снятие шкур', 'Распыление']);
+// качество (серое … фиолетовое) бывает только у оружия, доспехов и щитов: у зелий, ингредиентов и расходников его нет
+const gradable = it => !!it && ((it.weapons || []).length > 0 || it.kind === 'armor' || it.kind === 'shield');
 const QUAL = [
   ['', 'Белое', 0],
   ['green', 'Зеленое', -2],
@@ -86,15 +92,19 @@ function catalog(S) {
   if (S._craftCat) return S._craftCat;
   const L = [];
   for (const it of (S.lib || {}).equipment || []) {
-    const m = /Профессия:\s*([^,.]+),\s*ступень\s*([А-Яа-яё]+)/.exec(it.notes || '');
-    if (!m) continue;
-    const ing = /Ингредиенты:\s*(.+?)\.?$/.exec(it.notes || ''),
-      // первый вариант ингредиентов («льняная: …; шерстяная: …» — берется первый)
-      first = ing ? ing[1].split(';')[0].replace(/^[^:]{1,20}:\s*/, '') : '';
+    // «Профессия: Алхимия, ступень Умелец», «Профессия: Яды» (ступени нет — Ученик), «Профессия: Инженерное дело (гоблинская ветка)»
+    const m = /Профессия:\s*([^,.(]+?)\s*(?:\([^)]*\))?\s*(?:,\s*ступень\s*([А-Яа-яё]+))?\s*(?:[.,]|$)/.exec(it.notes || '');
+    // руду, травы и шкуры добывают, пыль и осколки дает распыление: это не рецепты изготовления
+    if (!m || GATHER.has(m[1].trim())) continue;
+    const ing = /Ингредиенты:\s*(.+?)\.?$/.exec(it.notes || '');
+    // ни ступени, ни ингредиентов — покупной материал профессии (плавень, соль, специи, приклад, как у торговцев в WoW)
+    if (!ing && !m[2]) continue;
+    // первый вариант ингредиентов («льняная: …; шерстяная: …» — берется первый)
+    const first = ing ? ing[1].split(';')[0].replace(/^[^:]{1,20}:\s*/, '') : '';
     L.push({
       item: it.id,
       name: it.name,
-      prof: m[1].trim(),
+      prof: PROF_ALIAS[m[1].trim()] || m[1].trim(),
       tier: Math.max(0, tierIdx(m[2])),
       ings: first
         .split(',')
@@ -108,6 +118,13 @@ function catalog(S) {
   }
   return (S._craftCat = L);
 }
+// рецепт персонажа со свежими данными каталога: у сохраненных рецептов в D.recipes лежит снимок названий ингредиентов,
+// а названия предметов менялись; предмет находится по id, поэтому название, профессия, ступень и ингредиенты берутся из каталога
+const fresh = (S, r) => {
+  if (!r || r.own) return r;
+  const c = catalog(S).find(x => x.item === r.item);
+  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings } : r;
+};
 const libItem = (S, r) => ((S.lib || {}).equipment || []).find(x => x.id === r.item || x.name === r.name);
 const price = (S, it) => {
   const n = Number(String((it && it.value) ?? '').replace(/[^\d.]/g, '')) || 0;
@@ -147,7 +164,7 @@ function html(S, D, c) {
   if (!X || !X.profs) return '';
   const P = profsOf(S, D);
   if (!P.length) return '';
-  const R = D.recipes || [],
+  const R = (D.recipes || []).map(r => fresh(S, r)),
     cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => x.item === r.item)),
     mine = new Set(P.map(p => p.ru));
   const row = (r, i) => {
@@ -178,7 +195,7 @@ function html(S, D, c) {
       )
       .join('; ')}</p>
     <div class="cf-profs">${P.map(p => `<span class="cf-p">${profIco(p.ru)}<b>${esc(p.ru)}</b> ${tierName(p.tier)} · ${p.lvl}</span>`).join('')}</div>
-    <div class="row gap cf-opts"><label class="f sm">Качество<select data-cfq="1">${QUAL.map(
+    <div class="row gap cf-opts"><label class="f sm" title="Качество есть только у оружия, доспехов и щитов; у зелий и материалов оно не выбирается">Качество<select data-cfq="1">${QUAL.map(
       ([k, n, m]) => `<option value="${k}"${st.q === k ? ' selected' : ''}>${n}${m ? ' (' + m + ')' : ''}</option>`
     ).join('')}</select></label><label class="f sm">Инструменты<select data-cft="1">${TOOLS.map(
       ([k, n, m]) => `<option value="${k}"${st.tools === k ? ' selected' : ''}>${n}${m ? ' (' + (m > 0 ? '+' : '') + m + ')' : ''}</option>`
@@ -206,9 +223,9 @@ function html(S, D, c) {
 
 // изготовление: бросок профессии с поправками; итог по таблице «Итоги бросков» (10.6)
 async function make(S, D, i) {
-  const r = (D.recipes || [])[i],
-    P = profsOf(S, D).find(x => x.ru === r.prof),
-    it = libItem(S, r);
+  const r = fresh(S, (D.recipes || [])[i]),
+    P = r && profsOf(S, D).find(x => x.ru === r.prof),
+    it = r && libItem(S, r);
   if (!r || !P || !it) return toast('Нет профессии или предмета', 'bad');
   const ings = r.ings && r.ings.length ? r.ings : null,
     s = price(S, it);
@@ -216,7 +233,14 @@ async function make(S, D, i) {
     const miss = ings.filter(([n, q]) => have(D, n) < q);
     if (miss.length) return toast('Не хватает: ' + miss.map(([n, q]) => `${n} ${have(D, n)}/${q}`).join(', '), 'bad');
   }
-  const qi = QUAL.findIndex(x => x[0] === st.q),
+  // у вещей без качества (зелья, ингредиенты, расходники) выбор качества не действует: ни поправки к броску, ни повышения цены
+  const up = gradable(it),
+    qi = up
+      ? Math.max(
+          0,
+          QUAL.findIndex(x => x[0] === st.q)
+        )
+      : 0,
     tk = toolKey(S, D, P.en),
     tm = TOOLS.find(x => x[0] === tk)[2],
     qm = QUAL[qi][2],
@@ -272,12 +296,17 @@ async function make(S, D, i) {
     }
   } else {
     spend(1);
-    if (cs) q2 = Math.min(QUAL.length - 1, qi + 1);
-    txt = cs ? `Критический успех: вещь на ступень лучше — ${QUAL[q2][1].toLowerCase()}.` : 'Успех: вещь готова.';
+    if (cs && up) q2 = Math.min(QUAL.length - 1, qi + 1);
+    txt =
+      cs && up
+        ? `Критический успех: вещь на ступень лучше — ${QUAL[q2][1].toLowerCase()}.`
+        : cs
+          ? 'Критический успех: вещь готова.'
+          : 'Успех: вещь готова.';
   }
   if (q2 != null) {
     const G = G$.GURPS4,
-      made = G && G.Grade ? G.Grade.make(S, it, QUAL[q2][0], '') : clone(it),
+      made = G && G.Grade && up && QUAL[q2][0] ? G.Grade.make(S, it, QUAL[q2][0], '') : clone(it),
       o = clone(made);
     delete o.src;
     o.id = uid();

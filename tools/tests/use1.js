@@ -87,10 +87,10 @@ const { chromium } = require('playwright');
     D.traits = D.traits || [];
     D.traits.push({ name: 'Запас сил 3 (Мана)', base_points: 9 });
     D.equip = [
-      { id: 'u1', name: 'Малое лечебное зелье', qty: 2, notes: 'Лечит 1к ЕЖ. Профессия: Алхимия, ступень Ученик.' },
+      { id: 'u1', name: 'Слабое лечебное зелье', qty: 2, notes: 'Лечит 1к ЕЖ. Профессия: Алхимия, ступень Ученик.' },
       {
         id: 'u2',
-        name: 'Малое зелье маны',
+        name: 'Слабое зелье маны',
         qty: 2,
         notes: 'Восстанавливает 2 единицы маны или другого ресурса класса, кроме Ярости, Концентрации и Энергии. Профессия: Алхимия.',
       },
@@ -130,7 +130,7 @@ const { chromium } = require('playwright');
   ok('лечебное зелье: ЕЖ потеряно меньше 5, количество 2 → 1', s.lost >= 0 && s.lost <= 4 && s.q[0] === 1, JSON.stringify(s));
   ok(
     'в чате запись «использует…: лечение»',
-    await A(() => VTT.Chat.msgs.some(m => /использует «Малое лечебное зелье».*лечение/.test(m.text || '')))
+    await A(() => VTT.Chat.msgs.some(m => /использует «Слабое лечебное зелье».*лечение/.test(m.text || '')))
   );
   await A(() => VTT.ItemUse.undo());
   await W(400);
@@ -181,7 +181,7 @@ const { chromium } = require('playwright');
     D.res.forEach(r => (r.v = 0));
     D.equip.push({
       id: 'u5',
-      name: 'Малое зелье маны',
+      name: 'Слабое зелье маны',
       qty: 1,
       notes: 'Восстанавливает 2 единицы маны или другого ресурса класса, кроме Ярости, Концентрации и Энергии.',
     });
@@ -245,7 +245,7 @@ const { chromium } = require('playwright');
   await A(async () => {
     const D = VTT.state.char.data;
     VTT.state.char.name = 'Алхимик';
-    D.equip = [{ id: 't1', name: 'Малое лечебное зелье', qty: 1, notes: 'Лечит 1к ЕЖ.' }];
+    D.equip = [{ id: 't1', name: 'Слабое лечебное зелье', qty: 1, notes: 'Лечит 1к ЕЖ.' }];
     D.hpLost = 4;
     await api.charSave(VTT.state.char);
   });

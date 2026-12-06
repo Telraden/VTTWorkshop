@@ -18,6 +18,15 @@ function of(camp) {
   const p = (data[k] = data[k] || {});
   p.members = Array.isArray(p.members) ? p.members : [];
   p.stash = Array.isArray(p.stash) ? p.stash : [];
+  // общий инвентарь: устаревшие названия предметов АвПП заменяются, когда система загружена (один раз на запись)
+  const G = G$.GURPS4;
+  if (G && G.renameList && G._S && G._S.id === 'avpp' && G._S.lib && p.nameMig !== 1) {
+    G.renameList(
+      G._S,
+      p.stash.filter(e => e && e.it && e.sys === 'avpp').map(e => e.it)
+    );
+    p.nameMig = 1;
+  }
   return p;
 }
 // перенос общего инвентаря из прежнего места (стол, до 0.038a) — один раз

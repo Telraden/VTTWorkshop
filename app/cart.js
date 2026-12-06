@@ -17,7 +17,15 @@ const get = c => {
   return s;
 };
 // вес одной строки в числах системы: GURPS и АвПП — вес предмета, D&D — wt (фунты), PF2e — массивность
-const wNum = (S, it) => (S.engine === 'dnd2024' ? Number(it.wt) : S.engine === 'pf2e' ? Number(it.bulk) : Number(it.weight));
+// у GURPS и АвПП вес — строка вида «2.5 kg» или «5 lb»: в фунты через GURPS4.lbs
+const wNum = (S, it) =>
+  S.engine === 'dnd2024'
+    ? Number(it.wt)
+    : S.engine === 'pf2e'
+      ? Number(it.bulk)
+      : G$.GURPS4 && G$.GURPS4.lbs
+        ? G$.GURPS4.lbs(it.weight) || 0
+        : Number(it.weight);
 function wFmt(S, c, total) {
   if (!(total > 0)) return '';
   if (S.engine === 'dnd2024') return `${r1(total)} фнт.`;

@@ -179,7 +179,7 @@
 | `table-facing.js` | `util.js`, `table-state.js` | — |
 | `table-pop.js` | `util.js` | — |
 | `inv-move.js` | `util.js`, `conds.js` | `systems.js` |
-| `party.js` | — | `net.js` |
+| `party.js` | — | `engine-gurps.js`, `net.js` |
 | `party-money.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
 | `travel-supply.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |

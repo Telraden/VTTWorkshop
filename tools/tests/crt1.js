@@ -87,6 +87,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       ok(`${T} «−» в строке: ×2`, /2/.test(await p.$eval('.cart-row .stepper small', x => x.textContent)));
       const tot = await p.$eval('.cart-t', x => x.innerText);
       ok(`${T} итог, вес и остаток денег показаны`, /Итого/.test(tot) && /в кошельке/.test(tot), tot.replace(/\n/g, ' '));
+      // у GURPS и АвПП вес предмета — строка «2.5 kg»: итог корзины должен его посчитать (0.042d)
+      if (['gurps4', 'avpp'].includes(sys)) ok(`${T} вес в итоге корзины посчитан`, /вес\s*[\d.,]+/.test(tot), tot.replace(/\n/g, ' '));
       // удалить вторую строку и вернуть ее
       await p.click('.cart-row:nth-child(2) [data-cart^="del|"]');
       await W(200);

@@ -117,7 +117,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.042c', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.042d', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -153,7 +153,7 @@ function crumbs(items) {
   el._h = html;
   el.innerHTML = html;
 }
-// опыт до следующего уровня и готовность кнопки «Уровень» (xp-level.js; у D&D пороги в lib/xp.json, пока не заполнен systems/dnd2024/lib/xp.json)
+// опыт до следующего уровня и готовность кнопки «Уровень» (xp-level.js; у D&D пороги в lib/xp.json)
 const xpTail = (S, c) => {
   const i = G$.XpLevel && G$.XpLevel.info(S, c);
   return i && i.next

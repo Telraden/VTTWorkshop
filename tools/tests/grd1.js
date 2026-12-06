@@ -137,7 +137,7 @@ const { chromium } = require('playwright');
   ok('сталь: цена выше обычной', calc.steelV > calc.plateV, calc.plateV + ' → ' + calc.steelV);
   ok('подпись доспеха: качество, материал, СП', /медь/.test(calc.tagCu) && /СП 5/.test(calc.tagCu), calc.tagCu);
   ok(
-    'кожаный комплект: серое, без меди, СП 1',
+    'кожаный комплект: серое, без меди, СП 1 (серое не опускает ниже 1)',
     calc.leatherG.q === 'gray' && !calc.leatherG.m && calc.leatherSp === 1,
     JSON.stringify(calc.leatherG) + ' ' + calc.leatherSp
   );
@@ -186,11 +186,20 @@ const { chromium } = require('playwright');
       L = S.lib.equipment,
       f = n => L.find(x => x.name === n),
       bk = G.make(S, f('Металлический баклер'), '', 'copper'),
-      wood = G.make(S, f('Укрепленный тарч'), '', 'steel'),
+      wood = G.make(S, f('Каплевидный щит'), '', 'steel'),
       mu = G.make(S, f('Старый мушкет'), '', 'copper'),
       mh = f('Каменный молот'),
       h0 = G.make(S, mh, '', ''),
-      h1 = G.make(S, mh, 'blue', 'steel');
+      h1 = G.make(S, mh, 'blue', 'steel'),
+      kit = f('Комплект из дубленой кожи'),
+      wt = q => parseFloat(String(G.make(S, kit, q, '').weight).replace(',', '.')),
+      kw = {
+        base: parseFloat(String(kit.weight).replace(',', '.')),
+        gray: wt('gray'),
+        green: wt('green'),
+        blue: wt('blue'),
+        purple: wt('purple'),
+      };
     return {
       bk: [bk.grade, bk.notes.slice(0, 40), bk.value],
       wood: wood.grade,
@@ -198,12 +207,21 @@ const { chromium } = require('playwright');
       mhMetal: /Металл/.test(mh.notes),
       h0: [h0.grade, h0.value, mh.value],
       h1: h1.grade,
+      kw,
     };
   });
   ok(
-    'щит: металлический баклер получает материал (СП щита 5 → 4 у меди), деревянный тарч — нет',
+    'щит: металлический баклер получает материал (СП щита 5 → 4 у меди), деревянный Каплевидный щит — нет',
     x2.bk[0].m === 'copper' && /5\/20|4\/20/.test(x2.bk[1]) && /4\/20/.test(x2.bk[1]) && !(x2.wood || {}).m,
     JSON.stringify(x2.bk)
+  );
+  ok(
+    'вес доспеха по качеству: серое ×1,25, зеленое ×0,95, синее ×0,9, фиолетовое ×0,85',
+    Math.abs(x2.kw.gray / x2.kw.base - 1.25) < 0.02 &&
+      Math.abs(x2.kw.green / x2.kw.base - 0.95) < 0.02 &&
+      Math.abs(x2.kw.blue / x2.kw.base - 0.9) < 0.02 &&
+      Math.abs(x2.kw.purple / x2.kw.base - 0.85) < 0.02,
+    JSON.stringify(x2.kw)
   );
   ok('мушкет: металлический, медь меняет урон', x2.mu[0].m === 'copper' && x2.mu[1] !== x2.mu[2], JSON.stringify(x2.mu));
   ok(
@@ -211,6 +229,74 @@ const { chromium } = require('playwright');
     !x2.mhMetal && x2.h0[0].q === 'gray' && x2.h1.q === 'gray' && !x2.h1.m && x2.h0[1] < x2.h0[2],
     JSON.stringify(x2)
   );
+  // дальность и урон дальнобойного оружия по качеству (0.042d): серое ×0,9, зеленое ×1,1, синее ×1,2, фиолетовое ×1,3; урон синего +2; в notes — готовые числа
+  const rg = await p.evaluate(() => {
+    const S = state.sys,
+      G = GURPS4.Grade,
+      L = S.lib.equipment,
+      f = n => L.find(x => x.name === n),
+      out = {};
+    for (const n of ['Лук', 'Арбалет', 'Старый мушкет', 'Длинный лук'])
+      out[n] = ['', 'gray', 'green', 'blue', 'purple'].map(q => {
+        const o = G.make(S, f(n), q, ''),
+          w = o.weapons[0];
+        return [w.range, w.damage, o.wsk || 0, o.weight, o.notes];
+      });
+    const sw = G.make(S, f('Длинный меч'), 'blue', ''),
+      kit = G.make(S, f('Комплект из дубленой кожи'), 'green', ''),
+      c = state.char.data;
+    // лук в руках персонажа: дальность и урон в расчете атаки
+    const bow = G.make(S, f('Лук'), 'green', '');
+    c.equip.push({ ...JSON.parse(JSON.stringify(bow)), id: 'tbow', qty: 1, equipped: true });
+    const att = GURPS4.weapons(c).find(a => a.item === bow.name);
+    c.equip = c.equip.filter(e => e.id !== 'tbow');
+    return {
+      out,
+      swN: [f('Длинный меч').notes, sw.notes, sw.weapons.map(w => w.damage).join('|')],
+      kitN: [f('Комплект из дубленой кожи').notes, kit.notes],
+      att: att && [att.range, att.damage],
+    };
+  });
+  const R = n => rg.out[n].map(x => x[0]);
+  ok(
+    'лук: дальность по качеству ×1 / 0,9 / 1,1 / 1,2 / 1,3',
+    JSON.stringify(R('Лук')) === JSON.stringify(['x15/x20', 'x13.5/x18', 'x16.5/x22', 'x18/x24', 'x19.5/x26']),
+    JSON.stringify(R('Лук'))
+  );
+  ok(
+    'арбалет: дальность по качеству',
+    JSON.stringify(R('Арбалет')) === JSON.stringify(['x20/x25', 'x18/x22.5', 'x22/x27.5', 'x24/x30', 'x26/x32.5']),
+    JSON.stringify(R('Арбалет'))
+  );
+  ok(
+    'мушкет: дальность по качеству (ярды)',
+    JSON.stringify(R('Старый мушкет')) === JSON.stringify(['100/600', '90/540', '110/660', '120/720', '130/780']),
+    JSON.stringify(R('Старый мушкет'))
+  );
+  ok(
+    'лук: синее +2 к урону (thr+1 → thr+3), серое −1 к навыку, зеленое +1',
+    rg.out['Лук'][3][1] === 'thr+3 imp' && rg.out['Лук'][1][2] === -1 && rg.out['Лук'][2][2] === 1,
+    JSON.stringify(rg.out['Лук'].map(x => [x[1], x[2]]))
+  );
+  ok(
+    'мушкет: синее +2 к урону, серое −1 к навыку, зеленое +1',
+    rg.out['Старый мушкет'][3][1] === '4d+2 pi++' && rg.out['Старый мушкет'][1][2] === -1 && rg.out['Старый мушкет'][2][2] === 1,
+    JSON.stringify(rg.out['Старый мушкет'].map(x => [x[1], x[2]]))
+  );
+  ok(
+    'notes дальнобойного оружия: «Дальность» пересчитана, «Урон» и «Вес» тоже',
+    /Дальность ×16,5\/×22/.test(rg.out['Лук'][2][4]) &&
+      /Урон thr\+3 imp/.test(rg.out['Лук'][3][4]) &&
+      /Вес 0,95 кг/.test(rg.out['Лук'][2][4]),
+    rg.out['Лук'][2][4]
+  );
+  ok('notes меча: урон синего пересчитан в строке «Урон»', /\+2/.test(rg.swN[1]) && rg.swN[1] !== rg.swN[0], JSON.stringify(rg.swN));
+  ok(
+    'notes доспеха: вес зеленого пересчитан, не двойное умножение',
+    /Вес 9,03 кг|Вес \d+,\d+ кг/.test(rg.kitN[1]) && rg.kitN[1] !== rg.kitN[0],
+    JSON.stringify(rg.kitN)
+  );
+  ok('лук в расчете атаки: дальность считается от СЛ, без второго +20%', rg.att && /\d/.test(rg.att[0]), JSON.stringify(rg.att));
   // gmentor XML: качество и материал — обвесы предмета, туда и обратно
   const gx = await p.evaluate(async () => {
     const S = state.sys,
@@ -219,8 +305,16 @@ const { chromium } = require('playwright');
       c2 = GURPS4.fromGMX(S, xml),
       sw = c2.data.equip.find(e => e.grade && e.grade.m === 'copper'),
       arm = c2.data.equip.find(e => /кожаный комплект/i.test(e.name) || /Rough Leather/i.test(e.name)),
-      xml2 = GURPS4.toGMX(S, c2);
+      xml2 = GURPS4.toGMX(S, c2),
+      c3 = GURPS4.fromGMX(S, xml2);
+    // поправка качества к навыку оружия (серое −1) должна пережить круг через XML и не удвоиться при втором круге
+    const wk = ch => {
+      const e = ch.data.equip.find(x => x.grade && x.grade.q === 'gray' && (x.weapons || []).length);
+      return e ? GURPS4.wskOf(ch.data, e) : null;
+    };
+    const wsk = [wk(c), wk(c2), wk(c3)];
     return {
+      wsk,
       has: /Качество АвПП: серое/.test(xml) && /Материал АвПП: медь/.test(xml),
       cat: /<category>Качество АвПП<\/category>/.test(xml),
       sw: sw && sw.grade,
@@ -238,6 +332,11 @@ const { chromium } = require('playwright');
     JSON.stringify(gx)
   );
   ok('gmentor XML: повторная выгрузка не множит обвесы', gx.again, '');
+  ok(
+    'gmentor XML: серое оружие сохраняет −1 к навыку после круга и второго круга',
+    gx.wsk && gx.wsk[0] === -1 && gx.wsk[1] === -1 && gx.wsk[2] === -1,
+    JSON.stringify(gx.wsk)
+  );
   ok('нет ошибок страницы', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(res.every(Boolean) ? 'ALL OK' : 'FAILED');
   await b.close();

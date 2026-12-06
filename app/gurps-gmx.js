@@ -276,7 +276,10 @@ function equipIn(el, par) {
     .filter(c => /^equipment/.test(c.tagName.toLowerCase()))
     .flatMap(c => kids(kid(c, 'equipment_modifier'), 'skill_level'))
     .reduce((n, x) => n + num(x.textContent), 0);
-  if (sk) F.push({ type: 'skill_bonus', selection_type: 'this_weapon', amount: sk });
+  // поправка самого качества (серое −1, зеленое +1) — в свойства оружия; в grade.gw запоминается, что она не из обвесов
+  const gw = Number(el.getAttribute('data-vtt-w')) || 0;
+  el.removeAttribute('data-vtt-w');
+  if (sk + gw) F.push({ type: 'skill_bonus', selection_type: 'this_weapon', amount: sk + gw });
   if (F.length) o.features = F;
   const W = weaponsIn(el, 0);
   if (W.length) o.weapons = W;
@@ -287,7 +290,7 @@ function equipIn(el, par) {
     gm = el.getAttribute('data-vtt-m') || '';
   el.removeAttribute('data-vtt-q');
   el.removeAttribute('data-vtt-m');
-  if (gq || gm) o.third_party = { ...(o.third_party || {}), vtt: { grade: { q: gq, m: gm } } };
+  if (gq || gm) o.third_party = { ...(o.third_party || {}), vtt: { grade: { q: gq, m: gm, ...(gw ? { gw } : {}) } } };
   // что дает обвес или боеприпас (модификатор снаряжения gmentor): для показа в инвентаре
   const fx = [];
   for (const em of kids(el, 'equipment_modifier')) {
@@ -355,6 +358,11 @@ function foldGrade(S, root) {
           .toLowerCase(),
         R = (isQ ? T.quality : T.materials).find(x => x.id && x.name.toLowerCase() === nm);
       if (R) el.setAttribute(isQ ? 'data-vtt-q' : 'data-vtt-m', R.id);
+      if (isQ && R) {
+        // поправка к навыку из обвеса качества: записывается предмету отдельно от обвесов-прицелов (data-vtt-w)
+        const gw = kids(kid(m, 'equipment_modifier'), 'skill_level').reduce((n, x) => n + num(x.textContent), 0);
+        if (gw) el.setAttribute('data-vtt-w', String(gw));
+      }
       m.remove();
     }
     // предмет стал контейнером только из-за обвеса: возвращается обычной записью
@@ -842,6 +850,13 @@ function gradeOut(D, S, e, par) {
     const em = D.createElement('equipment_modifier');
     put(D, em, 'desc', R.name.toLowerCase());
     em.firstChild.setAttribute('type', 'create');
+    // поправка качества к навыку оружия (серое −1, зеленое +1): без нее круг «лист → XML → лист» теряет ее
+    if (k === 'q' && (e.weapons || []).length && Number(R.wsk)) {
+      const sl = D.createElement('skill_level');
+      sl.setAttribute('type', 'add');
+      sl.textContent = (R.wsk > 0 ? '+' : '') + R.wsk;
+      em.insertBefore(sl, em.firstChild);
+    }
     el.appendChild(em);
     const cs = D.createElement('categories');
     for (const t of [(e.weapons || []).length ? 'Модификатор оружия' : 'Модификатор снаряжения', GCAT[k]]) {

@@ -473,6 +473,10 @@ function makeCompendium(X) {
       const GE = can && e.type === 'item' && e.raw ? Sys.eng(C.sys) : null,
         GRD = GE && GE.Grade ? GE.Grade : null,
         graded = GRD ? GRD.make(C.sys, e.raw) : e.raw || e;
+      // у вещи с выбранным качеством или материалом цена, вес, урон, СП и заметки показаны по готовой записи, как в итоге покупки
+      const view = GE && GE.itemView && graded !== e.raw && e.raw ? GE.itemView(C.sys, graded) : null,
+        vProps = (view || e).props,
+        vTables = (view || e).tables;
       // ссылки на страницы книг («B34, P39») и свое описание записи
       const bref = String((e.raw || {}).reference || '')
           .split(',')
@@ -484,8 +488,8 @@ function makeCompendium(X) {
         ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
         · ${esc(e.packName)}</p>
         ${
-          (e.props || []).length
-            ? HTM`<table class="cp-props">${e.props
+          (vProps || []).length
+            ? HTM`<table class="cp-props">${vProps
                 .filter(x => x[1] !== '' && x[1] != null)
                 .map(
                   ([k, v]) =>
@@ -497,7 +501,7 @@ function makeCompendium(X) {
         }\
         
         \
-        ${(e.tables || [])
+        ${(vTables || [])
           .filter(t => t.rows.length)
           .map(
             t =>
@@ -510,7 +514,7 @@ function makeCompendium(X) {
           .join('')}\
         
         \
-        ${(e.props || []).length && (e.text || '').trim() ? '<h4>Описание</h4>' : ''}
+        ${(vProps || []).length && (e.text || '').trim() ? '<h4>Описание</h4>' : ''}
         ${cpText(e.text)}
         \
         ${e.nodesc && !ud ? `<p class="small muted">${esc(e.nodesc)}</p>` : ''}
@@ -539,7 +543,7 @@ function makeCompendium(X) {
         }\
         
         \
-        ${(e.tags || []).length && !(e.props || []).length ? `<p class="muted">Метки: ${e.tags.map(esc).join(', ')}</p>` : ''}
+        ${(e.tags || []).length && !(vProps || []).length ? `<p class="muted">Метки: ${e.tags.map(esc).join(', ')}</p>` : ''}
         ${GRD ? GRD.bar(C.sys) : ''}${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1" title="Положить в корзину: потом купить несколько предметов сразу">${icon('u-cart')}В корзину</button></div>` : ''}\
         
         \

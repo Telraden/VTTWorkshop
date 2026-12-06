@@ -542,6 +542,7 @@ const GURPS4 = (() => {
   }
   function calc(d) {
     if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
+    if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -853,7 +854,8 @@ const GURPS4 = (() => {
     if (!kind) return null;
     const st = bowST(e, w, C),
       row = stRow(st),
-      fine = (e.grade || {}).q === 'fine' ? 1.2 : 1,
+      // дальность по качеству теперь запекается в запись при покупке (w.rangeK); +20% здесь — только для прежних сохранений с «отличным» луком
+      fine = (e.grade || {}).q === 'fine' && !w.rangeK ? 1.2 : 1,
       over = st - C.st,
       note = [];
     const range = String(w.range || '')
@@ -1449,7 +1451,7 @@ const GURPS4 = (() => {
     R('life jacket|life vest|спасательный жилет', 'life-jacket'),
     R('bandage|бинт', 'bandages'),
     R(NB + 'saw([^a-z]|$)|' + NB + 'пила', 'saw'),
-    R('whetstone|точильн', 'whetstone'),
+    R('whetstone|точильн|точило', 'whetstone'),
     // наборы мастеров АвПП и мелкие предметы со своими рисунками
     R('набор травника', 'kit-herbalist'),
     R('алхимическая лаборатория', 'kit-alchemy-lab'),
@@ -1488,7 +1490,7 @@ const GURPS4 = (() => {
     R('золотая руда|gold ore', 'mat-ore-6'),
     R('ториевая руда|thorium ore', 'mat-ore-7'),
     R('руда истинного серебра|truesilver ore', 'mat-ore-8'),
-    RX('Темное железо', 'mat-ore-9'),
+    RX('Темное железо|Руда черного железа', 'mat-ore-9'),
     R('(слиток|ingot|\\bbar\\b).*(медн|copper)|(медн|copper).*(слиток|ingot)', 'mat-ingot-1'),
     R('(слиток|ingot|\\bbar\\b).*(олов|\\btin\\b)|(олов|\\btin\\b).*(слиток|ingot)', 'mat-ingot-2'),
     R('(слиток|ingot|\\bbar\\b).*(бронз|bronze)|(бронз|bronze).*(слиток|ingot)', 'mat-ingot-3'),
@@ -1511,24 +1513,24 @@ const GURPS4 = (() => {
     R('чумоцвет', 'mat-herb-7'),
     R('черный лотос', 'mat-herb-8'),
     R('грубая кожа', 'mat-leather-1'),
-    R('легкая кожа', 'mat-leather-2'),
-    R('средняя кожа', 'mat-leather-3'),
-    R('тяжелая кожа', 'mat-leather-4'),
-    R('толстая кожа', 'mat-leather-5'),
+    R('легкая кожа|тонкая кожа', 'mat-leather-2'),
+    R('средняя кожа|жесткая кожа', 'mat-leather-3'),
+    R('тяжелая кожа|толстая кожа', 'mat-leather-4'),
+    R('плотная кожа', 'mat-leather-5'),
     R('рунная кожа|руническая кожа', 'mat-leather-6'),
     R('сырая шкура|raw hide', 'mat-leather-7'),
     R('шкура волка|wolf pelt', 'mat-leather-8'),
-    R('льняная ткань|linen cloth', 'mat-cloth-1'),
-    R('шерстяная ткань|wool cloth', 'mat-cloth-2'),
-    R('шелковая ткань|silk cloth', 'mat-cloth-3'),
+    R('льняная ткань|льняной материал|linen cloth', 'mat-cloth-1'),
+    R('шерстяная ткань|' + NB + 'шерсть( |$)|wool cloth', 'mat-cloth-2'),
+    R('шелковая ткань|шелковый материал|silk cloth', 'mat-cloth-3'),
     R('магическая ткань', 'mat-cloth-4'),
-    R('руническая ткань|runecloth', 'mat-cloth-5'),
+    R('руническая ткань|рунная ткань|runecloth', 'mat-cloth-5'),
     R('луноткан', 'mat-cloth-6'),
     R('черный бархат|black velvet', 'mat-cloth-7'),
     R('странная пыль|strange dust', 'mat-reagent-1'),
-    R('малая магическая сущность|lesser magic essence', 'mat-reagent-3'),
+    R('малая магическая сущность|простая магическая субстанция|lesser magic essence', 'mat-reagent-3'),
     R('малый мерцающий осколок|small glimmering shard', 'mat-reagent-5'),
-    R('большой сияющий осколок|large radiant shard', 'mat-reagent-6'),
+    R('большой сияющий осколок|большой сверкающий осколок|large radiant shard', 'mat-reagent-6'),
     RX('Ruby|Рубин', 'mat-gem-1'),
     RX('Sapphire|Сапфир', 'mat-gem-2'),
     RX('Emerald|Изумруд', 'mat-gem-3'),
@@ -1581,9 +1583,9 @@ const GURPS4 = (() => {
     R('salve|бальзам', 'tin-salve'),
     R('pastille|lozenge|пастилк', 'pastilles'),
     R('^(?!.*(grenade|гранат|порох)).*(' + NB + 'powder|порошок)', 'pouch-powder'),
-    R('lead (vial|flask)|свинцовый флакон', 'vial-lead'),
-    R('crystal (vial|flask)|хрустальный флакон', 'vial-crystal'),
-    R('empty (vial|flask|bottle)|пустой флакон|' + NB + 'vial|флакон|пузырек', 'vial-empty'),
+    R('lead (vial|flask)|свинцовый флакон|освинцованная колба', 'vial-lead'),
+    R('crystal (vial|flask)|хрустальный флакон|хрустальная колба', 'vial-crystal'),
+    R('empty (vial|flask|bottle)|пустой флакон|пустая колба|' + NB + 'vial|флакон|пузырек', 'vial-empty'),
     R('mortar|ступк', 'mortar'),
     R('dropper|пипетк|капли', 'dropper'),
     R('мироцвет|сребролист|магороз|королевская кровь|златошип', 'herbs-flowers'),
@@ -1827,9 +1829,9 @@ const GURPS4 = (() => {
     ['health', /леч[еи]б|исцел|здоров|heal|health|vitality|regenerat|восстановлен|cure (light|moderate|serious|critical|wounds)/i],
   ];
   const consumableArt = t => {
-    const T4 = /supreme|greatest|\btrue\b|major|epic|великое|великий|превосходн|совершенн|легендарн/i,
+    const T4 = /supreme|greatest|\btrue\b|major|epic|великое|великий|превосходн|мощн|совершенн|легендарн/i,
       T3 = /greater|superior|большое|большая|большой|крупное|крупная|крупный|сильн/i,
-      T1 = /lesser|minor|\bleast\b|малое|малая|малый|слабое|слабая|слабый|мелк/i;
+      T1 = /lesser|minor|\bleast\b|малое|малая|малый|слабое|слабая|слабый|прост|мелк/i;
     const tier = T4.test(t) ? 4 : T3.test(t) ? 3 : T1.test(t) ? 1 : 0,
       h = [...t].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
       any = tier || 1 + (h % 4);
@@ -2003,7 +2005,7 @@ const GURPS4 = (() => {
     // предметы GURPS и АвПП, которым не нашлось рисунка по общим правилам
     R(W('комната|ложа'), 'bedroll'),
     R(W('дирижабль|корабль'), 'map'),
-    R(W('специи'), 'herbs'),
+    R(W('специи|пряные травы'), 'herbs'),
     R(W('услуга: чары'), 'rune-stone'),
     R(W('выкройка'), 'scroll'),
     R(W('рассекатель'), 'blade-ornate'),
@@ -2483,6 +2485,64 @@ GURPS4.take = (S, c, e) => {
   GURPS4.applyReplace(d, k, o);
   return true;
 };
+// Устаревшие русские названия предметов АвПП (setting.renames: id → прежние названия). По id записи — всегда; без id библиотеки — по названию,
+// только если оно однозначное: не совпадает с нынешним названием другого предмета («Слабое лечебное зелье» и «Толстая кожа» без id не трогаются).
+const REN_SKIP = ['Сумка'];
+const renIdx = S => {
+  const X = (S.lib || {}).setting,
+    R = (X && X.renames) || null;
+  if (!R) return null;
+  if (S._renIdx && S._renIdx.R === R) return S._renIdx;
+  const cur = new Map(((S.lib || {}).equipment || []).map(e => [e.id, e.name])),
+    now = new Set(cur.values()),
+    cnt = new Map();
+  Object.values(R).forEach(L => L.forEach(n => cnt.set(n, (cnt.get(n) || 0) + 1)));
+  const byName = new Map();
+  for (const [id, L] of Object.entries(R))
+    for (const n of L) if (cnt.get(n) === 1 && !now.has(n) && !REN_SKIP.includes(n) && cur.has(id)) byName.set(n, id);
+  return (S._renIdx = { R, cur, byName });
+};
+// новое название для записи (или '' — менять не надо)
+GURPS4.renamed = (S, it) => {
+  const I = renIdx(S);
+  // записи из файлов GCS и gmentor (gcs) не трогаются: их название должно совпадать с файлом
+  if (!I || !it || it.gcs || typeof it.name !== 'string') return '';
+  if (it.id && I.cur.has(it.id)) return (I.R[it.id] || []).includes(it.name) ? I.cur.get(it.id) : '';
+  const id = I.byName.get(it.name);
+  return id ? I.cur.get(id) : '';
+};
+GURPS4.renameList = (S, L) => {
+  let n = 0;
+  for (const it of L || []) {
+    const nm = GURPS4.renamed(S, it);
+    if (nm) {
+      it.name = nm;
+      n++;
+    }
+  }
+  return n;
+};
+// разовая замена названий в снаряжении (контейнеры — тоже записи снаряжения) и в сохраненных рецептах персонажа
+GURPS4.migrateNames = (S, d) => {
+  if (!renIdx(S)) return 0;
+  d.nameMig = 1;
+  let n = GURPS4.renameList(S, d.equip);
+  for (const r of d.recipes || []) {
+    const nm = GURPS4.renamed(S, { id: r.item, name: r.name });
+    if (nm) {
+      r.name = nm;
+      n++;
+    }
+    (r.ings || []).forEach(g => {
+      const x = GURPS4.renamed(S, { name: g[0] });
+      if (x) {
+        g[0] = x;
+        n++;
+      }
+    });
+  }
+  return n;
+};
 // Запись мастерской заменяет другую (поле replaces): если прежняя есть у персонажа, она убирается, очки переходят
 GURPS4.applyReplace = (d, k, e) => {
   const R = (e.replaces || []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
@@ -2643,7 +2703,8 @@ GURPS4.wskBaked = e => {
       .filter(f => f.type === 'skill_bonus' && f.selection_type === 'this_weapon')
       .reduce((n, f) => n + (Number(f.amount) || 0), 0),
     own = [...String(g._gmx).matchAll(/<skill_level[^>]*>\s*([+-]?\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
-  return feat - own;
+  // gw — поправка качества из XML gmentor (grade.gw): она стоит в свойствах оружия, но это не обвесы
+  return feat - own - (Number((e.grade || {}).gw) || 0);
 };
 // итог: своя поправка предмета (качество) без вписанной при переносе + обвесы, прикрепленные сейчас и не выведенные из строя
 GURPS4.wskOf = (d, e) => {
