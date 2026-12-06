@@ -704,7 +704,11 @@ const GSheet = (() => {
           const r = G.skillLevel(D, { ...s, _spell: true }, c),
             ix = D.spells.indexOf(s);
           return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}${SC ? SC.poolSel(C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
-            <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td class="sp-fx">${fxChip(s)}</td><td>${
+            <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td class="sp-fx">${fxChip(s)}</td><td class="muted sp-pts">${
+              ED()
+                ? HTM`<span class="stepper"><button type="button" data-gps="${ix}|-1">−</button><b>${s.points || 0}</b><button type="button" data-gps="${ix}|1">+</button></span>`
+                : s.points || 0
+            }</td><td>${
               r.lvl == null ? '—' : SC ? SC.controls(S, C, s, ix) : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
             }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" title="Убрать заклинание">×</button></td>\
             </tr>`;
@@ -717,7 +721,7 @@ const GSheet = (() => {
         },
         tbl = arr =>
           arr.length
-            ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th>Эффект</th><th title="Бросок сотворения, энергия и атака">Бросок</th>\
+            ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th>Эффект</th><th title="Очки, вложенные в заклинание">Очки</th><th title="Бросок сотворения, энергия и атака">Бросок</th>\
               </tr>${arr.map(spRow).join('')}\
               </table>`
             : '<p class="muted empty small">В списке пока ничего нет.</p>';
@@ -1882,6 +1886,13 @@ const GSheet = (() => {
           sk = D.skills[i],
           p = Number(sk.points) || 0;
         sk.points = sk.tech ? Math.max(0, p + Number(n)) : G.skillStep(sk, Number(n) > 0);
+        return save(true);
+      }
+      if (b.dataset.gps) {
+        const [i, n] = b.dataset.gps.split('|'),
+          sp = D.spells[i],
+          p = Number(sp.points) || 0;
+        sp.points = sp.tech ? Math.max(0, p + Number(n)) : G.skillStep(sp, Number(n) > 0);
         return save(true);
       }
       if (b.dataset.geq) {
