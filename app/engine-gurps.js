@@ -150,6 +150,14 @@ const GURPS4 = (() => {
           } catch (e) {
             /* файла нет */
           }
+        // союзники сеттинга (allies.json): шаблоны существ (бес) и черта «Союзник» к ним; файла нет — их просто нет
+        try {
+          const A = await api.assetJson(`systems/${S.id}/lib/allies.json`);
+          X.ctraits = [...(X.ctraits || []), ...(A.ctraits || [])];
+          X.allies = A.allies || [];
+        } catch (e) {
+          X.allies = [];
+        }
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
         const tr = [

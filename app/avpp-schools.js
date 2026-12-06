@@ -33,7 +33,7 @@ function schoolOf(t, a, ch) {
   if (t && t.tschool) return t.tschool;
   const d = (ch && ch.data) || {},
     name = String((a && (a.item || a.name)) || ''),
-    src = [...(d.spells || []), ...(d.equip || [])].find(x => x.name === name || x.ru === name);
+    src = [...(d.spells || []), ...(d.equip || []), ...(d.traits || [])].find(x => x.name === name || x.ru === name);
   return schoolOfText(src && (src.local_notes || src.notes || '')) || 'phys';
 }
 // сопротивление, слабость и неуязвимость цели к школе

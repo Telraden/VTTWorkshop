@@ -56,10 +56,20 @@ const safe = s =>
         n: [c.data.traits.length, c.data.skills.length, c.data.spells.length],
       });
     }
+    // союзники сеттинга (allies.json): существо-шаблон (бес) целиком, 25% очков героя
+    for (const a of X.allies || []) {
+      const R = GURPS4.buildAlly(S, a.id);
+      if (!R) continue;
+      const c = { id: 'tpl-' + Math.random().toString(36).slice(2), name: 'АвПП союзник — ' + a.name, system: 'avpp', data: R.d };
+      out.push({ kind: 'ally', name: a.name, file: c.name, xml: GURPS4.toGMX(S, c), n: [R.d.traits.length, R.d.skills.length, 0] });
+    }
     return out;
   });
   for (const f of R) {
-    fs.writeFileSync(path.join(OUT, safe(f.file) + '.xml'), f.xml, 'utf8');
+    // союзники — в подпапку: проверка imp1 считает по 24 файла рас и классов в самой папке
+    const dir = f.kind === 'ally' ? path.join(OUT, 'союзники') : OUT;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, safe(f.file) + '.xml'), f.xml, 'utf8');
     console.log(f.kind, f.name, 'черт/навыков/заклинаний', f.n.join('/'), Math.round(f.xml.length / 1024) + ' КБ');
   }
   console.log('файлов:', R.length, '→', OUT, errs.length ? 'ОШИБКИ: ' + errs.join('; ') : '');

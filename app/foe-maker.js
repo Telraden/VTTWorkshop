@@ -332,6 +332,8 @@ const TPL = [
     ],
     E: [['Quarterstaff']],
   },
+  // союзники АвПП: шаблон существа из allies.json (бес чернокнижника); цифры и черты — оттуда, сила и раса не применяются
+  { g: 'Союзники АвПП', id: 'ally-бес', name: 'Бес (союзник чернокнижника, 25%)', ally: 'бес', tag: 'союзник' },
 ];
 // сила: поправка к ЛВ, СЛ, ЗД; к навыкам; что добавляется
 const POWER = [
@@ -348,10 +350,15 @@ async function build() {
   const S = await G$.Sys.get(st.sys),
     G = G$.GURPS4,
     L = await G.lib(S),
-    T = TPL.find(x => x.id === st.tpl) || TPL[0],
+    T0 = TPL.find(x => x.id === st.tpl) || TPL[0],
+    T = T0.ally && st.sys !== 'avpp' ? TPL[0] : T0,
     P = POWER.find(x => x.id === st.pow) || POWER[1],
     miss = [],
     d = { total: 0, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: [] };
+  if (T.ally) {
+    const R = G.buildAlly(S, T.ally);
+    if (R) return { S, d: R.d, name: st.name || R.A.name, miss: R.miss, T: { ...T, tag: R.tags.join(', ') }, P, ally: R };
+  }
   const A = { ...T.a };
   for (const k of ['st', 'dx', 'ht']) A[k] += P.a;
   const cr = st.race === 'custom' ? st.cr : null;
@@ -451,7 +458,7 @@ function block(r) {
     <p class="fm-a"><b>Скорость</b> ${K.bs} <b>Ход</b> ${K.move} <b>Уклонение</b> ${K.dodge}${D.parry != null ? ` <b>Парирование</b> ${D.parry}` : ''}${D.block != null ? ` <b>Блок</b> ${D.block}` : ''}${
       r.d.sm ? ` <b>МР</b> ${r.d.sm > 0 ? '+' : ''}${r.d.sm}` : ''
     }</p>\
-    ${W.length ? `<ul class="fm-w">${W.map(w => `<li>${esc(G.ruName(r.S, 'e', { name: w.item }) || w.item)}${w.usage ? ' (' + esc((G.usageRu ? G.usageRu(w.usage) : w.usage).replace(/Shield Bash/i, 'удар щитом')) + ')' : ''}: ${w.skill ?? '—'}, ${esc(w.damage || '')}</li>`).join('')}</ul>` : ''}\
+    ${r.ally ? `<p class="small muted">Союзник на ${r.ally.A.pct}% очков героя: ${r.ally.budget} из базы ${r.ally.base} (${r.ally.spent} потрачено, ${r.ally.budget - r.ally.spent} свободно). Цена черты «Союзник»: 25% — 1 очко, постоянно — ×4 = 4.</p>` : ''}    ${W.length ? `<ul class="fm-w">${W.map(w => `<li>${esc(G.ruName(r.S, 'e', { name: w.item }) || w.item)}${w.usage ? ' (' + esc((G.usageRu ? G.usageRu(w.usage) : w.usage).replace(/Shield Bash/i, 'удар щитом')) + ')' : ''}: ${w.skill ?? '—'}, ${esc(w.damage || '')}</li>`).join('')}</ul>` : ''}\
     <p class="small muted">${[...r.d.traits.map(t => (t.ru || G.ruName(r.S, 't', t) || t.name) + (t.levels ? ' ' + t.levels : '')), ...r.d.skills.map(k => `${G.ruName(r.S, 's', k)} ${G.skillLevel(r.d, k, K).lvl}`)].map(esc).join(', ')}</p>${
       r.miss.length ? `<p class="small bad">Нет в библиотеке: ${esc(r.miss.join(', '))}</p>` : ''
     }</div>`;
@@ -459,7 +466,7 @@ function block(r) {
 async function form() {
   const X = st.sys === 'avpp' ? (await G$.GURPS4.lib(await G$.Sys.get('avpp'))).setting : null,
     races = X ? X.races : [],
-    groups = [...new Set(TPL.map(t => t.g))];
+    groups = [...new Set(TPL.filter(t => !t.ally || st.sys === 'avpp').map(t => t.g))];
   const r = await build();
   return HTM`<h2>Конструктор врагов</h2><div class="fm"><div class="fm-l">\
     <label class="f">Система<select data-fm="sys"><option value="gurps4"${st.sys === 'gurps4' ? ' selected' : ''}>GURPS 4e</option><option value="avpp"${st.sys === 'avpp' ? ' selected' : ''}>АвПП</option></select></label>\
@@ -532,11 +539,11 @@ async function open() {
         data: r.d,
         fields: {},
         npc: true,
-        tags: ['Враг', r.T.tag],
+        tags: r.ally ? ['Союзник', ...r.ally.A.tags.filter(x => x !== 'Союзник')] : ['Враг', r.T.tag],
         ...(camp ? { campId: camp } : {}),
       };
       await api.charSave(c);
-      toast(`Враг «${r.name}» создан`);
+      toast(`${r.ally ? 'Союзник' : 'Враг'} «${r.name}» создан`);
     } else {
       const G = G$.GURPS4,
         K = G.calc(r.d),
@@ -544,7 +551,7 @@ async function open() {
       const tok = {
         hp: { v: K.hp, max: K.hp },
         def: K.dodge,
-        side: 'enemy',
+        side: r.ally ? 'ally' : 'enemy',
         st: K.st,
         ht: K.ht,
         dxv: K.dx,
@@ -553,7 +560,7 @@ async function open() {
         ...(D.block != null ? { blk: D.block } : {}),
         ...(r.d.sm ? { sm: r.d.sm } : {}),
         // метки для правил школ АвПП (нежить, демон…: слабость к Свету и т.д. — rules.weak): без них статист «не знает», кто он
-        tags: [...new Set([r.T.tag, ...(st.race === 'отрекшийся' ? ['нежить'] : [])].filter(Boolean))],
+        tags: [...new Set([...(r.ally ? r.ally.A.tags : [r.T.tag]), ...(st.race === 'отрекшийся' ? ['нежить'] : [])].filter(Boolean))],
       };
       const L = (await api.kvGet('tableMooks', [])) || [];
       const have = L.find(m => m.name === r.name);

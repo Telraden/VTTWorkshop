@@ -700,6 +700,72 @@ function validate(S, d, c) {
   );
   return out;
 }
+// ---------- союзники сеттинга (allies.json): шаблон существа → данные персонажа ----------
+// Бюджет союзника — доля очков героя (Basic Set, с. 36): 25% от базы сеттинга (rules.points) = 37,5 → 37 очков (целые очки, вниз).
+// Книга (B36) задает только долю очков; пределы недостатков и причуд берутся теми же 25% (решение по замечанию автора).
+// Черты берутся из библиотеки, если есть запись и цена совпадает с шаблоном (тогда у них работают уровни, оружие, правила школ),
+// иначе остаются плоской чертой с ценой шаблона, как классовые черты. Навык без записи в библиотеке — плоский навык.
+// Возвращает { d, miss, budget, spent, A }: d — данные персонажа GURPS, miss — записи, собранные плоско.
+function buildAlly(S, id) {
+  const X = (S.lib || {}).setting,
+    A = X && (X.allies || []).find(a => a.id === id || a.name === id);
+  if (!A) return null;
+  const base = Number((X.rules || {}).points) || 150,
+    budget = Math.floor((base * (Number(A.pct) || 25)) / 100),
+    miss = [],
+    pc = (Number(A.pct) || 25) / 100,
+    // пределы союзника — те же 25% от пределов героя (−75 → −18,75; −5 → −1,25), округление к нулю: предел не выше доли
+    dlimit = Math.trunc((Number((X.rules || {}).dlimit) || -75) * pc),
+    qlimit = Math.trunc((Number((X.rules || {}).qlimit) || -5) * pc),
+    d = { total: budget, dlimit, qlimit, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: [], conds: [], allyOf: A.id };
+  for (const k of ['st', 'dx', 'iq', 'ht']) d.attrs[k] = (A.attrs[k] || 10) - 10;
+  if (A.sm) d.sm = A.sm;
+  d.raceName = A.name;
+  const tags = A.tags || [],
+    from = 'Союзник: ' + A.name;
+  for (const t of A.traits || []) {
+    // «Сопротивление школе (Огонь)» — запись кампании с @Школа@ в названии
+    const en = t.en === 'School Resistance (Fire)' ? 'Сопротивление школе (@Школа@)' : t.en,
+      L = en && libTrait(S, en);
+    let o = null;
+    if (L) {
+      o = clone(L);
+      delete o.src;
+      o.id = uid();
+      if (t.levels) o.levels = t.levels;
+      if (t.ru) o.ru = t.ru;
+      if (en !== t.en) o.name = t.name;
+      o.tags = [...(L.tags || []).filter(x => !/^(Раса|Класс): /.test(x)), from];
+      if (t.text) o.local_notes = t.text;
+      if (GURPS4.traitCost(o) !== t.pts) o = null;
+    }
+    if (!o) {
+      if (t.en) miss.push(t.name);
+      o = {
+        id: uid(),
+        name: t.name,
+        ...(t.en ? { en: t.en } : {}),
+        base_points: t.pts,
+        tags: [t.pts < 0 ? 'Disadvantage' : 'Advantage', from],
+        local_notes: t.text || '',
+      };
+    }
+    d.traits.push(o);
+  }
+  for (const k of A.skills || []) {
+    const L = ((S.lib || {}).skills || []).find(x => x.name === k.en && (!k.spec || x.specialization === k.spec));
+    if (!L) miss.push(k.name);
+    d.skills.push({
+      ...(L ? clone(L) : { difficulty: k.attr + '/' + k.diff, tags: ['Союзник'] }),
+      id: uid(),
+      ...(L ? {} : { name: k.name }),
+      points: k.pts,
+    });
+    delete d.skills[d.skills.length - 1].src;
+  }
+  const spent = calc(d).pts.spent;
+  return { d, miss, budget, base, dlimit, qlimit, spent, A, tags: ['Союзник', ...tags.filter(x => x !== 'Союзник')] };
+}
 // черта из шаблона расы или класса сеттинга (АвПП): убрать нельзя, меняется вместе с расой или классом; уровень — только выше шаблонного
 const tplLocked = (S, t) => !!(S && S.lib && S.lib.setting) && !!t && (t.tpl === 'race' || t.tpl === 'class') && !t.tplOwn;
 Object.assign(GURPS4, {
@@ -712,6 +778,7 @@ Object.assign(GURPS4, {
   mergeLeveled,
   migrateTpl,
   applyOrigin,
+  buildAlly,
   enOf,
   classSpells,
   cmpN,
