@@ -103,7 +103,8 @@ function setEffect(T, it, q, m) {
   const food = /Еда и жилье|Ездовые животные/.test(tagsOf(it)),
     isW = (it.weapons || []).length > 0,
     isA = it.kind === 'armor',
-    metal = /Металл/.test(it.notes || '') && (isW || isA),
+    isS = it.kind === 'shield',
+    metal = /Металл/.test(it.notes || '') && (isW || isA || isS),
     r = { mult: 1, notes: [], dmg: {}, adr: {}, acc: 0, wsk: 0, wt: 1, q: '', m: '' };
   const add = o => Object.keys(o || {}).forEach(k => (r.dmg[k] = (r.dmg[k] || 0) + o[k]));
   const Qr = !food && T.quality.find(x => x.id && x.id === q),
@@ -112,6 +113,7 @@ function setEffect(T, it, q, m) {
     r.q = Qr.id;
     // легендарное (АвПП): не продается — цены нет, множитель не применяется
     if (Qr.mult != null) r.mult *= Qr.mult;
+    if (isA || isS) Object.keys(Qr.adr || {}).forEach(k => (r.adr[k] = (r.adr[k] || 0) + Qr.adr[k]));
     if (isW) {
       r.wsk += Qr.wsk || 0;
       add(Qr.dmg);
@@ -124,13 +126,14 @@ function setEffect(T, it, q, m) {
     r.mult *= Mr.mult;
     r.wt *= Mr.wt || 1;
     if (isW) add(Mr.dmg);
-    else if (isA) Object.keys(Mr.adr || {}).forEach(k => (r.adr[k] = (r.adr[k] || 0) + Mr.adr[k]));
+    else if (isA || isS) Object.keys(Mr.adr || {}).forEach(k => (r.adr[k] = (r.adr[k] || 0) + Mr.adr[k]));
     const n = isW ? Mr.wnote : Mr.anote;
     if (n) r.notes.push(n);
   }
   return r;
 }
-const effect = (S, it, q = SEL.q, m = SEL.m) => (setting(S) ? setEffect(setting(S), it, q, m) : baseEffect(it, q, m));
+// fixQ — предмет всегда с этим качеством (каменный молот АвПП — серое): выбор качества на него не действует
+const effect = (S, it, q = SEL.q, m = SEL.m) => (setting(S) ? setEffect(setting(S), it, it.fixQ || q, m) : baseEffect(it, q, m));
 // «sw+3 cr» → «sw+4 cr»: поправка к урону по типу урона
 const bump = (dmg, by) => {
   const t = String(dmg || ''),
@@ -178,8 +181,12 @@ const GR = {
     // у доспеха с качеством или материалом — итоговая СП торса
     return { text: t && it.kind === 'armor' && torsoSP(it) ? t + ' · СП ' + torsoSP(it) : t, color: Q ? Q.color : '' };
   },
-  // выбран материал, а предмету он не подходит (сеттинг: только металлическое оружие и доспехи; GURPS: только оружие ближнего боя) — пометка
+  // выбран материал, а предмету он не подходит (сеттинг: только металлическое оружие, доспехи и щиты; GURPS: только оружие ближнего боя) — пометка
   miss(S, it) {
+    if (it.fixQ && SEL.q !== it.fixQ) {
+      const Q = tables(S).quality.find(x => x.id === it.fixQ);
+      return `<small class="gr-tag gr-no" title="Качество этого предмета не выбирается: оно всегда такое">всегда ${esc(((Q && Q.name) || '').toLowerCase())}</small>`;
+    }
     if (!SEL.m) return '';
     const f = effect(S, it);
     if (f.m) return '';
@@ -188,7 +195,7 @@ const GR = {
     const why = setting(S)
       ? M.weaponOnly
         ? 'только для металлического оружия'
-        : 'только для металлического оружия и доспехов'
+        : 'только для металлического оружия, доспехов и щитов'
       : 'только для оружия ближнего боя';
     return ` <small class="gr-tag gr-no" title="Материал меняет цену и свойства ${esc(why)} — у этого предмета цена обычная">${esc(M.name.toLowerCase())} не подходит</small>`;
   },
@@ -215,6 +222,9 @@ const GR = {
     if (f.wsk) o.wsk = f.wsk;
     if (o.dr && Object.keys(f.adr || {}).length) o.dr = armorDr(o.dr, f.adr);
     o.grade = { q: f.q, m: f.m };
+    // щит: СП щита стоит в тексте записи («СП / ЕЖ щита 5/20») — поправка материала ко всей СП правит число
+    if (it.kind === 'shield' && f.adr && f.adr.all)
+      o.notes = String(o.notes || '').replace(/(СП \/ ЕЖ щита\s*)(\d+)/, (m, a, n) => a + Math.max(0, Number(n) + f.adr.all));
     if (f.notes.length) o.notes = [o.notes, f.notes.join('; ')].filter(Boolean).join('; ');
     return o;
   },

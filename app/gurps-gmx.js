@@ -282,6 +282,12 @@ function equipIn(el, par) {
   if (W.length) o.weapons = W;
   const c = Number(el.getAttribute('color'));
   if (c >= 1 && c <= 15) o.third_party = { gmentor: { color: c } };
+  // качество и материал (АвПП): см. foldGrade — ключи хранятся так же, как в .gcs (third_party.vtt.grade)
+  const gq = el.getAttribute('data-vtt-q') || '',
+    gm = el.getAttribute('data-vtt-m') || '';
+  el.removeAttribute('data-vtt-q');
+  el.removeAttribute('data-vtt-m');
+  if (gq || gm) o.third_party = { ...(o.third_party || {}), vtt: { grade: { q: gq, m: gm } } };
   // что дает обвес или боеприпас (модификатор снаряжения gmentor): для показа в инвентаре
   const fx = [];
   for (const em of kids(el, 'equipment_modifier')) {
@@ -329,6 +335,41 @@ const parse = text =>
 const isGmx = text => /<character[\s>]/i.test(String(text || '').slice(0, 4000));
 
 // XML gmentor → персонаж приложения
+// Качество и материал предмета в gmentor — обвесы (equipment_modifier), как «Отличное качество» у оружия: вложенная запись
+// «Качество АвПП: серое» или «Материал АвПП: медь» с категорией «Качество АвПП» / «Материал АвПП». Цена, вес, урон и СП в самом
+// предмете уже пересчитаны, поэтому числовых правок обвес не несет — только отметку и текст. Здесь отметки снимаются с обвесов
+// и записываются предмету (data-vtt-q, data-vtt-m): дальше их читает equipIn.
+const GCAT = { q: 'Качество АвПП', m: 'Материал АвПП' };
+const catsOf = el => kids(kid(el, 'categories'), 'category').map(x => x.textContent.trim());
+function foldGrade(S, root) {
+  if (!root || !(GURPS4.Grade && GURPS4.Grade.tables)) return;
+  const T = GURPS4.Grade.tables(S);
+  for (const el of [...root.querySelectorAll('equipment, equipment_container')]) {
+    const marks = kids(el).filter(c => c.tagName.toLowerCase() === 'equipment' && catsOf(c).some(x => x === GCAT.q || x === GCAT.m));
+    if (!marks.length) continue;
+    for (const m of marks) {
+      const isQ = catsOf(m).includes(GCAT.q),
+        nm = txt(m, 'description')
+          .replace(/^[^:]*:/, '')
+          .trim()
+          .toLowerCase(),
+        R = (isQ ? T.quality : T.materials).find(x => x.id && x.name.toLowerCase() === nm);
+      if (R) el.setAttribute(isQ ? 'data-vtt-q' : 'data-vtt-m', R.id);
+      m.remove();
+    }
+    // предмет стал контейнером только из-за обвеса: возвращается обычной записью
+    if (
+      el.tagName.toLowerCase() === 'equipment_container' &&
+      !kids(el).some(c => /^equipment(_container)?$/.test(c.tagName.toLowerCase()))
+    ) {
+      const n = el.ownerDocument.createElement('equipment');
+      [...el.attributes].forEach(a => n.setAttribute(a.name, a.value));
+      n.removeAttribute('open');
+      while (el.firstChild) n.appendChild(el.firstChild);
+      el.replaceWith(n);
+    }
+  }
+}
 function fromGMX(S, text) {
   ORD = 0;
   const X = parse(text);
@@ -430,6 +471,7 @@ function fromGMX(S, text) {
       return [];
     });
   j.spells = walkP(kids(kid(X, 'spell_list')));
+  foldGrade(S, kid(X, 'equipment_list'));
   const E = kids(kid(X, 'equipment_list')).filter(c => /^equipment(_container)?$/.test(c.tagName.toLowerCase()));
   E.forEach((e, i) => e.setAttribute('data-ord', i));
   const other = el => /^(not carried|other)$/.test((el.getAttribute('state') || '').toLowerCase());
@@ -776,6 +818,42 @@ const FACT = {
   title: 'Титул',
   player_name: 'Игрок',
 };
+// обвесы качества и материала предмета (см. foldGrade)
+function gradeOut(D, S, e, par) {
+  const T = GURPS4.Grade.tables(S),
+    st = par.getAttribute('state'),
+    out = [];
+  for (const k of ['q', 'm']) {
+    const R = (k === 'q' ? T.quality : T.materials).find(x => x.id && x.id === e.grade[k]);
+    if (!R) continue;
+    const el = D.createElement('equipment');
+    if (st) el.setAttribute('state', st);
+    put(D, el, 'description', GCAT[k] + ': ' + R.name.toLowerCase());
+    put(D, el, 'weight', '');
+    put(D, el, 'quantity', 1);
+    put(
+      D,
+      el,
+      'notes',
+      [(e.weapons || []).length ? R.wnote : R.anote || R.note || R.wnote, 'числа уже учтены в цене, весе, уроне и СП предмета']
+        .filter(Boolean)
+        .join('; ')
+    );
+    const em = D.createElement('equipment_modifier');
+    put(D, em, 'desc', R.name.toLowerCase());
+    em.firstChild.setAttribute('type', 'create');
+    el.appendChild(em);
+    const cs = D.createElement('categories');
+    for (const t of [(e.weapons || []).length ? 'Модификатор оружия' : 'Модификатор снаряжения', GCAT[k]]) {
+      const c = D.createElement('category');
+      c.textContent = t;
+      cs.appendChild(c);
+    }
+    el.appendChild(cs);
+    out.push(el);
+  }
+  return out;
+}
 // персонаж приложения → XML gmentor
 function toGMX(S, c) {
   const d = c.data,
@@ -860,10 +938,12 @@ function toGMX(S, c) {
     E = d.equip || [],
     id = x => x.id || x.uid;
   const kidsOf = e => E.filter(x => x !== e && x.inside && x.inside === id(e));
-  const isBox = e => kidsOf(e).length > 0 || !!e.box;
+  const gr = e => (e.grade && (e.grade.q || e.grade.m) ? e.grade : null);
+  const isBox = e => kidsOf(e).length > 0 || !!e.box || !!gr(e);
   const make = (e, depth) => {
     const el = equipOut(D, e, d, isBox(e));
     if (depth < 8) kidsOf(e).forEach(k => el.appendChild(make(k, depth + 1)));
+    if (gr(e)) gradeOut(D, S, e, el).forEach(x => el.appendChild(x));
     return el;
   };
   E.filter(e => !e.inside || !E.some(x => id(x) === e.inside)).forEach(e => EL.appendChild(make(e, 0)));

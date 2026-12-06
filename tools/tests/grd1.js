@@ -179,6 +179,65 @@ const { chromium } = require('playwright');
     ex.tp && ex.tp.grade && ex.tp.grade.q === 'gray' && ex.back && ex.back.m === 'copper',
     JSON.stringify(ex)
   );
+  // щиты, мушкеты, каменный молот: решение автора
+  const x2 = await p.evaluate(() => {
+    const S = state.sys,
+      G = GURPS4.Grade,
+      L = S.lib.equipment,
+      f = n => L.find(x => x.name === n),
+      bk = G.make(S, f('Металлический баклер'), '', 'copper'),
+      wood = G.make(S, f('Укрепленный тарч'), '', 'steel'),
+      mu = G.make(S, f('Старый мушкет'), '', 'copper'),
+      mh = f('Каменный молот'),
+      h0 = G.make(S, mh, '', ''),
+      h1 = G.make(S, mh, 'blue', 'steel');
+    return {
+      bk: [bk.grade, bk.notes.slice(0, 40), bk.value],
+      wood: wood.grade,
+      mu: [mu.grade, mu.weapons[0].damage, f('Старый мушкет').weapons[0].damage],
+      mhMetal: /Металл/.test(mh.notes),
+      h0: [h0.grade, h0.value, mh.value],
+      h1: h1.grade,
+    };
+  });
+  ok(
+    'щит: металлический баклер получает материал (СП щита 5 → 4 у меди), деревянный тарч — нет',
+    x2.bk[0].m === 'copper' && /5\/20|4\/20/.test(x2.bk[1]) && /4\/20/.test(x2.bk[1]) && !(x2.wood || {}).m,
+    JSON.stringify(x2.bk)
+  );
+  ok('мушкет: металлический, медь меняет урон', x2.mu[0].m === 'copper' && x2.mu[1] !== x2.mu[2], JSON.stringify(x2.mu));
+  ok(
+    'каменный молот: не металл, всегда серое качество, выбор не действует',
+    !x2.mhMetal && x2.h0[0].q === 'gray' && x2.h1.q === 'gray' && !x2.h1.m && x2.h0[1] < x2.h0[2],
+    JSON.stringify(x2)
+  );
+  // gmentor XML: качество и материал — обвесы предмета, туда и обратно
+  const gx = await p.evaluate(async () => {
+    const S = state.sys,
+      c = state.char,
+      xml = GURPS4.toGMX(S, c),
+      c2 = GURPS4.fromGMX(S, xml),
+      sw = c2.data.equip.find(e => e.grade && e.grade.m === 'copper'),
+      arm = c2.data.equip.find(e => /кожаный комплект/i.test(e.name) || /Rough Leather/i.test(e.name)),
+      xml2 = GURPS4.toGMX(S, c2);
+    return {
+      has: /Качество АвПП: серое/.test(xml) && /Материал АвПП: медь/.test(xml),
+      cat: /<category>Качество АвПП<\/category>/.test(xml),
+      sw: sw && sw.grade,
+      armG: arm && arm.grade,
+      junk: c2.data.equip.filter(e => /АвПП:/.test(e.name || '')).length,
+      box: sw && !!sw.box,
+      n: [c.data.equip.length, c2.data.equip.length],
+      again: (xml2.match(/Качество АвПП:/g) || []).length === (xml.match(/Качество АвПП:/g) || []).length,
+    };
+  });
+  ok('gmentor XML: обвесы качества и материала записаны', gx.has && gx.cat, '');
+  ok(
+    'gmentor XML: «файл → приложение» возвращает качество и материал, лишних записей нет',
+    gx.sw && gx.sw.q === 'gray' && gx.armG && gx.armG.q === 'gray' && !gx.armG.m && gx.junk === 0 && !gx.box && gx.n[0] === gx.n[1],
+    JSON.stringify(gx)
+  );
+  ok('gmentor XML: повторная выгрузка не множит обвесы', gx.again, '');
   ok('нет ошибок страницы', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(res.every(Boolean) ? 'ALL OK' : 'FAILED');
   await b.close();
