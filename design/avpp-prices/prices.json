@@ -1,0 +1,278 @@
+{
+ "av-66": {
+  "value": 500,
+  "cur": "с"
+ },
+ "av-75": {
+  "value": 0.5,
+  "cur": "с"
+ },
+ "av-76": {
+  "value": 1.25,
+  "cur": "с"
+ },
+ "av-77": {
+  "value": 2.5,
+  "cur": "с"
+ },
+ "av-78": {
+  "value": 8,
+  "cur": "с"
+ },
+ "av-79": {
+  "value": 25,
+  "cur": "с"
+ },
+ "av-80": {
+  "value": 0.5,
+  "cur": "с"
+ },
+ "av-81": {
+  "value": 10,
+  "cur": "с"
+ },
+ "av-82": {
+  "value": 20,
+  "cur": "с"
+ },
+ "av-83": {
+  "value": 40,
+  "cur": "с"
+ },
+ "av-84": {
+  "value": 100,
+  "cur": "с"
+ },
+ "av-85": {
+  "value": 300,
+  "cur": "с"
+ },
+ "av-86": {
+  "value": 600,
+  "cur": "с"
+ },
+ "av-87": {
+  "value": 20,
+  "cur": "с"
+ },
+ "av-88": {
+  "value": 60,
+  "cur": "с"
+ },
+ "av-89": {
+  "value": 800,
+  "cur": "с"
+ },
+ "av-90": {
+  "value": 250,
+  "cur": "с"
+ },
+ "av-91": {
+  "value": 800,
+  "cur": "с"
+ },
+ "av-92": {
+  "value": 150,
+  "cur": "с"
+ },
+ "av-93": {
+  "value": 150,
+  "cur": "с"
+ },
+ "av-94": {
+  "value": 12500,
+  "cur": "с"
+ },
+ "av-95": {
+  "value": 125,
+  "cur": "с"
+ },
+ "av-100": {
+  "value": 0.8,
+  "cur": "с"
+ },
+ "av-101": {
+  "value": 100,
+  "cur": "с"
+ },
+ "av-102": {
+  "value": 4000,
+  "cur": "с"
+ },
+ "av-103": {
+  "value": 500,
+  "cur": "с"
+ },
+ "av-104": {
+  "value": 800,
+  "cur": "с"
+ },
+ "av-105": {
+  "value": 3000,
+  "cur": "с"
+ },
+ "av-106": {
+  "value": 2000,
+  "cur": "с"
+ },
+ "av-107": {
+  "value": 4000,
+  "cur": "с"
+ },
+ "av-108": {
+  "value": 12500,
+  "cur": "с"
+ },
+ "av-109": {
+  "value": 10000,
+  "cur": "с"
+ },
+ "av-112": {
+  "value": 0.8,
+  "cur": "с"
+ },
+ "av-113": {
+  "value": 40,
+  "cur": "с"
+ },
+ "av-114": {
+  "value": 200,
+  "cur": "с"
+ },
+ "av-115": {
+  "value": 2000,
+  "cur": "с"
+ },
+ "av-116": {
+  "value": 600,
+  "cur": "с"
+ },
+ "av-149": {
+  "value": 4000,
+  "cur": "с"
+ },
+ "av-150": {
+  "value": 10000,
+  "cur": "с"
+ },
+ "av-151": {
+  "value": 50000,
+  "cur": "с"
+ },
+ "av-ing5": {
+  "value": 4,
+  "cur": "с"
+ },
+ "av-ing6": {
+  "value": 8,
+  "cur": "с"
+ },
+ "av-ing7": {
+  "value": 25,
+  "cur": "с"
+ },
+ "av-ing8": {
+  "value": 60,
+  "cur": "с"
+ },
+ "av-ing9": {
+  "value": 60,
+  "cur": "с"
+ },
+ "av-ing10": {
+  "value": 90,
+  "cur": "с"
+ },
+ "av-ing11": {
+  "value": 12,
+  "cur": "с"
+ },
+ "av-ing12": {
+  "value": 55,
+  "cur": "с"
+ },
+ "av-ing13": {
+  "value": 80,
+  "cur": "с"
+ },
+ "av-ing15": {
+  "value": 25,
+  "cur": "с"
+ },
+ "av-ing16": {
+  "value": 30,
+  "cur": "с"
+ },
+ "av-ing17": {
+  "value": 25,
+  "cur": "с"
+ },
+ "av-ing20": {
+  "value": 30,
+  "cur": "с"
+ },
+ "av-ing21": {
+  "value": 8,
+  "cur": "с"
+ },
+ "av-ing22": {
+  "value": 500,
+  "cur": "с"
+ },
+ "av-ing23": {
+  "value": 240,
+  "cur": "с"
+ },
+ "av-ing24": {
+  "value": 60,
+  "cur": "с"
+ },
+ "av-ing25": {
+  "value": 45,
+  "cur": "с"
+ },
+ "av-ing28": {
+  "value": 200,
+  "cur": "с"
+ },
+ "av-ing31": {
+  "value": 30,
+  "cur": "с"
+ },
+ "av-ing32": {
+  "value": 150,
+  "cur": "с"
+ },
+ "av-ing34": {
+  "value": 300,
+  "cur": "с"
+ },
+ "av-ing35": {
+  "value": 300,
+  "cur": "с"
+ },
+ "av-ing38": {
+  "value": 5,
+  "cur": "с"
+ },
+ "av-ing39": {
+  "value": 200,
+  "cur": "с"
+ },
+ "av-ing40": {
+  "value": 60,
+  "cur": "с"
+ },
+ "av-ing41": {
+  "value": 80,
+  "cur": "с"
+ },
+ "av-ing42": {
+  "value": 200,
+  "cur": "с"
+ },
+ "av-ing45": {
+  "value": 200,
+  "cur": "с"
+ }
+}

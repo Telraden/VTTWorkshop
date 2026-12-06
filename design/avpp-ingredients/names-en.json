@@ -1,0 +1,380 @@
+[
+ {
+  "where": "race:дворф",
+  "ru": "Увеличенный срок жизни 1",
+  "en": "Extended Lifespan 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:дворф",
+  "ru": "Упрямство",
+  "en": "Stubbornness",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:ночной-эльф",
+  "ru": "Адаптация к темноте 3",
+  "en": "Night Vision 3",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:ночной-эльф",
+  "ru": "Увеличенный срок жизни 3",
+  "en": "Extended Lifespan 3",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:гном",
+  "ru": "Скользкий 2",
+  "en": "Slippery 2",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:гном",
+  "ru": "Высокая ловкость рук 1",
+  "en": "High Manual Dexterity 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:гном",
+  "ru": "Увеличенный срок жизни 1",
+  "en": "Extended Lifespan 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:гном",
+  "ru": "Любопытство",
+  "en": "Curious",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:дреней",
+  "ru": "Харизма 1",
+  "en": "Charisma 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:дреней",
+  "ru": "Увеличенный срок жизни 5",
+  "en": "Extended Lifespan 5",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:высший-эльф",
+  "ru": "Магичность 0",
+  "en": "Magery 0",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:высший-эльф",
+  "ru": "Увеличенный срок жизни 3",
+  "en": "Extended Lifespan 3",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:орк",
+  "ru": "Трудно лишить сознания 2",
+  "en": "Hard to Subdue 2",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:орк",
+  "ru": "Вспыльчивость",
+  "en": "Bad Temper",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:отрекшийся",
+  "ru": "Не ест/не пьет",
+  "en": "Doesn't Eat or Drink",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:отрекшийся",
+  "ru": "Задержка дыхания 2",
+  "en": "Breath-Holding 2",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:отрекшийся",
+  "ru": "Нестареющий",
+  "en": "Unaging",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:отрекшийся",
+  "ru": "Не спит",
+  "en": "Doesn't Sleep",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:отрекшийся",
+  "ru": "Высокий болевой порог",
+  "en": "High Pain Threshold",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:отрекшийся",
+  "ru": "Бесстрашие 3",
+  "en": "Fearlessness 3",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:таурен",
+  "ru": "Кодекс чести",
+  "en": "Code of Honor",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:таурен",
+  "ru": "Копыта",
+  "en": "Hooves",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:тролль",
+  "ru": "Быстрое заживление",
+  "en": "Rapid Healing",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:эльф-крови",
+  "ru": "Магичность 0",
+  "en": "Magery 0",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:эльф-крови",
+  "ru": "Увеличенный срок жизни 3",
+  "en": "Extended Lifespan 3",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:гоблин",
+  "ru": "Жадность (12)",
+  "en": "Greed (12)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:полуэльф",
+  "ru": "Увеличенный срок жизни 1",
+  "en": "Extended Lifespan 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:юный-дракон",
+  "ru": "Магичность 1",
+  "en": "Magery 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:юный-дракон",
+  "ru": "Нестареющий",
+  "en": "Unaging",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "race:юный-дракон",
+  "ru": "Бесстрашие 3",
+  "en": "Fearlessness 3",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:воин",
+  "ru": "Запас сил 1 (Ярость)",
+  "en": "Energy Reserve 1 (Rage)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: ресурс воина Rage (ru «Ярость»)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:воин",
+  "ru": "Боевые рефлексы",
+  "en": "Combat Reflexes",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:воин",
+  "ru": "Высокий болевой порог",
+  "en": "High Pain Threshold",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:паладин",
+  "ru": "Дарованная сила (Свет) 1",
+  "en": "Power Investiture (Light) 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: школа/путь Holy Light; в путеводителе «Свет»",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:паладин",
+  "ru": "Запас сил 1 (Сила Света)",
+  "en": "Energy Reserve 1 (Holy Power)",
+  "source": "names.json (GURPS 4e); в скобках: WoW Holy Power, ru Wowhead «Сила Света»",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:паладин",
+  "ru": "Боевые рефлексы",
+  "en": "Combat Reflexes",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:охотник",
+  "ru": "Запас сил 1 (Концентрация)",
+  "en": "Energy Reserve 1 (Focus)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: ресурс охотника Focus (ru «Концентрация»)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:разбойник",
+  "ru": "Запас сил 1 (Кураж)",
+  "en": "Energy Reserve 1 (Poise)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); наше название ресурса разбойника; в WoW ресурс разбойника Energy (ru «Энергия»), «Кураж» в WoW нет",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:жрец",
+  "ru": "Дарованная сила (Свет, Тьма или Послушание) 2",
+  "en": "Power Investiture (Light, Shadow or Discipline) 2",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); пути жреца: Holy, Shadow, Discipline (ru WoW «Свет», «Тьма», «Послушание»)",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:жрец",
+  "ru": "Запас сил 1 (Мана)",
+  "en": "Energy Reserve 1 (Mana)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Mana",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:шаман",
+  "ru": "Дарованная сила (Стихии) 1",
+  "en": "Power Investiture (Elements) 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Elemental (шаман)",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:шаман",
+  "ru": "Запас сил 1 (Водоворот)",
+  "en": "Energy Reserve 1 (Maelstrom)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: ресурс шамана Maelstrom (ru «Водоворот»)",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:шаман",
+  "ru": "Медиум",
+  "en": "Medium",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:маг",
+  "ru": "Магичность 1",
+  "en": "Magery 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:маг",
+  "ru": "Запас сил 1 (Мана)",
+  "en": "Energy Reserve 1 (Mana)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Mana",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:чернокнижник",
+  "ru": "Магичность 1",
+  "en": "Magery 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:чернокнижник",
+  "ru": "Запас сил 1 (Мана)",
+  "en": "Energy Reserve 1 (Mana)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Mana",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:чернокнижник",
+  "ru": "Запас сил 1 (Осколки души)",
+  "en": "Energy Reserve 1 (Soul Shards)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Soul Shards",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:друид",
+  "ru": "Дарованная сила (Природа) 1",
+  "en": "Power Investiture (Nature) 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Nature",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:друид",
+  "ru": "Запас сил 1 (Мана)",
+  "en": "Energy Reserve 1 (Mana)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); WoW: Mana",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:друид",
+  "ru": "Понимание животных",
+  "en": "Animal Empathy",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:разрушитель-чар",
+  "ru": "Магичность 1",
+  "en": "Magery 1",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ },
+ {
+  "where": "class:разрушитель-чар",
+  "ru": "Запас сил 3 (Украденная мана)",
+  "en": "Energy Reserve 3 (Siphoned Mana)",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e); наше название",
+  "confidence": "подтверждено автором"
+ },
+ {
+  "where": "class:разрушитель-чар",
+  "ru": "Боевые рефлексы",
+  "en": "Combat Reflexes",
+  "source": "app/systems/gurps4/lib/names.json (GURPS 4e)",
+  "confidence": "подтверждено"
+ }
+]
