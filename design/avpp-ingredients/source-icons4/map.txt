@@ -1,0 +1,13 @@
+av-t9 inv_staff_goldfeathered_01
+av-t10 inv_staff_01
+av-t11 inv_staff_10
+av-t12 inv_staff_11
+av-ing48 inv_staff_01
+av-ing49 inv_misc_gem_amethyst_01
+av-ing50 inv_staff_10
+av-ing51 inv_misc_gem_pearl_02
+av-ing52 inv_enchant_essenceastrallarge
+av-ing53 inv_staff_11
+av-ing54 inv_misc_gem_pearl_01
+av-ing55 inv_enchant_essencemysticallarge
+av-ing56 inv_enchant_dustvision

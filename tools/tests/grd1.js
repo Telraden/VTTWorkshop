@@ -71,7 +71,7 @@ const { chromium } = require('playwright');
       G = GURPS4.Grade,
       L = S.lib.equipment,
       f = n => L.find(x => x.name === n);
-    const sword = G.make(S, f('Длинный меч'), 'gray', 'copper'),
+    const sword = G.make(S, f('Палаш'), 'gray', 'copper'),
       bow = G.make(S, f('Длинный лук'), 'gray', 'copper'),
       bowW = G.make(S, f('Длинный лук'), 'green', 'steel'),
       plate = f('Латный комплект'),
@@ -86,9 +86,9 @@ const { chromium } = require('playwright');
       };
     return {
       swordV: sword.value,
-      swordBase: f('Длинный меч').value,
+      swordBase: f('Палаш').value,
       swordD: sword.weapons[0].damage,
-      swordBaseD: f('Длинный меч').weapons[0].damage,
+      swordBaseD: f('Палаш').weapons[0].damage,
       swordW: sword.wsk,
       bowG: bow.grade,
       bowV: bow.value,
@@ -169,9 +169,9 @@ const { chromium } = require('playwright');
     const S = state.sys,
       c = state.char,
       j = await GURPS4.toGCS(S, c),
-      row = (j.equipment || []).find(x => /Длинный меч/.test(x.description || '')),
+      row = (j.equipment || []).find(x => /Палаш/.test(x.description || '')),
       c2 = GURPS4.fromGCS(S, JSON.parse(JSON.stringify(j))),
-      back = c2.data.equip.find(e => /Длинный меч|Longsword/.test(e.name || ''));
+      back = c2.data.equip.find(e => /Палаш|Broadsword/.test(e.name || ''));
     return { tp: row && row.third_party && row.third_party.vtt, back: back && back.grade, names: c2.data.equip.map(e => e.name).join(',') };
   });
   ok(
@@ -242,7 +242,7 @@ const { chromium } = require('playwright');
           w = o.weapons[0];
         return [w.range, w.damage, o.wsk || 0, o.weight, o.notes];
       });
-    const sw = G.make(S, f('Длинный меч'), 'blue', ''),
+    const sw = G.make(S, f('Палаш'), 'blue', ''),
       kit = G.make(S, f('Комплект из дубленой кожи'), 'green', ''),
       c = state.char.data;
     // лук в руках персонажа: дальность и урон в расчете атаки
@@ -252,7 +252,7 @@ const { chromium } = require('playwright');
     c.equip = c.equip.filter(e => e.id !== 'tbow');
     return {
       out,
-      swN: [f('Длинный меч').notes, sw.notes, sw.weapons.map(w => w.damage).join('|')],
+      swN: [f('Палаш').notes, sw.notes, sw.weapons.map(w => w.damage).join('|')],
       kitN: [f('Комплект из дубленой кожи').notes, kit.notes],
       att: att && [att.range, att.damage],
     };

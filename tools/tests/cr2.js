@@ -48,7 +48,7 @@ const { chromium } = require('playwright');
   const eq1 = await p.evaluate(() => state.char.data.equip.filter(e => e.kit).map(e => e.name + '×' + (e.qty ?? e.quantity ?? 1)));
   ok(
     'снаряжение выдано: всегда + вариант',
-    eq1.some(n => /Камень возвращения/.test(n)) && eq1.some(n => /Клеймор/.test(n)) && !eq1.some(n => /Длинный меч/.test(n)),
+    eq1.some(n => /Камень возвращения/.test(n)) && eq1.some(n => /Клеймор/.test(n)) && !eq1.some(n => /Палаш/.test(n)),
     eq1.join(', ')
   );
   const toast1 = await p.textContent('#toast').catch(() => '');

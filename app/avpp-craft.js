@@ -147,9 +147,10 @@ const toolGradeKey = (D, L) => {
     }
   return best;
 };
-function toolKey(S, D, en) {
+function toolKey(S, D, en, made) {
   const L = toolsOf(S, en);
-  if (!L.length) return st.tools === 'auto' ? 'basic' : st.tools;
+  // сам инструмент профессии (рунический жезл) делают без него: в WoW первый жезл жезла не требует
+  if (!L.length || L.includes(made)) return st.tools === 'auto' ? 'basic' : st.tools;
   if (L.some(n => have(D, n) > 0)) return st.tools === 'auto' ? toolGradeKey(D, L) : st.tools;
   return st.tools === 'makeshift' ? 'makeshift' : 'none';
 }
@@ -241,7 +242,7 @@ async function make(S, D, i) {
           QUAL.findIndex(x => x[0] === st.q)
         )
       : 0,
-    tk = toolKey(S, D, P.en),
+    tk = toolKey(S, D, P.en, it.name),
     tm = TOOLS.find(x => x[0] === tk)[2],
     qm = QUAL[qi][2],
     eff = P.lvl + tm + qm,
