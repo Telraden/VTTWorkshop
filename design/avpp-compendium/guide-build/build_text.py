@@ -1,4 +1,6 @@
-import sys,json,re; sys.path.insert(0,'C:/Users/Home/AppData/Local/Temp/claude/272e39e0aea7bd1d/5cdf773b-2932-4f3b-9af9-0c92e77da95d/scratchpad/g')
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+import sys,json,re; sys.path.insert(0,HERE)
 from dom import parse, ser, Node
 from locate import *
 import merge as M

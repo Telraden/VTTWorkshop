@@ -1,6 +1,8 @@
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
 """Сборка гайда АвПП 1.22c из 1.22b и данных приложения."""
 import sys, json, re
-sys.path.insert(0, 'C:/Users/Home/AppData/Local/Temp/claude/272e39e0aea7bd1d/5cdf773b-2932-4f3b-9af9-0c92e77da95d/scratchpad/g')
+sys.path.insert(0, HERE)
 from dom import parse, ser, Node
 import merge as M
 import build_text as BT
@@ -56,6 +58,15 @@ for s in R.iter():
             s.kids[0].text = rx.sub(lambda m: BYID[REN[m.group(1)]]['name'], t)
             REP['script_renames'] += [(o, BYID[REN[o]]['name']) for o in hits]
 
+# 4c. доработки: предметы набора, бес, нумерация, вкладка «Списки заклинаний», ссылки из классов
+import extra as EX
+EX.add_kit_items(R)
+EX.warlock(R)
+EX.renumber(R)
+own = EX.spell_tab(R, d)
+EX.class_links(R, d, own)
+REP['extra'] = EX.LOG
+
 # 5. версия
 for n in R.iter():
     if n.tag == 'title':
@@ -70,13 +81,13 @@ tpn = next(n for n in R.iter() if n.tag == 'section' and n.get('id') == 'tpn')
 old = next(k for k in tpn.elems() if k.tag == 'details')
 old.raw = None
 old.attrs = [(a, v) for a, v in old.attrs if a != 'open']
-CHG = open('C:/Users/Home/AppData/Local/Temp/claude/272e39e0aea7bd1d/5cdf773b-2932-4f3b-9af9-0c92e77da95d/scratchpad/g/changelog.html', encoding='utf-8').read()
+CHG = open(HERE + '/changelog.html', encoding='utf-8').read()
 newd = parse(CHG).elems()[0]
 i = tpn.kids.index(old)
 tpn.kids.insert(i, newd); newd.parent = tpn
 
 out = ser(R)
 open(DST, 'w', encoding='utf-8').write(out)
-json.dump(REP, open('C:/Users/Home/AppData/Local/Temp/claude/272e39e0aea7bd1d/5cdf773b-2932-4f3b-9af9-0c92e77da95d/scratchpad/g/rep.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-open('C:/Users/Home/AppData/Local/Temp/claude/272e39e0aea7bd1d/5cdf773b-2932-4f3b-9af9-0c92e77da95d/scratchpad/g/merge_log.txt', 'w', encoding='utf-8').write('\n'.join(M.LOG))
+json.dump(REP, open(HERE + '/rep.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+open(HERE + '/merge_log.txt', 'w', encoding='utf-8').write('\n'.join(M.LOG))
 print('ok', len(out), 'страниц:', len(done), 'не найдено:', len(nf), 'добавлено:', added, 'вне гайда:', len(rest), 'правок предметов:', len(IT.CH))
