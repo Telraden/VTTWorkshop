@@ -42,12 +42,12 @@ def place(it):
 
 def card(it):
     n = it.get('notes', '')
-    m = re.search(r'Профессия:\s*([^,.(]+?)\s*(?:\([^)]*\))?\s*(?:,\s*ступень\s*([А-Яа-я]+))?\.', n)
+    m = re.search(r'Профессия:\s*([^,.(]+?)\s*(\([^)]*\))?\s*(?:,\s*ступень\s*([А-Яа-я]+))?\.', n)
     ing = re.search(r'Ингредиенты:\s*(.+?)\.?$', n)
     text = re.sub(r'\s*Профессия:[^.]*\.(\s*Ингредиенты:.*)?$', '', n).strip()
     chips = []
     if m:
-        chips.append(m.group(1).strip() + ' ' + (m.group(2) or 'Ученик'))
+        chips.append(m.group(1).strip() + (' ' + m.group(2) if m.group(2) else '') + ' ' + (m.group(3) or 'Ученик'))
     if 'Металл' in n:
         chips.append('Металл')
     line = '<b>Цена</b> %s' % coins(it['value'])
