@@ -222,7 +222,7 @@ const sameRec = (a, b) =>
 const GURPSY = s => s === 'gurps4' || s === 'avpp';
 // игровое состояние, которое живет в приложении, а не в файле: состояния, эффекты, рецепты, траты ресурсов
 const PLAY = {
-  gurps: ['conds', 'bfx', 'recipes', 'origin', 'craftOpen', 'wndOpen'],
+  gurps: ['conds', 'bfx', 'recipes', 'recStart', 'origin', 'craftOpen', 'wndOpen'],
   dnd: ['hp', 'hdUsed', 'slotsUsed', 'death', 'insp', 'conds'],
   pf2e: ['hp', 'slotsUsed', 'dying', 'wounded', 'hero', 'conds', 'shieldUp'],
 };

@@ -261,5 +261,48 @@ def run(R):
         added.append((title, len(xs)))
         for x in xs:
             seen.add(x['id'])
+    # рецепты профессий (07.12.2026): новые вещи — в раздел своей группы (по grp данных; доспехи — комплекты или части по числу защищаемых мест)
+    secs = {}
+    for pgd in t13.find_all(lambda n: n.tag == 'div' and n.has('pgrp')):
+        for dd in pgd.find_all(lambda n: n.tag == 'details' and n.has('pt')):
+            sm = next(k for k in dd.kids if k.tag == 'summary').textc().strip()
+            secs[sm] = next((k for k in dd.find_all(lambda n: n.tag == 'div' and n.has('ilist'))), dd)
+
+    def sec_of(x):
+        g = x['grp']
+        if g == 'Доспехи':
+            locs = {l for r in x.get('dr', []) for l in r['loc'] if l != 'vitals'}
+            return 'Доспехи: комплекты' if len(locs) >= 4 else 'Доспехи: части'
+        return g.split(' / ')[-1]
+    more = {}
+    for x in ITEMS:
+        if x['id'] in seen or not re.match(r'av-r\d|avg-7[6-9]|avg-[89]\d', x['id']) and 'Профессия:' not in x.get('notes', ''):
+            continue
+        sc = sec_of(x)
+        if sc not in secs:
+            continue
+        for k in frag(new_item_html(x)):
+            secs[sc].append(k)
+        seen.add(x['id'])
+        more[sc] = more.get(sc, 0) + 1
+    added.extend(sorted(more.items()))
+    # рецепты кузнеца на металл (setting.crafts): известный предмет из названного металла
+    CR = A.get('crafts') or []
+    if CR:
+        TI = ['Ученик', 'Подмастерье', 'Умелец', 'Искусник']
+        MN = {m['id']: m['name'].lower() for m in A['rules']['grades']['materials']}
+        rows = ''
+        for c in CR:
+            b = BYID[c['item']]
+            rows += ('<div class="it"><button type="button" class="irow"><span class="inm">%s</span><span class="ipr qc">%s</span></button>'
+                     '<div class="icard" hidden><p class="ien">%s</p><div class="ichips"><span class="ichip">%s</span></div>'
+                     '<p class="idesc">Делает «%s» из металла: %s. Цена, урон и <abbr title="Сопротивление повреждениям (DR)">СП</abbr> — по таблице материалов (13.3, 11.2).</p>'
+                     '<p class="iing"><b>Ингредиенты:</b> %s</p></div></div>') % (
+                c['name'], TI[c['tier']], c['en'], c['prof'] + ' ' + TI[c['tier']], b['name'], MN.get(c['mat'], c['mat']),
+                ', '.join(n + (' (%d)' % q if q != 1 else '') for n, q in c['ings']))
+        h = '<details class="pt"><summary>Рецепты кузнеца: металл</summary><p>Рецепт делает уже известный предмет из названного металла.</p><div class="ilist">' + rows + '</div></details>'
+        for k in frag(h):
+            pg.append(k)
+        added.append(('Рецепты кузнеца: металл', len(CR)))
     rest = [x for x in ITEMS if x['id'] not in seen]
     return added, rest

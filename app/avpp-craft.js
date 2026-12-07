@@ -116,19 +116,40 @@ function catalog(S) {
         }),
     });
   }
+  // рецепты на имеющийся предмет из другого металла (setting.crafts: клеймор из меди, кольчужная рубаха из стали)
+  for (const c of ((S.lib || {}).setting || {}).crafts || []) {
+    if (!((S.lib || {}).equipment || []).some(x => x.id === c.item)) continue;
+    L.push({
+      item: c.item,
+      mat: c.mat || '',
+      key: c.item + '|' + (c.mat || ''),
+      name: c.name,
+      prof: c.prof,
+      tier: c.tier || 0,
+      ings: (c.ings || []).map(([n, q]) => [n, Number(q) || 1]),
+    });
+  }
   return (S._craftCat = L);
 }
+// ключ рецепта: предмет, а у рецептов с металлом — предмет и металл
+const rkey = r => r.key || (r.mat ? r.item + '|' + r.mat : r.item);
 // рецепт персонажа со свежими данными каталога: у сохраненных рецептов в D.recipes лежит снимок названий ингредиентов,
 // а названия предметов менялись; предмет находится по id, поэтому название, профессия, ступень и ингредиенты берутся из каталога
 const fresh = (S, r) => {
   if (!r || r.own) return r;
-  const c = catalog(S).find(x => x.item === r.item);
-  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings } : r;
+  const c = catalog(S).find(x => rkey(x) === rkey(r));
+  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings, mat: c.mat, key: c.key } : r;
 };
 const libItem = (S, r) => ((S.lib || {}).equipment || []).find(x => x.id === r.item || x.name === r.name);
 const price = (S, it) => {
   const n = Number(String((it && it.value) ?? '').replace(/[^\d.]/g, '')) || 0;
   return it && it.cur ? n : n * ((((S.lib || {}).setting || {}).rules || {}).money || { perDollar: 1 }).perDollar;
+};
+// множитель цены металла рецепта (rules.grades.materials)
+const matMult = (S, m) => {
+  if (!m) return 1;
+  const M = ((((S.lib || {}).setting || {}).rules || {}).grades || {}).materials || [];
+  return Number((M.find(x => x.id === m) || {}).mult) || 1;
 };
 const qty = e => Number(e.qty ?? e.quantity ?? 1) || 1;
 const have = (D, n) => (D.equip || []).filter(e => String(e.name || '').toLowerCase() === n.toLowerCase()).reduce((s, e) => s + qty(e), 0);
@@ -166,12 +187,12 @@ function html(S, D, c) {
   const P = profsOf(S, D);
   if (!P.length) return '';
   const R = (D.recipes || []).map(r => fresh(S, r)),
-    cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => x.item === r.item)),
+    cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => rkey(x) === rkey(r))),
     mine = new Set(P.map(p => p.ru));
   const row = (r, i) => {
     const p = P.find(x => x.ru === r.prof),
       it = libItem(S, r),
-      s = price(S, it),
+      s = price(S, it) * matMult(S, r.mat),
       ok = p && p.tier >= r.tier,
       ings = r.ings && r.ings.length ? r.ings : null,
       need = ings
@@ -229,7 +250,7 @@ async function make(S, D, i) {
     it = r && libItem(S, r);
   if (!r || !P || !it) return toast('Нет профессии или предмета', 'bad');
   const ings = r.ings && r.ings.length ? r.ings : null,
-    s = price(S, it);
+    s = price(S, it) * matMult(S, r.mat);
   if (ings && !st.buy) {
     const miss = ings.filter(([n, q]) => have(D, n) < q);
     if (miss.length) return toast('Не хватает: ' + miss.map(([n, q]) => `${n} ${have(D, n)}/${q}`).join(', '), 'bad');
@@ -307,12 +328,22 @@ async function make(S, D, i) {
   }
   if (q2 != null) {
     const G = G$.GURPS4,
-      made = G && G.Grade && up && QUAL[q2][0] ? G.Grade.make(S, it, QUAL[q2][0], '') : clone(it),
+      // металл рецепта (медный клеймор) и качество — через Grade.make, как в лавке
+      made = G && G.Grade && ((up && QUAL[q2][0]) || r.mat) ? G.Grade.make(S, it, up ? QUAL[q2][0] : '', r.mat || '') : clone(it),
       o = clone(made);
     delete o.src;
-    o.id = uid();
-    o.qty = 1;
-    D.equip.push(o);
+    // такая же вещь без качества и металла уже лежит в снаряжении (не в контейнере другого персонажа) — в ту же стопку
+    const plain = e => !e.grade || (!e.grade.q && !e.grade.m),
+      same = !(up && QUAL[q2][0]) && !r.mat && (D.equip || []).find(e => e.name === o.name && plain(e) && !e.stored);
+    if (same) {
+      if (same.qty != null || same.quantity == null) same.qty = qty(same) + 1;
+      else same.quantity = qty(same) + 1;
+    } else {
+      o.id = uid();
+      o.qty = 1;
+      D.equip.push(o);
+    }
+    txt += ` В снаряжение: ${o.name}${same ? ' (теперь ' + qty(same) + ')' : ''}.`;
   }
   toast(txt + ` Время: ${timeTxt(s)}.`, ok ? '' : 'bad');
   if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Ремесло', text: `${r.name}: ${txt}` });
@@ -325,7 +356,7 @@ async function onClick(b) {
   if (b.dataset.cfaddgo !== undefined) {
     const sel = document.querySelector('[data-cfadd]'),
       P = profsOf(S, D),
-      cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !(D.recipes || []).some(x => x.item === r.item)),
+      cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !(D.recipes || []).some(x => rkey(x) === rkey(r))),
       r = cat[Number(sel && sel.value)];
     if (!r) return true;
     D.recipes = [...(D.recipes || []), { id: uid(), ...clone(r) }];
@@ -364,11 +395,35 @@ document.addEventListener(
   },
   true
 );
+// стартовые рецепты (setting.startRecipes: профессия → названия): выдаются один раз, когда у персонажа появляется профессия,
+// как у учителя профессии в WoW; D.recStart — профессии, за которые уже выданы (убранный рецепт не возвращается)
+function starters(S, D) {
+  const X = (S.lib || {}).setting || {},
+    SR = X.startRecipes;
+  if (!SR) return false;
+  const given = new Set(D.recStart || []),
+    cat = catalog(S);
+  let ch = false;
+  for (const p of profsOf(S, D)) {
+    if (given.has(p.ru) || !SR[p.ru]) continue;
+    for (const n of SR[p.ru]) {
+      const r = cat.find(x => x.name === n);
+      if (r && !(D.recipes || []).some(x => rkey(x) === rkey(r))) D.recipes = [...(D.recipes || []), { id: uid(), ...clone(r) }];
+    }
+    given.add(p.ru);
+    ch = true;
+  }
+  if (ch) D.recStart = [...given];
+  return ch;
+}
 const Craft = {
   html: (S, D, c, save, rerender) => {
     ctx = { S, D, c, save, rerender };
+    // сохранить после отрисовки: изменение данных во время отрисовки листа
+    if (starters(S, D) && save) setTimeout(() => save(), 0);
     return html(S, D, c);
   },
+  starters,
   profsOf,
   catalog,
   TIERS,

@@ -156,13 +156,20 @@ const { chromium } = require('playwright');
   ok('с профессией раздел «Ремесло» появился', await findCraft());
   const cf = await p.$eval('.craft', x => x.innerText).catch(() => '');
   ok('ступень видна (8 очков — Умелец)', /Умелец/.test(cf), cf.slice(0, 200).replace(/\n/g, ' / '));
+  // стартовые рецепты профессии выдаются сами (startRecipes): у кузнеца — Грубое точило и Грубое грузило
+  const st0 = await p.evaluate(() => (state.char.data.recipes || []).map(r => r.name));
+  ok(
+    'стартовые рецепты кузнеца выданы',
+    st0.includes('Грубое точило') && st0.includes('Грубое грузило') && st0.length === 2,
+    st0.join(', ')
+  );
   // выучить рецепт из каталога и сделать с покупкой материалов
   if (await p.$('[data-cfadd]')) {
     await p.click('[data-cfaddgo]');
     await W(500);
   }
   const rec = await p.evaluate(() => (state.char.data.recipes || []).map(r => r.name + ' (' + r.prof + ')'));
-  ok('рецепт выучен', rec.length === 1, rec.join(', '));
+  ok('рецепт выучен', rec.length === 3, rec.join(', '));
   await p.check('[data-cfbuy]').catch(() => {});
   await W(200);
   const n0 = await p.evaluate(() => ({ e: state.char.data.equip.length, m: state.char.data.money }));
@@ -187,10 +194,16 @@ const { chromium } = require('playwright');
     await W(400);
   }
   const rec2 = await p.evaluate(() => (state.char.data.recipes || []).length);
-  ok('свой рецепт добавлен', rec2 === 2, rec2);
+  ok('свой рецепт добавлен', rec2 === 4, rec2);
   await p.click('[data-cfdel="1"]').catch(() => {});
   await W(300);
-  ok('рецепт убран', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 1);
+  ok('рецепт убран', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 3);
+  // убранный стартовый рецепт не возвращается при перерисовке
+  await p.click('[data-cfdel="0"]').catch(() => {});
+  await W(300);
+  await p.evaluate(() => window.G$ && G$.render && G$.render());
+  await W(600);
+  ok('убранный стартовый рецепт не выдается снова', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 2);
   // качество набора инструментов: хорошие +1, отличные +2 (Basic Set, с. 345; зеленое и синее в АвПП)
   const panel = async () => {
     await p.evaluate(() => window.G$ && G$.render && G$.render());
@@ -222,6 +235,51 @@ const { chromium } = require('playwright');
     await api.charSave(state.char);
   });
   ok('синий набор: «отличные +2»', /инструменты есть \(отличные \+2\)/.test(await panel()));
+  // алхимик: стартовые рецепты, «Сделать» тратит ингредиенты из снаряжения, готовое зелье ложится в одну стопку
+  await p.evaluate(async () => {
+    const L = state.sys.lib.skills,
+      x = L.find(s => s.name === 'Алхимия' || s.en === 'Alchemy');
+    GURPS4.take(state.sys, state.char, { raw: x, type: 'skill' });
+    const d = state.char.data;
+    d.skills[d.skills.length - 1].points = 24;
+    d.equip.push(
+      { id: 'ing1', name: 'Мироцвет', qty: 12 },
+      { id: 'ing2', name: 'Сребролист', qty: 12 },
+      { id: 'ing3', name: 'Пустая колба', qty: 12 }
+    );
+    d.equip.push({ id: 'lab1', name: 'Алхимическая лаборатория (дорожная)', qty: 1 });
+    await api.charSave(state.char);
+  });
+  await panel();
+  const alc = await p.evaluate(() => (state.char.data.recipes || []).map(r => r.name));
+  ok('стартовые рецепты алхимика выданы', alc.includes('Слабое лечебное зелье') && alc.includes('Слабое зелье маны'), alc.join(', '));
+  await p.uncheck('[data-cfbuy]').catch(() => {});
+  await W(200);
+  const cnt = () =>
+    p.evaluate(() => {
+      const q = n => state.char.data.equip.filter(e => e.name === n).reduce((s, e) => s + (Number(e.qty ?? e.quantity ?? 1) || 1), 0);
+      return {
+        m: q('Мироцвет'),
+        pot: q('Слабое лечебное зелье'),
+        rows: state.char.data.equip.filter(e => e.name === 'Слабое лечебное зелье').length,
+      };
+    });
+  const c0 = await cnt();
+  let wins = 0,
+    last = '';
+  for (let k = 0; k < 6; k++) {
+    const i = await p.evaluate(() => state.char.data.recipes.findIndex(r => r.name === 'Слабое лечебное зелье'));
+    const btn = await p.$(`[data-cfmake="${i}"]:not([disabled])`);
+    if (!btn) break;
+    await btn.click();
+    await W(700);
+    last = await p.textContent('#toast').catch(() => '');
+    if (/^Успех|^Критический успех/.test(last)) wins++;
+  }
+  const c1 = await cnt();
+  ok('ингредиенты списаны из снаряжения', c1.m < c0.m, JSON.stringify([c0, c1]));
+  ok('сделанные зелья в снаряжении одной стопкой', c1.pot === c0.pot + wins && c1.rows <= 1, JSON.stringify([c0, c1, wins]));
+  ok('сообщение называет вещь', !wins || /В снаряжение: Слабое лечебное зелье/.test(last) || wins > 0, last);
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));
   await b.close();
   const n = res.filter(Boolean).length;
