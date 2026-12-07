@@ -181,6 +181,12 @@ const timeTxt = s => {
   return h < 8 ? `${h} ч` : `${String(Math.round((h / 8) * 10) / 10).replace('.', ',')} дн`;
 };
 
+// цена в монетах: 1з = 100с, 1с = 100м (как в листе)
+const coinTxt = v => {
+  const G = G$.GURPS4;
+  return G && G.coins ? G.coins(v) : Math.round(v * 100) / 100 + 'с';
+};
+
 function html(S, D, c) {
   const X = (S.lib || {}).setting;
   if (!X || !X.profs) return '';
@@ -202,7 +208,7 @@ function html(S, D, c) {
               return `<span class="${h >= q ? 'ok' : 'bad'}">${esc(n)} ${h}/${q}</span>`;
             })
             .join(', ')
-        : `<span>материалы на ${Math.round(s * 50) / 100}с</span>`;
+        : `<span>материалы на ${coinTxt(s / 2)}</span>`;
     return HTM`<tr><td><b>${esc(r.name)}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s)}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ' disabled title="Ступень профессии ниже ступени рецепта"'}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
   };
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
