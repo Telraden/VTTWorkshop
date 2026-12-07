@@ -1,4 +1,4 @@
-// Проверка гайда 1.22c после правок аудита: node pw2.js <файл.html>
+// Проверка гайда 1.22c и 1.22d после правок аудита: node pw2.js <файл.html>
 // 16 вкладок на 1440 и 390, «Развернуть все» и все карточки раскрыты, ошибки JS, горизонтальная прокрутка,
 // ссылки a.x[data-sec] (с «Класс: X» — карточка), поиск предметов, подпись «Развернуть все», пояснения качества.
 const { chromium } = require('D:/Claude Projects/forge/node_modules/playwright');
@@ -59,7 +59,7 @@ const { chromium } = require('D:/Claude Projects/forge/node_modules/playwright')
         return { tab: s.id, open: [...s.querySelectorAll('article.card.open .body>h3')].map(h => h.textContent) }; });
       // поиск предметов
       out.search = {};
-      for (const q of ['Тотем земли', 'Набор травника', 'Обучение верховой езде', 'Длинный меч']) {
+      for (const q of ['Тотем земли', 'Набор травника', 'Обучение верховой езде', 'Палаш', 'Рунический медный жезл', 'Длинный меч']) {
         out.search[q] = await p.evaluate(async q => { const i = document.getElementById('gs'); i.value = q; i.dispatchEvent(new Event('input'));
           await new Promise(r => setTimeout(r, 300)); const box = document.getElementById('gsr');
           return [...box.querySelectorAll('.gsg')].map(g => g.textContent).join(' | ') || box.textContent; }, q);
@@ -69,7 +69,7 @@ const { chromium } = require('D:/Claude Projects/forge/node_modules/playwright')
       out.q = await p.evaluate(() => { const o = {};
         const pick = n => [...document.querySelectorAll('.it.gear')].find(x => x.querySelector('.inm').textContent.startsWith(n));
         for (const q of document.querySelectorAll('.gpanel .gq')) { q.click();
-          o[q.textContent] = ['Колчан', 'Стрелы', 'Малый магический жезл', 'Кольчужный комплект', 'Укрепленный тарч', 'Длинный меч'].map(n => { const r = pick(n); if (!r) return n + ': нет';
+          o[q.textContent] = ['Колчан', 'Стрелы', 'Малый магический жезл', 'Комплект усиленной кольчуги', 'Укрепленный тарч', 'Палаш'].map(n => { const r = pick(n); if (!r) return n + ': нет';
             return n + ': ' + r.querySelector('.gp2').textContent + ' | ' + [...r.querySelectorAll('.dmv,.drv,.rgv,.wtv')].map(x => x.textContent).join(' / ') + ' | ' + (r.querySelector('.gdyn') || {}).textContent; }); }
         return o; });
       out.kit = await p.evaluate(() => [...document.querySelectorAll('#t13 .it')].filter(x => /Тотем земли|Камень возвращения|Обучение верховой|Набор травника/.test(x.querySelector('.inm').textContent))

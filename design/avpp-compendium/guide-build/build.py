@@ -1,6 +1,6 @@
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
-"""Сборка гайда АвПП 1.22c из 1.22b и данных приложения."""
+"""Сборка гайда АвПП (1.22c, 1.22d) из 1.22b и данных приложения: py build.py <файл> [версия]."""
 import sys, json, re
 sys.path.insert(0, HERE)
 from dom import parse, ser, Node
@@ -10,7 +10,8 @@ import items as IT
 import gearjs
 
 SRC = 'C:/Users/Home/Downloads/АВПП 1.22b.html'
-DST = sys.argv[1] if len(sys.argv) > 1 else 'C:/Users/Home/Downloads/АВПП 1.22c.html'
+VER = sys.argv[2] if len(sys.argv) > 2 else '1.22d'
+DST = sys.argv[1] if len(sys.argv) > 1 else 'C:/Users/Home/Downloads/АВПП %s.html' % VER
 d = json.load(open('D:/Claude Projects/forge/app/lore/avpp.json', encoding='utf-8'))
 R = parse(open(SRC, encoding='utf-8').read())
 REP = {}
@@ -78,21 +79,26 @@ REP['extra'] = EX.LOG
 # 5. версия
 for n in R.iter():
     if n.tag == 'title':
-        n.kids[0].text = n.kids[0].text.replace('v.1.22b', 'v.1.22c')
+        n.kids[0].text = n.kids[0].text.replace('v.1.22b', 'v.' + VER)
     if n.tag == 'p' and n.has('ver'):
         for k in n.kids:
             if k.tag is None:
-                k.text = k.text.replace('v.1.22b', 'v.1.22c')
+                k.text = k.text.replace('v.1.22b', 'v.' + VER)
 
 # 6. список изменений: запись 1.22c сверху
 tpn = next(n for n in R.iter() if n.tag == 'section' and n.get('id') == 'tpn')
 old = next(k for k in tpn.elems() if k.tag == 'details')
 old.raw = None
 old.attrs = [(a, v) for a, v in old.attrs if a != 'open']
-CHG = open(HERE + '/changelog.html', encoding='utf-8').read()
-newd = parse(CHG).elems()[0]
+# записи новее 1.22b — сверху, раскрыта только верхняя
 i = tpn.kids.index(old)
-tpn.kids.insert(i, newd); newd.parent = tpn
+for fn in (['changelog-d.html'] if VER >= '1.22d' else []) + ['changelog.html']:
+    newd = parse(open(HERE + '/' + fn, encoding='utf-8').read()).elems()[0]
+    if fn == 'changelog.html' and VER >= '1.22d':
+        newd.raw = None
+        newd.attrs = [(a, v) for a, v in newd.attrs if a != 'open']
+    tpn.kids.insert(i, newd); newd.parent = tpn
+    i += 1
 
 out = ser(R)
 open(DST, 'w', encoding='utf-8').write(out)
