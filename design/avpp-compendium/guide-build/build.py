@@ -15,6 +15,10 @@ d = json.load(open('D:/Claude Projects/forge/app/lore/avpp.json', encoding='utf-
 R = parse(open(SRC, encoding='utf-8').read())
 REP = {}
 
+import extra as EX
+# 0. ссылки «АвПП N.M» в тексте 1.22b — в нумерацию 1.22c (компендиум и данные уже в ней)
+EX.shift_refs(R)
+
 # 1. тексты разделов
 locs, nf, done = BT.run(R, d)
 REP['text_done'] = done
@@ -59,12 +63,16 @@ for s in R.iter():
             REP['script_renames'] += [(o, BYID[REN[o]]['name']) for o in hits]
 
 # 4c. доработки: предметы набора, бес, нумерация, вкладка «Списки заклинаний», ссылки из классов
-import extra as EX
 EX.add_kit_items(R)
 EX.warlock(R)
+EX.app_mentions(R)
 EX.renumber(R)
 own = EX.spell_tab(R, d)
 EX.class_links(R, d, own)
+EX.link_refs(R)
+import patches as PT
+PT.run(R)
+EX.LOG.extend(PT.LOG)
 REP['extra'] = EX.LOG
 
 # 5. версия

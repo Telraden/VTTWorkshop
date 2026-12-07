@@ -133,7 +133,7 @@ const price = (S, it) => {
 const qty = e => Number(e.qty ?? e.quantity ?? 1) || 1;
 const have = (D, n) => (D.equip || []).filter(e => String(e.name || '').toLowerCase() === n.toLowerCase()).reduce((s, e) => s + qty(e), 0);
 // инструменты профессии (профессия в данных сеттинга: tools — названия предметов): есть любой — берется выбранное качество,
-// нет — без инструментов −5 или подручные −2 (АвПП 10.3, B345)
+// нет — без инструментов −5 или подручные −2 (АвПП 11.3, B345)
 const toolsOf = (S, en) => ((((S.lib || {}).setting || {}).profs || []).find(p => p.en === en) || {}).tools || [];
 // качество набора (Basic Set, с. 345: хорошие +1, отличные +2; в АвПП это зеленое и синее; фиолетовое — как отличное, выше предела книги нет)
 const GRADE_TOOL = { green: 'good', blue: 'fine', purple: 'fine' };

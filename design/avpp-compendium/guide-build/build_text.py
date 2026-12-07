@@ -46,6 +46,8 @@ def run(R, d):
     done=[]; same=[]
     for p,l in locs:
         if p['cat']=='Список изменений' or (p['cat']=='Предметы и цены' and p['title'] in ITEM_PAGES): continue
+        # калькулятор очков гайда остается как в 1.22b: страница компендиума описывает лист персонажа приложения
+        if p['cat']=='Создание персонажа' and p['title']=='Калькулятор очков': continue
         r=prep_n(p['html']); nk=nkids_for(r,l.kind)
         path=p['cat']+' / '+p['title']
         gtxt=''.join(k.textc() for k in (l.node.kids if l.kind!='seq' else l.parent.kids[l.start:l.end]) if not (l.skip and l.skip(k)) and not (k.tag and opaque(k)))

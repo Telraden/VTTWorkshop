@@ -24,7 +24,7 @@ for ru, v in miss.items():
     it = {'id': 'av-ing%d' % k, 'name': ru, 'en': en, 'grp': 'Сырье и ремесло / Ингредиенты рецептов', 'value': v, 'cur': 'с',
           'weight': '0.25 kg' if 'ткани' in ru else '0.1 kg',
           'notes': 'Ингредиент рецептов. В гайде отдельной записи нет, цена ориентировочная (баланс цен).' + ('' if sure else ' Английское название не сверено.'),
-          'tags': ['АвПП', 'Сырье и ремесло'], 'tl': 3, 'src': 'S', 'reference': 'АвПП 12 (рецепты)'}
+          'tags': ['АвПП', 'Сырье и ремесло'], 'tl': 3, 'src': 'S', 'reference': 'АвПП 13 (рецепты)'}
     items.append(it); byname[ru] = it
 # 2) цены
 pr = json.load(io.open('design/avpp-prices/prices.json', encoding='utf-8'))

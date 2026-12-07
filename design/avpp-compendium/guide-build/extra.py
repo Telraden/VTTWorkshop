@@ -33,7 +33,7 @@ def a_x(text, tab, sec=None):
 def add_kit_items(R):
     t13 = sec_by_id(R, 't13')
     where = {'avk-totem-earth': 'Снаряжение', 'avk-totem-fire': 'Снаряжение', 'avk-totem-water': 'Снаряжение',
-             'avk-totem-air': 'Снаряжение', 'avk-hearth': 'Снаряжение', 'avk-ride1': 'Ездовые животные', 'avk-ride2': 'Ездовые животные'}
+             'avk-totem-air': 'Снаряжение', 'avk-hearth': 'Снаряжение', 'avk-ride1': 'Услуги', 'avk-ride2': 'Услуги'}
     for x in ITEMS:
         if x['id'] not in where:
             continue
@@ -41,7 +41,8 @@ def add_kit_items(R):
         il = first(det, 'div', 'ilist')
         h = IT.new_item_html(x)
         if not x['value']:
-            h = h.replace('бесплатно', '—')   # не продается: цены нет
+            # не продается: цены нет — «—» только в цене, слово «бесплатно» в описании остается
+            h = re.sub(r'(<span class="ipr qc">|<b>Цена</b> )бесплатно', r'\g<1>—', h)
         for k in parse(h).kids:
             il.append(k)
         LOG.append('предмет %s «%s» → %s' % (x['id'], x['name'], where[x['id']]))
@@ -56,6 +57,20 @@ def warlock(R):
             t.text, k = old.subn(r'Союзник — \1 и шаблон «Бес».', t.text)
             n += k
     LOG.append('фраза о союзнике-бесе переписана: %d' % n)
+
+
+# --- упоминания приложения в текстах компендиума (гайд — отдельный документ)
+APP_TXT = [('В приложении стартовое оружие, доспехи и щиты', 'Стартовое оружие, доспехи и щиты')]
+
+
+def app_mentions(R):
+    n = 0
+    for t in R.iter():
+        if t.tag is None and t.parent is not None and t.parent.tag not in ('script', 'style'):
+            for a, b in APP_TXT:
+                if a in t.text:
+                    t.text = t.text.replace(a, b); n += 1
+    LOG.append('упоминания приложения переписаны: %d' % n)
 
 
 # --- нумерация: вкладки с номером ≥ 8 сдвигаются на 1
@@ -87,13 +102,48 @@ def renumber(R):
             nt = re.sub(r'^(← )?(\d+)\.', lambda m: (m.group(1) or '') + str(shift(m.group(2))) + '.', t)
             if nt != t:
                 a.kids[0].text = nt; cnt += 1
-    # ссылки в тексте «АвПП N.M»
+    LOG.append('нумерация: изменено %d подписей' % cnt)
+
+
+def shift_refs(R):
+    """Ссылки «АвПП N.M» в тексте 1.22b — до переноса текстов и предметов: компендиум и данные уже в нумерации 1.22c."""
+    cnt = 0
     for t in R.iter():
         if t.tag is None and t.parent is not None and t.parent.tag not in ('script', 'style') and 'АвПП ' in t.text:
             nt = re.sub(r'АвПП (\d+)\.(\d+)', lambda m: 'АвПП %d.%s' % (shift(m.group(1)), m.group(2)), t.text)
             if nt != t.text:
                 t.text = nt; cnt += 1
-    LOG.append('нумерация: изменено %d подписей' % cnt)
+    LOG.append('ссылки «АвПП N.M» в тексте 1.22b: %d' % cnt)
+
+
+def link_refs(R):
+    """«АвПП N.M» в карточках предметов → ссылка a.x на подраздел (после нумерации)."""
+    idx = {}
+    for sec in R.iter():
+        if sec.tag == 'section' and sec.has('tab'):
+            for h in sec.iter():
+                if h.tag == 'h3' and h.has('sub'):
+                    num = first(h, 'span', 'num')
+                    if num is not None:
+                        t = ''.join(k.textc() for k in h.kids if k is not num).strip()
+                        idx[num.textc().strip().rstrip('.')] = (sec.get('id'), t)
+    n = 0
+    t13 = sec_by_id(R, 't13')
+    for card in [c for c in t13.iter() if c.tag == 'div' and c.has('icard')]:
+        for t in [x for x in card.iter() if x.tag is None and 'АвПП ' in x.text and (x.parent.tag != 'a')]:
+            parts = re.split(r'(АвПП \d+\.\d+)', t.text)
+            if len(parts) == 1:
+                continue
+            rep = []
+            for i, s in enumerate(parts):
+                if i % 2 and s[5:] in idx:
+                    rep.append(a_x(s, *idx[s[5:]])); n += 1
+                elif s:
+                    rep.append(Node(None, text=s))
+            p = t.parent; i = p.kids.index(t); p.kids[i:i + 1] = rep
+            for r in rep:
+                r.parent = p
+    LOG.append('ссылки «АвПП N.M» в карточках предметов: %d' % n)
 
 
 # --- вкладка «Списки заклинаний»
@@ -109,10 +159,10 @@ def wiki(nodes_root, own_titles):
                         rep.append(Node(None, text=s))
                 elif s in own_titles:
                     rep.append(a_x(s, NEW_ID, s))
-                elif s == 'Магия и ресурсы классов':
+                elif s in ('Магия и ресурсы классов', 'Что может выучить каждый класс'):
                     rep.append(a_x('«' + s + '»', 't4', s))
                 else:
-                    rep.append(a_x(s, 't4'))
+                    rep.append(a_x(s, 't4', 'Класс: ' + s))   # карточка класса (см. патч avppGo)
             p = t.parent
             i = p.kids.index(t)
             p.kids[i:i + 1] = rep
@@ -121,6 +171,9 @@ def wiki(nodes_root, own_titles):
 
 
 def conv(html, own):
+    # гайд: «Магия и ресурсы классов» — раздел 7.3, а не страница; раздел «Что может выучить…» — ссылкой
+    html = html.replace('на странице [[Магия и ресурсы классов]]', 'в разделе 7.3 [[Магия и ресурсы классов]]')
+    html = html.replace('«Что может выучить каждый класс»', '[[Что может выучить каждый класс]]')
     r = parse(html)
     for x in r.iter():
         if x.tag == 'h3':

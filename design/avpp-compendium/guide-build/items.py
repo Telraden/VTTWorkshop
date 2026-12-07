@@ -68,6 +68,9 @@ def chips_node(lst):
 def want_chips(x):
     pf = prof(x['notes'])
     c = ([pf[0]] + ([pf[1]] if pf[1] else [])) if pf else []
+    # инструменты профессий: профессия — по списку tools в profs
+    if x['grp'] == 'Сырье и ремесло / Инструменты':
+        c += [p['name'] for p in A['profs'] if x['name'] in (p.get('tools') or []) and p['name'] not in c]
     if x.get('kind') and 'Металл' in x['notes'] and 'Металл' not in c:
         c.append('Металл')
     return c
@@ -248,7 +251,11 @@ def run(R):
         xs = [x for x in ITEMS if x['grp'] == grp and x['id'] not in seen]
         if not xs:
             continue
-        h = '<details class="pt"><summary>%s</summary><div class="ilist">' % title + ''.join(new_item_html(x) for x in xs) + '</div></details>'
+        intro = ''
+        if all('цена ориентировочная' in x['notes'] for x in xs):
+            # пометка данных: «В гайде отдельной записи нет, цена ориентировочная — по аналогам гайда»
+            intro = '<p>Отдельных записей у этих предметов в путеводителе не было: цена ориентировочная — по похожим предметам.</p>'
+        h = '<details class="pt"><summary>%s</summary>%s<div class="ilist">' % (title, intro) + ''.join(new_item_html(x) for x in xs) + '</div></details>'
         for k in frag(h):
             pg.append(k)
         added.append((title, len(xs)))

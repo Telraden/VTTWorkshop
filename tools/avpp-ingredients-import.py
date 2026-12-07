@@ -29,7 +29,7 @@ for k, x in enumerate(src, 1):
         'id': 'av-ing%d' % k, 'name': x['ru'], 'en': x['en'], 'grp': 'Сырье и ремесло / Ингредиенты рецептов',
         'value': PRICE[x['ru']], 'cur': 'с', 'weight': w,
         'notes': 'Ингредиент рецептов (%s). В гайде отдельной записи нет, цена ориентировочная — по аналогам гайда.' % ', '.join((x.get('usedIn') or [])[:2]),
-        'tags': ['АвПП', 'Сырье и ремесло'], 'tl': 3, 'src': 'S', 'reference': 'АвПП 12 (рецепты)'})
+        'tags': ['АвПП', 'Сырье и ремесло'], 'tl': 3, 'src': 'S', 'reference': 'АвПП 13 (рецепты)'})
     n += 1
 io.open(P, 'w', encoding='utf-8', newline='').write(json.dumps(d, ensure_ascii=False, separators=(',', ':')))
 print('добавлено', n)

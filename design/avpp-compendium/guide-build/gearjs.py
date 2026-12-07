@@ -14,7 +14,9 @@ def tables():
             continue
         Q[QK[q['id']]] = {k: v for k, v in {
             'x': q.get('mult'), 'wt': q.get('wt', 1), 'rg': q.get('range', 1), 'dmg': (q.get('dmg') or {}).get('all', 0),
-            'adr': (q.get('adr') or {}).get('all', 0), 'wn': q.get('wnote', ''), 'an': q.get('note', '') if q['id'] == 'gray' else ''}.items()}
+            'adr': (q.get('adr') or {}).get('all', 0), 'wn': q.get('wnote', ''),
+            # как setEffect в gurps-grade.js: оружие — wnote или note; доспех и щит — note или «<качество> качество»; у белого пояснения нет
+            'wn2': q.get('wnote') or q.get('note') or '', 'an': (q.get('note') or q['name'].lower() + ' качество') if q['id'] else ''}.items()}
     for m in G['materials']:
         M[MK[m['id']]] = {'x': m.get('mult', 1), 'wt': m.get('wt', 1), 'dmg': m.get('dmg') or {}, 'adr': (m.get('adr') or {}).get('all', 0),
                           'wn': m.get('wnote', ''), 'an': m.get('anote', ''), 'wo': bool(m.get('weaponOnly'))}
@@ -33,18 +35,18 @@ function num(x){return (Math.round(x*100)/100).toString().replace('.',',');}
 function kg(w){return num(w)+' кг';}
 function rng(s,k){return s.replace(/\\d+(?:[.,]\\d+)?/g,function(a){return num(parseFloat(a.replace(',','.'))*k);});}
 function upd(){
- document.querySelectorAll('.it.gear').forEach(function(r){var met=r.dataset.m==='1',k=r.dataset.k,mag=r.dataset.mg==='1',qq=r.dataset.fq||q,Qr=Q[qq],isW=k==='melee'||k==='ranged',isA=k==='armor'||k==='shield';
+ document.querySelectorAll('.it.gear').forEach(function(r){var met=r.dataset.m==='1',k=r.dataset.k,mag=r.dataset.mg==='1',qq=r.dataset.fq||q,Qr=Q[qq],isW=(k==='melee'||k==='ranged')&&!!r.querySelector('.dmv'),isA=k==='armor'||k==='shield';
   var Mr=met?M[m]:M.fe;if(Mr.wo&&!isW)Mr=M.fe;
   var pc=coins(+r.dataset.p*(Qr.x==null?1:Qr.x)*Mr.x);r.querySelectorAll('.gp,.gp2').forEach(function(x){x.innerHTML=pc;});
   var notes=[];
   if(r.dataset.fq)notes.push('качество всегда серое');
-  var wk=Qr.wt*Mr.wt,w=r.querySelector('.wtv');if(w&&w.dataset.w){w.textContent=kg(+w.dataset.w*wk);w.classList.toggle('chg',wk!==1);}
+  var wk=(isW||isA)?Qr.wt*Mr.wt:Mr.wt,w=r.querySelector('.wtv');if(w&&w.dataset.w){w.textContent=kg(+w.dataset.w*wk);w.classList.toggle('chg',wk!==1);}
   if(isW){
    r.querySelectorAll('.dmv').forEach(function(v){var b=v.dataset.b,tp=(b.split(' ')[1]||''),a=0;
     a+=Qr.dmg||0;a+=(Mr.dmg.all||0)+(Mr.dmg[tp]||0);
     v.textContent=dmg(b,a);v.classList.toggle('chg',a!==0);});
    var rv=r.querySelector('.rgv');if(rv){rv.textContent=rng(rv.dataset.r,Qr.rg);rv.classList.toggle('chg',Qr.rg!==1);if(Qr.rg!==1)notes.push('дальность ×'+num(Qr.rg));}
-   if(Qr.wn)notes.push(Qr.wn);if(Mr.wn)notes.push(Mr.wn);
+   if(Qr.wn2)notes.push(Qr.wn2);if(Mr.wn)notes.push(Mr.wn);
   } else if(isA){var d=r.querySelector('.drv'),a=(Qr.adr||0)+(Mr.adr||0);
    if(d){var b=d.dataset.b;d.textContent=a?b.split('/').map(function(x){x=+x;return x>0?Math.max(1,x+a):x;}).join('/'):b;d.classList.toggle('chg',a!==0);
     r.querySelectorAll('.drv2').forEach(function(x){x.textContent=d.textContent;x.classList.toggle('chg',a!==0);});}
