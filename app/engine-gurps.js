@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
-import { bsFix } from './gurps-bs.js';
+import { bsFix, spFix } from './gurps-bs.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -124,6 +124,8 @@ const GURPS4 = (() => {
     iaPrep(L.traits);
     // поправки по Basic Set: варианты цены, частота появления, «часть силы», модификаторы с количеством (app/gurps-bs.js)
     L.traits = bsFix(L.traits);
+    // требования заклинаний по GURPS Magic там, где GCS расходится с книгой (app/gurps-bs.js, SPELL_FIX)
+    L.spells = spFix(L.spells);
     // описания черт (кратко, своими словами по Basic Set; перки Martial Arts — по заметкам GCS) и значки записей (набор пользователя)
     for (const k of ['desc', 'icons', 'names']) {
       try {

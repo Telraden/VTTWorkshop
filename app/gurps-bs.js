@@ -303,3 +303,35 @@ export function bsEnrich(lib, t) {
   for (const s of src.mods || []) if (!have.has(s.name + '|' + (s.note || ''))) t.mods.push({ ...s, on: false });
   return t;
 }
+
+// Требования заклинаний по GURPS Magic (сверка 08.12.2026: текст заклинания и сводная таблица в конце книги
+// совпадают между собой, а GCS расходится). mag — уровень Magery, ren — [было, стало] в имени заклинания-требования.
+// Где сама книга расходится (Effigy: Scryguard в тексте и Scryfool в таблице; Plane Shift Other: M3 только в таблице;
+// Essential Acid: M3 только в тексте), запись GCS оставлена как есть.
+const SPELL_FIX = [
+  { name: 'Bless', mag: 2 }, // M129: Magery 2; Magery 3 нужна только для благословения в 3 очка
+  { name: 'Curse', mag: 2 }, // M129: как у Bless
+  { name: 'Wither Limb', mag: 2 }, // M40
+  { name: 'Drain Mana', ren: ['suspend magic', 'suspend mana'] }, // M127
+  { name: 'Duplicate', ren: ['create earth', 'create object'] }, // M98
+  { name: 'Retrogression', ren: ['mind-reading', 'mind-search'] }, // M47
+];
+const spWalk = (p, f) => {
+  if (!p || typeof p !== 'object') return;
+  f(p);
+  for (const x of p.prereqs || []) spWalk(x, f);
+};
+export function spFix(L) {
+  if (!Array.isArray(L)) return L;
+  for (const f of SPELL_FIX)
+    for (const s of L)
+      if (String(s.name || '').trim() === f.name && s.prereqs)
+        spWalk(s.prereqs, p => {
+          const q = p.qualifier || {},
+            n = (p.name || {}).qualifier;
+          if (f.mag && p.type === 'trait_prereq' && /^magery$/i.test(n || '') && p.level) p.level.qualifier = f.mag;
+          if (f.ren && p.type === 'spell_prereq' && p.sub_type === 'name' && String(q.qualifier || '').toLowerCase() === f.ren[0])
+            q.qualifier = f.ren[1];
+        });
+  return L;
+}

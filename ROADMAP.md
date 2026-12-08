@@ -934,7 +934,8 @@
 
 ### Планы
 
-- Техники из Plant Spells; сверка требований заклинаний по схемам «Spell Prerequisite Charts»; выбор стартовых заклинаний и для других классов окном; русская «Магия» как источник для сверки названий.
+- Сделано 08.12.2026 (после 0.042h): требования заклинаний сверены с GURPS Magic (текст заклинаний и сводная таблица; схемы в тексте PDF без стрелок). Исправлено поправкой при загрузке (`spFix` в `app/gurps-bs.js`, GURPS и АвПП): Bless и Curse — Magery 2, Wither Limb — Magery 2, Drain Mana — Suspend Mana, Duplicate — Create Object, Retrogression — Mind-Search. Книга сама расходится у Effigy (Scryguard/Scryfool), Plane Shift Other (M3) и Essential Acid (M3) — оставлено как в GCS. Проверка `spr1`.
+- Техники из Plant Spells; выбор стартовых заклинаний и для других классов окном; русская «Магия» как источник для сверки названий.
 
 ## 0.039g (установщик `VTT-Workshop-Setup-0.039g.exe`, 02.12.2026) — заклинания в бою, окно персонажа, значок синхронизации
 
