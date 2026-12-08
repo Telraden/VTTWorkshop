@@ -77,6 +77,7 @@ document.addEventListener(
     for (const a of A) {
       const h = e.target.closest(a.head),
         el = h && h.closest(a.sel);
+      if (el && el.dataset.nodock) return;
       if (el) return void (d = { a, el, x: e.clientX, y: e.clientY, moved: false });
     }
   },
@@ -110,7 +111,8 @@ function decorate(root) {
     const list = root.matches && root.matches(a.sel) ? [root] : root.querySelectorAll ? [...root.querySelectorAll(a.sel)] : [];
     for (const el of list) {
       const h = el.querySelector(a.head);
-      if (!h || h.querySelector('[data-wdtab]')) continue;
+      // окно без вкладки (шпаргалка: data-nodock) — без кнопки
+      if (!h || el.dataset.nodock || h.querySelector('[data-wdtab]')) continue;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'x';

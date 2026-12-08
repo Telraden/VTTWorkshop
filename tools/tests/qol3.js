@@ -22,7 +22,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
   const toast = () => p.$eval('#toast', x => x.textContent).catch(() => '');
   const wait = ms => p.waitForTimeout(ms);
   const closeMdl = async () => {
-    await p.evaluate(() => document.querySelector('#mdl') && document.querySelector('#mdl').remove());
+    await p.evaluate(() => document.querySelectorAll('#mdl, .cs-win').forEach(x => x.remove()));
     await wait(100);
   };
   await p.goto(BASE);
@@ -497,7 +497,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.keyboard.press('Escape');
     await p.evaluate(() => Qol.run('cheat'));
     await wait(500);
-    const cs = await p.$eval('#mdl .mdl-b', x => x.getBoundingClientRect().toJSON());
+    const cs = await p.$eval('.cs-win', x => x.getBoundingClientRect().toJSON());
     ok('390 px: шпаргалка помещается по ширине', cs.width <= 390 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 392);
     await closeMdl();
     await p.evaluate(() => go('about'));

@@ -301,7 +301,7 @@
 | `living.js` | `util.js`, `table-state.js` | `engine-gurps.js`, `systems.js`, `shop.js`, `rules.js`, `chat.js`, `qol.js`, `app.js` |
 | `improve.js` | `util.js` | `engine-gurps.js`, `chat.js`, `app.js` |
 | `turn.js` | `util.js`, `table-state.js`, `ongoing.js` | `engine-gurps.js`, `conds.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
-| `cheat.js` | `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
+| `cheat.js` | `u-dice.js`, `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `lore.js`, `qol.js`, `app.js` |
 | `rtables.js` | `util.js` | `save-dirs.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js` |
 | `namegen.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
 | `recap.js` | `util.js`, `table-state.js` | `camp-log.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js`, `turn.js`, `app.js` |

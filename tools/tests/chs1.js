@@ -1,4 +1,4 @@
-// «Шпаргалка боя» по системам: списки действий PF2e (actions.json, ORC) и FoM2 (действия умений из system.json),
+// «Шпаргалка» по системам: списки действий PF2e (actions.json, ORC) и FoM2 (действия умений из system.json), окно, механики и техники GURPS, разделы, булавки,
 // D&D (actions.json по SRD 5.2.1), поиск, «подробнее», ширина 390 px.
 // Запуск (нужен сервер на 8765): node tools/tests/chs1.js
 const { chromium } = require('playwright');
@@ -66,7 +66,7 @@ const ROOT = path.join(__dirname, '..', '..');
       /Основные/.test(pfText) && /реакция/.test(pfText) && /Укрытие/.test(pfText) && (await p.$$('.cs-c > div')).length > 5
     );
     ok('PF2e: пометки «нет в данных» больше нет', !/в данных приложения нет/.test(pfText));
-    ok('PF2e: лицензия ORC в подписи', /лицензия ORC/.test(await p.$eval('#mdl', x => x.textContent)));
+    ok('PF2e: лицензия ORC в подписи', /лицензия ORC/.test(await p.$eval('.cs-win', x => x.textContent)));
     await p.click('tr[data-csact="strike"] .cs-more summary');
     await wait(150);
     ok(
@@ -120,7 +120,7 @@ const ROOT = path.join(__dirname, '..', '..');
       'D&D: пометки «нет в данных» больше нет, укрытие и состояния на месте',
       !/в данных приложения нет/.test(dt) && /половинное/.test(dt) && /Ослеплен/.test(dt)
     );
-    ok('D&D: подпись CC BY 4.0', /CC BY 4\.0/.test(await p.$eval('#mdl', x => x.textContent)));
+    ok('D&D: подпись CC BY 4.0', /CC BY 4\.0/.test(await p.$eval('.cs-win', x => x.textContent)));
     await p.click('tr[data-csact="dodge"] .cs-more summary');
     await wait(150);
     ok(
@@ -140,18 +140,82 @@ const ROOT = path.join(__dirname, '..', '..');
     // GURPS не тронут
     await tab('gurps4');
     ok('GURPS: маневры на месте', (await p.$$eval('[data-cs="man"] tr', L => L.length)) > 15);
+    // 0.042i: окно поверх экрана, механики, техники, разделы, булавки
+    const W = await p.evaluate(() => {
+      const w = document.querySelector('.cs-win');
+      return {
+        mdl: !!document.querySelector('#mdl'),
+        nodock: !w.querySelector('[data-wdtab]'),
+        mech: w.querySelectorAll('.cs-mech > div').length,
+        tech: w.querySelectorAll('[data-cs="tech"] tr').length,
+        locs: /Череп/.test(w.textContent),
+        chips: [...w.querySelectorAll('.cs-chip')].map(b => b.textContent),
+      };
+    });
+    ok('окно: не загораживает экран (без #mdl) и без кнопки «Сделать вкладкой»', !W.mdl && W.nodock);
+    ok('GURPS: основные механики (щит, блок, отступ, шок, поломка)', W.mech >= 15, W.mech);
+    ok('GURPS: техники из библиотеки', W.tech > 100, W.tech);
+    ok('GURPS: части тела', W.locs);
+    ok(
+      'разделы: кнопки по заголовкам',
+      ['Маневры', 'Механики', 'Техники', 'Состояния'].every(x => W.chips.includes(x)),
+      W.chips.join(',')
+    );
+    await p.click('.cs-chip:text-is("Механики")');
+    await wait(150);
+    const onlyMech = await p.$$eval('.cs-body > .cs-s:not([hidden])', L => L.map(x => x.dataset.csl || ''));
+    ok('разделы: «Механики» оставляет только механики', onlyMech.length === 1 && onlyMech[0] === 'Механики', onlyMech.join(','));
+    await p.click('.cs-chip:text-is("Механики")');
+    await p.fill('.cs-q', 'отступ');
+    await wait(150);
+    ok(
+      'поиск «отступ» находит механику',
+      await p.$eval('.cs-mech', x => [...x.children].some(d => !d.hidden && /Отступ/.test(d.textContent)))
+    );
+    await p.fill('.cs-q', 'ывапролдж');
+    await wait(150);
+    ok('поиск без результата: «Ничего не найдено»', await p.$eval('.cs-empty', x => !x.hidden));
+    await p.fill('.cs-q', '');
+    await p.click('.cs-mech > div:first-child .cs-pin');
+    await wait(200);
+    ok('булавка: строка закреплена наверху', /Щит: бонус защиты/.test(await p.$eval('.cs-pinned', x => (x.hidden ? '' : x.textContent))));
+    const before = await p.$eval('.cs-win', x => x.getBoundingClientRect().left);
+    const hb = await p.$eval('.cs-win .qw-h', x => {
+      const r = x.getBoundingClientRect();
+      return [r.left + 60, r.top + r.height / 2];
+    });
+    await p.mouse.move(hb[0], hb[1]);
+    await p.mouse.down();
+    await p.mouse.move(hb[0] - 200, hb[1] + 40, { steps: 5 });
+    await p.mouse.up();
+    await wait(300);
+    const after = await p.$eval('.cs-win', x => x.getBoundingClientRect().left);
+    ok('окно двигается за шапку', Math.abs(before - 200 - after) < 3, `${before} → ${after}`);
+    await p.keyboard.press('Escape');
+    await wait(200);
+    ok('Esc закрывает окно', !(await p.$('.cs-win')));
+    await p.evaluate(() => Qol.run('cheat'));
+    await wait(800);
+    ok(
+      'булавка помнится после повторного открытия',
+      /Щит: бонус защиты/.test(await p.$eval('.cs-pinned', x => (x.hidden ? '' : x.textContent)))
+    );
+    ok('место окна помнится', Math.abs((await p.$eval('.cs-win', x => x.getBoundingClientRect().left)) - after) < 3);
+    await p.click('.cs-pinned .cs-pin');
+    await wait(200);
+    ok('булавка: повторное нажатие открепляет', await p.$eval('.cs-pinned', x => x.hidden));
 
     // 390 px
     await p.setViewportSize({ width: 390, height: 800 });
-    // ширину меряем по самому окну: что выходит за край экрана внутри #mdl (страница под окном сюда не относится)
+    // ширину меряем по самому окну: что выходит за край экрана внутри окна шпаргалки (страница под окном сюда не относится)
     const over = () =>
       p.evaluate(
         () =>
-          [...document.querySelectorAll('#mdl .cs-act, #mdl .cs-act *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+          [...document.querySelectorAll('.cs-win .cs-act, .cs-win .cs-act *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
             .length
       );
     await tab('pf2e');
-    const cs = await p.$eval('#mdl .cs-body', x => x.getBoundingClientRect().right);
+    const cs = await p.$eval('.cs-win .cs-body', x => x.getBoundingClientRect().right);
     ok('390 px: действия PF2e помещаются по ширине', !(await over()) && cs <= 390, `${await over()}/${cs}`);
     await tab('fate-fom2');
     ok('390 px: действия FoM2 помещаются по ширине', !(await over()));
@@ -160,7 +224,7 @@ const ROOT = path.join(__dirname, '..', '..');
     await tab('gurps4');
     const manOver = await p.evaluate(
       () =>
-        [...document.querySelectorAll('#mdl [data-cs="man"], #mdl [data-cs="man"] *')].filter(
+        [...document.querySelectorAll('.cs-win [data-cs="man"], .cs-win [data-cs="man"] *')].filter(
           e => e.getBoundingClientRect().right > innerWidth + 1
         ).length
     );

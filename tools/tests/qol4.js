@@ -23,7 +23,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await wait(200);
   };
   const closeMdl = async () => {
-    await p.evaluate(() => document.querySelector('#mdl') && document.querySelector('#mdl').remove());
+    await p.evaluate(() => document.querySelectorAll('#mdl, .cs-win').forEach(x => x.remove()));
     await wait(100);
   };
   const chat = () => p.evaluate(() => Chat.msgs.map(m => ({ who: m.who, text: m.text, vis: m.vis, kind: m.kind })));

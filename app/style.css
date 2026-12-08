@@ -3679,3 +3679,31 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .himpb .hb-bad .hb-note { color: var(--bad); }
 .himpb .hb-dup .hb-note { color: var(--warn); }
 .himpb .hb-foot { margin-top: .8rem; }
+/* шпаргалка окном (0.042i): двигается за шапку, меняет размер; поиск, кнопки разделов, булавки */
+.cs-win { display: flex; flex-direction: column; min-width: 340px; min-height: 280px; max-width: 100vw; max-height: 100vh; resize: both; overflow: hidden; }
+.cs-win .qw-h { cursor: move; flex: 0 0 auto; user-select: none; }
+.cs-win .qw-nm { display: inline-flex; align-items: center; gap: 0.35rem; }
+.cs-win .cs-top { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.75rem 0.45rem; margin: 0; border-bottom: 1px solid var(--ln); flex: 0 0 auto; }
+.cs-win .cs-q { max-width: none; width: 100%; }
+.cs-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.cs-chip { font: inherit; font-size: 0.74rem; line-height: 1.2; padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid var(--ln); background: transparent; color: var(--mu); cursor: pointer; }
+.cs-chip:hover { color: var(--tx); border-color: var(--ac); }
+.cs-chip[aria-pressed="true"] { background: var(--ac); border-color: var(--ac); color: var(--on-ac); }
+.cs-chip:focus-visible, .cs-pin:focus-visible { outline: 2px solid var(--ac); outline-offset: 1px; }
+.cs-win .cs-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; padding: 0.5rem 0.75rem 0.75rem; grid-template-columns: 1fr; }
+.cs-win .cs-c { columns: 2 220px; }
+.cs-pinned { border: 1px solid var(--ac); border-radius: 8px; padding: 0.4rem 0.55rem; background: color-mix(in srgb, var(--ac) 8%, transparent); }
+.cs-pinned .cs-t + .cs-t { margin-top: 0.35rem; }
+.cs-pin { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; padding: 0; margin-right: 0.2rem; border: 0; background: none; color: var(--mu); opacity: 0.35; cursor: pointer; vertical-align: -0.2rem; flex: 0 0 auto; }
+.cs-pin svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opacity: 0.9; }
+.cs-pin[aria-pressed="true"] { opacity: 1; color: var(--ac); }
+.cs-pin[aria-pressed="true"] svg { fill: currentColor; }
+.cs-mech dt small { font-weight: 400; }
+.cs-empty { text-align: center; padding: 1.2rem 0; }
+.cs-foot { margin-top: 0.4rem; }
+@media (max-width: 560px) {
+  .cs-win { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; min-width: 0; resize: none; }
+  .cs-win .qw-h { cursor: default; }
+  .cs-pin { opacity: 0.6; }
+}
