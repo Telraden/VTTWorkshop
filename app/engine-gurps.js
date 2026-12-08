@@ -2556,7 +2556,10 @@ GURPS4.coinDiv = (S, it) => {
   if (!it || !it.cur || it.gcs) return false;
   const lib = (S._coinLib && S._coinLib.L === S.lib.equipment && S._coinLib.M) || new Map((S.lib.equipment || []).map(e => [e.id, e]));
   S._coinLib = { L: S.lib.equipment, M: lib };
-  const e = it.id && lib.get(it.id),
+  const e0 = it.id && lib.get(it.id),
+    g = it.grade || {},
+    // вещь с качеством или материалом: нынешняя цена записи библиотеки с тем же множителем (зеленый палаш, медный клеймор)
+    e = e0 && (g.q || g.m) && GURPS4.Grade ? GURPS4.Grade.make(S, e0, g.q || '', g.m || '') : e0,
     v = Number(String(it.value ?? '').replace(/[^\d.]/g, '')) || 0;
   it.value = e && e.cur ? e.value : v ? Math.max(0.01, Math.round(v * 10) / 100) : 0;
   return true;

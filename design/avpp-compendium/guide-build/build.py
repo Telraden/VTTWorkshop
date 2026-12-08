@@ -63,6 +63,21 @@ for s in R.iter():
             s.kids[0].text = rx.sub(lambda m: BYID[REN[m.group(1)]]['name'], t)
             REP['script_renames'] += [(o, BYID[REN[o]]['name']) for o in hits]
 
+# 4b'. калькуляторы чар и распыления: цены реагентов — из данных (в меди), время распыления — минута за 1с цены
+# (после деления денег на 10, 0.042g; в 1.22b было за 10с)
+_IT = {x['name']: x for x in json.load(open('D:/Claude Projects/forge/app/systems/avpp/lib/avpp.json', encoding='utf-8'))['items']}
+for s in R.iter():
+    if s.tag == 'script' and s.kids and 'var R=[["' in s.kids[0].text and 'Странная пыль' in s.kids[0].text:
+        t = s.kids[0].text
+        cu = lambda n: int(round(float(_IT[n]['value']) * 100))
+        t = re.sub(r'\["([^"]+)",(\d+),\d+\]', lambda m: '["%s",%s,%d]' % (m.group(1), m.group(2), cu(m.group(1))), t)
+        dust = cu('Странная пыль')
+        t = re.sub(r'last\[2\]\+=\d+;\}else rows\.push\(\["Странная пыль",1,\d+\]\);cost\+=\d+;',
+                   'last[2]+=%d;}else rows.push(["Странная пыль",1,%d]);cost+=%d;' % (dust, dust, dust), t)
+        t = t.replace('Math.ceil(p/1000)', 'Math.ceil(p/100)')
+        s.kids[0].text = t
+        REP['ench_calc'] = 'цены из данных'
+
 # 4c. доработки: предметы набора, бес, нумерация, вкладка «Списки заклинаний», ссылки из классов
 EX.add_kit_items(R)
 EX.warlock(R)

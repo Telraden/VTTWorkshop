@@ -298,7 +298,7 @@
 | `avpp-res.js` | `util.js`, `table-state.js` | `table-float.js`, `table.js`, `qol.js`, `app.js` |
 | `rest.js` | `util.js`, `table-state.js` | `engine-gurps.js`, `table.js`, `systems.js`, `rules.js`, `chat.js`, `qol.js`, `app.js` |
 | `hands.js` | `util.js` | `engine-gurps.js` |
-| `living.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js`, `chat.js`, `qol.js`, `app.js` |
+| `living.js` | `util.js`, `table-state.js` | `engine-gurps.js`, `systems.js`, `shop.js`, `rules.js`, `chat.js`, `qol.js`, `app.js` |
 | `improve.js` | `util.js` | `engine-gurps.js`, `chat.js`, `app.js` |
 | `turn.js` | `util.js`, `table-state.js`, `ongoing.js` | `engine-gurps.js`, `conds.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `util.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |

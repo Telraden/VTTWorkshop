@@ -1,4 +1,4 @@
-// Стоимость жизни (living.js): таблица Basic Set, с. 265; Статус из черт; месяцы в календаре; окно списания; АвПП по курсу кампании.
+// Стоимость жизни (living.js): таблица Basic Set, с. 265; Статус из черт; месяцы в календаре; окно списания; АвПП — таблица кампании и место.
 // Запуск (нужен сервер на 8765): node tools/tests/lif1.js
 const { chromium } = require('playwright');
 (async () => {
@@ -94,14 +94,60 @@ const { chromium } = require('playwright');
   await W(500);
   const m2 = await p.evaluate(() => VTT.state.char.data.money);
   ok('денег не хватает ($3 600 при 2 600): ничего не списано, сообщение', m2 === 2600, String(m2));
-  // АвПП: по курсу кампании (серебро)
+  // АвПП: своя таблица кампании в серебре (лор «Заработок и стоимость жизни») и множитель места
   await p.evaluate(() => document.querySelector('#mdl') && document.querySelector('#mdl').remove());
-  const cost = await p.evaluate(async () => {
+  const av = await p.evaluate(async () => {
     const S = await VTT.Sys.get('avpp');
     await VTT.GURPS4.lib(S);
-    return ((S.lib.setting || {}).rules || {}).money.perDollar;
+    const { Living } = await import('./living.js');
+    return {
+      rate: S.lib.setting.rules.money.perDollar,
+      t: [-2, -1, 0, 1, 2, 3, 4, 5].map(s => Living.perMonth(S, s)),
+      lv: Living.levels(S).join(','),
+      village: Living.perMonth(S, 0, 1),
+      cap: Living.perMonth(S, 1, 3),
+      over: Living.perMonth(S, 8),
+    };
   });
-  ok('АвПП: курс $1 = 0,25 с (rules.money.perDollar)', cost === 0.25, String(cost));
+  ok('АвПП: курс $1 ≈ 2,5м (perDollar 0,025)', av.rate === 0.025, String(av.rate));
+  ok(
+    'АвПП: таблица кампании 1с 50м … 60з, Статус от −2 до 5',
+    JSON.stringify(av.t) === JSON.stringify([1.5, 4.5, 15, 40, 150, 400, 1500, 6000]) && av.lv === '-2,-1,0,1,2,3,4,5' && av.over === 6000,
+    JSON.stringify(av)
+  );
+  ok('АвПП: деревня ×0,5 (горожанин 7с 50м), столица ×1,5 (зажиточный 60с)', av.village === 7.5 && av.cap === 60, JSON.stringify(av));
+  // окно для персонажа АвПП: суммы монетами, выбор места
+  await p.evaluate(async () => {
+    const S = await VTT.Sys.get('avpp');
+    const d = {
+      total: 150,
+      attrs: {},
+      traits: [{ id: 's', name: 'Статус 1', en: 'Status', levels: 1 }],
+      skills: [],
+      spells: [],
+      equip: [{ id: 'x', name: 'x', value: 0, cur: 'с' }],
+      conds: [],
+      money: 100,
+      moneyStart: 10,
+      coinMig: 1,
+    };
+    const c = { id: 'lif-a', name: 'Купец', system: 'avpp', data: d };
+    await api.charSave(c);
+    VTT.state.char = c;
+    VTT.state.charId = c.id;
+    VTT.state.sys = S;
+  });
+  await p.evaluate(async () => (await import('./reg.js')).bus.emit('monthPass', { n: 1, src: 'calendar' }));
+  await W(700);
+  const ta = (await p.textContent('#mdl')).replace(/\s+/g, ' ');
+  ok('окно АвПП: 40с в месяц, выбор места', /40с в месяц/.test(ta) && !!(await p.$('[data-lv-pl="0"]')), ta.slice(0, 300));
+  await p.selectOption('[data-lv-pl="0"]', '1');
+  await W(200);
+  ok('деревня: 20с', /20с в месяц/.test(await p.textContent('#mdl')));
+  await p.click('[data-lv-ok]');
+  await W(600);
+  const ma = await p.evaluate(() => VTT.state.char.data.money);
+  ok('АвПП: списано 20с (100 → 80)', ma === 80, String(ma));
   // календарь: пропуск через границу месяца отправляет событие
   const fired = await p.evaluate(async () => {
     const { bus } = await import('./reg.js');

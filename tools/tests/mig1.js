@@ -98,13 +98,15 @@ const { chromium } = require('playwright');
           { id: 'av-1', name: 'x', value: 99, cur: 'с' },
           { id: 'zz', name: 'Свое', value: 12.34, cur: 'с' },
           { id: 'g', name: 'GCS', value: 50, gcs: { x: 1 } },
+          { id: 'avg-19', name: 'Палаш', value: 999, cur: 'с', grade: { q: 'green', m: '' } },
         ],
       };
     GURPS4.calc(d);
-    const lib = S.lib.equipment.find(e => e.id === 'av-1');
+    const lib = S.lib.equipment.find(e => e.id === 'av-1'),
+      sw = S.lib.equipment.find(e => e.id === 'avg-19');
     const once = d.money;
     GURPS4.calc(d);
-    return { fresh, d, lib: lib.value, once };
+    return { fresh, d, lib: lib.value, once, green: Math.round(sw.value * 5 * 100) / 100 };
   });
   ok('новый персонаж АвПП помечен, деньги не делились', c.fresh.flag === 1 && c.fresh.money === 10, JSON.stringify(c.fresh));
   ok(
@@ -116,6 +118,11 @@ const { chromium } = require('playwright');
     'вещь библиотеки — нынешняя цена, своя ÷10, из файла GCS не тронута',
     c.d.equip[0].value === c.lib && c.d.equip[1].value === 1.23 && c.d.equip[2].value === 50,
     JSON.stringify(c.d.equip.map(e => e.value))
+  );
+  ok(
+    'вещь с качеством — нынешняя цена с множителем (зеленый палаш ×5)',
+    c.d.equip[3].value === c.green,
+    c.d.equip[3].value + ' / ' + c.green
   );
   ok('нет ошибок страницы', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(res.every(Boolean) ? 'ALL OK' : 'FAILED');
