@@ -180,9 +180,9 @@ function toolKey(S, D, en, made) {
   if (L.some(n => have(D, n) > 0)) return st.tools === 'auto' ? toolGradeKey(D, L) : st.tools;
   return st.tools === 'makeshift' ? 'makeshift' : 'none';
 }
-// время работы: день (8 часов) за каждые 20с цены, не меньше часа
+// время работы: день (8 часов) за каждые 2с цены (до деления денег на 10 в 0.042g — 20с), не меньше часа
 const timeTxt = s => {
-  const h = Math.max(1, Math.ceil((s / 20) * 8));
+  const h = Math.max(1, Math.ceil((s / 2) * 8));
   return h < 8 ? `${h} ч` : `${String(Math.round((h / 8) * 10) / 10).replace('.', ',')} дн`;
 };
 

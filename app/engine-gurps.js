@@ -543,6 +543,7 @@ const GURPS4 = (() => {
   function calc(d) {
     if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
     if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
+    if (d.coinMig !== 1 && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.migrateCoins(GURPS4._S, d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -2335,6 +2336,7 @@ const GURPS4 = (() => {
   function syncMoney(S, d) {
     const st = startMoney(S, d);
     if (d.moneyStart === undefined) {
+      if (S && S.id === 'avpp') d.coinMig = 1; // деньги считаются впервые — уже в новых ценах (0.042g)
       d.moneyStart = st;
       if (d.money === undefined || d.money === null || d.money === '' || !(d.equip || []).length) d.money = st;
       return;
@@ -2541,6 +2543,28 @@ GURPS4.migrateNames = (S, d) => {
       }
     });
   }
+  return n;
+};
+// Деньги АвПП разделены на 10 (0.042g): у прежнего персонажа кошелек и цены вещей в снаряжении делятся на 10 один раз,
+// вещь из библиотеки берет нынешнюю цену. Новый персонаж (деньги еще не считались) только помечается.
+GURPS4.coinDiv = (S, it) => {
+  if (!it || !it.cur || it.gcs) return false;
+  const lib = (S._coinLib && S._coinLib.L === S.lib.equipment && S._coinLib.M) || new Map((S.lib.equipment || []).map(e => [e.id, e]));
+  S._coinLib = { L: S.lib.equipment, M: lib };
+  const e = it.id && lib.get(it.id),
+    v = Number(String(it.value ?? '').replace(/[^\d.]/g, '')) || 0;
+  it.value = e && e.cur ? e.value : v ? Math.max(0.01, Math.round(v * 10) / 100) : 0;
+  return true;
+};
+GURPS4.migrateCoins = (S, d) => {
+  if (!S || S.id !== 'avpp' || !S.lib) return 0;
+  d.coinMig = 1;
+  if (d.moneyStart === undefined) return 0;
+  const r = v => Math.round((Number(v) || 0) * 10) / 100;
+  d.money = r(d.money);
+  d.moneyStart = r(d.moneyStart);
+  let n = 0;
+  for (const it of d.equip || []) if (GURPS4.coinDiv(S, it)) n++;
   return n;
 };
 // Запись мастерской заменяет другую (поле replaces): если прежняя есть у персонажа, она убирается, очки переходят

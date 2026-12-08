@@ -13,7 +13,8 @@ M = {m['id']: m['mult'] for m in d['rules']['grades']['materials']}
 
 
 def nice(v):
-    st = 0.05 if v < 1 else 1 if v < 100 else 5 if v < 1000 else 50
+    # шаг округления после деления денег на 10 (0.042g): до 10м — по 1м, до 10с — по 10м, до 1з — по 50м, дальше — по 5с
+    st = 0.01 if v < 0.1 else 0.1 if v < 10 else 0.5 if v < 100 else 5
     r = round(-(-round(v / st, 6) // 1) * st, 2)
     return int(r) if float(r).is_integer() else r
 
@@ -37,7 +38,8 @@ def recipe(i):
 
 
 R = {i['name']: recipe(i) for i in items}
-# сырье (руда, ткань, кожа, травы) добывают; выделка — запасной путь, цена сырья не растет
+# сырье (руда, ткань, кожа, травы) добывают; выделка — запасной путь, цена сырья не растет (после деления денег на 10
+# у младших кож и тканей цена — 1м, самая мелкая монета, и выделка Жесткой и Толстой кожи стоит на 1м дороже кожи)
 R = {k: v for k, v in R.items() if v and not by[k]['grp'].startswith('Сырье и ремесло / Ресурсы')}
 old = {i['name']: i['value'] for i in items}
 for _ in range(20):

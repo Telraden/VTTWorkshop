@@ -27,6 +27,11 @@ function of(camp) {
     );
     p.nameMig = 1;
   }
+  // деньги АвПП разделены на 10 (0.042g): цены вещей общего инвентаря — один раз
+  if (G && G.coinDiv && G._S && G._S.id === 'avpp' && G._S.lib && p.coinMig !== 1) {
+    p.stash.filter(e => e && e.it && e.sys === 'avpp').forEach(e => G.coinDiv(G._S, e.it));
+    p.coinMig = 1;
+  }
   return p;
 }
 // перенос общего инвентаря из прежнего места (стол, до 0.038a) — один раз

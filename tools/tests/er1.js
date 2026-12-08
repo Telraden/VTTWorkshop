@@ -100,7 +100,7 @@ const { chromium } = require('playwright');
     r.tools.join(' | ')
   );
   ok('у профессий есть инструменты в данных (10 профессий)', r.profs === 10, String(r.profs));
-  ok('цена набора кузнеца: $600 по курсу 0,25 = 150 с', r.price === 150, String(r.price));
+  ok('цена набора кузнеца: $600 по курсу 0,025 = 15 с (деньги ÷10, 0.042g)', r.price === 15, String(r.price));
   // пулы заклинаний: ресурс пула списывается сам; свой выбор у заклинания важнее; запас по умолчанию — классовый
   const pl = await p.evaluate(async () => {
     const A = await VTT.Sys.get('avpp'),

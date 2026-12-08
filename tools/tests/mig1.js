@@ -1,4 +1,5 @@
-// АвПП: миграция устаревших русских названий предметов у сохраненных персонажей (0.042d) и свежие данные рецептов в «Ремесле».
+// АвПП: миграция устаревших русских названий предметов у сохраненных персонажей (0.042d) и свежие данные рецептов в «Ремесле»;
+// деньги ÷10 у прежних персонажей (0.042g).
 // Запуск (нужен сервер на 8765): node tools/tests/mig1.js
 const { chromium } = require('playwright');
 (async () => {
@@ -85,6 +86,36 @@ const { chromium } = require('playwright');
     'общий лут: однозначное имя заменено, «Слабое лечебное зелье» нет',
     r.stash[0] === 'Серая краска' && r.stash[1] === 'Слабое лечебное зелье',
     r.stash.join(',')
+  );
+  // деньги АвПП ÷10 (0.042g): прежний персонаж — кошелек и цены вещей делятся один раз; новый не трогается
+  const c = await p.evaluate(() => {
+    const S = state.sys,
+      fresh = { money: state.char.data.money, flag: state.char.data.coinMig },
+      d = {
+        money: 87.5,
+        moneyStart: 100,
+        equip: [
+          { id: 'av-1', name: 'x', value: 99, cur: 'с' },
+          { id: 'zz', name: 'Свое', value: 12.34, cur: 'с' },
+          { id: 'g', name: 'GCS', value: 50, gcs: { x: 1 } },
+        ],
+      };
+    GURPS4.calc(d);
+    const lib = S.lib.equipment.find(e => e.id === 'av-1');
+    const once = d.money;
+    GURPS4.calc(d);
+    return { fresh, d, lib: lib.value, once };
+  });
+  ok('новый персонаж АвПП помечен, деньги не делились', c.fresh.flag === 1 && c.fresh.money === 10, JSON.stringify(c.fresh));
+  ok(
+    'прежний персонаж: 87,5с → 8,75с, старт 100 → 10, один раз',
+    c.d.money === 8.75 && c.d.moneyStart === 10 && c.once === 8.75 && c.d.coinMig === 1,
+    JSON.stringify([c.d.money, c.d.moneyStart, c.once])
+  );
+  ok(
+    'вещь библиотеки — нынешняя цена, своя ÷10, из файла GCS не тронута',
+    c.d.equip[0].value === c.lib && c.d.equip[1].value === 1.23 && c.d.equip[2].value === 50,
+    JSON.stringify(c.d.equip.map(e => e.value))
   );
   ok('нет ошибок страницы', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(res.every(Boolean) ? 'ALL OK' : 'FAILED');
