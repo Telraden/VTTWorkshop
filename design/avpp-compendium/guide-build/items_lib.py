@@ -12,8 +12,9 @@ def find(nm,en):
     return c[0] if c else None
 def copper(x):
     assert x['cur']=='с', x
-    return round(x['value']*100)
+    return round(x['value']*100,3)  # доли медяка — у вещей дешевле 1м (деньги ÷10, 0.042g)
 def coins_html(c):
+    if 0<c<1-1e-9: return '<span class="cp">1м</span> за %d шт'%round(1/c)
     c=round(c)
     if not c: return 'бесплатно'
     z,s,k=c//10000,c%10000//100,c%100; o=[]

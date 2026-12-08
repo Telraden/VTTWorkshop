@@ -273,7 +273,10 @@ const GURPS4 = (() => {
   // деньги сеттинга: монеты (золото = 100 серебра = 10 000 меди), цены GURPS пересчитываются по курсу сеттинга
   const mrule = S => ((((S || {}).lib || {}).setting || {}).rules || {}).money || null;
   const coins = v => {
-    const c = Math.round((Number(v) || 0) * 100),
+    const raw = (Number(v) || 0) * 100;
+    // дешевле 1м (младшие ткани и кожи после деления денег на 10, 0.042g): доля медяка, «0,2м» — 5 штук за 1м
+    if (raw > 0 && raw < 1 - 1e-9) return String(Math.max(0.1, Math.round(raw * 10) / 10)).replace('.', ',') + 'м';
+    const c = Math.round(raw),
       g = Math.floor(c / 10000),
       s2 = Math.floor((c % 10000) / 100),
       m = c % 100;
@@ -2449,8 +2452,10 @@ GURPS4.moneyFor = S => {
     unit: r.unit,
     price: it => GURPS4.priceOf(S, it),
     wallet: d => GURPS4.coins(d.money),
-    pay(d, cost) {
-      const have = Number(d.money) || 0;
+    pay(d, cost0) {
+      // платят целыми медяками: покупка дешевле 1м стоит 1м (5 льняных материалов — 1м, один — тоже 1м)
+      const cost = cost0 > 0 ? Math.max(0.01, Math.ceil(cost0 * 100 - 1e-6) / 100) : 0,
+        have = Number(d.money) || 0;
       if (have < cost) return { ok: false, text: `Не хватает ${GURPS4.coins(cost - have)}` };
       d.money = Math.round((have - cost) * 100) / 100;
       return { ok: true, text: GURPS4.coins(cost) };

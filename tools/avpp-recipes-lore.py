@@ -15,6 +15,8 @@ e = html.escape
 
 
 def coins(v):
+    if 0 < float(v) * 100 < 1 - 1e-9:  # дешевле 1м (после деления денег на 10, 0.042g)
+        return '1м за %d шт' % round(1 / (float(v) * 100))
     c = round(float(v) * 100)
     if not c:
         return 'бесплатно'

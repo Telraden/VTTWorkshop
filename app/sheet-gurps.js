@@ -932,7 +932,7 @@ const GSheet = (() => {
           V.tab && !V.tab.startsWith('auto:')
             ? `<button type="button" class="ib" data-geuntab="${i}" title="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)">−</button>`
             : ''
-        }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
+        }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.mrule(S) ? Math.floor(G.priceOf(S, e) * 50 + 1e-6) / 100 : G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
       const att = (e, dep = 0) => {
         const i = L.indexOf(e);
         return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${G.iconOf(S, 'e', e)}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${
@@ -1963,7 +1963,9 @@ const GSheet = (() => {
         if (!x) return;
         const last = (Number(x.qty) || 1) <= 1,
           A = last ? Inv.atts(D.equip, x) : [],
-          sum = [x, ...A].reduce((n, y) => n + G.priceOf(S, { ...y, qty: 1 }) * (y === x ? 1 : Number(y.qty) || 1), 0) * 0.5,
+          half = [x, ...A].reduce((n, y) => n + G.priceOf(S, { ...y, qty: 1 }) * (y === x ? 1 : Number(y.qty) || 1), 0) * 0.5,
+          // монеты: полцены округляется вниз до медяка (вещь за 1м продается за бесценок, за 3м — за 1м)
+          sum = G.mrule(S) ? Math.floor(half * 100 + 1e-6) / 100 : half,
           nm = G.ruName(S, 'e', x) || x.name,
           fmt = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
         // предмет без цены продавать не за что — спрашивается, убрать ли его
@@ -1971,7 +1973,9 @@ const GSheet = (() => {
           !(await askOk(
             sum > 0
               ? `Продать «${nm}»${A.length ? ' с обвесами' : ''} за ${fmt(sum)}?`
-              : `Убрать «${nm}»${A.length ? ' с обвесами' : ''}? Цены у предмета нет, денег не прибавится.`
+              : half > 0
+                ? `Отдать «${nm}»${A.length ? ' с обвесами' : ''} за бесценок? Полцены меньше 1м, денег не прибавится.`
+                : `Убрать «${nm}»${A.length ? ' с обвесами' : ''}? Цены у предмета нет, денег не прибавится.`
           ))
         )
           return;

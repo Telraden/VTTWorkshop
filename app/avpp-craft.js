@@ -309,7 +309,8 @@ async function make(S, D, i) {
           else e.quantity = qty(e) - t;
         }
       }
-    else D.money = Math.max(0, (Number(D.money) || 0) - (s / 2) * part);
+    // покупные материалы оплачиваются целыми медяками (округление вверх)
+    else D.money = Math.max(0, Math.round(((Number(D.money) || 0) - Math.ceil((s / 2) * part * 100 - 1e-6) / 100) * 100) / 100);
   };
   let q2 = qi,
     txt;
