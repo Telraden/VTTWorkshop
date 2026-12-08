@@ -101,9 +101,12 @@ function catalog(S) {
     if (!ing && !m[2]) continue;
     // первый вариант ингредиентов («льняная: …; шерстяная: …» — берется первый)
     const first = ing ? ing[1].split(';')[0].replace(/^[^:]{1,20}:\s*/, '') : '';
+    // «Выход: 8 шт.» — сколько штук дает один раз (винты, патроны, кольца из одного слитка)
+    const out = /Выход:\s*(\d+)/.exec(it.notes || '');
     L.push({
       item: it.id,
       name: it.name,
+      out: out ? Number(out[1]) : 1,
       prof: PROF_ALIAS[m[1].trim()] || m[1].trim(),
       tier: Math.max(0, tierIdx(m[2])),
       ings: first
@@ -126,19 +129,21 @@ function catalog(S) {
       name: c.name,
       prof: c.prof,
       tier: c.tier || 0,
+      out: Number(c.out) || 1,
       ings: (c.ings || []).map(([n, q]) => [n, Number(q) || 1]),
     });
   }
   return (S._craftCat = L);
 }
 // ключ рецепта: предмет, а у рецептов с металлом — предмет и металл
+const outOf = r => Math.max(1, Number(r && r.out) || 1);
 const rkey = r => r.key || (r.mat ? r.item + '|' + r.mat : r.item);
 // рецепт персонажа со свежими данными каталога: у сохраненных рецептов в D.recipes лежит снимок названий ингредиентов,
 // а названия предметов менялись; предмет находится по id, поэтому название, профессия, ступень и ингредиенты берутся из каталога
 const fresh = (S, r) => {
   if (!r || r.own) return r;
   const c = catalog(S).find(x => rkey(x) === rkey(r));
-  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings, mat: c.mat, key: c.key } : r;
+  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings, mat: c.mat, key: c.key, out: c.out } : r;
 };
 const libItem = (S, r) => ((S.lib || {}).equipment || []).find(x => x.id === r.item || x.name === r.name);
 const price = (S, it) => {
@@ -198,7 +203,7 @@ function html(S, D, c) {
   const row = (r, i) => {
     const p = P.find(x => x.ru === r.prof),
       it = libItem(S, r),
-      s = price(S, it) * matMult(S, r.mat),
+      s = price(S, it) * matMult(S, r.mat) * outOf(r),
       ok = p && p.tier >= r.tier,
       ings = r.ings && r.ings.length ? r.ings : null,
       need = ings
@@ -209,7 +214,7 @@ function html(S, D, c) {
             })
             .join(', ')
         : `<span>материалы на ${coinTxt(s / 2)}</span>`;
-    return HTM`<tr><td><b>${esc(r.name)}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s)}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ' disabled title="Ступень профессии ниже ступени рецепта"'}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
+    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s)}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ' disabled title="Ступень профессии ниже ступени рецепта"'}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
   };
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
   return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло</summary>
@@ -256,7 +261,7 @@ async function make(S, D, i) {
     it = r && libItem(S, r);
   if (!r || !P || !it) return toast('Нет профессии или предмета', 'bad');
   const ings = r.ings && r.ings.length ? r.ings : null,
-    s = price(S, it) * matMult(S, r.mat);
+    s = price(S, it) * matMult(S, r.mat) * outOf(r);
   if (ings && !st.buy) {
     const miss = ings.filter(([n, q]) => have(D, n) < q);
     if (miss.length) return toast('Не хватает: ' + miss.map(([n, q]) => `${n} ${have(D, n)}/${q}`).join(', '), 'bad');
@@ -342,14 +347,14 @@ async function make(S, D, i) {
     const plain = e => !e.grade || (!e.grade.q && !e.grade.m),
       same = !(up && QUAL[q2][0]) && !r.mat && (D.equip || []).find(e => e.name === o.name && plain(e) && !e.stored);
     if (same) {
-      if (same.qty != null || same.quantity == null) same.qty = qty(same) + 1;
-      else same.quantity = qty(same) + 1;
+      if (same.qty != null || same.quantity == null) same.qty = qty(same) + outOf(r);
+      else same.quantity = qty(same) + outOf(r);
     } else {
       o.id = uid();
-      o.qty = 1;
+      o.qty = outOf(r);
       D.equip.push(o);
     }
-    txt += ` В снаряжение: ${o.name}${same ? ' (теперь ' + qty(same) + ')' : ''}.`;
+    txt += ` В снаряжение: ${o.name}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}${same ? ' (теперь ' + qty(same) + ')' : ''}.`;
   }
   toast(txt + ` Время: ${timeTxt(s)}.`, ok ? '' : 'bad');
   if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Ремесло', text: `${r.name}: ${txt}` });

@@ -280,6 +280,38 @@ const { chromium } = require('playwright');
   ok('ингредиенты списаны из снаряжения', c1.m < c0.m, JSON.stringify([c0, c1]));
   ok('сделанные зелья в снаряжении одной стопкой', c1.pot === c0.pot + wins && c1.rows <= 1, JSON.stringify([c0, c1, wins]));
   ok('сообщение называет вещь', !wins || /В снаряжение: Слабое лечебное зелье/.test(last) || wins > 0, last);
+  // партия: из одного медного слитка — 8 горстей винтов («Выход: 8 шт.»)
+  await p.evaluate(async () => {
+    const L = state.sys.lib.skills,
+      x = L.find(s => s.name === 'Инженерное дело' || s.en === 'Engineering');
+    GURPS4.take(state.sys, state.char, { raw: x, type: 'skill' });
+    const d = state.char.data;
+    d.skills[d.skills.length - 1].points = 24;
+    const it = state.sys.lib.equipment.find(e => e.name === 'Горсть медных винтов');
+    d.recipes.push({ item: it.id, name: it.name, prof: 'Инженерное дело', tier: 0 });
+    d.equip.push({ id: 'bar1', name: 'Медный слиток', qty: 6 }, { id: 'tk1', name: 'Набор инженера', qty: 1 });
+    await api.charSave(state.char);
+  });
+  await panel();
+  ok('в списке рецептов видна партия «×8»', /Горсть медных винтов ×8/.test(await panel()), '');
+  const sc = () =>
+    p.evaluate(() => {
+      const q = n => state.char.data.equip.filter(e => e.name === n).reduce((s, e) => s + (Number(e.qty ?? e.quantity ?? 1) || 1), 0);
+      return { bar: q('Медный слиток'), bolt: q('Горсть медных винтов') };
+    });
+  const s0 = await sc();
+  let bw = 0;
+  for (let k = 0; k < 4; k++) {
+    const i = await p.evaluate(() => state.char.data.recipes.findIndex(r => r.name === 'Горсть медных винтов'));
+    const btn = await p.$(`[data-cfmake="${i}"]:not([disabled])`);
+    if (!btn) break;
+    await btn.click();
+    await W(700);
+    if (/^Успех|^Критический успех/.test(await p.textContent('#toast').catch(() => ''))) bw++;
+  }
+  const s1 = await sc();
+  ok('слитки списаны', s1.bar < s0.bar, JSON.stringify([s0, s1]));
+  ok('за успех — 8 горстей винтов', s1.bolt === s0.bolt + 8 * bw, JSON.stringify([s0, s1, bw]));
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));
   await b.close();
   const n = res.filter(Boolean).length;
