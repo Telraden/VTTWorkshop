@@ -16,7 +16,7 @@ export function makeLog(h) {
   // поменяла ли запись что-то у цели (старые записи без поля fx — по урону и отбрасыванию)
   const effOf = x => (x.fx !== undefined ? !!x.fx : x.dmg > 0 || !!x.pos);
   // что можно отменить у записи: последствия у цели, взрыв, потраченные выстрелы, пересчет FoM2
-  const undoable = x => !x.undone && (effOf(x) || !!x.ammo || (x.ex || []).length > 0 || !!x.f);
+  const undoable = x => !x.undone && (effOf(x) || !!x.ammo || (x.ex || []).length > 0 || !!x.f || !!x.ta);
   // возврат выстрелов и стрел; k = +1 вернуть, −1 потратить снова (повтор Ctrl+Y)
   async function ammoBack(am, k) {
     const c2 = am && chars[am.charId];
@@ -87,6 +87,16 @@ export function makeLog(h) {
         await api.charSave(A);
       }
       if (g && !g.charId && rec.f.farm0 !== undefined) g.farm = rec.f.farm0;
+    }
+    // учет хода атакующего (turn-act.js): удар PF2e возвращает действие или реакцию и счет ударов (множественный штраф)
+    if (rec.ta && G$.TurnAct) {
+      const at = TS.sc.tokens.find(q => q.id === rec.ta.tok),
+        A = at && G$.TurnAct.ta(at);
+      if (A) {
+        if (rec.ta.atk) A.atk = Math.max(0, (Number(A.atk) || 0) - rec.ta.atk);
+        if (rec.ta.acts && A.acts !== undefined) A.acts = Math.min(Number(A.actMax) || 3, A.acts + rec.ta.acts);
+        if (rec.ta.react && A.react === false) A.react = true;
+      }
     }
     rec.undone = true;
     save();

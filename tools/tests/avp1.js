@@ -1,4 +1,4 @@
-// АвПП: выбор стартовых заклинаний и тотема окном (шаман), заклинания Друида из Plant Spells с уровнем Дарованной силы.
+// АвПП: выбор стартовых заклинаний и тотема окном (шаман), набор заклинаний окном (маг, жрец), заклинания Друида из Plant Spells с уровнем Дарованной силы.
 // Запуск (нужен сервер на 8765): node tools/tests/avp1.js
 const { chromium } = require('playwright');
 (async () => {
@@ -132,6 +132,44 @@ const { chromium } = require('playwright');
     dr.inList === dr.ps && dr.need >= 40 && dr.g === 6 && dr.f === 1,
     JSON.stringify(dr)
   );
+  // маг: набор стартовых заклинаний окном (Огонь, Лед, Тайная магия)
+  await p.evaluate(() => localStorage.clear());
+  await mk('человек', 'маг');
+  const sb = await p.$('[data-avsetopen]');
+  ok('у мага есть кнопка «Сравнить наборы…»', !!sb);
+  if (sb) {
+    await sb.click();
+    await W(600);
+    const sc = await p.$$eval('.avp-card[data-avp-set]', x =>
+      x.map(c => ({ h: c.querySelector('h3').textContent, li: c.querySelectorAll('li').length, on: c.classList.contains('on') }))
+    );
+    ok(
+      'окно наборов: три карточки со списками заклинаний, текущий набор отмечен',
+      sc.length === 3 && sc.every(c => c.li >= 4) && sc.filter(c => c.on).length === 1 && sc[0].on,
+      JSON.stringify(sc)
+    );
+    await p.click('.avp-card[data-avp-set]:nth-child(2) button[data-avp-s]');
+    await W(900);
+    const ms = await p.evaluate(() => ({
+      set: VTT.state.char.data.origin.set,
+      sp: VTT.state.char.data.spells.map(s => s.name),
+      sel: (document.querySelector('[data-avset]') || {}).value,
+    }));
+    ok(
+      'выбранный набор «Лед» применен: заклинания и список «Набор заклинаний»',
+      String(ms.set) === ms.sel && ms.sp.includes('Ice Sphere') && !ms.sp.includes('Fireball'),
+      JSON.stringify(ms)
+    );
+  }
+  // жрец: Путь Света, Тьмы и Послушания
+  await p.click('[data-wotab="class"]').catch(() => {});
+  await W(300);
+  await p.click('[data-avcls="жрец"]').catch(() => {});
+  await W(900);
+  await p.click('[data-avsetopen]').catch(() => {});
+  await W(600);
+  const pc = await p.$$eval('.avp-card[data-avp-set] h3', x => x.map(y => y.textContent));
+  ok('жрец: три Пути в окне наборов', pc.length === 3, pc.join(' | '));
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`avp1: ${good} из ${res.length}`);

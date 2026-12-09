@@ -6,6 +6,7 @@ import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { Conds } from './conds.js';
 import { DND } from './engine-dnd.js';
+import { trDesc, trHigher, trTip } from './tr-view.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ DSheet: () => DSheet });
 // Лист D&D 5.5e (SRD 5.2): виджеты dnd.* для шаблонов, броски d20 с модификатором, хиты, кости хитов,
@@ -138,7 +139,7 @@ const DSheet = (() => {
           HTM`<p class="bad d-warn" data-dwarn="train" title="${esc(X.ARMOR_TRAIN_RULE)}">«${esc(e.name)}»: нет владения (${esc(X.ARMOR_RU[miss])}). ${esc(X.ARMOR_TRAIN_RULE)}</p>`
         );
     }
-    const info = [...((k.fx && k.fx.notes) || []), ...((k.mg && k.mg.list) || [])];
+    const info = [...((k.fx && k.fx.notes) || []), ...((k.mg && k.mg.list) || []), ...((k.mg && k.mg.notes) || [])];
     if (info.length) out.push(HTM`<p class="muted small d-warn" data-dwarn="fx">${esc(info.join(' · '))}</p>`);
     if (k.mg && k.mg.need.length)
       out.push(HTM`<p class="muted small d-warn" data-dwarn="attune">Не настроены (бонус не действует): ${esc(k.mg.need.join(', '))}.</p>`);
@@ -184,7 +185,7 @@ const DSheet = (() => {
           .map(([id, l]) => {
             const c = (L().classes || []).find(x => x.id === id),
               sb = c && c.subs.find(s => s.id === (D.subs || {})[id]);
-            return `${E.ru(id)} ${l}${sb ? ' (' + esc(sb.name) + ')' : ''}`;
+            return `${E.ru(id)} ${l}${sb ? ' (' + esc(sb.ruName || sb.name) + ')' : ''}`;
           })
           .join(' / ');
       const sp = (L().species || []).find(x => x.id === D.species),
@@ -195,7 +196,7 @@ const DSheet = (() => {
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
         <div class="facts"><div class="fact"><b>Класс</b>${cl || '—'}</div>\
         <div class="fact"><b>Вид</b>${sp ? E.ru(sp.id, sp.name) : '—'}${
-          D.sub && sp ? ' · ' + esc((sp.subs.find(s => s.id === D.sub) || {}).name || '') : ''
+          D.sub && sp ? ' · ' + esc((x => x.ruName || x.name)(sp.subs.find(s => s.id === D.sub) || {}) || '') : ''
         }</div>\
         <div class="fact"><b>Предыстория</b>${bg ? E.ru(bg.id, bg.name) : '—'}</div><div class="fact"><b>Уровень</b>${k.total}</div>${(
           C.facts || []
@@ -373,7 +374,7 @@ const DSheet = (() => {
             </td><td class="muted"${a.thrown ? ' title="Метательное оружие: обычная и предельная дальность броска"' : ''}>${
               a.range ? esc(a.range) + ' фт.' : ''
             }${a.thrown ? ' ' + R('Атака (метание): ' + a.name, a.hit, 'метнуть', 'atk', '', sp) : ''}</td><td class="muted" title="${esc(a.props)}">${esc(E.propsRu(a.propsList))}</td><td class="muted" title="${esc(
-              [a.mastery, (M.find(m => m.name === a.mastery) || {}).desc].filter(Boolean).join(': ')
+              [a.mastery, trTip(M.find(m => m.name === a.mastery))].filter(Boolean).join(': ')
             )}\
             ">${esc(E.masteryRu(a.mastery || ''))}</td>\
             </tr>`;
@@ -477,7 +478,7 @@ const DSheet = (() => {
                 ? `<td>${s.level ? `<input type="checkbox" data-dprep="${s.id}"${un.has(s.id) ? '' : ' checked'} title="Подготовлено">` : '<small class="muted" title="Заговоры всегда готовы">—</small>'}</td>`
                 : ''
             }<td><details><summary>${esc(E.nm(S, 'spells', s))}${s.conc ? ' <small class="muted" title="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" title="Ритуал">Р</small>' : ''}</summary>\
-              <p class="small">${esc(s.desc)}</p>${s.higher ? `<p class="small muted">${esc(s.higher)}</p>` : ''}</details>\
+              ${trDesc(s, t => `<p class="small">${esc(t)}</p>`)}${trHigher(s, t => `<p class="small muted">${esc(t)}</p>`)}</details>\
               </td>\
               <td>${s.level || 'заг.'}</td><td class="muted" title="${esc(s.time)}">${esc(E.timeRu(s.time))}</td><td class="muted" title="${esc(s.range)}">${esc(E.rangeRu(s.range))}</td><td class="muted" title="${esc(s.dur)}">${esc(E.durRu(s.dur))}</td>\
               <td>${
@@ -548,7 +549,16 @@ const DSheet = (() => {
                 </label>`
           )
           .join('')}\
-        </div>\
+        </div>${
+          G$.CraftDnd
+            ? G$.CraftDnd.html(
+                S,
+                D,
+                () => save(),
+                () => rerender()
+              )
+            : ''
+        }\
         </section>`;
     },
     features: () => {
@@ -562,7 +572,7 @@ const DSheet = (() => {
         F.length
           ? F.map(
               f =>
-                HTM`<details class="d-ft"><summary><b>${esc(f.ru || f.name)}</b> <small class="muted">${esc(f.src)}</small></summary><p class="small">${esc(f.desc)}</p>\
+                HTM`<details class="d-ft"><summary><b>${esc(f.ru || f.name)}</b> <small class="muted">${esc(f.src)}</small></summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}\
                   </details>`
             ).join('')
           : '<p class="muted empty">Пока пусто: особенности появятся с классом, видом и уровнем. <button type="button" class="btn ghost sm" data-wzgo="class">Открыть «Создание»</button></p>'

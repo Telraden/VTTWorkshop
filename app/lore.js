@@ -257,10 +257,16 @@ const Lore = (() => {
     return q ? { b: par, p: q } : null;
   };
   const kids = b => db.books.filter(x => x.parent === b.id);
-  // для компендиума
-  function entries() {
+  // к какой системе относится книга лора: своя пометка (sys), справочник комплекта по своей системе, кампания — по своему
+  // сеттингу. Книга без системы (свои миры пользователя) видна при любой системе.
+  const STD_SYS = { avpp: 'avpp', wow: 'avpp', tes: 'fom2', dnd: 'dnd2024', pf: 'pf2e', touhou: 'gurps4' };
+  const sysOf = (b, d = 0) => (b ? b.sys || STD_SYS[b.std] || (d < 4 && parentOf(b) ? sysOf(parentOf(b), d + 1) : '') : '');
+  const forSys = (b, sid) => !sid || !sysOf(b) || sysOf(b) === sid;
+  // для компендиума: только книги этой системы (sid), без sid — все
+  function entries(sid) {
     const out = [];
-    db.books.forEach(b =>
+    const BB = db.books.filter(b => forSys(b, sid));
+    BB.forEach(b =>
       b.pages.forEach(p =>
         out.push({
           id: p.id,
@@ -276,7 +282,7 @@ const Lore = (() => {
         })
       )
     );
-    db.books.forEach(b =>
+    BB.forEach(b =>
       ((b.chron || {}).npcs || []).forEach(n =>
         out.push({
           id: n.id,
@@ -801,7 +807,8 @@ const Lore = (() => {
     persist,
     entries,
     KINDS,
-    books: () => db.books.map(b => ({ id: b.id, name: b.name, kind: b.kind })),
+    books: sid => db.books.filter(b => forSys(b, sid)).map(b => ({ id: b.id, name: b.name, kind: b.kind })),
+    sysOf,
     book: id => db.books.find(b => b.id === id),
     newCampaign: (name, sys) => {
       const b = newBook('campaign');

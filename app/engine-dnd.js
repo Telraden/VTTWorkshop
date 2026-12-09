@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, $, Inv, clone, esc, icon, toast, uid } from './util.js';
 import { Conds } from './conds.js';
 import { DndX } from './dnd-extra.js';
+import { loadTr } from './tr-view.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ DND: () => DND });
 // Движок D&D 5.5e (SRD 5.2, CC BY 4.0; данные 5e-database, MIT): классы, мультикласс, виды, предыстории,
@@ -64,11 +65,16 @@ const DND = (() => {
   const ruOf = (S, kind, x) => {
     const L = (S && S.lib) || (LAST && LAST.lib) || {},
       N = (L.names || {})[kind];
-    if (!N || !x || !N[x.id]) return '';
-    const by = (L._by = L._by || {}),
-      m = (by[kind] = by[kind] || new Map((L[kind] || []).map(e => [e.id, e.name]))),
-      en = m.get(x.id);
-    return !x.name || !en || en === x.name ? N[x.id] : '';
+    if (!x) return '';
+    // нет в names.json — русское имя из файла перевода (lib/tr, ruName; обычный предмет — equipment)
+    const k = kind || 'equipment',
+      by = (L._by = L._by || {}),
+      m = (by[k] = by[k] || new Map((L[k] || []).map(e => [e.id, e]))),
+      rec = m.get(x.id),
+      ru = (N && N[x.id]) || (rec && rec.ruName) || '',
+      en = rec && rec.name;
+    if (!ru) return '';
+    return !x.name || !en || en === x.name ? ru : '';
   };
   // «Русское (English)» или английское имя, если перевода нет
   const nm = (S, kind, x) => {
@@ -167,6 +173,8 @@ const DND = (() => {
     } catch (e) {
       L.terms = {};
     }
+    // переводы описаний (lib/tr/*.ru.json): ruName, ruDesc, ruHigher рядом с английскими полями; нет файлов — как было
+    await loadTr(S.id, L);
     S.lib = L;
     LAST = S;
     return L;
@@ -311,12 +319,17 @@ const DND = (() => {
       ac = 10 + M.dex + M.wis;
       acSrc = 'Защита без доспехов (монах)';
     }
-    if (shield) ac += 2;
     // эффекты вида и черт (Стойкость дварфа, Защита, Стрельба, Дикий атакующий) и магические предметы (+N к КД и спасброскам, настройка)
     const carriedFn = e => Inv.carried(d.equip, e) && !Inv.inBox(d.equip, e),
       fxs = DndX.effects(L, d, { total, armor: !!armor }),
-      mg = DndX.magic(L, d, null, carriedFn),
-      pl = x => (x && /\+\s?(\d)\b/.test(x.name || '') ? Number(/\+\s?(\d)\b/.exec(x.name)[1]) : 0),
+      mg = DndX.magic(L, d, null, carriedFn, { armor: !!armor, shield });
+    // Robe of the Archmagi: базовый КД без доспеха 15 + ЛОВ; из нескольких способов счета КД берется лучший
+    if (!armor && mg.base && mg.base + M.dex > ac) {
+      ac = mg.base + M.dex;
+      acSrc = 'Robe of the Archmagi';
+    }
+    if (shield) ac += 2;
+    const pl = x => (x && /\+\s?(\d)\b/.test(x.name || '') ? Number(/\+\s?(\d)\b/.exec(x.name)[1]) : 0),
       armorPlus =
         (armor ? pl(armor) : 0) + (shield ? eq.filter(e => (e.cats || []).includes('shields')).reduce((n, e) => n + pl(e), 0) : 0);
     ac += fxs.acArmor + mg.ac + armorPlus;
@@ -355,7 +368,7 @@ const DND = (() => {
         id: c.id,
         name: c.name,
         abil: c.cast,
-        dc: 8 + pb + M[c.cast],
+        dc: 8 + pb + M[c.cast] + mg.dc,
         atk: pb + M[c.cast] + mg.spell,
         cantrips: (r.sp || {}).cantrips || 0,
         prepared: (r.sp || {}).prepared || 0,
@@ -449,6 +462,24 @@ const DND = (() => {
         rage: !!(rage && ua === 'str'),
       },
     ];
+    // Demon Armor (SRD 5.2.1): безоружный удар — 1d8 рубящего вместо обычного дробящего, +1 к атаке и урону.
+    // У монаха остается кость Боевых искусств, если она больше: ее можно бросать вместо обычного урона (Martial Arts).
+    const cu = (C.mg || {}).ua;
+    if (cu) {
+      const u = out[0],
+        dieN = s => Number(String(s).split('d')[1]) || 0,
+        die = uDie && dieN(uDie) > dieN(cu.die) ? uDie : cu.die,
+        md = C.M[ua] + cu.plus + (ua === 'str' ? rage : 0);
+      Object.assign(u, {
+        hit: u.hit + cu.plus,
+        dmg: withMod(die, md),
+        base: die,
+        mod: md,
+        critDmg: withMod(critDice(die), md),
+        type: cu.type,
+        plus: cu.plus,
+      });
+    }
     let gen = { hit: (C.mg || {}).hit || 0, dmg: (C.mg || {}).dmg || 0 };
     const pr = C.profs.join(' ').toLowerCase();
     for (const e of (d.equip || []).filter(e => e.dmg && e.equipped !== false && !Inv.inBox(d.equip, e) && Inv.carried(d.equip, e))) {
@@ -504,6 +535,8 @@ const DND = (() => {
   }
   // «Русское (English)» для особенности класса, если есть перевод
   const fRu = n => (featRu(n) !== n ? `${featRu(n)} (${n})` : '');
+  // имя подкласса или подвида: «Русское (English)» из перевода (lib/tr), иначе английское
+  const subRu = s => (s && s.ruName ? `${s.ruName} (${s.name})` : (s && s.name) || '');
   function features(S, d) {
     const L = S.lib,
       lv = levels(d),
@@ -515,20 +548,30 @@ const DND = (() => {
         r.f.forEach(f => {
           const x = L.features[f];
           if (x && !/ability-score-improvement$|-subclass$/.test(f))
-            out.push({ src: ru(c.id) + ' ' + r.lvl, name: x.name, ru: fRu(x.name), desc: x.desc });
+            out.push({ src: ru(c.id) + ' ' + r.lvl, name: x.name, ru: fRu(x.name), desc: x.desc, ruDesc: x.ruDesc });
         })
       );
       const sb = c.subs.find(s => s.id === (d.subs || {})[id]);
       if (sb)
         sb.features
           .filter(f => f.level <= l)
-          .forEach(f => out.push({ src: sb.name + ' ' + f.level, name: f.name, ru: fRu(f.name), desc: f.desc }));
+          .forEach(f =>
+            out.push({
+              src: subRu(sb) + ' ' + f.level,
+              name: f.name,
+              ru: fRu(f.name) || (f.ruName ? `${f.ruName} (${f.name})` : ''),
+              desc: f.desc,
+              ruDesc: f.ruDesc,
+            })
+          );
     }
     const sp = (L.species || []).find(x => x.id === d.species);
     if (sp) {
-      sp.traits.forEach(t => out.push({ src: ru(sp.id, sp.name), name: t.name, desc: t.desc }));
+      // черты вида и подвида: русское имя и текст книги из перевода (lib/tr/species.ru.json), name — английское для проверок
+      const tr = t => ({ name: t.name, ru: t.ruName ? `${t.ruName} (${t.name})` : '', desc: t.desc, ruDesc: t.ruDesc });
+      sp.traits.forEach(t => out.push({ src: ru(sp.id, sp.name), ...tr(t) }));
       const sb = sp.subs.find(s => s.id === d.sub);
-      if (sb) sb.traits.forEach(t => out.push({ src: sb.name, name: t.name, desc: t.desc }));
+      if (sb) sb.traits.forEach(t => out.push({ src: subRu(sb), ...tr(t) }));
     }
     const bg = (L.backgrounds || []).find(b => b.id === d.bg),
       fe = id => (L.feats || []).find(f => f.id === id);
@@ -540,16 +583,17 @@ const DND = (() => {
         name: fe(bg.feat).name + (bg.featNote ? ` (${bg.featNote})` : ''),
         ru: fru(fe(bg.feat), bg.featNote ? ` (${bg.featNote})` : ''),
         desc: fe(bg.feat).desc,
+        ruDesc: fe(bg.feat).ruDesc,
       });
     (d.hist || [])
       .filter(h => h.feat)
       .forEach(h => {
         const f = fe(h.feat);
-        if (f) out.push({ src: 'Черта', name: f.name, ru: fru(f), desc: f.desc });
+        if (f) out.push({ src: 'Черта', name: f.name, ru: fru(f), desc: f.desc, ruDesc: f.ruDesc });
       });
     (d.feats || []).forEach(x => {
       const f = fe(x.id);
-      if (f) out.push({ src: 'Черта (добавлена)', name: f.name, ru: fru(f), desc: f.desc });
+      if (f) out.push({ src: 'Черта (добавлена)', name: f.name, ru: fru(f), desc: f.desc, ruDesc: f.ruDesc });
     });
     return out;
   }
@@ -859,9 +903,7 @@ const DND = (() => {
         Object.entries(lv)
           .map(
             ([id, l]) =>
-              HTM`${ru(id)} ${l}${
-                (d.subs || {})[id] ? ' (' + esc((cls(L, id).subs.find(s => s.id === d.subs[id]) || {}).name || '') + ')' : ''
-              }`
+              HTM`${ru(id)} ${l}${(d.subs || {})[id] ? ' (' + esc(subRu(cls(L, id).subs.find(s => s.id === d.subs[id]))) + ')' : ''}`
           )
           .join(' / ') || '—'
       } \
@@ -927,7 +969,10 @@ const DND = (() => {
         ${
           isSub(k, nl) && k.subs.length
             ? HTM`<label class="f">Подкласс<select data-lc="sub">${k.subs
-                .map(s => `<option value="${s.id}"${st.sub === s.id ? ' selected' : ''}>${esc(s.name)} — ${esc(s.summary)}</option>`)
+                .map(
+                  s =>
+                    `<option value="${s.id}"${st.sub === s.id ? ' selected' : ''} title="${esc(s.name + ' — ' + s.summary)}">${esc(s.ruName || s.name)} — ${esc(s.ruSummary || s.summary)}</option>`
+                )
                 .join('')}\
               </select>\
               </label>`
@@ -1275,10 +1320,11 @@ DND.book = S => {
       ],
       text: t.desc || '',
       raw: { ...t, magic: true },
+      tr: t,
     })
   );
   (L.conditions || []).forEach(t =>
-    o.push({ ...P, id: t.id, ref: 'dnd/' + t.id, type: 'rule', name: t.name + ' (состояние)', text: t.desc })
+    o.push({ ...P, id: t.id, ref: 'dnd/' + t.id, type: 'rule', name: t.name + ' (состояние)', text: t.desc, tr: t })
   );
   (L.classes || []).forEach(t =>
     o.push({
@@ -1300,6 +1346,13 @@ DND.book = S => {
       type: 'race',
       name: DND.ru(t.id, t.name),
       text: t.traits.map(x => x.name + '. ' + x.desc).join('\n'),
+      // перевод черт (lib/tr/species.ru.json) — для кнопки «Оригинал» в компендиуме
+      tr: t.traits.some(x => x.ruDesc)
+        ? {
+            desc: t.traits.map(x => x.name + '. ' + x.desc).join('\n'),
+            ruDesc: t.traits.map(x => (x.ruName || x.name) + '. ' + (x.ruDesc || x.desc)).join('\n'),
+          }
+        : null,
     })
   );
   (L.backgrounds || []).forEach(t =>

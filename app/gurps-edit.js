@@ -2,6 +2,7 @@ import { G$ } from './reg.js';
 import { HTM, esc, toast, uid, clone, askOk, roll3d6 } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
+import { Books } from './books.js';
 import * as X from './gurps-edit-x.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.
@@ -142,7 +143,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   const head = () =>
     HTM`<div class="gx-h"><div><b>${esc(G.ruName(S, LK[k], w) || w.name)}</b>${
       G.ruName(S, LK[k], w) ? `<small class="muted"> ${esc(w.name)}</small>` : ''
-    }<small class="muted">${w.reference ? ' · ' + esc(w.reference) : ''}</small></div>${
+    }<small class="muted">${w.reference ? ' · ' + Books.refHtml(w.reference) : ''}</small></div>${
       k === 't'
         ? `<span class="gx-cost${cost() < 0 ? ' bad' : ''}" title="Цена с модификаторами">${cost()} оч.</span>`
         : lvlTxt()

@@ -152,7 +152,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     // ---------- 2: шпаргалка — заготовки GCS по-русски ----------
     await tab('combat');
     await p.click('.tb-cb [data-qol="cheat"]');
-    await p.waitForSelector('.cs-win [data-cs="tech"]', { timeout: 8000 });
+    await p.waitForSelector('.cs-win [data-cs="tech"]', { state: 'attached', timeout: 8000 });
     const raw = await p.$eval('.cs-win [data-cs="tech"]', t => (t.textContent.match(/@[^@]+@/g) || []).slice(0, 3));
     ok('в «Техниках» нет «@…@»', !raw.length, raw.join(', '));
     ok('«боевой навык» в столбце «От навыка»', /боевой навык/.test(await p.$eval('.cs-win [data-cs="tech"]', t => t.textContent)));

@@ -1000,7 +1000,7 @@ function rollDmgBtn(b, suf) {
   });
 }
 // Броски прямо в тексте: [[/r 2d6+3]] или [[/r 2d6+3|Урон мечом]]; для GURPS [[/r 3d6 против 12|Зрение]].
-// Работает в любом тексте, который показывается (лор, итоги сессий, заметки, тексты листа), кроме полей правки.
+// Работает в любом тексте, который показывается (лор, итоги сессий, заметки, тексты листа), кроме полей правки и <code> (образцы записи).
 (function () {
   const RE = /\[\[\s*\/(?:r|б)\s+([^\]|]{1,60})(?:\|([^\]]{1,80}))?\]\]/gi,
     // ссылка-бросок по персонажу (как OtF в GURPS Game Aid): [[Скрытность -2]], [[ЛВ]], [[Уклонение]]; [[+2 прицел]] — в корзину
@@ -1009,7 +1009,7 @@ function rollDmgBtn(b, suf) {
   function scan(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode: n =>
-          n.nodeValue.includes('[[') && !n.parentElement.closest('[contenteditable],textarea,input,script,style,.rl') ? 1 : 2,
+          n.nodeValue.includes('[[') && !n.parentElement.closest('[contenteditable],textarea,input,script,style,code,.rl') ? 1 : 2,
       }),
       L = [];
     let n;

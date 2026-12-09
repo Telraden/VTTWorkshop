@@ -94,10 +94,13 @@ export function gurpsRoll(c) {
     visLim = !a.ranged && Conds.has(ch.data, 'blindness') && !Conds.has(ch.data, 'blind') ? -6 : -10,
     visFix = (supp ? 0 : Math.max(visLim, visA + lk.mod)) - visA - lk.mod,
     visStar = !supp && (blindA || !!lk0.full),
-    // слепой или в полной темноте находит врага броском Слух −2 (Basic Set, с. 394); провал — удар в случайный гекс, то есть промах
-    hearT = blindA && ch ? Math.max(3, (GURPS4.calc(ch.data).per || 10) - 2) : 0,
+    // слепой или в полной темноте находит врага броском Слух −2 (Basic Set, с. 394) с Острым слухом и другими поправками слуха
+    // (с. 358, GURPS4.hearing); провал — удар в случайный гекс, то есть промах; глухой слухом врага не найдет
+    hearQ = blindA && ch ? GURPS4.hearing(ch.data, -2) : null,
+    deafA = !!hearQ && hearQ.v == null,
+    hearT = hearQ && !deafA ? Math.max(3, hearQ.v) : 0,
     hearR = hearT ? roll3d6() : 0,
-    blindMiss = !!hearT && hearR > hearT,
+    blindMiss = deafA || (!!hearT && !ok3(hearR, hearT)),
     // поза цели (с. 548): лишние −2 стрелку только по торсу, паху и ногам
     postM = a.ranged && r.post && postOn(loc) ? r.post[1] : 0,
     auto = (a.ranged ? r.range + r.sm + postM : r.smM) + lp,
@@ -126,7 +129,9 @@ export function gurpsRoll(c) {
     tg = Math.min(cap, tg0),
     capWhy = tg < tg0 ? caps.filter(x => x[0] === cap).map(x => x[1])[0] : '',
     extra = [
-      hearT && `Слух −2: ${hearR} против ${hearT} — ${blindMiss ? 'врага не нашел, бьет наугад' : 'враг найден'}`,
+      hearT &&
+        `Слух −2: ${hearR} против ${hearT}${hearQ.why.length > 1 ? ' (' + hearQ.why.join(', ') + ')' : ''} — ${blindMiss ? 'врага не нашел, бьет наугад' : 'враг найден'}`,
+      deafA && 'Слух −2: не слышит (Оглох) — врага не нашел, бьет наугад (иной способ найти врага — решает ведущий, с. 394)',
       lk.mod && lk.note,
       visFix && `видимость вместе не хуже ${sign(visLim)} (${sign(visFix)})`,
       supp && lk0.mod && 'подавление: без штрафа за темноту',
@@ -198,6 +203,20 @@ export function gurpsDefend(c, R) {
       Object.keys(D)
         .filter(k => D[k] != null && !(noParry && k === 'parry') && !(gm === 'move_attack' && k === 'parry'))
         .sort((x, y) => D[y] - D[x])[0] || 'none';
+  // слепая цель (Basic Set, с. 394): уклоняется с −4, а парировать или блокировать может только после броска Слух −2;
+  // провал или глухота — остается уклонение
+  const gh = gch ? gch.data : g;
+  if ((dk === 'parry' || dk === 'block') && !crit && (Conds.has(gh, 'blind') || Conds.has(gh, 'blindness'))) {
+    const H = GURPS4.hearing(gh, -2),
+      hr = H.v == null ? 0 : roll3d6(),
+      heard = H.v != null && ok3(hr, H.v);
+    L.push(
+      H.v == null
+        ? `Цель не видит и не слышит: ${DN[dk]} невозможно, только уклонение.`
+        : `Цель не видит: Слух −2, 3d6 = ${hr} против ${H.v}${H.why.length > 1 ? ' (' + H.why.join(', ') + ')' : ''} — ${heard ? DN[dk] + ' можно' : 'не услышала удар, только уклонение'}.`
+    );
+    if (!heard) dk = D.dodge != null ? 'dodge' : 'none';
+  }
   // маневр цели: после тотальной атаки защит нет; тотальная защита дает +2 к выбранной защите
   // без сознания или мертвый не защищается
   const out = Q.out,

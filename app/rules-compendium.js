@@ -1,9 +1,12 @@
 import { G$ } from './reg.js';
 import { Sys } from './systems.js';
-import { $, $$, HTM, askText, esc, icoTag, h, icon, toast, uid } from './util.js';
+import { $, $$, HTM, esc, icoTag, h, icon, toast, uid } from './util.js';
 import { Shop } from './shop.js';
 import { COL_RU, SCL_RU } from './spell-cols.js';
 import { normQ, smartHit } from './u-base.js';
+import { Books } from './books.js';
+import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
+import { BookView } from './book-view.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 // текст записи: строка — абзац, «## заголовок» — подзаголовок, подряд идущие «- пункт» — список
@@ -28,6 +31,16 @@ const cpText = t => {
   return out.join('');
 };
 const COLL = new Intl.Collator('ru', { numeric: true });
+// переводы D&D и PF2e (tr-view.js): русское имя — подписью, если у записи нет второго имени; русский текст — для поиска
+const cpPrep = L => {
+  for (const e of L) {
+    const r = e.tr || e.raw;
+    if (!r || !(r.ruName || r.ruDesc)) continue;
+    e.alt = trAlt(e);
+    e._trq = trFind(r);
+  }
+  return L;
+};
 function makeCompendium(X) {
   let cpSys = '';
   async function compendium(q = '', type = '', opt = {}) {
@@ -61,7 +74,7 @@ function makeCompendium(X) {
         .join('')}\
       ${
         typeof G$.Lore !== 'undefined'
-          ? G$.Lore.books()
+          ? G$.Lore.books(S.id)
               .map(b => `<option value="lore:${esc(b.id)}">Лор: ${esc(b.name)}</option>`)
               .join('')
           : ''
@@ -83,7 +96,7 @@ function makeCompendium(X) {
       document.body.appendChild(box);
       document.body.classList.add('has-cpside');
     } else box = X.modal(cpHTML, 'wide');
-    const E = () => X.elements(S);
+    const E = () => cpPrep(X.elements(S));
     // типы записей у каждой системы свои: в списке и во вкладках остаются только те, что есть в этой системе
     {
       const cnt = {};
@@ -340,13 +353,30 @@ function makeCompendium(X) {
       });
       return m;
     };
+    // заклинания книг GURPS для поиска по полному тексту статьи
+    const bookSp = () =>
+      E()
+        .filter(e => e.book && e.type === 'spell' && e.raw)
+        .map(e => ({ ref: e.raw.reference, en: e.alt || e.name, ru: e.alt ? e.name : '', spell: true }));
     const draw = () => {
       const qq = normQ(st.q.trim()),
+        // GURPS и АвПП: текст статей заклинаний из книг пользователя (book-view.js) — для поиска; строится в фоне
+        BKQ = qq ? BookView.searchIndex(bookSp(), () => draw()) || {} : {},
         ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl || st.col || st.scl || st.df || st.pre || st.av,
         // все условия, кроме типа: по ним же считаются числа на вкладках типов
         pass = e =>
           (!st.pack || e.packId === st.pack) &&
-          (!qq || smartHit(e.name + ' ' + (e.alt || ''), qq) || normQ((e.text || '') + ' ' + (e.skill || '')).includes(qq)) &&
+          (!qq ||
+            smartHit(e.name + ' ' + (e.alt || ''), qq) ||
+            normQ(
+              (e.text || '') +
+                ' ' +
+                (e.skill || '') +
+                ' ' +
+                (e._trq || '') +
+                ' ' +
+                (e.book && e.type === 'spell' ? BKQ[BookView.baseName(e.alt || e.name)] || '' : '')
+            ).includes(qq)) &&
           (!ext ||
             (m =>
               (st.lmin === '' || (m.lvl !== null && m.lvl >= Number(st.lmin))) &&
@@ -492,7 +522,7 @@ function makeCompendium(X) {
       const bref = String((e.raw || {}).reference || '')
           .split(',')
           .map(x => x.trim())
-          .filter(x => /^[A-Z]+\d+/.test(x)),
+          .filter(x => /^[A-Z]+\d+/.test(x) && Books.BY[x.match(/^[A-Z]+/)[0]]),
         ud = (X.UD[S.id] || {})[e.ref] || '';
       const has = C && (X.list(C.char.data).some(i => i.ref === e.ref) || (C.char.data.stunts || []).some(s => s.name === e.name));
       r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '') || e._ic || ''}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
@@ -526,7 +556,14 @@ function makeCompendium(X) {
         
         \
         ${(vProps || []).length && (e.text || '').trim() ? '<h4>Описание</h4>' : ''}
-        ${cpText(e.text)}
+        ${
+          e.book && e.raw && e.raw.reference
+            ? BookView.block(
+                { ref: e.raw.reference, en: e.alt || e.name, ru: e.alt ? e.name : '', spell: e.type === 'spell' },
+                trHtml(trEntry(e), e.text, cpText)
+              )
+            : trHtml(trEntry(e), e.text, cpText)
+        }
         \
         ${e.nodesc && !ud ? `<p class="small muted">${esc(e.nodesc)}</p>` : ''}
         ${
@@ -740,28 +777,12 @@ function makeCompendium(X) {
         if (onTable && G$.Lore && G$.Lore.openWindow) return G$.Lore.openWindow({ book: e.lore.book, id: e.lore.page });
         return G$.go('lore', { loreBook: e.lore.book, lorePage: e.lore.page, char: null });
       }
+      // своя книга: файл, сдвиг и открытие — books.js (общий реестр книг и раздел «Книги GURPS» в настройках)
       if (b.dataset.cpbk || b.dataset.cpbkset) {
-        const m = (b.dataset.cpbk || b.dataset.cpbkset).match(/^([A-Z]+)(\d+)/),
-          books = (await api.kvGet('books', null)) || {};
-        if (!books[m[1]] || b.dataset.cpbkset) {
-          const f = await api.bookPick();
-          if (!f)
-            return toast(
-              books[m[1]]
-                ? 'Файл книги не изменен'
-                : `Книга «${m[1]}» не указана: открыть страницу можно только в приложении, выбрав свой PDF`
-            );
-          const off = await askText(
-            `Сдвиг страниц для «${m[1]}»: номер страницы в PDF минус номер, напечатанный на странице (обычно 0–2)`,
-            String((books[m[1]] || {}).off || 0)
-          );
-          books[m[1]] = { path: f, off: Number(off) || 0 };
-          await api.kvSet('books', books);
-          if (b.dataset.cpbkset) return toast('Файл книги запомнен');
-        }
-        if (!(await api.bookOpen(books[m[1]].path, Number(m[2]) + (books[m[1]].off || 0))))
-          toast('Не удалось открыть файл книги: проверь, на месте ли он', 'bad');
-        return;
+        const m = (b.dataset.cpbk || b.dataset.cpbkset).match(/^([A-Z]+)(\d+)/);
+        if (!m || !Books.BY[m[1]]) return toast('Эта книга не из списка «Книги GURPS» в настройках', 'bad');
+        if (b.dataset.cpbkset) return void Books.setup(m[1], async () => toast('Файл книги запомнен'));
+        return void Books.open(m[1], Number(m[2]));
       }
       if (b.dataset.cptake) {
         const C = X.ctxChar(),

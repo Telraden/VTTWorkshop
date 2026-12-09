@@ -76,7 +76,7 @@ const { chromium } = require('playwright');
   ok('после мастера сообщение называет выход «Начать игру»', v1b.length === 1 && /Начать игру/.test(v1b[0]), v1b[0]);
   await p.click('[data-tab="sheet"]');
   await W(1200);
-  ok('бейдж «Создание» в шапке листа', (await p.$eval('.g-phase', x => x.textContent.trim()).catch(() => '')) === 'Создание');
+  ok('бейдж «Этап: создание» в шапке листа', (await p.$eval('.g-phase', x => x.textContent.trim()).catch(() => '')) === 'Этап: создание');
   ok('баннер «Персонаж создается» с кнопкой «Начать игру»', !!(await p.$('.g-phasebar [data-act="phase"]')));
   ok('окно проверки правил само не открылось', !(await p.$('#mdl')));
   // ---- «Начать игру» ----
@@ -89,7 +89,7 @@ const { chromium } = require('playwright');
   await p.click('[data-phgo="play"]');
   await W(900);
   const st1 = await p.evaluate(() => ({ ph: state.char.data.phase, chip: document.querySelector('.g-phase').textContent.trim() }));
-  ok('«Начать игру»: этап «игра», бейдж «Игра»', st1.ph === 'play' && st1.chip === 'Игра', JSON.stringify(st1));
+  ok('«Начать игру»: этап «игра», бейдж «Этап: игра»', st1.ph === 'play' && st1.chip === 'Этап: игра', JSON.stringify(st1));
   const v2 = await p.evaluate(() =>
     GURPS4.validate(state.sys, state.char.data, state.char).filter(x => !x.ok && /На старте не больше/.test(x.text))
   );

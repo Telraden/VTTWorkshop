@@ -1,11 +1,11 @@
 import { G$, reg, bus } from './reg.js';
 import { TS } from './table-state.js';
-import { Dice, rollAny } from './util.js';
+import { Dice, rollAny, roll3d6, ok3, crit3, cfail3 } from './util.js';
 import { actorOf } from './actor.js';
 // Автоматика хода по состояниям (стол): продолжающийся урон, концентрация D&D, спасброски от смерти D&D.
 // Формулу продолжающегося урона вводит ведущий в окне срока состояния (c.dmg, например «1d6», и c.dtype — вид урона):
-// в правилах значений для горения, кровотечения и яда нет (они зависят от источника), поэтому без формулы остается заметка.
-// Исключение из книги: GURPS, удушье — 1 ЕУ за секунду (Basic Set, с. 436), то есть 1 ЕУ в начале каждого хода.
+// без формулы остается заметка. Из книги GURPS: горение 1d−4 и 1d−1 (Basic Set, с. 434), удушье — 1 ЕУ за секунду (с. 436),
+// то есть в начале каждого хода; кровотечение (с. 420) и яд с циклом (с. 437–439) — по часам сцены, см. gurpsClock.
 // PF2: продолжительный урон — в конце хода, затем чистая проверка КС 15 (turn.js). D&D: концентрация — SRD 5.2,
 // спасбросок Телосложения при уроне, КС — 10 или половина урона (что больше), не выше 30; нулевые хиты и недееспособность
 // ее прерывают; на нуле хитов — спасбросок от смерти в начале хода, урон на нуле — провал (крит — два, считает движок).
@@ -52,6 +52,8 @@ function applyOne(t, c, opt = {}) {
     ty = c.dtype ? ` (${c.dtype})` : '';
   return `${nm}: ${o.track === 'fp' ? 'потеря ' + n + ' ЕУ' : 'урон ' + n + ty}${L.length ? '\n' + L.join('\n') : ''}`;
 }
+// GURPS: кровотечение без своей формулы и яд с заданным циклом идут по часам сцены (gurpsClock ниже), а не каждый ход
+const byClock = (A, c) => A.eng === 'gurps4' && ((c.id === 'bleeding' && !c.dmg) || (c.id === 'poisoned' && Number(c.pint) > 0));
 // начало хода: продолжающийся урон (PF2 «продолжительный» — в конце хода)
 function startOf(sc, t) {
   const A = actorOf(t);
@@ -60,6 +62,7 @@ function startOf(sc, t) {
   for (const c of [...G$.Conds.get(A.h)]) {
     if (c.off || !G$.Conds.ongoing(c.id)) continue;
     if (A.eng === 'pf2e' && c.id === 'persistent') continue;
+    if (byClock(A, c)) continue;
     const s = applyOne(t, c, { fp1: true });
     if (s) out.push(s);
   }
@@ -73,6 +76,181 @@ function pf2End(t) {
   if (!c || !c.dmg) return '';
   return applyOne(t, c);
 }
+// ---------- GURPS: кровотечение и яд по часам сцены (как продолжительный урон PF2 в Foundry: данные урона на состоянии,
+// бросок в свой срок, сообщение в чат от носителя, проверка, снимающая состояние) ----------
+// Часы — минуты сцены sc.wmin: раунд GURPS — 1 секунда (turn.js), пропуск времени двигает их сразу на много минут.
+// Кровотечение (Basic Set, с. 420, необязательное правило): в конце каждой минуты после раны бросок ЗД, −1 за каждые 5 потерянных ЕЖ;
+// провал — −1 ЕЖ, критический провал — −3 ЕЖ, критический успех — кровь остановилась, обычный успех — в эту минуту без потерь;
+// три минуты подряд без потерь — остановилась. Иначе — Первая помощь (с. 424), состояние снимается вручную.
+// Яд (с. 437–439): у каждого яда свои задержка, бросок ЗД на сопротивление, урон и циклы — их вписывает ведущий в окне срока:
+// c.pdel — задержка, c.pint — интервал цикла (минуты сцены), c.pcyc — циклов осталось (пусто — пока не снимут), c.pres — поправка
+// броска ЗД (пусто — яд без броска), c.dmg и c.dtype — урон цикла (вид «ЕУ» — усталость). СП против яда не действует.
+// Каждый цикл: бросок ЗД с поправкой (успех — яд сброшен), провал или яд без броска — урон цикла; после последнего цикла яд кончился.
+const EPS = 1e-6;
+const isFP = s => /ЕУ|fatigue|^fp$|усталост/i.test(String(s || ''));
+// ЗД носителя: у персонажа — по листу, у статиста — поле «ЗД цели» (ht), по умолчанию 10
+const htOf = A => {
+  if (A.ch && G$.GURPS4)
+    try {
+      return G$.GURPS4.calc(A.ch.data).ht;
+    } catch (e) {
+      /* лист не посчитался: ниже — по умолчанию */
+    }
+  return num(A.t && A.t.ht) || 10;
+};
+function bleedMinute(t, A, c) {
+  const hp = A.hp(),
+    lost = hp ? Math.max(0, hp.max - hp.cur) : 0,
+    pen = Math.floor(lost / 5),
+    tg = htOf(A) - pen,
+    r = roll3d6(),
+    head = `Кровотечение: ЗД ${tg}${pen ? ` (−${pen} за ${lost} потерянных ЕЖ)` : ''}, 3d6 = ${r}`;
+  if (crit3(r, tg)) {
+    G$.Conds.remove(A.h, 'bleeding');
+    return { s: `${head} — критический успех, кровь остановилась`, end: true };
+  }
+  if (ok3(r, tg)) {
+    c.dry = (Number(c.dry) || 0) + 1;
+    if (c.dry >= 3) {
+      G$.Conds.remove(A.h, 'bleeding');
+      return { s: `${head} — без потерь третью минуту подряд, кровь остановилась`, end: true };
+    }
+    return { s: `${head} — в эту минуту без потерь (подряд: ${c.dry} из 3)` };
+  }
+  c.dry = 0;
+  const n = cfail3(r, tg) ? 3 : 1,
+    K = kit(),
+    L = K && K.injure ? K.injure(t, n, { gurps: true, noSave: true }) : [];
+  return { s: `${head} — ${n === 3 ? 'критический провал, ' : 'провал, '}−${n} ЕЖ${L.length ? '\n' + L.join('\n') : ''}`, hurt: true };
+}
+function poisonCycle(t, A, c) {
+  const res = c.pres !== undefined && c.pres !== null && String(c.pres).trim() !== '',
+    out = [];
+  if (res) {
+    const tg = htOf(A) + num(c.pres),
+      r = roll3d6();
+    if (ok3(r, tg)) {
+      G$.Conds.remove(A.h, 'poisoned');
+      return {
+        s: `Яд: ЗД${num(c.pres) ? (num(c.pres) > 0 ? '+' : '') + num(c.pres) : ''} = ${tg}, 3d6 = ${r} — сопротивился, яд сброшен`,
+        end: true,
+      };
+    }
+    out.push(`Яд: ЗД ${tg}, 3d6 = ${r} — не сопротивился`);
+  } else out.push('Яд: цикл без броска сопротивления');
+  let hurt = false;
+  if (String(c.dmg || '').trim()) {
+    const fp = isFP(c.dtype),
+      n = rollDmg(t, c, `Яд: ${t.name || 'Токен'}`),
+      K = kit();
+    if (n && K && K.injure) {
+      if (fp && !A.ch) out.push(`теряет ${n} ЕУ (у статиста ЕУ не ведутся)`);
+      else {
+        const L = K.injure(t, n, fp ? { track: 'fp', noShock: true, noSave: true } : { gurps: true, noSave: true });
+        out.push(
+          `${fp ? 'потеря ' + n + ' ЕУ' : 'урон ' + n + (c.dtype ? ' (' + c.dtype + ')' : '')}${L.length ? '\n' + L.join('\n') : ''}`
+        );
+        hurt = true;
+      }
+    }
+  } else out.push('урона в цикле не вписано — симптомы по описанию яда');
+  let end = false;
+  if (Number(c.pcyc) > 0) {
+    c.pcyc = Number(c.pcyc) - 1;
+    if (!c.pcyc) {
+      G$.Conds.remove(A.h, 'poisoned');
+      out.push('последний цикл — действие яда закончилось');
+      end = true;
+    } else out.push(`осталось циклов: ${c.pcyc}`);
+  }
+  return { s: out.join(', '), hurt, end };
+}
+// одна проверка сейчас (команды /bleed и /poison): не ждет часов сцены
+// проверки по кнопке из чата или команде /bleed и /poison: все накопленные (c.due) или одна сейчас; skip — пропустить накопленные
+const CN = { bleeding: ['Кровотечение', 'bleed'], poisoned: ['Яд', 'poison'] };
+function gurpsNow(t, id, skip) {
+  const A = actorOf(t);
+  if (!A.h || A.eng !== 'gurps4') return '';
+  const c = G$.Conds.get(A.h).find(x => x.id === id && !x.off);
+  if (!c) return '';
+  const n = Math.max(1, Math.min(1440, Number(c.due) || 0));
+  c.due = 0;
+  if (skip) {
+    const s = `${CN[id][0]}: проверка пропущена ведущим`;
+    finish(t, A, [s]);
+    return s;
+  }
+  const lines = [];
+  for (let k = 0; k < n; k++) {
+    const r = id === 'bleeding' ? bleedMinute(t, A, c) : poisonCycle(t, A, c);
+    // много минут подряд: без потерь не перечисляются, только первая, раны и итог
+    if (r.hurt || r.end || k === 0 || n <= 3) lines.push(r.s);
+    if (r.end) break;
+  }
+  finish(t, A, lines);
+  return lines.join('\n');
+}
+function finish(t, A, lines, btns) {
+  if (!lines.length) return;
+  A.save();
+  if (G$.Chat)
+    G$.Chat.add({
+      kind: 'sys',
+      who: A.name,
+      text: lines.join('\n'),
+      vis: t.charId && !t.hidden ? 'open' : 'gm',
+      ...(btns ? { btns } : {}),
+    });
+  const K = kit();
+  if (K) {
+    if (K.save) K.save();
+    if (K.panel) K.panel();
+    if (K.draw) K.draw();
+  }
+}
+// часы сцены сдвинулись (turn.js, timePassAll): подошедшие минуты кровотечения и циклы яда копятся (c.due, не больше суток),
+// в чат — запись от носителя с кнопками «Бросок ЗД» и «Пропустить» (как продолжительный урон PF2 в Foundry)
+function gurpsClock(sc, now) {
+  if (!sc || TS.player || TS.netp) return;
+  const seen = new Set();
+  for (const t of sc.tokens) {
+    const A = actorOf(t);
+    if (!A.h || A.eng !== 'gurps4' || seen.has(A.h)) continue;
+    seen.add(A.h);
+    const lines = [],
+      btns = [];
+    for (const c of G$.Conds.get(A.h)) {
+      if (c.off || !byClock(A, c)) continue;
+      let add = 0;
+      if (c.id === 'bleeding') {
+        if (!Number.isFinite(c.at)) c.at = now;
+        while (now - c.at >= 1 - EPS && add < 1440) ((c.at += 1), add++);
+      } else {
+        const step = Number(c.pint);
+        if (!Number.isFinite(c.pnext)) c.pnext = now + step;
+        while (now - c.pnext >= -EPS && add < 1440) ((c.pnext += step), add++);
+      }
+      if (!add) continue;
+      c.due = Math.min(1440, (Number(c.due) || 0) + add);
+      const [nm, cmd] = CN[c.id];
+      lines.push(
+        c.id === 'bleeding'
+          ? `Кровотечение: прошла минута — бросок ЗД (с. 420)${c.due > 1 ? `, проверок накопилось: ${c.due}` : ''}`
+          : `Яд: подошел цикл — ${c.pres !== undefined && c.pres !== null && String(c.pres).trim() !== '' ? 'бросок ЗД на сопротивление' : 'урон цикла'} (с. 438)${c.due > 1 ? `, циклов накопилось: ${c.due}` : ''}`
+      );
+      btns.push({ label: `${nm}: бросок ЗД`, cmd: `/${cmd} id:${t.id}` }, { label: `${nm}: пропустить`, cmd: `/${cmd} skip id:${t.id}` });
+    }
+    if (lines.length) finish(t, A, lines, btns);
+  }
+}
+// новое состояние: часы кровотечения и яда идут с этой минуты сцены
+bus.on('condAdd', e => {
+  if (!e || !e.h || !['bleeding', 'poisoned'].includes(e.id) || e.eng !== 'gurps4') return;
+  const c = G$.Conds.get(e.h).find(x => x.id === e.id),
+    now = num(TS.sc && TS.sc.wmin);
+  if (!c) return;
+  if (e.id === 'bleeding' && !Number.isFinite(c.at)) c.at = now;
+});
 // ---------- D&D: нулевые хиты и спасброски от смерти ----------
 const ensure = (A, id) => {
   if (!A.has(id)) G$.Conds.add(A.eng, A.h, id);
@@ -209,5 +387,5 @@ function breakConc(t, A, why) {
     if (K.draw) K.draw();
   }
 }
-const Ongoing = { startOf, pf2End, deathSave };
+const Ongoing = { startOf, pf2End, deathSave, gurpsClock, gurpsNow };
 export { Ongoing };

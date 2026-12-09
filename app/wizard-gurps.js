@@ -803,7 +803,7 @@ async function wizard(root, S, c, save, rerender) {
                 )
                 .join('')}\
               </select>\
-              </label>`
+              </label><button type="button" class="btn ghost sm av-pickbtn" data-avsetopen="1" title="Наборы с описаниями заклинаний">Сравнить наборы…</button>`
             : ''
         }\
             
@@ -960,6 +960,21 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.wotab) {
       wst.otab = ds.wotab;
       return rerender();
+    }
+    if (ds.avsetopen !== undefined) {
+      const og = (d.origin = d.origin || {}),
+        Kc = (L.setting || {}).classes.find(k => k.id === og.cls);
+      if (!Kc || !G$.AvPick) return;
+      return G$.AvPick.open({
+        S,
+        K: Kc,
+        cur: og.set || '',
+        done: v => {
+          og.set = v;
+          applyOrigin(S, d);
+          save(true);
+        },
+      });
     }
     if (ds.avpickopen !== undefined) {
       const og = (d.origin = d.origin || {}),

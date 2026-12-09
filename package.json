@@ -9,10 +9,10 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "pack:win": "electron-packager . VTT-Workshop --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=\"^/dist\" --ignore=\"^/tools\" --ignore=\"^/design\" --ignore=\"^/installer\" --ignore=\"^/app/samples\" --ignore=\"^/[.]claude\" --ignore=\"^/node_modules/pdf-lib/(dist|es|src|ts3[.]4)\" --ignore=\"[.]map$\" --ignore=\"[.]d[.]ts$\" --ignore=\"^/(ROADMAP|ARCHITECTURE|CLAUDE|HANDOFF|README)[.]md$\" --ignore=\"^/_[^/]*[.]png$\" --ignore=\"^/notes\" --ignore=\"^/[.](git|prettier)\" --ignore=\"^/app/assets/[.]optimized[.]json$\" --icon=app/assets/brand/app-icon.ico",
+    "pack:win": "electron-packager . VTT-Workshop --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --ignore=\"^/dist\" --ignore=\"^/tools\" --ignore=\"^/design\" --ignore=\"^/installer\" --ignore=\"^/app/samples\" --ignore=\"^/[.]claude\" --ignore=\"^/node_modules/pdf-lib/(dist|es|src|ts3[.]4)\" --ignore=\"^/node_modules/pdfjs-dist/(build|web|image_decoders|types)\" --ignore=\"[.]map$\" --ignore=\"[.]d[.]ts$\" --ignore=\"^/(ROADMAP|ARCHITECTURE|CLAUDE|HANDOFF|README)[.]md$\" --ignore=\"^/_[^/]*[.]png$\" --ignore=\"^/notes\" --ignore=\"^/[.](git|prettier)\" --ignore=\"^/app/assets/[.]optimized[.]json$\" --icon=app/assets/brand/app-icon.ico",
     "installer": "node tools/build-installer.js",
     "test": "node tools/tests/smoke.js",
-    "lint": "eslint --no-eslintrc -c tools/tests/eslintrc.json app/*.js main.js net-main.js preload.js && node tools/format.js --check",
+    "lint": "eslint --no-eslintrc -c tools/tests/eslintrc.json app/*.js main.js net-main.js book-text.js preload.js && node tools/format.js --check",
     "deps": "node tools/deps.js",
     "unit": "node -r ./tools/tests/nodbg.js tools/tests/unit.js",
     "wrap": "node tools/wrap-templates.js && node tools/markup-lines.js",
@@ -35,6 +35,7 @@
     "adm-zip": "^0.6.1",
     "localtunnel": "^2.0.2",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "ws": "^8.23.1"
   }
 }

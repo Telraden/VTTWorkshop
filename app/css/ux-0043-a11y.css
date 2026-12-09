@@ -127,3 +127,9 @@ body.chat-on[data-view='char'] header.top #bskBtn {
     position: static;
   }
 }
+
+/* 0.043b: приглушенный текст на листе — от подписей темы листа, а не от темы приложения
+   (темный --c-text-3 на светлом листе давал 2,2:1) */
+[data-sheet] {
+  --mu2: var(--sh-text-2);
+}

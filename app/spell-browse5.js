@@ -4,6 +4,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { HTM, esc, toast } from './util.js';
+import { trDesc, trFind, trHigher } from './tr-view.js';
 
 const SCHOOLS = {
   Abjuration: 'Ограждение',
@@ -108,7 +109,7 @@ function open(o) {
     if (st.av === 'mine' && !availOk(s)) return false;
     if (
       q &&
-      !(r.ru + ' ' + s.name + ' ' + (s.school || '') + ' ' + (SCHOOLS[s.school] || '') + ' ' + (s.traits || []).join(' '))
+      !(r.ru + ' ' + s.name + ' ' + (s.school || '') + ' ' + (SCHOOLS[s.school] || '') + ' ' + (s.traits || []).join(' ') + ' ' + trFind(s))
         .toLowerCase()
         .includes(q)
     )
@@ -159,9 +160,12 @@ function open(o) {
         html += `<li class="sb-h">${r.lv === 0 ? 'Заговоры' : pf ? 'Ранг ' + r.lv : r.lv + ' круг'}</li>`;
       }
       const fx = fxOf(E, pf, s);
-      html += `<li class="sb-row${k ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? '' : s.name)}</small>${s.conc ? ' <small class="muted" title="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" title="Ритуал">Р</small>' : ''}<br><small class="muted">${esc(
+      html += `<li class="sb-row${k ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? s.ruName || '' : s.name)}</small>${s.conc ? ' <small class="muted" title="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" title="Ритуал">Р</small>' : ''}<br><small class="muted">${esc(
         pf ? (s.trad || []).map(x => TRAD[x] || x).join(', ') || (s.focus ? 'фокус' : '—') : SCHOOLS[s.school] || s.school || '—'
-      )} · время ${esc(ruT(E, pf, s.time))} · дистанция ${esc(ruR(E, pf, s.range))} · ${esc(ruD(E, pf, s.dur))}</small></div><span class="sb-chip lv" title="${pf ? 'Ранг' : 'Круг'}">${r.lv === 0 ? '0' : r.lv}</span><span class="sb-chip fx">${esc(fx || '—')}</span>${
+      )} · время ${esc(ruT(E, pf, s.time))} · дистанция ${esc(ruR(E, pf, s.range))} · ${esc(ruD(E, pf, s.dur))}</small>${
+        // описание: перевод книги (lib/tr) с кнопкой «Оригинал», без перевода — английский текст
+        s.desc ? `<details class="sb-ds"><summary class="small muted">Описание</summary>${trDesc(s)}${trHigher(s)}</details>` : ''
+      }</div><span class="sb-chip lv" title="${pf ? 'Ранг' : 'Круг'}">${r.lv === 0 ? '0' : r.lv}</span><span class="sb-chip fx">${esc(fx || '—')}</span>${
         k
           ? '<span class="sb-known">✓ известно</span>'
           : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}">+ Добавить</button>`

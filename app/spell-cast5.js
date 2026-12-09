@@ -6,6 +6,8 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { HTM, esc, rollAny, toast } from './util.js';
+import { TS } from './table-state.js';
+import { trTip } from './tr-view.js';
 
 const kindOf = c => {
   const e = G$.Conds && c ? G$.Conds.eng(c.system) : '';
@@ -76,8 +78,11 @@ function row(S, c, x, s) {
             .join('')}</select>`
         : '',
     why = can ? '' : foc ? 'нет очков фокуса' : 'нет свободных ячеек',
-    tip = `${s.desc ? String(s.desc).slice(0, 220) : ''}`;
-  return `<div class="sp-row" data-sc5row="${esc(s.id)}"><span class="sp-n" title="${esc(tip)}">${nm}<small class="muted"> ${
+    // подсказка: начало описания — перевод книги (lib/tr) или английский текст, как выбрано кнопкой «Оригинал»
+    tip = trTip(s).slice(0, 220),
+    // русское имя подписью, если в названии его нет
+    ruN = s.ruName && !nm.includes(esc(s.ruName)) ? ` <small class="muted" lang="ru">${esc(s.ruName)}</small>` : '';
+  return `<div class="sp-row" data-sc5row="${esc(s.id)}"><span class="sp-n" title="${esc(tip)}">${nm}${ruN}<small class="muted"> ${
     lvl ? lvl + (kind === 'dnd' ? ' кр.' : ' р.') : 'заговор'
   }${foc ? ' · фокус' : ''}${s.conc ? ' · К' : ''}</small></span><span class="sp-ctl">${sel}<button type="button" class="btn sm" data-sc5="cast" data-sid="${esc(s.id)}" data-cid="${esc(
     c.id
@@ -115,6 +120,32 @@ function winHtml(S, c) {
 }
 const note = (c, text) => G$.Chat && G$.Chat.add({ kind: 'sys', who: c.name || 'Персонаж', text, vis: 'open' });
 // нажатие «Сотворить»; true — данные персонажа изменились (сохранить и перерисовать)
+// PF2e, бой по ходам (turn-act.js): заклинание тратит действия своего времени сотворения (time: 1, 2, 3; «1 or 2», «1 to 3» —
+// меньшее, остальное кнопкой «−1 действие»), «reaction» — реакцию; free и долгие (минуты, часы) действий хода не тратят.
+// Токен — тот, чей сейчас ход (персонаж c); реакцию тратит и не в свой ход. Возвращает строку отказа или { msg } для записи
+function pfActions(c, s) {
+  const C = TS.sc && TS.sc.combat,
+    TA = G$.TurnAct;
+  if (!C || !C.on || !TA) return null;
+  const tm = String(s.time || '').trim(),
+    react = tm === 'reaction',
+    m = tm.match(/^(\d)(?:\s+(?:or|to)\s+(\d))?$/),
+    n = m ? Number(m[1]) : 0;
+  if (!react && !n) return null;
+  const toks = TS.sc.tokens.filter(t => t.charId === c.id),
+    t = toks.find(q => q.id === C.active) || (react ? toks[0] : null);
+  if (!t) return null;
+  const A = TA.ta(t);
+  if (react) {
+    if (A.react === false) return { refuse: 'реакция в этом раунде уже потрачена' };
+    return { go: () => TA.useReact(t), msg: 'реакция' };
+  }
+  if (A.acts !== undefined && A.acts < n) return { refuse: `нужно действий: ${n}, осталось ${A.acts}` };
+  return {
+    go: () => TA.spend(t, n),
+    msg: `${n} ${n === 1 ? 'действие' : 'действия'}${m[2] ? ` (можно до ${m[2]}: лишние — кнопкой «−1 действие»)` : ''}`,
+  };
+}
 function click(S, c, b) {
   if (!b.dataset.sc5) return false;
   const x = ctx(S, c),
@@ -126,6 +157,8 @@ function click(S, c, b) {
     name = E.nm ? E.nm(S, 'spells', s) : s.name;
   let lvl = kind === 'dnd' ? s.level : s.cantrip ? 0 : s.rank,
     pay = '';
+  const pa = kind === 'pf2' ? pfActions(c, s) : null;
+  if (pa && pa.refuse) return (toast(`«${name}»: ${pa.refuse}`, 'bad'), false);
   if (foc) {
     if (focusLeft(D) <= 0) return (toast(`«${name}»: нет очков фокуса`, 'bad'), false);
     D.focus.used = (Number(D.focus.used) || 0) + 1;
@@ -146,7 +179,8 @@ function click(S, c, b) {
     lvl = o.lvl;
     pay = `${o.pact ? 'ячейка договора' : 'ячейка'} ${o.lvl} ${kind === 'dnd' ? 'круга' : 'ранга'} (осталось ${o.left - 1} из ${o.max})`;
   } else pay = 'без ячейки';
-  const L = [`${name}: ${pay}`];
+  if (pa) pa.go();
+  const L = [`${name}: ${pay}${pa ? '; ' + pa.msg : ''}`];
   let atk = null;
   if (kind === 'dnd') {
     const cs = cls(x, s);
@@ -193,6 +227,6 @@ function click(S, c, b) {
   }
   return true;
 }
-const SpellCast5 = { winHtml, click, slotsFor };
+const SpellCast5 = { winHtml, click, slotsFor, pfActions };
 reg({ SpellCast5: () => SpellCast5 });
 export { SpellCast5 };

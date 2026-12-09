@@ -6,7 +6,8 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { HTM, clone, esc, toast, uid } from './util.js';
-import { COL_RU, SCL_RU } from './spell-cols.js';
+import { COL_RU, SCL_RU, spRu } from './spell-cols.js';
+import { BookView } from './book-view.js';
 
 const MAGIC_TR = /^(magery|power investiture|дарованная сила|магичность)/i;
 const DF = { h: 'Трудное', vh: 'Очень трудное' };
@@ -81,12 +82,37 @@ function open(o) {
     ),
     $ = s => box.querySelector(s),
     list = $('.sb-list');
+  // полный текст статей из книг пользователя (book-view.js) — для поиска по описанию; строится в фоне при первом поиске
+  const bookQ = () =>
+    st.q.trim()
+      ? BookView.searchIndex(
+          rows.map(r => ({ ref: r.s.reference, en: r.s.name, ru: r.ru, spell: true })),
+          () => draw()
+        ) || {}
+      : {};
+  let BQ = {};
   const pass = (r, except = '') => {
     const s = r.s,
       q = st.q.trim().toLowerCase();
     if (o.mode === 'pick' && !(avail(s) || (o.set && inSet(s)))) return false;
     if (st.av === 'mine' && !avail(s) && o.mode !== 'pick') return false;
-    if (q && !(r.ru + ' ' + s.name + ' ' + r.cols.map(c => COL_RU[c] || c).join(' ')).toLowerCase().includes(q)) return false;
+    if (
+      q &&
+      !(
+        r.ru +
+        ' ' +
+        s.name +
+        ' ' +
+        r.cols.map(c => COL_RU[c] || c).join(' ') +
+        ' ' +
+        ((G.descOf && G.descOf(S, s)) || '') +
+        ' ' +
+        (BQ[BookView.baseName(s.name)] || '')
+      )
+        .toLowerCase()
+        .includes(q)
+    )
+      return false;
     if (except !== 'col' && st.col && !r.cols.includes(st.col)) return false;
     if (st.scl && r.scl !== st.scl) return false;
     if (st.df && r.df !== st.df) return false;
@@ -144,6 +170,7 @@ function open(o) {
       '</ul>';
   };
   const draw = () => {
+    BQ = bookQ();
     drawTech();
     drawTabs();
     const P = rows
@@ -168,9 +195,12 @@ function open(o) {
           : isKnown
             ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
             : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}"${bad && st.av === 'mine' ? '' : ''} title="Добавить персонажу${o.pool ? ' в этот список' : ''}">+ Добавить</button>`;
-      html += `<li class="sb-row${bad ? ' off' : ''}${isKnown ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? '' : s.name)}</small><br><small class="muted">${esc(r.cols.map(c => COL_RU[c] || c).join(' и ') || '—')} · ${esc(SCL_RU[r.scl] || r.scl || '—')} · цена ${esc(s.casting_cost || '—')} · время ${esc(s.casting_time || '—')}${s.duration && s.duration !== '-' ? ' · ' + esc(s.duration) : ''}</small>${
+      html += `<li class="sb-row${bad ? ' off' : ''}${isKnown ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? '' : s.name)}</small><br><small class="muted">${esc(r.cols.map(c => COL_RU[c] || c).join(' и ') || '—')} · ${esc(SCL_RU[r.scl] || r.scl || '—')} · цена ${esc(spRu(s.casting_cost) || '—')} · время ${esc(spRu(s.casting_time) || '—')}${s.duration && s.duration !== '-' ? ' · ' + esc(spRu(s.duration)) : ''}</small>${
         m.pre.txt ? `<br><small class="${bad ? 'bad' : 'muted'}">Нужно: ${esc(m.pre.txt)}${bad ? ' — не выполнено' : ''}</small>` : ''
-      }</div><span class="sb-chip" title="${DF[r.df]}">${r.df === 'vh' ? 'ОТ' : 'Т'}</span><span class="sb-chip lv" title="Уровень при ${(o.set && o.set.pts) || 1} оч.">${m.lv != null ? m.lv : '—'}</span>${act}</li>`;
+      }<details class="sb-d"><summary class="small">Описание</summary>${BookView.block(
+        { ref: s.reference, en: s.name, ru: r.ru, spell: true },
+        `<p class="small">${esc((G.descOf && G.descOf(S, s)) || '')}</p>`
+      )}</details></div><span class="sb-chip" title="${DF[r.df]}">${r.df === 'vh' ? 'ОТ' : 'Т'}</span><span class="sb-chip lv" title="Уровень при ${(o.set && o.set.pts) || 1} оч.">${m.lv != null ? m.lv : '—'}</span>${act}</li>`;
     }
     list.innerHTML = html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>';
     $('.sb-more').hidden = P.length <= st.n;

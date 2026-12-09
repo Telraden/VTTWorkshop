@@ -715,3 +715,44 @@ GURPS4.hpSnap = d => {
   const K = GURPS4.calc(d);
   return { hp: K.hpCur, fp: K.fpCur };
 };
+// Слух (Basic Set, с. 358): Восприятие плюс Острый слух; +4 «Различающий слух», −4 «Тугоухость» (Hard of Hearing, с. 138).
+// Прибавки черт из библиотеки GCS приходят признаком hearing (Acute Hearing, Hard of Hearing); у записи без признаков
+// (импорт без features) — по уровню черты. Глухой (состояние «Оглох» или черта «Глухота», с. 129) броска Слуха не делает: v = null.
+// h — данные персонажа или статист (у статиста Восприятие — поле per, по умолчанию 10); mod — поправка броска (−2 у слепого)
+GURPS4.hearing = (h, mod = 0) => {
+  const why = [];
+  if (has(h, 'deaf') || GURPS4.hasTrait(h, 'Deafness')) return { v: null, why: ['не слышит (Оглох)'] };
+  let v;
+  if (h && h.attrs) {
+    const K = GURPS4.calc(h),
+      B = (K.B && K.B.attr) || {};
+    v = K.per;
+    let n = Number(B.hearing) || 0;
+    if (!('hearing' in B)) n = GURPS4.traitLv(h, 'Acute Hearing') - (GURPS4.hasTrait(h, 'Hard of Hearing') ? 4 : 0);
+    if (n) why.push(`черты ${n > 0 ? '+' : '−'}${Math.abs(n)}`);
+    v += n;
+    if (GURPS4.hasTrait(h, 'Discriminatory Hearing')) ((v += 4), why.push('Различающий слух +4'));
+    const C = C$(),
+      cm = C ? C.gurps(h, 'chk', 'per') : 0;
+    if (cm) ((v += cm), why.push(`состояния ${cm > 0 ? '+' : '−'}${Math.abs(cm)}`));
+  } else v = Number(h && h.per) || 10;
+  if (mod) why.push(`${mod > 0 ? '+' : '−'}${Math.abs(mod)}`);
+  return { v: v + mod, why };
+};
+// Скрытность (Stealth, Basic Set, с. 222): навык или умолчание ЛВ−5 / ИН−5; −уровень нагрузки; −5 к бесшумному движению
+// быстрее Хода 1 (moved — сколько прошел за ход); −5 против тонкого нюха (собаки) и укрытие места — решает ведущий.
+// Кашель лишает Скрытности (с. 428): v = null. Возвращает { v, why }
+GURPS4.stealth = (d, moved = 0) => {
+  if (has(d, 'coughing')) return { v: null, why: ['кашель: Скрытность недоступна (с. 428)'] };
+  const K = GURPS4.calc(d),
+    s = (d.skills || []).find(x => /^stealth\b/i.test(x.en || x.name || '')),
+    why = [];
+  let v = s ? GURPS4.skillLevel(d, s).lvl : Math.max(K.dx - 5, K.iq - 5);
+  why.push(s ? `навык ${v}` : `умолчание ${v}`);
+  if (K.enc) ((v -= K.enc), why.push(`нагрузка −${K.enc}`));
+  if (Number(moved) > 1) ((v -= 5), why.push('движение быстрее Хода 1 −5'));
+  const C = C$(),
+    cm = C ? C.gurps(d, 'chk', 'dx') : 0;
+  if (cm) ((v += cm), why.push(`состояния ${cm > 0 ? '+' : '−'}${Math.abs(cm)}`));
+  return { v, why };
+};

@@ -1,4 +1,5 @@
 import { GURPS4 } from './engine-gurps.js';
+import { COL_RU, resRu, sclRu, spRu } from './spell-cols.js';
 // Компендиум GURPS: записи библиотеки (черты, навыки, заклинания, предметы, расы и классы сеттинга) для поиска и карточек
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из engine-gurps.js (tools/split-attach.py): методы дописываются объекту движка.
 // «B279» → «Basic Set, с. 279»
@@ -230,16 +231,19 @@ function bookMake(S) {
       name: GURPS4.ruName(S, 'p', t) || t.name,
       alt: GURPS4.ruName(S, 'p', t) ? t.name : '',
       cats: t.college || [],
-      sub: [(t.college || []).join(', '), t.casting_cost ? 'цена ' + t.casting_cost : ''].filter(Boolean).join(' · '),
+      // школы, класс, время и длительность — по-русски (spell-cols.js); английские значения остаются в данных
+      sub: [(t.college || []).map(c => COL_RU[c] || c).join(', '), t.casting_cost ? 'цена ' + spRu(t.casting_cost) : '']
+        .filter(Boolean)
+        .join(' · '),
       props: [
-        ['Школа', (t.college || []).join(', ')],
-        ['Класс', t.spell_class || ''],
+        ['Школа', (t.college || []).map(c => COL_RU[c] || c).join(', ')],
+        ['Класс', sclRu(t.spell_class)],
         ['Сложность', GURPS4.diffText(t.difficulty)],
-        ['Цена', t.casting_cost || ''],
-        ['Поддержание', t.maintenance_cost || ''],
-        ['Время', t.casting_time || ''],
-        ['Длительность', t.duration || ''],
-        ['Сопротивление', t.resist || ''],
+        ['Цена', spRu(t.casting_cost)],
+        ['Поддержание', spRu(t.maintenance_cost)],
+        ['Время', spRu(t.casting_time)],
+        ['Длительность', spRu(t.duration)],
+        ['Сопротивление', resRu(t.resist)],
         ['Книга', GURPS4.refText(t.reference)],
       ],
       text: [GURPS4.descOf(S, t), t.local_notes || ''].filter(Boolean).join('\n'),

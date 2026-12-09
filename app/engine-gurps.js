@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
 import { bsFix, spFix } from './gurps-bs.js';
+import { COL_RU, sclRu, spRu } from './spell-cols.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -630,6 +631,33 @@ const GURPS4 = (() => {
         if (hasC('unconscious')) return { v: 0, why: 'без сознания' };
         if (hasC('stun') || hasC('mstun')) return { v: 0, why: 'оглушен: «Ничего не делать»' };
         if (hasC('sit')) return { v: 0, why: 'сидя двигаться нельзя' };
+        // прижатый беспомощен и не делает маневров, требующих движения (с. 370)
+        if (hasC('pinned')) return { v: 0, why: 'прижат: двигаться нельзя (с. 370)' };
+        // в воздухе (с. 18, 56): с чертой «Полет» Ход в воздухе — Базовая скорость ×2, дроби отбрасываются (не Базовый ход ×2);
+        // «Хождение по воздуху» — как по земле. Без этих черт (заклинание, предмет) Ход полета задает их описание
+        // нагрузка снижает Ход тем же множителем, что и на земле (с. 17, дроби отбрасываются, не меньше 1). Улучшенный ход (воздух)
+        // (с. 52) — только наибольшая скорость по прямой (как спринт), Ход в бою не меняет: показывается в пояснении
+        if (hasC('flying') && GURPS4.hasTrait && GURPS4.hasTrait(d, 'Flight') && !GURPS4.hasTrait(d, 'Walk on Air')) {
+          const air = Math.max(1, Math.floor(Math.floor(bs * 2) * [1, 0.8, 0.6, 0.4, 0.2][enc])),
+            em = (d.traits || []).find(
+              x =>
+                x &&
+                !x.disabled &&
+                /enhanced move/i.test(x.en || x.name || '') &&
+                /air|воздух/i.test([x.en, x.name, x.ru, x.notes].join(' '))
+            ),
+            lv = em ? Number(em.levels) || Number((String(em.name).match(/(\d+(?:[.,]5)?)\s*(?:\(|$)/) || [])[1]) || 1 : 0,
+            mul = lv ? Math.pow(2, Math.floor(lv)) * (lv % 1 ? 1.5 : 1) : 1;
+          return {
+            v: air,
+            why:
+              'летит: Ход в воздухе — Базовая скорость ×2 (с. 18, 56)' +
+              (enc ? `, нагрузка ×${[1, 0.8, 0.6, 0.4, 0.2][enc]}` : '') +
+              (lv ? `; Улучшенный ход ${lv} (воздух): по прямой до ${Math.floor(air * mul)} (с. 52)` : ''),
+            over: true,
+            top: lv ? Math.floor(air * mul) : 0,
+          };
+        }
         if (hasC('prone')) return { v: 1, why: 'лежа: все очки движения на один гекс' };
         if (hasC('crawl')) return { v: Math.max(1, Math.floor(m / 3)), why: 'ползком: ход ×1/3' };
         if (hasC('kneel')) return { v: Math.max(1, Math.floor(m / 3)), why: 'на коленях: ход ×1/3' };
@@ -639,7 +667,11 @@ const GURPS4 = (() => {
         return null;
       })(Math.max(1, cutM(move0))),
       moveFull = Math.max(1, cutM(move0)),
-      move = movePost ? (hasC('sprinting') && movePost.v > moveFull ? movePost.v : Math.min(moveFull, movePost.v)) : moveFull,
+      move = movePost
+        ? (hasC('sprinting') || movePost.over) && movePost.v > moveFull
+          ? movePost.v
+          : Math.min(moveFull, movePost.v)
+        : moveFull,
       stE = tired ? half(st) : st;
     // СП по частям тела: надетые доспехи (данные GCS) и черта Damage Resistance; слои складываются
     const dr = Object.fromEntries(Object.keys(DRLOC).map(k => [k, drAt(d, k, '')]));
@@ -1207,10 +1239,13 @@ const GURPS4 = (() => {
     return r ? `<span class="nm2"><span>${esc(r)}</span><small lang="en">${esc(e)}</small></span>` : esc(e);
   };
   // Значок записи: одноцветный рисунок красится цветом текста (маска). kind: t — черта, s — навык или техника, p — заклинание.
+  // рисунки пакета АвПП, которые не подходят к предмету: av-19 «Бутылка молодого вина» нарисована кружкой
+  const AV_ART_OFF = /^systems\/avpp\/art\/items\/(av-19)\.webp$/;
   const iconOf = (S, kind, x) => {
     const I = (S.lib || {}).icons || {},
       n = String((x && x.name) || ''),
       v = I[kind + '|' + n] || I[kind + '|' + n.split(' (')[0]];
+    if (x && kind === 'e' && AV_ART_OFF.test(x.icon || '')) return eqIcon(S, x);
     // рисунок предмета АвПП из пакета v1.22b — свой, главнее общих цветных значков
     if (x && kind === 'e' && /^systems\/avpp\/art\/items\/.+\.webp$/.test(x.icon || ''))
       return `<img class="g-ic g-art" src="${x.icon}" alt="" loading="lazy">`;
@@ -1319,6 +1354,13 @@ const GURPS4 = (() => {
   const RX = (names, n) => R('(^|\\| )(' + names + ')( \\||,| \\(|$)', n);
   const ITEM_ART = [
     // поправки по обходу значков всех систем (названия, которые общие правила путали): идут первыми
+    // 0.043: бурдюк — мешок из кожи, а не фляга; ведерный шлем — шлем, а не бочка; кольцо и перчатки «лазания» — кольцо и перчатки
+    R('wineskin|waterskin|бурдюк', 'waterskin'),
+    RX('Barrel Helm|Ведерный шлем', 'head-great'),
+    R('brewer.s supplies|инструменты пивовара', 'barrel'),
+    R('(^|\\| )ring of ', 'ring'),
+    R('(^|\\| )gloves of ', 'gloves-leather'),
+    R('(^|\\| )(wine|cheap young wine)( \\||$)|бутылка (молодого )?вина|(^|\\| )вино( \\||$)', 'wine'),
     R(NB + 'ring mail|кольчужное кольцо|' + NB + 'кольчатый доспех', 'body-ringmail'),
     R(NB + 'chain mail|elven chain|кольчуга', 'body-mail'),
     R('adamantine armor|адамантитовый доспех', 'body-plate'),
@@ -1377,7 +1419,9 @@ const GURPS4 = (() => {
     // метательное
     RX('Hungamunga|Хунга-мунга|Large Hungamunga|Большая хунга-мунга', 'throwing-axe'),
     RX('Discus|Диск|Chakram|Чакра', 'shuriken'),
-    RX('Boomerang|Бумеранг|Throwing Stick|Метательная палка', 'club-studded'),
+    // бумеранг — свой рисунок (tools/icon-art.js из значка game-icons «boomerang»), не палица
+    RX('Boomerang|Бумеранг', 'boomerang'),
+    RX('Throwing Stick|Метательная палка', 'club-studded'),
     RX('Molotov Cocktail|Коктейль Молотова', 'bottle'),
     RX('Scorpion|Скорпион', 'crossbow-heavy'),
     // стрелковое
@@ -1868,7 +1912,10 @@ const GURPS4 = (() => {
     const tier = T4.test(t) ? 4 : T3.test(t) ? 3 : T1.test(t) ? 1 : 0,
       h = [...t].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
       any = tier || 1 + (h % 4);
-    if (/gunpowder|порох|lamp|lantern|фонар|ламп|torch|факел|spell|заклинани|oil of vitriol/i.test(t) && !/potion|зель|эликсир/i.test(t))
+    if (
+      /gunpowder|порох|lamp|lantern|фонар|ламп|torch|факел|spell|заклинани|oil of vitriol|brewer|пивовар/i.test(t) &&
+      !/potion|зель|эликсир/i.test(t)
+    )
       return '';
     if (/potion|elixir|draught|philter|brew|зель|эликсир|настой|снадоб|отвар/i.test(t)) {
       const k = POTION_KIND.find(([, r]) => r.test(t));
@@ -1891,7 +1938,7 @@ const GURPS4 = (() => {
     if (/\bscroll\b|свиток/i.test(t)) return `scroll-rank-${any}`;
     if (/ointment|salve|balm|unguent|мазь|бальзам/i.test(t)) return `ointment-${any}`;
     if (/bandage|first aid|бинт|перевязк/i.test(t)) return `bandage-${any}`;
-    if (/waterskin|canteen|бурдюк|фляг/i.test(t)) return `flask-travel-${any}`;
+    if (/canteen|фляг/i.test(t) && !/waterskin|wineskin|бурдюк/i.test(t)) return `flask-travel-${any}`;
     if (/powder|порошок|пыль|\bdust\b/i.test(t) && !/странн\S* пыль|strange dust/i.test(t)) return `powder-${any}`;
     if (/\boil\b|масло/i.test(t)) return `oil-${any}`;
     return '';
@@ -2340,7 +2387,7 @@ const GURPS4 = (() => {
         )
         .join('; '),
       x.college
-        ? HTM`Школа: ${(x.college || []).join(', ')}. ${x.spell_class || ''}. Цена ${x.casting_cost || '—'}, время ${x.casting_time || '—'}, длительность ${x.duration || '—'}`
+        ? HTM`Школа: ${(x.college || []).map(c => COL_RU[c] || c).join(', ')}. ${sclRu(x.spell_class)}. Цена ${spRu(x.casting_cost) || '—'}, время ${spRu(x.casting_time) || '—'}, длительность ${spRu(x.duration) || '—'}`
         : '',
       (x.tags || []).length ? 'Метки: ' + x.tags.join(', ') : '',
       x.reference ? 'Страница: ' + x.reference + (x.src && x.src !== 'S' ? ' (описание — в книге)' : '') : '',

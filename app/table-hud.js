@@ -2,6 +2,7 @@ import { TS, combatOrder, netMine } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, esc, icon, toast } from './util.js';
 import { Conds } from './conds.js';
+import { trRec, trTip } from './tr-view.js';
 import { MAN, manText } from './combat.js';
 import { tbIcon } from './table-pop.js';
 import { combatSide } from './token-side.js';
@@ -134,8 +135,11 @@ function makeHud(T) {
       const H = holder(t),
         L = Conds.list(eng(t));
       return HTM`<div class="hud-pal hud-cnd" role="group" aria-label="Состояния">${L.map(c => {
-        const on = (H.conds || []).find(x => x.id === c.id);
-        return `<button type="button" class="hud-c${on ? ' on' : ''}" data-hcnd="${esc(c.id)}" title="${esc(c.name + (c.desc ? ' — ' + c.desc : ''))}" aria-pressed="${!!on}" style="--cc:${esc(c.color)}">${G$.Conds.symHtml(c)}<small>${esc(c.name)}</small>${on && on.n ? `<i>${on.n}</i>` : ''}</button>`;
+        const on = (H.conds || []).find(x => x.id === c.id),
+          // D&D и PF2e: текст книги из перевода (tr-view.js), иначе свое описание
+          r = trRec(eng(t), 'conditions', c.id),
+          ds = (r && r.ruDesc && trTip(r)) || c.desc;
+        return `<button type="button" class="hud-c${on ? ' on' : ''}" data-hcnd="${esc(c.id)}" title="${esc(c.name + (ds ? ' — ' + ds : ''))}" aria-pressed="${!!on}" style="--cc:${esc(c.color)}">${G$.Conds.symHtml(c)}<small>${esc(c.name)}</small>${on && on.n ? `<i>${on.n}</i>` : ''}</button>`;
       }).join('')}</div>`;
     }
     if (pal === 'man')

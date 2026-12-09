@@ -79,6 +79,27 @@ async function zoomOut() {
   const lk = MapNest.linksOf(all, P).find(l => l.child === m.id);
   go(P.id, lk ? [lk.anchor.x, lk.anchor.y] : null);
 }
+// низ блока — над тем, что лежит поверх карты внизу справа: панель быстрых действий (1440) и нижняя шторка панели (390).
+// Берется полоса наибольшей ширины блока (с раскрытым списком), чтобы блок не прыгал, когда список открывают.
+function place(el) {
+  const holder = el.parentElement;
+  if (!holder) return;
+  const H = holder.getBoundingClientRect(),
+    wMax = Math.min(innerWidth * 0.46, 420) + 16,
+    x1 = H.right - 12 - wMax,
+    x2 = H.right - 12;
+  let b = 12;
+  for (const o of (el.closest('.tb') || holder).querySelectorAll('.tb-hot, .tb-side')) {
+    const cs = getComputedStyle(o);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || !/absolute|fixed/.test(cs.position)) continue;
+    const r = o.getBoundingClientRect();
+    if (!r.width || !r.height || r.right <= x1 || r.left >= x2 || r.bottom < H.bottom - 40) continue;
+    b = Math.max(b, Math.round(H.bottom - r.top + 8));
+  }
+  // над шторкой блок не должен уходить выше середины карты
+  b = Math.min(b, Math.round(H.height * 0.7));
+  if (el.style.bottom !== b + 'px') el.style.bottom = b + 'px';
+}
 async function render() {
   const el = hud(),
     sc = TS.sc;
@@ -86,6 +107,17 @@ async function render() {
   const all = await maps(),
     m = MapNest.byId(all, sc.mapId);
   if (!m) return el.remove();
+  // фокус на кнопке блока переживает перерисовку («+» раскрывает список, а фокус остается на «+»)
+  const fa = el.contains(document.activeElement) ? document.activeElement : null,
+    fk =
+      fa &&
+      (fa.dataset.nsin
+        ? '[data-nsin]'
+        : fa.dataset.nsout
+          ? '[data-nsout]'
+          : fa.dataset.nsgo
+            ? `[data-nsgo="${CSS.escape(fa.dataset.nsgo)}"]`
+            : '');
   const C = MapNest.chain(all, m.id),
     kids = MapNest.children(all, m.id);
   el.innerHTML = `<div class="tb-nest-cr" aria-label="Вложенность карт">${C.map((x, i) =>
@@ -99,6 +131,13 @@ async function render() {
       ? `<ul class="tb-nest-l">${kids.map(k => `<li><button type="button" class="tb-nest-c" data-nsgo="${esc(k.id)}">${esc(k.name)}</button></li>`).join('')}</ul>`
       : ''
   }`;
+  const nb = el.querySelector('[data-nsin]');
+  if (nb) nb.setAttribute('aria-expanded', pop && kids.length ? 'true' : 'false');
+  if (fk) {
+    const f = el.querySelector(fk);
+    if (f && !f.disabled) f.focus();
+  }
+  place(el);
 }
 function mount() {
   const root = TS.root,
@@ -120,6 +159,16 @@ function mount() {
     holder.appendChild(el);
     key = '';
     el.addEventListener('pointerdown', e => e.stopPropagation());
+    // Esc закрывает раскрытый список вложенных карт и возвращает фокус на «+»
+    el.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !pop) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pop = false;
+      const f = el.querySelector('[data-nsin]');
+      if (f) f.focus();
+      render();
+    });
     el.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
@@ -145,7 +194,7 @@ function mount() {
     pop = false;
     cache = null;
     render();
-  }
+  } else place(el);
 }
 setInterval(mount, 500);
 const MapNestTable = { go, zoomIn, zoomOut, mount, render };

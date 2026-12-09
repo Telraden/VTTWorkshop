@@ -101,7 +101,8 @@ require('fs').mkdirSync(O, { recursive: true });
   }
   if (await p.$('[data-tundo]')) {
     const h0 = await p.evaluate(() => Table._dbg().sc.tokens.find(t => !t.charId).hp.v);
-    await step('undo', () => p.click('[data-tundo] >> nth=0'));
+    // с 0.043b у промаха PF2e тоже есть «Отменить» (возвращает действие); урон проверяем на попадании
+    await step('undo', () => p.click('.tb-alog li:not(:has-text("промах")) [data-tundo] >> nth=0'));
     await p.waitForTimeout(300);
     console.log('undo:', h0, '->', await p.evaluate(() => Table._dbg().sc.tokens.find(t => !t.charId).hp.v));
   }

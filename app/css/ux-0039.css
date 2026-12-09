@@ -36,13 +36,13 @@
 
 /* запись урона в чате: часть тела и «Нанести» в одну строку */
 .chat .ch-hurt { align-items: center; gap: .3rem; padding-top: .35rem; border-top: 1px solid var(--c-line, #fff1); }
-.chat .ch-hurt select { flex: 1 1 7rem; min-width: 0; height: 1.75rem; font-size: .8rem; padding: 0 .3rem; }
+.chat .ch-hurt select { flex: 1 1 7rem; min-width: 0; height: var(--ctl-h-sm); font-size: .8rem; padding: 0 .3rem; }
 .chat .ch-hurt .btn.sm { min-height: 1.75rem; padding: 0 .55rem; font-size: .8rem; }
 
 /* окно персонажа: выбор части тела у заголовка «Атаки» */
 .qw-ah { display: flex; align-items: center; gap: .5rem; }
 .qw-loc { margin-left: auto; display: flex; align-items: center; gap: .3rem; font: 400 .75rem var(--font, inherit); color: var(--c-text-2, var(--mu)); }
-.qw-loc select { height: 1.6rem; font-size: .75rem; padding: 0 .25rem; max-width: 9.5rem; }
+.qw-loc select { height: var(--ctl-h-sm); font-size: .75rem; padding: 0 .25rem; max-width: 9.5rem; }
 
 /* трекер боя как в Foundry: портрет, имя, мелкие значки, инициатива справа */
 .tb-ct-h { display: flex; align-items: center; gap: .2rem; margin: 0 0 .35rem; }
@@ -68,10 +68,10 @@
 .tb-ct-sk { font-weight: 400; font-size: .85rem; line-height: 1; }
 .tb-ct-i .tb-cnds { margin-left: .2rem; }
 .tb-ct-v { justify-self: end; }
-.tb-ct-v input { width: 3rem; height: 1.8rem; text-align: center; font-weight: 600; padding: 0 .2rem; }
+.tb-ct-v input { width: 3rem; height: var(--ctl-h-sm); text-align: center; font-weight: 600; padding: 0 .2rem; }
 .tb-ct-v .x { width: 1.8rem; height: 1.8rem; }
 .tb-ct-f { display: flex; gap: .3rem; margin-top: .2rem; }
-.tb-ct-f select, .tb-ct-f input { height: 1.6rem; font-size: .75rem; padding: 0 .25rem; min-width: 0; }
+.tb-ct-f select, .tb-ct-f input { height: var(--ctl-h-sm); font-size: .75rem; padding: 0 .25rem; min-width: 0; }
 .tb-ct-f input { width: 3.2rem; }
 .tb-init.tb-ct li .tb-gmem { font-size: .75rem; }
 .tb-ct-nav { display: flex; align-items: center; gap: .35rem; margin: .4rem 0; }
@@ -669,8 +669,8 @@ tr[hidden] { display: none; }
 .trf-body { padding: 10px 14px; overflow: auto; }
 .sb [hidden] { display: none !important; }
 /* надписи в списках и полях не режутся при другом шрифте и масштабе Windows: своя высота строки и нижний предел высоты */
-select { line-height: 1.4; min-height: 2.1rem; padding-top: .3rem; padding-bottom: .3rem; text-overflow: ellipsis; }
-.small select, select.small, .row.small select { line-height: 1.4; min-height: 2rem; padding-top: .28rem; padding-bottom: .28rem; font-size: var(--fs-ui-sm, .85rem); }
+select { line-height: 1.4; text-overflow: ellipsis; }
+.small select, select.small, .row.small select { line-height: 1.4; height: var(--ctl-h-sm); font-size: var(--fs-ui-sm, .85rem); }
 select option { line-height: 1.4; }
 .tb-scrm { color: var(--bad); }
 .tb-scrm:hover { background: rgba(255, 90, 105, .15); }
@@ -733,7 +733,7 @@ select option { line-height: 1.4; }
 .sb-tech h4 { margin: .2rem 0; }
 
 /* палитра фона листа: «Холодная» — наш холодный тон поверх картинки (цвет класса сохраняется в яркости), «Оригинал» — как нарисовано */
-.chs-pal { position: fixed; z-index: 90; display: flex; gap: .3rem; align-items: center; padding: .35rem .45rem; background: var(--c-surface, #101820); border: 1px solid var(--ln, #2a3a4d); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+.chs-pal { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin: 0 0 .5rem; }
 .chs-pal small { color: var(--mu, #8aa); margin-right: .2rem; }
 .chs-pal button { padding: .25rem .6rem; border-radius: 999px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: var(--tx, #e6f4fa); cursor: pointer; font: inherit; }
 .chs-pal button.on { border-color: var(--ac, #2fb8ff); color: var(--ac, #2fb8ff); }
@@ -764,12 +764,12 @@ select option { line-height: 1.4; }
 .tb.fv .tb-sub .tb-ib { height: 26px; font-size: 12px; padding: 0 7px; }
 .tb.fv .tb-sub .tb-ib .i { width: 14px; height: 14px; }
 .tb.fv .tb-sub .tb-dd small, .tb-nl small { font-size: 11px; line-height: 1.1; }
-.tb.fv .tb-sub .tb-dd select, .tb.fv .tb-sub .tb-dd input { height: 24px; font-size: 12px; }
+.tb.fv .tb-sub .tb-dd select, .tb.fv .tb-sub .tb-dd input { height: var(--ctl-h-xs); font-size: 12px; }
 .tb.fv .tb-sub .tb-nl { gap: 3px; }
 .tv-tok h4 { margin: 2px 0 3px; font-size: .78rem; }
 .tv-tok .grid2 { gap: 4px 6px; }
 .tv-tok .f { font-size: 11px; gap: 1px; margin: 0; }
-.tv-tok .f input, .tv-tok .f select { height: 24px; padding: 0 6px; font-size: 12px; }
+.tv-tok .f input, .tv-tok .f select { height: var(--ctl-h-xs); padding: 0 6px; font-size: 12px; }
 .tv-tok .chk { font-size: 12px; margin-top: 4px; }
 
 /* окно не прыгает по ширине, когда появляется или пропадает полоса прокрутки страницы (открыли окно, раскрыли блок); у стола страница не листается */
@@ -802,3 +802,42 @@ html:not(.h-tb) { scrollbar-gutter: stable; }
 /* ресурсы класса D&D */
 .d-cres { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; margin: .2rem 0 .3rem; }
 .d-cres .d-cr { display: inline-flex; align-items: center; gap: .35rem; }
+
+/* «Оформление листа» (0.043b): вкладки «Фон» и «Цвета», набор — списком, схемы — карточками с превью */
+.chs-tabs { display: flex; gap: .25rem; margin: 0 0 .6rem; border-bottom: 1px solid var(--ln, #2a3a4d); }
+.chs-tabs button { flex: 1; padding: .4rem .5rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mu, #8aa); font: inherit; font-weight: 600; cursor: pointer; }
+.chs-tabs button.on { color: var(--tx, #e6f4fa); border-bottom-color: var(--ac, #2fb8ff); }
+.chs-set { display: block; margin: 0 0 .6rem; } .chs-set select { width: 100%; margin-top: .2rem; }
+.chs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .45rem; }
+.chs-card { display: flex; flex-direction: column; gap: .3rem; padding: .35rem; border-radius: 10px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: var(--tx, #e6f4fa); font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
+.chs-card:hover { border-color: var(--ac, #2fb8ff); }
+.chs-card.on { border-color: var(--ac, #2fb8ff); box-shadow: 0 0 0 1px var(--ac, #2fb8ff); }
+.chs-card .tp { position: relative; display: block; height: 58px; border-radius: 7px; background: var(--sh-bg); border: 1px solid var(--sh-line, transparent); overflow: hidden; }
+.chs-card .tp-b { position: absolute; left: 8px; top: 8px; right: 30px; bottom: 8px; border-radius: 5px; background: var(--sh-panel); border: 1px solid var(--sh-frame, var(--sh-line, transparent)); }
+.chs-card .tp-h { position: absolute; left: 6px; top: 6px; width: 55%; height: 6px; border-radius: 3px; background: var(--sh-title, var(--sh-text)); }
+.chs-card .tp-t { position: absolute; left: 6px; top: 18px; width: 70%; height: 4px; border-radius: 2px; background: var(--sh-text); opacity: .85; }
+.chs-card .tp-t.s { top: 27px; width: 45%; background: var(--sh-text-2, var(--sh-text)); }
+.chs-card .tp-a { position: absolute; right: 8px; top: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--sh-accent); }
+.chs-card .tn { line-height: 1.25; }
+
+/* шпаргалка: разделы раскрываются по заголовку (свернутые — только заголовок); при поиске и выбранном разделе раскрыто все */
+.cs-win .cs-s > h3.cs-hd { cursor: pointer; display: flex; align-items: baseline; gap: .4rem; user-select: none; }
+.cs-win .cs-s > h3.cs-hd::before { content: '▾'; color: var(--mu, #8aa); font-size: .85em; transition: transform .15s; }
+.cs-win:not(.cs-all) .cs-s.cs-fold > h3.cs-hd::before { transform: rotate(-90deg); }
+.cs-win:not(.cs-all) .cs-s.cs-fold > :not(h3) { display: none; }
+.cs-win:not(.cs-all) .cs-s.cs-fold > h3 { margin-bottom: 0; }
+.cs-win .cs-s > h3.cs-hd:hover { color: var(--ac, #2fb8ff); }
+.cs-win .cs-s > h3.cs-hd:focus-visible { outline: 2px solid var(--ac, #2fb8ff); outline-offset: 2px; border-radius: 4px; }
+
+/* 0.043b: ремесло и полоса вида инвентаря не разъезжаются — столбцы рецептов по содержимому, галочка на одной линии
+   со списками, кнопки размера и столбцов переносятся, а не уходят за правый край */
+.cf-list { table-layout: auto; }
+.cf-list td:first-child { width: 45%; }
+.cf-list td:nth-child(2) { width: auto; }
+.cf-list td:nth-child(3) { width: 1%; white-space: nowrap; text-align: right; padding-right: 0.8rem; }
+.cf-list td:last-child { width: 1%; }
+.cf-opts > label.chk { display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-end; min-height: var(--ctl-h, 2.2rem); margin: 0; }
+.cf-opts > label.chk input { margin: 0; }
+.inv-view { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; min-width: 0; }
+.inv-view .inv-q { flex: 1 1 12rem; min-width: 8rem; }
+.inv-view .seg { flex: none; }

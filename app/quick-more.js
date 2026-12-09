@@ -4,6 +4,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { esc } from './util.js';
+import { BookView } from './book-view.js';
 
 const roll = (c, title, target, tags = ['skill'], extra = {}) =>
   `<button type="button" class="roll" data-wroll='${esc(JSON.stringify({ kind: 'gurps', title: `${title}`, target, tags, cid: c.id, who: c.name, ...extra }))}' title="3d6 под ${target}">${target}</button>`;
@@ -65,7 +66,7 @@ function html(S, c, O = {}) {
     skRows = sk
       .map(
         ({ s, lvl, attr }) =>
-          `<div class="qm-sk" data-qmn="${esc(((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык').toLowerCase())}"><span>${esc((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык')}</span>${roll(c, (G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык', lvl + cm('skill', attr), ['skill', attr])}</div>`
+          `<div class="qm-sk" data-qmn="${esc(((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык').toLowerCase())}"><span data-tip="${esc((G.descOf && S && G.descOf(S, s)) || '')}"${BookView.tipAttr({ ref: s.reference, en: s.name, ru: G.ruName && S ? G.ruName(S, 's', s) : '' })}>${esc((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык')}</span>${roll(c, (G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык', lvl + cm('skill', attr), ['skill', attr])}</div>`
       )
       .join(''),
     res = (D.res || [])

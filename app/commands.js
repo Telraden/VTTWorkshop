@@ -14,6 +14,12 @@ const say = (text, who = 'Команда', vis = 'open') => G$.Chat && G$.Chat.a
 const selected = () => (TS.multi && TS.multi.length ? TS.multi : TS.sel ? [TS.sel] : []);
 const pcs = () => (TS.sc ? TS.sc.tokens.filter(t => t.charId && !t.hidden && (t.pc || (chOf(t) && !chOf(t).npc))) : []);
 const num = s => Number(String(s || '').replace('−', '-'));
+// /bleed и /poison из кнопки записи чата: «id:<токен>» — этот токен вместо выбранных; «skip» — пропустить накопленные проверки
+const ongTargets = a => {
+  const m = String(a || '').match(/id:(\S+)/);
+  return m ? (TS.sc ? TS.sc.tokens.filter(t => t.id === m[1]) : []) : selected();
+};
+const ongSkip = a => /(^|\s)(skip|пропуск\S*)(\s|$)/i.test(String(a || ''));
 const nameHit = (list, q, f = x => x.name) => {
   const s = String(q || '').toLowerCase();
   return list.find(x => String(f(x) || '').toLowerCase() === s) || list.find(x => smartHit(String(f(x) || ''), s));
@@ -207,6 +213,53 @@ const CMDS = [
         L = selected();
       if (!m || !L.length || !K()) return toast('Формат: /fall 10 [мягкая]; нужен выбранный токен', 'bad');
       return fallTo(L, num(String(m[1]).replace(',', '.')), /мягк|soft|вод|сен|болот/i.test(String(a)));
+    },
+  ],
+  [
+    ['stealth', 'скрытность'],
+    '/stealth [+2] — бросок Скрытности выбранных персонажей GURPS (Basic Set, с. 222): нагрузка, движение за ход быстрее Хода 1 −5, кашель — нельзя',
+    a => {
+      const G = G$.GURPS4,
+        L = selected().filter(t => chOf(t) && ['gurps4', 'avpp'].includes(chOf(t).system));
+      if (!L.length || !G || !G.stealth) return toast('Выбери токен персонажа GURPS', 'bad');
+      const m = num(String(a).trim()) || 0;
+      for (const t of L) {
+        const ch = chOf(t),
+          moved = Number(((G$.TurnAct && G$.TurnAct.ta(t)) || {}).moved) || 0,
+          S = G.stealth(ch.data, moved);
+        if (S.v == null) {
+          say(S.why.join(', '), ch.name);
+          continue;
+        }
+        const r = roll3d6(),
+          tg = S.v + m;
+        say(
+          `Скрытность: 3d6 = ${r} против ${tg} (${[...S.why, ...(m ? [`поправка ${m > 0 ? '+' : ''}${m}`] : [])].join(', ')}) — ${ok3(r, tg) ? 'успех' : 'провал'}. Против часового — Быстрое состязание с его Восприятием; против тонкого нюха −5 (решает ведущий)`,
+          ch.name
+        );
+      }
+    },
+  ],
+  [
+    ['bleed', 'кровь'],
+    '/bleed [skip] — кровотечение GURPS выбранных токенов: накопленные проверки ЗД (или одна сейчас), skip — пропустить (Basic Set, с. 420); раз в минуту по часам сцены в чат приходит запись с кнопками',
+    a => {
+      const L = ongTargets(a),
+        O = G$.Ongoing;
+      if (!L.length || !O) return toast('Выбери токен с состоянием «Кровотечение»', 'bad');
+      const n = L.filter(t => O.gurpsNow(t, 'bleeding', ongSkip(a))).length;
+      if (!n) toast('У выбранных нет кровотечения GURPS', 'bad');
+    },
+  ],
+  [
+    ['poison', 'яд'],
+    '/poison [skip] — яд GURPS выбранных токенов: накопленные циклы (или один сейчас), skip — пропустить (Basic Set, с. 437–439); цикл по часам сцены — запись с кнопками в чате',
+    a => {
+      const L = ongTargets(a),
+        O = G$.Ongoing;
+      if (!L.length || !O) return toast('Выбери токен с состоянием «Отравлен»', 'bad');
+      const n = L.filter(t => O.gurpsNow(t, 'poisoned', ongSkip(a))).length;
+      if (!n) toast('У выбранных нет яда GURPS', 'bad');
     },
   ],
   [

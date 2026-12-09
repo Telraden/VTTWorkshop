@@ -1,6 +1,9 @@
 // Действия PF2e для «Шпаргалки боя» из открытого набора системы pf2e для Foundry VTT (github.com/foundryvtt/pf2e, packs/pf2e/actions).
 // Берутся только записи под лицензией ORC из Player Core, Player Core 2 и GM Core: папка basic целиком
-// и из папки skill — действия с признаком «атака» (атаки Атлетикой). Русские имена и пересказ — свои (RU ниже), текст книги не копируется.
+// и из папки skill — действия с признаком «атака» (атаки Атлетикой). Русские имена и краткая подсказка sum — свои (RU ниже);
+// desc — полный английский текст книги (ORC) из system.description, разметка Foundry разворачивается tools/pf2-conv.js.
+// Полный русский перевод desc — app/systems/pf2e/lib/tr/actions.ru.json (кнопка «Оригинал» показывает desc).
+// Если текст из источника не получился, desc берется из прежнего actions.json (не теряется при повторном запуске).
 // Подготовка источника (один раз):
 //   git clone --depth 1 --filter=blob:none --sparse https://github.com/foundryvtt/pf2e <папка>
 //   cd <папка> && git sparse-checkout add packs/pf2e/actions
@@ -12,6 +15,7 @@ const SRC = process.argv[2] || path.join(process.env.TEMP || '/tmp', 'pf2e-src')
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'app/systems/pf2e/lib/actions.json');
 const BOOKS = /^Pathfinder (Player Core( 2)?|GM Core)$/;
+const { makeConv } = require('./pf2-conv.js');
 const TR = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/systems/pf2e/lib/ru.json'), 'utf8')).traits || {};
 // группа, русское имя, пересказ своими словами (1–2 предложения)
 const RU = {
@@ -116,7 +120,7 @@ const RU = {
   dismiss: ['magic', 'Прекратить', 'Завершить эффект, который это позволяет, — обычно целиком.'],
   'invest-an-item': [
     'magic',
-    'Настроить предмет',
+    'Вложить предмет',
     'Надевая предмет с признаком «вложение», получить его постоянные свойства. Не больше 10 предметов в день.',
   ],
   'affix-a-talisman': [
@@ -156,6 +160,40 @@ const cost = s => {
     n = s.actions.value;
   return t === 'action' ? String(n || 1) : t === 'reaction' ? 'R' : t === 'free' ? 'F' : '—';
 };
+// прежние desc — запас, если описание источника пустое или не разобрано
+let OLD = {};
+try {
+  OLD = Object.fromEntries((JSON.parse(fs.readFileSync(OUT, 'utf8')).list || []).map(x => [x.id, x.desc]));
+} catch (e) {
+  OLD = {};
+}
+// строки локализации системы (static/lang/en.json в клоне репозитория) для @Localize
+let LANG = {};
+for (const p of ['static/lang/en.json', 'lang/en.json'])
+  if (fs.existsSync(path.join(SRC, p))) LANG = JSON.parse(fs.readFileSync(path.join(SRC, p), 'utf8'));
+const warns = [];
+const C = makeConv({
+  actorWords: {},
+  warn: m => warns.push(m),
+  loc: k => {
+    const v = k.split('.').reduce((o, x) => (o ? o[x] : undefined), LANG);
+    return typeof v === 'string' ? v : null;
+  },
+  // ссылка без подписи: имя из последней части пути (slug → «Slug Name»)
+  resolveUuid: u => {
+    const m = String(u).match(/\.([^.]+)$/);
+    return m ? { name: m[1].replace(/-/g, ' ').replace(/\b[a-z]/g, c => c.toUpperCase()), html: '' } : null;
+  },
+});
+const descOf = (s, id) => {
+  let t = '';
+  try {
+    t = C.convert((s.description && s.description.value) || '', { level: 1 });
+  } catch (e) {
+    warns.push(`${id}: ${e.message}`);
+  }
+  return t || OLD[id] || '';
+};
 const out = [],
   skipped = [];
 for (const dir of ['basic', 'skill']) {
@@ -185,6 +223,7 @@ for (const dir of ['basic', 'skill']) {
       traits: tr,
       traitsRu: tr.map(t => TR[t] || t),
       sum: r[2],
+      desc: descOf(s, id),
       src: p.title.replace(/^Pathfinder /, ''),
       lic: 'ORC',
     });
@@ -197,7 +236,7 @@ fs.writeFileSync(
   JSON.stringify(
     {
       _note:
-        'Действия PF2e из Pathfinder Player Core и GM Core (Paizo Inc., лицензия ORC) по набору системы pf2e для Foundry VTT (packs/pf2e/actions). Пересказ свой. Собрано tools/pf2-actions-import.js.',
+        'Действия PF2e из Pathfinder Player Core и GM Core (Paizo Inc., лицензия ORC) по набору системы pf2e для Foundry VTT (packs/pf2e/actions). desc — текст книги (ORC), sum — своя краткая подсказка; перевод desc — lib/tr/actions.ru.json. Собрано tools/pf2-actions-import.js.',
       groups: { move: 'Основные', spec: 'Особые случаи', ath: 'Атаки Атлетикой', magic: 'Магия и предметы' },
       list: out,
     },
@@ -206,4 +245,5 @@ fs.writeFileSync(
   ) + '\n'
 );
 console.log(`записано ${out.length} действий → ${path.relative(ROOT, OUT)}`);
+if (warns.length) console.log('разметка:\n  ' + warns.slice(0, 30).join('\n  '));
 if (skipped.length) console.log('пропущено:\n  ' + skipped.join('\n  '));

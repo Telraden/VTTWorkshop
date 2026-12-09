@@ -253,12 +253,30 @@ import { G$ } from './reg.js';
       a.click();
       return name;
     },
-    // книга правил открывается только в приложении: браузеру файл с диска недоступен
+    // книга правил открывается только в приложении: браузеру файл с диска недоступен. Адрес http(s) (проверки)
+    // открывается новой вкладкой; последний вызов запоминается в api.bookLast
     async bookPick() {
       return null;
     },
-    async bookOpen() {
-      return false;
+    async bookPickDir() {
+      return null;
+    },
+    async bookExists(file) {
+      return /^(https?|blob):/i.test(String(file || ''));
+    },
+    // статья книги: в браузере PDF с диска не читается. Проверки (spx1) подставляют window.vttBookArticle — извлечение
+    // тем же book-text.js на стороне Node
+    async bookArticle(q) {
+      return typeof window.vttBookArticle === 'function' ? window.vttBookArticle(q) : null;
+    },
+    async bookArticles(list) {
+      return typeof window.vttBookArticles === 'function' ? window.vttBookArticles(list) : {};
+    },
+    async bookOpen(file, page) {
+      this.bookLast = { file, page };
+      if (!/^(https?|blob):/i.test(String(file || ''))) return false;
+      window.open(String(file).split('#')[0] + '#page=' + Math.max(1, Math.round(Number(page) || 1)), '_blank');
+      return true;
     },
     async saveText(name, text) {
       const a = document.createElement('a');

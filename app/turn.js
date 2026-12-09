@@ -47,17 +47,25 @@ function notes(t, sc = TS.sc) {
     let s = d.name + (c.n && d.max ? ' ' + c.n : '');
     if (c.id === 'concentration') s = 'Концентрация: заклинание поддерживается';
     if (c.rounds > 0) s += c.rounds === 1 ? ' — последний раунд, закончится с началом следующего' : ` — осталось раундов: ${c.rounds}`;
-    if (G$.Conds.ongoing(c.id)) s += c.dmg ? ` — каждый ход ${c.dmg}${c.dtype ? ' ' + c.dtype : ''}` : ' — действует каждый ход';
+    // GURPS: кровотечение без формулы — раз в минуту, яд с интервалом — по циклам (ongoing.js, по часам сцены)
+    if (eng === 'gurps4' && c.id === 'bleeding' && !c.dmg) s += ` — бросок ЗД раз в минуту (без потерь подряд: ${Number(c.dry) || 0} из 3)`;
+    else if (eng === 'gurps4' && c.id === 'poisoned' && Number(c.pint) > 0)
+      s += ` — цикл яда${c.dmg ? ' ' + c.dmg : ''}${Number(c.pcyc) > 0 ? `, осталось циклов: ${c.pcyc}` : ''}`;
+    else if (G$.Conds.ongoing(c.id)) s += c.dmg ? ` — каждый ход ${c.dmg}${c.dtype ? ' ' + c.dtype : ''}` : ' — действует каждый ход';
+    // Крадется (Basic Set, с. 222): уровень Скрытности с нагрузкой; быстрее Хода 1 — еще −5
+    if (eng === 'gurps4' && c.id === 'sneaking' && ch && G$.GURPS4 && G$.GURPS4.stealth) {
+      const S = G$.GURPS4.stealth(ch.data, 0);
+      s += S.v == null ? ': ' + S.why.join(', ') : `: Скрытность ${S.v} (${S.why.join(', ')}); быстрее Хода 1 — −5, команда /stealth`;
+    }
     out.push([s, c.rounds === 1 || G$.Conds.ongoing(c.id) || c.id === 'concentration']);
   }
   // PF2: сколько действий в этот ход (3, +1 при «Ускорен», минус «Замедлен» и «Оглушен» со значением)
-  if (eng === 'pf2e') {
-    const val = id => {
-        const c = G$.Conds.get(h).find(x => x.id === id);
-        return c ? Number(c.n) || 1 : 0;
-      },
-      n = Math.max(0, 3 + (val('quickened') ? 1 : 0) - val('slowed') - val('stunned'));
-    out.unshift([`Действий в этот ход: ${n}`, n < 3]);
+  // в начале хода учет уже посчитан (turn-act.js: оглушение засчитывается в замедление); иначе — план по состояниям
+  if (eng === 'pf2e' && G$.TurnAct) {
+    const A = G$.TurnAct.ta(t),
+      P = A.acts !== undefined ? { acts: A.actMax, why: A.actWhy ? [A.actWhy] : [], react: A.react !== false } : G$.TurnAct.pf2Plan(h),
+      n = P.acts;
+    out.unshift([`Действий в этот ход: ${n}${P.why.length ? ' (' + P.why.join(', ') + ')' : ''}${P.react ? '' : ', без реакции'}`, n < 3]);
   }
   if (t.reload && t.reload.left > 0) out.push([`Перезарядка: осталось ходов — ${t.reload.left}`, true]);
   // боезапас: оружие, к которому привязан магазин
@@ -316,6 +324,8 @@ function timePassAll(sc, min) {
       if (ch) api.charSave(ch);
     }
   });
+  // GURPS: минуты кровотечения и циклы яда, что прошли по часам сцены (ongoing.js)
+  if (min > 0) Ongoing.gurpsClock(sc, sc.wmin);
   return any;
 }
 // пропуск времени (+10 мин, путешествие, отдых, «После боя»): событие шины timePass { min }

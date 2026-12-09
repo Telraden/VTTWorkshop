@@ -313,7 +313,19 @@ function card(m) {
   const badge =
     (m.kind === 'w' ? `<span class="ch-vis gm">шепот${m.to ? ': ' + esc(m.to) : ''}</span>` : '') +
     (m.kind === 'ooc' ? '<span class="ch-vis">вне игры</span>' : '');
-  return HTM`<li class="ch-m ${cls}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, badge)}<div class="ch-txt">${m.kind === 'me' ? `<i>${esc(m.who)} ${esc(m.text)}</i>` : esc(m.text)}</div></li>`;
+  return HTM`<li class="ch-m ${cls}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, badge)}<div class="ch-txt">${m.kind === 'me' ? `<i>${esc(m.who)} ${esc(m.text)}</i>` : esc(m.text)}</div>${cmdBtns(m)}</li>`;
+}
+// кнопки системной записи (ongoing.js: «Бросок ЗД», «Пропустить»): каждая выполняет команду чата; после нажатия — итог вместо кнопок
+function cmdBtns(m) {
+  if (m.kind !== 'sys' || !Array.isArray(m.btns) || !m.btns.length) return '';
+  if (m.btnDone) return `<div class="ch-act"><small class="muted">${esc(m.btnDone)}</small></div>`;
+  return `<div class="ch-act">${m.btns
+    .slice(0, 4)
+    .map(
+      b =>
+        `<button type="button" class="btn ghost sm" data-chcmd="${esc(String(b.cmd || ''))}" data-chcmdm="${esc(m.id)}">${esc(String(b.label || ''))}</button>`
+    )
+    .join('')}</div>`;
 }
 async function speakers() {
   // игрок в сетевой игре говорит только от своего персонажа (ведущий подставит то же имя у себя)
@@ -630,6 +642,19 @@ document.addEventListener('click', e => {
       persist();
       if (open) draw(true);
     }
+    return;
+  }
+  const cb = e.target.closest('[data-chcmd]');
+  if (cb) {
+    const m = (msgs || []).find(x => x.id === cb.dataset.chcmdm);
+    if (!m || m.btnDone || !G$.Commands) return;
+    m.btnDone = 'Выбрано: ' + cb.textContent.trim();
+    persist();
+    // кнопки уходят и там, где лента не перерисовывается целиком
+    const box = cb.closest('.ch-act');
+    if (box) box.innerHTML = `<small class="muted">${esc(m.btnDone)}</small>`;
+    if (open) draw(true);
+    G$.Commands.run(cb.dataset.chcmd);
     return;
   }
   const rv = e.target.closest('[data-chrev]');

@@ -2,6 +2,7 @@ import { $, $$, HTM, esc, h, icon, toast } from './util.js';
 import { reg } from './reg.js';
 import { Rules } from './rules.js';
 import { Sheet } from './sheet.js';
+import { trAlt, trEntry, trHtml } from './tr-view.js';
 // Общие обработчики интерфейса: высота верхней строки, значки у действий, ярлыки в шапке листа, всплывающие описания,
 // меню вкладок листа и сворачивание блоков, ввод числа в счетчик. Не зависят от системы и экрана.
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js: приложение передает свои имена одним объектом.
@@ -95,13 +96,21 @@ function makeInfo(state) {
       text = String(e.text || '')
         .split('\n')
         .filter(p => p.trim());
-    return HTM`<div class="ipop-h"><div><b>${esc(e.name)}</b>${e.alt ? `<small${enLang(e.alt)}>${esc(e.alt)}</small>` : ''}</div>\
+    // D&D и PF2e: перевод описания с кнопкой «Оригинал» и русское имя подписью (tr-view.js)
+    const alt = trAlt(e),
+      para = t =>
+        String(t || '')
+          .split('\n')
+          .filter(p => p.trim())
+          .map(p => `<p>${esc(p)}</p>`)
+          .join('');
+    return HTM`<div class="ipop-h"><div><b>${esc(e.name)}</b>${alt ? `<small${enLang(alt)}>${esc(alt)}</small>` : ''}</div>\
       <button type="button" class="x" data-ipx="1" title="Закрыть">${icon('close')}</button></div>\
       <div class="ipop-b"><p class="ipop-k">${esc(Rules.TYPES[e.type] || e.type || '')}${e.packName ? ' · ' + esc(e.packName) : ''}</p>${
         props.length
           ? `<table class="ipop-t">${props.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(Rules.catRu ? (k === 'Категория' ? String(v).split(' | ').map(Rules.catRu).join(', ') : v) : v)}</td></tr>`).join('')}</table>`
           : ''
-      }${text.map(p => `<p>${esc(p)}</p>`).join('')}${tables
+      }${trHtml(trEntry(e), e.text, para)}${tables
         .map(
           t =>
             `<h5>${esc(t.title)}</h5><table class="ipop-t ipop-w"><tr>${t.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${t.rows

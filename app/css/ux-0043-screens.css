@@ -374,7 +374,8 @@ div.fact {
   min-width: 0;
 }
 
-/* закрепленная строка листа (имя, ЕЖ, броски) — в один ряд; броски прокручиваются вбок */
+/* закрепленная строка листа (имя, ЕЖ, броски) — в один ряд; броски, если не влезают, переносятся второй строкой
+   (выравнивание вправо; прокрутки нет — при justify-content: flex-end переполнение уходило влево и первый бросок обрезался) */
 @media (min-width: 761px) {
   .shead {
     flex-wrap: nowrap;
@@ -389,12 +390,12 @@ div.fact {
   }
   .shead > .sh-rl {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     flex: 1 1 auto;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    overflow: visible;
     justify-content: flex-end;
+    row-gap: 0.25rem;
   }
   .shead > .sh-rl > * {
     flex: none;
@@ -550,13 +551,18 @@ div.fact {
 
 /* шапка листа на 1181–1600 px: кнопки листа значками (как уже на ≤1180), вкладки тоже, «Проверка правил» —
    значок с числом замечаний (подпись в title и для чтения с экрана остается); у логотипа на листе нет надписи;
-   хвост «до уровня …» у счетчика опыта скрыт; если и так не влезает — строка прокручивается, а не обрезается */
+   хвост «до уровня …» у счетчика опыта скрыт; если и так не влезает — кнопки переносятся второй строкой (0.043b; раньше
+   строка прокручивалась вбок и часть кнопок на 1181–1300 px была не видна) */
 @media (min-width: 1181px) and (max-width: 1600px) {
   #topAct .btn.f-ic,
   #topAct .tab {
     font-size: 0;
     gap: 0;
     padding: 0.4rem 0.55rem;
+  }
+  /* вкладки-значки чуть уже: на 1440 строка листа FoM2 помещалась впритык и переносилась из-за долей пикселя */
+  #topAct .tab {
+    padding: 0.4rem 0.45rem;
   }
   #topAct .btn.f-ic .i,
   #topAct .tab .i {
@@ -578,14 +584,38 @@ div.fact {
     display: none;
   }
 }
-#topAct {
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-#topAct::-webkit-scrollbar {
-  display: none;
+@media (min-width: 761px) {
+  #topAct {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow: visible;
+    row-gap: 0.25rem;
+  }
 }
 #topAct > * {
   flex: none;
+}
+
+/* 0.043b: одна высота однострочных полей на всех экранах — переменные из assets/tokens/layout.css:
+   --ctl-h (обычные поля и кнопки), --ctl-h-sm (плотные таблицы и панели листа и стола), --ctl-h-xs (мелкие поля поверх карты).
+   Вес правила — как у простого «input»: правила экранов с классами его перекрывают и задают плотную высоту той же переменной */
+input:where(:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset'], [type='hidden'])),
+select:where(:not([multiple], [size])) {
+  height: var(--ctl-h);
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.4;
+}
+
+/* 0.043b: главная кнопка (.btn без ghost и danger) — везде цвет акцента приложения, в том числе на листе и в шпаргалке
+   (раньше на листе бралась тема листа). Рамка подмешивает цвет текста экрана: кнопка видна и на фоне листа другой яркости */
+.btn:where(:not(.ghost, .danger)) {
+  background: var(--c-turquoise);
+  border-color: color-mix(in srgb, var(--c-turquoise) 55%, var(--tx));
+  color: var(--c-on-accent);
+}
+.btn:where(:not(.ghost, .danger)):hover:not(:disabled) {
+  background: var(--c-turquoise-strong);
+  border-color: color-mix(in srgb, var(--c-turquoise-strong) 55%, var(--tx));
 }

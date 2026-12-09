@@ -23,11 +23,16 @@ const saveGeo = () => {
   if (window.api && api.kvSet) api.kvSet('lore-win', geo);
 };
 let geoT = 0;
+// откуда открыли окно: после закрытия фокус возвращается туда (кнопка «Новая запись», строка журнала), а не на body
+let opener = null;
 function close() {
   const w = win();
   if (!w) return;
   saveGeo();
+  const back = w.contains(document.activeElement) || document.activeElement === document.body ? opener : null;
   w.remove();
+  opener = null;
+  if (back && back.isConnected && back.focus) back.focus();
 }
 function draw(w, B, p) {
   const cats = [
@@ -45,7 +50,7 @@ function draw(w, B, p) {
       <datalist id="lw-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>\
       <label class="chk small"><input type="checkbox" data-lwp${p.gm ? '' : ' checked'}><span>Показывать игрокам (иначе только ведущему)</span></label>\
       <div class="lr-ed tx-ed lw-ed" contenteditable="true" spellcheck="true" lang="ru" data-lwe>${Secrets.expand(p, 'edit') || '<p></p>'}</div>\
-      <p class="muted small">Ссылка на страницу: [[Название]] или [[Название|текст]]. Сохраняется сразу.</p>`;
+      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. Сохраняется сразу.</p>`;
   const ed = w.querySelector('[data-lwe]');
   ed.addEventListener('input', () => {
     Secrets.store(p, ed);
@@ -74,6 +79,8 @@ async function open(o = {}) {
     if (!p) return toast('Запись не найдена', 'bad');
   }
   let w = win();
+  const ae = document.activeElement;
+  if (ae && ae !== document.body && !(w && w.contains(ae))) opener = ae;
   if (!w) {
     w = document.createElement('section');
     w.className = 'qwin lw-win';

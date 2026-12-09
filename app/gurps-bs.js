@@ -390,7 +390,13 @@ const SPELL_FIX = [
     pre: () => any([sp('major healing'), sp('restore', 2, 'contains'), all([sp('relieve paralysis'), sp('restore', 1, 'contains')])]),
   },
   { name: 'See Plant Health', pre: () => all([]) }, // Plant Spells: базовое заклинание без требований
+  // M46: Borrow Language и три языка — устная речь (Gift of Tongues) или письменность (Gift of Letters) на уровне
+  // «с акцентом» или лучше; в GCS — только один такой язык
+  { name: 'Gift of Tongues', pre: () => all([sp('borrow language'), lang('Spoken', 3)]) },
+  { name: 'Gift of Letters', pre: () => all([sp('borrow language'), lang('Written', 3)]) },
 ];
+// счетное требование языков: черты «Language: …» с модификатором Spoken/Written уровня Accented или Native (проверка — gurps-rules.js)
+const lang = (mode, n) => ({ type: 'lang_prereq', mode, levels: ['Accented', 'Native'], quantity: { compare: 'at_least', qualifier: n } });
 const sp = (q, n = 1, c = 'is') => ({
   type: 'spell_prereq',
   sub_type: 'name',

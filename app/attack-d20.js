@@ -1,6 +1,7 @@
 // Атака D&D 5.5e и PF2e и атака FoM2 по цели на столе (вынесено из attack.js без изменения поведения).
 // c — контекст атаки (токены, персонажи, оружие, журнал L, общее состояние s), h — помощники стола.
 import { G$ } from './reg.js';
+import { TS } from './table-state.js';
 import { HTM, sfxShare, sign } from './util.js';
 import { Conds } from './conds.js';
 import { LightFx } from './light-fx.js';
@@ -45,6 +46,15 @@ export function d20Strike(c) {
     MC = t.tcov ? null : mapCover(t, g, CK),
     covK = t.tcov || (MC && MC.k) || 'none';
   if (covK === 'total') return { refused: `${nm}: за полным укрытием — атаковать нельзя (или выбери укрытие вручную)` };
+  // PF2e, бой по ходам (turn-act.js): удар в свой ход — одно действие, удар с отметкой «Реакция» — реакция раунда
+  const TA = a.kind === 'pf2' ? G$.TurnAct : null,
+    C0 = TS.sc && TS.sc.combat,
+    A0 = TA ? TA.ta(t) : {};
+  if (TA && t.tnomap && A0.react === false) return { refused: `${nm}: реакция в этом раунде уже потрачена` };
+  if (TA && !t.tnomap && C0 && C0.on && C0.active === t.id && A0.acts !== undefined && A0.acts < 1)
+    return { refused: `${nm}: действий в этом ходу не осталось (было ${A0.actMax}${A0.actWhy ? ': ' + A0.actWhy : ''})` };
+  if (TA && t.tnomap) TA.useReact(t);
+  else if (TA && C0 && C0.on && C0.active === t.id) TA.spend(t, 1);
   const cov = (D20COVER[CK].list.find(x => x[0] === covK) || [])[2] || 0,
     flBy = a.kind === 'pf2' && !a.ranged && !t.tflank ? mapFlank(t, g, !!a.reach) : null,
     // фланг дает цели «застигнут врасплох»; если это состояние уже стоит (оно в КД персонажа), второй раз не вычитается

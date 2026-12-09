@@ -1,6 +1,7 @@
 // Выбор стартовых заклинаний и тотема АвПП окном (мастер создания, шаг «Концепция»):
 // - заклинание «на выбор» — весь список класса по школам, поиск, уровень при одном очке, цена и требования (с Дарованной силой
 //   или Магичностью персонажа); недоступные показаны серыми с причиной;
+// - набор стартовых заклинаний (Путь жреца, набор мага) — карточки наборов со списком заклинаний;
 // - тотем посвящения — четыре стихии, у каждой один начальный тотем (`rules.startTotem` в данных сеттинга); остальные
 //   тотемы стихии показаны списком «изучаются позже».
 // VTT Workshop © Sardor Isakhodjaev
@@ -44,13 +45,53 @@ function totemModal(o) {
     done(b.dataset.avpV);
   });
 }
+// набор стартовых заклинаний на выбор (Путь жреца, набор мага): карточки наборов с заклинаниями и описаниями
+// o: { S, K (класс), cur (индекс набора), done(index) }
+function setModal(o) {
+  const { S, K, done } = o,
+    R = G$.Rules,
+    sets = (K.spells || []).map((x, i) => [x, i]).filter(([x], i) => x.alt || (i === 0 && (K.spells || []).some(y => y.alt))),
+    cur = String(o.cur || (sets[0] ? sets[0][1] : 0)),
+    lib = (S.lib || {}).spells || [],
+    ru = n => {
+      const s = lib.find(x => x.name === n);
+      return s && G$.GURPS4 && G$.GURPS4.ruName ? G$.GURPS4.ruName(S, 'p', s) : '';
+    };
+  const cards = sets
+    .map(([x, i]) => {
+      const title = x.title || x.text.split(':')[0];
+      const rows = (x.list || [])
+        .map(
+          l =>
+            `<li><b>${esc(l.name || ru(l.en) || l.en || '')}</b>${l.en ? ` <i>(${esc(l.en)})</i>` : ''}${l.text ? ` — ${esc(l.text)}` : ''}</li>`
+        )
+        .join('');
+      return HTM`<section class="avp-card${String(i) === cur ? ' on' : ''}" data-avp-set="${i}"><h3>${esc(title)}</h3>\
+        <p class="small muted">${esc(x.text)} [${x.pts}]</p>${rows ? `<ul class="small">${rows}</ul>` : ''}\
+        <button type="button" class="btn" data-avp-s="${i}">${String(i) === cur ? 'Выбрано' : 'Выбрать'}</button></section>`;
+    })
+    .join('');
+  const box = R.modal(
+    HTM`<h2>Набор заклинаний: ${esc(K.name)}</h2><p class="small muted">Стартовые заклинания класса по путеводителю: один набор на выбор.</p><div class="avp-grid">${cards}</div>`,
+    'wide avp'
+  );
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-avp-s]');
+    if (!b) return;
+    const m = box.closest('#mdl');
+    if (m) m.remove();
+    done(b.dataset.avpS);
+  });
+}
 function spellModal(o) {
   if (!G$.SpellBrowse) return;
   G$.SpellBrowse.open({ S: o.S, d: o.d, mode: 'pick', set: o.set, cur: o.cur, done: o.done, title: 'Заклинание на выбор' });
 }
-// o: { S, d, set, cur, done(value) }
+// o: { S, d, set, cur, done(value) } — заклинание или тотем; o: { S, K, cur, done(index) } — набор заклинаний класса
 function open(o) {
-  if (!G$.Rules || !G$.Rules.modal || !o || !o.set) return;
+  if (!G$.Rules || !G$.Rules.modal || !o) return;
+  if (o.K) return setModal(o);
+  if (!o.set) return;
   return o.set.choose === 'totem' ? totemModal(o) : spellModal(o);
 }
 // подпись на кнопке мастера: что выбрано

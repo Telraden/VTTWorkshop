@@ -78,10 +78,19 @@ function makeAttack(T) {
       if (A.retreat) P.push('отступление использовано');
     } else if (ch.system === 'pf2e') {
       const n = Number(A.atk) || 0;
+      // действия и реакция (turn-act.js): удар в свой ход тратит действие сам, кнопки — для других действий
+      if (A.acts !== undefined)
+        P.push(
+          `действий ${A.acts} из ${A.actMax}${A.actWhy ? ' (' + A.actWhy + ')' : ''}, реакция ${A.react === false ? 'потрачена' : 'есть'}`
+        );
       P.push(`ударов ${n}${n ? '' : ' (первый без штрафа)'}`);
     }
+    const btn =
+      ch.system === 'pf2e' && A.acts !== undefined
+        ? ' <button type="button" class="btn ghost sm" data-tact="-1" title="Потрачено действие (шаг, взаимодействие, заклинание…)">−1 действие</button><button type="button" class="btn ghost sm" data-tact="1" title="Вернуть действие">+1</button><button type="button" class="btn ghost sm" data-tact="react" title="Реакция потрачена или возвращена">Реакция</button>'
+        : '';
     return P.length
-      ? `<p class="small tb-turnrem" title="Учет хода: сбрасывается в начале хода токена"><b>Ход:</b> ${esc(P.join('; '))}.</p>`
+      ? `<p class="small tb-turnrem" title="Учет хода: сбрасывается в начале хода токена"><b>Ход:</b> ${esc(P.join('; '))}.${btn}</p>`
       : '';
   }
   const { ammoLines, reloadDone, fastDraw, swapMag } = makeAmmo({ gurpsTok, panel, save, draw });
@@ -182,6 +191,8 @@ function makeAttack(T) {
     const snapG = () =>
         gch ? JSON.stringify(gch.data) : JSON.stringify({ hp: g.hp ? g.hp.v : null, conds: g.conds || [], x: g.x, y: g.y, farm: g.farm }),
       g0 = snapG(),
+      // учет хода атакующего до атаки (turn-act.js): отмена возвращает потраченное действие, реакцию и счет ударов
+      ta0 = G$.TurnAct ? { ...G$.TurnAct.ta(t) } : null,
       hp0 = g.hp ? g.hp.v : undefined,
       conds0 = JSON.stringify(g.conds || []);
     // атака не состоялась — модификаторы возвращаются в корзину
@@ -214,6 +225,11 @@ function makeAttack(T) {
       a.kind === 'gurps' && NO_ATK.includes(t.man || '') && !opt.second ? `Внимание: маневр «${MAN[t.man][0]}» не предполагает атаки.` : '';
     if (a.kind === 'gurps' && (Conds.has(ch.data, 'stun') || Conds.has(ch.data, 'mstun')))
       return refuse(`${ch.name}: оглушен — только «Ничего не делать». Сними состояние броском на листе`);
+    // прижатый беспомощен: маневры, требующие движения, невозможны (Basic Set, с. 370)
+    if (a.kind === 'gurps' && Conds.has(ch.data, 'pinned'))
+      return refuse(
+        `${ch.name}: прижат — беспомощен, атаковать нельзя (с. 370). Вырваться — Быстрое состязание СЛ раз в 10 секунд, держащий +10 двумя руками или +5 одной (с. 371)`
+      );
     // D&D и PF2: в этих состояниях действовать нельзя (недееспособен, парализован, окаменел, оглушен, без сознания)
     if (a.kind !== 'gurps' && !opt.second) {
       const bad = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'].find(id => Conds.has(ch.data, id));
@@ -330,6 +346,15 @@ function makeAttack(T) {
       ammo: ammoUsed,
       pos: kbMove,
     };
+    if (ta0) {
+      const ta1 = G$.TurnAct.ta(t),
+        d = {
+          atk: (Number(ta1.atk) || 0) - (Number(ta0.atk) || 0),
+          acts: ta0.acts !== undefined && ta1.acts !== undefined ? ta0.acts - ta1.acts : 0,
+          react: ta0.react !== false && ta1.react === false,
+        };
+      if (d.atk || d.acts || d.react) rec.ta = { tok: t.id, ...d };
+    }
     // FoM2: исходное состояние цели запоминается всегда — итог можно пересчитать после призыва аспектов и брони
     if (fRec) {
       rec.f = fRec;

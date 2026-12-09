@@ -22,7 +22,11 @@ import {
 // VTT Workshop © Sardor Isakhodjaev
 function initSide({ state, go, render, TABS }) {
   let mode = '', // '' | 'char' | 'look' | 'info'
-    info = null;
+    info = null,
+    // «Оформление листа»: открытая вкладка и выбранные наборы (помнятся между запусками)
+    lookTab = localStorage.getItem('vtt.lookTab') || 'bg',
+    bgSet = '',
+    thSet = '';
   const el = () => $('#chSide');
   const close = () => {
     const x = el();
@@ -34,15 +38,18 @@ function initSide({ state, go, render, TABS }) {
     await api.charSave(c());
     if (redraw) draw();
   };
-  const sw = t =>
-    HTM`<button type="button" class="theme${(c().theme || 'sea-night') === t.id ? ' on' : ''}" data-sdtheme="${t.id}" data-sheet="${sheetTheme(t.id)}"${
+  // карточка схемы с превью: фон листа, блок с заголовком и текстом, кнопка акцента — в цветах самой схемы
+  const card = t =>
+    HTM`<button type="button" class="chs-card${(c().theme || 'sea-night') === t.id ? ' on' : ''}" data-sdtheme="${t.id}" data-sheet="${sheetTheme(t.id)}" aria-pressed="${
+      (c().theme || 'sea-night') === t.id
+    }"${
       t.colors
         ? ` style="${Object.entries(t.colors)
             .filter(([k]) => SH_KEYS.some(x => x[0] === k))
             .map(([k, v]) => `--sh-${k}:${v}`)
             .join(';')}"`
         : ''
-    }><span class="sw"></span>${esc(t.name)}</button>`;
+    }><span class="tp" aria-hidden="true"><span class="tp-b"><i class="tp-h"></i><i class="tp-t"></i><i class="tp-t s"></i></span><i class="tp-a"></i></span><span class="tn">${esc(t.name)}</span></button>`;
   const head = (title, back) =>
     HTM`<div class="chs-top">${back ? `<button type="button" class="x" data-sdgo="char" title="Назад к панели персонажа">${icon('u-chevron-left')}</button>` : ''}<b>${esc(
       title
@@ -65,38 +72,66 @@ function initSide({ state, go, render, TABS }) {
         ].filter(g => g[1].length);
       // «Авто» — картина по классу и расе (GURPS и АвПП): у этих систем фон ставится сам, пока не выбран другой
       const auto = /gurps|avpp/.test(String(ch.system || ''));
-      return HTM`${head('Оформление листа', true)}<div class="chs-body">
-        <h4>Фон листа</h4><div class="chs-bgs">${
-          auto
-            ? `<button type="button" class="chs-bg${!ch.bg && !ch.bgOff ? ' on' : ''}" data-sdbg="auto" title="Картина по классу и расе персонажа"><span>Авто</span></button>`
-            : ''
-        }<button type="button" class="chs-bg${!ch.bg && (ch.bgOff || !auto) ? ' on' : ''}" data-sdbg="" title="Без фона"><span>Нет</span></button>${BACKDROPS.map(
-          b =>
-            `<button type="button" class="chs-bg${ch.bg === 'g:' + b.id ? ' on' : ''}" data-sdbg="g:${b.id}" style="background:${b.css}" title="${esc(b.name)}"><span>${esc(b.name)}</span></button>`
-        ).join('')}${
-          ch.bg && !String(ch.bg).startsWith('g:') && !SHEET_ART.some(a => a.src === ch.bg)
-            ? `<button type="button" class="chs-bg on" style="background:${esc(bgCss(ch.bg))}" title="Своя картинка"><span>Своя</span></button>`
-            : ''
-        }</div>
-        ${['Классы', 'Народы']
-          .map(
-            g =>
-              `<h4>${g === 'Классы' ? 'АвПП: классы' : 'АвПП: расы'}</h4><div class="chs-bgs chs-art">${SHEET_ART.filter(a => a.group === g)
-                .map(
-                  a =>
-                    `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.thumb || a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
-                )
-                .join('')}</div>`
-          )
-          .join('')}
+      // две вкладки вместо длинного списка: «Фон» и «Цвета»; набор выбирается списком, внутри — плитки с превью
+      const tab = lookTab === 'colors' ? 'colors' : 'bg';
+      const tabsHtml = `<div class="chs-tabs" role="tablist">${[
+        ['bg', 'Фон'],
+        ['colors', 'Цвета'],
+      ]
+        .map(
+          ([k, n]) =>
+            `<button type="button" role="tab" data-sdlook="${k}" aria-selected="${tab === k}"${tab === k ? ' class="on"' : ''}>${n}</button>`
+        )
+        .join('')}</div>`;
+      const sel = (key, opts, cur) =>
+        `<label class="f chs-set">Набор<select data-${key}="1">${opts
+          .map(([v, n]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(n)}</option>`)
+          .join('')}</select></label>`;
+      if (tab === 'colors') {
+        const curT = ch.theme || 'sea-night',
+          g = grp.find(x => x[0] === thSet) || grp.find(x => x[1].some(t => t.id === curT)) || grp[0];
+        return HTM`${head('Оформление листа', true)}<div class="chs-body">${tabsHtml}
+          ${sel(
+            'sdthset',
+            grp.map(x => [x[0], `${x[0]} (${x[1].length})`]),
+            g[0]
+          )}
+          <div class="chs-cards">${g[1].map(card).join('')}</div>
+          <p class="small muted">Свои цвета и шрифты — во вкладке «Экспорт», раздел «Оформление».</p></div>`;
+      }
+      const sets = [['base', 'Основные']].concat(
+          ['Классы', 'Народы'].filter(x => SHEET_ART.some(a => a.group === x)).map(x => [x, x === 'Классы' ? 'АвПП: классы' : 'АвПП: расы'])
+        ),
+        curSet = bgSet && sets.some(x => x[0] === bgSet) ? bgSet : (SHEET_ART.find(a => a.src === ch.bg) || {}).group || 'base';
+      const tiles =
+        curSet === 'base'
+          ? (auto
+              ? `<button type="button" class="chs-bg${!ch.bg && !ch.bgOff ? ' on' : ''}" data-sdbg="auto" title="Картина по классу и расе персонажа"><span>Авто</span></button>`
+              : '') +
+            `<button type="button" class="chs-bg${!ch.bg && (ch.bgOff || !auto) ? ' on' : ''}" data-sdbg="" title="Без фона"><span>Нет</span></button>` +
+            BACKDROPS.map(
+              b =>
+                `<button type="button" class="chs-bg${ch.bg === 'g:' + b.id ? ' on' : ''}" data-sdbg="g:${b.id}" style="background:${b.css}" title="${esc(b.name)}"><span>${esc(b.name)}</span></button>`
+            ).join('') +
+            (ch.bg && !String(ch.bg).startsWith('g:') && !SHEET_ART.some(a => a.src === ch.bg)
+              ? `<button type="button" class="chs-bg on" style="background:${esc(bgCss(ch.bg))}" title="Своя картинка"><span>Своя</span></button>`
+              : '')
+          : SHEET_ART.filter(a => a.group === curSet)
+              .map(
+                a =>
+                  `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.thumb || a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
+              )
+              .join('');
+      return HTM`${head('Оформление листа', true)}<div class="chs-body">${tabsHtml}
+        ${palRow(ch, auto)}
+        ${sets.length > 1 ? sel('sdbgset', sets, curSet) : ''}
+        <div class="chs-bgs${curSet === 'base' ? '' : ' chs-art'}">${tiles}</div>
         <div class="row gap"><button type="button" class="btn ghost sm" data-sdbgpick="1">${icon('u-builder-token')}Своя картинка</button></div>
         ${
           ch.bg
             ? `<label class="f chs-dim">Затемнение фона<input type="range" min="0" max="0.9" step="0.05" data-sddim="1" value="${ch.bgDim == null ? 0.4 : ch.bgDim}"></label>`
             : ''
-        }
-        ${grp.map(([n, l]) => `<h4>Схема: ${n}</h4><div class="themes chs-th">${l.map(sw).join('')}</div>`).join('')}
-        <p class="small muted">Свои цвета и шрифты — во вкладке «Экспорт», раздел «Оформление».</p></div>`;
+        }</div>`;
     }
     const tabs = TABS.filter(t => t[0] !== 'sheet');
     return HTM`${head('Персонаж', false)}<div class="chs-body">
@@ -125,28 +160,13 @@ function initSide({ state, go, render, TABS }) {
     mode = m;
     draw();
   };
-  // мелкий попап у плитки фона: палитра «Оригинал» или «Холодная»
-  const palOff = e => {
-    const m = document.getElementById('chsPal');
-    if (m && !m.contains(e.target)) palClose();
-  };
-  function palClose() {
-    const m = document.getElementById('chsPal');
-    if (m) m.remove();
-    document.removeEventListener('pointerdown', palOff, true);
-  }
-  function palPop(tile) {
-    palClose();
-    if (!tile || !c()) return;
-    const r = tile.getBoundingClientRect(),
-      cur = c().bgPal === 'cold' ? 'cold' : '',
-      m = h(
-        `<div id="chsPal" class="chs-pal" role="group" aria-label="Палитра фона"><small>Палитра</small><button type="button" data-sdpal=""${cur ? '' : ' class="on"'}>Оригинал</button><button type="button" data-sdpal="cold"${cur ? ' class="on"' : ''}>Холодная</button></div>`
-      );
-    document.body.append(m);
-    m.style.left = Math.max(8, Math.min(r.left, innerWidth - 220)) + 'px';
-    m.style.top = Math.min(r.bottom + 6, innerHeight - 52) + 'px';
-    setTimeout(() => document.addEventListener('pointerdown', palOff, true), 0);
+  // палитра картинки фона («Оригинал» или наш «Холодная») — строка в панели «Оформление листа» под заголовком «Фон листа»;
+  // видна, когда фон — картинка (своя из набора или «Авто» по классу и расе), у градиентов и «Нет» ее нет
+  function palRow(ch, auto) {
+    const pic = (ch.bg && !String(ch.bg).startsWith('g:')) || (auto && !ch.bg && !ch.bgOff);
+    if (!pic) return '';
+    const cold = ch.bgPal === 'cold';
+    return `<div class="chs-pal" role="group" aria-label="Палитра фона"><small>Палитра</small><button type="button" data-sdpal="" aria-pressed="${!cold}"${cold ? '' : ' class="on"'}>Оригинал</button><button type="button" data-sdpal="cold" aria-pressed="${cold}"${cold ? ' class="on"' : ''}>Холодная</button></div>`;
   }
   document.addEventListener('click', async e => {
     const t = e.target;
@@ -154,9 +174,9 @@ function initSide({ state, go, render, TABS }) {
       const b = t.closest('[data-sdpal]');
       c().bgPal = b.dataset.sdpal === 'cold' ? 'cold' : undefined;
       setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
-      palClose();
       await save();
-      return render();
+      await render();
+      return draw();
     }
     if (!t.closest) return;
     // портрет в шапке листа
@@ -188,6 +208,13 @@ function initSide({ state, go, render, TABS }) {
     const ds = b.dataset;
     if (ds.sdx) return close();
     if (ds.sdgo) return open(ds.sdgo);
+    if (ds.sdlook) {
+      lookTab = ds.sdlook;
+      localStorage.setItem('vtt.lookTab', lookTab);
+      draw();
+      const f = el() && el().querySelector(`[data-sdlook="${lookTab}"]`);
+      return f && f.focus();
+    }
     if (ds.sdtab) {
       close();
       const tb = $(`#topAct [data-tab="${ds.sdtab}"]`);
@@ -219,9 +246,8 @@ function initSide({ state, go, render, TABS }) {
       // лист перерисовывается: автофон GURPS и АвПП включается или уходит
       await save();
       await render();
-      // у картинки (не градиента и не «Нет») — мелкий выбор палитры: оригинал или наш холодный тон
-      if (!String(ds.sdbg).startsWith('g:') && ds.sdbg !== '') palPop(t.closest('[data-sdbg]'));
-      return;
+      // панель перерисовывается: у картинки появляется строка «Палитра» под заголовком «Фон листа»
+      return draw();
     }
     if (ds.sdbgpick) {
       const img = await api.imgPick();
@@ -245,7 +271,15 @@ function initSide({ state, go, render, TABS }) {
     setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
   });
   document.addEventListener('change', e => {
-    if (e.target.dataset && e.target.dataset.sddim && c()) save(false);
+    const d = e.target.dataset || {};
+    if (d.sddim && c()) save(false);
+    if (d.sdbgset || d.sdthset) {
+      if (d.sdbgset) bgSet = e.target.value;
+      else thSet = e.target.value;
+      draw();
+      const f = el() && el().querySelector(d.sdbgset ? '[data-sdbgset]' : '[data-sdthset]');
+      if (f) f.focus();
+    }
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && el()) close();

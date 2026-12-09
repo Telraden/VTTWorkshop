@@ -353,7 +353,7 @@ const PRESET_THEMES = [
       panel: '#132512',
       'panel-2': '#193015',
       line: '#25481b',
-      frame: '#a0522d',
+      frame: '#aa6342',
       title: '#e0f2d0',
       accent: '#5fa83a',
       mana: '#d0702d',
@@ -782,13 +782,27 @@ const lum = hex => {
     });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
+// контраст двух цветов (#rrggbb) по WCAG
+const cr = (x, y) => (Math.max(lum(x), lum(y)) + 0.05) / (Math.min(lum(x), lum(y)) + 0.05);
+// цвет from, сдвинутый к to ровно настолько, чтобы контраст с каждым из фонов был не ниже need
+function fitContrast(from, to, grounds, need) {
+  if (!hexRgb(from)) return from;
+  for (let k = 0; k <= 1.0001; k += 0.02) {
+    const v = mixHex(from, to, Math.min(1, k));
+    if (grounds.every(g => cr(v, g) >= need)) return v;
+  }
+  return to;
+}
+// надпись на кнопке цвета акцента: темная, белая или черная — какая контрастнее (0.043b; прежний порог яркости 0,35
+// давал 4,3:1 на золоте); черная — только если заметно контрастнее темной
+const onAccent = ac => ['#061214', '#ffffff', '#000000'].reduce((m, x) => (cr(x, ac) > cr(m, ac) + 0.3 ? x : m));
 function applyColors(col) {
   const st = document.body.style;
   SH_KEYS.forEach(([k]) => st.removeProperty('--sh-' + k));
   st.removeProperty('--sh-on-accent');
   if (!col) return;
   for (const [k, v] of Object.entries(col)) if (v && SH_KEYS.some(x => x[0] === k)) st.setProperty('--sh-' + k, v);
-  if (col.accent) st.setProperty('--sh-on-accent', lum(col.accent) > 0.35 ? '#061214' : '#ffffff');
+  if (col.accent) st.setProperty('--sh-on-accent', onAccent(col.accent));
 }
 const OLD_THEME = { sea: 'sea-night', ash: 'sea-night', dwemer: 'depth', parchment: 'light', frost: 'silver' };
 const sheetTheme = id => {
@@ -1022,12 +1036,11 @@ function applyUiColors(col) {
     c = { ...col };
   // свой фон: шапка, полоса вкладок и панели берут оттенок от него (если свои цвета панелей не заданы),
   // а текст остается читаемым — при слабом контрасте берется светлый или темный
+  const cs = getComputedStyle(document.documentElement),
+    base = k => cs.getPropertyValue('--c-' + k).trim();
   if (hexRgb(c.bg)) {
-    const cs = getComputedStyle(document.documentElement),
-      base = k => cs.getPropertyValue('--c-' + k).trim(),
-      dk = lum(c.bg) < 0.3,
-      to = dk ? '#ffffff' : '#000000',
-      cr = (x, y) => (Math.max(lum(x), lum(y)) + 0.05) / (Math.min(lum(x), lum(y)) + 0.05);
+    const dk = lum(c.bg) < 0.3,
+      to = dk ? '#ffffff' : '#000000';
     if (!c['panel-1']) c['panel-1'] = mixHex(c.bg, to, 0.05);
     if (!c['panel-2']) c['panel-2'] = mixHex(c.bg, to, 0.1);
     if (!c.line) c.line = mixHex(c.bg, to, 0.18);
@@ -1038,15 +1051,20 @@ function applyUiColors(col) {
   }
   UI_KEYS.forEach(([k]) => set(k, c[k]));
   if (c['panel-2']) set('panel-3', mixHex(c['panel-2'], c.text || '#ffffff', 0.06));
-  if (c.line) set('line-strong', mixHex(c.line, c.text || '#ffffff', 0.15));
-  if (c['text-2'] && c.bg) set('text-3', mixHex(c['text-2'], c.bg, 0.4));
+  // 0.043b: приглушенный текст и сильные линии — не бледнее порога контраста с фоном и панелями (WCAG AA: текст 4,5:1,
+  // рамки 3:1). Сначала прежняя смесь, при слабом контрасте она сдвигается к цвету текста
+  const pick = k => (hexRgb(c[k]) ? c[k] : hexRgb(base(k)) ? base(k) : ''),
+    grounds = ['bg', 'panel-1', 'panel-2'].map(pick).filter(Boolean),
+    ink = pick('text') || '#ffffff';
+  if (c.line) set('line-strong', fitContrast(mixHex(c.line, ink, 0.15), ink, grounds, 3));
+  if (c['text-2'] && (c.bg || pick('bg'))) set('text-3', fitContrast(mixHex(c['text-2'], c.bg || pick('bg'), 0.4), ink, grounds, 4.5));
   if (c.turquoise) {
     set('turquoise-strong', mixHex(c.turquoise, '#ffffff', 0.25));
     set('turquoise-deep', mixHex(c.turquoise, '#000000', 0.45));
     set('turquoise-tint', tintHex(c.turquoise, 0.12));
     set('selection', tintHex(c.turquoise, 0.2));
     set('focus', mixHex(c.turquoise, '#ffffff', 0.45));
-    set('on-accent', lum(c.turquoise) > 0.35 ? '#061214' : '#ffffff');
+    set('on-accent', onAccent(c.turquoise));
   }
   if (c.sea) {
     set('sea-strong', mixHex(c.sea, '#ffffff', 0.2));

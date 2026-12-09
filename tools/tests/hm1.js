@@ -50,7 +50,7 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('hnew', () => p.click('[data-hnew]'));
   await p.waitForTimeout(1500);
   console.log('new char:', await p.evaluate(() => state.char && [state.char.system, state.char.campaign].join()));
-  // правка в «Создании» (возраст): нетронутый пустой черновик главная удаляет сама (freshSig в home.js), а этот должен остаться
+  // правка в «Создании» (возраст): нетронутый пустой черновик главная удаляет сама (отметка Fresh в u-base.js, вне файла персонажа), а этот должен остаться
   const touch = () =>
     p.evaluate(async () => {
       state.char.facts[0].v = '30';

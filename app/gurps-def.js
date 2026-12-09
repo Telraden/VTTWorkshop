@@ -83,6 +83,12 @@ export function gurpsDefenses(o) {
   // без сознания или мертвый не защищается
   const out = ['unconscious', 'dead', 'down'].some(id => Conds.has(ch ? ch.data : g, id));
   if (out) for (const k of KEYS) why[k] = why[k] || 'без сознания: защит нет';
+  // прижатый беспомощен (Basic Set, с. 370): движений, а значит и активных защит, нет
+  if (!out && Conds.has(ch ? ch.data : g, 'pinned'))
+    for (const k of KEYS) {
+      why[k] = why[k] || 'прижат: беспомощен, защит нет (с. 370)';
+      off[k] = true;
+    }
   // направление цели: атака из ее бокового или заднего гекса (Basic Set, с. 390–391; table-facing.js)
   let fd = null;
   if (at && Facing.on()) {

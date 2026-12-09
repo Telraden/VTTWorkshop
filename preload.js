@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('api', {
   saveText: inv('file:saveText'),
   bookPick: inv('book:pick'),
   bookOpen: inv('book:open'),
+  bookPickDir: inv('book:pickDir'),
+  bookExists: inv('book:exists'),
+  bookArticle: inv('book:article'),
+  bookArticles: inv('book:articles'),
   saveDataUrl: inv('file:saveDataUrl'),
   // куда сохранять файлы: корень и раскладка по папкам кампании
   saveCfg: inv('save:cfg'),

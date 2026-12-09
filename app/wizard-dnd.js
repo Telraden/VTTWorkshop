@@ -2,6 +2,7 @@ import { $, HTM, askOk, clone, emblem, esc, icon, smartHit, toast, uid } from '.
 import { stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { DND } from './engine-dnd.js';
+import { trHtml } from './tr-view.js';
 // Мастер создания персонажа D&D 5.5e: шаги, выбор класса, вида, предыстории, характеристик, заклинаний и снаряжения, окно уровня.
 // Вынесено из engine-dnd.js: правила и расчеты остаются в движке, здесь только экран создания.
 const { AB, ABN, ABR, ARRAY, pbSpent, RU, SIZE_RU, STEPS, calc, cls, lib, ru, sg, validate, wst } = DND;
@@ -67,7 +68,7 @@ async function wizard(root, S, c, save, rerender) {
           ? HTM`<details class="pickbox" open><summary>Особенности 1 уровня: ${esc(ru(cur, cls(L, cur).name))}</summary>${cls(L, cur)
               .levels[0].f.map(f => L.features[f])
               .filter(Boolean)
-              .map(f => `<p><b title="${esc(f.name)}">${esc(DND.featRu(f.name))}.</b> ${esc(f.desc)}</p>`)
+              .map(f => trHtml(f.ruDesc, f.desc, t => `<p><b title="${esc(f.name)}">${esc(DND.featRu(f.name))}.</b> ${esc(t)}</p>`))
               .join('')}\
             </details>
             ${kitBox('cls', cls(L, cur).equip.join(' '))}`
@@ -95,7 +96,8 @@ async function wizard(root, S, c, save, rerender) {
               sp.subs.length
                 ? HTM`<h3>Разновидность</h3><div class="row gap">${sp.subs
                     .map(
-                      s => `<button type="button" class="pal-i${d.sub === s.id ? ' on' : ''}" data-dsub="${s.id}">${esc(s.name)}</button>`
+                      s =>
+                        `<button type="button" class="pal-i${d.sub === s.id ? ' on' : ''}" data-dsub="${s.id}" title="${esc(s.name)}">${esc(s.ruName || s.name)}</button>`
                     )
                     .join('')}\
                   </div>`
@@ -103,7 +105,9 @@ async function wizard(root, S, c, save, rerender) {
             }\
             <details \
             class="pickbox" open>\
-            <summary>Черты вида</summary>${sp.traits.map(t => `<p><b>${esc(t.name)}.</b> ${esc(t.desc)}</p>`).join('')}\
+            <summary>Черты вида</summary>${sp.traits
+              .map(t => trHtml(t.ruDesc, t.desc, x => `<p><b title="${esc(t.name)}">${esc(t.ruName || t.name)}.</b> ${esc(x)}</p>`))
+              .join('')}\
             </details>`
           : ''
       }`;

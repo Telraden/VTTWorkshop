@@ -1,5 +1,5 @@
 {
- "_note": "Действия PF2e из Pathfinder Player Core и GM Core (Paizo Inc., лицензия ORC) по набору системы pf2e для Foundry VTT (packs/pf2e/actions). Пересказ свой. Собрано tools/pf2-actions-import.js.",
+ "_note": "Действия PF2e из Pathfinder Player Core и GM Core (Paizo Inc., лицензия ORC) по набору системы pf2e для Foundry VTT (packs/pf2e/actions). Поле desc — полный текст действия из набора системы pf2e для Foundry VTT (ссылки заменены текстом, значки действий — символами), sum — короткий свой пересказ (запасной); перевод desc — tr/actions.ru.json. Собрано tools/pf2-actions-import.js.",
  "groups": {
   "move": "Основные",
   "spec": "Особые случаи",
@@ -21,7 +21,8 @@
    ],
    "sum": "Атака оружием или без оружия по цели в досягаемости или дальности: бросок атаки против КД. Успех — урон, критический успех — двойной урон.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You attack with a weapon you're wielding or with an unarmed attack, targeting one creature within your reach (for a melee attack) or within range (for a ranged attack). Roll an attack roll using the attack modifier for the weapon or unarmed attack you're using, and compare the result to the target creature's AC to determine the effect.\nCritical Success You make a damage roll according to the weapon or unarmed attack and deal double damage.\nSuccess You make a damage roll according to the weapon or unarmed attack and deal damage."
   },
   {
    "id": "stride",
@@ -37,7 +38,8 @@
    ],
    "sum": "Пройти расстояние до своей скорости.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You move up to your Speed."
   },
   {
    "id": "step",
@@ -53,7 +55,8 @@
    ],
    "sum": "Осторожно сместиться на 5 футов (нужна скорость от 10 футов). Не вызывает реакций на движение; в трудную местность так не шагнуть.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements Your Speed is at least 10 feet.\nYou carefully move 5 feet. Unlike most types of movement, Stepping doesn't trigger reactions, such as Reactive Strike, that can be triggered by move actions or upon leaving or entering a square.\nYou can't Step into difficult terrain, and you can't Step using a Speed other than your land Speed."
   },
   {
    "id": "interact",
@@ -69,7 +72,8 @@
    ],
    "sum": "Действие руками: взять лежащий или убранный предмет, достать оружие, сменить предмет в руке, открыть дверь.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You use your hand or hands to manipulate an object or the terrain. You can grab an unattended or stored object, draw a weapon, swap a held item for another, open a door, or achieve a similar effect. On rare occasions, you might have to attempt a skill check to determine if your Interact action was successful."
   },
   {
    "id": "take-cover",
@@ -81,7 +85,8 @@
    "traitsRu": [],
    "sum": "Из обычного укрытия сделать большое: +4 обстоятельства к КД, Рефлексу против площадных эффектов и Скрытности; иначе обычное (+2). Лежа — большое укрытие от дальних атак.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You are benefiting from standard cover, are near a feature that allows you to take cover, or are Prone.\nYou press yourself against a wall or duck behind an obstacle to take better advantage of cover. If you would have standard cover, you instead gain greater cover, which provides a +4 circumstance bonus to AC; to Reflex saves against area effects; and to Stealth checks to Hide, Sneak, or otherwise avoid detection. Otherwise, you gain standard cover (a +2 circumstance bonus instead). If you're prone, you gain greater cover against ranged attacks. Take Cover lasts until you move from your current space, use an attack action, become Unconscious, or end it as a free action."
   },
   {
    "id": "seek",
@@ -99,7 +104,8 @@
    ],
    "sum": "Осмотреть участок, обычно до 30 футов. Ведущий тайно бросает Восприятие против Скрытности спрятавшихся существ и КС спрятанных вещей.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You scan an area for signs of creatures or objects, possibly including secret doors or hazards. Choose an area to scan. The GM determines the area you can scan with one Seek action—almost always 30 feet or less in any dimension. The GM might impose a penalty if you search far away from you or adjust the number of actions it takes to Seek a particularly cluttered area.\nThe GM attempts a single secret Perception check for you and compares the result to the Stealth DCs of any Undetected or Hidden creatures in the area, or the DC to detect each object in the area (as determined by the GM or by someone Concealing the Object). A creature you detect might remain hidden, rather than becoming Observed, if you're using an imprecise sense or if an effect (such as Invisibility) prevents the subject from being observed.\nCritical Success Any undetected or hidden creature you critically succeeded against becomes observed by you. You learn the location of objects in the area you critically succeeded against.\nSuccess Any undetected creature you suceeded against becomes hidden from you instead of undetected, and any hidden creature you succeeded against becomes observed by you. You learn the location of any object or get a clue to its whereabouts, as determined by the GM."
   },
   {
    "id": "sense-motive",
@@ -117,7 +123,8 @@
    ],
    "sum": "Тайная проверка Восприятия против Обмана существа: ведет ли оно себя необычно. Повторить можно, когда обстановка заметно изменится.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You try to tell whether a creature's behavior is abnormal. Choose one creature and assess it for odd body language, signs of nervousness, and other indicators that it might be trying to deceive someone. The GM attempts a single secret Perception check for you and compares the result to the Deception DC of the creature, the DC of a spell affecting the creature's mental state, or another appropriate DC determined by the GM. You typically can't try to Sense the Motive of the same creature again until the situation changes significantly.\nCritical Success You determine the creature's true intentions and get a solid idea of any mental magic affecting it.\nSuccess You can tell whether the creature is behaving normally, but you don't know its exact intentions or what magic might be affecting it.\nFailure You detect what a deceptive creature wants you to believe. If they're not being deceptive, you believe they're behaving normally.\nCritical Failure You get a false sense of the creature's intentions."
   },
   {
    "id": "aid",
@@ -129,7 +136,8 @@
    "traitsRu": [],
    "sum": "Реакция: подготовившись заранее, помогаешь союзнику с проверкой навыка или атакой. Твой бросок (обычно КС 15) решает, будет бонус или помеха.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Trigger An ally is about to use an action that requires a skill check or attack roll.\nRequirements The ally is willing to accept your aid, and you have prepared to help (see below).\nYou try to help your ally with a task. To use this reaction, you must first prepare to help, usually by using an action during your turn. You must explain to the GM exactly how you're trying to help, and they determine whether you can Aid your ally.\nWhen you use your Aid reaction, attempt a skill check or attack roll of a type decided by the GM. The typical DC is 15, but the GM might adjust this DC for particularly hard or easy tasks. The GM can add any relevant traits to your preparatory action or to your Aid reaction depending on the situation, or even allow you to Aid checks other than skill checks and attack rolls.\nCritical Success You grant your ally a +2 circumstance bonus to the triggering check. If you're a master with the check you attempted, the bonus is +3, and if you're legendary, it's +4.\nSuccess You grant your ally a +1 circumstance bonus to the triggering check.\nCritical Failure Your ally takes a –1 circumstance penalty to the triggering check."
   },
   {
    "id": "ready",
@@ -145,7 +153,8 @@
    ],
    "sum": "Выбрать действие и условие; если условие наступит до твоего следующего хода, действие выполняется как реакция. Подготовленная атака берет штраф за несколько атак, который был на момент подготовки.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You prepare to use an action that will occur outside your turn. Choose a single action or free action you can use, and designate a trigger. Your turn then ends. If the trigger you designated occurs before the start of your next turn, you can use the chosen action as a reaction (provided you still meet the requirements to use it). You can't Ready a free action that already has a trigger.\nIf you have a multiple attack penalty and your readied action is an attack action, your readied attack takes the multiple attack penalty you had at the time you used Ready. This is one of the few times the multiple attack penalty applies when it's not your turn."
   },
   {
    "id": "delay",
@@ -157,7 +166,8 @@
    "traitsRu": [],
    "sum": "В начале хода выйти из порядка инициативы и вернуться после хода любого другого существа; новое место в порядке остается. Пока ждешь, реакции недоступны.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Trigger Your turn begins.\nYou wait for the right moment to act. The rest of your turn doesn't happen yet. Instead, you're removed from the initiative order. You can return to the initiative order as a free action triggered by the end of any other creature's turn. This permanently changes your initiative to the new position. You can't use reactions until you return to the initiative order. If you Delay an entire round without returning to the initiative order, the actions from the Delayed turn are lost, your initiative doesn't change, and your next turn occurs at your original position in the initiative order.\nWhen you Delay, any Persistent Damage or other negative effects that normally occur at the start or end of your turn occur immediately when you use the Delay action. Any beneficial effects that would end at any point during your turn also end. The GM might determine that other effects end when you Delay as well. Essentially, you can't Delay to avoid negative consequences that would happen on your turn or to extend beneficial effects that would end on your turn."
   },
   {
    "id": "drop-prone",
@@ -173,7 +183,8 @@
    ],
    "sum": "Упасть ничком: получаешь состояние «Лежит».",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You fall Prone."
   },
   {
    "id": "stand",
@@ -189,7 +200,8 @@
    ],
    "sum": "Подняться из положения «Лежит».",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You stand up from Prone."
   },
   {
    "id": "crawl",
@@ -205,7 +217,8 @@
    ],
    "sum": "Лежа, при скорости от 10 футов: продвинуться на 5 футов и остаться лежащим.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You are prone and your Speed is at least 10 feet.\nYou move 5 feet by crawling and continue to stay Prone."
   },
   {
    "id": "leap",
@@ -221,7 +234,8 @@
    ],
    "sum": "Короткий прыжок без проверки: в длину на 10 футов при скорости от 15 (на 15 футов при скорости от 30) или вверх на 3 фута с продвижением на 5.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You take a short horizontal or vertical jump. Jumping a greater distance requires using the Athletics skill for a High Jump or Long Jump.\n• Horizontal Jump up to 10 feet horizontally if your Speed is at least 15 feet, or up to 15 feet horizontally if your speed is at least 30 feet. You land in the space where your Leap ends (meaning you can typically clear a 5-foot gap, or a 10-foot gap if your Speed is 30 feet or more). You can't make a horizontal Leap if your Speed is less than 15 feet.\n• Vertical Jump up to 3 feet vertically and 5 feet horizontally onto an elevated surface."
   },
   {
    "id": "escape",
@@ -237,7 +251,8 @@
    ],
    "sum": "Проверка модификатором безоружной атаки (или Акробатикой либо Атлетикой) против КС того, кто держит. Успех снимает «Схвачен», «Обездвижен» и «Опутан» от этого источника.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You attempt to escape from being Grabbed, Immobilized, or Restrained. Choose one creature, object, spell effect, hazard, or other impediment imposing any of those conditions on you. Attempt a check using your unarmed attack modifier against the DC of the effect. This is typically the Athletics DC of a creature grabbing you, the Thievery DC of a creature who tied you up, the spell DC for a spell effect, or the listed Escape DC of an object, hazard, or other impediment. You can attempt an Acrobatics or Athletics check instead of using your attack modifier if you choose (but this action still has the attack trait).\nCritical Success You get free and remove the grabbed, immobilized, and restrained conditions imposed by your chosen target. You can then Stride up to 5 feet.\nSuccess You get free and remove the grabbed, immobilized, and restrained conditions imposed by your chosen target.\nCritical Failure You don't get free, and you can't attempt to Escape again until your next turn."
   },
   {
    "id": "release",
@@ -253,7 +268,8 @@
    ],
    "sum": "Бросить предмет или убрать с него одну руку. В отличие от других действий руками не вызывает реакций.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You release something you're holding in your hand or hands. This might mean dropping an item, removing one hand from your weapon while continuing to hold it in another hand, releasing a rope suspending a chandelier, or performing a similar action. Unlike most manipulate actions, Release does not trigger reactions that can be triggered by actions with the manipulate trait (such as Reactive Strike).\nIf you want to prepare to Release something outside of your turn, use the Ready activity."
   },
   {
    "id": "raise-a-shield",
@@ -265,7 +281,8 @@
    "traitsRu": [],
    "sum": "Со щитом в руке: бонус щита (обстоятельства) к КД до начала твоего следующего хода.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You are wielding a shield.\nYou position your shield to protect yourself. When you have Raised a Shield, you gain its listed circumstance bonus to AC. Your shield remains raised until the start of your next turn."
   },
   {
    "id": "avert-gaze",
@@ -277,7 +294,8 @@
    "traitsRu": [],
    "sum": "+2 обстоятельства к спасброскам против зрительных способностей, пока не начнется твой следующий ход.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You avert your gaze from danger, such as a medusa's gaze. You gain a +2 circumstance bonus to saves against visual abilities that require you to look at a creature or object, such as a medusa's petrifying gaze. Your gaze remains averted until the start of your next turn."
   },
   {
    "id": "point-out",
@@ -297,7 +315,8 @@
    ],
    "sum": "Показать союзникам существо, которое видишь ты, но не они: для них оно становится «Спрятан», а не «Не обнаружен».",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements A creature is undetected by one or more of your allies but isn't undetected by you.\nYou indicate a creature that you can see to one or more allies, gesturing in a direction and describing the distance verbally. That creature is Hidden to your allies, rather than Undetected. This works only for allies who can see you and are in a position where they could potentially detect the target. If your allies can't hear or understand you, they must succeed at a Perception check against the creature's Stealth DC or they misunderstand and believe the target is in a different location."
   },
   {
    "id": "mount",
@@ -313,7 +332,8 @@
    ],
    "sum": "Сесть на соседнее согласное существо крупнее тебя хотя бы на размер; тем же действием можно спешиться.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You are adjacent to a creature that is at least one size larger than you and is willing to be your mount.\nYou move onto the creature and ride it. If you're already mounted, you can instead use this action to dismount, moving off the mount into a space adjacent to it."
   },
   {
    "id": "fly",
@@ -329,7 +349,8 @@
    ],
    "sum": "Полет до скорости полета; подъем считается трудной местностью. Если в конце хода ты в воздухе и в этом раунде не летел — падаешь.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You have a fly Speed.\nYou move through the air up to your fly Speed. Moving upward (straight up or diagonally) uses the rules for moving through difficult terrain. You can move straight down 10 feet for every 5 feet of movement you spend. If you Fly to the ground, you don't take falling damage. You can use an action to Fly 0 feet to hover in place. If you're airborne at the end of your turn and didn't use a Fly action this round, you fall."
   },
   {
    "id": "burrow",
@@ -345,7 +366,8 @@
    ],
    "sum": "Двигаться сквозь рыхлый грунт со скоростью рытья; камень без особой способности не пройти.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You have a burrow Speed.\nYou dig your way through dirt, sand, or a similar loose material at a rate up to your burrow Speed. You can't burrow through rock or other substances denser than dirt unless you have an ability that allows you to do so."
   },
   {
    "id": "arrest-a-fall",
@@ -357,7 +379,8 @@
    "traitsRu": [],
    "sum": "Реакция при падении, если есть скорость полета: Акробатика или Рефлекс (обычно КС 15); при успехе урона от падения нет.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Trigger You fall.\nRequirements You have a fly Speed.\nYou attempt an Acrobatics check or Reflex save to slow your fall. The DC is typically 15, but it might be higher due to air turbulence or other circumstances.\nSuccess You take no damage from the fall."
   },
   {
    "id": "grab-an-edge",
@@ -373,7 +396,8 @@
    ],
    "sum": "Реакция при падении мимо края или опоры: Акробатика или Рефлекс против КС лазания. При успехе падение останавливается, урон считается как за падение на 30 футов короче.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Trigger You fall from or past an edge or handhold.\nRequirements Your hands are not tied behind your back or otherwise restrained.\nWhen you fall off or past an edge or other handhold, you can try to grab it, potentially stopping your fall. You must succeed at your choice of an Acrobatics check or a Reflex save, usually at the Climb DC. If you grab the edge or handhold, you can then Climb up using Athletics.\nCritical Success You grab the edge or handhold, whether or not you have a hand free, typically by using a suitable held item to catch yourself (catching a battle axe on a ledge, for example). You still take damage from the distance fallen so far, but you treat the fall as though it were 30 feet shorter.\nSuccess If you have at least one hand free, you grab the edge or handhold, stopping your fall. You still take damage from the distance fallen so far, but you treat the fall as though it were 20 feet shorter. If you have no hands free, you continue to fall as if you had failed the check.\nCritical Failure You continue to fall, and if you've fallen 20 feet or more before you use this reaction, you take 10 bludgeoning damage from the impact for every 20 feet fallen."
   },
   {
    "id": "grapple",
@@ -389,7 +413,8 @@
    ],
    "sum": "Атлетика против КС Стойкости, нужна свободная рука. Успех — цель «Схвачен», критический успех — «Опутан» до конца твоего следующего хода.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You have at least one free hand and your target is no more than one size larger than you.\nYou attempt to grab a creature or object with your free hand. Attempt an Athletics check against the target's Fortitude DC. You can grapple a target you already have Grabbed or Restrained without having a hand free.\nCritical Success Your target is restrained until the end of your next turn unless you move or your target Escapes.\nSuccess Your target is grabbed until the end of your next turn unless you move or your target Escapes.\nFailure You fail to grab your target. If you already had the target grabbed or restrained using a Grapple, those conditions on the target end.\nCritical Failure If you already had the target grabbed or restrained, it breaks free. Your target can either grab you, as if it succeeded at using the Grapple action against you, or force you to fall and land Prone."
   },
   {
    "id": "trip",
@@ -405,7 +430,8 @@
    ],
    "sum": "Атлетика против КС Рефлекса: цель падает («Лежит»), при критическом успехе еще 1d6 дробящего урона. Критический провал — падаешь сам.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You have at least one hand free. Your target can't be more than one size larger than you.\nYou try to knock a creature to the ground. Attempt an Athletics check against the target's Reflex DC.\nCritical Success The target falls, lands Prone, and takes 1d6 bludgeoning damage.\nSuccess The target falls and lands prone.\nCritical Failure You lose your balance, fall, and land prone."
   },
   {
    "id": "shove",
@@ -421,7 +447,8 @@
    ],
    "sum": "Атлетика против КС Стойкости: отбросить цель на 5 футов (на 10 при критическом успехе), можно пройти следом.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You have at least one hand free. The target can't be more than one size larger than you.\nYou push a creature away from you. Attempt an Athletics check against your target's Fortitude DC.\nCritical Success You push your target up to 10 feet away from you. You can Stride after it, but you must move the same distance and in the same direction.\nSuccess You push your target back 5 feet. You can Stride after it, but you must move the same distance and in the same direction.\nCritical Failure You lose your balance, fall, and land Prone."
   },
   {
    "id": "reposition",
@@ -437,7 +464,8 @@
    ],
    "sum": "Атлетика против КС Стойкости: сдвинуть цель на 5 футов (на 10 при критическом успехе), не выводя из своей досягаемости.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You either have at least one hand free, or you're grabbing or restraining the target. The target can't be more than one size larger than you.\nYou muscle a creature or object around. Attempt an Athletics check against the target's Fortitude DC.\nCritical Success You move the creature up to 10 feet. It must remain within your reach during this movement, and you can't move it into or through obstacles.\nSuccess You move the target up to 5 feet. It must remain within your reach during this movement, and you can't move it into or through obstacles.\nCritical Failure The target can move you up to 5 feet as though it successfully Repositioned you."
   },
   {
    "id": "disarm",
@@ -453,7 +481,8 @@
    ],
    "sum": "Атлетика против КС Рефлекса. Критический успех — предмет падает; успех — цель держит его хуже (−2). Критический провал — ты «Застигнут врасплох».",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You have at least one hand free. The target can't be more than one size larger than you.\nYou try to knock an item out of a creature's grasp. Attempt an Athletics check against the target's Reflex DC.\nCritical Success You knock the item out of the target's grasp. It falls to the ground in the target's space.\nSuccess You weaken your target's grasp on the item. Further attempts to Disarm the target of that item gain a +2 circumstance bonus, and the target takes a –2 circumstance penalty to attacks with the item or other checks requiring a firm grasp on the item. The creature can end the effect by Interacting to change its grip on the item; otherwise, it lasts as long as the creature holds the item.\nCritical Failure You lose your balance and become Off-Guard until the start of your next turn."
   },
   {
    "id": "force-open",
@@ -469,7 +498,8 @@
    ],
    "sum": "Атлетика: открыть или выбить дверь, окно, сундук, решетку. Без лома штраф −2.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Using your body, a lever, or some other tool, you attempt to forcefully open a door, window, container or heavy gate. With a high enough result, you can even smash through walls. Without a crowbar, prying something open takes a –2 item penalty to the Athletics check to Force Open.\nCritical Success You open the door, window, container, or gate and can avoid damaging it in the process.\nSuccess You break the door, window, container, or gate open, and it gains the Broken condition. If it's especially sturdy, the GM might have it take damage but not be broken.\nCritical Failure Your attempt jams the door, window, container, or gate shut, imposing a –2 circumstance penalty on future attempts to Force it Open.\nSample Force Open Tasks\n• Untrained fabric, flimsy glass\n• Trained ice, sturdy glass\n• Expert flimsy wooden door, wooden portcullis\n• Master sturdy wooden door, iron portcullis, metal bar\n• Legendary stone or iron door"
   },
   {
    "id": "cast-a-spell",
@@ -481,7 +511,8 @@
    "traitsRu": [],
    "sum": "Сколько действий — указано у заклинания. Заклинание из ячейки тратит ячейку, фокусное — 1 очко фокуса.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Spells can vary in how many actions they take, as shown in the spell's stat block. You cast cantrips, spells from spell slots, and focus spells using the same process, but must expend the spell when casting a spell from a spell slot and must spend 1 Focus Point to cast a focus spell. Some rules will refer to the Cast a Spell activity, such as \"if the next action you use is to Cast a Spell.\" Any spell qualifies as a Cast a Spell activity, and any characteristics of the spell use those of the specific spell you're casting.\nCosts and Loci Some spells require you to pay a cost or provide a locus. If the spell lists a cost, you must have the listed money, valuable materials, or other resources to cast the spell (such as gems or magical reagents), and they're expended during the casting.\nA locus is an object that funnels or directs the magical energy of the spell but is not consumed in its casting. As part of Casting the Spell, you retrieve the locus (if necessary, and if you have a free hand), and you can put it away again if you so choose. Loci tend to be expensive, and you need to acquire them in advance to cast the spell, but they aren't expended like costs are. Unless noted otherwise, a locus has negligible Bulk.\nLong Casting Times Some spells take minutes or hours to cast. You can't use other actions or reactions while casting such a spell, though at the GM's discretion, you might be able to speak a few sentences. As with other activities that take a long time, these spells have the exploration trait, and you can't cast them in an encounter. If combat breaks out while you're casting one, your spell is disrupted.\nDisrupted and Lost Spells Some abilities and spells can disrupt a spell, causing it to have no effect and be lost. When you lose a spell, you've already expended the spell slot and spent the spell's costs and actions. If a spell is disrupted during a Sustain action, the spell immediately ends."
   },
   {
    "id": "sustain",
@@ -497,7 +528,8 @@
    ],
    "sum": "Продлить эффект с длительностью «поддерживается» до конца следующего хода или получить его особую выгоду; если срок не указан — не дольше 10 минут.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Choose one of your effects that has a sustained duration or lists a special benefit when you Sustain it. Most such effects come from spells or magic item activations. If the effect has a sustained duration, its duration extends until the end of your next turn. (Sustaining more than once in the same turn doesn't extend the duration to subsequent turns.) If an ability can be sustained but doesn't list how long, it can be sustained up to 10 minutes.\nAn effect might list an additional benefit that occurs if you Sustain it, and this can even appear on effects that don't have a sustained duration. If the effect has both a special benefit and a sustained duration, your Sustain action extends the duration as well as having the special benefit.\nIf your Sustain action is disrupted, the ability ends."
   },
   {
    "id": "dismiss",
@@ -513,19 +545,21 @@
    ],
    "sum": "Завершить эффект, который это позволяет, — обычно целиком.",
    "src": "Player Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You end an effect that states you can Dismiss it. Dismissing ends the entire effect unless noted otherwise."
   },
   {
    "id": "invest-an-item",
    "name": "Invest an Item",
-   "ru": "Настроить предмет",
+   "ru": "Вложить предмет",
    "grp": "magic",
    "cost": "—",
    "traits": [],
    "traitsRu": [],
    "sum": "Надевая предмет с признаком «вложение», получить его постоянные свойства. Не больше 10 предметов в день.",
    "src": "GM Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "You invest your energy in an item with the invested trait as you don it. This process requires 1 or more Interact actions, usually taking the same amount of time it takes to don the item. Once you've Invested the Item, you benefit from its constant magical abilities as long as you meet its other requirements (for most invested items, the only other requirement is that you must be wearing the item). This investiture lasts until you remove the item.\nYou can invest no more than 10 items per day. If you remove an invested item, it loses its investiture. The item still counts against your daily limit after it loses its investiture. You reset the limit during your daily preparations, at which point you Invest your Items anew. If you're still wearing items you had invested the previous day, you can typically keep them invested on the new day, but they still count against your limit."
   },
   {
    "id": "affix-a-talisman",
@@ -543,7 +577,8 @@
    ],
    "sum": "10 минут с ремонтным набором. Если на предмете два талисмана, не работает ни один.",
    "src": "GM Core",
-   "lic": "ORC"
+   "lic": "ORC",
+   "desc": "Requirements You must use a Repair Toolkit\nYou spend 10 minutes affixing a talisman to an item, placing the item on a stable surface and using the repair toolkit with both hands. You can also use this activity to remove a talisman. Attaching more than one talisman to an item deactivates all the talismans. They must be removed and re-affixed before they can be used again."
   }
  ]
 }

@@ -3,7 +3,7 @@ import { reg } from './reg.js';
 // (бонус +N, настройка), владение доспехом. Чистые функции от данных сеттинга и записи персонажа: ни DOM, ни сохранения.
 // Цифры и правила — из данных проекта (SRD 5.2.1: таблицы классов, описания особенностей, черт, видов, магических предметов).
 // Отдельно, из SRD вне данных проекта: правило «Armor Training» (помеха на проверки Силы и Ловкости и запрет заклинаний без владения доспехом)
-// и предел настройки (3 предмета). Таблица опыта по уровням в данных проекта отсутствует — здесь не заводится.
+// и предел настройки (3 предмета). Таблица опыта по уровням — `lib/xp.json` (SRD 5.2.1, Character Advancement, с. 23; читает `xp-level.js`).
 // VTT Workshop © Sardor Isakhodjaev
 const MAX_ATTUNE = 3; // SRD 5.2.1, Magic Items › Attunement: не больше трех предметов одновременно
 
@@ -181,9 +181,32 @@ function bonusOf(e, lib) {
   const r = /\(\+(\d)\)/.exec(e.rarity || (lib && lib.rarity) || '');
   return r && !/,|or/i.test(e.rarity || (lib && lib.rarity) || '') ? Number(r[1]) : 0;
 }
-// суммарные бонусы от надетых и (если нужна настройка) настроенных магических предметов
-function magic(L, d, C, carried) {
-  const o = { ac: 0, save: 0, hit: 0, dmg: 0, spell: 0, list: [], attuned: 0, need: [], over: false };
+// бонусы к КД из текста предмета SRD 5.2.1 (кроме «+N к КД и спасброскам» и Staff of Power — они ниже):
+// Dwarven Plate, Demon Armor, Elven Chain и др. — «you gain a +N bonus to Armor Class» (без оговорки «против дальних атак»);
+// Bracers of Defense — то же, но только без доспеха и щита. Ioun Stone не считается: бонус дает лишь один вид камня.
+const AC_PLAIN = /\byou gain a \+(\d) bonus to Armor Class(?! and saving throws|, saving throws| against| if)/i,
+  AC_NOARMOR = /\byou gain a \+(\d) bonus to Armor Class if you are wearing no armor and using no Shield/i;
+// суммарные бонусы от надетых и (если нужна настройка) настроенных магических предметов.
+// ctx: { armor, shield } — надет ли доспех и щит (для Bracers of Defense и Robe of the Archmagi); без ctx — считаются надетыми нет.
+// Поля сверх бонусов: dc — к СЛ заклинаний; base — базовый КД без доспеха («15 + ЛОВ» у Robe of the Archmagi);
+// ua — безоружный удар от предмета ({ die, type, plus }, Demon Armor); langs — известные языки; notes — словесные пометки.
+function magic(L, d, C, carried, ctx = {}) {
+  const o = {
+    ac: 0,
+    save: 0,
+    hit: 0,
+    dmg: 0,
+    spell: 0,
+    dc: 0,
+    base: 0,
+    ua: null,
+    langs: [],
+    notes: [],
+    list: [],
+    attuned: 0,
+    need: [],
+    over: false,
+  };
   for (const e of d.equip || []) {
     if (!(e.magic || e.rarity)) continue;
     const m = magicEntry(L, e);
@@ -203,6 +226,56 @@ function magic(L, d, C, carried) {
       full = /\+(\d) bonus to Armor Class, saving throws, and spell attack rolls/i.exec(m.desc),
       // посохи и талисманы: «you gain (have) a +2 bonus to spell attack rolls»
       spa = /\byou (?:gain|have) a \+(\d) bonus to spell attack rolls/i.exec(m.desc);
+    // Robe of the Archmagi: «base Armor Class is 15 plus your Dexterity modifier» без доспеха; «spell save DC and spell attack
+    // bonus each increase by 2»; «Advantage on saving throws against spells and other magical effects» — пометкой
+    const robe = /If you aren't wearing armor, your base Armor Class is (\d+) plus your Dexterity modifier/i.exec(m.desc),
+      war = /Your spell save DC and spell attack bonus each increase by (\d)/i.exec(m.desc);
+    if (robe || war) {
+      if (robe && !ctx.armor) {
+        o.base = Math.max(o.base, Number(robe[1]));
+        o.list.push(`${e.name}: КД без доспеха ${robe[1]} + ЛОВ`);
+      }
+      if (war) {
+        o.dc += Number(war[1]);
+        o.spell += Number(war[1]);
+        o.list.push(`${e.name}: +${war[1]} к СЛ и атакам заклинаниями`);
+      }
+      if (/Advantage on saving throws against spells and other magical effects/i.test(m.desc))
+        o.notes.push(`${e.name}: преимущество на спасброски от заклинаний и магических эффектов`);
+      continue;
+    }
+    // Demon Armor: +1 к КД, язык Abyssal, безоружный удар 1d8 рубящего с +1 к атаке и урону
+    const lang =
+        /\byou know (Abyssal|Celestial|Draconic|Dwarvish|Elvish|Giant|Gnomish|Goblin|Halfling|Infernal|Orc|Primordial|Sylvan|Undercommon|Auran|Aquan|Ignan|Terran)\b/i.exec(
+          m.desc
+        ),
+      claw =
+        /Unarmed Strikes to deal (\d+d\d+) (\w+) damage instead of the usual Bludgeoning damage, and you gain a \+(\d) bonus to the attack and damage rolls of your Unarmed Strikes/i.exec(
+          m.desc
+        );
+    if (lang && !/Ring of Elemental Command/i.test(m.lib.name || '')) {
+      o.langs.push(lang[1]);
+      o.notes.push(`${e.name}: знаешь язык ${lang[1]}`);
+    }
+    if (claw) {
+      o.ua = { die: claw[1], type: claw[2], plus: Number(claw[3]) };
+      o.list.push(`${e.name}: безоружный удар ${claw[1]} ${claw[2]}, +${claw[3]} к атаке и урону`);
+    }
+    const plain = AC_PLAIN.exec(m.desc),
+      bare = AC_NOARMOR.exec(m.desc);
+    if (bare) {
+      if (ctx.armor || ctx.shield) o.notes.push(`${e.name}: бонус к КД только без доспеха и щита`);
+      else {
+        o.ac += Number(bare[1]);
+        o.list.push(`${e.name}: +${bare[1]} к КД (без доспеха и щита)`);
+      }
+      continue;
+    }
+    if (plain && !/^ioun-stone$/.test(m.lib.id || '')) {
+      o.ac += Number(plain[1]);
+      o.list.push(`${e.name}: +${plain[1]} к КД`);
+      continue;
+    }
     if (prot) {
       o.ac += Number(prot[1]);
       o.save += Number(prot[1]);

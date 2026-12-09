@@ -4,7 +4,7 @@ import { GURPS4 } from './engine-gurps.js';
 import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
-import { normQ } from './u-base.js';
+import { Fresh, normQ } from './u-base.js';
 import { PF2PB } from './pf2-pathbuilder.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
@@ -12,16 +12,12 @@ import { PF2PB } from './pf2-pathbuilder.js';
 const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml gmentor';
 // пакетный импорт: не больше стольких файлов за раз
 const BATCH_MAX = 200;
-// Пустой черновик «Создания»: новый персонаж помечается слепком (freshSig). Если из «Создания» ушли без единой правки,
-// на главной он удаляется без вопроса (а не остается «Без имени»). Не трогается, пока открыт в другой вкладке.
-const freshSigOf = c => {
-  const { updated, freshSig, ...rest } = c || {};
-  return JSON.stringify(rest).length + ':' + JSON.stringify(rest);
-};
-const markFresh = c => {
-  c.freshSig = freshSigOf(c);
-};
+// Пустой черновик «Создания»: отпечаток нового персонажа хранится вне его данных (Fresh в u-base.js, localStorage по id),
+// в файл, экспорт, копии и сеть не попадает. Если из «Создания» ушли без единой правки, на главной черновик удаляется
+// без вопроса (а не остается «Без имени»). Не трогается, пока открыт в другой вкладке.
+const markFresh = c => Fresh.mark(c);
 async function dropFresh(list) {
+  Fresh.keep(list.map(x => x.id));
   const cand = list.filter(x => x.wiz && !String(x.name || '').trim());
   if (!cand.length) return list;
   const open = new Set(
@@ -32,10 +28,22 @@ async function dropFresh(list) {
   const gone = new Set();
   for (const x of cand) {
     if (open.has(x.id)) continue;
+    const mark = Fresh.get(x.id);
     const c = await api.charLoad(x.id).catch(() => null);
-    if (c && c.freshSig && freshSigOf(c) === c.freshSig) {
+    if (!c) continue;
+    // без отметки в localStorage — отметка прежних версий (поле freshSig в файле)
+    const same = mark ? Fresh.hash(c) === mark : c.freshSig && Fresh.sigOf(c) === c.freshSig;
+    if (same) {
       await api.charDelete(x.id);
+      Fresh.drop(x.id);
       gone.add(x.id);
+    } else {
+      if (mark) Fresh.drop(x.id);
+      // персонаж изменен: старая отметка из файла убирается
+      if (c.freshSig) {
+        delete c.freshSig;
+        await api.charSave(c);
+      }
     }
   }
   return gone.size ? list.filter(x => !gone.has(x.id)) : list;
@@ -1449,7 +1457,7 @@ async function home(v) {
     if (b.dataset.bexp) {
       let n = 0;
       for (const id of [...sel]) {
-        const c = await api.charLoad(id);
+        const c = cleanChar(await api.charLoad(id));
         if (c && (await api.charExport(c, G$.SaveDirs ? G$.SaveDirs.where('char', { char: c }) : null))) n++;
       }
       return toast(`Сохранено в файлы: ${n} из ${sel.size}`);
@@ -1616,7 +1624,7 @@ async function home(v) {
     }
     if (b.dataset.dup) {
       const c = await api.charLoad(b.dataset.dup);
-      const n = clone(c);
+      const n = cleanChar(clone(c));
       n.id = uid();
       n.name = copyName(
         n.name,

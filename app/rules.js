@@ -110,7 +110,7 @@ const Rules = (() => {
   }
   function elements(S) {
     const out = book(S);
-    if (typeof G$.Lore !== 'undefined') out.push(...G$.Lore.entries());
+    if (typeof G$.Lore !== 'undefined') out.push(...G$.Lore.entries(S && S.id));
     enabled(S && S.id).forEach(p =>
       (p.elements || []).filter(e => e.name).forEach(e => out.push({ ...e, ref: p.id + '/' + e.id, packId: p.id, packName: p.name }))
     );

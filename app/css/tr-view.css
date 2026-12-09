@@ -1,0 +1,49 @@
+/* Переключатель «Оригинал/Перевод» для описаний D&D и PF2e (tr-view.js).
+   Перевод и оригинал лежат рядом; что видно — решает класс tr-orig у <html>. */
+.tr-box {
+  position: relative;
+}
+div.tr-box > .tr-btn {
+  float: right;
+  margin: 0 0 4px 8px;
+}
+.tr-btn {
+  font: inherit;
+  font-size: 0.78em;
+  line-height: 1.2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line, rgba(127, 160, 190, 0.35));
+  background: transparent;
+  color: var(--c-text-2, #9fb3bf);
+  cursor: pointer;
+}
+.tr-btn:hover {
+  color: var(--c-text, #e6edf2);
+  border-color: var(--c-turquoise, #34d6c8);
+}
+.tr-btn:focus-visible {
+  outline: 2px solid var(--c-turquoise, #34d6c8);
+  outline-offset: 1px;
+}
+.tr-btn[aria-pressed='true'] {
+  color: var(--c-text, #e6edf2);
+  border-color: var(--c-turquoise, #34d6c8);
+  background: color-mix(in srgb, var(--c-turquoise, #34d6c8) 18%, transparent);
+}
+html:not(.tr-orig) .tr-en,
+html.tr-orig .tr-ru {
+  display: none;
+}
+.tr-rn {
+  display: block;
+  font-weight: normal;
+  color: var(--c-text-2, #9fb3bf);
+}
+.tr-box p,
+.sb-ds p {
+  white-space: pre-line;
+}
+.sb-ds > summary {
+  cursor: pointer;
+}

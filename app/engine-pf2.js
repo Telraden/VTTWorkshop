@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, Basket, Dice, Inv, clone, esc, icon, rollAny, toast, uid } from './util.js';
 import { Conds } from './conds.js';
+import { loadTr } from './tr-view.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ PF2: () => PF2 });
 // Движок Pathfinder 2e (ремастер, только ORC: Player Core, Player Core 2, GM Core; данные из системы pf2e для Foundry, код Apache 2.0).
@@ -147,8 +148,9 @@ const PF2 = (() => {
     bgRu = b => (b ? ruOf('backgrounds', b.name) : ''),
     herRu = h => (h ? ruOf('heritages', h.name) : ''),
     // краткое описание народа и наследия по-русски (ru.json: ancestryDesc, heritageDesc); нет — английский текст данных
-    ancDesc = a => (a && ((RUD().ancestryDesc || {})[a.id] || a.desc)) || '',
-    herDesc = h => (h && ((RUD().heritageDesc || {})[h.id] || h.desc)) || '',
+    // есть перевод книги (lib/tr, ruDesc) — английский текст, русский покажет переключатель tr-view.js
+    ancDesc = a => (a && ((!a.ruDesc && (RUD().ancestryDesc || {})[a.id]) || a.desc)) || '',
+    herDesc = h => (h && ((!h.ruDesc && (RUD().heritageDesc || {})[h.id]) || h.desc)) || '',
     loreRu = n => ruOf('lore', n),
     dtRu = t => ruOf('dtype', t),
     catRu = t => ruOf('wcat', t);
@@ -212,6 +214,8 @@ const PF2 = (() => {
     } catch (e) {
       /* файла нет — описания только из данных */
     }
+    // переводы описаний (lib/tr/*.ru.json): ruName, ruDesc, ruHigher рядом с английскими полями; нет файлов — как было
+    await loadTr(S.id, L);
     S.lib = L;
     LAST = S;
     return L;
@@ -382,6 +386,35 @@ const PF2 = (() => {
     return r;
   }
   const prof = (rank, lvl) => (rank > 0 ? rank * 2 + lvl : 0);
+  // ---------- группы оружия ----------
+  // Выбор группы оружия особенностью класса (Player Core, ORC; тексты — classes.json): Fighter Weapon Mastery (5 ур.) —
+  // мастер в простом, воинском и безоружном оружии выбранной группы, эксперт в продвинутом; Weapon Legend (13 ур.) —
+  // легенда в простом, воинском и безоружном оружии выбранной группы, мастер в продвинутом. Выбор хранится в d.choices[key].
+  const GROUP_PICK = {
+    fighter: [
+      { key: 'wmGroup', level: 5, feat: 'Fighter Weapon Mastery', rank: 3, adv: 2 },
+      { key: 'wlGroup', level: 13, feat: 'Weapon Legend', rank: 4, adv: 3 },
+    ],
+  };
+  const groupPicks = (L, d) => {
+    const c = by(L, 'classes', d.cls);
+    return c ? (GROUP_PICK[c.id] || []).filter(p => (c.features || []).some(f => f.name === p.feat)) : [];
+  };
+  // группы оружия из библиотеки (у доспехов свои группы — они не берутся)
+  const weaponGroups = L => [...new Set((L.equipment || []).filter(x => x.type === 'weapon' && x.group).map(x => x.group))].sort();
+  // ранг владения ударом: ранг категории и повышение по выбранной группе
+  function groupRank(L, d, R, cat, group) {
+    let r = (R && R[cat]) || 0;
+    if (!group || !L) return r;
+    for (const p of groupPicks(L, d))
+      if (
+        (Number(d.level) || 1) >= p.level &&
+        (d.choices || {})[p.key] === group &&
+        ['simple', 'martial', 'unarmed', 'advanced'].includes(cat)
+      )
+        r = Math.max(r, cat === 'advanced' ? p.adv : p.rank);
+    return r;
+  }
   // Требования черты (текст из данных). at — уровень, на котором берется черта (из слота «класс-уровень»):
   // ранги, характеристики, особенности класса и уже взятые черты считаются на этом уровне, а не на текущем.
   // Без уровня (бонусные черты) — текущий уровень. Ответ: bad — не выполнено (по данным листа это видно точно),
@@ -762,15 +795,17 @@ const PF2 = (() => {
   // удары: кулак + оружие в руках
   function strikes(S, d, C = calc(S, d)) {
     const lv = C.lv,
-      out = [];
-    const mk = (name, cat, traits, dice, die, dtype, range, item = 0, striking = 0) => {
+      out = [],
+      EQ = (S.lib && S.lib.equipment) || [];
+    const mk = (name, cat, traits, dice, die, dtype, range, item = 0, striking = 0, group = '') => {
       const fin = traits.includes('finesse'),
         ranged = !!range,
         a = ranged ? 'dex' : fin && C.M.dex > C.M.str ? 'dex' : 'str',
-        agile = traits.includes('agile');
+        agile = traits.includes('agile'),
+        rk = groupRank(S.lib, d, C.R, cat, group);
       const mods = [
         { label: ABN[a], type: 'attribute', v: C.M[a] },
-        { label: RANK[C.R[cat] || 0], type: 'proficiency', v: prof(C.R[cat] || 0, lv) },
+        { label: RANK[rk], type: 'proficiency', v: prof(rk, lv) },
         ...(item ? [{ label: 'Руна мощи', type: 'item', v: item }] : []),
         ...condMods(d, ['all', 'check', 'attack', a, ranged ? 'ranged' : 'melee']),
       ];
@@ -802,7 +837,8 @@ const PF2 = (() => {
       st.crit = critExpr(st);
       return st;
     };
-    out.push(mk('Кулак', 'unarmed', ['agile', 'finesse', 'nonlethal', 'unarmed'], 1, 'd4', 'дробящий', null));
+    // кулак — группа Brawling (Player Core, таблица безоружных атак; в данных так же у Handwraps of Mighty Blows)
+    out.push(mk('Кулак', 'unarmed', ['agile', 'finesse', 'nonlethal', 'unarmed'], 1, 'd4', 'дробящий', null, 0, 0, 'brawling'));
     (d.equip || [])
       .filter(e => e.type === 'weapon' && e.worn !== false)
       .forEach(e => {
@@ -813,11 +849,12 @@ const PF2 = (() => {
             ((e.dmg || {}).dice || 1) + stk, // Striking: +1 кость; Greater — +2; Major — +3
             (e.dmg || {}).die || 'd4',
             dtRu((e.dmg || {}).damageType) || '',
-          ];
-        out.push(mk(e.name, ...args, e.range, Number(e.potency) || 0, stk));
+          ],
+          grp = e.group || (EQ.find(x => x.id === e.id) || {}).group || '';
+        out.push(mk(e.name, ...args, e.range, Number(e.potency) || 0, stk, grp));
         // метательное оружие ближнего боя (признак «thrown-10»): отдельная строка броска с шагом дистанции из признака
         const th = !e.range && (e.traits || []).map(t => /^thrown-(\d+)$/.exec(t)).find(Boolean);
-        if (th) out.push({ ...mk(e.name + ' — метнуть', ...args, Number(th[1]), Number(e.potency) || 0, stk), thrown: true });
+        if (th) out.push({ ...mk(e.name + ' — метнуть', ...args, Number(th[1]), Number(e.potency) || 0, stk, grp), thrown: true });
       });
     return out;
   }
@@ -1275,6 +1312,9 @@ const PF2 = (() => {
     attrs,
     ranks,
     saveChoices,
+    groupPicks,
+    groupRank,
+    weaponGroups,
     calc,
     strikes,
     plan,
@@ -1409,7 +1449,7 @@ PF2.book = S => {
     })
   );
   (L.conditions || []).forEach(t =>
-    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'rule', name: t.name + ' (состояние)', text: t.desc })
+    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'rule', name: t.name + ' (состояние)', text: t.desc, tr: t })
   );
   (L.classes || []).forEach(t =>
     o.push({
@@ -1419,10 +1459,11 @@ PF2.book = S => {
       type: 'rule',
       name: PF2.ru(t.id, t.name) + ' (класс)',
       text: t.desc + '\n' + t.features.map(f => f.level + ': ' + f.name).join('; '),
+      tr: t,
     })
   );
   (L.ancestries || []).forEach(t =>
-    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: PF2.ru(t.id, t.name), text: PF2.ancDesc(t) })
+    o.push({ ...P, id: t.id, ref: 'pf2/' + t.id, type: 'race', name: PF2.ru(t.id, t.name), text: PF2.ancDesc(t), tr: t })
   );
   (L.heritages || []).forEach(t =>
     o.push({

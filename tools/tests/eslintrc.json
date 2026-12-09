@@ -62,6 +62,7 @@
    "files": [
     "main.js",
     "net-main.js",
+    "book-text.js",
     "preload.js",
     "tools/**/*.js"
    ],

@@ -575,8 +575,68 @@ function cleanHTML(html) {
   });
   return d.body.innerHTML;
 }
+// Пустой черновик «Создания» (home.js dropFresh): слепок нового персонажа хранится не в файле, а в localStorage
+// (vtt:fresh, id → короткий отпечаток). До 0.043b слепок лежал в поле freshSig самого персонажа — его снимает cleanChar.
+const FRESH_KEY = 'vtt:fresh';
+const freshSigOf = c => {
+  const { updated, freshSig, ...rest } = c || {};
+  const s = JSON.stringify(rest);
+  return s.length + ':' + s;
+};
+// отпечаток вместо всего текста: FNV-1a по строке и длина
+const freshHash = c => {
+  const s = freshSigOf(c);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return s.length.toString(36) + '.' + h.toString(36);
+};
+const freshAll = () => {
+  try {
+    const m = JSON.parse(localStorage.getItem(FRESH_KEY) || '{}');
+    return m && typeof m === 'object' ? m : {};
+  } catch (e) {
+    return {};
+  }
+};
+const freshPut = m => {
+  try {
+    if (Object.keys(m).length) localStorage.setItem(FRESH_KEY, JSON.stringify(m));
+    else localStorage.removeItem(FRESH_KEY);
+  } catch (e) {
+    /* хранилище недоступно: черновик просто останется на главной */
+  }
+};
+const Fresh = {
+  sigOf: freshSigOf,
+  hash: freshHash,
+  mark(c) {
+    if (!c || !c.id) return;
+    const m = freshAll();
+    m[c.id] = freshHash(c);
+    freshPut(m);
+  },
+  get: id => freshAll()[id] || null,
+  drop(ids) {
+    const m = freshAll();
+    let ch = false;
+    for (const id of [].concat(ids)) if (id in m) (delete m[id], (ch = true));
+    if (ch) freshPut(m);
+  },
+  // оставить отметки только у этих id (остальные персонажи удалены)
+  keep(ids) {
+    const m = freshAll(),
+      have = new Set(ids);
+    const gone = Object.keys(m).filter(id => !have.has(id));
+    if (gone.length) Fresh.drop(gone);
+  },
+};
 function cleanChar(c) {
   if (!c) return c;
+  // служебная отметка черновика прежних версий в данных персонажа не нужна
+  if ('freshSig' in c) delete c.freshSig;
   (c.texts || []).forEach(t => {
     if (t.html) t.html = cleanHTML(t.html);
     if (Array.isArray(t.hist))
@@ -830,6 +890,7 @@ export {
   kbSwap,
   smartHit,
   cleanChar,
+  Fresh,
   cleanHTML,
   clone,
   esc,

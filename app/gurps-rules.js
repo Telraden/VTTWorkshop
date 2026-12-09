@@ -447,6 +447,21 @@ function preCheck0(d, C, p) {
         (p.has === false ? 'нет черты ' : '') + `${(p.name || {}).qualifier || ''}${p.level ? ' ' + (p.level.qualifier ?? '') : ''}${one}`,
     };
   }
+  // N языков на уровне не ниже заданного (M46, Gift of Tongues / Gift of Letters): черты «Language: …» (или «Язык: …»)
+  // с включенным модификатором Spoken/Written и пометкой Accented или Native, как их пишет GCS
+  if (p.type === 'lang_prereq') {
+    const lv = p.levels || ['Accented', 'Native'],
+      n = (d.traits || []).filter(
+        t =>
+          [t.name, t.en].some(x => /^(language|язык)\s*:/i.test(String(x || ''))) &&
+          (t.mods || []).some(m => m.on && m.name === p.mode && lv.includes(String(m.note || m.notes || '')))
+      ).length,
+      need = (p.quantity || {}).qualifier || 1;
+    return {
+      ok: cmpN(p.quantity, n),
+      txt: `${need} языка (${p.mode === 'Written' ? 'письменность' : 'устная речь'} с акцентом или родная), есть ${n}`,
+    };
+  }
   if (p.type === 'attribute_prereq') {
     const v = (Number(C[p.which]) || 0) + (p.combined_with ? Number(C[p.combined_with]) || 0 : 0);
     return {

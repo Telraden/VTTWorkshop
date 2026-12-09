@@ -2,6 +2,7 @@ import { stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { HTM, emblem, esc, icon, smartHit, toast } from './util.js';
 import { PF2 } from './engine-pf2.js';
+import { ruSub, trDesc, trHtml, trSpan } from './tr-view.js';
 // Мастер создания персонажа Pathfinder 2e: шаги, повышения характеристик, план на 20 уровней, заклинания и снаряжение.
 // Вынесено из engine-pf2.js: правила и расчеты остаются в движке, здесь только экран создания.
 const { AB, ABR, RANK, SIZE, SK, SLN, STEPS, TRAD, TRN, takeItem, by, calc, featPool, lib, plan, preChk, priceTxt, sg, validate, wst } =
@@ -72,9 +73,12 @@ async function wizard(root, S, c, save, rerender) {
     \
       ${
         cl
-          ? HTM`<details class="pickbox" open><summary>${esc(ru1(cl.id, cl.name))}: особенности 1 уровня</summary>${cl.features
+          ? HTM`${
+              // описание класса из книги: перевод (lib/tr) с кнопкой «Оригинал»
+              cl.desc ? `<details class="pickbox"><summary>О классе</summary>${trDesc(cl)}</details>` : ''
+            }<details class="pickbox" open><summary>${esc(ru1(cl.id, cl.name))}: особенности 1 уровня</summary>${cl.features
               .filter(f => f.level === 1)
-              .map(f => `<p><b title="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(f.desc)}</p>`)
+              .map(f => trHtml(f.ruDesc, f.desc, t => `<p><b title="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(t)}</p>`))
               .join('')}\
             </details>`
           : ''
@@ -97,14 +101,14 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         an
-          ? HTM`${(an.feats || []).length ? `<p class="small">Особенности народа: ${an.feats.map(n => `<b title="${esc(n)}">${esc(featRu(n))}</b>`).join(', ')}</p>` : ''}<details class="pickbox"><summary>О народе</summary><p>${esc(ancDesc(an)).replace(/\n/g, '<br>')}</p></details><h3>Наследие</h3>\
+          ? HTM`${(an.feats || []).length ? `<p class="small">Особенности народа: ${an.feats.map(n => `<b title="${esc(n)}">${esc(featRu(n))}</b>`).join(', ')}</p>` : ''}<details class="pickbox"><summary>О народе</summary>${trHtml(an.ruDesc, ancDesc(an), t => `<p>${esc(t).replace(/\n/g, '<br>')}</p>`)}</details><h3>Наследие</h3>\
             <div class="sgrid her">${H.map(h =>
               card(
                 'data-pher',
                 h.id,
                 d.her === h.id,
                 `<span title="${esc(h.name)}">${esc(herRu(h))}</span>` + (h.anc ? '' : ' <small>(универсальное)</small>'),
-                esc(herDesc(h))
+                trSpan(h.ruDesc, herDesc(h))
               )
             ).join('')}</div>`
           : ''
@@ -145,7 +149,7 @@ async function wizard(root, S, c, save, rerender) {
                   )
                 : ''
             }. Выбирать их отдельно не нужно.</p>\
-            <p class="muted">${esc(bg.desc)}</p>`
+            ${trDesc(bg, t => `<p class="muted">${esc(t)}</p>`)}`
           : ''
       }`;
   if (step === 'abil') {
@@ -295,7 +299,20 @@ async function wizard(root, S, c, save, rerender) {
             </select>\
             </label>`
           : ''
-      }\
+      }${PF2.groupPicks(L, d)
+        .map(
+          p =>
+            HTM`<label class="f">Группа оружия: ${p.feat} (${p.level} ур.)<select data-pgrp="${p.key}"><option value="">— не выбрана —</option>${PF2.weaponGroups(
+              L
+            )
+              .map(
+                g => `<option value="${g}"${(d.choices || {})[p.key] === g ? ' selected' : ''}>${g[0].toUpperCase() + g.slice(1)}</option>`
+              )
+              .join('')}\
+              </select>\
+              </label>`
+        )
+        .join('')}\
       <div class="p2-scroll"><table class="sk-t p2-skt">\
       <tr><th>Навык</th><th title="Характеристика навыка">Хар.</th><th>Обучен</th><th>Ранг</th><th>Итог</th></tr>${C.skills
         .map(
@@ -379,7 +396,7 @@ async function wizard(root, S, c, save, rerender) {
               ? (() => {
                   const [cat, lv] = wst.slot.split('-'),
                     pool = featPool(L, d, cat, Number(lv))
-                      .filter(f => !q || smartHit(f.name + ' ' + f.traits.join(' '), q))
+                      .filter(f => !q || smartHit(f.name + ' ' + f.traits.join(' ') + ' ' + (f.ruName || ''), q))
                       // «только доступные»: прячет черты с невыполненным требованием (как фильтр по предпосылкам в Demiplane)
                       .filter(f => !wst.ok || !f.pre || !preChk(L, d, f.pre, Number(lv), wst.slot).bad.length)
                       .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name));
@@ -388,7 +405,7 @@ async function wizard(root, S, c, save, rerender) {
                       .slice(0, 300)
                       .map(
                         f =>
-                          HTM`<li><button type="button" data-pfeat="${f.id}"><b>${esc(f.name)}</b><span>${f.lvl} ур.</span><small>${
+                          HTM`<li><button type="button" data-pfeat="${f.id}"><b>${esc(f.name)}${ruSub(f, 'muted')}</b><span>${f.lvl} ур.</span><small>${
                             f.act ? '◆'.repeat(Number(f.act) || 1) + ' ' : f.atype === 'reaction' ? '⤾ ' : f.atype === 'free' ? '◇ ' : ''
                           }\
                             ${traitsHTML(f.traits)}${
@@ -401,7 +418,7 @@ async function wizard(root, S, c, save, rerender) {
                                     }`)(preChk(L, d, f.pre, Number(lv), wst.slot))
                                 : ''
                             }</small>\
-                            <small class="muted">${esc(f.desc)}</small></button></li>`
+                            <small class="muted">${trSpan(f.ruDesc, f.desc)}</small></button></li>`
                       )
                       .join('')}\
                     </ul>\
@@ -827,6 +844,12 @@ async function wizard(root, S, c, save, rerender) {
       const sc = PF2.saveChoices({ saveChoice: d.saveChoice });
       sc[Number(ds.psave) || 0] = t.value;
       d.saveChoice = PF2.saveChoices({ saveChoice: sc });
+      return save(true);
+    }
+    if (ds.pgrp) {
+      d.choices = d.choices || {};
+      if (t.value) d.choices[ds.pgrp] = t.value;
+      else delete d.choices[ds.pgrp];
       return save(true);
     }
     if (ds.pdoc) {

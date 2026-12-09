@@ -23,6 +23,7 @@ import {
   uid,
 } from './util.js';
 import { ICO_LIB, Icons } from './icons.js';
+import { Books } from './books.js';
 // Экран «Настройки»: тема и цвета интерфейса, шрифты, вид (плотность, вкладки), значки, броски, горячие клавиши, папка данных.
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 function about(v) {
@@ -120,6 +121,7 @@ function about(v) {
     показывать цель, добавленные модификаторы и поле для еще одного. Shift+щелчок бросает сразу.</span>\
     </label></section>
     <section class="blk" id="saveDirs"><h2>Сохранения на компьютер</h2><p class="muted small">Загрузка…</p></section>
+    ${Books.settingsHtml()}
     <section class="blk" id="sndSet"><h2>Звук</h2><p class="muted small">Громкость та же, что в окне «Звук» и во вкладке «Музыка» на столе. Щелчок по числу — ввести значение: 45, +10 или −10.</p><div class="snd" id="sndApp"></div>${
       G$.Qol ? `<h3>Какие звуки приложения играют</h3>${G$.Qol.sndChecksHtml()}` : ''
     }</section>
@@ -160,6 +162,8 @@ function about(v) {
     box.innerHTML = HTM`<h2>Сохранения на компьютер</h2><label class="chk"><input type="checkbox" id="sdOn"${c.on ? ' checked' : ''}><span>Раскладывать по папкам: кампания → вид файла (персонажи, листы PDF, токены, карты, хроника, чат…) → папки из приложения</span></label>      <p class="small">Корень: <b>${esc(c.root)}</b></p><div class="row gap"><button type="button" class="btn ghost sm" data-sdpick="1">Выбрать папку</button><button type="button" class="btn ghost sm" data-sdopen="1">Открыть</button></div>      <p class="muted small">Без кампании — папка «Общее». Окно сохранения открывается сразу в нужной папке, имя и место можно поменять.</p>`;
   };
   sdFill();
+  // свои PDF книг GURPS для ссылок на страницы (books.js)
+  Books.settingsMount(v);
   v.onchange = async e => {
     const t = e.target;
     if (G$.Updates && G$.Updates.onChange(t)) return;

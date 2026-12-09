@@ -89,33 +89,58 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(400);
   await p.click('[data-sdgo="look"]').catch(() => {});
   await p.waitForTimeout(400);
+  // вкладка «Фон», набор «АвПП: расы» — из списка
+  await p.click('[data-sdlook="bg"]').catch(() => {});
+  await p.selectOption('[data-sdbgset]', 'Народы').catch(() => {});
+  await p.waitForTimeout(300);
   const tile = await p.$('[data-sdbg="assets/sheet-bg/race-orc.webp"]');
-  ok('панель оформления открылась, плитки фонов есть', !!tile);
+  ok('панель оформления открылась, набор выбирается списком, плитки фонов есть', !!tile);
   if (tile) {
     await tile.click();
     await p.waitForTimeout(700);
-    ok('у плитки фона появился попап палитры', !!(await p.$('#chsPal [data-sdpal="cold"]')));
-    await p.click('#chsPal [data-sdpal="cold"]');
+    const pr = await p.evaluate(() => {
+      const m = document.querySelector('#chSide .chs-pal');
+      return { in: !!m, fixed: m ? getComputedStyle(m).position : '' };
+    });
+    ok('палитра — строка в панели «Оформление листа», а не попап в углу', pr.in && pr.fixed !== 'fixed', JSON.stringify(pr));
+    await p.click('#chSide [data-sdpal="cold"]');
     await p.waitForTimeout(600);
     const st = await p.evaluate(() => ({ v: document.body.style.getPropertyValue('--sheet-bgimg'), pal: VTT.state.char.bgPal }));
     ok('выбрана «Холодная»: сохранено и применено', st.pal === 'cold' && /race-orc-cold\.webp/.test(st.v), JSON.stringify(st));
-    await p.click('[data-sdbg="assets/sheet-bg/race-orc.webp"]');
-    await p.waitForTimeout(500);
-    await p.click('#chsPal [data-sdpal=""]');
+    await p.click('#chSide [data-sdpal=""]');
     await p.waitForTimeout(500);
     const st2 = await p.evaluate(() => ({ v: document.body.style.getPropertyValue('--sheet-bgimg'), pal: VTT.state.char.bgPal }));
     ok('«Оригинал» возвращает исходный фон', st2.pal !== 'cold' && !/-cold/.test(st2.v), JSON.stringify(st2));
     // авто-фон класса/расы: палитра работает и для него
+    await p.selectOption('[data-sdbgset]', 'base');
+    await p.waitForTimeout(300);
     await p.click('[data-sdbg="auto"]');
     await p.waitForTimeout(500);
-    ok('для автофона тоже есть попап', !!(await p.$('#chsPal')));
-    await p.click('#chsPal [data-sdpal="cold"]');
+    ok('для автофона тоже есть палитра', !!(await p.$('#chSide .chs-pal')));
+    await p.click('#chSide [data-sdpal="cold"]');
     await p.waitForTimeout(900);
     const au = await p.evaluate(
       () => document.body.style.getPropertyValue('--sheet-bg') || document.documentElement.style.getPropertyValue('--sheet-bg') || ''
     );
     ok('автофон переключился на холодный файл', au === '' || /-cold\.webp/.test(au), au.slice(0, 80));
   }
+  // вкладка «Цвета»: набор схем — списком, схемы — карточками с превью
+  await p.click('[data-sdlook="colors"]').catch(() => {});
+  await p.waitForTimeout(300);
+  await p.selectOption('[data-sdthset]', 'По классам').catch(() => {});
+  await p.waitForTimeout(300);
+  const cards = await p.$$eval('#chSide .chs-card', x =>
+    x.map(y => [y.querySelector('.tn').textContent, getComputedStyle(y.querySelector('.tp')).backgroundColor])
+  );
+  ok(
+    '«Цвета»: карточки схем класса с превью',
+    cards.length >= 10 && cards.every(c => c[1] && c[1] !== 'rgba(0, 0, 0, 0)'),
+    cards.length + ' ' + JSON.stringify(cards.slice(0, 2))
+  );
+  const pick = await p.$$eval('#chSide .chs-card', x => x[2] && x[2].dataset.sdtheme);
+  await p.click(`#chSide .chs-card[data-sdtheme="${pick}"]`);
+  await p.waitForTimeout(400);
+  ok('щелчок по карточке ставит схему', (await p.evaluate(() => VTT.state.char.theme)) === pick, pick);
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`pal1: ${good} из ${res.length}`);

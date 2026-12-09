@@ -21,10 +21,12 @@ import {
 } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
-import { COL_RU } from './spell-cols.js';
+import { COL_RU, spRu } from './spell-cols.js';
+import { BookView } from './book-view.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
+import { Books } from './books.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -175,6 +177,8 @@ const GSheet = (() => {
     return fx && C && C.id ? { fx, cid: C.id } : null;
   };
   // полный текст для карточки записи: свои заметки (текст сеттинга, пояснения), примечание из библиотеки и краткое описание
+  // текст статьи из книг пользователя добавляется к подсказке сам (book-view.js, data-bkvtip)
+  const bkTip = (k, x) => BookView.tipAttr({ ref: x.reference, en: x.name, ru: G.ruName ? G.ruName(S, k, x) : '', spell: k === 'p' });
   const tipOf = x => [...new Set([x.local_notes, x.notes, x.text, G.descOf(S, x)].filter(Boolean).map(String))].join('\n\n');
   const line = (id, cls = '') => `<span class="ffl ${cls}" data-ff="t" data-fn="${id}" data-fv=""></span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
@@ -617,7 +621,7 @@ const GSheet = (() => {
       // уровень относительно атрибута; на узком экране он показывается под названием, а не своим столбцом
       const relTxt = r => (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel;
       const tr = ({ s, r }) =>
-        HTM`<tr data-grec="s|${D.skills.indexOf(s)}"><td data-tip="${esc(tipOf(s))}"><div class="g-skn">${G.iconOf(S, 's', s) || '<span></span>'}<div>${G.nameHtml(S, 's', s, shown(s))}${wildHtml(s)}${
+        HTM`<tr data-grec="s|${D.skills.indexOf(s)}"><td data-tip="${esc(tipOf(s))}"${bkTip('s', s)}><div class="g-skn">${G.iconOf(S, 's', s) || '<span></span>'}<div>${G.nameHtml(S, 's', s, shown(s))}${wildHtml(s)}${
           r.rel == null ? '' : `<small class="g-skr muted">${esc(relTxt(r))}</small>`
         }</div></div></td><td class="muted g-skrc">${r.rel == null ? '' : relTxt(r)}</td>\
           <td class="muted">${
@@ -710,8 +714,8 @@ const GSheet = (() => {
         spRow = s => {
           const r = G.skillLevel(D, { ...s, _spell: true }, c),
             ix = D.spells.indexOf(s);
-          return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(tipOf(s))}">${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}${SC ? SC.poolSel(C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).join(', '))}</td><td class="muted">${esc(s.casting_cost || '')}</td>\
-            <td class="muted">${esc(s.casting_time || '')}</td><td class="muted">${esc(s.duration || '')}</td><td class="sp-fx">${fxChip(s)}</td><td class="muted sp-pts">${
+          return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(tipOf(s))}"${bkTip('p', s)}>${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}${SC ? SC.poolSel(C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).map(c => COL_RU[c] || c).join(', '))}</td><td class="muted">${esc(spRu(s.casting_cost))}</td>\
+            <td class="muted">${esc(spRu(s.casting_time))}</td><td class="muted">${esc(spRu(s.duration))}</td><td class="sp-fx">${fxChip(s)}</td><td class="muted sp-pts">${
               ED()
                 ? HTM`<span class="stepper"><button type="button" data-gps="${ix}|-1">−</button><b>${s.points || 0}</b><button type="button" data-gps="${ix}|1">+</button></span>`
                 : s.points || 0
@@ -1493,7 +1497,7 @@ const GSheet = (() => {
           ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" title="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" title="Ниже">▼</button></span>`
           : ''
       }\
-        <span data-tip="${esc(tipOf(t))}">${G.iconOf(S, 't', t)}${G.nameHtml(S, 't', t)}${
+        <span data-tip="${esc(tipOf(t))}"${bkTip('t', t)}>${G.iconOf(S, 't', t)}${G.nameHtml(S, 't', t)}${
           lvd
             ? HTM` <span class="stepper sm"><button type="button" data-gtl="${i}|-1" title="Уровень ниже">−</button><b>${G.lv(t)}</b>\
               <button type="button" data-gtl="${i}|1" title="Уровень выше">+</button></span>`
@@ -1513,7 +1517,9 @@ const GSheet = (() => {
             : ''
         }\
         ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="gtgl">` : ''}${
-          G.descOf(S, t) ? `<details class="g-td"><summary>описание</summary><p>${esc(G.descOf(S, t))}</p></details>` : ''
+          G.descOf(S, t) || BookView.refsOf(t.reference).length
+            ? `<details class="g-td"><summary>описание</summary>${BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, G.descOf(S, t) ? `<p>${esc(G.descOf(S, t))}</p>` : '')}</details>`
+            : ''
         }</span>\
         <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b><button type="button" class="ib x g-del" data-gedel="traits|${i}" title="Убрать черту">×</button></li>`;
     };
@@ -1727,7 +1733,7 @@ const GSheet = (() => {
         ? F.map(
             o =>
               HTM`<div class="g-defr"><span><b>${esc(o.ru)}</b>${o.ru !== o.x.name ? ` <small class="muted">${esc(o.x.name)}</small>` : ''}${
-                o.x.reference ? ` <small class="muted">${esc(o.x.reference)}</small>` : ''
+                o.x.reference ? ` <small class="muted">${Books.refHtml(o.x.reference)}</small>` : ''
               }</span>${R(o.ru + ' (по умолчанию)', o.r.lvl, 'skill', String(o.r.attr || '').toLowerCase())}<button type="button" class="x" data-gdefinfo="${esc(o.x.name)}" title="Описание в компендиуме">?</button></div>`
           ).join('')
         : '<p class="muted small">Ничего не нашлось или у навыка нет умолчания.</p>';

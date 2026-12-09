@@ -6,7 +6,7 @@
   --c-panel-2: #1f2c35;
   --c-panel-3: #273641;
   --c-line: #2e3e49;
-  --c-line-strong: #46596a;
+  --c-line-strong: #667785; /* 0.043b: рамки не ниже 3:1 к фону и панелям (было #46596a, 1,97:1) */
   --c-text: #e8eef2;
   --c-text-2: #b3c1c9;
   --c-text-3: #93a4ae; /* приглушенный текст: не ниже 4,8:1 на любой панели */
@@ -63,10 +63,10 @@
   --c-panel-2: #eceff1;
   --c-panel-3: #e2e7ea;
   --c-line: #d3dbdf;
-  --c-line-strong: #9aa8ae;
+  --c-line-strong: #7d898e; /* 0.043b: не ниже 3:1 (было #9aa8ae, 2,12:1) */
   --c-text: #0a0d0f;
   --c-text-2: #4b5a61;
-  --c-text-3: #8a979d;
+  --c-text-3: #646e72; /* 0.043b: не ниже 4,5:1 (было #8a979d, 2,6:1) */
   --c-turquoise: #0b7d75;
   --c-turquoise-strong: #096860;
   --c-turquoise-deep: #07524c;

@@ -90,14 +90,19 @@ const { chromium } = require('playwright');
     const D = await Sys.get('dnd2024');
     eq('D&D модификаторы 1, 8, 10, 15, 20', [1, 8, 10, 15, 20].map(DND.mod), [-5, -1, 0, 2, 5]);
     eq(
-      'D&D русские названия: перевод, предмет игрока с другим именем, свойство оружия без перевода',
+      'D&D русские названия: перевод, предмет игрока с другим именем, прием оружия из перевода (lib/tr)',
       [
         DND.nm(D, 'spells', { id: 'acid-arrow', name: 'Acid Arrow' }),
         DND.nmItem(D, { id: 'bag-of-holding', name: 'Мой мешок', magic: true }),
         DND.nmItem(D, { id: 'bag-of-holding', name: 'Bag of Holding', rarity: 'Uncommon' }),
         DND.nm(D, 'mastery', { id: 'slow', name: 'Slow' }),
       ],
-      ['Кислотная стрела (Acid Arrow)', 'Мой мешок', DND.ruOf(D, 'magic', { id: 'bag-of-holding' }) + ' (Bag of Holding)', 'Slow']
+      [
+        'Кислотная стрела (Acid Arrow)',
+        'Мой мешок',
+        DND.ruOf(D, 'magic', { id: 'bag-of-holding' }) + ' (Bag of Holding)',
+        'Замедление (Slow)',
+      ]
     );
     const K = DND.calc(D, DND.blank(D));
     eq('D&D пустой лист: бонус мастерства 2, все 8 → −1', [K.pb, K.M.str, K.M.cha], [2, -1, -1]);

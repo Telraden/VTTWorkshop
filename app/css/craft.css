@@ -1,0 +1,73 @@
+/* Ремесло D&D и PF2e (craft-dnd.js, craft-pf2.js). Общая раскладка раздела и таблицы работ — правила .craft и .cf-* (ux-0039.css). */
+.c5 .c5-own > summary {
+  cursor: pointer;
+  margin: 0.2rem 0;
+}
+.c5-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin: 0.2rem 0 0.4rem;
+}
+.c5-t {
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+}
+.c5-t.has {
+  border-color: var(--c-accent, #4fb3d9);
+}
+.c5-opts select,
+.p2-opts select {
+  max-width: min(26rem, 100%);
+}
+.c5-opts .f,
+.p2-opts .f {
+  min-width: 0;
+  max-width: 100%;
+}
+.c5-info,
+.p2-info {
+  margin: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+.c5-info .ok,
+.p2-info .ok {
+  color: var(--c-success, #4be08a);
+}
+.c5-info .bad,
+.p2-info .bad {
+  color: var(--c-crimson, #e0566a);
+}
+.c5-jobs progress {
+  width: 5rem;
+  vertical-align: middle;
+}
+.p2-jobs progress {
+  width: 4rem;
+  vertical-align: middle;
+}
+.c5-jobs td:nth-child(2),
+.p2-jobs td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.c5-jobs .btn + .x,
+.p2-jobs .btn + .btn,
+.p2-jobs .btn + .x {
+  margin-left: 0.3rem;
+}
+@media (max-width: 700px) {
+  .c5-jobs td,
+  .p2-jobs td {
+    display: block;
+    width: auto !important;
+    text-align: left !important;
+    white-space: normal !important;
+  }
+  .c5-jobs tr,
+  .p2-jobs tr {
+    display: block;
+    border-bottom: 1px solid var(--c-line);
+    padding: 0.2rem 0;
+  }
+}

@@ -61,7 +61,7 @@ function makeViews(X) {
         .join('')}</div>
       \
         <div class="lr-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
-      <p class="muted small">Ссылка на страницу: [[Название]] или [[Название|текст]]. «Секрет» скрывает абзац от игроков.</p>
+      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац от игроков.</p>
       <div class="row gap">\
         <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''

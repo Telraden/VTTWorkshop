@@ -667,6 +667,7 @@
 }
 .tcal-cus select {
   width: auto;
+  height: var(--ctl-h-sm);
   padding: 0.15rem 0.3rem;
 }
 .tcal-nav {

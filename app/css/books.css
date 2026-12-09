@@ -1,0 +1,60 @@
+/* Ссылки на страницы книг GURPS (books.js): «B373», «Basic Set, с. 373» — кнопка в строке текста, открывает свой PDF.
+   Раздел «Книги GURPS» в настройках. VTT Workshop © Sardor Isakhodjaev */
+.bk-ref {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-turquoise, currentColor);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bk-ref:hover {
+  text-decoration-style: solid;
+}
+.bk-ref:focus-visible {
+  outline: 2px solid var(--c-turquoise, currentColor);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.bk-set .bk-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.bk-set .bk-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(160px, 2fr) 90px auto auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.bk-set .bk-nm {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bk-set .bk-path {
+  min-width: 0;
+  width: 100%;
+}
+.bk-set .bk-off {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85em;
+}
+.bk-set .bk-off input {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .bk-set .bk-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bk-set .bk-nm,
+  .bk-set .bk-path {
+    grid-column: 1 / -1;
+  }
+}

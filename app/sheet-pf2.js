@@ -5,6 +5,7 @@ import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { Conds } from './conds.js';
 import { PF2 } from './engine-pf2.js';
+import { ruSub, trDesc, trHtml } from './tr-view.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ PSheet: () => PSheet });
 // Лист Pathfinder 2e: виджеты pf2.* для шаблонов. Каждый бросок открывает окно с модификаторами (типы, переключатели,
@@ -316,7 +317,7 @@ const PSheet = (() => {
               HTM`<h4>${Number(r) ? r + ' ранг' : 'Чары'}</h4>${byR[r]
                 .map(
                   s =>
-                    HTM`<details class="d-ft"><summary><b>${esc(s.name)}</b> <small class="muted">${esc(
+                    HTM`<details class="d-ft"><summary><b>${esc(s.name)}</b>${ruSub(s, 'muted')} <small class="muted">${esc(
                       s.time ? (/^\d$/.test(s.time) ? '◆'.repeat(Number(s.time)) : s.time) : ''
                     )} \
                       · ${esc(s.range || s.target || '')}${
@@ -338,7 +339,7 @@ const PSheet = (() => {
                         )
                         .join('')}\
                       </summary>\
-                      <p class="small">${esc(s.desc)}</p></details>`
+                      ${trDesc(s, t => `<p class="small">${esc(t)}</p>`)}</details>`
                 )
                 .join('')}`
           )
@@ -377,7 +378,7 @@ const PSheet = (() => {
             }${
               her
                 ? HTM`<li><details class="d-ft"><summary><b>От народа, наследие:</b> <span title="${esc(her.name)}">${esc(P.herRu(her))}</span></summary>\
-                  <p class="small">${esc(P.herDesc(her))}</p></details></li>`
+                  ${trHtml(her.ruDesc, P.herDesc(her), t => `<p class="small">${esc(t)}</p>`)}</details></li>`
                 : ''
             }${
               bgx
@@ -390,16 +391,16 @@ const PSheet = (() => {
       return HTM`<section class="blk">${origin}<h3>Черты</h3>${bf
         .map(({ name, f }) =>
           f
-            ? HTM`<details class="d-ft"><summary><b>${esc(f.name)}</b> <small class="p2-src">от предыстории</small> <small class="muted">${P.traitsHTML(f.traits)}</small>\
-              </summary><p class="small">${esc(f.desc)}</p></details>`
+            ? HTM`<details class="d-ft"><summary><b>${esc(f.name)}</b>${ruSub(f, 'muted')} <small class="p2-src">от предыстории</small> <small class="muted">${P.traitsHTML(f.traits)}</small>\
+              </summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}</details>`
             : HTM`<p><b>${esc(name)}</b> <small class="p2-src">от предыстории</small> <small class="muted">без описания</small></p>`
         )
         .join('')}${
         F.map(
           ({ slot, f }) =>
-            HTM`<details class="d-ft"><summary><b>${esc(f.name)}</b> <small class="muted">${P.SLN[slot.split('-')[0]]}${slot.startsWith('bonus') ? '' : ' ' + slot.split('-')[1]} \
+            HTM`<details class="d-ft"><summary><b>${esc(f.name)}</b>${ruSub(f, 'muted')} <small class="muted">${P.SLN[slot.split('-')[0]]}${slot.startsWith('bonus') ? '' : ' ' + slot.split('-')[1]} \
               · ${P.traitsHTML(f.traits)}</small>\
-              </summary><p class="small">${esc(f.desc)}</p></details>`
+              </summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}</details>`
         ).join('') || (bf.length ? '' : '<p class="muted">Нет. Выбери на шаге «Черты и развитие».</p>')
       }\
         
@@ -407,7 +408,7 @@ const PSheet = (() => {
         <h3>Особенности класса</h3>${cf
           .map(
             f =>
-              HTM`<details class="d-ft"><summary><b title="${esc(f.name)}">${esc(P.featRu(f.name))}</b> <small class="p2-src">от класса</small> <small class="muted">${f.level} ур.</small></summary><p class="small">${esc(f.desc)}</p>\
+              HTM`<details class="d-ft"><summary><b title="${esc(f.name)}">${esc(P.featRu(f.name))}</b> <small class="p2-src">от класса</small> <small class="muted">${f.level} ур.</small></summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}\
                 </details>`
           )
           .join('')}\
@@ -484,7 +485,16 @@ const PSheet = (() => {
                 </label>`
           )
           .join('')}\
-        </div>\
+        </div>${
+          G$.CraftPf2
+            ? G$.CraftPf2.html(
+                S,
+                D,
+                () => save(),
+                () => rerender()
+              )
+            : ''
+        }\
         </section>`;
     },
   };

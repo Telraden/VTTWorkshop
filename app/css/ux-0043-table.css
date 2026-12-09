@@ -66,7 +66,7 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .tb-init.tb-ct.cmp .tb-ct-n { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 2px; align-items: center; }
 .tb-init.tb-ct.cmp .tb-ct-nm { grid-column: 1; grid-row: 1; }
 .tb-init.tb-ct.cmp .tb-ct-man { grid-column: 2; grid-row: 1; margin: 0; }
-.tb-init.tb-ct.cmp .tb-ct-man select { height: 22px; max-width: 112px; padding: 0 4px; font-size: 11px; }
+.tb-init.tb-ct.cmp .tb-ct-man select { height: var(--ctl-h-xs); max-width: 112px; padding: 0 4px; font-size: 11px; }
 .tb-init.tb-ct.cmp .tb-ct-hp { grid-column: 1 / -1; grid-row: 2; }
 .tb-ct-hp { display: block; height: 4px; border-radius: 2px; background: var(--c-line); overflow: hidden; }
 .tb-ct-hp i { display: block; height: 100%; background: #4cc9c0; }
@@ -74,7 +74,7 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .tb-init.tb-ct.cmp .tb-ct-i { position: absolute; right: 3.6rem; top: 2px; z-index: 1; min-height: 0; padding: 1px 3px; border-radius: 6px; background: var(--c-panel-1); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); visibility: hidden; }
 .tb-init.tb-ct.cmp li:is(:hover, :focus-within) .tb-ct-i { visibility: visible; }
 .tb-init.tb-ct.cmp .tb-ct-i .tb-cnds { visibility: visible; }
-.tb-init.tb-ct.cmp .tb-ct-v input { height: 1.6rem; }
+.tb-init.tb-ct.cmp .tb-ct-v input { height: var(--ctl-h-xs); }
 .tb-init.tb-ct.cmp .tb-ct-v .x { width: 1.6rem; height: 1.6rem; }
 
 /* ползунки стола и Картографа (погода, ветер, частота, фактура): без делений 0–100 под полоской — процент уже показан */
@@ -87,7 +87,7 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 /* «Настройки стола»: «Секунд на ход» и «Звук в конце» — одной высоты и по нижнему краю */
 .tb .qol-tm { align-items: flex-end; flex-wrap: nowrap; }
 .tb .qol-tm .f { flex: 1 1 0; min-width: 0; margin: 0; }
-.tb .qol-tm .f :is(input, select) { width: 100%; height: 28px; }
+.tb .qol-tm .f :is(input, select) { width: 100%; height: var(--ctl-h-sm); }
 /* «Передать предмет»: подписи над списками, кнопка по нижнему краю */
 .tb [data-tgive] { align-self: flex-end; }
 
@@ -105,3 +105,17 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .mm-gen h4 .i { flex: none; width: 16px; height: 16px; }
 .mm-sw { grid-template-columns: repeat(10, 22px); grid-auto-rows: 22px; gap: 3px; }
 .mm-sw button { width: 22px; height: 22px; }
+
+/* ---------- 0.043b: вложенные карты на столе и окно записи лора (проверка nst2) ---------- */
+/* блок «масштаб карты»: низ ставит map-nest-table.js (над панелью быстрых действий и нижней шторкой); длинные имена переносятся */
+.tb-nest { transition: bottom .15s ease; }
+.tb-nest-cr, .tb-nest-l { overflow-wrap: anywhere; }
+.tb-nest-l { max-height: 40vh; overflow: auto; }
+.tb-nest .tb-ib:focus-visible, .tb-nest-c:focus-visible { outline: 2px solid var(--c-turquoise, #34d6c8); outline-offset: 2px; }
+/* образцы [[Название]] под редактором лора — <code>, без кнопок бросков (u-dice.js); окно записи лора: «Название» занимает остаток строки, «Раздел» — по содержимому; на узком экране — одно под другим */
+.lw-top { flex-wrap: wrap; }
+.lw-top > .f { margin: 0; min-width: 0; }
+.lw-top > .f.grow { flex: 1 1 220px; }
+.lw-top > .f:not(.grow) { flex: 0 1 200px; }
+.lw-top input { width: 100%; }
+.lw-b code, .lr-ed ~ p.muted code { font: inherit; padding: 0 3px; border-radius: 4px; background: var(--c-panel-2, rgba(255, 255, 255, .06)); }

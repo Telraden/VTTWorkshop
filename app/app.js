@@ -118,7 +118,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.043a', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.043b', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -657,8 +657,10 @@ function sideArt(v, c, S) {
   } else if (L.setting && d.origin) {
     const r = by(L.setting.races, d.origin.race),
       k = by(L.setting.classes, d.origin.cls);
-    if (k) add(k.icon, 'Класс', k.name);
-    if (r) add(r.icon, 'Раса', r.name);
+    // в колонке рядом с листом — эмблемы без своего квадратного фона (tools/avpp-icon-cutout.py: classes-cut, races-cut)
+    const cut = src => String(src || '').replace(/^(systems\/avpp\/art\/)(classes|races)\//, '$1$2-cut/');
+    if (k) add(cut(k.icon), 'Класс', k.name);
+    if (r) add(cut(r.icon), 'Раса', r.name);
   } else if (S.engine === 'dnd' || S.engine === 'dnd2024') {
     const cls = ((d.hist || [])[0] || {}).cls,
       k = by(L.classes, cls),
@@ -848,14 +850,15 @@ async function charView0(v) {
     todo = P.bad.length + P.open.length,
     // игра (GURPS, АвПП): замечания тихие — без тревожной подсветки кнопки, окно открывается только щелчком
     quiet = S.engine === 'gurps4' && E.phaseOf(c.data, c) === 'play',
-    // этап персонажа (GURPS, АвПП): всегда виден в шапке листа; щелчок объясняет и переключает
+    // этап персонажа (GURPS, АвПП): всегда виден в шапке листа; щелчок объясняет и переключает.
+    // Надпись «Этап: …» — чтобы не повторять название вкладки «Создание» рядом
     phaseChip =
       S.engine === 'gurps4'
         ? HTM`<button type="button" class="g-phase ${quiet ? 'play' : 'create'}" data-act="phase" title="${
             quiet
               ? 'Этап: игра. Стартовые лимиты не действуют, повышения тратят заработанные очки. Щелчок — подробнее'
               : 'Этап: создание. Действуют стартовые лимиты. Щелчок — подробнее и «Начать игру»'
-          }">${quiet ? 'Игра' : 'Создание'}</button>`
+          }">Этап: ${quiet ? 'игра' : 'создание'}</button>`
         : '';
   Quick.follow(c);
   UI.cid = c.id;
