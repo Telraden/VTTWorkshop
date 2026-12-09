@@ -50,7 +50,7 @@ const OUT = process.argv[2] || '';
       };
     });
     if (w === 1440) {
-      ok('rev справочника АвПП 18', info.rev === 18, info.rev);
+      ok('rev справочника АвПП 20', info.rev === 20, info.rev);
       ok('карта — файл webp', info.map.length === 1 && /world-map\.webp$/.test(info.map[0]), info.map.join());
       ok('космология — файл webp', info.cos.length === 1 && /world-cosmology\.webp$/.test(info.cos[0]), info.cos.join());
       const exp = {

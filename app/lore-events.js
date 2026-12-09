@@ -70,17 +70,6 @@ function makeEvents(X) {
         return X.draw();
       }
     }
-    const ml = e.target.closest('[data-lmlink]');
-    if (ml) {
-      const b = X.book(),
-        p = X.page(),
-        x = b && b.pages.find(q => q.id === ml.dataset.lmlink);
-      if (!x || !p) return;
-      const n = X.linkMentions(x, p);
-      X.persist();
-      toast(n ? `«${x.title}»: ссылок добавлено ${n}` : 'Упоминаний не нашлось');
-      return X.draw();
-    }
     // узел-сирота в списке под графом
     const gp = e.target.closest('[data-lgp]');
     if (gp) {
@@ -367,7 +356,7 @@ function makeEvents(X) {
         ['dnd', 'D&D: Забытые Королевства'],
         ['pf', 'Pathfinder: Голарион'],
         // кампания: встает внутрь сеттинга World of Warcraft, если он есть
-        ['avpp', 'Азерот: в преддверии Пылающего похода — путеводитель АвПП 1.22d (кампания)', 'wow'],
+        ['avpp', 'Азерот: в преддверии Пылающего похода — путеводитель АвПП 1.22e (кампания)', 'wow'],
       ];
       const box = Rules.modal(
         HTM`<h2>Справочники миров</h2><p class="muted">Готовые справочники по мирам: люди, места, фракции, боги и события. Здесь можно вернуть удаленный справочник. Свои правки при обновлении сохраняются.</p>${STD.map(

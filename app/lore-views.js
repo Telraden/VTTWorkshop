@@ -116,7 +116,11 @@ function makeViews(X) {
         pf.length ? `<dl class="lr-pf">${pf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''
       }${p.img ? `<img class="lr-cover" src="${p.img}" alt="">` : ''}\
       <div \
-      class="lr-v">${X.linkify(b, Secrets.expand(p, 'gm')) || '<p class="muted">Пусто. Нажми «Править».</p>'}</div>
+      class="lr-v">${
+        X.linkify(b, Secrets.expand(p, 'gm')) ||
+        // страница-раздел: текста нет, внутри вложенные страницы — они списком ниже, «Пусто» не пишем
+        (b.pages.some(x => x.parent === p.id) ? '' : '<p class="muted">Пусто. Нажми «Править».</p>')
+      }</div>
       ${(() => {
         const ch = b.pages
           .filter(x => x.parent === p.id)
@@ -141,19 +145,7 @@ function makeViews(X) {
               .map(x => `<a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>`)
               .join(', ')}</p>`
           : ''
-      }${(() => {
-        // упоминания без ссылки: название этой страницы встречается в тексте других простым текстом
-        const mn = X.mentions(b, p);
-        return mn.length
-          ? HTM`<h4>Упоминают без ссылки</h4><ul class="lr-mn">${mn
-              .map(
-                x =>
-                  HTM`<li><a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>\
-                    <button type="button" class="btn ghost sm" data-lmlink="${x.id}" title="Заменить упоминания «${esc(p.title)}» на той странице ссылками">Сделать ссылкой</button></li>`
-              )
-              .join('')}</ul>`
-          : '';
-      })()}`;
+      }`;
   };
   const bookHTML = (b, chars) => {
     const pcs = chars.filter(c => X.inCamp(c, b));

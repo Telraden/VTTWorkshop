@@ -7,6 +7,7 @@ import { makeEvents } from './lore-events.js';
 import { makeViews } from './lore-views.js';
 import { makeLoreGraph } from './lore-graph.js';
 import { Secrets } from './lore-secrets.js';
+import { prettyLore } from './lore-pretty.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Lore: () => Lore });
 // Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
@@ -334,8 +335,9 @@ const Lore = (() => {
   // названия страниц, на которые ссылается текст
   const targets = html => [...(html || '').matchAll(LINK_RE)].map(m => m[1]).filter(t => !isRoll(t));
   // [[Название]] → ссылка; несуществующая страница — пунктиром, клик создаст ее
+  // показ страницы: сначала оформление (карточки предметов, перечни колонками — lore-pretty.js), потом ссылки
   function linkify(b, html) {
-    return (html || '').replace(LINK_RE, (m, t, txt) => {
+    return prettyLore(html || '').replace(LINK_RE, (m, t, txt) => {
       if (isRoll(t)) return m;
       const f = findAny(b, t),
         p = f && f.p;

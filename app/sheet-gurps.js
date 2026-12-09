@@ -177,7 +177,7 @@ const GSheet = (() => {
     return fx && C && C.id ? { fx, cid: C.id } : null;
   };
   // полный текст для карточки записи: свои заметки (текст сеттинга, пояснения), примечание из библиотеки и краткое описание
-  // текст статьи из книг пользователя добавляется к подсказке сам (book-view.js, data-bkvtip)
+  // текст статьи из книг пользователя — по нажатию на «Описание», не в подсказке
   const bkTip = (k, x) => BookView.tipAttr({ ref: x.reference, en: x.name, ru: G.ruName ? G.ruName(S, k, x) : '', spell: k === 'p' });
   const tipOf = x => [...new Set([x.local_notes, x.notes, x.text, G.descOf(S, x)].filter(Boolean).map(String))].join('\n\n');
   const line = (id, cls = '') => `<span class="ffl ${cls}" data-ff="t" data-fn="${id}" data-fv=""></span>`;

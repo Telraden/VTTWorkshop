@@ -2,7 +2,7 @@ import sys,json,re; sys.path.insert(0,'.')
 from dom import parse
 from locate import *
 import merge as M
-from build_text import prep_n, nkids_for, ITEM_PAGES
+from build_text import prep_n, nkids_for, ITEM_PAGES, GTITLE
 out=sys.argv[1]
 R=parse(open(out,encoding='utf-8').read())
 d=json.load(open('D:/Claude Projects/forge/app/lore/avpp.json',encoding='utf-8'))
@@ -11,7 +11,8 @@ LEAF={'p','li','td','th','h4','h3','dt','dd','b'}
 for p in d['pages']:
     s=T.get(p['cat'])
     if s is None or p['cat']=='Список изменений' or (p['cat']=='Предметы и цены' and p['title'] in ITEM_PAGES): continue
-    L=locate(s,p['title']); L=[L] if isinstance(L,Loc) else L
+    if re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',p['html'])).strip().startswith('В разделе:'): continue
+    L=locate(s,GTITLE.get((p['cat'],p['title']),p['title'])); L=[L] if isinstance(L,Loc) else L
     if len(L)!=1: continue
     l=L[0]
     if l.kind=='seq':

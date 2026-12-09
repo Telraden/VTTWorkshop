@@ -118,7 +118,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.043b', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.043c', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -917,6 +917,8 @@ async function charView0(v) {
     same: charView._scr === scrKey && !!oldCv && (state.tab !== 'wizard' || oldCv.dataset.step === (state.step || 'name')),
   };
   charView._scr = scrKey;
+  // пока лист собирается заново, высота страницы держится: иначе страница схлопывается, прокрутка уходит в начало и экран мигает
+  if (keep.same) v.style.minHeight = v.offsetHeight + 'px';
   // прежний лист и шапка: после сборки неизменившиеся куски возвращаются на место (morph.js), экран не мигает
   const prev = keep.same && state.tab === 'sheet' ? { cv: oldCv, head: $('.shead', v) } : null;
   charView._busy = true;
@@ -1082,8 +1084,11 @@ async function charView0(v) {
   if (keep.same) {
     lists().forEach((x, i) => (x.scrollTop = keep.l[i] || 0));
     window.scrollTo(0, keep.y);
-    requestAnimationFrame(() => window.scrollTo(0, keep.y)); // высота страницы устанавливается после отрисовки
-  }
+    requestAnimationFrame(() => {
+      window.scrollTo(0, keep.y); // высота страницы устанавливается после отрисовки
+      v.style.minHeight = '';
+    });
+  } else v.style.minHeight = '';
   if (state.tab === 'texts') await Texts.render(root, c, () => save(false));
   if (state.tab === 'layout') layoutTab(root, c, S, persist, v);
   if (state.tab === 'export' || state.tab === 'look') exportTab(root, c, S, E, save, state.tab);

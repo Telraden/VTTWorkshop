@@ -71,7 +71,8 @@ def want_chips(x):
     # инструменты профессий: профессия — по списку tools в profs
     if x['grp'] == 'Сырье и ремесло / Инструменты':
         c += [p['name'] for p in A['profs'] if x['name'] in (p.get('tools') or []) and p['name'] not in c]
-    if x.get('kind') and 'Металл' in x['notes'] and 'Металл' not in c:
+    # fixM — металл уже в записи (ружья инженеров): материал не выбирается, отметки «Металл» нет
+    if x.get('kind') and 'Металл' in x['notes'] and 'Металл' not in c and not x.get('fixM'):
         c.append('Металл')
     return c
 
@@ -249,9 +250,81 @@ def new_gear_html(x):
     return h
 
 
+def gradable(x):
+    """Как gradable в avpp-craft.js: качество бывает у оружия, доспехов и щитов."""
+    return bool(x.get('weapons')) or x.get('kind') in ('armor', 'shield')
+
+
+def item_desc(x, notes):
+    if x['id'].startswith('av-ing') and notes.startswith('Ингредиент рецептов'):
+        m = re.match(r'Ингредиент рецептов(?: \(([^)]*)\))?', notes)
+        desc = 'Ингредиент рецептов' + (': ' + m.group(1) if m and m.group(1) else '') + '.'
+        if 'цена ориентировочная' in notes:
+            desc += ' Цена ориентировочная — по похожим предметам.'
+        return desc
+    desc = re.split(r'(?<=\))\.\s|(?<=\.)\s(?=Цена)', notes)[0].strip()
+    return desc if desc.endswith('.') else desc + '.'
+
+
+def new_rgear_html(x):
+    """Вещь рецепта с видом оружия или доспеха (ружья инженеров, кожаные и тканевые доспехи): карточка .gear —
+    цена, урон, дальность, СП и вес пересчитываются по качеству, как в приложении (Grade.make). Металл ружей уже в записи (fixM)."""
+    cp = copper(x)
+    coins = coins_html(cp)
+    u = icon_uri(x)
+    w = kg(x['weight'])
+    notes = no_ids(x['notes'])
+    desc = item_desc(x, notes)
+    k = x['kind']
+    met = 'Металл' in x['notes'] and not x.get('fixM')
+    wt = ('<span class="wtv" data-w="%g">%s</span>' % (w[1], w[0])) if w and w[1] else ''
+    h = '<div class="it gear" data-p="%s" data-m="%s" data-k="%s" data-mg="0"><button type="button" class="irow">' % (cp, '1' if met else '0', k)
+    if u:
+        h += '<img class="picon" src="%s" alt="">' % u
+    if k == 'armor':
+        sp = re.search(r'СП (\d+)', desc).group(1)
+        key = '(СП <span class="drv" data-b="%s">%s</span>)' % (sp, sp)
+        desc = re.sub(r'СП (\d+)', lambda m: 'СП <span class="drv2">%s</span>' % m.group(1), desc, count=1)
+        stat = '<b>Цена</b> <span class="gp2">%s</span>' % coins + ('; <b>Вес</b> ' + wt if wt else '')
+    else:
+        parts = [p.strip() for p in desc.rstrip('.').split(';')]
+        f, rest = {}, []
+        for p in parts:
+            m = re.match(r'(Урон|Точность|Дальность|СЛ|Вес) (.+)$', p)
+            if m:
+                f[m.group(1)] = m.group(2)
+            else:
+                rest.append(p)
+        dm = re.match(r'(\S+ [a-z+\-]+)(.*)$', f['Урон'])
+        db, dtail = dm.group(1), dm.group(2)
+        key = '(<span class="dmv" data-b="%s">%s</span>)' % (db, db)
+        rg = f.get('Дальность', '—')
+        rgh = ('<span class="rgv" data-r="%s">%s</span>' % (rg, rg)) if re.search(r'\d', rg) else rg
+        stat = ('<b>Цена</b> <span class="gp2">%s</span>; <b>Урон</b> <span class="dmv" data-b="%s">%s</span>%s; <b>Точность</b> %s; <b>Дальность</b> %s; '
+                '<b><abbr title="Сила (ST)">СЛ</abbr></b> %s' % (coins, db, db, dtail, f.get('Точность', '—'), rgh, f.get('СЛ', '—')))
+        if wt:
+            stat += '; <b>Вес</b> ' + wt
+        desc = '; '.join(rest) + '.' if rest else ''
+    h += '<span class="inm">%s <span class="ikey">%s</span></span><span class="ipr qc gp">%s</span></button>' % (x['name'], key, coins)
+    h += '<div class="icard" hidden><p class="ien">%s</p>' % x['en']
+    wc = want_chips(x)
+    if wc:
+        h += '<div class="ichips">' + ''.join('<span class="ichip">%s</span>' % c for c in wc) + '</div>'
+    h += '<p class="istat">%s</p>' % stat
+    if desc:
+        h += '<p class="idesc">%s</p>' % desc
+    ig = ingr(notes)
+    if ig:
+        h += '<p class="iing"><b>Ингредиенты:</b> %s</p>' % ig
+    h += '<p class="idyn"><span class="gdyn"></span></p></div></div>'
+    return h
+
+
 def new_item_html(x):
     if x.get('kind') == 'armor' and 'Профессия:' not in x['notes'] and re.match(r'СП [\d/]+', x['notes']):
         return new_gear_html(x)
+    if gradable(x) and 'Профессия:' in x['notes']:
+        return new_rgear_html(x)
     cp = copper(x)
     coins = coins_html(cp)
     u = icon_uri(x)
@@ -297,6 +370,13 @@ def run(R):
             ch('НЕ НАЙДЕН', nmt, en); continue
         seen.add(x['id'])
         update_item(it, x)
+        # качество меняет цену только у оружия, доспехов и щитов (как в приложении): у колчанов, стрел, пуль — одна цена
+        if it.has('gear') and not gradable(x):
+            it.attrs = [("class", "it")]; it.raw = None
+            dy = first(it, 'p', 'idyn')
+            if dy is not None:
+                dy.parent.kids.remove(dy)
+            ch('без качества', x['id'], x['name'])
     # переключатель «Серое / Белое» у снаряжения: качества у прочих предметов больше нет
     for d in t13.find_all(lambda n: n.tag == 'div' and n.has('iqs')):
         d.parent.kids.remove(d); ch('убран переключатель Серое/Белое (качество только у оружия, доспехов и щитов)')

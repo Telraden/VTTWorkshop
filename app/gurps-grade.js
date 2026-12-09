@@ -104,10 +104,13 @@ function setEffect(T, it, q, m) {
     isW = (it.weapons || []).length > 0,
     isA = it.kind === 'armor',
     isS = it.kind === 'shield',
-    metal = /Металл/.test(it.notes || '') && (isW || isA || isS),
+    // fixM — металл уже в самой записи (ружья инженеров по рецептам: цена, урон и вес с ним): другой материал не выбирается
+    metal = !it.fixM && /Металл/.test(it.notes || '') && (isW || isA || isS),
     r = { mult: 1, notes: [], dmg: {}, adr: {}, acc: 0, rng: 1, wsk: 0, wt: 1, q: '', m: '' };
   const add = o => Object.keys(o || {}).forEach(k => (r.dmg[k] = (r.dmg[k] || 0) + o[k]));
-  const Qr = !food && T.quality.find(x => x.id && x.id === q),
+  // качество меняет цену и свойства только у оружия, доспехов и щитов (путеводитель АвПП 11.2, как gradable в avpp-craft.js):
+  // у кирки, колчана, стрел и прочих вещей цена и вес обычные (решение автора 09.12.2026)
+  const Qr = !food && (isW || isA || isS) && T.quality.find(x => x.id && x.id === q),
     Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !isW));
   if (Qr) {
     r.q = Qr.id;
@@ -152,8 +155,11 @@ const bump = (dmg, by) => {
   return (m[1] + (v ? (v > 0 ? '+' : '') + v : '') + ' ' + m[3].trim()).trim();
 };
 // дальность «x15/x20» или «100/600» с множителем (числа в обоих видах)
+// «100/1,500» (GCS): запятая перед тремя цифрами — разряды тысяч, а не дробь
 const scaleRange = (s, k) =>
-  String(s || '').replace(/\d+(?:[.,]\d+)?/g, a => String(Math.round(parseFloat(a.replace(',', '.')) * k * 100) / 100));
+  String(s || '')
+    .replace(/(\d),(\d{3})(?!\d)/g, '$1$2')
+    .replace(/\d+(?:[.,]\d+)?/g, a => String(Math.round(parseFloat(a.replace(',', '.')) * k * 100) / 100));
 const fmtN = x => String(Math.round(x * 100) / 100).replace('.', ',');
 // в «notes» записи стоят «Вес N кг», «СП N/M», «Урон …», «Дальность …» — после качества и материала пересчитываются, чтобы карточка совпадала с итогом
 const notesFix = (it, o, f) => {
@@ -226,6 +232,10 @@ const GR = {
       return `<small class="gr-tag gr-no" title="Качество этого предмета не выбирается: оно всегда такое">всегда ${esc(((Q && Q.name) || '').toLowerCase())}</small>`;
     }
     if (!SEL.m) return '';
+    if (it.fixM && setting(S) && SEL.m !== it.fixM) {
+      const M0 = tables(S).materials.find(x => x.id === it.fixM);
+      return `<small class="gr-tag gr-no" title="Металл этого предмета не выбирается: он уже учтен в цене и свойствах">всегда ${esc(((M0 && M0.name) || '').toLowerCase())}</small>`;
+    }
     const f = effect(S, it);
     if (f.m) return '';
     const M = tables(S).materials.find(x => x.id && x.id === SEL.m);

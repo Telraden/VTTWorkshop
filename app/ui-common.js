@@ -501,7 +501,10 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       }, 220);
     };
     const over = e => {
-      const el = e.target.closest && e.target.closest('[data-tip]');
+      let el = e.target.closest && e.target.closest('[data-tip]');
+      // кнопка или поле внутри строки с подсказкой («+», «−», число ресурса) — подсказку строки не показываем
+      const ctl = el && e.target.closest('button,input,select,textarea,a[href],[role="button"]');
+      if (ctl && ctl !== el && el.contains(ctl)) el = null;
       if (el === cur) return;
       if (el && el.dataset.tip) show(el);
       else hide();
@@ -704,3 +707,13 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
   }
 }
 export { initUi };
+
+// «⋯» в строке вкладок листа: открытое меню поднимает всю полосу над карточками (иначе оно уходит под них)
+document.addEventListener(
+  'toggle',
+  e => {
+    const m = e.target;
+    if (m && m.classList && m.classList.contains('stabs-m') && m.parentElement) m.parentElement.classList.toggle('menu-open', m.open);
+  },
+  true
+);

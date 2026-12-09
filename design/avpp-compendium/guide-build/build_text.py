@@ -6,6 +6,8 @@ from locate import *
 import merge as M
 
 SPECIAL_CATS={'Списки заклинаний'}
+# страницы справочника, названные иначе, чем раздел путеводителя: (вкладка, страница) → раздел; без места в путеводителе — None
+GTITLE={('Словарь','Словарь: деньги'):'Деньги'}
 ITEM_PAGES={'Еда и жилье','Снаряжение и зелья','Оружие и доспехи','Сырье и ремесло','Ездовые животные'}
 
 def prep_n(html):
@@ -33,9 +35,11 @@ def run(R, d):
         if n.tag=='img' and n.get('src'): M.G_SRCS.add(n.get('src'))
     T=tabs(R); locs=[]; notfound=[]
     for p in d['pages']:
+        # правовая информация — в подвале путеводителя, не в разделе
+        if p['title']=='Правовая информация': continue
         s=T.get(p['cat'])
         if s is None: notfound.append((p['cat'],p['title'],'нет вкладки')); continue
-        L=locate(s,p['title'])
+        L=locate(s,GTITLE.get((p['cat'],p['title']),p['title']))
         if isinstance(L,Loc): L=[L]
         if len(L)!=1: notfound.append((p['cat'],p['title'],'мест: %d'%len(L))); continue
         locs.append((p,L[0]))
@@ -48,6 +52,8 @@ def run(R, d):
         if p['cat']=='Список изменений' or (p['cat']=='Предметы и цены' and p['title'] in ITEM_PAGES): continue
         # калькулятор очков гайда остается как в 1.22b: страница компендиума описывает лист персонажа приложения
         if p['cat']=='Создание персонажа' and p['title']=='Калькулятор очков': continue
+        # страницы-разделы справочника («В разделе: …», 09.12.2026): перечень своих страниц, в путеводителе его нет
+        if re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',p['html'])).strip().startswith('В разделе:'): continue
         r=prep_n(p['html']); nk=nkids_for(r,l.kind)
         path=p['cat']+' / '+p['title']
         gtxt=''.join(k.textc() for k in (l.node.kids if l.kind!='seq' else l.parent.kids[l.start:l.end]) if not (l.skip and l.skip(k)) and not (k.tag and opaque(k)))

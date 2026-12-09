@@ -1,0 +1,33 @@
+/* оформление страниц лора при показе (lore-pretty.js): карточки предметов и перечни колонками */
+.lr-its { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .45rem; margin: .4rem 0 1rem; align-items: start; text-align: left; }
+.lr-its > div { display: contents; }
+.lr-it { border: 1px solid var(--ln, #24384a); border-radius: 8px; background: color-mix(in srgb, var(--pan2, #0f1c28) 85%, transparent); }
+.lr-it > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: .05rem .6rem; padding: .45rem .65rem; line-height: 1.3; }
+.lr-it > summary::-webkit-details-marker { display: none; }
+.lr-it > summary:hover, .lr-it[open] > summary { background: color-mix(in srgb, var(--ac, #3fb6c8) 9%, transparent); border-radius: 8px 8px 0 0; }
+.lr-it > summary:focus-visible { outline: 2px solid var(--ac, #3fb6c8); outline-offset: -2px; }
+.lr-it-n { grid-column: 1; font-weight: 600; }
+.lr-it-en { grid-column: 1; font-size: .82em; color: var(--mut, #8aa0b2); }
+.lr-it-pr { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: .85em; white-space: nowrap; color: var(--mut, #8aa0b2); text-align: right; }
+.lr-it-pr b { font-weight: 500; }
+.lr-it-b { padding: .1rem .65rem .5rem; border-top: 1px solid var(--ln, #24384a); font-size: .93em; line-height: 1.5; }
+.lr-it-b p { margin: .35rem 0 0; }
+.lr-cols { columns: 3 15rem; column-gap: 1.5rem; margin: .3rem 0 1rem; padding-left: 1.1rem; text-align: left; line-height: 1.45; }
+.lr-cols li { break-inside: avoid; margin: 0 0 .15rem; }
+.lr-cols small { font-size: .8em; }
+
+/* «Подробнее» и карточки «заголовок + текст» */
+.lr-more, .lr-card { margin: .35rem 0; border: 1px solid var(--ln, #24384a); border-radius: 8px; background: color-mix(in srgb, var(--pan2, #0f1c28) 70%, transparent); text-align: left; }
+.lr-more > summary, .lr-card > summary { cursor: pointer; padding: .4rem .7rem; font-weight: 600; list-style: none; }
+.lr-more > summary::-webkit-details-marker, .lr-card > summary::-webkit-details-marker { display: none; }
+.lr-more > summary::before, .lr-card > summary::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--mut, #8aa0b2); }
+.lr-more[open] > summary::before, .lr-card[open] > summary::before { content: '▾'; }
+.lr-more > summary:hover, .lr-card > summary:hover { background: color-mix(in srgb, var(--ac, #3fb6c8) 9%, transparent); border-radius: 8px; }
+.lr-more > summary:focus-visible, .lr-card > summary:focus-visible { outline: 2px solid var(--ac, #3fb6c8); outline-offset: -2px; }
+.lr-more > div, .lr-card > div { padding: .1rem .8rem .6rem; }
+.lr-more > div > p:first-child, .lr-card > div > p:first-child { margin-top: .3rem; }
+/* таблицы страниц лора */
+.lr-v table { border-collapse: collapse; margin: .5rem 0; max-width: 100%; text-align: left; }
+.lr-v th, .lr-v td { padding: .3rem .7rem; border-bottom: 1px solid var(--ln, #24384a); vertical-align: top; }
+.lr-v th { font-weight: 600; color: var(--mut, #8aa0b2); }
+.lr-v tbody tr:hover { background: color-mix(in srgb, var(--ac, #3fb6c8) 6%, transparent); }

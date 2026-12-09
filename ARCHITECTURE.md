@@ -67,7 +67,7 @@
 | `attack-hurt.js` | Занесение урона цели (`applyHurt`): хиты персонажа или статиста, шок, тяжелая рана, падение |
 | `attack-util.js` | Мелочи атаки: `hhmm`, `dmgRu`, `recId` |
 | `table.js` | Стол: сцены, токены, стены, свет, туман, бой, триггеры |
-| `lore.js`, `chron.js`, `campaign.js` | Лор, хроника кампании, календарь и журналы |
+| `lore.js`, `chron.js`, `campaign.js` | Лор, хроника кампании, календарь и журналы; `lore-pretty.js` (0.043c) — оформление страниц лора при показе: карточки предметов, «Подробнее», списки колонками |
 | `sound.js`, `gmscreen.js` | Звук ведущего (обстановка, эффекты, бой, зона-триггер) и экран ведущего (Ctrl+G) |
 | `tokens.js`, `mass.js`, `gurps.js`, `foundry.js` | Мастерская токенов, массовый бой, мастерская GURPS, экспорт в Foundry |
 | `mass-data.js`, `mass-calc.js`, `mass-battle.js`, `mass-move.js`, `mass-view.js` | Части массового боя: таблицы книги (классы, качество, особенности, стратегии, ландшафт, скорости); общее состояние `M` и расчеты без записи (СО, цена, превосходство, проверка стратегий, доли особенностей); раунд, разведка, мятеж, преследование, ОМП, выделение отряда; передвижение и марш-бросок; разметка экрана. `mass.js` — загрузка, обработчики и объект `Mass` |
@@ -260,7 +260,8 @@
 | `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js`, `lore-secrets.js` | `save-dirs.js`, `app.js` |
 | `lore-win.js` | `util.js`, `lore-secrets.js` | `lore.js`, `tabs.js`, `app.js` |
 | `lore-views.js` | `util.js`, `lore-secrets.js` | `home.js` |
-| `lore.js` | `u-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | `lore-win.js`, `app.js` |
+| `lore-pretty.js` | — | — |
+| `lore.js` | `u-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js`, `lore-pretty.js` | `lore-win.js`, `app.js` |
 | `tokens-cut.js` | `util.js` | — |
 | `tokens-minis.js` | `util.js` | `save-dirs.js` |
 | `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `save-dirs.js`, `app.js` |

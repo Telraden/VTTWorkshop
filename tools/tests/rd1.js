@@ -45,12 +45,11 @@ const { chromium } = require('playwright');
     ok('лор: превью ссылки при наведении', /Крепость ярла/.test((await p.textContent('#lkPv').catch(() => '')) || ''));
     await p.evaluate(b => VTT.go('lore', { loreBook: b, lorePage: 'p2' }), bid);
     await p.waitForTimeout(800);
-    ok('лор: упоминание без ссылки найдено', !!(await p.$('[data-lmlink="p1"]')));
-    await p.click('[data-lmlink="p1"]');
-    await p.waitForTimeout(300);
-    const h1 = await p.evaluate(b => VTT.Lore.book(b).pages[0].html, bid);
-    ok('лор: название внутри чужой ссылки не считается упоминанием', !(await p.$('[data-lmlink="p3"]')));
-    ok('лор: «Сделать ссылкой» ставит [[ ]] и не трогает готовую ссылку', (h1.match(/\[\[Драконий Предел\]\]/g) || []).length === 2, h1);
+    // блок «Упоминают без ссылки» убран (решение автора 09.12.2026)
+    ok(
+      'лор: блока «Упоминают без ссылки» нет',
+      !(await p.$('[data-lmlink]')) && !/Упоминают без ссылки/.test(await p.textContent('#view'))
+    );
 
     // ---------- Ctrl+K ----------
     await p.evaluate(() => VTT.go('home'));

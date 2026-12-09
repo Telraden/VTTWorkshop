@@ -86,26 +86,9 @@ async function both(q) {
 }
 const plainOf = A => A.paras.map(a => a.r.map(r => r[0]).join('')).join('\n');
 
-// подсказка (data-tip) строки листа: текст статьи из книги (русской, иначе английской) перед прежней подсказкой
-const tipAttr = q =>
-  refsOf(q && q.ref).length
-    ? ` data-bkvtip="${esc(JSON.stringify({ ref: q.ref, en: baseName(q.en), ru: baseName(q.ru), spell: !!q.spell }))}"`
-    : '';
-async function fillTip(el) {
-  let q;
-  try {
-    q = JSON.parse(el.dataset.bkvtip);
-  } catch (e) {
-    return;
-  }
-  const { ru, en } = await both(q),
-    a = ru || en;
-  if (!a || !el.isConnected) return;
-  let t = plainOf(a.A);
-  if (t.length > 1500) t = t.slice(0, 1500).replace(/\s+\S*$/, '') + ' …';
-  const old = el.dataset.tip || '';
-  el.dataset.tip = `${t}\n(${Books.BY[a.k].full}, с. ${a.page})${old ? '\n\n' + old : ''}`;
-}
+// подсказка строки листа: статья из книги при наведении не подставляется (решение автора 09.12.2026) —
+// полный текст открывается нажатием на «Описание»; tipAttr оставлен пустым для прежних вызовов
+const tipAttr = () => '';
 
 // заполнить одну заготовку
 async function fill(el) {
@@ -150,16 +133,6 @@ if (typeof document !== 'undefined') {
   new MutationObserver(() => {
     if (!T) T = setTimeout(() => ((T = 0), scan()), 40);
   }).observe(document.documentElement, { childList: true, subtree: true });
-  // подсказка строки листа: статья берется при наведении (лист с сотней строк не читает книгу целиком при открытии);
-  // подсказка появляется с задержкой, страница из кэша userData успевает раньше
-  const tipIn = e => {
-    const el = e.target.closest && e.target.closest('[data-bkvtip]:not([data-bkv-on])');
-    if (!el) return;
-    el.dataset.bkvOn = '1';
-    fillTip(el);
-  };
-  document.addEventListener('mouseover', tipIn, true);
-  document.addEventListener('focusin', tipIn, true);
   document.addEventListener('toggle', e => e.target.open && e.target.querySelector && e.target.querySelector('.bkv') && scan(), true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-bkvset]');

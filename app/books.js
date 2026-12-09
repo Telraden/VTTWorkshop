@@ -30,14 +30,20 @@ let cache = {};
 const load = async () => {
   try {
     cache = (await api.kvGet('books', null)) || {};
+    loaded = true;
   } catch (e) {
     cache = {};
   }
   return cache;
 };
+// запись идет в фоне: open() ждет ее, чтобы не прочитать прежний сдвиг
+let saving = Promise.resolve(),
+  loaded = false;
 const save = async o => {
   cache = o;
-  await api.kvSet('books', o);
+  loaded = true;
+  saving = saving.then(() => api.kvSet('books', o)).catch(() => {});
+  await saving;
 };
 // api.js (заглушка браузера) может подключиться позже этого модуля
 setTimeout(() => typeof api !== 'undefined' && load(), 0);
@@ -178,7 +184,8 @@ async function setup(k, then) {
 async function open(k, page) {
   const B = BY[k];
   if (!B) return false;
-  await load();
+  await saving;
+  if (!loaded) await load();
   const b = cache[k];
   if (!b || !b.path) {
     toastAct(`Книга «${B.full}» не указана.`, 'Указать файл', () => setup(k, () => open(k, page)));
@@ -229,6 +236,13 @@ async function settingsMount(v) {
     ).join('')}</div>`;
   };
   draw();
+  // сдвиг запоминается при вводе, без ухода из поля: «Проверить» сразу берет новый
+  box.oninput = e => {
+    const t = e.target,
+      k = t.dataset.bkoff;
+    if (!k) return;
+    void save({ ...cache, [k]: { ...(cache[k] || {}), off: t.value.trim() } });
+  };
   box.onchange = async e => {
     const t = e.target,
       k = t.dataset.bkpath || t.dataset.bkoff;
@@ -239,7 +253,8 @@ async function settingsMount(v) {
     const o = { ...cache, [k]: b };
     if (!b.path) delete o[k].path;
     await save(o);
-    draw();
+    // сдвиг: без перерисовки — иначе кнопка «Проверить», нажатая сразу после ввода, подменяется новой и нажатие теряется
+    if (t.dataset.bkpath) for (const x of box.querySelectorAll(`[data-bktest="${k}"],[data-bkdel="${k}"]`)) x.disabled = !b.path;
   };
   box.onclick = async e => {
     const b = e.target.closest('button');
