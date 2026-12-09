@@ -764,7 +764,13 @@ async function initTabs(a) {
   try {
     const sv = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (sv && Array.isArray(sv.tabs) && sv.tabs.length) {
-      tabs = sv.tabs.map(t => ({ ...t, back: [], fwd: [] }));
+      // прежние вкладки хранили весь объект системы (мегабайты): остается только ее номер
+      tabs = sv.tabs.map(t => ({
+        ...t,
+        snap: t.snap && t.snap.sys && typeof t.snap.sys === 'object' ? { ...t.snap, sys: t.snap.sys.id || null } : t.snap,
+        back: [],
+        fwd: [],
+      }));
       groups = (Array.isArray(sv.groups) ? sv.groups : []).map(g => ({ ...g, color: okCol(g.color) }));
       act = tabs.some(t => t.id === sv.act) ? sv.act : tabs[0].id;
     }

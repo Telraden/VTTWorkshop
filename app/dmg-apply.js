@@ -1,9 +1,10 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { GURPS4 } from './engine-gurps.js';
-import { toast } from './util.js';
+import { toast, ok3, roll3d6 } from './util.js';
 import { LOC_SHORT, gurpsHurt } from './u-dice.js';
-import { Facing } from './table-facing.js';
+import { gurpsDefenses } from './gurps-def.js';
+import { spellDmg } from './spell-dmg.js';
 // Урон из записи чата по цели на столе (как кнопки «Применить урон» в Foundry).
 // Цели: отмеченные клавишей T, иначе выбранные токены. GURPS: СП цели на выбранной части тела, тип урона и делитель брони
 // пересчитываются в травму тем же расчетом, что у атаки со стола (GURPS4.injury). Остальные системы — число как есть.
@@ -21,8 +22,14 @@ function safeHurt(h) {
     loc: LOC_OK.has(h.loc) ? h.loc : 'torso',
     // школа урона АвПП
     ...(/^(phys|fire|frost|nature|arcane|shadow|holy)$/.test(h.sch || '') ? { sch: h.sch, av: 1 } : {}),
+    // боевое заклинание (spell-dmg.js): только известное по таблице
+    ...(h.sd && spellOf(h.sd) ? { sd: String(h.sd).slice(0, 60) } : {}),
+    // взрыв, конус или атака по площади
+    ...(h.ex ? { ex: 1 } : {}),
   };
 }
+// данные боевого заклинания по имени (spell-dmg.js): arm — какая СП защищает, dodgeOnly, stun
+const spellOf = sd => (sd ? spellDmg({ en: String(sd), name: String(sd) }) : null);
 // у сетевого игрока свой стол тоже годится: без разрешения «Урон по целям» ведущий получает просьбу, а не правку
 const tableOn = () =>
   !!((!TS.player || TS.netp) && TS.sc && TS.root && TS.root.isConnected && G$.Table && G$.Table.kit && G$.Table.kit.hpTok);
@@ -58,23 +65,18 @@ function injuryOf(t, v, h) {
     }
     return { inj: x, txt: why ? `${why}: ${v} → ${x}` : `${v}` };
   }
-  const loc = h.loc || 'torso',
-    dr = S ? GURPS4.drAt(ch.data, loc, h.type) : Number(t.dr) || 0,
-    P = S && GURPS4.targetProps ? GURPS4.targetProps(ch.data, loc) : { flex: !!t.flex, tol: t.tol || '' },
-    hp = S ? (GURPS4.defOf(S, ch.data) || {}).hpMax : (t.hp || {}).max,
+  // боевое заклинание: броня не защищает (arm 'none'), защищает только природная СП (arm 'nat'); место удара не важно,
+  // если в описании так сказано (Shocking Touch, M26). Свойства цели — общая сборка с атакой со стола (GURPS4.injOpts)
+  const sp = spellOf(h.sd),
+    O = GURPS4.injOpts(t, S ? ch.data : null, h.loc, h.type, sp),
+    { loc, dr, hp } = O,
     // школа урона АвПП: сопротивление, слабость и неуязвимость цели
     SC = h.sch && h.sch !== 'phys' && G$.AvSchools && (h.av || (ch && ch.system === 'avpp')) ? G$.AvSchools.targetVs(t, ch, h.sch) : null,
     w = GURPS4.injury({
+      ...O,
       dmg: v,
-      type: h.type,
-      dr,
       div: h.div,
-      hardened: t.hard,
-      loc,
-      hp,
-      flex: P.flex,
-      tol: t.tol || P.tol,
-      vuln: t.vuln,
+      area: !!h.ex,
       ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune, sname: SC.sname } : {}),
     });
   const L = [
@@ -82,10 +84,27 @@ function injuryOf(t, v, h) {
     w.blunt ? `тупая травма ${w.inj}` : w.pen ? `пробило ${w.pen} ×${w.m} → ${w.inj}` : 'не пробило',
   ];
   if (SC) L.push(...w.note.filter(n => /школ/.test(n)));
+  if (sp && sp.arm === 'none') L.push('броня не защищает');
+  else if (sp && sp.arm === 'nat') L.push(S ? 'защищает только природная СП' : 'СП статиста считается природной');
+  // молния (M26): металлическая броня — СП 1; металл по листу надежно не узнать — поправить вручную
+  if (sp && sp.stun && sp.arm !== 'none' && dr > 1) L.push('молния: если броня металлическая, ее СП 1 — поправь урон вручную');
+  L.push(...w.note.filter(n => /^(пах|рассеянный|однородный или)/.test(n)));
   if (w.crip) L.push('конечность искалечена');
   if (w.major) L.push('тяжелая рана: бросок ЗД');
+  else if (w.kdRoll) L.push('удар с шоком в голову или жизненно важные органы: бросок ЗД');
   if (w.shock) L.push(`шок −${w.shock}`);
-  return { inj: w.inj, txt: L.join('; '), g: true, major: !!w.major, kd: w.kd || 0, hp };
+  return {
+    inj: w.inj,
+    txt: L.join('; '),
+    g: true,
+    major: !!w.major,
+    kdRoll: !!w.kdRoll,
+    w,
+    kd: w.kd || 0,
+    hp,
+    groinX: !!w.groinX,
+    stun: !!(sp && sp.stun),
+  };
 }
 // mode: 'dmg' — урон, 'half' — половина, 'heal' — лечение. ids — свои цели (урон после проваленной защиты идет по цели атаки),
 // иначе отмеченные клавишей T или выбранные. done (необязательно) получает [{ tid, inj }] — сколько хитов снято (для «Вернуть»)
@@ -105,28 +124,33 @@ function applyHurt(total, hurt, mode = 'dmg', ids, done) {
       continue;
     }
     const r = injuryOf(t, v, hurt);
-    if (r.inj > 0) T.hpTok(t, -r.inj, true);
+    // шок по общему пути урона (table-panels.js, injure) — вдвое при дробящем в пах мужчине (Basic Set, с. 399)
+    // GURPS: правила (отрицательные ЕЖ, шок) — и на сцене без набора системы, как у атаки со стола
+    if (r.inj > 0) T.hpTok(t, -r.inj, true, r.g ? { gurps: true, ...(r.groinX ? { shockX: 2 } : {}) } : undefined);
     if (r.inj > 0 && done) done.push({ tid: t.id, inj: r.inj });
-    // GURPS: шок и тяжелая рана — как у атаки со стола (Basic Set, с. 419–420); под яростью берсерка их нет
+    // GURPS: бросок от падения и оглушения — как у атаки со стола (Basic Set, с. 420): тяжелая рана или удар с шоком в голову
+    // и жизненно важные органы; провал — оглушен и падает, на 5+ или критический — без сознания. Под яростью берсерка его нет
     if (r.g && r.inj > 0 && mode !== 'heal') {
       const ch = t.charId && TS.chars[t.charId],
         h = ch ? ch.data : t,
-        C = TS.sc.combat || {},
-        acted = !!((C.list || []).find(x => x.tid === t.id) || {}).acted;
-      void acted; // шок ставит общий путь урона (table-panels.js, injure)
-      if (r.major && !Conds0().has(h, 'berserk')) {
-        const mw = ch
-          ? GURPS4.majorWound(ch.data, r.kd)
-          : (x => ({ roll: x, tg: (Number(t.ht) || 10) + r.kd, ok: x <= 4 || (x <= (Number(t.ht) || 10) + r.kd && x < 17) }))(
-              3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6)
-            );
+        nmT = t.name || 'Токен',
+        berserk = Conds0().has(h, 'berserk');
+      if (r.kdRoll && !berserk) {
+        const mw = ch ? GURPS4.majorWound(ch.data, r.kd) : GURPS4.kdExtra(t, r.kd);
+        out.push(`${nmT}: ${GURPS4.kdWhy(r.w).toLowerCase()}, бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${GURPS4.kdWord(mw)}`);
+        GURPS4.kdApply(h, mw);
+      }
+      // молния (M26, Lightning): раненая цель — бросок ЗД с −1 за каждые 2 ЕЖ раны, иначе оглушена
+      if (r.stun && !Conds0().has(h, 'unconscious')) {
+        const pen = Math.floor(r.inj / 2),
+          base = ch ? (GURPS4.calc(ch.data) || {}).ht || 10 : Number(t.ht) || 10,
+          roll = roll3d6(),
+          tg = base - pen,
+          okS = ok3(roll, tg);
         out.push(
-          `${t.name || 'Токен'}: тяжелая рана, бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${mw.ok ? 'устоял' : 'оглушен и падает'}`
+          `${nmT}: молния, бросок ЗД 3d6 = ${roll} против ${tg}${pen ? ` (−${pen} за ${r.inj} ЕЖ)` : ''} — ${okS ? 'устоял' : 'оглушен'}`
         );
-        if (!mw.ok) {
-          Conds0().has(h, 'stun') || Conds0().add('gurps4', h, 'stun');
-          Conds0().has(h, 'prone') || Conds0().add('gurps4', h, 'prone');
-        }
+        if (!okS) Conds0().has(h, 'stun') || Conds0().add('gurps4', h, 'stun');
       }
       if (ch) api.charSave(ch);
     }
@@ -148,81 +172,25 @@ function tgtName(id) {
   const g = id && TS.sc && TS.sc.tokens.find(t => t.id === id);
   return g ? (g.hidden && TS.player ? 'кто-то' : g.name || 'цель') : '';
 }
-function defOptions(tgtId, atkId, ranged, natural, dec) {
+// x (необязательно): { gun — огнестрел или луч, sd — боевое заклинание (spell-dmg.js) }
+function defOptions(tgtId, atkId, ranged, natural, dec, x) {
   if (!TS.sc) return null;
   const g = TS.sc.tokens.find(t => t.id === tgtId),
     a = atkId && TS.sc.tokens.find(t => t.id === atkId);
   if (!g) return null;
+  // расчет общий с атакой со стола (gurps-def.js)
   const ch = g.charId && TS.chars[g.charId],
-    S = gurpsChar(ch),
-    num = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
-  let D;
-  if (S) {
-    const d = GURPS4.defOf(S, ch.data) || {};
-    // без оружия в руках — парирование рукой: против оружия −3, против естественного оружия и укола — без штрафа (с. 376)
-    D = {
-      dodge: num(d.dodge),
-      parry: num(d.parry != null ? d.parry : natural ? d.parryU : d.parryUW != null ? d.parryUW : d.parryU),
-      block: num(d.block),
-    };
-  } else {
-    // статист: защиты с поправками его состояний (лежит, оглушен…)
-    const cm = (G$.Conds && G$.Conds.gurps(g, 'def', '')) || 0,
-      add = v => (num(v) == null ? null : num(v) + cm);
-    D = { dodge: add(g.def), parry: add(g.par), block: add(g.blk) };
-    // «Шатается» (меньше 1/3 ЕЖ): уклонение вдвое, округление вверх (Basic Set, с. 419)
-    if (D.dodge != null && (g.conds || []).some(c => c && c.id === 'reeling')) D.dodge = Math.ceil(D.dodge / 2);
-  }
-  const why = { dodge: '', parry: '', block: '' },
-    man = g.man || '';
-  if (D.parry == null) why.parry = 'нечем парировать';
-  if (D.block == null) why.block = 'нет щита';
-  if (D.dodge == null) why.dodge = 'нет уклонения';
-  if (ranged === 't' || ranged === 'ts') {
-    if (D.parry != null) D.parry -= ranged === 'ts' ? 2 : 1;
-  } else if (ranged) why.parry = why.parry || 'стрелу и пулю не парируют';
-  if (man === 'move_attack') why.parry = why.parry || 'после движения и атаки не парирует';
-  if (/^aoa/.test(man)) for (const k of Object.keys(why)) why[k] = why[k] || 'тотальная атака: защит нет';
-  // без сознания, мертв или оглушен по GURPS без защит нельзя только при сознании: недееспособный не защищается
-  const hh = ch ? ch.data : g;
-  if (['unconscious', 'dead', 'down'].some(id => (hh.conds || []).some(c => c && c.id === id)))
-    for (const k of Object.keys(why)) why[k] = why[k] || 'без сознания: защит нет';
-  let note = '';
-  if (a && Facing.on() && G$.Table && G$.Table.kit) {
-    const [gx, gy] = T0().tc(g),
-      [ax, ay] = T0().tc(a),
-      fd = Facing.defense(g, gx, gy, ax, ay);
-    if (fd && fd.arc && fd.arc !== 'front') {
-      note = fd.note;
-      for (const k of Object.keys(D)) if (D[k] != null) D[k] += fd.all + (k === 'parry' ? fd.parry : 0);
-      if (fd.noBlock) why.block = why.block || 'удар сзади: блок невозможен';
-      if (fd.none) for (const k of Object.keys(why)) why[k] = why[k] || 'удар сзади: защиты нет';
-    }
-  }
-  // тотальная защита: +2 к выбранной
-  for (const k of Object.keys(D)) if (man === 'aod_' + k && D[k] != null) D[k] += 2;
-  // учет за ход (turn-act.js): блок — раз за ход, повторное парирование — со штрафом (Basic Set, с. 375–376)
-  const TA = G$.TurnAct;
-  if (TA) {
-    if (!TA.canBlock(g)) why.block = why.block || 'блок уже был в этом ходу';
-    const pp = TA.parryPen(g, ch);
-    if (pp && D.parry != null) {
-      D.parry += pp;
-      note = [note, `повторное парирование ${pp}`].filter(Boolean).join(' ');
-    }
-  }
-  // обманная атака (Basic Set, с. 369): −1 к защитам за каждые −2 атакующего
-  if (Number(dec) > 0) {
-    for (const k of Object.keys(D)) if (D[k] != null) D[k] -= Number(dec);
-    note = [note, `обманная атака: защита −${dec}`].filter(Boolean).join(' ');
-  }
-  // финт этого атакующего (маневр на столе): защита цели ниже на запас финта, действует на одну атаку
-  const feint = !!(a && g.feint && g.feint.by === a.id && Number(g.feint.n));
-  if (feint) {
-    for (const k of Object.keys(D)) if (D[k] != null) D[k] -= Number(g.feint.n);
-    note = [note, `Финт: защита −${g.feint.n}.`].filter(Boolean).join(' ');
-  }
-  return { name: g.name || 'Цель', D, why, note, ch, g, feint };
+    R = gurpsDefenses({
+      g,
+      at: a || null,
+      ch,
+      ranged,
+      natural,
+      gun: !!(x && x.gun),
+      sp: x && x.sd ? spellOf(x.sd) : null,
+      dec,
+    });
+  return { name: g.name || 'Цель', D: R.D, why: R.why, note: R.note, ch, g, feint: !!R.fe };
 }
 // «Вернуть» урон, снятый сам после проваленной защиты: хиты возвращаются тем же токенам (состояния — шок, оглушение — снимаются вручную)
 function revertHurt(done) {
@@ -240,6 +208,5 @@ function revertHurt(done) {
   toast('Урон возвращен: ' + out.join('; '));
   return true;
 }
-const T0 = () => G$.Table.kit;
 const Conds0 = () => G$.Conds;
 export { defOptions, LOC_SHORT, gurpsHurt, safeHurt, applyHurt, revertHurt, targets as hurtTargets, tgtName };

@@ -1,6 +1,6 @@
 import { TS, tField, combatOrder, enterScene, layerOf, layRow, netMine, can } from './table-state.js';
 import { G$, bus } from './reg.js';
-import { HTM, $, clone, esc, icon, imgX, rollExpr, sign, toast, uid } from './util.js';
+import { HTM, $, clone, esc, icon, imgX, rollExpr, sign, toast, uid, roll3d6 } from './util.js';
 import { Dir } from './dir-list.js';
 import { PHASES } from './table-sky.js';
 import { HouseGen } from './house-gen.js';
@@ -8,7 +8,7 @@ import { MATS, FLOORS, matOf, stats, kitTops } from './wall-mats.js';
 import { TableProps } from './table-props.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
-import { d20, d6, dF, fTxt } from './combat.js';
+import { d20, dF, fTxt } from './combat.js';
 import { SIDES, combatSide, sideDef, sideName } from './token-side.js';
 // инициатива в трекере: у GURPS ключ очереди — скорость ×100 с долями ЛВ и случая, показывается базовая скорость
 const initShow = r => (r.init == null ? '' : r.gk ? String(Math.floor(Number(r.init)) / 100) : String(r.init));
@@ -68,14 +68,14 @@ function makePanels(T) {
       CB.length
         ? `<label class="f tb-camp">Кампания<select data-tcamp="1"><option value="">Без кампании</option>${CB.map(b => `<option value="${b.id}"${TS.store.camp === b.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>${B && B.sys ? `<p class="small muted">Система: ${esc(sn ? sn.name : B.sys)}</p>` : ''}`
         : ''
-    }${atmoHTML()}${scenePlayers()}${Dir.html('scenes', {
+    }${Dir.html('scenes', {
       items: TS.store.scenes.filter(inCampScene).map(card),
       create: `<button type="button" class="btn sm" data-tsnew="1">${icon('plus')}Сцена</button>`,
       extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt) со стенами, дверями и светом. Окна станут дверями">${icon('u-map-import-uvtt')}UVTT</button>`,
       q: ui.scQ || '',
       ph: 'Найти сцену',
       empty: 'Сцен нет',
-    })}`;
+    })}${scenePlayers()}${atmoHTML()}`;
   }
   // материал и толщина стены: СП и ЕЖ по таблице Basic Set (с. 558) или свои, если материала в таблице нет
   function wallMatHTML(w) {
@@ -540,6 +540,16 @@ function makePanels(T) {
         : '';
     return P;
   }
+  // токены сцены кнопками — выбор с клавиатуры (полотно стола фокуса не получает): Enter — выбрать (как щелчок),
+  // стрелки — двигать выбранный, Shift+F10 или клавиша меню — круговое меню токена
+  function tokListHTML() {
+    const L = TS.sc.tokens.filter(t => !t.ground && !t.prop && !(TS.player && t.hidden) && (!TS.player || TS.netp));
+    if (!L.length) return '';
+    return HTM`<details class="tb-menu tb-fold tb-toks" data-fold="toks"${(TS.ui.fold || {}).toks === false ? '' : ' open'}><summary>Токены сцены <small class="muted">${L.length}</small></summary><p class="small muted">Enter — выбрать, стрелки — сдвинуть выбранный, Shift+F10 — меню токена.</p><ul class="tb-toklist" role="list">${L.map(
+      t =>
+        `<li><button type="button" class="tb-tokpick" data-ttokpick="${esc(t.id)}" aria-keyshortcuts="Shift+F10"${t.hidden ? ' title="Скрыт от игроков"' : ''}>${esc((T.shownName ? T.shownName(t) : t.name) || 'Токен')}${t.hidden ? ' <small class="muted">(скрыт)</small>' : ''}</button></li>`
+    ).join('')}</ul></details>`;
+  }
   function tokenPanel() {
     // несколько выбранных источников света или стен (table-input.js): сколько и «Убрать выбранные»
     const grp = (k, cur, L) => (cur && (TS[k] || []).includes(cur) ? TS[k].filter(q => L.includes(q)) : []);
@@ -707,7 +717,7 @@ function makePanels(T) {
         <button type="button" class="btn danger sm" data-tddel="1">${icon('delete')}Убрать</button></div>`;
     }
     if (!TS.sel)
-      return `<p class="muted tb-empty">Щелкни по токену, свету, стене или рисунку, чтобы увидеть свойства. Shift+щелчок или рамка — выбрать несколько.</p>`;
+      return `<p class="muted tb-empty">Щелкни по токену, свету, стене или рисунку, чтобы увидеть свойства. Shift+щелчок или рамка — выбрать несколько.</p>${tokListHTML()}`;
     const t = TS.sel,
       ch = t.charId && chars[t.charId];
     if (t.party) return partyHTML(t);
@@ -809,6 +819,13 @@ function makePanels(T) {
         const ch = t && t.charId && chars[t.charId];
         return ch && G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(ch) : '';
       },
+      // тонкая полоска хитов в короткой строке трекера (как на токене: первая полоска)
+      hpLine = t => {
+        const b = (T.tokenBars ? T.tokenBars(t) : [])[0];
+        if (!b || !(Number(b.max) > 0)) return '';
+        const p = Math.max(0, Math.min(100, Math.round(((Number(b.v) || 0) / Number(b.max)) * 100)));
+        return `<span class="tb-ct-hp" title="${esc(String(b.v))} из ${esc(String(b.max))}" aria-hidden="true"><i style="width:${p}%"></i></span>`;
+      },
       ib = (k, id, ic, title, on = false) =>
         `<button type="button" class="x${on ? ' on' : ''}" data-${k}="${id}" title="${title}" aria-label="${title}">${ic}</button>`;
     // как трекер Foundry: сверху раунд и броски, строка — портрет, имя, значки и инициатива, внизу — ходы и раунды
@@ -825,7 +842,7 @@ function makePanels(T) {
             act = r.mem.some(m => m.tid === C.active),
             my = mineRow(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${down(r) ? ' down' : ''}${my ? ' mine' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><span class="tb-ct-nm">${esc(nm)}</span>${my && !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div></div><div class="tb-ct-v">${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${down(r) ? ' down' : ''}${my ? ' mine' : ''}"${act ? ' aria-current="true"' : ''}><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><span class="tb-ct-nm">${esc(nm)}</span>${my && !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div></div><div class="tb-ct-v">${
             r.init == null || r.init === ''
               ? my
                 ? ib('tcroll', r.tid, icon('dice'), 'Бросок инициативы')
@@ -845,13 +862,13 @@ function makePanels(T) {
         ? `<button type="button" class="x" data-tcrollall="1" title="Бросить инициативу всем, у кого ее нет" aria-label="Бросить всем">${icon('dice')}</button><button type="button" class="x" data-tcrollnpc="1" title="Бросить инициативу статистам" aria-label="Бросить статистам">${tbIcon('u-token', 'dice')}</button>`
         : ''
     }<button type="button" class="x" data-tcaddsel="1" title="Добавить в бой выбранные токены" aria-label="Добавить выбранных">${tbIcon('u-to-combat', 'plus')}</button></div>${G$.Turn ? G$.Turn.timerHtml() : ''}
-      <ul class="tb-init tb-ct">${rows
+      <ul class="tb-init tb-ct${full ? '' : ' cmp'}" aria-label="Очередь хода">${rows
         .map(r => {
           const many = r.mem.length > 1,
             act = r.mem.some(m => m.tid === C.active),
             dn = down(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button><div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"${act ? ' aria-current="true"' : ''}><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button>${full ? '' : hpLine(r.t)}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
             C.mode === 'init' && act && !r.delayed
               ? ib('tcdelay', r.tid, '⏸', 'Отложить ход: ход переходит дальше, этот участник вступит, когда захочет')
               : ''
@@ -878,7 +895,7 @@ function makePanels(T) {
         .join('')}</ul>
       <div class="tb-ct-nav"><button type="button" class="x" data-tcprev="1" title="Вернуть ход предыдущему (PageUp)" aria-label="Ход назад">${icon('u-chevron-left')}</button><button type="button" class="btn sm" data-tcnext="1" title="${C.active ? 'Отметить ход сделанным и передать следующему (PageDown)' : 'Ход еще никому не передан: начать с первого в очереди (PageDown)'}">${
         !C.active ? 'Начать с первого' : C.mode === 'init' ? 'Следующий' : 'Завершить ход'
-      }</button><button type="button" class="btn ghost sm" data-tcend="1">Закончить бой</button></div>
+      }</button><button type="button" class="btn ghost sm" data-tcend="1" title="Закончить бой: очередь и раунды сбросятся">${icon('close')}Закончить бой</button></div>
       <details class="tb-menu tb-fold tb-ct-set" data-fold="ctset"${(TS.ui.fold || {}).ctset ? ' open' : ''}><summary>Настройки боя и общие броски</summary><div>
       <label class="f">Порядок<select data-tcmode="1"><option value="pass"${C.mode === 'pass' ? ' selected' : ''}>Передача хода</option><option value="init"${C.mode === 'init' ? ' selected' : ''}>По инициативе</option></select></label>
       <label class="chk small" title="Статисты с одним именем ходят вместе: одна строка и один бросок на всех"><input type="checkbox" data-ts="sharedInit"${TS.sc.sharedInit ? ' checked' : ''}><span>Общая инициатива одинаковым</span></label>
@@ -1053,16 +1070,16 @@ function makePanels(T) {
       others = TS.sc.tokens.filter(q => q !== t && q.charId && chars[q.charId] && q.charId !== t.charId),
       conts = T.items.near(t);
     if (!bag.length) return '';
-    return HTM`<details class="tb-menu"><summary>Передать предмет</summary><div><select data-tgvi="1">${bag
+    return HTM`<details class="tb-menu"><summary>Передать предмет</summary><div><label class="f">Что<select data-tgvi="1" aria-label="Что передать">${bag
       .map((x, i) => `<option value="${i}">${esc(x.name || 'Предмет')}${Number(x.qty) > 1 ? ' ×' + x.qty : ''}</option>`)
       .join('')}\
-      </select>\
-      <div class="row gap"><input type="number" min="1" value="1" data-tgvn="1" style="width:5rem" title="Сколько">\
-      <select data-tgvw="1">${others
+      </select></label>\
+      <div class="row gap"><label class="f">Сколько<input type="number" min="1" value="1" data-tgvn="1" style="width:5rem" title="Сколько"></label>\
+      <label class="f">Кому<select data-tgvw="1" aria-label="Кому передать">${others
         .map(q => `<option value="${q.charId}">${esc(q.name || chars[q.charId].name)}</option>`)
         .join(
           ''
-        )}<option value="@floor">на пол рядом</option>${conts.map(q => `<option value="@c:${esc(q.id)}">в «${esc(q.name || 'контейнер')}»</option>`).join('')}</select>\
+        )}<option value="@floor">на пол рядом</option>${conts.map(q => `<option value="@c:${esc(q.id)}">в «${esc(q.name || 'контейнер')}»</option>`).join('')}</select></label>\
       <button type="button" class="btn ghost sm" data-tgive="1">Передать</button></div></div></details>`;
   }
   async function give(t) {
@@ -1358,7 +1375,8 @@ function makePanels(T) {
   const gurpsScene = () => TS.sc.csys === 'gurps4' || TS.sc.csys === 'avpp';
   // Единый путь урона (как документ и хуки Foundry): preDamage (можно поправить или отменить) → травма персонажу или
   // статисту → последствия (GURPS и АвПП: шок, пороги ЕЖ, сознание, смерть) → «повержен» → число над токеном → damage.
-  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet, gurps }
+  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet, gurps, shockX }
+  // shockX = 2 — шок вдвое (дробящий в пах мужчине, Basic Set, с. 399)
   function injure(t, inj, o = {}) {
     const A = actorOf(t),
       ev = { t, inj: Math.max(0, Math.round(Number(inj) || 0)), o };
@@ -1373,7 +1391,7 @@ function makePanels(T) {
       if (Array.isArray(r)) lines = r;
       else if (r === 'dead') lines.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
       if (A.gurps && o.track !== 'fp' && !o.noShock && G$.GURPS4)
-        G$.GURPS4.shock(A.ch.data, inj, (A.hp() || {}).max || 10, A.ch.data.traits, !!o.acted);
+        G$.GURPS4.shock(A.ch.data, inj, (A.hp() || {}).max || 10, A.ch.data.traits, !!o.acted, o.shockX);
       if (!o.noSave) api.charSave(A.ch);
     } else if (t.hp && t.hp.max) {
       const hb = Number(t.hp.v) || 0;
@@ -1382,7 +1400,7 @@ function makePanels(T) {
       const gu = A.gurps || gurpsScene() || !!o.gurps;
       t.hp.v = gu ? Math.max(-10 * t.hp.max, hb - inj) : Math.max(0, hb - inj);
       if (gu && G$.GURPS4) {
-        if (!o.noShock) G$.GURPS4.shock(t, inj, t.hp.max, [], !!o.acted);
+        if (!o.noShock) G$.GURPS4.shock(t, inj, t.hp.max, [], !!o.acted, o.shockX);
         lines = G$.GURPS4.hpEffects(t, { hp: { cur: t.hp.v, max: t.hp.max }, before: hb, ht: Number(t.ht) || 10 });
       }
     } else return [];
@@ -1397,13 +1415,14 @@ function makePanels(T) {
     }
     return lines;
   }
-  function hpTok(t, n, quiet) {
+  // o — дополнительные условия урона для injure (например, shockX)
+  function hpTok(t, n, quiet, o) {
     const ch = t.charId && chars[t.charId];
     // урон — единым путем; у сетевого игрока свой персонаж правится в полном листе (ниже)
     if (n < 0 && !(TS.netp && ch && t.charId === TS.netChar)) {
       const E0 = ch && engOf(t);
       if (ch ? E0 && E0.hurt : t.hp && t.hp.max) {
-        woundLog(t, injure(t, -n));
+        woundLog(t, injure(t, -n, o));
         if (quiet) return null;
         const hp = actorOf(t).hp();
         return toast(`${actorOf(t).name}: урон ${-n}${hp ? `, ${hp.cur} из ${hp.max}` : ''}`);
@@ -1605,7 +1624,7 @@ function makePanels(T) {
           v = c ? c.v : Number(el.value) || 0,
           nm = (S.q.name || 'Токен') + (c ? ' (' + c.name + ')' : '');
         if (kind === 'gurps') {
-          const r = d6() + d6() + d6();
+          const r = roll3d6();
           return { nm, score: v - r, txt: `3d6 = ${r} против ${v}: ${v - r >= 0 ? 'успех на ' + (v - r) : 'провал на ' + (r - v)}` };
         }
         if (kind === 'fate') {
@@ -1664,7 +1683,19 @@ function makePanels(T) {
         <section class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5 · /help" title="Команда и Enter. /help — список команд" aria-label="Команда стола"></section>`
     );
     // вкладка «Бой»
-    fill($('.tb-cb', TS.root), `<section class="tb-box">${combatPanel()}</section>`);
+    // журнал атак — и во вкладке «Бой» (свернут; «Отменить последнюю атаку» без выбранного токена)
+    const alog = TS.netp ? '' : atkLogHTML();
+    fill(
+      $('.tb-cb', TS.root),
+      `<section class="tb-box">${combatPanel()}</section>${
+        alog
+          ? `<section class="tb-box"><details class="tb-menu tb-fold tb-cb-log" data-fold="cblog"${(TS.ui.fold || {}).cblog ? ' open' : ''}><summary>Журнал атак</summary><div>${alog
+              .replace('<h3>Журнал атак</h3>', '')
+              .replace(/class="tb-alog"/g, 'class="tb-calog"')
+              .replace(/data-t(undolast|undo|alclr|fadj)=/g, 'data-tc$1=')}</div></details></section>`
+          : ''
+      }`
+    );
     // вкладка «Сцены»: кампания, сцены, что видят игроки, настройки сцены
     if (T.snav) T.snav.paint();
     // вкладка «Сцены»: список сцен с папками; настройки текущей сцены — отдельным видом (шестеренка у сцены)
@@ -1695,9 +1726,9 @@ function makePanels(T) {
   function fit() {
     const W = TS.cv.clientWidth,
       H = TS.cv.clientHeight,
-      // узкий экран (телефон): широкая карта вписывается по высоте до 2,5 ширины экрана, иначе внизу оставалась бы пустая полоса;
+      // узкий экран (телефон): широкая карта вписывается по высоте до 3 ширин экрана, иначе внизу оставалась бы пустая полоса;
       // ее листают пальцем
-      kW = !TS.player && W < 600 && H > W ? 2.5 : 1;
+      kW = !TS.player && W < 600 && H > W ? 3 : 1;
     TS.view.s = Math.min((W * kW) / TS.sc.w, H / TS.sc.h) * 0.95;
     TS.view.x = (W - TS.sc.w * TS.view.s) / 2;
     TS.view.y = (H - TS.sc.h * TS.view.s) / 2;
@@ -1710,13 +1741,26 @@ function makePanels(T) {
     const cv = TS.cv;
     if (!cv) return [TS.sc.w / 2, TS.sc.h / 2];
     const r = cv.getBoundingClientRect(),
-      l = $('.tb-l', TS.root),
-      lr = l && !l.hidden ? l.getBoundingClientRect() : null,
-      // панель закрывает карту не целиком: видимая часть — правее нее
-      x0 = lr && lr.right < r.right - 80 ? Math.max(0, lr.right - r.left) : 0,
-      y0 = Math.min(44, r.height / 3),
+      box = q => {
+        const el = q && $(q, TS.root);
+        if (!el || el.hidden) return null;
+        const b = el.getBoundingClientRect();
+        return b.width && b.height ? b : null;
+      },
+      lr = box('.tb-l'),
+      rail = box('.tb-rail'),
+      side = box('.tb-side'),
+      hot = box('.tb-hot');
+    // видимая часть: правее колонки инструментов и левой панели (если та закрывает карту не целиком),
+    // выше нижней шторки (телефон: правая панель снизу поверх карты) и панели быстрых действий
+    let x0 = rail ? Math.max(0, rail.right - r.left) : 0;
+    if (lr && lr.right < r.right - 80) x0 = Math.max(x0, lr.right - r.left);
+    let y1 = r.height;
+    if (side && side.left <= r.left + 8 && side.top > r.top + 40 && side.top < r.bottom) y1 = Math.min(y1, side.top - r.top);
+    if (hot && hot.top > r.top + r.height / 2) y1 = Math.min(y1, hot.top - r.top);
+    const y0 = Math.min(44, y1 / 3),
       sx = (x0 + r.width) / 2,
-      sy = (y0 + r.height) / 2,
+      sy = (y0 + Math.max(y0 + 40, y1)) / 2,
       x = (sx - TS.view.x) / TS.view.s,
       y = (sy - TS.view.y) / TS.view.s;
     return [Math.max(0, Math.min(TS.sc.w, x)), Math.max(0, Math.min(TS.sc.h, y))];
@@ -1771,6 +1815,8 @@ function makePanels(T) {
         bt = $('[data-tui="left"]', TS.root);
       if (l) l.hidden = true;
       if (bt) bt.classList.remove('on');
+      const tb = $('.tb', TS.root);
+      if (tb) tb.classList.remove('l-open');
     }
     if (!quiet) {
       panel();

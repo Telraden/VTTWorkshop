@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Flags } from './ui-flags.js'; // классы-флаги вместо :has() в стилях
 import {
   HTM,
   $,
@@ -117,7 +118,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.042h', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.043a', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -188,8 +189,11 @@ const tableCampNow = () => {
     return undefined;
   }
 };
+// система запоминается только номером (sys.id): весь объект системы с библиотекой раздувал сохраненные вкладки до мегабайт
+const sysId = s => (s && typeof s === 'object' ? s.id || null : s || null);
 const navSnap = () => {
   const o = Object.fromEntries(NAV_KEYS.map(k => [k, state[k] ?? null]));
+  o.sys = sysId(o.sys);
   if (o.view === 'table') {
     const c = tableCampNow();
     if (c !== undefined) o.tableCamp = lastTableCamp = c;
@@ -225,8 +229,14 @@ function navPaint() {
 async function navTo(s) {
   NAV.busy = true;
   try {
+    // система — по номеру (прежние вкладки хранили весь объект): та же, что открыта, иначе из общего кеша; лист берет ее сам по персонажу
+    const x = { ...s },
+      sid = sysId(s.sys);
+    delete x.sys;
+    if (sid && state.sys && state.sys.id === sid) x.sys = state.sys;
+    else if (sid && s.view === 'builder') x.sys = await Sys.get(sid);
     // персонаж всегда перечитывается по id: пока лист был закрыт, его могли поменять хроника или мастерская токенов
-    await go(s.view, { ...s, tokFor: s.view === 'tokens' ? s.tokChar : null, char: null });
+    await go(s.view, { ...x, tokFor: s.view === 'tokens' ? s.tokChar : null, char: null });
   } finally {
     NAV.busy = false;
     navPaint();
@@ -377,6 +387,8 @@ function saved(t) {
 }
 // отмена на листе: снимки персонажа после каждого изменения
 const snapJ = c => JSON.stringify({ ...c, updated: undefined });
+const UNDO_CAP = 8e6, // знаков во всех снимках отмены (около 8 МБ текста)
+  UNDO_MIN = 10;
 function snap(c) {
   const H = state.hist;
   if (!H || H.id !== c.id) return;
@@ -384,6 +396,9 @@ function snap(c) {
   if (j === H.last) return;
   H.stack.push(H.last);
   if (H.stack.length > 60) H.stack.shift();
+  // и по общему объему: у огромного персонажа 60 полных копий занимали бы сотни мегабайт; не меньше 10 шагов отмены всегда
+  let tot = H.stack.reduce((a, x) => a + x.length, 0);
+  while (H.stack.length > UNDO_MIN && tot > UNDO_CAP) tot -= H.stack.shift().length;
   H.last = j;
   H.redo = [];
 }
@@ -818,7 +833,7 @@ async function charView0(v) {
       const st = (fails.find(x => x.step && x.step !== 'done') || fails[0]).step;
       if (st) state.step = st;
     } else {
-      if (fails.length) toast(`Лист открыт, но замечаний по правилам: ${fails.length}. Они в бейдже «Проверка правил».`);
+      // число замечаний видно в значке «Проверка правил» шапки (всплывающее сообщение закрывало закрепленную строку листа)
       // лист открылся в первый раз: этап остается «создание» (стартовые лимиты), пока автор сам не нажмет «Начать игру»
       if (S.engine === 'gurps4' && !c.data.phase) c.data.phase = 'create';
       delete c.wiz;
@@ -1039,6 +1054,7 @@ async function charView0(v) {
         });
       wzPanes.done = true;
     };
+    Flags.scan(root); // флаги числа плиток (ui-flags.js) — до замера прокрутки списков
     wzMarks();
     wzPanes();
     if (root._wzObs) root._wzObs.disconnect();
@@ -1272,13 +1288,15 @@ document.addEventListener('click', async e => {
     return u ? go(u.view, { ...u, char: null }) : null;
   }
   if (b.id === 'navRe') return render();
-  if (b.id === 'goHome') {
+  // «Настройки» — значок в верхней строке на всех экранах
+  if (b.id === 'goHome' || b.id === 'setBtn') {
+    if (b.id === 'setBtn' && state.view === 'about') return;
     if (Sheet.editing() && state.char) {
       Sheet.edit(false);
       await api.charSave(state.char);
     }
     state.char = null;
-    return go('home');
+    return go(b.id === 'setBtn' ? 'about' : 'home');
   }
   if (b.closest('#topAct')) {
     if (b.dataset.go) {
@@ -1492,6 +1510,8 @@ if (
     return '';
   };
   let timer = 0;
+  // кнопка-значок (без подписи или с одним знаком) с подсказкой title: имя для читалки — та же подсказка без сочетания клавиш
+  const short = b => b.textContent.trim().length <= 3;
   const sweep = () => {
     timer = 0;
     document.querySelectorAll('button:not([title]):not([aria-label])').forEach(b => {
@@ -1500,7 +1520,47 @@ if (
       b.title = n;
       b.setAttribute('aria-label', n);
     });
+    document.querySelectorAll('button[title]:not([aria-label]):not([aria-labelledby])').forEach(b => {
+      if (!short(b)) return;
+      const n = b.title.replace(/\s*\((?:Ctrl|Alt|Shift|Esc|Enter|F\d)[^()]*\)\s*$/, '').trim();
+      if (n) b.setAttribute('aria-label', n);
+    });
   };
+  // подсказка кнопки-значка при фокусе с клавиатуры: title показывается только мыши, а здесь — та же надпись под кнопкой
+  let tip = null;
+  const tipOff = () => {
+    if (tip) tip.remove();
+    tip = null;
+  };
+  document.addEventListener('focusin', e => {
+    tipOff();
+    const b = e.target;
+    if (!b || !b.matches || !b.matches('button[title], a[title], [role="button"][title]') || !short(b)) return;
+    let kb = false;
+    try {
+      kb = b.matches(':focus-visible');
+    } catch (err) {
+      kb = false;
+    }
+    const txt = (b.title || '').trim();
+    if (!kb || !txt) return;
+    tip = document.createElement('div');
+    tip.className = 'kb-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.textContent = txt;
+    document.body.appendChild(tip);
+    const r = b.getBoundingClientRect(),
+      w = tip.offsetWidth,
+      hh = tip.offsetHeight;
+    let y = r.bottom + 6;
+    if (y + hh > innerHeight - 8) y = Math.max(8, r.top - hh - 6);
+    tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))) + 'px';
+    tip.style.top = Math.round(y) + 'px';
+  });
+  document.addEventListener('focusout', tipOff);
+  document.addEventListener('pointerdown', tipOff, true);
+  document.addEventListener('keydown', e => e.key === 'Escape' && tipOff(), true);
+  addEventListener('scroll', tipOff, true);
   if (typeof MutationObserver !== 'undefined')
     new MutationObserver(() => {
       if (!timer) timer = setTimeout(sweep, 120);

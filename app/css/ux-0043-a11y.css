@@ -1,0 +1,129 @@
+/* 0.043a: правки по аудиту интерфейса — a11y */
+
+/* «Перейти к содержимому»: первая по Tab, видна только в фокусе */
+.skip-link {
+  position: fixed;
+  left: 8px;
+  top: 8px;
+  z-index: 1000;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid var(--c-turquoise);
+  background: var(--c-panel-2);
+  color: var(--c-turquoise);
+  font: 600 var(--fs-ui, 0.9rem) var(--font-ui, Roboto, sans-serif);
+  text-decoration: none;
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-link:focus {
+  transform: none;
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* текст только для читалки (объявления значка синхронизации) */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* окно получает фокус при открытии — без рамки (рамка остается у полей и кнопок) */
+.mdl-b:focus {
+  outline: none;
+}
+#view:focus,
+.ipop:focus {
+  outline: none;
+}
+
+/* подсказка кнопки-значка при фокусе с клавиатуры (app.js kbTip): та же, что title при наведении мыши */
+.kb-tip {
+  position: fixed;
+  z-index: 1100;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--r-sm, 6px);
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-panel-3, var(--c-panel-2));
+  color: var(--c-text);
+  font: 500 var(--fs-ui-sm, 0.8rem) / 1.3 var(--font-ui, Roboto, sans-serif);
+  box-shadow: var(--elev-2, 0 6px 18px rgba(0, 0, 0, 0.4));
+  pointer-events: none;
+  white-space: normal;
+}
+
+/* «Настройки» — значок в верхней строке; на главной вместо него кнопка с подписью в той же строке */
+body[data-view='home'] #setBtn {
+  display: none;
+}
+
+/* «±0 к броску»: в верхней строке рядом с кубами, а не поверх листа и панелей слева */
+header.top #bskBtn {
+  position: static;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  transform: none;
+  z-index: auto;
+  width: auto;
+  min-width: 34px;
+  height: round(2rem, var(--dpx, 1px));
+  min-height: 0;
+  align-self: center;
+  padding: 1px 6px;
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-text-2);
+  box-shadow: none;
+  opacity: 1;
+  font: 600 12px/1 var(--font-ui, Roboto, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  header.top #bskBtn {
+    height: 1.85rem;
+  }
+}
+header.top #bskBtn::after {
+  content: none;
+}
+header.top #bskBtn:hover {
+  color: var(--c-turquoise);
+  border-color: var(--c-turquoise);
+}
+header.top #bskBtn.on {
+  color: var(--c-turquoise);
+  border-color: var(--c-turquoise);
+  background: color-mix(in srgb, var(--c-turquoise) 14%, transparent);
+}
+/* в шапке кнопка не мешает чату и панели слева на листе */
+body.chat-on[data-view='char'] header.top #bskBtn {
+  display: grid;
+}
+/* окно модификаторов — под кнопкой, у правого края */
+.bsk {
+  left: auto;
+  right: 12px;
+  top: calc(var(--top-h, 52px) + 4px);
+}
+@media (max-width: 720px) {
+  .bsk {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
+/* масштаб 400% (320×256): верхняя строка не прилипает, иначе она занимает больше половины высоты окна */
+@media (max-height: 500px) {
+  .top {
+    position: static;
+  }
+}

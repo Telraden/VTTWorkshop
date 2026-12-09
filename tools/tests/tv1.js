@@ -105,11 +105,15 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.evaluate(() => VTT.go('table'));
     await p.waitForTimeout(1400);
     // сцена кампании: свой токен партии, масштаб и маршрут
+    await p.evaluate(() => VTT.Table.kit.side && VTT.Table.kit.side.show('scenes'));
+    await p.waitForTimeout(300);
     await p.selectOption('[data-tcamp]', camp);
     await p.waitForTimeout(800);
     if (!(await p.isVisible('[data-taddp]'))) await p.click('[data-tui="left"]');
     await p.click('[data-taddp]');
     await p.waitForTimeout(600);
+    await p.evaluate(() => VTT.Table.kit.side && VTT.Table.kit.side.show('token'));
+    await p.waitForTimeout(300);
     await p.evaluate(() => (document.querySelector('.tv').open = true));
     await p.fill('[data-tvf="mi"]', '6');
     await p.locator('[data-tvf="mi"]').dispatchEvent('change');

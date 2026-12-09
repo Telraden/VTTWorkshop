@@ -4,8 +4,9 @@ import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
-import { FRAG_COVER, PART_LOC, d6, fragOf, randPart, xr } from './combat.js';
+import { FRAG_COVER, PART_LOC, d6, fragOf, postOn, randPart, xr } from './combat.js';
 import { hhmm, recId } from './attack-util.js';
+import { ok3, roll3d6 } from './util.js';
 
 // ctx — контекст атаки, x — взрыв: { exBasic (базовый урон), exScat (разброс при промахе или null), scat, kbMove (где цель стояла) }
 export async function blastStrike(ctx, x) {
@@ -46,8 +47,10 @@ export async function blastStrike(ctx, x) {
       QS = qch && (await Sys2(qch)),
       QE = QS && G$.Sys.eng(QS),
       qd = qch && QE && QE.defOf ? QE.defOf(QS, qch.data) : {},
-      hpq = qch ? qd.hpMax : (q.hp || {}).max,
-      drq = (loc, type) => (qch && QE && QE.drAt ? QE.drAt(qch.data, loc, type) : Number(q.dr) || 0),
+      // ЕЖ и СП цели — общая сборка для травмы (GURPS4.injOpts): у персонажа — с листа, у статиста — из полей токена
+      qo = { E: QE || {}, hp: qch ? qd.hpMax : undefined },
+      hpq = GURPS4.injOpts(q, qch ? qch.data : null, 'torso', 'cr', null, qo).hp,
+      drq = (loc, type) => GURPS4.injOpts(q, qch ? qch.data : null, loc, type, null, qo).dr,
       out = [];
     let inj = 0,
       yd = yd0,
@@ -65,8 +68,8 @@ export async function blastStrike(ctx, x) {
       hold = qch ? qch.data : q,
       canDef = !/^aoa/.test(q.man || '') && !Conds.has(hold, 'stun') && !Conds.has(hold, 'mstun');
     if (!direct && dive !== 'stand' && dg != null && canDef) {
-      const rd = d6() + d6() + d6(),
-        okD = rd <= 4 || (rd <= dg + 3 && rd < 17);
+      const rd = roll3d6(),
+        okD = ok3(rd, dg + 3);
       Conds.has(hold, 'prone') || Conds.add('gurps4', hold, 'prone');
       if (okD) {
         if (dive === 'cover') safe = true;
@@ -89,17 +92,19 @@ export async function blastStrike(ctx, x) {
     if (inFrag) {
       let n = 1,
         how = 'прямое попадание';
+      // часть тела первого осколка — заранее: поза цели дает −2 только по торсу, паху и ногам (Basic Set, с. 548)
+      const part0 = randPart(roll3d6());
       if (!direct) {
         const P = smPost(q),
-          tgF = 15 + rangeMod(yd) + P.sm + (P.post ? P.post[1] : 0),
-          rf = d6() + d6() + d6(),
-          okF = rf <= 4 || (rf <= tgF && rf < 17);
+          tgF = 15 + rangeMod(yd) + P.sm + (P.post && postOn(part0) ? P.post[1] : 0),
+          rf = roll3d6(),
+          okF = ok3(rf, tgF);
         n = okF ? 1 + Math.max(0, Math.floor((tgF - rf) / 3)) : 0;
         how = `3d6 = ${rf} против ${tgF}`;
       }
       const fl = [];
       for (let k = 0; k < n; k++) {
-        const part = randPart(d6() + d6() + d6()),
+        const part = k ? randPart(roll3d6()) : part0,
           loc = PART_LOC[part] || part;
         // часть тела за укрытием токена: осколок попадает в укрытие (Basic Set, с. 414); если у укрытия задано СП,
         // оно прибавляется к СП цели, как при стрельбе сквозь укрытие (с. 408); не задано — осколок остановлен

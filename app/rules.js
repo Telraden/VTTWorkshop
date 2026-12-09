@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, askText, clone, esc, h, icon, sign, toast, uid, askOk } from './util.js';
+import { dlgOpen, dlgClose, dlgBack } from './u-base.js';
 import { Sys } from './systems.js';
 
 import { makeCompendium } from './rules-compendium.js';
@@ -210,23 +211,33 @@ const Rules = (() => {
   }
 
   // ---------- окно ----------
+  // окно: роль dialog и aria-modal, имя по заголовку, Tab внутри окна, фон недоступен, после закрытия фокус — туда,
+  // где он был при открытии (dlgOpen в u-base.js). Новое окно вместо открытого возвращает фокус туда же, куда вернуло бы прежнее
   function modal(html, cls = '') {
-    close();
+    const old = $('#mdl'),
+      back = old ? dlgBack(old) : undefined;
+    close(true);
     const m = h('<div class="mdl" id="mdl"></div>');
-    m.innerHTML = `<div class="mdl-b ${cls}" role="dialog"><button type="button" class="x mdl-x" data-mclose="1" title="Закрыть (Esc)">${icon('close')}</button>${html}</div>`;
+    m.innerHTML = `<div class="mdl-b ${cls}"><button type="button" class="x mdl-x" data-mclose="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button>${html}</div>`;
     document.body.appendChild(m);
+    const box = m.firstElementChild;
+    dlgOpen(m, box, back ? { back } : {});
+    // фокус — в окно (читалка объявит его по заголовку); поле или кнопку окна потом фокусирует тот, кто его открыл
+    box.tabIndex = -1;
+    box.focus({ preventScroll: true });
     m.addEventListener('pointerdown', e => {
       if (e.target === m) close();
     });
     return m.firstElementChild;
   }
-  function close() {
+  // quiet — окно сменяется другим: фокус никуда не переносится
+  function close(quiet) {
     const m = $('#mdl');
     if (!m) return;
     const a = m._anchor;
     m.remove();
     // малое окно возвращает фокус кнопке, которая его открыла: с клавиатуры можно продолжать с того же места
-    if (a && a.isConnected && a.focus) a.focus({ preventScroll: true });
+    dlgClose(m, quiet === true ? false : a && a.isConnected ? a : null);
   }
   // ---------- малое окно у кнопки ----------
   // Вместо большого окна посреди экрана: без затемнения, рядом с кнопкой, которая его открыла. Закрывается по Esc и
@@ -778,7 +789,7 @@ const Rules = (() => {
             HTM`<article class="citem"><div class="copen"><b>${esc(p.name || p.id)}</b><small>${
               p.error
                 ? 'Ошибка: ' + esc(p.error)
-                : HTM`элементов: ${(p.elements || []).filter(e => e.name).length} · ${esc(p.system || 'любая система')}${p.version ? ' · версия ' + esc(p.version) : ''}${p.author ? ' · ' + esc(p.author) : ''}\
+                : HTM`элементов: ${(p.elements || []).filter(e => e.name).length} · ${esc(p.system ? ((G$.SYSLIST || []).find(s => s.id === p.system) || {}).name || p.system : 'любая система')}${p.version ? ' · версия ' + esc(p.version) : ''}${p.author ? ' · ' + esc(p.author) : ''}\
                   ${p.url ? ' · по ссылке' : ''}${p.folder ? ' · папка своих правил' : ''}`
             }\
               </small>\
@@ -808,7 +819,7 @@ const Rules = (() => {
       <button type="button" class="btn" data-pimp="1">Установить из файла</button><button type="button" class="btn ghost" data-purl="1">Установить по ссылке</button>\
       <button type="button" class="btn ghost" data-phb="1" title="Папка с файлами своих правил (.json)">Папка своих правил</button><button type="button" class="btn ghost" data-pcomp="1">Компендиум (Ctrl+Q)</button>\
       </div>
-      <p class="muted">Укажи ссылку на пакет или на список пакетов. «Обновить» скачивает пакет заново.</p>\
+      <p class="muted">Укажи ссылку на пакет или на список пакетов.${all().some(p => p.url) ? ' «Обновить» скачивает пакет заново.' : ''}</p>\
       </section>`;
     el.onchange = async e => {
       const t = e.target;
@@ -915,10 +926,38 @@ const Rules = (() => {
     ['freeRace', 'Очки народа в любые навыки', 'Очки народа не только в связанные навыки.'],
     ['noGear', 'Снаряжение без лимита богатства', 'Рейтинг оружия и доспехов не зависит от богатства.'],
   ];
+  // Проверки движков (validate) пишут условие так, как оно звучит выполненным: «У персонажа есть имя», «Выбран класс».
+  // В списке «Не по правилам» замечание должно называть проблему, а не выполненное условие: «Нет имени», «Не выбран класс».
+  // Тексты-состояния («Заговоров 3 из 2», «Перерасход очков: 5») и тексты, уже говорящие о проблеме, не меняются.
+  const PROBLEM = [
+    [/^У персонажа есть имя$/, () => 'Не указано имя персонажа'],
+    [/^(Выбран|Выбрана|Выбрано|Выбраны) (.+)$/, (_, v, w) => `Не ${v.toLowerCase()} ${w}`],
+    [/^(Взят|Взята|Взято|Взяты) (.+)$/, (_, v, w) => `Не ${v.toLowerCase()} ${w}`],
+    [/^Класс «(.+)» доступен расе «(.+)»$/, (_, k, r) => `Класс «${k}» недоступен расе «${r}»`],
+    [/^(.+) (указаны|уточнены|сделан|выбран|выбрана|выбрано)$/, (_, w, v) => `${w}: не ${v}`],
+    [/^Ключевая характеристика класса$/, () => 'Не выбрана ключевая характеристика класса'],
+    [/^Навык класса: (.+)$/, (_, w) => `Не выбран навык класса: ${w}`],
+    [/^Повышение навыка (\d+) уровня$/, (_, l) => `Не выбрано повышение навыка ${l} уровня`],
+    [/^Повышения предыстории: (\d+)$/, (_, n) => `Повышения предыстории: нужно ${n}`],
+    [/^Заполнены (.+)$/, (_, w) => `Не заполнены ${w}`],
+    [
+      /^(Черта народа|Черта класса|Черта навыка|Общая черта|Доп\. черта) (\d+) уровня$/,
+      (_, w, l) => `Не выбрана ${w[0].toLowerCase() + w.slice(1)} ${l} уровня`,
+    ],
+  ];
+  function problemText(text) {
+    const t = String(text || '');
+    // уже говорит о проблеме («…: не выбран», «Навык не может…», «без описания»)
+    if (/(^|\s)(не|нет|нельзя|без)(\s|$)/i.test(t)) return t;
+    for (const [re, f] of PROBLEM) if (re.test(t)) return t.replace(re, f);
+    return t;
+  }
   function pending(S, c) {
     const E = G$.ENGINES[S.engine];
     // строгость «выкл» — замечаний нет совсем; правила предупреждают, но ничего не запрещают
-    const fails = E.validate(S, c.data, c).filter(x => !x.ok);
+    const fails = E.validate(S, c.data, c)
+      .filter(x => !x.ok)
+      .map(x => ({ ...x, text: problemText(x.text) }));
     return { bad: G$.Soft ? G$.Soft.filter(c, fails) : fails, open: open(c.data) };
   }
   async function choices(c, S, save, opt = {}) {
@@ -1097,6 +1136,7 @@ const Rules = (() => {
     choices,
     next,
     pending,
+    problemText,
     packsUI,
     install,
     statKeys,

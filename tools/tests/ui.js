@@ -31,8 +31,8 @@ const { chromium } = require('playwright');
     await p.click('[data-tab="sheet"]');
     await p.waitForTimeout(500);
     ok(
-      `${sys}: лист открывается и при нарушениях правил, с предупреждением`,
-      !(await p.$('[data-step]')) && /Лист открыт, но замечаний/.test((await p.textContent('#toast').catch(() => '')) || '')
+      `${sys}: лист открывается и при нарушениях правил, число замечаний на значке`,
+      !(await p.$('[data-step]')) && !!(await p.$('[data-act="choices"] .badge.bad'))
     );
     // дальше проверяется сам лист: персонаж считается уже созданным
     await p.evaluate(async s => {

@@ -133,7 +133,7 @@ if (typeof matchMedia === 'function') {
 const chk = (k, text, tip = '') =>
   `<label class="chk"${tip ? ` title="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
 const rng = (k, text, tip = '') =>
-  `<label class="f qol-rng"${tip ? ` title="${esc(tip)}"` : ''}>${text} <output data-qout="${k}">${Q[k]}%</output><input type="range" min="80" max="140" step="5" data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"></label>`;
+  `<label class="f qol-rng"${tip ? ` title="${esc(tip)}"` : ''}>${text} <output data-qout="${k}">${Q[k]}%</output><input type="range" min="80" max="140" step="5" data-nopct data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"></label>`;
 // настройки хода: общие для экрана настроек и вкладки «Настройки стола»
 // gm = false (игрок на столе): напоминания и окно после боя работают только у ведущего — у игрока их нет
 function turnHtml(gm = true) {

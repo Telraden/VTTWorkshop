@@ -1,6 +1,7 @@
 import { $, $$, HTM, applyColors, applyFont, esc, h, setBg, setTheme, toast } from './util.js';
 import { G$ } from './reg.js';
 import { Tpl } from './tpl.js';
+import { Flags } from './ui-flags.js';
 // Экспорт листа: альбомный PDF (блоки по колонкам), HTML-файл с вкладками, печать листа и бланка.
 // Вынесено из app.js. Функции приложения (лист по движку, тема) берутся из реестра G$ в момент вызова.
 const SH = (...a) => G$.SH(...a);
@@ -149,6 +150,7 @@ async function sheetHtml(c, S) {
     el.replaceWith(Object.assign(document.createElement('span'), { className: 'pf-val', textContent: v }));
   });
   // файл повторяет лист в приложении: те же вкладки в том же порядке, блоки на тех же местах сетки; вкладки переключает встроенный скрипт
+  Flags.scan(pr); // классы-флаги вместо :has() — и в файл листа (ui-flags.js)
   const pages = $$('.tpl-all > .tg, .tpl-all > .cvp', pr),
     camp = c.campaign ? ' · ' + c.campaign : '',
     many = t.pages.length > 1;
@@ -212,7 +214,7 @@ async function sheetHtml(c, S) {
       /* без этого файла стилей лист откроется, но проще оформленным */
     }
   }
-  const html = HTM`<!doctype html><html lang="ru" data-theme="${esc(root.dataset.theme || 'dark')}" style="${esc(root.getAttribute('style') || '')}"><head><meta charset="utf-8">\
+  const html = HTM`<!doctype html><html lang="ru" class="${light ? '' : 'h-pcolor'}${document.body.classList.contains('has-bg') ? ' h-bg' : ''}" data-theme="${esc(root.dataset.theme || 'dark')}" style="${esc(root.getAttribute('style') || '')}"><head><meta charset="utf-8">\
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(c.name || 'Персонаж')} — лист</title>\
     <style>${css.replace(/<\/style/gi, '<\\/style')}</style><style>@page { size: A4 landscape; margin: 8mm; }</style></head>\
     <body class="exported${light ? '' : ' pcolor'}${document.body.classList.contains('has-bg') ? ' has-bg' : ''}" data-eng="${esc(S.engine || '')}" data-cid="${esc(c.id || '')}" data-sheet="${esc(bodySheet)}" style="${esc(bodyStyle)}">\

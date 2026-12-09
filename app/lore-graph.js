@@ -59,7 +59,7 @@ function makeLoreGraph(X) {
       M = model(b),
       tags = [...new Set(M.all.flatMap(n => n.p.tags || []))].sort((x, y) => x.localeCompare(y, 'ru')),
       orph = M.N.filter(n => n.orphan);
-    return HTM`<div class="row between"><h2>Граф ссылок</h2><button type="button" class="btn ghost sm" data-lgraph="0">← К странице</button></div>
+    return HTM`<div class="row between"><h2>Связи страниц</h2><button type="button" class="btn ghost sm" data-lgraph="0">← К странице</button></div>
       <div class="row gap lg-f"><label class="f">Книга<select data-lgf="book">${opts(
         [['', 'Эта книга'], ['*', 'Все книги'], ...X.db.books.filter(x => x.id !== b.id).map(x => [x.id, x.name])],
         f.book

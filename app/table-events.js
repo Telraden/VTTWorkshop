@@ -1,10 +1,10 @@
-import { TS, tField, combatOrder, dropToken, netMine, can } from './table-state.js';
+import { TS, tField, combatOrder, dropToken, netMine, netOwn, can } from './table-state.js';
 import { G$, bus } from './reg.js';
 import { $, Basket, askText, clone, imgX, rollAny, toast, uid, askOk } from './util.js';
 import { Enc } from './table-enc.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
-import { MAN, manText } from './combat.js';
+import { MAN, manText, postOn } from './combat.js';
 import { PHASES } from './table-sky.js';
 import { HouseGen } from './house-gen.js';
 import { combatSide, charSide } from './token-side.js';
@@ -58,7 +58,7 @@ function makeEvents(T) {
   // нажатия кнопок в панелях и на полотне стола
   // стол игрока в сетевой игре: разрешенные кнопки (как права игрока в Foundry); остальное делает ведущий
   const NETP_OK =
-    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tcsk|hslot|hset|thbsk|tactpick|tactup|tactplace|tactme|topen|tquick|tmini|tcfg|tptake|tpput|tpopen)$/;
+    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tcsk|hslot|hset|thbsk|tactpick|tactup|tactplace|tactme|topen|tquick|tmini|tcfg|tptake|tpput|tpopen|ttokpick)$/;
   // панель «Добавить на сцену» слева: закрывается щелчком по карте, сменой инструмента и щелчком мимо нее
   function closeLeft() {
     if (!ui.left) return;
@@ -67,7 +67,45 @@ function makeEvents(T) {
     if (l) l.hidden = true;
     const bt = $('[data-tui="left"]', TS.root);
     if (bt) bt.classList.remove('on');
+    leftCls();
   }
+  // открыта ли панель «Добавить на сцену» — класс у стола (телефон: нижняя шторка прячется, ux-0043-table.css)
+  function leftCls() {
+    const tb = TS.root && $('.tb', TS.root);
+    if (tb) tb.classList.toggle('l-open', !!ui.left);
+  }
+  // выбрать токен из списка (без мыши): выделение, мини-лист и вкладка, как щелчок; menu — сразу круговое меню
+  function tokPick(id, menu) {
+    const t = TS.sc.tokens.find(q => q.id === id);
+    if (!t) return;
+    TS.sel = t;
+    TS.multi = [];
+    TS.selLight = null;
+    TS.selDraw = null;
+    TS.selWall = null;
+    if (T.centerOn) T.centerOn(t);
+    if (menu && T.hud && !TS.player && TS.ui.hudOn !== false) {
+      panel();
+      draw();
+      T.hud.open(t);
+      const f = TS.root.querySelector('.tb-hud button');
+      if (f) f.focus();
+      return;
+    }
+    if (T.mini && TS.ui.autoTok !== false && (!TS.player || t.charId || netOwn(t))) T.mini.open(t);
+    panel();
+    draw();
+    // фокус остается на кнопке этого токена (список перерисован)
+    const nb = TS.root.querySelector(`[data-ttokpick="${CSS.escape(id)}"]`);
+    if (nb) nb.focus();
+  }
+  // Shift+F10 и клавиша меню на кнопке токена в списке — круговое меню
+  document.addEventListener('keydown', e => {
+    const b = e.target && e.target.closest && e.target.closest('[data-ttokpick]');
+    if (!b || !(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return;
+    e.preventDefault();
+    tokPick(b.dataset.ttokpick, true);
+  });
   // панель «Добавить на сцену» можно перетащить за заголовок; место запоминается
   document.addEventListener('pointerdown', e => {
     const hd = e.button === 0 && e.target.closest && e.target.closest('.tb.fv .tb-l > h3:first-child');
@@ -125,6 +163,10 @@ function makeEvents(T) {
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    // копия журнала атак во вкладке «Бой» (свои имена полей, чтобы не путать с журналом во «Выбранном»)
+    for (const k of ['undolast', 'undo', 'alclr', 'fadj']) if (b.dataset['tc' + k] !== undefined) b.dataset['t' + k] = b.dataset['tc' + k];
+    // список токенов сцены во «Выбранном»: выбор с клавиатуры — как щелчок по токену
+    if (b.dataset.ttokpick) return tokPick(b.dataset.ttokpick, false);
     if (TS.netp) {
       const keys = Object.keys(b.dataset).filter(k => /^[th]/.test(k)),
         look = (b.dataset.timg || b.dataset.timglib) && can('look', TS.sel);
@@ -279,7 +321,7 @@ function makeEvents(T) {
       $('.tb-l', TS.root).hidden = false;
       const bt = $('[data-tui="left"]', TS.root);
       if (bt) bt.classList.add('on');
-      return;
+      return leftCls();
     }
     // картинка сверху для предмета обстановки
     if (b.dataset.tptop !== undefined && TS.sel && TS.sel.prop) {
@@ -295,7 +337,10 @@ function makeEvents(T) {
       const k = b.dataset.tui;
       ui[k] = !ui[k];
       b.classList.toggle('on', ui[k]);
-      if (k === 'left') $('.tb-l', TS.root).hidden = !ui.left;
+      if (k === 'left') {
+        $('.tb-l', TS.root).hidden = !ui.left;
+        leftCls();
+      }
       return;
     }
     if (b.dataset.tvis && G$.TableVision && G$.TableVision.onSettings(b, TS.sc)) return panel();
@@ -688,7 +733,8 @@ function makeEvents(T) {
       if (b.dataset.ttb === 'r') {
         Basket.add(`Дальность до «${nm}»`, r.range);
         if (r.sm) Basket.add('Размер цели', r.sm);
-        if (r.post) Basket.add('Цель ' + r.post[0], r.post[1]);
+        // поза цели — только по торсу, паху и ногам (Basic Set, с. 548)
+        if (r.post && postOn(TS.sel.tloc)) Basket.add('Цель ' + r.post[0], r.post[1]);
       } else Basket.add(TS.sc.relSM ? 'Разница размеров' : 'Размер цели', r.smM);
       return toast('Модификаторы по цели добавлены к следующему броску');
     }
@@ -1002,8 +1048,12 @@ function makeEvents(T) {
       C.list = TS.sc.tokens.filter(t => !t.party).map(t => ({ tid: t.id, side: combatSide(t), acted: false }));
       // музыка боя (обстановка из окна «Звук»)
       if (TS.sc.cmus && G$.Sound && G$.Sound.playSet) G$.Sound.playSet(TS.sc.cmus);
-      save();
-      return panel();
+      // настройки боя после начала свернуты: видна очередь
+      if (TS.ui.fold) TS.ui.fold.ctset = false;
+      // бой начинается сразу с хода первого в очереди (как «Начать с первого»)
+      const nb = document.createElement('button');
+      nb.dataset.tcnext = '1';
+      return onClick({ target: nb });
     }
     if (b.dataset.tcend) {
       if (C.on && !navigator.webdriver && !(await askOk('Закончить бой? Очередь ходов и раунды сбросятся.', 'Закончить бой'))) return;
@@ -1215,6 +1265,10 @@ function makeEvents(T) {
       for (const t of TS.sc.tokens) if (ids.has(t.id) && !t.reload) delete t.man;
     };
     if (b.dataset.tcnext || b.dataset.tcnext2) {
+      // события хода (turn.js) считаются по смене хода раз в 0,4 с: два быстрых нажатия подряд пропустили бы ход между ними —
+      // прежнее состояние и новое отмечаются сразу
+      const turnTick = () => G$.Turn && G$.Turn.tick();
+      turnTick();
       // поверженные (без сознания, мертвы; при «Повержен автоматически» — хиты на нуле) ход пропускают
       const tok = x => TS.sc.tokens.find(q => q.id === x.tid),
         alive = x => tok(x) && !x.delayed && (!T.multi.isDown(tok(x)) || T.multi.dyingActs(tok(x))),
@@ -1230,6 +1284,7 @@ function makeEvents(T) {
         if (t0) centerOn(t0);
         toast('Ходит: ' + name(first));
         save();
+        turnTick();
         panel();
         return draw();
       }
@@ -1249,6 +1304,7 @@ function makeEvents(T) {
         turnStart(C.active);
       } else C.active = null;
       save();
+      turnTick();
       panel();
       return draw();
     }

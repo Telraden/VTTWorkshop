@@ -9,6 +9,8 @@ import { Sheet } from './sheet.js';
 // с курсором описание из компендиума системы; запись ищется по id записи библиотеки в data-атрибутах строки, затем по
 // названию (русскому или английскому). Нет записи — показывается текст подсказки data-tip. Кнопка «i» и щелчок по названию
 // с описанием открывают тот же попап. Закрывается Esc, щелчком мимо и прокруткой страницы.
+// английское имя записи (GURPS, D&D, PF2e) — с lang="en": читалка произносит его по-английски
+const enLang = t => (/[A-Za-z]/.test(t) && !/[А-Яа-яЁё]/.test(t) ? ' lang="en"' : '');
 function makeInfo(state) {
   let box = null,
     cache = { S: null, at: 0, L: null, id: null, nm: null };
@@ -93,7 +95,7 @@ function makeInfo(state) {
       text = String(e.text || '')
         .split('\n')
         .filter(p => p.trim());
-    return HTM`<div class="ipop-h"><div><b>${esc(e.name)}</b>${e.alt ? `<small>${esc(e.alt)}</small>` : ''}</div>\
+    return HTM`<div class="ipop-h"><div><b>${esc(e.name)}</b>${e.alt ? `<small${enLang(e.alt)}>${esc(e.alt)}</small>` : ''}</div>\
       <button type="button" class="x" data-ipx="1" title="Закрыть">${icon('close')}</button></div>\
       <div class="ipop-b"><p class="ipop-k">${esc(Rules.TYPES[e.type] || e.type || '')}${e.packName ? ' · ' + esc(e.packName) : ''}</p>${
         props.length
@@ -112,7 +114,7 @@ function makeInfo(state) {
       }</div>`;
   };
   const tipHTML = (title, sub, text) =>
-    HTM`<div class="ipop-h"><div><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>\
+    HTM`<div class="ipop-h"><div><b>${esc(title)}</b>${sub ? `<small${enLang(sub)}>${esc(sub)}</small>` : ''}</div>\
       <button type="button" class="x" data-ipx="1" title="Закрыть">${icon('close')}</button></div>\
       <div class="ipop-b">${String(text || '')
         .split('\n')
@@ -120,7 +122,13 @@ function makeInfo(state) {
         .map(p => `<p>${esc(p)}</p>`)
         .join('')}</div>`;
   const close = () => {
-    if (box) box.remove();
+    if (box) {
+      // открыто с клавиатуры — фокус обратно на строку
+      const back = box._back,
+        had = box.contains(document.activeElement);
+      box.remove();
+      if (back && had && back.isConnected) back.focus({ preventScroll: true });
+    }
     box = null;
   };
   const place = (x, y) => {
@@ -155,6 +163,23 @@ function makeInfo(state) {
     if (e.defaultPrevented || !e.target.closest || e.target.closest('input, textarea, [contenteditable], canvas')) return;
     if (e.target.closest('.ipop')) return e.preventDefault();
     if (showFor(e.target, e.clientX, e.clientY)) e.preventDefault();
+  });
+  // с клавиатуры — клавиша меню или Shift+F10 на строке в фокусе: описание у самой строки
+  document.addEventListener('keydown', e => {
+    if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return;
+    const t = document.activeElement;
+    if (!t || t === document.body || !t.closest || t.closest('input, textarea, [contenteditable], canvas, .ipop')) return;
+    const r = t.getBoundingClientRect();
+    if (showFor(t, r.left + Math.min(24, r.width / 2), r.bottom)) {
+      e.preventDefault();
+      // фокус в описание (читалка его прочтет), Esc закрывает и возвращает фокус на строку
+      if (box) {
+        box._back = t;
+        box.tabIndex = -1;
+        box.setAttribute('aria-label', 'Описание');
+        box.focus({ preventScroll: true });
+      }
+    }
   });
   document.addEventListener('mousedown', e => {
     if (box && !(e.target.closest && e.target.closest('.ipop'))) close();

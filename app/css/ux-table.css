@@ -68,7 +68,7 @@
 .tb-hint .tb-hf li + li {
   margin-top: 0.2rem;
 }
-.tb-hint:has(.tb-hq:hover, .tb-hq:focus-visible) .tb-hf {
+.tb-hint.f-hq .tb-hf {
   display: block;
 }
 /* выключена в настройках стола или узкий экран — подсказки нет (как раньше) */
@@ -202,7 +202,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 1px 4px rgba(10, 30, 40, 0.22);
 }
-[data-theme='light'] body.mat .tb-c :is(.tb-ib.on, .tb-ib.tg:has(input:checked)) {
+[data-theme='light'] body.mat .tb-c :is(.tb-ib.on, .tb-ib.tg.f-on) {
   box-shadow:
     inset 0 0 0 1px var(--ac),
     0 1px 4px rgba(10, 30, 40, 0.22);
@@ -229,8 +229,9 @@
     opacity: 0.55;
     transition: opacity 0.25s ease;
   }
-  .tb2.ui-fade :is(.tb-side, .tb-rail, .tb-sub, .tb-l, .tb-hot):is(:hover, :has(:focus-visible)),
-  .tb2.ui-fade:has(.tb-rail:hover, .tb-sub:hover) :is(.tb-rail, .tb-sub) {
+  .tb2.ui-fade :is(.tb-side, .tb-rail, .tb-sub, .tb-l, .tb-hot):hover,
+  html.f-fv .tb2.ui-fade :is(.tb-side, .tb-rail, .tb-sub, .tb-l, .tb-hot):focus-within,
+  .tb2.ui-fade.f-rs :is(.tb-rail, .tb-sub) {
     opacity: 1;
   }
 }
@@ -731,7 +732,7 @@
   height: 6px;
   margin-left: -3px;
   border-radius: 50%;
-  background: #e0a84a;
+  background: var(--ac);
 }
 .tcal-day {
   padding: 0.4rem 0.5rem;

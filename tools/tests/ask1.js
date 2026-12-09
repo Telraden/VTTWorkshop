@@ -65,7 +65,14 @@ function calls() {
           const o = document.querySelector('.ask-ok .mdl-b');
           if (!o) return { open: false };
           const R = o.getBoundingClientRect(),
-            btn = o.querySelector('[data-ask="1"]').textContent.trim();
+            yes = o.querySelector('[data-ask="1"]'),
+            btn = yes.textContent.trim(),
+            danger = yes.classList.contains('danger'),
+            // опасное действие — фокус на «Отмена», иначе на кнопке действия
+            foc = document.activeElement === o.querySelector(danger ? '[data-ask="0"]' : '[data-ask="1"]'),
+            modal = o.getAttribute('aria-modal') === 'true';
+          // Enter у опасного действия — после Tab к кнопке действия (как с клавиатуры)
+          if (danger && key === 'Enter') yes.focus();
           document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
           const v = await pr;
           return {
@@ -73,6 +80,9 @@ function calls() {
             btn,
             fits: R.left >= 0 && R.top >= 0 && R.right <= innerWidth && R.bottom <= innerHeight,
             v,
+            danger,
+            foc,
+            modal,
             left: !!document.querySelector('.ask-ok'),
           };
         },
@@ -83,6 +93,7 @@ function calls() {
       if (!r.open) continue;
       ok(tag + ' — кнопка названа действием', !/^(Да|ОК|OK)$/i.test(r.btn), r.btn);
       ok(tag + ' — окно на экране', r.fits);
+      ok(tag + (r.danger ? ' — фокус на «Отмена»' : ' — фокус на кнопке действия') + ', aria-modal', r.foc && r.modal);
       ok(tag + (n % 2 ? ' — Esc отменяет' : ' — Enter подтверждает'), r.v === !(n % 2));
       ok(tag + ' — окно закрылось', !r.left);
       n++;

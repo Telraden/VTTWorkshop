@@ -7,6 +7,12 @@
 /* лист персонажа: тема листа (data-sheet) поверх темы приложения */
 [data-sheet] { --bg: var(--sh-bg); --pan: var(--sh-panel); --pan2: var(--sh-panel-2); --pan3: var(--sh-panel-2); --ln: var(--sh-line); --ln2: var(--sh-frame); --tx: var(--sh-text); --mu: var(--sh-text-2);
   --ac: var(--sh-accent); --acs: var(--sh-accent); --ac2: var(--sh-accent-2); --on-ac: var(--sh-on-accent); --bad: var(--sh-danger); --badf: var(--sh-danger); --mana: var(--sh-mana); --ok: var(--sh-success); --title: var(--sh-title); --frame: var(--sh-frame); color: var(--tx); }
+/* 0.043: другие имена тех же цветов (ими пользуются отдельные правила; раньше не были заданы — срабатывал у каждого свой запасной цвет).
+   Задаются везде, где тема переопределяет свои переменные, чтобы шли за ней: тема приложения, лист, стол в светлой теме, печать */
+:root, [data-theme], body, [data-sheet], .has-sheet-bg, [data-theme='light'] .tb-c, [data-theme='light'] body.player-mode {
+  --c-accent: var(--ac); --c-accent-soft: color-mix(in srgb, var(--ac) 20%, transparent); --c-surface: var(--pan);
+  --line: var(--ln); --c-line-2: var(--ln2); --muted: var(--mu); --c-muted: var(--mu); }
+:root { --f-ui: var(--font-ui); }
 .i { width: 18px; height: 18px; flex: none; vertical-align: -3px; }
 * { box-sizing: border-box; }
 html { font-size: var(--fs); }
@@ -14,6 +20,9 @@ body { margin: 0; background: var(--bg); color: var(--tx); font: 1rem/1.45 var(-
 ::selection { background: var(--c-selection); }
 button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea { background: var(--pan2); border: 1px solid var(--ln2); border-radius: var(--r-sm); padding: .45rem .6rem; width: 100%; color: var(--tx); }
+/* 0.043: рамка поля и подсказка в пустом поле видны (WCAG AA: рамка не ниже 3:1, текст подсказки не ниже 4,5:1) — от цвета второго текста темы */
+input, select, textarea { border-color: color-mix(in srgb, var(--mu) 70%, var(--pan2)); }
+::placeholder { color: color-mix(in srgb, var(--mu) 88%, var(--pan2)); opacity: 1; }
 input:hover, select:hover, textarea:hover { border-color: var(--mu2, var(--ln2)); }
 input:focus, select:focus, textarea:focus, [contenteditable]:focus { outline: none; border-color: var(--ac); box-shadow: var(--focus-ring); }
 button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -180,7 +189,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
 /* печать: светлая версия всего листа */
 
 /* ===== шаблоны: сетка и холст ===== */
-main:has(.cv.wide) { max-width: none; }
+main.f-wide { max-width: none; }
 .tg { display: grid; grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr)); grid-auto-rows: minmax(var(--row, 40px), auto); gap: 12px; position: relative; border-radius: var(--r); }
 .w { position: relative; min-width: 0; border-radius: var(--r); }
 .w.framed { background: var(--pan); border: 1px solid var(--ln); padding: .8rem .9rem; }
@@ -277,6 +286,8 @@ body[data-sheet] { background: var(--sh-bg); }
 .stab.on { background: color-mix(in srgb, var(--ac) 14%, transparent); border-color: var(--ac); color: var(--ac); }
 .pip.on { background: var(--badf); border-color: var(--badf); }
 .pip.mana.on { background: var(--mana); border-color: var(--mana); }
+/* 0.043: цифра на ячейке маны читается: на яркой мане темного листа — темная (белая была 2,9:1), на светлом листе — белая */
+.pip.mana.on { color: #0a1226; } [data-sheet='light'] .pip.mana.on { color: #fff; }
 .roll { border-radius: var(--r-sm); } .roll:hover { background: var(--ac); color: var(--on-ac); }
 .card, .citem, .sys, .race, .pt, .frag-list li, .jentry { border-radius: var(--r-md); }
 .sys:hover:not(:disabled), .race:hover { border-color: var(--ac); background: var(--pan3); }
@@ -402,7 +413,7 @@ body[data-sheet] { background: var(--sh-bg); }
 
 
 /* стол */
-main:has(.tbwrap) { padding: 0; max-width: none; }
+main.f-tbw { padding: 0; max-width: none; }
 .tb { display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; height: calc(100vh - 52px); }
 .tb-l, .tb-r { overflow: auto; background: var(--c-panel-1); border-right: 1px solid var(--c-line); padding: .6rem; } .tb-r { border-right: 0; border-left: 1px solid var(--c-line); }
 .tb-box { margin-bottom: .9rem; } .tb-box h3 { margin: .2rem 0 .5rem; }
@@ -447,7 +458,7 @@ main:has(.tbwrap) { padding: 0; max-width: none; }
 .q-h { display: flex; gap: .4rem; align-items: center; } .q-h select { flex: 1; min-width: 0; }
 .q-row { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin: .5rem 0; flex-wrap: wrap; } .q-n { font-family: var(--font-display); font-size: 1.15rem; }
 .q-fate { display: inline-flex; align-items: center; gap: .2rem; } .q-fate output { min-width: 1.4rem; text-align: center; font-weight: 700; color: var(--c-turquoise); }
-.quick h4 { margin: .7rem 0 .3rem; font-size: var(--fs-ui-sm); color: var(--c-text-3);  }
+.quick h4 { margin: .7rem 0 .3rem; font-size: var(--fs-ui-sm); color: var(--c-text-2);  }
 .q-asp, .q-st { list-style: none; margin: 0; padding: 0; } .q-asp li { padding: .15rem 0; } .q-asp small { display: block; } .q-st li { padding: .1rem 0; cursor: help; }
 .q-tr { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin: .2rem 0; } .q-bx { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
 .q-b { width: 18px; height: 18px; border: 1px solid var(--c-line); background: transparent; border-radius: 3px; cursor: pointer; padding: 0; } .q-b.on { background: var(--c-crimson, #ef4a5f); border-color: transparent; }
@@ -457,7 +468,7 @@ main:has(.tbwrap) { padding: 0; max-width: none; }
 
 @media print { .quick, .mdl, #compBtn, #quickBtn { display: none !important; }
   .w.over::after { display: none !important; } .w.over { box-shadow: none !important; }
-  html:has(body.pcolor), body.pcolor { background: var(--sh-bg) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html.h-pcolor, body.pcolor { background: var(--sh-bg) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .tpl-all .pg-title { display: none; } body.pcolor #print { padding: 10mm 12mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; } body.pcolor .roll { color: var(--sh-accent); }
   body.pcolor .tpl-all.grid .w { background: var(--sh-panel); }
   [data-tip]::after { display: none !important; }
@@ -479,8 +490,8 @@ main:has(.tbwrap) { padding: 0; max-width: none; }
   .pip.on { background: #555; border-color: #555; color: #fff; } .pip.mana.on { background: #3a5fb0; }
 }
 .stunt .ffl { display: block; width: 100%; } .ffl.big { height: 1.6em; }
-.dice { z-index: 55; } body:has(#quick) .dice { right: calc(320px + 1.2rem); } body:has(#quick) .toast { margin-right: 160px; }
-@media (max-width: 760px) { body:has(#quick) .dice { right: 1.2rem; } }
+.dice { z-index: 55; } body.f-quick:not(#_) .dice { right: calc(320px + 1.2rem); } body.f-quick:not(#_) .toast { margin-right: 160px; }
+@media (max-width: 760px) { body.f-quick:not(#_) .dice { right: 1.2rem; } }
 .hbr select, .hbr input { width: auto; flex: 0 1 auto; } .hbr select[data-rf="stat"], .hbr select[data-rf="grant"] { flex: 1 1 14rem; } .hbr select[data-rk] { flex: 0 0 10rem; }
 .tiles .sys { display: grid; grid-template-columns: auto 1fr; column-gap: .6rem; align-items: start; text-align: left; } .tiles .sys > svg.i { grid-row: span 2; width: 1.6rem; height: 1.6rem; color: var(--c-turquoise); margin-top: .1rem; } .tiles .sys small { grid-column: 2; }
 .hk { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem 2rem; } .hk dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; margin: 0; } .hk dd { margin: 0; color: var(--c-text-2); }
@@ -512,7 +523,7 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-ui-xs); padding: .1rem .4
 .crumbs { overflow: hidden; } .crumbs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex-shrink: 1; } .crumbs i { flex-shrink: 0; }
 .top-act { flex-shrink: 0; max-width: 100%; }
 @media (max-width: 1700px) { .top .tab { font-size: 0; gap: 0; padding: .4rem .55rem; } .top .tab .i { width: 20px; height: 20px; } .top .tab .badge { font-size: .8rem; } }
-@media (max-width: 1000px) { .crumbs { display: none; } .top-act { flex: 1; justify-content: flex-end; } #topAct .btn:has(svg) { font-size: 0; gap: 0; padding: .4rem .55rem; } #topAct .btn .i { width: 20px; height: 20px; } #topAct .btn .badge { font-size: .8rem; } #topAct .bstat { display: none; } }
+@media (max-width: 1000px) { .crumbs { display: none; } .top-act { flex: 1; justify-content: flex-end; } #topAct .btn.f-ic { font-size: 0; gap: 0; padding: .4rem .55rem; } #topAct .btn .i { width: 20px; height: 20px; } #topAct .btn .badge { font-size: .8rem; } #topAct .bstat { display: none; } }
 @media (max-width: 1100px) { .brand span { display: none; } .top { gap: .5rem; } }
 .colgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .4rem .8rem; margin: .4rem 0 .6rem; }
 .colf { display: flex; align-items: center; gap: .45rem; padding: .25rem .4rem; border: 1px solid var(--c-line); border-radius: 6px; } .colf.set { border-color: var(--c-turquoise); } .colf input[type=color] { width: 2rem; height: 1.6rem; padding: 0; border: 0; background: none; } .colf span { flex: 1; font-size: var(--fs-ui-sm); }
@@ -719,7 +730,7 @@ textarea.ed-in { resize: vertical; margin-top: .3rem; } .ed-h1 { font-family: va
 .tb.fv .tb-cv{position:absolute;inset:0;width:100%;height:100%}
 .tb-ib{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:30px;height:30px;padding:0 6px;border:1px solid var(--ln);border-radius:6px;background:rgba(10,16,20,.86);color:var(--tx);font:500 12px/1 var(--font-ui);cursor:pointer;backdrop-filter:blur(4px)}
 .tb-ib .i{width:16px;height:16px}.tb-ib.wide{padding:0 9px}
-.tb-ib:hover{border-color:var(--ac)}.tb-ib.on,.tb-ib.tg:has(input:checked){border-color:var(--ac);color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+.tb-ib:hover{border-color:var(--ac)}.tb-ib.on,.tb-ib.tg.f-on{border-color:var(--ac);color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
 .tb-ib.tg input{position:absolute;opacity:0;pointer-events:none}
 .tb-top{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:5px;align-items:center;z-index:5;pointer-events:none}
 .tb-top>*{pointer-events:auto}.tb-top .sp{flex:1;pointer-events:none}
@@ -832,9 +843,9 @@ textarea.ed-in { resize: vertical; margin-top: .3rem; } .ed-h1 { font-family: va
 .tb-rare > summary { cursor: pointer; font-size: .85rem; color: var(--c-muted, #8fa3b3); }
 .tb-ammo { margin: .25rem 0; display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
 /* поиск и фильтры библиотеки в создании персонажа — в одну строку, перенос только когда не влезают */
-.row.gap:has(> .gq) { flex-wrap: wrap; align-items: center; }
-.row.gap:has(> .gq) > .gq { flex: 1 1 12rem; min-width: 0; width: auto; }
-.row.gap:has(> .gq) > select { flex: 0 1 auto; width: auto; max-width: 14rem; }
+.row.gap.f-gq { flex-wrap: wrap; align-items: center; }
+.row.gap.f-gq > .gq { flex: 1 1 12rem; min-width: 0; width: auto; }
+.row.gap.f-gq > select { flex: 0 1 auto; width: auto; max-width: 14rem; }
 /* альбомный лист и HTML-файл листа: блоки идут колонками, широкие — во всю ширину, высота по содержимому */
 .pf-head { display: none; }
 .pflow .pf-head { display: flex; align-items: baseline; gap: .8rem; border-bottom: 2px solid var(--sh-accent, var(--c-turquoise)); padding: 0 0 .3rem; margin: 0 0 .5rem; }
@@ -994,7 +1005,7 @@ body.has-cpside .top-act { margin-left: auto; }
   body.has-cpside .srail { display: none; }
 }
 @media (min-width: 1560px) { .srail { width: 11rem; } .srail button > span { display: inline; overflow: hidden; text-overflow: ellipsis; } }
-main:has(.cv.wide) .srail { display: none; }
+main.f-wide .srail { display: none; }
 body.exported .srail, .exsheet .stab .i { display: none; }
 /* покупка снаряжения: кнопка-весы в углу, когда стойки нет (узкое окно) */
 /* монеты: золото, серебро, медь */
@@ -1080,7 +1091,7 @@ tr[data-invdrag] { cursor: grab; } tr[data-invdrag].dropto > td { box-shadow: in
 body.has-bg::before { content: ''; position: fixed; inset: 0; z-index: -2; background: var(--sheet-bgimg); background-attachment: fixed; }
 body.has-bg::after { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--sh-bg, #061018); opacity: var(--sheet-bgdim, .4); pointer-events: none; }
 body.has-bg, body.has-bg #view, body.has-bg .cv { background: transparent !important; }
-html:has(body.has-bg) { background: #04090e; }
+html.h-bg { background: #04090e; }
 body.has-bg .cv .blk, body.has-bg .shead, body.has-bg .stabs, body.has-bg .srail { background: color-mix(in srgb, var(--sh-panel, #0e1a26) 80%, transparent); backdrop-filter: blur(7px); }
 /* боковая панель листа */
 .ch-side { position: fixed; top: calc(var(--top-h, 48px) + 8px); right: 8px; bottom: 8px; width: min(340px, calc(100vw - 16px)); z-index: 40; display: flex; flex-direction: column; background: var(--c-panel-1); border: 1px solid var(--c-line-strong); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); color: var(--c-text); overflow: hidden; }
@@ -1127,22 +1138,13 @@ body.exported.has-bg .w { background: color-mix(in srgb, var(--sh-panel, #0e1a26
 .sh-pins button { display: inline-flex; gap: .4rem; align-items: baseline; } .sh-pins button b { color: var(--ac); }
 
 .help-l { margin: .2rem 0 .8rem; padding-left: 1.2rem; display: grid; gap: .3rem; } #helpBtn { font-weight: 700; }
-/* корзина модификаторов: крупная кнопка на левом краю окна, ее панель открывается рядом */
-#bskBtn { position: fixed; left: 0; top: calc(50% - 32px); z-index: 45; width: 58px; height: 64px; min-width: 0; padding: 0; display: grid; place-items: center; font: 700 1.15rem/1 var(--font-ui, Roboto, sans-serif); border-radius: 0 14px 14px 0; border: 1px solid var(--c-line-strong); border-left: 0; background: var(--c-panel-2); color: var(--c-text); box-shadow: 4px 6px 18px rgba(0, 0, 0, .4); }
-#bskBtn::after { content: 'к броску'; position: absolute; bottom: 6px; left: 0; right: 0; white-space: nowrap; letter-spacing: -.01em; font: 500 .7rem/1 var(--font-ui, Roboto, sans-serif);  color: var(--c-text-2); text-align: center; }
-#bskBtn { padding-bottom: 12px; }
-#bskBtn:hover { border-color: var(--c-turquoise); color: var(--c-turquoise); }
-#bskBtn.on { background: color-mix(in srgb, var(--c-turquoise) 18%, var(--c-panel-2)); border-color: var(--c-turquoise); color: var(--c-turquoise); }
+/* корзина модификаторов: кнопка «±0 к броску» — в верхней строке (css/ux-0043-a11y.css), панель открывается рядом */
 .bsk { right: auto; left: 66px; top: max(54px, calc(50% - 220px)); }
-@media (max-width: 720px) { #bskBtn { top: auto; bottom: 14px; transform: none; width: 50px; height: 54px; } .bsk { left: 8px; top: 54px; } }
+@media (max-width: 720px) { .bsk { left: 8px; top: 54px; } }
 @media print { #bskBtn { display: none; } }
 
 /* корзина поправок нужна только там, где бросают: лист персонажа и стол */
 body:not([data-view="char"]):not([data-view="table"]) #bskBtn { display: none; }
-/* на столе кнопка корзины стоит в нижнем левом углу и прячется, пока открыта выпадающая панель сцен: иначе закрывает ее кнопки */
-body[data-view="table"] #bskBtn { top: auto; bottom: 46px; transform: none; }
-body[data-view="table"]:has(.tb-l:not([hidden])) #bskBtn { display: none; }
-@media (max-width: 1250px) { #bskBtn { top: auto; bottom: 14px; transform: none; } }
 
 /* ---------- Карты (mapmaker.js) ---------- */
 .mm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .8rem; }
@@ -1193,9 +1195,9 @@ body[data-view="table"]:has(.tb-l:not([hidden])) #bskBtn { display: none; }
 @media (max-width: 1000px) { .mm { grid-template-columns: 44px 1fr; } .mm-side { grid-column: 1 / -1; max-height: 40vh; } }
 
 /* ---------- Компендиум: широкое окно, строки в одну линию, подписи фильтров, действия сверху ---------- */
-.mdl-b.wide:has(> .cp), .mdl-b.wide:has(.cp) { width: min(1400px, 96vw); height: 92vh; max-height: 92vh; display: flex; flex-direction: column; }
-.mdl-b.wide:has(.cp) .cp { flex: 1; min-height: 0; grid-template-columns: minmax(440px, 1.15fr) 1fr; }
-.mdl-b.wide:has(.cp) .cp-l { min-height: 0; } .mdl-b.wide:has(.cp) .cp-r { max-height: none; min-height: 0; }
+.mdl-b.wide.f-cp { width: min(1400px, 96vw); height: 92vh; max-height: 92vh; display: flex; flex-direction: column; }
+.mdl-b.wide.f-cp .cp { flex: 1; min-height: 0; grid-template-columns: minmax(440px, 1.15fr) 1fr; }
+.mdl-b.wide.f-cp .cp-l { min-height: 0; } .mdl-b.wide.f-cp .cp-r { max-height: none; min-height: 0; }
 .cp-lbl { display: grid; gap: .15rem; font-size: var(--fs-ui-xs, .78rem); color: var(--c-text-2); min-width: 9rem; flex: 1; }
 .cp-lbl select, .cp-lbl input { font-size: var(--fs-ui, .9rem); color: var(--c-text); }
 .cp-sysl { flex: none; }
@@ -1220,9 +1222,9 @@ body[data-view="table"]:has(.tb-l:not([hidden])) #bskBtn { display: none; }
 .cp-r .cp-props tr { display: grid; gap: .05rem; padding: .3rem .45rem; border: 1px solid var(--c-line); border-radius: 6px; background: var(--c-panel-2); }
 .cp-r .cp-props th { padding: 0; font-size: var(--fs-ui-xs, .78rem);  color: var(--c-text-2); white-space: normal; }
 .cp-r .cp-props td { padding: 0; }
-.mdl-b.wide:has(.cp) .cp-n { display: none; }
+.mdl-b.wide.f-cp .cp-n { display: none; }
 /* мастер: число невыполненного у шага и список нарушений текущего шага */
-.wz-s { position: relative; } .wz-cnt { margin-left: auto; min-width: 1.4rem; height: 1.4rem; padding: 0 .35rem; border-radius: 999px; display: inline-grid; place-items: center; font: 700 .75rem/1 var(--font-ui); color: var(--c-text); background: color-mix(in srgb, var(--c-crimson, #ef4a5f) 70%, transparent); }
+.wz-s { position: relative; } .wz-cnt { margin-left: auto; min-width: 1.4rem; height: 1.4rem; padding: 0 .35rem; border-radius: 999px; display: inline-grid; place-items: center; font: 700 .75rem/1 var(--font-ui); color: #fff; background: var(--c-crimson-fill, #c42a40); }
 .wz-fails { list-style: none; margin: 0 0 .8rem; padding: .5rem .7rem; border: 1px solid color-mix(in srgb, var(--c-crimson, #ef4a5f) 55%, transparent); border-radius: var(--r-md); background: color-mix(in srgb, var(--c-crimson, #ef4a5f) 9%, transparent); display: grid; gap: .2rem; }
 .wz-fails li::before { content: '✗ '; color: var(--c-crimson, #ef4a5f); font-weight: 700; }
 .g-lib .g-buy { width: 30px; height: 30px; min-width: 0; padding: 0; display: grid; place-items: center; font: 700 1.15rem/1 var(--font-ui); }
@@ -1241,7 +1243,7 @@ body[data-view="table"]:has(.tb-l:not([hidden])) #bskBtn { display: none; }
 .fchips button.on { border-color: var(--c-turquoise); color: var(--c-on-accent, #041312); background: var(--c-turquoise); font-weight: 600; }
 
 /* ---------- Главная: две колонки — персонажи слева, «Создать» и «Инструменты» справа ---------- */
-main:has(.home) { max-width: 1480px; }
+main.f-home { max-width: 1480px; }
 .home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; gap: 1rem; align-items: start; }
 .home > section:first-child { grid-row: span 2; }
 /* правая колонка не липнет: липкий «Создать» наезжал на «Инструменты» при прокрутке */
@@ -1268,7 +1270,7 @@ main:has(.home) { max-width: 1480px; }
 .home .clist { display: grid; gap: 0; border: 1px solid var(--c-line); border-radius: var(--r-md); }
 .home .clist > :first-child { border-top-left-radius: var(--r-md); border-top-right-radius: var(--r-md); }
 .home .clist > :last-child { border-bottom: 0; border-bottom-left-radius: var(--r-md); border-bottom-right-radius: var(--r-md); }
-.home .citem:has(.camp-m[open]) { position: relative; z-index: 6; }
+.home .citem.f-open { position: relative; z-index: 6; }
 .home .citem { border: 0; border-radius: 0; border-bottom: 1px solid var(--c-line); background: var(--c-panel-1); padding: .35rem .6rem; }
 .home .citem:last-child { border-bottom: 0; } .home .citem:hover { background: var(--c-panel-2); }
 .home .citem .ava { width: 2.1rem; height: 2.1rem; font-size: .85rem; border-width: 1px; }
@@ -1287,8 +1289,8 @@ main:has(.home) { max-width: 1480px; }
 .top .btn { padding: .32rem .6rem; } .top .btn .i { margin-right: .25rem; }
 #topAct input[type=number] { width: 3.6rem; }
 /* карточки навыков, трюков и подобных списков листа — сеткой в несколько колонок, а не одной лентой */
-.sheet .list:has(> details.card), .tg .list:has(> details.card) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
-@media (max-width: 1600px) { body:has(.shead) .crumbs { display: none; } } /* путь на листе дублирует имя в шапке */
+.sheet .list.f-card, .tg .list.f-card { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+@media (max-width: 1600px) { body.f-shead .crumbs { display: none; } } /* путь на листе дублирует имя в шапке */
 
 /* мастер GURPS: сводка очков — остаток крупно, разбивка подписанными числами */
 .gp-bar { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem 1rem; padding: .6rem .8rem; }
@@ -1330,7 +1332,7 @@ p.muted, p.small, .muted p { text-align: left; }
 .g-buyrow > .btn { flex: none; white-space: nowrap; min-width: max-content; }
 .lr-intro { text-align: left; }
 /* окно модификаторов: поле «За что» не сжимается до пары букв */
-.bsk .row:has(#bskName) { flex-wrap: wrap; } .bsk #bskName { flex: 1 1 10rem; min-width: 10rem; } .bsk #bskVal { flex: none; }
+.bsk .row.f-bskn:not(#_) { flex-wrap: wrap; } .bsk #bskName { flex: 1 1 10rem; min-width: 10rem; } .bsk #bskVal { flex: none; }
 /* превью страницы лора при наведении на [[ссылку]] */
 .lk-pv { position: fixed; z-index: 80; width: min(340px, calc(100vw - 16px)); max-height: 60vh; overflow: hidden; padding: .7rem .8rem; background: var(--c-panel-2); border: 1px solid var(--c-line-strong); border-radius: var(--r-md, 8px); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); pointer-events: none; text-align: left; }
 .lk-pv img { display: block; width: 100%; max-height: 140px; object-fit: cover; border-radius: 6px; margin-bottom: .4rem; }
@@ -1354,7 +1356,7 @@ p.muted, p.small, .muted p { text-align: left; }
 @media (max-width: 760px) {
   body[data-view="char"] #view { padding-bottom: 76px; }
 }
-@media (max-width: 1180px) { #topAct .btn:has(svg) { font-size: 0; gap: 0; padding: .4rem .55rem; } #topAct .btn .i { width: 20px; height: 20px; margin-right: 0; } #topAct .btn .badge { font-size: .8rem; } }
+@media (max-width: 1180px) { #topAct .btn.f-ic { font-size: 0; gap: 0; padding: .4rem .55rem; } #topAct .btn .i { width: 20px; height: 20px; margin-right: 0; } #topAct .btn .badge { font-size: .8rem; } }
 .tkm-more > summary { list-style: none; padding: 5px 6px; border-radius: 5px; color: var(--mu); cursor: pointer; }
 .tkm-more > summary::-webkit-details-marker { display: none; }
 .tkm-more > summary::after { content: ' ▸'; } .tkm-more[open] > summary::after { content: ' ▾'; }
@@ -1385,8 +1387,8 @@ body[data-view="char"] .crumbs { display: none; }
   .mm-opts { flex-wrap: wrap; height: auto; white-space: normal; }
 }
 @media (max-width: 760px) {
-  .mdl-b.wide:has(.cp) { width: 100%; max-width: 100%; }
-  .mdl-b.wide:has(.cp) .cp { grid-template-columns: 1fr; }
+  .mdl-b.wide.f-cp { width: 100%; max-width: 100%; }
+  .mdl-b.wide.f-cp .cp { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
   #topAct { flex-wrap: wrap; overflow-x: visible; }
@@ -1566,7 +1568,7 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 #print .mmp-keys { padding: 14mm; background: #fff; color: #10181c; font: 10pt Roboto, 'Segoe UI', sans-serif; }
 #print .mmp-keys h2 { margin: 0 0 4mm; color: #123047; }
 #print .mmp-keys li { margin: 0 0 1.5mm; break-inside: avoid; }
-@media print { body.mmprint, html:has(body.mmprint) { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } body.mmprint #print { padding: 0; margin: 0; } }
+@media print { body.mmprint, html.h-mmprint { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } body.mmprint #print { padding: 0; margin: 0; } }
 /* Стол: туман, погода, импорт */
 .pl-rib { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 12px; overflow-x: auto; background: rgba(6,16,26,.82); border: 1px solid rgba(95,180,255,.35); border-radius: 12px; backdrop-filter: blur(4px); pointer-events: none; }
 .pl-rib-r { align-self: center; margin-right: 4px; color: #9fd4ff; font: 600 15px/1.2 var(--font-ui, sans-serif); white-space: nowrap; }
@@ -1779,7 +1781,7 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .g-inv .g-inv-t td:first-child .nm2 > span { font-weight: 500; color: var(--tx); }
 .g-inv .g-inv-t td:first-child .nm2 small { opacity: .75; }
 .g-inv .g-inv-t td:first-child > .g-ic { color: var(--mu); }
-.g-inv .g-inv-t tr:has(.inv-ws) td:first-child > .g-ic { color: var(--ac); }
+.g-inv .g-inv-t tr.f-ws td:first-child > .g-ic { color: var(--ac); }
 .g-inv .g-inv-t th { color: var(--mu); font-weight: 500; border-bottom: 1px solid var(--ln); }
 .g-inv .inv-sec { background: var(--pan, #0e1a26); border-color: var(--ln); }
 .g-inv .inv-sec > summary { background: color-mix(in srgb, var(--ac) 7%, var(--pan, #0e1a26)); }
@@ -1830,12 +1832,6 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .tp-found { max-height: 340px; overflow: auto; margin-top: 6px; } .tp-left { max-height: 400px; overflow: auto; }
 .tp-pts input { width: 4rem; } .tp-add { color: var(--ac); font-weight: 700; border-color: var(--ln); }
 
-/* «к броску» на узком экране: маленькая кнопка справа внизу, странице — отступ снизу, чтобы текст не прятался под ней */
-@media (max-width: 720px) {
-  #bskBtn { left: auto; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 50%; border-left: 1px solid var(--c-line-strong); padding-bottom: 0; font-size: .95rem; opacity: .92; }
-  #bskBtn::after { content: none; }
-  body { padding-bottom: 64px; }
-}
 
 /* Картограф: панель инструмента переносится на вторую строку, а не уходит вбок; левая полоса прокручивается, если не помещается */
 .mm-opts { flex-wrap: wrap; height: auto; min-height: 2.9rem; overflow: visible; white-space: normal; row-gap: .3rem; }
@@ -1966,6 +1962,8 @@ body.chat-on #bskBtn { display: none; }
 /* лор: на узком экране открытая страница вместо списка, кнопка назад к списку */
 .lr-back { display: none; margin-bottom: .5rem; }
 @media (max-width: 900px) { .lr.lr-open > .lr-l { display: none; } .lr.lr-open .lr-back { display: inline-flex; } }
+/* короткая страница тоже встает к верху экрана (lore.js прокручивает к ней): нижнего отступа под кнопку «к броску» больше нет */
+@media (max-width: 900px) { .lr.lr-open > .lr-m { min-height: calc(100vh - var(--top-h, 52px) - 16px); } }
 /* граф лора: «только соседи» */
 .lg-f .lg-near { display: inline-flex; align-items: center; gap: .35rem; align-self: flex-end; font-size: var(--fs-ui-sm); color: var(--c-text-2); }
 .lg-f .lg-near input { accent-color: var(--c-turquoise); }
@@ -2022,10 +2020,10 @@ body.chat-on #bskBtn { display: none; }
 }
 /* лист D&D на узком экране: общая шапка с бросками — в одну прокручиваемую строку и не прилипает */
 @media (max-width: 600px) {
-  body:has(.d-mark) .shead { position: static; padding: .3rem .5rem; gap: .3rem .6rem; }
-  body:has(.d-mark) .shead .sh-rl { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-left: 0; max-width: 100%; scrollbar-width: thin; }
-  body:has(.d-mark) .shead .sh-rl button { flex: 0 0 auto; white-space: nowrap; }
-  body:has(.d-mark) .shead .sh-rl > :not(button) { flex: 0 0 auto; white-space: nowrap; }
+  body.f-dmark .shead { position: static; padding: .3rem .5rem; gap: .3rem .6rem; }
+  body.f-dmark .shead .sh-rl { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-left: 0; max-width: 100%; scrollbar-width: thin; }
+  body.f-dmark .shead .sh-rl button { flex: 0 0 auto; white-space: nowrap; }
+  body.f-dmark .shead .sh-rl > :not(button) { flex: 0 0 auto; white-space: nowrap; }
 }
 
 /* чат: удаление записи, время; окно броска — левее открытого чата */
@@ -2062,8 +2060,8 @@ body.chat-on .dice { right: calc(min(380px, 100vw) + 1.2rem); }
 
 /* ---------- Стол 0.037: как в Foundry — боковая панель с вкладками, круговое меню токена, заметки, панель быстрых действий, окна персонажей ---------- */
 /* страница стола не листается: высота стола — до низа окна (--tb-h ставит table.js), панели листаются внутри */
-html:has(body.tb-on), body.tb-on { overflow: hidden; }
-body.tb-on main:has(.tbwrap) { padding: 0; }
+html.h-tb, body.tb-on { overflow: hidden; }
+body.tb-on main.f-tbw { padding: 0; }
 .tb.fv.tb2 { --side-w: 330px; height: var(--tb-h, calc(100vh - 92px)); min-height: 0; grid-template-columns: minmax(0, 1fr) calc(var(--side-w) + 44px); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
 .tb.fv.tb2.no-r { grid-template-columns: minmax(0, 1fr) 44px; }
 .tb.fv.tb2 > * { min-height: 0; min-width: 0; }
@@ -2215,13 +2213,13 @@ body.tb-on main:has(.tbwrap) { padding: 0; }
 }
 /* на столе «±0 к броску» — в начале панели быстрых действий */
 body.tb-on #bskBtn { display: none; }
-body.tb-on:has(.tb2.no-hot) #bskBtn { display: grid; }
-.tb.fv.tb2 .tb-sub:has(> .tb-ib.ico) { min-width: 0; padding: 4px; }
+body.tb-on.f-nohot #bskBtn { display: grid; }
+.tb.fv.tb2 .tb-sub.f-ico { min-width: 0; padding: 4px; }
 .tb-sub .tb-ib.ico { width: 32px; height: 32px; padding: 0; } .tb-sub .tb-ib.ico span { display: none; }
 .tb-cstrip { display: flex; align-items: center; gap: 6px; padding: 4px 6px; margin-bottom: 6px; border: 1px solid var(--c-turquoise); border-radius: 8px; font-size: 12px; } .tb-cstrip > span { flex: 1; min-width: 0; } .tb-cstrip .i { width: 15px; height: 15px; color: var(--c-turquoise); }
 /* окно кубов на столе — левее боковой панели и выше панели быстрых действий */
-body.tb-on:has(.tb2:not(.no-r)) .dice { right: calc(374px + 12px); bottom: 76px; }
-body.tb-on:has(.tb2.no-r) .dice { right: 56px; bottom: 76px; }
+body.tb-on.f-tbr .dice { right: calc(374px + 12px); bottom: 76px; }
+body.tb-on.f-nor .dice { right: 56px; bottom: 76px; }
 @media (max-width: 760px) { body.tb-on .dice { right: 8px !important; bottom: auto !important; top: 100px; } }
 @media (max-width: 760px) {
   .tb.fv.tb2 .tb-side { display: flex; flex-direction: column; }
@@ -2289,8 +2287,8 @@ span.i.ui-ic { display: inline-block; background: currentColor; -webkit-mask: va
 .has-sheet-bg, .has-sheet-bg [data-sheet] { --pan: color-mix(in srgb, var(--sh-panel, var(--c-panel-1)) 80%, transparent); --pan2: color-mix(in srgb, var(--sh-panel-2, var(--c-panel-2)) 82%, transparent); --pan3: color-mix(in srgb, var(--sh-panel-2, var(--c-panel-2)) 82%, transparent); }
 
 /* фон листа — на всю страницу: поля вокруг листа, шапка листа и полоска разделов стоят на той же картинке */
-body:has(.has-sheet-bg) { background-image: linear-gradient(90deg, color-mix(in srgb, var(--c-bg) 84%, transparent), color-mix(in srgb, var(--c-bg) 56%, transparent) 55%, color-mix(in srgb, var(--c-bg) 40%, transparent)), var(--sheet-bg); background-size: cover; background-position: right top; background-attachment: fixed; background-repeat: no-repeat; }
-body:has(.has-sheet-bg) #view, body:has(.has-sheet-bg) main { background: transparent; }
+body.f-shbg { background-image: linear-gradient(90deg, color-mix(in srgb, var(--c-bg) 84%, transparent), color-mix(in srgb, var(--c-bg) 56%, transparent) 55%, color-mix(in srgb, var(--c-bg) 40%, transparent)), var(--sheet-bg); background-size: cover; background-position: right top; background-attachment: fixed; background-repeat: no-repeat; }
+body.f-shbg #view, body.f-shbg main { background: transparent; }
 .has-sheet-bg { background-image: none; background-color: transparent; }
 
 /* лист персонажа шире на больших экранах: меньше пустых полей; полоска разделов стоит у правого края листа */
@@ -2309,8 +2307,6 @@ body:has(.has-sheet-bg) #view, body:has(.has-sheet-bg) main { background: transp
   .side-art img { width: 9rem; height: 9rem; object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55)); opacity: 0.92; }
   .side-art figcaption { margin-top: 0.35rem; font-family: var(--serif); font-size: 1.05rem; color: var(--tx); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
   .side-art figcaption small { display: block; font-family: var(--font); font-size: 0.72rem; color: var(--mu); }
-  /* бросок «±0 к броску» стоит ниже эмблем */
-  body[data-view="char"]:has(.side-art:not(.no-room)) #bskBtn { top: auto; bottom: 5rem; transform: none; }
   .side-art.no-room { display: none; }
 }
 
@@ -2501,8 +2497,8 @@ body:has(.has-sheet-bg) #view, body:has(.has-sheet-bg) main { background: transp
 .tb-cb .tb-init { flex: 1 1 auto; min-height: 3rem; overflow: auto; align-content: start; margin-bottom: .4rem; }
 .tb-apop { display: grid; gap: .4rem; } .tb-apop .tb-menu > div { gap: .35rem; }
 /* ползунок с числом: подпись и значение в одну строку, ползунок под ними */
-.tb-pane .f:has(> output), .tb-pop-b .f:has(> output) { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
-.tb-pane .f:has(> output) > input, .tb-pop-b .f:has(> output) > input { grid-column: 1 / -1; }
+.tb-pane .f.f-out, .tb-pop-b .f.f-out { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.tb-pane .f.f-out > input, .tb-pop-b .f.f-out > input { grid-column: 1 / -1; }
 .tb-pane .f > output, .tb-pop-b .f > output { color: var(--c-turquoise); font-variant-numeric: tabular-nums; }
 .tb-pane input[type=range], .tb-pop-b input[type=range] { height: 18px; margin: 0; padding: 0; }
 .tb-scbody .grid2, .tb-pop-b .grid2 { align-items: end; }
@@ -2530,13 +2526,13 @@ p.empty { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7re
 
 /* FoM2: кнопки «Призвать» и «Навязать» — в строке с названием аспекта справа, без отдельной строки */
 @media (min-width: 761px) {
-  .tg:not(.editing) > .w-wide .aspect:has(> .asp-act) { grid-template-columns: 170px minmax(0, 1fr) auto; }
+  .tg:not(.editing) > .w-wide .aspect.f-act { grid-template-columns: 170px minmax(0, 1fr) auto; }
   .tg:not(.editing) > .w-wide .aspect > .asp-act { grid-column: 3; grid-row: 1; align-self: start; margin: 0; }
 }
 .snd-opts { flex-wrap: wrap; } .tb-mus .snd-opts select { flex: 1 1 100%; }
 
 /* фон-полоса (узкая картинка класса): шапкой во всю ширину сверху, ниже плавно уходит в цвет темы */
-body.bg-strip:has(.has-sheet-bg) { background-image: linear-gradient(180deg, color-mix(in srgb, var(--c-bg) 30%, transparent) 0, color-mix(in srgb, var(--c-bg) 55%, transparent) 22vw, var(--c-bg) 26vw), var(--sheet-bg); background-size: 100% 100%, 100% auto; background-position: center top; background-attachment: fixed; }
+body.bg-strip.f-shbg { background-image: linear-gradient(180deg, color-mix(in srgb, var(--c-bg) 30%, transparent) 0, color-mix(in srgb, var(--c-bg) 55%, transparent) 22vw, var(--c-bg) 26vw), var(--sheet-bg); background-size: 100% 100%, 100% auto; background-position: center top; background-attachment: fixed; }
 
 /* ============================================================================================
    ВТОРОЙ ПРОХОД РЕВИЗИИ ИНТЕРФЕЙСА (design/ui-audit.md, «Второй проход»). Только добавления.
@@ -2571,7 +2567,7 @@ body.bg-strip:has(.has-sheet-bg) { background-image: linear-gradient(180deg, col
 .toast-undo:hover { background: var(--ac); color: var(--on-ac); }
 
 /* --- «Создание»: шаги с библиотекой. Списки листаются внутри своих панелей, страница не растет --- */
-main:has(.wz .g-two) { max-width: 1560px; }
+main.f-g2 { max-width: 1560px; }
 .g-sum { margin-left: 0.35rem; }
 @media (min-width: 901px) {
   .wz-body .g-two { height: max(440px, calc(100vh - 7.2rem)); align-items: stretch; gap: 0.8rem; }
@@ -2605,13 +2601,13 @@ main:has(.wz .g-two) { max-width: 1560px; }
 /* список «Не выполнено» — одной строкой, а не столбиком */
 .wz-fails { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; padding: 0.35rem 0.7rem; margin-bottom: 0.5rem; }
 /* плитки выбора (класс, народ, вид, предыстория): эмблема слева, длинный список листается в своей панели */
-.wz-body .sgrid > .dpick:has(> .emb) { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: 0.6rem; row-gap: 0.1rem; align-content: start; align-items: start; padding: 0.5rem 0.6rem; }
-.wz-body .sgrid > .dpick:has(> .emb) > .emb { grid-row: 1 / span 2; width: 2.6rem; height: 2.6rem; margin: 0; align-self: center; }
-.wz-body .sgrid > .dpick:has(> .emb) > b, .wz-body .sgrid > .dpick:has(> .emb) > small { grid-column: 2; }
+.wz-body .sgrid > .dpick.f-emb { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: 0.6rem; row-gap: 0.1rem; align-content: start; align-items: start; padding: 0.5rem 0.6rem; }
+.wz-body .sgrid > .dpick.f-emb > .emb { grid-row: 1 / span 2; width: 2.6rem; height: 2.6rem; margin: 0; align-self: center; }
+.wz-body .sgrid > .dpick.f-emb > b, .wz-body .sgrid > .dpick.f-emb > small { grid-column: 2; }
 .wz-body .sgrid > .dpick { padding: 0.5rem 0.65rem; gap: 0.15rem; }
 .wz-body .sgrid > .dpick > small { line-height: 1.3; }
 @media (min-width: 761px) {
-  .wz-body .sgrid:has(> .dpick:nth-child(16)) { max-height: max(300px, calc(100vh - 15.5rem)); overflow: auto; padding: 2px 6px 2px 2px; scrollbar-gutter: stable; align-content: start; }
+  .wz-body .sgrid.f-n16 { max-height: max(300px, calc(100vh - 15.5rem)); overflow: auto; padding: 2px 6px 2px 2px; scrollbar-gutter: stable; align-content: start; }
 }
 .wz-body > input.gq { position: sticky; top: calc(var(--top-h, 48px) + 44px); z-index: 2; margin-bottom: 0.4rem; }
 
@@ -2628,7 +2624,7 @@ main:has(.wz .g-two) { max-width: 1560px; }
 .g-tr li:hover > span[data-tip] > .g-td > summary, .g-tr .g-td > summary:focus-visible { opacity: 1; border-color: var(--ln); }
 .g-tr li > span[data-tip] > .g-td[open] { flex: 1 1 100%; margin: 0.1rem 0 0.2rem; order: 9; }
 .g-tr li > span[data-tip] > .g-td[open] > summary::after { content: ' ▴'; }
-.g-tr li > span[data-tip]:has(> .g-td[open]) > small.muted { white-space: normal; overflow: visible; }
+.g-tr li > span[data-tip].f-open > small.muted { white-space: normal; overflow: visible; }
 .g-tr li { padding: 0.2rem 0; align-items: center; }
 .g-tr li > b { min-width: 2.2em; text-align: right; }
 /* группа черт (раса, свои) сворачивается */
@@ -2661,33 +2657,33 @@ main:has(.wz .g-two) { max-width: 1560px; }
 .g-inv .ar-more { padding-bottom: 4px; }
 @media (min-width: 1100px) {
   /* один столбец разделов: броня и «На себе» в одном ряду, остальные разделы — во всю ширину */
-  .g-inv .inv-cols[style*="--cols:1"]:has(> .inv-armor) { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); column-gap: 12px; align-items: start; }
-  .g-inv .inv-cols[style*="--cols:1"]:has(> .inv-armor) > * { grid-column: 1 / -1; }
-  .g-inv .inv-cols[style*="--cols:1"]:has(> .inv-armor) > .inv-armor { grid-column: 1; }
-  .g-inv .inv-cols[style*="--cols:1"]:has(> .inv-armor) > .inv-armor + .inv-sec { grid-column: 2; }
+  .g-inv .inv-cols[style*="--cols:1"].f-arm { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); column-gap: 12px; align-items: start; }
+  .g-inv .inv-cols[style*="--cols:1"].f-arm > * { grid-column: 1 / -1; }
+  .g-inv .inv-cols[style*="--cols:1"].f-arm > .inv-armor { grid-column: 1; }
+  .g-inv .inv-cols[style*="--cols:1"].f-arm > .inv-armor + .inv-sec { grid-column: 2; }
 }
 /* деньги, нагрузка и кнопки над списком — плотнее */
 .g-inv > h3 + * { margin-top: 0; }
 .g-inv > p.small.muted { margin: 0.15rem 0 0.3rem; }
 
 /* --- настройки: разделы в две колонки, горячие клавиши и «О программе» во всю ширину --- */
-main:has(> section.blk.about) { max-width: 1560px; }
+main.f-about { max-width: 1560px; }
 @media (min-width: 1100px) {
-  main:has(> section.blk.about) { columns: 2; column-gap: 1rem; }
-  main:has(> section.blk.about) > section.blk { break-inside: avoid; margin-bottom: 0.8rem; }
-  main:has(> section.blk.about) > section.blk:has(.hk), main:has(> section.blk.about) > section.blk.about { column-span: all; }
-  main:has(> section.blk.about) > section.blk.about { columns: 2; column-gap: 2rem; }
-  main:has(> section.blk.about) > section.blk.about > h2 { column-span: all; }
-  main:has(> section.blk.about) > section.blk.about > p { break-inside: avoid; margin-top: 0; }
+  main.f-about { columns: 2; column-gap: 1rem; }
+  main.f-about > section.blk { break-inside: avoid; margin-bottom: 0.8rem; }
+  main.f-about > section.blk.f-hk, main.f-about > section.blk.about { column-span: all; }
+  main.f-about > section.blk.about { columns: 2; column-gap: 2rem; }
+  main.f-about > section.blk.about > h2 { column-span: all; }
+  main.f-about > section.blk.about > p { break-inside: avoid; margin-top: 0; }
 }
-main:has(> section.blk.about) .hk { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0.4rem 1.8rem; }
-main:has(> section.blk.about) .hk dl { gap: 0.1rem 0.7rem; }
-main:has(> section.blk.about) .hk h3 { margin: 0.5rem 0 0.25rem; font-size: 1.05rem; }
-main:has(> section.blk.about) > section.blk > p.muted { margin: 0.2rem 0 0.4rem; font-size: var(--fs-ui); text-align: left; }
-main:has(> section.blk.about) > section.blk > h3 { margin: 0.7rem 0 0.25rem; }
+main.f-about .hk { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0.4rem 1.8rem; }
+main.f-about .hk dl { gap: 0.1rem 0.7rem; }
+main.f-about .hk h3 { margin: 0.5rem 0 0.25rem; font-size: 1.05rem; }
+main.f-about > section.blk > p.muted { margin: 0.2rem 0 0.4rem; font-size: var(--fs-ui); text-align: left; }
+main.f-about > section.blk > h3 { margin: 0.7rem 0 0.25rem; }
 
 /* --- «Экспорт»: на широком экране два столбца разделов; карточки ниже --- */
-main:has(.ex-tab) { max-width: 1560px; }
+main.f-ex { max-width: 1560px; }
 @media (min-width: 1280px) {
   .ex-tab { columns: 2; column-gap: 1rem; }
   .ex-tab > section.blk { break-inside: avoid; margin-bottom: 0.8rem; }
@@ -2743,10 +2739,10 @@ main:has(.ex-tab) { max-width: 1560px; }
 .mm-layers li.dropto { box-shadow: inset 0 2px 0 var(--ac); }
 .mm-layers li .x { min-width: 1.6rem; width: 1.6rem; height: 1.6rem; font-size: 0.7rem; }
 /* настройки, горячие клавиши: группы текут в три колонки, клавиша занимает столько места, сколько ей нужно */
-main:has(> section.blk.about) .hk { display: block; columns: 3 22rem; column-gap: 2rem; }
-main:has(> section.blk.about) .hk > * { break-inside: avoid; margin-bottom: 0.5rem; }
-main:has(> section.blk.about) .hk dl { grid-template-columns: fit-content(11rem) minmax(0, 1fr); margin: 0; }
-main:has(> section.blk.about) .hk h3:first-child { margin-top: 0; }
+main.f-about .hk { display: block; columns: 3 22rem; column-gap: 2rem; }
+main.f-about .hk > * { break-inside: avoid; margin-bottom: 0.5rem; }
+main.f-about .hk dl { grid-template-columns: fit-content(11rem) minmax(0, 1fr); margin: 0; }
+main.f-about .hk h3:first-child { margin-top: 0; }
 /* «Снаряжение»: деньги, валюты и перенос монет — одной строкой */
 .g-inv > .g-purse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin-bottom: 0.2rem; width: 100%; }
 .g-inv > .g-purse > .gp-main { display: contents; }
@@ -2759,7 +2755,7 @@ main:has(> section.blk.about) .hk h3:first-child { margin-top: 0; }
 .tk-g > .tk-rng { grid-column: 1 / -1; flex-wrap: nowrap; }
 .tk-lib > p { grid-column: 1 / -1; margin: 0; font-size: var(--fs-ui); }
 .ex-tab .sgrid > .sys label { font-size: var(--fs-ui); line-height: 1.35; }
-main:has(> section.blk.about) .hk dd { font-size: var(--fs-ui); margin: 0; }
+main.f-about .hk dd { font-size: var(--fs-ui); margin: 0; }
 
 /* --- единый вид всего приложения: полосы прокрутки, тени, скругления, состояния кнопок --- */
 /* полосы прокрутки: тонкие, в цвет темы (вместо светлых системных на темном фоне) */
@@ -2813,8 +2809,8 @@ svg.i { shape-rendering: geometricPrecision; }
 .copen { padding: 0.3rem 0.4rem; }
 .clist > h3.lvl { margin: 0.35rem 0 0; }
 @media (min-width: 1500px) {
-  .clist:has(> .citem:nth-of-type(9)) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.6rem; }
-  .clist:has(> .citem:nth-of-type(9)) > :not(.citem) { grid-column: 1 / -1; }
+  .clist.f-c9 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.6rem; }
+  .clist.f-c9 > :not(.citem) { grid-column: 1 / -1; }
 }
 .citem .copen > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .citem .copen { min-width: 0; }
@@ -2830,7 +2826,7 @@ svg.i { shape-rendering: geometricPrecision; }
 
 /* кнопка «±0» у левого края не закрывает шаги «Создания» и «Экспорт» на широком макете */
 @media (min-width: 1401px) and (max-width: 1720px) {
-  body[data-view="char"] #view:has(.wz .g-two), body[data-view="char"] #view:has(.ex-tab) { padding-left: 66px; }
+  body[data-view="char"] #view.f-g2, body[data-view="char"] #view.f-ex { padding-left: 66px; }
 }
 /* узкий экран: шапка в одну строку (без «вверх» и «обновить»), списки «Создания» листаются в своих панелях */
 @media (max-width: 600px) {
@@ -2843,7 +2839,7 @@ svg.i { shape-rendering: geometricPrecision; }
   .wz-body .g-two > section > .g-mine { max-height: 52vh; overflow: auto; border-top: 1px solid var(--ln); }
 }
 @media (max-width: 760px) {
-  .wz-body .sgrid:has(> .dpick:nth-child(10)) { max-height: 66vh; overflow: auto; padding: 2px 4px 2px 2px; }
+  .wz-body .sgrid.f-n10 { max-height: 66vh; overflow: auto; padding: 2px 4px 2px 2px; }
 }
 /* значки не выносятся в отдельные слои (сотни слоев замедляли бы отрисовку): правило выше отменено */
 .i, .g-ic, .ico-m, img.g-art { transform: none; backface-visibility: visible; }
@@ -2857,7 +2853,7 @@ svg.i { shape-rendering: geometricPrecision; }
 /* ===== Удобства (0.036h) ===== */
 /* контраст мелких подписей: правки поверх токенов по итогам tools/contrast.js (WCAG AA, 4,5:1 на всех панелях) */
 [data-theme="dark"] { --c-crimson: #f27f8d; }
-[data-theme="light"] { --c-text-3: #5a686f; --c-turquoise: #09706a; }
+[data-theme="light"] { --c-text-3: #5a686f; --c-turquoise: #09706a; --c-warning: #7a5a00; }
 /* «Без анимаций»: по настройке или по запросу системы (класс ставит qol.js) */
 .no-anim *, .no-anim *::before, .no-anim *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 /* размер текста листа */
@@ -2932,7 +2928,7 @@ body.big-conds .cnd-ic { width: 1.5em; height: 1.5em; } body.big-conds .cnd-c, b
 .cs-one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-more summary { cursor: pointer; color: var(--mu); font-size: 0.74rem; }
 .cs-more p { margin: 0.2rem 0 0; white-space: normal; }
-.cs-act td:has(> .cs-more[open]) > .cs-one { display: none; }
+.cs-act td.f-open > .cs-one { display: none; }
 @media (max-width: 520px) { .cs-act th:nth-child(1) { width: 34%; } .cs-act th:nth-child(2) { width: 4.6rem; } .cs-cost { white-space: normal; } }
 /* Шпаргалка боя на узком экране: маневры GURPS — карточкой (имя, движение и защиты, что меняет), без выхода за край */
 @media (max-width: 520px) {
@@ -2971,8 +2967,8 @@ body.big-conds .cnd-ic { width: 1.5em; height: 1.5em; } body.big-conds .cnd-c, b
 
 /* Третий проход: фон листа (картинка класса или расы) уходит в цвет темы ЛИСТА, а не приложения. В светлой теме приложения
    темный лист раньше лежал на картинке, которая ниже шапки становилась белой: подписи «Раса», «Класс» сбоку пропадали. */
-body:has(.has-sheet-bg) { background-image: linear-gradient(90deg, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 84%, transparent), color-mix(in srgb, var(--sh-bg, var(--c-bg)) 56%, transparent) 55%, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 40%, transparent)), var(--sheet-bg); }
-body.bg-strip:has(.has-sheet-bg) { background-color: var(--sh-bg, var(--c-bg)); background-image: linear-gradient(180deg, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 30%, transparent) 0, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 55%, transparent) 22vw, var(--sh-bg, var(--c-bg)) 26vw), var(--sheet-bg); }
+body.f-shbg { background-image: linear-gradient(90deg, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 84%, transparent), color-mix(in srgb, var(--sh-bg, var(--c-bg)) 56%, transparent) 55%, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 40%, transparent)), var(--sheet-bg); }
+body.bg-strip.f-shbg { background-color: var(--sh-bg, var(--c-bg)); background-image: linear-gradient(180deg, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 30%, transparent) 0, color-mix(in srgb, var(--sh-bg, var(--c-bg)) 55%, transparent) 22vw, var(--sh-bg, var(--c-bg)) 26vw), var(--sheet-bg); }
 /* выбранная строка боя: белая рамка не видна на светлой панели */
 [data-theme="light"] .tb-init li.on { border-color: var(--c-turquoise); box-shadow: inset 3px 0 0 var(--c-turquoise); }
 
@@ -3037,7 +3033,7 @@ img.g-art.mat-venom { --mat-f: sepia(0.5) saturate(1.3) hue-rotate(60deg) bright
 .cp-side .cp-f .cp-lbl { display: block; font-size: 0; min-width: 0; flex: 1 1 0; gap: 0; }
 .cp-side .cp-f .cp-lbl select, .cp-side .cp-f > select { flex: 1 1 0; min-width: 0; width: 100%; font-size: .8rem; }
 .cp-side .cp-head { padding: 0 .1rem; }
-.cp-side .cp-r:not(:has(*)) { display: none; }
+.cp-side .cp-r:empty { display: none; }
 .cp-side .cp-n { display: none; } /* число уже есть в заголовке списка */
 .gx-m .gx-n { width: 3.4rem; flex: none; padding: .1rem .3rem; text-align: center; margin-left: auto; } /* количество у модификатора «за каждый» */
 
@@ -3111,7 +3107,7 @@ body.mat {
 }
 
 /* --- фон приложения: глубина за стеклом — свечения холодных тонов, неровность, зерно, затемнение краев --- */
-body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
+body.mat:not(.has-bg):not(.f-shbg) {
   background-image: var(--tex-grain), var(--tex-mottle),
     radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--c-turquoise, #34d6c8) 16%, transparent) 0%, transparent 70%),
     radial-gradient(55% 45% at 88% 22%, color-mix(in srgb, var(--c-mana, #6d93ff) 15%, transparent) 0%, transparent 70%),
@@ -3121,7 +3117,7 @@ body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: fixed;
 }
-[data-theme='light'] body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
+[data-theme='light'] body.mat:not(.has-bg):not(.f-shbg) {
   background-image: var(--tex-grain),
     radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--c-turquoise, #09706a) 12%, transparent) 0%, transparent 70%),
     radial-gradient(55% 45% at 88% 22%, color-mix(in srgb, var(--c-mana, #3352c8) 10%, transparent) 0%, transparent 70%),
@@ -3250,7 +3246,7 @@ body.mat .tb-ib {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 body.mat .tb-ib.on,
-body.mat .tb-ib.tg:has(input:checked) {
+body.mat .tb-ib.tg.f-on {
   box-shadow: inset 0 0 0 1px var(--ac), inset 0 0 12px color-mix(in srgb, var(--ac) 30%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 body.mat .tb-hot {
@@ -3370,7 +3366,7 @@ body.mat[data-tex='mist'] {
   --hq-tex-size: 900px 900px;
 }
 /* фон приложения в темной теме: рисунок, вуаль для спокойствия и зерно */
-:root:not([data-theme='light']):not(.ui-own-bg) body.mat:not(.has-bg):not(:has(.has-sheet-bg)) {
+:root:not([data-theme='light']):not(.ui-own-bg) body.mat:not(.has-bg):not(.f-shbg) {
   background-image: var(--tex-grain), radial-gradient(120% 95% at 50% 45%, rgba(4, 9, 15, 0.55) 0%, rgba(4, 9, 15, 0.25) 60%, rgba(0, 0, 0, 0.35) 100%), url('assets/ui/hq/bg-app.webp');
   background-size: 180px 180px, 100% 100%, cover;
   background-position: 0 0, center, center;
@@ -3569,7 +3565,7 @@ body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
 .wz-or > .sgrid .sys { display: grid; grid-template-columns: 34px minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; column-gap: 8px; padding: 6px 8px; min-height: 0; }
 .wz-or > .sgrid .sys .emb { width: 34px; height: 34px; margin: 0; grid-row: span 2; }
 .wz-or > .sgrid .sys b, .wz-or > .sgrid .sys small { grid-column: 2; }
-.wz-or > .sgrid .sys:not(:has(.emb)) b, .wz-or > .sgrid .sys:not(:has(.emb)) small { grid-column: 1 / -1; }
+.wz-or > .sgrid .sys:not(.f-embd) b, .wz-or > .sgrid .sys:not(.f-embd) small { grid-column: 1 / -1; }
 .wz-cc-l .f { margin-bottom: 0.5rem; }
 @media (max-width: 700px) { .wz-or > .sgrid { grid-row: auto; max-height: 40vh; } }
 .wz-or > .sgrid.her { grid-column: 2; grid-row: auto; max-height: none; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
@@ -3706,4 +3702,94 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   .cs-win { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; min-width: 0; resize: none; }
   .cs-win .qw-h { cursor: default; }
   .cs-pin { opacity: 0.6; }
+}
+
+/* ============================================================================================
+   0.043: тема листа не совпадает с темой приложения (светлое приложение и темный лист или наоборот).
+   Раньше стекло блоков бралось из панели приложения, а текст — из темы листа: светлый текст на светлом стекле.
+   Теперь: содержимое листа (main) — стекло из панели листа с отделкой его яркости; окна поверх листа
+   (подтверждения, шпаргалка, окно персонажа, всплывающие) — в теме приложения, как шапка.
+   ============================================================================================ */
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']) :is(.mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side),
+:root:not([data-theme='light']) body[data-sheet='light'] :is(.mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+  --bg: var(--c-bg); --pan: var(--c-panel-1); --pan2: var(--c-panel-2); --pan3: var(--c-panel-3); --ln: var(--c-line); --ln2: var(--c-line-strong);
+  --tx: var(--c-text); --mu: var(--c-text-2); --mu2: var(--c-text-3); --ac: var(--c-turquoise); --acs: var(--c-turquoise-strong); --ac2: var(--c-sea); --on-ac: var(--c-on-accent);
+  --ok: var(--c-success); --bad: var(--c-crimson); --badf: var(--c-crimson-fill); --warn: var(--c-warning); --mana: var(--c-mana); --title: var(--c-text); --frame: var(--c-line-strong);
+  --c-accent: var(--ac); --c-accent-soft: color-mix(in srgb, var(--ac) 20%, transparent); --c-surface: var(--pan);
+  --line: var(--ln); --c-line-2: var(--ln2); --muted: var(--mu); --c-muted: var(--mu);
+  color: var(--tx);
+}
+/* светлое приложение, темный лист: стекло листа темное */
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main {
+  /* правила листа, что берут цвета приложения (--c-panel-1, --c-text…), — тоже из темы листа */
+  --c-panel-1: var(--sh-panel); --c-panel-2: var(--sh-panel-2); --c-panel-3: var(--sh-panel-2); --c-line: var(--sh-line); --c-line-strong: var(--sh-frame);
+  --c-text: var(--sh-text); --c-text-2: var(--sh-text-2); --c-text-3: var(--sh-text-2);
+  --glass: color-mix(in srgb, var(--sh-panel, #18232b) 68%, transparent);
+  --glass-2: color-mix(in srgb, var(--sh-panel-2, #1f2c35) 55%, transparent);
+  --glass-float: color-mix(in srgb, var(--sh-panel, #18232b) 70%, transparent);
+  --pane-2: color-mix(in srgb, var(--sh-panel-2, #1f2c35) 38%, transparent);
+  --pane-2-edge: rgba(190, 230, 245, 0.16);
+  --glass-reflect: linear-gradient(128deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 18%, rgba(255, 255, 255, 0) 34%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0, rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.14) 100%);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.045), inset 0 -14px 24px -16px rgba(0, 0, 0, 0.55);
+  --glass-line: rgba(255, 255, 255, 0.09);
+  --glass-line-top: rgba(255, 255, 255, 0.2);
+  --mat-drop-1: 0 1px 1px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.3);
+  --mat-drop-2: 0 2px 4px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.42);
+  --mat-drop-3: 0 6px 14px rgba(0, 0, 0, 0.42), 0 34px 90px rgba(0, 0, 0, 0.6);
+  --mat-recess: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.16), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main :is(.blk, .home > section) > h2 {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--ac) 12%, transparent);
+}
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .blk { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .blk :is(input, select, textarea) { text-shadow: none; }
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .btn:not(.ghost):not(.x) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 10px color-mix(in srgb, var(--ac) 22%, transparent);
+}
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .btn.ghost {
+  background-color: color-mix(in srgb, var(--pan2) 55%, transparent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+/* темное приложение, светлый лист: стекло листа светлое */
+:root:not([data-theme='light']) body.mat[data-sheet='light'] main {
+  /* правила листа, что берут цвета приложения (--c-panel-1, --c-text…), — тоже из темы листа */
+  --c-panel-1: var(--sh-panel); --c-panel-2: var(--sh-panel-2); --c-panel-3: var(--sh-panel-2); --c-line: var(--sh-line); --c-line-strong: var(--sh-frame);
+  --c-text: var(--sh-text); --c-text-2: var(--sh-text-2); --c-text-3: var(--sh-text-2);
+  --glass: color-mix(in srgb, var(--sh-panel, #f5f7f8) 66%, transparent);
+  --glass-2: color-mix(in srgb, var(--sh-panel-2, #eaeef0) 66%, transparent);
+  --glass-float: color-mix(in srgb, var(--sh-panel, #f5f7f8) 74%, transparent);
+  --pane-2: rgba(255, 255, 255, 0.42);
+  --pane-2-edge: rgba(10, 60, 80, 0.14);
+  --glass-reflect: linear-gradient(128deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.2) 22%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0, rgba(255, 255, 255, 0) 40%, rgba(10, 30, 40, 0.03) 100%);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.4), inset 0 -12px 20px -16px rgba(10, 30, 40, 0.12);
+  --glass-line: rgba(10, 40, 55, 0.12);
+  --glass-line-top: rgba(255, 255, 255, 0.9);
+  --mat-drop-1: 0 1px 2px rgba(10, 30, 40, 0.08), 0 6px 16px rgba(10, 30, 40, 0.08);
+  --mat-drop-2: 0 2px 4px rgba(10, 30, 40, 0.1), 0 14px 34px rgba(10, 30, 40, 0.12);
+  --mat-drop-3: 0 6px 14px rgba(10, 30, 40, 0.12), 0 30px 80px rgba(10, 30, 40, 0.2);
+  --mat-recess: inset 0 1px 2px rgba(10, 30, 40, 0.14), inset 0 0 0 1px rgba(10, 30, 40, 0.06), 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:root:not([data-theme='light']) body.mat[data-sheet='light'] main :is(.blk, .home > section) > h2 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9); }
+:root:not([data-theme='light']) body.mat[data-sheet='light'] main .blk { text-shadow: none; }
+:root:not([data-theme='light']) body.mat[data-sheet='light'] main .btn:not(.ghost):not(.x) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 2px 8px color-mix(in srgb, var(--ac) 22%, transparent);
+}
+:root:not([data-theme='light']) body.mat[data-sheet='light'] main .btn.ghost {
+  background-color: rgba(255, 255, 255, 0.6);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 60%, rgba(10, 30, 40, 0.04));
+  box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.12);
+}
+
+/* 0.043: кнопки закрытия и удаления (.x) — два размера: обычный (2rem, как у кнопок) и малый (--x-sm, 28 px) —
+   в заголовках окон и панелей и в строках списков. Самые мелкие в плотных строках (слои Картографа, компактный
+   порядок хода, панель быстрых действий, звуки, значки состояний) остаются как были: там на 28 px не хватает места. */
+:root { --x-sm: 1.75rem; }
+:is(.chs-top, .tb-pop-h, .qw-h, .jr-win .qw-h, .rc-win .rc-h, .tb-ct-h, .tb-ct-nav, .tb-ct-v, .tu-h, .snd-lopt, .lr-h h2, .tb-scx, .jp-meta, .tk-rng, .tk-rng > .row.gap, .wz-body .g-mine, .dir-s, .dir-i, .tb-enc, .tb-scenes li, .tb-actors, #findBar) .x {
+  width: var(--x-sm);
+  min-width: var(--x-sm);
+  height: var(--x-sm);
+  min-height: 0;
 }

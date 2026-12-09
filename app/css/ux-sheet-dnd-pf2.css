@@ -24,16 +24,16 @@
 
 /* ---------- узкий экран: общая шапка листа D&D и PF2e — броски в одну прокручиваемую строку с затуханием по краю ---------- */
 @media (max-width: 600px) {
-  body:has(.p-mark) .shead { position: static; padding: .3rem .5rem; gap: .3rem .6rem; }
-  body:has(.d-mark, .p-mark) .shead .sh-rl {
+  body.f-pmark .shead { position: static; padding: .3rem .5rem; gap: .3rem .6rem; }
+  body:is(.f-dmark, .f-pmark) .shead .sh-rl {
     display: flex; flex-wrap: nowrap; overflow-x: auto; margin-left: 0; max-width: 100%; min-width: 0; flex: 1 1 100%;
     padding-right: 1.6rem; scrollbar-width: none; overscroll-behavior-x: contain;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 1.6rem), transparent);
   }
-  body:has(.d-mark, .p-mark) .shead .sh-rl::-webkit-scrollbar { display: none; }
-  body:has(.d-mark, .p-mark) .shead .sh-rl > * { flex: 0 0 auto; white-space: nowrap; }
-  body:has(.d-mark, .p-mark) .shead .sh-rs { flex: 1 1 100%; }
+  body:is(.f-dmark, .f-pmark) .shead .sh-rl::-webkit-scrollbar { display: none; }
+  body:is(.f-dmark, .f-pmark) .shead .sh-rl > * { flex: 0 0 auto; white-space: nowrap; }
+  body:is(.f-dmark, .f-pmark) .shead .sh-rs { flex: 1 1 100%; }
   /* хиты: поле и кнопки — отдельной строкой под числом, ровно */
   .d-hpb .d-hp .hp-io { flex: 1 1 100%; }
   .d-hpb .d-hp .hp-in input { width: 5.5rem !important; }

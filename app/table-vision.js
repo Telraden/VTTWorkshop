@@ -1251,6 +1251,7 @@ const TableVision = {
       TS.preview = t.checked;
       const b = document.getElementById('tbPrev');
       if (b) b.checked = t.checked;
+      if (b) b.parentElement.classList.toggle('f-on', t.checked); // флажок без события change (ui-flags.js)
     } else return false;
     if (sc === TS.sc) TS.dirtyVis = true;
     return true;

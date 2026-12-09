@@ -1,3 +1,4 @@
+import { stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { HTM, emblem, esc, icon, smartHit, toast } from './util.js';
 import { PF2 } from './engine-pf2.js';
@@ -23,17 +24,20 @@ const {
   ancDesc,
   herDesc,
 } = PF2;
+// доктрины жреца (Player Core): свой перевод, английское имя рядом
+const DOCN = { cloistered: 'Затворник (Cloistered Cleric)', warpriest: 'Боевой жрец (Warpriest)' };
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
     d = c.data;
   let step = root.dataset.step || 'class';
   if (!STEPS.some(s => s[0] === step)) step = 'class';
+  seen(c, step);
   const C = calc(S, d),
     checks = validate(S, d, c),
     okStep = id => checks.filter(x => (x.step === 'origin' ? 'class' : x.step) === id).every(x => x.ok);
   const nav = HTM`<ol class="wz-steps">${STEPS.map(
     ([id, t], i) =>
-      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${id !== 'done' && okStep(id) ? ' ok' : ''}" data-step="${id}">\
+      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${stepCls(c, id, okStep(id))}" data-step="${id}">\
         <span>${i + 1}</span>${t}</button></li>`
   ).join('')}\
     </ol>`;
@@ -259,12 +263,34 @@ async function wizard(root, S, c, save, rerender) {
     }\
       ${
         cl && cl.prog.some(p => p.t === 'choice-save')
-          ? HTM`<label class="f">Спасбросок для особенности «Путь к совершенству» (7, 11, 15 ур.)<select data-psave="1">${[
-              ['fortitude', 'Стойкость'],
-              ['reflex', 'Реакция'],
-              ['will', 'Воля'],
-            ]
-              .map(([k, n]) => `<option value="${k}"${((d.saveChoice || [])[0] || 'fortitude') === k ? ' selected' : ''}>${n}</option>`)
+          ? (() => {
+              const SV = [
+                  ['fortitude', 'Стойкость'],
+                  ['reflex', 'Реакция'],
+                  ['will', 'Воля'],
+                ],
+                sc = PF2.saveChoices(d);
+              // 7 ур. — любой; 11 ур. — другой спасбросок; 15 ур. — один из двух выбранных
+              return [
+                ['«Путь к совершенству» (7 ур.)', SV],
+                ['«Второй путь к совершенству» (11 ур.)', SV.filter(([k]) => k !== sc[0])],
+                ['«Третий путь к совершенству» (15 ур.)', SV.filter(([k]) => k === sc[0] || k === sc[1])],
+              ]
+                .map(
+                  ([t, o], i) =>
+                    HTM`<label class="f">Спасбросок: ${t}<select data-psave="${i}">${o
+                      .map(([k, n]) => `<option value="${k}"${sc[i] === k ? ' selected' : ''}>${n}</option>`)
+                      .join('')}\
+                      </select>\
+                      </label>`
+                )
+                .join('');
+            })()
+          : ''
+      }${
+        cl && (cl.doctrines || []).length
+          ? HTM`<label class="f">Доктрина жреца<select data-pdoc="1">${cl.doctrines
+              .map(k => `<option value="${k}"${(d.doctrine || cl.doctrines[0]) === k ? ' selected' : ''}>${DOCN[k] || k}</option>`)
               .join('')}\
             </select>\
             </label>`
@@ -505,10 +531,7 @@ async function wizard(root, S, c, save, rerender) {
       </section></div>`;
   }
   if (step === 'done')
-    body = HTM`<h2>Итог</h2><ul class="wz-list">${checks
-      .map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${icon(x.ok ? 'check' : 'close')} ${esc(x.text)}</li>`)
-      .join('')}\
-      </ul>\
+    body = HTM`<h2>Итог</h2>${sumList(checks, s => (STEPS.some(x => x[0] === s) && s !== 'done' ? s : s === 'origin' ? 'class' : 'abil'))}\
       <p>Уровень ${C.lv}, ОЗ ${C.hpMax}, КД ${C.AC.v}, Восприятие ${sg(C.per.v)}, спасброски ${sg(C.saves.fortitude.v)} / ${sg(C.saves.reflex.v)} / ${sg(C.saves.will.v)}\
       , \
       КС класса ${C.classDC.v}, скорость ${C.speed} фт.</p>`;
@@ -801,7 +824,13 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.psave) {
-      d.saveChoice = [t.value];
+      const sc = PF2.saveChoices({ saveChoice: d.saveChoice });
+      sc[Number(ds.psave) || 0] = t.value;
+      d.saveChoice = PF2.saveChoices({ saveChoice: sc });
+      return save(true);
+    }
+    if (ds.pdoc) {
+      d.doctrine = t.value;
       return save(true);
     }
     if (ds.pwear !== undefined) {

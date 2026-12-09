@@ -6,7 +6,7 @@ import { HTM, Ammo, esc, sign } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { LightFx } from './light-fx.js';
 import { dmgRu } from './attack-util.js';
-import { D20COVER, manSel } from './combat.js';
+import { D20COVER, manSel, postOn } from './combat.js';
 
 // h — связи с attack.js: gurpsTok, targetCalc, mapCover, mapFlank, turnLine, ammoLines, atkName, fateDef, fateSkills, T
 export function makeTargetBox(h) {
@@ -51,7 +51,9 @@ export function makeTargetBox(h) {
       /* сбой не мешает работе: остается значение по умолчанию */
     }
     const g = r && r.g,
-      gch = g && g.charId && chars[g.charId];
+      gch = g && g.charId && chars[g.charId],
+      // поза цели — стрелку только по торсу, паху и ногам (Basic Set, с. 548); по другим частям тела ее нет
+      postM = r && r.post && postOn(t.tloc) ? r.post[1] : 0;
     const marked = markedTargets(t),
       // свет у цели и что он значит для броска (light-fx.js): строка в панели с причиной
       lkP = (() => {
@@ -104,10 +106,10 @@ export function makeTargetBox(h) {
           ? HTM`${
               G
                 ? HTM`<p class="small">До цели ${r.dist} ${esc(TS.sc.grid.unitName || '')} (${r.yd} ярд.): дальность <b>${sign(r.range)}</b>${r.sm ? ` · размер цели <b>${sign(r.sm)}</b>` : ''}\
-                  ${r.post ? ` · цель ${r.post[0]} <b>${sign(r.post[1])}</b> (дальний бой)` : ''}</p>
+                  ${r.post ? ` · цель ${r.post[0]} <b>${postM ? sign(postM) : 'без поправки'}</b> (дальний бой${postM ? '' : ': не по торсу, паху и ногам'})` : ''}</p>
         \
                   <div class="row gap">\
-                  <button type="button" class="btn ghost sm" data-ttb="r" title="Дальность, размер и поза цели — к следующему броску">Дальний бой ${sign(r.range + r.sm + (r.post ? r.post[1] : 0))}\
+                  <button type="button" class="btn ghost sm" data-ttb="r" title="Дальность, размер и поза цели — к следующему броску">Дальний бой ${sign(r.range + r.sm + postM)}\
                   </button>${
                     r.smM
                       ? HTM`<button type="button" class="btn ghost sm" data-ttb="m" title="Размер цели${TS.sc.relSM ? ' минус размер атакующего' : ''}">Ближний бой ${sign(r.smM)}\

@@ -50,11 +50,19 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('hnew', () => p.click('[data-hnew]'));
   await p.waitForTimeout(1500);
   console.log('new char:', await p.evaluate(() => state.char && [state.char.system, state.char.campaign].join()));
+  // правка в «Создании» (возраст): нетронутый пустой черновик главная удаляет сама (freshSig в home.js), а этот должен остаться
+  const touch = () =>
+    p.evaluate(async () => {
+      state.char.facts[0].v = '30';
+      await api.charSave(state.char);
+    });
+  await touch();
   await step('home', () => p.click('#goHome'));
   // чужая система
   await step('new', () => p.click('[data-pick="new"]'));
   await step('g', () => p.click('[data-sysgo="pf2e"]'));
   await p.waitForTimeout(1500);
+  await touch();
   await step('home', () => p.click('#goHome'));
   await p.waitForTimeout(400);
   await step('all', () => p.click('[data-ctab=""]'));

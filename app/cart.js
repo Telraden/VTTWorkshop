@@ -75,8 +75,8 @@ function inner(S, c) {
 <button type="button" class="x" data-cart="fold" title="${s.open === false ? 'Развернуть' : 'Свернуть'}" aria-label="Свернуть или развернуть корзину">${s.open === false ? '▴' : '▾'}</button></div>\
 <ul class="cart-l">${rows}</ul>\
 <p class="cart-t small">Итого: <b>${Shop.fmt(T.sum)} ${esc(u)}</b>${wt ? ` · ${/^массив/.test(wt) ? '' : 'вес '}${esc(wt)}` : ''} · в кошельке: ${esc(Shop.wallet(S, c.data))}</p>\
-${pay.ok ? '' : `<p class="cart-bad small bad" role="alert">${esc(pay.text)}: купить всё не получится. Убери часть или добавь без оплаты.</p>`}\
-<div class="row gap cart-a"><button type="button" class="btn sm" data-cart="buy"${pay.ok ? '' : ' disabled'} title="Списать деньги, добавить предметы">${icon('check')}Купить всё</button>\
+${pay.ok ? '' : `<p class="cart-bad small bad" role="alert">${esc(pay.text)}: купить все не получится. Убери часть или добавь без оплаты.</p>`}\
+<div class="row gap cart-a"><button type="button" class="btn sm" data-cart="buy"${pay.ok ? '' : ' disabled'} title="Списать деньги, добавить предметы">${icon('check')}Купить все</button>\
 <button type="button" class="btn ghost sm" data-cart="free" title="Выдал ведущий, трофей">Добавить без оплаты</button>\
 <button type="button" class="btn ghost sm" data-cart="clear">Очистить</button></div></div>`;
 }

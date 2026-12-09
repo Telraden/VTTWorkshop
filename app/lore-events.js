@@ -129,16 +129,16 @@ function makeEvents(X) {
       const cur = X.book(),
         set = cur && (cur.kind === 'setting' ? cur : X.parentOf(cur));
       const box = Rules.modal(
-        HTM`<h2>Создать</h2><div class="sgrid tiles"><button type="button" class="sys" data-mk="setting">${icon('map')}<b>Новый сеттинг</b>\
+        HTM`<h2>Создать</h2><div class="sgrid tiles"><button type="button" class="sys" data-mk="setting">${icon('map')}<b>Новый мир</b>\
           <small>Мир: места, народы, боги, история. Внутри можно вести кампании.</small></button>${
             set
               ? HTM`<button type="button" class="sys" data-mk="campaign" data-mkp="${set.id}">${icon('journal')}<b>Кампания в «${esc(set.name)}»</b>\
-                <small>Сессии, персонажи, квесты. Ссылки на страницы сеттинга работают.</small></button>`
+                <small>Сессии, персонажи, квесты. Ссылки на страницы мира работают.</small></button>`
               : ''
           }\
           <button \
-          type="button" class="sys" data-mk="campaign">${icon('journal')}<b>Кампания без сеттинга</b>\
-          <small>Отдельная книга кампании. Сеттинг можно выбрать позже.</small></button></div>`,
+          type="button" class="sys" data-mk="campaign">${icon('journal')}<b>Кампания без мира</b>\
+          <small>Отдельная книга кампании. Мир можно выбрать позже.</small></button></div>`,
         'wide'
       );
       box.onclick = ev => {
@@ -370,7 +370,7 @@ function makeEvents(X) {
         ['avpp', 'Азерот: в преддверии Пылающего похода — путеводитель АвПП 1.22d (кампания)', 'wow'],
       ];
       const box = Rules.modal(
-        HTM`<h2>Справочники сеттингов</h2><p class="muted">Готовые справочники по сеттингам: люди, места, фракции, боги и события. Здесь можно вернуть удаленный справочник. Свои правки при обновлении сохраняются.</p>${STD.map(
+        HTM`<h2>Справочники миров</h2><p class="muted">Готовые справочники по мирам: люди, места, фракции, боги и события. Здесь можно вернуть удаленный справочник. Свои правки при обновлении сохраняются.</p>${STD.map(
           ([k, n]) =>
             HTM`<label class="chk"><input type="checkbox" value="${k}"${X.db.books.some(x => x.std === k) ? ' disabled' : ' checked'}>\
               <span>${n}${X.db.books.some(x => x.std === k) ? ' — уже есть' : ''}</span></label>`
@@ -484,10 +484,10 @@ function makeEvents(X) {
       if (!k) return;
       if (bz.dataset.bdrop) {
         k.parent = bz.dataset.bdrop;
-        toast(`«${k.name}» теперь в сеттинге`);
+        toast(`«${k.name}» теперь в мире`);
       } else {
         delete k.parent;
-        toast(`«${k.name}» без сеттинга`);
+        toast(`«${k.name}» без мира`);
       }
       X.persist();
       return X.draw();
@@ -606,7 +606,7 @@ function makeEvents(X) {
       if (k) {
         k.parent = t.dataset.lattach;
         X.persist();
-        toast(`Кампания «${k.name}» теперь в сеттинге`);
+        toast(`Кампания «${k.name}» теперь в мире`);
       }
       return X.draw();
     }

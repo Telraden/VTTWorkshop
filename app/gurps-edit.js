@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { HTM, esc, toast, uid, clone, askOk } from './util.js';
+import { HTM, esc, toast, uid, clone, askOk, roll3d6 } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
 import * as X from './gurps-edit-x.js';
@@ -265,6 +265,11 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
         }
       // уточнение не вписано («Долг службы (@Duty@)») — черту без него не взять: иначе в списке сырое имя за 0 оч.
       const left = String(w.name).match(/@([^@]+)@/);
+      // АвПП 10.3: сопротивления Свету нет — «Сопротивление школе (Свет)» не берется
+      if (k === 't' && G$.AvSchools && (G$.AvSchools.noRes(w.name) || G$.AvSchools.noRes(w.ru))) {
+        toast('Сопротивления Свету нет (путеводитель АвПП 10.3): выбери другую школу', 'bad');
+        return;
+      }
       if (left) {
         toast(`Впиши уточнение: ${left[1]}`, 'bad');
         const f = OV.querySelector(`[data-gxph="${left[1]}"]`);
@@ -288,7 +293,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     }
     if (ds.gxht) {
       const st = G.objState(w),
-        r = [1, 2, 3].reduce(a => a + 1 + Math.floor(Math.random() * 6), 0),
+        r = roll3d6(),
         ht = G.objHT(w),
         ok = r <= ht;
       if (!ok && st.cur <= -st.H) w.destroyed = true;

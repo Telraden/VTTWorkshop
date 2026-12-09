@@ -32,7 +32,7 @@ const perMonth = (S, lv, pl = 0) => {
   if (T) return T[String(clampLv(S, lv))] * ((places(S) || [])[pl] || [0, 1])[1];
   return cost(lv) * rate(S);
 };
-// Статус персонажа: уровни черты Status (без Ранга: Rank в Basic Set даёт Статус бесплатно)
+// Статус персонажа: уровни черты Status (без Ранга: Rank в Basic Set дает Статус бесплатно)
 const statusOf = D => {
   let n = 0,
     any = false;

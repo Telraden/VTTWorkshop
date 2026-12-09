@@ -1,20 +1,22 @@
 import { $, HTM, askOk, clone, emblem, esc, icon, smartHit, toast, uid } from './util.js';
+import { stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { DND } from './engine-dnd.js';
 // Мастер создания персонажа D&D 5.5e: шаги, выбор класса, вида, предыстории, характеристик, заклинаний и снаряжения, окно уровня.
 // Вынесено из engine-dnd.js: правила и расчеты остаются в движке, здесь только экран создания.
-const { AB, ABN, ABR, ARRAY, PB_COST, RU, SIZE_RU, STEPS, calc, cls, lib, ru, sg, validate, wst } = DND;
+const { AB, ABN, ABR, ARRAY, pbSpent, RU, SIZE_RU, STEPS, calc, cls, lib, ru, sg, validate, wst } = DND;
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
     d = c.data;
   let step = root.dataset.step || 'class';
   if (!STEPS.some(s => s[0] === step)) step = 'class';
+  seen(c, step);
   const C = calc(S, d),
     checks = validate(S, d, c),
     okStep = id => checks.filter(x => (x.step === 'origin' ? 'class' : x.step) === id).every(x => x.ok);
   const nav = HTM`<ol class="wz-steps">${STEPS.map(
     ([id, t], i) =>
-      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${id !== 'done' && okStep(id) ? ' ok' : ''}" data-step="${id}">\
+      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${stepCls(c, id, okStep(id))}" data-step="${id}">\
         <span>${i + 1}</span>${t}</button></li>`
   ).join('')}\
     </ol>`;
@@ -153,7 +155,8 @@ async function wizard(root, S, c, save, rerender) {
       }`;
   }
   if (step === 'abil') {
-    const spent = AB.reduce((s, a) => s + (PB_COST[d.base[a]] ?? 0), 0),
+    const pb = pbSpent(d.base),
+      spent = pb.spent,
       seen = {},
       fc = cls(L, (d.hist[0] || {}).cls);
     AB.forEach(a => (seen[d.base[a]] = (seen[d.base[a]] || 0) + 1));
@@ -180,7 +183,7 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         d.method === 'pointbuy'
-          ? `<p>Потрачено: <b class="${spent > 27 ? 'bad' : ''}">${spent}</b> из 27 (от 8 до 15).</p>`
+          ? `<p>Потрачено: <b class="${pb.ok ? '' : 'bad'}">${spent}</b> из 27 (от 8 до 15)${pb.note ? ` — <span class="bad">${pb.note}</span>` : ''}.</p>`
           : d.method === 'array'
             ? `<p class="muted">Распредели числа 15, 14, 13, 12, 10, 8, каждое один раз.</p>`
             : HTM`<p class="muted">Впиши значения 3–18 или брось кубики: 4d6, три старших складываются.</p>\
@@ -391,10 +394,7 @@ async function wizard(root, S, c, save, rerender) {
       </section></div>`;
   }
   if (step === 'done')
-    body = HTM`<h2>Итог</h2><ul class="wz-list">${checks
-      .map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${icon(x.ok ? 'check' : 'close')} ${esc(x.text)}</li>`)
-      .join('')}\
-      </ul>\
+    body = HTM`<h2>Итог</h2>${sumList(checks, s => (STEPS.some(x => x[0] === s) && s !== 'done' ? s : s === 'origin' ? 'class' : 'abil'))}\
       <p>Уровень ${C.total}, хиты ${C.hp}, КД ${C.ac}, инициатива ${sg(C.init)}, бонус мастерства ${sg(C.pb)}, пассивная внимательность ${C.passive}.</p>`;
   const i = STEPS.findIndex(s => s[0] === step),
     prev = STEPS[i - 1],
@@ -553,7 +553,7 @@ async function wizard(root, S, c, save, rerender) {
       const t = { ...d.base, [a]: v };
       // покупка очков: вне 8–15 и сверх 27 очков — можно, правила только предупреждают
       if (v < 8 || v > 15) G$.Soft.note(c, 'Покупка очков дает значения от 8 до 15.');
-      else if (AB.reduce((s, x) => s + PB_COST[t[x]], 0) > 27) G$.Soft.note(c, 'Очки покупки (27) кончились.');
+      else if (pbSpent(t).spent > 27) G$.Soft.note(c, 'Очки покупки (27) кончились.');
       d.base[a] = v;
       return save(true);
     }

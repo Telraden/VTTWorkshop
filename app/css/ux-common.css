@@ -50,21 +50,6 @@
   transform: none;
 }
 
-/* --- кнопка «±0 к броску»: на узком экране — в правый нижний угол, не поверх полей листа --- */
-@media (max-width: 700px) {
-  #bskBtn {
-    left: auto;
-    right: 10px;
-    top: auto;
-    bottom: 10px;
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    border-left: 1px solid var(--c-line-strong);
-    font-size: 1rem;
-  }
-}
-
 /* --- содержимое плотнее стекла (так советуют Apple HIG и NN/g): таблицы листа и длинный текст на своей подложке,
        стекло остается рамкой вокруг --- */
 body.mat .blk :is(table.g-sk, .cp-props),
@@ -142,7 +127,7 @@ body.mat .jp {
     flex: 0 0 auto;
     white-space: nowrap;
   }
-  .shead .sh-pins:not(:has(button)) {
+  .shead .sh-pins:not(.f-btn) {
     display: none;
   }
 }
@@ -246,10 +231,10 @@ body.mat .jp {
   text-align: center;
 }
 .imo-s li.add b {
-  color: #4cc98a;
+  color: var(--ok);
 }
 .imo-s li.del b {
-  color: #ef6a7a;
+  color: var(--bad);
 }
 .imo-s li.ch b {
   color: #6fb7d8;

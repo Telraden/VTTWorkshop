@@ -2,7 +2,7 @@ import { TS, dropToken, onTokenDrop, can } from './table-state.js';
 import { Facing } from './table-facing.js';
 import { G$ } from './reg.js';
 import { Pop } from './table-pop.js';
-import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid } from './util.js';
+import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid, ok3, roll3d6 } from './util.js';
 import { Conds } from './conds.js';
 // Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -98,9 +98,9 @@ function makeZones(T) {
     if (c.kind === 'gurps') {
       if (!g) return out;
       const mod = g[2] ? Number(g[2].replace(/[−\s]/g, x => (x === '−' ? '-' : ''))) : 0,
-        r = 1 + Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6),
+        r = roll3d6(),
         tg = c.v + mod,
-        ok = r <= 4 || (r <= tg && r < 17);
+        ok = ok3(r, tg);
       out.mul = ok ? 0 : 1;
       out.note = `${t.name || ch.name}: ${c.name} ${r} против ${tg} — ${ok ? 'успех, урона нет' : 'провал'}`;
       return out;
@@ -485,7 +485,6 @@ function makeZones(T) {
       .filter(x => x.L.length);
     if (!PT.length) return toast('На сцене нет персонажей с листом (или библиотека системы еще грузится — попробуй еще раз)', 'bad');
     const names = [...new Set(PT.flatMap(x => x.L.map(c => c.name)))],
-      d6 = () => 1 + Math.floor(Math.random() * 6),
       d20 = () => 1 + Math.floor(Math.random() * 20);
     const box = Pop.open(
       anchor,
@@ -511,10 +510,10 @@ function makeZones(T) {
           total,
           res = '';
         if (c.kind === 'gurps') {
-          roll = d6() + d6() + d6();
+          roll = roll3d6();
           const tg = c.v + mod;
           total = `${roll} против ${tg}`;
-          const ok = roll <= 4 || (roll <= tg && roll < 17);
+          const ok = ok3(roll, tg);
           res = ok ? `успех на ${Math.max(0, tg - roll)}` : `провал на ${roll - tg}`;
         } else if (c.kind === 'fate') {
           roll = [0, 0, 0, 0].map(() => Math.floor(Math.random() * 3) - 1).reduce((a, b2) => a + b2, 0);

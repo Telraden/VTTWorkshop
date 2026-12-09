@@ -1,0 +1,107 @@
+/* 0.043a: правки по аудиту интерфейса — table */
+
+/* круговое меню токена у левого края карты: колонка высоты справа, за правой колонкой (table-hud.js, класс lin) */
+.tb-hud.lin .hud-l { right: auto; left: calc(100% + 52px); }
+.tb-hud.lin .hud-pal { left: calc(100% + 96px); }
+.tb-hud.lin.flip .hud-pal { left: auto; right: calc(100% + 10px); }
+
+/* мини-лист: вид листа — маленький выбор в шапке; кнопки бросков — под целью и атакой */
+.mns-hm { display: flex; align-items: center; }
+.mns-msel { height: 26px; padding: 0 22px 0 6px; font-size: 12px; max-width: 120px; }
+.mns-rolls { padding: 4px 8px; }
+.mns-rolls .sh-rl { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 0; }
+
+/* шпаргалка: окно не пересчитывает раскладку страницы; во время перетаскивания — сдвиг слоем */
+.cs-win { contain: layout paint; }
+.cs-win.cs-drag { will-change: transform; user-select: none; }
+/* шпаргалка на узком экране: у маневров карточкой подпись столбца перед значением (заголовок таблицы скрыт) */
+@media (max-width: 520px) {
+  .cs-t[data-cs="man"] td:not(:first-child)::before { content: attr(data-l) ': '; color: var(--mu); font-size: 0.72rem; }
+}
+
+/* 390: шапка приложения на столе — одна строка с прокруткой вбок (тема и «Персонажи» в той же строке, не новой) */
+@media (max-width: 760px) {
+  body.tb-on header.top { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.25rem; padding: 0.25rem 0.4rem; }
+  body.tb-on header.top::-webkit-scrollbar { display: none; }
+  body.tb-on header.top > * { flex: none; }
+  body.tb-on header.top .top-act,
+  body.tb-on header.top #topAct { order: 0; flex: none; flex-wrap: nowrap; overflow: visible; padding-bottom: 0; }
+  body.tb-on header.top .top-act .btn { padding: 0.25rem 0.5rem; }
+}
+
+/* ---------- телефон: правая панель — нижняя шторка ~40% с ручкой (table-side.js, --sheet-h); при открытой «Добавить на сцену» спрятана ---------- */
+.tb-grip { display: none; }
+@media (max-width: 760px) {
+  .tb.fv.tb2 .tb-side { max-height: var(--sheet-h, 40%); }
+  .tb.fv.tb2 .tb-panes { max-height: none; }
+  .tb.fv.tb2 .tb-grip { display: flex; flex: none; order: -1; justify-content: center; align-items: center; width: 100%; height: 18px; padding: 0; border: 0; background: none; cursor: ns-resize; touch-action: none; }
+  .tb.fv.tb2 .tb-grip span { width: 44px; height: 4px; border-radius: 2px; background: var(--c-line-strong); }
+  .tb.fv.tb2.l-open .tb-side { display: none; }
+  /* «Добавить на сцену» — правее колонки инструментов, до низа карты (шторка спрятана) */
+  .tb.fv.tb2 .tb-l { left: 50px !important; right: 6px; width: auto; max-height: calc(100% - 60px); overflow: auto; }
+  /* карточка «Пустая сцена» — правее подменю инструментов */
+  .tb.fv.tb2 .tb-first { left: 104px; top: 40%; }
+}
+
+/* «Добавить на сцену»: правее колонки инструментов, низ — над панелью быстрых действий; обстановка — сеткой */
+.tb.fv .tb-l { left: 50px; max-height: calc(100% - 44px - 84px); }
+.tb.fv.no-hot .tb-l { max-height: calc(100% - 44px - 12px); }
+.tb.fv .tb-l .tb-props { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.tb.fv .tb-l .tb-props .btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: flex-start; }
+
+/* на столе сообщение — внизу карты над панелью быстрых действий, а не поверх кнопок шапки стола */
+body.tb-on .toast { top: auto; bottom: 84px; transform: translateY(260%); }
+body.tb-on .toast.show { transform: none; }
+/* сообщение над картой не перехватывает щелчки по ней (кроме сообщения с кнопкой «Вернуть») */
+body.tb-on .toast:not(.has-undo) { pointer-events: none; }
+@media (max-width: 760px) { body.tb-on .toast { bottom: calc(40% + 8px); } }
+/* окно «Кубы» на столе — у левого края карты (правее колонки инструментов), не поверх правой панели */
+@media (min-width: 761px) {
+  body.tb-on .dice { left: 56px; right: auto !important; bottom: 84px; }
+}
+
+/* ---------- трекер боя: короткая строка 40–48 px (значок, имя, маневр, полоска хитов); кнопки строки — при наведении и фокусе ---------- */
+.tb-init.tb-ct.cmp li { position: relative; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding: 3px 6px; min-height: 40px; }
+.tb-init.tb-ct.cmp .tb-ct-pic { width: 2rem; height: 2rem; }
+.tb-init.tb-ct.cmp .tb-ct-n { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 2px; align-items: center; }
+.tb-init.tb-ct.cmp .tb-ct-nm { grid-column: 1; grid-row: 1; }
+.tb-init.tb-ct.cmp .tb-ct-man { grid-column: 2; grid-row: 1; margin: 0; }
+.tb-init.tb-ct.cmp .tb-ct-man select { height: 22px; max-width: 112px; padding: 0 4px; font-size: 11px; }
+.tb-init.tb-ct.cmp .tb-ct-hp { grid-column: 1 / -1; grid-row: 2; }
+.tb-ct-hp { display: block; height: 4px; border-radius: 2px; background: var(--c-line); overflow: hidden; }
+.tb-ct-hp i { display: block; height: 100%; background: #4cc9c0; }
+.tb-init.tb-ct.cmp li.down .tb-ct-hp i { background: var(--c-text-3); }
+.tb-init.tb-ct.cmp .tb-ct-i { position: absolute; right: 3.6rem; top: 2px; z-index: 1; min-height: 0; padding: 1px 3px; border-radius: 6px; background: var(--c-panel-1); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); visibility: hidden; }
+.tb-init.tb-ct.cmp li:is(:hover, :focus-within) .tb-ct-i { visibility: visible; }
+.tb-init.tb-ct.cmp .tb-ct-i .tb-cnds { visibility: visible; }
+.tb-init.tb-ct.cmp .tb-ct-v input { height: 1.6rem; }
+.tb-init.tb-ct.cmp .tb-ct-v .x { width: 1.6rem; height: 1.6rem; }
+
+/* ползунки стола и Картографа (погода, ветер, частота, фактура): без делений 0–100 под полоской — процент уже показан */
+.tb .rng-t, .mm-side .rng-t, .tcfg .rng-t, .tkc .rng-t { display: none; }
+
+/* «Календарь» без кампании — маленькое окно по содержимому */
+.tcal.tcal-none { height: auto !important; min-height: 0; resize: none; }
+.tcal.tcal-none .tcal-f { display: none; }
+
+/* «Настройки стола»: «Секунд на ход» и «Звук в конце» — одной высоты и по нижнему краю */
+.tb .qol-tm { align-items: flex-end; flex-wrap: nowrap; }
+.tb .qol-tm .f { flex: 1 1 0; min-width: 0; margin: 0; }
+.tb .qol-tm .f :is(input, select) { width: 100%; height: 28px; }
+/* «Передать предмет»: подписи над списками, кнопка по нижнему краю */
+.tb [data-tgive] { align-self: flex-end; }
+
+/* подпанель «Стены» — полоса под шапкой стола: поля в строку, подсказка «?» не обрезается */
+.tb.fv .tb-sub.tb-sub-row { flex-direction: row; flex-wrap: wrap; align-items: flex-end; max-width: calc(100% - 64px); min-width: 0; }
+.tb.fv .tb-sub.tb-sub-row .tb-dd { flex: none; }
+.tb.fv .tb-sub.tb-sub-row .tb-dd select { width: auto; max-width: 150px; }
+
+/* ---------- Картограф: правая панель и образцы цвета ---------- */
+.mm-layers .mm-ln { font-size: 13px; line-height: 1.3; }
+.mm-layers .mm-ln small { font-size: 11px; }
+.mm-key > .row.between { justify-content: flex-start; flex-wrap: wrap; gap: 0.6rem; }
+.mm-key > .row.between .chk { font-size: 12px; }
+.mm-gen h4 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mm-gen h4 .i { flex: none; width: 16px; height: 16px; }
+.mm-sw { grid-template-columns: repeat(10, 22px); grid-auto-rows: 22px; gap: 3px; }
+.mm-sw button { width: 22px; height: 22px; }

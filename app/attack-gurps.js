@@ -2,13 +2,40 @@
 // Каждая функция получает контекст атаки c (токены, персонажи, оружие, журнал L, общее состояние s) и помощники стола h.
 import { TS } from './table-state.js';
 import { G$, bus } from './reg.js';
-import { HTM, sfxShare, sign } from './util.js';
+import { HTM, sfxShare, sign, ok3, crit3, cfail3, roll3d6 } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { Facing } from './table-facing.js';
 import { LightFx } from './light-fx.js';
-import { MAN, collisionDice, d6, rofBonus, xr } from './combat.js';
+import { MAN, collisionDice, postOn, rofBonus, xr } from './combat.js';
 import { dmgRu } from './attack-util.js';
+import { spellDmg } from './spell-dmg.js';
+import { gurpsDefenses } from './gurps-def.js';
+
+// пометки атаки для защит и травмы — те же, что у атаки из чата (u-dice.js, chat.js, dmg-apply.js):
+// gun — огнестрел или луч (без блока и бонуса щита, с. 374–375, 549); sd и sp — боевое заклинание по таблице spell-dmg.js
+// (только уклонение, какая СП защищает, оглушение молнией); area — взрыв или атака по площади (с. 380, 414); sex — пол цели (с. 399)
+export function gurpsFlags(c) {
+  const { ch, a, gch } = c,
+    spOf = n => (n ? spellDmg({ en: String(n), name: String(n) }) : null),
+    nm = String(a.item || a.name || ''),
+    own = ((ch && ch.data.spells) || []).find(x => x.name === nm || x.ru === nm || x.en === nm),
+    sd = [a.sd, own && own.en, own && own.name, a.item, a.name].find(n => spOf(n)) || '',
+    sp = spOf(sd);
+  return { gun: !!a.gun, sd, sp, area: !!(a.ex || (sp && sp.boom)), sex: gch ? GURPS4.sexOf(gch.data) : '' };
+}
+
+// финт потрачен: в бою по ходам остается до конца хода атакующего (turn-act.js), иначе снимается сразу
+const feintUse = g => (G$.TurnAct ? G$.TurnAct.feintUse(g) : delete g.feint);
+// громоздкость дальнего оружия (Bulk, Basic Set, с. 270): из поля атаки или из оружия предмета в снаряжении; 0 — не указана
+function bulkOf(ch, a) {
+  const n = v => Number((String(v ?? '').match(/-?\d+/) || [])[0]) || 0;
+  if (a.bulk != null && a.bulk !== '') return n(a.bulk);
+  const e = ch && (ch.data.equip || []).find(x => x.name === a.item),
+    W = ((e && e.weapons) || []).filter(w => w.ranged),
+    w = W.find(x => a.name === a.item + (x.usage ? ' (' + x.usage + ')' : '')) || W[0];
+  return w ? n(w.bulk) : 0;
+}
 
 // бросок попадания: поправки (поза цели, свет, укрытие, маневр, состояния), 3d6, запись в журнал; вернуть значения для защиты и урона
 export function gurpsRoll(c) {
@@ -16,7 +43,7 @@ export function gurpsRoll(c) {
   const { T, tc, mapCover } = h;
   // слепой бьет наугад: часть тела случайная по таблице людей и гуманоидов (Basic Set, с. 394, 400, 552), без штрафа за часть
   const blindA = !!(ch && (Conds.has(ch.data, 'blind') || Conds.has(ch.data, 'blindness'))),
-    rnd3 = blindA ? d6() + d6() + d6() : 0,
+    rnd3 = blindA ? roll3d6() : 0,
     locRnd =
       rnd3 <= 4
         ? 'skull'
@@ -31,13 +58,17 @@ export function gurpsRoll(c) {
                 : [9, 10].includes(rnd3)
                   ? 'torso'
                   : 'limb',
-    loc = blindA ? locRnd : t.tloc || 'torso',
-    lp = blindA ? 0 : GURPS4.LOC[loc][1],
+    // огонь на подавление: часть тела всегда случайная, выбирать нельзя (Basic Set, с. 410)
+    suppLoc = (t.man || '') === 'aoa_supp' && !!a.ranged,
+    loc = blindA || suppLoc ? locRnd : t.tloc || 'torso',
+    lp = blindA || suppLoc ? 0 : GURPS4.LOC[loc][1],
     am = t.man || '',
     gm = g.man || '',
-    manMod = am === 'aoa_det' ? (a.ranged ? 1 : 4) : am === 'move_attack' ? (a.ranged ? -2 : -4) : 0,
-    // прицеливание: точность оружия (+1 за второй и третий ход); оценка: +1 за ход, до +3 — если цель та же
-    aimB = a.ranged && t.aimAt && t.aimAt.tgt === g.id ? a.acc + (t.aimAt.n - 1) : 0,
+    // движение и атака дальним оружием: −2 или громоздкость оружия, что хуже (Basic Set, с. 365, 548)
+    manMod = am === 'aoa_det' ? (a.ranged ? 1 : 4) : am === 'move_attack' ? (a.ranged ? Math.min(-2, bulkOf(ch, a)) : -4) : 0,
+    // прицеливание: точность оружия (+1 за второй и третий ход); оценка: +1 за ход, до +3 — если цель та же.
+    // После движения и атаки бонус прицеливания теряется целиком (с. 365)
+    aimB = a.ranged && am !== 'move_attack' && t.aimAt && t.aimAt.tgt === g.id ? a.acc + (t.aimAt.n - 1) : 0,
     evalB = !a.ranged && t.evalAt && t.evalAt.tgt === g.id ? t.evalAt.n : 0,
     // дробь: для бонуса и числа попаданий считаются все дробины; ближе 10% половинной дистанции дробь не расходится —
     // множитель не идет в скорострельность, зато урон и СП цели умножаются на половину числа дробин
@@ -47,28 +78,29 @@ export function gurpsRoll(c) {
     rofB = a.ranged ? rofBonus(effShots) : 0,
     // состояния атакующего (лежит, ослеплен, схвачен…) — так же, как у броска из листа
     cndA = Conds.gurps(ch.data, a.ranged ? 'ratk' : 'atk', 'dx') || 0,
-    // обманная атака (с. 369: −2 к навыку за −1 к защите, итог не ниже 10) и быстрый удар (с. 370: −6)
-    rapidM = !a.ranged && t.trapid ? -6 : 0,
-    decN = !a.ranged ? Math.max(0, Math.min(Number(t.tdec) || 0, Math.floor((a.hit + bs + cndA + rapidM - 10) / 2))) : 0,
+    // быстрый удар (с. 370: −6; с «Учеником мастера» или «Мастером оружия» −3, с. 547)
+    rapidM = !a.ranged && t.trapid ? (G$.TurnAct && G$.TurnAct.isMaster(ch.data) ? -3 : -6) : 0,
+    // огонь на подавление (с. 410): все поправки, кроме штрафов за видимость цели
+    supp = am === 'aoa_supp' && !!a.ranged,
     // темнота и свет у цели (Basic Set, с. 394; light-fx.js): штраф к попаданию, ночное зрение его снижает
-    lk = LightFx.gurps(T.lookAt(t, g)),
+    lk0 = LightFx.gurps(T.lookAt(t, g)),
+    lk = supp ? { mod: 0, note: '' } : lk0,
+    // видимость (с. 547–548): слепота атакующего и темнота у цели вместе не хуже −10 (в ближнем бою у привыкшего к слепоте — −6);
+    // слепота и полная темнота отмечены «*» — итог не выше 9. Штраф слепоты уже в состояниях (cndA), здесь только поправка
+    visA = ['blind', 'blindness']
+      .map(id => Conds.has(ch.data, id))
+      .filter(Boolean)
+      .reduce((v, c) => v + (Conds.gurps({ conds: [c] }, a.ranged ? 'ratk' : 'atk', 'dx') || 0), 0),
+    visLim = !a.ranged && Conds.has(ch.data, 'blindness') && !Conds.has(ch.data, 'blind') ? -6 : -10,
+    visFix = (supp ? 0 : Math.max(visLim, visA + lk.mod)) - visA - lk.mod,
+    visStar = !supp && (blindA || !!lk0.full),
     // слепой или в полной темноте находит врага броском Слух −2 (Basic Set, с. 394); провал — удар в случайный гекс, то есть промах
     hearT = blindA && ch ? Math.max(3, (GURPS4.calc(ch.data).per || 10) - 2) : 0,
-    hearR = hearT ? d6() + d6() + d6() : 0,
+    hearR = hearT ? roll3d6() : 0,
     blindMiss = !!hearT && hearR > hearT,
-    extra = [
-      hearT && `Слух −2: ${hearR} против ${hearT} — ${blindMiss ? 'врага не нашел, бьет наугад' : 'враг найден'}`,
-      lk.mod && lk.note,
-      aimB && `прицеливание ${sign(aimB)}`,
-      evalB && `оценка ${sign(evalB)}`,
-      rofB && `очередь ${sign(rofB)}`,
-      cndA && `состояния ${sign(cndA)} (${Conds.gurpsWhy(ch.data, a.ranged ? 'ratk' : 'atk', 'dx')})`,
-      rapidM && `быстрый удар ${sign(rapidM)}`,
-      decN && `обманная атака ${sign(-2 * decN)}, защита цели −${decN}`,
-    ]
-      .filter(Boolean)
-      .join(', '),
-    auto = (a.ranged ? r.range + r.sm + (r.post ? r.post[1] : 0) : r.smM) + lp,
+    // поза цели (с. 548): лишние −2 стрелку только по торсу, паху и ногам
+    postM = a.ranged && r.post && postOn(loc) ? r.post[1] : 0,
+    auto = (a.ranged ? r.range + r.sm + postM : r.smM) + lp,
     // укрытие (Basic Set, с. 407–408): наполовину открытая часть тела или стрельба сквозь укрытие — еще −2; только дальний бой
     // «по карте» (пусто): укрытие считается по стенам и токенам на линии, как у D&D (mapCover); ручной выбор — поверх, «нет» — без укрытия
     covMap = a.ranged && !t.tgcov ? mapCover(t, g, 'dnd', true) : null,
@@ -79,30 +111,56 @@ export function gurpsRoll(c) {
     [fx, fy] = tc(t),
     [gx, gy] = tc(g),
     fo = Facing.on() ? Facing.offense(t, fx, fy, gx, gy, !!a.ranged) : { mod: 0, cap: null, note: '' },
-    tg0 = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM + lk.mod - 2 * decN,
-    tg1 = am === 'move_attack' && !a.ranged ? Math.min(9, tg0) : am === 'aoa_supp' && a.ranged ? Math.min(6 + rofB, tg0) : tg0,
-    tg = fo.cap != null ? Math.min(fo.cap, tg1) : tg1,
-    roll = d6() + d6() + d6(),
-    crit = !blindMiss && (roll <= 4 || (roll === 5 && tg >= 15) || (roll === 6 && tg >= 16)),
-    hit = !blindMiss && (crit || (roll <= tg && roll < 17)),
+    raw = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM + lk.mod + visFix,
+    // предел итога: движение и атака в ближнем бою, «*» видимости — 9; подавление — 6 + бонус очереди; направление взгляда
+    caps = [
+      am === 'move_attack' && !a.ranged && [9, 'движение и атака'],
+      visStar && [9, blindA ? 'атакующий не видит' : 'полная темнота'],
+      supp && [6 + rofB, 'огонь на подавление'],
+      fo.cap != null && [fo.cap, 'направление взгляда'],
+    ].filter(Boolean),
+    cap = caps.length ? Math.min(...caps.map(x => x[0])) : Infinity,
+    // обманная атака (с. 369–370): −2 к навыку за −1 к защите; итог после всех поправок не ниже 10
+    decN = !a.ranged && cap >= 10 ? Math.max(0, Math.min(Number(t.tdec) || 0, Math.floor((raw - 10) / 2))) : 0,
+    tg0 = raw - 2 * decN,
+    tg = Math.min(cap, tg0),
+    capWhy = tg < tg0 ? caps.filter(x => x[0] === cap).map(x => x[1])[0] : '',
+    extra = [
+      hearT && `Слух −2: ${hearR} против ${hearT} — ${blindMiss ? 'врага не нашел, бьет наугад' : 'враг найден'}`,
+      lk.mod && lk.note,
+      visFix && `видимость вместе не хуже ${sign(visLim)} (${sign(visFix)})`,
+      supp && lk0.mod && 'подавление: без штрафа за темноту',
+      aimB && `прицеливание ${sign(aimB)}`,
+      am === 'move_attack' && a.ranged && t.aimAt && 'прицеливание потеряно',
+      evalB && `оценка ${sign(evalB)}`,
+      rofB && `очередь ${sign(rofB)}`,
+      cndA && `состояния ${sign(cndA)} (${Conds.gurpsWhy(ch.data, a.ranged ? 'ratk' : 'atk', 'dx')})`,
+      rapidM && `быстрый удар ${sign(rapidM)}`,
+      decN && `обманная атака ${sign(-2 * decN)}, защита цели −${decN}`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+    roll = roll3d6(),
+    crit = !blindMiss && crit3(roll, tg),
+    hit = !blindMiss && ok3(roll, tg),
     // критический промах (Basic Set, с. 348): 18, 17 при навыке до 15, провал на 10 и больше
-    cfail = !blindMiss && !crit && (roll === 18 || (roll === 17 && tg <= 15) || roll - tg >= 10);
+    cfail = !blindMiss && cfail3(roll, tg);
   // событие для ресурсов классов АвПП (avpp-res.js): бросок атаки сделан
   bus.emit('attackRoll', { att: t, tgt: g, hit, crit, gurps: true });
   if (cfail) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
   L.push(
     HTM`${AN}: 3d6 = ${roll} против ${tg}${auto ? ` (по цели ${sign(auto)})` : ''}${
-      manMod ? ` (${MAN[am][0].toLowerCase()} ${sign(manMod)}${tg !== tg0 ? ', не выше 9' : ''})` : ''
+      manMod ? ` (${MAN[am][0].toLowerCase()} ${sign(manMod)})` : ''
     }\
-      ${am === 'aoa_supp' && tg !== tg0 ? ` (огонь на подавление: не выше ${6 + rofB})` : ''}${extra ? ` (${extra})` : ''}${note} \
+      ${capWhy ? ` (${capWhy}: не выше ${cap})` : ''}${extra ? ` (${extra})` : ''}${note} \
       — ${crit ? 'критическое попадание' : hit ? 'попадание' : cfail ? 'критический промах' : 'промах'}.`
   );
   if (fo.note) L.push(fo.note);
   if (blindA && hit) L.push(`Бьет вслепую: часть тела случайная — ${GURPS4.LOC[loc][0].toLowerCase()} (с. 400, 552).`);
   // взрывная атака при промахе падает рядом: разброс на запас провала, не больше половины дистанции (Basic Set, с. 414)
   if (!hit && a.ex) s.exScat = Math.max(1, roll - tg);
-  // финт действует на одну следующую атаку этого атакующего по цели — и при промахе тоже
-  if (!hit && g.feint && g.feint.by === t.id) delete g.feint;
+  // финт тратится атакой этого атакующего по цели — и при промахе тоже; в бою по ходам действует на все атаки хода (с. 365, turn-act.js)
+  if (!hit && g.feint && g.feint.by === t.id) feintUse(g);
   return { loc, hit, crit, tg, roll, covM, covDR, covMap, decN, close, pelM, effShots, fx, fy, gx, gy, am, gm };
 }
 
@@ -110,51 +168,45 @@ export function gurpsRoll(c) {
 export function gurpsDefend(c, R) {
   const { t, g, a, gch, def, L, shots, s } = c;
   const { crit, roll, tg, decN, close, effShots, fx, fy, gx, gy, gm, pelM } = R;
-  const num = v => (v === '' || v == null ? null : Number(v)),
-    // без оружия в руках цель парирует рукой: против оружия −3, кроме колющей атаки (Basic Set, с. 376)
-    bare = gch && def.parry == null && def.parryU != null,
-    D = gch
-      ? { dodge: def.dodge, parry: bare ? (a.natural || a.thrust ? def.parryU : def.parryUW) : def.parry, block: def.block }
-      : (cm => ({
-          dodge: num(g.def) == null ? null : (v => (Conds.has(g, 'reeling') ? Math.ceil(v / 2) : v))(num(g.def) + cm),
-          parry: num(g.par) == null ? null : num(g.par) + cm,
-          block: num(g.blk) == null ? null : num(g.blk) + cm,
-        }))(Conds.gurps(g, 'def', '')),
-    DN = { dodge: 'уклонение', parry: bare ? 'парирование без оружия' : 'парирование', block: 'блок' };
-  // учет за ход цели (turn-act.js): блок — раз за ход, повторное парирование — со штрафом (с. 375–376)
-  if (G$.TurnAct) {
-    if (!G$.TurnAct.canBlock(g)) D.block = null;
-    const pp = G$.TurnAct.parryPen(g, gch);
-    if (pp && D.parry != null) D.parry += pp;
-  }
-  // направление цели: атака из ее бокового или заднего гекса (Basic Set, с. 390–391)
-  const fd = Facing.on() ? Facing.defense(g, gx, gy, fx, fy) : null;
+  // доступные защиты и поправки — общий расчет с кнопками защиты в чате (gurps-def.js): учет за ход, направление, огнестрел,
+  // «только уклонение», метательное, парирование без оружия, тотальная защита, финт и обманная атака
+  const F = gurpsFlags(c),
+    Q = gurpsDefenses({
+      g,
+      at: t,
+      ch: gch,
+      def,
+      ranged: a.ranged ? (a.thrown ? (a.small ? 'ts' : 't') : 1) : 0,
+      natural: !!(a.natural || a.thrust),
+      gun: F.gun,
+      sp: F.sp,
+      dec: decN,
+      xy: [gx, gy, fx, fy],
+    }),
+    // недоступные совсем (блок уже был, удар сзади, огнестрел, «только уклонение») — null
+    D = Object.fromEntries(Object.keys(Q.D).map(k => [k, Q.off[k] ? null : Q.D[k]])),
+    DN = { dodge: 'уклонение', parry: Q.bare ? 'парирование без оружия' : 'парирование', block: 'блок' },
+    fd = Q.fd,
+    db = Q.db,
+    noParry = Q.noParry;
   if (fd && fd.note) L.push(fd.note);
-  if (fd && fd.arc && fd.arc !== 'front') {
-    for (const k of Object.keys(D)) if (D[k] != null) D[k] += fd.all + (k === 'parry' ? fd.parry : 0);
-    if (fd.noBlock) D.block = null;
-    if (fd.none) D.dodge = D.parry = D.block = null;
-  }
-  // метательное оружие парируется с −1 (мелкое — с −2), стрелу и пулю парировать нельзя (Basic Set, с. 376)
-  const noParry = a.ranged && !a.thrown;
-  if (a.ranged && a.thrown && D.parry != null) D.parry -= a.small ? 2 : 1;
+  if (F.gun && db) L.push(`Огнестрел: без бонуса щита (−${db}), блок невозможен.`);
   // выбор защиты: «лучшая» — с учетом +2 тотальной защиты к той защите, что выбрана маневром
   let dk = t.tdef || 'auto';
-  const aodOf = k => (gm === 'aod_' + k ? 2 : 0);
   if (dk === 'auto')
     dk =
       Object.keys(D)
         .filter(k => D[k] != null && !(noParry && k === 'parry') && !(gm === 'move_attack' && k === 'parry'))
-        .sort((x, y) => D[y] + aodOf(y) - (D[x] + aodOf(x)))[0] || 'none';
+        .sort((x, y) => D[y] - D[x])[0] || 'none';
   // маневр цели: после тотальной атаки защит нет; тотальная защита дает +2 к выбранной защите
   // без сознания или мертвый не защищается
-  const out = ['unconscious', 'dead', 'down'].some(id => Conds.has(gch ? gch.data : g, id)),
+  const out = Q.out,
     noDef = out || /^aoa/.test(gm) || (gm === 'move_attack' && dk === 'parry') || (noParry && dk === 'parry'),
-    aod = gm === 'aod_' + dk ? 2 : 0,
-    fe = g.feint && g.feint.by === t.id ? g.feint.n : 0,
-    dv = dk === 'none' || noDef || D[dk] == null ? null : D[dk] + aod - fe - decN;
+    aod = Q.aodK && Q.aodK === dk ? 2 : 0,
+    fe = Q.fe,
+    dv = dk === 'none' || noDef || D[dk] == null ? null : D[dk];
   if (fe && !noDef) L.push(`Финт: защита цели −${fe}.`);
-  if (g.feint && g.feint.by === t.id) delete g.feint;
+  if (g.feint && g.feint.by === t.id) feintUse(g);
   if (noDef && !crit)
     L.push(
       out
@@ -173,14 +225,26 @@ export function gurpsDefend(c, R) {
   if (pelM > 1) L.push(`Дробь в упор: урон и СП цели ×${pelM}.`);
   let dodged = false;
   if (!crit && dv != null) {
-    const dr2 = d6() + d6() + d6();
+    const dr2 = roll3d6();
     if (G$.TurnAct && (dk === 'parry' || dk === 'block')) G$.TurnAct.count(g, dk);
-    dodged = dr2 <= 4 || (dr2 <= dv && dr2 < 17);
+    // активная защита сбивает прицеливание цели (Basic Set, с. 364)
+    delete g.aimAt;
+    dodged = ok3(dr2, dv);
+    // критический успех уклонения от очереди снимает все попадания (Basic Set, с. 375)
+    const dcrit = crit3(dr2, dv);
+    if (dcrit && dk === 'dodge' && hits > 1) {
+      L.push(
+        `Защита цели (${DN[dk]}${aod ? ', тотальная защита +2' : ''}): 3d6 = ${dr2} против ${dv} — критический успех, сняты все попадания (${hits}).`
+      );
+      hits = 0;
+      return { hits, dodged: true, dk };
+    }
     // взрывная атака, от которой защитились, падает рядом: разброс по запасу успеха защиты (Basic Set, с. 414)
     if (dodged && a.ex && hits <= 1) s.exScat = Math.max(0, dv - dr2);
     // от очереди успешная защита снимает одно попадание и еще по одному за каждую единицу запаса успеха (Basic Set, с. 375)
     if (dodged && hits > 1) {
-      const off = Math.min(hits, 1 + Math.max(0, dv - dr2));
+      // запас успеха снимает лишние попадания только у уклонения; парирование и блок — одно (с. 375)
+      const off = Math.min(hits, 1 + (dk === 'dodge' ? Math.max(0, dv - dr2) : 0));
       hits -= off;
       dodged = hits <= 0;
       L.push(
@@ -188,25 +252,41 @@ export function gurpsDefend(c, R) {
       );
     } else
       L.push(
-        HTM`Защита цели (${DN[dk]}${gch && def.db ? ', с бонусом щита +' + def.db : ''}${aod ? ', тотальная защита +2' : ''}): 3d6 = ${dr2} против ${dv} — ${dodged ? 'защитилась' : 'не защитилась'}\
+        HTM`Защита цели (${DN[dk]}${gch && def.db && !F.gun ? ', с бонусом щита +' + def.db : ''}${aod ? ', тотальная защита +2' : ''}): 3d6 = ${dr2} против ${dv} — ${dodged ? 'защитилась' : 'не защитилась'}\
           .`
       );
-  } else if (!crit && dk !== 'none' && (t.tdef || 'auto') !== 'auto') L.push(`У цели нет такой защиты (${DN[dk]}).`);
+  } else if (!crit && dk !== 'none' && (t.tdef || 'auto') !== 'auto')
+    L.push(
+      `У цели нет такой защиты (${DN[dk]})${
+        F.gun && dk === 'block'
+          ? ': пулю и луч не блокируют'
+          : F.sp && F.sp.dodgeOnly && dk !== 'dodge'
+            ? ': от этого заклинания только уклонение'
+            : ''
+      }.`
+    );
   return { hits, dodged, dk };
 }
 
 // урон по цели: травма с учетом СП, части тела, школы урона АвПП; вернуть удары и самую тяжелую часть
 export function gurpsInjure(c, R, hits) {
   const { t, r, g, ch, a, gch, GE, def, L, s } = c;
-  const { loc, covM, covDR, covMap, pelM, am } = R;
+  const { covM, covDR, covMap, pelM, am } = R;
+  // боевое заклинание (как «Нанести» из чата, dmg-apply.js): броня не защищает (arm 'none') или защищает только природная СП
+  // (arm 'nat'); касание, где место удара не важно (Shocking Touch, M26), — в торс
+  // свойства цели — общая сборка с «Нанести» из чата (GURPS4.injOpts): у персонажа — с листа, у статиста — из полей
+  const F = gurpsFlags(c),
+    sp = F.sp,
+    O = GURPS4.injOpts(g, gch ? gch.data : null, R.loc, a.type, sp, { E: GE || {}, hp: gch ? def.hpMax : undefined }),
+    loc = O.loc,
+    drSp = O.dr;
   // мощная тотальная атака: +2 к урону или +1 за кубик, если так больше (только ближний бой)
   const dice = Number((a.dmg.match(/^(\d+)d/) || [])[1]) || 1,
     strong = am === 'aoa_strong' && !a.ranged ? Math.max(2, dice) : 0,
     // у персонажа СП берется с листа: доспехи на выбранной части тела против этого типа урона
-    drv = (gch && GE.drAt ? GE.drAt(gch.data, loc, a.type) : Number(g.dr) || 0) + covDR,
-    // свойства цели: у персонажа — с листа, у статиста — из полей; дальше половинной дистанции урон вдвое меньше
-    P = gch && GE.targetProps ? GE.targetProps(gch.data, loc) : { flex: !!g.flex, tol: g.tol || '' },
-    half = !!(a.ranged && a.halfD && r.yd > a.halfD),
+    drv = drSp + covDR,
+    // на половинной дистанции и дальше урон вдвое меньше (с. 378)
+    half = !!(a.ranged && a.halfD && r.yd >= a.halfD),
     parts = [];
   let any = null;
   // школа урона АвПП: сопротивление и слабость цели
@@ -214,17 +294,12 @@ export function gurpsInjure(c, R, hits) {
   for (let k = 0; k < hits; k++) {
     const w = GURPS4.injury({
       ...(SC ? { sres: SC.res, svuln: SC.x, simm: SC.immune, sname: SC.sname } : {}),
+      ...O,
       dmg: Math.max(0, Math.max(a.type === 'cr' ? 0 : 1, xr(a.dmg)) * (a.mul || 1) + strong + (a.kdie || 0) * dice) * pelM,
-      type: a.type,
       dr: drv * pelM,
       div: a.div,
-      hardened: g.hard,
-      loc,
-      hp: gch ? def.hpMax : (g.hp || {}).max,
-      flex: P.flex,
-      tol: g.tol || P.tol,
-      vuln: g.vuln,
       half,
+      area: F.area,
     });
     s.dmg += w.inj;
     parts.push(w);
@@ -249,9 +324,14 @@ export function gurpsInjure(c, R, hits) {
         ? `укрытие: −2 к попаданию, СП укрытия ${covDR}`
         : `укрытие: −2 к попаданию${covMap && covMap.k ? ' (по карте: ' + covMap.why + ')' : ''}`
     );
+  if (sp && sp.arm === 'none') notes.push('броня не защищает');
+  else if (sp && sp.arm === 'nat') notes.push(gch ? 'защищает только природная СП' : 'СП статиста считается природной');
+  // молния (M26): металлическая броня — СП 1; металл по листу надежно не узнать — поправить вручную
+  if (sp && sp.stun && sp.arm !== 'none' && drSp > 1) notes.push('молния: если броня металлическая, ее СП 1 — поправь урон вручную');
   if (notes.length) L.push('Учтено: ' + notes.join('; ') + '.');
-  // последствия: тяжелая рана — самая большая травма одним попаданием больше половины ЕЖ
-  s.gInj = parts.reduce((b, w) => (w.inj > b.inj ? w : b), parts[0]);
+  // последствия: тяжелая рана — самая большая травма одним попаданием больше половины ЕЖ; молния — бросок ЗД от оглушения (attack-hurt.js)
+  const worst = parts.reduce((b, w) => (w.inj > b.inj ? w : b), parts[0]);
+  s.gInj = sp && sp.stun ? { ...worst, stun: true } : worst;
   return { parts };
 }
 
@@ -269,8 +349,8 @@ export function gurpsKnock(c, parts) {
       // у персонажа — лучшее из ЛВ, Акробатики и Дзюдо (+4 за Идеальное равновесие); у статиста — поле «ЛВ цели», пусто — 10
       const dxv = gch && def.kb ? def.kb : Number(g.dxv) || 10,
         tgK = dxv - (yds - 1),
-        rk = d6() + d6() + d6(),
-        okK = rk <= 4 || (rk <= tgK && rk < 17),
+        rk = roll3d6(),
+        okK = ok3(rk, tgK),
         c = cell() / (Number(TS.sc.grid.unit) || 1),
         [ax, ay] = tc(t),
         [gx, gy] = tc(g),
@@ -286,13 +366,15 @@ export function gurpsKnock(c, parts) {
       g.x += ux * stop;
       g.y += uy * stop;
       if (wd < yds * c) {
-        const hpv = gch ? def.hpMax : (g.hp || {}).max,
+        // ЕЖ и СП торса цели — общая сборка (GURPS4.injOpts)
+        const KO = GURPS4.injOpts(g, gch ? gch.data : null, 'torso', 'cr', null, { E: GE || {}, hp: gch ? def.hpMax : undefined }),
+          hpv = KO.hp,
           cd = collisionDice(hpv || 10, yds);
         if (cd) {
           const cw = GURPS4.injury({
             dmg: Math.max(0, xr(cd.replace('d', 'd6'))),
             type: 'cr',
-            dr: gch && GE.drAt ? GE.drAt(gch.data, 'torso', 'cr') : Number(g.dr) || 0,
+            dr: KO.dr,
             loc: 'torso',
             hp: hpv,
           });

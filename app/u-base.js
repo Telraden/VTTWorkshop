@@ -133,7 +133,6 @@ function syncMark(kind = 'ok', text = '') {
     b.type = 'button';
     b.id = 'syncDot';
     b.className = 'sync-dot';
-    b.setAttribute('aria-live', 'polite');
     b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-update"/></svg>`;
     b.onclick = () => toast(SYNC.length ? SYNC[0].t + ' ' + SYNC[0].m : 'Все сохранено', b.classList.contains('bad') ? 'bad' : '');
     const top = document.querySelector('header.top');
@@ -156,6 +155,14 @@ function syncMark(kind = 'ok', text = '') {
   b.title =
     (kind === 'bad' ? 'Ошибка синхронизации' : kind === 'busy' ? 'Синхронизация…' : 'Все сохранено') +
     (SYNC.length ? ':' + String.fromCharCode(10) + SYNC.map(x => x.t + ' ' + x.m).join(String.fromCharCode(10)) : '');
+  b.setAttribute('aria-label', kind === 'bad' ? 'Ошибка синхронизации' : kind === 'busy' ? 'Синхронизация' : 'Все сохранено');
+  // объявление для читалки — отдельным скрытым узлом (#syncLive в index.html), а не самой кнопкой: кнопка с aria-live
+  // зачитывалась бы целиком при каждой перемене. Объявляются сообщения и ошибки; одно и то же подряд — один раз
+  const live = document.getElementById('syncLive');
+  if (live && (text || kind === 'bad')) {
+    const say = text ? String(text) : 'Ошибка синхронизации';
+    if (live.textContent !== say) live.textContent = say;
+  }
 }
 // значок виден сразу после запуска
 if (typeof document !== 'undefined')
@@ -244,22 +251,138 @@ function askPlace(o, box) {
   box.style.top = Math.round(y) + 'px';
   return live ? T.el : null;
 }
+// ---------- окна поверх экрана: доступность (WCAG 2.2) ----------
+// Каждое окно (Rules.modal, askText, askOk): роль dialog и aria-modal, имя — по заголовку окна, Tab не уходит из окна,
+// фон (шапка и экран) недоступен (inert), пока открыто хоть одно окно; после закрытия фокус — на прежнее место.
+// Окна вложенные: стопка, Tab держится в верхнем. Окно, убранное мимо своих функций (remove() в модулях), замечает
+// наблюдатель за body: стопка чистится, фон снова доступен.
+const DLG = [];
+let dlgInert = [],
+  dlgN = 0,
+  // перетаскивание из окна на экран (запись справочника на лист): пока оно идет, фон доступен — inert не принимает drop
+  dlgDrag = false;
+const DLG_FOC =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+const dlgFocusable = box =>
+  [...box.querySelectorAll(DLG_FOC)].filter(
+    el => !el.closest('[inert]') && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)
+  );
+function dlgSync() {
+  for (let i = DLG.length - 1; i >= 0; i--) if (!DLG[i].o.isConnected) dlgDrop(i);
+  if (DLG.length && !dlgDrag) {
+    for (const el of document.querySelectorAll('body > header.top, body > #view'))
+      if (!el.inert) {
+        el.inert = true;
+        dlgInert.push(el);
+      }
+  } else {
+    if (!DLG.length) dlgDrag = false;
+    dlgInert.forEach(el => (el.inert = false));
+    dlgInert = [];
+  }
+}
+// окно ушло из стопки: фокус — на место, откуда оно открыто (если окно было верхним и фокус потерялся или остался в нем);
+// back === false — окно сменяется другим, фокус не переносится
+function dlgDrop(i, back) {
+  const [r] = DLG.splice(i, 1),
+    top = i === DLG.length,
+    a = document.activeElement,
+    lost = !a || a === document.body || !a.isConnected || r.box.contains(a);
+  const t = back === false ? null : back || r.back;
+  if (top && lost && t && t.isConnected && t.focus)
+    setTimeout(() => {
+      // фон еще мог быть недоступен в этот миг — фокус ставится после снятия inert
+      const now = document.activeElement;
+      if (!now || now === document.body || r.box.contains(now)) t.focus({ preventScroll: true });
+    }, 0);
+}
+// o — слой окна (то, что снимается при закрытии), box — само окно. label — имя окна, если в нем нет заголовка
+function dlgOpen(o, box, opt = {}) {
+  box.setAttribute('role', opt.alert ? 'alertdialog' : 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  const hd = box.querySelector('h1, h2, h3');
+  if (hd && hd.textContent.trim()) {
+    hd.id = hd.id || 'dlg-h' + ++dlgN;
+    box.setAttribute('aria-labelledby', hd.id);
+    box.removeAttribute('aria-label');
+  } else if (!box.getAttribute('aria-label')) box.setAttribute('aria-label', opt.label || 'Окно');
+  for (const x of box.querySelectorAll('.mdl-x')) x.setAttribute('aria-label', 'Закрыть');
+  const a = document.activeElement,
+    back = opt.back !== undefined ? opt.back : a && a !== document.body && !o.contains(a) ? a : null;
+  DLG.push({ o, box, back });
+  dlgSync();
+}
+// окно закрыто своей функцией: back — куда вернуть фокус (иначе туда, где он был при открытии)
+function dlgClose(o, back) {
+  const i = DLG.findIndex(r => r.o === o);
+  if (i >= 0) dlgDrop(i, back);
+  dlgSync();
+}
+// куда вернется фокус после закрытия окна (для окна, которое заменяет собой прежнее)
+const dlgBack = o => (DLG.find(r => r.o === o) || {}).back || null;
+if (typeof document !== 'undefined') {
+  // Tab и Shift+Tab — по кругу внутри верхнего окна
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (e.key !== 'Tab' || !DLG.length) return;
+      const r = DLG[DLG.length - 1];
+      if (!r.o.isConnected) return dlgSync();
+      const L = dlgFocusable(r.box);
+      if (!L.length) return e.preventDefault();
+      const a = document.activeElement,
+        i = L.indexOf(a);
+      if (!r.box.contains(a)) {
+        e.preventDefault();
+        (e.shiftKey ? L[L.length - 1] : L[0]).focus();
+      } else if (e.shiftKey && i === 0) {
+        e.preventDefault();
+        L[L.length - 1].focus();
+      } else if (!e.shiftKey && i === L.length - 1) {
+        e.preventDefault();
+        L[0].focus();
+      }
+    },
+    true
+  );
+  // перетаскивание началось в окне (и окно его не отменило): фон снова принимает drop; по окончании — опять недоступен
+  document.addEventListener('dragstart', e => {
+    if (e.defaultPrevented || !DLG.some(r => r.box.contains(e.target))) return;
+    dlgDrag = true;
+    dlgInert.forEach(el => (el.inert = false));
+    dlgInert = [];
+  });
+  // dragend не дойдет до документа, если источник успел уйти из разметки (перерисовка) — тогда хватает drop
+  const dragDone = () => {
+    if (!dlgDrag) return;
+    dlgDrag = false;
+    dlgSync();
+  };
+  document.addEventListener('dragend', dragDone);
+  document.addEventListener('drop', () => setTimeout(dragDone, 0));
+  const watch = () => new MutationObserver(() => DLG.some(r => !r.o.isConnected) && dlgSync()).observe(document.body, { childList: true });
+  if (document.body) watch();
+  else document.addEventListener('DOMContentLoaded', watch);
+}
+
 // ввод строки своим окном (window.prompt в приложении не работает): малое окно у кнопки, иначе карточка по центру
 function askText(title, def = '') {
   return new Promise(res => {
     const o = h(
-      HTM`<div class="mdl ask"><div class="mdl-b" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3><input class="ask-in" value="${esc(def)}"><div class="row gap ask-act">\
+      HTM`<div class="mdl ask"><div class="mdl-b" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><input class="ask-in" value="${esc(def)}" aria-label="${esc(title)}"><div class="row gap ask-act">\
         <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0" title="Esc">Отмена</button><button type="button" class="btn sm" data-ask="1" title="Enter">Применить</button>\
         </div></div></div>`
     );
+    const prev = document.activeElement;
     document.body.appendChild(o);
     const back = askPlace(o, o.firstElementChild);
+    dlgOpen(o, o.firstElementChild, { back: prev && prev !== document.body && prev.isConnected ? prev : back });
     const i = $('.ask-in', o);
     i.focus();
     i.select();
     const done = v => {
       o.remove();
-      if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+      dlgClose(o);
       res(v);
     };
     o.addEventListener('pointerdown', e => {
@@ -303,12 +426,18 @@ function askOk(text, okText = '', opt = {}) {
     danger = opt.danger ?? /^(Удалить|Убрать|Очистить|Сбросить|Вырвать|Уничтожить)/.test(yes);
   return new Promise(res => {
     const o = h(
-      HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-label="Подтверждение"><p class="ask-q">${esc(text)}</p><div class="row gap ask-act">\
+      HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-modal="true" aria-label="Подтверждение" aria-describedby="askq${++dlgN}"><p class="ask-q" id="askq${dlgN}">${esc(text)}</p><div class="row gap ask-act">\
         <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0" title="Esc">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" title="Enter">${esc(yes)}</button>\
         </div></div></div>`
     );
+    const prev = document.activeElement;
     document.body.appendChild(o);
     const back = askPlace(o, o.firstElementChild);
+    dlgOpen(o, o.firstElementChild, {
+      alert: true,
+      label: 'Подтверждение',
+      back: prev && prev !== document.body && prev.isConnected ? prev : back,
+    });
     const key = e => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -325,11 +454,12 @@ function askOk(text, okText = '', opt = {}) {
     const done = v => {
       o.remove();
       document.removeEventListener('keydown', key, true);
-      if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+      dlgClose(o);
       res(v);
     };
     document.addEventListener('keydown', key, true);
-    $('[data-ask="1"]', o).focus();
+    // опасное действие (удалить, очистить…): фокус на «Отмена» — случайный Enter ничего не удалит; Tab — к кнопке действия
+    $(danger ? '[data-ask="0"]' : '[data-ask="1"]', o).focus();
     o.addEventListener('pointerdown', e => {
       if (e.target === o) done(false);
     });
@@ -340,7 +470,7 @@ function askOk(text, okText = '', opt = {}) {
   });
 }
 // Сообщение с кнопкой отмены действия («Удалено · Вернуть»): для обратимых действий вместо вопроса заранее.
-// undo — функция возврата; сообщение висит 7 секунд, Ctrl+Z в это время тоже возвращает.
+// undo — функция возврата; сообщение висит 12 секунд (и дольше, пока на нем мышь или фокус), Ctrl+Z в это время на том же экране тоже возвращает.
 function toastUndo(msg, undo, label = 'Вернуть') {
   const t = $('#toast');
   if (!t) return;
@@ -362,8 +492,11 @@ function toastUndo(msg, undo, label = 'Вернуть') {
     t.className = 'toast';
     await undo();
   };
+  // Ctrl+Z возвращает только на том экране, где было действие: на другом экране (Картограф, стол) — своя отмена
+  const v0 = document.body.dataset.view;
   const key = e => {
     const el = e.target || {};
+    if (document.body.dataset.view !== v0) return off();
     if (
       (e.ctrlKey || e.metaKey) &&
       !e.shiftKey &&
@@ -380,10 +513,24 @@ function toastUndo(msg, undo, label = 'Вернуть') {
   toastUndo.cur = off;
   document.addEventListener('keydown', key, true);
   b.onclick = run;
-  toast.t = setTimeout(() => {
+  // не исчезает, пока на сообщении мышь или фокус: проверка раз в секунду, после ухода — еще 3 секунды
+  let held = 0;
+  const hide = () => {
+    if (toastUndo.cur !== off) return;
+    if (t.matches(':hover') || t.contains(document.activeElement)) {
+      held = 3;
+      toast.t = setTimeout(hide, 1000);
+      return;
+    }
+    if (held > 0) {
+      toast.t = setTimeout(hide, held * 1000);
+      held = 0;
+      return;
+    }
     off();
     t.className = 'toast';
-  }, 7000);
+  };
+  toast.t = setTimeout(hide, 12000);
 }
 
 // картинка для холста: файлы приложения (vttimg://) грузятся с CORS, иначе холст нельзя выгрузить в PNG
@@ -676,6 +823,9 @@ export {
   Parts,
   askText,
   askOk,
+  dlgOpen,
+  dlgClose,
+  dlgBack,
   toastUndo,
   kbSwap,
   smartHit,

@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
-import { HTM, esc, toast } from './util.js';
+import { HTM, esc, toast, ok3, roll3d6 } from './util.js';
 // Отдых и восстановление по времени. Одно правило на любой путь: когда проходит время (привал, календарь, «+N мин» на столе, «После боя»),
 // приложение спрашивает «Отдых: что восстановить?» — по каждому персонажу галочки с итогом до применения; «Отменить» ничего не меняет.
 // Правила (числа только из книг и данных проекта):
@@ -24,7 +24,6 @@ const PLACES = [
 const MANA = new Set(['Мана', 'Водоворот']);
 const LIGHT = 'Сила Света';
 const hm = min => (min >= 60 ? `${Math.floor(min / 60)} ч${min % 60 ? ' ' + (min % 60) + ' мин' : ''}` : `${min} мин`);
-const d6 = () => 1 + Math.floor(Math.random() * 6);
 
 // кто сейчас на столе или открыт на листе (только GURPS, АвПП, D&D, PF2e)
 function party(skip = []) {
@@ -121,7 +120,23 @@ function plan(ch, min, ctx) {
           });
         else if (why && cur < max) items.push({ k: 'none', label: r.name, detail: why, n: 0, on: false, off: true });
       }
-    }
+    } else
+      // GURPS: запас сил восполняется 1 за 10 минут, отдых не нужен (B326)
+      for (const r of D.res || []) {
+        if (!r.rsv) continue;
+        const cur = Number(r.v) || 0,
+          max = r.max != null && r.max !== '' ? Number(r.max) : Infinity,
+          n = Math.min(max - cur, Math.floor(min / 10));
+        if (n > 0)
+          items.push({
+            k: 'res',
+            res: r.name,
+            label: r.name,
+            detail: `+${n} (1 за 10 минут, B326): ${cur} → ${cur + n} из ${max === Infinity ? '∞' : max}`,
+            n,
+            on: true,
+          });
+      }
   } else if (ch.system === 'dnd2024' && min >= 480 && E && E.longRest)
     items.push({ k: 'dnd', label: 'Долгий отдых', detail: 'хиты, ячейки, кости хитов, −1 истощение', n: 1, on: true });
   else if (ch.system === 'pf2e' && min >= 480 && E && E.rest)
@@ -145,8 +160,8 @@ function apply(ch, chosen, ctx) {
       let got = 0,
         rolls = [];
       for (let i = 0; i < it.n && (Number(D.hpLost) || 0) > 0; i++) {
-        const r = d6() + d6() + d6(),
-          ok = r <= 4 || (r <= K.ht && r < 17);
+        const r = roll3d6(),
+          ok = ok3(r, K.ht);
         rolls.push(`${r}${ok ? '✔' : '✖'}`);
         if (ok) {
           const h = Math.min(m, Number(D.hpLost) || 0);

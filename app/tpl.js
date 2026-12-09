@@ -552,10 +552,10 @@ const Tpl = (() => {
       cur = (vis.length ? vis : t.pages).find(p => p.id === opt.tab) || vis[0] || t.pages[0];
     root.innerHTML = HTM`<div class="sheet">${
       t.pages.length > 1
-        ? HTM`<nav class="stabs">${t.pages
+        ? HTM`<nav class="stabs" role="tablist" aria-label="Вкладки листа">${t.pages
             .map(
               p =>
-                `<button type="button" class="stab${p === cur ? ' on' : ''}" data-ptab="${p.id}"${hid.includes(p.id) && p !== cur ? ' hidden' : ''}>${icon(tabIcon(p.title))}${esc(p.title)}</button>`
+                `<button type="button" role="tab" aria-selected="${p === cur}" class="stab${p === cur ? ' on' : ''}" data-ptab="${p.id}"${hid.includes(p.id) && p !== cur ? ' hidden' : ''}>${icon(tabIcon(p.title))}${esc(p.title)}</button>`
             )
             .join('')}${
             U.cid
@@ -569,14 +569,8 @@ const Tpl = (() => {
           }\
           </nav>${
             U.cid
-              ? `<nav class="srail" aria-label="Разделы листа">${t.pages
-                  .map(
-                    p =>
-                      `<button type="button" class="${p === cur ? 'on' : ''}" data-ptab="${p.id}" title="${esc(p.title)}"${hid.includes(p.id) && p !== cur ? ' hidden' : ''}>${icon(tabIcon(p.title))}<span>${esc(p.title)}</span></button>`
-                  )
-                  .join(
-                    ''
-                  )}<span class="srail-sp"></span><button type="button" class="srail-shop" data-tokgo="1" title="Сделать и поставить токен персонажу">${icon('u-builder-token')}<span>Токен</span></button>${U.shop ? `<button type="button" class="srail-shop" data-shopgo="1" title="Купить или добавить снаряжение">${icon('u-merchant')}<span>Лавка</span></button>` : ''}</nav>`
+              ? // 0.043: разделы листа — только вкладками сверху; в боковой колонке остались токен и лавка (без повтора вкладок)
+                `<nav class="srail" aria-label="Токен и лавка"><button type="button" class="srail-shop" data-tokgo="1" title="Сделать и поставить токен персонажу">${icon('u-builder-token')}<span>Токен</span></button>${U.shop ? `<button type="button" class="srail-shop" data-shopgo="1" title="Купить или добавить снаряжение">${icon('u-merchant')}<span>Лавка</span></button>` : ''}</nav>`
               : ''
           }`
         : ''

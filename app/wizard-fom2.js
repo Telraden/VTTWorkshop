@@ -1,5 +1,6 @@
 import { $, HTM, esc, icoTag, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
+import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 // Мастер создания персонажа FoM2: шаги, выбор народа, навыков, знака
 // Вынесено из engine-fom2.js: правила и расчеты остаются в движке, здесь только экран создания.
@@ -7,13 +8,14 @@ const { RACE_IC, STEPS, allStunts, cap, race, refresh, resources, skills, valida
 function wizard(root, sys, c, save, rerender) {
   const d = c.data;
   let step = root.dataset.step || 'name';
+  seen(c, step);
   const checks = validate(sys, d, c);
   const stepOk = id => checks.filter(x => x.step === id).every(x => x.ok);
   const v = skills(sys, d),
     r = race(sys, d);
   const nav = HTM`<ol class="wz-steps">${STEPS.map(
     (s, i) =>
-      HTM`<li><button type="button" class="wz-s${s.id === step ? ' on' : ''}${s.id !== 'done' && stepOk(s.id) ? ' ok' : ''}" data-step="${s.id}">\
+      HTM`<li><button type="button" class="wz-s${s.id === step ? ' on' : ''}${stepCls(c, s.id, stepOk(s.id))}" data-step="${s.id}">\
         <span>${i + 1}</span>${s.t}</button></li>`
   ).join('')}\
     </ol>`;
@@ -21,7 +23,7 @@ function wizard(root, sys, c, save, rerender) {
   const hint = id => {
     const bad = checks.filter(x => x.step === id && !x.ok);
     return bad.length
-      ? `<ul class="wz-bad">${bad.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`
+      ? `<ul class="wz-bad">${bad.map(x => `<li>${esc(failText(x))}</li>`).join('')}</ul>`
       : `<p class="wz-good">Шаг заполнен по правилам.</p>`;
   };
   if (step === 'name')
@@ -212,9 +214,7 @@ function wizard(root, sys, c, save, rerender) {
     const res = resources(sys, d);
     const sg = (sys.signs || []).find(x => x.id === d.sign),
       bd = d.birth && d.birth.m !== '' && d.birth.m != null ? `${d.birth.d || '?'} ${sys.calendar.months[d.birth.m][0]}` : '';
-    body = HTM`<h2>Итог</h2><ul class="sumlist">${checks
-      .map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✗'} ${esc(x.text)}</li>`)
-      .join('')}</ul>
+    body = HTM`<h2>Итог</h2>${sumList(checks, s => (STEPS.some(x => x.id === s) && s !== 'done' ? s : 'name'), 'sumlist')}
     \
       <p>Физический стресс ${res.phys.max}, ментальный ${res.ment.max}, мана ${res.mana.max} (от навыка ${res.mana.skill}). Обновление ${refresh(sys, d)}. \
       Последствия \

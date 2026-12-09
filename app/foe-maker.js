@@ -3,7 +3,8 @@
 // у него работают атака и защиты. Можно также сохранить его заготовкой статиста.
 // Шаблоны — условные заготовки приложения, а не цифры из книг.
 import { G$, reg } from './reg.js';
-import { HTM, esc, uid, toast, clone } from './util.js';
+import { HTM, esc, uid, toast, clone, icon } from './util.js';
+import { charSide } from './token-side.js';
 
 // стоимость навыка по сложности и уровню относительно атрибута (Basic Set, с. 170)
 const ptsFor = (diff, rel) => {
@@ -458,7 +459,7 @@ function block(r) {
     <p class="fm-a"><b>Скорость</b> ${K.bs} <b>Ход</b> ${K.move} <b>Уклонение</b> ${K.dodge}${D.parry != null ? ` <b>Парирование</b> ${D.parry}` : ''}${D.block != null ? ` <b>Блок</b> ${D.block}` : ''}${
       r.d.sm ? ` <b>МР</b> ${r.d.sm > 0 ? '+' : ''}${r.d.sm}` : ''
     }</p>\
-    ${r.ally ? `<p class="small muted">Союзник на ${r.ally.A.pct}% очков героя: ${r.ally.budget} из базы ${r.ally.base} (${r.ally.spent} потрачено, ${r.ally.budget - r.ally.spent} свободно). Цена черты «Союзник»: 25% — 1 очко, постоянно — ×4 = 4.</p>` : ''}    ${W.length ? `<ul class="fm-w">${W.map(w => `<li>${esc(G.ruName(r.S, 'e', { name: w.item }) || w.item)}${w.usage ? ' (' + esc((G.usageRu ? G.usageRu(w.usage) : w.usage).replace(/Shield Bash/i, 'удар щитом')) + ')' : ''}: ${w.skill ?? '—'}, ${esc(w.damage || '')}</li>`).join('')}</ul>` : ''}\
+    ${r.ally ? `<p class="small muted">Союзник на ${r.ally.A.pct}% очков героя: ${r.ally.budget} из базы ${r.ally.base} (${r.ally.spent} потрачено, ${r.ally.budget - r.ally.spent} свободно). Цена черты «Союзник»: 25% — 1 очко, постоянно — ×4 = 4.</p>` : ''}    ${W.length ? `<ul class="fm-w">${W.map(w => `<li>${esc(G.ruName(r.S, 'e', { name: w.item }) || w.item)}${w.usage ? ' (' + esc((G.usageRu ? G.usageRu(w.usage) : w.usage).replace(/Shield Bash/i, 'удар щитом')) + ')' : ''}: ${w.skill ?? '—'}, ${esc(G.dmgRu ? G.dmgRu(w.damage || '') : w.damage || '')}</li>`).join('')}</ul>` : ''}\
     <p class="small muted">${[...r.d.traits.map(t => (t.ru || G.ruName(r.S, 't', t) || t.name) + (t.levels ? ' ' + t.levels : '')), ...r.d.skills.map(k => `${G.ruName(r.S, 's', k)} ${G.skillLevel(r.d, k, K).lvl}`)].map(esc).join(', ')}</p>${
       r.miss.length ? `<p class="small bad">Нет в библиотеке: ${esc(r.miss.join(', '))}</p>` : ''
     }</div>`;
@@ -502,16 +503,21 @@ async function form() {
     <label class="f">Имя<input data-fm="name" value="${esc(st.name)}" placeholder="${esc(r.name)}"></label>\
     <div class="row gap"><button type="button" class="btn" data-fmgo="char">Создать врага</button><button type="button" class="btn ghost" data-fmgo="mook">Заготовка статиста</button></div>\
     <p class="small muted">Враг создается персонажем: на столе у него работают атака и защиты. Заготовка статиста — только хиты и защиты.</p>\
-    </div><div class="fm-r">${block(r)}</div></div>`;
+    ${last ? `<div class="fm-done row gap wrap"><span>Создан: <b>${esc(last.name)}</b></span><button type="button" class="btn sm" data-fmgo="place">${icon('plus')}Поставить на стол</button><button type="button" class="btn ghost sm" data-fmgo="sheet">Открыть лист</button></div>` : ''}</div><div class="fm-r">${block(r)}</div></div>`;
 }
-let box = null;
+let box = null,
+  // последний созданный враг: для кнопок «Поставить на стол» и «Открыть лист»
+  last = null;
+// содержимое окна — в своей обертке: крестик окна (.mdl-x) при перерисовке остается на месте
 async function redraw() {
-  if (box && box.isConnected) box.innerHTML = await form();
+  const w = box && box.isConnected && box.querySelector('.fm-wrap');
+  if (w) w.innerHTML = await form();
 }
 async function open() {
   const R = G$.Rules;
   if (!R || !R.modal) return;
-  box = R.modal('<p class="muted">Загрузка…</p>', 'wide');
+  last = null;
+  box = R.modal('<div class="fm-wrap"><p class="muted">Загрузка…</p></div>', 'wide');
   await redraw();
   box.addEventListener('change', async e => {
     const t = e.target;
@@ -529,6 +535,15 @@ async function open() {
   box.addEventListener('click', async e => {
     const b = e.target.closest('[data-fmgo]');
     if (!b) return;
+    if (b.dataset.fmgo === 'place' && last) {
+      if (!G$.Table || !G$.Table.addExternal) return toast('Стол недоступен', 'bad');
+      const sc = await G$.Table.addExternal({ name: last.name, charId: last.id, size: 1, ...charSide(last) });
+      return toast(`«${last.name}» на столе${sc ? ': сцена «' + sc + '»' : ''}`);
+    }
+    if (b.dataset.fmgo === 'sheet' && last) {
+      G$.Rules.close && G$.Rules.close();
+      return G$.go('char', { charId: last.id, tab: 'sheet', char: null });
+    }
     const r = await build();
     if (b.dataset.fmgo === 'char') {
       const camp = (G$.state && G$.state.homeCamp) || '';
@@ -543,7 +558,9 @@ async function open() {
         ...(camp ? { campId: camp } : {}),
       };
       await api.charSave(c);
+      last = c;
       toast(`${r.ally ? 'Союзник' : 'Враг'} «${r.name}» создан`);
+      await redraw();
     } else {
       const G = G$.GURPS4,
         K = G.calc(r.d),

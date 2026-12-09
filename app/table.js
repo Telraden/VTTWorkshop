@@ -631,19 +631,26 @@ const Table = (() => {
     let H = TS.hists.get(TS.sc.id);
     if (!H) TS.hists.set(TS.sc.id, (H = { sid: TS.sc.id, back: [], fwd: [], last: null }));
     TS.hist = H;
+    // подписи шагов (TS.histLab — что сделано: «удаление токена»): для сообщения после Ctrl+Z и Ctrl+Y
+    if (!H.bl) H.bl = [];
+    if (!H.fl) H.fl = [];
     const j = sceneSnap();
     if (H.last === null) H.last = j;
     else if (j !== H.last) {
       H.back.push(H.last);
+      H.bl.push(TS.histLab || '');
       let drop = H.fwd.length > 0;
       if (H.back.length > 100) {
         H.back.shift();
+        H.bl.shift();
         drop = true;
       }
       H.fwd = [];
+      H.fl = [];
       H.last = j;
       if (drop) histPrune();
     }
+    TS.histLab = '';
   }
   function histGo(dir) {
     const H = TS.hist;
@@ -658,6 +665,8 @@ const Table = (() => {
     if (!from.length) return toast(dir < 0 ? 'Отменять больше нечего' : 'Повторять нечего');
     to.push(H.last);
     H.last = from.pop();
+    const lab = (dir < 0 ? H.bl : H.fl).pop() || '';
+    (dir < 0 ? H.fl : H.bl).push(lab);
     const o = sceneParse(H.last),
       prevLog = TS.sc.atkLog || [],
       r0 = Number(TS.sc.expReset) || 0;
@@ -684,7 +693,11 @@ const Table = (() => {
     // Полотно создается заново и читает маску шага (TS.sc.fogMask).
     if (TS.manC) fog.reset();
     TS.dirtyVis = true;
-    toast(`${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})`);
+    toast(
+      lab
+        ? `${dir < 0 ? 'Отменено' : 'Повторено'}: ${lab}`
+        : `${dir < 0 ? 'Отменено' : 'Повторено'} (еще ${dir < 0 ? H.back.length : H.fwd.length})`
+    );
     panel();
     draw();
     save(true);
@@ -926,6 +939,9 @@ const Table = (() => {
   }
 
   function subBar() {
+    // стены: подпанель горизонтальной полосой под шапкой стола (много полей — столбиком она не помещалась)
+    const sbEl = TS.root && $('.tb-sub', TS.root);
+    if (sbEl) sbEl.classList.toggle('tb-sub-row', TS.tool === 'walls');
     const sel = (key, list, cur, title) =>
       HTM`<label class="tb-dd" title="${title}"><small>${title}</small><select data-tsel="${key}">${list
         .map(([id, n]) => `<option value="${id}"${cur === id ? ' selected' : ''}>${n}</option>`)
@@ -1239,7 +1255,7 @@ const Table = (() => {
     ];
     // элементы ведущего у игрока не рисуются (права — can() в table-state.js)
     const GM = !TS.player;
-    TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
+    TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}${TS.ui.left ? ' l-open' : ''}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
       <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" title="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
       ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
@@ -1581,6 +1597,7 @@ const Table = (() => {
   }
   // правки игрока на своей копии сцены → ведущему: свой токен (место, направление, маневр, цель…), урон по чужим — запросом,
   // инициатива своих. Ведущий применяет разрешенное и рассылает стол — остальное само вернется как было
+  // net.js PATCH_FIELDS + место, имя и картинка (сверка — tools/tests/unit.js)
   const NET_FIELDS = [
     'x',
     'y',

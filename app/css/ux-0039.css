@@ -152,7 +152,7 @@
 .tb-pm:hover, .tb-pm:focus-visible { background: color-mix(in srgb, var(--c-accent, #34d6c8) 12%, transparent); }
 
 /* слои: подпись в полосе инструментов и строка «Слой» */
-.tb-rlab { font-size: .62rem; color: var(--c-text-3, var(--mu)); text-align: center; }
+.tb-rlab { font-size: .62rem; color: var(--mu); text-align: center; }
 .tb-layrow { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin: .3rem 0; }
 .tb-layrow small { color: var(--c-text-2, var(--mu)); margin-right: .2rem; }
 .tb-layrow .btn.on { border-color: var(--c-accent, #34d6c8); color: var(--c-accent, #34d6c8); }
@@ -178,7 +178,7 @@
 .tu-dot { width: .6rem; height: .6rem; border-radius: 50%; flex: none; }
 .tu-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tu-c { color: var(--c-text-2, var(--mu)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.tu-ms { color: #4cc98a; }
+.tu-ms { color: var(--ok); }
 .tu-ms.mid { color: #8fb6ff; }
 .tu-ms.bad { color: #b9a7ff; }
 .tu-cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .2rem; }
@@ -201,14 +201,14 @@
 }
 
 /* строки персонажей в списке с папками */
-.dir-i:has(> .tb-actor) { display: flex; align-items: center; gap: 2px; }
+.dir-i.f-act { display: flex; align-items: center; gap: 2px; }
 .dir-i > .x { flex: none; width: 28px; height: 28px; }
 
 /* поправки броска плашками */
 .chat .ch-mods { display: flex; flex-wrap: wrap; gap: 3px; margin: 0 0 .3rem; font-size: .75rem; }
 .chat .ch-mods span { border-radius: 999px; padding: 0 .45rem; border: 1px solid var(--c-line); }
 .chat .ch-mod.neg { border-color: #8f86ff; color: #c9c3ff; }
-.chat .ch-mod.pos { border-color: #4cc98a; color: #9fe8c2; }
+.chat .ch-mod.pos { border-color: var(--ok); color: var(--ok); }
 .chat .ch-new { border-color: var(--c-accent, #34d6c8) !important; color: var(--c-accent, #34d6c8); }
 
 /* ассеты в Картографе */
@@ -562,10 +562,10 @@ body.net-off::after {
 /* значок синхронизации (u-base.js syncMark): маленький, в левом верхнем углу шапки; зеленый — записано, красный — ошибка */
 .sync-dot { order: -1; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; display: inline-grid; place-items: center; color: var(--c-text-3); cursor: pointer; margin-right: -.4rem; }
 .sync-dot .i { width: 13px; height: 13px; }
-.sync-dot.ok { color: #3ecf8e; }
+.sync-dot.ok { color: var(--ok); }
 .sync-dot.busy { color: var(--c-accent, #2fb8ff); }
 .sync-dot.busy .i { animation: syncSpin 1s linear infinite; }
-.sync-dot.bad { color: #ff5d6c; }
+.sync-dot.bad { color: var(--bad); }
 .sync-dot.pulse { animation: syncPulse .6s ease-out; }
 @keyframes syncSpin { to { transform: rotate(360deg); } }
 @keyframes syncPulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 6px transparent; } }
@@ -590,7 +590,7 @@ body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
 .qm-sk, .qm-res, .qm-eq { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--c-line); }
 .qm-sk[hidden] { display: none; }
 /* подсказка «Мышь и клавиши» поверх плашек стола (окно «В игре», панели) */
-.tb-hint:has(.tb-hq:hover, .tb-hq:focus-visible) { z-index: 45; }
+.tb-hint.f-hq { z-index: 45; }
 .tb-hint .tb-hf { z-index: 45; }
 /* окно персонажа на столе: просторнее (заклинания, техники, навыки, ресурсы) */
 .qwin { width: min(460px, 96vw); height: min(720px, 86vh); }
@@ -634,7 +634,7 @@ body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
 .sb-row.kn { opacity: .75; }
 .sb-chip { min-width: 2rem; text-align: center; padding: .1rem .4rem; border-radius: 6px; border: 1px solid var(--c-line); font-size: var(--fs-ui-xs, .75rem); }
 .sb-chip.lv { font-weight: 700; color: var(--c-accent, #2fb8ff); }
-.sb-known { color: #3ecf8e; font-size: var(--fs-ui-sm, .85rem); white-space: nowrap; }
+.sb-known { color: var(--ok); font-size: var(--fs-ui-sm, .85rem); white-space: nowrap; }
 .sb-foot { align-items: center; margin-top: 8px; }
 @media (max-width: 720px) { .sb-row { grid-template-columns: 1fr auto; } .sb-chip { display: none; } }
 /* список заклинаний листа: поиск, вкладки школ, эффект */
@@ -672,7 +672,7 @@ tr[hidden] { display: none; }
 select { line-height: 1.4; min-height: 2.1rem; padding-top: .3rem; padding-bottom: .3rem; text-overflow: ellipsis; }
 .small select, select.small, .row.small select { line-height: 1.4; min-height: 2rem; padding-top: .28rem; padding-bottom: .28rem; font-size: var(--fs-ui-sm, .85rem); }
 select option { line-height: 1.4; }
-.tb-scrm { color: #ff7a85; }
+.tb-scrm { color: var(--bad); }
 .tb-scrm:hover { background: rgba(255, 90, 105, .15); }
 
 /* мастерская GURPS: выбор основы из библиотеки */
@@ -740,10 +740,10 @@ select option { line-height: 1.4; }
 
 /* этап персонажа GURPS и АвПП: бейдж в шапке листа, баннер «Создание», кнопка «Не хватает очков» */
 .g-phase { padding: .2rem .65rem; border-radius: 999px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: var(--mu, #8aa); font: inherit; font-size: .82rem; cursor: pointer; }
-.g-phase.create { color: var(--ac2, #e8b26a); border-color: color-mix(in srgb, var(--ac2, #e8b26a) 55%, transparent); }
+.g-phase.create { color: var(--ac2, #5aa9d6); border-color: color-mix(in srgb, var(--ac2, #5aa9d6) 55%, transparent); }
 .g-phase.play { color: var(--ac, #2fb8ff); border-color: color-mix(in srgb, var(--ac, #2fb8ff) 45%, transparent); }
 .g-phase:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-.g-phasebar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin: 0 0 .6rem; padding: .45rem .7rem; border: 1px solid color-mix(in srgb, var(--ac2, #e8b26a) 45%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--ac2, #e8b26a) 10%, transparent); font-size: .88rem; }
+.g-phasebar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin: 0 0 .6rem; padding: .45rem .7rem; border: 1px solid color-mix(in srgb, var(--ac2, #5aa9d6) 45%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--ac2, #5aa9d6) 10%, transparent); font-size: .88rem; }
 .g-need { margin-left: .4rem; }
 
 /* запасы сил: свой цвет у счетчика в листе и у полосы в меню токена; название второй полоски переключает ЕУ и запасы */
@@ -773,22 +773,22 @@ select option { line-height: 1.4; }
 .tv-tok .chk { font-size: 12px; margin-top: 4px; }
 
 /* окно не прыгает по ширине, когда появляется или пропадает полоса прокрутки страницы (открыли окно, раскрыли блок); у стола страница не листается */
-html:not(:has(body.tb-on)) { scrollbar-gutter: stable; }
+html:not(.h-tb) { scrollbar-gutter: stable; }
 
 /* сетевая игра: задержка и поток у игрока */
 .net-q { display: inline-flex; align-items: center; gap: .35rem; margin-left: .6rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid var(--ln); font-size: .78rem; color: var(--mu); white-space: nowrap; }
-.net-q i { width: .55rem; height: .55rem; border-radius: 50%; background: #3ddc97; }
-.net-q.mid i { background: #ffc857; }
-.net-q.bad i { background: #ff5a69; }
-.net-q.mid { border-color: color-mix(in srgb, #ffc857 55%, transparent); }
-.net-q.bad { border-color: color-mix(in srgb, #ff5a69 60%, transparent); color: #ff9aa2; }
+.net-q i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--ok); }
+.net-q.mid i { background: var(--warn); }
+.net-q.bad i { background: var(--bad); }
+.net-q.mid { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.net-q.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); color: var(--bad); }
 
 /* кнопки, которые по правилам «не положены», остаются доступными: только приглушены */
 [data-off="1"], [data-offrace="1"] { opacity: .6; }
 
 /* занятые руки (hands.js) и окно отдыха (rest.js) */
 .hd-chip { margin-left: .6rem; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--ln, #2a3a4d); font-size: .72rem; font-weight: 500; color: var(--mu, #8aa); vertical-align: middle; }
-.hd-chip.bad { color: #ff9aa4; border-color: #b3434e; background: rgba(179, 67, 78, .14); }
+.hd-chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .rest-ch { margin: .5rem 0; padding: .5rem .7rem; border: 1px solid var(--ln, #2a3a4d); border-radius: 8px; display: grid; gap: .25rem; }
 .rest-ctx { margin: .4rem 0; align-items: end; }
 

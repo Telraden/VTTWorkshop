@@ -220,7 +220,15 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.click('.tb-pop [data-grgo]');
     await p.waitForTimeout(200);
     ok('групповой бросок считает', (await p.$$('.tb-pop .gr-out tr')).length >= 2);
-    await p.mouse.click(...(await at(1400, 1000)));
+    // щелчок по карте мимо окна (0.043: строки трекера короче, окно у кнопки встает выше и может закрыть прежнюю точку)
+    let PT = await at(1400, 1000);
+    PT = await p.evaluate(([x, y]) => {
+      const pop = document.querySelector('.tb-pop').getBoundingClientRect(),
+        cv = document.querySelector('.tb-cv').getBoundingClientRect(),
+        inPop = (a, b) => a >= pop.left && a <= pop.right && b >= pop.top && b <= pop.bottom;
+      return inPop(x, y) ? [cv.left + cv.width * 0.3, cv.top + cv.height * 0.45] : [x, y];
+    }, PT);
+    await p.mouse.click(...PT);
     await p.waitForTimeout(200);
     ok('щелчок мимо закрывает компактное окно', !(await p.$('.tb-pop')));
     await p.click('[data-tscq]');

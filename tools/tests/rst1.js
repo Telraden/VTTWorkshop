@@ -75,7 +75,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => (Math.random = () => 0));
   await pass(1440);
   const t2 = await p.textContent('#mdl');
-  ok('сутки: предложен бросок ЗД за день (с. 424)', /ЕЖ — 1 день/.test(t2), t2.replace(/\s+/g, ' ').slice(0, 260));
+  ok('сутки: предложен бросок ЗД за день (с. 424)', /ЕЖ — 1 (день|бросок ЗД)/.test(t2), t2.replace(/\s+/g, ' ').slice(0, 260));
   await p.click('[data-rok]');
   await W(600);
   const hp1 = await p.evaluate(() => VTT.state.char.data.hpLost);

@@ -21,8 +21,11 @@ const mode = c => {
   return MODES[g] ? g : 'soft';
 };
 // c — персонаж (запись), text — что не по правилам; true — делать. «Мягко» не спрашивает, только говорит
+// тексты проверок движков утвердительные («У персонажа есть имя») — в сообщении формулировка проблемы
+const pt = t => (G$.Rules && G$.Rules.problemText ? G$.Rules.problemText(t) : String(t));
 async function ok(c, text, okText = 'Продолжить') {
   const m = mode(c);
+  text = pt(text);
   if (m === 'off') return true;
   if (m === 'strict') return askOk(`${String(text).replace(/[.\s]+$/, '')}. Продолжить?`, okText);
   toast(`${text} Не по правилам.`);
@@ -30,7 +33,7 @@ async function ok(c, text, okText = 'Продолжить') {
 }
 // то же без вопроса (синхронные места): строго — тоже только сообщение, мягко — сообщение, выкл — молчит
 function note(c, text) {
-  if (mode(c) !== 'off') toast(`${text} Не по правилам.`);
+  if (mode(c) !== 'off') toast(`${pt(text)} Не по правилам.`);
 }
 // замечания проверки правил для бейджа и окна: выкл — пусто
 const filter = (c, fails) => (mode(c) === 'off' ? [] : fails);

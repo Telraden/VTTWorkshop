@@ -2402,10 +2402,11 @@ const Maps = (() => {
       num = (k, label, ex) => `<label class="f inl">${label}<input type="number" data-mmo="${k}" value="${opt[k]}"${ex}></label>`,
       hint = t => ((hintText = t), ''),
       key = colKey(),
-      reset =
-        key && opt.col[key]
-          ? '<button type="button" class="btn ghost sm" data-mmcreset="1" title="Вернуть цвета этого вида">Цвета по умолчанию</button>'
-          : '';
+      // кнопка-значок есть всегда (пока цвета вида не меняли — неактивна): строка не переносится посреди рисования
+      // и карта под мышью не сдвигается; узкая — строка инструмента на 1440 помещается в одну линию
+      reset = key
+        ? `<button type="button" class="x" data-mmcreset="1" title="Цвета по умолчанию: вернуть цвета этого вида" aria-label="Цвета по умолчанию"${opt.col[key] ? '' : ' disabled'}>${icon('undo')}</button>`
+        : '';
     const T = TOOLS.find(t => t[0] === tool);
     let h = `<b>${esc(T[1].split(':')[0])}</b>`,
       hintText = '';
@@ -2599,7 +2600,7 @@ const Maps = (() => {
       M.parent && MapNest.byId(store.maps, M.parent)
         ? `<button type="button" class="btn ghost sm" data-mmnestup="1" title="К родительской карте: ${esc(MapNest.byId(store.maps, M.parent).name)}">↑ Вверх</button>`
         : ''
-    }</div>${crumbsHTML()}
+    }</div>${crumbsHTML()}</div>${genBlock()}<div class="mm-blk">
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
       <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="2000" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="2000" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
       <div class="grid2 small"><label class="f">Сетка<select data-mmm="grid">${[
@@ -2614,7 +2615,7 @@ const Maps = (() => {
       <label class="f" title="Размер узоров леса, гор и воды на всей карте">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
       <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
       <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button></div></div>
-      ${genBlock()}${lookBlock()}${keyBlock()}
+      ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
         .reverse()
@@ -2634,17 +2635,7 @@ const Maps = (() => {
           : ''
       }
       ${texBlock(it)}${assetsBlock()}
-      <div class="mm-blk"><div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="${esc(sprQ)}">${sprCats()
-        .map(
-          c =>
-            `<div class="mm-sprh muted small">${esc(c)}</div><div class="mm-sprs">${sprIn(c)
-              .map(
-                ([k, name, svg, own]) =>
-                  `<button type="button" class="mm-spr${own ? ' own' : ''}${opt.sprite === k && tool === 'sprite' ? ' on' : ''}" data-mmspr="${k}" title="${esc(name)}${own ? ' (свой; правый щелчок — удалить)' : ''}">${svg}</button>`
-              )
-              .join('')}</div>`
-        )
-        .join('')}</div>
+      <div class="mm-blk mm-sprblk" data-mmkeep="spr"></div>
       ${
         Object.keys(lib().pat).length
           ? `<div class="mm-blk"><h4>Мои узоры</h4><p class="muted small">Щелкни, чтобы залить узором выбранную область или красить им пол. Правый щелчок — удалить узор.</p>${Object.entries(
@@ -2662,7 +2653,41 @@ const Maps = (() => {
               .join('')}</div>`
           : ''
       }`;
-    if (sprQ) sprFilter();
+    sprBlock(el);
+    sprFilter();
+  }
+  // блок «Значки» — сотни картинок SVG: собирается один раз (и заново, только когда меняются свои значки),
+  // при перерисовке боковой панели переносится готовым узлом; меняется лишь выделение текущего значка
+  let sprNode = null,
+    sprKey = '';
+  function sprBlock(el) {
+    const slot = el.querySelector('[data-mmkeep="spr"]');
+    if (!slot) return;
+    const key = Object.keys(lib().spr).join(',');
+    if (!sprNode || sprKey !== key) {
+      sprKey = key;
+      sprNode = document.createElement('div');
+      sprNode.className = 'mm-blk mm-sprblk';
+      sprNode.innerHTML = `<div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="">${sprCats()
+        .map(
+          c =>
+            `<div class="mm-sprh muted small">${esc(c)}</div><div class="mm-sprs">${sprIn(c)
+              .map(
+                ([k, name, svg, own]) =>
+                  `<button type="button" class="mm-spr${own ? ' own' : ''}" data-mmspr="${k}" title="${esc(name)}${own ? ' (свой; правый щелчок — удалить)' : ''}">${svg}</button>`
+              )
+              .join('')}</div>`
+        )
+        .join('')}`;
+    }
+    const q = sprNode.querySelector('.mm-sq');
+    if (q && q.value !== sprQ && document.activeElement !== q) q.value = sprQ;
+    for (const b of sprNode.querySelectorAll('.mm-spr.on')) b.classList.remove('on');
+    if (tool === 'sprite' && opt.sprite) {
+      const b = sprNode.querySelector(`[data-mmspr="${CSS.escape(opt.sprite)}"]`);
+      if (b) b.classList.add('on');
+    }
+    slot.replaceWith(sprNode);
   }
   // категории значков: встроенные, затем свои новые
   // строка поиска по значкам (как поиск ассетов в Dungeondraft): по названию и категории
@@ -2915,13 +2940,32 @@ const Maps = (() => {
     if (!draft) {
       const ab = tool === 'area' && opt.shape === 'brush',
         br = hoverP && (ab || tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush'));
-      if (!br) return void (g.innerHTML = '');
+      if (!br) return void (g.firstChild && (g.innerHTML = ''));
+      // курсор кисти — постоянный элемент: на каждое движение меняются только атрибуты (без разбора разметки в SVG)
       const r = ((ab ? Number(opt.abw) || 2 : opt.brush) * M.cell) / 2,
-        [x, y] = hoverP;
-      g.innerHTML =
-        opt.bshape === 'square'
-          ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="#34d6c8" stroke-width="${w}" pointer-events="none"/>`
-          : `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#34d6c8" stroke-width="${w}" pointer-events="none"/>`;
+        [x, y] = hoverP,
+        tag = opt.bshape === 'square' ? 'rect' : 'circle';
+      let c = g.firstChild;
+      if (!c || g.childNodes.length !== 1 || c.nodeName !== tag || !c.classList || !c.classList.contains('mm-bcur')) {
+        g.innerHTML = '';
+        c = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        c.setAttribute('class', 'mm-bcur');
+        c.setAttribute('fill', 'none');
+        c.setAttribute('stroke', '#34d6c8');
+        c.setAttribute('pointer-events', 'none');
+        g.appendChild(c);
+      }
+      c.setAttribute('stroke-width', w);
+      if (tag === 'rect') {
+        c.setAttribute('x', x - r);
+        c.setAttribute('y', y - r);
+        c.setAttribute('width', 2 * r);
+        c.setAttribute('height', 2 * r);
+      } else {
+        c.setAttribute('cx', x);
+        c.setAttribute('cy', y);
+        c.setAttribute('r', r);
+      }
       return;
     }
     if (draft.t === 'rect') {
@@ -5165,7 +5209,9 @@ const Maps = (() => {
         else delete c.w;
       } else c[ds.mmc] = t.value;
       opt.col[k] = c;
-      if (e.type === 'change' && !$('[data-mmcreset]', root)) tools();
+      const rb = $('[data-mmcreset]', root);
+      if (rb) rb.disabled = false;
+      else if (e.type === 'change') tools();
       return;
     }
     // свои цвета подземелья: пол, стены, фон

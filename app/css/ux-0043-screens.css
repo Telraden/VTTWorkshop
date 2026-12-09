@@ -1,0 +1,591 @@
+/* 0.043a: правки по аудиту интерфейса — screens */
+
+/* «Что нового»: «Все версии» не под крестиком окна */
+.wn-tog {
+  margin-right: 2.6rem;
+}
+@media (max-width: 640px) {
+  .wn-tog {
+    margin-right: 2.6rem;
+  }
+}
+/* сообщение внизу (например, «Тур пропущен»): не закрывает заголовок окна, открытого следом */
+.toast.low {
+  top: auto;
+  bottom: 1.2rem;
+  transform: translateY(160%);
+}
+.toast.low.show {
+  transform: none;
+}
+/* тур: на первом шаге «Назад» видно неактивной */
+.tour-card [data-tour='prev']:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Компендиум: разделы — строка кнопок-фильтров 32px вместо плиток; числа контрастнее */
+.cp-tabs.cp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+}
+.cp-tabs.cp-chips button {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  background: var(--c-panel-2, rgba(255, 255, 255, 0.03));
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.cp-tabs.cp-chips button .i {
+  width: 16px;
+  height: 16px;
+  color: var(--c-accent, #2fb8ff);
+}
+.cp-tabs.cp-chips button small {
+  color: var(--c-text);
+  opacity: 0.85;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(120, 170, 220, 0.14);
+  border-radius: 8px;
+  padding: 0 6px;
+  line-height: 1.4;
+}
+.cp-tabs.cp-chips button.on {
+  color: var(--c-turquoise);
+  border-color: var(--c-turquoise);
+  background: rgba(47, 184, 255, 0.1);
+}
+.cp-tabs.cp-chips button:hover {
+  border-color: var(--c-accent, #2fb8ff);
+  color: var(--c-text);
+}
+@media (max-width: 760px) {
+  .cp-tabs.cp-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+  }
+  .cp-tabs.cp-chips button {
+    flex: none;
+  }
+  .mdl-b.wide .cp {
+    display: flex;
+    flex-direction: column;
+  }
+  .mdl-b.wide .cp .cp-l {
+    flex: none;
+    min-height: auto;
+  }
+  .mdl-b.wide .cp .cp-r {
+    position: static;
+    flex: none;
+  }
+  .cp-r .cp-hint {
+    margin: 0.4rem 0;
+  }
+}
+
+/* «Атрибуты и вторичные» в узком блоке (Макет, свои сетки): колонки переносятся, а не наезжают на соседний блок «Очки» */
+.w.w-gurps\.derived {
+  container-type: inline-size;
+  min-width: 0;
+}
+.blk.g-ad > * {
+  min-width: 0;
+}
+@container (max-width: 720px) {
+  .blk.g-ad {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 1.4rem;
+  }
+  .blk.g-ad > .g-der {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+@container (max-width: 420px) {
+  .blk.g-ad {
+    display: block;
+  }
+}
+
+/* «Создание», итог: невыполненное — кнопка перехода к шагу; «еще не начато» — серым, не зеленым */
+:is(.wz-list, .sumlist) li.todo {
+  color: var(--c-text-2, var(--mu));
+}
+:is(.wz-list, .sumlist) li.todo .i {
+  opacity: 0.8;
+}
+:is(.wz-list, .sumlist) li.bad {
+  list-style: none;
+}
+.wz-fix {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm, 6px);
+  padding: 0.1rem 0.4rem;
+  margin-left: -0.4rem;
+  color: var(--bad);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wz-fix:hover,
+.wz-fix:focus-visible {
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+.wz-fix-go {
+  opacity: 0.7;
+  font-weight: 700;
+}
+/* шаг, на котором еще не были: без зеленой отметки, номер приглушен */
+.wz-s.unseen span {
+  background: transparent;
+  border: 1px dashed var(--c-line, var(--ln));
+}
+
+/* выбор системы: окно компактнее, описание системы видно всегда, сеттинг без пунктирной рамки */
+.mdl-b.syspick {
+  max-width: min(820px, calc(100vw - 24px));
+}
+.mdl-b.syspick .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.mdl-b.syspick .tiles .sys {
+  padding: 0.6rem 0.7rem;
+  row-gap: 0.15rem;
+}
+.mdl-b.syspick .tiles .sys.sub {
+  border-style: solid;
+}
+.mdl-b.syspick .sys-d {
+  grid-column: 2;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--c-text-2, var(--mu));
+  font-weight: 400;
+}
+body.dense .mdl-b.syspick .tiles .sys > svg.i {
+  grid-row: span 2;
+}
+
+/* библиотека «Создания» GURPS: кнопка «i» (описание) в строке; ширина списка не зависит от найденного */
+.g-lib {
+  width: 100%;
+  box-sizing: border-box;
+  scrollbar-gutter: stable;
+}
+.g-buyrow {
+  position: relative;
+}
+.g-buyrow > button:first-child {
+  min-width: 0;
+}
+.g-info {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--c-line, var(--ln));
+  background: var(--c-panel-2, var(--pan2));
+  color: var(--c-turquoise, var(--ac));
+  font:
+    italic 700 0.8rem/1 Georgia,
+    serif;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.g-info:hover,
+.g-info:focus-visible {
+  opacity: 1;
+  border-color: var(--c-turquoise, var(--ac));
+}
+
+/* главная: заголовок страницы для чтения с экрана; «Новый персонаж» и меню «⋯» — только на узком экране */
+.home > h1.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.h-newb,
+.h-morew {
+  display: none;
+}
+.h-morew {
+  position: relative;
+}
+.h-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--c-panel-2, var(--pan2));
+  border: 1px solid var(--c-line-strong, var(--ln));
+  border-radius: var(--r-md, 8px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.h-menu[hidden] {
+  display: none;
+}
+.h-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--c-text, var(--tx));
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.h-menu > button:hover,
+.h-menu > button:focus-visible {
+  background: color-mix(in srgb, var(--c-turquoise, #2fb8ff) 14%, transparent);
+}
+@media (max-width: 700px) {
+  .h-newb {
+    display: inline-flex;
+    order: -1;
+  }
+  .h-morew {
+    display: inline-block;
+  }
+  .h-acts > #imp,
+  .h-acts > #impMany,
+  .h-acts > #bkMake,
+  .h-acts > #bkLoad {
+    display: none;
+  }
+  .h-head {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .h-head > h2 {
+    margin: 0;
+  }
+  .h-acts {
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+}
+/* главная: подпись порядка сортировки целиком */
+.hfilter {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.hfilter #hsort {
+  min-width: 12rem;
+}
+@media (max-width: 760px) {
+  .hfilter {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* шапка листа: портрет 96×96, имя и поля шапки в одну строку — около 120px вместо 220px */
+.tg:not(.editing) .blk.hero {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: center;
+}
+.tg:not(.editing) .blk.hero > .portrait {
+  width: 96px;
+  height: 96px;
+  max-width: 96px;
+  aspect-ratio: auto;
+}
+.tg:not(.editing) .blk.hero > .portrait > span {
+  font-size: 0.85rem;
+  line-height: 1.2;
+  padding: 0 4px;
+}
+.blk.hero > .portrait > span small {
+  display: block;
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.tg:not(.editing) .blk.hero > div:not(.portrait) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1.2rem;
+  min-width: 0;
+}
+.tg:not(.editing) .blk.hero .w-h1 {
+  margin: 0;
+}
+.tg:not(.editing) .blk.hero .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+}
+.tg:not(.editing) .blk.hero .fact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .tg:not(.editing) .blk.hero {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .tg:not(.editing) .blk.hero > .portrait {
+    width: 72px;
+    height: 72px;
+  }
+}
+/* лист GURPS на узком экране: поля шапки не выходят за край */
+div.fact {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.facts {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* закрепленная строка листа (имя, ЕЖ, броски) — в один ряд; броски прокручиваются вбок */
+@media (min-width: 761px) {
+  .shead {
+    flex-wrap: nowrap;
+  }
+  .shead > .sh-nm {
+    flex: none;
+    min-width: 0;
+    max-width: 16rem;
+  }
+  .shead > .sh-rs {
+    flex: none;
+  }
+  .shead > .sh-rl {
+    display: flex;
+    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    justify-content: flex-end;
+  }
+  .shead > .sh-rl > * {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+/* блок «Очки» GURPS — по своему содержимому, а не по высоте соседнего блока */
+.tg:not(.editing) > .w.w-gurps\.points {
+  align-self: start;
+}
+/* боковая колонка листа: только «Токен» и «Лавка» (разделы — вкладками) */
+.srail .srail-sp {
+  display: none;
+}
+/* D&D: «успехи» и «провалы» спасбросков от смерти держатся вместе */
+.d-death .d-dpair {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0.8rem;
+  white-space: nowrap;
+}
+
+/* «Экспорт»: кнопки карточек внизу на одной высоте и одинаковой ширины */
+.ex-tab .sgrid > .sys {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+.ex-tab .sgrid > .sys > small {
+  flex: none;
+}
+.ex-tab .sgrid > .sys > .btn,
+.ex-tab .sgrid > .sys > span.btn {
+  margin-top: auto;
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  min-height: 2rem;
+}
+.ex-tab .sgrid > .sys > .row:last-child {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  width: 100%;
+}
+.ex-tab .sgrid > .sys > .row:last-child > .btn {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 2rem;
+}
+.ex-tab .sgrid > .sys > .chk + .btn,
+.ex-tab .sgrid > .sys > .chk ~ .btn {
+  margin-top: auto;
+}
+
+/* итог «Создания»: значок вместо маркера списка */
+:is(.wz-list, .sumlist) {
+  list-style: none;
+  padding-left: 0;
+}
+:is(.wz-list, .sumlist) > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.12rem 0;
+}
+:is(.wz-list, .sumlist) > li > .i {
+  flex: none;
+  margin-top: 0.2em;
+}
+/* узкий экран: полоса шагов, сводка очков и итог компактнее */
+@media (max-width: 760px) {
+  .wz-steps {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .wz-steps .wz-s {
+    padding: 0.25rem 0.55rem;
+    min-height: 32px;
+    font-size: 0.9rem;
+    gap: 0.4rem;
+  }
+  .wz-steps .wz-s span {
+    width: 1.3rem;
+    height: 1.3rem;
+    font-size: 0.72rem;
+  }
+  .wz-body {
+    padding: 0.6rem 0.65rem;
+  }
+  .wz-body > h2 {
+    font-size: 1.15rem;
+    margin: 0 0 0.3rem;
+  }
+  .wz-body .gp-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3rem 0.7rem;
+    padding: 0.35rem 0.5rem;
+    align-items: center;
+  }
+  .wz-body .gp-left {
+    padding: 0 0.6rem 0 0.2rem;
+  }
+  .wz-body .gp-left b {
+    font-size: 1.4rem;
+  }
+  .wz-body .gp-left small {
+    font-size: 0.7rem;
+  }
+  .wz-body .gp-parts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.15rem 0.5rem;
+  }
+  .wz-body .gp-it small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wz-body .gp-it b {
+    font-size: 0.9rem;
+  }
+  :is(.wz-list, .sumlist) > li {
+    font-size: 0.92rem;
+  }
+}
+@media (max-width: 760px) {
+  .wz-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: stretch;
+  }
+  .wz-foot > .btn,
+  .wz-foot > .wz-end {
+    flex: 1 1 auto;
+  }
+  .wz-foot .wz-end {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .wz-foot .wz-end > .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* шапка листа на 1181–1600 px: кнопки листа значками (как уже на ≤1180), вкладки тоже, «Проверка правил» —
+   значок с числом замечаний (подпись в title и для чтения с экрана остается); у логотипа на листе нет надписи;
+   хвост «до уровня …» у счетчика опыта скрыт; если и так не влезает — строка прокручивается, а не обрезается */
+@media (min-width: 1181px) and (max-width: 1600px) {
+  #topAct .btn.f-ic,
+  #topAct .tab {
+    font-size: 0;
+    gap: 0;
+    padding: 0.4rem 0.55rem;
+  }
+  #topAct .btn.f-ic .i,
+  #topAct .tab .i {
+    width: 20px;
+    height: 20px;
+    margin-right: 0;
+  }
+  #topAct .tab .badge {
+    font-size: 0.8rem;
+    margin-left: 0.15rem;
+  }
+  .top.f-ch #goHome > span {
+    display: none;
+  }
+  #topAct .btn .badge {
+    font-size: 0.8rem;
+  }
+  #topAct .xp-chip > small {
+    display: none;
+  }
+}
+#topAct {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#topAct::-webkit-scrollbar {
+  display: none;
+}
+#topAct > * {
+  flex: none;
+}

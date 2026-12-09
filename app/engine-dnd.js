@@ -107,6 +107,17 @@ const DND = (() => {
   const PB_COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 },
     ARRAY = [15, 14, 13, 12, 10, 8],
     SIZE_RU = { Medium: 'Средний', Small: 'Маленький', Large: 'Большой', Tiny: 'Крошечный' };
+  // покупка характеристик (SRD 5.2.1, Point Cost): цена значений 8–15 по таблице; что вне таблицы — отдельным списком
+  function pbSpent(base) {
+    const out = AB.filter(a => !(Number((base || {})[a]) in PB_COST)),
+      spent = AB.reduce((s, a) => s + (PB_COST[Number((base || {})[a])] ?? 0), 0);
+    return {
+      spent,
+      out,
+      ok: !out.length && spent <= 27,
+      note: out.length ? 'вне таблицы: ' + out.map(a => ABR[a] + ' ' + base[a]).join(', ') : '',
+    };
+  }
   const LIBS = [
     'classes',
     'features',
@@ -704,8 +715,8 @@ const DND = (() => {
     const sum = Object.values(d.bgAsi || {}).reduce((a, n) => a + (Number(n) || 0), 0);
     add(sum === 3, 'bg', `Бонусы предыстории: ${sum} из 3 (+2 и +1 или +1, +1, +1)`);
     if (d.method === 'pointbuy') {
-      const spent = AB.reduce((s, a) => s + (PB_COST[d.base[a]] ?? 99), 0);
-      add(spent <= 27, 'abil', `Покупка характеристик: ${spent} из 27`);
+      const pb = pbSpent(d.base);
+      add(pb.ok, 'abil', `Покупка характеристик: ${pb.spent} из 27${pb.note ? ' (' + pb.note + ')' : ''}`);
     }
     if (d.method === 'array') {
       const v = AB.map(a => Number(d.base[a])).sort((x, y) => y - x);
@@ -1138,6 +1149,7 @@ const DND = (() => {
     tip: () => '',
     ARRAY,
     PB_COST,
+    pbSpent,
     SIZE_RU,
     STEPS,
     cls,
@@ -1386,17 +1398,22 @@ DND.damage = (S, d, n, crit = false) => {
     hp = (d.hp = d.hp || { lost: 0, temp: 0 });
   let dmg = Math.max(0, Number(n) || 0);
   if (!dmg) return;
-  if (K.hp - (hp.lost || 0) <= 0) {
-    const D = (d.death = d.death || { s: 0, f: 0 });
-    D.f = Math.min(3, (D.f || 0) + (crit ? 2 : 1));
-  }
+  const zero = K.hp - (hp.lost || 0) <= 0;
   const tk = Math.min(hp.temp || 0, dmg);
   hp.temp = (hp.temp || 0) - tk;
   dmg -= tk;
-  // мгновенная смерть (SRD 5.2, Instant Death): урон опустил хиты до 0, а остаток не меньше максимума хитов
+  // провал спасброска от смерти — только если урон дошел до хитов (временные хиты все поглотили — провала нет)
+  if (zero && dmg > 0) {
+    const D = (d.death = d.death || { s: 0, f: 0 });
+    // стабилен (три успеха): урон снимает стабильность, спасброски от смерти начинаются заново
+    if ((D.s || 0) >= 3) Object.assign(D, { s: 0, f: 0 });
+    D.f = Math.min(3, (D.f || 0) + (crit ? 2 : 1));
+  }
+  // мгновенная смерть (SRD 5.2, Instant Death): урон опустил хиты до 0, а остаток не меньше максимума хитов;
+  // урон на нуле хитов не меньше максимума хитов — тоже смерть (Damage at 0 Hit Points)
   const left = K.hp - (hp.lost || 0),
     over = dmg - Math.max(0, left);
-  if (left > 0 && over >= K.hp) d.death = { s: 0, f: 3, instant: true };
+  if (over >= K.hp) d.death = { s: 0, f: 3, instant: true };
   hp.lost = Math.min(K.hp, (hp.lost || 0) + dmg);
   return d.death && d.death.instant ? 'dead' : undefined;
 };
@@ -1424,6 +1441,8 @@ DND.strikeList = (S, d) =>
       dmg: String(a.dmg || '').replace(/\s+/g, ''),
       type: a.type || '',
       ranged: !!(a.ranged || (a.range && !a.thrown)),
+      // критическое попадание с этого броска d20 (Improved / Superior Critical)
+      critAt: a.crit || 20,
     };
     // метательное оружие: отдельная строка для броска на дистанцию
     return a.thrown ? [o, { ...o, name: a.name + ' (метание)', ranged: true }] : [o];

@@ -31,6 +31,28 @@ const DMG_RU = {
 };
 export const dmgRu = t => DMG_RU[String(t || '').toLowerCase()] || t || '';
 // способ атаки GURPS в скобках у названия: «Broadsword (Swung)»
+const USE_RU = { swung: 'замах', swing: 'замах', thrust: 'укол', thrown: 'бросок', shooting: 'выстрел', shot: 'выстрел' };
+// русское название атаки для стола, мини-листа и окна персонажа; английское остается в подсказке (en).
+// GURPS и АвПП — словарь системы (names.json, ruName движка GURPS: предмет, затем навык); D&D и PF2e — как в данных.
+export function atkRu(a, S, ruName) {
+  if (a && a.kind === 'gurps' && S && ruName) {
+    const base = ruName(S, 'e', a.item || a.name) || ruName(S, 's', a.item || a.name),
+      use = (String(a.name).match(/\(([^)]*)\)\s*$/) || [])[1] || '',
+      useRu = USE_RU[use.toLowerCase()] || use;
+    if (base) return { ru: base + (useRu ? ` (${useRu})` : ''), en: a.name };
+    // «Punch», «Kick» без скобок: имя без уточнения
+    const bare = String(a.name).replace(/\s*\([^)]*\)\s*$/, '');
+    const b2 = bare !== String(a.name) ? ruName(S, 'e', bare) || ruName(S, 's', bare) : '';
+    if (b2) return { ru: b2 + (useRu ? ` (${useRu})` : ''), en: a.name };
+    if (use && useRu !== use) return { ru: (a.item || bare) + ` (${useRu})`, en: a.name };
+  }
+  return { ru: (a && a.name) || '', en: '' };
+}
+// урон GURPS по-русски для кнопки: «1d-3 cr» → «1к-3 дробящий»
+export const dmgRuShort = raw =>
+  String(raw || '')
+    .replace(/(\d*)d6?(?=[\s+\-×x*]|$)/g, '$1к')
+    .replace(/\s([a-z]+[+-]*)$/i, (m, t) => ' ' + dmgRu(t));
 // номер записи журнала: uid() плюс счетчик — две атаки подряд не получат один номер даже при одинаковом случайном числе
 let recN = 0;
 export const recId = () => uid() + (++recN).toString(36);

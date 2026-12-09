@@ -2,21 +2,23 @@
 // Раздел появляется в блоке «Снаряжение» листа GURPS, только когда у персонажа есть профессия.
 // Рецепты — из описаний предметов сеттинга («Профессия: …, ступень …. Ингредиенты: …») или свои на любой предмет.
 import { G$, reg } from './reg.js';
-import { HTM, esc, uid, toast, clone, rollAny } from './util.js';
+import { HTM, esc, uid, toast, clone, rollAny, crit3, cfail3, ok3 } from './util.js';
 
 const TIERS = [
   ['Ученик', 1],
   ['Подмастерье', 4],
   ['Умелец', 8],
   ['Искусник', 12],
-  ['Мастер', 16],
+  // ступень Мастер пока недоступна (путеводитель 9.2): 16 очков и больше — все еще Искусник, рецепты Мастера не делаются
+  ['Мастер', 16, 'off'],
 ];
+const tierOff = i => !!(TIERS[i] && TIERS[i][2] === 'off');
 const tierOf = pts => {
   let t = -1;
-  TIERS.forEach(([, p], i) => Number(pts) >= p && (t = i));
+  TIERS.forEach(([, p], i) => Number(pts) >= p && !tierOff(i) && (t = i));
   return t;
 };
-const tierName = i => (i >= 0 ? TIERS[i][0] : 'без ступени');
+const tierName = i => (i >= 0 ? TIERS[i][0] + (tierOff(i) ? ' (пока недоступна)' : '') : 'без ступени');
 const tierIdx = n => TIERS.findIndex(([x]) => x.toLowerCase() === String(n || '').toLowerCase());
 // второстепенные профессии — обычные навыки GURPS
 const SECOND = { Кулинария: 'Cooking', 'Первая помощь': 'First Aid', 'Рыбная ловля': 'Fishing', Яды: 'Poisons' };
@@ -151,11 +153,24 @@ const price = (S, it) => {
   return it && it.cur ? n : n * ((((S.lib || {}).setting || {}).rules || {}).money || { perDollar: 1 }).perDollar;
 };
 // множитель цены металла рецепта (rules.grades.materials)
+const grades = S => (((S.lib || {}).setting || {}).rules || {}).grades || {};
 const matMult = (S, m) => {
   if (!m) return 1;
-  const M = ((((S.lib || {}).setting || {}).rules || {}).grades || {}).materials || [];
-  return Number((M.find(x => x.id === m) || {}).mult) || 1;
+  return Number(((grades(S).materials || []).find(x => x.id === m) || {}).mult) || 1;
 };
+// множитель цены качества (rules.grades.quality): у вещей без качества — 1
+const qMult = (S, it, q) => (q && gradable(it) ? Number(((grades(S).quality || []).find(x => x.id === q) || {}).mult) || 1 : 1);
+// цена вещи по рецепту (путеводитель 11.2): цена белого × множитель материала × множитель качества; от нее — материалы и время (11.3)
+const costOf = (S, r, it, q) => price(S, it) * matMult(S, r.mat) * qMult(S, it, q) * outOf(r);
+// качество на ступень хуже (11.6): у белого — серое, если оно есть в таблице и у вещи бывает качество; иначе null — хуже некуда
+const worse = (S, it, q) => {
+  if (q) {
+    const i = QUAL.findIndex(x => x[0] === q);
+    return i > 0 ? QUAL[i - 1][0] : null;
+  }
+  return gradable(it) && !it.fixQ && (grades(S).quality || []).some(x => x.id === 'gray') ? 'gray' : null;
+};
+const qName = (S, q) => (((grades(S).quality || []).find(x => x.id === q) || {}).name || 'Белое').toLowerCase();
 const qty = e => Number(e.qty ?? e.quantity ?? 1) || 1;
 const have = (D, n) => (D.equip || []).filter(e => String(e.name || '').toLowerCase() === n.toLowerCase()).reduce((s, e) => s + qty(e), 0);
 // инструменты профессии (профессия в данных сеттинга: tools — названия предметов): есть любой — берется выбранное качество,
@@ -203,8 +218,8 @@ function html(S, D, c) {
   const row = (r, i) => {
     const p = P.find(x => x.ru === r.prof),
       it = libItem(S, r),
-      s = price(S, it) * matMult(S, r.mat) * outOf(r),
-      ok = p && p.tier >= r.tier,
+      s = costOf(S, r, it, st.q),
+      ok = p && p.tier >= r.tier && !tierOff(r.tier),
       ings = r.ings && r.ings.length ? r.ings : null,
       need = ings
         ? ings
@@ -214,7 +229,7 @@ function html(S, D, c) {
             })
             .join(', ')
         : `<span>материалы на ${coinTxt(s / 2)}</span>`;
-    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s)}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ' disabled title="Ступень профессии ниже ступени рецепта"'}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
+    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s)}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ` disabled title="${tierOff(r.tier) ? 'Ступень Мастер пока недоступна' : 'Ступень профессии ниже ступени рецепта'}"`}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
   };
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
   return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло</summary>
@@ -260,8 +275,7 @@ async function make(S, D, i) {
     P = r && profsOf(S, D).find(x => x.ru === r.prof),
     it = r && libItem(S, r);
   if (!r || !P || !it) return toast('Нет профессии или предмета', 'bad');
-  const ings = r.ings && r.ings.length ? r.ings : null,
-    s = price(S, it) * matMult(S, r.mat) * outOf(r);
+  const ings = r.ings && r.ings.length ? r.ings : null;
   if (ings && !st.buy) {
     const miss = ings.filter(([n, q]) => have(D, n) < q);
     if (miss.length) return toast('Не хватает: ' + miss.map(([n, q]) => `${n} ${have(D, n)}/${q}`).join(', '), 'bad');
@@ -277,6 +291,8 @@ async function make(S, D, i) {
     tk = toolKey(S, D, P.en, it.name),
     tm = TOOLS.find(x => x[0] === tk)[2],
     qm = QUAL[qi][2],
+    // цена с качеством: материалы, время и цена готовой вещи (11.2–11.3)
+    s = costOf(S, r, it, QUAL[qi][0]),
     eff = P.lvl + tm + qm,
     // итог броска GURPS приходит строкой «выпало/цель»
     raw = parseInt(
@@ -292,9 +308,9 @@ async function make(S, D, i) {
       }),
       10
     );
-  const cs = raw <= 4 || (raw === 5 && eff >= 15) || (raw === 6 && eff >= 16),
-    cf = raw === 18 || (raw === 17 && eff <= 15) || raw - eff >= 10,
-    ok = !cf && raw <= eff && raw < 17;
+  const cs = crit3(raw, eff),
+    cf = cfail3(raw, eff),
+    ok = ok3(raw, eff);
   // материалы: свои из инвентаря или покупка за половину цены
   const spend = part => {
     if (ings && !st.buy)
@@ -312,28 +328,31 @@ async function make(S, D, i) {
     // покупные материалы оплачиваются целыми медяками (округление вверх)
     else D.money = Math.max(0, Math.round(((Number(D.money) || 0) - Math.ceil((s / 2) * part * 100 - 1e-6) / 100) * 100) / 100);
   };
-  let q2 = qi,
+  // q2 — id качества готовой вещи ('' — белое), null — вещи нет
+  let q2 = QUAL[qi][0],
     txt;
   if (cf) {
     spend(1);
     txt = 'Критический провал: материалы потеряны.';
     q2 = null;
   } else if (!ok) {
-    if (qi === 0) {
+    // провал (11.6): вещь на ступень хуже (белое → серое); если хуже некуда — пропадает половина материалов
+    const w = up ? worse(S, it, q2) : null;
+    if (w == null) {
       spend(0.5);
       txt = 'Провал: хуже некуда, пропала половина материалов.';
       q2 = null;
     } else {
       spend(1);
-      q2 = qi - 1;
-      txt = `Провал: вещь на ступень хуже — ${QUAL[q2][1].toLowerCase()}.`;
+      q2 = w;
+      txt = `Провал: вещь на ступень хуже — ${qName(S, q2)}.`;
     }
   } else {
     spend(1);
-    if (cs && up) q2 = Math.min(QUAL.length - 1, qi + 1);
+    if (cs && up) q2 = QUAL[Math.min(QUAL.length - 1, qi + 1)][0];
     txt =
       cs && up
-        ? `Критический успех: вещь на ступень лучше — ${QUAL[q2][1].toLowerCase()}.`
+        ? `Критический успех: вещь на ступень лучше — ${qName(S, q2)}.`
         : cs
           ? 'Критический успех: вещь готова.'
           : 'Успех: вещь готова.';
@@ -341,12 +360,12 @@ async function make(S, D, i) {
   if (q2 != null) {
     const G = G$.GURPS4,
       // металл рецепта (медный клеймор) и качество — через Grade.make, как в лавке
-      made = G && G.Grade && ((up && QUAL[q2][0]) || r.mat) ? G.Grade.make(S, it, up ? QUAL[q2][0] : '', r.mat || '') : clone(it),
+      made = G && G.Grade && ((up && q2) || r.mat) ? G.Grade.make(S, it, up ? q2 : '', r.mat || '') : clone(it),
       o = clone(made);
     delete o.src;
     // такая же вещь без качества и металла уже лежит в снаряжении (не в контейнере другого персонажа) — в ту же стопку
     const plain = e => !e.grade || (!e.grade.q && !e.grade.m),
-      same = !(up && QUAL[q2][0]) && !r.mat && (D.equip || []).find(e => e.name === o.name && plain(e) && !e.stored);
+      same = !(up && q2) && !r.mat && (D.equip || []).find(e => e.name === o.name && plain(e) && !e.stored);
     if (same) {
       if (same.qty != null || same.quantity == null) same.qty = qty(same) + outOf(r);
       else same.quantity = qty(same) + outOf(r);
@@ -439,6 +458,8 @@ const Craft = {
   profsOf,
   catalog,
   TIERS,
+  costOf,
+  tierOf,
 };
 reg({ Craft: () => Craft });
 export { Craft };

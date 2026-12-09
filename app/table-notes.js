@@ -8,7 +8,21 @@ function makeNotes(T) {
   const list = () => (TS.sc && TS.sc.notes) || [];
   const layer = () => TS.root && $('.tb-notes', TS.root);
   // булавки по текущему виду карты
+  // замер раскладки (getBoundingClientRect) — в следующем кадре, один раз на кадр: панель стола зовет place() после каждой пересборки,
+  // и немедленный замер заставлял браузер пересчитывать раскладку посреди нее
+  let rq = 0;
   function place() {
+    const L = layer();
+    if (!L || !TS.sc || !TS.cv) return;
+    // нет заметок и нечего стирать — без замеров
+    if (!list().length && !L._key) return;
+    if (rq) return;
+    rq = requestAnimationFrame(() => {
+      rq = 0;
+      placeNow();
+    });
+  }
+  function placeNow() {
     const L = layer();
     if (!L || !TS.sc || !TS.cv) return;
     const N = list().filter(n => !(TS.player && n.gm)),

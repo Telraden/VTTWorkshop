@@ -1364,11 +1364,13 @@ app.whenReady().then(() => {
       return { error: 'скачивание прервалось: ' + err.message };
     }
   });
-  ipcMain.handle('app:installUpdate', (e, file) => {
+  ipcMain.handle('app:installUpdate', async (e, file) => {
     const dir = path.join(app.getPath('temp'), 'vtt-workshop-update');
     file = path.resolve(String(file || ''));
     if (path.dirname(file) !== dir || !/\.exe$/i.test(file) || !fs.existsSync(file)) return { error: 'установщик не найден' };
     // тихая установка поверх (/S): установщик сам закрывает программу и после установки запускает ее снова
+    // сначала все окна дописывают отложенные сохранения (лист, стол, лор), потом установщик закрывает программу
+    await Promise.all([...appWins].filter(w => !w.isDestroyed()).map(w => askFlush(w, 3000, 'close')));
     const { spawn } = require('child_process');
     spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
     setTimeout(() => app.quit(), 300);

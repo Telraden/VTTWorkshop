@@ -1,5 +1,6 @@
 import { G$ } from './reg.js';
 import { GURPS4 } from './engine-gurps.js';
+import { cfail3, ok3, roll3d6 } from './util.js';
 // Бой GURPS для стола: список атак, защиты цели, части тела, единый расчет травмы, тяжелая рана, получение урона
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из engine-gurps.js (tools/split-attach.py): методы дописываются объекту движка.
 // атака по цели на столе: список атак, защита и получение урона
@@ -45,6 +46,8 @@ GURPS4.strikeList = (S, d) => {
         type: ((String(w.damage || '').match(/(pi\+\+|pi\+|pi-|pi|cut|imp|burn|cor|tox|fat|cr)(?![a-z])/i) || [])[1] || 'cr').toLowerCase(),
         mul: Number((String(w.damage || '').match(/\dd(?:[+-]\d+)?x(\d+)/i) || [])[1]) || 1,
         ranged: w.ranged,
+        // огнестрел или луч по навыку (Guns, Gunner, Beam Weapons): не блокируется, щит не помогает (Basic Set, с. 374–375)
+        gun: !!w.gunSk || /\b(Guns|Gunner|Beam Weapons)\b|Огнестрельное оружие|Тяжелое оружие|Лучевое оружие/i.test(w.skillName || ''),
       };
     });
 };
@@ -97,7 +100,7 @@ GURPS4.defOf = (S, d) => {
         ...(d.skills || [])
           .filter(s => /^(Acrobatics|Judo|Акробатика|Дзюдо)$/i.test(s.name || '') && (Number(s.points) || 0) > 0 && !s.tech)
           .map(s => GURPS4.skillLevel(d, s, K).lvl)
-      ) + ((d.traits || []).some(t => /^(Perfect Balance|Идеальное равновесие)/i.test(t.name || '')) ? 4 : 0),
+      ) + (GURPS4.hasTrait(d, 'Perfect Balance') ? 4 : 0),
   };
 };
 
@@ -116,7 +119,10 @@ GURPS4.LOC = {
 
 // Единый расчет травмы (Basic Set: делитель брони и усиленное СП — с. 378 и 47; гибкая броня и тупая травма — с. 379;
 // множители типа урона и устойчивость к травмам — с. 379–380; части тела — с. 398–399; взрыв — с. 414; шок и тяжелая рана — с. 419–420).
-// o: { dmg, type, dr, div, hardened, loc, hp, flex, vuln, tol, half, expl } → { basic, dr, pen, m, inj, blunt, shock, major, crip, kd, fat, note }
+// o: { dmg, type, dr, div, hardened, loc, hp, flex, vuln, tol, half, expl, area, sex } → { basic, dr, pen, m, inj, blunt, shock, major, crip,
+// kd, kdRoll, groinX, fat, note }. area — взрыв, конус или атака по площади (предел рассеянных не действует, с. 380);
+// sex — пол цели ('m', 'f', '' — неизвестен): от него шок и падение при ударе в пах (с. 399).
+// kdRoll — нужен бросок ЗД от падения и оглушения (с. 420): тяжелая рана или удар в голову и жизненно важные органы с шоком
 GURPS4.injury = o => {
   const type = o.type || 'cr',
     hp = Number(o.hp) || 10,
@@ -156,6 +162,8 @@ GURPS4.injury = o => {
   }
   const drEff = div > 1 ? Math.floor(dr / div) : div > 0 && div < 1 ? Math.max(1, Math.round(dr / div)) : dr;
   let pen = Math.max(0, basic - drEff);
+  // пробило ли СП — до сопротивления школе: от этого зависит тупая травма гибкой брони (с. 379)
+  const pen0 = pen;
   // школа урона АвПП (9.3–9.4): сопротивление школе снимает N после СП; слабость умножает прошедший урон; неуязвимость — 0
   if (o.simm) {
     pen = 0;
@@ -186,10 +194,12 @@ GURPS4.injury = o => {
     }
     if (locOk && (loc === 'skull' || loc === 'eye')) m = 4;
     else if (locOk && loc === 'vitals' && pierce) m = 3;
-    else if (loc === 'neck' && (type === 'cr' || type === 'cor')) m = 1.5;
-    else if (loc === 'neck' && type === 'cut') m = 2;
-    else if (loc === 'face' && type === 'cor') m = 1.5;
-    else if ((loc === 'limb' || loc === 'ext') && ['imp', 'pi+', 'pi++'].includes(type)) m = Math.min(m, 1);
+    else if (locOk && loc === 'neck' && (type === 'cr' || type === 'cor')) m = 1.5;
+    else if (locOk && loc === 'neck' && type === 'cut') m = 2;
+    else if (locOk && loc === 'face' && type === 'cor') m = 1.5;
+    if (!locOk && loc !== 'torso') note.push('однородный или рассеянный: часть тела не меняет рану и бросок от падения (с. 400)');
+    // imp, pi+ и pi++ по конечности и кисти или стопе — не больше ×1 (с. 399), у любых целей
+    if ((loc === 'limb' || loc === 'ext') && ['imp', 'pi+', 'pi++'].includes(type)) m = Math.min(m, 1);
   }
   const vuln = Math.max(1, Number(o.vuln) || 1);
   if (vuln > 1) {
@@ -200,14 +210,18 @@ GURPS4.injury = o => {
     blunt = 0,
     crip = false;
   // гибкая броня: урон, который она остановила, все равно бьет — 1 ЕЖ за 5 дробящего или 10 остального
-  if (!pen && o.flex && (type === 'cr' || type === 'cut' || pierce)) {
+  // решает урон, прошедший СП до сопротивления школе АвПП: пробило и школа сняла остаток — тупой травмы нет;
+  // неуязвимого к школе тупая травма тоже не берет
+  if (!pen0 && !o.simm && o.flex && (type === 'cr' || type === 'cut' || pierce)) {
     blunt = Math.floor(Math.min(basic, drEff) / (type === 'cr' ? 5 : 10));
     if (blunt) {
       inj = blunt;
       note.push('гибкая броня: тупая травма без множителя');
     }
   }
-  if (o.tol === 'diffuse') {
+  // взрыв, конус и атака по площади ранят рассеянного как обычно (с. 380)
+  if (o.tol === 'diffuse' && (o.area || Number(o.expl) > 0)) note.push('рассеянный: взрыв или атака по площади — травма без предела');
+  else if (o.tol === 'diffuse') {
     const cap = pierce ? 1 : 2;
     if (inj > cap) {
       inj = cap;
@@ -218,7 +232,17 @@ GURPS4.injury = o => {
     crip = true;
     note.push('рана больше ЕЖ/10: глаз ослеплен');
   }
-  if (loc === 'groin' && type === 'cr') note.push('у мужчин шок от дробящего в пах вдвое (до −8)');
+  // пах (с. 399): мужчине-гуманоиду шок от дробящего вдвое (до −8) и −5 к броску от падения; пол не указан — считается как у мужчины
+  const homD = o.tol === 'homog' || o.tol === 'diffuse',
+    male = loc === 'groin' && !homD && o.sex !== 'f',
+    groinX = male && type === 'cr';
+  if (loc === 'groin' && !homD) {
+    if (o.sex === 'f') note.push('пах: у женщины шок и бросок от падения — как в торс');
+    else
+      note.push(
+        `пах: шок от дробящего вдвое (до −8), бросок от падения −5${o.sex === 'm' ? '' : ' — пол цели не указан, считается как у мужчины'}`
+      );
+  }
   if (loc === 'face' && type === 'cor' && inj > hp / 2)
     note.push(`коррозия в лицо, тяжелая рана: ослеплен ${inj > hp ? 'на оба глаза' : 'один глаз'}`);
   if (loc === 'limb' || loc === 'ext') {
@@ -232,10 +256,22 @@ GURPS4.injury = o => {
     }
   }
   const fat = type === 'fat',
-    shock = fat ? 0 : Math.min(4, hp >= 20 ? Math.floor(inj / Math.floor(hp / 10)) : inj),
+    shock0 = fat ? 0 : hp >= 20 ? Math.floor(inj / Math.floor(hp / 10)) : inj,
+    shock = Math.min(groinX ? 8 : 4, shock0 * (groinX ? 2 : 1)),
     major = !fat && (crip || inj > hp / 2),
-    kd = type === 'tox' ? 0 : ['skull', 'eye'].includes(loc) ? -10 : ['face', 'vitals', 'groin'].includes(loc) ? -5 : 0;
-  return { loc, basic, dr: drEff, pen, m: Math.round(m * 100) / 100, inj, blunt, shock, major, crip, kd, fat, note };
+    // поправка к броску от падения по части тела (с. 399, 420); у однородных и рассеянных ее нет (с. 400)
+    kd =
+      type === 'tox' || homD
+        ? 0
+        : ['skull', 'eye'].includes(loc)
+          ? -10
+          : ['face', 'vitals'].includes(loc) || (loc === 'groin' && male)
+            ? -5
+            : 0,
+    // бросок от падения (с. 420): тяжелая рана или удар в голову (череп, лицо, глаз) и жизненно важные органы с шоком;
+    // однородным и рассеянным (нет мозга и жизненно важных органов) — только тяжелая рана
+    kdRoll = !fat && (major || (!homD && type !== 'tox' && shock0 > 0 && ['skull', 'face', 'eye', 'vitals'].includes(loc)));
+  return { loc, basic, dr: drEff, pen, m: Math.round(m * 100) / 100, inj, blunt, shock, major, crip, kd, kdRoll, groinX, fat, note };
 };
 
 // прежний короткий вызов: урон, тип, СП, часть тела, ЕЖ
@@ -272,19 +308,83 @@ GURPS4.targetProps = (d, loc) => {
   return { flex, tol };
 };
 
-// бросок на тяжелую рану: ЗД с поправкой части тела; провал — оглушен и падает (Basic Set, с. 420)
+// пол цели для удара в пах: 'm', 'f' или '' (не указан) — выбор на кукле брони (c.gender) или поле шапки «Пол»
+GURPS4.sexOf = d => {
+  if (d && (d.gender === 'm' || d.gender === 'f')) return d.gender;
+  const f = ((d && d.facts) || []).find(x => /^пол$/i.test(String(x.k || '').trim())),
+    v = f ? String(f.v || '').trim() : '';
+  return /^(ж|f)/i.test(v) ? 'f' : /^(м|m)/i.test(v) ? 'm' : '';
+};
+// данные листа, если персонаж на движке GURPS (GURPS и АвПП); иначе null — цель считается статистом по полям токена
+GURPS4.gData = ch => {
+  const S = ch && G$.Sys && G$.Sys.now(ch.system);
+  return S && S.engine === 'gurps4' ? ch.data : null;
+};
+// Цель для расчета травмы (GURPS4.injury) — одна сборка для атаки со стола, «Нанести» из чата, взрыва, отбрасывания, тарана
+// и падения: СП на части тела против типа урона, гибкая броня и устойчивость к травмам, ЕЖ, пол. У персонажа — с листа d,
+// у статиста — из полей токена g. sp — боевое заклинание (spell-dmg.js): arm 'none' — броня не защищает, 'nat' — защищает
+// только природная СП; касание, где место удара не важно (Shocking Touch, M26), — в торс.
+// x (необязательно): E — движок системы листа цели (по умолчанию GURPS4; у атаки со стола — движок из ее контекста),
+// hp — уже известный максимум ЕЖ (GURPS4.defOf(...).hpMax — то же, что GURPS4.calc(d).hp)
+GURPS4.injOpts = (g, d, loc, type, sp, x = {}) => {
+  const E = x.E || GURPS4,
+    L = sp && sp.arm === 'none' && sp.k === 'melee' ? 'torso' : loc || 'torso',
+    t = g || {},
+    drArm = d && E.drAt ? E.drAt(d, L, type) : Number(t.dr) || 0,
+    dr = !sp || !sp.arm ? drArm : sp.arm === 'none' ? 0 : d && E.drAt ? E.drAt({ ...d, equip: [] }, L, type) : drArm,
+    P = d && E.targetProps ? E.targetProps(d, L) : { flex: !!t.flex, tol: t.tol || '' };
+  return {
+    loc: L,
+    type,
+    dr,
+    // ЕЖ — то же, что hpMax у GURPS4.defOf и у actorOf(t).hp()
+    hp: !d ? (t.hp || {}).max : 'hp' in x ? x.hp : GURPS4.calc(d).hp,
+    flex: P.flex,
+    tol: t.tol || P.tol,
+    vuln: t.vuln,
+    hardened: t.hard,
+    sex: d ? GURPS4.sexOf(d) : '',
+  };
+};
+// поправка уже посчитанной травмы на пол цели (атака со стола считает травму без пола): женщине в пах — без двойного шока и −5
+GURPS4.bySex = (w, sex) => {
+  if (!w || w.loc !== 'groin' || sex !== 'f') return w;
+  return { ...w, kd: 0, groinX: false };
+};
+// исход броска ЗД от падения и оглушения (Basic Set, с. 420): провал — оглушен и падает; провал на 5 и больше или
+// критический провал (18; 17 при цели 15 и ниже; на 10 больше цели — с. 348) — без сознания
+GURPS4.kdOutcome = (tg, roll) => {
+  const ok = ok3(roll, tg),
+    crit = cfail3(roll, tg),
+    out = !ok && (crit || roll - tg >= 5);
+  return { tg, roll, ok, crit, out, margin: tg - roll };
+};
+// бросок от падения и оглушения персонажа: ЗД с поправкой части тела и болевого порога (Basic Set, с. 420)
+// (имя прежнее: раньше бросок был только при тяжелой ране)
+// болевой порог по английскому или русскому имени черты («Высокий/Низкий болевой порог») — общий поиск GURPS4.hasTrait
 GURPS4.majorWound = (d, kd) => {
   const C = GURPS4.calc(d),
-    hpt = (d.traits || []).some(t => (t.en || t.name) === 'High Pain Threshold')
-      ? 3
-      : (d.traits || []).some(t => (t.en || t.name) === 'Low Pain Threshold')
-        ? -4
-        : 0,
+    hpt = GURPS4.hasTrait(d, 'High Pain Threshold') ? 3 : GURPS4.hasTrait(d, 'Low Pain Threshold') ? -4 : 0,
     tg = C.ht + (kd || 0) + hpt,
-    roll = 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6),
-    ok = roll <= 4 || (roll <= tg && roll < 17);
-  return { tg, roll, ok, hpt };
+    roll = roll3d6();
+  return { ...GURPS4.kdOutcome(tg, roll), hpt };
 };
+// то же для статиста: поле «ЗД цели» (пусто — 10), болевого порога у статиста нет
+GURPS4.kdExtra = (t, kd) => {
+  const roll = roll3d6();
+  return { ...GURPS4.kdOutcome((Number(t.ht) || 10) + (kd || 0), roll), hpt: 0 };
+};
+// итог словами и состояния: провал — «Оглушен» и «Лежит», сильный провал — «Без сознания» (и лежит)
+GURPS4.kdWord = r => (r.ok ? 'устоял' : r.out ? `теряет сознание${r.crit ? ' (критический провал)' : ''}` : 'оглушен и падает');
+GURPS4.kdApply = (h, r) => {
+  if (!h || r.ok) return;
+  if (r.out) put(h, 'unconscious');
+  else put(h, 'stun');
+  put(h, 'prone');
+};
+// заголовок броска: тяжелая рана или удар в голову и жизненно важные органы (с. 420)
+GURPS4.kdWhy = w =>
+  w.major ? `Тяжелая рана${w.crip ? ', конечность искалечена' : ''}` : 'Удар с шоком в голову или жизненно важные органы';
 
 // урон или лечение персонажа; возвращает строки последствий (пороги ЕЖ и ЕУ, состояния).
 // При 0 ЕУ и ниже каждая потерянная ЕУ снимает и 1 ЕЖ; ниже −1×ЕУ ЕУ не падают — дальше идут ЕЖ (Basic Set, с. 426)
@@ -394,8 +494,6 @@ GURPS4.thresholds = K => {
   };
 };
 // ---------- последствия потери ЕЖ и ЕУ (Basic Set, с. 419, 423, 426) ----------
-const d6x3 = () => 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6);
-const ok3 = (r, tg) => r <= 4 || (r <= tg && r < 17);
 const C$ = () => (typeof G$ !== 'undefined' ? G$.Conds : null);
 const has = (h, id) => (h.conds || []).some(c => c && c.id === id && !c.off);
 const put = (h, id) => {
@@ -408,14 +506,16 @@ const drop = (h, id) => {
 };
 // шок (Basic Set, с. 419): −1 за каждую ЕЖ раны (при 20+ ЕЖ — за каждые ЕЖ/10), до −4; Высокий болевой порог — без шока,
 // Низкий — вдвое (до −8); держится до конца следующего хода (acted — цель в этом раунде уже ходила: еще раунд)
-GURPS4.shock = (h, inj, hpMax, traits, acted) => {
-  const tr = n => (traits || []).some(t => (t.en || t.name) === n),
+// mul = 2 — дробящий в пах мужчине: шок вдвое, до −8 (с. 399)
+GURPS4.shock = (h, inj, hpMax, traits, acted, mul) => {
+  const tr = n => GURPS4.hasTrait({ traits }, n),
     per = hpMax >= 20 ? Math.floor(hpMax / 10) : 1,
     lpt = tr('Low Pain Threshold'),
-    add = tr('High Pain Threshold') ? 0 : Math.floor(inj / per) * (lpt ? 2 : 1);
+    dbl = Number(mul) > 1,
+    add = tr('High Pain Threshold') ? 0 : Math.floor(inj / per) * (lpt ? 2 : 1) * (dbl ? 2 : 1);
   if (add <= 0 || !C$() || has(h, 'berserk')) return 0;
   const prev = (h.conds || []).find(c => c && c.id === 'shock'),
-    n = Math.min(lpt ? 8 : 4, (prev ? prev.n || 0 : 0) + add);
+    n = Math.min(lpt || dbl ? 8 : 4, (prev ? prev.n || 0 : 0) + add);
   drop(h, 'shock');
   const x = C$().add('gurps4', h, 'shock');
   x.n = n;
@@ -472,8 +572,8 @@ GURPS4.hpEffects = (h, o) => {
   if (b > 0 && a <= 0) out.push(`0 ЕЖ и ниже: в начале каждого хода — бросок ЗД${rage ? ' +4 (ярость)' : ''}, провал — без сознания`);
   // берсерк: рана больше 1/4 ЕЖ за раз — проверка самоконтроля, провал — ярость (Basic Set, с. 124)
   if (o.cr && !rage && b - a > H / 4) {
-    const r = d6x3(),
-      fail = !(r <= 4 || (r <= o.cr && r < 17));
+    const r = roll3d6(),
+      fail = !ok3(r, o.cr);
     out.push(`Неистовство: рана больше 1/4 ЕЖ — самоконтроль 3d6 = ${r} против ${o.cr} — ${fail ? 'ярость!' : 'сдержался'}`);
     if (fail) {
       put(h, 'berserk');
@@ -492,7 +592,7 @@ GURPS4.hpEffects = (h, o) => {
   const htk = Number(o.htk) || 0;
   for (let k = 1; k <= 4; k++) {
     if (!(b > -k * H && a <= -k * H)) continue;
-    const r = d6x3(),
+    const r = roll3d6(),
       tg = ht + htk,
       ok = ok3(r, tg),
       okBase = ok3(r, ht);
@@ -511,7 +611,7 @@ GURPS4.hpEffects = (h, o) => {
   }
   // «Низкий болевой порог»: рана больше 1 ЕЖ — бросок Воли, чтобы не закричать (описание черты)
   if (o.lpt && b - a > 1 && o.will) {
-    const r = d6x3();
+    const r = roll3d6();
     out.push(`Низкий болевой порог: бросок Воли 3d6 = ${r} против ${o.will} — ${ok3(r, o.will) ? 'сдержался' : 'вскрикнул от боли'}`);
   }
   return out;
@@ -532,9 +632,36 @@ GURPS4.afterHurt = (d, before, opt = {}) => {
     will: K.will,
   });
 };
+// Черта листа по английскому имени — один поиск для правил боя (болевой порог, «Трудно убить», «Мастер оружия»…):
+// en, name и ru записи сверяются и с английским именем, и с русским по словарю names.json (русское издание);
+// уровень и уточнение после имени не мешают («Трудно убить 2», «Weapon Master (Broadsword)»); отключенная черта не считается.
+// d — данные листа или любой объект с traits
+// русские имена черт правил боя — те же, что в names.json: поиск работает и до загрузки словаря библиотеки
+const TRAIT_RU = {
+  'High Pain Threshold': 'Высокий болевой порог',
+  'Low Pain Threshold': 'Низкий болевой порог',
+  'Trained by a Master': 'Ученик мастера',
+  'Weapon Master': 'Мастер оружия',
+  'Perfect Balance': 'Идеальное равновесие',
+  Berserk: 'Неистовство',
+  'Hard to Kill': 'Трудно убить',
+  'Hard to Subdue': 'Трудно лишить сознания',
+  'Combat Reflexes': 'Боевые рефлексы',
+};
+GURPS4.traitOf = (d, en) => {
+  const keys = [en, ((GURPS4.NAMES || {}).t || {})[en], TRAIT_RU[en]].filter(Boolean).map(k => k.toLowerCase()),
+    is = n => {
+      const v = String(n || '')
+        .trim()
+        .toLowerCase();
+      return !!v && keys.some(k => v === k || v.startsWith(k + ' '));
+    };
+  return ((d && d.traits) || []).find(x => x && !x.disabled && [x.en, x.name, x.ru].some(is)) || null;
+};
+GURPS4.hasTrait = (d, en) => !!GURPS4.traitOf(d, en);
 // уровень черты по английскому имени (без уровня — 1, нет черты — 0)
 GURPS4.traitLv = (d, en) => {
-  const t = (d.traits || []).find(x => (x.en || x.name) === en || String(x.en || x.name).startsWith(en + ' '));
+  const t = GURPS4.traitOf(d, en);
   if (!t) return 0;
   return Number(t.levels) || Number((String(t.name).match(/(\d+)\s*$/) || [])[1]) || 1;
 };
@@ -548,13 +675,13 @@ GURPS4.turnChecks = (h, o) => {
   if (a <= 0) {
     const pen = Math.floor(-a / H),
       tg = o.ht - pen + (Number(o.hts) || 0) + (has(h, 'berserk') ? 4 : 0),
-      r = d6x3(),
+      r = roll3d6(),
       ok = ok3(r, tg);
     if (!ok) put(h, 'unconscious');
     out.push(`ЕЖ ${a}: бросок ЗД, чтобы остаться в сознании, 3d6 = ${r} против ${tg} — ${ok ? 'держится' : 'теряет сознание'}`);
   }
   if (o.fp && o.fp.cur <= 0 && !has(h, 'unconscious')) {
-    const r = d6x3(),
+    const r = roll3d6(),
       ok = ok3(r, o.will);
     if (!ok) put(h, 'unconscious');
     out.push(
@@ -571,7 +698,7 @@ GURPS4.stunChecks = (h, o) => {
     ['mstun', o.iq + (o.cr6 ? 6 : 0), 'ошеломления: ИН' + (o.cr6 ? ' +6 (Боевые рефлексы)' : '')],
   ]) {
     if (!has(h, id)) continue;
-    const r = d6x3(),
+    const r = roll3d6(),
       ok = ok3(r, v);
     if (ok) drop(h, id);
     out.push(`Выход из ${n}, 3d6 = ${r} против ${v} — ${ok ? 'пришел в себя' : 'все еще не в себе'}`);
@@ -580,7 +707,8 @@ GURPS4.stunChecks = (h, o) => {
 };
 // число самоконтроля черты «Неистовство» (Berserk) (cr у черты, по умолчанию 12); нет черты — 0
 GURPS4.berserkCR = d => {
-  const t = (d.traits || []).find(x => /^berserk/i.test(x.en || x.name) || /^берсерк/i.test(x.ru || ''));
+  // по общему поиску черт (русское имя по словарю — «Неистовство»); прежнее «Берсерк» в ru тоже узнается
+  const t = GURPS4.traitOf(d, 'Berserk') || (d.traits || []).find(x => x && !x.disabled && /^берсерк/i.test(x.ru || ''));
   return t ? Number(t.cr) || 12 : 0;
 };
 GURPS4.hpSnap = d => {

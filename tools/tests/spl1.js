@@ -83,8 +83,8 @@ const { chromium } = require('playwright');
   const lvl = await mk(8);
   const row = await p.evaluate(() => VTT.SpellCast.rowSpecs(window.__S, __ch, __ch.data.spells[0]));
   ok(
-    'строка заклинания: бросок, энергия, атака',
-    row && row.cast && row.atk && row.rg && row.rg.max === 3,
+    'строка заклинания: бросок, энергия до 3 секунд (Магичность 3 → до 9), атака',
+    row && row.cast && row.atk && row.rg && row.rg.max === 9 && row.rg.sec === 3,
     JSON.stringify(row && row.rg) + ' ур.' + lvl
   );
   ok(

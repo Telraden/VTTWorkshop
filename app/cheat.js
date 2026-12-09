@@ -34,7 +34,9 @@ function bands(f, from, to) {
   return out;
 }
 const tbl = (head, rows) =>
-  `<table class="cs-t"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  `<table class="cs-t"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows
+    .map(r => `<tr>${r.map((c, i) => `<td data-l="${esc(String(head[i] || '').replace(/<[^>]*>/g, ''))}">${c}</td>`).join('')}</tr>`)
+    .join('')}</table>`;
 const conds = eng => {
   const L = G$.Conds.list(eng === 'fate-fom2' ? 'fom2' : eng).filter(c => !/^m-/.test(c.id));
   return (
@@ -79,7 +81,11 @@ const MECH = [
     377,
   ],
   ['Обманная атака', 'За каждые −2 к своему навыку защита цели против этой атаки −1. Итоговый навык не ниже 10.', 369],
-  ['Быстрый удар', 'При Атаке или Тотальной атаке — две атаки готовым оружием, обе с −6; можно по разным целям.', 370],
+  [
+    'Быстрый удар',
+    'При Атаке или Тотальной атаке — две атаки готовым оружием, обе с −6 (с Мастерским обучением или Мастером оружия — −3); можно по разным целям.',
+    370,
+  ],
   [
     'Критический успех и провал',
     'Успех: 3–4 всегда, 5 при навыке 15+, 6 при 16+; в атаке — таблица критических попаданий. Провал: 18 всегда, 17 при навыке до 15, любой бросок на 10 выше навыка.',
@@ -136,6 +142,36 @@ const locs = () =>
   ) +
   '</section>';
 const DIFF = { a: 'Средняя', h: 'Трудная' };
+// заготовки GCS вида «@Combat Skill@» (навык выбирают при покупке техники) — по-русски
+const PH_RU = {
+  'Combat Skill': 'боевой навык',
+  'Weapon Skill': 'навык оружия',
+  'Melee Weapon Skill': 'навык оружия ближнего боя',
+  'Ranged Weapon Skill': 'навык стрелкового оружия',
+  'Thrusting Weapon Skill': 'навык колющего оружия',
+  'Fencing Weapon Skill': 'навык фехтовального оружия',
+  'One-Handed Weapon Skill': 'навык одноручного оружия',
+  'Two-Handed Weapon Skill': 'навык двуручного оружия',
+  'Unarmed Combat Skill': 'навык боя без оружия',
+  'Unarmed Striking Skill': 'навык ударов без оружия',
+  'Unarmed or Weapon Skill': 'навык боя без оружия или навык оружия',
+  'Unarrmed or Weapon Skill': 'навык боя без оружия или навык оружия',
+  'Unarmed or Melee Weapon Skill': 'навык боя без оружия или оружия ближнего боя',
+  'Unarmed or One-Handed Melee Weapon Skill': 'навык боя без оружия или одноручного оружия ближнего боя',
+  'Grappling or Melee Weapon Skill': 'навык захватов или оружия ближнего боя',
+  'Wrestling or Melee Weapon Skill': 'Борьба или навык оружия ближнего боя',
+  'Cloak or Melee Weapon Skill': 'Плащ или навык оружия ближнего боя',
+  'Jitte/Sai or Fencing Weapon Skill': 'Дзитте/Сай или навык фехтовального оружия',
+  'Non-Fencing Melee Combat Skill': 'нефехтовальный навык ближнего боя',
+  'Reach 1 Weapon Skill': 'навык оружия с досягаемостью 1',
+  'Reach 2 Weapon Skill': 'навык оружия с досягаемостью 2',
+  'Reach 3 Weapon Skill': 'навык оружия с досягаемостью 3',
+  Skill: 'навык по выбору',
+  'Ranged Weapon': 'стрелковое оружие',
+  Attack: 'атака',
+  Limb: 'конечность',
+};
+const phRu = n => String(n || '').replace(/@([^@]+)@/g, (m, k) => PH_RU[k.trim()] || 'навык по выбору (' + k.trim() + ')');
 // техники из библиотеки GURPS: по одной строке на имя и навык, от которого техника считается
 function techs() {
   let S = null;
@@ -147,7 +183,9 @@ function techs() {
   const L = (S && S.lib && S.lib.skills) || [],
     N = (S && S.lib && S.lib.names && S.lib.names.s) || {},
     seen = new Set(),
-    rows = [];
+    rows = [],
+    // русское имя техники: словарь, затем перевод названия с уточнением (ruName движка GURPS)
+    ruT = n => N[n] || (G$.GURPS4 && G$.GURPS4.ruName && S ? G$.GURPS4.ruName(S, 's', n) : '') || '';
   for (const t of L) {
     if (!t.tech) continue;
     const base = (t.default && t.default.name) || '',
@@ -156,8 +194,8 @@ function techs() {
     if (seen.has(k)) continue;
     seen.add(k);
     rows.push([
-      `<b>${esc(N[t.name] || t.name)}</b>${N[t.name] ? ` <small class="muted">${esc(t.name)}</small>` : ''}`,
-      esc((N[base] || base) + (sp ? ` (${sp})` : '')) + (t.default && t.default.modifier ? ` ${sg(t.default.modifier)}` : ''),
+      `<b>${esc(phRu(ruT(t.name) || t.name))}</b>${ruT(t.name) || /@/.test(t.name) ? ` <small class="muted">${esc(t.name.replace(/@([^@]+)@/g, '$1'))}</small>` : ''}`,
+      esc((N[base] || phRu(base)) + (sp ? ` (${phRu(sp)})` : '')) + (t.default && t.default.modifier ? ` ${sg(t.default.modifier)}` : ''),
       esc(DIFF[t.difficulty] || t.difficulty || ''),
       t.limit != null ? `до ${sg(t.limit)}` : '—',
       esc(t.reference || ''),
@@ -371,16 +409,24 @@ function fom(S) {
 }
 // система по месту вызова: лист — система персонажа, стол — система сцены или кампании
 function engHere() {
-  const st = G$.state || {};
-  if (st.view === 'char' && st.sys) return st.sys.engine;
-  if (st.view === 'table' && TS.sc) {
-    const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
-      id = TS.sc.csys || (B && B.sys) || '';
+  const st = G$.state || {},
+    onTable = st.view === 'table' || document.body.classList.contains('tb-on');
+  // на столе — система сцены, затем кампании, затем персонажей на сцене (а не открытого где-то листа)
+  if (onTable && TS.sc) {
+    const B = ((TS.sc.camp || (TS.store && TS.store.camp)) && G$.Lore && G$.Lore.book(TS.sc.camp || TS.store.camp)) || null,
+      cnt = {};
+    for (const t of TS.sc.tokens || []) {
+      const ch = t.charId && TS.chars && TS.chars[t.charId];
+      if (ch && ch.system) cnt[ch.system] = (cnt[ch.system] || 0) + 1;
+    }
+    const id = TS.sc.csys || (B && B.sys) || Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
     if (id) {
       const S = G$.Sys.now(id);
       return (S && S.engine) || G$.Conds.eng(id);
     }
+    return '';
   }
+  if (st.view === 'char' && st.sys) return st.sys.engine;
   return '';
 }
 let cur = 'gurps4';
@@ -495,16 +541,31 @@ function mkWin() {
   w.addEventListener('pointerdown', e => {
     const hd = e.target.closest('.qw-h');
     if (!hd || e.button !== 0 || e.target.closest('button, select, input') || innerWidth <= 560) return;
+    // перетаскивание сдвигом (transform) раз в кадр; left/top пишутся один раз в конце — без пересчета раскладки на каждое движение
     const r = w.getBoundingClientRect(),
       ox = e.clientX - r.left,
       oy = e.clientY - r.top;
+    let nx = r.left,
+      ny = r.top,
+      raf = 0;
+    w.classList.add('cs-drag');
     const mv = ev => {
-      w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-      w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
+      nx = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox));
+      ny = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy));
+      if (!raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          w.style.transform = `translate(${Math.round(nx - r.left)}px, ${Math.round(ny - r.top)}px)`;
+        });
     };
     const up = () => {
       window.removeEventListener('pointermove', mv);
       window.removeEventListener('pointerup', up);
+      cancelAnimationFrame(raf);
+      w.style.transform = '';
+      w.style.left = Math.round(nx) + 'px';
+      w.style.top = Math.round(ny) + 'px';
+      w.classList.remove('cs-drag');
       saveGeo();
     };
     window.addEventListener('pointermove', mv);
@@ -555,13 +616,20 @@ function mkWin() {
   });
   return w;
 }
+// кнопка, что открыла шпаргалку: после закрытия фокус возвращается к ней
+let opener = null;
 function close() {
   const w = win();
   if (!w) return;
   saveGeo();
+  const back = w.contains(document.activeElement) || document.activeElement === document.body ? opener : null;
   w.remove();
+  opener = null;
+  if (back && back.isConnected) back.focus();
 }
 async function open(b, e, eng) {
+  const a0 = document.activeElement;
+  if (!win() && a0 && a0 !== document.body) opener = a0;
   cur = eng || engHere() || cur;
   if (!SYS.some(x => x[0] === cur)) cur = 'gurps4';
   // справочник АвПП и техники для раздела GURPS: библиотеки грузятся заранее

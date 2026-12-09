@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, Ammo, Basket, esc, sign, toast } from './util.js';
+import { HTM, Ammo, Basket, esc, sign, toast, roll3d6 } from './util.js';
 import { Pop } from './table-pop.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
@@ -12,11 +12,10 @@ import { makeAmmo } from './attack-ammo.js';
 import { makeTarget } from './attack-target.js';
 import { makeTargetBox } from './attack-tbox.js';
 import { makeLog } from './attack-log.js';
-import { dmgRu, hhmm, recId } from './attack-util.js';
-import { MAN, NO_ATK, d6, xr } from './combat.js';
+import { atkRu, dmgRu, hhmm, recId } from './attack-util.js';
+import { MAN, NO_ATK, xr } from './combat.js';
 // Атака по цели на столе: поправки на цель, боезапас у стола, расчет попадания, защиты и урона по системам, отмена, пересчет FoM2.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола (сцена, персонажи, перерисовка, сохранение).
-const USE_RU = { swung: 'замах', swing: 'замах', thrust: 'укол', thrown: 'бросок', shooting: 'выстрел', shot: 'выстрел' };
 function makeAttack(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
   const blockers = (...a) => T.blockers(...a),
@@ -59,16 +58,7 @@ function makeAttack(T) {
   };
   // русское название атаки для стола; английское остается в подсказке. GURPS — словарь системы (names.json),
   // D&D и PF2e — пока как в данных (движки не отдают перевод оружия)
-  function atkName(a, S) {
-    if (a.kind === 'gurps' && S && GURPS4.ruName) {
-      const base = GURPS4.ruName(S, 'e', a.item || a.name) || GURPS4.ruName(S, 's', a.item || a.name),
-        use = (String(a.name).match(/\(([^)]*)\)\s*$/) || [])[1] || '',
-        useRu = USE_RU[use.toLowerCase()] || use;
-      if (base) return { ru: base + (useRu ? ` (${useRu})` : ''), en: a.name };
-      if (use && useRu !== use) return { ru: (a.item || a.name) + ` (${useRu})`, en: a.name };
-    }
-    return { ru: a.name, en: '' };
-  }
+  const atkName = (a, S) => atkRu(a, S, GURPS4.ruName);
   // остаток хода токена в бою: движение, парирования, блок, отступление (GURPS), удары и множественный штраф (PF2e)
   function turnLine(t, ch) {
     const C = TS.sc.combat;
@@ -170,7 +160,8 @@ function makeAttack(T) {
       const nm = String(a.item || a.name || ''),
         isEq = (ch.data.equip || []).some(e => e.name === nm || e.ru === nm),
         sp = (ch.data.spells || []).find(x => x.name === nm || x.ru === nm),
-        sc = t.tschool || (G$.AvSchools ? G$.AvSchools.schoolOfText((sp || {}).local_notes || (sp || {}).notes || '') : ''),
+        // школа: выбранная вручную, иначе пометка в описании или правило сеттинга (заклинание, выученное позже из библиотеки)
+        sc = t.tschool || (G$.AvSchools ? G$.AvSchools.spellSchool(sp || {}, ch) : ''),
         fx = isEq
           ? null
           : G$.SpellFx.spellFx(sp || { name: a.name, item: a.item }, { school: sc, type: a.type, force: !!sp || !!a.natural });
@@ -289,8 +280,8 @@ function makeAttack(T) {
                 .map(x => x.hit)
             : [],
         foe = gch ? Math.max(GE.calc ? GE.calc(gch.data).dx : 10, ...foeL) : Number(g.fskill) || 10,
-        r1 = d6() + d6() + d6(),
-        r2 = d6() + d6() + d6(),
+        r1 = roll3d6(),
+        r2 = roll3d6(),
         m1 = a.hit + bs - r1,
         m2 = foe - r2,
         n = m1 < 0 ? 0 : m2 < 0 ? m1 : Math.max(0, m1 - m2);

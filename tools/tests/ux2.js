@@ -123,16 +123,18 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
         in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
         w: r.width,
         yes: o.querySelector('[data-ask="1"]').textContent,
-        focus: document.activeElement === o.querySelector('[data-ask="1"]'),
+        focus: document.activeElement === o.querySelector('[data-ask="0"]'),
       };
     });
     ok('подтверждение — свое малое окно у кнопки, в пределах экрана', box.pop && box.in && box.w <= 400, JSON.stringify(box));
-    ok('главная кнопка названа действием («Удалить») и в фокусе', /^Удалить/.test(box.yes) && box.focus, JSON.stringify(box));
+    ok('главная кнопка названа действием («Удалить»), фокус на «Отмена»', /^Удалить/.test(box.yes) && box.focus, JSON.stringify(box));
     await p.keyboard.press('Escape');
     await p.waitForTimeout(300);
     ok('Esc — отказ: окно закрыто, запись в корзине осталась', !(await p.$('.mdl.ask')) && (await p.$('[data-trkill="0"]')));
     await p.click('[data-trkill="0"]');
     await p.waitForSelector('.mdl.ask.ask-ok');
+    // удаление — опасное действие: фокус на «Отмена», Tab — к «Удалить»
+    await p.keyboard.press('Tab');
     await p.keyboard.press('Enter');
     await p.waitForTimeout(600);
     ok('Enter — согласие: удалено навсегда', !(await p.$('#hTrash')) && !(await p.$('.mdl.ask')));

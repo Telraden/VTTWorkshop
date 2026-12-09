@@ -32,7 +32,7 @@ function tourEnd(done) {
   tour.el.remove();
   tour = null;
   G$.Qol.set('tourDone', true);
-  if (done !== undefined) toast(done ? 'Тур пройден. Повторить можно из справки «?»' : 'Тур пропущен. Он есть в справке «?»');
+  if (done !== undefined) toast(done ? 'Тур пройден. Повторить можно из справки «?»' : 'Тур пропущен. Он есть в справке «?»', 'low');
 }
 async function tourStart() {
   if (tour) tourEnd();

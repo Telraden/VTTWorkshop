@@ -387,9 +387,10 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('есть «Бросить всем»', !!(await p.$('[data-tcrollall]')));
     const sides = await p.$eval('[data-tcside]', s => [...s.options].map(o => o.textContent));
     ok('стороны в трекере — Игрок, Враг, Нейтральный', sides.join(',') === 'Игрок,Враг,Нейтральный', sides.join(','));
-    ok('без хода кнопка зовется «Начать с первого»', /Начать с первого/.test(await p.textContent('[data-tcnext]')));
+    // 0.043: «Начать бой» сразу отдает ход первому в очереди; кнопка дальше — «Следующий»
+    ok('«Начать бой» сразу отдает ход первому', !!(await dbg(() => VTT.Table._dbg().sc.combat.active)));
+    ok('после начала кнопка зовется «Следующий»', /Следующий/.test(await p.textContent('[data-tcnext]')));
     await p.click('[data-tcnext]');
-    ok('«Начать с первого» отдает ход первому', !!(await dbg(() => VTT.Table._dbg().sc.combat.active)));
     // общая инициатива одинаковым — настройка ведущего
     await p.check('[data-ts="sharedInit"]');
     await p.waitForTimeout(300);

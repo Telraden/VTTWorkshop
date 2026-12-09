@@ -84,16 +84,19 @@ const { chromium } = require('playwright');
   let m = await hitUntil(() => p.click('.qwin .qw-atk [data-wroll]'));
   ok('окно открыто до отметки цели: цель и атакующий в записи', m.tgt === T[1] && m.atk === T[0], JSON.stringify(m));
   ok('успешная атака: кнопка урона и защиты', m.dmgBtn && m.def, JSON.stringify(m));
-  // «Еще раз» после смены цели: цель новая (теперь — первый токен, атакует второй)
+  // повтор того же броска после смены цели: цель новая (теперь — первый токен, атакует второй)
   await p.evaluate(async t => {
     const { TS } = await import('./table-state.js');
     TS.tgts = [t[0]];
     TS.sel = TS.sc.tokens.find(x => x.id === t[1]);
   }, T);
   m = await hitUntil(() =>
-    p.evaluate(() => document.querySelector('[data-dice="again"]') && document.querySelector('[data-dice="again"]').click())
+    p.evaluate(async () => {
+      const { Dice, rollAny } = await import('./u-dice.js');
+      return Dice.cur && rollAny({ ...Dice.cur.spec, _final: true, _notes: Dice.cur.notes });
+    })
   );
-  ok('«Еще раз»: цель и атакующий текущие, не совпадают', m.tgt === T[0] && m.atk === T[1], JSON.stringify(m));
+  ok('повтор броска: цель и атакующий текущие, не совпадают', m.tgt === T[0] && m.atk === T[1], JSON.stringify(m));
   // ячейка панели старой версии: только бросок под 12 без урона и персонажа
   await p.evaluate(async cid => {
     await VTT.Hotbar.put(5, {

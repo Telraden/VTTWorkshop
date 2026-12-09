@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Dice, esc, icon, rollAny, toast, askOk } from './util.js';
+import { HTM, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './util.js';
 import { partsHTML, LOC_SHORT } from './u-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
@@ -185,7 +185,7 @@ async function add(m, remote) {
     // сетевая игра: своя запись уходит ведущему или игрокам; пришедшая по сети (x.net) обратно не отправляется
     if (api.netChat && !x.net) api.netChat(anonize(x));
   }
-  if (open) draw(true);
+  if (open) append(x);
   document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));
 }
 if (BC)
@@ -234,7 +234,7 @@ function defRow(m) {
   // критическое попадание: защиты нет (так же решает атака со стола)
   if (/критическ\S* (успех|попадание)/i.test(m.verdict || ''))
     return `<div class="ch-act ch-def"><small class="muted">Критическое попадание — без защиты</small></div>`;
-  const o = defOptions(m.tgt, m.atk, m.rng, m.nat, m.dec);
+  const o = defOptions(m.tgt, m.atk, m.rng, m.nat, m.dec, m);
   if (!o) return '';
   // защитные опции (Basic Set, с. 375, 377): отступление — против ближнего боя, нырок — против дальнего, акробатика — с навыком
   const TA = G$.TurnAct,
@@ -303,7 +303,7 @@ function card(m) {
         (m.defended
           ? `<div class="ch-act small muted">Цель защитилась${m.shots > 1 ? ' от всех попаданий' : ''}</div>`
           : m.dmg && !/провал/i.test(m.verdict || '') && !(m.shots > 1 && !m.hits)
-            ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rollhits="${m.shots > 1 ? m.hits : 1}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}">Урон ${esc(m.dmg)}${m.shots > 1 && m.hits > 1 ? ' ×' + m.hits : ''}</button></div>`
+            ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rollhits="${m.shots > 1 ? m.hits : 1}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}"${m.sd ? ` data-rolldsd="${esc(m.sd)}"` : ''}>Урон ${esc(m.dmg)}${m.shots > 1 && m.hits > 1 ? ' ×' + m.hits : ''}</button></div>`
             : '')
       }${defRow(m)}${hurtRow(m)}</li>`;
   // картинка, вставленная из буфера (по мотивам chat-images)
@@ -360,16 +360,16 @@ function draw(keepInput) {
   const vis = Dice.vis || 'open',
     docked = el.classList.contains('ch-dock');
   el.innerHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
-    <button type="button" class="x" data-chact="save" title="Сохранить ленту в текстовый файл">${icon('u-download')}</button>\
-    <button type="button" class="x" data-chact="clear" title="Очистить ленту">${icon('delete')}</button>\
-    ${docked ? '' : '<button type="button" class="x" data-chact="close" title="Закрыть чат">×</button>'}</div>\
-    <ul class="ch-log">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Наберите /помощь, чтобы увидеть команды.</li>'}</ul>\
+    <button type="button" class="x" data-chact="save" title="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
+    <button type="button" class="x" data-chact="clear" title="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
+    ${docked ? '' : '<button type="button" class="x" data-chact="close" title="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
+    <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Наберите /помощь, чтобы увидеть команды.</li>'}</ul>\
     <div class="ch-mode" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
       ([k, n, ic, t]) =>
         `<button type="button" role="radio" aria-checked="${vis === k}" class="ch-mb${vis === k ? ' on' : ''}" data-chvis="${k}" title="${esc(t)}">${icon(ic)}<span>${n}</span></button>`
     ).join('')}</div>\
-    <div class="ch-in"><select data-chspk="1" title="От чьего имени сообщение">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>\
-    <textarea data-chin="1" rows="2" placeholder="Сообщение или команда: /r 2d6+1, /gr 1d20, /помощь. Enter — отправить, Shift+Enter — новая строка">${esc(val)}</textarea></div>`;
+    <div class="ch-in"><select data-chspk="1" title="От чьего имени сообщение" aria-label="От чьего имени">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>\
+    <textarea data-chin="1" rows="2" aria-label="Сообщение или команда" placeholder="Сообщение или команда: /r 2d6+1, /gr 1d20, /помощь. Enter — отправить, Shift+Enter — новая строка">${esc(val)}</textarea></div>`;
   const log = el.querySelector('.ch-log');
   log.scrollTop = log.scrollHeight;
   if (had) {
@@ -377,6 +377,18 @@ function draw(keepInput) {
     t.focus();
     t.setSelectionRange(t.value.length, t.value.length);
   }
+}
+// новая запись: одна карточка в конец ленты вместо перерисовки всех 500; самые старые сверх MAX уходят сверху
+function append(x) {
+  const el = document.getElementById('chat'),
+    log = el && el.querySelector('.ch-log');
+  if (!log) return draw(true);
+  log.querySelectorAll(':scope > li:not([data-chmsg])').forEach(li => li.remove());
+  log.insertAdjacentHTML('beforeend', card(x));
+  let n = log.children.length - msgs.length;
+  while (n-- > 0 && log.firstElementChild) log.firstElementChild.remove();
+  // как и при полной перерисовке, лента прокручивается к новой записи
+  log.scrollTop = log.scrollHeight;
 }
 async function toggle(force) {
   const el = panel();
@@ -507,6 +519,9 @@ document.addEventListener('vtt-roll', e => {
           nat: r.nat ? 1 : 0,
         }
       : {}),
+    // огнестрел или луч и боевое заклинание (dmg-apply.js: защиты и травма)
+    ...(r.gun ? { gun: 1 } : {}),
+    ...(r.sd ? { sd: String(r.sd).slice(0, 60) } : {}),
     ...(Array.isArray(r.mods) && r.mods.length
       ? { base: Number(r.base) || 0, mods: r.mods.slice(0, 12).map(x => ({ n: String(x.n).slice(0, 40), v: Number(x.v) || 0 })) }
       : {}),
@@ -523,7 +538,7 @@ document.addEventListener('click', e => {
   if (db) {
     const row = db.closest('[data-chdefm]'),
       m = row && (msgs || []).find(x => x.id === row.dataset.chdefm),
-      o = m && defOptions(m.tgt, m.atk, m.rng, m.nat, m.dec),
+      o = m && defOptions(m.tgt, m.atk, m.rng, m.nat, m.dec, m),
       k = db.dataset.chdef;
     if (!o || o.D[k] == null || o.why[k]) return;
     // защитные опции и учет за ход
@@ -547,17 +562,20 @@ document.addEventListener('click', e => {
     if (on('acro') && k === 'dodge' && o.ch && G$.GURPS4) {
       const s = (o.ch.data.skills || []).find(x => /^acrobatics/i.test(x.en || x.name)),
         lv = s ? G$.GURPS4.skillLevel(o.ch.data, s).lvl : 0,
-        r = 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6),
-        okA = r <= 4 || (r <= lv && r < 17);
+        r = roll3d6(),
+        okA = ok3(r, lv);
       tgD += okA ? 2 : -2;
       bonus.push(`акробатика 3d6 = ${r} против ${lv}: ${okA ? '+2' : '−2'}`);
       if (TA) TA.count(o.g, 'acro');
     }
     if (TA && (k === 'parry' || k === 'block')) TA.count(o.g, k);
     if (o.ch) api.charSave(o.ch);
-    // финт израсходован этой защитой
-    if (o.feint && o.g) {
-      delete o.g.feint;
+    // финт израсходован этой защитой (в бою по ходам — до конца хода финтовавшего, turn-act.js);
+    // активная защита сбивает прицеливание защищающегося (Basic Set, с. 364)
+    if (o.g && (o.feint || o.g.aimAt)) {
+      if (o.feint && TA) TA.feintUse(o.g);
+      else if (o.feint) delete o.g.feint;
+      delete o.g.aimAt;
       if (G$.Table && G$.Table.kit && G$.Table.kit.save) G$.Table.kit.save();
     }
     rollAny({
@@ -596,6 +614,7 @@ document.addEventListener('click', e => {
         rolldmgt: String(m.title || '').replace(/: атака$/, ''),
         rolldloc: m.dloc || '',
         rolldatk: m.atk || '',
+        ...(m.sd ? { rolldsd: m.sd } : {}),
       });
       document.body.appendChild(b);
       setTimeout(() => {

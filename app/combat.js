@@ -38,7 +38,8 @@ const MAN = {
   aoa_strong: ['Тотальная атака: мощная', 'half', 'none', '+2 к урону или +1 за кубик'],
   aoa_double: ['Тотальная атака: двойная', 'half', 'none', 'две атаки по одной цели'],
   aoa_feint: ['Тотальная атака: финт', 'half', 'none', 'финт и атака'],
-  aoa_supp: ['Тотальная атака: огонь на подавление', 'half', 'none', 'очередь по зоне'],
+  // огонь на подавление занимает весь ход, больше ничего (с. 409)
+  aoa_supp: ['Тотальная атака: огонь на подавление', 'none', 'none', 'очередь по зоне'],
   move_attack: ['Движение и атака', 'full', 'noparry', '−4 к попаданию, итог не выше 9 (дальний бой −2 или штраф громоздкости)'],
   aod_dodge: ['Тотальная защита: уклонение', 'half', 'any', '+2 к уклонению'],
   aod_parry: ['Тотальная защита: парирование', 'step', 'any', '+2 к парированию'],
@@ -54,8 +55,13 @@ const manText = k => [MOVE_RU[MAN[k][1]], DEF_RU[MAN[k][2]], MAN[k][3]].filter(B
 // сколько ярдов можно пройти при маневре: шаг — десятая часть хода, не меньше ярда (Basic Set, с. 363)
 const manYards = (k, mv) =>
   ({ none: 0, step: Math.max(1, Math.ceil(mv / 10)), half: Math.floor(mv / 2), full: mv })[MAN[k] ? MAN[k][1] : ''];
-// бонус за число выстрелов (Basic Set, с. 373)
-const rofBonus = n => (n >= 50 ? 6 : n >= 25 ? 5 : n >= 17 ? 4 : n >= 13 ? 3 : n >= 9 ? 2 : n >= 5 ? 1 : 0);
+// бонус за число выстрелов (Basic Set, с. 373, 548): 50–99 +6, дальше +1 за каждое удвоение — 100–199 +7, 200–399 +8…
+const rofBonus = n => {
+  if (n < 50) return n >= 25 ? 5 : n >= 17 ? 4 : n >= 13 ? 3 : n >= 9 ? 2 : n >= 5 ? 1 : 0;
+  let b = 6;
+  for (let k = 100; n >= k; k *= 2) b++;
+  return b;
+};
 const manSel = (q, attr) =>
   HTM`<select ${attr}>${Object.entries(MAN)
     .map(([k, v]) => `<option value="${k}"${(q.man || '') === k ? ' selected' : ''} title="${esc(manText(k))}">${v[0]}</option>`)
@@ -129,6 +135,9 @@ const randPart = r =>
                       ? 'foot'
                       : 'neck';
 const PART_LOC = { leg: 'limb', arm: 'limb', hand: 'ext', foot: 'ext' };
+// поза цели (лежит, на коленях, сидит): лишние −2 стрелку только по торсу, паху и ногам (Basic Set, с. 548, 551);
+// выбранная часть «рука или нога» (limb) считается ногой, из случайной таблицы (randPart) — только нога
+const postOn = loc => ['torso', 'vitals', 'groin', 'limb', 'leg'].includes(loc || 'torso');
 // что закрывает укрытие токена: низкое — ноги, стопы и пах закрыты, торс наполовину (Basic Set, с. 407: попадание в торс на 4–6 по 1d уходит в укрытие, расчет в attack.js); по грудь — торс закрыт целиком (это деление наше)
 const FRAG_COVER = { low: ['leg', 'foot', 'groin'], high: ['leg', 'foot', 'groin', 'torso'] };
 // осколки (Basic Set, с. 414): «4d cr ex [2d cut]» → кубики осколочного урона; радиус поражения — 5 ярдов на кубик
@@ -210,6 +219,7 @@ export {
   manSel,
   manText,
   manYards,
+  postOn,
   randLoc,
   randPart,
   rangeModBy,

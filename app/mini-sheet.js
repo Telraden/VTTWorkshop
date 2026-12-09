@@ -109,6 +109,16 @@ function makeMini(T) {
           )}${x.undone ? '<small class="muted">отменено</small>' : x.id ? `<button type="button" class="btn ghost sm" data-tundo="${esc(x.id)}">Отменить</button>` : ''}</li>`
     ).join('')}</ul>`;
   }
+  // шапка окна персонажа (quick.js head) делится на верх (имя, маневр, ресурсы) и кнопки бросков (.sh-rl)
+  function splitHead(html) {
+    if (!html) return ['', ''];
+    const tp = document.createElement('template');
+    tp.innerHTML = html;
+    const rl = tp.content.querySelector('.sh-rl');
+    if (!rl || !rl.children.length) return [html, ''];
+    rl.remove();
+    return [tp.innerHTML, rl.outerHTML];
+  }
   async function sheetHTML(t, ch, m) {
     const P = T.tokParts(t),
       redraw = () => refresh(true);
@@ -120,11 +130,16 @@ function makeMini(T) {
       return HTM`<p class="small muted">Полный лист открывается вкладкой рядом со столом или отдельным окном.</p>\
         <div class="row gap"><button type="button" class="btn sm" data-mnsfull="tab">${icon('sheet')}Открыть вкладкой</button><button type="button" class="btn ghost sm" data-mnsfull="win">${icon('u-window-detach')}Отдельным окном</button></div>`;
     const Q = G$.Quick,
-      head = Q && Q.embHead ? await Q.embHead(ch.id, redraw) : '',
-      tbl = `<div class="mns-tbl">${P.conds}${P.tgt}${P.use}${P.give}${P.fom}</div>`;
-    if (m === 'compact') return `<div class="mns-q mns-head">${head}</div>${tbl}`;
+      h0 = Q && Q.embHead ? await Q.embHead(ch.id, redraw) : '',
+      // шапка: имя, маневр, ЕЖ/ЕУ; кнопки бросков (атрибуты, чувства, уклонение) — ниже цели и атаки
+      [head, rolls] = splitHead(h0),
+      top = `<div class="mns-q mns-head">${head}</div><div class="mns-tbl">${P.tgt}${P.conds}</div>${
+        rolls ? `<div class="mns-q mns-rolls">${rolls}</div>` : ''
+      }`,
+      tbl = `<div class="mns-tbl">${P.use}${P.give}${P.fom}</div>`;
+    if (m === 'compact') return top + tbl;
     const body = Q && Q.embBody ? await Q.embBody(ch.id, redraw, false) : '';
-    return `<div class="mns-q mns-head">${head}</div>${tbl}<div class="mns-q q-body">${body}</div><div class="mns-tbl">${logHTML(t)}</div>`;
+    return `${top}${tbl}<div class="mns-q q-body">${body}</div><div class="mns-tbl">${logHTML(t)}</div>`;
   }
   async function render() {
     const t = tok();
@@ -148,14 +163,15 @@ function makeMini(T) {
             ([k, n]) =>
               `<button type="button" role="tab" class="tkc-tab${W.tab === k ? ' on' : ''}" aria-selected="${W.tab === k}" data-mnstab="${k}">${n}</button>`
           )
-          .join('') +
-        (W.tab === 'sheet' && ch
-          ? `<span class="sp"></span><span class="mns-modes" role="group" aria-label="Вид листа">${MODES.map(
-              ([k, n, tip]) =>
-                `<button type="button" class="mns-m${m === k ? ' on' : ''}" data-mnsmode="${k}" title="${esc(tip)}" aria-pressed="${m === k}">${n}</button>`
-            ).join('')}</span>`
-          : '')
+          .join('')
       : '<button type="button" role="tab" class="tkc-tab on" aria-selected="true">Описание</button>';
+    // вид листа — маленький переключатель в шапке окна (одна строка вкладок вместо двух)
+    el.querySelector('.mns-hm').innerHTML =
+      own && W.tab === 'sheet' && ch
+        ? `<select class="mns-msel" data-mnsmodesel="1" aria-label="Вид листа" title="${esc(MODES.find(x => x[0] === m)[2])}">${MODES.map(
+            ([k, n]) => `<option value="${k}"${m === k ? ' selected' : ''}>${n}</option>`
+          ).join('')}</select>`
+        : '';
     const html = W.tab === 'desc' || !own ? descHTML(t, ch) : await sheetHTML(t, ch, m);
     // пока считали, окно закрыли или перерисовали еще раз
     if (!W || W.el !== el || seq !== W.seq) return;
@@ -212,20 +228,63 @@ function makeMini(T) {
           [r.left - 20, r.top - 12 - h],
         ],
         others = R ? TS.sc.tokens.filter(q => q !== t && !q.hidden).map(R) : [],
+        // открытое круговое меню токена (с колонками и полосками вокруг) окно тоже не закрывает
+        hudEl = document.querySelector('.tb-hud'),
+        hud = hudEl && T.hud && T.hud.hudBox ? T.hud.hudBox(hudEl) : null,
         over = (a, b) =>
           Math.max(0, Math.min(a.r, b.right) - Math.max(a.l, b.left)) * Math.max(0, Math.min(a.b, b.bottom) - Math.max(a.t, b.top));
       let best = null;
+      // меню открыто — еще места по его краям
+      if (hud)
+        cand.push(
+          [hud.right + 4, r.top - 20],
+          [hud.left - 4 - w, r.top - 20],
+          [r.left - 20, hud.bottom + 4],
+          [r.left - 20, hud.top - 4 - h]
+        );
       for (const c of cand) {
         const [cx, cy] = clamp(c),
           box = { l: cx, t: cy, r: cx + w, b: cy + h },
           // сам токен окно не закрывает никогда; чужие — чем меньше, тем лучше; сдвиг от желаемого места — небольшой штраф
-          cost = over(box, r) * 1000 + others.reduce((s, o) => s + over(box, o), 0) + Math.hypot(cx - c[0], cy - c[1]) * 2;
+          cost =
+            over(box, r) * 1000 +
+            (hud ? over(box, hud) * 500 : 0) +
+            others.reduce((s, o) => s + over(box, o), 0) +
+            Math.hypot(cx - c[0], cy - c[1]) * 2;
         if (!best || cost < best[2]) best = [cx, cy, cost];
       }
       [x, y] = best;
     }
     el.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x))) + 'px';
     el.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, y))) + 'px';
+  }
+  // круговое меню токена (table-hud.js) легло на окно: окно встает туда, где меню и токен не закрыты
+  function avoid(box, t) {
+    if (!W) return;
+    const el = W.el,
+      r = el.getBoundingClientRect(),
+      over = (a, b) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+        Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    if (!over(r, box)) return;
+    const w = r.width,
+      h = r.height,
+      clamp = ([cx, cy]) => [Math.max(8, Math.min(innerWidth - w - 8, cx)), Math.max(8, Math.min(innerHeight - h - 8, cy))],
+      cand = [
+        [box.right + 8, r.top],
+        [box.left - 8 - w, r.top],
+        [r.left, box.bottom + 8],
+        [r.left, box.top - 8 - h],
+      ];
+    let best = null;
+    for (const c of cand) {
+      const [cx, cy] = clamp(c),
+        cost = over({ left: cx, top: cy, right: cx + w, bottom: cy + h }, box) * 100 + Math.hypot(cx - r.left, cy - r.top);
+      if (!best || cost < best[2]) best = [cx, cy, cost];
+    }
+    el.style.left = Math.round(best[0]) + 'px';
+    el.style.top = Math.round(best[1]) + 'px';
+    void t;
   }
   // нажатие в поле стола: на время разбора выбран токен окна
   async function run(fn) {
@@ -248,6 +307,10 @@ function makeMini(T) {
       if (inTbl(e)) run(() => T.onField(e, false));
     });
     el.addEventListener('change', e => {
+      if (e.target.dataset && e.target.dataset.mnsmodesel) {
+        sv(MKEY, e.target.value);
+        return void render();
+      }
       if (inTbl(e)) return void run(() => T.onField(e, true)).then(() => refresh(true));
       // часть тела для атак в теле окна персонажа — как в окне персонажа (Quick)
     });
@@ -298,7 +361,7 @@ function makeMini(T) {
     });
     el.addEventListener('pointerdown', () => (el.style.zIndex = '58'));
     el.querySelector('.mns-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
+      if (e.button !== 0 || e.target.closest('button, select')) return;
       e.preventDefault();
       const r = el.getBoundingClientRect(),
         dx = e.clientX - r.left,
@@ -338,7 +401,7 @@ function makeMini(T) {
       el.setAttribute('aria-label', 'Мини-лист');
       el.style.width = Math.min(innerWidth - 16, Math.max(280, M.w || 380)) + 'px';
       el.style.height = Math.min(innerHeight - 16, Math.max(220, M.h || 520)) + 'px';
-      el.innerHTML = HTM`<header class="mns-h"><span class="qw-pic mns-pic"></span><b class="mns-nm"></b><span class="mns-cls"></span><span class="sp"></span>\
+      el.innerHTML = HTM`<header class="mns-h"><span class="qw-pic mns-pic"></span><b class="mns-nm"></b><span class="mns-cls"></span><span class="sp"></span><span class="mns-hm"></span>\
         <button type="button" class="x" data-mnsx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <div class="mns-tabs tkc-tabs" role="tablist" aria-label="Мини-лист"></div><div class="mns-b"></div><footer class="mns-f row gap"></footer>`;
       document.body.appendChild(el);
@@ -369,7 +432,24 @@ function makeMini(T) {
     cancelAnimationFrame(rq);
     rq = requestAnimationFrame(() => {
       rq = 0;
-      if (W) render();
+      if (!W) return;
+      // выбор на столе сменился (правый щелчок, клавиатура, список токенов): окно переходит к выбранному токену
+      const s = TS.sel;
+      if (
+        s &&
+        s.id !== W.tid &&
+        TS.sc &&
+        TS.sc.tokens.includes(s) &&
+        !s.prop &&
+        !s.ground &&
+        !s.party &&
+        (!TS.player || s.charId || netOwn(s))
+      ) {
+        W.tid = s.id;
+        W.tab = 'sheet';
+        if (!W.moved) place(s);
+      }
+      render();
     });
   }
   bus.on('sceneEnter', d => {
@@ -384,6 +464,7 @@ function makeMini(T) {
   const Mini = {
     open,
     close,
+    avoid,
     refresh,
     mode,
     campMode,

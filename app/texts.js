@@ -126,8 +126,8 @@ const Texts = (() => {
         ]
           .map(([k, l]) => `<button type="button" data-cmd="${k}">${l}</button>`)
           .join('')}<span class="sp">\
-      </span><button type="button" data-act="hist">История${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
-      <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check">Проверить</button>\
+      </span><button type="button" data-act="hist" title="Прежние версии раздела: посмотреть и вернуть">Версии${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
+      <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check" title="Проверить текст раздела: двойные пробелы, дефис вместо тире, латиница в русских словах, повторы слов и предложений, слова-паразиты, годы и возрасты">Проверить</button>\
       </div>
         <div class="tx-ed" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
         <div class="tx-stat muted">\
@@ -293,7 +293,7 @@ const Texts = (() => {
         const box = $('.tx-checks', root);
         const H = t.hist || [];
         box.innerHTML =
-          `<h3>История раздела «${esc(t.title)}»</h3>` +
+          `<h3>Версии раздела «${esc(t.title)}»</h3>` +
           (H.length
             ? HTM`<ul class="hist">${H.map(
                 (x, i) =>

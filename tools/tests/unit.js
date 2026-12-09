@@ -614,7 +614,7 @@ b`,
         [d.skills[0].specialization, d.traits.filter(t => t.tpl === 'race').length, P.start, P.earned],
         ['Small Arms', 2, 150, 110]
       );
-      eq('GURPS: СЛ и ЕЖ дешевле на 10% при размере +1 (60 → 54, 8 → 7)', P.view.attrs, 61);
+      eq('GURPS: СЛ и ЕЖ дешевле на 10% при размере +1 (60 → 54, 8 → 7,2 → 8: цена округляется вверх, B9)', P.view.attrs, 62);
       eq('GURPS: расовые причуды не входят в предел причуд', [P.view.quirk, P.quirkRace], [-1, -1]);
     }
     // описания и значки черт GURPS
@@ -672,7 +672,7 @@ b`,
       eq(
         'GURPS: под русским названием стоит английское',
         GURPS4.nameHtml(G, 'p', { name: 'Fireball' }),
-        '<span class="nm2"><span>Огненный шар</span><small>Fireball</small></span>'
+        '<span class="nm2"><span>Огненный шар</span><small lang="en">Fireball</small></span>'
       );
       eq(
         'GURPS: описания есть у техник Basic Set и Martial Arts (29 + 86) и заклинаний Basic Set',
@@ -765,6 +765,37 @@ b`,
     api.kvSet = set0;
     return out;
   });
+  // сетевые списки записаны и в главном процессе, и в окне: цвета игроков, разрешения, поля правок токена со стола игрока
+  {
+    const fs = require('fs'),
+      path = require('path'),
+      R = f => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8'),
+      lit = (src, re) => {
+        const m = src.match(re);
+        return m ? Function('return ' + m[1])() : null;
+      },
+      // пустой список — значит, объявление не нашлось (переименовано или перенесено): тоже ошибка
+      eq = (name, got, want) => res.push({ name, ok: !!(got && got.length) && JSON.stringify(got) === JSON.stringify(want), got, want }),
+      main = R('net-main.js'),
+      net = R('app/net.js'),
+      tbl = R('app/table.js'),
+      srt = a => [...(a || [])].sort();
+    eq(
+      'Сеть: цвета игроков в net-main.js и net.js совпадают',
+      lit(main, /\nconst COLORS = (\[[^\]]*\]);/),
+      (lit(net, /\nconst COLORS = (\[[\s\S]*?\n\]);/) || []).map(x => x[0])
+    );
+    eq(
+      'Сеть: разрешения в net-main.js и net.js совпадают',
+      srt(Object.keys(lit(main, /\n {2}const PERMS = (\{[^}]*\});/) || {})),
+      srt((lit(net, /\nconst PERMS = (\[[\s\S]*?\n\]);/) || []).map(x => x[0]))
+    );
+    eq(
+      'Сеть: поля правок токена в table.js (NET_FIELDS) = net.js (PATCH_FIELDS) + место, имя и картинка',
+      srt(lit(tbl, /\n {2}const NET_FIELDS = (\[[\s\S]*?\n {2}\]);/)),
+      srt([...(lit(net, /\nconst PATCH_FIELDS = (\[[\s\S]*?\n\]);/) || []), 'x', 'y', 'name', 'img'])
+    );
+  }
   let bad = 0;
   for (const r of res) {
     if (!r.ok) {

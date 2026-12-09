@@ -32,8 +32,8 @@ function makeSide(T) {
   // портреты для списка персонажей: список с диска их не несет — читаются один раз
   const pics = new Map();
   function html() {
-    return HTM`<aside class="tb-side" aria-label="Боковая панель стола"><nav class="tb-tabs" role="tablist">${TABS.filter(([k]) =>
-      TS.netp ? NETP_TABS.has(k) : !TS.player || PLAYER_TABS.has(k)
+    return HTM`<aside class="tb-side" aria-label="Боковая панель стола"><button type="button" class="tb-grip" data-tgrip="1" title="Потяни, чтобы поменять высоту панели; щелчок — ниже или выше" aria-label="Высота нижней панели"><span></span></button><nav class="tb-tabs" role="tablist">${TABS.filter(
+      ([k]) => (TS.netp ? NETP_TABS.has(k) : !TS.player || PLAYER_TABS.has(k))
     )
       .map(
         ([k, n, ic]) =>
@@ -74,6 +74,7 @@ function makeSide(T) {
     const tb = TS.root && $('.tb', TS.root);
     if (!tb) return;
     tb.classList.toggle('no-r', !ui.right);
+    if (ui.sheetH) tb.style.setProperty('--sheet-h', ui.sheetH + '%');
     $$('[data-ttab]', TS.root).forEach(b => {
       const on = b.dataset.ttab === ui.tab;
       b.classList.toggle('on', on);
@@ -284,7 +285,7 @@ function makeSide(T) {
     const gm = TS.player
       ? ''
       : HTM`<div class="tb-gmm"><div class="tb-gmv"><b>VTT Workshop</b><small class="muted">версия ${esc((G$.APP && G$.APP.version) || '')}</small></div>
-        <h4>Настройки</h4><div class="tb-gmb">${gb('app', 'u-settings', 'Настройки приложения', 'Тема, шрифты, броски, клавиши, папка данных')}${gb('cal', 'u-timeline', 'Календарь кампании', 'Месяцы, дни недели, праздники, високосный день, эра')}${gb('net', 'u-party', 'Игроки и приглашение', 'Сетевая игра: адрес для игроков, разрешения')}${gb('home', 'u-characters', 'На главную', 'Список персонажей и кампаний')}</div>
+        <h4>Настройки</h4><div class="tb-gmb">${gb('app', 'u-settings', 'Настройки приложения', 'Тема, шрифты, броски, клавиши, папка данных')}${gb('cal', 'u-timeline', 'Календарь кампании', 'Месяцы, дни недели, праздники, високосный день, эра')}${gb('net', 'u-party', 'Игроки и приглашение', 'Сетевая игра: адрес для игроков, разрешения')}${gb('home', 'u-home', 'На главную', 'Список персонажей и кампаний')}</div>
         <h4>Справка</h4><div class="tb-gmb">${gb('help', 'u-compendium', 'Справка и клавиши', 'Горячие клавиши и подсказки (F1)')}${gb('tour', 'u-play', 'Обучение', 'Короткий тур по экрану')}${gb('new', 'u-scroll', 'Что нового', 'Изменения по версиям')}</div></div>`;
     return HTM`${gm}<h3>Настройки стола</h3>\
       ${ch('autoTok', 'Щелчок по токену открывает мини-лист', 'Окно у токена: ресурсы, цель, атаки, состояния, описание')}\
@@ -312,9 +313,40 @@ function makeSide(T) {
     if (k === 'comp') P.innerHTML = compHTML();
     if (k === 'settings') P.innerHTML = settingsHTML();
   }
+  // телефон: ручка нижней шторки — потянуть меняет высоту (25–85% экрана стола), щелчок — 40% или 75%
+  document.addEventListener('pointerdown', e => {
+    const g = e.button === 0 && e.target.closest && e.target.closest('.tb-grip');
+    if (!g || !TS.root || !TS.root.contains(g)) return;
+    const tb = g.closest('.tb'),
+      R = tb.getBoundingClientRect(),
+      y0 = e.clientY;
+    let moved = false;
+    e.preventDefault();
+    const setH = v => {
+      ui.sheetH = Math.round(Math.max(25, Math.min(85, v)));
+      tb.style.setProperty('--sheet-h', ui.sheetH + '%');
+    };
+    const mv = ev => {
+      if (Math.abs(ev.clientY - y0) > 4) moved = true;
+      if (moved) setH(((R.bottom - ev.clientY) / R.height) * 100);
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+      if (!moved) {
+        if (!ui.right) return show();
+        setH((ui.sheetH || 40) > 55 ? 40 : 75);
+      }
+      saveUi();
+      setTimeout(T.draw, 30);
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+  });
   // ---------- нажатия и поля ----------
   async function onClick(b) {
     const d = b.dataset;
+    if (d.tgrip) return true;
     if (d.ttab) {
       show(d.ttab, { toggle: true });
       return true;
@@ -548,7 +580,7 @@ function makeSide(T) {
     return false;
   }
   // настройки стола переживают перезапуск
-  const UI_KEYS = ['autoTok', 'hint', 'hot', 'hudOn', 'fade', 'tab', 'right', 'actCamp', 'scTab', 'scFold'];
+  const UI_KEYS = ['autoTok', 'hint', 'hot', 'hudOn', 'fade', 'tab', 'right', 'actCamp', 'scTab', 'scFold', 'sheetH'];
   function saveUi() {
     try {
       localStorage.setItem('vtt:tableUi', JSON.stringify(Object.fromEntries(UI_KEYS.map(k => [k, ui[k]]))));

@@ -796,6 +796,9 @@ function makeInput(T) {
     }
   }
   function onUp(e) {
+    // нажатие ушло протяжкой (в том числе запрещенное правилом движения) — следующее нажатие не двойной щелчок
+    const lt = TS._lastTok;
+    if (lt && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) >= 8) TS._lastTok = null;
     if (!TS.drag) return;
     const d = TS.drag;
     // свой токен в сетевой игре: к сетке и ход ведущему (он проверит, что токен твой, и разошлет стол)
@@ -1264,7 +1267,11 @@ function makeInput(T) {
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (TS.sel || TS.selLight || TS.selWall) && !TS.player) {
       if (TS.sel) {
+        // правки до удаления — отдельным шагом истории, удаление — своим (с подписью для Ctrl+Z)
+        if (T.histNote) T.histNote();
+        TS.histLab = 'удаление токена';
         dropToken(TS.sel);
+        toast('Токен удален — Ctrl+Z вернуть');
       } else if (TS.selLight) {
         const G = new Set(selGroup('selLights', TS.selLight));
         TS.sc.lights = TS.sc.lights.filter(l => !G.has(l));

@@ -27,6 +27,9 @@ const classSpells = (S, d) => {
   const ok = s => {
     const n = String(s.name || '').split(' (')[0];
     if ((Ln.except || []).includes(n)) return false;
+    // свое заклинание сеттинга только для отдельных классов (xspells: only — Цепное исцеление только у шамана, путеводитель 7.3),
+    // хотя его школа (Лечение) открыта и другим
+    if (Array.isArray(s.only) && !s.only.includes(K && K.id)) return false;
     if (names.has(s.name) || names.has(n) || (like && like.test(n))) return true;
     if (notLike && notLike.test(n)) return false;
     return colleges.some(c => (s.college || []).some(q => String(q) === c || String(q).includes(c)));

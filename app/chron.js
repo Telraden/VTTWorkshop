@@ -427,7 +427,7 @@ const Chron = (() => {
               <p>\
               <button type="button" class="btn ghost" data-chopen="${camp.id}">${icon('journal')}Открыть хронику кампании</button>\
               </p>`
-            : HTM`<section class="blk"><p class="muted">Связи, таймлайн и долги ведутся в хронике кампании. Укажи кампанию у персонажа на главной и создай книгу с тем же названием в «Лор и кампании».</p>\
+            : HTM`<section class="blk"><p class="muted">Связи, летопись и долги ведутся в хронике кампании. Персонаж пока не в кампании.</p><p class="row gap"><button type="button" class="btn" data-chbind="1">${icon('u-campaign')}Привязать к кампании</button></p>\
               </section>`
         }\
         </div>`;
@@ -468,6 +468,36 @@ const Chron = (() => {
       if (!b) return;
       const ds = b.dataset;
       if (ds.chopen) return G$.go('chron', { chronBook: ds.chopen, chronSec: 'rels' });
+      // персонаж без кампании: выбрать кампанию его системы или завести новую
+      if (ds.chbind) {
+        const L = Lore.books().filter(x => x.kind === 'campaign' && (!x.sys || x.sys === c.system));
+        const box = G$.Rules.modal(
+          HTM`<h2>Привязать к кампании</h2><p class="muted">Персонаж «${esc(c.name || 'Без имени')}» попадет в хронику кампании: связи, летопись, долги.</p>${
+            L.length
+              ? `<div class="col gap ch-bindl">${L.map(x => `<button type="button" class="btn ghost" data-chb="${esc(x.id)}">${icon('u-campaign')}${esc(x.name)}</button>`).join('')}</div>`
+              : '<p class="muted small">Кампаний этой системы пока нет.</p>'
+          }<p class="row gap"><button type="button" class="btn" data-chb="new">${icon('plus')}Новая кампания</button></p>`
+        );
+        box.onclick = async ev => {
+          const t = ev.target.closest('[data-chb]');
+          if (!t) return;
+          let K = null;
+          if (t.dataset.chb === 'new') {
+            const n = await askText('Название кампании', 'Новая кампания');
+            if (!n || !n.trim()) return;
+            K = Lore.newCampaign(n.trim(), c.system);
+            await Lore.flush();
+          } else K = Lore.book(t.dataset.chb);
+          if (!K) return;
+          c.campaign = K.name;
+          c.campId = K.id;
+          G$.Rules.close();
+          await saveC();
+          toast(`«${c.name || 'Персонаж'}» в кампании «${K.name}»`);
+          return charTab(root, c, saveC);
+        };
+        return;
+      }
       if (ds.lkadd) {
         const img = await api.imgPick();
         if (!img) return;

@@ -85,7 +85,7 @@ const PSheet = (() => {
         her = (L().heritages || []).find(h => h.id === D.her),
         bg = (L().backgrounds || []).find(b => b.id === D.bg);
       return HTM`<section class="blk hero"><div class="portrait" data-act="portrait">${
-        C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет</span>'
+        C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет<small>щелчок — выбрать</small></span>'
       }</div>\
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
         <div class="facts"><div class="fact"><b>Класс</b>${k.c ? `<span title="${esc(k.c.name)}">${P.ru1(k.c.id, k.c.name)}</span>` : '—'} ${k.lv}</div>\
@@ -153,7 +153,7 @@ const PSheet = (() => {
         <small>/ ${k.hpMax}</small><button type="button" data-php="-1">+</button></span></div>
         <div class="hp-io"><small>Урон или лечение</small>\
         <div class="hp-in"><input type="number" min="0" data-phpn="1" placeholder="число" aria-label="Урон или лечение"><span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span></div></div><div><small>Временные</small>\
-        <input type="number" min="0" data-ptmp="1" value="${hp.temp || 0}" style="width:5rem"></div>
+        <input type="number" min="0" data-ptmp="1" value="${hp.temp || 0}" style="width:5rem" aria-label="Временные ОЗ"></div>
         <div><small>Восприятие ${rk(k.per.rank)}</small>${R('per', k.per.v)}</div>\
         <div><small>Инициатива</small>${R('init', k.per.v)}</div><div><small>КС класса ${rk(k.R.classdc)}</small><button type="button" class="roll" data-pr="cdc" \
         title="Разбор">${k.classDC.v}</button>\
@@ -181,11 +181,11 @@ const PSheet = (() => {
         
         \
         <div class="row gap pbf-n">\
-        <input data-pbn="name" placeholder="Название (Благословение…)" maxlength="40"><input data-pbn="v" type="number" value="1" style="width:4.5rem">\
-        <select data-pbn="type">${Object.entries(BT)
+        <input data-pbn="name" placeholder="Название (Благословение…)" maxlength="40" aria-label="Название бонуса"><input data-pbn="v" type="number" value="1" style="width:4.5rem" aria-label="Величина бонуса">\
+        <select data-pbn="type" aria-label="Вид бонуса">${Object.entries(BT)
           .map(([k, n]) => `<option value="${k}">${n}</option>`)
           .join('')}</select>\
-        <select data-pbn="sel">${Object.entries(BS)
+        <select data-pbn="sel" aria-label="К чему бонус">${Object.entries(BS)
           .map(([k, n]) => `<option value="${k}">${n}</option>`)
           .join('')}</select>\
         <button type="button" class="btn ghost sm" data-pbadd="1">Добавить</button></div></section>`;

@@ -7,6 +7,15 @@ import { Ammo } from './u-ammo.js';
 const rollLog = [];
 const Dice = { fate: null, cur: null, ladder: null };
 const rnd = n => 1 + Math.floor(Math.random() * n);
+// 3d6 GURPS: один бросок и проверки исхода — общие для листа, стола, чата и АвПП (Basic Set, с. 344–348).
+// Кубики бросаются по одному через Math.random в том же порядке, что и прежние броски (проверки подменяют Math.random)
+const roll3d6 = () => 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6);
+// успех: 3–4 — всегда, 17–18 — всегда провал, иначе не больше цели
+const ok3 = (r, tg) => r <= 4 || (r <= tg && r < 17);
+// критический успех: 3–4; 5 при цели 15+; 6 при цели 16+
+const crit3 = (r, tg) => r <= 4 || (r === 5 && tg >= 15) || (r === 6 && tg >= 16);
+// критический провал: 18; 17 при цели до 15; провал на 10 и больше (только у неудачного броска)
+const cfail3 = (r, tg) => !ok3(r, tg) && (r >= 18 || (r === 17 && tg <= 15) || r - tg >= 10);
 function face(x) {
   return `<span class="face ${x > 0 ? 'p' : x < 0 ? 'm' : 'z'}">${x > 0 ? '+' : x < 0 ? '−' : '0'}</span>`;
 }
@@ -133,7 +142,10 @@ const dmgMin = str => {
       }
     : {};
 };
-// атака GURPS: цель и атакующий — те, что на столе сейчас (а не при отрисовке окна, сохранении ячейки панели или «Еще раз»)
+// огнестрел или луч GURPS: пометка атаки или навык в названии броска — Guns, Gunner, Beam Weapons (Basic Set, с. 198, 200)
+const GUN_RE = /\b(Guns|Gunner|Beam Weapons)\b|Огнестрельное оружие|Тяжелое оружие|Лучевое оружие/i;
+const isGun = spec => !!(spec && (spec.gun || GUN_RE.test(String(spec.title || ''))));
+// атака GURPS: цель и атакующий — те, что на столе сейчас (а не при отрисовке окна или сохранении ячейки панели)
 function atkNow(spec) {
   if ((spec.kind || 'expr') !== 'gurps' || !(spec.tags || []).some(t => t === 'atk' || t === 'ratk')) return spec;
   const T = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
@@ -246,7 +258,7 @@ function rollAny(spec) {
   spec = burst(hurtSchool(atkNow(spec)));
   if (!spec) return null;
   // навыки влияния (Дипломатия, Запугивание…): личные модификаторы реакции персонажа (Basic Set, с. 359)
-  // повтор броска («Еще раз», _final): поправки уже внесены в цель/модификатор — второй раз не прибавляются
+  // повтор броска (_final): поправки уже внесены в цель/модификатор — второй раз не прибавляются
   const fin = !!spec._final;
   if (G$.Influence && !fin) spec = G$.Influence.apply(spec);
   if (!spec) return null;
@@ -350,6 +362,9 @@ function rollAny(spec) {
         ...(spec.tgt
           ? { tgt: spec.tgt, atk: spec.atk || '', rng: ['t', 'ts'].includes(spec.rng) ? spec.rng : spec.rng ? 1 : 0, nat: spec.nat ? 1 : 0 }
           : {}),
+        // огнестрел или луч (защиты: без блока и бонуса щита) и боевое заклинание (СП, только уклонение, оглушение молнией)
+        ...(k === 'gurps' && isGun(spec) ? { gun: 1 } : {}),
+        ...(spec.sd ? { sd: String(spec.sd) } : {}),
         // исходное умение и поправки: в записи чата — плашками
         ...(mods.length && k !== 'expr' ? { base, mods, target: k === 'gurps' ? spec.target : undefined } : {}),
         t: Date.now(),
@@ -397,14 +412,14 @@ function showRoll() {
   if (k === 'gurps') {
     const tg = Number(sp.target) || 10,
       m = tg - raw;
-    const cs = raw <= 4 || (raw === 5 && tg >= 15) || (raw === 6 && tg >= 16),
-      cf = raw === 18 || (raw === 17 && tg <= 15) || raw - tg >= 10;
+    const cs = crit3(raw, tg),
+      cf = cfail3(raw, tg);
     // 17 и 18 — всегда провал, даже при навыке выше (Basic Set, с. 171, 348)
     verdict = cs
       ? 'Критический успех'
       : cf
         ? 'Критический провал'
-        : raw <= tg && raw < 17
+        : ok3(raw, tg)
           ? `Успех на ${m}`
           : raw >= 17 && raw <= tg
             ? 'Провал: 17 — всегда провал'
@@ -471,8 +486,7 @@ function showRoll() {
         <button \
         type="button" class="btn ghost sm" data-dice="invoke"${f ? '' : ' disabled'}>Аспект +2</button>\
         <button type="button" class="btn ghost sm" data-dice="reroll"${f ? '' : ' disabled'}>Переброс</button><span class="muted">жетонов: ${f}</span>`
-      : '') +
-    `<button type="button" class="btn ghost sm" data-dice="again">Еще раз</button><button type="button" class="btn ghost sm" data-dice="log" title="Все броски сессии с разбивкой">Журнал</button>`;
+      : '') + `<button type="button" class="btn ghost sm" data-dice="log" title="Все броски сессии с разбивкой">Журнал</button>`;
   r.log.total = k === 'gurps' ? `${raw}/${sp.target}` : total;
   r.log.v = verdict;
   // разбивка для журнала (как в журнале бросков D&D Beyond): кости и откуда взялись модификаторы
@@ -491,7 +505,6 @@ document.addEventListener('click', e => {
   if (e.target.id === 'dClose') $('#dice').hidden = true;
   const b = e.target.closest('[data-dice]');
   if (!b || !Dice.cur) return;
-  if (b.dataset.dice === 'again') return rollAny({ ...Dice.cur.spec, _final: true, _notes: Dice.cur.notes });
   if (b.dataset.dice === 'log') {
     $('#dice').hidden = true;
     trayOpen();
@@ -800,7 +813,11 @@ const Basket = {
   },
   async toggle() {
     let p = $('#bsk');
-    if (p) return p.remove();
+    const btn = $('#bskBtn');
+    if (p) {
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      return p.remove();
+    }
     if (!this.loaded) {
       this.own = (await api.kvGet('basket', [])) || [];
       this.effects = (await api.kvGet('basketFx', [])) || [];
@@ -809,6 +826,9 @@ const Basket = {
     p = document.createElement('div');
     p.id = 'bsk';
     p.className = 'bsk';
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', 'Модификаторы к следующему броску');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
     document.body.appendChild(p);
     this.paint();
   },
@@ -838,7 +858,10 @@ document.addEventListener('click', e => {
     i = Number(b.dataset.i),
     nm = () => (($('#bskName') || {}).value || '').trim(),
     vl = () => Number(($('#bskVal') || {}).value) || 0;
-  if (a === 'close') return $('#bsk').remove();
+  if (a === 'close') {
+    if ($('#bskBtn')) $('#bskBtn').setAttribute('aria-expanded', 'false');
+    return $('#bsk').remove();
+  }
   if (a === 'del') Basket.items.splice(i, 1);
   if (a === 'clear') Basket.items = [];
   if (a === 'num') Basket.add(sign(Number(b.dataset.v)), b.dataset.v);
@@ -931,6 +954,8 @@ function gurpsHurt(raw, loc) {
     type: m[1].toLowerCase(),
     div: Number((s.match(/\((\d+(?:\.\d+)?)\)/) || [])[1]) || 1,
     loc: LOC_SHORT.some(x => x[0] === loc) ? loc : 'torso',
+    // взрыв («6d cr ex»): рассеянного ранит без предела (Basic Set, с. 380)
+    ...(/\bex\b/i.test(s) ? { ex: 1 } : {}),
   };
 }
 document.addEventListener('click', e => {
@@ -943,6 +968,8 @@ document.addEventListener('click', e => {
 function rollDmgBtn(b, suf) {
   // тип урона GURPS и часть тела: запись урона в чате получит кнопку «Нанести» с расчетом по СП цели
   const hurt = gurpsHurt(b.dataset.rolldmg, b.dataset.rolldloc || '');
+  // боевое заклинание: какая СП защищает и оглушение молнией (spell-dmg.js) — для «Нанести»
+  if (hurt && b.dataset.rolldsd) hurt.sd = b.dataset.rolldsd;
   // АвПП: школа урона атакующего (выбор в панели атаки, описание заклинания или предмета) — для «Нанести» из чата
   if (hurt && G$.AvSchools && b.dataset.rolldatk && G$.Table && G$.Table._dbg) {
     const D = G$.Table._dbg(),
@@ -1289,4 +1316,8 @@ export {
   trayLog,
   trayOpen,
   dmgMin,
+  roll3d6,
+  ok3,
+  crit3,
+  cfail3,
 };

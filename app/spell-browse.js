@@ -195,11 +195,22 @@ function open(o) {
   ch('.sb-av', 'av');
   ch('.sb-pre', 'pre');
   ch('.sb-kn', 'kn');
+  // поиск: список перерисовывается через 120 мс после последней буквы
+  let qT = 0;
   $('.sb-q').addEventListener('input', e => {
     st.q = e.target.value;
     st.n = CH;
-    draw();
+    clearTimeout(qT);
+    qT = setTimeout(() => box.isConnected && draw(), 120);
   });
+  // «+ Добавить»: меняется только строка этого заклинания (весь список — при следующем поиске или фильтре)
+  const rowKnown = a => {
+    const li = a.closest('li');
+    if (!li) return draw();
+    if (st.kn === 'hide') return li.remove();
+    li.classList.add('kn');
+    a.outerHTML = '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>';
+  };
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-sbt]');
     if (t) {
@@ -243,7 +254,9 @@ function open(o) {
       const was = G.applyReplace ? G.applyReplace(d, 'spells', x) : '';
       if (was) toast(`Заменено: ${was} → ${nameOf(s)}`);
       memo.clear();
-      draw();
+      // замена (applyReplace) меняет другие строки — тогда весь список
+      if (was) draw();
+      else rowKnown(a);
       toast(`Добавлено: ${nameOf(s)}`);
       if (o.after) o.after(x);
       return;

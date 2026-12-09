@@ -35,9 +35,24 @@ const Lore = (() => {
       cat = (b && ui.cat[b.id]) || '';
     return { page: pg || null, cat: cat && b.cats.includes(cat) && (!pg || pg.cat === cat) ? cat : '' };
   };
-  const KINDS = { campaign: 'Кампания', setting: 'Сеттинг' };
+  const KINDS = { campaign: 'Кампания', setting: 'Мир' };
+  // подписи разделов: прежние названия в данных книг показываются по-русски (данные не меняются)
+  const CAT_RU = { Хоумрулы: 'Домашние правила' };
+  const catRu = c => CAT_RU[c] || c;
   const CATS = {
-    campaign: ['Сессии', 'Лор', 'Народы', 'Хоумрулы', 'Персонажи', 'Места', 'Фракции', 'Предметы', 'Квесты', 'Раздаточные', 'Заметки'],
+    campaign: [
+      'Сессии',
+      'Лор',
+      'Народы',
+      'Домашние правила',
+      'Персонажи',
+      'Места',
+      'Фракции',
+      'Предметы',
+      'Квесты',
+      'Раздаточные',
+      'Заметки',
+    ],
     setting: ['Места', 'Народы', 'Фракции', 'Боги и культы', 'История', 'Предметы', 'Существа', 'Заметки'],
   };
   const st = {
@@ -211,6 +226,21 @@ const Lore = (() => {
     d.innerHTML = html || '';
     return d.textContent.replace(/\s+/g, ' ').trim();
   };
+  // Кеш текста страниц (0.043): связи и упоминания проходят все страницы книги при каждом открытии — простой текст
+  // и развернутые секреты считаются один раз, пока у страницы те же html и updated. Кеш вне данных: в файл не пишется.
+  const TXT = new WeakMap();
+  const txtOf = x => {
+    let c = TXT.get(x);
+    const sk = x.secrets ? Object.keys(x.secrets).length : 0;
+    if (!c || c.h !== x.html || c.u !== x.updated || c.s !== x.secrets || c.k !== sk)
+      TXT.set(x, (c = { h: x.html, u: x.updated, s: x.secrets, k: sk }));
+    return c;
+  };
+  const plainOf = x => {
+    const c = txtOf(x);
+    if (c.p === undefined) c.p = plain(x.html);
+    return c.p;
+  };
   const book = () => db.books.find(b => b.id === st.book);
   const page = () => {
     const b = book();
@@ -237,7 +267,7 @@ const Lore = (() => {
           ref: `lore/${b.id}/${p.id}`,
           type: 'lore',
           name: p.title,
-          text: plain(p.html).slice(0, 4000),
+          text: plainOf(p).slice(0, 4000),
           packId: 'lore:' + b.id,
           packName: b.name,
           cat: p.cat,
@@ -266,7 +296,7 @@ const Lore = (() => {
   function newBook(kind, parent) {
     const b = {
       id: uid(),
-      name: kind === 'setting' ? 'Новый сеттинг' : 'Новая кампания',
+      name: kind === 'setting' ? 'Новый мир' : 'Новая кампания',
       kind,
       desc: '',
       cats: [...CATS[kind]],
@@ -310,7 +340,9 @@ const Lore = (() => {
     const k = '[[' + p.title.toLowerCase();
     return b.pages.filter(x => {
       // ссылка из секрета тоже считается: ведущий видит все
-      const h = Secrets.expand(x, 'edit').toLowerCase();
+      const c = txtOf(x);
+      if (c.e === undefined) c.e = Secrets.expand(x, 'edit').toLowerCase();
+      const h = c.e;
       return x !== p && (h.includes(k + ']]') || h.includes(k + '|'));
     });
   };
@@ -324,7 +356,9 @@ const Lore = (() => {
     return b.pages.filter(x => {
       if (x === p) return false;
       re.lastIndex = 0;
-      return re.test(plain(x.html).replace(/\[\[[^\]]*\]\]/g, ' '));
+      const c = txtOf(x);
+      if (c.m === undefined) c.m = plainOf(x).replace(/\[\[[^\]]*\]\]/g, ' ');
+      return re.test(c.m);
     });
   };
   // превращает такие упоминания на странице x в ссылки [[название]]; разметку и готовые ссылки не трогает
@@ -416,10 +450,10 @@ const Lore = (() => {
         <div \
           class="row gap">\
           <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
-          Сеттинг</button>\
+          Мир</button>\
           <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
           Готовые \
-          справочники сеттингов</button>\
+          справочники миров</button>\
           </div></section>`;
         return;
       }
@@ -452,7 +486,7 @@ const Lore = (() => {
           }</small></button>`;
       if (st.home === 'set' && b.kind === 'setting') {
         const K = kids(b);
-        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" title="Ко всем сеттингам">←</button> ${esc(b.name)}</h2>\
+        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" title="Ко всем мирам">←</button> ${esc(b.name)}</h2>\
           <button type="button" class="x" data-lbook="1" title="Книга: название, описание, файл">${icon('settings')}</button></div>
           <div class="lr-tiles lr-two"><button type="button" class="lr-tile big" data-lopen="camps">${icon('u-campaigns')}${icon('u-campaigns', 'lr-bg')}<b>Кампании</b><small>${
             K.length ? 'всего: ' + K.length : 'пока нет'
@@ -462,7 +496,7 @@ const Lore = (() => {
           }</small></button></div>
           ${
             st.camps
-              ? `<h3>Кампании сеттинга</h3><div class="lr-tiles">${K.map(x => tile(x)).join('')}<button type="button" class="lr-tile add" data-lnb="campaign">${icon('plus')}<b>Новая кампания</b><small>появится в библиотеке; вложить в сеттинг — перетащить на его плитку</small></button></div>`
+              ? `<h3>Кампании мира</h3><div class="lr-tiles">${K.map(x => tile(x)).join('')}<button type="button" class="lr-tile add" data-lnb="campaign">${icon('plus')}<b>Новая кампания</b><small>появится в библиотеке; вложить в мир — перетащить на его плитку</small></button></div>`
               : ''
           }</section>`;
         return;
@@ -471,13 +505,13 @@ const Lore = (() => {
         const SS = db.books.filter(x => x.kind === 'setting'),
           fr = db.books.filter(x => x.kind !== 'setting' && !parentOf(x));
         root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap">\
-          <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Сеттинг</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
+          <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Мир</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
           <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
-          ${SS.length ? `<h3>Сеттинги</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
-          <h3 data-bdrop="">Кампании без сеттинга</h3>${
+          ${SS.length ? `<h3>Миры</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
+          <h3 data-bdrop="">Кампании без мира</h3>${
             fr.length ? `<div class="lr-tiles">${fr.map(x => tile(x)).join('')}</div>` : '<p class="muted small">Нет.</p>'
           }
-          <p class="muted small">Выбери сеттинг, чтобы открыть его кампании и лор. Кампанию можно перетащить на плитку сеттинга.</p></section>`;
+          <p class="muted small">Выбери мир, чтобы открыть его кампании и лор. Кампанию можно перетащить на плитку мира.</p></section>`;
         return;
       }
       const q = normQ(st.q.trim()),
@@ -522,14 +556,14 @@ const Lore = (() => {
             .map(x => row(x, 0))
             .join('');
       root.innerHTML = HTM`<div class="lr lr3${p || st.graph ? ' lr-open' : ''}">
-        <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку сеттингов и кампаний">← Библиотека</button>\
+        <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку миров и кампаний">← Библиотека</button>\
         <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
-        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Страницы узлами, [[ссылки]] ребрами">${icon('u-lore-graph')}Граф</button>\
+        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Связи страниц: страницы узлами, [[ссылки]] линиями">${icon('u-lore-graph')}Связи</button>\
         <nav class="lr-tabs" aria-label="Разделы">\
         <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
           .map(
             c =>
-              `<button type="button" data-lcat="${esc(c)}" data-cdrop="${esc(c)}"${st.cat === c ? ' class="on"' : ''}>${catIcon(c)}${esc(c)} <small>${b.pages.filter(x => x.cat === c).length}</small></button>`
+              `<button type="button" data-lcat="${esc(c)}" data-cdrop="${esc(c)}"${st.cat === c ? ' class="on"' : ''}>${catIcon(c)}${esc(catRu(c))} <small>${b.pages.filter(x => x.cat === c).length}</small></button>`
           )
           .join('')}</nav>${
           (b.kind === 'setting' ? kids(b) : []).length
@@ -539,11 +573,11 @@ const Lore = (() => {
             : ''
         }</div>
         <aside class="lr-l blk"><div class="row between"><b class="lr-bt">${esc(b.name)}</b><button type="button" class="x" data-lbook="1" title="Книга: \
-        название, сеттинг, описание, файл">${icon('settings')}</button>\
+        название, мир, описание, файл">${icon('settings')}</button>\
         </div>
           ${
             parentOf(b)
-              ? HTM`<p class="small muted">в сеттинге <a href="#" class="lk" data-lgo="${parentOf(b).id}">${esc(parentOf(b).name)}</a>\
+              ? HTM`<p class="small muted">в мире <a href="#" class="lk" data-lgo="${parentOf(b).id}">${esc(parentOf(b).name)}</a>\
                 </p>`
               : ''
           }\

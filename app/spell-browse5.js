@@ -186,11 +186,22 @@ function open(o) {
   ch('.sb-cr', 'conc');
   ch('.sb-av', 'av');
   ch('.sb-kn', 'kn');
+  // поиск: список перерисовывается через 120 мс после последней буквы
+  let qT = 0;
   $('.sb-q').addEventListener('input', e => {
     st.q = e.target.value;
     st.n = CH;
-    draw();
+    clearTimeout(qT);
+    qT = setTimeout(() => box.isConnected && draw(), 120);
   });
+  // «+ Добавить»: меняется только строка этого заклинания (весь список — при следующем поиске или фильтре)
+  const rowKnown = a => {
+    const li = a.closest('li');
+    if (!li) return draw();
+    if (st.kn === 'hide') return li.remove();
+    li.classList.add('kn');
+    a.outerHTML = '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>';
+  };
   box.addEventListener('click', e => {
     const l = e.target.closest('[data-sbl]');
     if (l) {
@@ -213,7 +224,7 @@ function open(o) {
       const s = lib.find(x => x.id === a.dataset.sba);
       if (!s) return;
       (d.spells = d.spells || []).push(s.id);
-      draw();
+      rowKnown(a);
       toast(`Добавлено: ${nameOf(s)}`);
       if (o.after) o.after(s);
       return;

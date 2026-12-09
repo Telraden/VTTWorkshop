@@ -65,9 +65,10 @@ const { chromium } = require('playwright');
       'эллипс леса с выбранным цветом #3fbfb3',
       it.kind === 'forest' && it.fill === '#3fbfb3' && it.pts.length === 16 && it.smooth === true
     );
-    ok('цвет запомнен за видом «Лес»: есть кнопка «Цвет вида»', !!(await p.$('[data-mmcreset]')));
+    // кнопка видна всегда (строка над картой не меняет высоту), без своих цветов вида — неактивна
+    ok('цвет запомнен за видом «Лес»: кнопка «Цвета по умолчанию» активна', !!(await p.$('[data-mmcreset]:not([disabled])')));
     await p.click('[data-mmcreset]');
-    ok('«Цвет вида» сбрасывает выбор', !(await p.$('[data-mmcreset]')));
+    ok('«Цвета по умолчанию» сбрасывает выбор', !!(await p.$('[data-mmcreset][disabled]')));
 
     await p.selectOption('[data-mmo="area"]', 'shape');
     await p.selectOption('[data-mmo="shape"]', 'star');

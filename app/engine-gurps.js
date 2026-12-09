@@ -67,6 +67,14 @@ const GURPS4 = (() => {
     [95, '10d+2', '12d+2'],
     [100, '11d', '13d'],
   ];
+  // строка урона по СЛ; выше 100 — +1d к уколу и замаху за каждые полные 10 СЛ (Basic Set, с. 15)
+  const stRow = st => {
+    if (st > 100) {
+      const k = Math.floor((st - 100) / 10);
+      return [st, `${11 + k}d`, `${13 + k}d`];
+    }
+    return [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
+  };
   const LIBS = ['traits', 'skills', 'spells', 'equipment'];
   // СП и бонус защиты берутся из библиотеки по названию, если у предмета персонажа их нет (предмет взят в старой версии)
   let EQX = new Map();
@@ -76,22 +84,39 @@ const GURPS4 = (() => {
     const L = EQX.get(x.name);
     return L ? { ...x, dr: L.dr, db: L.db } : x;
   };
+  // файлы библиотеки по папке (libFrom): GURPS и АвПП берут одни и те же файлы gurps4/lib, и читаются они один раз за запуск.
+  // Каждая система получает свою копию (structuredClone): поправки и сеттинг АвПП не попадают в записи GURPS и наоборот.
+  // Файла нет — null (дальше подставляется то же, что и раньше при ошибке чтения)
+  const RAW = new Map(),
+    RAW_FILES = [...LIBS, 'spells-plant', 'skills-extra', 'traits-extra', 'desc', 'icons', 'names'];
+  const rawLib = async from => {
+    if (!RAW.has(from))
+      RAW.set(
+        from,
+        (async () => {
+          const R = {};
+          await Promise.all(
+            RAW_FILES.map(async k => {
+              try {
+                R[k] = await api.assetJson(`systems/${from}/lib/${k}.json`);
+              } catch (e) {
+                R[k] = null;
+              }
+            })
+          );
+          return R;
+        })()
+      );
+    return structuredClone(await RAW.get(from));
+  };
   async function lib(S) {
     // последняя загруженная система: нужна расчету для разовой правки шаблонных черт старых персонажей (GURPS4.migrateTpl)
     GURPS4._S = S;
     if (S.lib) return S.lib;
     const L = {},
-      from = S.libFrom || S.id;
-    // файлы библиотеки грузятся параллельно
-    await Promise.all(
-      LIBS.map(async k => {
-        try {
-          L[k] = await api.assetJson(`systems/${from}/lib/${k}.json`);
-        } catch (e) {
-          L[k] = [];
-        }
-      })
-    );
+      from = S.libFrom || S.id,
+      R = await rawLib(from);
+    for (const k of LIBS) L[k] = R[k] || [];
     // записи, которых нет в библиотеке GCS, дописываются, если такого имени еще нет: заклинания Plant Spells (2010),
     // навык Жезл (Wand), черта Запас сил (Energy Reserve)
     // записи мастерской GURPS (src: 'W'): такие же, как библиотека GCS, поверх нее
@@ -113,13 +138,10 @@ const GURPS4 = (() => {
       ['skills', 'skills-extra'],
       ['traits', 'traits-extra'],
     ]) {
-      try {
-        const X = await api.assetJson(`systems/${from}/lib/${f}.json`),
-          have = new Set((L[k] || []).map(x => x.name + '|' + (x.specialization || '')));
-        L[k] = [...(L[k] || []), ...(X || []).filter(x => !have.has(x.name + '|' + (x.specialization || '')))];
-      } catch (e) {
-        /* дополнения нет — остается библиотека GCS */
-      }
+      const X = R[f],
+        have = new Set((L[k] || []).map(x => x.name + '|' + (x.specialization || '')));
+      // дополнения нет — остается библиотека GCS
+      if (X) L[k] = [...(L[k] || []), ...(X || []).filter(x => !have.has(x.name + '|' + (x.specialization || '')))];
     }
     iaPrep(L.traits);
     // поправки по Basic Set: варианты цены, частота появления, «часть силы», модификаторы с количеством (app/gurps-bs.js)
@@ -127,13 +149,9 @@ const GURPS4 = (() => {
     // требования заклинаний по GURPS Magic там, где GCS расходится с книгой (app/gurps-bs.js, SPELL_FIX)
     L.spells = spFix(L.spells);
     // описания черт (кратко, своими словами по Basic Set; перки Martial Arts — по заметкам GCS) и значки записей (набор пользователя)
-    for (const k of ['desc', 'icons', 'names']) {
-      try {
-        L[k] = await api.assetJson(`systems/${from}/lib/${k}.json`);
-      } catch (e) {
-        L[k] = {};
-      }
-    }
+    for (const k of ['desc', 'icons', 'names']) L[k] = R[k] || {};
+    // словарь имен — и для поиска черт листа по русскому имени без системы под рукой (GURPS4.traitOf, gurps-combat.js)
+    if (L.names.t) GURPS4.NAMES = L.names;
     // сеттинг поверх GURPS (например, АвПП): свои расы, классы и правила создания
     if (S.extraLib) {
       try {
@@ -451,7 +469,13 @@ const GURPS4 = (() => {
         // запас сил (мана и т. п.) — отдельный запас: прибавка к ЕУ из импортированной записи (gmentor, GCS) не засчитывается
         if (f.type === 'attribute_bonus' && /^fp$|fatigue/i.test(String(f.attribute || '')) && isER(t)) continue;
         if (f.type === 'attribute_bonus') {
-          const a = f.attribute;
+          // Lifting ST и Striking ST (B65, B88): прибавка только к базовому грузу или только к урону, не к СЛ и ЕЖ
+          const a =
+            f.attribute === 'st' && f.limitation === 'lifting_only'
+              ? 'st_lift'
+              : f.attribute === 'st' && f.limitation === 'striking_only'
+                ? 'st_strike'
+                : f.attribute;
           b.attr[a] = (b.attr[a] || 0) + n;
         }
         if (f.type === 'skill_bonus' && f.selection_type === 'skills_with_name' && f.name)
@@ -567,8 +591,9 @@ const GURPS4 = (() => {
       fp = ov(ht + (A.fp || 0) + ab('fp'), 'fp');
     const bs = ov((dx + ht) / 4 + (A.bs || 0) * 0.25 + ab('basic_speed'), 'bs'),
       bm = ov(Math.floor(bs) + (A.bm || 0) + ab('basic_move'), 'bm');
-    const bl = (st * st) / 5 >= 10 ? Math.round((st * st) / 5) : Math.round(((st * st) / 5) * 10) / 10;
-    const row = [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
+    const stL = st + ab('st_lift'),
+      bl = (stL * stL) / 5 >= 10 ? Math.round((stL * stL) / 5) : Math.round(((stL * stL) / 5) * 10) / 10;
+    const row = stRow(st + ab('st_strike'));
     const wt =
       (d.equip || []).filter(e => !e.stored && Inv.carried(d.equip, e, 'equipped')).reduce((s, e) => s + lbs(e.weight) * Inv.qty(e), 0) +
       (GURPS4.Purse ? GURPS4.Purse.weight(d) : 0); // монеты кошелька — тоже вес
@@ -581,7 +606,8 @@ const GURPS4 = (() => {
         .filter(x => eqx(x).db && Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x))
         .map(x => Number(eqx(x).db) || 0)
     );
-    const dodge0 = Math.floor(bs) + 3 + ab('dodge') - enc + db,
+    // нагрузка не снижает уклонение ниже 1 (Basic Set, с. 17)
+    const dodge0 = Math.max(1, Math.floor(bs) + 3 + ab('dodge') - enc + db),
       move0 = Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc]));
     // раны и усталость (Basic Set, с. 419, 426): меньше 1/3 ЕЖ — «Шатается», ход и уклонение вдвое; меньше 1/3 ЕУ — «Вымотан»,
     // ход, уклонение и СЛ вдвое (СЛ — без влияния на урон и ЕЖ); эффекты складываются, округление вверх.
@@ -618,11 +644,11 @@ const GURPS4 = (() => {
     // СП по частям тела: надетые доспехи (данные GCS) и черта Damage Resistance; слои складываются
     const dr = Object.fromEntries(Object.keys(DRLOC).map(k => [k, drAt(d, k, '')]));
     // СЛ и ЕЖ дешевле на 10% за каждую единицу размера больше нуля, не больше чем на 80% (Basic Set, с. 15, 16);
-    // дробь отбрасывается, как в GCS
+    // дробь округляется вверх (Basic Set, с. 9: «round all fractions – however small – up»)
     const smCut = Math.min(80, Math.max(0, Number(d.sm) || 0) * 10),
       ap = Object.entries(A).reduce((s, [k, n]) => {
         const c = (ATTR[k] || 0) * (Number(n) || 0);
-        return s + ((k === 'st' || k === 'hp') && smCut ? Math.trunc((c * (100 - smCut)) / 100) : c);
+        return s + ((k === 'st' || k === 'hp') && smCut ? Math.ceil((c * (100 - smCut)) / 100 - 1e-9) : c);
       }, 0);
     const tr = (d.traits || []).map(t => [kind(t), traitCost(t)]);
     const sum = k => tr.filter(x => x[0] === k).reduce((s, x) => s + x[1], 0);
@@ -641,7 +667,7 @@ const GURPS4 = (() => {
       .forEach(t => Object.entries(t.attrs || {}).forEach(([k, v]) => (raceA[k] = (raceA[k] || 0) + (Number(v) || 0))));
     const raceAp = Object.entries(raceA).reduce((s, [k, n]) => {
       const c = (ATTR[k] || 0) * n;
-      return s + ((k === 'st' || k === 'hp') && smCut ? Math.trunc((c * (100 - smCut)) / 100) : c);
+      return s + ((k === 'st' || k === 'hp') && smCut ? Math.ceil((c * (100 - smCut)) / 100 - 1e-9) : c);
     }, 0);
     // в предел недостатков входит все с отрицательной ценой, в том числе сниженные атрибуты; расовые недостатки
     // и расовое снижение атрибутов не входят (Basic Set, с. 11)
@@ -743,13 +769,13 @@ const GURPS4 = (() => {
       .trim()
       .toLowerCase();
   const wildOf = (d, s) =>
-    s.tech || /!s*$/.test(String(s.name || ''))
+    s.tech || /!\s*$/.test(String(s.name || ''))
       ? []
       : (d.skills || []).filter(
           w =>
             w !== s &&
             !w.tech &&
-            /!s*$/.test(String(w.name || '')) &&
+            /!\s*$/.test(String(w.name || '')) &&
             (w.covers || []).some(c => [sName(s), s.name, s.ru].filter(Boolean).map(low).includes(low(c)))
         );
   // уровень навыка: по очкам или по лучшему умолчанию; привязанный к универсалу — не ниже уровня универсала
@@ -854,7 +880,6 @@ const GURPS4 = (() => {
     const n = Number(e.bowST);
     return n > 0 ? Math.round(n) : C.st;
   };
-  const stRow = st => [...DMG].reverse().find(r => st >= r[0]) || DMG[0];
   function bowProps(e, w, C) {
     const kind = bowKind(w);
     if (!kind) return null;
@@ -1023,6 +1048,8 @@ const GURPS4 = (() => {
           damage: dice(w.damage, bp ? bp.Cb : C),
           skill: best,
           skillName: bestName,
+          // огнестрел или луч по списку навыков оружия (Guns, Gunner, Beam Weapons) — даже если стрелок без навыка и бьет от ЛВ
+          gunSk: (w.defaults || []).some(df => df.type === 'skill' && /^(Guns|Gunner|Beam Weapons)$/i.test(df.name || '')),
           reach: w.reach || '',
           range: bp ? bp.range : w.range || '',
           acc: w.accuracy || '',
@@ -1177,7 +1204,7 @@ const GURPS4 = (() => {
   const nameHtml = (S, kind, x, en) => {
     const e = en || nice(String((typeof x === 'string' ? x : x && x.name) || '')),
       r = ruName(S, kind, x);
-    return r ? `<span class="nm2"><span>${esc(r)}</span><small>${esc(e)}</small></span>` : esc(e);
+    return r ? `<span class="nm2"><span>${esc(r)}</span><small lang="en">${esc(e)}</small></span>` : esc(e);
   };
   // Значок записи: одноцветный рисунок красится цветом текста (маска). kind: t — черта, s — навык или техника, p — заклинание.
   const iconOf = (S, kind, x) => {

@@ -163,6 +163,16 @@ function makeHud(T) {
     return '';
   }
   // ---------- место на экране ----------
+  // меню целиком на экране: квадрат у токена, колонки по бокам и полоски сверху и снизу (с полем 8 px)
+  function hudBox(el) {
+    const R = [el, ...el.querySelectorAll('.hud-col, .hud-bar')].map(x => x.getBoundingClientRect()).filter(r => r.width || r.height);
+    return {
+      left: Math.min(...R.map(r => r.left)) - 8,
+      right: Math.max(...R.map(r => r.right)) + 8,
+      top: Math.min(...R.map(r => r.top)) - 8,
+      bottom: Math.max(...R.map(r => r.bottom)) + 8,
+    };
+  }
   function place() {
     const el = TS.root && $('.tb-hud', TS.root);
     if (!el || !cur) return;
@@ -178,10 +188,21 @@ function makeHud(T) {
     el.style.top = Math.round(y) + 'px';
     el.style.width = el.style.height = w + 'px';
     el.classList.toggle('small', s < w - 1);
+    // левая колонка (высота, план, настройки) не ложится на колонку инструментов и подменю слева: тогда она справа, за правой колонкой
+    const L = el.querySelector('.hud-l'),
+      lw = L ? L.offsetWidth + 10 : 54,
+      busy = [...TS.root.querySelectorAll('.tb-rail, .tb-sub')]
+        .map(q => q.getBoundingClientRect())
+        .filter(q => q.width && q.height)
+        .reduce((m, q) => Math.max(m, q.right - c.left), 0);
+    el.classList.toggle('lin', x - lw < busy + 4);
+    // мини-лист у токена: если меню ложится на окно, окно отходит в сторону (место после перетаскивания не запоминается)
+    const M = G$.MiniSheet;
+    if (M && M.avoid) M.avoid(hudBox(el), cur);
     // палитра (состояния, маневры, еще) не выходит за край карты: у правого края — слева от меню, по высоте — в пределах карты
     const P = el.querySelector('.hud-pal');
     if (!P) return;
-    el.classList.toggle('flip', x + w + 60 + P.offsetWidth > c.width);
+    el.classList.toggle('flip', x + w + 60 + P.offsetWidth + (el.classList.contains('lin') ? lw : 0) > c.width);
     const ph = P.offsetHeight,
       top = y + w / 2 - ph / 2,
       fix = Math.min(0, c.height - 8 - (top + ph)) + Math.max(0, 8 - top);
@@ -392,6 +413,6 @@ function makeHud(T) {
       setBar(cur, k, v);
     }
   }
-  return { open, close, place, draw, sync, get cur() { return cur; } }; // prettier-ignore
+  return { open, close, place, draw, sync, hudBox, get cur() { return cur; } }; // prettier-ignore
 }
 export { makeHud };

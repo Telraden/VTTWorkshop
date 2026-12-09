@@ -315,17 +315,117 @@ const SPELL_FIX = [
   { name: 'Drain Mana', ren: ['suspend magic', 'suspend mana'] }, // M127
   { name: 'Duplicate', ren: ['create earth', 'create object'] }, // M98
   { name: 'Retrogression', ren: ['mind-reading', 'mind-search'] }, // M47
+  // сложность «очень трудное» (VH): звездочка в таблице и заголовок в тексте
+  ...[
+    ['Alter Terrain', 'M55'],
+    ['Blink Other', 'M148'],
+    ['Body of Metal', 'M183'],
+    ['Body of Stone', 'M54'],
+    ['Breathe Radiation', 'M182'],
+    ['Breathe Steam', 'M192'],
+    ['Essential Acid', 'M192'],
+    ['Extinguish Radiation', 'M181'],
+    ['Gauntness', 'M43'],
+    ['Geyser', 'M190'],
+    ['Icy Breath', 'M192'],
+    ['Move Terrain', 'M55'],
+    ['Partial Petrification', 'M52'],
+    ['Spectrum Vision', 'M181'],
+    ['Spit Acid', 'M192'],
+    ['Weapon Self', 'M119'],
+  ].map(([name]) => ({ name, set: { difficulty: 'iq/vh' } })),
+  // вторая школа
+  { name: 'Atmosphere Dome', col: 'Air' }, // M169
+  { name: 'Dream Projection', col: 'Mind Control' }, // M46
+  { name: 'Dream Sending', col: 'Mind Control' }, // M45
+  { name: 'Far-Hearing', col: 'Knowledge' }, // M173
+  { name: 'Freedom', col: 'Protection & Warning' }, // M148
+  { name: 'Hinder', col: 'Movement' }, // M36
+  { name: 'Protect Animal', col: 'Protection & Warning' }, // M32
+  { name: 'Seek Magic', col: 'Meta' }, // M102
+  { name: 'Small Vision', col: 'Knowledge' }, // M111
+  { name: 'Wraith', col: 'Necromancy', set: { casting_time: 'Varies' } }, // M160
+  // сопротивление, время, поддержание, длительность, класс, цена
+  { name: 'Bravery', set: { resist: 'Will-1' } }, // M134
+  { name: 'Choke', set: { resist: 'HT' } }, // M40
+  { name: 'Decapitation', set: { resist: 'HT+2' } }, // M42
+  { name: 'Partial Petrification', set: { casting_time: '3 sec' } }, // M52
+  { name: 'Youth', set: { casting_time: '1 sec' } }, // M94
+  { name: 'Tangle Growth', set: { casting_time: '2 sec' } }, // M162
+  ...['Water Jet', 'Mud Jet', 'Snow Jet', 'Steam Jet', 'Fireproof'].map(name => ({ name, set: { maintenance_cost: '-' } })), // M187, M52, M189, M191, M73
+  ...[
+    'Awaken',
+    'Banish',
+    'Cook',
+    'Cure Disease',
+    'Instant Neutralize Poison',
+    'Purify Fuel',
+    'Remove Contagion',
+    'Remove Curse',
+    'Stop Spasm',
+    'Terror',
+    'Body-Reading',
+    'Detect Poison',
+  ].map(name => ({ name, set: { duration: 'Instant' } })), // таблица заклинаний GURPS Magic
+  { name: 'Lockmaster', set: { duration: 'Permanent' } }, // M144: замок открыт, пока его не закроют
+  { name: 'Control Air Elemental', set: { spell_class: 'Special' } }, // M28, как три других
+  { name: 'Shape Earth', set: { casting_cost: '1 per cubic yard' } }, // M50
+  // сколько заклинаний школы нужно (вместе с названным в требованиях)
+  { name: 'Burning Touch', cnt: 6 }, // M76
+  { name: 'Control Limb', cnt: 5 }, // M40
+  { name: 'Corpulence', cnt: 4 }, // M43
+  { name: 'Earthquake', cnt: 6 }, // M54
+  { name: 'Gauntness', cnt: 4 }, // M43
+  { name: 'Lightning Armor', cnt: 6 }, // M198
+  { name: 'Pull', cnt: 4 }, // M146
+  { name: 'Repel', cnt: 4 }, // M147
+  { name: 'Rain of Nuts', cnt: 6 }, // M165
+  { name: 'Soul Jar', cnt: 6 }, // M154
+  { name: 'Weapon Self', cnt: 6 }, // M119
+  // требования целиком
+  { name: 'Forest Warning', pre: () => any([sp('sense danger'), col('Plant', 4)]) }, // M162: заклинание, а не преимущество
+  { name: 'Neutralize Poison', drop: 'skill_prereq' }, // M92: Cure Disease или Magery 3 и Test Food
+  {
+    name: 'Restoration', // M93: Major Healing или любые два из Relieve Paralysis и заклинаний Restore
+    pre: () => any([sp('major healing'), sp('restore', 2, 'contains'), all([sp('relieve paralysis'), sp('restore', 1, 'contains')])]),
+  },
+  { name: 'See Plant Health', pre: () => all([]) }, // Plant Spells: базовое заклинание без требований
 ];
+const sp = (q, n = 1, c = 'is') => ({
+  type: 'spell_prereq',
+  sub_type: 'name',
+  has: true,
+  qualifier: { compare: c, qualifier: q },
+  quantity: { compare: 'at_least', qualifier: n },
+});
+const col = (q, n) => ({ ...sp(q, n, 'contains'), sub_type: 'college' });
+const any = prereqs => ({ type: 'prereq_list', all: false, prereqs });
+const all = prereqs => ({ type: 'prereq_list', all: true, prereqs });
 const spWalk = (p, f) => {
   if (!p || typeof p !== 'object') return;
   f(p);
   for (const x of p.prereqs || []) spWalk(x, f);
 };
+// имена заклинаний с поправками — для проверки, что все они есть в библиотеке (spr1)
+export const spFixNames = () => [...new Set(SPELL_FIX.map(f => f.name))];
 export function spFix(L) {
   if (!Array.isArray(L)) return L;
   for (const f of SPELL_FIX)
-    for (const s of L)
-      if (String(s.name || '').trim() === f.name && s.prereqs)
+    for (const s of L) {
+      if (String(s.name || '').trim() !== f.name) continue;
+      if (f.set) Object.assign(s, f.set);
+      if (f.col && Array.isArray(s.college) && !s.college.includes(f.col)) s.college = [...s.college, f.col];
+      if (f.pre) s.prereqs = f.pre();
+      if (f.drop && s.prereqs) s.prereqs.prereqs = (s.prereqs.prereqs || []).filter(x => x.type !== f.drop);
+      if (f.cnt && s.prereqs)
+        spWalk(s.prereqs, p => {
+          const q = (p.qualifier || {}).compare,
+            n = (p.quantity || {}).qualifier;
+          // счетное требование: «N заклинаний школы» или «N заклинаний со словом в названии»
+          if (p.type === 'spell_prereq' && p.quantity && (p.sub_type === 'college' || q === 'contains') && n > 0)
+            p.quantity.qualifier = f.cnt;
+        });
+      if (s.prereqs && (f.mag || f.ren))
         spWalk(s.prereqs, p => {
           const q = p.qualifier || {},
             n = (p.name || {}).qualifier;
@@ -333,5 +433,6 @@ export function spFix(L) {
           if (f.ren && p.type === 'spell_prereq' && p.sub_type === 'name' && String(q.qualifier || '').toLowerCase() === f.ren[0])
             q.qualifier = f.ren[1];
         });
+    }
   return L;
 }

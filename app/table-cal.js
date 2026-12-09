@@ -62,12 +62,11 @@ function makeTableCal(T) {
   };
   const remember = () => {
     if (!W) return;
-    const r = W.el.getBoundingClientRect();
+    const r = W.el.getBoundingClientRect(),
+      // маленькое окно без кампании не меняет запомненную высоту
+      h = W.el.classList.contains('tcal-none') ? mem().h : Math.round(r.height);
     try {
-      localStorage.setItem(
-        KEY,
-        JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) })
-      );
+      localStorage.setItem(KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h }));
     } catch (e) {
       /* без памяти */
     }
@@ -265,9 +264,13 @@ function makeTableCal(T) {
     if (f && b.contains(f) && f.tagName === 'INPUT' && f.type !== 'checkbox') return;
     b.innerHTML = body();
     b.scrollTop = top;
-    W.el.querySelector('.tcal-f').innerHTML = GM()
-      ? `<button type="button" class="btn ghost sm" data-tcalundo="1"${undo.length ? '' : ' disabled'} title="Отменить последнюю правку календаря (Ctrl+Z в окне)">Вернуть</button><span class="sp"></span><small class="muted">Щелчок по дню — события этого дня</small>`
-      : '<small class="muted">Календарь ведет ведущий</small>';
+    // без кампании — маленькое окно с одной подсказкой (без пустой сетки и нижней строки)
+    W.el.classList.toggle('tcal-none', !data);
+    W.el.querySelector('.tcal-f').innerHTML = !data
+      ? ''
+      : GM()
+        ? `<button type="button" class="btn ghost sm" data-tcalundo="1"${undo.length ? '' : ' disabled'} title="Отменить последнюю правку календаря (Ctrl+Z в окне)">Вернуть</button><span class="sp"></span><small class="muted">Щелчок по дню — события этого дня</small>`
+        : '<small class="muted">Календарь ведет ведущий</small>';
   }
   // ---------- события окна ----------
   async function click(e) {
@@ -443,6 +446,13 @@ function makeTableCal(T) {
     W = null;
     mark();
   }
+  // Esc закрывает окно и когда фокус не в нем (после щелчка по кнопке на полосе инструментов), если поверх нет другого окна
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !W || W.el.contains(e.target) || document.querySelector('#mdl, .mdl.ask')) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && !(TS.root && TS.root.contains(a)) && !a.closest('[data-tcalopen]')) return;
+    close();
+  });
   const mark = () => document.querySelectorAll('[data-tcalopen]').forEach(b => b.classList.toggle('on', !!W));
   const toggle = () => (W ? close() : open());
   // кнопка на полосе инструментов: у игрока стол разбирает щелчки по-своему, поэтому окно открывается отсюда

@@ -1,3 +1,4 @@
+import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { $, HTM, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
@@ -31,13 +32,25 @@ const {
   syncMoney,
   traitCost,
   validate,
-  nameHtml,
+  nameHtml: nameHtml0,
   ruName,
   descOf,
   moneyHtml,
   coinsRead,
   classSpells,
 } = GURPS4;
+// русское имя, в котором английское уже стоит в скобках («Ментальный перк (Mental Perk)»), — без повтора английского
+// второй строкой: русское отдельно, английское мелко под ним
+const nameHtml = (S, k, x, en) => {
+  const r = ruName(S, k, x),
+    e = en || nice(String((typeof x === 'string' ? x : x && x.name) || ''));
+  return r && e && r.endsWith(' (' + e + ')')
+    ? `<span class="nm2"><span>${esc(r.slice(0, -(e.length + 3)))}</span><small lang="en">${esc(e)}</small></span>`
+    : nameHtml0(S, k, x, en);
+};
+// кнопка «i» в строке библиотеки: описание без правого щелчка (то же окно, что по правому щелчку)
+const INFO_BTN = '<button type="button" class="g-info" data-ginfo="1" title="Описание" aria-label="Описание">i</button>';
+const withInfo = h => (/^<li class="g-buyrow" data-tip="[^"]+"/.test(h) ? h.replace(/<\/li>\s*$/, INFO_BTN + '</li>') : h);
 // заготовки мастера: шаги, фильтры черт, кнопка «i», состояние поиска в библиотеке
 const STEPS0 = [
   ['name', 'Концепция'],
@@ -122,10 +135,12 @@ function loadRaceLore() {
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
     d = c.data,
-    // сеттинг (АвПП): раса и класс выбираются на шаге «Концепция», в правой колонке
-    STEPS = STEPS0;
+    // сеттинг (АвПП): раса и класс выбираются на шаге «Концепция», в правой колонке; шаг «Шаблоны» (свои шаблоны
+    // персонажа) у АвПП виден, только когда шаблоны уже есть — иначе это пустой шаг
+    STEPS = L.setting && GURPS4.Tpl && !(await GURPS4.Tpl.list()).length ? STEPS0.filter(s => s[0] !== 'tpl') : STEPS0;
   let step = root.dataset.step || 'name';
   if (!STEPS.some(s => s[0] === step)) step = 'name';
+  seen(c, step);
   syncMoney(S, d);
   GURPS4.unitsData = d;
   const C = calc(d),
@@ -133,7 +148,7 @@ async function wizard(root, S, c, save, rerender) {
     stepOk = id => checks.filter(x => x.step === id).every(x => x.ok);
   const nav = HTM`<ol class="wz-steps">${STEPS.map(
     ([id, t], i) =>
-      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${id !== 'done' && stepOk(id) ? ' ok' : ''}" data-step="${id}">\
+      HTM`<li><button type="button" class="wz-s${id === step ? ' on' : ''}${stepCls(c, id, stepOk(id))}" data-step="${id}">\
         <span>${i + 1}</span>${t}</button></li>`
   ).join('')}\
     </ol>`;
@@ -226,11 +241,11 @@ async function wizard(root, S, c, save, rerender) {
             </select>`
           : ''
       }\
-      <label class="chk" title="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Правый щелчок по строке покажет описание</span></div>${
+      <label class="chk" title="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Описание — кнопка «i» в строке или правый щелчок</span></div>${
         tlOk
           ? `<div class="row gap g-tl"><label class="f sm">Технологический уровень: ${wst.tl === undefined || wst.tl === '' ? 'любой' : 'до ' + wst.tl}<input type="range" min="0" max="12" step="1" data-nopct data-gtl="1" value="${wst.tl === undefined || wst.tl === '' ? 12 : wst.tl}" aria-label="Технологический уровень, не выше"></label><button type="button" class="btn ghost sm" data-gtlset="">Любой</button><button type="button" class="btn ghost sm" data-gtlset="${esc(String(d.tl ?? ''))}">Как у персонажа</button></div>`
           : ''
-      }<ul class="g-lib">${l.slice(0, 120).map(rowFn).join('')}</ul>${
+      }<ul class="g-lib">${l.slice(0, 120).map(rowFn).map(withInfo).join('')}</ul>${
         l.length > 120 ? '<p class="muted small">Показаны первые 120, уточни поиск.</p>' : ''
       }`;
   };
@@ -282,7 +297,7 @@ async function wizard(root, S, c, save, rerender) {
         .join('')}\
       </tbody>\
       </table>
-    <p>Базовый груз ${GURPS4.wf(S, d, C.bl)}, урон: укол ${C.thr}, замах ${C.sw}. Уклонение ${C.dodge}, ход ${GURPS4.lf(S, d, C.move)}.</p>`;
+    <p>Базовый груз ${GURPS4.wf(S, d, C.bl)}, урон: укол ${C.thr}, замах ${C.sw}. Уклонение ${C.dodge}, ход ${String(GURPS4.lf(S, d, C.move)).replace(/\.$/, '')}.</p>`;
   if (step === 'tpl') body = GURPS4.Tpl.body(S, c, await GURPS4.Tpl.list(), ptsBar);
   if (step === 'traits') {
     const mine = d.traits || [];
@@ -427,7 +442,7 @@ async function wizard(root, S, c, save, rerender) {
           HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, t))}"><button type="button" data-tadd="${t.id}"><b>${iconOf(S, 't', t)}${nameHtml(S, 't', t)}</b><span>${traitCost(t)}${t.can_level || t.points_per_level ? '/ур.' : ''}\
             </span>\
             <small>${esc(kindName(t))} · ${esc(t.reference || '')}${t.grp ? ' · ' + esc(t.grp) : ''}${needTxt(t)}</small></button></li>`,
-        'Поиск черты (англ. название, тег)'
+        'Поиск черты: русское или английское название, тег'
       )}\
       </section>\
       </div>`;
@@ -657,10 +672,7 @@ async function wizard(root, S, c, save, rerender) {
       </div>`;
   }
   if (step === 'done')
-    body = HTM`<h2>Итог</h2>${ptsBar}<ul class="wz-list">${checks
-      .map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${icon(x.ok ? 'check' : 'close')} ${esc(x.text)}</li>`)
-      .join('')}\
-      </ul>\
+    body = HTM`<h2>Итог</h2>${ptsBar}${sumList(checks, s => (STEPS.some(x => x[0] === s) && s !== 'done' ? s : s === 'origin' ? 'name' : 'attrs'))}\
       <p>СЛ ${C.st}, ЛВ ${C.dx}, ИН ${C.iq}, ЗД ${C.ht}; ЕЖ ${C.hp}, ЕУ ${C.fp}, Воля ${C.will}, Восприятие ${C.per}; скорость ${String(C.bs).replace('.', ',')}, ход ${C.move}, уклонение \
       ${C.dodge}.</p>`;
   function originPanel() {
@@ -850,7 +862,7 @@ async function wizard(root, S, c, save, rerender) {
     ${
       next
         ? `<button type="button" class="btn" data-step="${next[0]}">${next[1]} →</button>`
-        : '<span class="wz-end"><button type="button" class="btn ghost" data-step="open-sheet" title="Лист откроется, персонаж останется на этапе «Создание»: стартовые лимиты действуют">Открыть лист</button> <button type="button" class="btn" data-wzfinish="1" title="Создание закончено: дальше очки тратятся из заработанных">Завершить создание</button></span>'
+        : '<span class="wz-end"><button type="button" class="btn ghost" data-step="open-sheet" title="Лист откроется, персонаж останется на этапе «Создание»: стартовые лимиты действуют">Открыть лист</button> <button type="button" class="btn" data-wzfinish="1" title="Создание закончено: стартовые лимиты больше не действуют, дальше очки тратятся из заработанных">Начать игру</button></span>'
     }\
     </div>\
     </section></div>`;
@@ -883,6 +895,13 @@ async function wizard(root, S, c, save, rerender) {
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
+    if (ds.ginfo) {
+      // то же описание, что по правому щелчку по строке (ui-common.js): событие contextmenu на строке у кнопки
+      const li = b.closest('li'),
+        r = b.getBoundingClientRect();
+      if (li) li.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left, clientY: r.bottom }));
+      return;
+    }
     if (ds.grq !== undefined && GURPS4.Grade.pick(b)) return rerender();
     if (GURPS4.Purse && GURPS4.Purse.click(b, S, c, save)) return;
     // шаблоны: взять, снять, создать из персонажа, файл
@@ -894,18 +913,21 @@ async function wizard(root, S, c, save, rerender) {
         GURPS4.validate(S, d, c).filter(x => !x.ok)
       );
       // одно окно: замечания (если есть) и сам вопрос вместе. Мягко — замечание еще и сообщением, строго — кнопка «Завершить все равно»
-      const why = bad.length ? `Не по правилам: ${bad[0].text}${bad.length > 1 ? ` (и еще ${bad.length - 1})` : ''}. ` : '',
+      const fx = bad.length ? failText(bad[0]) : '',
+        why = bad.length
+          ? `Есть замечания: ${fx.charAt(0).toLowerCase() + fx.slice(1)}${bad.length > 1 ? ` (и еще ${bad.length - 1})` : ''}. `
+          : '',
         strict = bad.length && G$.Soft.mode(c) === 'strict';
       if (bad.length && !strict) G$.Soft.note(c, why.trim());
       // два вызова с готовыми строками: подпись кнопки видна проверке окон (tools/tests/ask1.js)
       const yes = strict
         ? await askOk(
-            `${why}Завершить создание? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).`,
-            'Завершить все равно'
+            `${why}Начать игру? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).`,
+            'Начать игру все равно'
           )
         : await askOk(
-            'Завершить создание? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).',
-            'Завершить создание'
+            'Начать игру? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе).',
+            'Начать игру'
           );
       if (!yes) {
         // строго и отказ — к шагу с первым замечанием

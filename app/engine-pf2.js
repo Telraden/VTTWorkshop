@@ -293,6 +293,21 @@ const PF2 = (() => {
     return { m, log };
   }
   // ---------- ранги ----------
+  // доктрина жреца (Player Core): по умолчанию первая из списка класса — «Затворник» (cloistered)
+  function docOf(c, d) {
+    const ds = (c && c.doctrines) || [];
+    return ds.includes(d.doctrine) ? d.doctrine : ds[0] || '';
+  }
+  // спасброски «Пути к совершенству» монаха: 7 ур. — любой; 11 ур. — другой; 15 ур. — один из двух выбранных
+  function saveChoices(d) {
+    if (d.saveChoice === null) return null;
+    const S = ['fortitude', 'reflex', 'will'],
+      sc = d.saveChoice || [],
+      a = S.includes(sc[0]) ? sc[0] : 'fortitude',
+      b = S.includes(sc[1]) && sc[1] !== a ? sc[1] : S.find(k => k !== a),
+      c = sc[2] === a || sc[2] === b ? sc[2] : a;
+    return [a, b, c];
+  }
   function ranks(L, d) {
     const c = by(L, 'classes', d.cls),
       r = {
@@ -316,13 +331,23 @@ const PF2 = (() => {
       Object.assign(r, c.saves, c.attacks, c.defenses);
       r.classdc = 1;
       r.spell = c.spellcasting ? 1 : 0;
-      const trained = { ...c.attacks, ...c.defenses };
+      const trained = { ...c.attacks, ...c.defenses },
+        doc = docOf(c, d),
+        sv = saveChoices(d);
+      let nSave = 0;
       c.prog
         .filter(p => p.level <= d.level)
         .forEach(p => {
           if (p.t === 'choice-save') {
-            const s = (d.saveChoice || [])[0] || 'fortitude';
-            r[s] = Math.max(r[s], p.rank);
+            // каждый «Путь к совершенству» — свой выбор (7, 11, 15 ур.); saveChoice === null — без выбора (импорт)
+            const s = sv && sv[nSave++];
+            if (s) r[s] = Math.max(r[s], p.rank);
+            return;
+          }
+          // доктрина жреца: повышения только выбранной доктрины, обученность дает сама доктрина
+          if (p.doc) {
+            if (p.doc !== doc) return;
+            r[p.t] = Math.max(r[p.t] || 0, p.rank);
             return;
           }
           if (p.t in trained && !trained[p.t]) return;
@@ -599,7 +624,7 @@ const PF2 = (() => {
     {
       const b0 = (d.equip || [])
           .filter(e => Inv.carried(d.equip, e))
-          .reduce((s, e) => s + (e.bulk === 'L' || e.bulk === 0.1 ? 0.1 : Number(e.bulk) || 0) * (e.qty || 1), 0),
+          .reduce((s, e) => s + (e.bulk === 'L' || e.bulk === 0.1 ? 0.1 : Number(e.bulk) || 0) * Inv.qty(e), 0),
         over = Math.floor(b0 + 1e-9) > 5 + M.str,
         cur = (d.conds || []).find(x => x.id === 'encumbered');
       if (over && !cur) (d.conds = d.conds || []).push({ id: 'encumbered', n: 0, rounds: 0, auto: true });
@@ -706,7 +731,7 @@ const PF2 = (() => {
     speed = Math.max(5, speed);
     const bulk = (d.equip || [])
       .filter(e => Inv.carried(d.equip, e))
-      .reduce((s, e) => s + (e.bulk === 'L' || e.bulk === 0.1 ? 0.1 : Number(e.bulk) || 0) * (e.qty || 1), 0);
+      .reduce((s, e) => s + (e.bulk === 'L' || e.bulk === 0.1 ? 0.1 : Number(e.bulk) || 0) * Inv.qty(e), 0);
     return {
       lv,
       M,
@@ -738,7 +763,7 @@ const PF2 = (() => {
   function strikes(S, d, C = calc(S, d)) {
     const lv = C.lv,
       out = [];
-    const mk = (name, cat, traits, dice, die, dtype, range, item = 0) => {
+    const mk = (name, cat, traits, dice, die, dtype, range, item = 0, striking = 0) => {
       const fin = traits.includes('finesse'),
         ranged = !!range,
         a = ranged ? 'dex' : fin && C.M.dex > C.M.str ? 'dex' : 'str',
@@ -772,6 +797,7 @@ const PF2 = (() => {
         dmg: `${dice}${die}${mod ? sg(mod) : ''}`,
         dtype,
         range,
+        striking,
       };
       st.crit = critExpr(st);
       return st;
@@ -780,22 +806,25 @@ const PF2 = (() => {
     (d.equip || [])
       .filter(e => e.type === 'weapon' && e.worn !== false)
       .forEach(e => {
-        const args = [
-          e.cat || 'simple',
-          e.traits || [],
-          ((e.dmg || {}).dice || 1) + Math.max(0, Math.min(3, Number(e.striking) || 0)), // Striking: +1 кость; Greater — +2; Major — +3
-          (e.dmg || {}).die || 'd4',
-          dtRu((e.dmg || {}).damageType) || '',
-        ];
-        out.push(mk(e.name, ...args, e.range, Number(e.potency) || 0));
+        const stk = Math.max(0, Math.min(3, Number(e.striking) || 0)),
+          args = [
+            e.cat || 'simple',
+            e.traits || [],
+            ((e.dmg || {}).dice || 1) + stk, // Striking: +1 кость; Greater — +2; Major — +3
+            (e.dmg || {}).die || 'd4',
+            dtRu((e.dmg || {}).damageType) || '',
+          ];
+        out.push(mk(e.name, ...args, e.range, Number(e.potency) || 0, stk));
         // метательное оружие ближнего боя (признак «thrown-10»): отдельная строка броска с шагом дистанции из признака
         const th = !e.range && (e.traits || []).map(t => /^thrown-(\d+)$/.exec(t)).find(Boolean);
-        if (th) out.push({ ...mk(e.name + ' — метнуть', ...args, Number(th[1]), Number(e.potency) || 0), thrown: true });
+        if (th) out.push({ ...mk(e.name + ' — метнуть', ...args, Number(th[1]), Number(e.potency) || 0, stk), thrown: true });
       });
     return out;
   }
   // Критический урон (Player Core, ORC): весь урон удваивается. Признак «deadly-dX»: при крите еще одна кость dX (не удваивается).
-  // Признак «fatal-dX»: при крите кость оружия становится dX и добавляется еще одна кость dX. Руны «разящего удара» здесь не учитываются.
+  // С рунами: у «смертоносного» 2 кости при «большем разящем ударе» (greater striking), 3 — при «высшем» (major).
+  // Признак «fatal-dX»: при крите кость оружия становится dX и добавляется еще одна кость dX.
+  const deadlyN = a => ((a.striking || 0) >= 3 ? 3 : (a.striking || 0) >= 2 ? 2 : 1);
   function critExpr(a) {
     const tr = a.traits || [],
       fat = tr.map(t => /^fatal-(d\d+)$/.exec(t)).find(Boolean),
@@ -803,7 +832,7 @@ const PF2 = (() => {
       die = fat ? fat[1] : a.die;
     let s = `(${a.dice}${die}${a.mod ? sg(a.mod) : ''})*2`;
     if (fat) s += `+1${fat[1]}`;
-    if (dea) s += `+1${dea[1]}`;
+    if (dea) s += `+${deadlyN(a)}${dea[1]}`;
     return s;
   }
   // разбор крита словами — для подсказки на кнопке
@@ -814,7 +843,7 @@ const PF2 = (() => {
     return [
       'Критический урон: весь урон ×2',
       fat ? `фатальное: кость становится к${fat[1].slice(1)} и еще +1к${fat[1].slice(1)}` : '',
-      dea ? `смертоносное: +1к${dea[1].slice(1)} после удвоения` : '',
+      dea ? `смертоносное: +${deadlyN(a)}к${dea[1].slice(1)} после удвоения` : '',
     ]
       .filter(Boolean)
       .join('; ');
@@ -1245,6 +1274,7 @@ const PF2 = (() => {
     blank,
     attrs,
     ranks,
+    saveChoices,
     calc,
     strikes,
     plan,

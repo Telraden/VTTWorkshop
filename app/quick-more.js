@@ -7,7 +7,7 @@ import { esc } from './util.js';
 
 const roll = (c, title, target, tags = ['skill'], extra = {}) =>
   `<button type="button" class="roll" data-wroll='${esc(JSON.stringify({ kind: 'gurps', title: `${title}`, target, tags, cid: c.id, who: c.name, ...extra }))}' title="3d6 под ${target}">${target}</button>`;
-// название предмета в строке: русское по словарю, иначе своё; у записей без name (из gmentor, слитые стопки) — запасные поля, но не пустая строка
+// название предмета в строке: русское по словарю, иначе свое; у записей без name (из gmentor, слитые стопки) — запасные поля, но не пустая строка
 const itemName = (G, S, it) =>
   (G.ruName && S ? G.ruName(S, 'e', it) : '') ||
   it.name ||
@@ -17,7 +17,7 @@ const itemName = (G, S, it) =>
   (it.gcs && (it.gcs.name || it.gcs.description)) ||
   'Предмет без названия';
 const cell = (n, b) => `<span class="qm-c"><small>${esc(n)}</small>${b}</span>`;
-function html(S, c) {
+function html(S, c, O = {}) {
   const G = G$.GURPS4,
     D = c && c.data;
   if (!G || !D || !['gurps4', 'avpp'].includes(c.system)) return '';
@@ -29,16 +29,19 @@ function html(S, c) {
   } catch (e) {
     def = {};
   }
-  // то, чего нет в верхнем блоке окна (атрибуты и уклонение уже там): чувства, парирование и блок
+  // то, чего нет в верхнем блоке окна (атрибуты и уклонение уже там): чувства, парирование и блок.
+  // В мини-листе стола (O.head) чувства уже стоят кнопками в шапке (quick.js head) — второй раз не показываются
   const bn = k => Number((K.B.attr || {})[k]) || 0,
-    A = [
-      ['Зрение', K.per + bn('vision'), 'per'],
-      ['Слух', K.per + bn('hearing'), 'per'],
-      ['Вкус и запах', K.per + bn('taste_smell'), 'per'],
-      ['Осязание', K.per + bn('touch'), 'per'],
-    ]
-      .map(([n, v, k]) => cell(n, roll(c, n, v + cm('attr', k), ['attr', k])))
-      .join(''),
+    A = O.head
+      ? ''
+      : [
+          ['Зрение', K.per + bn('vision'), 'per'],
+          ['Слух', K.per + bn('hearing'), 'per'],
+          ['Вкус и запах', K.per + bn('taste_smell'), 'per'],
+          ['Осязание', K.per + bn('touch'), 'per'],
+        ]
+          .map(([n, v, k]) => cell(n, roll(c, n, v + cm('attr', k), ['attr', k])))
+          .join(''),
     Df = [
       ['Парирование', def.parry],
       ['Блок', def.block],
@@ -73,14 +76,21 @@ function html(S, c) {
       .join(''),
     eq = (D.equip || [])
       .map((it, i) => ({ it, i }))
-      .filter(({ it }) => it.uses != null || it.qty != null || it.quantity != null)
+      // заряды, количество и расходуемое; одиночное оружие и доспех (Палаш, кольчуга) — нет. Прочие вещи по одной остаются:
+      // стопка, дошедшая до 1 (последняя стрела), не пропадает из окна вместе с кнопками «+» и «−»
+      .filter(({ it }) => {
+        const n = it.qty ?? it.quantity,
+          X = G.eqx ? G.eqx(it) : it,
+          solo = Number(n) <= 1 && ((it.weapons || []).length || X.dr || X.db);
+        return it.uses != null || (n != null && !solo) || (G$.ItemUse ? G$.ItemUse.usable(S, it) : false);
+      })
       .slice(0, 40)
       .map(({ it, i }) => {
         const k = it.uses != null ? 'uses' : it.qty != null ? 'qty' : 'quantity';
         return `<div class="qm-eq"><span>${esc(itemName(G, S, it))}${G$.ItemUse ? ' ' + G$.ItemUse.btn(S, it, i, c.id) : ''}</span><span class="stepper"><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|-1">−</button><b>${Number(it[k]) || 0}</b><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|1">+</button></span></div>`;
       })
       .join('');
-  return `<details class="qw-more" open><summary><b>Чувства и защиты</b></summary><div class="qm-grid">${A}${Df}</div></details>${
+  return `${A || Df ? `<details class="qw-more" open><summary><b>${A ? 'Чувства и защиты' : 'Защиты'}</b></summary><div class="qm-grid">${A}${Df}</div></details>` : ''}${
     sk.length
       ? `<details class="qw-more"><summary><b>Навыки</b><small class="muted"> · ${sk.length}</small></summary><input type="search" class="qm-find" data-qmfind placeholder="Найти навык" aria-label="Найти навык"><div class="qm-skl">${skRows}</div></details>`
       : ''

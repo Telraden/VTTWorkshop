@@ -27,6 +27,7 @@ const cpText = t => {
   flush();
   return out.join('');
 };
+const COLL = new Intl.Collator('ru', { numeric: true });
 function makeCompendium(X) {
   let cpSys = '';
   async function compendium(q = '', type = '', opt = {}) {
@@ -367,7 +368,8 @@ function makeCompendium(X) {
       // вкладки типов: сколько найдено каждого типа при нынешнем поиске и фильтрах; без поиска и раздела — плитки обзора
       {
         const tb = $('.cp-tabs', box);
-        if (tb) tb.classList.toggle('hub', !st.type && !qq && !opt.side);
+        // 0.043: вместо крупных плиток обзора — строка кнопок-фильтров (класс cp-chips)
+        if (tb) tb.classList.add('cp-chips');
         const tc = {};
         P.forEach(e => (tc[e.type] = (tc[e.type] || 0) + 1));
         $$('.cp-tabs [data-cpty]', box).forEach(b => {
@@ -378,14 +380,21 @@ function makeCompendium(X) {
           b.classList.toggle('cp-none', !n);
         });
       }
-      L.sort((a, b) => {
-        const an = normQ(a.name).includes(qq) ? 0 : 1,
-          bn = normQ(b.name).includes(qq) ? 0 : 1;
+      // порядок: ключи считаются один раз на запись, сравнение — одним Intl.Collator
+      {
         const dn = st.sort === 'lvld',
           nl = dn ? -1 : 99,
-          lv = st.sort ? ((meta(a).lvl ?? nl) - (meta(b).lvl ?? nl)) * (dn ? -1 : 1) : 0;
-        return lv || an - bn || a.name.localeCompare(b.name, 'ru', { numeric: true });
-      });
+          K = new Map();
+        L.forEach(e => {
+          if (e._nq === undefined) e._nq = normQ(e.name);
+          K.set(e, [st.sort ? (meta(e).lvl ?? nl) * (dn ? -1 : 1) : 0, qq && !e._nq.includes(qq) ? 1 : 0]);
+        });
+        L.sort((a, b) => {
+          const x = K.get(a),
+            y = K.get(b);
+          return x[0] - y[0] || x[1] - y[1] || COLL.compare(a.name, b.name);
+        });
+      }
       const HV = haveMap();
       const hv = e => HV.get(e.name) || (e.alt && HV.get(e.alt)) || (e.raw && e.raw.id != null && HV.get('#' + e.raw.id)) || 0;
       // значок записи: свой у системы (GURPS), картинка записи или рисунок предмета по названию (D&D, PF2e)
@@ -465,7 +474,9 @@ function makeCompendium(X) {
         r = $('.cp-r', box);
       if (!e) {
         cartSlot();
-        r.innerHTML = opt.side ? '' : '<p class="muted">Выбери запись слева. Ctrl+Q открывает компендиум из любого места.</p>';
+        r.innerHTML = opt.side
+          ? ''
+          : `<p class="muted cp-hint">${innerWidth < 1000 ? 'Выбери запись в списке' : 'Выбери запись слева'}. Ctrl+Q открывает компендиум из любого места.</p>`;
         return;
       }
       const C = X.ctxChar(),
@@ -850,7 +861,11 @@ function makeCompendium(X) {
       detail();
     });
     draw();
-    setTimeout(() => $('.cp-q', box).focus(), 20);
+    // фокус в поиск без прокрутки окна и после кадра отрисовки
+    requestAnimationFrame(() => {
+      const qi = $('.cp-q', box);
+      if (qi && qi.isConnected) qi.focus({ preventScroll: true });
+    });
   }
   function take(S, c, e) {
     const d = c.data;

@@ -178,13 +178,13 @@ function makeViews(X) {
       </label>
       ${
         b.kind === 'campaign'
-          ? HTM`<label class="f">Сеттинг<select data-lb="parent"><option value="">— без сеттинга —</option>${X.db.books
+          ? HTM`<label class="f">Мир<select data-lb="parent"><option value="">— без мира —</option>${X.db.books
               .filter(x => x.kind === 'setting')
               .map(x => `<option value="${x.id}"${b.parent === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
               .join('')}\
             </select>\
-            </label><p class="muted small">Ссылки [[…]] на страницы сеттинга работают из кампании.</p>`
-          : HTM`<h3>Кампании в этом сеттинге</h3>${
+            </label><p class="muted small">Ссылки [[…]] на страницы мира работают из кампании.</p>`
+          : HTM`<h3>Кампании в этом мире</h3>${
               X.kids(b).length
                 ? HTM`<p>${X.kids(b)
                     .map(k => `<button type="button" class="btn ghost sm" data-lgo="${k.id}">${esc(k.name)}</button>`)
@@ -194,7 +194,7 @@ function makeViews(X) {
             }\
             <div \
             class="row gap">\
-            <button type="button" class="btn sm" data-lnb="campaign" data-lpar="${b.id}">${icon('plus')}Новая кампания в этом сеттинге</button>${
+            <button type="button" class="btn sm" data-lnb="campaign" data-lpar="${b.id}">${icon('plus')}Новая кампания в этом мире</button>${
               X.db.books.some(x => x.kind === 'campaign' && x.parent !== b.id)
                 ? `<select data-lattach="${b.id}"><option value="">Добавить существующую кампанию…</option>${X.db.books
                     .filter(x => x.kind === 'campaign' && x.parent !== b.id)
@@ -208,7 +208,7 @@ function makeViews(X) {
       \
       ${
         b.kind === 'campaign'
-          ? HTM`<div class="chr-cta"><div><b>Хроника кампании</b><small>Сессии и итоги, таймлайн, НИП, связи, иерархия, команды, услуги.</small>\
+          ? HTM`<div class="chr-cta"><div><b>Хроника кампании</b><small>Сессии и итоги, летопись, НИП, связи, иерархия, команды, услуги.</small>\
             </div><button type="button" class="btn" data-lchron="${b.id}">${icon('journal')}Открыть хронику</button></div>`
           : ''
       }\
@@ -234,7 +234,7 @@ function makeViews(X) {
           .join(', ') || '—'
       }</p>
       \
-      <div class="row gap">\
+      <h4 class="lr-grp">Файлы книги</h4><div class="row gap lr-files">\
       <button type="button" class="btn ghost sm" data-lexp="json">${icon('export')}Файл книги (.json)</button><button type="button" class="btn ghost sm" data-lexp="md">Markdown \
       (.md)</button>\
       <button type="button" class="btn ghost sm" data-lexp="mdp" title="Без страниц «только ведущему» и без закрытых секретов">Markdown для игроков</button>\
@@ -242,8 +242,8 @@ function makeViews(X) {
       Готовые \
       справки</button>\
       </div>
-      <div class="row gap"><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Новая кампания</button>\
-      <button type="button" class="btn ghost sm" data-lnb="setting">${icon('plus')}Новый сеттинг</button><span class="sp">\
+      <h4 class="lr-grp">Новая книга</h4><div class="row gap lr-newb"><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Новая кампания</button>\
+      <button type="button" class="btn ghost sm" data-lnb="setting">${icon('plus')}Новый мир</button><span class="sp">\
       </span><button type="button" class="btn danger sm" data-lbdel="1">${icon('delete')}Удалить книгу</button></div>`;
   };
   return { pageHTML, bookHTML };

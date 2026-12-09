@@ -2,8 +2,7 @@
 // (вынесено из attack.js без изменения поведения).
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, Ammo, esc, toast } from './util.js';
-import { d6 } from './combat.js';
+import { HTM, Ammo, esc, toast, ok3, roll3d6 } from './util.js';
 
 // h — помощники стола: gurpsTok, panel, save, draw
 export function makeAmmo(h) {
@@ -81,8 +80,8 @@ export function makeAmmo(h) {
       );
     if (!sk) return null;
     const lvl = E.skillLevel(ch.data, sk).lvl,
-      roll = d6() + d6() + d6(),
-      ok = roll <= 4 || (roll <= lvl && roll < 17);
+      roll = roll3d6(),
+      ok = ok3(roll, lvl);
     return { ok, text: `Быстрое выхватывание 3d6 = ${roll} против ${lvl} — ${ok ? 'на ход быстрее' : 'не вышло'}` };
   }
   async function swapMag(t, wid) {

@@ -4,7 +4,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
-import { toast, smartHit, rollExpr } from './util.js';
+import { toast, smartHit, rollExpr, ok3, roll3d6 } from './util.js';
 import { collisionDice } from './combat.js';
 
 const K = () => (G$.Table && G$.Table.kit) || null;
@@ -87,9 +87,9 @@ const CMDS = [
       const m = String(a).match(/^(-?\d+)\s+([\s\S]*)$/);
       if (!m) return toast('Формат: /if 12 команда | команда', 'bad');
       const [ok, bad] = m[2].split('|').map(x => x.trim()),
-        r = 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6),
+        r = roll3d6(),
         tg = Number(m[1]),
-        win = r <= 4 || (r <= tg && r < 17);
+        win = ok3(r, tg);
       say(`3d6 = ${r} против ${tg}: ${win ? 'успех' : 'провал'}`, ctx.who || 'Если');
       const next = win ? ok : bad;
       if (next) await run(next, ctx);
@@ -334,13 +334,15 @@ function slam(t, g) {
     if (!n) return;
     let inj = n;
     if (G$.GURPS4 && G$.GURPS4.injury) {
-      const dr = ch ? G$.GURPS4.drAt(ch.data, 'torso', 'cr') : Number(tok.dr) || 0;
+      // СП торса и ЕЖ — общая сборка для травмы (GURPS4.injOpts); у листа другой системы ЕЖ — по actorOf
+      const gd = G$.GURPS4.gData(ch),
+        O = G$.GURPS4.injOpts(tok, gd, 'torso', 'cr');
       inj = G$.GURPS4.injury({
         dmg: n,
         type: 'cr',
-        dr,
+        dr: O.dr,
         loc: 'torso',
-        hp: ch ? (G$.Actor.actorOf(tok).hp() || {}).max : (tok.hp || {}).max,
+        hp: gd || !ch ? O.hp : (G$.Actor.actorOf(tok).hp() || {}).max,
       }).inj;
     }
     if (inj > 0 && k) L.push(`${tok.name}: травма ${inj}`, ...k.injure(tok, inj, { noSave: true }));
@@ -424,7 +426,7 @@ function fallTo(list, yd, soft) {
       hp = (A.hp() || {}).max || Number((t.hp || {}).max) || 10,
       dice = collisionDice(hp * (soft ? 1 : 2), v),
       n = r(dice),
-      dr = ch && G$.GURPS4 ? G$.GURPS4.drAt(ch.data, 'torso', 'cr') : Number(t.dr) || 0,
+      dr = G$.GURPS4 ? G$.GURPS4.injOpts(t, G$.GURPS4.gData(ch), 'torso', 'cr').dr : Number(t.dr) || 0,
       inj = G$.GURPS4 && G$.GURPS4.injury ? G$.GURPS4.injury({ dmg: n, type: 'cr', dr, loc: 'torso', hp }).inj : Math.max(0, n - dr);
     L.push(`${t.name}: ${dice || '0'} = ${n}${dr ? ', СП ' + dr : ''}, травма ${inj}`);
     if (inj > 0) L.push(...k.injure(t, inj, { noSave: true, gurps: true }));

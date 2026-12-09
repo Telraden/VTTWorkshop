@@ -5,6 +5,7 @@ import { Conds } from './conds.js';
 import { Sys } from './systems.js';
 import { TS } from './table-state.js';
 import { LOC_SHORT } from './u-dice.js';
+import { atkRu, dmgRuShort } from './attack-util.js';
 import './spell-cast5.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
@@ -91,7 +92,7 @@ const Quick = (() => {
   async function draw() {
     if (!el) return;
     const l = await api.charList();
-    const head = HTM`<div class="q-h"><select class="q-sel">${l
+    const head = HTM`<div class="q-h"><select class="q-sel" aria-label="Персонаж">${l
       .map(x => `<option value="${x.id}"${c && x.id === c.id ? ' selected' : ''}>${esc(x.name || 'Без имени')}</option>`)
       .join('')}\
       </select>\
@@ -510,7 +511,7 @@ const Quick = (() => {
     body = body.replace(/<div class="row gap">\s*<button type="button" class="btn ghost sm" data-qopen="1">[\s\S]*?<\/div>/, '');
     const eng = G$.Conds ? G$.Conds.eng(X.c.system) : '',
       cnd = G$.Conds ? G$.Conds.chips(eng, X.c.data, { rounds: true }) : '';
-    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c) : ''}${conds ? `<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>` : ''}`;
+    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c, { head: !conds }) : ''}${conds ? `<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>` : ''}`;
   }
   // атаки и урон в окне персонажа: те же броски, что на листе (кнопки data-wroll: бросок и перетаскивание на панель стола)
   function atkHTML(X, E) {
@@ -551,6 +552,7 @@ const Quick = (() => {
                 // стрельба: скорострельность, отдача и оружие (патроны тратятся при броске)
                 ...(a.ranged ? { ranged: 1, rof: a.rof || 1, rcl: a.rcl || 1, item: a.item || a.name } : {}),
                 ...(a.natural || a.thrust ? { nat: 1 } : {}),
+                ...(a.gun ? { gun: 1 } : {}),
                 ...(TS.sc && TS.sc.tokens.some(t => t.charId === X.c.id) ? { atk: TS.sc.tokens.find(t => t.charId === X.c.id).id } : {}),
               }
             : { kind: 'd20', title: ttl, mod: Number(a.hit) || 0, tags: ['atk'], ...(raw ? { dmg: raw } : {}) },
@@ -563,13 +565,15 @@ const Quick = (() => {
                 cid: X.c.id,
               }
             : null;
-        return HTM`<div class="qw-arow"><span title="${esc(a.name)}">${esc(a.name)}</span>${
+        // название и урон по-русски (как на столе: attack-util.js atkRu, dmgRuShort); английское — в подсказке
+        const N = atkRu(a, X.S, G$.GURPS4 && G$.GURPS4.ruName);
+        return HTM`<div class="qw-arow"><span title="${esc(N.en || a.name)}">${esc(N.ru || a.name)}</span>${
           g && a.ranged && a.rof > 1
             ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${a.rof}" value="1" title="Выстрелов (скорострельность ${a.rof}, отдача ${a.rcl || 1})" aria-label="Выстрелов">`
             : ''
         }<button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${
           a.kind === 'gurps' ? esc(String(a.hit)) : sign(Number(a.hit) || 0)
-        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' title="Бросок урона">${esc(a.raw || a.dmg)}</button>` : ''}</div>`;
+        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' title="Бросок урона: ${esc(a.raw || a.dmg)}">${esc(g ? dmgRuShort(a.raw || a.dmg) : a.raw || a.dmg)}</button>` : ''}</div>`;
       })
       .join('')}</div>`;
   }

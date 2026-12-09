@@ -55,6 +55,10 @@ import {
   trayLog,
   trayOpen,
   dmgMin,
+  roll3d6,
+  ok3,
+  crit3,
+  cfail3,
 } from './u-dice.js';
 import { Inv } from './u-inv.js';
 import {
@@ -228,6 +232,10 @@ export {
   rollAny,
   rollConfirm,
   dmgMin,
+  roll3d6,
+  ok3,
+  crit3,
+  cfail3,
   rollExpr,
   rollLog,
   setTheme,

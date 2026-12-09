@@ -26,7 +26,8 @@ const stub = m =>
     : null;
 const PING_MS = 20000;
 // цвет игрока: подпись в чате и в списке, метки на карте, кольцо у токена. Любой цвет #rrggbb — игрок выбирает сам;
-// встроенные варианты (холодные) — только подсказка и запасной цвет, если свой не задан
+// встроенные варианты (холодные) — только подсказка и запасной цвет, если свой не задан. Те же, что app/net.js COLORS
+// (сверка — tools/tests/unit.js)
 const COLORS = ['#2fb8ff', '#34d6c8', '#5b8cff', '#8f7bff', '#4be08a', '#7fd3ff', '#b9a7ff', '#2ee6e6', '#9fb6c8', '#e6f2ff'];
 const colorOk = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
@@ -63,7 +64,8 @@ let zLastS = null,
 function textOf(ws, raw, isBin) {
   const b = Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw);
   stOf(ws).inn += b.length;
-  if (isBin && b.length && b[0] === 1) return zlib.inflateRawSync(b.subarray(1)).toString();
+  // предел распакованного кадра: сжатые нули не должны раздуться в сотни МБ (сверх — ошибка, кадр отбрасывается)
+  if (isBin && b.length && b[0] === 1) return zlib.inflateRawSync(b.subarray(1), { maxOutputLength: 40 * 1024 * 1024 }).toString();
   return b.toString();
 }
 function sendRaw(ws, s, type) {
@@ -269,6 +271,7 @@ module.exports = function initNet(ctx) {
     return { t: 'music', env: M.env, mus: M.mus && { ...M.mus, t: M.mus.t + (Date.now() - M.at) / 1000 } };
   };
   // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
+  // ключи — те же, что app/net.js PERMS (сверка — tools/tests/unit.js)
   const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false, pull: false, look: false };
   const permFile = () => path.join(dirs().DATA, 'net-perms.json');
   // игровая сессия ведущего: номер живет, пока ведущий сам не закончил игру (кнопка «Закончить игру»), и переживает
@@ -448,6 +451,8 @@ module.exports = function initNet(ctx) {
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
     ws.on('message', (raw0, isBin) => {
       let m, raw;
+      // до входа — только короткое текстовое приветствие: двоичный (сжатый) кадр не распаковывается
+      if (!c.ok && isBin) return ws.close();
       try {
         raw = textOf(ws, raw0, isBin);
         m = JSON.parse(raw);
@@ -594,11 +599,24 @@ module.exports = function initNet(ctx) {
         const ex = id ? readJSON(charPath(id)) : null;
         const ownsEx =
           ex &&
-          (ex.netBy === c.name ||
-            (c.key && ex.netByKey === c.key) ||
+          // свой по постоянному ключу приложения; по нику — только если ключа у персонажа нет (ник отсутствующего игрока можно занять)
+          ((ex.netByKey ? c.key && ex.netByKey === c.key : ex.netBy === c.name) ||
             (ex.netAccess && ex.netAccess.mode === 'owners' && accOk({ acc: ex.netAccess, byKey: ex.netByKey }, c.name, c.key)));
-        if (!id || (ex && !ownsEx)) id = crypto.randomBytes(6).toString('hex');
-        else if (ex && bare(ex) !== bare(src)) histAdd(ex, `Версия ведущего до подключения игрока ${c.name}`);
+        // своего персонажа сейчас ведет другой подключенный игрок (или он переподключается): его игра не перезаписывается —
+        // принесенный ложится отдельной копией с новым номером
+        const busyBy = ex && ownsEx ? takenBy(id, c.id, c.key) : '';
+        const busy = !!busyBy;
+        const prev = busy ? null : ex;
+        if (!id || (ex && !ownsEx) || busy) id = crypto.randomBytes(6).toString('hex');
+        // ведущий запретил править лист: свой персонаж не перезаписывается, игроку — версия ведущего
+        else if (ex && !permsOf(c).sheet) {
+          c.charId = id;
+          c.charName = ex.name;
+          H.hold.delete(id);
+          send(ws, { t: 'char', c: pub(ex), mine: true, conflict: true, denied: true });
+          sendPerms();
+          return refreshChars();
+        } else if (ex && bare(ex) !== bare(src)) histAdd(ex, `Версия ведущего до подключения игрока ${c.name}`);
         const ch = {
           ...src,
           id,
@@ -608,8 +626,8 @@ module.exports = function initNet(ctx) {
           netBy: c.name,
           netByKey: c.key || '',
           // ник мог смениться: прежние имена в списке остаются, новое добавляется
-          netAccess: { mode: 'owners', who: [...new Set([...((ex && ex.netAccess && ex.netAccess.who) || []), c.name])] },
-          rev: ((ex && Number(ex.rev)) || 0) + 1,
+          netAccess: { mode: 'owners', who: [...new Set([...((prev && prev.netAccess && prev.netAccess.who) || []), c.name])] },
+          rev: ((prev && Number(prev.rev)) || 0) + 1,
         };
         for (const k of ['netHost', 'netDirty', 'netKey', 'netMine', 'netRun']) delete ch[k];
         writeJSON(charPath(id), ch);
@@ -619,7 +637,11 @@ module.exports = function initNet(ctx) {
         send(ws, { t: 'char', c: pub(ch), mine: true });
         sendPerms();
         ev('roster', {});
-        ev('toast', { text: `${c.name} ${ex ? 'обновил' : 'принес'} персонажа «${ch.name}»` });
+        ev('toast', {
+          text: busy
+            ? `${c.name} принес копию персонажа «${ch.name}»: его сейчас ведет ${busyBy}`
+            : `${c.name} ${ex ? 'обновил' : 'принес'} персонажа «${ch.name}»`,
+        });
         return refreshChars();
       }
       if (m.t === 'char') {
@@ -642,8 +664,9 @@ module.exports = function initNet(ctx) {
         delete ch.netDirty;
         delete ch.netRun;
         delete ch.netMine;
-        // кампанию персонажа меняет только ведущий: иначе игрок вывел бы персонажа из игры или перенес в чужую кампанию
-        for (const k of ['campId', 'campaign']) {
+        // кампанию и доступ персонажа меняет только ведущий: иначе игрок вывел бы персонажа из игры, перенес в чужую кампанию
+        // или открыл его другим игрокам
+        for (const k of ['campId', 'campaign', 'netAccess', 'netBy', 'netByKey']) {
           if (cur[k] !== undefined) ch[k] = cur[k];
           else delete ch[k];
         }
@@ -1991,12 +2014,17 @@ module.exports = function initNet(ctx) {
   function charSaved(c) {
     if (!c || !c.id) return;
     if (same.delete(c.id)) return;
-    // у ведущего: персонаж игрока поменялся — отправить игроку. Частые правки («+/−» подряд) копятся четверть секунды
-    // и уходят одной, последней версией с диска
+    // у ведущего: персонаж игрока поменялся — отправить игроку. Первая правка уходит сразу, следующие («+/−» подряд)
+    // копятся четверть секунды и уходят одной, последней версией с диска. Прежде и первая ждала четверть секунды:
+    // ответ на запрос игрока (передача вещи) приходил раньше листа, и при обрыве связи в эту паузу у игрока
+    // оставалась старая версия — его правка без связи потом уступала версии ведущего
     if (H.server && [...H.clients.values()].some(x => x.ok && x.charId === c.id)) {
       H.cq = H.cq || new Set();
       H.cq.add(c.id);
-      if (!H.cqT) H.cqT = setTimeout(charFlush, 250);
+      if (!H.cqT) {
+        charFlush();
+        H.cqT = setTimeout(charFlush, 250);
+      }
     }
     // у игрока: свой персонаж — ведущему; одна правка в пути, следующая ждет; без связи — уйдет после переподключения
     if (C.want && c.id === C.charId && c.netHost === C.http) {
@@ -2124,6 +2152,11 @@ module.exports = function initNet(ctx) {
       key = H.running.get(r.rid);
     H.running.delete(r.rid);
     H.done.set(r.rid, res);
+    // лист, записанный по запросу, уходит раньше ответа: игрок получает «Передано» уже с новой версией персонажа
+    if (H.cq && H.cq.size) {
+      clearTimeout(H.cqT);
+      charFlush();
+    }
     if (H.done.size > 300) H.done.delete(H.done.keys().next().value);
     // ответ — тому соединению игрока, которое сейчас живо (после переподключения номер соединения другой)
     const c = [...H.clients.values()].find(x => x.ok && key && x.key === key) || H.clients.get(r.cid);

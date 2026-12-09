@@ -17,6 +17,7 @@ import {
   toast,
   toastUndo,
   askOk,
+  ok3,
 } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
@@ -99,7 +100,9 @@ const GSheet = (() => {
         ...(/atk$/.test(kind) && C && C.id ? { cid: C.id } : {}),
         ...(extra || {}),
       })
-    )}' title="3d6 под ${t2}${why ? '. ' + esc(why) : ''}${m ? ` (было ${target}, состояния ${m})` : ''}">${t2}</button>`;
+    )}' title="3d6 под ${t2}${why ? '. ' + esc(why) : ''}${m ? ` (было ${target}, состояния ${m})` : ''}" aria-label="Бросок: ${esc(
+      { СЛ: 'Сила', ЛВ: 'Ловкость', ИН: 'Интеллект', ЗД: 'Здоровье' }[title] || title
+    )} ${t2}">${t2}</button>`;
   };
   // желтые и красные значения (как в gmentor): на пределе Basic Set или снижено ранами, усталостью, нагрузкой — желтое;
   // за пределом или снижено сильно — красное; причина — в подсказке
@@ -164,11 +167,11 @@ const GSheet = (() => {
       )
       .join(
         ''
-      )}<div class="row gap g-res-add"><input data-gresn placeholder="Название" maxlength="30"><input type="number" data-gresm placeholder="макс." style="width:5em"><input data-gresth placeholder="пороги: 0: пусто; 3: мало" style="flex:1"><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
+      )}<div class="row gap g-res-add"><input data-gresn placeholder="Название" maxlength="30" aria-label="Название запаса"><input type="number" data-gresm placeholder="макс." style="width:5em" aria-label="Максимум запаса"><input data-gresth placeholder="пороги: 0: пусто; 3: мало" style="flex:1" aria-label="Пороги запаса"><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
   // направленное заклинание: эффект на столе при успешном броске (spell-fx.js)
   const spFx = s => {
     const AS = G$.AvSchools,
-      fx = G$.SpellFx ? G$.SpellFx.spellFx(s, { school: AS ? AS.schoolOfText(s.local_notes || s.notes || '') : '' }) : null;
+      fx = G$.SpellFx ? G$.SpellFx.spellFx(s, { school: AS ? AS.spellSchool(s, C) : '' }) : null;
     return fx && C && C.id ? { fx, cid: C.id } : null;
   };
   // полный текст для карточки записи: свои заметки (текст сеттинга, пояснения), примечание из библиотеки и краткое описание
@@ -410,7 +413,11 @@ const GSheet = (() => {
   const B = {
     hero: () =>
       HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
-        !blank && C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет</span>'
+        blank
+          ? '<span>Портрет</span>'
+          : C.portrait
+            ? `<img src="${C.portrait}" alt="">`
+            : '<span>Портрет<small>щелчок — выбрать</small></span>'
       }</div>\
         <div>${
           blank
@@ -859,7 +866,13 @@ const GSheet = (() => {
                             '',
                             // стрельба: скорострельность, отдача, оружие — для очереди и расхода патронов
                             w.ranged
-                              ? { ranged: 1, rof: rofOf(w), rcl: Number(String(w.rcl || w.recoil || 1).match(/\d+/)) || 1, item: w.item }
+                              ? {
+                                  ranged: 1,
+                                  rof: rofOf(w),
+                                  rcl: Number(String(w.rcl || w.recoil || 1).match(/\d+/)) || 1,
+                                  item: w.item,
+                                  ...(w.gunSk ? { gun: 1 } : {}),
+                                }
                               : null
                           )
                     }\
@@ -958,12 +971,12 @@ const GSheet = (() => {
         return [
           e.name,
           e.ru || '',
-          e.qty || 1,
+          Inv.qty(e),
           e.weight,
           e.value,
           e.notes || '',
           nested(e) && !k ? Math.random() : '',
-          k ? [k.name, k.qty || 1].join('|') : '',
+          k ? [k.name, Inv.qty(k)].join('|') : '',
           Inv.atts(L, e).length,
         ].join('¦');
       };
@@ -1026,7 +1039,7 @@ const GSheet = (() => {
           HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
             flatKid(e)
               ? (k =>
-                  ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${G.iconOf(S, 'e', k)}${k.qty || 1} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
+                  ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${G.iconOf(S, 'e', k)}${Inv.qty(k)} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
                   flatKid(e)
                 )
               : nested(e)
@@ -1055,7 +1068,7 @@ const GSheet = (() => {
               ED()
                 ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${Inv.qty(e)}</b><button type="button" data-geq="${i}|1">+</button>\
                   </span>`
-                : e.qty || 1
+                : Inv.qty(e)
             }\
             </td>\
             <td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td>
@@ -1586,7 +1599,8 @@ const GSheet = (() => {
     groin: 'Пах',
   };
   // расчет травмы — общий с атакой по цели на столе (GURPS4.injury)
-  const injury = (o, hp) => G.injury({ ...o, hp, flex: o.flex === '1', half: o.half === '1' });
+  // пол персонажа — для удара в пах (Basic Set, с. 399)
+  const injury = (o, hp) => G.injury({ ...o, hp, flex: o.flex === '1', half: o.half === '1', sex: G.sexOf ? G.sexOf(D) : '' });
   function injuryDialog() {
     const c = calc(),
       last = (typeof rollLog !== 'undefined' && rollLog[0] && /^Урон/.test(rollLog[0].title) && Number(rollLog[0].total)) || '';
@@ -1655,8 +1669,8 @@ const GSheet = (() => {
           (останется ${r.fat ? c.fp - (D.fpLost || 0) - r.inj : c.hp - (D.hpLost || 0) - r.inj})</p>
       ${r.shock ? `<p>Шок: −${r.shock} к ЛВ и ИН на следующий ход.</p>` : ''}\
           ${
-            r.major
-              ? `<p class="bad">${r.crip ? 'Конечность искалечена. ' : ''}Тяжелая рана: бросок ЗД${r.kd ? ' ' + r.kd : ''}, при провале — оглушение и падение.</p>`
+            r.kdRoll
+              ? `<p class="bad">${r.crip ? 'Конечность искалечена. ' : ''}${r.major ? 'Тяжелая рана' : 'Удар с шоком в голову или жизненно важные органы'}: бросок ЗД${r.kd ? ' ' + r.kd : ''}, при провале — оглушение и падение, при провале на 5 и больше — потеря сознания.</p>`
               : ''
           }\
           ${r.note.map(n => `<p class="small muted">${n}</p>`).join('')}`;
@@ -1672,15 +1686,13 @@ const GSheet = (() => {
         return toast('Урон не прошел броню');
       }
       const lines = G.hurt(S, D, r.inj, r.fat ? 'fp' : '') || [];
-      if (!r.fat && $('[data-ijshock]', box).checked) G.shock(D, r.inj, c.hp, D.traits, false);
-      // тяжелая рана: бросок ЗД сразу; провал — оглушен и падает (под яростью берсерка оглушения нет)
-      if (r.major && !r.fat && G.majorWound && !G$.Conds.has(D, 'berserk')) {
+      if (!r.fat && $('[data-ijshock]', box).checked) G.shock(D, r.inj, c.hp, D.traits, false, r.groinX ? 2 : 1);
+      // бросок от падения и оглушения сразу (B420): тяжелая рана или удар с шоком в голову и жизненно важные органы; провал —
+      // оглушен и падает, провал на 5 и больше или критический — без сознания (под яростью берсерка броска нет)
+      if (r.kdRoll && !r.fat && G.majorWound && !G$.Conds.has(D, 'berserk')) {
         const mw = G.majorWound(D, r.kd);
-        lines.unshift(`Тяжелая рана: бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${mw.ok ? 'устоял' : 'оглушен и падает'}`);
-        if (!mw.ok) {
-          G$.Conds.has(D, 'stun') || G$.Conds.add('gurps4', D, 'stun');
-          G$.Conds.has(D, 'prone') || G$.Conds.add('gurps4', D, 'prone');
-        }
+        lines.unshift(`${G.kdWhy(r)}: бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${G.kdWord(mw)}`);
+        G.kdApply(D, mw);
       }
       $('#mdl').remove();
       const sh = (G$.Conds.has(D, 'shock') || {}).n;
@@ -1911,7 +1923,8 @@ const GSheet = (() => {
         const [id, v, n] = b.dataset.gend.split('|'),
           r = String(rollAny({ kind: 'gurps', target: Number(v), title: n + ': прийти в себя', noBasket: true })),
           raw = Number(r.split('/')[0]);
-        if (raw <= Number(v) && raw < 17) {
+        // 3–4 — всегда успех, 17–18 — всегда провал (Basic Set, с. 348)
+        if (ok3(raw, Number(v))) {
           G$.Conds.remove(D, id);
           toast(n + ' снято');
           return save(true);

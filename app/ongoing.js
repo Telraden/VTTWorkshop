@@ -143,7 +143,8 @@ const before = new WeakMap();
 bus.on('preDamage', ev => {
   const t = ev && ev.t,
     A = t ? actorOf(t) : null;
-  if (A && A.ch && A.ch.system === 'dnd2024') before.set(t, { f: (A.ch.data.death || {}).f || 0, hp: (A.hp() || {}).cur });
+  if (A && A.ch && A.ch.system === 'dnd2024')
+    before.set(t, { f: (A.ch.data.death || {}).f || 0, s: (A.ch.data.death || {}).s || 0, hp: (A.hp() || {}).cur });
 });
 bus.on('damage', ev => {
   if (!ev || !ev.t || TS.player || TS.netp) return;
@@ -156,7 +157,8 @@ bus.on('damage', ev => {
     const b = before.get(t) || {},
       dd = A.ch.data.death || {};
     ensure(A, 'unconscious');
-    if (b.hp != null && b.hp <= 0 && (dd.f || 0) > (b.f || 0))
+    // был стабилен — урон снимает стабильность, спасброски от смерти заново (счет начат сначала)
+    if (b.hp != null && b.hp <= 0 && ((dd.f || 0) > (b.f || 0) || ((b.s || 0) >= 3 && (dd.s || 0) < 3)))
       say(t, t.name || 'Токен', `Урон на нуле хитов — провал спасброска от смерти: провалов ${dd.f} из 3${dd.f >= 3 ? ' — погибает' : ''}`);
     if ((dd.f || 0) >= 3) markDead(A);
     else A.save();
@@ -164,7 +166,8 @@ bus.on('damage', ev => {
   if (!A.has('concentration')) return;
   // концентрация: на нуле хитов или при недееспособности она прерывается без броска
   if (hp && hp.cur <= 0) return breakConc(t, A, 'хиты на нуле — концентрация прервана');
-  if (['incapacitated', 'unconscious', 'paralyzed', 'stunned'].some(id => A.has(id)))
+  // SRD 5.2.1: недееспособность входит в Paralyzed, Petrified, Stunned и Unconscious
+  if (['incapacitated', 'unconscious', 'paralyzed', 'petrified', 'stunned'].some(id => A.has(id)))
     return breakConc(t, A, 'недееспособен — концентрация прервана');
   const dc = Math.min(30, Math.max(10, Math.floor(num(ev.inj) / 2))),
     f = G$.Conds.dnd(A.h, 'save', 'con');

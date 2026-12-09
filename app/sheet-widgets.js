@@ -100,7 +100,7 @@ export const P = {
     blank
       ? `<div class="portrait empty"><span>Портрет</span></div>`
       : HTM`<div class="portrait" data-act="portrait">${
-          C.portrait ? `<img src="${C.portrait}" alt="Портрет">` : '<span>Портрет<br><small>нажми, чтобы выбрать</small></span>'
+          C.portrait ? `<img src="${C.portrait}" alt="Портрет">` : '<span>Портрет<small>щелчок — выбрать</small></span>'
         }\
         </div>`,
   facts: () =>
@@ -181,7 +181,9 @@ export const P = {
       return `<h3>Броня</h3><div class="row"><span>Доспех</span>${pool('armorP', 4)}</div><div class="row"><span>Прочее</span>${pool('armorX', 4)}</div>`;
     const ef = FOM2.effects(S, D),
       armorPts = Math.max(0, ...(C.items || []).filter(i => i.cat === 'Доспехи').map(i => Number(i.rating) || 0), 0);
-    return HTM`<h3>Броня</h3><div class="row"><span>Физическая (доспех)</span>${pool('armorP', armorPts)}</div>${Object.entries(ef.armor)
+    return HTM`<h3>Броня</h3><div class="row"><span>Физическая (доспех)</span>${armorPts ? pool('armorP', armorPts) : '<span class="muted small">нет доспеха</span>'}</div>${Object.entries(
+      ef.armor
+    )
       .map(
         ([k, n]) =>
           HTM`<div class="row"><span>${

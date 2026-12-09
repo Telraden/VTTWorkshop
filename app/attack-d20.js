@@ -72,7 +72,8 @@ export function d20Strike(c) {
     const on = id => Conds.has(th, id);
     for (const id of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'])
       if (on(id)) (sg.add(1), why.push('цель: ' + id));
-    if (on('prone')) (sg.add(near && !a.ranged ? 1 : -1), why.push('цель лежит'));
+    // SRD 5.2.1, Prone: атакующий в 5 футах — преимущество (и дальнобойной атакой), дальше — помеха
+    if (on('prone')) (sg.add(near ? 1 : -1), why.push('цель лежит'));
     if (on('invisible')) (sg.add(-1), why.push('цель невидима'));
     // темнота: атакующий цель не видит (SRD 5.2.1, Blinded / Heavily Obscured) — помеха
     const lkD = LightFx.dnd(T.lookAt(t, g));
@@ -102,6 +103,8 @@ export function d20Strike(c) {
     if (roll === 20) deg = Math.min(3, deg + 1);
     if (roll === 1) deg = Math.max(0, deg - 1);
   } else {
+    // попадание с броска d20 не ниже critAt — критическое (у Чемпиона 19–20 или 18–20), иначе только 20
+    if (roll >= (Number(a.critAt) || 20) && deg === 2) deg = 3;
     if (roll === 20) deg = 3;
     if (roll === 1) deg = 0;
     if (autoCrit && deg === 2) deg = 3;

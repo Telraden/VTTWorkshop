@@ -163,7 +163,8 @@ function click(S, c, b) {
         /* без состояния концентрации — просто запись */
       }
     }
-    const dx = s.dmg && s.dmg.slot && s.dmg.slot[String(lvl)];
+    // урон: заговор растет с уровнем персонажа, как на листе (E.spellDmg); заклинание — по кругу потраченной ячейки
+    const dx = s.dmg && ((!s.level || s.dmg.char) && E.spellDmg ? E.spellDmg(s, K.total) : s.dmg.slot && s.dmg.slot[String(lvl)]);
     if (dx) L.push(`урон ${dx}${s.dmg.type ? ' ' + s.dmg.type : ''}`);
   } else {
     if (K.spDC) {

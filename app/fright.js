@@ -3,7 +3,7 @@
 // по таблице (пересказ своими словами); оглушение и потеря сознания ставятся состояниями сами.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { HTM, esc, rollAny, toast } from './util.js';
+import { HTM, esc, rollAny, toast, roll3d6 } from './util.js';
 
 // итог по таблице: [от, до, что происходит, действие]
 const TABLE = [
@@ -73,7 +73,7 @@ function check(ch, extra = 0, why = '') {
   if (!Number.isFinite(roll)) return;
   const ok = roll <= 4 || (roll <= capped && roll < 14);
   if (ok) return;
-  const r3 = 3 + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6),
+  const r3 = roll3d6(),
     n = r3 + Math.max(1, roll - capped),
     [, , txt, act] = row(n),
     C = G$.Conds;

@@ -23,6 +23,9 @@
     <link rel="stylesheet" href="css/ux-0039-roll.css" />
     <link rel="stylesheet" href="css/cart.css" />
     <link rel="stylesheet" href="css/ux-0039-ref.css" />
+    <link rel="stylesheet" href="css/ux-0043-table.css" />
+    <link rel="stylesheet" href="css/ux-0043-screens.css" />
+    <link rel="stylesheet" href="css/ux-0043-a11y.css" />
     <link rel="icon" href="assets/brand/app-icon-256.png" />
   </head>
   <body>
@@ -6140,44 +6143,49 @@
         <circle cx="14" cy="19.5" r="1.8" />
       </symbol>
     </svg>
+    <a class="skip-link" href="#view">Перейти к содержимому</a>
     <header class="top">
       <button class="brand" id="goHome" type="button" title="К списку персонажей">
         <img class="brand-mark" src="assets/brand/logo-mark.png" alt="" /><span><b>VTT</b> Workshop</span>
       </button>
       <span class="nav-hist"
-        ><button class="x" id="navBack" type="button" title="Назад (Alt+←)" disabled>
+        ><button class="x" id="navBack" type="button" title="Назад (Alt+←)" aria-label="Назад" aria-keyshortcuts="Alt+ArrowLeft" disabled>
           <svg class="i"><use href="#i-u-chevron-left" /></svg></button
-        ><button class="x" id="navFwd" type="button" title="Вперед (Alt+→)" disabled>
+        ><button class="x" id="navFwd" type="button" title="Вперед (Alt+→)" aria-label="Вперед" aria-keyshortcuts="Alt+ArrowRight" disabled>
           <svg class="i"><use href="#i-u-chevron-right" /></svg></button
-        ><button class="x" id="navUp" type="button" title="На уровень выше" disabled>
+        ><button class="x" id="navUp" type="button" title="На уровень выше" aria-label="На уровень выше" disabled>
           <svg class="i"><use href="#i-u-arrow-up" /></svg></button
-        ><button class="x" id="navRe" type="button" title="Обновить экран">
+        ><button class="x" id="navRe" type="button" title="Обновить экран" aria-label="Обновить экран">
           <svg class="i"><use href="#i-u-refresh" /></svg></button
       ></span>
       <nav class="crumbs" id="crumbs"></nav>
       <div class="top-act" id="topAct"></div>
-      <button class="x theme-tg" id="compBtn" type="button" title="Компендиум (Ctrl+Q)">
+      <button class="x theme-tg" id="compBtn" type="button" title="Компендиум (Ctrl+Q)" aria-label="Компендиум" aria-keyshortcuts="Control+Q">
         <svg class="i"><use href="#i-u-compendium" /></svg>
       </button>
-      <button class="x theme-tg" id="quickBtn" type="button" title="Быстрый лист (Ctrl+B)">
+      <button class="x theme-tg" id="quickBtn" type="button" title="Быстрый лист (Ctrl+B)" aria-label="Быстрый лист" aria-keyshortcuts="Control+B">
         <svg class="i"><use href="#i-u-quick-sheet" /></svg>
       </button>
-      <button class="x theme-tg bsk-b" id="bskBtn" type="button" title="Модификаторы к следующему броску">±0</button>
-      <button class="x theme-tg" id="trayBtn" type="button" title="Кубы">
+      <button class="x theme-tg bsk-b" id="bskBtn" type="button" title="Модификаторы к следующему броску" aria-label="Модификаторы к следующему броску">±0</button>
+      <button class="x theme-tg" id="trayBtn" type="button" title="Кубы" aria-label="Кубы">
         <svg class="i"><use href="#i-u-dice-roller" /></svg>
       </button>
-      <button class="x theme-tg" id="chatBtn" type="button" title="Чат: броски и сообщения, кто видит бросок">
+      <button class="x theme-tg" id="chatBtn" type="button" title="Чат: броски и сообщения, кто видит бросок" aria-label="Чат">
         <svg class="i"><use href="#i-u-chat" /></svg>
       </button>
-      <button class="x theme-tg" id="gmsBtn" type="button" title="Экран ведущего (Ctrl+G)">
+      <button class="x theme-tg" id="gmsBtn" type="button" title="Экран ведущего (Ctrl+G)" aria-label="Экран ведущего" aria-keyshortcuts="Control+G">
         <svg class="i"><use href="#i-u-gm-screen" /></svg>
       </button>
-      <button class="x theme-tg bsk-b" id="helpBtn" type="button" title="Справка и горячие клавиши (F1)">?</button>
-      <button class="x theme-tg" id="appTheme" type="button" title="Светлая или темная тема">
+      <button class="x theme-tg bsk-b" id="helpBtn" type="button" title="Справка и горячие клавиши (F1)" aria-label="Справка и горячие клавиши" aria-keyshortcuts="F1">?</button>
+      <button class="x theme-tg" id="setBtn" type="button" title="Настройки (Ctrl+,)" aria-label="Настройки" aria-keyshortcuts="Control+Comma">
+        <svg class="i"><use href="#i-u-settings" /></svg>
+      </button>
+      <button class="x theme-tg" id="appTheme" type="button" title="Светлая или темная тема" aria-label="Светлая или темная тема">
         <svg class="i"><use href="#i-light" /></svg>
       </button>
     </header>
-    <main id="view"></main>
+    <main id="view" tabindex="-1"></main>
+    <span class="sr-only" id="syncLive" aria-live="polite"></span>
     <span class="saved" id="saved" aria-live="polite"></span>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="dice" id="dice" hidden role="status" aria-live="polite">
@@ -6195,6 +6203,8 @@
     <script type="module" src="u-ammo.js"></script>
     <script type="module" src="u-dice.js"></script>
     <script type="module" src="util.js"></script>
+    <script type="module" src="ui-flags.js"></script>
+    <script type="module" src="wizard-common.js"></script>
     <script type="module" src="icons.js"></script>
     <script type="module" src="checks.js"></script>
     <script type="module" src="engine-fom2.js"></script>
@@ -6225,6 +6235,7 @@
     <script type="module" src="avpp-craft.js"></script>
     <script type="module" src="light-fx.js"></script>
     <script type="module" src="influence.js"></script>
+    <script type="module" src="token-side.js"></script>
     <script type="module" src="foe-maker.js"></script>
     <script type="module" src="ui-keep.js"></script>
     <script type="module" src="spell-cols.js"></script>
@@ -6243,7 +6254,6 @@
     <script type="module" src="gurps.js"></script>
     <script type="module" src="foundry.js"></script>
     <script type="module" src="combat.js"></script>
-    <script type="module" src="token-side.js"></script>
     <script type="module" src="table-state.js"></script>
     <script type="module" src="camp-log.js"></script>
     <script type="module" src="gurps-light.js"></script>
@@ -6266,6 +6276,7 @@
     <script type="module" src="table-ref.js"></script>
     <script type="module" src="quick-more.js"></script>
     <script type="module" src="table-facing.js"></script>
+    <script type="module" src="gurps-def.js"></script>
     <script type="module" src="table-pop.js"></script>
     <script type="module" src="inv-move.js"></script>
     <script type="module" src="party.js"></script>

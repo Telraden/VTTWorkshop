@@ -47,6 +47,9 @@ FunctionEnd
 
 Section "Install"
   ; закрыть запущенную программу перед обновлением
+  ; сначала обычное закрытие (программа дописывает сохранения), принудительно — только если не закрылась
+  nsExec::Exec 'taskkill /IM "${EXE}"'
+  Sleep 3000
   nsExec::Exec 'taskkill /F /IM "${EXE}"'
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\resources"
@@ -76,6 +79,9 @@ Section "Install"
 SectionEnd
 
 Section "Uninstall"
+  ; сначала обычное закрытие (программа дописывает сохранения), принудительно — только если не закрылась
+  nsExec::Exec 'taskkill /IM "${EXE}"'
+  Sleep 3000
   nsExec::Exec 'taskkill /F /IM "${EXE}"'
   Delete "$DESKTOP\${APP}.lnk"
   RMDir /r "$SMPROGRAMS\${APP}"

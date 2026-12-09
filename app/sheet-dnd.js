@@ -190,7 +190,7 @@ const DSheet = (() => {
       const sp = (L().species || []).find(x => x.id === D.species),
         bg = (L().backgrounds || []).find(x => x.id === D.bg);
       return HTM`<section class="blk hero d-hero"><div class="portrait" data-act="portrait">${
-        C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет</span>'
+        C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет<small>щелчок — выбрать</small></span>'
       }</div>\
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
         <div class="facts"><div class="fact"><b>Класс</b>${cl || '—'}</div>\
@@ -206,7 +206,7 @@ const DSheet = (() => {
         
         \
         <div class="fact">\
-        <b>Вдохновение</b><input type="checkbox" data-dinsp="1"${D.insp ? ' checked' : ''}></div></div></div></section>`;
+        <b>Вдохновение</b><input type="checkbox" data-dinsp="1" aria-label="Вдохновение"${D.insp ? ' checked' : ''}></div></div></div></section>`;
     },
     abilities: () => {
       const k = blank ? null : K();
@@ -230,13 +230,15 @@ const DSheet = (() => {
           'Пассивная внимательность',
           'Размер',
         ]
-          .map(n => `<div><small>${n.replace('внимательность', 'внима&shy;тельность')}</small>${line('c_' + n, 'num')}</div>`)
+          .map(
+            n => `<div><small>${n.replace('Пассивная внимательность', 'Пасс. внима&shy;тельность')}</small>${line('c_' + n, 'num')}</div>`
+          )
           .join('')}</div>\
           </section>`;
       const k = K();
       return HTM`<section class="blk"><div class="d-cb"><div title="Класс доспеха (AC): ${esc(k.acSrc)}"><small>КД</small><b class="big">${k.ac}</b>\
         </div><div><small>Инициатива</small>${R('Инициатива', k.init, undefined, 'init')}</div><div><small>Скорость</small>\
-        <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small>Пассивная внима&shy;тельность</small>\
+        <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small title="Пассивная внимательность">Пасс. внима&shy;тельность</small>\
         <b>${k.passive}</b></div><div><small>Размер</small><b>${esc((DND.SIZE_RU || {})[k.size] || k.size)}</b></div></div>${
           k.strShort
             ? HTM`<p class="bad d-warn" data-dwarn="str">Сила ${k.sc.str} ниже требования доспеха «${esc(k.armorName)}» (${k.strShort}): скорость −10 фт. (таблица доспехов SRD 5.2).</p>`
@@ -291,8 +293,7 @@ const DSheet = (() => {
         ${resBlock(k)}
         ${
           cur === 0
-            ? HTM`<div class="row gap d-death"><span>Спасброски от смерти:</span><span>успехи ${pips('s', (D.death || {}).s || 0)}</span>\
-              <span>провалы ${pips('f', (D.death || {}).f || 0)}</span><button type="button" class="btn sm" data-ddsave="1" title="d20: 10 и выше — успех, ниже — провал; 1 — два провала; 20 — 1 хит">\
+            ? HTM`<div class="row gap d-death"><span>Спасброски от смерти:</span><span class="d-dpair"><span>успехи ${pips('s', (D.death || {}).s || 0)}</span><span>провалы ${pips('f', (D.death || {}).f || 0)}</span></span><button type="button" class="btn sm" data-ddsave="1" title="d20: 10 и выше — успех, ниже — провал; 1 — два провала; 20 — 1 хит">\
               Бросить спасбросок от смерти</button></div>`
             : ''
         }\

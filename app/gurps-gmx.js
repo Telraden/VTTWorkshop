@@ -262,7 +262,8 @@ function equipIn(el, par) {
     tags: tagsIn(el),
     base_value: String(num(txt(el, 'value'))),
     base_weight: wIn(el),
-    quantity: num(txt(el, 'quantity')) || 1,
+    // количество 0 (кончились стрелы) сохраняется, пустое — 1 (как в переносе GCS)
+    quantity: String(txt(el, 'quantity')).trim() === '0' ? 0 : num(txt(el, 'quantity')) || 1,
   };
   if (txt(el, 'tech_level')) o.tech_level = txt(el, 'tech_level');
   if (txt(el, 'legality_class')) o.legality_class = txt(el, 'legality_class');
@@ -782,7 +783,8 @@ function equipOut(D, e, d, box) {
   } else if (!(st === 'equipped' && r._gmx && !['equipped', 'carried', 'not carried', 'other'].includes(st0))) el.setAttribute('state', st);
   const nm = e.ru || e.name;
   if (txt(el, 'description') !== nm) put(D, el, 'description', nm);
-  if (!(r._gmx && !kid(el, 'quantity') && (Number(e.qty) || 1) === 1)) put(D, el, 'quantity', e.qty || 1);
+  const q0 = e.qty === 0 || e.qty === '0' ? 0 : Number(e.qty) || 1;
+  if (!(r._gmx && !kid(el, 'quantity') && q0 === 1)) put(D, el, 'quantity', q0);
   // пустые цена и вес в XML остаются пустыми, пока их не задали; вес «2.4/0.4» не трогаем, если он не менялся
   const v = String(e.value ?? '0').replace(/^\$/, '');
   if (!(r._gmx && !txt(el, 'value') && !num(v))) put(D, el, 'value', v);

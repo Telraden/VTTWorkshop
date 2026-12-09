@@ -55,7 +55,7 @@ const { chromium } = require('playwright');
   const mm = await p.evaluate(() => document.body.innerHTML.includes('Узоры ×') || document.body.innerHTML.includes('Клетка ='));
   ok('Картограф: нет подписей «Узоры ×» и «Клетка =»', !mm);
   await p.close();
-  // узкий экран: «±0» в правом нижнем углу
+  // узкий экран: «±0» в верхней строке рядом с кубами (0.043a; прежде — в правом нижнем углу, закрывал лист)
   const q = await b.newPage({ viewport: { width: 390, height: 844 } });
   q.on('pageerror', e => errs.push(e.message));
   await q.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
@@ -65,9 +65,9 @@ const { chromium } = require('playwright');
     if (!e) return null;
     // кнопка может быть скрыта на главной — проверяется ее место по стилю
     const cs = getComputedStyle(e);
-    return { right: parseFloat(cs.right), bottom: parseFloat(cs.bottom), left: cs.left };
+    return { pos: cs.position, inTop: !!e.closest('header.top') };
   });
-  ok('390: «±0 к броску» в правом нижнем углу', bsk && bsk.right < 20 && bsk.bottom < 20, JSON.stringify(bsk));
+  ok('390: «±0 к броску» в верхней строке, не поверх листа', bsk && bsk.pos === 'static' && bsk.inTop, JSON.stringify(bsk));
   await b.close();
   for (const x of out) console.log(x.ok ? 'OK  ' : 'FAIL', x.name, x.ok ? '' : x.info);
   if (errs.length) console.log('ошибки страницы:', errs);

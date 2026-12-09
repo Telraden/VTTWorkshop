@@ -97,10 +97,13 @@ const PF2PB = (() => {
         if (o) d.choices[ch.flag] = o;
       });
     // спасбросок на выбор класса (особенность choice-save): тот, что в файле выше
+    // доктрина жреца — по особенностям из файла (Warpriest), иначе первая по умолчанию
+    if (cls && (cls.doctrines || []).length && /warpriest/i.test(JSON.stringify(B.specials || []))) d.doctrine = 'warpriest';
     if (cls && cls.prog.some(p => p.t === 'choice-save' && p.level <= lv)) {
-      const base = PF2.ranks(L, { ...d, saveChoice: [] });
-      const s = ['fortitude', 'reflex', 'will'].find(k => rk(P[k]) > (base[k] || 0) && k !== 'fortitude');
-      if (s) d.saveChoice = [s];
+      // ранги без «Путей к совершенству»; повышенные спасброски — выбор, легендарный (15 ур.) первым
+      const base = PF2.ranks(L, { ...d, saveChoice: null });
+      const up = ['fortitude', 'reflex', 'will'].filter(k => rk(P[k]) > (base[k] || 0)).sort((a, b) => rk(P[b]) - rk(P[a]));
+      if (up.length) d.saveChoice = PF2.saveChoices({ saveChoice: [up[0], up[1], up[0]] });
     }
     const base = PF2.ranks(L, { ...d, skills: [], inc: {} }).sk;
     d.skills = SK.filter(k => pbSk[k] >= 1 && !base[k]);

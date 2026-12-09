@@ -107,7 +107,40 @@ const itemView = (S, t) => ({
 });
 GURPS4.itemView = itemView;
 
+// Книга GURPS собирается заново долго (тысячи записей): готовый список хранится до смены библиотеки, словарей
+// и значков (пакеты, лор, сеттинг). Наружу — копия массива: rules.js elements() дописывает в него записи лора и пакетов.
+const BOOKC = new WeakMap();
+// рисунки предметов подгружаются списком файлов после запуска: значок пробной записи меняется, когда список пришел
+const artProbe = S => {
+  try {
+    return GURPS4.iconOf ? GURPS4.iconOf(S, 'e', { name: 'Broadsword', icon: 'x' }) : '';
+  } catch {
+    return '';
+  }
+};
+GURPS4.bookReset = () => (GURPS4.bookGen = (GURPS4.bookGen || 0) + 1);
 GURPS4.book = S => {
+  const K = S && S.lib && typeof S.lib === 'object' ? S.lib : null,
+    stamp = [
+      GURPS4.bookGen || 0,
+      S && S.id,
+      S && S.name,
+      K && K.names,
+      K && K.desc,
+      K && K.icons,
+      K && K.setting,
+      ...['traits', 'skills', 'spells', 'equipment'].flatMap(k => [K && K[k], K && K[k] && K[k].length]),
+      artProbe(S),
+    ];
+  if (K) {
+    const c = BOOKC.get(K);
+    if (c && c.stamp.length === stamp.length && c.stamp.every((v, i) => v === stamp[i])) return c.o.slice();
+  }
+  const o = bookMake(S);
+  if (K) BOOKC.set(K, { stamp, o });
+  return o.slice();
+};
+function bookMake(S) {
   const L = S.lib || {},
     src = { B: 'Basic Set', MA: 'Martial Arts', M: 'Magic', S: (L.setting || {}).name || 'Сеттинг' },
     o = [];
@@ -231,8 +264,9 @@ GURPS4.book = S => {
       cats: t.tags || [],
       name: GURPS4.ruName(S, 'e', t) || t.name,
       alt: GURPS4.ruName(S, 'e', t) ? t.name : '',
-      // короткая строка в списке: чем отличаются одноименные предметы
-      sub: [t.notes, t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)].filter(Boolean).join(' · '),
+      // короткая строка в списке: чем отличаются одноименные предметы; заметка GCS на английском не показывается —
+      // тогда только ТУ и цена
+      sub: [/[а-я]/i.test(t.notes || '') ? t.notes : '', t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)].filter(Boolean).join(' · '),
       ...itemView(S, t),
       text: '',
       nodesc: 'В библиотеке GCS есть только характеристики, без описания. Правила смотри в книге на указанной странице.',
@@ -281,4 +315,4 @@ GURPS4.book = S => {
     }
   }
   return o;
-};
+}

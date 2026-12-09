@@ -87,6 +87,10 @@ document.addEventListener(
 
 // ---------- прокрутка ----------
 const scrolls = new Map(); // ключ → { top, h }
+// последние звенья запомненных ключей (сам прокрученный узел): по ним новые узлы отсеиваются без чтения scrollTop,
+// иначе каждое чтение размеров у тысяч узлов после перерисовки заставляло браузер пересчитывать раскладку
+let tails = null;
+const tailSet = () => tails || (tails = new Set([...scrolls.keys()].map(k => k.split('<')[0].replace(/\[\d+\]$/, ''))));
 const explicit = new WeakSet(); // узлы, которым код сам задавал прокрутку
 const D = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
 if (D && D.set && D.get) {
@@ -130,6 +134,7 @@ document.addEventListener(
         }
         pendS = new Set();
         if (scrolls.size > 400) scrolls.delete(scrolls.keys().next().value);
+        tails = null;
       });
   },
   true
@@ -142,12 +147,15 @@ document.addEventListener(
   e => {
     const m = e.target.closest && e.target.closest(NAV);
     // у корня мастера тоже есть data-step: переходом считается только сама кнопка или вкладка
-    if (m && m.matches('button, a, [role="tab"], .tab, .stab, .wz-s, [data-pick], [data-sysgo]')) scrolls.clear();
+    if (m && m.matches('button, a, [role="tab"], .tab, .stab, .wz-s, [data-pick], [data-sysgo]')) {
+      scrolls.clear();
+      tails = null;
+    }
   },
   true
 );
-addEventListener('hashchange', () => scrolls.clear());
-addEventListener('popstate', () => scrolls.clear());
+addEventListener('hashchange', () => (scrolls.clear(), (tails = null)));
+addEventListener('popstate', () => (scrolls.clear(), (tails = null)));
 
 // ---------- фокус и ввод ----------
 let foc = null;
@@ -224,8 +232,9 @@ function process(nodes) {
     }
   }
   if (cand.length) {
+    const tl = tailSet();
     for (const el of cand) {
-      if (explicit.has(el) || el.scrollTop !== 0 || el.scrollHeight <= el.clientHeight + 4) continue;
+      if (!tl.has(seg(el)) || explicit.has(el) || el.scrollTop !== 0 || el.scrollHeight <= el.clientHeight + 4) continue;
       const r = scrolls.get(keyOf(el));
       if (!r) continue;
       if (el.scrollHeight >= r.h * 0.7 && el.scrollHeight <= r.h * 1.6) setTop(el, Math.min(r.top, el.scrollHeight - el.clientHeight));

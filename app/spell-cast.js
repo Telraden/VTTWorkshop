@@ -41,7 +41,18 @@ const levelOf = (D, s, K) => {
 };
 // умение для попадания: Природная атака нужной специализации (между собой −2), иначе ЛВ−4 (B201)
 const SPEC = { missile: 'Projectile', jet: 'Beam' };
+// касательное заклинание (B240): обычная атака в ближнем бою — ЛВ или навык рукопашного боя, что выше; защищаться можно любой защитой
+const UNARMED = /^(Brawling|Boxing|Karate|Judo|Wrestling|Sumo Wrestling|Драка|Бокс|Карате|Каратэ|Дзюдо|Борьба|Сумо)/i;
 function hitLevel(D, K, info, s) {
+  if (info.k === 'melee') {
+    let best = { lvl: K.dx, why: 'ЛВ (касание, B240)' };
+    for (const x of D.skills || []) {
+      if (!UNARMED.test(x.en || x.name || '')) continue;
+      const lv = G$.GURPS4.skillLevel(D, x, K).lvl;
+      if (lv != null && lv > best.lvl) best = { lvl: lv, why: `${x.name} (касание, B240)` };
+    }
+    return best;
+  }
   const spec = /breath|дыхани|spit|изо рта/i.test(s.en || s.name)
       ? 'Breath'
       : /stare|gaze/i.test(s.en || s.name)
@@ -109,7 +120,9 @@ function rowSpecs(S, c, s) {
     info = spellDmg(s),
     lvl = levelOf(D, s, K);
   if (lvl == null) return null;
-  const rg = costRange(s, K.magery || 0),
+  const rg0 = costRange(s, K.magery || 0),
+    // снаряд накачивается до 3 секунд: предел энергии — за секунду, втрое за три (B240: «for three seconds»)
+    rg = info && info.k === 'missile' && rg0 && rg0.max != null ? { ...rg0, max: rg0.max * 3, sec: rg0.max } : rg0,
     m = G$.Conds ? G$.Conds.gurps(D, 'skill', 'iq') : 0,
     energy = info && info.k !== 'melee' ? (rg && rg.min) || 1 : info ? (rg && rg.min) || 1 : null,
     name = G.ruName && S ? G.ruName(S, 'p', s) : s.name,
@@ -142,20 +155,20 @@ function rowSpecs(S, c, s) {
   let atk = null;
   if (info) {
     const hl = hitLevel(D, K, info, s),
+      melee = info.k === 'melee',
       at = m2 => ({
         kind: 'gurps',
         title: `${name}: атака`,
-        target: hl.lvl + (G$.Conds ? G$.Conds.gurps(D, 'ratk', 'dx') : 0),
-        tags: ['ratk', 'dx'],
+        target: hl.lvl + (G$.Conds ? G$.Conds.gurps(D, melee ? 'atk' : 'ratk', 'dx') : 0),
+        tags: [melee ? 'atk' : 'ratk', 'dx'],
         cid: c.id,
         who: c.name,
         detail: hl.why,
-        ranged: 1,
+        ...(melee ? {} : { ranged: 1 }),
         sd: s.en || s.name,
         dmg: dmgFor(info, energy) ? `${dmgFor(info, energy)} ${info.t || ''}`.trim() : '',
         item: name,
-        rng: 1,
-        noParry: 1,
+        ...(melee ? {} : { rng: 1, noParry: 1 }),
       });
     atk = at();
     cast.sd = s.en || s.name;
@@ -170,7 +183,7 @@ function controls(S, c, s, idx) {
   const { cast, atk, info, rg, lvl, ro } = R,
     ens =
       info && rg && rg.max != null
-        ? `<input type="number" class="qw-shots sp-en" data-en="1" min="${rg.min}" max="${rg.max}" value="${R.energy}" title="Энергии вложить: от ${rg.min} до ${rg.max}${info.per > 1 ? '; 1 кость за каждые ' + info.per : ''}" aria-label="Энергия">`
+        ? `<input type="number" class="qw-shots sp-en" data-en="1" min="${rg.min}" max="${rg.max}" value="${R.energy}" title="Энергии вложить: от ${rg.min} до ${rg.max}${rg.sec ? ` (до ${rg.sec} за секунду, 1–3 секунды)` : ''}${info.per > 1 ? '; 1 кость за каждые ' + info.per : ''}" aria-label="Энергия">`
         : '',
     note = [
       info ? `${info.d} ${TN[info.t] || ''}${info.per > 1 ? ' за ' + info.per : ''} за энергию`.replace(/\s+/g, ' ') : '',
@@ -257,7 +270,7 @@ document.addEventListener(
     e.stopImmediatePropagation();
     e.preventDefault();
     askOk(
-      `«${sp.title}»: не хватает ресурса «${w.res}» — нужно ${w.need}, есть ${w.avail}.${w.fp ? ' Недостающее уйдет в ЕЖ (Basic Set, с. 426).' : ''} Сотворить всё равно?`,
+      `«${sp.title}»: не хватает ресурса «${w.res}» — нужно ${w.need}, есть ${w.avail}.${w.fp ? ' Недостающее уйдет в ЕЖ (Basic Set, с. 426).' : ''} Сотворить все равно?`,
       'Сотворить'
     ).then(yes => {
       if (!yes) return;
@@ -290,8 +303,9 @@ function after(spec, verdict) {
   } else if (crit) {
     pay = full;
     why = 'критический провал — полная цена';
-  } else if (full - cut > 0 || full > 0) {
-    pay = full > 0 ? 1 : 0;
+  } else if (full - cut > 0) {
+    // провал стоит 1 энергию, если успех стоил бы энергии (B236)
+    pay = 1;
     why = 'провал — 1 энергия';
   }
   offerBlast(spec, s, ok);
@@ -328,7 +342,8 @@ async function offerBlast(spec, s, ok) {
   if (!(n > 0)) return;
   if (!(await askOk(`«${spec.title}»: взрыв, урон ${m[1]} = ${n}${m[2] ? ' (' + m[2] + ')' : ''}. Нанести отмеченным целям?`, 'Нанести')))
     return;
-  applyHurt(n, { g: 1, type: m[2] || '', div: 1, loc: 'torso' });
+  // как «Нанести» из чата: заклинание (СП и оглушение молнией, spell-dmg.js) и взрыв — рассеянного ранит без предела (B380)
+  applyHurt(n, { g: 1, type: m[2] || '', div: 1, loc: 'torso', sd: spec.sd, ex: 1 });
 }
 // персонаж: открытый лист, стол или окно персонажа
 const chOf = cid => (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Quick.charOf ? G$.Quick.charOf(cid) : null);

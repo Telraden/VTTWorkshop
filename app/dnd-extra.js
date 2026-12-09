@@ -196,11 +196,23 @@ function magic(L, d, C, carried) {
     const b = bonusOf(e, m.lib),
       cat = String(e.cat || m.lib.cat || ''),
       nm = String(e.name || '');
-    const prot = /\+(\d) bonus to Armor Class and saving throws/i.exec(m.desc);
+    // «You gain a +N bonus to Armor Class and saving throws» — только постоянный бонус владельца; у Rod of Alertness
+    // бонус дает лишь свет воткнутого жезла (раз в день, 10 минут, «you and your allies gain») — его здесь не считаем
+    const prot = /\byou gain a \+(\d) bonus to Armor Class and saving throws/i.exec(m.desc),
+      // Staff of Power: «+2 bonus to Armor Class, saving throws, and spell attack rolls», пока посох в руках
+      full = /\+(\d) bonus to Armor Class, saving throws, and spell attack rolls/i.exec(m.desc),
+      // посохи и талисманы: «you gain (have) a +2 bonus to spell attack rolls»
+      spa = /\byou (?:gain|have) a \+(\d) bonus to spell attack rolls/i.exec(m.desc);
     if (prot) {
       o.ac += Number(prot[1]);
       o.save += Number(prot[1]);
       o.list.push(`${e.name}: +${prot[1]} к КД и спасброскам`);
+    } else if (full) {
+      const n = Number(full[1]);
+      o.ac += n;
+      o.save += n;
+      o.spell += n;
+      o.list.push(`${e.name}: +${n} к КД, спасброскам и атакам заклинаниями`);
     } else if (b && /armor/i.test(cat) && !e.dmg) {
       o.ac += b;
       o.list.push(`${e.name}: +${b} к КД`);
@@ -211,6 +223,9 @@ function magic(L, d, C, carried) {
     } else if (b && /wand/i.test(cat)) {
       o.spell += b;
       o.list.push(`${e.name}: +${b} к атакам заклинаниями`);
+    } else if (spa && !/wand/i.test(cat)) {
+      o.spell += Number(spa[1]);
+      o.list.push(`${e.name}: +${spa[1]} к атакам заклинаниями`);
     } else if (b && /^(wondrous|ring|rod|staff)/i.test(cat) && /armor class|saving throw/i.test(m.desc)) {
       o.ac += b;
       o.list.push(`${e.name}: +${b}`);

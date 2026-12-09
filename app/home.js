@@ -12,6 +12,42 @@ import { PF2PB } from './pf2-pathbuilder.js';
 const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml gmentor';
 // пакетный импорт: не больше стольких файлов за раз
 const BATCH_MAX = 200;
+// Пустой черновик «Создания»: новый персонаж помечается слепком (freshSig). Если из «Создания» ушли без единой правки,
+// на главной он удаляется без вопроса (а не остается «Без имени»). Не трогается, пока открыт в другой вкладке.
+const freshSigOf = c => {
+  const { updated, freshSig, ...rest } = c || {};
+  return JSON.stringify(rest).length + ':' + JSON.stringify(rest);
+};
+const markFresh = c => {
+  c.freshSig = freshSigOf(c);
+};
+async function dropFresh(list) {
+  const cand = list.filter(x => x.wiz && !String(x.name || '').trim());
+  if (!cand.length) return list;
+  const open = new Set(
+    ((G$.Tabs && G$.Tabs.list && G$.Tabs.list()) || [])
+      .filter(t => t.snap && t.snap.view === 'char' && !(G$.Tabs.active && G$.Tabs.active() === t.id))
+      .map(t => t.snap.charId)
+  );
+  const gone = new Set();
+  for (const x of cand) {
+    if (open.has(x.id)) continue;
+    const c = await api.charLoad(x.id).catch(() => null);
+    if (c && c.freshSig && freshSigOf(c) === c.freshSig) {
+      await api.charDelete(x.id);
+      gone.add(x.id);
+    }
+  }
+  return gone.size ? list.filter(x => !gone.has(x.id)) : list;
+}
+// короткое описание системы в окне выбора (что за система и что в ней создается)
+const SYS_ABOUT = {
+  fom2: 'Fate в мире Морровинда: аспекты, знак рождения, народ, навыки, трюки',
+  gurps4: 'Универсальная система на очках: атрибуты, черты, навыки, заклинания',
+  avpp: 'Warcraft на правилах GURPS 4e: расы и классы Азерота, школы магии, ремесло',
+  dnd2024: 'Открытый контент SRD 5.2: класс, вид, предыстория, характеристики, заклинания',
+  pf2e: 'Открытый контент ORC: класс, народ, наследие, предыстория, черты',
+};
 // корзина: удаленные персонажи целиком (kv home:trash), не больше TRASH_MAX и не дольше TRASH_DAYS
 const TRASH_MAX = 40,
   TRASH_DAYS = 30;
@@ -22,7 +58,8 @@ const trashGet = async () => {
 };
 const trashPut = async l => api.kvSet('home:trash', l.length ? l.slice(0, TRASH_MAX) : null);
 // поиск, порядок и вкладка кампании помнятся между запусками (kv home:ui)
-let uiLoaded = false;
+let uiLoaded = false,
+  hMenuBound = false;
 const saveHomeUi = hs => api.kvSet('home:ui', { q: hs.q || '', sort: hs.sort || 'date', camp: hs.camp || '' });
 // имя копии: «Имя (копия)», дальше «Имя (копия 2)», «Имя (копия 3)»; хвосты «(копия) (копия)» снимаются
 function copyName(name, names) {
@@ -570,7 +607,8 @@ async function home(v) {
     HTM`<button type="button" class="btn ghost" data-go="systems">${icon('package')}Системы и пакеты</button><button type="button" class="btn ghost" data-go="about">${icon('settings')}\
       Настройки</button>`
   );
-  const [list, sys, trash] = await Promise.all([api.charList(), api.sysList(), trashGet()]);
+  const [list0, sys, trash] = await Promise.all([api.charList(), api.sysList(), trashGet()]);
+  const list = await dropFresh(list0);
   // выбранные карточки для действий сразу над несколькими персонажами
   const sel = new Set();
   G$.SYSLIST = sys;
@@ -750,19 +788,27 @@ async function home(v) {
       done = l.filter(c => !c.wiz);
     const groups = [
       ...(drafts.length ? [['Не доделаны', drafts]] : []),
-      ...(homeState.camp || !camps.length
+      // группа «Без кампании» — только когда есть и привязанные персонажи: иначе она повторяет «Все»
+      ...(homeState.camp || !camps.length || !done.some(c => c.campaign)
         ? [[drafts.length ? 'Персонажи' : null, done]]
         : [...camps.map(k => [k, done.filter(c => c.campaign === k)]), ['Без кампании', done.filter(c => !c.campaign)]]),
     ].filter(([, x]) => x.length);
     $('#ctabs').innerHTML =
-      [['', 'Все'], ...camps.map(k => [k, k]), ['-', 'Без кампании']]
+      [
+        ['', 'Все'],
+        ...camps.map(k => [k, k]),
+        // «Без кампании» — когда есть кампании: и фильтр, и место, куда перетащить персонажа, чтобы отвязать
+        // (в том числе когда привязаны все); вкладки не пропадают и не появляются при перетаскивании
+        ...(camps.length ? [['-', 'Без кампании']] : []),
+      ]
         .map(
           ([k, n]) =>
-            `<button type="button" class="ctab${homeState.camp === k ? ' on' : ''}" data-ctab="${esc(k)}">${esc(n)}${
+            `<button type="button" role="tab" aria-selected="${homeState.camp === k}" class="ctab${homeState.camp === k ? ' on' : ''}" data-ctab="${esc(k)}">${esc(n)}${
               k && k !== '-' ? ` <small>${list.filter(c => c.campaign === k).length}</small>` : ''
             }</button>`
         )
-        .join('') + `<button type="button" class="ctab add" data-cnew="1" title="Новая кампания">${icon('plus')}</button>`;
+        .join('') +
+      `<button type="button" class="ctab add" data-cnew="1" title="Новая кампания" aria-label="Новая кампания">${icon('plus')}</button>`;
     $('#chub').innerHTML = hub();
     $('#cbatch').innerHTML = sel.size
       ? HTM`<div class="hbatch row gap"><b>Выбрано: ${sel.size}</b><select data-bcamp="1" title="Привязать выбранных к кампании">\
@@ -824,8 +870,9 @@ async function home(v) {
     /* без запоминания */
   }
   v.innerHTML = HTM`<div class="home">
-    <section class="blk"><div class="row between gap"><h2>Персонажи <span class="badge">${list.length}</span>\
-    </h2><span class="row gap"><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+    <h1 class="sr-only">VTT Workshop: главная</h1>
+    <section class="blk"><div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
+    </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-newh="1" title="Новый персонаж: выбери систему">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
     этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" title="Загрузить сразу \
     много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake" \
     title="Сохранить все данные одним файлом: персонажей, лор, хронику, столы и звуки">${icon('export')}Резервная копия</button>\
@@ -833,11 +880,11 @@ async function home(v) {
       trash.length
         ? `<button type="button" class="btn ghost" id="hTrash" title="Удаленные персонажи: вернуть или удалить навсегда">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
         : ''
-    }</span></div>
+    }<span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" title="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
     <div class="hfilter">\
-    <input id="hq" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort">\
+    <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
     <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-    </select></div><div class="ctabs" id="ctabs"></div><div id="chub"></div><div id="cbatch"></div>
+    </select></div><div class="ctabs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div><div id="cbatch"></div>
     <div class="clist" id="clist">\
     </div></section>
     <section class="blk"><h2>Главное</h2><div class="sgrid tiles h-main"><button type="button" class="sys" data-pick="new">${icon('wizard')}\
@@ -882,11 +929,18 @@ async function home(v) {
     }
   });
   if (homeState.camp && homeState.camp !== '-' && !camps.includes(homeState.camp)) homeState.camp = '';
+  // вкладки «Без кампании» нет, пока нет кампаний (она совпала бы со «Все») — показывается «Все»
+  if (homeState.camp === '-' && !camps.length) homeState.camp = '';
   draw();
+  // поиск: список перерисовывается через 120 мс после последней буквы, а не на каждую
+  let hqT = 0;
   $('#hq').oninput = e => {
     homeState.q = e.target.value;
-    saveHomeUi(homeState);
-    draw();
+    clearTimeout(hqT);
+    hqT = setTimeout(() => {
+      saveHomeUi(homeState);
+      if ($('#clist')) draw();
+    }, 120);
   };
   $('#hsort').onchange = e => {
     homeState.sort = e.target.value;
@@ -1328,9 +1382,57 @@ async function home(v) {
     await bind(t.dataset.camp, k);
     return render();
   };
+  // меню «⋯» (узкий экран): импорт, загрузка нескольких, резервная копия — те же кнопки строки «Персонажи»
+  const hMenu = open => {
+    const m = $('.h-menu', v),
+      mb = $('[data-hmore]', v);
+    if (!m || !mb) return;
+    m.hidden = !open;
+    mb.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const f = m.querySelector('button');
+      if (f) f.focus({ preventScroll: true });
+    }
+  };
+  // обработчики документа — один раз на все перерисовки главной
+  if (!hMenuBound) {
+    hMenuBound = true;
+    const shut = () =>
+      document.querySelectorAll('.h-menu:not([hidden])').forEach(m => {
+        m.hidden = true;
+        const mb = m.parentElement.querySelector('[data-hmore]');
+        if (mb) mb.setAttribute('aria-expanded', 'false');
+      });
+    document.addEventListener(
+      'keydown',
+      e => {
+        if (e.key !== 'Escape' || !(e.target.closest && e.target.closest('.h-menu'))) return;
+        e.stopPropagation();
+        const mb = e.target.closest('.h-morew').querySelector('[data-hmore]');
+        shut();
+        if (mb) mb.focus();
+      },
+      true
+    );
+    document.addEventListener(
+      'pointerdown',
+      e => {
+        if (!(e.target.closest && e.target.closest('.h-morew'))) shut();
+      },
+      true
+    );
+  }
   v.onclick = async e => {
     let b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.hmore) return hMenu($('.h-menu', v).hidden);
+    if (b.dataset.hproxy) {
+      hMenu(false);
+      const t = $('#' + b.dataset.hproxy, v);
+      return t && t.click();
+    }
+    // «Новый персонаж» в строке «Персонажи» — то же, что плитка «Новый персонаж»
+    if (b.dataset.newh) b = $('[data-pick="new"]', v) || b;
     if (b.dataset.ctab !== undefined) {
       homeState.camp = b.dataset.ctab;
       saveHomeUi(homeState);
@@ -1451,7 +1553,7 @@ async function home(v) {
     if (b.dataset.hnew) {
       const B = Lore.book(b.dataset.hnew);
       // у системы кампании есть сеттинги (GURPS → АвПП с расами и классами): выбор между ней и ее сеттингами
-      if (B.sys && !sys.some(y => y.base === B.sys)) return newChar(B.sys, B);
+      if (B.sys && !sys.some(y => y.base === B.sys)) return newChar(B.sys, B, markFresh);
       state.newCamp = B.id;
       state.pickOnly = B.sys || '';
       b = $('[data-pick="new"]', v);
@@ -1473,7 +1575,7 @@ async function home(v) {
             x =>
               HTM`<button type="button" class="sys${x.base ? ' sub' : ''}" data-sysgo="${x.id}"${ENGINES[x.engine] || kind === 'builder' ? '' : ' disabled'}>${icon(x.base ? 'map' : 'package')}\
                 <b>${esc(x.name)}</b>\
-                <small>${
+                ${SYS_ABOUT[x.id] ? `<span class="sys-d">${SYS_ABOUT[x.id]}</span>` : ''}<small>${
                   x.base ? 'сеттинг для ' + esc((sys.find(y => y.id === x.base) || {}).name || x.base) + ' · ' : ''
                 }версия ${esc(x.version)}\
                 ${ENGINES[x.engine] ? '' : ' · расчеты этой системы не подключены'}</small>\
@@ -1482,7 +1584,7 @@ async function home(v) {
           .join('')}\
           </div>\
           <p class="muted">Другие системы ставятся в «Системы и пакеты».</p>`,
-        'wide'
+        'wide syspick'
       );
       state.pickOnly = '';
       box.onclick = ev => {
@@ -1491,11 +1593,11 @@ async function home(v) {
         $('#mdl').remove();
         const cb = state.newCamp && Lore.book(state.newCamp);
         state.newCamp = null;
-        return kind === 'new' ? newChar(t.dataset.sysgo, cb) : openBuilder(t.dataset.sysgo);
+        return kind === 'new' ? newChar(t.dataset.sysgo, cb, markFresh) : openBuilder(t.dataset.sysgo);
       };
       return;
     }
-    if (b.dataset.new) return newChar(b.dataset.new);
+    if (b.dataset.new) return newChar(b.dataset.new, null, markFresh);
     if (b.dataset.builder) return openBuilder(b.dataset.builder);
     if (b.dataset.foe) return G$.FoeMaker && G$.FoeMaker.open();
     if (b.dataset.go2) return go(b.dataset.go2);
