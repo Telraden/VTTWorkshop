@@ -91,7 +91,7 @@ const { chromium } = require('playwright');
     r.ru.join()
   );
   ok('GURPS: те же названия', r.ru4.join() === 'Контроль элементаля огня,Обостренное осязание,Обостренные вкус и обоняние', r.ru4.join());
-  ok('лор: rev 17, старых названий нет', r.rev === 17 && !r.old.length, r.rev + ' ' + r.old.join(', '));
+  ok('лор: rev 18, старых названий нет', r.rev === 18 && !r.old.length, r.rev + ' ' + r.old.join(', '));
   ok('лор: у Смертельного яда ступень Подмастерье', /Подмастерье/.test(r.poisLore || ''), r.poisLore);
   ok('лор: списки заклинаний с новыми названиями — по алфавиту', r.lists.n >= 8 && !r.lists.bad, JSON.stringify(r.lists));
   ok('без ошибок страницы', !errs.length, errs.join('; '));

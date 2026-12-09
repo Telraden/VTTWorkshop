@@ -173,6 +173,9 @@ def update_item(it, x):
             nd = bn[:-len(s)].strip() if s and bn.endswith(s) else bn
             ch('описание', x['id'], de.textc(), '→', nd)
             de.kids = []; de.append(Node(None, text=nd))
+    # оружие ближнего боя с метанием (булава, кинжал…): дальности в карточке нет, но качество ее меняет — пометка для пояснения
+    if gear and it.get('data-k') == 'melee' and any(re.search(r'\d', w.get('range') or '') for w in x.get('weapons') or []):
+        it.set('data-rt', '1')
     # дальность и СП щита — для пересчета по качеству
     if gear and it.get('data-k') == 'ranged':
         for i, k in enumerate(st.kids):
@@ -198,16 +201,69 @@ def update_item(it, x):
         # подпись в строке: «(БЗ 1)» — СП щита в карточке
 
 
+def no_ids(s):
+    """Служебные id записей приложения (avg-63) в тексте карточки не нужны: «Как Грубый кожаный жилет (avg-63)» → «Как Грубый кожаный жилет»."""
+    s = re.sub(r'\s*\(av[a-z]*[-−][\w-]+\)', '', s)
+    return re.sub(r',\s*av[a-z]*[-−][\w-]+(?=[.;,)])', '', s)
+
+
+def new_gear_html(x):
+    """Доспех лавки (не рецепт) — карточка .gear, как у прежних доспехов: цена, СП, вес и пояснение пересчитываются по качеству и материалу (gearjs)."""
+    cp = copper(x)
+    coins = coins_html(cp)
+    u = icon_uri(x)
+    parts = [p.strip() for p in x['notes'].split(';')]
+    met = 'Металл' in x['notes']
+    f = {}
+    rest = []
+    for p in parts:
+        m = re.match(r'(СП|Защищает|Вес) (.+)$', p)
+        if m:
+            f[m.group(1)] = m.group(2)
+        elif p != 'Металл':
+            rest.append(p)
+    src = rest.pop() if rest and re.search(r'B\d+$', rest[-1]) else ''
+    dm = re.match(r'([\d/]+)(.*)$', f['СП'])
+    drb, drs = dm.group(1), dm.group(2)
+    w = kg(x['weight'])
+    h = '<div class="it gear" data-p="%s" data-m="%s" data-k="%s" data-mg="0"><button type="button" class="irow">' % (cp, '1' if met else '0', x['kind'])
+    if u:
+        h += '<img class="picon" src="%s" alt="">' % u
+    h += ('<span class="inm">%s <span class="ikey">(СП <span class="drv" data-b="%s">%s</span>%s)</span></span><span class="ipr qc gp">%s</span></button>'
+          % (x['name'], drb, drb, drs, coins))
+    h += '<div class="icard" hidden><p class="ien">%s</p>' % x['en']
+    wc = want_chips(x)
+    if wc:
+        h += '<div class="ichips">' + ''.join('<span class="ichip">%s</span>' % c for c in wc) + '</div>'
+    h += ('<p class="istat"><b>Цена</b> <span class="gp2">%s</span>; <b><abbr title="Сопротивление повреждениям (DR)">СП</abbr></b> <span class="drv2">%s</span>%s; <b>Защищает</b> %s'
+          % (coins, drb, drs, f.get('Защищает', '')))
+    if w and w[1]:
+        h += '; <b>Вес</b> <span class="wtv" data-w="%g">%s</span>' % (w[1], w[0])
+    h += '</p>'
+    if rest:
+        h += '<p class="idesc">%s.</p>' % no_ids('; '.join(rest))
+    h += '<p class="idyn"><span class="gdyn"></span></p>'
+    if src:
+        h += '<p class="isrc">%s</p>' % src
+    h += '</div></div>'
+    return h
+
+
 def new_item_html(x):
+    if x.get('kind') == 'armor' and 'Профессия:' not in x['notes'] and re.match(r'СП [\d/]+', x['notes']):
+        return new_gear_html(x)
     cp = copper(x)
     coins = coins_html(cp)
     u = icon_uri(x)
     w = kg(x['weight'])
-    notes = x['notes']
+    notes = no_ids(x['notes'])
     # описание: первая фраза записи (служебные пометки приложения о цене не переносятся)
     if x['id'].startswith('av-ing'):
         m = re.match(r'Ингредиент рецептов(?: \(([^)]*)\))?', notes)
         desc = 'Ингредиент рецептов' + (': ' + m.group(1) if m and m.group(1) else '') + '.'
+        # пометка данных «цена ориентировочная» (своей записи в путеводителе не было) — и в карточке, как обещано в списке изменений 1.22c
+        if 'цена ориентировочная' in notes:
+            desc += ' Цена ориентировочная — по похожим предметам.'
     else:
         desc = re.split(r'(?<=\))\.\s|(?<=\.)\s(?=Цена)', notes)[0].strip()
         if not desc.endswith('.'):

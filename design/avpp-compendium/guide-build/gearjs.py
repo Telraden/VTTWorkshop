@@ -37,7 +37,7 @@ function rng(s,k){return s.replace(/\\d+(?:[.,]\\d+)?/g,function(a){return num(p
 function upd(){
  document.querySelectorAll('.it.gear').forEach(function(r){var met=r.dataset.m==='1',k=r.dataset.k,mag=r.dataset.mg==='1',qq=r.dataset.fq||q,Qr=Q[qq],isW=(k==='melee'||k==='ranged')&&!!r.querySelector('.dmv'),isA=k==='armor'||k==='shield';
   var Mr=met?M[m]:M.fe;if(Mr.wo&&!isW)Mr=M.fe;
-  var pc=coins(+r.dataset.p*(Qr.x==null?1:Qr.x)*Mr.x);r.querySelectorAll('.gp,.gp2').forEach(function(x){x.innerHTML=pc;});
+  var mu=(Qr.x==null?1:Qr.x)*(met?Mr.x:1),pc=coins(Math.round(+r.dataset.p/100*mu*100)/100*100);r.querySelectorAll('.gp,.gp2').forEach(function(x){x.innerHTML=pc;});
   var notes=[];
   if(r.dataset.fq)notes.push('качество всегда серое');
   var wk=(isW||isA)?Qr.wt*Mr.wt:Mr.wt,w=r.querySelector('.wtv');if(w&&w.dataset.w){w.textContent=kg(+w.dataset.w*wk);w.classList.toggle('chg',wk!==1);}
@@ -46,6 +46,7 @@ function upd(){
     a+=Qr.dmg||0;a+=(Mr.dmg.all||0)+(Mr.dmg[tp]||0);
     v.textContent=dmg(b,a);v.classList.toggle('chg',a!==0);});
    var rv=r.querySelector('.rgv');if(rv){rv.textContent=rng(rv.dataset.r,Qr.rg);rv.classList.toggle('chg',Qr.rg!==1);if(Qr.rg!==1)notes.push('дальность ×'+num(Qr.rg));}
+   else if(r.dataset.rt&&Qr.rg!==1)notes.push('дальность ×'+num(Qr.rg));
    if(Qr.wn2)notes.push(Qr.wn2);if(Mr.wn)notes.push(Mr.wn);
   } else if(isA){var d=r.querySelector('.drv'),a=(Qr.adr||0)+(Mr.adr||0);
    if(d){var b=d.dataset.b;d.textContent=a?b.split('/').map(function(x){x=+x;return x>0?Math.max(1,x+a):x;}).join('/'):b;d.classList.toggle('chg',a!==0);
