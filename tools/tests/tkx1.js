@@ -137,6 +137,105 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     ok('фигурки: ширина — клетка 1 дюйм (~96 px)', Math.abs(m.w - 96) <= 3, m.w);
     const per = await p.evaluate(async () => (await import('./tokens-minis.js')).minisLayout({ cell: '25.4', tall: '1.5' }).per);
     ok('фигурки: листов столько, сколько нужно', m.pg === Math.ceil(m.st / per), `на лист ${per}, листов ${m.pg}`);
+    // поворот рамки: ползунок с полем и сбросом, PNG без обрезки по краю, библиотека и пакет
+    ok(
+      'поворот рамки: ползунок, поле и сброс',
+      !!(await p.$('[data-tk="frot"]')) && !!(await p.$('[data-tkn="frot"]')) && !!(await p.$('[data-tkr="frot"]'))
+    );
+    // края PNG: сколько непрозрачных пикселей на рамке холста (0 — ничего не обрезано) и есть ли рисунок у верхнего или левого края (рамка не сжалась)
+    const edges = (size = 512) =>
+      p.evaluate(
+        size =>
+          new Promise(res => {
+            const S = { ...VTT.Tokens._dbg().st, bg: 'none', src: '', label: '', size },
+              i = new Image();
+            i.onload = () => {
+              const c = document.createElement('canvas');
+              c.width = c.height = size;
+              const g = c.getContext('2d');
+              g.drawImage(i, 0, 0);
+              const d = g.getImageData(0, 0, size, size).data,
+                a = (x, y) => d[(y * size + x) * 4 + 3];
+              let edge = 0,
+                near = 0;
+              for (let t = 0; t < size; t++) edge += (a(t, 0) > 0) + (a(t, size - 1) > 0) + (a(0, t) > 0) + (a(size - 1, t) > 0);
+              for (let x = 0; x < size; x++) for (let y = 0; y < size * 0.04; y++) near += (a(x, y) > 0) + (a(y, x) > 0);
+              res({ edge, near });
+            };
+            i.src = VTT.Tokens.png(S);
+          }),
+        size
+      );
+    const setRot = async v => {
+      await p.fill('[data-tkn="frot"]', String(v));
+      await p.dispatchEvent('[data-tkn="frot"]', 'input');
+    };
+    await p.selectOption('[data-tk="shape"]', 'square');
+    await p.selectOption('[data-tk="ring"]', 'metal');
+    await setRot(45);
+    ok('поворот рамки: значение в настройках', (await p.evaluate(() => VTT.Tokens._dbg().st.frot)) === 45);
+    ok('поворот рамки: ползунок идет за полем', (await p.$eval('[data-tk="frot"]', e => e.value)) === '45');
+    for (const [shape, deg] of [
+      ['square', 45],
+      ['square', 20],
+      ['hex', 30],
+      ['hex', 17],
+      ['oct', 10],
+      ['wave', 33],
+    ]) {
+      await p.selectOption('[data-tk="shape"]', shape);
+      await setRot(deg);
+      const e1 = await edges(512),
+        e2 = await edges(2048);
+      ok(`поворот рамки: ${shape} ${deg}° — не обрезана (512 и 2048)`, !e1.edge && !e2.edge && e1.near > 0, JSON.stringify([e1, e2]));
+    }
+    // готовая рамка-картинка: квадратная и шестиугольная, повернутые, тоже не выходят за край
+    await p.selectOption('[data-tk="ring"]', 'custom');
+    await p.click('[data-tfr]');
+    for (const [shape, deg] of [
+      ['square', 45],
+      ['hex', 30],
+    ]) {
+      await p.selectOption('[data-tk="shape"]', shape);
+      await setRot(deg);
+      await p.waitForFunction(() => {
+        const i = new Image();
+        i.src = VTT.Tokens._dbg().st.frame;
+        return i.decode().then(() => true);
+      });
+      await p.waitForTimeout(300);
+      const e1 = await edges(512);
+      ok(`поворот рамки: готовая рамка ${shape} ${deg}° — не обрезана`, !e1.edge && e1.near > 0, JSON.stringify(e1));
+    }
+    await p.selectOption('[data-tk="ring"]', 'metal');
+    // повернутый шестиугольник отличается от неповернутого
+    await p.selectOption('[data-tk="shape"]', 'hex');
+    await setRot(0);
+    const h0 = await p.evaluate(() => VTT.Tokens.png({ ...VTT.Tokens._dbg().st, size: 256 }));
+    await setRot(30);
+    const h30 = await p.evaluate(() => VTT.Tokens.png({ ...VTT.Tokens._dbg().st, size: 256 }));
+    ok('поворот рамки: рисунок меняется', h0 !== h30);
+    await p.click('[data-tkr="frot"]');
+    ok(
+      'поворот рамки: сброс к 0',
+      (await p.evaluate(() => VTT.Tokens._dbg().st.frot)) === 0 && (await p.$eval('[data-tkn="frot"]', e => e.value)) === '0'
+    );
+    // пакет берет поворот рамки из текущих настроек
+    await setRot(30);
+    await p.setInputFiles('[data-tkb="files"]', [{ name: 'bat.png', mimeType: 'image/png', buffer: await pngOf('#405060', false) }]);
+    await p.waitForFunction(() => VTT.Tokens._dbg().lib.length === 4, null, { timeout: 8000 }).catch(() => {});
+    ok('поворот рамки: пакет записывает поворот в рецепт', (await p.evaluate(() => VTT.Tokens._dbg().lib[0].recipe.frot)) === 30);
+    // токен из библиотеки открывается со своим поворотом; прежний токен без поля — с поворотом 0
+    await setRot(0);
+    await p.click(`[data-tkl="${await p.evaluate(() => VTT.Tokens._dbg().lib[0].id)}"]`);
+    ok('поворот рамки: из библиотеки — со своим поворотом', (await p.evaluate(() => VTT.Tokens._dbg().st.frot)) === 30);
+    const oldId = await p.evaluate(() => {
+      const t = VTT.Tokens._dbg().lib[1];
+      delete t.recipe.frot;
+      return t.id;
+    });
+    await p.click(`[data-tkl="${oldId}"]`);
+    ok('поворот рамки: прежний токен без поля — поворот 0', (await p.evaluate(() => VTT.Tokens._dbg().st.frot)) === 0);
     // сторона на столе
     await p.evaluate(() => VTT.go('table'));
     await p.waitForTimeout(1400);

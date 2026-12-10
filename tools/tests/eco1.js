@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
       M = GURPS4.moneyFor(S),
       L = S.lib.equipment,
       it = n => L.find(e => e.name === n),
-      linen = it('Льняной материал');
+      linen = it('Факел'); // доля медяка: 0,5м (после 09.12.2026 ткань дороже 1м)
     const d1 = { money: 1 },
       p1 = M.pay(d1, M.price(linen)),
       d5 = { money: 1 },
@@ -42,8 +42,8 @@ const { chromium } = require('playwright');
     };
   });
   ok('доля медяка: 0,2м и 0,5м; 3м; 0', r.coins.join('|') === '0,2м|0,5м|3м|0', r.coins.join('|'));
-  ok('один Льняной материал оплачивается 1м', r.one[0] && r.one[1] === 0.99, JSON.stringify(r.one));
-  ok('пять Льняных материалов — тоже 1м', r.five[0] && r.five[1] === 0.99, JSON.stringify(r.five));
+  ok('один Факел (0,5м) оплачивается 1м', r.one[0] && r.one[1] === 0.99, JSON.stringify(r.one));
+  ok('пять Факелов (2,5м) — 3м', r.five[0] && r.five[1] === 0.97, JSON.stringify(r.five));
   ok('вода не дороже эля', r.water <= r.ale, r.water + ' / ' + r.ale);
   ok('пули из лавки по цене самодельного патрона', r.shot === r.pack, r.shot + ' / ' + r.pack);
   ok('стартовые деньги 10с', r.start === 10, r.start);

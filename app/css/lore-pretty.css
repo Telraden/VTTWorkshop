@@ -31,3 +31,25 @@
 .lr-v th, .lr-v td { padding: .3rem .7rem; border-bottom: 1px solid var(--ln, #24384a); vertical-align: top; }
 .lr-v th { font-weight: 600; color: var(--mut, #8aa0b2); }
 .lr-v tbody tr:hover { background: color-mix(in srgb, var(--ac, #3fb6c8) 6%, transparent); }
+/* знамя, герб, значок расы или класса — наверху страницы справа, у заголовка (lore-pretty.js) */
+.lr-emb { float: right; width: clamp(5.5rem, 16%, 9rem); margin: -.2rem 0 .6rem 1rem; }
+.lr-emb img { display: block; width: 100%; height: auto; max-height: 11rem; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
+.lr-emb ~ .lr-more, .lr-emb ~ .lr-card, .lr-emb ~ .lr-its { display: flow-root; }
+.lr-emb ~ p { text-align: left; }
+/* таблица-сетка «Кто кем может быть» (lore-pretty.js: значки в шапке): столбцы классов равной ширины,
+   значок над подписью и отметки — по центру столбца; таблица не шире страницы */
+.lr-mx-w { max-width: 100%; overflow-x: auto; margin: .5rem 0; }
+.lr-v table.lr-mx { width: 100%; table-layout: fixed; margin: 0; }
+.lr-v .lr-mx th, .lr-v .lr-mx td { padding: .3rem .2rem; text-align: center; vertical-align: middle; }
+.lr-v .lr-mx th:first-child { width: 7.5rem; padding-left: .6rem; text-align: left; }
+.lr-v .lr-mx thead th { vertical-align: top; }
+.lr-v .lr-mx thead th:first-child { vertical-align: bottom; }
+.lr-v .lr-mx thead img { display: block; width: 2.2rem; height: 2.2rem; object-fit: contain; margin: 0 auto .3rem; border-radius: 6px; }
+.lr-mx-n { display: block; font-size: .82em; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+.lr-v .lr-mx td[colspan] { color: var(--mut, #8aa0b2); font-style: italic; }
+@media (max-width: 760px) {
+  .lr-v .lr-mx th, .lr-v .lr-mx td { padding: .25rem 0; }
+  .lr-v .lr-mx th:first-child { width: 5.8rem; padding-left: .3rem; font-size: .85em; }
+  .lr-v .lr-mx thead img { width: 1.3rem; height: 1.3rem; margin-bottom: .25rem; }
+  .lr-mx-n { writing-mode: vertical-rl; margin: 0 auto; max-height: 8.5rem; font-size: .75em; overflow-wrap: normal; white-space: nowrap; }
+}

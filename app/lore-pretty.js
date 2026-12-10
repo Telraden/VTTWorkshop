@@ -63,6 +63,22 @@ function prettyLore(html) {
   const doc = new DOMParser().parseFromString(`<div id="r">${html}</div>`, 'text/html'),
     root = doc.getElementById('r');
   let changed = false;
+  // знамя, герб, значок расы или класса: при переносе из путеводителя встал последним блоком страницы
+  // («<div><img></div>» без текста) — показываем наверху, у заголовка
+  const imgs = root.querySelectorAll('img'),
+    last = root.lastElementChild;
+  if (imgs.length === 1 && last && last !== root.firstElementChild && /^(DIV|P)$/.test(last.tagName) && !last.textContent.trim()) {
+    const im = imgs[0];
+    if (last.contains(im) && (!im.getAttribute('alt') || /^data:/.test(im.getAttribute('src') || ''))) {
+      const fig = doc.createElement('div');
+      fig.className = 'lr-emb';
+      im.removeAttribute('style');
+      fig.append(im);
+      last.remove();
+      root.prepend(fig);
+      changed = true;
+    }
+  }
   // карточки предметов
   const cards = [...root.querySelectorAll('div')].filter(isItem);
   for (const el of cards) {
@@ -125,6 +141,30 @@ function prettyLore(html) {
       ul.append(li);
     }
     p.replaceWith(ul);
+    changed = true;
+  }
+  // таблица-сетка «Кто кем может быть»: в шапке значки с подписями (расы × классы) — значок над подписью,
+  // столбцы равной ширины, отметки по центру; на узком экране подписи встают вертикально
+  for (const t of [...root.querySelectorAll('table')]) {
+    const hs = [...t.querySelectorAll('thead th')].slice(1);
+    if (hs.length < 3 || hs.some(th => !th.querySelector('img'))) continue;
+    t.classList.add('lr-mx');
+    for (const th of hs) {
+      const name = th.textContent.trim();
+      th.title = name;
+      for (const n of [...th.childNodes]) if (n.nodeType === 3) n.remove();
+      const s = doc.createElement('span');
+      s.className = 'lr-mx-n';
+      s.textContent = name;
+      th.append(s);
+    }
+    let box = t.parentElement;
+    if (box === root || box.children.length !== 1) {
+      box = doc.createElement('div');
+      t.replaceWith(box);
+      box.append(t);
+    }
+    box.classList.add('lr-mx-w');
     changed = true;
   }
   return changed ? root.innerHTML : html;

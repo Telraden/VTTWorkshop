@@ -181,17 +181,24 @@ async function setup(k, then) {
   return true;
 }
 
-async function open(k, page) {
+// последняя открытая страница каждой книги: при смене сдвига открытое окно книги листается само
+const last = {};
+// opt.only — только перелистать уже открытое окно (новое не открывается, сообщений нет)
+async function open(k, page, opt = {}) {
   const B = BY[k];
   if (!B) return false;
   await saving;
   if (!loaded) await load();
   const b = cache[k];
   if (!b || !b.path) {
+    if (opt.only) return false;
     toastAct(`Книга «${B.full}» не указана.`, 'Указать файл', () => setup(k, () => open(k, page)));
     return false;
   }
-  const ok = await api.bookOpen(b.path, pdfPage(k, page));
+  // в заголовке окна — номер страницы книги (как в ссылке), номер в PDF — рядом
+  const ok = await api.bookOpen(b.path, pdfPage(k, page), { book: page, only: !!opt.only });
+  if (opt.only) return ok;
+  if (ok) last[k] = page;
   if (!ok) toastAct(`Не удалось открыть «${B.full}»: файла нет на месте.`, 'Указать файл', () => setup(k, () => open(k, page)), 'bad');
   return ok;
 }
@@ -237,11 +244,14 @@ async function settingsMount(v) {
   };
   draw();
   // сдвиг запоминается при вводе, без ухода из поля: «Проверить» сразу берет новый
+  // уже открытое окно этой книги перелистывается на ту же страницу книги с новым сдвигом (через полсекунды после ввода)
   box.oninput = e => {
     const t = e.target,
       k = t.dataset.bkoff;
     if (!k) return;
     void save({ ...cache, [k]: { ...(cache[k] || {}), off: t.value.trim() } });
+    clearTimeout(box._bkT);
+    if (last[k]) box._bkT = setTimeout(() => void open(k, last[k], { only: true }), 500);
   };
   box.onchange = async e => {
     const t = e.target,
@@ -313,6 +323,7 @@ const Books = {
   open,
   setup,
   pickFrom,
+  last,
   settingsHtml,
   settingsMount,
   get: () => cache,

@@ -179,6 +179,12 @@ const GURPS4 = (() => {
         } catch (e) {
           X.allies = [];
         }
+        // вещи GURPS в сеттинге (АвПП, rules.gurpsEquip): только подходящие миру и с ценами сеттинга; общий список GURPS не меняется
+        const GE = (X.rules || {}).gurpsEquip;
+        if (GE && GE.keep)
+          L.equipment = L.equipment
+            .filter(e => e.id in GE.keep)
+            .map(e => ({ ...e, value: GE.keep[e.id], cur: (X.rules.money || {}).unit || 'с' }));
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
         const tr = [

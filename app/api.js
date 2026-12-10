@@ -272,7 +272,8 @@ import { G$ } from './reg.js';
     async bookArticles(list) {
       return typeof window.vttBookArticles === 'function' ? window.vttBookArticles(list) : {};
     },
-    async bookOpen(file, page) {
+    async bookOpen(file, page, opt) {
+      if (opt && opt.only) return false;
       this.bookLast = { file, page };
       if (!/^(https?|blob):/i.test(String(file || ''))) return false;
       window.open(String(file).split('#')[0] + '#page=' + Math.max(1, Math.round(Number(page) || 1)), '_blank');

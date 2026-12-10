@@ -50,6 +50,30 @@ const path = require('path');
     o3 === true && bookWins().some(w => /#page=383$/.test(w.url())),
     bookWins().map(w => w.url().slice(-20))
   );
+  const titles = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .map(b => b.getTitle())
+        .filter(t => /\.pdf/i.test(t))
+    );
+  let tt = await titles();
+  ok(
+    'заголовок окна — страница книги и страница PDF',
+    tt.some(t => /с\. 373 книги \(в PDF 383\)/.test(t)),
+    tt
+  );
+  // смена сдвига: открытое окно листается само на ту же страницу книги, новое окно не открывается
+  await p.evaluate(async () => {
+    await Books.save({ ...Books.get(), B: { ...Books.get().B, off: '12' } });
+    return Books.open('B', Books.last.B, { only: true });
+  });
+  await p.waitForTimeout(1500);
+  tt = await titles();
+  ok(
+    'новый сдвиг — то же окно на с. 385',
+    bookWins().length === 1 && bookWins().some(w => /#page=385$/.test(w.url())) && tt.some(t => /с\. 373 книги \(в PDF 385\)/.test(t)),
+    tt
+  );
   // папка с книгами (окно выбора подменено VTT_TEST_BOOKDIR): список PDF
   const d = await p.evaluate(() => window.api.bookPickDir());
   ok('папка с книгами: список PDF', d && d.files.length >= 1 && d.files.every(f => /\.pdf$/i.test(f)), d && d.files.length);

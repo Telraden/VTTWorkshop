@@ -39,7 +39,7 @@ require('fs').mkdirSync(O, { recursive: true });
       const S = state.sys,
         d = state.char.data;
       const a = S.lib.equipment[0],
-        b = S.lib.equipment.find(x => x.name === 'Broadsword');
+        b = S.lib.equipment.find(x => x.name === 'Broadsword' || x.en === 'Broadsword');
       return JSON.stringify({
         money: d.money,
         wallet: Shop.wallet(S, d),

@@ -434,7 +434,12 @@ async function build() {
     d.spells.push(o);
   }
   for (const [n, q] of T.E || []) {
-    const x = (L.equipment || []).find(y => y.name === n);
+    // в сеттинге вещь GURPS может быть заменена своей (АвПП: rules.gurpsEquip.alias, «Greatsword» → «Клеймор»)
+    const al = ((((L.setting || {}).rules || {}).gurpsEquip || {}).alias || {})[n],
+      x =
+        (L.equipment || []).find(y => y.name === n) ||
+        (L.equipment || []).find(y => y.en === n) ||
+        (al && (L.equipment || []).find(y => y.name === al));
     if (!x) {
       miss.push(n);
       continue;
@@ -442,7 +447,9 @@ async function build() {
     const o = clone(x);
     delete o.src;
     o.id = uid();
-    o.qty = q || 1;
+    // боеприпасы сеттинга продаются пачками («Стрелы, 20 шт»)
+    const pk = x.name !== n && /, (\d+) шт/.exec(x.name);
+    o.qty = pk ? Math.max(1, Math.ceil((q || 1) / Number(pk[1]))) : q || 1;
     o.equipped = true;
     d.equip.push(o);
   }

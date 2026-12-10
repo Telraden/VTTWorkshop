@@ -1207,21 +1207,29 @@ app.whenReady().then(() => {
   // окно книги одно на файл: повторная ссылка на ту же книгу листает уже открытое окно
   const BOOKW = new Map();
   let bookN = 0;
-  ipcMain.handle('book:open', async (e, file, page) => {
+  // opt.book — номер страницы книги (напечатанный): он и идет в заголовок окна, страница PDF — рядом;
+  // opt.only — только перелистать уже открытое окно (смена сдвига в настройках), нового не открывать
+  ipcMain.handle('book:open', async (e, file, page, opt = {}) => {
     if (typeof file !== 'string' || !/\.pdf$/i.test(file) || !fs.existsSync(file)) return false;
     const pg = Math.max(1, Math.round(Number(page) || 1)),
+      bp = Math.round(Number(opt && opt.book) || 0),
+      title = path.basename(file) + (bp ? ' — с. ' + bp + ' книги (в PDF ' + pg + ')' : ' — с. ' + pg),
       key = path.resolve(file).toLowerCase(),
       // «?n=» заставляет просмотрщик заново открыть файл на новой странице: одной смены «#page=» ему мало
       url = require('url').pathToFileURL(file).href + '?n=' + ++bookN + '#page=' + pg;
     let w = BOOKW.get(key);
     if (w && !w.isDestroyed()) {
-      if (w.isMinimized()) w.restore();
-      w.show();
-      w.focus();
+      // при смене сдвига окно листается в фоне: фокус остается в поле настроек
+      if (!(opt && opt.only)) {
+        if (w.isMinimized()) w.restore();
+        w.show();
+        w.focus();
+      }
       await w.loadURL(url).catch(() => {});
-      w.setTitle(path.basename(file) + ' — с. ' + pg);
+      w.setTitle(title);
       return true;
     }
+    if (opt && opt.only) return false;
     w = new BrowserWindow({
       width: 1000,
       height: 900,
@@ -1245,7 +1253,7 @@ app.whenReady().then(() => {
       openExt(u);
     });
     await w.loadURL(url).catch(() => {});
-    w.setTitle(path.basename(file) + ' — с. ' + pg);
+    w.setTitle(title);
     return true;
   });
   ipcMain.handle('file:openText', async (e, exts, title) => {

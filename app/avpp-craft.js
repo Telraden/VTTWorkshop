@@ -42,7 +42,7 @@ const TOOLS = [
   ['good', 'Хорошие', 1],
   ['fine', 'Отличные', 2],
 ];
-const st = { q: '', tools: 'auto', buy: false, add: '' };
+const st = { q: '', tools: 'auto', buy: false, add: '', addm: '' };
 let ctx = null;
 
 // профессии сеттинга (и второстепенные), которые есть у персонажа
@@ -96,38 +96,49 @@ function catalog(S) {
   for (const it of (S.lib || {}).equipment || []) {
     // «Профессия: Алхимия, ступень Умелец», «Профессия: Яды» (ступени нет — Ученик), «Профессия: Инженерное дело (гоблинская ветка)»
     const m = /Профессия:\s*([^,.(]+?)\s*(?:\([^)]*\))?\s*(?:,\s*ступень\s*([А-Яа-яё]+))?\s*(?:[.,]|$)/.exec(it.notes || '');
-    // руду, травы и шкуры добывают, пыль и осколки дает распыление: это не рецепты изготовления
-    if (!m || GATHER.has(m[1].trim())) continue;
+    if (!m) continue;
     const ing = /Ингредиенты:\s*(.+?)\.?$/.exec(it.notes || '');
+    // руду, травы и шкуры добывают, пыль и осколки дает распыление: это не рецепты изготовления (а плавка слитка из руды — рецепт)
+    if (GATHER.has(m[1].trim()) && !ing) continue;
     // ни ступени, ни ингредиентов — покупной материал профессии (плавень, соль, специи, приклад, как у торговцев в WoW)
     if (!ing && !m[2]) continue;
-    // первый вариант ингредиентов («льняная: …; шерстяная: …» — берется первый)
-    const first = ing ? ing[1].split(';')[0].replace(/^[^:]{1,20}:\s*/, '') : '';
+    // варианты по материалу («льняная: …; шерстяная: …») — отдельные рецепты одной вещи, каждый учится отдельно;
+    // первый вариант — с ключом самой вещи (так он записан у прежних персонажей), имя — своя часть «Льняная сумка / Шерстяная сумка»
+    const parts = ing ? ing[1].split(/\.\s/)[0].split(';') : [''],
+      names = it.name.split(' / ');
     // «Выход: 8 шт.» — сколько штук дает один раз (винты, патроны, кольца из одного слитка)
     const out = /Выход:\s*(\d+)/.exec(it.notes || '');
-    L.push({
-      item: it.id,
-      name: it.name,
-      out: out ? Number(out[1]) : 1,
-      prof: PROF_ALIAS[m[1].trim()] || m[1].trim(),
-      tier: Math.max(0, tierIdx(m[2])),
-      ings: first
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-        .map(s => {
-          const q = /\((\d+)\)\s*$/.exec(s);
-          return [s.replace(/\s*\(\d+\)\s*$/, ''), q ? Number(q[1]) : 1];
-        }),
+    parts.forEach((part, i) => {
+      const v = parts.length > 1 ? /^\s*([^:]{1,20}):/.exec(part) : null;
+      L.push({
+        item: it.id,
+        name: v && names.length === parts.length ? names[i].trim() : it.name,
+        ...(v ? { vname: v[1].trim() } : {}),
+        ...(v && i ? { key: it.id + '|v' + i } : {}),
+        out: out ? Number(out[1]) : 1,
+        prof: PROF_ALIAS[m[1].trim()] || m[1].trim(),
+        tier: Math.max(0, tierIdx(m[2])),
+        ings: part
+          .replace(/^[^:]{1,20}:\s*/, '')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .map(s => {
+            const q = /\((\d+)\)\s*$/.exec(s);
+            return [s.replace(/\s*\(\d+\)\s*$/, ''), q ? Number(q[1]) : 1];
+          }),
+      });
     });
   }
   // рецепты на имеющийся предмет из другого металла (setting.crafts: клеймор из меди, кольчужная рубаха из стали)
+  // и второй рецепт той же вещи (vname: золотой слиток превращением у алхимика, а не плавкой)
   for (const c of ((S.lib || {}).setting || {}).crafts || []) {
     if (!((S.lib || {}).equipment || []).some(x => x.id === c.item)) continue;
     L.push({
       item: c.item,
-      mat: c.mat || '',
-      key: c.item + '|' + (c.mat || ''),
+      mat: c.vname ? '' : c.mat || '',
+      key: c.item + '|' + (c.vname ? 'v:' + c.vname : c.mat || ''),
+      ...(c.vname ? { vname: c.vname } : {}),
       name: c.name,
       prof: c.prof,
       tier: c.tier || 0,
@@ -140,12 +151,34 @@ function catalog(S) {
 // ключ рецепта: предмет, а у рецептов с металлом — предмет и металл
 const outOf = r => Math.max(1, Number(r && r.out) || 1);
 const rkey = r => r.key || (r.mat ? r.item + '|' + r.mat : r.item);
+// название металла рецепта (rules.grades.materials; пустой id — железо, обычный металл вещей)
+const matName = (S, m) => ((grades(S).materials || []).find(x => (x.id || '') === (m || '')) || {}).name || '';
+// подпись варианта рецепта: материал из описания вещи («льняная») или металл
+const mlabel = (S, r) => (r.vname ? r.vname[0].toUpperCase() + r.vname.slice(1) : matName(S, r.mat));
+// рецепты к изучению по предметам: у вещи из металла один пункт и выбор металла, но каждый металл учится отдельным рецептом
+function learnGroups(S, cat) {
+  const G = new Map();
+  for (const r of cat) {
+    const k = r.key !== undefined || r.vname ? 'm:' + r.item : 'r:' + rkey(r);
+    if (!G.has(k)) G.set(k, { k, item: r.item, L: [] });
+    G.get(k).L.push(r);
+  }
+  return [...G.values()].map(g => {
+    const it = ((S.lib || {}).equipment || []).find(x => x.id === g.item),
+      metal = g.L.some(x => x.key !== undefined || x.vname);
+    g.L.sort((a, b) => a.tier - b.tier || matMult(S, a.mat) - matMult(S, b.mat));
+    g.metal = metal;
+    g.vars = g.L.some(x => x.vname);
+    g.name = metal ? (it && it.name) || g.L[0].name : g.L[0].name;
+    return g;
+  });
+}
 // рецепт персонажа со свежими данными каталога: у сохраненных рецептов в D.recipes лежит снимок названий ингредиентов,
 // а названия предметов менялись; предмет находится по id, поэтому название, профессия, ступень и ингредиенты берутся из каталога
 const fresh = (S, r) => {
   if (!r || r.own) return r;
   const c = catalog(S).find(x => rkey(x) === rkey(r));
-  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings, mat: c.mat, key: c.key, out: c.out } : r;
+  return c ? { ...r, name: c.name, prof: c.prof, tier: c.tier, ings: c.ings, mat: c.mat, key: c.key, vname: c.vname, out: c.out } : r;
 };
 const libItem = (S, r) => ((S.lib || {}).equipment || []).find(x => x.id === r.item || x.name === r.name);
 const price = (S, it) => {
@@ -195,9 +228,26 @@ function toolKey(S, D, en, made) {
   if (L.some(n => have(D, n) > 0)) return st.tools === 'auto' ? toolGradeKey(D, L) : st.tools;
   return st.tools === 'makeshift' ? 'makeshift' : 'none';
 }
-// время работы: день (8 часов) за каждые 2с цены (до деления денег на 10 в 0.042g — 20с), не меньше часа
-const timeTxt = s => {
-  const h = Math.max(1, Math.ceil((s / 2) * 8));
+// цена материалов рецепта по библиотеке; без списка ингредиентов — половина цены вещи
+const matsOf = (S, r, s) => {
+  if (!r || !r.ings || !r.ings.length) return s / 2;
+  const L = (S.lib || {}).equipment || [];
+  return r.ings.reduce(
+    (a, [n, q]) =>
+      a +
+      price(
+        S,
+        L.find(x => x.name === n)
+      ) *
+        q,
+    0
+  );
+};
+// время работы: день (8 часов) за каждый 1с работы — цена вещи без материалов, не меньше десятой части цены
+// (сложные вещи с большой долей работы делаются дольше, серебряные и золотые — быстро); не меньше часа
+const timeTxt = (s, m = s / 2) => {
+  const w = Math.max(s - m, s / 10);
+  const h = Math.max(1, Math.ceil(w * 8));
   return h < 8 ? `${h} ч` : `${String(Math.round((h / 8) * 10) / 10).replace('.', ',')} дн`;
 };
 
@@ -229,7 +279,7 @@ function html(S, D, c) {
             })
             .join(', ')
         : `<span>материалы на ${coinTxt(s / 2)}</span>`;
-    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s)}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ` disabled title="${tierOff(r.tier) ? 'Ступень Мастер пока недоступна' : 'Ступень профессии ниже ступени рецепта'}"`}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
+    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}${r.key !== undefined || r.vname ? ' · ' + esc(mlabel(S, r).toLowerCase()) : ''}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s, matsOf(S, r, s))}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ` disabled title="${tierOff(r.tier) ? 'Ступень Мастер пока недоступна' : 'Ступень профессии ниже ступени рецепта'}"`}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
   };
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
   return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло</summary>
@@ -251,13 +301,7 @@ function html(S, D, c) {
       ''
     )}</select></label><label class="chk small"><input type="checkbox" data-cfbuy="1"${st.buy ? ' checked' : ''}><span>Материалы покупаю</span></label></div>
     ${R.length ? `<table class="cf-list"><tbody>${R.map(row).join('')}</tbody></table>` : '<p class="small muted">Рецептов пока нет.</p>'}
-    <div class="row gap cf-add">${
-      cat.length
-        ? `<select data-cfadd="1">${cat
-            .map((r, i) => `<option value="${i}">${esc(r.name)} — ${esc(r.prof)}, ${tierName(r.tier)}</option>`)
-            .join('')}</select><button type="button" class="btn ghost sm" data-cfaddgo="1">Выучить рецепт</button>`
-        : ''
-    }</div>
+    <div class="row gap cf-add">${addHtml(S, cat)}</div>
     <details class="cf-own"><summary>Свой рецепт</summary><div class="row gap">
       <select data-cfoi="1">${items.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
       <select data-cfop="1">${[...mine].map(n => `<option>${esc(n)}</option>`).join('')}</select>
@@ -267,6 +311,29 @@ function html(S, D, c) {
       <button type="button" class="btn ghost sm" data-cfown="1">Добавить</button></div>
       <p class="small muted">Материалы для своего рецепта — на половину цены вещи.</p></details>
   </details>`;
+}
+
+// выбор рецепта к изучению: предмет, а у вещи из металла — еще металл (каждый металл — свой рецепт со своей ступенью)
+function addSel(S, cat) {
+  const G = learnGroups(S, cat),
+    g = G.find(x => x.k === st.add) || G[0],
+    r = g && (g.L.find(x => rkey(x) === st.addm) || g.L[0]);
+  return { G, g, r };
+}
+function addHtml(S, cat) {
+  const { G, g, r } = addSel(S, cat);
+  if (!g) return '';
+  const opt = x =>
+    `<option value="${esc(x.k)}"${x === g ? ' selected' : ''}>${esc(x.name)} — ${esc(x.L[0].prof)}${
+      x.metal ? ': ' + x.L.map(y => mlabel(S, y).toLowerCase()).join(', ') : ', ' + tierName(x.L[0].tier)
+    }</option>`;
+  const mt = g.metal
+    ? `<label class="f sm">${g.vars ? 'Материал' : 'Металл'}<select data-cfaddm="1">${g.L.map(
+        x =>
+          `<option value="${esc(rkey(x))}"${x === r ? ' selected' : ''}>${esc(mlabel(S, x))} — ${esc(x.name)}, ${tierName(x.tier)}</option>`
+      ).join('')}</select></label>`
+    : '';
+  return `<select data-cfadd="1" aria-label="Рецепт">${G.map(opt).join('')}</select>${mt}<button type="button" class="btn ghost sm" data-cfaddgo="1">Выучить рецепт</button>`;
 }
 
 // изготовление: бросок профессии с поправками; итог по таблице «Итоги бросков» (10.6)
@@ -376,7 +443,7 @@ async function make(S, D, i) {
     }
     txt += ` В снаряжение: ${o.name}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}${same ? ' (теперь ' + qty(same) + ')' : ''}.`;
   }
-  toast(txt + ` Время: ${timeTxt(s)}.`, ok ? '' : 'bad');
+  toast(txt + ` Время: ${timeTxt(s, matsOf(S, r, s))}.`, ok ? '' : 'bad');
   if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Ремесло', text: `${r.name}: ${txt}` });
 }
 
@@ -385,10 +452,9 @@ async function onClick(b) {
   if (!ctx) return false;
   const { S, D } = ctx;
   if (b.dataset.cfaddgo !== undefined) {
-    const sel = document.querySelector('[data-cfadd]'),
-      P = profsOf(S, D),
-      cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !(D.recipes || []).some(x => rkey(x) === rkey(r))),
-      r = cat[Number(sel && sel.value)];
+    const P = profsOf(S, D),
+      cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !(D.recipes || []).some(x => rkey(fresh(S, x)) === rkey(r))),
+      { r } = addSel(S, cat);
     if (!r) return true;
     D.recipes = [...(D.recipes || []), { id: uid(), ...clone(r) }];
   } else if (b.dataset.cfown !== undefined) {
@@ -411,7 +477,12 @@ function onChange(t) {
   if (t.dataset.cfq !== undefined) st.q = t.value;
   else if (t.dataset.cft !== undefined) st.tools = t.value;
   else if (t.dataset.cfbuy !== undefined) st.buy = t.checked;
-  else return false;
+  else if (t.dataset.cfadd !== undefined || t.dataset.cfaddm !== undefined) {
+    if (t.dataset.cfadd !== undefined) ((st.add = t.value), (st.addm = ''));
+    else st.addm = t.value;
+    // список металлов зависит от выбранного предмета
+    ctx.rerender();
+  } else return false;
   return true;
 }
 document.addEventListener('click', e => {

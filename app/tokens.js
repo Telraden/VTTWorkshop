@@ -175,6 +175,7 @@ const Tokens = (() => {
     ro: 1,
     ov: '#4a8fe7',
     oo: 0,
+    frot: 0, // поворот рамки вместе с формой, градусы; у прежних токенов поля нет — 0
   });
   let st = def(),
     root = null,
@@ -228,6 +229,45 @@ const Tokens = (() => {
     }
     g.closePath();
   }
+  // поворот рамки: форма и рамка вертятся вокруг центра. Многоугольники, круг и волна вписаны в круг радиуса r —
+  // в любом повороте остаются в холсте. Квадрат углами выходит за край, поэтому на время поворота уменьшается
+  // так, чтобы повернутый квадрат со скругленными углами влез в прежний размер. Картинку рамки (готовую или свою)
+  // уменьшаем по ее непрозрачной части: дальняя точка от центра (frameReach) или угол квадрата — что ближе.
+  function frameReach(I) {
+    if (I._reach == null) {
+      const n = 128,
+        c = document.createElement('canvas');
+      c.width = c.height = n;
+      const g = c.getContext('2d');
+      g.drawImage(I, 0, 0, n, n);
+      let m = 0;
+      try {
+        const d = g.getImageData(0, 0, n, n).data;
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++)
+            if (d[(y * n + x) * 4 + 3]) m = Math.max(m, (Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) + 1) / (n / 2)); // +1: край пикселя и сглаживание
+      } catch (e) {
+        m = Math.SQRT2; // пиксели не читаются: считаем, что рамка занимает весь квадрат
+      }
+      I._reach = m;
+    }
+    return I._reach;
+  }
+  function frameFit(S, I) {
+    const a = ((Number(S.frot) || 0) * Math.PI) / 180;
+    if (!a) return { a: 0, k: 1 };
+    const e = Math.abs(Math.cos(a)) + Math.abs(Math.sin(a));
+    if (I) return { a, k: 1 / Math.max(1, Math.min(frameReach(I), e)) };
+    if (S.shape !== 'square') return { a, k: 1 };
+    return { a, k: 1 / (0.82 * e + 0.18) }; // угол скруглен на 0.18 радиуса (path)
+  }
+  function frameTf(g, F) {
+    if (!F.a) return;
+    g.translate(SZ / 2, SZ / 2);
+    g.rotate(F.a);
+    g.scale(F.k, F.k);
+    g.translate(-SZ / 2, -SZ / 2);
+  }
   // координаты рисунка — в поле 512×512; при выгрузке холст масштабируется до нужного размера
   function paint(g, S = st) {
     const R = SZ / 2 - 6,
@@ -235,7 +275,13 @@ const Tokens = (() => {
       inner = R - w * 0.5;
     g.clearRect(0, 0, SZ, SZ);
     g.save();
-    path(g, S.shape, inner);
+    {
+      // контур обрезки строится в повернутых координатах, а картинка и фон рисуются уже в обычных
+      const m = g.getTransform();
+      frameTf(g, frameFit(S, S.ring === 'custom' ? im(S.frame) : null));
+      path(g, S.shape, inner);
+      g.setTransform(m);
+    }
     g.clip();
     if (S.bg !== 'none') {
       if (S.bg === 'gradient') {
@@ -264,6 +310,7 @@ const Tokens = (() => {
     if (w) {
       const r = R - w / 2;
       g.save();
+      frameTf(g, frameFit(S));
       g.lineJoin = 'round';
       g.globalAlpha = S.ro;
       if (S.ring === 'glow') {
@@ -335,9 +382,11 @@ const Tokens = (() => {
     if (S.ring === 'custom') {
       const F = im(S.frame);
       if (F) {
+        g.save();
+        frameTf(g, frameFit(S, F));
         g.globalAlpha = S.ro;
         g.drawImage(F, 0, 0, SZ, SZ);
-        g.globalAlpha = 1;
+        g.restore();
       }
     }
     if (S.label) {
@@ -823,7 +872,7 @@ const Tokens = (() => {
       <h3>Рамка</h3>\
       <div class="tk-g"><label class="f">Стиль${sel('ring', RINGS)}</label>${
         st.ring === 'custom' ? '' : st.ring !== 'none' ? rng('rw', 'Толщина', 6, 80) + col('c1', 'Основной') + col('c2', 'Второй') : ''
-      }${st.ring !== 'none' ? rng('ro', 'Непрозрачность рамки', 0, 1, 0.05) : ''}</div>${st.ring === 'custom' ? frameGal() : ''}
+      }${st.ring !== 'none' ? rng('ro', 'Непрозрачность рамки', 0, 1, 0.05) : ''}${rng('frot', 'Поворот рамки, °', -180, 180)}</div>${st.ring === 'custom' ? frameGal() : ''}
       \
       ${
         !['none', 'custom'].includes(st.ring)
