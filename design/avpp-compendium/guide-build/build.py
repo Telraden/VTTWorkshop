@@ -10,7 +10,7 @@ import items as IT
 import gearjs
 
 SRC = 'C:/Users/Home/Downloads/АВПП 1.22b.html'
-VER = sys.argv[2] if len(sys.argv) > 2 else '1.22e'
+VER = sys.argv[2] if len(sys.argv) > 2 else '1.22f'
 DST = sys.argv[1] if len(sys.argv) > 1 else 'C:/Users/Home/Downloads/АВПП %s.html' % VER
 d = json.load(open('D:/Claude Projects/forge/app/lore/avpp.json', encoding='utf-8'))
 R = parse(open(SRC, encoding='utf-8').read())
@@ -107,9 +107,9 @@ old.raw = None
 old.attrs = [(a, v) for a, v in old.attrs if a != 'open']
 # записи новее 1.22b — сверху, раскрыта только верхняя
 i = tpn.kids.index(old)
-for fn in (['changelog-e.html'] if VER >= '1.22e' else []) + (['changelog-d.html'] if VER >= '1.22d' else []) + ['changelog.html']:
+for fn in (['changelog-f.html'] if VER >= '1.22f' else []) + (['changelog-e.html'] if VER >= '1.22e' else []) + (['changelog-d.html'] if VER >= '1.22d' else []) + ['changelog.html']:
     newd = parse(open(HERE + '/' + fn, encoding='utf-8').read()).elems()[0]
-    if fn != ('changelog-e.html' if VER >= '1.22e' else 'changelog-d.html' if VER >= '1.22d' else 'changelog.html'):
+    if fn != ('changelog-f.html' if VER >= '1.22f' else 'changelog-e.html' if VER >= '1.22e' else 'changelog-d.html' if VER >= '1.22d' else 'changelog.html'):
         newd.raw = None
         newd.attrs = [(a, v) for a, v in newd.attrs if a != 'open']
     tpn.kids.insert(i, newd); newd.parent = tpn

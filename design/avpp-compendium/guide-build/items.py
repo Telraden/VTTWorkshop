@@ -412,7 +412,7 @@ def run(R):
         return g.split(' / ')[-1]
     more = {}
     for x in ITEMS:
-        if x['id'] in seen or not re.match(r'av-r\d|avg-7[6-9]|avg-[89]\d', x['id']) and 'Профессия:' not in x.get('notes', ''):
+        if x['id'] in seen or not re.match(r'av-r\d|avg-7[6-9]|avg-[89]\d|av-1[6-9]\d', x['id']) and 'Профессия:' not in x.get('notes', ''):
             continue
         sc = sec_of(x)
         if sc not in secs:
@@ -427,18 +427,31 @@ def run(R):
     if CR:
         TI = ['Ученик', 'Подмастерье', 'Умелец', 'Искусник']
         MN = {m['id']: m['name'].lower() for m in A['rules']['grades']['materials']}
-        rows = ''
+        # 0.044a: рецепты на металл есть у кузнеца и инженера, у алхимика — превращение металлов; по разделу на профессию
+        groups = {}
         for c in CR:
-            b = BYID[c['item']]
-            rows += ('<div class="it"><button type="button" class="irow"><span class="inm">%s</span><span class="ipr qc">%s</span></button>'
-                     '<div class="icard" hidden><p class="ien">%s</p><div class="ichips"><span class="ichip">%s</span></div>'
-                     '<p class="idesc">Делает «%s» из металла: %s. Цена, урон и <abbr title="Сопротивление повреждениям (DR)">СП</abbr> — по таблице материалов (13.3, 11.2).</p>'
-                     '<p class="iing"><b>Ингредиенты:</b> %s</p></div></div>') % (
-                c['name'], TI[c['tier']], c['en'], c['prof'] + ' ' + TI[c['tier']], b['name'], MN.get(c['mat'], c['mat']),
-                ', '.join(n + (' (%d)' % q if q != 1 else '') for n, q in c['ings']))
-        h = '<details class="pt"><summary>Рецепты кузнеца: металл</summary><p>Рецепт делает уже известный предмет из названного металла.</p><div class="ilist">' + rows + '</div></details>'
-        for k in frag(h):
-            pg.append(k)
-        added.append(('Рецепты кузнеца: металл', len(CR)))
+            groups.setdefault((c['prof'], 'mat' in c), []).append(c)
+        for (prof, has_mat), L in groups.items():
+            rows = ''
+            for c in L:
+                b = BYID[c['item']]
+                if has_mat:
+                    what = 'Делает «%s» из металла: %s. Цена, урон и <abbr title="Сопротивление повреждениям (DR)">СП</abbr> — по таблице материалов (13.3, 11.2).' % (b['name'], MN.get(c['mat'], c['mat']))
+                else:
+                    what = 'Делает «%s» (%s).' % (b['name'], c.get('vname', 'рецепт'))
+                if c.get('out', 1) != 1:
+                    what += ' Выход: %d шт.' % c['out']
+                rows += ('<div class="it"><button type="button" class="irow"><span class="inm">%s</span><span class="ipr qc">%s</span></button>'
+                         '<div class="icard" hidden><p class="ien">%s</p><div class="ichips"><span class="ichip">%s</span></div>'
+                         '<p class="idesc">%s</p>'
+                         '<p class="iing"><b>Ингредиенты:</b> %s</p></div></div>') % (
+                    c['name'], TI[c['tier']], c['en'], c['prof'] + ' ' + TI[c['tier']], what,
+                    ', '.join(n + (' (%d)' % q if q != 1 else '') for n, q in c['ings']))
+            ttl = 'Рецепты: %s — %s' % (prof.lower(), 'металл' if has_mat else 'превращение')
+            lead = 'Рецепт делает уже известный предмет из названного металла.' if has_mat else 'Рецепт превращает один металл в другой.'
+            h = '<details class="pt"><summary>%s</summary><p>%s</p><div class="ilist">%s</div></details>' % (ttl, lead, rows)
+            for k in frag(h):
+                pg.append(k)
+            added.append((ttl, len(L)))
     rest = [x for x in ITEMS if x['id'] not in seen]
     return added, rest
