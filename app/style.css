@@ -2302,9 +2302,10 @@ body.f-shbg #view, body.f-shbg main { background: transparent; }
 /* эмблемы сбоку от листа (класс, раса, знак): в левом поле на широком экране */
 .side-art { display: none; }
 @media (min-width: 1500px) {
-  .side-art { display: flex; flex-direction: column; gap: 1.4rem; position: fixed; top: 6.6rem; left: calc(50vw - var(--cw) / 2 - 11.2rem); width: 10rem; z-index: 2; pointer-events: none; }
+  .side-art { display: flex; flex-direction: column; gap: 1.4rem; position: fixed; top: calc(var(--top-h, 6.6rem) + 1rem); left: calc(50vw - var(--cw) / 2 - 11.2rem); width: 10rem; z-index: 2; pointer-events: none; transition: top 0.2s ease; }
   .side-art figure { margin: 0; text-align: center; }
-  .side-art img { width: 9rem; height: 9rem; object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55)); opacity: 0.92; }
+  /* две эмблемы с подписями помещаются в окно и на невысоком экране */
+  .side-art img { width: clamp(5rem, calc((100vh - var(--top-h, 6.6rem) - 9rem) / 2), 9rem); height: clamp(5rem, calc((100vh - var(--top-h, 6.6rem) - 9rem) / 2), 9rem); object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55)); opacity: 0.92; }
   .side-art figcaption { margin-top: 0.35rem; font-family: var(--serif); font-size: 1.05rem; color: var(--tx); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
   .side-art figcaption small { display: block; font-family: var(--font); font-size: 0.72rem; color: var(--mu); }
   .side-art.no-room { display: none; }
