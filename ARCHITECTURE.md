@@ -140,6 +140,8 @@
 | `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
 | `wizard-gurps.js` | `util.js`, `wizard-common.js`, `engine-gurps.js`, `gurps-rules.js` | `spell-browse.js`, `avpp-pick.js`, `shop.js`, `cart.js`, `rules.js`, `lore.js`, `soft-rules.js`, `app.js` |
 | `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js`, `prof-win.js` |
+| `book-frame.js` | `util.js` | `util.js`, `quick.js`, `app.js` |
+| `spellbook.js` | `util.js`, `spell-cols.js`, `book-view.js`, `book-frame.js` | `engine-gurps.js`, `avpp-schools.js`, `spell-dmg.js`, `spell-cast.js` |
 | `light-fx.js` | — | — |
 | `influence.js` | `util.js` | `util.js`, `engine-gurps.js` |
 | `token-side.js` | — | — |

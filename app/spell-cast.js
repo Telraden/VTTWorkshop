@@ -602,7 +602,7 @@ function winHtml(S, c) {
         return `<div class="sp-row"><span class="sp-n">${esc(s.name)}</span><span class="sp-ctl"><button type="button" class="roll" data-wroll='${jq(spec)}'>${r.lvl + m}</button><button type="button" class="ib sp-res${ro.n != null ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(c.id)}" title="Ресурс: ${esc(resName(D, ro.res))}${ro.n != null ? ', ' + ro.n : ''}">⚡</button></span></div>`;
       })
       .join('');
-  return `<details class="qw-sp" open><summary><b>Заклинания и техники</b><small class="muted"> · ${sp.length + tech.length}</small></summary><div class="row gap"><button type="button" class="btn ghost sm" data-gpools="1" data-cid="${esc(c.id)}" title="Пулы заклинаний: общий ресурс для группы заклинаний">Пулы…</button></div>${rows}${trows ? '<h5>Техники</h5>' + trows : ''}</details>`;
+  return `<details class="qw-sp" open><summary><b>Заклинания и техники</b><small class="muted"> · ${sp.length + tech.length}</small></summary><div class="row gap"><button type="button" class="btn ghost sm" data-gpools="1" data-cid="${esc(c.id)}" title="Пулы заклинаний: общий ресурс для группы заклинаний">Пулы…</button>${sp.length ? `<button type="button" class="btn ghost sm" data-sbook="${esc(c.id)}" title="Книга заклинаний: школы закладками, значки по страницам">Книга заклинаний</button>` : ''}</div>${rows}${trows ? '<h5>Техники</h5>' + trows : ''}</details>`;
 }
 // кнопка «⚡»: выбор ресурса и цены (лист и мини-лист)
 document.addEventListener(
