@@ -50,7 +50,11 @@ const OUT = process.argv[2] || '';
       };
     });
     if (w === 1440) {
-      ok('rev справочника АвПП 20', info.rev === 20, info.rev);
+      // rev растет с каждой правкой лора: сверка с файлом, а не с числом на день написания проверки
+      const revFile = JSON.parse(
+        require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'lore', 'avpp.json'), 'utf8')
+      ).rev;
+      ok('rev справочника АвПП как в файле', info.rev === revFile, info.rev + ' / ' + revFile);
       ok('карта — файл webp', info.map.length === 1 && /world-map\.webp$/.test(info.map[0]), info.map.join());
       ok('космология — файл webp', info.cos.length === 1 && /world-cosmology\.webp$/.test(info.cos[0]), info.cos.join());
       const exp = {
