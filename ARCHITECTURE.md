@@ -125,6 +125,7 @@
 | `sheet.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js`, `sheet-widgets.js`, `sheet-cards.js` | — |
 | `gurps-bs.js` | — | — |
 | `engine-gurps.js` | `util.js`, `spell-cols.js`, `gurps-bs.js` | `conds.js` |
+| `gurps-view.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-gcs.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-rules.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-book.js` | `spell-cols.js`, `engine-gurps.js` | — |
@@ -138,7 +139,7 @@
 | `gurps-edit.js` | `util.js`, `books.js`, `gurps-bs.js`, `engine-gurps.js`, `gurps-edit-x.js` | `avpp-schools.js`, `rules.js`, `ui-common.js` |
 | `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `save-dirs.js`, `app.js` |
 | `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
-| `wizard-gurps.js` | `util.js`, `wizard-common.js`, `engine-gurps.js`, `gurps-rules.js` | `spell-browse.js`, `avpp-pick.js`, `shop.js`, `cart.js`, `rules.js`, `lore.js`, `soft-rules.js`, `app.js` |
+| `wizard-gurps.js` | `util.js`, `wizard-common.js`, `engine-gurps.js`, `gurps-view.js`, `gurps-rules.js` | `spell-browse.js`, `avpp-pick.js`, `shop.js`, `cart.js`, `rules.js`, `lore.js`, `soft-rules.js`, `app.js` |
 | `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js`, `prof-win.js` |
 | `book-frame.js` | `util.js` | `util.js`, `quick.js`, `app.js` |
 | `spellbook.js` | `util.js`, `spell-cols.js`, `book-view.js`, `book-frame.js` | `engine-gurps.js`, `avpp-schools.js`, `spell-dmg.js`, `spell-cast.js` |
@@ -147,7 +148,7 @@
 | `token-side.js` | — | — |
 | `foe-maker.js` | `util.js`, `token-side.js` | `engine-gurps.js`, `table.js`, `systems.js`, `rules.js`, `app.js` |
 | `ui-keep.js` | — | — |
-| `sheet-gurps.js` | `util.js`, `books.js`, `spell-cols.js`, `book-view.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js` | `u-base.js`, `avpp-craft.js`, `conds.js`, `man-pick.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-dmg.js`, `spell-cast.js`, `spell-browse.js`, `item-use.js`, `item-give.js`, `rules.js`, `chat.js`, `soft-rules.js`, `hands.js`, `improve.js`, `app.js` |
+| `sheet-gurps.js` | `util.js`, `books.js`, `spell-cols.js`, `book-view.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js`, `gurps-view.js` | `u-base.js`, `avpp-craft.js`, `conds.js`, `man-pick.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-dmg.js`, `spell-cast.js`, `spell-browse.js`, `item-use.js`, `item-give.js`, `rules.js`, `chat.js`, `soft-rules.js`, `hands.js`, `improve.js`, `app.js` |
 | `conds.js` | `util.js`, `tr-view.js` | `table.js`, `systems.js`, `rules.js`, `qol.js` |
 | `dnd-extra.js` | — | — |
 | `xp-level.js` | — | — |

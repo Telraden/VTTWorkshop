@@ -26,6 +26,7 @@ import { BookView } from './book-view.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
+import { sheetBg, coinsRead } from './gurps-view.js';
 import { Books } from './books.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
@@ -1782,7 +1783,7 @@ const GSheet = (() => {
       curFor = c.id;
     }
     curTab = Tpl.render(root, t, ctx(), { tab: curTab });
-    G.sheetBg(root, c);
+    sheetBg(root, c);
     // блок «Магазины» помнит, раскрыт ли он (перерисовка после выстрела или правки ЕЖ его не закрывает)
     if (!root._amOpen) {
       root._amOpen = true;
@@ -2389,7 +2390,7 @@ const GSheet = (() => {
         return save(false);
       }
       if (t.dataset.gcoin !== undefined && live) {
-        D.money = G.coinsRead(t);
+        D.money = coinsRead(t);
         return save(true);
       }
       if (t.dataset.gmoney !== undefined && live) {

@@ -2,6 +2,7 @@ import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { $, HTM, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
+import { coinsRead } from './gurps-view.js';
 import './gurps-rules.js'; // требования, шаблоны расы и класса, проверка персонажа — части движка
 // Мастер создания персонажа GURPS 4e и сеттингов на его основе (АвПП): шаги, библиотеки, пределы, требования.
 // Правила и расчеты — в engine-gurps.js; здесь только экран создания.
@@ -36,7 +37,6 @@ const {
   ruName,
   descOf,
   moneyHtml,
-  coinsRead,
   classSpells,
 } = GURPS4;
 // русское имя, в котором английское уже стоит в скобках («Ментальный перк (Mental Perk)»), — без повтора английского

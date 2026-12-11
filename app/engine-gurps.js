@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Inv, bgColdFile, clone, esc, icoTag, icon, uid } from './util.js';
+import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
 import { bsFix, spFix } from './gurps-bs.js';
 import { COL_RU, sclRu, spRu } from './spell-cols.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -367,12 +367,6 @@ const GURPS4 = (() => {
           `<label class="g-coin" title="${n}"><span class="coin ${k}" aria-hidden="true"></span><input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
       )
       .join('')}</div><small class="muted">1з = 100с, 1с = 100м; при покупке монеты пересчитываются сами</small></div>`;
-  };
-  // значение из трех полей монет рядом с измененным полем — в серебре
-  const coinsRead = el => {
-    const box = el.closest('.g-coins'),
-      n = k => Math.max(0, Math.floor(Number((box.querySelector(`[data-gcoin="${k}"]`) || {}).value) || 0));
-    return Math.round((n('g') * 100 + n('s') + n('m') / 100) * 100) / 100;
   };
   function blank() {
     return {
@@ -2496,7 +2490,6 @@ const GURPS4 = (() => {
     priceOf,
     moneyLabel,
     moneyHtml,
-    coinsRead,
     mrule,
     ANAME,
     eqx,
@@ -2996,32 +2989,4 @@ GURPS4.sheetBgList = c => {
   if (GURPS4.DOLL_RACE[o.race]) out.push(`assets/sheet-bg/race-${GURPS4.DOLL_RACE[o.race]}.webp`);
   return out;
 };
-// ставит первый найденный фон на корень листа (картинка под затемнением цвета темы, текст остается читаемым)
-GURPS4.sheetBg = (root, c) => {
-  const list0 = c && (c.bgOff || c.bg) ? [] : GURPS4.sheetBgList(c),
-    // «Холодная» палитра: холодные варианты тех фонов, у которых они есть (bgColdFile); у класса без холодного
-    // варианта берется холодный фон народа, если и его нет — оригиналы
-    coldL = c && c.bgPal === 'cold' ? list0.map(bgColdFile).filter(Boolean) : [],
-    list = coldL.length ? coldL : list0,
-    key = list.join('|');
-  if (root._bgKey === key) return;
-  root._bgKey = key;
-  root.classList.remove('has-sheet-bg');
-  root.style.removeProperty('--sheet-bg');
-  const next = i => {
-    if (i >= list.length || root._bgKey !== key || typeof Image === 'undefined') return;
-    const im = new Image();
-    im.onload = () => {
-      if (root._bgKey !== key) return;
-      root.style.setProperty('--sheet-bg', `url("${list[i]}")`);
-      // картинка — и на всю страницу (поля вокруг листа): переменная нужна на body
-      document.body.style.setProperty('--sheet-bg', `url("${list[i]}")`);
-      root.classList.add('has-sheet-bg');
-      // картинка-полоса (шире 3:1) — шапкой сверху, не на весь экран
-      document.body.classList.toggle('bg-strip', im.naturalWidth / im.naturalHeight > 3);
-    };
-    im.onerror = () => next(i + 1);
-    im.src = list[i];
-  };
-  next(0);
-};
+// фон листа на странице ставит gurps-view.js (sheetBg): движок правил страницы не касается
