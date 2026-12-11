@@ -1,6 +1,6 @@
 import { TS, netOwn, can, charOwn } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
-import { HTM, cleanHTML, esc, icon } from './util.js';
+import { HTM, cleanHTML, esc, icon, escLayer } from './util.js';
 // Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
 // его двигают за шапку и растягивают за угол; место (после перетаскивания) и размер помнятся у пользователя (localStorage).
 // Вкладки: «Лист» и «Описание». «Лист» в трех видах:
@@ -456,11 +456,15 @@ function makeMini(T) {
     if (W && !(d && d.sc && d.sc.tokens.some(q => q.id === W.tid))) close();
   });
   document.addEventListener('vtt-char', () => refresh());
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !W || document.querySelector('#mdl, .tb-pop, .tb-hud, .tkc')) return;
-    const a = document.activeElement;
-    if (W.el.contains(a) || !a || a === document.body) close();
-  });
+  escLayer(
+    () => W && W.el,
+    () => {
+      if (document.querySelector('.tb-pop, .tb-hud, .tkc')) return false;
+      const a = document.activeElement;
+      if (!(W.el.contains(a) || !a || a === document.body)) return false;
+      close();
+    }
+  );
   const Mini = {
     open,
     close,

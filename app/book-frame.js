@@ -17,7 +17,7 @@
 // листать можно стрелками, колесом и клавишами PageUp/PageDown.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { esc, icon } from './util.js';
+import { esc, escLayer, icon } from './util.js';
 
 const BOOKS = [];
 const ST = new Map(); // `${книга}|${персонаж}` → состояние
@@ -274,6 +274,14 @@ function mkWin() {
   });
   return w;
 }
+// Esc и когда фокус вне книги (после щелчка по столу или листу): книга закрывается, если она верхнее окно
+// (общий разбор окон, escLayer в u-base.js); внутри книги Esc разбирает обработчик самого окна
+escLayer(win, e => {
+  if (win().contains(e.target)) return false;
+  const m = document.querySelector('.gx-menu');
+  if (m) return void m.remove();
+  close();
+});
 const refind = el => {
   const d = Object.entries(el.dataset || {})[0];
   if (!d) return null;

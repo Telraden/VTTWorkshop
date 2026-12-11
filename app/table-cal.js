@@ -1,6 +1,6 @@
 import { TS } from './table-state.js';
 import { bus, reg } from './reg.js';
-import { HTM, esc, icon, toast, numAsk } from './util.js';
+import { HTM, esc, icon, toast, numAsk, escLayer } from './util.js';
 import { mdays, dayIndex, fest, weekIndex, wdOf, hm, PH, phaseIx, evOn, evNext, moonsOf } from './cal-calc.js';
 // Стол: окно «Календарь» (кнопка на полосе инструментов, рядом с «Музыкой»). Плавающее, двигается за шапку и тянется за угол,
 // место помнится. Показывает календарь кампании стола: название и эру, сетку месяца (сегодня и дни событий), фазы лун,
@@ -447,12 +447,16 @@ function makeTableCal(T) {
     mark();
   }
   // Esc закрывает окно и когда фокус не в нем (после щелчка по кнопке на полосе инструментов), если поверх нет другого окна
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !W || W.el.contains(e.target) || document.querySelector('#mdl, .mdl.ask')) return;
-    const a = document.activeElement;
-    if (a && a !== document.body && !(TS.root && TS.root.contains(a)) && !a.closest('[data-tcalopen]')) return;
-    close();
-  });
+  escLayer(
+    () => W && W.el,
+    e => {
+      // внутри окна Esc разбирает само окно
+      if (W.el.contains(e.target)) return false;
+      const a = document.activeElement;
+      if (a && a !== document.body && !(TS.root && TS.root.contains(a)) && !a.closest('[data-tcalopen]')) return false;
+      close();
+    }
+  );
   const mark = () => document.querySelectorAll('[data-tcalopen]').forEach(b => b.classList.toggle('on', !!W));
   const toggle = () => (W ? close() : open());
   // кнопка на полосе инструментов: у игрока стол разбирает щелчки по-своему, поэтому окно открывается отсюда

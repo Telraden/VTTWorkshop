@@ -145,14 +145,74 @@ function toast(msg, kind = '') {
   t.className = 'toast show ' + kind;
   toast.t = setTimeout(() => (t.className = 'toast'), 4000);
 }
-// Esc закрывает висящую ошибку, если поверх нет окна (у окон свой Esc)
-if (typeof document !== 'undefined')
+// Общий разбор Esc для плавающих окон (решение автора 11.12.2026). Окно объявляет себя один раз:
+// escLayer(() => элемент окна или null, если закрыто, e => закрыть; вернуть false — «не мое, дальше», { stop, low }).
+// Esc получает одно окно — то, что открыли или тронули (щелчок, фокус) последним; если оно отказалось — следующее.
+// Пока открыто обычное окно (#mdl, окно подтверждения, переход, поиск), плавающие окна Esc не получают: у тех свой разбор.
+// stop — дальше Esc не идет (прежние окна делали stopImmediatePropagation); low — всегда последним (сообщение об ошибке).
+// Слушатель — первый на document в фазе всплытия: обработчики внутри окна (очистить поиск, закрыть меню) успевают раньше
+const ESC = [];
+let escN = 0;
+const ESC_MODAL = '.mdl, .modal, #jump, #findBar';
+function escLayer(el, fn, opt = {}) {
+  const r = { el, fn, opt, seq: 0, cur: null };
+  ESC.push(r);
+  return () => ESC.splice(ESC.indexOf(r) >>> 0, 1);
+}
+// заметить новые окна (элемент сменился — окно открыто заново) и поднять то, в котором щелкнули или стоит фокус
+function escScan(t) {
+  for (const r of ESC) {
+    let x = null;
+    try {
+      x = r.el();
+    } catch (e) {
+      x = null;
+    }
+    if (x && !x.isConnected) x = null;
+    if (x !== r.cur) {
+      r.cur = x;
+      r.seq = x && !r.opt.low ? ++escN : 0;
+    }
+    if (x && t && !r.opt.low && x.contains && x.contains(t)) r.seq = ++escN;
+  }
+}
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointerdown', 'focusin']) document.addEventListener(ev, e => escScan(e.target), true);
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    const t = document.getElementById('toast');
-    if (t && t.classList.contains('show') && t.querySelector('.toast-x') && !document.querySelector('#mdl, .qwin, .bf-win'))
-      t.className = 'toast';
+    if (e.key !== 'Escape') return void escScan(null);
+    escScan(null);
+    if (document.querySelector(ESC_MODAL)) return;
+    const L = ESC.filter(r => r.cur).sort((a, b) => b.seq - a.seq);
+    for (const r of L) {
+      let res;
+      try {
+        res = r.fn(e);
+      } catch (err) {
+        console.error(err);
+        res = false;
+      }
+      if (res === false) continue;
+      if (r.opt.stop) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+      return;
+    }
   });
+}
+// Esc закрывает висящую ошибку, если не открыто ни одно окно (у окон свой Esc)
+if (typeof document !== 'undefined')
+  escLayer(
+    () => {
+      const t = document.getElementById('toast');
+      return t && t.classList.contains('show') && t.querySelector('.toast-x') ? t : null;
+    },
+    // сюда Esc доходит, только если ни одно окно его не взяло
+    () => {
+      document.getElementById('toast').className = 'toast';
+    },
+    { low: true }
+  );
 // Значок синхронизации в левом верхнем углу (вместо всплывающих «Сохранено» и сообщений сети): зеленый — записано,
 // красный — ошибка или нет связи; последние сообщения — в подсказке и по щелчку. kind: 'ok' | 'bad' | 'busy'
 const SYNC = [];
@@ -919,6 +979,7 @@ function alignTo(el, ref) {
   if (Math.abs(f) > 0.01) el.style.left = (parseFloat(el.style.left) || 0) - f / d + 'px';
 }
 export {
+  escLayer,
   numEdit,
   numAsk,
   stepEdit,

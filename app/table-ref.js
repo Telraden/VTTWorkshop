@@ -3,7 +3,7 @@
 // не выходя из игры. Игроку не показываются страницы и заметки только для ведущего.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { HTM, cleanHTML, esc, icon } from './util.js';
+import { HTM, cleanHTML, esc, icon, escLayer } from './util.js';
 import { TS } from './table-state.js';
 
 // комплектный справочник по системе сцены
@@ -327,12 +327,17 @@ document.addEventListener(
   },
   true
 );
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
+// Esc закрывает справочник, когда он верхний (общий разбор окон, escLayer)
+escLayer(
+  () => {
+    const L = document.querySelectorAll('.trf-win');
+    return L.length ? L[L.length - 1] : null;
+  },
+  () => {
     saveGeo();
     document.querySelectorAll('.trf-win').forEach(w => w.remove());
   }
-});
+);
 // поиск и выбор книги: панель перерисовывается, фокус и положение курсора возвращаются в поле
 document.addEventListener('input', e => {
   const f = e.target.closest && e.target.closest('[data-trfq]');

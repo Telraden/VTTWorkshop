@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Dice, dmgMin, esc, h, icon, roll, rollAny, sign, toast } from './util.js';
+import { HTM, Dice, dmgMin, esc, h, icon, roll, rollAny, sign, toast, escLayer } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { Sys } from './systems.js';
@@ -300,15 +300,10 @@ const Quick = (() => {
     }
   });
   // Esc закрывает быстрый лист, если поверх нет окна (проверка до того, как окно закроется своим обработчиком)
-  document.addEventListener(
-    'keydown',
-    e => {
-      if (e.key === 'Escape' && el && !document.querySelector('#mdl, .modal, #jump')) {
-        e.stopImmediatePropagation();
-        toggle(false);
-      }
-    },
-    true
+  escLayer(
+    () => el,
+    () => toggle(false),
+    { stop: true }
   );
   // при открытии листа быстрый лист переключается на этого персонажа
   function follow(ch) {
@@ -684,11 +679,15 @@ const Quick = (() => {
     X.draw();
   });
   // Esc закрывает верхнее окно персонажа, если поверх нет диалога
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !wins.size || document.querySelector('#mdl, .modal, #jump, .tb-hud')) return;
-    const top = [...wins.values()].sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex))[0];
-    if (top) winClose(top.id);
-  });
+  const topWin = () => [...wins.values()].sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex))[0];
+  escLayer(
+    () => (wins.size ? (topWin() || {}).el : null),
+    () => {
+      if (document.querySelector('.tb-hud')) return false;
+      const top = topWin();
+      if (top) winClose(top.id);
+    }
+  );
   // повторить нажатие кнопки быстрого листа для персонажа (панель быстрых действий стола)
   async function replay(id, attrs) {
     const ch = await charOf(id);

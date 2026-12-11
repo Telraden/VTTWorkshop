@@ -1,6 +1,6 @@
 import { G$ } from './reg.js';
 import { Sys } from './systems.js';
-import { $, $$, HTM, esc, icoTag, h, icon, toast, uid } from './util.js';
+import { $, $$, HTM, esc, icoTag, h, icon, toast, uid, escLayer } from './util.js';
 import { Shop } from './shop.js';
 import { COL_RU, SCL_RU } from './spell-cols.js';
 import { normQ, smartHit } from './u-base.js';
@@ -851,14 +851,14 @@ function makeCompendium(X) {
     }
     // Esc закрывает боковую панель, где бы ни был фокус (после «+» он уходит со списка)
     if (opt.side) {
-      const onEsc = ev => {
-        if (!document.body.contains(box)) return document.removeEventListener('keydown', onEsc);
-        if (ev.key !== 'Escape' || document.querySelector('.modal')) return;
-        box.remove();
-        document.body.classList.remove('has-cpside');
-        document.removeEventListener('keydown', onEsc);
-      };
-      document.addEventListener('keydown', onEsc);
+      const off = escLayer(
+        () => (box.isConnected ? box : null),
+        () => {
+          box.remove();
+          document.body.classList.remove('has-cpside');
+          off();
+        }
+      );
     }
     // клавиши: стрелки ходят по списку, Enter добавляет выбранное, Esc закрывает боковую панель
     box.addEventListener('keydown', ev => {

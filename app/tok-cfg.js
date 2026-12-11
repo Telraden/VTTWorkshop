@@ -1,6 +1,6 @@
 import { TS, can } from './table-state.js';
 import { bus, reg } from './reg.js';
-import { HTM, esc, icon } from './util.js';
+import { HTM, esc, icon, escLayer } from './util.js';
 // Стол: окно «Настройки токена» (как Token Configuration в Foundry). Плавающее, его двигают за шапку и растягивают за угол;
 // место и размер помнятся (localStorage). Вкладки: Основное, Вид, Зрение, Свет и ауры, Ресурсы и бой. Поля — те же, что в боковой
 // панели (tokParts в table-panels.js, data-tt, data-tvt и др.): их разбирают обычные обработчики стола. На время разбора выбранным
@@ -234,10 +234,15 @@ function makeTokCfg(T) {
     if (W && !(d && d.sc && d.sc.tokens.some(q => q.id === W.tid))) close();
   });
   // Esc закрывает окно, если поверх нет диалога и фокус не в поле с текстом
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !W || document.querySelector('#mdl, .tb-pop, .tb-hud')) return;
-    if (W.el.contains(document.activeElement) || !document.activeElement || document.activeElement === document.body) close();
-  });
+  escLayer(
+    () => W && W.el,
+    () => {
+      if (document.querySelector('.tb-pop, .tb-hud')) return false;
+      const a = document.activeElement;
+      if (!(W.el.contains(a) || !a || a === document.body)) return false;
+      close();
+    }
+  );
   const TokCfg = {
     open,
     close,

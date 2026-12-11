@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { $, HTM, cleanHTML, esc, h, icon, uid } from './util.js';
+import { $, HTM, cleanHTML, esc, h, icon, uid, escLayer } from './util.js';
 import { TS } from './table-state.js';
 import { Sys } from './systems.js';
 import { Lore } from './lore.js';
@@ -306,15 +306,10 @@ const GmScreen = (() => {
       }
     });
     // Esc закрывает экран, если поверх нет другого окна (оно закроется своим обработчиком)
-    document.addEventListener(
-      'keydown',
-      e => {
-        if (e.key === 'Escape' && el && !document.querySelector('#mdl, .mdl, #jump, #findBar')) {
-          e.stopImmediatePropagation();
-          close();
-        }
-      },
-      true
+    escLayer(
+      () => el,
+      () => close(),
+      { stop: true }
     );
   }
   // записать недописанное сразу (уход из окна)

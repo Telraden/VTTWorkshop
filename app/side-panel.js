@@ -17,6 +17,7 @@ import {
   shrinkImg,
   themeCard,
   toast,
+  escLayer,
 } from './util.js';
 // Боковая панель листа: открывается справа поверх листа и показывает одно из двух —
 // панель персонажа (щелчок по портрету в шапке листа): быстрая смена схемы, фона и портрета, переходы к разделам;
@@ -286,9 +287,7 @@ function initSide({ state, go, render, TABS }) {
       if (f) f.focus();
     }
   });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && el()) close();
-  });
+  escLayer(el, () => close());
   // панель живет только рядом с листом: при уходе с листа закрывается
   return { close, open, sync: () => (state.view !== 'char' || !c() ? close() : mode && mode !== 'info' ? draw() : null) };
 }

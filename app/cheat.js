@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
-import { $, $$, esc, icon, smartHit } from './util.js';
+import { $, $$, esc, icon, smartHit, escLayer } from './util.js';
 import { LOC_SHORT } from './u-dice.js';
 import { D20COVER, DEF_RU, MAN, MOVE_RU, rangeModBy, rofBonus } from './combat.js';
 import { Books } from './books.js';
@@ -1258,10 +1258,9 @@ async function open(b, e, eng) {
   qi.focus();
 }
 // Esc закрывает шпаргалку и когда фокус вне окна (после перетаскивания), если поверх нет обычного окна и фокус не в другом окне
-document.addEventListener('keydown', e => {
-  const w = win();
-  if (e.key !== 'Escape' || !w || document.querySelector('#mdl') || w.contains(e.target)) return;
-  if (e.target.closest && e.target.closest('.qwin, input, textarea, select, [contenteditable]')) return;
+escLayer(win, e => {
+  if (win().contains(e.target)) return false;
+  if (e.target.closest && e.target.closest('.qwin, input, textarea, select, [contenteditable]')) return false;
   close();
 });
 G$.Qol.act('cheat', open);

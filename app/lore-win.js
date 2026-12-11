@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, esc, icon, toast } from './util.js';
+import { HTM, esc, icon, toast, escLayer } from './util.js';
 import { Secrets } from './lore-secrets.js';
 // Окно записи лора поверх любого экрана (стол, чат, хроника): то, что раньше уводило со стола на экран «Лор»
 // (новая запись, открыть запись), теперь открывается окном с редактором, а стол остается на месте.
@@ -161,8 +161,10 @@ document.addEventListener('change', e => {
   p.gm = !e.target.checked;
   stamp(p);
 });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && win() && !document.querySelector('#mdl') && !document.querySelector('.trf-win:hover')) close();
+// Esc — общий разбор окон (escLayer в u-base.js): закрывает запись, если она верхняя (справочник под мышью — не трогаем)
+escLayer(win, () => {
+  if (document.querySelector('.trf-win:hover')) return false;
+  close();
 });
 const LoreWin = { open, close, win };
 reg({ LoreWin: () => LoreWin });

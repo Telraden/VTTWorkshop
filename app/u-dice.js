@@ -1,5 +1,5 @@
 import { G$, bus } from './reg.js';
-import { $, HTM, esc, h, icon, sfxShare, sign, toast } from './u-base.js';
+import { $, HTM, esc, escLayer, h, icon, sfxShare, sign, toast } from './u-base.js';
 import { Ammo } from './u-ammo.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
@@ -463,16 +463,11 @@ document.addEventListener('dragstart', e => {
     e.dataTransfer.effectAllowed = 'copy';
   }
 });
-document.addEventListener(
-  'keydown',
-  e => {
-    // окно модификаторов закрывается по Esc, если поверх нет другого окна
-    if (e.key === 'Escape' && $('#bsk') && !document.querySelector('#mdl, .modal, #jump')) {
-      e.stopImmediatePropagation();
-      $('#bsk').remove();
-    }
-  },
-  true
+// окно модификаторов: Esc — общий разбор окон (escLayer)
+escLayer(
+  () => $('#bsk'),
+  () => $('#bsk').remove(),
+  { stop: true }
 );
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
