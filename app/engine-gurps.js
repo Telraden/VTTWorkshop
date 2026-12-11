@@ -287,6 +287,28 @@ const GURPS4 = (() => {
         // заклинания GURPS, которых в мире сеттинга быть не может (АвПП, rules.gurpsSpells.drop: Желание, пластик, радиация…)
         const GS = (X.rules || {}).gurpsSpells;
         if (GS && GS.drop) L.spells = L.spells.filter(s => !GS.drop.includes(String(s.name || '').split(' (')[0]));
+        // заклинания только с разрешения ведущего (АвПП, rules.gurpsSpells.gm: Перенестись во времени): s.gmOnly — сверх требований
+        // (spellPre в gurps-rules.js, и у классов без цепочек) нужна черта «Необычное происхождение» с пометкой (B96) — ее выдает ведущий; текст пометки — rules.gurpsSpells.gmNote
+        if (GS && GS.gm)
+          L.spells = L.spells.map(s =>
+            GS.gm.includes(String(s.name || '').split(' (')[0])
+              ? {
+                  ...s,
+                  gmOnly: {
+                    type: 'trait_prereq',
+                    has: true,
+                    name: { compare: 'is', qualifier: 'Unusual Background' },
+                    notes: { compare: 'contains', qualifier: GS.gmNote },
+                  },
+                  local_notes: [
+                    `${tg}: только с разрешения ведущего — нужна черта «Необычное происхождение (${GS.gmNote})», ее выдает ведущий.`,
+                    s.local_notes,
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                }
+              : s
+          );
         // навыки GURPS, которые сеттинг заменил своими профессиями (АвПП: Кузнец → Кузнечное дело и т. п.), в библиотеке
         // не показываются; требование к ним засчитывает профессия-замена (L.replBy: «Smith» → «Blacksmithing»)
         L.replBy = new Map();

@@ -547,7 +547,14 @@ const mageryNeed = pr => {
   if (!mgMemo.has(pr)) mgMemo.set(pr, calc());
   return mgMemo.get(pr);
 };
+// s.gmOnly (сеттинг: заклинание только с разрешения ведущего) — еще одно требование сверх обычных, у любого класса
 const spellPre = (S, d, C, s) => {
+  const r = spellPre0(S, d, C, s);
+  if (!s.gmOnly) return r;
+  const g = preCheck(d, C, s.gmOnly);
+  return { ok: r.ok && g.ok, txt: [r.txt, g.txt].filter(Boolean).join(' и ') };
+};
+const spellPre0 = (S, d, C, s) => {
   LAST_S = S;
   const pr = s.prereqs || preOf(S, s),
     CS = s.college ? classSpellsFast(S, d) : null,
