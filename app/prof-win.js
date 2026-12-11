@@ -1,36 +1,25 @@
-// Окно профессий АвПП (как книга профессий в WoW): обзор профессий персонажа с полоской ступени,
-// окно профессии — поиск, фильтры, рецепты по группам, справа выбранный рецепт с ингредиентами «есть/нужно» и кнопкой «Создать».
+// Книга профессий АвПП (как книга профессий в WoW) на общем каркасе окна-книги (book-frame.js, id 'prof'):
+// закладки справа — «Все» (обзор профессий с полоской ступени) и каждая профессия персонажа; внизу — переключатель
+// «Заклинания | Профессии». В профессии: поиск, фильтры, рецепты по группам, справа выбранный рецепт с ингредиентами
+// «есть/нужно», наценкой на покупные материалы и кнопкой «Создать».
 // Расчеты и изготовление — из avpp-craft.js (Craft.make, Craft.costOf и др.): тот же бросок, качество, провал и списание материалов,
 // что и в разделе «Ремесло» листа. Открывается кнопкой с data-qol="profs" (раздел «Ремесло», шапка листа).
-// Окно поверх экрана: двигается за шапку, меняет размер, место помнится (kv «prof-win»).
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { esc, icon, smartHit } from './util.js';
 import { Qol } from './qol.js';
+import { BookFrame } from './book-frame.js';
 
-// состояние окна: открытая профессия ('' — обзор), выбранный рецепт (ключ), поиск, фильтры, свернутые группы
-const W = { prof: '', sel: '', q: '', can: false, mats: false, learn: false, tier: '', fold: new Set() };
-let geo = null,
-  opener = null;
-if (window.api && api.kvGet)
-  api
-    .kvGet('prof-win', null)
-    .then(g => g && (geo = g))
-    .catch(() => {});
-const win = () => document.querySelector('.pw-win');
+// выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
+const W = { sel: '', q: '', can: false, mats: false, learn: false, tier: '', fold: new Set(), ly: 0 };
+const ALL = 'all';
 const C = () => G$.Craft;
-// персонаж открытого листа: Craft.bind из листа GURPS; лист закрыт или открыт другой персонаж — окну не с кем работать
-const cx = () => {
-  const c = C() && C().ctx ? C().ctx() : null,
-    A = G$.state;
-  return c && A && A.view === 'char' && A.char && A.char.data === c.D ? c : null;
-};
-const saveGeo = () => {
-  const w = win();
-  if (!w || innerWidth <= 560) return;
-  const r = w.getBoundingClientRect();
-  geo = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
-  if (window.api && api.kvSet) api.kvSet('prof-win', geo);
+// персонаж книги: открыт в листе — данные, сохранение и перерисовка листа (Craft.bind); иначе — сохранение на диск
+const cx = bc => {
+  const k = C() && C().ctx ? C().ctx() : null;
+  if (k && bc.ch && k.D === bc.ch.data) return k;
+  if (!bc.ch || !bc.S || !(bc.S.lib || {}).setting) return null;
+  return { S: bc.S, D: bc.ch.data, save: () => window.api && api.charSave && api.charSave(bc.ch), rerender: null };
 };
 
 // ступени по очкам навыка (путеводитель 9.2): доступные ступени и предел полоски — очки последней доступной
@@ -236,7 +225,7 @@ function detailHtml(S, D, p) {
 function profHtml(S, D, p) {
   return `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>
     <div class="pw-cols"><div class="pw-left">
-      <input type="search" class="pw-q" placeholder="Найти рецепт или ингредиент" aria-label="Найти рецепт" value="${esc(W.q)}">
+      <input type="search" class="pw-q" data-pwsearch="1" placeholder="Найти рецепт или ингредиент" aria-label="Найти рецепт" value="${esc(W.q)}">
       <div class="pw-flt" role="group" aria-label="Фильтры">
         <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" title="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
         <button type="button" class="cs-chip" data-pwf="mats" aria-pressed="${W.mats}" title="Своих материалов хватает хотя бы на раз">Есть материалы</button>
@@ -249,104 +238,104 @@ function profHtml(S, D, p) {
     </div><div class="pw-right">${detailHtml(S, D, p)}</div></div>`;
 }
 
-function draw(focusSel) {
-  const w = win(),
-    c = cx();
-  if (!w) return;
-  if (!c || !c.D) {
-    w.querySelector('.pw-view').innerHTML = '<p class="muted pw-empty">Открой лист персонажа АвПП с профессией.</p>';
-    return;
-  }
-  const { S, D } = c,
-    P = C().profsOf(S, D),
-    p = P.find(x => x.ru === W.prof);
-  if (W.prof && !p) W.prof = '';
-  const list = w.querySelector('.pw-list'),
-    y = list ? list.scrollTop : 0,
-    // перерисовка во время ввода поиска не сбивает фокус и курсор
-    qa = document.activeElement && document.activeElement.matches('.pw-q') ? document.activeElement.selectionStart : null;
-  w.querySelector('.pw-tabs').innerHTML =
-    `<button type="button" class="pw-tab${p ? '' : ' on'}" data-pwprof="" title="Все профессии" aria-pressed="${!p}">${icon('journal')}</button>` +
-    P.map(
-      x =>
-        `<button type="button" class="pw-tab${p === x ? ' on' : ''}" data-pwprof="${esc(x.ru)}" title="${esc(x.ru)}" aria-label="${esc(x.ru)}" aria-pressed="${p === x}">${C().profIco(x.ru)}</button>`
-    ).join('');
-  w.querySelector('.qw-nm span').textContent = p ? p.ru : 'Профессии';
-  w.querySelector('.pw-view').innerHTML = p ? profHtml(S, D, p) : overview(S, D, P);
-  const l2 = w.querySelector('.pw-list');
-  if (l2) l2.scrollTop = y;
-  const q2 = w.querySelector('.pw-q');
-  if (qa != null && q2 && !focusSel) {
-    q2.focus();
-    q2.setSelectionRange(qa, qa);
-  }
-  if (focusSel) {
-    const f = w.querySelector(focusSel);
-    if (f) f.focus();
-  }
-}
-
-// после изменения персонажа: сохранить и перерисовать лист (он обновит Craft.ctx), затем окно
-function commit() {
-  const c = cx();
+// после изменения персонажа: сохранить и перерисовать лист (он обновит Craft.ctx), затем книгу
+function commit(bc) {
+  const c = cx(bc);
   if (c) {
-    c.save && c.save();
-    c.rerender && c.rerender();
+    if (c.save) c.save();
+    if (c.rerender) c.rerender();
   }
-  draw();
+  bc.redraw();
 }
 
-async function onClick(ev) {
+function view(bc) {
+  const c = cx(bc);
+  if (!c) return '<p class="muted pw-empty">Открой лист персонажа АвПП с профессией.</p>';
+  // прокрутка списка рецептов переживает перерисовку
+  const l0 = bc.view && bc.view.querySelector('.pw-list');
+  W.ly = l0 ? l0.scrollTop : 0;
+  const P = C().profsOf(c.S, c.D),
+    p = P.find(x => x.ru === bc.st.tab);
+  return p ? profHtml(c.S, c.D, p) : `<div class="pw-ov">${overview(c.S, c.D, P)}</div>`;
+}
+function tabs(bc) {
+  const c = cx(bc);
+  if (!c) return [];
+  return [
+    { k: ALL, label: 'Все профессии', ic: icon('journal') },
+    ...C()
+      .profsOf(c.S, c.D)
+      .map(p => ({ k: p.ru, label: p.ru, ic: C().profIco(p.ru), n: p.lvl })),
+  ];
+}
+function mount(bc) {
+  const l = bc.view && bc.view.querySelector('.pw-list');
+  if (l) l.scrollTop = W.ly;
+}
+
+function click(ev, bc) {
   const t = ev.target,
-    c = cx(),
     K = C();
-  if (t.closest('[data-pwx]')) return close();
   const pb = t.closest('[data-pwprof]');
   if (pb) {
-    W.prof = pb.dataset.pwprof;
+    bc.st.tab = pb.dataset.pwprof || ALL;
     W.sel = '';
-    return draw(W.prof ? '.pw-q' : null);
+    bc.redraw();
+    const q = bc.win && bc.win.querySelector('.pw-q');
+    if (q) q.focus();
+    return true;
   }
-  if (!c) return;
+  const c = cx(bc);
+  if (!c) return false;
   const { S, D } = c;
   const f = t.closest('[data-pwf]');
   if (f) {
     W[f.dataset.pwf] = !W[f.dataset.pwf];
-    return draw();
+    bc.redraw();
+    return true;
   }
   const g = t.closest('[data-pwfold]');
   if (g) {
-    const k = W.prof + '|' + g.dataset.pwfold;
+    const k = bc.st.tab + '|' + g.dataset.pwfold;
     W.fold.has(k) ? W.fold.delete(k) : W.fold.add(k);
-    return draw();
+    bc.redraw();
+    return true;
   }
   const sb = t.closest('[data-pwsel]');
   if (sb) {
     W.sel = sb.dataset.pwsel;
-    return draw(`[data-pwsel="${CSS.escape(W.sel)}"]`);
+    bc.redraw();
+    const n = bc.win.querySelector(`[data-pwsel="${CSS.escape(W.sel)}"]`);
+    if (n) n.focus();
+    return true;
   }
   const lb = t.closest('[data-pwlearn]');
   if (lb) {
     const r = K.catalog(S).find(x => K.rkey(x) === lb.dataset.pwlearn);
-    if (!r) return;
+    if (!r) return true;
     D.recipes = [...(D.recipes || []), { id: Math.random().toString(36).slice(2, 10), ...JSON.parse(JSON.stringify(r)) }];
     W.sel = 'i:' + (D.recipes.length - 1);
-    return commit();
+    commit(bc);
+    return true;
   }
   const db = t.closest('[data-pwdel]');
   if (db) {
     D.recipes.splice(Number(db.dataset.pwdel), 1);
     W.sel = '';
-    return commit();
+    commit(bc);
+    return true;
   }
   const mb = t.closest('[data-pwmake]');
   if (mb && !mb.disabled) {
     mb.disabled = true;
-    await K.make(S, D, Number(mb.dataset.pwmake));
-    return commit();
+    Promise.resolve(K.make(S, D, Number(mb.dataset.pwmake)))
+      .catch(err => console.error(err))
+      .then(() => commit(bc));
+    return true;
   }
+  return false;
 }
-function onChange(ev) {
+function change(ev, bc) {
   const t = ev.target,
     K = C();
   if (t.dataset.pwq !== undefined) K.st.q = t.value;
@@ -356,127 +345,79 @@ function onChange(ev) {
   else if (t.dataset.pwpct !== undefined) K.st.pct = Math.max(-100, Math.min(1000, Number(t.value) || 0));
   else if (t.dataset.pwtier !== undefined) W.tier = t.value;
   else return;
-  // тот же выбор качества и инструментов — в разделе «Ремесло» листа
-  const c = cx();
+  // тот же выбор качества, инструментов и наценки — в разделе «Ремесло» листа
+  const c = cx(bc);
   if (c && c.rerender) c.rerender();
-  draw();
+  bc.redraw();
+}
+function input(ev, bc) {
+  if (!ev.target.matches('.pw-q')) return;
+  W.q = ev.target.value.trim();
+  const c = cx(bc),
+    p =
+      c &&
+      C()
+        .profsOf(c.S, c.D)
+        .find(x => x.ru === bc.st.tab);
+  if (!p) return;
+  bc.view.querySelector('.pw-list').innerHTML = listHtml(c.S, c.D, p);
+  bc.view.querySelector('.pw-right').innerHTML = detailHtml(c.S, c.D, p);
+}
+function onKey(ev, bc) {
+  // стрелки по списку рецептов
+  if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && ev.target.matches('.pw-r, .pw-q')) {
+    const L = [...bc.win.querySelectorAll('.pw-r')],
+      i = L.indexOf(ev.target),
+      n = L[ev.key === 'ArrowDown' ? i + 1 : Math.max(0, i - 1)];
+    if (n) {
+      ev.preventDefault();
+      n.click();
+    }
+    return true;
+  }
+  // Esc в поле поиска сначала очищает его, окно закрывается следующим Esc
+  if (ev.key === 'Escape' && ev.target.matches('.pw-q') && ev.target.value) {
+    ev.stopPropagation();
+    ev.target.value = '';
+    W.q = '';
+    bc.redraw();
+    const q = bc.win.querySelector('.pw-q');
+    if (q) q.focus();
+    return true;
+  }
+  return false;
 }
 
-function mkWin() {
-  let w = win();
-  if (w) return w;
-  w = document.createElement('section');
-  w.className = 'qwin pw-win';
-  w.dataset.nodock = '1';
-  w.setAttribute('role', 'dialog');
-  w.setAttribute('aria-label', 'Профессии');
-  const g = geo || {},
-    Wd = Math.min(g.w || 760, innerWidth - 16),
-    H = Math.min(g.h || Math.round(innerHeight * 0.8), innerHeight - 16),
-    X = Math.max(0, Math.min(innerWidth - Math.min(Wd, 120), g.x != null ? g.x : Math.round((innerWidth - Wd) / 2))),
-    Y = Math.max(0, Math.min(innerHeight - 60, g.y != null ? g.y : 56));
-  w.style.cssText = `left:${X}px;top:${Y}px;width:${Wd}px;height:${H}px;z-index:75`;
-  w.innerHTML =
-    `<header class="qw-h"><b class="qw-nm">${icon('u-alchemy')}<span>Профессии</span></b><span class="sp"></span>` +
-    `<button type="button" class="x" data-pwx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
-    `<div class="pw-main"><nav class="pw-tabs" aria-label="Профессии"></nav><div class="pw-view"></div></div>`;
-  document.body.appendChild(w);
-  w.addEventListener('pointerdown', () => (w.style.zIndex = '76'));
-  w.addEventListener('pointerdown', e => {
-    const hd = e.target.closest('.qw-h');
-    if (!hd || e.button !== 0 || e.target.closest('button, select, input') || innerWidth <= 560) return;
-    const r = w.getBoundingClientRect(),
-      ox = e.clientX - r.left,
-      oy = e.clientY - r.top;
-    const mv = ev => {
-      w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-      w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', mv);
-      window.removeEventListener('pointerup', up);
-      saveGeo();
-    };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
-  });
-  if (window.ResizeObserver) {
-    let first = true,
-      tm = 0;
-    new ResizeObserver(() => {
-      if (first) return (first = false);
-      clearTimeout(tm);
-      tm = setTimeout(saveGeo, 250);
-    }).observe(w);
-  }
-  w.addEventListener('click', ev => {
-    onClick(ev).catch(err => console.error(err));
-  });
-  w.addEventListener('change', onChange);
-  w.addEventListener('input', ev => {
-    if (!ev.target.matches('.pw-q')) return;
-    W.q = ev.target.value.trim();
-    const c = cx(),
-      p =
-        c &&
-        C()
-          .profsOf(c.S, c.D)
-          .find(x => x.ru === W.prof);
-    if (!p) return;
-    w.querySelector('.pw-list').innerHTML = listHtml(c.S, c.D, p);
-    w.querySelector('.pw-right').innerHTML = detailHtml(c.S, c.D, p);
-  });
-  w.addEventListener('keydown', ev => {
-    // стрелки по списку рецептов
-    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && ev.target.matches('.pw-r, .pw-q')) {
-      const L = [...w.querySelectorAll('.pw-r')],
-        i = L.indexOf(ev.target),
-        n = L[ev.key === 'ArrowDown' ? i + 1 : Math.max(0, i - 1)];
-      if (n) {
-        ev.preventDefault();
-        n.click();
-      }
-      return;
-    }
-    if (ev.key === 'Escape') {
-      ev.stopPropagation();
-      if (ev.target.matches('.pw-q') && ev.target.value) {
-        ev.target.value = '';
-        W.q = '';
-        return draw('.pw-q');
-      }
-      close();
-    }
-  });
-  return w;
-}
-function close() {
-  const w = win();
-  if (!w) return;
-  saveGeo();
-  const back = w.contains(document.activeElement) || document.activeElement === document.body ? opener : null;
-  w.remove();
-  opener = null;
-  if (back && back.isConnected) back.focus();
-}
-// b — кнопка (data-prof у нее открывает сразу эту профессию)
-function open(b, e, prof) {
-  const a0 = document.activeElement;
-  if (!win() && a0 && a0 !== document.body) opener = a0;
-  const want = prof || (b && b.dataset && b.dataset.prof);
-  if (want !== undefined && want !== null) W.prof = want;
-  mkWin();
-  draw(W.prof ? '.pw-q' : '.pw-card, .pw-tab');
-}
-// лист перерисовался (новые материалы, другой персонаж) — окно следует за ним
-const refresh = () => win() && draw();
-// Esc закрывает окно и когда фокус вне его (после перетаскивания или перерисовки), если поверх нет обычного окна
-document.addEventListener('keydown', e => {
-  const w = win();
-  if (e.key !== 'Escape' || !w || document.querySelector('#mdl') || w.contains(e.target)) return;
-  if (e.target.closest && e.target.closest('.qwin, input, textarea, select, [contenteditable]')) return;
-  close();
+BookFrame.register({
+  id: 'prof',
+  label: 'Профессии',
+  title: 'Профессии',
+  icon: 'u-alchemy',
+  can: ch => !!ch && ch.system === 'avpp',
+  tabs,
+  view,
+  mount,
+  click,
+  change,
+  input,
+  key: onKey,
 });
+
+// b — кнопка (data-prof у нее открывает сразу эту профессию), prof — имя профессии
+async function open(b, e, prof) {
+  const st = G$.state,
+    cid = (b && b.dataset && b.dataset.cid) || (st && st.char && st.char.id);
+  await BookFrame.open('prof', { cid, opener: b || undefined });
+  const want = prof || (b && b.dataset && b.dataset.prof);
+  if (want) {
+    BookFrame.ctx().st.tab = want;
+    BookFrame.redraw();
+  }
+}
+const isOpen = () => !!BookFrame.win() && BookFrame.cur().id === 'prof';
+// лист перерисовался (новые материалы, другой персонаж) — книга следует за ним
+const refresh = () => isOpen() && BookFrame.redraw();
+const close = () => isOpen() && BookFrame.close();
 Qol.act('profs', open);
 const ProfWin = { open, close, refresh };
 reg({ ProfWin: () => ProfWin });

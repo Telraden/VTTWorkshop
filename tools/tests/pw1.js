@@ -1,4 +1,4 @@
-// Окно профессий АвПП (prof-win.js): кнопка в шапке и в «Ремесле», обзор с полоской ступени, окно профессии
+// Книга профессий АвПП (prof-win.js на каркасе book-frame.js): кнопка в шапке и в «Ремесле», обзор с полоской ступени, окно профессии
 // (поиск, фильтры, группы, ингредиенты «есть/нужно»), «Выучить», «Создать», «Забыть», Esc; узкий экран 390.
 // Запуск (нужен сервер на 8765): node tools/tests/pw1.js
 const { chromium } = require('playwright');
@@ -58,7 +58,13 @@ const { chromium } = require('playwright');
     ok(vw + ' кнопка окна профессий есть', !!hb);
     await p.click('[data-qol="profs"]');
     await W(500);
-    ok(vw + ' окно открылось', !!(await p.$('.pw-win')));
+    ok(vw + ' окно открылось', !!(await p.$('.bf-win')));
+    const books = await p.$$eval('.bf-books:not([hidden]) .bf-bk', L => L.map(x => x.textContent.trim()));
+    ok(
+      vw + ' внизу закладки книг «Заклинания | Профессии»',
+      books.includes('Профессии') && books.includes('Заклинания'),
+      books.join(' | ')
+    );
     const cards = await p.$$eval('.pw-card', L => L.map(x => x.innerText.replace(/\s+/g, ' ')));
     ok(vw + ' обзор: две профессии', cards.length === 2 && cards.some(c => /Алхимия/.test(c)), cards.join(' | '));
     ok(
@@ -134,7 +140,7 @@ const { chromium } = require('playwright');
     const e1 = await p.evaluate(() => ({ e: JSON.stringify(state.char.data.equip.map(x => x.name + x.qty)), m: state.char.data.money }));
     ok(vw + ' «Создать»: бросок и итог', /Успех|провал|Провал/.test(txt) && /Время:/.test(txt), txt);
     ok(vw + ' деньги или снаряжение изменились', e1.m < e0.m || e1.e !== e0.e, e0.m + ' → ' + e1.m);
-    ok(vw + ' окно осталось открыто после изготовления', !!(await p.$('.pw-win .pw-right')));
+    ok(vw + ' окно осталось открыто после изготовления', !!(await p.$('.bf-win .pw-right')));
     // фильтр «Можно сделать» при покупке материалов
     await p.click('[data-pwf="can"]');
     await W(300);
@@ -147,17 +153,17 @@ const { chromium } = require('playwright');
     await p.click('[data-pwf="can"]');
     await W(200);
     // переключение профессий закладкой
-    await p.click('.pw-tab[data-pwprof="Кузнечное дело"]');
+    await p.click('.bf-tab[data-bft="Кузнечное дело"]');
     await W(300);
     ok(vw + ' закладка профессии', /Кузнечное дело/.test(await p.textContent('.pw-top')));
     await p.screenshot({ path: `tools/tests/pw1/${vw}.png` });
-    await p.click('.pw-tab[data-pwprof="Алхимия"]');
+    await p.click('.bf-tab[data-bft="Алхимия"]');
     await W(300);
     await p.screenshot({ path: `tools/tests/pw1/${vw}-alch.png` });
     // выход за рамку
     const over = await p.evaluate(() => {
-      const w = document.querySelector('.pw-win').getBoundingClientRect();
-      return [...document.querySelectorAll('.pw-win *')].filter(x => {
+      const w = document.querySelector('.bf-win').getBoundingClientRect();
+      return [...document.querySelectorAll('.bf-win *')].filter(x => {
         const r = x.getBoundingClientRect();
         return r.width && (r.right > w.right + 1 || r.left < w.left - 1);
       }).length;
@@ -173,7 +179,7 @@ const { chromium } = require('playwright');
     await p.focus('.pw-r').catch(() => {});
     await p.keyboard.press('Escape');
     await W(300);
-    ok(vw + ' Esc закрывает', !(await p.$('.pw-win')));
+    ok(vw + ' Esc закрывает', !(await p.$('.bf-win')));
     await p.close();
   }
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));

@@ -314,7 +314,7 @@
 | `improve.js` | `util.js` | `engine-gurps.js`, `chat.js`, `app.js` |
 | `turn.js` | `util.js`, `table-state.js`, `ongoing.js` | `engine-gurps.js`, `conds.js`, `turn-act.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `u-dice.js`, `util.js`, `books.js`, `tr-view.js`, `book-view.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `lore.js`, `qol.js`, `app.js` |
-| `prof-win.js` | `util.js`, `qol.js` | `avpp-craft.js`, `app.js` |
+| `prof-win.js` | `util.js`, `book-frame.js`, `qol.js` | `avpp-craft.js`, `app.js` |
 | `rtables.js` | `util.js` | `save-dirs.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js` |
 | `namegen.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
 | `recap.js` | `util.js`, `table-state.js` | `camp-log.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js`, `turn.js`, `app.js` |
@@ -324,7 +324,7 @@
 | `net-lore.js` | `lore-secrets.js` | — |
 | `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `table-pop.js`, `table-items.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `recap.js`, `app.js` |
 | `morph.js` | — | — |
-| `app.js` | `util.js`, `ui-flags.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table-state.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js`, `morph.js` | `u-themes.js`, `xp-level.js`, `gurps.js`, `tok-cfg.js`, `table-cal.js`, `mini-sheet.js`, `table.js`, `settings.js`, `home.js`, `chat.js`, `sound.js`, `gmscreen.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `net.js` |
+| `app.js` | `util.js`, `ui-flags.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table-state.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js`, `morph.js` | `u-themes.js`, `avpp-craft.js`, `xp-level.js`, `gurps.js`, `tok-cfg.js`, `table-cal.js`, `mini-sheet.js`, `table.js`, `settings.js`, `home.js`, `chat.js`, `sound.js`, `gmscreen.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `net.js` |
 <!-- deps:end -->
 
 ## Справочные данные GURPS (`app/systems/gurps4/lib`)
