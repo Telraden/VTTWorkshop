@@ -12,6 +12,25 @@ const ver = /version:\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'app', '
   exe = path.join(ROOT, 'dist', `VTT-Workshop-Setup-${ver}.exe`),
   notes = (JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'whatsnew.json'), 'utf8'))[ver] || []).map(x => '- ' + x).join('\n');
 if (!fs.existsSync(exe)) throw new Error('нет установщика ' + exe + ' — сначала npm run installer');
+// без пунктов «Что нового» выпуск не публикуется: из них же описание выпуска и «Что нового» в «Настройки → Обновления»
+if (!notes.trim()) throw new Error('в app/whatsnew.json нет пунктов для версии ' + ver + ' — сначала запиши «Что нового»');
+// тег ставится на этот коммит, а он должен быть уже на GitHub: иначе выпуск указал бы на код, которого там нет
+const git = a => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
+const head = git(['rev-parse', 'HEAD']);
+if (git(['status', '--porcelain', '--', 'app', 'main.js', 'net-main.js', 'preload.js', 'book-text.js', 'pdfform.js', 'package.json']))
+  throw new Error('в app/ или файлах оболочки есть незакоммиченные правки — установщик собран не из коммита');
+try {
+  git(['fetch', 'origin']);
+} catch (e) {
+  /* без связи проверка ниже скажет, что коммита на GitHub нет */
+}
+let pushed = '';
+try {
+  pushed = git(['branch', '-r', '--contains', head]);
+} catch (e) {
+  pushed = '';
+}
+if (!pushed) throw new Error('коммит ' + head.slice(0, 8) + ' еще не отправлен на GitHub — сначала git push');
 
 function token() {
   if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN) return process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
@@ -34,7 +53,7 @@ function token() {
   if (!rel)
     rel = await api(`https://api.github.com/repos/${repo}/releases`, {
       method: 'POST',
-      body: JSON.stringify({ tag_name: tag, name: `VTT Workshop ${ver}`, body: notes, draft }),
+      body: JSON.stringify({ tag_name: tag, target_commitish: head, name: `VTT Workshop ${ver}`, body: notes, draft }),
     });
   const name = path.basename(exe);
   for (const a of rel.assets || []) if (a.name === name) await api(a.url, { method: 'DELETE' }).catch(() => {});

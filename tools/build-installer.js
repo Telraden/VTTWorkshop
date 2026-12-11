@@ -20,6 +20,21 @@ if (!m) die('версия ' + disp + ' не вида 0.031i');
 const ver = `${+m[1]}.0.${+m[2]}`;
 const pkg = require(path.join(ROOT, 'package.json')).version;
 if (pkg !== ver) die(`package.json: ${pkg}, а по app.js должно быть ${ver}`);
+// сборка берет рабочую папку как есть: в общей папке так попала бы и чужая незакоммиченная правка — предупредить
+// и сверить «Что нового» (из него tools/release.js берет описание выпуска)
+const dirty = spawnSync(
+  'git',
+  ['status', '--porcelain', '--', 'app', 'main.js', 'net-main.js', 'preload.js', 'book-text.js', 'pdfform.js', 'package.json'],
+  {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }
+);
+if (dirty.status === 0 && dirty.stdout.trim())
+  console.warn('ВНИМАНИЕ: незакоммиченные правки попадут в установщик:\n' + dirty.stdout.trim().split('\n').slice(0, 20).join('\n'));
+const wn = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'whatsnew.json'), 'utf8'));
+if (!(wn[disp] || []).length)
+  console.warn('ВНИМАНИЕ: в app/whatsnew.json нет пунктов для ' + disp + ' — tools/release.js такой выпуск не опубликует');
 
 const nsisDirs = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
   .filter(Boolean)

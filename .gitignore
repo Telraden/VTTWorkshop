@@ -43,3 +43,4 @@ design/maps/kabestan/kabestan-up.png
 design/maps/kabestan/kabestan-low.png
 design/maps/kabestan/kabestan-work.png
 tools/tests/rtc1/
+tools/__pycache__/
