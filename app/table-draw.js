@@ -48,6 +48,7 @@ function makeDraw(T) {
       drawNow();
     });
   }
+  let viewR = null;
   function drawNow() {
     if (!TS.cv || !TS.sc) return;
     const W = TS.cv.clientWidth,
@@ -61,6 +62,8 @@ function makeDraw(T) {
     TS.ctx.fillStyle = '#05080a';
     TS.ctx.fillRect(0, 0, W, H);
     TS.ctx.setTransform(dpr * TS.view.s, 0, 0, dpr * TS.view.s, dpr * TS.view.x, dpr * TS.view.y);
+    // видимая часть сцены в координатах сцены: токены за краем экрана не рисуются (drawToken)
+    viewR = [-TS.view.x / TS.view.s, -TS.view.y / TS.view.s, (W - TS.view.x) / TS.view.s, (H - TS.view.y) / TS.view.s];
     TS.ctx.fillStyle = TS.sc.bg || '#0d1418';
     TS.ctx.fillRect(0, 0, TS.sc.w, TS.sc.h);
     const m = TS.sc.map && T.img(TS.sc.map);
@@ -920,8 +923,14 @@ function makeDraw(T) {
       const [gx, gy] = T.tc(t);
       return T.items.drawGround(TS.ctx, t, gx, gy, t.size * T.cell(), t.img ? T.img(t.img) : null);
     }
-    const s = t.size * T.cell(),
-      ch = t.charId && TS.chars[t.charId],
+    const s = t.size * T.cell();
+    // токен целиком за краем экрана — пропустить: запас на кольца, полоски, имя и значки (полтора размера и 120 точек экрана)
+    if (viewR) {
+      const [qx, qy] = T.tc(t),
+        m = s * 1.5 + 120 / TS.view.s;
+      if (qx + m < viewR[0] || qx - m > viewR[2] || qy + m < viewR[1] || qy - m > viewR[3]) return;
+    }
+    const ch = t.charId && TS.chars[t.charId],
       src = t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)),
       im = T.img(src);
     TS.ctx.save();

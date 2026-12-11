@@ -66,7 +66,7 @@ async function check(quiet) {
       : (show('Выпусков не найдено. Репозиторий закрыт или в нем нет выпусков: обновления приходят из открытых выпусков с установщиком.'),
         null);
   const cur = G$.APP.version;
-  if (!newer(r.tag, cur)) return quiet ? null : (show(`У вас последняя версия (${esc(cur)}).`), null);
+  if (!newer(r.tag, cur)) return quiet ? null : (show(`У тебя последняя версия (${esc(cur)}).`), null);
   found = r;
   panel();
   return r;

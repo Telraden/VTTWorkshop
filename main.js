@@ -1447,7 +1447,7 @@ app.whenReady().then(() => {
       }
       await new Promise(res => out.end(res));
       e.sender.send('upd:progress', { got, total: total || got });
-      if (o.size && got !== Number(o.size)) return { error: 'файл скачан не целиком — попробуйте еще раз' };
+      if (o.size && got !== Number(o.size)) return { error: 'файл скачан не целиком — попробуй еще раз' };
       if (o.sha && hash.digest('hex') !== o.sha) {
         fs.rmSync(file, { force: true });
         return { error: 'контрольная сумма не совпала — файл удален' };
@@ -1589,7 +1589,10 @@ app.whenReady().then(() => {
   // пакеты контента: папка хоумбрю и загрузка по ссылке
   const HB = path.join(DATA, 'homebrew');
   ipcMain.handle('asset:json', (_, rel) => {
-    const f = path.join(ROOT, 'app', String(rel).replace(/\.\./g, ''));
+    // только файлы внутри папки app: путь сверяется после разбора, а не вырезанием «..»
+    const base = path.join(ROOT, 'app'),
+      f = path.resolve(base, String(rel || ''));
+    if (!f.startsWith(base + path.sep) || !/\.json$/i.test(f)) throw new Error('Файл вне приложения');
     return JSON.parse(fs.readFileSync(f, 'utf8'));
   });
   ipcMain.handle('hb:list', () => {
