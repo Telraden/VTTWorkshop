@@ -108,7 +108,7 @@ Inv.render = (L, o) =>
             drag = e => String(o.row(e)).replace(/^\s*<tr/, `<tr draggable="true" data-invdrag="${L.indexOf(e)}"`),
             tbl = sec.items.length
               ? `<table class="g-sk">${o.head}${sec.items.map(drag).join('')}</table>`
-              : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>';
+              : '<p class="muted small">Контейнер пока пуст: перетащи сюда предмет.</p>';
           return b
             ? HTM`<details class="inv-box${Inv.carried(L, b) ? '' : ' off'}" open data-invbin="${Inv.id(b)}"><summary><b>${esc(b.name)}</b> <small class="muted">${o.info ? o.info(b) : ''}</small>\
               <span class="sp"></span><button type="button" class="btn ghost sm" data-${o.p}drop="${bi}">${b.dropped ? 'Поднять' : 'Сбросить'}</button>${Inv.select(L, b, `data-${o.p}in="${bi}"`)}\
@@ -116,7 +116,7 @@ Inv.render = (L, o) =>
             : `<div class="inv-self" data-invbin=""><h4>На себе и с собой</h4>${tbl}</div>`;
         })
         .join('')
-    : o.empty || '<p class="muted">Пусто.</p>';
+    : o.empty || '<p class="muted">Здесь появятся вещи.</p>';
 // Порядок и перетаскивание в инвентаре, нарисованном Inv.render. get() отдает текущий список, save() сохраняет и перерисовывает,
 // keys — чем сортировать: { cat: e => …, weight: e => … } (название сортируется всегда).
 Inv.bind = (root, get, save, keys = {}) => {

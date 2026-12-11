@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { $, askText, esc, toast } from './util.js';
+import { $, askText, esc, toast, toastAct } from './util.js';
 // Свои книги правил GURPS: ссылки «B373», «B61, MA65», «Basic Set, с. 373» и «с. 374» (по разделу) становятся кнопками,
 // щелчок открывает PDF пользователя на нужной странице (main.js book:open — окно со встроенным просмотрщиком, одно на файл).
 // Книги — платные PDF правообладателей: в приложение и проект они не входят. Пользователь один раз указывает свои файлы
@@ -138,28 +138,6 @@ function refHtml(ref, ctx = '') {
 }
 
 // сообщение с кнопкой действия (как «Вернуть» у toastUndo, но без Ctrl+Z)
-function toastAct(msg, label, fn, kind = '') {
-  const t = $('#toast');
-  if (!t) return toast(msg, kind);
-  t.textContent = msg + ' ';
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'toast-undo';
-  b.textContent = label;
-  b.onclick = () => {
-    t.className = 'toast';
-    fn();
-  };
-  t.appendChild(b);
-  t.className = 'toast show has-undo ' + kind;
-  clearTimeout(toast.t);
-  const hide = () => {
-    if (t.matches(':hover') || t.contains(document.activeElement)) return void (toast.t = setTimeout(hide, 1500));
-    t.className = 'toast';
-  };
-  toast.t = setTimeout(hide, 8000);
-}
-
 // указать файл книги (и сдвиг); then — что сделать после
 async function setup(k, then) {
   const B = BY[k];

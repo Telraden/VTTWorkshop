@@ -449,7 +449,7 @@ const PSheet = (() => {
               );
               return `внутри массивность ${Math.round(bl * 10) / 10}`;
             },
-            empty: '<p class="muted">Пусто. Добавь из компендиума или на шаге «Снаряжение».</p>',
+            empty: '<p class="muted">Здесь появятся вещи. Добавь их из компендиума или на шаге «Снаряжение».</p>',
             row: e => {
               const i = E.indexOf(e),
                 t = e.type || 'custom';

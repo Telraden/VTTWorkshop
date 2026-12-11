@@ -115,7 +115,7 @@ function popHTML(t) {
         `<li><span>${esc(x.name || 'Предмет')}${x.qty > 1 ? ` <small class="muted">×${x.qty}</small>` : ''}</span>${
           W.length ? `<button type="button" class="btn ghost sm" data-titake="${i}">${t.ground ? 'Поднять' : 'Взять'}</button>` : ''
         }</li>`
-    ).join('') || '<li class="muted small">Пусто</li>'
+    ).join('') || '<li class="muted small">Здесь ничего не лежит.</li>'
   }</ul>${
     // вещь на полу можно убрать в контейнер рядом
     t.ground

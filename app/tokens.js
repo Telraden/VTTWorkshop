@@ -907,7 +907,7 @@ const Tokens = (() => {
                 <button type="button" class="x" data-tkd="${t.id}" title="Удалить">×</button></figure>`
           )
           .join('')
-      : '<p class="muted">Пусто. Собери токен и нажми «В библиотеку».</p>';
+      : '<p class="muted">Здесь появятся твои токены: собери токен и нажми «В библиотеку».</p>';
     if (minis) minis.refresh();
   }
   // _dbg — для проверок (tools/tests/tkx1.js): текущий рецепт и библиотека

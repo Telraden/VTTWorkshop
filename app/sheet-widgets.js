@@ -261,7 +261,7 @@ export const P = {
     const t = (C.texts || []).find(x => x.id === id || x.title === id) || (C.texts || [])[0];
     if (blank) return `<h3>${esc(t ? t.title : 'История')}</h3>${box('text_' + (t ? t.title : 'story'), 20)}`;
     return t
-      ? `<h3>${esc(t.title)}</h3><div class="story-body">${t.html || '<p class="muted">Пусто. Напиши во вкладке «Тексты».</p>'}</div>`
+      ? `<h3>${esc(t.title)}</h3><div class="story-body">${t.html || '<p class="muted">Здесь появится текст из вкладки «Тексты».</p>'}</div>`
       : '<p class="muted">Нет текстов.</p>';
   },
   attacks: (filter, rows) => {
@@ -322,7 +322,7 @@ export const B = {
             .map(
               t =>
                 HTM`<details class="blk story"><summary>${esc(t.title)}</summary><div class="story-body">${
-                  t.html || '<p class="muted">Пусто. Напиши во вкладке «Тексты».</p>'
+                  t.html || '<p class="muted">Здесь появится текст из вкладки «Тексты».</p>'
                 }</div>\
                   </details>`
             )

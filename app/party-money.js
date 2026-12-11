@@ -69,7 +69,7 @@ async function click(b, ctx = {}) {
       if (text) toast(text);
     };
   if (k === 'add') {
-    if (val <= 0) return toast('Введите сумму', 'bad');
+    if (val <= 0) return toast('Впиши сумму больше нуля', 'bad');
     c.unit = c.unit || who().map(unitOf).find(Boolean) || '';
     c.amount = r2(c.amount + val);
     if (G$.CampLog) G$.CampLog.add('money', `В казну: ${val} ${c.unit}, всего ${c.amount}`, { amount: val, unit: c.unit });
@@ -77,7 +77,7 @@ async function click(b, ctx = {}) {
   }
   if (k === 'give') {
     const ch = TS.chars[((root && root.querySelector('[data-tpwho]')) || {}).value];
-    if (!ch) return toast('Выберите персонажа на сцене', 'bad');
+    if (!ch) return toast('Выбери персонажа на сцене', 'bad');
     if (unitOf(ch) !== c.unit)
       return toast(`У ${ch.name} другая денежная единица (${unitOf(ch) || 'денег нет'}), в казне — ${c.unit}`, 'bad');
     const n = val > 0 ? Math.min(val, c.amount) : c.amount;

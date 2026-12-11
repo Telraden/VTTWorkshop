@@ -119,7 +119,9 @@ function makeViews(X) {
       class="lr-v">${
         X.linkify(b, Secrets.expand(p, 'gm')) ||
         // страница-раздел: текста нет, внутри вложенные страницы — они списком ниже, «Пусто» не пишем
-        (b.pages.some(x => x.parent === p.id) ? '' : '<p class="muted">Пусто. Нажми «Править».</p>')
+        (b.pages.some(x => x.parent === p.id)
+          ? ''
+          : '<p class="muted">На странице пока нет текста. Нажми «Править», чтобы написать его.</p>')
       }</div>
       ${(() => {
         const ch = b.pages

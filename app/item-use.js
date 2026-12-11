@@ -190,7 +190,7 @@ async function manual(ch, e, text) {
   const D = ch.data,
     res = (D.res || []).filter(r => r.rsv);
   const v = await ask(
-    HTM`<h2>Что дает предмет?</h2><p class="small muted">${esc(e.name || 'Предмет')}: эффект в описании не распознан. Выберите его; запомню для этого предмета.</p>${
+    HTM`<h2>Что дает предмет?</h2><p class="small muted">${esc(e.name || 'Предмет')}: эффект в описании не распознан. Выбери его; запомню для этого предмета.</p>${
       text ? `<p class="small muted">${esc(text.slice(0, 260))}</p>` : ''
     }\
       <label class="f">Эффект<select data-uk><option value="hp">Лечение (ЕЖ / ОЗ)</option><option value="fp">Восстановить ЕУ</option>${res.length ? '<option value="res">Восстановить запас сил</option>' : ''}<option value="cure">Снять яд</option><option value="invis">Невидимость</option><option value="none">Только потратить</option></select></label>\
@@ -215,7 +215,7 @@ async function manual(ch, e, text) {
             ? [{ k: 'cond', cond: 'invisible' }]
             : [{ k: 'text', text: 'эффект применяется вручную' }];
   if (!list.length) {
-    toast('Введите число или кубы', 'bad');
+    toast('Впиши число или кубы, например 2d6+1', 'bad');
     return null;
   }
   e.use = { list };

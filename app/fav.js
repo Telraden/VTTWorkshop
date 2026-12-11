@@ -123,7 +123,7 @@ function boxHtml(id) {
     '<b class="fav-h" title="Избранные броски этого персонажа">★ Избранное</b>' +
     (L.length
       ? L.map((x, i) => chip(x, i, true)).join('')
-      : '<span class="fav-empty small muted">Пусто. Наведи на любой бросок листа и нажми звезду рядом с ним.</span>')
+      : '<span class="fav-empty small muted">Здесь соберутся любимые броски: наведи на бросок листа и нажми звезду рядом с ним.</span>')
   );
 }
 let busy = false;

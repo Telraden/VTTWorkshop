@@ -131,7 +131,7 @@ const { chromium } = require('playwright');
     const e0 = await p.evaluate(() => ({ e: JSON.stringify(state.char.data.equip.map(x => x.name + x.qty)), m: state.char.data.money }));
     let txt = '';
     for (let k = 0; k < 5 && !/Успех|провал|Провал/.test(txt); k++) {
-      const btn = await p.$('[data-pwmake]:not([disabled])');
+      const btn = await p.$('[data-pwmake]:not([disabled]):not([data-pwwhy])');
       if (!btn) break;
       await btn.click();
       await W(900);

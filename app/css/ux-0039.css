@@ -809,7 +809,8 @@ html:not(.h-tb) { scrollbar-gutter: stable; }
 .chs-tabs button.on { color: var(--tx, #e6f4fa); border-bottom-color: var(--ac, #2fb8ff); }
 .chs-set { display: block; margin: 0 0 .6rem; } .chs-set select { width: 100%; margin-top: .2rem; }
 .chs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .45rem; }
-.chs-card { display: flex; flex-direction: column; gap: .3rem; padding: .35rem; border-radius: 10px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: var(--tx, #e6f4fa); font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
+/* подпись карточки — цветом окна, а не показываемой схемы: у карточки листа есть data-sheet, и --tx на ней — цвет текста схемы */
+.chs-card { display: flex; flex-direction: column; gap: .3rem; padding: .35rem; border-radius: 10px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: inherit; font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
 .chs-card:hover { border-color: var(--ac, #2fb8ff); }
 .chs-card.on { border-color: var(--ac, #2fb8ff); box-shadow: 0 0 0 1px var(--ac, #2fb8ff); }
 .chs-card .tp { position: relative; display: block; height: 58px; border-radius: 7px; background: var(--sh-bg); border: 1px solid var(--sh-line, transparent); overflow: hidden; }

@@ -375,7 +375,7 @@ function draw(keepInput) {
     <button type="button" class="x" data-chact="save" title="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
     <button type="button" class="x" data-chact="clear" title="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
     ${docked ? '' : '<button type="button" class="x" data-chact="close" title="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
-    <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Наберите /помощь, чтобы увидеть команды.</li>'}</ul>\
+    <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Набери /помощь, чтобы увидеть команды.</li>'}</ul>\
     <div class="ch-mode" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
       ([k, n, ic, t]) =>
         `<button type="button" role="radio" aria-checked="${vis === k}" class="ch-mb${vis === k ? ' on' : ''}" data-chvis="${k}" title="${esc(t)}">${icon(ic)}<span>${n}</span></button>`

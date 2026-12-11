@@ -87,3 +87,5 @@
 
 /* «Снаряжение»: подписи столбцов «Надето», «С собой» — в одну строку */
 .g-inv .g-inv-t th { white-space: nowrap; }
+/* поля нового запаса: видимые подписи, на узком экране переносятся */
+.g-res-add { flex-wrap: wrap; align-items: flex-end; } .g-res-add > label.f { margin: 0; } .g-res-add .g-res-m { width: 6rem; } .g-res-add .g-res-th { flex: 1 1 12rem; min-width: 0; }

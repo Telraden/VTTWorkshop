@@ -115,13 +115,44 @@ const smartHit = (hay, q) => {
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clone = o => JSON.parse(JSON.stringify(o));
+// Сообщение внизу. Обычное уходит само через 4 секунды. Неудача (kind 'bad': провал, «стена мешает») — через 7 секунд,
+// с крестиком. Сбой приложения (kind 'err') не уходит по таймеру: остается, пока его не закроют крестиком или Esc или
+// пока его не сменит следующее сообщение.
 function toast(msg, kind = '') {
   const t = $('#toast');
+  if (!t) return;
   t.textContent = msg;
-  t.className = 'toast show ' + kind;
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => (t.className = 'toast'), 2600);
+  if (/\b(bad|err)\b/.test(kind)) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'toast-x';
+    x.setAttribute('aria-label', 'Закрыть сообщение');
+    x.title = 'Закрыть (Esc)';
+    x.innerHTML = icon('close');
+    x.onclick = () => (t.className = 'toast');
+    t.append(x);
+    t.className = 'toast show has-undo ' + (/\berr\b/.test(kind) ? 'bad ' : '') + kind;
+    if (/\berr\b/.test(kind)) return;
+    // пока на сообщении мышь или фокус, оно не уходит
+    const hide = () => {
+      if (t.matches(':hover') || t.contains(document.activeElement)) return void (toast.t = setTimeout(hide, 1500));
+      t.className = 'toast';
+    };
+    toast.t = setTimeout(hide, 7000);
+    return;
+  }
+  t.className = 'toast show ' + kind;
+  toast.t = setTimeout(() => (t.className = 'toast'), 4000);
 }
+// Esc закрывает висящую ошибку, если поверх нет окна (у окон свой Esc)
+if (typeof document !== 'undefined')
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const t = document.getElementById('toast');
+    if (t && t.classList.contains('show') && t.querySelector('.toast-x') && !document.querySelector('#mdl, .qwin, .bf-win'))
+      t.className = 'toast';
+  });
 // Значок синхронизации в левом верхнем углу (вместо всплывающих «Сохранено» и сообщений сети): зеленый — записано,
 // красный — ошибка или нет связи; последние сообщения — в подсказке и по щелчку. kind: 'ok' | 'bad' | 'busy'
 const SYNC = [];
@@ -471,6 +502,29 @@ function askOk(text, okText = '', opt = {}) {
 }
 // Сообщение с кнопкой отмены действия («Удалено · Вернуть»): для обратимых действий вместо вопроса заранее.
 // undo — функция возврата; сообщение висит 12 секунд (и дольше, пока на нем мышь или фокус), Ctrl+Z в это время на том же экране тоже возвращает.
+// Сообщение с одной кнопкой-действием («Перечитать», «Указать файл»): уходит через 8 секунд, но не пока на нем мышь
+// или фокус. Общее для всего приложения (прежде было две разные копии: в app.js и books.js)
+function toastAct(msg, label, fn, kind = '') {
+  const t = $('#toast');
+  if (!t) return toast(msg, kind);
+  t.textContent = msg + ' ';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'toast-undo';
+  b.textContent = label;
+  b.onclick = () => {
+    t.className = 'toast';
+    fn();
+  };
+  t.appendChild(b);
+  t.className = 'toast show has-undo ' + kind;
+  clearTimeout(toast.t);
+  const hide = () => {
+    if (t.matches(':hover') || t.contains(document.activeElement)) return void (toast.t = setTimeout(hide, 1500));
+    t.className = 'toast';
+  };
+  toast.t = setTimeout(hide, 8000);
+}
 function toastUndo(msg, undo, label = 'Вернуть') {
   const t = $('#toast');
   if (!t) return;
@@ -658,7 +712,7 @@ function cleanChar(c) {
     if (now - last < 4000) return;
     last = now;
     try {
-      toast('Что-то пошло не так: ' + String(m).slice(0, 140), 'bad');
+      toast('Что-то пошло не так: ' + String(m).slice(0, 140) + '. Если повторится, перезапусти приложение.', 'err');
     } catch (x) {
       /* сбой не мешает работе: остается значение по умолчанию */
     }
@@ -887,6 +941,7 @@ export {
   dlgClose,
   dlgBack,
   toastUndo,
+  toastAct,
   kbSwap,
   smartHit,
   cleanChar,

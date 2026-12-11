@@ -423,7 +423,7 @@ function journalHtml(C) {
                   ${P.loot ? `<button type="button" class="btn ghost sm" data-nettake="${x.k}" data-n="${esc(x.name)}" data-q="${x.qty}">Взять</button>` : ''}</li>`
             )
             .join('')}</ul>`
-        : '<p class="muted small">Пусто. Сюда кладут общий лут, который никто не берет себе.</p>'
+        : '<p class="muted small">Здесь появится общий лут, который никто не взял себе.</p>'
     }
     ${
       P.loot && bag.length

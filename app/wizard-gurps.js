@@ -359,7 +359,7 @@ async function wizard(root, S, c, save, rerender) {
         Недостатки шаблона снижают его цену и в предел недостатков персонажа не входят (Basic Set, с. 11).</p></div>${
           R.length
             ? `<div class="g-race-l">${R.map(t => `<span>${esc(ruName(S, 't', t) || t.name)} <b class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b></span>`).join('')}</div>`
-            : '<p class="muted small">Пусто. Включи «Брать черты в шаблон» и выбери черты в библиотеке или нажми «раса» у взятой черты.</p>'
+            : '<p class="muted small">Здесь появятся черты шаблона. Включи «Брать черты в шаблон» и выбери черты в библиотеке или нажми «раса» у взятой черты.</p>'
         }</section>`;
     };
     body = HTM`<h2>Черты</h2>${ptsBar}<label class="f g-wealth">Богатство (обязательно): определяет стартовые деньги<select data-gwealth="1">${WEALTH.map(

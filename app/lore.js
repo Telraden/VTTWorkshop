@@ -517,7 +517,9 @@ const Lore = (() => {
           <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
           ${SS.length ? `<h3>Миры</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
           <h3 data-bdrop="">Кампании без мира</h3>${
-            fr.length ? `<div class="lr-tiles">${fr.map(x => tile(x)).join('')}</div>` : '<p class="muted small">Нет.</p>'
+            fr.length
+              ? `<div class="lr-tiles">${fr.map(x => tile(x)).join('')}</div>`
+              : '<p class="muted small">Здесь появятся кампании, у которых не выбран мир.</p>'
           }
           <p class="muted small">Выбери мир, чтобы открыть его кампании и лор. Кампанию можно перетащить на плитку мира.</p></section>`;
         return;

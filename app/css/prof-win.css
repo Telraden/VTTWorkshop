@@ -8,7 +8,8 @@
 .pw-bar { position: relative; height: 18px; border: 1px solid var(--ln2, var(--c-line-strong)); border-radius: 4px; background: var(--c-panel-2); overflow: hidden; min-width: 160px; }
 .pw-bar > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1f7fa8, #2fd6c4); opacity: .85; }
 .pw-bar > s { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, .45); text-decoration: none; }
-.pw-bar > span { position: relative; display: block; text-align: center; font-size: 11px; line-height: 16px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .3rem; }
+/* подпись в цвет текста темы с ореолом цвета панели: читается и на заполненной, и на пустой части полоски в обеих темах */
+.pw-bar > span { position: relative; display: block; text-align: center; font-size: 11px; line-height: 16px; color: var(--c-text); text-shadow: 0 0 2px var(--c-panel-1), 0 0 3px var(--c-panel-1), 0 0 5px var(--c-panel-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .3rem; }
 
 /* обзор: карточки профессий */
 .pw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .5rem; }
@@ -87,6 +88,9 @@
 .pw-right { min-height: 0; }
 .pw-act { position: sticky; bottom: -0.6rem; margin-bottom: -0.6rem; padding: 0.4rem 0 0.6rem; background: var(--c-panel-1); z-index: 1; }
 @media (max-width: 560px) {
-  .pw-cols { grid-template-rows: none; }
+  .pw-cols { grid-template-rows: none; grid-auto-rows: auto; }
+  /* на узком экране колонки и карточка рецепта растут по содержимому: поля и кнопки остаются внутри рамки */
+  .pw-left, .pw-right { min-height: auto; height: auto; }
+  .pw-right { overflow: visible; }
   .pw-act { bottom: 0; margin-bottom: 0; }
 }

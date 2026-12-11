@@ -500,7 +500,7 @@ function makeViews(X) {
     return HTM`<div class="row between"><h2>Услуги и долги</h2><button type="button" class="btn" data-fnew="1">${icon('plus')}Услуга</button>\
       </div><p class="muted small">Кто кому должен и за что: от мелкой услуги до долга жизни.</p>
       <h3>Открытые <small class="muted">${open.length}</small>\
-      </h3>${open.map(favRow).join('') || '<p class="muted">Нет.</p>'}${
+      </h3>${open.map(favRow).join('') || '<p class="muted">Открытых услуг и долгов пока нет. Добавь первую кнопкой «Услуга».</p>'}${
         done.length ? `<h3>Закрытые</h3>${done.map(favRow).join('')}` : ''
       }`;
   }
@@ -626,8 +626,8 @@ function makeViews(X) {
       <label class="f">Пояснение<input data-lvn></label><button type="button" class="btn sm" data-lvadd="1">${icon('plus')}Добавить</button>
       <h3>Линии \
       <small class="muted">${line.length}</small>\
-      </h3>${line.map(row).join('') || '<p class="muted">Нет.</p>'}<h3>Завесы <small class="muted">${veil.length}</small>\
-      </h3>${veil.map(row).join('') || '<p class="muted">Нет.</p>'}
+      </h3>${line.map(row).join('') || '<p class="muted">Линий пока нет: добавь первую полем выше.</p>'}<h3>Завесы <small class="muted">${veil.length}</small>\
+      </h3>${veil.map(row).join('') || '<p class="muted">Завес пока нет: добавь первую полем выше.</p>'}
       <p><button type="button" class="btn ghost sm" data-lvshow="1">${icon('vision')}Показать \
       список игрокам</button>\
       </p>`;

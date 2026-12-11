@@ -6,7 +6,7 @@
 // что и в разделе «Ремесло» листа. Открывается кнопкой с data-qol="profs" (раздел «Ремесло», шапка листа).
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { esc, icon, smartHit } from './util.js';
+import { esc, icon, smartHit, toast, toastUndo } from './util.js';
 import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
 
@@ -218,14 +218,16 @@ function detailHtml(S, D, p) {
       s.learned
         ? `<button type="button" class="btn ghost sm" data-pwdel="${x.i}" title="Убрать рецепт из изученных">Забыть</button>`
         : `<button type="button" class="btn ghost sm" data-pwlearn="${esc(K.rkey(r))}">Выучить рецепт</button>`
-    }<span class="sp"></span><button type="button" class="btn" data-pwmake="${x.i}"${why ? ` disabled title="${esc(why)}"` : ''}>${icon('dice')}Создать</button></div>
-    ${why ? `<p class="small muted pw-why">${esc(why)}.</p>` : ''}`;
+    }<span class="sp"></span><button type="button" class="btn" data-pwmake="${x.i}"${
+      why ? ` data-pwwhy="${esc(why)}" aria-describedby="pwWhy"` : ''
+    }>${icon('dice')}Создать</button></div>
+    ${why ? `<p class="small muted pw-why" id="pwWhy">${esc(why)}.</p>` : ''}`;
 }
 
 function profHtml(S, D, p) {
   return `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>
     <div class="pw-cols"><div class="pw-left">
-      <input type="search" class="pw-q" data-pwsearch="1" placeholder="Найти рецепт или ингредиент" aria-label="Найти рецепт" value="${esc(W.q)}">
+      <input type="search" class="pw-q" data-pwsearch="1" placeholder="Рецепт или ингредиент" aria-label="Найти рецепт или ингредиент" value="${esc(W.q)}">
       <div class="pw-flt" role="group" aria-label="Фильтры">
         <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" title="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
         <button type="button" class="cs-chip" data-pwf="mats" aria-pressed="${W.mats}" title="Своих материалов хватает хотя бы на раз">Есть материалы</button>
@@ -320,16 +322,32 @@ function click(ev, bc) {
   }
   const db = t.closest('[data-pwdel]');
   if (db) {
-    D.recipes.splice(Number(db.dataset.pwdel), 1);
+    // «Забыть» — сразу, с «Вернуть» (и Ctrl+Z): рецепт встает на прежнее место
+    const at = Number(db.dataset.pwdel),
+      [gone] = D.recipes.splice(at, 1);
     W.sel = '';
     commit(bc);
+    if (gone)
+      toastUndo(`Рецепт забыт: ${gone.name || 'рецепт'}.`, () => {
+        D.recipes.splice(Math.min(at, D.recipes.length), 0, gone);
+        W.sel = 'i:' + Math.min(at, D.recipes.length - 1);
+        commit(bc);
+      });
     return true;
   }
   const mb = t.closest('[data-pwmake]');
+  if (mb && mb.dataset.pwwhy) {
+    // кнопка не гаснет заранее: по нажатию — что мешает
+    toast(mb.dataset.pwwhy + '.', 'bad');
+    return true;
+  }
   if (mb && !mb.disabled) {
     mb.disabled = true;
     Promise.resolve(K.make(S, D, Number(mb.dataset.pwmake)))
-      .catch(err => console.error(err))
+      .catch(err => {
+        console.error(err);
+        toast('Изготовить не получилось: ' + ((err && err.message) || 'ошибка') + '. Попробуй еще раз.', 'err');
+      })
       .then(() => commit(bc));
     return true;
   }

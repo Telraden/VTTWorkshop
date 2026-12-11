@@ -418,7 +418,7 @@ const Chron = (() => {
               f =>
                 HTM`<div class="ch-fav s-${f.status}"><span>${esc(nm(f.debtor))} должен ${esc(nm(f.creditor))}</span><b>${LV[f.level]}</b>\
                   <small>${FS[f.status]}</small><span class="muted">${esc(f.what || '')}</span></div>`
-            ).join('') || '<p class="muted">Нет.</p>'
+            ).join('') || '<p class="muted">Услуг и долгов пока нет.</p>'
           }\
             </section>`;
         })()}\

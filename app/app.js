@@ -16,6 +16,7 @@ import {
   setTheme,
   syncMark,
   toast,
+  toastAct,
   uid,
   askOk,
 } from './util.js';
@@ -1044,7 +1045,7 @@ async function charView0(v) {
       if (mine.length && !body.querySelector('.wz-bad'))
         body.insertAdjacentHTML(
           'afterbegin',
-          `<ul class="wz-fails"><li class="wz-fh">Не выполнено:</li>${mine.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`
+          `<ul class="wz-fails"><li class="wz-fh">Проверки не пройдены:</li>${mine.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`
         );
     };
     // Шаги с библиотекой: списки листаются внутри своих панелей. У заголовка «У персонажа» — сколько взято (сводка всегда
@@ -1650,22 +1651,6 @@ async function flushAll({ final = false } = {}) {
   if (edited) await render();
 }
 // подсказка с кнопкой действия; висит дольше обычной
-function toastAct(msg, label, fn) {
-  toast(msg);
-  const t = $('#toast');
-  clearTimeout(toast.t);
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'btn sm';
-  b.textContent = label;
-  b.style.marginLeft = '.6rem';
-  b.onclick = () => {
-    t.className = 'toast';
-    fn();
-  };
-  t.append(b);
-  toast.t = setTimeout(() => (t.className = 'toast'), 12000);
-}
 const inField = () => {
   const a = document.activeElement;
   return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);

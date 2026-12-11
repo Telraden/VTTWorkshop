@@ -563,7 +563,7 @@ textarea.ed-in { resize: vertical; margin-top: .3rem; } .ed-h1 { font-family: va
 .g-attrs { display: flex; gap: .8rem; flex-wrap: wrap; } .g-at { display: flex; flex-direction: column; align-items: center; gap: .2rem; min-width: 4rem; } .g-at small { color: var(--sh-text-2, var(--c-text-2)); }
 .g-attrs .roll, .g-der .roll, .g-def .roll { font-size: 1.2rem; min-width: 3rem; }
 .g-der, .g-def { display: flex; gap: .6rem 1.2rem; flex-wrap: wrap; align-items: end; } .g-der > div, .g-def > div { display: flex; flex-direction: column; gap: .15rem; } .g-der small, .g-def small { color: var(--sh-text-2, var(--c-text-2)); font-size: var(--fs-ui-xs); }
-.g-trks { display: flex; gap: 1.5rem; margin-bottom: .6rem; } .g-trk { display: flex; flex-direction: column; gap: .2rem; } .g-trk b { font-size: 1.4rem; } .g-trk b.bad { color: var(--sh-danger, var(--c-crimson)); }
+.g-trks { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin-bottom: .6rem; } .g-trk { display: flex; flex-direction: column; gap: .2rem; } .g-trk b { font-size: 1.4rem; } .g-trk b.bad { color: var(--sh-danger, var(--c-crimson)); }
 .g-sk { width: 100%; border-collapse: collapse; } .g-sk th, .g-sk td { padding: .3rem .45rem; border-bottom: 1px solid var(--sh-line, var(--c-line)); text-align: left; vertical-align: middle; } .g-sk th { font-size: var(--fs-ui-xs); color: var(--sh-text-2, var(--c-text-2)); font-weight: 500; } .g-sk tr.cur td { background: var(--sh-panel-2, var(--c-panel-2)); } .g-sk .ico { width: 20px; height: 20px; vertical-align: middle; margin-right: .3rem; }
 .g-pts { width: 100%; } .g-pts td:last-child { text-align: right; font-weight: 600; } .g-pts td.bad { color: var(--sh-danger, var(--c-crimson)); }
 .g-tr { list-style: none; padding: 0; margin: 0; } .g-tr li { display: flex; justify-content: space-between; gap: .6rem; padding: .25rem 0; border-bottom: 1px solid var(--sh-line, var(--c-line)); }
@@ -2563,9 +2563,12 @@ body.bg-strip.f-shbg { background-image: linear-gradient(180deg, color-mix(in sr
   .mdl.ask .mdl-b { width: 100%; border-radius: 14px 14px 0 0; padding-bottom: 1rem; }
 }
 /* сообщение с отменой действия */
-.toast.has-undo { display: flex; align-items: center; gap: 0.7rem; pointer-events: auto; }
+.toast.has-undo { display: flex; align-items: center; gap: 0.7rem; pointer-events: none; }
+/* сообщение не мешает щелкать то, что под ним: нажимаются только его кнопки («Вернуть», крестик) */
+.toast.has-undo button { pointer-events: auto; }
 .toast-undo { background: none; border: 1px solid var(--ac); color: var(--ac); border-radius: var(--r-sm); padding: 0.15rem 0.6rem; font-weight: 600; font-size: var(--fs-ui-sm); }
 .toast-undo:hover { background: var(--ac); color: var(--on-ac); }
+.toast-x { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; margin-left: 0.2rem; padding: 0; background: none; border: 0; border-radius: var(--r-sm); color: var(--mu); cursor: pointer; } .toast-x:hover { color: var(--tx); background: var(--pan3); } .toast-x .i { width: 14px; height: 14px; }
 
 /* --- «Создание»: шаги с библиотекой. Списки листаются внутри своих панелей, страница не растет --- */
 main.f-g2 { max-width: 1560px; }
@@ -2906,7 +2909,7 @@ body.big-conds .cnd-ic { width: 1.5em; height: 1.5em; } body.big-conds .cnd-c, b
 .sp-l, .bak-l { list-style: none; margin: 0.3rem 0 0.5rem; padding: 0; } .sp-l li, .bak-l li { display: flex; gap: 0.4rem; align-items: center; justify-content: space-between; padding: 0.3rem 0; border-bottom: 1px solid var(--ln); }
 .sp-l li > span { display: flex; flex-direction: column; min-width: 0; flex: 1; } .bak-l { max-width: 520px; }
 /* тур и «Что нового» */
-.tour { position: fixed; inset: 0; z-index: 200; } .tour-hole { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(2, 6, 10, 0.62), 0 0 0 2px var(--c-turquoise); pointer-events: none; transition: all 0.2s; }
+.tour { position: fixed; inset: 0; z-index: 200; } .tour-hole { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(2, 6, 10, 0.62), 0 0 0 2px var(--c-turquoise); pointer-events: none; transition: top 0.2s, left 0.2s, width 0.2s, height 0.2s; }
 .tour-card { position: fixed; width: min(340px, calc(100vw - 16px)); background: var(--pan2); border: 1px solid var(--ac); border-radius: var(--r-md); padding: 0.8rem 0.9rem; box-shadow: var(--shadow-3); } .tour-card h3 { margin: 0.1rem 0 0.3rem; } .tour-card p { text-align: left; } .tour-x { margin: 0.4rem 0; } .tour-x:empty { display: none; }
 .wn-card { position: fixed; right: 1rem; bottom: 1rem; z-index: 45; width: min(380px, calc(100vw - 2rem)); background: var(--pan2); border: 1px solid var(--ac); border-radius: var(--r-md); padding: 0.8rem 0.9rem; box-shadow: var(--shadow-2); font-size: 0.9rem; }
 .wn-card h3 { margin: 0 1.6rem 0.3rem 0; } .wn-x { position: absolute; right: 0.4rem; top: 0.4rem; } .wn-l { padding-left: 1.1rem; margin: 0.3rem 0 0.6rem; } .wn-l li { margin-bottom: 0.25rem; }
@@ -3632,7 +3635,7 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .snd-pc { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--c-text-2, var(--mu)); }
 /* ввод числа по щелчку (numEdit в u-base.js): число у ползунка — как кнопка, поле на его месте */
 [data-numed] { cursor: text; border-radius: var(--r-sm, 6px); padding: 0 0.15rem; }
-[data-numed]:hover, [data-numed]:focus-visible { color: var(--c-text, inherit); background: rgba(120, 200, 230, 0.12); outline: none; }
+[data-numed]:hover, [data-numed]:focus-visible { color: var(--c-text, inherit); background: rgba(120, 200, 230, 0.12); outline: none; } [data-numed]:focus-visible { box-shadow: var(--focus-ring); }
 .num-ed { font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; padding: 0.05rem 0.3rem; min-width: 0; box-sizing: border-box; }
 /* «Ваш ход» у игрока: крупно по центру стола, гаснет сама */
 .tb-turn { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; display: grid; justify-items: center; gap: 0.2rem; padding: 0.9rem 2.2rem; border: 1px solid var(--ac); border-radius: var(--r-md, 10px); background: color-mix(in srgb, var(--pan2, #0d1a24) 88%, transparent); box-shadow: 0 0 32px color-mix(in srgb, var(--ac) 40%, transparent); animation: tbTurn 2.6s ease forwards; }

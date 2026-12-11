@@ -523,7 +523,7 @@ const DSheet = (() => {
         p: 'd',
         head: '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Надето</th><th>Где</th></tr>',
         info: b => `внутри ${Math.round(wIn(b) * 10) / 10} фнт.`,
-        empty: '<p class="muted">Пусто. Добавь из компендиума или во вкладке «Создание».</p>',
+        empty: '<p class="muted">Здесь появятся вещи. Добавь их из компендиума или во вкладке «Создание».</p>',
         row: e => {
           const i = eq.indexOf(e);
           return HTM`<tr><td>${e.icon ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G$.GURPS4 ? G$.GURPS4.artOf(e, E.nmItem(S, e)) : ''}${esc(E.nmItem(S, e))}${

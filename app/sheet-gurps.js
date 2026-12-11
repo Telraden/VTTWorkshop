@@ -169,7 +169,7 @@ const GSheet = (() => {
       )
       .join(
         ''
-      )}<div class="row gap g-res-add"><input data-gresn placeholder="Название" maxlength="30" aria-label="Название запаса"><input type="number" data-gresm placeholder="макс." style="width:5em" aria-label="Максимум запаса"><input data-gresth placeholder="пороги: 0: пусто; 3: мало" style="flex:1" aria-label="Пороги запаса"><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
+      )}<div class="row gap g-res-add"><label class="f sm">Название<input data-gresn placeholder="Например, Мана" maxlength="30"></label><label class="f sm g-res-m">Максимум<input type="number" data-gresm placeholder="20"></label><label class="f sm g-res-th">Пороги<input data-gresth placeholder="0: пусто; 3: мало"></label><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
   // направленное заклинание: эффект на столе при успешном броске (spell-fx.js)
   const spFx = s => {
     const AS = G$.AvSchools,
@@ -1354,7 +1354,7 @@ const GSheet = (() => {
             Inv.id(b),
             esc(ruE(b)),
             `внутри ${G.wf(S, D, wIn(b))}, сам ${G.wf(S, D, b.weight || '0')}`,
-            items.length ? tbl(items) : '<p class="muted small">Пусто. Перетащи сюда предмет.</p>',
+            items.length ? tbl(items) : '<p class="muted small">Контейнер пока пуст: перетащи сюда предмет.</p>',
             HTM`<label class="chk small"><input type="checkbox" data-geon="${bi}"${b.equipped !== false ? ' checked' : ''}><span>ношу</span></label><button type="button" class="btn ghost xs" data-gdrop="${bi}">${
               b.equipped !== false ? 'Сбросить' : 'Поднять'
             }</button>${
@@ -1389,7 +1389,7 @@ const GSheet = (() => {
             ? secs.length
               ? `<div class="inv-cols" style="--cols:${V.cols}">${secs.join('')}</div>`
               : '<p class="muted">Ничего не найдено.</p>'
-            : '<p class="muted">Пусто.</p>'
+            : '<p class="muted">Здесь появятся вещи персонажа. Добавь их из компендиума (Ctrl+Q).</p>'
         }\
         ${
           G$.Craft && C
@@ -1410,7 +1410,7 @@ const GSheet = (() => {
             .map(
               t =>
                 HTM`<details class="blk story"><summary>${esc(t.title)}</summary><div class="story-body">${
-                  t.html || '<p class="muted">Пусто. Напиши во вкладке «Тексты».</p>'
+                  t.html || '<p class="muted">Здесь появится текст из вкладки «Тексты».</p>'
                 }</div>\
                   </details>`
             )

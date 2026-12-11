@@ -150,7 +150,7 @@ function jrPage(w) {
   w.querySelector('.jr-cat').textContent = r ? r.cat : '';
   w.querySelector('.trf-body').innerHTML = r
     ? cleanHTML(String(r.html))
-    : '<p class="muted">Выберите страницу слева. Поиск — по названию, папке и меткам.</p>';
+    : '<p class="muted">Выбери страницу слева. Поиск — по названию, папке и меткам.</p>';
   w.querySelector('.trf-body').scrollTop = 0;
   w.querySelector('[data-jrprev]').disabled = i <= 0;
   w.querySelector('[data-jrnext]').disabled = i < 0 || i >= M.flat.length - 1;
