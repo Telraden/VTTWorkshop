@@ -35,3 +35,7 @@ design/Free-Valor-Maps*.zip
 tools/tests/ex_*
 tools/tests/land_*.pdf
 tools/tests/c1/
+
+# карта Кабестана целиком (80 МБ) и снимки проверки rtc1 — собираются заново (design/maps/kabestan/README.md)
+design/maps/kabestan/kabestan-full.png
+tools/tests/rtc1/

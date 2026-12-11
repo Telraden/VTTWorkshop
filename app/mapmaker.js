@@ -5309,7 +5309,8 @@ const Maps = (() => {
       }
     }
   }
-  async function toPng(scale, noGrid) {
+  // type — формат картинки: PNG для выгрузки; на стол — WebP (большая карта с текстурами в PNG весит десятки мегабайт)
+  async function toPng(scale, noGrid, type = 'image/png', q = 0.92) {
     await inlineAssets();
     return new Promise((res, rej) => {
       const W = Math.round(M.w * scale),
@@ -5321,7 +5322,7 @@ const Maps = (() => {
         c.width = W;
         c.height = H;
         c.getContext('2d').drawImage(img, 0, 0, W, H);
-        res(c.toDataURL('image/png'));
+        res(c.toDataURL(type, q));
       };
       img.onerror = () => rej(new Error('не удалось собрать картинку карты'));
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -5412,7 +5413,7 @@ const Maps = (() => {
   async function buildScene() {
     const TCELL = 70,
       scale = Math.min(TCELL / M.cell, 8000 / Math.max(M.w, M.h)),
-      png = await toPng(scale, true),
+      png = await toPng(scale, true, 'image/webp'),
       k = scale;
     const walls = [],
       // двери всех видимых слоев: разрывают и стены подземелья, и линии-стены
