@@ -184,7 +184,13 @@ const GURPS4 = (() => {
         if (GE && GE.keep)
           L.equipment = L.equipment
             .filter(e => e.id in GE.keep)
-            .map(e => ({ ...e, value: GE.keep[e.id], cur: (X.rules.money || {}).unit || 'с' }));
+            // цена АвПП; у разновидностей — значок основы из АвПП (колющий палаш — значок палаша)
+            .map(e => ({
+              ...e,
+              value: GE.keep[e.id],
+              cur: (X.rules.money || {}).unit || 'с',
+              ...(GE.icon && GE.icon[e.id] ? { icon: GE.icon[e.id] } : {}),
+            }));
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
         const tr = [
@@ -278,6 +284,9 @@ const GURPS4 = (() => {
           })),
           ...(L.spells || []),
         ];
+        // заклинания GURPS, которых в мире сеттинга быть не может (АвПП, rules.gurpsSpells.drop: Желание, пластик, радиация…)
+        const GS = (X.rules || {}).gurpsSpells;
+        if (GS && GS.drop) L.spells = L.spells.filter(s => !GS.drop.includes(String(s.name || '').split(' (')[0]));
         // навыки GURPS, которые сеттинг заменил своими профессиями (АвПП: Кузнец → Кузнечное дело и т. п.), в библиотеке
         // не показываются; требование к ним засчитывает профессия-замена (L.replBy: «Smith» → «Blacksmithing»)
         L.replBy = new Map();

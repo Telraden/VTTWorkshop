@@ -30,7 +30,9 @@ EXOTIC = {'Katana', 'Late Katana', 'Naginata', 'Nunchaku', 'Kusari', 'Kusarigama
           'Slashing Wheel', 'Three-Part Staff', 'Myrmex', 'Cestus', 'Plumbata', 'Lorica Segmentata', 'Legionary Helmet',
           'Weighted Scarf', 'Bola Perdida', 'Dusack', 'Atlatl w/Dart', 'Atlatl w/Javelin', 'Blowpipe', 'Blowpipe Darts'}
 WHY_EX = 'названия и вид из земных культур (Япония, Китай, Индия, Рим), в Азероте времен BC таких нет'
-SWORD = {'Broadsword', 'Shortsword', 'Two-Handed Sword', 'Rapier', 'Saber', 'Smallsword', 'Main-Gauche'}
+SWORD = {'Broadsword', 'Shortsword', 'Two-Handed Sword', 'Rapier', 'Saber', 'Smallsword'}
+# ножи и кинжалы — не мечи (11.12.2026: стилет и рондель выходили дешевле малого ножа, потому что по умолчанию навык Main-Gauche)
+KNIFE = re.compile(r'Knife|Dagger|Stiletto|Main-Gauche')
 SOFT = re.compile(r'^(?!Chain)(?:.*)(?:Staff|Club|Baton|Whip|Net|Lariat|Bolas|Sling|Garrote|Stake|Sap|Blackjack|Stick|Boomerang|Scythe)', re.I)
 
 
@@ -58,6 +60,8 @@ def wclass(i):
                 sk.add(df.get('name'))
     if sk & {'Bow', 'Crossbow', 'Thrown Weapon (Dart)'} or re.search(r'Bow|Prodd|Crossbow', i['name']):
         return 1, 'луки и арбалеты — как в АвПП ×1'
+    if KNIFE.search(i['name']):
+        return 3, 'нож и кинжал — как кинжалы АвПП ×3 (металл подорожал втрое)'
     if sk & SWORD or re.search(r'Sword|Saber|Rapier|Falchion|Estoc|Backsword|Smallsword', i['name']):
         return 1.3, 'меч — как мечи АвПП ×1,3 (сложная ковка уже в цене GURPS)'
     return 3, 'металлическое оружие — как топоры, палицы и копья АвПП ×3 (металл подорожал втрое)'

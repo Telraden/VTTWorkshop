@@ -44,7 +44,9 @@ const { chromium } = require('playwright');
         poison: js('Neutralize Poison').includes('skill_prereq'),
         resto: js('Restoration').includes('"contains","qualifier":"restore"},"quantity":{"compare":"at_least","qualifier":2}'),
         plant: js('See Plant Health'),
-        miss: (await import('./gurps-bs.js')).spFixNames().filter(n => !sp(n)),
+        miss: (await import('./gurps-bs.js'))
+          .spFixNames()
+          .filter(n => !sp(n) && !((((S.lib.setting || {}).rules || {}).gurpsSpells || {}).drop || []).includes(n)), // АвПП убирает заклинания вне мира WoW
       };
     }
     return res;

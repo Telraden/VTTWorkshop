@@ -187,7 +187,7 @@ async function wizard(root, S, c, save, rerender) {
   };
   const search = (list, rowFn, ph, tlOk = false) => {
     const q = wst.q.trim().toLowerCase();
-    const catOf = x => (x.tags && x.tags.length ? x.tags : x.college || []).filter(t => !/^(Uses)?AmmoType:|^Money/.test(t));
+    const catOf = x => (x.tags && x.tags.length ? x.tags : x.college || []).filter(t => !/^(Uses)?AmmoType:|^Money|^АвПП$/.test(t));
     const cnt = {};
     list.forEach(x => (!wst.src || x.src === wst.src) && catOf(x).forEach(t => (cnt[t] = (cnt[t] || 0) + 1)));
     const cats = Object.keys(cnt).sort((p, r) => G$.Rules.catRu(p).localeCompare(G$.Rules.catRu(r), 'ru'));

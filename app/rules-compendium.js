@@ -174,7 +174,7 @@ function makeCompendium(X) {
       let rar = typeof r.rarity === 'string' ? r.rarity.toLowerCase() : '';
       if (!rar) rar = ['unique', 'rare', 'uncommon'].find(k => tr.includes(k)) || '';
       // категории (вид предмета) — отдельно от признаков; служебные метки GCS вида «UsesAmmoType:…» в фильтр не идут
-      const cats = (Array.isArray(e.cats) ? e.cats : []).map(String).filter(x => !/^(Uses)?AmmoType:|^Money/.test(x)),
+      const cats = (Array.isArray(e.cats) ? e.cats : []).map(String).filter(x => !/^(Uses)?AmmoType:|^Money|^АвПП$/.test(x)),
         tl = r.tl != null && r.tl !== '' && e.type === 'item' ? String(r.tl) : '';
       // заклинания GURPS: школы, вид, сложность (из записи GCS)
       const isSp = e.type === 'spell' && Array.isArray(r.college),
@@ -327,6 +327,16 @@ function makeCompendium(X) {
         lvEl = $('.cp-f2 .cp-lv', box);
       if (oldLv) oldLv.remove();
       if (lvEl) $('.cp-f:not(.cp-f2)', box).append(lvEl);
+      // предметы: вид предмета (оружие, доспехи, ингредиенты, зелья…) — тоже в общей строке, а не под «Еще фильтры»
+      const oldCat = $('.cp-f:not(.cp-f2) > .cp-catw', box),
+        catEl = st.type === 'item' && $('.cp-f2 .cp-cat', box);
+      if (oldCat) oldCat.remove();
+      if (catEl) {
+        const w = catEl.parentElement;
+        w.classList.add('cp-catw');
+        w.firstChild.textContent = 'Вид предмета';
+        $('.cp-f:not(.cp-f2)', box).append(w);
+      }
       if (mo) mo.hidden = !$('.cp-f2', box).innerHTML.trim();
       // у заклинаний школа, вид и требования — главные фильтры: список сразу раскрыт
       if (mo && hasSp) mo.open = true;
@@ -528,6 +538,7 @@ function makeCompendium(X) {
       r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '') || e._ic || ''}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
         ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
         · ${esc(e.packName)}</p>
+        ${GRD ? GRD.bar(C.sys) : ''}
         ${
           (vProps || []).length
             ? HTM`<table class="cp-props">${vProps
@@ -592,7 +603,7 @@ function makeCompendium(X) {
         
         \
         ${(e.tags || []).length && !(vProps || []).length ? `<p class="muted">Метки: ${e.tags.map(esc).join(', ')}</p>` : ''}
-        ${GRD ? GRD.bar(C.sys) : ''}${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1" title="Положить в корзину: потом купить несколько предметов сразу">${icon('u-cart')}В корзину</button></div>` : ''}\
+        ${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1" title="Положить в корзину: потом купить несколько предметов сразу">${icon('u-cart')}В корзину</button></div>` : ''}\
         
         \
         <div class="row gap cp-acts">${
@@ -618,7 +629,8 @@ function makeCompendium(X) {
       // качество и материал (GURPS): выбор пересчитывает цену и свойства покупаемого предмета
       if (GRD)
         r.querySelectorAll('.gr-bar').forEach(x => {
-          x.onclick = ev => GRD.pick(ev.target) && detail();
+          // щелчок — только по кнопкам качества: щелчок по списку материала не перерисовывает карточку, иначе список сразу закрывается
+          x.onclick = ev => ev.target.closest('[data-grq]') && GRD.pick(ev.target) && detail();
           x.onchange = ev => GRD.pick(ev.target) && detail();
         });
       // корзина лавки: панель внизу окна, пока она не пуста (предметы с ценой, любая система кроме FoM2)
