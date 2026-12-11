@@ -1,4 +1,4 @@
-// Палитра фона листа: «Оригинал» и «Холодная» (файлы *-cold.webp рядом с фонами), попап у плитки фона, авто-фон класса и расы;
+// Палитра фона листа: «Оригинал» и «Холодная» (файлы *-cold.webp рядом с фонами: паладин и народы; полосы классов убраны 11.12.2026), попап у плитки фона, авто-фон класса и расы;
 // классовые и расовые схемы листа различаются (акцент и рамка не повторяются). Запуск (нужен сервер на 8765): node tools/tests/pal1.js
 const { chromium } = require('playwright');
 (async () => {
@@ -24,9 +24,15 @@ const { chromium } = require('playwright');
     const cold = var0();
     m.setBg('data:image/png;base64,AAAA', 0.4, 'cold');
     const own = var0();
-    // файлы холодных вариантов есть для всех фонов
+    // класс без холодного варианта (полосы убраны 11.12.2026): «Холодная» показывает оригинал
+    m.setBg('assets/sheet-bg/class-mage.webp', 0.4, 'cold');
+    const mage = var0();
+    m.setBg('assets/sheet-bg/class-paladin.webp', 0.4, 'cold');
+    const pal = var0();
+    // холодные варианты — у паладина и всех народов; у остальных классов их нет (размытые полосы убраны)
+    const gone = ['warrior', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid', 'spellbreaker'].map(x => 'class-' + x);
     const names = [
-      ...['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid', 'spellbreaker'].map(x => 'class-' + x),
+      'class-paladin',
       ...[
         'human',
         'dwarf',
@@ -50,6 +56,8 @@ const { chromium } = require('playwright');
         c = await fetch(`assets/sheet-bg/${n}-cold.webp`);
       if (!a.ok || !c.ok) miss.push(n);
     }
+    const left = [];
+    for (const n of gone) if ((await fetch(`assets/sheet-bg/${n}-cold.webp`)).ok || m.bgColdFile(`assets/sheet-bg/${n}.webp`)) left.push(n);
     // авто-фон по расе
     const root = document.createElement('div');
     document.body.append(root);
@@ -64,12 +72,21 @@ const { chromium } = require('playwright');
       for (let j = i + 1; j < T.length; j++)
         if (d(T[i].colors.accent, T[j].colors.accent) < 25 && d(T[i].colors.frame, T[j].colors.frame) < 40)
           twins.push(T[i].name + ' = ' + T[j].name);
-    return { orig, cold, own, miss, list, n: T.length, twins, names: T.map(t => t.name) };
+    // автофон воин + орк, «Холодная»: у воина холодного нет — берется холодный фон народа
+    const r2 = document.createElement('div');
+    document.body.append(r2);
+    GURPS4.sheetBg(r2, { ...c, bgPal: 'cold' });
+    const autoKey = r2._bgKey;
+    return { orig, cold, own, mage, pal, left, autoKey, miss, list, n: T.length, twins, names: T.map(t => t.name) };
   });
   ok('оригинал: файл фона без изменений', /race-orc\.webp/.test(r.orig) && !/-cold/.test(r.orig), r.orig);
   ok('холодная: берется *-cold.webp', /race-orc-cold\.webp/.test(r.cold), r.cold);
   ok('своя картинка палитрой не меняется', /data:image/.test(r.own) && !/-cold/.test(r.own));
-  ok('холодные варианты есть у всех 24 фонов', r.miss.length === 0, r.miss.join());
+  ok('холодные варианты есть у паладина и 14 народов', r.miss.length === 0, r.miss.join());
+  ok('размытых холодных полос девяти классов нет', r.left.length === 0, r.left.join());
+  ok('класс без холодного: «Холодная» показывает оригинал', /class-mage\.webp/.test(r.mage) && !/-cold/.test(r.mage), r.mage);
+  ok('паладин: холодный вариант остался', /class-paladin-cold\.webp/.test(r.pal), r.pal);
+  ok('автофон воин + орк, «Холодная»: холодный фон народа', r.autoKey === 'assets/sheet-bg/race-orc-cold.webp', r.autoKey);
   ok('классовых и расовых схем 25 (10 классов + монах + 14 народов)', r.n === 25, String(r.n));
   ok('схемы не повторяются (акцент и рамка)', r.twins.length === 0, r.twins.join('; '));
   // попап в панели оформления: новый персонаж АвПП → лист → портрет → «Оформление» → плитка фона → два варианта
@@ -141,6 +158,30 @@ const { chromium } = require('playwright');
   await p.click(`#chSide .chs-card[data-sdtheme="${pick}"]`);
   await p.waitForTimeout(400);
   ok('щелчок по карточке ставит схему', (await p.evaluate(() => VTT.state.char.theme)) === pick, pick);
+  // настройки: раскраска интерфейса — карточками с превью (та же карточка, что у схем листа)
+  await p.evaluate(() => VTT.go('about'));
+  await p.waitForTimeout(800);
+  const uc = await p.$$eval('.ui-cards [data-uipreset]', x =>
+    x.map(y => [
+      y.dataset.uipreset,
+      getComputedStyle(y.querySelector('.tp')).backgroundColor,
+      getComputedStyle(y.querySelector('.tp-a')).backgroundColor,
+    ])
+  );
+  ok(
+    'настройки: 6 готовых раскрасок карточками с превью',
+    uc.length === 6 && uc.every(c => c[1] !== 'rgba(0, 0, 0, 0)'),
+    JSON.stringify(uc)
+  );
+  ok('у раскрасок разные акценты в превью', new Set(uc.map(c => c[2])).size === uc.length, uc.map(c => c[2]).join());
+  ok('выпадающего списка раскрасок больше нет', !(await p.$('.blk .thm-menu [data-uipreset]')));
+  await p.click('.ui-cards [data-uipreset="avpp"]');
+  await p.waitForTimeout(500);
+  const ua = await p.evaluate(() => [
+    getComputedStyle(document.documentElement).getPropertyValue('--c-turquoise').trim(),
+    (document.querySelector('.ui-cards .chs-card.on') || {}).dataset?.uipreset,
+  ]);
+  ok('щелчок по карточке ставит раскраску и отмечает ее', ua[0] === '#ffd100' && ua[1] === 'avpp', JSON.stringify(ua));
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const good = res.filter(Boolean).length;
   console.log(`pal1: ${good} из ${res.length}`);

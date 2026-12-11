@@ -6,6 +6,7 @@ import {
   HTM,
   SH_KEYS,
   allThemes,
+  bgColdFile,
   bgCss,
   esc,
   h,
@@ -14,6 +15,7 @@ import {
   setTheme,
   sheetTheme,
   shrinkImg,
+  themeCard,
   toast,
 } from './util.js';
 // Боковая панель листа: открывается справа поверх листа и показывает одно из двух —
@@ -40,16 +42,16 @@ function initSide({ state, go, render, TABS }) {
   };
   // карточка схемы с превью: фон листа, блок с заголовком и текстом, кнопка акцента — в цветах самой схемы
   const card = t =>
-    HTM`<button type="button" class="chs-card${(c().theme || 'sea-night') === t.id ? ' on' : ''}" data-sdtheme="${t.id}" data-sheet="${sheetTheme(t.id)}" aria-pressed="${
-      (c().theme || 'sea-night') === t.id
-    }"${
-      t.colors
-        ? ` style="${Object.entries(t.colors)
-            .filter(([k]) => SH_KEYS.some(x => x[0] === k))
-            .map(([k, v]) => `--sh-${k}:${v}`)
-            .join(';')}"`
-        : ''
-    }><span class="tp" aria-hidden="true"><span class="tp-b"><i class="tp-h"></i><i class="tp-t"></i><i class="tp-t s"></i></span><i class="tp-a"></i></span><span class="tn">${esc(t.name)}</span></button>`;
+    themeCard({
+      name: t.name,
+      on: (c().theme || 'sea-night') === t.id,
+      attrs: `data-sdtheme="${esc(t.id)}" data-sheet="${esc(sheetTheme(t.id))}"`,
+      vars: Object.fromEntries(
+        Object.entries(t.colors || {})
+          .filter(([k]) => SH_KEYS.some(x => x[0] === k))
+          .map(([k, v]) => ['sh-' + k, v])
+      ),
+    });
   const head = (title, back) =>
     HTM`<div class="chs-top">${back ? `<button type="button" class="x" data-sdgo="char" title="Назад к панели персонажа">${icon('u-chevron-left')}</button>` : ''}<b>${esc(
       title
@@ -161,9 +163,12 @@ function initSide({ state, go, render, TABS }) {
     draw();
   };
   // палитра картинки фона («Оригинал» или наш «Холодная») — строка в панели «Оформление листа» под заголовком «Фон листа»;
-  // видна, когда фон — картинка (своя из набора или «Авто» по классу и расе), у градиентов и «Нет» ее нет
+  // видна, когда фон — картинка (своя из набора или «Авто» по классу и расе), у градиентов и «Нет» ее нет;
+  // у встроенного фона без холодного варианта (классы, кроме паладина, — с 11.12.2026) ее тоже нет
   function palRow(ch, auto) {
-    const pic = (ch.bg && !String(ch.bg).startsWith('g:')) || (auto && !ch.bg && !ch.bgOff);
+    const pic =
+      (ch.bg && !String(ch.bg).startsWith('g:') && !(/^assets\/sheet-bg\//.test(ch.bg) && !bgColdFile(ch.bg))) ||
+      (auto && !ch.bg && !ch.bgOff);
     if (!pic) return '';
     const cold = ch.bgPal === 'cold';
     return `<div class="chs-pal" role="group" aria-label="Палитра фона"><small>Палитра</small><button type="button" data-sdpal="" aria-pressed="${!cold}"${cold ? '' : ' class="on"'}>Оригинал</button><button type="button" data-sdpal="cold" aria-pressed="${cold}"${cold ? ' class="on"' : ''}>Холодная</button></div>`;

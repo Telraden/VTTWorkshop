@@ -5,7 +5,8 @@ import {
   UI_KEYS,
   UI_PRESETS,
   presetCols,
-  themeMenu,
+  themeCard,
+  uiCardVars,
   uiEffective,
   uiPreset,
   appTheme,
@@ -62,20 +63,32 @@ function about(v) {
           .join('')}</div></details>`;
     })()}
     <h3>Раскраска интерфейса</h3>${(() => {
+      // карточки с превью, как схемы листа в «Оформлении листа» (themeCard): щелчок по карточке ставит раскраску
       const P = uiPreset(),
-        sw = c =>
-          `<span class="sw" style="background:linear-gradient(135deg, ${c.bg || 'var(--c-bg)'} 50%, ${c.turquoise || 'var(--c-turquoise)'} 50%)"></span>`,
-        pb = k =>
-          `<button type="button" class="theme${P === k ? ' on' : ''}" data-uipreset="${k}">${sw(k === 'fav' ? {} : presetCols(k))}${esc(UI_PRESETS[k].name)}</button>`,
-        items = [
-          ...Object.keys(UI_PRESETS).map(k => ({ group: 'Готовые', html: pb(k) })),
-          ...UI_THEMES.map(t => ({
-            group: 'Мои темы интерфейса',
-            html: HTM`<button type="button" class="theme" data-uiload="${t.id}">${sw(t.colors)}${esc(t.name)}<span class="x" data-uidel="${t.id}" title="Удалить">×</span></button>`,
-          })),
-        ],
-        cur = `<span class="thm-cur">${sw(P === 'fav' ? {} : uiEffective())}${esc(P ? UI_PRESETS[P].name : 'Свои цвета')}</span>`;
-      return `<div class="row gap">${themeMenu(cur, items, 'Раскраска интерфейса')}</div>`;
+        mine = UI_THEMES.map(t =>
+          themeCard({
+            name: t.name,
+            attrs: `data-uiload="${esc(t.id)}" title="${esc(t.name)}${t.mode ? (t.mode === 'light' ? ' (светлая тема)' : ' (темная тема)') : ''}"`,
+            vars: uiCardVars(t.colors, t.mode),
+            extra: `<span class="x" data-uidel="${esc(t.id)}" title="Удалить" aria-label="Удалить тему ${esc(t.name)}">×</span>`,
+          })
+        ).join('');
+      return HTM`${P ? '' : '<p class="muted small">Сейчас свои цвета: они заданы ниже.</p>'}<div class="chs-cards ui-cards" role="group" aria-label="Готовые раскраски">${Object.keys(
+        UI_PRESETS
+      )
+        .map(k =>
+          themeCard({
+            name: UI_PRESETS[k].name,
+            on: P === k,
+            attrs: `data-uipreset="${k}"`,
+            vars: uiCardVars(k === 'fav' ? null : presetCols(k)),
+          })
+        )
+        .join('')}</div>${
+        mine
+          ? `<h4 class="ui-cards-h">Мои темы интерфейса</h4><div class="chs-cards ui-cards" role="group" aria-label="Мои темы интерфейса">${mine}</div>`
+          : ''
+      }`;
     })()}
     <h3>Свои цвета интерфейса</h3>\
     <p class="muted">Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки подбираются сами. Цвета листа задаются у персонажа: «Макет» → «Оформление».</p>
@@ -264,7 +277,6 @@ function about(v) {
     if (b.dataset.uipreset) {
       const k = b.dataset.uipreset;
       uiColors(k === 'base' ? null : k === 'fav' ? {} : { ...presetCols(k) });
-      b.closest('details')?.removeAttribute('open');
       toast('Раскраска: ' + UI_PRESETS[k].name);
       return about(v);
     }

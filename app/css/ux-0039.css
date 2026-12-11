@@ -819,6 +819,12 @@ html:not(.h-tb) { scrollbar-gutter: stable; }
 .chs-card .tp-t.s { top: 27px; width: 45%; background: var(--sh-text-2, var(--sh-text)); }
 .chs-card .tp-a { position: absolute; right: 8px; top: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--sh-accent); }
 .chs-card .tn { line-height: 1.25; }
+/* раскраска интерфейса в настройках — те же карточки (themeCard); крестик своей темы в углу карточки */
+.ui-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-width: 980px; margin: 0 0 .6rem; }
+.ui-cards .chs-card { position: relative; }
+.ui-cards .chs-card .x { position: absolute; right: .3rem; bottom: .25rem; padding: 0 .3rem; border-radius: 5px; color: var(--mu, #8aa); line-height: 1.2; }
+.ui-cards .chs-card .x:hover { color: var(--bad, #f27f8d); background: var(--pan2, transparent); }
+.ui-cards-h { margin: .4rem 0 .35rem; font-size: .85rem; color: var(--mu, #8aa); }
 
 /* шпаргалка: разделы раскрываются по заголовку (свернутые — только заголовок); при поиске и выбранном разделе раскрыто все */
 .cs-win .cs-s > h3.cs-hd { cursor: pointer; display: flex; align-items: baseline; gap: .4rem; user-select: none; }

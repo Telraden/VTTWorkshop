@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
+import { HTM, Inv, bgColdFile, clone, esc, icoTag, icon, uid } from './util.js';
 import { bsFix, spFix } from './gurps-bs.js';
 import { COL_RU, sclRu, spRu } from './spell-cols.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -2999,9 +2999,10 @@ GURPS4.sheetBgList = c => {
 // ставит первый найденный фон на корень листа (картинка под затемнением цвета темы, текст остается читаемым)
 GURPS4.sheetBg = (root, c) => {
   const list0 = c && (c.bgOff || c.bg) ? [] : GURPS4.sheetBgList(c),
-    cold = c && c.bgPal === 'cold',
-    // холодный вариант встроенных фонов лежит рядом: *-cold.webp (tools/bg-cold.py)
-    list = cold ? list0.map(u => (/^assets\/sheet-bg\/[\w-]+\.webp$/.test(u) ? u.replace(/\.webp$/, '-cold.webp') : u)) : list0,
+    // «Холодная» палитра: холодные варианты тех фонов, у которых они есть (bgColdFile); у класса без холодного
+    // варианта берется холодный фон народа, если и его нет — оригиналы
+    coldL = c && c.bgPal === 'cold' ? list0.map(bgColdFile).filter(Boolean) : [],
+    list = coldL.length ? coldL : list0,
     key = list.join('|');
   if (root._bgKey === key) return;
   root._bgKey = key;

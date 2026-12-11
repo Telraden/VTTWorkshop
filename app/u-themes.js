@@ -657,6 +657,18 @@ const themeMenu = (cur, items, title = 'Раскраска') => {
     ([g, L]) => `<div class="thm-g"><b>${g}</b><div class="themes">${L.join('')}</div></div>`
   ).join('')}</div></details>`;
 };
+// карточка схемы с превью — общая для «Оформления листа» (side-panel.js) и раскраски интерфейса (settings.js): фон, блок
+// с заголовком и двумя строками текста, кружок акцента — в цветах самой схемы. vars — { 'sh-bg': '#…', … } в style;
+// attrs — data-атрибуты выбора (обработчики у вызывающих); extra — разметка после имени (крестик своей темы)
+const themeCard = ({ name, on = false, attrs = '', vars = {}, extra = '' }) => {
+  const st = Object.entries(vars)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `--${k}:${String(v).replace(/[<>"&;]/g, '')}`)
+    .join(';');
+  return `<button type="button" class="chs-card${on ? ' on' : ''}" ${attrs} aria-pressed="${!!on}"${st ? ` style="${st}"` : ''}><span class="tp" aria-hidden="true"><span class="tp-b"><i class="tp-h"></i><i class="tp-t"></i><i class="tp-t s"></i></span><i class="tp-a"></i></span><span class="tn">${String(
+    name
+  ).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])}</span>${extra}</button>`;
+};
 // Готовые фоны листа: рисуются градиентами, картинок не требуют. Значение фона персонажа — «g:<id>» или своя картинка.
 const BACKDROPS = [
   {
@@ -739,11 +751,34 @@ const bgCss = v => {
   return `url("${v}") center / cover no-repeat`;
 };
 // Фон листа: картинка персонажа под листом (затемнение 0…1), как подложка; блоки листа становятся полупрозрачными
-// у встроенных фонов (assets/sheet-bg/*.webp) есть холодный вариант рядом: *-cold.webp (tools/bg-cold.py)
-const bgPalFile = (src, pal) =>
-  pal === 'cold' && /^assets\/sheet-bg\/[\w-]+\.webp$/.test(String(src || '')) && !/-cold\.webp$/.test(src)
-    ? String(src).replace(/\.webp$/, '-cold.webp')
-    : src;
+// холодные варианты встроенных фонов (assets/sheet-bg/<имя>-cold.webp) — рисованные картинки во весь кадр: паладин и все народы.
+// Холодные полосы девяти классов (836×188, растянутые до 2490×546, размытые, с черными полосами) убраны 11.12.2026 по решению
+// автора: у этих классов «Холодная» палитра показывает оригинал, а автофон берет холодный фон народа
+const BG_COLD = new Set([
+  'class-paladin',
+  ...[
+    'human',
+    'dwarf',
+    'gnome',
+    'night-elf',
+    'high-elf',
+    'half-elf',
+    'draenei',
+    'orc',
+    'troll',
+    'tauren',
+    'forsaken',
+    'blood-elf',
+    'goblin',
+    'young-dragon',
+  ].map(x => 'race-' + x),
+]);
+// путь холодного варианта встроенного фона или '' (своя картинка, градиент, фон без холодного варианта)
+const bgColdFile = src => {
+  const m = /^assets\/sheet-bg\/([\w-]+)\.webp$/.exec(String(src || ''));
+  return m && BG_COLD.has(m[1]) ? `assets/sheet-bg/${m[1]}-cold.webp` : '';
+};
+const bgPalFile = (src, pal) => (pal === 'cold' && bgColdFile(src)) || src;
 function setBg(img, dim, pal) {
   const b = document.body;
   if (!bgCss(img)) {
@@ -1201,6 +1236,28 @@ const UI_PRESETS = {
   fav: { name: 'One of my favorites', dark: {}, light: {} },
 };
 const presetCols = k => (UI_PRESETS[k] || UI_PRESETS.base)[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+// цвета «One of my favorites» для превью: у нее своих цветов нет, это цвета assets/tokens/colors.css (и акцент светлой из style.css)
+const UI_FAV_PREV = {
+  dark: { bg: '#121b22', 'panel-1': '#18232b', line: '#2e3e49', text: '#e8eef2', 'text-2': '#b3c1c9', turquoise: '#3fbfb3' },
+  light: { bg: '#ffffff', 'panel-1': '#f5f7f8', line: '#d3dbdf', text: '#0a0d0f', 'text-2': '#4b5a61', turquoise: '#09706a' },
+};
+// раскраска интерфейса → переменные карточки-превью (themeCard): чего нет в схеме, берется как у «One of my favorites»,
+// панель от своего фона — тем же сдвигом, что в applyUiColors
+const uiCardVars = (col, mode) => {
+  const m = (mode || document.documentElement.dataset.theme) === 'light' ? 'light' : 'dark',
+    c = { ...UI_FAV_PREV[m], ...(col || {}) };
+  if (col && hexRgb(col.bg) && !col['panel-1']) c['panel-1'] = mixHex(col.bg, lum(col.bg) < 0.3 ? '#ffffff' : '#000000', 0.05);
+  return {
+    'sh-bg': c.bg,
+    'sh-panel': c['panel-1'],
+    'sh-line': c.line,
+    'sh-frame': c.line,
+    'sh-title': c.text,
+    'sh-text': c.text,
+    'sh-text-2': c['text-2'],
+    'sh-accent': c.turquoise,
+  };
+};
 // какая раскраска сейчас: без своих цветов — «Базовый», пустые свои — «One of my favorites», иначе — свои
 const uiPreset = () => {
   const c = uiColors();
@@ -1248,6 +1305,9 @@ export {
   sheetThemeMenu,
   themeGroup,
   themeMenu,
+  themeCard,
+  uiCardVars,
+  bgColdFile,
   UI_PRESETS,
   uiPreset,
   uiEffective,
