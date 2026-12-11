@@ -31,6 +31,22 @@ const XML =
     }
     return false;
   };
+  // лист сохраняется отложенно (app.js persist: 400 мс и запись): ждать, пока значок синхронизации не перестанет быть «busy»,
+  // а не фиксированное время — иначе чтение файла иногда опережает запись
+  const settle = async () => {
+    await p.waitForTimeout(50);
+    await p
+      .waitForFunction(
+        () => {
+          const b = document.getElementById('syncDot');
+          return !b || !b.classList.contains('busy');
+        },
+        null,
+        { timeout: 4000 }
+      )
+      .catch(() => {});
+    await p.waitForTimeout(100);
+  };
   try {
     await p.goto(URL0);
     await p.evaluate(() => localStorage.clear());
@@ -126,7 +142,7 @@ const XML =
     await tabWith('.g-inv');
     const art0 = await p.$eval('.ar-art', x => x.getAttribute('href')).catch(() => '');
     await p.click('.ar-sex [data-gsex="f"]');
-    await p.waitForTimeout(500);
+    await settle();
     const g = await p.evaluate(async () => {
       const L = await api.charList(),
         c = await api.charLoad(L.find(x => /Виктор/.test(x.name)).id);
@@ -202,7 +218,7 @@ const XML =
     // ---------- кошелек: монеты из инвентаря и своя валюта ----------
     const w0 = await p.evaluate(() => document.querySelector('.g-inv').textContent.match(/В нагрузке: ([\d,.]+)/)[1]);
     await p.click('[data-gpmove]');
-    await p.waitForTimeout(500);
+    await settle();
     const pur = await p.evaluate(async () => {
       const L = await api.charList(),
         c = await api.charLoad(L.find(x => /Виктор/.test(x.name)).id);

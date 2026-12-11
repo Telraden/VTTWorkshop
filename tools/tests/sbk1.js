@@ -75,6 +75,22 @@ const { chromium } = require('playwright');
     ok(`${vw}: окно в пределах экрана`, box.x >= 0 && box.y >= 0 && box.x + box.width <= vw + 1, JSON.stringify(box));
     const tabN = await p.$$eval('.bf-tab', x => x.map(y => y.title));
     ok(`${vw}: закладки «Все» и школы`, tabN.length >= 3 && /^Все/.test(tabN[0]), tabN.slice(0, 5).join(' | '));
+    // закладки и их счетчики видны по ширине целиком: правый край каждой закладки в видимой части колонки — под точкой
+    // сама закладка, а не край экрана или полоса прокрутки страницы (аудит 12.12.2026: окно шириной 100vw уходило под полосу)
+    const cut = await p.evaluate(() => {
+      const sd = document.querySelector('.bf-side'),
+        r = sd.getBoundingClientRect();
+      return [...sd.querySelectorAll('.bf-tab')]
+        .filter(t => {
+          const q = t.getBoundingClientRect(),
+            y = q.top + q.height / 2;
+          if (y < r.top || y > r.bottom) return false;
+          const at = document.elementFromPoint(q.right - 2, y);
+          return !(at && t.contains(at));
+        })
+        .map(t => t.title || '?');
+    });
+    ok(`${vw}: закладки не обрезаны справа`, !cut.length, cut.slice(0, 4).join(', '));
     const cells = await p.$$eval('.sb-cell', x => x.length);
     const pg = await p.$eval('.bf-pg span', x => x.textContent).catch(() => '');
     ok(

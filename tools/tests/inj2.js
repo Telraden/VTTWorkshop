@@ -94,7 +94,7 @@ const { chromium } = require('playwright');
   const t = await p.evaluate(async () => {
     const { TS } = await import('./table-state.js');
     const { applyHurt, defOptions, safeHurt } = await import('./dmg-apply.js');
-    const { applyHurt: atkHurt } = await import('./attack-hurt.js');
+    const { applyStrikeHurt: atkHurt } = await import('./attack-hurt.js');
     const { Conds } = await import('./conds.js');
     const { Chat } = await import('./chat.js');
     const { rollAny } = await import('./u-dice.js');
