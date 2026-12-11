@@ -190,6 +190,8 @@ const GSheet = (() => {
     rerender = rer || (() => {});
     blank = !!isBlank;
     Campaign.bind(sys, c, save, blank);
+    // окно профессий (prof-win.js) работает с персонажем листа на любой вкладке листа, а не только в «Снаряжении»
+    if (G$.Craft && !blank) G$.Craft.bind(sys, c, save, rerender);
   }
   const ED = () => !blank && Sheet.editing();
   // «Свои значения» производных (режим «Редактировать»): вносятся руками, на очки не влияют, помечаются; пусто — по правилам

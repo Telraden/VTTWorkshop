@@ -42,7 +42,15 @@ const TOOLS = [
   ['good', 'Хорошие', 1],
   ['fine', 'Отличные', 2],
 ];
-const st = { q: '', tools: 'auto', buy: false, add: '', addm: '' };
+const st = { q: '', tools: 'auto', buy: false, pct: 0, add: '', addm: '' };
+// покупные материалы: половина цены вещи (11.3) с наценкой или скидкой торговца в процентах (st.pct: +20 — дороже, −15 — дешевле);
+// одна формула для строки рецепта, окна профессий и списания денег
+const pctOf = () => Math.max(-100, Math.min(1000, Number(st.pct) || 0));
+const buyOf = s => Math.max(0, (s / 2) * (1 + pctOf() / 100));
+const pctTxt = () => (pctOf() ? ` (${pctOf() > 0 ? 'наценка +' : 'скидка −'}${Math.abs(pctOf())}%)` : '');
+// поле процента рядом с «Материалы покупаю» (лист и окно профессий; data-атрибут у каждого свой)
+const pctHtml = attr =>
+  `<label class="f sm cf-pct" title="Плюс — наценка, минус — скидка. Меняет цену покупных материалов"><span>Наценка, %</span><input type="number" ${attr}="1" step="5" min="-100" max="1000" value="${pctOf()}"></label>`;
 let ctx = null;
 
 // профессии сеттинга (и второстепенные), которые есть у персонажа
@@ -277,12 +285,12 @@ function html(S, D, c) {
               const h = have(D, n);
               return `<span class="${h >= q ? 'ok' : 'bad'}">${esc(n)} ${h}/${q}</span>`;
             })
-            .join(', ')
-        : `<span>материалы на ${coinTxt(s / 2)}</span>`;
+            .join(', ') + (st.buy ? ` <span>— купить на ${coinTxt(buyOf(s))}${pctTxt()}</span>` : '')
+        : `<span>материалы на ${coinTxt(buyOf(s))}${pctTxt()}</span>`;
     return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}${r.key !== undefined || r.vname ? ' · ' + esc(mlabel(S, r).toLowerCase()) : ''}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s, matsOf(S, r, s))}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ` disabled title="${tierOff(r.tier) ? 'Ступень Мастер пока недоступна' : 'Ступень профессии ниже ступени рецепта'}"`}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
   };
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
-  return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло</summary>
+  return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло <button type="button" class="btn ghost sm cf-win" data-qol="profs" title="Окно профессий: рецепты по группам, поиск, фильтры и изготовление">${profIco(P[0].ru)}Окно профессий</button></summary>
     <p class="small muted">Вещь делают по рецепту. Нужны ступень профессии не ниже ступени рецепта, инструменты и материалы.</p>
     <p class="small ${P.some(p => toolsOf(S, p.en).length && !toolsOf(S, p.en).some(n => have(D, n) > 0)) ? 'bad' : 'muted'}">${P.filter(
       p => toolsOf(S, p.en).length
@@ -299,7 +307,7 @@ function html(S, D, c) {
       ([k, n, m]) => `<option value="${k}"${st.tools === k ? ' selected' : ''}>${n}${m ? ' (' + (m > 0 ? '+' : '') + m + ')' : ''}</option>`
     ).join(
       ''
-    )}</select></label><label class="chk small"><input type="checkbox" data-cfbuy="1"${st.buy ? ' checked' : ''}><span>Материалы покупаю</span></label></div>
+    )}</select></label><label class="chk small"><input type="checkbox" data-cfbuy="1"${st.buy ? ' checked' : ''}><span>Материалы покупаю</span></label>${pctHtml('data-cfpct')}</div>
     ${R.length ? `<table class="cf-list"><tbody>${R.map(row).join('')}</tbody></table>` : '<p class="small muted">Рецептов пока нет.</p>'}
     <div class="row gap cf-add">${addHtml(S, cat)}</div>
     <details class="cf-own"><summary>Свой рецепт</summary><div class="row gap">
@@ -393,7 +401,7 @@ async function make(S, D, i) {
         }
       }
     // покупные материалы оплачиваются целыми медяками (округление вверх)
-    else D.money = Math.max(0, Math.round(((Number(D.money) || 0) - Math.ceil((s / 2) * part * 100 - 1e-6) / 100) * 100) / 100);
+    else D.money = Math.max(0, Math.round(((Number(D.money) || 0) - Math.ceil(buyOf(s) * part * 100 - 1e-6) / 100) * 100) / 100);
   };
   // q2 — id качества готовой вещи ('' — белое), null — вещи нет
   let q2 = QUAL[qi][0],
@@ -477,7 +485,11 @@ function onChange(t) {
   if (t.dataset.cfq !== undefined) st.q = t.value;
   else if (t.dataset.cft !== undefined) st.tools = t.value;
   else if (t.dataset.cfbuy !== undefined) st.buy = t.checked;
-  else if (t.dataset.cfadd !== undefined || t.dataset.cfaddm !== undefined) {
+  else if (t.dataset.cfpct !== undefined) {
+    st.pct = t.value;
+    st.pct = pctOf();
+    ctx.rerender();
+  } else if (t.dataset.cfadd !== undefined || t.dataset.cfaddm !== undefined) {
     if (t.dataset.cfadd !== undefined) ((st.add = t.value), (st.addm = ''));
     else st.addm = t.value;
     // список металлов зависит от выбранного предмета
@@ -523,6 +535,8 @@ const Craft = {
     ctx = { S, D, c, save, rerender };
     // сохранить после отрисовки: изменение данных во время отрисовки листа
     if (starters(S, D) && save) setTimeout(() => save(), 0);
+    // открытое окно профессий следует за листом (новые материалы, другой персонаж)
+    if (G$.ProfWin) setTimeout(() => G$.ProfWin.refresh(), 0);
     return html(S, D, c);
   },
   starters,
@@ -531,6 +545,37 @@ const Craft = {
   TIERS,
   costOf,
   tierOf,
+  // окно профессий (prof-win.js): те же расчеты и то же изготовление, что и в разделе листа
+  ctx: () => ctx,
+  bind: (S, c, save, rerender) => {
+    ctx = { S, D: c.data, c, save, rerender };
+    // стартовые рецепты — и когда лист открыт не на «Снаряжении»
+    if (starters(S, c.data) && save) setTimeout(() => save(), 0);
+    if (G$.ProfWin) setTimeout(() => G$.ProfWin.refresh(), 0);
+  },
+  st,
+  QUAL,
+  TOOLS,
+  GATHER,
+  tierName,
+  tierOff,
+  fresh,
+  rkey,
+  outOf,
+  mlabel,
+  libItem,
+  gradable,
+  matsOf,
+  timeTxt,
+  coinTxt,
+  have,
+  toolsOf,
+  toolKey,
+  profIco,
+  make,
+  buyOf,
+  pctTxt,
+  pctHtml,
 };
 reg({ Craft: () => Craft });
 export { Craft };

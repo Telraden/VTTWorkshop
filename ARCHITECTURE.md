@@ -139,7 +139,7 @@
 | `gurps-tpl.js` | `util.js`, `engine-gurps.js` | `save-dirs.js`, `app.js` |
 | `gurps-purse.js` | `util.js`, `engine-gurps.js` | — |
 | `wizard-gurps.js` | `util.js`, `wizard-common.js`, `engine-gurps.js`, `gurps-rules.js` | `spell-browse.js`, `avpp-pick.js`, `shop.js`, `cart.js`, `rules.js`, `lore.js`, `soft-rules.js`, `app.js` |
-| `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js` |
+| `avpp-craft.js` | `util.js` | `engine-gurps.js`, `chat.js`, `prof-win.js` |
 | `light-fx.js` | — | — |
 | `influence.js` | `util.js` | `util.js`, `engine-gurps.js` |
 | `token-side.js` | — | — |
@@ -312,6 +312,7 @@
 | `improve.js` | `util.js` | `engine-gurps.js`, `chat.js`, `app.js` |
 | `turn.js` | `util.js`, `table-state.js`, `ongoing.js` | `engine-gurps.js`, `conds.js`, `turn-act.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `u-dice.js`, `util.js`, `books.js`, `tr-view.js`, `book-view.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `lore.js`, `qol.js`, `app.js` |
+| `prof-win.js` | `util.js`, `qol.js` | `avpp-craft.js`, `app.js` |
 | `rtables.js` | `util.js` | `save-dirs.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js` |
 | `namegen.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
 | `recap.js` | `util.js`, `table-state.js` | `camp-log.js`, `rules.js`, `lore.js`, `chat.js`, `qol.js`, `turn.js`, `app.js` |

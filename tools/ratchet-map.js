@@ -122,9 +122,9 @@ function road(pts, w, tex, o = {}) {
   area(ribbon(pts, w), {
     kind: 'floor',
     fill: o.fill || '#9c7a55',
-    stroke: '#6b5038',
-    sw: 1,
-    op: o.op ?? 0.8,
+    stroke: 'none',
+    sw: 0,
+    op: o.op ?? 1,
     pat: tex,
     ...(o.rough ? { rough: o.rough } : {}),
   });
@@ -340,7 +340,6 @@ road(
   { fill: '#8d7b68', op: 1 }
 );
 // площадь
-area(blob(plaza[0], plaza[1], 14, 10, 20, 0.06), { kind: 'floor', fill: '#9b8a76', stroke: '#5e4d3c', sw: 1.2, pat: 'tx_gnd_pave' });
 ROADS.push({
   pts: [
     [103, 82],
@@ -476,6 +475,8 @@ const LANES = [
   ],
 ];
 for (const L of LANES) road(L, 3, 'tx_gnd_dirt', { fill: '#a0805c' });
+// площадь — поверх дорог: ровный овал, дороги под ней не видны
+area(blob(plaza[0], plaza[1], 14, 10, 32, 0), { kind: 'floor', fill: '#9b8a76', stroke: '#5e4d3c', sw: 1.5, pat: 'tx_gnd_pave' });
 // причалы: деревянные, от набережной в море; главный — с площадкой на конце
 const PIERS = [
   [60, 26, 3],
@@ -692,8 +693,14 @@ for (let k = 0, tries = 0; k < 120 && tries < 6000; tries++) {
 
 // ======================= ОБСТАНОВКА =======================
 // площадь: рынок, гоблинская шестерня, статуя, громкоговорители
-asset(GT('plazas/01'), plaza[0], plaza[1], 6.5, { ar: 72 / 99 });
-asset(GT('nature/08'), plaza[0], plaza[1], 2.4, { ar: 74 / 81 });
+// шестерня: картинка набора — левые 72/99 круга; правая половина — та же картинка, отраженная (круг целиком)
+{
+  const D = 7,
+    dx = (13.5 / 99) * D;
+  asset(GT('plazas/01'), plaza[0] - dx, plaza[1], D, { ar: 72 / 99 });
+  asset(GT('plazas/01'), plaza[0] + dx, plaza[1], D, { ar: 72 / 99, flip: true });
+}
+asset(GT('nature/07'), plaza[0], plaza[1], 2.6, { ar: 57 / 75 }); // статуя гоблина
 BUSY.push([plaza[0] - 3.5, plaza[1] - 3.5, plaza[0] + 3.5, plaza[1] + 3.5]);
 const stalls = [
   [106, 77, 0],

@@ -1,0 +1,93 @@
+/* Окно профессий АвПП (prof-win.js): обзор с полоской ступени, рецепты по группам слева, выбранный рецепт справа. */
+.pw-win { min-width: 360px; min-height: 300px; max-width: 100vw; max-height: 100vh; contain: layout paint; }
+.pw-win .qw-nm { display: inline-flex; align-items: center; gap: .35rem; }
+.pw-main { flex: 1 1 auto; min-height: 0; display: flex; }
+.pw-tabs { flex: 0 0 auto; display: flex; flex-direction: column; gap: .3rem; padding: .5rem .35rem; border-right: 1px solid var(--ln); overflow-y: auto; background: var(--c-panel-2); }
+.pw-tab { width: 40px; height: 40px; padding: 3px; border: 1px solid var(--ln); border-radius: 8px; background: var(--c-panel-1); color: var(--c-text); display: grid; place-items: center; cursor: pointer; }
+.pw-tab .g-ic, .pw-tab svg { width: 30px; height: 30px; margin: 0; }
+.pw-tab:hover { border-color: var(--c-accent, #2fd6c4); }
+.pw-tab.on { border-color: var(--c-accent, #2fd6c4); box-shadow: 0 0 0 2px var(--c-accent-soft, rgba(47, 214, 196, .25)); }
+.pw-view { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: .6rem .75rem; }
+.pw-empty { padding: 1rem .2rem; }
+
+/* полоска ступени: очки навыка до последней доступной ступени, риски на порогах ступеней */
+.pw-bar { position: relative; height: 18px; border: 1px solid var(--ln2, var(--c-line-strong)); border-radius: 4px; background: var(--c-panel-2); overflow: hidden; min-width: 160px; }
+.pw-bar > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1f7fa8, #2fd6c4); opacity: .85; }
+.pw-bar > s { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, .45); text-decoration: none; }
+.pw-bar > span { position: relative; display: block; text-align: center; font-size: 11px; line-height: 16px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .3rem; }
+
+/* обзор: карточки профессий */
+.pw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .5rem; }
+.pw-card { display: flex; gap: .6rem; align-items: center; text-align: left; padding: .55rem .6rem; border: 1px solid var(--ln); border-radius: 10px; background: var(--c-panel-2); color: inherit; cursor: pointer; }
+.pw-card:hover, .pw-card:focus-visible { border-color: var(--c-accent, #2fd6c4); }
+.pw-ico .g-ic { width: 52px; height: 52px; margin: 0; border-radius: 50%; }
+.pw-cb { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+.pw-cb b { font-family: var(--font-display, inherit); font-size: 1.05rem; }
+
+/* окно профессии */
+.pw-top { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; flex-wrap: wrap; }
+.pw-top .g-ic { width: 32px; height: 32px; margin: 0; }
+.pw-top b { font-size: 1.05rem; }
+.pw-top .pw-bar { flex: 1 1 220px; }
+.pw-cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(220px, 2fr) 3fr; gap: .6rem; }
+.pw-left { min-height: 0; display: flex; flex-direction: column; gap: .4rem; }
+.pw-q { width: 100%; max-width: none; }
+.pw-flt { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.pw-flt select { width: auto; min-height: 0; padding: .1rem .3rem; font-size: 12px; }
+.pw-list { flex: 1 1 auto; min-height: 120px; overflow-y: auto; border: 1px solid var(--ln); border-radius: 8px; padding: .25rem; }
+.pw-grp + .pw-grp { margin-top: .3rem; }
+.pw-gh { display: flex; width: 100%; align-items: center; gap: .4rem; padding: .2rem .45rem; border: 0; border-radius: 4px; background: var(--c-panel-2); color: var(--c-accent, #2fd6c4); font-weight: 600; cursor: pointer; text-align: left; }
+.pw-gh span { flex: 1; }
+.pw-gh small { color: var(--mu); font-weight: 400; }
+.pw-grp ul { list-style: none; margin: .1rem 0 0; padding: 0; }
+.pw-r { display: flex; width: 100%; align-items: center; gap: .4rem; padding: .15rem .4rem; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--c-text); text-align: left; cursor: pointer; font-size: 13px; }
+.pw-r > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-r small { color: var(--mu); font-size: 11px; }
+.pw-r em { font-style: normal; color: var(--c-accent, #2fd6c4); font-size: 12px; }
+.pw-r:hover { background: var(--c-accent-soft, rgba(47, 214, 196, .12)); }
+.pw-r.on { border-color: var(--c-accent, #2fd6c4); background: var(--c-accent-soft, rgba(47, 214, 196, .18)); }
+.pw-r.can > span { color: var(--c-success, #4be08a); }
+.pw-r.lack > span { color: var(--c-text); }
+.pw-r.hi > span { color: var(--mu); }
+.pw-r.new > span { color: var(--mu); font-style: italic; }
+.pw-art { display: inline-block; flex: 0 0 auto; object-fit: cover; border-radius: 4px; border: 1px solid var(--ln); background: var(--c-panel-2); }
+.pw-art.sm { width: 22px; height: 22px; }
+.pw-art.lg { width: 56px; height: 56px; border-radius: 8px; }
+.pw-right { min-height: 0; overflow-y: auto; border: 1px solid var(--ln); border-radius: 8px; padding: .6rem .7rem; display: flex; flex-direction: column; gap: .35rem; }
+.pw-dh { display: flex; gap: .6rem; align-items: flex-start; }
+.pw-dh h3 { margin: 0 0 .15rem; color: var(--c-accent, #2fd6c4); font-size: 1.05rem; }
+.pw-dh p { margin: 0; }
+.pw-right h4 { margin: .3rem 0 0; font-size: .9rem; color: var(--mu); }
+.pw-desc { margin: 0; font-size: 13px; }
+.pw-ings { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .3rem; }
+.pw-ing { display: flex; align-items: center; gap: .4rem; padding: .25rem .35rem; border: 1px solid var(--ln); border-radius: 6px; font-size: 12px; }
+.pw-ing.ok { border-color: color-mix(in srgb, var(--c-success, #4be08a) 55%, transparent); }
+.pw-ing.bad { color: var(--mu); }
+.pw-ing.bad b { color: var(--c-crimson, #e0566a); }
+.pw-ing.ok b { color: var(--c-success, #4be08a); }
+.pw-facts { display: grid; grid-template-columns: auto 1fr; gap: .1rem .7rem; margin: .2rem 0; font-size: 13px; }
+.pw-facts dt { color: var(--mu); }
+.pw-facts dd { margin: 0; }
+.pw-opts { align-items: flex-end; flex-wrap: wrap; }
+.pw-opts select { width: auto; }
+.pw-opts > label.chk { display: inline-flex; align-items: center; gap: .4rem; min-height: var(--ctl-h, 2.2rem); margin: 0; }
+.pw-act { margin-top: auto; align-items: center; }
+.pw-act .sp { flex: 1; }
+.pw-why { margin: 0; text-align: right; }
+.pw-right .bad { color: var(--c-crimson, #e0566a); }
+.pw-right .warn { color: var(--c-warning, #e0b44b); }
+.craft > summary .cf-win { margin-left: .6rem; vertical-align: middle; }
+.craft > summary .cf-win .g-ic { width: 18px; height: 18px; margin: 0 .3rem 0 0; }
+
+@media (max-width: 560px) {
+  .pw-win { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; min-width: 0; resize: none; }
+  .pw-win .qw-h { cursor: default; }
+  .pw-main { flex-direction: column; }
+  .pw-tabs { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ln); overflow-x: auto; overflow-y: hidden; }
+  .pw-cols { grid-template-columns: 1fr; }
+  .pw-list { max-height: 40vh; }
+  .pw-cards { grid-template-columns: 1fr; }
+}
+/* наценка или скидка на покупные материалы (лист и окно) */
+.cf-pct input { width: 5.5rem; }
+.pw-buy { color: var(--c-accent, #2fd6c4); }

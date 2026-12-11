@@ -905,6 +905,15 @@ async function charView0(v) {
         ? `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
         : '') +
       `<button type="button" class="x" data-qol="cheat" title="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
+      // окно профессий АвПП (prof-win.js): кнопка, только если у персонажа есть профессия
+      (state.tab === 'sheet' &&
+      S.engine === 'gurps4' &&
+      G$.Craft &&
+      S.lib &&
+      ((S.lib.setting || {}).profs || []).length &&
+      G$.Craft.profsOf(S, c.data).length
+        ? `<button type="button" class="x" data-qol="profs" title="Профессии: рецепты и изготовление">${icon('u-alchemy')}</button>`
+        : '') +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
   // перерисовка той же вкладки и того же шага не сбрасывает прокрутку: ни страницы, ни списков библиотеки
