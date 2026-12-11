@@ -1120,15 +1120,16 @@ const uiKey = () => 'vtt:uiColors:' + (document.documentElement.dataset.theme ||
 const UI_PRESETS = {
   base: {
     name: 'Базовый (черно-белый)',
+    // темная основа с легким холодным (сине-сланцевым) оттенком вместо нейтрально-серой — решение автора 11.12.2026
     dark: {
-      bg: '#0e0e10',
-      'panel-1': '#16161a',
-      'panel-2': '#202024',
-      line: '#3a3a40',
-      text: '#f0f0f2',
-      'text-2': '#a8a8ae',
-      turquoise: '#e4e4e8',
-      sea: '#9c9ca4',
+      bg: '#0d1114',
+      'panel-1': '#141a1f',
+      'panel-2': '#1d252c',
+      line: '#36424c',
+      text: '#eef2f5',
+      'text-2': '#a7b2bb',
+      turquoise: '#e2e9ef',
+      sea: '#98a6b2',
     },
     light: {
       bg: '#f3f3f4',

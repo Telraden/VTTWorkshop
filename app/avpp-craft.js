@@ -1,6 +1,6 @@
 // Ремесло АвПП (путеводитель, раздел 10): профессии персонажа, рецепты и изготовление вещей.
 // Раздел появляется в блоке «Снаряжение» листа GURPS, только когда у персонажа есть профессия.
-// Рецепты — из описаний предметов сеттинга («Профессия: …, ступень …. Ингредиенты: …») или свои на любой предмет.
+// Рецепты — из avpp.json → crafts (у вещей сеттинга main: 1; прежде — из описаний «Профессия: …, ступень …. Ингредиенты: …») или свои на любой предмет.
 import { G$, reg } from './reg.js';
 import { HTM, esc, uid, toast, clone, rollAny, crit3, cfail3, ok3 } from './util.js';
 
@@ -101,7 +101,25 @@ function profsOf(S, D) {
 function catalog(S) {
   if (S._craftCat) return S._craftCat;
   const L = [];
+  const crafts = ((S.lib || {}).setting || {}).crafts || [];
+  // рецепты вещей сеттинга лежат в crafts записями с main: 1 (перенесены из описаний, tools/avpp-craft-move.js, 11.12.2026);
+  // разбор описания ниже — запасной путь для вещи без таких записей (новая вещь, рецепт пока записан текстом)
+  const mainOf = new Set(crafts.filter(c => c.main).map(c => c.item));
+  const eqIds = new Set(((S.lib || {}).equipment || []).map(x => x.id));
+  for (const c of crafts)
+    if (c.main && eqIds.has(c.item))
+      L.push({
+        item: c.item,
+        name: c.name,
+        ...(c.vname ? { vname: c.vname } : {}),
+        ...(c.key ? { key: c.key } : {}),
+        out: Number(c.out) || 1,
+        prof: c.prof,
+        tier: c.tier || 0,
+        ings: (c.ings || []).map(([n, q]) => [n, Number(q) || 1]),
+      });
   for (const it of (S.lib || {}).equipment || []) {
+    if (mainOf.has(it.id)) continue;
     // «Профессия: Алхимия, ступень Умелец», «Профессия: Яды» (ступени нет — Ученик), «Профессия: Инженерное дело (гоблинская ветка)»
     const m = /Профессия:\s*([^,.(]+?)\s*(?:\([^)]*\))?\s*(?:,\s*ступень\s*([А-Яа-яё]+))?\s*(?:[.,]|$)/.exec(it.notes || '');
     if (!m) continue;
@@ -140,8 +158,8 @@ function catalog(S) {
   }
   // рецепты на имеющийся предмет из другого металла (setting.crafts: клеймор из меди, кольчужная рубаха из стали)
   // и второй рецепт той же вещи (vname: золотой слиток превращением у алхимика, а не плавкой)
-  for (const c of ((S.lib || {}).setting || {}).crafts || []) {
-    if (!((S.lib || {}).equipment || []).some(x => x.id === c.item)) continue;
+  for (const c of crafts) {
+    if (c.main || !eqIds.has(c.item)) continue;
     L.push({
       item: c.item,
       mat: c.vname ? '' : c.mat || '',
