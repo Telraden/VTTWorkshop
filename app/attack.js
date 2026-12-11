@@ -7,7 +7,7 @@ import { Conds } from './conds.js';
 import { gurpsStrike } from './attack-gurps.js';
 import { fateStrike, d20Strike } from './attack-d20.js';
 import { blastStrike } from './attack-blast.js';
-import { applyHurt } from './attack-hurt.js';
+import { applyStrikeHurt } from './attack-hurt.js';
 import { makeAmmo } from './attack-ammo.js';
 import { makeTarget } from './attack-target.js';
 import { makeTargetBox } from './attack-tbox.js';
@@ -364,7 +364,7 @@ function makeAttack(T) {
         fRec.farm0 = Number(g.farm) || 0;
       }
     }
-    if (dmg > 0) await applyHurt({ t, g, a, gch, GE, GS, L, nm, h: stolHelpers }, { dmg, track, pfCrit, dndCrit, gInj, kbFall }, rec);
+    if (dmg > 0) await applyStrikeHurt({ t, g, a, gch, GE, GS, L, nm, h: stolHelpers }, { dmg, track, pfCrit, dndCrit, gInj, kbFall }, rec);
     // что атака поменяла у цели: только такие записи отменяются (промах без последствий отмену не держит)
     rec.fx = snapG() !== g0;
     if (gch) {

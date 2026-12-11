@@ -18,7 +18,7 @@ function lightningStun(h, ht, inj, L, who) {
   if (!ok) Conds.has(h, 'stun') || Conds.add('gurps4', h, 'stun');
 }
 // c — контекст атаки, st — итог броска: { dmg, track, pfCrit, dndCrit, gInj, kbFall }; rec — запись журнала (дополняется данными для отмены)
-export async function applyHurt(c, st, rec) {
+export async function applyStrikeHurt(c, st, rec) {
   const { t, g, a, gch, GE, GS, L, nm, h } = c;
   const { dmg, track, pfCrit, dndCrit, gInj, kbFall } = st;
   const { T } = h;

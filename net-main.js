@@ -754,8 +754,9 @@ module.exports = function initNet(ctx) {
           sid: String(m.sid || '').slice(0, 40),
           tokenId: String(m.tokenId).slice(0, 40),
           f: m.f && typeof m.f === 'object' ? m.f : null,
-          hp: Number.isFinite(+m.hp) ? +m.hp : null,
-          init: Number.isFinite(+m.init) ? +m.init : null,
+          // урон или лечение и инициатива от игрока — в разумных пределах (решает все равно ведущий)
+          hp: Number.isFinite(+m.hp) ? Math.max(-10000, Math.min(10000, +m.hp)) : null,
+          init: Number.isFinite(+m.init) ? Math.max(-1000, Math.min(1000, +m.init)) : null,
           log: String(m.log || '').slice(0, 2000),
           charId: c.charId,
           name: c.name,
@@ -884,6 +885,8 @@ module.exports = function initNet(ctx) {
       srv.once('error', e =>
         rej(new Error(e.code === 'EADDRINUSE' ? `Порт ${H.port} занят другой программой — выбери другой` : e.message))
       );
+      // ошибка сервера после запуска (не первая) не должна ронять главный процесс: без слушателя Node бросил бы исключение
+      srv.on('error', e => console.error('[net] сервер ведущего:', (e && e.message) || e));
       srv.listen(H.port, '0.0.0.0', () => {
         H.server = srv;
         H.wss = wss;

@@ -1,4 +1,4 @@
-import { numRu } from './util.js';
+import { numRu, crit3 } from './util.js';
 import { QE, QT, FEAT, ADT, BADT, ST, CL } from './mass-data.js';
 // Массовый бой (GURPS Mass Combat): общее состояние экрана и расчеты без записи — СО элементов и армий, цены,
 // превосходство классов, модификаторы стратегий, проверка выбора стратегий, особенности войск.
@@ -25,7 +25,7 @@ export const r3 = () => d6() + d6() + d6();
 export const critFail = (r, sk) => r === 18 || (r === 17 && sk <= 15) || r - sk >= 10;
 export function rollVs(sk) {
   const r = r3(),
-    crit = r <= 4 || (r === 5 && sk >= 15) || (r === 6 && sk >= 16),
+    crit = crit3(r, sk),
     cf = critFail(r, sk),
     fail = !crit && (r > sk || r >= 17);
   return { r, sk, ok: !fail && !cf, crit, cf, by: sk - r };
