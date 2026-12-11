@@ -20,7 +20,7 @@ function campOf(o = {}) {
   }
   const B = book(o.campId);
   if (B) return B.name;
-  const T = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null;
+  const T = G$.Table && G$.Table.now ? G$.Table.now() : null;
   if (T && T.ts && T.ts.root && T.ts.root.isConnected && T.store && T.store.camp) {
     const B2 = book(T.store.camp);
     if (B2) return B2.name;
@@ -37,7 +37,7 @@ function campOf(o = {}) {
 }
 // папка элемента в списках стола (персонажи, сцены, журнал): store.dirs[kind]
 function dirName(kind, id) {
-  const T = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+  const T = G$.Table && G$.Table.now ? G$.Table.now() : null,
     D = T && T.store && T.store.dirs && T.store.dirs[kind];
   if (!D || !id) return '';
   const fid = (D.of || {})[id],

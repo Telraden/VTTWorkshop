@@ -897,7 +897,7 @@ const Conds = (() => {
   // окно срока состояния: что и сколько; источник — тот, чей сейчас ход
   function durPick(h, c, done, eng) {
     const gp = eng === 'gurps4',
-      D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+      D = G$.Table && G$.Table.now ? G$.Table.now() : null,
       sc = D && D.sc,
       now = (sc && Number(sc.wmin)) || 0,
       src = sc && sc.combat && sc.combat.on ? sc.combat.active : '',

@@ -54,8 +54,8 @@ function play(fx, fromTok, toTok) {
 }
 // бросок из листа: заклинатель — его токен (выбранный, если их несколько), цель — отмеченная T
 function fromRoll(spec, ok) {
-  if (!ok || !spec || !spec.fx || !G$.Table || !G$.Table._dbg) return false;
-  const D = G$.Table._dbg(),
+  if (!ok || !spec || !spec.fx || !G$.Table || !G$.Table.now) return false;
+  const D = G$.Table.now(),
     sc = D.sc,
     ts = D.ts || {};
   if (!sc || !ts.root || !ts.root.isConnected) return false;

@@ -522,7 +522,7 @@ GURPS4.shock = (h, inj, hpMax, traits, acted, mul) => {
   // до конца следующего хода цели (по событиям хода, turn.js); рана в ее же ход — до конца следующего за ним
   let own = false;
   try {
-    const D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+    const D = G$.Table && G$.Table.now ? G$.Table.now() : null,
       at = D && D.sc && D.sc.combat && D.sc.combat.on && D.sc.tokens.find(t => t.id === D.sc.combat.active);
     own = !!(at && (at === h || (at.charId && D.chars[at.charId] && D.chars[at.charId].data === h)));
   } catch (e) {
@@ -533,7 +533,7 @@ GURPS4.shock = (h, inj, hpMax, traits, acted, mul) => {
   let inCombat = false,
     wmin = 0;
   try {
-    const D = G$.Table._dbg();
+    const D = G$.Table.now();
     inCombat = !!(D.sc && D.sc.combat && D.sc.combat.on);
     wmin = Number(D.sc.wmin) || 0;
   } catch (e) {

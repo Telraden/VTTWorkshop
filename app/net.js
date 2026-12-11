@@ -791,14 +791,14 @@ const netQueue = fn => (netQ = netQ.then(fn).catch(err => console.error(err)));
 async function sceneOf(e) {
   const T = G$.Table,
     S = G$.state,
-    open = !!(S && S.view === 'table' && T && T._dbg && T._dbg().store),
-    st = open ? T._dbg().store : await Parts.load('table', 'scenes').catch(() => null),
+    open = !!(S && S.view === 'table' && T && T.now && T.now().store),
+    st = open ? T.now().store : await Parts.load('table', 'scenes').catch(() => null),
     L = (st && st.scenes) || [],
     sc =
       L.find(s => s.id === e.sid && (s.tokens || []).some(t => t.id === e.tokenId)) ||
       L.find(s => (s.tokens || []).some(t => t.id === e.tokenId)),
     tk = sc && sc.tokens.find(t => t.id === e.tokenId);
-  return { T, open, st, sc, tk, onTable: open && T._dbg().sc === sc };
+  return { T, open, st, sc, tk, onTable: open && T.now().sc === sc };
 }
 async function applyPatch(e) {
   const { T, open, st, sc, tk, onTable } = await sceneOf(e);
@@ -808,7 +808,7 @@ async function applyPatch(e) {
   let changed = false;
   const doneOf = async X => {
     if (X.open) {
-      if (X.T._dbg().ts) X.T._dbg().ts.dirtyVis = true;
+      if (X.T.now().ts) X.T.now().ts.dirtyVis = true;
       if (X.T.kit && X.T.kit.save) X.T.kit.save();
       if (X.T.kit && X.T.kit.panel) X.T.kit.panel();
       if (X.T.kit && X.T.kit.draw) X.T.kit.draw();
@@ -915,7 +915,7 @@ async function applyTurn(e) {
 function moveToken(e) {
   const T = G$.Table,
     P = e.perms || {};
-  if (!T || !T._dbg || !isFinite(e.x) || !isFinite(e.y)) return;
+  if (!T || !T.now || !isFinite(e.x) || !isFinite(e.y)) return;
   const ok = tk => (e.charId && tk.charId === e.charId && P.move !== false) || (tk.party && P.party);
   // стол закрыт: сцены в памяти могли устареть — ход пишется прямо в сохраненные сцены
   const S = G$.state;
@@ -927,7 +927,7 @@ function moveToken(e) {
         if (r === 'wall') wall();
       })
     );
-  const dbg = T._dbg(),
+  const dbg = T.now(),
     scenes = (dbg.store && dbg.store.scenes) || (dbg.sc ? [dbg.sc] : []),
     tk = scenes.flatMap(s => s.tokens || []).find(t => t.id === e.tokenId);
   if (!tk || !ok(tk)) return;
@@ -1063,7 +1063,7 @@ if (has())
     if (e.type === 'zone') {
       if (/[?&]player=/.test(location.search)) return;
       const K = G$.Table && G$.Table.kit,
-        sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc;
+        sc = G$.Table && G$.Table.now && G$.Table.now().sc;
       // двери, вещи и зоны меняет только открытый стол ведущего с той же сценой: иначе запись устаревшего стола
       // затерла бы ходы, записанные мимо стола. Ведущему — подсказка, что игрок просит
       if (!G$.state || G$.state.view !== 'table' || !sc || (e.sid && e.sid !== sc.id))
@@ -1102,7 +1102,7 @@ if (has())
         if (w.locked) return toast(`${e.name || 'Игрок'} дергает запертую дверь`);
         w.open = !w.open;
         if (K && K.save) {
-          const D = G$.Table._dbg();
+          const D = G$.Table.now();
           if (D.ts) D.ts.dirtyVis = true;
           K.save();
           K.push();
@@ -1123,9 +1123,9 @@ if (has())
     // игрок принес персонажа: у ведущего список персонажей стола и главной перечитывается
     if (e.type === 'roster') {
       const T = G$.Table;
-      if (T && T._dbg && T._dbg().ts) {
+      if (T && T.now && T.now().ts) {
         api.charList().then(L => {
-          T._dbg().ts.roster = L;
+          T.now().ts.roster = L;
           if (T.kit && T.kit.side) T.kit.side.render('actors');
         });
       }

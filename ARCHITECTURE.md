@@ -104,7 +104,7 @@
 | `u-themes.js` | — | `app.js` |
 | `u-inv.js` | `u-base.js` | — |
 | `u-ammo.js` | `u-base.js` | — |
-| `u-dice.js` | `u-base.js`, `u-ammo.js` | `engine-gurps.js`, `light-fx.js`, `influence.js`, `combat.js`, `avpp-schools.js`, `spell-fx.js`, `roll-fx.js`, `turn-act.js`, `spell-cast.js`, `table.js`, `systems.js`, `net.js`, `app.js` |
+| `u-dice.js` | `u-base.js`, `u-ammo.js` | `engine-gurps.js`, `influence.js`, `avpp-schools.js`, `spell-fx.js`, `roll-fx.js`, `spell-cast.js`, `table.js`, `systems.js`, `net.js`, `app.js` |
 | `util.js` | `u-base.js`, `u-themes.js`, `u-inv.js`, `u-ammo.js`, `u-dice.js` | — |
 | `books.js` | `util.js` | — |
 | `tr-view.js` | `util.js` | — |
@@ -225,6 +225,7 @@
 | `item-give.js` | `util.js`, `inv-move.js` | `camp-log.js`, `rules.js`, `app.js` |
 | `encounter-rules.js` | — | — |
 | `table-panels.js` | `util.js`, `engine-fom2.js`, `token-side.js`, `conds.js`, `combat.js`, `table-state.js`, `actor.js`, `table-pop.js`, `inv-move.js`, `party.js`, `table-enc.js`, `wall-mats.js`, `dir-list.js`, `table-sky.js`, `house-gen.js`, `table-props.js`, `encounter-rules.js` | `engine-gurps.js`, `camp-log.js`, `gurps-light.js`, `man-pick.js`, `table-float.js`, `party-money.js`, `travel-supply.js`, `table-vision.js`, `item-use.js`, `systems.js`, `lore.js`, `chron.js`, `home.js`, `chat.js`, `sound.js`, `turn.js`, `rtables.js`, `scene-presets.js` |
+| `table-roll.js` | `util.js` | `light-fx.js`, `combat.js`, `avpp-schools.js`, `turn-act.js`, `table.js` |
 | `table-events.js` | `util.js`, `engine-fom2.js`, `token-side.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js`, `table-sky.js`, `house-gen.js` | `foe-maker.js`, `camp-log.js`, `turn-act.js`, `commands.js`, `party-money.js`, `travel-supply.js`, `table-vision.js`, `encounter-rules.js`, `table.js`, `systems.js`, `shop.js`, `rules.js`, `quick.js`, `lore.js`, `chron.js`, `tabs.js`, `sound.js`, `qol.js`, `turn.js`, `app.js` |
 | `table-input.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js` | `util.js`, `turn-act.js`, `table-vision.js`, `systems.js`, `quick.js`, `net.js` |
 | `table-draw.js` | `util.js`, `token-side.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `wall-mats.js`, `table-doors.js`, `table-props.js` | `turn-act.js`, `table-vision.js`, `systems.js` |
@@ -448,7 +449,7 @@
 - Выбор стены: `TS.selWall` (щелчок по стене в режиме выбора, если там нет токена и рисунка), панель — поля `data-th` (общие для высот стены, света, препятствия и токена), `data-tw` (дверь, открыта), `data-twdel`. Высота новых стен — `TS.wallDef` из строки инструмента (`data-twdef`).
 - Отрисовка: `drawAuras()` до токенов; значок высоты в `drawToken`; подписи «низ–верх» у стен в режиме стен.
 - Карты: у вида линии `tall` (м) — на стол уходит стена с `b: 0, t: tall` (забор, живая изгородь).
-- Отладка: `Table._dbg()` отдает `blockers`, `moveBlockers`, `eyes`, `seen(x, y)` (пересчет и проверка карты видимости) — для `tools/tests/hw1.js`.
+- Рабочий вход стола для других модулей — `Table.now()`: `sc` (сцена), `store`, `chars`, `ts` (общее состояние), `view`. Отладка: `Table._dbg()` отдает еще `blockers`, `moveBlockers`, `eyes`, `seen(x, y)` и прочее — только для проверок (`tools/tests/hw1.js` и др.), рабочие модули его не зовут (11.12.2026).
 
 ## Мастерская токенов: фон, сторона, пакет, фигурки (0.034)
 

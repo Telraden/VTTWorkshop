@@ -1,4 +1,4 @@
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { $, HTM, esc, h, icon, sfxShare, sign, toast } from './u-base.js';
 import { Ammo } from './u-ammo.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
@@ -145,82 +145,8 @@ const dmgMin = str => {
 // огнестрел или луч GURPS: пометка атаки или навык в названии броска — Guns, Gunner, Beam Weapons (Basic Set, с. 198, 200)
 const GUN_RE = /\b(Guns|Gunner|Beam Weapons)\b|Огнестрельное оружие|Тяжелое оружие|Лучевое оружие/i;
 const isGun = spec => !!(spec && (spec.gun || GUN_RE.test(String(spec.title || ''))));
-// атака GURPS: цель и атакующий — те, что на столе сейчас (а не при отрисовке окна или сохранении ячейки панели)
-function atkNow(spec) {
-  if ((spec.kind || 'expr') !== 'gurps' || !(spec.tags || []).some(t => t === 'atk' || t === 'ratk')) return spec;
-  const T = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
-    sc = T && T.sc,
-    ts = (T && T.ts) || {};
-  if (!sc) return spec;
-  const has = id => id && sc.tokens.some(t => t.id === id),
-    out = { ...spec },
-    now = (ts.tgts || []).find(has);
-  if (now) out.tgt = now;
-  else if (!has(out.tgt)) delete out.tgt;
-  // дальняя атака из листа без пометки: стрелу не парируют
-  if (out.tgt && out.rng === undefined && spec.tags.includes('ratk')) out.rng = 1;
-  // атакующий: выбранный токен этого персонажа, иначе любой его токен, кроме цели
-  const cid = spec.cid || (sc.tokens.find(t => t.id === spec.atk) || {}).charId,
-    mine = sc.tokens.filter(t => (cid ? t.charId === cid : t.id === spec.atk) && t.id !== out.tgt),
-    sel = ts.sel && mine.includes(ts.sel) ? ts.sel : mine[0];
-  if (sel) out.atk = sel.id;
-  else if (out.atk === out.tgt) delete out.atk;
-  // маневр атакующего не предполагает атаки (как «Warn» в GURPS Game Aid): предупреждение в записи, бросок не запрещается
-  const me = sel || sc.tokens.find(t => t.id === out.atk);
-  if (me && me.man && (G$.NO_ATK || []).includes(me.man) && G$.MAN && G$.MAN[me.man]) {
-    out.detail = [spec.detail || '', `Внимание: маневр «${G$.MAN[me.man][0]}» не предполагает атаки`].filter(Boolean).join('. ');
-    toast(`${me.name || 'Токен'}: маневр «${G$.MAN[me.man][0]}» не предполагает атаки`, 'bad');
-  }
-  // учет за ход: атака
-  if (me && G$.TurnAct) G$.TurnAct.count(me, 'atk');
-  // модификаторы от цели (как target-модификаторы GGA): дальность, размер и поза цели — так же, как у атаки со стола
-  const K = G$.Table && G$.Table.kit;
-  if (me && out.tgt && K && K.targetCalc && !(spec.mods || []).some(x => x.tgtm)) {
-    const prev = me.tgt;
-    me.tgt = out.tgt;
-    let r = null;
-    try {
-      r = K.targetCalc(me);
-    } catch (e) {
-      r = null;
-    }
-    me.tgt = prev;
-    const rng = spec.ranged || (spec.tags || []).includes('ratk');
-    const auto = r ? (rng ? (r.range || 0) + (r.sm || 0) + (r.post ? r.post[1] : 0) : r.smM || 0) : 0;
-    if (auto) out.mods = [...(out.mods || []), { n: rng ? 'по цели: дальность, размер, поза' : 'по цели: размер', v: auto, tgtm: 1 }];
-    // темнота и свет у цели (light-fx.js; Basic Set, с. 394): штраф атаке GURPS
-    if (
-      r &&
-      r.g &&
-      spec.kind === 'gurps' &&
-      ((spec.tags || []).includes('atk') || (spec.tags || []).includes('ratk')) &&
-      G$.LightFx &&
-      K.lookAt
-    ) {
-      let lg = { mod: 0 };
-      try {
-        lg = G$.LightFx.gurps(K.lookAt(me, r.g));
-      } catch (e) {
-        lg = { mod: 0 };
-      }
-      if (lg.mod) out.mods = [...(out.mods || []), { n: 'по цели: ' + lg.note, v: lg.mod, tgtm: 1 }];
-    }
-  }
-  return out;
-}
-// урон АвПП: школа атакующего (выбор у его токена, описание заклинания или предмета) — для «Нанести» из чата
-function hurtSchool(spec) {
-  const h = spec.hurt;
-  if (!h || h.sch || !spec.cid || !G$.AvSchools || !G$.Table || !G$.Table._dbg) return spec;
-  const D = G$.Table._dbg(),
-    ch = (D.chars || {})[spec.cid];
-  if (!ch || ch.system !== 'avpp') return spec;
-  const at = D.sc && D.sc.tokens.find(t => t.charId === spec.cid),
-    name = String(spec.title || '')
-      .replace(/^Урон:\s*/, '')
-      .replace(/\s*\([^)]*\)$/, '');
-  return { ...spec, hurt: { ...h, sch: G$.AvSchools.schoolOf(at || {}, { name }, ch), av: 1 } };
-}
+// цель и атакующий со стола, школа урона АвПП — подставляет стол перед броском (table-roll.js, событие шины preRoll):
+// бросок кубов сам на стол не смотрит
 // стрельба GURPS (Basic Set, с. 373): очередь не длиннее скорострельности, бонус к попаданию за число выстрелов,
 // патроны тратятся из заряженного магазина или снаряды (стрелы, болты) — из снаряжения
 const rofBonusN = n => (n >= 50 ? 6 : n >= 25 ? 5 : n >= 17 ? 4 : n >= 13 ? 3 : n >= 9 ? 2 : n >= 5 ? 1 : 0);
@@ -228,7 +154,7 @@ function charById(id) {
   if (!id) return [];
   const st = G$.state,
     a = st && st.char && st.char.id === id ? st.char : null,
-    D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null,
+    D = G$.Table && G$.Table.now ? G$.Table.now() : null,
     b = D && D.chars ? D.chars[id] : null;
   return [a || b, a && b && a !== b ? b : null];
 }
@@ -255,7 +181,10 @@ function burst(spec) {
   return out;
 }
 function rollAny(spec) {
-  spec = burst(hurtSchool(atkNow(spec)));
+  // перед броском модули стола дополняют заявку (цель, атакующий, модификаторы по цели, школа урона)
+  const pre = { spec };
+  bus.emit('preRoll', pre);
+  spec = burst(pre.spec);
   if (!spec) return null;
   // навыки влияния (Дипломатия, Запугивание…): личные модификаторы реакции персонажа (Basic Set, с. 359)
   // повтор броска (_final): поправки уже внесены в цель/модификатор — второй раз не прибавляются
@@ -672,7 +601,7 @@ const Basket = {
   // персонаж, чьи постоянные эффекты действуют: из броска (cid), открытый лист или выбранный на столе
   charFor(cid) {
     const st = G$.state,
-      D = G$.Table && G$.Table._dbg ? G$.Table._dbg() : null;
+      D = G$.Table && G$.Table.now ? G$.Table.now() : null;
     if (cid) return (st && st.char && st.char.id === cid ? st.char : null) || (D && D.chars && D.chars[cid]) || null;
     if (st && st.view === 'char' && st.char) return st.char;
     const sel = D && D.ts && D.ts.sel;
@@ -971,8 +900,8 @@ function rollDmgBtn(b, suf) {
   // боевое заклинание: какая СП защищает и оглушение молнией (spell-dmg.js) — для «Нанести»
   if (hurt && b.dataset.rolldsd) hurt.sd = b.dataset.rolldsd;
   // АвПП: школа урона атакующего (выбор в панели атаки, описание заклинания или предмета) — для «Нанести» из чата
-  if (hurt && G$.AvSchools && b.dataset.rolldatk && G$.Table && G$.Table._dbg) {
-    const D = G$.Table._dbg(),
+  if (hurt && G$.AvSchools && b.dataset.rolldatk && G$.Table && G$.Table.now) {
+    const D = G$.Table.now(),
       at = D.sc && D.sc.tokens.find(t => t.id === b.dataset.rolldatk),
       ach = at && at.charId && D.chars[at.charId];
     if (at && ((ach && ach.system === 'avpp') || D.sc.csys === 'avpp')) {

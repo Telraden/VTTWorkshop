@@ -184,7 +184,7 @@ const NAV_KEYS = ['view', 'charId', 'tab', 'sys', 'tokChar', 'loreBook', 'lorePa
 let lastTableCamp;
 const tableCampNow = () => {
   try {
-    const st = G$.Table && G$.Table._dbg && G$.Table._dbg().store;
+    const st = G$.Table && G$.Table.now && G$.Table.now().store;
     return st ? st.camp || '' : undefined;
   } catch (e) {
     return undefined;

@@ -143,7 +143,7 @@ function fromNet(m) {
 }
 // скрытые имена НИП (отметка «Имя скрыто» на столе): в записи, уходящей игрокам, настоящее имя заменяется подставным
 function anonize(x) {
-  const sc = G$.Table && G$.Table._dbg && G$.Table._dbg().sc,
+  const sc = G$.Table && G$.Table.now && G$.Table.now().sc,
     L = ((sc && sc.tokens) || []).filter(t => t.anon && t.name && t.name.length > 1);
   if (!L.length) return x;
   const y = { ...x };
