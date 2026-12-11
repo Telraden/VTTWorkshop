@@ -31,24 +31,24 @@ const uid = () => 'k' + (idn++).toString(36).padStart(5, '0') + Math.floor(R() *
 // ---------- картинки ----------
 const NT = n => `kits/nature/top/${n}.webp`;
 const GT = n => `kits/goblins/top/${n}.webp`;
-// размеры картинок (ширина, высота) — для коробки без искажения
+// размеры картинок (ширина, высота) — для коробки без искажения; после tools/roof-clean.py (без рамок и теней)
 const DIM = {
-  'roofs/01': [256, 211],
-  'roofs/02': [241, 256],
-  'roofs/03': [256, 253],
-  'roofs/07': [256, 249],
-  'roofs/09': [256, 206],
-  'roofs/11': [256, 205],
-  'roofs/12': [235, 256],
-  'roofs/13': [256, 221],
-  'roofs/14': [236, 256],
-  'roofs/15': [256, 190],
-  'roofs/16': [240, 207],
-  'g/houses/02': [63, 76],
+  'roofs/01': [254, 193],
+  'roofs/02': [241, 243],
+  'roofs/03': [253, 239],
+  'roofs/07': [255, 186],
+  'roofs/09': [254, 188],
+  'roofs/11': [256, 200],
+  'roofs/12': [235, 245],
+  'roofs/13': [253, 202],
+  'roofs/14': [231, 241],
+  'roofs/15': [255, 171],
+  'roofs/16': [231, 184],
+  'g/houses/02': [63, 70],
   'g/houses/03': [87, 83],
-  'g/houses/04': [85, 78],
-  'g/houses/05': [87, 78],
-  'g/houses/06': [81, 70],
+  'g/houses/04': [85, 70],
+  'g/houses/05': [81, 77],
+  'g/houses/06': [81, 66],
 };
 const srcOf = k => (k.startsWith('g/') ? GT(k.slice(2)) : NT(k));
 const arOf = k => (DIM[k] ? DIM[k][0] / DIM[k][1] : 1);
@@ -175,8 +175,11 @@ function asset(src, x, y, size, o = {}) {
 function label(text, x, y, kind = 'note', o = {}) {
   LL.items.push({ id: uid(), t: 'label', text, kind, x: Math.round(x * C), y: Math.round(y * C), ...o });
 }
-// стены дома на столе: замкнутый невидимый контур и дверь со стороны улицы
+// стены дома на столе: замкнутый невидимый контур и дверь со стороны улицы. По умолчанию не ставятся (стены и свет
+// автор расставляет сам, решение 11.12.2026); WALLS=1 — поставить
+const WALLS = process.env.WALLS === '1';
 function walls(q, doorSide) {
+  if (!WALLS) return;
   const k = 0.06,
     iw = (q[2] - q[0]) * k,
     ih = (q[3] - q[1]) * k,
@@ -216,7 +219,7 @@ function house(roof, cx, cy, long, horiz, o = {}) {
   BUSY.push(q);
   // картинка лежит длинной стороной по своей ширине (ar ≥ 1) — для вертикального дома поворот 90°
   const rot = ar >= 1 === horiz ? 0 : 90;
-  asset(srcOf(roof), cx, cy, long, { ar: ar >= 1 ? ar : ar, rot: rot + (o.turn ? 180 : 0) });
+  asset(srcOf(roof), cx, cy, long, { ar, rot: rot + (o.turn ? 180 : 0) + (o.jit || 0) });
   if (o.walls !== false) walls(q, o.door || faceOf(q));
   BUILT.push({ q, roof, name: o.name });
   return q;
@@ -242,15 +245,17 @@ const blob = (cx, cy, rx, ry, n = 14, j = 0.25) => {
   }
   return pts;
 };
+// пятна сухой глины убраны: полупрозрачная текстура поверх холма давала прямоугольные светлые заплаты; вызовы ГСЧ
+// оставлены, чтобы не сдвинуть раскладку города
 for (let i = 0; i < 26; i++) {
   const x = rr(5, 175),
     y = rr(5, 155);
   if (x > coastX(y) - 8) continue;
-  area(blob(x, y, rr(5, 12), rr(4, 9)), { kind: 'floor', fill: '#b98957', stroke: 'none', sw: 0, pat: 'tx_atlas_03', op: 0.55 });
+  blob(x, y, rr(5, 12), rr(4, 9));
 }
 // холмы: гряда на севере и юге, холмы на западе и внутри города; объем — тень у края и блик
-const HILL = { kind: 'mountains', fill: '#b07f4f', stroke: '#6e4a2b', sw: 2, pat: 'tx_floor_dirt', elev: 1 };
-const HILL2 = { kind: 'mountains', fill: '#a3714a', stroke: '#5f3f25', sw: 2, pat: 'tx_atlas_03', elev: 2 };
+const HILL = { kind: 'mountains', fill: '#b07f4f', stroke: '#6e4a2b', sw: 2, pat: 'tx_atlas_03', elev: 1 }; // сухая глина (край плитки сделан бесшовным: tools/tex-seamless.py)
+const HILL2 = { kind: 'mountains', fill: '#8a6440', stroke: '#5f3f25', sw: 2, pat: 'tx_atlas_10', elev: 2 }; // темная земля на гребнях
 function ridge(x0, x1, yf, depth, top, o = HILL) {
   const pts = [];
   for (let x = x0; x <= x1; x += 6) pts.push([x, yf(x) + (R() - 0.5) * 3]);
@@ -283,7 +288,7 @@ area([[W + 2, -2], ...coast.map(p => [p[0] - 5 - 1.5 * Math.sin(p[1] / 5), p[1]]
   fill: '#dcc08f',
   stroke: 'none',
   sw: 0,
-  pat: 'tx_atlas_04',
+  pat: 'tx_gnd_sand',
 });
 area([[W + 2, -2], ...coast.map(p => [p[0] - 0.8, p[1]]), [W + 2, H + 2]], {
   kind: 'water',
@@ -473,6 +478,13 @@ const LANES = [
     [98, 96],
     [100, 110],
   ],
+  // южный проулок: мастерские и свалка
+  [
+    [104, 132],
+    [122, 134],
+    [146, 131],
+    [170, 133],
+  ],
 ];
 for (const L of LANES) road(L, 3, 'tx_gnd_dirt', { fill: '#a0805c' });
 // площадь — поверх дорог: ровный овал, дороги под ней не видны
@@ -535,7 +547,7 @@ function ship(x, y, len, wid, name) {
     { kind: 'floor', fill: '#9a7146', stroke: '#3e2a19', sw: 1.5, pat: 'tx_gnd_planks' }
   );
   for (const k of [0.3, 0.62]) area(blob(x + len * k, y, 0.7, 0.7, 10, 0), { kind: 'floor', fill: '#3b2616', stroke: '#1a0f07', sw: 1 });
-  if (name) label(name, x + len / 2, y + h + 1.6, 'note', { size: 22 });
+  if (name) label(name, x + len / 2, y + h + 1.8, 'note', { size: 30 });
 }
 ship(coastX(80) + 9, 79, 24, 7, '«The Maiden’s Fancy» — рейс в Пиратскую Бухту');
 ship(coastX(66) + 8, 66.2, 18, 5.5, 'Шхуна у причала');
@@ -544,33 +556,34 @@ ship(coastX(103) + 9, 102.8, 16, 5, null);
 // ======================= ПОСТРОЙКИ С НАЗВАНИЯМИ =======================
 // { крыша, центр, длинная сторона, вдоль x, подпись }
 const NAMED = [];
+const TAGS = []; // подписи зданий: { text, q, size, below } — раскладываются в конце, когда все дома стоят
 function named(text, roof, cx, cy, long, horiz, o = {}) {
   const q = house(roof, cx, cy, long, horiz, { force: true, ...o });
   NAMED.push(text);
-  label(text, cx, (o.labelBelow ? q[3] + 1.2 : q[1] - 1.2) + (o.dy || 0), 'note', { size: o.size || 28 });
+  TAGS.push({ text, q, size: o.size || 36, below: !!o.labelBelow });
   return q;
 }
 // центр у площади
 named('Таверна «Сломанный киль» (Broken Keel)', 'roofs/01', 133, 72.5, 16, true, { door: 's' });
 house('roofs/16', 144.5, 72, 7, false, { force: true, walls: true, door: 'w' }); // конюшня при таверне
-label('Конюшня', 144.5, 66.5, 'note', { size: 22 });
+TAGS.push({ text: 'Конюшня', q: [141.5, 68.5, 147.5, 75.5], size: 24 });
 named('Банк', 'roofs/02', 100, 72, 10, true, { door: 's' });
-named('Кузница и наковальня', 'roofs/13', 89, 73, 8, true, { door: 's' });
-named('Оружие Айронзара (Ironzar)', 'roofs/09', 99, 92.5, 9, true, { door: 'n', labelBelow: true });
+named('Кузница и наковальня', 'roofs/09', 89, 73, 8, true, { door: 's' });
+named('Оружие Айронзара (Ironzar)', 'roofs/09', 106.5, 97, 9, true, { door: 'n', labelBelow: true });
 named('Аукцион', 'roofs/03', 133, 93.5, 12, true, { door: 'n', labelBelow: true });
 named('Товары Джаззика (General Goods)', 'roofs/01', 145, 93, 8, true, { door: 'n', labelBelow: true });
 named('«Пластины и кольца» (Plate-n-Chain)', 'roofs/09', 87, 92, 8, true, { door: 'n', labelBelow: true });
-named('Инженерные товары (Gagsprocket)', 'g/houses/05', 156, 92, 6.5, true, { door: 'n', labelBelow: true });
-named('Торговые товары (Ranik)', 'roofs/13', 151, 74, 7, true, { door: 's', labelBelow: true });
+named('Инженерные товары (Gagsprocket)', 'g/houses/05', 158, 119, 6.5, true, { door: 'n', labelBelow: true });
+named('Торговые товары (Ranik)', 'roofs/01', 151, 74, 7, true, { door: 's', labelBelow: true });
 // гавань
 named('Рыболовные снасти (Zizzek)', 'roofs/16', coastX(60) - 10, 61, 7, true, { door: 'e' });
-named('Контора пристани (Wharfmaster Dizzywig)', 'roofs/13', coastX(92) - 11, 93, 8, true, { door: 'e', labelBelow: true });
+named('Контора пристани (Wharfmaster Dizzywig)', 'roofs/16', coastX(92) - 11, 93, 8, true, { door: 'e', labelBelow: true });
 for (const [y, n] of [
   [100, 'Склад'],
   [108, 'Склад'],
   [72, 'Склад'],
 ]) {
-  named(n, 'roofs/15', coastX(y) - 13, y, 11, true, { door: 'e', size: 24 });
+  named(n, 'roofs/15', coastX(y) - 13, y, 11, true, { door: 'e', size: 30 });
 }
 // мастерские на юге
 named('Мастерская Wrenix (лаборатория)', 'g/houses/04', 124, 118, 8, true, { door: 'n', labelBelow: true });
@@ -580,7 +593,7 @@ named('Гоблинская инженерия (Vazario)', 'g/houses/06', 147, 1
 named('Башня чернокнижников', 'roofs/14', 30, 23, 9, false, { door: 's', labelBelow: true });
 named('Птичник (Bragok)', 'roofs/12', 128, 13, 7, false, { door: 's', labelBelow: true });
 named('Дом смотрителя Газлоу', 'roofs/03', 150, 38, 12, true, { door: 's' });
-named('Казарма громил', 'roofs/13', 22, 95, 11, true, { door: 'n', labelBelow: true });
+named('Казарма громил', 'roofs/15', 22, 95, 12, true, { door: 'n', labelBelow: true });
 named('Контора «Торговой компании» (Venture Co.)', 'roofs/09', 96, 128, 9, true, { door: 'n', labelBelow: true });
 // таверны сверх «Сломанного киля» (по логике порта)
 named('Портовый кабак', 'roofs/01', coastX(118) - 12, 119, 10, true, { door: 'e', labelBelow: true });
@@ -607,7 +620,7 @@ named('Харчевня у западных ворот', 'roofs/01', 36, 74, 9, 
   );
   BUSY.push([x - 4, y - 4, x + 8, y + 4]);
   ship(x - 3, y, 12, 4.2, null);
-  label('Верфь', x + 2, y - 5.5, 'note', { size: 20 });
+  TAGS.push({ text: 'Верфь', q: [x - 4, y - 4, x + 8, y + 4], size: 30 });
   NAMED.push('Верфь');
 }
 // кладбище у западного выезда (к Перекресткам): ограда, надгробия
@@ -621,7 +634,7 @@ named('Харчевня у западных ворот', 'roofs/01', 36, 74, 9, 
       [q[2], q[3]],
       [q[0], q[3]],
     ],
-    { kind: 'floor', fill: '#8b7656', stroke: 'none', sw: 0, pat: 'tx_gnd_dirt', smooth: false, op: 0.8 }
+    { kind: 'floor', fill: '#8b7656', stroke: 'none', sw: 0, pat: 'tx_gnd_dirt', smooth: false }
   );
   LW.items.push({
     id: uid(),
@@ -637,12 +650,18 @@ named('Харчевня у западных ворот', 'roofs/01', 36, 74, 9, 
         ar: 0.7,
         rot: rr(-8, 8),
       });
-  label('Кладбище', (q[0] + q[2]) / 2, q[1] - 1, 'note', { size: 20 });
+  TAGS.push({ text: 'Кладбище', q, size: 30 });
   NAMED.push('Кладбище');
 }
 
+// место под свалку металлолома (восточнее южной дороги) — дома его обходят
+const YARD = [127, 139, 153, 151];
+BUSY.push(YARD);
 // ======================= ЖИЛЫЕ КВАРТАЛЫ =======================
-const RES = ['roofs/01', 'roofs/01', 'roofs/02', 'roofs/03', 'roofs/09', 'roofs/13', 'roofs/01', 'roofs/11', 'roofs/16'];
+// жилые дома: красная черепица (как в Кабестане на скриншоте), дощатые сараи и склады; гоблинские мастерские-машины
+// (картинки набора «Гоблины» малы — 60–90 пикселей, поэтому ставятся небольшими, до 4,5 клетки)
+const RES = ['roofs/01', 'roofs/01', 'roofs/01', 'roofs/02', 'roofs/03', 'roofs/03', 'roofs/16', 'roofs/16', 'roofs/15', 'roofs/09'];
+const HUTS = ['g/houses/02', 'g/houses/03', 'g/houses/04', 'g/houses/05', 'g/houses/06'];
 let homes = 0;
 function rowAlong(pts, side, every = 1) {
   for (let i = 1; i < pts.length; i++) {
@@ -656,13 +675,14 @@ function rowAlong(pts, side, every = 1) {
       nx = -uy * side,
       ny = ux * side,
       horiz = Math.abs(dx) >= Math.abs(dy);
-    for (let t = 2; t < L - 2; t += rr(7.5, 10) * every) {
-      const roof = pick(RES),
-        long = rr(5.5, 8),
+    for (let t = 1.5; t < L - 1.5; t += rr(6, 8.5) * every) {
+      const hut = R() < 0.14,
+        roof = hut ? pick(HUTS) : pick(RES),
+        long = hut ? rr(3.6, 4.5) : roof === 'roofs/15' ? rr(7, 9) : rr(5, 7.5),
         off = 1.5 + (horiz ? long / arOf(roof) / 2 : long / 2 / (arOf(roof) >= 1 ? arOf(roof) : 1)) + rr(0.6, 1.6),
         cx = a[0] + ux * t + nx * (off + 0.8),
         cy = a[1] + uy * t + ny * (off + 0.8);
-      if (house(roof, cx, cy, long, horiz, { pad: 0.9 })) homes++;
+      if (house(roof, cx, cy, long, horiz, { pad: 0.6, jit: rr(-4, 4) })) homes++;
     }
   }
 }
@@ -678,14 +698,15 @@ for (const r of ROADS.slice()) {
   }
 }
 // второй ряд домов за первым: россыпь по склонам
-for (let k = 0, tries = 0; k < 120 && tries < 6000; tries++) {
+for (let k = 0, tries = 0; k < 170 && tries < 9000; tries++) {
   const x = rr(16, 165),
     y = rr(26, 136),
     g = roadGap([x, y]);
-  if (g < 4 || g > 14) continue;
-  const roof = pick(RES),
-    long = rr(5, 7.5);
-  if (house(roof, x, y, long, R() < 0.6, { pad: 1.1 })) {
+  if (g < 3 || g > 13) continue;
+  const hut = R() < 0.18,
+    roof = hut ? pick(HUTS) : pick(RES),
+    long = hut ? rr(3.6, 4.5) : rr(4.8, 7);
+  if (house(roof, x, y, long, R() < 0.6, { pad: 0.7, jit: rr(-6, 6) })) {
     homes++;
     k++;
   }
@@ -757,7 +778,7 @@ asset(NT('camp/06'), coastX(76) - 9, 77, 3.4, { ar: 256 / 194 });
 asset(NT('camp/06'), 160, 80.5, 3.4, { ar: 256 / 194, rot: 180 });
 // «кран» у главного причала: в наборе нет — место отмечено гоблинской машиной
 asset(GT('roads/03'), coastX(84) + 2, 80.5, 3.2, { ar: 53 / 48 });
-label('Кран', coastX(84) + 2, 78.4, 'note', { size: 22 });
+TAGS.push({ text: 'Кран', q: [coastX(84) + 0.4, 79, coastX(84) + 3.6, 82], size: 30 });
 // фонари вдоль главной дороги, набережной и на площади
 const lamp = (x, y) => asset('lights/goblin/lamppost.webp', x, y, 1, { pid: 'light-lamppost' });
 for (const [x, y] of [
@@ -793,6 +814,67 @@ function scatter(list, n, size, zone) {
     k++;
   }
 }
+// гоблинский хлам: у мастерских-машин — бочки, ящики, генераторы, верстаки; по улицам — бочки и ящики; свалка на юге
+const GP = {
+  altar: [370, 376],
+  anvil: [348, 376],
+  barrel: [270, 370],
+  crate: [306, 378],
+  chest: [344, 284],
+  workbench: [362, 372],
+  console: [402, 364],
+  stove: [356, 356],
+  cauldron: [320, 364],
+  capsule: [296, 374],
+  sack: [296, 336],
+};
+function junk(name, x, y, size) {
+  const [w, h] = GP[name];
+  if (!free(x, y, size * 0.45)) return false;
+  asset(`props/goblin/${name}.webp`, x, y, size, { ar: w / h, rot: rr(-25, 25) });
+  BUSY.push([x - size * 0.4, y - size * 0.4, x + size * 0.4, y + size * 0.4]);
+  return true;
+}
+const JUNK = ['barrel', 'barrel', 'crate', 'crate', 'altar', 'workbench', 'anvil', 'stove', 'cauldron', 'capsule', 'sack', 'chest'];
+let junkN = 0;
+for (const B of BUILT.filter(B => B.roof.startsWith('g/'))) {
+  const [x1, y1, x2, y2] = B.q;
+  for (let k = 0, t = 0; k < 3 && t < 30; t++) {
+    const side = Math.floor(R() * 4),
+      x = side < 2 ? rr(x1, x2) : side === 2 ? x1 - rr(0.8, 1.6) : x2 + rr(0.8, 1.6),
+      y = side >= 2 ? rr(y1, y2) : side === 0 ? y1 - rr(0.8, 1.6) : y2 + rr(0.8, 1.6);
+    if (junk(pick(JUNK), x, y, rr(1, 1.5))) (k++, junkN++);
+  }
+}
+for (let k = 0, t = 0; k < 70 && t < 3000; t++) {
+  const x = rr(20, 175),
+    y = rr(20, 150),
+    g = roadGap([x, y]);
+  if (g < 2 || g > 3.2) continue;
+  if (junk(pick(['barrel', 'barrel', 'crate', 'crate', 'sack', 'chest']), x, y, rr(0.9, 1.2))) (k++, junkN++);
+}
+// свалка металлолома (по логике города инженеров): утоптанная площадка, кучи хлама, частокол
+{
+  const q = YARD;
+  BUSY.splice(BUSY.indexOf(YARD), 1);
+  area(blob((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 12.5, 5.6, 16, 0.12), {
+    kind: 'floor',
+    fill: '#8a6a48',
+    stroke: 'none',
+    sw: 0,
+    pat: 'tx_gnd_dirt',
+    op: 0.9,
+  });
+  for (let k = 0, t = 0; k < 40 && t < 900; t++) {
+    const a = R() * Math.PI * 2,
+      r = Math.sqrt(R()),
+      x = (q[0] + q[2]) / 2 + Math.cos(a) * r * 11,
+      y = (q[1] + q[3]) / 2 + Math.sin(a) * r * 5.2;
+    if (junk(pick(JUNK), x, y, rr(1.4, 2.2))) (k++, junkN++);
+  }
+  TAGS.push({ text: 'Свалка металлолома', q, size: 36 });
+  NAMED.push('Свалка металлолома');
+}
 const anywhere = () => [rr(2, 200), rr(2, 158)];
 const nearCoast = () => {
   const y = rr(2, 158);
@@ -804,23 +886,109 @@ scatter(['trees/11', 'trees/11', 'trees/09', 'trees/14'], 220, 1.3, anywhere);
 scatter(['terrain/01', 'terrain/02', 'terrain/02'], 60, 1.6, () => (R() < 0.5 ? [rr(2, 170), rr(2, 22)] : [rr(2, 170), rr(140, 158)]));
 
 // ======================= ПОДПИСИ =======================
+// подписи зданий: место рядом со зданием (под ним, над ним, справа, слева, дальше), где надпись не ложится на другие надписи
+// и как можно меньше закрывает крыши соседей
+const LBOX = [];
+const tw = (text, size) => (text.length * size * 0.55) / C + 0.6,
+  th = size => (size * 1.3) / C;
+const inter = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+function placeTag(t) {
+  const { text, q, size } = t,
+    w = tw(text, size),
+    h = th(size),
+    cx = (q[0] + q[2]) / 2,
+    cy = (q[1] + q[3]) / 2,
+    C0 = [
+      [cx, q[3] + h / 2 + 0.25],
+      [cx, q[1] - h / 2 - 0.25],
+      [q[2] + w / 2 + 0.4, cy],
+      [q[0] - w / 2 - 0.4, cy],
+      [cx, q[3] + h * 1.6],
+      [cx, q[1] - h * 1.6],
+      [cx + w / 3, q[3] + h / 2 + 0.25],
+      [cx - w / 3, q[3] + h / 2 + 0.25],
+      [cx + w / 3, q[1] - h / 2 - 0.25],
+      [cx - w / 3, q[1] - h / 2 - 0.25],
+      [cx, cy],
+    ];
+  if (!t.below) C0.unshift(C0.splice(1, 1)[0]);
+  let best = null;
+  C0.forEach(([x, y], i) => {
+    const b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+    if (b[0] < 0.5 || b[1] < 0.5 || b[2] > W - 0.5 || b[3] > H - 0.5) return;
+    const lab = LBOX.reduce((s, r) => s + inter(b, [r[0] - 0.3, r[1] - 0.2, r[2] + 0.3, r[3] + 0.2]), 0),
+      bld = BUILT.reduce((s, B) => s + (B.q === q ? 0 : inter(b, B.q)), 0),
+      own = inter(b, q),
+      score = lab * 100 + bld * 4 + own * 2 + i * 0.3;
+    if (!best || score < best.score) best = { x, y, b, score };
+  });
+  LBOX.push(best.b);
+  label(text, best.x, best.y, 'note', { size });
+}
+for (const t of TAGS.sort((a, b) => b.size - a.size)) placeTag(t);
 label('Кабестан', 60, 6, 'title', { size: 96 });
 label('Гавань', coastX(84) + 40, 96, 'water', { size: 44 });
 label('Великое море', 225, 30, 'water', { size: 40, rot: 90 });
-label('Площадь', plaza[0], plaza[1] + 13.5, 'place', { size: 26 });
-label('К Перекресткам', 8, 88.5, 'place', { size: 22 });
-label('Верхний город', 68, 33, 'region', { size: 34 });
-label('Мастерские', 136, 127, 'region', { size: 30 });
-label('Нижний город', 52, 112, 'region', { size: 30 });
-label('Порт', 164, 117, 'region', { size: 34 });
+label('Площадь', plaza[0], plaza[1] + 13.5, 'place', { size: 30 });
+label('К Перекресткам', 8, 88.5, 'place', { size: 28 });
+// районы: подписи — ссылки на подробные карты районов (вложенные карты: «+» на столе)
+const DISTRICTS = [
+  { id: 'kabestan-port', name: 'Кабестан: площадь и гавань', tag: 'Порт', at: [176, 118], box: [96, 50, 200, 116] },
+  { id: 'kabestan-up', name: 'Кабестан: Верхний город', tag: 'Верхний город', at: [68, 33], box: [10, 6, 114, 72] },
+  { id: 'kabestan-low', name: 'Кабестан: Нижний город и западные ворота', tag: 'Нижний город', at: [52, 112], box: [0, 60, 104, 126] },
+  { id: 'kabestan-work', name: 'Кабестан: мастерские и южный берег', tag: 'Мастерские', at: [136, 128], box: [96, 94, 200, 160] },
+];
+for (const d of DISTRICTS) label(d.tag, d.at[0], d.at[1], 'region', { size: 40, child: d.id });
 // линейка масштаба и роза ветров
 LL.items.push({ id: uid(), t: 'scale', x: 12 * C, y: 155 * C, cells: 20 });
 LL.items.push({ id: uid(), t: 'compass', x: 228 * C, y: 145 * C, size: 260, style: 'star', rot: 0 });
 
+// ======================= КАРТЫ РАЙОНОВ =======================
+// стол берет картинку не больше 8000 px: весь город — 33 px на клетку; район 104 × 66 клеток — 70 px на клетку (как у обычной
+// боевой карты), поэтому районы — отдельные карты с той же застройкой, вложенные в карту города
+const shiftPts = (pts, dx, dy) => pts.map(p => [Math.round((p[0] - dx) * 10) / 10, Math.round((p[1] - dy) * 10) / 10]);
+function district(d) {
+  const [x0, y0, x1, y1] = d.box,
+    dx = x0 * C,
+    dy = y0 * C,
+    w = (x1 - x0) * C,
+    h = (y1 - y0) * C,
+    inBox = it => {
+      if (it.pts) {
+        const xs = it.pts.map(p => p[0] - dx),
+          ys = it.pts.map(p => p[1] - dy);
+        return Math.max(...xs) > 0 && Math.min(...xs) < w && Math.max(...ys) > 0 && Math.min(...ys) < h;
+      }
+      const r = (it.size || C) * 0.7 + (it.t === 'label' ? String(it.text).length * (it.size || 20) * 0.3 : 0);
+      return it.x - dx > -r && it.x - dx < w + r && it.y - dy > -r && it.y - dy < h + r;
+    };
+  const layers = map.layers.map(L => ({
+    ...L,
+    id: L.id + '-' + d.id.slice(9),
+    items: L.items
+      .filter(it => !['scale', 'compass'].includes(it.t) && !(it.t === 'label' && (it.kind === 'title' || it.child)))
+      .filter(inBox)
+      .map(it => {
+        const n = { ...it, id: it.id + d.id.slice(9) };
+        if (n.pts) n.pts = shiftPts(n.pts, dx, dy);
+        else {
+          n.x = Math.round(n.x - dx);
+          n.y = Math.round(n.y - dy);
+        }
+        return n;
+      }),
+  }));
+  const L = layers[layers.length - 1];
+  L.items.push({ id: uid(), t: 'label', text: d.name, kind: 'region', x: Math.round(w / 2), y: Math.round(C * 2), size: 44 });
+  L.items.push({ id: uid(), t: 'scale', x: Math.round(C * 3), y: Math.round(h - C * 2.5), cells: 10 });
+  return { ...map, id: d.id, name: d.name, w, h, parent: map.id, layers, active: layers[1].id };
+}
+const MAPS = [map, ...DISTRICTS.map(district)];
+
 // ---------- выход ----------
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify(map));
+fs.writeFileSync(OUT, JSON.stringify({ maps: MAPS }));
 const cnt = t => map.layers.flatMap(L => L.items).filter(x => x.t === t).length;
 console.log(
-  `${OUT}\n${W}×${H} клеток (${W * 1.5}×${H * 1.5} м), домов всего ${BUILT.length} (жилых ${homes}), с названиями ${NAMED.length}, картинок ${cnt('asset')}, областей ${cnt('area')}, дверей ${cnt('door')}, ${(fs.statSync(OUT).size / 1024).toFixed(0)} КБ`
+  `${OUT}\n${W}×${H} клеток (${W * 1.5}×${H * 1.5} м), домов всего ${BUILT.length} (жилых ${homes}), с названиями ${NAMED.length}, картинок ${cnt('asset')}, областей ${cnt('area')}, дверей ${cnt('door')}; карт районов ${DISTRICTS.length}, ${(fs.statSync(OUT).size / 1024).toFixed(0)} КБ`
 );

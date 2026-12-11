@@ -38,4 +38,8 @@ tools/tests/c1/
 
 # карта Кабестана целиком (80 МБ) и снимки проверки rtc1 — собираются заново (design/maps/kabestan/README.md)
 design/maps/kabestan/kabestan-full.png
+design/maps/kabestan/kabestan-port.png
+design/maps/kabestan/kabestan-up.png
+design/maps/kabestan/kabestan-low.png
+design/maps/kabestan/kabestan-work.png
 tools/tests/rtc1/
