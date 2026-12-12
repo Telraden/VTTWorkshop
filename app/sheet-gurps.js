@@ -18,6 +18,7 @@ import {
   toastUndo,
   askOk,
   ok3,
+  escLayer,
 } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
@@ -170,7 +171,7 @@ const GSheet = (() => {
       )
       .join(
         ''
-      )}<div class="row gap g-res-add"><label class="f sm">Название<input data-gresn placeholder="Например, Мана" maxlength="30"></label><label class="f sm g-res-m">Максимум<input type="number" data-gresm placeholder="20"></label><label class="f sm g-res-th">Пороги<input data-gresth placeholder="0: пусто; 3: мало"></label><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
+      )}<div class="row gap g-res-add"><label class="f sm">Название<input data-gresn placeholder="Например, Мана" maxlength="30"></label><label class="f sm g-res-m">Максимум<input type="number" data-gresm placeholder="20"></label><label class="f sm g-res-th">Пороги<input data-gresth placeholder="0: нет сил; 3: мало"></label><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
   // направленное заклинание: эффект на столе при успешном броске (spell-fx.js)
   const spFx = s => {
     const AS = G$.AvSchools,
@@ -211,11 +212,15 @@ const GSheet = (() => {
   const ovBlock = c =>
     `<details class="g-ovr"${(c.over || []).length ? ' open' : ''}><summary>Свои значения производных${(c.over || []).length ? ` <small class="muted">· изменено вручную: ${c.over.length}</small>` : ''}</summary><div class="row gap wrap">${OVR.map(
       ([k, n]) =>
-        `<label class="f${(c.over || []).includes(k) ? ' on' : ''}" title="Свое значение вместо расчета: на очки не влияет. Пусто — по правилам.">${n}<input type="number" step="${k === 'bs' ? '0.25' : '1'}" data-gov="${k}" value="${(D.over || {})[k] ?? ''}" placeholder="по правилам: ${String(c[k]).replace('.', ',')}"></label>`
+        `<label class="f${(c.over || []).includes(k) ? ' on' : ''}" title="Свое значение вместо расчета: на очки не влияет. Оставь поле пустым, чтобы считать по правилам.">${n}<input type="number" step="${k === 'bs' ? '0.25' : '1'}" data-gov="${k}" value="${(D.over || {})[k] ?? ''}" placeholder="по правилам: ${String(c[k]).replace('.', ',')}"></label>`
     ).join('')}<button type="button" class="btn ghost sm" data-govreset="1">Сбросить все</button></div></details>`;
-  // вид навыка по меткам библиотеки GCS (первое совпадение по порядку); универсальные («Наука!») — отдельно
+  // вид навыка по меткам библиотеки GCS (первое совпадение по порядку); универсальные («Наука!») — отдельно.
+  // У навыка из шаблона класса АвПП и из файла gmentor своих меток нет (только «Класс: …») — метки берутся у записи библиотеки
+  // с тем же английским названием (Broadsword → Combat, Melee Combat, Weapon)
   const SK_CATS = [
     ['Универсальные', s => /!\s*$/.test(s.name || '')],
+    ['Ближний бой', t => /melee combat/i.test(t)],
+    ['Стрелковое и метательное', t => /ranged combat/i.test(t)],
     ['Боевые', t => /combat|weapon|martial/i.test(t)],
     ['Магия и оккультное', t => /magic|occult|esoteric|alchemy/i.test(t)],
     ['Медицина', t => /medical/i.test(t)],
@@ -223,17 +228,42 @@ const GSheet = (() => {
     ['Социальные', t => /social(?! sciences)|business|police/i.test(t)],
     ['Улица и тайное', t => /criminal|street|spy/i.test(t)],
     ['Транспорт', t => /vehicle/i.test(t)],
-    ['Ремесло и техника', t => /repair|maint|craft|design|invention|engineer/i.test(t)],
+    ['Ремесло и техника', t => /repair|maint|craft|design|invention|engineer|professional|профессия/i.test(t)],
     ['Искусство', t => /arts|entertainment/i.test(t)],
     ['Природа и выживание', t => /outdoor|exploration|animal|plant/i.test(t)],
     ['Знания', t => /knowledge|science|scholarly|humanities|technical/i.test(t)],
     ['Военное дело', t => /military/i.test(t)],
     ['Бытовые', t => /everyman/i.test(t)],
   ];
-  const skCat = s => {
-    const t = (s.tags || []).join(' | ');
+  // английское название записи без уточнения в скобках: «Theology (Light)» → Theology
+  const skKey = v =>
+    String(v || '')
+      .replace(/\s*\(.*\)\s*$/, '')
+      .trim()
+      .toLowerCase();
+  const skLibTags = new WeakMap();
+  const libTagsOf = s => {
+    const lib = (S && S.lib && S.lib.skills) || [];
+    let M = skLibTags.get(lib);
+    if (!M) {
+      M = new Map();
+      for (const x of lib) for (const k of [x.name, x.en]) if (k && (x.tags || []).length && !M.has(skKey(k))) M.set(skKey(k), x.tags);
+      skLibTags.set(lib, M);
+    }
+    return M.get(skKey(s.en)) || M.get(skKey(s.name)) || M.get(skKey(s.ru)) || [];
+  };
+  // метание (Throwing, «Метание …») — стрелковое, хотя у навыка оружия сеттинга метки только Combat и Weapon
+  const catOf = (s, T) => {
+    const t = T.join(' | ');
+    if (/throwing|метани/i.test((s.en || '') + ' ' + (s.name || '')) && /combat|weapon/i.test(t)) return 'Стрелковое и метательное';
     for (const [n, f] of SK_CATS) if (n === 'Универсальные' ? f(s) : f(t)) return n;
     return 'Прочее';
+  };
+  const skCat = s => {
+    const own = (s.tags || []).filter(x => !/^(Раса|Класс): /.test(x)),
+      c = catOf(s, own);
+    // «Боевые» по своим меткам уточняется по библиотеке: ближний бой или стрелковое
+    return c === 'Прочее' || c === 'Боевые' ? catOf(s, [...own, ...libTagsOf(s)]) : c;
   };
   // вид инвентаря (хранится у персонажа): вкладка, размер надписей s|m|l, число столбцов 1–3
   // убрать предмет: обвесы уходят с ним, содержимое контейнера перекладывается туда, где лежал контейнер
@@ -290,19 +320,6 @@ const GSheet = (() => {
     const L = D.equip || [],
       worn = L.filter(x => G.eqx(x).dr && !x.disabled && !x.destroyed && Inv.carried(L, x, 'equipped') && Inv.worn(L, x)),
       ruE = x => G.ruName(S, 'e', x) || x.name,
-      PARTS = [
-        ['skull', 'Череп'],
-        ['face', 'Лицо'],
-        ['eye', 'Глаза'],
-        ['neck', 'Шея'],
-        ['torso', 'Торс'],
-        ['vitals', 'Органы'],
-        ['groin', 'Пах'],
-        ['arm', 'Руки'],
-        ['hand', 'Кисти'],
-        ['leg', 'Ноги'],
-        ['foot', 'Ступни'],
-      ],
       TY = [
         ['cr', 'дроб.'],
         ['cut', 'реж.'],
@@ -320,8 +337,12 @@ const GSheet = (() => {
         tox: 'ядовитого',
         fat: 'утомляющего',
       };
-    const tiles = PARTS.map(([gl, n]) => {
-      const sk = gl === 'skull' ? 2 : 0,
+    // плитки — по частям тела куклы брони (DOLL_ZONES): крупно — главная часть, мелко — входящие в нее, если СП другое
+    const SUB = { face: 'лицо', eye: 'глаза', vitals: 'органы' },
+      drOf = g => G.drGcs(D, g, '') + (g === 'skull' ? 2 : 0);
+    const tiles = DOLL_ZONES.map(([P, n]) => {
+      const gl = P[0],
+        sk = gl === 'skull' ? 2 : 0,
         v = G.drGcs(D, gl, '') + sk,
         grp = {};
       TY.forEach(([t, nm]) => {
@@ -369,8 +390,13 @@ const GSheet = (() => {
           ...(alt ? ['', ...perType] : []),
         ].join('\n');
       // крупно — итоговое СП (против любого урона), ниже — каждый вид урона отдельно, если где-то отличается
-      const byT = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + sk]);
-      return HTM`<div class="g-drt-i${v || alt ? ' on' : ''}" data-tip="${esc(tip)}" tabindex="0"><small>${n}</small><b>${v}</b>${
+      const byT = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + sk]),
+        sub = P.slice(1)
+          .map(g => [SUB[g] || g, drOf(g)])
+          .filter(([, x]) => x !== v)
+          .map(([nm, x]) => nm + ' ' + x)
+          .join(', ');
+      return HTM`<div class="g-drt-i${v || alt || sub ? ' on' : ''}" data-tip="${esc(sub ? tip + '\n' + sub : tip)}" tabindex="0"><small>${n}</small><b>${v}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${
         alt
           ? `<span class="g-drt-ty">${byT.map(([nm, x]) => `<span${x !== v ? ' class="up"' : ''}>${nm} <b>${x}</b></span>`).join('')}</span>`
           : ''
@@ -384,6 +410,99 @@ const GSheet = (() => {
     !blank && !ED() && phaseNow() === 'play' && P.left < 0
       ? ` <button type="button" class="btn sm g-need" data-gneed="${-P.left}" title="Прокачка тратит заработанные очки: добавить недостающие в журнал выдач">Не хватает ${-P.left}: добавить в «Заработано»</button>`
       : '';
+  // строки раскладки очков — одни для блока «Очки» (печать, правка) и для полосы очков в шапке листа.
+  // Черты расового шаблона — своей строкой: его недостатки снижают цену шаблона, а не идут в недостатки персонажа (B11)
+  const ptsRows = p => {
+    const V = p.view;
+    return [
+      ['Атрибуты', p.attrs],
+      ...(V.race || (D.traits || []).some(t => t.tpl === 'race')
+        ? [[`Раса${D.raceName ? ': ' + esc(D.raceName) : ''} (шаблон)`, V.race]]
+        : []),
+      ['Преимущества и перки', V.adv],
+      ['Недостатки', V.dis],
+      ['Причуды', V.quirk],
+      ['Навыки и техники', p.skills + p.tech],
+      ['Заклинания', p.spells],
+    ];
+  };
+  // Полоса очков в шапке листа — на всех вкладках (решение автора 12.12.2026: покупать навыки и заклинания,
+  // не уходя на «Основу»). Вид: 'bar' — итоги, 'full' — итоги и раскладка, 'min' — один значок. Вид помнится.
+  const PTS_KEY = 'vtt:ptsBar';
+  const ptsMode = () => {
+    try {
+      const m = localStorage.getItem(PTS_KEY);
+      return ['bar', 'full', 'min'].includes(m) ? m : 'bar';
+    } catch (e) {
+      return 'bar';
+    }
+  };
+  const ptsSet = m => {
+    try {
+      localStorage.setItem(PTS_KEY, m);
+    } catch (e) {
+      /* сбой не мешает работе: вид останется до перерисовки */
+    }
+  };
+  function ptsBar(m) {
+    const p = calc().pts,
+      bad = p.left < 0 ? ' bad' : '',
+      n = (k, v, cls = '') => `<span class="sh-pts-n${cls}"><small>${k}</small> <b>${v}</b></span>`;
+    if (m === 'min')
+      return `<button type="button" class="sh-ptsmin${bad}" data-ptsv="bar" title="Показать полосу очков">Очки: <b>${p.left}</b> свободно</button>`;
+    const full = m === 'full';
+    return HTM`<div class="sh-pts" role="group" aria-label="Очки персонажа"><button type="button" class="sh-pts-sum" data-ptsv="${full ? 'bar' : 'full'}" aria-expanded="${full}" title="${
+      full ? 'Скрыть раскладку по разделам (Esc)' : 'Показать, на что потрачены очки'
+    }"><span class="sh-pts-ar" aria-hidden="true">▸</span><span class="sh-pts-t">Очки</span>${n('Потрачено', p.spent)}${n('Не потрачено', p.left, ' sh-pts-left' + bad)}${n(
+      'Стартовых',
+      p.start
+    )}${n('Заработано', p.earned)}</button>${needPts(p).replace('class="btn sm g-need"', 'class="btn sm g-need" data-fw="1"')}<button type="button" class="btn ghost sm" data-fw="1" data-gpts="1" title="Выдать заработанные очки">+ очки</button>\
+      <button type="button" class="sh-pts-x" data-ptsv="min" title="Свернуть полосу очков в значок" aria-label="Свернуть полосу очков">×</button></div>${
+        full
+          ? `<div class="sh-pts-d">${ptsRows(p)
+              .map(([k, v]) => `<span><small>${k}</small> <b>${v}</b></span>`)
+              .join('')}</div>`
+          : ''
+      }`;
+  }
+  // полоса очков в шапку листа (app.js после Quick.head); в режиме «Редактировать» шапки нет — там блок «Очки» на месте
+  let ptsDraw = null;
+  function ptsHead(el) {
+    if (blank || ED() || !D) return;
+    const w = document.createElement('div'),
+      draw = focus => {
+        const m = ptsMode();
+        w.className = 'sh-ptsw sh-pts-' + m;
+        w.innerHTML = ptsBar(m);
+        if (focus) {
+          const f = w.querySelector('[data-ptsv]');
+          if (f) f.focus();
+        }
+      };
+    draw();
+    ptsDraw = draw;
+    w.addEventListener('click', e => {
+      const b = e.target.closest('[data-ptsv]');
+      if (!b) return;
+      e.stopPropagation();
+      ptsSet(b.dataset.ptsv);
+      draw(true);
+    });
+    el.classList.add('sh-haspts');
+    el.append(w);
+  }
+  // Esc сворачивает раскладку очков — только если ни одно окно Esc не взяло
+  escLayer(
+    () => document.querySelector('.sh-ptsw.sh-pts-full'),
+    () => {
+      ptsSet('bar');
+      if (ptsDraw) ptsDraw(true);
+    },
+    { low: true }
+  );
+  // полоса очков вместо блока «Очки» и строки очков под именем: на экране листа (не в печати и не в правке)
+  let onScreen = false;
+  const ptsInHead = () => onScreen && !blank && !ED();
   function ptsFacts() {
     if (blank) return '<div class="fact"><b>Очки</b>—</div>';
     const P = calc().pts,
@@ -455,7 +574,7 @@ const GSheet = (() => {
                       })),
                 `<div class="fact" title="Технологический уровень (TL)"><b>ТУ</b>${D.tl ?? '—'}</div>`,
                 // очки под именем — только если в макете нет блока «Очки» (там те же числа и кнопка «+ очки»)
-                hasBlk('points') ? '' : ptsFacts(),
+                hasBlk('points') || ptsInHead() ? '' : ptsFacts(),
               ].join('')
         }\
         </div>\
@@ -560,22 +679,10 @@ const GSheet = (() => {
         ]
           .map(k => `<div class="row between"><span>${k}</span>${line('p_' + k, 'num')}</div>`)
           .join('')}</section>`;
-      const p = calc().pts,
-        V = p.view;
-      // черты расового шаблона — своей строкой: его недостатки снижают цену шаблона, а не идут в недостатки персонажа (B11)
-      return HTM`<section class="blk"><h3>Очки</h3><table class="g-pts">${[
-        ['Атрибуты', p.attrs],
-        ...(V.race || (D.traits || []).some(t => t.tpl === 'race')
-          ? [[`Раса${D.raceName ? ': ' + esc(D.raceName) : ''} (шаблон)`, V.race]]
-          : []),
-        ['Преимущества и перки', V.adv],
-        ['Недостатки', V.dis],
-        ['Причуды', V.quirk],
-        ['Навыки и техники', p.skills + p.tech],
-        ['Заклинания', p.spells],
-        ['Потрачено', p.spent],
-        ['Не потрачено', p.left],
-      ]
+      // на экране листа очки — в полосе шапки (на всех вкладках); пустой блок сетка не рисует
+      if (ptsInHead()) return '';
+      const p = calc().pts;
+      return HTM`<section class="blk"><h3>Очки</h3><table class="g-pts">${[...ptsRows(p), ['Потрачено', p.spent], ['Не потрачено', p.left]]
         .map(([k, v]) => `<tr><td>${k}</td><td class="${v < 0 && k === 'Не потрачено' ? 'bad' : ''}">${v}</td></tr>`)
         .join('')}\
         </table>\
@@ -661,7 +768,9 @@ const GSheet = (() => {
         }\
         </section>`;
     },
-    techniques: () => {
+    // hideEmpty (свойство блока в макете): пока у персонажа нет техник или заклинаний, блок пуст и сетка его убирает
+    techniques: it => {
+      if (!blank && ((it && it.p) || {}).hideEmpty && !(D.skills || []).some(s => s.tech)) return '';
       const c = blank ? null : calc(),
         L = blank ? [] : (D.skills || []).filter(s => s.tech);
       return HTM`<section class="blk g-tech${!blank && !L.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
@@ -694,7 +803,8 @@ const GSheet = (() => {
       }\
         </section>`;
     },
-    spells: () => {
+    spells: it => {
+      if (!blank && ((it && it.p) || {}).hideEmpty && !(D.spells || []).length) return '';
       const c = blank ? null : calc(),
         SC = G$.SpellCast,
         SF = (G.spellFilter = G.spellFilter || { q: '', col: '' });
@@ -800,7 +910,9 @@ const GSheet = (() => {
           <span>Блок</span>${line('block', 'num')}</div>${Array.from(
             { length: 5 },
             (_, i) => `<div class="row gap">${line('w_' + i)}${line('wd_' + i, 'num')}${line('ws_' + i, 'num')}</div>`
-          ).join('')}\
+          ).join('')}<div class="g-drt g-drt-b" title="СП по частям тела — как на кукле брони">${DOLL_ZONES.map(
+            ([P, n]) => `<div class="g-drt-i"><small>СП: ${n}</small>${line('dr_' + P[0], 'num')}</div>`
+          ).join('')}</div>\
           </section>`;
       const c = calc(),
         W = G.weapons(D, c);
@@ -1234,17 +1346,8 @@ const GSheet = (() => {
             .join('; ');
           return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${vs ? `<small class="ar-vs" title="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
         }).join('');
-        // слоты куклы: [части тела GCS, подпись, сторона, место бейджа СП на силуэте (x, y в единицах рисунка 200×360)]
-        const SLOTS = [
-            [['skull', 'face', 'eye'], 'Голова', 'l', [100, 26]],
-            [['neck'], 'Шея', 'r', [100, 58]],
-            [['torso', 'vitals'], 'Торс', 'r', [100, 110]],
-            [['arm'], 'Руки', 'l', [52, 118]],
-            [['hand'], 'Кисти', 'l', [30, 192]],
-            [['groin'], 'Пах', 'l', [100, 178]],
-            [['leg'], 'Ноги', 'r', [80, 250]],
-            [['foot'], 'Ступни', 'r', [76, 336]],
-          ],
+        // слоты куклы — общий список частей тела DOLL_ZONES (конец файла)
+        const SLOTS = DOLL_ZONES,
           drv = gl => G.drGcs(D, gl, '') + (gl === 'skull' ? 2 : 0),
           altTxt = gl => {
             const v = drv(gl),
@@ -1270,7 +1373,7 @@ const GSheet = (() => {
             return HTM`<div class="ar-slot${items.length ? ' on' : ''}${open ? ' open' : ''}" data-act="arslot" data-arslot="${k}" title="Нажми: снять или надеть другое" tabindex="0"><div class="ar-sh"><span>${n}</span><b title="СП">${main}</b></div>${
               other.length ? `<small class="muted">${other.map(([gl, v]) => `${NM[gl] || gl} ${v}`).join(', ')}</small>` : ''
             }${altTxt(P[0]) ? `<small class="ar-alt">${esc(altTxt(P[0]))}</small>` : ''}<div class="ar-it">${
-              items.length ? items.map(x => `<span>${esc(ruE(x))}</span>`).join('') : '<span class="muted">пусто</span>'
+              items.length ? items.map(x => `<span>${esc(ruE(x))}</span>`).join('') : '<span class="muted">Нажми, чтобы надеть</span>'
             }</div>${
               open
                 ? `<div class="ar-acts">${items
@@ -1306,17 +1409,12 @@ const GSheet = (() => {
           'armor',
           'Броня по частям тела',
           `надето: ${worn.length ? worn.map(x => esc(ruE(x))).join(', ') : 'ничего'}`,
-          `<details class="ar-dollw"${closed.has('armor-doll') ? '' : ' open'} data-gefold="armor-doll"><summary>Кукла персонажа</summary><div class="ar-sex seg" role="radiogroup" aria-label="Пол персонажа">${[
-            ['m', 'Мужчина'],
-            ['f', 'Женщина'],
-          ]
-            .map(
-              ([k, n]) =>
-                `<button type="button" role="radio" aria-checked="${G.genderOf(C) === k}" class="${G.genderOf(C) === k ? 'on' : ''}" data-gsex="${k}">${n}</button>`
-            )
-            .join(
-              ''
-            )}</div>${G.dollFormHtml(C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th title="Сопротивление повреждениям (DR); мелко — против отдельных видов урона">СП</th><th>Что дает</th></tr>${rows}</table></details>`,
+          `<details class="ar-dollw"${closed.has('armor-doll') ? '' : ' open'} data-gefold="armor-doll"><summary>Кукла персонажа</summary><p class="ar-sex muted small" data-dollsex="${G.genderOf(C)}">${
+            // кукла — по полу персонажа (при создании или в «Текстах» → «Личные данные»); переключателя здесь нет (решение автора 12.12.2026)
+            G.sexIn(C)
+              ? `Кукла по полу персонажа: ${G.sexIn(C) === 'f' ? 'женщина' : 'мужчина'}. Сменить пол — во вкладке «Тексты», «Личные данные».`
+              : 'Пол персонажа не указан: кукла мужская. Указать пол — во вкладке «Тексты», «Личные данные».'
+          }</p>${G.dollFormHtml(C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th title="Сопротивление повреждениям (DR); мелко — против отдельных видов урона">СП</th><th>Что дает</th></tr>${rows}</table></details>`,
           '',
           ' inv-armor',
           null
@@ -1480,6 +1578,12 @@ const GSheet = (() => {
       </ul>\
       </section>`;
   }
+  // черта шаблона расы или класса сеттинга (АвПП): убрать нельзя, только прокачать; нижний предел уровня — выданный шаблоном (lv0)
+  const tplFixed = t => !!(G.tplLocked && G.tplLocked(S, t));
+  const tplFloor = t => (t.lv0 !== undefined ? Number(t.lv0) || 0 : G.lv(t));
+  const LOCK_T = 'Черта расы или класса: убрать нельзя, можно только повысить уровень';
+  const LOCK_SVG =
+    '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>';
   function traitBlock(title, pred) {
     if (blank)
       return HTM`<section class="blk"><h3>${title}</h3>${Array.from(
@@ -1488,13 +1592,27 @@ const GSheet = (() => {
       ).join('')}\
         </section>`;
     const L = (D.traits || []).filter(pred),
-      // расовые черты — под заголовком расы (как контейнер расы в gmentor); своя группа черты важнее
-      hasRace = (D.traits || []).some(t => t.tpl === 'race'),
-      gk = t => t.group || (t.tpl === 'race' ? 'Раса' + (D.raceName ? ': ' + D.raceName : '') : hasRace ? 'Свои черты' : ''),
-      groups = [...new Set(L.map(gk))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'ru'));
+      // расовые черты — под заголовком расы (как контейнер расы в gmentor), классовые — под заголовком класса; своя группа черты важнее.
+      // Порядок: раса, класс, группы игрока по алфавиту, «Свои черты» и записи без группы
+      hasTpl = (D.traits || []).some(t => t.tpl === 'race' || t.tpl === 'class'),
+      clsName = t => ((t.tags || []).find(x => /^Класс: /.test(x)) || '').replace(/^Класс: /, ''),
+      gk = t =>
+        t.group ||
+        (t.tpl === 'race'
+          ? 'Раса' + (D.raceName ? ': ' + D.raceName : '')
+          : t.tpl === 'class'
+            ? 'Класс' + (clsName(t) ? ': ' + clsName(t) : '')
+            : hasTpl
+              ? 'Свои черты'
+              : ''),
+      rank = g => (/^Раса(:|$)/.test(g) ? 0 : /^Класс(:|$)/.test(g) ? 1 : g === 'Свои черты' ? 3 : g === '' ? 4 : 2),
+      groups = [...new Set(L.map(gk))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'ru'));
     const li = t => {
       const i = D.traits.indexOf(t),
-        lvd = t.can_level || t.points_per_level;
+        lvd = t.can_level || t.points_per_level,
+        // черта шаблона расы или класса сеттинга: не убирается, уровень — не ниже выданного шаблоном (решение автора 12.12.2026)
+        fix = tplFixed(t),
+        low = fix && G.lv(t) <= tplFloor(t);
       return HTM`<li data-grec="t|${i}" title="Правая кнопка — описание, модификаторы, имя, порядок">${
         ED()
           ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" title="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" title="Ниже">▼</button></span>`
@@ -1502,7 +1620,9 @@ const GSheet = (() => {
       }\
         <span data-tip="${esc(tipOf(t))}"${bkTip('t', t)}>${G.iconOf(S, 't', t)}${G.nameHtml(S, 't', t)}${
           lvd
-            ? HTM` <span class="stepper sm"><button type="button" data-gtl="${i}|-1" title="Уровень ниже">−</button><b>${G.lv(t)}</b>\
+            ? HTM` <span class="stepper sm"><button type="button" data-gtl="${i}|-1" title="${
+                low ? 'Ниже уровня, выданного расой или классом, нельзя' : 'Уровень ниже'
+              }"${low ? ' disabled' : ''}>−</button><b>${G.lv(t)}</b>\
               <button type="button" data-gtl="${i}|1" title="Уровень выше">+</button></span>`
             : ''
         }\
@@ -1524,7 +1644,11 @@ const GSheet = (() => {
             ? `<details class="g-td"><summary>описание</summary>${BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, G.descOf(S, t) ? `<p>${esc(G.descOf(S, t))}</p>` : '')}</details>`
             : ''
         }</span>\
-        <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b><button type="button" class="ib x g-del" data-gedel="traits|${i}" title="Убрать черту">×</button></li>`;
+        <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b>${
+          fix
+            ? `<span class="ib g-lock" role="img" aria-label="${LOCK_T}" title="${LOCK_T}">${LOCK_SVG}</span>`
+            : `<button type="button" class="ib x g-del" data-gedel="traits|${i}" title="Убрать черту">×</button>`
+        }</li>`;
     };
     // группа черт сворачивается щелчком по заголовку; что свернуто — помнится для этого персонажа (kv «ui-view», файл не меняется)
     const UIv = G$.UI || {},
@@ -1551,7 +1675,7 @@ const GSheet = (() => {
                 )
               )
               .join('')
-          : '<p class="muted empty">Пока пусто. Нажми «Добавить черту».</p>'
+          : '<p class="muted empty">Здесь появятся черты. Нажми «Добавить черту».</p>'
       }\
       </section>`;
   }
@@ -1579,7 +1703,10 @@ const GSheet = (() => {
       size: { w, h },
       csize: { w: cw, h: ch },
       frame: false,
-      render: () => B[id](),
+      ...(id === 'spells' || id === 'techniques'
+        ? { props: [{ k: 'hideEmpty', l: 'Не показывать, пока список пуст', t: 'check', d: false }] }
+        : {}),
+      render: it => B[id](it),
     })
   );
   // Калькулятор урона (GURPS Basic Set: множители типа урона — с. B379; части тела — B398–399; шок и тяжелая рана — B419–420)
@@ -1782,7 +1909,12 @@ const GSheet = (() => {
       curTab = c.lastTab || null;
       curFor = c.id;
     }
-    curTab = Tpl.render(root, t, ctx(), { tab: curTab });
+    onScreen = true;
+    try {
+      curTab = Tpl.render(root, t, ctx(), { tab: curTab });
+    } finally {
+      onScreen = false;
+    }
     sheetBg(root, c);
     // блок «Магазины» помнит, раскрыт ли он (перерисовка после выстрела или правки ЕЖ его не закрывает)
     if (!root._amOpen) {
@@ -1885,12 +2017,14 @@ const GSheet = (() => {
       if (b.dataset.gtl) {
         const [i, n] = b.dataset.gtl.split('|'),
           t = D.traits[i];
-        // шаблонная уровневая черта (Магичность, Запас сил…) повышается, но ниже уровня шаблона (lv0) не опускается
-        // ниже уровня из шаблона расы или класса — можно: запись отвязывается от шаблона (останется своей), правила только предупреждают
-        const nx = Math.max(1, G.lv(t) + Number(n));
-        if (G.tplLocked && G.tplLocked(S, t) && nx < (t.lv0 === undefined ? 1 : t.lv0)) {
-          G$.Soft && G$.Soft.unlink(t);
-          G$.Soft && G$.Soft.note(C, 'Ниже уровня из шаблона: черта отвязана от шаблона и осталась своей.');
+        // шаблонная уровневая черта (Магичность, Запас сил…) повышается, но ниже уровня из шаблона расы или класса (lv0) не опускается
+        // (решение автора 12.12.2026: черты расы и класса только прокачиваются)
+        if (!t) return;
+        let nx = Math.max(1, G.lv(t) + Number(n));
+        if (tplFixed(t)) {
+          if (t.lv0 === undefined) t.lv0 = G.lv(t);
+          if (nx < tplFloor(t)) return toast('Ниже уровня, выданного расой или классом, нельзя');
+          nx = Math.max(nx, tplFloor(t));
         }
         t.levels = nx;
         return save(true);
@@ -1968,15 +2102,15 @@ const GSheet = (() => {
       if (b.dataset.gedel) {
         const [k, i] = b.dataset.gedel.split('|');
         const x = D[k][i];
-        // черта шаблона расы или класса тоже убирается (с вопросом и откатом): при смене расы или класса она не вернется сама, если отвязана
-        const fromTpl = k === 'traits' && G.tplLocked && G.tplLocked(S, x);
         if (!x) return;
+        // черта шаблона расы или класса не убирается (решение автора 12.12.2026): меняется только вместе с расой или классом
+        if (k === 'traits' && tplFixed(x)) return toast('Черту расы или класса убрать нельзя: она меняется вместе с расой или классом');
         // без вопроса: убирается сразу, вернуть — кнопкой в сообщении или Ctrl+Z (история листа)
         const nm = (k === 'equip' && G.ruName(S, 'e', x)) || x.name;
         if (k === 'equip') dropItem(x);
         else D[k].splice(Number(i), 1);
         save(true);
-        toastUndo(`Убрано: «${nm}».${fromTpl ? ' Это черта шаблона расы или класса.' : ''}`, () => G$.undoChar && G$.undoChar(-1));
+        toastUndo(`Убрано: «${nm}».`, () => G$.undoChar && G$.undoChar(-1));
         return;
       }
       // продажа за полцены: одна штука; последняя — вместе с обвесами, содержимое контейнера остается у персонажа
@@ -2105,10 +2239,6 @@ const GSheet = (() => {
         return save(true);
       }
       if (G.Purse && G.Purse.click(b, S, C, save)) return;
-      if (b.dataset.gsex) {
-        G.setGender(C, b.dataset.gsex);
-        return save(true);
-      }
       if (b.dataset.gegrp) {
         const V = invView(),
           k = b.dataset.gegrp;
@@ -2407,7 +2537,7 @@ const GSheet = (() => {
       }
     };
   }
-  return { render, bind, ctx, B, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
+  return { render, bind, ctx, B, ptsHead, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
 export { GSheet };
@@ -2415,6 +2545,19 @@ export { GSheet };
 // точки отметок СП для картинок кукол (по расе и полу); нет файла — остаются точки нарисованного силуэта
 let DOLL_PTS = null;
 const DOLL_KEY = { skull: 'head', neck: 'neck', torso: 'torso', arm: 'arm', hand: 'hand', groin: 'groin', leg: 'leg', foot: 'foot' };
+// 8 частей тела куклы брони — одни для куклы, плиток СП в блоке «Защита и атаки» и бланка:
+// [части тела GCS (первая — главная), подпись, сторона куклы, место бейджа СП на силуэте (x, y в единицах рисунка 200×360)]
+const DOLL_ZONES = [
+  [['skull', 'face', 'eye'], 'Голова', 'l', [100, 26]],
+  [['neck'], 'Шея', 'r', [100, 58]],
+  [['torso', 'vitals'], 'Торс', 'r', [100, 110]],
+  [['arm'], 'Руки', 'l', [52, 118]],
+  [['hand'], 'Кисти', 'l', [30, 192]],
+  [['groin'], 'Пах', 'l', [100, 178]],
+  [['leg'], 'Ноги', 'r', [80, 250]],
+  [['foot'], 'Ступни', 'r', [76, 336]],
+];
+export { DOLL_ZONES };
 if (typeof fetch === 'function')
   fetch('assets/doll/points.json')
     .then(r => (r.ok ? r.json() : null))

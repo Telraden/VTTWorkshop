@@ -470,8 +470,8 @@ const tplSig = t =>
   );
 // новый макет по умолчанию вместо прежнего: тема и шрифт макета остаются, вкладки и блоки сохраняют свои id
 // (по названию вкладки и виду блока) — свернутые блоки, скрытые вкладки и последняя открытая вкладка не теряются
-function freshTpl(S, old) {
-  const n = defaultTpl(S, 'screen');
+function freshTpl(S, old, src) {
+  const n = src ? tplCopy(src) : defaultTpl(S, 'screen');
   if (!old) return n;
   for (const k of ['theme', 'font']) if (old[k] != null) n[k] = old[k];
   const ids = {};
@@ -496,11 +496,29 @@ function tplMigrate(c, S) {
   if (((S.prevTemplates || {}).screen || []).includes(tplSig(t))) c.tpl.screen = freshTpl(S, t);
   else t.v = ver;
 }
+// Остальные встроенные макеты (экран и печать): подписи прежних видов — S.prevTemplates.byId[id макета].
+// Нетронутая копия прежнего вида у персонажа получает новый вид того же макета (тема, шрифт и id блоков остаются);
+// измененная пользователем копия и макеты из «Моих» не трогаются. Сверка — раз на значение S.tplRev (у персонажа c.tplRev).
+function tplMigrateBuiltin(c, S) {
+  const by = (S.prevTemplates || {}).byId,
+    rev = Number(S.tplRev) || 0;
+  if (!by || !rev || (Number(c.tplRev) || 0) >= rev) return;
+  for (const k of ['screen', 'print']) {
+    const t = c.tpl[k];
+    if (!t) continue;
+    const sig = tplSig(t),
+      id = Object.keys(by).find(i => (by[i] || []).includes(sig)),
+      src = id && (S.templates || []).find(x => x.id === id);
+    if (src) c.tpl[k] = freshTpl(S, t, src);
+  }
+  c.tplRev = rev;
+}
 function ensureTpl(c, S) {
   c.tpl = c.tpl || {};
   for (const k of ['screen', 'print']) if (!c.tpl[k]) c.tpl[k] = defaultTpl(S, k);
   delete c.layout;
   tplMigrate(c, S);
+  tplMigrateBuiltin(c, S);
   // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
   const t = c.tpl.screen;
   if (t && !c.mig04) {
@@ -984,6 +1002,8 @@ async function charView0(v) {
           )
           .join('')}${pins.length ? '' : '<small class="muted">+ ярлык: перетащи кнопку листа</small>'}</span>`
       );
+      // полоса очков GURPS и АвПП — в шапке, на всех вкладках листа
+      if (SH(S).ptsHead) SH(S).ptsHead(el);
       $$('.sheet button.roll, .sheet button.btn', root).forEach(b => (b.draggable = true));
       el.addEventListener('click', ev => {
         // кнопка листа, вынесенная в шапку: нажатие отдается обработчику самого листа
