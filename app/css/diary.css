@@ -225,6 +225,105 @@ body[data-sheet='diary-c'] :is(input[type='checkbox'], input[type='radio']) {
   accent-color: var(--sh-accent);
 }
 
+/* ---------- рамки полей и кружки характеристик на листе (решение автора 12.12.2026) ---------- */
+body[data-sheet='diary-a'] #view .sheet :is(input[type='text'], input[type='number'], input:not([type]), select, textarea),
+body[data-sheet='diary-a'] #view .sheet button.roll:not(.g-at > .roll, .d-a > .roll),
+body[data-sheet='diary-a'] #view .sheet .pr-am:not(.d-a > .pr-am) {
+  border-style: solid;
+  border-width: 6px;
+  border-image: url('../assets/diary/a/frame.webp') 48 fill / 6px stretch;
+  border-radius: 0;
+}
+body[data-sheet='diary-a'] #view .sheet .d-a {
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('../assets/diary/a/frame.webp') 48 fill / 10px stretch;
+  border-radius: 0;
+}
+body[data-sheet='diary-a'] #view .sheet :is(.g-at > .roll, .d-a > .roll, .d-a > .pr-am) {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: url('../assets/diary/a/medallion.webp') center / contain no-repeat;
+  box-shadow: none;
+  color: var(--dy-med-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+body[data-sheet='diary-b'] #view .sheet :is(input[type='text'], input[type='number'], input:not([type]), select, textarea),
+body[data-sheet='diary-b'] #view .sheet button.roll:not(.g-at > .roll, .d-a > .roll),
+body[data-sheet='diary-b'] #view .sheet .pr-am:not(.d-a > .pr-am) {
+  border-style: solid;
+  border-width: 6px;
+  border-image: url('../assets/diary/b/frame.webp') 48 fill / 6px stretch;
+  border-radius: 0;
+}
+body[data-sheet='diary-b'] #view .sheet .d-a {
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('../assets/diary/b/frame.webp') 48 fill / 10px stretch;
+  border-radius: 0;
+}
+body[data-sheet='diary-b'] #view .sheet :is(.g-at > .roll, .d-a > .roll, .d-a > .pr-am) {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: url('../assets/diary/b/medallion.webp') center / contain no-repeat;
+  box-shadow: none;
+  color: var(--dy-med-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+body[data-sheet='diary-c'] #view .sheet :is(input[type='text'], input[type='number'], input:not([type]), select, textarea),
+body[data-sheet='diary-c'] #view .sheet button.roll:not(.g-at > .roll, .d-a > .roll),
+body[data-sheet='diary-c'] #view .sheet .pr-am:not(.d-a > .pr-am) {
+  border-style: solid;
+  border-width: 6px;
+  border-image: url('../assets/diary/c/frame.webp') 48 fill / 6px stretch;
+  border-radius: 0;
+}
+body[data-sheet='diary-c'] #view .sheet .d-a {
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('../assets/diary/c/frame.webp') 48 fill / 10px stretch;
+  border-radius: 0;
+}
+body[data-sheet='diary-c'] #view .sheet :is(.g-at > .roll, .d-a > .roll, .d-a > .pr-am) {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: url('../assets/diary/c/medallion.webp') center / contain no-repeat;
+  box-shadow: none;
+  color: var(--dy-med-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+@media (max-width: 600px) {
+  body[data-sheet^='diary-'] #view .sheet :is(.g-at > .roll, .d-a > .roll, .d-a > .pr-am) {
+    width: 3rem;
+    height: 3rem;
+    font-size: 1rem;
+  }
+}
+
 /* узкий экран: уголки мельче, ленточка не мешает кнопкам */
 @media (max-width: 600px) {
   :root[data-skin^='diary-'] body.mat .blk,

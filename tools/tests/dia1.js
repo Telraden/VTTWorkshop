@@ -107,6 +107,18 @@ const { chromium } = require('playwright');
           [sh.text, sh.text2, sh.text2p].map(x => x.toFixed(1)).join(' / ')
         );
         ok(`${tag} заголовок раздела на плашке`, sh.plate.includes(`assets/diary/${L}/header.webp`));
+        // рамки полей и кружки характеристик (решение автора 12.12.2026)
+        const kit = await p.evaluate(() => {
+          const at = document.querySelector('#view .sheet .g-at > .roll'),
+            fld = document.querySelector('#view .sheet button.roll:not(.g-at > .roll)');
+          return {
+            med: at ? getComputedStyle(at).backgroundImage : '',
+            medW: at ? at.getBoundingClientRect().width : 0,
+            frame: fld ? getComputedStyle(fld).borderImageSource : '',
+          };
+        });
+        ok(`${tag} атрибуты GURPS в кружках`, kit.med.includes(`assets/diary/${L}/medallion.webp`) && kit.medW >= 40, kit.medW);
+        ok(`${tag} поля листа в рамках`, kit.frame.includes(`assets/diary/${L}/frame.webp`), kit.frame.slice(0, 80));
         if (mode === 'dark') {
           const topCr = await p.evaluate(
             ([a, b]) => {
@@ -126,6 +138,29 @@ const { chromium } = require('playwright');
         await p.waitForTimeout(900);
         ok(`${tag} своя тема листа (Серебро) остается`, (await p.evaluate(() => document.body.dataset.sheet)) === 'silver');
       }
+    for (const sys of ['dnd2024', 'pf2e']) {
+      await p.evaluate(() => document.querySelector('#goHome').click());
+      await p.waitForTimeout(300);
+      await p.evaluate(() => document.querySelector('[data-pick="new"]').click());
+      await p.waitForTimeout(300);
+      await p.evaluate(s => document.querySelector(`[data-sysgo="${s}"]`).click(), sys);
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        delete state.char.wiz;
+        document.querySelector('#topAct [data-tab="sheet"]').click();
+      });
+      await p.waitForTimeout(900);
+      const d = await p.evaluate(() => {
+        const a = document.querySelector('#view .sheet .d-a'),
+          m = a && a.querySelector(':scope > .roll, :scope > .pr-am');
+        return { card: a ? getComputedStyle(a).borderImageSource : '', med: m ? getComputedStyle(m).backgroundImage : '' };
+      });
+      ok(
+        `${W} ${sys}: характеристики в кружках, карточки в рамках`,
+        /medallion\.webp/.test(d.med) && /frame\.webp/.test(d.card),
+        JSON.stringify(d).slice(0, 120)
+      );
+    }
     // другая раскраска снимает вид
     await p.evaluate(async () => {
       const m = await import('./u-themes.js');

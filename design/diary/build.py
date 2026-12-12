@@ -114,6 +114,33 @@ if __name__ == '__main__':
     Image.open(os.path.join(SRC, 'diary-A-stains-overlay-v2.webp')).save(os.path.join(OUT, 'A', 'stains.png'), optimize=True)
 
 
+# рамка поля «9 частей» для border-image: уголки field-square, кромки — ровный кусок между уголком и серединой
+# (украшение посередине кромки не растягивается), середина — внутренность рамки; уголок в файле FRAME_C px
+FRAME_C = 48
+
+
+def frame9(st, k=0.26, mid=12):
+    im = Image.open(os.path.join(OUT, st, 'kit', 'field-square.png')).convert('RGBA')
+    w, h = im.size
+    c = round(min(w, h) * k)
+    at = lambda n: round(c + (n - 2 * c) * 0.18)  # ровный участок кромки
+    o = Image.new('RGBA', (2 * c + mid, 2 * c + mid))
+    for (x, y) in ((0, 0), (w - c, 0), (0, h - c), (w - c, h - c)):
+        o.paste(im.crop((x, y, x + c, y + c)), (0 if x == 0 else c + mid, 0 if y == 0 else c + mid))
+    ex, ey = at(w), at(h)
+    o.paste(im.crop((ex, 0, ex + 2, c)).resize((mid, c)), (c, 0))
+    o.paste(im.crop((ex, h - c, ex + 2, h)).resize((mid, c)), (c, c + mid))
+    o.paste(im.crop((0, ey, c, ey + 2)).resize((c, mid)), (0, c))
+    o.paste(im.crop((w - c, ey, w, ey + 2)).resize((c, mid)), (c + mid, c))
+    cx, cy = w // 2, h // 2
+    o.paste(im.crop((cx - 2, cy - 2, cx + 2, cy + 2)).resize((mid, mid)), (c, c))
+    s = FRAME_C / c
+    o = o.resize((round(o.width * s), round(o.height * s)), Image.LANCZOS)
+    dst = os.path.join(OUT, st, 'kit', 'frame.png')
+    o.save(dst, optimize=True)
+    return dst
+
+
 # --- рабочие размеры для приложения: app/assets/diary/<a|b|c>/ (WebP) ---
 APP = os.path.join(HERE, '..', '..', 'app', 'assets', 'diary')
 APP_SIZES = {
@@ -121,7 +148,7 @@ APP_SIZES = {
     'decor/corner-tl.png': (160, None), 'decor/corner-tr.png': (160, None),
     'decor/corner-bl.png': (160, None), 'decor/corner-br.png': (160, None),
     'decor/ribbon.png': (None, 360), 'decor/tape.png': (300, None), 'decor/divider-long.png': (900, None),
-    'kit/header.png': (900, None), 'kit/check-on.png': (64, None), 'kit/check-off.png': (64, None),
+    'kit/header.png': (900, None), 'kit/frame.png': (None, None), 'kit/medallion.png': (160, None), 'kit/check-on.png': (64, None), 'kit/check-off.png': (64, None),
 }
 
 
@@ -145,5 +172,7 @@ def export_app():
 
 
 if __name__ == '__main__':
+    for st in 'ABC':
+        frame9(st)
     for p, n in export_app():
         print(os.path.relpath(p, APP), n // 1024, 'KB')

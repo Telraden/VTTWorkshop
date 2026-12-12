@@ -30,8 +30,9 @@
   --sh-danger: #b51c33; --sh-mana: #3352c8; --sh-success: #1b7a4a;
 }
 
-/* «Дневник» (решение автора 12.12.2026): бумажные листы; --dy-ink — текст на плашке заголовка; картинки — css/diary.css */
+/* «Дневник» (решение автора 12.12.2026): бумажные листы; --dy-ink — текст на плашке заголовка, --dy-med-ink — число в кружке характеристики; картинки — css/diary.css */
 [data-sheet='diary-a'] {
+  --dy-med-ink: #2a1a0b;
   --dy-ink: #f6e7c8;
   --sh-bg: #efd9ae;
   --sh-panel: #f6e6c6;
@@ -49,6 +50,7 @@
   --sh-success: #2f6b2a;
 }
 [data-sheet='diary-b'] {
+  --dy-med-ink: #eef6fc;
   --dy-ink: #e8f2fa;
   --sh-bg: #d3dee8;
   --sh-panel: #e3ebf2;
@@ -66,6 +68,7 @@
   --sh-success: #1d6b45;
 }
 [data-sheet='diary-c'] {
+  --dy-med-ink: #1d1f22;
   --dy-ink: #1d1f22;
   --sh-bg: #dcdad5;
   --sh-panel: #e8e6e1;
