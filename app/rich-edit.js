@@ -982,14 +982,20 @@ const FULL = [
   ['h2', 'Заголовок', 'Заголовок («## » в начале строки)'],
   ['ul', 'Список', 'Маркированный список («- » в начале строки)'],
 ];
-const bar = (o = {}) =>
-  `<div class="tx-tools rx-bar${o.cls ? ' ' + o.cls : ''}">${FULL.map(
-    ([k, l, t]) => `<button type="button" class="btn ghost sm" data-rxc="${k}" title="${esc(t)}">${l}</button>`
-  ).join(
-    ''
-  )}${btns(o.keys)}${o.link ? `<button type="button" class="btn ghost sm" data-rxc="link" title="Ссылка на страницу [[Название]]">[[Ссылка]]</button>` : ''}${
-    o.sec ? `<button type="button" class="btn ghost sm" data-rxc="sec" title="Игроки не видят этот блок">Секрет</button>` : ''
-  }</div>`;
+// o.h — уровень заголовка (h2 или h3), o.quote, o.img, o.link, o.sec, o.clear — дополнительные кнопки, o.keys — кнопки блоков
+const full = (o = {}) => {
+  const B = (k, l, t) => `<button type="button" class="btn ghost sm" data-rxc="${k}" title="${esc(t)}">${l}</button>`;
+  return [
+    ...FULL.map(([k, l, t]) => (k === 'h2' && o.h ? B(o.h, l, t.replace('## ', o.h === 'h3' ? '### ' : '## ')) : B(k, l, t))),
+    o.quote ? B('quote', 'Цитата', 'Цитата: абзац с отступом') : '',
+    btns(o.keys),
+    o.link ? B('link', '[[Ссылка]]', 'Ссылка на страницу [[Название]]') : '',
+    o.img ? B('img', 'Картинка в текст', 'Вставить картинку из файла') : '',
+    o.sec ? B('sec', 'Секрет', 'Игроки не видят этот блок') : '',
+    o.clear ? B('clear', 'Без формата', 'Убрать оформление абзаца') : '',
+  ].join('');
+};
+const bar = (o = {}) => `<div class="tx-tools rx-bar${o.cls ? ' ' + o.cls : ''}">${full(o)}</div>`;
 const HINT = 'Набери «/» в пустой строке — меню блоков: таблица, чек-лист, список, выноска.';
 
 // ---------- простой текст и Markdown ----------
@@ -1093,5 +1099,5 @@ function toMd(html, base = 0) {
     .trim();
 }
 
-const RichEdit = { cmd, btns, bar, HINT, fromText, plainOf, toMd, table: T, BLOCKS };
+const RichEdit = { cmd, btns, bar, full, HINT, fromText, plainOf, toMd, table: T, BLOCKS };
 export { RichEdit };

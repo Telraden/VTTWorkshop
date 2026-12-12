@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { HTM, esc, toast, uid, clone, askOk, roll3d6 } from './util.js';
+import { HTM, esc, toast, uid, clone, askOk, roll3d6, escLayer } from './util.js';
 import { dlgOpen, dlgClose } from './u-base.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
@@ -107,17 +107,15 @@ function closeDlg() {
   }
   OV = null;
 }
-document.addEventListener(
-  'keydown',
-  e => {
-    // пока открыт вопрос «Закрыть без сохранения?», Esc принадлежит ему
-    if (e.key === 'Escape' && OV && !OV._asking) {
-      e.stopPropagation();
-      if (OV._esc) return OV._esc();
-      OV._cancel && OV._cancel();
-    }
+// Esc — через общий разбор (escLayer); пока открыт вопрос «Закрыть без сохранения?» (окно .mdl), Esc принадлежит ему
+escLayer(
+  () => OV,
+  () => {
+    if (OV._asking) return false;
+    if (OV._esc) return void OV._esc();
+    OV._cancel && OV._cancel();
   },
-  true
+  { stop: true }
 );
 // rec — запись персонажа; isNew — только что взята из библиотеки (отмена ее убирает)
 // big — полное окно по центру, как в GMentor (режимы «Простой» и «Текст», все разделы записи); sec — раздел, к которому

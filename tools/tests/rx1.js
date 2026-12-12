@@ -145,7 +145,7 @@ const W = Number(process.argv[2]) || 1440;
     ok('таблица: ширина столбца перетаскиванием сохраняется', cw && Math.abs(Number(cw) - (cb.w + 80)) < 6, cw + ' / ' + (cb.w + 80));
     // секрет в ячейке
     await p.click('.lr-ed table.rx-tbl tbody tr:nth-child(3) td:nth-child(1)');
-    await p.click('[data-lfmt="secret"]');
+    await p.click('[data-rxc="sec"]');
     let pg = await page(bid, 'r1');
     ok(
       'секрет в ячейке: текст ушел в secrets, таблица на месте',

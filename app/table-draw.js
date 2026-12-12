@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { cvFont } from './util.js';
+import { cvFont, esc } from './util.js';
 import { Conds } from './conds.js';
 import { TS, layerOf, netOwn, pickable } from './table-state.js';
 import { MAN } from './combat.js';
@@ -699,7 +699,6 @@ function makeDraw(T) {
       el.setAttribute('aria-label', 'Здоровье босса');
       root.appendChild(el);
     }
-    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     el.innerHTML = rows
       .map(r => {
         const p = r.max ? Math.max(0, Math.min(100, (r.v / r.max) * 100)) : 100;

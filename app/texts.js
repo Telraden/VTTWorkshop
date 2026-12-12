@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, esc, toast, uid, askOk } from './util.js';
 import { Checks } from './checks.js';
+import { RichEdit } from './rich-edit.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Texts: () => Texts });
 // Редактор текстов: разделы, библиотека фрагментов, проверки по правилам скилла.
@@ -117,20 +118,11 @@ const Texts = (() => {
       <section class="tx-main">${personaHTML(C)}
         <div class="tx-head"><input class="tx-title" data-title value="${esc(t.title)}">\
       <button type="button" class="btn ghost" data-act="delsec">Удалить раздел</button></div>
-        <div class="tx-tools">${[
-          ['bold', 'Ж'],
-          ['italic', 'К'],
-          ['h3', 'Заголовок'],
-          ['ul', 'Список'],
-          ['quote', 'Цитата'],
-          ['clear', 'Без формата'],
-        ]
-          .map(([k, l]) => `<button type="button" data-cmd="${k}">${l}</button>`)
-          .join('')}<span class="sp">\
+        <div class="tx-tools rx-bar">${RichEdit.full({ h: 'h3', quote: 1, clear: 1, keys: ['ol', 'chk', 'table', 'tog', 'call', 'hr'] })}<span class="sp">\
       </span><button type="button" data-act="hist" title="Прежние версии раздела: посмотреть и вернуть">Версии${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
       <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check" title="Проверить текст раздела: двойные пробелы, дефис вместо тире, латиница в русских словах, повторы слов и предложений, слова-паразиты, годы и возрасты">Проверить</button>\
       </div>
-        <div class="tx-ed" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
+        <div class="tx-ed rx" data-rx="" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
         <div class="tx-stat muted">\
       </div>
         <div class="tx-checks"></div>
@@ -233,20 +225,6 @@ const Texts = (() => {
           j = b.dataset.up ? i - 1 : i + 1;
         if (j < 0 || j >= C.texts.length) return;
         return moveSec(root, i, j > i ? j + 1 : j);
-      }
-      if (b.dataset.cmd) {
-        ed.focus();
-        const k = b.dataset.cmd;
-        if (k === 'bold' || k === 'italic') document.execCommand(k);
-        if (k === 'h3') document.execCommand('formatBlock', false, 'h3');
-        if (k === 'quote') document.execCommand('formatBlock', false, 'blockquote');
-        if (k === 'ul') document.execCommand('insertUnorderedList');
-        if (k === 'clear') {
-          document.execCommand('removeFormat');
-          document.execCommand('formatBlock', false, 'p');
-        }
-        t.html = ed.innerHTML;
-        return save(false);
       }
       if (b.dataset.act === 'addsec') {
         const n = { id: uid(), title: 'Новый раздел', html: '' };

@@ -50,7 +50,7 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     ok('битый JSON: русское объяснение', /это не персонаж/i.test(t) && !/Unexpected|JSON input/.test(t), t);
     await imp('page.xml', '<html><body>нет</body></html>');
     t = await toast();
-    ok('чужой XML: русское объяснение', /это не персонаж/.test(t) && /XML/.test(t) && /gmentor/.test(t) && !/Unexpected token/.test(t), t);
+    ok('чужой XML: русское объяснение', /это не персонаж/.test(t) && /XML/.test(t) && /GMentor/.test(t) && !/Unexpected token/.test(t), t);
     await imp('x.json', '{"a":1}');
     t = await toast();
     ok('JSON не персонаж: список форматов', /\.gcs \(GCS 5\)/.test(t), t);

@@ -56,7 +56,7 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
       getSelection().removeAllRanges();
       getSelection().addRange(r);
     });
-    await p.click('[data-lfmt="secret"]');
+    await p.click('[data-rxc="sec"]');
     await p.waitForTimeout(200);
     const raw = await p.evaluate(b => {
       const x = VTT.Lore.book(b).pages.find(q => q.id === 't1');

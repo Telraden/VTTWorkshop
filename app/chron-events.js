@@ -106,15 +106,6 @@ function makeEvents(X) {
       X.save();
       return X.draw();
     }
-    if (ds.sfmt) {
-      const ed = $('.ch-ed', X.root);
-      ed.focus();
-      const k = ds.sfmt;
-      if (k === 'h3') document.execCommand('formatBlock', false, 'h3');
-      else if (k === 'ul') document.execCommand('insertUnorderedList');
-      else document.execCommand(k);
-      return;
-    }
     // таймлайн
     if (ds.enew) {
       const x = { id: uid(), date: '', title: 'Событие', text: '', refs: [], gm: false, order: (d.events.length + 1) * 10 };

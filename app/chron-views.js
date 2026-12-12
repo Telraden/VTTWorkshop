@@ -88,14 +88,7 @@ function makeViews(X) {
         зерна 3Э 427">\
         <button type="button" class="btn ghost sm" data-sworld="1" title="Взять текущую дату из общего календаря кампании">${icon('initiative')}Из календаря</button>\
         </span></label></div>
-        <h3>Итоги сессии</h3><p><button type="button" class="btn ghost sm" data-qol="recap" data-book="${esc(X.B.id)}" data-sess="${esc(x.id)}" title="Черновик из чата и боев на столе с начала сессии; сам не сохраняется">${icon('texts')}Собрать итоги сессии</button></p><div class="tx-tools">${[
-          ['bold', 'Ж'],
-          ['italic', 'К'],
-          ['h3', 'Заголовок'],
-          ['ul', 'Список'],
-        ]
-          .map(([k, l]) => `<button type="button" class="btn ghost sm" data-sfmt="${k}">${l}</button>`)
-          .join('')}${RichEdit.btns()}</div>\
+        <h3>Итоги сессии</h3><p><button type="button" class="btn ghost sm" data-qol="recap" data-book="${esc(X.B.id)}" data-sess="${esc(x.id)}" title="Черновик из чата и боев на столе с начала сессии; сам не сохраняется">${icon('texts')}Собрать итоги сессии</button></p>${RichEdit.bar({ h: 'h3' })}\
         <div class="ch-ed tx-ed rx" data-rx="at" data-rx-book="${esc(X.B.id)}" contenteditable="true" spellcheck="true" lang="ru">${x.html || '<p></p>'}</div><p class="muted small rx-hint">${RichEdit.HINT}</p>
         <label class="f">Заметки ведущего \
         (игрокам не показываются)<textarea rows="3" data-sf="gm">${esc(x.gm || '')}</textarea>\

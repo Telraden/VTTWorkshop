@@ -286,45 +286,6 @@ function makeEvents(X) {
           : 'Отправлено в окно игроков' + (hid ? `; закрытых секретов не видно: ${hid}` : '')
       );
     }
-    if (t.dataset.lfmt) {
-      const ed = $('.lr-ed', X.root);
-      ed.focus();
-      const k = t.dataset.lfmt;
-      if (k === 'bold' || k === 'italic') document.execCommand(k);
-      if (k === 'h3') document.execCommand('formatBlock', false, 'h3');
-      if (k === 'ul') document.execCommand('insertUnorderedList');
-      if (k === 'quote') document.execCommand('formatBlock', false, 'blockquote');
-      if (k === 'secret') toast(Secrets.toggle(ed) === 'on' ? 'Блок стал секретом: игроки его не увидят' : 'Секрет снят');
-      if (k === 'clear') {
-        document.execCommand('removeFormat');
-        document.execCommand('formatBlock', false, 'p');
-      }
-      if (k === 'link') {
-        const sl = window.getSelection(),
-          rng = sl.rangeCount ? sl.getRangeAt(0).cloneRange() : null,
-          sel = String(sl || '').trim();
-        const n = sel || (await askText('Название страницы для ссылки'));
-        if (n) {
-          ed.focus();
-          if (rng) {
-            sl.removeAllRanges();
-            sl.addRange(rng);
-          }
-          document.execCommand('insertText', false, `[[${n}]]`);
-        }
-      }
-      if (k === 'image') {
-        const img = await api.imgPick();
-        if (img) {
-          ed.focus();
-          document.execCommand('insertHTML', false, `<img src="${img}" alt="">`);
-        }
-      }
-      Secrets.store(p, ed);
-      p.updated = new Date().toISOString();
-      X.persist();
-      return;
-    }
     if (t.dataset.lhist) {
       const hi = (X.st.hi ?? 0) + Number(t.dataset.lhist),
         pg =

@@ -65,19 +65,7 @@ function makeViews(X) {
           .map(([k, v]) => `<option value="std:${k}">${esc(v[0])}</option>`)
           .join('')}${(b.tpls || []).map(t => `<option value="my:${t.id}">${esc(t.name)} (свой)</option>`).join('')}</select>\
         </label><button type="button" class="btn ghost sm lr-tpls" data-ltplsave="1" title="Текст этой страницы станет шаблоном книги">${icon('copy')}Сохранить как шаблон</button></div>
-      <div class="tx-tools">${[
-        ['bold', 'Ж'],
-        ['italic', 'К'],
-        ['h3', 'Заголовок'],
-        ['ul', 'Список'],
-        ['quote', 'Цитата'],
-        ['link', '[[Ссылка]]'],
-        ['image', 'Картинка в текст'],
-        ['secret', 'Секрет'],
-        ['clear', 'Без формата'],
-      ]
-        .map(([k, l]) => `<button type="button" class="btn ghost sm" data-lfmt="${k}">${l}</button>`)
-        .join('')}${RichEdit.btns()}</div>
+      ${RichEdit.bar({ h: 'h3', quote: 1, link: 1, img: 1, sec: 1, clear: 1 })}
       \
         <div class="lr-ed tx-ed rx" data-rx="sec img link at" data-rx-book="${esc(b.id)}" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
       ${filesHTML(p, true)}<p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац, ячейку таблицы или пункт списка от игроков. ${RichEdit.HINT} «@» — упоминание персонажа, сцены или страницы.</p>

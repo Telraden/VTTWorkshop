@@ -91,6 +91,11 @@ function exportTab(root, c, S, E, save, mode = 'export') {
         : ''
     }\
     ${
+      S.engine === 'gurps4'
+        ? HTM`<div class="sys"><b>Foundry VTT</b><small>Для GURPS и АвПП выгрузки в Foundry пока нет. Перенеси персонажа файлом GCS (.gcs) выше.</small></div>`
+        : ''
+    }\
+    ${
       ['dnd2024', 'pf2e'].includes(S.engine)
         ? HTM`<div class="sys"><b>Foundry VTT (пробный)</b><small>Актер для системы ${
             S.engine === 'pf2e'
