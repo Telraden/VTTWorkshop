@@ -1,0 +1,18 @@
+[1440-dark] вкладки: p1,p2,p3,mag,p4,eq,jt
+[1440-dark] полоса очков найдена: true
+[1440-dark] карандаш черты: true
+[1440-dark] loreList: []
+[1440-light] вкладки: p1,p2,p3,mag,p4,eq,jt
+[1440-light] полоса очков найдена: true
+[1440-light] карандаш черты: true
+[1440-light] loreList: []
+[1440-light] страниц печати: 3
+[1440-light] вылезает в печати: нет
+[390-dark] вкладки: p1,p2,p3,mag,p4,eq,jt
+[390-dark] полоса очков найдена: true
+[390-dark] карандаш черты: true
+[390-dark] loreList: []
+[390-light] вкладки: p1,p2,p3,mag,p4,eq,jt
+[390-light] полоса очков найдена: true
+[390-light] карандаш черты: true
+[390-light] loreList: []
