@@ -220,7 +220,7 @@ const Tpl = (() => {
     props: [
       { k: 'label', l: 'Подпись', t: 'text', d: 'Счетчик' },
       { k: 'min', l: 'Минимум', t: 'number', d: 0 },
-      { k: 'max', l: 'Максимум (пусто — без)', t: 'text', d: '' },
+      { k: 'max', l: 'Максимум (оставь поле пустым, если без предела)', t: 'text', d: '' },
     ],
     render: (it, ctx) =>
       ctx.blank
@@ -278,7 +278,7 @@ const Tpl = (() => {
     csize: { w: 90, h: 40 },
     props: [{ k: 'label', l: 'Подпись', t: 'text', d: 'Заметка' }],
     render: (it, ctx) =>
-      HTM`<h3>${esc(it.p.label ?? 'Заметка')}</h3><textarea class="w-note" data-fnote="${it.id}" placeholder="Пусто"${FFA(
+      HTM`<h3>${esc(it.p.label ?? 'Заметка')}</h3><textarea class="w-note" data-fnote="${it.id}" placeholder="Напиши заметку"${FFA(
         'm',
         'note_' + it.id,
         ctx.blank ? '' : F(ctx, it.id, '')
@@ -336,7 +336,7 @@ const Tpl = (() => {
         ],
         d: '0',
       },
-      { k: 'dc', l: 'd20: КС (пусто — без)', t: 'text', d: '' },
+      { k: 'dc', l: 'd20: КС (оставь поле пустым, если без КС)', t: 'text', d: '' },
     ],
     render: (it, ctx) => {
       const p = it.p,

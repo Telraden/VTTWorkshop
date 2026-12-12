@@ -575,7 +575,7 @@ const DSheet = (() => {
                 HTM`<details class="d-ft"><summary><b>${esc(f.ru || f.name)}</b> <small class="muted">${esc(f.src)}</small></summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}\
                   </details>`
             ).join('')
-          : '<p class="muted empty">Пока пусто: особенности появятся с классом, видом и уровнем. <button type="button" class="btn ghost sm" data-wzgo="class">Открыть «Создание»</button></p>'
+          : '<p class="muted empty">Здесь появятся особенности класса, вида и уровня. <button type="button" class="btn ghost sm" data-wzgo="class">Открыть «Создание»</button></p>'
       }${skilledBox()}\
         </section>`;
     },

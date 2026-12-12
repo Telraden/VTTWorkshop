@@ -536,6 +536,8 @@ const GSheet = (() => {
     !blank && !ED() && !C.wiz && phaseNow() === 'create'
       ? `<div class="g-phasebar" role="note"><span><b>Персонаж создается.</b> Действуют стартовые лимиты: прокачка выше предела и новые недостатки проверяются по правилам старта.</span> <button type="button" class="btn sm" data-act="phase">Начать игру</button></div>`
       : '';
+  // строк в пустом бланке — свойство блока rows (как у «Атак» и «Предметов»), иначе по умолчанию
+  const rowsOf = (it, n) => Math.max(1, Math.min(60, Number(((it && it.p) || {}).rows) || n));
   const B = {
     hero: () =>
       HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
@@ -775,7 +777,10 @@ const GSheet = (() => {
         L = blank ? [] : (D.skills || []).filter(s => s.tech);
       return HTM`<section class="blk g-tech${!blank && !L.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
         blank
-          ? Array.from({ length: 6 }, (_, i) => `<div class="row between">${line('te_' + i)}${line('tel_' + i, 'num')}</div>`).join('')
+          ? Array.from(
+              { length: rowsOf(it, 6) },
+              (_, i) => `<div class="row between">${line('te_' + i)}${line('tel_' + i, 'num')}</div>`
+            ).join('')
           : L.length
             ? HTM`<table class="g-sk">${L.map(s => {
                 const r = G.skillLevel(D, s, c);
@@ -851,7 +856,10 @@ const GSheet = (() => {
             : '<p class="muted empty small">В списке пока ничего нет.</p>';
       // один общий список, пока своих нет; со своими — отдельный блок на каждый: название, ресурс, остаток, «Добавить сюда»
       const body = blank
-        ? Array.from({ length: 10 }, (_, i) => `<div class="row between">${line('sp_' + i)}${line('spl_' + i, 'num')}</div>`).join('')
+        ? Array.from(
+            { length: rowsOf(it, 10) },
+            (_, i) => `<div class="row between">${line('sp_' + i)}${line('spl_' + i, 'num')}</div>`
+          ).join('')
         : !pools.length
           ? L.length
             ? HTM`${(D.res || []).some(r => r.rsv) && SC ? HTM`<div class="sp-solo">${SC.groupHead(C, { id: '', name: 'Заклинания' }, c)}</div>` : ''}${tbl(L)}`
@@ -1030,10 +1038,10 @@ const GSheet = (() => {
         </table>\
         </section>`;
     },
-    equip: () => {
+    equip: it => {
       if (blank)
         return `<section class="blk"><h3>Снаряжение</h3>${Array.from(
-          { length: 16 },
+          { length: rowsOf(it, 16) },
           (_, i) => `<div class="row gap">${line('eq_' + i)}${line('eqw_' + i, 'num')}</div>`
         ).join('')}</section>`;
       const L = D.equip || [],
@@ -1680,6 +1688,10 @@ const GSheet = (() => {
       </section>`;
   }
   const sys = 'gurps4';
+  // свойства блоков в редакторе макета: скрытие пустого списка на листе, строк в пустом бланке
+  const HIDE = { k: 'hideEmpty', l: 'Не показывать, пока список пуст', t: 'check', d: false },
+    ROWS = d => ({ k: 'rows', l: 'Строк в пустом бланке', t: 'number', d }),
+    PROPS = { spells: [HIDE, ROWS(10)], techniques: [HIDE, ROWS(6)], equip: [ROWS(16)] };
   [
     ['hero', 'Шапка с портретом', 12, 6, 190, 40],
     ['attrs', 'Атрибуты', 12, 3, 100, 24],
@@ -1703,9 +1715,7 @@ const GSheet = (() => {
       size: { w, h },
       csize: { w: cw, h: ch },
       frame: false,
-      ...(id === 'spells' || id === 'techniques'
-        ? { props: [{ k: 'hideEmpty', l: 'Не показывать, пока список пуст', t: 'check', d: false }] }
-        : {}),
+      ...(PROPS[id] ? { props: PROPS[id] } : {}),
       render: it => B[id](it),
     })
   );

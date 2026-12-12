@@ -211,7 +211,7 @@ export const P = {
           .map(q => {
             const v = D.cons[q.id] || '',
               heal = (D.consHeal || {})[q.id];
-            return HTM`<div class="cons-row${v ? ' busy' : ''}"><label class="row"><span>${q.name} (${q.value})</span><input data-cons="${q.id}" value="${esc(v)}" placeholder="пусто"${ff('t', 'cons_' + q.id, v)}\
+            return HTM`<div class="cons-row${v ? ' busy' : ''}"><label class="row"><span>${q.name} (${q.value})</span><input data-cons="${q.id}" value="${esc(v)}" placeholder="Впиши последствие"${ff('t', 'cons_' + q.id, v)}\
               >\
               </label>
       ${
