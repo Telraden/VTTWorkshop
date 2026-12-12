@@ -3,6 +3,7 @@ import { icoSrc } from './icons.js';
 import { FOM2 } from './engine-fom2.js';
 
 import { Campaign } from './campaign.js';
+import { RichEdit } from './rich-edit.js';
 // FoM2: общее состояние листа и словарь виджетов (части P и целые блоки B), вынесено из sheet.js
 // VTT Workshop © Sardor Isakhodjaev
 export let S,
@@ -313,7 +314,7 @@ export const B = {
         ? (C.texts || [])
             .map(
               t =>
-                HTM`<section class="blk story"><input class="ed-in ed-tt" data-edtt="${t.id}" value="${esc(t.title)}"><div class="story-body ed-rich" contenteditable="true" \
+                HTM`<section class="blk story"><input class="ed-in ed-tt" data-edtt="${t.id}" value="${esc(t.title)}">${RichEdit.bar({ h: 'h3', keys: ['ol', 'chk', 'table'] })}<div class="story-body ed-rich rx" data-rx="" contenteditable="true" \
                   spellcheck="true" lang="ru" data-edtx="${t.id}">${t.html || '<p></p>'}</div>\
                   </section>`
             )
