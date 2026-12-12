@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, esc, icon, toast, uid, cleanHTML, askOk, escLayer, h } from './util.js';
-import { dlgOpen, dlgClose } from './u-base.js';
+import { dlgOpen, dlgClose } from './util-base.js';
 import { RichEdit } from './rich-edit.js';
 import { Net } from './data-io.js';
 // Записки партии (0.046, по образцу журналов Foundry): записки и журналы, которые пишут ведущий и игроки прямо со стола.

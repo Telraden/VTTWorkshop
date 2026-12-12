@@ -2459,7 +2459,7 @@ const GSheet = (() => {
       if (!el || blank || e.target.closest('input, textarea, select')) return;
       SysUi.get('gurps4').recMenu && SysUi.get('gurps4').recMenu(e, el, S, C, () => save(true));
     };
-    // карандаш в строках записей — полное окно правки, как в GMentor (gurps-edit-y.js); строка атаки — сразу на «Атаках»
+    // карандаш в строках записей — полное окно правки, как в GMentor (gurps-edit-full.js); строка атаки — сразу на «Атаках»
     if (!blank && G.penBind)
       G.penBind(root, el => {
         const [k, si] = String(el.dataset.grec || '').split('|'),

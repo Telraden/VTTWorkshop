@@ -1,7 +1,7 @@
 import { G$ } from './reg.js';
 import { $, HTM, esc } from './util.js';
 import { NAMES } from './tabs.js';
-import { normQ } from './u-base.js';
+import { normQ } from './util-base.js';
 // Быстрый переход и действия по Ctrl+K (палитра команд, как в Raycast, Foundry и Obsidian): одно поле ищет действия,
 // экраны, персонажей и страницы лора; у действий справа подписана клавиша — так сочетания запоминаются сами.
 // Стрелки выбирают, Enter выполняет, Esc закрывает.

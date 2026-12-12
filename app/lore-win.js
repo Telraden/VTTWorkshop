@@ -162,7 +162,7 @@ document.addEventListener('change', e => {
   p.gm = !e.target.checked;
   stamp(p);
 });
-// Esc — общий разбор окон (escLayer в u-base.js): закрывает запись, если она верхняя (справочник под мышью — не трогаем)
+// Esc — общий разбор окон (escLayer в util-base.js): закрывает запись, если она верхняя (справочник под мышью — не трогаем)
 escLayer(win, () => {
   if (document.querySelector('.trf-win:hover')) return false;
   close();

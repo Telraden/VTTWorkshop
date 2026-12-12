@@ -4,7 +4,7 @@ import { GURPS4 } from './engine-gurps.js';
 import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
-import { Fresh, normQ } from './u-base.js';
+import { Fresh, normQ } from './util-base.js';
 import { PF2PB } from './pf2-pathbuilder.js';
 import { Chars } from './data-io.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
@@ -13,7 +13,7 @@ import { Chars } from './data-io.js';
 const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml GMentor';
 // пакетный импорт: не больше стольких файлов за раз
 const BATCH_MAX = 200;
-// Пустой черновик «Создания»: отпечаток нового персонажа хранится вне его данных (Fresh в u-base.js, localStorage по id),
+// Пустой черновик «Создания»: отпечаток нового персонажа хранится вне его данных (Fresh в util-base.js, localStorage по id),
 // в файл, экспорт, копии и сеть не попадает. Если из «Создания» ушли без единой правки, на главной черновик удаляется
 // без вопроса (а не остается «Без имени»). Не трогается, пока открыт в другой вкладке.
 const markFresh = c => Fresh.mark(c);

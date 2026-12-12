@@ -1580,7 +1580,7 @@ PF2.hurt = (S, d, n, opt) => {
   const msg = PF2.hpChange(S, d, n, opt);
   if (msg.length) toast(msg.join('; '));
 };
-// Кнопки урона в итоге броска удара PF2. Общий обработчик [data-rolldmg] в u-dice.js понимает только d6 (GURPS),
+// Кнопки урона в итоге броска удара PF2. Общий обработчик [data-rolldmg] в util-dice.js понимает только d6 (GURPS),
 // поэтому для бросков PF2 урон перехватывается раньше (фаза захвата) и бросается как есть.
 document.addEventListener(
   'click',

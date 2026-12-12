@@ -12,7 +12,7 @@ import { dmgRu } from './attack-util.js';
 import { spellDmg } from './spell-dmg.js';
 import { gurpsDefenses } from './gurps-def.js';
 
-// пометки атаки для защит и травмы — те же, что у атаки из чата (u-dice.js, chat.js, dmg-apply.js):
+// пометки атаки для защит и травмы — те же, что у атаки из чата (util-dice.js, chat.js, dmg-apply.js):
 // gun — огнестрел или луч (без блока и бонуса щита, с. 374–375, 549); sd и sp — боевое заклинание по таблице spell-dmg.js
 // (только уклонение, какая СП защищает, оглушение молнией); area — взрыв или атака по площади (с. 380, 414); sex — пол цели (с. 399)
 export function gurpsFlags(c) {

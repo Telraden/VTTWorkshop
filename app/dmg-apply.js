@@ -2,7 +2,7 @@ import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { GURPS4 } from './engine-gurps.js';
 import { toast, ok3, roll3d6 } from './util.js';
-import { LOC_SHORT, gurpsHurt } from './u-dice.js';
+import { LOC_SHORT, gurpsHurt } from './util-dice.js';
 import { gurpsDefenses } from './gurps-def.js';
 import { spellDmg } from './spell-dmg.js';
 import { Chars } from './data-io.js';

@@ -38,7 +38,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
   // ---------- 1. умный поиск ----------
   await step('умный поиск', async () => {
     const r = await p.evaluate(async () => {
-      const { smartHit, kbSwap } = await import('./u-base.js');
+      const { smartHit, kbSwap } = await import('./util-base.js');
       return {
         sub: smartHit('Сила воли', 'сила'),
         mid: smartHit('Большая сила', 'сила'),

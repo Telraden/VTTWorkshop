@@ -1,5 +1,5 @@
 import { reg } from './reg.js';
-import { Ammo } from './u-ammo.js';
+import { Ammo } from './util-ammo.js';
 import {
   $,
   $$,
@@ -37,7 +37,7 @@ import {
   syncMark,
   toast,
   uid,
-} from './u-base.js';
+} from './util-base.js';
 import {
   Basket,
   gurpsHurt,
@@ -61,8 +61,8 @@ import {
   ok3,
   crit3,
   cfail3,
-} from './u-dice.js';
-import { Inv } from './u-inv.js';
+} from './util-dice.js';
+import { Inv } from './util-inv.js';
 import {
   BACKDROPS,
   SHEET_ART,
@@ -109,8 +109,8 @@ import {
   uiFonts,
   uiKey,
   uiVars,
-} from './u-themes.js';
-// util.js — фасад общих функций: сами функции лежат в u-base.js, u-dice.js, u-themes.js, u-inv.js, u-ammo.js.
+} from './util-themes.js';
+// util.js — фасад общих функций: сами функции лежат в util-base.js, util-dice.js, util-themes.js, util-inv.js, util-ammo.js.
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({
   $: () => $,

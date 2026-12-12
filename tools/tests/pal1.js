@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await p.waitForTimeout(1500);
   const r = await p.evaluate(async () => {
-    const m = await import('./u-themes.js');
+    const m = await import('./util-themes.js');
     const var0 = () => document.body.style.getPropertyValue('--sheet-bgimg');
     m.setBg('assets/sheet-bg/race-orc.webp', 0.4, '');
     const orig = var0();
@@ -64,7 +64,7 @@ const { chromium } = require('playwright');
     const c = { system: 'avpp', data: { origin: { race: 'орк', cls: 'воин' } } };
     const list = GURPS4.sheetBgList ? GURPS4.sheetBgList(c) : [];
     // темы
-    const T = (await import('./u-themes.js')).allThemes().filter(t => t.group === 'Классы' || t.group === 'Народы');
+    const T = (await import('./util-themes.js')).allThemes().filter(t => t.group === 'Классы' || t.group === 'Народы');
     const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
     const d = (a, b) => Math.hypot(...rgb(a).map((x, i) => x - rgb(b)[i]));
     const twins = [];

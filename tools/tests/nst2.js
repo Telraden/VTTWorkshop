@@ -2,7 +2,7 @@
 // и окно записи лора поверх стола. Блок на экране и не под панелью быстрых действий или нижней шторкой, кнопки нажимаются,
 // «+» раскрывает список и фокус остается на «+», Esc закрывает список; окно лора в пределах экрана, фокус в тексте,
 // подсказка [[Название]] не превращается в кнопку броска, Esc закрывает окно и возвращает фокус туда, откуда открыли.
-// Отдельно: отметка пустого черновика «Создания» не пишется в файл персонажа (Fresh в u-base.js, а не поле freshSig).
+// Отдельно: отметка пустого черновика «Создания» не пишется в файл персонажа (Fresh в util-base.js, а не поле freshSig).
 // Снимки — tools/tests/out/nst2-*.png. Запуск (нужен сервер на 8765): node tools/tests/nst2.js
 const { chromium } = require('playwright');
 const O = __dirname + '/out/';
@@ -254,7 +254,7 @@ require('fs').mkdirSync(O, { recursive: true });
     ok('измененный черновик остался, freshSig в файле нет, отметка снята', (await has(id)) && c && !('freshSig' in c) && !(await mark(id)));
     // персонажи прежних версий с полем freshSig
     const legacy = await p.evaluate(async () => {
-      const { Fresh } = await import('./u-base.js');
+      const { Fresh } = await import('./util-base.js');
       const base = await api.charLoad(VTT.state.charId);
       const a = JSON.parse(JSON.stringify(base)),
         z = JSON.parse(JSON.stringify(base));

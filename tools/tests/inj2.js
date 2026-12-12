@@ -97,7 +97,7 @@ const { chromium } = require('playwright');
     const { applyStrikeHurt: atkHurt } = await import('./attack-hurt.js');
     const { Conds } = await import('./conds.js');
     const { Chat } = await import('./chat.js');
-    const { rollAny } = await import('./u-dice.js');
+    const { rollAny } = await import('./util-dice.js');
     const G = GURPS4,
       out = {},
       has = (h, id) => (h.conds || []).some(c => c && c.id === id);

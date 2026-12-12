@@ -1,11 +1,11 @@
 import { G$ } from './reg.js';
 import { HTM, esc, toast, uid, clone, askOk, roll3d6, escLayer } from './util.js';
-import { dlgOpen, dlgClose } from './u-base.js';
+import { dlgOpen, dlgClose } from './util-base.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
 import { Books } from './books.js';
-import * as X from './gurps-edit-x.js';
-import * as Y from './gurps-edit-y.js';
+import * as X from './gurps-edit-fields.js';
+import * as Y from './gurps-edit-full.js';
 import { SysUi } from './sys-ui.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.

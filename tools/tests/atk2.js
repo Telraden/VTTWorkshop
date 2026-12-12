@@ -92,7 +92,7 @@ const { chromium } = require('playwright');
   }, T);
   m = await hitUntil(() =>
     p.evaluate(async () => {
-      const { Dice, rollAny } = await import('./u-dice.js');
+      const { Dice, rollAny } = await import('./util-dice.js');
       return Dice.cur && rollAny({ ...Dice.cur.spec, _final: true, _notes: Dice.cur.notes });
     })
   );

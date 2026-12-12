@@ -559,7 +559,7 @@ body.net-off::after {
 .g-res > summary { cursor: pointer; font-weight: 600; }
 .g-res-r { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.15rem 0; }
 .blk.g-ad > .g-res { grid-column: 1 / -1; }
-/* значок синхронизации (u-base.js syncMark): маленький, в левом верхнем углу шапки; зеленый — записано, красный — ошибка */
+/* значок синхронизации (util-base.js syncMark): маленький, в левом верхнем углу шапки; зеленый — записано, красный — ошибка */
 .sync-dot { order: -1; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; display: inline-grid; place-items: center; color: var(--c-text-3); cursor: pointer; margin-right: -.4rem; }
 .sync-dot .i { width: 13px; height: 13px; }
 .sync-dot.ok { color: var(--ok); }

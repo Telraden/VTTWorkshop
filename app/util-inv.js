@@ -1,4 +1,4 @@
-import { HTM, esc, toast, uid } from './u-base.js';
+import { HTM, esc, toast, uid } from './util-base.js';
 // Инвентарь: контейнеры, разделы, порядок и перетаскивание предметов
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Общий инвентарь для всех листов: предмет может лежать в контейнере (inside = id контейнера), у предмета есть

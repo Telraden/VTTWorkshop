@@ -3633,7 +3633,7 @@ body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-
 .snd-r { display: grid; grid-template-columns: minmax(0, 1fr) 3.2rem; gap: 0.5rem; align-items: center; min-width: 0; flex: 1; }
 .snd-r input[type='range'] { width: 100%; min-width: 0; margin: 0; }
 .snd-pc { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--c-text-2, var(--mu)); }
-/* ввод числа по щелчку (numEdit в u-base.js): число у ползунка — как кнопка, поле на его месте */
+/* ввод числа по щелчку (numEdit в util-base.js): число у ползунка — как кнопка, поле на его месте */
 [data-numed] { cursor: text; border-radius: var(--r-sm, 6px); padding: 0 0.15rem; }
 [data-numed]:hover, [data-numed]:focus-visible { color: var(--c-text, inherit); background: rgba(120, 200, 230, 0.12); outline: none; } [data-numed]:focus-visible { box-shadow: var(--focus-ring); }
 .num-ed { font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; padding: 0.05rem 0.3rem; min-width: 0; box-sizing: border-box; }

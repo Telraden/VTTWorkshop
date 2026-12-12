@@ -2,7 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, $, Parts, cleanHTML, esc, icon, uid } from './util.js';
 
 import { icoSrc } from './icons.js';
-import { normQ, smartHit } from './u-base.js';
+import { normQ, smartHit } from './util-base.js';
 import { makeEvents } from './lore-events.js';
 import { makeViews } from './lore-views.js';
 import { makeLoreGraph } from './lore-graph.js';

@@ -1,7 +1,7 @@
 import { HTM, cvFont, esc } from './util.js';
 import { Graph } from './graph-core.js';
 import { Secrets } from './lore-secrets.js';
-import { normQ } from './u-base.js';
+import { normQ } from './util-base.js';
 // Лор: граф ссылок (по мотивам графа Obsidian). Страницы — узлы, [[ссылки]] — ребра.
 // Фильтр по книге, типу страницы и метке; страницы без единой связи выделены; щелчок по узлу открывает страницу.
 // Раскладка и мышь — общие с картой связей хроники (graph-core.js).

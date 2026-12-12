@@ -14,12 +14,26 @@ async function addFields(pdfBytes, fields, fontPath) {
   const pages = doc.getPages();
   const used = new Set();
   for (const f of fields) {
-    const pg = pages[f.page]; if (!pg) continue;
+    const pg = pages[f.page];
+    if (!pg) continue;
     const H = pg.getHeight();
-    let name = String(f.name || 'f').replace(/[.\s]+/g, '_'); let n = name, i = 2; while (used.has(n)) n = name + '_' + i++; used.add(n);
-    const rect = { x: f.x, y: H - f.y - f.h, width: Math.max(4, f.w), height: Math.max(4, f.h), borderWidth: 0, backgroundColor: undefined };
+    let name = String(f.name || 'f').replace(/[.\s]+/g, '_');
+    let n = name,
+      i = 2;
+    while (used.has(n)) n = name + '_' + i++;
+    used.add(n);
+    const rect = {
+      x: f.x,
+      y: H - f.y - f.h,
+      width: Math.max(4, f.w),
+      height: Math.max(4, f.h),
+      borderWidth: 0,
+      backgroundColor: undefined,
+    };
     if (f.kind === 'c') {
-      const cb = form.createCheckBox(n); cb.addToPage(pg, { ...rect, borderWidth: 0 }); if (f.value) cb.check();
+      const cb = form.createCheckBox(n);
+      cb.addToPage(pg, { ...rect, borderWidth: 0 });
+      if (f.value) cb.check();
     } else {
       const tf = form.createTextField(n);
       if (f.kind === 'm') tf.enableMultiline();

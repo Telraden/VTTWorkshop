@@ -1,6 +1,6 @@
 import { G$, bus } from './reg.js';
-import { $, HTM, esc, escLayer, h, icon, sfxShare, sign, toast } from './u-base.js';
-import { Ammo } from './u-ammo.js';
+import { $, HTM, esc, escLayer, h, icon, sfxShare, sign, toast } from './util-base.js';
+import { Ammo } from './util-ammo.js';
 import { Chars, Net } from './data-io.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.

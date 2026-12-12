@@ -4,7 +4,7 @@
 # Запуск: py tools/bg-cold.py --force
 # 11.12.2026: холодные фоны в приложении теперь рисованные (паладин и народы, исходники — design/sheet-bg/source/cold), а холодные
 # полосы девяти классов убраны по решению автора. Скрипт перезаписал бы рисованные картинки сдвигом оттенка, поэтому без --force
-# не запускается; список фонов с холодным вариантом — BG_COLD в app/u-themes.js.
+# не запускается; список фонов с холодным вариантом — BG_COLD в app/util-themes.js.
 # VTT Workshop © Sardor Isakhodjaev
 import glob, os, sys
 import numpy as np

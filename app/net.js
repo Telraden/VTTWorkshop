@@ -971,7 +971,7 @@ function moveToken(e) {
   if (T.kit && T.kit.draw) T.kit.draw();
 }
 // служебные сообщения синхронизации (затертая правка, забранный персонаж): не всплывают, а отмечаются значком
-// синхронизации в левом верхнем углу (u-base.js syncMark); текст — в его подсказке
+// синхронизации в левом верхнем углу (util-base.js syncMark); текст — в его подсказке
 function netNote(text, kind = 'ok') {
   syncMark(kind, text);
 }

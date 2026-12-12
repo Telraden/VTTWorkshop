@@ -63,10 +63,10 @@ h = re.sub(r",\n  \{\n    USER_THEMES: v => \(USER_THEMES = v\),.*?\n  \}\n\);",
 for k in setters: h = re.sub(r"\n    %s: \(\) => %s," % (re.escape(k), re.escape(k)), '', h)
 used = set(re.findall(r'^\s+([\w$]+),?$', '\n'.join(tail), re.M)) | set(re.findall(r'^\s+([\w$]+): \(\) =>', h, re.M))
 imp = ''.join("import { %s } from './u-%s.js';\n" % (', '.join(sorted(x for x in v if x in used)), m) for m, v in sorted(by.items()))
-h = h.replace("import { G$, reg } from './reg.js';", "import { reg } from './reg.js';\n" + imp + "// util.js — фасад общих функций: сами функции лежат в u-base.js, u-dice.js, u-themes.js, u-inv.js, u-ammo.js.", 1)
+h = h.replace("import { G$, reg } from './reg.js';", "import { reg } from './reg.js';\n" + imp + "// util.js — фасад общих функций: сами функции лежат в util-base.js, util-dice.js, util-themes.js, util-inv.js, util-ammo.js.", 1)
 open('app/util.js', 'w', encoding='utf-8', newline='\n').write(h.rstrip('\n') + '\n' + '\n'.join(tail))
 H = open('app/index.html', encoding='utf-8').read()
 tag = '<script type="module" src="util.js"></script>'
 order = ['base', 'themes', 'dice', 'inv', 'ammo']
-if 'u-base.js' not in H: open('app/index.html', 'w', encoding='utf-8', newline='\n').write(H.replace(tag, ''.join('<script type="module" src="u-%s.js"></script>\n' % n for n in order) + tag, 1))
+if 'util-base.js' not in H: open('app/index.html', 'w', encoding='utf-8', newline='\n').write(H.replace(tag, ''.join('<script type="module" src="u-%s.js"></script>\n' % n for n in order) + tag, 1))
 for n in order: print('u-%s.js' % n, len(parts[n]), 'строк | берет:', {m: sorted(k for k, v in info[n].items() if v == m) for m in set(info[n].values())})

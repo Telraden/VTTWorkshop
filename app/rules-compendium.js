@@ -3,7 +3,7 @@ import { Sys } from './systems.js';
 import { $, $$, HTM, esc, icoTag, h, icon, toast, uid, escLayer } from './util.js';
 import { Shop } from './shop.js';
 import { COL_RU, SCL_RU } from './spell-cols.js';
-import { normQ, smartHit } from './u-base.js';
+import { normQ, smartHit } from './util-base.js';
 import { Books } from './books.js';
 import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
 import { BookView } from './book-view.js';

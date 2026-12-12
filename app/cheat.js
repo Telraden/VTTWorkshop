@@ -1,7 +1,7 @@
 import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
 import { $, $$, esc, icon, smartHit, escLayer } from './util.js';
-import { LOC_SHORT } from './u-dice.js';
+import { LOC_SHORT } from './util-dice.js';
 import { D20COVER, DEF_RU, MAN, MOVE_RU, rangeModBy, rofBonus } from './combat.js';
 import { Books } from './books.js';
 import { trHtml, trRec, trSpan } from './tr-view.js';

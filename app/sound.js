@@ -30,7 +30,7 @@ const Sound = (() => {
     // музыка сцены: id сцены → { list, track } — плейлист (и дорожка), который включается вместе со сценой
     scm: {},
     ch: { music: 0.8, env: 0.8, ui: 0.8 },
-    // «Звуки приложения» (кубы, атаки, щелчки, звон хода; sfx в u-base.js): отдельно от «Общей», по умолчанию 100%
+    // «Звуки приложения» (кубы, атаки, щелчки, звон хода; sfx в util-base.js): отдельно от «Общей», по умолчанию 100%
     app: 1,
     combat: '',
     scn: {},
@@ -668,8 +668,8 @@ const Sound = (() => {
 
   // ---------- разметка ----------
   const pct = v => Math.round(clamp(v) * 100);
-  // ползунок громкости с процентом справа (шаг 1%). data-nopct — без общей подписи ползунков (u-base.js): число одно, справа;
-  // щелчок по числу — ввод числом (numEdit в u-base.js)
+  // ползунок громкости с процентом справа (шаг 1%). data-nopct — без общей подписи ползунков (util-base.js): число одно, справа;
+  // щелчок по числу — ввод числом (numEdit в util-base.js)
   const range = (sv, v, id = '', id2 = '') =>
     `<span class="snd-r" data-numbox><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-nopct data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc" data-numed="pct" tabindex="0" role="button" title="Щелчок — ввести число: 45, +10 или −10">${pct(v)}%</output></span>`;
   // строка громкости: подпись слева, ползунок, процент — у всех одинаковой ширины

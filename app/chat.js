@@ -1,10 +1,10 @@
 import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './util.js';
-import { partsHTML, LOC_SHORT } from './u-dice.js';
+import { partsHTML, LOC_SHORT } from './util-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 import { Chars, Net } from './data-io.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
-// Броски со всего приложения приходят событием 'vtt-roll' (u-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
+// Броски со всего приложения приходят событием 'vtt-roll' (util-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
 // «только ведущему» — нет, «вслепую» — игроки видят, что бросок был, но не результат.
 // «Только себе» (vis: 'self') — запись живет только в этом окне: в другие окна не уходит и на диск не пишется.
@@ -617,7 +617,7 @@ document.addEventListener('click', e => {
       !(G$.Qol && G$.Qol.get('autoDmg') === false)
     ) {
       autoQ = { tgt: m.tgt, t: Date.now(), n: m.shots > 1 ? m.hits : 1 };
-      // та же кнопка «Урон», что в записи атаки (обработчик бросков u-dice.js), — даже если чат сейчас закрыт
+      // та же кнопка «Урон», что в записи атаки (обработчик бросков util-dice.js), — даже если чат сейчас закрыт
       const b = document.createElement('button');
       b.type = 'button';
       b.hidden = true;

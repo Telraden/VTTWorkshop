@@ -175,7 +175,7 @@ body.mat .jp {
   margin: 0.15rem 0;
   line-height: 1.45;
 }
-/* число в счетчике «− 10 +» — ввод щелчком (u-base.js, stepEdit) */
+/* число в счетчике «− 10 +» — ввод щелчком (util-base.js, stepEdit) */
 .stepper > b,
 .stepper > .lim > b {
   cursor: text;

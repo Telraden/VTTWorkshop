@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
         const tag = `${W} ${mode} ${L}:`;
         await p.evaluate(
           async ([mode, L]) => {
-            const m = await import('./u-themes.js');
+            const m = await import('./util-themes.js');
             localStorage.setItem('vtt:appTheme', mode);
             m.appTheme(mode);
             m.uiColors({ ...m.presetCols('diary-' + L) });
@@ -163,7 +163,7 @@ const { chromium } = require('playwright');
     }
     // другая раскраска снимает вид
     await p.evaluate(async () => {
-      const m = await import('./u-themes.js');
+      const m = await import('./util-themes.js');
       m.uiColors(null);
       document.querySelector('#goHome').click();
     });

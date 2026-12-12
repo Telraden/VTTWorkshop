@@ -275,7 +275,7 @@ function mkWin() {
   return w;
 }
 // Esc и когда фокус вне книги (после щелчка по столу или листу): книга закрывается, если она верхнее окно
-// (общий разбор окон, escLayer в u-base.js); внутри книги Esc разбирает обработчик самого окна
+// (общий разбор окон, escLayer в util-base.js); внутри книги Esc разбирает обработчик самого окна
 escLayer(win, e => {
   if (win().contains(e.target)) return false;
   const m = document.querySelector('.gx-menu');

@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, askText, clone, esc, h, icon, sign, toast, uid, askOk } from './util.js';
-import { dlgOpen, dlgClose, dlgBack } from './u-base.js';
+import { dlgOpen, dlgClose, dlgBack } from './util-base.js';
 import { Sys } from './systems.js';
 
 import { makeCompendium } from './rules-compendium.js';
@@ -213,7 +213,7 @@ const Rules = (() => {
 
   // ---------- окно ----------
   // окно: роль dialog и aria-modal, имя по заголовку, Tab внутри окна, фон недоступен, после закрытия фокус — туда,
-  // где он был при открытии (dlgOpen в u-base.js). Новое окно вместо открытого возвращает фокус туда же, куда вернуло бы прежнее
+  // где он был при открытии (dlgOpen в util-base.js). Новое окно вместо открытого возвращает фокус туда же, куда вернуло бы прежнее
   function modal(html, cls = '') {
     const old = $('#mdl'),
       back = old ? dlgBack(old) : undefined;

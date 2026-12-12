@@ -4,9 +4,9 @@ import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { Sys } from './systems.js';
 import { TS } from './table-state.js';
-import { LOC_SHORT } from './u-dice.js';
+import { LOC_SHORT } from './util-dice.js';
 import { atkRu, dmgRuShort } from './attack-util.js';
-import './spell-cast5.js';
+import './spell-cast-d20.js';
 import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
@@ -215,7 +215,7 @@ const Quick = (() => {
       const [t, n] = b.dataset.qg.split('|');
       return rollAny({ kind: 'gurps', title: `${c.name}: ${t}`, target: Number(n), who: c.name || '' });
     }
-    // заклинания D&D и PF2: «Сотворить» списывает ячейку или очко фокуса (spell-cast5.js)
+    // заклинания D&D и PF2: «Сотворить» списывает ячейку или очко фокуса (spell-cast-d20.js)
     if (b.dataset.sc5 && G$.SpellCast5) {
       if (G$.SpellCast5.click(S, c, b)) {
         persist();

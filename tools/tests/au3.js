@@ -163,7 +163,7 @@ const { chromium } = require('playwright');
   ok('меню своей черты в своей группе: пункт есть', mF.includes('raceg'), mF.join(','));
   // ---------- compare у требований и бонусов ----------
   const cmp = await p.evaluate(async () => {
-    const X = await import('./gurps-edit-x.js');
+    const X = await import('./gurps-edit-fields.js');
     const w = { prereqs: { prereqs: [{ type: 'skill_prereq', name: { compare: 'is', qualifier: 'Brawling' }, level: {} }] } };
     X.setPath(w, 'prereqs.prereqs.0.level.qualifier', 14);
     const v = { features: [{ type: 'skill_bonus', specialization: {} }] };
@@ -176,7 +176,7 @@ const { chromium } = require('playwright');
     JSON.stringify(cmp)
   );
   const lvl = await p.evaluate(async () => {
-    const Y = await import('./gurps-edit-y.js');
+    const Y = await import('./gurps-edit-full.js');
     const w = { name: 'x' };
     return [Y.textApply(w, '{"name":"x","levels":"abc"}'), Y.textApply(w, '{"name":"x","points":"4","weapons":[]}')];
   });

@@ -112,7 +112,7 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .tb-nest-cr, .tb-nest-l { overflow-wrap: anywhere; }
 .tb-nest-l { max-height: 40vh; overflow: auto; }
 .tb-nest .tb-ib:focus-visible, .tb-nest-c:focus-visible { outline: 2px solid var(--c-turquoise, #34d6c8); outline-offset: 2px; }
-/* образцы [[Название]] под редактором лора — <code>, без кнопок бросков (u-dice.js); окно записи лора: «Название» занимает остаток строки, «Раздел» — по содержимому; на узком экране — одно под другим */
+/* образцы [[Название]] под редактором лора — <code>, без кнопок бросков (util-dice.js); окно записи лора: «Название» занимает остаток строки, «Раздел» — по содержимому; на узком экране — одно под другим */
 .lw-top { flex-wrap: wrap; }
 .lw-top > .f { margin: 0; min-width: 0; }
 .lw-top > .f.grow { flex: 1 1 220px; }
