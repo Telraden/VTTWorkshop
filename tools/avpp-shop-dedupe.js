@@ -135,17 +135,19 @@ const matOf = (en, notes) => {
 const open = [];
 for (const x of J.items) {
   if (!isArmor(x) || x.kind === 'shield') continue;
-  const m = MAT_SET[x.id] || matOf(x.en || '', x.notes);
+  // материал, поставленный вручную (правилом не определяется), при повторном запуске сохраняется
+  const m = MAT_SET[x.id] || matOf(x.en || '', x.notes) || x.mat || '';
   if (m) x.mat = m;
   else delete x.mat;
   if (process.argv.includes('--list')) console.log('  ', x.id, x.en, x.name, '→', m || '?');
   if (!m) open.push({ id: x.id, name: x.name, en: x.en });
 }
+const matWas = GE.mat || {};
 GE.mat = {};
 for (const id of Object.keys(GE.keep)) {
   const e = byId.get(id);
   if (!e || !isArmor(e) || (e.tags || []).includes('Shield')) continue;
-  const m = MAT_SET[id] || matOf(e.name, '');
+  const m = MAT_SET[id] || matOf(e.name, '') || matWas[id] || '';
   if (m) GE.mat[id] = m;
   if (process.argv.includes('--list')) console.log('  ', id, e.name, RU[e.name] || '', '→', m || '?');
   if (!m) open.push({ id, name: RU[e.name] || '', en: e.name });

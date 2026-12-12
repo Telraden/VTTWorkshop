@@ -192,8 +192,6 @@ const GURPS4 = (() => {
               ...(GE.icon && GE.icon[e.id] ? { icon: GE.icon[e.id] } : {}),
               // свое русское имя в сеттинге (АвПП: «Колющий клеймор», раз двуручный меч здесь — «Клеймор»)
               ...(GE.ru && GE.ru[e.id] ? { ru: GE.ru[e.id] } : {}),
-              // свое русское имя в сеттинге (АвПП: «Колющий клеймор», раз двуручный меч здесь — «Клеймор»)
-              ...(GE.ru && GE.ru[e.id] ? { ru: GE.ru[e.id] } : {}),
             }));
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
@@ -558,6 +556,12 @@ const GURPS4 = (() => {
     'power of light': 'Сила Света',
     light: 'Сила Света',
     holy: 'Сила Света',
+    // английские имена из шаблонов АвПП (SPEC_EN в gurps-rules.js): «Energy Reserve (Holy Power)» — «Сила Света», не «Holy Power»
+    'holy power': 'Сила Света',
+    nature: 'Природа',
+    elements: 'Стихии',
+    energy: 'Кураж',
+    'holy, shadow or discipline': 'Свет, Тьма или Послушание',
     whirlpool: 'Водоворот',
     maelstrom: 'Водоворот',
     'soul shards': 'Осколки души',
@@ -598,8 +602,10 @@ const GURPS4 = (() => {
     if (!R.length && !(d.res || []).some(r => r.rsv)) return;
     const cur = (d.res = d.res || []);
     for (const r of R) {
-      const x = cur.find(q => q.rsv && q.name === r.name);
+      // прежнее английское имя счетчика («Holy Power») — тот же счетчик под русским именем, остаток сохраняется
+      const x = cur.find(q => q.rsv && q.name === r.name) || cur.find(q => q.rsv && q.name !== r.name && resName(q.name) === r.name);
       if (x) {
+        x.name = r.name;
         x.max = r.max;
         x.v = Math.min(Number(x.v) || 0, r.max);
       } else cur.push({ name: r.name, v: r.max, max: r.max, rsv: 1, bar: true });
@@ -2871,14 +2877,19 @@ GURPS4.wskOf = (d, e) => {
 
 // Пол из текста поля «Пол»: «ж», «жен», «женский», «Женщина», «f», «female», «woman», «♀» → 'f'; «м», «муж», «мужской»,
 // «m», «male», «man», «♂» → 'm'; иное и пустое → ''.
+const SEX_F =
+  /^(ж|жен|женск(ий|ая|ое)|женщин[аы]|девушк[аи]|девочк[аи]|дева|мать|мама|мадам|леди|госпожа|мэм|f|fem|female|woman|women|girl|lady|♀)$/;
+const SEX_M = /^(м|муж|мужск(ой|ая|ое)|мужчин[аы]|парень|мальчик|юноша|господин|m|male|man|men|boy|♂)$/;
 GURPS4.sexWord = v => {
   const t = String(v == null ? '' : v)
     .trim()
     .toLowerCase();
   if (!t) return '';
-  if (/^(ж|дев|f(\b|em)|wom|w\b|♀)/.test(t)) return 'f';
-  if (/^(м|пар|m(\b|ale)|man\b|♂)/.test(t)) return 'm';
-  return '';
+  // по целым словам: «Мать» и «Мадам» — не мужской пол, «Мужчина/женщина» — не ясно, «Пол: ж» — женский
+  const W = t.split(/[^a-zа-я♀♂]+/i).filter(Boolean),
+    f = W.some(x => SEX_F.test(x)),
+    m = W.some(x => SEX_M.test(x));
+  return f === m ? '' : f ? 'f' : 'm';
 };
 // Пол персонажа ('m' | 'f' | ''): поле «Пол» в личных данных (оно же приходит из GCS и gmentor и меняется в «Текстах»),
 // иначе c.gender — выбор при создании. Пол ставится при создании и меняется только в самом персонаже.

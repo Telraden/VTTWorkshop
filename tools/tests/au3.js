@@ -181,6 +181,45 @@ const { chromium } = require('playwright');
     return [Y.textApply(w, '{"name":"x","levels":"abc"}'), Y.textApply(w, '{"name":"x","points":"4","weapons":[]}')];
   });
   ok('«Текст»: уровни не числом — ошибка, число строкой — можно', /levels/.test(lvl[0]) && lvl[1] === '', JSON.stringify(lvl));
+  // ---------- лавка: класс и хват оружия, материал доспеха GURPS ----------
+  const gk = await p.evaluate(async () => {
+    const K = await import('./gear-kind.js'),
+      S = await VTT.Sys.get('gurps4'),
+      L = await GURPS4.lib(S),
+      by = n => L.equipment.find(e => e.name.startsWith(n)),
+      g = n => K.gearOf(by(n), S) || {};
+    return {
+      pistol: ['Auto Pistol', 'Derringer', 'Flintlock Pistol', 'Holdout Pistol'].map(n => g(n).hands),
+      rifle: g('Assault Carbine').hands,
+      back: g('Backsword').w,
+      axe: g('Small Throwing Axe').w,
+      lance: g('Lance').w,
+      mats: L.equipment.filter(e => e.dr && e.dr.length && K.gearOf(e, S) && K.gearOf(e, S).mat).length,
+    };
+  });
+  ok(
+    'лавка: пистолеты — одной рукой, карабин — двумя; «Меч с обухом» — меч, метательный топорик — топор, копье всадника — копья',
+    gk.pistol.every(x => x === 'one') &&
+      gk.rifle === 'two' &&
+      gk.back.includes('sword') &&
+      !gk.back.includes('fist') &&
+      gk.axe.includes('axe') &&
+      gk.lance.includes('spear'),
+    JSON.stringify(gk)
+  );
+  ok('лавка GURPS: у доспехов есть материал для фильтра «Доспех»', gk.mats >= 30, String(gk.mats));
+  // ---------- пол по полю «Пол», ресурс паладина по-русски ----------
+  const sx = await p.evaluate(() =>
+    ['Мать', 'Мадам', 'Мужчина/женщина', 'men', 'girl', 'boy', 'Пол: ж', 'мужской', 'Женщина'].map(GURPS4.sexWord)
+  );
+  ok('пол: целые слова', sx.join() === 'f,f,,m,f,m,f,m,f', sx.join());
+  const rs = await p.evaluate(async () => {
+    const d = (await api.charLoad('au3')).data;
+    d.res = (d.res || []).map(r => (r.rsv ? { ...r, name: 'Holy Power', v: 0 } : r));
+    GURPS4.calc(d);
+    return d.res.filter(r => r.rsv).map(r => r.name + ' ' + r.v);
+  });
+  ok('Запас сил паладина — «Сила Света», прежний «Holy Power» стал им же, остаток сохранен', rs.join() === 'Сила Света 0', rs.join());
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   await b.close();
   const n = res.filter(Boolean).length;
