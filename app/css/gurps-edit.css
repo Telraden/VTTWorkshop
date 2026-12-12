@@ -1,0 +1,66 @@
+/* Полное окно правки записи GURPS и АвПП, как в GMentor (app/gurps-edit-y.js), и карандаш в строках листа.
+   Цвета — только переменные темы: окно одинаково в светлой и темной теме. */
+.gx-ov.gx-full { align-items: center; padding: 3vh 16px; }
+.gx-full > .gy-dlg { width: min(860px, 100%); max-height: 94vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 8px; padding: 14px 18px 12px; }
+.gy-kind { display: block; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ac); margin-bottom: 2px; }
+.gy-tabs { display: flex; justify-content: center; gap: 4px; border-bottom: 1px solid var(--ln); }
+.gy-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--tx); opacity: 0.7; padding: 0.45rem 0.9rem; font: inherit; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; min-height: 36px; }
+.gy-tabs button[aria-selected='true'] { color: var(--ac); border-bottom-color: var(--ac); opacity: 1; }
+.gy-tabs button:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
+.gy-b { overflow: auto; padding-right: 6px; gap: 0; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.gy-b > *, .gy-r > * { min-width: 0; }
+.gy-s { padding: 10px 0; border-top: 1px solid var(--ln); display: grid; gap: 6px; }
+.gy-s:first-of-type { border-top: 0; padding-top: 4px; }
+.gy-s > h4 { margin: 0; color: var(--ac); font-size: 0.95rem; }
+.gy-r { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.gy-f { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
+.gy-f > span { opacity: 0.72; font-size: 0.85rem; white-space: nowrap; }
+.gx-full .gy-f input, .gx-full .gy-f select { width: 11rem; max-width: 100%; min-width: 4rem; flex: 0 1 auto; color: var(--ac); font-weight: 600; }
+.gx-full .gy-f select { width: auto; }
+.gx-full .gy-f input[type='number'] { width: 5rem; }
+.gx-full .gy-f.wide input { width: auto; flex: 1 1 12rem; }
+.gy-f input:focus-visible, .gy-f select:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.gy-f select option { color: var(--tx); background: var(--pan, var(--c-panel-1)); }
+.gy-f.wide { flex: 1 1 100%; }
+.gy-diff i { opacity: 0.6; font-style: normal; }
+.gy-ta { flex-direction: column; align-items: stretch; }
+.gy-ta textarea { width: 100%; min-height: 6rem; resize: vertical; }
+.gy-c { font-size: 0.85rem; }
+.gy-lvl { color: var(--ac); font-weight: 700; }
+.gy-k { min-width: 4.5rem; }
+.gy-x { margin-left: auto; }
+.gy-raw { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; opacity: 0.8; overflow-wrap: anywhere; flex: 1 1 60%; }
+.gy-add { flex-wrap: wrap; }
+.gy-wp { border: 1px solid var(--ln); border-radius: 8px; padding: 4px 10px 8px; margin: 0; display: grid; gap: 6px; }
+.gy-wp legend { padding: 0 6px; color: var(--ac); display: flex; align-items: center; gap: 6px; }
+.gy-sub { display: grid; gap: 4px; padding-left: 10px; border-left: 2px solid var(--ln); }
+.gy-json { width: 100%; min-height: 50vh; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; line-height: 1.4; resize: vertical; tab-size: 2; }
+.gy-err { color: var(--bad); margin: 4px 0 0; }
+.gy-ref { font-size: 0.85rem; }
+/* карандаш «Изменить» в строке листа: виден при наведении и фокусе, на сенсорном экране — всегда */
+.gy-pen { width: 26px; height: 26px; flex: none; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--ln2, var(--ln)); border-radius: 6px; background: var(--pan, var(--c-panel-1)); color: var(--ac); cursor: pointer; opacity: 0; transition: opacity 0.12s; align-self: center; }
+.gy-pen .i { width: 15px; height: 15px; }
+td.gy-host { position: relative; }
+td.gy-host > .gy-pen { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); z-index: 2; }
+[data-grec]:hover .gy-pen, [data-grec]:focus-within .gy-pen, .gy-pen:focus-visible { opacity: 1; }
+.gy-pen:hover { background: color-mix(in srgb, var(--ac) 14%, var(--pan, var(--c-panel-1))); }
+@media (hover: none) {
+  .gy-pen { opacity: 0.8; width: 32px; height: 32px; }
+  td.gy-host { padding-right: 38px; }
+}
+@media (max-width: 600px) {
+  .gx-ov.gx-full { padding: 0; align-items: stretch; }
+  .gx-full > .gy-dlg { max-height: 100vh; height: 100%; border-radius: 0; padding: 10px 12px; }
+  .gy-f { flex: 1 1 100%; }
+  .gx-full .gy-f input, .gx-full .gy-f select, .gx-full .gy-f.wide input { flex: 1 1 0; width: 0; min-width: 0; }
+  .gx-full .gy-diff select { flex: 1 1 0; }
+  .gx-full .gy-f input[type='number'] { flex: 0 0 5.5rem; }
+  .gy-tabs button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .gy-pen { transition: none; } }
+/* строки зависимостей и требований — в одну строку на широком экране */
+@media (min-width: 601px) {
+  .gx-full .gy-f input[data-gxx$='.name'], .gx-full .gy-f input[data-gxx$='name.qualifier'] { width: 10rem; }
+  .gx-full .gy-f input[data-gxx$='.specialization'], .gx-full .gy-f input[data-gxx$='specialization.qualifier'] { width: 10rem; }
+  .gx-full .gy-f input[data-gxx$='.modifier'], .gx-full .gy-f input[data-gxx$='.amount'], .gx-full .gy-f input[data-gxx$='qualifier.qualifier'], .gx-full .gy-f input[data-gxx$='level.qualifier'] { width: 4.5rem; }
+}

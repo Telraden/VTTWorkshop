@@ -1,9 +1,11 @@
 import { G$ } from './reg.js';
 import { HTM, esc, toast, uid, clone, askOk, roll3d6 } from './util.js';
+import { dlgOpen, dlgClose } from './u-base.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
 import { Books } from './books.js';
 import * as X from './gurps-edit-x.js';
+import * as Y from './gurps-edit-y.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.
 //
@@ -85,7 +87,10 @@ const places = s => [...new Set((String(s || '').match(/@[^@]+@/g) || []).map(x 
 // ---------- окно ----------
 let OV = null;
 function closeDlg() {
-  if (OV) OV.remove();
+  if (OV) {
+    if (OV._big) dlgClose(OV);
+    OV.remove();
+  }
   OV = null;
 }
 document.addEventListener(
@@ -99,7 +104,9 @@ document.addEventListener(
   true
 );
 // rec — запись персонажа; isNew — только что взята из библиотеки (отмена ее убирает)
-function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = () => {} } = {}) {
+// big — полное окно по центру, как в GMentor (режимы «Простой» и «Текст», все разделы записи); sec — раздел, к которому
+// прокрутить (atk — «Атаки»). Без big — малое окно у строки (выбор вариантов при взятии черты из библиотеки)
+function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = () => {}, big = false, sec = '' } = {}) {
   closeDlg();
   const d = c.data,
     w = clone(rec);
@@ -114,9 +121,14 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   // малое окно у строки записи: без затемнения, рядом с местом щелчка; редкие поля — под «Подробнее»
   const R = G$.Rules && G$.Rules.popRect ? G$.Rules.popRect() : null;
   let more = !!(w.ru || w.desc);
+  let mode = 'simple',
+    txt = null,
+    txtErr = '';
   OV = document.createElement('div');
-  OV.className = 'gx-ov gx-pop';
+  OV.className = big ? 'gx-ov gx-full' : 'gx-ov gx-pop';
+  OV._big = big;
   document.body.appendChild(OV);
+  if (big) dlgOpen(OV, OV, { label: 'Изменить: ' + (Y.KNAME[k] || 'запись').toLowerCase() });
   const place = () => R && OV && G$.Rules.popPlace(OV.firstElementChild, R);
   OV.addEventListener(
     'toggle',
@@ -131,8 +143,9 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     if (isNew) onCancel();
   };
   OV._cancel = cancel;
+  // щелчок мимо малого окна — отмена; полное окно закрывается только кнопками и Esc (правки не теряются)
   OV.addEventListener('pointerdown', e => {
-    if (e.target === OV) cancel();
+    if (e.target === OV && !big) cancel();
   });
   const cost = () => (k === 't' ? G.traitCost(w) : null);
   const lvlTxt = () => {
@@ -141,7 +154,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     return r.lvl == null ? '' : `уровень ${r.lvl}`;
   };
   const head = () =>
-    HTM`<div class="gx-h"><div><b>${esc(G.ruName(S, LK[k], w) || w.name)}</b>${
+    HTM`<div class="gx-h"><div>${big ? `<span class="gy-kind">${esc(Y.KNAME[k] || '')}</span>` : ''}<b>${esc(G.ruName(S, LK[k], w) || w.name)}</b>${
       G.ruName(S, LK[k], w) ? `<small class="muted"> ${esc(w.name)}</small>` : ''
     }<small class="muted">${w.reference ? ' · ' + Books.refHtml(w.reference) : ''}</small></div>${
       k === 't'
@@ -195,32 +208,86 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       <button type="button" class="btn ghost sm" data-gxht="1" title="3d6 под ЗД предмета: при провале он выведен из строя (0 ЕЖ и ниже) или уничтожен (−ЕЖ и ниже)">Бросок ЗД</button>\
       <button type="button" class="btn ghost sm" data-gxfix="1">Починить</button></div>`;
   };
+  // куски окна, общие для малого и полного вида
+  const phHtml = () =>
+    Object.keys(ph).length
+      ? `<div class="gx-row">${Object.keys(ph)
+          .map(p => `<label class="f">${esc(p)}<input data-gxph="${esc(p)}" value="${esc(ph[p])}" placeholder="уточни"></label>`)
+          .join('')}</div>`
+      : '';
+  const lvlHtml = () =>
+    k === 't' && (w.can_level || w.points_per_level)
+      ? HTM`<div class="gx-row"><span>Уровень</span><span class="stepper"><button type="button" data-gxlv="-1" aria-label="Уровень ниже">−</button><b>${G.lv(w)}</b>\
+        <button type="button" data-gxlv="1" aria-label="Уровень выше">+</button></span><small class="muted">${esc(String(w.points_per_level || 0))} оч. за уровень</small></div>`
+      : '';
+  const crHtml = () =>
+    k === 't' && w.cr != null
+      ? `<div class="gx-row"><label class="f">Самоконтроль<select data-gxcr="1">${[6, 9, 12, 15]
+          .map(n => `<option${Number(w.cr) === n ? ' selected' : ''}>${n}</option>`)
+          .join('')}</select></label></div>`
+      : '';
+  // у черты шаблона расы или класса сеттинга отметка не снимается: такая черта не убирается и не отвязывается
+  const raceHtml = () =>
+    k === 't' && !(G.tplLocked && G.tplLocked(S, rec))
+      ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
+      : '';
+  const modsBlock = () =>
+    HTM`<h4>Модификаторы</h4><div class="gx-mods">${modsHtml()}</div>\
+      <details class="gx-more"${q ? ' open' : ''}><summary>Добавить модификатор из библиотеки</summary>\
+      <input type="search" class="gx-q" data-gxq="1" placeholder="Например: Armor Divisor, Melee Attack, Cannot Parry, Accurate" value="${esc(q)}">\
+      <div class="gx-libw">${libHtml()}</div></details>`;
+  const foot = () =>
+    `<div class="row gap gx-f"><button type="button" class="btn" data-gxok="1">${isNew ? 'Добавить' : 'Сохранить'}</button><button type="button" class="btn ghost" data-gxno="1">Отмена</button></div>`;
+  // полное окно: шапка, переключатель режимов, разделы или текст записи
+  const drawBig = () => {
+    const sc = OV.querySelector('.gy-b'),
+      top = sc ? sc.scrollTop : 0;
+    OV.innerHTML = HTM`<div class="gx-dlg gy-dlg">${head()}<div class="gy-tabs" role="tablist" aria-label="Режим правки">\
+      <button type="button" role="tab" data-gymode="simple" aria-selected="${mode === 'simple'}">Простой режим</button>\
+      <button type="button" role="tab" data-gymode="text" aria-selected="${mode === 'text'}">Текстовый режим</button></div>\
+      <div class="gx-b gy-b">${
+        mode === 'text'
+          ? Y.textHtml(w, txtErr)
+          : Y.body(S, k, w, {
+              ph: phHtml(),
+              lvl: lvlHtml(),
+              cr: crHtml(),
+              race: raceHtml(),
+              mods: k === 't' ? modsBlock() : '',
+              dur: k === 'e' ? durHtml() : '',
+              dr: k === 'e' ? X.drRows(w) : '',
+              lib: G.descOf(S, { ...w, desc: '' }),
+              ru: G.ruName(S, LK[k], { ...w, ru: '' }),
+              level: lvlTxt(),
+            })
+      }</div>${foot()}</div>`;
+    const sc2 = OV.querySelector('.gy-b');
+    if (sc2) sc2.scrollTop = top;
+    if (mode === 'text' && txt != null) OV.querySelector('[data-gyjson]').value = txt;
+    const qi = OV.querySelector('[data-gxq]');
+    if (qi && document.activeElement !== qi && q) {
+      qi.focus();
+      qi.setSelectionRange(q.length, q.length);
+    }
+  };
+  // текстовый режим: текст разбирается при выходе из него и при сохранении; ошибка — под полем, окно не закрывается
+  const textOk = () => {
+    if (mode !== 'text' || txt == null) return true;
+    txtErr = Y.textApply(w, txt);
+    if (txtErr) {
+      drawBig();
+      const t = OV.querySelector('[data-gyjson]');
+      if (t) t.focus();
+      return false;
+    }
+    txt = null;
+    return true;
+  };
   const draw = () => {
+    if (big) return drawBig();
     const lib = G.descOf(S, { ...w, desc: '' });
     OV.innerHTML = HTM`<div class="gx-dlg" role="dialog" aria-label="Запись персонажа">${head()}\
-      <div class="gx-b">${
-        Object.keys(ph).length
-          ? `<div class="gx-row">${Object.keys(ph)
-              .map(p => `<label class="f">${esc(p)}<input data-gxph="${esc(p)}" value="${esc(ph[p])}" placeholder="уточни"></label>`)
-              .join('')}</div>`
-          : ''
-      }${
-        k === 't' && (w.can_level || w.points_per_level)
-          ? HTM`<div class="gx-row"><span>Уровень</span><span class="stepper"><button type="button" data-gxlv="-1">−</button><b>${G.lv(w)}</b>\
-            <button type="button" data-gxlv="1">+</button></span><small class="muted">${esc(String(w.points_per_level || 0))} оч. за уровень</small></div>`
-          : ''
-      }${
-        k === 't' && w.cr != null
-          ? `<div class="gx-row"><label class="f">Самоконтроль<select data-gxcr="1">${[6, 9, 12, 15]
-              .map(n => `<option${Number(w.cr) === n ? ' selected' : ''}>${n}</option>`)
-              .join('')}</select></label></div>`
-          : ''
-      }${
-        // у черты шаблона расы или класса сеттинга отметка не снимается: такая черта не убирается и не отвязывается
-        k === 't' && !(G.tplLocked && G.tplLocked(S, rec))
-          ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
-          : ''
-      }${
+      <div class="gx-b">${phHtml()}${lvlHtml()}${crHtml()}${raceHtml()}${
         (k === 's' && !w.tech) || (k === 'p' && w.specialization !== undefined)
           ? `<div class="gx-row"><label class="f">Специализация<input data-gxf="specialization" value="${esc(String(w.specialization || '').replace(/@[^@]*@/g, ''))}"></label></div>`
           : ''
@@ -228,14 +295,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
         k === 'e'
           ? `<div class="gx-row"><label class="f">Кол-во<input type="number" min="1" data-gxf="qty" value="${esc(w.qty || 1)}"></label><label class="f">Цена<input data-gxf="value" value="${esc(w.value ?? '0')}"></label><label class="f">Вес<input data-gxf="weight" value="${esc(w.weight || '0 lb')}"></label></div>${durHtml()}`
           : ''
-      }${
-        k === 't'
-          ? HTM`<h4>Модификаторы</h4><div class="gx-mods">${modsHtml()}</div>\
-            <details class="gx-more"${q ? ' open' : ''}><summary>Добавить модификатор из библиотеки</summary>\
-            <input type="search" class="gx-q" data-gxq="1" placeholder="Например: Armor Divisor, Melee Attack, Cannot Parry, Accurate" value="${esc(q)}">\
-            <div class="gx-libw">${libHtml()}</div></details>`
-          : ''
-      }\
+      }${k === 't' ? modsBlock() : ''}\
       ${X.html(k, w)}      <div class="gx-row"><label class="f grow">Заметка<input data-gxf="notes" value="${esc(w.notes || '')}"></label></div>\
       <details class="gx-adv pop-more"${more ? ' open' : ''}><summary>Подробнее: русское имя и свое описание</summary>\
       <div class="gx-row"><label class="f grow">Русское имя<input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(G.ruName(S, LK[k], { ...w, ru: '' }) || 'как в словаре')}"></label></div>\
@@ -258,7 +318,19 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     if (!b) return;
     const ds = b.dataset;
     if (ds.gxno) return cancel();
+    if (ds.gymode) {
+      if (ds.gymode === mode) return;
+      if (mode === 'text' && !textOk()) return;
+      mode = ds.gymode;
+      txt = null;
+      txtErr = '';
+      draw();
+      const f = OV.querySelector(mode === 'text' ? '[data-gyjson]' : `[data-gymode="${mode}"]`);
+      if (f) f.focus();
+      return;
+    }
     if (ds.gxok) {
+      if (!textOk()) return;
       // подстановки @…@ в названии и специализации
       for (const [p, v] of Object.entries(ph))
         if (v.trim()) {
@@ -380,6 +452,10 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   OV.addEventListener('input', e => {
     const t = e.target,
       ds = t.dataset;
+    if (ds.gyjson) {
+      txt = t.value;
+      return;
+    }
     if (ds.gxq) {
       q = t.value;
       const box = OV.querySelector('.gx-libw');
@@ -408,7 +484,13 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     }
   });
   X.attach(OV, w, k, { redraw: draw, cost: refreshCost });
+  Y.attach(OV, w, { redraw: draw, cost: refreshCost, big: () => big && mode === 'simple' });
   draw();
+  // строка атаки открывает окно сразу на «Атаках»
+  if (big && sec) {
+    const s0 = OV.querySelector(`[data-gysec="${sec}"]`);
+    if (s0) s0.scrollIntoView({ block: 'start' });
+  }
   // фокус — в окно: Tab идет по его полям, Esc закрывает
   {
     const f = OV.querySelector('[data-gxph], .gx-dlg input:not([type=checkbox]):not([type=radio]), .gx-dlg button');
@@ -457,10 +539,11 @@ function recMenu(ev, el, S, c, save) {
   MENU = document.createElement('div');
   MENU.className = 'gx-menu';
   MENU.setAttribute('role', 'menu');
-  const tip = el.querySelector('[data-tip]') || (el.matches('[data-tip]') ? el : null);
+  // в строке атаки подсказки — у парирования и навыка, не описание записи
+  const tip = el.dataset.gatk != null ? null : el.querySelector('[data-tip]') || (el.matches('[data-tip]') ? el : null);
   MENU.innerHTML = [
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
-    ['edit', k === 't' ? 'Изменить: модификаторы, имя, описание…' : 'Изменить: имя, заметка, описание…'],
+    ['edit', el.dataset.gatk != null ? 'Изменить атаку…' : 'Изменить: все поля…'],
     ['dup', 'Дублировать'],
     rec.tpl && !rec.tplOwn && !fix ? ['unlink', 'Отвязать от шаблона (сделать своей)'] : null,
     k === 't' && !fix
@@ -486,7 +569,7 @@ function recMenu(ev, el, S, c, save) {
     const a = b.dataset.gxa;
     closeMenu();
     if (a === 'desc') return G$.InfoPop && G$.InfoPop.showFor(tip, x0, y0);
-    if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save });
+    if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save, big: true, sec: el.dataset.gatk != null ? 'atk' : '' });
     // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
     // ее не снимает смена расы сеттинга
     // запись из шаблона расы или класса правится, помечается и убирается как любая: «Отвязать от шаблона» делает ее своей
@@ -575,7 +658,7 @@ function afterTake(S, c, k, rec, save) {
 function recRename(ev, el, S, c, save) {
   const [k, si] = String(el.dataset.grec || '').split('|'),
     rec = (c.data[KIND[k]] || [])[Number(si)];
-  if (!rec || ev.target.closest('input, textarea, select, button')) return false;
+  if (!rec || el.dataset.gatk != null || ev.target.closest('input, textarea, select, button')) return false;
   const nm = el.querySelector('.nm2 > span') || el.querySelector('[data-tip]');
   if (!nm || !nm.contains(ev.target)) return false;
   ev.preventDefault();

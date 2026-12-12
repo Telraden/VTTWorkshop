@@ -217,6 +217,7 @@ function addCustom(S, c, k, save) {
   (d[KIND[k]] = d[KIND[k]] || []).push(rec);
   G.recEdit(S, c, k, rec, {
     isNew: true,
+    big: true,
     onSave: () => save(),
     onCancel: () => {
       const L = d[KIND[k]],
@@ -229,4 +230,4 @@ function addCustom(S, c, k, save) {
 const customBtn = k =>
   `<button type="button" class="btn ghost sm" data-gnew="${k}" title="Создать свою запись с нуля: все поля правятся, как в gmentor">Своя запись</button>`;
 Object.assign(G, { addCustom, customBtn });
-export { html, attach, addCustom, customBtn };
+export { html, attach, addCustom, customBtn, drRows };

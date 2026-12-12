@@ -960,7 +960,15 @@ const GSheet = (() => {
             ? HTM`<table class="g-sk g-wp"><tr><th>Оружие</th><th>Режим</th><th>Урон</th><th>${''}Досяг./дальн., ${G.lName(S, D)}</th><th>Парир.</th>\
               <th>Навык</th></tr>${W.map(
                 w =>
-                  HTM`<tr class="g-wr"><td class="g-wn">${G.iconOf(S, 'e', (D.equip || [])[w.eqi] || { name: w.item, weapons: [w] })}<span class="g-wnt">${G.nameHtml(S, 'e', w.item)}${
+                  HTM`<tr class="g-wr"${
+                    blank
+                      ? ''
+                      : w.eqi >= 0
+                        ? ` data-grec="e|${w.eqi}" data-gatk="${w.wi}"`
+                        : w.ti >= 0
+                          ? ` data-grec="t|${w.ti}" data-gatk="${w.wi}"`
+                          : ''
+                  }><td class="g-wn">${G.iconOf(S, 'e', (D.equip || [])[w.eqi] || { name: w.item, weapons: [w] })}<span class="g-wnt">${G.nameHtml(S, 'e', w.item)}${
                     w.bow
                       ? w.bow.own && ED()
                         ? ` <label class="small" title="СЛ лука или арбалета задается при покупке; по ней считаются урон и дальность (Basic Set, с. 270)">СЛ ${
@@ -2447,6 +2455,14 @@ const GSheet = (() => {
       if (!el || blank || e.target.closest('input, textarea, select')) return;
       G.recMenu && G.recMenu(e, el, S, C, () => save(true));
     };
+    // карандаш в строках записей — полное окно правки, как в GMentor (gurps-edit-y.js); строка атаки — сразу на «Атаках»
+    if (!blank && G.penBind)
+      G.penBind(root, el => {
+        const [k, si] = String(el.dataset.grec || '').split('|'),
+          L = C.data[{ t: 'traits', s: 'skills', p: 'spells', e: 'equip' }[k]] || [],
+          rec = L[Number(si)];
+        if (rec) G.recEdit(S, C, k, rec, { onSave: () => save(true), big: true, sec: el.dataset.gatk != null ? 'atk' : '' });
+      });
     root.oninput = root.onchange = e => {
       const t = e.target,
         live = e.type === 'change';
