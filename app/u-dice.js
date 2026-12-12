@@ -1,6 +1,7 @@
 import { G$, bus } from './reg.js';
 import { $, HTM, esc, escLayer, h, icon, sfxShare, sign, toast } from './u-base.js';
 import { Ammo } from './u-ammo.js';
+import { Chars, Net } from './data-io.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Кубы для всех систем: Fate 4dF, d20 (D&D, PF2e) с преимуществом и степенями успеха, 3d6 под цель (GURPS), любые выражения 2d6+3, 4d6kh3, d100.
@@ -175,7 +176,7 @@ function burst(spec) {
     if (sp) {
       out.ammoNote = `выстрелов ${shots}${sp.left != null ? ', осталось ' + sp.left : ''}`;
       if (twin) twin.data.equip = JSON.parse(JSON.stringify(ch.data.equip));
-      api.charSave(ch);
+      Chars.save(ch);
     }
   }
   return out;
@@ -718,7 +719,7 @@ const Basket = {
       ([hd, L]) =>
         `<div class="bsk-o"><small class="muted">${hd}</small><div class="bsk-n">${L.map(([n, v]) => `<button type="button" class="btn ghost sm" data-bskadd="${esc(n)}|${v}">${esc(n)} ${sign(v)}</button>`).join('')}</div></div>`
     ).join('')}</details>${
-      G$.Net && G$.Net.isHost && G$.Net.isHost() && api.netMod
+      G$.Net && G$.Net.isHost && G$.Net.isHost() && Net.has('mod')
         ? '<div class="row gap"><button type="button" class="btn ghost sm" data-bsk="send" title="Название и число из полей выше уходят в корзины всех игроков к следующему броску">Всем игрокам</button></div>'
         : ''
     }
@@ -809,11 +810,11 @@ document.addEventListener('click', e => {
       ch.data.bfx = ch.data.bfx || [];
       if (a === 'cadd') ch.data.bfx.push({ name: nm() || 'Эффект', v: vl(), tag: ($('#bskTag') || {}).value || '' });
       else ch.data.bfx.splice(i, 1);
-      api.charSave(ch);
+      Chars.save(ch);
     }
   }
-  if (a === 'send' && vl() && api.netMod) {
-    api.netMod({ name: nm() || 'Модификатор ведущего', v: vl() });
+  if (a === 'send' && vl() && Net.has('mod')) {
+    Net.send('mod', { name: nm() || 'Модификатор ведущего', v: vl() });
     toast(`Всем игрокам: ${nm() || 'модификатор'} ${sign(vl())}`);
   }
   if (a === 'own') Basket.add(Basket.own[i].name, Basket.own[i].v);

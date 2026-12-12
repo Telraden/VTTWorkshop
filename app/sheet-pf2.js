@@ -6,6 +6,7 @@ import { Sheet } from './sheet.js';
 import { Conds } from './conds.js';
 import { PF2 } from './engine-pf2.js';
 import { ruSub, trDesc, trHtml } from './tr-view.js';
+import { SysUi } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ PSheet: () => PSheet });
 // Лист Pathfinder 2e: виджеты pf2.* для шаблонов. Каждый бросок открывает окно с модификаторами (типы, переключатели,
@@ -771,4 +772,5 @@ const PSheet = (() => {
   return { render, bind, ctx, B, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
+SysUi.register('pf2e', { sheet: PSheet });
 export { PSheet };

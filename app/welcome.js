@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { $, askOk, esc, icon, toast, uid } from './util.js';
+import { Chars } from './data-io.js';
 // Знакомство: короткий тур по главной (7 шагов, подсвечивает настоящие кнопки), пробная кампания и карточка «Что нового».
 // Тур показывается сам один раз — на пустой программе (нет персонажей и книг лора); после «Готово» или «Пропустить»
 // больше не появляется (kv «qol»: tourDone), повтор — кнопкой «Показать тур» в справке и настройках.
@@ -230,7 +231,7 @@ async function sampleMake() {
       c.campId = B.id;
     }
     ensureTpl(c, S);
-    await api.charSave(c);
+    await Chars.save(c);
     chars.push(c.id);
   }
   await api.kvSet(SKEY, { book: B.id, scene, chars, t: Date.now() });

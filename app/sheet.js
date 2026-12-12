@@ -6,6 +6,7 @@ import { Tpl } from './tpl.js';
 import { Campaign } from './campaign.js';
 import { S, C, D, save, rerender, openSet, editing, ED, bind, setPool, ctx, P, B, setEditing } from './sheet-widgets.js';
 import { cardsTemplate } from './sheet-cards.js';
+import { SysUi } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Sheet: () => Sheet });
 // FoM2: виджеты листа (целые блоки и части), игровые действия, пустой бланк
@@ -373,4 +374,5 @@ const Sheet = (() => {
   };
 })();
 
+SysUi.register('fate-fom2', { sheet: Sheet });
 export { Sheet };

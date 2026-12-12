@@ -2,6 +2,7 @@ import { G$, reg, bus } from './reg.js';
 import { TS, combatOrder } from './table-state.js';
 import { Ammo, Dice, esc, icon, rollAny, uid } from './util.js';
 import { Ongoing } from './ongoing.js';
+import { Chars } from './data-io.js';
 // Ход в бою на столе: напоминания в начале хода, таймер хода и журнал боев для итогов сессии.
 // Раз в 400 мс смотрит на бой открытой сцены (как sound.js смотрит на смену сцены): сам стол не меняется.
 // Напоминание собирается только из того, что приложение уже отслеживает: состояния и их срок (conds.js), концентрация,
@@ -237,7 +238,7 @@ function gurpsTurn(sc, t, when) {
   }
   const L = when === 'start' ? G.turnChecks(h, o) : G.stunChecks(h, o);
   if (!L.length) return;
-  if (ch) api.charSave(ch);
+  if (ch) Chars.save(ch);
   const K = kit();
   if (K && K.save) K.save();
   if (K && K.draw) K.draw();
@@ -280,7 +281,7 @@ function turnEnd(sc, id) {
       vis: t.charId ? 'open' : 'gm',
     });
   if (ok) {
-    if (ch) api.charSave(ch);
+    if (ch) Chars.save(ch);
     const K = kit();
     if (K && K.save) K.save();
     if (K && K.draw) K.draw();
@@ -309,7 +310,7 @@ function durEvent(sc, kind, tid) {
     const r = G$.Conds.turnEvent(h, kind, tid, mine);
     if (r.length) {
       ended.push(t.name || 'Токен');
-      if (ch) api.charSave(ch);
+      if (ch) Chars.save(ch);
     }
   });
   return ended;
@@ -321,7 +322,7 @@ function timePassAll(sc, min) {
   eachHolder(sc, (t, h, ch) => {
     if (G$.Conds.timePass(h, sc.wmin).length) {
       any = true;
-      if (ch) api.charSave(ch);
+      if (ch) Chars.save(ch);
     }
   });
   // GURPS: минуты кровотечения и циклы яда, что прошли по часам сцены (ongoing.js)
@@ -365,7 +366,7 @@ function restore(sc, o) {
     const ch = charOf(t);
     if (ch && o.c[ch.id]) {
       Object.assign(ch.data, JSON.parse(o.c[ch.id]));
-      api.charSave(ch);
+      Chars.save(ch);
     } else if (!ch && o.t[t.id]) Object.assign(t, JSON.parse(o.t[t.id]));
   }
 }

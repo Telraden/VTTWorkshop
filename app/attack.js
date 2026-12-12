@@ -14,6 +14,7 @@ import { makeTargetBox } from './attack-tbox.js';
 import { makeLog } from './attack-log.js';
 import { atkRu, dmgRu, hhmm, recId } from './attack-util.js';
 import { MAN, NO_ATK, xr } from './combat.js';
+import { Chars } from './data-io.js';
 // Атака по цели на столе: поправки на цель, боезапас у стола, расчет попадания, защиты и урона по системам, отмена, пересчет FoM2.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола (сцена, персонажи, перерисовка, сохранение).
 function makeAttack(T) {
@@ -272,7 +273,7 @@ function makeAttack(T) {
         }
         ammoLine += ` Следующий выстрел готовится ходов: ${n1}.${fd ? ' ' + fd.text + '.' : ''}`;
       }
-      await api.charSave(ch);
+      await Chars.save(ch);
     } else if (wItem && a.ranged && !opt.noAmmo) {
       // лук, арбалет, праща без «магазина»: тратятся подходящие снаряды из снаряжения (стрелы, болты, пули), по штуке на выстрел
       const sp = Ammo.spendLoose(ch.data.equip, wItem, shots);
@@ -280,7 +281,7 @@ function makeAttack(T) {
       if (sp) {
         ammoLine = `Потрачено: ${sp.item.name} × ${shots}, осталось ${sp.left}.`;
         ammoUsed = { charId: ch.id, loose: Ammo.id(sp.item), n: shots };
-        await api.charSave(ch);
+        await Chars.save(ch);
       }
     }
     if (kf) ammoLine += `${ammoLine ? ' ' : ''}Боеприпасы: ${kf.note}.`;

@@ -4,6 +4,7 @@ import { $, askOk, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
 import { Facing } from './table-facing.js';
 import { Conds } from './conds.js';
+import { Net } from './data-io.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
@@ -181,8 +182,11 @@ function makeInput(T) {
       if (TS.netp) {
         if (e.button !== 0) return;
         if (dw.locked) return toast('Дверь заперта');
-        if (api.netZone)
-          api.netZone({ id: 'door:' + (dw.id || `@${Math.round((dw.x1 + dw.x2) / 2)},${Math.round((dw.y1 + dw.y2) / 2)}`), sid: TS.sc.id });
+        if (Net.has('zone'))
+          Net.send('zone', {
+            id: 'door:' + (dw.id || `@${Math.round((dw.x1 + dw.x2) / 2)},${Math.round((dw.y1 + dw.y2) / 2)}`),
+            sid: TS.sc.id,
+          });
         return;
       }
       if (e.button === 2) {
@@ -243,7 +247,7 @@ function makeInput(T) {
           if (mb) mb.classList.remove('on');
         }
         TS.marks.push({ x, y, sid: TS.sc && TS.sc.id, name: TS.netName || '', color: TS.netColor || '', t: now });
-        if (api.netMark) api.netMark({ x, y, sid: TS.sc && TS.sc.id });
+        if (Net.has('mark')) Net.send('mark', { x, y, sid: TS.sc && TS.sc.id });
         draw();
         return;
       }
@@ -275,7 +279,7 @@ function makeInput(T) {
       const pull = e.shiftKey && !!(TS.netPerms || {}).pull;
       if (e.shiftKey && !pull) toast('Сдвигать экраны других ведущий не разрешил: метка поставлена без сдвига');
       TS.marks.push({ x, y, sid: TS.sc.id, name: TS.netName || '', color: TS.netColor || '', t: Date.now() });
-      if (api.netMark) api.netMark({ x, y, sid: TS.sc.id, pull });
+      if (Net.has('mark')) Net.send('mark', { x, y, sid: TS.sc.id, pull });
       return draw();
     }
     // визуальный эффект: в точке — сразу; луч и струя — протянуть от источника до цели
@@ -552,7 +556,7 @@ function makeInput(T) {
       const zc = (TS.sc.drawings || []).find(q => q.when === 'click' && q.trig && T.inZone(q, x, y));
       if (zc) {
         if (TS.netp) {
-          if (api.netZone) api.netZone({ id: zc.id, sid: TS.sc.id });
+          if (Net.has('zone')) Net.send('zone', { id: zc.id, sid: TS.sc.id });
           return toast(`${zc.name || 'Зона'}: ведущему отправлено`);
         }
         return T.zoneClick(zc.id, '');
@@ -809,7 +813,7 @@ function makeInput(T) {
       t.y = Math.round(t.y / cell()) * cell();
       if (t.x !== d.sx || t.y !== d.sy) {
         if (TS.sc.faceMove !== false && !e.altKey) Facing.toward(t, d.sx, d.sy, t.x, t.y);
-        if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: Facing.has(t) ? t.face : undefined });
+        if (Net.has('move')) Net.send('move', { tokenId: t.id, x: t.x, y: t.y, face: Facing.has(t) ? t.face : undefined });
       }
       return draw();
     }
@@ -1085,7 +1089,7 @@ function makeInput(T) {
         if (TS.player) {
           // поворот колесом — не чаще раза в 100 мс (последний уходит с задержкой): иначе сообщения упрутся в предел частоты
           clearTimeout(TS.turnT);
-          const send = () => api.netMove && api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
+          const send = () => Net.has('move') && Net.send('move', { tokenId: t.id, x: t.x, y: t.y, face: t.face });
           if (Date.now() - (TS.turnAt || 0) > 100) {
             TS.turnAt = Date.now();
             send();

@@ -3,6 +3,7 @@ import { G$ } from './reg.js';
 import { HTM, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { Conds } from './conds.js';
 import { combatSide, charSide } from './token-side.js';
+import { Chars, Net } from './data-io.js';
 // Стол: несколько выбранных токенов (рамка мышью, Shift+щелчок) и действия над группой; статисты — сразу несколько,
 // значения по умолчанию сцены, заготовки статистов; цели атаки по клавише T; «Повержен автоматически».
 // T — доступ к состоянию и функциям стола.
@@ -216,7 +217,7 @@ function makeMulti(T) {
     const first = TS.tgts.map(id => TS.sc.tokens.find(q => q.id === id)).find(q => q && q !== TS.sel);
     if (TS.sel && first) TS.sel.tgt = first.id;
     // в сетевой игре цели видны всем цветом того, кто их отметил
-    if (api.netTgts) api.netTgts({ ids: TS.tgts });
+    if (Net.has('tgts')) Net.send('tgts', { ids: TS.tgts });
     T.panel();
     T.draw();
     const n = TS.tgts.length;
@@ -253,7 +254,7 @@ function makeMulti(T) {
         if (h0.autoDown) {
           if (Conds.has(h0, h0.autoDown)) Conds.remove(h0, h0.autoDown);
           delete h0.autoDown;
-          if (c0) api.charSave(c0);
+          if (c0) Chars.save(c0);
           out.push(`${t.name || 'Токен'}: снова в строю`);
         }
         continue;
@@ -268,7 +269,7 @@ function makeMulti(T) {
       Conds.add(eng, h, down.id);
       h.autoDown = down.id;
       delete t.man;
-      if (ch) api.charSave(ch);
+      if (ch) Chars.save(ch);
       out.push(`${t.name || 'Токен'}: ${down.name.toLowerCase()}`);
     }
     if (out.length) toast(out.join('; ').replace(/^/, out.some(x => !/снова в строю/.test(x)) ? 'Повержен: ' : ''));
@@ -348,7 +349,7 @@ function makeMulti(T) {
         if (Conds.has(h, d.id)) continue;
         Conds.add(eng, h, d.id);
         n++;
-        if (ch) await api.charSave(ch);
+        if (ch) await Chars.save(ch);
       }
       toast('Состояние поставлено: ' + n + (miss.length ? `. Нет такого состояния в системе: ${miss.join(', ')}` : ''));
     }

@@ -6,6 +6,7 @@ import { bsEnrich } from './gurps-bs.js';
 import { Books } from './books.js';
 import * as X from './gurps-edit-x.js';
 import * as Y from './gurps-edit-y.js';
+import { SysUi } from './sys-ui.js';
 // Правка записи персонажа GURPS (черта, навык, техника, заклинание, предмет): окно с вариантами и меню правой кнопкой.
 // VTT Workshop © Sardor Isakhodjaev.
 //
@@ -738,5 +739,5 @@ function recRename(ev, el, S, c, save) {
   inp.addEventListener('blur', () => fin(true));
   return true;
 }
-Object.assign(GURPS4, { recEdit, recMenu, afterTake, modLib, recRename });
+SysUi.register('gurps4', { recEdit, recMenu, afterTake, modLib, recRename });
 export { recEdit, recMenu, afterTake, modLib, recRename, dupRec };

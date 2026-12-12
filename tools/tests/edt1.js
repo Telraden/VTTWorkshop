@@ -58,7 +58,7 @@ const { chromium } = require('playwright');
           return true;
         };
         // навык
-        GURPS4.recEdit(S, c, 's', sk, { onSave: () => {} });
+        SysUi.get('gurps4').recEdit(S, c, 's', sk, { onSave: () => {} });
         const sFields = ['name', 'reference', 'tags', 'points', 'difficulty'].map(k => !!document.querySelector(`[data-gxx="${k}"]`));
         set('points', '6');
         set('difficulty', 'dx/h');
@@ -67,7 +67,7 @@ const { chromium } = require('playwright');
         document.querySelector('[data-gxok]').click();
         res.skill = { fields: sFields, points: sk.points, diff: sk.difficulty, ref: sk.reference, tags: sk.tags };
         // предмет: ТУ, КЗ, СП, оружие
-        GURPS4.recEdit(S, c, 'e', sw, { onSave: () => {} });
+        SysUi.get('gurps4').recEdit(S, c, 'e', sw, { onSave: () => {} });
         const eHas = ['tl', 'legality_class'].map(k => !!document.querySelector(`[data-gxx="${k}"]`));
         set('tl', '3');
         set('legality_class', '2');
@@ -86,7 +86,7 @@ const { chromium } = require('playwright');
           added,
         };
         // броня: СП по частям тела
-        GURPS4.recEdit(S, c, 'e', ar, { onSave: () => {} });
+        SysUi.get('gurps4').recEdit(S, c, 'e', ar, { onSave: () => {} });
         document.querySelector('[data-gxdradd]').click();
         const chip = document.querySelector('[data-gxdrloc$="|skull"]');
         chip && chip.click();
@@ -101,7 +101,7 @@ const { chromium } = require('playwright');
         const sp = L.spells.find(x => x.name === 'Fireball');
         GURPS4.take(S, c, { raw: sp, type: 'spell' });
         const spell = d.spells[d.spells.length - 1];
-        GURPS4.recEdit(S, c, 'p', spell, { onSave: () => {} });
+        SysUi.get('gurps4').recEdit(S, c, 'p', spell, { onSave: () => {} });
         const pHas = ['college', 'casting_cost', 'casting_time', 'duration', 'spell_class'].map(
           k => !!document.querySelector(`[data-gxx="${k}"]`)
         );
@@ -112,7 +112,7 @@ const { chromium } = require('playwright');
         // черта: базовые очки и категории
         GURPS4.take(S, c, { raw: L.traits.find(x => x.name.trim() === 'Absolute Direction'), type: 'trait' });
         const tr = d.traits[d.traits.length - 1];
-        GURPS4.recEdit(S, c, 't', tr, { onSave: () => {} });
+        SysUi.get('gurps4').recEdit(S, c, 't', tr, { onSave: () => {} });
         set('base_points', '7');
         set('group', 'Мои');
         document.querySelector('[data-gxok]').click();
@@ -226,7 +226,7 @@ const { chromium } = require('playwright');
         const el = document.createElement('div');
         el.dataset.grec = 't|' + d.traits.indexOf(t2);
         document.body.append(el);
-        GURPS4.recMenu({ preventDefault() {}, clientX: 10, clientY: 10 }, el, S, c, () => {});
+        SysUi.get('gurps4').recMenu({ preventDefault() {}, clientX: 10, clientY: 10 }, el, S, c, () => {});
         res.menu = !!document.querySelector('[data-gxa="unlink"]');
         res.del = !!document.querySelector('[data-gxa="del"]');
         document.querySelector('.gx-menu') && document.querySelector('.gx-menu').remove();

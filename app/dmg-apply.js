@@ -5,6 +5,7 @@ import { toast, ok3, roll3d6 } from './util.js';
 import { LOC_SHORT, gurpsHurt } from './u-dice.js';
 import { gurpsDefenses } from './gurps-def.js';
 import { spellDmg } from './spell-dmg.js';
+import { Chars } from './data-io.js';
 // Урон из записи чата по цели на столе (как кнопки «Применить урон» в Foundry).
 // Цели: отмеченные клавишей T, иначе выбранные токены. GURPS: СП цели на выбранной части тела, тип урона и делитель брони
 // пересчитываются в травму тем же расчетом, что у атаки со стола (GURPS4.injury). Остальные системы — число как есть.
@@ -152,7 +153,7 @@ function applyHurt(total, hurt, mode = 'dmg', ids, done) {
         );
         if (!okS) Conds0().has(h, 'stun') || Conds0().add('gurps4', h, 'stun');
       }
-      if (ch) api.charSave(ch);
+      if (ch) Chars.save(ch);
     }
     out.push(`${t.name || 'Токен'}: ${r.inj > 0 ? '−' + r.inj : 'без урона'}${r.txt !== String(v) ? ' (' + r.txt + ')' : ''}`);
   }

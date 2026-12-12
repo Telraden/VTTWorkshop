@@ -6,6 +6,7 @@ import { trRec, trTip } from './tr-view.js';
 import { MAN, manText } from './combat.js';
 import { tbIcon } from './table-pop.js';
 import { combatSide } from './token-side.js';
+import { Chars } from './data-io.js';
 // Стол: круговое меню токена (правый щелчок), как HUD токена в Foundry.
 // Слева — высота над полом (▲ ▼), передний и задний план, настройки токена; сверху — вторая полоска (ЕУ, мана), снизу — хиты;
 // справа — спрятать от игроков, состояния и эффекты, маневр GURPS, цель, в бой и из боя, прочие действия.
@@ -87,13 +88,13 @@ function makeHud(T) {
     if (ch.system === 'fom2') T.resCharTrack(ch, k === 'hp' ? 'phys' : 'mana', -d);
     else if (k === 'fp') {
       ch.data.fpLost = Math.max(0, (Number(ch.data.fpLost) || 0) - d);
-      api.charSave(ch);
+      Chars.save(ch);
     } else if (String(k).startsWith('res:')) {
       // запас сил — свой счетчик персонажа, ЕУ не трогаем
       const r = (ch.data.res || []).find(x => x.name === String(k).slice(4));
       if (r) {
         r.v = Math.max(0, Math.min(Number(r.max) || Infinity, (Number(r.v) || 0) + d));
-        api.charSave(ch);
+        Chars.save(ch);
       }
     } else T.hpTok(t, d, true);
     T.push();
@@ -367,7 +368,7 @@ function makeHud(T) {
       if (Conds.has(H, id)) Conds.remove(H, id);
       else Conds.add(eng(t), H, id);
       const ch = charOf(t);
-      if (ch) await api.charSave(ch);
+      if (ch) await Chars.save(ch);
       document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: t.charId, char: ch } }));
       T.push();
       return done();

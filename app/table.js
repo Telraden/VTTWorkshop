@@ -37,6 +37,7 @@ import { TableProps } from './table-props.js';
 import { Props } from './props.js';
 import * as WallMats from './wall-mats.js';
 import { breakAt, drawRubble } from './table-break.js';
+import { Net } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Table: () => Table });
 // Стол (VTT): сцены с картой и сеткой, токены, линейка, стены и двери, свет, зрение и туман войны, бой и инициатива, окно для игроков.
@@ -1583,7 +1584,7 @@ const Table = (() => {
   }
   // свой персонаж, разрешения, ник и цвет — из состояния сетевой игры
   async function netMe() {
-    const s = api.netStatus ? await api.netStatus().catch(() => null) : null,
+    const s = Net.has('status') ? await Net.send('status').catch(() => null) : null,
       C = (s && s.client) || {};
     TS.net = !!C.on;
     // связь с ведущим потеряна — чужие цели больше не показываются
@@ -1639,7 +1640,7 @@ const Table = (() => {
     clearTimeout(netSaveT);
     netSaveT = setTimeout(() => {
       const B = TS.netBase;
-      if (!B || !TS.sc || !api.netPatch) return;
+      if (!B || !TS.sc || !Net.has('patch')) return;
       const by = id => B.tokens.find(t => t.id === id),
         same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
       for (const t of TS.sc.tokens) {
@@ -1653,10 +1654,10 @@ const Table = (() => {
             delete f.x;
             delete f.y;
           }
-          if (Object.keys(f).length) api.netPatch({ sid: TS.sc.id, tokenId: t.id, f });
+          if (Object.keys(f).length) Net.send('patch', { sid: TS.sc.id, tokenId: t.id, f });
         } else if (t.hp && o.hp && Number(t.hp.v) !== Number(o.hp.v)) {
           // урон или лечение чужой цели (атака игрока): решает ведущий
-          api.netPatch({ sid: TS.sc.id, tokenId: t.id, hp: Number(t.hp.v) - Number(o.hp.v), log: TS.lastAtk || '' });
+          Net.send('patch', { sid: TS.sc.id, tokenId: t.id, hp: Number(t.hp.v) - Number(o.hp.v), log: TS.lastAtk || '' });
         }
       }
       // инициатива своих участников
@@ -1665,7 +1666,7 @@ const Table = (() => {
       for (const r of L) {
         const r0 = L0.find(x => x.tid === r.tid),
           t = TS.sc.tokens.find(q => q.id === r.tid);
-        if (r0 && t && netMine(t) && r.init !== r0.init) api.netPatch({ sid: TS.sc.id, tokenId: t.id, init: r.init });
+        if (r0 && t && netMine(t) && r.init !== r0.init) Net.send('patch', { sid: TS.sc.id, tokenId: t.id, init: r.init });
       }
       // урон или лечение чужого персонажа (у его токена своих хитов нет — они в листе)
       const H0 = TS.netChp || {},
@@ -1673,7 +1674,7 @@ const Table = (() => {
       for (const [id, v] of Object.entries(H1)) {
         const t = TS.sc.tokens.find(q => q.id === id);
         if (t && !netMine(t) && H0[id] != null && v !== H0[id])
-          api.netPatch({ sid: TS.sc.id, tokenId: id, hp: v - H0[id], log: TS.lastAtk || '' });
+          Net.send('patch', { sid: TS.sc.id, tokenId: id, hp: v - H0[id], log: TS.lastAtk || '' });
       }
       TS.netChp = H1;
       TS.netBase = JSON.parse(JSON.stringify({ tokens: TS.sc.tokens, combat: TS.sc.combat }));
@@ -1683,7 +1684,7 @@ const Table = (() => {
   async function openNet(el) {
     TS.root = el;
     const C = await netMe();
-    const last = api.netTableLast ? await api.netTableLast().catch(() => null) : null;
+    const last = Net.has('tableLast') ? await Net.send('tableLast').catch(() => null) : null;
     if (!last || !last.scene) {
       el.innerHTML = HTM`<section class="blk tb-netwait"><h2>Стол ведущего</h2><p class="muted">Ведущий ${esc(C.gm || '')} еще не открыл стол. Как только откроет, сцена появится здесь сама.</p></section>`;
       TS.netWait = true;
@@ -1722,8 +1723,8 @@ const Table = (() => {
     TS.net = /[?&]net=1/.test(location.search);
     // свой персонаж и разрешения ведущего (двигать свой токен, токен партии)
     const netMe = () =>
-      api.netStatus &&
-      api.netStatus().then(s => {
+      Net.has('status') &&
+      Net.send('status').then(s => {
         TS.netChar = (s.client && s.client.charId) || '';
         TS.netPerms = (s.client && s.client.perms) || {};
         TS.netName = (s.client && s.client.name) || '';

@@ -3,6 +3,7 @@ import { HTM, $, esc, icon, normQ, toast, uid, askOk, cleanHTML } from './util.j
 import { RichEdit } from './rich-edit.js';
 import { Tpl } from './tpl.js';
 import * as CC from './cal-calc.js';
+import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Campaign: () => Campaign });
 // Календарь кампании и журналы персонажа (книга со страницами)
@@ -118,7 +119,7 @@ const Campaign = (() => {
           t.stamp = Date.now();
           // лист уже записан со старым временем — записать еще раз
           if (C === c0) sv(true);
-          else api.charSave(c0);
+          else Chars.save(c0);
         }
         return api.kvSet(key, t);
       })

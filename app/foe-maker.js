@@ -5,6 +5,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, esc, uid, toast, clone, icon } from './util.js';
 import { charSide } from './token-side.js';
+import { Chars } from './data-io.js';
 
 // стоимость навыка по сложности и уровню относительно атрибута (Basic Set, с. 170)
 const ptsFor = (diff, rel) => {
@@ -564,7 +565,7 @@ async function open() {
         tags: r.ally ? ['Союзник', ...r.ally.A.tags.filter(x => x !== 'Союзник')] : ['Враг', r.T.tag],
         ...(camp ? { campId: camp } : {}),
       };
-      await api.charSave(c);
+      await Chars.save(c);
       last = c;
       toast(`${r.ally ? 'Союзник' : 'Враг'} «${r.name}» создан`);
       await redraw();

@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { $, askOk, esc, icon, toast, uid } from './util.js';
+import { Chars } from './data-io.js';
 // История версий персонажа. Снимки лежат отдельно от файла персонажа: api.histGet / api.histSet
 // (в приложении — userData/history/<id>.json, в браузере — localStorage), последние 30 на персонажа.
 // Снимок делается сам: при изменении уровня или опыта (до изменения), при импорте и обновлении из файла,
@@ -237,7 +238,7 @@ async function open() {
         id = c.id;
       for (const key of Object.keys(c)) delete c[key];
       Object.assign(c, o, { id });
-      await api.charSave(c);
+      await Chars.save(c);
       mem.set(id, { json: pack(c), sig: sigOf(c) });
       if (st.hist && st.hist.id === id) st.hist = null;
       G$.Rules.close && G$.Rules.close();

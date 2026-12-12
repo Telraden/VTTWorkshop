@@ -39,6 +39,7 @@ const {
   moneyHtml,
   classSpells,
 } = GURPS4;
+import { SysUi } from './sys-ui.js';
 // русское имя, в котором английское уже стоит в скобках («Ментальный перк (Mental Perk)»), — без повтора английского
 // второй строкой: русское отдельно, английское мелко под ним
 const nameHtml = (S, k, x, en) => {
@@ -142,7 +143,7 @@ async function wizard(root, S, c, save, rerender) {
   if (!STEPS.some(s => s[0] === step)) step = 'name';
   seen(c, step);
   syncMoney(S, d);
-  GURPS4.unitsData = d;
+  SysUi.register('gurps4', { unitsData: d });
   const C = calc(d),
     checks = validate(S, d, c),
     stepOk = id => checks.filter(x => x.step === id).every(x => x.ok);
@@ -879,12 +880,12 @@ async function wizard(root, S, c, save, rerender) {
   // правая кнопка на записи персонажа — меню: описание, изменить (модификаторы, имя, описание), дублировать, порядок, убрать
   root.ondblclick = e => {
     const el = e.target.closest && e.target.closest('[data-grec]');
-    if (el && GURPS4.recRename) GURPS4.recRename(e, el, S, c, () => save(true));
+    if (el && SysUi.get('gurps4').recRename) SysUi.get('gurps4').recRename(e, el, S, c, () => save(true));
   };
   root.oncontextmenu = e => {
     const el = e.target.closest && e.target.closest('[data-grec]');
     if (!el || e.target.closest('input, textarea, select')) return;
-    GURPS4.recMenu && GURPS4.recMenu(e, el, S, c, () => save(true));
+    SysUi.get('gurps4').recMenu && SysUi.get('gurps4').recMenu(e, el, S, c, () => save(true));
   };
   root.onclick = async e => {
     const tb = e.target.closest && e.target.closest('[data-gtlset]');
@@ -1074,7 +1075,7 @@ async function wizard(root, S, c, save, rerender) {
       }
       d.traits.push(nt);
       // у черты есть варианты (модификаторы, подстановки @…@) — окно выбора с ценой, как в gmentor; отмена убирает черту
-      if (GURPS4.afterTake && GURPS4.afterTake(S, c, 't', nt, () => save(true))) return save(true);
+      if (SysUi.get('gurps4').afterTake && SysUi.get('gurps4').afterTake(S, c, 't', nt, () => save(true))) return save(true);
       toast('Добавлено: ' + t.name);
       return save(true);
     }
@@ -1461,4 +1462,4 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.gd || ds.ss !== undefined || ds.c) save(false);
   };
 }
-GURPS4.wizard = wizard;
+SysUi.register('gurps4', { wizard });

@@ -4,6 +4,7 @@ import { G$ } from './reg.js';
 import { Pop } from './table-pop.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid, ok3, roll3d6 } from './util.js';
 import { Conds } from './conds.js';
+import { Chars, Net } from './data-io.js';
 // Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeZones(T) {
@@ -268,7 +269,7 @@ function makeZones(T) {
     }
     if (!Object.keys(Z).length) delete t.zstay;
     if (!msg.length) return;
-    if (ch) api.charSave(ch);
+    if (ch) Chars.save(ch);
     toast(`${t.name || 'Токен'} — ${msg.join(', ')}`);
   }
   // зона удалена или у нее убрано «пока внутри»: снять состояние, которое она поставила, у всех токенов сцены
@@ -288,7 +289,7 @@ function makeZones(T) {
       if (!Object.keys(t.zstay).length) delete t.zstay;
       if (ch && !saved.has(ch)) {
         saved.add(ch);
-        api.charSave(ch);
+        Chars.save(ch);
       }
     }
     return miss.length;
@@ -361,7 +362,7 @@ function makeZones(T) {
       if (k === 'rotl' || k === 'rotr') {
         Facing.turn(t, k === 'rotr' ? 1 : -1);
         TS.dirtyVis = true;
-        if (api.netMove) api.netMove({ tokenId: t.id, x: t.x, y: t.y, face: t.face });
+        if (Net.has('move')) Net.send('move', { tokenId: t.id, x: t.x, y: t.y, face: t.face });
         return draw();
       }
       if (k === 'light' && ch) {
@@ -369,7 +370,7 @@ function makeZones(T) {
         if (!e) return;
         const on = !lightOn(ch, e);
         e.equipped = on;
-        await api.charSave(ch);
+        await Chars.save(ch);
         TS.dirtyVis = true;
         draw();
         return toast(`${e.name || 'Свет'}: ${on ? 'горит' : 'погашен'}`);

@@ -4,6 +4,7 @@ import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, Ammo, esc, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
+import { Chars } from './data-io.js';
 
 // h — функции стола: push, panel, draw, save
 export function makeLog(h) {
@@ -30,7 +31,7 @@ export function makeLog(h) {
       const it = eq.find(x => Ammo.id(x) === am.loose);
       if (it) it.qty = Math.max(0, (Number(it.qty) || 0) + k * am.n);
     }
-    await api.charSave(c2);
+    await Chars.save(c2);
   }
   async function undoAttack(id) {
     const log = TS.sc.atkLog || [],
@@ -47,7 +48,7 @@ export function makeLog(h) {
     for (const u of rec.ex || []) {
       if (u.charId && chars[u.charId]) {
         chars[u.charId].data = JSON.parse(u.before);
-        await api.charSave(chars[u.charId]);
+        await Chars.save(chars[u.charId]);
       } else {
         const q = TS.sc.tokens.find(x => x.id === u.tok);
         if (q && q.hp && u.hp !== undefined) q.hp.v = u.hp;
@@ -73,7 +74,7 @@ export function makeLog(h) {
     if (eff) {
       if (rec.before && g && g.charId && chars[g.charId]) {
         chars[g.charId].data = JSON.parse(rec.before);
-        await api.charSave(chars[g.charId]);
+        await Chars.save(chars[g.charId]);
       } else if (g && !g.charId) {
         if (rec.hpBefore !== undefined && g.hp) g.hp.v = rec.hpBefore;
         if (rec.condsBefore !== undefined) g.conds = JSON.parse(rec.condsBefore);
@@ -84,7 +85,7 @@ export function makeLog(h) {
       const A = chars[rec.f.aId];
       if (A && rec.f.inv) {
         A.data.fate = FOM2.fateLeft(await Sys2(A), A.data) + rec.f.inv;
-        await api.charSave(A);
+        await Chars.save(A);
       }
       if (g && !g.charId && rec.f.farm0 !== undefined) g.farm = rec.f.farm0;
     }
@@ -137,7 +138,7 @@ export function makeLog(h) {
       for (const u of x.ex || []) if (u.charId) put(u.charId, u.after);
       if (x.ammo) await ammoBack(x.ammo, -1);
     }
-    for (const cid of saved) await api.charSave(chars[cid]);
+    for (const cid of saved) await Chars.save(chars[cid]);
     if (saved.size) {
       push();
       panel();
@@ -162,7 +163,7 @@ export function makeLog(h) {
     if (kind === 'ainv') {
       if (!A) return toast('Атакующий — не персонаж: жетоны считает ведущий', 'bad');
       if (!FOM2.spendFate(await Sys2(A), A.data, 1)) return toast(`${A.name}: жетонов судьбы нет`, 'bad');
-      await api.charSave(A);
+      await Chars.save(A);
     }
     let GS = null;
     if (gch) {
@@ -200,7 +201,7 @@ export function makeLog(h) {
     if (gch) {
       const left = dmg > 0 ? FOM2.hurt(GS, gch.data, dmg, f.track) : 0;
       if (left > 0) L.push(`Стресса не хватило на ${left}: нужно последствие или цель выбывает.`);
-      await api.charSave(gch);
+      await Chars.save(gch);
       const d2 = FOM2.defOf(GS, gch.data, f.track);
       L.push(`${gch.name}: свободно ячеек стресса ${d2.hp} из ${d2.hpMax}; брони осталось ${FOM2.armorPhys(GS, gch).left}.`);
     } else if (g.hp && g.hp.max && rec.hpBefore !== undefined) {

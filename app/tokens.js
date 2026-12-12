@@ -3,6 +3,7 @@ import { HTM, $, askText, esc, icon, imgX, toast, uid, askOk } from './util.js';
 import { Lore } from './lore.js';
 import { Cut } from './tokens-cut.js';
 import { makeMinis } from './tokens-minis.js';
+import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Tokens: () => Tokens });
 // Мастерская токенов (по мотивам Token Stamp): картинка в круге, квадрате или шестиугольнике, сдвиг, масштаб и поворот,
@@ -639,7 +640,7 @@ const Tokens = (() => {
         if (c) {
           c.token = c.token || {};
           c.token.img = png({ ...st, size: Math.min(st.size, 512) });
-          await api.charSave(c);
+          await Chars.save(c);
           toast('Токен поставлен: ' + (c.name || 'персонаж'));
         }
         t.value = '';
@@ -654,7 +655,7 @@ const Tokens = (() => {
           if (!c) return;
           c.token = c.token || {};
           c.token.img = png({ ...st, size: Math.min(st.size, 512) });
-          await api.charSave(c);
+          await Chars.save(c);
           toast('Токен поставлен: ' + (c.name || 'персонаж'));
           return G$.go('char', { charId: c.id, tab: 'sheet', char: null });
         }

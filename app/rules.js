@@ -4,6 +4,7 @@ import { dlgOpen, dlgClose, dlgBack } from './u-base.js';
 import { Sys } from './systems.js';
 
 import { makeCompendium } from './rules-compendium.js';
+import { Net } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Rules: () => Rules });
 // Движок элементов, пакеты контента, компендиум (Ctrl+Q), выборы и опции персонажа.
@@ -904,12 +905,12 @@ const Rules = (() => {
     return p;
   }
   async function fromUrl(u) {
-    const j = JSON.parse(await api.netGet(u));
+    const j = JSON.parse(await Net.send('get', u));
     if (Array.isArray(j.packs)) {
       let n = 0;
       for (const x of j.packs) {
         const url = new URL(x.url || x, u).href;
-        install(JSON.parse(await api.netGet(url)), url);
+        install(JSON.parse(await Net.send('get', url)), url);
         n++;
       }
       await savePacks();

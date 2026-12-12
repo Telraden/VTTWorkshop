@@ -5,6 +5,7 @@ import { bus } from './reg.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { ok3, roll3d6 } from './util.js';
+import { Chars } from './data-io.js';
 
 // молния (M26, Lightning; spell-dmg.js stun): раненая цель — бросок ЗД с −1 за каждые 2 ЕЖ раны, иначе оглушена
 // (как «Нанести» из чата, dmg-apply.js); h — данные персонажа или статист, ht — его ЗД
@@ -53,7 +54,7 @@ export async function applyStrikeHurt(c, st, rec) {
       }
       if (gInj && gInj.stun) lightningStun(gch.data, (GURPS4.calc(gch.data) || {}).ht || 10, dmg, L, nm);
     }
-    await api.charSave(gch);
+    await Chars.save(gch);
     const d2 = GE.defOf(GS, gch.data, track);
     L.push(GE.fate ? `${nm}: свободно ячеек стресса ${d2.hp} из ${d2.hpMax}.` : `${nm}: осталось ${d2.hp} из ${d2.hpMax}.`);
   } else if (g.hp && g.hp.max) {

@@ -7,6 +7,7 @@ import { Sheet } from './sheet.js';
 import { Conds } from './conds.js';
 import { DND } from './engine-dnd.js';
 import { trDesc, trHigher, trTip } from './tr-view.js';
+import { SysUi } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ DSheet: () => DSheet });
 // Лист D&D 5.5e (SRD 5.2): виджеты dnd.* для шаблонов, броски d20 с модификатором, хиты, кости хитов,
@@ -1001,4 +1002,5 @@ const DSheet = (() => {
   return { render, bind, ctx, B, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
+SysUi.register('dnd2024', { sheet: DSheet });
 export { DSheet };

@@ -7,6 +7,7 @@ import { TS } from './table-state.js';
 import { LOC_SHORT } from './u-dice.js';
 import { atkRu, dmgRuShort } from './attack-util.js';
 import './spell-cast5.js';
+import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
 // Боковой быстрый лист: персонаж под рукой на любом экране (стол, другой лист, конструктор)
@@ -81,7 +82,7 @@ const Quick = (() => {
   }
   function persist(ch = c) {
     ch.updated = new Date().toISOString();
-    api.charSave(ch);
+    Chars.save(ch);
     if (typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.char && G$.state.char.id === ch.id) {
       if (typeof G$.snap === 'function') G$.snap(ch);
       G$.render();

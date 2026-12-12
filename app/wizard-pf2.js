@@ -3,6 +3,7 @@ import { G$ } from './reg.js';
 import { HTM, emblem, esc, icon, smartHit, toast } from './util.js';
 import { PF2 } from './engine-pf2.js';
 import { ruSub, trDesc, trHtml, trSpan } from './tr-view.js';
+import { SysUi } from './sys-ui.js';
 // Мастер создания персонажа Pathfinder 2e: шаги, повышения характеристик, план на 20 уровней, заклинания и снаряжение.
 // Вынесено из engine-pf2.js: правила и расчеты остаются в движке, здесь только экран создания.
 const { AB, ABR, RANK, SIZE, SK, SLN, STEPS, TRAD, TRN, takeItem, by, calc, featPool, lib, plan, preChk, priceTxt, sg, validate, wst } =
@@ -867,4 +868,4 @@ async function wizard(root, S, c, save, rerender) {
     }
   };
 }
-PF2.wizard = wizard;
+SysUi.register('pf2e', { wizard });

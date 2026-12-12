@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { sysCap } from './sys-ui.js';
 // Партия кампании (по мотивам «Партии» PF2e в Foundry): состав (персонажи, которых добавили в партию сами игроки
 // или ведущий) и общий инвентарь. Хранится отдельно от сцен — ключ «party», по записи на кампанию
 // (ключ записи — id книги кампании, '' — без кампании). Токен «Партия» на любой сцене кампании открывает ту же партию.
@@ -20,7 +21,7 @@ function of(camp) {
   p.stash = Array.isArray(p.stash) ? p.stash : [];
   // общий инвентарь: устаревшие названия предметов АвПП заменяются, когда система загружена (один раз на запись)
   const G = G$.GURPS4;
-  if (G && G.renameList && G._S && G._S.id === 'avpp' && G._S.lib && p.nameMig !== 1) {
+  if (G && G.renameList && sysCap(G._S, 'renames') && G._S.lib && p.nameMig !== 1) {
     G.renameList(
       G._S,
       p.stash.filter(e => e && e.it && e.sys === 'avpp').map(e => e.it)
@@ -28,7 +29,7 @@ function of(camp) {
     p.nameMig = 1;
   }
   // деньги АвПП разделены на 10 (0.042g): цены вещей общего инвентаря — один раз
-  if (G && G.coinDiv && G._S && G._S.id === 'avpp' && G._S.lib && p.coinMig !== 1) {
+  if (G && G.coinDiv && sysCap(G._S, 'coins') && G._S.lib && p.coinMig !== 1) {
     p.stash.filter(e => e && e.it && e.sys === 'avpp').forEach(e => G.coinDiv(G._S, e.it));
     p.coinMig = 1;
   }

@@ -52,7 +52,7 @@ const { chromium } = require('playwright');
     const d = G.blank(S),
       c = { id: 'bs-x', system: 'gurps4', name: 'Проба', data: d, texts: [], facts: [], items: [], attacks: [], journal: [], fields: {} };
     G.take(S, c, { raw: S.lib.traits.find(x => x.name.trim() === 'Patron'), type: 'trait' });
-    G.recEdit(S, c, 't', c.data.traits[c.data.traits.length - 1], { onSave: () => {} });
+    SysUi.get('gurps4').recEdit(S, c, 't', c.data.traits[c.data.traits.length - 1], { onSave: () => {} });
     const dlg = document.querySelector('.gx-dlg');
     res.dlgFreq = [...dlg.querySelectorAll('fieldset legend')].some(l => /Частота появления/.test(l.textContent));
     dlg.querySelector('[data-gxx], .gx-cancel, [data-gxcancel]')?.click();
@@ -60,7 +60,7 @@ const { chromium } = require('playwright');
     G.take(S, c, { raw: S.lib.traits.find(x => x.name.trim() === 'Increased Strength'), type: 'trait' });
     const t2 = c.data.traits[c.data.traits.length - 1];
     t2.levels = 5;
-    G.recEdit(S, c, 't', t2, { onSave: () => {} });
+    SysUi.get('gurps4').recEdit(S, c, 't', t2, { onSave: () => {} });
     const n = document.querySelector('.gx-dlg input[data-gxn]');
     res.dlgN = !!n;
     if (n) {

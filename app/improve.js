@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, esc, toast } from './util.js';
+import { Chars } from './data-io.js';
 // GURPS и АвПП: кандидаты на повышение. Basic Set, с. 292 («Adding and Improving Skills and Techniques»): очки за приключение можно тратить
 // только на навыки и техники, которые, по мнению ГМ, заметно использовались в этом приключении; цена повышения — разница между стоимостью нового
 // и текущего уровня (с. 170). Навык можно добавить, только если бросали его по умолчанию (быстрое обучение под давлением: бросок ИН в начале следующей
@@ -83,7 +84,7 @@ document.addEventListener('click', e => {
   sk.points = sk.tech || !G.skillStep ? (Number(sk.points) || 0) + 1 : G.skillStep(sk, true);
   toast(`Повышено: ${sk.ru || sk.name}`);
   b.disabled = true;
-  api.charSave(ch);
+  Chars.save(ch);
   if (G$.render) G$.render();
 });
 

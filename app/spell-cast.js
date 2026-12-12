@@ -8,6 +8,7 @@ import { G$, reg } from './reg.js';
 import { HTM, askOk, askText, esc, rollExpr, sign, toast, uid } from './util.js';
 import { spellDmg, dmgFor, costCut } from './spell-dmg.js';
 import { GURPS4 } from './engine-gurps.js';
+import { Chars } from './data-io.js';
 
 // типы урона — общий словарь GURPS (engine-gurps.js)
 const TN = Object.fromEntries(Object.entries(GURPS4.DMG_RU).map(([k, v]) => [k, v[1]]));
@@ -352,7 +353,7 @@ const chOf = cid => (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Qui
 const note = (ch, text) => G$.Chat && G$.Chat.add({ kind: 'sys', who: ch.name || 'Персонаж', text, vis: 'open' });
 function persist(ch) {
   ch.updated = new Date().toISOString();
-  api.charSave(ch);
+  Chars.save(ch);
   const st = G$.state;
   if (st && st.view === 'char' && st.char && st.char.id === ch.id) {
     if (typeof G$.snap === 'function') G$.snap(ch);

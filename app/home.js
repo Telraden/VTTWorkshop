@@ -6,6 +6,7 @@ import { Lore } from './lore.js';
 import { Rules } from './rules.js';
 import { Fresh, normQ } from './u-base.js';
 import { PF2PB } from './pf2-pathbuilder.js';
+import { Chars } from './data-io.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
@@ -42,7 +43,7 @@ async function dropFresh(list) {
       // персонаж изменен: старая отметка из файла убирается
       if (c.freshSig) {
         delete c.freshSig;
-        await api.charSave(c);
+        await Chars.save(c);
       }
     }
   }
@@ -354,7 +355,7 @@ const storeChar = async (P, how, same, have) => {
     const n = await mergeUpd(P, old, true);
     // история версий: состояние до обновления из файла остается снимком
     if (G$.Versions && old.data) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
-    await api.charSave(n);
+    await Chars.save(n);
     return n;
   }
   c.id = uid();
@@ -363,7 +364,7 @@ const storeChar = async (P, how, same, have) => {
       c.name,
       (have || []).map(x => x.name)
     );
-  await api.charSave(c);
+  await Chars.save(c);
   (have || []).push({ id: c.id, name: c.name, system: c.system });
   return c;
 };
@@ -571,10 +572,10 @@ async function importChar(f, opt = {}) {
   const n = await mergeUpd(P, clone(old), false);
   if (!(await confirmDiff(old, n, diffChars(old, n), f.name))) return false;
   if (G$.Versions) await G$.Versions.snap(old, 'import', 'Перед обновлением из файла');
-  await api.charSave(n);
+  await Chars.save(n);
   if (opt.after) await opt.after(n);
   toastUndo(`«${n.name || 'Персонаж'}» обновлен из файла${warn ? '. ' + warn : ''}${pbMiss(c)}`, async () => {
-    await api.charSave(old);
+    await Chars.save(old);
     if (opt.after) await opt.after(old);
     toast(`«${old.name || 'Персонаж'}»: импорт отменен, все как до него`);
   });
@@ -650,7 +651,7 @@ async function home(v) {
       if (t.min) c.calendar.min = t.min;
       else delete c.calendar.min;
       delete c.calendar.wshift;
-      await api.charSave(c);
+      await Chars.save(c);
     }
   };
   const dateDlg = async B => {
@@ -976,7 +977,7 @@ async function home(v) {
     c.campaign = name;
     if (B) c.campId = B.id;
     else delete c.campId;
-    await api.charSave(c);
+    await Chars.save(c);
     if (!quiet) toast(name ? `${c.name || 'Персонаж'} → кампания «${name}»` : 'Убран из кампании');
     return true;
   };
@@ -1250,7 +1251,7 @@ async function home(v) {
     for (const id of ids) {
       const i = l.findIndex(x => x.c && x.c.id === id);
       if (i < 0) continue;
-      await api.charSave(l[i].c);
+      await Chars.save(l[i].c);
       l.splice(i, 1);
       n++;
     }
@@ -1284,7 +1285,7 @@ async function home(v) {
         if (!x) return;
         const c = x.c;
         if (await api.charLoad(c.id)) c.id = uid();
-        await api.charSave(c);
+        await Chars.save(c);
         l.splice(Number(t.dataset.trback), 1);
         await trashPut(l);
         $('#mdl').remove();
@@ -1549,7 +1550,7 @@ async function home(v) {
         if (!c) continue;
         delete c.campId;
         c.campaign = '';
-        await api.charSave(c);
+        await Chars.save(c);
       }
       Lore.dropBook(B.id);
       await Lore.flush();
@@ -1630,7 +1631,7 @@ async function home(v) {
         n.name,
         list.map(x => x.name)
       );
-      await api.charSave(n);
+      await Chars.save(n);
       return render();
     }
     if (b.id === 'impMany') {

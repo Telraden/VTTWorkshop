@@ -2,6 +2,7 @@ import { $, HTM, esc, icoTag, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
+import { SysUi } from './sys-ui.js';
 // Мастер создания персонажа FoM2: шаги, выбор народа, навыков, знака
 // Вынесено из engine-fom2.js: правила и расчеты остаются в движке, здесь только экран создания.
 const { RACE_IC, STEPS, allStunts, cap, race, refresh, resources, skills, validate, wealth } = FOM2;
@@ -348,4 +349,4 @@ function wizard(root, sys, c, save, rerender) {
     }
   };
 }
-FOM2.wizard = wizard;
+SysUi.register('fate-fom2', { wizard });

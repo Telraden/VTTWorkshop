@@ -3,6 +3,7 @@ import { TS } from './table-state.js';
 import { HTM, esc, toast } from './util.js';
 import { Party } from './party.js';
 import { bagOf, qtyOf } from './inv-move.js';
+import { Chars } from './data-io.js';
 // Путешествие партии: припасы и случайные встречи. Настройки лежат в записи партии (`supply`, `enc`), включает и меняет ведущий.
 // Припасы: на привале («Привал до утра», событие timePass с src 'camp') и при пропуске целых суток каждый персонаж партии на сцене
 // съедает рационы: сначала из своей сумки, потом из общего инвентаря. Не хватило — последствия по системе.
@@ -63,7 +64,7 @@ async function eatDays(days) {
       ch.data.fpLost = (Number(ch.data.fpLost) || 0) + miss;
       lines.push(`${ch.name}: не хватило ${miss} из ${need} приемов пищи — потеря ${miss} ЕУ (Basic Set, с. 426)`);
     } else lines.push(`${ch.name}: не хватило ${miss} из ${need} рационов — проверь недоедание по правилам системы (Rules Glossary)`);
-    await api.charSave(ch);
+    await Chars.save(ch);
   }
   await Party.save();
   const water = chars.some(gurpsLike)

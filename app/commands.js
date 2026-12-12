@@ -6,6 +6,7 @@ import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
 import { toast, smartHit, rollExpr, ok3, roll3d6 } from './util.js';
 import { collisionDice } from './combat.js';
+import { Chars, Net } from './data-io.js';
 
 const K = () => (G$.Table && G$.Table.kit) || null;
 const on = () => !!(TS.sc && TS.root && TS.root.isConnected);
@@ -64,7 +65,7 @@ const CMDS = [
           if (dur && dur.rounds) C.get(h).find(x => x.id === d.id).rounds = dur.rounds;
           else if (dur) C.setDur(h, d.id, dur);
         }
-        if (ch) api.charSave(ch);
+        if (ch) Chars.save(ch);
       }
       const k = K();
       if (k) (k.save(), k.panel(), k.draw());
@@ -106,8 +107,8 @@ const CMDS = [
     '/sendmb Темно -3 — модификатор ведущего в корзины всех игроков',
     a => {
       const m = String(a).match(/^(.*?)\s*([+-−]?\d+)\s*$/);
-      if (!m || !api.netMod) return toast('Формат: /sendmb Название -3 (сетевая игра ведущего)', 'bad');
-      api.netMod({ name: m[1] || 'Модификатор ведущего', v: num(m[2]) });
+      if (!m || !Net.has('mod')) return toast('Формат: /sendmb Название -3 (сетевая игра ведущего)', 'bad');
+      Net.send('mod', { name: m[1] || 'Модификатор ведущего', v: num(m[2]) });
       toast(`Всем игрокам: ${m[1] || 'модификатор'} ${m[2]}`);
     },
   ],
@@ -180,7 +181,7 @@ const CMDS = [
       const R = nameHit(ch.data.res || [], m[1]);
       if (!R) return toast(`У ${ch.name} нет ресурса «${m[1]}»`, 'bad');
       R.v = Math.max(R.min ?? -Infinity, Math.min(R.max ?? Infinity, (Number(R.v) || 0) + num(m[2])));
-      api.charSave(ch);
+      Chars.save(ch);
       say(`${R.name}: ${R.v}${R.max != null ? ' из ' + R.max : ''}`, ch.name);
     },
   ],
@@ -499,7 +500,7 @@ function itemAdj(a, key) {
   if (!it) return toast(`У ${ch.name} нет «${m[1]}»`, 'bad');
   const k = key === 'qty' ? (it.qty != null ? 'qty' : 'quantity') : 'uses';
   it[k] = Math.max(0, (Number(it[k]) || 0) + num(m[2]));
-  api.charSave(ch);
+  Chars.save(ch);
   say(`${it.ru || it.name}: ${key === 'qty' ? 'количество' : 'заряды'} ${it[k]}`, ch.name);
 }
 const find = c => CMDS.find(([n]) => n.includes(String(c).toLowerCase()));

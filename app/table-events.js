@@ -8,6 +8,7 @@ import { MAN, manText, postOn } from './combat.js';
 import { PHASES } from './table-sky.js';
 import { HouseGen } from './house-gen.js';
 import { combatSide, charSide } from './token-side.js';
+import { Chars, Net } from './data-io.js';
 // Стол: обработчики нажатий и полей ввода в панелях.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeEvents(T) {
@@ -208,7 +209,7 @@ function makeEvents(T) {
       if (b.dataset.tcnext || b.dataset.tcnext2) {
         const A = TS.sc.combat && TS.sc.combat.active && TS.sc.tokens.find(q => q.id === TS.sc.combat.active);
         if (!A || !netMine(A)) return toast('Ход передает ведущий — сейчас ход не твоего токена');
-        if (api.netTurn) api.netTurn({ tokenId: A.id });
+        if (Net.has('turn')) Net.send('turn', { tokenId: A.id });
         return toast('Ход закончен — ведущий передаст его дальше');
       }
     }
@@ -681,7 +682,7 @@ function makeEvents(T) {
     if (TS.sel && (b.dataset.cnd || b.dataset.cndadd !== undefined)) {
       const ch = TS.sel.charId && chars[TS.sel.charId];
       Conds.click(b, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : TS.sel, async () => {
-        if (ch) await api.charSave(ch);
+        if (ch) await Chars.save(ch);
         save();
         panel();
         draw();
@@ -713,7 +714,7 @@ function makeEvents(T) {
         if (!r.ok) return toast(r.text, 'bad');
       }
       E.addItem(S, ch, { name: x.name, qty: 1, price: Number(x.price) || 0 });
-      await api.charSave(ch);
+      await Chars.save(ch);
       x.qty = (Number(x.qty) || 1) - 1;
       if (x.qty <= 0) TS.sel.loot.splice(i, 1);
       save();
@@ -898,7 +899,7 @@ function makeEvents(T) {
       if (b.dataset.tcping) {
         const [x, y] = T.tc(t);
         if (G$.Table && G$.Table.mark) G$.Table.mark({ x, y, sid: TS.sc.id, name: TS.netName || '', color: TS.netColor || '' });
-        if (api.netMark) api.netMark({ x, y, sid: TS.sc.id });
+        if (Net.has('mark')) Net.send('mark', { x, y, sid: TS.sc.id });
       }
       return;
     }
@@ -989,7 +990,7 @@ function makeEvents(T) {
             d = L.find(x => x.id === 'unconscious') || L.find(x => /без сознания/i.test(x.name)) || L.find(x => x.id === 'dead');
           if (d) Conds.add(eng, h, d.id);
         }
-        if (ch) api.charSave(ch);
+        if (ch) Chars.save(ch);
       }
       save();
       push();
@@ -1070,7 +1071,7 @@ function makeEvents(T) {
         for (const c of tmp) Conds.remove(h, c.id);
         // сроки: «до конца боя» снимаются, остаток ходов и раундов переходит в минуты часов сцены
         const ended = Conds.combatEnd(h, Number(TS.sc.wmin) || 0, ['gurps4', 'avpp'].includes(TS.sc.csys) ? 1 : 6);
-        if ((tmp.length || ended.length) && qc) api.charSave(qc);
+        if ((tmp.length || ended.length) && qc) Chars.save(qc);
       }
       bus.emit('combatEnd', { sc: TS.sc });
       save();
@@ -1151,7 +1152,7 @@ function makeEvents(T) {
           if (ch.system === 'dnd2024' && E && E.longRest) E.longRest(ch.data);
           else if (ch.system === 'pf2e' && E && E.rest) E.rest(S, ch.data);
           else continue;
-          await api.charSave(ch);
+          await Chars.save(ch);
           rested.push(ch.name);
         }
         if (rested.length) toast('Долгий отдых: ' + rested.join(', '));

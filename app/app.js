@@ -25,9 +25,6 @@ import { Morph } from './morph.js';
 import { Tpl } from './tpl.js';
 import { Sheet } from './sheet.js';
 import './engine-gurps.js';
-import { GSheet } from './sheet-gurps.js';
-import { DSheet } from './sheet-dnd.js';
-import { PSheet } from './sheet-pf2.js';
 import { Texts } from './texts.js';
 import { Gurps } from './gurps.js';
 import './foundry.js';
@@ -52,6 +49,8 @@ import { home } from './home.js';
 import './jump.js';
 import './keys.js';
 import { Tabs } from './tabs.js';
+import { Chars } from './data-io.js';
+import { SysUi } from './sys-ui.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -125,7 +124,7 @@ const APP = { name: 'VTT Workshop', version: '0.045a', author: 'Sardor Isakhodja
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
 const calKeyOf = c => 'cal:' + (c.campId || c.campaign || '');
 const ENGINES = Sys.ENG;
-const SH = S => (S && S.engine === 'gurps4' ? GSheet : S && S.engine === 'dnd2024' ? DSheet : S && S.engine === 'pf2e' ? PSheet : Sheet); // лист по движку системы
+const SH = S => SysUi.of(S).sheet || Sheet; // лист по движку системы: листы регистрируют себя в SysUi
 
 // Заготовка под будущий стол (VTT): у каждого персонажа есть токен,
 // у стола будут сцены, карты, бой и зрение. Сейчас — только модель данных.
@@ -258,7 +257,7 @@ async function go(view, extra = {}) {
     Sheet.edit(false);
     state.editSnap = null;
     if (state.char) {
-      await api.charSave(state.char);
+      await Chars.save(state.char);
       syncMark('ok', 'Изменения сохранены');
     }
   }
@@ -272,7 +271,7 @@ async function go(view, extra = {}) {
   ) {
     clearTimeout(saveT);
     saveT = null;
-    await api.charSave(state.char);
+    await Chars.save(state.char);
   }
   // боковая панель добавления живет только рядом с листом персонажа
   if (view !== 'char') {
@@ -418,7 +417,7 @@ function undoChar(dir) {
   const o = JSON.parse(H.last);
   for (const k of Object.keys(c)) delete c[k];
   Object.assign(c, o);
-  api.charSave(c);
+  Chars.save(c);
   toast(dir < 0 ? 'Отменено' : 'Повторено');
   render();
 }
@@ -642,7 +641,7 @@ async function newChar(sysId, camp, init) {
   }
   ensureTpl(c, sys);
   if (init) await init(c, sys);
-  await api.charSave(c);
+  await Chars.save(c);
   state.step = 'name';
   state.hist = null;
   go('char', { charId: c.id, tab: 'wizard', char: null });
@@ -869,7 +868,7 @@ async function charView0(v) {
       // лист открылся в первый раз: этап остается «создание» (стартовые лимиты), пока автор сам не нажмет «Начать игру»
       if (S.engine === 'gurps4' && !c.data.phase) c.data.phase = 'create';
       delete c.wiz;
-      await api.charSave(c);
+      await Chars.save(c);
     }
   }
   setTheme(['sheet', 'layout'].includes(state.tab) ? c.theme : null, c.colors);
@@ -978,7 +977,7 @@ async function charView0(v) {
     saveT = setTimeout(async () => {
       snap(c);
       try {
-        await api.charSave(c);
+        await Chars.save(c);
         saved('Сохранено');
       } catch (e) {
         syncMark('bad', 'Лист не сохранен: ' + ((e && e.message) || 'ошибка записи'));
@@ -1060,7 +1059,7 @@ async function charView0(v) {
     });
   if (state.tab === 'wizard') {
     root.dataset.step = state.step || 'name';
-    E.wizard(
+    SysUi.of(S).wizard(
       root,
       S,
       c,
@@ -1364,7 +1363,7 @@ document.addEventListener('click', async e => {
     if (b.id === 'setBtn' && state.view === 'about') return;
     if (Sheet.editing() && state.char) {
       Sheet.edit(false);
-      await api.charSave(state.char);
+      await Chars.save(state.char);
     }
     state.char = null;
     return go(b.id === 'setBtn' ? 'about' : 'home');
@@ -1373,7 +1372,7 @@ document.addEventListener('click', async e => {
     if (b.dataset.go) {
       if (Sheet.editing() && state.char) {
         Sheet.edit(false);
-        await api.charSave(state.char);
+        await Chars.save(state.char);
       }
       state.char = null;
       return go(b.dataset.go);
@@ -1391,7 +1390,7 @@ document.addEventListener('click', async e => {
         Sheet.edit(false);
         state.editSnap = null;
         snap(state.char);
-        await api.charSave(state.char);
+        await Chars.save(state.char);
         syncMark('ok', 'Изменения сохранены');
       }
       navPush();
@@ -1408,7 +1407,7 @@ document.addEventListener('click', async e => {
       Sheet.edit(false);
       state.editSnap = null;
       snap(state.char);
-      await api.charSave(state.char);
+      await Chars.save(state.char);
       syncMark('ok', 'Изменения сохранены');
       return render();
     }
@@ -1424,13 +1423,13 @@ document.addEventListener('click', async e => {
     if (b.dataset.act === 'dlevel')
       return ENGINES[state.sys.engine].levelUp(state.char, state.sys, () => {
         snap(state.char);
-        api.charSave(state.char);
+        Chars.save(state.char);
         render();
       });
     if (b.dataset.act === 'grow')
       return Grow.open(state.char, state.sys, () => {
         snap(state.char);
-        api.charSave(state.char);
+        Chars.save(state.char);
         render();
       });
     // этап персонажа: пояснение и переключение «Создание ↔ Игра» (с подтверждением)
@@ -1464,7 +1463,7 @@ document.addEventListener('click', async e => {
           return;
         EN.setPhase(ch.data, to);
         snap(ch);
-        await api.charSave(ch);
+        await Chars.save(ch);
         Rules.close();
         toast(to === 'play' ? 'Этап: игра' : 'Этап: создание');
         render();
@@ -1486,7 +1485,7 @@ document.addEventListener('click', async e => {
       if (e.detail === 0 && !b.matches(':focus-visible')) return;
       const sv = () => {
         snap(state.char);
-        api.charSave(state.char);
+        Chars.save(state.char);
         render();
       };
       return b.dataset.act === 'next' ? Rules.next(state.char, state.sys, sv) : Rules.choices(state.char, state.sys, sv);
@@ -1644,7 +1643,7 @@ document.addEventListener('change', async e => {
   const t = e.target;
   if (!t.dataset || !t.dataset.cxp || !state.char) return;
   state.char.xp = Number(t.value) || 0;
-  await api.charSave(state.char);
+  await Chars.save(state.char);
   toast('Опыт: ' + state.char.xp);
 });
 // общие обработчики интерфейса (ui-common.js)
@@ -1685,14 +1684,14 @@ async function flushAll({ final = false } = {}) {
         clearTimeout(saveT);
         saveT = null;
         snap(state.char);
-        jobs.push(api.charSave(state.char));
+        jobs.push(Chars.save(state.char));
       }
     }
   }
   if (state.view === 'char' && state.char && saveT) {
     clearTimeout(saveT);
     saveT = null;
-    jobs.push(api.charSave(state.char));
+    jobs.push(Chars.save(state.char));
   }
   for (const m of [Table, Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps, G$.RTables, G$.Chat])
     try {

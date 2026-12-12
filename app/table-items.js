@@ -3,6 +3,7 @@ import { G$, reg } from './reg.js';
 import { HTM, esc, toast, uid } from './util.js';
 import { Pop } from './table-pop.js';
 import { bagOf, takeOut, putTo, qtyOf } from './inv-move.js';
+import { Chars, Net } from './data-io.js';
 // Предметы на карте: вещь на полу (значок предмета, лежит, пока ее не подберут) и контейнеры — сундук, полка, ящик:
 // любой токен с отметкой «Открывается» по щелчку показывает содержимое, и из него можно взять вещь.
 // Ведущий кладет вещи на пол и в контейнеры из сумки персонажа («Передать предмет» → «На пол» или в контейнер рядом).
@@ -86,7 +87,7 @@ async function take(t, n, ch, want) {
     }
   }
   if (!ok) return (toast('Предмет из другой системы: добавь его на листе вручную', 'bad'), false);
-  await api.charSave(ch);
+  await Chars.save(ch);
   T.save();
   T.push();
   T.panel();
@@ -136,7 +137,7 @@ function open(t, at) {
     const st = e.target.closest('[data-tistash]');
     if (st) {
       if (TS.netp) {
-        if (api.netZone) api.netZone({ id: `stash:${t.id}:${st.dataset.tistash}`, sid: TS.sc.id });
+        if (Net.has('zone')) Net.send('zone', { id: `stash:${t.id}:${st.dataset.tistash}`, sid: TS.sc.id });
         Pop.close();
         return toast('Просьба ушла ведущему');
       }
@@ -149,8 +150,8 @@ function open(t, at) {
       sel = box.querySelector('[data-tiwho]'),
       cid = sel ? sel.value : (takers()[0] || {}).id;
     if (TS.netp) {
-      if (api.netZone)
-        api.netZone({
+      if (Net.has('zone'))
+        Net.send('zone', {
           id: `take:${t.id}:${n}:${String((contents(t)[n] || {}).x ? (x => (x.it ? x.it.name : x.name) || '')(contents(t)[n].x) : '').slice(0, 24)}`,
           sid: TS.sc.id,
         });
@@ -195,7 +196,7 @@ function give(t, ch, i, n, where) {
   const copy = takeOut(bag, i, n);
   if (!c) drop(t, copy, ch.system);
   else (c.items = c.items || []).push({ it: copy, sys: ch.system });
-  api.charSave(ch);
+  Chars.save(ch);
   T.save();
   T.push();
   T.panel();

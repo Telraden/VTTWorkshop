@@ -3,6 +3,7 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, Ammo, esc, toast, ok3, roll3d6 } from './util.js';
+import { Chars } from './data-io.js';
 
 // h — помощники стола: gurpsTok, panel, save, draw
 export function makeAmmo(h) {
@@ -60,7 +61,7 @@ export function makeAmmo(h) {
     });
     w.loaded = rl.mag;
     Ammo.reloadSfx(w);
-    await api.charSave(ch);
+    await Chars.save(ch);
     return `${t.name || ch.name}: ${w.name} заряжено (${m.mag.cur} из ${m.mag.cap})`;
   }
   // смена магазина. В бою GURPS занимает столько маневров «Подготовка», сколько указано в скобках у «Выстрелов» оружия
@@ -96,7 +97,7 @@ export function makeAmmo(h) {
     if (R.n && turns === 0) {
       w.loaded = Ammo.id(nx);
       Ammo.reloadSfx(w);
-      await api.charSave(ch);
+      await Chars.save(ch);
       panel();
       return toast(`${w.name}: заряжено сразу. ${fd.text}`);
     }
@@ -104,7 +105,7 @@ export function makeAmmo(h) {
       delete w.loaded;
       t.reload = { wid, mag: Ammo.id(nx), left: turns - 1 };
       t.man = 'ready';
-      await api.charSave(ch);
+      await Chars.save(ch);
       if (t.reload.left <= 0) toast(await reloadDone(t));
       else toast(`${w.name}: перезарядка, ходов всего ${turns} — этот первый. Маневр «Подготовка»${fd ? '. ' + fd.text : ''}`);
       save();
@@ -113,7 +114,7 @@ export function makeAmmo(h) {
     }
     w.loaded = Ammo.id(nx);
     Ammo.reloadSfx(w);
-    await api.charSave(ch);
+    await Chars.save(ch);
     panel();
     toast(`${w.name}: заряжено — ${nx.name || 'магазин'} (${nx.mag.cur} из ${nx.mag.cap})`);
   }

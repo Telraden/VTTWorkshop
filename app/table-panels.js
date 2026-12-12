@@ -18,6 +18,7 @@ import { bagOf, takeOut, putTo, stashPut, qtyOf } from './inv-move.js';
 import { Party } from './party.js';
 import { actorOf } from './actor.js';
 import { ENC } from './encounter-rules.js';
+import { Chars } from './data-io.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -1097,8 +1098,8 @@ function makePanels(T) {
       if (snap.items !== undefined) ch.items = snap.items;
       return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
     }
-    await api.charSave(ch);
-    await api.charSave(to);
+    await Chars.save(ch);
+    await Chars.save(to);
     panel();
     toast(`${ch.name} → ${to.name}: ${it.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
   }
@@ -1241,7 +1242,7 @@ function makePanels(T) {
     stashPut(stashOf(), copy, ch.system, ch.name);
     // сначала пишется партия, потом персонаж: при сбое между ними вещь не пропадет
     await Party.save();
-    await api.charSave(ch);
+    await Chars.save(ch);
     TS.partyItem = null; // список вещей персонажа сдвинулся
     panel();
     toast(`${ch.name} → общий инвентарь: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
@@ -1268,7 +1269,7 @@ function makePanels(T) {
     if (!(await putTo(ch, { ...e.it, qty: n }, e.sys))) return toast('Предмет из другой системы: добавь его на листе вручную', 'bad');
     // из общего инвентаря — только когда персонаж записан: при сбое лист откатывается, вещь остается в общем
     try {
-      await api.charSave(ch);
+      await Chars.save(ch);
     } catch (err) {
       console.error(err);
       ch.data = snap.data;
@@ -1338,7 +1339,7 @@ function makePanels(T) {
           });
         } else if (S.engine === 'dnd2024') c.data.xp = (Number(c.data.xp) || 0) + each;
         else c.xp = (Number(c.xp) || 0) + each;
-        await api.charSave(c);
+        await Chars.save(c);
       }
       Pop.close();
       toast(`Опыт роздан: по ${each} — ${ids.length} персонажам`);
@@ -1392,7 +1393,7 @@ function makePanels(T) {
       else if (r === 'dead') lines.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
       if (A.gurps && o.track !== 'fp' && !o.noShock && G$.GURPS4)
         G$.GURPS4.shock(A.ch.data, inj, (A.hp() || {}).max || 10, A.ch.data.traits, !!o.acted, o.shockX);
-      if (!o.noSave) api.charSave(A.ch);
+      if (!o.noSave) Chars.save(A.ch);
     } else if (t.hp && t.hp.max) {
       const hb = Number(t.hp.v) || 0;
       // GURPS и АвПП: ЕЖ статиста уходят ниже нуля (пороги −1×ЕЖ … −5×ЕЖ, Basic Set, с. 419)
@@ -1449,7 +1450,7 @@ function makePanels(T) {
         if (!full || !full.data) return;
         woundLog(t, E.hurt(G$.Sys.now(full.system), full.data, -n));
         E.hurt(G$.Sys.now(ch.system), ch.data, -n);
-        api.charSave(full);
+        Chars.save(full);
         panel();
         draw();
       });
@@ -1459,7 +1460,7 @@ function makePanels(T) {
       const res = E.hurt(G$.Sys.now(ch.system), ch.data, -n);
       if (Array.isArray(res)) woundLog(t, res);
       T.multi.autoDown();
-      api.charSave(ch);
+      Chars.save(ch);
       save();
       push();
       panel();
@@ -1484,7 +1485,7 @@ function makePanels(T) {
       if (!ch || !n) return toast('Выбери токен персонажа GURPS и укажи число: /fp -2', 'bad');
       if (Conds.eng(ch.system) !== 'gurps4') return toast('ЕУ есть только у персонажей GURPS', 'bad');
       ch.data.fpLost = Math.max(0, (Number(ch.data.fpLost) || 0) - n);
-      api.charSave(ch);
+      Chars.save(ch);
       push();
       panel();
       draw();
@@ -1513,7 +1514,7 @@ function makePanels(T) {
         Conds.add(eng, h, d.id);
         msg = `${d.name}: поставлено`;
       }
-      if (ch) api.charSave(ch);
+      if (ch) Chars.save(ch);
       save();
       panel();
       draw();
@@ -1852,7 +1853,7 @@ function makePanels(T) {
       }
       if (r.length) {
         ended.push(`${t.name}: ${r.join(', ')}`);
-        if (ch) api.charSave(ch);
+        if (ch) Chars.save(ch);
       }
     });
     if (ended.length) toast('Закончилось: ' + ended.join('; '));
@@ -1863,7 +1864,7 @@ function makePanels(T) {
       used = ((ch.data.tracks || {})[k] || []).filter(Boolean).length,
       n = Math.max(0, Math.min(max, used + d));
     ch.data.tracks[k] = Array.from({ length: max }, (_, i) => (i < n ? 1 : 0));
-    api.charSave(ch);
+    Chars.save(ch);
     draw();
     push();
   }

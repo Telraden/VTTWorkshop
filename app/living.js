@@ -1,6 +1,8 @@
 import { TS } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { HTM, esc, toast } from './util.js';
+import { Chars } from './data-io.js';
+import { sysCap } from './sys-ui.js';
 // GURPS и АвПП: стоимость жизни (Basic Set, с. 265, «Cost of Living»). Когда в календаре кампании начинается новый месяц, приложение предлагает
 // списать расходы по Статусу каждого персонажа. Таблица — из книги: в месяц, в долларах. АвПП — своя таблица кампании в серебре
 // (rules.money.living, Статус −2…5, раздел «Заработок и стоимость жизни») с множителем места (rules.money.places: деревня ×0,5 … столица ×1,5).
@@ -12,7 +14,7 @@ import { HTM, esc, toast } from './util.js';
 
 const TABLE = { 8: 600000000, 7: 60000000, 6: 6000000, 5: 600000, 4: 60000, 3: 12000, 2: 3000, 1: 1200, 0: 600, '-1': 300, '-2': 100 };
 const cost = st => TABLE[String(Math.max(-2, Math.min(8, Math.round(Number(st) || 0))))];
-const money = S => (S && S.id === 'avpp' && ((S.lib || {}).setting || {}).rules && S.lib.setting.rules.money) || null;
+const money = S => (sysCap(S, 'coins') && ((S.lib || {}).setting || {}).rules && S.lib.setting.rules.money) || null;
 // таблица кампании (АвПП): в серебре за месяц, уровни Статуса — только те, что в таблице
 const own = S => (money(S) && money(S).living) || null;
 const levels = S =>
@@ -47,7 +49,7 @@ const statusOf = D => {
   return any ? n : 0;
 };
 const fmt = n => new Intl.NumberFormat('ru-RU').format(Math.round(n * 100) / 100);
-const unit = S => (S && S.id === 'avpp' ? 'с' : '$');
+const unit = S => (sysCap(S, 'coins') ? 'с' : '$');
 const rate = S => (money(S) ? money(S).perDollar : 1);
 // сумма с единицей: АвПП — монетами (1з 50с), GURPS — «1 200 $»
 const amt = (S, n) => (money(S) && G$.GURPS4 && G$.GURPS4.coins ? G$.GURPS4.coins(n) : fmt(n) + ' ' + unit(S));
@@ -115,7 +117,7 @@ async function ask(n) {
       if (res.ok) {
         const st = G$.state;
         if (st && st.char && st.char.id === r.ch.id && st.char !== r.ch) st.char.data = JSON.parse(JSON.stringify(r.ch.data));
-        await api.charSave(r.ch);
+        await Chars.save(r.ch);
       }
     }
     if (m) m.remove();

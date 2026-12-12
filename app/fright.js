@@ -4,6 +4,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { HTM, esc, rollAny, toast, roll3d6 } from './util.js';
+import { Chars } from './data-io.js';
 
 // итог по таблице: [от, до, что происходит, действие]
 const TABLE = [
@@ -78,7 +79,7 @@ function check(ch, extra = 0, why = '') {
     [, , txt, act] = row(n),
     C = G$.Conds;
   if (act && C && !C.has(d, act)) C.add('gurps4', d, act);
-  api.charSave(ch);
+  Chars.save(ch);
   if (G$.Chat)
     G$.Chat.add({
       kind: 'sys',

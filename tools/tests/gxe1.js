@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
     GURPS4.take(S, c, { raw: S.lib.traits.find(x => x.name.trim() === 'Regeneration'), type: 'trait' });
     const t = c.data.traits[c.data.traits.length - 1];
     let saved = 0;
-    GURPS4.afterTake(S, c, 't', t, () => saved++);
+    SysUi.get('gurps4').afterTake(S, c, 't', t, () => saved++);
     const dlg = document.querySelector('.gx-dlg'),
       radios = [...dlg.querySelectorAll('input[type=radio][data-gxm]')],
       fast = radios.find(r => /Fast/.test(r.closest('label').textContent) && !/Very/.test(r.closest('label').textContent));
@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
     GURPS4.take(S, c, { raw: S.lib.traits.find(x => x.name.trim() === 'Innate Attack (Impaling)'), type: 'trait' });
     const t = c.data.traits[c.data.traits.length - 1];
     t.levels = 2;
-    GURPS4.recEdit(S, c, 't', t, { onSave: () => {} });
+    SysUi.get('gurps4').recEdit(S, c, 't', t, { onSave: () => {} });
     const dlg = () => document.querySelector('.gx-dlg');
     const pick = async (q, re) => {
       const qi = dlg().querySelector('[data-gxq]');
@@ -84,7 +84,7 @@ const { chromium } = require('playwright');
       c = await api.charLoad('gx-e'),
       n0 = c.data.traits.length;
     GURPS4.take(S, c, { raw: S.lib.traits.find(x => x.name.trim() === 'Regeneration'), type: 'trait' });
-    GURPS4.afterTake(S, c, 't', c.data.traits[c.data.traits.length - 1], () => {});
+    SysUi.get('gurps4').afterTake(S, c, 't', c.data.traits[c.data.traits.length - 1], () => {});
     document.querySelector('[data-gxno]').click();
     return [n0, c.data.traits.length, !!document.querySelector('.gx-dlg')];
   });

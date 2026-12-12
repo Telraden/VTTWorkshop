@@ -9,6 +9,7 @@ import { makeLoreGraph } from './lore-graph.js';
 import { Secrets } from './lore-secrets.js';
 import { prettyLore } from './lore-pretty.js';
 import { RichEdit } from './rich-edit.js';
+import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Lore: () => Lore });
 // Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
@@ -216,15 +217,15 @@ const Lore = (() => {
       if (!x.campId && b) {
         const f = await api.charLoad(x.id);
         f.campId = b.id;
-        await api.charSave(f);
+        await Chars.save(f);
       } else if (x.campId && b && b.name !== x.campaign) {
         const f = await api.charLoad(x.id);
         f.campaign = b.name;
-        await api.charSave(f);
+        await Chars.save(f);
       } else if (x.campId && !b) {
         const f = await api.charLoad(x.id);
         delete f.campId;
-        await api.charSave(f);
+        await Chars.save(f);
       }
     }
   }

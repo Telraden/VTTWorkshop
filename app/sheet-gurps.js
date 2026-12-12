@@ -29,6 +29,8 @@ import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
 import { sheetBg, coinsRead } from './gurps-view.js';
 import { Books } from './books.js';
+import { Chars } from './data-io.js';
+import { SysUi } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -188,7 +190,7 @@ const GSheet = (() => {
     S = sys;
     C = c;
     D = c.data;
-    G.unitsData = isBlank ? null : D;
+    SysUi.register('gurps4', { unitsData: isBlank ? null : D });
     save = saveFn || (() => {});
     rerender = rer || (() => {});
     blank = !!isBlank;
@@ -821,7 +823,7 @@ const GSheet = (() => {
         for (let k = Number(D.pendCount) || 0; k < D.spells.length; k++) D.spells[k].pool = D.pendPool;
         delete D.pendPool;
         delete D.pendCount;
-        api.charSave(C);
+        Chars.save(C);
       }
       const L0 = blank ? [] : D.spells || [],
         pools = blank ? [] : D.pools || [],
@@ -2450,12 +2452,12 @@ const GSheet = (() => {
     // двойной щелчок по названию — переименовать прямо в списке (только русское имя; внутреннее имя и id остаются)
     root.ondblclick = e => {
       const el = e.target.closest && e.target.closest('[data-grec]');
-      if (el && !blank && G.recRename) G.recRename(e, el, S, C, () => save(true));
+      if (el && !blank && SysUi.get('gurps4').recRename) SysUi.get('gurps4').recRename(e, el, S, C, () => save(true));
     };
     root.oncontextmenu = e => {
       const el = e.target.closest && e.target.closest('[data-grec]');
       if (!el || blank || e.target.closest('input, textarea, select')) return;
-      G.recMenu && G.recMenu(e, el, S, C, () => save(true));
+      SysUi.get('gurps4').recMenu && SysUi.get('gurps4').recMenu(e, el, S, C, () => save(true));
     };
     // карандаш в строках записей — полное окно правки, как в GMentor (gurps-edit-y.js); строка атаки — сразу на «Атаках»
     if (!blank && G.penBind)
@@ -2465,7 +2467,7 @@ const GSheet = (() => {
           rec = L[Number(si)];
         // строка атаки — окно на «Атаках»; у Врожденной атаки режим собирается на лету (своих режимов у черты нет) — окно с начала
         const atk = el.dataset.gatk != null && (rec || {}).weapons && rec.weapons.length;
-        if (rec) G.recEdit(S, C, k, rec, { onSave: () => save(true), big: true, sec: atk ? 'atk' : '' });
+        if (rec) SysUi.get('gurps4').recEdit(S, C, k, rec, { onSave: () => save(true), big: true, sec: atk ? 'atk' : '' });
       });
     root.oninput = root.onchange = e => {
       const t = e.target,
@@ -2573,6 +2575,7 @@ const GSheet = (() => {
   return { render, bind, ctx, B, ptsHead, forTpl, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
+SysUi.register('gurps4', { sheet: GSheet });
 export { GSheet };
 
 // точки отметок СП для картинок кукол (по расе и полу); нет файла — остаются точки нарисованного силуэта

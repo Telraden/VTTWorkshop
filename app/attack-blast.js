@@ -7,6 +7,7 @@ import { Conds } from './conds.js';
 import { FRAG_COVER, PART_LOC, d6, fragOf, postOn, randPart, xr } from './combat.js';
 import { hhmm, recId } from './attack-util.js';
 import { ok3, roll3d6 } from './util.js';
+import { Chars } from './data-io.js';
 
 // ctx — контекст атаки, x — взрыв: { exBasic (базовый урон), exScat (разброс при промахе или null), scat, kbMove (где цель стояла) }
 export async function blastStrike(ctx, x) {
@@ -126,7 +127,7 @@ export async function blastStrike(ctx, x) {
       if (inj > 0 && QE && QE.hurt) out.push(...T.injure(q, inj, { noSave: true, gurps: true }));
       const ue = exUndo.filter(u => u.charId === qch.id).pop();
       if (ue) ue.after = JSON.stringify(qch.data);
-      await api.charSave(qch);
+      await Chars.save(qch);
     } else if (inj > 0 && q.hp && q.hp.max) out.push(...T.injure(q, inj, { noSave: true, gurps: true }));
     if (!out.length) continue;
     EL.push(`${q.name || 'Токен'}${direct ? '' : ` в ${yd} ярд.`} — ${out.join('; ')}`);

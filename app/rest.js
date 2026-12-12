@@ -1,6 +1,7 @@
 import { TS } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { HTM, esc, toast, ok3, roll3d6 } from './util.js';
+import { Chars } from './data-io.js';
 // Отдых и восстановление по времени. Одно правило на любой путь: когда проходит время (привал, календарь, «+N мин» на столе, «После боя»),
 // приложение спрашивает «Отдых: что восстановить?» — по каждому персонажу галочки с итогом до применения; «Отменить» ничего не меняет.
 // Правила (числа только из книг и данных проекта):
@@ -236,7 +237,7 @@ async function ask(min, skip) {
       // тот же персонаж, открытый на листе отдельно
       const st = G$.state;
       if (st && st.char && st.char.id === r.ch.id && st.char !== r.ch) st.char.data = JSON.parse(JSON.stringify(r.ch.data));
-      await api.charSave(r.ch);
+      await Chars.save(r.ch);
       lines.push(`${r.ch.name}: ${out.join('; ')}`);
     }
     const m = box.closest('#mdl');

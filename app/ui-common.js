@@ -3,6 +3,7 @@ import { reg } from './reg.js';
 import { Rules } from './rules.js';
 import { Sheet } from './sheet.js';
 import { trAlt, trEntry, trHtml } from './tr-view.js';
+import { Chars } from './data-io.js';
 // Общие обработчики интерфейса: высота верхней строки, значки у действий, ярлыки в шапке листа, всплывающие описания,
 // меню вкладок листа и сворачивание блоков, ввод числа в счетчик. Не зависят от системы и экрана.
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js: приложение передает свои имена одним объектом.
@@ -572,7 +573,7 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
     if (wt && state.char) {
       state.char.theme = wt.dataset.wtheme;
       $$('[data-wtheme]').forEach(x => x.classList.toggle('on', x === wt));
-      api.charSave(state.char);
+      Chars.save(state.char);
       return toast('Схема листа: ' + wt.textContent.trim());
     }
     if (e.target.closest && e.target.closest('[data-tokgo]') && state.char) return void go('tokens', { tokFor: state.char.id });

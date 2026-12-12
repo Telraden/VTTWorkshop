@@ -4,6 +4,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
+import { Chars } from './data-io.js';
 
 function actorOf(t) {
   const ch = (t && t.charId && TS.chars && TS.chars[t.charId]) || null,
@@ -33,7 +34,7 @@ function actorOf(t) {
     },
     has: id => !!(C && C.has(ch ? ch.data : t, id)),
     save() {
-      if (ch) api.charSave(ch);
+      if (ch) Chars.save(ch);
     },
   };
 }

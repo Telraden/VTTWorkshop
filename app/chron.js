@@ -6,6 +6,7 @@ import { makeViews } from './chron-views.js';
 import { makeEvents } from './chron-events.js';
 import { makeClues } from './chron-clues.js';
 import { Clocks, makePlay } from './chron-play.js';
+import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Chron: () => Chron });
 // Хроника кампании (по мотивам GhoulApp): сессии и итоги, таймлайн, персонажи игроков и НИП (облики, скрытые от игроков),
@@ -258,7 +259,7 @@ const Chron = (() => {
     };
     const { ownerOf } = makeEvents($Events);
     async function saveOwner(ref) {
-      if (ref.startsWith('c:')) await api.charSave(ownerOf(ref));
+      if (ref.startsWith('c:')) await Chars.save(ownerOf(ref));
       else save();
     }
     // Хроника: разделы — обзор, сессии, таймлайн, персонажи и НИП, связи, иерархия, команды, долги, доска ведущего, границы, генераторы — в chron-views.js

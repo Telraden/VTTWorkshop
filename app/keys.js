@@ -3,6 +3,7 @@ import { G$ } from './reg.js';
 import { syncMark, toast } from './util.js';
 import { Sheet } from './sheet.js';
 import { TS } from './table-state.js';
+import { Chars } from './data-io.js';
 // Общие сочетания клавиш, как в браузере и офисных программах:
 // Ctrl+F — поиск по тексту на экране (F3 / Shift+F3 или Enter / Shift+Enter — следующее и предыдущее, Esc — закрыть),
 // Ctrl+S — сохранить сейчас, Ctrl+, — настройки, Ctrl+N — новый персонаж, Ctrl+Enter — следующий шаг мастера создания,
@@ -174,7 +175,7 @@ document.addEventListener(
         // в режиме «Править» лист сохраняется по кнопке «Готово»: там можно и отменить правки
         if (st && st.view === 'char' && st.char && Sheet.editing()) return toast('Идет правка: сохранить — кнопкой «Готово»');
         if (st && st.view === 'char' && st.char) {
-          await api.charSave(st.char);
+          await Chars.save(st.char);
           return syncMark('ok', 'Лист сохранен (Ctrl+S)');
         }
         syncMark('ok', 'Сохранено (Ctrl+S): остальное тоже сохраняется само');

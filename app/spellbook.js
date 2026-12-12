@@ -211,8 +211,8 @@ BookFrame.register({
   // меню записи, как в листе: описание, изменить, дублировать, порядок, убрать
   menu(e, c) {
     const el = e.target.closest('[data-grec]');
-    if (!el || e.target.closest('input, select, textarea') || !G().recMenu) return;
-    G().recMenu(e, el, c.S, c.ch, () => SC() && SC().persist(c.ch));
+    if (!el || e.target.closest('input, select, textarea') || !G$.SysUi.get('gurps4').recMenu) return;
+    G$.SysUi.get('gurps4').recMenu(e, el, c.S, c.ch, () => SC() && SC().persist(c.ch));
   },
   input(e, c) {
     if (!e.target.matches('[data-sbq]')) return;

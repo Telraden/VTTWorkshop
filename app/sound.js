@@ -2,6 +2,7 @@ import { reg } from './reg.js';
 import { $, HTM, esc, icon, sfx, toast, uid, askOk } from './util.js';
 import { TS } from './table-state.js';
 import { Rules } from './rules.js';
+import { Net } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Sound: () => Sound });
 // Звук ведущего: обстановка (наборы зацикленных дорожек со своей громкостью, плавный вход и уход), панель эффектов
@@ -164,7 +165,7 @@ const Sound = (() => {
     a.onerror = drop;
     if (!(await start(a, fx.name || f.name))) drop();
     // свой эффект в сетевой игре — и у игроков (файл игрок докачивает у ведущего)
-    else if (api.netSfx) api.netSfx({ a: srcName(f.src), vol: a._v });
+    else if (Net.has('sfx')) Net.send('sfx', { a: srcName(f.src), vol: a._v });
   }
   // ---------- сетевая игра: музыка, обстановка и саундпад ведущего звучат у игроков ----------
   // ведущий: что играет сейчас (имена файлов звука, громкость дорожки, место в музыке) — игрокам при каждой смене
@@ -172,7 +173,7 @@ const Sound = (() => {
   let netKey = '',
     netT = 0;
   function netPush() {
-    if (PLAYER || TS.netp || !api.netMusic) return;
+    if (PLAYER || TS.netp || !Net.has('music')) return;
     const env = [...live.values()]
         .map(L => {
           const f = file(L.tr.fid);
@@ -190,7 +191,7 @@ const Sound = (() => {
     if (key === netKey && Date.now() - netT < 15000) return;
     netKey = key;
     netT = Date.now();
-    api.netMusic({ env, mus: m });
+    Net.send('music', { env, mus: m });
   }
   // игрок: свои громкость, выключение и громкость по видам (музыка, обстановка, эффекты) — к звуку ведущего
   const net = { env: new Map(), mus: null, musA: '' };
@@ -491,7 +492,7 @@ const Sound = (() => {
     // встроенный звук саундпада: здесь и, в сетевой игре, у игроков
     bfx: f => {
       sfx(f, Math.min(1, gain() * chv('ui')));
-      if (api.netSfx) api.netSfx({ b: f, vol: 1 });
+      if (Net.has('sfx')) Net.send('sfx', { b: f, vol: 1 });
     },
     delfx: id => {
       S.fx = S.fx.filter(f => f.id !== id);
@@ -1028,7 +1029,7 @@ const Sound = (() => {
     const b = hit(BUILTIN.map(([, file, name]) => ({ file, name })));
     if (b) {
       sfx(b.file, Math.min(1, gain() * chv('ui')));
-      if (api.netSfx) api.netSfx({ b: b.file, vol: 1 });
+      if (Net.has('sfx')) Net.send('sfx', { b: b.file, vol: 1 });
       return b.name;
     }
     return '';

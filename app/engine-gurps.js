@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
 import { bsFix, spFix } from './gurps-bs.js';
 import { COL_RU, sclRu, spRu } from './spell-cols.js';
+import { sysCap } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -624,11 +625,11 @@ const GURPS4 = (() => {
     });
     if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
     // черты расы и класса без метки шаблона у прежних персонажей АвПП — по данным расы и класса (GURPS4.markOrigin)
-    if (d.tplMark !== 1 && d.origin && GURPS4.markOrigin && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.markOrigin(GURPS4._S, d);
+    if (d.tplMark !== 1 && d.origin && GURPS4.markOrigin && sysCap(GURPS4._S, 'classes')) GURPS4.markOrigin(GURPS4._S, d);
     // навыки шаблона класса АвПП: заметка из названия — в заметку, «Рассекатель чар, одноручный» (GURPS4.fixClassSkills)
-    if (d.skMig !== 1 && GURPS4.fixClassSkills && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.fixClassSkills(GURPS4._S, d);
+    if (d.skMig !== 1 && GURPS4.fixClassSkills && sysCap(GURPS4._S, 'classes')) GURPS4.fixClassSkills(GURPS4._S, d);
     if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
-    if (d.coinMig !== 1 && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.migrateCoins(GURPS4._S, d);
+    if (d.coinMig !== 1 && sysCap(GURPS4._S, 'coins')) GURPS4.migrateCoins(GURPS4._S, d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -2474,7 +2475,7 @@ const GURPS4 = (() => {
   function syncMoney(S, d) {
     const st = startMoney(S, d);
     if (d.moneyStart === undefined) {
-      if (S && S.id === 'avpp') d.coinMig = 1; // деньги считаются впервые — уже в новых ценах (0.042g)
+      if (sysCap(S, 'coins')) d.coinMig = 1; // деньги считаются впервые — уже в новых ценах (0.042g)
       d.moneyStart = st;
       if (d.money === undefined || d.money === null || d.money === '' || !(d.equip || []).length) d.money = st;
       return;
@@ -2699,7 +2700,7 @@ GURPS4.coinDiv = (S, it) => {
   return true;
 };
 GURPS4.migrateCoins = (S, d) => {
-  if (!S || S.id !== 'avpp' || !S.lib) return 0;
+  if (!sysCap(S, 'coins') || !S.lib) return 0;
   d.coinMig = 1;
   if (d.moneyStart === undefined) return 0;
   const r = v => Math.round((Number(v) || 0) * 10) / 100;

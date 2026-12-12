@@ -10,6 +10,7 @@ import { esc, icon, smartHit, toast, toastUndo } from './util.js';
 import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
 import { gearOf, WCLS, PARTS } from './gear-kind.js';
+import { Chars } from './data-io.js';
 
 // выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
 // fx — раскрытие разделов, заданное игроком (ключ «профессия|раздел[|подраздел]» → true/false); без записи — по умолчанию
@@ -21,7 +22,7 @@ const cx = bc => {
   const k = C() && C().ctx ? C().ctx() : null;
   if (k && bc.ch && k.D === bc.ch.data) return k;
   if (!bc.ch || !bc.S || !(bc.S.lib || {}).setting) return null;
-  return { S: bc.S, D: bc.ch.data, save: () => window.api && api.charSave && api.charSave(bc.ch), rerender: null };
+  return { S: bc.S, D: bc.ch.data, save: () => Chars.save(bc.ch), rerender: null };
 };
 
 // ступени по очкам навыка (путеводитель 9.2): доступные ступени и предел полоски — очки последней доступной

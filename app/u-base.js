@@ -1,4 +1,5 @@
 import { reg, G$ } from './reg.js';
+import { Net } from './data-io.js';
 // Основа: выбор элементов, разметка HTM, экранирование, сообщения, значки, окно ввода, чистка чужой разметки, хранение частями
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Общие помощники
@@ -1001,9 +1002,9 @@ function sfx(file, vol = 0.5, key = '') {
 function sfxShare(file, vol = 0.5, key = '') {
   sfx(file, vol, key);
   try {
-    if (G$.SFX_PRIVATE || typeof api === 'undefined' || !api.netSfx) return;
+    if (G$.SFX_PRIVATE || typeof api === 'undefined' || !Net.has('sfx')) return;
     if (key && G$.Qol && (G$.Qol.get('sfxAll') === false || G$.Qol.get(key) === false)) return;
-    api.netSfx({ b: file, vol: Math.min(1, vol * 1.6) });
+    Net.send('sfx', { b: file, vol: Math.min(1, vol * 1.6) });
   } catch (e) {
     /* без сети */
   }

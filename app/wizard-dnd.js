@@ -3,6 +3,7 @@ import { stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { DND } from './engine-dnd.js';
 import { trHtml } from './tr-view.js';
+import { SysUi } from './sys-ui.js';
 // Мастер создания персонажа D&D 5.5e: шаги, выбор класса, вида, предыстории, характеристик, заклинаний и снаряжения, окно уровня.
 // Вынесено из engine-dnd.js: правила и расчеты остаются в движке, здесь только экран создания.
 const { AB, ABN, ABR, ARRAY, pbSpent, RU, SIZE_RU, STEPS, calc, cls, lib, ru, sg, validate, wst } = DND;
@@ -743,4 +744,4 @@ async function wizard(root, S, c, save, rerender) {
     }
   };
 }
-DND.wizard = wizard;
+SysUi.register('dnd2024', { wizard });

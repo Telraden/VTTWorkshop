@@ -8,6 +8,8 @@ import { Books } from './books.js';
 import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
 import { BookView } from './book-view.js';
 import { gearOf, WCLS, HANDS, MATS, PARTS } from './gear-kind.js';
+import { Chars } from './data-io.js';
+import { SysUi } from './sys-ui.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 // текст записи: строка — абзац, «## заголовок» — подзаголовок, подряд идущие «- пункт» — список
@@ -843,10 +845,9 @@ function makeCompendium(X) {
         $('.cp-list', box).scrollTop = top;
         // черта GURPS с вариантами (Регенерация, Природная атака…) — сразу окно выбора с ценой; отмена убирает черту
         {
-          const E2 = Sys.eng(C.sys),
-            T = (C.char.data || {}).traits || [];
-          if (E2 && E2.afterTake && q.type === 'trait' && T.length)
-            E2.afterTake(C.sys, C.char, 't', T[T.length - 1], () => afterChar().then(draw));
+          const T = (C.char.data || {}).traits || [];
+          if (SysUi.of(C.sys).afterTake && q.type === 'trait' && T.length)
+            SysUi.of(C.sys).afterTake(C.sys, C.char, 't', T[T.length - 1], () => afterChar().then(draw));
         }
         return toast('Добавлено: ' + q.name);
       }
@@ -884,12 +885,11 @@ function makeCompendium(X) {
         take(C.sys, C.char, GE && GE.Grade ? { ...e, raw: GE.Grade.make(C.sys, e.raw) } : e);
         await afterChar();
         toast('Добавлено: ' + e.name);
-        // у черты GURPS есть варианты (модификаторы, подстановки @…@) — окно выбора, как в gmentor
+        // у черты GURPS есть варианты (модификаторы, подстановки @…@) — окно выбора, как в GMentor
         {
-          const E = Sys.eng(C.sys),
-            T = (C.char.data || {}).traits || [];
-          if (E && E.afterTake && e.type === 'trait' && T.length)
-            E.afterTake(C.sys, C.char, 't', T[T.length - 1], () => afterChar().then(detail));
+          const T = (C.char.data || {}).traits || [];
+          if (SysUi.of(C.sys).afterTake && e.type === 'trait' && T.length)
+            SysUi.of(C.sys).afterTake(C.sys, C.char, 't', T[T.length - 1], () => afterChar().then(detail));
         }
         return detail();
       }
@@ -1016,7 +1016,7 @@ function makeCompendium(X) {
   }
   async function afterChar() {
     if (typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.char) {
-      await api.charSave(G$.state.char);
+      await Chars.save(G$.state.char);
       G$.state.hist = null;
       if (typeof G$.render === 'function') G$.render();
     }

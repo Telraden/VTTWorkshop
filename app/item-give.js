@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, esc, icon, toast } from './util.js';
 import { bagOf, takeOut, putTo, qtyOf } from './inv-move.js';
+import { Chars } from './data-io.js';
 // «Передать персонажу…» в инвентаре листа: вещь (или несколько штук) уходит из сумки открытого персонажа в сумку другого персонажа
 // кампании. Те же функции переноса, что у стола и сетевой игры (inv-move.js): в той же системе — целиком, в другую — по названию,
 // количеству и цене (движок получателя `addItem`). Сначала пишется получатель, потом отправитель: при сбое вещь не пропадет.
@@ -40,8 +41,8 @@ async function open(i) {
       it.qty = have;
       return toast('Предмет из другой системы: добавь его на листе получателя вручную', 'bad');
     }
-    await api.charSave(to);
-    await api.charSave(ch);
+    await Chars.save(to);
+    await Chars.save(ch);
     box.closest('#mdl') && box.closest('#mdl').remove();
     toast(`${ch.name || 'Персонаж'} → ${to.name || 'Персонаж'}: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
     if (G$.CampLog)

@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { $, esc, toast } from './util.js';
+import { Chars } from './data-io.js';
 // Вкладки, как в браузере: несколько персонажей и инструментов открыты одновременно.
 // Вкладка помнит свое место (экран, персонаж и вкладка листа, книга и страница лора, раздел хроники) и свою историю «назад/вперед».
 // Вкладки перетаскиваются по строке и собираются в группы (название, цвет, свернуть), как в Chrome.
@@ -287,7 +288,7 @@ function close(id = act) {
 // Выносится активная вкладка — правка листа завершается с сохранением, как при переходе
 async function flush(id = act) {
   if (G$.flushAll) await G$.flushAll({ final: id === act });
-  else if (A.state.view === 'char' && A.state.char) await api.charSave(A.state.char);
+  else if (A.state.view === 'char' && A.state.char) await Chars.save(A.state.char);
   const t = cur();
   if (t) t.snap = snap();
 }

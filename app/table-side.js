@@ -6,6 +6,7 @@ import { CalEdit } from './cal-edit.js';
 import { Dir } from './dir-list.js';
 import { Party } from './party.js';
 import { PNotes } from './party-notes.js';
+import { Chars, Net } from './data-io.js';
 // Стол: правая боковая панель, как в Foundry — полоска значков-вкладок и панель активной вкладки.
 // Вкладки: чат, бой, сцены, персонажи, выбранный токен, журналы, справочник, музыка, настройки стола.
 // Содержимое вкладок «Бой», «Сцены» и «Токен» рисует table-panels.js (panel()); здесь — остальные вкладки и переключение.
@@ -166,7 +167,7 @@ function makeSide(T) {
   function netPickHTML() {
     if (!netSt) {
       netSt = {};
-      Promise.all([api.netStatus ? api.netStatus() : null, api.charList()]).then(([st, L]) => {
+      Promise.all([Net.has('status') ? Net.send('status') : null, api.charList()]).then(([st, L]) => {
         netSt = (st && st.client) || {};
         myChars = (L || []).filter(c => !c.net || c.netMine);
         render('actors');
@@ -381,13 +382,13 @@ function makeSide(T) {
       return true;
     }
     if (d.tactpick) {
-      await api.netPick(d.tactpick);
+      await Net.send('pick', d.tactpick);
       netSt = null;
       setTimeout(() => render('actors'), 600);
       return true;
     }
     if (d.tactup) {
-      const ok = api.netUpload && (await api.netUpload(d.tactup));
+      const ok = Net.has('upload') && (await Net.send('upload', d.tactup));
       toast(ok ? 'Персонаж отправлен ведущему' : 'Не отправилось: нет связи с игрой', ok ? '' : 'bad');
       netSt = null;
       setTimeout(() => render('actors'), 1200);
@@ -395,7 +396,7 @@ function makeSide(T) {
     }
     if (d.tactplace) {
       const [x, y] = T.viewCenter();
-      if (api.netZone) api.netZone({ id: `place:${Math.round(x)},${Math.round(y)}`, sid: TS.sc.id });
+      if (Net.has('zone')) Net.send('zone', { id: `place:${Math.round(x)},${Math.round(y)}`, sid: TS.sc.id });
       toast('Просьба поставить токен ушла ведущему');
       return true;
     }
@@ -432,7 +433,7 @@ function makeSide(T) {
       const ch = TS.chars[d.tactacc] || (await api.charLoad(d.tactacc));
       if (!ch) return true;
       const A = ch.netAccess || { mode: 'all', who: [] },
-        st = api.netStatus ? await api.netStatus().catch(() => null) : null,
+        st = Net.has('status') ? await Net.send('status').catch(() => null) : null,
         online = ((st && st.host && st.host.players) || []).map(p => p.name).filter(Boolean),
         names = [...new Set([...online, ...(A.who || [])])];
       const html = HTM`<div class="tb-acc"><label class="chk"><input type="radio" name="tacc" value="all"${!A.mode || A.mode === 'all' ? ' checked' : ''}><span>Видят все игроки, взять может любой</span></label>        <label class="chk"><input type="radio" name="tacc" value="owners"${A.mode === 'owners' ? ' checked' : ''}><span>Закреплен за выбранными игроками: они берут и правят, остальные видят только портрет и внешность</span></label>        <div class="tb-acc-who">${names
@@ -453,10 +454,10 @@ function makeSide(T) {
           if (extra) who.push(extra.slice(0, 40));
           ch.netAccess = mode === 'all' ? undefined : { mode, who: [...new Set(who)] };
           if (!ch.netAccess) delete ch.netAccess;
-          await api.charSave(ch);
+          await Chars.save(ch);
           const r = (TS.roster || []).find(x => x.id === ch.id);
           if (r) r.netAccess = ch.netAccess;
-          if (api.netAccess) api.netAccess();
+          if (Net.has('access')) Net.send('access');
           Pop.close();
           render('actors');
           toast(

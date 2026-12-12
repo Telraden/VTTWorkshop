@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { esc, sign, toast } from './util.js';
+import { Chars } from './data-io.js';
 // Навыки влияния GURPS и АвПП: Дипломатия, Заговаривание зубов, Запугивание, Хорошие манеры, Сексапильность, Знание улиц.
 // Basic Set, «Influence Rolls» (с. 359): быстрое состязание навыка влияния с Волей цели; к броску прибавляются ВСЕ личные
 // модификаторы реакции персонажа (хотя ГМ или описание навыка вправе решить, что часть не применяется), особые модификаторы из
@@ -214,7 +215,7 @@ document.addEventListener('change', e => {
     if (ch) {
       ch.data.infl = ch.data.infl || {};
       (ch.data.infl.on = ch.data.infl.on || {})[t.dataset.k] = t.checked;
-      if (window.api && api.charSave) api.charSave(ch);
+      Chars.save(ch);
     }
   }
   const sec = document.getElementById('inflSec'),

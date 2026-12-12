@@ -3,6 +3,7 @@ import { TS } from './table-state.js';
 import { HTM, esc, toast } from './util.js';
 import { Party } from './party.js';
 import { qtyOf } from './inv-move.js';
+import { Chars } from './data-io.js';
 // Казна партии (поле `cash` записи партии): сумма в одной денежной единице (ЗМ, $, серебро АвПП…), «Поделить поровну»
 // с остатком, продажа вещей из общего инвентаря по цене. Доли и налог настраивает ведущий: в книгах правил таких чисел
 // нет, по умолчанию налога нет, продажа — по полной цене предмета.
@@ -84,7 +85,7 @@ async function click(b, ctx = {}) {
     if (n <= 0) return toast('В казне пусто', 'bad');
     earn(ch, n);
     c.amount = r2(c.amount - n);
-    await api.charSave(ch);
+    await Chars.save(ch);
     if (G$.CampLog) G$.CampLog.add('money', `${ch.name}: ${n} ${c.unit} из казны`, { who: ch.name, amount: n, unit: c.unit });
     return done(`${ch.name} получает ${n} ${c.unit}`);
   }
@@ -101,7 +102,7 @@ async function click(b, ctx = {}) {
     if (part <= 0) return toast('Слишком мало на каждого', 'bad');
     for (const ch of L) {
       earn(ch, part);
-      await api.charSave(ch);
+      await Chars.save(ch);
     }
     c.amount = r2(c.amount - spent);
     const text = `Деление казны: по ${part} ${c.unit} — ${L.map(ch => ch.name).join(', ')}; в казне осталось ${c.amount} ${c.unit}${

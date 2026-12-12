@@ -2,6 +2,7 @@ import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, esc, toast, askOk } from './util.js';
 import { Pop } from './table-pop.js';
+import { Net } from './data-io.js';
 // Панель игроков на столе (как в Foundry): внизу слева — кто в игре, его цвет, за кого играет и задержка связи.
 // Видна только в сетевой игре. Правый щелчок по строке:
 // по себе — имя, цвет и смена персонажа; ведущий по игроку — разрешения, показать его персонажа, отключить.
@@ -58,7 +59,7 @@ async function refresh() {
   const el = TS.root && TS.root.querySelector('.tb-users');
   if (!el || !el.isConnected) return stop();
   try {
-    st = api.netStatus ? await api.netStatus() : null;
+    st = Net.has('status') ? await Net.send('status') : null;
   } catch {
     st = null;
   }
@@ -72,7 +73,7 @@ function stop() {
 }
 function mount() {
   const host = TS.root && TS.root.querySelector('.tb-c');
-  if (!host || !api.netStatus) return;
+  if (!host || !Net.has('status')) return;
   let el = host.querySelector('.tb-users');
   if (!el) {
     el = document.createElement('div');
@@ -141,14 +142,14 @@ function menu(r, at) {
     }
     if (b.dataset.tusave) {
       const n = (box.querySelector('[data-tuname]') || {}).value || r.name;
-      await api.netMe({ name: n.trim(), color: col });
+      await Net.send('me', { name: n.trim(), color: col });
       Pop.close();
       toast('Сохранено');
       setTimeout(refresh, 400);
     }
     if (b.dataset.tupick) {
       Pop.close();
-      if (api.netPick) await api.netPick('');
+      if (Net.has('pick')) await Net.send('pick', '');
     }
     if (b.dataset.tugo) {
       const t = TS.sc && TS.sc.tokens.find(q => q.charId === r.charId);
@@ -158,7 +159,7 @@ function menu(r, at) {
     }
     if (b.dataset.tukick) {
       if (!(await askOk(`Отключить игрока «${r.name}» до конца игры?`))) return;
-      await api.netKick(r.id);
+      await Net.send('kick', r.id);
       Pop.close();
       setTimeout(refresh, 300);
     }
@@ -166,7 +167,7 @@ function menu(r, at) {
   box.addEventListener('change', async e => {
     const k = e.target.dataset.tuperm;
     if (!k || !r.pkey) return;
-    await api.netPerms(r.pkey, { [k]: e.target.checked });
+    await Net.send('perms', r.pkey, { [k]: e.target.checked });
     toast('Разрешения игрока изменены');
     setTimeout(refresh, 300);
   });

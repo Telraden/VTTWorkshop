@@ -1,6 +1,7 @@
 import { GURPS4 } from './engine-gurps.js';
 import { G$ } from './reg.js';
 import { HTM, clone, esc, toast, uid, askOk } from './util.js';
+import { SysUi } from './sys-ui.js';
 // Шаблоны персонажа GURPS и АвПП: расовые и профессиональные (Basic Set, с. 11 и гл. «Шаблоны»).
 // Шаблон — набор прибавок к атрибутам, черт, навыков и заклинаний под своим именем. Хранится в общем списке
 // (api.kvGet('gurps-templates')), один на GURPS и АвПП; переносится файлом (свой .json или шаблон GCS .gct).
@@ -219,7 +220,7 @@ function create(S, c, done) {
   if (f) f.focus();
 }
 // Редактор шаблона: название, вид, прибавки к атрибутам, записи из библиотеки (поиск, «+»), цена сразу.
-// Черта с вариантами при добавлении открывает то же окно модификаторов, что и в «Создании» (G.afterTake).
+// Черта с вариантами при добавлении открывает то же окно модификаторов, что и в «Создании» (SysUi.get('gurps4').afterTake).
 async function editor(S, T0, done) {
   await G.lib(S);
   const T = T0 ? clone(T0) : { id: uid(), name: '', kind: 'race', attrs: {}, traits: [], skills: [], spells: [] };
@@ -353,7 +354,8 @@ async function editor(S, T0, done) {
       if (k !== 't') o.points = 1;
       T[KK[k]].push(o);
       // черта с вариантами (модификаторы, подстановки) — окно выбора; отмена убирает ее
-      if (k === 't' && G.afterTake && G.afterTake(S, fake, 't', o, () => redrawKeep())) return redrawKeep();
+      if (k === 't' && SysUi.get('gurps4').afterTake && SysUi.get('gurps4').afterTake(S, fake, 't', o, () => redrawKeep()))
+        return redrawKeep();
       return redrawKeep();
     }
     if (ds.tpx) {
@@ -384,10 +386,10 @@ async function editor(S, T0, done) {
   // правая кнопка по записи шаблона — то же меню, что в «Создании» (описание, изменить, порядок, убрать)
   OV.addEventListener('contextmenu', e => {
     const li = e.target.closest('[data-tpr]');
-    if (!li || !G.recMenu) return;
+    if (!li || !SysUi.get('gurps4').recMenu) return;
     const [k, i] = li.dataset.tpr.split('|');
     li.dataset.grec = k + '|' + i;
-    G.recMenu(e, li, S, fake, () => redrawKeep());
+    SysUi.get('gurps4').recMenu(e, li, S, fake, () => redrawKeep());
   });
   const f = OV.querySelector('[data-tpn]');
   if (f) f.focus();

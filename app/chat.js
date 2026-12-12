@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './util.js';
 import { partsHTML, LOC_SHORT } from './u-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
+import { Chars, Net } from './data-io.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (u-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -183,7 +184,7 @@ async function add(m, remote) {
     persist();
     if (BC) BC.postMessage(x);
     // сетевая игра: своя запись уходит ведущему или игрокам; пришедшая по сети (x.net) обратно не отправляется
-    if (api.netChat && !x.net) api.netChat(anonize(x));
+    if (Net.has('chat') && !x.net) Net.send('chat', anonize(x));
   }
   if (open) append(x);
   document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));
@@ -330,7 +331,7 @@ function cmdBtns(m) {
 async function speakers() {
   // игрок в сетевой игре говорит только от своего персонажа (ведущий подставит то же имя у себя)
   try {
-    const st = api.netStatus ? await api.netStatus() : null;
+    const st = Net.has('status') ? await Net.send('status') : null;
     if (st && st.client && st.client.on && !(st.host && st.host.on)) {
       const ch = st.client.charId && (st.client.chars || []).find(x => x.id === st.client.charId),
         me = (ch && ch.name) || st.client.name || 'Игрок';
@@ -475,7 +476,7 @@ function reveal(id) {
   m.vis = 'open';
   persist();
   if (BC) BC.postMessage({ ...m, reveal: 1 });
-  if (api.netChat) api.netChat(anonize({ ...m, reveal: 1 }));
+  if (Net.has('chat')) Net.send('chat', anonize({ ...m, reveal: 1 }));
   if (open) draw(true);
 }
 function delMsg(id, remote) {
@@ -581,7 +582,7 @@ document.addEventListener('click', e => {
       if (TA) TA.count(o.g, 'acro');
     }
     if (TA && (k === 'parry' || k === 'block')) TA.count(o.g, k);
-    if (o.ch) api.charSave(o.ch);
+    if (o.ch) Chars.save(o.ch);
     // финт израсходован этой защитой (в бою по ходам — до конца хода финтовавшего, turn-act.js);
     // активная защита сбивает прицеливание защищающегося (Basic Set, с. 364)
     if (o.g && (o.feint || o.g.aimAt)) {

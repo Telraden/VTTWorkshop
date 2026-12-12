@@ -1,5 +1,6 @@
 import { esc, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
+import { SysUi } from './sys-ui.js';
 // Расширенная правка записи GURPS и АвПП (окно recEdit в gurps-edit.js): все поля записи, как в gmentor, без запретов.
 // Черта: название, ссылка, группа, базовые очки, очки за уровень, категории; навык: очки, сложность, привязка техники;
 // заклинание: очки, сложность, школа, класс, цена, содержание, время, длительность; предмет: ТУ, КЗ, СП по частям тела
@@ -219,7 +220,7 @@ function addCustom(S, c, k, save) {
   const d = c.data,
     rec = BLANK[k]();
   (d[KIND[k]] = d[KIND[k]] || []).push(rec);
-  G.recEdit(S, c, k, rec, {
+  SysUi.get('gurps4').recEdit(S, c, k, rec, {
     isNew: true,
     big: true,
     onSave: () => save(),

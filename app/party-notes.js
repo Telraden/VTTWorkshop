@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, esc, icon, toast, uid, cleanHTML, askOk, escLayer, h } from './util.js';
 import { dlgOpen, dlgClose } from './u-base.js';
 import { RichEdit } from './rich-edit.js';
+import { Net } from './data-io.js';
 // Записки партии (0.046, по образцу журналов Foundry): записки и журналы, которые пишут ведущий и игроки прямо со стола.
 // У каждой записи права own = { by, see, edit }: by — владелец ('' — ведущий, иначе ник игрока); see — кто видит
 // ('all' — все, 'own' — только ведущий и владелец, [ники] — выбранные); edit — кто правит ('own' — только владелец,
@@ -270,7 +271,7 @@ async function netSet(list, gm) {
 // роль: gm — ведущий (свой стол), net — игрок за столом ведущего, copy — копия без связи
 let me = { role: 'gm', name: '', live: false, players: [] };
 async function whoAmI(netp) {
-  const s = window.api && api.netStatus ? await api.netStatus().catch(() => null) : null;
+  const s = window.api && Net.has('status') ? await Net.send('status').catch(() => null) : null;
   const C = s && s.client,
     H = s && s.host;
   if (netp || (C && C.on && !(H && H.on)))
@@ -465,7 +466,7 @@ async function flushNow() {
   inflight = true;
   dirty = false;
   const base = Number(w.dataset.rev) || 0;
-  const r = await api.netReq({ op: 'note', act: 'put', nid: id, base, title, html }).catch(err => ({ ok: false, text: err.message }));
+  const r = await Net.send('req', { op: 'note', act: 'put', nid: id, base, title, html }).catch(err => ({ ok: false, text: err.message }));
   inflight = false;
   const res = typeof r === 'object' && r ? r : { ok: true };
   if (res.ok) {
@@ -662,17 +663,15 @@ async function click(e, campId, netp) {
     return true;
   }
   if (!me.live) return (toast('Нет связи с ведущим', 'bad'), true);
-  const r = await api
-    .netReq({
-      op: 'note',
-      act: 'new',
-      nk,
-      parent,
-      title: nk === 'journal' ? 'Новый журнал' : 'Новая записка',
-      html: '',
-      own: { see: 'all', edit: 'own' },
-    })
-    .catch(err => ({ ok: false, text: err.message }));
+  const r = await Net.send('req', {
+    op: 'note',
+    act: 'new',
+    nk,
+    parent,
+    title: nk === 'journal' ? 'Новый журнал' : 'Новая записка',
+    html: '',
+    own: { see: 'all', edit: 'own' },
+  }).catch(err => ({ ok: false, text: err.message }));
   if (!r || !r.ok) return (toast((r && r.text) || 'Ведущий не ответил', 'bad'), true);
   // свежий список приходит раньше ответа
   setTimeout(() => r.nid && openNote(r.nid), 50);
@@ -702,7 +701,7 @@ document.addEventListener('click', async e => {
       await done();
       return fill(w, n);
     }
-    const r = await api.netReq({ op: 'note', act: 'own', nid: id, own: v }).catch(err => ({ ok: false, text: err.message }));
+    const r = await Net.send('req', { op: 'note', act: 'own', nid: id, own: v }).catch(err => ({ ok: false, text: err.message }));
     toast(r && r.ok ? 'Права сохранены' : (r && r.text) || 'Не сохранено', r && r.ok ? 'ok' : 'bad');
     return;
   }
@@ -722,7 +721,7 @@ document.addEventListener('click', async e => {
       close();
       return done();
     }
-    const r = await api.netReq({ op: 'note', act: 'del', nid: id }).catch(err => ({ ok: false, text: err.message }));
+    const r = await Net.send('req', { op: 'note', act: 'del', nid: id }).catch(err => ({ ok: false, text: err.message }));
     if (r && r.ok) {
       dirty = false;
       close();
