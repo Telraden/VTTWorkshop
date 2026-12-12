@@ -33,7 +33,13 @@ const { chromium } = require('playwright');
       ],
       texts: [{ title: 'Бэк', html: '<img src="https://example.com/t.png">' }],
     });
-    return { h, c };
+    // токен-объект (как у персонажа приложения) и чужой компьютер: file://хост и \\\\хост — тоже чужие; свой файл file:/// — нет
+    const c2 = U.cleanChar({ name: 'Токен', token: { img: 'https://example.com/tok.png', scale: 1 }, portrait: 'file://evil/p.png' });
+    const c3 = U.cleanChar({ name: 'Свой', portrait: 'file:///C:/img/p.png', looks: [{ id: 'u', img: '\\\\evil\\share\\l.png' }] });
+    const h2 = U.cleanHTML(
+      '<p><img src="file://evil/a.png"><img src="file:///C:/b.png"></p><div style="background:url(\\\\evil\\c.png)">т</div>'
+    );
+    return { h, c, c2, c3, h2 };
   });
   ok(
     'cleanHTML: картинка по ссылке стала ссылкой',
@@ -51,6 +57,21 @@ const { chromium } = require('playwright');
   ok(
     'cleanChar: облик по ссылке убран, из данных — остался',
     r.c.looks[0].img === '' && r.c.looks[1].img.startsWith('data:') && r.c.extImg.includes('http://example.com/l.png')
+  );
+  ok(
+    'cleanChar: картинка токена-объекта по ссылке убрана, адрес — в extImg',
+    r.c2.token.img === '' && r.c2.token.scale === 1 && r.c2.extImg.includes('https://example.com/tok.png'),
+    JSON.stringify(r.c2)
+  );
+  ok(
+    'чужой компьютер (file://хост, \\\\хост) — как ссылка из интернета, свой файл file:/// — остается',
+    r.c2.portrait === '' &&
+      r.c3.portrait === 'file:///C:/img/p.png' &&
+      r.c3.looks[0].img === '' &&
+      !/<img[^>]*evil/.test(r.h2) &&
+      /<img src="file:\/\/\/C:/.test(r.h2) &&
+      !/evil\\c/.test(r.h2),
+    JSON.stringify([r.c2.portrait, r.c3, r.h2])
   );
   ok('cleanChar: картинка в тексте стала ссылкой', !/<img/.test(r.c.texts[0].html) && /href=/.test(r.c.texts[0].html), r.c.texts[0].html);
   // вставка из браузера

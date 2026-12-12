@@ -699,19 +699,21 @@ function cleanHTML(html) {
   });
   d.body.querySelectorAll('[style]').forEach(n => {
     const st = n.getAttribute('style');
-    if (/url\(/i.test(st)) n.setAttribute('style', st.replace(/url\(\s*["']?\s*(https?:)?\/\/[^)]*\)/gi, 'none'));
+    if (/url\(/i.test(st))
+      n.setAttribute('style', st.replace(/url\(\s*["']?\s*(?:(?:https?:)?[\\/]{2}|file:[\\/]{2}(?![\\/]))[^)]*\)/gi, 'none'));
   });
   return d.body.innerHTML;
 }
-// адрес картинки в интернете (http, https или //…): такие картинки приложение не загружает
-const EXT_IMG = /^\s*(https?:)?\/\//i;
+// адрес картинки в интернете или на чужом компьютере: http, https, //…, \\хост\… и file://хост/… (на Windows — сетевая папка:
+// обращение к чужому хосту выдает адрес и пробует вход). Такие картинки приложение не загружает; свой файл — file:///C:/…
+const EXT_IMG = /^\s*(?:(?:https?:)?[\\/]{2}|file:[\\/]{2}(?![\\/]))/i;
 // вставка из браузера в поле с оформлением: картинки по ссылке становятся ссылками еще до сохранения
 document.addEventListener(
   'paste',
   e => {
     const t = e.target && e.target.closest && e.target.closest('[contenteditable]');
     const h = t && e.clipboardData && e.clipboardData.getData('text/html');
-    if (!h || !/<img/i.test(h) || !/(https?:)?\/\//i.test(h)) return;
+    if (!h || !/<img/i.test(h) || !/(https?:)?\/\/|\\\\|file:/i.test(h)) return;
     e.preventDefault();
     document.execCommand('insertHTML', false, cleanHTML(h));
   },
@@ -783,6 +785,9 @@ function cleanChar(c) {
   const ext = [];
   if (typeof c.portrait === 'string' && EXT_IMG.test(c.portrait)) (ext.push(c.portrait), (c.portrait = ''));
   if (typeof c.token === 'string' && EXT_IMG.test(c.token)) (ext.push(c.token), (c.token = ''));
+  // токен — объект (app.js: { img, … }): картинка в c.token.img
+  if (c.token && typeof c.token === 'object' && typeof c.token.img === 'string' && EXT_IMG.test(c.token.img))
+    (ext.push(c.token.img), (c.token.img = ''));
   (Array.isArray(c.looks) ? c.looks : []).forEach(l => {
     if (l && typeof l.img === 'string' && EXT_IMG.test(l.img)) (ext.push(l.img), (l.img = ''));
   });

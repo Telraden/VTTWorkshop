@@ -87,7 +87,7 @@ const PORT = 30993;
         data: {
           total: 120,
           note: 'дома',
-          bio: 'Шрам <img src="https://example.com/x.gif"> и <img src="data:image/png;base64,AA">',
+          bio: 'Шрам <img src="https://example.com/x.gif"> и <img src="data:image/png;base64,AA"> <img src="file://evil/y.png">',
           look: 'см. https://example.com',
         },
         fields: {},
@@ -141,16 +141,19 @@ const PORT = 30993;
       got && hc && hc.netBy === 'Вася' && hc.netAccess && hc.netAccess.who.includes('Вася'),
       JSON.stringify(hc && { netBy: hc.netBy, acc: hc.netAccess })
     );
-    // картинки по ссылке из интернета в чужом персонаже убраны, картинки из файла и ссылки-текст остались
+    // картинки по ссылке из интернета и с чужого компьютера (file://хост) в чужом персонаже не грузятся: <img> — ссылка-текст,
+    // адрес поля-картинки — в extImg; картинки из файла и ссылки-текст остались
     ok(
       'принесенный персонаж без картинок по внешним ссылкам',
       hc &&
         hc.portrait === '' &&
         hc.token === 'data:image/png;base64,AAAA' &&
-        !/example\.com\/x/.test(hc.data.bio) &&
+        !/<img[^>]*(example\.com|evil)/.test(hc.data.bio) &&
+        /Картинка по ссылке[^<]*example\.com\/x/.test(hc.data.bio) &&
+        (hc.extImg || []).includes('https://example.com/spy.png') &&
         /data:image/.test(hc.data.bio) &&
         hc.data.look === 'см. https://example.com',
-      JSON.stringify(hc && { p: hc.portrait, bio: hc.data.bio, look: hc.data.look })
+      JSON.stringify(hc && { p: hc.portrait, bio: hc.data.bio, look: hc.data.look, ext: hc.extImg })
     );
     const mine = await wait(async () => (await p.evaluate(() => api.netStatus())).client.charId === 'p-own');
     ok('принесенный персонаж сразу стал персонажем игрока', mine);

@@ -86,21 +86,28 @@ function sendRaw(ws, s, type) {
 
 // Картинки в чужом персонаже (пришел по сети) — только из приложения и файлов: ссылка на картинку в интернете
 // стала бы невидимой меткой — компьютер получателя загрузил бы ее, и владелец сайта увидел бы его адрес (решение автора 12.12.2026).
-// Убираются поля-картинки со ссылкой http(s), теги <img> с такой ссылкой и url(http…) в стилях; ссылки-текст остаются.
+// Поле-картинка со ссылкой пустеет, а адрес переносится в extImg персонажа (не теряется, как в cleanChar); тег <img> с такой
+// ссылкой становится ссылкой-текстом (как cleanHTML), url(…) в стилях — none. Чужой адрес — http, https, //…, \\хост\… и
+// file://хост/… (на Windows — сетевая папка чужого компьютера).
 const IMG_KEY = /^(portrait|token|img|image|images|art|icon|pic|avatar|bg|background|src|cover|photo)$/i;
-const EXT = /^\s*(https?:)?\/\//i;
-function noExtImg(o, d = 0) {
+const EXT_P = String.raw`(?:(?:https?:)?[\\/]{2}|file:[\\/]{2}(?![\\/]))`;
+const EXT = new RegExp('^\\s*' + EXT_P, 'i'),
+  EXT_TAG = new RegExp(String.raw`<img\b[^>]*\bsrc\s*=\s*(["']?)\s*(` + EXT_P + String.raw`[^"'\s>]*)\1[^>]*>`, 'gi'),
+  EXT_URL = new RegExp(String.raw`url\(\s*["']?\s*` + EXT_P + String.raw`[^)]*\)`, 'gi');
+function noExtImg(o, d = 0, ext = []) {
   if (!o || typeof o !== 'object' || d > 40) return o;
   for (const k of Object.keys(o)) {
+    if (d === 0 && k === 'extImg') continue;
     const v = o[k];
     if (typeof v === 'string') {
-      if (IMG_KEY.test(k) && EXT.test(v)) o[k] = '';
-      else if (/https?:|\/\//i.test(v) && /<img|url\(/i.test(v))
+      if (IMG_KEY.test(k) && EXT.test(v)) (ext.push(v.trim()), (o[k] = ''));
+      else if (/https?:|\/\/|\\\\|file:/i.test(v) && /<img|url\(/i.test(v))
         o[k] = v
-          .replace(/<img\b[^>]*\bsrc\s*=\s*["']?\s*(https?:)?\/\/[^>]*>/gi, '')
-          .replace(/url\(\s*["']?\s*(https?:)?\/\/[^)]*\)/gi, 'none');
-    } else if (v && typeof v === 'object') noExtImg(v, d + 1);
+          .replace(EXT_TAG, (m, q, src) => `<a href="${src}">Картинка по ссылке (не показывается): ${src}</a>`)
+          .replace(EXT_URL, 'none');
+    } else if (v && typeof v === 'object') noExtImg(v, d + 1, ext);
   }
+  if (d === 0 && ext.length) o.extImg = [...new Set([...(Array.isArray(o.extImg) ? o.extImg : []), ...ext])];
   return o;
 }
 const CHAR_MSG = ['char', 'upload', 'offline'];
