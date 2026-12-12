@@ -169,6 +169,15 @@ const SAMPLE = `<!--?xml version="1.0" encoding="UTF8" ?-->
           [d3.skills[0].points, d3.traits[2].mods.map(m => m.on)],
           [24, [true, false]]
         );
+        // группа черты (аудит 4): t.group уходит контейнером и возвращается в group
+        d.traits[0].group = 'Боевое';
+        const x4 = GURPS4.toGMX(S, c),
+          d4 = GURPS4.fromGMX(S, x4).data;
+        eq(
+          'группа черты: выгрузка в GMentor и обратно',
+          [/<advantage_container[^>]*>\s*<name>Боевое</.test(x4), (d4.traits.find(t => t.group === 'Боевое') || {}).group],
+          [true, 'Боевое']
+        );
       }
       info('атаки: ' + W.map(w => `${w.item} ${w.usage || ''} ${w.skill} ${w.damage} ${w.reach || ''}`).join('; '));
       info('навыки: ' + d.skills.map(s => `${s.ru || s.name} ${GURPS4.skillLevel(d, s, C).lvl}`).join(', '));

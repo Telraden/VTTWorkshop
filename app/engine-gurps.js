@@ -613,6 +613,13 @@ const GURPS4 = (() => {
     d.res = cur.filter(q => !q.rsv || R.some(r => r.name === q.name));
   }
   function calc(d) {
+    // группа черты: лист и окна правки — t.group; прежний импорт GCS писал t.grp (аудит 4) — переносим
+    (d.traits || []).forEach(t => {
+      if (t && t.grp != null) {
+        if (!t.group && t.grp) t.group = t.grp;
+        delete t.grp;
+      }
+    });
     if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
     // черты расы и класса без метки шаблона у прежних персонажей АвПП — по данным расы и класса (GURPS4.markOrigin)
     if (d.tplMark !== 1 && d.origin && GURPS4.markOrigin && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.markOrigin(GURPS4._S, d);

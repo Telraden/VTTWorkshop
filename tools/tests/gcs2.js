@@ -255,6 +255,22 @@ const SAMPLE = {
         eq('СЛ лука переживает «файл → приложение»', c4.data.equip.find(e => e.name === 'Longbow').bowST, 12);
         const W4 = GURPS4.weapons(c4.data, GURPS4.calc(c4.data)).find(w => w.item === 'Longbow');
         eq('урон лука от СЛ 12, а не от СЛ стрелка 14: thr 1d−1 +2 → 1d+1', W4 && W4.damage, '1d+1 imp');
+        // группа черты (аудит 4): контейнер GCS → t.group на листе → контейнер в выгрузке; прежнее t.grp переносится
+        const gj = {
+          version: 5,
+          total_points: 100,
+          profile: { name: 'Группы' },
+          traits: [{ id: 'TG', name: 'Боевое', children: [{ id: 'tG', name: 'Combat Reflexes', base_points: 15 }] }],
+        };
+        const cg = GURPS4.fromGCS(S, gj),
+          tg = cg.data.traits.find(t => t.name === 'Combat Reflexes' || t.en === 'Combat Reflexes');
+        eq('группа черты из контейнера GCS — в group', [tg && tg.group, tg && 'grp' in tg], ['Боевое', false]);
+        tg.group = 'Свое';
+        const bg = await GURPS4.toGCS(S, cg);
+        eq('группа черты с листа — контейнер в выгрузке GCS', (bg.traits.find(t => t.children) || {}).name, 'Свое');
+        const og = { traits: [{ id: 'x', name: 'Fit', base_points: 5, grp: 'Старое' }], skills: [], attrs: {} };
+        GURPS4.calc(Object.assign(GURPS4.blank(S), og));
+        eq('прежнее t.grp у черты переходит в group', [og.traits[0].group, 'grp' in og.traits[0]], ['Старое', false]);
       }
       out.push({ name: 'атаки: ' + W.map(w => `${w.item} ${w.usage || ''} ${w.skill} ${w.damage}`).join('; '), ok: true });
       return out;

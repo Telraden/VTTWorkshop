@@ -172,7 +172,9 @@ function makeCompendium(X) {
       const r = e.raw || {},
         tr = [...new Set([...(Array.isArray(r.traits) ? r.traits : []), ...(Array.isArray(e.tags) ? e.tags : [])].map(x => String(x)))];
       const lv = r.lvl ?? r.level ?? r.rank;
-      let rar = typeof r.rarity === 'string' ? r.rarity.toLowerCase() : '';
+      // редкость: rarity (D&D) или rar (PF2e, аудит 4)
+      const rr = r.rarity ?? r.rar;
+      let rar = typeof rr === 'string' ? rr.toLowerCase() : '';
       if (!rar) rar = ['unique', 'rare', 'uncommon'].find(k => tr.includes(k)) || '';
       // категории (вид предмета) — отдельно от признаков; служебные метки GCS вида «UsesAmmoType:…» в фильтр не идут
       const cats = (Array.isArray(e.cats) ? e.cats : []).map(String).filter(x => !/^(Uses)?AmmoType:|^Money|^АвПП$/.test(x)),

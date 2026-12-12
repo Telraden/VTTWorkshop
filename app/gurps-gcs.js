@@ -398,7 +398,7 @@ async function toGCS(S, c) {
     if (kind === 't') o.calc = { points: idx.reduce((s, n) => s + traitCost(d.traits[n]), 0) };
     return o;
   };
-  out.traits = groups(d.traits || [], out.traits, t => (t.tpl === 'race' ? '\u0000race' : t.grp || ''), boxOf('t', 'T'), 'T');
+  out.traits = groups(d.traits || [], out.traits, t => (t.tpl === 'race' ? '\u0000race' : t.group || t.grp || ''), boxOf('t', 'T'), 'T');
   out.skills = groups(d.skills || [], out.skills, s => s.grp || '', boxOf('s', 'S'), 'S');
   out.spells = groups(d.spells || [], out.spells, s => s.grp || '', boxOf('p', 'P'), 'P');
   const E = d.equip || [],
@@ -720,7 +720,8 @@ function fromGCS(S, j) {
       id: uid(),
       ...names(t, rep(t.name, t.replacements), 't'),
       ...(race ? { tpl: 'race' } : {}),
-      ...(grp ? { grp } : {}),
+      // группа черты на листе — group (у навыков и заклинаний — grp)
+      ...(grp ? { group: grp } : {}),
       reference: t.reference || '',
       tags: [...(t.tags || []), ...(race && d.raceName && !(t.tags || []).includes('Раса: ' + d.raceName) ? ['Раса: ' + d.raceName] : [])],
       base_points: t.base_points || 0,

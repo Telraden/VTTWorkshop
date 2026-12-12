@@ -935,7 +935,7 @@ function toGMX(S, c) {
     T = d.traits || [];
   const done = new Set();
   T.forEach((t, n) => {
-    const g = t.tpl === 'race' ? '\u0000race' : t.grp || '';
+    const g = t.tpl === 'race' ? '\u0000race' : t.group || t.grp || '';
     if (!g) return AL.appendChild(traitOut(D, t));
     if (done.has(g)) return;
     done.add(g);
@@ -943,7 +943,7 @@ function toGMX(S, c) {
     const box = r && r._gmx ? elOf(D, r._gmx) : elOf(D, `<advantage_container open="yes"><name></name></advantage_container>`);
     if (g === '\u0000race') box.setAttribute('type', 'race');
     put(D, box, 'name', g === '\u0000race' ? d.raceName || 'Раса' : g);
-    T.filter(x => (x.tpl === 'race' ? '\u0000race' : x.grp || '') === g).forEach(x => box.appendChild(traitOut(D, x)));
+    T.filter(x => (x.tpl === 'race' ? '\u0000race' : x.group || x.grp || '') === g).forEach(x => box.appendChild(traitOut(D, x)));
     AL.appendChild(box);
   });
   const SL = list('skill_list');
