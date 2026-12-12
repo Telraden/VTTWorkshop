@@ -150,7 +150,7 @@ function makeSide(T) {
           html: HTML_ACTOR(c, pic, on.has(c.id), sn(c.system), initials, P.members.includes(c.id)).replace(/^<li>|<\/li>$/g, ''),
         };
       }),
-      create: `<button type="button" class="btn sm" data-tactnew="1" title="Новый персонаж (откроется главная)">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1" title="Файл персонажа: .json, .gcs, .xml gmentor, Pathbuilder">${icon('import')}Импорт</button>`,
+      create: `<button type="button" class="btn sm" data-tactnew="1" title="Новый персонаж (откроется главная)">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1" title="Файл персонажа: .json, .gcs, .xml GMentor, Pathbuilder">${icon('import')}Импорт</button>`,
       extra: B
         ? `<label class="chk small" title="Только персонажи выбранной кампании"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
         : '',

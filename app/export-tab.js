@@ -76,7 +76,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
         ? HTM`<div class="sys"><b>GCS (.gcs)</b><small>Персонаж GURPS в формате GCS 5: атрибуты, черты с модификаторами, навыки, техники, заклинания, снаряжение \
           с оружием и контейнерами.</small>\
           <button type="button" class="btn sm" data-ex="gcs">Сохранить .gcs</button></div>\
-          <div class="sys"><b>gmentor (.xml)</b><small>Файл для gmentor: загружается поверх персонажа командой «Загрузить файл поверх текущего \
+          <div class="sys"><b>GMentor (.xml)</b><small>Файл для GMentor: загружается поверх персонажа командой «Загрузить файл поверх текущего \
           персонажа».</small>\
           <button type="button" class="btn sm" data-ex="gmx">Сохранить .xml</button></div>`
         : ''

@@ -218,12 +218,12 @@ function hurtRow(m) {
       : ''
   }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal" title="Вылечить на это число">Лечить</button></div>${auto}`;
 }
-// поправки броска плашками (как в логе GURPS Game Aid): исходное умение, каждая поправка, новая цель
+// поправки броска плашками (как в логе GURPS Game Aid): исходный навык, каждая поправка, новая цель
 const sgn = v => (v > 0 ? '+' : '−') + Math.abs(v);
 function modsRow(m) {
   if (!Array.isArray(m.mods) || !m.mods.length) return '';
   const g = /против (-?\d+)/.exec(m.expr || '');
-  return `<div class="ch-mods"><span class="ch-base">${g ? 'Умение' : 'Основа'} ${esc(String(m.base))}</span>${m.mods
+  return `<div class="ch-mods"><span class="ch-base">${g ? 'Навык' : 'Основа'} ${esc(String(m.base))}</span>${m.mods
     .map(x => `<span class="ch-mod ${x.v < 0 ? 'neg' : 'pos'}">${sgn(x.v)} ${esc(x.n)}</span>`)
     .join('')}${g ? `<span class="ch-new">цель ${esc(g[1])}</span>` : ''}</div>`;
 }

@@ -61,7 +61,13 @@ const Sys = (() => {
       return [];
     }
   }
-  return { ENG, eng, get, now, bars, checks };
+  // движок системы по id (без ожидания): «gurps4» и у АвПП (надстройка над GURPS) — gurps4
+  const engineOf = id => {
+    if (!id) return '';
+    const S = now(id);
+    return S ? S.engine : '';
+  };
+  return { ENG, eng, get, now, bars, checks, engineOf };
 })();
 
 export { Sys };

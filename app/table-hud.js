@@ -29,7 +29,7 @@ function makeHud(T) {
   function bars(t) {
     const ch = charOf(t);
     if (!ch) {
-      const hpN = TS.sc.csys === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты',
+      const hpN = G$.Sys && G$.Sys.engineOf(TS.sc.csys) === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты',
         hp = t.hp && t.hp.max ? { v: Number(t.hp.v) || 0, max: t.hp.max, n: hpN, k: 'hp' } : { v: '', max: '', n: hpN, k: 'hp' },
         b2 = t.b2 && t.b2.max ? { v: Number(t.b2.v) || 0, max: t.b2.max, n: 'Синяя', k: 'b2' } : null;
       return [hp, b2];

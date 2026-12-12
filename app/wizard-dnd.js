@@ -325,7 +325,7 @@ async function wizard(root, S, c, save, rerender) {
           </section>
       <section><h3>Список класса</h3><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}">\
           <ul class="g-lib">${pool
-            .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+            .sort((a, b) => a.level - b.level || DND.nm(S, 'spells', a).localeCompare(DND.nm(S, 'spells', b), 'ru'))
             .map(
               s =>
                 HTM`<li><button type="button" data-dspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(DND.nm(S, 'spells', s))}</b>\

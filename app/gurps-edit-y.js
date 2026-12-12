@@ -1,16 +1,16 @@
 import { esc, icon } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Books } from './books.js';
-// Полное окно правки записи GURPS и АвПП, как в GMentor (просьба автора 12.12.2026): черта, умение, заклинание, предмет.
+// Полное окно правки записи GURPS и АвПП, как в GMentor (просьба автора 12.12.2026): черта, навык, заклинание, предмет («навык» — решение автора 12.12.2026, аудит 4).
 // Поля подписаны и идут в порядке GMentor: название (англ. и рус.), специализация, сложность двумя списками, очки;
-// зависимости (умения по умолчанию), модификаторы, бонусы, требования, атаки (режимы оружия у предметов и черт), СП,
+// зависимости (навыки по умолчанию), модификаторы, бонусы, требования, атаки (режимы оружия у предметов и черт), СП,
 // категории, книга, описание, заметка. Режим «Текст» — вся запись как JSON. Правка живет только у персонажа
 // (решение автора 12.12.2026): общая библиотека не меняется.
 // Само окно и сохранение — recEdit в gurps-edit.js (вызов с { big: true }); простые поля — data-gxx из gurps-edit-x.js.
 // Здесь — разметка разделов, их кнопки и карандаш в строках листа.
 // VTT Workshop © Sardor Isakhodjaev
 const G = GURPS4;
-const KNAME = { t: 'Черта', s: 'Умение', p: 'Заклинание', e: 'Предмет' };
+const KNAME = { t: 'Черта', s: 'Навык', p: 'Заклинание', e: 'Предмет' };
 const AT = [
   ['st', 'СЛ'],
   ['dx', 'ЛВ'],
@@ -43,13 +43,13 @@ const LV = [
   ['w', 'Дж (джокер)'],
 ];
 const FT = [
-  ['skill_bonus', 'К умению'],
+  ['skill_bonus', 'К навыку'],
   ['attribute_bonus', 'К атрибуту'],
   ['reaction_bonus', 'Реакция'],
   ['conditional_modifier', 'По условию'],
 ];
 const SEL_T = [
-  ['skills_with_name', 'умение по названию'],
+  ['skills_with_name', 'навык по названию'],
   ['weapons_with_name', 'оружие по названию'],
   ['this_weapon', 'это оружие'],
 ];
@@ -115,14 +115,14 @@ const raw = x => {
   return s.length > 140 ? s.slice(0, 140) + '…' : s;
 };
 
-// ---------- зависимости (defaults): атрибут или умение + модификатор ----------
+// ---------- зависимости (defaults): атрибут или навык + модификатор ----------
 function defsHtml(base, L) {
   return (L || [])
     .map((d, i) => {
       const p = `${base}.${i}`,
         sk = d.type === 'skill';
-      return `<div class="gy-r">${sel(`${p}.type`, 'Зависимость', d.type, [...AT, ['skill', 'Умение']], 'deftype')}${
-        sk ? fld(`${p}.name`, 'Умение', d.name, 'text', { list: 'gy-sk' }) + fld(`${p}.specialization`, 'Спец.', d.specialization) : ''
+      return `<div class="gy-r">${sel(`${p}.type`, 'Зависимость', d.type, [...AT, ['skill', 'Навык']], 'deftype')}${
+        sk ? fld(`${p}.name`, 'Навык', d.name, 'text', { list: 'gy-sk' }) + fld(`${p}.specialization`, 'Спец.', d.specialization) : ''
       }${fld(`${p}.modifier`, 'Мод.', d.modifier, 'num')}${del(base, i, 'зависимость')}</div>`;
     })
     .join('');
@@ -140,7 +140,7 @@ function featHtml(L) {
         mid = sel(`${p}.selection_type`, 'Кому', f.selection_type || 'skills_with_name', SEL_T);
         if (f.selection_type !== 'this_weapon')
           mid +=
-            fld(`${p}.name.qualifier`, f.selection_type === 'weapons_with_name' ? 'Оружие' : 'Умение', get(f, 'name.qualifier'), 'text', {
+            fld(`${p}.name.qualifier`, f.selection_type === 'weapons_with_name' ? 'Оружие' : 'Навык', get(f, 'name.qualifier'), 'text', {
               list: f.selection_type === 'weapons_with_name' ? '' : 'gy-sk',
             }) + fld(`${p}.specialization.qualifier`, 'Спец.', get(f, 'specialization.qualifier'));
         if (f.tags) mid += fld(`${p}.tags.qualifier`, 'Категория', get(f, 'tags.qualifier'));
@@ -182,7 +182,7 @@ function preHtml(w) {
         { list: 'gy-tr' }
       )}${fld(`${p}.level.qualifier`, 'Уровень не ниже', get(r, 'level.qualifier'), 'num')}${del('prereqs.prereqs', i, 'требование')}</div>`;
     if (r.type === 'skill_prereq')
-      return `<div class="gy-r"><b class="gy-k">Умение</b>${has}${fld(`${p}.name.qualifier`, 'Название', get(r, 'name.qualifier'), 'text', {
+      return `<div class="gy-r"><b class="gy-k">Навык</b>${has}${fld(`${p}.name.qualifier`, 'Название', get(r, 'name.qualifier'), 'text', {
         list: 'gy-sk',
       })}${fld(`${p}.specialization.qualifier`, 'Спец.', get(r, 'specialization.qualifier'))}${fld(
         `${p}.level.qualifier`,
@@ -230,7 +230,15 @@ function wpHtml(w) {
         ([k]) => !(r.ranged ? MELEE_ONLY : RANGED_ONLY).includes(k) || (k === 'block' && r.block) || (k === 'parry' && r.parry && r.ranged)
       )
         .map(([k, n]) =>
-          fld(`${p}.${k}`, n, r[k], 'text', k === 'damage' ? { hint: 'Например: sw+2 cut, thr imp, 2d+1 cr', ph: 'sw cut' } : {})
+          fld(
+            `${p}.${k}`,
+            n,
+            r[k],
+            'text',
+            k === 'damage'
+              ? { hint: 'Код как в GCS: sw+2 cut — замах+2 реж., thr imp — укол прон., 2d+1 cr — 2d+1 дроб.', ph: 'sw cut' }
+              : {}
+          )
         )
         .join(
           ''
@@ -242,7 +250,7 @@ function wpHtml(w) {
     })
     .join('');
 }
-// ---------- подсказки названий: умения и черты библиотеки ----------
+// ---------- подсказки названий: навыки и черты библиотеки ----------
 let DL = null;
 function lists(S) {
   if (DL && DL.S === S) return DL.h;
@@ -259,7 +267,7 @@ function lists(S) {
 }
 
 // Тело окна в простом режиме. p — куски из recEdit: ph (подстановки), lvl (уровень черты), cr, race, mods, dur, lib (описание
-// из библиотеки), ru (имя из словаря), level (уровень умения)
+// из библиотеки), ru (имя из словаря), level (уровень навыка)
 function body(S, k, w, p) {
   const out = [];
   // основное
@@ -304,10 +312,10 @@ function body(S, k, w, p) {
     main.push(fld('points', 'Очков потрачено', w.points, 'num', { hint: 'Уровень считается по таблице очков' }));
   }
   if (k === 's' && w.tech) {
-    main.push(fld('default.name', 'Техника от умения', get(w, 'default.name'), 'text', { list: 'gy-sk' }));
+    main.push(fld('default.name', 'Техника от навыка', get(w, 'default.name'), 'text', { list: 'gy-sk' }));
     main.push(fld('default.specialization', 'Спец.', get(w, 'default.specialization')));
-    main.push(fld('default.modifier', 'Поправка к умению', get(w, 'default.modifier'), 'num'));
-    main.push(fld('limit', 'Потолок над умением', w.limit, 'num', { hint: 'На сколько выше умения можно подняться' }));
+    main.push(fld('default.modifier', 'Поправка к навыку', get(w, 'default.modifier'), 'num'));
+    main.push(fld('limit', 'Потолок над навыком', w.limit, 'num', { hint: 'На сколько выше навыка можно подняться' }));
   }
   if (k === 't') {
     main.push(fld('base_points', 'Базовые очки', w.base_points, 'num', { hint: 'Цена без уровней и модификаторов' }));
@@ -334,13 +342,13 @@ function body(S, k, w, p) {
   out.push(
     `<section class="gy-s gy-main" data-gysec="main">${p.ph || ''}<div class="gy-r">${main.join('')}</div>${p.lvl || ''}${p.cr || ''}${p.race || ''}</section>`
   );
-  // зависимости умения или заклинания (умения по умолчанию): у техники — своя строка выше
+  // зависимости навыка или заклинания (навыки по умолчанию): у техники — своя строка выше
   if ((k === 's' && !w.tech) || k === 'p')
     out.push(
       sec(
         'defs',
         'Зависимости',
-        defsHtml('defaults', w.defaults) || note('Умение по умолчанию не берется. Добавь атрибут или другое умение с модификатором.'),
+        defsHtml('defaults', w.defaults) || note('Навык по умолчанию не берется. Добавь атрибут или другой навык с модификатором.'),
         add('defaults', 'def', 'зависимость')
       )
     );
@@ -350,7 +358,7 @@ function body(S, k, w, p) {
       sec(
         'feat',
         'Бонусы',
-        featHtml(w.features) || note('Бонусов нет. Добавь бонус к умению, атрибуту, реакции или по условию.'),
+        featHtml(w.features) || note('Бонусов нет. Добавь бонус к навыку, атрибуту, реакции или по условию.'),
         FT.map(([t, n]) => add('features', t, n.toLowerCase())).join('')
       )
     );
@@ -359,9 +367,9 @@ function body(S, k, w, p) {
       sec(
         'pre',
         'Требования',
-        preHtml(w) || note('Требований нет. Добавь черту, умение или атрибут, которые нужны для этой записи.'),
+        preHtml(w) || note('Требований нет. Добавь черту, навык или атрибут, которые нужны для этой записи.'),
         add('prereqs.prereqs', 'trait_prereq', 'черта') +
-          add('prereqs.prereqs', 'skill_prereq', 'умение') +
+          add('prereqs.prereqs', 'skill_prereq', 'навык') +
           add('prereqs.prereqs', 'attribute_prereq', 'атрибут')
       )
     );

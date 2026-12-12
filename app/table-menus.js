@@ -53,7 +53,7 @@ function makeMenus(T) {
     pick(t);
     const ch = t.charId && chars[t.charId],
       u = esc(TS.sc.grid.unitName || ''),
-      hpN = TS.sc.csys === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты';
+      hpN = G$.Sys && G$.Sys.engineOf(TS.sc.csys) === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты';
     const html = HTM`<div class="grid2 small"><label class="f">Имя<input data-tt="name" value="${esc(t.name || '')}"></label>\
       <label class="f" title="0,5 — крошечное существо (меньше клетки)">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" value="${t.size}"></label>\
       <label class="f tb-span" title="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side"><option value="">Авто: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(

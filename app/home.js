@@ -9,7 +9,7 @@ import { PF2PB } from './pf2-pathbuilder.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
-const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml gmentor';
+const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml GMentor';
 // пакетный импорт: не больше стольких файлов за раз
 const BATCH_MAX = 200;
 // Пустой черновик «Создания»: отпечаток нового персонажа хранится вне его данных (Fresh в u-base.js, localStorage по id),
@@ -190,7 +190,7 @@ const parseFile = async f => {
   } catch (err) {
     console.warn('импорт', f.name, err);
     return {
-      err: /^\s*</.test(text) ? 'это не персонаж (XML, но не из gmentor)' : 'это не персонаж или файл поврежден (не читается как JSON)',
+      err: /^\s*</.test(text) ? 'это не персонаж (XML, но не из GMentor)' : 'это не персонаж или файл поврежден (не читается как JSON)',
       fmt: true,
     };
   }
@@ -220,7 +220,7 @@ const parseFile = async f => {
       console.warn('импорт', f.name, err);
       return {
         err: gmx
-          ? 'файл gmentor не удалось разобрать: в нем нет нужных данных персонажа или он поврежден'
+          ? 'файл GMentor не удалось разобрать: в нем нет нужных данных персонажа или он поврежден'
           : 'файл GCS не удалось разобрать: в нем нет нужных данных персонажа или он от другой версии GCS (поддерживается GCS 5)',
       };
     }
@@ -409,7 +409,7 @@ const importFile = async (f, have) => {
         ? 'Персонаж PF2e из Pathbuilder добавлен: '
         : ext
           ? gmx
-            ? 'Персонаж GURPS из gmentor добавлен: '
+            ? 'Персонаж GURPS из GMentor добавлен: '
             : 'Персонаж GURPS из GCS добавлен: '
           : 'Персонаж добавлен: ') +
         (c.name || 'без имени') +
@@ -424,7 +424,7 @@ const LBL = {
   base: 'Характеристики',
   traits: 'Черты',
   feats: 'Черты',
-  skills: 'Умения',
+  skills: 'Навыки',
   spells: 'Заклинания',
   equip: 'Снаряжение',
 };
@@ -495,7 +495,7 @@ function confirmDiff(old, n, D, fileName) {
         S =>
           `<section class="imo-s"><h4>${esc(S.sec)} <small class="muted">${[S.add.length && `+${S.add.length}`, S.del.length && `−${S.del.length}`, S.ch.length && `~${S.ch.length}`].filter(Boolean).join(' ')}</small></h4><ul>${li('add', S.add, '+')}${li('del', S.del, '−')}${li('ch', S.ch, '~')}</ul></section>`
       ).join('')
-    : '<p class="muted">В файле те же данные: характеристики, черты, умения, заклинания и снаряжение не меняются.</p>';
+    : '<p class="muted">В файле те же данные: характеристики, черты, навыки, заклинания и снаряжение не меняются.</p>';
   return new Promise(res => {
     const o = document.createElement('div');
     o.className = 'mdl ask imo';
@@ -925,7 +925,7 @@ async function home(v) {
     </button>
       <button type="button" class="sys" data-foe="1">${icon('shield')}<b>Конструктор врагов</b><small>Враг GURPS или АвПП из расы и шаблона: звери, нежить, бойцы.</small></button>
       <button type="button" class="sys" data-go2="gurps">${icon('spellbook')}<b>Мастерская GURPS</b>\
-    <small>Свои черты, навыки, заклинания и снаряжение для gmentor и GCS.</small></button>
+    <small>Свои черты, навыки, заклинания и снаряжение для GMentor и GCS.</small></button>
       <button type="button" class="sys" data-go2="systems">${icon('package')}<b>Системы и пакеты</b>\
     <small>Установленные системы, пакеты контента, папка своих правил.</small></button></div></details></section></div>`;
   $('#hsort').value = homeState.sort;

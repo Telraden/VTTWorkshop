@@ -222,6 +222,8 @@ const GSheet = (() => {
     ['Универсальные', s => /!\s*$/.test(s.name || '')],
     ['Ближний бой', t => /melee combat/i.test(t)],
     ['Стрелковое и метательное', t => /ranged combat/i.test(t)],
+    // военное дело — раньше «Боевых» (Tactics, Strategy и др. несут и Combat), иначе группа почти пуста (аудит 4)
+    ['Военное дело', t => /military/i.test(t)],
     ['Боевые', t => /combat|weapon|martial/i.test(t)],
     ['Магия и оккультное', t => /magic|occult|esoteric|alchemy/i.test(t)],
     ['Медицина', t => /medical/i.test(t)],
@@ -233,7 +235,6 @@ const GSheet = (() => {
     ['Искусство', t => /arts|entertainment/i.test(t)],
     ['Природа и выживание', t => /outdoor|exploration|animal|plant/i.test(t)],
     ['Знания', t => /knowledge|science|scholarly|humanities|technical/i.test(t)],
-    ['Военное дело', t => /military/i.test(t)],
     ['Бытовые', t => /everyman/i.test(t)],
   ];
   // английское название записи без уточнения в скобках: «Theology (Light)» → Theology
@@ -294,13 +295,19 @@ const GSheet = (() => {
     if (!W && /ammunition|ammo|боеприпас|патрон|стрела|болт/i.test(t + ' ' + n)) out.push('Боеприпасы');
     if (e.att || /модификатор оружия|weapon modifier/i.test(t)) out.push('Обвесы');
     if (/money|деньги|монет|coin/i.test(t + ' ' + n)) out.push('Деньги');
-    if (/med|медицин|мед обор|аптечк|first aid/i.test(t + ' ' + n)) out.push('Медицина');
+    // «med» только целым словом-началом (medical, medicine): не Medium Shield и не Medieval Coins (аудит 4)
+    if (/\bmedic|медицин|мед обор|аптечк|first aid|перевяз|bandage/i.test(t + ' ' + n)) out.push('Медицина');
+    if (!W && /\b(potion|elixir|ointment|powder|pastille)\b|зель|эликсир|мазь|порош|снадоб/i.test(t + ' ' + n)) out.push('Зелья');
+    // без вида — «Прочее», чтобы ни одна вещь не пропадала из вкладок
+    if (!out.length) out.push('Прочее');
     return out;
   };
   const invCats = L => {
     const m = new Map();
     L.forEach(e => invCatOf(e).forEach(k => m.set(k, (m.get(k) || 0) + 1)));
-    return ['Оружие', 'Броня', 'Боеприпасы', 'Обвесы', 'Медицина', 'Деньги'].filter(k => m.has(k)).map(k => [k, m.get(k)]);
+    return ['Оружие', 'Броня', 'Боеприпасы', 'Обвесы', 'Медицина', 'Зелья', 'Деньги', 'Прочее']
+      .filter(k => m.has(k))
+      .map(k => [k, m.get(k)]);
   };
   // навык-универсал («Наука!», «Оружие!»): какие навыки он заполняет — по ним засчитываются требования других записей
   const isWild = s => /!\s*$/.test(String(s.name || ''));
@@ -321,23 +328,8 @@ const GSheet = (() => {
     const L = D.equip || [],
       worn = L.filter(x => G.eqx(x).dr && !x.disabled && !x.destroyed && Inv.carried(L, x, 'equipped') && Inv.worn(L, x)),
       ruE = x => G.ruName(S, 'e', x) || x.name,
-      TY = [
-        ['cr', 'дроб.'],
-        ['cut', 'реж.'],
-        ['imp', 'прон.'],
-        ['pi', 'пробив.'],
-        ['burn', 'обжиг.'],
-      ],
-      TN = {
-        cr: 'дробящего',
-        cut: 'режущего',
-        imp: 'проникающего',
-        pi: 'пробивающего',
-        burn: 'обжигающего',
-        cor: 'разъедающего',
-        tox: 'ядовитого',
-        fat: 'утомляющего',
-      };
+      TY = ['cr', 'cut', 'imp', 'pi', 'burn'].map(k => [k, G.DMG_RU[k][0]]),
+      TN = Object.fromEntries(Object.entries(G.DMG_RU).map(([k, v]) => [k, v[2]]));
     // плитки — по частям тела куклы брони (DOLL_ZONES): крупно — главная часть, мелко — входящие в нее, если СП другое
     const SUB = { face: 'лицо', eye: 'глаза', vitals: 'органы' },
       drOf = g => G.drGcs(D, g, '') + (g === 'skull' ? 2 : 0);
@@ -736,8 +728,9 @@ const GSheet = (() => {
             : [...new Set(L.map(x => grpOf(x.s)))]
                 .sort(
                   (x, y) =>
-                    (order.indexOf(x) < 0 ? 99 : order.indexOf(x)) - (order.indexOf(y) < 0 ? 99 : order.indexOf(y)) ||
-                    x.localeCompare(y, 'ru')
+                    // «Прочее» — всегда последней, после своих групп игрока
+                    (x === 'Прочее' ? 100 : order.indexOf(x) < 0 ? 99 : order.indexOf(x)) -
+                      (y === 'Прочее' ? 100 : order.indexOf(y) < 0 ? 99 : order.indexOf(y)) || x.localeCompare(y, 'ru')
                 )
                 .map(g => [g, L.filter(x => grpOf(x.s) === g)]);
       // уровень относительно атрибута; на узком экране он показывается под названием, а не своим столбцом
@@ -852,7 +845,7 @@ const GSheet = (() => {
             }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" title="Убрать заклинание">×</button></td>\
             </tr>`;
         },
-        TNm = { burn: 'ожог', cr: 'дробящий', imp: 'колющий', cor: 'кислота', tox: 'яд', cut: 'рубящий', pi: 'прокалывающий' },
+        TNm = Object.fromEntries(Object.entries(G.DMG_RU).map(([k, v]) => [k, v[1]])),
         fxChip = s => {
           const SD = G$.SpellDmg,
             f = SD && SD.spellDmg(s);
@@ -906,7 +899,7 @@ const GSheet = (() => {
           : HTM`<div class="sp-bar"><input type="search" data-spq value="${esc(SF.q || '')}" placeholder="Найти заклинание у персонажа" aria-label="Поиск среди заклинаний персонажа"><div class="sp-chips">${
               `<button type="button" class="sb-t${SF.col ? '' : ' on'}" data-spc="">Все <small>${L0.length}</small></button>` +
               Object.keys(schools)
-                .sort()
+                .sort((a, b) => (COL_RU[a] || a).localeCompare(COL_RU[b] || b, 'ru'))
                 .map(
                   k =>
                     `<button type="button" class="sb-t${SF.col === k ? ' on' : ''}" data-spc="${esc(k)}">${esc(COL_RU[k] || k)} <small>${schools[k]}</small></button>`
@@ -1738,19 +1731,13 @@ const GSheet = (() => {
     })
   );
   // Калькулятор урона (GURPS Basic Set: множители типа урона — с. B379; части тела — B398–399; шок и тяжелая рана — B419–420)
-  const DT = {
-    cr: ['дробящий (cr)', 1],
-    cut: ['режущий (cut)', 1.5],
-    imp: ['колющий (imp)', 2],
-    'pi-': ['пробивающий малый (pi−)', 0.5],
-    pi: ['пробивающий (pi)', 1],
-    'pi+': ['пробивающий крупный (pi+)', 1.5],
-    'pi++': ['пробивающий огромный (pi++)', 2],
-    burn: ['ожог (burn)', 1],
-    cor: ['кислота (cor)', 1],
-    tox: ['яд (tox)', 1],
-    fat: ['усталость (fat)', 1],
-  };
+  // множители раны B379; названия — общий словарь GURPS4.DMG_RU
+  const DT = Object.fromEntries(
+    Object.entries({ cr: 1, cut: 1.5, imp: 2, 'pi-': 0.5, pi: 1, 'pi+': 1.5, 'pi++': 2, burn: 1, cor: 1, tox: 1, fat: 1 }).map(([k, m]) => [
+      k,
+      [`${GURPS4.DMG_RU[k][1]} (${k})`, m],
+    ])
+  );
   const LOC = {
     torso: 'Торс',
     vitals: 'Жизненно важные органы',
@@ -2083,7 +2070,12 @@ const GSheet = (() => {
           num = t => Number(String(t ?? '').replace(/[^\d.]/g, '')) || 0,
           key = {
             name: nm,
-            cat: x => ((x.tags || [])[0] || x.grp || '') + ' ' + nm(x),
+            // по разделу вещи (АвПП — grp) или первой значимой метке по-русски; «АвПП» и служебные метки не в счет (аудит 4)
+            cat: x => {
+              const t0 = (x.tags || []).find(t => t !== 'АвПП' && !/^(UsesAmmoType|Money):/.test(t)) || '',
+                ru = G$.Rules && G$.Rules.catRu ? G$.Rules.catRu(t0) : t0;
+              return (x.grp || ru || '') + ' ' + nm(x);
+            },
             price: x => -num(x.value),
             weight: x => -G.lbs(x.weight),
           }[k];

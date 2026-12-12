@@ -396,7 +396,7 @@ const DSheet = (() => {
         SP = (D.spells || [])
           .map(id => (L().spells || []).find(s => s.id === id))
           .filter(Boolean)
-          .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+          .sort((a, b) => a.level - b.level || E.nm(S, 'spells', a).localeCompare(E.nm(S, 'spells', b), 'ru'));
       // галочка «Подготовлено» (параметр шаблона prepared): снятые записываются в D.unprep; заговоры всегда готовы
       // поиск и плашка круга над списком (состояние живет, пока открыт лист; строки прячутся на месте)
       const SPU = (E.spellUi = E.spellUi || { q: '', lv: '' }),

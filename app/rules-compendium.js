@@ -174,7 +174,9 @@ function makeCompendium(X) {
       const lv = r.lvl ?? r.level ?? r.rank;
       // редкость: rarity (D&D) или rar (PF2e, аудит 4)
       const rr = r.rarity ?? r.rar;
-      let rar = typeof rr === 'string' ? rr.toLowerCase() : '';
+      let rar = typeof rr === 'string' ? rr.toLowerCase().trim() : '';
+      // D&D: «Rarity Varies» и составные «Uncommon (+1), Rare (+2)…» — «разная» (аудит 4)
+      if (rar && !RAR[rar]) rar = /varies|,|\(/.test(rar) ? 'varies' : rar;
       if (!rar) rar = ['unique', 'rare', 'uncommon'].find(k => tr.includes(k)) || '';
       // категории (вид предмета) — отдельно от признаков; служебные метки GCS вида «UsesAmmoType:…» в фильтр не идут
       const cats = (Array.isArray(e.cats) ? e.cats : []).map(String).filter(x => !/^(Uses)?AmmoType:|^Money|^АвПП$/.test(x)),
@@ -240,8 +242,9 @@ function makeCompendium(X) {
         m.cats.forEach(t => (ccnt[t] = (ccnt[t] || 0) + 1));
         if (m.tl) tls.add(m.tl);
       });
+      // признаки, что встречаются один раз, прячем только в длинном списке (аудит 4)
       const trs = Object.keys(cnt)
-        .filter(t => cnt[t] > 1)
+        .filter(t => cnt[t] > 1 || Object.keys(cnt).length <= 60)
         .sort((x, y) => x.localeCompare(y, 'ru'));
       // в окне добавления для открытого персонажа сразу показаны только доступные ему заклинания (класс, магические черты)
       {
@@ -301,7 +304,8 @@ function makeCompendium(X) {
             min="0" max="30">\
             </label>`
           : '') +
-        (Object.keys(ccnt).length
+        // у заклинаний GURPS категории — те же школы: второй такой же фильтр не нужен (аудит 4)
+        (Object.keys(ccnt).length && !(hasSp && Object.keys(ccnt).every(t => sc[t]))
           ? `<label class="cp-lbl">Категория<select class="cp-cat"><option value="">Любая</option>${Object.keys(ccnt)
               .sort((x, y) => X.catRu(x).localeCompare(X.catRu(y), 'ru'))
               .map(t => `<option value="${esc(t)}">${esc(X.catRu(t))} (${ccnt[t]})</option>`)
@@ -320,6 +324,7 @@ function makeCompendium(X) {
           : '') +
         (rars.size
           ? `<label class="cp-lbl">Редкость<select class="cp-rar"><option value="">Любая</option>${[...rars]
+              .sort((x, y) => (Object.keys(RAR).indexOf(x) + 1 || 99) - (Object.keys(RAR).indexOf(y) + 1 || 99))
               .map(t => `<option value="${esc(t)}">${esc(RAR[t] || t)}</option>`)
               .join('')}</select></label>`
           : '') +
@@ -675,7 +680,7 @@ function makeCompendium(X) {
         }\
         
         \
-        ${(e.tags || []).length && !(vProps || []).length ? `<p class="muted">Метки: ${e.tags.map(esc).join(', ')}</p>` : ''}
+        ${(e.tags || []).length && !(vProps || []).length ? `<p class="muted">Категории: ${e.tags.map(t => esc(X.catRu(t))).join(', ')}</p>` : ''}
         ${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1" title="Положить в корзину: потом купить несколько предметов сразу">${icon('u-cart')}В корзину</button></div>` : ''}\
         
         \
@@ -1001,7 +1006,8 @@ function makeCompendium(X) {
       (c.items = c.items || []).push({
         id: uid(),
         name: e.name,
-        cat: e.cat || 'Снаряжение',
+        // раздел инвентаря FoM2 — из CATS листа; без своего — «Прочее» (раздела «Снаряжение» в листе нет, аудит 4)
+        cat: e.cat || 'Прочее',
         rating: e.rating || '',
         qty: 1,
         note: e.text || '',

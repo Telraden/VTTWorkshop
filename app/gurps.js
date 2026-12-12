@@ -28,16 +28,22 @@ const Gurps = (() => {
     class: 'Здесь пока нет классов',
     tpl: 'Здесь пока нет шаблонов',
   };
+  // виды черты — как категории компендиума (rules.js, CATRU), во множественном числе; плюс виды из библиотеки GCS (аудит 4)
   const TRAIT_TAGS = [
-    ['Advantage', 'Преимущество'],
-    ['Disadvantage', 'Недостаток'],
-    ['Perk', 'Перк'],
-    ['Quirk', 'Причуда'],
-    ['Mental', 'Ментальное'],
-    ['Physical', 'Физическое'],
-    ['Social', 'Социальное'],
-    ['Exotic', 'Экзотическое'],
-    ['Supernatural', 'Сверхъестественное'],
+    ['Advantage', 'Преимущества'],
+    ['Disadvantage', 'Недостатки'],
+    ['Perk', 'Перки'],
+    ['Quirk', 'Причуды'],
+    ['Mental', 'Ментальные'],
+    ['Physical', 'Физические'],
+    ['Social', 'Социальные'],
+    ['Exotic', 'Экзотические'],
+    ['Supernatural', 'Сверхъестественные'],
+    ['Attribute', 'Атрибуты'],
+    ['Talent', 'Таланты'],
+    ['Language', 'Языки'],
+    ['Wealth', 'Богатство'],
+    ['Cinematic', 'Кинематографичные'],
   ];
   const CR = [
     ['', 'Нет'],
@@ -613,29 +619,34 @@ const Gurps = (() => {
         <p class="muted" id="gulvl">Уровень при ${skillPts(it)} оч.: ${
           skillRel(it) === null ? 'не изучен' : ATTR.find(a => a[0] === it.attr)[1] + (skillRel(it) >= 0 ? '+' : '') + skillRel(it)
         }\
-        </p>${fld('Метки через запятую', 'tagsText', it)}`;
+        </p>${fld('Категории через запятую', 'tagsText', it)}`;
     if (it.kind === 'spell')
       body = HTM`${common}<div class="grid3">${fld('Школы через запятую', 'college', it, 'text', 'placeholder="Fire, Air"')}${sel(
         'Сложность',
         'diff',
         it,
         [
-          ['h', 'Трудное (IQ/H)'],
-          ['vh', 'Очень трудное (IQ/VH)'],
+          ['h', 'Трудное (H)'],
+          ['vh', 'Очень трудное (VH)'],
         ]
       )}\
         ${fld('Очков', 'points', it, 'number')}${fld('Класс', 'cls', it, 'text', 'placeholder="Regular, Missile, Area"')}\
         ${fld('Сопротивление', 'resist', it)}${fld('Цена', 'cost', it)}${fld('Поддержание', 'maint', it)}${fld('Время', 'time', it)}${fld('Длительность', 'dur', it)}\
-        </div>${fld('Метки через запятую', 'tagsText', it)}`;
+        </div>${fld('Категории через запятую', 'tagsText', it)}`;
     if (it.kind === 'equip')
       body = HTM`${common}<div class="grid3">${fld('Количество', 'qty', it, 'number')}${fld('Цена, $', 'value', it, 'number')}${fld('Вес, фунтов', 'weight', it, 'number')}\
-        ${fld('ТУ', 'tl', it)}${fld('КЛ (легальность)', 'lc', it)}${fld('Метки через запятую', 'tagsText', it)}</div>
+        ${fld('ТУ', 'tl', it)}${fld('КЛ (легальность)', 'lc', it)}${fld('Категории через запятую', 'tagsText', it)}</div>
       \
         <h4>Оружие (если это оружие)</h4>\
-        <div class="grid3">${fld('Урон', 'dmg', it, 'text', 'placeholder="sw+2 cut, thr imp, 2d+1 cr"')}${sel('Тип', 'wtype', it, [
-          ['melee', 'Ближний бой'],
-          ['ranged', 'Дальний бой'],
-        ])}\
+        <div class="grid3">${fld('Урон', 'dmg', it, 'text', 'placeholder="sw+2 cut, thr imp, 2d+1 cr" title="Код как в GCS: sw — замах, thr — укол; cut — реж., imp — прон., cr — дроб., pi — пробив."')}${sel(
+          'Тип',
+          'wtype',
+          it,
+          [
+            ['melee', 'Ближний бой'],
+            ['ranged', 'Дальний бой'],
+          ]
+        )}\
         ${fld('Навык', 'wskill', it, 'text', 'placeholder="Broadsword"')}${fld('Мин. СЛ', 'st', it)}${
           it.wtype === 'ranged'
             ? fld('Точность', 'acc', it) +
@@ -714,7 +725,7 @@ const Gurps = (() => {
         PACK.has(kind)
           ? '<p class="muted small">Расы, классы и шаблоны пока не выгружаются в файл: это следующий этап.</p>'
           : HTM`<button type="button" class="btn" data-gex="gct">${icon('export')}Шаблон GCS (.gct)</button>\
-            <p class="muted small">В gmentor открой его через «Загрузить файл поверх текущего персонажа», в GCS — как шаблон.</p>
+            <p class="muted small">В GMentor открой его через «Загрузить файл поверх текущего персонажа», в GCS — как шаблон.</p>
         <button type="button" class="btn ghost" data-gex="merge">${icon('character')}Добавить в персонажа (.gcs)</button>\
             <p class="muted small">Выбери файл персонажа: записи добавятся к нему, результат сохранится новым файлом.</p>
         <button type="button" class="btn ghost" data-gex="lib">${icon('package')}Библиотека GCS</button>\

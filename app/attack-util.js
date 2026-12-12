@@ -1,20 +1,12 @@
 // Общие мелочи атаки на столе: время записи, названия типов урона, номер записи журнала.
 import { uid } from './util.js';
+import { GURPS4 } from './engine-gurps.js';
 // время записи журнала: всегда «чч:мм» (toLocaleTimeString().slice(0, 5) у часов до 10 давал «8:30:»)
 export const hhmm = (d = new Date()) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 // типы урона по-русски: GURPS (подписи калькулятора урона листа) и D&D (SRD); неизвестный тип остается как есть
 const DMG_RU = {
-  cr: 'дробящий',
-  cut: 'режущий',
-  imp: 'колющий',
-  'pi-': 'пробивающий малый',
-  pi: 'пробивающий',
-  'pi+': 'пробивающий крупный',
-  'pi++': 'пробивающий огромный',
-  burn: 'ожог',
-  cor: 'кислота',
-  tox: 'яд',
-  fat: 'усталость',
+  // GURPS — из общего словаря GURPS4.DMG_RU (engine-gurps.js)
+  ...Object.fromEntries(Object.entries(GURPS4.DMG_RU).map(([k, v]) => [k, v[1]])),
   slashing: 'рубящий',
   piercing: 'колющий',
   bludgeoning: 'дробящий',

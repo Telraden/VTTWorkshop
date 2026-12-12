@@ -88,7 +88,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'shots', 'rec-edit');
       inert: document.querySelector('#view') ? document.querySelector('#view').inert : null,
     };
   });
-  eq('умение: окно «Умение» с двумя режимами', [s1.kind, s1.tabs], ['Умение', ['Простой режим', 'Текстовый режим']]);
+  eq('умение: окно «Умение» с двумя режимами', [s1.kind, s1.tabs], ['Навык', ['Простой режим', 'Текстовый режим']]);
   eq('умение: название, специализация, сложность DX/E', [s1.name, s1.spec, s1.a, s1.dd], ['Guns', 'Pistol', 'dx', 'e']);
   eq('умение: 10 зависимостей, как в GMentor', s1.defs, 10);
   eq('умение: разделы', s1.secs, ['main', 'defs', 'pre', 'info']);

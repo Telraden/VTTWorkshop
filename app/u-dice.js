@@ -192,7 +192,7 @@ function rollAny(spec) {
   if (G$.Influence && !fin) spec = G$.Influence.apply(spec);
   if (!spec) return null;
   const k = spec.kind || 'expr';
-  // исходное умение (до поправок) и поправки по одной — для записи в чате
+  // исходный навык (до поправок) и поправки по одной — для записи в чате
   const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
     mods = (spec.mods || []).filter(x => x && Number(x.v)).map(x => ({ n: String(x.n || ''), v: Number(x.v) }));
   if (mods.length && k !== 'expr' && !fin) {
@@ -294,7 +294,7 @@ function rollAny(spec) {
         // огнестрел или луч (защиты: без блока и бонуса щита) и боевое заклинание (СП, только уклонение, оглушение молнией)
         ...(k === 'gurps' && isGun(spec) ? { gun: 1 } : {}),
         ...(spec.sd ? { sd: String(spec.sd) } : {}),
-        // исходное умение и поправки: в записи чата — плашками
+        // исходный навык и поправки: в записи чата — плашками
         ...(mods.length && k !== 'expr' ? { base, mods, target: k === 'gurps' ? spec.target : undefined } : {}),
         t: Date.now(),
       },

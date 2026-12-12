@@ -40,7 +40,7 @@ function makePanels(T) {
   // папки и поиск во вкладке «Сцены» (dir-list.js); папки хранятся вместе со сценами стола
   Dir.on('scenes', { store: () => TS.store, save: () => save(), render: () => panel(), q: v => (ui.scQ = v) });
   // подпись хитов статиста: в GURPS это единицы жизни
-  const hpName = () => (TS.sc && TS.sc.csys === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты');
+  const hpName = () => (TS.sc && G$.Sys && G$.Sys.engineOf(TS.sc.csys) === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты');
   // ---------- панели ----------
   // стол делится по кампаниям: у сцены есть кампания (книга лора), в списке видны сцены выбранной
   const campBooks = () => (typeof G$.Lore !== 'undefined' ? G$.Lore.books().filter(b => b.kind === 'campaign') : []);
@@ -288,7 +288,7 @@ function makePanels(T) {
       <label class="f">Видимость сетки<input type="range" min="0" max="0.6" step="0.02" data-tg="alpha" value="${g.alpha}"></label>\
       <label class="f" title="Как линейка считает ход по диагонали">Диагонали<select data-tdiag="1">${opts(
         [
-          ['cheb', 'Каждая клетка — 1 (D&D 5e)'],
+          ['cheb', 'Каждая клетка — 1 (D&D 5.5e)'],
           ['alt', '1-2-1 (Pathfinder)'],
           ['euclid', 'По прямой'],
         ],

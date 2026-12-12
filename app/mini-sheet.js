@@ -189,7 +189,7 @@ function makeMini(T) {
         : ''
     }${
       ch && own && charOwn(ch)
-        ? `<button type="button" class="btn ghost sm" data-mnsimp="1" title="Обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder): раны, состояния и траты остаются">${icon('u-import')}Импорт</button>`
+        ? `<button type="button" class="btn ghost sm" data-mnsimp="1" title="Обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder): раны, состояния и траты остаются">${icon('u-import')}Импорт</button>`
         : ''
     }`;
     W.done = seq;

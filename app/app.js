@@ -932,7 +932,7 @@ async function charView0(v) {
         <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
       `<button type="button" class="x" data-qol="versions" title="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
       (charOwn(c)
-        ? `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml gmentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
+        ? `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
         : '') +
       `<button type="button" class="x" data-qol="cheat" title="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
       // окно профессий АвПП (prof-win.js): кнопка, только если у персонажа есть профессия

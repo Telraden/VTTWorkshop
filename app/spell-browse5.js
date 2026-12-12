@@ -80,7 +80,7 @@ function open(o) {
     rows = lib.map(s => ({ s, ru: nameOf(s), lv: lvOf(s) }));
   const st = { q: '', lv: '', trad: '', sch: '', time: '', av: !pf && classes.length ? 'mine' : '', conc: '', kn: '', n: CH };
   const title = o.title || 'Подбор заклинаний',
-    schools = [...new Set(lib.map(s => s.school).filter(Boolean))].sort(),
+    schools = [...new Set(lib.map(s => s.school).filter(Boolean))].sort((a, b) => (SCHOOLS[a] || a).localeCompare(SCHOOLS[b] || b, 'ru')),
     times = [...new Set(lib.map(s => String(s.time || '')).filter(Boolean))]
       .sort((a, b) => a.length - b.length || a.localeCompare(b))
       .slice(0, 40),

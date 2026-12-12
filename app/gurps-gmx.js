@@ -382,7 +382,7 @@ function foldGrade(S, root) {
 function fromGMX(S, text) {
   ORD = 0;
   const X = parse(text);
-  if (!X) throw new Error('Это не файл персонажа gmentor');
+  if (!X) throw new Error('Это не файл персонажа GMentor');
   const P = kid(X, 'profile') || X.ownerDocument.createElement('profile');
   const p = k => txt(P, k);
   const unit = (v, u) => (v && /^[\d.,]+$/.test(v) ? `${v} ${u}` : v);

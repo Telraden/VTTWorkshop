@@ -176,7 +176,7 @@ const SAMPLE = n => `<character version="2"><profile><name>${n}</name><tech_leve
   );
   ok(
     'чужой XML — «не из gmentor»',
-    s1.bad.some(x => /чужой\.xml: .*не из gmentor/.test(x))
+    s1.bad.some(x => /чужой\.xml: .*не из GMentor/.test(x))
   );
   ok('пропуск по ответу — «отказ пользователя»', !real.length || s1.bad.some(x => /отказ пользователя/.test(x)));
   ok('итог в сводке', /Загружено: \d+/.test(s1.sum) && /Пропущено: \d+/.test(s1.sum), s1.sum.replace(/\n/g, ' | '));
