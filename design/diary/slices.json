@@ -1,0 +1,8 @@
+{
+  "diary-A-ornaments-sheet.webp": ["corner-tl", "corner-tr", "ribbon", "seal", "corner-bl", "corner-br", "divider-long", "divider-short"],
+  "diary-A-sheet-kit.webp": ["field-wide", "field-square", "header", "tab-1", "medallion", "check-off", "tab-2", "check-on", "tab-3"],
+  "diary-B-frost-ornaments-sheet.webp": ["corner-tl", "corner-tr", "ribbon", "clasp", "corner-bl", "corner-br", "divider-long", "divider-short"],
+  "diary-B-sheet-kit.webp": ["field-wide", "field-square", "header", "tab-1", "tab-2", "tab-3", "medallion", "check-off", "check-on"],
+  "diary-C-field-ornaments-sheet.webp": ["divider-long", "corner-tl", "corner-tr", "divider-short", "cord", "tape", "corner-bl", "corner-br", "clip", "leaf"],
+  "diary-C-sheet-kit.webp": ["field-wide", "field-square", "header", "medallion", "check-off", "check-on", "tab-1", "tab-2", "tab-3"]
+}
