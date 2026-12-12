@@ -213,16 +213,14 @@ const { chromium } = require('playwright');
       GURPS4.applyOrigin(S, d);
       const t = d.traits.find(x => x.tpl && !x.tplOwn);
       const res = { has: !!t, locked: !!(t && GURPS4.tplLocked(S, t)) };
-      // «Отвязать» — запись остается и больше не заменяется
+      // черты расы и класса только прокачиваются (решение автора 12.12.2026): с tplOwn и меткой «Класс: …»/«Раса: …» черта по-прежнему под замком
       t.tplOwn = true;
-      res.unlocked = !GURPS4.tplLocked(S, t);
+      res.stillLocked = GURPS4.tplLocked(S, t);
       GURPS4.applyOrigin(S, d);
       res.kept = d.traits.some(x => x.name === t.name);
-      // убрать шаблонную черту можно (в листе это askOk)
-      const n0 = d.traits.length;
-      d.traits.splice(d.traits.indexOf(t), 1);
-      res.removed = d.traits.length === n0 - 1;
-      // меню записи содержит «Отвязать от шаблона»
+      // своя черта, взятая в расовый шаблон игроком (без метки), — не под замком
+      res.ownFree = !GURPS4.tplLocked(S, { name: 'Своя', tpl: 'race', tplOwn: true, tags: ['Advantage'] });
+      // в меню записи шаблона нет «Отвязать от шаблона» и «Убрать»
       const t2 = d.traits.find(x => x.tpl && !x.tplOwn);
       if (t2) {
         const el = document.createElement('div');
@@ -230,15 +228,22 @@ const { chromium } = require('playwright');
         document.body.append(el);
         GURPS4.recMenu({ preventDefault() {}, clientX: 10, clientY: 10 }, el, S, c, () => {});
         res.menu = !!document.querySelector('[data-gxa="unlink"]');
-        const u = document.querySelector('[data-gxa="unlink"]');
-        u && u.click();
-        res.unlinked = !!t2.tplOwn;
+        res.del = !!document.querySelector('[data-gxa="del"]');
+        document.querySelector('.gx-menu') && document.querySelector('.gx-menu').remove();
       }
       return res;
     });
-    ok(tag + 'шаблонная черта: можно отвязать, она остается при пересборке', T.has && T.locked && T.unlocked && T.kept, JSON.stringify(T));
-    ok(tag + 'шаблонная черта: можно убрать', T.removed);
-    ok(tag + 'меню записи: «Отвязать от шаблона»', T.menu === undefined || (T.menu && T.unlinked), JSON.stringify([T.menu, T.unlinked]));
+    ok(
+      tag + 'шаблонная черта: под замком и с tplOwn, остается при пересборке',
+      T.has && T.locked && T.stillLocked && T.kept,
+      JSON.stringify(T)
+    );
+    ok(tag + 'своя черта в расовом шаблоне без метки — не под замком', T.ownFree);
+    ok(
+      tag + 'меню записи шаблона: нет «Отвязать» и «Убрать»',
+      T.menu === undefined || (!T.menu && !T.del),
+      JSON.stringify([T.menu, T.del])
+    );
     // ---------- интерфейс: свободная правка уровня и пометка в листе ----------
     const ui = await p.evaluate(async () => {
       const S = await Sys.get('gurps4');

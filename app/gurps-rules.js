@@ -168,6 +168,83 @@ function migrateTpl(S, d) {
   d.traits = out;
   d.tplMig = 3;
 }
+// разовая правка персонажа (calc, d.tplMark): черты расы и класса сеттинга без метки шаблона (персонажи, собранные до меток, и импорт,
+// где класс узнан по id) распознаются по данным расы и класса (avpp.json → races/classes → traits) и получают tpl и метку «Раса: …» /
+// «Класс: …». Очки не меняются: цена, уровни и модификаторы остаются как были; нижний предел уровня (lv0) — не выше нынешнего уровня.
+// Если черта шаблона у персонажа уже есть с меткой, такая же своя черта остается своей
+const tkNorm = v =>
+  String(v || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ')
+    .trim();
+// «Дарованная сила (Свет) 1» → «дарованная сила (свет)»; «Запас сил 1 (Мана)» → «запас сил (мана)»; «Магичность 1» → «магичность»
+const tkBase = v => {
+  const p = parseLevelName(v);
+  return tkNorm(p ? (p.spec ? `${p.base} (${p.spec})` : p.base) : v);
+};
+const tkKeys = (S, t) => {
+  const K = new Set();
+  for (const v of [t.name, t.ru, t.en]) if (v) [tkNorm(v), tkBase(v)].forEach(x => x && K.add(x));
+  const p = parseLevelName(t.name),
+    en = enOf(S, p ? p.base : t.name);
+  if (en) {
+    K.add(tkNorm(en));
+    if (p && p.spec) K.add(tkNorm(`${en} (${SPEC_EN[p.spec] || p.spec})`));
+  }
+  return K;
+};
+function markOrigin(S, d) {
+  const X = (S && S.lib && S.lib.setting) || null;
+  if (!X || !Array.isArray(d.traits)) return;
+  const o = d.origin || {},
+    R = (X.races || []).find(r => r.id === o.race),
+    K = (X.classes || []).find(k => k.id === o.cls);
+  const mark = (src, tpl, lab) => {
+    for (const st of src || []) {
+      const want = tkKeys(S, st),
+        hit = t => [...tkKeys(S, t)].some(k => want.has(k));
+      if (d.traits.some(t => t.tpl === tpl && hit(t))) continue;
+      const t = d.traits.find(x => !x.tpl && hit(x));
+      if (!t) continue;
+      t.tpl = tpl;
+      t.tags = [...(t.tags || []).filter(x => !/^(Раса|Класс): /.test(String(x))), lab];
+      const p = parseLevelName(st.name);
+      if (p && isLeveled(t) && t.lv0 === undefined) t.lv0 = Math.min(p.lv, lv(t));
+    }
+  };
+  if (R) mark(R.traits, 'race', 'Раса: ' + R.name);
+  if (K) mark(K.traits, 'class', 'Класс: ' + K.name);
+  d.tplMark = 1;
+}
+// разовая правка персонажа (calc, d.skMig): навыки шаблона класса, собранные до 12.12.2026, — чистые названия.
+// «Топор/Булава (булавы)» → «Топор/Булава» с заметкой «булавы»; «Лук (дворфы и гоблины — …)» → «Лук»; «Рассекатель чар (одноручный)» →
+// «Рассекатель чар, одноручный» (так его ждет оружие и навык сеттинга). Очки, сложность и метки не меняются
+function fixClassSkills(S, d) {
+  const X = (S && S.lib && S.lib.setting) || null;
+  if (!X || !Array.isArray(d.skills)) return;
+  const notes = [];
+  for (const K of X.classes || []) for (const k of K.skills || []) if (k.note) notes.push([k.name, k.note]);
+  for (const sk of d.skills) {
+    if (!(sk.tpl === 'class' || (sk.tags || []).some(x => /^Класс: /.test(String(x))))) continue;
+    const nm = String(sk.name || '');
+    if (nm === 'Рассекатель чар (одноручный)') {
+      sk.name = 'Рассекатель чар, одноручный';
+      continue;
+    }
+    const m = /^(.+?) \(дворфы и гоблины — /.exec(nm);
+    if (m) {
+      sk.name = m[1];
+      continue;
+    }
+    const hit = notes.find(([n, note]) => nm === `${n} (${note})`);
+    if (!hit) continue;
+    sk.name = hit[0];
+    const ln = String(sk.local_notes || '');
+    if (!ln.includes(hit[1])) sk.local_notes = ln ? `${hit[1]}; ${ln}` : hit[1];
+  }
+  d.skMig = 1;
+}
 function applyOrigin(S, d) {
   const X = (S.lib || {}).setting;
   if (!X) return;
@@ -224,14 +301,14 @@ function applyOrigin(S, d) {
     const gun = ['дворф', 'гоблин'].includes(o.race);
     K.skills
       .map(k =>
-        gun && k.en === 'Bow'
-          ? { name: 'Огнестрельное оружие', en: 'Guns', spec: 'Musket', attr: 'dx', diff: 'e', pts: k.pts, note: 'мушкет' }
-          : k
+        gun && k.en === 'Bow' ? { name: 'Огнестрельное оружие (мушкет)', en: 'Guns', spec: 'Musket', attr: 'dx', diff: 'e', pts: k.pts } : k
       )
       .forEach(k =>
         d.skills.push({
           id: uid(),
-          name: k.name + (k.note ? ` (${k.note})` : ''),
+          // заметка шаблона («кистевое», «булавы») — в заметку навыка, не в название: по названию навык ищут оружие и группы листа
+          name: k.name,
+          ...(k.note ? { local_notes: k.note } : {}),
           difficulty: k.attr + '/' + k.diff,
           points: k.pts,
           tags: ['Класс: ' + K.name],
@@ -799,7 +876,13 @@ function buildAlly(S, id) {
   return { d, miss, budget, base, dlimit, qlimit, spent, A, tags: ['Союзник', ...tags.filter(x => x !== 'Союзник')] };
 }
 // черта из шаблона расы или класса сеттинга (АвПП): убрать нельзя, меняется вместе с расой или классом; уровень — только выше шаблонного
-const tplLocked = (S, t) => !!(S && S.lib && S.lib.setting) && !!t && (t.tpl === 'race' || t.tpl === 'class') && !t.tplOwn;
+// (решение автора 12.12.2026: только прокачка). Своя запись (tplOwn) с меткой «Раса: …» или «Класс: …» тоже из шаблона: метку ставит
+// шаблон сеттинга и импорт по данным расы и класса; запись, взятая игроком в расовый шаблон сама, метки не несет
+const tplLocked = (S, t) =>
+  !!(S && S.lib && S.lib.setting) &&
+  !!t &&
+  (t.tpl === 'race' || t.tpl === 'class') &&
+  (!t.tplOwn || (t.tags || []).some(x => /^(Раса|Класс): /.test(String(x))));
 Object.assign(GURPS4, {
   phaseOf,
   PHASE_RU,
@@ -809,6 +892,8 @@ Object.assign(GURPS4, {
   levelTrait,
   mergeLeveled,
   migrateTpl,
+  markOrigin,
+  fixClassSkills,
   applyOrigin,
   buildAlly,
   enOf,

@@ -216,7 +216,8 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
               .join('')}</select></label></div>`
           : ''
       }${
-        k === 't'
+        // у черты шаблона расы или класса сеттинга отметка не снимается: такая черта не убирается и не отвязывается
+        k === 't' && !(G.tplLocked && G.tplLocked(S, rec))
           ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
           : ''
       }${
@@ -437,6 +438,9 @@ function dupRec(rec) {
   if (n.uid) n.uid = uid();
   delete n.gcs;
   delete n.loaded;
+  // копия черты шаблона — своя запись игрока: без метки шаблона и нижнего предела, убирается как любая
+  for (const k of ['tpl', 'tplOwn', 'tplId', 'lv0']) delete n[k];
+  if (Array.isArray(n.tags)) n.tags = n.tags.filter(x => !/^(Раса|Класс): /.test(String(x)));
   return n;
 }
 // el — строка записи (с data-grec="t|3"); save — сохранить и перерисовать
@@ -448,6 +452,8 @@ function recMenu(ev, el, S, c, save) {
   if (!rec) return false;
   ev.preventDefault();
   closeMenu();
+  // черта шаблона расы или класса сеттинга: не убирается и не отвязывается (решение автора 12.12.2026: только прокачка)
+  const fix = k === 't' && G.tplLocked && G.tplLocked(S, rec);
   MENU = document.createElement('div');
   MENU.className = 'gx-menu';
   MENU.setAttribute('role', 'menu');
@@ -456,12 +462,14 @@ function recMenu(ev, el, S, c, save) {
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
     ['edit', k === 't' ? 'Изменить: модификаторы, имя, описание…' : 'Изменить: имя, заметка, описание…'],
     ['dup', 'Дублировать'],
-    rec.tpl && !rec.tplOwn ? ['unlink', 'Отвязать от шаблона (сделать своей)'] : null,
-    k === 't' ? ['race', rec.tpl === 'race' ? '✓ Расовый шаблон (снять отметку)' : 'Расовый шаблон: не в предел недостатков'] : null,
+    rec.tpl && !rec.tplOwn && !fix ? ['unlink', 'Отвязать от шаблона (сделать своей)'] : null,
+    k === 't' && !fix
+      ? ['race', rec.tpl === 'race' ? '✓ Расовый шаблон (снять отметку)' : 'Расовый шаблон: не в предел недостатков']
+      : null,
     k === 't' && rec.group ? ['raceg', `Вся группа «${rec.group}» — расовый шаблон`] : null,
     i > 0 ? ['up', 'Выше'] : null,
     i < L.length - 1 ? ['down', 'Ниже'] : null,
-    ['del', 'Убрать'],
+    fix ? null : ['del', 'Убрать'],
   ]
     .filter(Boolean)
     .map(([a, n]) => `<button type="button" role="menuitem" data-gxa="${a}"${a === 'del' ? ' class="bad"' : ''}>${esc(n)}</button>`)
@@ -482,6 +490,8 @@ function recMenu(ev, el, S, c, save) {
     // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
     // ее не снимает смена расы сеттинга
     // запись из шаблона расы или класса правится, помечается и убирается как любая: «Отвязать от шаблона» делает ее своей
+    if (fix && ['unlink', 'race', 'del'].includes(a))
+      return toast('Черту расы или класса убрать нельзя: она меняется вместе с расой или классом');
     if (a === 'unlink') {
       rec.tplOwn = true;
       toast('Запись отвязана от шаблона: смена расы и класса ее не заменит');

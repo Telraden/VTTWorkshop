@@ -65,16 +65,16 @@ const { chromium } = require('playwright');
     await new Promise(r => setTimeout(r, 300));
     return { n0, afterDel, stillRace: state.char.data.traits.filter(t => t.tpl === 'race').length };
   });
-  // правила предупреждают, но ничего не запрещают: черту шаблона расы можно убрать (с вопросом), отметку расы — снять (запись отвязывается)
-  ok('АвПП: черту расы можно убрать и отметку расы снять', lock.afterDel === lock.n0 - 1, JSON.stringify(lock));
+  // черты расы и класса только прокачиваются (решение автора 12.12.2026): ни корзина, ни отметка «раса» их не трогают
+  ok('АвПП: черту расы убрать и отметку расы снять нельзя', lock.afterDel === lock.n0 && lock.stillRace > 0, JSON.stringify(lock));
   const li = await p.$('.g-tgrp [data-grec]');
   await p.evaluate(() => document.querySelectorAll('.g-tgrp').forEach(d => (d.open = true)));
   await li.click({ button: 'right' });
   await W(300);
-  const n1 = await p.evaluate(() => state.char.data.traits.length);
-  await p.click('.gx-menu [data-gxa="del"]');
-  await W(400);
-  ok('АвПП: меню записи убирает черту шаблона (с вопросом)', (await p.evaluate(() => state.char.data.traits.length)) === n1 - 1);
+  const mn = await p.$$eval('.gx-menu [data-gxa]', x => x.map(y => y.dataset.gxa));
+  ok('АвПП: в меню черты шаблона нет «Убрать» и «Отвязать»', mn.length && !mn.includes('del') && !mn.includes('unlink'), mn.join(','));
+  await p.mouse.click(5, 5);
+  await W(200);
   // библиотека: приемы только шамана, перки — только орка
   const lib = await p.evaluate(() => [...document.querySelectorAll('.g-lib li')].map(x => x.textContent));
   const L = lib.join('\n');

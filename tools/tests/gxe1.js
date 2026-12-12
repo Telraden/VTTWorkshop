@@ -131,7 +131,13 @@ const { chromium } = require('playwright');
     grp: [...document.querySelectorAll('.g-skt .g-grp-h th')].map(x => x.textContent.replace(/\s*\d+\s*$/, '').trim()),
   }));
   eq('навыки: «убрать» у каждого без режима правки', r4.del, 4);
-  eq('навыки сгруппированы по видам', r4.grp.includes('Боевые') && r4.grp.includes('Атлетика') && r4.grp.includes('Социальные'), true);
+  eq(
+    'навыки сгруппированы по видам', // боевые с 12.12.2026 разделены на «Ближний бой» и «Стрелковое и метательное» (метки GCS Melee Combat / Ranged Combat)
+    r4.grp.some(g => ['Ближний бой', 'Стрелковое и метательное', 'Боевые'].includes(g)) &&
+      r4.grp.includes('Атлетика') &&
+      r4.grp.includes('Социальные'),
+    true
+  );
   await p.click('[data-grec^="s|"] td', { button: 'right' });
   await p.waitForTimeout(200);
   const menu = await p.$$eval('.gx-menu [data-gxa]', L => L.map(x => x.dataset.gxa));

@@ -340,7 +340,7 @@ async function wizard(root, S, c, save, rerender) {
             ([t, i]) =>
               HTM`<li data-grec="t|${i}"><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
                 t.can_level || t.points_per_level
-                  ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1">−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button></span>`
+                  ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1"${lv(t) <= (t.lv0 ?? lv(t)) ? ' disabled title="Ниже уровня, выданного расой или классом, нельзя"' : ''}>−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button></span>`
                   : ''
               }<b class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b></span></div>${t.local_notes ? HTM`<p class="small muted g-tdesc">${esc(t.local_notes)}</p>` : ''}</li>`
           ).join('')}</ul></details>`;
@@ -1081,13 +1081,11 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.tl) {
       const [i, n] = ds.tl.split('|');
       const t = d.traits[i];
+      if (!t) return;
       if (tplLocked(S, t) && t.lv0 === undefined) t.lv0 = lv(t);
+      // черта расы или класса: ниже уровня из шаблона нельзя (решение автора 12.12.2026: только прокачка)
+      if (tplLocked(S, t) && lv(t) + Number(n) < t.lv0) return toast('Ниже уровня, выданного расой или классом, нельзя');
       t.levels = Math.max(tplLocked(S, t) && t.lv0 === 0 ? 0 : 1, lv(t) + Number(n));
-      if (tplLocked(S, t) && t.levels < t.lv0) {
-        // ниже уровня шаблона — можно: черта отвязывается и остается своей
-        G$.Soft.unlink(t);
-        G$.Soft.note(c, 'Ниже уровня из шаблона: черта отвязана от шаблона и осталась своей.');
-      }
       if (Number(n) > 0 && kind(t) === 'dis' && t.tpl !== 'race' && calc(d).pts.disCount < (Number(d.dlimit) || -75))
         G$.Soft.note(c, `Предел недостатков ${Number(d.dlimit) || -75}: уровень повышен сверх него.`);
       return save(true);
@@ -1095,7 +1093,7 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.trace !== undefined) {
       const t = d.traits[Number(ds.trace)];
       if (!t) return;
-      if (tplLocked(S, t)) G$.Soft.unlink(t);
+      if (tplLocked(S, t)) return toast('Черту расы или класса убрать из шаблона нельзя: она меняется вместе с расой или классом');
       if (t.tpl === 'race') {
         delete t.tpl;
         delete t.tplOwn;
@@ -1106,9 +1104,9 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.tdel) {
+      // черта шаблона расы или класса не убирается: меняется вместе с расой или классом на шаге «Концепция»
       if (tplLocked(S, d.traits[Number(ds.tdel)]))
-        if (!(await askOk('Убрать черту шаблона расы или класса? Она вернется при новом выборе расы или класса на шаге «Концепция».')))
-          return;
+        return toast('Черту расы или класса убрать нельзя: она меняется вместе с расой или классом');
       d.traits.splice(Number(ds.tdel), 1);
       return save(true);
     }

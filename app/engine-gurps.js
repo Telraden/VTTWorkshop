@@ -239,7 +239,8 @@ const GURPS4 = (() => {
             en: w.en,
             difficulty: w.difficulty,
             ...(w.defaults ? { defaults: w.defaults } : {}),
-            tags: ['Combat', 'Weapon', tg],
+            // ближний или стрелковый — для групп навыков листа: метание и стрельба из жезла (по описанию сеттинга) — стрелковые
+            tags: ['Combat', 'Weapon', /Throwing|^Wand$/.test(w.en || '') ? 'Ranged Combat' : 'Melee Combat', tg],
             local_notes: w.text,
             src: 'S',
             reference: tg,
@@ -603,6 +604,10 @@ const GURPS4 = (() => {
   }
   function calc(d) {
     if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
+    // черты расы и класса без метки шаблона у прежних персонажей АвПП — по данным расы и класса (GURPS4.markOrigin)
+    if (d.tplMark !== 1 && d.origin && GURPS4.markOrigin && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.markOrigin(GURPS4._S, d);
+    // навыки шаблона класса АвПП: заметка из названия — в заметку, «Рассекатель чар, одноручный» (GURPS4.fixClassSkills)
+    if (d.skMig !== 1 && GURPS4.fixClassSkills && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.fixClassSkills(GURPS4._S, d);
     if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
     if (d.coinMig !== 1 && GURPS4._S && GURPS4._S.id === 'avpp') GURPS4.migrateCoins(GURPS4._S, d);
     syncReserves(d);
