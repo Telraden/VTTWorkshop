@@ -112,3 +112,38 @@ if __name__ == '__main__':
     for st, cover in (('A', 'diary-A-leather-cover.webp'), ('B', 'diary-B-frost-cover.webp'), ('C', 'diary-C-field-cover.webp')):
         Image.open(os.path.join(SRC, cover)).convert('RGB').save(os.path.join(OUT, st, 'cover.png'), optimize=True)
     Image.open(os.path.join(SRC, 'diary-A-stains-overlay-v2.webp')).save(os.path.join(OUT, 'A', 'stains.png'), optimize=True)
+
+
+# --- рабочие размеры для приложения: app/assets/diary/<a|b|c>/ (WebP) ---
+APP = os.path.join(HERE, '..', '..', 'app', 'assets', 'diary')
+APP_SIZES = {
+    'page.png': (1024, None), 'cover.png': (768, None), 'stains.png': (1024, None),
+    'decor/corner-tl.png': (160, None), 'decor/corner-tr.png': (160, None),
+    'decor/corner-bl.png': (160, None), 'decor/corner-br.png': (160, None),
+    'decor/ribbon.png': (None, 360), 'decor/tape.png': (300, None), 'decor/divider-long.png': (900, None),
+    'kit/header.png': (900, None), 'kit/check-on.png': (64, None), 'kit/check-off.png': (64, None),
+}
+
+
+def export_app():
+    out = []
+    for st in 'ABC':
+        for rel, (w, h) in APP_SIZES.items():
+            src = os.path.join(OUT, st, rel)
+            if not os.path.exists(src):
+                continue
+            im = Image.open(src)
+            if w and im.width > w:
+                im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+            if h and im.height > h:
+                im = im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
+            dst = os.path.join(APP, st.lower(), os.path.basename(rel).replace('.png', '.webp'))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            im.save(dst, quality=86, method=6) if im.mode == 'RGB' else im.save(dst, quality=90, method=6)
+            out.append((dst, os.path.getsize(dst)))
+    return out
+
+
+if __name__ == '__main__':
+    for p, n in export_app():
+        print(os.path.relpath(p, APP), n // 1024, 'KB')

@@ -3722,8 +3722,8 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
    Теперь: содержимое листа (main) — стекло из панели листа с отделкой его яркости; окна поверх листа
    (подтверждения, шпаргалка, окно персонажа, всплывающие) — в теме приложения, как шапка.
    ============================================================================================ */
-[data-theme='light'] body[data-sheet]:not([data-sheet='light']) :is(.mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side),
-:root:not([data-theme='light']) body[data-sheet='light'] :is(.mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) :is(.mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side),
+:root:not([data-theme='light']) body:is([data-sheet='light'], [data-sheet^='diary-']) :is(.mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
   --bg: var(--c-bg); --pan: var(--c-panel-1); --pan2: var(--c-panel-2); --pan3: var(--c-panel-3); --ln: var(--c-line); --ln2: var(--c-line-strong);
   --tx: var(--c-text); --mu: var(--c-text-2); --mu2: var(--c-text-3); --ac: var(--c-turquoise); --acs: var(--c-turquoise-strong); --ac2: var(--c-sea); --on-ac: var(--c-on-accent);
   --ok: var(--c-success); --bad: var(--c-crimson); --badf: var(--c-crimson-fill); --warn: var(--c-warning); --mana: var(--c-mana); --title: var(--c-text); --frame: var(--c-line-strong);
@@ -3732,7 +3732,7 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   color: var(--tx);
 }
 /* светлое приложение, темный лист: стекло листа темное */
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main {
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main {
   /* правила листа, что берут цвета приложения (--c-panel-1, --c-text…), — тоже из темы листа */
   --c-panel-1: var(--sh-panel); --c-panel-2: var(--sh-panel-2); --c-panel-3: var(--sh-panel-2); --c-line: var(--sh-line); --c-line-strong: var(--sh-frame);
   --c-text: var(--sh-text); --c-text-2: var(--sh-text-2); --c-text-3: var(--sh-text-2);
@@ -3751,21 +3751,21 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   --mat-drop-3: 0 6px 14px rgba(0, 0, 0, 0.42), 0 34px 90px rgba(0, 0, 0, 0.6);
   --mat-recess: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.16), 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main :is(.blk, .home > section) > h2 {
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main :is(.blk, .home > section) > h2 {
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--ac) 12%, transparent);
 }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .blk { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .blk :is(input, select, textarea) { text-shadow: none; }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .btn:not(.ghost):not(.x) {
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main .blk { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main .blk :is(input, select, textarea) { text-shadow: none; }
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main .btn:not(.ghost):not(.x) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 10px color-mix(in srgb, var(--ac) 22%, transparent);
 }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']) main .btn.ghost {
+[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main .btn.ghost {
   background-color: color-mix(in srgb, var(--pan2) 55%, transparent);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 /* темное приложение, светлый лист: стекло листа светлое */
-:root:not([data-theme='light']) body.mat[data-sheet='light'] main {
+:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet^='diary-']) main {
   /* правила листа, что берут цвета приложения (--c-panel-1, --c-text…), — тоже из темы листа */
   --c-panel-1: var(--sh-panel); --c-panel-2: var(--sh-panel-2); --c-panel-3: var(--sh-panel-2); --c-line: var(--sh-line); --c-line-strong: var(--sh-frame);
   --c-text: var(--sh-text); --c-text-2: var(--sh-text-2); --c-text-3: var(--sh-text-2);
@@ -3784,12 +3784,12 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   --mat-drop-3: 0 6px 14px rgba(10, 30, 40, 0.12), 0 30px 80px rgba(10, 30, 40, 0.2);
   --mat-recess: inset 0 1px 2px rgba(10, 30, 40, 0.14), inset 0 0 0 1px rgba(10, 30, 40, 0.06), 0 1px 0 rgba(255, 255, 255, 0.9);
 }
-:root:not([data-theme='light']) body.mat[data-sheet='light'] main :is(.blk, .home > section) > h2 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9); }
-:root:not([data-theme='light']) body.mat[data-sheet='light'] main .blk { text-shadow: none; }
-:root:not([data-theme='light']) body.mat[data-sheet='light'] main .btn:not(.ghost):not(.x) {
+:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet^='diary-']) main :is(.blk, .home > section) > h2 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9); }
+:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet^='diary-']) main .blk { text-shadow: none; }
+:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet^='diary-']) main .btn:not(.ghost):not(.x) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 2px 8px color-mix(in srgb, var(--ac) 22%, transparent);
 }
-:root:not([data-theme='light']) body.mat[data-sheet='light'] main .btn.ghost {
+:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet^='diary-']) main .btn.ghost {
   background-color: rgba(255, 255, 255, 0.6);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 60%, rgba(10, 30, 40, 0.04));
   box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.12);

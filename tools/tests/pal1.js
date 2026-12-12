@@ -169,8 +169,8 @@ const { chromium } = require('playwright');
     ])
   );
   ok(
-    'настройки: 6 готовых раскрасок карточками с превью',
-    uc.length === 6 && uc.every(c => c[1] !== 'rgba(0, 0, 0, 0)'),
+    'настройки: 9 готовых раскрасок карточками с превью (с тремя «Дневник», 12.12.2026)',
+    uc.length === 9 && uc.every(c => c[1] !== 'rgba(0, 0, 0, 0)'),
     JSON.stringify(uc)
   );
   ok('у раскрасок разные акценты в превью', new Set(uc.map(c => c[2])).size === uc.length, uc.map(c => c[2]).join());

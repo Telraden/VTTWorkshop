@@ -2,7 +2,11 @@
 // экран не был сначала темным, пока грузятся модули. Ключ тот же, что у appTheme() в u-themes.js.
 (function () {
   try {
-    if (localStorage.getItem('vtt:appTheme') === 'light') document.documentElement.dataset.theme = 'light';
+    const t = localStorage.getItem('vtt:appTheme') === 'light' ? 'light' : 'dark';
+    if (t === 'light') document.documentElement.dataset.theme = 'light';
+    // вид оформления «Дневник» (раскраска с ключом skin, как в applyUiColors в u-themes.js)
+    const c = JSON.parse(localStorage.getItem('vtt:uiColors:' + t) || 'null');
+    if (c && /^diary-[abc]$/.test(c.skin || '')) document.documentElement.dataset.skin = c.skin;
   } catch (e) {
     /* нет доступа к хранилищу — остается темная тема */
   }

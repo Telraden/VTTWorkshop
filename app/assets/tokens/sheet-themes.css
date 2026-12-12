@@ -29,3 +29,56 @@
   --sh-accent: #0b7d75; --sh-accent-2: #146a82; --sh-on-accent: #ffffff;
   --sh-danger: #b51c33; --sh-mana: #3352c8; --sh-success: #1b7a4a;
 }
+
+/* «Дневник» (решение автора 12.12.2026): бумажные листы; --dy-ink — текст на плашке заголовка; картинки — css/diary.css */
+[data-sheet='diary-a'] {
+  --dy-ink: #f6e7c8;
+  --sh-bg: #efd9ae;
+  --sh-panel: #f6e6c6;
+  --sh-panel-2: #ead2a4;
+  --sh-line: #b99566;
+  --sh-frame: #7a5a2e;
+  --sh-text: #2a1a0b;
+  --sh-text-2: #5b4126;
+  --sh-title: #6e2414;
+  --sh-accent: #7a2a16;
+  --sh-accent-2: #1f5f6a;
+  --sh-on-accent: #fff7e8;
+  --sh-danger: #a3121f;
+  --sh-mana: #2a4aa8;
+  --sh-success: #2f6b2a;
+}
+[data-sheet='diary-b'] {
+  --dy-ink: #e8f2fa;
+  --sh-bg: #d3dee8;
+  --sh-panel: #e3ebf2;
+  --sh-panel-2: #c9d7e3;
+  --sh-line: #93a9bc;
+  --sh-frame: #46627c;
+  --sh-text: #0d1d2e;
+  --sh-text-2: #33495e;
+  --sh-title: #143a5c;
+  --sh-accent: #12606e;
+  --sh-accent-2: #2e5679;
+  --sh-on-accent: #ffffff;
+  --sh-danger: #a0172b;
+  --sh-mana: #2d47b0;
+  --sh-success: #1d6b45;
+}
+[data-sheet='diary-c'] {
+  --dy-ink: #1d1f22;
+  --sh-bg: #dcdad5;
+  --sh-panel: #e8e6e1;
+  --sh-panel-2: #d3d0ca;
+  --sh-line: #a29e95;
+  --sh-frame: #4f5257;
+  --sh-text: #1d1f22;
+  --sh-text-2: #45484d;
+  --sh-title: #1d2d40;
+  --sh-accent: #2c4a6b;
+  --sh-accent-2: #4b5b3a;
+  --sh-on-accent: #ffffff;
+  --sh-danger: #9e1b25;
+  --sh-mana: #2f4bb0;
+  --sh-success: #2d6a3a;
+}

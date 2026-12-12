@@ -8,6 +8,10 @@ const THEMES = [
   { id: 'crimson', name: 'Алый' },
   { id: 'depth', name: 'Глубина' },
   { id: 'light', name: 'Светлая' },
+  // «Дневник» (решение автора 12.12.2026): бумага, обложка и отделка из design/diary, стили — css/diary.css
+  { id: 'diary-a', name: 'Дневник: пергамент и бронза' },
+  { id: 'diary-b', name: 'Дневник: ледяной фолиант' },
+  { id: 'diary-c', name: 'Дневник: походный' },
   { id: 'auto', name: 'Как приложение' },
 ];
 // свои цвета листа: ключи совпадают с токенами --sh-*
@@ -861,7 +865,13 @@ function shVars(id, colors) {
   el.remove();
   return out;
 }
+// при виде «Дневник» лист с темой по умолчанию (Морская ночь или «Как приложение») и без своих цветов берет тот же вид
+const skinSheet = (id, colors) => {
+  const sk = document.documentElement.dataset.skin;
+  return sk && (id === 'sea-night' || id === 'auto') && !(colors && Object.keys(colors).length) ? sk : id;
+};
 function setTheme(id, colors) {
+  if (id) id = skinSheet(id, colors);
   if (id) document.body.dataset.sheet = sheetTheme(id);
   else {
     delete document.body.dataset.sheet;
@@ -1066,6 +1076,10 @@ function applyUiColors(col) {
   all.forEach(k => st.removeProperty('--c-' + k));
   // свой фон интерфейса: рисованная картина фона не ставится (она темная и спорила бы со своим цветом)
   document.documentElement.classList.toggle('ui-own-bg', !!(col && col.bg));
+  // вид оформления «Дневник» (css/diary.css); тот же ключ читает theme-boot.js до первой отрисовки
+  const skin = col && /^diary-[abc]$/.test(col.skin || '') ? col.skin : '';
+  if (skin) document.documentElement.dataset.skin = skin;
+  else delete document.documentElement.dataset.skin;
   if (!col) return;
   const set = (k, v) => v && st.setProperty('--c-' + k, v),
     c = { ...col };
@@ -1232,6 +1246,83 @@ const UI_PRESETS = {
       'text-2': '#6b5f45',
       turquoise: '#9a7400',
       sea: '#7a5c12',
+    },
+  },
+  // «Дневник» (решение автора 12.12.2026): три вида на выбор. skin — вид оформления (html[data-skin], css/diary.css):
+  // бумага под блоками, обложка за ними в темной теме, уголки; листы персонажей с темой по умолчанию берут тот же вид
+  'diary-a': {
+    name: 'Дневник: пергамент и бронза',
+    dark: {
+      skin: 'diary-a',
+      bg: '#1b130c',
+      'panel-1': '#261a10',
+      'panel-2': '#322316',
+      line: '#5e4426',
+      text: '#f2e3c4',
+      'text-2': '#c8ad82',
+      turquoise: '#d8a24a',
+      sea: '#b88442',
+    },
+    light: {
+      skin: 'diary-a',
+      bg: '#efd9ae',
+      'panel-1': '#f6e6c6',
+      'panel-2': '#e6cc9a',
+      line: '#b08a55',
+      text: '#2a1a0b',
+      'text-2': '#5b4126',
+      turquoise: '#7a2a16',
+      sea: '#8a5a22',
+    },
+  },
+  'diary-b': {
+    name: 'Дневник: ледяной фолиант',
+    dark: {
+      skin: 'diary-b',
+      bg: '#0b1420',
+      'panel-1': '#111d2c',
+      'panel-2': '#182838',
+      line: '#2f4a63',
+      text: '#e4eef6',
+      'text-2': '#a6bccf',
+      turquoise: '#7fd6dc',
+      sea: '#8fb4d8',
+    },
+    light: {
+      skin: 'diary-b',
+      bg: '#d3dee8',
+      'panel-1': '#e3ebf2',
+      'panel-2': '#c3d2de',
+      line: '#8199ad',
+      text: '#0d1d2e',
+      'text-2': '#33495e',
+      turquoise: '#12606e',
+      sea: '#2e5679',
+    },
+  },
+  'diary-c': {
+    name: 'Дневник: походный',
+    dark: {
+      skin: 'diary-c',
+      bg: '#16181a',
+      'panel-1': '#1f2225',
+      'panel-2': '#2a2e32',
+      line: '#464b51',
+      text: '#ecebe7',
+      'text-2': '#b2b0aa',
+      turquoise: '#a9c1da',
+      sea: '#8f9aa6',
+    },
+    light: {
+      skin: 'diary-c',
+      bg: '#dcdad5',
+      'panel-1': '#e8e6e1',
+      'panel-2': '#cdcac3',
+      line: '#8f8b82',
+      text: '#1d1f22',
+      'text-2': '#45484d',
+      turquoise: '#2c4a6b',
+      sea: '#565a60',
     },
   },
   fav: { name: 'One of my favorites', dark: {}, light: {} },
