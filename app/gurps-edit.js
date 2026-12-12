@@ -82,6 +82,20 @@ const adjTxt = a => {
   if (/%$/.test(v)) return (/^[+-]/.test(v) ? '' : '+') + v;
   return (Number(v) > 0 ? '+' : '') + v + ' оч.';
 };
+// при сохранении окна: id и uid записи всегда свои (по ним связи контейнеров, магазинов и версий; режим «Текст» мог их стереть);
+// у запертой черты шаблона (lock) — прежние цена, модификаторы, самоконтроль, отметка шаблона и метка, уровень не ниже floor
+const LOCK_KEYS = ['tpl', 'tplOwn', 'tplId', 'lv0', 'base_points', 'points_per_level', 'mods', 'cr', 'cr_adj'];
+function keepCore(rec, w, lock, floor) {
+  for (const key of ['id', 'uid']) if (rec[key] !== undefined) w[key] = rec[key];
+  if (!lock) return;
+  for (const key of LOCK_KEYS)
+    if (rec[key] === undefined) delete w[key];
+    else w[key] = clone(rec[key]);
+  const tags = Array.isArray(w.tags) ? w.tags : [];
+  (rec.tags || []).filter(x => /^(Раса|Класс): /.test(String(x)) && !tags.includes(x)).forEach(x => tags.push(x));
+  w.tags = tags;
+  if ((w.can_level || w.points_per_level) && G.lv(w) < floor) w.levels = floor;
+}
 const places = s => [...new Set((String(s || '').match(/@[^@]+@/g) || []).map(x => x.slice(1, -1)))];
 
 // ---------- окно ----------
@@ -96,8 +110,10 @@ function closeDlg() {
 document.addEventListener(
   'keydown',
   e => {
-    if (e.key === 'Escape' && OV) {
+    // пока открыт вопрос «Закрыть без сохранения?», Esc принадлежит ему
+    if (e.key === 'Escape' && OV && !OV._asking) {
       e.stopPropagation();
+      if (OV._esc) return OV._esc();
       OV._cancel && OV._cancel();
     }
   },
@@ -111,6 +127,10 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   const d = c.data,
     w = clone(rec);
   if (k === 't') w.mods = (w.mods || []).map(m => ({ ...m }));
+  // черта шаблона расы или класса сеттинга (АвПП, решение автора 12.12.2026: только прокачка): цена, модификаторы, самоконтроль,
+  // отметка шаблона и метка «Раса: …»/«Класс: …» не меняются ни полями, ни режимом «Текст»; уровень — не ниже выданного (lv0)
+  const lock = k === 't' && !!(G.tplLocked && G.tplLocked(S, rec)),
+    floor = rec.lv0 !== undefined ? Number(rec.lv0) || 0 : G.lv(rec);
   // у черты, взятой раньше или перенесенной из файла, — группы, количество и недостающие варианты из библиотеки (доли кубика B61,
   // частота появления B36 и др.)
   if (k === 't') bsEnrich((S.lib || {}).traits, w);
@@ -143,6 +163,24 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     if (isNew) onCancel();
   };
   OV._cancel = cancel;
+  // Esc в полном окне: если что-то изменено — спросить (иначе правки пропадали молча)
+  let snap = '';
+  OV._esc = async () => {
+    let now = JSON.stringify(w);
+    if (mode === 'text' && txt != null)
+      try {
+        now = JSON.stringify(JSON.parse(txt));
+      } catch {
+        now = '!';
+      }
+    if (big && now !== snap) {
+      OV._asking = true;
+      const ok = await askOk('Закрыть окно без сохранения? Изменения пропадут.', 'Закрыть');
+      if (OV) OV._asking = false;
+      if (!ok) return;
+    }
+    cancel();
+  };
   // щелчок мимо малого окна — отмена; полное окно закрывается только кнопками и Esc (правки не теряются)
   OV.addEventListener('pointerdown', e => {
     if (e.target === OV && !big) cancel();
@@ -228,9 +266,11 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       : '';
   // у черты шаблона расы или класса сеттинга отметка не снимается: такая черта не убирается и не отвязывается
   const raceHtml = () =>
-    k === 't' && !(G.tplLocked && G.tplLocked(S, rec))
-      ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
-      : '';
+    lock
+      ? `<div class="gx-row gy-lock muted">Черта расы или класса: цена, модификаторы и метка шаблона не меняются; уровень — только выше выданного (${floor})</div>`
+      : k === 't'
+        ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
+        : '';
   const modsBlock = () =>
     HTM`<h4>Модификаторы</h4><div class="gx-mods">${modsHtml()}</div>\
       <details class="gx-more"${q ? ' open' : ''}><summary>Добавить модификатор из библиотеки</summary>\
@@ -350,6 +390,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
         if (f) f.focus();
         return;
       }
+      keepCore(rec, w, lock, floor);
       for (const key of Object.keys(rec)) if (!(key in w)) delete rec[key];
       Object.assign(rec, w);
       if (!rec.ru) delete rec.ru;
@@ -385,7 +426,8 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       return draw();
     }
     if (ds.gxlv) {
-      w.levels = Math.max(1, G.lv(w) + Number(ds.gxlv));
+      if (lock && G.lv(w) + Number(ds.gxlv) < floor) return toast('Ниже уровня, выданного расой или классом, нельзя');
+      w.levels = Math.max(lock && floor === 0 ? 0 : 1, G.lv(w) + Number(ds.gxlv));
       return draw();
     }
     if (ds.gxadd !== undefined) {
@@ -486,6 +528,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   X.attach(OV, w, k, { redraw: draw, cost: refreshCost });
   Y.attach(OV, w, { redraw: draw, cost: refreshCost, big: () => big && mode === 'simple' });
   draw();
+  snap = JSON.stringify(w);
   // строка атаки открывает окно сразу на «Атаках»
   if (big && sec) {
     const s0 = OV.querySelector(`[data-gysec="${sec}"]`);
@@ -549,7 +592,10 @@ function recMenu(ev, el, S, c, save) {
     k === 't' && !fix
       ? ['race', rec.tpl === 'race' ? '✓ Расовый шаблон (снять отметку)' : 'Расовый шаблон: не в предел недостатков']
       : null,
-    k === 't' && rec.group ? ['raceg', `Вся группа «${rec.group}» — расовый шаблон`] : null,
+    // группа с чертами шаблона расы или класса (замок) — нет: пункт делал черты класса расовыми (вне предела) и запирал их
+    k === 't' && rec.group && !fix && !L.some(x => x.group === rec.group && G.tplLocked && G.tplLocked(S, x))
+      ? ['raceg', `Вся группа «${rec.group}» — расовый шаблон`]
+      : null,
     i > 0 ? ['up', 'Выше'] : null,
     i < L.length - 1 ? ['down', 'Ниже'] : null,
     fix ? null : ['del', 'Убрать'],
@@ -592,7 +638,7 @@ function recMenu(ev, el, S, c, save) {
     }
     if (a === 'raceg') {
       const g = rec.group;
-      L.filter(x => x.group === g).forEach(x => {
+      L.filter(x => x.group === g && !(G.tplLocked && G.tplLocked(S, x))).forEach(x => {
         x.tpl = 'race';
         x.tplOwn = true;
       });

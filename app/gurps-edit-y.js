@@ -522,6 +522,10 @@ const textHtml = (w, err) =>
   <textarea class="gy-json" data-gyjson="1" spellcheck="false" aria-label="Запись в виде текста">${esc(JSON.stringify(w, null, 2))}</textarea>${
     err ? `<p class="gy-err" role="alert">${esc(err)}</p>` : ''
   }`;
+const TXT_ARR = ['tags', 'college', 'mods', 'modifiers', 'weapons', 'features', 'defaults', 'dr', 'children'];
+// число или строка-число (так бывает в записях из gmentor и GCS)
+const numOk = v => Number.isFinite(v) || (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)));
+const TXT_NUM = ['base_points', 'points_per_level', 'levels', 'points', 'quantity', 'cr', 'lv0', 'hpLost'];
 // разобрать текст: ошибка — строка, иначе запись подменяется в w (тот же объект: на него ссылаются слушатели)
 function textApply(w, txt) {
   let o;
@@ -532,6 +536,11 @@ function textApply(w, txt) {
   }
   if (!o || typeof o !== 'object' || Array.isArray(o)) return 'Запись должна быть объектом в фигурных скобках { … }';
   if (!String(o.name || '').trim()) return 'У записи нет названия (поле "name")';
+  // неверный тип ломал окно и лист (.join, .map, .some у не-списка): списки — списками, числа — числами
+  for (const key of TXT_ARR) if (o[key] !== undefined && !Array.isArray(o[key])) return `Поле "${key}" должно быть списком [ … ]`;
+  for (const key of TXT_NUM) if (o[key] !== undefined && o[key] !== null && !numOk(o[key])) return `Поле "${key}" должно быть числом`;
+  if (o.prereqs !== undefined && (!o.prereqs || typeof o.prereqs !== 'object' || (o.prereqs.prereqs && !Array.isArray(o.prereqs.prereqs))))
+    return 'Поле "prereqs" должно быть объектом { "prereqs": [ … ] }';
   for (const key of Object.keys(w)) delete w[key];
   Object.assign(w, o);
   return '';
@@ -545,7 +554,7 @@ function addPen(el) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'gy-pen';
-  b.tabIndex = -1;
+  // с клавиатуры: Tab доходит до карандаша (виден при фокусе, .gy-pen:focus-visible)
   b.dataset.gypen = '1';
   b.title = 'Изменить запись: все поля, как в GMentor';
   b.setAttribute('aria-label', 'Изменить запись');

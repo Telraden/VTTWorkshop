@@ -50,7 +50,7 @@ td.gy-host > .gy-pen { position: absolute; right: 2px; top: 50%; transform: tran
 }
 @media (max-width: 600px) {
   .gx-ov.gx-full { padding: 0; align-items: stretch; }
-  .gx-full > .gy-dlg { max-height: 100vh; height: 100%; border-radius: 0; padding: 10px 12px; }
+  .gx-full > .gy-dlg { max-height: 100vh; max-height: 100dvh; height: 100%; border-radius: 0; padding: 10px 12px; }
   .gy-f { flex: 1 1 100%; }
   .gx-full .gy-f input, .gx-full .gy-f select, .gx-full .gy-f.wide input { flex: 1 1 0; width: 0; min-width: 0; }
   .gx-full .gy-diff select { flex: 1 1 0; }
@@ -58,6 +58,7 @@ td.gy-host > .gy-pen { position: absolute; right: 2px; top: 50%; transform: tran
   .gy-tabs button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .gy-pen { transition: none; } }
+.gy-lock { font-size: 0.9em; }
 /* строки зависимостей и требований — в одну строку на широком экране */
 @media (min-width: 601px) {
   .gx-full .gy-f input[data-gxx$='.name'], .gx-full .gy-f input[data-gxx$='name.qualifier'] { width: 10rem; }

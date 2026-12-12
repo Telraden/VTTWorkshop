@@ -48,6 +48,10 @@ function set(w, path, v) {
   for (const k of P) o = o[k] = o[k] || {};
   if (v === undefined || v === '') delete o[last];
   else o[last] = v;
+  // сравнение у названия и уровня (GCS), как в Y.set: поля требований и бонусов идут сюда, а без compare требование
+  // «Уровень не ниже 14» проверялось как «не ниже 1»
+  if (last === 'qualifier' && P.length && o.qualifier !== undefined && !o.compare)
+    o.compare = P[P.length - 1] === 'name' || P[P.length - 1] === 'specialization' ? 'is' : 'at_least';
 }
 const drRows = w =>
   (w.dr || [])
@@ -230,4 +234,4 @@ function addCustom(S, c, k, save) {
 const customBtn = k =>
   `<button type="button" class="btn ghost sm" data-gnew="${k}" title="Создать свою запись с нуля: все поля правятся, как в gmentor">Своя запись</button>`;
 Object.assign(G, { addCustom, customBtn });
-export { html, attach, addCustom, customBtn, drRows };
+export { html, attach, addCustom, customBtn, drRows, set as setPath };

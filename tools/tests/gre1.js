@@ -139,8 +139,12 @@ const SHOTS = path.join(__dirname, '..', '..', 'shots', 'rec-edit');
     await p.evaluate(() => [document.querySelector('[data-gxf="notes"]').value, document.querySelector('[data-gxx="points"]').value]),
     ['из текста', '4']
   );
+  // правки есть — Esc спрашивает «Закрыть окно без сохранения?» (аудит 3, 12.12.2026); «Закрыть» — окно закрыто
+  let asked = '';
+  p.once('dialog', d => ((asked = d.message()), d.accept()));
   await p.keyboard.press('Escape');
   await p.waitForTimeout(200);
+  eq('Esc при правках спрашивает', /без сохранения/.test(asked), true);
   D = await char(p);
   eq('Esc закрывает без сохранения', [!!(await p.$('.gx-full')), D.skills.find(x => x.name === 'Guns').notes || ''], [false, '']);
   // ---------- черта: бонус, требование, атака ----------
