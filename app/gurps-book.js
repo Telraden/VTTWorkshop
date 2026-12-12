@@ -58,6 +58,21 @@ GURPS4.GLOC = {
   foot: 'стопы',
 };
 
+// урон и навык оружия в карточке по-русски: «sw cut» → «замах реж.», навык — по словарю (английское имя в подсказке листа)
+const dmgShow = d =>
+  GURPS4.dmgRu(
+    String(d || '')
+      .replace(/\bsw\b/g, 'замах')
+      .replace(/\bthr\b/g, 'укол')
+  );
+const usShow = u => {
+  const t = GURPS4.usageRu(u);
+  return t ? t[0].toUpperCase() + t.slice(1) : '';
+};
+const skShow = (S, w) => {
+  const n = GURPS4.wSkill(w);
+  return (n && GURPS4.ruName && GURPS4.ruName(S, 's', n)) || n;
+};
 // карточка предмета: свойства и таблицы оружия и СП; для вещи с качеством считается по готовой записи (цена, вес, урон, СП — с качеством)
 const itemView = (S, t) => ({
   props: [
@@ -66,7 +81,7 @@ const itemView = (S, t) => ({
     ['Вес', t.weight && t.weight !== '0' ? GURPS4.wf(S, null, t.weight) : ''],
     ['Технологический уровень', t.tl || ''],
     ['Бонус защиты щита', t.db ? '+' + t.db : ''],
-    ['Примечание', t.notes || ''],
+    ['Примечание', GURPS4.codesRu(t.notes)],
     ['Книга', GURPS4.refText(t.reference)],
   ],
   tables: [
@@ -75,7 +90,7 @@ const itemView = (S, t) => ({
       head: ['Режим', 'Урон', 'Досягаемость', 'Парирование', 'Блок', 'СЛ', 'Навык'],
       rows: (t.weapons || [])
         .filter(w => !(w.ranged || w.range))
-        .map(w => [w.usage || 'атака', w.damage, w.reach, w.parry, w.block, w.strength, GURPS4.wSkill(w)]),
+        .map(w => [usShow(w.usage) || 'Атака', dmgShow(w.damage), w.reach, w.parry, w.block, w.strength, skShow(S, w)]),
     },
     {
       title: 'Дальний бой',
@@ -83,8 +98,8 @@ const itemView = (S, t) => ({
       rows: (t.weapons || [])
         .filter(w => w.ranged || w.range)
         .map(w => [
-          w.usage || 'выстрел',
-          w.damage,
+          usShow(w.usage) || 'Выстрел',
+          dmgShow(w.damage),
           w.accuracy,
           w.range,
           w.rate_of_fire,
@@ -92,7 +107,7 @@ const itemView = (S, t) => ({
           w.recoil,
           w.bulk,
           w.strength,
-          GURPS4.wSkill(w),
+          skShow(S, w),
         ]),
     },
     {
@@ -270,7 +285,9 @@ function bookMake(S) {
       alt: GURPS4.ruName(S, 'e', t) ? t.name : '',
       // короткая строка в списке: чем отличаются одноименные предметы; заметка GCS на английском не показывается —
       // тогда только ТУ и цена
-      sub: [/[а-я]/i.test(t.notes || '') ? t.notes : '', t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)].filter(Boolean).join(' · '),
+      sub: [/[а-я]/i.test(t.notes || '') ? GURPS4.codesRu(t.notes) : '', t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)]
+        .filter(Boolean)
+        .join(' · '),
       ...itemView(S, t),
       text: '',
       nodesc: 'В библиотеке GCS есть только характеристики, без описания. Правила смотри в книге на указанной странице.',

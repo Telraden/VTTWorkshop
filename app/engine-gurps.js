@@ -2986,6 +2986,18 @@ GURPS4.dmgRu = s =>
     /(^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g,
     (m, a, t) => a + GURPS4.DMG_RU[t][0]
   );
+// коды урона в свободном тексте (заметки предметов): «Урон замах sw+3 cr» → «Урон замах+3 дроб.», «4d pi» → «4d пробив.»;
+// только для показа — в данных коды остаются (по ним пересчитывается урон с качеством)
+const DCODES = 'pi\\+\\+|pi\\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat';
+GURPS4.codesRu = s =>
+  String(s || '')
+    .replace(/(замах|укол)\s+(?=(?:sw|thr)\b)/g, '')
+    .replace(
+      new RegExp(`\\b(sw|thr)([+−-]\\d+)?\\s+(${DCODES})(?![\\w+-])`, 'g'),
+      (m, a, n, t) => (a === 'sw' ? 'замах' : 'укол') + (n || '') + ' ' + GURPS4.DMG_RU[t][0]
+    )
+    .replace(new RegExp(`\\b(\\d+d(?:[+−-]\\d+)?)\\s+(${DCODES})(?![\\w+-])`, 'g'), (m, d, t) => d + ' ' + GURPS4.DMG_RU[t][0])
+    .replace(/(реж|дроб|прон|пробив|разъед|устал)\.\./g, '$1.');
 GURPS4.dmgRuTip = s =>
   [...String(s || '').matchAll(/(?:^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g)]
     .map(m => `${m[1]} — ${GURPS4.DMG_RU[m[1]][1]}`)

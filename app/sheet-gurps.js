@@ -184,7 +184,7 @@ const GSheet = (() => {
   // полный текст для карточки записи: свои заметки (текст сеттинга, пояснения), примечание из библиотеки и краткое описание
   // текст статьи из книг пользователя — по нажатию на «Описание», не в подсказке
   const bkTip = (k, x) => BookView.tipAttr({ ref: x.reference, en: x.name, ru: G.ruName ? G.ruName(S, k, x) : '', spell: k === 'p' });
-  const tipOf = x => [...new Set([x.local_notes, x.notes, x.text, G.descOf(S, x)].filter(Boolean).map(String))].join('\n\n');
+  const tipOf = x => [...new Set([x.local_notes, x.notes, x.text, G.descOf(S, x)].filter(Boolean).map(s => G.codesRu(s)))].join('\n\n');
   const line = (id, cls = '') => `<span class="ffl ${cls}" data-ff="t" data-fn="${id}" data-fv=""></span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
     S = sys;
@@ -1088,11 +1088,11 @@ const GSheet = (() => {
         }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.mrule(S) ? Math.floor(G.priceOf(S, e) * 50 + 1e-6) / 100 : G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
       const att = (e, dep = 0) => {
         const i = L.indexOf(e);
-        return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${G.iconOf(S, 'e', e)}<span data-tip="${esc(e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${
+        return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${G.iconOf(S, 'e', e)}<span data-tip="${esc(G.codesRu(e.notes))}">${G.nameHtml(S, 'e', e)}</span>${
           fxOf(e).length || e.notes
             ? `<div class="inv-fx">${fxOf(e)
                 .map(x => `<span>${esc(x)}</span>`)
-                .join('')}${e.notes ? `<small class="muted">${esc(String(e.notes).slice(0, 90))}</small>` : ''}</div>`
+                .join('')}${e.notes ? `<small class="muted">${esc(G.codesRu(e.notes).slice(0, 90))}</small>` : ''}</div>`
             : ''
         }</td>\
           <td class="inv-qty" data-l="Кол.">${Inv.qty(e)}</td><td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
@@ -1176,7 +1176,7 @@ const GSheet = (() => {
             /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || '')) ||
             (G.eqx(e).dr || []).length > 0;
         return (
-          HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || e.notes || '')}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
+          HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || G.codesRu(e.notes))}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
             flatKid(e)
               ? (k =>
                   ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${G.iconOf(S, 'e', k)}${Inv.qty(k)} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
@@ -1196,7 +1196,7 @@ const GSheet = (() => {
             return st.k === 'ok'
               ? ''
               : ` <span class="inv-dur ${st.k}" title="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Изменить» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
-          })()}${e.notes ? `<small class="muted inv-note"> · ${esc(String(e.notes).slice(0, 60))}</small>` : ''}${
+          })()}${e.notes ? `<small class="muted inv-note"> · ${esc(G.codesRu(e.notes).slice(0, 60))}</small>` : ''}${
             ED()
               ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\
                 <input type="checkbox" data-gebox="${i}"${Inv.isBox(L, e) ? ' checked' : ''}><span>контейнер</span></label>`

@@ -265,14 +265,16 @@ details.rx-tog > .rx-tg-b {
   content: attr(data-ph);
   color: var(--mu);
 }
+/* панель видна при фокусе в записи; место под ней остается всегда: иначе при уходе фокуса журнал сдвигался 
+   и щелчок по кнопке рядом («+ побочный квест») попадал мимо */
 .jpage .rx-bar,
 .jstep .rx-bar {
-  display: none;
+  visibility: hidden;
   margin: 0.2em 0;
 }
 .jpage:focus-within > .rx-bar,
 .jstep:focus-within > .rx-bar {
-  display: flex;
+  visibility: visible;
 }
 .gms-b .rx.gms-ed {
   min-height: 9em;
