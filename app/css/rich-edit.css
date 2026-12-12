@@ -1,81 +1,393 @@
 /* Общий редактор текста (rich-edit.js, 0.046): блоки в правке (.rx) и при чтении (.rx-view, страницы лора, итоги) */
-.rx h1, .rx-view h1, .lr-v h1 { font-size: 1.55em; margin: .7em 0 .35em; line-height: 1.25; }
-.rx h2, .rx-view h2, .lr-v h2 { font-size: 1.3em; margin: .65em 0 .3em; line-height: 1.3; }
-.rx h3, .rx-view h3 { font-size: 1.12em; margin: .6em 0 .3em; }
-.rx p:empty::before { content: ''; }
+.rx h1,
+.rx-view h1,
+.lr-v h1 {
+  font-size: 1.55em;
+  margin: 0.7em 0 0.35em;
+  line-height: 1.25;
+}
+.rx h2,
+.rx-view h2,
+.lr-v h2 {
+  font-size: 1.3em;
+  margin: 0.65em 0 0.3em;
+  line-height: 1.3;
+}
+.rx h3,
+.rx-view h3 {
+  font-size: 1.12em;
+  margin: 0.6em 0 0.3em;
+}
+.rx p:empty::before {
+  content: '';
+}
 
 /* чек-лист */
-ul.rx-chk { list-style: none; padding-left: .2em; margin: .4em 0; }
-ul.rx-chk > li { position: relative; padding-left: 1.75em; text-indent: 0; }
+ul.rx-chk {
+  list-style: none;
+  padding-left: 0.2em;
+  margin: 0.4em 0;
+}
+ul.rx-chk > li {
+  position: relative;
+  padding-left: 1.75em;
+  text-indent: 0;
+}
 ul.rx-chk > li::before {
-  content: ''; position: absolute; left: .1em; top: .28em; width: 1.05em; height: 1.05em; box-sizing: border-box;
-  border: 1.5px solid var(--ac); border-radius: 4px; background: var(--bg); cursor: pointer;
+  content: '';
+  position: absolute;
+  left: 0.1em;
+  top: 0.28em;
+  width: 1.05em;
+  height: 1.05em;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ac);
+  border-radius: 4px;
+  background: var(--bg);
+  cursor: pointer;
 }
-ul.rx-chk > li[data-chk="1"]::before { background: var(--ac); }
-ul.rx-chk > li[data-chk="1"]::after {
-  content: ''; position: absolute; left: .43em; top: .42em; width: .32em; height: .58em; border: solid var(--on-ac, var(--bg));
-  border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none;
+ul.rx-chk > li[data-chk='1']::before {
+  background: var(--ac);
 }
-ul.rx-chk > li[data-chk="1"] { color: var(--mu); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mu) 60%, transparent); }
-.rx ol, .rx-view ol, .lr-v ol { padding-left: 1.6em; }
-.rx li p, .rx-view li p { text-indent: 0; margin: 0; }
+ul.rx-chk > li[data-chk='1']::after {
+  content: '';
+  position: absolute;
+  left: 0.43em;
+  top: 0.42em;
+  width: 0.32em;
+  height: 0.58em;
+  border: solid var(--on-ac, var(--bg));
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+ul.rx-chk > li[data-chk='1'] {
+  color: var(--mu);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--mu) 60%, transparent);
+}
+.rx ol,
+.rx-view ol,
+.lr-v ol {
+  padding-left: 1.6em;
+}
+.rx li p,
+.rx-view li p {
+  text-indent: 0;
+  margin: 0;
+}
 
 /* таблица */
-table.rx-tbl { border-collapse: collapse; margin: .6em 0; max-width: 100%; font-family: var(--font-ui, inherit); font-size: .95em; line-height: 1.4; }
-table.rx-tbl th, table.rx-tbl td { border: 1px solid var(--ln); padding: .3em .5em; min-width: 3em; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
-table.rx-tbl th { background: color-mix(in srgb, var(--ac) 12%, transparent); font-weight: 600; }
-table.rx-tbl p { text-indent: 0; margin: 0; text-align: left; }
-.rx table.rx-tbl.rx-rsz, .rx table.rx-tbl.rx-rsz td, .rx table.rx-tbl.rx-rsz th { cursor: col-resize; }
-.rx-view table.rx-tbl, .lr-v table.rx-tbl { display: block; overflow-x: auto; }
-.rx-tadd > button {
-  position: fixed; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 0; min-width: 16px; min-height: 16px;
-  border: 1px dashed var(--ac); border-radius: 4px; background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--ac);
-  font: 600 13px/1 var(--font-ui, sans-serif); cursor: pointer; opacity: .75;
+table.rx-tbl {
+  border-collapse: collapse;
+  margin: 0.6em 0;
+  max-width: 100%;
+  font-family: var(--font-ui, inherit);
+  font-size: 0.95em;
+  line-height: 1.4;
 }
-.rx-tadd > button:hover, .rx-tadd > button:focus-visible { opacity: 1; background: color-mix(in srgb, var(--ac) 18%, var(--bg)); }
-.rx-tadd > .rx-ta-c { width: 16px; }
-.rx-tadd > .rx-ta-r { height: 16px; }
+table.rx-tbl th,
+table.rx-tbl td {
+  border: 1px solid var(--ln);
+  padding: 0.3em 0.5em;
+  min-width: 3em;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+table.rx-tbl th {
+  background: color-mix(in srgb, var(--ac) 12%, transparent);
+  font-weight: 600;
+}
+table.rx-tbl p {
+  text-indent: 0;
+  margin: 0;
+  text-align: left;
+}
+.rx table.rx-tbl.rx-rsz,
+.rx table.rx-tbl.rx-rsz td,
+.rx table.rx-tbl.rx-rsz th {
+  cursor: col-resize;
+}
+.rx-view table.rx-tbl,
+.lr-v table.rx-tbl {
+  display: block;
+  overflow-x: auto;
+}
+.rx-tadd > button {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-width: 16px;
+  min-height: 16px;
+  border: 1px dashed var(--ac);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--ac);
+  font: 600 13px/1 var(--font-ui, sans-serif);
+  cursor: pointer;
+  opacity: 0.75;
+}
+.rx-tadd > button:hover,
+.rx-tadd > button:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ac) 18%, var(--bg));
+}
+.rx-tadd > .rx-ta-c {
+  width: 16px;
+}
+.rx-tadd > .rx-ta-r {
+  height: 16px;
+}
 
 /* сворачиваемый блок, выноска, упоминание */
-details.rx-tog { margin: .4em 0; padding: .1em 0 .1em .2em; }
-details.rx-tog > summary { cursor: pointer; font-weight: 600; text-indent: 0; }
-details.rx-tog > .rx-tg-b { padding-left: 1.2em; border-left: 2px solid color-mix(in srgb, var(--ln) 80%, transparent); margin-left: .35em; }
+details.rx-tog {
+  margin: 0.4em 0;
+  padding: 0.1em 0 0.1em 0.2em;
+}
+details.rx-tog > summary {
+  cursor: pointer;
+  font-weight: 600;
+  text-indent: 0;
+}
+details.rx-tog > .rx-tg-b {
+  padding-left: 1.2em;
+  border-left: 2px solid color-mix(in srgb, var(--ln) 80%, transparent);
+  margin-left: 0.35em;
+}
 .rx-call {
-  position: relative; margin: .6em 0; padding: .5em .8em .5em 2.4em; border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent);
-  border-radius: var(--r-sm, 6px); background: color-mix(in srgb, var(--ac) 8%, transparent);
+  position: relative;
+  margin: 0.6em 0;
+  padding: 0.5em 0.8em 0.5em 2.4em;
+  border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent);
+  border-radius: var(--r-sm, 6px);
+  background: color-mix(in srgb, var(--ac) 8%, transparent);
 }
 .rx-call::before {
-  content: '!'; position: absolute; left: .7em; top: .55em; width: 1.2em; height: 1.2em; border-radius: 50%;
-  background: var(--ac); color: var(--on-ac, var(--bg)); font: 700 .85em/1.4 var(--font-ui, sans-serif); text-align: center;
+  content: '!';
+  position: absolute;
+  left: 0.7em;
+  top: 0.55em;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--on-ac, var(--bg));
+  font: 700 0.85em/1.4 var(--font-ui, sans-serif);
+  text-align: center;
 }
-.rx-call p { text-indent: 0; margin: .2em 0; }
-.rx-at { color: var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent); border-radius: 4px; padding: 0 .2em; cursor: pointer; white-space: nowrap; }
-.rx hr, .rx-view hr, .lr-v hr { border: 0; border-top: 1px solid var(--ln); margin: 1em 0; }
+.rx-call p {
+  text-indent: 0;
+  margin: 0.2em 0;
+}
+.rx-at {
+  color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 12%, transparent);
+  border-radius: 4px;
+  padding: 0 0.2em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rx hr,
+.rx-view hr,
+.lr-v hr {
+  border: 0;
+  border-top: 1px solid var(--ln);
+  margin: 1em 0;
+}
 
 /* меню «/», «@» и правой кнопки */
 .rx-menu {
-  position: fixed; z-index: 90; min-width: 220px; max-width: 320px; max-height: 320px; overflow: auto; padding: 4px;
-  background: var(--pan, var(--bg)); border: 1px solid var(--ln); border-radius: var(--r-md, 8px);
+  position: fixed;
+  z-index: 90;
+  min-width: 220px;
+  max-width: 320px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--pan, var(--bg));
+  border: 1px solid var(--ln);
+  border-radius: var(--r-md, 8px);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 40%, transparent);
 }
 .rx-menu .rx-mi {
-  display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: .35em .6em; border: 0; border-radius: 6px;
-  background: none; color: var(--tx); text-align: left; cursor: pointer; font: inherit; font-family: var(--font-ui, inherit);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0.35em 0.6em;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--font-ui, inherit);
 }
-.rx-menu .rx-mi small { color: var(--mu); font-size: .82em; }
-.rx-menu .rx-mi.on, .rx-menu .rx-mi:hover { background: color-mix(in srgb, var(--ac) 16%, transparent); }
-.rx-bar { flex-wrap: wrap; }
-.rx-hint { margin: .2em 0 .4em; }
+.rx-menu .rx-mi small {
+  color: var(--mu);
+  font-size: 0.82em;
+}
+.rx-menu .rx-mi.on,
+.rx-menu .rx-mi:hover {
+  background: color-mix(in srgb, var(--ac) 16%, transparent);
+}
+.rx-bar {
+  flex-wrap: wrap;
+}
+.rx-hint {
+  margin: 0.2em 0 0.4em;
+}
 
 /* журнал игрока: текст записи — редактор вместо поля */
-.jpage .rx.jtx, .jstep .rx.jtx {
-  min-height: 4.5em; padding: .4em .55em; border: 1px solid var(--ln); border-radius: var(--r-sm, 6px); background: var(--bg);
-  font-family: var(--body, inherit); line-height: 1.5; outline: none; overflow-wrap: anywhere;
+.jpage .rx.jtx,
+.jstep .rx.jtx {
+  min-height: 4.5em;
+  padding: 0.4em 0.55em;
+  border: 1px solid var(--ln);
+  border-radius: var(--r-sm, 6px);
+  background: var(--bg);
+  font-family: var(--body, inherit);
+  line-height: 1.5;
+  outline: none;
+  overflow-wrap: anywhere;
 }
-.jpage .rx.jtx:focus, .jstep .rx.jtx:focus { border-color: var(--ac); }
-.jpage .rx.jtx:empty::before, .jstep .rx.jtx:empty::before { content: attr(data-ph); color: var(--mu); }
-.jpage .rx-bar, .jstep .rx-bar { display: none; margin: .2em 0; }
-.jpage:focus-within > .rx-bar, .jstep:focus-within > .rx-bar { display: flex; }
-.gms-b .rx.gms-ed { min-height: 9em; padding: .45em .6em; border: 1px solid var(--ln); border-radius: var(--r-sm, 6px); background: var(--bg); outline: none; line-height: 1.5; }
-.gms-b .rx.gms-ed:focus { border-color: var(--ac); }
-.gms-b .rx.gms-ed:empty::before { content: attr(data-ph); color: var(--mu); }
+.jpage .rx.jtx:focus,
+.jstep .rx.jtx:focus {
+  border-color: var(--ac);
+}
+.jpage .rx.jtx:empty::before,
+.jstep .rx.jtx:empty::before {
+  content: attr(data-ph);
+  color: var(--mu);
+}
+.jpage .rx-bar,
+.jstep .rx-bar {
+  display: none;
+  margin: 0.2em 0;
+}
+.jpage:focus-within > .rx-bar,
+.jstep:focus-within > .rx-bar {
+  display: flex;
+}
+.gms-b .rx.gms-ed {
+  min-height: 9em;
+  padding: 0.45em 0.6em;
+  border: 1px solid var(--ln);
+  border-radius: var(--r-sm, 6px);
+  background: var(--bg);
+  outline: none;
+  line-height: 1.5;
+}
+.gms-b .rx.gms-ed:focus {
+  border-color: var(--ac);
+}
+.gms-b .rx.gms-ed:empty::before {
+  content: attr(data-ph);
+  color: var(--mu);
+}
+
+/* Лор 0.046: «+» у ветки, зоны перетаскивания, таблица страниц, вложения */
+.lr-tree li[data-pdrag] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.lr-tree li > button.lr-add {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  justify-content: center;
+  color: var(--mu);
+  opacity: 0;
+}
+.lr-tree li:hover > .lr-add,
+.lr-tree li > .lr-add:focus-visible,
+.lr-tree li.on > .lr-add {
+  opacity: 1;
+}
+.lr-tree li > .lr-add:hover {
+  color: var(--ac);
+  background: var(--pan);
+}
+@media (hover: none), (max-width: 760px) {
+  .lr-tree li > button.lr-add {
+    opacity: 1;
+  }
+}
+.lr-tree li.drop-up {
+  box-shadow: inset 0 2px 0 var(--ac);
+}
+.lr-tree li.drop-dn {
+  box-shadow: inset 0 -2px 0 var(--ac);
+}
+.lr-tree li.drop-in > button:first-child {
+  outline: 2px dashed var(--ac);
+  outline-offset: -2px;
+}
+.lr-tf {
+  margin-bottom: 0.5rem;
+}
+.lr-tblw {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.rx-tbl.lr-tbl {
+  width: 100%;
+  min-width: 34rem;
+}
+.lr-tbl th button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+.lr-tbl th button:hover {
+  color: var(--ac);
+}
+.lr-tbl td input,
+.lr-tbl td select {
+  width: 100%;
+  min-width: 6rem;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.15rem 0.25rem;
+  border-radius: var(--r-sm);
+}
+.lr-tbl td input:hover,
+.lr-tbl td input:focus,
+.lr-tbl td select:focus {
+  border-color: var(--ln);
+  background: var(--bg);
+}
+.lr-files-l {
+  list-style: none;
+  padding: 0;
+  margin: 0.3rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.lr-files-l li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.lr-files-l li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

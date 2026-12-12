@@ -30,7 +30,8 @@ function playersBook(B, sh, pcs = []) {
   const out = { id: B.id, name: B.name, kind: 'campaign', desc: B.desc || '', cats: [...(B.cats || [])], pages: [] };
   if (B.sys) out.sys = B.sys;
   if (sh.lore) {
-    const ok = new Set((B.pages || []).filter(p => !p.gm).map(p => p.id));
+    // записки партии (поле own) идут игрокам своим путем, каждому — видимые ему (party-notes.js, net-main.js)
+    const ok = new Set((B.pages || []).filter(p => !p.gm && !p.own).map(p => p.id));
     out.pages = (B.pages || [])
       .filter(p => ok.has(p.id))
       .map(p => ({

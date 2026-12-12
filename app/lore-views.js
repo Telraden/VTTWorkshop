@@ -4,6 +4,21 @@ import { Secrets } from './lore-secrets.js';
 import { RichEdit } from './rich-edit.js';
 // Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+// вложения страницы (0.046): p.files = [{ n — имя файла, ref — vttfile://f/<имя>, size }]
+const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ');
+const filesHTML = (p, edit) =>
+  (p.files || []).length
+    ? HTM`<h4 class="lr-grp">Вложения</h4><ul class="lr-files-l">${p.files
+        .map(
+          (f, i) =>
+            HTM`<li><button type="button" class="btn ghost sm" data-lfopen="${esc(f.ref)}" title="Открыть программой Windows">${icon('u-file')}${esc(f.n)}</button> <small class="muted">${kb(Number(f.size) || 0)}</small>${
+              edit
+                ? `<button type="button" class="x" data-lfdel="${i}" title="Убрать вложение" aria-label="Убрать вложение ${esc(f.n)}">${icon('close')}</button>`
+                : ''
+            }</li>`
+        )
+        .join('')}</ul>`
+    : '';
 function makeViews(X) {
   const pageHTML = (b, p, chars) => {
     const bl = X.backlinks(b, p);
@@ -46,7 +61,10 @@ function makeViews(X) {
         })()}\
         </select>\
         </label><label class="chk"><input type="checkbox" data-lf="gm"${p.gm ? ' checked' : ''}><span>Только ведущему</span>\
-        </label></div>
+        </label><label class="f">Шаблон<select data-ltpl="1"><option value="">— вставить шаблон —</option>${Object.entries(X.TPL)
+          .map(([k, v]) => `<option value="std:${k}">${esc(v[0])}</option>`)
+          .join('')}${(b.tpls || []).map(t => `<option value="my:${t.id}">${esc(t.name)} (свой)</option>`).join('')}</select>\
+        </label><button type="button" class="btn ghost sm lr-tpls" data-ltplsave="1" title="Текст этой страницы станет шаблоном книги">${icon('copy')}Сохранить как шаблон</button></div>
       <div class="tx-tools">${[
         ['bold', 'Ж'],
         ['italic', 'К'],
@@ -62,8 +80,9 @@ function makeViews(X) {
         .join('')}${RichEdit.btns()}</div>
       \
         <div class="lr-ed tx-ed rx" data-rx="sec img link at" data-rx-book="${esc(b.id)}" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
-      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац, ячейку таблицы или пункт списка от игроков. ${RichEdit.HINT} «@» — упоминание персонажа, сцены или страницы.</p>
+      ${filesHTML(p, true)}<p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац, ячейку таблицы или пункт списка от игроков. ${RichEdit.HINT} «@» — упоминание персонажа, сцены или страницы.</p>
       <div class="row gap">\
+        <button type="button" class="btn ghost sm" data-lfadd="1" title="Документ, таблица, PDF: копия ляжет в папку данных приложения">${icon('import')}Прикрепить файл</button>\
         <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''
         }\
@@ -124,7 +143,7 @@ function makeViews(X) {
           ? ''
           : '<p class="muted">На странице пока нет текста. Нажми «Править», чтобы написать его.</p>')
       }</div>
-      ${(() => {
+      ${filesHTML(p, false)}${(() => {
         const ch = b.pages
           .filter(x => x.parent === p.id)
           .sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9) || x.title.localeCompare(y.title, 'ru'));

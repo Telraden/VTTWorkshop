@@ -12,7 +12,7 @@ const safeName = n =>
   String(n || 'файл')
     .replace(/[\\/:*?"<>|]+/g, '_')
     .trim() || 'файл';
-let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR, AUDIODIR, HIST;
+let DATA, CHARS, USYS, FRAG, TPLS, BAK, IMGDIR, AUDIODIR, HIST, FILEDIR;
 // Куда сохранять файлы на компьютере: корень (по умолчанию «Документы\VTT Workshop»), внутри — папка кампании
 // (без кампании — «Общее»), внутри — папка по виду файла и группы из приложения (папки персонажей, сцен, токенов).
 // where: { camp, kind, sub: [папки] } приходит из окна (app/save-dirs.js). Выключено в настройках — окно Windows как раньше.
@@ -77,9 +77,11 @@ function ensureDirs() {
   BAK = path.join(DATA, 'backups');
   IMGDIR = path.join(DATA, 'images');
   AUDIODIR = path.join(DATA, 'audio');
+  // вложения страниц лора (0.046): документы, таблицы, PDF — копии под именем-хешем, в данных ссылка vttfile://f/<имя>
+  FILEDIR = path.join(DATA, 'files');
   // история версий персонажей: по файлу на персонажа, в резервную копию не входит
   HIST = path.join(DATA, 'history');
-  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR, AUDIODIR, HIST]) fs.mkdirSync(d, { recursive: true });
+  for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR, AUDIODIR, HIST, FILEDIR]) fs.mkdirSync(d, { recursive: true });
 }
 
 // Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
@@ -317,6 +319,52 @@ function listSystems() {
 // резервная копия: все персонажи, свои шаблоны и фрагменты одним файлом
 // ссылки на звук в данных: vttaudio://a/<имя>
 const AUD_REF_RE = /vttaudio:\/\/a\/([a-f0-9]{20}\.[a-z0-9]+)/g;
+// вложения страниц: vttfile://f/<имя>; открываются только файлы из этого списка видов (без программ и скриптов)
+const FILE_REF_RE = /vttfile:\/\/f\/([a-f0-9]{20}\.[a-z0-9]{1,8})/g,
+  FILE_RE = /^[a-f0-9]{20}\.[a-z0-9]{1,8}$/,
+  FILE_EXT = [
+    'pdf',
+    'txt',
+    'md',
+    'rtf',
+    'doc',
+    'docx',
+    'odt',
+    'xls',
+    'xlsx',
+    'ods',
+    'csv',
+    'ppt',
+    'pptx',
+    'odp',
+    'png',
+    'jpg',
+    'jpeg',
+    'webp',
+    'gif',
+    'mp3',
+    'ogg',
+    'wav',
+    'zip',
+    '7z',
+    'epub',
+  ],
+  FILE_MAX = 64 * 1024 * 1024;
+function fileKeep(p) {
+  try {
+    const ext = path.extname(p).slice(1).toLowerCase();
+    if (!FILE_EXT.includes(ext)) return { err: 'вид файла не подходит: ' + path.basename(p) };
+    const size = fs.statSync(p).size;
+    if (size > FILE_MAX) return { err: 'файл больше 64 МБ: ' + path.basename(p) };
+    const buf = fs.readFileSync(p),
+      name = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20) + '.' + ext,
+      to = path.join(FILEDIR, name);
+    if (!fs.existsSync(to)) wfile(to, buf);
+    return { n: path.basename(p), ref: 'vttfile://f/' + name, size };
+  } catch (e) {
+    return { err: 'не получилось скопировать: ' + path.basename(p) };
+  }
+}
 // withAudio — ручная копия: звуки, на которые есть ссылки, едут внутри (ежедневная автокопия — без них, чтобы не раздувалась)
 function backupData(withAudio = false) {
   const rd = dir =>
@@ -346,6 +394,13 @@ function backupData(withAudio = false) {
     for (const n of names) {
       const p = path.join(AUDIODIR, n);
       if (fs.existsSync(p)) out.audio[n] = fs.readFileSync(p).toString('base64');
+    }
+    // вложения страниц лора — тоже внутри ручной копии
+    const fn = new Set([...JSON.stringify(out.store).matchAll(FILE_REF_RE)].map(m => m[1]));
+    out.files = {};
+    for (const n of fn) {
+      const p = path.join(FILEDIR, n);
+      if (fs.existsSync(p)) out.files[n] = fs.readFileSync(p).toString('base64');
     }
   }
   return out;
@@ -895,6 +950,23 @@ app.whenReady().then(() => {
     if (r.canceled) return [];
     return r.filePaths.map(audioKeep).filter(Boolean);
   });
+  // вложения страниц лора: выбрать файлы (копии в userData/files) и открыть вложение программой Windows
+  ipcMain.handle('file:add', async e => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      filters: [{ name: 'Документы, таблицы, картинки, архивы', extensions: FILE_EXT }],
+      properties: ['openFile', 'multiSelections'],
+    });
+    if (r.canceled) return [];
+    return r.filePaths.map(fileKeep);
+  });
+  ipcMain.handle('file:open', async (e, ref) => {
+    const name = path.basename(String(ref || ''));
+    if (!FILE_RE.test(name) || !FILE_EXT.includes(name.split('.').pop())) return 'неверная ссылка';
+    const p = path.join(FILEDIR, name);
+    if (!fs.existsSync(p)) return 'файла нет в папке данных';
+    if (TEST_SAVE) return '';
+    return shell.openPath(p);
+  });
   ipcMain.handle('audio:delete', (e, src) => {
     const name = path.basename(String(src || ''));
     if (!AUD_RE.test(name)) return false;
@@ -1011,6 +1083,9 @@ app.whenReady().then(() => {
     for (const [n, b64] of Object.entries(j.audio || {}))
       if (/^[a-f0-9]{20}\.[a-z0-9]+$/.test(n) && !fs.existsSync(path.join(AUDIODIR, n)))
         wfile(path.join(AUDIODIR, n), Buffer.from(b64, 'base64'));
+    for (const [n, b64] of Object.entries(j.files || {}))
+      if (FILE_RE.test(n) && FILE_EXT.includes(n.split('.').pop()) && !fs.existsSync(path.join(FILEDIR, n)))
+        wfile(path.join(FILEDIR, n), Buffer.from(String(b64), 'base64'));
     // такой шаблон уже есть — остается свой, если только копия не новее (по полю updated; без него — свой)
     for (const t of j.templates || []) {
       if (!t || !t.id) continue;

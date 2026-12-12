@@ -70,6 +70,8 @@ const Lore = (() => {
     // граф ссылок вместо страницы и его фильтр: книга ('' — эта, '*' — все), тип страницы, метка
     graph: false,
     gf: { book: '', type: '', tag: '', near: false },
+    // таблица страниц (0.046): тип, метка, столбец сортировки и направление
+    tbl: { on: false, type: '', tag: '', sort: 'title', dir: 1 },
   };
   // типы страниц (по мотивам Monk's Enhanced Journal): подпись в списке, фильтр, свои поля у типа
   const PT = {
@@ -81,6 +83,23 @@ const Lore = (() => {
     enc: ['Встреча', ['Противники', 'Местность', 'Добыча']],
     shop: ['Лавка', ['Хозяин', 'Товары', 'Цены']],
     loot: ['Добыча', ['Где лежит', 'Что внутри', 'Кому досталось']],
+    sess: ['Сессия', ['Номер', 'Дата в игре']],
+  };
+  // шаблоны страниц (0.046): готовый текст-скелет. Ключ — тип страницы, у которого шаблон подставляется сам
+  // (страница без текста), [название, html]. Секрет в шаблоне — метка data-secret="new" (получает свой id при вставке)
+  const TPL = {
+    person: [
+      'НИП',
+      '<h2>Внешность</h2><p><br></p><h2>Манера речи</h2><p><br></p><h2>Чего хочет</h2><p><br></p><h2>Что знает</h2><p><br></p><h2>Секрет</h2><div class="lr-sec" data-secret="new"><p>Что НИП скрывает от героев</p></div>',
+    ],
+    place: [
+      'Локация',
+      '<h2>Первое впечатление</h2><p><br></p><h2>Кто здесь</h2><p><br></p><h2>Что можно найти</h2><p><br></p><h2>Выходы</h2><p><br></p>',
+    ],
+    sess: [
+      'Сессия',
+      '<h2>План</h2><p><br></p><h2>Сцены</h2><ul class="rx-chk"><li data-chk="0">Сцена 1</li><li data-chk="0">Сцена 2</li><li data-chk="0">Сцена 3</li></ul><h2>Заготовки</h2><ul><li>Имена, улики, случайные встречи</li></ul><h2>Итоги</h2><p><br></p>',
+    ],
   };
   // чистим разметку страниц и итогов сессий: книга могла прийти из чужого файла
   const scrub = b => {
@@ -346,13 +365,15 @@ const Lore = (() => {
     });
   }
   const backlinks = (b, p) => {
-    const k = '[[' + p.title.toLowerCase();
+    const k = '[[' + p.title.toLowerCase(),
+      // упоминание «@страница» (rich-edit.js): data-at="p:<книга>/<страница>"
+      at = `data-at="p:${b.id}/${p.id}"`.toLowerCase();
     return b.pages.filter(x => {
       // ссылка из секрета тоже считается: ведущий видит все
       const c = txtOf(x);
       if (c.e === undefined) c.e = Secrets.expand(x, 'edit').toLowerCase();
       const h = c.e;
-      return x !== p && (h.includes(k + ']]') || h.includes(k + '|'));
+      return x !== p && (h.includes(k + ']]') || h.includes(k + '|') || h.includes(at));
     });
   };
 
@@ -550,7 +571,7 @@ const Lore = (() => {
           ${x.img ? `<img src="${x.img}" alt="">` : ''}<span>\
           <b>${esc(x.title)}</b><small>${x.ptype && PT[x.ptype] ? esc(PT[x.ptype][0]) + ' · ' : ''}${(b.marks || []).includes(x.id) ? '★ ' : ''}${esc(x.cat)}${x.gm ? ' · ведущему' : ''}\
           ${ch.length ? ' · ' + ch.length + ' влож.' : ''}</small>\
-          </span></button></li>${
+          </span></button><button type="button" class="lr-add" data-lnpin="${x.id}" title="Новая страница внутри «${esc(x.title)}»" aria-label="Новая страница внутри «${esc(x.title)}»">+</button></li>${
             open
               ? ch
                   .sort(sorter)
@@ -566,10 +587,11 @@ const Lore = (() => {
         : childrenOf('')
             .map(x => row(x, 0))
             .join('');
-      root.innerHTML = HTM`<div class="lr lr3${p || st.graph ? ' lr-open' : ''}">
+      root.innerHTML = HTM`<div class="lr lr3${p || st.graph || st.tbl.on ? ' lr-open' : ''}">
         <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку миров и кампаний">← Библиотека</button>\
         <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
         <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Связи страниц: страницы узлами, [[ссылки]] линиями">${icon('u-lore-graph')}Связи</button>\
+        <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}" title="Страницы раздела таблицей: поля типа, метки, дата правки; сортировка, фильтр, правка в ячейке">${icon('u-table')}Таблица</button>\
         <nav class="lr-tabs" aria-label="Разделы">\
         <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
           .map(
@@ -622,8 +644,8 @@ const Lore = (() => {
         <ul class="lr-list">${list || '<li class="muted">Страниц нет. Создай первую или поменяй поиск.</li>'}</ul>\
         </aside>
         <section class="lr-m blk">${
-          p || st.graph ? '<button type="button" class="btn ghost sm lr-back" data-lback="1">← Список страниц</button>' : ''
-        }${st.graph ? LG.html(b) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
+          p || st.graph || st.tbl.on ? '<button type="button" class="btn ghost sm lr-back" data-lback="1">← Список страниц</button>' : ''
+        }${st.graph ? LG.html(b) : st.tbl.on && !(p && st.edit) ? tableHTML(b, M) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
       if (st.graph) LG.mount($('.lg-box', root), b);
       else if (p && st.edit) {
         const ed = $('.lr-ed', root);
@@ -633,6 +655,58 @@ const Lore = (() => {
           persist();
         };
       }
+    };
+    // таблица страниц (как база данных Notion): строки — страницы раздела (и поиска), столбцы — поля типа, метки, дата
+    const tableHTML = (b, M) => {
+      const T = st.tbl,
+        rows = M.filter(x => (!T.type || (x.ptype || '') === T.type) && (!T.tag || (x.tags || []).includes(T.tag))),
+        tags = [...new Set(M.flatMap(x => x.tags || []))].sort((x, y) => x.localeCompare(y, 'ru')),
+        F = T.type ? (PT[T.type] || PT[''])[1] : [],
+        val = (x, k) =>
+          k === 'title'
+            ? x.title || ''
+            : k === 'type'
+              ? (PT[x.ptype || ''] || PT[''])[0]
+              : k === 'tags'
+                ? (x.tags || []).join(', ')
+                : k === 'upd'
+                  ? x.updated || ''
+                  : ((x.pf || {})[x.ptype || ''] || [])[Number(k.slice(1))] || '';
+      rows.sort((x, y) => T.dir * String(val(x, T.sort)).localeCompare(String(val(y, T.sort)), 'ru', { numeric: true }));
+      const cols = [
+        ['title', 'Название'],
+        ...(T.type ? [] : [['type', 'Тип']]),
+        ...F.map((f, i) => ['f' + i, f]),
+        ['tags', 'Метки'],
+        ['upd', 'Изменено'],
+      ];
+      const th = ([k, n]) =>
+        `<th scope="col" aria-sort="${T.sort === k ? (T.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ltsort="${k}" title="Сортировать">${esc(n)}${T.sort === k ? (T.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
+      const td = (x, [k]) =>
+        k === 'title'
+          ? `<td><a href="#" class="lk" data-lp2="${x.id}">${esc(x.title || 'Без названия')}</a>${x.gm ? ' <small class="muted">ведущему</small>' : ''}</td>`
+          : k === 'type'
+            ? `<td>${esc(val(x, k))}</td>`
+            : k === 'upd'
+              ? `<td class="small muted">${x.updated && !isNaN(new Date(x.updated)) ? new Date(x.updated).toLocaleDateString('ru-RU') : '—'}</td>`
+              : k === 'tags'
+                ? `<td><input data-ltg="${x.id}" value="${esc(val(x, k))}" aria-label="Метки: ${esc(x.title)}"></td>`
+                : `<td><input data-ltf="${x.id}|${k.slice(1)}" value="${esc(val(x, k))}" aria-label="${esc(F[Number(k.slice(1))])}: ${esc(x.title)}"></td>`;
+      return HTM`<div class="lr-h"><h2>Таблица страниц${st.cat ? ': ' + esc(catRu(st.cat)) : ''}</h2></div>\
+        <div class="row gap wrap lr-tf"><label class="f">Тип<select data-ltt="type"><option value="">все типы</option>${Object.entries(PT)
+          .map(([k, v]) => `<option value="${k || '-'}"${T.type === k && T.type ? ' selected' : ''}>${esc(v[0])}</option>`)
+          .join('')}</select></label><label class="f">Метка<select data-ltt="tag"><option value="">все</option>${tags
+          .map(t => `<option${T.tag === t ? ' selected' : ''}>${esc(t)}</option>`)
+          .join(
+            ''
+          )}</select></label><span class="muted small">Строк: ${rows.length}. Поля можно править прямо в ячейке; щелчок по заголовку — сортировка.</span></div>\
+        ${
+          rows.length
+            ? `<div class="lr-tblw"><table class="rx-tbl lr-tbl"><thead><tr>${cols.map(th).join('')}</tr></thead><tbody>${rows
+                .map(x => `<tr data-ltr="${x.id}">${cols.map(c => td(x, c)).join('')}</tr>`)
+                .join('')}</tbody></table></div>`
+            : '<p class="muted">Таких страниц нет. Поменяй тип, метку, раздел или поиск.</p>'
+        }`;
     };
     // Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании) — в lore-views.js
     const $Views = {
@@ -666,6 +740,9 @@ const Lore = (() => {
       get st() {
         return st;
       },
+      get TPL() {
+        return TPL;
+      },
     };
     const { pageHTML, bookHTML } = makeViews($Views);
     // страница другой книги (из графа): переключить книгу и открыть
@@ -695,6 +772,7 @@ const Lore = (() => {
       st.page = pg ? pg.id : null;
       st.edit = edit;
       st.graph = false;
+      if (pg) st.tbl.on = false;
       if (pg && !nohist) {
         st.hist = (st.hist || []).slice(0, (st.hi ?? -1) + 1);
         if (st.hist[st.hist.length - 1] !== pg.id) st.hist.push(pg.id);
@@ -769,6 +847,12 @@ const Lore = (() => {
       },
       get lastOf() {
         return lastOf;
+      },
+      get PT() {
+        return PT;
+      },
+      get TPL() {
+        return TPL;
       },
     };
     const {} = makeEvents($Events);

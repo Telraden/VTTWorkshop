@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('api', {
   // звук ведущего: файлы в userData/audio, ссылка vttaudio://a/<имя> годится для <audio> как есть
   audioPick: inv('audio:pick'),
   audioDelete: inv('audio:delete'),
+  // вложения страниц лора: [{ n, ref, size } | { err }]; открыть — '' или текст ошибки
+  fileAdd: inv('file:add'),
+  fileOpen: inv('file:open'),
   audioUrl: async src => src,
   printPdf: inv('print:pdf'),
   printPaper: inv('print:paper'),
@@ -98,6 +101,8 @@ contextBridge.exposeInMainWorld('api', {
   netMove: m => ipcRenderer.send('net:move', m),
   netMark: m => ipcRenderer.send('net:mark', m),
   netLore: b => ipcRenderer.send('net:lore', b),
+  // записки партии кампании для игроков (app/party-notes.js)
+  netNotes: L => ipcRenderer.send('net:notes', L),
   netTableLast: inv('net:tableLast'),
   netPatch: m => ipcRenderer.send('net:patch', m),
   netTurn: m => ipcRenderer.send('net:turn', m),

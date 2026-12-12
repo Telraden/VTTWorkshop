@@ -94,6 +94,11 @@ function makeEvents(X) {
     }
     // узкий экран: от страницы обратно к списку
     if (e.target.closest('[data-lback]')) return X.go(null);
+    const lp2 = e.target.closest('[data-lp2]');
+    if (lp2) {
+      e.preventDefault();
+      return X.go(X.book().pages.find(x => x.id === lp2.dataset.lp2));
+    }
     const a = e.target.closest('[data-lk]');
     if (a) {
       e.preventDefault();
@@ -176,6 +181,53 @@ function makeEvents(X) {
       }
     }
     if (t.dataset.lp) return X.go(b.pages.find(x => x.id === t.dataset.lp));
+    if (t.dataset.ltbl) {
+      X.st.tbl.on = t.dataset.ltbl === '1';
+      if (X.st.tbl.on) ((X.st.graph = false), (X.st.edit = false));
+      return X.draw();
+    }
+    if (t.dataset.ltsort) {
+      const k = t.dataset.ltsort;
+      X.st.tbl.dir = X.st.tbl.sort === k ? -X.st.tbl.dir : 1;
+      X.st.tbl.sort = k;
+      return X.draw();
+    }
+    if (t.dataset.ltplsave && p) {
+      const ed = $('.lr-ed', X.root),
+        name = await askText('Название шаблона', p.title || 'Шаблон');
+      if (!name) return;
+      if (ed) Secrets.store(p, ed);
+      (b.tpls = b.tpls || []).push({ id: uid(), name, ptype: p.ptype || '', html: Secrets.expand(p, 'edit') });
+      X.persist();
+      toast(`Шаблон «${name}» сохранен: он в списке «Шаблон» у страниц этой книги`);
+      return X.draw();
+    }
+    if (t.dataset.lfadd && p) {
+      if (!api.fileAdd) return toast('Вложения работают в приложении для Windows', 'bad');
+      const L = (await api.fileAdd()) || [],
+        ok = L.filter(f => f && f.ref),
+        bad = L.filter(f => f && f.err);
+      if (ok.length) {
+        p.files = [...(p.files || []), ...ok.map(f => ({ n: String(f.n || 'файл'), ref: f.ref, size: Number(f.size) || 0 }))];
+        p.updated = new Date().toISOString();
+        X.persist();
+        X.draw();
+      }
+      if (bad.length) toast('Не прикреплено: ' + bad.map(f => f.err).join('; '), 'bad');
+      return;
+    }
+    if (t.dataset.lfdel && p) {
+      (p.files || []).splice(Number(t.dataset.lfdel), 1);
+      if (!p.files.length) delete p.files;
+      X.persist();
+      return X.draw();
+    }
+    if (t.dataset.lfopen) {
+      if (!api.fileOpen) return toast('Вложения открываются в приложении для Windows', 'bad');
+      const r = await api.fileOpen(t.dataset.lfopen);
+      if (r) toast('Не открылось: ' + r, 'bad');
+      return;
+    }
     if (t.dataset.lnp) return X.go(X.newPage(b), true);
     if (t.dataset.lnpin) {
       const par = b.pages.find(x => x.id === t.dataset.lnpin);
@@ -442,6 +494,25 @@ function makeEvents(X) {
         .join('\n')
     );
   }
+  // вставить шаблон: в пустую страницу — вместо текста, иначе (после вопроса) в конец; секреты шаблона получают свои id
+  async function tplApply(b, p, v) {
+    const [kind, id] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)],
+      T = kind === 'std' ? X.TPL[id] && { name: X.TPL[id][0], html: X.TPL[id][1], ptype: id } : (b.tpls || []).find(x => x.id === id);
+    const ed = $('.lr-ed', X.root);
+    if (!T || !ed) return;
+    const empty = !ed.textContent.trim() && !ed.querySelector('img,table');
+    if (!empty && !(await askOk(`Добавить шаблон «${T.name}» в конец страницы?`, 'Добавить'))) return;
+    const d = document.createElement('div');
+    d.innerHTML = T.html;
+    d.querySelectorAll('[data-secret]').forEach(el => (el.dataset.secret = uid()));
+    if (empty) ed.innerHTML = d.innerHTML;
+    else ed.insertAdjacentHTML('beforeend', d.innerHTML);
+    if (T.ptype && !p.ptype && X.PT[T.ptype]) p.ptype = T.ptype;
+    Secrets.store(p, ed);
+    p.updated = new Date().toISOString();
+    X.persist();
+    X.draw();
+  }
   // страница (и ее вложенные, если ветка): заголовок страницы — «#», вложенные — уровнем ниже
   function mdBranch(b, p, deep) {
     const out = [],
@@ -491,19 +562,35 @@ function makeEvents(X) {
     if (bd) e.dataTransfer.setData('text/plain', 'b:' + bd.dataset.bdrag);
     else if (pd) e.dataTransfer.setData('text/plain', 'p:' + pd.dataset.pdrag);
   };
+  // строка дерева: верхняя четверть — поставить выше, нижняя — ниже, середина — вложить внутрь
+  const zoneOf = (li, e) => {
+    const r = li.getBoundingClientRect(),
+      y = (e.clientY - r.top) / Math.max(1, r.height);
+    return y < 0.25 ? 'up' : y > 0.75 ? 'dn' : 'in';
+  };
   X.root.ondragover = e => {
-    if (e.target.closest('[data-bdrop],[data-cdrop],[data-pdrag]')) {
-      e.preventDefault();
-      e.target.closest('[data-bdrop],[data-cdrop],[data-pdrag]').classList.add('dropto');
+    const z = e.target.closest('[data-bdrop],[data-cdrop],[data-pdrag]');
+    if (!z) return;
+    e.preventDefault();
+    z.classList.add('dropto');
+    if (z.dataset.pdrag) {
+      const k = zoneOf(z, e);
+      z.classList.toggle('drop-up', k === 'up');
+      z.classList.toggle('drop-dn', k === 'dn');
+      z.classList.toggle('drop-in', k === 'in');
     }
   };
   X.root.ondragleave = e => {
     const z = e.target.closest('.dropto');
-    if (z) z.classList.remove('dropto');
+    if (z && !z.contains(e.relatedTarget)) z.classList.remove('dropto', 'drop-up', 'drop-dn', 'drop-in');
   };
   X.root.ondrop = e => {
     const v = e.dataTransfer.getData('text/plain') || '';
-    $$('.dropto', X.root).forEach(x => x.classList.remove('dropto'));
+    const zone = (() => {
+      const li = e.target.closest('[data-pdrag]');
+      return li ? zoneOf(li, e) : '';
+    })();
+    $$('.dropto', X.root).forEach(x => x.classList.remove('dropto', 'drop-up', 'drop-dn', 'drop-in'));
     const b = X.book();
     const bz = e.target.closest('[data-bdrop]'),
       cz = e.target.closest('[data-cdrop]'),
@@ -534,6 +621,25 @@ function makeEvents(X) {
       }
       if (pz && pz.dataset.pdrag !== pg.id) {
         const tg = b.pages.find(x => x.id === pz.dataset.pdrag);
+        // страницу нельзя вложить в свою же ветку
+        const inside = (() => {
+          const seen = new Set();
+          for (let x = tg; x && x.parent && !seen.has(x.id); x = b.pages.find(y => y.id === x.parent)) {
+            seen.add(x.id);
+            if (x.parent === pg.id) return true;
+          }
+          return false;
+        })();
+        if (inside) return toast('Страницу нельзя вложить в ее же вложенную страницу', 'bad');
+        if (zone === 'in') {
+          pg.parent = tg.id;
+          X.st.fold.delete(tg.id);
+          const n = b.pages.filter(x => x.parent === tg.id && x !== pg).length;
+          pg.order = n;
+          X.persist();
+          toast(`«${pg.title}» теперь внутри «${tg.title}»`);
+          return X.draw();
+        }
         if (X.st.sort !== 'manual') {
           X.st.sort = 'manual';
         }
@@ -545,7 +651,7 @@ function makeEvents(X) {
           if (tg.parent) pg.parent = tg.parent;
           else delete pg.parent;
         }
-        L.splice(L.indexOf(tg), 0, pg);
+        L.splice(L.indexOf(tg) + (zone === 'dn' ? 1 : 0), 0, pg);
         L.forEach((x, k) => (x.order = k));
         X.persist();
         return X.draw();
@@ -572,6 +678,38 @@ function makeEvents(X) {
         }
       }, 200);
       return;
+    }
+    if (t.dataset.ltt && e.type === 'change') {
+      X.st.tbl[t.dataset.ltt] = t.value === '-' ? '' : t.value;
+      if (t.dataset.ltt === 'type') X.st.tbl.sort = X.st.tbl.sort.startsWith('f') ? 'title' : X.st.tbl.sort;
+      return X.draw();
+    }
+    if (t.dataset.ltf && b) {
+      const [pid, i] = t.dataset.ltf.split('|'),
+        x = b.pages.find(y => y.id === pid);
+      if (!x) return;
+      x.pf = x.pf || {};
+      const a = (x.pf[x.ptype || ''] = x.pf[x.ptype || ''] || []);
+      a[Number(i)] = t.value;
+      x.updated = new Date().toISOString();
+      return X.persist();
+    }
+    if (t.dataset.ltg && b) {
+      const x = b.pages.find(y => y.id === t.dataset.ltg);
+      if (!x) return;
+      x.tags = t.value
+        .split(',')
+        .map(v => v.trim())
+        .filter(Boolean);
+      x.updated = new Date().toISOString();
+      X.persist();
+      if (e.type === 'change') X.draw();
+      return;
+    }
+    if (t.dataset.ltpl && p && e.type === 'change') {
+      const v = t.value;
+      t.value = '';
+      return tplApply(b, p, v);
     }
     if (t.dataset.lgf && e.type === 'change') {
       X.st.gf[t.dataset.lgf] = t.type === 'checkbox' ? t.checked : t.value;
@@ -613,6 +751,9 @@ function makeEvents(X) {
       if (e.type !== 'change') return;
       p.ptype = t.value;
       X.persist();
+      // страница без текста получает шаблон своего типа (НИП, Локация, Сессия)
+      const ed = $('.lr-ed', X.root);
+      if (X.TPL[p.ptype] && ed && !ed.textContent.trim() && !ed.querySelector('img,table')) return tplApply(b, p, 'std:' + p.ptype);
       return X.draw();
     }
     if (t.dataset.lf && p) {
