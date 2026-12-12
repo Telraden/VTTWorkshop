@@ -190,6 +190,8 @@ const GURPS4 = (() => {
               value: GE.keep[e.id],
               cur: (X.rules.money || {}).unit || 'с',
               ...(GE.icon && GE.icon[e.id] ? { icon: GE.icon[e.id] } : {}),
+              // свое русское имя в сеттинге (АвПП: «Колющий клеймор», раз двуручный меч здесь — «Клеймор»)
+              ...(GE.ru && GE.ru[e.id] ? { ru: GE.ru[e.id] } : {}),
             }));
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника
@@ -1060,13 +1062,16 @@ const GURPS4 = (() => {
     // оружие предметов в руках и природные атаки черт (Клыки и когти, Природная атака)
     const src = [
       ...(d.equip || []).filter(x => !x.disabled && !x.destroyed && Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)),
-      ...(d.traits || []).filter(t => (t.weapons || []).length).map(t => ({ name: t.ru || t.name, weapons: t.weapons, trait: true })),
+      // ti — номер черты: строка атаки на листе открывает правку этой черты
+      ...(d.traits || [])
+        .filter(t => (t.weapons || []).length)
+        .map(t => ({ name: t.ru || t.name, weapons: t.weapons, trait: true, ti: d.traits.indexOf(t) })),
       ...(d.traits || [])
         .filter(t => isIA(t) && !(t.weapons || []).length && !t.disabled)
-        .map(t => ({ name: t.ru || t.name, weapons: [iaWeapon(t)], trait: true })),
+        .map(t => ({ name: t.ru || t.name, weapons: [iaWeapon(t)], trait: true, ti: d.traits.indexOf(t) })),
     ];
     for (const e of src)
-      for (const w of e.weapons || []) {
+      for (const [wi, w] of (e.weapons || []).entries()) {
         let best = null,
           bestName = '';
         for (const df of w.defaults || []) {
@@ -1125,7 +1130,8 @@ const GURPS4 = (() => {
           rcl: w.recoil || '',
           shots: bp ? bp.shots : w.shots || '',
           ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) } } : {}),
-          ...(e.trait ? { natural: true } : { eqi: d.equip.indexOf(e) }),
+          ...(e.trait ? { natural: true, ti: e.ti } : { eqi: d.equip.indexOf(e) }),
+          wi,
           ...(bp || wnote ? { note: wnote } : {}),
           parry:
             w.parry && !/no/i.test(w.parry) && best != null ? Math.floor(best / 2) + 3 + (pm ? Number(pm[0]) : 0) + C.parryBonus : null,

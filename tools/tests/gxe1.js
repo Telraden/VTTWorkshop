@@ -148,8 +148,9 @@ const { chromium } = require('playwright');
   );
   await p.click('.gx-menu [data-gxa="edit"]');
   await p.waitForTimeout(200);
-  // русское имя и свое описание — под «Подробнее» (редкие поля окна правки)
-  if (!(await p.$('.gx-dlg .gx-adv[open]'))) await p.click('.gx-dlg .gx-adv > summary');
+  // меню открывает полное окно (как в GMentor): русское имя — сразу в «Основном»; в малом окне оно под «Подробнее»
+  const adv = await p.$('.gx-dlg .gx-adv:not([open]) > summary');
+  if (adv) await adv.click();
   await p.fill('.gx-dlg [data-gxf="ru"]', 'Свое имя навыка');
   await p.click('.gx-dlg [data-gxok]');
   await p.waitForTimeout(500);
