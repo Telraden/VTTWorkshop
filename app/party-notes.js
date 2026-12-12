@@ -123,6 +123,35 @@ function addNote(B, o, by, key) {
   G$.Lore.persist();
   return p;
 }
+// корзина ведущего: удаленные записки (игроком или ведущим) — в книге кампании, поле notesTrash; игрокам не уходит
+// (рассылка берет только B.pages). Вернуть — со всеми правами и текстом; удалить насовсем — только ведущий
+const TRASH_MAX = 200;
+const trashOf = B => (Array.isArray(B.notesTrash) ? B.notesTrash : (B.notesTrash = []));
+function toTrash(B, p, by) {
+  B.pages = B.pages.filter(x => x !== p);
+  // записки внутри журнала остаются на верхнем уровне
+  B.pages.forEach(x => x.parent === p.id && delete x.parent);
+  const T = trashOf(B);
+  T.unshift({ ...p, del: { at: new Date().toISOString(), by: String(by || '') } });
+  if (T.length > TRASH_MAX) T.length = TRASH_MAX;
+  G$.Lore.persist();
+}
+function fromTrash(B, id) {
+  const T = trashOf(B),
+    i = T.findIndex(x => x.id === id);
+  if (i < 0) return null;
+  const [p] = T.splice(i, 1);
+  delete p.del;
+  if (p.parent && !notesOf(B).some(x => x.id === p.parent)) delete p.parent;
+  p.cat = CAT;
+  if (!B.cats.includes(CAT)) B.cats.push(CAT);
+  // номер версии растет: правка по старому номеру — «запись успела измениться»
+  p.rev = (Number(p.rev) || 0) + 1;
+  p.rh = hashOf(p);
+  B.pages.push(p);
+  G$.Lore.persist();
+  return p;
+}
 // запрос игрока (net.js doReq, op 'note'): act new | put | own | del. reply(ok, text, more)
 async function apply(e, campId, reply) {
   await G$.Lore.ensure();
@@ -157,9 +186,13 @@ async function apply(e, campId, reply) {
     p.own = okOwn(e.own, p.own.by, p.own.byKey);
   } else if (act === 'del') {
     if (!canOwn(p, who)) return reply(false, 'Удалить может только владелец или ведущий');
-    B.pages = B.pages.filter(x => x !== p);
-    B.pages.forEach(x => x.parent === p.id && delete x.parent);
-    G$.Lore.persist();
+    toTrash(B, p, nick);
+    const w = win();
+    if (w && w.dataset.mode === 'gm' && w.dataset.nid === p.id) {
+      dirty = false;
+      close();
+      toast(`${nick} удалил записку «${p.title || 'без названия'}»: она в корзине`);
+    }
     await done();
     return reply(true, 'Записка удалена');
   } else return reply(false, 'Неизвестный запрос');
@@ -293,7 +326,11 @@ function panel(campId, netp) {
   }
   return HTM`<section class="pn-box" aria-label="Записки партии"><h4>${icon('u-party')}Записки партии</h4>${note ? `<p class="small muted">${esc(note)}</p>` : ''}${
     canNew
-      ? `<div class="row gap"><button type="button" class="btn sm" data-pnnew="note" title="Записка: кто видит и кто правит — на выбор">${icon('plus')}Записка</button><button type="button" class="btn ghost sm" data-pnnew="journal" title="Журнал: папка для записок">${icon('plus')}Журнал</button></div>`
+      ? `<div class="row gap"><button type="button" class="btn sm" data-pnnew="note" title="Записка: кто видит и кто правит — на выбор">${icon('plus')}Записка</button><button type="button" class="btn ghost sm" data-pnnew="journal" title="Журнал: папка для записок">${icon('plus')}Журнал</button>${
+          gm && trashOf(book(campId)).length
+            ? `<span class="sp"></span><button type="button" class="btn ghost sm" data-pntrash="1" title="Удаленные записки: вернуть или удалить насовсем">${icon('delete')}Корзина (${trashOf(book(campId)).length})</button>`
+            : ''
+        }</div>`
       : ''
   }${listHTML(L, who, canNew)}</section>`;
 }
@@ -531,12 +568,65 @@ function ownDialog(n) {
   });
 }
 
+// окно корзины (ведущий): вернуть или удалить насовсем
+const when = s => {
+  const d = new Date(s);
+  return isNaN(d) ? '' : d.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+};
+function trashDialog(campId) {
+  const B = book(campId);
+  if (!B) return;
+  const rows = () =>
+    trashOf(B).length
+      ? `<ul class="pn-list pn-trash">${trashOf(B)
+          .map(
+            x =>
+              `<li class="row gap"><span class="grow">${icon(x.nk === 'journal' ? 'journal' : 'u-file')}<b>${esc(x.title || 'Без названия')}</b> <small class="muted">удалил ${esc(x.del && x.del.by ? x.del.by : 'ведущий')}${x.del && x.del.at ? ', ' + esc(when(x.del.at)) : ''}</small></span><button type="button" class="btn ghost sm" data-pnres="${esc(x.id)}">Вернуть</button><button type="button" class="btn ghost sm danger" data-pnkill="${esc(x.id)}">Удалить насовсем</button></li>`
+          )
+          .join('')}</ul>`
+      : '<p class="muted small">Корзина пуста: удаленных записок нет.</p>';
+  const o = h(
+    HTM`<div class="mdl ask pn-tr"><div class="mdl-b"><h3>Корзина записок</h3><p class="small muted">Удаленные записки видит только ведущий. Возвращенная записка получает прежние права и текст.</p><div class="pn-trl">${rows()}</div><div class="row gap ask-act"><span class="sp"></span><button type="button" class="btn sm" data-ask="0">Закрыть</button></div></div></div>`
+  );
+  document.body.appendChild(o);
+  dlgOpen(o, o.firstElementChild);
+  o.querySelector('[data-ask]').focus();
+  const fin = () => {
+    o.remove();
+    dlgClose(o);
+    redraw();
+  };
+  o.addEventListener('keydown', e => e.key === 'Escape' && (e.stopPropagation(), fin()));
+  o.addEventListener('click', async e => {
+    if (e.target.closest('[data-ask]') || e.target === o) return fin();
+    const r = e.target.closest('[data-pnres]'),
+      k = e.target.closest('[data-pnkill]');
+    if (r) {
+      const p = fromTrash(B, r.dataset.pnres);
+      if (p) toast(`Записка «${p.title || 'без названия'}» возвращена`);
+      await done();
+    } else if (k) {
+      const x = trashOf(B).find(y => y.id === k.dataset.pnkill);
+      if (!x || !(await askOk(`Удалить «${x.title || 'записку'}» насовсем? Вернуть ее будет нельзя.`, 'Удалить'))) return;
+      B.notesTrash = trashOf(B).filter(y => y !== x);
+      G$.Lore.persist();
+      await done();
+    } else return;
+    o.querySelector('.pn-trl').innerHTML = rows();
+    (o.querySelector('[data-pnres]') || o.querySelector('[data-ask]')).focus();
+  });
+}
+
 // ---------- нажатия ----------
 // вкладка стола (table-side.js): true — нажатие свое
 async function click(e, campId, netp) {
-  const t = e.target.closest('[data-pnnew], [data-pnopen]');
+  const t = e.target.closest('[data-pnnew], [data-pnopen], [data-pntrash]');
   if (!t) return false;
   ctx = { camp: campId, mode: netp ? 'net' : 'gm' };
+  if (t.dataset.pntrash) {
+    if (!netp) trashDialog(campId);
+    return true;
+  }
   if (netp) await whoAmI(true);
   if (t.dataset.pnopen) {
     // своя кампания без такой записки — копия от ведущего (без связи)
@@ -593,12 +683,17 @@ document.addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-pndel]')) {
-    if (!(await askOk('Удалить эту записку?', 'Удалить'))) return;
+    if (
+      !(await askOk(
+        ctx.mode === 'gm' ? 'Удалить эту записку? Она уйдет в корзину, вернуть можно со всеми правами.' : 'Удалить эту записку?',
+        'Удалить'
+      ))
+    )
+      return;
     if (ctx.mode === 'gm') {
-      const B = book(ctx.camp);
-      B.pages = B.pages.filter(x => x.id !== id);
-      B.pages.forEach(x => x.parent === id && delete x.parent);
-      G$.Lore.persist();
+      const B = book(ctx.camp),
+        p = gmNote(id);
+      if (p) toTrash(B, p, '');
       dirty = false;
       close();
       return done();
@@ -648,6 +743,10 @@ const PNotes = {
   canEdit,
   canOwn,
   notesOf,
+  trashOf,
+  // удаление записки из «Лора» ведущим: в корзину и сразу разослать игрокам
+  trash: (B, p) => (toTrash(B, p, ''), done()),
+  restore: (B, id) => fromTrash(B, id),
   forNet,
   apply,
   netSet,

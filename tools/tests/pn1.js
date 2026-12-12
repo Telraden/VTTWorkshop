@@ -191,6 +191,45 @@ const PORT = 30995;
     await pe.evaluate(() => api.netMe({ name: 'Петя' }));
     await v.evaluate(() => api.netMe({ name: 'Вася' }));
     await new Promise(x => setTimeout(x, 400));
+    // корзина: удаленная игроком записка — у ведущего в корзине со всеми правами; игрокам корзина не уходит
+    const before = (await list(v)).find(x => x.id === nid);
+    r = await req(v, { act: 'del', nid });
+    ok('владелец удаляет свою записку', r && r.ok, r && r.text);
+    const tr = await h.evaluate(
+      ([c, id]) => {
+        const B = VTT.Lore.book(c);
+        return { inPages: B.pages.some(x => x.id === id), t: (B.notesTrash || []).find(x => x.id === id) };
+      },
+      [camp, nid]
+    );
+    ok(
+      'удаленная игроком — в корзине ведущего, права и текст на месте',
+      !tr.inPages && tr.t && tr.t.own.by === 'Вася' && tr.t.del.by === 'Вася' && tr.t.html === before.html,
+      JSON.stringify(tr.t && tr.t.del)
+    );
+    ok('у игрока записки больше нет', await wait(async () => !(await list(v)).some(x => x.id === nid)));
+    const leak = await Promise.all(
+      [v, pe].map(w => w.evaluate(id => JSON.stringify(VTT.Lore.book(id) || {}) + JSON.stringify(VTT.PNotes.netList()), camp))
+    );
+    ok(
+      'корзина игрокам не уходит (ни лором, ни записками)',
+      leak.every(j => !/notesTrash|Тайник/.test(j))
+    );
+    await h.evaluate(
+      ([c, id]) => {
+        VTT.PNotes.restore(VTT.Lore.book(c), id);
+        return VTT.PNotes.push();
+      },
+      [camp, nid]
+    );
+    const back = await wait(async () => (await list(v)).some(x => x.id === nid));
+    const rn = (await list(v)).find(x => x.id === nid);
+    ok(
+      'возвращенная записка — снова у владельца с прежним текстом и новым номером',
+      back && rn.html === before.html && rn.rev > before.rev && JSON.stringify(rn.own.see) === '["Вася"]',
+      rn && rn.rev
+    );
+    ok('после возврата чужой ее по-прежнему не видит', !(await list(pe)).some(x => x.id === nid));
     // без связи: копия записок для чтения, правка не уходит
     await v.evaluate(() => api.netLeave());
     await new Promise(x => setTimeout(x, 500));

@@ -821,7 +821,8 @@ const Campaign = (() => {
   };
   const plusHours = (K, t, hrs) => withCal(K, () => addHours(t, hrs));
   const dateAt = (K, t) => withCal(K, () => fmt(t, true));
-  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt, mdays, GREG, monthsBetween };
+  // jEd — поле записи журнала общим редактором (и прежний виджет «Журнал» листа FoM2, sheet-widgets.js)
+  return { bind, onClick, onInput, stamp, fmt, cal, skip, calendarOf, dateText, plusHours, dateAt, mdays, GREG, monthsBetween, jEd };
 })();
 
 export { Campaign };

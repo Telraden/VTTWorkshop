@@ -367,7 +367,7 @@ function makeSide(T) {
   async function onClick(b) {
     const d = b.dataset;
     if (d.tgrip) return true;
-    if ((d.pnnew || d.pnopen) && (await PNotes.click({ target: b }, TS.store.camp, !!TS.netp))) return true;
+    if ((d.pnnew || d.pnopen || d.pntrash) && (await PNotes.click({ target: b }, TS.store.camp, !!TS.netp))) return true;
     if (d.ttab) {
       show(d.ttab, { toggle: true });
       return true;

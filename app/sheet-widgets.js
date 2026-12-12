@@ -459,7 +459,7 @@ export const B = {
               n =>
                 HTM`<article class="jentry" data-jid="${n.id}"><header><input class="jt" data-j="title" value="${esc(n.title)}" placeholder="Заголовок">\
                   <input class="jd" data-j="date" value="${esc(n.date)}" placeholder="Дата"><button type="button" class="x" data-jdel="${n.id}" title="Вырвать страницу">×</button>\
-                  </header><textarea data-j="text" rows="5"${ff('m', 'journal_' + n.id, n.text)}>${esc(n.text)}</textarea></article>`
+                  </header>${Campaign.jEd(n, 'data-j="text"', 'Что случилось…', 'journal_' + n.id)}</article>`
             )
             .join('') || '<p class="muted">Чистые страницы.</p>'
         }\

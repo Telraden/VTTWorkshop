@@ -112,6 +112,58 @@ const W = Number(process.argv[2]) || 1440;
     await wait(300);
     await wait(400);
     ok('«Удалить» убирает журнал', !(await p.evaluate(([c, id]) => VTT.Lore.book(c).pages.some(x => x.id === id), [camp, jr.id])));
+    // корзина ведущего: вернуть со всеми правами, удалить насовсем
+    ok(
+      'удаленный журнал — в корзине',
+      await p.evaluate(([c, id]) => (VTT.Lore.book(c).notesTrash || []).some(x => x.id === id && x.del), [camp, jr.id])
+    );
+    ok('кнопка «Корзина (1)»', /Корзина \(1\)/.test(await p.textContent('[data-tpane="journal"] [data-pntrash]')));
+    await p.click('[data-tpane="journal"] [data-pntrash]');
+    await wait(300);
+    ok('окно корзины: запись, кто удалил', /Дорога на север[\s\S]*удалил ведущий/.test(await p.textContent('.pn-tr')));
+    await p.keyboard.press('Escape');
+    await wait(200);
+    ok('Esc закрывает корзину', !(await p.$('.pn-tr')));
+    await p.click('[data-tpane="journal"] [data-pntrash]');
+    await wait(300);
+    await p.click(`.pn-tr [data-pnres="${jr.id}"]`);
+    await wait(400);
+    const back = await p.evaluate(([c, id]) => VTT.Lore.book(c).pages.find(x => x.id === id), [camp, jr.id]);
+    ok(
+      '«Вернуть»: журнал снова в записках с правами и новым номером',
+      back && back.own && back.own.see === 'all' && back.cat === 'Записки партии' && !back.del && back.rev > jr.rev,
+      back && String(back.rev)
+    );
+    ok('корзина пуста — фраза', /Корзина пуста/.test(await p.textContent('.pn-tr')));
+    await p.click('.pn-tr [data-ask="0"]');
+    await wait(200);
+    ok('журнал снова в списке на столе', /Дорога на север/.test(await p.textContent('[data-tpane="journal"] .pn-box')));
+    // удалить из «Лора» — тоже в корзину; затем насовсем
+    await p.evaluate(
+      ([c, id]) =>
+        VTT.PNotes.trash(
+          VTT.Lore.book(c),
+          VTT.Lore.book(c).pages.find(x => x.id === id)
+        ),
+      [camp, jr.id]
+    );
+    await wait(300);
+    await p.click('[data-tpane="journal"] [data-pntrash]');
+    await wait(300);
+    await p.click(`.pn-tr [data-pnkill="${jr.id}"]`);
+    await wait(400);
+    ok(
+      '«Удалить насовсем»: в корзине и в книге записи нет',
+      await p.evaluate(
+        ([c, id]) => {
+          const B = VTT.Lore.book(c);
+          return !(B.notesTrash || []).some(x => x.id === id) && !B.pages.some(x => x.id === id);
+        },
+        [camp, jr.id]
+      )
+    );
+    await p.keyboard.press('Escape');
+    await wait(200);
     ok(
       'Esc закрывает окно записки',
       await (async () => {

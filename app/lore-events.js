@@ -247,6 +247,12 @@ function makeEvents(X) {
       return X.go(n, true);
     }
     if (t.dataset.ldel) {
+      // записка партии — в корзину записок (party-notes.js), ее можно вернуть со всеми правами
+      if (p.own && G$.PNotes) {
+        if (!(await askOk(`Удалить записку «${p.title}»? Она уйдет в корзину записок на столе.`, 'Удалить'))) return;
+        G$.PNotes.trash(b, p);
+        return X.go(null);
+      }
       if (!(await askOk(`Удалить страницу «${p.title}»?`))) return;
       b.pages = b.pages.filter(x => x !== p);
       X.persist();
