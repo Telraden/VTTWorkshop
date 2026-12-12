@@ -4,6 +4,7 @@ import { TS } from './table-state.js';
 import { Sys } from './systems.js';
 import { Lore } from './lore.js';
 import { Secrets } from './lore-secrets.js';
+import { RichEdit } from './rich-edit.js';
 import { makeViews } from './chron-views.js';
 import { Sound } from './sound.js';
 import { ENC, judge } from './encounter-rules.js';
@@ -86,7 +87,11 @@ const GmScreen = (() => {
         rolls[c.id] ? `<p class="ch-gres">${rolls[c.id].map(esc).join('<br>')}</p>` : ''
       }`;
   }
-  const notesBody = c => `<textarea rows="8" data-gc="text" placeholder="Что важно помнить в этой сессии">${esc(c.text || '')}</textarea>`;
+  // заметки — общий редактор (0.046): списки, чек-листы, таблицы; прежний простой текст (c.text) становится абзацами
+  const notesBody = c =>
+    `${RichEdit.bar({ keys: ['chk', 'table'] })}<div class="rx gms-ed" data-rx="at" data-gc="text" contenteditable="true" spellcheck="true" lang="ru" role="textbox" aria-multiline="true" aria-label="Заметки сессии" data-ph="Что важно помнить в этой сессии">${
+      c.html != null ? cleanHTML(c.html) : RichEdit.fromText(c.text)
+    }</div>`;
   // сводка отряда: персонажи кампании и их хиты (первая полоска движка); чего нет — «—»
   async function partyRows() {
     const b = book(),
@@ -262,7 +267,10 @@ const GmScreen = (() => {
   function onInput(e) {
     const c = cardOf(e.target);
     if (c && e.target.dataset.gc === 'text') {
-      c.text = e.target.value;
+      if (e.target.isContentEditable) {
+        c.html = e.target.innerHTML;
+        c.text = RichEdit.plainOf(c.html);
+      } else c.text = e.target.value;
       save();
     }
   }

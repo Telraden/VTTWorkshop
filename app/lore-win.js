@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, esc, icon, toast, escLayer } from './util.js';
 import { Secrets } from './lore-secrets.js';
+import { RichEdit } from './rich-edit.js';
 // Окно записи лора поверх любого экрана (стол, чат, хроника): то, что раньше уводило со стола на экран «Лор»
 // (новая запись, открыть запись), теперь открывается окном с редактором, а стол остается на месте.
 // Lore.openWindow({ book, id }) — открыть запись; Lore.openWindow({ book, new: { title, cat, text, gm } }) — создать и открыть.
@@ -49,8 +50,8 @@ function draw(w, B, p) {
       <label class="f">Раздел<input data-lwc list="lw-cats" value="${esc(p.cat || '')}" placeholder="например, Журнал"></label></div>\
       <datalist id="lw-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>\
       <label class="chk small"><input type="checkbox" data-lwp${p.gm ? '' : ' checked'}><span>Показывать игрокам (иначе только ведущему)</span></label>\
-      <div class="lr-ed tx-ed lw-ed" contenteditable="true" spellcheck="true" lang="ru" data-lwe>${Secrets.expand(p, 'edit') || '<p></p>'}</div>\
-      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. Сохраняется сразу.</p>`;
+      ${RichEdit.bar({ link: 1, sec: 1, keys: ['ol', 'chk', 'table', 'tog', 'call'] })}<div class="lr-ed tx-ed lw-ed rx" data-rx="sec img link at" data-rx-book="${esc(B.id)}" contenteditable="true" spellcheck="true" lang="ru" data-lwe>${Secrets.expand(p, 'edit') || '<p></p>'}</div>\
+      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. ${RichEdit.HINT} Сохраняется сразу.</p>`;
   const ed = w.querySelector('[data-lwe]');
   ed.addEventListener('input', () => {
     Secrets.store(p, ed);

@@ -91,6 +91,20 @@ function toggle(ed) {
   const box = document.createElement('div');
   box.className = 'lr-sec';
   box.dataset.secret = uid();
+  // ячейка таблицы или пункт списка (0.046): секретом становится только ее содержимое, таблица и список остаются
+  const cell = at && at.closest('td,th,li'),
+    endAt = inEd && (r.endContainer.nodeType === 1 ? r.endContainer : r.endContainer.parentElement);
+  if (cell && ed.contains(cell) && endAt && cell.contains(endAt)) {
+    while (cell.firstChild) box.appendChild(cell.firstChild);
+    box.querySelectorAll(SEL).forEach(n => n.replaceWith(...n.childNodes));
+    if (!box.textContent.trim()) box.innerHTML = 'Текст секрета';
+    cell.appendChild(box);
+    sl.removeAllRanges();
+    const nr = document.createRange();
+    nr.selectNodeContents(box);
+    sl.addRange(nr);
+    return 'on';
+  }
   const a = inEd && topOf(ed, r.startContainer),
     z = inEd && topOf(ed, r.endContainer);
   if (a && z) {

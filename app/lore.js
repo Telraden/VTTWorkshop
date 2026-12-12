@@ -8,6 +8,7 @@ import { makeViews } from './lore-views.js';
 import { makeLoreGraph } from './lore-graph.js';
 import { Secrets } from './lore-secrets.js';
 import { prettyLore } from './lore-pretty.js';
+import { RichEdit } from './rich-edit.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Lore: () => Lore });
 // Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
@@ -773,38 +774,8 @@ const Lore = (() => {
     const {} = makeEvents($Events);
     draw();
   }
-  function htmlToMd(html) {
-    const d = document.createElement('div');
-    d.innerHTML = html || '';
-    const walk = n =>
-      [...n.childNodes]
-        .map(x => {
-          if (x.nodeType === 3) return x.textContent;
-          const t = x.tagName,
-            c = walk(x);
-          return t === 'B' || t === 'STRONG'
-            ? `**${c}**`
-            : t === 'I' || t === 'EM'
-              ? `*${c}*`
-              : t === 'H3'
-                ? `\n#### ${c}\n`
-                : t === 'LI'
-                  ? `- ${c}\n`
-                  : t === 'BLOCKQUOTE'
-                    ? `> ${c}\n`
-                    : t === 'P' || t === 'DIV'
-                      ? `${c}\n\n`
-                      : t === 'BR'
-                        ? '\n'
-                        : t === 'IMG'
-                          ? ''
-                          : c;
-        })
-        .join('');
-    return walk(d)
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
+  // Markdown страницы (0.046 — общий rich-edit.js: таблицы, чек-листы, нумерация, блоки); base — уровень заголовка страницы
+  const htmlToMd = (html, base = 3) => RichEdit.toMd(html, base);
   return {
     load,
     open,

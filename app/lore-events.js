@@ -307,6 +307,15 @@ function makeEvents(X) {
       );
       return;
     }
+    // одна страница или ветка (страница со всеми вложенными) — для ведущего, секреты помечены
+    if ((t.dataset.lexp === 'mdpg' || t.dataset.lexp === 'mdbr') && p) {
+      await api.saveText(
+        `${p.title || 'Страница'}.md`,
+        mdBranch(b, p, t.dataset.lexp === 'mdbr'),
+        G$.SaveDirs ? G$.SaveDirs.where('lore', { camp: b.name }) : null
+      );
+      return;
+    }
     if (t.dataset.lexp === 'md' || t.dataset.lexp === 'mdp') {
       const pl = t.dataset.lexp === 'mdp';
       await api.saveText(
@@ -433,6 +442,23 @@ function makeEvents(X) {
         .join('\n')
     );
   }
+  // страница (и ее вложенные, если ветка): заголовок страницы — «#», вложенные — уровнем ниже
+  function mdBranch(b, p, deep) {
+    const out = [],
+      seen = new Set();
+    const one = (x, lvl) => {
+      if (seen.has(x.id)) return;
+      seen.add(x.id);
+      out.push(`${'#'.repeat(Math.min(6, lvl))} ${x.title}${x.gm ? ' (ведущему)' : ''}\n\n${X.htmlToMd(Secrets.expand(x, 'md'), lvl)}\n`);
+      if (deep)
+        b.pages
+          .filter(y => y.parent === x.id)
+          .sort((u, v) => (u.order ?? 1e9) - (v.order ?? 1e9) || u.title.localeCompare(v.title, 'ru'))
+          .forEach(y => one(y, lvl + 1));
+    };
+    one(p, 1);
+    return out.join('\n');
+  }
   // «Открыть секрет»: игрокам он теперь виден, а в итоги текущей или последней сессии кампании пишется «Раскрыто: …»
   function openSecret(b, p, id) {
     const s = Secrets.setOpen(p, id, true);
@@ -444,6 +470,21 @@ function makeEvents(X) {
     );
     return X.draw();
   }
+  // галочка чек-листа на странице в режиме чтения: номер галочки — тот же в тексте с секретами для правки
+  if (X.root._rxc) X.root.removeEventListener('rx-check', X.root._rxc);
+  X.root._rxc = e => {
+    const p = X.page();
+    if (!p || X.st.edit || !e.target.closest('.lr-v')) return;
+    const d = document.createElement('div');
+    d.innerHTML = Secrets.expand(p, 'edit');
+    const li = d.querySelectorAll('li[data-chk]')[e.detail.i];
+    if (!li) return;
+    li.dataset.chk = e.detail.on ? '1' : '0';
+    Secrets.store(p, d);
+    p.updated = new Date().toISOString();
+    X.persist();
+  };
+  X.root.addEventListener('rx-check', X.root._rxc);
   X.root.ondragstart = e => {
     const bd = e.target.closest('[data-bdrag]'),
       pd = e.target.closest('[data-pdrag]');

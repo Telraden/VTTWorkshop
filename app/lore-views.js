@@ -1,6 +1,7 @@
 import { HTM, esc, icon } from './util.js';
 import { G$ } from './reg.js';
 import { Secrets } from './lore-secrets.js';
+import { RichEdit } from './rich-edit.js';
 // Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeViews(X) {
@@ -58,10 +59,10 @@ function makeViews(X) {
         ['clear', 'Без формата'],
       ]
         .map(([k, l]) => `<button type="button" class="btn ghost sm" data-lfmt="${k}">${l}</button>`)
-        .join('')}</div>
+        .join('')}${RichEdit.btns()}</div>
       \
-        <div class="lr-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
-      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац от игроков.</p>
+        <div class="lr-ed tx-ed rx" data-rx="sec img link at" data-rx-book="${esc(b.id)}" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
+      <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац, ячейку таблицы или пункт списка от игроков. ${RichEdit.HINT} «@» — упоминание персонажа, сцены или страницы.</p>
       <div class="row gap">\
         <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''
@@ -116,7 +117,7 @@ function makeViews(X) {
         pf.length ? `<dl class="lr-pf">${pf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''
       }${p.img ? `<img class="lr-cover" src="${p.img}" alt="">` : ''}\
       <div \
-      class="lr-v">${
+      class="lr-v rx-view">${
         X.linkify(b, Secrets.expand(p, 'gm')) ||
         // страница-раздел: текста нет, внутри вложенные страницы — они списком ниже, «Пусто» не пишем
         (b.pages.some(x => x.parent === p.id)
@@ -140,7 +141,12 @@ function makeViews(X) {
       })()}\
       
       \
-      <button type="button" class="btn ghost sm" data-lnpin="${p.id}">${icon('plus')}Вложенная страница</button>
+      <div class="row gap wrap lr-pgx"><button type="button" class="btn ghost sm" data-lnpin="${p.id}">${icon('plus')}Вложенная страница</button>\
+      <button type="button" class="btn ghost sm" data-lexp="mdpg" title="Эта страница в файл Markdown (для ведущего: секреты помечены)">${icon('export')}Страница в Markdown</button>${
+        b.pages.some(x => x.parent === p.id)
+          ? `<button type="button" class="btn ghost sm" data-lexp="mdbr" title="Страница со всеми вложенными в один файл Markdown">${icon('export')}Ветка в Markdown</button>`
+          : ''
+      }</div>
       ${
         bl.length
           ? `<h4>Ссылаются сюда</h4><p>${bl

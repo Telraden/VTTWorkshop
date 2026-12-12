@@ -1,5 +1,6 @@
 import { G$, bus, reg } from './reg.js';
-import { HTM, $, esc, icon, normQ, toast, uid, askOk } from './util.js';
+import { HTM, $, esc, icon, normQ, toast, uid, askOk, cleanHTML } from './util.js';
+import { RichEdit } from './rich-edit.js';
 import { Tpl } from './tpl.js';
 import * as CC from './cal-calc.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -343,6 +344,14 @@ const Campaign = (() => {
     });
     return C.books;
   }
+  // текст записи и точки «Дописать» (0.046 — общий редактор): html, простой текст text для поиска и выгрузки, tx — каким
+  // был text при последней правке в редакторе. Запись до 0.046 (только text) или текст, измененный не здесь (прежний
+  // виджет журнала), показывается абзацами из text — ничего не теряется.
+  const jHtml = n => (n.html != null && (n.tx == null || n.tx === (n.text || '')) ? cleanHTML(n.html) : RichEdit.fromText(n.text));
+  const jEd = (n, attr, ph, ff) =>
+    `${RichEdit.bar({ keys: ['ol', 'chk', 'table'] })}<div class="rx jtx" data-rx="at" ${attr} contenteditable="true" spellcheck="true" lang="ru" role="textbox" aria-multiline="true" aria-label="${esc(ph)}" data-ph="${esc(ph)}"${
+      ff ? ` data-ff="m" data-fn="${ff}" data-fv="${esc(n.text || '')}"` : ''
+    }>${jHtml(n)}</div>`;
   function journalHTML(it) {
     if (blank) return `<h3>Журнал</h3><div class="ffb" style="height:24em" data-ff="m" data-fn="journal" data-fv=""></div>`;
     const B = books();
@@ -384,15 +393,14 @@ const Campaign = (() => {
         class="jsd jdd muted" data-j="date" value="${esc(n.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button \
         type="button" class="x" data-jstamp="${n.id}" title="Поставить текущую дату кампании">⌚</button>\
         <button type="button" class="x" data-jdel="${n.id}" title="Удалить запись">×</button></div>
-      <textarea data-j="text" placeholder="Что случилось…" \
-        data-ff="m" data-fn="journal_${n.id}" data-fv="${esc(n.text)}">${esc(n.text)}</textarea>${(n.steps || [])
-          .map(
-            x =>
-              `<div class="jstep" data-jsid="${x.id}"><div class="jp-meta"><input class="jsd" data-js="game" value="${esc(x.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input class="jsd jdd muted" data-js="date" value="${esc(x.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button type="button" class="x" data-jsstamp="${x.id}" title="Поставить текущую дату кампании">⌚</button><button type="button" class="x" data-jsdel="${x.id}" title="Удалить эту точку">×</button></div><textarea data-js="text" placeholder="Что случилось дальше…">${esc(x.text || '')}</textarea></div>`
-          )
-          .join(
-            ''
-          )}<button type="button" class="btn ghost sm jstep-add" data-jsadd="${n.id}" title="Добавить в эту запись новую точку со своей датой">${icon('plus')}Дописать (новая дата)</button>\
+      ${jEd(n, 'data-j="text"', 'Что случилось…', 'journal_' + n.id)}${(n.steps || [])
+        .map(
+          x =>
+            `<div class="jstep" data-jsid="${x.id}"><div class="jp-meta"><input class="jsd" data-js="game" value="${esc(x.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input class="jsd jdd muted" data-js="date" value="${esc(x.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button type="button" class="x" data-jsstamp="${x.id}" title="Поставить текущую дату кампании">⌚</button><button type="button" class="x" data-jsdel="${x.id}" title="Удалить эту точку">×</button></div>${jEd(x, 'data-js="text"', 'Что случилось дальше…')}</div>`
+        )
+        .join(
+          ''
+        )}<button type="button" class="btn ghost sm jstep-add" data-jsadd="${n.id}" title="Добавить в эту запись новую точку со своей датой">${icon('plus')}Дописать (новая дата)</button>\
         </article>`;
     return HTM`<div class="jhead"><h3>Журналы</h3><nav class="stabs">${B.map(
       b => `<button type="button" class="stab${b === book ? ' on' : ''}" data-jbook="${esc(b)}">${esc(b)}</button>`
@@ -614,7 +622,7 @@ const Campaign = (() => {
       (n.steps = n.steps || []).push({ id, game: C.calendar ? stamp() : '', date: new Date().toLocaleDateString('ru-RU'), text: '' });
       save(true);
       setTimeout(() => {
-        const t = $(`.jstep[data-jsid="${id}"] textarea`);
+        const t = $(`.jstep[data-jsid="${id}"] [data-js="text"]`);
         if (t) t.focus();
       }, 50);
       return true;
@@ -676,17 +684,31 @@ const Campaign = (() => {
       /* поле без курсора */
     }
   }
+  const rich = (n, ed) => {
+    n.html = ed.innerHTML;
+    n.text = RichEdit.plainOf(n.html);
+    n.tx = n.text;
+    ed.dataset.fv = n.text;
+  };
   function onInput(t, live) {
     if (t.dataset && t.dataset.js && t.closest('[data-jsid]')) {
       const id = t.closest('[data-jsid]').dataset.jsid,
         n = (C.journal || []).find(x => (x.steps || []).some(y => y.id === id));
-      if (n) n.steps.find(y => y.id === id)[t.dataset.js] = t.value;
+      if (n) {
+        const x = n.steps.find(y => y.id === id);
+        if (t.isContentEditable) rich(x, t);
+        else x[t.dataset.js] = t.value;
+      }
       save(false);
       return true;
     }
     if (t.dataset && t.dataset.j && t.closest('[data-jid]')) {
       const n = (C.journal || []).find(x => x.id === t.closest('[data-jid]').dataset.jid);
       if (!n) return true;
+      if (t.isContentEditable) {
+        rich(n, t);
+        return (save(false), true);
+      }
       n[t.dataset.j] = t.value;
       // вид и статус меняют вид записи — перерисовка; текст — без нее (курсор не теряется)
       save(live && t.tagName === 'SELECT');

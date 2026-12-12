@@ -1,4 +1,5 @@
 import { HTM, esc, icon, normQ } from './util.js';
+import { RichEdit } from './rich-edit.js';
 // Хроника: разделы — обзор, сессии, таймлайн, персонажи и НИП, связи, иерархия, команды, долги, доска ведущего, границы, генераторы
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из chron.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeViews(X) {
@@ -94,8 +95,8 @@ function makeViews(X) {
           ['ul', 'Список'],
         ]
           .map(([k, l]) => `<button type="button" class="btn ghost sm" data-sfmt="${k}">${l}</button>`)
-          .join('')}</div>\
-        <div class="ch-ed tx-ed" contenteditable="true" spellcheck="true" lang="ru">${x.html || '<p></p>'}</div>
+          .join('')}${RichEdit.btns()}</div>\
+        <div class="ch-ed tx-ed rx" data-rx="at" data-rx-book="${esc(X.B.id)}" contenteditable="true" spellcheck="true" lang="ru">${x.html || '<p></p>'}</div><p class="muted small rx-hint">${RichEdit.HINT}</p>
         <label class="f">Заметки ведущего \
         (игрокам не показываются)<textarea rows="3" data-sf="gm">${esc(x.gm || '')}</textarea>\
         </label>
