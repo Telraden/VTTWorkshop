@@ -52,7 +52,8 @@ const GSheet = (() => {
     rerender = () => {},
     blank = false,
     curTab = null,
-    curFor = null;
+    curFor = null,
+    tplNow = null;
   const G = GURPS4,
     calc = () => G.calc(D);
   // боезапас: оружие дальнего боя из снаряжения и магазины к нему
@@ -391,9 +392,10 @@ const GSheet = (() => {
         ].join('\n');
       // крупно — итоговое СП (против любого урона), ниже — каждый вид урона отдельно, если где-то отличается
       const byT = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + sk]),
+        // лицо и глаза — против брони черепа без его собственных +2 (иначе «лицо 0, глаза 0» у всех без шлема)
         sub = P.slice(1)
           .map(g => [SUB[g] || g, drOf(g)])
-          .filter(([, x]) => x !== v)
+          .filter(([, x]) => x !== v - sk)
           .map(([nm, x]) => nm + ' ' + x)
           .join(', ');
       return HTM`<div class="g-drt-i${v || alt || sub ? ' on' : ''}" data-tip="${esc(sub ? tip + '\n' + sub : tip)}" tabindex="0"><small>${n}</small><b>${v}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${
@@ -524,11 +526,12 @@ const GSheet = (() => {
   }
   const ctx = () => ({ sys: S, c: C, blank, vals: () => G.values(S, C) });
   // блок есть в макете листа персонажа
-  const hasBlk = id => !blank && JSON.stringify((C.tpl || {}).screen || '').includes('gurps.' + id);
+  const hasBlk = id => !blank && JSON.stringify(tplNow || (C.tpl || {}).screen || '').includes('gurps.' + id);
   // в макете листа есть и «Атрибуты», и «Вторичные» — они показываются одним блоком
   const joined = () => {
-    if (blank) return false;
-    const j = JSON.stringify((C.tpl || {}).screen || '');
+    // на бумаге (холст) у каждого блока свое место: «Атрибуты» печатаются в своем, «Вторичные» — в своем
+    if (blank || (tplNow && tplNow.mode === 'canvas')) return false;
+    const j = JSON.stringify(tplNow || (C.tpl || {}).screen || '');
     return j.includes('gurps.attrs') && j.includes('gurps.derived');
   };
   // персонаж на этапе «Создание» без мастера: на листе напоминание, что действуют стартовые лимиты
@@ -581,7 +584,10 @@ const GSheet = (() => {
         }\
         </div>\
         </div></section>`,
-    attrs: inner => {
+    // inner === true — внутри блока «Атрибуты и вторичные»; из макета приходит запись блока (объект), а не «внутри»: раньше
+    // она считалась «внутри», и отдельный блок «Атрибуты» печатался рядом с «Атрибутами и вторичными» дважды и без заголовка
+    attrs: arg => {
+      const inner = arg === true;
       const c = blank ? {} : calc();
       if (!inner && joined()) return '';
       return HTM`${inner ? '' : '<section class="blk"><h3>Атрибуты</h3>'}<div class="g-attrs">${[
@@ -2563,7 +2569,10 @@ const GSheet = (() => {
       }
     };
   }
-  return { render, bind, ctx, B, ptsHead, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
+  // макет, который рисуется сейчас вне экрана листа (печать, файл): «Атрибуты» и «Вторичные» сводятся в один блок по нему,
+  // а не по экранному (печать с отдельным блоком «Атрибуты» печатала атрибуты дважды)
+  const forTpl = t => (tplNow = t || null);
+  return { render, bind, ctx, B, ptsHead, forTpl, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
 export { GSheet };

@@ -122,7 +122,9 @@ async function sheetHtml(c, S) {
   );
   pr.className = 'measuring';
   applyFont(pr, c && c.font);
+  if (SH(S).forTpl) SH(S).forTpl(t);
   Tpl.render(pr, t, SH(S).ctx(), { all: true });
+  if (SH(S).forTpl) SH(S).forTpl(null);
   // HTML-файл открывается с закрытыми описаниями (раскрываются щелчком); раскрытие всех — только для альбомного PDF
   $$('details', pr).forEach(d => (d.open = false));
   // счетчики (ЕЖ, ЕУ, очки, запасы) в файле остаются живыми: значение меняется кнопками и запоминается браузером
@@ -312,10 +314,15 @@ async function printSheet({ c, S, t, blank = false, name = 'лист', paper = f
   );
   pr.className = 'measuring';
   applyFont(pr, c && c.font);
+  if (SH(S).forTpl) SH(S).forTpl(t);
   Tpl.render(pr, t, SH(S).ctx(), { all: true });
+  if (SH(S).forTpl) SH(S).forTpl(null);
   if (!land || !c || c.printOpen !== false) $$('details', pr).forEach(d => (d.open = true));
   if (land) $$('.g-addrow, .pickbox, .cal-setbox, [data-cal]', pr).forEach(x => x.remove());
   $$('.edit, .pb, button.btn, .w-ov, .stabs, .stepper > button, .asp-act, [data-geon]', pr).forEach(x => x.remove());
+  // на бумаге не нужны экранные детали листа: замок черты шаблона, «×», карандаш, «Указать книгу…», форма нового счетчика,
+  // подсказки «Здесь появятся…» и «Портрет: щелчок — выбрать»
+  $$('.g-lock, [data-gedel], .gy-pen, .bkv-set, .g-res-add, .muted.empty, .portrait > span', pr).forEach(x => x.remove());
   $$('.w-in', pr).forEach(x => (x.scrollTop = 0));
   // печать A4 (холст): поиск и школы над заклинаниями и ремесло под снаряжением — только для экрана, на бумаге место нужнее
   if (t.mode === 'canvas') $$('.sp-bar, details.craft', pr).forEach(x => x.remove());

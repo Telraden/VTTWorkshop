@@ -119,3 +119,6 @@
   .sh-pts-d { padding-left: .3rem; gap: .15rem .8rem; }
 }
 @media (prefers-reduced-motion: reduce) { .sh-pts-ar { transition: none; } }
+
+/* печать: кнопка «Указать книгу…» дописывается в описание позже (book-view.js) — на бумаге ее нет */
+#print .bkv-set, #print .g-lock, #print .gy-pen { display: none !important; }

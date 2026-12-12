@@ -607,6 +607,32 @@ const Tpl = (() => {
       }
       el.classList.toggle('over', over());
     });
+    // блоки одного ряда одной высоты (преимущества и недостатки рядом) — одним масштабом: иначе ужатый блок мельче соседа вдвое
+    $$('.cvp', root).forEach(pg => {
+      const all = $$('.w', pg),
+        rows = new Map();
+      all
+        .filter(el => el.classList.contains('fit'))
+        .forEach(el => {
+          const key = el.style.top + '|' + el.style.height;
+          if (!rows.has(key))
+            rows.set(
+              key,
+              all.filter(x => x.style.top + '|' + x.style.height === key)
+            );
+        });
+      rows.forEach(L => {
+        if (L.length < 2) return;
+        const z = Math.min(...L.map(x => parseFloat(($('.w-in', x) || { style: {} }).style.zoom) || Infinity));
+        if (!Number.isFinite(z)) return;
+        L.forEach(x => {
+          const inn = $('.w-in', x);
+          if (!inn || parseFloat(inn.style.zoom) === z) return;
+          inn.style.zoom = z;
+          x.classList.add('fit');
+        });
+      });
+    });
   }
   // Визуальный редактор шаблона листа: палитра, холст и сетка, перетаскивание и размер блоков, свойства, вкладки, меню правого щелчка, библиотека шаблонов — в tpl-editor.js
   const $Editor = {
