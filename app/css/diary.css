@@ -1,6 +1,6 @@
 /* Оформление «Дневник» (решение автора 12.12.2026): три вида — a «пергамент и бронза», b «ледяной фолиант», c «походный».
    Включается раскраской «Дневник: …» в настройках (html[data-skin='diary-x'], u-themes.js) и темой листа data-sheet='diary-x'.
-   Светлая тема — бумага под блоками и за ними; темная — кожаная обложка за темными блоками. Лист персонажа всегда бумажный.
+   Светлая тема — бумага под блоками и за ними; темная — обычный темный фон без обложки (решение автора 12.12.2026). Лист персонажа всегда бумажный.
    Картинки — assets/diary/<a|b|c>/ (собираются из design/diary: py design/diary/build.py). */
 
 /* ---------- a: пергамент и бронза ---------- */
@@ -22,17 +22,6 @@ body[data-sheet='diary-a'] {
 body[data-sheet='diary-a'].has-bg::before,
 body[data-sheet='diary-a'].has-bg::after {
   display: none;
-}
-/* обложка за блоками: темная тема приложения, кроме главной (решение автора 12.12.2026) */
-:root:not([data-theme='light'])[data-skin='diary-a'] body:not([data-sheet]):not([data-view='home']) {
-  background-color: var(--c-bg) !important;
-  background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.62)), url('../assets/diary/a/cover.webp') !important;
-  background-size:
-    100% 100%,
-    cover !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-position: center !important;
-  background-attachment: fixed !important;
 }
 /* блоки и окна на бумаге: фактура страницы, светлее фона */
 :root[data-theme='light'][data-skin='diary-a'] body.mat:not([data-sheet]),
@@ -112,17 +101,6 @@ body[data-sheet='diary-b'].has-bg::before,
 body[data-sheet='diary-b'].has-bg::after {
   display: none;
 }
-/* обложка за блоками: темная тема приложения, кроме главной (решение автора 12.12.2026) */
-:root:not([data-theme='light'])[data-skin='diary-b'] body:not([data-sheet]):not([data-view='home']) {
-  background-color: var(--c-bg) !important;
-  background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.62)), url('../assets/diary/b/cover.webp') !important;
-  background-size:
-    100% 100%,
-    cover !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-position: center !important;
-  background-attachment: fixed !important;
-}
 /* блоки и окна на бумаге: фактура страницы, светлее фона */
 :root[data-theme='light'][data-skin='diary-b'] body.mat:not([data-sheet]),
 body[data-sheet='diary-b'].mat #view {
@@ -200,17 +178,6 @@ body[data-sheet='diary-c'] {
 body[data-sheet='diary-c'].has-bg::before,
 body[data-sheet='diary-c'].has-bg::after {
   display: none;
-}
-/* обложка за блоками: темная тема приложения, кроме главной (решение автора 12.12.2026) */
-:root:not([data-theme='light'])[data-skin='diary-c'] body:not([data-sheet]):not([data-view='home']) {
-  background-color: var(--c-bg) !important;
-  background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.62)), url('../assets/diary/c/cover.webp') !important;
-  background-size:
-    100% 100%,
-    cover !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-position: center !important;
-  background-attachment: fixed !important;
 }
 /* блоки и окна на бумаге: фактура страницы, светлее фона */
 :root[data-theme='light'][data-skin='diary-c'] body.mat:not([data-sheet]),

@@ -59,7 +59,7 @@ const { chromium } = require('playwright');
         }));
         ok(`${tag} раскраска ставит вид`, home.skin === 'diary-' + L, home.skin);
         if (mode === 'light') ok(`${tag} фон главной — бумага`, home.bg.includes(`assets/diary/${L}/page.webp`), home.bg.slice(0, 90));
-        else ok(`${tag} на главной нет обложки (решение автора 12.12.2026)`, !home.bg.includes('cover.webp'), home.bg.slice(0, 90));
+        else ok(`${tag} в темной теме нет обложки (решение автора 12.12.2026)`, !home.bg.includes('cover.webp'), home.bg.slice(0, 90));
         ok(`${tag} уголки на блоках`, home.blk.includes(`assets/diary/${L}/corner-tl.webp`));
         // после перезапуска вид стоит до модулей
         await p.reload({ waitUntil: 'domcontentloaded' });

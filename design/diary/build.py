@@ -117,7 +117,7 @@ if __name__ == '__main__':
 # --- рабочие размеры для приложения: app/assets/diary/<a|b|c>/ (WebP) ---
 APP = os.path.join(HERE, '..', '..', 'app', 'assets', 'diary')
 APP_SIZES = {
-    'page.png': (1024, None), 'cover.png': (768, None), 'stains.png': (1024, None),
+    'page.png': (1024, None), 'stains.png': (1024, None),
     'decor/corner-tl.png': (160, None), 'decor/corner-tr.png': (160, None),
     'decor/corner-bl.png': (160, None), 'decor/corner-br.png': (160, None),
     'decor/ribbon.png': (None, 360), 'decor/tape.png': (300, None), 'decor/divider-long.png': (900, None),
