@@ -31,12 +31,21 @@ const PORT = 30995;
     return false;
   };
   const apps = [];
-  for (const d of dirs) apps.push(await _electron.launch(elLaunch(process.argv[2], {}, ['--user-data-dir=' + d])));
+  // VTT_TEST_SAVE: «открыть вложение» не запускает программу Windows (main.js file:open)
+  const saveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vtt-pn1-save-'));
+  for (const d of dirs) apps.push(await _electron.launch(elLaunch(process.argv[2], { VTT_TEST_SAVE: saveDir }, ['--user-data-dir=' + d])));
+  // вложения у ведущего: A — обычная страница, B — «Только ведущему», C — записка «ведущий и владелец»,
+  // D — записка «выбранные: Вася», F — записка Васе, у которой потом сузят права, E — ссылка только в закрытом секрете
+  const F = {};
+  for (const k of 'ABCDEF')
+    F[k] = { n: k + '.pdf', ref: 'vttfile://f/' + (k.toLowerCase() + '0123456789abcdef012').slice(0, 20) + '.pdf', size: 1024 };
+  const fileName = k => F[k].ref.slice('vttfile://f/'.length);
+  const hasFile = (i, k) => fs.existsSync(path.join(dirs[i], 'files', fileName(k)));
   try {
     const [h, v, pe] = await Promise.all(apps.map(a => a.firstWindow()));
     for (const w of [h, v, pe]) await w.waitForSelector('.home', { timeout: 30000 });
     // ведущий: кампания с двумя записками — общей и только для себя; обычная страница лора для сравнения
-    const camp = await h.evaluate(async () => {
+    const camp = await h.evaluate(async F => {
       const L = VTT.Lore;
       await L.ensure();
       const B = L.newCampaign('Партия у костра');
@@ -57,13 +66,27 @@ const PORT = 30995;
       B.pages.push(
         N('g-all', 'Слухи', { by: '', see: 'all', edit: 'own' }),
         N('g-own', 'План ведущего', { by: '', see: 'own', edit: 'own' }),
-        N('g-pick', 'Письмо Васе', { by: '', see: ['Вася'], edit: 'own' }),
-        { id: 'lp', title: 'Обычная страница', cat: B.cats[0], html: '<p>Лор.</p>', tags: [], img: '', gm: false }
+        N('g-pick', 'Письмо Васе', { by: '', see: ['Вася'], edit: 'own' }, { files: [F.D] }),
+        N('g-f', 'Карта Васе', { by: '', see: ['Вася'], edit: 'own' }, { files: [F.F] }),
+        {
+          id: 'lp',
+          title: 'Обычная страница',
+          cat: B.cats[0],
+          html: '<p>Лор.</p><div class="lr-sec" data-secret="s1"></div>',
+          secrets: { s1: { html: `<p><a href="${F.E.ref}">карта</a></p>` } },
+          tags: [],
+          img: '',
+          gm: false,
+          files: [F.A],
+        },
+        { id: 'gp', title: 'Тайная страница', cat: B.cats[0], html: '<p>Тайна.</p>', tags: [], img: '', gm: true, files: [F.B] }
       );
+      B.pages.find(x => x.id === 'g-own').files = [F.C];
       L.save();
       await L.flush();
       return B.id;
-    });
+    }, F);
+    for (const k of 'ABCDEF') fs.writeFileSync(path.join(dirs[0], 'files', fileName(k)), 'файл ' + k);
     await h.evaluate(([port, c]) => api.netHostStart({ port, pw: '', name: 'Мастер', campId: c }), [PORT, camp]);
     await h.evaluate(() => VTT.go('net'));
     await v.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Вася' }), PORT);
@@ -75,7 +98,7 @@ const PORT = 30995;
         .map(x => x.id)
         .sort()
         .join();
-    const got = await wait(async () => (await ids(v)) === 'g-all,g-pick' && (await ids(pe)) === 'g-all');
+    const got = await wait(async () => (await ids(v)) === 'g-all,g-f,g-pick' && (await ids(pe)) === 'g-all');
     const L0 = (await list(v)).filter(x => x.id === 'g-all');
     ok('при подключении: каждому только видимые ему записки', got, (await ids(v)) + ' / ' + (await ids(pe)));
     ok(
@@ -85,7 +108,8 @@ const PORT = 30995;
     ok(
       'поля записки — белый список',
       L0[0] &&
-        JSON.stringify(Object.keys(L0[0]).sort()) === JSON.stringify(['html', 'id', 'nk', 'own', 'parent', 'rev', 'title', 'updated']),
+        JSON.stringify(Object.keys(L0[0]).sort()) ===
+          JSON.stringify(['files', 'html', 'id', 'nk', 'own', 'parent', 'rev', 'title', 'updated']),
       Object.keys(L0[0] || {}).join()
     );
     const lore = await wait(async () =>
@@ -98,6 +122,39 @@ const PORT = 30995;
       lore && !vp.some(x => x.startsWith('g-')) && !/g-|Слухи|План|Письмо/.test(pp),
       vp.join()
     );
+    // вложения: список — только видимые, файл — по праву на стороне ведущего
+    const pf = await pe.evaluate(
+      id =>
+        JSON.stringify((VTT.Lore.book(id) || { pages: [] }).pages.map(x => x.files || [])) +
+        JSON.stringify(VTT.PNotes.netList().map(x => x.files || [])),
+      camp
+    );
+    ok(
+      'список вложений у Пети: только видимые (A)',
+      pf.includes(F.A.ref) && !['B', 'C', 'D', 'E', 'F'].some(k => pf.includes(F[k].ref)),
+      pf.slice(0, 200)
+    );
+    const open = (w, k) => w.evaluate(r => api.fileOpen(r), F[k].ref);
+    let fo = await open(pe, 'A');
+    ok('видимое вложение доходит и открывается', fo === '' && hasFile(2, 'A'), fo);
+    for (const k of 'BCDEF') {
+      fo = await open(pe, k);
+      ok(`вложение ${k} Пете не отдается прямым запросом`, fo !== '' && !hasFile(2, k), fo);
+    }
+    fo = await open(v, 'D');
+    ok('Васе вложение его записки «выбранные» доходит', fo === '' && hasFile(1, 'D'), fo);
+    const http = require('http');
+    const st = await new Promise(r =>
+      http.get(`http://127.0.0.1:${PORT}/file/${fileName('A')}`, x => (x.resume(), r(x.statusCode))).on('error', () => r(0))
+    );
+    ok('файл без ключа соединения — отказ', st === 404, String(st));
+    await h.evaluate(c => {
+      VTT.Lore.book(c).pages.find(x => x.id === 'g-f').own.see = 'own';
+      return VTT.PNotes.push();
+    }, camp);
+    await wait(async () => !(await ids(v)).includes('g-f'));
+    fo = await open(v, 'F');
+    ok('после смены прав вложение больше не отдается', fo !== '' && !hasFile(1, 'F'), fo);
     // Вася создает записку только для себя
     const req = (w, q) => w.evaluate(q => api.netReq({ op: 'note', ...q }), q);
     const mk = await req(v, {
@@ -244,6 +301,8 @@ const PORT = 30995;
       nid
     );
     ok('без связи правка не уходит', off !== 'ушло', off);
+    fo = await open(v, 'D');
+    ok('без связи скачанное вложение открывается', fo === '', fo);
     const ro = await v.evaluate(async id => {
       const P = VTT.PNotes,
         box = document.createElement('div');

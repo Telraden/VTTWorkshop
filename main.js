@@ -963,7 +963,9 @@ app.whenReady().then(() => {
     const name = path.basename(String(ref || ''));
     if (!FILE_RE.test(name) || !FILE_EXT.includes(name.split('.').pop())) return 'неверная ссылка';
     const p = path.join(FILEDIR, name);
-    if (!fs.existsSync(p)) return 'файла нет в папке данных';
+    // сетевая игра: у игрока вложения еще нет — скачать у ведущего (он проверит право); скачанное открывается и без связи
+    if (!fs.existsSync(p) && NET && NET.clientOn()) await NET.fetchAsset('file', name);
+    if (!fs.existsSync(p)) return NET && NET.clientOn() ? 'ведущий не отдал файл: нет связи или нет права' : 'файла нет в папке данных';
     if (TEST_SAVE) return '';
     return shell.openPath(p);
   });
@@ -1448,7 +1450,7 @@ app.whenReady().then(() => {
   NET = require('./net-main')({
     ipcMain,
     BrowserWindow,
-    dirs: () => ({ DATA, CHARS, IMGDIR, AUDIODIR, HIST }),
+    dirs: () => ({ DATA, CHARS, IMGDIR, AUDIODIR, HIST, FILEDIR }),
     readJSON,
     writeJSON,
     safeId,

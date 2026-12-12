@@ -481,3 +481,7 @@ details.rx-tog > .rx-tg-b {
   flex-wrap: wrap;
   min-width: 0;
 }
+.pn-files {
+  margin: 0.3rem 0;
+  align-items: center;
+}

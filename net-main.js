@@ -300,6 +300,21 @@ module.exports = function initNet(ctx) {
   const nOwn = (n, who) => !!n.own && (n.own.byKey ? !!who.key && n.own.byKey === who.key : (n.own.by || '') === who.name);
   const nSee = (n, who) => !!n.own && (nOwn(n, who) || n.own.see === 'all' || nIn(n.own.see, who.name));
   const nEdit = (n, who) => nSee(n, who) && (nOwn(n, who) || n.own.edit === 'all' || nIn(n.own.edit, who.name));
+  // вложения страниц (main.js file:add): vttfile://f/<sha1>.<вид>. Игроку — только вложения видимых ему страниц лора
+  // (H.lore уже без страниц «Только ведущему» и записок) и видимых ему записок; файл — по HTTP с ключом соединения
+  const FILE_NAME = /^[a-f0-9]{20}\.[a-z0-9]{1,8}$/;
+  const fileList = L =>
+    (Array.isArray(L) ? L : [])
+      .filter(f => f && typeof f.ref === 'string' && FILE_NAME.test(f.ref.replace(/^vttfile:\/\/f\//, '')))
+      .slice(0, 100)
+      .map(f => ({ n: String(f.n || '').slice(0, 200), ref: f.ref, size: Number(f.size) || 0 }));
+  const filesFor = c => {
+    const out = new Set(),
+      add = L => fileList(L).forEach(f => out.add(f.ref.slice('vttfile://f/'.length)));
+    for (const p of (H.lore && H.lore.pages) || []) add(p.files);
+    for (const n of H.notes) if (nSee(n, c)) add(n.files);
+    return out;
+  };
   // игроку — только видимые ему записки и только эти поля (белый список, как у лора; ключ владельца не уходит)
   const notesFor = who =>
     H.notes
@@ -310,6 +325,7 @@ module.exports = function initNet(ctx) {
         nk: n.nk,
         parent: n.parent && H.notes.some(x => x.id === n.parent && nSee(x, who)) ? n.parent : '',
         html: n.html,
+        files: fileList(n.files),
         own: { by: n.own.by || '', see: n.own.see, edit: n.own.edit },
         rev: n.rev,
         updated: n.updated,
@@ -463,7 +479,21 @@ module.exports = function initNet(ctx) {
   });
   function onHttp(req, res) {
     const u = new URL(req.url, 'http://x'),
-      m = u.pathname.match(/^\/(img|aud)\/([^/]+)$/);
+      m = u.pathname.match(/^\/(img|aud)\/([^/]+)$/),
+      fm = u.pathname.match(/^\/file\/([^/]+)$/);
+    // вложение: ключ соединения игрока (выдан в приветствии) и право на него сейчас — иначе 404, как нет файла
+    if (fm) {
+      const name = path.basename(fm[1]),
+        k = String(u.searchParams.get('k') || ''),
+        c = k.length >= 32 && [...H.clients.values()].find(x => x.ok && x.ftok === k),
+        p = dirs().FILEDIR && path.join(dirs().FILEDIR, name);
+      if (c && p && FILE_NAME.test(name) && filesFor(c).has(name) && fs.existsSync(p)) {
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'bypass-tunnel-reminder': '1' });
+        return fs.createReadStream(p).pipe(res);
+      }
+      res.writeHead(404);
+      return res.end();
+    }
     if (m) {
       const name = path.basename(m[2]),
         ok = m[1] === 'img' ? IMG_RE.test(name) : AUD_RE.test(name),
@@ -576,8 +606,10 @@ module.exports = function initNet(ctx) {
         ws._z = !!m.z && !process.env.VTT_NET_NOZ;
         // и листы персонажей изменениями (cpOut)
         ws._cp = !!m.cp && !process.env.VTT_NET_NOCP;
+        c.ftok = crypto.randomBytes(16).toString('hex');
         send(ws, {
           t: 'welcome',
+          ftok: c.ftok,
           z: 1,
           cp: 1,
           run: H.run || '',
@@ -1337,6 +1369,8 @@ module.exports = function initNet(ctx) {
       // номер игровой сессии ведущего: та же — возврат (главный ведущий), другая — новая игра (главный игрок)
       C.run = String(m.run || '');
       C.gmColor = colorOk(m.gmColor);
+      // ключ для вложений лора и записок (/file/<имя>?k=…): живет, пока живо соединение
+      C.ftok = /^[a-f0-9]{32}$/.test(String(m.ftok || '')) ? String(m.ftok) : '';
       if (m.name) C.name = String(m.name);
       if (m.color) C.color = colorOk(m.color) || C.color;
       C.chars = m.chars || [];
@@ -2144,7 +2178,8 @@ module.exports = function initNet(ctx) {
   // недостающая картинка у игрока — с сервера ведущего (и сохраняется)
   async function fetchAsset(kind, name) {
     if (!C.http) return null;
-    const url = `${C.http}/${kind}/${name}`;
+    if (kind === 'file' && (!C.ftok || !dirs().FILEDIR)) return null;
+    const url = `${C.http}/${kind}/${name}` + (kind === 'file' ? '?k=' + C.ftok : '');
     return new Promise(res => {
       (url.startsWith('https') ? https : http)
         .get(url, { headers: { 'bypass-tunnel-reminder': '1' }, timeout: 30000 }, r => {
@@ -2154,16 +2189,17 @@ module.exports = function initNet(ctx) {
           }
           const bufs = [];
           let got = 0;
-          // не больше 40 МБ на файл
+          // не больше 40 МБ на файл (вложение — до 64 МБ, как у ведущего)
+          const max = (kind === 'file' ? 64 : 40) * 1024 * 1024;
           r.on('data', d => {
             got += d.length;
-            if (got > 40 * 1024 * 1024) return (r.destroy(), res(null));
+            if (got > max) return (r.destroy(), res(null));
             bufs.push(d);
           });
           r.on('end', () => {
             const b = Buffer.concat(bufs);
             try {
-              fs.writeFileSync(path.join(kind === 'img' ? dirs().IMGDIR : dirs().AUDIODIR, name), b);
+              fs.writeFileSync(path.join(kind === 'img' ? dirs().IMGDIR : kind === 'file' ? dirs().FILEDIR : dirs().AUDIODIR, name), b);
             } catch (e) {
               /* не сохранилось — отдаем из памяти */
             }

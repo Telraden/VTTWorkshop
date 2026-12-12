@@ -178,7 +178,15 @@ const W = Number(process.argv[2]) || 1440;
       return m.playersBook(VTT.Lore.book(b), {}, []);
     }, bid);
     const mine = pb.pages.find(x => x.id === np.id);
-    ok('игрокам: вложения и записки партии не уходят в лор', mine && !mine.files && !pb.pages.some(x => x.id === 'n'));
+    // вложения видимой страницы игрокам уходят списком (имя, ссылка, размер; файл — по праву, pn1), записки партии — нет
+    ok(
+      'игрокам: вложения видимой страницы — только имя, ссылка и размер; записки партии в лор не уходят',
+      mine &&
+        Array.isArray(mine.files) &&
+        mine.files.every(f => Object.keys(f).sort().join() === 'n,ref,size') &&
+        !pb.pages.some(x => x.id === 'n'),
+      JSON.stringify(mine && mine.files)
+    );
     await p.click('[data-ledit="1"]');
     await p.waitForTimeout(200);
     await p.click('[data-lfdel="0"]');

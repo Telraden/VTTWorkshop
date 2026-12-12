@@ -25,6 +25,12 @@ const pick = (o, keys) => {
 };
 
 // копия книги кампании для игроков. B — книга ведущего, sh — что отдавать, pcs — персонажи игроков кампании [{ id, name }]
+const filesOut = L =>
+  L.filter(f => f && /^vttfile:\/\/f\/[a-f0-9]{20}\.[a-z0-9]{1,8}$/.test(String(f.ref || ''))).map(f => ({
+    n: String(f.n || ''),
+    ref: f.ref,
+    size: Number(f.size) || 0,
+  }));
 function playersBook(B, sh, pcs = []) {
   sh = { ...shareDef(), ...(sh || {}) };
   const out = { id: B.id, name: B.name, kind: 'campaign', desc: B.desc || '', cats: [...(B.cats || [])], pages: [] };
@@ -39,6 +45,8 @@ function playersBook(B, sh, pcs = []) {
         // страница внутри скрытой — без родителя (иначе выдала бы, что скрытая есть)
         ...(p.parent && ok.has(p.parent) ? { parent: p.parent } : {}),
         html: Secrets.expand(p, 'players'),
+        // вложения видимой страницы (0.046): только имя, ссылка и размер; файл игрок берет у ведущего по праву
+        ...(Array.isArray(p.files) && p.files.length ? { files: filesOut(p.files) } : {}),
       }));
   }
   const d = B.chron || {},

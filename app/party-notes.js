@@ -102,6 +102,12 @@ function forNet(B) {
       nk: p.nk === 'journal' ? 'journal' : 'note',
       parent: p.parent && notesOf(B).some(x => x.id === p.parent) ? p.parent : '',
       html: cleanHTML(p.html || ''),
+      // вложения (прикрепляет ведущий в «Лоре»): игроку — только имя, ссылка и размер, файл — по праву (net-main.js)
+      files: (Array.isArray(p.files) ? p.files : []).map(f => ({
+        n: String(f.n || ''),
+        ref: String(f.ref || ''),
+        size: Number(f.size) || 0,
+      })),
       own: okOwn(p.own, p.own.by, p.own.byKey),
       rev: p.rev,
       updated: p.updated || '',
@@ -352,6 +358,17 @@ function close() {
   if (dirty) flushNow();
   w.remove();
 }
+// вложения записки (прикрепляет ведущий в «Лоре»): игрок открывает — файл скачивается у ведущего по праву
+const kb = b => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' МБ' : Math.max(1, Math.round(b / 1024)) + ' КБ');
+const filesLine = n =>
+  Array.isArray(n.files) && n.files.length
+    ? `<div class="row gap wrap pn-files"><span class="small muted">Вложения:</span>${n.files
+        .map(
+          f =>
+            `<button type="button" class="btn ghost sm" data-pnfile="${esc(f.ref)}" title="Открыть программой Windows">${icon('u-file')}${esc(f.n)} <small class="muted">${kb(Number(f.size) || 0)}</small></button>`
+        )
+        .join('')}</div>`
+    : '';
 function fill(w, n) {
   // copy — копия записок без связи с ведущим (свой стол игрока): только чтение
   const who = ctx.mode === 'gm' ? '' : me.name,
@@ -369,7 +386,7 @@ function fill(w, n) {
         own ? `<button type="button" class="btn ghost sm danger" data-pndel="1">${icon('delete')}Удалить</button>` : ''
       }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" title="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
       ${ed ? RichEdit.bar({ keys: ['ol', 'chk', 'table', 'tog'] }) : ''}<div class="rx pn-ed tx-ed${ed ? '' : ' rx-view'}" data-rx="at" contenteditable="${ed ? 'true' : 'false'}" spellcheck="true" lang="ru" role="textbox" aria-multiline="true" aria-label="Текст записки"${ed ? '' : ' aria-readonly="true"'}>${cleanHTML(n.html || '') || (ed ? '<p></p>' : '')}</div>\
-      <p class="muted small">${ed ? RichEdit.HINT + ' Сохраняется само.' : live ? 'Править эту записку можно только с правом от владельца.' : 'Нет связи с ведущим: только чтение.'}</p>`;
+      ${filesLine(n)}<p class="muted small">${ed ? RichEdit.HINT + ' Сохраняется само.' : live ? 'Править эту записку можно только с правом от владельца.' : 'Нет связи с ведущим: только чтение.'}</p>`;
   dirty = false;
   const s = w.querySelector('.lw-st');
   if (s) s.textContent = '';
@@ -665,6 +682,13 @@ document.addEventListener('click', async e => {
   const w = e.target.closest && e.target.closest('.pn-win');
   if (!w) return;
   if (e.target.closest('[data-pnx]')) return close();
+  const fb = e.target.closest('[data-pnfile]');
+  if (fb) {
+    if (!window.api || !api.fileOpen) return toast('Вложения открываются в приложении для Windows', 'bad');
+    const r = await api.fileOpen(fb.dataset.pnfile);
+    if (r) toast('Не открылось: ' + r, 'bad');
+    return;
+  }
   const id = w.dataset.nid;
   if (e.target.closest('[data-pnown]')) {
     const n = ctx.mode === 'gm' ? gmNote(id) : net.list.find(x => x.id === id);
