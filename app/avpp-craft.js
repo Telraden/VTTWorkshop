@@ -359,7 +359,24 @@ function addHtml(S, cat) {
           `<option value="${esc(rkey(x))}"${x === r ? ' selected' : ''}>${esc(mlabel(S, x))} — ${esc(x.name)}, ${tierName(x.tier)}</option>`
       ).join('')}</select></label>`
     : '';
-  return `<select data-cfadd="1" aria-label="Рецепт">${G.map(opt).join('')}</select>${mt}<button type="button" class="btn ghost sm" data-cfaddgo="1">Выучить рецепт</button>`;
+  // список по профессиям и разделам вещей (аудит 4: один огромный список был неудобен), внутри — по алфавиту
+  const sec = x => {
+    const it = ((S.lib || {}).equipment || []).find(y => y.id === x.item);
+    return String((it && it.grp) || 'Разное')
+      .split(' / ')
+      .pop();
+  };
+  const OG = new Map();
+  for (const x of [...G].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+    const k = x.L[0].prof + ' · ' + sec(x);
+    if (!OG.has(k)) OG.set(k, []);
+    OG.get(k).push(x);
+  }
+  const groups = [...OG]
+    .sort((a, b) => a[0].localeCompare(b[0], 'ru'))
+    .map(([k, L]) => `<optgroup label="${esc(k)} (${L.length})">${L.map(opt).join('')}</optgroup>`)
+    .join('');
+  return `<select data-cfadd="1" aria-label="Рецепт">${groups}</select>${mt}<button type="button" class="btn ghost sm" data-cfaddgo="1">Выучить рецепт</button><button type="button" class="btn ghost sm" data-qol="profs" data-pwlearn-mode="1" data-prof="${esc(g.L[0].prof)}" title="Окно профессий: неизученные рецепты по разделам, поиск и фильтры">Выбрать в окне профессий</button>`;
 }
 
 // изготовление: бросок профессии с поправками; итог по таблице «Итоги бросков» (10.6)

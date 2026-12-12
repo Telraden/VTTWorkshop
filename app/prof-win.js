@@ -9,9 +9,11 @@ import { G$, reg } from './reg.js';
 import { esc, icon, smartHit, toast, toastUndo } from './util.js';
 import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
+import { gearOf, WCLS, PARTS } from './gear-kind.js';
 
 // выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
-const W = { sel: '', q: '', can: false, mats: false, learn: false, tier: '', fold: new Set(), ly: 0 };
+// fx — раскрытие разделов, заданное игроком (ключ «профессия|раздел[|подраздел]» → true/false); без записи — по умолчанию
+const W = { sel: '', q: '', can: false, mats: false, learn: false, tier: '', sec: '', mat: '', fx: new Map(), ly: 0 };
 const ALL = 'all';
 const C = () => G$.Craft;
 // персонаж книги: открыт в листе — данные, сохранение и перерисовка листа (Craft.bind); иначе — сохранение на диск
@@ -94,6 +96,8 @@ function listHtml(S, D, p) {
       .filter(x => !W.can || x.s.can)
       .filter(x => !W.mats || (x.s.n != null && x.s.n > 0))
       .filter(x => W.tier === '' || x.r.tier === Number(W.tier))
+      .filter(x => !W.sec || placeOf(S, x)[0] === W.sec)
+      .filter(x => !W.mat || ((x.r.key !== undefined || x.r.vname) && K.mlabel(S, x.r) === W.mat))
       .filter(
         x =>
           !W.q ||
@@ -112,34 +116,104 @@ function listHtml(S, D, p) {
             ? 'Эта профессия добывает сырье: рецептов у нее нет.'
             : 'У этой профессии пока нет рецептов.'
     }</p>`;
-  const G = new Map();
-  L.sort((a, b) => a.r.tier - b.r.tier || a.r.name.localeCompare(b.r.name, 'ru')).forEach(x => {
-    const g = grpOf(x.r, x.it);
-    if (!G.has(g)) G.set(g, []);
-    G.get(g).push(x);
-  });
   if (!L.some(x => key(x) === W.sel)) W.sel = key(L[0]);
-  return [...G.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0], 'ru'))
-    .map(([g, R]) => {
-      const off = W.fold.has(p.ru + '|' + g) && !W.q;
-      return `<div class="pw-grp"><button type="button" class="pw-gh" data-pwfold="${esc(g)}" aria-expanded="${!off}"><span>${esc(g)}</span><small>${R.length}</small><b aria-hidden="true">${
-        off ? '+' : '−'
-      }</b></button>${
-        off
-          ? ''
-          : `<ul>${R.map(
-              x =>
-                `<li><button type="button" class="pw-r ${x.s.can ? 'can' : !x.s.learned ? 'new' : !x.s.tierOk ? 'hi' : 'lack'}${key(x) === W.sel ? ' on' : ''}" data-pwsel="${esc(key(x))}" aria-current="${
-                  key(x) === W.sel
-                }">${art(x.it && x.it.icon, 'sm')}<span>${esc(x.r.name)}${K.outOf(x.r) > 1 ? ' ×' + K.outOf(x.r) : ''}</span>${
-                  x.s.learned && x.s.n ? `<em title="Хватит материалов на столько раз">[${x.s.n}]</em>` : ''
-                }<small>${x.s.learned ? esc(K.TIERS[x.r.tier][0]) : 'не изучен'}</small></button></li>`
-            ).join('')}</ul>`
-      }</div>`;
-    })
-    .join('');
+  const T = tree(S, L),
+    many = L.length > 30 && !W.q,
+    sel = L.find(x => key(x) === W.sel),
+    selAt = sel ? placeOf(S, sel) : null;
+  const row = x =>
+    `<li><button type="button" class="pw-r ${x.s.can ? 'can' : !x.s.learned ? 'new' : !x.s.tierOk ? 'hi' : 'lack'}${key(x) === W.sel ? ' on' : ''}" data-pwsel="${esc(key(x))}" aria-current="${
+      key(x) === W.sel
+    }">${art(x.it && x.it.icon, 'sm')}<span>${esc(x.r.name)}${C().outOf(x.r) > 1 ? ' ×' + C().outOf(x.r) : ''}</span>${
+      x.s.learned && x.s.n ? `<em title="Хватит материалов на столько раз">[${x.s.n}]</em>` : ''
+    }<small>${x.s.learned ? esc(C().TIERS[x.r.tier][0]) : 'не изучен'}</small></button></li>`;
+  const cnt = R => {
+    const k = R.filter(x => x.s.learned).length;
+    return W.learn ? `${k} из ${R.length}` : String(R.length);
+  };
+  const head = (fk, name, R, open, sub) =>
+    `<button type="button" class="pw-gh${sub ? ' pw-sh' : ''}" data-pwfold="${esc(fk)}" aria-expanded="${open}"><span>${esc(name)}</span><small title="${
+      W.learn ? 'Изучено из всех' : 'Рецептов'
+    }">${cnt(R)}</small><b aria-hidden="true">${open ? '−' : '+'}</b></button>`;
+  return T.map(([sec, subs], si) => {
+    const all = subs.flatMap(([, R]) => R),
+      fk = sec,
+      // по умолчанию раскрыт первый раздел и раздел выбранного рецепта; при поиске и коротком списке — все
+      open = foldOpen(p, fk, !many || si === 0 || (selAt && selAt[0] === sec)),
+      named = subs.filter(([n]) => n).length;
+    const body = !open
+      ? ''
+      : named
+        ? subs
+            .map(([sub, R]) => {
+              const sk = sec + '|' + (sub || MISC),
+                so = foldOpen(p, sk, !many || R.length <= 8 || (selAt && selAt[0] === sec && selAt[1] === sub));
+              return `<div class="pw-sub">${head(sk, sub || MISC, R, so, true)}${so ? `<ul>${R.map(row).join('')}</ul>` : ''}</div>`;
+            })
+            .join('')
+        : `<ul>${all.map(row).join('')}</ul>`;
+    return `<div class="pw-grp">${head(fk, sec, all, open, false)}${body}</div>`;
+  }).join('');
 }
+// раздел и подраздел рецепта: раздел — раздел вещи в лавке; у оружия подраздел — вид оружия, у доспехов — часть тела
+const MISC = 'Разное';
+const PART_ORDER = ['torso', 'head', 'arm', 'hand', 'leg', 'foot', 'neck', 'groin'];
+function placeOf(S, x) {
+  const sec = grpOf(x.r, x.it);
+  const g = x.it && !x.r.own ? gearOf(x.it, S) : null;
+  let sub = '';
+  if (g && /^Оружие (ближнего|дальнего) боя$/.test(sec) && g.w.length) sub = (WCLS.find(w => w[0] === g.w[0]) || [])[1] || '';
+  else if (g && sec === 'Доспехи' && g.parts.length)
+    sub = g.parts.length >= 3 ? 'Комплекты' : (PARTS.find(q => q[0] === PART_ORDER.find(k => g.parts.includes(k))) || [])[1] || '';
+  return [sec, sub];
+}
+// дерево [раздел, [[подраздел, рецепты]]]: раздел из одного рецепта уходит в «Разное», подраздел из одного — в «Разное» раздела;
+// разделы и подразделы по алфавиту, «Разное» и «Свои рецепты» — в конце; внутри — по ступени, затем по названию
+function tree(S, L) {
+  const M = new Map();
+  for (const x of L) {
+    const [sec, sub] = placeOf(S, x);
+    if (!M.has(sec)) M.set(sec, new Map());
+    const m = M.get(sec);
+    if (!m.has(sub)) m.set(sub, []);
+    m.get(sub).push(x);
+  }
+  const size = m => [...m.values()].reduce((n, R) => n + R.length, 0);
+  const misc = new Map([['', []]]);
+  for (const [sec, m] of [...M]) {
+    if (M.size > 1 && size(m) === 1 && sec !== 'Свои рецепты') {
+      misc.get('').push(...[...m.values()].flat());
+      M.delete(sec);
+      continue;
+    }
+    for (const [sub, R] of [...m])
+      if (sub && R.length === 1) {
+        if (!m.has('')) m.set('', []);
+        m.get('').push(...R);
+        m.delete(sub);
+      }
+    // единственный подраздел — без заголовка
+    if (m.size === 1 && !m.has('')) {
+      const [[, R]] = [...m];
+      m.clear();
+      m.set('', R);
+    }
+  }
+  if (misc.get('').length) M.set(MISC, misc);
+  const last = n => (n === MISC ? 2 : n === 'Свои рецепты' ? 1 : 0);
+  const by = (a, b) => last(a) - last(b) || a.localeCompare(b, 'ru');
+  const ord = (a, b) => a.r.tier - b.r.tier || a.r.name.localeCompare(b.r.name, 'ru');
+  return [...M]
+    .sort((a, b) => by(a[0], b[0]))
+    .map(([sec, m]) => [
+      sec,
+      [...m].sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0], 'ru'))).map(([n, R]) => [n, R.sort(ord)]),
+    ]);
+}
+const foldOpen = (p, fk, dflt) => {
+  const v = W.fx.get(p.ru + '|' + fk);
+  return W.q ? true : v === undefined ? dflt : v;
+};
 const key = x => (x.i >= 0 ? 'i:' + x.i : 'c:' + C().rkey(x.r));
 
 // описание вещи без служебной части («Профессия: …. Ингредиенты: …», «Выход: …»)
@@ -224,6 +298,35 @@ function detailHtml(S, D, p) {
     ${why ? `<p class="small muted pw-why" id="pwWhy">${esc(why)}.</p>` : ''}`;
 }
 
+// фильтры «Раздел» и «Металл» (у профессий, где они есть): по всем рецептам профессии, с учетом «Неизученные»
+const allOf = (S, D, p) =>
+  recipes(S, D, p.ru)
+    .map(x => ({ ...x, it: C().libItem(S, x.r) }))
+    .filter(x => W.learn || x.i >= 0);
+function secSel(S, D, p) {
+  const L = [...new Set(allOf(S, D, p).map(x => placeOf(S, x)[0]))].sort((a, b) => a.localeCompare(b, 'ru'));
+  if (L.length < 3) return '';
+  if (W.sec && !L.includes(W.sec)) W.sec = '';
+  return `<select data-pwsec="1" aria-label="Раздел"><option value="">Все разделы</option>${L.map(
+    n => `<option value="${esc(n)}"${W.sec === n ? ' selected' : ''}>${esc(n)}</option>`
+  ).join('')}</select>`;
+}
+function matSel(S, D, p) {
+  const K = C(),
+    L = [
+      ...new Set(
+        allOf(S, D, p)
+          .filter(x => x.r.key !== undefined || x.r.vname)
+          .map(x => K.mlabel(S, x.r))
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'ru'));
+  if (L.length < 2) return '';
+  if (W.mat && !L.includes(W.mat)) W.mat = '';
+  return `<select data-pwmat="1" aria-label="Металл или материал"><option value="">Любой металл</option>${L.map(
+    n => `<option value="${esc(n)}"${W.mat === n ? ' selected' : ''}>${esc(n)}</option>`
+  ).join('')}</select>`;
+}
 function profHtml(S, D, p) {
   return `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>
     <div class="pw-cols"><div class="pw-left">
@@ -235,6 +338,7 @@ function profHtml(S, D, p) {
         <select data-pwtier="1" aria-label="Ступень рецепта"><option value="">Все ступени</option>${C()
           .TIERS.map((t, i) => (C().tierOff(i) ? '' : `<option value="${i}"${W.tier === String(i) ? ' selected' : ''}>${t[0]}</option>`))
           .join('')}</select>
+        ${secSel(S, D, p)}${matSel(S, D, p)}
       </div>
       <div class="pw-list">${listHtml(S, D, p)}</div>
     </div><div class="pw-right">${detailHtml(S, D, p)}</div></div>`;
@@ -299,7 +403,7 @@ function click(ev, bc) {
   const g = t.closest('[data-pwfold]');
   if (g) {
     const k = bc.st.tab + '|' + g.dataset.pwfold;
-    W.fold.has(k) ? W.fold.delete(k) : W.fold.add(k);
+    W.fx.set(k, g.getAttribute('aria-expanded') !== 'true');
     bc.redraw();
     return true;
   }
@@ -362,6 +466,8 @@ function change(ev, bc) {
   // наценка или скидка на покупные материалы — общая с разделом «Ремесло» листа (Craft.st.pct)
   else if (t.dataset.pwpct !== undefined) K.st.pct = Math.max(-100, Math.min(1000, Number(t.value) || 0));
   else if (t.dataset.pwtier !== undefined) W.tier = t.value;
+  else if (t.dataset.pwsec !== undefined) W.sec = t.value;
+  else if (t.dataset.pwmat !== undefined) W.mat = t.value;
   else return;
   // тот же выбор качества, инструментов и наценки — в разделе «Ремесло» листа
   const c = cx(bc);
@@ -425,6 +531,8 @@ BookFrame.register({
 async function open(b, e, prof) {
   const st = G$.state,
     cid = (b && b.dataset && b.dataset.cid) || (st && st.char && st.char.id);
+  // из «Выучить рецепт» листа — сразу с неизученными рецептами
+  if (b && b.dataset && b.dataset.pwlearnMode) W.learn = true;
   await BookFrame.open('prof', { cid, opener: b || undefined });
   const want = prof || (b && b.dataset && b.dataset.prof);
   if (want) {
