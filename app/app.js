@@ -288,6 +288,8 @@ async function go(view, extra = {}) {
   }
   navPush();
   Object.assign(state, { view }, extra);
+  // неизвестная вкладка персонажа (старая ссылка, опечатка) — лист, а не пустой экран
+  if (state.view === 'char' && !TABS.some(([id]) => id === state.tab)) state.tab = 'sheet';
   await render();
   if (Side) Side.sync();
   navPaint();

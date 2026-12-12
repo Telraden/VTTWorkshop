@@ -220,6 +220,13 @@ const { chromium } = require('playwright');
     return d.res.filter(r => r.rsv).map(r => r.name + ' ' + r.v);
   });
   ok('Запас сил паладина — «Сила Света», прежний «Holy Power» стал им же, остаток сохранен', rs.join() === 'Сила Света 0', rs.join());
+  // ---------- неизвестная вкладка персонажа — лист ----------
+  await p.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'journal' }));
+  await W(1200);
+  ok(
+    'неизвестная вкладка (старая ссылка) открывает лист, а не пустой экран',
+    (await p.evaluate(() => VTT.state.tab)) === 'sheet' && !!(await p.$('.stabs'))
+  );
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   await b.close();
   const n = res.filter(Boolean).length;

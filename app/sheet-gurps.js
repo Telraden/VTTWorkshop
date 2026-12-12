@@ -478,7 +478,8 @@ const GSheet = (() => {
         w.innerHTML = ptsBar(m);
         if (focus) {
           const f = w.querySelector('[data-ptsv]');
-          if (f) f.focus();
+          // без прокрутки: после Esc лист не прыгает к шапке
+          if (f) f.focus({ preventScroll: true });
         }
       };
     draw();
@@ -493,9 +494,9 @@ const GSheet = (() => {
     el.classList.add('sh-haspts');
     el.append(w);
   }
-  // Esc сворачивает раскладку очков — только если ни одно окно Esc не взяло
+  // Esc сворачивает раскладку очков — только если ни одно окно Esc не взяло и фокус не в поле листа (там Esc — отмена ввода)
   escLayer(
-    () => document.querySelector('.sh-ptsw.sh-pts-full'),
+    () => !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') && document.querySelector('.sh-ptsw.sh-pts-full'),
     () => {
       ptsSet('bar');
       if (ptsDraw) ptsDraw(true);
@@ -2467,7 +2468,9 @@ const GSheet = (() => {
         const [k, si] = String(el.dataset.grec || '').split('|'),
           L = C.data[{ t: 'traits', s: 'skills', p: 'spells', e: 'equip' }[k]] || [],
           rec = L[Number(si)];
-        if (rec) G.recEdit(S, C, k, rec, { onSave: () => save(true), big: true, sec: el.dataset.gatk != null ? 'atk' : '' });
+        // строка атаки — окно на «Атаках»; у Врожденной атаки режим собирается на лету (своих режимов у черты нет) — окно с начала
+        const atk = el.dataset.gatk != null && (rec || {}).weapons && rec.weapons.length;
+        if (rec) G.recEdit(S, C, k, rec, { onSave: () => save(true), big: true, sec: atk ? 'atk' : '' });
       });
     root.oninput = root.onchange = e => {
       const t = e.target,

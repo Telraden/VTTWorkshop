@@ -615,7 +615,8 @@ function recMenu(ev, el, S, c, save) {
     const a = b.dataset.gxa;
     closeMenu();
     if (a === 'desc') return G$.InfoPop && G$.InfoPop.showFor(tip, x0, y0);
-    if (a === 'edit') return recEdit(S, c, k, rec, { onSave: save, big: true, sec: el.dataset.gatk != null ? 'atk' : '' });
+    if (a === 'edit')
+      return recEdit(S, c, k, rec, { onSave: save, big: true, sec: el.dataset.gatk != null && (rec.weapons || []).length ? 'atk' : '' });
     // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
     // ее не снимает смена расы сеттинга
     // запись из шаблона расы или класса правится, помечается и убирается как любая: «Отвязать от шаблона» делает ее своей
