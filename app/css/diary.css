@@ -23,8 +23,8 @@ body[data-sheet='diary-a'].has-bg::before,
 body[data-sheet='diary-a'].has-bg::after {
   display: none;
 }
-/* обложка за блоками: темная тема приложения */
-:root:not([data-theme='light'])[data-skin='diary-a'] body:not([data-sheet]) {
+/* обложка за блоками: темная тема приложения, кроме главной (решение автора 12.12.2026) */
+:root:not([data-theme='light'])[data-skin='diary-a'] body:not([data-sheet]):not([data-view='home']) {
   background-color: var(--c-bg) !important;
   background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.62)), url('../assets/diary/a/cover.webp') !important;
   background-size:
@@ -112,8 +112,8 @@ body[data-sheet='diary-b'].has-bg::before,
 body[data-sheet='diary-b'].has-bg::after {
   display: none;
 }
-/* обложка за блоками: темная тема приложения */
-:root:not([data-theme='light'])[data-skin='diary-b'] body:not([data-sheet]) {
+/* обложка за блоками: темная тема приложения, кроме главной (решение автора 12.12.2026) */
+:root:not([data-theme='light'])[data-skin='diary-b'] body:not([data-sheet]):not([data-view='home']) {
   background-color: var(--c-bg) !important;
   background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.62)), url('../assets/diary/b/cover.webp') !important;
   background-size:
@@ -201,8 +201,8 @@ body[data-sheet='diary-c'].has-bg::before,
 body[data-sheet='diary-c'].has-bg::after {
   display: none;
 }
-/* обложка за блоками: темная тема приложения */
-:root:not([data-theme='light'])[data-skin='diary-c'] body:not([data-sheet]) {
+/* обложка за блоками: темная тема приложения, кроме главной (решение автора 12.12.2026) */
+:root:not([data-theme='light'])[data-skin='diary-c'] body:not([data-sheet]):not([data-view='home']) {
   background-color: var(--c-bg) !important;
   background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.62)), url('../assets/diary/c/cover.webp') !important;
   background-size:

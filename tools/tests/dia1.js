@@ -58,11 +58,8 @@ const { chromium } = require('playwright');
           blk: getComputedStyle(document.querySelector('.blk')).backgroundImage,
         }));
         ok(`${tag} раскраска ставит вид`, home.skin === 'diary-' + L, home.skin);
-        ok(
-          `${tag} фон — ${mode === 'light' ? 'бумага' : 'обложка'}`,
-          home.bg.includes(`assets/diary/${L}/${mode === 'light' ? 'page' : 'cover'}.webp`),
-          home.bg.slice(0, 90)
-        );
+        if (mode === 'light') ok(`${tag} фон главной — бумага`, home.bg.includes(`assets/diary/${L}/page.webp`), home.bg.slice(0, 90));
+        else ok(`${tag} на главной нет обложки (решение автора 12.12.2026)`, !home.bg.includes('cover.webp'), home.bg.slice(0, 90));
         ok(`${tag} уголки на блоках`, home.blk.includes(`assets/diary/${L}/corner-tl.webp`));
         // после перезапуска вид стоит до модулей
         await p.reload({ waitUntil: 'domcontentloaded' });
