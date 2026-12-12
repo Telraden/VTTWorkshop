@@ -3805,3 +3805,7 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   height: var(--x-sm);
   min-height: 0;
 }
+/* лавка GURPS и АвПП: фильтры оружия (класс, хват) и доспехов (материал, часть тела) — отдельной строкой под видом предмета */
+.cp-gear { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .4rem; }
+.cp-gear > .cp-lbl { flex: 1 1 9rem; min-width: 8rem; }
+.cp-side .cp-f .cp-gear > .cp-lbl { flex: 1 1 45%; min-width: 0; }

@@ -308,13 +308,8 @@ GURPS4.targetProps = (d, loc) => {
   return { flex, tol };
 };
 
-// пол цели для удара в пах: 'm', 'f' или '' (не указан) — выбор на кукле брони (c.gender) или поле шапки «Пол»
-GURPS4.sexOf = d => {
-  if (d && (d.gender === 'm' || d.gender === 'f')) return d.gender;
-  const f = ((d && d.facts) || []).find(x => /^пол$/i.test(String(x.k || '').trim())),
-    v = f ? String(f.v || '').trim() : '';
-  return /^(ж|f)/i.test(v) ? 'f' : /^(м|m)/i.test(v) ? 'm' : '';
-};
+// пол цели для удара в пах: 'm', 'f' или '' (не указан) — поле «Пол» персонажа или пол при создании (GURPS4.sexIn)
+GURPS4.sexOf = d => (GURPS4.sexIn ? GURPS4.sexIn(d) : '');
 // данные листа, если персонаж на движке GURPS (GURPS и АвПП); иначе null — цель считается статистом по полям токена
 GURPS4.gData = ch => {
   const S = ch && G$.Sys && G$.Sys.now(ch.system);

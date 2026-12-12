@@ -2861,13 +2861,25 @@ GURPS4.wskOf = (d, e) => {
   );
 };
 
-// Пол персонажа для куклы брони: c.gender ('m' | 'f'); если не выбран — по полю шапки «Пол» (из GCS и gmentor), иначе мужской.
-// Выбор пишется и в поле шапки «Пол», чтобы уходил в GCS.
-GURPS4.genderOf = c => {
-  if (c && (c.gender === 'm' || c.gender === 'f')) return c.gender;
-  const f = ((c && c.facts) || []).find(x => /^пол$/i.test(String(x.k || '').trim()));
-  return f && /^(ж|f|жен)/i.test(String(f.v || '').trim()) ? 'f' : 'm';
+// Пол из текста поля «Пол»: «ж», «жен», «женский», «Женщина», «f», «female», «woman», «♀» → 'f'; «м», «муж», «мужской»,
+// «m», «male», «man», «♂» → 'm'; иное и пустое → ''.
+GURPS4.sexWord = v => {
+  const t = String(v == null ? '' : v)
+    .trim()
+    .toLowerCase();
+  if (!t) return '';
+  if (/^(ж|дев|f(\b|em)|wom|w\b|♀)/.test(t)) return 'f';
+  if (/^(м|пар|m(\b|ale)|man\b|♂)/.test(t)) return 'm';
+  return '';
 };
+// Пол персонажа ('m' | 'f' | ''): поле «Пол» в личных данных (оно же приходит из GCS и gmentor и меняется в «Текстах»),
+// иначе c.gender — выбор при создании. Пол ставится при создании и меняется только в самом персонаже.
+GURPS4.sexIn = c => {
+  const f = ((c && c.facts) || []).find(x => /^пол$/i.test(String(x.k || '').trim()));
+  return GURPS4.sexWord(f && f.v) || (c && (c.gender === 'm' || c.gender === 'f') ? c.gender : '');
+};
+// Кукла брони — по полу персонажа; пол не указан — мужская кукла (переключателя на кукле нет: решение автора 12.12.2026).
+GURPS4.genderOf = c => GURPS4.sexIn(c) || 'm';
 GURPS4.setGender = (c, g) => {
   c.gender = g === 'f' ? 'f' : 'm';
   c.facts = c.facts || [];

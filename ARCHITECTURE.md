@@ -114,6 +114,7 @@
 | `books.js` | `util.js` | — |
 | `tr-view.js` | `util.js` | — |
 | `spell-cols.js` | — | — |
+| `gear-kind.js` | — | — |
 | `book-view.js` | `util.js`, `books.js`, `tr-view.js` | — |
 | `ui-flags.js` | — | — |
 | `wizard-common.js` | `util.js` | `rules.js` |
@@ -167,7 +168,7 @@
 | `craft-dnd.js` | `util.js`, `engine-dnd.js`, `craft-d20.js` | — |
 | `craft-pf2.js` | `util.js`, `engine-pf2.js`, `craft-d20.js` | — |
 | `pf2-pathbuilder.js` | `util.js`, `engine-pf2.js` | `app.js` |
-| `texts.js` | `util.js`, `checks.js` | — |
+| `texts.js` | `util.js`, `checks.js` | `engine-gurps.js` |
 | `gurps.js` | `util.js` | `engine-gurps.js`, `save-dirs.js`, `systems.js`, `rules.js` |
 | `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `save-dirs.js`, `systems.js` |
 | `combat.js` | `util.js` | — |
@@ -258,7 +259,7 @@
 | `systems.js` | `engine-fom2.js`, `engine-gurps.js`, `gurps-gcs.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-gmx.js`, `gurps-edit.js`, `gurps-tpl.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `rules.js` |
 | `cart.js` | `util.js`, `shop.js` | `engine-gurps.js`, `app.js` |
-| `rules-compendium.js` | `u-base.js`, `util.js`, `books.js`, `tr-view.js`, `spell-cols.js`, `book-view.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `cart.js`, `lore.js`, `tabs.js`, `app.js` |
+| `rules-compendium.js` | `u-base.js`, `util.js`, `books.js`, `tr-view.js`, `spell-cols.js`, `gear-kind.js`, `book-view.js`, `systems.js`, `shop.js` | `engine-gurps.js`, `cart.js`, `lore.js`, `tabs.js`, `app.js` |
 | `rules.js` | `u-base.js`, `util.js`, `systems.js`, `rules-compendium.js` | `engine-gurps.js`, `save-dirs.js`, `lore.js`, `home.js`, `soft-rules.js`, `app.js` |
 | `spell-cast5.js` | `util.js`, `tr-view.js`, `table-state.js` | `conds.js`, `engine-pf2.js`, `turn-act.js`, `systems.js`, `chat.js` |
 | `quick.js` | `u-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `attack-util.js`, `systems.js`, `spell-cast5.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `man-pick.js`, `spell-cast.js`, `quick-more.js`, `tok-cfg.js`, `spell-cast5.js`, `tabs.js`, `fav.js`, `app.js` |
@@ -548,6 +549,7 @@
 ## Кукла брони, фоны листов, шаблоны GURPS (0.036h)
 
 - Картинки куклы: `app/assets/doll/<раса>-<m|f>.webp` и точки отметок СП `points.json`; готовит `tools/doll-import.js`. `GURPS4.dollArt(c)` выбирает файл по расе и полу, у юного дракона — по облику `d.dollForm`. Нет файла — нарисованный силуэт.
+- Пол куклы (12.12.2026, решение автора): переключателя на кукле нет. `GURPS4.sexIn(c)` — поле «Пол» в личных данных (разные написания разбирает `GURPS4.sexWord`: «ж», «жен», «female», «М»…), иначе `c.gender` из мастера создания; `genderOf` — то же, без пола мужская кукла; `sexOf` (удар в пах) — то же, без пола пусто. Сменить пол — «Тексты» → «Личные данные».
 - Фон листа: `GURPS4.sheetBg(root, c)` ищет `assets/sheet-bg/class-<класс>.webp`, затем `race-<раса>.webp`; готовит `tools/bg-import.js`.
 - `gurps-tpl.js` — шаблоны (раса, роль, НИП) в kv `gurps-templates`, общие для GURPS и АвПП; `gurps-purse.js` — кошелек с валютами (`d.purse`).
 
@@ -666,6 +668,7 @@
 ## Библиотека заклинаний и выбор для АвПП (0.039h)
 
 - `spells-plant.json` (в `app/systems/gurps4/lib`) дописывается к библиотеке GCS при загрузке (`engine-gurps.js`, `lib()`), одно имя — одна запись; у АвПП та же библиотека (`libFrom: gurps4`). Поля как у GCS плюс `ru` (русское имя, его берет `ruName`) и `text` (пересказ). Файл собирает `tools/plant-build.py` из таблицы в самом скрипте.
+- Лавка GURPS и АвПП (компендиум, «Предметы»): строка `.cp-gear` — «Оружие» (класс по умению первого режима), «Хват» (СЛ с † и ‡), «Доспех» (материал: `mat` у вещи АвПП, `rules.gurpsEquip.mat` у вещи GURPS), «Часть тела» (по `dr.loc`); вид вещи считает `gear-kind.js` (`gearOf(raw, S)`, кэш в WeakMap). Дубли вещей GURPS и АвПП сводит `tools/avpp-shop-dedupe.js` (убирает из `keep`, пишет `alias`), отчет — `notes/avpp-shop-dedupe.md`.
 - Фильтры заклинаний в компендиуме (`rules-compendium.js`): метаданные `meta(e)` — `col`, `scl`, `df`; «Требования» считает `preOk(e)` через `GURPS4.spellPre` для открытого персонажа.
 - `avpp-pick.js` (`AvPick.open({ S, d, set, cur, done })`): окно тотема (по одному стартовому на стихию из `rules.startTotem`) и окно заклинания (список `classSpells(S, d).ok`, по школам, требования `spellPre`). Мастер (`wizard-gurps.js`, кнопка `data-avpickopen`) пишет выбор в `d.origin.pick[i]` и вызывает `applyOrigin`, как прежний список.
 - Уровни Дарованной силы Друида для Plant Spells — `learn.need` в `avpp.json`.

@@ -134,14 +134,29 @@ const XML =
     );
     ok(`расклад парирования в броске («${def.roll}»)`, /18\/2 \+ 3 = 12/.test(def.roll) && /Боевые рефлексы \+1/.test(def.roll));
     ok(
-      `плитки СП: ${def.tiles} частей тела; подсказка торса по видам урона`,
-      def.tiles === 11 && /против режущего: 28/.test(def.torso) && /против дробящего: 16/.test(def.torso)
+      `плитки СП: ${def.tiles} частей тела (как на кукле); подсказка торса по видам урона`,
+      def.tiles === 8 && /против режущего: 28/.test(def.torso) && /против дробящего: 16/.test(def.torso)
     );
     await p.screenshot({ path: path.join(__dirname, 'gur3.png') });
     // ---------- кукла: пол ----------
     await tabWith('.g-inv');
     const art0 = await p.$eval('.ar-art', x => x.getAttribute('href')).catch(() => '');
-    await p.click('.ar-sex [data-gsex="f"]');
+    // переключателя пола на кукле нет (решение автора 12.12.2026): пол меняется только в «Текстах» → «Личные данные»
+    ok(
+      `кукла: переключателя пола нет, есть подпись (${await p.$eval('.ar-sex', x => x.textContent).catch(() => '')})`,
+      !(await p.$('[data-gsex]'))
+    );
+    await p.click('[data-tab="texts"]').catch(() => p.click('#topAct [data-tab="texts"]'));
+    await p.waitForTimeout(600);
+    await p.evaluate(() => {
+      const d = document.querySelector('details.tx-persona');
+      if (d) d.open = true;
+    });
+    await p.selectOption('[data-pf="Пол"]', 'женский');
+    await p.waitForTimeout(1500);
+    await p.click('[data-tab="sheet"]').catch(() => {});
+    await p.waitForTimeout(600);
+    await tabWith('.g-inv');
     await settle();
     const g = await p.evaluate(async () => {
       const L = await api.charList(),

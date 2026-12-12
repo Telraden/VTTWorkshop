@@ -7,6 +7,7 @@ import { normQ, smartHit } from './u-base.js';
 import { Books } from './books.js';
 import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
 import { BookView } from './book-view.js';
+import { gearOf, WCLS, HANDS, MATS, PARTS } from './gear-kind.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 // текст записи: строка — абзац, «## заголовок» — подзаголовок, подряд идущие «- пункт» — список
@@ -256,6 +257,10 @@ function makeCompendium(X) {
       st.tl = '';
       st.rar = '';
       st.sort = '';
+      st.wc = '';
+      st.hd = '';
+      st.mat = '';
+      st.part = '';
       // заклинания GURPS: школа, вид, сложность, требования
       const sc = {},
         sk = {},
@@ -337,6 +342,38 @@ function makeCompendium(X) {
         w.firstChild.textContent = 'Вид предмета';
         $('.cp-f:not(.cp-f2)', box).append(w);
       }
+      // предметы GURPS и АвПП: оружие по классу и хвату, доспехи по материалу и частям тела (gear-kind.js) — в общей строке
+      {
+        const old = $('.cp-gear', box);
+        if (old) old.remove();
+        const gw = {},
+          gh = { one: 0, two: 0 },
+          gm = {},
+          gp = {};
+        if (st.type === 'item' && S.engine === 'gurps4')
+          all.forEach(e => {
+            const g = e.type === 'item' && gearOf(e.raw, S);
+            if (!g) return;
+            g.w.forEach(k => (gw[k] = (gw[k] || 0) + 1));
+            if (g.hands === 'one' || g.hands === 'both') gh.one++;
+            if (g.hands === 'two' || g.hands === 'both') gh.two++;
+            if (g.mat) gm[g.mat] = (gm[g.mat] || 0) + 1;
+            g.parts.forEach(k => (gp[k] = (gp[k] || 0) + 1));
+          });
+        const sel = (cls, label, any, L, cnt) =>
+          L.some(([k]) => cnt[k])
+            ? `<label class="cp-lbl">${label}<select class="${cls}"><option value="">${any}</option>${L.filter(([k]) => cnt[k])
+                .map(([k, n]) => `<option value="${k}">${esc(n)} (${cnt[k]})</option>`)
+                .join('')}</select></label>`
+            : '';
+        const html =
+          sel('cp-wc', 'Оружие', 'Оружие: любое', WCLS, gw) +
+          sel('cp-hd', 'Хват', 'Хват: любой', HANDS, gh) +
+          sel('cp-mat', 'Доспех', 'Доспех: любой', MATS, gm) +
+          sel('cp-part', 'Часть тела', 'Часть тела: любая', PARTS, gp);
+        if (html)
+          $('.cp-f:not(.cp-f2)', box).append(h(`<div class="cp-gear row gap" role="group" aria-label="Оружие и доспехи">${html}</div>`));
+      }
       if (mo) mo.hidden = !$('.cp-f2', box).innerHTML.trim();
       // у заклинаний школа, вид и требования — главные фильтры: список сразу раскрыт
       if (mo && hasSp) mo.open = true;
@@ -372,7 +409,34 @@ function makeCompendium(X) {
       const qq = normQ(st.q.trim()),
         // GURPS и АвПП: текст статей заклинаний из книг пользователя (book-view.js) — для поиска; строится в фоне
         BKQ = qq ? BookView.searchIndex(bookSp(), () => draw()) || {} : {},
-        ext = st.lmin !== '' || st.lmax !== '' || st.tr || st.rar || st.cat || st.tl || st.col || st.scl || st.df || st.pre || st.av,
+        ext =
+          st.lmin !== '' ||
+          st.lmax !== '' ||
+          st.tr ||
+          st.rar ||
+          st.cat ||
+          st.tl ||
+          st.col ||
+          st.scl ||
+          st.df ||
+          st.pre ||
+          st.av ||
+          st.wc ||
+          st.hd ||
+          st.mat ||
+          st.part,
+        // оружие и доспехи: все выбранные условия вместе (комплект на несколько частей тела — при выборе любой из них)
+        gearOk = e => {
+          if (!st.wc && !st.hd && !st.mat && !st.part) return true;
+          const g = e.type === 'item' && gearOf(e.raw, S);
+          if (!g) return false;
+          return (
+            (!st.wc || g.w.includes(st.wc)) &&
+            (!st.hd || g.hands === st.hd || g.hands === 'both') &&
+            (!st.mat || g.mat === st.mat) &&
+            (!st.part || g.parts.includes(st.part))
+          );
+        },
         // все условия, кроме типа: по ним же считаются числа на вкладках типов
         pass = e =>
           (!st.pack || e.packId === st.pack) &&
@@ -402,7 +466,8 @@ function makeCompendium(X) {
                 (st.pre === 'none'
                   ? !(e.raw && e.raw.prereqs && JSON.stringify(e.raw.prereqs).length > 60)
                   : (preOk(e) === true) === (st.pre === 'ok') && preOk(e) !== null)) &&
-              (!st.rar || m.rar === st.rar))(meta(e))),
+              (!st.rar || m.rar === st.rar) &&
+              gearOk(e))(meta(e))),
         P = E().filter(pass),
         L = st.type ? P.filter(e => e.type === st.type) : P.slice();
       // вкладки типов: сколько найдено каждого типа при нынешнем поиске и фильтрах; без поиска и раздела — плитки обзора
@@ -475,7 +540,13 @@ function makeCompendium(X) {
       st.list = L;
       st.n = Math.min(CH, L.length);
       st.shown = L.slice(0, st.n).map(e => e.ref);
-      ul.innerHTML = L.slice(0, st.n).map(row).join('') || '<li class="muted">Ничего не нашлось</li>';
+      ul.innerHTML =
+        L.slice(0, st.n).map(row).join('') ||
+        `<li class="muted">${
+          st.wc || st.hd || st.mat || st.part
+            ? 'Под все выбранные условия ничего не подходит: сними один из фильтров оружия или доспеха'
+            : 'Ничего не нашлось'
+        }</li>`;
       // подгрузка по прокрутке: следующие записи дописываются, когда до конца списка остается меньше экрана
       ul.onscroll = () => {
         if (st.n >= st.list.length || ul.scrollTop + ul.clientHeight < ul.scrollHeight - ul.clientHeight) return;
@@ -712,6 +783,10 @@ function makeCompendium(X) {
         ['cp-tl', 'tl'],
         ['cp-rar', 'rar'],
         ['cp-sort', 'sort'],
+        ['cp-wc', 'wc'],
+        ['cp-hd', 'hd'],
+        ['cp-mat', 'mat'],
+        ['cp-part', 'part'],
         ['cp-lmin', 'lmin'],
         ['cp-lmax', 'lmax'],
       ])

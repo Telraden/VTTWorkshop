@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { G$, reg } from './reg.js';
 import { HTM, $, $$, esc, toast, uid, askOk } from './util.js';
 import { Checks } from './checks.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -50,7 +50,8 @@ const personaHTML = c => {
     ([k, ph]) => {
       const v = (factOf(c, k) || {}).v || '';
       if (ph === 'sex') {
-        const g = c.gender || (/^(ж|f)/i.test(v) ? 'f' : /^(м|m)/i.test(v) ? 'm' : '');
+        // разные написания пола («ж», «жен», «female», «М»…) — как у куклы брони (GURPS4.sexIn)
+        const g = G$.GURPS4 && G$.GURPS4.sexIn ? G$.GURPS4.sexIn(c) : c.gender || (/^(ж|f)/i.test(v) ? 'f' : /^(м|m)/i.test(v) ? 'm' : '');
         return `<label class="f">Пол<select data-pf="Пол"><option value="">не указан</option><option value="мужской"${g === 'm' ? ' selected' : ''}>Мужчина</option><option value="женский"${g === 'f' ? ' selected' : ''}>Женщина</option></select></label>`;
       }
       return `<label class="f">${k}<input data-pf="${esc(k)}" value="${esc(v)}"${ph ? ` placeholder="${esc(ph)}"` : ''}></label>`;
@@ -169,6 +170,7 @@ const Texts = (() => {
           let f = factOf(C, ds.pf);
           if (!f) C.facts.push((f = { k: ds.pf, v: '' }));
           f.v = t.value;
+          // смена пола здесь — единственный способ сменить и куклу брони (на кукле переключателя нет)
           if (ds.pf === 'Пол') C.gender = /^ж/i.test(t.value) ? 'f' : /^м/i.test(t.value) ? 'm' : undefined;
           if (!C.gender) delete C.gender;
         }
