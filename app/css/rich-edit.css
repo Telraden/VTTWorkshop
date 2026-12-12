@@ -391,3 +391,72 @@ details.rx-tog > .rx-tg-b {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Записки партии 0.046 (party-notes.js): список на вкладке «Журналы» стола и окно записки */
+.pn-box {
+  margin-top: 0.6rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--ln);
+}
+.pn-box h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.2rem 0 0.3rem;
+}
+.pn-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0;
+}
+.pn-list li {
+  padding-left: calc(var(--lvl, 0) * 0.9rem);
+}
+.pn-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0.3rem 0.35rem;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.pn-row:hover,
+.pn-row:focus-visible {
+  background: var(--pan);
+}
+.pn-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pn-row small {
+  flex: 0 0 auto;
+}
+.pn-win .pn-ed {
+  min-height: 12rem;
+}
+.pn-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  margin: 0.2rem 0 0.4rem;
+}
+.pn-act {
+  margin-bottom: 0.4rem;
+}
+.pn-own .pn-who {
+  margin: 0.5rem 0;
+}
+.pn-own .pn-who label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.8rem;
+}

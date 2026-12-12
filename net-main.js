@@ -284,6 +284,38 @@ module.exports = function initNet(ctx) {
     done: new Map(),
     running: new Map(),
     owner: null,
+    // записки партии (app/party-notes.js): все записки кампании с правами, как их прислало окно ведущего
+    notes: [],
+  };
+  // записки партии: кто видит (те же правила, что app/party-notes.js canSee/canEdit). who — ник игрока
+  const nIn = (v, who) => Array.isArray(v) && v.includes(who);
+  // who — подключенный игрок { name, key }: владелец с ключом (own.byKey) — по ключу приложения, ник можно сменить
+  const nOwn = (n, who) => !!n.own && (n.own.byKey ? !!who.key && n.own.byKey === who.key : (n.own.by || '') === who.name);
+  const nSee = (n, who) => !!n.own && (nOwn(n, who) || n.own.see === 'all' || nIn(n.own.see, who.name));
+  const nEdit = (n, who) => nSee(n, who) && (nOwn(n, who) || n.own.edit === 'all' || nIn(n.own.edit, who.name));
+  // игроку — только видимые ему записки и только эти поля (белый список, как у лора; ключ владельца не уходит)
+  const notesFor = who =>
+    H.notes
+      .filter(n => nSee(n, who))
+      .map(n => ({
+        id: n.id,
+        title: n.title,
+        nk: n.nk,
+        parent: n.parent && H.notes.some(x => x.id === n.parent && nSee(x, who)) ? n.parent : '',
+        html: n.html,
+        own: { by: n.own.by || '', see: n.own.see, edit: n.own.edit },
+        rev: n.rev,
+        updated: n.updated,
+      }));
+  const pushNotes = (only = null) => {
+    for (const c of H.clients.values()) {
+      if (!c.ok || (only && c !== only)) continue;
+      const d = notesFor(c),
+        j = JSON.stringify(d);
+      if (j === c.notesJ) continue;
+      c.notesJ = j;
+      send(c.ws, { t: 'notes', d, gm: H.name });
+    }
   };
   // музыка ведущего для отправки: место в дорожке сдвинуто на время с последней перемены
   const musicNow = () => {
@@ -557,6 +589,9 @@ module.exports = function initNet(ctx) {
         if (H.chatLog.length) send(ws, { t: 'chatlog', list: H.chatLog });
         // лор и хроника кампании — то, что ведущий отдает игрокам
         if (H.lore) send(ws, { t: 'lore', d: H.lore, gm: H.name });
+        // записки партии, которые этот игрок видит
+        c.notesJ = '';
+        pushNotes(c);
         // музыка и обстановка, что уже играют у ведущего: место в музыке — с поправкой на прошедшее время
         if (H.music) send(ws, musicNow());
         ev('join', { name: c.name });
@@ -756,6 +791,31 @@ module.exports = function initNet(ctx) {
           fullTable(c);
           return send(ws, { t: 'res', id: m.id, ok: true });
         }
+        // записка партии: право и номер версии проверяются здесь, записывает окно ведущего (персонаж не нужен)
+        if (op === 'note') {
+          const act = String(m.act || ''),
+            n = m.nid ? H.notes.find(x => x.id === String(m.nid)) : null,
+            who = c;
+          if (String(raw).length > 2 * 1024 * 1024) return no('Записка слишком большая');
+          if (!['new', 'put', 'own', 'del'].includes(act)) return no('Неизвестный запрос');
+          // повтор запроса после обрыва (тот же id): прежний ответ, без новой сверки версии — иначе ложный «конфликт»
+          const rid = String(m.id).slice(0, 40);
+          if (H.done.has(rid)) return send(ws, { t: 'res', id: rid, ...H.done.get(rid) });
+          if (H.running.has(rid)) return H.running.set(rid, c.key);
+          if (act !== 'new' && (!n || !nSee(n, who))) return no('Этой записки нет или она скрыта от тебя');
+          if (act === 'put' && !nEdit(n, who)) return no('Нет права править эту записку');
+          if ((act === 'own' || act === 'del') && !nOwn(n, who)) return no('Это может только владелец записки или ведущий');
+          if (act === 'put' && Number(m.base) !== Number(n.rev)) {
+            // свежая версия уходит раньше ответа: игрок покажет ее и сохранит свой текст ниже
+            pushNotes(c);
+            return send(ws, { t: 'res', id: m.id, ok: false, text: 'Запись успела измениться', code: 'conflict', rev: n.rev });
+          }
+          H.running.set(rid, c.key);
+          const q = { op, act, rid, cid: c.id, who: c.name, key: c.key || '', nid: n ? n.id : '' };
+          for (const k of ['title', 'html', 'nk', 'parent', 'base']) if (m[k] != null) q[k] = m[k];
+          if (m.own && typeof m.own === 'object') q.own = { see: m.own.see, edit: m.own.edit };
+          return evOne('req', q);
+        }
         if (!c.charId) return no('Сначала выбери персонажа');
         if (!['join', 'quit', 'put', 'take', 'give'].includes(op)) return no('Неизвестный запрос');
         if ((op === 'put' || op === 'take') && !P.loot) return no('Ведущий не разрешил брать и класть в общий инвентарь');
@@ -885,6 +945,7 @@ module.exports = function initNet(ctx) {
     H.chatLog = [];
     H.party = null;
     H.lore = null;
+    H.notes = [];
     H.music = null;
     H.loreJ = '';
     H.hold = new Map();
@@ -1565,7 +1626,21 @@ module.exports = function initNet(ctx) {
       const w = waiting.get(m.id);
       waiting.delete(m.id);
       clearTimeout(w.t);
+      // записка партии: ответ целиком (отказ «запись успела измениться» нужен окну как код, а не ошибка)
+      if (w.q && w.q.op === 'note')
+        return w.res({
+          ok: !!m.ok,
+          text: String(m.text || ''),
+          code: String(m.code || ''),
+          rev: Number(m.rev) || 0,
+          nid: String(m.nid || ''),
+        });
       return m.ok ? w.res(m.text || '') : w.rej(new Error(m.text || 'Отказ'));
+    }
+    // записки партии, видимые этому игроку
+    if (m.t === 'notes' && Array.isArray(m.d)) {
+      C.notes = m.d;
+      return ev('notes', { list: m.d, gm: String(m.gm || C.gm || '') });
     }
     if (m.t === 'bye') {
       // ведущий закончил игру или отключил: без переподключения
@@ -2175,6 +2250,10 @@ module.exports = function initNet(ctx) {
     if (!r) return;
     const res = { ok: !!r.ok, text: String(r.text || '') },
       key = H.running.get(r.rid);
+    // ответ на записку партии: код (conflict), новый номер версии и id записки
+    if (r.code) res.code = String(r.code);
+    if (r.rev != null) res.rev = Number(r.rev) || 0;
+    if (r.nid) res.nid = String(r.nid);
     H.running.delete(r.rid);
     H.done.set(r.rid, res);
     // лист, записанный по запросу, уходит раньше ответа: игрок получает «Передано» уже с новой версией персонажа
@@ -2242,6 +2321,13 @@ module.exports = function initNet(ctx) {
     }
   });
   // ведущий: лор и хроника кампании для игроков (собирает окно ведущего, app/net-lore.js); то же самое повторно не рассылается
+  // ведущий: записки партии кампании (app/party-notes.js forNet); каждому игроку — его часть, только если она поменялась
+  ipcMain.on('net:notes', (_, L) => {
+    H.notes = (Array.isArray(L) ? L : [])
+      .filter(n => n && typeof n === 'object' && typeof n.id === 'string' && n.own && typeof n.own === 'object')
+      .slice(0, 3000);
+    pushNotes();
+  });
   ipcMain.on('net:lore', (_, b) => {
     if (!H.server || !b || typeof b !== 'object') return;
     const j = JSON.stringify(b);

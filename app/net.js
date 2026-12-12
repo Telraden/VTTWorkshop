@@ -4,6 +4,7 @@ import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
 import { Parts } from './util.js';
 import { SHARE, shareDef, playersBook } from './net-lore.js';
+import { PNotes } from './party-notes.js';
 // Сетевая игра (экран «Сетевая игра»): ведущий запускает игру своей кампании, игроки подключаются из своего приложения.
 // Связь, туннели и хранение — в главном процессе (net-main.js); здесь — экран, события и связка с листом, столом и чатом.
 // У ведущего: разрешения игрокам, партия кампании (состав, общий инвентарь) и выполнение запросов игроков к ней.
@@ -208,7 +209,16 @@ async function loreTick() {
     .filter(c => !c.net && (c.campId === B.id || (!c.campId && c.campaign === B.name)))
     .map(c => ({ id: c.id, name: c.name || 'Без имени' }));
   api.netLore(playersBook(B, shareOf(), pcs));
+  notesTick();
 }
+// записки партии (party-notes.js): из книги кампании в памяти окна ведущего — главный процесс раздает каждому видимое
+async function notesTick() {
+  if (!st.host.on || !st.host.campId || !api.netNotes || !G$.Lore) return;
+  await G$.Lore.ensure();
+  const B = G$.Lore.book(st.host.campId);
+  api.netNotes(B ? PNotes.forNet(B) : []);
+}
+PNotes.onTick(notesTick);
 function shareHtml() {
   const S = shareOf();
   return HTM`<details class="net-more"><summary>Лор и хроника для игроков</summary>    <p class="muted small">Отмеченное получат игроки. Записи «только ведущему» и закрытые секреты им не уходят.</p>    <span class="net-perm">${SHARE.map(([k, n]) => `<label class="chk small"><input type="checkbox" data-netshare="${k}"${S[k] ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}</span></details>`;
@@ -301,6 +311,9 @@ const onReq = e =>
     }));
 async function doReq(e) {
   const reply = (ok, text) => api.netReply({ cid: e.cid, rid: e.rid, ok, text });
+  // записка партии: персонаж не нужен; ответ — с кодом и номером версии
+  if (e.op === 'note')
+    return PNotes.apply(e, st.host.campId, (ok, text, more = {}) => api.netReply({ cid: e.cid, rid: e.rid, ok, text, ...more }));
   // отложенное сохранение открытого листа ведущего записало бы старую сумку поверх выполненного запроса
   if (typeof G$.flushAll === 'function') await G$.flushAll();
   if (Party.reload) await Party.reload();
@@ -1002,6 +1015,8 @@ if (has())
       return;
     }
     if (e.type === 'req') return onReq(e);
+    // у игрока: записки партии, видимые ему
+    if (e.type === 'notes') return PNotes.netSet(e.list, e.gm);
     // игрок: ведущий открыл стол — главное окно переходит на «Стол» (полный интерфейс с правами игрока)
     if (e.type === 'tableopen') return !/[?&]player=/.test(location.search) && G$.state && G$.state.view !== 'table' && G$.go('table');
     if (e.type === 'mark' && e.m) return G$.Table && G$.Table.mark && G$.Table.mark(e.m);

@@ -46,7 +46,9 @@ function html(rerender) {
   if (!B) return '<p class="muted small">Книг пока нет: создай книгу кампании в «Лоре».</p>';
   const q = st.q.trim().toLowerCase(),
     pg = (B.pages || []).filter(
-      p => (who() === 'gm' || !p.gm) && (!q || (p.title + ' ' + (p.cat || '') + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q))
+      p =>
+        (who() === 'gm' || (!p.gm && !p.own)) &&
+        (!q || (p.title + ' ' + (p.cat || '') + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q))
     ),
     by = new Map();
   for (const p of pg) {
@@ -104,7 +106,9 @@ const saveGeoSoon = () => {
 function layout(B, q) {
   const t = (q || '').trim().toLowerCase(),
     pg = (B.pages || []).filter(
-      p => (who() === 'gm' || !p.gm) && (!t || (p.title + ' ' + (p.cat || '') + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(t))
+      p =>
+        (who() === 'gm' || (!p.gm && !p.own)) &&
+        (!t || (p.title + ' ' + (p.cat || '') + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(t))
     ),
     by = new Map();
   for (const p of pg) {

@@ -970,13 +970,15 @@ const Lore = (() => {
     resolve: (id, title, who = 'gm') => {
       const b = db.books.find(x => x.id === id),
         f = b && findAny(b, title);
-      return f && f.p && (who === 'gm' || !f.p.gm) ? { book: f.b.id, id: f.p.id } : null;
+      return f && f.p && (who === 'gm' || (!f.p.gm && !f.p.own)) ? { book: f.b.id, id: f.p.id } : null;
     },
     // страница для чтения вне лора (справочник на столе): { title, cat, html }; игрокам — без заметок ведущего
     read: (id, pid, who = 'gm') => {
       const b = db.books.find(x => x.id === id),
         p = b && (b.pages || []).find(x => x.id === pid);
-      return p && (who === 'gm' || !p.gm) ? { title: p.title, cat: p.cat || '', html: linkify(b, Secrets.expand(p, who)) } : null;
+      return p && (who === 'gm' || (!p.gm && !p.own))
+        ? { title: p.title, cat: p.cat || '', html: linkify(b, Secrets.expand(p, who)) }
+        : null;
     },
   };
 })();

@@ -125,7 +125,9 @@
 | `tpl-editor.js` | `util.js` | — |
 | `tpl.js` | `util.js`, `tpl-editor.js` | `app.js` |
 | `cal-calc.js` | — | — |
-| `campaign.js` | `util.js`, `tpl.js`, `cal-calc.js` | `lore.js` |
+| `lore-secrets.js` | `util.js` | — |
+| `rich-edit.js` | `util.js`, `lore-secrets.js` | `table.js`, `lore.js`, `app.js` |
+| `campaign.js` | `util.js`, `tpl.js`, `cal-calc.js`, `rich-edit.js` | `lore.js` |
 | `sheet-widgets.js` | `util.js`, `icons.js`, `engine-fom2.js`, `campaign.js` | — |
 | `sheet-cards.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `sheet-widgets.js` | — |
 | `sheet.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js`, `sheet-widgets.js`, `sheet-cards.js` | — |
@@ -199,6 +201,7 @@
 | `inv-move.js` | `util.js`, `conds.js` | `systems.js` |
 | `party.js` | — | `engine-gurps.js`, `net.js` |
 | `party-money.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
+| `party-notes.js` | `u-base.js`, `util.js`, `rich-edit.js` | `lore.js` |
 | `travel-supply.js` | `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
 | `attack-util.js` | `util.js` | — |
@@ -244,7 +247,7 @@
 | `table-uvtt.js` | `util.js`, `table-state.js` | — |
 | `table-party.js` | `util.js`, `table-state.js` | `systems.js`, `shop.js`, `rules.js` |
 | `table-multi.js` | `util.js`, `token-side.js`, `conds.js`, `table-state.js` | `systems.js` |
-| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `dir-list.js`, `cal-edit.js` | `engine-gurps.js`, `gurps-light.js`, `table-ref.js`, `rules.js`, `quick.js`, `lore.js`, `home.js`, `tabs.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
+| `table-side.js` | `util.js`, `table-state.js`, `table-pop.js`, `party.js`, `party-notes.js`, `dir-list.js`, `cal-edit.js` | `engine-gurps.js`, `gurps-light.js`, `table-ref.js`, `rules.js`, `quick.js`, `lore.js`, `home.js`, `tabs.js`, `chat.js`, `sound.js`, `qol.js`, `app.js` |
 | `map-nest.js` | — | — |
 | `table-hud.js` | `util.js`, `tr-view.js`, `token-side.js`, `conds.js`, `combat.js`, `table-state.js`, `table-pop.js` | `conds.js`, `mini-sheet.js`, `systems.js`, `quick.js`, `tabs.js`, `app.js` |
 | `table-notes.js` | `util.js`, `table-state.js` | — |
@@ -265,20 +268,19 @@
 | `quick.js` | `u-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `attack-util.js`, `systems.js`, `spell-cast5.js` | `engine-gurps.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `man-pick.js`, `spell-cast.js`, `quick-more.js`, `tok-cfg.js`, `spell-cast5.js`, `tabs.js`, `fav.js`, `app.js` |
 | `grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
 | `graph-core.js` | `util.js` | — |
-| `lore-secrets.js` | `util.js` | — |
-| `lore-graph.js` | `u-base.js`, `util.js`, `graph-core.js`, `lore-secrets.js` | — |
-| `lore-events.js` | `util.js`, `icons.js`, `table.js`, `rules.js`, `lore-secrets.js` | `save-dirs.js`, `app.js` |
-| `lore-win.js` | `util.js`, `lore-secrets.js` | `lore.js`, `tabs.js`, `app.js` |
-| `lore-views.js` | `util.js`, `lore-secrets.js` | `home.js` |
+| `lore-graph.js` | `u-base.js`, `util.js`, `lore-secrets.js`, `graph-core.js` | — |
+| `lore-events.js` | `util.js`, `icons.js`, `lore-secrets.js`, `table.js`, `rules.js` | `save-dirs.js`, `app.js` |
+| `lore-win.js` | `util.js`, `lore-secrets.js`, `rich-edit.js` | `lore.js`, `tabs.js`, `app.js` |
+| `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js` | `home.js` |
 | `lore-pretty.js` | — | — |
-| `lore.js` | `u-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js`, `lore-pretty.js` | `lore-win.js`, `app.js` |
+| `lore.js` | `u-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `rich-edit.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js`, `lore-pretty.js` | `lore-win.js`, `app.js` |
 | `tokens-cut.js` | `util.js` | — |
 | `tokens-minis.js` | `util.js` | `save-dirs.js` |
 | `tokens.js` | `util.js`, `lore.js`, `tokens-cut.js`, `tokens-minis.js` | `save-dirs.js`, `app.js` |
 | `chron-graph.js` | `util.js`, `graph-core.js` | `table.js`, `app.js` |
 | `chron-clues.js` | `util.js`, `lore.js` | `app.js` |
 | `chron-play.js` | `util.js`, `table.js` | — |
-| `chron-views.js` | `util.js` | — |
+| `chron-views.js` | `util.js`, `rich-edit.js` | — |
 | `chron-events.js` | `util.js`, `campaign.js`, `table.js` | `save-dirs.js`, `app.js` |
 | `chron.js` | `util.js`, `lore.js`, `chron-graph.js`, `chron-clues.js`, `chron-play.js`, `chron-views.js`, `chron-events.js` | `rules.js`, `app.js` |
 | `mass-data.js` | — | — |
@@ -309,7 +311,7 @@
 | `jump.js` | `u-base.js`, `util.js`, `tabs.js` | `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `keys.js` | `util.js`, `sheet.js`, `table-state.js` | `app.js` |
 | `sound.js` | `util.js`, `table-state.js`, `rules.js` | — |
-| `gmscreen.js` | `util.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `lore-secrets.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
+| `gmscreen.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `lore.js`, `chron-views.js`, `sound.js` | — |
 | `qol.js` | `util.js` | `sound.js`, `backups.js`, `welcome.js` |
 | `soft-rules.js` | `util.js` | `rules.js`, `qol.js` |
 | `fav.js` | `util.js` | `sheet.js`, `table-hotbar.js`, `app.js` |
@@ -330,7 +332,7 @@
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `util.js` | `table.js`, `rules.js`, `lore.js`, `qol.js`, `app.js` |
 | `net-lore.js` | `lore-secrets.js` | — |
-| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `net-lore.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `table-pop.js`, `table-items.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `recap.js`, `app.js` |
+| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `table-pop.js`, `table-items.js`, `table.js`, `systems.js`, `lore.js`, `chat.js`, `sound.js`, `recap.js`, `app.js` |
 | `morph.js` | — | — |
 | `app.js` | `util.js`, `ui-flags.js`, `icons.js`, `tpl.js`, `sheet.js`, `engine-gurps.js`, `sheet-gurps.js`, `sheet-dnd.js`, `sheet-pf2.js`, `texts.js`, `gurps.js`, `foundry.js`, `table-state.js`, `table.js`, `systems.js`, `rules.js`, `quick.js`, `grow.js`, `lore.js`, `tokens.js`, `chron.js`, `mass.js`, `mapmaker.js`, `sheet-export.js`, `settings.js`, `ui-common.js`, `side-panel.js`, `export-tab.js`, `home.js`, `tabs.js`, `jump.js`, `keys.js`, `net.js`, `morph.js` | `u-themes.js`, `avpp-craft.js`, `xp-level.js`, `gurps.js`, `tok-cfg.js`, `table-cal.js`, `mini-sheet.js`, `table.js`, `settings.js`, `home.js`, `chat.js`, `sound.js`, `gmscreen.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `net.js` |
 <!-- deps:end -->
@@ -696,3 +698,15 @@
 - `Books.parse(text, ctx)` и `Books.linkify(root, ctx)` (TreeWalker по текстовым узлам; поля ввода, код, кнопки и ссылки не трогаются; книга для «с. N» без названия — `ctx` или `data-bk` предка), `Books.refHtml(ref)` для поля reference. Щелчок по `[data-bkref]` ловится на документе в фазе захвата: не сворачивает заголовки шпаргалки и не закрывает окно правки.
 - Где ссылки: шпаргалка GURPS (`cheat.js`, после сборки окна), шапка окна правки записи (`gurps-edit.js`), «Бросок по умолчанию» (`sheet-gurps.js`), кнопки «Открыть B…» в карточке компендиума. Настройки — раздел «Книги GURPS» (`settingsHtml`/`settingsMount`). Стили — `app/css/books.css`.
 - `main.js`: `book:pick`, `book:pickDir` (PDF в папке до двух уровней), `book:exists`, `book:open` — окно `BrowserWindow` со встроенным просмотрщиком (`plugins: true`), одно на файл (`BOOKW`); новая страница — `?n=…#page=N` (одной смены `#page` просмотрщику мало). Для проверок `VTT_TEST_BOOK`, `VTT_TEST_BOOKDIR` вместо окон выбора. Заглушка `api.js`: адрес http(s) открывается вкладкой, последний вызов — `api.bookLast`.
+
+## Рабочее место ведущего и записки партии (0.046, план `notes/gm-workspace-plan.md`)
+
+- Общий редактор — `rich-edit.js` (`RichEdit`). Редактор — обычный `contenteditable` с классом `rx`; что можно, задает `data-rx` (`sec` — секрет, `img`, `link` — `[[ссылка]]`, `at` — упоминание), книга для «@» — `data-rx-book`. Обработчики — на весь документ (ввод в фазе захвата, клавиши на `window` в захвате, щелчки, правая кнопка, выделение); каждая правка кончается событием `input` на редакторе, поэтому хозяин сохраняет текст как при наборе. Блоки ставятся DOM-кодом (`placeBlock`, `toList`), не `execCommand('insertHTML')`: Chrome вкладывает таблицу и список внутрь `<p>`. Стили — `css/rich-edit.css` (подключает сам модуль, только переменные темы).
+- Разметка: чек-лист `ul.rx-chk > li[data-chk="0|1"]` (галочка в чтении — событие `rx-check {i, on}`, лор пишет ее через `Secrets.expand/store`); таблица `table.rx-tbl` с `thead` и `colgroup` (ширины в `style` у `col`); блок `details.rx-tog > summary + div.rx-tg-b`; выноска `div.rx-call`; упоминание `span.rx-at[contenteditable=false][data-at="c:<персонаж>|s:<сцена>|p:<книга>/<страница>"]` (щелчок открывает лист, сцену или страницу; «Ссылаются сюда» учитывает и его). Секрет в ячейке таблицы или пункте списка — `Secrets.toggle` берет только содержимое ячейки.
+- `RichEdit.toMd(html, base)` — Markdown с таблицами, `- [ ]`/`- [x]`, нумерацией, `<details>`; заголовок `hN` → `#` × (N + base). `plainOf` — простой текст, `fromText` — абзацы из простого текста (журнал игрока до 0.046: запись с одним `text` показывается абзацами; поле `tx` — текст на момент последней правки в редакторе, чтобы правка старым виджетом журнала не терялась).
+- Где: страницы и окно записи лора, итоги сессии хроники, заметки экрана ведущего (`c.html`, `c.text = plainOf`), журнал игрока (`campaign.js`), записки партии.
+- Лор (шаг 2): «+» у ветки (`.lr-add`, `data-lnpin`), перетаскивание по зонам строки (`drop-up`/`drop-in`/`drop-dn`, в свою ветку нельзя), шаблоны `TPL` (НИП, Локация, Сессия; свои — `b.tpls`, «Сохранить как шаблон»; у пустой страницы шаблон типа подставляется сам), таблица страниц `st.tbl` (`tableHTML`: поля типа, метки, дата; сортировка, фильтр, правка в ячейке), вложения `p.files = [{ n, ref: 'vttfile://f/<sha1>.<вид>', size }]` — `main.js` `file:add` копирует файл в `userData/files` (виды без программ и html, до 64 МБ), `file:open` открывает только оттуда; ручная резервная копия кладет упомянутые файлы в `out.files` и при восстановлении дописывает недостающие. Вложения игрокам не уходят (белый список `net-lore.js`).
+- Записки партии — `party-notes.js` (`PNotes`): страницы книги кампании в разделе «Записки партии» с полями `own = { by, byKey?, see, edit }`, `rev`, `rh`, `nk` ('note' | 'journal', записки журнала — через `parent`). `by` — ник владельца ('' — ведущий), `byKey` — ключ приложения владельца (ник можно сменить, ключ — нет); `see`: 'all' | 'own' (ведущий и владелец) | [ники]; `edit`: 'own' | 'all' (все, кто видит) | [ники]. `rev` растет при каждой правке; `rh` — отпечаток содержания: правка ведущего в «Лоре» тоже повышает `rev` (`bump` при рассылке).
+- Путь: окно ведущего (`net.js` `notesTick` после `netLore`) отдает все записки главному процессу (`net:notes`); `net-main.js` (`notesFor`) каждому игроку шлет только видимые ему, белым списком полей, без `byKey`. Страницы с `own` в лор игрокам не уходят вовсе (`playersBook`), справочник мира на столе и `Lore.resolve` и `Lore.read` для игроков их не показывают. Запрос игрока `req op 'note'` (`new | put | own | del`): повтор по тому же id — прежний ответ; затем проверка видимости, права правки, владельца (по ключу, если он есть) и `rev`; при расхождении — сначала свежий список, потом отказ `code: 'conflict'`. Окно ведущего (`PNotes.apply`) проверяет еще раз, чистит разметку игрока (`noteClean`: без стилей, полей ввода, кнопок, классы только `rx-*`, data-* только `chk`, `at`, `secret`) и пишет. Открытое у ведущего окно этой записки получает новую версию, его несохраненный текст — ниже.
+- У игрока: копия в kv `net:notes` (без связи — только чтение, `copyPanel`), черновик неотправленной правки — kv `net:notes:drafts` (возвращается при открытии записки). При конфликте к свежей версии дописываются только свои блоки, которых в ней нет (`mergeMine`).
+- Стол: вкладка «Журналы» (`table-side.js`) — у ведущего прежние записи кампании и раздел «Записки партии»; у сетевого игрока — только записки (`NETP_TABS`). Окно записки `.qwin.pn-win`, окно прав `.mdl.pn-own`; у ведущего «В лор кампании» делает записку обычной страницей.

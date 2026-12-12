@@ -5,6 +5,7 @@ import { Pop, tbIcon } from './table-pop.js';
 import { CalEdit } from './cal-edit.js';
 import { Dir } from './dir-list.js';
 import { Party } from './party.js';
+import { PNotes } from './party-notes.js';
 // Стол: правая боковая панель, как в Foundry — полоска значков-вкладок и панель активной вкладки.
 // Вкладки: чат, бой, сцены, персонажи, выбранный токен, журналы, справочник, музыка, настройки стола.
 // Содержимое вкладок «Бой», «Сцены» и «Токен» рисует table-panels.js (panel()); здесь — остальные вкладки и переключение.
@@ -22,7 +23,8 @@ const TABS = [
 ];
 const PLAYER_TABS = new Set(['chat', 'combat']);
 // стол игрока в сетевой игре (полный интерфейс, права игрока)
-const NETP_TABS = new Set(['chat', 'combat', 'actors', 'token', 'comp', 'music', 'settings']);
+// «Журналы» у игрока — только записки партии (party-notes.js)
+const NETP_TABS = new Set(['chat', 'combat', 'actors', 'token', 'journal', 'comp', 'music', 'settings']);
 function makeSide(T) {
   const { ui } = TS;
   ui.tab = ui.tab || 'token';
@@ -221,7 +223,25 @@ function makeSide(T) {
         : 'Игроки: видят все, взять может любой. Щелчок — выдать конкретному игроку';
   };
   // вкладка «Журналы»: записи кампании с папками и поиском, создать запись; ниже — таблицы, итоги, нити и часы
+  // записки партии: игроку за столом ведущего — видимые ему; ведущему — все записки кампании; копия без связи — для чтения
+  let pnReady = false,
+    pnKey = '';
+  PNotes.onRedraw(() => render('journal'));
   function journalHTML() {
+    if (!pnReady) {
+      pnReady = true;
+      PNotes.loadNet()
+        .then(() => PNotes.whoAmI(TS.netp))
+        .then(() => render('journal'));
+    } else
+      PNotes.whoAmI(TS.netp).then(m => {
+        const k = m.role + (m.live ? 1 : 0) + m.players.join();
+        if (k !== pnKey) ((pnKey = k), render('journal'));
+      });
+    if (TS.netp) return HTM`<h3>Журналы</h3>${PNotes.panel('', true)}`;
+    return journalHTML0() + PNotes.panel(TS.store.camp, false) + (TS.store.camp ? '' : PNotes.copyPanel());
+  }
+  function journalHTML0() {
     const B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
       P = B ? B.pages || [] : [];
     return HTM`<h3>Журналы</h3>${
@@ -347,6 +367,7 @@ function makeSide(T) {
   async function onClick(b) {
     const d = b.dataset;
     if (d.tgrip) return true;
+    if ((d.pnnew || d.pnopen) && (await PNotes.click({ target: b }, TS.store.camp, !!TS.netp))) return true;
     if (d.ttab) {
       show(d.ttab, { toggle: true });
       return true;
