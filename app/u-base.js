@@ -687,8 +687,36 @@ function cleanHTML(html) {
         n.removeAttribute(a.name);
     }
   });
+  // картинки по ссылке из интернета не показываются (только файлы, решение автора 12.12.2026): тег становится
+  // ссылкой с тем же адресом — адрес не теряется, но сам ничего не загружает
+  d.body.querySelectorAll('img').forEach(n => {
+    const src = String(n.getAttribute('src') || '').trim();
+    if (!EXT_IMG.test(src)) return;
+    const a = d.createElement('a');
+    a.href = src;
+    a.textContent = 'Картинка по ссылке (не показывается): ' + src;
+    n.replaceWith(a);
+  });
+  d.body.querySelectorAll('[style]').forEach(n => {
+    const st = n.getAttribute('style');
+    if (/url\(/i.test(st)) n.setAttribute('style', st.replace(/url\(\s*["']?\s*(https?:)?\/\/[^)]*\)/gi, 'none'));
+  });
   return d.body.innerHTML;
 }
+// адрес картинки в интернете (http, https или //…): такие картинки приложение не загружает
+const EXT_IMG = /^\s*(https?:)?\/\//i;
+// вставка из браузера в поле с оформлением: картинки по ссылке становятся ссылками еще до сохранения
+document.addEventListener(
+  'paste',
+  e => {
+    const t = e.target && e.target.closest && e.target.closest('[contenteditable]');
+    const h = t && e.clipboardData && e.clipboardData.getData('text/html');
+    if (!h || !/<img/i.test(h) || !/(https?:)?\/\//i.test(h)) return;
+    e.preventDefault();
+    document.execCommand('insertHTML', false, cleanHTML(h));
+  },
+  true
+);
 // Пустой черновик «Создания» (home.js dropFresh): слепок нового персонажа хранится не в файле, а в localStorage
 // (vtt:fresh, id → короткий отпечаток). До 0.043b слепок лежал в поле freshSig самого персонажа — его снимает cleanChar.
 const FRESH_KEY = 'vtt:fresh';
@@ -751,6 +779,17 @@ function cleanChar(c) {
   if (!c) return c;
   // служебная отметка черновика прежних версий в данных персонажа не нужна
   if ('freshSig' in c) delete c.freshSig;
+  // портрет и картинки обликов по ссылке из интернета не показываются: адрес переносится в extImg (не теряется), поле пустеет
+  const ext = [];
+  if (typeof c.portrait === 'string' && EXT_IMG.test(c.portrait)) (ext.push(c.portrait), (c.portrait = ''));
+  if (typeof c.token === 'string' && EXT_IMG.test(c.token)) (ext.push(c.token), (c.token = ''));
+  (Array.isArray(c.looks) ? c.looks : []).forEach(l => {
+    if (l && typeof l.img === 'string' && EXT_IMG.test(l.img)) (ext.push(l.img), (l.img = ''));
+  });
+  if (ext.length) {
+    c.extImg = [...new Set([...(Array.isArray(c.extImg) ? c.extImg : []), ...ext])];
+    toast(`«${c.name || 'Персонаж'}»: картинка по ссылке из интернета больше не показывается, поставь ее из файла`);
+  }
   (c.texts || []).forEach(t => {
     if (t.html) t.html = cleanHTML(t.html);
     if (Array.isArray(t.hist))
