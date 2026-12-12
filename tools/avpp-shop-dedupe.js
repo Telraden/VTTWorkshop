@@ -32,6 +32,11 @@ const DUP = {
   'eDvvL2vHAu58RLS-W': ['Bolas', 'Bolas'],
   // Blackjack и Sap — одна строка B271 «Blackjack or Sap» (thr cr, СЛ 7, 1 фунт); остается Blackjack
   eVyHEXKevO0LgeoW8: ['Sap', 'Blackjack'],
+  // решения 12.12.2026 (notes/avpp-shop-dedupe.md, «Решения»): баклеры GCS — те же легкий, малый и средний щит B287
+  // (те же цена, вес и БЗ), что щиты АвПП; варианты с шипом остаются — у АвПП таких нет
+  'e8R7Aeyi-XLcBxRRR': ['Light Buckler', 'Металлический баклер'],
+  'eH5da5Z6GVXJV-w6e': ['Small Buckler', 'Укрепленный тарч'],
+  ebMHdVg1_8w2gfYk9: ['Medium Buckler', 'Гербовый щит'],
 };
 const removed = [];
 for (const [id, [en, to]] of Object.entries(DUP)) {
@@ -68,7 +73,45 @@ const it = id => J.items.find(x => x.id === id);
   }
 }
 
+// решения 12.12.2026: одинаковые по числам вещи под разными именами WoW остаются вариантами (так в путеводителе),
+// но с одной ценой — по более дорогой; «Каменный молот» не металл (в путеводителе без пометки «Металл») и остается дешевле
+const PRICE = [
+  ['avg-6', 'avg-14'], // Клеймор = Эспадон
+  ['avg-34', 'avg-35'], // Старый мушкет = Мушкет дворфов
+  ['avg-64', 'avg-65'], // Кирбули-жилет = Чешуйчатый жилет
+];
+for (const L of PRICE) {
+  const xs = L.map(it).filter(Boolean),
+    top = Math.max(...xs.map(x => x.value));
+  for (const x of xs)
+    if (x.value !== top) {
+      FIX.push(`${x.id} ${x.name}: цена ${x.value} → ${top} (как у одинаковой по числам вещи)`);
+      x.value = top;
+    }
+}
+{
+  // «Боевой посох» — числа шеста B273 (решение автора 12.12.2026): все режимы «Шеста», и запасной «Двуручный меч»
+  const st = it('avg-7'),
+    bp = it('avg-21');
+  if (st && bp && JSON.stringify(st.weapons) !== JSON.stringify(bp.weapons)) {
+    bp.weapons = JSON.parse(JSON.stringify(st.weapons));
+    FIX.push('avg-21 Боевой посох: режимы атаки как у «Шеста» (с запасным «Двуручный меч», B273)');
+  }
+}
+// русское имя вещи GURPS только в АвПП (GURPS4.ruName берет поле ru): двуручный меч здесь — «Клеймор»
+GE.ru = Object.assign(GE.ru || {}, { eGaFQRUGwwvKMAC7r: 'Колющий клеймор' });
 // тип материала по английскому названию (и описанию у вещей АвПП); порядок важен: «Platemail» — латы, а не кольчуга
+// материал там, где по названию не понять (решения 12.12.2026): по составу и свойствам из данных, иначе по WoW
+const MAT_SET = {
+  'avg-59': 'plate', // Бригантинный комплект: «Ламинарный доспех, латные руки и ноги… B283», металл
+  'avg-67': 'plate', // Бригантинный шлем: «Шлем-горшок, B284», металл
+  e9Fm7uCmJf4sIInt2: 'plate', // Маска для лица: СП 4, жесткая (не Flexible), ТУ3
+  'e2aCum4Em-phMWpWS': 'leather', // Сапоги: как «Темные кожаные сапоги» АвПП («Сапоги: СП 2, B284»)
+  eVW6oMjhnZJN7WlQ_: 'leather', // Башмаки
+  'eCTWgE9-NyG_jpylR': 'leather', // Сандалии
+  eE9YDq0au3FVMOGn_: 'leather', // Меховая туника: шкура — кожевничество, как в WoW
+  eViRaPM_yneZYM1ka: 'leather', // Меховая набедренная повязка
+};
 const MAT = [
   ['plate', /plate|corselet|breastplate|gauntlet|sollerets|barrel helm|bronze|greaves|armbands/i],
   ['mail', /mail|chain|scale|hauberk|coif/i],
@@ -92,7 +135,7 @@ const matOf = (en, notes) => {
 const open = [];
 for (const x of J.items) {
   if (!isArmor(x) || x.kind === 'shield') continue;
-  const m = matOf(x.en || '', x.notes);
+  const m = MAT_SET[x.id] || matOf(x.en || '', x.notes);
   if (m) x.mat = m;
   else delete x.mat;
   if (process.argv.includes('--list')) console.log('  ', x.id, x.en, x.name, '→', m || '?');
@@ -102,7 +145,7 @@ GE.mat = {};
 for (const id of Object.keys(GE.keep)) {
   const e = byId.get(id);
   if (!e || !isArmor(e) || (e.tags || []).includes('Shield')) continue;
-  const m = matOf(e.name, '');
+  const m = MAT_SET[id] || matOf(e.name, '');
   if (m) GE.mat[id] = m;
   if (process.argv.includes('--list')) console.log('  ', id, e.name, RU[e.name] || '', '→', m || '?');
   if (!m) open.push({ id, name: RU[e.name] || '', en: e.name });

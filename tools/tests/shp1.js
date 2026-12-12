@@ -32,8 +32,25 @@ fs.mkdirSync(OUT, { recursive: true });
       X = L.setting,
       ids = new Set(L.equipment.map(e => e.id)),
       by = n => L.equipment.find(e => e.name === n);
-    const moon = by('Одеяние из луноткани');
+    const moon = by('Одеяние из луноткани'),
+      GM = X.rules.gurpsEquip.mat || {};
     return {
+      dec: {
+        buck: ['e8R7Aeyi-XLcBxRRR', 'eH5da5Z6GVXJV-w6e', 'ebMHdVg1_8w2gfYk9'].filter(i => ids.has(i)).length,
+        spike: ids.has('epwhFf9kvnxHuIvU_'),
+        tgs: GURPS4.ruName(
+          A,
+          'e',
+          L.equipment.find(e => e.id === 'eGaFQRUGwwvKMAC7r')
+        ),
+        price: [
+          ['Клеймор', 'Эспадон'],
+          ['Старый мушкет', 'Мушкет дворфов'],
+          ['Кирбули-жилет', 'Чешуйчатый жилет'],
+        ].map(([a, b]) => by(a).value === by(b).value),
+        staff: (by('Боевой посох').weapons || []).length === (by('Шест').weapons || []).length,
+        mat: [by('Бригантинный комплект').mat, GM['e2aCum4Em-phMWpWS'], GM['eE9YDq0au3FVMOGn_'], GM.e9Fm7uCmJf4sIInt2],
+      },
       gone: ['e9G9wK59iIiHleYFE', 'eeQgU7KaAJKcO9rBW', 'eDvvL2vHAu58RLS-W', 'eVyHEXKevO0LgeoW8'].filter(i => ids.has(i)),
       bolas: L.equipment.filter(e => e.name === 'Bolas').length,
       alias: ['Shortsword', 'Small Knife', 'Sap'].map(n => X.rules.gurpsEquip.alias[n]),
@@ -59,6 +76,16 @@ fs.mkdirSync(OUT, { recursive: true });
     D.alias.join()
   );
   ok('Одеяние из луноткани: СП 1 на торс, пах и руки, как в описании', /"n":1/.test(D.moon || '') && /arm/.test(D.moon || ''), D.moon);
+  ok(
+    'решения: баклеры GCS скрыты (с шипом остались), «Колющий клеймор», цены выровнены, Боевой посох как Шест, материал бригантины, сапог, меха, маски',
+    D.dec.buck === 0 &&
+      D.dec.spike &&
+      D.dec.tgs === 'Колющий клеймор' &&
+      D.dec.price.every(Boolean) &&
+      D.dec.staff &&
+      D.dec.mat.join() === 'plate,leather,leather,plate',
+    JSON.stringify(D.dec)
+  );
   ok('материал доспехов: латы, кольчуга, кожа, ткань', D.mat.join() === 'plate,mail,leather,cloth', D.mat.join());
   ok('написания пола', D.sex.join() === 'f,f,f,f,f,f,f,f,m,m,m,m,m,m,m,,', D.sex.join());
   ok(
