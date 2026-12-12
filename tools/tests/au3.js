@@ -220,6 +220,119 @@ const { chromium } = require('playwright');
     return d.res.filter(r => r.rsv).map(r => r.name + ' ' + r.v);
   });
   ok('Запас сил паладина — «Сила Света», прежний «Holy Power» стал им же, остаток сохранен', rs.join() === 'Сила Света 0', rs.join());
+  // ---------- «Название» у черты сеттинга: английское, «Название рус.» — русское; хранение прежнее (name — рус., en — англ.) ----------
+  await p.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'sheet' }));
+  await W(1200);
+  for (const t of tabs) {
+    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await W(300);
+    if (await p.$('[data-grec^="t|"]')) break;
+  }
+  const dE = await data(),
+    iCR = dE.traits.findIndex(t => t.name === 'Боевые рефлексы' && t.en === 'Combat Reflexes');
+  await openPen(iCR);
+  const nf = await p.evaluate(() => {
+    const d = document.querySelector('.gx-full');
+    const lab = x => (x ? x.closest('label').querySelector('span').textContent + '=' + x.value : '');
+    return [lab(d.querySelector('[data-gxx="en"]')), lab(d.querySelector('[data-gxx="name"]'))].join(' | ');
+  });
+  ok(
+    'черта АвПП: «Название» — английское, «Название рус.» — русское',
+    nf === 'Название=Combat Reflexes | Название рус.=Боевые рефлексы',
+    nf
+  );
+  await p.fill('.gx-full [data-gxx="en"]', 'Combat Reflexes X');
+  await p.dispatchEvent('.gx-full [data-gxx="en"]', 'change');
+  await p.click('.gx-full [data-gxok]');
+  await W(500);
+  const cr = (await data()).traits[iCR];
+  ok(
+    'правка английского названия пишется в en, русское имя прежнее',
+    cr.en === 'Combat Reflexes X' && cr.name === 'Боевые рефлексы' && !cr.ru,
+    JSON.stringify([cr.en, cr.name, cr.ru])
+  );
+  // ---------- «Базовый: одна страница»: без растянутого пустого блока; нетронутая копия прежнего вида переносится ----------
+  const one = await p.evaluate(async () => {
+    const S = await VTT.Sys.get('gurps4'),
+      t = S.templates.find(x => x.id === 'gurps-one'),
+      it = t.pages[0].items;
+    return { pts: it.some(i => i.type === 'gurps.points'), hero: it.find(i => i.type === 'gurps.hero').w, rev: S.tplRev };
+  });
+  ok(
+    '«Одна страница»: имя во всю ширину, отдельного блока «Очки» нет (очки в шапке)',
+    !one.pts && one.hero === 12 && one.rev >= 2,
+    JSON.stringify(one)
+  );
+  // ---------- узкий экран: шапка свернута, «▾» разворачивает, выбор помнится; имя на «Основе» один раз ----------
+  // та же страница (localStorage с персонажем), окно уже
+  const pn = p;
+  await pn.setViewportSize({ width: 390, height: 844 });
+  await pn.goto('http://localhost:8765/index.html');
+  await pn.evaluate(() => {
+    localStorage.removeItem('vtt:headMin');
+    localStorage.removeItem('vtt:ptsBar');
+  });
+  await pn.reload();
+  await pn.waitForTimeout(1500);
+  await pn.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
+  await pn.evaluate(async () => {
+    // прежний вид «Одной страницы» у персонажа: при открытии становится новым
+    const c = await api.charLoad('au3'),
+      S = await VTT.Sys.get('gurps4'),
+      old = JSON.parse(JSON.parse(JSON.stringify(S.prevTemplates.byId['gurps-one'])).pop());
+    const t = { id: 'x', name: 'Базовый: одна страница', kind: 'screen', mode: 'grid', cols: 12, row: 40, pages: [] };
+    t.pages = old.map(([title, bg, bgi, items], n) => ({
+      id: 'p' + n,
+      title,
+      items: items.map(([type, x, y, w, h, pp], k) => ({
+        id: 'i' + k,
+        type,
+        x,
+        y,
+        w,
+        h,
+        p: Object.fromEntries((pp ? pp.split('&') : []).map(s => [s.split('=')[0], JSON.parse(s.slice(s.indexOf('=') + 1))])),
+      })),
+    }));
+    c.tpl = { ...(c.tpl || {}), screen: t };
+    c.tplRev = 1;
+    await api.charSave(c);
+  });
+  // перезапуск: персонаж читается заново из сохранения, перенос макета — при открытии
+  await pn.reload();
+  await pn.waitForTimeout(1500);
+  await pn.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
+  await pn.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'sheet' }));
+  await pn.waitForTimeout(1500);
+  const n1 = await pn.evaluate(() => ({
+    min: document.querySelector('.shead').classList.contains('sh-min'),
+    rs: getComputedStyle(document.querySelector('.shead > .sh-rs')).display,
+    pts: !!document.querySelector('.sh-ptsmin'),
+    h1: [...document.querySelectorAll('.w-h1')].filter(x => x.offsetWidth > 2).length,
+    nm: !!document.querySelector('.shead .sh-nm b'),
+  }));
+  ok(
+    '390: шапка свернута, очки значком, имя в шапке и не повторяется на листе',
+    n1.min && n1.rs === 'none' && n1.pts && !n1.h1 && n1.nm,
+    JSON.stringify(n1)
+  );
+  const mig = await pn.evaluate(async () => {
+    // перенос делается при открытии, в сохранение попадает с ближайшей записью персонажа
+    const c = VTT.state.char;
+    return { rev: c.tplRev, pts: c.tpl.screen.pages[0].items.some(i => i.type === 'gurps.points') };
+  });
+  ok('нетронутая копия прежней «Одной страницы» получила новый вид', mig.rev >= 2 && !mig.pts, JSON.stringify(mig));
+  await pn.click('.shead .sh-fold');
+  await pn.waitForTimeout(300);
+  await pn.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'sheet' }));
+  await pn.waitForTimeout(1200);
+  const n2 = await pn.evaluate(() => ({
+    min: document.querySelector('.shead').classList.contains('sh-min'),
+    key: localStorage.getItem('vtt:headMin'),
+    ex: document.querySelector('.shead .sh-fold').getAttribute('aria-expanded'),
+  }));
+  ok('«▾» разворачивает шапку, выбор помнится после перерисовки', !n2.min && n2.key === '0' && n2.ex === 'true', JSON.stringify(n2));
+  await pn.setViewportSize({ width: 1440, height: 900 });
   // ---------- неизвестная вкладка персонажа — лист ----------
   await p.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'journal' }));
   await W(1200);

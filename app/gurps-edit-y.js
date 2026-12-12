@@ -263,13 +263,25 @@ function lists(S) {
 function body(S, k, w, p) {
   const out = [];
   // основное
-  const main = [
-    fld('name', 'Название', w.name, 'text', {
-      wide: true,
-      hint: 'Английское название: по нему запись ищется в библиотеке, требованиях и при переносе в GCS и GMentor',
-    }),
-    `<label class="gy-f wide"><span>Название рус.</span><input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(p.ru || 'как в словаре')}"></label>`,
-  ];
+  // запись сеттинга (черты шаблонов АвПП и др.): имя русское, английское по книге — в en. Поля как в GMentor: «Название» — английское,
+  // «Название рус.» — русское. Хранение не меняется (name — русское, en — английское): шаблоны, школы и требования АвПП ищут
+  // черту по русскому имени, а перенос в GMentor и GCS и так пишет en как имя и name как name-loc
+  const enRec = !!w.en && w.en !== w.name && !w.ru && /[А-Яа-я]/.test(String(w.name || '')) && !/[А-Яа-я]/.test(String(w.en));
+  const main = enRec
+    ? [
+        fld('en', 'Название', w.en, 'text', { wide: true, hint: 'Английское название по книге: под ним запись уходит в GMentor и GCS' }),
+        fld('name', 'Название рус.', w.name, 'text', {
+          wide: true,
+          hint: 'Русское название: по нему черта узнается в данных сеттинга (шаблоны расы и класса, школы, требования)',
+        }),
+      ]
+    : [
+        fld('name', 'Название', w.name, 'text', {
+          wide: true,
+          hint: 'Английское название: по нему запись ищется в библиотеке, требованиях и при переносе в GCS и GMentor',
+        }),
+        `<label class="gy-f wide"><span>Название рус.</span><input data-gxf="ru" value="${esc(w.ru || '')}" placeholder="${esc(p.ru || 'как в словаре')}"></label>`,
+      ];
   if ((k === 's' && !w.tech) || (k === 'p' && w.specialization !== undefined))
     main.push(fld('specialization', 'Специализация', w.specialization));
   if (k === 's' || k === 'p') {

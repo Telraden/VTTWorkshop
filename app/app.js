@@ -776,6 +776,15 @@ for (const [k, f] of Object.entries({
   if (!(k in G$)) G$[k] = f;
 // Картинки (портрет, значки класса и расы) при перерисовке не создаются заново: прежние, уже показанные, возвращаются на место.
 // Иначе на каждое нажатие «+» они на кадр пропадают и лист мигает.
+// шапка листа на узком экране (телефон): свернута, пока пользователь ее не развернул (замечание аудита 3); на широком — всегда полная
+const HEAD_MIN = 'vtt:headMin';
+const headMin = () => {
+  try {
+    return matchMedia('(max-width: 760px)').matches && localStorage.getItem(HEAD_MIN) !== '0';
+  } catch (e) {
+    return false;
+  }
+};
 async function charView(v) {
   if (charView._busy) return charView0(v);
   const old = [...v.querySelectorAll('img')].filter(x => x.complete && x.naturalWidth);
@@ -1004,11 +1013,33 @@ async function charView0(v) {
           )
           .join('')}${pins.length ? '' : '<small class="muted">+ ярлык: перетащи кнопку листа</small>'}</span>`
       );
+      // узкий экран: шапка свернута до портрета, имени и очков (по умолчанию); «▾» разворачивает, выбор помнится
+      const nm = el.querySelector('.sh-nm');
+      if (nm)
+        nm.insertAdjacentHTML(
+          'afterend',
+          `<button type="button" class="sh-fold" aria-expanded="${!headMin()}" title="${headMin() ? 'Показать ресурсы и броски' : 'Свернуть шапку'}">${headMin() ? '▾' : '▴'}</button>`
+        );
+      el.classList.toggle('sh-min', headMin());
       // полоса очков GURPS и АвПП — в шапке, на всех вкладках листа
       if (SH(S).ptsHead) SH(S).ptsHead(el);
       $$('.sheet button.roll, .sheet button.btn', root).forEach(b => (b.draggable = true));
       el.addEventListener('click', ev => {
         // кнопка листа, вынесенная в шапку: нажатие отдается обработчику самого листа
+        const fold = ev.target.closest('.sh-fold');
+        if (fold) {
+          const m = !el.classList.contains('sh-min');
+          try {
+            localStorage.setItem(HEAD_MIN, m ? '1' : '0');
+          } catch (e) {
+            /* не запомнилось — вид останется до перерисовки */
+          }
+          el.classList.toggle('sh-min', m);
+          fold.textContent = m ? '▾' : '▴';
+          fold.title = m ? 'Показать ресурсы и броски' : 'Свернуть шапку';
+          fold.setAttribute('aria-expanded', String(!m));
+          return;
+        }
         const fw = ev.target.closest('[data-fw]');
         if (!fw) return Quick.headClick(ev);
         const t = document.createElement('button');

@@ -619,3 +619,28 @@ select:where(:not([multiple], [size])) {
   background: var(--c-turquoise-strong);
   border-color: color-mix(in srgb, var(--c-turquoise-strong) 55%, var(--tx));
 }
+
+/* шапка листа на узком экране: «▾» сворачивает ее до портрета, имени и очков (по умолчанию свернута, аудит 3); на широком кнопки нет */
+.shead > .sh-fold {
+  display: none;
+}
+@media (max-width: 760px) {
+  .shead > .sh-fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border: 1px solid var(--ln);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--tx);
+    font-size: 1.1rem;
+  }
+  .shead.sh-min > .sh-rs,
+  .shead.sh-min > .sh-rl,
+  .shead.sh-min > .sh-pins {
+    display: none;
+  }
+}

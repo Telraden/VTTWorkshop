@@ -434,7 +434,9 @@ const GSheet = (() => {
   const ptsMode = () => {
     try {
       const m = localStorage.getItem(PTS_KEY);
-      return ['bar', 'full', 'min'].includes(m) ? m : 'bar';
+      if (['bar', 'full', 'min'].includes(m)) return m;
+      // узкий экран (телефон): пока пользователь сам не выбрал вид — значок «Очки: N свободно», лист виден сразу под шапкой
+      return typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches ? 'min' : 'bar';
     } catch (e) {
       return 'bar';
     }
@@ -556,7 +558,8 @@ const GSheet = (() => {
             ? `<div class="w-name-blank"><small>Имя</small>${line('name', 'big')}</div>`
             : ED()
               ? `<input class="ed-name" data-gen="name" value="${esc(C.name || '')}" placeholder="Имя">`
-              : `<h1 class="w-h1">${G.avClassIco ? G.avClassIco(C, 'ico av-cls av-cls-h') : ''}${esc(C.name || 'Без имени')}</h1>`
+              : // на экране имя уже в шапке листа над вкладками — здесь оно только для чтения с экрана (в печати и правке видно)
+                `<h1 class="w-h1${ptsInHead() ? ' sr-only' : ''}">${G.avClassIco ? G.avClassIco(C, 'ico av-cls av-cls-h') : ''}${esc(C.name || 'Без имени')}</h1>`
         }
       \
         <div class="facts">${
