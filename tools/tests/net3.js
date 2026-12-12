@@ -78,7 +78,20 @@ const PORT = 30993;
     });
     // у игрока — свой персонаж в его приложении
     await p.evaluate(async () => {
-      await api.charSave({ id: 'p-own', name: 'Мой воин', system: 'gurps4', data: { total: 120, note: 'дома' }, fields: {} });
+      await api.charSave({
+        id: 'p-own',
+        name: 'Мой воин',
+        system: 'gurps4',
+        portrait: 'https://example.com/spy.png',
+        token: 'data:image/png;base64,AAAA',
+        data: {
+          total: 120,
+          note: 'дома',
+          bio: 'Шрам <img src="https://example.com/x.gif"> и <img src="data:image/png;base64,AA">',
+          look: 'см. https://example.com',
+        },
+        fields: {},
+      });
       await api.charSave({ id: 'p-drake', name: 'Дракон', system: 'gurps4', data: { total: 160, note: 'игрок' }, fields: {} });
     });
     await h.evaluate(p => api.netHostStart({ port: p, pw: '', name: 'Мастер' }), PORT);
@@ -127,6 +140,17 @@ const PORT = 30993;
       'принесенный персонаж лег у ведущего, выдан этому игроку',
       got && hc && hc.netBy === 'Вася' && hc.netAccess && hc.netAccess.who.includes('Вася'),
       JSON.stringify(hc && { netBy: hc.netBy, acc: hc.netAccess })
+    );
+    // картинки по ссылке из интернета в чужом персонаже убраны, картинки из файла и ссылки-текст остались
+    ok(
+      'принесенный персонаж без картинок по внешним ссылкам',
+      hc &&
+        hc.portrait === '' &&
+        hc.token === 'data:image/png;base64,AAAA' &&
+        !/example\.com\/x/.test(hc.data.bio) &&
+        /data:image/.test(hc.data.bio) &&
+        hc.data.look === 'см. https://example.com',
+      JSON.stringify(hc && { p: hc.portrait, bio: hc.data.bio, look: hc.data.look })
     );
     const mine = await wait(async () => (await p.evaluate(() => api.netStatus())).client.charId === 'p-own');
     ok('принесенный персонаж сразу стал персонажем игрока', mine);

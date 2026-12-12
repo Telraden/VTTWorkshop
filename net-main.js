@@ -84,6 +84,26 @@ function sendRaw(ws, s, type) {
   ws.send(s);
 }
 
+// Картинки в чужом персонаже (пришел по сети) — только из приложения и файлов: ссылка на картинку в интернете
+// стала бы невидимой меткой — компьютер получателя загрузил бы ее, и владелец сайта увидел бы его адрес (решение автора 12.12.2026).
+// Убираются поля-картинки со ссылкой http(s), теги <img> с такой ссылкой и url(http…) в стилях; ссылки-текст остаются.
+const IMG_KEY = /^(portrait|token|img|image|images|art|icon|pic|avatar|bg|background|src|cover|photo)$/i;
+const EXT = /^\s*(https?:)?\/\//i;
+function noExtImg(o, d = 0) {
+  if (!o || typeof o !== 'object' || d > 40) return o;
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (typeof v === 'string') {
+      if (IMG_KEY.test(k) && EXT.test(v)) o[k] = '';
+      else if (/https?:|\/\//i.test(v) && /<img|url\(/i.test(v))
+        o[k] = v
+          .replace(/<img\b[^>]*\bsrc\s*=\s*["']?\s*(https?:)?\/\/[^>]*>/gi, '')
+          .replace(/url\(\s*["']?\s*(https?:)?\/\/[^)]*\)/gi, 'none');
+    } else if (v && typeof v === 'object') noExtImg(v, d + 1);
+  }
+  return o;
+}
+const CHAR_MSG = ['char', 'upload', 'offline'];
 // Лист персонажа по сети: первый раз в соединении — целиком, дальше — только поля верхнего уровня, которые поменялись
 // (cp: { set, del }). Обе стороны помнят последнюю версию каждого персонажа в этом соединении; новое соединение — снова целиком.
 // Нет основы у получателя (не должно случаться) — он просит полный лист (cpfull), отправитель шлет последнее сообщение заново.
@@ -463,6 +483,7 @@ module.exports = function initNet(ctx) {
       if (c.ok) {
         m = cpIn(ws, m, q => send(ws, q));
         if (!m) return;
+        if (CHAR_MSG.includes(m.t) && m.c) noExtImg(m.c);
         if (m.t === 'cpfull') {
           const r = cpFull(ws, m);
           return r && send(ws, r);
@@ -1582,6 +1603,7 @@ module.exports = function initNet(ctx) {
         }
         m = cpIn(ws, m, q => send(ws, q));
         if (!m) return;
+        if (CHAR_MSG.includes(m.t) && m.c) noExtImg(m.c);
         if (m.t === 'cpfull') {
           const r = cpFull(ws, m);
           return r && send(ws, r);
