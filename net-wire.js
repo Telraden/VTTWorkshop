@@ -63,20 +63,24 @@ const EXT_P = String.raw`(?:(?:https?:)?[\\/]{2}|file:[\\/]{2}(?![\\/]))`;
 const EXT = new RegExp('^\\s*' + EXT_P, 'i'),
   EXT_TAG = new RegExp(String.raw`<img\b[^>]*\bsrc\s*=\s*(["']?)\s*(` + EXT_P + String.raw`[^"'\s>]*)\1[^>]*>`, 'gi'),
   EXT_URL = new RegExp(String.raw`url\(\s*["']?\s*` + EXT_P + String.raw`[^)]*\)`, 'gi');
-function noExtImg(o, d = 0, ext = []) {
+// extAt — где стояла картинка (адрес → путь поля, «looks.0.img»): получатель может загрузить ее по щелчку на свое место
+function noExtImg(o, d = 0, ext = [], at = {}, pre = '') {
   if (!o || typeof o !== 'object' || d > 40) return o;
   for (const k of Object.keys(o)) {
-    if (d === 0 && k === 'extImg') continue;
+    if (d === 0 && (k === 'extImg' || k === 'extAt')) continue;
     const v = o[k];
     if (typeof v === 'string') {
-      if (IMG_KEY.test(k) && EXT.test(v)) (ext.push(v.trim()), (o[k] = ''));
+      if (IMG_KEY.test(k) && EXT.test(v)) (ext.push(v.trim()), (at[v.trim()] = pre + k), (o[k] = ''));
       else if (/https?:|\/\/|\\\\|file:/i.test(v) && /<img|url\(/i.test(v))
         o[k] = v
           .replace(EXT_TAG, (m, q, src) => `<a href="${src}">Картинка по ссылке (не показывается): ${src}</a>`)
           .replace(EXT_URL, 'none');
-    } else if (v && typeof v === 'object') noExtImg(v, d + 1, ext);
+    } else if (v && typeof v === 'object') noExtImg(v, d + 1, ext, at, pre + k + '.');
   }
-  if (d === 0 && ext.length) o.extImg = [...new Set([...(Array.isArray(o.extImg) ? o.extImg : []), ...ext])];
+  if (d === 0 && ext.length) {
+    o.extImg = [...new Set([...(Array.isArray(o.extImg) ? o.extImg : []), ...ext])];
+    o.extAt = { ...(o.extAt && typeof o.extAt === 'object' ? o.extAt : {}), ...at };
+  }
   return o;
 }
 const CHAR_MSG = ['char', 'upload', 'offline'];

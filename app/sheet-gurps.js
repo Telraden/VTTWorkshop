@@ -19,6 +19,7 @@ import {
   askOk,
   ok3,
   escLayer,
+  portraitHtml,
 } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { BookView } from './book-view.js';
@@ -741,11 +742,7 @@ const GSheet = (() => {
   const B = {
     hero: () =>
       HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
-        blank
-          ? '<span>Портрет</span>'
-          : C.portrait
-            ? `<img src="${C.portrait}" alt="">`
-            : '<span>Портрет<small>щелчок — выбрать</small></span>'
+        blank ? '<span>Портрет</span>' : portraitHtml(C)
       }</div>\
         <div>${
           blank

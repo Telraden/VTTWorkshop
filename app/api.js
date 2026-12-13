@@ -255,6 +255,10 @@ import { G$ } from './reg.js';
       set('frag', l);
       return true;
     },
+    // картинка по ссылке скачивается только в приложении (главный процесс)
+    async imgUrl() {
+      return { err: 'скачивание по ссылке — только в приложении' };
+    },
     async imgPick() {
       const f = await pickFile('image/*');
       if (!f) return null;

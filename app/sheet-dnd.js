@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Ammo, Dice, Inv, esc, icon, rollAny, setTheme, toast } from './util.js';
+import { HTM, Ammo, Dice, Inv, esc, icon, portraitHtml, rollAny, setTheme, toast } from './util.js';
 import { icoSrc } from './icons.js';
 import { Tpl } from './sheet-layout.js';
 import { Campaign } from './campaign.js';
@@ -191,9 +191,7 @@ const DSheet = (() => {
           .join(' / ');
       const sp = (L().species || []).find(x => x.id === D.species),
         bg = (L().backgrounds || []).find(x => x.id === D.bg);
-      return HTM`<section class="blk hero d-hero"><div class="portrait" data-act="portrait">${
-        C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет<small>щелчок — выбрать</small></span>'
-      }</div>\
+      return HTM`<section class="blk hero d-hero"><div class="portrait" data-act="portrait">${portraitHtml(C)}</div>\
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
         <div class="facts"><div class="fact"><b>Класс</b>${cl || '—'}</div>\
         <div class="fact"><b>Вид</b>${sp ? E.ru(sp.id, sp.name) : '—'}${

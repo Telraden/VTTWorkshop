@@ -185,3 +185,17 @@
 [data-sheet] {
   --mu2: var(--sh-text-2);
 }
+
+/* портрет по ссылке у чужого персонажа: заглушка с кнопкой «Загрузить по ссылке» (util-base.js portraitHtml) */
+.portrait .ext-stub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  text-align: center;
+}
+.portrait .ext-stub small {
+  word-break: break-all;
+  opacity: 0.8;
+}

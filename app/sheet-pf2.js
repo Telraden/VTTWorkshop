@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, Ammo, Dice, Inv, esc, icon, setTheme, sign, toast } from './util.js';
+import { HTM, $, Ammo, Dice, Inv, esc, icon, portraitHtml, setTheme, sign, toast } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
@@ -86,9 +86,7 @@ const PSheet = (() => {
         an = k.an,
         her = (L().heritages || []).find(h => h.id === D.her),
         bg = (L().backgrounds || []).find(b => b.id === D.bg);
-      return HTM`<section class="blk hero"><div class="portrait" data-act="portrait">${
-        C.portrait ? `<img src="${C.portrait}" alt="">` : '<span>Портрет<small>щелчок — выбрать</small></span>'
-      }</div>\
+      return HTM`<section class="blk hero"><div class="portrait" data-act="portrait">${portraitHtml(C)}</div>\
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
         <div class="facts"><div class="fact"><b>Класс</b>${k.c ? `<span title="${esc(k.c.name)}">${P.ru1(k.c.id, k.c.name)}</span>` : '—'} ${k.lv}</div>\
         <div class="fact"><b>Народ</b>${an ? `<span title="${esc(an.name)}">${P.ru1(an.id, an.name)}</span>` : '—'}${her ? ' · ' + `<span title="${esc(her.name)}">${esc(P.herRu(her))}</span>` : ''}</div><div class="fact">\

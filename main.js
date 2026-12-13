@@ -69,7 +69,7 @@ const { makeUpdate } = require('./main-update');
 const { makeBooks } = require('./main-books');
 const { makeBackup } = require('./main-backup');
 const { makeLoreIo } = require('./main-lore');
-const { extImages } = require('./main-img');
+const { extImages, fetchImg } = require('./main-img');
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -1234,6 +1234,14 @@ app.whenReady().then(() => {
   ipcMain.handle('img:inline', (_, s) => inl(s));
   // большая картинка (карта сцены, занавес, токен) — сразу в файл: дальше в данных и в каждом сохранении короткая ссылка
   ipcMain.handle('img:ext', (_, s) => (typeof s === 'string' && s.startsWith('data:image/') ? ext(s) : s));
+  // картинка по ссылке → файл (vttimg://i/<имя>); имя то же, что у картинки из данных (хеш base64)
+  ipcMain.handle('img:url', async (_, url) => {
+    const r = await fetchImg(url);
+    if (r.err) return { err: r.err };
+    const ref = ext(`"data:image/${r.kind};base64,${r.b64}"`).slice(1, -1);
+    // совсем маленькая картинка остается внутри данных (как у extImages)
+    return /^(vttimg:\/\/|data:image\/)/.test(ref) ? { ref } : { err: 'не удалось сохранить картинку' };
+  });
   // вкладка в отдельном окне: то же приложение, открытое сразу на нужном месте
   // данные поменяло другое окно с тех пор, как это окно их видело? (окно перечитывает их, когда снова получает фокус)
   // перед ответом остальные окна дописывают отложенные сохранения (ждем подтверждения, не дольше 2 с)

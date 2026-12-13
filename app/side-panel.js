@@ -18,6 +18,7 @@ import {
   themeCard,
   toast,
   escLayer,
+  extBtn,
 } from './util.js';
 import { Chars } from './data-io.js';
 // Боковая панель листа: открывается справа поверх листа и показывает одно из двух —
@@ -139,7 +140,7 @@ function initSide({ state, go, render, TABS }) {
     }
     const tabs = TABS.filter(t => t[0] !== 'sheet');
     return HTM`${head('Персонаж', false)}<div class="chs-body">
-      <button type="button" class="chs-pic" data-sdpic="1" title="Сменить портрет">${ch.portrait ? `<img src="${ch.portrait}" alt="">` : icon('character')}</button>
+      <button type="button" class="chs-pic" data-sdpic="1" title="Сменить портрет">${ch.portrait ? `<img src="${ch.portrait}" alt="">` : icon('character')}</button>${extBtn(ch, 'portrait', 'Загрузить портрет по ссылке')}
       <h3 class="chs-name">${esc(ch.name || 'Без имени')}</h3>
       <button type="button" class="btn chs-look" data-sdgo="look">${icon('template')}Оформление: схема и фон</button>
       <h4>Персонаж</h4><div class="chs-list">${tabs

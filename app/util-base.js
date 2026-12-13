@@ -1,4 +1,5 @@
 import { reg, G$ } from './reg.js';
+import { Chars } from './data-io.js';
 import { Net } from './data-io.js';
 // Основа: выбор элементов, разметка HTM, экранирование, сообщения, значки, окно ввода, чистка чужой разметки, хранение частями
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
@@ -712,6 +713,92 @@ function cleanHTML(html) {
 // адрес картинки в интернете или на чужом компьютере: http, https, //…, \\хост\… и file://хост/… (на Windows — сетевая папка:
 // обращение к чужому хосту выдает адрес и пробует вход). Такие картинки приложение не загружает; свой файл — file:///C:/…
 const EXT_IMG = /^\s*(?:(?:https?:)?[\\/]{2}|file:[\\/]{2}(?![\\/]))/i;
+// Картинки по ссылке (решение 13.12.2026, пункт 5 аудита 3). Свой персонаж: картинка скачивается один раз и хранится
+// файлом — дальше ходит по сети, как выбранная с диска. Чужой (пришел по сети: копия ведущего у игрока, персонаж игрока
+// у ведущего): сам ничего не загружает — иначе чужой сервер узнал бы адрес компьютера; вместо картинки — кнопка
+// «Загрузить по ссылке» (data-extload), загрузка только по щелчку
+const extForeign = c => !!(c && (c.netHost || c.netBy || c.netByKey));
+function extSet(c, p, v) {
+  const k = String(p || 'portrait').split('.');
+  let o = c;
+  for (const x of k.slice(0, -1)) {
+    if (!o || typeof o !== 'object') return false;
+    o = o[x];
+  }
+  const last = k[k.length - 1];
+  if (!o || typeof o !== 'object' || (o[last] && String(o[last]).trim())) return false;
+  o[last] = v;
+  return true;
+}
+// скачать картинки персонажа по ссылкам: число поставленных; не скачанные остаются в extImg
+async function extLoad(c, only) {
+  if (!c || !Array.isArray(c.extImg) || !c.extImg.length || !window.api || !api.imgUrl) return 0;
+  const at = c.extAt && typeof c.extAt === 'object' ? c.extAt : {};
+  let n = 0;
+  const left = [];
+  for (const u of c.extImg) {
+    if (only && u !== only) {
+      left.push(u);
+      continue;
+    }
+    const r = await api.imgUrl(u).catch(e => ({ err: e.message }));
+    if (r && r.ref && extSet(c, at[u] || 'portrait', r.ref)) n++;
+    else if (r && r.ref) n++;
+    else {
+      left.push(u);
+      toast('Картинка по ссылке не загрузилась: ' + ((r && r.err) || 'нет ответа'), 'err');
+    }
+    delete at[u];
+  }
+  c.extImg = left;
+  if (!left.length) (delete c.extImg, delete c.extAt);
+  else c.extAt = at;
+  return n;
+}
+// кнопка «Загрузить по ссылке» для картинки на месте slot (portrait, token.img…), если она стоит по ссылке; иначе ''
+function extBtn(C, slot = 'portrait', label = 'Загрузить по ссылке') {
+  const at = (C && C.extAt) || {},
+    u = C && !(slot === 'portrait' && C.portrait) && Array.isArray(C.extImg) && C.extImg.find(x => (at[x] || 'portrait') === slot);
+  return u
+    ? `<button type="button" class="btn small" data-extload="${esc(u)}" title="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">${esc(label)}</button>`
+    : '';
+}
+// портрет листа: картинка, кнопка «Загрузить по ссылке» (чужой персонаж с портретом по ссылке) или «выбрать»
+function portraitHtml(C, alt = '') {
+  if (C && C.portrait) return `<img src="${esc(C.portrait)}" alt="${esc(alt)}">`;
+  const at = (C && C.extAt) || {},
+    u = C && Array.isArray(C.extImg) && C.extImg.find(x => (at[x] || 'portrait') === 'portrait');
+  if (u)
+    return `<span class="ext-stub">Портрет по ссылке<small>${esc(u.replace(/^\w+:\/\//, '').slice(0, 40))}</small><button type="button" class="btn small" data-extload="${esc(u)}" title="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">Загрузить по ссылке</button></span>`;
+  return '<span>Портрет<small>щелчок — выбрать</small></span>';
+}
+// щелчок по «Загрузить по ссылке»: картинка открытого персонажа скачивается файлом и персонаж сохраняется
+document.addEventListener(
+  'click',
+  async e => {
+    const b = e.target.closest && e.target.closest('[data-extload]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const S = G$.state,
+      c = S && S.char;
+    if (!c || b.disabled) return;
+    b.disabled = true;
+    b.textContent = 'Загружается…';
+    const n = await extLoad(c, b.dataset.extload);
+    if (n) {
+      // кнопка вне перерисовки листа (панель персонажа): убрать, картинку рядом — сразу
+      // (панель могла перерисоваться, пока шла загрузка, — все такие кнопки)
+      if (c.portrait) document.querySelectorAll('.chs-pic').forEach(x => (x.innerHTML = `<img src="${esc(c.portrait)}" alt="">`));
+      document.querySelectorAll('[data-extload]').forEach(x => {
+        if (!(c.extImg || []).includes(x.dataset.extload)) x.remove();
+      });
+      await Chars.save(c, 'картинка по ссылке');
+      if (G$.render) G$.render();
+    } else ((b.disabled = false), (b.textContent = 'Загрузить по ссылке'));
+  },
+  true
+);
 // вставка из браузера в поле с оформлением: картинки по ссылке становятся ссылками еще до сохранения
 document.addEventListener(
   'paste',
@@ -787,18 +874,23 @@ function cleanChar(c) {
   // служебная отметка черновика прежних версий в данных персонажа не нужна
   if ('freshSig' in c) delete c.freshSig;
   // портрет и картинки обликов по ссылке из интернета не показываются: адрес переносится в extImg (не теряется), поле пустеет
-  const ext = [];
-  if (typeof c.portrait === 'string' && EXT_IMG.test(c.portrait)) (ext.push(c.portrait), (c.portrait = ''));
-  if (typeof c.token === 'string' && EXT_IMG.test(c.token)) (ext.push(c.token), (c.token = ''));
+  // где стояла картинка — в extAt (адрес → поле): «Загрузить по ссылке» ставит ее на прежнее место
+  const ext = [],
+    at = {},
+    take = (v, k) => (ext.push(v.trim()), (at[v.trim()] = k), '');
+  if (typeof c.portrait === 'string' && EXT_IMG.test(c.portrait)) c.portrait = take(c.portrait, 'portrait');
+  if (typeof c.token === 'string' && EXT_IMG.test(c.token)) c.token = take(c.token, 'token');
   // токен — объект (app.js: { img, … }): картинка в c.token.img
   if (c.token && typeof c.token === 'object' && typeof c.token.img === 'string' && EXT_IMG.test(c.token.img))
-    (ext.push(c.token.img), (c.token.img = ''));
-  (Array.isArray(c.looks) ? c.looks : []).forEach(l => {
-    if (l && typeof l.img === 'string' && EXT_IMG.test(l.img)) (ext.push(l.img), (l.img = ''));
+    c.token.img = take(c.token.img, 'token.img');
+  (Array.isArray(c.looks) ? c.looks : []).forEach((l, i) => {
+    if (l && typeof l.img === 'string' && EXT_IMG.test(l.img)) l.img = take(l.img, 'looks.' + i + '.img');
   });
   if (ext.length) {
     c.extImg = [...new Set([...(Array.isArray(c.extImg) ? c.extImg : []), ...ext])];
-    toast(`«${c.name || 'Персонаж'}»: картинка по ссылке из интернета больше не показывается, поставь ее из файла`);
+    c.extAt = { ...(c.extAt && typeof c.extAt === 'object' ? c.extAt : {}), ...at };
+    // свой персонаж: картинка скачается файлом (extLoad при открытии листа); чужой (пришел по сети) — по кнопке
+    if (!extForeign(c)) toast(`«${c.name || 'Персонаж'}»: картинка по ссылке скачивается и сохранится файлом`);
   }
   (c.texts || []).forEach(t => {
     if (t.html) t.html = cleanHTML(t.html);
@@ -1083,6 +1175,10 @@ export {
   kbSwap,
   smartHit,
   cleanChar,
+  extLoad,
+  extForeign,
+  extBtn,
+  portraitHtml,
   Fresh,
   cleanHTML,
   clone,

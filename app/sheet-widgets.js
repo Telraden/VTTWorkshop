@@ -1,4 +1,4 @@
-import { HTM, esc, icoTag, icon, rollLog, sign } from './util.js';
+import { HTM, esc, icoTag, icon, portraitHtml, rollLog, sign } from './util.js';
 import { icoSrc } from './icons.js';
 import { FOM2 } from './engine-fom2.js';
 
@@ -100,9 +100,7 @@ export const P = {
   portrait: () =>
     blank
       ? `<div class="portrait empty"><span>Портрет</span></div>`
-      : HTM`<div class="portrait" data-act="portrait">${
-          C.portrait ? `<img src="${C.portrait}" alt="Портрет">` : '<span>Портрет<small>щелчок — выбрать</small></span>'
-        }\
+      : HTM`<div class="portrait" data-act="portrait">${portraitHtml(C, 'Портрет')}\
         </div>`,
   facts: () =>
     blank

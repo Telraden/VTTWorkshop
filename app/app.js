@@ -8,6 +8,8 @@ import {
   sheetThemeMenu,
   applyFont,
   cleanChar,
+  extLoad,
+  extForeign,
   clone,
   esc,
   h,
@@ -118,7 +120,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.047a', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.047b', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -821,6 +823,12 @@ async function charView0(v) {
     if (!state.char) return go('home');
     // система с загруженной библиотекой — из общего кеша (одна загрузка на запуск); запасной путь — прямое чтение
     state.sys = (await Sys.get(state.char.system)) || (await api.sysGet(state.char.system));
+    // свой персонаж с картинкой по ссылке: скачать один раз и хранить файлом (чужой — по кнопке «Загрузить по ссылке»).
+    // После системы: перерисовка по окончании загрузки не должна застать лист без state.sys
+    if (!extForeign(state.char) && state.char.extImg && state.char.extImg.length) {
+      const c0 = state.char;
+      extLoad(c0).then(n => n && c0 === state.char && (Chars.save(c0, 'картинка по ссылке'), render()));
+    }
   }
   const c = state.char,
     S = state.sys,

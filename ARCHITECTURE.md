@@ -106,7 +106,7 @@
 | --- | --- | --- |
 | `api.js` | — | `util.js` |
 | `data-io.js` | — | — |
-| `util-base.js` | `data-io.js` | `util-dice.js`, `sound.js`, `qol.js` |
+| `util-base.js` | `data-io.js`, `data-io.js` | `util-dice.js`, `sound.js`, `qol.js`, `app.js` |
 | `util-themes.js` | — | `app.js` |
 | `util-inv.js` | `util-base.js` | — |
 | `util-ammo.js` | `util-base.js` | — |
