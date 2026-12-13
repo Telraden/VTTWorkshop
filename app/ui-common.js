@@ -572,6 +572,7 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
     const wt = e.target.closest && e.target.closest('[data-wtheme]');
     if (wt && state.char) {
       state.char.theme = wt.dataset.wtheme;
+      state.char.themeSet = 1;
       $$('[data-wtheme]').forEach(x => x.classList.toggle('on', x === wt));
       Chars.save(state.char);
       return toast('Схема листа: ' + wt.textContent.trim());

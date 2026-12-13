@@ -206,6 +206,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     }
     if (b.dataset.themePick) {
       c.theme = b.dataset.themePick;
+      c.themeSet = 1;
       const ut = themeOf(c.theme);
       if (ut && ut.font) c.font = clone(ut.font);
       return save(true);

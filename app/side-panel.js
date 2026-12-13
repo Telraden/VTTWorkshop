@@ -242,6 +242,7 @@ function initSide({ state, go, render, TABS }) {
     }
     if (ds.sdtheme) {
       c().theme = ds.sdtheme;
+      c().themeSet = 1;
       setTheme(c().theme, c().colors);
       setBg(state.tab === 'sheet' ? c().bg : null, c().bgDim, c().bgPal);
       return save();

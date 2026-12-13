@@ -853,7 +853,7 @@ const sheetTheme = id => {
 // значения цветов темы с учетом своих цветов (для палитры)
 function shVars(id, colors) {
   const el = document.createElement('div');
-  el.dataset.sheet = sheetTheme(id || 'sea-night');
+  el.dataset.sheet = lookSheet(sheetTheme(id || 'sea-night'), id || 'sea-night', colors);
   el.style.display = 'none';
   const u = themeOf(id),
     col = { ...(u ? u.colors : {}), ...(colors || {}) };
@@ -870,9 +870,35 @@ const skinSheet = (id, colors) => {
   const sk = document.documentElement.dataset.skin;
   return sk && (id === 'sea-night' || id === 'auto') && !(colors && Object.keys(colors).length) ? sk : id;
 };
+// Вид оформления «Кованый», «Тихий» или «Мягкий» с золотым акцентом (ui-look.js): лист с темой по умолчанию
+// («Морская ночь» или «Как приложение» в темной теме) и без своих цветов — в тех же цветах, тема листа 'forged'
+// (assets/tokens/sheet-themes.css). Тему, выбранную пользователем (c.themeSet), это не трогает; бирюзовый акцент,
+// «Старый интерфейс», своя раскраска приложения и «Дневник» — прежняя «Морская ночь» (решение автора 14.12.2026).
+const lookGold = () => {
+  const b = document.body,
+    h = document.documentElement;
+  return (
+    !!b &&
+    /\blook-(forged|quiet|soft)\b/.test(b.className) &&
+    !b.classList.contains('old-ui') &&
+    !b.classList.contains('acc-teal') &&
+    !h.classList.contains('ui-mine') &&
+    !h.dataset.skin
+  );
+};
+const ownTheme = id => {
+  const c = G$.state && G$.state.char;
+  return !!(c && c.themeSet && (c.theme || 'sea-night') === id);
+};
+const lookSheet = (sh, id, colors) =>
+  sh === 'sea-night' && (id === 'sea-night' || id === 'auto') && !(colors && Object.keys(colors).length) && !ownTheme(id) && lookGold()
+    ? 'forged'
+    : sh;
+let lastTheme = null;
 function setTheme(id, colors) {
+  lastTheme = [id, colors];
   if (id) id = skinSheet(id, colors);
-  if (id) document.body.dataset.sheet = sheetTheme(id);
+  if (id) document.body.dataset.sheet = lookSheet(sheetTheme(id), id, colors);
   else {
     delete document.body.dataset.sheet;
     setBg(null);
@@ -880,6 +906,11 @@ function setTheme(id, colors) {
   const u = themeOf(id);
   applyColors(id ? (u || colors ? { ...(u ? u.colors : {}), ...(colors || {}) } : null) : null);
 }
+// вид оформления или акцент сменили — открытый лист берет новые цвета
+if (typeof document !== 'undefined')
+  document.addEventListener('ui-look', () => {
+    if (lastTheme && document.body.dataset.sheet) setTheme(lastTheme[0], lastTheme[1]);
+  });
 // тема приложения: темная или светлая
 function appTheme(t) {
   if (t) {

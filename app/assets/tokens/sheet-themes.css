@@ -5,6 +5,13 @@
   --sh-accent: #34d6c8; --sh-accent-2: #2b9fb3; --sh-on-accent: #041312;
   --sh-danger: #ef4a5f; --sh-mana: #6d93ff; --sh-success: #4cc98a;
 }
+/* «Морская ночь» под вид оформления с золотым акцентом (util-themes.js lookSheet; цвета — assets/tokens/look.css) */
+[data-sheet="forged"] {
+  --sh-bg: #0f1013; --sh-panel: #16161a; --sh-panel-2: #1d1c19; --sh-line: #2f2c26; --sh-frame: #736a57;
+  --sh-text: #e6e0d0; --sh-text-2: #b4ad9b; --sh-title: #e6c66c;
+  --sh-accent: #d6b24c; --sh-accent-2: #b89a52; --sh-on-accent: #1c1504;
+  --sh-danger: #e8707e; --sh-mana: #6d93ff; --sh-success: #5cc08a;
+}
 [data-sheet="silver"] {
   --sh-bg: #0c0e10; --sh-panel: #15191c; --sh-panel-2: #1d2226; --sh-line: #333b40; --sh-frame: #aeb9be;
   --sh-text: #eef2f3; --sh-text-2: #a9b4b9; --sh-title: #dfe6e9;

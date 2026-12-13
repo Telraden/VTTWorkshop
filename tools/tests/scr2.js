@@ -105,14 +105,17 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       tab: (document.querySelector('#ctabs .ctab') || { getAttribute: () => '' }).getAttribute('aria-selected'),
       hs: document.querySelector('#hsort').getAttribute('aria-label'),
       hq: document.querySelector('#hq').getAttribute('aria-label'),
-      newh: getComputedStyle(document.querySelector('[data-newh]')).display,
+      // главная с 0.047c (общее меню): «Новый персонаж» — одна кнопка в строке поиска, плитки нет; прежде строка
+      // ([data-newh]) пряталась на 1440, чтобы не дублировать плитку. Считаются видимые кнопки «Новый персонаж»
+      newh: [...document.querySelectorAll('.home button, .home a')].filter(x => /Новый персонаж/.test(x.textContent) && x.offsetParent)
+        .length,
     }));
     ok(
       'главная: заголовок h1, вкладки кампаний с ролями, подписи поиска и порядка',
       h.h1 && h.tl === 'tablist' && h.tab === 'true' && h.hs && h.hq,
       JSON.stringify(h)
     );
-    ok('главная 1440: «Новый персонаж» в строке не дублирует плитку', h.newh === 'none');
+    ok('главная 1440: «Новый персонаж» — одна кнопка, без дубля', h.newh === 1, String(h.newh));
     // ---------- лист ----------
     await newChar(p, 'gurps4');
     await p.fill('[data-c="name"]', 'Проверка');
@@ -207,18 +210,21 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     const m = await q.evaluate(() => ({
       imp: getComputedStyle(document.querySelector('#imp')).display,
       more: getComputedStyle(document.querySelector('[data-hmore]')).display,
-      newh: getComputedStyle(document.querySelector('[data-newh]')).display,
+      // главная с 0.047c (общее меню): «Новый персонаж» — одна кнопка в строке поиска, плитки нет; прежде строка
+      // ([data-newh]) пряталась на 1440, чтобы не дублировать плитку. Считаются видимые кнопки «Новый персонаж»
+      newh: [...document.querySelectorAll('.home button, .home a')].filter(x => /Новый персонаж/.test(x.textContent) && x.offsetParent)
+        .length,
     }));
     ok(
       'главная 390: импорт и копии — в меню «⋯», «Новый персонаж» в строке',
-      m.imp === 'none' && m.more !== 'none' && m.newh !== 'none',
+      m.imp === 'none' && m.more !== 'none' && m.newh === 1,
       JSON.stringify(m)
     );
     await q.click('[data-hmore]');
     await W(q, 200);
     ok('меню «⋯» открывается', (await q.$$('.h-menu:not([hidden]) [data-hproxy]')).length === 4);
     await q.keyboard.press('Escape');
-    await q.click('[data-newh]');
+    await q.click('.home [data-pick="new"]');
     await W(q, 500);
     ok('«Новый персонаж» в строке открывает выбор системы', !!(await q.$('[data-sysgo]')));
     await q.click('[data-sysgo="avpp"]');
@@ -238,7 +244,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     ok('390: без прокрутки вбок', ov <= 1, String(ov));
     await q.close();
   } catch (e) {
-    ok('прогон без исключений', false, e.message.split('\n')[0]);
+    ok('прогон без исключений', false, e.message.split('\n')[0] + ' @ ' + String(e.stack).split('\n').filter(l => /scr2\.js/.test(l)).join(' '));
   }
   await b.close();
   console.log(out.join('\n'));
