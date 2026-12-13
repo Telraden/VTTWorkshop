@@ -352,8 +352,8 @@
 | `tokens.js` | `data-io.js`, `util.js`, `tokens-cut.js`, `tokens-minis.js`, `lore.js` | `save-dirs.js`, `app.js` |
 | `chron-clues.js` | `util.js`, `lore.js` | `app.js` |
 | `chron.js` | `data-io.js`, `util.js`, `chron-graph.js`, `chron-play.js`, `chron-views.js`, `chron-events.js`, `lore.js`, `chron-clues.js` | `rules.js`, `app.js` |
-| `home.js` | `data-io.js`, `util-base.js`, `util.js`, `sys-ui.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `import-warn.js`, `foe-maker.js`, `save-dirs.js`, `tabs.js`, `versions.js`, `app-menu.js`, `net.js`, `app.js` |
-| `app-menu.js` | `util.js`, `sys-ui.js` | `campaign.js`, `engine-gurps.js`, `spellbook.js`, `foe-maker.js`, `bestiary.js`, `rules.js`, `sound.js`, `qol.js`, `prof-win.js`, `lore.js`, `net.js`, `app.js` |
+| `home.js` | `data-io.js`, `util-base.js`, `util.js`, `sys-ui.js`, `campaign.js`, `engine-gurps.js`, `pf2-pathbuilder.js`, `rules.js`, `lore.js` | `import-warn.js`, `foe-maker.js`, `save-dirs.js`, `tabs.js`, `qol.js`, `versions.js`, `app-menu.js`, `net.js`, `app.js` |
+| `app-menu.js` | `util.js`, `sys-ui.js`, `qol.js` | `campaign.js`, `engine-gurps.js`, `spellbook.js`, `foe-maker.js`, `bestiary.js`, `rules.js`, `sound.js`, `qol.js`, `prof-win.js`, `lore.js`, `net.js`, `app.js` |
 | `gmscreen.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `table-state.js`, `encounter-rules.js`, `systems.js`, `chron-views.js`, `sound.js`, `lore.js` | — |
 | `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js` | `util.js`, `sheet.js`, `engine-gurps.js`, `table-pop.js`, `table-items.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `recap.js`, `lore.js`, `app.js` |
 | `ui-morph.js` | — | — |

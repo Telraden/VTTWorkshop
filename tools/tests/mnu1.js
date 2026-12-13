@@ -168,6 +168,31 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(600);
   ok('в настройках есть «Цвет меню»', await p.$('select[data-qset="menuColor"]'));
 
+  // ---------- «Старый интерфейс» ----------
+  ok('в настройках есть «Старый интерфейс»', await p.$('input[data-qset="oldUi"]'));
+  await p.check('input[data-qset="oldUi"]');
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForSelector('.home .h-main', { timeout: 5000 }).catch(() => null);
+  ok(
+    'старый интерфейс: прежняя главная с блоками «Главное» и «Инструменты», без разделов меню',
+    (await p.$('.home .h-main')) && (await p.$('#hTools')) && !(await p.$('.mnu-h')) && (await p.$('#ctabs'))
+  );
+  ok('старый интерфейс: кнопки «Меню» нет', !(await p.isVisible('#menuBtn')));
+  await p.evaluate(() => VTT.go('char', { charId: 'mnu-1', tab: 'sheet' }));
+  await p.waitForTimeout(900);
+  await blur();
+  await p.keyboard.press('Tab');
+  await p.waitForTimeout(200);
+  ok('старый интерфейс: Tab меню не открывает', !(await menu()));
+  await p.reload();
+  await p.waitForTimeout(1200);
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForTimeout(700);
+  ok('старый интерфейс сохраняется после перезапуска', (await p.$('.home .h-main')) && !(await p.$('.mnu-h')));
+  await p.evaluate(() => VTT.Qol.set('oldUi', false));
+  await p.waitForSelector('.mnu-h', { timeout: 3000 }).catch(() => null);
+  ok('выключение без перезапуска: снова главная-меню и кнопка «Меню»', (await p.$('.mnu-h')) && (await p.isVisible('#menuBtn')));
+
   // ---------- игрок ----------
   const pl = await p.evaluate(() => {
     const N = VTT.Net,

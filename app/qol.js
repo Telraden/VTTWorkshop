@@ -56,6 +56,8 @@ const DEF = {
   rulesMode: 'soft',
   // цвет выбранного раздела общего меню (app-menu.js): бирюза темы или золото, как в «Ведьмаке 3» (решение автора 13.12.2026)
   menuColor: 'teal',
+  // «Старый интерфейс»: прежняя главная (блоки «Главное» и «Инструменты»), без меню по Tab и кнопки «Меню» (решение автора 13.12.2026)
+  oldUi: false,
 };
 const Q = { ...DEF };
 // варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
@@ -93,6 +95,7 @@ function apply() {
   const tex = Q.tex || (Q.slate ? 'slate' : '');
   if (tex) document.body.dataset.tex = tex;
   else delete document.body.dataset.tex;
+  document.body.classList.toggle('old-ui', !!Q.oldUi);
   if (Q.menuColor === 'gold') document.body.dataset.mnuc = 'gold';
   else delete document.body.dataset.mnuc;
   de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
@@ -235,6 +238,7 @@ function settingsHtml() {
     `<label class="f" title="Еле заметный рисунок под стеклом окон и блоков; текст поверх читается">Фактура под стеклом<select data-qset="tex">${TEX.map(
       ([v, n]) => `<option value="${v}"${(Q.tex || (Q.slate ? 'slate' : '')) === v ? ' selected' : ''}>${n}</option>`
     ).join('')}</select></label>` +
+    chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню по Tab и кнопки «Меню»') +
     `<label class="f" title="Цвет выбранного раздела в общем меню (Tab) и на главной">Цвет меню<select data-qset="menuColor">${[
       ['teal', 'Бирюза'],
       ['gold', 'Золото'],

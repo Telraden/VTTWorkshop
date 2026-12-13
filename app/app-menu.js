@@ -10,6 +10,7 @@
 import { G$, reg } from './reg.js';
 import { $, $$, esc, toast, uiIcon } from './util.js';
 import { gurpsy, sysCap } from './sys-ui.js';
+import { Qol } from './qol.js';
 
 // разделы: ключ, название, значок
 const SECS = [
@@ -21,6 +22,8 @@ const SECS = [
   ['tools', 'Инструменты', 'u-builder-item'],
   ['net', 'Сеть', 'u-party'],
 ];
+// «Старый интерфейс» в «Удобствах»: меню выключено, главная прежняя (home.js)
+const oldUi = () => !!Qol.get('oldUi');
 // игрок в сетевой игре (подключен к ведущему и сам игру не ведет)
 const isPlayer = () => {
   const N = G$.Net && G$.Net.status && G$.Net.status();
@@ -428,7 +431,7 @@ function draw(focus) {
   }
 }
 async function open() {
-  if (isOpen()) return;
+  if (isOpen() || oldUi()) return;
   if (G$.Lore && G$.Lore.ensure) await G$.Lore.ensure().catch(() => null);
   const [s, sub] = hereOf();
   M.sec = secOff(s) ? 'roster' : s;
@@ -531,7 +534,7 @@ addEventListener(
     }
     if (e.key !== 'Tab' || mod || e.shiftKey || e.defaultPrevented) return;
     // на главной меню уже открыто на месте: Tab ходит по странице как обычно (первой — «Перейти к содержимому»)
-    if ((st() && st().view === 'home') || tabBlocked()) return;
+    if (oldUi() || (st() && st().view === 'home') || tabBlocked()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     open();
@@ -651,5 +654,11 @@ const MainMenu = {
   subsOf,
   isPlayer,
 };
+// переключение «Старого интерфейса» без перезапуска: меню закрывается, главная перерисовывается
+Qol.onChange(k => {
+  if (k !== 'oldUi') return;
+  close();
+  if (st() && st().view === 'home') G$.render();
+});
 reg({ MainMenu: () => MainMenu });
 export { MainMenu };
