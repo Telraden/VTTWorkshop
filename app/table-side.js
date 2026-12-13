@@ -239,7 +239,9 @@ function makeSide(T) {
         const k = m.role + (m.live ? 1 : 0) + m.players.join();
         if (k !== pnKey) ((pnKey = k), render('journal'));
       });
-    if (TS.netp) return HTM`<h3>Журналы</h3>${PNotes.panel('', true)}`;
+    // бестиарий (bestiary.js): существа и НПС кампании, игроку — открытое ведущим и записи игроков
+    const bst = `<p><button type="button" class="btn ghost sm" data-bstopen="1" title="Существа и НПС: группы, картинки, уязвимости">${icon('u-builder-npc')}Бестиарий</button></p>`;
+    if (TS.netp) return HTM`<h3>Журналы</h3>${bst}${PNotes.panel('', true)}`;
     return journalHTML0() + PNotes.panel(TS.store.camp, false) + (TS.store.camp ? '' : PNotes.copyPanel());
   }
   function journalHTML0() {
@@ -254,7 +256,7 @@ function makeSide(T) {
               html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре. Перетащи на карту — заметка со ссылкой на нее">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
             })),
             create: `<button type="button" class="btn sm" data-tjnew="1" title="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
-            extra: `<button type="button" class="btn ghost sm" data-tjchron="1" title="Хроника кампании">${icon('u-chronicle')}Хроника</button>`,
+            extra: `<button type="button" class="btn ghost sm" data-tjchron="1" title="Хроника кампании">${icon('u-chronicle')}Хроника</button><button type="button" class="btn ghost sm" data-bstopen="1" title="Бестиарий: существа и НПС кампании и ее мира, что открыто игрокам, «На стол»">${icon('u-builder-npc')}Бестиарий</button>`,
             q: ui.jrQ || '',
             ph: 'Найти запись',
             empty: 'Записей нет',

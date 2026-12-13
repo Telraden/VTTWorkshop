@@ -213,7 +213,9 @@
 | `inv-move.js` | `util.js`, `conds.js` | `systems.js` |
 | `party.js` | `sys-ui.js` | `engine-gurps.js`, `net.js` |
 | `lore-hist.js` | `util.js`, `lore-secrets.js` | `party-notes.js`, `rules.js`, `qol.js`, `lore.js` |
-| `party-notes.js` | `data-io.js`, `util-base.js`, `util.js`, `rich-edit.js`, `lore-hist.js` | `lore.js` |
+| `bestiary-net.js` | `lore-secrets.js` | — |
+| `party-notes.js` | `data-io.js`, `util-base.js`, `util.js`, `rich-edit.js`, `lore-hist.js`, `bestiary-net.js` | `lore.js` |
+| `bestiary.js` | `data-io.js`, `util.js`, `lore-secrets.js`, `table-state.js`, `bestiary-net.js`, `party-notes.js` | `save-dirs.js`, `table.js`, `rules.js`, `lore.js` |
 | `party-money.js` | `data-io.js`, `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
 | `travel-supply.js` | `data-io.js`, `util.js`, `sys-ui.js`, `table-state.js`, `inv-move.js`, `party.js` | `table.js`, `chat.js`, `rtables.js` |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
@@ -344,7 +346,7 @@
 | `scene-presets.js` | `util.js`, `table-state.js` | `table.js`, `sound.js`, `qol.js` |
 | `backups.js` | `util.js` | `qol.js`, `app.js` |
 | `welcome.js` | `data-io.js`, `util.js` | `table.js`, `rules.js`, `qol.js`, `lore.js`, `app.js` |
-| `net-lore.js` | `lore-secrets.js`, `lore-names.js` | — |
+| `net-lore.js` | `lore-secrets.js`, `bestiary-net.js`, `lore-names.js` | — |
 | `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `net-lore.js` | `home.js` |
 | `lore.js` | `data-io.js`, `util-base.js`, `util.js`, `sys-ui.js`, `icons.js`, `lore-secrets.js`, `rich-edit.js`, `lore-hist.js`, `lore-graph.js`, `lore-names.js`, `lore-events.js`, `lore-pretty.js`, `lore-views.js` | `lore-win.js`, `app.js` |
 | `tokens.js` | `data-io.js`, `util.js`, `tokens-cut.js`, `tokens-minis.js`, `lore.js` | `save-dirs.js`, `app.js` |

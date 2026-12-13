@@ -208,7 +208,7 @@ async function loreTick() {
   const pcs = (await api.charList())
     .filter(c => !c.net && (c.campId === B.id || (!c.campId && c.campaign === B.name)))
     .map(c => ({ id: c.id, name: c.name || 'Без имени' }));
-  api.netLore(playersBook(B, shareOf(), pcs));
+  api.netLore(playersBook(B, shareOf(), pcs, B.parent ? (db.books || []).find(b => b.id === B.parent) : null));
   notesTick();
 }
 // записки партии (party-notes.js): из книги кампании в памяти окна ведущего — главный процесс раздает каждому видимое

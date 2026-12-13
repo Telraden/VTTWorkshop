@@ -4,6 +4,7 @@ import { dlgOpen, dlgClose } from './util-base.js';
 import { RichEdit } from './rich-edit.js';
 import { Net } from './data-io.js';
 import { LoreHist } from './lore-hist.js';
+import { Bst } from './bestiary-net.js';
 // Записки партии (0.046, по образцу журналов Foundry): записки и журналы, которые пишут ведущий и игроки прямо со стола.
 // У каждой записи права own = { by, see, edit }: by — владелец ('' — ведущий, иначе ник игрока); see — кто видит
 // ('all' — все, 'own' — только ведущий и владелец, [ники] — выбранные); edit — кто правит ('own' — только владелец,
@@ -70,9 +71,24 @@ const editWord = o =>
       ? 'правит владелец'
       : 'правят: ' + (o.edit.length ? o.edit.join(', ') : 'только владелец');
 const byWord = o => (o.by ? o.by : 'ведущий');
+// запись бестиария от игрока (nk 'bst', bestiary.js): только группа, вид и уязвимости — открыть ее другим решают права own
+const NK = v => (v === 'journal' || v === 'bst' ? v : 'note');
+const bstClean = o => ({
+  kind: o && o.kind === 'npc' ? 'npc' : 'beast',
+  grp: String((o && o.grp) || '').slice(0, 60),
+  vuln: Bst.vulnList(o && o.vuln),
+});
 // отпечаток содержания: правка ведущего в «Лоре» тоже повышает номер версии (иначе правка игрока легла бы поверх)
 const hashOf = p => {
-  const s = (p.title || '') + '\u0001' + (p.html || '') + '\u0001' + (p.parent || '') + '\u0001' + JSON.stringify(p.own || {});
+  const s =
+    (p.title || '') +
+    '\u0001' +
+    (p.html || '') +
+    '\u0001' +
+    (p.parent || '') +
+    '\u0001' +
+    JSON.stringify(p.own || {}) +
+    (p.nk === 'bst' ? JSON.stringify(p.bst || {}) : '');
   let x = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     x ^= s.charCodeAt(i);
@@ -101,7 +117,8 @@ function forNet(B) {
     return {
       id: p.id,
       title: String(p.title || ''),
-      nk: p.nk === 'journal' ? 'journal' : 'note',
+      nk: NK(p.nk),
+      ...(p.nk === 'bst' ? { bst: bstClean(p.bst) } : {}),
       parent: p.parent && notesOf(B).some(x => x.id === p.parent) ? p.parent : '',
       html: cleanHTML(p.html || ''),
       // вложения (прикрепляет ведущий в «Лоре»): игроку — только имя, ссылка и размер, файл — по праву (net-main.js)
@@ -122,7 +139,8 @@ function addNote(B, o, by, key) {
   if (!B.cats.includes(CAT)) B.cats.push(CAT);
   const p = G$.Lore.addPage(B.id, { title: o.title || (o.nk === 'journal' ? 'Новый журнал' : 'Новая записка'), cat: CAT, gm: false });
   p.html = by ? noteClean(o.html) : cleanHTML(o.html || '');
-  p.nk = o.nk === 'journal' ? 'journal' : 'note';
+  p.nk = NK(o.nk);
+  if (p.nk === 'bst') p.bst = bstClean(o.bst);
   p.own = okOwn(o.own || { see: 'all', edit: 'own' }, by, key);
   const par = o.parent && notesOf(B).find(x => x.id === o.parent);
   if (par && canSee(par, by)) p.parent = par.id;
@@ -177,7 +195,7 @@ async function apply(e, campId, reply) {
   if (act === 'new') {
     const n = addNote(
       B,
-      { title: String(e.title || '').slice(0, 200), html: String(e.html || ''), nk: e.nk, parent: e.parent, own: e.own },
+      { title: String(e.title || '').slice(0, 200), html: String(e.html || ''), nk: e.nk, parent: e.parent, own: e.own, bst: e.bst },
       nick,
       key
     );
@@ -193,6 +211,7 @@ async function apply(e, campId, reply) {
     LoreHist.before(p, nick);
     if (e.title != null) p.title = String(e.title).slice(0, 200);
     if (e.html != null) p.html = noteClean(e.html);
+    if (e.bst != null && p.nk === 'bst') p.bst = bstClean(e.bst);
   } else if (act === 'own') {
     if (!canOwn(p, who)) return reply(false, 'Права меняет только владелец или ведущий');
     p.own = okOwn(e.own, p.own.by, p.own.byKey);
@@ -327,11 +346,14 @@ function panel(campId, netp) {
   if (gm) {
     const B = book(campId);
     if (!B) return '';
-    L = notesOf(B).map(p => ({ id: p.id, title: p.title, nk: p.nk, parent: p.parent || '', own: p.own }));
+    // записи бестиария игроков (nk 'bst') — в окне бестиария, не в списке записок
+    L = notesOf(B)
+      .filter(p => p.nk !== 'bst')
+      .map(p => ({ id: p.id, title: p.title, nk: p.nk, parent: p.parent || '', own: p.own }));
     who = '';
     canNew = true;
   } else {
-    L = net.list;
+    L = net.list.filter(n => n.nk !== 'bst');
     who = me.name;
     canNew = me.live;
     note = me.live ? '' : 'Нет связи с ведущим: записки можно читать, править — после подключения.';
@@ -349,7 +371,11 @@ function panel(campId, netp) {
 // игрок без связи (свой стол): копия записок от ведущего только для чтения
 const copyPanel = () =>
   net.list.length
-    ? HTM`<section class="pn-box" aria-label="Записки партии"><h4>${icon('u-party')}Записки партии <small class="muted">копия от ведущего${net.gm ? ' ' + esc(net.gm) : ''}</small></h4><p class="small muted">Без связи с ведущим записки только для чтения.</p>${listHTML(net.list, '\u0000', false)}</section>`
+    ? HTM`<section class="pn-box" aria-label="Записки партии"><h4>${icon('u-party')}Записки партии <small class="muted">копия от ведущего${net.gm ? ' ' + esc(net.gm) : ''}</small></h4><p class="small muted">Без связи с ведущим записки только для чтения.</p>${listHTML(
+        net.list.filter(n => n.nk !== 'bst'),
+        '\u0000',
+        false
+      )}</section>`
     : '';
 
 // ---------- окно записки ----------

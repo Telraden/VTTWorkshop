@@ -203,6 +203,8 @@ module.exports = function initNet(ctx) {
         id: n.id,
         title: n.title,
         nk: n.nk,
+        // запись бестиария игрока: группа, вид, уязвимости (app/party-notes.js bstClean)
+        ...(n.nk === 'bst' && n.bst && typeof n.bst === 'object' ? { bst: n.bst } : {}),
         parent: n.parent && H.notes.some(x => x.id === n.parent && nSee(x, who)) ? n.parent : '',
         html: n.html,
         files: fileList(n.files),
@@ -734,6 +736,8 @@ module.exports = function initNet(ctx) {
           const q = { op, act, rid, cid: c.id, who: c.name, key: c.key || '', nid: n ? n.id : '' };
           for (const k of ['title', 'html', 'nk', 'parent', 'base']) if (m[k] != null) q[k] = m[k];
           if (m.own && typeof m.own === 'object') q.own = { see: m.own.see, edit: m.own.edit };
+          // запись бестиария игрока: поля проверяет окно ведущего (party-notes.js bstClean)
+          if (m.bst && typeof m.bst === 'object') q.bst = { kind: m.bst.kind, grp: m.bst.grp, vuln: m.bst.vuln };
           return evOne('req', q);
         }
         if (!c.charId) return no('Сначала выбери персонажа');

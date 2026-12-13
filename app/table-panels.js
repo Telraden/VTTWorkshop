@@ -750,7 +750,9 @@ function makePanels(T) {
       }${
         can('look', t) ? `<button type="button" class="btn ghost sm" data-tcfg="1">${icon('u-settings')}Настройки токена</button>` : ''
       }${ch && (!TS.player || ch.id === TS.netChar) ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Полный лист</button>` : ''}${
-        TS.player ? '' : `<button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button>`
+        TS.player
+          ? ''
+          : `<button type="button" class="btn ghost sm" data-bstfrom="1" title="Занести в бестиарий кампании: статист — заготовкой, персонаж — его листом (bestiary.js)">${icon('u-builder-npc')}В бестиарий</button><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button>`
       }</div>`;
   }
   // участники боя одной группы: при «Общая инициатива одинаковым» статисты с одним именем (без номера) и стороной идут одной строкой,

@@ -1,5 +1,6 @@
 import { Secrets } from './lore-secrets.js';
 import { Names } from './lore-names.js';
+import { bstPlayers } from './bestiary-net.js';
 // Сетевая игра: лор и хроника кампании для игроков. Ведущий отмечает, какие разделы уходят (SHARE); записи и страницы
 // «только ведущему», закрытые секреты, заметки ведущего, доска ведущего, генераторы и оракул не уходят никогда.
 // Состав каждой записи — белый список полей: новое поле в данных само к игрокам не попадет.
@@ -53,7 +54,8 @@ function realLinks(B, ok, html) {
     return `[[${p.title}|${txt || t}]]`;
   });
 }
-function playersBook(B, sh, pcs = []) {
+// S — книга мира кампании: из нее игрокам уходят только записи бестиария, открытые ведущим (bestiary-net.js)
+function playersBook(B, sh, pcs = [], S = null) {
   sh = { ...shareDef(), ...(sh || {}) };
   const out = { id: B.id, name: B.name, kind: 'campaign', desc: B.desc || '', cats: [...(B.cats || [])], pages: [] };
   if (B.sys) out.sys = B.sys;
@@ -118,6 +120,8 @@ function playersBook(B, sh, pcs = []) {
   if (sh.lines) c.lines = (d.lines || []).map(x => pick(x, ['id', 'topic', 'kind']));
   c.pos = Object.fromEntries(Object.entries(d.pos || {}).filter(([k]) => vis(k)));
   out.chron = c;
+  // бестиарий: только открытые записи и отмеченные части (не зависит от галочки «Страницы лора»)
+  out.bst = bstPlayers(B, S && S.id === B.parent ? S : null);
   return out;
 }
 
