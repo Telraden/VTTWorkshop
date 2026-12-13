@@ -187,6 +187,8 @@ const inl = s =>
     }
   });
 const writeJSON = (p, v) => wfile(p, ext(JSON.stringify(v)));
+// то же под другим именем: в обработчиках, где ext — расширение файла
+const extImg = s => ext(s);
 function dataFiles() {
   const o = [];
   for (const d of [CHARS, TPLS]) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) o.push(path.join(d, f));
@@ -940,7 +942,8 @@ app.whenReady().then(() => {
     return true;
   });
 
-  ipcMain.handle('img:pick', async e => {
+  // o.ref — большая картинка (карта сцены, занавес) сразу файлом: в ответе ссылка vttimg://, а не десятки МБ base64
+  ipcMain.handle('img:pick', async (e, o) => {
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
       filters: [{ name: 'Изображение', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
       properties: ['openFile'],
@@ -948,7 +951,8 @@ app.whenReady().then(() => {
     if (r.canceled || !r.filePaths[0]) return null;
     const p = r.filePaths[0],
       ext = path.extname(p).slice(1).toLowerCase().replace('jpg', 'jpeg');
-    return `data:image/${ext};base64,` + fs.readFileSync(p).toString('base64');
+    const d = `data:image/${ext};base64,` + fs.readFileSync(p).toString('base64');
+    return o && o.ref ? extImg(d) : d;
   });
 
   // звук ведущего: файлы копируются в userData/audio под именем-хешем, в данных — ссылка vttaudio://a/<имя>

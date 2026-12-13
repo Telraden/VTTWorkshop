@@ -473,7 +473,7 @@ function makeEvents(T) {
       return toast(TS.store.curtain.on ? 'Занавес опущен: игроки не видят стол' : 'Занавес поднят');
     }
     if (b.dataset.tcurimg) {
-      const src = await api.imgPick();
+      const src = await api.imgPick({ ref: true });
       return src ? setCurtain({ img: src }) : null;
     }
     if (b.dataset.tcurimgx) return setCurtain({ img: null });
@@ -548,7 +548,8 @@ function makeEvents(T) {
       return fit();
     }
     if (b.dataset.tmap) {
-      const src = await api.imgPick();
+      // карта — сразу файлом (main.js img:pick, ref): в данных стола ссылка, а не десятки мегабайт
+      const src = await api.imgPick({ ref: true });
       if (!src) return;
       const i = imgX();
       i.onload = () => {

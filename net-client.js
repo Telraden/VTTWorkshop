@@ -92,10 +92,31 @@ function makeClient(X) {
     X.bump();
     return true;
   };
+  // Картинки своего персонажа (портрет, картинки в листе) лежат у игрока файлами, в данных — ссылка vttimg://i/<имя>.
+  // У ведущего такого файла нет (и у других игроков: они берут картинки у ведущего), поэтому в первый раз за соединение
+  // картинка уходит внутри персонажа; ведущий сохраняет ее файлом под тем же именем (имя — хеш содержимого),
+  // дальше хватает ссылки. Нет файла у игрока — ссылка остается как есть
+  const IMG_REF = /vttimg:\/\/i\/([a-f0-9]{20}\.(png|jpeg|webp|gif))/g;
+  function imgsOut(c) {
+    if (!c || !X.dirs || !X.dirs().IMGDIR) return c;
+    C.imgSent = C.imgSent || new Set();
+    let s = JSON.stringify(c);
+    const names = [...new Set([...s.matchAll(IMG_REF)].map(m => m[1]))].filter(n => !C.imgSent.has(n));
+    if (!names.length) return c;
+    for (const n of names)
+      try {
+        const b = fs.readFileSync(path.join(X.dirs().IMGDIR, n)).toString('base64');
+        s = s.split('vttimg://i/' + n).join(`data:image/${n.split('.')[1]};base64,` + b);
+        C.imgSent.add(n);
+      } catch (e) {
+        /* файла нет: остается ссылка */
+      }
+    return JSON.parse(s);
+  }
   function sendChar(copy) {
     C.inflight = true;
     C.sent = copy;
-    X.send(C.ws, { t: 'char', c: copy, base: C.rev });
+    X.send(C.ws, { t: 'char', c: imgsOut(copy), base: C.rev });
   }
   function onClientMsg(m, ws, settle) {
     if (m.t === 'err') {
@@ -116,6 +137,8 @@ function makeClient(X) {
     if (m.t === 'welcome') {
       // ведущий принимает и шлет сжатые кадры
       ws._z = !!m.z && !process.env.VTT_NET_NOZ;
+      // новое соединение: ведущий мог не получить картинки (обрыв, другой ведущий) — уйдут снова
+      C.imgSent = new Set();
       ws._cp = !!m.cp && !process.env.VTT_NET_NOCP;
       C.state = 'в игре';
       C.gm = m.gm;
@@ -168,7 +191,7 @@ function makeClient(X) {
         // повторная отправка при подключении: без перехода на лист, ждущие запросы уходят снова
         C.autoUp = pick.as;
         C.charId = '';
-        X.send(ws, { t: 'upload', c: copy });
+        X.send(ws, { t: 'upload', c: imgsOut(copy) });
       } else if (C.charId) X.send(ws, { t: 'pick', id: C.charId });
       return X.ev('client', { status: clientStatus() });
     }
@@ -179,7 +202,7 @@ function makeClient(X) {
         // Правки, сделанные вне игры, не пропадают: они остаются в истории версий
         if (C.offline && C.sent) {
           X.histAdd(C.sent, 'Моя версия, сделанная вне игры (ведущий ее не принял)');
-          X.send(ws, { t: 'offline', c: C.sent });
+          X.send(ws, { t: 'offline', c: imgsOut(C.sent) });
         }
         C.offline = false;
         C.inflight = false;
@@ -214,7 +237,7 @@ function makeClient(X) {
             return X.ev('client', { status: clientStatus() });
           }
           X.histAdd(mineOk, 'Моя версия, сделанная вне игры (ведущий тоже менял персонажа или закрыл правку листа)');
-          X.send(ws, { t: 'offline', c: copy });
+          X.send(ws, { t: 'offline', c: imgsOut(copy) });
           C.pending = null;
           C.rev = hostRev;
           keepLocal(m.c);
@@ -622,6 +645,6 @@ function makeClient(X) {
   function playerWinReady(pw) {
     if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
   }
-  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady };
+  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut };
 }
 module.exports = { makeClient };

@@ -567,7 +567,8 @@ module.exports = function initNet(ctx) {
         const src = m.c,
           no = text => send(ws, { t: 'err', text });
         if (!src || typeof src !== 'object' || !src.system || !src.data || typeof src.data !== 'object') return no('Это не персонаж');
-        if (String(raw).length > 8 * 1024 * 1024) return no('Персонаж слишком большой (больше 8 МБ)');
+        // с картинками персонажа внутри (первая отправка за соединение, net-client.js imgsOut) — как у правки персонажа
+        if (String(raw).length > 32 * 1024 * 1024) return no('Персонаж слишком большой (больше 32 МБ)');
         let id = safeId(String(src.id || ''));
         const ex = id ? readJSON(charPath(id)) : null;
         const ownsEx =
@@ -1030,7 +1031,7 @@ module.exports = function initNet(ctx) {
       return writeJSON;
     },
   };
-  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady } = makeClient($Client);
+  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut } = makeClient($Client);
 
   // ---------- связь с остальным приложением ----------
   // стол ведущего (то же, что уходит окну игроков): запомнить и разослать
@@ -1298,7 +1299,7 @@ module.exports = function initNet(ctx) {
     for (const k of ['netHost', 'netDirty', 'netMine', 'netRun']) delete copy[k];
     C.charId = '';
     C.uploaded = ch.id;
-    send(C.ws, { t: 'upload', c: copy });
+    send(C.ws, { t: 'upload', c: imgsOut(copy) });
     return true;
   });
   ipcMain.on('net:chat', (_, m) => {

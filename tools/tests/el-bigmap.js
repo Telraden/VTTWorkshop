@@ -12,8 +12,9 @@ const chk = (n, c, x) => {
   console.log((c ? 'OK   ' : 'FAIL ') + n + (x === undefined ? '' : ' — ' + x));
 };
 (async () => {
-  const app = await _electron.launch(elLaunch(process.argv[2], {}, ['--dbg']));
-  const p = await app.firstWindow();
+  const ud = '--user-data-dir=' + require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'vtt-bigmap-'));
+  let app = await _electron.launch(elLaunch(process.argv[2], {}, ['--dbg', ud]));
+  let p = await app.firstWindow();
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.waitForTimeout(2500);
@@ -43,6 +44,7 @@ const chk = (n, c, x) => {
     sc.map = url;
     sc.w = W;
     sc.h = H;
+    for (let i = 0; i < 3; i++) sc.tokens.push({ id: 'bm' + i, name: 'Токен ' + i, x: 70 * (i + 2), y: 140, size: 1 });
     K.save(true);
     for (let i = 0; i < 60 && !String(sc.map).startsWith('vttimg://'); i++) await new Promise(r => setTimeout(r, 250));
     await new Promise(r => setTimeout(r, 1200));
@@ -57,6 +59,35 @@ const chk = (n, c, x) => {
   chk('карта сцены ушла в файл: ссылка vttimg://', r.ref === 'vttimg://i/', r.ref);
   chk('данные стола после этого маленькие', r.st < 200000, Math.round(r.st / 1024) + ' КБ');
   chk('сохранение со ссылкой быстрое', r.now < 50, `${Math.round(r.old)} мс → ${Math.round(r.now)} мс`);
+  // уход со стола и возврат (замечание автора: «при выходе с вкладки сбрасывается карта и все на столе»)
+  const look = () =>
+    p.evaluate(async () => {
+      const sc = VTT.Table._dbg().sc,
+        m = String(sc.map || '');
+      const im = new Image();
+      const ok = await new Promise(r => ((im.onload = () => r(im.naturalWidth)), (im.onerror = () => r(0)), (im.src = m)));
+      return { ref: m.slice(0, 11), tok: sc.tokens.filter(t => /^bm/.test(t.id)).length, w: ok };
+    });
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForTimeout(800);
+  await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
+  await p.waitForTimeout(1500);
+  let L = await look();
+  chk('уход со стола и возврат: карта и токены на месте', L.ref === 'vttimg://i/' && L.tok === 3 && L.w === 2300, JSON.stringify(L));
+  // перезапуск приложения с теми же данными
+  await app.close();
+  app = await _electron.launch(elLaunch(process.argv[2], {}, ['--dbg', ud]));
+  p = await app.firstWindow();
+  p.on('pageerror', e => errs.push(e.message));
+  await p.waitForTimeout(2500);
+  await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
+  await p.waitForTimeout(1500);
+  L = await look();
+  chk(
+    'после перезапуска: карта (файл грузится) и токены на месте',
+    L.ref === 'vttimg://i/' && L.tok === 3 && L.w === 2300,
+    JSON.stringify(L)
+  );
   chk('нет ошибок на странице', !errs.length, errs.slice(0, 2).join(' | '));
   await app.close();
   console.log(bad ? `el-bigmap: ${ok} из ${ok + bad}, ЕСТЬ ОШИБКИ` : `el-bigmap: ${ok} из ${ok} OK`);

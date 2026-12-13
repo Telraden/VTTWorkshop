@@ -179,6 +179,10 @@ function escScan(t) {
 }
 if (typeof document !== 'undefined') {
   for (const ev of ['pointerdown', 'focusin']) document.addEventListener(ev, e => escScan(e.target), true);
+  // окно, добавленное в страницу, сразу встает наверх стопки: иначе два окна, открытые без щелчка и фокуса,
+  // получали места по порядку регистрации, а не по порядку открытия (esc1: «экран, потом шпаргалка»)
+  if (typeof MutationObserver === 'function' && document.body)
+    new MutationObserver(() => escScan(null)).observe(document.body, { childList: true });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return void escScan(null);
     escScan(null);
@@ -827,6 +831,8 @@ function cleanChar(c) {
   });
   window.addEventListener('unhandledrejection', e => {
     const r = e && e.reason;
+    // сбой сохранения уже показан своим сообщением (Parts.save)
+    if (r && r.vttShown) return;
     show(r && r.message ? r.message : String(r), r);
   });
 })();
@@ -845,6 +851,9 @@ document.addEventListener('click', e => {
 const Parts = {
   seen: {},
   async load(key, list) {
+    // последнее сохранение не прошло (сбой записи): на диске старое — отдается то, что в памяти, иначе возврат на стол
+    // молча откатил бы карту и токены (0.046a: ошибка kv:set с большой картой). Запишется при следующем сохранении
+    if (Parts.bad[key] && Parts.last[key]) return Parts.last[key];
     const ix = await api.kvGet(key, null);
     if (!ix) return null;
     if (!Array.isArray(ix.parts)) return ix;
@@ -857,8 +866,31 @@ const Parts = {
   },
   // сохранения одного ключа идут строго по очереди; часть считается записанной только после успешной записи
   chain: {},
+  bad: {},
+  last: {},
   save(key, list, obj) {
-    const run = () => Parts.saveNow(key, list, obj);
+    Parts.last[key] = obj;
+    const run = () =>
+      Parts.saveNow(key, list, obj).then(
+        n => {
+          if (Parts.bad[key]) toast('Сохранено: прежний сбой записи исправлен', 'ok');
+          Parts.bad[key] = false;
+          return n;
+        },
+        e => {
+          // предупреждение один раз за серию сбоев; данные остаются в памяти и запишутся при следующем сохранении
+          if (!Parts.bad[key])
+            toast(
+              'Не удалось сохранить: ' +
+                String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') +
+                '. Изменения пока только в памяти — не закрывай приложение',
+              'err'
+            );
+          Parts.bad[key] = true;
+          if (e && typeof e === 'object') e.vttShown = true;
+          throw e;
+        }
+      );
     return (Parts.chain[key] = (Parts.chain[key] || Promise.resolve()).then(run, run));
   },
   async saveNow(key, list, obj) {
