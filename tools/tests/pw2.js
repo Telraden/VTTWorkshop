@@ -59,7 +59,7 @@ fs.mkdirSync(OUT, { recursive: true });
       }
       const og = await p.$$eval('select[data-cfadd] optgroup', L => L.map(x => x.label)).catch(() => []);
       if (!SHOTS) ok(tag + ' лист: «Выучить рецепт» по разделам (optgroup)', og.length >= 3, og.slice(0, 4).join(' | '));
-      await p.click('[data-qol="profs"]');
+      await p.$eval('[data-qol="profs"]', b => b.click()); // на 1440 кнопка может уйти в «⋯» полосы
       await W(500);
       await p.click('.pw-card[data-pwprof="Кузнечное дело"]').catch(() => {});
       await W(400);

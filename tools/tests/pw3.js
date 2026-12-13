@@ -57,7 +57,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'witcher-shots');
     });
     await p.click('[data-tab="sheet"]');
     await W(1500);
-    await p.click('[data-qol="profs"]');
+    await p.$eval('[data-qol="profs"]', b => b.click()); // на 1440 кнопка может уйти в «⋯» полосы
     await W(600);
     const nav = await p.$eval('.pw-nav', x => x.innerText.replace(/\s+/g, ' ')).catch(() => '');
     ok(

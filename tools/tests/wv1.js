@@ -291,6 +291,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   ok('390: персонаж, затем сетка, затем подсказка', m.order);
   ok('390: ничего не выходит за край', m.over <= 0, String(m.over));
   await p.screenshot({ path: path.join(SHOTS, 'wv-390-dark.png'), fullPage: true });
+  // закрепленная шапка листа на узком экране закрывает верх страницы — ячейку в середину экрана
+  await p.$eval('.wv-inv .wv-cell', e => e.scrollIntoView({ block: 'center' }));
   await p.click('.wv-inv .wv-cell');
   await p.waitForTimeout(500);
   ok('390: подсказка по нажатию', !(await p.$('.wv-tip.empty')));

@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
     await W(1500);
     const hb = await p.$('.top-act [data-qol="profs"], header [data-qol="profs"], [data-qol="profs"]');
     ok(vw + ' кнопка окна профессий есть', !!hb);
-    await p.click('[data-qol="profs"]');
+    await p.$eval('[data-qol="profs"]', b => b.click()); // на 1440 кнопка может уйти в «⋯» полосы
     await W(500);
     ok(vw + ' окно открылось', !!(await p.$('.bf-win')));
     const books = await p.$$eval('.bf-books:not([hidden]) .bf-bk', L => L.map(x => x.textContent.trim()));
