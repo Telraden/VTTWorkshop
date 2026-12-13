@@ -884,11 +884,11 @@ async function barPaint() {
           ? `<span class="mnu-chip" title="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`
           : '') +
       (r.pts
-        ? `<span class="mnu-chip" title="${r.pts.left < 0 ? 'Перерасход очков: ' + -r.pts.left : 'Не потрачено очков: ' + r.pts.left}">${uiIcon('u-points')}очки <b>${
+        ? `<span class="mnu-chip" title="${r.pts.left < 0 ? 'Перерасход очков: ' + -r.pts.left : 'Не потрачено очков: ' + r.pts.left}">${uiIcon('u-points')}<span class="mnu-wd">очки </span><b>${
             r.pts.tot
           }</b></span>`
         : r.lvl
-          ? `<span class="mnu-chip" title="Опыт: ${r.lvl.xp}">уровень <b>${r.lvl.lv}</b></span>`
+          ? `<span class="mnu-chip" title="Уровень (опыт: ${r.lvl.xp})"><span class="mnu-wd">уровень </span><b>${r.lvl.lv}</b></span>`
           : '');
   }
   if (sumH !== Bar.sumKey) {
@@ -896,6 +896,62 @@ async function barPaint() {
     Bar.sum.innerHTML = sumH;
   }
   Bar.sum.hidden = !sumH;
+  barFit();
+}
+// вторая строка — в одну линию: кнопки экрана, которым не хватило места, уходят в «⋯» этой строки (с конца);
+// в меню «⋯» — их копии-ссылки, щелчок нажимает настоящую кнопку (обработчики экрана остаются на #topAct)
+function barFit() {
+  const t = $('#topAct');
+  if (!Bar.act || !t) return;
+  let more = $('.mnu-bmore', Bar.act);
+  const kids = [...t.children];
+  kids.forEach(k => k.classList.remove('mnu-ovh'));
+  if (!barOn() || narrow()) {
+    if (more) more.hidden = true;
+    return barMenu(false);
+  }
+  if (!more) {
+    more = document.createElement('span');
+    more.className = 'mnu-bmore';
+    more.innerHTML =
+      '<button type="button" class="btn ghost mnu-bmb" data-mnuovf="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще действия экрана" title="Еще действия экрана">⋯</button><span class="mnu-bmenu" role="menu" hidden></span>';
+    Bar.act.append(more);
+  }
+  more.hidden = true;
+  const vis = kids.filter(k => k.offsetWidth > 0);
+  const over = () => t.scrollWidth > t.clientWidth + 1;
+  // сначала сводка сокращается до значков с числами, потом лишние кнопки уходят в «⋯»
+  Bar.sum.classList.remove('mnu-bsum-c');
+  if (over()) Bar.sum.classList.add('mnu-bsum-c');
+  // место для «⋯» оставляется, только когда что-то уже не влезло
+  if (over()) {
+    more.hidden = false;
+    for (let i = vis.length - 1; i > 0 && t.scrollWidth > t.clientWidth + 1; i--) vis[i].classList.add('mnu-ovh');
+  }
+  if (more.hidden) barMenu(false);
+}
+function barMenu(open) {
+  const more = Bar.act && $('.mnu-bmore', Bar.act);
+  if (!more) return;
+  const b = $('.mnu-bmb', more),
+    m = $('.mnu-bmenu', more);
+  if (open) {
+    const hid = [...$('#topAct').children].filter(k => k.classList.contains('mnu-ovh'));
+    m.innerHTML = hid
+      .map((k, i) => {
+        const lab = (k.getAttribute('aria-label') || k.getAttribute('title') || k.textContent || '').trim().split('\n')[0];
+        const ic = k.querySelector('svg, .i');
+        return `<button type="button" role="menuitem" data-mnuovi="${i}">${ic ? ic.outerHTML : ''}<span>${esc(lab)}</span></button>`;
+      })
+      .join('');
+    m._src = hid;
+  }
+  m.hidden = !open;
+  b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    const f = $('button', m);
+    if (f) f.focus();
+  }
 }
 // щелчок по разделу полосы: главный экран раздела
 async function barGo(sec) {
@@ -912,6 +968,17 @@ async function barGo(sec) {
   await toHome();
 }
 document.addEventListener('click', e => {
+  const o = e.target.closest && e.target.closest('[data-mnuovf], [data-mnuovi]');
+  const m = Bar.act && $('.mnu-bmenu', Bar.act);
+  if (!o) {
+    if (m && !m.hidden && !e.target.closest('.mnu-bmore')) barMenu(false);
+  } else if (o.dataset.mnuovf) return void barMenu(m.hidden);
+  else {
+    const src = (m._src || [])[+o.dataset.mnuovi];
+    barMenu(false);
+    $('.mnu-bmb', Bar.act).focus();
+    return void (src && src.click());
+  }
   const t = e.target.closest && e.target.closest('[data-mnubar], [data-mnumore]');
   if (!t) return;
   if (t.dataset.mnumore) return void open();
@@ -929,6 +996,27 @@ document.addEventListener('click', e => {
   };
   watch();
   addEventListener('resize', () => barSync());
+  // Esc и стрелки в меню «⋯» второй строки
+  document.addEventListener(
+    'keydown',
+    e => {
+      const m = Bar.act && $('.mnu-bmenu', Bar.act);
+      if (!m || m.hidden || (!m.contains(document.activeElement) && document.activeElement !== $('.mnu-bmb', Bar.act))) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        barMenu(false);
+        $('.mnu-bmb', Bar.act).focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const l = [...m.querySelectorAll('button')],
+          i = l.indexOf(document.activeElement);
+        const n = l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length];
+        if (n) n.focus();
+      }
+    },
+    true
+  );
   // после правки персонажа — новые деньги, вес и очки во второй строке
   bus.on('charSave', () => void barSync());
   barSync();

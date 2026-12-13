@@ -625,7 +625,7 @@ body.ui-bar .mnu-row2 {
   display: flex;
   flex: 1 1 100%;
   order: 15;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px 12px;
   min-width: 0;
@@ -635,7 +635,8 @@ body.ui-bar .mnu-row2 {
 }
 .mnu-bsubs {
   display: flex;
-  gap: 6px;
+  flex: none;
+  gap: 4px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -650,7 +651,7 @@ body.ui-bar .mnu-row2 {
 .mnu-bsub {
   flex: none;
   min-height: 30px;
-  padding: 4px 13px;
+  padding: 3px 9px;
   border-radius: 6px;
   border: 1px solid var(--ln2);
   background: color-mix(in srgb, var(--pan) 75%, transparent);
@@ -677,6 +678,70 @@ body.ui-bar .mnu-row2 {
 .mnu-bact > #topAct {
   max-width: 100%;
   min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+/* вторая строка в одну линию: не влезшие кнопки экрана — в «⋯» (app-menu.js, barFit) */
+body.ui-bar #topAct > .mnu-ovh {
+  display: none;
+}
+.mnu-bmore {
+  position: relative;
+  flex: none;
+  margin-left: 4px;
+}
+.mnu-bmore[hidden],
+.mnu-bmenu[hidden] {
+  display: none;
+}
+.mnu-bmenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--c-panel-2, var(--pan2));
+  border: 1px solid var(--c-line-strong, var(--ln));
+  border-radius: var(--r-md, 8px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.mnu-bmenu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tx);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.mnu-bmenu > button:hover,
+.mnu-bmenu > button:focus-visible {
+  background: color-mix(in srgb, var(--mnu-ac) 18%, transparent);
+}
+.mnu-bmenu > button svg,
+.mnu-bmenu > button .i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+/* средняя ширина или кнопкам экрана тесно (barFit): сводка — значки и числа, без слов */
+.mnu-bsum.mnu-bsum-c .mnu-wd,
+.mnu-bsum.mnu-bsum-c .mnu-load small {
+  display: none;
+}
+@media (max-width: 1199px) {
+  .mnu-bsum .mnu-wd,
+  .mnu-bsum .mnu-load small {
+    display: none;
+  }
 }
 body.ui-bar .top > .brand {
   flex: none;
@@ -709,6 +774,7 @@ body.ui-bar .top > .brand {
     display: none;
   }
   body.ui-bar .mnu-row2 {
+    flex-wrap: wrap;
     margin: 0 -0.6rem;
     padding: 0.35rem 0.6rem;
   }

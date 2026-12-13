@@ -496,6 +496,47 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await q.evaluate(() => VTT.Qol.set('uiMode', 'bar'));
     await q.waitForTimeout(500);
     if (!(w === 1440 && theme === 'dark')) await q.screenshot({ path: path.join(SHOTS, `bar-${sfx}.png`) });
+    // вторая строка — в одну линию во всех трех видах оформления; не влезшее — в «⋯» строки
+    if (w > 700)
+      for (const lk of ['forged', 'quiet', 'soft']) {
+        await q.evaluate(l => window.uiLook && window.uiLook.set(l), lk);
+        await q.evaluate(() => VTT.MainMenu.barSync());
+        await q.waitForTimeout(400);
+        const ln = await q.evaluate(() => {
+          const r = document.querySelector('#mnuRow2'),
+            parts = [...r.children].filter(x => x.offsetWidth > 0).map(x => x.getBoundingClientRect());
+          const tops = parts.map(x => Math.round(x.top + x.height / 2));
+          return {
+            h: Math.round(r.getBoundingClientRect().height),
+            one: Math.max(...tops) - Math.min(...tops) < 10,
+            sum: !!document.querySelector('.mnu-bsum .mnu-chip'),
+            subs: document.querySelector('.mnu-bsubs').scrollWidth <= document.querySelector('.mnu-bsubs').clientWidth + 1,
+            more: !(document.querySelector('.mnu-bmore') || { hidden: true }).hidden,
+          };
+        });
+        ok(
+          `${w} ${theme} ${lk}: вторая строка в одну линию, сводка справа, подразделы целиком`,
+          ln.one && ln.h < 60 && ln.sum && ln.subs,
+          JSON.stringify(ln)
+        );
+        if (lk !== 'forged' || w !== 1440)
+          await q.screenshot({ path: path.join(SHOTS, `bar-${sfx}${lk === 'forged' ? '' : '-' + lk}.png`) });
+        if (ln.more) {
+          await q.click('.mnu-bmb');
+          const items = await q.$$eval('.mnu-bmenu > button', l => l.map(x => x.textContent.trim()));
+          ok(
+            `${w} ${theme} ${lk}: в «⋯» строки — не влезшие кнопки экрана с подписями`,
+            items.length > 0 && items.every(Boolean),
+            items.join(',')
+          );
+          await q.keyboard.press('Escape');
+          ok(
+            `${w} ${theme} ${lk}: Esc закрывает «⋯», фокус на кнопке`,
+            await q.evaluate(() => document.querySelector('.mnu-bmenu').hidden && document.activeElement.classList.contains('mnu-bmb'))
+          );
+        }
+      }
+    if (w > 700) await q.evaluate(() => window.uiLook && window.uiLook.set('forged'));
     if (w === 390) {
       const bn = await q.$$eval('#mnuBnav .mnu-bn', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
       ok(
@@ -536,6 +577,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   };
   await shoot(1440, 900, 'dark');
   await shoot(1440, 900, 'light');
+  await shoot(1280, 800, 'dark');
+  await shoot(1280, 800, 'light');
   await shoot(390, 844, 'dark');
   await shoot(390, 844, 'light');
 
