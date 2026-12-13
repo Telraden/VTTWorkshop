@@ -163,6 +163,91 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
       nh.L.length === 1 && nh.L[0][1] === 'Вася' && /Первая/.test(nh.L[0][2]) && /Вторая/.test(nh.html),
       JSON.stringify(nh)
     );
+
+    // ---------- 8. заметка на карте стола со страницей лора ----------
+    await p.evaluate(b => {
+      const x = VTT.Lore.book(b).pages.find(y => y.id === 'k1');
+      x.html = '<p>Город на скале.</p><div data-secret="s1"></div>';
+      x.secrets = { s1: { html: '<p>Под городом — пещеры контрабандистов.</p>', open: false } };
+      VTT.Lore.save();
+    }, bid);
+    await p.evaluate(async () => (await VTT.go('table'), VTT.Table.openAll()));
+    await p.waitForTimeout(1400);
+    await p.evaluate(b => {
+      VTT.Table._dbg().store.camp = b;
+    }, bid);
+    const at = (x, y) =>
+      p.evaluate(
+        ([x, y]) => {
+          const d = VTT.Table._dbg(),
+            r = document.querySelector('.tb-cv').getBoundingClientRect();
+          return [r.left + d.view.x + x * d.view.s, r.top + d.view.y + y * d.view.s];
+        },
+        [x, y]
+      );
+    await p.click('[data-ttool="note"]');
+    await p.mouse.click(...(await at(400, 400)));
+    await p.waitForTimeout(300);
+    await p.click('.tb-note [data-tnlore="pick"]');
+    await p.waitForTimeout(300);
+    await p.fill('.mdl.ask .tpl-name', 'Город-на');
+    await p.waitForTimeout(150);
+    await p.click('.mdl.ask [data-lp]');
+    await p.waitForTimeout(300);
+    const nt = await p.evaluate(() => JSON.parse(JSON.stringify(VTT.Table._dbg().sc.notes[0])));
+    ok(
+      'заметка связана со страницей, название — по странице',
+      nt.lore && nt.lore.page === 'k1' && nt.title === 'Кабестан',
+      JSON.stringify(nt)
+    );
+    ok(
+      'карточка ведущего: «Открыть», «Другая страница», «Отвязать»',
+      !!(await p.$('.tb-note [data-tnlore="open"]')) && !!(await p.$('.tb-note [data-tnlore="off"]'))
+    );
+    // заметку видят игроки
+    await p.uncheck('.tb-note [data-tnf="gm"]');
+    await p.click('.tb-note [data-tnx]');
+    await p.waitForTimeout(200);
+    await p.hover('.tb-pin');
+    await p.waitForTimeout(600);
+    const pv = await p.textContent('#lkPv').catch(() => '');
+    ok(
+      'наведение на булавку — превью страницы без секрета',
+      /Кабестан/.test(pv) && /Город на скале/.test(pv) && !/контрабандист/.test(pv),
+      pv
+    );
+    // перетаскивание записи из «Журналов» на карту — заметка со ссылкой
+    const dropped = await p.evaluate(async b => {
+      const B = VTT.Lore.book(b),
+        pg = B.pages.find(x => x.id === 'k2'),
+        cv = document.querySelector('.tb-cv'),
+        r = cv.getBoundingClientRect(),
+        dt = new DataTransfer();
+      dt.setData('text/vtt-lore', JSON.stringify({ book: b, page: pg.id, title: pg.title }));
+      cv.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: r.left + 200, clientY: r.top + 200, bubbles: true }));
+      await new Promise(r => setTimeout(r, 300));
+      const n = VTT.Table._dbg().sc.notes.find(x => x.lore && x.lore.page === 'k2');
+      document.querySelector('.tb-note [data-tnx]') && document.querySelector('.tb-note [data-tnx]').click();
+      return n ? n.title : '';
+    }, bid);
+    ok('запись лора, брошенная на карту, — заметка со ссылкой', dropped === 'Гильдия воров', dropped);
+    await p.evaluate(() => VTT.Table.save && VTT.Table.save());
+    await p.waitForTimeout(400);
+    // окно игроков: текст страницы — без закрытого секрета
+    const pl = await p.context().newPage();
+    pl.on('pageerror', e => errs.push('PL ' + e.message));
+    await pl.goto(URL.replace(/index\.html.*$/, 'index.html') + '?player=1');
+    await pl.waitForTimeout(1500);
+    const plPins = await pl.$$eval('.tb-pin', L => L.map(x => x.textContent));
+    await pl.click('.tb-pin:has-text("Кабестан")').catch(() => {});
+    await pl.waitForTimeout(600);
+    const plTxt = await pl.textContent('.tb-note').catch(() => '');
+    ok(
+      'игрок читает страницу заметки без закрытого секрета',
+      /Город на скале/.test(plTxt) && !/контрабандист/.test(plTxt),
+      plPins.join(',') + ' | ' + plTxt.slice(0, 160)
+    );
+    await pl.close();
   } catch (e) {
     ok('без исключений', false, e.message);
   }

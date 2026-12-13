@@ -1335,7 +1335,13 @@ const Table = (() => {
     const healOf = e => e.shiftKey || /^[+]/.test((e.dataTransfer && e.dataTransfer.getData('text/vtt-dmg')) || '');
     const dmgOver = e => {
       const ty = e.dataTransfer ? [...e.dataTransfer.types] : [];
-      if (ty.includes('text/vtt-dmg') || ty.includes('text/vtt-char') || ty.includes('text/vtt-mook')) e.preventDefault();
+      if (
+        ty.includes('text/vtt-dmg') ||
+        ty.includes('text/vtt-char') ||
+        ty.includes('text/vtt-mook') ||
+        (ty.includes('text/vtt-lore') && !TS.player)
+      )
+        e.preventDefault();
     };
     TS.cv.ondragover = dmgOver;
     TS.cv.ondrop = async e => {
@@ -1347,6 +1353,18 @@ const Table = (() => {
         e.preventDefault();
         return T.multi.dropAdd(cid, mk, x, y);
       }
+      // запись лора из вкладки «Журналы» — заметка на карте со ссылкой на нее (table-notes.js)
+      const lr = !TS.player && e.dataTransfer && e.dataTransfer.getData('text/vtt-lore');
+      if (lr) {
+        e.preventDefault();
+        try {
+          const o = JSON.parse(lr);
+          if (o && o.book && o.page) T.notes.add(x, y, o);
+        } catch (er) {
+          /* не запись лора */
+        }
+        return;
+      }
       const v = Math.abs(dmgOf(e));
       if (!v) return;
       e.preventDefault();
@@ -1356,6 +1374,17 @@ const Table = (() => {
     };
     // персонаж или заготовка статиста из «Добавить на сцену» тянется на карту
     TS.root.addEventListener('dragstart', e => {
+      const j = e.target.closest && e.target.closest('[data-tjopen]');
+      if (j && e.dataTransfer && TS.store.camp) {
+        const B = G$.Lore && G$.Lore.book(TS.store.camp),
+          pg = B && B.pages.find(x => x.id === j.dataset.tjopen);
+        e.dataTransfer.setData(
+          'text/vtt-lore',
+          JSON.stringify({ book: TS.store.camp, page: j.dataset.tjopen, title: (pg && pg.title) || '' })
+        );
+        e.dataTransfer.effectAllowed = 'copy';
+        return;
+      }
       const b = e.target.closest && e.target.closest('[data-taddc], [data-tmook], [data-tactor]');
       if (!b || !e.dataTransfer) return;
       const cid = b.dataset.taddc || b.dataset.tactor;

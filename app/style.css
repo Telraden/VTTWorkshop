@@ -2174,6 +2174,9 @@ body.tb-on main.f-tbw { padding: 0; }
 .tb-note { position: absolute; z-index: 14; width: 290px; display: grid; gap: .3rem; padding: .5rem .6rem; background: var(--c-panel-1); border: 1px solid var(--c-line-strong); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, .5); font-size: 13px; }
 .tb-note header { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
 .tb-nt { max-height: 50vh; overflow: auto; white-space: normal; }
+.tb-pin.lore { border-color: var(--c-sea); } .tb-pin.lore .i { color: var(--c-sea); }
+.tb-nlink { display: grid; gap: .3rem; } .tb-nlink .i { width: 15px; height: 15px; vertical-align: -3px; margin-right: 3px; color: var(--c-sea); }
+.tb-nlore { max-height: 40vh; overflow: auto; border-top: 1px solid var(--c-line); padding-top: .3rem; } .tb-nlore h4 { margin: .2rem 0; }
 /* панель быстрых действий */
 .tb-hot { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6; display: flex; align-items: stretch; gap: 4px; padding: 4px; max-width: calc(100% - 110px); background: rgba(8, 14, 20, .9); border: 1px solid var(--ln2); border-radius: 10px; }
 .tb2.no-hot .tb-hot { display: none; }

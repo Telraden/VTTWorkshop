@@ -251,7 +251,7 @@ function makeSide(T) {
             items: P.map(p => ({
               id: p.id,
               name: p.title || '',
-              html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
+              html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре. Перетащи на карту — заметка со ссылкой на нее">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
             })),
             create: `<button type="button" class="btn sm" data-tjnew="1" title="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
             extra: `<button type="button" class="btn ghost sm" data-tjchron="1" title="Хроника кампании">${icon('u-chronicle')}Хроника</button>`,

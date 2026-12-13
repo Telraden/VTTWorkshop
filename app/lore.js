@@ -1088,7 +1088,8 @@ const Lore = (() => {
       const b = db.books.find(x => x.id === id),
         p = b && (b.pages || []).find(x => x.id === pid);
       return p && (who === 'gm' || (!p.gm && !p.own))
-        ? { title: p.title, cat: p.cat || '', html: linkify(b, Secrets.expand(p, who)) }
+        ? // любой читатель, кроме ведущего, получает текст как игроки: без закрытых секретов
+          { title: p.title, cat: p.cat || '', html: linkify(b, Secrets.expand(p, who === 'gm' ? 'gm' : 'players')) }
         : null;
     },
   };
