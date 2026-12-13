@@ -1,0 +1,510 @@
+/* Общее меню в духе «Ведьмака 3» (app-menu.js): меню поверх экрана (Tab), главная как открытое меню, кнопка «Меню» в шапке.
+   Цвет выбранного — --mnu-ac: бирюза или золото (body[data-mnuc='gold'], токены — assets/tokens/menu.css). */
+:root,
+[data-theme] {
+  --mnu-ac: var(--mnu-teal);
+  --mnu-acs: var(--mnu-teal-s);
+  --mnu-on: var(--mnu-on-teal);
+}
+body[data-mnuc='gold'] {
+  --mnu-ac: var(--mnu-gold);
+  --mnu-acs: var(--mnu-gold-s);
+  --mnu-on: var(--mnu-on-gold);
+}
+/* кнопка в шапке */
+.mnu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--ln2);
+  background: transparent;
+  color: var(--tx);
+  font: 600 var(--fs-ui-sm, 13px) var(--font-ui);
+  cursor: pointer;
+  flex: none;
+}
+.mnu-btn:hover {
+  border-color: var(--mnu-ac);
+}
+.mnu-btn:focus-visible,
+.mnu-sec:focus-visible,
+.mnu-sub:focus-visible,
+.mnu-tile:focus-visible,
+.mnu-x:focus-visible {
+  outline: 2px solid var(--mnu-acs);
+  outline-offset: 2px;
+}
+.mnu-btn .i {
+  width: 18px;
+  height: 18px;
+}
+.mnu kbd,
+.mnu-btn kbd,
+.mnu-hkeys kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ln2);
+  border-bottom-width: 2px;
+  background: var(--pan2);
+  color: var(--tx);
+  font: 600 11px var(--font-ui);
+  text-align: center;
+}
+/* ---------- меню поверх экрана ---------- */
+.mnu {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  color: var(--tx);
+}
+.mnu-bg {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mnu-shade) 72%, transparent);
+  backdrop-filter: blur(7px) saturate(0.7);
+}
+.mnu-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, transparent, color-mix(in srgb, var(--mnu-shade) 70%, transparent) 78%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mnu-bg {
+    backdrop-filter: none;
+    background: var(--bg);
+  }
+}
+.mnu-in {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.mnu-in > * {
+  pointer-events: auto;
+}
+.mnu-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 22px 40px;
+}
+.mnu-top .sp {
+  flex: 1;
+}
+.mnu-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.mnu-who b {
+  display: block;
+  font-size: 16px;
+}
+.mnu-who small {
+  display: block;
+  color: var(--mu);
+  font-size: 12.5px;
+  max-width: 520px;
+}
+.mnu-ava {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--mnu-ac);
+  background: var(--pan2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-weight: 700;
+  color: var(--mnu-acs);
+}
+.mnu-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mnu-ava .i {
+  width: 24px;
+  height: 24px;
+}
+.mnu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pan) 82%, transparent);
+  border: 1px solid var(--ln);
+  font-size: 14px;
+  color: var(--mu);
+  font-variant-numeric: tabular-nums;
+}
+.mnu-chip b {
+  color: var(--tx);
+  font-weight: 600;
+}
+.mnu-chip .i {
+  width: 17px;
+  height: 17px;
+}
+/* строка нагрузки из вида «Инвентарь» (wvLoad) внутри своей плашки */
+.mnu-load .wv-tb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.mnu-load .wv-tb.bad b {
+  color: var(--bad);
+}
+.mnu-lvl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--mu);
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.mnu-lvl big {
+  font-size: 26px;
+  color: var(--tx);
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.mnu-lvl small {
+  display: block;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  text-align: right;
+  margin-top: 4px;
+}
+.mnu-bar {
+  width: 180px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--pan3);
+  overflow: hidden;
+}
+.mnu-bar i {
+  display: block;
+  height: 100%;
+  background: var(--mnu-ac);
+}
+.mnu-mid {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 30px;
+  padding: 0 24px 40px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mnu-head {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.mnu-head h2 {
+  margin: 0;
+  font: 600 13px var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mu);
+}
+.mnu-secs {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.mnu-sec {
+  width: 132px;
+  height: 118px;
+  border-radius: var(--r-md, 10px);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--mu);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font: 600 12.5px var(--font-ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+.mnu-sec .i {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.4;
+}
+.mnu-sec:hover {
+  background: color-mix(in srgb, var(--pan3) 55%, transparent);
+  color: var(--tx);
+}
+.mnu-sec.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mnu-ac) 24%, transparent), color-mix(in srgb, var(--mnu-ac) 8%, transparent));
+  border-color: var(--mnu-ac);
+  color: var(--tx);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--mnu-ac) 25%, transparent),
+    0 8px 30px color-mix(in srgb, var(--mnu-ac) 18%, transparent);
+}
+.mnu-sec.on .i {
+  color: var(--mnu-acs);
+}
+.mnu-sec.off {
+  color: var(--mu2);
+  cursor: default;
+}
+.mnu-sec.off .i {
+  opacity: 0.45;
+}
+.mnu-subs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 1100px;
+}
+.mnu-sub {
+  min-height: 32px;
+  padding: 7px 18px;
+  border-radius: 6px;
+  border: 1px solid var(--ln2);
+  background: color-mix(in srgb, var(--pan) 75%, transparent);
+  color: var(--mu);
+  font: 600 12px var(--font-ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.mnu-sub:hover {
+  color: var(--tx);
+  border-color: var(--mnu-ac);
+}
+.mnu-sub.on {
+  background: var(--mnu-ac);
+  border-color: var(--mnu-ac);
+  color: var(--mnu-on);
+}
+.mnu-desc {
+  margin: -12px 0 0;
+  min-height: 1.4em;
+  color: var(--mu);
+  font-size: 13.5px;
+  text-align: center;
+  max-width: 640px;
+}
+.mnu-keys {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  padding: 16px;
+  color: var(--mu);
+  font-size: 13px;
+}
+.mnu-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* ---------- главная = открытое меню ---------- */
+.home.mnuh {
+  display: block;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+.home.mnuh > section {
+  position: static;
+}
+.mnu-h {
+  padding: 18px 0 6px;
+}
+.mnu-h .mnu-sec {
+  width: 128px;
+  height: 108px;
+}
+.mnu-hpane {
+  margin-top: 14px;
+}
+.mnu-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.mnu-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 84px;
+  padding: 14px 16px;
+  border-radius: var(--r-md, 10px);
+  border: 1px solid var(--ln);
+  background: color-mix(in srgb, var(--pan) 85%, transparent);
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+}
+.mnu-tile:hover {
+  border-color: var(--mnu-ac);
+}
+.mnu-tile b {
+  font-size: 15px;
+}
+.mnu-tile small {
+  color: var(--mu);
+  font-size: 13px;
+  line-height: 1.35;
+}
+/* вкладки кампаний — подразделы «Персонажей» */
+.home.mnuh .ctabs.mnu-subs {
+  justify-content: center;
+  border: 0;
+  margin: 2px 0 16px;
+}
+.home.mnuh .ctabs.mnu-subs .ctab {
+  min-height: 32px;
+  padding: 6px 15px;
+  border-radius: 6px;
+  border: 1px solid var(--ln2);
+  background: color-mix(in srgb, var(--pan) 75%, transparent);
+  color: var(--mu);
+  font: 600 11.5px var(--font-ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.home.mnuh .ctabs.mnu-subs .ctab small {
+  letter-spacing: 0;
+}
+.home.mnuh .ctabs.mnu-subs .ctab.on {
+  background: var(--mnu-ac);
+  border-color: var(--mnu-ac);
+  color: var(--mnu-on);
+}
+.home.mnuh .ctabs.mnu-subs .ctab.drop {
+  border-color: var(--mnu-acs);
+  border-style: dashed;
+}
+.home.mnuh .ctabs.mnu-subs .ctab .i {
+  width: 15px;
+  height: 15px;
+}
+/* ---------- 390 px ---------- */
+@media (max-width: 600px) {
+  .mnu-btn span,
+  .mnu-btn kbd,
+  .mnu-keys,
+  .mnu-lvl,
+  .mnu-date {
+    display: none;
+  }
+  .mnu-btn {
+    padding: 4px 7px;
+  }
+  .mnu-top {
+    gap: 8px;
+    padding: 14px 14px 6px;
+  }
+  .mnu-who {
+    width: 100%;
+  }
+  .mnu-chip {
+    font-size: 12.5px;
+    padding: 4px 9px;
+  }
+  .mnu-mid {
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 10px 14px 20px;
+  }
+  .mnu-head {
+    display: flex;
+  }
+  .mnu-x {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .mnu-secs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  .mnu-sec,
+  .mnu-h .mnu-sec {
+    width: auto;
+    height: 76px;
+    gap: 7px;
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+  }
+  .mnu-sec .i {
+    width: 26px;
+    height: 26px;
+  }
+  .mnu .mnu-subs {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 6px;
+  }
+  .mnu .mnu-sub {
+    min-height: 44px;
+    padding: 11px 14px;
+    text-align: left;
+  }
+  .mnu-desc {
+    margin-top: 0;
+    font-size: 12.5px;
+    text-align: left;
+  }
+  .mnu-h {
+    padding-top: 10px;
+  }
+  .home.mnuh .ctabs.mnu-subs {
+    justify-content: flex-start;
+  }
+  .mnu-tiles {
+    grid-template-columns: 1fr;
+  }
+}
+.home.mnuh [hidden] {
+  display: none !important;
+}
+.home.mnuh .ctabs.mnu-subs .ctab.on small {
+  color: inherit;
+}
+/* «Новый персонаж» теперь виден на любой ширине: прежней плитки в блоке «Главное» нет */
+.home.mnuh .h-newb {
+  display: inline-flex;
+  order: -1;
+}

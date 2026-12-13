@@ -1,0 +1,20 @@
+/* Общее меню (app-menu.js, css/ux-menu.css): цвет выбранного раздела. По умолчанию — бирюза (как на макетах
+   notes/menu-witcher), по выбору — золото, как в «Ведьмаке 3» (решение автора 13.12.2026: «Удобства» → «Цвет меню»). */
+:root {
+  --mnu-teal: #3fbfb3;
+  --mnu-teal-s: #5fd3c8;
+  --mnu-on-teal: #08201d;
+  --mnu-gold: #c9a55a;
+  --mnu-gold-s: #e3c27a;
+  --mnu-on-gold: #241a06;
+  --mnu-shade: #05090c;
+}
+[data-theme='light'] {
+  --mnu-teal: #0f746c;
+  --mnu-teal-s: #0b5c56;
+  --mnu-on-teal: #ffffff;
+  --mnu-gold: #8a6514;
+  --mnu-gold-s: #6f500c;
+  --mnu-on-gold: #ffffff;
+  --mnu-shade: #c9d3d9;
+}

@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await W(1300);
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await W(700);
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
   await p.click('text=Боевая карта');

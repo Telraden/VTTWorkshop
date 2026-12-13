@@ -32,7 +32,7 @@ require('fs').mkdirSync(O, { recursive: true });
     await api.charSave(c);
     return c.name;
   });
-  await step('lore', () => p.click('[data-go2="lore"]'));
+  await step('lore', () => p.click('[data-mnuhsec="world"]').then(() => p.click('[data-go2="lore"]')));
   await step('nb', () => p.click('[data-lnb="campaign"]'));
   await step('name', () => p.fill('[data-lb="name"]', 'Тест'));
   await p.locator('[data-lb="name"]').dispatchEvent('change');

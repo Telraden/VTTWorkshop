@@ -142,6 +142,18 @@ const W = Number(process.argv[2] || 1440);
       });
       await p.click('#goHome');
       await p.waitForTimeout(250);
+      // главная — общее меню (app-menu.js): плитка видна в своем разделе
+      {
+        const g = /data-go2="(\w+)"/.exec(sel),
+          s = g
+            ? { table: 'table', lore: 'world', net: 'net' }[g[1]] || 'tools'
+            : sel === '#hComp'
+              ? 'comp'
+              : /builder|data-foe/.test(sel)
+                ? 'tools'
+                : '';
+        if (s) await p.click(`[data-mnuhsec="${s}"]`);
+      }
       await p.click(sel);
       await p.waitForTimeout(900);
     } catch (e) {

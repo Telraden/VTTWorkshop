@@ -141,7 +141,7 @@ const { chromium } = require('playwright');
 
   // ---------- интерфейс: уровень «Крепость» ----------
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await W(600);
   await p.click('[data-mmnew="dungeon"]');
   await W(900);
@@ -345,7 +345,7 @@ const { chromium } = require('playwright');
     await p.reload();
     await W(1500);
     await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
-    await p.click('[data-go2="maps"]');
+    await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
     await W(600);
     await p.click(`[data-mmnew="${kind}"]`);
     await W(900);

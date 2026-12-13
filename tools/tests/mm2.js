@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await p.waitForTimeout(1200);
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await p.waitForTimeout(500);
   const dbg = () => p.evaluate(() => JSON.parse(JSON.stringify(VTT.Maps._dbg().M)));
   const at = async (x, y) =>
@@ -223,7 +223,7 @@ const { chromium } = require('playwright');
     // ---------- свои шаблоны: значок и узор ----------
     p.on('dialog', d => d.accept());
     await p.click('#goHome').catch(() => {});
-    await p.click('[data-go2="maps"]');
+    await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
     await p.waitForTimeout(400);
     await p.click('[data-mmnew="battle"]');
     await p.waitForTimeout(900);

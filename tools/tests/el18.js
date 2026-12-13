@@ -71,7 +71,7 @@ require('fs').mkdirSync(O, { recursive: true });
   );
   await p.screenshot({ path: O + 'char.png' });
   await step('home', () => p.click('#goHome'));
-  await step('tokens', () => p.click('[data-go2="tokens"]'));
+  await step('tokens', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="tokens"]')));
   await p.waitForTimeout(600);
   console.log('ls images:', require('fs').readdirSync(require('os').homedir() + '/.config/VTT Workshop/images').length);
   console.log(errs.length ? errs.join('\n') : 'OK');

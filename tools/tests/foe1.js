@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
   await p.click('#goHome').catch(() => {});
   await p.waitForTimeout(500);
-  await p.click('[data-foe]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-foe]'));
   await p.waitForSelector('[data-fm="tpl"]');
   const set = async (k, v) => {
     await p.selectOption(`[data-fm="${k}"]`, v);
@@ -131,7 +131,7 @@ const { chromium } = require('playwright');
   // стол
   await p.click('#goHome').catch(() => {});
   await p.waitForTimeout(300);
-  await p.click('[data-go2="table"]');
+  await p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]'));
   await p.waitForTimeout(1000);
   await p.click('[data-tui="left"]').catch(() => {});
   await p.waitForTimeout(300);

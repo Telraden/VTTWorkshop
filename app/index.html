@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="assets/tokens/typography.css" />
     <link rel="stylesheet" href="assets/tokens/sheet-themes.css" />
     <link rel="stylesheet" href="assets/tokens/witcher.css" />
+    <link rel="stylesheet" href="assets/tokens/menu.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="css/ux-common.css" />
     <link rel="stylesheet" href="css/ux-sheet-gurps.css" />
@@ -24,6 +25,7 @@
     <link rel="stylesheet" href="css/ux-roll.css" />
     <link rel="stylesheet" href="css/ux-sheet.css" />
     <link rel="stylesheet" href="css/ux-screens.css" />
+    <link rel="stylesheet" href="css/ux-menu.css" />
     <link rel="stylesheet" href="css/cart.css" />
     <link rel="stylesheet" href="css/lore-pretty.css" />
     <link rel="stylesheet" href="css/craft.css" />
@@ -6160,6 +6162,9 @@
       <button class="brand" id="goHome" type="button" title="К списку персонажей">
         <img class="brand-mark" src="assets/brand/logo-mark.png" alt="" /><span><b>VTT</b> Workshop</span>
       </button>
+      <button class="mnu-btn" id="menuBtn" type="button" title="Меню: все разделы (Tab)" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="Tab">
+        <svg class="i" aria-hidden="true"><use href="#i-u-menu" /></svg><span>Меню</span><kbd>Tab</kbd>
+      </button>
       <span class="nav-hist"
         ><button class="x" id="navBack" type="button" title="Назад (Alt+←)" aria-label="Назад" aria-keyshortcuts="Alt+ArrowLeft" disabled>
           <svg class="i"><use href="#i-u-chevron-left" /></svg></button
@@ -6457,6 +6462,7 @@
     <script type="module" src="chron-clues.js"></script>
     <script type="module" src="chron.js"></script>
     <script type="module" src="home.js"></script>
+    <script type="module" src="app-menu.js"></script>
     <script type="module" src="gmscreen.js"></script>
     <script type="module" src="net.js"></script>
     <script type="module" src="ui-morph.js"></script>

@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await W(1200);
   await p.click('#goHome').catch(() => {});
-  await p.click('[data-go2="table"]');
+  await p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]'));
   await W(1200);
   // нажать кнопку стола так, как ее нажал бы человек: общий обработчик щелчков стола
   const press = attrs =>

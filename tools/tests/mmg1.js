@@ -22,7 +22,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
   await p.reload();
   await p.waitForTimeout(1200);
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await p.waitForTimeout(500);
   const M = () => p.evaluate(() => JSON.parse(JSON.stringify(VTT.Maps._dbg().M)));
   const steps = () => p.evaluate(() => VTT.Maps._dbg().steps);

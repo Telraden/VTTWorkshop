@@ -35,7 +35,7 @@ require('fs').mkdirSync(O, { recursive: true });
     await api.charSave(state.char);
   });
   await step('home', () => p.click('#goHome'));
-  await step('table', () => p.click('[data-go2="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]')));
   await p.waitForTimeout(900);
   await step('left', () => p.click('[data-tui="left"]'));
   await step('addg', () => p.click('[data-taddc] >> text=Грок'));
@@ -139,7 +139,7 @@ require('fs').mkdirSync(O, { recursive: true });
   await p.screenshot({ path: O + 'tbl.png' });
   // лор: тип, закладка, история
   await step('home', () => p.click('#goHome'));
-  await step('lore', () => p.click('[data-go2="lore"]'));
+  await step('lore', () => p.click('[data-mnuhsec="world"]').then(() => p.click('[data-go2="lore"]')));
   await step('nb', () => p.click('[data-lnb="campaign"]'));
   await step('np', () => p.click('[data-lnp]'));
   await step('pt', () => p.selectOption('[data-lf="ptype"]', 'shop'));

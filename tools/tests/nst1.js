@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await W(1300);
   await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await W(600);
   await p.evaluate(() => {
     let n = 0;

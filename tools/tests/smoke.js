@@ -62,7 +62,9 @@ require('fs').mkdirSync(O, { recursive: true });
     // home tools
     for (const g of ['table', 'lore', 'gurps', 'systems']) {
       await step('home', () => p.click('#goHome'));
-      await step('go ' + g, () => p.click(`[data-go2="${g}"]`));
+      await step('go ' + g, () =>
+        p.click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`).then(() => p.click(`[data-go2="${g}"]`))
+      );
       await shot('v_' + g);
     }
     await step('home', () => p.click('#goHome'));
@@ -94,12 +96,12 @@ require('fs').mkdirSync(O, { recursive: true });
     await step('esc6', () => p.keyboard.press('Escape'));
     // builder both systems
     await step('home', () => p.click('#goHome'));
-    await step('bld', () => p.click('[data-pick="builder"]'));
+    await step('bld', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-pick="builder"]')));
     await step('bld2', () => p.click('[data-sysgo="fom2"]'));
     await p.waitForTimeout(600);
     await shot('bld_fom');
     await step('home', () => p.click('#goHome'));
-    await step('bldg', () => p.click('[data-pick="builder"]'));
+    await step('bldg', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-pick="builder"]')));
     await step('bldg2', () => p.click('[data-sysgo="gurps4"]'));
     await p.waitForTimeout(600);
     await step('theme', () => p.click('#appTheme'));

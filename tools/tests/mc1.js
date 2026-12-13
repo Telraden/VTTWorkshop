@@ -24,7 +24,7 @@ require('fs').mkdirSync(O, { recursive: true });
       errs.push('STEP ' + n + ': ' + e.message.split('\n')[0]);
     }
   };
-  await step('mass', () => p.click('[data-go2="mass"]'));
+  await step('mass', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]')));
   await p.waitForTimeout(600);
   // пример из книги: Ричард СО 75.5 (кавалерия 37.5, стрелки 4), Стрикланд СО 120 (кав 25, стр 9)
   await p.evaluate(async () => {
@@ -64,7 +64,7 @@ require('fs').mkdirSync(O, { recursive: true });
     await api.kvSet('mass', db);
   });
   await step('home', () => p.click('#goHome'));
-  await step('mass', () => p.click('[data-go2="mass"]'));
+  await step('mass', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]')));
   await p.waitForTimeout(600);
   console.log(
     await p.evaluate(() => {

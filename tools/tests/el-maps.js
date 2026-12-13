@@ -19,7 +19,7 @@ const fs = require('fs'),
   await p.waitForTimeout(2500);
   console.log('данные:', (await app.evaluate(({ app }) => app.getPath('userData'))) === ud ? 'временная папка' : 'НЕ временная папка');
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await p.waitForTimeout(600);
   // нажатия на экране списка (как при вводе названия новой карты) не должны отключать клавиши редактора
   await p.keyboard.type('Тест');

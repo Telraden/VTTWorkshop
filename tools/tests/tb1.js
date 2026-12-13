@@ -24,7 +24,7 @@ require('fs').mkdirSync(O, { recursive: true });
       errs.push('STEP ' + n + ': ' + e.message.split('\n')[0]);
     }
   };
-  await step('table', () => p.click('[data-go2="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]')));
   await p.waitForTimeout(900);
   await p.screenshot({ path: O + 't0.png' });
   await step('left', () => p.click('[data-tui="left"]'));

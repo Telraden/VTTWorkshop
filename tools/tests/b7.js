@@ -90,7 +90,7 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('esc', () => p.keyboard.press('Escape'));
   // roll links in lore
   await step('home', () => p.click('#goHome'));
-  await step('lore', () => p.click('[data-go2="lore"]'));
+  await step('lore', () => p.click('[data-mnuhsec="world"]').then(() => p.click('[data-go2="lore"]')));
   await step('nb', () => p.click('[data-lnb="campaign"]'));
   await step('np', () => p.click('[data-lnp]'));
   await step('ed', async () => {

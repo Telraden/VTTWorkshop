@@ -74,7 +74,7 @@ require('fs').mkdirSync(O, { recursive: true });
     }
   }
   await step('home', () => p.click('#goHome'));
-  await step('mass', () => p.click('[data-go2="mass"]'));
+  await step('mass', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]')));
   await p.waitForTimeout(500);
   await p.evaluate(async () => {
     const db = Mass._db();
@@ -108,7 +108,7 @@ require('fs').mkdirSync(O, { recursive: true });
     await api.kvSet('mass', db);
   });
   await step('home', () => p.click('#goHome'));
-  await step('mass', () => p.click('[data-go2="mass"]'));
+  await step('mass', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]')));
   await p.waitForTimeout(500);
   const f = async () =>
     p.evaluate(() => {

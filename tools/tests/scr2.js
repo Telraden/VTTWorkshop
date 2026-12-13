@@ -146,7 +146,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     ok('«Тексты»: «Версии» и подсказка у «Проверить»', /^Версии/.test(tx.v.trim()) && tx.c.length > 10, JSON.stringify(tx));
     // ---------- конструктор врагов ----------
     await home(p);
-    await p.click('[data-foe]');
+    await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-foe]'));
     await W(p, 900);
     await p.click('[data-fmgo="char"]');
     await W(p, 900);

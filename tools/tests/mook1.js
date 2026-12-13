@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
   // ---------- конструктор врагов: заготовка с тегом ----------
   await p.click('#goHome').catch(() => {});
   await W(500);
-  await p.click('[data-foe]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-foe]'));
   await p.waitForSelector('[data-fm="tpl"]');
   await p.selectOption('[data-fm="sys"]', 'avpp');
   await W(300);

@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
       ],
     });
   });
-  await step('mass', () => p.click('[data-go2="mass"]'));
+  await step('mass', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]')));
   await p.waitForTimeout(900);
   await step('a', () => p.selectOption('[data-mb="a"]', { label: 'А' }));
   await step('b', () => p.selectOption('[data-mb="b"]', { label: 'В' }));
@@ -95,7 +95,7 @@ const { chromium } = require('playwright');
     await api.kvSet('mass', d);
   });
   await step('home', () => p.click('#goHome'));
-  await step('mass', () => p.click('[data-go2="mass"]'));
+  await step('mass', () => p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]')));
   await p.waitForTimeout(700);
   console.log('тыл:', (await p.$$eval('.ms-logi table', x => x[0].innerText)).replace(/\n+/g, ' / ').replace(/\t/g, ' = '));
   await step('low', () => p.selectOption('[data-ma="А|ready"]', 'low'));

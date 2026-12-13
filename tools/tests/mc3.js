@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(900);
-  await p.click('[data-go2="mass"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="mass"]'));
   await p.waitForTimeout(600);
   const res = await p.evaluate(async () => {
     const out = [],

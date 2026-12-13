@@ -54,6 +54,8 @@ const DEF = {
   // при пропуске времени (привал, календарь, «+N мин») предлагать отдых и восстановление (rest.js)
   restAsk: true,
   rulesMode: 'soft',
+  // цвет выбранного раздела общего меню (app-menu.js): бирюза темы или золото, как в «Ведьмаке 3» (решение автора 13.12.2026)
+  menuColor: 'teal',
 };
 const Q = { ...DEF };
 // варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
@@ -91,6 +93,8 @@ function apply() {
   const tex = Q.tex || (Q.slate ? 'slate' : '');
   if (tex) document.body.dataset.tex = tex;
   else delete document.body.dataset.tex;
+  if (Q.menuColor === 'gold') document.body.dataset.mnuc = 'gold';
+  else delete document.body.dataset.mnuc;
   de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
   document.body.classList.toggle('qol-sheet-z', clamp(Q.sheetText, 80, 140) !== 100);
 }
@@ -231,6 +235,12 @@ function settingsHtml() {
     `<label class="f" title="Еле заметный рисунок под стеклом окон и блоков; текст поверх читается">Фактура под стеклом<select data-qset="tex">${TEX.map(
       ([v, n]) => `<option value="${v}"${(Q.tex || (Q.slate ? 'slate' : '')) === v ? ' selected' : ''}>${n}</option>`
     ).join('')}</select></label>` +
+    `<label class="f" title="Цвет выбранного раздела в общем меню (Tab) и на главной">Цвет меню<select data-qset="menuColor">${[
+      ['teal', 'Бирюза'],
+      ['gold', 'Золото'],
+    ]
+      .map(([v, n]) => `<option value="${v}"${(Q.menuColor || 'teal') === v ? ' selected' : ''}>${n}</option>`)
+      .join('')}</select></label>` +
     '<h3>Ход в бою</h3>' +
     turnHtml() +
     '<h3>Автокопии</h3><div id="qolBak"><p class="muted small">Загрузка списка…</p></div>' +

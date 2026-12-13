@@ -57,7 +57,7 @@ const { chromium } = require('playwright');
     )
   );
   await step('home', () => p.click('#goHome'));
-  await step('table', () => p.click('[data-go2="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]')));
   await p.waitForTimeout(900);
   await step('left', () => p.click('[data-tui="left"]'));
   for (const n of ['Мечник', 'Кольчужник']) await step('add ' + n, () => p.click(`[data-taddc] >> text=${n}`));

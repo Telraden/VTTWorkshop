@@ -85,7 +85,7 @@ const BUD = { home: 2500, sheet: 1800, spells: 1500, draw: 8, mapFrame: 33, mapP
   await p.evaluate(() => (VTT.askText = async (t, d) => d || 'Тест'));
   await p.evaluate(() => VTT.go('home'));
   await W(800);
-  await p.click('[data-go2="maps"]');
+  await p.click('[data-mnuhsec="tools"]').then(() => p.click('[data-go2="maps"]'));
   await W(800);
   await p.click('text=Боевая карта');
   await W(1500);
