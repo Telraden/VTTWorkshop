@@ -61,7 +61,7 @@ const PORT = 30996;
       src
     );
   let [host, h] = await launch(udH);
-  const [pa, a] = await launch(udA);
+  let [pa, a] = await launch(udA);
   let [pb, b] = await launch(udB);
   try {
     // у А свой персонаж с портретом: после сохранения портрет — файл, в данных ссылка
@@ -106,6 +106,29 @@ const PORT = 30996;
     ok('новый портрет дошел до ведущего', c && c.portrait === ref2 && ref2 !== ref1, String(ref2).slice(0, 40));
     ok('новый портрет грузится у ведущего', (await loads(h, ref2)) === 120);
     ok('новый портрет грузится у второго игрока', (await loads(b, ref2)) === 120);
+    // токен (мастерская токенов пишет c.token.img) и облик — тоже доходят
+    const img3 = await mkImg(a, 31),
+      img4 = await mkImg(a, 57);
+    await a.evaluate(
+      async ([id, t, l]) => {
+        const ch = await api.charLoad(id);
+        ch.token = { ...(ch.token || {}), img: t, scale: 1 };
+        ch.looks = [{ id: 'l1', name: 'Облик', img: l }];
+        await api.charSave(ch);
+      },
+      [hostId, img3, img4]
+    );
+    const mine = await a.evaluate(id => api.charLoad(id), hostId);
+    const refT = mine.token.img,
+      refL = mine.looks[0].img;
+    await wait(async () => {
+      const x = (await hc()) || {};
+      return x.token && x.token.img === refT && x.looks && x.looks[0] && x.looks[0].img === refL;
+    });
+    c = await hc();
+    ok('токен и облик игрока дошли до ведущего', c.token && c.token.img === refT && c.looks[0].img === refL, String(refT).slice(0, 40));
+    ok('у ведущего токен и облик грузятся', (await loads(h, refT)) === 120 && (await loads(h, refL)) === 120);
+    ok('у второго игрока токен и облик грузятся', (await loads(b, refT)) === 120 && (await loads(b, refL)) === 120);
     // перезапуск ведущего и второго игрока — картинки на месте
     await pb.close();
     await host.close();
@@ -115,7 +138,22 @@ const PORT = 30996;
     [pb, b] = await launch(udB);
     await b.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Боря' }), PORT);
     await wait(async () => (await b.evaluate(() => api.netStatus())).client.live);
-    ok('после перезапуска второго игрока портрет грузится', (await loads(b, ref2)) === 120);
+    ok('после перезапуска второго игрока портрет грузится', (await loads(b, ref2)) === 120 && (await loads(b, refT)) === 120);
+    // перезапуск самого игрока: подключается снова, его картинки у ведущего не пропадают
+    await pa.close();
+    [pa, a] = await launch(udA);
+    await a.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Аня' }), PORT);
+    await wait(async () => (await a.evaluate(() => api.netStatus())).client.live);
+    await a.evaluate(id => api.netPick(id), hostId);
+    await wait(async () => (await a.evaluate(() => api.netStatus())).client.charId === hostId);
+    await new Promise(r => setTimeout(r, 1500));
+    c = await hc();
+    ok(
+      'после перезахода игрока у ведущего портрет, токен и облик те же',
+      c.portrait === ref2 && c.token.img === refT && c.looks[0].img === refL
+    );
+    const ac = await a.evaluate(id => api.charLoad(id), hostId);
+    ok('у игрока после перезахода картинки грузятся', (await loads(a, ac.portrait)) === 120 && (await loads(a, ac.token.img)) === 120);
   } finally {
     for (const x of [host, pa, pb]) await x.close().catch(() => {});
   }

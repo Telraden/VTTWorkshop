@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocket } = require('ws');
 const { CHAR_MSG, cpFull, cpIn, noExtImg, textOf } = require('./net-wire');
+const { ownImgs } = require('./main-img');
 // Игрок: подключение к ведущему, переподключение, свой персонаж с версиями (rev, inflight, pending), разбор сообщений ведущего
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из net-main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
 function makeClient(X) {
@@ -113,10 +114,17 @@ function makeClient(X) {
       }
     return JSON.parse(s);
   }
+  // перед отправкой своего персонажа: картинки по ссылке (и отложенные в extImg) — файлами, затем файлы — внутрь (imgsOut)
+  async function prepOut(c) {
+    if (c && X.dirs && X.dirs().IMGDIR) await ownImgs(c, X.dirs().IMGDIR, { ext: true }).catch(() => 0);
+    return imgsOut(c);
+  }
   function sendChar(copy) {
     C.inflight = true;
     C.sent = copy;
-    X.send(C.ws, { t: 'char', c: imgsOut(copy), base: C.rev });
+    const ws = C.ws,
+      base = C.rev;
+    prepOut(copy).then(c => C.ws === ws && X.send(ws, { t: 'char', c, base }));
   }
   function onClientMsg(m, ws, settle) {
     if (m.t === 'err') {
@@ -191,7 +199,7 @@ function makeClient(X) {
         // повторная отправка при подключении: без перехода на лист, ждущие запросы уходят снова
         C.autoUp = pick.as;
         C.charId = '';
-        X.send(ws, { t: 'upload', c: imgsOut(copy) });
+        prepOut(copy).then(c => X.send(ws, { t: 'upload', c }));
       } else if (C.charId) X.send(ws, { t: 'pick', id: C.charId });
       return X.ev('client', { status: clientStatus() });
     }
@@ -202,7 +210,7 @@ function makeClient(X) {
         // Правки, сделанные вне игры, не пропадают: они остаются в истории версий
         if (C.offline && C.sent) {
           X.histAdd(C.sent, 'Моя версия, сделанная вне игры (ведущий ее не принял)');
-          X.send(ws, { t: 'offline', c: imgsOut(C.sent) });
+          prepOut(C.sent).then(c => X.send(ws, { t: 'offline', c }));
         }
         C.offline = false;
         C.inflight = false;
@@ -237,7 +245,7 @@ function makeClient(X) {
             return X.ev('client', { status: clientStatus() });
           }
           X.histAdd(mineOk, 'Моя версия, сделанная вне игры (ведущий тоже менял персонажа или закрыл правку листа)');
-          X.send(ws, { t: 'offline', c: imgsOut(copy) });
+          prepOut(copy).then(c => X.send(ws, { t: 'offline', c }));
           C.pending = null;
           C.rev = hostRev;
           keepLocal(m.c);
@@ -645,6 +653,6 @@ function makeClient(X) {
   function playerWinReady(pw) {
     if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
   }
-  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut };
+  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut, prepOut };
 }
 module.exports = { makeClient };

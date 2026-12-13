@@ -79,4 +79,80 @@ function fetchImg(url, hops = 0) {
     rq.on('error', e => res({ err: e.message }));
   });
 }
-module.exports = { extImages, fetchImg, sniff };
+// картинка base64 → файл в папке картинок под тем же именем, что дает main.js ext (sha1 от base64, 20 знаков)
+function saveB64(dir, kind, b64) {
+  const fs = require('fs'),
+    path = require('path'),
+    crypto = require('crypto');
+  const e = kind === 'jpg' ? 'jpeg' : kind,
+    name = crypto.createHash('sha1').update(b64).digest('hex').slice(0, 20) + '.' + e,
+    p = path.join(dir, name);
+  if (!fs.existsSync(p)) fs.writeFileSync(p, Buffer.from(b64, 'base64'));
+  return 'vttimg://i/' + name;
+}
+// Свои картинки по ссылке → файлы (замечание автора 13.12.2026: «если игрок у себя поставил картинку или токен, они у меня
+// должны отображаться тоже»). Поле-картинка (портрет, токен, облики…) со ссылкой http/https скачивается сразу при записи
+// персонажа и в любом случае до отправки ведущему; ext — еще и адреса, отложенные в extImg (место — extAt): только для
+// своего персонажа. Удачные адреса помнятся (повторная запись не качает заново), неудачные — 10 минут не повторяются.
+// Ответ — сколько картинок поставлено
+const IMG_KEY = /^(portrait|token|img|image|images|art|icon|pic|avatar|bg|background|src|cover|photo)$/i,
+  URL_RE = /^\s*https?:\/\//i,
+  okUrl = new Map(),
+  badUrl = new Map();
+async function urlRef(dir, u) {
+  u = String(u).trim();
+  if (okUrl.has(u)) return okUrl.get(u);
+  if (badUrl.has(u) && Date.now() - badUrl.get(u) < 10 * 60 * 1000) return '';
+  const r = await fetchImg(u);
+  if (r.err) return (badUrl.set(u, Date.now()), '');
+  let ref = '';
+  try {
+    ref = saveB64(dir, r.kind, r.b64);
+  } catch (e) {
+    return '';
+  }
+  okUrl.set(u, ref);
+  return ref;
+}
+const hasUrl = (o, d = 0) =>
+  !!o &&
+  typeof o === 'object' &&
+  d < 40 &&
+  Object.keys(o).some(k => (typeof o[k] === 'string' ? IMG_KEY.test(k) && URL_RE.test(o[k]) : hasUrl(o[k], d + 1)));
+async function ownImgs(c, dir, o = {}) {
+  if (!c || typeof c !== 'object' || !dir) return 0;
+  let n = 0;
+  const walk = async (x, d) => {
+    if (!x || typeof x !== 'object' || d > 40) return;
+    for (const k of Object.keys(x)) {
+      if (d === 0 && (k === 'extImg' || k === 'extAt')) continue;
+      const v = x[k];
+      if (typeof v === 'string') {
+        if (IMG_KEY.test(k) && URL_RE.test(v)) {
+          const ref = await urlRef(dir, v);
+          if (ref) ((x[k] = ref), n++);
+        }
+      } else if (v && typeof v === 'object') await walk(v, d + 1);
+    }
+  };
+  if (hasUrl(c)) await walk(c, 0);
+  if (o.ext && Array.isArray(c.extImg) && c.extImg.length) {
+    const at = c.extAt && typeof c.extAt === 'object' ? c.extAt : {},
+      left = [];
+    for (const u of c.extImg) {
+      const p = String(at[u] || 'portrait').split('.');
+      let t = c;
+      for (const s of p.slice(0, -1)) t = t && typeof t === 'object' ? t[s] : null;
+      const last = p[p.length - 1],
+        free = t && typeof t === 'object' && !(t[last] && String(t[last]).trim());
+      const ref = free && URL_RE.test(u) ? await urlRef(dir, u) : '';
+      if (ref) ((t[last] = ref), n++, delete at[u]);
+      else if (free) left.push(u);
+      else delete at[u];
+    }
+    if (left.length) ((c.extImg = left), (c.extAt = at));
+    else (delete c.extImg, delete c.extAt);
+  }
+  return n;
+}
+module.exports = { extImages, fetchImg, sniff, saveB64, ownImgs, hasUrl };

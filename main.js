@@ -69,7 +69,7 @@ const { makeUpdate } = require('./main-update');
 const { makeBooks } = require('./main-books');
 const { makeBackup } = require('./main-backup');
 const { makeLoreIo } = require('./main-lore');
-const { extImages, fetchImg } = require('./main-img');
+const { extImages, fetchImg, ownImgs } = require('./main-img');
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -885,10 +885,13 @@ app.whenReady().then(() => {
       .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
   );
   ipcMain.handle('char:load', (_, id) => readJSON(path.join(CHARS, safeId(id) + '.json')));
-  ipcMain.handle('char:save', (e, c) => {
+  ipcMain.handle('char:save', async (e, c) => {
     // урезанная копия чужого стола (у игрока в сетевой игре) на диск не пишется
     if (!c || c._netSlim) return null;
     wrote(e);
+    // картинка по ссылке, поставленная здесь (пришедшие по сети ссылки уже убраны, net-wire.js noExtImg), — сразу файлом;
+    // отложенные адреса (extImg) — только у своего персонажа вне сетевой игры (свой персонаж в игре — при отправке, net-client.js)
+    await ownImgs(c, IMGDIR, { ext: !c.netHost && !c.netBy && !c.netByKey }).catch(() => 0);
     c.updated = new Date().toISOString();
     if (NET) NET.beforeSave(c);
     writeJSON(path.join(CHARS, safeId(c.id) + '.json'), c);

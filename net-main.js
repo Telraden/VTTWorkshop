@@ -1031,7 +1031,7 @@ module.exports = function initNet(ctx) {
       return writeJSON;
     },
   };
-  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut } = makeClient($Client);
+  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, prepOut } = makeClient($Client);
 
   // ---------- связь с остальным приложением ----------
   // стол ведущего (то же, что уходит окну игроков): запомнить и разослать
@@ -1291,7 +1291,7 @@ module.exports = function initNet(ctx) {
   ipcMain.handle('net:pick', (_, id) => (C.ws ? (id && (C.charId = ''), send(C.ws, { t: 'pick', id: id || '' }), true) : false));
   ipcMain.handle('net:leave', () => clientLeave());
   // игрок: свой персонаж из этого приложения — ведущему (ляжет в кампанию игры и станет моим персонажем)
-  ipcMain.handle('net:upload', (_, id) => {
+  ipcMain.handle('net:upload', async (_, id) => {
     if (!C.ws) return false;
     const ch = readJSON(charPath(safeId(String(id || ''))));
     if (!ch || (ch.netHost && !ch.netMine)) return false;
@@ -1299,7 +1299,8 @@ module.exports = function initNet(ctx) {
     for (const k of ['netHost', 'netDirty', 'netMine', 'netRun']) delete copy[k];
     C.charId = '';
     C.uploaded = ch.id;
-    send(C.ws, { t: 'upload', c: imgsOut(copy) });
+    const ws = C.ws;
+    send(ws, { t: 'upload', c: await prepOut(copy) });
     return true;
   });
   ipcMain.on('net:chat', (_, m) => {

@@ -2,8 +2,9 @@
 // отдает свой маленький сервер, который считает обращения.
 // 1) свой персонаж ведущего с портретом по ссылке: при открытии листа картинка скачивается один раз и хранится файлом;
 // 2) игрок видит этот портрет (файл ведущего), к серверу картинок игрок не обращается;
-// 3) персонаж игрока с портретом по ссылке у ведущего: сам ничего не загружает — заглушка «Загрузить по ссылке»;
-//    по щелчку картинка скачивается файлом, заглушка пропадает. Запуск: node tools/tests/net-url.js [папка сборки]
+// 3) игрок ставит портрет, токен и облик по ссылкам: у игрока сразу файлы, у ведущего картинки сами, без кнопки;
+// 4) правка портрета по ссылке в игре доходит до ведущего файлом;
+// 5) запасной путь — сайт не ответил у игрока: у ведущего кнопка «Загрузить по ссылке», без щелчка ничего не грузится. Запуск: node tools/tests/net-url.js [папка сборки]
 const { _electron } = require('playwright');
 const fs = require('fs');
 const os = require('os');
@@ -47,6 +48,7 @@ function png(r, g, b) {
 }
 (async () => {
   const hits = {};
+  let down = false;
   const srv = http.createServer((q, r) => {
     const n = q.url.split('/').pop();
     hits[n] = (hits[n] || 0) + 1;
@@ -54,6 +56,9 @@ function png(r, g, b) {
     if (n === 'b.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(30, 30, 200)));
     if (n === 'c.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(30, 200, 30)));
     if (n === 'd.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(120, 120, 10)));
+    if (n === 'a2.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(90, 10, 160)));
+    if (n === 'late.png')
+      return down ? (r.writeHead(503), r.end()) : (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(10, 90, 90)));
     if (n === 'x.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end('<html>не картинка</html>'));
     (r.writeHead(404), r.end());
   });
@@ -127,71 +132,96 @@ function png(r, g, b) {
     await wait(async () => (await a.evaluate(() => api.netStatus())).client.live);
     ok('у игрока портрет персонажа ведущего грузится (файл с сервера ведущего)', (await loads(a, hc.portrait)) === 64);
     ok('игрок к серверу картинок не обращался', hits['a.png'] === 1, JSON.stringify(hits));
-    // 3) персонаж игрока с портретом, токеном и обликом по ссылкам приходит ведущему
-    await a.evaluate(async u => {
-      await api.charSave({
-        id: 'nu-a',
-        name: 'Игрока по ссылке',
-        system: 'gurps4',
-        data: { total: 150 },
-        fields: {},
-        portrait: u + 'b.png',
-        token: { img: u + 'c.png', scale: 1 },
-        looks: [{ id: 'l1', name: 'Облик', img: u + 'd.png' }],
-      });
-    }, IMG);
-    await a.evaluate(() => api.netUpload('nu-a'));
-    let pid = '';
-    await wait(async () => {
-      const x = (await h.evaluate(() => api.charList())).find(c => c.name === 'Игрока по ссылке');
-      return x && (pid = x.id);
+    // 3) игрок ставит своему персонажу портрет, токен и облик по ссылкам: у игрока они сразу ложатся файлами,
+    //    у ведущего появляются сами, без кнопки (замечание автора 13.12.2026)
+    const mk = (id, name, u, extra = {}) =>
+      a.evaluate(
+        async ([id, name, u, extra]) => {
+          await api.charSave({ id, name, system: 'gurps4', data: { total: 150 }, fields: {}, ...u, ...extra });
+          return api.charLoad(id);
+        },
+        [id, name, u, extra]
+      );
+    let ac = await mk('nu-a', 'Игрока по ссылке', {
+      portrait: IMG + 'b.png',
+      token: { img: IMG + 'c.png', scale: 1 },
+      looks: [{ id: 'l1', name: 'Облик', img: IMG + 'd.png' }],
     });
+    ok(
+      'у игрока портрет, токен и облик по ссылкам сразу записаны файлами',
+      /^vttimg:/.test(ac.portrait) && /^vttimg:/.test(ac.token.img) && /^vttimg:/.test(ac.looks[0].img),
+      JSON.stringify([ac.portrait, ac.token.img, ac.looks[0].img]).slice(0, 200)
+    );
+    ok('каждая картинка скачана один раз', hits['b.png'] === 1 && hits['c.png'] === 1 && hits['d.png'] === 1, JSON.stringify(hits));
+    await a.evaluate(() => api.netUpload('nu-a'));
+    const hid = async name => {
+      let id = '';
+      await wait(async () => {
+        const x = (await h.evaluate(() => api.charList())).find(c => c.name === name);
+        return x && (id = x.id);
+      });
+      return id;
+    };
+    const pid = await hid('Игрока по ссылке');
+    await wait(async () => /^vttimg:/.test(((await h.evaluate(id => api.charLoad(id), pid)) || {}).portrait || ''));
     let pc = await h.evaluate(id => api.charLoad(id), pid);
     ok(
-      'у ведущего портрет игрока по ссылке не стоит, адрес — в extImg',
-      pc && !pc.portrait && (pc.extImg || []).includes(IMG + 'b.png'),
-      JSON.stringify(pc && pc.extImg)
+      'у ведущего портрет, токен и облик игрока стоят сами, кнопки нет',
+      pc.portrait === ac.portrait && pc.token.img === ac.token.img && pc.looks[0].img === ac.looks[0].img && !(pc.extImg || []).length,
+      JSON.stringify(pc.extImg)
     );
     ok(
-      'место картинки записано (extAt → portrait)',
-      pc && pc.extAt && pc.extAt[IMG + 'b.png'] === 'portrait',
-      JSON.stringify(pc && pc.extAt)
+      'у ведущего все три картинки грузятся',
+      (await loads(h, pc.portrait)) === 64 && (await loads(h, pc.token.img)) === 64 && (await loads(h, pc.looks[0].img)) === 64
     );
-    ok(
-      'токен и облик по ссылке тоже не стоят, места записаны',
-      pc &&
-        pc.token &&
-        !pc.token.img &&
-        pc.looks &&
-        !pc.looks[0].img &&
-        pc.extAt[IMG + 'c.png'] === 'token.img' &&
-        pc.extAt[IMG + 'd.png'] === 'looks.0.img',
-      JSON.stringify(pc && pc.extAt)
-    );
+    ok('ведущий к сайту картинок не обращался', hits['b.png'] === 1 && hits['c.png'] === 1 && hits['d.png'] === 1, JSON.stringify(hits));
     await h.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet', char: null }), pid);
     await h.waitForSelector('.sh-pic', { timeout: 15000 });
     await h.click('.sh-pic');
-    const stub = await wait(() => h.$('.chs-body [data-extload]'));
-    const btxt = stub ? await h.$eval('.chs-body [data-extload]', b => b.textContent + ' ' + b.dataset.extload) : '';
-    ok('в панели персонажа у ведущего — одна кнопка на все три картинки', /Загрузить картинки по ссылке \(3\) \*$/.test(btxt), btxt);
+    await h.waitForTimeout(800);
+    ok('в панели персонажа у ведущего кнопки «Загрузить» нет', !(await h.$('[data-extload]')));
+    ok('в шапке листа ведущего портрет игрока — картинка', !!(await h.$('.sh-pic img[src^="vttimg"]')));
+    await h.evaluate(() => VTT.go('home'));
+    // 4) правка в игре: игрок меняет портрет на другой адрес — у ведущего новый портрет сам
+    await wait(async () => (await a.evaluate(() => api.netStatus())).client.charId === pid);
+    await a.evaluate(
+      async ([id, u]) => {
+        const c = await api.charLoad(id);
+        c.portrait = u;
+        await api.charSave(c);
+      },
+      [pid, IMG + 'a2.png']
+    );
+    const got2 = await wait(async () => {
+      const x = await h.evaluate(id => api.charLoad(id), pid);
+      return x && /^vttimg:/.test(x.portrait || '') && x.portrait !== pc.portrait;
+    });
+    ok('новый портрет по ссылке из игры дошел до ведущего файлом', got2);
+    // 5) запасной путь: сайт не ответил у игрока (картинка осталась ссылкой) — у ведущего кнопка, по щелчку картинка
+    down = true;
+    ac = await mk('nu-late', 'Поздняя картинка', { portrait: IMG + 'late.png' });
+    ok('у игрока недоступная картинка осталась ссылкой', ac.portrait === IMG + 'late.png', String(ac.portrait));
+    await a.evaluate(() => api.netUpload('nu-late'));
+    const lid = await hid('Поздняя картинка');
+    await wait(async () => ((await h.evaluate(id => api.charLoad(id), lid)) || {}).extImg);
+    pc = await h.evaluate(id => api.charLoad(id), lid);
+    ok(
+      'у ведущего адрес — в extImg, портрета нет',
+      !pc.portrait && (pc.extImg || []).includes(IMG + 'late.png'),
+      JSON.stringify(pc.extImg)
+    );
+    down = false;
+    const before = hits['late.png'] || 0;
+    await h.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet', char: null }), lid);
+    await h.waitForSelector('.sh-pic', { timeout: 15000 });
     await h.waitForTimeout(1000);
-    ok('сам по себе лист к серверу картинок не обращался', !hits['b.png'] && !hits['c.png'] && !hits['d.png'], JSON.stringify(hits));
+    ok('сам по себе лист ведущего к сайту не обращался', (hits['late.png'] || 0) === before, JSON.stringify(hits));
+    await h.click('.sh-pic');
+    const stub = await wait(() => h.$('.chs-body [data-extload]'));
+    ok('в панели персонажа у ведущего — кнопка «Загрузить картинку по ссылке»', stub);
     await h.click('.chs-body [data-extload]');
-    const got = await wait(async () => /^vttimg:\/\//.test((await h.evaluate(id => api.charLoad(id), pid)).portrait || ''));
-    pc = await h.evaluate(id => api.charLoad(id), pid);
-    ok('по щелчку портрет скачан и записан файлом', got, String(pc.portrait).slice(0, 40));
-    ok(
-      'сервер картинок спрошен по разу на каждую (по щелчку)',
-      hits['b.png'] === 1 && hits['c.png'] === 1 && hits['d.png'] === 1,
-      JSON.stringify(hits)
-    );
-    await wait(async () => !((await h.evaluate(id => api.charLoad(id), pid)).extImg || []).length);
-    pc = await h.evaluate(id => api.charLoad(id), pid);
-    ok(
-      'токен и облик встали на свои места файлами, адресов больше нет',
-      /^vttimg:\/\//.test(pc.token.img || '') && /^vttimg:\/\//.test(pc.looks[0].img || '') && !(pc.extImg || []).length && !pc.extAt,
-      JSON.stringify({ t: pc.token, l: pc.looks[0].img, e: pc.extImg })
-    );
+    const got = await wait(async () => /^vttimg:\/\//.test((await h.evaluate(id => api.charLoad(id), lid)).portrait || ''));
+    ok('по щелчку портрет скачан и записан файлом', got);
     ok(
       'в шапке листа портрет — картинка, кнопки больше нет',
       await wait(async () => !!(await h.$('.sh-pic img[src^="vttimg"]')) && !(await h.$('[data-extload]')))
