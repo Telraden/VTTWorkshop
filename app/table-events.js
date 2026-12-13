@@ -71,7 +71,7 @@ function makeEvents(T) {
     if (bt) bt.classList.remove('on');
     leftCls();
   }
-  // открыта ли панель «Добавить на сцену» — класс у стола (телефон: нижняя шторка прячется, ux-0043-table.css)
+  // открыта ли панель «Добавить на сцену» — класс у стола (телефон: нижняя шторка прячется, ux-table.css)
   function leftCls() {
     const tb = TS.root && $('.tb', TS.root);
     if (tb) tb.classList.toggle('l-open', !!ui.left);

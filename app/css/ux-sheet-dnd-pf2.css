@@ -54,3 +54,15 @@
   }
   .wz-theme .theme { flex: 0 0 auto; white-space: nowrap; }
 }
+
+/* ---------- из файлов ревизий 0.039 и 0.043 (аудит 4, п. 5) ---------- */
+/* ресурсы класса D&D */
+.d-cres { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; margin: .2rem 0 .3rem; }
+.d-cres .d-cr { display: inline-flex; align-items: center; gap: .35rem; }
+/* D&D: «успехи» и «провалы» спасбросков от смерти держатся вместе */
+.d-death .d-dpair {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0.8rem;
+  white-space: nowrap;
+}

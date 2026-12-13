@@ -1,5 +1,21 @@
-/* 0.043a: правки по аудиту интерфейса — screens */
-
+/* Экраны вне стола и листа: главная, «Создание», выбор системы, компендиум и лавка, мастерская, экспорт, «Что нового», тур.
+   Правила перенесены из файлов ревизий 0.039 и 0.043 (аудит 4, п. 5); порядок внутри — прежний. */
+/* 0.039d: лавка — технологический уровень */
+.g-tl { align-items: flex-end; flex-wrap: wrap; margin: 0.3rem 0; }
+.g-tl label { flex: 1 1 12rem; }
+.g-tl input[type='range'] { accent-color: var(--c-turquoise); height: 14px; padding: 0; border: 0; background: none; }
+/* обзор компендиума: плитки разделов со значком и числом записей (как «Browse») */
+.cp-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.cp-tabs button .i { width: 16px; height: 16px; flex: none; }
+.cp-tabs.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.cp-tabs.hub button { flex-direction: column; justify-content: center; padding: .8rem .5rem; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-panel-2, rgba(255,255,255,.03)); font-weight: 600; text-align: center; }
+.cp-tabs.hub button .i { width: 30px; height: 30px; color: var(--c-accent, #2fb8ff); }
+.cp-tabs.hub button small { opacity: .7; font-weight: 400; }
+.cp-tabs.hub button:hover { border-color: var(--c-accent, #2fb8ff); }
+/* мастерская GURPS: выбор основы из библиотеки */
+.gu-bl { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
+.gu-bl button { display: flex; justify-content: space-between; width: 100%; padding: .4rem .5rem; background: none; border: 0; border-bottom: 1px solid var(--c-line); color: var(--c-text); cursor: pointer; font: inherit; text-align: left; }
+.gu-bl button:hover { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 12%, transparent); }
 /* «Что нового»: «Все версии» не под крестиком окна */
 .wn-tog {
   margin-right: 2.6rem;
@@ -9,21 +25,11 @@
     margin-right: 2.6rem;
   }
 }
-/* сообщение внизу (например, «Тур пропущен»): не закрывает заголовок окна, открытого следом */
-.toast.low {
-  top: auto;
-  bottom: 1.2rem;
-  transform: translateY(160%);
-}
-.toast.low.show {
-  transform: none;
-}
 /* тур: на первом шаге «Назад» видно неактивной */
 .tour-card [data-tour='prev']:disabled {
   opacity: 0.4;
   cursor: default;
 }
-
 /* Компендиум: разделы — строка кнопок-фильтров 32px вместо плиток; числа контрастнее */
 .cp-tabs.cp-chips {
   display: flex;
@@ -91,31 +97,6 @@
     margin: 0.4rem 0;
   }
 }
-
-/* «Атрибуты и вторичные» в узком блоке (Макет, свои сетки): колонки переносятся, а не наезжают на соседний блок «Очки» */
-.w.w-gurps\.derived {
-  container-type: inline-size;
-  min-width: 0;
-}
-.blk.g-ad > * {
-  min-width: 0;
-}
-@container (max-width: 720px) {
-  .blk.g-ad {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem 1.4rem;
-  }
-  .blk.g-ad > .g-der {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-}
-@container (max-width: 420px) {
-  .blk.g-ad {
-    display: block;
-  }
-}
-
 /* «Создание», итог: невыполненное — кнопка перехода к шагу; «еще не начато» — серым, не зеленым */
 :is(.wz-list, .sumlist) li.todo {
   color: var(--c-text-2, var(--mu));
@@ -154,7 +135,6 @@
   background: transparent;
   border: 1px dashed var(--c-line, var(--ln));
 }
-
 /* выбор системы: окно компактнее, описание системы видно всегда, сеттинг без пунктирной рамки */
 .mdl-b.syspick {
   max-width: min(820px, calc(100vw - 24px));
@@ -180,7 +160,6 @@
 body.dense .mdl-b.syspick .tiles .sys > svg.i {
   grid-row: span 2;
 }
-
 /* библиотека «Создания» GURPS: кнопка «i» (описание) в строке; ширина списка не зависит от найденного */
 .g-lib {
   width: 100%;
@@ -217,7 +196,6 @@ body.dense .mdl-b.syspick .tiles .sys > svg.i {
   opacity: 1;
   border-color: var(--c-turquoise, var(--ac));
 }
-
 /* главная: заголовок страницы для чтения с экрана; «Новый персонаж» и меню «⋯» — только на узком экране */
 .home > h1.sr-only {
   position: absolute;
@@ -310,114 +288,6 @@ body.dense .mdl-b.syspick .tiles .sys > svg.i {
     grid-template-columns: 1fr;
   }
 }
-
-/* шапка листа: портрет 96×96, имя и поля шапки в одну строку — около 120px вместо 220px */
-.tg:not(.editing) .blk.hero {
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 0.9rem;
-  align-items: center;
-}
-.tg:not(.editing) .blk.hero > .portrait {
-  width: 96px;
-  height: 96px;
-  max-width: 96px;
-  aspect-ratio: auto;
-}
-.tg:not(.editing) .blk.hero > .portrait > span {
-  font-size: 0.85rem;
-  line-height: 1.2;
-  padding: 0 4px;
-}
-.blk.hero > .portrait > span small {
-  display: block;
-  font-size: 0.72rem;
-  opacity: 0.75;
-}
-.tg:not(.editing) .blk.hero > div:not(.portrait) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 1.2rem;
-  min-width: 0;
-}
-.tg:not(.editing) .blk.hero .w-h1 {
-  margin: 0;
-}
-.tg:not(.editing) .blk.hero .facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  min-width: 0;
-}
-.tg:not(.editing) .blk.hero .fact {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  min-width: 0;
-}
-@media (max-width: 760px) {
-  .tg:not(.editing) .blk.hero {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-  .tg:not(.editing) .blk.hero > .portrait {
-    width: 72px;
-    height: 72px;
-  }
-}
-/* лист GURPS на узком экране: поля шапки не выходят за край */
-div.fact {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.facts {
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-/* закрепленная строка листа (имя, ЕЖ, броски) — в один ряд; броски, если не влезают, переносятся второй строкой
-   (выравнивание вправо; прокрутки нет — при justify-content: flex-end переполнение уходило влево и первый бросок обрезался) */
-@media (min-width: 761px) {
-  .shead {
-    flex-wrap: nowrap;
-  }
-  .shead > .sh-nm {
-    flex: none;
-    min-width: 0;
-    max-width: 16rem;
-  }
-  .shead > .sh-rs {
-    flex: none;
-  }
-  .shead > .sh-rl {
-    display: flex;
-    flex-wrap: wrap;
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: visible;
-    justify-content: flex-end;
-    row-gap: 0.25rem;
-  }
-  .shead > .sh-rl > * {
-    flex: none;
-    white-space: nowrap;
-  }
-}
-/* блок «Очки» GURPS — по своему содержимому, а не по высоте соседнего блока */
-.tg:not(.editing) > .w.w-gurps\.points {
-  align-self: start;
-}
-/* боковая колонка листа: только «Токен» и «Лавка» (разделы — вкладками) */
-.srail .srail-sp {
-  display: none;
-}
-/* D&D: «успехи» и «провалы» спасбросков от смерти держатся вместе */
-.d-death .d-dpair {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  gap: 0.8rem;
-  white-space: nowrap;
-}
-
 /* «Экспорт»: кнопки карточек внизу на одной высоте и одинаковой ширины */
 .ex-tab .sgrid > .sys {
   display: flex;
@@ -452,7 +322,6 @@ div.fact {
 .ex-tab .sgrid > .sys > .chk ~ .btn {
   margin-top: auto;
 }
-
 /* итог «Создания»: значок вместо маркера списка */
 :is(.wz-list, .sumlist) {
   list-style: none;
@@ -546,101 +415,5 @@ div.fact {
   }
   .wz-foot .wz-end > .btn {
     flex: 1 1 auto;
-  }
-}
-
-/* шапка листа на 1181–1600 px: кнопки листа значками (как уже на ≤1180), вкладки тоже, «Проверка правил» —
-   значок с числом замечаний (подпись в title и для чтения с экрана остается); у логотипа на листе нет надписи;
-   хвост «до уровня …» у счетчика опыта скрыт; если и так не влезает — кнопки переносятся второй строкой (0.043b; раньше
-   строка прокручивалась вбок и часть кнопок на 1181–1300 px была не видна) */
-@media (min-width: 1181px) and (max-width: 1600px) {
-  #topAct .btn.f-ic,
-  #topAct .tab {
-    font-size: 0;
-    gap: 0;
-    padding: 0.4rem 0.55rem;
-  }
-  /* вкладки-значки чуть уже: на 1440 строка листа FoM2 помещалась впритык и переносилась из-за долей пикселя */
-  #topAct .tab {
-    padding: 0.4rem 0.45rem;
-  }
-  #topAct .btn.f-ic .i,
-  #topAct .tab .i {
-    width: 20px;
-    height: 20px;
-    margin-right: 0;
-  }
-  #topAct .tab .badge {
-    font-size: 0.8rem;
-    margin-left: 0.15rem;
-  }
-  .top.f-ch #goHome > span {
-    display: none;
-  }
-  #topAct .btn .badge {
-    font-size: 0.8rem;
-  }
-  #topAct .xp-chip > small {
-    display: none;
-  }
-}
-@media (min-width: 761px) {
-  #topAct {
-    min-width: 0;
-    flex-wrap: wrap;
-    overflow: visible;
-    row-gap: 0.25rem;
-  }
-}
-#topAct > * {
-  flex: none;
-}
-
-/* 0.043b: одна высота однострочных полей на всех экранах — переменные из assets/tokens/layout.css:
-   --ctl-h (обычные поля и кнопки), --ctl-h-sm (плотные таблицы и панели листа и стола), --ctl-h-xs (мелкие поля поверх карты).
-   Вес правила — как у простого «input»: правила экранов с классами его перекрывают и задают плотную высоту той же переменной */
-input:where(:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset'], [type='hidden'])),
-select:where(:not([multiple], [size])) {
-  height: var(--ctl-h);
-  min-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  line-height: 1.4;
-}
-
-/* 0.043b: главная кнопка (.btn без ghost и danger) — везде цвет акцента приложения, в том числе на листе и в шпаргалке
-   (раньше на листе бралась тема листа). Рамка подмешивает цвет текста экрана: кнопка видна и на фоне листа другой яркости */
-.btn:where(:not(.ghost, .danger)) {
-  background: var(--c-turquoise);
-  border-color: color-mix(in srgb, var(--c-turquoise) 55%, var(--tx));
-  color: var(--c-on-accent);
-}
-.btn:where(:not(.ghost, .danger)):hover:not(:disabled) {
-  background: var(--c-turquoise-strong);
-  border-color: color-mix(in srgb, var(--c-turquoise-strong) 55%, var(--tx));
-}
-
-/* шапка листа на узком экране: «▾» сворачивает ее до портрета, имени и очков (по умолчанию свернута, аудит 3); на широком кнопки нет */
-.shead > .sh-fold {
-  display: none;
-}
-@media (max-width: 760px) {
-  .shead > .sh-fold {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-left: auto;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    border: 1px solid var(--ln);
-    border-radius: 0.5rem;
-    background: transparent;
-    color: var(--tx);
-    font-size: 1.1rem;
-  }
-  .shead.sh-min > .sh-rs,
-  .shead.sh-min > .sh-rl,
-  .shead.sh-min > .sh-pins {
-    display: none;
   }
 }

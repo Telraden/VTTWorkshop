@@ -41,3 +41,69 @@
 .net-help ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
 .net-me { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: 0 0 .6rem; }
 .net-live { color: var(--c-turquoise); margin: .2rem 0; }
+
+/* ---------- из файлов ревизий 0.039 и 0.043 (аудит 4, п. 5) ---------- */
+/* выбор цвета игрока: «Палитра» — плашка с кружком текущего цвета и подписью (style.css, .net-cpick); общие правила
+   .net-cols для образцов прятали поле цвета и сжимали подпись в кружок 24×24 — здесь они отменяются */
+.net-cols .net-cpick input[type='color'] { position: static; opacity: 1; width: 22px; height: 22px; }
+.net-cols .net-cpick span {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  white-space: nowrap;
+  line-height: 1;
+}
+.net-cols .net-cpick:hover { border-color: var(--ac); }
+.net-cols .net-cpick:focus-within { outline: 2px solid var(--ac); outline-offset: 2px; }
+/* служебные сообщения синхронизации сетевой игры (net.js, netNote): внизу справа, мелко и полупрозрачно */
+#netNotes { position: fixed; right: 12px; bottom: 10px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; max-width: min(420px, 70vw); }
+.net-note { pointer-events: auto; display: flex; align-items: center; gap: 6px; font-size: 0.72rem; line-height: 1.3; color: var(--c-text-2, var(--mu)); background: rgba(10, 18, 24, 0.55); border: 1px solid rgba(127, 200, 230, 0.18); border-radius: 8px; padding: 4px 8px; opacity: 0.75; cursor: pointer; }
+.net-note:hover { opacity: 1; }
+.net-note svg.i { width: 0.9rem; height: 0.9rem; flex: none; color: var(--ac); }
+/* вкладка «Персонаж» игрока сетевой игры: персонажи игры и свои */
+.tb-plist { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; }
+.tb-plist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--ln); }
+.tb-actor-me { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.tb-actor-me .ava { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--c-panel-2, rgba(127, 200, 230, 0.1)); }
+.tb-actor-me .ava img { width: 100%; height: 100%; object-fit: cover; }
+/* 0.039d: сводка партии */
+.tb-psum { width: 100%; border-collapse: collapse; margin: 0.2rem 0 0.4rem; font-variant-numeric: tabular-nums; }
+.tb-psum th, .tb-psum td { padding: 0.15rem 0.3rem; border-bottom: 1px solid var(--c-line); text-align: right; white-space: nowrap; }
+.tb-psum th:first-child, .tb-psum td:first-child { text-align: left; white-space: normal; }
+.tb-psum th { color: var(--c-text-2); font-weight: 600; }
+.netp-pop .net-card { margin: 0; border: 0; padding: 0; background: none; }
+.netp-pop .net-card > h2 { display: none; }
+/* 0.039d: чужой закрепленный персонаж у игрока — только портрет и внешность */
+.tb-looks { display: grid; gap: 0.3rem; margin-bottom: 0.5rem; }
+.tb-look { border: 1px solid var(--c-line); border-radius: 8px; padding: 0.25rem 0.45rem; }
+.tb-look > summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none; }
+.tb-look > summary::-webkit-details-marker { display: none; }
+.tb-look .ava { width: 2rem; height: 2rem; border-radius: 50%; overflow: hidden; background: var(--c-panel-2); flex: none; }
+.tb-look .ava img { width: 100%; height: 100%; object-fit: cover; }
+.tb-look .av-rfacts { margin-top: 0.35rem; }
+/* 0.039d: у игрока пропала связь с ведущим */
+body.net-off::after {
+  content: 'Нет связи с ведущим — переподключаюсь. Ходы и правки дойдут после восстановления связи';
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  max-width: calc(100vw - 32px);
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--c-crimson, #e0566a);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c-panel-1) 92%, transparent);
+  color: var(--c-text);
+  font-size: 12px;
+  pointer-events: none;
+}
+/* сетевая игра: задержка и поток у игрока */
+.net-q { display: inline-flex; align-items: center; gap: .35rem; margin-left: .6rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid var(--ln); font-size: .78rem; color: var(--mu); white-space: nowrap; }
+.net-q i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--ok); }
+.net-q.mid i { background: var(--warn); }
+.net-q.bad i { background: var(--bad); }
+.net-q.mid { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.net-q.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); color: var(--bad); }
