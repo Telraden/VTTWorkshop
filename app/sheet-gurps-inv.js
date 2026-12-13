@@ -1,0 +1,888 @@
+import { HTM, Inv, esc, icon, toast, escLayer } from './util.js';
+import { G$ } from './reg.js';
+import { icoSrc } from './icons.js';
+import { gearOf, MATS, PARTS } from './gurps-gear-kind.js';
+import { Wear } from './gurps-wear.js';
+// Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
+// листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
+// в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher'),
+// по умолчанию обычный. Новых данных у предметов нет: надеть и снять — прежние поля worn, equipped, stored и inside
+// (броня — общим Wear.wear из gurps-wear.js, как кукла брони).
+// VTT Workshop © Sardor Isakhodjaev
+
+// вкладка вида «Инвентарь» среди вкладок листа
+const INV = '__inv';
+// слоты: сторона (l — слева от манекена, r — справа, b — под ним), вид предметов, части тела брони (ключи СП GURPS)
+const SLOTS = [
+  { k: 'rh', n: 'Правая рука', side: 'l', kind: 'melee', ic: 'u-attack-melee' },
+  { k: 'lh', n: 'Левая рука', side: 'l', kind: 'off', ic: 'shield' },
+  { k: 'rng', n: 'Дальнобойное', side: 'l', kind: 'rng', ic: 'u-attack-ranged' },
+  { k: 'ammo', n: 'Боеприпасы', side: 'l', kind: 'ammo', ic: 'u-ammo' },
+  { k: 'neck', n: 'Шея', side: 'l', kind: 'neck', P: ['neck'], ic: 'u-aura' },
+  { k: 'cloak', n: 'Плащ', side: 'l', kind: 'cloak', ic: 'u-armor' },
+  { k: 'ring1', n: 'Кольцо 1', side: 'l', kind: 'ring', ic: 'u-rune' },
+  { k: 'ring2', n: 'Кольцо 2', side: 'l', kind: 'ring', ic: 'u-rune' },
+  { k: 'head', n: 'Голова', side: 'r', kind: 'armor', P: ['skull', 'face', 'eye'], ic: 'u-hit-location' },
+  { k: 'body', n: 'Тело', side: 'r', kind: 'armor', P: ['torso', 'vitals', 'groin'], ic: 'u-armor' },
+  { k: 'arms', n: 'Руки', side: 'r', kind: 'armor', P: ['arm'], ic: 'u-armor-dr' },
+  { k: 'hands', n: 'Кисти', side: 'r', kind: 'armor', P: ['hand'], ic: 'u-grapple' },
+  { k: 'legs', n: 'Ноги', side: 'r', kind: 'armor', P: ['leg'], ic: 'u-armor-dr' },
+  { k: 'feet', n: 'Ступни', side: 'r', kind: 'armor', P: ['foot'], ic: 'u-move' },
+  { k: 'belt', n: 'Пояс', side: 'b', kind: 'belt', ic: 'u-potion' },
+  { k: 'bags', n: 'Сумки', side: 'b', kind: 'bag', ic: 'u-container' },
+];
+const SLOT = Object.fromEntries(SLOTS.map(s => [s.k, s]));
+// фильтры сетки
+const FILTERS = [
+  ['', 'Все', 'u-inventory'],
+  ['weap', 'Оружие', 'u-weapon'],
+  ['armor', 'Броня', 'u-armor'],
+  ['cons', 'Расходники', 'u-potion'],
+  ['mat', 'Материалы', 'u-alchemy'],
+  ['misc', 'Прочее', 'u-container'],
+];
+const BELT = 4;
+// названия частей тела в подсказке — как у фильтров лавки (gurps-gear-kind.js PARTS)
+const locRu = l => (PARTS.find(([, , L]) => L.includes(l)) || [])[1] || l;
+// свой арт — только файлом или из данных приложения (ссылки из интернета не показываются, как у портрета)
+const okArt = v => typeof v === 'string' && /^(vttimg:|data:image\/|assets\/|systems\/)/.test(v);
+
+function makeGInv(X) {
+  // выбранный предмет (подсказка закреплена), открытое окно слота, раскрыт ли кошелек
+  let sel = -1,
+    popK = '',
+    moneyOpen = false,
+    drag = null;
+  const on = () => !!X.C && X.C.view === 'witcher';
+  // признаки предметов: вид для фильтра, подходящие слоты, что сейчас надето
+  function kit() {
+    const G = X.G,
+      S = X.S,
+      D = X.D,
+      L = (D.equip = D.equip || []);
+    const nm = e => G.ruName(S, 'e', e) || e.name || 'предмет',
+      txt = e => [...(e.tags || []), e.grp || '', e.name || '', e.ru || '', e.en || ''].join(' '),
+      W = e => e.weapons || [],
+      hasDR = e => (G.eqx(e).dr || []).length > 0,
+      cats = e => X.invCatOf(e),
+      rngW = w => !!(w.ranged || (w.range && !w.reach)),
+      isShield = e =>
+        Number(G.eqx(e).db) > 0 ||
+        (e.tags || []).some(t => /^shield$/i.test(t)) ||
+        // «щит» с начала слова (не «зелье защиты»); подвеска «…Щита» и чары — не щит
+        (/(^|[^а-яё])щит|\bshield\b|баклер|buckler/i.test(`${e.name} ${e.ru || ''}`) &&
+          !/подвеск|pendant|амулет|amulet|зель|potion|чары|enchant/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`)),
+      isRanged = e => W(e).length > 0 && W(e).every(rngW),
+      isWeap = e => W(e).length > 0,
+      isBox = e => Inv.isBox(L, e) && !Inv.isAtt(L, e),
+      isAmmo = e => !isWeap(e) && cats(e).includes('Боеприпасы'),
+      isQuiver = e => {
+        const K = isBox(e) ? Inv.kids(L, e).filter(k => !k.att) : [];
+        return K.length > 0 && K.every(isAmmo);
+      },
+      isRing = e => !hasDR(e) && !isBox(e) && /\bring\b|кольц|перстен/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`),
+      isNeck = e =>
+        !isBox(e) &&
+        (/amulet|necklace|pendant|talisman|амулет|ожерел|подвеск|медальон|кулон|талисман|оберег/i.test(
+          `${e.name} ${e.ru || ''} ${e.en || ''}`
+        ) ||
+          Wear.covers(G, e, ['neck'])),
+      isCloak = e => !isBox(e) && /cloak|cape|mantle|плащ|накидк|мантия|пелерин/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`),
+      isCons = e =>
+        !isWeap(e) &&
+        !isBox(e) &&
+        // вид — по своей метке или концу группы («Снаряжение и зелья / Снаряжение» — не зелье), иначе по названию
+        ((e.tags || []).some(t => /^(Зелья и эликсиры|Еда|Напитки|Перевязка|Medical Gear|Food|Drink)$/i.test(t)) ||
+          /\/\s*(Зелья и эликсиры|Еда|Напитки|Перевязка)\s*$/i.test(e.grp || '') ||
+          /\b(potion|elixir|ointment|food|ration|drink|oil|poison|grenade|bomb|scroll|bandage)\b|зель|эликсир|мазь|снадоб|(^|[^а-яё])(еда|яд|паек)|напит|пищ|масл|ядов|бомб|гранат|свит|настойк|отвар|бинт/i.test(
+            `${e.name || ''} ${e.ru || ''} ${e.en || ''}`
+          )),
+      isMat = e =>
+        !isWeap(e) &&
+        !hasDR(e) &&
+        /сырье|ингредиент|ресурс|материал|material|ingot|слит|руда|\bore\b|шкур|hide|herb|трав[аы]|ткань|cloth|нит[ки]|thread|кристалл|crystal|эссенц|essence|пыль|dust|reagent|реагент|древесин|lumber/i.test(
+          txt(e)
+        );
+    const catOf = e =>
+      isWeap(e) || isAmmo(e)
+        ? 'weap'
+        : hasDR(e) ||
+            isShield(e) ||
+            isRing(e) ||
+            isNeck(e) ||
+            isCloak(e) ||
+            /armor|helmet|headgear|gloves|footwear|доспех|брон|шлем|перчат|обувь|сапог|ботин/i.test(txt(e))
+          ? 'armor'
+          : isCons(e)
+            ? 'cons'
+            : isMat(e)
+              ? 'mat'
+              : 'misc';
+    const live = e => !e.destroyed && !e.disabled && Inv.carried(L, e, 'equipped') && !e.stored,
+      worn = e => live(e) && !Inv.isAtt(L, e) && Inv.worn(L, e),
+      atHand = e => live(e) && !Inv.isAtt(L, e) && !Inv.inBox(L, e);
+    // что в каком слоте: оружие в руках — по порядку в инвентаре (первое — правая рука, щит или второе — левая)
+    const fill = () => {
+      const all = L.filter(e => !Inv.isAtt(L, e)),
+        wornW = all.filter(e => worn(e) && isWeap(e) && !isBox(e)),
+        shield = all.filter(e => worn(e) && isShield(e)),
+        melee = wornW.filter(e => !isShield(e) && !isRanged(e)),
+        rng = wornW.filter(e => isRanged(e) && !isShield(e)),
+        rings = all.filter(e => worn(e) && isRing(e)),
+        m = {};
+      m.rh = melee.slice(0, 1);
+      m.lh = shield.length ? shield.slice(0, 1) : melee.slice(1, 2);
+      m.rng = rng.slice(0, 1);
+      m.ammo = all.filter(e => atHand(e) && (isAmmo(e) || isQuiver(e)));
+      m.neck = all.filter(e => worn(e) && isNeck(e));
+      m.cloak = all.filter(e => worn(e) && isCloak(e));
+      m.ring1 = rings.slice(0, 1);
+      m.ring2 = rings.slice(1, 2);
+      const arm = Wear.wornArmor(G, L).filter(e => !e.destroyed && !e.disabled && !e.stored && !isShield(e) && !isCloak(e));
+      SLOTS.filter(s => s.kind === 'armor').forEach(s => (m[s.k] = arm.filter(e => Wear.covers(G, e, s.P))));
+      m.belt = all.filter(e => atHand(e) && isCons(e));
+      m.bags = all.filter(e => isBox(e) && !Inv.inBox(L, e) && !isQuiver(e) && e.equipped !== false);
+      // в руках сверх слотов (третий меч): видно подсказкой у рук
+      m.more = [...melee.slice(shield.length ? 1 : 2), ...rng.slice(1)];
+      return m;
+    };
+    const fits = (s, e) => {
+      if (!e || Inv.isAtt(L, e) || e.destroyed) return false;
+      switch (s.kind) {
+        case 'melee':
+          return isWeap(e) && !isShield(e) && !isRanged(e);
+        case 'off':
+          return isShield(e) || (isWeap(e) && !isRanged(e));
+        case 'rng':
+          return isRanged(e) && !isShield(e);
+        case 'ammo':
+          return isAmmo(e) || isQuiver(e);
+        case 'neck':
+          return isNeck(e);
+        case 'cloak':
+          return isCloak(e);
+        case 'ring':
+          return isRing(e);
+        case 'armor':
+          return !isShield(e) && !isCloak(e) && Wear.covers(G, e, s.P);
+        case 'belt':
+          return isCons(e);
+        case 'bag':
+          return isBox(e) && !Inv.inBox(L, e) && !isQuiver(e);
+      }
+      return false;
+    };
+    return { G, S, D, L, nm, W, hasDR, isShield, isRanged, isBox, isAmmo, isQuiver, isCons, catOf, live, worn, atHand, fill, fits };
+  }
+  // слот, куда предмет встает по двойному щелчку или «Надеть» в подсказке: сначала свободный подходящий
+  const slotFor = (K, F, e) => {
+    const ok = SLOTS.filter(s => K.fits(s, e));
+    return ok.find(s => !(F[s.k] || []).length) || ok[0] || null;
+  };
+  const inSlot = (F, e) => SLOTS.find(s => (F[s.k] || []).includes(e)) || null;
+
+  // ---------- действия ----------
+  function equip(K, s, e) {
+    const { G, L, D, S } = K,
+      F = K.fill(),
+      cur = (F[s.k] || []).filter(y => y !== e);
+    switch (s.kind) {
+      case 'melee':
+      case 'off':
+      case 'rng':
+      case 'ring':
+        cur.forEach(y => (y.worn = false));
+        Wear.takeOut(L, e);
+        e.worn = true;
+        break;
+      case 'armor':
+        Wear.wear(G, L, e);
+        break;
+      case 'neck':
+      case 'cloak':
+        if (K.hasDR(e)) Wear.wear(G, L, e);
+        else {
+          cur.filter(y => !K.hasDR(y)).forEach(y => (y.worn = false));
+          Wear.takeOut(L, e);
+          e.worn = true;
+        }
+        break;
+      case 'ammo':
+      case 'belt':
+        Wear.takeOut(L, e);
+        e.inside = '';
+        break;
+      case 'bag':
+        e.equipped = true;
+        delete e.stored;
+        break;
+    }
+    toast(
+      `${s.kind === 'belt' ? 'На поясе' : s.kind === 'bag' ? 'Ношу' : s.kind === 'ammo' ? 'Под рукой' : 'Надето'}: ${K.nm(e)} (${s.n.toLowerCase()})`
+    );
+    // руки: правила предупреждают, но не мешают (gurps-hands.js)
+    const h = G$.Hands && ['melee', 'off', 'rng'].includes(s.kind) ? G$.Hands.handsOf(D, S) : null;
+    if (h && h.over) toast(`Рук не хватает: в руках ${h.total} из ${h.arms}`, 'bad');
+    return true;
+  }
+  function unequip(K, s, e) {
+    const { L } = K;
+    if (s.kind === 'belt' || s.kind === 'ammo') {
+      const bags = L.filter(b => b !== e && K.isBox(b) && !Inv.inBox(L, b) && Inv.carried(L, b, 'equipped')),
+        bag = (K.isAmmo(e) && bags.find(K.isQuiver)) || bags.find(b => !K.isQuiver(b));
+      if (!bag) return (toast('Убрать некуда: нет сумки или рюкзака с собой', 'bad'), false);
+      e.inside = Inv.id(bag);
+      bag.box = true;
+      toast(`Убрано в «${K.nm(bag)}»: ${K.nm(e)}`);
+      return true;
+    }
+    if (s.kind === 'bag') {
+      e.equipped = false;
+      toast(`Сброшен: ${K.nm(e)} — вес не идет в нагрузку`);
+      return true;
+    }
+    e.worn = false;
+    toast('Снято: ' + K.nm(e));
+    return true;
+  }
+  // перенести в раздел сетки: «С собой», контейнер или «Не с собой» (как перетаскивание в обычном виде)
+  function moveTo(K, e, zone) {
+    const { L } = K;
+    if (zone === 'away') {
+      e.equipped = false;
+      e.worn = false;
+      e.inside = '';
+      toast('Не с собой: ' + K.nm(e));
+      return true;
+    }
+    if (zone === 'self') {
+      e.equipped = true;
+      delete e.stored;
+      e.inside = '';
+      return true;
+    }
+    const bx = L.find(x => Inv.id(x) === zone);
+    if (!bx || bx === e) return false;
+    for (let y = bx, n = 0; y && n < 8; y = Inv.parent(L, y), n++)
+      if (y === e) return (toast('Нельзя положить контейнер в самого себя', 'bad'), false);
+    e.inside = zone;
+    bx.box = true;
+    // вещь, убранная в сумку, снимается (кольцо в рюкзаке не надето)
+    if (e.worn === true) e.worn = false;
+    toast(`В «${K.nm(bx)}»: ${K.nm(e)}`);
+    return true;
+  }
+  const commit = () => X.save(true);
+
+  // ---------- разметка ----------
+  const pic = (K, e) =>
+    e.icon && !/\.svg$/i.test(e.icon) && !/^systems\//.test(e.icon)
+      ? `<img class="g-ic g-art" src="${icoSrc(e.icon)}" alt="">`
+      : K.G.iconOf(K.S, 'e', e) || icon('u-inventory');
+  const drv = (K, gl) => K.G.drGcs(K.D, gl, '') + (gl === 'skull' ? 2 : 0);
+  function cell(K, F, e, opt = {}) {
+    const i = K.L.indexOf(e),
+      q = Inv.qty(e),
+      s = inSlot(F, e);
+    return HTM`<span class="wv-cell${s ? ' on' : ''}${sel === i ? ' sel' : ''}${K.live(e) ? '' : ' off'}" role="button" tabindex="${opt.tab ? 0 : -1}" data-wvi="${i}" data-grec="e|${i}" draggable="true" aria-label="${esc(
+      K.nm(e) + (q !== 1 ? `, ${q} шт.` : '') + (s ? `, ${s.n.toLowerCase()}` : '')
+    )}" title="${esc(K.nm(e))}">${pic(K, e)}${q !== 1 ? `<b class="wv-q">${q}</b>` : ''}${s ? '<i class="wv-eq" aria-hidden="true"></i>' : ''}</span>`;
+  }
+  function gridHtml(K, F) {
+    const { L } = K,
+      V = X.invView(),
+      f = FILTERS.some(([k]) => k === V.wvf) ? V.wvf : '',
+      shown = e => !Inv.isAtt(L, e) && (!f || K.catOf(e) === f),
+      topL = L.filter(e => !Inv.inBox(L, e) && !Inv.isAtt(L, e)),
+      self = topL.filter(e => !K.isBox(e) && e.equipped !== false && !e.stored),
+      away = topL.filter(e => !K.isBox(e) && (e.equipped === false || e.stored)),
+      boxes = L.filter(e => K.isBox(e)),
+      wOf = e => K.G.lbs(e.weight) * Inv.qty(e),
+      wIn = b => Inv.kids(L, b).reduce((n, k) => n + wOf(k) + wIn(k), 0);
+    let first = true;
+    const blk = (zone, title, info, items, cls = '') => {
+      const vis = items.filter(shown);
+      if (f && !vis.length) return '';
+      return HTM`<section class="wv-blk${cls}" data-wvzone="${esc(zone)}" aria-label="${esc(title)}"><h4><span>${esc(title)}</span>${info ? `<small>${info}</small>` : ''}</h4>\
+        <div class="wv-grid">${
+          vis.length
+            ? vis
+                .map(e => {
+                  const t = first && (sel < 0 || L.indexOf(e) === sel);
+                  if (t) first = false;
+                  return cell(K, F, e, { tab: t || L.indexOf(e) === sel });
+                })
+                .join('')
+            : '<p class="wv-empty">Пусто: перетащи сюда предмет</p>'
+        }</div></section>`;
+    };
+    const filt = HTM`<div class="wv-filt" role="toolbar" aria-label="Фильтр вещей">${FILTERS.map(
+      ([k, n, ic]) =>
+        `<button type="button" class="wv-f${f === k ? ' on' : ''}" data-wvf="${k}" aria-pressed="${f === k}" title="${n}">${icon(ic)}<span>${n}</span></button>`
+    ).join('')}</div>`;
+    return HTM`<section class="wv-inv" aria-label="Вещи персонажа">${filt}<div class="wv-blks">${[
+      blk(
+        'self',
+        'С собой',
+        K.G.wf(
+          K.S,
+          K.D,
+          self.reduce((n, e) => n + wOf(e), 0)
+        ),
+        self
+      ),
+      ...boxes.map(b =>
+        blk(
+          Inv.id(b),
+          K.nm(b),
+          `${K.G.wf(K.S, K.D, wIn(b))}${Inv.carried(L, b, 'equipped') ? '' : ' · сброшено'}`,
+          Inv.kids(L, b).filter(k => !k.att),
+          Inv.carried(L, b, 'equipped') ? ' box' : ' box off'
+        )
+      ),
+      away.length ? blk('away', 'Не с собой', 'не идет в нагрузку', away, ' away') : '',
+    ].join('')}${L.length ? '' : '<p class="wv-empty">Вещей пока нет. Добавь их из компендиума (Ctrl+Q) или в лавке.</p>'}</div></section>`;
+  }
+  function slotHtml(K, F, s) {
+    const it = F[s.k] || [],
+      open = popK === s.k;
+    if (s.kind === 'belt' || s.kind === 'bag') {
+      const n = s.kind === 'belt' ? BELT : Math.max(2, Math.min(4, it.length + 1));
+      return HTM`<div class="wv-slot wide${it.length ? ' on' : ''}${open ? ' open' : ''}" data-wvslot="${s.k}"><span class="wv-sl">${s.n}</span><div class="wv-cells">${Array.from(
+        { length: n },
+        (_, j) =>
+          it[j]
+            ? `<button type="button" class="wv-cell on" data-wvopen="${s.k}" data-wvi="${K.L.indexOf(it[j])}" data-wvfrom="${s.k}" draggable="true"${s.kind === 'bag' ? ` data-wvzone="${esc(Inv.id(it[j]))}"` : ''} aria-haspopup="menu" aria-label="${esc(`${s.n}: ${K.nm(it[j])}${Inv.qty(it[j]) !== 1 ? ', ' + Inv.qty(it[j]) + ' шт.' : ''}. Выбрать`)}">${pic(K, it[j])}${Inv.qty(it[j]) !== 1 ? `<b class="wv-q">${Inv.qty(it[j])}</b>` : ''}</button>`
+            : `<button type="button" class="wv-cell empty" data-wvopen="${s.k}" aria-haspopup="menu" aria-label="${esc(s.n)}: свободно. Выбрать предмет">${icon(s.ic)}</button>`
+      ).join('')}${it.length > n ? `<small class="wv-more">+${it.length - n}</small>` : ''}</div>${open ? popHtml(K, F, s) : ''}</div>`;
+    }
+    const e = it[0],
+      dr = s.kind === 'armor' ? drv(K, s.P[0]) : null,
+      more = s.k === 'lh' && F.more.length ? F.more : [];
+    return HTM`<div class="wv-slot${e ? ' on' : ''}${open ? ' open' : ''}" data-wvslot="${s.k}"><button type="button" class="wv-cell${e ? ' on' : ' empty'}" data-wvopen="${s.k}"${
+      e ? ` data-wvi="${K.L.indexOf(e)}" data-wvfrom="${s.k}" draggable="true"` : ''
+    } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(`${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${dr != null ? ', СП ' + dr : ''}. Выбрать`)}">${
+      e ? pic(K, e) : icon(s.ic)
+    }${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" title="СП">${dr}</b>` : ''}</button><span class="wv-sl">${s.n}${
+      more.length ? ` <small class="wv-warn" title="${esc('Еще в руках: ' + more.map(K.nm).join(', '))}">+${more.length}</small>` : ''
+    }</span>${open ? popHtml(K, F, s) : ''}</div>`;
+  }
+  function popHtml(K, F, s) {
+    const cur = F[s.k] || [],
+      cand = K.L.filter(e => K.fits(s, e) && !cur.includes(e)),
+      verb =
+        s.kind === 'belt'
+          ? 'На пояс'
+          : s.kind === 'bag'
+            ? 'Поднять'
+            : s.kind === 'ammo'
+              ? 'Под руку'
+              : cur.length
+                ? 'Заменить на'
+                : 'Надеть',
+      off = s.kind === 'belt' || s.kind === 'ammo' ? 'Убрать в сумку' : s.kind === 'bag' ? 'Сбросить' : 'Снять';
+    return HTM`<div class="wv-pop" role="menu" aria-label="${esc(s.n)}">${cur
+      .map(
+        e =>
+          `<button type="button" role="menuitem" data-wvoff="${s.k}|${K.L.indexOf(e)}">${pic(K, e)}<span>${off}: ${esc(K.nm(e))}</span></button>`
+      )
+      .join('')}${cand
+      .map(
+        e =>
+          `<button type="button" role="menuitem" class="add" data-wvon="${s.k}|${K.L.indexOf(e)}">${pic(K, e)}<span>${verb}: ${esc(K.nm(e))}${
+            K.live(e) ? '' : ' <small>(не с собой)</small>'
+          }</span></button>`
+      )
+      .join(
+        ''
+      )}${cur.length || cand.length ? '' : '<p class="wv-empty">В инвентаре нет ничего для этого места</p>'}<button type="button" role="menuitem" class="wv-x" data-wvclose="1">Закрыть</button></div>`;
+  }
+  function heroHtml(K, F) {
+    const C = X.C,
+      own = okArt(C.fullArt),
+      art = own ? C.fullArt : K.G.dollArt(C),
+      g = K.G.genderOf(C),
+      side = sd =>
+        SLOTS.filter(s => s.side === sd)
+          .map(s => slotHtml(K, F, s))
+          .join('');
+    return HTM`<section class="wv-hero" aria-label="Надетое">\
+      <div class="wv-col l">${side('l')}</div>\
+      <figure class="wv-doll${own ? ' own' : ''}"><img class="wv-pic" src="${esc(art)}" data-fb="assets/doll/human-${g}.webp" alt="${esc(
+        own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
+      )}" draggable="false">\
+      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}</figcaption>\
+      <div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" title="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
+        own ? 'Заменить арт' : 'Загрузить арт'
+      }</span></button>${own ? `<button type="button" class="wv-ab" data-wvart="off" title="Вернуть манекен по расе и полу">${icon('u-close')}<span>Убрать арт</span></button>` : ''}</div></figure>\
+      <div class="wv-col r">${side('r')}</div>\
+      <div class="wv-bot">${side('b')}</div></section>`;
+  }
+  // подсказка предмета: название, вид, урон и СП, вес, цена, качество, материал, описание; «Надеть»/«Снять»
+  function tipHtml(K, F, e) {
+    if (!e) return '<div class="wv-tip empty" id="wv-tip"><p>Наведи на предмет или выбери его: здесь появятся его свойства.</p></div>';
+    const { G, S, D, L } = K,
+      i = L.indexOf(e),
+      s = inSlot(F, e),
+      to = s ? null : slotFor(K, F, e),
+      WC = G.weapons(D, X.calc()),
+      kind = { weap: 'Оружие', armor: 'Броня', cons: 'Расходник', mat: 'Материал', misc: 'Прочее' }[K.catOf(e)],
+      gk = gearOf(e, S) || {},
+      mat = (MATS.find(([k]) => k === gk.mat) || [])[1],
+      q = Inv.qty(e),
+      dr = G.eqx(e).dr || [],
+      desc = String(G.descOf(S, e) || G.codesRu(e.notes) || ''),
+      row = (k, v) => (v === '' || v == null ? '' : `<div class="wv-kv"><small>${k}</small><span>${v}</span></div>`);
+    const ws = K.W(e)
+      .map(w => {
+        const m = WC.find(y => y.item === e.name && (y.usage || '') === (w.usage || ''));
+        return `<div class="wv-wm">${w.usage ? `<i>${esc(G.usageRu(w.usage))}</i>` : ''}<b>${esc(G.dmgRu(m ? m.damage : w.damage))}</b>${
+          w.reach ? `<small>дос. ${esc(w.reach)}</small>` : ''
+        }${w.range ? `<small>дальн. ${esc(w.range)}</small>` : ''}${m && m.parry != null ? `<small>пар. ${m.parry}</small>` : ''}${
+          w.strength ? `<small>СЛ ${esc(w.strength)}</small>` : ''
+        }</div>`;
+      })
+      .join('');
+    const grade = G.Grade && G.Grade.tag ? G.Grade.tag(S, e) : '';
+    return HTM`<div class="wv-tip" id="wv-tip" data-grec="e|${i}" aria-live="polite"><div class="wv-th">${pic(K, e)}<div><h3>${esc(K.nm(e))}</h3><small>${esc(
+      [kind, s ? s.n : ''].filter(Boolean).join(' · ')
+    )}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
+      dr.length
+        ? `<div class="wv-kv"><small>СП</small><span>${dr.map(z => `${esc([...new Set((z.loc || []).map(locRu))].join(', '))} ${z.n}`).join('; ')}</span></div>`
+        : ''
+    }${row('Вес', esc(G.wf(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : ''))}${row('Цена', esc(G.pf(S, e)))}${row('Количество', q !== 1 ? q : '')}${row(
+      'Качество',
+      grade
+    )}${row('Материал', mat ? esc(mat) : '')}${desc ? `<p class="wv-desc">${esc(desc.length > 420 ? desc.slice(0, 420) + '…' : desc)}</p>` : ''}<div class="wv-ta">${
+      s
+        ? `<button type="button" class="btn sm" data-wvoff="${s.k}|${i}">${s.kind === 'belt' || s.kind === 'ammo' ? 'Убрать в сумку' : s.kind === 'bag' ? 'Сбросить' : 'Снять'}</button>`
+        : to
+          ? `<button type="button" class="btn sm" data-wvon="${to.k}|${i}">${to.kind === 'belt' ? 'На пояс' : to.kind === 'bag' ? 'Поднять' : 'Надеть'}: ${esc(to.n.toLowerCase())}</button>`
+          : ''
+    }</div></div>`;
+  }
+  // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
+  function statsHtml(K) {
+    const { G, D } = K,
+      c = X.calc(),
+      WC = G.weapons(D, c),
+      best = k => WC.filter(w => w[k] != null).reduce((m, w) => Math.max(m, w[k]), -Infinity),
+      num = (k, n, max) => {
+        const v = max - (Number(D[k]) || 0);
+        return `<div class="wv-st"><small>${n}</small><span><button type="button" class="wv-num${v <= 0 ? ' bad' : ''}" data-wvnum="${k}|${max}" aria-label="${n} сейчас ${v} из ${max}. Изменить">${v}</button><small>/ ${max}</small></span></div>`;
+      },
+      def = (n, v) => `<div class="wv-st"><small>${n}</small>${isFinite(v) ? X.R(n, v, 'def') : '<b class="muted">—</b>'}</div>`;
+    const atk = WC.filter(w => !w.natural)
+      .map(
+        w =>
+          `<div class="wv-atk"><span>${esc(G.ruName(K.S, 'e', { name: w.item }) || w.item)}${w.usage ? ` <small>${esc(G.usageRu(w.usage))}</small>` : ''}</span>${
+            w.skill == null
+              ? ''
+              : X.R(
+                  w.item + ': ' + (w.skillName || 'атака'),
+                  w.skill,
+                  w.ranged ? 'ratk' : 'atk',
+                  'dx',
+                  w.damage,
+                  '',
+                  w.ranged ? { ranged: 1, item: w.item } : null
+                )
+          }<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}" title="Бросить урон">${esc(G.dmgRu(w.damage))}</button></div>`
+      )
+      .join('');
+    return HTM`<section class="wv-stats" aria-label="Главные числа"><div class="wv-sts">${num('hpLost', 'ЕЖ', c.hp)}${num('fpLost', 'ЕУ', c.fp)}${def('Уклонение', c.dodge)}${def(
+      'Парирование',
+      best('parry')
+    )}${def('Блок', best('block'))}</div><h4>СП по частям тела</h4><div class="wv-drs">${X.DOLL_ZONES.map(
+      ([P, n]) => `<div class="${drv(K, P[0]) ? 'on' : ''}"><small>${n}</small><b>${drv(K, P[0])}</b></div>`
+    ).join('')}</div><h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
+  }
+  function topHtml(K) {
+    const { G, S, D } = K,
+      c = X.calc(),
+      lim = c.bl * [1, 2, 3, 6, 10][Math.min(4, c.enc)],
+      money = G.mrule(S)
+        ? G.coins(Number(D.money) || 0)
+        : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU'),
+      P = c.pts;
+    return HTM`<div class="wv-top"><button type="button" class="wv-tb" data-wvmoney="1" aria-expanded="${moneyOpen}" title="Деньги: нажми, чтобы изменить">${icon('u-coins')}<b>${esc(
+      money
+    )}</b></button><span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" title="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
+      G.wf(S, D, c.bl)
+    )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка ${c.enc}${
+      c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
+    }</small></span><span class="wv-tb" title="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
+      P.start + P.earned
+    }</small></span><span class="sp"></span>${switchHtml(true)}</div>${
+      moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''
+    }`;
+  }
+  // переключатель вида: в шапке листа (data-fw — нажатие отдается листу) и в верхней строке вида
+  function switchHtml(inner) {
+    const w = on();
+    return `<span class="wv-sw" role="group" aria-label="Вид листа"><button type="button"${inner ? '' : ' data-fw="1"'} data-wview="" aria-pressed="${!w}" class="${w ? '' : 'on'}" title="Обычный лист с вкладками">Обычный</button><button type="button"${
+      inner ? '' : ' data-fw="1"'
+    } data-wview="witcher" data-ptab="${INV}" aria-pressed="${w}" class="${w ? 'on' : ''}" title="Инвентарь: манекен, слоты и сетка вещей">Инвентарь</button></span>`;
+  }
+  // листание разделов: «◀ прежний · текущий · следующий ▶», точки — все разделы
+  function navHtml(pages, cur, extra) {
+    const n = pages.length,
+      k = Math.max(
+        0,
+        pages.findIndex(p => p.id === cur)
+      ),
+      prev = pages[(k - 1 + n) % n],
+      next = pages[(k + 1) % n];
+    return HTM`<nav class="wv-nav" aria-label="Разделы листа"><button type="button" class="wv-arr prev" data-ptab="${prev.id}" title="Предыдущий раздел: ${esc(
+      prev.title
+    )} (клавиша [)" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
+      prev.title
+    )}</button><h2 class="wv-cur">${esc(pages[k].title)}</h2><button type="button" class="wv-nt" data-ptab="${next.id}" tabindex="-1" aria-hidden="true">${esc(
+      next.title
+    )}</button><button type="button" class="wv-arr next" data-ptab="${next.id}" title="Следующий раздел: ${esc(next.title)} (клавиша ])" aria-label="Следующий раздел: ${esc(
+      next.title
+    )}">▶</button><div class="wv-dots" role="tablist" aria-label="Все разделы">${pages
+      .map(
+        p =>
+          `<button type="button" role="tab" class="wv-dot${p.id === pages[k].id ? ' on' : ''}" aria-selected="${p.id === pages[k].id}" data-ptab="${p.id}" title="${esc(p.title)}"><span class="sr-only">${esc(p.title)}</span></button>`
+      )
+      .join('')}</div>${extra || ''}</nav>`;
+  }
+
+  // ---------- вывод ----------
+  // t — экранный макет листа, ctx — контекст виджетов, tab — текущая вкладка; ответ — вкладка, которая показана
+  function render(root, t, ctx, tab, Tpl) {
+    const U = G$.UI || {},
+      hid = ((U.sheetTabs || {})[U.cid] || []).filter(id => t.pages.some(p => p.id === id)),
+      vis = t.pages.filter(p => !hid.includes(p.id)),
+      pages = [...(vis.length ? vis : t.pages)],
+      at = pages.findIndex(p => /снаряж|инвент/i.test(p.title || ''));
+    // «Инвентарь» — перед вкладкой «Снаряжение» (ее нет — вторым)
+    pages.splice(at >= 0 ? at : Math.min(1, pages.length), 0, { id: INV, title: 'Инвентарь' });
+    if (tab == null || !pages.some(p => p.id === tab)) tab = INV;
+    if (tab !== INV) {
+      const id = Tpl.render(root, t, ctx, { tab }),
+        sh = root.querySelector('.sheet');
+      if (sh) {
+        sh.classList.add('wv');
+        const st = sh.querySelector('nav.stabs'),
+          menu = st && st.querySelector('.stabs-m');
+        if (st) st.outerHTML = navHtml(pages, id, menu ? menu.outerHTML : '');
+        else sh.insertAdjacentHTML('afterbegin', navHtml(pages, id));
+      }
+      return id;
+    }
+    const K = kit(),
+      F = K.fill();
+    if (sel >= K.L.length) sel = -1;
+    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${topHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
+      K,
+      F
+    )}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div></div>`;
+    wire(root.querySelector('.wv-page'));
+    return INV;
+  }
+  // обработчики страницы вида (страница рисуется заново при каждой перерисовке листа)
+  function wire(el) {
+    if (!el) return;
+    const img = el.querySelector('.wv-pic');
+    if (img)
+      img.addEventListener('error', () => {
+        const fb = img.dataset.fb;
+        if (fb && !img.src.endsWith(fb)) img.src = fb;
+      });
+    const hoverOk = () => typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches && innerWidth > 900;
+    const showTip = i => {
+      const K = kit(),
+        tip = el.querySelector('.wv-tip');
+      if (tip) tip.outerHTML = tipHtml(K, K.fill(), K.L[i]);
+    };
+    el.addEventListener('mouseover', e => {
+      if (!hoverOk()) return;
+      const c = e.target.closest('[data-wvi]');
+      if (c && !c.closest('.wv-pop')) showTip(Number(c.dataset.wvi));
+    });
+    el.addEventListener('mouseleave', () => hoverOk() && showTip(sel));
+    el.addEventListener('focusin', e => {
+      const c = e.target.closest('[data-wvi]');
+      if (c && !c.closest('.wv-pop')) showTip(Number(c.dataset.wvi));
+    });
+    el.addEventListener('click', e => {
+      const t = e.target.closest('button,[data-wvi],[data-wvnum]');
+      if (!t || !el.contains(t)) return;
+      const K = kit(),
+        ds = t.dataset;
+      const stop = () => (e.stopPropagation(), e.preventDefault());
+      if (ds.wvf !== undefined) {
+        stop();
+        X.invView().wvf = ds.wvf;
+        return X.save(true);
+      }
+      if (ds.wvmoney) {
+        stop();
+        moneyOpen = !moneyOpen;
+        return X.rerender();
+      }
+      if (ds.wvart) {
+        stop();
+        if (ds.wvart === 'off') {
+          delete X.C.fullArt;
+          toast('Арт убран: снова манекен по расе и полу');
+          return X.save(true);
+        }
+        return api.imgPick().then(im => {
+          if (!im) return;
+          X.C.fullArt = im;
+          X.save(true);
+        });
+      }
+      if (ds.wvclose) {
+        stop();
+        const k = popK;
+        popK = '';
+        X.rerender();
+        return refocus(`[data-wvslot="${k}"] [data-wvopen]`);
+      }
+      if (ds.wvon || ds.wvoff) {
+        stop();
+        const [k, i] = (ds.wvon || ds.wvoff).split('|'),
+          s = SLOT[k],
+          x = K.L[Number(i)];
+        if (!s || !x) return;
+        const done = ds.wvon ? equip(K, s, x) : unequip(K, s, x);
+        popK = '';
+        if (done) {
+          sel = K.L.indexOf(x);
+          commit();
+        } else X.rerender();
+        return refocus(`[data-wvslot="${k}"] [data-wvopen]`);
+      }
+      if (ds.wvopen) {
+        stop();
+        popK = popK === ds.wvopen ? '' : ds.wvopen;
+        if (ds.wvi !== undefined) sel = Number(ds.wvi);
+        X.rerender();
+        return refocus(popK ? `[data-wvslot="${popK}"] .wv-pop button` : `[data-wvslot="${ds.wvopen}"] [data-wvopen]`);
+      }
+      if (ds.wvnum) {
+        stop();
+        return numEdit(t);
+      }
+      if (ds.wvi !== undefined && t.classList.contains('wv-cell')) {
+        stop();
+        sel = Number(ds.wvi);
+        el.querySelectorAll('.wv-inv .wv-cell').forEach(c => {
+          c.classList.toggle('sel', c === t);
+          c.tabIndex = c === t ? 0 : -1;
+        });
+        showTip(sel);
+        // узкий экран: подсказка под сеткой — показать ее
+        if (!hoverOk()) {
+          const tip = el.querySelector('.wv-tip');
+          if (tip && tip.scrollIntoView) tip.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+    });
+    // двойной щелчок по вещи: надеть в подходящий слот или снять (переименование в этом виде — через меню правой кнопки)
+    el.addEventListener('dblclick', e => {
+      const t = e.target.closest('.wv-inv [data-wvi]');
+      if (!t) return;
+      e.stopPropagation();
+      e.preventDefault();
+      toggle(Number(t.dataset.wvi));
+    });
+    const toggle = i => {
+      const K = kit(),
+        F = K.fill(),
+        x = K.L[i],
+        s = x && inSlot(F, x),
+        to = x && !s && slotFor(K, F, x);
+      if (!x) return;
+      if (!s && !to) return toast('Этот предмет некуда надеть', 'bad');
+      sel = i;
+      if (s ? unequip(K, s, x) : equip(K, to, x)) commit();
+      refocus(`.wv-inv [data-wvi="${i}"]`);
+    };
+    // клавиатура: стрелки по сетке, Enter — выбрать, повторный Enter — надеть или снять
+    el.addEventListener('keydown', e => {
+      const c = e.target.closest && e.target.closest('.wv-inv .wv-cell');
+      if (!c) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (c.classList.contains('sel')) return toggle(Number(c.dataset.wvi));
+        return c.click();
+      }
+      const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Home: 'h', End: 'e' }[e.key];
+      if (!dir) return;
+      e.preventDefault();
+      const all = [...el.querySelectorAll('.wv-inv .wv-cell')],
+        k = all.indexOf(c),
+        r = c.getBoundingClientRect();
+      let to = null;
+      if (dir === 'l') to = all[k - 1];
+      else if (dir === 'r') to = all[k + 1];
+      else if (dir === 'h') to = all[0];
+      else if (dir === 'e') to = all[all.length - 1];
+      else {
+        const rows = all.map(x => [x, x.getBoundingClientRect()]).filter(([, b]) => (dir === 'd' ? b.top > r.top + 4 : b.top < r.top - 4));
+        if (rows.length) {
+          const ty = dir === 'd' ? Math.min(...rows.map(([, b]) => b.top)) : Math.max(...rows.map(([, b]) => b.top)),
+            row = rows.filter(([, b]) => Math.abs(b.top - ty) < 4);
+          to = row.reduce((m, x) => (Math.abs(x[1].left - r.left) < Math.abs(m[1].left - r.left) ? x : m), row[0])[0];
+        }
+      }
+      if (!to) return;
+      all.forEach(x => (x.tabIndex = x === to ? 0 : -1));
+      to.focus();
+    });
+    // перетаскивание: из сетки в слот — надеть; из слота в сетку — снять; в раздел-контейнер — положить внутрь
+    el.addEventListener('dragstart', e => {
+      const c = e.target.closest && e.target.closest('[data-wvi]');
+      if (!c) return;
+      drag = { i: Number(c.dataset.wvi), from: c.dataset.wvfrom || '' };
+      e.stopPropagation();
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'wv:' + drag.i);
+      }
+    });
+    const target = e => e.target.closest && e.target.closest('[data-wvslot], [data-wvzone]');
+    el.addEventListener('dragover', e => {
+      if (!drag) return;
+      const t = target(e);
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.querySelectorAll('.dropto').forEach(x => x !== t && x.classList.remove('dropto'));
+      t.classList.add('dropto');
+    });
+    el.addEventListener('dragend', () => {
+      drag = null;
+      el.querySelectorAll('.dropto').forEach(x => x.classList.remove('dropto'));
+    });
+    el.addEventListener('drop', e => {
+      if (!drag) return;
+      const t = target(e),
+        d = drag;
+      drag = null;
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const K = kit(),
+        x = K.L[d.i];
+      if (!x) return;
+      let done = false;
+      // ячейка сумки в слоте «Сумки» — положить в эту сумку
+      if (t.dataset.wvzone !== undefined && (!t.dataset.wvslot || t.matches('.wv-cell'))) {
+        if (d.from && d.from !== 'bags' && !t.closest('.wv-slot')) {
+          // из слота в сетку: снять (в «Не с собой» или в контейнер — туда)
+          const z = t.dataset.wvzone;
+          done = z === 'self' ? unequip(K, SLOT[d.from], x) : moveTo(K, x, z);
+        } else done = moveTo(K, x, t.dataset.wvzone);
+      } else {
+        const s = SLOT[t.dataset.wvslot];
+        if (!s) return;
+        if (d.from === s.k) return;
+        if (!K.fits(s, x)) return toast(`${K.nm(x)}: не подходит для места «${s.n}»`, 'bad');
+        done = equip(K, s, x);
+      }
+      if (done) {
+        sel = d.i;
+        commit();
+      }
+    });
+  }
+  // число ЕЖ или ЕУ: нажать — поле ввода; Enter или уход из поля — записать, Esc — отменить
+  function numEdit(b) {
+    const [k, max] = b.dataset.wvnum.split('|'),
+      D = X.D,
+      inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'wv-numin';
+    inp.value = String(Number(max) - (Number(D[k]) || 0));
+    inp.setAttribute('aria-label', b.getAttribute('aria-label'));
+    let done = false;
+    const end = ok => {
+      if (done) return;
+      done = true;
+      const v = Number(inp.value);
+      if (ok && inp.value !== '' && Number.isFinite(v)) {
+        D[k] = Number(max) - Math.round(v);
+        X.save(true);
+      } else X.rerender();
+    };
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') (e.preventDefault(), end(true));
+      if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), end(false));
+    });
+    inp.addEventListener('blur', () => end(true));
+    b.replaceWith(inp);
+    inp.focus();
+    inp.select();
+  }
+  const refocus = sel0 =>
+    setTimeout(() => {
+      const x = document.querySelector('.wv-page ' + sel0);
+      if (x) x.focus({ preventScroll: true });
+    }, 30);
+  // переключатель вида в шапке листа (app.js → GSheet.ptsHead); выбор вида ловится до обработчика листа
+  function headSwitch(el) {
+    if (!el || el.querySelector('.wv-sw')) return;
+    el.insertAdjacentHTML('beforeend', switchHtml(false));
+  }
+  function hook(root) {
+    if (root._wvHook) return;
+    root._wvHook = true;
+    root.addEventListener(
+      'click',
+      e => {
+        const b = e.target.closest && e.target.closest('[data-wview]');
+        if (!b || !X.C) return;
+        const v = b.dataset.wview || '';
+        if ((X.C.view || '') === v) return;
+        if (v) X.C.view = v;
+        else delete X.C.view;
+        popK = '';
+        // в обычный вид — на прежнюю вкладку листа (вкладки «Инвентарь» там нет)
+        if (!v) {
+          if (X.C.lastTab === INV) delete X.C.lastTab;
+          toast('Вид листа: обычный');
+          X.save(true);
+          return;
+        }
+        toast('Вид листа: инвентарь');
+        // data-ptab="__inv" дальше обработает лист: вкладка и сохранение
+      },
+      true
+    );
+  }
+  // Esc закрывает окно слота; [ и ] листают разделы (раскладка не важна — по коду клавиши)
+  escLayer(
+    () => document.querySelector('.wv-page .wv-pop'),
+    () => {
+      const k = popK;
+      popK = '';
+      X.rerender();
+      refocus(`[data-wvslot="${k}"] [data-wvopen]`);
+    }
+  );
+  if (typeof document !== 'undefined')
+    document.addEventListener('keydown', e => {
+      if (e.code !== 'BracketLeft' && e.code !== 'BracketRight') return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const a = document.activeElement;
+      if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+      if (document.querySelector('.mdl:not([hidden]) , dialog[open]')) return;
+      const b = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${e.code === 'BracketLeft' ? 'prev' : 'next'}`);
+      if (!b) return;
+      e.preventDefault();
+      b.click();
+      setTimeout(() => {
+        const n = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${e.code === 'BracketLeft' ? 'prev' : 'next'}`);
+        if (n) n.focus({ preventScroll: true });
+      }, 30);
+    });
+  return { on, render, headSwitch, hook, INV, SLOTS, kit };
+}
+export { makeGInv, INV as WV_INV };

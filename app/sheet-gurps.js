@@ -33,6 +33,8 @@ import { makeGEquip } from './sheet-gurps-equip.js';
 import { makeGDefense } from './sheet-gurps-defense.js';
 import { makeGMagic } from './sheet-gurps-magic.js';
 import { makeGSkills } from './sheet-gurps-skills.js';
+import { Wear } from './gurps-wear.js';
+import { makeGInv } from './sheet-gurps-inv.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -494,6 +496,8 @@ const GSheet = (() => {
     });
     el.classList.add('sh-haspts');
     el.append(w);
+    // переключатель вида листа: обычный или «Инвентарь» (sheet-gurps-inv.js)
+    WInv.headSwitch(el);
   }
   // Esc сворачивает раскладку очков — только если ни одно окно Esc не взяло и фокус не в поле листа (там Esc — отмена ввода)
   escLayer(
@@ -728,6 +732,9 @@ const GSheet = (() => {
     get line() {
       return line;
     },
+    get R() {
+      return R;
+    },
     get rerender() {
       return rerender;
     },
@@ -739,6 +746,8 @@ const GSheet = (() => {
     },
   };
   const { blkEquip } = makeGEquip($GEquip);
+  // вид листа «Инвентарь» (как в «Ведьмаке 3»): сетка вещей, манекен со слотами, подсказка — в sheet-gurps-inv.js
+  const WInv = makeGInv($GEquip);
   const B = {
     hero: () =>
       HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
@@ -1334,8 +1343,10 @@ const GSheet = (() => {
       curFor = c.id;
     }
     onScreen = true;
+    WInv.hook(root);
     try {
-      curTab = Tpl.render(root, t, ctx(), { tab: curTab });
+      // вид «Инвентарь» (C.view = 'witcher'): своя вкладка и листание разделов; в режиме правки — обычный лист
+      curTab = WInv.on() && !ED() ? WInv.render(root, t, ctx(), curTab, Tpl) : Tpl.render(root, t, ctx(), { tab: curTab });
     } finally {
       onScreen = false;
     }
@@ -1635,20 +1646,10 @@ const GSheet = (() => {
       if (b.dataset.aron) {
         const L = D.equip,
           [i] = b.dataset.aron.split('|').map(Number),
-          x = L[i],
-          locs = x0 => new Set((G.eqx(x0).dr || []).flatMap(z => z.loc || []));
+          x = L[i];
         if (!x) return;
-        const mine = locs(x);
-        // снимается то, что закрывает только места нового предмета (бронекостюм поверх жилета остается)
-        L.filter(y => y !== x && Inv.worn(L, y) && Inv.carried(L, y, 'equipped') && G.eqx(y).dr).forEach(y => {
-          const l = [...locs(y)];
-          if (l.length && l.every(g => mine.has(g))) y.worn = false;
-        });
-        x.worn = true;
-        x.equipped = true;
-        delete x.stored;
-        const p = Inv.parent(L, x);
-        if (p && !Inv.carried(L, p, 'equipped')) x.inside = '';
+        // снимается то, что закрывает только места нового предмета (gurps-wear.js, общее с видом «Инвентарь»)
+        Wear.wear(G, L, x);
         invView().slot = null;
         toast('Надето: ' + (G.ruName(S, 'e', x) || x.name));
         return save(true);

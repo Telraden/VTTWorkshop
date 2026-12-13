@@ -163,10 +163,12 @@
 | `foe-maker.js` | `data-io.js`, `util.js`, `sys-ui.js`, `token-side.js` | `engine-gurps.js`, `table.js`, `systems.js`, `rules.js`, `app.js` |
 | `ui-keep.js` | — | — |
 | `sheet-gurps-defense.js` | `util.js` | `gurps-man-pick.js` |
-| `sheet-gurps-equip.js` | `util.js`, `icons.js` | `avpp-craft.js`, `item-use.js`, `item-give.js`, `gurps-hands.js` |
+| `gurps-wear.js` | `util.js` | — |
+| `sheet-gurps-equip.js` | `util.js`, `icons.js`, `gurps-wear.js` | `avpp-craft.js`, `item-use.js`, `item-give.js`, `gurps-hands.js` |
 | `sheet-gurps-magic.js` | `data-io.js`, `util.js`, `spell-cols.js` | `spell-dmg.js`, `spell-cast.js` |
 | `sheet-gurps-skills.js` | `util.js` | `spell-cast.js` |
-| `sheet-gurps.js` | `util.js`, `sys-ui.js`, `books.js`, `book-view.js`, `sheet-layout.js`, `campaign.js`, `sheet.js`, `engine-gurps.js`, `gurps-view.js`, `sheet-gurps-defense.js`, `sheet-gurps-equip.js`, `sheet-gurps-magic.js`, `sheet-gurps-skills.js` | `util-base.js`, `avpp-craft.js`, `conds.js`, `avpp-schools.js`, `spell-fx.js`, `gurps-fright.js`, `spell-browse.js`, `rules.js`, `chat.js`, `improve.js`, `app.js` |
+| `sheet-gurps-inv.js` | `util.js`, `gurps-gear-kind.js`, `icons.js`, `gurps-wear.js` | `gurps-hands.js`, `app.js` |
+| `sheet-gurps.js` | `util.js`, `sys-ui.js`, `books.js`, `book-view.js`, `sheet-layout.js`, `campaign.js`, `sheet.js`, `engine-gurps.js`, `gurps-view.js`, `sheet-gurps-defense.js`, `gurps-wear.js`, `sheet-gurps-equip.js`, `sheet-gurps-magic.js`, `sheet-gurps-skills.js`, `sheet-gurps-inv.js` | `util-base.js`, `avpp-craft.js`, `conds.js`, `avpp-schools.js`, `spell-fx.js`, `gurps-fright.js`, `spell-browse.js`, `rules.js`, `chat.js`, `improve.js`, `app.js` |
 | `conds.js` | `util.js`, `tr-view.js` | `table.js`, `systems.js`, `rules.js`, `qol.js` |
 | `dnd-extra.js` | — | — |
 | `xp-level.js` | — | — |
@@ -309,7 +311,7 @@
 | `map-3d-height.js` | — | — |
 | `map-3d.js` | `util-base.js`, `util.js`, `map-3d-height.js` | `mapmaker.js` |
 | `map-3d-table.js` | `util.js`, `table-state.js`, `map-nest.js`, `map-3d-height.js`, `map-3d.js` | `table.js`, `mapmaker.js` |
-| `mapmaker.js` | `util.js`, `map-nest.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js`, `map-3d-height.js` | `save-dirs.js`, `props.js`, `house-gen.js`, `map-3d.js`, `lore.js`, `app.js` |
+| `mapmaker.js` | `util.js`, `map-nest.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js`, `map-3d-height.js` | `save-dirs.js`, `props.js`, `house-gen.js`, `table.js`, `map-3d.js`, `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `ui-flags.js`, `sheet-layout.js` | `save-dirs.js`, `app.js` |
 | `settings.js` | `util.js`, `books.js`, `icons.js` | `util-dice.js`, `updates.js`, `sound.js`, `qol.js` |
 | `updates.js` | `util.js` | `app.js` |

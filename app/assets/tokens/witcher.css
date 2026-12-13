@@ -1,0 +1,20 @@
+/* Вид листа «Инвентарь» в духе «Ведьмака 3» (sheet-gurps-inv.js, css/sheet-witcher.css): темная холодная основа,
+   золотистые заголовки и рамки (теплый цвет — по смыслу образца, решение автора 13.12.2026). */
+.sheet.wv {
+  --wv-bg: #0b0e12;
+  --wv-bg-2: #12161c;
+  --wv-panel: #161b22;
+  --wv-cell: #1b212a;
+  --wv-cell-hi: #26303b;
+  --wv-line: #313a46;
+  --wv-line-2: #4a5563;
+  --wv-gold: #c8a55e;
+  --wv-gold-2: #e9d39a;
+  --wv-gold-dim: #8a7444;
+  --wv-text: #e7e9ec;
+  --wv-text-2: #a7afba;
+  --wv-red: #d0574a;
+  --wv-teal: #4fb7c4;
+  --wv-green: #69b878;
+  --wv-shadow: #000000;
+}

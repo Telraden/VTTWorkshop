@@ -1,6 +1,7 @@
 import { HTM, Inv, esc, icon } from './util.js';
 import { G$ } from './reg.js';
 import { icoSrc } from './icons.js';
+import { Wear } from './gurps-wear.js';
 // Лист GURPS и АвПП, блок «Снаряжение»: вкладки и автовкладки, контейнеры, деньги, вес, оружие и патроны
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из sheet-gurps.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeGEquip(X) {
@@ -334,7 +335,7 @@ function makeGEquip(X) {
             .map(([x, L2]) => `${L2.join(', ')} ${x}`)
             .join('; ');
         },
-        covers = (x, P) => (X.G.eqx(x).dr || []).some(z => P.some(gl => (z.loc || []).includes(gl))),
+        covers = (x, P) => Wear.covers(X.G, x, P),
         slot = ([P, n], k) => {
           const items = worn.filter(x => covers(x, P)),
             open = V.slot === k,
