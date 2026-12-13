@@ -1,7 +1,7 @@
 // Состояния с механикой, третий заход: Слух слепого с чертами (Basic Set, с. 358, 394), глухота, слепая цель парирует после
 // Слуха −2; кровотечение (с. 420) и яд (с. 437–439) по часам сцены; «Прижат» (с. 370–371), «Летит» (с. 18, 56),
 // «Крадется» (с. 222, /stealth); PF2e: три действия и реакция, «Замедлен» и «Оглушен» отнимают действия (conditions.json, ORC);
-// targetBox разобран на части. Броски подменяются (Math.random), чтобы исходы были известны.
+// targetBox разобран на части. Броски подменяются (Math.random), чтобы исходы были известны; прочие — по зерну.
 // Запуск (нужен сервер на 8765): node tools/tests/cnd3.js
 const { chromium } = require('playwright');
 (async () => {
@@ -14,6 +14,11 @@ const { chromium } = require('playwright');
     console.log(cond ? 'OK  ' : 'FAIL', name, info);
   };
   p.on('pageerror', e => errs.push(e.message));
+  // остальные броски — по зерну (линейный генератор): исходы одинаковы при каждом прогоне, проверка не падает «через раз»
+  await p.addInitScript(() => {
+    let s = 20261213;
+    Math.random = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  });
   p.on('dialog', d => d.accept());
   const W = (ms = 400) => p.waitForTimeout(ms);
   await p.goto('http://localhost:8765/index.html');

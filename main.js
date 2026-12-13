@@ -63,6 +63,11 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'vttaudio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 const { addFields } = require('./pdfform');
+const { makePacks } = require('./main-packs');
+const { makeIcons } = require('./main-icons');
+const { makeUpdate } = require('./main-update');
+const { makeBooks } = require('./main-books');
+const { makeBackup } = require('./main-backup');
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -308,6 +313,9 @@ function listSystems() {
           version: j.version,
           engine: j.engine,
           base: j.base || '',
+          caps: Array.isArray(j.caps) ? j.caps : [],
+          lore: Array.isArray(j.lore) ? j.lore : [],
+          loreRef: j.loreRef || '',
           builtin,
           file: fs.existsSync(p) ? p : p2,
         });
@@ -1043,145 +1051,76 @@ app.whenReady().then(() => {
     return j;
   });
   ipcMain.handle('print:paper', e => new Promise(res => e.sender.print({ printBackground: true }, ok => res(ok))));
-  ipcMain.handle('bak:make', async e => {
-    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: savePath('VTT Workshop копия ' + new Date().toISOString().slice(0, 10) + '.json', { kind: 'backup' }),
-      filters: [{ name: 'Резервная копия', extensions: ['json'] }],
-    });
-    if (r.canceled || !r.filePath) return null;
-    wfile(r.filePath, JSON.stringify(backupData(true)));
-    return r.filePath;
-  });
-  ipcMain.handle('bak:restore', async e => {
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      defaultPath: BAK,
-      filters: [{ name: 'Резервная копия', extensions: ['json'] }],
-      properties: ['openFile'],
-    });
-    if (r.canceled || !r.filePaths[0]) return null;
-    const j = readJSON(r.filePaths[0]);
-    if (!j || j.kind !== 'backup') throw new Error('Это не резервная копия VTT Workshop');
-    return restoreData(e, j, false);
-  });
-  // Запись данных из копии. Обычный режим — дополнить: свое новее остается. force — вернуться к копии: ее персонажи, макеты
-  // и хранилища заменяют текущие; то, чего в копии нет (созданное позже), остается на месте.
-  const restoreData = (e, j, force) => {
-    let chars = 0,
-      tpls = 0,
-      tplSkip = 0,
-      other = 0;
-    // записи без id в копии пропускаются: иначе получился бы файл без имени
-    for (const c of j.chars || []) {
-      if (!c || !c.id) continue;
-      const p = path.join(CHARS, safeId(c.id) + '.json');
-      if (fs.existsSync(p)) {
-        const cur = readJSON(p);
-        if (!force && cur && (cur.updated || '') > (c.updated || '')) continue;
-      }
-      writeJSON(p, c);
-      chars++;
-    }
-    // звуки из копии: недостающие файлы дописываются
-    for (const [n, b64] of Object.entries(j.audio || {}))
-      if (/^[a-f0-9]{20}\.[a-z0-9]+$/.test(n) && !fs.existsSync(path.join(AUDIODIR, n)))
-        wfile(path.join(AUDIODIR, n), Buffer.from(b64, 'base64'));
-    for (const [n, b64] of Object.entries(j.files || {}))
-      if (FILE_RE.test(n) && FILE_EXT.includes(n.split('.').pop()) && !fs.existsSync(path.join(FILEDIR, n)))
-        wfile(path.join(FILEDIR, n), Buffer.from(String(b64), 'base64'));
-    // такой шаблон уже есть — остается свой, если только копия не новее (по полю updated; без него — свой)
-    for (const t of j.templates || []) {
-      if (!t || !t.id) continue;
-      const p = path.join(TPLS, safeId(t.id) + '.json');
-      if (fs.existsSync(p)) {
-        const cur = readJSON(p);
-        if (!force && cur && !(t.updated && t.updated > (cur.updated || ''))) {
-          tplSkip++;
-          continue;
-        }
-      }
-      writeJSON(p, t);
-      tpls++;
-    }
-    if (Array.isArray(j.fragments) && j.fragments.length) {
-      const cur = readJSON(FRAG, []);
-      const ids = new Set(cur.map(f => f.id)),
-        add = j.fragments.filter(f => !ids.has(f.id));
-      if (force) {
-        const got = new Set(j.fragments.map(f => f.id));
-        wfile(FRAG, JSON.stringify([...j.fragments, ...cur.filter(f => !got.has(f.id))]));
-        other++;
-      } else if (add.length) {
-        wfile(FRAG, JSON.stringify([...cur, ...add]));
-        other++;
-      }
-    }
-    for (const [k, v] of Object.entries(j.store || {})) {
-      const p = path.join(DATA, 'store-' + safeId(k) + '.json');
-      if (force && fs.existsSync(p)) {
-        // оглавление хранилища частями: книги и сцены, созданные после копии, остаются в списке
-        const now = readJSON(p),
-          keep = v && Array.isArray(v.parts) && now && Array.isArray(now.parts) ? now.parts.filter(id => !v.parts.includes(id)) : [];
-        writeJSON(p, keep.length ? { ...v, parts: [...v.parts, ...keep] } : v);
-        other++;
-        continue;
-      }
-      if (!fs.existsSync(p)) {
-        writeJSON(p, v);
-        other++;
-        continue;
-      }
-      // оглавление хранилища частями: недостающие книги и сцены из копии дописываются в список
-      const cur = readJSON(p);
-      if (v && Array.isArray(v.parts) && cur && Array.isArray(cur.parts)) {
-        const add = v.parts.filter(id => !cur.parts.includes(id));
-        if (add.length) {
-          cur.parts.push(...add);
-          writeJSON(p, cur);
-          other++;
-        }
-      }
-    }
-    // счетчик записей — только если что-то записано: тогда другие окна перечитают данные
-    if (chars || tpls || other) wrote(e);
-    return { chars, tpls, tplSkip };
+  // Резервные копии и автокопии, возврат из копии, история версий персонажа (IPC bak:*, hist:*) — в main-backup.js
+  const $Backup = {
+    get AUDIODIR() {
+      return AUDIODIR;
+    },
+    get AUTO_RE() {
+      return AUTO_RE;
+    },
+    get BAK() {
+      return BAK;
+    },
+    get CHARS() {
+      return CHARS;
+    },
+    get DATA() {
+      return DATA;
+    },
+    get FILEDIR() {
+      return FILEDIR;
+    },
+    get FILE_EXT() {
+      return FILE_EXT;
+    },
+    get FILE_RE() {
+      return FILE_RE;
+    },
+    get FRAG() {
+      return FRAG;
+    },
+    get HIST() {
+      return HIST;
+    },
+    get PRE_RE() {
+      return PRE_RE;
+    },
+    get TPLS() {
+      return TPLS;
+    },
+    get autoBackup() {
+      return autoBackup;
+    },
+    get backupData() {
+      return backupData;
+    },
+    get bakFiles() {
+      return bakFiles;
+    },
+    get bakStamp() {
+      return bakStamp;
+    },
+    get readJSON() {
+      return readJSON;
+    },
+    get safeId() {
+      return safeId;
+    },
+    get savePath() {
+      return savePath;
+    },
+    get wfile() {
+      return wfile;
+    },
+    get writeJSON() {
+      return writeJSON;
+    },
+    get wrote() {
+      return wrote;
+    },
   };
-  // автокопии: список, копия сейчас, возврат к копии (перед ним — копия текущего состояния, остаются три последние), папка
-  ipcMain.handle('bak:list', () =>
-    fs
-      .readdirSync(BAK)
-      .filter(f => AUTO_RE.test(f) || PRE_RE.test(f))
-      .map(f => {
-        const st = fs.statSync(path.join(BAK, f));
-        return { name: f, size: st.size, t: st.mtimeMs, auto: AUTO_RE.test(f) };
-      })
-      .sort((a, b) => b.t - a.t)
-  );
-  ipcMain.handle('bak:auto', () => autoBackup(true));
-  ipcMain.handle('bak:restoreFile', (e, name) => {
-    if (typeof name !== 'string' || !(AUTO_RE.test(name) || PRE_RE.test(name))) throw new Error('Нет такой копии');
-    const j = readJSON(path.join(BAK, name));
-    if (!j || j.kind !== 'backup') throw new Error('Файл копии не читается');
-    wfile(path.join(BAK, 'before-restore-' + bakStamp() + '.json'), JSON.stringify(backupData()));
-    const old = bakFiles(PRE_RE);
-    while (old.length > 3) fs.unlinkSync(path.join(BAK, old.shift()));
-    return restoreData(e, j, true);
-  });
-  ipcMain.handle('bak:openDir', () => shell.openPath(BAK));
-  // история версий персонажа: userData/history/<id>.json (картинки — ссылками, как в остальных данных)
-  ipcMain.handle('hist:get', (_, id) => readJSON(path.join(HIST, safeId(id) + '.json'), []) || []);
-  ipcMain.handle('hist:set', (_, id, list) => {
-    const p = path.join(HIST, safeId(id) + '.json');
-    if (!Array.isArray(list) || !list.length) {
-      try {
-        fs.unlinkSync(p);
-      } catch (err) {
-        /* файла уже нет */
-      }
-      return true;
-    }
-    writeJSON(p, list.slice(-30));
-    return true;
-  });
+  makeBackup($Backup);
   // масштаб окна из настроек: 0,8–1,4; без числа — только узнать текущий
   ipcMain.handle('app:zoom', (e, f) => {
     if (typeof f === 'number' && f >= 0.5 && f <= 2) e.sender.setZoomFactor(f);
@@ -1209,139 +1148,19 @@ app.whenReady().then(() => {
     wfile(r.filePath, (ext === 'doc' ? '\ufeff' : '') + inl(text), 'utf8');
     return r.filePath;
   });
-  // свои книги правил (books.js): пользователь один раз указывает свои PDF, ссылка «B34» открывает его файл на нужной странице.
-  // Файлы книг не входят в приложение и не копируются: хранится только путь (kv «books»).
-  ipcMain.handle('book:pick', async e => {
-    // проверки (el-book.js) подставляют файл без окна выбора
-    if (process.env.VTT_TEST_BOOK) return process.env.VTT_TEST_BOOK;
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'Файл книги (PDF)',
-      properties: ['openFile'],
-      filters: [{ name: 'PDF', extensions: ['pdf'] }],
-    });
-    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
-  });
-  // папка с книгами: список PDF в ней и во вложенных папках (до двух уровней); подбор по имени — в books.js
-  ipcMain.handle('book:pickDir', async e => {
-    const r = process.env.VTT_TEST_BOOKDIR
-      ? { filePaths: [process.env.VTT_TEST_BOOKDIR] }
-      : await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-          title: 'Папка с книгами (PDF)',
-          properties: ['openDirectory'],
-        });
-    if (r.canceled || !r.filePaths[0]) return null;
-    const out = [],
-      walk = (d, lvl) => {
-        let L = [];
-        try {
-          L = fs.readdirSync(d, { withFileTypes: true });
-        } catch (er) {
-          return;
-        }
-        for (const x of L) {
-          const p = path.join(d, x.name);
-          if (x.isFile() && /\.pdf$/i.test(x.name)) out.push(p);
-          else if (x.isDirectory() && lvl < 2 && out.length < 500) walk(p, lvl + 1);
-        }
-      };
-    walk(r.filePaths[0], 0);
-    return { dir: r.filePaths[0], files: out };
-  });
-  ipcMain.handle('book:exists', (_, file) => typeof file === 'string' && /\.pdf$/i.test(file) && fs.existsSync(file));
-  // полный текст статьи из своей книги (book-text.js): текст страниц PDF извлекается на лету, кэш — только в userData/book-text.
-  // В приложение и проект текст книг не попадает. q: { file, pages: [страницы PDF], names: [названия], spell }
-  const bookText = () => require('./book-text');
-  const bookOk = q => q && typeof q.file === 'string' && /\.pdf$/i.test(q.file) && fs.existsSync(q.file) && Array.isArray(q.pages);
-  const bookOne = q =>
-    bookText().article(
-      q.file,
-      q.pages.slice(0, 4).map(n => Math.max(1, Math.round(Number(n) || 1))),
-      (q.names || []).filter(n => typeof n === 'string' && n).slice(0, 6),
-      path.join(DATA, 'book-text'),
-      { spell: !!q.spell }
-    );
-  ipcMain.handle('book:article', async (_, q) => {
-    if (!bookOk(q)) return null;
-    try {
-      return await bookOne(q);
-    } catch (er) {
-      return null;
-    }
-  });
-  // много статей разом (поиск по тексту): { ключ: текст одной строкой }
-  ipcMain.handle('book:articles', async (_, list) => {
-    const out = {};
-    for (const q of Array.isArray(list) ? list.slice(0, 2000) : []) {
-      if (!bookOk(q) || !q.key) continue;
-      try {
-        out[q.key] = bookText().plain(await bookOne(q));
-      } catch (er) {
-        out[q.key] = '';
-      }
-    }
-    return out;
-  });
-  // окно книги одно на файл: повторная ссылка на ту же книгу листает уже открытое окно
-  const BOOKW = new Map();
-  let bookN = 0;
-  // opt.book — номер страницы книги (напечатанный): он и идет в заголовок окна, страница PDF — рядом;
-  // opt.only — только перелистать уже открытое окно (смена сдвига в настройках), нового не открывать
-  ipcMain.handle('book:open', async (e, file, page, opt = {}) => {
-    if (typeof file !== 'string' || !/\.pdf$/i.test(file) || !fs.existsSync(file)) return false;
-    const pg = Math.max(1, Math.round(Number(page) || 1)),
-      bp = Math.round(Number(opt && opt.book) || 0),
-      title = path.basename(file) + (bp ? ' — с. ' + bp + ' книги (в PDF ' + pg + ')' : ' — с. ' + pg),
-      key = path.resolve(file).toLowerCase(),
-      // «?n=» заставляет просмотрщик заново открыть файл на новой странице: одной смены «#page=» ему мало
-      url = require('url').pathToFileURL(file).href + '?n=' + ++bookN + '#page=' + pg;
-    let w = BOOKW.get(key);
-    if (w && !w.isDestroyed()) {
-      // при смене сдвига окно листается в фоне: фокус остается в поле настроек
-      if (!(opt && opt.only)) {
-        if (w.isMinimized()) w.restore();
-        w.show();
-        w.focus();
-      }
-      await w.loadURL(url).catch(() => {});
-      w.setTitle(title);
-      return true;
-    }
-    if (opt && opt.only) return false;
-    w = new BrowserWindow({
-      width: 1000,
-      height: 900,
-      title: path.basename(file),
-      autoHideMenuBar: true,
-      icon: path.join(ROOT, 'app', 'assets', 'brand', 'app-icon-256.png'),
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
-    });
-    BOOKW.set(key, w);
-    w.on('closed', () => BOOKW.get(key) === w && BOOKW.delete(key));
-    // заголовок окна — имя файла и страница (просмотрщик подставил бы свой)
-    w.on('page-title-updated', ev => ev.preventDefault());
-    // ссылки из книги открываются в браузере, окно книги со своего файла не уходит
-    w.webContents.setWindowOpenHandler(({ url: u }) => {
-      openExt(u);
-      return { action: 'deny' };
-    });
-    w.webContents.on('will-navigate', (ev, u) => {
-      if (/^file:/i.test(u) && u.split(/[?#]/)[0] === url.split(/[?#]/)[0]) return;
-      ev.preventDefault();
-      openExt(u);
-    });
-    await w.loadURL(url).catch(() => {});
-    w.setTitle(title);
-    return true;
-  });
-  ipcMain.handle('file:openText', async (e, exts, title) => {
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: title || 'Открыть файл',
-      filters: [{ name: 'Файлы', extensions: exts || ['json'] }],
-      properties: ['openFile'],
-    });
-    if (r.canceled || !r.filePaths[0]) return null;
-    return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\ufeff/, '') };
-  });
+  // Книги правил пользователя (PDF): выбор файла и папки, статьи из книги (book-text.js), окно книги (IPC book:*) — в main-books.js
+  const $Books = {
+    get DATA() {
+      return DATA;
+    },
+    get ROOT() {
+      return ROOT;
+    },
+    get openExt() {
+      return openExt;
+    },
+  };
+  makeBooks($Books);
   // пакетный импорт персонажей: несколько файлов или папка (с вложенными, до 4 уровней). Не больше max файлов (over — сколько
   // не вошло), прочие файлы папки только считаются (other), большие и нечитаемые — с причиной в err
   ipcMain.handle('file:openTexts', async (e, exts, dir, max) => {
@@ -1463,244 +1282,39 @@ app.whenReady().then(() => {
   ipcMain.handle('app:dataDir', () => DATA);
   ipcMain.handle('app:fonts', () => fontFamilies());
   ipcMain.handle('app:openData', () => shell.openPath(DATA));
-  // обновление (app/updates.js): последний выпуск репозитория на GitHub (только чтение), скачивание установщика
-  // во временную папку с проверкой адреса, размера и SHA-256 (если GitHub его дал), тихая установка поверх и перезапуск
-  const UPD_HOSTS = /^(github\.com|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)$/;
-  ipcMain.handle('app:checkUpdate', async (e, repo) => {
-    repo = /^[\w.-]+\/[\w.-]+$/.test(String(repo || '')) ? String(repo) : 'Telraden/VTTWorkshop';
-    try {
-      const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VTT-Workshop' },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (r.status === 404) return { none: true };
-      if (!r.ok) return { error: 'GitHub ответил ' + r.status };
-      const j = await r.json(),
-        exe = (j.assets || []).find(a => /\.exe$/i.test(a.name));
-      if (!exe) return { none: true };
-      return {
-        tag: String(j.tag_name || ''),
-        notes: String(j.body || '').slice(0, 4000),
-        url: exe.browser_download_url,
-        size: Number(exe.size) || 0,
-        sha: /^sha256:[0-9a-f]{64}$/i.test(exe.digest || '') ? exe.digest.slice(7).toLowerCase() : '',
-        page: j.html_url,
-      };
-    } catch (err) {
-      return { error: 'нет связи с GitHub' };
-    }
-  });
-  ipcMain.handle('app:downloadUpdate', async (e, o) => {
-    let u;
-    try {
-      u = new URL(String(o && o.url));
-    } catch (err) {
-      return { error: 'неверный адрес установщика' };
-    }
-    if (u.protocol !== 'https:' || !UPD_HOSTS.test(u.hostname) || !/\.exe$/i.test(u.pathname))
-      return { error: 'установщик не с GitHub — скачивание отменено' };
-    const dir = path.join(app.getPath('temp'), 'vtt-workshop-update'),
-      name = 'VTT-Workshop-Setup-' + String(o.tag || 'new').replace(/[^\w.-]/g, '') + '.exe',
-      file = path.join(dir, name);
-    fs.mkdirSync(dir, { recursive: true });
-    try {
-      const r = await fetch(u.href, { headers: { 'User-Agent': 'VTT-Workshop' }, redirect: 'follow' });
-      if (!r.ok || !r.body) return { error: 'GitHub ответил ' + r.status };
-      // после переадресаций адрес тоже должен остаться у GitHub
-      if (!UPD_HOSTS.test(new URL(r.url).hostname)) return { error: 'установщик не с GitHub — скачивание отменено' };
-      const total = Number(r.headers.get('content-length')) || Number(o.size) || 0,
-        hash = crypto.createHash('sha256'),
-        out = fs.createWriteStream(file);
-      let got = 0,
-        last = 0;
-      for await (const chunk of r.body) {
-        got += chunk.length;
-        hash.update(chunk);
-        if (!out.write(chunk)) await new Promise(res => out.once('drain', res));
-        if (Date.now() - last > 200) {
-          last = Date.now();
-          e.sender.send('upd:progress', { got, total });
-        }
-      }
-      await new Promise(res => out.end(res));
-      e.sender.send('upd:progress', { got, total: total || got });
-      if (o.size && got !== Number(o.size)) return { error: 'файл скачан не целиком — попробуй еще раз' };
-      if (o.sha && hash.digest('hex') !== o.sha) {
-        fs.rmSync(file, { force: true });
-        return { error: 'контрольная сумма не совпала — файл удален' };
-      }
-      return { file };
-    } catch (err) {
-      return { error: 'скачивание прервалось: ' + err.message };
-    }
-  });
-  ipcMain.handle('app:installUpdate', async (e, file) => {
-    const dir = path.join(app.getPath('temp'), 'vtt-workshop-update');
-    file = path.resolve(String(file || ''));
-    if (path.dirname(file) !== dir || !/\.exe$/i.test(file) || !fs.existsSync(file)) return { error: 'установщик не найден' };
-    // тихая установка поверх (/S): установщик сам закрывает программу и после установки запускает ее снова
-    // сначала все окна дописывают отложенные сохранения (лист, стол, лор), потом установщик закрывает программу
-    await Promise.all([...appWins].filter(w => !w.isDestroyed()).map(w => askFlush(w, 3000, 'close')));
-    const { spawn } = require('child_process');
-    spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
-    setTimeout(() => app.quit(), 300);
-    return { ok: true };
-  });
-  // библиотека иконок: файлы в userData/icons/<раздел>/, список в index.json
-  const ICO = path.join(DATA, 'icons'),
-    ICOIX = path.join(ICO, 'index.json');
-  const icoRead = () => {
-    fs.mkdirSync(ICO, { recursive: true });
-    return readJSON(ICOIX, []);
+  // Обновление из приложения: последний выпуск на GitHub, скачивание со сверкой размера и SHA-256, запуск установщика — в main-update.js
+  const $Update = {
+    get appWins() {
+      return appWins;
+    },
+    get askFlush() {
+      return askFlush;
+    },
   };
-  const icoWrite = l => wfile(ICOIX, JSON.stringify(l));
-  // имя раздела иконок: без запрещенных знаков и без точек и пробелов по краям («..» вывело бы из папки иконок)
-  const icoSafe = n =>
-    String(n || '')
-      .replace(/[\\/:*?"<>|]+/g, '_')
-      .replace(/^[.\s]+|[.\s]+$/g, '')
-      .slice(0, 80) || 'Разное';
-  const IMG = /\.(png|jpe?g|webp|gif|svg)$/i;
-  ipcMain.handle('ico:list', () => ({ base: require('url').pathToFileURL(ICO).href + '/', icons: icoRead() }));
-  ipcMain.handle('ico:import', async (e, kind) => {
-    const r = await dialog.showOpenDialog(
-      BrowserWindow.fromWebContents(e.sender),
-      kind === 'folder'
-        ? { properties: ['openDirectory'] }
-        : {
-            filters: [{ name: 'Архив или картинки', extensions: ['zip', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }],
-            properties: ['openFile', 'multiSelections'],
-          }
-    );
-    if (r.canceled || !r.filePaths.length) return null;
-    const list = icoRead(),
-      have = new Set(list.map(i => i.file));
-    let added = 0;
-    const put = (rel, buf, cat) => {
-      cat =
-        String(cat || 'Разное')
-          .trim()
-          .slice(0, 80) || 'Разное';
-      const dir = icoSafe(cat),
-        name = icoSafe(path.basename(rel));
-      let file = dir + '/' + name,
-        k = 1;
-      while (have.has(file)) file = dir + '/' + k++ + '_' + name;
-      fs.mkdirSync(path.join(ICO, dir), { recursive: true });
-      wfile(path.join(ICO, file), buf);
-      have.add(file);
-      list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), file, cat, name: name.replace(IMG, '') });
-      added++;
-    };
-    for (const fp of r.filePaths) {
-      if (/\.zip$/i.test(fp)) {
-        const Z = new (require('adm-zip'))(fp),
-          ents = Z.getEntries();
-        let map = null;
-        const ix = ents.find(x => /(^|\/)vtt-icons\.json$/.test(x.entryName));
-        if (ix) {
-          try {
-            map = Object.fromEntries(JSON.parse(ix.getData().toString('utf8')).icons.map(i => [i.file, i.cat]));
-          } catch (er) {
-            /* сбой не мешает работе: остается значение по умолчанию */
-          }
-        }
-        ents
-          .filter(x => !x.isDirectory && IMG.test(x.entryName))
-          .forEach(x => {
-            const parts = x.entryName.split('/');
-            const cat = (map && map[x.entryName]) || (parts.length > 1 ? parts[parts.length - 2] : 'Разное');
-            put(x.entryName, x.getData(), cat);
-          });
-      } else if (fs.statSync(fp).isDirectory()) {
-        const walk = d =>
-          fs.readdirSync(d, { withFileTypes: true }).forEach(x => {
-            const f = path.join(d, x.name);
-            if (x.isDirectory()) walk(f);
-            else if (IMG.test(x.name))
-              put(x.name, fs.readFileSync(f), path.basename(d) === path.basename(fp) ? 'Разное' : path.basename(d));
-          });
-        walk(fp);
-      } else if (IMG.test(fp)) put(path.basename(fp), fs.readFileSync(fp), 'Свои');
-    }
-    icoWrite(list);
-    return { added, total: list.length };
-  });
-  ipcMain.handle('ico:update', (_, id, patch) => {
-    const l = icoRead(),
-      i = l.find(x => x.id === id);
-    if (!i) return false;
-    if (patch.cat && patch.cat !== i.cat) {
-      const cat = String(patch.cat).trim().slice(0, 80),
-        dir = icoSafe(cat),
-        nf = dir + '/' + path.basename(i.file);
-      fs.mkdirSync(path.join(ICO, dir), { recursive: true });
-      try {
-        fs.renameSync(path.join(ICO, i.file), path.join(ICO, nf));
-        i.file = nf;
-      } catch (er) {
-        /* сбой не мешает работе: остается значение по умолчанию */
-      }
-      i.cat = cat;
-    }
-    if (patch.name) i.name = patch.name;
-    icoWrite(l);
-    return i;
-  });
-  ipcMain.handle('ico:delete', (_, id) => {
-    const l = icoRead(),
-      i = l.find(x => x.id === id);
-    if (!i) return false;
-    try {
-      fs.unlinkSync(path.join(ICO, i.file));
-    } catch (er) {
-      /* сбой не мешает работе: остается значение по умолчанию */
-    }
-    icoWrite(l.filter(x => x !== i));
-    return true;
-  });
-  ipcMain.handle('ico:clear', () => {
-    fs.rmSync(ICO, { recursive: true, force: true });
-    return true;
-  });
-  // пакеты контента: папка хоумбрю и загрузка по ссылке
-  const HB = path.join(DATA, 'homebrew');
-  ipcMain.handle('asset:json', (_, rel) => {
-    // только файлы внутри папки app: путь сверяется после разбора, а не вырезанием «..»
-    const base = path.join(ROOT, 'app'),
-      f = path.resolve(base, String(rel || ''));
-    if (!f.startsWith(base + path.sep) || !/\.json$/i.test(f)) throw new Error('Файл вне приложения');
-    return JSON.parse(fs.readFileSync(f, 'utf8'));
-  });
-  ipcMain.handle('hb:list', () => {
-    fs.mkdirSync(HB, { recursive: true });
-    return fs
-      .readdirSync(HB)
-      .filter(f => f.toLowerCase().endsWith('.json'))
-      .map(f => {
-        try {
-          const j = JSON.parse(fs.readFileSync(path.join(HB, f), 'utf8').replace(/^\ufeff/, ''));
-          j.file = f;
-          return j;
-        } catch (e) {
-          return { file: f, error: String(e.message || e) };
-        }
-      });
-  });
-  ipcMain.handle('hb:open', () => {
-    fs.mkdirSync(HB, { recursive: true });
-    return shell.openPath(HB);
-  });
-  ipcMain.handle('net:get', async (_, url) => {
-    if (!/^https?:\/\//i.test(url)) throw new Error('Нужна ссылка http или https');
-    const r = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
-    if (!r.ok) throw new Error('Ответ ' + r.status);
-    const len = Number(r.headers.get('content-length') || 0);
-    if (len > 30e6) throw new Error('Файл больше 30 МБ');
-    const t = await r.text();
-    if (t.length > 30e6) throw new Error('Файл больше 30 МБ');
-    return t;
-  });
+  makeUpdate($Update);
+  // Библиотека иконок пользователя: userData/icons/<раздел>/, список в index.json (IPC ico:*) — в main-icons.js
+  const $Icons = {
+    get DATA() {
+      return DATA;
+    },
+    get readJSON() {
+      return readJSON;
+    },
+    get wfile() {
+      return wfile;
+    },
+  };
+  makeIcons($Icons);
+  // Пакеты контента: папка хоумбрю и загрузка по ссылке (IPC hb:*) — в main-packs.js
+  const $Packs = {
+    get DATA() {
+      return DATA;
+    },
+    get ROOT() {
+      return ROOT;
+    },
+  };
+  makePacks($Packs);
 
   createWindow();
   // уборка картинок и автокопия — после появления окна: раньше они задерживали запуск

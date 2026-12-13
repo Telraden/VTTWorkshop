@@ -76,7 +76,12 @@
   {
    "files": [
     "main.js",
+    "main-*.js",
     "net-main.js",
+    "net-wire.js",
+    "net-tunnel.js",
+    "net-client.js",
+    "net-table.js",
     "book-text.js",
     "preload.js",
     "tools/**/*.js"

@@ -2,6 +2,7 @@
 // Проверяет: 1) import идет только в модули, подключенные раньше (значит, циклов нет и порядок <script> верен);
 //            2) каждое имя, взятое через реестр G$ (обратная ссылка на более поздний модуль), кем-то объявлено;
 //            3) таблица «кто от кого зависит» в ARCHITECTURE.md актуальна.
+// Список модулей в index.html пишет tools/modules.js (здесь — проверка, что он не устарел).
 // Запуск: node tools/deps.js — проверка (код 1 при расхождении); node tools/deps.js --write — обновить таблицу.
 const fs = require('fs'),
   path = require('path'),
@@ -24,6 +25,16 @@ const walk = (n, f) => {
 const info = {},
   reg = {};
 let bad = 0;
+// список тегов в index.html пишет tools/modules.js (аудит 4, п. 23): здесь — что он не устарел
+{
+  const M = require('./modules.js').plan();
+  if (M.next !== M.html) {
+    console.log(
+      'модули: список в index.html устарел — node tools/modules.js' + (M.added.length ? ' (новые: ' + M.added.join(', ') + ')' : '')
+    );
+    bad++;
+  }
+}
 for (const f of order) {
   const ast = espree.parse(fs.readFileSync(path.join(APP, f), 'utf8'), { ecmaVersion: 2022, sourceType: 'module' }),
     imports = [],

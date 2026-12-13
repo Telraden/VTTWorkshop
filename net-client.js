@@ -1,0 +1,596 @@
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { WebSocket } = require('ws');
+const { CHAR_MSG, cpFull, cpIn, noExtImg, textOf } = require('./net-wire');
+// Игрок: подключение к ведущему, переподключение, свой персонаж с версиями (rev, inflight, pending), разбор сообщений ведущего
+// VTT Workshop © Sardor Isakhodjaev. Вынесено из net-main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
+function makeClient(X) {
+  // ---------- игрок ----------
+  // rev — версия своего персонажа у ведущего; inflight — правка в пути (ждет подтверждения), sent — она сама (если связь
+  // оборвется до подтверждения, после переподключения видно, дошла ли она); pending — следующая правка
+  // (последняя по времени), уйдет после подтверждения или после переподключения. Так у ведущего и игрока одна версия.
+  const C = {
+    ws: null,
+    url: '',
+    http: '',
+    name: '',
+    pw: '',
+    charId: '',
+    chars: [],
+    gm: '',
+    last: null,
+    big: {},
+    state: '',
+    rev: 0,
+    inflight: false,
+    sent: null,
+    pending: null,
+    key: '',
+    retry: 0,
+    timer: null,
+    seen: 0,
+    beat: null,
+    want: false,
+  };
+  // адрес из любого вида: «192.168.1.5:30777», «host», «https://xx.trycloudflare.com», «ws://…»
+  function norm(a) {
+    let s = String(a || '').trim();
+    if (!s) throw new Error('Укажи адрес ведущего');
+    if (!/^[a-z]+:\/\//i.test(s)) s = (/(trycloudflare\.com|loca\.lt|ngrok)/i.test(s) ? 'https://' : 'http://') + s;
+    const u = new URL(s);
+    if (u.protocol === 'http:' && !u.port && !/(loca\.lt|ngrok)/.test(u.hostname)) u.port = '30777';
+    const httpU = (u.protocol === 'https:' || u.protocol === 'wss:' ? 'https://' : 'http://') + u.host;
+    return { ws: httpU.replace(/^http/, 'ws') + '/vtt', http: httpU };
+  }
+  const clientStatus = () => ({
+    on: !!C.want,
+    live: !!C.ws && C.state === 'в игре',
+    state: C.state,
+    // сколько раз стол пришел целиком и разницей по токенам (для проверки, что разница работает)
+    tbl: { full: C.nFull || 0, diff: C.nDiff || 0 },
+    url: C.http,
+    gm: C.gm,
+    gmColor: C.gmColor || '',
+    name: C.name,
+    color: C.color || '',
+    charId: C.charId,
+    // кто занят — по свежему списку игроков (в приветствии он на момент входа)
+    chars: C.chars.map(x => {
+      const p = C.players && C.players.find(o => o.charId === x.id && o.name !== C.name);
+      return C.players ? { ...x, taken: p ? p.name : '' } : x;
+    }),
+    unsent: !!(C.pending || C.inflight || (C.sent && C.state !== 'в игре')),
+    perms: C.perms || null,
+    party: C.party || null,
+    players: C.players || [],
+  });
+  // запрос к ведущему (партия, вещи): ответ — по id, без ответа 15 секунд — ошибка
+  const waiting = new Map();
+  function clientReq(q = {}) {
+    if (!C.ws || C.state !== 'в игре') return Promise.reject(new Error('Нет связи с ведущим'));
+    const id = crypto.randomBytes(5).toString('hex');
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => (waiting.delete(id), rej(new Error('Ведущий не ответил'))), 45000);
+      waiting.set(id, { res, rej, t, q: { ...q, t: 'req', id } });
+      X.send(C.ws, { ...q, t: 'req', id });
+    });
+  }
+  // своя копия персонажа: помечена адресом ведущего, версия — как у ведущего
+  const keepLocal = ch => {
+    const cur = X.readJSON(X.charPath(ch.id)),
+      // свой персонаж, принесенный в эту игру: копия ведущего встает на его место и помечается «мой» (netMine)
+      mine = !!((cur && cur.netMine) || C.uploaded === ch.id);
+    // у игрока есть свой персонаж с тем же номером (например, тот же файл, что у ведущего) — свой не затирается
+    if (cur && !cur.netHost && !mine) {
+      X.ev('err', {
+        text: `У тебя есть свой персонаж «${cur.name || 'Без имени'}» с тем же номером: копию ведущего не сохраняю. Переименуй или удали свой, затем выбери персонажа снова`,
+      });
+      return false;
+    }
+    X.writeJSON(X.charPath(ch.id), { ...ch, netHost: C.http, ...(C.run ? { netRun: C.run } : {}), ...(mine ? { netMine: true } : {}) });
+    X.bump();
+    return true;
+  };
+  function sendChar(copy) {
+    C.inflight = true;
+    C.sent = copy;
+    X.send(C.ws, { t: 'char', c: copy, base: C.rev });
+  }
+  function onClientMsg(m, ws, settle) {
+    if (m.t === 'err') {
+      // отказ до входа в игру (пароль, версия): переподключаться незачем
+      if (C.state !== 'в игре') C.want = false;
+      // повторный выбор того же персонажа не прошел (его взял другой, ведущий убрал из игры): персонаж больше не свой
+      if (m.pick && m.pick === C.charId) {
+        const lost = !!(C.pending || C.sent);
+        C.charId = '';
+        C.pending = C.sent = null;
+        C.inflight = false;
+        X.ev('client', { status: clientStatus() });
+        if (lost) X.ev('err', { text: 'Правки листа без связи не дошли до ведущего: персонаж больше не за тобой' });
+      }
+      X.ev('err', { text: m.text });
+      return settle(new Error(m.text));
+    }
+    if (m.t === 'welcome') {
+      // ведущий принимает и шлет сжатые кадры
+      ws._z = !!m.z && !process.env.VTT_NET_NOZ;
+      ws._cp = !!m.cp && !process.env.VTT_NET_NOCP;
+      C.state = 'в игре';
+      C.gm = m.gm;
+      // номер игровой сессии ведущего: та же — возврат (главный ведущий), другая — новая игра (главный игрок)
+      C.run = String(m.run || '');
+      C.gmColor = X.colorOk(m.gmColor);
+      // ключ для вложений лора и записок (/file/<имя>?k=…): живет, пока живо соединение
+      C.ftok = /^[a-f0-9]{32}$/.test(String(m.ftok || '')) ? String(m.ftok) : '';
+      if (m.name) C.name = String(m.name);
+      if (m.color) C.color = X.colorOk(m.color) || C.color;
+      C.chars = m.chars || [];
+      C.perms = m.perms || null;
+      C.party = m.party || null;
+      C.retry = 0;
+      C.inflight = false;
+      settle(null);
+      // после обрыва связи — тот же персонаж снова
+      // свой персонаж, принесенный в эту игру раньше: при каждом подключении ведущему уходит версия игрока (она главнее);
+      // с другого устройства персонажа нет — тогда как обычно выбирается выданный ведущим
+      const ALL = fs
+        .readdirSync(X.dirs().CHARS)
+        .filter(f => f.endsWith('.json'))
+        .map(f => X.readJSON(path.join(X.dirs().CHARS, f)))
+        .filter(Boolean);
+      // свой персонаж у этого ведущего: принесенный раньше или с тем же именем и системой, что закрепленный за мной
+      // у ведущего; из нескольких — самый свежий (версия игрока главнее)
+      const nm = x =>
+        String(x.name || '')
+          .trim()
+          .toLowerCase();
+      const cands = [];
+      for (const x of ALL) if (x.netMine && x.netHost === C.http) cands.push({ x, as: x.id });
+      for (const o of (C.chars || []).filter(q => q.own && !q.limited))
+        for (const x of ALL) if (!x.netHost && !x.netMine && x.system === o.system && nm(x) && nm(x) === nm(o)) cands.push({ x, as: o.id });
+      const pick = cands.sort(
+        (a, b) => (b.as === C.charId) - (a.as === C.charId) || String(b.x.updated || '').localeCompare(String(a.x.updated || ''))
+      )[0];
+      const myOwn = pick && pick.x;
+      if (myOwn && C.run && myOwn.netMine && myOwn.netRun === C.run) {
+        // та же игровая сессия (вылет, переподключение, перезапуск приложения): главный ведущий — приходит его версия;
+        // правки без связи принимаются, только если ведущий персонажа не менял, иначе они остаются в истории версий
+        C.uploaded = pick.as;
+        C.autoUp = '';
+        C.charId = '';
+        X.send(ws, { t: 'pick', id: pick.as });
+      } else if (myOwn) {
+        const copy = { ...myOwn, id: pick.as };
+        for (const k of ['netHost', 'netDirty', 'netMine', 'netRun']) delete copy[k];
+        C.uploaded = pick.as;
+        // повторная отправка при подключении: без перехода на лист, ждущие запросы уходят снова
+        C.autoUp = pick.as;
+        C.charId = '';
+        X.send(ws, { t: 'upload', c: copy });
+      } else if (C.charId) X.send(ws, { t: 'pick', id: C.charId });
+      return X.ev('client', { status: clientStatus() });
+    }
+    if (m.t === 'char' && m.c && m.c.id) {
+      const hostRev = Number(m.c.rev) || 0;
+      if (m.conflict) {
+        // правка не принята: ведущий успел поменять персонажа (или запретил править лист) — его версия заменяет свою.
+        // Правки, сделанные вне игры, не пропадают: они остаются в истории версий
+        if (C.offline && C.sent) {
+          X.histAdd(C.sent, 'Моя версия, сделанная вне игры (ведущий ее не принял)');
+          X.send(ws, { t: 'offline', c: C.sent });
+        }
+        C.offline = false;
+        C.inflight = false;
+        C.sent = null;
+        C.pending = null;
+        C.rev = hostRev;
+        keepLocal(m.c);
+        return X.ev('char', { id: m.c.id, conflict: true, denied: !!m.denied });
+      }
+      if (m.mine) {
+        const auto = C.autoUp === m.c.id;
+        C.autoUp = '';
+        const again = C.charId === m.c.id || auto;
+        const mineOk = X.readJSON(X.charPath(m.c.id));
+        if (mineOk && !mineOk.netHost && C.uploaded !== m.c.id) {
+          keepLocal(m.c);
+          X.send(ws, { t: 'pick', id: '' });
+          return;
+        }
+        C.charId = m.c.id;
+        // копия с правками, сделанными вне игры (или не дошедшими до ведущего): ведущий не менял персонажа — правки уходят ему;
+        // менял — остается его версия, а версия игрока сохраняется в истории версий у обоих
+        if (!again && mineOk && mineOk.netHost === C.http && mineOk.netDirty && X.bare(mineOk) !== X.bare(m.c)) {
+          const copy = { ...mineOk };
+          delete copy.netHost;
+          delete copy.netDirty;
+          if (Number(mineOk.rev) === hostRev && C.perms && C.perms.sheet !== false) {
+            C.rev = hostRev;
+            C.offline = true;
+            sendChar(copy);
+            X.ev('char', { id: m.c.id, mine: true, offline: 'sent' });
+            return X.ev('client', { status: clientStatus() });
+          }
+          X.histAdd(mineOk, 'Моя версия, сделанная вне игры (ведущий тоже менял персонажа или закрыл правку листа)');
+          X.send(ws, { t: 'offline', c: copy });
+          C.pending = null;
+          C.rev = hostRev;
+          keepLocal(m.c);
+          return X.ev('char', { id: m.c.id, mine: true, offline: 'kept' });
+        }
+        // запросы, оставшиеся без ответа при обрыве, — снова (с тем же номером)
+        if (again) for (const w of waiting.values()) X.send(ws, w.q);
+        // правка, которая была в пути при обрыве: дошла (у ведущего следующая версия с тем же содержанием) — считается
+        // принятой; не дошла — отправляется заново вместе с правками, сделанными без связи
+        let sent = again ? C.sent : null;
+        C.sent = null;
+        if (sent && hostRev === C.rev + 1 && X.bare(sent) === X.bare(m.c)) {
+          C.rev = hostRev;
+          sent = null;
+        }
+        // если ведущий персонажа не менял, правки уходят ему; иначе — его версия
+        const p = again ? C.pending || sent : null;
+        if (p && hostRev === C.rev) {
+          C.pending = null;
+          sendChar(p);
+          return X.ev('client', { status: clientStatus() });
+        }
+        const lost = !!p;
+        C.pending = null;
+        C.rev = hostRev;
+        keepLocal(m.c);
+        return X.ev('char', { id: m.c.id, mine: !again, lost });
+      }
+      // ведущий поменял персонажа: его версия; свои еще не отправленные правки уступают ей. Чужого персонажа не принимаем
+      if (m.c.id !== C.charId) return;
+      const lost = !!C.pending;
+      C.pending = null;
+      C.rev = hostRev;
+      keepLocal(m.c);
+      return X.ev('char', { id: m.c.id, lost });
+    }
+    if (m.t === 'unpick') {
+      C.charId = '';
+      C.pending = C.sent = null;
+      C.inflight = false;
+      if (m.text) X.ev('toast', { text: String(m.text).slice(0, 200) });
+      return X.ev('client', { status: clientStatus() });
+    }
+    // ведущий поменял доступ к персонажам: новый список, кого можно взять
+    if (m.t === 'chars' && Array.isArray(m.chars)) {
+      C.chars = m.chars.slice(0, 500);
+      return X.ev('client', { status: clientStatus() });
+    }
+    if (m.t === 'ack') {
+      C.rev = Number(m.rev) || C.rev;
+      C.inflight = false;
+      C.sent = null;
+      // версия своей копии — как у ведущего
+      C.offline = false;
+      const cur = X.readJSON(X.charPath(m.id));
+      if (cur) {
+        const nx = { ...cur, rev: C.rev };
+        // все дошло до ведущего — копия чистая
+        if (!C.pending) delete nx.netDirty;
+        X.writeJSON(X.charPath(m.id), nx);
+      }
+      if (C.pending) {
+        const p = C.pending;
+        C.pending = null;
+        sendChar(p);
+      }
+      return;
+    }
+    // крупная часть пришла кусками (между ними идут чат и броски): собирается и ждет сообщения о столе, которое на нее ссылается
+    if (m.t === 'bigc') {
+      C.bigAsm = C.bigAsm || {};
+      const a = (C.bigAsm[m.k] = C.bigAsm[m.k] || { n: m.n, parts: [], got: 0 });
+      if (!a.parts[m.i]) {
+        a.parts[m.i] = String(m.d || '');
+        a.got++;
+      }
+      if (a.got >= a.n) {
+        (C.bigPre = C.bigPre || {})[m.k] = a.parts.join('');
+        delete C.bigAsm[m.k];
+      }
+      return;
+    }
+    if (m.t === 'tdiff') {
+      const sc = C.last && C.last.scene;
+      if (!sc || !Array.isArray(sc.tokens) || C.tv !== m.base) {
+        // пропущена версия — полная сцена по запросу
+        C.tv = 0;
+        clientReq({ op: 'table' }).catch(() => {});
+        return;
+      }
+      const map = new Map(sc.tokens.map(t => [String(t && t.id), t]));
+      for (const id of m.del || []) map.delete(String(id));
+      for (const t of m.up || []) if (t && typeof t === 'object') map.set(String(t.id), t);
+      const was = sc.tokens.map(t => String(t && t.id)).filter(id => map.has(id)),
+        ids = Array.isArray(m.ord) ? m.ord.map(String) : [...was, ...[...map.keys()].filter(id => !was.includes(id))];
+      C.tv = m.v;
+      C.nDiff = (C.nDiff || 0) + 1;
+      const scene = { ...sc, tokens: ids.map(id => map.get(id)).filter(Boolean), ...(m.sc || {}), ...(m.slots || {}) };
+      for (const k of m.scDel || []) delete scene[k];
+      const top = { ...C.last, ...(m.top || {}) };
+      for (const k of m.topDel || []) delete top[k];
+      m = { t: 'table', fromDiff: true, v: m.v, d: { ...top, scene, big: { ...(C.bigPre || {}), ...(m.big || {}) } } };
+      C.bigPre = null;
+    }
+    if (m.t === 'table' && m.d) {
+      if (!m.fromDiff && C.bigPre) {
+        m.d.big = { ...C.bigPre, ...(m.d.big || {}) };
+        C.bigPre = null;
+      }
+      if (m.v) C.tv = m.v;
+      if (!m.fromDiff) C.nFull = (C.nFull || 0) + 1;
+      C.big = { ...C.big, ...(m.d.big || {}) };
+      C.last = m.d;
+      // стол ведущего на экране «Стол» в главном окне игрока (полный интерфейс, права игрока)
+      for (const w of X.BrowserWindow.getAllWindows()) if (w !== X.getPlayerWin() && !w.isDestroyed()) w.webContents.send('net:table', m.d);
+      // первый стол после подключения — главное окно игрока само переходит на «Стол» (отдельное окно не открывается)
+      if (C.autoWin) {
+        C.autoWin = false;
+        X.ev('tableopen', {});
+      }
+      const pw = X.getPlayerWin();
+      if (pw && !pw.isDestroyed()) pw.webContents.send('table:data', m.d);
+      return;
+    }
+    if (m.t === 'chat' && m.m && typeof m.m === 'object') return X.ev('chat', { m: { ...m.m, net: m.m.net || '@gm' } });
+    if (m.t === 'chatlog' && Array.isArray(m.list)) return X.ev('chatlog', { list: m.list });
+    if (m.t === 'mod') {
+      const v = Math.max(-20, Math.min(20, Math.round(Number(m.v) || 0)));
+      return v ? X.ev('mod', { name: String(m.name || 'Модификатор ведущего').slice(0, 60), v }) : undefined;
+    }
+    // звук саундпада ведущего: свой файл — докачать у ведущего, затем проиграть в главном окне
+    if (m.t === 'sfx') {
+      const b = /^[a-z0-9-]+\.(mp3|wav)$/.test(String(m.b || '')) ? m.b : '',
+        a = X.AUD_RE.test(String(m.a || '')) ? m.a : '';
+      (async () => {
+        if (a && !fs.existsSync(path.join(X.dirs().AUDIODIR, a))) await X.fetchAsset('aud', a);
+        const pw = X.getPlayerWin(),
+          w = X.BrowserWindow.getAllWindows()
+            .filter(x => x !== pw && !x.isDestroyed())
+            .sort((x, y) => x.id - y.id)[0];
+        if (w) w.webContents.send('net:ev', { type: 'sfx', b, a, vol: Number.isFinite(Number(m.vol)) ? Number(m.vol) : 1 });
+      })().catch(() => {});
+      return;
+    }
+    // музыка и обстановка ведущего: недостающие файлы — докачать у ведущего, затем включить в главном окне
+    if (m.t === 'music') {
+      const ok = x => x && X.AUD_RE.test(String(x.a || ''));
+      const env = (Array.isArray(m.env) ? m.env : []).filter(ok).slice(0, 16),
+        mu = ok(m.mus) ? m.mus : null;
+      (async () => {
+        for (const x of [...env, ...(mu ? [mu] : [])])
+          if (!fs.existsSync(path.join(X.dirs().AUDIODIR, x.a))) await X.fetchAsset('aud', x.a);
+        const pw = X.getPlayerWin(),
+          w = X.BrowserWindow.getAllWindows()
+            .filter(x => x !== pw && !x.isDestroyed())
+            .sort((x, y) => x.id - y.id)[0];
+        if (w) w.webContents.send('net:ev', { type: 'music', env, mus: mu });
+      })().catch(() => {});
+      return;
+    }
+    // лор и хроника кампании от ведущего: книга сохраняется у игрока (одно окно), картинки скачиваются сразу
+    if (m.t === 'lore' && m.d && typeof m.d === 'object' && typeof m.d.id === 'string') {
+      C.lore = m.d;
+      const pw = X.getPlayerWin(),
+        w = X.BrowserWindow.getAllWindows()
+          .filter(x => x !== pw && !x.isDestroyed())
+          .sort((a, b) => a.id - b.id)[0];
+      if (w) w.webContents.send('net:ev', { type: 'lore', book: m.d, gm: String(m.gm || C.gm || ''), host: C.http });
+      const names = [
+        ...new Set([...JSON.stringify(m.d).matchAll(/vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g)].map(x => x[1])),
+      ].filter(n => !fs.existsSync(path.join(X.dirs().IMGDIR, n)));
+      (async () => {
+        for (const n of names.slice(0, 500)) await X.fetchAsset('img', n);
+      })().catch(() => {});
+      return;
+    }
+    if (m.t === 'me') {
+      if (m.name) C.name = String(m.name).slice(0, 60);
+      if (m.color) C.color = X.colorOk(m.color) || C.color;
+      return X.ev('client', { status: clientStatus() });
+    }
+    // метка другого игрока или ведущего — в окно стола
+    if (m.t === 'tgts' && m.m && typeof m.m === 'object' && Array.isArray(m.m.ids)) return X.ev('tgts', { m: m.m });
+    if (m.t === 'mark' && m.m && typeof m.m === 'object') {
+      for (const w of X.BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('net:mark', m.m);
+      return;
+    }
+    if (m.t === 'players') {
+      if (m.gmColor) C.gmColor = X.colorOk(m.gmColor);
+      C.players = m.players || [];
+      return X.ev('players', { players: m.players });
+    }
+    if (m.t === 'perms') {
+      const was = JSON.stringify(C.perms || null);
+      C.perms = m.p || null;
+      if (was === JSON.stringify(C.perms)) return;
+      return X.ev('perms', { perms: C.perms });
+    }
+    if (m.t === 'party') {
+      C.party = m.p || null;
+      return X.ev('party', { party: C.party });
+    }
+    if (m.t === 'res' && waiting.has(m.id)) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      clearTimeout(w.t);
+      // записка партии: ответ целиком (отказ «запись успела измениться» нужен окну как код, а не ошибка)
+      if (w.q && w.q.op === 'note')
+        return w.res({
+          ok: !!m.ok,
+          text: String(m.text || ''),
+          code: String(m.code || ''),
+          rev: Number(m.rev) || 0,
+          nid: String(m.nid || ''),
+        });
+      return m.ok ? w.res(m.text || '') : w.rej(new Error(m.text || 'Отказ'));
+    }
+    // записки партии, видимые этому игроку
+    if (m.t === 'notes' && Array.isArray(m.d)) {
+      C.notes = m.d;
+      return X.ev('notes', { list: m.d, gm: String(m.gm || C.gm || '') });
+    }
+    if (m.t === 'bye') {
+      // ведущий закончил игру или отключил: без переподключения
+      C.want = false;
+      return X.ev('bye', { text: m.text });
+    }
+  }
+  // одно соединение; при обрыве — переподключение с растущей паузой (2, 4, 8 … до 30 секунд)
+  function open(first) {
+    return new Promise((res, rej) => {
+      let settled = false;
+      const settle = err => {
+        if (settled) return;
+        settled = true;
+        if (err) rej(err);
+        else res(clientStatus());
+      };
+      // localtunnel просит заголовок, чтобы пропустить свою страницу-напоминание
+      const ws = new WebSocket(C.url, {
+        headers: { 'bypass-tunnel-reminder': '1' },
+        maxPayload: 64 * 1024 * 1024,
+        handshakeTimeout: 15000,
+      });
+      C.ws = ws;
+      C.seen = Date.now();
+      ws.on('open', () => X.send(ws, { t: 'hello', v: X.VER, z: 1, cp: 1, pw: C.pw, name: C.name, color: C.color, key: C.key }));
+      ws.on('ping', () => (C.seen = Date.now()));
+      ws.on('message', (raw, isBin) => {
+        C.seen = Date.now();
+        let m;
+        try {
+          m = JSON.parse(textOf(ws, raw, isBin));
+        } catch (e) {
+          return;
+        }
+        m = cpIn(ws, m, q => X.send(ws, q));
+        if (!m) return;
+        if (CHAR_MSG.includes(m.t) && m.c) noExtImg(m.c);
+        if (m.t === 'cpfull') {
+          const r = cpFull(ws, m);
+          return r && X.send(ws, r);
+        }
+        onClientMsg(m, ws, settle);
+      });
+      ws.on('close', () => {
+        if (C.ws !== ws) return settle(new Error('Соединение закрыто'));
+        C.ws = null;
+        C.inflight = false;
+        // запросы к ведущему без ответа ждут переподключения (уйдут снова); если переподключаться не будем — отказ
+        if (!C.want) {
+          for (const w of waiting.values()) {
+            clearTimeout(w.t);
+            w.rej(new Error('Связь с ведущим закрыта'));
+          }
+          waiting.clear();
+        }
+        if (!settled) {
+          settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
+          // первое подключение не удалось — повторять не нужно
+          if (first) C.want = false;
+        }
+        if (!C.want) {
+          C.state = '';
+          return X.ev('client', { status: clientStatus() });
+        }
+        C.state = 'нет связи';
+        X.ev('client', { status: clientStatus() });
+        // пауза растет вдвое (1, 2, 4 … 30 с) и чуть дрожит: игроки после обрыва ведущего не бьются о него все сразу
+        const ms = Math.min(30000, 1000 * 2 ** C.retry++) + Math.floor(Math.random() * 800);
+        clearTimeout(C.timer);
+        C.timer = setTimeout(() => C.want && open(false).catch(() => {}), ms);
+      });
+      ws.on('error', e => {
+        if (!settled && first)
+          settle(
+            new Error('Не удалось подключиться: ' + (e.code === 'ECONNREFUSED' ? 'ведущий не запустил игру или адрес неверный' : e.message))
+          );
+      });
+    });
+  }
+  function clientConnect(o = {}) {
+    clientLeave(true);
+    const a = norm(o.url);
+    Object.assign(C, {
+      url: a.ws,
+      http: a.http,
+      name: String(o.name || 'Игрок'),
+      color: X.colorOk(o.color),
+      pw: String(o.pw || ''),
+      state: 'подключение',
+      want: true,
+      retry: 0,
+    });
+    Object.assign(C, {
+      charId: '',
+      rev: 0,
+      pending: null,
+      sent: null,
+      inflight: false,
+      last: null,
+      big: {},
+      players: null,
+      perms: null,
+      party: null,
+    });
+    // ключ приложения: один на запуск (по нему ведущий узнает переподключение и того, кого отключил)
+    C.key = C.key || crypto.randomBytes(12).toString('hex');
+    C.autoWin = true;
+    // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
+    clearInterval(C.beat);
+    C.beat = setInterval(() => {
+      // раз в минуту — сверка версии своего персонажа с ведущим (на случай потерянной рассылки)
+      if (C.ws && C.state === 'в игре' && C.charId && !C.inflight && !C.pending && Date.now() - (C.chk || 0) > 60000) {
+        C.chk = Date.now();
+        X.send(C.ws, { t: 'rev', id: C.charId, rev: C.rev });
+      }
+      if (C.ws && Date.now() - C.seen > 45000)
+        try {
+          C.ws.terminate();
+        } catch (e) {
+          /* уже закрыто */
+        }
+    }, 5000);
+    return open(true);
+  }
+  function clientLeave(quiet) {
+    C.want = false;
+    // штатный выход: ведущий узнает, что игрок ушел сам, а не потерял связь
+    if (C.ws && C.state === 'в игре') X.send(C.ws, { t: 'leave' });
+    for (const w of waiting.values()) {
+      clearTimeout(w.t);
+      w.rej(new Error('Связь с ведущим закрыта'));
+    }
+    waiting.clear();
+    clearTimeout(C.timer);
+    clearInterval(C.beat);
+    if (C.ws) {
+      try {
+        C.ws.close();
+      } catch (e) {
+        /* уже закрыто */
+      }
+    }
+    C.ws = null;
+    C.charId = '';
+    C.state = '';
+    C.pending = C.sent = null;
+    C.inflight = false;
+    if (!quiet) X.ev('client', { status: clientStatus() });
+    return clientStatus();
+  }
+  // окно игроков у игрока: при открытии — стол целиком из запомненного
+  function playerWinReady(pw) {
+    if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
+  }
+  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady };
+}
+module.exports = { makeClient };

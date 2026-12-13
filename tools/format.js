@@ -6,7 +6,7 @@ const run = c => execSync(c, { cwd: require('path').join(__dirname, '..'), encod
 if (process.argv.includes('--check')) {
   let bad = '';
   try {
-    run('npx prettier --check "app/*.js" main.js preload.js "tools/**/*.js"');
+    run('npx prettier --check "app/*.js" main.js "main-*.js" "net-*.js" preload.js "tools/**/*.js"');
   } catch (e) {
     bad = 'форматтер';
   }
@@ -15,7 +15,7 @@ if (process.argv.includes('--check')) {
   process.exit(bad ? 1 : 0);
 }
 for (let i = 1; i <= 10; i++) {
-  run('npx prettier --write "app/*.js" main.js preload.js "tools/**/*.js"');
+  run('npx prettier --write "app/*.js" main.js "main-*.js" "net-*.js" preload.js "tools/**/*.js"');
   const out = run('node tools/markup-indent.js');
   if (/строк разметки: 0 /.test(out)) {
     console.log('формат: готово, кругов', i);
