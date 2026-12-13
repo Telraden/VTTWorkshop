@@ -123,17 +123,23 @@ function makeGInv(X) {
     const live = e => !e.destroyed && !e.disabled && Inv.carried(L, e, 'equipped') && !e.stored,
       worn = e => live(e) && !Inv.isAtt(L, e) && Inv.worn(L, e),
       atHand = e => live(e) && !Inv.isAtt(L, e) && !Inv.inBox(L, e);
-    // что в каком слоте: оружие в руках — по порядку в инвентаре (первое — правая рука, щит или второе — левая)
+    // что в каком слоте. Руки: отметка вещи hand ('r' — правая, 'l' — левая; ставят слоты рук, решение автора 13.12.2026);
+    // без отметки (прежние персонажи, «надето» в обычном листе) — по порядку в инвентаре: щит — в левую, оружие — в свободную
     const fill = () => {
       const all = L.filter(e => !Inv.isAtt(L, e)),
         wornW = all.filter(e => worn(e) && isWeap(e) && !isBox(e)),
-        shield = all.filter(e => worn(e) && isShield(e)),
-        melee = wornW.filter(e => !isShield(e) && !isRanged(e)),
+        inH = all.filter(e => worn(e) && !isBox(e) && (isShield(e) || (isWeap(e) && !isRanged(e)))),
         rng = wornW.filter(e => isRanged(e) && !isShield(e)),
         rings = all.filter(e => worn(e) && isRing(e)),
         m = {};
-      m.rh = melee.slice(0, 1);
-      m.lh = shield.length ? shield.slice(0, 1) : melee.slice(1, 2);
+      let rh = inH.find(e => e.hand === 'r' && !isShield(e)),
+        lh = inH.find(e => e.hand === 'l' && e !== rh);
+      const free = () => inH.filter(e => e !== rh && e !== lh && e.hand !== 'r' && e.hand !== 'l');
+      if (!lh) lh = free().find(isShield);
+      if (!rh) rh = free().find(e => !isShield(e));
+      if (!lh) lh = free()[0];
+      m.rh = rh ? [rh] : [];
+      m.lh = lh ? [lh] : [];
       m.rng = rng.slice(0, 1);
       m.ammo = all.filter(e => atHand(e) && (isAmmo(e) || isQuiver(e)));
       m.neck = all.filter(e => worn(e) && isNeck(e));
@@ -145,7 +151,7 @@ function makeGInv(X) {
       m.belt = all.filter(e => atHand(e) && isCons(e));
       m.bags = all.filter(e => isBox(e) && !Inv.inBox(L, e) && !isQuiver(e) && e.equipped !== false);
       // в руках сверх слотов (третий меч): видно подсказкой у рук
-      m.more = [...melee.slice(shield.length ? 1 : 2), ...rng.slice(1)];
+      m.more = [...inH.filter(e => e !== rh && e !== lh), ...rng.slice(1)];
       return m;
     };
     const fits = (s, e) => {
@@ -193,9 +199,12 @@ function makeGInv(X) {
       case 'off':
       case 'rng':
       case 'ring':
-        cur.forEach(y => (y.worn = false));
+        cur.forEach(y => ((y.worn = false), delete y.hand));
         Wear.takeOut(L, e);
         e.worn = true;
+        // рука — у вещи: остается там, куда положили (сохраняется, уходит по сети и в GCS — third_party.vtt.hand)
+        if (s.kind === 'melee') e.hand = 'r';
+        else if (s.kind === 'off') e.hand = 'l';
         break;
       case 'armor':
         Wear.wear(G, L, e);
@@ -244,6 +253,7 @@ function makeGInv(X) {
       return true;
     }
     e.worn = false;
+    delete e.hand;
     toast('Снято: ' + K.nm(e));
     return true;
   }

@@ -170,6 +170,38 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.dragAndDrop(`[data-wvslot="rh"] [data-wvi="${iSw}"]`, '.wv-blk[data-wvzone="self"]');
   await p.waitForTimeout(600);
   ok('из слота обратно в сетку — снято', (await load()).data.equip[iSw].worn === false);
+  // отметка руки (решение автора 13.12.2026): меч в левую руку при пустой правой остается в левой
+  await p.dragAndDrop(`[data-wvslot="lh"] [data-wvi="${iSh}"]`, '.wv-blk[data-wvzone="self"]');
+  await p.waitForTimeout(600);
+  await p.dragAndDrop(`.wv-inv [data-wvi="${iSw}"]`, '[data-wvslot="lh"]');
+  await p.waitForTimeout(600);
+  c = await load();
+  ok(
+    'меч в левую руку: остается в левой, правая пустая, отметка hand = l',
+    c.data.equip[iSw].hand === 'l' && (await p.$(`[data-wvslot="lh"] [data-wvi="${iSw}"]`)) && !(await p.$('[data-wvslot="rh"].on'))
+  );
+  ok('снятый щит — без отметки руки', c.data.equip[iSh].worn === false && !c.data.equip[iSh].hand);
+  await open();
+  ok('отметка руки переживает повторное открытие листа', await p.$(`[data-wvslot="lh"] [data-wvi="${iSw}"]`));
+  const gcs = await p.evaluate(async cc => {
+    const S = await Sys.get('avpp'),
+      j = await GURPS4.toGCS(S, cc),
+      e = j.equipment.find(x => /Палаш|Broadsword/.test(x.description || '')),
+      back = GURPS4.fromGCS(S, JSON.parse(JSON.stringify(j)));
+    return { tp: e && e.third_party, hand: (back.data.equip.find(x => /Палаш|Broadsword/.test(x.name)) || {}).hand };
+  }, c);
+  ok(
+    'GCS: рука пишется в third_party.vtt.hand и читается обратно',
+    gcs.tp && gcs.tp.vtt && gcs.tp.vtt.hand === 'l' && gcs.hand === 'l',
+    JSON.stringify(gcs)
+  );
+  // меч из левой в правую — отметка r
+  await p.dragAndDrop(`[data-wvslot="lh"] [data-wvi="${iSw}"]`, '[data-wvslot="rh"]');
+  await p.waitForTimeout(600);
+  ok(
+    'меч из левой в правую: hand = r',
+    (await load()).data.equip[iSw].hand === 'r' && (await p.$(`[data-wvslot="rh"] [data-wvi="${iSw}"]`))
+  );
   // двойной щелчок по зелью — на пояс; зелье из рюкзака выходит из него
   const iPot = idx(/^Лечебное зелье/);
   await p.dblclick(`.wv-inv [data-wvi="${iPot}"]`);
@@ -277,7 +309,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   ok('выбор «Обычный» снят у персонажа', !c.view && c.lastTab !== '__inv');
   ok(
     'надетое из вида «Инвентарь» видно в обычном листе (кукла брони)',
-    c.data.equip[iArm].worn === true && c.data.equip[iSh].worn === true
+    c.data.equip[iArm].worn === true && c.data.equip[iSw].worn === true
   );
 
   // GURPS: тот же вид, манекен человека (пол не указан — мужской)
