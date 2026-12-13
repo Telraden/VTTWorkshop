@@ -102,6 +102,28 @@
   --lk-plate-1: var(--pan);
   --lk-plate-2: var(--pan);
 }
+/* тема листа другой яркости, чем приложение (светлое приложение и темный лист — и наоборот): акцент и тона кнопок
+   в листе — из темы листа, иначе текст цвета акцента приложения ложится на панель листа без контраста */
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main,
+:root:not([data-theme='light']):not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet='light'] main {
+  --c-turquoise: var(--sh-accent);
+  --c-turquoise-strong: var(--sh-accent);
+  --c-turquoise-tint: color-mix(in srgb, var(--sh-accent) 12%, transparent);
+  --c-on-accent: var(--sh-on-accent);
+  --c-focus: var(--sh-accent);
+  --c-crimson: var(--sh-danger);
+  --c-success: var(--sh-success);
+}
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet]:not([data-sheet='light']):not([data-sheet^='diary-']) main {
+  --lk-ac-deep: color-mix(in srgb, var(--sh-accent) 32%, black);
+  --lk-on-ac-c: color-mix(in srgb, var(--sh-accent) 18%, white);
+  --lk-tonal: color-mix(in srgb, var(--sh-accent) 15%, var(--sh-panel-2));
+}
+:root:not([data-theme='light']):not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet='light'] main {
+  --lk-ac-deep: var(--sh-accent);
+  --lk-on-ac-c: white;
+  --lk-tonal: color-mix(in srgb, var(--sh-accent) 14%, white);
+}
 /* фон приложения: ровный цвет вместо холодной картины; у «Кованого» — легкий свет акцента сверху */
 :root:not(.ui-own-bg):not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat:not(.has-bg):not(.f-shbg) {
   background-image: none;
