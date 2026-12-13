@@ -240,18 +240,47 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.keyboard.press('Escape');
   await p.waitForTimeout(300);
 
-  // ---------- цвет ----------
-  await p.evaluate(() => VTT.Qol.set('menuColor', 'gold'));
+  // ---------- цвет: акцент оформления (window.uiLook), золото по умолчанию ----------
   await p.evaluate(() => VTT.MainMenu.open());
   await p.waitForSelector('#mainMenu');
   const col = await p.evaluate(() => [document.body.dataset.mnuc, getComputedStyle(document.querySelector('.mnu-sec.on')).borderTopColor]);
-  ok('«Цвет меню: золото» — золотая рамка выбранного', col[0] === 'gold' && col[1] === 'rgb(201, 165, 90)', col.join(' '));
+  ok('акцент по умолчанию — золото: золотая рамка выбранного', col[0] === 'gold' && col[1] === 'rgb(201, 165, 90)', col.join(' '));
   await p.screenshot({ path: path.join(SHOTS, 'menu-1440-dark-gold.png') });
   await p.keyboard.press('Escape');
-  await p.evaluate(() => VTT.Qol.set('menuColor', 'teal'));
   await p.evaluate(() => VTT.go('about'));
   await p.waitForTimeout(600);
-  ok('в настройках есть «Цвет меню»', await p.$('select[data-qset="menuColor"]'));
+  const accRow = await p.evaluate(() => ({
+    acc: !!document.querySelector('select[data-qacc]'),
+    old: !!document.querySelector('select[data-qset="menuColor"]'),
+    txt: [...document.querySelectorAll('label.f')].some(l => /Цвет меню/.test(l.textContent)),
+  }));
+  ok('в настройках одна строка «Акцент», «Цвета меню» нет', accRow.acc && !accRow.old && !accRow.txt, JSON.stringify(accRow));
+  await p.selectOption('select[data-qacc]', 'teal');
+  await p.evaluate(() => VTT.MainMenu.open());
+  await p.waitForSelector('#mainMenu');
+  const col2 = await p.evaluate(() => [
+    window.uiLook.getAcc(),
+    document.body.dataset.mnuc || '',
+    document.body.classList.contains('acc-teal'),
+  ]);
+  ok('«Акцент: бирюза» — меню и оформление бирюзовые', col2[0] === 'teal' && col2[1] === '' && col2[2], col2.join(','));
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => window.uiLook.setAcc('gold'));
+  ok('смена акцента из модуля оформления доходит до меню', await p.evaluate(() => document.body.dataset.mnuc === 'gold'));
+  const caps = await p.evaluate(() => {
+    VTT.MainMenu.open();
+    return new Promise(r =>
+      setTimeout(() => {
+        const e = document.querySelector('#mainMenu .mnu-sec');
+        const st = getComputedStyle(e);
+        r([st.textTransform, st.letterSpacing].join('|'));
+      }, 300)
+    );
+  });
+  ok('подписи разделов — обычным регистром, без разрядки', /^none\|(normal|0px)$/.test(caps), caps);
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => VTT.go('about'));
+  await p.waitForTimeout(600);
 
   // вид оформления — из модуля оформления (window.uiLook), если он загружен
   const look = await p.evaluate(() => {

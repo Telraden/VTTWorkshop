@@ -55,7 +55,8 @@ const DEF = {
   restAsk: true,
   rulesMode: 'soft',
   // цвет выбранного раздела общего меню (app-menu.js): бирюза темы или золото, как в «Ведьмаке 3» (решение автора 13.12.2026)
-  menuColor: 'teal',
+  // без модуля оформления (ui-look.js) и в «Старом интерфейсе»; иначе цвет — акцент оформления (vtt:lookAcc)
+  menuColor: 'gold',
   // вид меню (app-menu.js, решения автора 13.12.2026): 'bar' — «А», постоянная полоса разделов вместо шапки (по умолчанию),
   // 'tab' — «Б», меню поверх экрана по Tab и кнопке «Меню». Меню поверх экрана по Tab открывается и при «А»
   uiMode: 'bar',
@@ -100,7 +101,9 @@ function apply() {
   else delete document.body.dataset.tex;
   document.body.classList.toggle('old-ui', !!Q.oldUi);
   document.body.classList.toggle('ui-bar', !Q.oldUi && Q.uiMode !== 'tab');
-  if (Q.menuColor === 'gold') document.body.dataset.mnuc = 'gold';
+  // цвет меню и полосы — акцент оформления (window.uiLook, золото по умолчанию); без модуля оформления — прежний «Цвет меню»
+  const acc = !Q.oldUi && window.uiLook && window.uiLook.getAcc ? window.uiLook.getAcc() : Q.menuColor;
+  if (acc === 'gold') document.body.dataset.mnuc = 'gold';
   else delete document.body.dataset.mnuc;
   de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
   document.body.classList.toggle('qol-sheet-z', clamp(Q.sheetText, 80, 140) !== 100);
@@ -146,6 +149,21 @@ if (typeof matchMedia === 'function') {
   if (mq.addEventListener) mq.addEventListener('change', apply);
 }
 // ---------- разметка настроек ----------
+// акцент: цвет выбранного в меню и полосе, у главной кнопки и выделения — одна настройка модуля оформления (uiLook.setAcc);
+// без модуля — прежний «Цвет меню» (Qol menuColor)
+function accHtml() {
+  const L = window.uiLook,
+    look = !Q.oldUi && L && L.setAcc,
+    cur = look ? L.getAcc() : Q.menuColor || 'gold';
+  return `<label class="f" title="Цвет выбранного раздела в меню и полосе разделов, главных кнопок и выделения">Акцент<select ${
+    look ? 'data-qacc="1"' : 'data-qset="menuColor"'
+  }>${[
+    ['gold', 'Золото'],
+    ['teal', 'Бирюза'],
+  ]
+    .map(([v, n]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${n}</option>`)
+    .join('')}</select></label>`;
+}
 // «Вид оформления» — только когда модуль оформления (app/ui-look.js) загружен; детали — только у «Кованого»
 function lookHtml() {
   const L = window.uiLook;
@@ -269,12 +287,7 @@ function settingsHtml() {
       .join('')}</select></label>` +
     chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню: вид меню не действует') +
     lookHtml() +
-    `<label class="f" title="Цвет выбранного раздела в общем меню (Tab) и на главной">Цвет меню<select data-qset="menuColor">${[
-      ['teal', 'Бирюза'],
-      ['gold', 'Золото'],
-    ]
-      .map(([v, n]) => `<option value="${v}"${(Q.menuColor || 'teal') === v ? ' selected' : ''}>${n}</option>`)
-      .join('')}</select></label>` +
+    accHtml() +
     '<h3>Ход в бою</h3>' +
     turnHtml() +
     '<h3>Автокопии</h3><div id="qolBak"><p class="muted small">Загрузка списка…</p></div>' +
@@ -325,7 +338,13 @@ document.addEventListener('change', e => {
     const d = document.querySelector('[data-qlookdeco]');
     if (d) d.disabled = L.get() !== 'forged';
   } else if (t.dataset.qlookdeco) L.setDeco(t.checked);
+  else if (t.dataset.qacc) {
+    L.setAcc(t.value);
+    apply();
+  }
 });
+// акцент сменили не из настроек (модуль оформления шлет событие ui-look) — меню и полоса берут новый цвет
+document.addEventListener('ui-look', () => apply());
 document.addEventListener('change', e => e.target.dataset && e.target.dataset.qset && onField(e.target, true));
 document.addEventListener(
   'click',
