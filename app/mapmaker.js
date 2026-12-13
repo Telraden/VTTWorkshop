@@ -5084,15 +5084,28 @@ const Maps = (() => {
     }
   }
   async function toTableNow() {
+    // недописанное сохранение стола — сначала на диск: иначе оно записалось бы позже и стерло новую сцену
+    if (G$.Table && G$.Table.flush) await G$.Table.flush();
     const S = (await Parts.load('table', 'scenes')) || { scenes: [], active: null },
       sc = await buildScene();
+    // сцена — в кампании, открытой на столе: стол с кампанией показывает только ее сцены, и новая карта на него не попадала
+    // (стол уже открывали — его текущая кампания, она может быть еще не записана; иначе — записанная)
+    let live;
+    try {
+      live = G$.Table && G$.Table.now && G$.Table.now().store;
+    } catch (e) {
+      live = null;
+    }
+    sc.camp = (live ? live.camp : S.camp) || '';
+    // карта — сразу файлом (vttimg://), как у стола (table.js bigToFile): в данных сцены короткая ссылка
+    if (window.api && window.api.imgExt) sc.map = await window.api.imgExt(sc.map).catch(() => sc.map);
     S.scenes.push(sc);
     S.active = sc.id;
     await Parts.save('table', 'scenes', S);
     toast(
       `На столе новая сцена «${sc.name}»${sc.walls.length ? `: стен ${sc.walls.filter(w => !w.door).length}, дверей ${sc.walls.filter(w => w.door).length}` : ''}`
     );
-    if (G$.go) G$.go('table');
+    if (G$.go) G$.go('table', { tableCamp: sc.camp });
   }
   async function buildScene() {
     const TCELL = 70,

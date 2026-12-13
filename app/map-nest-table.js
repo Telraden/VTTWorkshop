@@ -33,10 +33,13 @@ async function go(id, focus) {
   if (busy) return;
   busy = true;
   try {
-    let sc = TS.store.scenes.find(s => s.mapId === id);
+    // сцена карты — в кампании текущей сцены: из другой кампании стол ушел бы при следующем открытии
+    const camp = (TS.sc && TS.sc.camp) || '';
+    let sc = TS.store.scenes.find(s => s.mapId === id && (s.camp || '') === camp);
     if (!sc) {
       sc = await G$.Maps.sceneOf(id);
       if (!sc) return toast('Карта не найдена', 'bad');
+      sc.camp = camp;
       TS.store.scenes.push(sc);
     }
     cur.t = 0;
