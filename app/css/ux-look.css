@@ -1,0 +1,781 @@
+/* VTT Workshop © Sardor Isakhodjaev.
+   НОВЫЙ ВИД КНОПОК И ОКОН (14.12.2026; решение автора — три вида с выбором в Настройках).
+   Макет и правила — notes/design-variants/variants.html и design-variants.md. Классы ставит ui-look.js:
+   body.look-quiet «Тихий» (А), body.look-soft «Мягкий» (Б), body.look-forged «Кованый» (В, по умолчанию),
+   body.deco — детали «Кованого», body.acc-teal — бирюза вместо золота. Цвета — assets/tokens/look.css.
+   Все правила — только при новом виде и без «Старого интерфейса» (body.old-ui) и без вида «Дневник» (html[data-skin]):
+   там остается прежнее оформление style.css. Блок «МАТЕРИАЛ» и «ДВОЙНОЕ СТЕКЛО» style.css не удалены, а выключены здесь:
+   переменные стекла и второго контура обнулены, рамка одна и четкая (--ln-box), кнопки в покое плоские. */
+
+/* ---------- токены вида: радиусы, высота, шрифты, тени, скорость ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) {
+  --lk-dur: 140ms;
+  --lk-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --lk-sh-box: 0 0 0 transparent;
+  --lk-sh-pop: 0 12px 32px rgba(0, 0, 0, 0.38);
+  --lk-ac-deep: color-mix(in srgb, var(--c-turquoise) 32%, black);
+  --lk-on-ac-c: color-mix(in srgb, var(--c-turquoise) 18%, white);
+  --lk-tonal: color-mix(in srgb, var(--c-turquoise) 15%, var(--c-panel-2));
+}
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) {
+  --lk-sh-pop: 0 12px 32px rgba(40, 30, 10, 0.14);
+  --lk-ac-deep: var(--c-turquoise);
+  --lk-on-ac-c: white;
+  --lk-tonal: color-mix(in srgb, var(--c-turquoise) 14%, white);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) {
+  --lk-dur: 120ms;
+  --r-xs: 3px; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 12px; --r: 10px;
+  --lk-r-ctl: 6px; --lk-r-card: 8px; --lk-r-box: 10px; --lk-r-pop: 8px; --lk-r-dlg: 10px;
+  --ctl-h: 34px;
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) {
+  --lk-dur: 160ms;
+  --r-xs: 6px; --r-sm: 12px; --r-md: 14px; --r-lg: 20px; --r-xl: 24px; --r: 20px;
+  --lk-r-ctl: 12px; --lk-r-card: 16px; --lk-r-box: 20px; --lk-r-pop: 14px; --lk-r-dlg: 24px;
+  --ctl-h: 40px;
+  --lk-sh-box: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --lk-sh-2: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.32);
+  --lk-sh-pop: 0 8px 24px rgba(0, 0, 0, 0.35), 0 32px 64px rgba(0, 0, 0, 0.4);
+}
+:root[data-theme='light']:not([data-skin]) body.look-soft:not(.old-ui) {
+  --lk-sh-box: 0 1px 2px rgba(40, 30, 10, 0.08), 0 4px 12px rgba(40, 30, 10, 0.06);
+  --lk-sh-2: 0 2px 6px rgba(40, 30, 10, 0.08), 0 12px 32px rgba(40, 30, 10, 0.1);
+  --lk-sh-pop: 0 8px 24px rgba(40, 30, 10, 0.12), 0 32px 64px rgba(40, 30, 10, 0.16);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) {
+  --lk-dur: 140ms;
+  --r-xs: 1px; --r-sm: 2px; --r-md: 2px; --r-lg: 2px; --r-xl: 2px; --r: 2px;
+  --lk-r-ctl: 2px; --lk-r-card: 2px; --lk-r-box: 2px; --lk-r-pop: 2px; --lk-r-dlg: 2px;
+  --ctl-h: 36px;
+  --lk-sh-box: 0 6px 20px rgba(0, 0, 0, 0.3);
+  --lk-sh-pop: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --lk-plate: linear-gradient(180deg, var(--lk-plate-1), var(--lk-plate-2));
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui) {
+  --lk-sh-box: 0 6px 18px rgba(40, 30, 10, 0.1);
+  --lk-sh-pop: 0 12px 28px rgba(40, 30, 10, 0.14);
+}
+/* шрифты вида — если в Настройках не выбран свой шрифт (html.ui-fmine) */
+:root:not(.ui-fmine):not([data-skin]) body.look-quiet:not(.old-ui) {
+  --font-ui: 'Inter', 'Segoe UI', system-ui, sans-serif; --f-ui: var(--font-ui); --font: var(--font-ui);
+  --font-display: var(--font-ui); --serif: var(--font-ui); --font-body: var(--font-ui); --body: var(--font-ui);
+}
+:root:not(.ui-fmine):not([data-skin]) body.look-soft:not(.old-ui) {
+  --font-ui: 'Roboto', 'Segoe UI', system-ui, sans-serif; --f-ui: var(--font-ui); --font: var(--font-ui);
+  --font-display: var(--font-ui); --serif: var(--font-ui); --font-body: var(--font-ui); --body: var(--font-ui);
+}
+:root:not(.ui-fmine):not([data-skin]) body.look-forged:not(.old-ui) {
+  --font-ui: 'Inter', 'Segoe UI', system-ui, sans-serif; --f-ui: var(--font-ui); --font: var(--font-ui);
+  --font-display: 'Cormorant Unicase', Georgia, serif; --serif: var(--font-display);
+  --font-body: var(--font-ui); --body: var(--font-ui); --lk-font-name: 'Alegreya', Georgia, serif;
+}
+
+/* ---------- без второго контура, глянца и размытия: стекло → плотная панель с одной рамкой ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat[data-sheet] main {
+  --glass: var(--pan);
+  --glass-2: var(--pan2);
+  --glass-float: var(--pan);
+  --pane-2: transparent;
+  --pane-2-edge: transparent;
+  --double-1: 0 0 0 transparent;
+  --double-2: 0 0 0 transparent;
+  --glass-reflect: none;
+  --tex-grain: none;
+  --glass-edge: 0 0 0 transparent;
+  --glass-line: var(--ln-box);
+  --glass-line-top: var(--ln-box);
+  --glass-blur: none;
+  --mat-drop-1: var(--lk-sh-box);
+  --mat-drop-2: var(--lk-sh-box);
+  --mat-drop-3: var(--lk-sh-pop);
+  --mat-recess: 0 0 0 transparent;
+  --shadow-inset: 0 0 0 transparent;
+}
+/* лист с темой: рамка и пластина — из цветов листа (на body и в листе: тема листа бывает темной при светлом приложении и наоборот) */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet],
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet] main,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui)[data-sheet] .has-sheet-bg {
+  --lk-paper: var(--pan);
+  --ln-box: color-mix(in srgb, var(--ln) 50%, var(--ln2));
+  --lk-plate-1: var(--pan);
+  --lk-plate-2: var(--pan);
+}
+/* фон приложения: ровный цвет вместо холодной картины; у «Кованого» — легкий свет акцента сверху */
+:root:not(.ui-own-bg):not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat:not(.has-bg):not(.f-shbg) {
+  background-image: none;
+  background-attachment: scroll;
+}
+:root:not(.ui-own-bg):not([data-skin]) body.look-forged:not(.old-ui).mat:not(.has-bg):not(.f-shbg) {
+  background-image: radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--c-turquoise) 7%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+/* текст без тени, кромок и бликов */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side, .card, .citem),
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.blk, .home > section) > h2 {
+  text-shadow: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat[data-sheet] main :is(.blk, .home > section) > h2,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat[data-sheet] main .blk {
+  text-shadow: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.top, .tb-l, .tb-side, .srail, .tb-sub, .tb-note, .jpage, .lr-tile)::before {
+  backdrop-filter: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.cp-side, .ch-side, .tray, .qwin, .dice, .rt-side) {
+  backdrop-filter: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.btn, .tb-ib, .hot-s, .chs-list button) .i {
+  filter: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.stat, .attr, .g-at, .p2-at, .d-at) {
+  background-image: none;
+  box-shadow: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .tb-ib {
+  background-image: none;
+  border-top-color: var(--ln2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat ::-webkit-scrollbar-thumb {
+  background-image: none;
+  box-shadow: none;
+}
+
+/* ---------- блоки и карточки: одна четкая рамка ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.blk, .home > section, .jpage, .mm-blk, .mm-card, .lr-tile, .tb-note) {
+  border: 1px solid var(--ln-box);
+  border-radius: var(--lk-r-box);
+  box-shadow: var(--lk-sh-box);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat:not([data-tex]) :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
+  background-image: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.blk, .home > section, .card) :is(.blk, .card) {
+  box-shadow: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.card, .citem) {
+  border: 1px solid var(--ln-box);
+  border-radius: var(--lk-r-card);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .citem {
+  transition: background-color var(--lk-dur) var(--lk-ease), border-color var(--lk-dur) var(--lk-ease), box-shadow var(--lk-dur) var(--lk-ease);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .citem .ava {
+  border: 0;
+  border-radius: var(--lk-r-ctl);
+  background: var(--pan3);
+  color: var(--mu);
+}
+/* заголовки блоков и окон: без свечения и холодной линии-скола */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.mdl-b > h2, .ch-side h2, .cp-side h2, .blk > h2, .home > section > h2) {
+  background-image: none;
+  letter-spacing: 0;
+}
+@media (min-resolution: 1.5dppx) {
+  :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.blk, .mdl-b, .ch-side, .cp-side, .tray, .qwin, .card) {
+    border-width: 1px;
+  }
+}
+
+/* ---------- окна, меню, всплывающие, сообщения ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.mdl-b, .tray, .dice, .qwin, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side, .h-menu) {
+  border: 1px solid var(--ln2);
+  border-radius: var(--lk-r-pop);
+  box-shadow: var(--lk-sh-pop);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+  background-color: var(--pan);
+  border-color: var(--ln2);
+  box-shadow: var(--lk-sh-pop);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat:not([data-tex]) :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+  background-image: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.ch-side, .cp-side) {
+  box-shadow: var(--lk-sh-box);
+}
+/* модальное окно: вместо рисованной холодной рамки — одна линия; заголовок без плашки */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .mdl-b,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .mdl-b {
+  border: 1px solid var(--ln2);
+  border-image: none;
+  border-radius: var(--lk-r-dlg);
+  padding: 1.25rem 1.35rem;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .mdl-b.pop,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .mdl-b.pop {
+  padding: 0.8rem 0.95rem 0.9rem;
+  border-radius: var(--lk-r-pop);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .mdl-b > h2,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .mdl-b > h2 {
+  border: 0;
+  border-image: none;
+  background: none;
+  height: auto;
+  line-height: 1.25;
+  font-size: 1.15rem;
+  padding: 0 2.2rem 0 0;
+  margin: 0 0 0.75rem;
+  white-space: normal;
+  overflow: visible;
+  color: var(--title, var(--tx));
+  text-shadow: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .mdl-b > .mdl-x,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .mdl-b > .mdl-x {
+  top: 0.75rem;
+  right: 0.75rem;
+  transform: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.tab-menu, .ted-ctx, .h-menu) button {
+  border-radius: calc(var(--lk-r-pop) - 3px);
+  transition: background-color var(--lk-dur) var(--lk-ease), color var(--lk-dur) var(--lk-ease);
+}
+
+/* ---------- кнопки: в покое плоские; наведение выделяет; нажатие вдавливает и дает объем ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .btn,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn:not(.ghost):not(.x),
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn.ghost {
+  background-image: none;
+  text-shadow: none;
+  border-radius: var(--lk-r-ctl);
+  transition: background-color var(--lk-dur) var(--lk-ease), border-color var(--lk-dur) var(--lk-ease), color var(--lk-dur) var(--lk-ease),
+    box-shadow var(--lk-dur) var(--lk-ease), transform var(--lk-dur) var(--lk-ease);
+}
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn:not(.ghost):not(.x),
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn.ghost,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat[data-sheet] main .btn:not(.ghost):not(.x),
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat[data-sheet] main .btn.ghost {
+  background-image: none;
+  box-shadow: none;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .btn:focus-visible,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.x, .stab, .ctab, .seg button, [role='tab'], .tb-ib):focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .btn:not(.on),
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn:not(.ghost):not(.x):not(.on),
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn.ghost:not(.on) {
+  box-shadow: none;
+}
+/* выбранная (переключатель) — акцент рамкой и бледной заливкой, как прежде */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .btn.ghost.on,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn.ghost.on {
+  background: color-mix(in srgb, var(--ac) 14%, var(--pan2));
+  border-color: var(--ac);
+  color: var(--ac);
+  box-shadow: inset 0 0 0 1px var(--ac);
+}
+/* выключенная — серая и не откликается */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .btn:disabled,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn:not(.ghost):not(.x):disabled,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .btn.ghost:disabled {
+  opacity: 1;
+  background: var(--pan);
+  border-color: var(--ln);
+  color: var(--mu2);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .btn.danger:not(:disabled) {
+  background: var(--c-crimson-fill);
+  border-color: var(--c-crimson-fill);
+  color: white;
+}
+
+/* А «Тихий»: главная — заливка акцентом, обычная (ghost) — рамка, опасная — красная */
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn:where(:not(.ghost, .danger, .on)) {
+  background: var(--c-turquoise);
+  border-color: var(--c-turquoise);
+  color: var(--c-on-accent);
+  font-weight: 600;
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn.ghost:not(.on) {
+  background: transparent;
+  border-color: var(--ln2);
+  color: var(--tx);
+  font-weight: 500;
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui).mat .btn:not(.ghost):not(.x):not(.danger):not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn:not(.ghost):not(.danger):not(:disabled):hover:not(.on) {
+  background: var(--c-turquoise-strong);
+  border-color: var(--c-turquoise-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-turquoise) 22%, transparent);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui).mat .btn.ghost:not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn.ghost:not(:disabled):hover:not(.on) {
+  background: var(--pan2);
+  border-color: var(--tx);
+  color: var(--tx);
+  box-shadow: none;
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui).mat .btn.danger:not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn.danger:not(:disabled):hover:not(.on) {
+  background: var(--c-crimson-fill);
+  border-color: var(--c-crimson-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-crimson) 25%, transparent);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui).mat .btn:not(:disabled):active:not(.on),
+:root:not([data-skin]) body.look-quiet:not(.old-ui).mat .btn.ghost:not(:disabled):active:not(.on),
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn:not(:disabled):active:not(.on) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .btn:not(.ghost):not(.danger):not(:disabled):active:not(.on) {
+  background: color-mix(in srgb, var(--c-turquoise) 85%, black);
+}
+
+/* Б «Мягкий»: главная — заливка с мягким свечением, обычная — бледная тональная без рамки, подъем при наведении */
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn:where(:not(.ghost, .danger, .on)) {
+  background: var(--c-turquoise);
+  border-color: transparent;
+  color: var(--c-on-accent);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px color-mix(in srgb, var(--c-turquoise) 28%, transparent);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn:not(.ghost):not(.x):not(.danger):not(:disabled):not(.on) {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px color-mix(in srgb, var(--c-turquoise) 28%, transparent);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn.ghost:not(.on) {
+  background: var(--lk-tonal);
+  border-color: transparent;
+  color: var(--tx);
+  font-weight: 500;
+}
+:root[data-theme='light']:not([data-skin]) body.look-soft:not(.old-ui) .btn.ghost:not(.on) {
+  color: var(--c-turquoise-strong);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn:not(.x):not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn:not(:disabled):hover:not(.on) {
+  transform: translateY(-1px);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn:not(.ghost):not(.x):not(.danger):not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn:not(.ghost):not(.danger):not(:disabled):hover:not(.on) {
+  background: var(--c-turquoise-strong);
+  border-color: transparent;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 22px color-mix(in srgb, var(--c-turquoise) 40%, transparent);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn.ghost:not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn.ghost:not(:disabled):hover:not(.on) {
+  background: color-mix(in srgb, var(--c-turquoise) 28%, var(--pan2));
+  border-color: transparent;
+  box-shadow: var(--lk-sh-box);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn.danger:not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn.danger:not(:disabled):hover:not(.on) {
+  background: var(--c-crimson-fill);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--c-crimson-fill) 40%, transparent);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn:not(:disabled):active:not(.on),
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat .btn.ghost:not(:disabled):active:not(.on),
+:root:not([data-skin]) body.look-soft:not(.old-ui) .btn:not(:disabled):active:not(.on) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* В «Кованый»: главная — темное золото с гравированной кромкой, обычная — стальная пластина, нажатие — глубокая вмятина */
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn:where(:not(.ghost, .danger, .on)) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-turquoise) 38%, var(--lk-ac-deep)), var(--lk-ac-deep));
+  border-color: var(--c-turquoise);
+  color: var(--lk-on-ac-c);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn:not(.ghost):not(.x):not(.danger):not(:disabled):not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn:not(.ghost):not(.danger):not(:disabled):not(.on) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--c-turquoise) 38%, var(--lk-ac-deep)), var(--lk-ac-deep));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-turquoise-strong) 50%, transparent), inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui).mat .btn:not(.ghost):not(.x):not(.danger):not(:disabled):not(.on),
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui) .btn:not(.ghost):not(.danger):not(:disabled):not(.on) {
+  background: var(--c-turquoise);
+  background-image: none;
+  color: white;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn.ghost:not(.on) {
+  background: var(--lk-plate);
+  border-color: var(--ln2);
+  color: var(--tx);
+  font-weight: 500;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn.ghost:not(:disabled):not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn.ghost:not(:disabled):not(.on) {
+  background-image: var(--lk-plate);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--steel-hi) 18%, transparent);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn.ghost:not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn.ghost:not(:disabled):hover:not(.on) {
+  border-color: var(--steel-hi);
+  color: var(--title, var(--tx));
+  background-image: var(--lk-plate);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--steel-hi) 35%, transparent), 0 0 0 1px color-mix(in srgb, var(--steel) 40%, transparent);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn:not(.ghost):not(.x):not(.danger):not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn:not(.ghost):not(.danger):not(:disabled):hover:not(.on) {
+  border-color: var(--c-turquoise-strong);
+  box-shadow: inset 0 1px 0 var(--c-turquoise-strong), inset 0 0 0 2px rgba(0, 0, 0, 0.2), 0 0 0 1px color-mix(in srgb, var(--c-turquoise) 45%, transparent),
+    0 0 18px color-mix(in srgb, var(--c-turquoise) 25%, transparent);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn.danger:not(:disabled):not(.on) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-crimson-fill) 80%, white 10%), var(--c-crimson-fill));
+  border-color: var(--c-crimson);
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui) .btn.danger:not(:disabled):not(.on) {
+  background: var(--c-crimson-fill);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn.danger:not(:disabled):hover:not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn.danger:not(:disabled):hover:not(.on) {
+  border-color: color-mix(in srgb, var(--c-crimson) 60%, white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-crimson) 40%, transparent);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn:not(:disabled):active:not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .btn.ghost:not(:disabled):active:not(.on),
+:root:not([data-skin]) body.look-forged:not(.old-ui) .btn:not(:disabled):active:not(.on) {
+  transform: translateY(1px);
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.55), inset 0 -1px 0 color-mix(in srgb, var(--steel-hi) 30%, transparent), inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui) .btn:not(:disabled):active:not(.on),
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui).mat .btn:not(:disabled):active:not(.on) {
+  box-shadow: inset 0 3px 7px rgba(40, 30, 10, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(40, 30, 10, 0.2);
+}
+
+/* ---------- малые кнопки-значки (.x): тот же отклик ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .x {
+  border-radius: var(--lk-r-ctl);
+  transition: background-color var(--lk-dur) var(--lk-ease), border-color var(--lk-dur) var(--lk-ease), color var(--lk-dur) var(--lk-ease),
+    box-shadow var(--lk-dur) var(--lk-ease), transform var(--lk-dur) var(--lk-ease);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .x:not(:disabled):hover {
+  background: var(--pan2);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .x:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- поля и списки ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea) {
+  border-radius: var(--lk-r-ctl);
+  transition: border-color var(--lk-dur) var(--lk-ease), box-shadow var(--lk-dur) var(--lk-ease);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):focus,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):focus {
+  border-color: var(--c-turquoise);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-turquoise) 25%, transparent);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):not(:focus) {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged:not(.old-ui).mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):not(:focus) {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* ---------- вкладки листа (.stab), кампаний (.ctab), переключатели (.seg) ---------- */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .stab {
+  border-radius: var(--lk-r-ctl);
+  transition: background-color var(--lk-dur) var(--lk-ease), border-color var(--lk-dur) var(--lk-ease), color var(--lk-dur) var(--lk-ease);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .seg {
+  border-radius: var(--lk-r-ctl);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat :is(.seg, .tabs-bar) button.on,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat [role='tab'][aria-selected='true'] {
+  box-shadow: none;
+}
+/* вкладки кампаний: обычный регистр, без разрядки; выбранная — чертой (А), утопленной дорожкой (Б), ромбом (В) */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .ctab,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab {
+  text-transform: none;
+  letter-spacing: 0;
+  font: 500 var(--fs-ui, 14px) / 1.2 var(--font-ui);
+  transition: background-color var(--lk-dur) var(--lk-ease), border-color var(--lk-dur) var(--lk-ease), color var(--lk-dur) var(--lk-ease),
+    box-shadow var(--lk-dur) var(--lk-ease);
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .ctab small {
+  font-size: 12px;
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .ctabs,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctabs {
+  gap: 20px;
+  border-bottom: 1px solid var(--ln);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .home.mnuh .ctabs.mnu-subs,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .home.mnuh .ctabs.mnu-subs {
+  border-bottom: 1px solid var(--ln);
+  justify-content: flex-start;
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .ctab,
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 10px 0;
+  min-height: 0;
+  color: var(--mu);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .ctab:hover,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab:hover {
+  color: var(--tx);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .ctab.on,
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab.on {
+  background: none;
+  border: 0;
+  color: var(--tx);
+  box-shadow: inset 0 -2px 0 var(--c-turquoise);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .ctab.on small,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab.on small {
+  color: var(--mu2);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .ctabs,
+:root:not([data-skin]) body.look-soft:not(.old-ui) .home.mnuh .ctabs.mnu-subs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  max-width: 100%;
+}
+:root[data-theme='light']:not([data-skin]) body.look-soft:not(.old-ui) :is(.ctabs, .home.mnuh .ctabs.mnu-subs) {
+  background: var(--pan3);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .ctab,
+:root:not([data-skin]) body.look-soft:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab {
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  padding: 7px 14px;
+  color: var(--mu);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .ctab:hover {
+  color: var(--tx);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .ctab.on,
+:root:not([data-skin]) body.look-soft:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab.on {
+  background: var(--pan3);
+  color: var(--tx);
+  box-shadow: var(--lk-sh-box);
+}
+:root[data-theme='light']:not([data-skin]) body.look-soft:not(.old-ui) :is(.ctab.on, .home.mnuh .ctabs.mnu-subs .ctab.on) {
+  background: var(--pan);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .ctab small {
+  background: color-mix(in srgb, var(--tx) 10%, transparent);
+  color: var(--mu);
+  border-radius: 99px;
+  padding: 0 7px;
+  line-height: 18px;
+}
+/* В: заголовочный шрифт, выбранная — золотой ромб и черта, гаснущая к краям */
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab {
+  position: relative;
+  padding: 10px 0 12px;
+  font: 600 17px / 1.2 var(--font-display);
+  letter-spacing: 0.02em;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab small {
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab.add,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab.ctrash {
+  font: 500 var(--fs-ui, 14px) / 1.2 var(--font-ui);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab.on,
+:root:not([data-skin]) body.look-forged:not(.old-ui) .home.mnuh .ctabs.mnu-subs .ctab.on {
+  background: linear-gradient(90deg, transparent, var(--c-turquoise), transparent) left bottom / 100% 1px no-repeat;
+  border: 0;
+  color: var(--title, var(--tx));
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .ctab.on::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  background: var(--c-turquoise);
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 0 0 0 3px var(--bg);
+  pointer-events: none;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .stab.on {
+  position: relative;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .stab.on::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--ac);
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+}
+
+/* ---------- меню и сообщения по виду ---------- */
+:root:not([data-skin]) body.look-quiet:not(.old-ui) :is(.tab-menu, .ted-ctx, .h-menu) button:hover {
+  background: var(--pan2);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) :is(.mdl-b, .qwin, .tray, .tb-pop, .ipop) {
+  border-color: var(--ln-box);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui).mat :is(.mdl-b, .tab-menu, .ted-ctx, .toast) {
+  background-color: var(--pan2);
+}
+:root[data-theme='light']:not([data-skin]) body.look-soft:not(.old-ui).mat :is(.mdl-b, .tab-menu, .ted-ctx) {
+  background-color: var(--pan);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) :is(.tab-menu, .ted-ctx, .h-menu) button:hover {
+  background: var(--pan3);
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .citem:hover {
+  box-shadow: var(--lk-sh-2);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat :is(.mdl-b, .qwin, .tray, .tb-pop, .ipop) {
+  background-image: var(--lk-plate);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) :is(.tab-menu, .ted-ctx, .h-menu) button:hover {
+  background: color-mix(in srgb, var(--c-turquoise) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--c-turquoise);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .toast,
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .toast {
+  border-left: 3px solid var(--c-turquoise);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .toast.bad,
+:root:not([data-skin]) body.look-forged:not(.old-ui).mat .toast.bad {
+  border-left-color: var(--c-crimson);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) :is(.blk, .home > section) {
+  background-image: var(--lk-plate);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .citem:hover {
+  border-color: var(--steel);
+  box-shadow: inset 2px 0 0 var(--c-turquoise);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .citem .ava {
+  font: 600 1.05rem var(--font-display);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .citem .copen b {
+  font: 500 1.08rem / 1.2 var(--lk-font-name, inherit);
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) :is(.mdl-b > h2, .blk > h2, .home > section > h2, .ch-side h2, .cp-side h2) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+:root:not([data-skin]) body.look-forged:not(.old-ui) .mdl-b > h2 {
+  font-size: 1.4rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--ln);
+}
+:root:not([data-skin]) body.look-quiet:not(.old-ui) .citem:hover {
+  background: var(--pan);
+  border-color: var(--ln2);
+}
+
+/* ---------- В: детали оформления (body.deco; без «Плоского оформления» и при обычной прозрачности) ---------- */
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
+  background-color: var(--lk-plate-2);
+  background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, color-mix(in srgb, var(--lk-plate-1) 95%, transparent), color-mix(in srgb, var(--lk-plate-2) 95%, transparent)), url('../assets/ui/hq/tex-metal.webp');
+  background-position: left top, right top, left bottom, right bottom, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat, repeat;
+  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px, 100% 100%, 512px 512px;
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
+  background-color: var(--lk-paper, var(--pan));
+  background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent), color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent)), url('../assets/diary/a/page.webp');
+  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px, 100% 100%, 1024px 1024px;
+}
+/* лист с темой: уголки и царапины поверх цвета листа, без бумаги и металла (их яркость под тему листа не подходит) */
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui)[data-sheet] :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
+  background-color: var(--pan);
+  background-image: var(--deco-corners), var(--deco-scratch);
+  background-position: left top, right top, left bottom, right bottom, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px;
+}
+/* вложенный блок — без уголков, только царапины */
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray) :is(.blk, .card),
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .card,
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .citem {
+  background-image: var(--deco-scratch);
+  background-size: 420px 420px;
+  background-repeat: repeat;
+  background-position: 0 0;
+}
+/* мазок чернил под заголовками окон и блоков, гравированный разделитель */
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.mdl-b > h2, .blk > h2, .home > section > h2) {
+  background: var(--deco-ink) left bottom / min(100%, 16rem) 9px no-repeat;
+  padding-bottom: 0.5rem;
+}
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .mdl-b > h2 {
+  border-bottom: 0;
+  background: var(--deco-ink) left bottom / min(100%, 16rem) 9px no-repeat, var(--deco-div) center bottom / 100% 12px no-repeat;
+  padding-bottom: 1rem;
+}
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.tab-menu, .ted-ctx) hr {
+  border: 0;
+  height: 12px;
+  margin: 2px 4px;
+  background: var(--deco-div) center / 100% 12px no-repeat;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side, .card, .citem) {
+    background-image: none;
+  }
+}
+
+/* ---------- без движения ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.btn, .x, .citem) {
+    transform: none !important;
+    transition: none;
+  }
+}
+:root.no-anim:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.btn, .x, .citem) {
+  transform: none !important;
+  transition: none;
+}
+@media print {
+  :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.blk, .home > section, .card, .citem, .mdl-b) {
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ---------- телефон ---------- */
+@media (max-width: 600px) {
+  :root:not([data-skin]) body.look-quiet:not(.old-ui) :is(.ctabs, .home.mnuh .ctabs.mnu-subs),
+  :root:not([data-skin]) body.look-forged:not(.old-ui) :is(.ctabs, .home.mnuh .ctabs.mnu-subs) {
+    gap: 2px 16px;
+  }
+  :root:not([data-skin]) body.look-quiet:not(.old-ui) :is(.ctab, .home.mnuh .ctabs.mnu-subs .ctab) {
+    padding: 8px 0;
+  }
+  :root:not([data-skin]) body.look-forged:not(.old-ui) :is(.ctab, .home.mnuh .ctabs.mnu-subs .ctab) {
+    padding: 6px 0 9px;
+    font-size: 15px;
+  }
+  :root:not([data-skin]) body.look-forged:not(.old-ui) .citem .copen b {
+    font-size: 1rem;
+  }
+}

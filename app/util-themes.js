@@ -917,6 +917,14 @@ function applyUiFonts(f) {
   ])
     if (v[k] === 'theme') st.removeProperty(css);
     else st.setProperty(css, v[k]);
+  // свой шрифт выбран: новый вид (css/ux-look.css) не ставит шрифты своего вида
+  let mine = false;
+  try {
+    mine = !!localStorage.getItem('vtt:uifont');
+  } catch (e) {
+    mine = false;
+  }
+  document.documentElement.classList.toggle('ui-fmine', mine);
   cvFontCache = '';
 }
 function uiFonts(f) {
@@ -1074,6 +1082,8 @@ function applyUiColors(col) {
       'on-accent',
     ];
   all.forEach(k => st.removeProperty('--c-' + k));
+  // своя раскраска выбрана (в том числе готовая): новый вид (css/ux-look.css) не ставит свою палитру по умолчанию
+  document.documentElement.classList.toggle('ui-mine', !!uiColors());
   // свой фон интерфейса: рисованная картина фона не ставится (она темная и спорила бы со своим цветом)
   document.documentElement.classList.toggle('ui-own-bg', !!(col && col.bg));
   // вид оформления «Дневник» (css/diary.css); тот же ключ читает theme-boot.js до первой отрисовки
