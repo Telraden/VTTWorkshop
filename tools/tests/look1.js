@@ -5,7 +5,7 @@
 // Снимки (--shots): главная, лист, окно подтверждения, стол — в трех видах, темная и светлая, 1440 и 390 →
 // notes/design-variants/impl/.
 // Запуск (нужен сервер на 8765): node tools/tests/look1.js [--shots]
-/* global VTT, uiLook */
+/* global VTT, uiLook, Sys, GURPS4, api */
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -121,6 +121,81 @@ const LOOKS = ['forged', 'quiet', 'soft'];
   ok('своя раскраска остается', own[0] && own[1].toLowerCase() === '#b9c6d6', own.join(' '));
   await p.evaluate(async () => (await import('./util.js')).uiColors(null));
   ok('без своей — снова палитра вида', !(await p.evaluate(() => document.documentElement.classList.contains('ui-mine'))));
+  // тема листа по умолчанию — под тему приложения: светлое приложение → светлый лист 'forged-light' (14.12.2026)
+  const cid = await p.evaluate(async () => {
+    const S = await Sys.get('gurps4'),
+      c = {
+        id: 'look-lt',
+        system: 'gurps4',
+        name: 'Эрик',
+        theme: 'sea-night',
+        data: GURPS4.blank(S),
+        texts: [],
+        facts: [],
+        items: [],
+        attacks: [],
+        journal: [],
+        fields: {},
+      };
+    await api.charSave(c);
+    return c.id;
+  });
+  const openC = async () => {
+    await p.evaluate(i => VTT.go('char', { charId: i, tab: 'sheet', char: null }), cid);
+    await p.waitForTimeout(1000);
+  };
+  const shOf = () =>
+    p.evaluate(() => [document.body.dataset.sheet, getComputedStyle(document.body).getPropertyValue('--sh-bg').trim()].join(' '));
+  const setApp = t =>
+    p.evaluate(async t => {
+      const U = await import('./util.js');
+      U.appTheme(t);
+      U.applyUiColors(U.uiEffective());
+    }, t);
+  await setApp('light');
+  await openC();
+  ok('светлое приложение: лист по умолчанию светлый (forged-light)', (await shOf()) === 'forged-light #f4efe2', await shOf());
+  // смена темы приложения с открытым листом — перекраска сразу, в том же кадре
+  const sw = await p.evaluate(async () => {
+    const U = await import('./util.js');
+    U.appTheme('dark');
+    const a = document.body.dataset.sheet;
+    U.appTheme('light');
+    return [a, document.body.dataset.sheet].join(',');
+  });
+  ok('смена темы приложения: лист перекрашивается сразу', sw === 'forged,forged-light', sw);
+  await p.evaluate(() => uiLook.setAcc('teal'));
+  ok('бирюза при светлом приложении: прежняя «Морская ночь»', (await shOf()).startsWith('sea-night '), await shOf());
+  await p.evaluate(() => uiLook.setAcc('gold'));
+  for (const v of ['quiet', 'soft']) {
+    await p.evaluate(x => uiLook.set(x), v);
+    ok(`светлое приложение, вид «${v}»: лист светлый`, (await shOf()).startsWith('forged-light '), await shOf());
+  }
+  await p.evaluate(() => uiLook.set('forged'));
+  // «Как приложение» в светлой теме — тоже под вид
+  await p.evaluate(async i => {
+    const c = await api.charLoad(i);
+    c.theme = 'auto';
+    await api.charSave(c);
+  }, cid);
+  await openC();
+  ok('«Как приложение» в светлой теме: forged-light', (await shOf()).startsWith('forged-light '), await shOf());
+  // явный выбор темы листа не меняется: «Морская ночь» и «Светлая», выбранные самим пользователем
+  for (const th of ['sea-night', 'light']) {
+    await p.evaluate(
+      async ([i, th]) => {
+        const c = await api.charLoad(i);
+        c.theme = th;
+        c.themeSet = 1;
+        await api.charSave(c);
+      },
+      [cid, th]
+    );
+    await openC();
+    ok(`явная тема «${th}» при светлом приложении остается`, (await shOf()).startsWith(th + ' '), await shOf());
+  }
+  await setApp('dark');
+  ok('явная «Светлая» при темном приложении остается', (await shOf()).startsWith('light '), await shOf());
   await p.close();
 
   if (process.argv.includes('--shots')) {

@@ -871,7 +871,7 @@ const skinSheet = (id, colors) => {
   return sk && (id === 'sea-night' || id === 'auto') && !(colors && Object.keys(colors).length) ? sk : id;
 };
 // Вид оформления «Кованый», «Тихий» или «Мягкий» с золотым акцентом (ui-look.js): лист с темой по умолчанию
-// («Морская ночь» или «Как приложение» в темной теме) и без своих цветов — в тех же цветах, тема листа 'forged'
+// («Морская ночь» или «Как приложение») и без своих цветов — в тех же цветах, тема листа 'forged' или 'forged-light'
 // (assets/tokens/sheet-themes.css). Тему, выбранную пользователем (c.themeSet), это не трогает; бирюзовый акцент,
 // «Старый интерфейс», своя раскраска приложения и «Дневник» — прежняя «Морская ночь» (решение автора 14.12.2026).
 const lookGold = () => {
@@ -890,9 +890,16 @@ const ownTheme = id => {
   const c = G$.state && G$.state.char;
   return !!(c && c.themeSet && (c.theme || 'sea-night') === id);
 };
+// при светлой теме приложения — светлый вариант 'forged-light' («Как приложение» в светлой теме — тоже)
 const lookSheet = (sh, id, colors) =>
-  sh === 'sea-night' && (id === 'sea-night' || id === 'auto') && !(colors && Object.keys(colors).length) && !ownTheme(id) && lookGold()
-    ? 'forged'
+  (sh === 'sea-night' || (sh === 'light' && id === 'auto')) &&
+  (id === 'sea-night' || id === 'auto') &&
+  !(colors && Object.keys(colors).length) &&
+  !ownTheme(id) &&
+  lookGold()
+    ? document.documentElement.dataset.theme === 'light'
+      ? 'forged-light'
+      : 'forged'
     : sh;
 let lastTheme = null;
 function setTheme(id, colors) {
@@ -927,6 +934,8 @@ function appTheme(t) {
     }
   }
   document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+  // открытый лист с темой по умолчанию — сразу в цветах новой темы приложения (в том же кадре, без мигания)
+  if (lastTheme && document.body && document.body.dataset.sheet) setTheme(lastTheme[0], lastTheme[1]);
 }
 appTheme();
 // свои цвета интерфейса (поверх темной или светлой темы); производные оттенки считаются сами
@@ -1121,6 +1130,8 @@ function applyUiColors(col) {
   const skin = col && /^diary-[abc]$/.test(col.skin || '') ? col.skin : '';
   if (skin) document.documentElement.dataset.skin = skin;
   else delete document.documentElement.dataset.skin;
+  // своя раскраска или «Дневник» меняют тему листа по умолчанию (lookSheet) — открытый лист сразу перекрашивается
+  if (lastTheme && document.body && document.body.dataset.sheet) setTheme(lastTheme[0], lastTheme[1]);
   if (!col) return;
   const set = (k, v) => v && st.setProperty('--c-' + k, v),
     c = { ...col };
