@@ -509,6 +509,8 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-ui-xs); padding: .1rem .4
 .lr-cover { max-width: 100%; max-height: 420px; border-radius: 8px; display: block; margin: .6rem 0; }
 .lr-v { text-align: justify; line-height: 1.6; } .lr-v img, .lr-ed img { max-width: 100%; border-radius: 6px; } .lr-ed { min-height: 320px; }
 .lk { color: var(--c-turquoise); text-decoration: none; border-bottom: 1px solid currentColor; cursor: pointer; } .lk.miss { color: var(--c-text-3); border-bottom-style: dashed; }
+.lk.soft { color: inherit; border-bottom: 1px dotted var(--c-turquoise); } .lk.soft:hover { color: var(--c-turquoise); }
+.lr-aka { margin: 2px 0; color: var(--c-text-2); } .lr-ment { margin: 4px 0 8px; padding-left: 18px; } .lr-ment li { margin: 2px 0; } .lr-soft { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lr-empty { max-width: 760px; margin: 2rem auto; }
 .handout { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(2,6,8,.7); padding: 2rem; }
 .ho-b { position: relative; max-width: min(900px, 92vw); max-height: 90vh; overflow: auto; background: var(--c-panel-1); border: 1px solid var(--c-turquoise); border-radius: 12px; padding: 1.2rem 1.5rem; text-align: justify; }

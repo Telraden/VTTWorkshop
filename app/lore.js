@@ -8,6 +8,7 @@ import { makeViews } from './lore-views.js';
 import { makeLoreGraph } from './lore-graph.js';
 import { Secrets } from './lore-secrets.js';
 import { prettyLore } from './lore-pretty.js';
+import { Names } from './lore-names.js';
 import { RichEdit } from './rich-edit.js';
 import { Chars } from './data-io.js';
 import { sysOfLore } from './sys-ui.js';
@@ -269,7 +270,8 @@ const Lore = (() => {
     const b = book();
     return b && b.pages.find(p => p.id === st.page);
   };
-  const findTitle = (b, t) => b.pages.find(p => p.title.toLowerCase() === String(t).trim().toLowerCase());
+  // по названию, другому имени (p.aliases) или форме слова: [[Кабестана]] → «Кабестан» (lore-names.js)
+  const findTitle = (b, t) => Names.find(b, t);
   // кампания внутри сеттинга: ссылки ищутся сначала в кампании, потом в ее сеттинге
   const parentOf = b => (b && b.parent ? db.books.find(x => x.id === b.parent && x.kind === 'setting') : null);
   const findAny = (b, t) => {
@@ -296,7 +298,7 @@ const Lore = (() => {
           ref: `lore/${b.id}/${p.id}`,
           type: 'lore',
           name: p.title,
-          text: plainOf(p).slice(0, 4000),
+          text: ((p.aliases || []).length ? 'Другие имена: ' + p.aliases.join(', ') + '. ' : '') + plainOf(p).slice(0, 4000),
           packId: 'lore:' + b.id,
           packName: b.name,
           cat: p.cat,
@@ -366,52 +368,149 @@ const Lore = (() => {
       return `<a href="#" class="lk${p ? '' : ' miss'}${f && f.b !== b ? ' up' : ''}" data-lk="${esc(t)}">${esc(txt || t)}</a>`;
     });
   }
+  // ссылки [[…]] на странице x — из текста с секретами: ведущий видит все
+  const targetsOf = x => {
+    const c = txtOf(x);
+    if (c.e === undefined) c.e = Secrets.expand(x, 'edit');
+    if (c.tg === undefined) c.tg = targets(c.e);
+    return c;
+  };
   const backlinks = (b, p) => {
-    const k = '[[' + p.title.toLowerCase(),
-      // упоминание «@страница» (rich-edit.js): data-at="p:<книга>/<страница>"
-      at = `data-at="p:${b.id}/${p.id}"`.toLowerCase();
+    // упоминание «@страница» (rich-edit.js): data-at="p:<книга>/<страница>"
+    const at = `data-at="p:${b.id}/${p.id}"`;
     return b.pages.filter(x => {
-      // ссылка из секрета тоже считается: ведущий видит все
-      const c = txtOf(x);
-      if (c.e === undefined) c.e = Secrets.expand(x, 'edit').toLowerCase();
-      const h = c.e;
-      return x !== p && (h.includes(k + ']]') || h.includes(k + '|') || h.includes(at));
+      if (x === p) return false;
+      const c = targetsOf(x);
+      return c.e.includes(at) || c.tg.some(t => findTitle(b, t) === p);
     });
   };
 
-  // непривязанные упоминания (как в Obsidian): страницы, где название этой встречается простым текстом, без [[ ]]
-  const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const mentionRe = t => new RegExp('(^|[^\\p{L}\\p{N}\\[|])(' + escRe(t) + ')(?![\\p{L}\\p{N}\\]|])', 'giu');
+  // непривязанные упоминания (как в Obsidian): страницы, где название или другое имя этой страницы встречается
+  // простым текстом в любом падеже, без [[ ]]
   const mentions = (b, p) => {
-    if (!p.title || p.title.trim().length < 3) return [];
-    const re = mentionRe(p.title.trim());
+    const re = Names.mentionRe(p);
+    if (!re) return [];
     return b.pages.filter(x => {
-      if (x === p) return false;
+      if (x === p || x.own) return false;
       re.lastIndex = 0;
       const c = txtOf(x);
-      if (c.m === undefined) c.m = plainOf(x).replace(/\[\[[^\]]*\]\]/g, ' ');
+      if (c.m === undefined) c.m = Names.norm(plainOf(x).replace(/\[\[[^\]]*\]\]/g, ' '));
       return re.test(c.m);
     });
   };
-  // превращает такие упоминания на странице x в ссылки [[название]]; разметку и готовые ссылки не трогает
+  // текстовые узлы страницы, где можно ставить ссылки: не внутри ссылок, кода и упоминаний «@»
+  const textNodes = d => {
+    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT),
+      L = [];
+    while (w.nextNode()) if (!w.currentNode.parentElement.closest('a,code,.rx-at')) L.push(w.currentNode);
+    return L;
+  };
+  // замена упоминаний в тексте вне готовых [[…]]: fn(форма) → строка или null (оставить как есть)
+  const swapText = (s, re, fn) =>
+    s
+      .split(/(\[\[[^\]]*\]\])/)
+      .map(part => {
+        if (part.startsWith('[[')) return part;
+        const N = Names.norm(part);
+        let out = '',
+          at = 0,
+          m;
+        re.lastIndex = 0;
+        while ((m = re.exec(N))) {
+          const form = part.slice(m.index, m.index + m[0].length),
+            r = fn(form);
+          if (r != null) {
+            out += part.slice(at, m.index) + r;
+            at = m.index + m[0].length;
+          }
+        }
+        return out + part.slice(at);
+      })
+      .join('');
+  // превращает упоминания страницы p на странице x в ссылки [[Название]] или [[Название|форма]];
+  // разметку, готовые ссылки и секреты не трогает (текст секретов лежит в x.secrets, в x.html только метки)
   const linkMentions = (x, p) => {
+    const re = Names.mentionRe(p);
+    if (!re) return 0;
     const d = document.createElement('div');
     d.innerHTML = x.html || '';
-    const re = mentionRe(p.title.trim()),
-      w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT),
-      nodes = [];
     let n = 0;
-    while (w.nextNode()) if (!w.currentNode.parentElement.closest('a')) nodes.push(w.currentNode);
-    for (const t of nodes) {
-      // готовые ссылки [[…]] пропускаются: замена идет только в тексте между ними
-      const v = t.nodeValue
-        .split(/(\[\[[^\]]*\]\])/)
-        .map(part => (part.startsWith('[[') ? part : part.replace(re, (m, pre, name) => (n++, pre + '[[' + name + ']]'))))
-        .join('');
+    for (const t of textNodes(d)) {
+      const v = swapText(t.nodeValue, re, form => (n++, Names.linkFor(p, form)));
       if (v !== t.nodeValue) t.nodeValue = v;
     }
-    if (n) x.html = d.innerHTML;
+    if (n) {
+      x.html = d.innerHTML;
+      x.updated = new Date().toISOString();
+    }
     return n;
+  };
+  // упоминания других страниц книги на странице p (имена от 4 букв, любой падеж): [{ form, to }]
+  const softOf = (b, p) => {
+    const re = Names.bigRe(b);
+    if (!re) return [];
+    const d = document.createElement('div');
+    d.innerHTML = p.html || '';
+    const out = [];
+    for (const t of textNodes(d))
+      swapText(t.nodeValue, re, form => {
+        const w = Names.which(b, form);
+        if (w && w.p !== p && !w.p.own) out.push({ form, to: w.p });
+        return null;
+      });
+    return out;
+  };
+  // все такие упоминания на странице p — в ссылки
+  const linkSoft = (b, p) => {
+    const re = Names.bigRe(b);
+    if (!re) return 0;
+    const d = document.createElement('div');
+    d.innerHTML = p.html || '';
+    let n = 0;
+    for (const t of textNodes(d)) {
+      const v = swapText(t.nodeValue, re, form => {
+        const w = Names.which(b, form);
+        return w && w.p !== p && !w.p.own ? (n++, Names.linkFor(w.p, form)) : null;
+      });
+      if (v !== t.nodeValue) t.nodeValue = v;
+    }
+    if (n) {
+      p.html = d.innerHTML;
+      p.updated = new Date().toISOString();
+    }
+    return n;
+  };
+  // показ страницы ведущему: упоминания других страниц без [[ ]] — тихие ссылки (пунктиром), в данных текст не меняется
+  const softLinks = (b, p, html) => {
+    const re = Names.bigRe(b);
+    if (!re || !html) return html;
+    const d = document.createElement('div');
+    d.innerHTML = html;
+    for (const t of textNodes(d)) {
+      if (t.parentElement.closest('.lr-sec-h,h1,h2,h3,h4,.lk')) continue;
+      let hit = false;
+      const v = swapText(t.nodeValue, re, form => {
+        const w = Names.which(b, form);
+        if (!w || w.p === p || w.p.own) return null;
+        hit = true;
+        return '\u0001' + w.p.title + '\u0002' + form + '\u0003';
+      });
+      if (!hit) continue;
+      const f = document.createDocumentFragment();
+      v.split(/(\u0001[^\u0003]*\u0003)/).forEach(part => {
+        if (!part.startsWith('\u0001')) return part && f.append(part);
+        const [to, form] = part.slice(1, -1).split('\u0002'),
+          a = document.createElement('a');
+        a.href = '#';
+        a.className = 'lk soft';
+        a.dataset.lk = to;
+        a.title = `Упоминание страницы «${to}» без ссылки. Щелчок — открыть`;
+        a.textContent = form;
+        f.append(a);
+      });
+      t.replaceWith(f);
+    }
+    return d.innerHTML;
   };
 
   async function open(root, opts = {}) {
@@ -551,7 +650,10 @@ const Lore = (() => {
       const q = normQ(st.q.trim()),
         p = page();
       const match = x =>
-        (!st.cat || x.cat === st.cat) && (!q || smartHit(x.title + ' ' + (x.tags || []).join(' '), q) || normQ(plain(x.html)).includes(q));
+        (!st.cat || x.cat === st.cat) &&
+        (!q ||
+          smartHit(x.title + ' ' + (x.aliases || []).join(' ') + ' ' + (x.tags || []).join(' '), q) ||
+          normQ(plain(x.html)).includes(q));
       const sorter =
         st.sort === 'new'
           ? (x, y) => (y.updated || '').localeCompare(x.updated || '')
@@ -745,6 +847,8 @@ const Lore = (() => {
       get TPL() {
         return TPL;
       },
+      softOf,
+      softLinks,
     };
     const { pageHTML, bookHTML } = makeViews($Views);
     // страница другой книги (из графа): переключить книгу и открыть
@@ -771,6 +875,7 @@ const Lore = (() => {
       plain,
     });
     const go = (pg, edit = false, nohist = false) => {
+      if ((pg ? pg.id : null) !== st.page) st.mentOn = false;
       st.page = pg ? pg.id : null;
       st.edit = edit;
       st.graph = false;
@@ -856,6 +961,8 @@ const Lore = (() => {
       get TPL() {
         return TPL;
       },
+      mentions,
+      linkSoft,
     };
     const {} = makeEvents($Events);
     draw();

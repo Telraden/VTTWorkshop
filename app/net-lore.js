@@ -1,4 +1,5 @@
 import { Secrets } from './lore-secrets.js';
+import { Names } from './lore-names.js';
 // Сетевая игра: лор и хроника кампании для игроков. Ведущий отмечает, какие разделы уходят (SHARE); записи и страницы
 // «только ведущему», закрытые секреты, заметки ведущего, доска ведущего, генераторы и оракул не уходят никогда.
 // Состав каждой записи — белый список полей: новое поле в данных само к игрокам не попадет.
@@ -31,6 +32,17 @@ const filesOut = L =>
     ref: f.ref,
     size: Number(f.size) || 0,
   }));
+// ссылки по другим именам и падежам ([[Кабестана]]) у игрока пишутся названием видимой страницы ([[Кабестан|Кабестана]]):
+// так ссылки работают в его копии, а сами другие имена (там может быть тайное имя) игрокам не уходят
+const LINK = /\[\[([^\]|]{1,80})(?:\|([^\]]{1,80}))?\]\]/g;
+function realLinks(B, ok, html) {
+  return String(html || '').replace(LINK, (m, t, txt) => {
+    if (/^\s*\/(r|б)\s/i.test(t)) return m;
+    const p = Names.find(B, t);
+    if (!p || !ok.has(p.id) || p.title === t.trim()) return m;
+    return `[[${p.title}|${txt || t}]]`;
+  });
+}
 function playersBook(B, sh, pcs = []) {
   sh = { ...shareDef(), ...(sh || {}) };
   const out = { id: B.id, name: B.name, kind: 'campaign', desc: B.desc || '', cats: [...(B.cats || [])], pages: [] };
@@ -44,7 +56,7 @@ function playersBook(B, sh, pcs = []) {
         ...pick(p, ['id', 'title', 'cat', 'ptype', 'tags', 'img', 'updated']),
         // страница внутри скрытой — без родителя (иначе выдала бы, что скрытая есть)
         ...(p.parent && ok.has(p.parent) ? { parent: p.parent } : {}),
-        html: Secrets.expand(p, 'players'),
+        html: realLinks(B, ok, Secrets.expand(p, 'players')),
         // вложения видимой страницы (0.046): только имя, ссылка и размер; файл игрок берет у ведущего по праву
         ...(Array.isArray(p.files) && p.files.length ? { files: filesOut(p.files) } : {}),
       }));

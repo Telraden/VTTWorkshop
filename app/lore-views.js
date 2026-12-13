@@ -38,6 +38,7 @@ function makeViews(X) {
           .map(c => `<option${c === p.cat ? ' selected' : ''}>${esc(c)}</option>`)
           .join('')}</select>\
         </label><label class="f">Метки через запятую<input data-lf="tags" value="${esc((p.tags || []).join(', '))}"></label>\
+        <label class="f" title="По другим именам и их падежам находятся ссылки [[…]] и упоминания в тексте">Другие имена через запятую<input data-lf="aliases" value="${esc((p.aliases || []).join(', '))}" placeholder="например, Порт Кабестан, Город-на-Скале"></label>\
         <label class="f">Внутри страницы<select data-lf="parent"><option value="">— на верхнем уровне —</option>${(() => {
           const bad = (() => {
             const o = new Set([p.id]);
@@ -77,7 +78,9 @@ function makeViews(X) {
         <span \
         class="sp">\
         </span><button type="button" class="btn danger sm" data-ldel="1">${icon('delete')}Удалить страницу</button></div>`;
-    const mk = (b.marks || []).includes(p.id),
+    const soft = X.softOf(b, p),
+      ment = X.st.mentOn ? X.mentions(b, p) : null,
+      mk = (b.marks || []).includes(p.id),
       H = X.st.hist || [],
       hi = X.st.hi ?? -1,
       pf = (X.PT[p.ptype || ''] || X.PT[''])[1].map((f, i) => [f, ((p.pf || {})[p.ptype] || [])[i]]).filter(x => x[1]);
@@ -106,7 +109,7 @@ function makeViews(X) {
               .map(y => `<a href="#" class="lk" data-lk="${esc(y.title)}">${esc(y.title)}</a>`)
               .join(' › ')} › ${esc(p.title)}</p>`
           : '';
-      })()}<p \
+      })()}${(p.aliases || []).length ? `<p class="small lr-aka">Другие имена: ${p.aliases.map(esc).join(', ')}</p>` : ''}<p \
       class="muted small">${esc(p.cat)}${
         (p.tags || []).length ? ' · ' + p.tags.map(esc).join(', ') : ''
       }${p.gm ? ' · только ведущему' : ''}${Secrets.count(p).closed ? ' · закрытых секретов: ' + Secrets.count(p).closed : ''} \
@@ -125,7 +128,7 @@ function makeViews(X) {
       }${p.img ? `<img class="lr-cover" src="${p.img}" alt="">` : ''}\
       <div \
       class="lr-v rx-view">${
-        X.linkify(b, Secrets.expand(p, 'gm')) ||
+        X.softLinks(b, p, X.linkify(b, Secrets.expand(p, 'gm'))) ||
         // страница-раздел: текста нет, внутри вложенные страницы — они списком ниже, «Пусто» не пишем
         (b.pages.some(x => x.parent === p.id)
           ? ''
@@ -155,6 +158,22 @@ function makeViews(X) {
           : ''
       }</div>
       ${
+        soft.length
+          ? HTM`<p class="small lr-soft">${icon('u-lore')}Упоминаний других страниц без ссылки: ${soft.length} (подчеркнуты пунктиром). \
+            <button type="button" class="btn ghost sm" data-lsoft="1" title="Каждое упоминание станет ссылкой [[…]] на свою страницу">Сделать ссылками</button></p>`
+          : ''
+      }${
+        ment
+          ? ment.length
+            ? HTM`<h4>Упоминают без ссылки</h4><ul class="lr-ment">${ment
+                .map(
+                  x =>
+                    HTM`<li><a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a> <button type="button" class="btn ghost sm" data-lment="${x.id}" title="Упоминания «${esc(p.title)}» на этой странице станут ссылками">Сделать ссылками</button></li>`
+                )
+                .join('')}</ul>`
+            : '<p class="muted small">Другие страницы книги не упоминают эту страницу без ссылки.</p>'
+          : `<p class="small"><button type="button" class="btn ghost sm" data-lmentq="1" title="Найти страницы, где эта упомянута простым текстом, в любом падеже и по другим именам">${icon('search')}Найти упоминания без ссылки</button></p>`
+      }${
         bl.length
           ? `<h4>Ссылаются сюда</h4><p>${bl
               .map(x => `<a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a>`)

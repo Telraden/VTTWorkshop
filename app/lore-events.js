@@ -4,6 +4,7 @@ import { $, $$, HTM, askText, clone, esc, icon, toast, uid, askOk } from './util
 import { Table } from './table.js';
 import { G$ } from './reg.js';
 import { Secrets } from './lore-secrets.js';
+import { Names } from './lore-names.js';
 // Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEvents(X) {
@@ -161,6 +162,24 @@ function makeEvents(X) {
       return X.draw();
     }
     if (t.dataset.lsecopen) return openSecret(b, p, t.dataset.lsecopen);
+    // упоминания без ссылки: на этой странице — других страниц; на других страницах — этой
+    if (t.dataset.lsoft && p) {
+      const n = X.linkSoft(b, p);
+      X.persist();
+      toast(n ? `Ссылок поставлено: ${n}` : 'Упоминаний без ссылки не нашлось');
+      return X.draw();
+    }
+    if (t.dataset.lmentq && p) {
+      X.st.mentOn = true;
+      return X.draw();
+    }
+    if (t.dataset.lment && p) {
+      const x = b.pages.find(y => y.id === t.dataset.lment),
+        n = x ? X.linkMentions(x, p) : 0;
+      X.persist();
+      toast(n ? `На странице «${x.title}» поставлено ссылок: ${n}` : 'Упоминаний без ссылки не нашлось');
+      return X.draw();
+    }
     if (t.dataset.lsechide) {
       Secrets.setOpen(p, t.dataset.lsechide, false);
       const un = Secrets.unlogReveal(X.db.books, b, t.dataset.lsechide);
@@ -726,14 +745,16 @@ function makeEvents(X) {
     if (t.dataset.lf && p) {
       const k = t.dataset.lf;
       p[k] =
-        k === 'tags'
-          ? t.value
-              .split(',')
-              .map(x => x.trim())
-              .filter(Boolean)
-          : t.type === 'checkbox'
-            ? t.checked
-            : t.value;
+        k === 'aliases'
+          ? Names.parseAliases(t.value, p.title)
+          : k === 'tags'
+            ? t.value
+                .split(',')
+                .map(x => x.trim())
+                .filter(Boolean)
+            : t.type === 'checkbox'
+              ? t.checked
+              : t.value;
       p.updated = new Date().toISOString();
       X.persist();
       if (k === 'cat' && e.type === 'change') X.draw();
