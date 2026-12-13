@@ -5,6 +5,7 @@ import { LEVELS, assignPurposes } from './mapmaker-levels.js';
 import { furnishLevel, furnishOne, floorsOf } from './mapmaker-furnish.js';
 import { genForest, genTown, ROOFS } from './mapmaker-outdoor.js';
 import { MapNest } from './map-nest.js';
+import { heightOf } from './map-3d-height.js';
 import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Maps: () => Maps });
@@ -2614,7 +2615,7 @@ const Maps = (() => {
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
       <label class="f" title="Размер узоров леса, гор и воды на всей карте">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
       <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
-      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button></div></div>
+      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" title="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
       ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
@@ -5352,6 +5353,7 @@ const Maps = (() => {
       return;
     }
     if (kind === 'table') return toTable();
+    if (kind === '3d') return G$.Map3D && G$.Map3D.fromMap(M, s => toPng(s));
     if (kind === 'print') {
       const o = await askPrint();
       if (o) await printMap(o);
@@ -5480,6 +5482,8 @@ const Maps = (() => {
       tokens: [],
       combat: { on: false, round: 1, mode: 'pass', list: [], active: null },
       explored: null,
+      // сетка высот для 3D-вида (map-3d-height.js): игрок получает рельеф вместе со сценой
+      hgt: heightOf(M, areaD),
     };
     return sc;
   }
@@ -5501,6 +5505,7 @@ const Maps = (() => {
     inline: inlineAssets,
     toPng,
     loops,
+    areaD,
     wallSegs,
     newMap,
     _dbg: () => ({ M, store, view, tool, opt, sel, areaBool, steps: hist.length, paintNow, setView }),
