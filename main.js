@@ -94,7 +94,20 @@ function ensureDirs() {
 // Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
 // Временный файл сбрасывается на диск (fsync) до переименования. На Windows переименование иногда отказывает
 // (EPERM/EBUSY: антивирус или индексатор держат файл) — несколько повторов с паузой; прямая запись — последний выход.
+// счетчики записей и чтений на диск (проверка «лишних перезаписей», net-save-arch.md; IPC dbg:io)
+const IO = { w: 0, wb: 0, r: 0, rb: 0, by: {} };
+// путь → хеш содержимого, записанного writeJSON этим запуском
+const WROTE = new Map();
+const ioKey = p => path.basename(String(p)).replace(/[0-9a-f]{6,}|\d{4,}/gi, '*');
 const wfile = (p, data, enc) => {
+  // любая запись мимо writeJSON (перенос, восстановление из копии) — запомненное содержимое больше не верно
+  WROTE.delete(p);
+  IO.w++;
+  IO.wb += data ? data.length || 0 : 0;
+  {
+    const k = 'w:' + ioKey(p);
+    IO.by[k] = (IO.by[k] || 0) + 1;
+  }
   const tmp = p + '.tmp-' + process.pid;
   // сбой записи временного файла (например, диск заполнен) — ошибка наружу: старый файл не трогаем
   try {
@@ -156,7 +169,12 @@ const isAppUrl = url => {
 };
 const readJSON = (p, d = null) => {
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
+    const t = fs.readFileSync(p, 'utf8');
+    IO.r++;
+    IO.rb += t.length;
+    const k = 'r:' + ioKey(p);
+    IO.by[k] = (IO.by[k] || 0) + 1;
+    return JSON.parse(t);
   } catch (e) {
     return d;
   }
@@ -186,7 +204,16 @@ const inl = s =>
       return m;
     }
   });
-const writeJSON = (p, v) => wfile(p, ext(JSON.stringify(v)));
+// запись данных: то же содержимое, что уже записано этим запуском, на диск второй раз не пишется
+// (сохранение без изменений — частый случай: стол, настройки, «+/−» туда и обратно); WROTE — выше, у wfile
+const writeJSON = (p, v) => {
+  const s = ext(JSON.stringify(v)),
+    h = crypto.createHash('sha1').update(s).digest('base64');
+  if (WROTE.get(p) === h && fs.existsSync(p)) return false;
+  wfile(p, s);
+  WROTE.set(p, h);
+  return true;
+};
 // то же под другим именем: в обработчиках, где ext — расширение файла
 const extImg = s => ext(s);
 function dataFiles() {
@@ -1236,6 +1263,11 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('img:inline', (_, s) => inl(s));
   // большая картинка (карта сцены, занавес, токен) — сразу в файл: дальше в данных и в каждом сохранении короткая ссылка
+  ipcMain.handle('dbg:io', (_, reset) => {
+    const o = JSON.parse(JSON.stringify(IO));
+    if (reset) Object.assign(IO, { w: 0, wb: 0, r: 0, rb: 0, by: {} });
+    return o;
+  });
   ipcMain.handle('img:ext', (_, s) => (typeof s === 'string' && s.startsWith('data:image/') ? ext(s) : s));
   // картинка по ссылке → файл (vttimg://i/<имя>); имя то же, что у картинки из данных (хеш base64)
   ipcMain.handle('img:url', async (_, url) => {

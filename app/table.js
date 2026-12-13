@@ -549,13 +549,15 @@ const Table = (() => {
     });
   // записать отложенное сохранение сразу (уход со стола, другое окно)
   async function flush() {
-    if (!TS.saveT || !TS.store) return;
+    // запись, уже ушедшая по таймеру, тоже должна закончиться: чтение с диска после flush видит ее
+    if (!TS.saveT || !TS.store) return Parts.idle('table');
     clearTimeout(TS.saveT);
     TS.saveT = null;
-    if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
+    if (TS.expC && TS.sc && !TS.expLoad && TS.expSid === TS.sc.id) TS.sc.explored = TS.expC.toDataURL('image/png');
     if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
     if (TS.sc) storeExp();
     await Parts.save('table', 'scenes', TS.store);
+    await Parts.idle('table');
   }
   async function load() {
     TS.store = (await Parts.load('table', 'scenes')) || { scenes: [], active: null };
@@ -753,7 +755,7 @@ const Table = (() => {
         if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
         if (saveHist) histNote();
         saveHist = false;
-        if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
+        if (TS.expC && TS.sc && !TS.expLoad && TS.expSid === TS.sc.id) TS.sc.explored = TS.expC.toDataURL('image/png');
         // разведанное каждого токена — сжатой записью в сцене (table-vision.js)
         if (TS.sc) storeExp();
         if (TS.sc) bigToFile(TS.sc);
@@ -827,7 +829,7 @@ const Table = (() => {
           { ...P, explored: null, fogMask: null, tokens: P.tokens.map(t => (t.anon ? { ...t, name: t.anonName || 'Неизвестный' } : t)) },
           big
         );
-      scene.explored = slot('explored', own && TS.expC ? TS.expC.toDataURL('image/png') : P.explored);
+      scene.explored = slot('explored', own && TS.expC && !TS.expLoad && TS.expSid === P.id ? TS.expC.toDataURL('image/png') : P.explored);
       scene.fogMask = slot('fogMask', own ? fog.maskURL() : P.fogMask || null);
       const payload = {
         scene,
@@ -1208,6 +1210,7 @@ const Table = (() => {
   const { onClick, onField } = makeEvents(T);
   // ---------- открыть стол ----------
   const useCamp = id => {
+    const was = JSON.stringify([TS.store.camp || '', TS.store.active || '', TS.store.scenes.length]);
     TS.store.camp = id || '';
     let s = TS.store.scenes.find(x => x.id === TS.store.active && inCampScene(x)) || TS.store.scenes.find(inCampScene);
     if (!s) {
@@ -1218,15 +1221,22 @@ const Table = (() => {
     const keep = TS.sc && TS.sc.id === s.id && TS.sel && TS.sel.id;
     enterScene(s);
     if (keep) TS.sel = s.tokens.find(t => t.id === keep) || null;
+    // какая кампания и сцена открыты — сразу на диск (прежде только в памяти до первой правки: после перезапуска
+    // или возврата на вкладку стол открывался на сцене другой кампании или пустой «Первой сцене»)
+    if (!TS.netp && !TS.player && was !== JSON.stringify([TS.store.camp || '', TS.store.active || '', TS.store.scenes.length]))
+      Parts.save('table', 'scenes', TS.store).catch(() => {});
     needThen();
   };
   // net — стол ведущего у игрока в сетевой игре ({ scene, chars }): свои сцены игрока не загружаются и не сохраняются
   async function open(el, camp, net) {
     TS.root = el;
     // игрок в сетевой игре: права игрока уже при сборке экрана — элементы ведущего не рисуются (can())
+    const wasNet = TS.netp;
     TS.player = !!net;
     TS.netp = !!net;
     if (net) {
+      // свой стол (до входа в игру) с недописанной правкой — сначала на диск, потом стол ведущего поверх
+      if (!wasNet && TS.saveT && TS.store) await flush();
       clearTimeout(TS.saveT);
       TS.saveT = null;
       for (const k of Object.keys(TS.chars)) delete TS.chars[k];
@@ -1239,6 +1249,8 @@ const Table = (() => {
   async function openLocal(camp) {
     // недописанное сохранение прошлого открытия пишется сразу, иначе загрузка с диска его потеряла бы
     await flush();
+    // ходы и правки игроков сетевой игры — в это окно, к столу в памяти
+    if (Net.has('tableHere')) Net.send('tableHere').catch(() => {});
     // персонажи перечитываются при каждом открытии стола: пока он был закрыт, их могли поменять на листе
     // (очистка на месте: модули стола держат ссылку на этот объект)
     for (const k of Object.keys(TS.chars)) delete TS.chars[k];

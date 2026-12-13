@@ -537,7 +537,13 @@ function makeClient(X) {
           }
           waiting.clear();
         }
-        if (!settled) settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
+        // закрыто до ответа ведущего (без ошибки и без отказа): туннель или сеть оборвали рукопожатие посередине —
+        // как «socket hang up», первое подключение повторяется (openRetry)
+        if (!settled) {
+          const er = new Error('Не удалось подключиться: ' + netWhy(new Error('socket hang up')));
+          er.raw = 'socket hang up';
+          settle(er);
+        }
         // первое подключение не удалось — само не переподключается (повторы первого подключения — openRetry)
         if (first && failed) C.want = false;
         if (!C.want) {

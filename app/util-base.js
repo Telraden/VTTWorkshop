@@ -970,12 +970,25 @@ document.addEventListener('click', e => {
 // Большие хранилища (лор, стол) лежат не одним файлом, а оглавлением и частями: «<ключ>» — оглавление со списком id,
 // «<ключ>-<id>» — одна книга или сцена. При сохранении пишутся только изменившиеся части.
 // Старый формат (все в одном файле) читается как есть и переходит на новый при первом сохранении.
+// Хранилище частями (стол — оглавление и сцены по файлам). Что записано, помнится у каждого прочитанного объекта
+// отдельно (seenOf): объект, прочитанный раньше (стол в памяти), пишет только те части, которые сам поменял, и не трогает
+// сцены, добавленные или измененные с тех пор другим (Картограф «На стол», правка из сети при закрытом столе, другое окно).
+// Прежде память была одна на ключ: после чужого чтения старый стол переписывал все свои сцены и стирал новую.
+// Оглавление пишется слиянием: части с диска, о которых этот объект не знает, остаются в списке.
+const PSEEN = new WeakMap(),
+  seenOf = o => {
+    let m = PSEEN.get(o);
+    if (!m) PSEEN.set(o, (m = new Map()));
+    return m;
+  };
 const Parts = {
-  seen: {},
+  seenOf,
   async load(key, list) {
     // последнее сохранение не прошло (сбой записи): на диске старое — отдается то, что в памяти, иначе возврат на стол
     // молча откатил бы карту и токены (0.046a: ошибка kv:set с большой картой). Запишется при следующем сохранении
     if (Parts.bad[key] && Parts.last[key]) return Parts.last[key];
+    // запись этого ключа еще идет — читать после нее, иначе прочитали бы прежнее
+    if (Parts.chain[key]) await Parts.chain[key].catch(() => {});
     const ix = await api.kvGet(key, null);
     if (!ix) return null;
     if (!Array.isArray(ix.parts)) return ix;
@@ -983,9 +996,13 @@ const Parts = {
       o = { ...ix };
     delete o.parts;
     o[list] = got.filter(Boolean);
-    Parts.seen[key] = new Map(o[list].map(x => [x.id, JSON.stringify(x)]));
+    const m = seenOf(o);
+    for (const x of o[list]) m.set(x.id, JSON.stringify(x));
+    m.set('#index', JSON.stringify({ ...ix, parts: o[list].map(x => x.id) }));
     return o;
   },
+  // дождаться записей ключа (уход со стола, закрытие окна)
+  idle: key => (Parts.chain[key] || Promise.resolve()).catch(() => {}),
   // сохранения одного ключа идут строго по очереди; часть считается записанной только после успешной записи
   chain: {},
   bad: {},
@@ -1016,7 +1033,7 @@ const Parts = {
     return (Parts.chain[key] = (Parts.chain[key] || Promise.resolve()).then(run, run));
   },
   async saveNow(key, list, obj) {
-    const seen = (Parts.seen[key] = Parts.seen[key] || new Map()),
+    const seen = seenOf(obj),
       items = obj[list] || [],
       ids = new Set(items.map(x => x.id)),
       jobs = [];
@@ -1033,9 +1050,12 @@ const Parts = {
         );
       }
     }
+    // удаляются только части, которые были у этого объекта (он их видел) и из него ушли
+    const gone = (seen.gone = seen.gone || new Set());
     for (const id of [...seen.keys()])
       if (id !== '#index' && !ids.has(id)) {
         seen.delete(id);
+        gone.add(id);
         jobs.push(
           api.kvSet(key + '-' + id, null).catch(e => {
             seen.set(id, '#retry');
@@ -1043,11 +1063,17 @@ const Parts = {
           })
         );
       }
+    for (const id of ids) gone.delete(id);
     const ix = { ...obj, parts: items.map(x => x.id) };
     delete ix[list];
     const ij = JSON.stringify(ix);
     if (seen.get('#index') !== ij) {
       seen.set('#index', ij);
+      // части, добавленные с диска другим (их нет у объекта и он их не удалял), остаются в оглавлении
+      if (seen.size > 1 || gone.size) {
+        const disk = await api.kvGet(key, null).catch(() => null);
+        if (disk && Array.isArray(disk.parts)) for (const id of disk.parts) if (!ids.has(id) && !gone.has(id)) ix.parts.push(id);
+      }
       jobs.push(
         api.kvSet(key, ix).catch(e => {
           if (seen.get('#index') === ij) seen.delete('#index');

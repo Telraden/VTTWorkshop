@@ -45,9 +45,11 @@ module.exports = function initNet(ctx) {
       // тип события — последним: поле type из сообщения игрока его не подменит
       if (!w.isDestroyed() && w !== getPlayerWin()) w.webContents.send('net:ev', { ...x, type });
   };
-  // одно окно ведущего: то, что запустило игру (если закрыто — первое открытое)
+  // одно окно ведущего: где открыт стол (ходы и правки игроков ложатся в стол в памяти, а не на диск мимо него:
+  // иначе стол в другом окне потом записал бы сцену поверх ходов игроков), иначе то, что запустило игру,
+  // если закрыто — первое открытое
   const evOne = (type, x = {}) => {
-    let w = H.owner && !H.owner.isDestroyed() ? H.owner : null;
+    let w = H.tableWin && !H.tableWin.isDestroyed() ? H.tableWin : H.owner && !H.owner.isDestroyed() ? H.owner : null;
     if (!w) {
       const b = BrowserWindow.getAllWindows().find(o => !o.isDestroyed() && o !== getPlayerWin());
       w = b ? b.webContents : null;
@@ -890,6 +892,10 @@ module.exports = function initNet(ctx) {
       srv.listen(H.port, '0.0.0.0', () => {
         H.server = srv;
         H.wss = wss;
+        // стол, открытый до запуска игры, ничего не присылал (без сервера рассылка молчит): пусть пришлет себя целиком —
+        // иначе первые игроки получали пустой стол, пока ведущий что-нибудь не тронет
+        for (const w of BrowserWindow.getAllWindows())
+          if (!w.isDestroyed() && w !== getPlayerWin()) w.webContents.send('app:key', 'playerNew');
         // задержка связи: раз в 5 с короткая проверка, потом список игроков у всех обновляется
         H.rtt = setInterval(() => {
           let any = false;
@@ -1188,6 +1194,8 @@ module.exports = function initNet(ctx) {
   }
 
   ipcMain.handle('net:hostStart', (e, o) => ((H.owner = e.sender), hostStart(o)));
+  // окно ведущего открыло стол: ему — ходы и правки игроков (evOne)
+  ipcMain.handle('net:tableHere', e => ((H.tableWin = e.sender), true));
   ipcMain.handle('net:hostStop', () => hostStop(true));
   // незакрытая сессия кампании (для вопроса «Продолжить или начать новую» при запуске игры)
   ipcMain.handle('net:runInfo', (_, campId) => {

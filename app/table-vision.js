@@ -760,15 +760,23 @@ function makeVision(T) {
       const E = (TS.expC = mk(W, H)),
         sid = TS.sc.id;
       TS.expBy = null;
+      // чья канва разведанного и загружена ли: пока картинка сцены не легла в канву, записывать канву нельзя —
+      // пустая канва затерла бы разведанное (table.js expOut)
+      TS.expSid = sid;
+      TS.expLoad = !!TS.sc.explored;
       if (TS.sc.explored) {
         const i = imgX();
         // картинка грузится не сразу: рисуем только в ту канву и ту сцену, для которых начали загрузку
         i.onload = () => {
           if (TS.expC !== E || !TS.sc || TS.sc.id !== sid) return;
           E.getContext('2d').drawImage(i, 0, 0, W, H);
+          TS.expLoad = false;
           TS.expBy = null;
           TS.dirtyVis = true;
           draw();
+        };
+        i.onerror = () => {
+          if (TS.expC === E) TS.expLoad = false;
         };
         i.src = TS.sc.explored;
       }
@@ -1080,7 +1088,7 @@ const TableVision = {
     if (sc === TS.sc && VIS && VIS.storeExp) VIS.storeExp(sc);
     const n = (Number(sc.expReset) || 0) + 1;
     (TS.expUndo = TS.expUndo || new Map()).set(sc.id + ':' + n, {
-      explored: sc === TS.sc && TS.expC ? TS.expC.toDataURL('image/png') : sc.explored || null,
+      explored: sc === TS.sc && TS.expC && !TS.expLoad && TS.expSid === sc.id ? TS.expC.toDataURL('image/png') : sc.explored || null,
       expTok: sc.expTok ? JSON.parse(JSON.stringify(sc.expTok)) : null,
     });
     sc.expReset = n;

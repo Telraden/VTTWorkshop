@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('api', {
   kvSet: inv('kv:set'),
   imgExt: inv('img:ext'),
   imgUrl: inv('img:url'),
+  dbgIo: inv('dbg:io'),
   backupMake: inv('bak:make'),
   backupRestore: inv('bak:restore'),
   // автокопии (userData/backups), история версий персонажа (userData/history), масштаб окна
@@ -100,6 +101,7 @@ contextBridge.exposeInMainWorld('api', {
   netConnect: inv('net:connect'),
   netPick: inv('net:pick'),
   netUpload: inv('net:upload'),
+  netTableHere: inv('net:tableHere'),
   netLeave: inv('net:leave'),
   netChat: m => ipcRenderer.send('net:chat', m),
   netMove: m => ipcRenderer.send('net:move', m),
