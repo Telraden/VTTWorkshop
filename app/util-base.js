@@ -756,11 +756,30 @@ async function extLoad(c, only) {
   return n;
 }
 // кнопка «Загрузить по ссылке» для картинки на месте slot (portrait, token.img…), если она стоит по ссылке; иначе ''
+// slot '*' — одна кнопка на все картинки персонажа по ссылкам (портрет, токен, облики): «Загрузить картинки по ссылке (N)»
 function extBtn(C, slot = 'portrait', label = 'Загрузить по ссылке') {
   const at = (C && C.extAt) || {},
-    u = C && !(slot === 'portrait' && C.portrait) && Array.isArray(C.extImg) && C.extImg.find(x => (at[x] || 'portrait') === slot);
+    L = C && Array.isArray(C.extImg) ? C.extImg : [],
+    cid = C && C.id ? ` data-extchar="${esc(C.id)}"` : '';
+  if (slot === '*') {
+    if (!L.length) return '';
+    const hosts = [
+      ...new Set(
+        L.map(
+          u =>
+            String(u)
+              .replace(/^\w+:\/\//, '')
+              .split(/[/\\]/)[0]
+        )
+      ),
+    ].join(', ');
+    return `<button type="button" class="btn small" data-extload="*"${cid} title="Скачать с ${esc(hosts)}: сайт увидит адрес твоего компьютера">${esc(
+      L.length > 1 ? `Загрузить картинки по ссылке (${L.length})` : 'Загрузить картинку по ссылке'
+    )}</button>`;
+  }
+  const u = !(slot === 'portrait' && C && C.portrait) && L.find(x => (at[x] || 'portrait') === slot);
   return u
-    ? `<button type="button" class="btn small" data-extload="${esc(u)}" title="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">${esc(label)}</button>`
+    ? `<button type="button" class="btn small" data-extload="${esc(u)}"${cid} title="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">${esc(label)}</button>`
     : '';
 }
 // портрет листа: картинка, кнопка «Загрузить по ссылке» (чужой персонаж с портретом по ссылке) или «выбрать»
@@ -780,22 +799,33 @@ document.addEventListener(
     if (!b) return;
     e.preventDefault();
     e.stopPropagation();
+    if (b.disabled) return;
+    // персонаж кнопки: открытый лист, персонаж стола (мини-лист) или по data-extchar с диска
     const S = G$.state,
-      c = S && S.char;
-    if (!c || b.disabled) return;
+      id = b.dataset.extchar,
+      open = S && S.char && (!id || S.char.id === id) ? S.char : null,
+      tch = !open && id && G$.Table && G$.Table.now ? (G$.Table.now().chars || {})[id] : null,
+      c = open || tch || (id && window.api && api.charLoad ? await api.charLoad(id).catch(() => null) : null);
+    if (!c) return;
+    const label = b.textContent;
     b.disabled = true;
     b.textContent = 'Загружается…';
-    const n = await extLoad(c, b.dataset.extload);
+    const n = await extLoad(c, b.dataset.extload === '*' ? '' : b.dataset.extload);
     if (n) {
       // кнопка вне перерисовки листа (панель персонажа): убрать, картинку рядом — сразу
       // (панель могла перерисоваться, пока шла загрузка, — все такие кнопки)
       if (c.portrait) document.querySelectorAll('.chs-pic').forEach(x => (x.innerHTML = `<img src="${esc(c.portrait)}" alt="">`));
       document.querySelectorAll('[data-extload]').forEach(x => {
-        if (!(c.extImg || []).includes(x.dataset.extload)) x.remove();
+        if (x.dataset.extchar && x.dataset.extchar !== c.id) return;
+        if (x.dataset.extload === '*' ? !(c.extImg || []).length : !(c.extImg || []).includes(x.dataset.extload)) x.remove();
       });
       await Chars.save(c, 'картинка по ссылке');
       if (G$.render) G$.render();
-    } else ((b.disabled = false), (b.textContent = 'Загрузить по ссылке'));
+      // стол: токен и мини-лист — с новой картинкой
+      const K = !open && G$.Table && G$.Table.kit;
+      if (K && K.draw) K.draw();
+      if (K && K.mini && K.mini.shown && K.mini.shown() && K.mini.refresh) K.mini.refresh();
+    } else ((b.disabled = false), (b.textContent = label));
   },
   true
 );

@@ -1,6 +1,6 @@
 import { TS, netOwn, can, charOwn } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
-import { HTM, cleanHTML, esc, icon, escLayer } from './util.js';
+import { HTM, cleanHTML, esc, extBtn, icon, escLayer } from './util.js';
 // Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
 // его двигают за шапку и растягивают за угол; место (после перетаскивания) и размер помнятся у пользователя (localStorage).
 // Вкладки: «Лист» и «Описание». «Лист» в трех видах:
@@ -89,7 +89,7 @@ function makeMini(T) {
             .map(x => ({ title: x.title, html: x.html }))
         : [];
     const rows = [...facts, ...look];
-    return HTM`<div class="mns-desc">${pic ? `<img class="mns-art" src="${esc(pic)}" alt="">` : `<div class="mns-art mns-noart">${icon('character')}</div>`}\
+    return HTM`<div class="mns-desc">${pic ? `<img class="mns-art" src="${esc(pic)}" alt="">` : `<div class="mns-art mns-noart">${icon('character')}</div>`}${ch && ch.id ? extBtn(ch, '*') : ''}\
       <h3>${esc(name)}</h3>${
         rows.length ? `<dl class="mns-facts">${rows.map(x => `<dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd>`).join('')}</dl>` : ''
       }${txt.map(x => `<h4>${esc(x.title)}</h4><div class="mns-txt">${cleanHTML(x.html)}</div>`).join('')}${

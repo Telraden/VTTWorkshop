@@ -52,6 +52,8 @@ function png(r, g, b) {
     hits[n] = (hits[n] || 0) + 1;
     if (n === 'a.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(200, 30, 30)));
     if (n === 'b.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(30, 30, 200)));
+    if (n === 'c.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(30, 200, 30)));
+    if (n === 'd.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end(png(120, 120, 10)));
     if (n === 'x.png') return (r.writeHead(200, { 'content-type': 'image/png' }), r.end('<html>не картинка</html>'));
     (r.writeHead(404), r.end());
   });
@@ -125,10 +127,19 @@ function png(r, g, b) {
     await wait(async () => (await a.evaluate(() => api.netStatus())).client.live);
     ok('у игрока портрет персонажа ведущего грузится (файл с сервера ведущего)', (await loads(a, hc.portrait)) === 64);
     ok('игрок к серверу картинок не обращался', hits['a.png'] === 1, JSON.stringify(hits));
-    // 3) персонаж игрока с портретом по ссылке приходит ведущему
+    // 3) персонаж игрока с портретом, токеном и обликом по ссылкам приходит ведущему
     await a.evaluate(async u => {
-      await api.charSave({ id: 'nu-a', name: 'Игрока по ссылке', system: 'gurps4', data: { total: 150 }, fields: {}, portrait: u });
-    }, IMG + 'b.png');
+      await api.charSave({
+        id: 'nu-a',
+        name: 'Игрока по ссылке',
+        system: 'gurps4',
+        data: { total: 150 },
+        fields: {},
+        portrait: u + 'b.png',
+        token: { img: u + 'c.png', scale: 1 },
+        looks: [{ id: 'l1', name: 'Облик', img: u + 'd.png' }],
+      });
+    }, IMG);
     await a.evaluate(() => api.netUpload('nu-a'));
     let pid = '';
     await wait(async () => {
@@ -146,18 +157,41 @@ function png(r, g, b) {
       pc && pc.extAt && pc.extAt[IMG + 'b.png'] === 'portrait',
       JSON.stringify(pc && pc.extAt)
     );
+    ok(
+      'токен и облик по ссылке тоже не стоят, места записаны',
+      pc &&
+        pc.token &&
+        !pc.token.img &&
+        pc.looks &&
+        !pc.looks[0].img &&
+        pc.extAt[IMG + 'c.png'] === 'token.img' &&
+        pc.extAt[IMG + 'd.png'] === 'looks.0.img',
+      JSON.stringify(pc && pc.extAt)
+    );
     await h.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet', char: null }), pid);
     await h.waitForSelector('.sh-pic', { timeout: 15000 });
     await h.click('.sh-pic');
-    const stub = await wait(() => h.$('[data-extload]'));
-    ok('в панели персонажа у ведущего — кнопка «Загрузить портрет по ссылке»', stub);
+    const stub = await wait(() => h.$('.chs-body [data-extload]'));
+    const btxt = stub ? await h.$eval('.chs-body [data-extload]', b => b.textContent + ' ' + b.dataset.extload) : '';
+    ok('в панели персонажа у ведущего — одна кнопка на все три картинки', /Загрузить картинки по ссылке \(3\) \*$/.test(btxt), btxt);
     await h.waitForTimeout(1000);
-    ok('сам по себе лист к серверу картинок не обращался', !hits['b.png'], JSON.stringify(hits));
-    await h.click('[data-extload]');
+    ok('сам по себе лист к серверу картинок не обращался', !hits['b.png'] && !hits['c.png'] && !hits['d.png'], JSON.stringify(hits));
+    await h.click('.chs-body [data-extload]');
     const got = await wait(async () => /^vttimg:\/\//.test((await h.evaluate(id => api.charLoad(id), pid)).portrait || ''));
     pc = await h.evaluate(id => api.charLoad(id), pid);
     ok('по щелчку портрет скачан и записан файлом', got, String(pc.portrait).slice(0, 40));
-    ok('сервер картинок спрошен один раз (по щелчку)', hits['b.png'] === 1, JSON.stringify(hits));
+    ok(
+      'сервер картинок спрошен по разу на каждую (по щелчку)',
+      hits['b.png'] === 1 && hits['c.png'] === 1 && hits['d.png'] === 1,
+      JSON.stringify(hits)
+    );
+    await wait(async () => !((await h.evaluate(id => api.charLoad(id), pid)).extImg || []).length);
+    pc = await h.evaluate(id => api.charLoad(id), pid);
+    ok(
+      'токен и облик встали на свои места файлами, адресов больше нет',
+      /^vttimg:\/\//.test(pc.token.img || '') && /^vttimg:\/\//.test(pc.looks[0].img || '') && !(pc.extImg || []).length && !pc.extAt,
+      JSON.stringify({ t: pc.token, l: pc.looks[0].img, e: pc.extImg })
+    );
     ok(
       'в шапке листа портрет — картинка, кнопки больше нет',
       await wait(async () => !!(await h.$('.sh-pic img[src^="vttimg"]')) && !(await h.$('[data-extload]')))
