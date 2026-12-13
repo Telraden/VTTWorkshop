@@ -4,6 +4,7 @@ import { HTM, esc, toast } from './util.js';
 import { Party } from './party.js';
 import { bagOf, qtyOf } from './inv-move.js';
 import { Chars } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Путешествие партии: припасы и случайные встречи. Настройки лежат в записи партии (`supply`, `enc`), включает и меняет ведущий.
 // Припасы: на привале («Привал до утра», событие timePass с src 'camp') и при пропуске целых суток каждый персонаж партии на сцене
 // съедает рационы: сначала из своей сумки, потом из общего инвентаря. Не хватило — последствия по системе.
@@ -28,7 +29,7 @@ const cfg = P => {
   e.table = e.table || 'Встречи';
   return { s, e };
 };
-const gurpsLike = ch => ['gurps4', 'avpp'].includes(ch.system);
+const gurpsLike = ch => gurpsy(ch.system);
 const perDayOf = (s, ch) => (s.perDay != null && s.perDay !== '' ? Math.max(0, Number(s.perDay) || 0) : gurpsLike(ch) ? 3 : 1);
 // съесть need рационов: из сумки, потом из общего инвентаря; возвращает сколько не хватило
 function eat(ch, need, P) {

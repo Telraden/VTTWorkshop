@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { gurpsy } from './sys-ui.js';
 // Командир и герои армии из персонажей кампании (GURPS и АвПП): уровни навыков Стратегия и Лидерство берутся из листа через
 // движок GURPS (навык в листе, иначе значение по умолчанию из библиотеки навыков), Тактика — для командиров малых войск (с. 54).
 // Армия хранит: cmd — id командира, heroes — id героев (они бросают «превратности войны», с. 56–57), cmdInfo — строка для показа.
@@ -8,9 +9,7 @@ let CHARS = [];
 // список персонажей кампании, годных в командиры (GURPS4 и АвПП)
 async function loadChars() {
   try {
-    CHARS = (await api.charList())
-      .filter(c => c.system === 'gurps4' || c.system === 'avpp')
-      .map(c => ({ id: c.id, name: c.name || 'Без имени', system: c.system }));
+    CHARS = (await api.charList()).filter(c => gurpsy(c.system)).map(c => ({ id: c.id, name: c.name || 'Без имени', system: c.system }));
   } catch (e) {
     CHARS = [];
   }
@@ -40,7 +39,7 @@ async function skillOf(ch, key) {
 // сводка командира
 async function stats(id) {
   const ch = await api.charLoad(id);
-  if (!ch || (ch.system !== 'gurps4' && ch.system !== 'avpp')) return null;
+  if (!ch || !gurpsy(ch.system)) return null;
   const [st, ld, tc] = await Promise.all([skillOf(ch, 'strategy'), skillOf(ch, 'leadership'), skillOf(ch, 'tactics')]);
   return { name: ch.name || 'Без имени', st, ld, tc };
 }

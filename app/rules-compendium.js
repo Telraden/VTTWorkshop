@@ -9,7 +9,7 @@ import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
 import { BookView } from './book-view.js';
 import { gearOf, WCLS, HANDS, MATS, PARTS } from './gear-kind.js';
 import { Chars } from './data-io.js';
-import { SysUi } from './sys-ui.js';
+import { SysUi, gurpsy } from './sys-ui.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 // текст записи: строка — абзац, «## заголовок» — подзаголовок, подряд идущие «- пункт» — список
@@ -251,7 +251,7 @@ function makeCompendium(X) {
       // в окне добавления для открытого персонажа сразу показаны только доступные ему заклинания (класс, магические черты)
       {
         const Cx = X.ctxChar();
-        st.av = Cx && Cx.sys.id === S.id && Cx.char && ['gurps4', 'avpp'].includes(Cx.char.system) ? 'mine' : '';
+        st.av = Cx && Cx.sys.id === S.id && Cx.char && gurpsy(Cx.char.system) ? 'mine' : '';
       }
       st.col = '';
       st.scl = '';

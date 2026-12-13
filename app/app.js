@@ -1523,6 +1523,7 @@ if (new URLSearchParams(location.search).get('player')) {
     Rules.load(),
     Lore.load(),
     Icons.load(),
+    Sys.boot(),
     api.kvGet('sheet-themes', []).then(l => {
       G$.USER_THEMES = l || [];
     }),

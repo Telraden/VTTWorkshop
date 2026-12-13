@@ -15,6 +15,7 @@ import { makeLog } from './attack-log.js';
 import { atkRu, dmgRu, hhmm, recId } from './attack-util.js';
 import { MAN, NO_ATK, xr } from './combat.js';
 import { Chars } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Атака по цели на столе: поправки на цель, боезапас у стола, расчет попадания, защиты и урона по системам, отмена, пересчет FoM2.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола (сцена, персонажи, перерисовка, сохранение).
 function makeAttack(T) {
@@ -73,7 +74,7 @@ function makeAttack(T) {
         rest = Math.round((L.lim - done) * 10) / 10;
       P.push(`движение ${done} из ${L.lim} ${u}${rest >= 0 ? `, осталось ${rest}` : `, превышено на ${-rest}`} (${L.why})`);
     }
-    if (ch.system === 'gurps4' || ch.system === 'avpp') {
+    if (gurpsy(ch.system)) {
       if (A.parry) P.push(`парирований ${A.parry} (следующее ${G$.TurnAct.parryPen(t, ch)})`);
       if (A.block) P.push('блок использован');
       if (A.retreat) P.push('отступление использовано');

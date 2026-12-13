@@ -900,7 +900,7 @@ function rollDmgBtn(b, suf) {
     const D = G$.Table.now(),
       at = D.sc && D.sc.tokens.find(t => t.id === b.dataset.rolldatk),
       ach = at && at.charId && D.chars[at.charId];
-    if (at && ((ach && ach.system === 'avpp') || D.sc.csys === 'avpp')) {
+    if (at && G$.capOf && (G$.chCap(ach, 'schools') || G$.capOf(D.sc.csys, 'schools'))) {
       hurt.sch = G$.AvSchools.schoolOf(at, { name: String(b.dataset.rolldmgt || '').replace(/\s*\([^)]*\)$/, '') }, ach);
       hurt.av = 1;
     }
@@ -1045,7 +1045,7 @@ function otfRun(q) {
     return toast(`К следующему броску: ${mm[2] ? mm[2] + ' ' : ''}${sign(v)}`);
   }
   const ch = Basket.charFor();
-  if (!ch || !G$.GURPS4 || !['gurps4', 'avpp'].includes(ch.system))
+  if (!ch || !G$.GURPS4 || !(G$.gurpsy && G$.gurpsy(ch.system)))
     return toast('Открой лист или выбери токен персонажа GURPS или АвПП', 'bad');
   const m2 = s.match(/^(.*?)\s*([+\-−]\d+)?$/),
     name = (m2[1] || '').trim(),

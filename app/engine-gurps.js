@@ -2,7 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, Inv, clone, esc, icoTag, icon, uid } from './util.js';
 import { bsFix, spFix } from './gurps-bs.js';
 import { COL_RU, sclRu, spRu } from './spell-cols.js';
-import { sysCap } from './sys-ui.js';
+import { sysCap, chCap } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -3030,7 +3030,7 @@ GURPS4.AV_CLASSES = ['воин', 'паладин', 'охотник', 'разбо
 GURPS4.AV_CLASS_RU = ['Воин', 'Паладин', 'Охотник', 'Разбойник', 'Жрец', 'Шаман', 'Маг', 'Чернокнижник', 'Друид', 'Разрушитель чар'];
 GURPS4.avClassIco = (c, cls = 'ico av-cls') => {
   // полный персонаж (data.origin) или строка списка (peek.acls)
-  const i = c && c.system === 'avpp' ? GURPS4.AV_CLASSES.indexOf(((c.data || {}).origin || {}).cls || (c.peek || {}).acls) : -1;
+  const i = chCap(c, 'classes') ? GURPS4.AV_CLASSES.indexOf(((c.data || {}).origin || {}).cls || (c.peek || {}).acls) : -1;
   return i < 0 ? '' : icoTag(`systems/avpp/art/classes/c${i}.webp`, cls, ` title="${GURPS4.AV_CLASS_RU[i]}"`);
 };
 

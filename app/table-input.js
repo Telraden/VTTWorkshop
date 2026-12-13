@@ -5,6 +5,7 @@ import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
 import { Facing } from './table-facing.js';
 import { Conds } from './conds.js';
 import { Net } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
@@ -943,7 +944,7 @@ function makeInput(T) {
         return draw();
       }
       // GURPS и АвПП: штраф за дальность с линейки — в корзину модификаторов (как линейка GURPS Game Aid); прежний заменяется
-      if (['gurps4', 'avpp'].includes(TS.sc.csys) && G$.Basket && (TS.measure[0] !== TS.measure[2] || TS.measure[1] !== TS.measure[3])) {
+      if (gurpsy(TS.sc.csys) && G$.Basket && (TS.measure[0] !== TS.measure[2] || TS.measure[1] !== TS.measure[3])) {
         const [x1, y1, x2, y2] = TS.measure,
           m = T.cellsD(x2 - x1, y2 - y1) * (Number(TS.sc.grid.unit) || 1),
           u = String(TS.sc.grid.unitName || ''),

@@ -38,6 +38,7 @@ import { Props } from './props.js';
 import * as WallMats from './wall-mats.js';
 import { breakAt, drawRubble } from './table-break.js';
 import { Net } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Table: () => Table });
 // Стол (VTT): сцены с картой и сеткой, токены, линейка, стены и двери, свет, зрение и туман войны, бой и инициатива, окно для игроков.
@@ -491,7 +492,7 @@ const Table = (() => {
     if (!camp) return s;
     s.camp = camp;
     const B = G$.Lore && G$.Lore.book(camp);
-    if (B && (B.sys === 'gurps4' || B.sys === 'avpp')) {
+    if (B && gurpsy(B.sys)) {
       s.grid.type = 'hex';
       s.grid.unit = 1;
       s.grid.unitName = 'ярд';

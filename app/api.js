@@ -155,10 +155,30 @@ import { G$ } from './reg.js';
       const out = [];
       for (const id of BUILTIN) {
         const s = await loadSys(id);
-        out.push({ id: s.id, name: s.name, version: s.version, engine: s.engine, base: s.base || '', builtin: true });
+        out.push({
+          id: s.id,
+          name: s.name,
+          version: s.version,
+          engine: s.engine,
+          base: s.base || '',
+          caps: s.caps || [],
+          lore: s.lore || [],
+          loreRef: s.loreRef || '',
+          builtin: true,
+        });
       }
       for (const s of Object.values(get('usys', {})))
-        out.push({ id: s.id, name: s.name, version: s.version, engine: s.engine, builtin: false });
+        out.push({
+          id: s.id,
+          name: s.name,
+          version: s.version,
+          engine: s.engine,
+          base: s.base || '',
+          caps: s.caps || [],
+          lore: s.lore || [],
+          loreRef: s.loreRef || '',
+          builtin: false,
+        });
       return out;
     },
     sysGet: loadSys,

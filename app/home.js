@@ -7,6 +7,7 @@ import { Rules } from './rules.js';
 import { Fresh, normQ } from './util-base.js';
 import { PF2PB } from './pf2-pathbuilder.js';
 import { Chars } from './data-io.js';
+import { gurpsy, capOf, sysWith } from './sys-ui.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
@@ -84,9 +85,11 @@ function copyName(name, names) {
 // окно выбора из нескольких кнопок: возвращает ключ нажатой или null (Esc, щелчок мимо)
 // Импортированный GURPS-персонаж похож на АвПП (черты, навыки, заклинания шаблона класса или контейнер расы): предложить стать АвПП
 // и привязать заклинания к ресурсу. Отказ или несколько равных кандидатов класса — окна выбора, ничего не теряется.
+// система сеттинга с расами и классами (АвПП) — из признаков system.json
+const AVS = () => sysWith('classes');
 async function avppImport(c, nm, ensureTpl, more) {
   const d = c.data;
-  const SA = await api.sysGet('avpp');
+  const SA = await api.sysGet(AVS());
   await GURPS4.lib(SA);
   const det = GURPS4.avppDetect && GURPS4.avppDetect(SA, d, c.name);
   if (!det) return;
@@ -107,7 +110,7 @@ async function avppImport(c, nm, ensureTpl, more) {
         ['', 'Не выбирать'],
       ])) || '';
   }
-  c.system = 'avpp';
+  c.system = SA.id;
   GURPS4.avppApply(SA, d, det, pick);
   ensureTpl(c, SA);
   // ресурс заклинаний: один запас — он; несколько — выбор
@@ -124,7 +127,7 @@ async function avppImport(c, nm, ensureTpl, more) {
 }
 // похож ли GURPS-персонаж на АвПП — без вопроса (пакетный импорт откладывает вопрос до конца прохода)
 async function avppSeen(c) {
-  const SA = await api.sysGet('avpp');
+  const SA = await api.sysGet(AVS());
   await GURPS4.lib(SA);
   return !!(GURPS4.avppDetect && GURPS4.avppDetect(SA, c.data, c.name));
 }
@@ -265,7 +268,7 @@ const sameRec = (a, b) =>
   !!b &&
   (a.name === b.name || (!!a.en && (a.en === b.en || a.en === b.name)) || (!!b.en && b.en === a.name)) &&
   (a.specialization || '') === (b.specialization || '');
-const GURPSY = s => s === 'gurps4' || s === 'avpp';
+const GURPSY = s => gurpsy(s);
 // игровое состояние, которое живет в приложении, а не в файле: состояния, эффекты, рецепты, траты ресурсов
 const PLAY = {
   gurps: ['conds', 'bfx', 'recipes', 'recStart', 'origin', 'craftOpen', 'wndOpen'],
@@ -526,10 +529,10 @@ function confirmDiff(old, n, D, fileName) {
 }
 // АвПП-персонаж обновляется GURPS-файлом (GCS, gmentor): раса, класс и запас сил — без вопроса
 async function asAvpp(c) {
-  const SA = await api.sysGet('avpp');
+  const SA = await api.sysGet(AVS());
   await GURPS4.lib(SA);
   const det = GURPS4.avppDetect && GURPS4.avppDetect(SA, c.data, c.name);
-  c.system = 'avpp';
+  c.system = SA.id;
   if (det) GURPS4.avppApply(SA, c.data, det, '');
   G$.ensureTpl(c, SA);
   const R = GURPS4.spellResources(c.data);
@@ -554,13 +557,12 @@ async function importChar(f, opt = {}) {
   }
   const { c } = P;
   if (GURPSY(old.system) && GURPSY(c.system)) {
-    if (old.system === 'avpp' && c.system === 'gurps4')
+    if (capOf(old.system, 'classes') && !capOf(c.system, 'classes'))
       try {
         await asAvpp(c);
       } catch (err) {
         console.warn('импорт АвПП', f.name, err);
       }
-    else c.system = old.system === 'gurps4' && c.system === 'avpp' ? 'avpp' : c.system;
   } else if (c.system !== old.system) {
     toast(
       `${nm}в файле персонаж системы «${sysName0(c.system)}», а «${old.name || 'этот'}» — «${sysName0(old.system)}». Обновить нельзя`,

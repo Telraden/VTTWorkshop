@@ -19,6 +19,7 @@ import { Party } from './party.js';
 import { actorOf } from './actor.js';
 import { ENC } from './encounter-rules.js';
 import { Chars } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -174,8 +175,7 @@ function makePanels(T) {
     ['music', 'Музыка сцены', 'Плейлист и обстановка, которые включаются вместе со сценой'],
   ];
   function scMain() {
-    const gurps =
-      TS.sc.csys === 'gurps4' || TS.sc.tokens.some(t => t.charId && chars[t.charId] && ['gurps4', 'avpp'].includes(chars[t.charId].system));
+    const gurps = gurpsy(TS.sc.csys) || TS.sc.tokens.some(t => t.charId && chars[t.charId] && gurpsy(chars[t.charId].system));
     return HTM`<label class="f">Название<input data-ts="name" value="${esc(TS.sc.name)}"></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tmap="1">${icon('map')}Карта…</button>${
         TS.sc.map ? '<button type="button" class="btn ghost sm" data-tmapx="1">Убрать карту</button>' : ''
@@ -438,7 +438,7 @@ function makePanels(T) {
       V = tokVision(t),
       L = tokLight(t),
       unit = esc(TS.sc.grid.unitName || ''),
-      gurps = (ch && ['gurps4', 'avpp'].includes(ch.system)) || (!ch && TS.sc.csys === 'gurps4'),
+      gurps = (ch && gurpsy(ch.system)) || (!ch && gurpsy(TS.sc.csys)),
       P = {};
     P.name = HTM`<label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>`;
     P.side = HTM`<label class="f" title="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side" aria-label="Сторона"><option value="" title="По умолчанию: персонаж — союзник, остальные — враг">Авто: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(
@@ -1373,7 +1373,7 @@ function makePanels(T) {
         vis: t.charId && !t.hidden ? 'open' : 'gm',
       });
   };
-  const gurpsScene = () => TS.sc.csys === 'gurps4' || TS.sc.csys === 'avpp';
+  const gurpsScene = () => gurpsy(TS.sc.csys);
   // Единый путь урона (как документ и хуки Foundry): preDamage (можно поправить или отменить) → травма персонажу или
   // статисту → последствия (GURPS и АвПП: шок, пороги ЕЖ, сознание, смерть) → «повержен» → число над токеном → damage.
   // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet, gurps, shockX }

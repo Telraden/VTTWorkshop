@@ -3,6 +3,7 @@
 // Вынесено из util-dice.js (11.12.2026), чтобы базовый слой не зависел от стола.
 import { G$, bus } from './reg.js';
 import { toast } from './util.js';
+import { chCap } from './sys-ui.js';
 
 // атака GURPS: цель и атакующий — те, что на столе сейчас (а не при отрисовке окна или сохранении ячейки панели)
 function atkNow(spec) {
@@ -73,7 +74,7 @@ function hurtSchool(spec) {
   if (!h || h.sch || !spec.cid || !G$.AvSchools || !G$.Table || !G$.Table.now) return spec;
   const D = G$.Table.now(),
     ch = (D.chars || {})[spec.cid];
-  if (!ch || ch.system !== 'avpp') return spec;
+  if (!chCap(ch, 'schools')) return spec;
   const at = D.sc && D.sc.tokens.find(t => t.charId === spec.cid),
     name = String(spec.title || '')
       .replace(/^Урон:\s*/, '')

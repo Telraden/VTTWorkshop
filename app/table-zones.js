@@ -5,6 +5,7 @@ import { Pop } from './table-pop.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid, ok3, roll3d6 } from './util.js';
 import { Conds } from './conds.js';
 import { Chars, Net } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: зоны-триггеры, меню токена по правой кнопке, групповой бросок.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeZones(T) {
@@ -319,7 +320,7 @@ function makeZones(T) {
   const LIGHT_SRC = /torch|факел|lantern|фонар|lamp|ламп|candle|свеч/i;
   const lightItems = ch =>
     ch && ch.data && ch.data.equip ? ch.data.equip.filter(e => LIGHT_SRC.test(`${e.en || ''} ${e.name || ''}`)) : [];
-  const gurpsSys = ch => ch && ['gurps4', 'avpp'].includes(ch.system);
+  const gurpsSys = ch => ch && gurpsy(ch.system);
   const lightOn = (ch, e) => (gurpsSys(ch) ? e.equipped !== false : !!e.equipped);
   // короткое меню своего токена у сетевого игрока: только то, что ему можно (can() в table-state.js)
   function tokMenuPlayer(t, cx, cy) {

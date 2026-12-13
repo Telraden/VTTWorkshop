@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, clone, esc, icon, toast, uid, askOk } from './util.js';
+import { gurpsSystems } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Gurps: () => Gurps });
 // Мастерская GURPS: свои черты, навыки, заклинания и снаряжение в формате GCS 5; расы, классы и шаблоны — наборы этих записей
@@ -348,7 +349,7 @@ const Gurps = (() => {
     const by = k => lib.items.filter(x => x.kind === k).map(as);
     api.kvSet('gurps-lib-gcs', { traits: by('trait'), skills: by('skill'), spells: by('spell'), equipment: by('equip') });
     // библиотеки систем перечитаются при следующем обращении
-    for (const id of ['gurps4', 'avpp'])
+    for (const id of gurpsSystems())
       Promise.resolve(G$.Sys && G$.Sys.get ? G$.Sys.get(id) : null)
         .then(S => S && (S.lib = null))
         .catch(() => {});

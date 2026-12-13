@@ -9,6 +9,7 @@
 import { G$, bus, reg } from './reg.js';
 import { TS } from './table-state.js';
 import { tokNs, tokNsSet, actorOf } from './actor.js';
+import { gurpsy } from './sys-ui.js';
 
 // счетчики хода — в пространстве токена t.mod.turn (прежнее поле в корне — t.ta, переносится само)
 const ta = t => tokNs(t, 'turn', { atk: 0, parry: 0, block: 0 }, 'ta');
@@ -195,7 +196,7 @@ document.addEventListener('click', e => {
 });
 // оглушение и ошеломление (GURPS, B420): оглушенный выбирает маневр «Ничего не делать» — из любого источника (атака, панель состояний, шок)
 bus.on('condAdd', e => {
-  if (!['stun', 'mstun'].includes(e.id) || !['gurps4', 'avpp'].includes(e.eng) || !TS.sc) return;
+  if (!['stun', 'mstun'].includes(e.id) || !gurpsy(e.eng) || !TS.sc) return;
   const t = TS.sc.tokens.find(q => q === e.h || (q.charId && TS.chars && TS.chars[q.charId] && TS.chars[q.charId].data === e.h));
   if (t && t.man !== 'nothing') t.man = 'nothing';
 });

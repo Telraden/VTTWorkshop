@@ -6,6 +6,7 @@ import { LOC_SHORT, gurpsHurt } from './util-dice.js';
 import { gurpsDefenses } from './gurps-def.js';
 import { spellDmg } from './spell-dmg.js';
 import { Chars } from './data-io.js';
+import { chCap } from './sys-ui.js';
 // Урон из записи чата по цели на столе (как кнопки «Применить урон» в Foundry).
 // Цели: отмеченные клавишей T, иначе выбранные токены. GURPS: СП цели на выбранной части тела, тип урона и делитель брони
 // пересчитываются в травму тем же расчетом, что у атаки со стола (GURPS4.injury). Остальные системы — число как есть.
@@ -72,7 +73,7 @@ function injuryOf(t, v, h) {
     O = GURPS4.injOpts(t, S ? ch.data : null, h.loc, h.type, sp),
     { loc, dr, hp } = O,
     // школа урона АвПП: сопротивление, слабость и неуязвимость цели
-    SC = h.sch && h.sch !== 'phys' && G$.AvSchools && (h.av || (ch && ch.system === 'avpp')) ? G$.AvSchools.targetVs(t, ch, h.sch) : null,
+    SC = h.sch && h.sch !== 'phys' && G$.AvSchools && (h.av || chCap(ch, 'schools')) ? G$.AvSchools.targetVs(t, ch, h.sch) : null,
     w = GURPS4.injury({
       ...O,
       dmg: v,

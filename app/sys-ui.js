@@ -2,7 +2,7 @@
 // Модуль экрана регистрирует себя сам: SysUi.register('gurps4', { sheet, wizard, recEdit, … });
 // приложение берет нужное по движку системы: SysUi.of(S).sheet, SysUi.of(S).wizard. АвПП — движок gurps4.
 // VTT Workshop © Sardor Isakhodjaev
-import { reg } from './reg.js';
+import { reg, G$ } from './reg.js';
 
 const R = {};
 export const SysUi = {
@@ -16,4 +16,68 @@ export const SysUi = {
 // coins — монеты сеттинга и перенос старых цен, classes — классы и расы сеттинга, schools — школы урона,
 // crafts — ремесло по профессиям, renames — переименования вещей у прежних персонажей
 export const sysCap = (S, k) => !!(S && Array.isArray(S.caps) && S.caps.includes(k));
-reg({ SysUi: () => SysUi, sysCap: () => sysCap });
+// Синхронный список систем (id → движок, основа, признаки): заполняется при запуске из api.sysList() (SysMeta.set),
+// чтобы по ch.system и по системе сцены можно было спросить «это GURPS?» и «есть ли школы урона?», не дожидаясь
+// загрузки библиотеки системы. Новая надстройка над GURPS (как АвПП) получает все это из своего system.json.
+// Признаки caps: coins, classes, schools, crafts, renames (см. выше) и res — ресурсы класса (мана, ярость, энергия),
+// их запас и восстановление на отдыхе по месту.
+const META = {};
+export const SysMeta = {
+  set(list) {
+    for (const s of list || [])
+      if (s && s.id)
+        META[s.id] = {
+          engine: s.engine || '',
+          base: s.base || '',
+          caps: Array.isArray(s.caps) ? s.caps : [],
+          // книги лора сеттинга (id стандартных книг) и книга «Справочника мира» на столе
+          lore: Array.isArray(s.lore) ? s.lore : [],
+          loreRef: s.loreRef || '',
+          name: s.name || s.id,
+        };
+  },
+  // запасной путь — уже загруженная система (если список еще не пришел)
+  get(id) {
+    if (!id) return null;
+    if (META[id]) return META[id];
+    const S = G$.Sys && G$.Sys.peek && G$.Sys.peek(id);
+    return S
+      ? { engine: S.engine || '', base: S.base || '', caps: S.caps || [], lore: S.lore || [], loreRef: S.loreRef || '', name: S.name || id }
+      : null;
+  },
+  list: () => Object.keys(META).map(id => ({ id, ...META[id] })),
+};
+// движок системы по id: 'gurps4' и у АвПП
+export const sysEngine = id => (SysMeta.get(id) || {}).engine || '';
+// система на правилах GURPS (сам GURPS и надстройки над ним)
+export const gurpsy = id => sysEngine(id) === 'gurps4';
+// признак системы по id
+export const capOf = (id, k) => {
+  const m = SysMeta.get(id);
+  return !!(m && m.caps.includes(k));
+};
+// то же по персонажу
+export const chGurps = ch => !!(ch && gurpsy(ch.system));
+export const chCap = (ch, k) => !!(ch && capOf(ch.system, k));
+// система стандартной книги лора (wow → avpp)
+export const sysOfLore = std => (SysMeta.list().find(m => m.lore.includes(std)) || {}).id || '';
+// системы на правилах GURPS
+export const gurpsSystems = () =>
+  SysMeta.list()
+    .filter(m => m.engine === 'gurps4')
+    .map(m => m.id);
+// первая система с признаком (книга сеттинга: данные АвПП, лор АвПП)
+export const sysWith = k => (SysMeta.list().find(m => m.caps.includes(k)) || {}).id || '';
+reg({
+  SysUi: () => SysUi,
+  sysCap: () => sysCap,
+  SysMeta: () => SysMeta,
+  sysEngine: () => sysEngine,
+  gurpsy: () => gurpsy,
+  capOf: () => capOf,
+  chGurps: () => chGurps,
+  chCap: () => chCap,
+  sysWith: () => sysWith,
+  sysOfLore: () => sysOfLore,
+  gurpsSystems: () => gurpsSystems,
+});

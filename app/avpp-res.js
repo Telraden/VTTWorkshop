@@ -2,6 +2,7 @@ import { TS } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { Dice } from './util.js';
 import { Chars } from './data-io.js';
+import { chCap } from './sys-ui.js';
 // Ресурсы классов АвПП копятся сами (путеводитель АвПП 1.22b, текст черт «Запас сил» в avpp.json, classes[].traits, пункт «Откуда берется»):
 //   Воин, Ярость: +1 за раунд, в котором воин бил сам или по нему шли атаки; вне боя не набирается, после боя сгорает.
 //   Охотник, Концентрация: +1 за каждый маневр «Прицеливание» или «Концентрация» в бою; вне боя не набирается, после боя сгорает.
@@ -73,7 +74,8 @@ function oncePerRound(t, why) {
   seen.add(k);
   return true;
 }
-const avpp = ch => ch && ch.system === 'avpp';
+// ресурсы класса (мана, ярость, энергия) — у систем с признаком res (АвПП)
+const avpp = ch => chCap(ch, 'res');
 
 // ---------- события ----------
 bus.on('attackRoll', e => {

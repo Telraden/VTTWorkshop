@@ -5,7 +5,7 @@ import { TS } from './table-state.js';
 
 const avS = () => {
   try {
-    return (G$.Sys && G$.Sys.now('avpp')) || null;
+    return (G$.Sys && G$.sysWith && G$.Sys.now(G$.sysWith('schools'))) || null;
   } catch (e) {
     return null;
   }
@@ -30,7 +30,7 @@ const schoolOfText = s => {
   const w = WORD.find(([re]) => re.test(m[1]));
   return w ? w[1] : '';
 };
-const isAv = ch => !!ch && ch.system === 'avpp';
+const isAv = ch => !!(G$.chCap && G$.chCap(ch, 'schools'));
 // школа заклинания (путеводитель 10.3: у любого урона есть школа). Сначала пометка «Школа урона: …» в описании; у заклинания,
 // выученного позже из библиотеки GURPS, пометки нет — тогда по данным сеттинга:
 // 1) свое правило класса (learn.schools: Лунный огонь друида — Тайная магия, 7.3);
@@ -134,7 +134,7 @@ function targetVs(g, gch, school) {
 }
 // для атаки со стола: null — правило не действует (не АвПП)
 function forHit(t, g, ach, gch, a) {
-  if (!isAv(ach) && !isAv(gch) && (TS.sc || {}).csys !== 'avpp') return null;
+  if (!isAv(ach) && !isAv(gch) && !(G$.capOf && G$.capOf((TS.sc || {}).csys, 'schools'))) return null;
   const school = schoolOf(t, a, ach);
   return { school, ...targetVs(g, gch, school) };
 }

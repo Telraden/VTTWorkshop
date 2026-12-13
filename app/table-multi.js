@@ -4,6 +4,7 @@ import { HTM, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { Conds } from './conds.js';
 import { combatSide, charSide } from './token-side.js';
 import { Chars, Net } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: несколько выбранных токенов (рамка мышью, Shift+щелчок) и действия над группой; статисты — сразу несколько,
 // значения по умолчанию сцены, заготовки статистов; цели атаки по клавише T; «Повержен автоматически».
 // T — доступ к состоянию и функциям стола.
@@ -34,7 +35,7 @@ function makeMulti(T) {
   // какой системой считать статистов сцены: «Состояния статистов» или системы персонажей на сцене
   function sceneKind(sc = TS.sc) {
     const S = new Set([sc.csys || '', ...sc.tokens.map(t => (t.charId && chars[t.charId] ? chars[t.charId].system : '')).filter(Boolean)]);
-    if (S.has('gurps4') || S.has('avpp')) return 'gurps';
+    if ([...S].some(gurpsy)) return 'gurps';
     if (S.has('dnd2024') || S.has('pf2e')) return 'd20';
     if (S.has('fom2')) return 'fate';
     return '';

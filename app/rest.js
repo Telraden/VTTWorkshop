@@ -2,6 +2,7 @@ import { TS } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { HTM, esc, toast, ok3, roll3d6 } from './util.js';
 import { Chars } from './data-io.js';
+import { gurpsy, sysEngine, chCap } from './sys-ui.js';
 // Отдых и восстановление по времени. Одно правило на любой путь: когда проходит время (привал, календарь, «+N мин» на столе, «После боя»),
 // приложение спрашивает «Отдых: что восстановить?» — по каждому персонажу галочки с итогом до применения; «Отменить» ничего не меняет.
 // Правила (числа только из книг и данных проекта):
@@ -32,7 +33,7 @@ function party(skip = []) {
     seen = new Set();
   const add = ch => {
     if (!ch || !ch.data || seen.has(ch.id) || skip.includes(ch.name)) return;
-    if (!['gurps4', 'avpp', 'dnd2024', 'pf2e'].includes(ch.system)) return;
+    if (!['gurps4', 'dnd2024', 'pf2e'].includes(sysEngine(ch.system))) return;
     seen.add(ch.id);
     out.push(ch);
   };
@@ -50,7 +51,7 @@ function plan(ch, min, ctx) {
     D = ch.data,
     S = G$.Sys && G$.Sys.now(ch.system),
     E = S && G$.Sys.eng(S);
-  if (ch.system === 'gurps4' || ch.system === 'avpp') {
+  if (gurpsy(ch.system)) {
     const G = G$.GURPS4,
       K = G.calc(D),
       fpLost = Number(D.fpLost) || 0,
@@ -73,7 +74,7 @@ function plan(ch, min, ctx) {
         n: days,
         on: true,
       });
-    if (ch.system === 'avpp') {
+    if (chCap(ch, 'res')) {
       const pl = PLACES.find(p => p[0] === ctx.place) || PLACES[0];
       for (const r of D.res || []) {
         if (!r.rsv) continue;
@@ -201,7 +202,7 @@ async function ask(min, skip) {
     const rows = L.map(ch => ({ ch, items: plan(ch, min, ctx) })).filter(r => r.items.length);
     box.innerHTML = HTM`<h2>Отдых: что восстановить?</h2><p class="small muted">Прошло ${hm(min)}.${min < 480 ? '' : ' Долгий отдых.'} Отметьте, что вернуть.</p>\
       ${
-        L.some(c => c.system === 'avpp')
+        L.some(c => chCap(c, 'res'))
           ? HTM`<div class="row gap wrap rest-ctx"><label class="f sm">Место<select data-rctx="place">${PLACES.map(p => `<option value="${p[0]}"${ctx.place === p[0] ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></label>\
             <label class="chk small"><input type="checkbox" data-rctx="drink"${ctx.drink ? ' checked' : ''}><span>С питьем: +1 маны за 10 минут</span></label>\
             <label class="chk small"><input type="checkbox" data-rctx="slept"${ctx.slept ? ' checked' : ''}><span>Выспался</span></label></div>`

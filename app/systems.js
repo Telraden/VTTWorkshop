@@ -1,4 +1,5 @@
 import { reg } from './reg.js';
+import { SysMeta, sysEngine } from './sys-ui.js';
 import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 // части движка GURPS дописывают ему свои методы: реестр систем отдает уже полный движок
@@ -62,12 +63,13 @@ const Sys = (() => {
     }
   }
   // движок системы по id (без ожидания): «gurps4» и у АвПП (надстройка над GURPS) — gurps4
-  const engineOf = id => {
-    if (!id) return '';
-    const S = now(id);
-    return S ? S.engine : '';
-  };
-  return { ENG, eng, get, now, bars, checks, engineOf };
+  // по синхронному списку систем (SysMeta), без загрузки библиотеки
+  const engineOf = id => (id ? sysEngine(id) : '');
+  // уже загруженная система, без начала загрузки
+  const peek = id => cache[id] || null;
+  // список систем с движком и признаками — один раз при запуске, до первого экрана
+  const boot = async () => SysMeta.set(await api.sysList());
+  return { ENG, eng, get, now, peek, bars, checks, engineOf, boot };
 })();
 
 export { Sys };

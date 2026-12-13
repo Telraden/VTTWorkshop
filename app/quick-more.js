@@ -5,6 +5,7 @@
 import { G$, reg } from './reg.js';
 import { esc } from './util.js';
 import { BookView } from './book-view.js';
+import { gurpsy } from './sys-ui.js';
 
 const roll = (c, title, target, tags = ['skill'], extra = {}) =>
   `<button type="button" class="roll" data-wroll='${esc(JSON.stringify({ kind: 'gurps', title: `${title}`, target, tags, cid: c.id, who: c.name, ...extra }))}' title="3d6 под ${target}">${target}</button>`;
@@ -21,7 +22,7 @@ const cell = (n, b) => `<span class="qm-c"><small>${esc(n)}</small>${b}</span>`;
 function html(S, c, O = {}) {
   const G = G$.GURPS4,
     D = c && c.data;
-  if (!G || !D || !['gurps4', 'avpp'].includes(c.system)) return '';
+  if (!G || !D || !gurpsy(c.system)) return '';
   const K = G.calc(D),
     cm = (k, a) => (G$.Conds ? G$.Conds.gurps(D, k, a) : 0);
   let def = {};

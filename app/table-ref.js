@@ -5,9 +5,9 @@
 import { G$, reg } from './reg.js';
 import { HTM, cleanHTML, esc, icon, escLayer } from './util.js';
 import { TS } from './table-state.js';
+import { SysMeta } from './sys-ui.js';
 
-// комплектный справочник по системе сцены
-const STD = { avpp: 'avpp', dnd2024: 'dnd', pf2e: 'pf', fom2: 'tes' };
+// комплектный справочник по системе сцены — loreRef в system.json
 const st = { book: '', q: '', fold: {}, ready: false, busy: false };
 const who = () => (TS.player ? 'players' : 'gm');
 async function load(rerender) {
@@ -17,7 +17,7 @@ async function load(rerender) {
     const L = G$.Lore;
     await L.ensure();
     const sys = (TS.sc && TS.sc.csys) || '',
-      b = await L.stdBook(STD[sys] || '');
+      b = await L.stdBook((SysMeta.get(sys) || {}).loreRef || '');
     if (!st.book || !L.book(st.book)) {
       const camp = TS.store && TS.store.camp && L.book(TS.store.camp);
       st.book = (camp && camp.id) || (b && b.id) || (L.books()[0] || {}).id || '';

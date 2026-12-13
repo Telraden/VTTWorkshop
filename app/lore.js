@@ -10,6 +10,7 @@ import { Secrets } from './lore-secrets.js';
 import { prettyLore } from './lore-pretty.js';
 import { RichEdit } from './rich-edit.js';
 import { Chars } from './data-io.js';
+import { sysOfLore } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Lore: () => Lore });
 // Лор: книги сеттингов и кампаний — страницы с категориями, ссылками [[Название]], картинками,
@@ -281,8 +282,8 @@ const Lore = (() => {
   const kids = b => db.books.filter(x => x.parent === b.id);
   // к какой системе относится книга лора: своя пометка (sys), справочник комплекта по своей системе, кампания — по своему
   // сеттингу. Книга без системы (свои миры пользователя) видна при любой системе.
-  const STD_SYS = { avpp: 'avpp', wow: 'avpp', tes: 'fom2', dnd: 'dnd2024', pf: 'pf2e', touhou: 'gurps4' };
-  const sysOf = (b, d = 0) => (b ? b.sys || STD_SYS[b.std] || (d < 4 && parentOf(b) ? sysOf(parentOf(b), d + 1) : '') : '');
+  // система стандартной книги — по полю lore в system.json (wow → avpp, tes → fom2…)
+  const sysOf = (b, d = 0) => (b ? b.sys || (b.std && sysOfLore(b.std)) || (d < 4 && parentOf(b) ? sysOf(parentOf(b), d + 1) : '') : '');
   const forSys = (b, sid) => !sid || !sysOf(b) || sysOf(b) === sid;
   // для компендиума: только книги этой системы (sid), без sid — все
   function entries(sid) {

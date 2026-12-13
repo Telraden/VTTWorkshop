@@ -11,6 +11,7 @@ import { esc, icon, smartHit } from './util.js';
 import { BookFrame } from './book-frame.js';
 import { COL_RU, SCL_RU, sclRu, spRu, resRu } from './spell-cols.js';
 import { BookView } from './book-view.js';
+import { gurpsy, chCap } from './sys-ui.js';
 
 const G = () => G$.GURPS4;
 const SC = () => G$.SpellCast;
@@ -34,7 +35,7 @@ const COL_TINT = {
 const SCH_RU = { fire: 'Огонь', frost: 'Лед', nature: 'Природа', arcane: 'Тайная магия', shadow: 'Тьма', holy: 'Свет', phys: 'Физическая' };
 const schoolOf = (s, ch) => {
   const AS = G$.AvSchools,
-    av = ch && ch.system === 'avpp' && AS ? AS.spellSchool(s, ch) : '';
+    av = chCap(ch, 'schools') && AS ? AS.spellSchool(s, ch) : '';
   if (av) return { k: av, av: 1 };
   return { k: COL_TINT[(s.college || [])[0]] || '', av: 0 };
 };
@@ -193,7 +194,7 @@ BookFrame.register({
   label: 'Заклинания',
   title: 'Книга заклинаний',
   icon: 'u-spellbook',
-  can: ch => !!ch && ['gurps4', 'avpp'].includes(ch.system),
+  can: ch => !!ch && gurpsy(ch.system),
   tabs,
   view,
   click(e, c) {

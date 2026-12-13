@@ -9,6 +9,7 @@ import { HTM, askOk, askText, esc, rollExpr, sign, toast, uid } from './util.js'
 import { spellDmg, dmgFor, costCut } from './spell-dmg.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Chars } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 
 // типы урона — общий словарь GURPS (engine-gurps.js)
 const TN = Object.fromEntries(Object.entries(GURPS4.DMG_RU).map(([k, v]) => [k, v[1]]));
@@ -572,7 +573,7 @@ document.addEventListener(
 function winHtml(S, c) {
   const D = c.data || {},
     G = G$.GURPS4;
-  if (!G || !['gurps4', 'avpp'].includes(c.system)) return '';
+  if (!G || !gurpsy(c.system)) return '';
   const sp = (D.spells || []).filter(s => s && levelOf(D, s, G.calc(D)) != null),
     tech = (D.skills || []).filter(s => s.tech);
   if (!sp.length && !tech.length) return '';

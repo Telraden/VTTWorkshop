@@ -527,7 +527,7 @@ function makeSide(T) {
       const q = d.tcomp === '1' ? ui.cpQ || '' : '',
         B = TS.store.camp && G$.Lore && G$.Lore.book(TS.store.camp),
         sys = (B && B.sys) || TS.sc.csys || '';
-      if (G$.Rules) G$.Rules.compendium(q, '', sys ? { sys: sys === 'avpp' ? 'avpp' : sys } : {});
+      if (G$.Rules) G$.Rules.compendium(q, '', sys ? { sys } : {});
       return true;
     }
     return false;

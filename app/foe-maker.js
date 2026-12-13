@@ -6,6 +6,7 @@ import { G$, reg } from './reg.js';
 import { HTM, esc, uid, toast, clone, icon } from './util.js';
 import { charSide } from './token-side.js';
 import { Chars } from './data-io.js';
+import { capOf, gurpsSystems, SysMeta } from './sys-ui.js';
 
 // стоимость навыка по сложности и уровню относительно атрибута (Basic Set, с. 170)
 const ptsFor = (diff, rel) => {
@@ -345,6 +346,8 @@ const POWER = [
   { id: 'elite', name: 'Элитный', a: 2, k: 2, T: [['Combat Reflexes']] },
   { id: 'boss', name: 'Главарь', a: 3, k: 3, T: [['Combat Reflexes'], ['High Pain Threshold'], ['Extra Hit Points', 5]] },
 ];
+// короткие подписи встроенных систем; установленные из пакета — по имени из system.json
+const SYS_NAME = { gurps4: 'GURPS 4e', avpp: 'АвПП' };
 const st = { sys: 'gurps4', race: '', tpl: 'sword', pow: 'norm', name: '', cr: { name: '', st: 0, dx: 0, iq: 0, ht: 0, traits: '' } };
 
 const find = (L, n) => (L || []).find(x => x.name === n) || (L || []).find(x => String(x.name || '').startsWith(n + ' ('));
@@ -353,7 +356,7 @@ async function build() {
     G = G$.GURPS4,
     L = await G.lib(S),
     T0 = TPL.find(x => x.id === st.tpl) || TPL[0],
-    T = T0.ally && st.sys !== 'avpp' ? TPL[0] : T0,
+    T = T0.ally && !capOf(st.sys, 'classes') ? TPL[0] : T0,
     P = POWER.find(x => x.id === st.pow) || POWER[1],
     miss = [],
     d = { total: 0, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: [] };
@@ -370,7 +373,7 @@ async function build() {
   if (T.move) d.attrs.move = T.move > 0 && T.move > 3 ? T.move - Math.floor((A.dx + A.ht) / 4) : T.move;
   if (T.sm) d.sm = T.sm;
   // раса сеттинга (АвПП): черты расового шаблона
-  if (st.sys === 'avpp' && st.race && st.race !== 'custom' && G.applyOrigin) {
+  if (capOf(st.sys, 'classes') && st.race && st.race !== 'custom' && G.applyOrigin) {
     d.origin = { race: st.race };
     G.applyOrigin(S, d);
   }
@@ -473,12 +476,14 @@ function block(r) {
     }</div>`;
 }
 async function form() {
-  const X = st.sys === 'avpp' ? (await G$.GURPS4.lib(await G$.Sys.get('avpp'))).setting : null,
+  const X = capOf(st.sys, 'classes') ? (await G$.GURPS4.lib(await G$.Sys.get(st.sys))).setting : null,
     races = X ? X.races : [],
-    groups = [...new Set(TPL.filter(t => !t.ally || st.sys === 'avpp').map(t => t.g))];
+    groups = [...new Set(TPL.filter(t => !t.ally || capOf(st.sys, 'classes')).map(t => t.g))];
   const r = await build();
   return HTM`<h2>Конструктор врагов</h2><div class="fm"><div class="fm-l">\
-    <label class="f">Система<select data-fm="sys"><option value="gurps4"${st.sys === 'gurps4' ? ' selected' : ''}>GURPS 4e</option><option value="avpp"${st.sys === 'avpp' ? ' selected' : ''}>АвПП</option></select></label>\
+    <label class="f">Система<select data-fm="sys">${gurpsSystems()
+      .map(id => `<option value="${id}"${st.sys === id ? ' selected' : ''}>${esc(SYS_NAME[id] || SysMeta.get(id).name)}</option>`)
+      .join('')}</select></label>\
     <label class="f">Раса<select data-fm="race"><option value="">без расы</option>${races
       .map(x => `<option value="${esc(x.id)}"${st.race === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
       .join('')}<option value="custom"${st.race === 'custom' ? ' selected' : ''}>своя раса…</option></select></label>\
@@ -531,8 +536,8 @@ async function open() {
     const t = e.target;
     if (t.dataset.fm) {
       st[t.dataset.fm] = t.value;
-      // раса сеттинга есть только у АвПП
-      if (t.dataset.fm === 'sys' && t.value !== 'avpp' && st.race !== 'custom') st.race = '';
+      // раса сеттинга есть только у системы с расами и классами (АвПП)
+      if (t.dataset.fm === 'sys' && !capOf(t.value, 'classes') && st.race !== 'custom') st.race = '';
       await redraw();
     }
     if (t.dataset.fmc) {

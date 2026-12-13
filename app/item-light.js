@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
 import { Inv } from './util.js';
 import { GLight } from './gurps-light.js';
+import { gurpsy } from './sys-ui.js';
 // Свет от предметов: факел, фонарь, лампа, свеча в руке персонажа (D&D 5.5e и PF2e: отметка «надето/в руках») дает его токену свет. Радиусы берутся из
 // текста самого предмета (SRD 5.2.1: «Bright Light in a 20-foot radius and Dim Light for an additional 20 feet»; PF2e: «sheds bright light in a 20-foot
 // radius (and dim light to the next 20 feet)», «dim light in a 10-foot radius»), футы переводятся в клетки по масштабу сцены на столе. Конус «Bullseye» не
@@ -58,7 +59,7 @@ function ofGurps(ch) {
   return best == null ? null : { gp: best, color: '#ffc060' };
 }
 function of(ch) {
-  if (ch && ch.data && ['gurps4', 'avpp'].includes(ch.system)) return ofGurps(ch);
+  if (ch && ch.data && gurpsy(ch.system)) return ofGurps(ch);
   if (!ch || !ch.data || !['dnd2024', 'pf2e'].includes(ch.system)) return null;
   const cellFt = ftPerCell();
   if (!cellFt) return null;

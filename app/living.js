@@ -2,7 +2,7 @@ import { TS } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { HTM, esc, toast } from './util.js';
 import { Chars } from './data-io.js';
-import { sysCap } from './sys-ui.js';
+import { sysCap, gurpsy } from './sys-ui.js';
 // GURPS и АвПП: стоимость жизни (Basic Set, с. 265, «Cost of Living»). Когда в календаре кампании начинается новый месяц, приложение предлагает
 // списать расходы по Статусу каждого персонажа. Таблица — из книги: в месяц, в долларах. АвПП — своя таблица кампании в серебре
 // (rules.money.living, Статус −2…5, раздел «Заработок и стоимость жизни») с множителем места (rules.money.places: деревня ×0,5 … столица ×1,5).
@@ -58,7 +58,7 @@ function chars() {
   const out = [],
     seen = new Set();
   const add = ch => {
-    if (!ch || !ch.data || seen.has(ch.id) || !['gurps4', 'avpp'].includes(ch.system)) return;
+    if (!ch || !ch.data || seen.has(ch.id) || !gurpsy(ch.system)) return;
     seen.add(ch.id);
     out.push(ch);
   };

@@ -40,6 +40,7 @@ const {
   classSpells,
 } = GURPS4;
 import { SysUi } from './sys-ui.js';
+import { SysMeta } from './sys-ui.js';
 // русское имя, в котором английское уже стоит в скобках («Ментальный перк (Mental Perk)»), — без повтора английского
 // второй строкой: русское отдельно, английское мелко под ним
 const nameHtml = (S, k, x, en) => {
@@ -100,10 +101,10 @@ if (typeof document !== 'undefined')
 const RACE_LORE = new Map();
 let raceLoreP = null,
   raceLoreDone = false;
-function loadRaceLore() {
-  if (!raceLoreP)
+function loadRaceLore(ref) {
+  if (!raceLoreP && ref)
     raceLoreP = api
-      .assetJson('lore/avpp.json')
+      .assetJson(`lore/${ref}.json`)
       .then(j => {
         const txt = h =>
           String(h || '')
@@ -131,7 +132,8 @@ function loadRaceLore() {
       })
       .catch(() => {})
       .finally(() => (raceLoreDone = true));
-  return raceLoreP;
+  if (!raceLoreP) raceLoreDone = true;
+  return raceLoreP || Promise.resolve();
 }
 async function wizard(root, S, c, save, rerender) {
   const L = await lib(S),
@@ -703,7 +705,7 @@ async function wizard(root, S, c, save, rerender) {
           .join('')}\
           </div>`;
       if (!raceLoreDone) {
-        loadRaceLore().then(() => rerender());
+        loadRaceLore((SysMeta.get(S.id) || {}).loreRef).then(() => rerender());
         return '';
       }
       const P = RACE_LORE.get(R.name);
@@ -1004,7 +1006,7 @@ async function wizard(root, S, c, save, rerender) {
       return rerender();
     }
     if (ds.avlore) {
-      const at = G$.Lore && G$.Lore.stdPage ? await G$.Lore.stdPage('avpp', ds.avlore) : null;
+      const at = G$.Lore && G$.Lore.stdPage ? await G$.Lore.stdPage((SysMeta.get(S.id) || {}).loreRef || '', ds.avlore) : null;
       if (!at) return toast('Страница расы в лоре не найдена', 'bad');
       return G$.go('lore', { loreBook: at.book, lorePage: at.page, char: null });
     }

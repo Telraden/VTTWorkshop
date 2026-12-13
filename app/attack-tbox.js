@@ -9,6 +9,7 @@ import { GURPS4 } from './engine-gurps.js';
 import { LightFx } from './light-fx.js';
 import { dmgRu } from './attack-util.js';
 import { D20COVER, manSel, postOn } from './combat.js';
+import { chCap } from './sys-ui.js';
 
 // h — связи с attack.js: gurpsTok, targetCalc, mapCover, mapFlank, turnLine, ammoLines, atkName, fateDef, fateSkills, T
 export function makeTargetBox(h) {
@@ -71,7 +72,7 @@ export function makeTargetBox(h) {
       : '';
   // АвПП: школа урона атаки (по умолчанию — из описания заклинания или предмета)
   const schoolSel = (t, G, ch) =>
-    G && ch.system === 'avpp' && G$.AvSchools
+    G && chCap(ch, 'schools') && G$.AvSchools
       ? `<label class="f">Школа урона<select data-ttschool="1"><option value="">как у атаки</option>${G$.AvSchools.list()
           .map(s => `<option value="${s.id}"${t.tschool === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
           .join('')}</select></label>`

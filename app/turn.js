@@ -3,6 +3,7 @@ import { TS, combatOrder } from './table-state.js';
 import { Ammo, Dice, esc, icon, rollAny, uid } from './util.js';
 import { Ongoing } from './ongoing.js';
 import { Chars } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Ход в бою на столе: напоминания в начале хода, таймер хода и журнал боев для итогов сессии.
 // Раз в 400 мс смотрит на бой открытой сцены (как sound.js смотрит на смену сцены): сам стол не меняется.
 // Напоминание собирается только из того, что приложение уже отслеживает: состояния и их срок (conds.js), концентрация,
@@ -289,7 +290,7 @@ function turnEnd(sc, id) {
 }
 // ---------- сроки состояний и часы сцены ----------
 // раунд в секундах: GURPS и АвПП — 1 с, D&D и PF2 — 6 с (Basic Set, с. 362; SRD; Player Core)
-const secRound = sc => (['gurps4', 'avpp'].includes(sc.csys) ? 1 : 6);
+const secRound = sc => (gurpsy(sc.csys) ? 1 : 6);
 // у каждого держателя состояний (персонаж — один раз, даже с двумя токенами)
 function eachHolder(sc, fn) {
   const seen = new Set();

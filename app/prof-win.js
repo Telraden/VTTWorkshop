@@ -11,6 +11,7 @@ import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
 import { gearOf, WCLS, PARTS } from './gear-kind.js';
 import { Chars } from './data-io.js';
+import { chCap } from './sys-ui.js';
 
 // выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
 // fx — раскрытие разделов, заданное игроком (ключ «профессия|раздел[|подраздел]» → true/false); без записи — по умолчанию
@@ -518,7 +519,7 @@ BookFrame.register({
   label: 'Профессии',
   title: 'Профессии',
   icon: 'u-alchemy',
-  can: ch => !!ch && ch.system === 'avpp',
+  can: ch => chCap(ch, 'crafts'),
   tabs,
   view,
   mount,

@@ -7,6 +7,7 @@ import { TS } from './table-state.js';
 import { toast, smartHit, rollExpr, ok3, roll3d6 } from './util.js';
 import { collisionDice } from './combat.js';
 import { Chars, Net } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 
 const K = () => (G$.Table && G$.Table.kit) || null;
 const on = () => !!(TS.sc && TS.root && TS.root.isConnected);
@@ -134,7 +135,7 @@ const CMDS = [
         rows = [];
       for (const t of pcs()) {
         const ch = chOf(t);
-        if (!ch || !G || !['gurps4', 'avpp'].includes(ch.system)) continue;
+        if (!ch || !G || !gurpsy(ch.system)) continue;
         const sk =
           nameHit(ch.data.skills || [], a, s => s.ru || G.ruName(G$.Sys.now(ch.system), 's', s) || s.name) ||
           nameHit(ch.data.skills || [], a);
@@ -221,7 +222,7 @@ const CMDS = [
     '/stealth [+2] — бросок Скрытности выбранных персонажей GURPS (Basic Set, с. 222): нагрузка, движение за ход быстрее Хода 1 −5, кашель — нельзя',
     a => {
       const G = G$.GURPS4,
-        L = selected().filter(t => chOf(t) && ['gurps4', 'avpp'].includes(chOf(t).system));
+        L = selected().filter(t => chOf(t) && gurpsy(chOf(t).system));
       if (!L.length || !G || !G.stealth) return toast('Выбери токен персонажа GURPS', 'bad');
       const m = num(String(a).trim()) || 0;
       for (const t of L) {
@@ -286,7 +287,7 @@ const CMDS = [
       const loc = Object.entries(DRL).find(([re]) => new RegExp(re, 'i').test(a))?.[1] || (String(a).trim() ? '' : 'torso');
       if (!loc) return toast('Не знаю такую часть тела: ' + a, 'bad');
       const out = L.map(([t, ch]) => {
-        if (!ch || !['gurps4', 'avpp'].includes(ch.system)) return `${(t && t.name) || '?'}: СП ${(t && t.dr) || 0}`;
+        if (!ch || !gurpsy(ch.system)) return `${(t && t.name) || '?'}: СП ${(t && t.dr) || 0}`;
         const all = G.drAt(ch.data, loc, ''),
           by = ['cr', 'cut', 'imp', 'pi', 'burn', 'cor', 'tox'].map(k => [k, G.drAt(ch.data, loc, k)]).filter(([, v]) => v !== all);
         return `${ch.name}: СП ${all}${by.length ? ' (' + by.map(([k, v]) => `${k} ${v}`).join(', ') + ')' : ''}`;

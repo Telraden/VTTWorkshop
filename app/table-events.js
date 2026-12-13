@@ -9,6 +9,7 @@ import { PHASES } from './table-sky.js';
 import { HouseGen } from './house-gen.js';
 import { combatSide, charSide } from './token-side.js';
 import { Chars, Net } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: обработчики нажатий и полей ввода в панелях.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeEvents(T) {
@@ -1070,7 +1071,7 @@ function makeEvents(T) {
           tmp = Conds.get(h).filter(c => Number(c.rounds) > 0 && !c.dur);
         for (const c of tmp) Conds.remove(h, c.id);
         // сроки: «до конца боя» снимаются, остаток ходов и раундов переходит в минуты часов сцены
-        const ended = Conds.combatEnd(h, Number(TS.sc.wmin) || 0, ['gurps4', 'avpp'].includes(TS.sc.csys) ? 1 : 6);
+        const ended = Conds.combatEnd(h, Number(TS.sc.wmin) || 0, gurpsy(TS.sc.csys) ? 1 : 6);
         if ((tmp.length || ended.length) && qc) Chars.save(qc);
       }
       bus.emit('combatEnd', { sc: TS.sc });
@@ -1180,7 +1181,7 @@ function makeEvents(T) {
         r.init = Math.round((dq.bs * 100 + dq.dx / 100 + Math.random() / 1000) * 1000) / 1000;
         r.gk = 1;
         if (!quiet) toast(`${t.name}: ход по базовой скорости ${dq.bs} (при равенстве — по ЛВ ${dq.dx})`);
-      } else if (!ch && (TS.sc.csys === 'gurps4' || TS.sc.tokens.some(q => q.charId && gurpsTok(q)))) {
+      } else if (!ch && (gurpsy(TS.sc.csys) || TS.sc.tokens.some(q => q.charId && gurpsTok(q)))) {
         // статист в бою GURPS: базовая скорость — из поля «поправка» (пусто — 5)
         const bsv = Number(r.mod) || 5;
         r.init = Math.round((bsv * 100 + 0.1 + Math.random() / 1000) * 1000) / 1000;

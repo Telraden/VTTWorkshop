@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { gurpsy } from './sys-ui.js';
 // Свет и темнота по правилам GURPS (Basic Set, 4th Edition, Revised).
 // Две схемы на выбор в настройках кампании (книга лора кампании, b.gLight; «Настройки стола»). Прежде схема лежала
 // в самой сцене (sc.gLight) — она остается запасным вариантом, и в нее же копируется выбор кампании (для игроков в сетевой игре):
@@ -98,7 +99,7 @@ const mode = sc => campMode(sc) || (sc && sc.gLight === 'b574' ? 'b574' : 'simpl
 const gurpsCamp = sc => {
   const B = campBook(sc),
     id = (B && B.sys) || (sc && sc.csys) || '';
-  return id === 'gurps4' || id === 'avpp';
+  return gurpsy(id);
 };
 const GLight = { rangePen, srcPen, reach, AMB, SRC, itemBase, ydPerCell, mode, campBook, campMode, gurpsCamp };
 reg({ GLight: () => GLight });

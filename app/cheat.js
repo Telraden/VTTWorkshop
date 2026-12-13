@@ -6,6 +6,7 @@ import { D20COVER, DEF_RU, MAN, MOVE_RU, rangeModBy, rofBonus } from './combat.j
 import { Books } from './books.js';
 import { trHtml, trRec, trSpan } from './tr-view.js';
 import { BookView } from './book-view.js';
+import { sysWith, gurpsSystems } from './sys-ui.js';
 // полный текст раздела из своей книги пользователя (book-view.js): свернутый блок под строкой
 const bkMore = (ref, en) => {
   const r = String(ref || '').replace(/\bMA (\d)/g, 'MA$1');
@@ -703,7 +704,7 @@ function gurps() {
 function avpp() {
   let R = null;
   try {
-    const S = G$.Sys && G$.Sys.now('avpp');
+    const S = G$.Sys && G$.Sys.now(sysWith('schools'));
     R = S && S.lib && S.lib.setting && S.lib.setting.rules;
   } catch (e) {
     R = null;
@@ -711,7 +712,7 @@ function avpp() {
   if (!R || !R.schools) return '';
   const RN = id => {
     try {
-      return (G$.Sys.now('avpp').lib.setting.races.find(r => r.id === id) || {}).name || id;
+      return (G$.Sys.now(sysWith('schools')).lib.setting.races.find(r => r.id === id) || {}).name || id;
     } catch (e) {
       return id;
     }
@@ -1189,7 +1190,7 @@ async function open(b, e, eng) {
   // справочник АвПП и техники для раздела GURPS: библиотеки грузятся заранее
   if (cur === 'gurps4' && G$.Sys && G$.GURPS4)
     await Promise.all(
-      ['gurps4', 'avpp'].map(id =>
+      gurpsSystems().map(id =>
         G$.Sys.get(id)
           .then(X => G$.GURPS4.lib(X))
           .catch(() => null)

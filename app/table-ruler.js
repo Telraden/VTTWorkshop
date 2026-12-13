@@ -1,6 +1,7 @@
 import { TS, pickable } from './table-state.js';
 import { cvFont } from './util.js';
 import { rangeModBy } from './combat.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: линейка и шаблоны областей (линия, круг, квадрат, конус, луч), расстояния по сетке, привязка, поиск токена, света и стены под курсором.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeRuler(T) {
@@ -130,7 +131,7 @@ function makeRuler(T) {
   }
   // GURPS и АвПП: длина линейки в ярдах для штрафа за дальность (Basic Set, с. 550); метры — ×1,094, футы — ÷3
   function rangeYd(m) {
-    if (!['gurps4', 'avpp'].includes(TS.sc.csys)) return null;
+    if (!gurpsy(TS.sc.csys)) return null;
     const u = String(TS.sc.grid.unitName || '');
     return /м/i.test(u) ? m * 1.094 : /фт|ft|фут/i.test(u) ? m / 3 : m;
   }

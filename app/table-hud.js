@@ -7,6 +7,7 @@ import { MAN, manText } from './combat.js';
 import { tbIcon } from './table-pop.js';
 import { combatSide } from './token-side.js';
 import { Chars } from './data-io.js';
+import { gurpsy } from './sys-ui.js';
 // Стол: круговое меню токена (правый щелчок), как HUD токена в Foundry.
 // Слева — высота над полом (▲ ▼), передний и задний план, настройки токена; сверху — вторая полоска (ЕУ, мана), снизу — хиты;
 // справа — спрятать от игроков, состояния и эффекты, маневр GURPS, цель, в бой и из боя, прочие действия.
@@ -24,7 +25,7 @@ function makeHud(T) {
   const eng = t => Conds.eng(charOf(t) ? charOf(t).system : TS.sc.csys);
   const gurps = t => {
     const ch = charOf(t);
-    return ch ? ['gurps4', 'avpp'].includes(ch.system) : TS.sc.csys === 'gurps4';
+    return ch ? gurpsy(ch.system) : gurpsy(TS.sc.csys);
   };
   // две полоски: снизу — хиты, сверху — вторая (ЕУ GURPS, мана FoM2, синяя полоска статиста; у D&D и PF2e — КД для справки)
   function bars(t) {
@@ -41,13 +42,13 @@ function makeHud(T) {
       ? {
           v: B[0].v,
           max: B[0].max,
-          n: sys === 'fom2' ? 'Стресс' : sys === 'pf2e' ? 'ОЗ' : ['gurps4', 'avpp'].includes(sys) ? 'ЕЖ' : 'Хиты',
+          n: sys === 'fom2' ? 'Стресс' : sys === 'pf2e' ? 'ОЗ' : gurpsy(sys) ? 'ЕЖ' : 'Хиты',
           k: 'hp',
         }
       : null;
     let b2 = null;
     // GURPS и АвПП: вторая полоска — ЕУ или один из запасов сил (мана, Ярость…); выбор у токена (t.b2k), кнопка-название переключает
-    const opts = ['gurps4', 'avpp'].includes(sys) ? B.slice(1).filter(x => x && x.k) : [],
+    const opts = gurpsy(sys) ? B.slice(1).filter(x => x && x.k) : [],
       pick = opts.find(x => x.k === t.b2k) || opts[0];
     if (opts.length && pick) b2 = { v: pick.v, max: pick.max, n: pick.n, k: pick.k, cyc: opts.length > 1, col: pick.color };
     else if (B[1]) b2 = { v: B[1].v, max: B[1].max, n: sys === 'fom2' ? 'Мана' : 'ЕУ', k: sys === 'fom2' ? 'mana' : 'fp' };
