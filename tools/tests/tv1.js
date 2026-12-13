@@ -58,7 +58,7 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     ok('маршрут из трех точек', route === 3, String(route));
     ok(
       'длина и время пути посчитаны',
-      /Осталось .* миль · в пути/.test(await p.textContent('.tv')),
+      /Осталось .* миль · в движении .* ч · ночевок: \d+ · прибытие: день \d+/.test(await p.textContent('.tv')),
       (await p.textContent('.tv')).match(/Осталось[^.]*/)?.[0]
     );
     // в путь: 8 часов игры в секунду
