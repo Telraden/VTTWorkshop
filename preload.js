@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld('api', {
   hbOpen: inv('hb:open'),
   netGet: inv('net:get'),
   kvSet: inv('kv:set'),
+  imgExt: inv('img:ext'),
   backupMake: inv('bak:make'),
   backupRestore: inv('bak:restore'),
   // автокопии (userData/backups), история версий персонажа (userData/history), масштаб окна

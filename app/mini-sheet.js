@@ -468,6 +468,8 @@ function makeMini(T) {
   const Mini = {
     open,
     close,
+    // мини-лист уже открыт у какого-то токена (тогда щелчок по другому токену переводит его туда)
+    shown: () => !!(W && W.el && W.el.isConnected),
     avoid,
     refresh,
     mode,

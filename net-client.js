@@ -443,13 +443,27 @@ function makeClient(X) {
       return X.ev('bye', { text: m.text });
     }
   }
+  // обрывы по пути (туннель localtunnel или Cloudflare не дождался, связь через океан): первое подключение повторяется
+  const TRANSIENT =
+    /socket hang up|ECONNRESET|ETIMEDOUT|ESOCKETTIMEDOUT|EAI_AGAIN|EPIPE|handshake has timed out|Unexpected server response: (5\d\d|408|429)/i;
+  const netWhy = e => {
+    const raw = String((e && (e.message || e.code)) || e || '');
+    if (e && e.code === 'ECONNREFUSED') return 'ведущий не запустил игру или адрес неверный';
+    if (/ENOTFOUND/.test(raw)) return 'адрес не найден: проверь, что он скопирован целиком';
+    if (/Unexpected server response: 40[34]/.test(raw)) return 'туннель ведущего закрыт или адрес устарел: попроси у ведущего новый адрес';
+    if (TRANSIENT.test(raw))
+      return `связь оборвалась по пути через туннель (${raw}). Проверь, что у ведущего запущена игра и туннель, и попробуй еще раз; если повторяется — пусть ведущий включит туннель Cloudflare вместо localtunnel`;
+    return raw;
+  };
   // одно соединение; при обрыве — переподключение с растущей паузой (2, 4, 8 … до 30 секунд)
   function open(first) {
     return new Promise((res, rej) => {
-      let settled = false;
+      let settled = false,
+        failed = false;
       const settle = err => {
         if (settled) return;
         settled = true;
+        failed = !!err;
         if (err) rej(err);
         else res(clientStatus());
       };
@@ -492,11 +506,9 @@ function makeClient(X) {
           }
           waiting.clear();
         }
-        if (!settled) {
-          settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
-          // первое подключение не удалось — повторять не нужно
-          if (first) C.want = false;
-        }
+        if (!settled) settle(new Error('Не удалось подключиться: проверь адрес и что ведущий запустил игру'));
+        // первое подключение не удалось — само не переподключается (повторы первого подключения — openRetry)
+        if (first && failed) C.want = false;
         if (!C.want) {
           C.state = '';
           return X.ev('client', { status: clientStatus() });
@@ -509,10 +521,11 @@ function makeClient(X) {
         C.timer = setTimeout(() => C.want && open(false).catch(() => {}), ms);
       });
       ws.on('error', e => {
-        if (!settled && first)
-          settle(
-            new Error('Не удалось подключиться: ' + (e.code === 'ECONNREFUSED' ? 'ведущий не запустил игру или адрес неверный' : e.message))
-          );
+        if (!settled && first) {
+          const er = new Error('Не удалось подключиться: ' + netWhy(e));
+          er.raw = String(e.message || e.code || '');
+          settle(er);
+        }
       });
     });
   }
@@ -559,10 +572,28 @@ function makeClient(X) {
           /* уже закрыто */
         }
     }, 5000);
-    return open(true);
+    return openRetry();
+  }
+  // первое подключение: при обрыве по пути — еще две попытки через 2 и 4 секунды (отказ ведущего, неверный пароль и
+  // разные версии приложения не повторяются: ответ пришел). Выход или новое подключение во время паузы — без повторов
+  async function openRetry() {
+    const gen = (C.gen = (C.gen || 0) + 1);
+    for (let i = 0; ; i++) {
+      C.want = true;
+      try {
+        return await open(true);
+      } catch (e) {
+        if (i >= 2 || C.gen !== gen || !TRANSIENT.test(e.raw || '')) throw e;
+        C.state = `подключение, попытка ${i + 2} из 3`;
+        X.ev('client', { status: clientStatus() });
+        await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+        if (C.gen !== gen) throw e;
+      }
+    }
   }
   function clientLeave(quiet) {
     C.want = false;
+    C.gen = (C.gen || 0) + 1;
     // штатный выход: ведущий узнает, что игрок ушел сам, а не потерял связь
     if (C.ws && C.state === 'в игре') X.send(C.ws, { t: 'leave' });
     for (const w of waiting.values()) {

@@ -89,6 +89,9 @@ const { chromium } = require('playwright');
   const [sx, sy] = await pt(x + 35, y + 35);
   await p.mouse.click(sx, sy);
   await p.waitForTimeout(900);
+  // щелчок только выбирает токен (0.047a): «Передать предмет» — в мини-листе, он открывается кнопкой справа
+  await step('mini', () => p.click('[data-tmini]'));
+  await p.waitForTimeout(600);
   await step('gopen', () => p.click('summary:has-text("Передать предмет")'));
   await step('n', () => p.fill('[data-tgvn]', '2'));
   await step('give', () => p.click('[data-tgive]'));

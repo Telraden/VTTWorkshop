@@ -94,7 +94,7 @@ function makeEvents(T) {
       if (f) f.focus();
       return;
     }
-    if (T.mini && TS.ui.autoTok !== false && (!TS.player || t.charId || netOwn(t))) T.mini.open(t);
+    if (T.mini && (TS.ui.autoTok === true || T.mini.shown()) && (!TS.player || t.charId || netOwn(t))) T.mini.open(t);
     panel();
     draw();
     // фокус остается на кнопке этого токена (список перерисован)
@@ -1764,7 +1764,7 @@ function makeEvents(T) {
       return draw();
     }
     if (t.dataset.tg) {
-      const v = ['size', 'unit', 'alpha'].includes(t.dataset.tg) ? Number(t.value) || 0 : t.value;
+      const v = ['size', 'unit', 'alpha', 'ox', 'oy'].includes(t.dataset.tg) ? Number(t.value) || 0 : t.value;
       if (t.dataset.tg === 'size' && v < 10) return;
       const old = TS.sc.grid.size;
       // маска тумана пересоздается под новый размер из сохраненной картинки — сначала записать свежую

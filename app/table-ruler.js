@@ -2,6 +2,7 @@ import { TS, pickable } from './table-state.js';
 import { cvFont } from './util.js';
 import { rangeModBy } from './combat.js';
 import { gurpsy } from './sys-ui.js';
+import { cellCenter, cellCorner } from './grid-snap.js';
 // Стол: линейка и шаблоны областей (линия, круг, квадрат, конус, луч), расстояния по сетке, привязка, поиск токена, света и стены под курсором.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeRuler(T) {
@@ -193,9 +194,8 @@ function makeRuler(T) {
   }
   const mSnapPt = (x, y, e) => {
     if ((e && e.shiftKey) || TS.mSnap === 'none') return [x, y];
-    const c = cell();
-    if (TS.mSnap === 'corner') return [Math.round(x / c) * c, Math.round(y / c) * c];
-    return [Math.floor(x / c) * c + c / 2, Math.floor(y / c) * c + c / 2];
+    if (TS.mSnap === 'corner') return cellCorner(TS.sc.grid, x, y);
+    return cellCenter(TS.sc.grid, x, y);
   };
   const snap = (v, size) => Math.round(v / cell()) * cell();
   const tokenAt = (x, y) =>

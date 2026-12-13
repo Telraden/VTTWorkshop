@@ -179,8 +179,13 @@ const FIX = __dirname + '/fixtures/beep.wav';
     await p.mouse.click(...(await tokAt('Гурпс')));
     await p.waitForTimeout(500);
     let L = await layout();
-    // с 0.041 щелчок по токену открывает мини-лист у токена (mini-sheet.js), а не вкладку «Токен» справа
-    ok('1440: выбор токена открыл его мини-лист', !!(await p.$('.mns')));
+    // с 0.047a щелчок по токену только выбирает (мини-лист — двойным щелчком, кнопкой или настройкой «Щелчок по токену открывает мини-лист»)
+    ok(
+      '1440: щелчок по токену только выбрал его, мини-лист не открылся',
+      !(await p.$('.mns')) && (await dbg(() => VTT.Table._dbg().ts.sel && VTT.Table._dbg().ts.sel.name)) === 'Гурпс'
+    );
+    await dbg(() => VTT.Table.kit.mini.open(VTT.Table._dbg().ts.sel));
+    await p.waitForSelector('.mns');
     ok('1440: страница не прокручена и не сдвинута', L.st === 0 && L.sh <= L.ih + 1 && L.tabsTop === tabs0, JSON.stringify(L));
     ok('1440: стол — ровно до низа окна', Math.abs(L.tbBottom - L.ih) <= 1, JSON.stringify(L));
     ok('1440: верхние кнопки и инструменты ничем не закрыты', !L.covered.length, L.covered.join(','));

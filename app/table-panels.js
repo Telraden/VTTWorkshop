@@ -284,6 +284,16 @@ function makePanels(T) {
         ],
         g.type
       )}</select></label>\
+      <label class="f" title="Сдвиг сетки вправо под клетки на картинке карты; сетка видна сразу">Сдвиг сетки X, px<input type="number" step="1" data-tg="ox" value="${Number(g.ox) || 0}"></label>\
+      <label class="f" title="Сдвиг сетки вниз под клетки на картинке карты">Сдвиг сетки Y, px<input type="number" step="1" data-tg="oy" value="${Number(g.oy) || 0}"></label>\
+      <label class="f" title="Куда встает токен после перетаскивания. Shift при перетаскивании — без привязки">Привязка токенов<select data-tg="snap">${opts(
+        [
+          ['center', g.type === 'hex' ? 'В центр гекса' : 'В центр клетки'],
+          ...(g.type === 'hex' ? [] : [['both', 'В центр или на угол']]),
+          ['none', 'Без привязки'],
+        ],
+        g.snap || 'center'
+      )}</select></label>\
       <label class="f" title="Сколько единиц расстояния в одной клетке">Клетка =<input type="number" step="0.5" data-tg="unit" value="${g.unit}"></label>\
       <label class="f" title="м, фт, ярд — как подписывать расстояния">Единица<input data-tg="unitName" value="${esc(g.unitName)}"></label></div>\
       <label class="f">Видимость сетки<input type="range" min="0" max="0.6" step="0.02" data-tg="alpha" value="${g.alpha}"></label>\

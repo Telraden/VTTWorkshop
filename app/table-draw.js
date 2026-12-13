@@ -637,19 +637,23 @@ function makeDraw(T) {
     TS.ctx.globalAlpha = Number(g.alpha) || 0.2;
     TS.ctx.strokeStyle = g.color || '#fff';
     TS.ctx.lineWidth = 1 / TS.view.s;
+    // сдвиг сетки под картинку карты (настройки сцены «Сдвиг сетки»); привязка токенов — по той же сетке (grid-snap.js)
+    const ox = Number(g.ox) || 0,
+      oy = Number(g.oy) || 0;
+    if (ox || oy) TS.ctx.translate(ox, oy);
     TS.ctx.beginPath();
     if (g.type === 'hex') {
       const r = g.size / Math.sqrt(3),
         hw = g.size,
         hh = r * 1.5;
       // только клетки на экране: у большой сцены вся сетка — десятки тысяч линий в каждом кадре
-      const vx0 = -TS.view.x / TS.view.s,
-        vy0 = -TS.view.y / TS.view.s,
+      const vx0 = -TS.view.x / TS.view.s - ox,
+        vy0 = -TS.view.y / TS.view.s - oy,
         vx1 = vx0 + (TS.cv.clientWidth || TS.sc.w) / TS.view.s,
         vy1 = vy0 + (TS.cv.clientHeight || TS.sc.h) / TS.view.s,
-        r0 = Math.max(0, Math.floor(vy0 / hh) - 1),
+        r0 = Math.max(-1, Math.floor(vy0 / hh) - 1),
         r1 = Math.min(Math.ceil((TS.sc.h + hh) / hh), Math.ceil(vy1 / hh) + 1),
-        c0 = Math.max(0, Math.floor(vx0 / hw) - 1),
+        c0 = Math.max(-1, Math.floor(vx0 / hw) - 1),
         c1 = Math.min(Math.ceil((TS.sc.w + hw) / hw), Math.ceil(vx1 / hw) + 1);
       for (let row = r0; row < r1; row++)
         for (let col = c0; col < c1; col++) {
@@ -664,13 +668,16 @@ function makeDraw(T) {
           TS.ctx.closePath();
         }
     } else {
-      for (let x = 0; x <= TS.sc.w; x += g.size) {
-        TS.ctx.moveTo(x, 0);
-        TS.ctx.lineTo(x, TS.sc.h);
+      // со сдвигом — линии и слева и сверху от начала (сдвиг бывает и отрицательным)
+      const x0 = -Math.ceil(ox / g.size) * g.size,
+        y0 = -Math.ceil(oy / g.size) * g.size;
+      for (let x = x0; x <= TS.sc.w - ox; x += g.size) {
+        TS.ctx.moveTo(x, -oy);
+        TS.ctx.lineTo(x, TS.sc.h - oy);
       }
-      for (let y = 0; y <= TS.sc.h; y += g.size) {
-        TS.ctx.moveTo(0, y);
-        TS.ctx.lineTo(TS.sc.w, y);
+      for (let y = y0; y <= TS.sc.h - oy; y += g.size) {
+        TS.ctx.moveTo(-ox, y);
+        TS.ctx.lineTo(TS.sc.w - ox, y);
       }
     }
     TS.ctx.stroke();

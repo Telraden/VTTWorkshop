@@ -704,6 +704,36 @@ const Table = (() => {
     draw();
     save(true);
   }
+  // Большие картинки сцены (карта, картинки токенов, занавес) — в файлы один раз (main.js img:ext): иначе каждое сохранение
+  // гоняло бы через IPC всю карту (Кабестан — 15 МБ на каждое движение токена, стол тормозил). Картинка меняется на ссылку,
+  // когда файл записан и загружен (без мигания); в браузере (проверки) img:ext нет — картинки остаются как были.
+  const BIG_IMG = 256 * 1024,
+    bigPend = new Set();
+  function bigToFile(sc) {
+    if (!(window.api && window.api.imgExt)) return;
+    const cur = TS.store.curtain,
+      slots = [[sc, 'map'], ...(sc.tokens || []).map(t => [t, 'img']), ...(cur ? [[cur, 'img']] : [])];
+    for (const [o, k] of slots) {
+      const v = o[k];
+      if (typeof v !== 'string' || v.length < BIG_IMG || !v.startsWith('data:image/') || bigPend.has(v)) continue;
+      bigPend.add(v);
+      window.api
+        .imgExt(v)
+        .then(ref => {
+          if (!ref || ref === v || !ref.startsWith('vttimg://')) return;
+          const i = imgX();
+          i.onload = () => {
+            if (o[k] !== v) return;
+            o[k] = ref;
+            save(false, true);
+            draw();
+          };
+          i.src = ref;
+        })
+        .catch(() => {})
+        .finally(() => bigPend.delete(v));
+    }
+  }
   // noHist — сохранить без шага истории (частые служебные правки); если раньше уже ждало обычное сохранение, шаг все равно пишется
   let saveHist = false;
   function save(now, noHist) {
@@ -726,6 +756,7 @@ const Table = (() => {
         if (TS.expC && TS.sc) TS.sc.explored = TS.expC.toDataURL('image/png');
         // разведанное каждого токена — сжатой записью в сцене (table-vision.js)
         if (TS.sc) storeExp();
+        if (TS.sc) bigToFile(TS.sc);
         Parts.save('table', 'scenes', TS.store);
       },
       now ? 0 : 600

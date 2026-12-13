@@ -6,6 +6,7 @@ import { Facing } from './table-facing.js';
 import { Conds } from './conds.js';
 import { Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
+import { snapTok } from './grid-snap.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
@@ -483,12 +484,20 @@ function makeInput(T) {
     const lt = TS._lastTok,
       dbl2 = !!(t && lt && lt.id === t.id && Date.now() - lt.t < 400);
     TS._lastTok = t && e.button === 0 ? { id: t.id, t: Date.now(), x: e.clientX, y: e.clientY } : null;
-    if (dbl2 && t.charId && G$.Quick && G$.Quick.win && (!TS.player || (TS.netp && netOwn(t)))) {
+    // (как у статиста — только на том же месте: щелчок и сразу перетаскивание своего токена окно не открывают)
+    if (
+      dbl2 &&
+      t.charId &&
+      Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 8 &&
+      G$.Quick &&
+      G$.Quick.win &&
+      (!TS.player || (TS.netp && netOwn(t)))
+    ) {
       TS._lastTok = null;
       G$.Quick.win(t.charId);
       return;
     }
-    // двойной щелчок по статисту у ведущего — окно «Настройки токена» (tok-cfg.js)
+    // двойной щелчок по статисту у ведущего — окно «Настройки токена» (token-cfg.js)
     // (только щелчок на том же месте: два быстрых перетаскивания подряд — не двойной щелчок)
     if (dbl2 && !t.charId && !TS.player && !TS.netp && T.tokCfg && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 8) {
       TS._lastTok = null;
@@ -501,10 +510,11 @@ function makeInput(T) {
     TS.selDraw = null;
     const wasWall = TS.selWall;
     TS.selWall = null;
-    // щелчок по токену открывает его мини-лист у токена (mini-sheet.js; настройка стола «Щелчок по токену открывает мини-лист»).
-    // Чужой статист у игрока — без окна (у чужого персонажа — только описание)
+    // щелчок по токену только выбирает его, перетаскивание только двигает (замечание автора 13.12.2026: лист сам не открывается).
+    // Мини-лист — двойным щелчком, кнопкой «Мини-лист» или настройкой стола «Щелчок по токену открывает мини-лист» (по умолчанию выкл.);
+    // уже открытый мини-лист идет за выбором. Чужой статист у игрока — без окна (у чужого персонажа — только описание)
     if (t && TS.ui.autoTok !== false && e.button === 0) {
-      if (T.mini && (!TS.player || t.charId || netOwn(t))) T.mini.open(t);
+      if (T.mini && (TS.ui.autoTok === true || T.mini.shown()) && (!TS.player || t.charId || netOwn(t))) T.mini.open(t);
       // справа — вкладка «Токен»: журнал атак, командная строка, кнопки окон (если там не чат и не музыка)
       if (!['chat', 'music'].includes(TS.ui.tab) && T.side) T.side.show('token', { keepFold: true });
     }
@@ -790,8 +800,8 @@ function makeInput(T) {
       t.x = x - TS.drag.ox;
       t.y = y - TS.drag.oy;
       const h = (t.size * cell()) / 2,
-        sn = v => (e.shiftKey || t.free ? v : Math.round(v / cell()) * cell());
-      TS.measure = [TS.drag.sx + h, TS.drag.sy + h, sn(t.x) + h, sn(t.y) + h];
+        [nx, ny] = snapTok(TS.sc.grid, t.size, t.x, t.y, e.shiftKey || t.free);
+      TS.measure = [TS.drag.sx + h, TS.drag.sy + h, nx + h, ny + h];
       for (const g of TS.drag.group || []) {
         g.q.x = g.sx + t.x - TS.drag.sx;
         g.q.y = g.sy + t.y - TS.drag.sy;
@@ -810,8 +820,7 @@ function makeInput(T) {
     if (d.netTok) {
       const t = d.netTok;
       TS.drag = null;
-      t.x = Math.round(t.x / cell()) * cell();
-      t.y = Math.round(t.y / cell()) * cell();
+      if (!e.shiftKey && !t.free) [t.x, t.y] = snapTok(TS.sc.grid, t.size, t.x, t.y);
       if (t.x !== d.sx || t.y !== d.sy) {
         if (TS.sc.faceMove !== false && !e.altKey) Facing.toward(t, d.sx, d.sy, t.x, t.y);
         if (Net.has('move')) Net.send('move', { tokenId: t.id, x: t.x, y: t.y, face: Facing.has(t) ? t.face : undefined });
@@ -968,10 +977,7 @@ function makeInput(T) {
     if (d.tok) {
       const t = d.tok;
       // без привязки к сетке (флажок у предмета обстановки или токена) — где отпустили, там и стоит
-      if (!e.shiftKey && !t.free) {
-        t.x = Math.round(t.x / cell()) * cell();
-        t.y = Math.round(t.y / cell()) * cell();
-      }
+      if (!e.shiftKey && !t.free) [t.x, t.y] = snapTok(TS.sc.grid, t.size, t.x, t.y);
       // группа: тот же сдвиг, что у токена после привязки к сетке
       for (const g of d.group || []) {
         g.q.x = g.sx + t.x - d.sx;
@@ -1325,8 +1331,8 @@ function makeInput(T) {
   function stepTo(t, x, y) {
     const sx = t.x,
       sy = t.y;
-    t.x = Math.round(x / cell()) * cell();
-    t.y = Math.round(y / cell()) * cell();
+    // ход игрока уже привязан у него; ведущий привязывает так же (сетка сцены одна), кроме токена «без привязки»
+    [t.x, t.y] = snapTok(TS.sc.grid, t.size, x, y, t.free);
     if (wallHit(t, sx, sy)) {
       [t.x, t.y] = [sx, sy];
       return false;

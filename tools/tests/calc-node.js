@@ -98,6 +98,56 @@ const eq = (name, got, want) => {
   eq('подземелье по зерну повторяется', dun(42), dun(42));
   eq('подземелье не пустое', dun(42) > 1000, true);
 
+  // привязка токенов к сетке (grid-snap.js): гексы «острым верхом» как у стола и Картографа, квадраты, сдвиг сетки
+  const GS = await imp('grid-snap.js');
+  const hx = { type: 'hex', size: 60 },
+    r1 = v => v.map(n => Math.round(n * 10) / 10);
+  // гекс 60: шаг ряда 1.5·60/√3 ≈ 51.96, нечетный ряд сдвинут на 30
+  eq('гекс: центр в четном ряду', r1(GS.cellCenter(hx, 125, 8)), [120, 0]);
+  eq('гекс: центр в нечетном ряду', r1(GS.cellCenter(hx, 95, 50)), [90, 52]);
+  eq('гекс: токен 1 клетки — в центр гекса', r1(GS.snapTok(hx, 1, 70, 30)), [60, 22]);
+  eq('гекс со сдвигом сетки', r1(GS.cellCenter({ ...hx, ox: 10, oy: 5 }, 131, 12)), [130, 5]);
+  const sq = { type: 'square', size: 50 };
+  eq('квадрат: токен 1 — в клетку', GS.snapTok(sq, 1, 62, 38), [50, 50]);
+  eq('квадрат: токен 2 — на угол', GS.snapTok(sq, 2, 62, 38), [50, 50]);
+  eq('квадрат: сдвиг сетки', GS.snapTok({ ...sq, ox: 20, oy: 10 }, 1, 62, 38), [70, 60]);
+  eq('квадрат: «центр или угол»', GS.snapTok({ ...sq, snap: 'both' }, 1, 30, 30), [25, 25]);
+  eq(
+    'без привязки и Shift',
+    [GS.snapTok({ ...sq, snap: 'none' }, 1, 33, 44), GS.snapTok(sq, 1, 33, 44, true)],
+    [
+      [33, 44],
+      [33, 44],
+    ]
+  );
+
+  // картинки из данных в файлы (main-img.js): большая карта (20 МБ base64) не переполняет стек, как прежнее регулярное выражение
+  const { extImages } = require(path.join(__dirname, '..', '..', 'main-img.js'));
+  const big = 'A'.repeat(20e6),
+    seen = [];
+  const out = extImages(
+    JSON.stringify({ bg: 'data:image/png;base64,' + big, fog: { explored: 'data:image/png;base64,' + big } }),
+    (t, b) => {
+      seen.push([t, b.length]);
+      return 'x.' + t;
+    }
+  );
+  eq(
+    'картинка 20 МБ в файл, маска тумана на месте',
+    [seen, out.slice(0, 24), out.includes('"explored":"data:image/png;base64,AAAA'), out.length - big.length],
+    [[['png', 20e6]], '{"bg":"vttimg://i/x.png"', true, 69]
+  );
+  eq(
+    'короткая и чужая картинки остаются',
+    extImages('"data:image/png;base64,AAAA" data:image/svg;base64,' + 'A'.repeat(2000), () => 'x'),
+    '"data:image/png;base64,AAAA" data:image/svg;base64,' + 'A'.repeat(2000)
+  );
+  eq(
+    'две картинки подряд',
+    extImages('[data:image/jpg;base64,' + 'B'.repeat(1100) + ',data:image/webp;base64,' + 'C'.repeat(1100) + ']', t => 'f.' + t),
+    '[vttimg://i/f.jpg,vttimg://i/f.webp]'
+  );
+
   console.log(bad ? `calc-node: ${ok} из ${ok + bad}, ЕСТЬ ОШИБКИ` : `calc-node: ${ok} из ${ok} OK`);
   process.exitCode = bad ? 1 : 0;
 })().catch(e => {

@@ -69,6 +69,7 @@ const { makeUpdate } = require('./main-update');
 const { makeBooks } = require('./main-books');
 const { makeBackup } = require('./main-backup');
 const { makeLoreIo } = require('./main-lore');
+const { extImages } = require('./main-img');
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -163,18 +164,18 @@ const readJSON = (p, d = null) => {
 // Картинки хранятся файлами в userData/images, в данных остается короткая ссылка vttimg://i/<имя>.
 // Туман войны (поля explored и fogMask — разведанное и туман вручную) остается в данных: он меняется при каждом шаге токена и мазке кисти.
 // ext — вынести картинки из текста JSON в файлы; inl — вернуть их в текст (выгрузка, резервная копия).
-const IMG_RE = /(?<!"(?:explored|fogMask)":")data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]{1024,})/g,
-  REF_RE = /vttimg:\/\/i\/([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
+const REF_RE = /vttimg:\/\/i\/([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
+// картинки из данных — в файлы (main-img.js: без регулярного выражения, большие картинки не переполняют стек)
 const ext = s =>
-  String(s).replace(IMG_RE, (m, t, b64) => {
+  extImages(s, (t, b64) => {
     try {
       const e = t === 'jpg' ? 'jpeg' : t,
         name = crypto.createHash('sha1').update(b64).digest('hex').slice(0, 20) + '.' + e,
         p = path.join(IMGDIR, name);
       if (!fs.existsSync(p)) wfile(p, Buffer.from(b64, 'base64'));
-      return 'vttimg://i/' + name;
+      return name;
     } catch (er) {
-      return m;
+      return null;
     }
   });
 const inl = s =>
@@ -1227,6 +1228,8 @@ app.whenReady().then(() => {
     return true;
   });
   ipcMain.handle('img:inline', (_, s) => inl(s));
+  // большая картинка (карта сцены, занавес, токен) — сразу в файл: дальше в данных и в каждом сохранении короткая ссылка
+  ipcMain.handle('img:ext', (_, s) => (typeof s === 'string' && s.startsWith('data:image/') ? ext(s) : s));
   // вкладка в отдельном окне: то же приложение, открытое сразу на нужном месте
   // данные поменяло другое окно с тех пор, как это окно их видело? (окно перечитывает их, когда снова получает фокус)
   // перед ответом остальные окна дописывают отложенные сохранения (ждем подтверждения, не дольше 2 с)

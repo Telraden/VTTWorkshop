@@ -89,6 +89,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
 
     // ---------- 1: мини-лист идет за выбором ----------
     await p.mouse.click(...(await tokAt('Гурпс')));
+    // щелчок только выбирает (0.047a); открытый мини-лист дальше идет за выбором
+    await p.evaluate(() => VTT.Table.kit.mini.open(VTT.Table._dbg().ts.sel));
     await p.waitForSelector('.mns');
     await p.waitForTimeout(600);
     ok('мини-лист открыт на GURPS', /Гурпс/.test(await p.textContent('.mns .mns-nm')));
