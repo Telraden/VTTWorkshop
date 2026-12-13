@@ -19,6 +19,16 @@ const SHARE = [
   ['lines', 'Границы (линии и завесы)'],
 ];
 const shareDef = () => Object.fromEntries(SHARE.map(([k]) => [k, true]));
+// что ведущий отдает сейчас (галочки «Лор и хроника для игроков» на экране сетевой игры, net.js — ключ vtt:net)
+const shareNow = () => {
+  let o = {};
+  try {
+    o = JSON.parse(localStorage.getItem('vtt:net') || '{}').share || {};
+  } catch (e) {
+    /* по умолчанию — все разделы */
+  }
+  return { ...shareDef(), ...o };
+};
 const pick = (o, keys) => {
   const r = {};
   for (const k of keys) if (o && o[k] !== undefined) r[k] = o[k];
@@ -115,4 +125,4 @@ function playersBook(B, sh, pcs = []) {
 const IMG = /vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
 const imagesOf = book => [...new Set([...JSON.stringify(book).matchAll(IMG)].map(m => m[1]))];
 
-export { SHARE, shareDef, playersBook, imagesOf };
+export { SHARE, shareDef, shareNow, playersBook, imagesOf };

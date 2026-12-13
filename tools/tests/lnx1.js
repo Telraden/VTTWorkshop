@@ -294,6 +294,38 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.waitForTimeout(300);
     const lt2 = await p.textContent('[data-tvleft]');
     ok('без скорости транспорта — просьба задать ее', /Задай скорость транспорта «Верхом»/.test(lt2), lt2);
+
+    // ---------- 10. «Как видит игрок» ----------
+    await p.evaluate(b => {
+      const B = VTT.Lore.book(b);
+      B.pages.find(x => x.id === 'k5').html = '<p>Говорят про [[Тайное имя]] и [[Кабестаном|город]].</p><div data-secret="z"></div>';
+      B.pages.find(x => x.id === 'k5').secrets = { z: { html: '<p>Барон — вор.</p>', open: false } };
+      B.pages.find(x => x.id === 'k5').pf = { '': ['x'] };
+      VTT.go('lore', { loreBook: b, lorePage: 'k5' });
+    }, bid);
+    await p.waitForTimeout(600);
+    await p.click('[data-lpview="1"]');
+    await p.waitForTimeout(300);
+    const pv5 = await p.evaluate(() => {
+      const v = document.querySelector('.lr-pview');
+      return {
+        t: v ? v.textContent : '',
+        miss: [...document.querySelectorAll('.lr-pview .lk.miss')].map(x => x.textContent),
+        ok: [...document.querySelectorAll('.lr-pview a.lk')].map(x => x.textContent),
+      };
+    });
+    ok(
+      '«Как видит игрок»: без секрета, скрытое перечислено, ссылка на страницу ведущего — без страницы',
+      /Так страницу видят игроки/.test(pv5.t) &&
+        !/Барон/.test(pv5.t) &&
+        /закрытые секреты \(1\)/.test(pv5.t) &&
+        pv5.miss.includes('Тайное имя') &&
+        pv5.ok.includes('город'),
+      JSON.stringify(pv5)
+    );
+    await p.evaluate(b => VTT.go('lore', { loreBook: b, lorePage: 'k4' }), bid);
+    await p.waitForTimeout(400);
+    ok('«Как видит игрок» у страницы ведущему', /Игроки эту страницу не видят/.test(await p.textContent('.lr-pview')));
   } catch (e) {
     ok('без исключений', false, e.message);
   }

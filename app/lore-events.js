@@ -142,6 +142,10 @@ function makeEvents(X) {
     }
     if (t.dataset.lsecopen) return openSecret(b, p, t.dataset.lsecopen);
     // упоминания без ссылки: на этой странице — других страниц; на других страницах — этой
+    if (t.dataset.lpview) {
+      X.st.pview = t.dataset.lpview === '1';
+      return X.draw();
+    }
     if (t.dataset.lhist0 && p) return LoreHist.open(b, p, () => X.draw());
     if (t.dataset.lsoft && p) {
       LoreHist.before(p);

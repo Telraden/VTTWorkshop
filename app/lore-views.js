@@ -2,6 +2,7 @@ import { HTM, esc, icon } from './util.js';
 import { G$ } from './reg.js';
 import { Secrets } from './lore-secrets.js';
 import { RichEdit } from './rich-edit.js';
+import { playersBook, shareNow } from './net-lore.js';
 // Лор: вид страницы и вид книги (чтение и правка, поля типов страниц, ссылки, персонажи кампании)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 // вложения страницы (0.046): p.files = [{ n — имя файла, ref — vttfile://f/<имя>, size }]
@@ -19,6 +20,58 @@ const filesHTML = (p, edit) =>
         )
         .join('')}</ul>`
     : '';
+// «Как видит игрок»: та же копия, что уходит игрокам по сети (net-lore.js playersBook), или показ «Игрокам» у мира
+const LINK = /\[\[([^\]|]{1,80})(?:\|([^\]]{1,80}))?\]\]/g;
+function playerView(b, p) {
+  const sec = Secrets.count(p).closed,
+    hid = [
+      sec ? `закрытые секреты (${sec})` : '',
+      p.pf && Object.values(p.pf).some(a => (a || []).some(Boolean)) ? 'поля типа страницы' : '',
+      (p.aliases || []).length ? 'другие имена' : '',
+    ].filter(Boolean);
+  const box = (head, body) => HTM`<div class="lr-pview"><p class="lr-pv-h">${icon('u-show-players')}<b>${head}</b></p>${body}</div>`;
+  if (p.own)
+    return box(
+      'Это записка партии',
+      '<p class="small">Записки игроки видят по правам самой записки: кнопка «Кто видит и правит» в ее окне на столе.</p>'
+    );
+  if (p.gm)
+    return box(
+      'Игроки эту страницу не видят',
+      '<p class="small">Она помечена «Только ведущему»: по сети не уходит, кнопка «Игрокам» покажет только картинку.</p>'
+    );
+  let pg = null,
+    titles = null,
+    note = '';
+  if (b.kind === 'campaign' && !b.net) {
+    const sh = shareNow(),
+      pb = playersBook(b, sh, []);
+    pg = pb.pages.find(x => x.id === p.id);
+    titles = new Set(pb.pages.map(x => String(x.title || '').toLowerCase()));
+    if (!sh.lore)
+      note =
+        'Сейчас страницы лора по сети не уходят: галочка «Страницы лора» на экране «Сетевая игра» снята. Так их увидят, когда ее поставить.';
+    if (!pg) pg = { ...p, html: Secrets.expand(p, 'players') };
+  } else {
+    pg = { ...p, html: Secrets.expand(p, 'players') };
+    note =
+      b.kind === 'campaign'
+        ? 'Это копия от ведущего.'
+        : 'Страницы мира по сети игрокам не уходят (уходит только книга кампании). Так страница покажется в окне игроков по кнопке «Игрокам».';
+  }
+  const html = String(pg.html || '').replace(LINK, (m, t, txt) =>
+    /^\s*\/(r|б)\s/i.test(t)
+      ? m
+      : titles && !titles.has(t.trim().toLowerCase())
+        ? `<span class="lk miss" title="У игроков такой страницы нет">${esc(txt || t)}</span>`
+        : `<a href="#" class="lk" data-lk="${esc(t)}">${esc(txt || t)}</a>`
+  );
+  return box(
+    'Так страницу видят игроки',
+    HTM`${note ? `<p class="small muted">${esc(note)}</p>` : ''}${hid.length ? `<p class="small">Игрокам не видно: ${esc(hid.join(', '))}.</p>` : '<p class="small">Скрытого на странице нет: игроки видят ее целиком.</p>'}\
+      ${pg.img ? `<img class="lr-cover" src="${esc(pg.img)}" alt="">` : ''}<div class="lr-v rx-view">${html || '<p class="muted">Текста, видимого игрокам, на странице нет.</p>'}</div>`
+  );
+}
 function makeViews(X) {
   const pageHTML = (b, p, chars) => {
     const bl = X.backlinks(b, p);
@@ -91,6 +144,7 @@ function makeViews(X) {
       </h2>\
       <span class="row gap"><button type="button" class="btn ghost sm${mk ? ' on' : ''}" data-lmark="1" title="Закладка: страница всегда под рукой вверху списка">${mk ? '★ В закладках' : '☆ В закладки'}\
       </button>\
+      <button type="button" class="btn ghost sm${X.st.pview ? ' on' : ''}" data-lpview="${X.st.pview ? 0 : 1}" title="Страница глазами игрока: без закрытых секретов, полей типа и страниц ведущему">${icon('u-show-players')}${X.st.pview ? 'Как видит ведущий' : 'Как видит игрок'}</button>\
       <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Изменить</button><button type="button" class="btn ghost sm" data-lshow="1" \
       title="Показать в окне игроков">${icon('vision')}Игрокам</button>\
       ${b.net ? '' : `<button type="button" class="x" data-lhist0="1" title="История версий: кто и когда правил, вернуть прежнюю">${icon('u-history')}</button>`}<button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
@@ -126,8 +180,8 @@ function makeViews(X) {
       ${
         pf.length ? `<dl class="lr-pf">${pf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''
       }${p.img ? `<img class="lr-cover" src="${p.img}" alt="">` : ''}\
-      <div \
-      class="lr-v rx-view">${
+      ${X.st.pview ? playerView(b, p) : ''}<div \
+      class="lr-v rx-view"${X.st.pview ? ' hidden' : ''}>${
         X.softLinks(b, p, X.linkify(b, Secrets.expand(p, 'gm'))) ||
         // страница-раздел: текста нет, внутри вложенные страницы — они списком ниже, «Пусто» не пишем
         (b.pages.some(x => x.parent === p.id)
