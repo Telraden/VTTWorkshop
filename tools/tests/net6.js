@@ -222,8 +222,12 @@ const proxy = net.createServer(c => {
       wr = Object.entries(io.by).filter(([k]) => /^w:store-table/.test(k));
     console.log(`ХОД ТОКЕНА: игроку ${cl.msgs} сообщ. ${((cl.out || 0) / 1024).toFixed(1)} КБ; записей на диск ${JSON.stringify(io.by)}`);
     ok(
-      'ход токена: игроку одно сообщение (разница стола)',
-      cl.msgs === 1 && Object.keys(cl.types || {}).join() === 'tdiff',
+      'ход токена: игроку одно сообщение стола (разница)',
+      // считаются только сообщения стола: список игроков (раз в 5 с) и музыка (раз в 15 с) идут сами по себе;
+      // одна разница — около 150 байт, две — вдвое больше
+      Object.keys(cl.types || {})
+        .filter(k => /^(table|tdiff|big)/.test(k))
+        .join() === 'tdiff' && cl.types.tdiff < 250,
       JSON.stringify(cl.types)
     );
     ok('ход токена: на диск одна запись сцены', wr.length === 1 && wr[0][1] === 1, JSON.stringify(io.by));
