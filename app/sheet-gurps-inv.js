@@ -49,6 +49,19 @@ const locRu = l => (PARTS.find(([, , L]) => L.includes(l)) || [])[1] || l;
 // свой арт — только файлом или из данных приложения (ссылки из интернета не показываются, как у портрета)
 const okArt = v => typeof v === 'string' && /^(vttimg:|data:image\/|assets\/|systems\/)/.test(v);
 
+// деньги и вес с уровнем нагрузки — верхняя строка вида «Инвентарь» и окна профессий (prof-win.js)
+const wvMoney = (G, S, D) =>
+  G.mrule(S)
+    ? G.coins(Number(D.money) || 0)
+    : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU');
+function wvLoad(G, S, D, c) {
+  const lim = c.bl * [1, 2, 3, 6, 10][Math.min(4, c.enc)];
+  return `<span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" title="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
+    G.wf(S, D, c.bl)
+  )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка: ${ENC_RU[c.enc]} (${c.enc})${
+    c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
+  }</small></span>`;
+}
 function makeGInv(X) {
   // выбранный предмет (подсказка закреплена), открытое окно слота, раскрыт ли кошелек
   let sel = -1,
@@ -512,18 +525,10 @@ function makeGInv(X) {
   function topHtml(K) {
     const { G, S, D } = K,
       c = X.calc(),
-      lim = c.bl * [1, 2, 3, 6, 10][Math.min(4, c.enc)],
-      money = G.mrule(S)
-        ? G.coins(Number(D.money) || 0)
-        : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU'),
       P = c.pts;
     return HTM`<div class="wv-top"><button type="button" class="wv-tb" data-wvmoney="1" aria-expanded="${moneyOpen}" title="Деньги: нажми, чтобы изменить">${icon('u-coins')}<b>${esc(
-      money
-    )}</b></button><span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" title="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
-      G.wf(S, D, c.bl)
-    )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка: ${ENC_RU[c.enc]} (${c.enc})${
-      c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
-    }</small></span><span class="wv-tb" title="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
+      wvMoney(G, S, D)
+    )}</b></button>${wvLoad(G, S, D, c)}<span class="wv-tb" title="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
       P.start + P.earned
     }</small></span><span class="sp"></span>${switchHtml(true)}</div>${
       moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''
@@ -886,6 +891,8 @@ function makeGInv(X) {
       const a = document.activeElement;
       if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
       if (document.querySelector('.mdl:not([hidden]) , dialog[open]')) return;
+      // в плавающем окне (книга профессий и др.) — у окна свои [ и ]
+      if (a && a.closest && a.closest('.qwin')) return;
       const b = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${e.code === 'BracketLeft' ? 'prev' : 'next'}`);
       if (!b) return;
       e.preventDefault();
@@ -897,4 +904,4 @@ function makeGInv(X) {
     });
   return { on, render, headSwitch, hook, INV, SLOTS, kit };
 }
-export { makeGInv, INV as WV_INV };
+export { makeGInv, INV as WV_INV, wvMoney, wvLoad, locRu };

@@ -337,7 +337,7 @@
 | `improve.js` | `data-io.js`, `util.js` | `engine-gurps.js`, `chat.js`, `app.js` |
 | `turn.js` | `data-io.js`, `util.js`, `sys-ui.js`, `table-state.js`, `ongoing.js` | `engine-gurps.js`, `conds.js`, `turn-act.js`, `table.js`, `systems.js`, `chat.js`, `sound.js`, `qol.js` |
 | `cheat.js` | `util-dice.js`, `util.js`, `sys-ui.js`, `books.js`, `tr-view.js`, `book-view.js`, `combat.js`, `table-state.js` | `engine-gurps.js`, `conds.js`, `systems.js`, `qol.js`, `lore.js`, `app.js` |
-| `prof-win.js` | `data-io.js`, `util.js`, `sys-ui.js`, `gurps-gear-kind.js`, `book-frame.js`, `qol.js` | `avpp-craft.js`, `app.js` |
+| `prof-win.js` | `data-io.js`, `util.js`, `sys-ui.js`, `gurps-gear-kind.js`, `book-frame.js`, `sheet-gurps-inv.js`, `qol.js` | `engine-gurps.js`, `avpp-craft.js`, `app.js` |
 | `rtables.js` | `util.js` | `save-dirs.js`, `rules.js`, `chat.js`, `qol.js`, `lore.js` |
 | `namegen.js` | `util.js` | `rules.js`, `qol.js`, `app.js` |
 | `recap.js` | `util.js`, `table-state.js` | `camp-log.js`, `rules.js`, `chat.js`, `qol.js`, `turn.js`, `lore.js`, `app.js` |

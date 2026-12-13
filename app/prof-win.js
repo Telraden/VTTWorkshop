@@ -4,6 +4,9 @@
 // «есть/нужно», наценкой на покупные материалы и кнопкой «Создать».
 // Расчеты и изготовление — из avpp-craft.js (Craft.make, Craft.costOf и др.): тот же бросок, качество, провал и списание материалов,
 // что и в разделе «Ремесло» листа. Открывается кнопкой с data-qol="profs" (раздел «Ремесло», шапка листа).
+// Вид в духе «Ведьмака 3» (решение автора 13.12.2026; цвета и общие части — вида листа «Инвентарь»: assets/tokens/witcher.css,
+// css/sheet-witcher.css, раскладка — css/prof-witcher.css): сверху листание закладок «◀ … ▶» (и клавиши [ ]), деньги и нагрузка;
+// слева рецепты, в центре круг ингредиентов с вещью посередине, цена и «Создать», справа профессия, ступень и карточка вещи.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { esc, icon, smartHit, toast, toastUndo } from './util.js';
@@ -12,6 +15,7 @@ import { BookFrame } from './book-frame.js';
 import { gearOf, WCLS, PARTS } from './gurps-gear-kind.js';
 import { Chars } from './data-io.js';
 import { chCap } from './sys-ui.js';
+import { wvMoney, wvLoad, locRu } from './sheet-gurps-inv.js';
 
 // выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
 // fx — раскрытие разделов, заданное игроком (ключ «профессия|раздел[|подраздел]» → true/false); без записи — по умолчанию
@@ -224,10 +228,82 @@ const descOf = it =>
     .split(/\s*Профессия:/)[0]
     .trim();
 
+// круг ингредиентов: вещь посередине, ингредиенты по кругу «есть/нужно» (нехватка — красным), линии — звезда по числу ингредиентов
+function ringHtml(S, D, r, it, s) {
+  const K = C(),
+    L = r.ings || [],
+    n = L.length,
+    at = i => {
+      const a = ((-90 + (360 / n) * i) * Math.PI) / 180;
+      return [50 + 40 * Math.cos(a), 50 + 40 * Math.sin(a)];
+    },
+    P = L.map((_, i) => at(i)),
+    step = n >= 5 ? Math.floor((n - 1) / 2) : 1,
+    f = v => v.toFixed(2);
+  const lines =
+    n >= 2
+      ? P.map((a, i) => {
+          const b = P[(i + step) % n];
+          return n === 2 && i ? '' : `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}"/>`;
+        }).join('')
+      : '';
+  const ings = L.map(([nm, need], i) => {
+    const h = K.have(D, nm),
+      li = byName(S, nm),
+      ok = h >= need;
+    return `<div class="pw-ing ${ok ? 'ok' : 'bad'}" role="listitem" style="left:${f(P[i][0])}%;top:${f(P[i][1])}%" title="${esc(nm)}: есть ${h}, нужно ${need}" aria-label="${esc(
+      nm
+    )}: есть ${h} из ${need}${ok ? '' : ', не хватает'}">${art(li && li.icon, 'md')}<b>${h}/${need}</b><span>${esc(nm)}</span></div>`;
+  }).join('');
+  return `<div class="pw-ring${s.can ? ' can' : ''}"><svg class="pw-geo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="40"/>${lines}</svg><div class="pw-core">${art(
+    it && it.icon,
+    'lg'
+  )}<b>${esc(r.name)}${K.outOf(r) > 1 ? ' ×' + K.outOf(r) : ''}</b></div>${n ? `<div class="pw-ings" role="list" aria-label="Ингредиенты">${ings}</div>` : ''}</div>`;
+}
+// карточка вещи справа: вид, урон или СП, вес, цена, требования, описание (классы карточки вида «Инвентарь»)
+function cardHtml(S, D, p, x, s, it) {
+  const K = C(),
+    G = G$.GURPS4,
+    r = x.r,
+    [sec, sub] = placeOf(S, { ...x, it }),
+    row = (k, v, cls = '') =>
+      v === '' || v == null ? '' : `<div class="wv-kv${cls ? ' ' + cls : ''}"><small>${k}</small><span>${v}</span></div>`,
+    dr = it && G ? G.eqx(it).dr || [] : [],
+    tools = K.toolsOf(S, p.en),
+    hasT = tools.some(n => K.have(D, n) > 0),
+    selfT = tools.includes(it && it.name);
+  const ws = ((it && it.weapons) || [])
+    .map(
+      w =>
+        `<div class="wv-wm">${w.usage ? `<i>${esc(G.usageRu(w.usage))}</i>` : ''}<b>${esc(G.dmgRu(w.damage))}</b>${w.reach ? `<small>дос. ${esc(w.reach)}</small>` : ''}${
+          w.range ? `<small>дальн. ${esc(w.range)}</small>` : ''
+        }${w.parry ? `<small>пар. ${esc(w.parry)}</small>` : ''}${w.strength ? `<small>СЛ ${esc(w.strength)}</small>` : ''}</div>`
+    )
+    .join('');
+  return `<div class="wv-tip pw-res" aria-live="polite"><div class="wv-th">${art(it && it.icon, 'lg')}<div><h3>${esc(r.name)}${
+    K.outOf(r) > 1 ? ' ×' + K.outOf(r) : ''
+  }</h3><small>${esc([sec, sub].filter(Boolean).join(' · '))}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
+    dr.length ? row('СП', dr.map(z => `${esc([...new Set((z.loc || []).map(locRu))].join(', '))} ${z.n}`).join('; ')) : ''
+  }${it && G ? row('Вес', esc(G.wf(S, D, it.weight))) : ''}${it && G ? row('Цена', esc(G.pf(S, it))) : ''}${row(
+    'Ступень',
+    `<span class="${s.tierOk ? '' : 'bad'}">${esc(K.tierName(r.tier))}</span>`
+  )}${r.key !== undefined || r.vname ? row(r.vname ? 'Материал' : 'Металл', esc(K.mlabel(S, r).toLowerCase())) : ''}${
+    tools.length
+      ? row(
+          'Инструменты',
+          `<span class="${hasT || selfT ? '' : 'bad'}">${esc(tools.join(' или '))}${hasT ? ' — есть' : selfT ? ' — не нужны' : ' — нет, −5'}</span>`
+        )
+      : ''
+  }${s.learned ? '' : row('Рецепт', '<span class="warn">не изучен</span>')}${descOf(it) ? `<p class="wv-desc pw-desc">${esc(descOf(it))}</p>` : ''}</div>`;
+}
+// профессия справа сверху: значок, навык и полоска ступени
+const profTop = p =>
+  `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>`;
+
 function detailHtml(S, D, p) {
   const K = C(),
     x = recipes(S, D, p.ru).find(y => key(y) === W.sel);
-  if (!x) return '<p class="muted pw-empty">Выбери рецепт слева.</p>';
+  if (!x) return `<div class="pw-mid"><p class="muted pw-empty">Выбери рецепт слева.</p></div><aside class="pw-side">${profTop(p)}</aside>`;
   const r = x.r,
     it = K.libItem(S, r),
     s = stateOf(S, D, p, x),
@@ -235,22 +311,15 @@ function detailHtml(S, D, p) {
     q = up ? K.st.q : '',
     cost = K.costOf(S, r, it, q),
     mats = K.matsOf(S, r, cost),
-    tools = K.toolsOf(S, p.en),
     tk = K.toolKey(S, D, p.en, it && it.name),
     tm = (K.TOOLS.find(t => t[0] === tk) || [0, 0, 0])[2],
     qm = up ? (K.QUAL.find(t => t[0] === K.st.q) || [0, 0, 0])[2] : 0,
     eff = p.lvl + tm + qm,
     sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
-  const ings =
+  const noIngs =
     r.ings && r.ings.length
-      ? `<div class="pw-ings">${r.ings
-          .map(([n, need]) => {
-            const h = K.have(D, n),
-              li = byName(S, n);
-            return `<div class="pw-ing ${h >= need ? 'ok' : 'bad'}">${art(li && li.icon, 'sm')}<span><b>${h}/${need}</b> ${esc(n)}</span></div>`;
-          })
-          .join('')}</div>`
-      : `<p class="small muted">Ингредиенты не заданы: материалы покупаются на ${K.coinTxt(K.buyOf(cost))} (половина цены вещи${K.pctTxt() ? ',' + K.pctTxt().slice(2, -1) : ''}).</p>`;
+      ? ''
+      : `<p class="small muted pw-noing">Ингредиенты не заданы: материалы покупаются на ${K.coinTxt(K.buyOf(cost))} (половина цены вещи${K.pctTxt() ? ',' + K.pctTxt().slice(2, -1) : ''}).</p>`;
   const why = !s.learned
     ? 'Сначала выучи рецепт'
     : !s.tierOk
@@ -260,19 +329,7 @@ function detailHtml(S, D, p) {
       : !s.mats && !K.st.buy
         ? 'Не хватает материалов (или отметь «Материалы покупаю»)'
         : '';
-  return `<div class="pw-dh">${art(it && it.icon, 'lg')}<div><h3>${esc(r.name)}${K.outOf(r) > 1 ? ' ×' + K.outOf(r) : ''}</h3>
-      <p class="small"><span class="${s.tierOk ? '' : 'bad'}">Ступень: ${esc(K.tierName(r.tier))}</span>${
-        r.key !== undefined || r.vname ? ` · ${r.vname ? 'материал' : 'металл'}: ${esc(K.mlabel(S, r).toLowerCase())}` : ''
-      }${s.learned ? '' : ' · <span class="warn">не изучен</span>'}</p>
-      ${
-        tools.length
-          ? `<p class="small ${tools.some(n => K.have(D, n) > 0) || tools.includes(it && it.name) ? 'muted' : 'bad'}">Инструменты: ${esc(tools.join(' или '))}${
-              tools.some(n => K.have(D, n) > 0) ? ' — есть' : tools.includes(it && it.name) ? ' — не нужны для этой вещи' : ' — нет, −5'
-            }</p>`
-          : ''
-      }</div></div>
-    ${descOf(it) ? `<p class="pw-desc">${esc(descOf(it))}</p>` : ''}
-    <h4>Ингредиенты</h4>${ings}
+  return `<div class="pw-mid">${ringHtml(S, D, r, it, s)}${noIngs}
     <dl class="pw-facts"><dt>Выход</dt><dd>${K.outOf(r)} шт.</dd><dt>Время</dt><dd>${K.timeTxt(cost, mats)}</dd><dt>Цена вещи</dt><dd>${K.coinTxt(cost)}</dd><dt>Материалы</dt><dd>${K.coinTxt(
       mats
     )}</dd>${
@@ -297,7 +354,7 @@ function detailHtml(S, D, p) {
     }<span class="sp"></span><button type="button" class="btn" data-pwmake="${x.i}"${
       why ? ` data-pwwhy="${esc(why)}" aria-describedby="pwWhy"` : ''
     }>${icon('dice')}Создать</button></div>
-    ${why ? `<p class="small muted pw-why" id="pwWhy">${esc(why)}.</p>` : ''}`;
+    ${why ? `<p class="small muted pw-why" id="pwWhy">${esc(why)}.</p>` : ''}</div><aside class="pw-side" aria-label="Профессия и вещь">${profTop(p)}${cardHtml(S, D, p, x, s, it)}</aside>`;
 }
 
 // фильтры «Раздел» и «Металл» (у профессий, где они есть): по всем рецептам профессии, с учетом «Неизученные»
@@ -330,8 +387,7 @@ function matSel(S, D, p) {
   ).join('')}</select>`;
 }
 function profHtml(S, D, p) {
-  return `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>
-    <div class="pw-cols"><div class="pw-left">
+  return `<div class="pw-cols"><div class="pw-left">
       <input type="search" class="pw-q" data-pwsearch="1" placeholder="Рецепт или ингредиент" aria-label="Найти рецепт или ингредиент" value="${esc(W.q)}">
       <div class="pw-flt" role="group" aria-label="Фильтры">
         <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" title="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
@@ -364,7 +420,39 @@ function view(bc) {
   W.ly = l0 ? l0.scrollTop : 0;
   const P = C().profsOf(c.S, c.D),
     p = P.find(x => x.ru === bc.st.tab);
-  return p ? profHtml(c.S, c.D, p) : `<div class="pw-ov">${overview(c.S, c.D, P)}</div>`;
+  return headHtml(bc, c) + (p ? profHtml(c.S, c.D, p) : `<div class="pw-ov">${overview(c.S, c.D, P)}</div>`);
+}
+// сверху: листание закладок «◀ прежняя · текущая · следующая ▶» (клавиши [ и ]), под ним деньги и вес с нагрузкой (как в виде «Инвентарь»)
+function headHtml(bc, c) {
+  const T = tabs(bc),
+    n = T.length,
+    k = Math.max(
+      0,
+      T.findIndex(t => t.k === bc.st.tab)
+    ),
+    pv = T[(k - 1 + n) % n],
+    nx = T[(k + 1) % n],
+    G = G$.GURPS4;
+  const nav =
+    n > 1
+      ? `<nav class="wv-nav pw-nav" aria-label="Разделы окна"><button type="button" class="wv-arr prev" data-pwprof="${esc(pv.k)}" title="Предыдущий раздел: ${esc(
+          pv.label
+        )} (клавиша [)" aria-label="Предыдущий раздел: ${esc(pv.label)}">◀</button><button type="button" class="wv-nt" data-pwprof="${esc(pv.k)}" tabindex="-1" aria-hidden="true">${esc(
+          pv.label
+        )}</button><h2 class="wv-cur">${esc(T[k].label)}</h2><button type="button" class="wv-nt" data-pwprof="${esc(nx.k)}" tabindex="-1" aria-hidden="true">${esc(
+          nx.label
+        )}</button><button type="button" class="wv-arr next" data-pwprof="${esc(nx.k)}" title="Следующий раздел: ${esc(nx.label)} (клавиша ])" aria-label="Следующий раздел: ${esc(
+          nx.label
+        )}">▶</button></nav>`
+      : '';
+  let top = '';
+  try {
+    if (G)
+      top = `<div class="wv-top pw-wtop"><span class="wv-tb" title="Деньги персонажа">${icon('u-coins')}<b>${esc(wvMoney(G, c.S, c.D))}</b></span>${wvLoad(G, c.S, c.D, G.calc(c.D))}</div>`;
+  } catch (err) {
+    console.error(err);
+  }
+  return nav + top;
 }
 function tabs(bc) {
   const c = cx(bc);
@@ -389,8 +477,10 @@ function click(ev, bc) {
     bc.st.tab = pb.dataset.pwprof || ALL;
     W.sel = '';
     bc.redraw();
-    const q = bc.win && bc.win.querySelector('.pw-q');
-    if (q) q.focus();
+    // из листания «◀ ▶» фокус остается на той же стрелке, из карточки обзора — в поиск рецептов
+    const nv = pb.closest('.pw-nav') && (pb.classList.contains('prev') ? 'prev' : 'next'),
+      q = bc.win && bc.win.querySelector(nv ? '.pw-nav .wv-arr.' + nv : '.pw-q');
+    if (q) q.focus({ preventScroll: true });
     return true;
   }
   const c = cx(bc);
@@ -490,6 +580,25 @@ function input(ev, bc) {
   bc.view.querySelector('.pw-right').innerHTML = detailHtml(c.S, c.D, p);
 }
 function onKey(ev, bc) {
+  // [ и ] — прежняя и следующая закладка (не в полях ввода)
+  if (
+    (ev.code === 'BracketLeft' || ev.code === 'BracketRight') &&
+    !ev.ctrlKey &&
+    !ev.altKey &&
+    !ev.metaKey &&
+    !ev.target.matches('input, textarea, select')
+  ) {
+    const dir = ev.code === 'BracketLeft' ? 'prev' : 'next',
+      b = bc.win.querySelector('.pw-nav .wv-arr.' + dir);
+    if (b) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      b.click();
+      const n = bc.win.querySelector('.pw-nav .wv-arr.' + dir);
+      if (n) n.focus({ preventScroll: true });
+    }
+    return true;
+  }
   // стрелки по списку рецептов
   if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && ev.target.matches('.pw-r, .pw-q')) {
     const L = [...bc.win.querySelectorAll('.pw-r')],
@@ -529,6 +638,18 @@ BookFrame.register({
   key: onKey,
 });
 
+// раскладка в три колонки просит окно шире обычного окна-книги (720): при первом открытии за сеанс окно расширяется до 1180
+// (не шире экрана) и встает по центру; дальше размер — как оставил игрок
+function widen() {
+  const w = BookFrame.win();
+  if (!w || W.wide || innerWidth <= 560) return;
+  W.wide = true;
+  const r = w.getBoundingClientRect(),
+    want = Math.min(1180, innerWidth - 16);
+  if (r.width >= Math.min(980, want)) return;
+  w.style.width = want + 'px';
+  w.style.left = Math.max(0, Math.round((innerWidth - want) / 2)) + 'px';
+}
 // b — кнопка (data-prof у нее открывает сразу эту профессию), prof — имя профессии
 async function open(b, e, prof) {
   const st = G$.state,
@@ -536,6 +657,7 @@ async function open(b, e, prof) {
   // из «Выучить рецепт» листа — сразу с неизученными рецептами
   if (b && b.dataset && b.dataset.pwlearnMode) W.learn = true;
   await BookFrame.open('prof', { cid, opener: b || undefined });
+  widen();
   const want = prof || (b && b.dataset && b.dataset.prof);
   if (want) {
     BookFrame.ctx().st.tab = want;
