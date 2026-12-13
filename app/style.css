@@ -3815,3 +3815,7 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
 .cp-gear { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .4rem; }
 .cp-gear > .cp-lbl { flex: 1 1 9rem; min-width: 8rem; }
 .cp-side .cp-f .cp-gear > .cp-lbl { flex: 1 1 45%; min-width: 0; }
+/* лор: окно импорта Markdown и архива .zip */
+.lio fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 6px 10px; }
+.lio legend { padding: 0 4px; font-weight: 600; }
+.lio .chk { display: flex; margin: 4px 0; }

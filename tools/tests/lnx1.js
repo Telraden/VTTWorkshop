@@ -326,6 +326,210 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.evaluate(b => VTT.go('lore', { loreBook: b, lorePage: 'k4' }), bid);
     await p.waitForTimeout(400);
     ok('«Как видит игрок» у страницы ведущему', /Игроки эту страницу не видят/.test(await p.textContent('.lr-pview')));
+
+    // ---------- 6. импорт Markdown (Obsidian, Notion) и архив .zip ----------
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await p.evaluate(PNG => {
+      window.__zip = null;
+      api.loreMdPick = async () => ({
+        name: 'Хранилище',
+        files: [
+          {
+            rel: 'Хранилище/Места/Кабестан.md',
+            text: '---\ntitle: Кабестан\naliases: [Скальный город]\ntags:\n  - город\n---\n# Кабестан\n\nГород на **скале**, правит [[Гильдия|гильдия]].\n\n![[map.png]]\n\n## Районы\n\n- Порт\n  - Доки\n- Верх\n\n1. Первый\n2. Второй\n\n- [x] Сделано\n- [ ] Не сделано\n\n| Район | Кто |\n| --- | --- |\n| Порт | Воры |\n\n> [!note] Заметка\n> Ветер с моря.\n\n> **Секрет:** Барон — вор.\n',
+          },
+          { rel: 'Хранилище/Места/Кабестан/Порт.md', text: 'Порт под скалой. ~~Старый~~ ==новый== маяк, `код`.' },
+          {
+            rel: 'Хранилище/Фракции/Гильдия 0123456789abcdef0123456789abcdef.md',
+            text: '# Гильдия\n\nСидят в [Порт](../Места/Кабестан/Порт.md), сайт [тут](https://example.com).\n\n> [!secret]\n> Глава — барон.\n',
+          },
+        ],
+        imgs: { 'Хранилище/attachments/map.png': PNG },
+        skipped: 0,
+      });
+      api.loreZipSave = async (name, entries) => ((window.__zip = { name, entries }), { n: entries.length });
+      VTT.go('lore', { loreBook: null, lorePage: null });
+    }, PNG);
+    await p.waitForTimeout(400);
+    await p.evaluate(() => (VTT.Lore.open ? 0 : 0));
+    const homeBtn = await p.$('[data-lmd]');
+    ok('кнопка «Из Obsidian или Notion» в лоре', !!homeBtn);
+    await homeBtn.click();
+    await p.waitForTimeout(200);
+    await p.click('[name="lio-t"][value="setting"]');
+    await p.click('[data-lio="go"]');
+    await p.waitForTimeout(700);
+    const im = await p.evaluate(() => {
+      const B = VTT.Lore.books()
+        .map(x => VTT.Lore.book(x.id))
+        .find(x => x.name === 'Хранилище');
+      if (!B) return null;
+      const P = t => B.pages.find(x => x.title === t) || {};
+      const k = P('Кабестан');
+      return {
+        kind: B.kind,
+        cats: B.cats,
+        titles: B.pages.map(x => x.title),
+        kAka: k.aliases,
+        kTags: k.tags,
+        kSec: Object.keys(k.secrets || {}).length,
+        kSecTxt: Object.values(k.secrets || {})
+          .map(x => x.html)
+          .join(''),
+        kHtml: k.html,
+        port: P('Порт'),
+        portParent: P('Порт').parent === k.id,
+        g: P('Гильдия'),
+      };
+    });
+    ok(
+      'импорт: книга, разделы по папкам, название без номера Notion, вложенность по папке',
+      im &&
+        im.kind === 'setting' &&
+        im.cats.includes('Места') &&
+        im.cats.includes('Фракции') &&
+        im.titles.includes('Гильдия') &&
+        im.portParent &&
+        im.port.cat === 'Места',
+      JSON.stringify(im && { cats: im.cats, titles: im.titles, pp: im.portParent })
+    );
+    ok(
+      'импорт: свойства, ссылки, картинка, списки, таблица, выноска, секрет',
+      im &&
+        im.kAka.join() === 'Скальный город' &&
+        im.kTags.join() === 'город' &&
+        /\[\[Гильдия\|гильдия\]\]/.test(im.kHtml) &&
+        /<img src="data:image\/png/.test(im.kHtml) &&
+        /<h3>Районы<\/h3>/.test(im.kHtml) &&
+        /<ul><li>Порт<ul><li>Доки<\/li><\/ul><\/li><li>Верх<\/li><\/ul>/.test(im.kHtml) &&
+        /<ol>/.test(im.kHtml) &&
+        /rx-chk[\s\S]*data-chk="1"/.test(im.kHtml) &&
+        /<table class="rx-tbl"><thead>/.test(im.kHtml) &&
+        /rx-call/.test(im.kHtml) &&
+        im.kSec === 1 &&
+        /Барон — вор/.test(im.kSecTxt) &&
+        !/Барон/.test(im.kHtml),
+      JSON.stringify(im && { html: im.kHtml, sec: im.kSecTxt })
+    );
+    ok(
+      'импорт Notion: ссылка на файл .md — ссылка лора, адрес в интернет — обычная ссылка, выноска [!secret] — секрет',
+      im &&
+        /\[\[Порт\]\]/.test(im.g.html) &&
+        /<a href="https:\/\/example\.com"/.test(im.g.html) &&
+        Object.keys(im.g.secrets || {}).length === 1 &&
+        /<s>Старый<\/s>/.test(im.port.html) &&
+        /<mark>новый<\/mark>/.test(im.port.html) &&
+        /<code>код<\/code>/.test(im.port.html),
+      JSON.stringify(im && { g: im.g.html, port: im.port.html })
+    );
+    // архив книги
+    await p.waitForTimeout(200);
+    const zb = await p.$('[data-lzip="book"]');
+    if (!zb) {
+      const id = await p.evaluate(() => VTT.Lore.books().find(x => x.name === 'Хранилище').id);
+      await p.evaluate(id => VTT.go('lore', { loreBook: id, lorePage: null }), id);
+      await p.waitForTimeout(400);
+    }
+    await p.click('[data-lzip="book"]');
+    await p.waitForTimeout(200);
+    await p.click('[data-lz="go"]');
+    await p.waitForTimeout(500);
+    const z = await p.evaluate(
+      () => window.__zip && { name: window.__zip.name, E: window.__zip.entries.map(e => ({ path: e.path, text: e.text, img: !!e.img })) }
+    );
+    const zt = f => ((z && z.E.find(e => e.path === f)) || {}).text || '';
+    const kmd = zt('Хранилище/Места/Кабестан.md');
+    ok(
+      'архив: файлы по разделам и вложенности, картинка, файл книги',
+      z &&
+        z.name === 'Хранилище.zip' &&
+        !!kmd &&
+        !!zt('Хранилище/Места/Кабестан/Порт.md') &&
+        !!zt('Хранилище/Фракции/Гильдия.md') &&
+        z.E.some(e => e.path === 'Хранилище/images/1.png' && e.img) &&
+        !!zt('Хранилище/Хранилище.vttlore.json'),
+      JSON.stringify(z && z.E.map(e => e.path))
+    );
+    ok(
+      'архив: свойства, ссылка на картинку, секрет помечен для ведущего',
+      /^---\ntitle: Кабестан\naliases:\n  - Скальный город\ntags:\n  - город\ncategory: Места\n---/.test(kmd) &&
+        /!\[\]\(\.\.\/images\/1\.png\)/.test(kmd) &&
+        /> \[!secret\]\n> \n?> ?Барон — вор/.test(kmd) &&
+        /\[\[Гильдия\|гильдия\]\]/.test(kmd),
+      kmd
+    );
+    // обратно: архив снова в лор — тот же текст, секрет, другие имена, вложенность
+    const rt = await p.evaluate(
+      async E => {
+        const { LoreIo } = await import('./lore-io.js');
+        const B = { id: 'rt', name: 'rt', kind: 'setting', cats: [], pages: [] };
+        const imgs = {};
+        E.filter(e => e.img).forEach(e => (imgs[e.path] = 'data:image/png;base64,AAAA'));
+        LoreIo.importInto(
+          B,
+          E.filter(e => /\.md$/.test(e.path)).map(e => ({ rel: e.path, text: e.text })),
+          imgs,
+          {}
+        );
+        const k = B.pages.find(x => x.title === 'Кабестан') || {};
+        const B1 = { id: 'one', name: 'one', kind: 'setting', cats: [], pages: [] };
+        LoreIo.importInto(
+          B1,
+          [
+            { rel: 'Хранилище/Места/А.md', text: 'а' },
+            { rel: 'Хранилище/Места/Б.md', text: '> Секрет: тайна' },
+          ],
+          {},
+          {}
+        );
+        return {
+          one: B1.cats.join() + '|' + B1.pages.map(x => x.cat).join() + '|' + Object.keys(B1.pages[1].secrets || {}).length,
+          titles: B.pages.map(x => x.title),
+          aka: k.aliases,
+          sec: Object.values(k.secrets || {})
+            .map(x => x.html)
+            .join(''),
+          html: k.html,
+          par: (B.pages.find(x => x.title === 'Порт') || {}).parent === k.id,
+        };
+      },
+      z ? z.E : []
+    );
+    ok(
+      'архив → лор: страницы, другие имена, секрет, вложенность, таблица и чек-лист на месте',
+      rt.titles.length === 3 &&
+        rt.one === 'Места|Места,Места|1' &&
+        (rt.aka || []).join() === 'Скальный город' &&
+        /Барон — вор/.test(rt.sec) &&
+        !/Барон/.test(rt.html) &&
+        rt.par &&
+        /rx-tbl/.test(rt.html) &&
+        /rx-chk/.test(rt.html) &&
+        /<img/.test(rt.html),
+      JSON.stringify(rt)
+    );
+    // для игроков: без секрета, без страниц ведущему и без файла книги
+    await p.evaluate(() => {
+      const B = VTT.Lore.book(VTT.Lore.books().find(x => x.name === 'Хранилище').id);
+      B.pages.find(x => x.title === 'Гильдия').gm = true;
+    });
+    await p.click('[data-lzip="book"]');
+    await p.waitForTimeout(200);
+    await p.click('[data-lz="pl"]');
+    await p.click('[data-lz="img"]');
+    await p.click('[data-lz="go"]');
+    await p.waitForTimeout(500);
+    const zp = await p.evaluate(
+      () => window.__zip && { name: window.__zip.name, E: window.__zip.entries.map(e => ({ path: e.path, text: e.text || '' })) }
+    );
+    ok(
+      'архив для игроков: без секретов, страниц ведущему, других имен, картинок и файла книги',
+      zp &&
+        zp.name === 'Хранилище (игрокам).zip' &&
+        zp.E.length === 2 &&
+        !zp.E.some(e => /Барон|Гильдия\.md|vttlore|aliases|images/.test(e.path + e.text)),
+      JSON.stringify(zp)
+    );
   } catch (e) {
     ok('без исключений', false, e.message);
   }

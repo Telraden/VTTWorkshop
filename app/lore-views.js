@@ -318,6 +318,8 @@ function makeViews(X) {
       <button type="button" class="btn ghost sm" data-lexp="json">${icon('export')}Файл книги (.json)</button><button type="button" class="btn ghost sm" data-lexp="md">Markdown \
       (.md)</button>\
       <button type="button" class="btn ghost sm" data-lexp="mdp" title="Без страниц «только ведущему» и без закрытых секретов">Markdown для игроков</button>\
+      <button type="button" class="btn ghost sm" data-lzip="book" title="Каждая страница — файл Markdown, папки — разделы и вложенность; открывается в Obsidian">${icon('export')}Архив .zip</button>\
+      <button type="button" class="btn ghost sm" data-lmd="1" title="Заметки Obsidian, выгрузка Notion или файлы .md — в эту книгу или в новую">${icon('import')}Из Obsidian или Notion</button>\
       <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Книга из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}\
       Готовые \
       справки</button>\

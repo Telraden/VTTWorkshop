@@ -68,6 +68,7 @@ const { makeIcons } = require('./main-icons');
 const { makeUpdate } = require('./main-update');
 const { makeBooks } = require('./main-books');
 const { makeBackup } = require('./main-backup');
+const { makeLoreIo } = require('./main-lore');
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -1305,6 +1306,18 @@ app.whenReady().then(() => {
     },
   };
   makeIcons($Icons);
+  // Лор: импорт Markdown (Obsidian, Notion) и выгрузка архивом .zip (IPC lore:*) — в main-lore.js
+  makeLoreIo({
+    get IMGDIR() {
+      return IMGDIR;
+    },
+    get TEST_SAVE() {
+      return TEST_SAVE;
+    },
+    savePath,
+    wfile,
+    inl,
+  });
   // Пакеты контента: папка хоумбрю и загрузка по ссылке (IPC hb:*) — в main-packs.js
   const $Packs = {
     get DATA() {

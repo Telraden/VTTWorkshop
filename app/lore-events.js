@@ -7,6 +7,7 @@ import { Secrets } from './lore-secrets.js';
 import { Names } from './lore-names.js';
 import { LoreHist } from './lore-hist.js';
 import { LorePv } from './lore-pv.js';
+import { LoreIo } from './lore-io.js';
 // Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEvents(X) {
@@ -347,6 +348,13 @@ function makeEvents(X) {
         G$.SaveDirs ? G$.SaveDirs.where('lore', { camp: b.name }) : null
       );
       return;
+    }
+    // Markdown из Obsidian и Notion; архив .zip книги или всего лора
+    if (t.dataset.lmd) return LoreIo.importDialog(X);
+    if (t.dataset.lzip) {
+      const BB = t.dataset.lzip === 'all' ? X.db.books : b ? [b] : [];
+      if (!BB.length) return toast('В лоре пока нет книг', 'bad');
+      return LoreIo.zipDialog(BB, G$.SaveDirs ? G$.SaveDirs.where('lore', BB.length === 1 ? { camp: BB[0].name } : {}) : null);
     }
     if (t.dataset.limp) {
       const f = await api.openText(['json']);

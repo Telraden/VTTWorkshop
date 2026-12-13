@@ -583,7 +583,7 @@ const Lore = (() => {
           class="row gap">\
           <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
           Мир</button>\
-          <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
+          <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lmd="1" title="Заметки Obsidian, выгрузка Notion или файлы .md">${icon('import')}Из Obsidian или Notion</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
           Готовые \
           справочники миров</button>\
           </div></section>`;
@@ -638,7 +638,8 @@ const Lore = (() => {
           fr = db.books.filter(x => x.kind !== 'setting' && !parentOf(x));
         root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap">\
           <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Мир</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
-          <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
+          <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lmd="1" title="Заметки Obsidian, выгрузка Notion или файлы .md">${icon('import')}Из Obsidian или Notion</button>\
+          <button type="button" class="btn ghost sm" data-lzip="all" title="Все книги лора — архивом Markdown по папкам">${icon('export')}Весь лор в .zip</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
           ${SS.length ? `<h3>Миры</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
           <h3 data-bdrop="">Кампании без мира</h3>${
             fr.length

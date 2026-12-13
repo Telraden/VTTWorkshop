@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('api', {
   kvGet: inv('kv:get'),
   hbList: inv('hb:list'),
   assetJson: inv('asset:json'),
+  loreMdPick: inv('lore:mdPick'),
+  loreZipSave: inv('lore:zipSave'),
   icoList: inv('ico:list'),
   icoImport: inv('ico:import'),
   icoUpdate: inv('ico:update'),
