@@ -108,6 +108,61 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
       /\[\[Тайное имя\]\]/.test(s.html) && !JSON.stringify(pb).includes('Тайник'),
       s.html
     );
+
+    // ---------- 6. история версий страницы ----------
+    await p.click('[data-ledit="0"]');
+    await p.evaluate(b => VTT.go('lore', { loreBook: b, lorePage: 'k2' }), bid);
+    await p.waitForTimeout(400);
+    await p.click('[data-ledit="1"]');
+    await p.waitForTimeout(300);
+    await p.evaluate(() => {
+      const ed = document.querySelector('.lr-ed');
+      ed.innerHTML = '<p>Новый текст гильдии.</p>';
+      ed.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await p.waitForTimeout(300);
+    await p.click('[data-ledit="0"]');
+    await p.waitForTimeout(300);
+    await p.click('[data-lhist0]');
+    await p.waitForTimeout(400);
+    const vl = await p.$$eval('.ver-l li', L => L.map(x => x.textContent.replace(/\s+/g, ' ')));
+    ok(
+      'история: снимок перед правкой, автор — ведущий',
+      vl.length === 1 && /перед правкой/.test(vl[0]) && /автор: ведущий/.test(vl[0]),
+      vl.join(' | ')
+    );
+    await p.click('.ver-l [data-lh="view"]');
+    await p.waitForTimeout(200);
+    const vv = await p.textContent('.lh-v');
+    ok('история: «Посмотреть» показывает прежний текст', /Сидят в/.test(vv), vv.slice(0, 120));
+    await p.click('.ver-l [data-lh="back"]');
+    await p.waitForTimeout(500);
+    const back = await p.evaluate(b => VTT.Lore.book(b).pages.find(x => x.id === 'k2').html, bid);
+    ok('история: «Вернуть» возвращает текст', /Сидят в/.test(back), back);
+    const n2 = await p.evaluate(async () => (await api.histGet('lore-k2')).length);
+    ok('история: текущий текст перед возвратом сохранен отдельно', n2 === 2, 'версий: ' + n2);
+    // ---------- 7. история записки партии: правка игрока по сети ----------
+    const nh = await p.evaluate(async b => {
+      const B = VTT.Lore.book(b),
+        PN = VTT.PNotes || window.G$?.PNotes;
+      const r = [];
+      // записка ведущего, которую правят все
+      await PN.apply(
+        { who: 'Вася', act: 'new', title: 'Улики', html: '<p>Первая улика.</p>', own: { see: 'all', edit: 'all' } },
+        b,
+        (ok, t, m) => r.push(m)
+      );
+      const id = r[0].nid,
+        n = B.pages.find(x => x.id === id);
+      await PN.apply({ who: 'Петя', act: 'put', nid: id, base: n.rev, html: '<p>Вторая улика.</p>' }, b, () => {});
+      const L = await api.histGet('lore-' + id);
+      return { html: n.html, L: L.map(v => [v.kind, v.by, JSON.parse(v.j).html]) };
+    }, bid);
+    ok(
+      'история записки: перед правкой Пети — версия Васи',
+      nh.L.length === 1 && nh.L[0][1] === 'Вася' && /Первая/.test(nh.L[0][2]) && /Вторая/.test(nh.html),
+      JSON.stringify(nh)
+    );
   } catch (e) {
     ok('без исключений', false, e.message);
   }

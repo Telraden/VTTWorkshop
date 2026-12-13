@@ -9,6 +9,7 @@ import { makeLoreGraph } from './lore-graph.js';
 import { Secrets } from './lore-secrets.js';
 import { prettyLore } from './lore-pretty.js';
 import { Names } from './lore-names.js';
+import { LoreHist } from './lore-hist.js';
 import { RichEdit } from './rich-edit.js';
 import { Chars } from './data-io.js';
 import { sysOfLore } from './sys-ui.js';
@@ -754,6 +755,7 @@ const Lore = (() => {
       else if (p && st.edit) {
         const ed = $('.lr-ed', root);
         ed.oninput = () => {
+          LoreHist.before(p);
           Secrets.store(p, ed);
           p.updated = new Date().toISOString();
           persist();

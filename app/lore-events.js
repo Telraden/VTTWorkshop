@@ -5,6 +5,7 @@ import { Table } from './table.js';
 import { G$ } from './reg.js';
 import { Secrets } from './lore-secrets.js';
 import { Names } from './lore-names.js';
+import { LoreHist } from './lore-hist.js';
 // Лор: обработчики — нажатия, перетаскивание страниц и книг, ввод и изменения полей
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из lore.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEvents(X) {
@@ -163,7 +164,9 @@ function makeEvents(X) {
     }
     if (t.dataset.lsecopen) return openSecret(b, p, t.dataset.lsecopen);
     // упоминания без ссылки: на этой странице — других страниц; на других страницах — этой
+    if (t.dataset.lhist0 && p) return LoreHist.open(b, p, () => X.draw());
     if (t.dataset.lsoft && p) {
+      LoreHist.before(p);
       const n = X.linkSoft(b, p);
       X.persist();
       toast(n ? `Ссылок поставлено: ${n}` : 'Упоминаний без ссылки не нашлось');
@@ -175,7 +178,7 @@ function makeEvents(X) {
     }
     if (t.dataset.lment && p) {
       const x = b.pages.find(y => y.id === t.dataset.lment),
-        n = x ? X.linkMentions(x, p) : 0;
+        n = x ? (LoreHist.before(x), X.linkMentions(x, p)) : 0;
       X.persist();
       toast(n ? `На странице «${x.title}» поставлено ссылок: ${n}` : 'Упоминаний без ссылки не нашлось');
       return X.draw();
@@ -488,6 +491,7 @@ function makeEvents(X) {
     if (!T || !ed) return;
     const empty = !ed.textContent.trim() && !ed.querySelector('img,table');
     if (!empty && !(await askOk(`Добавить шаблон «${T.name}» в конец страницы?`, 'Добавить'))) return;
+    LoreHist.before(p);
     const d = document.createElement('div');
     d.innerHTML = T.html;
     d.querySelectorAll('[data-secret]').forEach(el => (el.dataset.secret = uid()));
@@ -537,6 +541,7 @@ function makeEvents(X) {
     const li = d.querySelectorAll('li[data-chk]')[e.detail.i];
     if (!li) return;
     li.dataset.chk = e.detail.on ? '1' : '0';
+    LoreHist.before(p);
     Secrets.store(p, d);
     p.updated = new Date().toISOString();
     X.persist();
@@ -727,6 +732,7 @@ function makeEvents(X) {
       return X.draw();
     }
     if (t.dataset.lpf !== undefined && p) {
+      LoreHist.before(p);
       p.pf = p.pf || {};
       const a = (p.pf[p.ptype || ''] = p.pf[p.ptype || ''] || []);
       a[Number(t.dataset.lpf)] = t.value;
@@ -744,6 +750,7 @@ function makeEvents(X) {
     }
     if (t.dataset.lf && p) {
       const k = t.dataset.lf;
+      LoreHist.before(p);
       p[k] =
         k === 'aliases'
           ? Names.parseAliases(t.value, p.title)

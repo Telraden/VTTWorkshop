@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, esc, icon, toast, escLayer } from './util.js';
 import { Secrets } from './lore-secrets.js';
 import { RichEdit } from './rich-edit.js';
+import { LoreHist } from './lore-hist.js';
 // Окно записи лора поверх любого экрана (стол, чат, хроника): то, что раньше уводило со стола на экран «Лор»
 // (новая запись, открыть запись), теперь открывается окном с редактором, а стол остается на месте.
 // Lore.openWindow({ book, id }) — открыть запись; Lore.openWindow({ book, new: { title, cat, text, gm } }) — создать и открыть.
@@ -54,6 +55,7 @@ function draw(w, B, p) {
       <p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. ${RichEdit.HINT} Сохраняется сразу.</p>`;
   const ed = w.querySelector('[data-lwe]');
   ed.addEventListener('input', () => {
+    LoreHist.before(p);
     Secrets.store(p, ed);
     stamp(p);
   });

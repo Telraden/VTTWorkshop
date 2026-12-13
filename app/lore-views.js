@@ -93,7 +93,7 @@ function makeViews(X) {
       </button>\
       <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Изменить</button><button type="button" class="btn ghost sm" data-lshow="1" \
       title="Показать в окне игроков">${icon('vision')}Игрокам</button>\
-      <button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
+      ${b.net ? '' : `<button type="button" class="x" data-lhist0="1" title="История версий: кто и когда правил, вернуть прежнюю">${icon('u-history')}</button>`}<button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
       ${(() => {
         const ch = [],
           seen = new Set();

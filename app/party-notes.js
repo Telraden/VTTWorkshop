@@ -3,6 +3,7 @@ import { HTM, esc, icon, toast, uid, cleanHTML, askOk, escLayer, h } from './uti
 import { dlgOpen, dlgClose } from './util-base.js';
 import { RichEdit } from './rich-edit.js';
 import { Net } from './data-io.js';
+import { LoreHist } from './lore-hist.js';
 // Записки партии (0.046, по образцу журналов Foundry): записки и журналы, которые пишут ведущий и игроки прямо со стола.
 // У каждой записи права own = { by, see, edit }: by — владелец ('' — ведущий, иначе ник игрока); see — кто видит
 // ('all' — все, 'own' — только ведущий и владелец, [ники] — выбранные); edit — кто правит ('own' — только владелец,
@@ -125,6 +126,8 @@ function addNote(B, o, by, key) {
   p.own = okOwn(o.own || { see: 'all', edit: 'own' }, by, key);
   const par = o.parent && notesOf(B).find(x => x.id === o.parent);
   if (par && canSee(par, by)) p.parent = par.id;
+  // автор текста — для истории версий (lore-hist.js); ведущему не пишется
+  if (by) p.eby = String(by);
   p.rev = 1;
   p.rh = hashOf(p);
   G$.Lore.persist();
@@ -186,6 +189,8 @@ async function apply(e, campId, reply) {
   if (act === 'put') {
     if (!canEdit(p, who)) return reply(false, 'Нет права править эту записку');
     if (Number(e.base) !== Number(p.rev)) return reply(false, 'Запись успела измениться', { code: 'conflict', rev: p.rev });
+    // история версий: состояние до правки игрока, автор правки — его ник
+    LoreHist.before(p, nick);
     if (e.title != null) p.title = String(e.title).slice(0, 200);
     if (e.html != null) p.html = noteClean(e.html);
   } else if (act === 'own') {
@@ -385,7 +390,7 @@ function fill(w, n) {
       <p class="small muted pn-meta">${icon(n.nk === 'journal' ? 'journal' : 'u-file')}${esc(n.nk === 'journal' ? 'Журнал' : 'Записка')} · владелец: ${esc(byWord(n.own))} · ${esc(seeWord(n.own))} · ${esc(editWord(n.own))}</p>\
       <div class="row gap wrap pn-act">${own ? `<button type="button" class="btn ghost sm" data-pnown="1">${icon('u-lock')}Кто видит и правит</button>` : ''}${
         own ? `<button type="button" class="btn ghost sm danger" data-pndel="1">${icon('delete')}Удалить</button>` : ''
-      }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" title="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
+      }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnhist="1" title="Прежние версии записки: кто и когда правил, вернуть">${icon('u-history')}История</button>` : ''}${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" title="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
       ${ed ? RichEdit.bar({ keys: ['ol', 'chk', 'table', 'tog'] }) : ''}<div class="rx pn-ed tx-ed${ed ? '' : ' rx-view'}" data-rx="at" contenteditable="${ed ? 'true' : 'false'}" spellcheck="true" lang="ru" role="textbox" aria-multiline="true" aria-label="Текст записки"${ed ? '' : ' aria-readonly="true"'}>${cleanHTML(n.html || '') || (ed ? '<p></p>' : '')}</div>\
       ${filesLine(n)}<p class="muted small">${ed ? RichEdit.HINT + ' Сохраняется само.' : live ? 'Править эту записку можно только с правом от владельца.' : 'Нет связи с ведущим: только чтение.'}</p>`;
   dirty = false;
@@ -452,6 +457,7 @@ async function flushNow() {
   if (ctx.mode === 'gm') {
     const p = gmNote(id);
     if (!p) return;
+    LoreHist.before(p);
     p.title = title;
     p.html = html;
     p.updated = new Date().toISOString();
@@ -727,6 +733,16 @@ document.addEventListener('click', async e => {
       close();
     } else toast((r && r.text) || 'Не удалено', 'bad');
     return;
+  }
+  if (e.target.closest('[data-pnhist]') && ctx.mode === 'gm') {
+    const p = gmNote(id);
+    if (!p) return;
+    await flushNow();
+    return LoreHist.open(book(ctx.camp), p, () => {
+      const w2 = win();
+      if (w2 && w2.dataset.nid === p.id) fill(w2, p);
+      done();
+    });
   }
   if (e.target.closest('[data-pnlore]') && ctx.mode === 'gm') {
     const B = book(ctx.camp),
