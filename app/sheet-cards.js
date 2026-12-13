@@ -1,7 +1,7 @@
 import { HTM, esc, icoTag, sign, uid } from './util.js';
 import { icoSrc } from './icons.js';
 import { FOM2 } from './engine-fom2.js';
-import { Tpl } from './tpl.js';
+import { Tpl } from './sheet-layout.js';
 
 import { S, CATS, P, B, C, D } from './sheet-widgets.js';
 // FoM2: карточки атак и предметов, раскладка листа cardsTemplate (вынесено из sheet.js)

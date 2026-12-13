@@ -1,6 +1,6 @@
 // Чистые расчеты без браузера и сервера (аудит 4, п. 7): модули, которые не трогают страницу, проверяются прямо в node.
 // Календарь (cal-calc.js), названия GURPS (gurps-names.js), поправки Basic Set и «Магии» (gurps-bs.js), класс оружия и хват
-// (gear-kind.js), школы заклинаний (spell-cols.js), генератор Картографа (mapmaker-gen.js). Данные — библиотеки систем из app/systems.
+// (gurps-gear-kind.js), школы заклинаний (spell-cols.js), генератор Картографа (mapmaker-gen.js). Данные — библиотеки систем из app/systems.
 // Запуск: npm run calc (или node tools/tests/calc-node.js). Секунды, без Playwright.
 // модули app/*.js — ES-модули без "type": "module" в package.json: предупреждение node о повторном разборе не нужно
 process.removeAllListeners('warning');
@@ -70,7 +70,7 @@ const eq = (name, got, want) => {
   );
 
   // класс оружия и хват по записи библиотеки GURPS (B271–B276)
-  const G = await imp('gear-kind.js');
+  const G = await imp('gurps-gear-kind.js');
   const E = lib('gurps4', 'equipment.json'),
     EL = Array.isArray(E) ? E : Object.values(E);
   const by = n => EL.find(x => x.name === n);

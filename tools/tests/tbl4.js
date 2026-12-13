@@ -261,7 +261,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     );
     await p.click('.tb-hud [data-hud="cfg"]');
     await p.waitForTimeout(300);
-    // 0.041: настройки токена — окно «Настройки токена» (tok-cfg.js), а не компактное окно у токена
+    // 0.041: настройки токена — окно «Настройки токена» (token-cfg.js), а не компактное окно у токена
     B = await p.evaluate(() => {
       const e = document.querySelector('.tkc');
       if (!e) return null;

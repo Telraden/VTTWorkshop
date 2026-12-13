@@ -149,7 +149,7 @@ const W = Number(process.argv[2] || 1440);
         // тур по программе («Показать тур») закрывает собой весь экран: пропустить его, иначе переход не нажмется
         const t = document.querySelector('.tour [data-tour="skip"]');
         t && t.click();
-        // окна правки записи и шаблонов GURPS (gurps-edit.js, gurps-tpl.js) тоже лежат поверх всего экрана
+        // окна правки записи и шаблонов GURPS (gurps-edit.js, gurps-templates.js) тоже лежат поверх всего экрана
         document.querySelectorAll('.gx-ov').forEach(o => (o._cancel ? o._cancel() : o.remove()));
         document.querySelectorAll('.gx-ov').forEach(o => o.remove());
       });

@@ -9,7 +9,7 @@ import { G$, reg } from './reg.js';
 import { esc, icon, smartHit, toast, toastUndo } from './util.js';
 import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
-import { gearOf, WCLS, PARTS } from './gear-kind.js';
+import { gearOf, WCLS, PARTS } from './gurps-gear-kind.js';
 import { Chars } from './data-io.js';
 import { chCap } from './sys-ui.js';
 

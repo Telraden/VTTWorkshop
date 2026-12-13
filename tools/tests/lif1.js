@@ -1,4 +1,4 @@
-// Стоимость жизни (living.js): таблица Basic Set, с. 265; Статус из черт; месяцы в календаре; окно списания; АвПП — таблица кампании и место.
+// Стоимость жизни (gurps-living.js): таблица Basic Set, с. 265; Статус из черт; месяцы в календаре; окно списания; АвПП — таблица кампании и место.
 // Запуск (нужен сервер на 8765): node tools/tests/lif1.js
 const { chromium } = require('playwright');
 (async () => {
@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await W(1500);
   const tab = await p.evaluate(async () => {
-    const { Living } = await import('./living.js');
+    const { Living } = await import('./gurps-living.js');
     return {
       t: [8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2].map(s => Living.cost(s)),
       over: Living.cost(11),
@@ -99,7 +99,7 @@ const { chromium } = require('playwright');
   const av = await p.evaluate(async () => {
     const S = await VTT.Sys.get('avpp');
     await VTT.GURPS4.lib(S);
-    const { Living } = await import('./living.js');
+    const { Living } = await import('./gurps-living.js');
     return {
       rate: S.lib.setting.rules.money.perDollar,
       t: [-2, -1, 0, 1, 2, 3, 4, 5].map(s => Living.perMonth(S, s)),

@@ -20,7 +20,7 @@ import {
   ok3,
   escLayer,
 } from './util.js';
-import { Tpl } from './tpl.js';
+import { Tpl } from './sheet-layout.js';
 import { BookView } from './book-view.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';

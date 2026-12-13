@@ -1,6 +1,6 @@
 import { $, $$, HTM, THEMES, clone, esc, fontChoices, h, icon, toast, uid, askOk } from './util.js';
 // Визуальный редактор шаблона листа: палитра, холст и сетка, перетаскивание и размер блоков, свойства, вкладки, меню правого щелчка, библиотека шаблонов
-// VTT Workshop © Sardor Isakhodjaev. Вынесено из tpl.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+// VTT Workshop © Sardor Isakhodjaev. Вынесено из sheet-layout.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEditor(X) {
   // ---------- редактор ----------
   // какие разделы редактора раскрыты (помнится, пока открыто приложение): по умолчанию видно только «Добавить на лист»

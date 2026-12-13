@@ -121,7 +121,7 @@ const { chromium } = require('playwright');
   // флажок ситуационной реакции
   await p.evaluate(async () => {
     const c = VTT.state.char;
-    const L = await import('./influence.js');
+    const L = await import('./gurps-influence.js');
     const rl = L.Influence.reactionList(c.data).find(x => /Reputation/.test(x.src));
     c.data.infl = { on: { [rl.k]: true } };
     await api.charSave(c);
@@ -129,12 +129,15 @@ const { chromium } = require('playwright');
   const o5 = await roll('Intimidation', 12);
   ok('включенная Репутация +1: цель 14', o5.d && o5.d.target === 14, String(o5.d && o5.d.target));
   // групповое запугивание: 11 человек → −3
-  await p.evaluate(async () => ((await import('./influence.js')).Influence.State.group = 11));
+  await p.evaluate(async () => ((await import('./gurps-influence.js')).Influence.State.group = 11));
   const o6 = await roll('Intimidation', 12);
   ok('группа из 11 человек: −3 (по −1 за пять или неполные пять)', o6.d && o6.d.target === 11, String(o6.d && o6.d.target));
-  ok('группа сбрасывается после броска', (await p.evaluate(async () => (await import('./influence.js')).Influence.State.group)) === 0);
+  ok(
+    'группа сбрасывается после броска',
+    (await p.evaluate(async () => (await import('./gurps-influence.js')).Influence.State.group)) === 0
+  );
   // неустрашимая цель
-  await p.evaluate(async () => ((await import('./influence.js')).Influence.State.unfaz = true));
+  await p.evaluate(async () => ((await import('./gurps-influence.js')).Influence.State.unfaz = true));
   const o7 = await roll('Intimidation', 12);
   ok('Неустрашимая цель: Запугивание не бросается (провал)', o7.r === null && !o7.d, o7.t);
   // окно «Модификаторы к броску»: раздел «Влияние и реакция»
@@ -161,7 +164,7 @@ const { chromium } = require('playwright');
     ];
     c.data.infl = {};
     await api.charSave(c);
-    const { Influence } = await import('./influence.js');
+    const { Influence } = await import('./gurps-influence.js');
     Influence.State.unfaz = false;
   });
   const o8 = await roll('Intimidation', 12);

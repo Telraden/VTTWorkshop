@@ -113,7 +113,7 @@ const { chromium } = require('playwright');
     JSON.stringify(r.sync)
   );
   ok('у статиста без заготовки обновлять нечего (−1)', r.nomatch === -1);
-  // кнопка «Обновить из заготовки» — внизу окна «Настройки токена» (tok-cfg.js, P.mook; раньше — в боковой панели)
+  // кнопка «Обновить из заготовки» — внизу окна «Настройки токена» (token-cfg.js, P.mook; раньше — в боковой панели)
   const has = await p.evaluate(async () => {
     const K = VTT.Table.kit,
       { TS } = await import('./table-state.js');

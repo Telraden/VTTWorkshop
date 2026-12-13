@@ -339,7 +339,7 @@ function makeHud(T) {
     if (k === 'front') TS.sc.tokens = [...TS.sc.tokens.filter(q => q !== t), t];
     if (k === 'back') TS.sc.tokens = [t, ...TS.sc.tokens.filter(q => q !== t)];
     if (k === 'front' || k === 'back') return done();
-    // настройки токена — окном «Настройки токена» (tok-cfg.js), атака по цели — компактным окном у токена
+    // настройки токена — окном «Настройки токена» (token-cfg.js), атака по цели — компактным окном у токена
     if (k === 'cfg' || k === 'atk') {
       const r = T.menus.tokRect(t);
       close();

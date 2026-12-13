@@ -7,7 +7,7 @@ import { normQ, smartHit } from './util-base.js';
 import { Books } from './books.js';
 import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
 import { BookView } from './book-view.js';
-import { gearOf, WCLS, HANDS, MATS, PARTS } from './gear-kind.js';
+import { gearOf, WCLS, HANDS, MATS, PARTS } from './gurps-gear-kind.js';
 import { Chars } from './data-io.js';
 import { SysUi, gurpsy } from './sys-ui.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
@@ -354,7 +354,7 @@ function makeCompendium(X) {
         w.firstChild.textContent = 'Вид предмета';
         $('.cp-f:not(.cp-f2)', box).append(w);
       }
-      // предметы GURPS и АвПП: оружие по классу и хвату, доспехи по материалу и частям тела (gear-kind.js) — в общей строке
+      // предметы GURPS и АвПП: оружие по классу и хвату, доспехи по материалу и частям тела (gurps-gear-kind.js) — в общей строке
       {
         const old = $('.cp-gear', box);
         if (old) old.remove();

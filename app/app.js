@@ -21,8 +21,8 @@ import {
   askOk,
 } from './util.js';
 import { Icons } from './icons.js';
-import { Morph } from './morph.js';
-import { Tpl } from './tpl.js';
+import { Morph } from './ui-morph.js';
+import { Tpl } from './sheet-layout.js';
 import { Sheet } from './sheet.js';
 import './engine-gurps.js';
 import { Texts } from './texts.js';
@@ -33,7 +33,7 @@ import { charOwn } from './table-state.js';
 import { Sys } from './systems.js';
 import { Rules } from './rules.js';
 import { Quick } from './quick.js';
-import { Grow } from './grow.js';
+import { Grow } from './fom2-grow.js';
 import { Lore } from './lore.js';
 import { Tokens } from './tokens.js';
 import { Chron } from './chron.js';
@@ -957,7 +957,7 @@ async function charView0(v) {
   charView._scr = scrKey;
   // пока лист собирается заново, высота страницы держится: иначе страница схлопывается, прокрутка уходит в начало и экран мигает
   if (keep.same) v.style.minHeight = v.offsetHeight + 'px';
-  // прежний лист и шапка: после сборки неизменившиеся куски возвращаются на место (morph.js), экран не мигает
+  // прежний лист и шапка: после сборки неизменившиеся куски возвращаются на место (ui-morph.js), экран не мигает
   const prev = keep.same && state.tab === 'sheet' ? { cv: oldCv, head: $('.shead', v) } : null;
   charView._busy = true;
   try {

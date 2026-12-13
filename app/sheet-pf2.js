@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, Ammo, Dice, Inv, esc, icon, setTheme, sign, toast } from './util.js';
-import { Tpl } from './tpl.js';
+import { Tpl } from './sheet-layout.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { Conds } from './conds.js';

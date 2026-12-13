@@ -1,7 +1,7 @@
 import { G$, bus, reg } from './reg.js';
 import { HTM, $, esc, icon, normQ, toast, uid, askOk, cleanHTML } from './util.js';
 import { RichEdit } from './rich-edit.js';
-import { Tpl } from './tpl.js';
+import { Tpl } from './sheet-layout.js';
 import * as CC from './cal-calc.js';
 import { Chars } from './data-io.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -57,7 +57,7 @@ const Campaign = (() => {
   }
   // порядковый номер дня от начала летоисчисления — для дня недели
   const dayIndex = t => CC.dayIndex(CAL, t);
-  // сколько месяцев начинается между датами a и b (праздничные дни вне месяцев не считаются): для стоимости жизни (living.js)
+  // сколько месяцев начинается между датами a и b (праздничные дни вне месяцев не считаются): для стоимости жизни (gurps-living.js)
   function monthsBetween(K, a, b) {
     K = K || CAL;
     let n = 0,

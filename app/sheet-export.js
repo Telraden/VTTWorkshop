@@ -1,6 +1,6 @@
 import { $, $$, HTM, applyColors, applyFont, esc, h, setBg, setTheme, toast } from './util.js';
 import { G$ } from './reg.js';
-import { Tpl } from './tpl.js';
+import { Tpl } from './sheet-layout.js';
 import { Flags } from './ui-flags.js';
 // Экспорт листа: альбомный PDF (блоки по колонкам), HTML-файл с вкладками, печать листа и бланка.
 // Вынесено из app.js. Функции приложения (лист по движку, тема) берутся из реестра G$ в момент вызова.

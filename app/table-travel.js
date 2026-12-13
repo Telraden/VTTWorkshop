@@ -245,7 +245,7 @@ function makeTravel(T) {
       const t1 = Campaign.plusHours(K, t0, hrs),
         nm = hrs > 0 ? Campaign.monthsBetween(K, t0, t1) : 0;
       await writeCal(K, t1);
-      // начался новый месяц: стоимость жизни (living.js)
+      // начался новый месяц: стоимость жизни (gurps-living.js)
       if (nm > 0) bus.emit('monthPass', { n: nm, src: 'travel' });
     });
   // правка календаря кампании (события, луны; «Вернуть» окна календаря, table-cal.js) — в той же очереди записей

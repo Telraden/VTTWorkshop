@@ -24,7 +24,7 @@ import { makeNotes } from './table-notes.js';
 import { Hotbar } from './table-hotbar.js';
 import { makeAmb } from './table-amb.js';
 import { makeMenus } from './table-menus.js';
-import { makeTokCfg } from './tok-cfg.js';
+import { makeTokCfg } from './token-cfg.js';
 import { makeTableCal } from './table-cal.js';
 import { makeMini } from './mini-sheet.js';
 import { Pop, tbIcon } from './table-pop.js';
@@ -1167,7 +1167,7 @@ const Table = (() => {
   Hotbar.T = T;
   // компактные окна у места действия: атака по цели, настройки токена, быстрые настройки сцены
   const menus = makeMenus(T);
-  // окно «Настройки токена» (tok-cfg.js)
+  // окно «Настройки токена» (token-cfg.js)
   const tokCfg = makeTokCfg(T);
   // окно «Календарь» (table-cal.js)
   const tcal = makeTableCal(T);

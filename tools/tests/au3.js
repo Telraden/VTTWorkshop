@@ -183,7 +183,7 @@ const { chromium } = require('playwright');
   ok('«Текст»: уровни не числом — ошибка, число строкой — можно', /levels/.test(lvl[0]) && lvl[1] === '', JSON.stringify(lvl));
   // ---------- лавка: класс и хват оружия, материал доспеха GURPS ----------
   const gk = await p.evaluate(async () => {
-    const K = await import('./gear-kind.js'),
+    const K = await import('./gurps-gear-kind.js'),
       S = await VTT.Sys.get('gurps4'),
       L = await GURPS4.lib(S),
       by = n => L.equipment.find(e => e.name.startsWith(n)),

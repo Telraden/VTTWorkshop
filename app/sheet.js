@@ -2,7 +2,7 @@ import { reg } from './reg.js';
 import { $, $$, Dice, roll, rollLog, setTheme, sign, toast, uid } from './util.js';
 import { Icons } from './icons.js';
 import { FOM2 } from './engine-fom2.js';
-import { Tpl } from './tpl.js';
+import { Tpl } from './sheet-layout.js';
 import { Campaign } from './campaign.js';
 import { S, C, D, save, rerender, openSet, editing, ED, bind, setPool, ctx, P, B, setEditing } from './sheet-widgets.js';
 import { cardsTemplate } from './sheet-cards.js';

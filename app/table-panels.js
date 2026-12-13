@@ -431,7 +431,7 @@ function makePanels(T) {
         cu.img ? '<button type="button" class="btn ghost sm" data-tcurimgx="1">Без картинки</button>' : ''
       }</div><p class="small muted">${cu.img ? 'Занавес — картинка.' : 'Без картинки занавес — ровный экран с названием сцены.'}</p></div></details>`;
   }
-  // поля токена по частям: из них собираются боковая панель и окно «Настройки токена» (tok-cfg.js); поля те же (data-tt и др.),
+  // поля токена по частям: из них собираются боковая панель и окно «Настройки токена» (token-cfg.js); поля те же (data-tt и др.),
   // разбирают их обычные обработчики стола
   function tokParts(t) {
     const ch = t.charId && chars[t.charId],
@@ -726,7 +726,7 @@ function makePanels(T) {
     if (t.ground) return groundHTML(t);
     const gh = T.multi.groupHTML();
     if (gh) return gh;
-    // свойства токена — в мини-листе у токена и окне «Настройки токена» (mini-sheet.js, tok-cfg.js); здесь — имя и кнопки
+    // свойства токена — в мини-листе у токена и окне «Настройки токена» (mini-sheet.js, token-cfg.js); здесь — имя и кнопки
     return HTM`<h3>${esc(t.name)}</h3>${(TS.tgts || []).includes(t.id) ? '<p class="small tb-tgts">Отмечен целью (T)</p>' : ''}\
       <p class="small muted">${
         TS.player

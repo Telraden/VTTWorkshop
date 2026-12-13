@@ -1214,7 +1214,7 @@ function makeDraw(T) {
     if (t.b3 && t.b3.max) o.push({ k: 'b3', v: t.b3.v, max: t.b3.max, color: '#4cc98a' });
     return o;
   }
-  // полоски, которые видны на токене: в «Настройках токена» (tok-cfg.js) часть можно скрыть (t.barOff — ключи полосок)
+  // полоски, которые видны на токене: в «Настройках токена» (token-cfg.js) часть можно скрыть (t.barOff — ключи полосок)
   function barsShown(t) {
     const L = tokenBars(t),
       off = t.barOff;
