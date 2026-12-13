@@ -132,7 +132,8 @@ const newsHtml = (ver, L) =>
 async function whatsNew(pick) {
   const N = await news(),
     cur = G$.APP.version,
-    vers = Object.keys(N);
+    // черновик следующей версии (ключ новее текущей) не показывается до выпуска; вид версий 0.047b сравнивается строкой
+    vers = Object.keys(N).filter(v => v <= cur);
   if (!vers.includes(cur)) vers.unshift(cur);
   let ver = typeof pick === 'string' && vers.includes(pick) ? pick : cur;
   const side = () =>
