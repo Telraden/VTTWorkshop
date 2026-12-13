@@ -63,7 +63,9 @@ require('fs').mkdirSync(O, { recursive: true });
     for (const g of ['table', 'lore', 'gurps', 'systems']) {
       await step('home', () => p.click('#goHome'));
       await step('go ' + g, () =>
-        p.click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`).then(() => p.click(`[data-go2="${g}"]`))
+        p
+          .click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`)
+          .then(() => (g === 'lore' || g === 'table' ? null : p.click(`[data-go2="${g}"]`)))
       );
       await shot('v_' + g);
     }

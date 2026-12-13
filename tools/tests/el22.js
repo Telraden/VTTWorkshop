@@ -18,14 +18,14 @@ const { elLaunch } = require('./el-launch');
     }
   };
   console.log('electron', await app.evaluate(() => process.versions.electron));
-  await step('table', () => p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]')));
+  await step('table', () => p.click('[data-mnuhsec="table"]'));
   await p.waitForTimeout(1500);
   console.log('scenes', await p.evaluate(() => Table._dbg().sc.name));
   await step('left', () => p.click('[data-tui="left"]'));
   await step('stat', () => p.click('button:has-text("Статист")'));
   await p.waitForTimeout(1500);
   await step('home', () => p.click('#goHome'));
-  await step('lore', () => p.click('[data-mnuhsec="world"]').then(() => p.click('[data-go2="lore"]')));
+  await step('lore', () => p.click('[data-mnuhsec="world"]'));
   await p.waitForTimeout(1200);
   console.log('lore books', await p.evaluate(async () => (await Parts.load('lore', 'books')).books.length));
   console.log(

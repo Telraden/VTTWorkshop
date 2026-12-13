@@ -56,7 +56,10 @@ const DEF = {
   rulesMode: 'soft',
   // цвет выбранного раздела общего меню (app-menu.js): бирюза темы или золото, как в «Ведьмаке 3» (решение автора 13.12.2026)
   menuColor: 'teal',
-  // «Старый интерфейс»: прежняя главная (блоки «Главное» и «Инструменты»), без меню по Tab и кнопки «Меню» (решение автора 13.12.2026)
+  // вид меню (app-menu.js, решения автора 13.12.2026): 'bar' — «А», постоянная полоса разделов вместо шапки (по умолчанию),
+  // 'tab' — «Б», меню поверх экрана по Tab и кнопке «Меню». Меню поверх экрана по Tab открывается и при «А»
+  uiMode: 'bar',
+  // «Старый интерфейс»: прежняя главная (блоки «Главное» и «Инструменты»), без общего меню; сильнее вида меню
   oldUi: false,
 };
 const Q = { ...DEF };
@@ -96,6 +99,7 @@ function apply() {
   if (tex) document.body.dataset.tex = tex;
   else delete document.body.dataset.tex;
   document.body.classList.toggle('old-ui', !!Q.oldUi);
+  document.body.classList.toggle('ui-bar', !Q.oldUi && Q.uiMode !== 'tab');
   if (Q.menuColor === 'gold') document.body.dataset.mnuc = 'gold';
   else delete document.body.dataset.mnuc;
   de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
@@ -128,6 +132,11 @@ const ready = api
   .kvGet(KEY, null)
   .then(v => {
     if (v && typeof v === 'object') for (const k of Object.keys(DEF)) if (v[k] !== undefined) Q[k] = v[k];
+    // пробная сборка до 14.12.2026 хранила «Старый интерфейс» как вид меню 'old'
+    if (Q.uiMode === 'old') {
+      Q.oldUi = true;
+      Q.uiMode = 'bar';
+    }
     apply();
     if (Q.scale !== 100) applyScale();
   })
@@ -137,6 +146,20 @@ if (typeof matchMedia === 'function') {
   if (mq.addEventListener) mq.addEventListener('change', apply);
 }
 // ---------- разметка настроек ----------
+// «Вид оформления» — только когда модуль оформления (app/ui-look.js) загружен; детали — только у «Кованого»
+function lookHtml() {
+  const L = window.uiLook;
+  if (!L || !Array.isArray(L.LOOKS) || !L.LOOKS.length) return '';
+  const cur = L.get();
+  return (
+    `<label class="f" title="Как выглядят окна, кнопки и рамки: Кованый — объемно, с фактурой; Тихий — плоско и строго; Мягкий — плавно, со скруглениями">Вид оформления<select data-qlook="1">${L.LOOKS.map(
+      l => `<option value="${esc(l.id)}"${l.id === cur ? ' selected' : ''}>${esc(l.label)}</option>`
+    ).join('')}</select></label>` +
+    `<label class="chk" title="Уголки, царапины и чернильные следы на окнах. Есть только у вида «Кованый»"><input type="checkbox" data-qlookdeco="1"${L.getDeco() ? ' checked' : ''}${
+      cur === 'forged' ? '' : ' disabled'
+    }><span>Детали оформления (уголки, царапины, чернила)</span></label>`
+  );
+}
 const chk = (k, text, tip = '') =>
   `<label class="chk"${tip ? ` title="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
 const rng = (k, text, tip = '') =>
@@ -238,7 +261,14 @@ function settingsHtml() {
     `<label class="f" title="Еле заметный рисунок под стеклом окон и блоков; текст поверх читается">Фактура под стеклом<select data-qset="tex">${TEX.map(
       ([v, n]) => `<option value="${v}"${(Q.tex || (Q.slate ? 'slate' : '')) === v ? ' selected' : ''}>${n}</option>`
     ).join('')}</select></label>` +
-    chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню по Tab и кнопки «Меню»') +
+    `<label class="f" title="А — полоса разделов: разделы и подразделы всегда видны в шапке, на телефоне — кнопки внизу. Б — меню поверх экрана: разделы открываются клавишей Tab или кнопкой «Меню». Клавиша Tab открывает меню поверх экрана при обоих видах">Вид меню<select data-qset="uiMode">${[
+      ['bar', 'А — полоса разделов'],
+      ['tab', 'Б — меню поверх экрана'],
+    ]
+      .map(([v, n]) => `<option value="${v}"${(Q.uiMode === 'tab' ? 'tab' : 'bar') === v ? ' selected' : ''}>${n}</option>`)
+      .join('')}</select></label>` +
+    chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню: вид меню не действует') +
+    lookHtml() +
     `<label class="f" title="Цвет выбранного раздела в общем меню (Tab) и на главной">Цвет меню<select data-qset="menuColor">${[
       ['teal', 'Бирюза'],
       ['gold', 'Золото'],
@@ -285,6 +315,17 @@ function onField(t, fin) {
   if (fin && k === 'scale') toast('Масштаб интерфейса: ' + v + '%');
 }
 document.addEventListener('input', e => e.target.dataset && e.target.dataset.qset && onField(e.target, false));
+// вид оформления (Кованый, Тихий, Мягкий) и его детали — модуль оформления app/ui-look.js (window.uiLook) хранит и применяет сам
+document.addEventListener('change', e => {
+  const t = e.target,
+    L = window.uiLook;
+  if (!L || !t.dataset) return;
+  if (t.dataset.qlook) {
+    L.set(t.value);
+    const d = document.querySelector('[data-qlookdeco]');
+    if (d) d.disabled = L.get() !== 'forged';
+  } else if (t.dataset.qlookdeco) L.setDeco(t.checked);
+});
 document.addEventListener('change', e => e.target.dataset && e.target.dataset.qset && onField(e.target, true));
 document.addEventListener(
   'click',

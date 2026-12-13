@@ -26,7 +26,9 @@ const { elLaunch } = require('./el-launch');
   await step('home', () => p.click('#goHome'));
   for (const g of ['table', 'mass', 'lore']) {
     await step(g, () =>
-      p.click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`).then(() => p.click(`[data-go2="${g}"]`))
+      p
+        .click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`)
+        .then(() => (g === 'lore' || g === 'table' ? null : p.click(`[data-go2="${g}"]`)))
     );
     await p.waitForTimeout(900);
     console.log(g, await p.evaluate(() => document.querySelector('#view').innerText.length));

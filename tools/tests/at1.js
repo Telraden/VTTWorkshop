@@ -50,7 +50,7 @@ require('fs').mkdirSync(O, { recursive: true });
     }, sys);
   }
   await step('home', () => p.click('#goHome'));
-  await step('table', () => p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]')));
+  await step('table', () => p.click('[data-mnuhsec="table"]'));
   await p.waitForTimeout(900);
   await step('left', () => p.click('[data-tui="left"]'));
   for (const n of ['Боец gurps4', 'Боец dnd2024', 'Боец pf2e']) await step('add ' + n, () => p.click(`[data-taddc] >> text=${n}`));

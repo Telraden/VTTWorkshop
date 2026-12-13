@@ -1,4 +1,6 @@
-// Общее меню в духе «Ведьмака 3» (вариант А, решение автора 13.12.2026; предложение и макеты — notes/menu-witcher).
+// Общее меню в духе «Ведьмака 3» (решения автора 13.12.2026; предложение и макеты — notes/menu-witcher). Два вида (Qol uiMode):
+// «А» — постоянная полоса разделов в шапке (по умолчанию, раздел «полоса разделов» ниже), «Б» — меню поверх экрана.
+// Меню поверх экрана открывается клавишей Tab при обоих видах, кнопкой «Меню» — при «Б».
 // Меню поверх экрана: клавиша Tab или кнопка «Меню» в шапке. Сверху сводка открытого персонажа (деньги, вес, дата, очки
 // или уровень), в центре 7 разделов, под выбранным разделом подразделы и строка пояснения, снизу подсказки по клавишам.
 // Каждый подраздел ведет в то, что уже есть: экран (go), вкладку персонажа (TABS), вкладку боковой панели стола,
@@ -7,7 +9,7 @@
 // у остальных разделов — плитки подразделов. Игрок в сетевой игре видит урезанное меню (PLAYER ниже).
 // Цвет выбранного: «Удобства» → «Цвет меню» (бирюза по умолчанию, золото по выбору), body[data-mnuc], токены — assets/tokens/menu.css.
 // VTT Workshop © Sardor Isakhodjaev
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, toast, uiIcon } from './util.js';
 import { gurpsy, sysCap } from './sys-ui.js';
 import { Qol } from './qol.js';
@@ -98,16 +100,6 @@ async function worldCat(cat) {
   const t = await waitEl(`[data-lcat="${CSS.escape(cat)}"]`);
   if (t && !t.classList.contains('on')) t.click();
 }
-async function netCard(re) {
-  if (st().view !== 'net') await go('net');
-  await waitEl('.net-card');
-  const h = $$('.net-card h2').find(x => re.test(x.textContent));
-  if (h) {
-    h.scrollIntoView({ block: 'start' });
-    const f = h.closest('.net-card').querySelector('button, input, select');
-    if (f) f.focus({ preventScroll: true });
-  }
-}
 // ---------- подразделы ----------
 // k — ключ, n — название, d — пояснение (одна строка под подразделами), run — что сделать;
 // go2, foe, pick, comp — те же отметки, что у прежних плиток главной: главная обрабатывает их сама (home.js)
@@ -121,7 +113,7 @@ function subsOf(sec) {
       g = gurpsy(c.system),
       T = id => (G$.TABS || []).some(t => t[0] === id);
     return [
-      { k: 'sheet', n: 'Лист', d: `Откроется лист персонажа «${nm}».`, run: () => charTab(c, 'sheet') },
+      { k: 'sheet', n: 'Лист', d: `Откроется лист персонажа «${nm}».`, tab: 'sheet', run: () => charTab(c, 'sheet') },
       g && {
         k: 'inv',
         n: 'Инвентарь',
@@ -144,12 +136,36 @@ function subsOf(sec) {
         d: 'Книга профессий: рецепты, материалы и изготовление вещей.',
         run: () => G$.ProfWin && G$.ProfWin.open({ dataset: { cid: c.id } }),
       },
-      T('chron') && { k: 'chron', n: 'Хроника', d: 'Записи о приключениях персонажа по дням.', run: () => charTab(c, 'chron') },
-      { k: 'wizard', n: 'Создание', d: 'Пошаговое создание и развитие персонажа с проверкой правил.', run: () => charTab(c, 'wizard') },
-      { k: 'texts', n: 'Тексты', d: 'Биография, внешность, заметки и другие тексты персонажа.', run: () => charTab(c, 'texts') },
-      { k: 'layout', n: 'Макет', d: 'Какие блоки стоят на листе и в каком порядке.', run: () => charTab(c, 'layout') },
-      { k: 'look', n: 'Оформление', d: 'Тема, фон, шрифты и картинки листа.', run: () => charTab(c, 'look') },
-      { k: 'export', n: 'Экспорт', d: 'Файл персонажа, PDF, печать и перенос в другие программы.', run: () => charTab(c, 'export') },
+      T('chron') && {
+        k: 'chron',
+        n: 'Хроника',
+        d: 'Записи о приключениях персонажа по дням.',
+        tab: 'chron',
+        run: () => charTab(c, 'chron'),
+      },
+      {
+        k: 'wizard',
+        n: 'Создание',
+        d: 'Пошаговое создание и развитие персонажа с проверкой правил.',
+        tab: 'wizard',
+        run: () => charTab(c, 'wizard'),
+      },
+      {
+        k: 'texts',
+        n: 'Тексты',
+        d: 'Биография, внешность, заметки и другие тексты персонажа.',
+        tab: 'texts',
+        run: () => charTab(c, 'texts'),
+      },
+      { k: 'layout', n: 'Макет', d: 'Какие блоки стоят на листе и в каком порядке.', tab: 'layout', run: () => charTab(c, 'layout') },
+      { k: 'look', n: 'Оформление', d: 'Тема, фон, шрифты и картинки листа.', tab: 'look', run: () => charTab(c, 'look') },
+      {
+        k: 'export',
+        n: 'Экспорт',
+        d: 'Файл персонажа, PDF, печать и перенос в другие программы.',
+        tab: 'export',
+        run: () => charTab(c, 'export'),
+      },
     ].filter(Boolean);
   }
   if (sec === 'roster') {
@@ -300,16 +316,18 @@ function subsOf(sec) {
     ];
   }
   if (sec === 'net') {
-    if (P) return [{ k: 'conn', n: 'Подключение', d: 'Подключиться к ведущему или отключиться.', run: () => go('net') }];
+    // каждый подраздел открывает только свою часть экрана сетевой игры (state.netPart, net.js), без общей страницы
+    const part = k => () => go('net', { netPart: k });
+    if (P) return [{ k: 'conn', n: 'Подключение', d: 'Подключиться к ведущему или отключиться.', run: part('') }];
     return [
       {
         k: 'host',
         n: 'Провести игру',
         d: 'Открыть игру для игроков: пароль, кампания, туннель.',
-        run: () => netCard(/Провести игру|Игра идет/),
+        run: part('host'),
       },
-      { k: 'join', n: 'Подключиться', d: 'Подключиться к игре другого ведущего.', run: () => netCard(/Подключиться|В игре/) },
-      { k: 'players', n: 'Игроки', d: 'Кто за столом и что им открыто.', run: () => netCard(/За столом|Журнал партии/) },
+      { k: 'join', n: 'Подключиться', d: 'Подключиться к игре другого ведущего.', run: part('join') },
+      { k: 'players', n: 'Игроки', d: 'Кто за столом и что им открыто.', run: part('players') },
     ];
   }
   return [];
@@ -320,25 +338,62 @@ function hereOf() {
   const s = st(),
     v = s.view;
   if (v === 'char') return ['hero', s.tab === 'sheet' && curChar() && curChar().view === 'witcher' ? 'inv' : s.tab];
+  if (v === 'home' && homeSec !== 'roster') return [homeSec, ''];
   if (v === 'home') return ['roster', G$.homeState.camp === '-' ? '-' : G$.homeState.camp ? 'c:' + G$.homeState.camp : 'all'];
   if (v === 'table') return ['table', 'open'];
   if (v === 'lore') return ['world', 'lib'];
   if (v === 'chron') return ['world', 'chron'];
-  if (v === 'net') return ['net', ''];
+  if (v === 'net') return ['net', s.netPart || (isPlayer() ? 'conn' : '')];
   if (v === 'about') return ['comp', ''];
   const T = { maps: 'maps', tokens: 'tokens', gurps: 'gurps', mass: 'mass', systems: 'systems', builder: 'blank' };
   if (T[v]) return ['tools', T[v]];
   return [curChar() ? 'hero' : 'roster', ''];
 }
 // ---------- сводка персонажа ----------
+// числа сводки: деньги, строка нагрузки, очки (GURPS, АвПП) или уровень и опыт (D&D, PF2e), дата в игре.
+// Общие для меню поверх экрана и второй строки полосы разделов
 let invMod = null;
+async function sumData(c) {
+  const S = st().sys,
+    D = c.data || {},
+    r = { money: '', load: '', wt: '', pts: null, lvl: null, date: '' },
+    G = G$.GURPS4;
+  if (gurpsy(c.system) && G && S) {
+    // те же числа, что в верхней строке вида «Инвентарь» (sheet-gurps-inv.js): деньги, вес и нагрузка, очки
+    try {
+      if (!invMod) invMod = await import('./sheet-gurps-inv.js').catch(() => ({}));
+      const K = G.calc(D);
+      r.money = invMod.wvMoney
+        ? invMod.wvMoney(G, S, D)
+        : G.mrule(S)
+          ? G.coins(Number(D.money) || 0)
+          : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU');
+      if (invMod.wvLoad) r.load = invMod.wvLoad(G, S, D, K);
+      else if (K.wt != null) r.wt = G.wf(S, D, K.wt);
+      if (K.pts) r.pts = { tot: K.pts.start + K.pts.earned, left: K.pts.left };
+    } catch (e) {
+      console.warn('меню: сводка персонажа', e);
+    }
+  } else {
+    const lv = Array.isArray(D.hist) ? D.hist.length : Number(D.level) || 0;
+    if (lv) r.lvl = { lv, xp: Number(D.xp) || 0 };
+  }
+  const CP = G$.Campaign;
+  if (CP && c.calendar) {
+    try {
+      r.date = CP.dateText(CP.calendarOf(S, c.campId), c.calendar);
+    } catch (e) {
+      /* календарь не прочитался: без даты */
+    }
+  }
+  return r;
+}
 async function topHtml() {
   const c = curChar(),
     S = st().sys;
   if (!c)
     return `<div class="mnu-who"><span class="mnu-ava">${uiIcon('u-characters')}</span><div><b>VTT Workshop</b><small>Персонаж не открыт. Выбери его в разделе «Персонажи», и здесь появятся его деньги, вес и очки.</small></div></div>`;
-  const D = c.data || {},
-    ini = esc(
+  const ini = esc(
       (c.name || '?')
         .split(/\s+/)
         .map(w => w[0])
@@ -347,59 +402,95 @@ async function topHtml() {
         .toUpperCase()
     ),
     sub = [S && S.name, c.campaign && `кампания «${c.campaign}»`].filter(Boolean).join(' · ');
-  let h = `<div class="mnu-who"><span class="mnu-ava">${c.portrait ? `<img src="${esc(c.portrait)}" alt="">` : ini}</span><div><b>${esc(c.name || 'Без имени')}</b>${
+  const h = `<div class="mnu-who"><span class="mnu-ava">${c.portrait ? `<img src="${esc(c.portrait)}" alt="">` : ini}</span><div><b>${esc(c.name || 'Без имени')}</b>${
     sub ? `<small>${esc(sub)}</small>` : ''
   }</div></div>`;
-  const chips = [];
+  const r = await sumData(c),
+    chips = [];
   let lvl = '';
-  const G = G$.GURPS4;
-  if (gurpsy(c.system) && G && S) {
-    // те же числа, что в верхней строке вида «Инвентарь» (sheet-gurps-inv.js): деньги, вес и нагрузка, очки
-    try {
-      if (!invMod) invMod = await import('./sheet-gurps-inv.js').catch(() => ({}));
-      const K = G.calc(D),
-        money = invMod.wvMoney
-          ? invMod.wvMoney(G, S, D)
-          : G.mrule(S)
-            ? G.coins(Number(D.money) || 0)
-            : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU');
-      chips.push(`<span class="mnu-chip" title="Деньги">${uiIcon('u-coins')}<b>${esc(money)}</b></span>`);
-      if (invMod.wvLoad) chips.push(`<span class="mnu-chip mnu-load">${invMod.wvLoad(G, S, D, K)}</span>`);
-      else if (K.wt != null)
-        chips.push(`<span class="mnu-chip" title="Вес с собой">${uiIcon('u-weight')}<b>${esc(G.wf(S, D, K.wt))}</b></span>`);
-      if (K.pts) {
-        const tot = K.pts.start + K.pts.earned;
-        lvl = `<div class="mnu-lvl"><span>Очки</span><big>${tot}</big><div><div class="mnu-bar" role="img" aria-label="Потрачено ${
-          tot - K.pts.left
-        } из ${tot}"><i style="width:${tot ? Math.max(0, Math.min(100, ((tot - K.pts.left) / tot) * 100)) : 0}%"></i></div><small>${
-          K.pts.left < 0 ? `перерасход ${-K.pts.left}` : `осталось ${K.pts.left}`
-        }</small></div></div>`;
-      }
-    } catch (e) {
-      console.warn('меню: сводка персонажа', e);
-    }
-  } else {
-    const lv = Array.isArray(D.hist) ? D.hist.length : Number(D.level) || 0;
-    if (lv) lvl = `<div class="mnu-lvl"><span>Уровень</span><big>${lv}</big><div><small>опыт: ${Number(D.xp) || 0}</small></div></div>`;
-  }
-  const CP = G$.Campaign;
-  if (CP && c.calendar) {
-    try {
-      chips.push(
-        `<span class="mnu-chip mnu-date" title="Дата в игре">${uiIcon('u-calendar')}${esc(CP.dateText(CP.calendarOf(S, c.campId), c.calendar))}</span>`
-      );
-    } catch (e) {
-      /* календарь не прочитался: без даты */
-    }
-  }
+  if (r.money) chips.push(`<span class="mnu-chip" title="Деньги">${uiIcon('u-coins')}<b>${esc(r.money)}</b></span>`);
+  if (r.load) chips.push(`<span class="mnu-chip mnu-load">${r.load}</span>`);
+  else if (r.wt) chips.push(`<span class="mnu-chip" title="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`);
+  if (r.pts) {
+    const { tot, left } = r.pts;
+    lvl = `<div class="mnu-lvl"><span>Очки</span><big>${tot}</big><div><div class="mnu-bar" role="img" aria-label="Потрачено ${tot - left} из ${tot}"><i style="width:${
+      tot ? Math.max(0, Math.min(100, ((tot - left) / tot) * 100)) : 0
+    }%"></i></div><small>${left < 0 ? `перерасход ${-left}` : `осталось ${left}`}</small></div></div>`;
+  } else if (r.lvl)
+    lvl = `<div class="mnu-lvl"><span>Уровень</span><big>${r.lvl.lv}</big><div><small>опыт: ${r.lvl.xp}</small></div></div>`;
+  if (r.date) chips.push(`<span class="mnu-chip mnu-date" title="Дата в игре">${uiIcon('u-calendar')}${esc(r.date)}</span>`);
   return h + chips.join('') + '<span class="sp"></span>' + lvl;
 }
+// ---------- счетчики ----------
+// только то, что уже считает приложение: замечания «Создания» (как значок на вкладке листа), число персонажей
+// (список главной), записи раздела в книге лора
+let roster = null; // список персонажей (api.charList) — обновляется при открытии меню и смене экрана
+const loadRoster = () =>
+  (typeof api !== 'undefined' && api.charList ? api.charList() : Promise.resolve(null))
+    .then(l => (roster = Array.isArray(l) ? l : null))
+    .catch(() => null);
+function wizBad() {
+  const c = curChar(),
+    S = st().sys;
+  if (!c || !S) return 0;
+  // на листе число уже посчитано для значка вкладки «Создание»
+  const b = st().view === 'char' && document.querySelector('#topAct [data-tab="wizard"] .badge');
+  if (b) return Number(b.textContent) || 0;
+  try {
+    return G$.Rules ? G$.Rules.pending(S, c).bad.length : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+const worldCnt = cat => {
+  const b = worldBook(cat);
+  return b ? (b.pages || []).filter(p => p.cat === cat).length : 0;
+};
+const WCAT = {
+  places: 'Места',
+  folk: 'Народы',
+  fac: 'Фракции',
+  gods: 'Боги и культы',
+  hist: 'История',
+  items: 'Предметы',
+  beast: 'Существа',
+};
+// { n, bad } или null
+function cntOf(sec, k) {
+  if (sec === 'hero' && k === 'wizard') {
+    const n = wizBad();
+    return n ? { n, bad: 1 } : null;
+  }
+  if (sec === 'roster' && roster) {
+    const n =
+      k === 'all'
+        ? roster.length
+        : k === '-'
+          ? roster.filter(c => !c.campaign).length
+          : k.startsWith('c:')
+            ? roster.filter(c => c.campaign === k.slice(2)).length
+            : 0;
+    return n ? { n } : null;
+  }
+  if (sec === 'world' && WCAT[k]) {
+    const n = worldCnt(WCAT[k]);
+    return n ? { n } : null;
+  }
+  return null;
+}
+function secCnt(sec) {
+  if (sec === 'hero') return cntOf('hero', 'wizard');
+  if (sec === 'roster') return cntOf('roster', 'all');
+  return null;
+}
+const cntHtml = x =>
+  x ? `<small class="mnu-cnt${x.bad ? ' bad' : ''}"${x.bad ? ' title="Замечаний по правилам"' : ''}>${x.n}</small>` : '';
 // ---------- разметка ----------
 const secBtn = (k, n, ic, on, cls, hm) => {
   const off = secOff(k);
   return `<button type="button" class="${cls}${on ? ' on' : ''}${off ? ' off' : ''}" role="tab" aria-selected="${on}" ${
     hm ? 'data-mnuhsec' : 'data-mnusec'
-  }="${k}" tabindex="${on ? 0 : -1}"${off ? ` aria-disabled="true" title="${esc(off)}"` : ''}>${uiIcon(ic)}<span>${n}</span></button>`;
+  }="${k}" tabindex="${on ? 0 : -1}"${off ? ` aria-disabled="true" title="${esc(off)}"` : ''}>${uiIcon(ic)}<span>${n}</span>${cntHtml(secCnt(k))}</button>`;
 };
 const KEYS = `<div class="mnu-keys" aria-hidden="true"><span><kbd>Tab</kbd>Меню</span><span><kbd>←</kbd><kbd>→</kbd>Разделы</span><span><kbd>[</kbd><kbd>]</kbd>Подразделы</span><span><kbd>Enter</kbd>Открыть</span><span><kbd>Esc</kbd>Назад</span></div>`;
 // ---------- меню поверх экрана ----------
@@ -417,7 +508,7 @@ function draw(focus) {
         s =>
           `<button type="button" class="mnu-sub${s.k === M.sub ? ' on' : ''}" data-mnusub="${esc(M.sec + '|' + s.k)}" aria-current="${s.k === M.sub ? 'true' : 'false'}" tabindex="${
             s.k === M.sub ? 0 : -1
-          }">${esc(s.n)}</button>`
+          }">${esc(s.n)}${cntHtml(cntOf(M.sec, s.k))}</button>`
       ).join('')
     : '';
   $('.mnu-subs', M.el).setAttribute('aria-label', 'Подразделы: ' + (SECS.find(x => x[0] === M.sec) || [])[1]);
@@ -433,6 +524,8 @@ function draw(focus) {
 async function open() {
   if (isOpen() || oldUi()) return;
   if (G$.Lore && G$.Lore.ensure) await G$.Lore.ensure().catch(() => null);
+  if (!roster) await loadRoster();
+  else void loadRoster().then(() => draw());
   const [s, sub] = hereOf();
   M.sec = secOff(s) ? 'roster' : s;
   M.sub = sub || '';
@@ -444,7 +537,9 @@ async function open() {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Меню');
   el.innerHTML = `<div class="mnu-bg" data-mnuclose="1"></div><div class="mnu-in"><div class="mnu-top">${await topHtml()}</div>\
-<div class="mnu-mid"><div class="mnu-head"><h2>Меню</h2><button type="button" class="x mnu-x" data-mnuclose="1" aria-label="Закрыть меню" title="Закрыть меню (Esc)">${uiIcon(
+<div class="mnu-mid"><div class="mnu-head"><h2>Меню</h2><span class="sp"></span><button type="button" class="x mnu-x mnu-help" data-mnuhelp="helpBtn" aria-label="Справка и горячие клавиши" title="Справка и горячие клавиши">?</button><button type="button" class="x mnu-x mnu-set" data-mnuhelp="setBtn" aria-label="Настройки" title="Настройки">${uiIcon(
+    'u-settings'
+  )}</button><button type="button" class="x mnu-x" data-mnuclose="1" aria-label="Закрыть меню" title="Закрыть меню (Esc)">${uiIcon(
     'u-close'
   )}</button></div><div class="mnu-secs" role="tablist" aria-label="Разделы"></div><div class="mnu-subs" role="group"></div><p class="mnu-desc" aria-live="polite"></p></div>${KEYS}</div>`;
   if (isOpen()) return;
@@ -542,10 +637,16 @@ addEventListener(
   true
 );
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('[data-mnuclose], [data-mnusec], [data-mnusub], [data-mnuhsec], #menuBtn');
+  const t = e.target.closest && e.target.closest('[data-mnuclose], [data-mnuhelp], [data-mnusec], [data-mnusub], [data-mnuhsec], #menuBtn');
   if (!t) return;
   if (t.id === 'menuBtn') return void (isOpen() ? close() : open());
   if (t.dataset.mnuclose) return void close();
+  // кнопки шапки, которых на узком экране в виде «А» нет: «?» (справка) и «Настройки» — в заголовке меню
+  if (t.dataset.mnuhelp) {
+    close(true);
+    const h = document.getElementById(t.dataset.mnuhelp);
+    return void (h && h.click());
+  }
   if (t.dataset.mnusec !== undefined) {
     if (secOff(t.dataset.mnusec)) {
       $('.mnu-desc', M.el).textContent = secOff(t.dataset.mnusec);
@@ -555,7 +656,8 @@ document.addEventListener('click', e => {
     M.sub = '';
     return void draw('sec');
   }
-  if (t.dataset.mnuhsec !== undefined) return void homeShow(t.dataset.mnuhsec, true);
+  // раздел полосы ведет на свой экран; раздел главной — то же, но плитки «Компендиума» и «Инструментов» открываются на месте
+  if (t.dataset.mnuhsec !== undefined) return void (t.closest('#mnuBar') ? barGo(t.dataset.mnuhsec) : homeShow(t.dataset.mnuhsec, true));
   if (t.dataset.mnusub) {
     const [sec, k] = t.dataset.mnusub.split('|');
     if (isOpen()) M.sub = k;
@@ -606,13 +708,21 @@ function tilesHtml(sec) {
     nm = (SECS.find(x => x[0] === sec) || [])[1];
   return `<h2 class="sr-only">${esc(nm)}</h2><div class="mnu-tiles">${L.map(
     s =>
-      `<button type="button" class="mnu-tile" ${tileAttr(s) || `data-mnusub="${esc(sec + '|' + s.k)}"`}><b>${esc(s.n)}</b><small>${esc(s.d)}</small></button>`
+      `<button type="button" class="mnu-tile" ${tileAttr(s) || `data-mnusub="${esc(sec + '|' + s.k)}"`}><b>${esc(s.n)}${cntHtml(cntOf(sec, s.k))}</b><small>${esc(s.d)}</small></button>`
   ).join('')}</div>`;
 }
+// у разделов со своими экранами (Персонаж, Стол, Мир, Сеть) плиток-посредников нет: щелчок сразу открывает первый
+// подраздел, дальше подразделы переключаются в меню (Tab) или во второй строке полосы (решение автора 13.12.2026).
+// Плитки остаются у «Компендиума» и «Инструментов»: их подразделы — отдельные окна и инструменты без общего экрана
+const DIRECT = ['hero', 'table', 'world', 'net'];
 function homeShow(sec, focus) {
   if (secOff(sec)) {
     toast(secOff(sec));
     return;
+  }
+  if (DIRECT.includes(sec)) {
+    const L = subsOf(sec);
+    if (L[0]) return void runSub(sec, L[0].k);
   }
   homeSec = sec;
   const nav = $('.mnu-h');
@@ -631,6 +741,7 @@ function homeShow(sec, focus) {
     P.innerHTML = sec === 'roster' ? '' : tilesHtml(sec);
   }
   if (R) R.hidden = sec !== 'roster';
+  barSync();
 }
 // стрелки по разделам главной (фокус в строке разделов)
 document.addEventListener('keydown', e => {
@@ -638,10 +749,189 @@ document.addEventListener('keydown', e => {
   if (isOpen() || !t || !t.classList || !t.classList.contains('mnu-hsec')) return;
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
-  const L = SECS.map(x => x[0]).filter(k => !secOff(k));
-  const i = (L.indexOf(homeSec) + (e.key === 'ArrowRight' ? 1 : -1) + L.length) % L.length;
-  homeShow(L[i], true);
+  // стрелки только переводят фокус (раздел открывается Enter или щелчком): «Стол» и «Мир» уводят с главной
+  const B = $$('.mnu-h .mnu-hsec:not(.off)'),
+    i = (B.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1) + B.length) % B.length;
+  B.forEach(b => (b.tabIndex = b === B[i] ? 0 : -1));
+  B[i].focus();
 });
+// ---------- вид «А»: полоса разделов (по умолчанию, решения автора 13.12.2026; образец — notes/menu-witcher/menu.html?v=b) ----------
+// «Удобства» → «Вид меню» → «А — полоса разделов» (body.ui-bar). Первая строка шапки: логотип, 7 разделов, справа
+// прежние кнопки (±0, Кубы, Чат, Экран ведущего, ?, Настройки, тема). Вторая строка: подразделы текущего раздела,
+// кнопки действий экрана (#topAct переносится сюда целиком, вкладки листа в нем прячутся — их заменяют подразделы)
+// и сводка персонажа. На узком экране разделы уходят в панель из 5 кнопок внизу, «Еще» открывает меню целиком.
+// Меню поверх экрана по Tab работает и здесь. Щелчок по разделу ведет на его главный экран; у «Компендиума» и «Инструментов»
+// своего экрана нет — главная с плитками этого раздела.
+const barOn = () => !oldUi() && Qol.get('uiMode') !== 'tab';
+const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
+const BN = [
+  ['hero', 'Персонаж', 'character'],
+  ['table', 'Стол', 'u-table'],
+  ['world', 'Мир', 'u-lore'],
+  ['comp', 'Компендиум', 'u-compendium'],
+];
+const Bar = { secs: null, row2: null, subs: null, act: null, sum: null, bnav: null, sumKey: '' };
+function barMount() {
+  const top = $('.top');
+  if (Bar.secs || !top) return;
+  Bar.secs = document.createElement('nav');
+  Bar.secs.className = 'mnu-bsecs';
+  Bar.secs.id = 'mnuBar';
+  Bar.secs.setAttribute('aria-label', 'Разделы');
+  const after = $('.nav-hist', top) || $('#goHome');
+  if (after) after.after(Bar.secs);
+  else top.prepend(Bar.secs);
+  Bar.row2 = document.createElement('div');
+  Bar.row2.className = 'mnu-row2';
+  Bar.row2.id = 'mnuRow2';
+  Bar.row2.innerHTML =
+    '<nav class="mnu-bsubs" aria-label="Подразделы"></nav><div class="mnu-bact"></div><div class="mnu-bsum" aria-label="Сводка персонажа"></div>';
+  top.append(Bar.row2);
+  Bar.subs = $('.mnu-bsubs', Bar.row2);
+  Bar.act = $('.mnu-bact', Bar.row2);
+  Bar.sum = $('.mnu-bsum', Bar.row2);
+  Bar.bnav = document.createElement('nav');
+  Bar.bnav.className = 'mnu-bnav';
+  Bar.bnav.id = 'mnuBnav';
+  Bar.bnav.setAttribute('aria-label', 'Разделы');
+  document.body.append(Bar.bnav);
+}
+// кнопки экрана: в полосе — во второй строке, иначе — на прежнем месте в шапке
+function barAct(on) {
+  const t = $('#topAct');
+  if (!t || !Bar.act) return;
+  if (on && t.parentNode !== Bar.act) Bar.act.append(t);
+  if (!on && t.parentNode === Bar.act) {
+    const ref = $('#compBtn');
+    if (ref) ref.before(t);
+    else $('.top').append(t);
+  }
+}
+let barT = 0,
+  barView = '',
+  barChar = '';
+function barSync() {
+  if (barT) return;
+  barT = requestAnimationFrame(() => {
+    barT = 0;
+    barPaint();
+  });
+}
+async function barPaint() {
+  barMount();
+  const on = barOn();
+  barAct(on);
+  if (!Bar.secs) return;
+  // в другом виде полосы нет совсем: разделы с отметками data-mnuhsec остаются только на главной
+  if (!on) {
+    Bar.secs.innerHTML = Bar.subs.innerHTML = Bar.bnav.innerHTML = Bar.sum.innerHTML = Bar.sumKey = '';
+    return;
+  }
+  const s = st();
+  if (!s) return;
+  // список персонажей для счетчиков — заново при смене экрана или персонажа
+  const cid = (curChar() && curChar().id) || '';
+  if (s.view !== barView || cid !== barChar) {
+    barView = s.view;
+    barChar = cid;
+    void loadRoster().then(() => barPaint());
+  }
+  const [sec, sub] = hereOf();
+  // на узком экране разделы — в нижней панели: в шапке их нет совсем (не только скрыты), отметки data-mnuhsec
+  // тогда остаются только у строки разделов главной
+  Bar.secs.innerHTML = narrow()
+    ? ''
+    : SECS.map(([k, n, ic]) => {
+        const off = secOff(k),
+          cur = k === sec;
+        return `<button type="button" class="mnu-bsec${cur ? ' on' : ''}${off ? ' off' : ''}" data-mnuhsec="${k}" aria-label="${n}"${cur ? ' aria-current="page"' : ''}${
+          off ? ` aria-disabled="true" title="${esc(off)}"` : ''
+        }>${uiIcon(ic)}<span>${n}</span>${cntHtml(secCnt(k))}</button>`;
+      }).join('');
+  // на главной у «Персонажей» подразделы — вкладки кампаний прямо под шапкой (#ctabs): здесь не повторяются
+  const L = s.view === 'home' && sec === 'roster' ? [] : subsOf(sec);
+  Bar.subs.innerHTML = L.map(
+    x =>
+      // у вкладок листа — и data-tab, как у прежних вкладок в шапке (они в «А» спрятаны): щелчок по [data-tab=…] попадает сюда
+      `<button type="button" class="mnu-bsub${x.k === sub ? ' on' : ''}" data-mnusub="${esc(sec + '|' + x.k)}"${x.tab ? ` data-tab="${x.tab}"` : ''} title="${esc(x.d)}"${
+        x.k === sub ? ' aria-current="page"' : ''
+      }>${esc(x.n)}${cntHtml(cntOf(sec, x.k))}</button>`
+  ).join('');
+  Bar.subs.hidden = !L.length;
+  Bar.subs.setAttribute('aria-label', 'Подразделы: ' + (SECS.find(x => x[0] === sec) || [])[1]);
+  const c = curChar(),
+    first = c ? BN[0] : ['roster', 'Персонажи', 'u-characters'];
+  Bar.bnav.innerHTML =
+    [first, ...BN.slice(1)]
+      .map(
+        ([k, n, ic]) =>
+          `<button type="button" class="mnu-bn${k === sec ? ' on' : ''}" data-mnubar="${k}"${k === sec ? ' aria-current="page"' : ''}>${uiIcon(ic)}<span>${n}</span>${cntHtml(
+            secCnt(k)
+          )}</button>`
+      )
+      .join('') +
+    `<button type="button" class="mnu-bn" data-mnumore="1" aria-haspopup="dialog" title="Все разделы (Tab)">${uiIcon('u-menu')}<span>Еще</span></button>`;
+  // сводка: деньги, нагрузка, очки или уровень (перерисовка только при смене чисел — строка не мигает)
+  let sumH = '';
+  if (c) {
+    const r = await sumData(c);
+    sumH =
+      (r.money ? `<span class="mnu-chip" title="Деньги">${uiIcon('u-coins')}<b>${esc(r.money)}</b></span>` : '') +
+      (r.load
+        ? `<span class="mnu-chip mnu-load">${r.load}</span>`
+        : r.wt
+          ? `<span class="mnu-chip" title="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`
+          : '') +
+      (r.pts
+        ? `<span class="mnu-chip" title="${r.pts.left < 0 ? 'Перерасход очков: ' + -r.pts.left : 'Не потрачено очков: ' + r.pts.left}">${uiIcon('u-points')}очки <b>${
+            r.pts.tot
+          }</b></span>`
+        : r.lvl
+          ? `<span class="mnu-chip" title="Опыт: ${r.lvl.xp}">уровень <b>${r.lvl.lv}</b></span>`
+          : '');
+  }
+  if (sumH !== Bar.sumKey) {
+    Bar.sumKey = sumH;
+    Bar.sum.innerHTML = sumH;
+  }
+  Bar.sum.hidden = !sumH;
+}
+// щелчок по разделу полосы: главный экран раздела
+async function barGo(sec) {
+  if (secOff(sec)) return toast(secOff(sec));
+  const c = curChar();
+  if (sec === 'hero') return c && charTab(c, st().view === 'char' ? st().tab : 'sheet');
+  if (sec === 'table') return go('table');
+  if (sec === 'world') return go('lore');
+  if (sec === 'net') return subsOf('net')[0].run();
+  // «Персонажи», «Компендиум», «Инструменты» — главная с этим разделом
+  if (st().view === 'home') return homeShow(sec);
+  homeSec = sec;
+  keepSec();
+  await toHome();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-mnubar], [data-mnumore]');
+  if (!t) return;
+  if (t.dataset.mnumore) return void open();
+  void barGo(t.dataset.mnubar);
+});
+// полоса следит за экраном: путь в шапке, кнопки экрана и data-view меняются при каждом переходе
+{
+  const mo = new MutationObserver(() => barSync());
+  const watch = () => {
+    const cr = $('#crumbs'),
+      ta = $('#topAct');
+    if (cr) mo.observe(cr, { childList: true, subtree: true, characterData: true });
+    if (ta) mo.observe(ta, { childList: true, subtree: true });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  };
+  watch();
+  addEventListener('resize', () => barSync());
+  // после правки персонажа — новые деньги, вес и очки во второй строке
+  bus.on('charSave', () => void barSync());
+  barSync();
+}
 const MainMenu = {
   open,
   close,
@@ -653,11 +943,13 @@ const MainMenu = {
   },
   subsOf,
   isPlayer,
+  barSync,
 };
 // переключение «Старого интерфейса» без перезапуска: меню закрывается, главная перерисовывается
 Qol.onChange(k => {
-  if (k !== 'oldUi') return;
+  if (k !== 'oldUi' && k !== 'uiMode') return;
   close();
+  barSync();
   if (st() && st().view === 'home') G$.render();
 });
 reg({ MainMenu: () => MainMenu });

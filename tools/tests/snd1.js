@@ -24,7 +24,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
   await p.waitForTimeout(1500);
   try {
     // ---------- окно «Звук» с кнопки стола ----------
-    await p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]'));
+    await p.click('[data-mnuhsec="table"]');
     await p.waitForTimeout(900);
     // 0.037: звук — вкладка «Музыка» боковой панели, оттуда — все настройки
     await p.click('[data-ttab="music"]');

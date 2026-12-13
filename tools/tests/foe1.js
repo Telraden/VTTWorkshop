@@ -131,7 +131,7 @@ const { chromium } = require('playwright');
   // стол
   await p.click('#goHome').catch(() => {});
   await p.waitForTimeout(300);
-  await p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]'));
+  await p.click('[data-mnuhsec="table"]');
   await p.waitForTimeout(1000);
   await p.click('[data-tui="left"]').catch(() => {});
   await p.waitForTimeout(300);

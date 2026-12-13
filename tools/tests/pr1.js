@@ -51,7 +51,7 @@ require('fs').mkdirSync(O, { recursive: true });
     await p.evaluate(() => JSON.stringify(GURPS4.wound(12, 'imp', 0, 'limb', 10)))
   );
   await step('home', () => p.click('#goHome'));
-  await step('table', () => p.click('[data-mnuhsec="table"]').then(() => p.click('[data-go2="table"]')));
+  await step('table', () => p.click('[data-mnuhsec="table"]'));
   await p.waitForTimeout(900);
   await step('left', () => p.click('[data-tui="left"]'));
   for (const n of ['Атакующий', 'Защитник']) await step('add', () => p.click(`[data-taddc] >> text=${n}`));

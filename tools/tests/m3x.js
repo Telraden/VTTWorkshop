@@ -166,8 +166,9 @@ const W = Number(process.argv[2] || 1440);
                 ? 'tools'
                 : '';
         if (s) await p.click(`[data-mnuhsec="${s}"]`);
+        // «Стол», «Мир», «Сеть» на главной открываются сразу, без плиток
+        if (!(g && ['table', 'world', 'net'].includes(s))) await p.click(sel);
       }
-      await p.click(sel);
       await p.waitForTimeout(900);
     } catch (e) {
       errs.push(

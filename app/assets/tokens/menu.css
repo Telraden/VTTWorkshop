@@ -8,6 +8,8 @@
   --mnu-gold-s: #e3c27a;
   --mnu-on-gold: #241a06;
   --mnu-shade: #05090c;
+  /* текст на красном счетчике замечаний */
+  --mnu-on-bad: #ffffff;
 }
 [data-theme='light'] {
   --mnu-teal: #0f746c;

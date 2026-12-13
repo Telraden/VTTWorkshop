@@ -28,10 +28,7 @@ const PORT = 30995;
     await h.evaluate(p => api.netHostStart({ port: p, pw: '', name: 'Мастер' }), PORT);
     // стол ведущего с токеном героя
     await h.evaluate(() => (VTT && VTT.go ? VTT.go('table') : null)).catch(() => {});
-    await h
-      .click('[data-mnuhsec="table"]')
-      .then(() => h.click('[data-go2="table"]'))
-      .catch(() => {});
+    await h.click('[data-mnuhsec="table"]').catch(() => {});
     await new Promise(r => setTimeout(r, 2500));
     await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Вася' }), PORT);
     await new Promise(r => setTimeout(r, 1500));
@@ -45,10 +42,7 @@ const PORT = 30995;
     // стол игрока
     await p.click('#goHome').catch(() => {});
     await new Promise(r => setTimeout(r, 1200));
-    await p
-      .click('[data-mnuhsec="table"]')
-      .then(() => p.click('[data-go2="table"]'))
-      .catch(e => errs.push('нет кнопки стола: ' + e.message.slice(0, 120)));
+    await p.click('[data-mnuhsec="table"]').catch(e => errs.push('нет кнопки стола: ' + e.message.slice(0, 120)));
     await new Promise(r => setTimeout(r, 3000));
     await shot('02-table');
     for (const t of ['actors', 'chat', 'combat', 'token', 'settings']) {

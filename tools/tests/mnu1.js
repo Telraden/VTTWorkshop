@@ -1,5 +1,6 @@
-// Общее меню в духе «Ведьмака 3» (app-menu.js, решение автора 13.12.2026): главная как открытое меню, меню поверх экрана
-// по Tab и кнопке «Меню», сводка персонажа, переходы подразделов, цвет «бирюза / золото», меню игрока, 390 px.
+// Общее меню в духе «Ведьмака 3» (app-menu.js, решения автора 13.12.2026). Вид меню «А» — полоса разделов (по умолчанию),
+// «Б» — меню поверх экрана по Tab и кнопке «Меню»; «Старый интерфейс» — отдельный флажок. Проверки: главная как открытое
+// меню, меню поверх экрана, сводка персонажа, переходы подразделов, цвет «бирюза / золото», меню игрока, полоса разделов, 390 px.
 // Снимки 1440 и 390 в темной и светлой теме — notes/menu-witcher/impl/.
 // Запуск (нужен сервер на 8765): node tools/tests/mnu1.js
 /* global VTT, api, Sys, GURPS4 */
@@ -22,14 +23,24 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
-  await p.waitForSelector('.mnu-h');
+  await p.waitForSelector('#mnuBar .mnu-bsec');
   await p.waitForTimeout(600);
+  ok(
+    'по умолчанию вид «А»: полоса разделов в шапке, кнопки «Меню» нет',
+    (await p.evaluate(() => VTT.Qol.get('uiMode'))) === 'bar' &&
+      (await p.evaluate(() => document.body.classList.contains('ui-bar'))) &&
+      !(await p.isVisible('#menuBtn')) &&
+      !(await p.isVisible('.mnu-h'))
+  );
+  // дальше — вид «Б» (меню поверх экрана и строка разделов на главной), полоса — своим разделом ниже
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
+  await p.waitForSelector('.mnu-h');
   const blur = () => p.evaluate(() => document.activeElement && document.activeElement.blur());
   const menu = () => p.$('#mainMenu');
   const view = () => p.evaluate(() => VTT.state.view);
 
   // ---------- главная ----------
-  const hs = await p.$$eval('.mnu-h .mnu-hsec', l => l.map(x => x.textContent.trim()));
+  const hs = await p.$$eval('.mnu-h .mnu-hsec', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
   ok('главная: 7 разделов', hs.join(',') === 'Персонаж,Персонажи,Стол,Мир,Компендиум,Инструменты,Сеть', hs.join(','));
   ok('выбран раздел «Персонажи»', await p.$('.mnu-hsec.on[data-mnuhsec="roster"]'));
   ok('«Персонаж» приглушен, пока персонаж не открыт', await p.$('.mnu-hsec.off[data-mnuhsec="hero"][aria-disabled="true"]'));
@@ -38,6 +49,18 @@ fs.mkdirSync(SHOTS, { recursive: true });
     'кнопки списка на месте',
     (await p.$('#hRoster [data-pick="new"]')) && (await p.$('#imp')) && (await p.$('#impMany')) && (await p.$('#bkMake'))
   );
+  const more = await p.evaluate(() => ({
+    bk: !!document.querySelector('#bkMake').offsetParent || !!document.querySelector('#bkLoad').offsetParent,
+    imp: !!document.querySelector('#imp').offsetParent && !!document.querySelector('#impMany').offsetParent,
+  }));
+  await p.click('#hRoster [data-hmore]');
+  const items = await p.$$eval('#hRoster .h-menu > button', l => l.filter(x => x.offsetParent).map(x => x.textContent.trim()));
+  ok(
+    'резервная копия и восстановление — в меню «⋯», импорт в строке',
+    !more.bk && more.imp && items.join(',') === 'Резервная копия,Восстановить из копии',
+    JSON.stringify(more) + ' ' + items.join(',')
+  );
+  await p.keyboard.press('Escape');
   ok('блоков «Главное» и «Инструменты» нет', !(await p.$('.h-main')) && !(await p.$('#hTools')));
   await p.click('[data-mnuhsec="tools"]');
   await p.waitForTimeout(200);
@@ -46,7 +69,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
     (await p.$('#mmhPane .mnu-tile[data-go2="maps"]')) && (await p.$eval('#hRoster', x => x.hidden))
   );
   await p.keyboard.press('ArrowRight');
-  ok('стрелка → на строке разделов главной: «Сеть»', await p.$('.mnu-hsec.on[data-mnuhsec="net"]'));
+  ok(
+    'стрелка → на строке разделов главной: фокус на «Сети», раздел не открыт',
+    (await p.evaluate(() => document.activeElement.dataset.mnuhsec)) === 'net' && (await view()) === 'home'
+  );
   await p.click('[data-mnuhsec="tools"]');
   await p.click('#mmhPane [data-go2="maps"]');
   await p.waitForTimeout(800);
@@ -57,6 +83,65 @@ fs.mkdirSync(SHOTS, { recursive: true });
     'при новом приходе на главную выбраны «Персонажи», список виден',
     (await p.$('.mnu-hsec.on[data-mnuhsec="roster"]')) && !(await p.$eval('#hRoster', x => x.hidden))
   );
+
+  // ---------- разделы со своими экранами — сразу экран, без плиток ----------
+  await p.click('[data-mnuhsec="table"]');
+  await p.waitForTimeout(1200);
+  ok('главная: «Стол» сразу открывает стол', (await view()) === 'table');
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForSelector('.mnu-h');
+  await p.click('[data-mnuhsec="world"]');
+  await p.waitForTimeout(1000);
+  ok('главная: «Мир» сразу открывает библиотеку лора', (await view()) === 'lore');
+  // сеть: в браузере у api нет сети — подставляются заглушки «игра не идет»
+  await p.evaluate(() => {
+    api.netHostStart = async () => ({});
+    api.netStatus = async () => ({ host: { on: false, players: [] }, client: { on: false } });
+  });
+  const netPart = async () =>
+    p.evaluate(() => ({
+      part: VTT.state.netPart,
+      data: (document.querySelector('.net') || {}).dataset ? document.querySelector('.net').dataset.part : '',
+      vis: [...document.querySelectorAll('.net > .net-card')].filter(x => x.offsetParent).map(x => x.dataset.netpart),
+      help: !!(document.querySelector('.net-help') || {}).offsetParent,
+    }));
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForSelector('.mnu-h');
+  await p.click('[data-mnuhsec="net"]');
+  await p.waitForTimeout(900);
+  let np = await netPart();
+  ok(
+    'главная: «Сеть» сразу открывает только «Провести игру» и «Как это работает»',
+    (await view()) === 'net' && np.data === 'host' && np.vis.join(',') === 'host' && np.help,
+    JSON.stringify(np)
+  );
+  await blur();
+  await p.keyboard.press('Tab');
+  await p.waitForSelector('#mainMenu');
+  ok('меню на экране сети: выбран подраздел «Провести игру»', await p.$('.mnu-sub.on[data-mnusub="net|host"]'));
+  await p.click('[data-mnusub="net|join"]');
+  await p.waitForTimeout(700);
+  np = await netPart();
+  ok('Сеть → Подключиться: только панель игрока', np.data === 'join' && np.vis.join(',') === 'join' && np.help, JSON.stringify(np));
+  await blur();
+  await p.keyboard.press('Tab');
+  await p.waitForSelector('#mainMenu');
+  await p.click('[data-mnusub="net|players"]');
+  await p.waitForTimeout(700);
+  np = await netPart();
+  ok(
+    'Сеть → Игроки: только список игроков (без игры — пояснение)',
+    np.data === 'players' && np.vis.join(',') === 'players' && !np.help,
+    JSON.stringify(np)
+  );
+  await p.evaluate(() => VTT.Qol.set('oldUi', true));
+  await p.evaluate(() => VTT.go('net'));
+  await p.waitForTimeout(700);
+  np = await netPart();
+  ok('старый интерфейс: экран сети целиком', !np.data && np.vis.includes('host') && np.vis.includes('join'), JSON.stringify(np));
+  await p.evaluate(() => VTT.Qol.set('oldUi', false));
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForSelector('.mnu-h');
 
   // ---------- персонаж АвПП ----------
   const id = await p.evaluate(async () => {
@@ -85,7 +170,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     top
   );
   ok('открыт раздел «Персонаж»', await p.$('.mnu-sec.on[data-mnusec="hero"]'));
-  const subs = await p.$$eval('.mnu-subs .mnu-sub', l => l.map(x => x.textContent));
+  const subs = await p.$$eval('.mnu-subs .mnu-sub', l => l.map(x => x.firstChild.textContent));
   ok(
     'подразделы персонажа АвПП',
     ['Лист', 'Инвентарь', 'Магия', 'Ремесло', 'Создание', 'Экспорт'].every(x => subs.includes(x)),
@@ -168,8 +253,36 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(600);
   ok('в настройках есть «Цвет меню»', await p.$('select[data-qset="menuColor"]'));
 
-  // ---------- «Старый интерфейс» ----------
-  ok('в настройках есть «Старый интерфейс»', await p.$('input[data-qset="oldUi"]'));
+  // вид оформления — из модуля оформления (window.uiLook), если он загружен
+  const look = await p.evaluate(() => {
+    const L = window.uiLook,
+      sel = document.querySelector('select[data-qlook]'),
+      d = document.querySelector('input[data-qlookdeco]');
+    if (!L) return { has: false, sel: !!sel };
+    const r = { has: true, sel: !!sel, opts: sel ? sel.options.length : 0, n: L.LOOKS.length, dOn: d && !d.disabled };
+    return r;
+  });
+  ok(
+    'вид оформления: строка есть, когда есть модуль оформления; детали доступны у «Кованого»',
+    look.has ? look.sel && look.opts === look.n && look.dOn : !look.sel,
+    JSON.stringify(look)
+  );
+  if (look.has) {
+    const other = await p.evaluate(() => window.uiLook.LOOKS.map(l => l.id).find(id => id !== 'forged'));
+    await p.selectOption('select[data-qlook]', other);
+    const st2 = await p.evaluate(() => [window.uiLook.get(), document.querySelector('input[data-qlookdeco]').disabled]);
+    ok('другой вид оформления: применен, детали выключены', st2[0] === other && st2[1], st2.join(','));
+    await p.selectOption('select[data-qlook]', 'forged');
+  }
+
+  // ---------- вид меню и «Старый интерфейс» ----------
+  const modes = await p.$$eval('select[data-qset="uiMode"] option', l => l.map(o => o.value + ':' + o.textContent));
+  ok(
+    'в настройках «Вид меню»: А — полоса разделов, Б — меню поверх экрана',
+    modes.join(',') === 'bar:А — полоса разделов,tab:Б — меню поверх экрана',
+    modes.join(',')
+  );
+  ok('в настройках отдельный флажок «Старый интерфейс»', await p.$('input[data-qset="oldUi"]'));
   await p.check('input[data-qset="oldUi"]');
   await p.evaluate(() => VTT.go('home'));
   await p.waitForSelector('.home .h-main', { timeout: 5000 }).catch(() => null);
@@ -177,7 +290,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     'старый интерфейс: прежняя главная с блоками «Главное» и «Инструменты», без разделов меню',
     (await p.$('.home .h-main')) && (await p.$('#hTools')) && !(await p.$('.mnu-h')) && (await p.$('#ctabs'))
   );
-  ok('старый интерфейс: кнопки «Меню» нет', !(await p.isVisible('#menuBtn')));
+  ok('старый интерфейс: ни кнопки «Меню», ни полосы разделов', !(await p.isVisible('#menuBtn')) && !(await p.isVisible('#mnuBar')));
   await p.evaluate(() => VTT.go('char', { charId: 'mnu-1', tab: 'sheet' }));
   await p.waitForTimeout(900);
   await blur();
@@ -192,6 +305,102 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.evaluate(() => VTT.Qol.set('oldUi', false));
   await p.waitForSelector('.mnu-h', { timeout: 3000 }).catch(() => null);
   ok('выключение без перезапуска: снова главная-меню и кнопка «Меню»', (await p.$('.mnu-h')) && (await p.isVisible('#menuBtn')));
+  // настройки прежних сборок: флажок oldUi (38b0aa3b) без вида меню и вид 'old' пробной сборки
+  const leg = [];
+  for (const saved of [{ oldUi: true }, { uiMode: 'old' }]) {
+    await p.evaluate(v => api.kvSet('qol', v), saved);
+    await p.reload();
+    await p.waitForTimeout(1000);
+    leg.push(await p.evaluate(() => [VTT.Qol.get('oldUi'), VTT.Qol.get('uiMode'), document.body.classList.contains('old-ui')].join('/')));
+  }
+  ok('сохраненный «Старый интерфейс» прежних сборок остается старым', leg.join(',') === 'true/bar/true,true/bar/true', leg.join(','));
+  await p.evaluate(() => {
+    VTT.Qol.set('oldUi', false);
+    VTT.Qol.set('uiMode', 'tab');
+  });
+
+  // ---------- вид «А»: полоса разделов ----------
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'bar'));
+  await p.evaluate(() => VTT.go('char', { charId: 'mnu-1', tab: 'sheet' }));
+  await p.waitForTimeout(1200);
+  const bs = await p.$$eval('#mnuBar .mnu-bsec', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
+  ok('полоса: 7 разделов в шапке', bs.join(',') === 'Персонаж,Персонажи,Стол,Мир,Компендиум,Инструменты,Сеть', bs.join(','));
+  ok('полоса: кнопки «Меню» и пути нет', !(await p.isVisible('#menuBtn')) && !(await p.isVisible('#crumbs')));
+  ok('полоса: на листе выбран «Персонаж»', await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="hero"][aria-current="page"]'));
+  const bsub = await p.$$eval('.mnu-bsubs .mnu-bsub', l => l.map(x => x.firstChild.textContent));
+  ok(
+    'полоса: подразделы персонажа во второй строке',
+    ['Лист', 'Инвентарь', 'Создание', 'Экспорт'].every(x => bsub.includes(x)),
+    bsub.join(',')
+  );
+  ok(
+    'полоса: выбран подраздел листа (вид «Инвентарь» с прошлого шага)',
+    await p.$('.mnu-bsub.on[data-mnusub="hero|inv"][aria-current="page"]')
+  );
+  ok(
+    'полоса: кнопки экрана во второй строке, вкладки листа спрятаны, «Проверка правил» видна',
+    (await p.$('.mnu-row2 .mnu-bact > #topAct')) &&
+      !(await p.isVisible('#topAct > .tab[data-tab="wizard"]')) &&
+      (await p.isVisible('#topAct [data-act="choices"]'))
+  );
+  const wz = await p.evaluate(() => {
+    const b = document.querySelector('#topAct [data-tab="wizard"] .badge'),
+      m = document.querySelector('.mnu-bsub[data-mnusub="hero|wizard"] .mnu-cnt.bad'),
+      s = document.querySelector('#mnuBar [data-mnuhsec="hero"] .mnu-cnt.bad');
+    return [b ? b.textContent : '', m ? m.textContent : '', s ? s.textContent : ''];
+  });
+  ok('счетчик «Создания» — то же число, что на вкладке листа', wz[0] && wz[0] === wz[1] && wz[1] === wz[2], wz.join(','));
+  const rc = await p.evaluate(async () => [
+    (await api.charList()).length,
+    (document.querySelector('#mnuBar [data-mnuhsec="roster"] .mnu-cnt') || {}).textContent,
+  ]);
+  ok('счетчик «Персонажей» — число персонажей', String(rc[0]) === rc[1], rc.join(','));
+  const sum = await p.$eval('.mnu-bsum', x => x.textContent);
+  ok('полоса: сводка персонажа справа (деньги, нагрузка, очки)', /очки/.test(sum) && /кг/.test(sum), sum);
+  await p.screenshot({ path: path.join(SHOTS, 'bar-1440-dark.png') });
+  await blur();
+  await p.keyboard.press('Tab');
+  await p.waitForSelector('#mainMenu', { timeout: 3000 }).catch(() => null);
+  ok('полоса: меню по Tab работает', await menu());
+  await p.keyboard.press('Escape');
+  await p.click('#mnuBar [data-mnuhsec="table"]');
+  await p.waitForTimeout(1500);
+  ok('полоса: «Стол» открывает стол', (await view()) === 'table' && (await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="table"]')));
+  await p.click('.mnu-bsub[data-mnusub="table|combat"]');
+  await p.waitForTimeout(700);
+  ok('полоса: подраздел «Бой» открывает вкладку «Бой»', await p.$('[data-ttab="combat"].on'));
+  await p.click('#mnuBar [data-mnuhsec="tools"]');
+  await p.waitForTimeout(1000);
+  ok(
+    'полоса: «Инструменты» — главная с плитками раздела',
+    (await view()) === 'home' &&
+      (await p.$('#mmhPane .mnu-tile[data-go2="maps"]')) &&
+      (await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="tools"]'))
+  );
+  await p.evaluate(() => {
+    api.netHostStart = async () => ({});
+    api.netStatus = async () => ({ host: { on: false, players: [] }, client: { on: false } });
+  });
+  await p.click('#mnuBar [data-mnuhsec="net"]');
+  await p.waitForTimeout(800);
+  ok(
+    'полоса: «Сеть» — «Провести игру», подразделы во второй строке',
+    (await view()) === 'net' && (await p.$('.mnu-bsub.on[data-mnusub="net|host"]')) && (await p.$('.net[data-part="host"]'))
+  );
+  await p.click('.mnu-bsub[data-mnusub="net|join"]');
+  await p.waitForTimeout(600);
+  ok('полоса: подраздел «Подключиться» — только панель игрока', await p.$('.net[data-part="join"]'));
+  await p.click('#mnuBar [data-mnuhsec="roster"]');
+  await p.waitForTimeout(400);
+  ok('полоса: «Персонажи» — список на главной', !(await p.$eval('#hRoster', x => x.hidden)));
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
+  await p.waitForTimeout(300);
+  ok(
+    'вид «Б»: полосы нет, кнопки экрана снова в шапке, кнопка «Меню» на месте',
+    !(await p.isVisible('#mnuBar')) &&
+      (await p.$eval('#topAct', x => x.parentNode.classList.contains('top'))) &&
+      (await p.isVisible('#menuBtn'))
+  );
 
   // ---------- игрок ----------
   const pl = await p.evaluate(() => {
@@ -253,8 +462,50 @@ fs.mkdirSync(SHOTS, { recursive: true });
       );
       ok(`390 ${theme}: кнопка закрытия меню`, await q.$('.mnu-x:visible'));
     }
+    await q.keyboard.press('Escape');
+    // вид «А»
+    await q.evaluate(() => VTT.Qol.set('uiMode', 'bar'));
+    await q.waitForTimeout(500);
+    if (!(w === 1440 && theme === 'dark')) await q.screenshot({ path: path.join(SHOTS, `bar-${sfx}.png`) });
+    if (w === 390) {
+      const bn = await q.$$eval('#mnuBnav .mnu-bn', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
+      ok(
+        `390 ${theme}: полоса — 5 кнопок внизу`,
+        bn.join(',') === 'Персонаж,Стол,Мир,Компендиум,Еще' && (await q.isVisible('#mnuBnav')),
+        bn.join(',')
+      );
+      ok(
+        `390 ${theme}: разделов в шапке нет, подразделы прокручиваются`,
+        !(await q.isVisible('#mnuBar')) && (await q.$eval('.mnu-bsubs', x => getComputedStyle(x).overflowX)) === 'auto'
+      );
+      ok(
+        `390 ${theme}: шапка в одну строку и не шире экрана`,
+        await q.evaluate(() => {
+          const t = document.querySelector('#goHome').getBoundingClientRect(),
+            s = document.querySelector('#appTheme').getBoundingClientRect();
+          return Math.abs(t.top - s.top) < 8 && document.documentElement.scrollWidth <= innerWidth + 1;
+        })
+      );
+      await q.click('[data-mnumore]');
+      await q.waitForSelector('#mainMenu');
+      ok(
+        `390 ${theme}: «Еще» открывает меню, в нем «?» справки и «Настройки»`,
+        (await q.isVisible('#mainMenu .mnu-help')) && (await q.isVisible('#mainMenu .mnu-set'))
+      );
+      await q.keyboard.press('Escape');
+    }
+    await q.evaluate(() => VTT.go('home'));
+    await q.waitForTimeout(600);
+    if (w === 390)
+      ok(
+        `390 ${theme}: вид «А» на главной — сетка разделов главной, в шапке разделов нет`,
+        (await q.isVisible('.mnu-h')) && !(await q.$('#mnuBar .mnu-bsec'))
+      );
+    await q.screenshot({ path: path.join(SHOTS, `bar-home-${sfx}.png`) });
+    await q.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
     await q.close();
   };
+  await shoot(1440, 900, 'dark');
   await shoot(1440, 900, 'light');
   await shoot(390, 844, 'dark');
   await shoot(390, 844, 'light');

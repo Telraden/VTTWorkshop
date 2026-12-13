@@ -119,7 +119,7 @@ function hostHtml() {
   const H = st.host,
     P = pref();
   if (!H.on)
-    return HTM`<section class="blk net-card"><h2>${icon('u-table')}Провести игру</h2>
+    return HTM`<section class="blk net-card" data-netpart="host"><h2>${icon('u-table')}Провести игру</h2>
       <p class="muted small">Игроки подключаются к тебе. Персонажи и кампания хранятся у тебя.</p>
       <label class="f">Кампания<select data-netf="campId"><option value="">Все персонажи</option>${camps()
         .map(b => `<option value="${esc(b.id)}"${P.campId === b.id ? ' selected' : ''}>${esc(b.name)}</option>`)
@@ -134,7 +134,7 @@ function hostHtml() {
     camp = H.campId && camps().find(b => b.id === H.campId),
     def = (H.perms && H.perms.def) || {},
     hp = hostParty || { members: [], stash: [] };
-  return HTM`<section class="blk net-card on"><h2>${icon('u-table')}Игра идет${camp ? ': ' + esc(camp.name) : ''}</h2>
+  return HTM`<section class="blk net-card on" data-netpart="host"><h2>${icon('u-table')}Игра идет${camp ? ': ' + esc(camp.name) : ''}</h2>
     <div class="row gap"><button type="button" class="btn" data-net="table">${icon('u-table')}Открыть стол${camp ? ' кампании' : ''}</button>\
     <button type="button" class="btn ghost" data-net="stop">Закончить игру</button></div>
     <p class="muted small">Дай игрокам адрес и пароль. Они подключаются через «Сетевая игра» → «Подключиться к игре».</p>
@@ -153,7 +153,7 @@ function hostHtml() {
     ${(H.lan || []).map(ip => `<div class="net-addr"><code>${esc(ip)}:${H.port}</code>${copyBtn(ip + ':' + H.port)}${invBtn(ip + ':' + H.port)}</div>`).join('') || '<p class="muted small">Сетевых адресов не найдено.</p>'}
     <p class="muted small">Подходит, если вы в одной сети или VPN, либо порт ${H.port} открыт на роутере.</p>
     </section>
-    <section class="blk net-card on"><h2>${icon('u-party')}За столом</h2>
+    <section class="blk net-card on" data-netpart="players"><h2>${icon('u-party')}За столом</h2>
     <h3>Игроки <small class="muted">${(H.players || []).length}</small></h3>
     ${
       (H.players || []).length
@@ -412,7 +412,7 @@ function journalHtml(C) {
           <button type="button" class="btn sm" data-netgive="${esc(id)}">Передать</button>`
         : '<span class="muted small">У тебя нет вещей.</span>'
     }<button type="button" class="btn ghost sm" data-netgto="">Отмена</button></div>`;
-  return HTM`<section class="blk net-card on"><h2>${icon('u-party-overview')}Журнал партии</h2>\
+  return HTM`<section class="blk net-card on" data-netpart="join"><h2>${icon('u-party-overview')}Журнал партии</h2>\
     <div class="net-me"><span>${mine ? esc(mine.name || 'Твой персонаж') : 'Твой персонаж'} — ${inParty ? 'в партии' : 'не в партии'}</span>\
     <button type="button" class="btn ghost sm" data-netreq="${inParty ? 'quit' : 'join'}">${inParty ? 'Выйти из партии' : 'Вступить в партию'}</button></div>
     ${
@@ -450,7 +450,7 @@ function clientHtml() {
   const C = st.client,
     P = pref();
   if (!C.on)
-    return HTM`<section class="blk net-card"><h2>${icon('u-party')}Подключиться к игре</h2>
+    return HTM`<section class="blk net-card" data-netpart="join"><h2>${icon('u-party')}Подключиться к игре</h2>
       <p class="muted small">Ты игрок: введи ссылку или адрес, который дал ведущий, и пароль игры.</p>
       <label class="f">Ссылка или адрес ведущего<input data-netf="url" value="${esc(P.url || '')}" placeholder="https://….trycloudflare.com или 192.168.1.5:30777"></label>
       <div class="grid2"><label class="f">Твое имя<input data-netf="name" value="${esc(P.name || '')}" placeholder="как тебя зовут за столом"></label>\
@@ -461,7 +461,7 @@ function clientHtml() {
     live = C.live,
     perms = C.perms || {},
     off = PERMS.filter(([k]) => !perms[k]).map(x => x[2].charAt(0).toLowerCase() + x[2].slice(1));
-  return HTM`<section class="blk net-card on"><h2>${icon('u-party')}В игре</h2>
+  return HTM`<section class="blk net-card on" data-netpart="join"><h2>${icon('u-party')}В игре</h2>
     <p class="net-state ${live ? 'ok' : 'bad'}">${
       live
         ? 'Связь есть' + (C.unsent ? ' · правки отправляются…' : '')
@@ -509,9 +509,22 @@ function draw() {
   const C = st.client,
     H = st.host,
     cards = H.on ? hostHtml() : C.on ? clientHtml() : hostHtml() + clientHtml();
+  // часть экрана из общего меню (app-menu.js, подразделы «Сети»): «Провести игру», «Подключиться», «Игроки» —
+  // показывается только она (решение автора 13.12.2026); без части и в «Старом интерфейсе» — весь экран, как раньше
+  const S = G$.state,
+    part = S && S.view === 'net' && G$.Qol && !G$.Qol.get('oldUi') ? S.netPart || '' : '',
+    // у выбранной части нет своей панели в нынешнем положении игры — пояснение, что делать
+    miss =
+      part === 'players' && !H.on
+        ? HTM`<section class="blk net-card" data-netpart="players"><h2>${icon('u-party')}Игроки</h2>          <p class="muted small">Здесь будут игроки за столом и их разрешения, когда ты запустишь игру: «Сеть» → «Провести игру».</p></section>`
+        : part === 'join' && H.on
+          ? HTM`<section class="blk net-card" data-netpart="join"><h2>${icon('u-party')}Подключиться к игре</h2>            <p class="muted small">Ты сейчас ведешь свою игру. Чтобы подключиться к игре другого ведущего, сначала закончи свою: «Сеть» → «Провести игру» → «Закончить игру».</p></section>`
+          : part === 'host' && C.on && !H.on
+            ? HTM`<section class="blk net-card" data-netpart="host"><h2>${icon('u-table')}Провести игру</h2>              <p class="muted small">Ты подключен к игре другого ведущего. Чтобы провести свою, сначала отключись: «Сеть» → «Подключиться» → «Отключиться».</p></section>`
+            : '';
   // раскрытые разделы остаются раскрытыми после перерисовки (события сети перерисовывают экран)
   const open = new Set([...root.querySelectorAll('details[open] > summary')].map(x => x.textContent));
-  root.innerHTML = HTM`<div class="net">${cards}
+  root.innerHTML = HTM`<div class="net"${part ? ` data-part="${part}"` : ''}>${cards}${miss}
     <section class="blk net-help"><h3>Как это работает</h3><ul class="small">
       <li>Ведущий выбирает кампанию и запускает игру. Персонажи кампании и партия хранятся у него.</li>
       <li>Игрок подключается по ссылке, выбирает своего персонажа и играет в своем приложении: лист, броски, чат — все как обычно.</li>

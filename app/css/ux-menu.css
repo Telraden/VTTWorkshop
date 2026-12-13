@@ -269,7 +269,11 @@ body[data-mnuc='gold'] {
   color: var(--tx);
 }
 .mnu-sec.on {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--mnu-ac) 24%, transparent), color-mix(in srgb, var(--mnu-ac) 8%, transparent));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mnu-ac) 24%, transparent),
+    color-mix(in srgb, var(--mnu-ac) 8%, transparent)
+  );
   border-color: var(--mnu-ac);
   color: var(--tx);
   box-shadow:
@@ -511,4 +515,321 @@ body[data-mnuc='gold'] {
 /* «Старый интерфейс» (Удобства): без кнопки «Меню» */
 body.old-ui #menuBtn {
   display: none;
+}
+
+/* ---------- счетчики на разделах и подразделах ---------- */
+.mnu-cnt {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--pan3);
+  color: var(--tx);
+  font: 600 10.5px/17px var(--font-ui);
+  letter-spacing: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.mnu-cnt.bad {
+  background: var(--badf);
+  color: var(--mnu-on-bad);
+}
+.mnu-sub.on .mnu-cnt:not(.bad),
+.mnu-bsub.on .mnu-cnt:not(.bad) {
+  background: color-mix(in srgb, var(--mnu-on) 22%, transparent);
+  color: var(--mnu-on);
+}
+.mnu-sec .mnu-cnt,
+.mnu-bsec .mnu-cnt,
+.mnu-bn .mnu-cnt {
+  position: absolute;
+  top: 6px;
+  right: calc(50% - 26px);
+  margin: 0;
+}
+.mnu-sec {
+  position: relative;
+}
+/* ---------- вид «А»: полоса разделов (body.ui-bar, по умолчанию) ---------- */
+.mnu-bsecs,
+.mnu-row2,
+.mnu-bnav {
+  display: none;
+}
+body.ui-bar #menuBtn,
+body.ui-bar #crumbs,
+body.ui-bar #topAct > .tab[data-tab],
+body.ui-bar #topAct > .btn[data-go='home'] {
+  display: none;
+}
+/* строка разделов главной не нужна, пока разделы в шапке; на узком экране она остается (сетка 4 в ряд) */
+@media (min-width: 701px) {
+  body.ui-bar .mnu-h {
+    display: none;
+  }
+}
+body.ui-bar .mnu-bsecs {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-self: stretch;
+  gap: 2px;
+  min-width: 0;
+  margin: -0.45rem 0;
+}
+.mnu-bsec {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 76px;
+  padding: 8px 12px 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--mu);
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s ease-out,
+    border-color 0.15s ease-out;
+}
+.mnu-bsec .i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.5;
+}
+.mnu-bsec:hover {
+  color: var(--tx);
+}
+.mnu-bsec.on {
+  color: var(--tx);
+  border-bottom-color: var(--mnu-ac);
+}
+.mnu-bsec.on .i {
+  color: var(--mnu-acs);
+}
+.mnu-bsec.off {
+  color: var(--mu2);
+  cursor: default;
+}
+.mnu-bsec.off .i {
+  opacity: 0.45;
+}
+.mnu-bsec:focus-visible,
+.mnu-bsub:focus-visible,
+.mnu-bn:focus-visible {
+  outline: 2px solid var(--mnu-acs);
+  outline-offset: -2px;
+}
+body.ui-bar .mnu-row2 {
+  display: flex;
+  flex: 1 1 100%;
+  order: 15;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0 -1rem;
+  padding: 0.4rem 1rem;
+  border-top: 1px solid var(--c-line);
+}
+.mnu-bsubs {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mnu-bsubs::-webkit-scrollbar {
+  display: none;
+}
+.mnu-bsubs[hidden],
+.mnu-bsum[hidden] {
+  display: none;
+}
+.mnu-bsub {
+  flex: none;
+  min-height: 30px;
+  padding: 4px 13px;
+  border-radius: 6px;
+  border: 1px solid var(--ln2);
+  background: color-mix(in srgb, var(--pan) 75%, transparent);
+  color: var(--mu);
+  font: 600 11.5px var(--font-ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mnu-bsub:hover {
+  color: var(--tx);
+  border-color: var(--mnu-ac);
+}
+.mnu-bsub.on {
+  background: var(--mnu-ac);
+  border-color: var(--mnu-ac);
+  color: var(--mnu-on);
+}
+.mnu-bact {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.mnu-bact > #topAct {
+  max-width: 100%;
+  min-width: 0;
+}
+body.ui-bar .top > .brand {
+  flex: none;
+}
+.mnu-bsum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.mnu-bsum .mnu-chip {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.mnu-bsum .mnu-chip .i {
+  width: 15px;
+  height: 15px;
+}
+/* узкий экран: разделы — панелью из 5 кнопок внизу, подразделы прокручиваются, сводка прячется */
+@media (max-width: 700px) {
+  body.ui-bar {
+    --mnu-bn-h: 60px;
+  }
+  /* «Компендиум» — кнопка внизу, справка и настройки — кнопки «?» и «Настройки» в заголовке меню («Еще»): первая строка шапки помещается в одну строку */
+  body.ui-bar .mnu-bsecs,
+  body.ui-bar .mnu-bsum,
+  body.ui-bar #compBtn,
+  body.ui-bar #setBtn,
+  body.ui-bar #helpBtn {
+    display: none;
+  }
+  body.ui-bar .mnu-row2 {
+    margin: 0 -0.6rem;
+    padding: 0.35rem 0.6rem;
+  }
+  body.ui-bar .mnu-bsubs {
+    flex: 1 1 100%;
+  }
+  body.ui-bar .mnu-bsub {
+    min-height: 36px;
+  }
+  body.ui-bar .mnu-bact {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  body.ui-bar .mnu-bact > #topAct {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  body.ui-bar .mnu-bact:empty,
+  body.ui-bar .mnu-bact > #topAct:empty {
+    display: none;
+  }
+  body.ui-bar .mnu-bnav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    min-height: var(--mnu-bn-h);
+    padding: 2px 2px env(safe-area-inset-bottom, 0);
+    background: var(--c-panel-1);
+    border-top: 1px solid var(--c-line);
+  }
+  body.ui-bar #view {
+    padding-bottom: calc(var(--mnu-bn-h) + 16px);
+  }
+  body.ui-bar .tb {
+    height: calc(100vh - var(--top-h, 52px) - var(--mnu-bn-h));
+  }
+}
+.mnu-bn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font: 600 9.5px var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.mnu-bn span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mnu-bn .i {
+  width: 24px;
+  height: 24px;
+}
+.mnu-bn.on {
+  color: var(--mnu-acs);
+}
+/* стол на узком экране: шапка в одну строку с прокруткой вбок (ux-table.css), вкладки панели стола — на самом столе,
+   поэтому строки подразделов здесь нет */
+@media (max-width: 760px) {
+  body.ui-bar.tb-on .mnu-row2 {
+    display: none;
+  }
+}
+/* узкий экран: у меню своя строка с заголовком, «?» (справка вместо кнопки шапки) и «Закрыть» */
+.mnu-head .sp {
+  flex: 1;
+}
+.mnu-head .mnu-x + .mnu-x {
+  margin-left: 4px;
+}
+@media (max-width: 700px) {
+  body.ui-bar .mnu-head {
+    display: flex;
+  }
+}
+/* «Сеть» из общего меню: только выбранная часть экрана сетевой игры (net.js, .net[data-part]) */
+.net[data-part='host'] > .net-card:not([data-netpart='host']),
+.net[data-part='join'] > .net-card:not([data-netpart='join']),
+.net[data-part='players'] > .net-card:not([data-netpart='players']),
+.net[data-part='players'] > .net-help {
+  display: none;
+}
+/* главная нового интерфейса: «Резервная копия» и «Восстановить из копии» — в меню «⋯» (home.js, .h-menu);
+   в строке остаются «Новый персонаж», «Импорт», «Загрузить несколько» и «⋯» (на узком экране в «⋯» уходят и импорты) */
+.home.mnuh .h-acts > #bkMake,
+.home.mnuh .h-acts > #bkLoad {
+  display: none;
+}
+.home.mnuh .h-morew {
+  display: inline-block;
+}
+@media (min-width: 701px) {
+  .home.mnuh .h-menu > [data-hproxy='imp'],
+  .home.mnuh .h-menu > [data-hproxy='impMany'] {
+    display: none;
+  }
 }

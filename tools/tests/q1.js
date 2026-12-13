@@ -24,7 +24,7 @@ require('fs').mkdirSync(O, { recursive: true });
       errs.push('STEP ' + n + ': ' + e.message.split('\n')[0]);
     }
   };
-  await step('lore', () => p.click('[data-mnuhsec="world"]').then(() => p.click('[data-go2="lore"]')));
+  await step('lore', () => p.click('[data-mnuhsec="world"]'));
   await step('nb', () => p.click('[data-lnb="campaign"]'));
   await step('chron', () => p.click('[data-lchron]'));
   await p.waitForTimeout(500);
