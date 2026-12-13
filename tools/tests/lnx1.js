@@ -248,6 +248,52 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
       plPins.join(',') + ' | ' + plTxt.slice(0, 160)
     );
     await pl.close();
+
+    // ---------- 9. путешествие: ночевки, прибытие, транспорт на отрезке ----------
+    await p.evaluate(() => api.charSave({ id: 'tv-a', name: 'Странник', system: 'fom2', data: {} }));
+    await p.evaluate(() => (VTT.Table._dbg().store.camp = ''));
+    await p.click('[data-tui="left"]').catch(() => {});
+    await p.waitForTimeout(300);
+    await p.click('[data-taddp]');
+    await p.waitForTimeout(500);
+    await p.evaluate(() => (document.querySelector('.tv').open = true));
+    const P1 = await p.evaluate(() => {
+      const TS = VTT.Table._dbg().ts,
+        t = TS.sc.tokens.find(q => q.party),
+        c = VTT.Table.kit.cell(),
+        [x, y] = VTT.Table.kit.tc(t);
+      TS.sc.tvMi = 10;
+      TS.sc.tvUnit = 'mi';
+      t.tv.mph = 3;
+      t.tv.dayMax = 8;
+      t.tv.dayH = 0;
+      // 100 миль пешком, затем 200 миль кораблем 4 мили в час круглые сутки
+      t.tv.route = [
+        [x + 10 * c, y],
+        [x + 30 * c, y, 'ship'],
+      ];
+      t.tv.tr = { ship: { mph: 4, h: 24 } };
+      TS.tvHour = 8;
+      return VTT.Table.kit.travel.plan(t, 8);
+    });
+    // пешком 33⅓ ч по 8 ч в день: 4 ночевки, к пристани день 5 в 8:20; дальше 50 ч без ночевок — день 7, 10:20
+    ok(
+      'план пути: ночевки и прибытие с кораблем на втором отрезке',
+      P1.nights.length === 4 && P1.day === 7 && Math.abs(P1.hour - 10.333) < 0.02 && Math.abs(P1.move - 83.333) < 0.02,
+      JSON.stringify({ n: P1.nights.length, day: P1.day, hour: P1.hour, move: P1.move })
+    );
+    await p.evaluate(() => VTT.Table._dbg().panel());
+    await p.waitForTimeout(300);
+    const lt = await p.textContent('[data-tvleft]');
+    ok('строка пути: ночевки и «прибытие: день 7, утром»', /ночевок: 4/.test(lt) && /прибытие: день 7, утром \(около 10 ч\)/.test(lt), lt);
+    if (process.env.LNX_SHOT) await p.screenshot({ path: process.env.LNX_SHOT });
+    const legs = await p.$$eval('[data-tvf^="leg|"]', L => L.map(s => s.value));
+    ok('отрезки маршрута со своим транспортом', legs.join(',') === ',ship' && !!(await p.$('[data-tvf="trm|ship"]')), legs.join(','));
+    // транспорт отрезка меняется в панели
+    await p.selectOption('[data-tvf="leg|0"]', 'horse');
+    await p.waitForTimeout(300);
+    const lt2 = await p.textContent('[data-tvleft]');
+    ok('без скорости транспорта — просьба задать ее', /Задай скорость транспорта «Верхом»/.test(lt2), lt2);
   } catch (e) {
     ok('без исключений', false, e.message);
   }

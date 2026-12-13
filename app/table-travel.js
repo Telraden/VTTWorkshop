@@ -10,8 +10,22 @@ import { TRAVEL } from './travel-rules.js';
 // Скорости и активности — только из правил систем (travel-rules.js, со ссылками на открытые тексты); где их нет — скорость задает ведущий.
 // Данные: t.tv = { members, route: [[x, y]…], pace, mph, acts: { id персонажа: активность }, rate, dayMax, dayH, on };
 // масштаб сцены: sc.tvMi — сколько миль (или км, sc.tvUnit) в одной клетке.
+// Транспорт на отрезке (0.047, по разбору vvd.world): точка маршрута [x, y, вид] — вид транспорта отрезка до нее
+// ('' — как партия, иначе MODES); скорость и часы в день у транспорта задает ведущий (t.tv.tr = { вид: { mph, h } }):
+// в правилах систем скоростей транспорта нет. План пути (plan): ночевки на маршруте, прибытие «день N, часть суток».
 // VTT Workshop © Sardor Isakhodjaev.
 const KM = 1.609344; // миль в километре — перевод единиц, не правило игры
+// виды транспорта отрезка: id, подпись; '' — партия идет сама (скорость по правилам системы)
+const MODES = [
+  ['', 'Как партия'],
+  ['horse', 'Верхом'],
+  ['cart', 'Повозка'],
+  ['ship', 'Корабль'],
+  ['other', 'Другое'],
+];
+const modeRu = m => (MODES.find(x => x[0] === (m || '')) || MODES[0])[1];
+// часть суток по часу: как в прогнозе «день 6, после полудня»
+const partOf = h => (h < 5 ? 'ночью' : h < 12 ? 'утром' : h < 17 ? 'после полудня' : h < 22 ? 'вечером' : 'ночью');
 function makeTravel(T) {
   const tv = t => (t.tv = t.tv || { members: [], route: [], pace: '', mph: 3, acts: {}, rate: 1, dayMax: 0, dayH: 0, on: false });
   // система путешествия: система кампании сцены, иначе первого члена партии
@@ -38,6 +52,60 @@ function makeTravel(T) {
     const v = tv(t);
     return Number(v.dayMax) || dayMaxAuto(t);
   };
+  // транспорт отрезка: скорость (миль в час) и часов в пути за день; '' — партия сама
+  const trOf = (t, m) => (tv(t).tr || {})[m] || {};
+  const legMph = (t, m) => (m ? Number(trOf(t, m).mph) || 0 : speed(t).mph);
+  const legDay = (t, m) => (m && Number(trOf(t, m).h)) || dayMax(t);
+  // план оставшегося пути: где ночевки, сколько часов с привалами, когда прибытие. h0 — час календаря сейчас
+  // (нет календаря — 8 утра). Привал — до 7 утра, как кнопка «Привал до утра»; трудная местность не учитывается
+  function plan(t, h0 = TS.tvHour ?? 8) {
+    const v = tv(t),
+      c = T.cell(),
+      mi1 = cellMi(),
+      out = { nights: [], hours: 0, move: 0, bad: '' };
+    if (!v.route.length || !mi1) return out;
+    let [x, y] = T.tc(t),
+      dayH = Number(v.dayH) || 0,
+      el = 0;
+    for (const [a, b, m] of v.route) {
+      const mph = legMph(t, m || ''),
+        cap = legDay(t, m || '');
+      if (!mph) {
+        out.bad = m || 'party';
+        break;
+      }
+      let left = (Math.hypot(a - x, b - y) / c) * mi1;
+      for (let guard = 0; left > 1e-9 && guard < 400; guard++) {
+        const room = cap - dayH;
+        if (room <= 1e-9) {
+          // круглые сутки в пути (корабль со сменой команды): без ночевки
+          if (cap >= 24) {
+            dayH = 0;
+            continue;
+          }
+          const clock = (((h0 + el) % 24) + 24) % 24;
+          out.nights.push([x, y]);
+          el += clock < 7 ? 7 - clock : 24 - clock + 7;
+          dayH = 0;
+          continue;
+        }
+        const h = Math.min(room, left / mph),
+          f = Math.min(1, (h * mph) / left);
+        x += (a - x) * f;
+        y += (b - y) * f;
+        left -= h * mph;
+        dayH += h;
+        el += h;
+        out.move += h;
+      }
+      x = a;
+      y = b;
+    }
+    out.hours = el;
+    out.day = Math.floor((h0 + el) / 24) + 1;
+    out.hour = (((h0 + el) % 24) + 24) % 24;
+    return out;
+  }
   // предельный темп по местности (D&D: таблица Travel Terrain, хорошая дорога — на ступень выше)
   const STEP = ['slow', 'normal', 'fast'];
   function paceCap(R, v) {
@@ -154,6 +222,9 @@ function makeTravel(T) {
     t1.stamp = Date.now();
     for (const k of calKeys()) await api.kvSet(k, t1);
     TS.tvDate = Campaign.dateAt(K, t1);
+    TS.tvHour = Number(t1.h ?? 8);
+    TS.tvT0 = t1;
+    TS.tvK = K;
     if (G$.Table && T.syncSun) T.syncSun();
   }
   // шаг очереди записей календаря: сбой одного шага не останавливает очередь; вызвавший получает промис своего шага
@@ -191,6 +262,9 @@ function makeTravel(T) {
     const K = await calK(),
       t0 = await readCal();
     TS.tvDate = t0 ? Campaign.dateAt(K, t0) : '';
+    TS.tvHour = t0 ? Number(t0.h ?? 8) : null;
+    TS.tvT0 = t0 || null;
+    TS.tvK = K;
   };
   // ---------- движение ----------
   let timer = 0,
@@ -248,14 +322,30 @@ function makeTravel(T) {
     for (const t of TS.sc.tokens) {
       const v = t.party && t.tv;
       if (!v || !v.on) continue;
+      if (!v.route.length) return stop(t, 'Партия на месте: маршрут пройден');
       const R = rulesOf(t),
         sp = speed(t),
-        left = dayMax(t) - (Number(v.dayH) || 0);
-      if (!v.route.length) return stop(t, 'Партия на месте: маршрут пройден');
+        md = v.route[0][2] || '',
+        mph = legMph(t, md),
+        left = legDay(t, md) - (Number(v.dayH) || 0);
+      // круглые сутки в пути: новый счет часов без привала
+      if (left <= 0 && legDay(t, md) >= 24) {
+        v.dayH = 0;
+        continue;
+      }
       if (left <= 0) return stop(t, 'Дневной переход окончен — привал. «Привал до утра» сдвинет время до утра');
-      if (!sp.mph || !cellMi()) return stop(t, !cellMi() ? 'Задай масштаб карты: сколько миль в клетке' : 'Скорость партии не задана');
+      if (!mph || !cellMi())
+        return stop(
+          t,
+          !cellMi()
+            ? 'Задай масштаб карты: сколько миль в клетке'
+            : md
+              ? `Задай скорость транспорта «${modeRu(md)}»`
+              : 'Скорость партии не задана'
+        );
+      // корабль идет по воде: трудная местность суши его не замедляет
       const hrs = Math.min(left, 0.1 * (Number(v.rate) || 1)),
-        mi = sp.mph * roughMul(t, R) * hrs;
+        mi = mph * (md === 'ship' ? 1 : roughMul(t, R)) * hrs;
       moveBy(t, (mi / cellMi()) * T.cell());
       const was = Number(v.dayH) || 0;
       v.dayH = was + hrs;
@@ -289,7 +379,8 @@ function makeTravel(T) {
     const v = tv(t);
     if (!v.route.length) return toast('Сначала проложи маршрут: «Проложить маршрут» и щелчки по карте', 'bad');
     if (!cellMi()) return toast('Задай масштаб карты: сколько миль в одной клетке', 'bad');
-    if (!speed(t).mph) return toast('Скорость партии не задана', 'bad');
+    const md = v.route[0][2] || '';
+    if (!legMph(t, md)) return toast(md ? `Задай скорость транспорта «${modeRu(md)}»` : 'Скорость партии не задана', 'bad');
     v.on = true;
     if (!timer) timer = setInterval(tick, 100);
     T.panel();
@@ -340,7 +431,7 @@ function makeTravel(T) {
       return true;
     }
     if (e.button !== 0) return false;
-    tv(t).route.push([x, y]);
+    tv(t).route.push(TS.tvMode ? [x, y, TS.tvMode] : [x, y]);
     T.save();
     T.panel();
     T.draw();
@@ -398,6 +489,27 @@ function makeTravel(T) {
         g.arc(a, b, 5 / TS.view.s, 0, 7);
         g.fill();
       }
+      // ночевки по плану: палатка и номер ночи
+      const z = 1 / TS.view.s,
+        P = plan(t);
+      P.nights.forEach(([a, b], i) => {
+        g.beginPath();
+        g.moveTo(a, b - 11 * z);
+        g.lineTo(a + 10 * z, b + 6 * z);
+        g.lineTo(a - 10 * z, b + 6 * z);
+        g.closePath();
+        g.fillStyle = '#e6f3f7';
+        g.strokeStyle = '#0d1a20';
+        g.lineWidth = 2 * z;
+        g.fill();
+        g.stroke();
+        g.font = `600 ${12 * z}px Roboto, "Segoe UI", sans-serif`;
+        g.textAlign = 'center';
+        g.lineWidth = 3 * z;
+        g.strokeStyle = 'rgba(13, 26, 32, .85)';
+        g.strokeText('ночь ' + (i + 1), a, b + 20 * z);
+        g.fillText('ночь ' + (i + 1), a, b + 20 * z);
+      });
       g.restore();
     }
   }
@@ -406,12 +518,19 @@ function makeTravel(T) {
   // строки «осталось» и «время» — простым текстом: во время пути они меняются на месте (paint), без пересборки панели
   function leftText(t) {
     const v = tv(t),
-      sp = speed(t),
-      mi = routeMi(t),
-      h = sp.mph ? mi / sp.mph : 0;
+      mi = routeMi(t);
     if (TS.tvRoute === t.id) return 'Щелкай по карте — точки маршрута. Backspace — убрать последнюю, Enter или правая кнопка — готово.';
     if (!v.route.length) return 'Маршрута нет.';
-    return `Осталось ${numRu(toUnit(mi), 1)} ${unitRu()}${h ? ` · в пути ${fmtH(h)} · дней пути: ${Math.ceil(h / dayMax(t))}` : ''}`;
+    const P = plan(t);
+    if (P.bad)
+      return `Осталось ${numRu(toUnit(mi), 1)} ${unitRu()}. ${P.bad === 'party' ? 'Скорость партии не задана' : `Задай скорость транспорта «${modeRu(P.bad)}»`}, чтобы посчитать прибытие.`;
+    return `Осталось ${numRu(toUnit(mi), 1)} ${unitRu()} · в движении ${numRu(P.move, 1)} ч · ночевок: ${P.nights.length} · ${arrText(P)}`;
+  }
+  // прибытие: «день 3, после полудня (около 14 ч)», с датой календаря кампании, если он есть
+  function arrText(P) {
+    const hh = Math.floor(P.hour + 1e-6),
+      cal = TS.store.camp && TS.tvT0 && TS.tvK ? Campaign.dateAt(TS.tvK, Campaign.plusHours(TS.tvK, TS.tvT0, Math.round(P.hours))) : '';
+    return `прибытие: день ${P.day}, ${partOf(P.hour)} (около ${hh} ч)${cal ? ' — ' + cal : TS.store.camp ? '' : ', если выйти в 8 утра'}`;
   }
   function timeText(t) {
     const v = tv(t);
@@ -511,7 +630,10 @@ function makeTravel(T) {
         TS.tvRoute === t.id
           ? `<button type="button" class="btn sm" data-tv="end">${icon('check')}Готово</button>`
           : `<button type="button" class="btn ghost sm" data-tv="route">${icon('u-hex-path')}Проложить маршрут</button>`
-      }${v.route.length ? `<button type="button" class="btn ghost sm" data-tv="clear">Очистить</button>` : ''}</div>\
+      }${v.route.length ? `<button type="button" class="btn ghost sm" data-tv="clear">Очистить</button>` : ''}\
+      <label class="f small" title="Каким транспортом идут новые отрезки маршрута">Новые отрезки<select data-tvf="mode">${MODES.map(
+        ([k, n]) => `<option value="${k}"${(TS.tvMode || '') === k ? ' selected' : ''}>${esc(n)}</option>`
+      ).join('')}</select></label></div>${legsHTML(t)}\
       <p class="muted small" data-tvleft="1">${esc(leftText(t))}</p>\
       <h4>Время</h4><div class="row gap">${
         v.on
@@ -524,6 +646,36 @@ function makeTravel(T) {
         )}</select><button type="button" class="btn ghost sm" data-tv="camp" title="Время до утра, дневной переход заново">Привал до утра</button></div>\
       <p class="small" data-tvtime="1">${esc(timeText(t))}</p>\
       <p class="muted small">Чтобы вкинуть встречу, нажми «Стоп»: время встанет, токен останется на месте.</p></div></details>`;
+  }
+  // отрезки маршрута с транспортом и скорости транспорта (их задает ведущий)
+  function legsHTML(t) {
+    const v = tv(t);
+    if (!v.route.length) return '';
+    const c = T.cell(),
+      mi1 = cellMi();
+    let [x, y] = T.tc(t);
+    const rows = v.route.map(([a, b, m], i) => {
+      const mi = (Math.hypot(a - x, b - y) / c) * mi1;
+      x = a;
+      y = b;
+      return HTM`<li><span>${i + 1}.${mi1 ? ' ' + numRu(toUnit(mi), 1) + ' ' + unitRu() : ''}</span><select data-tvf="leg|${i}" aria-label="Транспорт на отрезке ${i + 1}">${MODES.map(
+        ([k, n]) => `<option value="${k}"${(m || '') === k ? ' selected' : ''}>${esc(n)}</option>`
+      ).join('')}</select></li>`;
+    });
+    const used = [...new Set(v.route.map(r => r[2] || '').filter(Boolean))];
+    return HTM`<details class="tv-legs"${v.route.length <= 6 ? ' open' : ''}><summary class="small">Отрезки маршрута: ${v.route.length}</summary><ul class="tv-m">${rows.join('')}</ul></details>${
+      used.length
+        ? HTM`<div class="tv-tr small">${used
+            .map(
+              m =>
+                HTM`<div class="grid2"><label class="f">${esc(modeRu(m))}, миль/ч<input type="number" min="0" step="0.5" data-tvf="trm|${m}" value="${trOf(t, m).mph ?? ''}" placeholder="сколько"></label>\
+                  <label class="f">часов в день<input type="number" min="1" max="24" data-tvf="trh|${m}" value="${trOf(t, m).h ?? ''}" placeholder="${numRu(dayMax(t), 1)}"></label></div>`
+            )
+            .join(
+              ''
+            )}<p class="muted small">Скорость транспорта задает ведущий: в правилах системы ее нет. Корабль идет по воде, трудная местность суши его не замедляет.</p></div>`
+        : ''
+    }`;
   }
   // персонажи кампании для «В партию»
   async function loadList(t) {
@@ -582,9 +734,21 @@ function makeTravel(T) {
     if (k === 'day') v.dayMax = el.value === '' ? 0 : Math.max(1, Math.min(24, Number(el.value) || 0));
     if (k === 'rate') v.rate = Number(el.value) || 1;
     if (k === 'act') (v.acts = v.acts || {})[id] = el.value;
+    const okMode = x => MODES.some(m => m[0] === x);
+    if (k === 'mode' && okMode(el.value)) TS.tvMode = el.value;
+    if (k === 'leg' && okMode(el.value) && v.route[Number(id)]) {
+      const r = v.route[Number(id)];
+      v.route[Number(id)] = el.value ? [r[0], r[1], el.value] : [r[0], r[1]];
+    }
+    if ((k === 'trm' || k === 'trh') && MODES.some(m => m[0] === id && id)) {
+      const o = ((v.tr = v.tr || {})[id] = v.tr[id] || {}),
+        n = el.value === '' ? null : Math.max(0, Number(el.value) || 0);
+      if (k === 'trm') n == null ? delete o.mph : (o.mph = n);
+      else n == null ? delete o.h : (o.h = Math.max(1, Math.min(24, n)));
+    }
     T.save();
     if (fin || el.tagName === 'SELECT') T.panel();
   }
-  return { html, click, field, down, key, drawRoutes, speed, routeMi, endRoute, addHours, calEdit, readCal, firstCal, calK };
+  return { html, click, field, down, key, drawRoutes, speed, routeMi, plan, endRoute, addHours, calEdit, readCal, firstCal, calK };
 }
 export { makeTravel };
