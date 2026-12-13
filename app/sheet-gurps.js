@@ -283,6 +283,8 @@ const GSheet = (() => {
     if (!['s', 'm', 'l'].includes(v.fs)) v.fs = 'm';
     v.cols = Math.min(3, Math.max(1, Number(v.cols) || 1));
     if (v.tab && !v.tab.startsWith('auto:') && !(D.invTabs || []).includes(v.tab)) v.tab = '';
+    // прежнее имя автовкладки (до 0.047a)
+    if (v.tab === 'auto:Зелья') v.tab = 'auto:Зелья и эликсиры';
     v.tab = v.tab || '';
     if (!Array.isArray(v.closed)) v.closed = [];
     return v;
@@ -300,7 +302,8 @@ const GSheet = (() => {
     if (/money|деньги|монет|coin/i.test(t + ' ' + n)) out.push('Деньги');
     // «med» только целым словом-началом (medical, medicine): не Medium Shield и не Medieval Coins (аудит 4)
     if (/\bmedic|медицин|мед обор|аптечк|first aid|перевяз|bandage/i.test(t + ' ' + n)) out.push('Медицина');
-    if (!W && /\b(potion|elixir|ointment|powder|pastille)\b|зель|эликсир|мазь|порош|снадоб/i.test(t + ' ' + n)) out.push('Зелья');
+    if (!W && /\b(potion|elixir|ointment|powder|pastille)\b|зель|эликсир|мазь|порош|снадоб/i.test(t + ' ' + n))
+      out.push('Зелья и эликсиры');
     // без вида — «Прочее», чтобы ни одна вещь не пропадала из вкладок
     if (!out.length) out.push('Прочее');
     return out;
@@ -308,7 +311,7 @@ const GSheet = (() => {
   const invCats = L => {
     const m = new Map();
     L.forEach(e => invCatOf(e).forEach(k => m.set(k, (m.get(k) || 0) + 1)));
-    return ['Оружие', 'Броня', 'Боеприпасы', 'Обвесы', 'Медицина', 'Зелья', 'Деньги', 'Прочее']
+    return ['Оружие', 'Броня', 'Боеприпасы', 'Обвесы', 'Медицина', 'Зелья и эликсиры', 'Деньги', 'Прочее']
       .filter(k => m.has(k))
       .map(k => [k, m.get(k)]);
   };

@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   };
   for (const [sys, item, cat] of [
     ['gurps4', 'Assault Rifle, 5.56mm', 'Missile Weapon'],
-    ['dnd2024', 'Longbow', 'ranged-weapons'],
+    ['dnd2024', 'Longbow', 'Оружие / Воинское дальнего боя'], // разделы деревом (аудит 4, п. 27)
     ['pf2e', 'Chain Mail', 'armor'],
   ]) {
     await step('home', () => p.click('#goHome'));

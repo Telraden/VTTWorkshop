@@ -1234,6 +1234,39 @@ DND.take = (S, c, e) => {
   }
   return true;
 };
+// Раздел вещи D&D для компендиума: из меток SRD (weapons, martial-weapons, melee-weapons, martial-melee-weapons…) —
+// один путь «Раздел / Подраздел» без повторов; сами метки остаются в данных (по ним владение оружием и доспехом).
+const CAT_TREE = [
+  ['shields', 'Доспехи', 'Щиты'],
+  ['light-armor', 'Доспехи', 'Легкие'],
+  ['medium-armor', 'Доспехи', 'Средние'],
+  ['heavy-armor', 'Доспехи', 'Тяжелые'],
+  ['simple-melee-weapons', 'Оружие', 'Простое ближнего боя'],
+  ['simple-ranged-weapons', 'Оружие', 'Простое дальнего боя'],
+  ['martial-melee-weapons', 'Оружие', 'Воинское ближнего боя'],
+  ['martial-ranged-weapons', 'Оружие', 'Воинское дальнего боя'],
+  ['ammunition', 'Боеприпасы', ''],
+  ['artisans-tools', 'Инструменты', 'Ремесленные'],
+  ['musical-instruments', 'Инструменты', 'Музыкальные'],
+  ['gaming-sets', 'Инструменты', 'Игровые наборы'],
+  ['other-tools', 'Инструменты', 'Прочие'],
+  ['arcane-foci', 'Снаряжение', 'Магические фокусировки'],
+  ['druidic-foci', 'Снаряжение', 'Фокусировки друидов'],
+  ['holy-symbols', 'Снаряжение', 'Священные символы'],
+  ['equipment-packs', 'Снаряжение', 'Наборы'],
+  ['weapons', 'Оружие', ''],
+  ['armor', 'Доспехи', ''],
+  ['tools', 'Инструменты', ''],
+  ['adventuring-gear', 'Снаряжение', 'Прочее'],
+];
+// разделы SRD по-русски — словарь компендиума (rules.js, CATRU); без него — как есть
+const catRuOf = c => (G$.Rules && G$.Rules.catRu ? G$.Rules.catRu(c) : c);
+DND.catPath = cats => {
+  const C = cats || [],
+    r = CAT_TREE.find(([k]) => C.includes(k));
+  if (!r) return C.length ? ['Снаряжение', 'Снаряжение / Прочее'] : [];
+  return r[2] ? [r[1], `${r[1]} / ${r[2]}`] : [r[1]];
+};
 DND.book = S => {
   const L = S.lib || {},
     o = [],
@@ -1276,11 +1309,12 @@ DND.book = S => {
       id: t.id,
       ref: 'dnd/' + t.id,
       type: 'item',
-      cats: t.cats || [],
+      // раздел и подраздел без повторов (аудит 4, п. 27): «Оружие» и «Оружие / Воинское ближнего боя» вместо четырех меток
+      cats: DND.catPath(t.cats),
       name: t.name,
       sub: [t.cost, t.dmg ? `${t.dmg} ${DND.dmgRu(t.dt)}`.trim() : '', t.ac ? 'КД ' + t.ac.base : ''].filter(Boolean).join(' · '),
       props: [
-        ['Категория', (t.cats || []).join(' | ')],
+        ['Категория', DND.catPath(t.cats).slice(-1)[0] || ''],
         ['Цена', t.cost || ''],
         ['Вес', t.wt ? t.wt + ' фнт.' : ''],
         [
@@ -1309,12 +1343,13 @@ DND.book = S => {
       id: t.id,
       ref: 'dnd/' + t.id,
       type: 'item',
-      cats: t.cat ? [t.cat] : [],
+      // магические — своей веткой: «Магические предметы / Доспехи» не сливается с обычными «Доспехами» (аудит 4, п. 27)
+      cats: ['Магические предметы', ...(t.cat ? [`Магические предметы / ${catRuOf(t.cat)}`] : [])],
       name: DND.ruOf(S, 'magic', t) || t.name,
       alt: DND.ruOf(S, 'magic', t) ? t.name : '',
       sub: [t.rarity, t.attune ? 'настройка' : ''].filter(Boolean).join(' · '),
       props: [
-        ['Категория', t.cat || ''],
+        ['Категория', t.cat ? catRuOf(t.cat) : ''],
         ['Редкость', t.rarity || ''],
         ['Настройка', t.attune ? 'требуется' : 'не нужна'],
       ],

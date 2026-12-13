@@ -1,3 +1,4 @@
+import { G$ } from './reg.js';
 import { GURPS4 } from './engine-gurps.js';
 import { COL_RU, resRu, sclRu, spRu } from './spell-cols.js';
 // Компендиум GURPS: записи библиотеки (черты, навыки, заклинания, предметы, расы и классы сеттинга) для поиска и карточек
@@ -74,9 +75,13 @@ const skShow = (S, w) => {
   return (n && GURPS4.ruName && GURPS4.ruName(S, 's', n)) || n;
 };
 // карточка предмета: свойства и таблицы оружия и СП; для вещи с качеством считается по готовой записи (цена, вес, урон, СП — с качеством)
+// категории GCS по-русски (аудит 4, п. 18): «Advantage | Physical» → «Преимущества, Физические»; без перевода — как есть
+const catsRu = L => (L || []).map(x => (G$.Rules && G$.Rules.catRu ? G$.Rules.catRu(x) : x)).join(', ');
 const itemView = (S, t) => ({
   props: [
-    ['Категория', (t.tags || []).filter(x => !/AmmoType:|^Money/.test(x)).join(' | ')],
+    ['Категория', catsRu((t.tags || []).filter(x => !/AmmoType:|^Money/.test(x)))],
+    // зелье Алхимии и его рецепт-техника (GURPS Magic, gurps-lib.js)
+    ['Рецепт', t.recipe ? `техника Алхимии «${(GURPS4.ruName && GURPS4.ruName(S, 's', t.recipe)) || t.recipe}»` : ''],
     ['Цена', GURPS4.pf(S, t)],
     ['Вес', t.weight && t.weight !== '0' ? GURPS4.wf(S, null, t.weight) : ''],
     ['Технологический уровень', t.tl || ''],
@@ -173,7 +178,7 @@ function bookMake(S) {
         ['Вид', GURPS4.kindName(t)],
         ['Цена', GURPS4.traitCost(t) + ' оч.' + (t.points_per_level ? ' за уровень' : '')],
         ['Самоконтроль', t.cr ? String(t.cr) : ''],
-        ['Категория', (t.tags || []).join(' | ')],
+        ['Категория', catsRu(t.tags)],
         ['Книга', GURPS4.refText(t.reference)],
       ],
       tables: [
@@ -213,6 +218,7 @@ function bookMake(S) {
       props: [
         ['Сложность', t.tech ? '' : GURPS4.diffText(t.difficulty)],
         ['Техника от', t.tech ? ((t.default || {}).name || '') + ' ' + ((t.default || {}).modifier || '') : ''],
+        ['Изготавливает', t.makes ? `«${(GURPS4.ruName && GURPS4.ruName(S, 'e', t.makes)) || t.makes}» (снаряжение)` : ''],
         [
           'Умолчания',
           (t.defaults || [])
@@ -223,7 +229,7 @@ function bookMake(S) {
             )
             .join(', '),
         ],
-        ['Категория', (t.tags || []).join(' | ')],
+        ['Категория', catsRu(t.tags)],
         ['Книга', GURPS4.refText(t.reference)],
       ],
       text: GURPS4.descOf(S, t),

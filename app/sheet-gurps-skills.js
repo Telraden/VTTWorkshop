@@ -80,7 +80,10 @@ function makeGSkills(X) {
   const blkTechniques = it => {
     if (!X.blank && ((it && it.p) || {}).hideEmpty && !(X.D.skills || []).some(s => s.tech)) return '';
     const c = X.blank ? null : X.calc(),
-      L = X.blank ? [] : (X.D.skills || []).filter(s => s.tech);
+      // по алфавиту, как навыки (аудит 4, п. 30); номер записи для кнопок — по-прежнему indexOf в D.skills
+      L = X.blank
+        ? []
+        : (X.D.skills || []).filter(s => s.tech).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ru'));
     return HTM`<section class="blk g-tech${!X.blank && !L.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
       X.blank
         ? Array.from(

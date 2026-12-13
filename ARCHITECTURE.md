@@ -141,7 +141,7 @@
 | `gurps-view.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-gcs.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-rules.js` | `util.js`, `engine-gurps.js` | — |
-| `gurps-book.js` | `spell-cols.js`, `engine-gurps.js` | — |
+| `gurps-book.js` | `spell-cols.js`, `engine-gurps.js` | `rules.js` |
 | `gurps-combat.js` | `util.js`, `engine-gurps.js` | `conds.js`, `table.js`, `systems.js` |
 | `gurps-units.js` | `util.js`, `sys-ui.js`, `engine-gurps.js` | — |
 | `gurps-grade.js` | `util.js`, `engine-gurps.js` | — |
@@ -730,3 +730,15 @@
 - Корзина ведущего: удаленная записка (запрос игрока `del`, «Удалить» в окне записки, удаление страницы-записки в «Лоре») уходит в `B.notesTrash` (книга кампании, до 200 записей, у записи `del = { at, by }`). Рассылка берет только `B.pages`, поэтому корзина игрокам не уходит. «Корзина (N)» на вкладке «Журналы» у ведущего: «Вернуть» (`PNotes.restore`: прежние права и текст, `rev` + 1, журнал-родитель — если он еще есть) и «Удалить насовсем».
 - Прежний виджет «Журнал» листа (`sheet-widgets.js`, блок `fom2.journal` своих макетов) — тот же редактор, что журнал игрока: `Campaign.jEd`, сохраняет `Campaign.onInput` (`html`, `text`, `tx`).
 - Стол: вкладка «Журналы» (`table-side.js`) — у ведущего прежние записи кампании и раздел «Записки партии»; у сетевого игрока — только записки (`NETP_TABS`). Окно записки `.qwin.pn-win`, окно прав `.mdl.pn-own`; у ведущего «В лор кампании» делает записку обычной страницей.
+
+## Доделка аудита 4 (13.12.2026)
+
+- Признаки систем: синхронный список систем `SysMeta` в `sys-ui.js` (приходит из `api.sysList` при запуске, `Sys.boot()` в `app.js`; до прихода — `Sys.peek`). Помощники: `gurpsy(id)` — система на движке GURPS, `capOf(id, k)` и `chCap(ch, k)` — признак из `system.json` → `caps`, `sysWith(k)`, `gurpsSystems()`, `sysOfLore(std)`. Лор системы — `lore` и `loreRef` в `system.json`. Сравнения `=== 'avpp'` и `['gurps4','avpp'].includes(…)` в коде больше не пишем.
+- Главный процесс по частям: `main.js` + `main-backup.js` (копии), `main-books.js` (книги GURPS), `main-update.js` (обновление), `main-icons.js` (значки), `main-packs.js` (`asset:json`, пакеты). Сеть: `net-main.js` + `net-wire.js` (сжатие, счетчики), `net-tunnel.js`, `net-client.js`, `net-table.js`. Резка — `tools/split-inner-cjs.js` (фабрика `make<Имя>(X)`, как `split-inner.js`). Оба резчика отказываются резать кусок, где есть своя переменная `X`.
+- Движок GURPS по частям: `engine-gurps.js` (расчеты) + `gurps-lib.js` (`makeLib`: загрузка библиотеки, поправки, связь зелий Алхимии с рецептами — у зелья `recipe`, у техники `makes`), `gurps-art.js` (`makeArt`: значки и арты записей), `gurps-names.js` (чистые словари: типы урона `DMG_RU`, коды урона в тексте, режимы атаки, пол, служебные метки `svcTag`; движок отдает их же через `Object.assign`).
+- Лист GURPS по частям: `sheet-gurps.js` + `sheet-gurps-skills.js` (навыки и техники), `sheet-gurps-magic.js` (заклинания), `sheet-gurps-defense.js` (защиты и атаки), `sheet-gurps-equip.js` (снаряжение, автовкладки, кукла брони).
+- Список модулей `index.html` собирает `tools/modules.js` (`npm run modules`): по импортам, прежний порядок сохраняется, новый модуль — перед первым, кто его импортирует. `deps` сверяет список.
+- Символы Картографа — `app/assets/mapmaker/sprites.json` (`{ id: [название, раздел, тело SVG] }`), грузятся при подключении `mapmaker.js` (ожидание на уровне модуля); пишет их `tools/icon-open.js`.
+- Стили ревизий 0.039 и 0.043 разложены по экранам: `ux-common.css` (общее, окна, ползунки, раскраски, доступность), `ux-roll.css` (броски и чат), `ux-sheet.css` (лист всех систем), `ux-sheet-gurps.css`, `ux-sheet-dnd-pf2.css`, `ux-table.css` (стол, трекер, Картограф, журнал мира), `ux-net.css`, `ux-screens.css` (главная, «Создание», компендиум, экспорт, тур). Проверка перекладки — `tools/tests/css-same.js` (вычисленные стили всех элементов 24 экранов до и после).
+- Категории D&D: `DND.catPath(cats)` — раздел и подраздел («Оружие / Воинское ближнего боя») для компендиума; метки SRD в данных остаются (по ним владение).
+- Чистые расчеты без браузера: `tools/tests/calc-node.js` (`npm run calc`).

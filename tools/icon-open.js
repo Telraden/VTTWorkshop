@@ -3,7 +3,7 @@
 // Скрипт перерисовывает выбранные значки в стиле приложения (полупрозрачная заливка + контур) и раскладывает по местам:
 // - файлы значков GURPS, D&D, PF2e, FoM2, АвПП (те же имена, что были);
 // - свои значки навыков и черт GURPS (раньше был только значок категории) — в icons/items, ссылки в lib/icons.json;
-// - символы Картографа — тела SPR в app/mapmaker.js.
+// - символы Картографа — тела в app/assets/mapmaker/sprites.json.
 // Запуск: node tools/icon-open.js. VTT Workshop © Sardor Isakhodjaev.
 const fs = require('fs'),
   path = require('path');
@@ -68,24 +68,21 @@ for (const [folder, m] of Object.entries(MAP)) {
 }
 // символы Картографа: viewBox 0 0 100 100, заливка var(--mm2), контур currentColor
 if (MAP.mapmaker) {
-  const p = path.join(APP, 'mapmaker.js');
-  let t = fs.readFileSync(p, 'utf8');
-  const start = t.indexOf('const SPR = {'),
-    end = t.indexOf('\n  };', start);
-  let s = t.slice(start, end),
-    n = 0;
+  // символы лежат в app/assets/mapmaker/sprites.json: { id: [название, раздел, тело] } (до 0.047a — в самом mapmaker.js)
+  const p = path.join(APP, 'assets', 'mapmaker', 'sprites.json');
+  const SPR = JSON.parse(fs.readFileSync(p, 'utf8'));
+  let n = 0;
   for (const [id, name] of Object.entries(MAP.mapmaker)) {
     const b = body(name),
       svg =
         `<g transform="scale(.1953125)"><g fill="var(--mm2)">${b}</g>` +
         `<g fill="none" stroke="currentColor" stroke-width="16" stroke-linejoin="round">${b}</g></g>`;
-    const re = new RegExp(`(\\n    ${id}: \\[\\s*'[^']*',\\s*'[^']*',\\s*)'[^']*'`);
-    if (!re.test(s)) throw new Error('нет символа Картографа ' + id);
-    s = s.replace(re, (all, head) => head + `'${svg}'`);
+    if (!SPR[id]) throw new Error('нет символа Картографа ' + id);
+    SPR[id][2] = svg;
     used[name] = 1;
     n++;
   }
-  fs.writeFileSync(p, t.slice(0, start) + s + t.slice(end));
+  fs.writeFileSync(p, JSON.stringify(SPR, null, 1) + '\n');
   console.log(`Картограф: символов ${n}`);
 }
 console.log(`файлов значков ${files}; разных значков game-icons ${Object.keys(used).length}`);

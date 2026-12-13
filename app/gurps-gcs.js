@@ -254,7 +254,7 @@ async function toGCS(S, c) {
         id: (r && r.id) || gid('t'),
         ...nameOut(t.en && !t.ru && !r ? { ...t, name: t.en } : t),
         reference: t.reference || '',
-        tags: (t.tags || []).filter(g => !/^Раса: /.test(g)),
+        tags: (t.tags || []).filter(g => !GURPS4.svcTag(g)),
         base_points: t.base_points || (r && r.base_points != null ? 0 : undefined),
         points_per_level: t.points_per_level || undefined,
         levels: lvl ? lv(t) : undefined,

@@ -299,7 +299,7 @@ export const P = {
       ).join('')}\
         </tbody>\
         </table>`;
-    const l = (C.items || []).filter(i => cat === 'all' || (i.cat || 'Прочее') === cat);
+    const l = (C.items || []).filter(i => cat === 'all' || (CATS.includes(i.cat) ? i.cat : 'Прочее') === cat);
     return `<div class="list">${l.map(itemCard).join('') || '<p class="muted">Предметов пока нет. Добавь их во вкладке «Создание».</p>'}</div>`;
   },
 };
@@ -442,7 +442,7 @@ export const B = {
     blank
       ? `<section class="blk"><h2>Инвентарь</h2>${P.items('all', 12)}</section>`
       : `<section class="blk"><h2>Инвентарь</h2>${CATS.map(cat => {
-          const l = (C.items || []).filter(i => (i.cat || 'Прочее') === cat);
+          const l = (C.items || []).filter(i => (CATS.includes(i.cat) ? i.cat : 'Прочее') === cat);
           if (!l.length) return '';
           return `<h3 class="lvl">${cat}</h3><div class="list">${l.map(itemCard).join('')}</div>`;
         }).join('')}<button type="button" class="btn" data-add="item">Добавить предмет</button></section>`,

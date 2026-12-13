@@ -77,6 +77,22 @@ function makeLib(X) {
     L.spells = spFix(L.spells);
     // у всех техник — метка Technique (у кинематографических, шуточных и алхимических ее нет): фильтр «Техники» видит все (аудит 4)
     for (const x of L.skills || []) if (x && x.tech && Array.isArray(x.tags) && !x.tags.includes('Technique')) x.tags.push('Technique');
+    // эликсиры Алхимии (GURPS Magic): техника-рецепт и «Potion: …» в снаряжении связаны (аудит 4, п. 13) — у зелья поле recipe
+    // и метка раздела рецепта по действию («Alchemy: Medical Elixirs»), у рецепта — makes
+    {
+      const rec = new Map(
+        (L.skills || []).filter(x => x && x.tech && (x.tags || []).some(t => /^Alchemy: /.test(t))).map(x => [x.name, x])
+      );
+      for (const e of L.equipment || []) {
+        const m = /^Potion: (.+)$/.exec((e && e.name) || ''),
+          r = m && rec.get(m[1]);
+        if (!r) continue;
+        e.recipe = r.name;
+        r.makes = e.name;
+        const g = r.tags.find(t => /^Alchemy: /.test(t));
+        if (g && Array.isArray(e.tags) && !e.tags.includes(g)) e.tags.push(g);
+      }
+    }
     // описания черт (кратко, своими словами по Basic Set; перки Martial Arts — по заметкам GCS) и значки записей (набор пользователя)
     for (const k of ['desc', 'icons', 'names']) L[k] = R[k] || {};
     // словарь имен — и для поиска черт листа по русскому имени без системы под рукой (GURPS4.traitOf, gurps-combat.js)

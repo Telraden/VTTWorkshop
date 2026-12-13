@@ -310,7 +310,10 @@ function makeCompendium(X) {
         (Object.keys(ccnt).length && !(hasSp && Object.keys(ccnt).every(t => sc[t]))
           ? `<label class="cp-lbl">Категория<select class="cp-cat"><option value="">Любая</option>${Object.keys(ccnt)
               .sort((x, y) => X.catRu(x).localeCompare(X.catRu(y), 'ru'))
-              .map(t => `<option value="${esc(t)}">${esc(X.catRu(t))} (${ccnt[t]})</option>`)
+              .map(
+                t =>
+                  `<option value="${esc(t)}">${t.includes(' / ') && ccnt[t.slice(0, t.lastIndexOf(' / '))] ? '\u00a0\u00a0' + esc(t.split(' / ').pop()) : esc(X.catRu(t))} (${ccnt[t]})</option>`
+              )
               .join('')}</select></label>`
           : '') +
         (tls.size > 1
