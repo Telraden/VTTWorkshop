@@ -313,7 +313,8 @@
 | `map-3d-height.js` | — | — |
 | `map-3d.js` | `util-base.js`, `util.js`, `map-3d-height.js` | `mapmaker.js` |
 | `map-3d-table.js` | `util.js`, `table-state.js`, `map-nest.js`, `map-3d-height.js`, `map-3d.js` | `table.js`, `mapmaker.js` |
-| `mapmaker.js` | `util.js`, `map-nest.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js`, `map-3d-height.js` | `save-dirs.js`, `props.js`, `house-gen.js`, `table.js`, `map-3d.js`, `lore.js`, `app.js` |
+| `mapmaker-data.js` | — | — |
+| `mapmaker.js` | `util.js`, `map-nest.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js`, `map-3d-height.js`, `mapmaker-data.js` | `save-dirs.js`, `props.js`, `house-gen.js`, `table.js`, `map-3d.js`, `lore.js`, `app.js` |
 | `sheet-export.js` | `util.js`, `ui-flags.js`, `sheet-layout.js` | `save-dirs.js`, `app.js` |
 | `settings.js` | `util.js`, `books.js`, `icons.js` | `util-dice.js`, `updates.js`, `sound.js`, `qol.js` |
 | `updates.js` | `util.js` | `app.js` |

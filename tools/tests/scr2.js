@@ -244,7 +244,16 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     ok('390: без прокрутки вбок', ov <= 1, String(ov));
     await q.close();
   } catch (e) {
-    ok('прогон без исключений', false, e.message.split('\n')[0] + ' @ ' + String(e.stack).split('\n').filter(l => /scr2\.js/.test(l)).join(' '));
+    ok(
+      'прогон без исключений',
+      false,
+      e.message.split('\n')[0] +
+        ' @ ' +
+        String(e.stack)
+          .split('\n')
+          .filter(l => /scr2\.js/.test(l))
+          .join(' ')
+    );
   }
   await b.close();
   console.log(out.join('\n'));
