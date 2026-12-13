@@ -42,6 +42,8 @@ const FILTERS = [
   ['misc', 'Прочее', 'u-container'],
 ];
 const BELT = 4;
+// уровни нагрузки — по русскому изданию «GURPS 4е», с. 17 (таблица «Базового груза и Нагрузки»; «Сверхтяжелая» — как в тексте, с. 355)
+const ENC_RU = ['нет', 'легкая', 'средняя', 'тяжелая', 'сверхтяжелая'];
 // названия частей тела в подсказке — как у фильтров лавки (gurps-gear-kind.js PARTS)
 const locRu = l => (PARTS.find(([, , L]) => L.includes(l)) || [])[1] || l;
 // свой арт — только файлом или из данных приложения (ссылки из интернета не показываются, как у портрета)
@@ -509,7 +511,7 @@ function makeGInv(X) {
       money
     )}</b></button><span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" title="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
       G.wf(S, D, c.bl)
-    )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка ${c.enc}${
+    )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка: ${ENC_RU[c.enc]} (${c.enc})${
       c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
     }</small></span><span class="wv-tb" title="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
       P.start + P.earned

@@ -94,6 +94,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   );
   const top = await p.$eval('.wv-top', x => x.textContent);
   ok('верхняя строка: деньги, вес и нагрузка, очки', /нагрузка/.test(top) && /очки/.test(top), top);
+  ok('уровень нагрузки по русской книге (с. 17): «тяжелая (3)» при 39,75 кг и БГ 10 кг', /нагрузка: тяжелая \(3\)/.test(top), top);
   await p.screenshot({ path: path.join(SHOTS, 'wv-1440-dark.png') });
 
   // фильтры сетки
