@@ -134,7 +134,10 @@
 | `sheet-cards.js` | `util.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `sheet-widgets.js` | — |
 | `sheet.js` | `util.js`, `sys-ui.js`, `icons.js`, `engine-fom2.js`, `tpl.js`, `campaign.js`, `sheet-widgets.js`, `sheet-cards.js` | — |
 | `gurps-bs.js` | — | — |
-| `engine-gurps.js` | `util.js`, `sys-ui.js`, `spell-cols.js`, `gurps-bs.js` | `conds.js`, `rules.js` |
+| `gurps-art.js` | `util.js` | — |
+| `gurps-lib.js` | `gurps-bs.js` | — |
+| `gurps-names.js` | — | — |
+| `engine-gurps.js` | `util.js`, `sys-ui.js`, `spell-cols.js`, `gurps-art.js`, `gurps-lib.js`, `gurps-names.js` | `conds.js`, `rules.js` |
 | `gurps-view.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-gcs.js` | `util.js`, `engine-gurps.js` | — |
 | `gurps-rules.js` | `util.js`, `engine-gurps.js` | — |
@@ -159,7 +162,11 @@
 | `token-side.js` | — | — |
 | `foe-maker.js` | `data-io.js`, `util.js`, `sys-ui.js`, `token-side.js` | `engine-gurps.js`, `table.js`, `systems.js`, `rules.js`, `app.js` |
 | `ui-keep.js` | — | — |
-| `sheet-gurps.js` | `data-io.js`, `util.js`, `sys-ui.js`, `books.js`, `spell-cols.js`, `book-view.js`, `icons.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js`, `gurps-view.js` | `util-base.js`, `avpp-craft.js`, `conds.js`, `man-pick.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-dmg.js`, `spell-cast.js`, `spell-browse.js`, `item-use.js`, `item-give.js`, `rules.js`, `chat.js`, `hands.js`, `improve.js`, `app.js` |
+| `sheet-gurps-defense.js` | `util.js` | `man-pick.js` |
+| `sheet-gurps-equip.js` | `util.js`, `icons.js` | `avpp-craft.js`, `item-use.js`, `item-give.js`, `hands.js` |
+| `sheet-gurps-magic.js` | `data-io.js`, `util.js`, `spell-cols.js` | `spell-dmg.js`, `spell-cast.js` |
+| `sheet-gurps-skills.js` | `util.js` | `spell-cast.js` |
+| `sheet-gurps.js` | `util.js`, `sys-ui.js`, `books.js`, `book-view.js`, `tpl.js`, `campaign.js`, `sheet.js`, `engine-gurps.js`, `gurps-view.js`, `sheet-gurps-defense.js`, `sheet-gurps-equip.js`, `sheet-gurps-magic.js`, `sheet-gurps-skills.js` | `util-base.js`, `avpp-craft.js`, `conds.js`, `avpp-schools.js`, `spell-fx.js`, `fright.js`, `spell-browse.js`, `rules.js`, `chat.js`, `improve.js`, `app.js` |
 | `conds.js` | `util.js`, `tr-view.js` | `table.js`, `systems.js`, `rules.js`, `qol.js` |
 | `dnd-extra.js` | — | — |
 | `xp-level.js` | — | — |

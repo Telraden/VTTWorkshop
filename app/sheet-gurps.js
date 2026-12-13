@@ -20,17 +20,18 @@ import {
   ok3,
   escLayer,
 } from './util.js';
-import { icoSrc } from './icons.js';
 import { Tpl } from './tpl.js';
-import { COL_RU, spRu } from './spell-cols.js';
 import { BookView } from './book-view.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
 import { sheetBg, coinsRead } from './gurps-view.js';
 import { Books } from './books.js';
-import { Chars } from './data-io.js';
 import { SysUi } from './sys-ui.js';
+import { makeGEquip } from './sheet-gurps-equip.js';
+import { makeGDefense } from './sheet-gurps-defense.js';
+import { makeGMagic } from './sheet-gurps-magic.js';
+import { makeGSkills } from './sheet-gurps-skills.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -538,6 +539,202 @@ const GSheet = (() => {
       : '';
   // строк в пустом бланке — свойство блока rows (как у «Атак» и «Предметов»), иначе по умолчанию
   const rowsOf = (it, n) => Math.max(1, Math.min(60, Number(((it && it.p) || {}).rows) || n));
+  // Лист GURPS и АвПП, блоки «Навыки» и «Техники»: группы навыков по видам, уровни, техники от навыка — в sheet-gurps-skills.js
+  const $GSkills = {
+    get C() {
+      return C;
+    },
+    get D() {
+      return D;
+    },
+    get ED() {
+      return ED;
+    },
+    get G() {
+      return G;
+    },
+    get R() {
+      return R;
+    },
+    get S() {
+      return S;
+    },
+    get SK_CATS() {
+      return SK_CATS;
+    },
+    get bkTip() {
+      return bkTip;
+    },
+    get blank() {
+      return blank;
+    },
+    get calc() {
+      return calc;
+    },
+    get line() {
+      return line;
+    },
+    get rowsOf() {
+      return rowsOf;
+    },
+    get skCat() {
+      return skCat;
+    },
+    get skFold() {
+      return skFold;
+    },
+    get spFx() {
+      return spFx;
+    },
+    get tipOf() {
+      return tipOf;
+    },
+    get wildHtml() {
+      return wildHtml;
+    },
+  };
+  const { blkSkills, blkTechniques } = makeGSkills($GSkills);
+  // Лист GURPS и АвПП, блок «Заклинания»: списки, школы, ресурсы, сотворение — в sheet-gurps-magic.js
+  const $GMagic = {
+    get C() {
+      return C;
+    },
+    get D() {
+      return D;
+    },
+    get ED() {
+      return ED;
+    },
+    get G() {
+      return G;
+    },
+    get R() {
+      return R;
+    },
+    get S() {
+      return S;
+    },
+    get bkTip() {
+      return bkTip;
+    },
+    get blank() {
+      return blank;
+    },
+    get calc() {
+      return calc;
+    },
+    get line() {
+      return line;
+    },
+    get rowsOf() {
+      return rowsOf;
+    },
+    get tipOf() {
+      return tipOf;
+    },
+  };
+  const { blkSpells } = makeGMagic($GMagic);
+  // Лист GURPS и АвПП, блок «Защита»: защиты, СП по частям тела, кукла брони — в sheet-gurps-defense.js
+  const $GDefense = {
+    get C() {
+      return C;
+    },
+    get D() {
+      return D;
+    },
+    get DOLL_ZONES() {
+      return DOLL_ZONES;
+    },
+    get ED() {
+      return ED;
+    },
+    get G() {
+      return G;
+    },
+    get R() {
+      return R;
+    },
+    get S() {
+      return S;
+    },
+    get ammoBox() {
+      return ammoBox;
+    },
+    get ammoRow() {
+      return ammoRow;
+    },
+    get blank() {
+      return blank;
+    },
+    get calc() {
+      return calc;
+    },
+    get drTiles() {
+      return drTiles;
+    },
+    get line() {
+      return line;
+    },
+    get rofOf() {
+      return rofOf;
+    },
+  };
+  const { blkDefense } = makeGDefense($GDefense);
+  // Лист GURPS и АвПП, блок «Снаряжение»: вкладки и автовкладки, контейнеры, деньги, вес, оружие и патроны — в sheet-gurps-equip.js
+  const $GEquip = {
+    get C() {
+      return C;
+    },
+    get D() {
+      return D;
+    },
+    get DOLL_KEY() {
+      return DOLL_KEY;
+    },
+    get DOLL_PTS() {
+      return DOLL_PTS;
+    },
+    get DOLL_ZONES() {
+      return DOLL_ZONES;
+    },
+    get ED() {
+      return ED;
+    },
+    get G() {
+      return G;
+    },
+    get S() {
+      return S;
+    },
+    get blank() {
+      return blank;
+    },
+    get calc() {
+      return calc;
+    },
+    get invCatOf() {
+      return invCatOf;
+    },
+    get invCats() {
+      return invCats;
+    },
+    get invView() {
+      return invView;
+    },
+    get line() {
+      return line;
+    },
+    get rerender() {
+      return rerender;
+    },
+    get rowsOf() {
+      return rowsOf;
+    },
+    get save() {
+      return save;
+    },
+  };
+  const { blkEquip } = makeGEquip($GEquip);
   const B = {
     hero: () =>
       HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
@@ -702,329 +899,10 @@ const GSheet = (() => {
     cmods: () =>
       cmods() ||
       '<section class="blk"><h3>Условные модификаторы</h3><p class="muted">У черт персонажа нет условных модификаторов.</p></section>',
-    skills: () => {
-      if (blank)
-        return HTM`<section class="blk"><h3>Навыки</h3><table class="g-sk"><tr><th>Навык</th><th title="Уровень навыка">Ур.</th><th title="Уровень относительно атрибута">Отн.</th><th title="Вложено очков">Оч.</th>\
-          </tr>${Array.from(
-            { length: 22 },
-            (_, i) =>
-              HTM`<tr><td>${line('sk_' + i)}</td><td>${line('skl_' + i, 'num')}</td><td>${line('skr_' + i, 'num')}</td><td>${line('skp_' + i, 'num')}</td>\
-                </tr>`
-          ).join('')}\
-          </table>\
-          </section>`;
-      const c = calc(),
-        // название для показа: у записи из переведенного файла gmentor специализация уже стоит в названии — не повторяем
-        shown = s => (/[а-яё]/i.test(s.name) && /\)\s*$/.test(s.name) ? s.name : G.sName(s)),
-        L = (D.skills || [])
-          .filter(s => !s.tech)
-          .map(s => ({ s, r: G.skillLevel(D, s, c) }))
-          .sort((a, b) => (G.ruName(S, 's', a.s) || shown(a.s)).localeCompare(G.ruName(S, 's', b.s) || shown(b.s), 'ru'));
-      // группы навыков: по видам (из меток библиотеки GCS), по атрибутам или одним списком; своя группа записи (grp) важнее
-      const mode = ['cat', 'attr', 'none'].includes(D.skView) ? D.skView : 'cat',
-        grpOf = s => (s.grp ? s.grp : mode === 'attr' ? G.ANAME[G.attrOf(s)] || G.attrOf(s).toUpperCase() : skCat(s)),
-        order = mode === 'cat' ? SK_CATS.map(x => x[0]) : mode === 'attr' ? ['ЛВ', 'ИН', 'ЗД', 'СЛ', 'Восприятие', 'Воля'].map(x => x) : [],
-        G2 =
-          mode === 'none'
-            ? [['', L]]
-            : [...new Set(L.map(x => grpOf(x.s)))]
-                .sort(
-                  (x, y) =>
-                    // «Прочее» — всегда последней, после своих групп игрока
-                    (x === 'Прочее' ? 100 : order.indexOf(x) < 0 ? 99 : order.indexOf(x)) -
-                      (y === 'Прочее' ? 100 : order.indexOf(y) < 0 ? 99 : order.indexOf(y)) || x.localeCompare(y, 'ru')
-                )
-                .map(g => [g, L.filter(x => grpOf(x.s) === g)]);
-      // уровень относительно атрибута; на узком экране он показывается под названием, а не своим столбцом
-      const relTxt = r => (G.ANAME[r.attr] || r.attr) + (r.rel >= 0 ? '+' : '') + r.rel;
-      const tr = ({ s, r }) =>
-        HTM`<tr data-grec="s|${D.skills.indexOf(s)}"><td data-tip="${esc(tipOf(s))}"${bkTip('s', s)}><div class="g-skn">${G.iconOf(S, 's', s) || '<span></span>'}<div>${G.nameHtml(S, 's', s, shown(s))}${wildHtml(s)}${
-          r.rel == null ? '' : `<small class="g-skr muted">${esc(relTxt(r))}</small>`
-        }</div></div></td><td class="muted g-skrc">${r.rel == null ? '' : relTxt(r)}</td>\
-          <td class="muted">${
-            ED()
-              ? HTM`<span class="stepper"><button type="button" data-ges="${D.skills.indexOf(s)}|-1">−</button><b>${s.points || 0}</b>\
-                <button type="button" data-ges="${D.skills.indexOf(s)}|1">+</button></span>`
-              : s.points || 0
-          }\
-          </td>\
-          <td class="g-skl">${r.lvl == null ? '—' : R(G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${D.skills.indexOf(s)}" title="Убрать навык">×</button>\
-          </td>\
-          </tr>`;
-      return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gdefroll="1" title="Бросок навыка, которого нет на листе: уровень по умолчанию от атрибута или другого навыка">${icon('dice')}По умолчанию…</button>${G.customBtn ? G.customBtn('s') : ''}<button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
-        навык</button><span class="seg g-skv" title="Как группировать навыки">${[
-          ['cat', 'По видам'],
-          ['attr', 'По атрибутам'],
-          ['none', 'Списком'],
-        ]
-          .map(([k, n]) => `<button type="button" class="${mode === k ? 'on' : ''}" data-gskv="${k}">${n}</button>`)
-          .join('')}</span>\
-        </div>${
-          L.length
-            ? HTM`<table class="g-sk g-skt${L.length > 9 ? ' g-sk2' : ''}"><thead>${`<tr><th>Навык</th><th title="Уровень относительно атрибута">Отн.</th><th title="Вложено очков">Оч.</th><th title="Уровень навыка">Ур.</th></tr>`.repeat(L.length > 9 ? 2 : 1)}</thead>${G2.map(
-                ([g, X]) =>
-                  // группа сворачивается щелчком по заголовку; что свернуто — помнит это приложение (для всех персонажей)
-                  `<tbody${g && skFold().has(g) ? ' class="fold"' : ''}>${
-                    g
-                      ? `<tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc(g)}" aria-expanded="${!skFold().has(g)}" title="Свернуть или развернуть группу">${icon('u-chevron-down')}${esc(g)} <small>${X.length}</small></button></th></tr>`
-                      : ''
-                  }${g && skFold().has(g) ? '' : X.map(tr).join('')}</tbody>`
-              ).join('')}\
-              </table>`
-            : '<p class="muted">Нет навыков. Добавь во вкладке «Создание».</p>'
-        }\
-        </section>`;
-    },
-    // hideEmpty (свойство блока в макете): пока у персонажа нет техник или заклинаний, блок пуст и сетка его убирает
-    techniques: it => {
-      if (!blank && ((it && it.p) || {}).hideEmpty && !(D.skills || []).some(s => s.tech)) return '';
-      const c = blank ? null : calc(),
-        L = blank ? [] : (D.skills || []).filter(s => s.tech);
-      return HTM`<section class="blk g-tech${!blank && !L.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
-        blank
-          ? Array.from(
-              { length: rowsOf(it, 6) },
-              (_, i) => `<div class="row between">${line('te_' + i)}${line('tel_' + i, 'num')}</div>`
-            ).join('')
-          : L.length
-            ? HTM`<table class="g-sk">${L.map(s => {
-                const r = G.skillLevel(D, s, c);
-                return HTM`<tr><td>${esc(s.name)}</td><td class="muted">${esc((s.default || {}).name || '')}</td><td>${
-                  r.lvl == null
-                    ? '—'
-                    : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase(), '', '', {
-                        ...(spFx(s) || {}),
-                        spell: 1,
-                        sk: s.name,
-                        tech: 1,
-                        pay: {
-                          res: (s.spend || {}).res || 'fp',
-                          fixed: null,
-                          n: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(D, s),
-                          full: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(D, s) || 0,
-                        },
-                      }) +
-                      `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`
-                }</td>\
-                  </tr>`;
-              }).join('')}\
-              </table>`
-            : '<p class="muted empty">Техник пока нет. <button type="button" class="btn ghost sm" data-wzgo="skills">Добавить в «Создании»</button></p>'
-      }\
-        </section>`;
-    },
-    spells: it => {
-      if (!blank && ((it && it.p) || {}).hideEmpty && !(D.spells || []).length) return '';
-      const c = blank ? null : calc(),
-        SC = G$.SpellCast,
-        SF = (G.spellFilter = G.spellFilter || { q: '', col: '' });
-      // заклинания, добавленные кнопкой «Добавить сюда» у списка, попадают в этот список
-      if (!blank && D.pendPool && (D.spells || []).length > (Number(D.pendCount) || 0)) {
-        for (let k = Number(D.pendCount) || 0; k < D.spells.length; k++) D.spells[k].pool = D.pendPool;
-        delete D.pendPool;
-        delete D.pendCount;
-        Chars.save(C);
-      }
-      const L0 = blank ? [] : D.spells || [],
-        pools = blank ? [] : D.pools || [],
-        sq = String(SF.q || '').toLowerCase(),
-        // поиск и вкладка школы листа: по названию и школе, без перерисовки при вводе (см. обработчик ввода)
-        L = L0.filter(
-          s =>
-            (!SF.col || (s.college || []).map(String).includes(SF.col)) &&
-            (!sq || (G.ruName(S, 'p', s) + ' ' + s.name + ' ' + (s.college || []).join(' ')).toLowerCase().includes(sq))
-        ),
-        spRow = s => {
-          const r = G.skillLevel(D, { ...s, _spell: true }, c),
-            ix = D.spells.indexOf(s);
-          return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(tipOf(s))}"${bkTip('p', s)}>${G.iconOf(S, 'p', s)}${G.nameHtml(S, 'p', s)}${SC ? SC.poolSel(C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).map(c => COL_RU[c] || c).join(', '))}</td><td class="muted">${esc(spRu(s.casting_cost))}</td>\
-            <td class="muted">${esc(spRu(s.casting_time))}</td><td class="muted">${esc(spRu(s.duration))}</td><td class="sp-fx">${fxChip(s)}</td><td class="muted sp-pts">${
-              ED()
-                ? HTM`<span class="stepper"><button type="button" data-gps="${ix}|-1">−</button><b>${s.points || 0}</b><button type="button" data-gps="${ix}|1">+</button></span>`
-                : s.points || 0
-            }</td><td>${
-              r.lvl == null ? '—' : SC ? SC.controls(S, C, s, ix) : R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
-            }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" title="Убрать заклинание">×</button></td>\
-            </tr>`;
-        },
-        TNm = Object.fromEntries(Object.entries(G.DMG_RU).map(([k, v]) => [k, v[1]])),
-        fxChip = s => {
-          const SD = G$.SpellDmg,
-            f = SD && SD.spellDmg(s);
-          return f ? `<span class="sb-chip fx" title="Урон за единицу энергии">${esc(f.d)} ${esc(TNm[f.t] || '')}</span>` : '';
-        },
-        tbl = arr =>
-          arr.length
-            ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th>Эффект</th><th title="Очки, вложенные в заклинание">Очки</th><th title="Бросок сотворения, энергия и атака">Бросок</th>\
-              </tr>${arr.map(spRow).join('')}\
-              </table>`
-            : '<p class="muted empty small">В списке пока ничего нет.</p>';
-      // один общий список, пока своих нет; со своими — отдельный блок на каждый: название, ресурс, остаток, «Добавить сюда»
-      const body = blank
-        ? Array.from(
-            { length: rowsOf(it, 10) },
-            (_, i) => `<div class="row between">${line('sp_' + i)}${line('spl_' + i, 'num')}</div>`
-          ).join('')
-        : !pools.length
-          ? L.length
-            ? HTM`${(D.res || []).some(r => r.rsv) && SC ? HTM`<div class="sp-solo">${SC.groupHead(C, { id: '', name: 'Заклинания' }, c)}</div>` : ''}${tbl(L)}`
-            : '<p class="muted empty">Заклинаний пока нет. Нажми «Добавить заклинание».</p>'
-          : [{ id: '', name: 'Общий список' }, ...pools]
-              .map(
-                pl =>
-                  HTM`<div class="sp-grp">${SC ? SC.groupHead(C, pl, c) : ''}${tbl(L.filter(s => (s.pool || '') === pl.id || (pl.id && s.pool === pl.id) || (!pl.id && !pools.some(q => q.id === s.pool))))}</div>`
-              )
-              .join('');
-      const schools = {};
-      L0.forEach(s => (s.college || []).forEach(k => (schools[k] = (schools[k] || 0) + 1)));
-      // счетчики запасов сил (мана и др.) — над списками заклинаний, рядом с ЕУ, чтобы видеть, чем платятся заклинания
-      const spRes = (blank ? [] : D.res || [])
-        .map((r, i) => [r, i])
-        .filter(([r]) => r.rsv)
-        .map(
-          ([r, i]) =>
-            `<div class="g-trk g-trk-res" style="--rc:${G.resColor ? G.resColor(r.name) : '#7aa7ff'}" title="Запас сил «${esc(r.name)}»: отдельный счетчик, в ЕУ не входит (Basic Set, с. 326)"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1">+</button></span></div>`
-        )
-        .join('');
-      const spFp =
-        blank || !spRes
-          ? ''
-          : (() => {
-              const mx = c.fp,
-                now = mx - (Number(D.fpLost) || 0);
-              return `<div class="g-trk" title="Обычные ЕУ: отдельно от запасов сил"><small>ЕУ</small><span class="stepper"><button type="button" data-glost="fpLost|1">−</button><b class="${now <= 0 ? 'bad' : ''}">${now}</b><small>/ ${mx}</small><button type="button" data-glost="fpLost|-1">+</button></span></div>`;
-            })();
-
-      const bar =
-        blank || L0.length < 6
-          ? ''
-          : HTM`<div class="sp-bar"><input type="search" data-spq value="${esc(SF.q || '')}" placeholder="Найти заклинание у персонажа" aria-label="Поиск среди заклинаний персонажа"><div class="sp-chips">${
-              `<button type="button" class="sb-t${SF.col ? '' : ' on'}" data-spc="">Все <small>${L0.length}</small></button>` +
-              Object.keys(schools)
-                .sort((a, b) => (COL_RU[a] || a).localeCompare(COL_RU[b] || b, 'ru'))
-                .map(
-                  k =>
-                    `<button type="button" class="sb-t${SF.col === k ? ' on' : ''}" data-spc="${esc(k)}">${esc(COL_RU[k] || k)} <small>${schools[k]}</small></button>`
-                )
-                .join('')
-            }</div></div>`;
-      return HTM`<section class="blk"><h3>Заклинания</h3>${spRes ? `<div class="g-trks g-sp-res">${spFp}${spRes}</div>` : ''}${bar}${
-        blank
-          ? ''
-          : HTM`<div class="row gap g-addrow">${G.customBtn ? G.customBtn('p') : ''}<button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>${L0.length ? HTM`<button type="button" class="btn ghost sm" data-sbook="${C.id}" title="Книга заклинаний: школы закладками, значки по страницам, поиск и сотворение">${icon('u-spellbook')}Книга заклинаний</button>` : ''}\
-            </div>`
-      }\
-        ${body}\
-        </section>`;
-    },
-    defense: () => {
-      if (blank)
-        return HTM`<section class="blk"><h3>Защита и атаки</h3><div class="row gap"><span>Уклонение</span>${line('dodge', 'num')}<span>Парирование</span>${line('parry', 'num')}\
-          <span>Блок</span>${line('block', 'num')}</div>${Array.from(
-            { length: 5 },
-            (_, i) => `<div class="row gap">${line('w_' + i)}${line('wd_' + i, 'num')}${line('ws_' + i, 'num')}</div>`
-          ).join('')}<div class="g-drt g-drt-b" title="СП по частям тела — как на кукле брони">${DOLL_ZONES.map(
-            ([P, n]) => `<div class="g-drt-i"><small>СП: ${n}</small>${line('dr_' + P[0], 'num')}</div>`
-          ).join('')}</div>\
-          </section>`;
-      const c = calc(),
-        W = G.weapons(D, c);
-      // буквы при парировании (Basic Set, с. 269): U — неуравновешенное, F — фехтовальное
-      const parryTagTip = t =>
-        [
-          /U/i.test(t || '') ? 'U — неуравновешенное оружие: если в этот ход им уже атаковали, парировать им нельзя (и наоборот)' : '',
-          /F/i.test(t || '')
-            ? 'F — фехтовальное оружие: лучше отступ при парировании и меньше штраф за повторное парирование (Basic Set, с. 208 и 376)'
-            : '',
-        ]
-          .filter(Boolean)
-          .join('\n');
-      const best = k => W.filter(w => w[k] != null).reduce((m, w) => Math.max(m, w[k]), -Infinity);
-      // расклад защит: уклонение — от базовой скорости, нагрузки и черт; парирование — лучшее оружие и его расклад
-      const why = k => ((c.B && c.B.why && c.B.why[k]) || []).map(([n, v]) => `${n} ${v > 0 ? '+' : ''}${v}`),
-        dodgeWhy = [
-          `базовая скорость ${Math.floor(c.bs)} + 3`,
-          c.enc ? `нагрузка −${c.enc}` : '',
-          ...why('dodge'),
-          c.db ? `щит +${c.db}` : '',
-        ]
-          .filter(Boolean)
-          .join('; '),
-        bp = W.filter(w => w.parry != null).sort((p, q) => q.parry - p.parry)[0],
-        parryWhy = bp ? `${G.ruName(S, 'e', { name: bp.item }) || bp.item}: ${bp.parryWhy || ''}` : '';
-      const mp = C && C.id ? (G$.ManPick ? G$.ManPick.html : () => '')(C.id) : '';
-      return HTM`<section class="blk"><h3>Защита и атаки</h3>${mp ? `<label class="f man-row"><small>Текущий маневр</small>${mp}</label>` : ''}<div class="g-def"><div><small>Уклонение</small>${R('Уклонение', c.dodge, 'def', '', '', dodgeWhy)}</div>${
-        isFinite(best('parry'))
-          ? `<div><small>Парирование</small>${R('Парирование', best('parry'), 'def', '', '', parryWhy)}</div>`
-          : `<div title="Без оружия: против оружия −3, кроме колющих атак и парирования Дзюдо или Каратэ (Basic Set, с. 376)"><small>Парирование без оружия</small>${R('Парирование без оружия', G.defOf(S, D).parryU, 'def')}</div>`
-      }\
-        ${isFinite(best('block')) ? `<div><small>Блок</small>${R('Блок', best('block'), 'def')}</div>` : ''}</div>
-        \
-        ${
-          W.length
-            ? HTM`<table class="g-sk g-wp"><tr><th>Оружие</th><th>Режим</th><th>Урон</th><th>${''}Досяг./дальн., ${G.lName(S, D)}</th><th>Парир.</th>\
-              <th>Навык</th></tr>${W.map(
-                w =>
-                  HTM`<tr class="g-wr"${
-                    blank
-                      ? ''
-                      : w.eqi >= 0
-                        ? ` data-grec="e|${w.eqi}" data-gatk="${w.wi}"`
-                        : w.ti >= 0
-                          ? ` data-grec="t|${w.ti}" data-gatk="${w.wi}"`
-                          : ''
-                  }><td class="g-wn">${G.iconOf(S, 'e', (D.equip || [])[w.eqi] || { name: w.item, weapons: [w] })}<span class="g-wnt">${G.nameHtml(S, 'e', w.item)}${
-                    w.bow
-                      ? w.bow.own && ED()
-                        ? ` <label class="small" title="СЛ лука или арбалета задается при покупке; по ней считаются урон и дальность (Basic Set, с. 270)">СЛ ${
-                            w.bow.kind === 'bow' ? 'лука' : 'арбалета'
-                          } <input type="number" class="g-bst" min="1" max="40" data-gbst="${w.bow.eq}" value="${w.bow.st}" style="width:4em"></label>`
-                        : ` <small class="muted" title="Урон и дальность — по СЛ оружия (Basic Set, с. 270)">СЛ ${w.bow.st}</small>`
-                      : ''
-                  }${w.note ? `<br><small class="muted">${esc(w.note)}</small>` : ''}</span></td><td class="muted g-wm"${w.usage && G.usageRu(w.usage) !== w.usage ? ` title="${esc(w.usage)}"` : ''}>${esc(G.usageRu(w.usage))}</td><td class="g-wd">${
-                    blank
-                      ? ''
-                      : `<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}" title="Бросить урон: ${esc(w.damage)}${G.dmgRuTip(w.damage) ? ' (' + esc(G.dmgRuTip(w.damage)) + ')' : ''}">${esc(G.dmgRu(w.damage))}</button>`
-                  }\
-                    </td>\
-                    <td class="muted g-wg" data-l="${w.ranged ? 'Дальн.' : 'Досяг.'}">${esc(G.rangeF(S, D, w.ranged ? w.range : w.reach, w.ranged))}</td><td class="g-wpa${w.parryWhy ? ' g-why' : ''}" data-l="Парир."${
-                      w.parryWhy || parryTagTip(w.parryTag)
-                        ? ` data-tip="${esc([w.parryWhy ? 'Парирование ' + w.parry + ': ' + w.parryWhy : '', parryTagTip(w.parryTag)].filter(Boolean).join('\n'))}"`
-                        : ''
-                    }>${w.parry ?? ''}${esc(w.parryTag || '')}</td><td class="g-ws">${
-                      w.skill == null
-                        ? '—'
-                        : (rofOf(w) > 1
-                            ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${rofOf(w)}" value="1" title="Выстрелов (скорострельность ${rofOf(w)})" aria-label="Выстрелов">`
-                            : '') +
-                          R(
-                            w.item + ': ' + (w.skillName || 'атака'),
-                            w.skill,
-                            w.ranged ? 'ratk' : 'atk',
-                            'dx',
-                            w.damage,
-                            '',
-                            // стрельба: скорострельность, отдача, оружие — для очереди и расхода патронов
-                            w.ranged
-                              ? {
-                                  ranged: 1,
-                                  rof: rofOf(w),
-                                  rcl: Number(String(w.rcl || w.recoil || 1).match(/\d+/)) || 1,
-                                  item: w.item,
-                                  ...(w.gunSk ? { gun: 1 } : {}),
-                                }
-                              : null
-                          )
-                    }\
-                    </td>\
-                    </tr>` + ammoRow(w)
-              ).join('')}\
-              </table>`
-            : ''
-        }\
-        ${drTiles()}\
-        ${ammoBox()}</section>`;
-    },
+    skills: blkSkills,
+    techniques: blkTechniques,
+    spells: blkSpells,
+    defense: blkDefense,
     enc: () => {
       const names = ['Нет', 'Легкая', 'Средняя', 'Тяжелая', 'Оч. тяжелая'];
       if (blank)
@@ -1051,478 +929,7 @@ const GSheet = (() => {
         </table>\
         </section>`;
     },
-    equip: it => {
-      if (blank)
-        return `<section class="blk"><h3>Снаряжение</h3>${Array.from(
-          { length: rowsOf(it, 16) },
-          (_, i) => `<div class="row gap">${line('eq_' + i)}${line('eqw_' + i, 'num')}</div>`
-        ).join('')}</section>`;
-      const L = D.equip || [],
-        c = calc(),
-        wOf = e => G.lbs(e.weight) * Inv.qty(e),
-        wIn = b => Inv.kids(L, b).reduce((n, k) => n + wOf(k) + wIn(k), 0);
-      // вид инвентаря персонажа: вкладка, поиск, размер надписей, число столбцов, свернутые разделы
-      const V = invView(),
-        ruE = x => G.ruName(S, 'e', x) || x.name,
-        money = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
-      // вкладки: категории создаются сами по свойствам предметов, свои — вид на тот же инвентарь (предмет не копируется,
-      // один предмет может быть в нескольких вкладках)
-      const cats = invCats(L),
-        utabs = D.invTabs || [],
-        q = String(V.q || '')
-          .trim()
-          .toLowerCase(),
-        inTab = e =>
-          !V.tab || (V.tab.startsWith('auto:') ? invCatOf(e).includes(V.tab.slice(5)) : (e.tabs || (e.tab ? [e.tab] : [])).includes(V.tab)),
-        inQ = e => !q || (ruE(e) + ' ' + (e.name || '') + ' ' + (e.notes || '')).toLowerCase().includes(q),
-        on = !!(V.tab || q),
-        hit = e => inTab(e) && inQ(e),
-        // видно: подходит само или в нем есть подходящее (фильтр и поиск работают и внутри контейнеров)
-        vis = (e, n = 0) => !on || hit(e) || (n < 8 && Inv.kids(L, e).some(k => vis(k, n + 1)));
-      // действия строки видны всегда: продать за полцены и убрать; во своей вкладке — еще «убрать из вкладки»
-      const acts = (e, i) =>
-        HTM`<td class="inv-act">${
-          V.tab && !V.tab.startsWith('auto:')
-            ? `<button type="button" class="ib" data-geuntab="${i}" title="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)">−</button>`
-            : ''
-        }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(G.mrule(S) ? Math.floor(G.priceOf(S, e) * 50 + 1e-6) / 100 : G.priceOf(S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
-      const att = (e, dep = 0) => {
-        const i = L.indexOf(e);
-        return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${G.iconOf(S, 'e', e)}<span data-tip="${esc(G.codesRu(e.notes))}">${G.nameHtml(S, 'e', e)}</span>${
-          fxOf(e).length || e.notes
-            ? `<div class="inv-fx">${fxOf(e)
-                .map(x => `<span>${esc(x)}</span>`)
-                .join('')}${e.notes ? `<small class="muted">${esc(G.codesRu(e.notes).slice(0, 90))}</small>` : ''}</div>`
-            : ''
-        }</td>\
-          <td class="inv-qty" data-l="Кол.">${Inv.qty(e)}</td><td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
-      };
-      // вложенный контейнер (обойма в разгрузке) — строкой в разделе родителя, его содержимое — строками с отступом
-      const nested = e => Inv.inBox(L, e) && Inv.isBox(L, e);
-      // вложенный контейнер, где лежит один вид предметов: показывается одной строкой, содержимое — бейджем в ней
-      const flatKid = e => {
-        if (!nested(e)) return null;
-        const K = Inv.kids(L, e).filter(k => !k.att);
-        return K.length === 1 && !Inv.isBox(L, K[0]) ? K[0] : null;
-      };
-      // одинаковые строки подряд (7 одинаковых обойм) — одной строкой «×7», раскрываются по нажатию
-      const sig = e => {
-        const k = flatKid(e);
-        return [
-          e.name,
-          e.ru || '',
-          Inv.qty(e),
-          e.weight,
-          e.value,
-          e.notes || '',
-          nested(e) && !k ? Math.random() : '',
-          k ? [k.name, Inv.qty(k)].join('|') : '',
-          Inv.atts(L, e).length,
-        ].join('¦');
-      };
-      const grouped = items => {
-        const out = [];
-        for (const e of items) {
-          const g = out[out.length - 1];
-          if (g && sig(g[0]) === sig(e)) g.push(e);
-          else out.push([e]);
-        }
-        return out;
-      };
-      V.exp = V.exp || [];
-      // характеристики оружия под предметом (как в gmentor): по режимам — урон, навык, досягаемость, парирование,
-      // точность, дальность, скорострельность, выстрелы, громоздкость, отдача, СЛ
-      const WC = G.weapons(D, c);
-      const wstats = e =>
-        (e.weapons || [])
-          .map(w => {
-            const m = WC.find(y => y.item === e.name && (y.usage || '') === (w.usage || '')),
-              F = [
-                ['', G.dmgRu(m ? m.damage : w.damage)],
-                ['навык', m && m.skill != null ? m.skill : ''],
-                ['дос.', w.reach],
-                ['пар.', m && m.parry != null ? m.parry + (m.parryTag || '') : w.parry],
-                ['блок', m && m.block != null ? m.block : ''],
-                ['точн.', w.accuracy],
-                ['дальн.', w.range],
-                ['скор.', w.rate_of_fire],
-                ['выстр.', w.shots],
-                ['громоздк.', w.bulk],
-                ['отдача', w.recoil],
-                ['СЛ', w.strength],
-              ].filter(([, v]) => v !== undefined && v !== null && v !== '' && !/^no$/i.test(String(v)));
-            return `<div class="inv-ws">${w.usage ? `<i title="${esc(w.usage)}">${esc(G.usageRu(w.usage))}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
-          })
-          .join('');
-      // что дает обвес: из модификатора gmentor (fx) или из заметки
-      const fxOf = e => [...((e.gcs || {}).fx || e.fx || [])];
-      // качество: обвес «Отличное качество…» или своя отметка качества предмета
-      const qualOf = e =>
-        Inv.atts(L, e)
-          .filter(a => /качеств|quality/i.test(a.name + ' ' + (a.tags || []).join(' ')))
-          .map(a =>
-            /отличн|fine/i.test(a.name)
-              ? /very|превосх/i.test(a.name)
-                ? 'превосходное'
-                : 'отличное'
-              : /дешев|cheap/i.test(a.name)
-                ? 'дешевое'
-                : 'хорошее'
-          );
-      const row = (e, dep = 0) => {
-        const i = L.indexOf(e),
-          hasW =
-            (e.weapons || []).length ||
-            /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || '')) ||
-            (G.eqx(e).dr || []).length > 0;
-        return (
-          HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : G.iconOf(S, 'e', e)}<span data-tip="${esc(G.descOf(S, e) || G.codesRu(e.notes))}">${G.nameHtml(S, 'e', e)}</span>${G.Grade.tag(S, e)}${
-            flatKid(e)
-              ? (k =>
-                  ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${G.iconOf(S, 'e', k)}${Inv.qty(k)} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
-                  flatKid(e)
-                )
-              : nested(e)
-                ? ` <small class="muted">внутри ${G.wf(S, D, wIn(e))}</small>`
-                : ''
-          }${qualOf(e).length ? ` <span class="inv-q8" title="Качество оружия (Basic Set, с. 274, 280)">${esc(qualOf(e)[0])}</span>` : ''}${
-            fxOf(e).length && !Inv.isAtt(L, e)
-              ? `<span class="inv-fx in">${fxOf(e)
-                  .map(x => `<span>${esc(x)}</span>`)
-                  .join('')}</span>`
-              : ''
-          }${(() => {
-            const st = G.objState ? G.objState(e) : { k: 'ok' };
-            return st.k === 'ok'
-              ? ''
-              : ` <span class="inv-dur ${st.k}" title="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Изменить» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
-          })()}${e.notes ? `<small class="muted inv-note"> · ${esc(G.codesRu(e.notes).slice(0, 60))}</small>` : ''}${
-            ED()
-              ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\
-                <input type="checkbox" data-gebox="${i}"${Inv.isBox(L, e) ? ' checked' : ''}><span>контейнер</span></label>`
-              : ''
-          }${(e.weapons || []).length ? wstats(e) : ''}\
-            </td>
-        \
-            <td class="inv-qty" data-l="Кол.">${
-              ED()
-                ? HTM`<span class="stepper"><button type="button" data-geq="${i}|-1">−</button><b>${Inv.qty(e)}</b><button type="button" data-geq="${i}|1">+</button>\
-                  </span>`
-                : Inv.qty(e)
-            }\
-            </td>\
-            <td class="muted inv-w" data-l="Вес">${G.wf(S, D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${G.pf(S, e)}</td>
-        <td class="inv-on"${hasW ? ' data-l="Надето"' : ''}>${
-          hasW
-            ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} title="Надето или в руках: только такое оружие идет в атаки">`
-            : ''
-        }\
-            </td>\
-            <td class="inv-on"${Inv.inBox(L, e) ? '' : ' data-l="С собой"'}>${
-              Inv.inBox(L, e)
-                ? ''
-                : `<input type="checkbox" data-geon="${i}"${e.equipped !== false ? ' checked' : ''} title="С собой: идет в нагрузку">`
-            }\
-            </td>${acts(e, i)}\
-            </tr>` +
-          Inv.atts(L, e)
-            .map(a => att(a, dep))
-            .join('') +
-          (nested(e) && !flatKid(e) && dep < 6
-            ? Inv.kids(L, e)
-                .filter(k => !k.att && vis(k))
-                .map(k => row(k, dep + 1))
-                .join('')
-            : '')
-        );
-      };
-      const head =
-        '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Цена</th><th title="Надето или в руках: только такое оружие идет в атаки">Надето</th><th title="С собой: идет в нагрузку">С собой</th><th></th></tr>';
-      let headDone = false;
-      const tbl = items => {
-        const h = headDone ? '' : head;
-        headDone = true;
-        return `<table class="g-sk g-inv-t">${h}${grouped(items)
-          .map(g => {
-            if (g.length === 1) return row(g[0]);
-            const key = Inv.id(g[0]),
-              open = V.exp.includes(key),
-              k = flatKid(g[0]),
-              tot = k ? g.length * (Number(k.qty) || 1) : 0;
-            return (
-              row(g[0]).replace(
-                /(<td>)/,
-                `$1<button type="button" class="inv-grp${open ? ' on' : ''}" data-gegrp="${esc(key)}" title="${open ? 'Свернуть' : 'Показать каждый'}: одинаковых ${g.length}">×${g.length}${tot ? ` <small>всего ${tot}</small>` : ''}</button>`
-              ) +
-              (open
-                ? g
-                    .slice(1)
-                    .map(e => row(e).replace('<tr ', '<tr data-grp-sub="1" '))
-                    .join('')
-                : '')
-            );
-          })
-          .join('')}</table>`;
-      };
-      const tabBtn = (key, name, n, own) =>
-        `<button type="button" role="tab" class="inv-tab${V.tab === key ? ' on' : ''}${own ? ' own' : ''}" aria-selected="${V.tab === key}" data-getab="${esc(key)}" data-getabdrop="${esc(key)}"${
-          own
-            ? ' title="Своя вкладка: перетащи сюда предмет, чтобы добавить его (предмет не копируется)"'
-            : ' title="Категория: собирается сама по свойствам предметов"'
-        }>${esc(name)}${n != null ? `<small>${n}</small>` : ''}${
-          own && V.tab === key
-            ? `<span class="x" data-getabdel="${esc(key)}" title="Убрать вкладку (предметы останутся в инвентаре)">×</span>`
-            : ''
-        }</button>`;
-      const tabBar = HTM`<div class="inv-tabs" role="tablist" aria-label="Вкладки инвентаря">${tabBtn('', 'Все', L.length)}${cats
-        .map(([k, n]) => tabBtn('auto:' + k, k, n))
-        .join('')}${utabs
-        .map(t => tabBtn(t, t, L.filter(e => (e.tabs || (e.tab ? [e.tab] : [])).includes(t)).length, true))
-        .join('')}<button type="button" class="inv-tab add" data-getabadd="1" title="Своя вкладка">+</button></div>`;
-      const view = HTM`<div class="inv-view"><input type="search" class="inv-q" data-gefind="1" value="${esc(V.q || '')}" placeholder="Найти предмет" aria-label="Найти предмет">\
-        <span class="seg" title="Размер надписей">${[
-          ['s', 'А', 'Мелко'],
-          ['m', 'А', 'Обычно'],
-          ['l', 'А', 'Крупно'],
-        ]
-          .map(([k, n, t]) => `<button type="button" class="fs-${k}${V.fs === k ? ' on' : ''}" data-gefs="${k}" title="${t}">${n}</button>`)
-          .join('')}</span><span class="seg" title="Столбцы">${[1, 2, 3]
-          .map(
-            n =>
-              `<button type="button" class="${V.cols === n ? 'on' : ''}" data-gecols="${n}" title="${n} ${n === 1 ? 'столбец' : 'столбца'}">${'▮'.repeat(n)}</button>`
-          )
-          .join('')}</span></div>`;
-      // броня по частям тела: итоговое СП, против отдельных видов урона и что его дает (надетые предметы и черты)
-      const armorCard = () => {
-        const PARTS = [
-            ['skull', 'Череп'],
-            ['eye', 'Глаза'],
-            ['face', 'Лицо'],
-            ['neck', 'Шея'],
-            ['torso', 'Торс'],
-            ['vitals', 'Жизненно важные органы'],
-            ['groin', 'Пах'],
-            ['arm', 'Руки'],
-            ['hand', 'Кисти'],
-            ['leg', 'Ноги'],
-            ['foot', 'Ступни'],
-          ],
-          TY = [
-            ['cr', 'дроб.'],
-            ['cut', 'реж.'],
-            ['imp', 'прон.'],
-            ['pi', 'пробив.'],
-            ['burn', 'обжиг.'],
-          ],
-          worn = L.filter(x => G.eqx(x).dr && Inv.carried(L, x, 'equipped') && Inv.worn(L, x)),
-          specTxt = sp =>
-            sp
-              ? ' против ' +
-                (
-                  String(sp)
-                    .toLowerCase()
-                    .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || [sp]
-                )
-                  // виды урона по-русски, как в столбце СП
-                  .map(
-                    k =>
-                      ({
-                        cr: 'дроб.',
-                        cut: 'реж.',
-                        imp: 'прон.',
-                        pi: 'пробив.',
-                        burn: 'обжиг.',
-                        cor: 'разъед.',
-                        tox: 'токс.',
-                        fat: 'утомл.',
-                      })[k] || k
-                  )
-                  .join(', ')
-              : '';
-        const rows = PARTS.map(([gl, n]) => {
-          const skull = gl === 'skull' ? 2 : 0,
-            v = G.drGcs(D, gl, '') + skull,
-            alt = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + skull]).filter(([, x]) => x !== v),
-            grp = {};
-          alt.forEach(([nm, x]) => (grp[x] = [...(grp[x] || []), nm]));
-          const src = [
-            ...worn.flatMap(x =>
-              G.eqx(x)
-                .dr.filter(z => (z.loc || []).includes(gl))
-                .map(z => `${esc(ruE(x))} ${z.n}${esc(specTxt(z.spec))}`)
-            ),
-            ...(D.traits || []).flatMap(t =>
-              (t.features || [])
-                .filter(f => f.type === 'dr_bonus' && ((f.locations || []).includes(gl) || (f.locations || []).includes('all')))
-                .map(
-                  f =>
-                    `${esc(G.ruName(S, 't', t) || t.name)} ${(Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1)}${esc(specTxt(f.specialization))}`
-                )
-            ),
-            ...(skull ? ['череп сам 2'] : []),
-          ];
-          // СП против отдельных видов урона — мелко под общим числом, чтобы таблица помещалась в блок
-          const vs = Object.entries(grp)
-            .map(([x, L2]) => `${L2.join(', ')} — ${x}`)
-            .join('; ');
-          return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${vs ? `<small class="ar-vs" title="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
-        }).join('');
-        // слоты куклы — общий список частей тела DOLL_ZONES (конец файла)
-        const SLOTS = DOLL_ZONES,
-          drv = gl => G.drGcs(D, gl, '') + (gl === 'skull' ? 2 : 0),
-          altTxt = gl => {
-            const v = drv(gl),
-              grp = {};
-            TY.forEach(([t, nm]) => {
-              const x = G.drGcs(D, gl, t) + (gl === 'skull' ? 2 : 0);
-              if (x !== v) grp[x] = [...(grp[x] || []), nm];
-            });
-            return Object.entries(grp)
-              .map(([x, L2]) => `${L2.join(', ')} ${x}`)
-              .join('; ');
-          },
-          covers = (x, P) => (G.eqx(x).dr || []).some(z => P.some(gl => (z.loc || []).includes(gl))),
-          slot = ([P, n], k) => {
-            const items = worn.filter(x => covers(x, P)),
-              open = V.slot === k,
-              cand = L.filter(x => !worn.includes(x) && covers(x, P) && !x.destroyed),
-              main = drv(P[0]),
-              other = P.slice(1)
-                .map(gl => [gl, drv(gl)])
-                .filter(([, v]) => v !== main),
-              NM = { face: 'лицо', eye: 'глаза', vitals: 'органы', skull: 'череп' };
-            return HTM`<div class="ar-slot${items.length ? ' on' : ''}${open ? ' open' : ''}" data-act="arslot" data-arslot="${k}" title="Нажми: снять или надеть другое" tabindex="0"><div class="ar-sh"><span>${n}</span><b title="СП">${main}</b></div>${
-              other.length ? `<small class="muted">${other.map(([gl, v]) => `${NM[gl] || gl} ${v}`).join(', ')}</small>` : ''
-            }${altTxt(P[0]) ? `<small class="ar-alt">${esc(altTxt(P[0]))}</small>` : ''}<div class="ar-it">${
-              items.length ? items.map(x => `<span>${esc(ruE(x))}</span>`).join('') : '<span class="muted">Нажми, чтобы надеть</span>'
-            }</div>${
-              open
-                ? `<div class="ar-acts">${items
-                    .map(x => `<button type="button" class="ib" data-aroff="${L.indexOf(x)}">Снять: ${esc(ruE(x))}</button>`)
-                    .join('')}${cand
-                    .map(
-                      x =>
-                        `<button type="button" class="ib on" data-aron="${L.indexOf(x)}|${k}" title="Надеть; то, что закрывает только эти же места, снимается">${items.length ? 'Заменить на' : 'Надеть'}: ${esc(ruE(x))}</button>`
-                    )
-                    .join(
-                      ''
-                    )}${items.length || cand.length ? '' : '<small class="muted">в инвентаре нет ничего для этой части тела</small>'}</div>`
-                : ''
-            }</div>`;
-          };
-        const doll = HTM`<div class="ar-doll"><div class="ar-col">${SLOTS.map((x, k) => (x[2] === 'l' ? slot(x, k) : '')).join('')}</div>\
-          <svg class="ar-fig" viewBox="0 0 200 360" role="img" aria-label="Силуэт персонажа со СП по частям тела">\
-          <g class="ar-body"><circle cx="100" cy="28" r="20"/><rect x="90" y="48" width="20" height="14" rx="4"/>\
-          <path d="M64 64 Q100 56 136 64 L132 168 Q100 176 68 168 Z"/><path d="M64 66 L40 100 L28 178 L40 180 L54 108 L70 92 Z"/>\
-          <path d="M136 66 L160 100 L172 178 L160 180 L146 108 L130 92 Z"/><circle cx="34" cy="190" r="9"/><circle cx="166" cy="190" r="9"/>\
-          <path d="M70 170 L98 172 L96 322 L80 324 Z"/><path d="M130 170 L102 172 L104 322 L120 324 Z"/>\
-          <rect x="70" y="324" width="28" height="14" rx="5"/><rect x="102" y="324" width="28" height="14" rx="5"/></g>\
-          <image class="ar-art" href="${G.dollArt(C)}" x="-20" y="0" width="240" height="360" preserveAspectRatio="xMidYMid meet"/>\
-          ${SLOTS.map(([P, , , xy]) => {
-            // у картинки расы свои точки (tools/doll-import.js → points.json), иначе — точки нарисованного силуэта
-            const dp = DOLL_PTS && DOLL_PTS[(G.dollArt(C).match(/([a-z-]+-[mf])\.webp$/) || [])[1]],
-              [x, y] = (dp && dp[DOLL_KEY[P[0]]]) || xy;
-            const v = drv(P[0]);
-            return `<g class="ar-b${v ? ' on' : ''}"><circle cx="${x}" cy="${y}" r="11"/><text x="${x}" y="${y + 4}">${v}</text></g>`;
-          }).join('')}</svg>\
-          <div class="ar-col">${SLOTS.map((x, k) => (x[2] === 'r' ? slot(x, k) : '')).join('')}</div></div>`;
-        return card(
-          'armor',
-          'Броня по частям тела',
-          `надето: ${worn.length ? worn.map(x => esc(ruE(x))).join(', ') : 'ничего'}`,
-          `<details class="ar-dollw"${closed.has('armor-doll') ? '' : ' open'} data-gefold="armor-doll"><summary>Кукла персонажа</summary><p class="ar-sex muted small" data-dollsex="${G.genderOf(C)}">${
-            // кукла — по полу персонажа (при создании или в «Текстах» → «Личные данные»); переключателя здесь нет (решение автора 12.12.2026)
-            G.sexIn(C)
-              ? `Кукла по полу персонажа: ${G.sexIn(C) === 'f' ? 'женщина' : 'мужчина'}. Сменить пол — во вкладке «Тексты», «Личные данные».`
-              : 'Пол персонажа не указан: кукла мужская. Указать пол — во вкладке «Тексты», «Личные данные».'
-          }</p>${G.dollFormHtml(C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th title="Сопротивление повреждениям (DR); мелко — против отдельных видов урона">СП</th><th>Что дает</th></tr>${rows}</table></details>`,
-          '',
-          ' inv-armor',
-          null
-        );
-      };
-      // разделы: на себе и с собой, каждый верхний контейнер, не с собой
-      const topL = L.filter(e => !Inv.inBox(L, e)),
-        boxes = topL.filter(e => Inv.isBox(L, e) && vis(e)),
-        loose = topL.filter(e => !Inv.isBox(L, e) && vis(e)),
-        self = loose.filter(e => e.equipped !== false && !e.stored),
-        away = loose.filter(e => e.equipped === false || e.stored);
-      const closed = new Set(V.closed || []);
-      const card = (key, title, info, body, extra = '', cls = '', bin = '') =>
-        HTM`<details class="inv-sec${cls}"${closed.has(key) ? '' : ' open'} data-gefold="${esc(key)}"${bin !== null ? ` data-gebin="${esc(bin)}"` : ''}><summary><b>${title}</b>${
-          info ? ` <small class="muted">${info}</small>` : ''
-        }<span class="sp"></span>${extra}</summary>${body}</details>`;
-      const secs = [
-        !q && (V.tab === 'auto:Броня' || (!V.tab && L.some(x => G.eqx(x).dr))) ? armorCard() : '',
-        self.length || !on
-          ? card(
-              'self',
-              'На себе и с собой',
-              `${self.length} · ${G.wf(
-                S,
-                D,
-                self.reduce((n, e) => n + wOf(e) + wIn(e), 0)
-              )}`,
-              self.length ? tbl(self) : '<p class="muted small">Ничего. Перетащи сюда предмет, чтобы вынуть его из контейнера.</p>'
-            )
-          : '',
-        ...boxes.map(b => {
-          const bi = L.indexOf(b),
-            carried = Inv.carried(L, b, 'equipped'),
-            items = Inv.kids(L, b).filter(k => !k.att && (!on || hit(b) ? !q || vis(k) : vis(k)));
-          return card(
-            Inv.id(b),
-            esc(ruE(b)),
-            `внутри ${G.wf(S, D, wIn(b))}, сам ${G.wf(S, D, b.weight || '0')}`,
-            items.length ? tbl(items) : '<p class="muted small">Контейнер пока пуст: перетащи сюда предмет.</p>',
-            HTM`<label class="chk small"><input type="checkbox" data-geon="${bi}"${b.equipped !== false ? ' checked' : ''}><span>ношу</span></label><button type="button" class="btn ghost xs" data-gdrop="${bi}">${
-              b.equipped !== false ? 'Сбросить' : 'Поднять'
-            }</button>${
-              ED() ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}` : ''
-            }<button type="button" class="ib" data-gesell="${bi}" title="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" title="Убрать контейнер (содержимое останется у вас)">×</button>`,
-            ` inv-box${carried ? '' : ' off'}`,
-            Inv.id(b)
-          ).replace('<summary>', `<summary data-grec="e|${bi}">`);
-        }),
-        away.length ? card('away', 'Не с собой', `${away.length} · не идет в нагрузку и атаки`, tbl(away), '', ' inv-away', '!away') : '',
-      ].filter(Boolean);
-      return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение${G$.Hands ? G$.Hands.chip(D, S) : ''}</h3>${G.moneyHtml(S, D, 'Деньги')}
-        \
-        <p class="small muted">В нагрузке: ${G.wf(S, D, c.wt ?? 0)}. Базовый груз ${G.wf(S, D, c.bl)}. Сброшенные контейнеры не считаются.</p>
-        <div \
-        class="row gap g-addrow">\
-        ${G.customBtn ? G.customBtn('e') : ''}<button type="button" class="btn ghost sm" data-gadd="item">${icon('plus')}Добавить или купить предмет</button>${
-          L.length > 1
-            ? `<span class="g-sort"><small class="muted">Порядок:</small>${[
-                ['name', 'А–Я'],
-                ['cat', 'Категория'],
-                ['price', 'Цена'],
-                ['weight', 'Вес'],
-              ]
-                .map(([k, n]) => `<button type="button" class="btn ghost sm" data-gesort="${k}">${n}</button>`)
-                .join('')}</span>`
-            : ''
-        }${view}\
-        </div>${tabBar}
-        ${
-          L.length
-            ? secs.length
-              ? `<div class="inv-cols" style="--cols:${V.cols}">${secs.join('')}</div>`
-              : '<p class="muted">Ничего не найдено.</p>'
-            : '<p class="muted">Здесь появятся вещи персонажа. Добавь их из компендиума (Ctrl+Q).</p>'
-        }\
-        ${
-          G$.Craft && C
-            ? G$.Craft.html(
-                S,
-                D,
-                C,
-                () => save(),
-                () => rerender()
-              )
-            : ''
-        }</section>`;
-    },
+    equip: blkEquip,
     texts: () =>
       blank
         ? ''

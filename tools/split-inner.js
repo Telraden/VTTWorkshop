@@ -42,6 +42,13 @@ const wrap = 'function __f(X) {\n' + body + '\n}',
           .variables.map(v => v.name)
           .filter(n => n !== 'X' && n !== 'arguments')
       : [];
+// свое имя X внутри вырезанного (const X, параметр, разбор [g, X]) закрыло бы доступ к переменным модуля: X.имя
+// попало бы в локальную X (так сломался блок «Навыки», 13.12.2026) — такие куски не режем
+{
+  const own = smW.scopes.flatMap(sc => sc.variables.filter(v => v.name === 'X').flatMap(v => v.defs.map(d => d.type)));
+  if (own.filter(t => t !== 'Parameter').length || own.length > 1)
+    throw new Error('в вырезанном куске есть своя переменная X — переименуй ее перед резкой');
+}
 const useImp = new Set(),
   viaX = new Set(),
   writes = new Set(),

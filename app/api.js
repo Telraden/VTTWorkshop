@@ -36,14 +36,16 @@ import { G$ } from './reg.js';
   // пример персонажа (Сартас) подкладывается только в браузерной заглушке — для тестов; в приложение он не входит
   async function seed() {
     if (get('seeded', false)) return;
-    set('seeded', true);
     try {
       const r = await fetch('samples/sartas.json');
       if (r.ok) {
         const c = await r.json();
+        // отметка — вместе с записью: страница, закрытая посреди загрузки примера, загрузит его в следующий раз
+        if (get('seeded', false)) return;
         const all = get('chars', {});
         all[c.id] = c;
         set('chars', all);
+        set('seeded', true);
       }
     } catch (e) {
       /* сбой не мешает работе: остается значение по умолчанию */
