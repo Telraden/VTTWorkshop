@@ -116,6 +116,8 @@ const { chromium } = require('playwright');
   const [sx, sy] = await pt(x + 35, y + 35);
   await p.mouse.click(sx, sy);
   await p.waitForTimeout(900);
+  // щелчок только выбирает токен (0.047a): мини-лист с целью и атаками — кнопкой «Мини-лист» справа
+  if ((await p.$('[data-tmini]')) && !(await p.$('.mns'))) (await p.click('[data-tmini]').catch(() => {}), await p.waitForTimeout(500));
   if (!(await p.$('[data-ttgt]'))) {
     await p.waitForTimeout(1500);
     await p.mouse.click(sx, sy);
