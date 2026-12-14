@@ -67,7 +67,9 @@ function makeGInv(X) {
   let sel = -1,
     popK = '',
     moneyOpen = false,
-    drag = null;
+    drag = null,
+    // чей лист: выбранный предмет и открытый слот не переходят к другому персонажу
+    who = null;
   const on = () => !!X.C && X.C.view === 'witcher';
   // признаки предметов: вид для фильтра, подходящие слоты, что сейчас надето
   function kit() {
@@ -101,7 +103,7 @@ function makeGInv(X) {
         (/amulet|necklace|pendant|talisman|амулет|ожерел|подвеск|медальон|кулон|талисман|оберег/i.test(
           `${e.name} ${e.ru || ''} ${e.en || ''}`
         ) ||
-          Wear.covers(G, e, ['neck'])),
+          Wear.locsOf(G, e).has('neck')),
       isCloak = e => !isBox(e) && /cloak|cape|mantle|плащ|накидк|мантия|пелерин/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`),
       isCons = e =>
         !isWeap(e) &&
@@ -591,6 +593,12 @@ function makeGInv(X) {
     }
     const K = kit(),
       F = K.fill();
+    const cid = (X.C && X.C.id) || '';
+    if (cid !== who) {
+      who = cid;
+      sel = -1;
+      popK = '';
+    }
     if (sel >= K.L.length) sel = -1;
     root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${topHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
       K,
@@ -647,7 +655,8 @@ function makeGInv(X) {
           toast('Арт убран: снова манекен по расе и полу');
           return X.save(true);
         }
-        return api.imgPick().then(im => {
+        // ссылкой vttimg:// на файл картинок, а не мегабайтами прямо в персонаже
+        return api.imgPick({ ref: true }).then(im => {
           if (!im) return;
           X.C.fullArt = im;
           X.save(true);
