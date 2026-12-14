@@ -1458,16 +1458,6 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .snd-board { display: flex; flex-wrap: wrap; gap: .35rem; margin: .35rem 0; }
 .snd .btn.on, .snd-board .btn.on, .gms .btn.on { background: var(--ac2); color: var(--on-ac); border-color: var(--ac); }
 .snd kbd, .snd-board kbd { font-size: .75em; opacity: .75; }
-.gms { position: fixed; inset: var(--top-h, 52px) 0 0 0; z-index: 45; background: var(--c-bg, var(--bg)); overflow: auto; padding: .8rem 1rem 1.5rem; }
-.gms-top { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; margin-bottom: .8rem; }
-.gms-top h2 { margin: 0 1rem 0 0; display: flex; align-items: center; gap: .4rem; }
-.gms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .8rem; align-items: start; }
-.gms-card { background: var(--c-panel-1, var(--pan)); border: 1px solid var(--ln); border-radius: var(--r-md, 8px); padding: .5rem .7rem; min-width: 0; }
-.gms-card.wide { grid-column: span 2; }
-.gms-card header { display: flex; align-items: center; gap: .35rem; border-bottom: 1px solid var(--ln); padding-bottom: .35rem; margin-bottom: .45rem; }
-.gms-card textarea { width: 100%; resize: vertical; }
-.gms-page { max-height: 50vh; overflow: auto; margin-top: .4rem; }
-@media (max-width: 700px) { .gms-card.wide { grid-column: auto; } .gms-grid { grid-template-columns: 1fr; } }
 /* Мастерская токенов: фон, кольцо, пакет, фигурки */
 .tkw [hidden] { display: none !important; }
 .tkc { display: grid; gap: .5rem; }

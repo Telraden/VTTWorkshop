@@ -2,6 +2,8 @@ import { HTM, esc, icon, normQ } from './util.js';
 import { RichEdit } from './rich-edit.js';
 // Хроника: разделы — обзор, сессии, таймлайн, персонажи и НИП, связи, иерархия, команды, долги, доска ведущего, границы, генераторы
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из chron.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
+// подписи заметок доски, заведенных на экране ведущего (gmscreen.js, поле gms)
+const GMS_NOTE = { sess: 'Заметки сессии', own: 'Личные заметки', cheat: 'Шпаргалка: свое' };
 function makeViews(X) {
   // ---------- разделы ----------
   function over() {
@@ -570,7 +572,11 @@ function makeViews(X) {
         d.notes
           .map(
             (x, i) =>
-              HTM`<div class="ch-note" style="--nc:${x.color || '#34d6c8'}"><textarea rows="4" data-sn="${i}">${esc(x.text || '')}</textarea>\
+              HTM`<div class="ch-note" style="--nc:${x.color || '#34d6c8'}">${
+                x.gms
+                  ? `<small class="muted" title="Заметка с экрана ведущего (Ctrl+G); правка здесь снимет оформление">${esc(GMS_NOTE[x.gms] || 'Экран ведущего')}</small>`
+                  : ''
+              }<textarea rows="4" data-sn="${i}" aria-label="${esc(x.gms ? GMS_NOTE[x.gms] || 'Заметка' : 'Заметка')}">${esc(x.text || '')}</textarea>\
                 <span class="row gap">${['#34d6c8', '#7ad1ff', '#9b8cff', '#4cc98a', '#8fb8ff']
                   .map(c => `<button type="button" class="ch-nc" style="background:${c}" data-snc="${i}|${c}"></button>`)
                   .join('')}\

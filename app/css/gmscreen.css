@@ -1,0 +1,331 @@
+/* VTT Workshop © Sardor Isakhodjaev.
+   Экран ведущего (gmscreen.js) и сетка карточек (card-grid.js): панели закладками, карточки сворачиваются,
+   перетаскиваются за заголовок, тянутся за правый нижний угол. Цвета и скругления — из переменных вида оформления
+   (assets/tokens/look.css: Кованый, Строгий, Мягкий), без своих цветов. Окно стоит под шапкой (top ставит gmscreen.js). */
+
+.gms {
+  position: fixed;
+  top: var(--top-h, 52px);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  background: var(--c-bg, var(--bg));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.gms-top {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.9rem;
+  padding: 0.7rem 1rem 0.5rem;
+}
+.gms-top h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.15rem;
+  align-self: center;
+}
+.gms-camp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: center;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--ln-box, var(--ln));
+  border-radius: var(--lk-r-ctl, 6px);
+  background: var(--c-panel-1, var(--pan));
+}
+.gms-camp small {
+  font-size: 0.78rem;
+}
+.gms-top .f select {
+  min-width: 12rem;
+}
+
+/* закладки панелей */
+.gms-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--ln-box, var(--ln));
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex: none;
+}
+.gms-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.85rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-bottom: -1px;
+}
+.gms-tab:hover {
+  color: var(--tx);
+}
+.gms-tab[aria-selected='true'] {
+  color: var(--tx);
+  border-bottom-color: var(--ac);
+  font-weight: 600;
+}
+.gms-tab small {
+  font-size: 0.72rem;
+  color: var(--mu2);
+  min-width: 0.6rem;
+}
+.gms-tab:focus-visible {
+  outline: 2px solid var(--c-focus, var(--ac));
+  outline-offset: -2px;
+}
+
+/* сетка карточек */
+.gms-grid {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-auto-flow: row dense;
+  grid-auto-rows: max-content;
+  gap: 0.8rem;
+  align-items: start;
+  align-content: start;
+  padding: 0.8rem 1rem 1.5rem;
+}
+.gms-empty {
+  grid-column: 1 / -1;
+}
+.gms-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-panel-1, var(--pan));
+  border: 1px solid var(--ln-box, var(--ln));
+  border-radius: var(--lk-r-card, var(--r-md, 8px));
+  box-shadow: var(--lk-sh-box, none);
+  padding: 0.45rem 0.7rem 0.6rem;
+  overflow: hidden;
+}
+.gms-card > header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--ln);
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.45rem;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  flex: none;
+}
+.gms-card > header b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gms-card.fold {
+  height: auto !important;
+}
+.gms-card.fold > header {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.gms-b {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.gms-b[hidden] {
+  display: none;
+}
+.gms-b > * {
+  margin: 0;
+}
+.gms-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.4rem;
+}
+.gms-row select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 10rem;
+}
+.gms-h {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: var(--mu);
+}
+.gms-hint {
+  margin: 0;
+}
+.gms-page {
+  max-height: 50vh;
+  overflow: auto;
+}
+.gms-card[style*='height'] .gms-page {
+  max-height: none;
+}
+.gms-sess {
+  max-width: 22rem;
+}
+/* поле заметки растет с карточкой */
+.gms-card[style*='height'] .gms-b .rx.gms-ed {
+  flex: 1;
+  max-height: none;
+}
+.gms-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.gms-list > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--ln);
+  border-radius: var(--lk-r-ctl, 6px);
+  background: var(--c-panel-2, var(--pan2));
+}
+.gms-list > li > span:first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.gms-list > li.on {
+  border-color: var(--ac);
+}
+.gms-list > li.ch-gres {
+  background: none;
+  border-style: dashed;
+}
+.gms-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+.gms-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--ln-box, var(--ln));
+  color: var(--mu);
+  white-space: nowrap;
+}
+.gms-pins {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+.gms-pins .cs-pin {
+  display: none;
+}
+
+/* уголок размера и перетаскивание (card-grid.js) */
+.cg-rs {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--ln2, var(--ln)) 50% 56%,
+    transparent 56% 66%,
+    var(--ln2, var(--ln)) 66% 72%,
+    transparent 72% 82%,
+    var(--ln2, var(--ln)) 82% 88%,
+    transparent 88%
+  );
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.75;
+  z-index: 1;
+}
+.cg-rs:hover,
+.cg-rs:focus-visible {
+  opacity: 1;
+}
+.cg-rs:focus-visible {
+  outline: 2px solid var(--c-focus, var(--ac));
+  outline-offset: -2px;
+}
+.cg-drag {
+  user-select: none;
+}
+.cg-mv {
+  opacity: 0.55;
+  outline: 2px dashed var(--ac);
+}
+.cg-on {
+  outline: 1px solid var(--ac);
+}
+.cg-to {
+  box-shadow: -4px 0 0 0 var(--ac);
+}
+.cg-to-end {
+  box-shadow: 4px 0 0 0 var(--ac);
+}
+
+@media (max-width: 700px) {
+  .gms-top {
+    padding: 0.55rem 0.6rem 0.4rem;
+  }
+  .gms-top {
+    padding-right: 3rem;
+  }
+  .gms-top h2 {
+    font-size: 1rem;
+    flex: 1 1 auto;
+  }
+  .gms-top > [data-gk='close'] {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.5rem;
+  }
+  .gms-add,
+  .gms-cs {
+    flex: 1 1 100%;
+  }
+  .gms-top .f select {
+    min-width: 0;
+    width: 100%;
+  }
+  .gms-tabs {
+    padding: 0 0.4rem;
+  }
+  .gms-tab {
+    padding: 0.45rem 0.55rem;
+  }
+  .gms-grid {
+    grid-template-columns: 1fr;
+    padding: 0.6rem 0.5rem 1.2rem;
+  }
+}

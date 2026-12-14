@@ -155,30 +155,17 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await p.waitForTimeout(400);
     await p.keyboard.press('Control+g');
     await p.waitForTimeout(500);
-    const kinds = () => p.$$eval('#gmscreen .gms-card', L => L.map(x => x.querySelector('header b').textContent));
+    // 14.12.2026: панели и карточки экрана подробно проверяет gms2.js; здесь — звук из карточки панели «Звук»
+    const kinds = () => p.$$eval('#gmscreen .gms-card', L => L.map(x => x.dataset.kind));
     ok('Ctrl+G открывает экран ведущего', await p.isVisible('#gmscreen'));
-    ok('по умолчанию: заметки, отряд, звук', (await kinds()).join() === 'Заметки сессии,Сводка отряда,Звук', (await kinds()).join());
-    // без кампании — все персонажи; хиты берутся у движка системы
-    await p.selectOption('[data-gs="camp"]', '');
-    await p.waitForTimeout(1500);
-    const party = await p.textContent('#gmscreen .gms-card:nth-child(2)'),
-      nChars = await p.evaluate(async () => (await api.charList()).length);
-    ok('сводка отряда: хиты персонажей', nChars ? /\d+ \/ \d+/.test(party) : /нет персонажей/.test(party), party.slice(0, 120));
-    await p.selectOption('[data-gs="camp"]', { label: 'Проверка звука' });
-    await p.waitForTimeout(400);
-    await p.selectOption('[data-gs="add"]', 'lore');
-    await p.selectOption('[data-gs="add"]', 'gen');
+    ok('по умолчанию панель «Сессия»: заметки сессии, личные, генератор', (await kinds()).join() === 'snote,own,gen', (await kinds()).join());
+    await p.click('#gmscreen [data-gtab="sound"]');
     await p.waitForTimeout(300);
-    ok('карточка лора показывает страницу', /Тихая таверна/.test(await p.textContent('#gmscreen')));
-    await p.click('#gmscreen .gms-card:last-child [data-gk="roll"][data-n="1"]');
-    ok('генератор бросает', /Дождь|Солнце/.test(await p.textContent('#gmscreen .gms-card:last-child .ch-gres')));
-    await p.fill('#gmscreen [data-gc="text"]', 'Не забыть про ключ');
-    await p.click('#gmscreen .gms-card:first-child [data-gk="del"]');
-    await p.click('#gmscreen .gms-card:last-child [data-gk="left"]');
-    const before = (await kinds()).join();
-    ok('карточки добавляются, убираются и двигаются', before === 'Сводка отряда,Звук,Генератор,Страница лора', before);
-    await p.click('#gmscreen .gms-card:nth-child(2) [data-sk="fx"]');
+    await p.click('#gmscreen [data-kind="sound"] [data-sk="fx"]');
     ok('звук работает из карточки', (await snd()).last.id === fxId);
+    await p.click('#gmscreen [data-gtab="ref"]');
+    await p.waitForTimeout(300);
+    const before = (await kinds()).join();
     await p.keyboard.press('Escape');
     await p.waitForTimeout(200);
     ok('Esc закрывает экран ведущего', !(await p.$('#gmscreen')));
@@ -186,7 +173,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await p.waitForTimeout(1500);
     await p.click('#gmsBtn');
     await p.waitForTimeout(600);
-    ok('раскладка кампании сохраняется после перезагрузки', (await kinds()).join() === before, (await kinds()).join());
+    ok('панель и раскладка сохраняются после перезагрузки', (await kinds()).join() === before, (await kinds()).join());
     await p.keyboard.press('Control+g');
     await p.waitForTimeout(200);
     ok('Ctrl+G закрывает экран', !(await p.$('#gmscreen')));

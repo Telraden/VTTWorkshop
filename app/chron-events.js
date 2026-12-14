@@ -585,7 +585,9 @@ function makeEvents(X) {
       return X.draw();
     }
     if (ds.sn) {
+      // заметка с экрана ведущего (поле html): правка здесь — простым текстом, оформление уходит
       d.notes[ds.sn].text = t.value;
+      delete d.notes[ds.sn].html;
       return X.save();
     }
     if (ds.gtn) {

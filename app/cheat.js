@@ -1182,13 +1182,10 @@ function close() {
   opener = null;
   if (back && back.isConnected) back.focus();
 }
-async function open(b, e, eng) {
-  const a0 = document.activeElement;
-  if (!win() && a0 && a0 !== document.body) opener = a0;
-  cur = eng || engHere() || cur;
-  if (!SYS.some(x => x[0] === cur)) cur = 'gurps4';
+// текст разделов шпаргалки системы eng (окно и экран ведущего)
+async function bodyOf(eng) {
   // справочник АвПП и техники для раздела GURPS: библиотеки грузятся заранее
-  if (cur === 'gurps4' && G$.Sys && G$.GURPS4)
+  if (eng === 'gurps4' && G$.Sys && G$.GURPS4)
     await Promise.all(
       gurpsSystems().map(id =>
         G$.Sys.get(id)
@@ -1196,16 +1193,54 @@ async function open(b, e, eng) {
           .catch(() => null)
       )
     );
-  const S = cur === 'fate-fom2' ? await api.sysGet('fom2').catch(() => null) : null,
-    A = cur === 'pf2e' ? await actLoad('pf2e') : cur === 'dnd2024' ? await actLoad('dnd') : null;
+  const S = eng === 'fate-fom2' ? await api.sysGet('fom2').catch(() => null) : null,
+    A = eng === 'pf2e' ? await actLoad('pf2e') : eng === 'dnd2024' ? await actLoad('dnd') : null;
   const body =
-    cur === 'gurps4'
+    eng === 'gurps4'
       ? gurps()
-      : cur === 'dnd2024'
+      : eng === 'dnd2024'
         ? d20('dnd', 'dnd2024', 'D&D 5.5e', A)
-        : cur === 'pf2e'
+        : eng === 'pf2e'
           ? d20('pf2e', 'pf2e', 'PF2e', A)
           : fom(S);
+  return body;
+}
+// закрепленные строки системы eng отдельно от окна (экран ведущего, «Шпаргалки»): HTML в том же виде, что раздел
+// «Закреплено», и их число
+async function pinnedOf(eng) {
+  if (!SYS.some(x => x[0] === eng)) return { n: 0, html: '' };
+  const L = pins[eng] || [];
+  if (!L.length) return { n: 0, html: '' };
+  const box = document.createElement('div');
+  box.innerHTML = `<div class="cs-body">${await bodyOf(eng)}</div>`;
+  const rows = rowsOf(box);
+  rows.forEach(r => (r.dataset.cskey = rowKey(r)));
+  const got = L.map(k => rows.find(r => r.dataset.cskey === k)).filter(Boolean),
+    tr = got.filter(r => r.tagName === 'TR'),
+    dl = got.filter(r => r.tagName !== 'TR');
+  const html =
+    (dl.length ? `<dl class="cs-c">${dl.map(r => r.outerHTML).join('')}</dl>` : '') +
+    tr
+      .map(r => {
+        const t = r.closest('table');
+        return `<table class="${t.className}"><tr>${t.rows[0].innerHTML}</tr>${r.outerHTML}</table>`;
+      })
+      .join('');
+  return { n: got.length, html: html.replace(/ hidden(="[^"]*")?/g, '') };
+}
+// какая шпаргалка подходит системе (id системы из system.json)
+function engOf(sysId) {
+  if (!sysId) return '';
+  const S = G$.Sys && G$.Sys.now(sysId),
+    e = (S && S.engine) || (G$.Conds && G$.Conds.eng(sysId)) || '';
+  return SYS.some(x => x[0] === e) ? e : '';
+}
+async function open(b, e, eng) {
+  const a0 = document.activeElement;
+  if (!win() && a0 && a0 !== document.body) opener = a0;
+  cur = eng || engHere() || cur;
+  if (!SYS.some(x => x[0] === cur)) cur = 'gurps4';
+  const body = await bodyOf(cur);
   const w = mkWin(),
     q = ($('.cs-q', w) || {}).value || '';
   w.dataset.cssec = '';
@@ -1265,5 +1300,5 @@ escLayer(win, e => {
   close();
 });
 G$.Qol.act('cheat', open);
-const Cheat = { open, close, bands, SYS, pfLoad, actLoad, MECH, MA_ATK, MA_DEF, MA_FX, MA_LOC };
+const Cheat = { open, close, pinnedOf, engOf, bands, SYS, pfLoad, actLoad, MECH, MA_ATK, MA_DEF, MA_FX, MA_LOC };
 export { Cheat };
