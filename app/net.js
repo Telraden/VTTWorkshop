@@ -102,8 +102,7 @@ async function refresh() {
   // открыто окно партии на столе — обновить и его
   if (popRoot() && G$.TablePop && st.client.on) G$.TablePop.fill(`<div class="netp-pop">${journalHtml(st.client)}</div>`);
 }
-const copyBtn = v =>
-  `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}">${icon('copy')}Копировать</button>`;
+const copyBtn = v => `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}">${icon('copy')}Копировать</button>`;
 // приглашение одним текстом: что открыть, адрес и пароль
 const invBtn = v =>
   `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}" title="Скопировать адрес и пароль для игроков">${icon('copy')}Приглашение</button>`;
