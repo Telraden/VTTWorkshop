@@ -905,36 +905,7 @@ document.addEventListener('contextmenu', e => {
   if (pool.n[d] > 0) pool.n[d]--;
   poolSync();
 });
-// подсказка у значков чата (data-tip): только если курсор держится на значке 2 с (решение автора 14.12.2026)
-let tipT = 0,
-  tipEl = null,
-  tipFor = null;
-function tipHide() {
-  clearTimeout(tipT);
-  if (tipEl) tipEl.remove();
-  tipEl = null;
-}
-document.addEventListener('pointerover', e => {
-  const b = (e.target.closest && e.target.closest('#chat [data-tip]')) || null;
-  if (b === tipFor) return;
-  tipHide();
-  tipFor = b;
-  if (!b) return;
-  tipT = setTimeout(() => {
-    if (!b.isConnected || tipFor !== b) return;
-    tipEl = document.createElement('div');
-    tipEl.className = 'ch-tip';
-    tipEl.setAttribute('role', 'tooltip');
-    tipEl.textContent = b.dataset.tip;
-    document.body.appendChild(tipEl);
-    const r = b.getBoundingClientRect(),
-      w = tipEl.offsetWidth,
-      h = tipEl.offsetHeight;
-    tipEl.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
-    tipEl.style.top = (r.top - h - 6 < 4 ? r.bottom + 6 : r.top - h - 6) + 'px';
-  }, 2000);
-});
-document.addEventListener('pointerdown', () => ((tipFor = null), tipHide()), true);
+// подсказки значков чата (data-tip) — общий модуль ui-tip.js: через 2 с наведения или сразу с клавиатуры
 // высота поля ввода: ручка над режимами видимости тянется вверх и вниз, высота запоминается
 function inSet(h, save) {
   inH = Math.round(Math.max(IN_MIN, Math.min(IN_MAX, h)));

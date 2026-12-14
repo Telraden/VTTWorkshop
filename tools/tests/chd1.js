@@ -82,9 +82,9 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     // подсказка — только через 2 с
     await p.hover('#chat [data-chvis="gm"]');
     await p.waitForTimeout(1200);
-    const early = !!(await p.$('.ch-tip'));
+    const early = !!(await p.$('.ui-tip'));
     await p.waitForTimeout(1200);
-    const tip = await p.$('.ch-tip');
+    const tip = await p.$('.ui-tip');
     ok(
       `подсказка не раньше 2 с, потом «${tip && (await tip.textContent()).slice(0, 30)}»`,
       !early && tip && /Только ведущему/.test(await tip.textContent())

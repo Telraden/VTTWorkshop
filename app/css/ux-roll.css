@@ -169,4 +169,3 @@ body:not(.no-rollfx) .chat .ch-new { border-color: var(--roll-new) !important; c
 .chat .ch-die:focus-visible, .chat .ch-dmod button:focus-visible, .chat .ch-dx:focus-visible { outline: 2px solid var(--c-turquoise); outline-offset: 1px; }
 .chat .ch-in { padding-top: 0; }
 .chat .ch-in textarea { resize: none; height: var(--ch-in-h, 64px); min-height: 0; }
-.ch-tip { position: fixed; z-index: 9000; max-width: 18rem; padding: .3rem .5rem; border-radius: 6px; font-size: .78rem; color: var(--c-text); background: var(--c-panel-2); border: 1px solid var(--c-line-strong, var(--ln)); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; }
