@@ -1,5 +1,6 @@
 import { TS, tField, combatOrder, enterScene, layerOf, layRow, netMine, can } from './table-state.js';
 import { G$, bus } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { HTM, $, clone, esc, icon, imgX, rollExpr, sign, toast, uid, roll3d6 } from './util.js';
 import { Dir } from './dir-list.js';
 import { PHASES } from './table-sky.js';
@@ -1681,7 +1682,7 @@ function makePanels(T) {
   const fill = (el, html) => {
     if (!el) return;
     const was = new Set([...el.querySelectorAll('details[open] > summary')].map(x => x.textContent));
-    el.innerHTML = html;
+    Morph.html(el, html); // точечно (ui-morph.js)
     el.querySelectorAll('details > summary').forEach(x => was.has(x.textContent) && (x.parentElement.open = true));
   };
   // во вкладке «Токен» в бою — строка хода: раунд, кто ходит, «Следующий», переход к очереди

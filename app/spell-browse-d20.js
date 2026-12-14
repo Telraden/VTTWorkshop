@@ -3,6 +3,7 @@
 // время, дистанция, длительность, урон; «+ Добавить» кладет заклинание персонажу. Открытый только для SRD и ORC контента.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { HTM, esc, toast } from './util.js';
 import { trDesc, trFind, trHigher } from './tr-view.js';
 
@@ -171,7 +172,7 @@ function open(o) {
           : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}">+ Добавить</button>`
       }</li>`;
     }
-    list.innerHTML = html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>';
+    Morph.html(list, html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>');
     $('.sb-more').hidden = P.length <= st.n;
     $('.sb-n').textContent = `Найдено: ${P.length}`;
     $('.sb-note').textContent =

@@ -103,7 +103,7 @@ async function refresh() {
   if (popRoot() && G$.TablePop && st.client.on) G$.TablePop.fill(`<div class="netp-pop">${journalHtml(st.client)}</div>`);
 }
 const copyBtn = v =>
-  `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}" title="Скопировать">${icon('copy')}Копировать</button>`;
+  `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}">${icon('copy')}Копировать</button>`;
 // приглашение одним текстом: что открыть, адрес и пароль
 const invBtn = v =>
   `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}" title="Скопировать адрес и пароль для игроков">${icon('copy')}Приглашение</button>`;
@@ -476,7 +476,7 @@ function clientHtml() {
         ? HTM`<p>Твой персонаж: <b>${esc(me.name)}</b>. ${perms.sheet === false ? 'Ведущий закрыл правку листа: смотреть можно, менять — нет.' : 'Правки листа сразу уходят ведущему; его правки приходят сюда.'}</p>\
           <div class="row gap"><button type="button" class="btn" data-net="sheet">${icon('sheet')}Открыть лист</button>\
           <button type="button" class="btn ghost" data-net="tablewin">${icon('u-table')}Окно стола</button>\
-          <button type="button" class="btn ghost" data-net="unpick" title="Отпустить этого персонажа и выбрать другого">Сменить персонажа</button></div>\
+          <button type="button" class="btn ghost" data-net="unpick">Сменить персонажа</button></div>\
           ${off.length ? `<p class="muted small">Ведущий не разрешил: ${esc(off.join('; '))}.</p>` : ''}\
           `
         : HTM`<h3>Выбери персонажа</h3><ul class="net-ch">${(C.chars || [])

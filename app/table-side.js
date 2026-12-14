@@ -257,7 +257,7 @@ function makeSide(T) {
               html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре. Перетащи на карту — заметка со ссылкой на нее">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
             })),
             create: `<button type="button" class="btn sm" data-tjnew="1" title="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
-            extra: `<button type="button" class="btn ghost sm" data-tjchron="1" title="Хроника кампании">${icon('u-chronicle')}Хроника</button><button type="button" class="btn ghost sm" data-bstopen="1" title="Бестиарий: существа и НПС кампании и ее мира, что открыто игрокам, «На стол»">${icon('u-builder-npc')}Бестиарий</button>`,
+            extra: `<button type="button" class="btn ghost sm" data-tjchron="1">${icon('u-chronicle')}Хроника</button><button type="button" class="btn ghost sm" data-bstopen="1" title="Бестиарий: существа и НПС кампании и ее мира, что открыто игрокам, «На стол»">${icon('u-builder-npc')}Бестиарий</button>`,
             q: ui.jrQ || '',
             ph: 'Найти запись',
             empty: 'Записей нет',

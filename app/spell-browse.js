@@ -5,6 +5,7 @@
 // Доступность: у класса сеттинга — список класса, и нужна магическая черта (Магичность, Дарованная сила, Magery, Power Investiture).
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { HTM, clone, esc, toast, uid } from './util.js';
 import { COL_RU, SCL_RU, spRu } from './spell-cols.js';
 import { BookView } from './book-view.js';
@@ -202,7 +203,7 @@ function open(o) {
         `<p class="small">${esc((G.descOf && G.descOf(S, s)) || '')}</p>`
       )}</details></div><span class="sb-chip" title="${DF[r.df]}">${r.df === 'vh' ? 'ОТ' : 'Т'}</span><span class="sb-chip lv" title="Уровень при ${(o.set && o.set.pts) || 1} оч.">${m.lv != null ? m.lv : '—'}</span>${act}</li>`;
     }
-    list.innerHTML = html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>';
+    Morph.html(list, html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>');
     $('.sb-more').hidden = P.length <= st.n;
     $('.sb-n').textContent = `Найдено: ${P.length}` + (magic ? '' : ' · у персонажа нет Магичности или другой магической черты');
     $('.sb-note').textContent =

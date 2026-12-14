@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { esc, icon, toast } from './util.js';
+import { Morph } from './ui-morph.js';
 import { Shop } from './shop.js';
 // Корзина лавки: предметы откладываются в список, потом покупаются или добавляются разом. Одна логика для всех лавок: компендиум
 // (кнопка «Добавить или купить предмет» на листе), «Снаряжение» в «Создании» GURPS, АвПП, D&D и PF2e. У FoM2 лавки нет.
@@ -93,7 +94,7 @@ function refresh(id) {
   const s = ST.get(id);
   if (!s || !s.S) return;
   const c = cur(id) || s.c;
-  document.querySelectorAll(`.cart-host[data-cartid="${CSS.escape(id)}"]`).forEach(h => (h.innerHTML = inner(s.S, c)));
+  document.querySelectorAll(`.cart-host[data-cartid="${CSS.escape(id)}"]`).forEach(h => Morph.html(h, inner(s.S, c)));
 }
 // положить в корзину: e = { key, item, name, price, qty, give(c, q, p) }; та же строка (ключ) — количество растет
 function add(S, c, e) {

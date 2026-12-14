@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, askText, esc, icon, toast, uid } from './util.js';
+import { Morph } from './ui-morph.js';
 import { Lore } from './lore.js';
 import { makeGraph } from './chron-graph.js';
 import { makeViews } from './chron-views.js';
@@ -164,12 +165,15 @@ const Chron = (() => {
     C = (await Promise.all(list.map(c => api.charLoad(c.id)))).filter(Boolean);
     G$.crumbs(['Лор', B.name, 'Хроника']);
     const draw = () => {
-      root.innerHTML = HTM`<div class="ch"><nav class="ch-nav blk"><b class="lr-bt">${esc(B.name)}</b><small class="muted">${B.net ? 'хроника кампании · копия от ведущего' + (B.net.gm ? ' ' + esc(B.net.gm) : '') : 'хроника кампании'}</small>${SECS.map(
-        ([k, n, ic]) => `<button type="button" data-cs="${k}" class="${sec === k ? 'on' : ''}">${icon(ic)}${n}</button>`
-      ).join('')}\
+      Morph.html(
+        root,
+        HTM`<div class="ch"><nav class="ch-nav blk"><b class="lr-bt">${esc(B.name)}</b><small class="muted">${B.net ? 'хроника кампании · копия от ведущего' + (B.net.gm ? ' ' + esc(B.net.gm) : '') : 'хроника кампании'}</small>${SECS.map(
+          ([k, n, ic]) => `<button type="button" data-cs="${k}" class="${sec === k ? 'on' : ''}">${icon(ic)}${n}</button>`
+        ).join('')}\
         </nav>\
         <section class="ch-m blk">${{ over, sess, time, cast, rels, hier, crews, favs, plan, lines, gen, play: Play.view }[sec]()}</section>\
-        </div>`;
+        </div>`
+      );
       if (sec === 'rels' && st.view !== 'list') graph($('.ch-g', root));
       const ed = $('.ch-ed', root);
       if (ed)
