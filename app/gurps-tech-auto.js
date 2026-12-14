@@ -59,6 +59,25 @@ const prereqMiss = (S, D, p) => {
   const q = (p.name || {}).qualifier || '';
   return [(p.has === false ? 'без навыка ' : '') + (GURPS4.ruName(S, 's', q) || q)];
 };
+// Подстановки навыка в общих техниках GCS («Финт от любого навыка ближнего боя»): какие навыки персонажа подходят — только по меткам
+// навыков в данных GCS (Combat, Melee Combat, Ranged Combat, Weapon). Подстановки, которые по меткам не определить (оружие без
+// рукопашных навыков, фехтовальное, двуручное, досягаемость, «@Skill@» прицельной атаки), не раскрываются — список в notes/tech-auto.md.
+const PH = {
+  '@Unarmed or Melee Weapon Skill@': T => T.includes('Melee Combat'),
+  '@Combat Skill@': T => T.includes('Combat'),
+  '@Unarrmed or Weapon Skill@': T => T.includes('Weapon'),
+  '@Ranged Weapon Skill@': T => T.includes('Ranged Combat'),
+};
+// метки навыка персонажа: свои или из записи библиотеки с тем же английским названием (навыки шаблонов АвПП — без меток)
+const tagsOf = (S, x) => {
+  if (Array.isArray(x.tags) && x.tags.length) return x.tags;
+  const n = x.en || x.name,
+    l = ((S.lib || {}).skills || []).find(y => !y.tech && y.name === n);
+  return (l && l.tags) || [];
+};
+// требования с той же подстановкой (Финт: «есть навык @Unarmed or Melee Weapon Skill@») — навык, под который техника раскрыта
+const substPre = (p, ph, name) =>
+  p ? JSON.parse(JSON.stringify(p).split(JSON.stringify(ph).slice(1, -1)).join(name.replace(/["\\]/g, ''))) : p;
 // кандидаты из библиотеки: { lib, def: { type, name, modifier }, par: запись навыка или заклинания | null (атрибут), limit }
 function cands(S, D) {
   const out = [];
@@ -69,7 +88,22 @@ function cands(S, D) {
       out.push({ lib: x, def: { ...df }, par: null, limit: x.limit != null ? Number(x.limit) : null });
       continue;
     }
-    if (df.type !== 'skill' || !df.name || /@/.test(df.name)) continue;
+    if (df.type !== 'skill' || !df.name) continue;
+    if (/@/.test(df.name)) {
+      const f = PH[df.name];
+      if (!f) continue;
+      for (const par of D.skills || []) {
+        if (par.tech || /!\s*$/.test(String(par.name || '')) || !f(tagsOf(S, par))) continue;
+        out.push({
+          lib: { ...x, prereqs: substPre(x.prereqs, df.name, par.name) },
+          def: { ...df, name: par.name, ...(par.specialization ? { specialization: par.specialization } : {}) },
+          par,
+          limit: x.limit != null ? Number(x.limit) : null,
+          ph: df.name,
+        });
+      }
+      continue;
+    }
     if (df.of === 'spell') {
       const sp = (D.spells || []).find(s => s.name === df.name || s.en === df.name);
       if (sp) out.push({ lib: x, def: { ...df }, par: sp, spell: true, limit: x.limit != null ? Number(x.limit) : null });
@@ -86,7 +120,8 @@ function cands(S, D) {
       out.push({ lib: x, def: { ...df, name: par.name }, par, limit });
     }
   }
-  return out;
+  // запись GCS под конкретный навык (Финт от Каратэ) важнее общей с подстановкой: она первой проходит отбор повторов
+  return out.sort((a, b) => !!a.ph - !!b.ph);
 }
 // текст предела техники сеттинга: «Предел: …» в описании (avpp.json → techs, limitTxt)
 const limTxtOf = (S, x) => {

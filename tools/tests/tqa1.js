@@ -44,6 +44,8 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
         ['Karate', 4],
         ['Broadsword', 4],
         ['Photography', 1],
+        ['Rapier', 2],
+        ['Bow', 1],
       ],
       ['Broadsword']
     );
@@ -76,6 +78,8 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
       bk = LG.find(x => x.lib.name === 'Back Kick'),
       mpc = LG.find(x => x.lib.name === 'Motion-Picture Camera'),
       pvk = LG.find(x => x.lib.name === 'Pole-Vault Kick'),
+      // общие техники с подстановкой навыка (@Unarmed or Melee Weapon Skill@ и др.) — по меткам навыков GCS
+      ph = n => LG.filter(x => x.lib.name === n).map(x => x.par && x.par.name),
       kick = LG.find(x => x.lib.name === 'Kicking' && x.attr),
       acr = LA.filter(x => x.lib.en === 'Acrobatic Stand' || x.lib.name === 'Acrobatic Stand'),
       ev = LA.filter(x => (x.lib.en || x.lib.name) === 'Evade'),
@@ -84,13 +88,24 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     return {
       n: LG.length,
       nKar: LG.filter(x => x.par && x.par.name === 'Karate').length,
-      anyAt: LG.some(x => /@/.test(x.lib.name + (x.lib.default || {}).name)),
+      anyAt: LG.some(x => /@/.test(x.rec.name + x.rec.default.name + JSON.stringify(x.rec.prereqs || ''))),
       parry: LG.some(x => ['parry', 'block'].includes((x.lib.default || {}).type)),
       kar,
       bk: bk && { lvl: bk.lvl, mod: bk.mod, limit: bk.limit, why: bk.why },
       mpc: mpc && { lvl: mpc.lvl, limit: mpc.limit },
       pvk: pvk && { miss: pvk.miss, buy: !!TechAuto.toBought(SG, G.data, pvk.key) },
       bkMiss: bk && bk.miss,
+      feint: ph('Feint'),
+      counter: ph('Counterattack'),
+      ground: ph('Ground Fighting'),
+      mounted: LG.filter(x => x.lib.name === 'Mounted Shooting').map(x => ({ p: x.par.name, miss: x.miss })),
+      back: ph('Back Strike'),
+      tgtd: LG.some(x => /Targeted Attack/.test(x.lib.name)),
+      featRec: (() => {
+        const f = LG.find(x => x.lib.name === 'Feint' && x.par.name === 'Rapier');
+        const r = f && TechAuto.toBought(SG, G.data, f.key);
+        return r && { d: r.default.name, pre: JSON.stringify(r.prereqs || {}).includes('@') };
+      })(),
       kick: kick && { lvl: kick.lvl, dx: C.dx, attr: kick.attr },
       acr: acr.map(x => ({ ru: x.ru, mod: x.mod, limit: x.limit })),
       ev: ev.map(x => ({ ru: x.ru, limit: x.limit, par: x.parRu })),
@@ -101,7 +116,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     };
   });
   ok('GURPS: доступные техники есть, от Каратэ — группой', calc.n > 10 && calc.nKar > 10, `${calc.n}, от Каратэ ${calc.nKar}`);
-  ok('без подстановок «@…@» и без умолчаний от парирования и блока', !calc.anyAt && !calc.parry);
+  ok('подстановки «@…@» раскрыты в записи и требованиях, умолчаний от парирования и блока нет', !calc.anyAt && !calc.parry);
   ok(
     'Удар ногой назад (Back Kick): Каратэ −4, не выше Каратэ',
     calc.bk && calc.bk.lvl === calc.kar - 4 && calc.bk.mod === -4 && calc.bk.limit === 0,
@@ -116,6 +131,34 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     'требования: Pole-Vault Kick без Прыжков — видна, купить нельзя, видно, чего не хватает',
     calc.pvk && calc.pvk.miss.length === 1 && /Прыж/.test(calc.pvk.miss[0]) && !calc.pvk.buy && calc.bkMiss.length === 0,
     JSON.stringify(calc.pvk)
+  );
+  ok(
+    'общие: Финт от Рапиры, Каратэ и Палаша (один раз на навык), не от Фотографии и Лука',
+    ['Rapier', 'Karate', 'Broadsword'].every(n => calc.feint.filter(x => x === n).length === 1) &&
+      !calc.feint.includes('Photography') &&
+      !calc.feint.includes('Bow'),
+    calc.feint.join(', ')
+  );
+  ok(
+    'общие: Контратака от навыков ближнего боя',
+    calc.counter.includes('Rapier') && calc.counter.includes('Broadsword'),
+    calc.counter.join(', ')
+  );
+  ok(
+    'общие: Бой лежа от любого боевого навыка (и Лука)',
+    calc.ground.includes('Bow') && !calc.ground.includes('Photography'),
+    calc.ground.join(', ')
+  );
+  ok(
+    'общие: Стрельба верхом от Лука — требования «или» не выполнены, видно чего нет',
+    calc.mounted.length === 1 && calc.mounted[0].p === 'Bow' && calc.mounted[0].miss.length === 1 && / или /.test(calc.mounted[0].miss[0]),
+    JSON.stringify(calc.mounted)
+  );
+  ok('не раскрываются: «@Melee Weapon Skill@» (Удар назад) и прицельная атака «@Skill@»', !calc.back.length && !calc.tgtd);
+  ok(
+    'купленная из общей: навык и требования без подстановки',
+    calc.featRec && calc.featRec.d === 'Rapier' && !calc.featRec.pre,
+    JSON.stringify(calc.featRec)
   );
   ok('от атрибута (Kicking, ЛВ −2)', calc.kick && calc.kick.attr && calc.kick.lvl === calc.kick.dx - 2, JSON.stringify(calc.kick));
   ok('в персонажа не записаны', calc.stored === 0);
