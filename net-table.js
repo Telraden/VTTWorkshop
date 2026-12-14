@@ -116,7 +116,7 @@ function makeTable(X) {
     c.big = c.big || new Set();
     let big = {};
     for (const r of refs) if (!c.big.has(r)) ((big[r] = X.H.big[r]), c.big.add(r));
-    P = P || snap(o, X.H.P);
+    P = P || snap(o, null);
     if (!P) {
       c.tv = 0;
       c.tP = null;
@@ -169,20 +169,51 @@ function makeTable(X) {
     };
     qsend(c, JSON.stringify(msg), 'table', chunked);
   }
+  // Своя копия стола каждому игроку (аудит 5, п. 2; X.playerView в net-main.js): копия зависит от своего персонажа,
+  // разрешения «Токен партии» и того, кого взяли игроки. Игроки с одинаковой копией делят ее слепок, ссылки на крупные
+  // части и разницу (memo по прежнему слепку игрока); копии считаются один раз на каждый новый стол ведущего.
+  const VC = { last: null, pcs: '', m: new Map() };
+  function viewOf(c) {
+    const last = X.H.last,
+      pcs = X.pcsNow(),
+      pk = JSON.stringify([...pcs].sort());
+    if (VC.last !== last || VC.pcs !== pk) {
+      VC.last = last;
+      VC.pcs = pk;
+      VC.m = new Map();
+    }
+    const w = X.whoOf(c, pcs),
+      k = JSON.stringify([w.charId, w.party ? 1 : 0]);
+    let v = VC.m.get(k);
+    if (!v) {
+      const o = X.playerView(last, w);
+      v = { k: k + pk, o, refs: refsOf(o), P: snap(o, null), memo: new Map() };
+      VC.m.set(k, v);
+    }
+    return v;
+  }
   // полная сцена одному игроку: вход, обрыв и возврат, просьба «пришли заново»
   function fullTable(c) {
     if (!X.H.last) return;
     c.tP = null;
     c.tv = 0;
-    sendTable(c, X.H.last, refsOf(X.H.last), true, X.H.P && X.H.P.o === X.H.last ? X.H.P : snap(X.H.last, null));
+    const v = viewOf(c);
+    c.tKey = v.k;
+    sendTable(c, v.o, v.refs, true, v.P);
   }
-  // игроки с накопившейся очередью получают последнее состояние, когда очередь рассосалась
+  // игроки с накопившейся очередью получают последнее состояние, когда очередь рассосалась; игрок, у которого копия
+  // поменялась (взял персонажа, другой игрок взял своего, разрешение «Токен партии»), — разницу до новой копии
   function lagFlush() {
-    if (!X.H.P) return;
-    const memo = new Map();
-    for (const c of X.H.clients.values())
-      if (c.ok && c.tLag && !lagging(c) && (!c.ws || c.ws.bufferedAmount < LAGB / 4))
-        sendTable(c, X.H.P.o, X.H.refs || new Set(), false, X.H.P, memo);
+    if (!X.H.last) return;
+    for (const c of X.H.clients.values()) {
+      if (!c.ok) continue;
+      const v = viewOf(c),
+        moved = !!c.tP && c.tKey !== v.k;
+      if ((c.tLag || moved) && !lagging(c) && (!c.ws || c.ws.bufferedAmount < LAGB / 4)) {
+        c.tKey = v.k;
+        sendTable(c, v.o, v.refs, false, v.P, v.memo);
+      }
+    }
   }
   // разведанное и маска тумана — большие строки: в перечне ссылок на картинки не просматриваются
   function refsOf(o) {
@@ -221,20 +252,18 @@ function makeTable(X) {
     applyTable(d);
   }
   function applyTable(d) {
-    const o = X.forPlayers(d),
-      refs = refsOf(o);
+    const o = X.forPlayers(d);
     // новому игроку — последнее настоящее разведанное и маска тумана, а не метка «без изменений»
     const sc = o.scene || {};
     X.H.slot = X.H.slot || {};
     for (const k of ['explored', 'fogMask']) if (sc[k] !== SAMEM) X.H.slot[k] = sc[k] || null;
     X.H.last = o.scene ? { ...o, scene: { ...sc, explored: X.H.slot.explored || null, fogMask: X.H.slot.fogMask || null } } : o;
-    const P = snap(o.scene ? X.H.last : o, X.H.P);
-    if (P) {
-      X.H.P = P;
-      X.H.refs = refs;
-    }
-    const memo = new Map();
-    for (const c of X.H.clients.values()) if (c.ok) sendTable(c, P ? P.o : o, refs, false, P, memo);
+    for (const c of X.H.clients.values())
+      if (c.ok) {
+        const v = viewOf(c);
+        c.tKey = v.k;
+        sendTable(c, v.o, v.refs, false, v.P, v.memo);
+      }
   }
   return { fullTable, lagFlush, tablePush };
 }

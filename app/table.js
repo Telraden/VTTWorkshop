@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, sfxGain, toast, uiIcon, uid } from './util.js';
 import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can, keysText } from './table-state.js';
+import { pubOf } from './table-pub.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
@@ -844,8 +845,11 @@ const Table = (() => {
         pull: TS.store.plPull || 0,
         // календарь кампании без скрытых событий (table-cal.js)
         cal: TS.calPub || null,
+        // игрокам по сети: картинка, полоски, зрение и свет токенов с персонажем без листа (net-main.js playerView)
+        pub: pubOf(P.tokens),
       };
       payload.chars = packBig(payload.chars, big);
+      payload.pub = packBig(payload.pub, big);
       payload.big = big;
       if (api.tablePush) api.tablePush(payload);
       else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').postMessage(payload);

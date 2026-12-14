@@ -14,7 +14,7 @@ function makePlayer(T) {
   // слово вместо полосок у токена противника; null — показывать как обычно
   function hpWord(t, sc = TS.sc) {
     const m = sc.hpWords;
-    if (!TS.player || !m || /^seg/.test(m) || isPC(t) || (m === 'combat' && !sc.combat.on)) return null;
+    if (!TS.player || !m || m === 'bars' || /^seg/.test(m) || isPC(t) || (m === 'combat' && !sc.combat.on)) return null;
     const max = t.hp && Number(t.hp.max);
     if (!max) return null;
     const k = (Number(t.hp.v) || 0) / max;

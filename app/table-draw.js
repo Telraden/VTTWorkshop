@@ -1083,7 +1083,7 @@ function makeDraw(T) {
     // полоски: стресс и мана для персонажей FoM2, хиты для статистов; у игроков противник может показывать слово вместо них
     const word = T.hpWord(t),
       seg = word || !T.hpSeg ? null : T.hpSeg(t),
-      bars = word || seg != null ? [] : barsShown(t);
+      bars = word || seg != null || foeHid(t) ? [] : barsShown(t);
     if (word) T.drawWord(t, word, cx, s);
     // деления «примерного здоровья» у игрока — тонкая полоска внизу токена
     const bh = Math.max(2 / TS.view.s, Math.min(s * 0.09, 5 / TS.view.s)),
@@ -1215,12 +1215,17 @@ function makeDraw(T) {
       const b = G$.Sys.bars(ch, () => draw());
       if (b) return b;
     }
+    // токен с персонажем без листа у игрока по сети: полоски готовыми числами от ведущего (net-main.js playerView)
+    if (!ch && Array.isArray(t.pbars)) return t.pbars;
     const o = [];
     if (t.hp && t.hp.max) o.push({ k: 'hp', v: t.hp.v, max: t.hp.max, color: '#ef4a5f' });
     if (t.b2 && t.b2.max) o.push({ k: 'b2', v: t.b2.v, max: t.b2.max, color: '#4a8fe7' });
     if (t.b3 && t.b3.max) o.push({ k: 'b3', v: t.b3.v, max: t.b3.max, color: '#4cc98a' });
     return o;
   }
+  // окно игроков у ведущего: у противника по умолчанию полосок нет, только арт (решение автора 14.12.2026, аудит 5, п. 2);
+  // «Здоровье противников» → «полосками» или «Числа видят все» их показывают. Игрок по сети здоровья врага и не получает
+  const foeHid = t => TS.player && !TS.net && !TS.netp && !(t.charId || t.pc || t.party) && !TS.sc.hpWords && t.barNums !== 'all';
   // полоски, которые видны на токене: в «Настройках токена» (token-cfg.js) часть можно скрыть (t.barOff — ключи полосок)
   function barsShown(t) {
     const L = tokenBars(t),

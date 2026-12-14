@@ -659,7 +659,8 @@ const PORT = 30991;
       const g = sc.grid.size;
       sc.tokens.push(
         { id: 'tp-hero', name: 'Герой', charId: 'n-hero', x: g * 2, y: g * 2, size: 1 },
-        { id: 'tp-orc', name: 'Орк', x: g * 6, y: g * 2, size: 1, hp: { v: 20, max: 20 } },
+        // «Числа видят все»: без этой отметки хитов врага игрок не получает (аудит 5, п. 2), а проверка правит их у игрока
+        { id: 'tp-orc', name: 'Орк', x: g * 6, y: g * 2, size: 1, hp: { v: 20, max: 20 }, barNums: 'all' },
         { id: 'tp-hid', name: 'Засада', x: g * 8, y: g * 4, size: 1, hidden: true }
       );
       sc.combat = {
@@ -758,6 +759,22 @@ const PORT = 30991;
     ok(
       'стол игрока: с разрешением «Урон по целям» урон применяется',
       await wait(() => h.evaluate(() => VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc').hp.v === 15))
+    );
+    // аудит 5, п. 2: у врага игрок не знает СП и защит — урон единым путем стола уходит просьбой даже с «Урон по целям»
+    const pvOrc = await p.evaluate(() => {
+      const t = VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc');
+      const r = { pv: !!t._pv, charId: t.charId || '', dr: t.dr === undefined };
+      VTT.Table.kit.hpTok(t, -3, true);
+      return r;
+    });
+    await new Promise(r => setTimeout(r, 900));
+    ok(
+      'стол игрока: урон по врагу без его данных — просьбой ведущему («посчитано без СП и защит цели»)',
+      pvOrc.pv &&
+        (await h.evaluate(
+          () => VTT.Table._dbg().sc.tokens.find(x => x.id === 'tp-orc').hp.v === 15 && document.body.innerText.includes('посчитано без СП')
+        )),
+      JSON.stringify(pvOrc)
     );
     // конец своего хода
     await p.evaluate(() => api.netTurn({ tokenId: 'tp-hero' }));

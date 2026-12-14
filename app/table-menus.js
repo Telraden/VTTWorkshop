@@ -94,9 +94,10 @@ function makeMenus(T) {
         HTM`<label class="f">Видимость сетки<input type="range" min="0" max="0.6" step="0.02" data-tg="alpha" value="${sc.grid.alpha}"></label>\
           <label class="chk" title="Темнота идет за часом календаря кампании"><input type="checkbox" data-ts="outdoor"${sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>\
           <label class="chk" title="Имена под токенами крупнее"><input type="checkbox" data-ts="bigLabels"${sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
-          <label class="f" title="В окне игроков у противников вместо полосок слово">Здоровье противников<select data-ts="hpWords">${opt(
+          <label class="f" title="Что игроки видят о здоровье противников: по умолчанию ничего, только арт">Здоровье противников<select data-ts="hpWords">${opt(
             [
-              ['', 'полоски'],
+              ['', 'не показывать, только арт'],
+              ['bars', 'полосками без чисел'],
               ['on', 'словами'],
               ['combat', 'словами, только в бою'],
               ['seg', 'полосой из 4 делений'],

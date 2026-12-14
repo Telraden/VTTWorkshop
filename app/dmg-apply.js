@@ -132,7 +132,8 @@ function applyHurt(total, hurt, mode = 'dmg', ids, done) {
     if (r.inj > 0 && done) done.push({ tid: t.id, inj: r.inj });
     // GURPS: бросок от падения и оглушения — как у атаки со стола (Basic Set, с. 420): тяжелая рана или удар с шоком в голову
     // и жизненно важные органы; провал — оглушен и падает, на 5+ или критический — без сознания. Под яростью берсерка его нет
-    if (r.g && r.inj > 0 && mode !== 'heal') {
+    // у чужого токена без данных (игрок по сети) последствия раны решает ведущий
+    if (r.g && r.inj > 0 && mode !== 'heal' && !(TS.netp && t._pv)) {
       const ch = t.charId && TS.chars[t.charId],
         h = ch ? ch.data : t,
         nmT = t.name || 'Токен',

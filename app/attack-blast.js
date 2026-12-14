@@ -128,7 +128,7 @@ export async function blastStrike(ctx, x) {
       const ue = exUndo.filter(u => u.charId === qch.id).pop();
       if (ue) ue.after = JSON.stringify(qch.data);
       await Chars.save(qch);
-    } else if (inj > 0 && q.hp && q.hp.max) out.push(...T.injure(q, inj, { noSave: true, gurps: true }));
+    } else if (inj > 0 && ((q.hp && q.hp.max) || (TS.netp && q._pv))) out.push(...T.injure(q, inj, { noSave: true, gurps: true }));
     if (!out.length) continue;
     EL.push(`${q.name || 'Токен'}${direct ? '' : ` в ${yd} ярд.`} — ${out.join('; ')}`);
   }

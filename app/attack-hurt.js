@@ -57,6 +57,9 @@ export async function applyStrikeHurt(c, st, rec) {
     await Chars.save(gch);
     const d2 = GE.defOf(GS, gch.data, track);
     L.push(GE.fate ? `${nm}: свободно ячеек стресса ${d2.hp} из ${d2.hpMax}.` : `${nm}: осталось ${d2.hp} из ${d2.hpMax}.`);
+  } else if (TS.netp && g._pv) {
+    // игрок по сети, у цели нет данных (аудит 5, п. 2): урон — просьбой ведущему, решает он (table-panels.js netAsk)
+    L.push(...T.injure(g, dmg, { noSave: true, gurps: a.kind === 'gurps' }));
   } else if (g.hp && g.hp.max) {
     rec.hpBefore = g.hp.v;
     // состояния статиста до атаки: отмена снимает и «Оглушен», и «Лежит»

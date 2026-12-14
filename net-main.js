@@ -1185,8 +1185,141 @@ module.exports = function initNet(ctx) {
     }
     return o;
   }
+  // Аудит 5, п. 2 (решение автора 14.12.2026: «по дефолту всем игрокам виден только арт врага»): стол каждому игроку
+  // своей копией. Свой токен и свой персонаж — целиком. Токены других игроков (персонаж взят кем-то из игроков, отметка
+  // «Персонаж игрока» или токен партии) — без листа: картинка, полоски, зрение и свет готовыми числами (pub от окна стола,
+  // app/table-pub.js). Остальные токены — только то, что нужно нарисовать; здоровье — только если ведущий сам его открыл:
+  // «Здоровье противников» (словами, делениями, полосками) и «Босс» — долей без чисел, «Числа видят все» — числами
+  const FOE_KEEP = [
+    'id',
+    'x',
+    'y',
+    'size',
+    'w',
+    'h',
+    'name',
+    'anon',
+    'img',
+    'face',
+    'elev',
+    'layer',
+    'side',
+    'color',
+    'ground',
+    'prop',
+    'nop',
+    'tunnel',
+    'pv',
+    'auras',
+    'light',
+    'cont',
+    'loot',
+    'items',
+    'free',
+    'locked',
+    'zstay',
+    'att',
+    'attXY',
+    'boss',
+    'barNums',
+    'barOff',
+    'sm',
+    'fcov',
+    'fcovdr',
+  ];
+  // доля здоровья шагом 1/20 без чисел: те же слова и деления, что у настоящей (границы ¼, ½, ¾ и «цел» не сдвигаются)
+  const HPQ = 20;
+  const hpQ = (v, max) => {
+    const k = (Number(v) || 0) / (Number(max) || 1);
+    return { v: k <= 0 ? 0 : k >= 1 ? HPQ : Math.min(HPQ - 1, Math.max(1, Math.ceil(k * HPQ))), max: HPQ };
+  };
+  const pubOk = P => (P && typeof P === 'object' ? P : null);
+  const barsOk = b => (Array.isArray(b) ? b.filter(x => x && typeof x === 'object').slice(0, 6) : null);
+  function foeTok(t, sc, P) {
+    const o = { _pv: 1 };
+    for (const k of FOE_KEEP) if (t[k] !== undefined) o[k] = t[k];
+    // подпись маневра — по настройке сцены «Маневр видят» (как и раньше)
+    if (sc.manVis !== 'gm') for (const k of ['man', 'reload']) if (t[k] !== undefined) o[k] = t[k];
+    if (P) {
+      if (!o.img && P.img && typeof P.img === 'string') o.img = P.img;
+      if (P.light && typeof P.light === 'object') o.light = P.light;
+    }
+    const bars = P ? barsOk(P.bars) : null,
+      hp = bars ? bars[0] : t.hp;
+    if (t.barNums === 'all') {
+      // ведущий открыл числа всем
+      if (bars) o.pbars = bars;
+      else for (const k of ['hp', 'b2', 'b3']) if (t[k] !== undefined) o[k] = t[k];
+      return o;
+    }
+    const m = sc.hpWords || '',
+      on = !!(sc.combat && sc.combat.on),
+      show = !!t.boss || m === 'on' || m === 'seg' || m === 'bars' || ((m === 'combat' || m === 'segc') && on);
+    if (show && hp && Number(hp.max) > 0) o.hp = hpQ(hp.v, hp.max);
+    return o;
+  }
+  function partyTok(t, P) {
+    const o = { ...t, _pv: 1 };
+    if (P) {
+      if (!o.img && P.img && typeof P.img === 'string') o.img = P.img;
+      if (P.vision && typeof P.vision === 'object') o.vision = P.vision;
+      if (P.light && typeof P.light === 'object') o.light = P.light;
+      const b = barsOk(P.bars);
+      if (b) o.pbars = b;
+    }
+    return o;
+  }
+  // me: { charId — свой персонаж, party — разрешение «Токен партии», pcs — персонажи, взятые игроками }
+  function playerView(o, me) {
+    const x = { ...o };
+    delete x.pub;
+    const sc = o && o.scene;
+    if (!sc || typeof sc !== 'object' || !Array.isArray(sc.tokens)) {
+      if (x.chars) x.chars = {};
+      return x;
+    }
+    const pub = o.pub && typeof o.pub === 'object' ? o.pub : {},
+      mine = t => (t.charId && t.charId === me.charId) || (t.party && me.party),
+      party = t => t.pc || t.party || (t.charId && me.pcs.has(t.charId));
+    const ours = new Set();
+    const tokens = sc.tokens.map(t => {
+      if (!t || typeof t !== 'object') return t;
+      if (mine(t)) return (ours.add(t.id), t);
+      const P = pubOk(pub[t.id]);
+      if (!party(t)) return foeTok(t, sc, P);
+      ours.add(t.id);
+      return partyTok(t, P);
+    });
+    const s = { ...sc, tokens };
+    // журнал атак: только записи по своим и партии, без снимков для отмены (в них лист цели)
+    if (Array.isArray(sc.atkLog)) {
+      s.atkLog = sc.atkLog
+        .filter(r => r && ours.has(r.tok))
+        .map(r => {
+          const { before: _b, hpBefore: _h, condsBefore: _c, f: _f, ...y } = r;
+          return y;
+        });
+    }
+    x.scene = s;
+    x.chars = {};
+    if (me.charId && o.chars && o.chars[me.charId] && tokens.some(t => t && t.charId === me.charId))
+      x.chars[me.charId] = o.chars[me.charId];
+    return x;
+  }
+  // кто этот игрок для своей копии стола
+  const pcsNow = () => new Set([...H.clients.values()].filter(c => c.ok && c.charId).map(c => c.charId));
+  const whoOf = (c, pcs) => ({ charId: c.charId || '', party: !!permsOf(c).party, pcs: pcs || pcsNow() });
   // Стол игрокам: снимок сцены, разница с тем, что уже у игрока, очередь и крупные части кусками, отстающие игроки — в net-table.js
   const $Table = {
+    get playerView() {
+      return playerView;
+    },
+    get pcsNow() {
+      return pcsNow;
+    },
+    get whoOf() {
+      return whoOf;
+    },
     get H() {
       return H;
     },

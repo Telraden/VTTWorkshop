@@ -18,7 +18,7 @@ import { bagOf, takeOut, putTo, stashPut, qtyOf } from './inv-move.js';
 import { Party } from './party.js';
 import { actorOf } from './actor.js';
 import { ENC } from './encounter-rules.js';
-import { Chars } from './data-io.js';
+import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
@@ -417,9 +417,10 @@ function makePanels(T) {
   function playersHTML() {
     const cu = TS.store.curtain || {};
     return HTM`<details class="tb-menu"><summary>Окно игроков</summary><div>\
-      <label class="f" title="В окне игроков у противников вместо полосок слово: цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opts(
+      <label class="f" title="Что игроки видят о здоровье противников: по умолчанию ничего, только арт. Словами — цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opts(
         [
-          ['', 'полоски'],
+          ['', 'не показывать, только арт'],
+          ['bars', 'полосками без чисел'],
           ['on', 'словами'],
           ['combat', 'словами, только в бою'],
           ['seg', 'полосой из 4 делений'],
@@ -1395,6 +1396,7 @@ function makePanels(T) {
       ev = { t, inj: Math.max(0, Math.round(Number(inj) || 0)), o };
     if (!ev.inj || bus.emit('preDamage', ev) === false || !ev.inj) return [];
     inj = ev.inj;
+    if (TS.netp && t._pv) return netAsk(t, -inj);
     let lines = [];
     if (A.ch) {
       const E = engOf(t),
@@ -1428,8 +1430,21 @@ function makePanels(T) {
     }
     return lines;
   }
+  // Игрок по сети, чужой токен без данных (аудит 5, п. 2: у врага игрок видит только арт): хитов и СП цели у игрока нет —
+  // урон или лечение уходит ведущему просьбой с числом, посчитанным здесь; ведущий решает сам (net.js applyPatch, est)
+  function netAsk(t, n) {
+    n = Math.round(Number(n) || 0);
+    if (!n || !TS.sc || !Net.has('patch')) return [];
+    Net.send('patch', { sid: TS.sc.id, tokenId: t.id, hp: n, f: { est: 1 }, log: TS.lastAtk || '' });
+    if (G$.TableFloat) G$.TableFloat.float(t, (n < 0 ? '−' : '+') + Math.abs(n), n < 0 ? '#ff6b6b' : '#5fe39a');
+    return [`${t.name || 'Цель'}: ${n < 0 ? 'урон ' + -n : 'лечение ' + n} — решает ведущий`];
+  }
   // o — дополнительные условия урона для injure (например, shockX)
   function hpTok(t, n, quiet, o) {
+    if (TS.netp && t._pv) {
+      const L = netAsk(t, n);
+      return quiet || !L.length ? null : toast(L[0]);
+    }
     const ch = t.charId && chars[t.charId];
     // урон — единым путем; у сетевого игрока свой персонаж правится в полном листе (ниже)
     if (n < 0 && !(TS.netp && ch && t.charId === TS.netChar)) {
