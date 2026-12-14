@@ -8,9 +8,29 @@ const { spawn } = require('child_process');
 function makeTunnel(X) {
   // ---------- туннели (доступ без белого IP) ----------
   const binDir = () => path.join(X.dirs().DATA, 'bin');
+  // SHA-256 файла; по размеру и времени изменения запоминается, чтобы не читать 55 МБ на каждый вопрос
+  const shaMemo = new Map();
+  function sha256File(p) {
+    const s = fs.statSync(p),
+      k = p + '|' + s.size + '|' + s.mtimeMs,
+      had = shaMemo.get(p);
+    if (had && had.k === k) return had.h;
+    const h = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+    shaMemo.set(p, { k, h });
+    return h;
+  }
+  // скачанный приложением cloudflared годится, только если он совпадает с закрепленным выпуском (X.CF_SHA256):
+  // подмененный или прежний файл не запускается, ведущему предложат скачать заново
+  const cfLocalOk = p => {
+    try {
+      return !X.CF_SHA256 || sha256File(p) === X.CF_SHA256;
+    } catch (e) {
+      return false;
+    }
+  };
   const cfPath = () => {
     const local = path.join(binDir(), 'cloudflared.exe');
-    if (fs.existsSync(local)) return local;
+    if (fs.existsSync(local) && cfLocalOk(local)) return local;
     // установлен в системе — тоже годится
     for (const d of String(process.env.PATH || '').split(path.delimiter)) {
       const p = path.join(d, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
@@ -19,13 +39,16 @@ function makeTunnel(X) {
     return '';
   };
   // скачивание по кнопке пользователя: официальный выпуск Cloudflare на GitHub, с переходами по ссылкам
-  function download(url, dest, onPct, hops = 0) {
+  const DL_MAX = 200 * 1024 * 1024;
+  const SHA_BAD =
+    'Скачанный cloudflared не совпал с официальным выпуском Cloudflare (SHA-256). Файл удален и не запускался. Попробуй позже или поставь cloudflared сам с официальной страницы.';
+  function download(url, dest, onPct, hops = 0, sha = '') {
     return new Promise((res, rej) => {
       https
         .get(url, { headers: { 'user-agent': 'VTT-Workshop' } }, r => {
           if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 6) {
             r.resume();
-            return download(new URL(r.headers.location, url).toString(), dest, onPct, hops + 1).then(res, rej);
+            return download(new URL(r.headers.location, url).toString(), dest, onPct, hops + 1, sha).then(res, rej);
           }
           if (r.statusCode !== 200) {
             r.resume();
@@ -33,15 +56,33 @@ function makeTunnel(X) {
           }
           const total = Number(r.headers['content-length']) || 0,
             tmp = dest + '.part',
-            f = fs.createWriteStream(tmp);
-          let got = 0;
+            f = fs.createWriteStream(tmp),
+            hash = crypto.createHash('sha256');
+          let got = 0,
+            cut = false;
+          const drop = () => fs.rmSync(tmp, { force: true });
           r.on('data', d => {
             got += d.length;
+            hash.update(d);
+            if (got > DL_MAX && !cut) {
+              cut = true;
+              r.destroy();
+              f.destroy();
+              setTimeout(drop, 50);
+              return rej(new Error('Скачивание: файл слишком большой'));
+            }
             if (total) onPct(Math.round((got / total) * 100));
           });
           r.pipe(f);
-          f.on('finish', () => f.close(() => (fs.renameSync(tmp, dest), res(dest))));
-          f.on('error', rej);
+          f.on('finish', () =>
+            f.close(() => {
+              if (cut) return;
+              if (sha && hash.digest('hex') !== sha) return (drop(), rej(new Error(SHA_BAD)));
+              fs.renameSync(tmp, dest);
+              res(dest);
+            })
+          );
+          f.on('error', e => (drop(), rej(e)));
         })
         .on('error', rej);
     });
@@ -49,7 +90,12 @@ function makeTunnel(X) {
   async function cfGet() {
     fs.mkdirSync(binDir(), { recursive: true });
     const dest = path.join(binDir(), 'cloudflared.exe');
-    await download(X.CF_URL, dest, p => X.ev('cfdl', { pct: p }));
+    await download(X.CF_URL, dest, p => X.ev('cfdl', { pct: p }), 0, X.CF_SHA256 || '');
+    // на всякий случай — еще раз по файлу на диске, перед первым запуском
+    if (!cfLocalOk(dest)) {
+      fs.rmSync(dest, { force: true });
+      throw new Error(SHA_BAD);
+    }
     return dest;
   }
   function tunnelStop() {
@@ -180,6 +226,6 @@ function makeTunnel(X) {
       fail(new Error('Неизвестный способ доступа'), rej);
     });
   }
-  return { cfPath, download, cfGet, tunnelStop, tunnelStart };
+  return { cfPath, download, cfGet, tunnelStop, tunnelStart, sha256File };
 }
 module.exports = { makeTunnel };

@@ -30,7 +30,11 @@ const COLORS = ['#2fb8ff', '#34d6c8', '#5b8cff', '#8f7bff', '#4be08a', '#7fd3ff'
 const colorOk = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
 const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
-const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
+// cloudflared закреплен на одном выпуске: ссылка на него и SHA-256 файла — со страницы выпуска cloudflare/cloudflared на GitHub
+// (выпуск 2026.12.0 от 03.12.2026, файл cloudflared-windows-amd64.exe, 55 584 112 байт). Новый выпуск — обновить все три
+const CF_VER = '2026.12.0';
+const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/download/' + CF_VER + '/cloudflared-windows-amd64.exe';
+const CF_SHA256 = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba';
 
 const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
@@ -1046,6 +1050,9 @@ module.exports = function initNet(ctx) {
   const $Tunnel = {
     get CF_URL() {
       return CF_URL;
+    },
+    get CF_SHA256() {
+      return CF_SHA256;
     },
     get H() {
       return H;
