@@ -280,7 +280,9 @@ button.wv-tb:hover {
 }
 .wv-cell.sel {
   border-color: var(--wv-gold);
-  box-shadow: 0 0 0 1px var(--wv-gold), 0 0 12px color-mix(in srgb, var(--wv-gold) 35%, transparent);
+  box-shadow:
+    0 0 0 1px var(--wv-gold),
+    0 0 12px color-mix(in srgb, var(--wv-gold) 35%, transparent);
 }
 .wv-cell.off {
   opacity: 0.55;
@@ -306,7 +308,9 @@ button.wv-tb:hover {
   bottom: 1px;
   font-size: 0.75rem;
   color: var(--wv-text);
-  text-shadow: 0 1px 2px var(--wv-shadow), 0 0 2px var(--wv-shadow);
+  text-shadow:
+    0 1px 2px var(--wv-shadow),
+    0 0 2px var(--wv-shadow);
 }
 .wv-dr {
   position: absolute;
@@ -536,7 +540,9 @@ button.wv-tb:hover {
   border: 1px solid var(--wv-gold-dim);
   border-radius: 6px;
   padding: 0.7rem 0.8rem;
-  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--wv-bg) 70%, transparent), 0 0 0 1px var(--wv-bg);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--wv-bg) 70%, transparent),
+    0 0 0 1px var(--wv-bg);
   min-height: 120px;
 }
 .wv-tip.empty p {
@@ -789,4 +795,200 @@ button.wv-tb:hover {
 }
 .wv-desc {
   text-align: left;
+}
+
+/* ---------- шапка листа и «Избранное» в виде «Новый» (#view.sh-wv ставит app.js; аудит 5, 14.12.2026) ----------
+   Те же цвета, рамка с золотыми уголками и капитель заголовков, что у тела листа; в «Старом» виде класса нет — шапка прежняя.
+   Цвета — app/assets/tokens/witcher.css (темная основа при любой теме и любом виде оформления, как у самого листа). */
+#view.sh-wv :is(.shead, .fav-box) {
+  --bg: var(--wv-bg);
+  --pan: var(--wv-panel);
+  --pan2: var(--wv-cell);
+  --pan3: var(--wv-cell-hi);
+  --ln: var(--wv-line);
+  --ln2: var(--wv-line-2);
+  --tx: var(--wv-text);
+  --mu: var(--wv-text-2);
+  --mu2: var(--wv-text-2);
+  --ac: var(--wv-gold);
+  --acs: var(--wv-gold-2);
+  --ac2: var(--wv-teal);
+  --on-ac: var(--wv-bg);
+  --title: var(--wv-gold);
+  --frame: var(--wv-gold-dim);
+  --bad: var(--wv-red);
+  --badf: var(--wv-red);
+  --ok: var(--wv-green);
+  --sh-bg: var(--wv-bg);
+  --sh-panel: var(--wv-panel);
+  --sh-panel-2: var(--wv-cell);
+  --sh-line: var(--wv-line);
+  --sh-text: var(--wv-text);
+  --sh-text-2: var(--wv-text-2);
+  --sh-title: var(--wv-gold);
+  --sh-frame: var(--wv-gold-dim);
+  --sh-accent: var(--wv-gold);
+  --sh-accent-2: var(--wv-gold-2);
+  --sh-on-accent: var(--wv-bg);
+  --sh-danger: var(--wv-red);
+  --sh-success: var(--wv-green);
+  --c-turquoise: var(--wv-gold);
+  --c-turquoise-strong: var(--wv-gold-2);
+  --c-focus: var(--wv-gold-2);
+  /* уголки рамки — золотые скобы по четырем углам, как у рамки листа «Ведьмака» */
+  --wv-cn: var(--wv-gold-dim);
+  --wv-corners:
+    linear-gradient(var(--wv-cn) 0 0) left top / 16px 2px no-repeat, linear-gradient(var(--wv-cn) 0 0) left top / 2px 16px no-repeat,
+    linear-gradient(var(--wv-cn) 0 0) right top / 16px 2px no-repeat, linear-gradient(var(--wv-cn) 0 0) right top / 2px 16px no-repeat,
+    linear-gradient(var(--wv-cn) 0 0) left bottom / 16px 2px no-repeat, linear-gradient(var(--wv-cn) 0 0) left bottom / 2px 16px no-repeat,
+    linear-gradient(var(--wv-cn) 0 0) right bottom / 16px 2px no-repeat, linear-gradient(var(--wv-cn) 0 0) right bottom / 2px 16px no-repeat;
+  color: var(--wv-text);
+}
+#view.sh-wv .shead {
+  background:
+    var(--wv-corners), radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--wv-cell-hi) 60%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--wv-bg-2), var(--wv-bg));
+  border: 1px solid var(--wv-line);
+  border-radius: var(--r);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--wv-gold) 8%, transparent),
+    0 6px 16px color-mix(in srgb, var(--wv-shadow) 45%, transparent);
+  backdrop-filter: none;
+}
+#view.sh-wv .shead .sh-pic {
+  background: var(--wv-cell);
+  border-color: var(--wv-gold-dim);
+  color: var(--wv-gold);
+}
+#view.sh-wv .shead .sh-pic:hover {
+  border-color: var(--wv-gold-2);
+}
+/* имя — капителью золотом, как заголовок раздела «◀ … ▶» */
+#view.sh-wv .shead .sh-nm b {
+  color: var(--wv-gold-2);
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#view.sh-wv .shead .sh-nm small,
+#view.sh-wv .shead .sh-res > small,
+#view.sh-wv .shead .sh-rest {
+  color: var(--wv-text-2);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#view.sh-wv .shead .sh-res > .i {
+  color: var(--wv-gold);
+}
+#view.sh-wv .shead .stepper button {
+  background: var(--wv-cell);
+  border-color: var(--wv-gold-dim);
+  color: var(--wv-gold-2);
+}
+#view.sh-wv .shead .stepper button:hover {
+  background: var(--wv-cell-hi);
+}
+#view.sh-wv .shead .stepper > :is(b, output) {
+  color: var(--wv-text);
+}
+/* плашки бросков (Воля, Восприятие…) и ярлыки — ячейки «Ведьмака»: темная клетка, тонкая рамка, число золотом */
+#view.sh-wv .shead :is(.sh-rl, .sh-pins) button {
+  background: var(--wv-cell);
+  border: 1px solid var(--wv-line);
+  color: var(--wv-text);
+}
+#view.sh-wv .shead :is(.sh-rl, .sh-pins) button:hover {
+  background: var(--wv-cell-hi);
+  border-color: var(--wv-gold-dim);
+}
+#view.sh-wv .shead :is(.sh-rl, .sh-pins) button b {
+  color: var(--wv-gold-2);
+}
+#view.sh-wv .shead :is(.sh-rl, .sh-pins) button .i {
+  color: var(--wv-gold);
+}
+#view.sh-wv .shead .sh-fold {
+  background: var(--wv-cell);
+  border-color: var(--wv-gold-dim);
+  color: var(--wv-gold-2);
+}
+/* полоса очков — как верхняя строка «Инвентаря»: золотые линии, заголовок капителью */
+#view.sh-wv .shead .sh-pts {
+  border-top: 1px solid color-mix(in srgb, var(--wv-gold) 30%, transparent);
+}
+#view.sh-wv .shead .sh-pts-t {
+  color: var(--wv-gold);
+  font-family: var(--serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#view.sh-wv .shead .sh-pts-n b {
+  color: var(--wv-text);
+}
+#view.sh-wv .shead .sh-pts-left b,
+#view.sh-wv .shead .sh-ptsmin b {
+  color: var(--wv-gold-2);
+}
+#view.sh-wv .shead :is(.sh-pts .btn, .sh-ptsmin) {
+  background: var(--wv-cell);
+  border: 1px solid var(--wv-gold-dim);
+  color: var(--wv-gold-2);
+}
+#view.sh-wv .shead :is(.sh-pts .btn, .sh-ptsmin):hover {
+  background: var(--wv-cell-hi);
+}
+#view.sh-wv .shead .sh-pts-x {
+  color: var(--wv-text-2);
+}
+#view.sh-wv .shead :is(button, [role='button'], input, summary):focus-visible,
+#view.sh-wv .fav-box :is(button, [role='button']):focus-visible {
+  outline: 2px solid var(--wv-gold-2);
+  outline-offset: 2px;
+}
+/* «Избранное» — полоса в цветах листа, без рамки старого вида */
+#view.sh-wv .fav-box {
+  background:
+    linear-gradient(var(--wv-cn) 0 0) left top / 10px 2px no-repeat,
+    linear-gradient(var(--wv-cn) 0 0) left top / 2px 10px no-repeat,
+    linear-gradient(var(--wv-cn) 0 0) right bottom / 10px 2px no-repeat,
+    linear-gradient(var(--wv-cn) 0 0) right bottom / 2px 10px no-repeat,
+    linear-gradient(180deg, var(--wv-panel), var(--wv-bg-2));
+  border: 1px solid var(--wv-line);
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wv-gold) 8%, transparent);
+  color: var(--wv-text);
+}
+#view.sh-wv .fav-box .fav-h {
+  color: var(--wv-gold);
+  font-family: var(--serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#view.sh-wv .fav-box .fav-empty {
+  color: var(--wv-text-2);
+}
+#view.sh-wv .fav-box .fav-c {
+  background: var(--wv-cell);
+  border-color: var(--wv-gold-dim);
+}
+#view.sh-wv .fav-box .fav-run {
+  color: var(--wv-text);
+}
+#view.sh-wv .fav-box .fav-run b {
+  color: var(--wv-gold-2);
+}
+#view.sh-wv .fav-box .fav-run:hover {
+  background: var(--wv-cell-hi);
+}
+#view.sh-wv .fav-box .fav-x {
+  border-left-color: var(--wv-line);
+  color: var(--wv-text-2);
+}
+/* «Кованый» в светлой теме кладет на блоки бумагу (ux-look.css): в виде «Новый» блоки остаются темными, уголки и царапины — поверх */
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .sheet.wv .blk {
+  background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, var(--wv-panel), var(--wv-bg-2));
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .sheet.wv .blk .blk {
+  background-image: var(--deco-scratch);
 }

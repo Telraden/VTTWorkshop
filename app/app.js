@@ -302,6 +302,8 @@ async function render() {
   Dice.aspects = null;
   const v = $('#view');
   v.onclick = v.oninput = v.onchange = v.onpointerdown = null;
+  // метка вида листа «Новый» (ставит charView0) — только на листе
+  if (state.view !== 'char') v.classList.remove('sh-wv');
   if (state.view === 'home') return home(v);
   if (state.view === 'systems') return systems(v);
   if (state.view === 'about') return about(v);
@@ -1004,6 +1006,9 @@ async function charView0(v) {
   };
   // шапка листа — на всех его вкладках: портрет, ресурсы и основные броски (в режиме правки не показывается)
   $$('.shead').forEach(x => x.remove());
+  // вид листа «Новый» (C.view = 'witcher', GURPS и АвПП): шапка и «Избранное» в том же оформлении, что и тело листа
+  // (css/sheet-witcher.css, #view.sh-wv); в «Старом» виде и в режиме правки класса нет — шапка прежняя
+  v.classList.toggle('sh-wv', state.tab === 'sheet' && S.engine === 'gurps4' && c.view === 'witcher' && !Sheet.editing());
   if (state.tab === 'sheet') {
     SH(S).render(root, S, c, save, () => charView(v));
     const hd = Sheet.editing() ? '' : Quick.head(S, c);
