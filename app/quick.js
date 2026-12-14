@@ -8,6 +8,7 @@ import { LOC_SHORT } from './util-dice.js';
 import { atkRu, dmgRuShort } from './attack-util.js';
 import './spell-cast-d20.js';
 import { Chars } from './data-io.js';
+import { QSide } from './quick-side.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
 // Боковой быстрый лист: персонаж под рукой на любом экране (стол, другой лист, конструктор)
@@ -18,8 +19,29 @@ const Quick = (() => {
     c = null,
     S = null;
   const LAST = 'vtt:lastChar';
-  // перерисовка после нажатия: боковой быстрый лист или окно персонажа, в котором нажали
-  let redraw = () => draw();
+  // перерисовка после нажатия: боковой быстрый лист (по блокам, quick-side.js) или окно персонажа, в котором нажали
+  let redraw = () => side();
+  // часть тела для атак GURPS в боковом листе
+  let sideLoc = '';
+  // персонаж бокового листа для блоков quick-side.js
+  const sideX = () => ({
+    S,
+    c,
+    E: Sys.eng(S),
+    loc: sideLoc,
+    atk() {
+      return atkHTML({ c: this.c, S: this.S, loc: sideLoc }, this.E);
+    },
+    save() {
+      persist(this.c);
+      side();
+    },
+  });
+  // обновить боковой лист: только изменившиеся блоки; сменился набор блоков — целиком
+  function side() {
+    if (!el || !c) return draw();
+    if (!el.querySelector('.qs-list') || !QSide.patch(el, sideX())) return draw();
+  }
   const remember = id => {
     try {
       localStorage.setItem(LAST, id);
@@ -76,6 +98,7 @@ const Quick = (() => {
       document.body.appendChild(el);
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
+      el.addEventListener('input', e => c && QSide.input(e.target, sideX()));
     }
     await pick();
     draw();
@@ -109,7 +132,10 @@ const Quick = (() => {
       const E = Sys.eng(S);
       if (E && E.quick) {
         if (E.lib) await E.lib(S);
-        el.innerHTML = E.quick(S, c, head);
+        // блоки быстрого листа (quick-side.js); вид движка раскладывается по ним
+        const X = sideX();
+        el.innerHTML = head + `<div class="q-body qs">${QSide.html(X)}</div>`;
+        QSide.mark(el, X);
         return;
       }
     }
@@ -203,6 +229,14 @@ const Quick = (() => {
       return;
     }
     if (b.dataset.qx) return toggle(false);
+    // кнопки блоков бокового листа (сворачивание, настройка, закрепление, состояния, переходы)
+    if (el && el.contains(b)) {
+      const r = QSide.click(b, sideX());
+      if (r === 'full') return draw();
+      if (r === 'patch') return side();
+      if (r === 'close') return toggle(false);
+      if (r) return;
+    }
     if (b.dataset.qopen) {
       toggle(false);
       // из стола — вкладкой в фоне; с других экранов — как раньше, здесь
@@ -280,6 +314,11 @@ const Quick = (() => {
     }
   }
   async function onChange(e) {
+    if (e.target.dataset.qwloc && c) {
+      sideLoc = e.target.value;
+      return side();
+    }
+    if (c && QSide.change(e.target, sideX()) === 'full') return draw();
     if (e.target.classList.contains('q-sel')) {
       cid = e.target.value;
       remember(cid);
@@ -666,6 +705,8 @@ const Quick = (() => {
     return box;
   }
   let zTop = 60;
+  // новый бросок персонажа бокового листа — блок «Последние броски»
+  QSide.setLogHook(who => el && c && (c.name || '') === who && side());
   function winClose(id) {
     const X = wins.get(id);
     if (X) X.el.remove();
@@ -673,8 +714,13 @@ const Quick = (() => {
   }
   // правка персонажа в другом месте (стол, другое окно, боковой лист) — окна этого персонажа перерисовываются
   document.addEventListener('vtt-char', e => {
-    const d = e.detail || {},
-      X = wins.get(d.id);
+    const d = e.detail || {};
+    // боковой лист того же персонажа — по блокам
+    if (el && c && d.id === c.id) {
+      if (d.char && d.char !== c) c = d.char;
+      side();
+    }
+    const X = wins.get(d.id);
     if (!X) return;
     if (d.char && d.char !== X.c) X.c = d.char;
     X.draw();
@@ -716,7 +762,7 @@ const Quick = (() => {
     embClick,
     wins: () => [...wins.keys()],
     // персонаж из открытого окна (для списания ресурса заклинанием и счетчиков окна)
-    charOf: id => (wins.get(id) || {}).c || null,
+    charOf: id => (wins.get(id) || {}).c || (el && c && c.id === id ? c : null),
   };
 })();
 

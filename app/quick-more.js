@@ -19,10 +19,11 @@ const itemName = (G, S, it) =>
   (it.gcs && (it.gcs.name || it.gcs.description)) ||
   'Предмет без названия';
 const cell = (n, b) => `<span class="qm-c"><small>${esc(n)}</small>${b}</span>`;
-function html(S, c, O = {}) {
+// части окна по отдельности (быстрый лист quick-side.js раскладывает их по своим блокам)
+function parts(S, c, O = {}) {
   const G = G$.GURPS4,
     D = c && c.data;
-  if (!G || !D || !gurpsy(c.system)) return '';
+  if (!G || !D || !gurpsy(c.system)) return null;
   const K = G.calc(D),
     cm = (k, a) => (G$.Conds ? G$.Conds.gurps(D, k, a) : 0);
   let def = {};
@@ -92,6 +93,12 @@ function html(S, c, O = {}) {
         return `<div class="qm-eq"><span>${esc(itemName(G, S, it))}${G$.ItemUse ? ' ' + G$.ItemUse.btn(S, it, i, c.id) : ''}</span><span class="stepper"><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|-1">−</button><b>${Number(it[k]) || 0}</b><button type="button" data-qeq="${esc(c.id)}|${i}|${k}|1">+</button></span></div>`;
       })
       .join('');
+  return { A, Df, sk, skRows, res, eq };
+}
+function html(S, c, O = {}) {
+  const P = parts(S, c, O);
+  if (!P) return '';
+  const { A, Df, sk, skRows, res, eq } = P;
   return `${A || Df ? `<details class="qw-more" open><summary><b>${A ? 'Чувства и защиты' : 'Защиты'}</b></summary><div class="qm-grid">${A}${Df}</div></details>` : ''}${
     sk.length
       ? `<details class="qw-more"><summary><b>Навыки</b><small class="muted"> · ${sk.length}</small></summary><input type="search" class="qm-find" data-qmfind placeholder="Найти навык" aria-label="Найти навык"><div class="qm-skl">${skRows}</div></details>`
@@ -200,6 +207,6 @@ document.addEventListener('focusin', e => {
   // фокус ушел в другое поле или кнопку — поиск больше не возвращает его себе
   if (!(e.target.closest && e.target.closest('[data-qmfind]'))) wantFind = false;
 });
-const QuickMore = { html, itemName, OPEN, FIND };
+const QuickMore = { html, parts, itemName, OPEN, FIND };
 reg({ QuickMore: () => QuickMore });
 export { QuickMore };
