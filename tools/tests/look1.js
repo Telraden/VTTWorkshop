@@ -32,7 +32,7 @@ const LOOKS = ['forged', 'quiet', 'soft'];
   ok(
     'список видов',
     JSON.stringify(await p.evaluate(() => uiLook.LOOKS.map(l => l.id + ':' + l.label))) ===
-      JSON.stringify(['forged:Кованый', 'quiet:Тихий', 'soft:Мягкий'])
+      JSON.stringify(['forged:Кованый', 'quiet:Строгий', 'soft:Мягкий'])
   );
   // классы ставятся до первой отрисовки: скрипт в начале body, до модулей
   ok(

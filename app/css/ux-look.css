@@ -1,7 +1,7 @@
 /* VTT Workshop © Sardor Isakhodjaev.
    НОВЫЙ ВИД КНОПОК И ОКОН (14.12.2026; решение автора — три вида с выбором в Настройках).
    Макет и правила — notes/design-variants/variants.html и design-variants.md. Классы ставит ui-look.js:
-   body.look-quiet «Тихий» (А), body.look-soft «Мягкий» (Б), body.look-forged «Кованый» (В, по умолчанию),
+   body.look-quiet «Строгий» (А), body.look-soft «Мягкий» (Б), body.look-forged «Кованый» (В, по умолчанию),
    body.deco — детали «Кованого», body.acc-teal — бирюза вместо золота. Цвета — assets/tokens/look.css.
    Все правила — только при новом виде и без «Старого интерфейса» (body.old-ui) и без вида «Дневник» (html[data-skin]):
    там остается прежнее оформление style.css. Блок «МАТЕРИАЛ» и «ДВОЙНОЕ СТЕКЛО» style.css не удалены, а выключены здесь:
@@ -312,7 +312,7 @@
   color: white;
 }
 
-/* А «Тихий»: главная — заливка акцентом, обычная (ghost) — рамка, опасная — красная */
+/* А «Строгий»: главная — заливка акцентом, обычная (ghost) — рамка, опасная — красная */
 :root:not([data-skin]) body.look-quiet:not(.old-ui) .btn:where(:not(.ghost, .danger, .on)) {
   background: var(--c-turquoise);
   border-color: var(--c-turquoise);

@@ -1,7 +1,7 @@
 // Вид кнопок и окон (14.12.2026, решение автора: все три вида с выбором в Настройках; макет — notes/design-variants/variants.html).
 // Обычный (не модульный) скрипт в начале <body>: классы ставятся до первой отрисовки, без мигания.
 // window.uiLook = { LOOKS, get, set, getDeco, setDeco, getAcc, setAcc, apply }:
-//   вид — 'forged' «Кованый» (по умолчанию), 'quiet' «Тихий», 'soft' «Мягкий» → класс body.look-<вид>;
+//   вид — 'forged' «Кованый» (по умолчанию), 'quiet' «Строгий», 'soft' «Мягкий» → класс body.look-<вид>;
 //   «Детали оформления» (уголки, царапины, чернила; только у «Кованого») → body.deco, по умолчанию вкл;
 //   акцент — 'gold' (по умолчанию) или 'teal' → body.acc-teal.
 // Хранится в localStorage (vtt:look, vtt:lookDeco, vtt:lookAcc): kv приложения читается позже первой отрисовки.
@@ -12,7 +12,7 @@
 (function () {
   var LOOKS = [
     { id: 'forged', label: 'Кованый' },
-    { id: 'quiet', label: 'Тихий' },
+    { id: 'quiet', label: 'Строгий' },
     { id: 'soft', label: 'Мягкий' },
   ];
   var K = 'vtt:look',
