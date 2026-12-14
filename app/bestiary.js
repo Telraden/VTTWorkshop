@@ -348,9 +348,12 @@ function gmTools(e, B) {
         k =>
           `<label class="chk small"><input type="checkbox" data-bstsh="${k}"${sh[k] ? ' checked' : ''}${b.pub ? '' : ' disabled'}><span>${PART[k]}</span></label>`
       ).join('')}</div>${sec}${
+        // запись бестиария (bst) уходит в «Лор» игроков по его правилам (net-lore.js, аудит 5, п. 3); страница без него — целиком
         e.world || p.gm
           ? ''
-          : `<p class="small muted bst-warn">${icon('u-warning')}Эта страница кампании открыта игрокам в «Лоре» целиком. <button type="button" class="btn ghost sm" data-bstgmonly="1">Только ведущему в «Лоре»</button></p>`
+          : p.bst
+            ? '<p class="small muted">В «Лоре» игроки видят эту страницу так же, как в бестиарии.</p>'
+            : `<p class="small muted bst-warn">${icon('u-warning')}Эта страница кампании открыта игрокам в «Лоре» целиком. <button type="button" class="btn ghost sm" data-bstgmonly="1">Только ведущему в «Лоре»</button></p>`
       }</details>`;
 }
 const draftForm = () => {

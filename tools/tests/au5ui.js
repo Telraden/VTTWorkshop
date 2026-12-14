@@ -338,6 +338,22 @@ const { chromium } = require('playwright');
   ok('п. 17: поиск без совпадений — «Ничего не найдено по «…»»', /Ничего не найдено по «жжж<b>»/.test(nf), nf);
   await p.fill('[data-bstq]', '');
   await W(300);
+  // п. 3: карточка записи бестиария — «Лор» по правилам бестиария, без предупреждения «целиком»
+  const bid = await p.evaluate(cp => {
+    const e = VTT.Lore.addPage(cp, { title: 'Открытый волк', cat: 'Существа' });
+    e.bst = { kind: 'beast', pub: true };
+    VTT.Bestiary.redraw();
+    return e && e.id;
+  }, camp);
+  await W(300);
+  if (bid) await p.click(`.bst-win [data-bstsel="${bid}"]`);
+  await W(400);
+  const card = await p.textContent('.bst-win').catch(() => '');
+  ok(
+    'п. 3: у записи бестиария нет предупреждения «открыта целиком»',
+    !!bid && !/открыта игрокам в «Лоре» целиком/.test(card) && /так же, как в бестиарии/.test(card),
+    bid
+  );
   // п. 26: перенос НПС — при неудаче постановки токен остается на старой сцене
   const mv = await p.evaluate(async () => {
     const c = { id: 'au5-npc', name: 'Мельник', system: 'gurps4', data: { traits: [] }, fields: {} };
