@@ -518,12 +518,16 @@ function tplMigrateBuiltin(c, S) {
   }
   c.tplRev = rev;
 }
+const PAGE_RENAME = { Основа: 'Карточка', 'Журнал и время': 'Журнал' };
 function ensureTpl(c, S) {
   c.tpl = c.tpl || {};
   for (const k of ['screen', 'print']) if (!c.tpl[k]) c.tpl[k] = defaultTpl(S, k);
   delete c.layout;
   tplMigrate(c, S);
   tplMigrateBuiltin(c, S);
+  // названия разделов листа (решение автора 14.12.2026): «Основа» → «Карточка», «Журнал и время» → «Журнал».
+  // После сверки с прежними макетами — подписи прежних видов (S.prevTemplates) остаются со старыми названиями
+  for (const k of ['screen', 'print']) for (const p of (c.tpl[k] && c.tpl[k].pages) || []) p.title = PAGE_RENAME[p.title] || p.title;
   // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
   const t = c.tpl.screen;
   if (t && !c.mig04) {

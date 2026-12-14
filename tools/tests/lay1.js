@@ -225,7 +225,7 @@ const PRINT = process.argv.includes('--print'),
         await p.reload();
         await W(1200);
         await open(nameOf(sys, nm));
-        // вкладка «Журнал и время», если есть
+        // вкладка «Журнал», если есть
         const jt = await p.$('.stabs [data-ptab="jt"]');
         if (jt) {
           await jt.click();

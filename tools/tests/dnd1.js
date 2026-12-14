@@ -347,7 +347,7 @@ const { chromium } = require('playwright');
   // доспех: Сила ниже требования, помеха Скрытности
   await p.evaluate(() => (state.char.data.base.str = 10));
   await rer();
-  await tab('Основа');
+  await tab('Карточка');
   const warn = await p.$$eval('[data-dwarn]', x => x.map(y => y.dataset.dwarn + ':' + y.textContent));
   const spd = await p.evaluate(() => DND.calc(state.sys, state.char.data).speed);
   ok(
@@ -359,13 +359,13 @@ const { chromium } = require('playwright');
     '4. Лист: пометка «помеха на проверки Ловкости (Скрытность)»',
     warn.some(w => /^stealth:/.test(w))
   );
-  // навыки стоят на вкладке «Основа» (новый макет по умолчанию)
-  await tab('Основа');
+  // навыки стоят на вкладке «Карточка» (новый макет по умолчанию)
+  await tab('Карточка');
   const stl = await p.$eval('.g-sk tr:has-text("Скрытность") button.roll', x => x.className + ' ' + x.title);
   ok('4. Бросок Скрытности — с помехой', /cnd-dis/.test(stl), stl);
 
   // ---------- хиты: временные, 0 хитов, спасброски от смерти ----------
-  await tab('Основа');
+  await tab('Карточка');
   await p.evaluate(() => (state.char.data.hp = { lost: 0, temp: 5 }));
   await rer();
   await p.click('[data-dhp="1"]');
@@ -524,7 +524,7 @@ const { chromium } = require('playwright');
   // ---------- узкий экран 390×844 ----------
   await p.setViewportSize({ width: 390, height: 844 });
   await rer();
-  await tab('Основа');
+  await tab('Карточка');
   const hero = await p.evaluate(() => {
     const h = document.querySelector('.d-hero');
     return h ? h.getBoundingClientRect().height : 999;

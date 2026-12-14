@@ -75,7 +75,7 @@ function makeEvents(X) {
     if (ds.sworld) {
       const x = d.sess.find(y => y.id === X.st.cur),
         w = await worldDate();
-      if (!w) return toast('У кампании нет общего календаря: включи «общий календарь» у персонажа (блок «Журнал и время»)', 'bad');
+      if (!w) return toast('У кампании нет общего календаря: включи «общий календарь» у персонажа (раздел «Журнал»)', 'bad');
       x.world = w;
       X.save();
       return X.draw();
