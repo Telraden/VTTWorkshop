@@ -1054,6 +1054,7 @@ async function charView0(v) {
         : '') +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
+  arrangeTop(c);
   // перерисовка той же вкладки и того же шага не сбрасывает прокрутку: ни страницы, ни списков библиотеки
   const scrKey = c.id + '|' + state.tab,
     oldCv = $('#cv', v),
@@ -1315,6 +1316,80 @@ const HTML_LOOK = `<div class="ted ted-look"><aside class="ted-l"><div class="te
 <button type="button" class="on" data-kind="look" aria-pressed="true">Оформление</button></div>\
 <p class="muted small">Тема листа, свои цвета, шрифты и картинки. Блоки и вкладки листа — в «Экран», бумажный лист — в «Печать».</p></aside>\
 <section class="ted-c ted-look-c"></section></div>`;
+// ---- кнопки шапки персонажа: свой порядок и скрытые (c.tpl.screen.ui = { order: [ключи], hide: [ключи] }) ----
+// ключ кнопки — по ее действию; вкладка «Макет» и открытая вкладка не прячутся (иначе не вернуться к настройке)
+const topKey = el =>
+  el.dataset.tab
+    ? 'tab:' + el.dataset.tab
+    : el.dataset.act
+      ? 'act:' + el.dataset.act
+      : el.dataset.qol
+        ? 'qol:' + el.dataset.qol
+        : el.classList.contains('xp-chip')
+          ? 'xp'
+          : '';
+const topFixed = k => k === 'tab:layout' || k === 'tab:' + state.tab;
+function arrangeTop(c) {
+  const box = $('#topAct'),
+    u = c && c.tpl && c.tpl.screen && c.tpl.screen.ui;
+  if (!box) return;
+  const els = [...box.children];
+  els.forEach(e => e.classList.remove('ui-off'));
+  if (!u) return;
+  const ord = u.order || [],
+    pos = e => {
+      const i = ord.indexOf(topKey(e));
+      return i < 0 ? ord.length + els.indexOf(e) : i;
+    };
+  [...els].sort((a, b) => pos(a) - pos(b)).forEach(e => box.appendChild(e));
+  for (const e of els) if ((u.hide || []).includes(topKey(e)) && !topFixed(topKey(e))) e.classList.add('ui-off');
+}
+const topName = e =>
+  (e.dataset.tip || e.getAttribute('aria-label') || e.title || e.textContent || '')
+    .replace(/\s*\((?:Ctrl|Alt)[^()]*\)\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+const TED_TOP = { open: false };
+function topUiPanel(c) {
+  const box = $('#topAct');
+  if (!box) return '';
+  const u = (c.tpl.screen && c.tpl.screen.ui) || {},
+    L = [...box.children].filter(e => topKey(e));
+  return HTM`<details data-topui="1"${TED_TOP.open ? ' open' : ''}><summary>Кнопки шапки персонажа</summary>\
+    <p class="muted small">Порядок и видимость кнопок над листом. «Макет» и открытая вкладка не прячутся.</p><ol class="ted-top">${L.map(
+      (e, i) => {
+        const k = topKey(e),
+          n = topName(e);
+        return HTM`<li><label class="chk"><input type="checkbox" data-tbv="${k}"${(u.hide || []).includes(k) ? '' : ' checked'}${topFixed(k) ? ' disabled' : ''}>\
+        <span>${esc(n)}</span></label><button type="button" class="x" data-tbm="${k}" data-d="-1" aria-label="${esc('Выше: ' + n)}"${i ? '' : ' disabled'}>↑</button>\
+        <button type="button" class="x" data-tbm="${k}" data-d="1" aria-label="${esc('Ниже: ' + n)}"${i < L.length - 1 ? '' : ' disabled'}>↓</button></li>`;
+      }
+    ).join(
+      ''
+    )}</ol><button type="button" class="btn ghost sm" data-tbreset="1"${c.tpl.screen.ui ? '' : ' disabled'}>Сбросить к стандартному</button></details>`;
+}
+function topUiAct(c, b, persist, v) {
+  const t = c.tpl.screen,
+    box = $('#topAct');
+  if (b.dataset.tbreset) delete t.ui;
+  else if (b.dataset.tbm || b.dataset.tbv) {
+    const u = (t.ui = t.ui || { order: [], hide: [] });
+    u.order = [...box.children].map(topKey).filter(Boolean);
+    u.hide = u.hide || [];
+    if (b.dataset.tbm) {
+      const i = u.order.indexOf(b.dataset.tbm),
+        j = i + Number(b.dataset.d);
+      if (i < 0 || j < 0 || j >= u.order.length) return;
+      [u.order[i], u.order[j]] = [u.order[j], u.order[i]];
+    } else {
+      const k = b.dataset.tbv;
+      u.hide = u.hide.filter(x => x !== k).concat(b.checked ? [] : [k]);
+    }
+  } else return;
+  TED_TOP.open = true;
+  persist();
+  charView(v);
+}
 function layoutTab(root, c, S, persist, v) {
   const kind = state.tplKind;
   SH(S).bind(
@@ -1346,6 +1421,13 @@ function layoutTab(root, c, S, persist, v) {
         persist();
       }),
       extraProps: it => factsEditor(c, it),
+      // кнопки шапки персонажа: порядок и видимость (решение автора 14.12.2026) — только в экранном макете
+      ...(kind === 'screen'
+        ? {
+            leftExtra: () => topUiPanel(c),
+            onLeft: (e, b) => topUiAct(c, b, persist, v),
+          }
+        : {}),
       // вид листа GURPS и АвПП «Старый / Новый» — в «Готовых макетах» (решение автора 14.12.2026): переключает лист целиком
       view:
         kind === 'screen' && gurpsy(c.system) && G$.GSheet

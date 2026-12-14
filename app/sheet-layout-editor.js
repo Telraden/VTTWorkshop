@@ -251,7 +251,7 @@ function makeEditor(X) {
           <details${TED_OPEN.lib ? ' open' : ''} data-tedk="lib">\
         <summary>Готовые макеты</summary>${libPanel()}</details>
           <details${TED_OPEN.add ? ' open' : ''} data-tedk="add"><summary>Добавить на лист</summary>${groups}</details>\
-        </aside>
+        ${opts.leftExtra ? `<div data-tedx="1">${opts.leftExtra()}</div>` : ''}</aside>
         <section class="ted-c"><div class="ted-bar"><nav class="stabs ed">${t.pages
           .map(p => `<button type="button" class="stab${p === pg ? ' on' : ''}" data-pgsel="${p.id}">${esc(p.title)}</button>`)
           .join('')}\
@@ -650,6 +650,8 @@ function makeEditor(X) {
     root.onclick = async e => {
       const b = e.target.closest('button');
       if (!b) return;
+      // свой раздел вызывающего экрана (opts.leftExtra) — его кнопки разбирает он сам
+      if (b.closest('[data-tedx]')) return opts.onLeft && opts.onLeft(e, b);
       const pg = page();
       if (b.dataset.kind && b.dataset.kind !== opts.kind) return opts.switchKind(b.dataset.kind);
       if (b.dataset.copyto || b.dataset.moveto) {
@@ -924,8 +926,8 @@ function makeEditor(X) {
         }
       } else typing = setTimeout(redrawStage, 120);
     };
-    root.oninput = e => onField(e, false);
-    root.onchange = e => onField(e, true);
+    root.oninput = e => !e.target.closest('[data-tedx]') && onField(e, false);
+    root.onchange = e => (e.target.closest('[data-tedx]') ? opts.onLeft && opts.onLeft(e, e.target) : onField(e, true));
     const onKey = e => {
       if (!root.isConnected) return document.removeEventListener('keydown', onKey);
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;

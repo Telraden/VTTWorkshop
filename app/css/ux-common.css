@@ -1104,3 +1104,23 @@ body.f-pgwide .side-art {
   font-size: 0.72rem;
   color: var(--mu);
 }
+/* кнопки шапки персонажа, спрятанные в «Макете» → «Кнопки шапки персонажа» (app.js arrangeTop) */
+#topAct > .ui-off {
+  display: none !important;
+}
+.ted-top {
+  list-style: none;
+  margin: 0.4rem 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.ted-top li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px;
+}
+.ted-top .chk span {
+  overflow-wrap: anywhere;
+}

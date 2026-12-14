@@ -167,6 +167,36 @@ const ok = (name, v, x = '') => {
     w: Math.round(document.querySelector('main').getBoundingClientRect().width),
   }));
   ok('лист с вкладкой «На всю ширину» — во всю ширину окна', ww.f && ww.w >= 1880, JSON.stringify(ww));
+  // ---- кнопки шапки персонажа: порядок, скрытие, «Сбросить к стандартному» ----
+  await p.evaluate(id => VTT.go('char', { charId: id, tab: 'layout' }), id);
+  await W(1500);
+  await p.click('[data-topui] summary');
+  await p.uncheck('[data-tbv="act:undo"]');
+  await W(800);
+  await p.click('[data-tbm="tab:wizard"][data-d="-1"]');
+  await W(800);
+  const tb = await p.evaluate(() => ({
+    ui: state.char.tpl.screen.ui,
+    lay: document.querySelector('[data-tbv="tab:layout"]').disabled,
+  }));
+  ok('в «Макете»: «Макет» нельзя спрятать', tb.lay, JSON.stringify(tb));
+  await p.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet' }), id);
+  await W(1500);
+  const tv = await p.evaluate(() => ({
+    undo: getComputedStyle(document.querySelector('#topAct [data-act="undo"]')).display,
+    first: document.querySelector('#topAct > *').dataset.tab,
+  }));
+  ok('на листе: «Отменить» спрятана, «Создание» первой', tv.undo === 'none' && tv.first === 'wizard', JSON.stringify(tv));
+  await p.evaluate(id => VTT.go('char', { charId: id, tab: 'layout' }), id);
+  await W(1500);
+  await p.click('[data-tbreset]');
+  await W(800);
+  const tr = await p.evaluate(() => ({
+    ui: state.char.tpl.screen.ui,
+    undo: getComputedStyle(document.querySelector('#topAct [data-act="undo"]')).display,
+    first: document.querySelector('#topAct > *').dataset.tab,
+  }));
+  ok('«Сбросить к стандартному» — прежний порядок, все видно', !tr.ui && tr.undo !== 'none' && tr.first === 'sheet', JSON.stringify(tr));
   // ---- эмблемы класса и расы: в поле слева, блоком на листе или нигде ----
   await p.evaluate(() => VTT.go('home'));
   await W(700);
