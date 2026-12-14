@@ -36,18 +36,18 @@ function makeGMagic(X) {
               : s.points || 0
           }</td><td>${
             r.lvl == null ? '—' : SC ? SC.controls(X.S, X.C, s, ix) : X.R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase())
-          }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" title="Убрать заклинание">×</button></td>\
+          }<button type="button" class="ib x g-del" data-gedel="spells|${ix}" data-tip="Убрать заклинание" aria-label="Убрать заклинание">×</button></td>\
           </tr>`;
       },
       TNm = Object.fromEntries(Object.entries(X.G.DMG_RU).map(([k, v]) => [k, v[1]])),
       fxChip = s => {
         const SD = G$.SpellDmg,
           f = SD && SD.spellDmg(s);
-        return f ? `<span class="sb-chip fx" title="Урон за единицу энергии">${esc(f.d)} ${esc(TNm[f.t] || '')}</span>` : '';
+        return f ? `<span class="sb-chip fx" data-tip="Урон за единицу энергии">${esc(f.d)} ${esc(TNm[f.t] || '')}</span>` : '';
       },
       tbl = arr =>
         arr.length
-          ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th title="Длительность">Длит.</th><th>Эффект</th><th title="Очки, вложенные в заклинание">Очки</th><th title="Бросок сотворения, энергия и атака">Бросок</th>\
+          ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th>Длит.</th><th>Эффект</th><th>Очки</th><th data-tip="Бросок сотворения, энергия и атака">Бросок</th>\
             </tr>${arr.map(spRow).join('')}\
             </table>`
           : '<p class="muted empty small">В списке пока ничего нет.</p>';
@@ -103,7 +103,7 @@ function makeGMagic(X) {
     return HTM`<section class="blk"><h3>Заклинания</h3>${spRes ? `<div class="g-trks g-sp-res">${spFp}${spRes}</div>` : ''}${bar}${
       X.blank
         ? ''
-        : HTM`<div class="row gap g-addrow">${X.G.customBtn ? X.G.customBtn('p') : ''}<button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(X.C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>${L0.length ? HTM`<button type="button" class="btn ghost sm" data-sbook="${X.C.id}">${icon('u-spellbook')}Книга заклинаний</button>` : ''}\
+        : HTM`<div class="row gap g-addrow">${X.G.customBtn ? X.G.customBtn('p') : ''}<button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(X.C.id)}" data-tip="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>${L0.length ? HTM`<button type="button" class="btn ghost sm" data-sbook="${X.C.id}">${icon('u-spellbook')}Книга заклинаний</button>` : ''}\
           </div>`
     }\
       ${body}\

@@ -141,7 +141,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     ok(`${vw}: «Избранное» без рамки старого вида, заголовок капителью`, nw.fav !== old0.fav && nw.favH === 'uppercase', nw.fav);
     const pts = await p.$('.shead .sh-pts-t');
     if (pts) ok(`${vw}: полоса очков — заголовок капителью`, (await pts.evaluate(x => getComputedStyle(x).textTransform)) === 'uppercase');
-    const titles = await p.$$eval('.wv-dot', x => x.map(d => d.title));
+    const titles = await p.$$eval('.wv-dot', x => x.map(d => d.title || d.dataset.tip || ''));
     ok(
       `${vw}: в новом виде нет раздела «Снаряжение»`,
       !titles.some(t => /снаряж/i.test(t)) && titles.includes('Инвентарь'),
@@ -158,7 +158,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
         add: /Добавить или купить предмет/.test((q('.wv-tools [data-gadd="item"]') || {}).textContent || ''),
         find: !!q('.wv-tools [data-gefind]'),
         sort: document.querySelectorAll('.wv-page .wv-tools [data-gesort]').length,
-        dr: document.querySelectorAll('.wv-page .wv-drs > div').length,
+        dr: document.querySelectorAll('.wv-page .wv-drs > div, .wv-page .wv-drs > button').length,
       };
     });
     ok(`${vw}: «Инвентарь» — деньги и нагрузка`, inv.money && inv.load, JSON.stringify(inv));

@@ -6,7 +6,7 @@ import './gurps-tech-auto.js';
 function makeGSkills(X) {
   const blkSkills = () => {
     if (X.blank)
-      return HTM`<section class="blk"><h3>Навыки</h3><table class="g-sk"><tr><th>Навык</th><th title="Уровень навыка">Ур.</th><th title="Уровень относительно атрибута">Отн.</th><th title="Вложено очков">Оч.</th>\
+      return HTM`<section class="blk"><h3>Навыки</h3><table class="g-sk"><tr><th>Навык</th><th data-tip="Уровень навыка" aria-label="Уровень навыка">Ур.</th><th data-tip="Уровень относительно атрибута" aria-label="Уровень относительно атрибута">Отн.</th><th data-tip="Вложено очков" aria-label="Вложено очков">Оч.</th>\
         </tr>${Array.from(
           { length: 22 },
           (_, i) =>
@@ -50,11 +50,11 @@ function makeGSkills(X) {
             : s.points || 0
         }\
         </td>\
-        <td class="g-skl">${r.lvl == null ? '—' : X.R(X.G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${X.D.skills.indexOf(s)}" title="Убрать навык">×</button>\
+        <td class="g-skl">${r.lvl == null ? '—' : X.R(X.G.sName(s), r.lvl, 'skill', String(r.attr || '').toLowerCase())}<button type="button" class="ib x g-del" data-gedel="skills|${X.D.skills.indexOf(s)}" data-tip="Убрать навык" aria-label="Убрать навык">×</button>\
         </td>\
         </tr>`;
-    return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gdefroll="1" title="Бросок навыка, которого нет на листе: уровень по умолчанию от атрибута или другого навыка">${icon('dice')}По умолчанию…</button>${X.G.customBtn ? X.G.customBtn('s') : ''}<button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
-      навык</button><span class="seg g-skv" title="Как группировать навыки">${[
+    return HTM`<section class="blk"><h3>Навыки</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-gdefroll="1" data-tip="Бросок навыка, которого нет на листе: уровень по умолчанию от атрибута или другого навыка">${icon('dice')}По умолчанию…</button>${X.G.customBtn ? X.G.customBtn('s') : ''}<button type="button" class="btn ghost sm" data-gadd="skill">${icon('plus')}Добавить \
+      навык</button><span class="seg g-skv">${[
         ['cat', 'По видам'],
         ['attr', 'По атрибутам'],
         ['none', 'Списком'],
@@ -63,12 +63,12 @@ function makeGSkills(X) {
         .join('')}</span>\
       </div>${
         L.length
-          ? HTM`<table class="g-sk g-skt${L.length > 9 ? ' g-sk2' : ''}"><thead>${`<tr><th>Навык</th><th title="Уровень относительно атрибута">Отн.</th><th title="Вложено очков">Оч.</th><th title="Уровень навыка">Ур.</th></tr>`.repeat(L.length > 9 ? 2 : 1)}</thead>${G2.map(
+          ? HTM`<table class="g-sk g-skt${L.length > 9 ? ' g-sk2' : ''}"><thead>${`<tr><th>Навык</th><th data-tip="Уровень относительно атрибута" aria-label="Уровень относительно атрибута">Отн.</th><th data-tip="Вложено очков" aria-label="Вложено очков">Оч.</th><th data-tip="Уровень навыка" aria-label="Уровень навыка">Ур.</th></tr>`.repeat(L.length > 9 ? 2 : 1)}</thead>${G2.map(
               ([g, rows]) =>
                 // группа сворачивается щелчком по заголовку; что свернуто — помнит это приложение (для всех персонажей)
                 `<tbody${g && X.skFold().has(g) ? ' class="fold"' : ''}>${
                   g
-                    ? `<tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc(g)}" aria-expanded="${!X.skFold().has(g)}" title="Свернуть или развернуть группу">${icon('u-chevron-down')}${esc(g)} <small>${rows.length}</small></button></th></tr>`
+                    ? `<tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc(g)}" aria-expanded="${!X.skFold().has(g)}" data-tip="Свернуть или развернуть группу">${icon('u-chevron-down')}${esc(g)} <small>${rows.length}</small></button></th></tr>`
                     : ''
                 }${g && X.skFold().has(g) ? '' : rows.map(tr).join('')}</tbody>`
             ).join('')}\
@@ -109,13 +109,13 @@ function makeGSkills(X) {
           }) +
           (i == null
             ? ''
-            : `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${i}" data-cid="${esc(X.C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`);
+            : `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${i}" data-cid="${esc(X.C.id)}" data-tip="Ресурс: что тратить при успехе" aria-label="Ресурс: что тратить при успехе">⚡</button>`);
     // «+» у техники на 0 очков (доступной или добавленной общей): требования не выполнены — выключена, видно чего нет
     const buyBtn = (pre, attr, ru) => {
       const miss = G$.TechAuto ? G$.TechAuto.prereqMiss(X.S, X.D, pre) : [];
       return miss.length
-        ? `<button type="button" class="ib g-tqbuy" disabled aria-label="Вложить очки нельзя: нужно ${esc(miss.join(', '))}" title="Вложить очки нельзя: нужно ${esc(miss.join(', '))}">${icon('plus')}</button>`
-        : `<button type="button" class="ib g-tqbuy" ${attr} aria-label="Вложить очки: ${esc(ru)}" title="Вложить очки: техника станет купленной">${icon('plus')}</button>`;
+        ? `<button type="button" class="ib g-tqbuy" disabled aria-label="Вложить очки нельзя: нужно ${esc(miss.join(', '))}" data-tip="Вложить очки нельзя: нужно ${esc(miss.join(', '))}">${icon('plus')}</button>`
+        : `<button type="button" class="ib g-tqbuy" ${attr} aria-label="Вложить очки: ${esc(ru)}" data-tip="Вложить очки: техника станет купленной">${icon('plus')}</button>`;
     };
     const ownRows = L.map(s => {
       const r = X.G.skillLevel(X.D, s, c),
@@ -158,7 +158,7 @@ function makeGSkills(X) {
                   g =>
                     HTM`<tr class="g-tq-r g-tq-g" data-tqgen="${esc(g.id)}"><td data-tip="${esc(X.tipOf(g.rec))}">${X.G.nameHtml(X.S, 's', g.rec)}</td><td class="muted g-tq-w">${esc(g.phRu)} ${sg(g.mod)}${
                       g.limit != null ? `<small> · не выше навыка ${sg(g.limit)}</small>` : ''
-                    }</td><td class="muted">0<button type="button" class="ib g-tqbuy" data-gtqgen="${esc(g.id)}" aria-label="Вложить очки: ${esc(g.ru)} — выбрать навык" title="Вложить очки: выбрать навык">${icon('plus')}</button></td><td class="g-skl g-tq-lv">${g.items
+                    }</td><td class="muted">0<button type="button" class="ib g-tqbuy" data-gtqgen="${esc(g.id)}" aria-label="Вложить очки: ${esc(g.ru)} — выбрать навык" data-tip="Вложить очки: выбрать навык">${icon('plus')}</button></td><td class="g-skl g-tq-lv">${g.items
                       .map(
                         a =>
                           `<span class="g-tq-one"><small>${esc(a.parRu)}</small>${rollBtn({ ...a.rec, name: a.rec.name + ' (' + a.parRu + ')' }, { lvl: a.lvl, attr: a.par.name })}</span>`
@@ -168,7 +168,7 @@ function makeGSkills(X) {
               : ''
           }</tbody>`
         : '';
-    const head = `<thead><tr><th>Техника</th><th>От чего</th><th title="Вложено очков">Оч.</th><th title="Уровень техники">Ур.</th></tr></thead>`;
+    const head = `<thead><tr><th>Техника</th><th>От чего</th><th data-tip="Вложено очков" aria-label="Вложено очков">Оч.</th><th data-tip="Уровень техники" aria-label="Уровень техники">Ур.</th></tr></thead>`;
     return HTM`<section class="blk g-tech${!X.blank && !L.length && !A.length && !GN.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${''}${
       X.blank
         ? Array.from(

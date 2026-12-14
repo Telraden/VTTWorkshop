@@ -1597,7 +1597,7 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 /* 0.034a: разбор интерфейса новых функций */
 /* крестик-кнопка: при наведении бирюзовая; красная — только у удаления */
 .x:hover { color: var(--c-turquoise, var(--ac)); border-color: currentColor; }
-.x[title^="Удалить"]:hover, .x[title^="Убрать"]:hover, .x[data-tsdel]:hover, .x[data-twdel]:hover, .x[data-mmldel]:hover { color: var(--bad); border-color: var(--bad); }
+.x[title^="Удалить"]:hover, .x[title^="Убрать"]:hover, .x[data-tip^="Удалить"]:hover, .x[data-tip^="Убрать"]:hover, .x[data-tsdel]:hover, .x[data-twdel]:hover, .x[data-mmldel]:hover { color: var(--bad); border-color: var(--bad); }
 .ch-tn { color: var(--c-sea, var(--c-turquoise, #5fd4e6)); }
 .ch-th > b { display: block; padding-right: 2.4rem; }
 /* вкладки: не сжиматься до одной буквы — лучше прокрутка строки; длинное название группы — с многоточием */
@@ -2790,7 +2790,7 @@ main.f-about .hk dd { font-size: var(--fs-ui); margin: 0; }
 .x, .ib { transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast); }
 .x:active:not(:disabled), .ib:active:not(:disabled) { transform: translateY(1px); }
 .x:disabled, .ib:disabled, .btn:disabled, .pal-i:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
-.x[data-del]:hover, .x[data-tdel]:hover, .x.g-del:hover, .ib.x:hover, .x[title^="Удалить"]:hover, .x[title^="Убрать"]:hover { color: var(--bad); border-color: var(--bad); }
+.x[data-del]:hover, .x[data-tdel]:hover, .x.g-del:hover, .ib.x:hover, .x[title^="Удалить"]:hover, .x[title^="Убрать"]:hover, .x[data-tip^="Удалить"]:hover, .x[data-tip^="Убрать"]:hover { color: var(--bad); border-color: var(--bad); }
 .btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--badf) 85%, #fff); border-color: color-mix(in srgb, var(--badf) 85%, #fff); box-shadow: none; }
 
 /* значки: одна шкала размеров. Значок спрайта — 18 px (16 px в малых кнопках, 22 px в плитках), белая маска — того же размера,

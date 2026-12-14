@@ -113,16 +113,17 @@ const GSheet = (() => {
         ...(/atk$/.test(kind) && C && C.id ? { cid: C.id } : {}),
         ...(extra || {}),
       })
-    )}' title="3d6 под ${t2}${why ? '. ' + esc(why) : ''}${m ? ` (было ${target}, состояния ${m})` : ''}" aria-label="Бросок: ${esc(
-      { СЛ: 'Сила', ЛВ: 'Ловкость', ИН: 'Интеллект', ЗД: 'Здоровье' }[title] || title
-    )} ${t2}">${t2}</button>`;
+    )}'${
+      // подсказка — только почему уровень такой (решение автора 14.12.2026: голое «3d6 под 12» не нужно)
+      why || m ? ` data-tip="${[why ? esc(why) : '', m ? `было ${target}, состояния ${m}` : ''].filter(Boolean).join('; ')}"` : ''
+    } aria-label="Бросок: ${esc({ СЛ: 'Сила', ЛВ: 'Ловкость', ИН: 'Интеллект', ЗД: 'Здоровье' }[title] || title)} ${t2}">${t2}</button>`;
   };
   // желтые и красные значения (как в gmentor): на пределе Basic Set или снижено ранами, усталостью, нагрузкой — желтое;
   // за пределом или снижено сильно — красное; причина — в подсказке
   const lim = (k, html) => {
     if (blank || !G.limits) return html;
     const x = G.limits(D, calc())[k];
-    return x ? `<span class="lim lim-${x.lv}" title="${esc(x.why)}">${html}</span>` : html;
+    return x ? `<span class="lim lim-${x.lv}" data-tip="${esc(x.why)}">${html}</span>` : html;
   };
   // последствия раны в чат (и всплывающим сообщением, если чата нет)
   const woundOut = lines => {
@@ -176,7 +177,7 @@ const GSheet = (() => {
     )
       .map(
         (r, i) =>
-          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1" aria-label="${esc(r.name)}: меньше">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1" aria-label="${esc(r.name)}: больше">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label>${r.rsv ? '<small class="muted" title="Размер — уровень черты «Запас сил»; чтобы изменить, поправь черту">от черты</small>' : `<button type="button" class="x" data-gresdel="${i}" title="Убрать">×</button>`}</div>`
+          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1" aria-label="${esc(r.name)}: меньше">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1" aria-label="${esc(r.name)}: больше">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label>${r.rsv ? '<small class="muted" title="Размер — уровень черты «Запас сил»; чтобы изменить, поправь черту">от черты</small>' : `<button type="button" class="x" data-gresdel="${i}" data-tip="Убрать" aria-label="Убрать">×</button>`}</div>`
       )
       .join(
         ''
@@ -195,14 +196,19 @@ const GSheet = (() => {
   // с «…»; полный текст — по кнопке «описание ▾» (замечание автора 14.12.2026). CSS-многоточие — только страховка на узком экране
   const SUM_MAX = 40;
   const cutSum = str => {
-    const t = String(str || '').replace(/\s+/g, ' ').trim();
+    const t = String(str || '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (t.length <= SUM_MAX) return { t, cut: false };
     let c = t.slice(0, SUM_MAX);
     const sp = c.lastIndexOf(' ');
     if (sp > SUM_MAX * 0.6) c = c.slice(0, sp);
     return { t: c.replace(/[\s,.;:·—–-]+$/, '') + '…', cut: true };
   };
-  const sumNorm = x => String(x || '').replace(/\s+/g, ' ').trim();
+  const sumNorm = x =>
+    String(x || '')
+      .replace(/\s+/g, ' ')
+      .trim();
   reg({ GurpsSheetCut: () => SUM_MAX });
   const line = (id, cls = '') => `<span class="ffl ${cls}" data-ff="t" data-fn="${id}" data-fv=""></span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
@@ -229,12 +235,12 @@ const GSheet = (() => {
   ];
   const ovNote = c =>
     (c.over || []).length
-      ? `<p class="small muted g-ovn" title="Эти значения внесены руками (режим «Редактировать» → «Свои значения производных»), на очки не влияют">✎ Вручную: ${c.over.map(k => (OVR.find(x => x[0] === k) || [k, k])[1]).join(', ')}</p>`
+      ? `<p class="small muted g-ovn" data-tip="Эти значения внесены руками (режим «Редактировать» → «Свои значения производных»), на очки не влияют">✎ Вручную: ${c.over.map(k => (OVR.find(x => x[0] === k) || [k, k])[1]).join(', ')}</p>`
       : '';
   const ovBlock = c =>
     `<details class="g-ovr"${(c.over || []).length ? ' open' : ''}><summary>Свои значения производных${(c.over || []).length ? ` <small class="muted">· изменено вручную: ${c.over.length}</small>` : ''}</summary><div class="row gap wrap">${OVR.map(
       ([k, n]) =>
-        `<label class="f${(c.over || []).includes(k) ? ' on' : ''}" title="Свое значение вместо расчета: на очки не влияет. Оставь поле пустым, чтобы считать по правилам.">${n}<input type="number" step="${k === 'bs' ? '0.25' : '1'}" data-gov="${k}" value="${(D.over || {})[k] ?? ''}" placeholder="по правилам: ${String(c[k]).replace('.', ',')}"></label>`
+        `<label class="f${(c.over || []).includes(k) ? ' on' : ''}" data-tip="Свое значение вместо расчета: на очки не влияет. Оставь поле пустым, чтобы считать по правилам.">${n}<input type="number" step="${k === 'bs' ? '0.25' : '1'}" data-gov="${k}" value="${(D.over || {})[k] ?? ''}" placeholder="по правилам: ${String(c[k]).replace('.', ',')}"></label>`
     ).join('')}<button type="button" class="btn ghost sm" data-govreset="1">Сбросить все</button></div></details>`;
   // вид навыка по меткам библиотеки GCS (первое совпадение по порядку); универсальные («Наука!») — отдельно.
   // У навыка из шаблона класса АвПП и из файла gmentor своих меток нет (только «Класс: …») — метки берутся у записи библиотеки
@@ -341,7 +347,7 @@ const GSheet = (() => {
     return HTM`<div class="g-wild small muted">заполняет: ${L.length ? esc(L.join(', ')) : 'не указано'}${
       blank
         ? ''
-        : ` <button type="button" class="btn ghost sm" data-gcov="${D.skills.indexOf(s)}" title="Какие навыки покрывает: засчитываются в требованиях и не ниже уровня универсала">Указать</button>`
+        : ` <button type="button" class="btn ghost sm" data-gcov="${D.skills.indexOf(s)}" data-tip="Какие навыки покрывает: засчитываются в требованиях и не ниже уровня универсала">Указать</button>`
     }</div>`;
   }
   // очки как в GURPS Game Aid: стартовые, заработанные, осталось и на что потрачено (раса — своей строкой);
@@ -420,13 +426,13 @@ const GSheet = (() => {
           : ''
       }</div>`;
     }).join('');
-    return HTM`<div class="g-drt" title="При атаке на столе СП берется по выбранной части тела и виду урона">${tiles}</div>`;
+    return HTM`<div class="g-drt" data-tip="При атаке на столе СП берется по выбранной части тела и виду урона">${tiles}</div>`;
   }
   // этап персонажа: в игре нехватка очков — тихая кнопка «добавить в «Заработано»», не окно
   const phaseNow = () => (blank ? 'play' : G.phaseOf(D, C));
   const needPts = P =>
     !blank && !ED() && phaseNow() === 'play' && P.left < 0
-      ? ` <button type="button" class="btn sm g-need" data-gneed="${-P.left}" title="Прокачка тратит заработанные очки: добавить недостающие в журнал выдач">Не хватает ${-P.left}: добавить в «Заработано»</button>`
+      ? ` <button type="button" class="btn sm g-need" data-gneed="${-P.left}" data-tip="Прокачка тратит заработанные очки: добавить недостающие в журнал выдач">Не хватает ${-P.left}: добавить в «Заработано»</button>`
       : '';
   // строки раскладки очков — одни для блока «Очки» (печать, правка) и для полосы очков в шапке листа.
   // Черты расового шаблона — своей строкой: его недостатки снижают цену шаблона, а не идут в недостатки персонажа (B11)
@@ -468,16 +474,15 @@ const GSheet = (() => {
     const p = calc().pts,
       bad = p.left < 0 ? ' bad' : '',
       n = (k, v, cls = '') => `<span class="sh-pts-n${cls}"><small>${k}</small> <b>${v}</b></span>`;
-    if (m === 'min')
-      return `<button type="button" class="sh-ptsmin${bad}" data-ptsv="bar" title="Показать полосу очков">Очки: <b>${p.left}</b> свободно</button>`;
+    if (m === 'min') return `<button type="button" class="sh-ptsmin${bad}" data-ptsv="bar">Очки: <b>${p.left}</b> свободно</button>`;
     const full = m === 'full';
-    return HTM`<div class="sh-pts" role="group" aria-label="Очки персонажа"><button type="button" class="sh-pts-sum" data-ptsv="${full ? 'bar' : 'full'}" aria-expanded="${full}" title="${
+    return HTM`<div class="sh-pts" role="group" aria-label="Очки персонажа"><button type="button" class="sh-pts-sum" data-ptsv="${full ? 'bar' : 'full'}" aria-expanded="${full}" data-tip="${
       full ? 'Скрыть раскладку по разделам (Esc)' : 'Показать, на что потрачены очки'
     }"><span class="sh-pts-ar" aria-hidden="true">▸</span><span class="sh-pts-t">Очки</span>${n('Потрачено', p.spent)}${n('Не потрачено', p.left, ' sh-pts-left' + bad)}${n(
       'Стартовых',
       p.start
     )}${n('Заработано', p.earned)}</button>${needPts(p).replace('class="btn sm g-need"', 'class="btn sm g-need" data-fw="1"')}<button type="button" class="btn ghost sm" data-fw="1" data-gpts="1">+ очки</button>\
-      <button type="button" class="sh-pts-x" data-ptsv="min" title="Свернуть полосу очков в значок" aria-label="Свернуть полосу очков">×</button></div>${
+      <button type="button" class="sh-pts-x" data-ptsv="min" data-tip="Свернуть полосу очков в значок" aria-label="Свернуть полосу очков">×</button></div>${
         full
           ? `<div class="sh-pts-d">${ptsRows(p)
               .map(([k, v]) => `<span><small>${k}</small> <b>${v}</b></span>`)
@@ -784,7 +789,7 @@ const GSheet = (() => {
                       .map(
                         (f, i) =>
                           HTM`<div class="fact"><input data-gfk="${i}" value="${esc(f.k)}" placeholder="Поле"><input data-gfv="${i}" value="${esc(f.v)}" placeholder="Значение">\
-                            <button type="button" class="x" data-gfdel="${i}" title="Убрать поле">×</button></div>`
+                            <button type="button" class="x" data-gfdel="${i}" data-tip="Убрать поле" aria-label="Убрать поле">×</button></div>`
                       )
                       .concat('<button type="button" class="btn ghost sm" data-gfadd="1">+ поле</button>')
                   : (C.facts || [])
@@ -792,9 +797,9 @@ const GSheet = (() => {
                       .map(f => {
                         // рост и вес — в единицах листа; в записи остается как было (видно в подсказке)
                         const v = G.factF(S, D, f.k, f.v);
-                        return `<div class="fact"${v !== String(f.v) ? ` title="${esc('В записи: ' + f.v)}"` : ''}><b>${esc(f.k)}</b>${esc(v)}</div>`;
+                        return `<div class="fact"${v !== String(f.v) ? ` data-tip="${esc('В записи: ' + f.v)}"` : ''}><b>${esc(f.k)}</b>${esc(v)}</div>`;
                       })),
-                `<div class="fact" title="Технологический уровень (TL)"><b>ТУ</b>${D.tl ?? '—'}</div>`,
+                `<div class="fact" data-tip="Технологический уровень (TL)"><b>ТУ</b>${D.tl ?? '—'}</div>`,
                 // очки под именем — только если в макете нет блока «Очки» (там те же числа и кнопка «+ очки»)
                 hasBlk('points') || ptsInHead() ? '' : ptsFacts(),
               ].join('')
@@ -866,8 +871,8 @@ const GSheet = (() => {
       return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>${J ? B.attrs(true) : ''}<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}${resTracks()}</div>
         <div class="row \
         gap">\
-        <button type="button" class="btn ghost sm" data-ginj="1" title="Посчитать травму: урон, СП, тип урона, часть тела">Получить урон…</button>\
-        <button type="button" class="btn ghost sm" data-gfright="1" title="Проверка страха: Воля с поправками, провал — по таблице (B360)">Проверка страха…</button>\
+        <button type="button" class="btn ghost sm" data-ginj="1" data-tip="Посчитать травму: урон, СП, тип урона, часть тела">Получить урон…</button>\
+        <button type="button" class="btn ghost sm" data-gfright="1" data-tip="Проверка страха: Воля с поправками, провал — по таблице (B360)">Проверка страха…</button>\
         </div>${woundsHtml(c)}${resHtml()}
         <h4>Состояния</h4>${G$.Conds.chips('gurps4', D)}${[
           ['stun', 'ЗД', c.ht, 'Оглушение'],
@@ -876,7 +881,7 @@ const GSheet = (() => {
           .filter(x => G$.Conds.has(D, x[0]))
           .map(
             ([id, a, v, n]) =>
-              HTM`<button type="button" class="btn ghost sm" data-gend="${id}|${v}|${n}" title="Бросок в конце хода: успех снимает состояние">${n}: бросок ${a} (${v}), \
+              HTM`<button type="button" class="btn ghost sm" data-gend="${id}|${v}|${n}" data-tip="Бросок в конце хода: успех снимает состояние">${n}: бросок ${a} (${v}), \
                 чтобы прийти в себя</button>`
           )
           .join('')}\
@@ -886,8 +891,8 @@ const GSheet = (() => {
         <div><small>Воля</small>${lim('will', R('Воля', c.will))}</div><div><small>Восприятие</small>${lim('per', R('Восприятие', c.per))}</div>\
         <div><small>Базовая скорость</small>${lim('bs', `<b>${String(c.bs).replace('.', ',')}</b>`)}</div><div><small>Базовый ход</small>${lim('bm', `<b>${G.lf(S, D, c.bm)}</b>`)}</div>\
         <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div>${moveModes(c)}<div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
-        <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол" title="Бросить урон укола">${c.thr}</button> · замах \
-        <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах" title="Бросить урон замаха">${c.sw}</button></b></div>\
+        <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол">${c.thr}</button> · замах \
+        <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах">${c.sw}</button></b></div>\
         </div>${reactLine()}${ED() ? ovBlock(c) : ovNote(c)}</section>`;
     },
     points: () => {
@@ -1006,7 +1011,7 @@ const GSheet = (() => {
     if (!L.length) return '';
     const tot = L.reduce((m, x) => m + x[1], 0),
       top = L.reduce((m, x) => m + x[2], 0);
-    return HTM`<p class="g-react small" title="Поправки к броску реакции из черт (Basic Set, с. 560); условные — в блоке «Условные модификаторы и реакции»">Модификатор реакции: ${L.map(([nm, n, hi]) => `${sign(n)}${hi !== n ? ' (до ' + sign(hi) + ')' : ''} от ${esc(nm)}`).join(', ')} <b>= ${sign(tot)}${top !== tot ? ' (до ' + sign(top) + ')' : ''}</b></p>`;
+    return HTM`<p class="g-react small" data-tip="Поправки к броску реакции из черт (Basic Set, с. 560); условные — в блоке «Условные модификаторы и реакции»">Модификатор реакции: ${L.map(([nm, n, hi]) => `${sign(n)}${hi !== n ? ' (до ' + sign(hi) + ')' : ''} от ${esc(nm)}`).join(', ')} <b>= ${sign(tot)}${top !== tot ? ' (до ' + sign(top) + ')' : ''}</b></p>`;
   }
   // условные модификаторы и реакции из черт (данные GCS): клик кладет поправку в корзину к следующему броску
   function cmods() {
@@ -1021,7 +1026,7 @@ const GSheet = (() => {
     if (!L.length) return '';
     return HTM`<section class="blk"><h3>Условные модификаторы и реакции</h3><ul class="cmods">${L.map(
       x =>
-        HTM`<li><button type="button" class="btn ghost sm" data-bskadd="${esc(x.from)}|${x.n}" title="Добавить к следующему броску">${sign(x.n)}</button>\
+        HTM`<li><button type="button" class="btn ghost sm" data-bskadd="${esc(x.from)}|${x.n}" data-tip="Добавить к следующему броску">${sign(x.n)}</button>\
           <span>${x.re ? '<small class="muted">реакция · </small>' : ''}${esc(x.text)} <small class="muted">(${esc(x.from)})</small>\
           </span></li>`
     ).join('')}\
@@ -1070,15 +1075,17 @@ const GSheet = (() => {
         refs = BookView.refsOf(t.reference).length;
       return HTM`<li data-grec="t|${i}">${
         ED()
-          ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" title="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" title="Ниже">▼</button></span>`
+          ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" data-tip="Выше" aria-label="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" data-tip="Ниже" aria-label="Ниже">▼</button></span>`
           : ''
       }\
         <span data-tip="${esc(tipOf(t))}"${bkTip('t', t)}>${G.iconOf(S, 't', t)}${G.nameHtml(S, 't', t)}${
           lvd
-            ? HTM` <span class="stepper sm"><button type="button" data-gtl="${i}|-1" title="${
+            ? HTM` <span class="stepper sm"><button type="button" data-gtl="${i}|-1" data-tip="${
+                low ? 'Ниже уровня, выданного расой или классом, нельзя' : 'Уровень ниже'
+              }" aria-label="${
                 low ? 'Ниже уровня, выданного расой или классом, нельзя' : 'Уровень ниже'
               }"${low ? ' disabled' : ''}>−</button><b>${G.lv(t)}</b>\
-              <button type="button" data-gtl="${i}|1" title="Уровень выше">+</button></span>`
+              <button type="button" data-gtl="${i}|1" data-tip="Уровень выше" aria-label="Уровень выше">+</button></span>`
             : ''
         }\
         ${t.cr ? ` ${R('Самоконтроль: ' + G.nice(t.name), Number(t.cr), '', '')}` : ''}${
@@ -1095,14 +1102,16 @@ const GSheet = (() => {
         ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="gtgl">` : ''}${
           sum.cut || dsc || refs
             ? `<details class="g-td"><summary>описание</summary>${sum.cut && sumNorm(full) !== sumNorm(dsc) ? `<p class="g-tfull">${esc(full)}</p>` : ''}${
-                dsc || refs ? BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, dsc ? `<p>${esc(dsc)}</p>` : '') : ''
+                dsc || refs
+                  ? BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, dsc ? `<p>${esc(dsc)}</p>` : '')
+                  : ''
               }</details>`
             : ''
         }</span>\
         <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b>${
           fix
             ? `<i class="ib g-lock" role="img" aria-label="${LOCK_T}" data-tip="${LOCK_T}">${LOCK_SVG}</i>`
-            : `<button type="button" class="ib x g-del" data-gedel="traits|${i}" title="Убрать черту">×</button>`
+            : `<button type="button" class="ib x g-del" data-gedel="traits|${i}" data-tip="Убрать черту" aria-label="Убрать черту">×</button>`
         }</li>`;
     };
     // группа черт сворачивается щелчком по заголовку; что свернуто — помнится для этого персонажа (kv «ui-view», файл не меняется)
@@ -1193,7 +1202,7 @@ const GSheet = (() => {
       last = (typeof rollLog !== 'undefined' && rollLog[0] && /^Урон/.test(rollLog[0].title) && Number(rollLog[0].total)) || '';
     // малое окно у кнопки: сверху — то, что нужно каждый раз (урон, тип, место, СП), редкие поправки — под «Подробнее»
     const box = G$.Rules.pop(
-      HTM`<h2>Получить урон</h2><div class="pop-g"><label class="f" title="Базовый урон: результат броска урона">Урон<input type="number" min="0" data-ij="dmg" value="${last}">\
+      HTM`<h2>Получить урон</h2><div class="pop-g"><label class="f" data-tip="Базовый урон: результат броска урона">Урон<input type="number" min="0" data-ij="dmg" value="${last}">\
         </label><label class="f">Тип урона<select data-ij="type">${Object.entries(DT)
           .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
           .join('')}</select>\
@@ -1202,7 +1211,7 @@ const GSheet = (() => {
         .map(([k, n]) => `<option value="${k}">${n}</option>`)
         .join('')}</select>\
         </label>
-      <label class="f" title="СП цели в этом месте: подставляется с листа, число можно поправить">СП в этом месте<input type="number" min="0" data-ij="dr" value="0"></label></div>
+      <label class="f" data-tip="СП цели в этом месте: подставляется с листа, число можно поправить">СП в этом месте<input type="number" min="0" data-ij="dr" value="0"></label></div>
       <div class="ij-r"></div>
       <div class="row gap pop-act"><button type="button" class="btn" data-ijok="1">${icon('check')}\
         Применить</button>\
@@ -1342,7 +1351,7 @@ const GSheet = (() => {
             o =>
               HTM`<div class="g-defr"><span><b>${esc(o.ru)}</b>${o.ru !== o.x.name ? ` <small class="muted">${esc(o.x.name)}</small>` : ''}${
                 o.x.reference ? ` <small class="muted">${Books.refHtml(o.x.reference)}</small>` : ''
-              }</span>${R(o.ru + ' (по умолчанию)', o.r.lvl, 'skill', String(o.r.attr || '').toLowerCase())}<button type="button" class="x" data-gdefinfo="${esc(o.x.name)}" title="Описание в компендиуме">?</button></div>`
+              }</span>${R(o.ru + ' (по умолчанию)', o.r.lvl, 'skill', String(o.r.attr || '').toLowerCase())}<button type="button" class="x" data-gdefinfo="${esc(o.x.name)}" data-tip="Описание в компендиуме" aria-label="Описание в компендиуме">?</button></div>`
           ).join('')
         : '<p class="muted small">Ничего не нашлось или у навыка нет умолчания.</p>';
     };
@@ -1811,7 +1820,7 @@ const GSheet = (() => {
         // малое окно у кнопки: число и причина в одном месте; журнал выдач — под «Подробнее»
         const log = Array.isArray(D.ptsLog) ? D.ptsLog : [],
           box = G$.Rules.pop(
-            HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f" title="Сколько выдать — вписываешь сам; можно со знаком минус">Сколько<input type="number" step="1" data-gpn value="" placeholder="впиши число"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
+            HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f">Сколько<input type="number" step="1" data-gpn value="" placeholder="впиши число"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
             <div class="row gap pop-act"><button type="button" class="btn" data-gpok="1">${icon('check')}Выдать</button><span class="small muted">сейчас осталось ${calc().pts.left}</span></div>${G$.Improve ? G$.Improve.html(D, (C && C.name) || '') : ''}${
               log.length
                 ? `<details class="pop-more"><summary>Подробнее: журнал выдач (${log.length})</summary><ul class="pop-log">${log

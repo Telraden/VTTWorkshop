@@ -37,19 +37,19 @@ function makeGEquip(X) {
     const acts = (e, i) =>
       HTM`<td class="inv-act">${
         V.tab && !V.tab.startsWith('auto:')
-          ? `<button type="button" class="ib" data-geuntab="${i}" title="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)">−</button>`
+          ? `<button type="button" class="ib" data-geuntab="${i}" data-tip="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)" aria-label="Убрать из вкладки «${esc(V.tab)}» (предмет останется в инвентаре)">−</button>`
           : ''
-      }${G$.ItemUse ? G$.ItemUse.btn(X.S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены: ${esc(money(X.G.mrule(X.S) ? Math.floor(X.G.priceOf(X.S, e) * 50 + 1e-6) / 100 : X.G.priceOf(X.S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></td>`;
+      }${G$.ItemUse ? G$.ItemUse.btn(X.S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" data-tip="Продать одну штуку за полцены: ${esc(money(X.G.mrule(X.S) ? Math.floor(X.G.priceOf(X.S, e) * 50 + 1e-6) / 100 : X.G.priceOf(X.S, e) * 0.5))}" aria-label="Продать одну штуку за полцены: ${esc(money(X.G.mrule(X.S) ? Math.floor(X.G.priceOf(X.S, e) * 50 + 1e-6) / 100 : X.G.priceOf(X.S, e) * 0.5))}">½</button><button type="button" class="ib x" data-gedel="equip|${i}" data-tip="Убрать предмет" aria-label="Убрать предмет">×</button></td>`;
     const att = (e, dep = 0) => {
       const i = L.indexOf(e);
-      return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" title="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${X.G.iconOf(X.S, 'e', e)}<span data-tip="${esc(X.G.codesRu(e.notes))}">${X.G.nameHtml(X.S, 'e', e)}</span>${
+      return HTM`<tr class="inv-att" style="--dep:${dep}" draggable="true" data-gedrag="${i}" data-grec="e|${i}" data-tip="Обвес: прикреплен к предмету выше"><td><span class="muted">↳</span> ${X.G.iconOf(X.S, 'e', e)}<span data-tip="${esc(X.G.codesRu(e.notes))}">${X.G.nameHtml(X.S, 'e', e)}</span>${
         fxOf(e).length || e.notes
           ? `<div class="inv-fx">${fxOf(e)
               .map(x => `<span>${esc(x)}</span>`)
               .join('')}${e.notes ? `<small class="muted">${esc(X.G.codesRu(e.notes).slice(0, 90))}</small>` : ''}</div>`
           : ''
       }</td>\
-        <td class="inv-qty" data-l="Кол.">${Inv.qty(e)}</td><td class="muted inv-w" data-l="Вес">${X.G.wf(X.S, X.D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${X.G.pf(X.S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" title="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
+        <td class="inv-qty" data-l="Кол.">${Inv.qty(e)}</td><td class="muted inv-w" data-l="Вес">${X.G.wf(X.S, X.D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${X.G.pf(X.S, e)}</td><td class="inv-on"></td><td class="inv-on"></td>${acts(e, i).replace('<td class="inv-act">', `<td class="inv-act"><button type="button" class="ib" data-gedet="${i}" data-tip="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие" aria-label="Снять с оружия: обвес останется в инвентаре рядом; надеть обратно — перетащить на оружие">⤴</button>`)}</tr>`;
     };
     // вложенный контейнер (обойма в разгрузке) — строкой в разделе родителя, его содержимое — строками с отступом
     const nested = e => Inv.inBox(L, e) && Inv.isBox(L, e);
@@ -105,7 +105,7 @@ function makeGEquip(X) {
               ['отдача', w.recoil],
               ['СЛ', w.strength],
             ].filter(([, v]) => v !== undefined && v !== null && v !== '' && !/^no$/i.test(String(v)));
-          return `<div class="inv-ws">${w.usage ? `<i title="${esc(w.usage)}">${esc(X.G.usageRu(w.usage))}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
+          return `<div class="inv-ws">${w.usage ? `<i data-tip="${esc(w.usage)}">${esc(X.G.usageRu(w.usage))}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
         })
         .join('');
     // что дает обвес: из модификатора gmentor (fx) или из заметки
@@ -130,16 +130,16 @@ function makeGEquip(X) {
           /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || '')) ||
           (X.G.eqx(e).dr || []).length > 0;
       return (
-        HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" title="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : X.G.iconOf(X.S, 'e', e)}<span data-tip="${esc(X.G.descOf(X.S, e) || X.G.codesRu(e.notes))}">${X.G.nameHtml(X.S, 'e', e)}</span>${X.G.Grade.tag(X.S, e)}${
+        HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" data-tip="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : X.G.iconOf(X.S, 'e', e)}<span data-tip="${esc(X.G.descOf(X.S, e) || X.G.codesRu(e.notes))}">${X.G.nameHtml(X.S, 'e', e)}</span>${X.G.Grade.tag(X.S, e)}${
           flatKid(e)
             ? (k =>
-                ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" title="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${X.G.iconOf(X.S, 'e', k)}${Inv.qty(k)} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
+                ` <span class="inv-in" data-grec="e|${L.indexOf(k)}" data-tip="Внутри: ${esc(ruE(k))}. Правая кнопка — меню патронов">${X.G.iconOf(X.S, 'e', k)}${Inv.qty(k)} × ${esc(ruE(k))}${(k.gcs || {}).fx || k.fx ? `<i>${esc([...((k.gcs || {}).fx || k.fx)].filter(x => x !== 'боеприпас').join(', '))}</i>` : ''}</span>`)(
                 flatKid(e)
               )
             : nested(e)
               ? ` <small class="muted">внутри ${X.G.wf(X.S, X.D, wIn(e))}</small>`
               : ''
-        }${qualOf(e).length ? ` <span class="inv-q8" title="Качество оружия (Basic Set, с. 274, 280)">${esc(qualOf(e)[0])}</span>` : ''}${
+        }${qualOf(e).length ? ` <span class="inv-q8" data-tip="Качество оружия (Basic Set, с. 274, 280)">${esc(qualOf(e)[0])}</span>` : ''}${
           fxOf(e).length && !Inv.isAtt(L, e)
             ? `<span class="inv-fx in">${fxOf(e)
                 .map(x => `<span>${esc(x)}</span>`)
@@ -149,10 +149,10 @@ function makeGEquip(X) {
           const st = X.G.objState ? X.G.objState(e) : { k: 'ok' };
           return st.k === 'ok'
             ? ''
-            : ` <span class="inv-dur ${st.k}" title="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Редактировать» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
+            : ` <span class="inv-dur ${st.k}" data-tip="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Редактировать» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
         })()}${e.notes ? `<small class="muted inv-note"> · ${esc(X.G.codesRu(e.notes).slice(0, 60))}</small>` : ''}${
           X.ED()
-            ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\
+            ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small">\
               <input type="checkbox" data-gebox="${i}"${Inv.isBox(L, e) ? ' checked' : ''}><span>контейнер</span></label>`
             : ''
         }${(e.weapons || []).length ? wstats(e) : ''}\
@@ -168,14 +168,14 @@ function makeGEquip(X) {
           <td class="muted inv-w" data-l="Вес">${X.G.wf(X.S, X.D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${X.G.pf(X.S, e)}</td>
       <td class="inv-on"${hasW ? ' data-l="Надето"' : ''}>${
         hasW
-          ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} title="Надето или в руках: только такое оружие идет в атаки">`
+          ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} data-tip="Надето или в руках: только такое оружие идет в атаки" aria-label="Надето или в руках: только такое оружие идет в атаки">`
           : ''
       }\
           </td>\
           <td class="inv-on"${Inv.inBox(L, e) ? '' : ' data-l="С собой"'}>${
             Inv.inBox(L, e)
               ? ''
-              : `<input type="checkbox" data-geon="${i}"${e.equipped !== false ? ' checked' : ''} title="С собой: идет в нагрузку">`
+              : `<input type="checkbox" data-geon="${i}"${e.equipped !== false ? ' checked' : ''} data-tip="С собой: идет в нагрузку" aria-label="С собой: идет в нагрузку">`
           }\
           </td>${acts(e, i)}\
           </tr>` +
@@ -191,7 +191,7 @@ function makeGEquip(X) {
       );
     };
     const head =
-      '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Цена</th><th title="Надето или в руках: только такое оружие идет в атаки">Надето</th><th title="С собой: идет в нагрузку">С собой</th><th></th></tr>';
+      '<tr><th>Предмет</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th>Вес</th><th>Цена</th><th data-tip="Надето или в руках: только такое оружие идет в атаки">Надето</th><th data-tip="С собой: идет в нагрузку">С собой</th><th></th></tr>';
     let headDone = false;
     const tbl = items => {
       const h = headDone ? '' : head;
@@ -206,7 +206,7 @@ function makeGEquip(X) {
           return (
             row(g[0]).replace(
               /(<td>)/,
-              `$1<button type="button" class="inv-grp${open ? ' on' : ''}" data-gegrp="${esc(key)}" title="${open ? 'Свернуть' : 'Показать каждый'}: одинаковых ${g.length}">×${g.length}${tot ? ` <small>всего ${tot}</small>` : ''}</button>`
+              `$1<button type="button" class="inv-grp${open ? ' on' : ''}" data-gegrp="${esc(key)}" data-tip="${open ? 'Свернуть' : 'Показать каждый'}: одинаковых ${g.length}">×${g.length}${tot ? ` <small>всего ${tot}</small>` : ''}</button>`
             ) +
             (open
               ? g
@@ -221,29 +221,33 @@ function makeGEquip(X) {
     const tabBtn = (key, name, n, own) =>
       `<button type="button" role="tab" class="inv-tab${V.tab === key ? ' on' : ''}${own ? ' own' : ''}" aria-selected="${V.tab === key}" data-getab="${esc(key)}" data-getabdrop="${esc(key)}"${
         own
-          ? ' title="Своя вкладка: перетащи сюда предмет, чтобы добавить его (предмет не копируется)"'
-          : ' title="Категория: собирается сама по свойствам предметов"'
+          ? ' data-tip="Своя вкладка: перетащи сюда предмет, чтобы добавить его (предмет не копируется)"'
+          : ' data-tip="Категория: собирается сама по свойствам предметов"'
       }>${esc(name)}${n != null ? `<small>${n}</small>` : ''}${
         own && V.tab === key
-          ? `<span class="x" data-getabdel="${esc(key)}" title="Убрать вкладку (предметы останутся в инвентаре)">×</span>`
+          ? `<span class="x" data-getabdel="${esc(key)}" data-tip="Убрать вкладку (предметы останутся в инвентаре)" aria-label="Убрать вкладку (предметы останутся в инвентаре)">×</span>`
           : ''
       }</button>`;
     const tabBar = HTM`<div class="inv-tabs" role="tablist" aria-label="Вкладки инвентаря">${tabBtn('', 'Все', L.length)}${cats
       .map(([k, n]) => tabBtn('auto:' + k, k, n))
       .join('')}${utabs
       .map(t => tabBtn(t, t, L.filter(e => (e.tabs || (e.tab ? [e.tab] : [])).includes(t)).length, true))
-      .join('')}<button type="button" class="inv-tab add" data-getabadd="1" title="Своя вкладка">+</button></div>`;
+      .join(
+        ''
+      )}<button type="button" class="inv-tab add" data-getabadd="1" data-tip="Своя вкладка" aria-label="Своя вкладка">+</button></div>`;
     const view = HTM`<div class="inv-view"><input type="search" class="inv-q" data-gefind="1" value="${esc(V.q || '')}" placeholder="Найти предмет" aria-label="Найти предмет">\
-      <span class="seg" title="Размер надписей">${[
+      <span class="seg">${[
         ['s', 'А', 'Мелко'],
         ['m', 'А', 'Обычно'],
         ['l', 'А', 'Крупно'],
       ]
-        .map(([k, n, t]) => `<button type="button" class="fs-${k}${V.fs === k ? ' on' : ''}" data-gefs="${k}" title="${t}">${n}</button>`)
-        .join('')}</span><span class="seg" title="Столбцы">${[1, 2, 3]
+        .map(
+          ([k, n, t]) => `<button type="button" class="fs-${k}${V.fs === k ? ' on' : ''}" data-gefs="${k}" data-tip="${t}">${n}</button>`
+        )
+        .join('')}</span><span class="seg">${[1, 2, 3]
         .map(
           n =>
-            `<button type="button" class="${V.cols === n ? 'on' : ''}" data-gecols="${n}" title="${n} ${n === 1 ? 'столбец' : 'столбца'}">${'▮'.repeat(n)}</button>`
+            `<button type="button" class="${V.cols === n ? 'on' : ''}" data-gecols="${n}" data-tip="${n} ${n === 1 ? 'столбец' : 'столбца'}">${'▮'.repeat(n)}</button>`
         )
         .join('')}</span></div>`;
     // броня по частям тела: итоговое СП, против отдельных видов урона и что его дает (надетые предметы и черты)
@@ -319,7 +323,7 @@ function makeGEquip(X) {
         const vs = Object.entries(grp)
           .map(([x, L2]) => `${L2.join(', ')} — ${x}`)
           .join('; ');
-        return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${vs ? `<small class="ar-vs" title="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
+        return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${vs ? `<small class="ar-vs" data-tip="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
       }).join('');
       // слоты куклы — общий список частей тела DOLL_ZONES (конец файла)
       const SLOTS = X.DOLL_ZONES,
@@ -345,7 +349,7 @@ function makeGEquip(X) {
               .map(gl => [gl, drv(gl)])
               .filter(([, v]) => v !== main),
             NM = { face: 'лицо', eye: 'глаза', vitals: 'органы', skull: 'череп' };
-          return HTM`<div class="ar-slot${items.length ? ' on' : ''}${open ? ' open' : ''}" data-act="arslot" data-arslot="${k}" title="Нажми: снять или надеть другое" tabindex="0"><div class="ar-sh"><span>${n}</span><b title="СП">${main}</b></div>${
+          return HTM`<div class="ar-slot${items.length ? ' on' : ''}${open ? ' open' : ''}" data-act="arslot" data-arslot="${k}" data-tip="Нажми: снять или надеть другое" tabindex="0"><div class="ar-sh"><span>${n}</span><b data-tip="СП">${main}</b></div>${
             other.length ? `<small class="muted">${other.map(([gl, v]) => `${NM[gl] || gl} ${v}`).join(', ')}</small>` : ''
           }${altTxt(P[0]) ? `<small class="ar-alt">${esc(altTxt(P[0]))}</small>` : ''}<div class="ar-it">${
             items.length ? items.map(x => `<span>${esc(ruE(x))}</span>`).join('') : '<span class="muted">Нажми, чтобы надеть</span>'
@@ -356,7 +360,7 @@ function makeGEquip(X) {
                   .join('')}${cand
                   .map(
                     x =>
-                      `<button type="button" class="ib on" data-aron="${L.indexOf(x)}|${k}" title="Надеть; то, что закрывает только эти же места, снимается">${items.length ? 'Заменить на' : 'Надеть'}: ${esc(ruE(x))}</button>`
+                      `<button type="button" class="ib on" data-aron="${L.indexOf(x)}|${k}" data-tip="Надеть; то, что закрывает только эти же места, снимается">${items.length ? 'Заменить на' : 'Надеть'}: ${esc(ruE(x))}</button>`
                   )
                   .join(
                     ''
@@ -389,7 +393,7 @@ function makeGEquip(X) {
           X.G.sexIn(X.C)
             ? `Кукла по полу персонажа: ${X.G.sexIn(X.C) === 'f' ? 'женщина' : 'мужчина'}. Сменить пол — во вкладке «БИО», «Личные данные».`
             : 'Пол персонажа не указан: кукла мужская. Указать пол — во вкладке «БИО», «Личные данные».'
-        }</p>${X.G.dollFormHtml(X.C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th title="Сопротивление повреждениям (DR); мелко — против отдельных видов урона">СП</th><th>Что дает</th></tr>${rows}</table></details>`,
+        }</p>${X.G.dollFormHtml(X.C)}${doll}</details><details class="ar-more"><summary>Подробно: каждая часть тела и что дает СП</summary><table class="g-sk g-inv-t ar-t"><tr><th>Часть тела</th><th data-tip="Сопротивление повреждениям (DR); мелко — против отдельных видов урона" aria-label="Сопротивление повреждениям (DR); мелко — против отдельных видов урона">СП</th><th>Что дает</th></tr>${rows}</table></details>`,
         '',
         ' inv-armor',
         null
@@ -433,7 +437,7 @@ function makeGEquip(X) {
             b.equipped !== false ? 'Сбросить' : 'Поднять'
           }</button>${
             X.ED() ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}` : ''
-          }<button type="button" class="ib" data-gesell="${bi}" title="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" title="Убрать контейнер (содержимое останется у вас)">×</button>`,
+          }<button type="button" class="ib" data-gesell="${bi}" data-tip="Продать контейнер за полцены (содержимое останется у вас)" aria-label="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" data-tip="Убрать контейнер (содержимое останется у вас)" aria-label="Убрать контейнер (содержимое останется у вас)">×</button>`,
           ` inv-box${carried ? '' : ' off'}`,
           Inv.id(b)
         ).replace('<summary>', `<summary data-grec="e|${bi}">`);

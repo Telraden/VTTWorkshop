@@ -65,7 +65,7 @@ const wvMoney = (G, S, D) =>
     : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU');
 function wvLoad(G, S, D, c) {
   const lim = c.bl * [1, 2, 3, 6, 10][Math.min(4, c.enc)];
-  return `<span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" title="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
+  return `<span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" data-tip="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
     G.wf(S, D, c.bl)
   )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка: ${ENC_RU[c.enc]} (${c.enc})${
     c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
@@ -324,7 +324,7 @@ function makeGInv(X) {
       s = inSlot(F, e);
     return HTM`<span class="wv-cell${s ? ' on' : ''}${sel === i ? ' sel' : ''}${K.live(e) ? '' : ' off'}" role="button" tabindex="${opt.tab ? 0 : -1}" data-wvi="${i}" data-grec="e|${i}" draggable="true" aria-label="${esc(
       K.nm(e) + (q !== 1 ? `, ${q} шт.` : '') + (s ? `, ${s.n.toLowerCase()}` : '')
-    )}" title="${esc(K.nm(e))}">${pic(K, e)}${q !== 1 ? `<b class="wv-q">${q}</b>` : ''}${s ? '<i class="wv-eq" aria-hidden="true"></i>' : ''}</span>`;
+    )}" data-tip="${esc(K.nm(e))}">${pic(K, e)}${q !== 1 ? `<b class="wv-q">${q}</b>` : ''}${s ? '<i class="wv-eq" aria-hidden="true"></i>' : ''}</span>`;
   }
   function gridHtml(K, F) {
     const { L } = K,
@@ -425,8 +425,8 @@ function makeGInv(X) {
       e ? ` data-wvi="${K.L.indexOf(e)}" data-wvfrom="${s.k}" draggable="true"` : ''
     } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(
       `${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
-    )}">${e ? pic(K, e) : icon(s.ic)}${lb}${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" title="СП">${dr}</b>` : ''}</button><span class="wv-sl">${s.n}${
-      more.length ? ` <small class="wv-warn" title="${esc('Еще в руках: ' + more.map(K.nm).join(', '))}">+${more.length}</small>` : ''
+    )}">${e ? pic(K, e) : icon(s.ic)}${lb}${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" data-tip="СП">${dr}</b>` : ''}</button><span class="wv-sl">${s.n}${
+      more.length ? ` <small class="wv-warn" data-tip="${esc('Еще в руках: ' + more.map(K.nm).join(', '))}">+${more.length}</small>` : ''
     }</span>${open ? popHtml(K, F, s) : ''}</div>`;
   }
   function popHtml(K, F, s) {
@@ -487,7 +487,7 @@ function makeGInv(X) {
         own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
       )}" draggable="false">\
       <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${limbLine(K)}</figcaption>\
-      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" title="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
+      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" data-tip="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
         own ? 'Заменить арт' : 'Загрузить арт'
       }</span></button>${own ? `<button type="button" class="wv-ab" data-wvart="off">${icon('u-close')}<span>Убрать арт</span></button>` : ''}</div></figure>\
       <div class="wv-col r">${side('r')}</div>\
@@ -546,7 +546,7 @@ function makeGInv(X) {
       K.isBox(e)
         ? ''
         : `<span class="stepper"><button type="button" data-geq="${i}|-1" aria-label="Меньше">−</button><b>${q}</b><button type="button" data-geq="${i}|1" aria-label="Больше">+</button></span>`
-    }${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></div></div>`;
+    }${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" data-tip="Продать одну штуку за полцены" aria-label="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" data-tip="Убрать предмет" aria-label="Убрать предмет">×</button></div></div>`;
   }
   // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
   // части тела: что не в порядке — строкой (подпись под фигурой, подписи для чтеца)
@@ -616,7 +616,7 @@ function makeGInv(X) {
                   '',
                   w.ranged ? { ranged: 1, item: w.item } : null
                 )
-          }<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}" title="Бросить урон">${esc(G.dmgRu(w.damage))}</button></div>`
+          }<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}">${esc(G.dmgRu(w.damage))}</button></div>`
       )
       .join('');
     return HTM`<section class="wv-stats" aria-label="Главные числа"><div class="wv-sts">${num('hpLost', 'ЕЖ', c.hp)}${num('fpLost', 'ЕУ', c.fp)}${def('Уклонение', c.dodge)}${def(
@@ -637,9 +637,9 @@ function makeGInv(X) {
     const { G, S, D } = K,
       c = X.calc(),
       P = c.pts;
-    return HTM`<div class="wv-top"><button type="button" class="wv-tb" data-wvmoney="1" aria-expanded="${moneyOpen}" title="Деньги: нажми, чтобы изменить">${icon('u-coins')}<b>${esc(
+    return HTM`<div class="wv-top"><button type="button" class="wv-tb" data-wvmoney="1" aria-expanded="${moneyOpen}" data-tip="Деньги: нажми, чтобы изменить">${icon('u-coins')}<b>${esc(
       wvMoney(G, S, D)
-    )}</b></button>${wvLoad(G, S, D, c)}<span class="wv-tb" title="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
+    )}</b></button>${wvLoad(G, S, D, c)}<span class="wv-tb" data-tip="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
       P.start + P.earned
     }</small></span></div>${moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''}`;
   }
@@ -693,7 +693,7 @@ function makeGInv(X) {
     )}">▶</button><div class="wv-dots" role="tablist" aria-label="Все разделы">${pages
       .map(
         p =>
-          `<button type="button" role="tab" class="wv-dot${p.id === pages[k].id ? ' on' : ''}" aria-selected="${p.id === pages[k].id}" data-ptab="${p.id}" title="${esc(p.title)}"><span class="sr-only">${esc(p.title)}</span></button>`
+          `<button type="button" role="tab" class="wv-dot${p.id === pages[k].id ? ' on' : ''}" aria-selected="${p.id === pages[k].id}" data-ptab="${p.id}" data-tip="${esc(p.title)}"><span class="sr-only">${esc(p.title)}</span></button>`
       )
       .join('')}</div>${extra || ''}</nav>`;
   }
