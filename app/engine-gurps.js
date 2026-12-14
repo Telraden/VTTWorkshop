@@ -6,6 +6,7 @@ import * as GNames from './gurps-names.js';
 import { makeArt } from './gurps-art.js';
 import { makeLib } from './gurps-lib.js';
 import { Limbs } from './gurps-limbs.js';
+import { weaponsOf } from './gurps-throw.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -681,7 +682,9 @@ const GURPS4 = (() => {
       par =
         df.of === 'spell'
           ? (d.spells || []).find(x => x.name === df.name || x.en === df.name)
-          : (d.skills || []).find(x => !x.tech && x.name === df.name && (!df.specialization || x.specialization === df.specialization));
+          : (d.skills || []).find(
+              x => !x.tech && (x.name === df.name || x.en === df.name) && (!df.specialization || x.specialization === df.specialization)
+            );
     const pl = par ? skillLevel(d, df.of === 'spell' ? { ...par, _spell: true } : par, C, depth + 1).lvl : null;
     if (pl == null) return { lvl: null, rel: null, attr: 'dx' };
     const p = Number(s.points) || 0,
@@ -852,8 +855,9 @@ const GURPS4 = (() => {
         .filter(t => isIA(t) && !(t.weapons || []).length && !t.disabled)
         .map(t => ({ name: t.ru || t.name, weapons: [iaWeapon(t)], trait: true, ti: d.traits.indexOf(t) })),
     ];
+    // строки оружия — свои или собранные из текста гранаты АвПП (gurps-throw.js; без штук — нет)
     for (const e of src)
-      for (const [wi, w] of (e.weapons || []).entries()) {
+      for (const [wi, w] of weaponsOf(e).entries()) {
         let best = null,
           bestName = '';
         for (const df of w.defaults || []) {

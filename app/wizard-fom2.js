@@ -1,4 +1,4 @@
-import { $, HTM, esc, icoTag, sign, toast } from './util.js';
+import { HTM, askForm, esc, icoTag, icon, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
@@ -189,9 +189,7 @@ function wizard(root, sys, c, save, rerender) {
         .join('')}\
       </details>
     \
-      <details class="pickbox">\
-      <summary>Свой трюк</summary><label class="f">Название<input id="nsName"></label><label class="f">Текст<textarea id="nsText" rows="3">\
-      </textarea></label><button class="btn" type="button" id="nsAdd">Добавить</button></details>${hint('stunts')}`;
+      <div class="row gap"><button class="btn ghost sm" type="button" id="nsAdd">${icon('plus')}Добавить свой трюк</button></div>${hint('stunts')}`;
   }
   if (step === 'gear') {
     const w = wealth(sys, d);
@@ -304,11 +302,23 @@ function wizard(root, sys, c, save, rerender) {
       return save(true);
     }
     if (b.id === 'nsAdd') {
-      const n = $('#nsName').value.trim(),
-        t = $('#nsText').value.trim();
-      if (!n) return;
-      d.stunts.push({ name: n, text: t, source: 'custom' });
-      return save(true);
+      // поля — в окне, на странице только кнопка (решение автора 14.12.2026)
+      askForm(
+        'Свой трюк',
+        [
+          { k: 'name', label: 'Название', req: true, maxlength: 80, reqMsg: 'Впиши название трюка.' },
+          { k: 'text', label: 'Текст', type: 'textarea', rows: 3, hint: 'Что трюк дает. Ctrl+Enter — добавить.' },
+        ],
+        {
+          check: v =>
+            d.stunts.some(x => x.name.toLowerCase() === v.name.toLowerCase()) ? { name: 'Трюк с таким названием уже есть.' } : {},
+        }
+      ).then(v => {
+        if (!v) return;
+        d.stunts.push({ name: v.name, text: v.text, source: 'custom' });
+        save(true);
+      });
+      return;
     }
   };
   root.onchange = e => {

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, Ammo, Dice, Inv, esc, icon, portraitHtml, setTheme, sign, toast } from './util.js';
+import { HTM, Ammo, Dice, Inv, askForm, esc, icon, portraitHtml, setTheme, sign, toast } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
@@ -180,15 +180,7 @@ const PSheet = (() => {
         }\
         
         \
-        <div class="row gap pbf-n">\
-        <input data-pbn="name" placeholder="Название (Благословение…)" maxlength="40" aria-label="Название бонуса"><input data-pbn="v" type="number" value="1" style="width:4.5rem" aria-label="Величина бонуса">\
-        <select data-pbn="type" aria-label="Вид бонуса">${Object.entries(BT)
-          .map(([k, n]) => `<option value="${k}">${n}</option>`)
-          .join('')}</select>\
-        <select data-pbn="sel" aria-label="К чему бонус">${Object.entries(BS)
-          .map(([k, n]) => `<option value="${k}">${n}</option>`)
-          .join('')}</select>\
-        <button type="button" class="btn ghost sm" data-pbadd="1">Добавить</button></div></section>`;
+        <div class="row gap pbf-n"><button type="button" class="btn ghost sm" data-pbadd="1">${icon('plus')}Добавить бонус или штраф</button></div></section>`;
     },
     saves: () => {
       const k = blank ? null : K();
@@ -665,11 +657,31 @@ const PSheet = (() => {
         return save(true);
       }
       if (ds.pbadd) {
-        const g = k2 => ($(`[data-pbn="${k2}"]`, root) || {}).value,
-          v = Number(g('v')) || 0;
-        if (!v) return toast('Укажи число бонуса или штрафа', 'bad');
-        (D.buffs = D.buffs || []).push({ name: (g('name') || '').trim() || 'Бонус', v, type: g('type'), sel: g('sel'), on: true });
-        return save(true);
+        // поля — в окне, на листе только кнопка (решение автора 14.12.2026)
+        askForm(
+          'Свой бонус или штраф',
+          [
+            { k: 'name', label: 'Название', ph: 'Например, Благословение', maxlength: 40, hint: 'Пусто — будет «Бонус».' },
+            {
+              k: 'v',
+              label: 'Величина',
+              type: 'number',
+              value: 1,
+              int: true,
+              req: true,
+              reqMsg: 'Впиши число: плюс — бонус, минус — штраф.',
+              hint: 'Плюс — бонус, минус — штраф.',
+            },
+            { k: 'type', label: 'Вид', type: 'select', value: 'circumstance', opts: Object.entries(BT) },
+            { k: 'sel', label: 'К чему', type: 'select', value: 'all', opts: Object.entries(BS) },
+          ],
+          { check: v => (v.v === 0 ? { v: 'Ноль ничего не меняет: впиши бонус или штраф.' } : {}) }
+        ).then(v => {
+          if (!v) return;
+          (D.buffs = D.buffs || []).push({ name: v.name || 'Бонус', v: v.v, type: v.type, sel: v.sel, on: true });
+          save(true);
+        });
+        return;
       }
       if (ds.php) {
         hurt(Number(ds.php));

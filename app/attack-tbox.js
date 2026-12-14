@@ -70,6 +70,24 @@ export function makeTargetBox(h) {
             ''
           )}</select></label><label class="chk sm" data-tip="Basic Set, с. 370: две атаки ближнего боя, обе −6"><input type="checkbox" data-ttrapid="1"${t.trapid ? ' checked' : ''}><span>Быстрый удар</span></label></div>`
       : '';
+  // GURPS: техника к атаке (купленные и доступные без очков, gurps-tech-auto.js) — по навыкам атак персонажа;
+  // выбранная действует только на атаку этим навыком
+  const techSel = (t, G, ch, S, L) => {
+    if (!G || !G$.TechAuto || !ch) return '';
+    const sk = [...new Set((L || []).map(a => a.skn).filter(Boolean))],
+      grp = sk.map(n => [n, G$.TechAuto.forSkill(S, ch.data, n)]).filter(x => x[1].length);
+    if (!grp.length) return '';
+    const sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
+    return `<label class="f">Техника<select data-tttech="1"><option value="">Без техники</option>${grp
+      .map(
+        ([n, T]) =>
+          `<optgroup label="${esc(GURPS4.ruName(S, 's', n) || n)}">${T.map(
+            x =>
+              `<option value="${esc(n + '§' + x.key)}"${t.ttech === n + '§' + x.key ? ' selected' : ''}>${esc(x.ru)}: ур. ${x.lvl} (${sg(x.d)})${x.own ? '' : ', 0 оч.'}</option>`
+          ).join('')}</optgroup>`
+      )
+      .join('')}</select></label>`;
+  };
   // АвПП: школа урона атаки (по умолчанию — из описания заклинания или предмета)
   const schoolSel = (t, G, ch) =>
     G && chCap(ch, 'schools') && G$.AvSchools
@@ -338,7 +356,7 @@ export function makeTargetBox(h) {
       /* сбой не мешает работе: остается значение по умолчанию */
     }
     const marked = markedTargets(t);
-    return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${manOpts(t, G)}${schoolSel(t, G, ch)}${
+    return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${manOpts(t, G)}${techSel(t, G, ch, S, L)}${schoolSel(t, G, ch)}${
       marked.length > 1
         ? `<p class="small tb-tgts">Цели (отмечены клавишей T): <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
         : ''

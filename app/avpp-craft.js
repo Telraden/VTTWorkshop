@@ -2,7 +2,7 @@
 // Раздел появляется в блоке «Снаряжение» листа GURPS, только когда у персонажа есть профессия.
 // Рецепты — из avpp.json → crafts (у вещей сеттинга main: 1; прежде — из описаний «Профессия: …, ступень …. Ингредиенты: …») или свои на любой предмет.
 import { G$, reg } from './reg.js';
-import { HTM, esc, uid, toast, clone, rollAny, crit3, cfail3, ok3 } from './util.js';
+import { HTM, askForm, esc, icon, uid, toast, clone, rollAny, crit3, cfail3, ok3 } from './util.js';
 
 const TIERS = [
   ['Ученик', 1],
@@ -297,8 +297,7 @@ function html(S, D, c) {
   const P = profsOf(S, D);
   if (!P.length) return '';
   const R = (D.recipes || []).map(r => fresh(S, r)),
-    cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => rkey(x) === rkey(r))),
-    mine = new Set(P.map(p => p.ru));
+    cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => rkey(x) === rkey(r)));
   const row = (r, i) => {
     const p = P.find(x => x.ru === r.prof),
       it = libItem(S, r),
@@ -336,14 +335,7 @@ function html(S, D, c) {
     )}</select></label><label class="chk small"><input type="checkbox" data-cfbuy="1"${st.buy ? ' checked' : ''}><span>Материалы покупаю</span></label>${pctHtml('data-cfpct')}</div>
     ${R.length ? `<table class="cf-list"><tbody>${R.map(row).join('')}</tbody></table>` : '<p class="small muted">Рецептов пока нет.</p>'}
     <div class="row gap cf-add">${addHtml(S, cat)}</div>
-    <details class="cf-own"><summary>Свой рецепт</summary><div class="row gap">
-      <select data-cfoi="1">${items.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
-      <select data-cfop="1">${[...mine].map(n => `<option>${esc(n)}</option>`).join('')}</select>
-      <select data-cfot="1">${TIERS.slice(0, 4)
-        .map(([n], i) => `<option value="${i}">${n}</option>`)
-        .join('')}</select>
-      <button type="button" class="btn ghost sm" data-cfown="1">Добавить</button></div>
-      <p class="small muted">Материалы для своего рецепта — на половину цены вещи.</p></details>
+    ${items.length ? `<div class="row gap cf-own"><button type="button" class="btn ghost sm" data-cfown="1">${icon('plus')}Добавить свой рецепт</button></div>` : ''}
   </details>`;
 }
 
@@ -512,12 +504,22 @@ async function onClick(b) {
     if (!r) return true;
     D.recipes = [...(D.recipes || []), { id: uid(), ...clone(r) }];
   } else if (b.dataset.cfown !== undefined) {
-    const v = s => (document.querySelector(s) || {}).value,
-      it = ((S.lib || {}).equipment || []).find(x => x.id === v('[data-cfoi]'));
+    // поля — в окне, в листе только кнопка (решение автора 14.12.2026)
+    const L = ((S.lib || {}).equipment || []).filter(x => x.src === 'S'),
+      v = await askForm(
+        'Свой рецепт',
+        [
+          { k: 'item', label: 'Вещь', type: 'select', value: L[0] && L[0].id, opts: L.map(x => [x.id, x.name]) },
+          { k: 'prof', label: 'Профессия', type: 'select', opts: profsOf(S, D).map(p => [p.ru, p.ru]) },
+          { k: 'tier', label: 'Ступень рецепта', type: 'select', value: 0, opts: TIERS.slice(0, 4).map(([n], i) => [i, n]) },
+        ],
+        { intro: 'Материалы для своего рецепта стоят половину цены вещи.' }
+      ),
+      it = v && L.find(x => x.id === v.item);
     if (!it) return true;
     D.recipes = [
       ...(D.recipes || []),
-      { id: uid(), item: it.id, name: it.name, prof: v('[data-cfop]'), tier: Number(v('[data-cfot]')) || 0, ings: [], own: true },
+      { id: uid(), item: it.id, name: it.name, prof: v.prof, tier: Number(v.tier) || 0, ings: [], own: true },
     ];
   } else if (b.dataset.cfdel !== undefined) D.recipes.splice(Number(b.dataset.cfdel), 1);
   else if (b.dataset.cfmake !== undefined) await make(S, D, Number(b.dataset.cfmake));

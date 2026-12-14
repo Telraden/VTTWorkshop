@@ -1,5 +1,5 @@
 import { G$, bus, reg } from './reg.js';
-import { HTM, $, esc, icon, normQ, toast, uid, askOk, cleanHTML } from './util.js';
+import { HTM, $, esc, icon, normQ, toast, uid, askOk, askForm, cleanHTML } from './util.js';
 import { RichEdit } from './rich-edit.js';
 import { Tpl } from './sheet-layout.js';
 import * as CC from './cal-calc.js';
@@ -266,14 +266,7 @@ const Campaign = (() => {
           }\
           
           \
-          <div class="row gap">\
-          <input type="number" id="cevD" min="1" value="${t.d}" style="width:4.5rem" data-tip="День" aria-label="День"><select id="cevM">${opt(
-            CAL.months.map(m => m[0]),
-            t.m
-          )}\
-          </select>\
-          <input type="number" id="cevY" placeholder="год (пусто — каждый год)" style="width:11rem"><input id="cevT" placeholder="Что произойдет">\
-          <button type="button" class="btn ghost sm" data-calevadd="1">Добавить событие</button></div>
+          <div class="row gap"><button type="button" class="btn ghost sm" data-calevadd="1">${icon('plus')}Добавить событие</button></div>
           <h4>Луны</h4>${
             moons(t)
               .map(
@@ -283,7 +276,7 @@ const Campaign = (() => {
               )
               .join('') ||
             '<p class="muted small">Лун пока нет. Добавь луну: название и сколько дней длится ее цикл. «Сдвиг» подгоняет фазу под сегодняшний день.</p>'
-          }\
+          }<div class="row gap"><button type="button" class="btn ghost sm" data-calmadd="1">${icon('plus')}Добавить луну</button></div>\
           
           \
           <h4>Времена года</h4>${
@@ -299,17 +292,7 @@ const Campaign = (() => {
           }\
           
           \
-          <div class="row gap">\
-          <input id="csN" placeholder="Название времени года"><select id="csM">${CAL.months
-            .map((m, i) => `<option value="${i}">${esc(m[0])}</option>`)
-            .join('')}</select>\
-          <input type="number" id="csR" min="0" max="23" value="6" style="width:5rem" data-tip="Час восхода" aria-label="Час восхода"><input type="number" id="csS" min="0" max="23" value="20" \
-          style="width:5rem" data-tip="Час заката" aria-label="Час заката">\
-          <button type="button" class="btn ghost sm" data-calsadd="1">Добавить</button></div>
-          <div class="row gap">\
-          <input id="cmN" placeholder="Название луны"><input type="number" id="cmC" min="1" value="28" style="width:5rem" data-tip="Цикл, дней" aria-label="Цикл, дней">\
-          <input type="number" id="cmS" value="0" style="width:5rem" data-tip="Сдвиг, дней" aria-label="Сдвиг, дней"><button type="button" class="btn ghost sm" data-calmadd="1">Добавить луну</button>\
-          </div></details>`;
+          <div class="row gap"><button type="button" class="btn ghost sm" data-calsadd="1">${icon('plus')}Добавить время года</button></div></details>`;
       })()}\
       
       \
@@ -458,18 +441,36 @@ const Campaign = (() => {
       } else skip(Number(v), '');
       return true;
     }
+    // поля добавления — в окне, на листе только кнопки (решение автора 14.12.2026)
     if (b.dataset.calevadd) {
-      const t = cal(),
-        txt = ($('#cevT').value || '').trim();
-      if (!txt) return true;
-      (t.events = t.events || []).push({
-        d: Math.max(1, Number($('#cevD').value) || 1),
-        m: Number($('#cevM').value) || 0,
-        y: Number($('#cevY').value) || 0,
-        text: txt,
+      const t = cal();
+      askForm(
+        'Новое событие',
+        [
+          {
+            k: 'text',
+            label: 'Что произойдет',
+            ph: 'Например, ярмарка в столице',
+            req: true,
+            maxlength: 120,
+            reqMsg: 'Впиши, что произойдет.',
+          },
+          { k: 'd', label: 'День', type: 'number', value: t.d, min: 1, int: true, req: true, reqMsg: 'Впиши день месяца.' },
+          { k: 'm', label: 'Месяц', type: 'select', value: t.m, opts: CAL.months.map((m, i) => [i, m[0]]) },
+          { k: 'y', label: 'Год', type: 'number', int: true, hint: 'Пусто — событие повторяется каждый год.' },
+        ],
+        {
+          check: v => {
+            const dm = (CAL.months[Number(v.m)] || [])[1];
+            return dm && v.d > dm ? { d: `В этом месяце ${dm} дн.` } : {};
+          },
+        }
+      ).then(v => {
+        if (!v) return;
+        (t.events = t.events || []).push({ d: v.d, m: Number(v.m) || 0, y: v.y || 0, text: v.text });
+        touched();
+        save(true);
       });
-      touched();
-      save(true);
       return true;
     }
     if (b.dataset.calevdel !== undefined) {
@@ -479,17 +480,39 @@ const Campaign = (() => {
       return true;
     }
     if (b.dataset.calsadd) {
-      const t = cal(),
-        n = ($('#csN').value || '').trim();
-      if (!n) return true;
-      (t.seasons = t.seasons || []).push({
-        name: n,
-        from: Number($('#csM').value) || 0,
-        rise: Math.max(0, Math.min(23, Number($('#csR').value) || 0)),
-        set: Math.max(0, Math.min(23, Number($('#csS').value) || 0)),
+      const t = cal();
+      askForm('Новое время года', [
+        { k: 'name', label: 'Название', ph: 'Например, Лето', req: true, maxlength: 40, reqMsg: 'Впиши название времени года.' },
+        { k: 'from', label: 'С какого месяца', type: 'select', value: 0, opts: CAL.months.map((m, i) => [i, m[0]]) },
+        {
+          k: 'rise',
+          label: 'Час восхода',
+          type: 'number',
+          value: 6,
+          min: 0,
+          max: 23,
+          int: true,
+          req: true,
+          reqMsg: 'Впиши час от 0 до 23.',
+        },
+        {
+          k: 'set',
+          label: 'Час заката',
+          type: 'number',
+          value: 20,
+          min: 0,
+          max: 23,
+          int: true,
+          req: true,
+          reqMsg: 'Впиши час от 0 до 23.',
+          hint: 'По восходу и закату календарь покажет, день сейчас или ночь.',
+        },
+      ]).then(v => {
+        if (!v) return;
+        (t.seasons = t.seasons || []).push({ name: v.name, from: Number(v.from) || 0, rise: v.rise, set: v.set });
+        touched();
+        save(true);
       });
-      touched();
-      save(true);
       return true;
     }
     if (b.dataset.calsdel !== undefined) {
@@ -499,12 +522,27 @@ const Campaign = (() => {
       return true;
     }
     if (b.dataset.calmadd) {
-      const t = cal(),
-        n = ($('#cmN').value || '').trim();
-      if (!n) return true;
-      (t.moons = ownMoons(t)).push({ name: n, cycle: Math.max(1, Number($('#cmC').value) || 28), shift: Number($('#cmS').value) || 0 });
-      touched();
-      save(true);
+      const t = cal();
+      askForm('Новая луна', [
+        { k: 'name', label: 'Название', ph: 'Например, Массер', req: true, maxlength: 40, reqMsg: 'Впиши название луны.' },
+        {
+          k: 'cycle',
+          label: 'Цикл, дней',
+          type: 'number',
+          value: 28,
+          min: 1,
+          int: true,
+          req: true,
+          reqMsg: 'Впиши, сколько дней длится цикл.',
+          hint: 'Сколько дней проходит от полнолуния до полнолуния.',
+        },
+        { k: 'shift', label: 'Сдвиг, дней', type: 'number', value: 0, int: true, hint: 'Подгоняет фазу под сегодняшний день.' },
+      ]).then(v => {
+        if (!v) return;
+        (t.moons = ownMoons(t)).push({ name: v.name, cycle: v.cycle, shift: v.shift || 0 });
+        touched();
+        save(true);
+      });
       return true;
     }
     if (b.dataset.calmdel !== undefined) {

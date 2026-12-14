@@ -1104,6 +1104,10 @@ function rollConfirm(sp) {
   // атака GURPS: выбор части тела прямо здесь (поправка к цели, урон из чата пойдет туда же)
   const atkG = k === 'gurps' && (sp.tags || []).some(x => x === 'atk' || x === 'ratk'),
     locOf = () => LOC_SHORT.find(x => x[0] === ((box.querySelector('#rcLoc') || {}).value || sp.dloc || 'torso')) || LOC_SHORT[0];
+  // GURPS: техники навыка этого броска (купленные и доступные без очков, gurps-tech-auto.js); выбор заменяет навык уровнем техники
+  const TQ = k === 'gurps' && G$.TechAuto ? G$.TechAuto.forRoll(sp) : [],
+    tqOf = () => TQ.find(x => x.key === ((box.querySelector('#rcTech') || {}).value || '')) || null,
+    sgn0 = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
   // малое окно без затемнения: стол и чат остаются доступны, окно двигается за заголовок; Esc закрывает
   const old = $('#rcWin');
   if (old) old.remove();
@@ -1124,6 +1128,12 @@ function rollConfirm(sp) {
         k === 'expr'
           ? ''
           : `<label class="f rc-f">Модификатор<span class="stepper"><button type="button" data-rcd="-1" data-tip="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" data-tip="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
+      }${
+        TQ.length
+          ? `<label class="f rc-f">Техника<select id="rcTech"><option value="">Без техники</option>${TQ.map(
+              x => `<option value="${esc(x.key)}">${esc(x.ru)}: ур. ${x.lvl} (${sgn0(x.d)})${x.own ? '' : ', 0 оч.'}</option>`
+            ).join('')}</select></label>`
+          : ''
       }<button type="button" class="btn" id="rcGo">Бросить</button></div>${
         // ближний бой GURPS: обманная атака (−2 к навыку за −1 к защитам цели, навык не ниже 10) и быстрый удар (две атаки по −6)
         atkG && !sp.ranged
@@ -1149,7 +1159,7 @@ function rollConfirm(sp) {
   const m = $('#rcMod', box),
     upd = () => {
       if (!m) return;
-      const t = base + bs + (Number(m.value) || 0) + (atkG ? locOf()[2] : 0);
+      const t = base + bs + (Number(m.value) || 0) + (atkG ? locOf()[2] : 0) + ((tqOf() || {}).d || 0);
       $('#rcTot', box).textContent = k === 'gurps' ? t : sign(t);
     };
   upd();
@@ -1157,7 +1167,7 @@ function rollConfirm(sp) {
     m.oninput = upd;
     setTimeout(() => m.select(), 30);
   }
-  box.addEventListener('change', e => e.target.id === 'rcLoc' && upd());
+  box.addEventListener('change', e => (e.target.id === 'rcLoc' || e.target.id === 'rcTech') && upd());
   box.addEventListener('click', e => {
     if (e.target.closest('[data-rcx]')) return box.remove();
     const b = e.target.closest('[data-rcd]');
@@ -1189,9 +1199,15 @@ function rollConfirm(sp) {
       rapid = !!($('#rcRapid', box) || {}).checked;
     box.remove();
     const M = [...(sp.mods || []), ...(x ? [{ n: 'модификатор', v: x }] : [])];
+    // техника: поправка к цели (уровень техники минус навык) и название в заголовке броска и в чате
+    const tq = tqOf();
+    if (tq) {
+      M.push({ n: `техника «${tq.ru}» (уровень ${tq.lvl}${tq.own ? '' : ', без очков'})`, v: tq.d, tq: 1 });
+      sp = { ...sp, title: `${sp.title || 'Бросок'} — ${tq.ru}`, techUsed: tq.ru };
+    }
     if (dec) {
       // обманная атака не опускает итог ниже 10
-      const eff = base + bs + x + (L ? L[2] : 0) + (rapid ? -6 : 0),
+      const eff = base + bs + x + (L ? L[2] : 0) + (rapid ? -6 : 0) + (tq ? tq.d : 0),
         d2 = Math.max(0, Math.min(dec, Math.floor((eff - 10) / 2)));
       if (d2 < dec) toast(`Обманная атака: навык не ниже 10 — только −${d2} к защите`, d2 ? '' : 'bad');
       if (d2) {
