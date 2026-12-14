@@ -102,6 +102,8 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
       ground: ph('Ground Fighting'),
       mounted: LW.filter(x => x.lib.name === 'Mounted Shooting').map(x => ({ p: x.par.name, miss: x.miss })),
       back: ph('Back Strike'),
+      retain: ph('Retain Weapon'),
+      arm: ph('Arm Lock'),
       genInList: LG.some(x => x.gen),
       genFeint: (GEN.find(g => g.lib.name === 'Feint') || { items: [] }).items.map(a => a.par.name),
       genN: GEN.length,
@@ -166,7 +168,17 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     calc.genOne === 1 && calc.genFeint.join() === 'Rapier',
     calc.genFeint.join(', ') + ' / строк ' + calc.genN
   );
-  ok('не раскрываются: «@Melee Weapon Skill@» (Удар назад) и прицельная атака «@Skill@»', !calc.back.length && !calc.tgtd);
+  ok(
+    'оружейные общие (Удар назад) — от Палаша и Рапиры, не от Каратэ («руки — не оружие»)',
+    calc.back.includes('Broadsword') && calc.back.includes('Rapier') && !calc.back.includes('Karate') && !calc.back.includes('Bow'),
+    calc.back.join(', ')
+  );
+  ok(
+    'Удержание оружия: не от Каратэ; Залом руки — от оружия ближнего боя',
+    !calc.retain.includes('Karate') && calc.retain.includes('Rapier') && calc.arm.includes('Broadsword') && !calc.arm.includes('Karate'),
+    calc.retain.join(',') + ' / ' + calc.arm.join(',')
+  );
+  ok('прицельная атака «@Skill@» не раскрывается', !calc.tgtd);
   ok(
     'купленная из общей: навык и требования без подстановки',
     calc.featRec && calc.featRec.d === 'Rapier' && !calc.featRec.pre,

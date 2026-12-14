@@ -62,11 +62,23 @@ const prereqMiss = (S, D, p) => {
 // Подстановки навыка в общих техниках GCS («Финт от любого навыка ближнего боя»): какие навыки персонажа подходят — только по меткам
 // навыков в данных GCS (Combat, Melee Combat, Ranged Combat, Weapon). Подстановки, которые по меткам не определить (оружие без
 // рукопашных навыков, фехтовальное, двуручное, досягаемость, «@Skill@» прицельной атаки), не раскрываются — список в notes/tech-auto.md.
+// Рукопашные навыки (решение автора 14.12.2026: «руки — не оружие»; в GCS они помечены как оружейные): Бокс, Драка, Каратэ —
+// ударные, Дзюдо, Борьба, Сумо — борцовские (Basic Set). По ним раскрываются приемы «только оружием» и «только без оружия».
+const STRIKE = ['Boxing', 'Brawling', 'Karate'],
+  GRAPPLE = ['Judo', 'Wrestling', 'Sumo Wrestling'],
+  UNARMED = [...STRIKE, ...GRAPPLE];
 const PH = {
   '@Unarmed or Melee Weapon Skill@': T => T.includes('Melee Combat'),
   '@Combat Skill@': T => T.includes('Combat'),
   '@Unarrmed or Weapon Skill@': T => T.includes('Weapon'),
   '@Ranged Weapon Skill@': T => T.includes('Ranged Combat'),
+  '@Melee Weapon Skill@': (T, n) => T.includes('Melee Combat') && !UNARMED.includes(n),
+  '@Weapon Skill@': (T, n) => T.includes('Weapon') && !UNARMED.includes(n),
+  '@Unarmed Combat Skill@': (T, n) => UNARMED.includes(n),
+  '@Unarmed Striking Skill@': (T, n) => STRIKE.includes(n),
+  '@Grappling or Melee Weapon Skill@': (T, n) => GRAPPLE.includes(n) || (T.includes('Melee Combat') && !UNARMED.includes(n)),
+  '@Wrestling or Melee Weapon Skill@': (T, n) => n === 'Wrestling' || (T.includes('Melee Combat') && !UNARMED.includes(n)),
+  '@Cloak or Melee Weapon Skill@': (T, n) => T.includes('Melee Combat') && !UNARMED.includes(n),
 };
 // метки навыка персонажа: свои или из записи библиотеки с тем же английским названием (навыки шаблонов АвПП — без меток)
 const tagsOf = (S, x) => {
@@ -93,7 +105,7 @@ function cands(S, D) {
       const f = PH[df.name];
       if (!f) continue;
       for (const par of D.skills || []) {
-        if (par.tech || /!\s*$/.test(String(par.name || '')) || !f(tagsOf(S, par))) continue;
+        if (par.tech || /!\s*$/.test(String(par.name || '')) || !f(tagsOf(S, par), par.en || par.name)) continue;
         out.push({
           lib: { ...x, prereqs: substPre(x.prereqs, df.name, par.name) },
           def: { ...df, name: par.name, ...(par.specialization ? { specialization: par.specialization } : {}) },
@@ -214,6 +226,13 @@ const PH_RU = {
   '@Combat Skill@': 'боевой навык',
   '@Unarrmed or Weapon Skill@': 'навык оружия или без оружия',
   '@Ranged Weapon Skill@': 'навык дальнего боя',
+  '@Melee Weapon Skill@': 'навык оружия ближнего боя',
+  '@Weapon Skill@': 'навык оружия',
+  '@Unarmed Combat Skill@': 'рукопашный навык',
+  '@Unarmed Striking Skill@': 'ударный рукопашный навык',
+  '@Grappling or Melee Weapon Skill@': 'борцовский навык или оружие ближнего боя',
+  '@Wrestling or Melee Weapon Skill@': 'Борьба или оружие ближнего боя',
+  '@Cloak or Melee Weapon Skill@': 'Плащ или оружие ближнего боя',
 };
 // «Общие приемы»: одна строка на технику (запись GCS с подстановкой), в ней — подходящие навыки персонажа с уровнями
 function general(S, D, C = GURPS4.calc(D)) {
