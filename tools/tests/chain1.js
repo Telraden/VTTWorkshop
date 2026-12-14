@@ -99,6 +99,27 @@ const { chromium } = require('playwright');
       const m = Chat.msgs.filter(x => x.kind === 'roll').at(-1);
       return m && { id: m.id, title: m.title, v: m.verdict, total: m.total, tgt: m.tgt, hurt: m.hurt };
     });
+  // новый бросок после щелчка: ждать, пока в чате не появится бросок с другим id (фиксированной паузы бывает мало)
+  const newRoll = async (prev, ms = 4000) => {
+    for (let i = 0; i < ms / 100; i++) {
+      const r = await lastRoll();
+      if (r && r.id !== prev) return r;
+      await W(100);
+    }
+    return lastRoll();
+  };
+  // системные строки, пришедшие после n-го сообщения чата
+  const chatLen = () => p.evaluate(async () => (await import('./chat.js')).Chat.msgs.length);
+  const sysSince = n =>
+    p.evaluate(
+      async n =>
+        (await import('./chat.js')).Chat.msgs
+          .slice(n)
+          .filter(x => x.kind === 'sys')
+          .map(x => x.text)
+          .join(' | '),
+      n
+    );
   const lastSys = () =>
     p.evaluate(async () => {
       const { Chat } = await import('./chat.js');
@@ -180,14 +201,19 @@ const { chromium } = require('playwright');
     const { TS } = await import('./table-state.js');
     TS.sc.tokens.find(x => x.id === t).tschool = 'holy';
   }, T['Паладин']);
-  m = await attackFrom(ids.pa, 'Паладин', 'Скелет');
-  await p.click(`[data-chmsg="${m.id}"] [data-rolldmg]`);
-  await W(300);
-  const dh = await lastRoll();
+  // урон на кубиках может не пробить СП — тогда строки о ране нет; повторить атаку (до 6 раз)
+  let dh,
+    sysH = '';
+  for (let k = 0; k < 6 && !sysH; k++) {
+    m = await attackFrom(ids.pa, 'Паладин', 'Скелет');
+    await p.click(`[data-chmsg="${m.id}"] [data-rolldmg]`);
+    dh = await newRoll(m.id);
+    const n = await chatLen();
+    await p.click(`[data-chhurt="${dh.id}"] [data-chap="dmg"]`);
+    await W(400);
+    sysH = await sysSince(n);
+  }
   ok('АвПП: урон из чата помнит школу атаки', dh.hurt && dh.hurt.sch === 'holy', JSON.stringify(dh.hurt));
-  await p.click(`[data-chhurt="${dh.id}"] [data-chap="dmg"]`);
-  await W(400);
-  const sysH = await lastSys();
   ok('АвПП: «Нанести» — слабость нежити к Свету ×2', /слабость к школе «Свет» ×2/.test(sysH), sysH);
   await p.evaluate(async t => {
     const { TS } = await import('./table-state.js');
@@ -195,11 +221,12 @@ const { chromium } = require('playwright');
   }, T['Паладин']);
   m = await attackFrom(ids.pa, 'Паладин', 'Скелет');
   await p.click(`[data-chmsg="${m.id}"] [data-rolldmg]`);
-  await W(300);
-  const dp = await lastRoll();
+  const dp = await newRoll(m.id);
+  // все новые системные строки после «Нанести»: за раной может прийти бросок ЗД, а урон в СП — не дать строки вовсе
+  const sysN = await chatLen();
   await p.click(`[data-chhurt="${dp.id}"] [data-chap="dmg"]`);
   await W(400);
-  const sysP = await lastSys();
+  const sysP = await sysSince(sysN);
   ok('АвПП: меч без школы — без пометок школы', dp.hurt && (dp.hurt.sch || 'phys') === 'phys' && !/школ/.test(sysP), sysP);
   // ---------- D&D и PF2e: урон числом, половина, лечение по статисту ----------
   const mook = await p.evaluate(async () => {
