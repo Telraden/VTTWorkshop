@@ -1288,6 +1288,33 @@ const GSheet = (() => {
       save(true);
     });
   }
+  // «+» в строке «Общие приемы» (gurps-tech-auto.js): выбор навыка, от которого вложить очки; только подходящие навыки персонажа,
+  // требования техники проверяются (не выполнены — кнопка выключена, видно чего нет)
+  function techGen(id) {
+    const sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0'),
+      g = (G$.TechAuto ? G$.TechAuto.general(S, D, calc()) : []).find(x => x.id === id);
+    if (!g) return toast('Техника уже недоступна', 'bad');
+    const box = G$.Rules.modal(
+      HTM`<h2>${esc(g.ru)}: вложить очки</h2><p class="muted small">${esc(g.phRu)} ${sg(g.mod)}${g.limit != null ? `, не выше навыка ${sg(g.limit)}` : ''}. От какого навыка покупать технику?</p><div class="g-defl">${g.items
+        .map(
+          a =>
+            HTM`<div class="g-defr"><span><b>${esc(a.parRu)}</b> <small class="muted">ур. ${a.lvl}${a.miss.length ? ` · нужно: ${esc(a.miss.join(', '))}` : ''}</small></span><button type="button" class="btn ghost sm" data-gtqadd="${esc(a.key)}"${a.miss.length ? ' disabled' : ''}>Вложить очки</button></div>`
+        )
+        .join('')}</div>`
+    );
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-gtqadd]');
+      if (!b) return;
+      const r = G$.TechAuto.toBought(S, D, b.dataset.gtqadd);
+      if (!r) return toast('Вложить очки нельзя', 'bad');
+      (D.skills = D.skills || []).push(r);
+      G$.Rules.close();
+      toast(`Техника «${G.ruName(S, 's', r) || r.name}» от «${G.ruName(S, 's', r.default.name) || r.default.name}»: ${r.points} оч.`);
+      save(true);
+    });
+    const f = box.querySelector('[data-gtqadd]:not([disabled])');
+    if (f) f.focus();
+  }
   // бросок навыка по умолчанию (по мотивам gurps-instant-defaults): навыки библиотеки, которых нет на листе,
   // уровень — лучший из умолчаний (атрибут или навык на листе с поправкой, B173); нет умолчания — бросить нельзя
   function defRoll() {
@@ -1578,6 +1605,8 @@ const GSheet = (() => {
         D.attrs[k] = (Number(D.attrs[k]) || 0) + Number(n);
         return save(true);
       }
+      // общая техника (Финт от любого навыка ближнего боя): выбор навыка для очков
+      if (b.dataset.gtqgen) return techGen(b.dataset.gtqgen);
       // доступная техника (gurps-tech-auto.js) → купленная: запись в навыки персонажа с первым шагом очков
       if (b.dataset.gtqbuy) {
         const r = G$.TechAuto && G$.TechAuto.toBought(S, D, b.dataset.gtqbuy);
@@ -1593,6 +1622,9 @@ const GSheet = (() => {
         const [i, n] = b.dataset.ges.split('|'),
           sk = D.skills[i],
           p = Number(sk.points) || 0;
+        // техника: вложить очки можно, только если выполнены ее требования из данных (решение автора 14.12.2026)
+        const miss = sk.tech && Number(n) > 0 && G$.TechAuto ? G$.TechAuto.prereqMiss(S, D, sk.prereqs) : [];
+        if (miss.length) return toast(`Вложить очки нельзя: нужно ${miss.join(', ')}`, 'bad');
         sk.points = sk.tech ? Math.max(0, p + Number(n)) : G.skillStep(sk, Number(n) > 0);
         return save(true);
       }
