@@ -116,13 +116,20 @@ const VULN = /^(?:School Vulnerability|Vulnerability|Уязвимость(?: к 
 function traitsVuln(c) {
   const out = [];
   for (const t of (c && c.data && c.data.traits) || []) {
+    // выключенная черта (GCS disabled) уязвимостью не считается
+    if (!t || t.disabled || (t.gcs && t.gcs.disabled)) continue;
     const m = VULN.exec(String(t.name || '')) || VULN.exec(String(t.en || ''));
-    if (!m && !/^(Vulnerability|Уязвимость)\b/i.test(String(t.name || ''))) continue;
-    const raw = m ? m[1] : String(t.notes || t.local_notes || t.userdesc || '').replace(/<[^>]+>/g, ''),
-      v = raw
-        .split(',')[0]
-        .replace(/\bx(\d)/i, '×$1')
-        .trim();
+    if (!m && !/^(Vulnerability|Уязвимость)(?![\wа-я])/i.test(String(t.name || ''))) continue;
+    // без скобок — только короткая первая часть заметки (не весь текст описания)
+    const note = String(t.notes || t.local_notes || t.userdesc || '')
+        .replace(/<[^>]+>/g, '')
+        .split(/[,.;\n]/)[0]
+        .trim(),
+      raw = m ? m[1].split(',')[0] : note.length <= 40 ? note : '';
+    let v = raw.replace(/(^|\s)[xх](\d)/i, '$1×$2').trim();
+    // множитель из модификатора GCS (x2, x3, x4), если в названии его нет
+    const mx = (t.mods || []).find(x => x && x.on !== false && /^[xх×]\s*\d$/i.test(String(x.name || '').trim()));
+    if (v && mx && !/×\d/.test(v)) v += ' ×' + String(mx.name).trim().slice(-1);
     if (v && !out.some(x => x.t === v)) out.push({ t: v });
   }
   return out;
@@ -231,13 +238,16 @@ function draw() {
               `<li><button type="button" class="bst-row${e.id === st.sel ? ' on' : ''}" data-bstsel="${esc(e.id)}"${gm ? ' draggable="true"' : ''} aria-current="${e.id === st.sel}">${thumb(e.img)}<span>${esc(e.title)}</span>${
                 gm && !e.pub ? `<i class="bst-hid" title="Игроки не видят">${icon('u-hide')}</i>` : ''
               }${e.by != null ? `<small class="muted">${esc(e.by || 'ведущий')}</small>` : ''}</button></li>`
-          ).join('') || '<li class="muted small">пусто</li>'
+          ).join('') || '<li class="muted small">В группе нет записей</li>'
         }</ul></details>`;
-      }).join('') || '<p class="muted small">Записей нет.</p>'
+      }).join('') || `<p class="muted small">${q ? `Ничего не найдено по «${esc(st.q.trim())}».` : 'Записей нет.'}</p>`
     }</nav>${card(
       E.find(e => e.id === st.sel),
       B
     )}</div>`;
+  // черновик новой записи игрока переживает любую перерисовку (новые данные от ведущего, поиск)
+  const r = st.draft && !st.draft.id && body.querySelector('.bst-r');
+  if (r) r.innerHTML = `<h3>Новая запись</h3>${draftForm()}`;
 }
 function grpEditor(B, E) {
   const G = groups(E);
@@ -401,11 +411,16 @@ async function spawn(id, at) {
         T.draw();
         return toast(`«${here[1].name}» уже на этой сцене`);
       }
-      if (on.length) {
-        if (!(await askOk(`«${p.title}» стоит на сцене «${on[0][0].name}». Перенести токен на эту сцену?`, 'Перенести'))) return;
-        for (const [sc, t] of on) sc.tokens = sc.tokens.filter(x => x !== t);
+      if (on.length && !(await askOk(`«${p.title}» стоит на сцене «${on[0][0].name}». Перенести токен на эту сцену?`, 'Перенести'))) return;
+      // со старых сцен убираем только после того, как новый токен встал (иначе НПС пропал бы совсем)
+      const r = await T.multi.dropAdd(s.id, '', at[0], at[1]),
+        placed = (TS.sc.tokens || []).some(t => t.charId === s.id && !on.some(([, o]) => o === t));
+      if (placed) for (const [sc, t] of on) sc.tokens = sc.tokens.filter(x => x !== t);
+      if (placed && on.length) {
+        if (T.save) T.save();
+        T.draw();
       }
-      return T.multi.dropAdd(s.id, '', at[0], at[1]);
+      return r;
     }
     // тварь с листа: первый раз — сам лист, дальше — копия листа с номером
     if (!on.length) return T.multi.dropAdd(s.id, '', at[0], at[1]);
@@ -515,14 +530,18 @@ async function exportFile() {
   if (f) toast(`Бестиарий сохранен: записей ${d.entries.length}`);
   return f;
 }
+// предел файла бестиария для импорта (символов текста)
+const IMP_MAX = 20 * 1048576;
 // картинка записи: из данных, из файла картинок приложения (vttimg://) или из папки приложения (комплектные книги)
 const IMG_OK = /^(data:image\/|vttimg:\/\/|[\w\-/]+\.(png|jpe?g|webp|gif|svg)$)/i;
 // проверка файла: ошибки по записям, сами записи без лишних полей
 function checkData(d) {
   const err = [];
   if (!d || typeof d !== 'object' || d.format !== FORMAT)
-    return { err: ['это не файл бестиария (нет format: "vtt-bestiary")'], L: [], G: [] };
-  const L = [];
+    return { err: ['это не файл бестиария (нет format: "vtt-bestiary")'], warn: [], L: [], G: [] };
+  const L = [],
+    warn = [],
+    seen = new Set();
   (Array.isArray(d.entries) ? d.entries : []).forEach((x, i) => {
     const n = `запись ${i + 1}`;
     if (!x || typeof x !== 'object') return err.push(n + ': не объект');
@@ -533,15 +552,22 @@ function checkData(d) {
     const src =
       x.src && typeof x.src === 'object' && ['mook', 'char', 'tok'].includes(x.src.k)
         ? x.src.k === 'tok'
-          ? { k: 'tok', tok: typeof x.src.tok === 'object' && x.src.tok ? x.src.tok : {} }
+          ? { k: 'tok', tok: tokOf(x.src.tok) }
           : { k: x.src.k, id: String(x.src.id || '') }
         : null;
     const secrets = {};
     if (x.secrets && typeof x.secrets === 'object')
       for (const [k, s] of Object.entries(x.secrets))
         if (s && typeof s.html === 'string') secrets[k] = { html: cleanHTML(s.html), open: !!s.open, ...(s.t ? { t: String(s.t) } : {}) };
+    // повтор id внутри файла: вторая запись не затирает первую, а добавится новой
+    let id = typeof x.id === 'string' ? x.id : '';
+    if (id && seen.has(id)) {
+      warn.push(`«${x.title.trim()}»: тот же id, что у записи выше, — добавится новой записью`);
+      id = '';
+    }
+    if (id) seen.add(id);
     L.push({
-      id: typeof x.id === 'string' ? x.id : '',
+      id,
       world: x.book === 'world',
       kind: x.kind === 'npc' ? 'npc' : 'beast',
       title: x.title.trim().slice(0, 200),
@@ -569,7 +595,24 @@ function checkData(d) {
   const G = (Array.isArray(d.groups) ? d.groups : [])
     .filter(g => g && typeof g.name === 'string' && g.name.trim())
     .map(g => ({ name: g.name.trim().slice(0, 60), pub: g.pub !== false }));
-  return { err, L, G };
+  return { err, warn, L, G };
+}
+// токен заготовки из файла: только размер, картинка и метки (не номер листа, не хиты и не прочее)
+function tokOf(t) {
+  const o = {};
+  if (!t || typeof t !== 'object') return o;
+  const n = Number(t.size);
+  if (Number.isFinite(n) && n > 0) o.size = Math.min(20, n);
+  if (typeof t.img === 'string' && IMG_OK.test(t.img) && !t.img.includes('..')) o.img = t.img;
+  if (Array.isArray(t.tags)) o.tags = t.tags.filter(x => typeof x === 'string').slice(0, 30);
+  return o;
+}
+// все id страниц лора во всех книгах: новая запись не должна взять чужой id (история версий хранится по id страницы)
+function allIds() {
+  const Lo = lore(),
+    out = new Set();
+  for (const b of (Lo.books && Lo.books()) || []) for (const q of ((Lo.book && Lo.book(b.id)) || {}).pages || []) out.add(q.id);
+  return out;
 }
 // применить проверенный файл: { add, upd } — сколько добавлено и обновлено
 function applyData(chk) {
@@ -577,6 +620,7 @@ function applyData(chk) {
     all = [B, S].filter(Boolean);
   let add = 0,
     upd = 0;
+  const taken = allIds();
   for (const x of chk.L) {
     let p = null,
       bk = null;
@@ -598,7 +642,9 @@ function applyData(chk) {
       const cat = x.cat || (x.kind === 'npc' ? Bst.NPC_CAT : Bst.BEAST_CAT);
       if (!(bk.cats || []).includes(cat)) (bk.cats = bk.cats || []).push(cat);
       p = lore().addPage(bk.id, { title: x.title, cat });
-      if (x.id && !all.some(b => (b.pages || []).some(q => q !== p && q.id === x.id))) p.id = x.id;
+      // id из файла — только если он не занят ни в одной книге; иначе остается новый id страницы
+      if (x.id && !taken.has(x.id)) p.id = x.id;
+      taken.add(p.id);
       add++;
     } else upd++;
     p.title = x.title;
@@ -609,9 +655,11 @@ function applyData(chk) {
     else if (x.html != null) delete p.secrets;
     if (x.img) p.img = x.img;
     p.gm = x.gm;
+    // в файле нет «На стол ставится» — прежняя связь записи остается
+    const src0 = p.bst && p.bst.src;
     p.bst = { kind: x.kind, vuln: x.vuln, pub: x.pub, show: x.show };
     if (x.grp) p.bst.grp = x.grp;
-    if (x.src) p.bst.src = x.src;
+    if (x.src || src0) p.bst.src = x.src || src0;
     p.updated = new Date().toISOString();
   }
   B.bstG = B.bstG || {};
@@ -622,6 +670,12 @@ function applyData(chk) {
 async function importFile() {
   const f = await api.openText(['json'], 'Файл бестиария');
   if (!f || !f.text) return;
+  // большой файл не разбираем: JSON.parse на сотнях мегабайт подвешивает окно
+  if (f.text.length > IMP_MAX)
+    return toast(
+      `Файл бестиария слишком большой: ${Math.round(f.text.length / 1048576)} МБ, можно не больше ${IMP_MAX / 1048576} МБ`,
+      'bad'
+    );
   let d;
   try {
     d = JSON.parse(f.text);
@@ -633,7 +687,7 @@ async function importFile() {
   const { B, S } = gmBooks(),
     ids = new Set([B, S].filter(Boolean).flatMap(b => (b.pages || []).map(p => p.id))),
     upd = chk.L.filter(x => x.id && ids.has(x.id)).length;
-  const msg = `Загрузить бестиарий «${f.name}»? Новых записей: ${chk.L.length - upd}, обновятся: ${upd}${chk.err.length ? `, пропущено с ошибками: ${chk.err.length} (${chk.err.slice(0, 3).join('; ')})` : ''}.`;
+  const msg = `Загрузить бестиарий «${f.name}»? Новых записей: ${chk.L.length - upd}, обновятся: ${upd}${chk.err.length ? `, пропущено с ошибками: ${chk.err.length} (${chk.err.slice(0, 3).join('; ')})` : ''}${chk.warn.length ? `. Внимание: ${chk.warn.slice(0, 3).join('; ')}` : ''}.`;
   if (!(await askOk(msg, 'Загрузить'))) return;
   const r = applyData(chk);
   toast(`Бестиарий загружен: добавлено ${r.add}, обновлено ${r.upd}`);
@@ -672,9 +726,10 @@ async function onClick(ev) {
       st.box.ed = true;
       return draw();
     }
-    st.draft = { id: '', title: '', grp: '', vuln: '', text: '' };
+    // повторная «Запись» не стирает начатый черновик
+    if (!st.draft || st.draft.id) st.draft = { id: '', title: '', grp: '', vuln: '', text: '' };
     st.sel = '';
-    return drawDraft();
+    return draw();
   }
   if (d.bstitem && e) {
     const v = e.vuln[Number(d.bstitem)];
@@ -862,13 +917,7 @@ function onDrag(ev) {
   ev.dataTransfer.setData('text/vtt-bst', id);
   ev.dataTransfer.effectAllowed = 'copy';
 }
-// игрок: своя запись — новая или правка, запросом ведущему (party-notes.js apply)
-function drawDraft() {
-  draw();
-  const w = W();
-  const r = w && w.querySelector('.bst-r');
-  if (r && st.draft && !st.draft.id) r.innerHTML = `<h3>Новая запись</h3>${draftForm()}`;
-}
+// игрок: своя запись — новая или правка, запросом ведущему (party-notes.js apply); форму новой рисует draw()
 async function saveDraft() {
   const d = st.draft;
   if (!d || !d.title.trim()) return toast('Нужно название', 'bad');
