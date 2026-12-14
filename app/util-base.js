@@ -940,6 +940,8 @@ function cleanChar(c) {
   let last = 0;
   const show = (m, e) => {
     console.error('[VTT Workshop]', m, e || '');
+    // ошибка из главного процесса — без служебной приставки Electron (например, «Файл слишком большой…» в file:openText)
+    m = String(m).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
     const now = Date.now();
     if (now - last < 4000) return;
     last = now;

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 // Книги правил пользователя (PDF): выбор файла и папки, статьи из книги (book-text.js), окно книги (IPC book:*)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
+const TEXT_MAX = 128 * 1048576;
 function makeBooks(X) {
   // свои книги правил (books.js): пользователь один раз указывает свои PDF, ссылка «B34» открывает его файл на нужной странице.
   // Файлы книг не входят в приложение и не копируются: хранится только путь (kv «books»).
@@ -135,7 +136,14 @@ function makeBooks(X) {
       properties: ['openFile'],
     });
     if (r.canceled || !r.filePaths[0]) return null;
-    return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\ufeff/, '') };
+    // предел размера до чтения (аудит 5, п. 14): файл в несколько ГБ не читается в память целиком.
+    // 128 МБ — с запасом над нашими файлами: персонажи и сцены — доли МБ, автокопии — около 8 МБ, а самая большая карта
+    // (Кабестан, kabestan-full.png, 71 МБ) даже вписанной в JSON картинкой base64 — около 95 МБ (проверка au5file)
+    const p = r.filePaths[0],
+      size = fs.statSync(p).size;
+    if (size > TEXT_MAX)
+      throw new Error(`Файл слишком большой: ${Math.round(size / 1048576)} МБ, можно не больше ${TEXT_MAX / 1048576} МБ`);
+    return { name: path.basename(p), text: fs.readFileSync(p, 'utf8').replace(/^\ufeff/, '') };
   });
   return {};
 }
