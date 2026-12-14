@@ -26,7 +26,9 @@ const path = require('path');
         nm = L.map(x => x.name);
       o[e] = { ids: L.map(x => x.id), dup: nm.filter((n, i) => nm.indexOf(n) !== i) };
     }
-    const h = { conds: [{ id: 'fheal', n: 3 }, { id: 'down' }, { id: 'shock', n: 1 }] };
+    const h = { conds: [{ id: 'fheal', n: 3 }, { id: 'down' }, { id: 'shock', n: 1 }] },
+      hp = { conds: [{ id: 'burning' }, { id: 'persistent', dmg: '2d6', dtype: 'огонь' }] };
+    o.pf = { burning: C.def('pf2e', 'burning').name, chips: C.chips('pf2e', hp), regen: C.def('gurps4', 'regen').desc };
     o.legacy = {
       fheal: C.def('gurps4', 'fheal').name,
       down: C.def('gurps4', 'down').name,
@@ -39,11 +41,19 @@ const path = require('path');
     return o;
   });
   const G = R.gurps4.ids;
-  for (const id of ['regen', 'fheal', 'wounded', 'stunned', 'blinded', 'down']) ok(`GURPS и АвПП: нет ${id}`, !G.includes(id));
+  for (const id of ['fheal', 'wounded', 'stunned', 'blinded', 'down', 'hidden', 'concentration'])
+    ok(`GURPS и АвПП: нет ${id}`, !G.includes(id));
   for (const id of ['shock', 'stun', 'unconscious', 'dead', 'pain', 'berserk', 'm-red', 'invisible'])
     ok(`GURPS и АвПП: есть ${id}`, G.includes(id));
   for (const e of ['gurps4', 'dnd2024', 'pf2e', 'fom2']) ok(`${e}: нет двух с одним названием`, !R[e].dup.length, R[e].dup.join(', '));
   for (const e of ['gurps4', 'dnd2024', 'pf2e']) ok(`${e}: нет общего down`, !R[e].ids.includes('down'));
+  ok('GURPS и АвПП: своя «Регенерация» по черте B80', G.includes('regen') && /B80/.test(R.pf.regen));
+  for (const id of ['wounded', 'burning', 'bleeding']) ok(`D&D: нет ${id}`, !R.dnd2024.ids.includes(id));
+  ok('D&D: концентрация осталась', R.dnd2024.ids.includes('concentration'));
+  for (const id of ['poisoned', 'burning', 'bleeding', 'concentration']) ok(`PF2e: нет ${id}`, !R.pf2e.ids.includes(id));
+  ok('PF2e: есть «Недуг» и «Продолжительный урон»', R.pf2e.ids.includes('affliction') && R.pf2e.ids.includes('persistent'));
+  ok('PF2e: старое «Горит» читается', R.pf.burning === 'Горит');
+  ok('PF2e: у продолжительного урона видны кубики и вид', /2d6 огонь/.test(R.pf.chips) && /data-cnd="burning\|x"/.test(R.pf.chips));
   ok('PF2e: есть fheal и regen', R.pf2e.ids.includes('fheal') && R.pf2e.ids.includes('regen'));
   ok('D&D: regen есть, fheal нет', R.dnd2024.ids.includes('regen') && !R.dnd2024.ids.includes('fheal'));
   ok('Прочие (FoM2): общий список с down', R.fom2.ids.includes('down') && R.fom2.ids.includes('fheal'));
