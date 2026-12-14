@@ -150,8 +150,9 @@ function fromNet(m) {
   if (m.parts) x.parts = safeParts(m.parts);
   // бросок игрока: кубики бросило его приложение — итог сверяется с гранями (решение автора 14.12.2026, аудит 5, п. 21)
   if (x.kind === 'roll' && x.parts && x.total !== undefined) {
+    // итог GURPS — «бросок/цель» (util-dice.js), сверяется бросок
     const sum = diceSum(x.parts, x.expr);
-    if (sum !== null && Number(String(x.total).replace(',', '.').replace('−', '-')) !== sum) x.diceBad = sum;
+    if (sum !== null && Number(String(x.total).split('/')[0].trim().replace(',', '.').replace('−', '-')) !== sum) x.diceBad = sum;
   }
   if (!x.id) delete x.id;
   return x;
