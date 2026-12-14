@@ -1152,6 +1152,8 @@ const MainMenu = {
   open,
   close,
   isOpen,
+  // кого открыть, если лист не открыт (горячие клавиши I K J Y P — hotkeys.js)
+  heroPick,
   homeHtml,
   homeShow,
   get homeSec() {

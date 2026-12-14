@@ -1326,7 +1326,8 @@ function makeInput(T) {
       r: 'measure',
       w: 'walls',
       l: 'light',
-      p: 'ping',
+      // метка — G (П): P (З) — книга заклинаний персонажа везде (hotkeys.js, решение автора 14.12.2026)
+      g: 'ping',
       d: 'draw',
       f: 'fog',
       h: 'ter',
@@ -1340,7 +1341,7 @@ function makeInput(T) {
       к: 'measure',
       ц: 'walls',
       д: 'light',
-      з: 'ping',
+      п: 'ping',
       в: 'draw',
       x: 'vfx',
       ч: 'vfx',

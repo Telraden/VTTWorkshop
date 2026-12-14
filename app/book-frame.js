@@ -285,7 +285,8 @@ escLayer(win, e => {
 });
 const refind = el => {
   const d = Object.entries(el.dataset || {})[0];
-  if (!d) return null;
+  // открыто не кнопкой (меню, горячая клавиша K: { dataset: { cid } }) — возвращать фокус некуда
+  if (!d || !el.tagName) return null;
   // та же кнопка может быть в двух местах (вкладка «Магия» и боковая колонка листа): сначала с тем же классом, потом видимая
   const L = [
       ...document.querySelectorAll(

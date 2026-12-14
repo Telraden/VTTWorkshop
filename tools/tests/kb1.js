@@ -51,10 +51,10 @@ const { chromium } = require('playwright');
       'Ctrl+, открывает настройки',
       (await p.evaluate(() => VTT.state && VTT.state.view)) === 'about' || /Настройки/.test(await p.textContent('#crumbs').catch(() => ''))
     );
-    // Ctrl+S вне листа
+    // Ctrl+S вне листа (у значка подсказка — data-tip, ui-tip.js)
     await p.keyboard.press('Control+s');
     await p.waitForTimeout(200);
-    ok('Ctrl+S вне листа подсказывает про автосохранение', /сохраняется само/.test(await p.getAttribute('#syncDot', 'title')));
+    ok('Ctrl+S вне листа подсказывает про автосохранение', /сохраняется само/.test(await p.$eval('#syncDot', x => x.title || x.dataset.tip || '')));
     // русская раскладка: событие с key «а» и code KeyF
     await p.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'а', code: 'KeyF', ctrlKey: true, bubbles: true })));
     await p.waitForTimeout(200);

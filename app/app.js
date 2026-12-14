@@ -56,6 +56,7 @@ import { SysUi, gurpsy } from './sys-ui.js';
 import './ui-tip.js';
 import './prep.js';
 import './table-copy.js';
+import './hotkeys.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
