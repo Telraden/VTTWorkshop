@@ -59,7 +59,9 @@ const ok = (name, v, x = '') => {
   });
   await p.mouse.move(310, 510);
   await p.waitForTimeout(2300);
-  ok('data-tip у любого элемента', (await p.evaluate(() => (document.querySelector('.ui-tip') || {}).textContent)) === 'Пробная подсказка');
+  // описание (не кнопка и не значок) — одна плашка ui-common.js (.tip), без второй .ui-tip (замечание автора 14.12.2026)
+  const any = await p.evaluate(() => [...document.querySelectorAll('.tip, .ui-tip')].map(x => x.textContent));
+  ok('data-tip у любого элемента — одна плашка', any.length === 1 && any[0] === 'Пробная подсказка', JSON.stringify(any));
   // подсказка не повторяет надпись (решение автора 14.12.2026)
   const norm = s =>
     (s || '')

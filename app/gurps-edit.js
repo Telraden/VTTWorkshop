@@ -554,6 +554,8 @@ function closeMenu() {
 }
 document.addEventListener('pointerdown', e => MENU && !MENU.contains(e.target) && closeMenu(), true);
 document.addEventListener('scroll', () => closeMenu(), true);
+// Esc закрывает меню записи (и только его: окно или панель под ним остаются)
+document.addEventListener('keydown', e => e.key === 'Escape' && MENU && (closeMenu(), e.stopPropagation()), true);
 // копия записи: свой номер для вложений и магазина (uid важнее id) — иначе содержимое, обвесы и магазин делились бы
 // с оригиналом; заряженное оружие копируется незаряженным: магазин один, он остается у оригинала
 function dupRec(rec) {

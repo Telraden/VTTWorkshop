@@ -3,14 +3,40 @@
 // Как подключить: у элемента data-tip="Текст подсказки" (и aria-label для читалки). Кнопки-значки с title (без подписи или
 // с одним-тремя знаками) переводятся на data-tip сами: title снимается, чтобы не было двух подсказок, имя остается в aria-label.
 // Подсказки вариантов выбора (настройки, qol.js choice) показываются строкой без задержки — это не здесь.
-// Вид — .kb-tip (ux-common.css). Проверка tip1.
+// Чья подсказка (14.12.2026, замечание автора «зачем два при наведении описания?»): у элемента с data-tip одна плашка.
+// Значки и элементы управления (owns: кнопки, ссылки, role=button|img, summary, поля) — здесь, через 2 с; описания
+// (название записи, ячейка, строка) — своя плашка ui-common.js сразу, без этой. В строках записей ([data-grec], [data-gatk])
+// системных title нет: у частей строки title → data-tip (плашка описания), у самой строки title снимается (aria-description).
+// Вид — .kb-tip (ux-common.css). Проверка tip1, dsc1.
 // VTT Workshop © Sardor Isakhodjaev
 import { reg } from './reg.js';
 
 const DELAY = 2000;
 // кнопка-значок: текста нет или он короче 4 знаков («?», «×», «+»)
 const iconOnly = b => (b.textContent || '').trim().length <= 3;
-const SEL = 'button[title], a[title], [role="button"][title]';
+const SEL = 'button[title], a[title], [role="button"][title], [role="img"][title]';
+// элементы, чью подсказку показывает этот модуль (остальные data-tip — своя плашка описания в ui-common.js)
+const OWN = 'button, a, [role="button"], [role="img"], summary, input, select, textarea';
+const owns = el => !!(el && el.matches && el.matches(OWN));
+const ROWS = '[data-grec], [data-gatk]';
+// строки записей: системные title убираются (у частей — в data-tip, у строки — в aria-description)
+function rowTitles(root) {
+  const L = [];
+  if (root.matches && root.matches(`${ROWS}, :is(${ROWS}) [title]`)) L.push(root);
+  if (root.querySelectorAll) L.push(...root.querySelectorAll(`:is(${ROWS})[title], :is(${ROWS}) [title]`));
+  for (const x of L) {
+    const t = (x.getAttribute('title') || '').trim();
+    if (!x.hasAttribute('title')) continue;
+    x.removeAttribute('title');
+    if (!t) continue;
+    if (x.matches(ROWS)) {
+      if (!x.hasAttribute('aria-description')) x.setAttribute('aria-description', t);
+    } else if (!x.dataset.tip) {
+      x.dataset.tip = t;
+      if (owns(x) && !x.hasAttribute('aria-label') && !(x.textContent || '').trim()) x.setAttribute('aria-label', t);
+    }
+  }
+}
 // title → data-tip у кнопок-значков; имя для читалки — та же надпись без сочетания клавиш, если своего нет
 function adopt(root) {
   const L = root.matches && root.matches(SEL) ? [root] : [];
@@ -52,7 +78,10 @@ function show(el) {
   tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))) + 'px';
   tip.style.top = Math.round(y) + 'px';
 }
-const tipOf = t => (t && t.closest ? t.closest('[data-tip]') : null);
+const tipOf = t => {
+  const el = t && t.closest ? t.closest('[data-tip]') : null;
+  return owns(el) ? el : null;
+};
 if (typeof document !== 'undefined') {
   document.addEventListener('mouseover', e => {
     const el = tipOf(e.target);
@@ -86,12 +115,14 @@ if (typeof document !== 'undefined') {
   addEventListener('scroll', hide, true);
   const start = () => {
     adopt(document.body);
+    rowTitles(document.body);
     let t = 0;
     new MutationObserver(R => {
       if (t) return;
       t = setTimeout(() => {
         t = 0;
         adopt(document.body);
+        rowTitles(document.body);
       }, 80);
       // узел подсказки убрали вместе с кнопкой — подсказка тоже уходит
       if (cur && !cur.isConnected) hide();
@@ -101,6 +132,6 @@ if (typeof document !== 'undefined') {
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start);
 }
-const UiTip = { adopt, show, hide, DELAY };
+const UiTip = { adopt, rowTitles, owns, show, hide, DELAY };
 reg({ UiTip: () => UiTip });
 export { UiTip };

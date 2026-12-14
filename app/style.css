@@ -2625,6 +2625,12 @@ main.f-g2 { max-width: 1560px; }
 .g-tr li > span[data-tip] > .g-td[open] { flex: 1 1 100%; margin: 0.1rem 0 0.2rem; order: 9; }
 .g-tr li > span[data-tip] > .g-td[open] > summary::after { content: ' ▴'; }
 .g-tr li > span[data-tip].f-open > small.muted { white-space: normal; overflow: visible; }
+/* краткий текст черты обрезан в разметке на одном числе знаков (sheet-gurps.js SUM_MAX): ширина по тексту, многоточие — страховка */
+/* строка 2 у каждой черты: краткий текст слева, «описание ▾» справа в одной колонке */
+.g-tr li > span[data-tip] > .g-tbr { flex: 0 0 100%; height: 0; }
+.g-tr li > span[data-tip] > small.g-tsum { flex: 1 1 0; max-width: 100%; }
+@media (max-width: 600px) { .g-tr li > span[data-tip] > small.g-tsum { flex-basis: 100%; } }
+.g-tr .g-td > p.g-tfull { white-space: pre-line; }
 .g-tr li { padding: 0.2rem 0; align-items: center; }
 .g-tr li > b { min-width: 2.2em; text-align: right; }
 /* группа черт (раса, свои) сворачивается */

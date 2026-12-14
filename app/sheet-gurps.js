@@ -190,6 +190,19 @@ const GSheet = (() => {
   // текст статьи из книг пользователя — по нажатию на «Описание», не в подсказке
   const bkTip = (k, x) => BookView.tipAttr({ ref: x.reference, en: x.name, ru: G.ruName ? G.ruName(S, k, x) : '', spell: k === 'p' });
   const tipOf = x => [...new Set([x.local_notes, x.notes, x.text, G.descOf(S, x)].filter(Boolean).map(s => G.codesRu(s)))].join('\n\n');
+  // краткий текст в строке черты (заметки сеттинга и свои): одно число знаков для всех строк, обрезка по границе слова
+  // с «…»; полный текст — по кнопке «описание ▾» (замечание автора 14.12.2026). CSS-многоточие — только страховка на узком экране
+  const SUM_MAX = 40;
+  const cutSum = str => {
+    const t = String(str || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= SUM_MAX) return { t, cut: false };
+    let c = t.slice(0, SUM_MAX);
+    const sp = c.lastIndexOf(' ');
+    if (sp > SUM_MAX * 0.6) c = c.slice(0, sp);
+    return { t: c.replace(/[\s,.;:·—–-]+$/, '') + '…', cut: true };
+  };
+  const sumNorm = x => String(x || '').replace(/\s+/g, ' ').trim();
+  reg({ GurpsSheetCut: () => SUM_MAX });
   const line = (id, cls = '') => `<span class="ffl ${cls}" data-ff="t" data-fn="${id}" data-fv=""></span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
     S = sys;
@@ -1048,8 +1061,13 @@ const GSheet = (() => {
         lvd = t.can_level || t.points_per_level,
         // черта шаблона расы или класса сеттинга: не убирается, уровень — не ниже выданного шаблоном (решение автора 12.12.2026)
         fix = tplFixed(t),
-        low = fix && G.lv(t) <= tplFloor(t);
-      return HTM`<li data-grec="t|${i}" title="Правая кнопка — описание, модификаторы, имя, порядок">${
+        low = fix && G.lv(t) <= tplFloor(t),
+        // заметки сеттинга и свои — одним кратким текстом; описание библиотеки и статья книги — в «описание ▾»
+        full = [t.notes, t.local_notes].filter(Boolean).join(' · '),
+        sum = cutSum(full),
+        dsc = G.descOf(S, t),
+        refs = BookView.refsOf(t.reference).length;
+      return HTM`<li data-grec="t|${i}">${
         ED()
           ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" title="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" title="Ниже">▼</button></span>`
           : ''
@@ -1070,19 +1088,19 @@ const GSheet = (() => {
                 .join(', ')}</small>`
             : ''
         }\
-        ${t.notes ? `<small class="muted"> · ${esc(t.notes)}</small>` : ''}${
-          t.local_notes
-            ? `<small class="muted g-tn" title="${esc(t.local_notes)}"> · ${esc(String(t.local_notes).slice(0, 90))}${String(t.local_notes).length > 90 ? '…' : ''}</small>`
-            : ''
+        ${sum.t || dsc || refs ? '<i class="g-tbr" aria-hidden="true"></i>' : ''}${
+          sum.t ? `<small class="muted g-tsum"${sum.cut ? ' data-cut="1"' : ''}> · ${esc(sum.t)}</small>` : ''
         }\
         ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="gtgl">` : ''}${
-          G.descOf(S, t) || BookView.refsOf(t.reference).length
-            ? `<details class="g-td"><summary>описание</summary>${BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, G.descOf(S, t) ? `<p>${esc(G.descOf(S, t))}</p>` : '')}</details>`
+          sum.cut || dsc || refs
+            ? `<details class="g-td"><summary>описание</summary>${sum.cut && sumNorm(full) !== sumNorm(dsc) ? `<p class="g-tfull">${esc(full)}</p>` : ''}${
+                dsc || refs ? BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, dsc ? `<p>${esc(dsc)}</p>` : '') : ''
+              }</details>`
             : ''
         }</span>\
         <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b>${
           fix
-            ? `<span class="ib g-lock" role="img" aria-label="${LOCK_T}" title="${LOCK_T}">${LOCK_SVG}</span>`
+            ? `<i class="ib g-lock" role="img" aria-label="${LOCK_T}" data-tip="${LOCK_T}">${LOCK_SVG}</i>`
             : `<button type="button" class="ib x g-del" data-gedel="traits|${i}" title="Убрать черту">×</button>`
         }</li>`;
     };
