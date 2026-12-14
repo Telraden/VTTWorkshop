@@ -206,6 +206,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
 
     // настройки: раздел «Книги GURPS»
     await p.evaluate(() => VTT.go('about'));
+    await p.waitForTimeout(300);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
     await wait(800);
     const T = await p.evaluate(() => {
       const box = document.querySelector('#booksSet');

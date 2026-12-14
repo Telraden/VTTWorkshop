@@ -12,6 +12,8 @@ const { elLaunch } = require('./el-launch');
     await Books.load();
   }, pdf);
   await p.evaluate(() => VTT.go('about'));
+  await p.waitForTimeout(300);
+  await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
   await p.waitForTimeout(1500);
   const box = p.locator('#booksSet');
   await box.scrollIntoViewIfNeeded();

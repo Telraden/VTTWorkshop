@@ -1,0 +1,272 @@
+import { G$, reg } from './reg.js';
+import { esc } from './util.js';
+// Экран «Настройки» в новом интерфейсе: группы слева (на узком экране — строкой сверху), внутри группы — сворачиваемые блоки,
+// поиск по всем группам. Разметку блоков рисуют прежние места (settings.js, qol.js, books.js, updates.js): здесь готовая
+// страница только раскладывается по группам — поля, их обработчики и подгружаемые разделы остаются те же.
+// В «Старом интерфейсе» страница прежняя (решение автора 14.12.2026). Список «блок → группа» — notes/menu-witcher/settings-map.md.
+// VTT Workshop © Sardor Isakhodjaev
+
+const GROUPS = [
+  ['look', 'Вид'],
+  ['sound', 'Звук'],
+  ['sheet', 'Листы и броски'],
+  ['table', 'Стол'],
+  ['data', 'Данные'],
+  ['help', 'Помощь'],
+  ['about', 'О программе'],
+];
+// блок (по заголовку h2/h3 или id раздела) → группа, название, открыт по умолчанию; порядок — порядок в группе
+const MAP = [
+  ['Оформление', 'look', 'Вид меню и оформление', 1],
+  ['Интерфейс', 'look', 'Тема', 1],
+  ['Масштаб и размер текста', 'look', 'Масштаб и размер текста', 1],
+  ['Шрифты приложения', 'look', 'Шрифты', 1],
+  ['Раскраска интерфейса', 'look', 'Раскраска интерфейса', 1],
+  ['Свои цвета интерфейса', 'look', 'Свои цвета интерфейса', 0],
+  ['Вид и вкладки', 'look', 'Компактный вид и вкладки персонажа', 0],
+  ['Иконки', 'look', 'Иконки', 0],
+  ['Доступность', 'look', 'Доступность', 0],
+  ['Звук', 'sound', 'Громкость', 1],
+  ['Какие звуки приложения играют', 'sound', 'Какие звуки играют', 0],
+  ['Броски', 'sheet', 'Броски', 1],
+  ['Правила', 'sheet', 'Правила', 1],
+  ['Автоматика', 'sheet', 'Автоматика: ресурсы класса и отдых', 1],
+  ['booksSet', 'sheet', 'Книги GURPS', 0],
+  ['Случайные имена', 'sheet', 'Случайные имена', 0],
+  ['Ход в бою', 'table', 'Ход в бою', 1],
+  ['Вкладки', 'table', 'Вкладки в фоне', 1],
+  ['saveDirs', 'data', 'Сохранения на компьютер', 1],
+  ['Автокопии', 'data', 'Автокопии', 1],
+  ['dataDir', 'data', 'Папка данных', 1],
+  ['Знакомство', 'help', 'Знакомство', 1],
+  ['Горячие клавиши', 'help', 'Горячие клавиши', 1],
+  ['app', 'about', 'Версия и права', 1],
+  ['updBox', 'about', 'Обновления', 1],
+];
+// разделы, которые перерисовываются сами (подгрузка): переносятся целиком, их заголовок прячется стилем
+const WHOLE = ['saveDirs', 'booksSet', 'updBox'];
+// пустые заголовки-обертки (только название раздела): содержимого нет
+const SKIP = ['Удобства'];
+
+const rd = (k, d) => {
+  try {
+    const v = localStorage.getItem(k);
+    return v == null ? d : JSON.parse(v);
+  } catch (e) {
+    return d;
+  }
+};
+const wr = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {
+    /* нет хранилища: выбор живет до перезапуска */
+  }
+};
+const KG = 'vtt:setGroup',
+  KO = 'vtt:setOpen';
+const norm = s =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е');
+const groupNow = () => {
+  const g = rd(KG, 'look');
+  return GROUPS.some(x => x[0] === g) ? g : 'look';
+};
+
+// разбор готовой страницы на блоки: [{ key, nodes }]
+function chunks(v) {
+  const out = [];
+  for (const sec of [...v.children]) {
+    if (sec.tagName !== 'SECTION') continue;
+    if (WHOLE.includes(sec.id)) {
+      out.push({ key: sec.id, nodes: [sec] });
+      continue;
+    }
+    const app = sec.classList.contains('about');
+    let cur = null;
+    for (const n of [...sec.childNodes]) {
+      if (n.nodeType === 1 && (n.tagName === 'H2' || n.tagName === 'H3')) {
+        cur = { key: app ? 'app' : n.textContent.trim(), nodes: [] };
+        out.push(cur);
+        continue;
+      }
+      if (!cur) continue;
+      // «Где хранятся данные» из «О программе» — в группу «Данные»
+      if (app && n.nodeType === 1 && n.querySelector && n.querySelector('#dd')) {
+        out.push({ key: 'dataDir', nodes: [n] });
+        continue;
+      }
+      cur.nodes.push(n);
+    }
+  }
+  return out.filter(c => !SKIP.includes(c.key) && c.nodes.some(n => n.nodeType === 1 || n.textContent.trim()));
+}
+
+function layout(v) {
+  if (G$.Qol && G$.Qol.get('oldUi')) return;
+  const C = chunks(v),
+    open = rd(KO, {}),
+    by = {};
+  for (const c of C) (by[c.key] = by[c.key] || []).push(c);
+  const g0 = groupNow();
+  const wrap = document.createElement('div');
+  wrap.className = 'set-wrap';
+  wrap.innerHTML = `<nav class="set-nav" aria-label="Группы настроек"><label class="set-q"><span class="sr">Поиск по настройкам</span><input type="search" data-setq="1" placeholder="Поиск по настройкам" autocomplete="off" spellcheck="false"></label><div class="set-tabs" role="tablist" aria-orientation="vertical">${GROUPS.map(
+    ([k, n]) =>
+      `<button type="button" role="tab" class="set-tab${k === g0 ? ' on' : ''}" id="setT-${k}" data-setg="${k}" aria-controls="setP-${k}" aria-selected="${k === g0}" tabindex="${k === g0 ? 0 : -1}">${esc(n)}</button>`
+  ).join('')}</div></nav><div class="set-panels">${GROUPS.map(
+    ([k]) =>
+      `<div class="set-panel" role="tabpanel" id="setP-${k}" data-setp="${k}" aria-labelledby="setT-${k}"${k === g0 ? '' : ' hidden'}></div>`
+  ).join('')}<p class="muted set-none" hidden>Ничего не найдено. Попробуй другое слово.</p></div>`;
+  const used = new Set();
+  const add = (key, g, title, def) => {
+    const L = by[key];
+    if (!L) return;
+    used.add(key);
+    const d = document.createElement('details');
+    d.className = 'set-d';
+    d.dataset.setk = key;
+    d.open = key in open ? !!open[key] : !!def;
+    d.innerHTML = `<summary><h3>${esc(title)}</h3></summary><div class="set-b"></div>`;
+    const b = d.querySelector('.set-b');
+    for (const c of L) for (const n of c.nodes) b.append(n);
+    wrap.querySelector(`[data-setp="${g}"]`).append(d);
+  };
+  for (const [key, g, title, def] of MAP) add(key, g, title, def);
+  // блок без места в списке (новый раздел настроек) не теряется: в «Вид» под своим заголовком, с отметкой для проверки
+  for (const c of C)
+    if (!used.has(c.key)) {
+      add(c.key, 'look', c.key, 1);
+      const d = wrap.querySelector(`[data-setk="${CSS.escape(c.key)}"]`);
+      if (d) d.dataset.unmapped = '1';
+    }
+  // пустые группы (например, без подгружаемых разделов) не показываются
+  for (const [k] of GROUPS) if (!wrap.querySelector(`[data-setp="${k}"] .set-d`)) wrap.querySelector(`#setT-${k}`).hidden = true;
+  v.textContent = '';
+  v.append(wrap);
+  if (allOn) revealAll();
+  G$.MainMenu && G$.MainMenu.barSync && G$.MainMenu.barSync();
+}
+
+function show(g) {
+  const w = document.querySelector('.set-wrap');
+  if (!w || !GROUPS.some(x => x[0] === g)) return;
+  wr(KG, g);
+  const q = w.querySelector('[data-setq]');
+  if (q && q.value) {
+    q.value = '';
+    filter(w, '');
+  }
+  for (const t of w.querySelectorAll('[data-setg]')) {
+    const on = t.dataset.setg === g;
+    t.classList.toggle('on', on);
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+  }
+  for (const p of w.querySelectorAll('[data-setp]')) p.hidden = p.dataset.setp !== g;
+  G$.MainMenu && G$.MainMenu.barSync && G$.MainMenu.barSync();
+}
+
+// поиск: по заголовкам блоков и подписям полей во всех группах; найденные блоки раскрываются
+function filter(w, q) {
+  const s = norm(q.trim());
+  const P = [...w.querySelectorAll('[data-setp]')];
+  if (!s) {
+    const g = groupNow();
+    for (const p of P) p.hidden = p.dataset.setp !== g;
+    for (const d of w.querySelectorAll('.set-d')) {
+      d.hidden = false;
+      if (d.dataset.qopen) {
+        d.open = false;
+        delete d.dataset.qopen;
+      }
+    }
+    w.querySelector('.set-none').hidden = true;
+    w.classList.remove('set-search');
+    return;
+  }
+  w.classList.add('set-search');
+  let any = false;
+  for (const p of P) {
+    let hit = false;
+    for (const d of p.querySelectorAll('.set-d')) {
+      const txt = norm(
+        d.querySelector('summary').textContent +
+          ' ' +
+          [...d.querySelectorAll('label, .chk span, h3, h4, button, option, dt, dd')]
+            .map(x => x.textContent + ' ' + (x.title || ''))
+            .join(' ')
+      );
+      const ok = txt.includes(s);
+      d.hidden = !ok;
+      if (ok && !d.open) {
+        d.open = true;
+        d.dataset.qopen = '1';
+      }
+      hit = hit || ok;
+    }
+    p.hidden = !hit;
+    any = any || hit;
+  }
+  w.querySelector('.set-none').hidden = any;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.set-tabs [data-setg]');
+    if (t) show(t.dataset.setg);
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (!t || !t.closest || !t.closest('.set-tabs')) return;
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const L = [...t.closest('.set-tabs').querySelectorAll('[data-setg]:not([hidden])')],
+      n = L[(L.indexOf(t) + d + L.length) % L.length];
+    if (n) {
+      show(n.dataset.setg);
+      n.focus();
+    }
+  });
+  document.addEventListener('input', e => {
+    const q = e.target.closest && e.target.closest('[data-setq]');
+    if (q) filter(q.closest('.set-wrap'), q.value);
+  });
+  // раскрытие блока запоминается — только по щелчку или Enter на заголовке (раскрытые поиском и при отрисовке — нет)
+  document.addEventListener('click', e => {
+    const sm = e.target.closest && e.target.closest('.set-d > summary');
+    if (!sm || sm.closest('.set-search')) return;
+    const d = sm.parentElement;
+    setTimeout(() => {
+      const o = rd(KO, {});
+      o[d.dataset.setk] = d.open;
+      wr(KO, o);
+    }, 0);
+  });
+}
+// все группы и блоки сразу (для проверок и переходов к полю по id); выбор группы и раскрытие при этом не запоминаются
+// после перерисовки страницы (смена раскраски и т. п.) режим «все сразу» сохраняется
+let allOn = false;
+function revealAll() {
+  allOn = true;
+  const w = document.querySelector('.set-wrap');
+  if (!w) return;
+  w.classList.add('set-search');
+  for (const p of w.querySelectorAll('[data-setp]')) p.hidden = false;
+  for (const d of w.querySelectorAll('.set-d'))
+    if (!d.open) {
+      d.open = true;
+      d.dataset.qopen = '1';
+    }
+}
+const SetUi = {
+  layout,
+  show,
+  revealAll,
+  groups: () => GROUPS.filter(([k]) => !document.querySelector(`#setT-${k}[hidden]`)),
+  cur: groupNow,
+};
+reg({ SetUi: () => SetUi });
+export { SetUi };

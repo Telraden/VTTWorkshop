@@ -160,6 +160,8 @@ const { chromium } = require('playwright');
   ok('щелчок по карточке ставит схему', (await p.evaluate(() => VTT.state.char.theme)) === pick, pick);
   // настройки: раскраска интерфейса — карточками с превью (та же карточка, что у схем листа)
   await p.evaluate(() => VTT.go('about'));
+  await p.waitForTimeout(300);
+  await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
   await p.waitForTimeout(800);
   const uc = await p.$$eval('.ui-cards [data-uipreset]', x =>
     x.map(y => [

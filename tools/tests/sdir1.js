@@ -51,6 +51,8 @@ const { chromium } = require('playwright');
   ok('папка персонажа на столе — подпапка', d.sub.join('/') === 'Персонажи игроков/Таверна', d.sub.join('/'));
   // настройки: раздел есть (в браузере — пояснение, что только в приложении)
   await p.evaluate(() => VTT.go('about'));
+  await p.waitForTimeout(300);
+  await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
   await p.waitForTimeout(800);
   ok('в настройках раздел «Сохранения на компьютер»', !!(await p.$('#saveDirs h2')));
   ok('без ошибок на странице', !errs.length, errs.slice(0, 5).join(' | '));

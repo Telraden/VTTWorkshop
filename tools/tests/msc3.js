@@ -54,6 +54,8 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
 
     // ---------- свой цвет фона ----------
     await p.evaluate(() => VTT.go('about'));
+    await p.waitForTimeout(400);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
     await p.waitForSelector('input[data-uic="bg"]');
     const before = await p.$eval('.top', e => getComputedStyle(e).backgroundColor);
     await p.$eval('input[data-uic="bg"]', e => {

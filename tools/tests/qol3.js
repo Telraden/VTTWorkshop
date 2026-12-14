@@ -207,8 +207,9 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     // стили в настройках
     await p.evaluate(() => go('about'));
     await wait(700);
-    ok('настройки: раздел «Удобства»', await p.$('#qolSet'));
-    await p.click('#qolSet [data-qol="names"]');
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
+    ok('настройки: раздел «Удобства»', await p.$('[data-qset="scale"]'));
+    await p.click('#view [data-qol="names"]');
     await wait(300);
     await p.fill('.ng-s textarea[data-ngf="a"]', 'Зю Жа');
     await p.fill('.ng-s textarea[data-ngf="b"]', '');
@@ -227,7 +228,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     // ---------- 13. масштаб и размер текста ----------
     const setRange = (k, v) =>
       p.$eval(
-        `#qolSet [data-qset="${k}"]`,
+        `#view [data-qset="${k}"]`,
         (el, v) => {
           el.value = v;
           el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -240,7 +241,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('масштаб: 120% применен (в браузере — CSS zoom)', (await p.evaluate(() => document.documentElement.style.zoom)) === '1.2');
     ok(
       'масштаб: подсказка про Ctrl+колесо и Ctrl+0',
-      /Ctrl\+колесо/.test(await p.$eval('#qolSet', x => x.textContent)) && /Ctrl\+0/.test(await p.$eval('#qolSet', x => x.textContent))
+      /Ctrl\+колесо/.test(await p.$eval('#view', x => x.textContent)) && /Ctrl\+0/.test(await p.$eval('#view', x => x.textContent))
     );
     await p.reload();
     await wait(1500);
@@ -252,6 +253,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await wait(300);
     ok('масштаб: 100% возвращает обычный размер', (await p.evaluate(() => document.documentElement.style.zoom)) === '');
     await p.evaluate(() => go('about'));
+    await wait(500);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
     await wait(700);
     await setRange('sheetText', 130);
     await wait(300);
@@ -313,6 +316,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('контраст подписей на темах по умолчанию не ниже 4,5:1', /контраст: OK/.test(cOut), cOut.split('\n').pop());
     // ---------- 10. автокопии ----------
     await p.evaluate(() => go('about'));
+    await wait(500);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
     await wait(800);
     ok('автокопии: пустой список с подсказкой', /Копий пока нет/.test(await p.$eval('#qolBak', x => x.textContent)));
     await p.click('[data-qol="bakNow"]');
@@ -471,6 +476,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     );
     await closeMdl();
     await p.evaluate(() => go('about'));
+    await wait(500);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
     await wait(900);
     ok(
       'пример: кнопка в настройках стала «Удалить пробную кампанию»',
@@ -501,10 +508,12 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     ok('390 px: шпаргалка помещается по ширине', cs.width <= 390 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 392);
     await closeMdl();
     await p.evaluate(() => go('about'));
+    await wait(500);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll());
     await wait(700);
     ok('390 px: настройки удобств без горизонтальной прокрутки', (await p.evaluate(() => document.documentElement.scrollWidth)) <= 392);
   } catch (e) {
-    ok('сценарий дошел до конца', false, e.message.split('\n')[0]);
+    ok('сценарий дошел до конца', false, e.message.split('\n').slice(0, 14).join(' / '));
   }
   ok('нет ошибок в консоли', !errs.length, errs.slice(0, 4).join(' | '));
   const bad = res.filter(r => !r.ok);

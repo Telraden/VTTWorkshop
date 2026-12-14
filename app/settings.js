@@ -25,6 +25,7 @@ import {
 } from './util.js';
 import { ICO_LIB, Icons } from './icons.js';
 import { Books } from './books.js';
+import { SetUi } from './settings-ui.js';
 // Экран «Настройки»: тема и цвета интерфейса, шрифты, вид (плотность, вкладки), значки, броски, горячие клавиши, папка данных.
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 function about(v) {
@@ -309,6 +310,8 @@ function about(v) {
     if (b.dataset.opendata) api.openData();
     if (b.dataset.upd && G$.Updates && G$.Updates.onClick(b)) return;
   };
+  // новый интерфейс: группы слева, сворачиваемые блоки, поиск (settings-ui.js); «Старый интерфейс» — прежняя лента
+  SetUi.layout(v);
 }
 let UI_THEMES = [];
 const HOTKEYS = [

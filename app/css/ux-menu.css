@@ -899,3 +899,133 @@ body.ui-bar .top > .brand {
   border-color: var(--mnu-ac);
   color: var(--mnu-on);
 }
+/* ---------- «Настройки» в новом интерфейсе (settings-ui.js): группы слева, блоки сворачиваются, поиск ---------- */
+.set-wrap {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.set-nav {
+  position: sticky;
+  top: calc(var(--top-h, 0px) + 0.6rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.set-q input {
+  width: 100%;
+  min-height: 34px;
+}
+.set-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.set-tab {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--mu);
+  font: 600 13.5px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.set-tab:hover {
+  color: var(--tx);
+  border-color: var(--ln2);
+}
+.set-tab.on {
+  background: var(--mnu-ac);
+  border-color: var(--mnu-ac);
+  color: var(--mnu-on);
+}
+.set-tab[hidden] {
+  display: none;
+}
+.set-tab:focus-visible {
+  outline: 2px solid var(--mnu-acs);
+  outline-offset: 1px;
+}
+.set-panels {
+  min-width: 0;
+}
+.set-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.set-panel[hidden],
+.set-d[hidden] {
+  display: none;
+}
+.set-d {
+  border: 1px solid var(--ln2);
+  border-radius: var(--r-md, 8px);
+  background: color-mix(in srgb, var(--pan) 82%, transparent);
+}
+.set-d > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.set-d > summary::-webkit-details-marker {
+  display: none;
+}
+.set-d > summary::before {
+  content: '▸';
+  color: var(--mu);
+  transition: transform 0.15s;
+}
+.set-d[open] > summary::before {
+  transform: rotate(90deg);
+}
+.set-d > summary h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.set-b {
+  padding: 0 1rem 1rem;
+}
+.set-b > :first-child {
+  margin-top: 0;
+}
+/* разделы, которые перерисовываются сами: свой заголовок — уже в строке блока, рамка — у блока */
+.set-b > section.blk {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.set-b > section.blk > h2:first-child {
+  display: none;
+}
+.set-none {
+  padding: 1rem;
+}
+@media (max-width: 700px) {
+  .set-wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .set-nav {
+    position: static;
+  }
+  .set-tabs {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .set-tab {
+    flex: none;
+  }
+}
