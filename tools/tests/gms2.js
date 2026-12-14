@@ -51,6 +51,33 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     // окно под шапкой, без наложения
     const geo = await p.evaluate(() => [document.querySelector('.top').getBoundingClientRect().bottom, document.querySelector('#gmscreen').getBoundingClientRect().top]);
     ok('экран не заходит под шапку', geo[1] >= geo[0] - 1, geo.join());
+    // окно экрана — общий механизм плавающих окон: тащится за верхнюю строку, место помнится
+    ok('окно на общем механизме окон (win-float)', await p.evaluate(() => VTT.WinFloat.of(document.querySelector('#gmscreen')) === 'gmscreen'));
+    {
+      // по умолчанию окно почти во весь экран: сначала уже за левый край, потом сдвинуть
+      const bA = await (await p.$('#gmscreen')).boundingBox();
+      await p.mouse.move(bA.x + 3, bA.y + bA.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(bA.x + 303, bA.y + bA.height / 2, { steps: 8 });
+      await p.mouse.up();
+      await W(300);
+      const b0 = await (await p.$('#gmscreen')).boundingBox(),
+        h0 = await (await p.$('#gmscreen .gms-top h2')).boundingBox();
+      ok('окно сужается за край', Math.abs(b0.width - (bA.width - 300)) < 4, JSON.stringify([bA.width, b0.width]));
+      await p.mouse.move(h0.x + 30, h0.y + h0.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(h0.x - 30, h0.y + h0.height / 2 + 40, { steps: 8 });
+      await p.mouse.up();
+      await W(300);
+      const b1 = await (await p.$('#gmscreen')).boundingBox();
+      ok('окно тащится за верхнюю строку', Math.abs(b1.x - b0.x + 60) < 4 && b1.y >= b0.y, JSON.stringify([b0.x, b0.y, b1.x, b1.y]));
+      await p.keyboard.press('Control+g');
+      await W(200);
+      await p.keyboard.press('Control+g');
+      await W(900);
+      const b2 = await (await p.$('#gmscreen')).boundingBox();
+      ok('место окна помнится', Math.abs(b2.x - b1.x) < 2 && Math.abs(b2.y - b1.y) < 2, JSON.stringify([b2.x, b2.y]));
+    }
     ok('панель «Сессия»: заметки сессии (перенесены), личные, генератор', (await kinds()) === 'snote,own,gen', await kinds());
     const moved = await p.evaluate(id => {
       const n = (VTT.Lore.book(id).chron.notes || []).find(x => x.gms === 'sess');

@@ -1,22 +1,28 @@
 /* VTT Workshop © Sardor Isakhodjaev.
    Экран ведущего (gmscreen.js) и сетка карточек (card-grid.js): панели закладками, карточки сворачиваются,
    перетаскиваются за заголовок, тянутся за правый нижний угол. Цвета и скругления — из переменных вида оформления
-   (assets/tokens/look.css: Кованый, Строгий, Мягкий), без своих цветов. Окно стоит под шапкой (top ставит gmscreen.js). */
+   (assets/tokens/look.css: Кованый, Строгий, Мягкий), без своих цветов. Окно — плавающее (win-float.js: перетаскивание за верхнюю строку, размер за края и уголок, место у каждой кампании);
+   здесь только место по умолчанию — почти весь экран под шапкой, на узком экране — весь. */
 
 .gms {
   position: fixed;
-  top: var(--top-h, 52px);
-  left: 0;
-  right: 0;
-  bottom: 0;
+  /* размер задан шириной и высотой (не right/bottom): плавающее окно двигает только left/top */
+  top: calc(var(--top-h, 52px) + 10px);
+  left: 16px;
+  width: calc(100vw - 32px);
+  height: calc(100vh - var(--top-h, 52px) - 22px);
   z-index: 45;
   background: var(--c-bg, var(--bg));
+  border: 1px solid var(--ln-box, var(--ln));
+  border-radius: var(--lk-r-dlg, var(--r-lg, 10px));
+  box-shadow: var(--lk-sh-pop, 0 12px 32px rgba(0, 0, 0, 0.38));
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .gms-top {
   position: relative;
+  cursor: move;
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -295,6 +301,13 @@
 }
 
 @media (max-width: 700px) {
+  .gms {
+    top: var(--top-h, 52px);
+    left: 0;
+    width: 100vw;
+    height: calc(100vh - var(--top-h, 52px));
+    border-radius: 0;
+  }
   .gms-top {
     padding: 0.55rem 0.6rem 0.4rem;
   }

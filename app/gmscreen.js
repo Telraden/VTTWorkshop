@@ -13,6 +13,7 @@ import { Bst } from './bestiary-net.js';
 import { Cheat } from './cheat.js';
 import { RTables } from './rtables.js';
 import { CardGrid } from './card-grid.js';
+import { WinFloat } from './win-float.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GmScreen: () => GmScreen });
 // Экран ведущего (Ctrl+G или кнопка в шапке). Панели: Сессия, Отряд, Бой, Звук, Справка, Заготовки; в каждой — карточки,
@@ -35,6 +36,9 @@ if (!document.querySelector('link[href="css/gmscreen.css"]')) {
   if (look) look.before(l);
   else document.head.appendChild(l);
 }
+// окно экрана — общий механизм плавающих окон (win-float.js): тащится за верхнюю строку, тянется за края и уголок, не заходит под
+// шапку; место и размер помнятся у каждой кампании, двойной щелчок по верхней строке — как было
+WinFloat.register({ name: 'gmscreen', sel: '#gmscreen', head: '.gms-top', key: 'gmscreen', camp: true, min: [360, 320] });
 const GmScreen = (() => {
   const PLAYER = /[?&]player=/.test(location.search);
   const PANELS = [
@@ -600,7 +604,6 @@ const GmScreen = (() => {
       },
     });
     cards.forEach(c => (gridApply(c), mount(c)));
-    fitTop();
   }
   const cardOf = t => {
     const s = t.closest('[data-cid]');
@@ -765,13 +768,6 @@ const GmScreen = (() => {
     if (e.key === 'Escape' || e.key === 'Tab' || e.ctrlKey || e.metaKey) return;
     e.stopPropagation();
   }
-  // окно под шапкой приложения: место по ее настоящей высоте (полоса разделов меню бывает в две строки)
-  function fitTop() {
-    if (!el) return;
-    const t = $('.top'),
-      r = t ? t.getBoundingClientRect() : null;
-    el.style.top = r && r.bottom > 0 ? Math.ceil(r.bottom) + 'px' : '0px';
-  }
   // открытие идет с ожиданиями: второй Ctrl+G за это время не должен создать второй экран
   let opening = false;
   async function open() {
@@ -791,11 +787,9 @@ const GmScreen = (() => {
     el.addEventListener('keydown', onKey);
     document.body.appendChild(el);
     draw();
-    addEventListener('resize', fitTop);
     // стол открыли или сменили кампанию стола, пока экран открыт: экран идет за ним
     watchT = setInterval(() => {
       if (!el) return;
-      fitTop();
       const s = srcCamp();
       if (s && s.id !== camp && !opening) switchCamp(camps().some(b => b.id === s.id) ? s.id : '');
     }, 1000);
@@ -809,7 +803,6 @@ const GmScreen = (() => {
     if (loreT) (clearTimeout(loreT), (loreT = 0), Lore.save());
     api.kvSet(keyOf(camp), L);
     clearInterval(watchT);
-    removeEventListener('resize', fitTop);
     el.remove();
     el = null;
     grid = null;
