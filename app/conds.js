@@ -580,18 +580,38 @@ const Conds = (() => {
   ].map(x => x.slice());
   const mk = a => a.map(([id, name, sym, color, max, desc, fx]) => ({ id, name, sym, color, max, desc, fx }));
   const BY = { dnd2024: mk(DND), gurps4: mk(GURPS), pf2e: mk(PF) };
+  // общие состояния, которых нет в списке выбора системы (14.12.2026, замечание автора): в GURPS и АвПП «Ранен»,
+  // «Регенерация» и «Быстрое лечение» — не состояния книги (Регенерация и Быстрое заживление там — черты), «Оглушен»
+  // и «Ослеплен» — повтор своих stun и blind; «Быстрое лечение» (fast healing) есть только в PF2e.
+  // Общий «Без сознания» (down) и любое общее с тем же названием, что у своего, — в список не идут (был дубль).
+  // Словарь def() помнит все общие: у кого такое уже стоит, видит значок и название и может снять.
+  const GEN_OFF = {
+    gurps4: ['wounded', 'regen', 'fheal', 'stunned', 'blinded'],
+    dnd2024: ['fheal'],
+  };
   // список и словарь состояний считаются один раз на систему: def() зовется для каждого значка каждого токена в каждом кадре
   const LC = new Map();
   const cache = eng => {
     let c = LC.get(eng);
     if (!c) {
       const own = BY[eng] || [],
-        L = [...own, ...mk(GEN).filter(g => !own.some(x => x.id === g.id))];
-      LC.set(eng, (c = { L, by: new Map(L.map(x => [x.id, x])) }));
+        off = new Set(GEN_OFF[eng] || []),
+        gen = mk(GEN).filter(g => !own.some(x => x.id === g.id)),
+        // старое общее «Без сознания» (down) у системы со своим unconscious показывается своим (название, значок, описание)
+        un = own.find(x => x.id === 'unconscious'),
+        L = [...own, ...gen.filter(g => !(g.id === 'down' && un) && !off.has(g.id) && !own.some(x => x.name === g.name))],
+        old = gen.map(g => (g.id === 'down' && un ? { ...un, id: 'down' } : g));
+      LC.set(eng, (c = { L, by: new Map([...old, ...L].map(x => [x.id, x])) }));
     }
     return c;
   };
   const list = eng => cache(eng).L;
+  // список выбора и то, что уже стоит у носителя h, но в списке системы больше нет (чтобы снять)
+  const listWith = (eng, h) => {
+    const L = list(eng),
+      ex = get(h).filter(c => !L.some(x => x.id === c.id));
+    return ex.length ? [...L, ...ex.map(c => def(eng, c.id))] : L;
+  };
   const def = (eng, id) => cache(eng).by.get(id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
   const get = h => (h && (h.conds = h.conds || [])) || [];
   // приостановленное состояние (off) не действует, но остается со своим сроком и ступенью
@@ -1168,6 +1188,7 @@ const Conds = (() => {
   const eng = sysId => (!sysId ? '' : BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId);
   return {
     list,
+    listWith,
     def,
     get,
     has,
