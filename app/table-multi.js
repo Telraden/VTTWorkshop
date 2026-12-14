@@ -5,6 +5,7 @@ import { Conds } from './conds.js';
 import { combatSide, charSide } from './token-side.js';
 import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
+import { TableStore } from './table-store.js';
 // Стол: несколько выбранных токенов (рамка мышью, Shift+щелчок) и действия над группой; статисты — сразу несколько,
 // значения по умолчанию сцены, заготовки статистов; цели атаки по клавише T; «Повержен автоматически».
 // T — доступ к состоянию и функциям стола.
@@ -87,23 +88,26 @@ function makeMulti(T) {
     'pfweak',
     'pfres',
   ];
+  // заготовки врагов — свои у каждой кампании (table-store.js): список открытой кампании стола
   TS.mooks = TS.mooks || [];
-  if (typeof api !== 'undefined' && api.kvGet)
-    api
-      .kvGet('tableMooks', [])
+  let mCamp = null;
+  const campNow = () => (TS.store && TS.store.camp) || '';
+  const mookSave = () => TableStore.mooksSet(mCamp === null ? campNow() : mCamp, TS.mooks);
+  // заготовки поменялись снаружи (конструктор врагов) или открыта другая кампания: перечитать
+  const reloadMooks = () => {
+    const c = (mCamp = campNow());
+    return TableStore.mooksGet(c)
       .then(v => {
-        TS.mooks = Array.isArray(v) ? v : [];
+        if (c !== mCamp) return;
+        TS.mooks = v;
         if (TS.root && TS.root.isConnected && !TS.player) T.panel();
       })
       .catch(() => {});
-  const mookSave = () => api.kvSet && api.kvSet('tableMooks', TS.mooks);
-  // заготовки поменялись снаружи (конструктор врагов): перечитать
-  const reloadMooks = () =>
-    api.kvGet &&
-    api.kvGet('tableMooks', []).then(v => {
-      TS.mooks = Array.isArray(v) ? v : [];
-      if (TS.root && TS.root.isConnected && !TS.player) T.panel();
-    });
+  };
+  // стол открыт или сменилась кампания (TableStore.switchCamp)
+  document.addEventListener('table-camp', () => {
+    if (!TS.netp && !TS.player && campNow() !== mCamp) reloadMooks();
+  });
   function saveMook(t) {
     if (!t || t.charId || t.party) return toast('Заготовкой сохраняется статист', 'bad');
     const tok = {};

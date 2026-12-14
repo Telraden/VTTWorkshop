@@ -1168,3 +1168,9 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
   background: var(--c-panel-2);
   display: block;
 }
+.tcp .mdl-b h4 {
+  margin: 0.6rem 0 0;
+}
+.tcp-mrow {
+  grid-template-columns: auto 1fr;
+}

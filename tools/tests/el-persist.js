@@ -278,12 +278,31 @@ const ok = (name, cond, info = '') => {
     JSON.stringify({ stop: !!stop, on: hs.host.on, view: await p.evaluate(() => VTT.state.view) })
   );
   await check('«Закончить игру»');
-  // 7) закрытие приложения сразу после правки и запуск
+  // 7) закрытие приложения сразу после правки и запуск; заготовка врага кампании (свои у каждой кампании) тоже остается
+  await p.evaluate(async () => {
+    const T = VTT.Table._dbg().ts;
+    T.mooks = [...(T.mooks || []), { id: 'mk-persist', name: 'Заготовка проверки', tok: { name: 'Заготовка проверки' } }];
+    await VTT.TableStore.mooksSet(T.store.camp || '', T.mooks);
+  });
   expectEdit(await lastEdit());
   await app.close();
   [app, p] = await launch();
   await openTable(null);
   await check('закрытие приложения и запуск (стол без указания кампании)', false);
+  await W(800);
+  const mk = await p.evaluate(async () => {
+    const T = VTT.Table._dbg().ts;
+    return {
+      ts: (T.mooks || []).map(m => m.id),
+      disk: (await VTT.TableStore.mooksGet(T.store.camp || '')).map(m => m.id),
+      none: (await VTT.TableStore.mooksGet('')).map(m => m.id),
+    };
+  });
+  ok(
+    'заготовка врага кампании после перезапуска на месте и только в своей кампании',
+    mk.ts.includes('mk-persist') && mk.disk.includes('mk-persist') && !mk.none.includes('mk-persist'),
+    JSON.stringify(mk)
+  );
   // 8) счетчик записей: правка одного токена — одна запись сцены, без оглавления и других сцен
   await W(1000);
   await p.evaluate(() => api.dbgIo(true));

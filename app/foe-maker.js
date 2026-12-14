@@ -592,11 +592,14 @@ async function open() {
         // метки для правил школ АвПП (нежить, демон…: слабость к Свету и т.д. — rules.weak): без них статист «не знает», кто он
         tags: [...new Set([...(r.ally ? r.ally.A.tags : [r.T.tag]), ...(st.race === 'отрекшийся' ? ['нежить'] : [])].filter(Boolean))],
       };
-      const L = (await api.kvGet('tableMooks', [])) || [];
+      // заготовки — свои у кампании открытого стола (table-store.js)
+      const TSt = G$.TableStore,
+        camp = await TSt.curCamp(),
+        L = await TSt.mooksGet(camp);
       const have = L.find(m => m.name === r.name);
       if (have) have.tok = tok;
       else L.push({ id: uid(), name: r.name, tok });
-      await api.kvSet('tableMooks', L);
+      await TSt.mooksSet(camp, L);
       if (G$.Table && G$.Table.reloadMooks) G$.Table.reloadMooks();
       toast(`Заготовка «${r.name}» ${have ? 'обновлена' : 'сохранена'}: она в «Добавить на сцену»`);
     }

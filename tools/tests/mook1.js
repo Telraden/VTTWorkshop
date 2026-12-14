@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
   await p.click('[data-fmgo="mook"]');
   await W(800);
   const kv = await p.evaluate(async () =>
-    ((await api.kvGet('tableMooks', [])) || []).map(m => ({ name: m.name, tags: m.tok.tags, def: m.tok.def, dr: m.tok.dr }))
+    ((await VTT.TableStore.mooksGet(await VTT.TableStore.curCamp()))).map(m => ({ name: m.name, tags: m.tok.tags, def: m.tok.def, dr: m.tok.dr }))
   );
   ok(
     'заготовка «Скелет» из конструктора врагов хранит тег «нежить»',

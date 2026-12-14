@@ -11,7 +11,7 @@
 // потом в «table» ставится пометка movedAt. Само «table» с частями остается резервом: удаляется только по слову автора.
 // VTT Workshop © Sardor Isakhodjaev
 import { Parts } from './util-base.js';
-import { reg } from './reg.js';
+import { reg, G$ } from './reg.js';
 
 const REG = 'tables',
   OLD = 'table',
@@ -79,7 +79,7 @@ async function migrate() {
   }
   if (n !== O.scenes.length) throw new Error('Перенос стола: число сцен не сошлось');
   const camps = [...new Set([...(reg0.camps || []), ...by.keys()])];
-  await api.kvSet(REG, { v: 1, camps, camp: cur, shared });
+  await api.kvSet(REG, { ...reg0, v: 1, camps, camp: cur, shared });
   await api.kvSet(OLD, { ...O.ix, movedAt: new Date().toISOString(), movedTo: camps.map(keyOf) });
   return { scenes: n, camps: camps.length };
 }
@@ -153,17 +153,19 @@ async function save(o) {
   for (const [k, v] of Object.entries(o)) if (!PER.includes(k) && !['scenes', 'camp', 'byCamp'].includes(k)) shared[k] = v;
   const R = (await api.kvGet(REG, null)) || { v: 1, camps: [] },
     camps = [...new Set([...(R.camps || []), ...by.keys()])],
-    nr = { v: 1, camps, camp, shared };
-  if (JSON.stringify(nr) !== JSON.stringify({ v: R.v, camps: R.camps, camp: R.camp, shared: R.shared })) {
+    nr = { ...R, v: 1, camps, camp, shared };
+  if (JSON.stringify(nr) !== JSON.stringify(R)) {
     await api.kvSet(REG, nr);
     n++;
   }
   return n;
 }
-// смена кампании на открытом столе: поля прежней кампании — в byCamp, поля новой — наверх
+// смена кампании на открытом столе: поля прежней кампании — в byCamp, поля новой — наверх.
+// Событие document 'table-camp' (detail { camp }) — при каждом открытии и смене: заготовки врагов перечитываются (table-multi.js)
 function switchCamp(o, id) {
   const was = o.camp || '';
   id = id || '';
+  setTimeout(() => document.dispatchEvent(new CustomEvent('table-camp', { detail: { camp: id } })));
   if (was === id) return;
   o.byCamp = o.byCamp || {};
   o.byCamp[was] = pickPer(o);
@@ -183,7 +185,70 @@ async function camps() {
   const R = await api.kvGet(REG, null);
   return (R && R.camps) || [];
 }
+// ---------- заготовки врагов по кампаниям (решение автора 14.12.2026) ----------
+// «tableMooks-c-<кампания>» (и «tableMooks-c-none»). Перенос: прежний общий список «tableMooks» один раз копией уходит
+// в каждую кампанию (книги кампаний лора, кампании стола и «без кампании»), у которой своего списка еще нет; сам
+// «tableMooks» остается резервом, пометка — mooksMovedAt в «tables». Возврат резервной копии не задваивает: кампания
+// со своим списком не трогается.
+const mooksKey = camp => 'tableMooks-c-' + (camp ? String(camp) : 'none');
+let mmigr = null;
+async function mooksMigrate() {
+  const R = (await api.kvGet(REG, null)) || { v: 1, camps: [], camp: '', shared: {} };
+  if (R.mooksMovedAt) return null;
+  const old = await api.kvGet('tableMooks', null);
+  if (G$.Lore && G$.Lore.ensure) await G$.Lore.ensure().catch(() => {});
+  const books = G$.Lore
+      ? G$.Lore.books()
+          .filter(b => b.kind === 'campaign')
+          .map(b => b.id)
+      : [],
+    camps = [...new Set(['', ...(R.camps || []), ...books])];
+  let n = 0;
+  if (Array.isArray(old) && old.length)
+    for (const c of camps) {
+      if (await api.kvGet(mooksKey(c), null)) continue;
+      await api.kvSet(mooksKey(c), JSON.parse(JSON.stringify(old)));
+      n++;
+    }
+  const R2 = (await api.kvGet(REG, null)) || R;
+  await api.kvSet(REG, { ...R2, v: 1, camps: R2.camps || [], mooksMovedAt: new Date().toISOString() });
+  return { camps: n };
+}
+const mooksReady = () => {
+  if (!mmigr)
+    mmigr = ensure()
+      .then(mooksMigrate)
+      .finally(() => (mmigr = null));
+  return mmigr;
+};
+async function mooksGet(camp) {
+  await mooksReady();
+  const v = await api.kvGet(mooksKey(camp), []);
+  return Array.isArray(v) ? v : [];
+}
+async function mooksSet(camp, L) {
+  return api.kvSet(mooksKey(camp), L);
+}
+// кампания открытого стола (или последняя открытая)
+async function curCamp() {
+  const T = G$.Table && G$.Table.now && G$.Table.now();
+  if (T && T.store) return T.store.camp || '';
+  const R = await api.kvGet(REG, null);
+  return (R && R.camp) || '';
+}
 Parts.virt.table = { load, save };
-const TableStore = { keyOf, switchCamp, campScenes, camps, migrate: ensure, PER };
+const TableStore = {
+  keyOf,
+  switchCamp,
+  campScenes,
+  camps,
+  migrate: ensure,
+  PER,
+  mooksKey,
+  mooksGet,
+  mooksSet,
+  mooksMigrate: mooksReady,
+  curCamp,
+};
 reg({ TableStore: () => TableStore });
 export { TableStore };

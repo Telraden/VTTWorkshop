@@ -59,6 +59,7 @@ const { chromium } = require('playwright');
       sc('sN1', 'Без кампании: арена', ''),
     ];
     for (const s of S) await api.kvSet('table-' + s.id, s);
+    await api.kvSet('tableMooks', [{ id: 'm1', name: 'Гнолл', tok: { name: 'Гнолл', hp: { v: 10, max: 10 } } }]);
     await api.kvSet('table', { active: 'sA2', camp: A.id, curtain: { on: true }, dirs: { scenes: { f: [] } }, parts: S.map(s => s.id) });
     return { A: A.id, B: B.id };
   });
@@ -109,6 +110,34 @@ const { chromium } = require('playwright');
   // повторный запуск и возврат старого «table» из резервной копии (без пометки): сцены не удваиваются
   const again = await p.evaluate(async () => [await VTT.TableStore.migrate(), (await api.kvGet('tables')).camps.length]);
   ok('повторный перенос ничего не делает', again[0] === null && again[1] === 3, JSON.stringify(again));
+  // заготовки врагов: копией в каждую кампанию и «без кампании», общий список — резерв
+  const mk = await p.evaluate(async C => {
+    await VTT.TableStore.mooksMigrate();
+    const g = k => api.kvGet(k, null);
+    return {
+      a: await g('tableMooks-c-' + C.A),
+      b: await g('tableMooks-c-' + C.B),
+      n: await g('tableMooks-c-none'),
+      old: await g('tableMooks'),
+      mark: !!(await g('tables')).mooksMovedAt,
+    };
+  }, C);
+  ok(
+    'заготовки: копией в каждую кампанию и «без кампании», общий список остался, пометка mooksMovedAt',
+    [mk.a, mk.b, mk.n].every(L => L && L.length === 1 && L[0].name === 'Гнолл') && mk.old && mk.old.length === 1 && mk.mark,
+    JSON.stringify(mk)
+  );
+  // своя заготовка у Б; повторный перенос (и общий список из копии) ничего не задваивает
+  const mk2 = await p.evaluate(async C => {
+    await api.kvSet('tableMooks-c-' + C.B, [...(await api.kvGet('tableMooks-c-' + C.B)), { id: 'mb', name: 'Огр', tok: { name: 'Огр' } }]);
+    await api.kvSet('tableMooks', [
+      { id: 'm1', name: 'Гнолл', tok: {} },
+      { id: 'm9', name: 'Из копии', tok: {} },
+    ]);
+    await VTT.TableStore.mooksMigrate();
+    return [(await api.kvGet('tableMooks-c-' + C.A)).length, (await api.kvGet('tableMooks-c-' + C.B)).length];
+  }, C);
+  ok('заготовки: повторный перенос и возврат общего списка не задваивают', mk2[0] === 1 && mk2[1] === 2, JSON.stringify(mk2));
   await p.evaluate(async () => {
     const o = await api.kvGet('table');
     delete o.movedAt;
@@ -148,6 +177,21 @@ const { chromium } = require('playwright');
   await W(800);
   const backA = await p.evaluate(() => VTT.Table.now().sc.id);
   ok('кампания Б открывается на своей сцене, А — снова на «таверне»', inB === 'sB1' && backA === 'sA1', inB + ' ' + backA);
+  await sw(C.B);
+  await W(900);
+  const mB = await p.evaluate(() =>
+    VTT.Table._dbg()
+      .ts.mooks.map(m => m.name)
+      .join(',')
+  );
+  await sw(C.A);
+  await W(900);
+  const mA = await p.evaluate(() =>
+    VTT.Table._dbg()
+      .ts.mooks.map(m => m.name)
+      .join(',')
+  );
+  ok('на столе заготовки открытой кампании: в Б — две, в А — одна', mB === 'Гнолл,Огр' && mA === 'Гнолл', mB + ' / ' + mA);
   ok('шапка стола: название кампании', /Кампания А/.test(await p.textContent('#crumbs')), await p.textContent('#crumbs'));
   // правка токена — одна запись сцены
   await p.evaluate(() => VTT.Table.flush());
@@ -177,13 +221,18 @@ const { chromium } = require('playwright');
   await p.waitForSelector('.tcp .tcp-row', { timeout: 4000 }).catch(() => null);
   await p.selectOption('.tcp [data-tcpc]', C.B);
   await W(400);
-  const rows = await p.$$eval('.tcp .tcp-row', l => l.map(x => [x.querySelector('b').textContent, !!x.querySelector('img.tcp-th')]));
+  const rows = await p.$$eval('.tcp .tcp-row:not(.tcp-mrow)', l =>
+    l.map(x => [x.querySelector('b').textContent, !!x.querySelector('img.tcp-th')])
+  );
   ok(
     'окно: сцены выбранной кампании с превью карты',
     rows.length === 1 && rows[0][0] === 'Б: крепость' && rows[0][1],
     JSON.stringify(rows)
   );
   await p.check('.tcp .tcp-row input');
+  const mrows = await p.$$eval('.tcp .tcp-mk .tcp-mrow b', l => l.map(x => x.textContent));
+  ok('окно: блок «Заготовки врагов» выбранной кампании', mrows.join(',') === 'Гнолл,Огр', mrows.join(','));
+  await p.check('.tcp .tcp-mk .tcp-mrow:nth-child(2) input');
   await p.click('.tcp [data-tcpgo="1"]');
   await W(1200);
   const cp = await p.evaluate(async C => {
@@ -210,6 +259,19 @@ const { chromium } = require('playwright');
     JSON.stringify(cp)
   );
   ok('оригинал в Б не тронут и не перенесен', cp.srcSame && JSON.stringify(cp.srcParts) === '["sB1"]', JSON.stringify(cp.srcParts));
+  const cm = await p.evaluate(
+    async C => ({
+      a: (await api.kvGet('tableMooks-c-' + C.A)).map(m => m.id + ':' + m.name),
+      b: (await api.kvGet('tableMooks-c-' + C.B)).map(m => m.id),
+      ts: VTT.Table._dbg().ts.mooks.map(m => m.name),
+    }),
+    C
+  );
+  ok(
+    'копия заготовки «Огр» в А с новым id, в Б без изменений, на столе видна',
+    cm.a.length === 2 && /:Огр$/.test(cm.a[1]) && !cm.a[1].startsWith('mb:') && cm.b.join(',') === 'm1,mb' && cm.ts.includes('Огр'),
+    JSON.stringify(cm)
+  );
   // игрок (сетевая игра): кнопки нет
   const pl = await p.evaluate(() => {
     const T = VTT.Table.now().ts,
