@@ -37,7 +37,7 @@ function snap() {
 }
 // названия экранов — одни для вкладок и быстрого перехода (jump.js)
 export const NAMES = {
-  home: 'Персонажи',
+  home: 'Home',
   table: 'Стол',
   lore: 'Лор',
   chron: 'Хроника',
@@ -779,7 +779,7 @@ async function initTabs(a) {
     tabs = [];
   }
   if (!tabs.length) {
-    tabs = [{ id: uid(), snap: A.navSnap(), title: 'Персонажи', back: [], fwd: [] }];
+    tabs = [{ id: uid(), snap: A.navSnap(), title: 'Home', back: [], fwd: [] }];
     act = tabs[0].id;
   }
   paint();

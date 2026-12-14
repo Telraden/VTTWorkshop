@@ -53,6 +53,7 @@ import './keys.js';
 import { Tabs } from './tabs.js';
 import { Chars } from './data-io.js';
 import { SysUi, gurpsy } from './sys-ui.js';
+import './ui-tip.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -74,6 +75,7 @@ const uiFlip = (map, key, id) => {
 reg(
   {
     APP: () => APP,
+    homeBtn: () => homeBtn,
     calKeyOf: () => calKeyOf,
     ENGINES: () => ENGINES,
     SH: () => SH,
@@ -312,7 +314,7 @@ async function render() {
   if (state.view === 'table') {
     setTheme(null);
     crumbs(['Стол']);
-    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    topAct(homeBtn());
     v.innerHTML = '<div class="cv wide tbwrap" id="cv"></div>';
     // игрок в сетевой игре: стол ведущего с правами игрока (свои сцены вернутся, когда он отключится)
     const ns = G$.Net && G$.Net.status && G$.Net.status();
@@ -328,7 +330,7 @@ async function render() {
   if (state.view === 'lore') {
     setTheme(null);
     crumbs(['Лор']);
-    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const o = { book: state.loreBook, page: state.lorePage };
     state.loreBook = state.lorePage = null;
@@ -337,9 +339,7 @@ async function render() {
   if (state.view === 'chron') {
     setTheme(null);
     crumbs(['Лор', 'Хроника']);
-    topAct(
-      '<button type="button" class="btn ghost" data-go="lore">Лор</button><button type="button" class="btn ghost" data-go="home">Персонажи</button>'
-    );
+    topAct('<button type="button" class="btn ghost" data-go="lore">Лор</button>' + homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cur = state.chronCur;
     state.chronCur = null;
@@ -348,21 +348,21 @@ async function render() {
   if (state.view === 'net') {
     setTheme(null);
     crumbs(['Сетевая игра']);
-    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    topAct(homeBtn());
     v.innerHTML = '<div class="cv" id="cv"></div>';
     return Net.open($('#cv'));
   }
   if (state.view === 'mass') {
     setTheme(null);
     crumbs(['Массовый бой']);
-    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     return Mass.open($('#cv'));
   }
   if (state.view === 'tokens') {
     setTheme(null);
     crumbs(['Мастерская токенов']);
-    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const tf = state.tokFor;
     state.tokFor = null;
@@ -372,16 +372,14 @@ async function render() {
   if (state.view === 'maps') {
     setTheme(null);
     crumbs(['Картограф']);
-    topAct(
-      '<button type="button" class="btn ghost" data-go="table">Стол</button><button type="button" class="btn ghost" data-go="home">Персонажи</button>'
-    );
+    topAct('<button type="button" class="btn ghost" data-go="table">Стол</button>' + homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     return Maps.open($('#cv'));
   }
   if (state.view === 'gurps') {
     setTheme(null);
     crumbs(['Мастерская GURPS']);
-    topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+    topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     return Gurps.open($('#cv'));
   }
@@ -755,7 +753,7 @@ function sideArt(v, c, S) {
 const TABS = [
   ['sheet', 'Лист', 'sheet'],
   ['wizard', 'Создание', 'wizard'],
-  ['texts', 'Тексты', 'texts'],
+  ['texts', 'БИО', 'texts'],
   ['chron', 'Хроника', 'journal'],
   ['layout', 'Макет', 'template'],
   ['look', 'Оформление', 'u-draw'],
@@ -888,7 +886,7 @@ async function charView0(v) {
   }
   setTheme(['sheet', 'layout'].includes(state.tab) ? c.theme : null, c.colors);
   setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim, c.bgPal);
-  crumbs(['Персонажи', c.name || 'Без имени']);
+  crumbs(['Home', c.name || 'Без имени']);
   const P = Rules.pending(S, c),
     bad = P.bad.length,
     todo = P.bad.length + P.open.length,
@@ -911,7 +909,7 @@ async function charView0(v) {
     TABS.filter(([id]) => id === state.tab || !UI.hideTabs.includes(id))
       .map(
         ([id, t, ic]) =>
-          HTM`<button type="button" class="tab${state.tab === id ? ' on' : ''}" data-tab="${id}" title="${t}">${icon(ic)}${t}${
+          HTM`<button type="button" class="tab${state.tab === id ? ' on' : ''}" data-tab="${id}">${icon(ic)}${t}${
             id === 'wizard' && bad ? ` <span class="badge bad">${bad}</span>` : ''
           }\
             </button>`
@@ -1362,7 +1360,7 @@ document.addEventListener('keydown', e => {
 async function systems(v) {
   setTheme(null);
   crumbs(['Системы и пакеты']);
-  topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+  topAct(homeBtn());
   const l = await api.sysList();
   v.innerHTML = HTM`<section class="blk"><h2>Системы</h2><div class="clist">${l
     .map(
@@ -1689,6 +1687,10 @@ if (
 }
 window.VTT = G$;
 
+// кнопка «Home» справа в шапке экранов — только в «Старом интерфейсе»: в новом на Home ведут логотип и меню (решение автора 14.12.2026: без дублей)
+function homeBtn() {
+  return G$.Qol && G$.Qol.get('oldUi') ? '<button type="button" class="btn ghost" data-go="home">Home</button>' : '';
+}
 // счетчик опыта в шапке персонажа (FoM2, PF2e)
 document.addEventListener('change', async e => {
   const t = e.target;

@@ -273,7 +273,7 @@ const R = {
   notes(X) {
     const t = noteRec(X.c);
     if (t && !plain(t.html))
-      return `<div class="qs-note-ro">${t.html}</div><p class="muted small">Текст с оформлением правится в разделе «Тексты» полного листа.</p>`;
+      return `<div class="qs-note-ro">${t.html}</div><p class="muted small">Текст с оформлением правится в разделе «БИО» полного листа.</p>`;
     return `<textarea class="qs-note" data-qsnote="1" rows="4" placeholder="Что важно помнить на игре" aria-label="Заметки">${esc(toText(t && t.html))}</textarea>`;
   },
   links(X) {

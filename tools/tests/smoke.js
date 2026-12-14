@@ -60,7 +60,7 @@ require('fs').mkdirSync(O, { recursive: true });
     await shot('tray');
     await step('esc5', () => p.keyboard.press('Escape'));
     // home tools
-    for (const g of ['table', 'lore', 'gurps', 'systems']) {
+    for (const g of ['table', 'lore', 'gurps']) {
       await step('home', () => p.click('#goHome'));
       await step('go ' + g, () =>
         p
@@ -69,9 +69,12 @@ require('fs').mkdirSync(O, { recursive: true });
       );
       await shot('v_' + g);
     }
+    // 14.12.2026: «Системы и пакеты» — группа в настройках, «Настройки» на Home — только шестерня в шапке
     await step('home', () => p.click('#goHome'));
-    await step('settings', () => p.click('[data-go="about"]'));
+    await step('settings', () => p.click('#setBtn'));
     await shot('settings');
+    await step('go systems', () => p.click('[data-setg="systems"]').then(() => p.click('#sysSet [data-go="systems"]')));
+    await shot('v_systems');
     // GURPS char
     await step('home', () => p.click('#goHome'));
     await step('newg', () => p.click('[data-pick="new"]'));

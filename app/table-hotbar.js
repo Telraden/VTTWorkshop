@@ -13,7 +13,7 @@ const KEY = 'hotbar',
   N = 10,
   KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 const ICONS = [
-  ['dice', 'Кубы'],
+  ['dice', 'Свободный бросок'],
   ['u-attack-melee', 'Ближний бой'],
   ['u-attack-ranged', 'Дальний бой'],
   ['u-damage', 'Урон'],

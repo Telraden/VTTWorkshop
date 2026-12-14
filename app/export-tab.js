@@ -65,7 +65,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     \
     </div>\
     </section><section class="blk"><h2>Файлы и другие программы</h2><div class="sgrid">
-    <div class="sys"><b>Тексты</b>\
+    <div class="sys"><b>БИО</b>\
     <small>Биография, история и все разделы одним файлом.</small><span class="row gap"><button type="button" class="btn ghost sm" data-ex="md">Markdown (.md)</button>\
     <button type="button" class="btn ghost sm" data-ex="doc">Word (.doc)</button></span></div>
     <button type="button" class="sys" data-ex="json">\

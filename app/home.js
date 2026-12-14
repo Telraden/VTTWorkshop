@@ -603,7 +603,7 @@ async function home(v) {
     }
   }
   setTheme(null);
-  crumbs(['Персонажи']);
+  crumbs(['Home']);
   // сообщение, отложенное до перезагрузки (восстановление из копии)
   try {
     const m = sessionStorage.getItem('vtt:afterReload');

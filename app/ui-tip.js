@@ -1,0 +1,106 @@
+// Подсказки значков без текста (решение автора 14.12.2026): своя подсказка вместо нативной title — появляется только
+// после 2 с наведения (мышь задержалась) или сразу при фокусе с клавиатуры; уходит при уходе курсора, щелчке, прокрутке и Esc.
+// Как подключить: у элемента data-tip="Текст подсказки" (и aria-label для читалки). Кнопки-значки с title (без подписи или
+// с одним-тремя знаками) переводятся на data-tip сами: title снимается, чтобы не было двух подсказок, имя остается в aria-label.
+// Подсказки вариантов выбора (настройки, qol.js choice) показываются строкой без задержки — это не здесь.
+// Вид — .kb-tip (ux-common.css). Проверка tip1.
+// VTT Workshop © Sardor Isakhodjaev
+import { reg } from './reg.js';
+
+const DELAY = 2000;
+// кнопка-значок: текста нет или он короче 4 знаков («?», «×», «+»)
+const iconOnly = b => (b.textContent || '').trim().length <= 3;
+const SEL = 'button[title], a[title], [role="button"][title]';
+// title → data-tip у кнопок-значков; имя для читалки — та же надпись без сочетания клавиш, если своего нет
+function adopt(root) {
+  const L = root.matches && root.matches(SEL) ? [root] : [];
+  if (root.querySelectorAll) L.push(...root.querySelectorAll(SEL));
+  for (const b of L) {
+    if (!iconOnly(b) || b.dataset.tipKeep !== undefined) continue;
+    const t = (b.getAttribute('title') || '').trim();
+    if (!t) continue;
+    b.dataset.tip = t;
+    b.removeAttribute('title');
+    if (!b.hasAttribute('aria-label') && !b.hasAttribute('aria-labelledby'))
+      b.setAttribute('aria-label', t.replace(/\s*\((?:Ctrl|Alt|Shift|Esc|Enter|F\d)[^()]*\)\s*$/, '').trim());
+  }
+}
+let tip = null,
+  timer = 0,
+  cur = null;
+function hide() {
+  clearTimeout(timer);
+  timer = 0;
+  cur = null;
+  if (tip) tip.remove();
+  tip = null;
+}
+function show(el) {
+  const txt = (el.dataset.tip || '').trim();
+  if (!txt || !el.isConnected) return;
+  if (tip) tip.remove();
+  tip = document.createElement('div');
+  tip.className = 'kb-tip ui-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.textContent = txt;
+  document.body.appendChild(tip);
+  const r = el.getBoundingClientRect(),
+    w = tip.offsetWidth,
+    h = tip.offsetHeight;
+  let y = r.bottom + 6;
+  if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+  tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))) + 'px';
+  tip.style.top = Math.round(y) + 'px';
+}
+const tipOf = t => (t && t.closest ? t.closest('[data-tip]') : null);
+if (typeof document !== 'undefined') {
+  document.addEventListener('mouseover', e => {
+    const el = tipOf(e.target);
+    if (el === cur) return;
+    hide();
+    if (!el) return;
+    cur = el;
+    timer = setTimeout(() => cur === el && show(el), DELAY);
+  });
+  document.addEventListener('mouseout', e => {
+    const el = tipOf(e.target);
+    if (el && el === cur && !(e.relatedTarget && el.contains(e.relatedTarget))) hide();
+  });
+  document.addEventListener('focusin', e => {
+    const el = tipOf(e.target);
+    if (!el || el !== e.target) return;
+    let kb = false;
+    try {
+      kb = el.matches(':focus-visible');
+    } catch (err) {
+      kb = false;
+    }
+    if (!kb) return;
+    hide();
+    cur = el;
+    show(el);
+  });
+  document.addEventListener('focusout', e => tipOf(e.target) === cur && hide());
+  document.addEventListener('pointerdown', hide, true);
+  document.addEventListener('keydown', e => e.key === 'Escape' && tip && hide(), true);
+  addEventListener('scroll', hide, true);
+  const start = () => {
+    adopt(document.body);
+    let t = 0;
+    new MutationObserver(R => {
+      if (t) return;
+      t = setTimeout(() => {
+        t = 0;
+        adopt(document.body);
+      }, 80);
+      // узел подсказки убрали вместе с кнопкой — подсказка тоже уходит
+      if (cur && !cur.isConnected) hide();
+      void R;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+  };
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start);
+}
+const UiTip = { adopt, show, hide, DELAY };
+reg({ UiTip: () => UiTip });
+export { UiTip };

@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   const view = () => p.evaluate(() => VTT.state.view);
   const titles = () => p.$$eval('#tabs .tab-b', l => l.map(x => x.textContent));
   try {
-    ok('строка вкладок есть, одна вкладка «Персонажи»', JSON.stringify(await titles()) === '["Персонажи"]', JSON.stringify(await titles()));
+    ok('строка вкладок есть, одна вкладка «Home»', JSON.stringify(await titles()) === '["Home"]', JSON.stringify(await titles()));
     await p.evaluate(() => VTT.go('table'));
     await p.waitForTimeout(800);
     ok('переход меняет название вкладки', (await titles())[0] === 'Стол');

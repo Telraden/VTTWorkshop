@@ -194,9 +194,17 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.evaluate(() => VTT.go('about'));
     await W(p, 900);
     const rg = await p.evaluate(() =>
-      [...document.querySelectorAll('input[data-qset="scale"], input[data-qset="sheetText"]')].map(r => !!r.closest('.rng'))
+      [...document.querySelectorAll('input[data-qset="scale"], input[data-qset="sheetText"]')].map(r => {
+        const w = r.closest('.rng');
+        return w ? [...w.querySelectorAll('.rng-t i')].map(i => i.textContent).join(',') : '';
+      })
     );
-    ok('настройки: у масштаба и размера текста нет общей подписи 0–100', rg.length === 2 && rg.every(x => !x), JSON.stringify(rg));
+    // 14.12.2026: ползунок как на столе, деления — настоящие значения 80…140, а не общая подпись 0–100
+    ok(
+      'настройки: у масштаба и размера текста деления 80…140, не 0–100',
+      rg.length === 2 && rg.every(x => x === '80,95,110,125,140'),
+      JSON.stringify(rg)
+    );
     // ---------- лор ----------
     await p.evaluate(() => VTT.go('lore'));
     await W(p, 900);

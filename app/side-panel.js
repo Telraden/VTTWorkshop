@@ -149,7 +149,7 @@ function initSide({ state, go, render, TABS }) {
       <h4>Игра</h4><div class="chs-list"><button type="button" data-sdact="token">${icon('u-builder-token')}<span>Токен персонажа</span></button>
         <button type="button" data-sdact="shop">${icon('u-merchant')}<span>Лавка и снаряжение</span></button>
         <button type="button" data-sdact="comp">${icon('u-compendium')}<span>Компендиум</span></button>
-        <button type="button" data-sdact="dice">${icon('u-dice-roller')}<span>Кубы</span></button></div></div>`;
+        <button type="button" data-sdact="dice">${icon('u-dice-roller')}<span>Свободный бросок</span></button></div></div>`;
   }
   function draw() {
     let x = el();

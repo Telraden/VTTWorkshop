@@ -945,7 +945,7 @@ const GSheet = (() => {
             .map(
               t =>
                 HTM`<details class="blk story"><summary>${esc(t.title)}</summary><div class="story-body">${
-                  t.html || '<p class="muted">Здесь появится текст из вкладки «Тексты».</p>'
+                  t.html || '<p class="muted">Здесь появится текст из вкладки «БИО».</p>'
                 }</div>\
                   </details>`
             )

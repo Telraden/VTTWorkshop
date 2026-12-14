@@ -462,7 +462,7 @@ const Quick = (() => {
     // отдых — те же кнопки, что на листе (data-fw: нажатие передается обработчику листа)
     const rest =
       S0.engine === 'fate-fom2'
-        ? '<button type="button" class="btn ghost sm" data-fw="1" data-act="rest" title="Передышка">Передышка</button>'
+        ? '<button type="button" class="btn ghost sm" data-fw="1" data-act="rest">Передышка</button>'
         : E === G$.DND
           ? '<button type="button" class="btn ghost sm" data-fw="1" data-drest="short" title="Короткий отдых">Короткий</button><button type="button" class="btn ghost sm" data-fw="1" data-drest="long" title="Долгий отдых">Долгий</button>'
           : E === G$.PF2

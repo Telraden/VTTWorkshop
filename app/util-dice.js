@@ -535,7 +535,7 @@ function trayOpen() {
   let t = $('#tray');
   if (!t) {
     t = h(
-      HTM`<aside class="tray" id="tray" hidden><div class="row between"><h3>${icon('dice')} Кубы</h3><button type="button" class="x" data-tray="close">×</button>\
+      HTM`<aside class="tray" id="tray" hidden><div class="row between"><h3>${icon('dice')} Свободный бросок</h3><button type="button" class="x" data-tray="close">×</button>\
         </div>
     <div class="pal">${TRAY_QUICK.map(([id, l]) => `<button type="button" class="pal-i" data-tq="${id}">${l}</button>`).join('')}</div>
     <div \

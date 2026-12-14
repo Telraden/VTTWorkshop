@@ -307,7 +307,8 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
         b.dataset.ic = ic ? '1' : '0';
         if (!ic) return;
         const only = ONLY.has(t) && !!b.closest('.tbwrap');
-        if (!b.title) b.title = t;
+        // подсказка — только у значка без подписи: с подписью она повторяла бы название (решение автора 14.12.2026)
+        if (only && !b.title) b.title = t;
         b.innerHTML = icon(ic) + (only ? `<span class="sr">${esc(t)}</span>` : esc(t));
         b.classList.add(only ? 'ico-only' : 'ico-lead');
       });

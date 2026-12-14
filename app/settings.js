@@ -33,7 +33,7 @@ function about(v) {
   const { APP, TABS, UI, crumbs, topAct, uiApply, uiSave } = G$;
   setTheme(null);
   crumbs(['Настройки']);
-  topAct('<button type="button" class="btn ghost" data-go="home">Персонажи</button>');
+  topAct(G$.homeBtn ? G$.homeBtn() : '');
   const dark = document.documentElement.dataset.theme !== 'light',
     cur = uiColors() || {},
     vals = uiVars();
