@@ -697,7 +697,63 @@ const ONE = {
   Хаджиты: 'Хаджит',
   Аргониане: 'Аргонианин',
 };
-function sideArt(v, c, S) {
+// блок макета «Эмблемы класса и расы» (группа «Текст и картинки»): те же картинки, что в поле слева, но там, где их поставили
+Tpl.reg('emblems', {
+  group: 'Текст и картинки',
+  name: 'Эмблемы класса и расы',
+  size: { w: 3, h: 6 },
+  csize: { w: 40, h: 80 },
+  frame: false,
+  props: [
+    {
+      k: 'which',
+      l: 'Какие',
+      t: 'select',
+      o: [
+        ['', 'Все'],
+        ['0', 'Первая (класс или народ)'],
+        ['1', 'Вторая (раса или знак)'],
+      ],
+      d: '',
+    },
+    {
+      k: 'dir',
+      l: 'Расположение',
+      t: 'select',
+      o: [
+        ['col', 'Столбиком'],
+        ['row', 'В ряд'],
+      ],
+      d: 'col',
+    },
+    { k: 'cap', l: 'Подписи под картинками', t: 'check', d: true },
+  ],
+  render: (it, ctx) => {
+    const p = it.p || {},
+      L = ctx && ctx.c && ctx.sys ? emblemsOf(ctx.c, ctx.sys) : [],
+      pick = p.which === '0' || p.which === '1' ? L.filter((x, i) => i === Number(p.which)) : L;
+    if (!pick.length) return ctx && ctx.blank ? '<div class="w-empty">Эмблемы класса и расы</div>' : '';
+    return `<div class="w-emb${p.dir === 'row' ? ' row' : ''}">${pick
+      .map(
+        ([src, kind, name]) =>
+          `<figure><img src="${esc(src)}" alt="${esc(kind + ': ' + name)}">${
+            p.cap === false ? '' : `<figcaption><small>${esc(kind)}</small>${esc(name)}</figcaption>`
+          }</figure>`
+      )
+      .join('')}</div>`;
+  },
+});
+// картинки эмблемы нет на диске — фигура убирается (встроенный onerror запрещен CSP)
+document.addEventListener(
+  'error',
+  e => {
+    const f = e.target && e.target.tagName === 'IMG' && e.target.closest('.w-emb figure');
+    if (f) f.remove();
+  },
+  true
+);
+// эмблемы класса и расы (знака, народа) персонажа: [картинка, подпись, название] — для поля сбоку листа и блока макета
+function emblemsOf(c, S) {
   const d = c.data || {},
     L = S.lib || {},
     by = (a, id) => (Array.isArray(a) ? a : []).find(x => x.id === id),
@@ -728,8 +784,16 @@ function sideArt(v, c, S) {
     if (k) add(`assets/emblems/class-${k.id}.webp`, 'Класс', ru ? ru(k.id, k.name) : k.name);
     if (r) add(`assets/emblems/race-${r.id}.webp`, 'Народ', ru ? ru(r.id, r.name) : r.name);
   }
+  return items;
+}
+// Эмблемы в поле слева от листа. Макет решает, где они (решение автора 14.12.2026): блок «Эмблемы класса и расы» на листе —
+// тогда в поле их нет; «Эмблемы в поле слева» снято в «Настройках макета» — их нет нигде. Прежние макеты — как было (в поле).
+function sideArt(v, c, S) {
+  const items = emblemsOf(c, S),
+    t = c.tpl && c.tpl.screen,
+    inTpl = t && (t.pages || []).some(p => (p.items || []).some(i => i.type === 'emblems'));
   // эмблемы класса и расы — только на «Листе» и в «Хронике» (решение автора 14.12.2026)
-  if (!items.length || !['sheet', 'chron'].includes(state.tab)) return;
+  if (!items.length || !['sheet', 'chron'].includes(state.tab) || inTpl || (t && t.sideArt === false)) return;
   // те же эмблемы — прежний блок возвращается на место, картинки не перезагружаются
   const key = JSON.stringify(items);
   if (v._sideBox && v._sideKey === key) {

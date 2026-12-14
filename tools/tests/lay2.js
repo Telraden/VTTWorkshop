@@ -167,6 +167,55 @@ const ok = (name, v, x = '') => {
     w: Math.round(document.querySelector('main').getBoundingClientRect().width),
   }));
   ok('лист с вкладкой «На всю ширину» — во всю ширину окна', ww.f && ww.w >= 1880, JSON.stringify(ww));
+  // ---- эмблемы класса и расы: в поле слева, блоком на листе или нигде ----
+  await p.evaluate(() => VTT.go('home'));
+  await W(700);
+  await p.click('[data-pick="new"]');
+  await p.click('[data-sysgo="avpp"]');
+  await W(2200);
+  const aid = await p.evaluate(async () => {
+    const c = state.char;
+    c.name = 'Эмблемов';
+    c.data.origin = { race: 'человек', cls: 'воин' };
+    GURPS4.applyOrigin(state.sys, c.data);
+    GURPS4.setPhase(c.data, 'play');
+    delete c.wiz;
+    await api.charSave(c);
+    return c.id;
+  });
+  const emb = async () => {
+    await p.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet' }), aid);
+    await W(1500);
+    return p.evaluate(() => ({ side: !!document.querySelector('.side-art'), blk: document.querySelectorAll('.tg .w-emb figure').length }));
+  };
+  const e0 = await emb();
+  ok('эмблемы: прежний макет — в поле слева', e0.side && !e0.blk, JSON.stringify(e0));
+  await p.evaluate(async id => {
+    const c = await api.charLoad(id);
+    const pg = c.tpl.screen.pages[0];
+    pg.items.push({ id: 'embx', type: 'emblems', x: 9, y: 0, w: 3, h: 6, p: {} });
+    await api.charSave(c);
+  }, aid);
+  await p.evaluate(() => (state.char = null));
+  const e1 = await emb();
+  ok('эмблемы: блок на листе — две картинки, в поле их нет', !e1.side && e1.blk === 2, JSON.stringify(e1));
+  await p.evaluate(async id => {
+    const c = await api.charLoad(id);
+    c.tpl.screen.pages[0].items = c.tpl.screen.pages[0].items.filter(i => i.type !== 'emblems');
+    c.tpl.screen.sideArt = false;
+    await api.charSave(c);
+  }, aid);
+  await p.evaluate(() => (state.char = null));
+  const e2 = await emb();
+  ok('эмблемы: «в поле слева» снято, блока нет — эмблем нет', !e2.side && !e2.blk, JSON.stringify(e2));
+  await p.evaluate(id => VTT.go('char', { charId: id, tab: 'layout' }), aid);
+  await W(1500);
+  const pal = await p.evaluate(() => ({
+    add: !!document.querySelector('.pal-i[data-add="emblems"]'),
+    chk: document.querySelector('[data-tk="sideArt"]') && document.querySelector('[data-tk="sideArt"]').checked,
+  }));
+  ok('редактор: блок «Эмблемы класса и расы» и галочка «в поле слева» (снята)', pal.add && pal.chk === false, JSON.stringify(pal));
+  await p.evaluate(id => api.charDelete(id), aid);
   // ---- ширина экранов ----
   await p.evaluate(() => VTT.go('about'));
   await W(1000);

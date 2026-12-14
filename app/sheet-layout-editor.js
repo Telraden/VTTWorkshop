@@ -151,7 +151,12 @@ function makeEditor(X) {
           pg.bgImg ? '<button type="button" class="x" data-pgimgx="1">×</button>' : ''
         }</span>\
         </label>
-        <details class="ted-set"${TED_OPEN.set ? ' open' : ''} data-tedk="set"><summary>Настройки макета</summary><label class="f">Название<input data-tk="name" value="${esc(t.name)}"></label>
+        <details class="ted-set"${TED_OPEN.set ? ' open' : ''} data-tedk="set"><summary>Настройки макета</summary><label class="f">Название<input data-tk="name" value="${esc(t.name)}"></label>${
+          opts.kind === 'screen'
+            ? `<label class="chk"><input type="checkbox" data-tk="sideArt"${t.sideArt === false ? '' : ' checked'}><span>Эмблемы класса и расы в поле слева</span></label>
+        <p class="muted small">На широком экране, если на листе нет блока «Эмблемы класса и расы». Блок ставится из «Текст и картинки».</p>`
+            : ''
+        }
         <label class="f">Раскладка<select data-tk="mode">\
         <option value="grid"${t.mode === 'grid' ? ' selected' : ''}>Сетка (экран, телефон)</option><option value="canvas"${t.mode === 'canvas' ? ' selected' : ''}\
         >Холст \
