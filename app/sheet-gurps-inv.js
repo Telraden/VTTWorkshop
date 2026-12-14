@@ -4,6 +4,7 @@ import { icoSrc } from './icons.js';
 import { gearOf, MATS, PARTS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
 import './wv-icons.js';
+import { Limbs } from './gurps-limbs.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher')
@@ -74,6 +75,8 @@ function makeGInv(X) {
   // выбранный предмет (подсказка закреплена), открытое окно слота, раскрыт ли кошелек
   let sel = -1,
     popK = '',
+    // открытое окно состояния частей тела (ключ плитки «СП по частям тела»: arm, hand, leg…)
+    limbK = '',
     moneyOpen = false,
     drag = null,
     // чей лист: выбранный предмет и открытый слот не переходят к другому персонажу
@@ -412,12 +415,17 @@ function makeGInv(X) {
     }
     const e = it[0],
       dr = s.kind === 'armor' ? drv(K, s.P[0]) : null,
+      lz = s.kind === 'armor' ? Limbs.zoneState(K.D, s.P[0]) : null,
+      lb =
+        lz && lz.st
+          ? `<i class="wv-lb st-${lz.st}" aria-hidden="true">${s.P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(lz.st)}</i>`
+          : '',
       more = s.k === 'lh' && F.more.length ? F.more : [];
     return HTM`<div class="wv-slot${e ? ' on' : ''}${open ? ' open' : ''}" data-wvslot="${s.k}"><button type="button" class="wv-cell${e ? ' on' : ' empty'}" data-wvopen="${s.k}"${
       e ? ` data-wvi="${K.L.indexOf(e)}" data-wvfrom="${s.k}" draggable="true"` : ''
-    } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(`${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${dr != null ? ', СП ' + dr : ''}. Выбрать`)}">${
-      e ? pic(K, e) : icon(s.ic)
-    }${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" title="СП">${dr}</b>` : ''}</button><span class="wv-sl">${s.n}${
+    } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(
+      `${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
+    )}">${e ? pic(K, e) : icon(s.ic)}${lb}${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" title="СП">${dr}</b>` : ''}</button><span class="wv-sl">${s.n}${
       more.length ? ` <small class="wv-warn" title="${esc('Еще в руках: ' + more.map(K.nm).join(', '))}">+${more.length}</small>` : ''
     }</span>${open ? popHtml(K, F, s) : ''}</div>`;
   }
@@ -478,7 +486,7 @@ function makeGInv(X) {
       <figure class="wv-doll${own ? ' own' : ''}"><img class="wv-pic" src="${esc(art)}" data-fb="assets/doll/human-${g}.webp" alt="${esc(
         own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
       )}" draggable="false">\
-      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}</figcaption>\
+      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${limbLine(K)}</figcaption>\
       ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" title="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
         own ? 'Заменить арт' : 'Загрузить арт'
       }</span></button>${own ? `<button type="button" class="wv-ab" data-wvart="off">${icon('u-close')}<span>Убрать арт</span></button>` : ''}</div></figure>\
@@ -541,6 +549,41 @@ function makeGInv(X) {
     }${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></div></div>`;
   }
   // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
+  // части тела: что не в порядке — строкой (подпись под фигурой, подписи для чтеца)
+  const limbSay = (K, z) =>
+    z.parts
+      .map(p => [p, Limbs.stateOf(K.D, p)])
+      .filter(([, st]) => st)
+      .map(([p, st]) => `${p.n.toLowerCase()} ${Limbs.stName(st)}`)
+      .join(', ');
+  function limbLine(K) {
+    const H = Limbs.hurt(K.D);
+    return H.length
+      ? `<small class="wv-hurt">${H.map(p => `<span class="st-${p.st}">${esc(p.n)}: ${Limbs.stName(p.st)}</span>`).join('')}</small>`
+      : '';
+  }
+  // окно зоны: каждая часть — четыре состояния; закрепленное чертой — подписью, без кнопок
+  function limbPop(K) {
+    if (!limbK) return '';
+    const z = Limbs.zoneState(K.D, limbK),
+      zn = (X.DOLL_ZONES.find(([P]) => P[0] === limbK) || [0, ''])[1];
+    if (!z.parts.length) return '';
+    return HTM`<div class="wv-lpop" role="group" aria-label="${esc('Состояние: ' + zn)}"><h5>${esc(zn)}</h5>${z.parts
+      .map(p => {
+        const st = Limbs.stateOf(K.D, p);
+        return `<div class="wv-lrow"><span>${esc(p.n)}</span>${
+          p.fixed
+            ? `<em class="st-${p.fixed}">${Limbs.stName(p.fixed)} (черта «${esc(p.why)}»)</em>`
+            : `<span class="wv-lseg" role="radiogroup" aria-label="${esc(p.n)}">${Limbs.ST.map(
+                ([k, nm]) =>
+                  `<button type="button" role="radio" aria-checked="${st === k}" class="${st === k ? 'on' : ''}${k ? ' st-' + k : ''}" data-wvls="${p.key}|${k}">${nm}</button>`
+              ).join('')}</span>`
+        }</div>`;
+      })
+      .join(
+        ''
+      )}<p class="wv-lnote">Последствия по Basic Set лист не считает: отметка и строка в чат.</p><button type="button" class="btn sm ghost" data-wvlclose="1">Закрыть</button></div>`;
+  }
   function statsHtml(K) {
     const { G, D } = K,
       c = X.calc(),
@@ -572,9 +615,16 @@ function makeGInv(X) {
     return HTM`<section class="wv-stats" aria-label="Главные числа"><div class="wv-sts">${num('hpLost', 'ЕЖ', c.hp)}${num('fpLost', 'ЕУ', c.fp)}${def('Уклонение', c.dodge)}${def(
       'Парирование',
       best('parry')
-    )}${def('Блок', best('block'))}</div><h4>СП по частям тела</h4><div class="wv-drs">${X.DOLL_ZONES.map(
-      ([P, n]) => `<div class="${drv(K, P[0]) ? 'on' : ''}"><small>${n}</small><b>${drv(K, P[0])}</b></div>`
-    ).join('')}</div><h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
+    )}${def('Блок', best('block'))}</div><h4>СП по частям тела</h4><div class="wv-drs">${X.DOLL_ZONES.map(([P, n]) => {
+      // плитка с конечностями — кнопка: выбита, искалечена, отсутствует (gurps-limbs.js)
+      const z = Limbs.zoneState(K.D, P[0]),
+        cls = `${drv(K, P[0]) ? 'on' : ''}${z.st ? ' st-' + z.st : ''}`;
+      return z.parts.length
+        ? `<button type="button" class="${cls}${limbK === P[0] ? ' open' : ''}" data-wvlimb="${P[0]}" aria-expanded="${limbK === P[0]}" aria-label="${esc(
+            `${n}: СП ${drv(K, P[0])}${z.st ? ', ' + limbSay(K, z) : ''}. Состояние`
+          )}"><small>${n}</small><b>${drv(K, P[0])}</b>${z.st ? `<i class="wv-lb st-${z.st}">${P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(z.st)}${z.n > 1 ? ' ×' + z.n : ''}</i>` : ''}</button>`
+        : `<div class="${cls}"><small>${n}</small><b>${drv(K, P[0])}</b></div>`;
+    }).join('')}</div>${limbPop(K)}<h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
   }
   function topHtml(K) {
     const { G, S, D } = K,
@@ -679,6 +729,7 @@ function makeGInv(X) {
       who = cid;
       sel = -1;
       popK = '';
+      limbK = '';
     }
     if (sel >= K.L.length) sel = -1;
     const cr = craftHtml();
@@ -742,6 +793,35 @@ function makeGInv(X) {
           X.C.fullArt = im;
           X.save(true);
         });
+      }
+      if (ds.wvlimb) {
+        stop();
+        limbK = limbK === ds.wvlimb ? '' : ds.wvlimb;
+        X.rerender();
+        return refocus(limbK ? '.wv-lpop button.on, .wv-lpop button' : `[data-wvlimb="${ds.wvlimb}"]`);
+      }
+      if (ds.wvlclose) {
+        stop();
+        const k = limbK;
+        limbK = '';
+        X.rerender();
+        return refocus(`[data-wvlimb="${k}"]`);
+      }
+      if (ds.wvls !== undefined) {
+        stop();
+        const [key, st] = ds.wvls.split('|'),
+          part = Limbs.bodyOf(K.D).find(p => p.key === key);
+        if (!part || Limbs.stateOf(K.D, part) === st) return;
+        if (!Limbs.setState(K.D, key, st)) return;
+        if (G$.Chat)
+          G$.Chat.add({
+            kind: 'sys',
+            who: X.C.name || 'Персонаж',
+            text: `${X.C.name || 'Персонаж'}: ${part.n.toLowerCase()} — ${st ? Limbs.stName(st) : 'снова цела'}`,
+            vis: 'open',
+          });
+        commit();
+        return refocus(`[data-wvls="${key}|${st}"]`);
       }
       if (ds.wvwipe) {
         stop();
@@ -945,6 +1025,16 @@ function makeGInv(X) {
       const x = document.querySelector('.wv-page ' + sel0);
       if (x) x.focus({ preventScroll: true });
     }, 30);
+  // Esc закрывает окно состояния частей тела
+  escLayer(
+    () => document.querySelector('.wv-page .wv-lpop'),
+    () => {
+      const k = limbK;
+      limbK = '';
+      X.rerender();
+      refocus(`[data-wvlimb="${k}"]`);
+    }
+  );
   // Esc закрывает окно слота; [ и ] листают разделы (раскладка не важна — по коду клавиши)
   escLayer(
     () => document.querySelector('.wv-page .wv-pop'),

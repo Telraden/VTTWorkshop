@@ -853,6 +853,133 @@ button.wv-tb:hover {
   text-align: left;
 }
 
+/* части тела: выбита, искалечена, отсутствует (gurps-limbs.js) — плитки «СП по частям тела», значок на слоте, строка под
+   фигурой, окно выбора */
+.wv-drs button {
+  display: grid;
+  justify-items: center;
+  padding: 3px;
+  border: 1px solid var(--wv-line);
+  border-radius: 4px;
+  background: var(--wv-bg-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+}
+.wv-drs button:hover,
+.wv-drs button.open {
+  border-color: var(--wv-gold-dim);
+}
+.wv-drs button.on b {
+  color: var(--wv-teal);
+}
+.wv-drs .st-out,
+.wv-hurt .st-out,
+.wv-lb.st-out {
+  --lst: var(--wv-gold);
+}
+.wv-drs .st-crip,
+.wv-hurt .st-crip,
+.wv-lb.st-crip {
+  --lst: var(--wv-red);
+}
+.wv-drs .st-lost,
+.wv-hurt .st-lost,
+.wv-lb.st-lost {
+  --lst: var(--wv-text-2);
+}
+.wv-drs button[class*='st-'] {
+  border-color: var(--lst);
+}
+.wv-drs button.st-lost {
+  background: repeating-linear-gradient(135deg, var(--wv-bg-2) 0 6px, color-mix(in srgb, var(--wv-line) 60%, transparent) 6px 7px);
+}
+.wv-lb {
+  font-style: normal;
+  font-size: 0.62rem;
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: 3px;
+  color: var(--wv-bg);
+  background: var(--lst);
+}
+.wv-slot .wv-cell .wv-lb {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+}
+.wv-hurt {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 8px;
+  max-width: 260px;
+  font-size: 0.72rem;
+}
+.wv-hurt span {
+  color: var(--lst);
+}
+.wv-lpop {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--wv-gold-dim);
+  border-radius: 6px;
+  background: var(--wv-bg-2);
+  display: grid;
+  gap: 6px;
+}
+.wv-lpop h5 {
+  margin: 0;
+  color: var(--wv-gold-2);
+  font-size: 0.8rem;
+}
+.wv-lrow {
+  display: grid;
+  gap: 3px;
+}
+.wv-lrow > span:first-child {
+  font-size: 0.78rem;
+}
+.wv-lrow em {
+  font-size: 0.75rem;
+  color: var(--wv-text-2);
+}
+.wv-lseg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.wv-lseg button {
+  min-height: 28px;
+  padding: 0 0.45rem;
+  border-radius: 5px;
+  border: 1px solid var(--wv-line);
+  background: var(--wv-cell);
+  color: var(--wv-text-2);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.wv-lseg button.on {
+  border-color: var(--lst, var(--wv-teal));
+  color: var(--wv-text);
+  background: var(--wv-cell-hi);
+}
+.wv-lseg button.st-out {
+  --lst: var(--wv-gold);
+}
+.wv-lseg button.st-crip {
+  --lst: var(--wv-red);
+}
+.wv-lseg button.st-lost {
+  --lst: var(--wv-text-2);
+}
+.wv-lnote {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--wv-text-2);
+}
+
 /* средняя ширина: подсказка и числа — под сеткой и персонажем */
 @media (max-width: 1250px) {
   .wv-main {
