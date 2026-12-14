@@ -98,7 +98,7 @@ const { chromium } = require('playwright');
     const l = await api.charList(),
       e = l.find(x => x.name === 'Скелет-проверка');
     const c = e && (await api.charLoad(e.id));
-    const M = (await VTT.TableStore.mooksGet(await VTT.TableStore.curCamp()));
+    const M = await VTT.TableStore.mooksGet(await VTT.TableStore.curCamp());
     return {
       c: c && { sys: c.system, tags: c.tags, npc: c.npc, n: (c.data.skills || []).length },
       m: M.find(x => x.name === 'Скелет-проверка'),
@@ -116,7 +116,9 @@ const { chromium } = require('playwright');
   );
   await p.click('[data-fmgo="mook"]');
   await p.waitForTimeout(400);
-  const n2 = await p.evaluate(async () => ((await VTT.TableStore.mooksGet(await VTT.TableStore.curCamp()))).filter(x => x.name === 'Скелет-проверка').length);
+  const n2 = await p.evaluate(
+    async () => (await VTT.TableStore.mooksGet(await VTT.TableStore.curCamp())).filter(x => x.name === 'Скелет-проверка').length
+  );
   ok('повторная заготовка обновляет, а не дублирует', n2 === 1, n2);
   // атакующий: паладин АвПП
   await set('tpl', 'sword');

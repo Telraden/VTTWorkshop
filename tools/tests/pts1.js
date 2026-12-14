@@ -36,10 +36,21 @@ const { chromium } = require('playwright');
       neg: P.num('-2'),
       split: P.each(10, 3, true),
       noSplit: P.each(10, 3, false),
-      txt: P.confirmText([{ name: 'Тирианор', system: 'avpp', data: {} }, { name: 'Сарет', system: 'avpp', data: {} }], 3, 'За сессию'),
+      txt: P.confirmText(
+        [
+          { name: 'Тирианор', system: 'avpp', data: {} },
+          { name: 'Сарет', system: 'avpp', data: {} },
+        ],
+        3,
+        'За сессию'
+      ),
     };
   });
-  ok('пустое поле и ноль — не число, «3,0» → 3, минус можно', m.empty === null && m.zero === null && m.comma === 3 && m.neg === -2, JSON.stringify(m));
+  ok(
+    'пустое поле и ноль — не число, «3,0» → 3, минус можно',
+    m.empty === null && m.zero === null && m.comma === 3 && m.neg === -2,
+    JSON.stringify(m)
+  );
   ok('поровну — целая доля, иначе каждому столько', m.split === 3 && m.noSplit === 10);
   ok('подтверждение называет каждого и число', /Тирианор \+3 оч\., Сарет \+3 оч\. — «За сессию»\?/.test(m.txt), m.txt);
   // выдача двоим: GURPS (журнал выдач) и D&D (опыт)
@@ -88,7 +99,11 @@ const { chromium } = require('playwright');
   if (await p.$('[data-gpok]')) await p.click('[data-gpok]');
   await W(300);
   const s1 = await p.evaluate(() => ({ total: state.char.data.total, log: (state.char.data.ptsLog || []).length }));
-  ok('пустое поле: ни вопроса, ни очков', asked.length === n0 && s1.total === base.total && s1.log === base.log, JSON.stringify({ base, s1 }));
+  ok(
+    'пустое поле: ни вопроса, ни очков',
+    asked.length === n0 && s1.total === base.total && s1.log === base.log,
+    JSON.stringify({ base, s1 })
+  );
   // вписали 3, отказались в подтверждении — ничего
   await p.fill('[data-gpn]', '3');
   refuse = true;

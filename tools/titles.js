@@ -23,7 +23,7 @@ const ARG_SKIP = new Set(process.argv.filter(a => a.startsWith('--skip=')).flatM
 const skipFile = f => SKIP_FILES.has(f) || ARG_SKIP.has(f);
 // не трогать места: счетчики ресурсов листа и мини-листа (тред меню), описания черт и навыков в строках (тред описаний)
 const SKIP_ATTR = /data-(?:gres|gresbar|qhp|mres|mhp|mns-r|res)\b/;
-const SKIP_TITLE = /desc|notes|\.d\b|descOf|tipOf|rowTip|Полоса на токене|Запас сил/;
+const SKIP_TITLE = /desc|notes|\.d\b|descOf|tipOf|rowTip/;
 
 // неочевидное: правило, число, причина недоступности, потеря данных
 const KEEP =
