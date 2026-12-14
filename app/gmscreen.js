@@ -299,14 +299,14 @@ const GmScreen = (() => {
       .map(([k, n]) => `<option value="${k}"${k === P.sys ? ' selected' : ''}>${n}</option>`)
       .join(
         ''
-      )}</select><label class="f" title="Уровни персонажей через запятую; пусто — по персонажам кампании">Уровни<input data-gc="lv" value="${esc(c.lv || '')}" placeholder="${esc(P.lv.join(', ') || 'нет персонажей')}"></label>${
+      )}</select><label class="f" data-tip="Уровни персонажей через запятую; пусто — по персонажам кампании">Уровни<input data-gc="lv" value="${esc(c.lv || '')}" placeholder="${esc(P.lv.join(', ') || 'нет персонажей')}"></label>${
       R.partyLevel
         ? `<label class="f">Уровень партии<input type="number" min="-1" max="25" data-gc="pl" value="${esc(c.pl || '')}" placeholder="${pl}"></label>`
         : ''
     }</div><table class="g-sk"><tr><th>Сколько</th><th>${R.unitRu}</th><th>Опыт</th><th></th></tr>${foes
       .map((f, i) => {
         const x = R.xp(f.v, pl);
-        return HTM`<tr><td><input type="number" min="0" max="99" data-gc="fn" data-i="${i}" value="${esc(f.n)}" aria-label="Сколько"></td><td><select data-gc="fv" data-i="${i}" aria-label="${esc(R.unitRu)}">${R.opts.map(o => `<option${String(f.v) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></td><td>${x == null ? 'вне таблицы' : (x * (Number(f.n) || 0)).toLocaleString('ru-RU')}</td><td><button type="button" class="x" data-gk="fdel" data-i="${i}" title="Убрать" aria-label="Убрать противника">${icon('close')}</button></td></tr>`;
+        return HTM`<tr><td><input type="number" min="0" max="99" data-gc="fn" data-i="${i}" value="${esc(f.n)}" aria-label="Сколько"></td><td><select data-gc="fv" data-i="${i}" aria-label="${esc(R.unitRu)}">${R.opts.map(o => `<option${String(f.v) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></td><td>${x == null ? 'вне таблицы' : (x * (Number(f.n) || 0)).toLocaleString('ru-RU')}</td><td><button type="button" class="x" data-gk="fdel" data-i="${i}" data-tip="Убрать" aria-label="Убрать противника">${icon('close')}</button></td></tr>`;
       })
       .join('')}</table><button type="button" class="btn ghost sm" data-gk="fadd">${icon('plus')}Противник</button>${
       J ? HTML_SUM(R, J, word) : '<p class="muted small">Нет уровней персонажей: впиши их в поле «Уровни».</p>'
@@ -362,7 +362,7 @@ const GmScreen = (() => {
         ? `<ul class="gms-list">${mine
             .map(
               t =>
-                `<li><span>${esc(t.name)}</span><button type="button" class="btn ghost sm" data-gk="rtroll" data-id="${esc(t.id)}">${icon('dice')}Бросить</button><button type="button" class="x" data-gk="rtdel" data-id="${esc(t.id)}" title="Убрать из шпаргалок" aria-label="Убрать таблицу ${esc(t.name)}">${icon('close')}</button></li>${
+                `<li><span>${esc(t.name)}</span><button type="button" class="btn ghost sm" data-gk="rtroll" data-id="${esc(t.id)}">${icon('dice')}Бросить</button><button type="button" class="x" data-gk="rtdel" data-id="${esc(t.id)}" data-tip="Убрать из шпаргалок" aria-label="Убрать таблицу ${esc(t.name)}">${icon('close')}</button></li>${
                   rolls[c.id + t.id] ? `<li class="ch-gres" aria-live="polite">${rolls[c.id + t.id].map(esc).join('<br>')}</li>` : ''
                 }`
             )
@@ -412,7 +412,7 @@ const GmScreen = (() => {
         b.push(`<button type="button" class="btn ghost sm" data-gk="pshow">${icon('u-show')}Показать игрокам</button>`);
       if (i.t === 'page' || i.t === 'ho' || i.t === 'bst')
         b.push(
-          `<button type="button" class="x" data-gk="popen" title="Открыть запись окном" aria-label="Открыть ${esc(x.name)}">${icon('u-edit')}</button>`
+          `<button type="button" class="x" data-gk="popen" data-tip="Открыть запись окном" aria-label="Открыть ${esc(x.name)}">${icon('u-edit')}</button>`
         );
       return b.join('');
     };
@@ -421,7 +421,7 @@ const GmScreen = (() => {
         ? `<ul class="gms-list gms-prep">${items
             .map(
               ({ i, x }) =>
-                `<li data-pi="${esc(i.t + ':' + i.id)}"><span><small class="gms-tag">${PT[i.t]}</small> ${esc(x ? x.name : '(удалено)')}</span><span class="gms-acts">${act(i, x)}<button type="button" class="x" data-gk="pdel" title="Убрать из заготовок (сама запись остается)" aria-label="Убрать из заготовок">${icon('close')}</button></span></li>`
+                `<li data-pi="${esc(i.t + ':' + i.id)}"><span><small class="gms-tag">${PT[i.t]}</small> ${esc(x ? x.name : '(удалено)')}</span><span class="gms-acts">${act(i, x)}<button type="button" class="x" data-gk="pdel" data-tip="Убрать из заготовок (сама запись остается)" aria-label="Убрать из заготовок">${icon('close')}</button></span></li>`
             )
             .join('')}</ul>`
         : '<p class="muted small">Заготовок нет. Добавь сцены, встречи, существ, страницы и раздатки, которые понадобятся в сессии: они останутся на своих местах, здесь — только быстрый доступ.</p>'
@@ -501,9 +501,9 @@ const GmScreen = (() => {
     const [n, ic] = KINDS[c.kind],
       body = BODY[c.kind] ? BODY[c.kind](c) : '<p class="muted small">Загрузка…</p>';
     return HTM`<section class="gms-card${c.fold ? ' fold' : ''}" data-cid="${c.id}" data-cgid="${c.id}" data-kind="${c.kind}" aria-label="${esc(n)}">\
-      <header data-cgh="1" title="Перетащи за заголовок, чтобы поставить карточку в другое место (Alt+стрелки)">${icon(ic)}<b>${n}</b><span class="sp"></span>\
-      <button type="button" class="x" data-gk="fold" aria-expanded="${!c.fold}" title="${c.fold ? 'Развернуть' : 'Свернуть'}" aria-label="${c.fold ? 'Развернуть' : 'Свернуть'}: ${esc(n)}">${icon(c.fold ? 'u-chevron-down' : 'u-chevron-up')}</button>\
-      <button type="button" class="x" data-gk="del" title="${NOTE_KIND[c.kind] ? 'Убрать карточку (текст остается на доске ведущего в хронике)' : 'Убрать карточку'}" aria-label="Убрать карточку ${esc(n)}">${icon('close')}</button></header>\
+      <header data-cgh="1" data-tip="Перетащи за заголовок, чтобы поставить карточку в другое место (Alt+стрелки)">${icon(ic)}<b>${n}</b><span class="sp"></span>\
+      <button type="button" class="x" data-gk="fold" aria-expanded="${!c.fold}" data-tip="${c.fold ? 'Развернуть' : 'Свернуть'}" aria-label="${c.fold ? 'Развернуть' : 'Свернуть'}: ${esc(n)}">${icon(c.fold ? 'u-chevron-down' : 'u-chevron-up')}</button>\
+      <button type="button" class="x" data-gk="del" data-tip="${NOTE_KIND[c.kind] ? 'Убрать карточку (текст остается на доске ведущего в хронике)' : 'Убрать карточку'}" aria-label="Убрать карточку ${esc(n)}">${icon('close')}</button></header>\
       <div class="gms-b"${c.fold ? ' hidden' : ''}>${body}</div>${c.fold ? '' : CardGrid.handle()}</section>`;
   };
   // содержимое, которое ставится после вставки (звук, асинхронные карточки)
@@ -552,7 +552,7 @@ const GmScreen = (() => {
       C = camps();
     return HTM`<div class="gms-top"><h2>${icon('u-dashboard')} Экран ведущего</h2>${
       s
-        ? `<span class="gms-camp" title="${s.from === 'table' ? 'Кампания открытого стола' : 'Кампания режима «Подготовка»'}">${icon('u-campaign')}<b>${esc(B ? B.name : 'Без кампании')}</b><small class="muted">${s.from === 'table' ? 'со стола' : 'подготовка'}</small></span>`
+        ? `<span class="gms-camp" data-tip="${s.from === 'table' ? 'Кампания открытого стола' : 'Кампания режима «Подготовка»'}">${icon('u-campaign')}<b>${esc(B ? B.name : 'Без кампании')}</b><small class="muted">${s.from === 'table' ? 'со стола' : 'подготовка'}</small></span>`
         : `<label class="f gms-cs">Кампания<select data-gs="camp"><option value="">— без кампании —</option>${C.map(
             b => `<option value="${b.id}"${b.id === camp ? ' selected' : ''}>${esc(b.name)}</option>`
           ).join('')}</select></label>`
@@ -562,7 +562,7 @@ const GmScreen = (() => {
       .map(([k, [n]]) => `<option value="${k}">${n}</option>`)
       .join(
         ''
-      )}</select></label><button type="button" class="x" data-gk="close" title="Закрыть (Esc)" aria-label="Закрыть экран ведущего">${icon('close')}</button></div>`;
+      )}</select></label><button type="button" class="x" data-gk="close" data-tip="Закрыть (Esc)" aria-label="Закрыть экран ведущего">${icon('close')}</button></div>`;
   }
   function tabsHtml() {
     return `<div class="gms-tabs" role="tablist" aria-label="Панели экрана ведущего">${PANELS.map(
