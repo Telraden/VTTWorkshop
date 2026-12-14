@@ -39,6 +39,8 @@ import { Props } from './props.js';
 import * as WallMats from './wall-mats.js';
 import { breakAt, drawRubble } from './table-break.js';
 import { Net } from './data-io.js';
+import { Terrain } from './terrain.js';
+import { makeTerrainTool } from './terrain-table.js';
 import { gurpsy } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Table: () => Table });
@@ -115,6 +117,15 @@ const Table = (() => {
     },
     get eyes() {
       return eyes;
+    },
+    get feet() {
+      return feet;
+    },
+    get ground() {
+      return ground;
+    },
+    get seesTok() {
+      return seesTok;
     },
     get tokH() {
       return tokH;
@@ -662,6 +673,7 @@ const Table = (() => {
     if (!H || H.sid !== TS.sc.id) return toast('Отменять пока нечего');
     clearTimeout(TS.saveT);
     if (TS.manC) TS.sc.fogMask = fog.maskURL();
+    Terrain.commit(TS.sc);
     histNote();
     // открытая карточка заметки держит прежний объект заметки: после отмены он уже не на сцене
     if (T.notes && T.notes.shut) T.notes.shut();
@@ -752,8 +764,9 @@ const Table = (() => {
     TS.saveT = setTimeout(
       () => {
         TS.saveT = null;
-        // маска тумана — до снимка истории: так Ctrl+Z отменяет и мазки кисти
+        // маска тумана и правки рельефа — до снимка истории: так Ctrl+Z отменяет и мазки кисти
         if (TS.manC && TS.sc) TS.sc.fogMask = fog.maskURL();
+        if (TS.sc) Terrain.commit(TS.sc);
         if (saveHist) histNote();
         saveHist = false;
         if (TS.expC && TS.sc && !TS.expLoad && TS.expSid === TS.sc.id) TS.sc.explored = TS.expC.toDataURL('image/png');
@@ -788,7 +801,7 @@ const Table = (() => {
   // Разведанное и маска тумана меняются часто: в общий пул не попадают (он рос бы без конца). У каждого поля одно место:
   // новое значение уходит целиком и заменяет прежнее, неизменное — меткой SAME.
   const SAME = '\u0002same';
-  const slotSent = { explored: null, fogMask: null };
+  const slotSent = { explored: null, fogMask: null, terD: null };
   const slot = (k, v) => {
     v = v || null;
     if (v && v === slotSent[k]) return SAME;
@@ -797,7 +810,7 @@ const Table = (() => {
   };
   const resend = () => {
     bigSent.clear();
-    slotSent.explored = slotSent.fogMask = null;
+    slotSent.explored = slotSent.fogMask = slotSent.terD = null;
   };
   // заглушка API в браузере тоже имеет onAppKey (пустой): окно игроков там сообщает о себе через BroadcastChannel,
   // поэтому слушаем его всегда, когда нет оболочки Electron (нет tablePush) — иначе новое окно получало бы ссылки на картинки без самих картинок
@@ -827,11 +840,20 @@ const Table = (() => {
       const big = {},
         // скрытое имя (отметка «Имя скрыто»): игроки видят подставное, настоящее к ним не уходит
         scene = packBig(
-          { ...P, explored: null, fogMask: null, tokens: P.tokens.map(t => (t.anon ? { ...t, name: t.anonName || 'Неизвестный' } : t)) },
+          {
+            ...P,
+            explored: null,
+            fogMask: null,
+            terD: null,
+            tokens: P.tokens.map(t => (t.anon ? { ...t, name: t.anonName || 'Неизвестный' } : t)),
+          },
           big
         );
       scene.explored = slot('explored', own && TS.expC && !TS.expLoad && TS.expSid === P.id ? TS.expC.toDataURL('image/png') : P.explored);
       scene.fogMask = slot('fogMask', own ? fog.maskURL() : P.fogMask || null);
+      // рельеф (terrain.js): мазки кисти еще не записаны — записать, чтобы игроки видели их сразу
+      if (own) Terrain.commit(P);
+      scene.terD = slot('terD', P.terD || null);
       const payload = {
         scene,
         curtain: TS.store.curtain || null,
@@ -890,6 +912,9 @@ const Table = (() => {
     blockers,
     moveBlockers,
     eyes,
+    feet,
+    ground,
+    seesTok,
     tokH,
     span,
     cast,
@@ -911,6 +936,8 @@ const Table = (() => {
   // туман вручную, свет по часу кампании, живые эффекты, окно игроков, импорт UVTT, сводка отряда
   const fog = makeFog(T),
     { fogOn, manMask } = fog,
+    // кисть «Рельеф» ведущего (terrain-table.js)
+    ter = (T.ter = makeTerrainTool(T)),
     { sceneDark, syncSun, sunLine } = makeSky(T),
     fx = makeFx(T),
     travel = makeTravel(T),
@@ -1018,6 +1045,7 @@ const Table = (() => {
         )
       );
     if (TS.tool === 'fog') return fog.subBar(sel, tip);
+    if (TS.tool === 'ter') return ter.subBar(sel, tip);
     // подрежимы группы «Токены»: выбор, цель, линейка
     // у значка без подписи — title с клавишей, если она есть
     const sub = (id, n, ic, on, k, key) =>
@@ -1290,6 +1318,7 @@ const Table = (() => {
       ['light', 'Свет', 'u-light-source', 'L'],
       ['sound', 'Звуки на карте', 'u-sound-on', 'S'],
       ['fog', 'Туман вручную', 'u-fog-brush', 'F'],
+      ['ter', 'Рельеф: высота земли сцены', 'u-elevation', 'H'],
       ['note', 'Заметки на карте', 'u-pin', 'N'],
       ['ping', 'Метка для игроков', 'u-ping', 'P'],
       ['vfx', 'Эффекты: взрыв, волна, луч, струя, брызги', 'u-magic', 'X'],
@@ -1553,7 +1582,7 @@ const Table = (() => {
   // ---------- стол игрока в сетевой игре (как в Foundry: тот же стол, права игрока) ----------
   // крупные части (картинки) приходят один раз, дальше — ссылкой; разведанное и маска тумана — своим местом
   const netBig = new Map(),
-    netSlot = { explored: null, fogMask: null },
+    netSlot = { explored: null, fogMask: null, terD: null },
     netUnpack = o =>
       JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '\u0002' && netBig.has(v) ? netBig.get(v) : v));
   // присланное ведущим → сцена стола игрока (выделение и вид сохраняются)
@@ -1561,7 +1590,7 @@ const Table = (() => {
     if (!p || !p.scene) return false;
     for (const [k, v] of Object.entries(p.big || {})) netBig.set(k, v);
     const sc = netUnpack(p.scene);
-    for (const k of ['explored', 'fogMask']) {
+    for (const k of ['explored', 'fogMask', 'terD']) {
       if (sc[k] === '\u0002same') sc[k] = netSlot[k];
       else netSlot[k] = sc[k] || null;
     }
@@ -1832,7 +1861,7 @@ const Table = (() => {
     let first = true;
     // крупные строки от ведущего: приходят один раз, дальше — ссылкой
     const bigGot = new Map(),
-      slotGot = { explored: null, fogMask: null },
+      slotGot = { explored: null, fogMask: null, terD: null },
       unpack = o => JSON.parse(JSON.stringify(o), (k, v) => (typeof v === 'string' && v[0] === '' && bigGot.has(v) ? bigGot.get(v) : v));
     // выбор сцены игроками: среди сцен, открытых ведущим (глаз); «Позвать всех сюда» отменяет выбор игроков
     let plList = [],
@@ -1891,7 +1920,7 @@ const Table = (() => {
       p.chars = unpack(p.chars || {});
       // разведанное и маска приходят в своем месте: метка SAME — без изменений
       let expSame = false;
-      for (const k of ['explored', 'fogMask']) {
+      for (const k of ['explored', 'fogMask', 'terD']) {
         if (p.scene[k] === '\u0002same') {
           p.scene[k] = slotGot[k];
           if (k === 'explored') expSame = true;
@@ -2243,6 +2272,9 @@ const Table = (() => {
       blockers,
       moveBlockers,
       eyes,
+      ground,
+      seesTok,
+      lightLvl,
       pathCells,
       fx,
       fog,

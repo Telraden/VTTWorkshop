@@ -7,6 +7,7 @@ import { Conds } from './conds.js';
 import { Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { snapTok } from './grid-snap.js';
+import { Terrain } from './terrain.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeInput(T) {
@@ -266,6 +267,10 @@ function makeInput(T) {
     }
     if (TS.tool === 'fog') {
       TS.drag = T.fog.down(x, y);
+      return;
+    }
+    if (TS.tool === 'ter' && !TS.player && e.button === 0) {
+      TS.drag = T.ter.down(x, y, e);
       return;
     }
     // звуки на карте: щелчок ставит звук или выбирает готовый
@@ -668,11 +673,20 @@ function makeInput(T) {
     if (cs.length) L.push(`<small>${e(cs.join(', '))}</small>`);
     const u = (TS.sc.grid && TS.sc.grid.unitName) || '';
     if (Number(t.elev)) L.push(`<small>высота ${e(t.elev)} ${e(u)}</small>`);
+    // рельеф сцены: земля под токеном и разница высот с выбранным (расстояние — по карте)
+    const ter = Terrain.on(TS.sc),
+      r1 = v => (Math.round(v * 10) / 10).toLocaleString('ru-RU');
+    if (ter) L.push(`<small>земля ${e(r1(T.ground(t)))} ${e(u)}</small>`);
     if (TS.sel && TS.sel !== t && T.cellsD) {
       const [ax, ay] = T.tc(TS.sel),
         [bx, by] = T.tc(t),
-        d = T.cellsD(bx - ax, by - ay) * (Number(TS.sc.grid.unit) || 1);
-      L.push(`<small>до «${e(TS.sel.name || 'выбранного')}»: ${Math.round(d * 10) / 10} ${e(u)}</small>`);
+        d = T.cellsD(bx - ax, by - ay) * (Number(TS.sc.grid.unit) || 1),
+        dz = ter ? T.feet(t) - T.feet(TS.sel) : 0;
+      L.push(
+        `<small>до «${e(TS.sel.name || 'выбранного')}»: ${Math.round(d * 10) / 10} ${e(u)}${
+          Math.abs(dz) >= 0.1 ? `, ${dz > 0 ? 'выше' : 'ниже'} на ${e(r1(Math.abs(dz)))} ${e(u)}` : ''
+        }</small>`
+      );
     }
     return L.join('');
   }
@@ -714,6 +728,7 @@ function makeInput(T) {
       TS.fogCur = toWorld(e);
       if (!TS.drag) return draw();
     }
+    if (TS.tool === 'ter' && !TS.player && TS.cv && e.target === TS.cv && !TS.drag) return T.ter.hover(...toWorld(e));
     if (!TS.drag) {
       if (TS.wallStart) {
         TS.drag = { cur: toWorld(e) };
@@ -723,6 +738,7 @@ function makeInput(T) {
     }
     const [x, y] = toWorld(e);
     if (TS.drag.fogTool) return T.fog.move(TS.drag, x, y);
+    if (TS.drag.terTool) return T.ter.move(TS.drag, x, y);
     if (TS.drag.snd) return T.amb.move(TS.drag, x, y);
     if (TS.drag.box) {
       TS.drag.box[2] = x;
@@ -859,6 +875,10 @@ function makeInput(T) {
     if (d.fogTool) {
       TS.drag = null;
       return T.fog.up(d);
+    }
+    if (d.terTool) {
+      TS.drag = null;
+      return T.ter.up(d);
     }
     if (!d.cur) TS.drag = null;
     if (d.menuTok && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) {
@@ -1309,6 +1329,8 @@ function makeInput(T) {
       p: 'ping',
       d: 'draw',
       f: 'fog',
+      h: 'ter',
+      р: 'ter',
       n: 'note',
       т: 'note',
       s: 'sound',

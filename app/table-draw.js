@@ -69,6 +69,8 @@ function makeDraw(T) {
     const m = TS.sc.map && T.img(TS.sc.map);
     if (m) TS.ctx.drawImage(m, 0, 0, TS.sc.w, TS.sc.h);
     drawGrid();
+    // высоты рельефа цветом, пока выбрана кисть «Рельеф» (terrain-table.js)
+    if (T.ter) T.ter.under();
     drawDrawings();
     drawWallTex();
     T.drawRubble(TS.ctx, TS.sc);
@@ -283,6 +285,7 @@ function makeDraw(T) {
     }
     T.fx.over();
     T.fog.drawCursor();
+    if (T.ter) T.ter.cursor();
     // зажатый Alt (как в Foundry): у ведущего подсвечиваются все токены с именами, скрытые — пунктиром
     if (TS.altHi && !TS.player) {
       const c = TS.ctx,
@@ -615,7 +618,11 @@ function makeDraw(T) {
     // створка еще поворачивается — следующий кадр
     if (Doors.busy()) requestAnimationFrame(() => T.draw());
   }
-  const seesToken = t => seesPoint(...T.tc(t));
+  // с рельефом сцены токен виден, если видна его макушка (table-vision.js seesTok), иначе — по карте видимости
+  const seesToken = t => {
+    const r = T.seesTok && TS.visC ? T.seesTok(t) : null;
+    return r == null ? seesPoint(...T.tc(t)) : r;
+  };
   function seesPoint(x, y) {
     // карта видимости еще не посчитана (новая сцена): при тумане чужое считается невидимым, иначе выдали бы засаду
     if (!TS.visC) return !T.fogOn();

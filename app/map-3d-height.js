@@ -114,10 +114,12 @@ function calc(m, areaD, o) {
   // уровни «Высоты»: клетки в полклетки карты, у каждой клетки — наибольший уровень среди видимых слоев
   const s = (m.cell || 50) / 2,
     lv = new Map();
-  for (const L of elev) for (const [key, v] of Object.entries(L.elev)) lv.set(key, Math.max(lv.get(key) || 0, Number(v) || 0));
+  // уровни ниже нуля (ямы) тоже: у клетки без значения в слое берется значение другого слоя
+  for (const L of elev)
+    for (const [key, v] of Object.entries(L.elev)) lv.set(key, lv.has(key) ? Math.max(lv.get(key), Number(v) || 0) : Number(v) || 0);
   const nz = noise(m.id),
     sc = 9 / N, // частота шума: около девяти гребней на длинную сторону
-    out = new Uint8Array(W * H);
+    out = o.raw ? new Float32Array(W * H) : new Uint8Array(W * H);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
@@ -130,9 +132,38 @@ function calc(m, areaD, o) {
         const key = Math.floor((x + 0.5) / k / s) + ',' + Math.floor((y + 0.5) / k / s);
         h += (lv.get(key) || 0) * LV;
       }
-      out[y * W + x] = Math.max(0, Math.min(255, Math.round(h * 255)));
+      out[y * W + x] = o.raw ? h : Math.max(0, Math.min(255, Math.round(h * 255)));
     }
+  if (o.raw) return { w: W, h: H, k, a: out };
   return { v: 1, w: W, h: H, d: toB64(out) };
+}
+// Рельеф сцены в метрах (terrain.js): высота в точке карты (x, y в px карты) — функция f(x, y) или null.
+// Ноль — ровная суша; один уровень «Высоты» — lvM метров (у карты M.lvM, по умолчанию 1,5 м — клетка);
+// холмы, горы и вода — в тех же уровнях, что и в 3D-виде (прибавка за уровень LV), вода и море — ниже нуля.
+// Сетка — через полклетки карты, как уровни «Высоты»
+const LAND = 0.3;
+function metersOf(m, areaD, lvM) {
+  let F = null;
+  try {
+    F = calc(m, areaD, { raw: true, res: Math.min(640, Math.max(N_DEF, Math.ceil(Math.max(m.w, m.h) / ((m.cell || 50) / 2)))) });
+  } catch (e) {
+    console.warn('map-3d-height', e);
+  }
+  if (!F) return null;
+  const per = (Number(lvM) || 1.5) / LV;
+  return (x, y) => {
+    // узлы сетки — в серединах ее точек: (i + 0.5) / k
+    const fx = Math.max(0, Math.min(F.w - 1, x * F.k - 0.5)),
+      fy = Math.max(0, Math.min(F.h - 1, y * F.k - 0.5)),
+      i = Math.min(F.w - 2, Math.floor(fx)),
+      j = Math.min(F.h - 2, Math.floor(fy)),
+      a = fx - i,
+      b = fy - j,
+      A = F.a,
+      q = j * F.w + i,
+      h = (A[q] * (1 - a) + A[q + 1] * a) * (1 - b) + (A[q + F.w] * (1 - a) + A[q + F.w + 1] * a) * b;
+    return (h - LAND) * per;
+  };
 }
 // сетка высот из сцены → числа 0…1 (Float32Array w × h); null, если сетки нет или она испорчена
 function heightArr(hg) {
@@ -147,4 +178,4 @@ function heightArr(hg) {
     return null;
   }
 }
-export { heightOf, heightArr, KH };
+export { heightOf, heightArr, metersOf, KH };

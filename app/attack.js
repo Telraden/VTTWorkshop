@@ -34,7 +34,15 @@ function makeAttack(T) {
   // постоянные объекты стола
   const { chars } = TS;
   // цель и окружение: дальность, размер и поза, укрытие и фланг по карте (attack-target.js)
-  const { gurpsTok, rangeMod, targetCalc, smPost, mapCover, mapFlank } = makeTarget({ tc, cell, cast, cellsD, blockers, eyes });
+  const { gurpsTok, rangeMod, targetCalc, smPost, mapCover, mapFlank } = makeTarget({
+    tc,
+    cell,
+    cast,
+    cellsD,
+    blockers,
+    eyes,
+    tokH: (...a) => T.tokH(...a),
+  });
   // помощники стола для вынесенных модулей атаки
   const stolHelpers = {
     T,

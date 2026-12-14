@@ -5,8 +5,9 @@ import { G$ } from './reg.js';
 import { Conds } from './conds.js';
 import { sideOf } from './token-side.js';
 import { coverByShare, flankLine, rangeModBy, segCircle } from './combat.js';
+import { Terrain } from './terrain.js';
 
-// h — функции стола: tc, cell, cast, cellsD, blockers, eyes
+// h — функции стола: tc, cell, cast, cellsD, blockers, eyes, tokH
 export function makeTarget(h) {
   const { chars } = TS;
   const tc = (...a) => h.tc(...a),
@@ -62,9 +63,13 @@ export function makeTarget(h) {
     const [ax, ay] = tc(t),
       [bx, by] = tc(g),
       S = blockers(eyes(t)),
+      // рельеф сцены: точку цели (на середине ее роста) закрывает и холм между глазами атакующего и ею
+      ter = Terrain.on(TS.sc),
+      zMid = ter ? eyes(g) - (h.tokH ? h.tokH(g) : 0) / 2 : 0,
       blocked = (x, y) => {
-        const h = cast(ax, ay, x - ax, y - ay, S);
-        return !!h && Math.hypot(h[0] - ax, h[1] - ay) < Math.hypot(x - ax, y - ay) - 1;
+        const hit = cast(ax, ay, x - ax, y - ay, S);
+        if (hit && Math.hypot(hit[0] - ax, hit[1] - ay) < Math.hypot(x - ax, y - ay) - 1) return true;
+        return ter && !Terrain.clear(TS.sc, ax, ay, eyes(t), x, y, zMid);
       },
       body = wallsOnly
         ? null

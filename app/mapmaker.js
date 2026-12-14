@@ -6,7 +6,8 @@ import { furnishLevel, furnishOne, floorsOf } from './mapmaker-furnish.js';
 import { genForest, genTown, ROOFS } from './mapmaker-outdoor.js';
 import { MapNest } from './map-nest.js';
 import { KINDS, DSTYLE, AREAS, SHAPES, SWATCH, LINES, MATS, AGROUP, ASTYLE, LABELS, TOOLS, ROOM_THEMES } from './mapmaker-data.js';
-import { heightOf } from './map-3d-height.js';
+import { heightOf, metersOf } from './map-3d-height.js';
+import { Terrain } from './terrain.js';
 import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
 // символы Картографа (тела SVG значков game-icons): app/assets/mapmaker/sprites.json — { id: [название, раздел, тело] },
 // viewBox 0 0 100 100; собирает tools/icon-open.js. Без файла Картограф работает, но без встроенных символов
@@ -263,7 +264,10 @@ const Maps = (() => {
     (lib().pat[id] && { name: lib().pat[id].name, fill: lib().pat[id].fill || '#a9bcc4', pat: id }) ||
     (TEXREG.has(id) && { name: TEXREG.get(id).name, fill: '#7f8f96', pat: id, tex: true });
   // уровни высоты: тень и обрыв растут с уровнем
-  const ELEV = [1, 2, 3, 4, 5];
+  // уровни «Высоты»: выше земли до +10, ниже (ямы, овраги, русла) до −5
+  const ELEV = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    ELEV_DN = [1, 2, 3, 4, 5],
+    ELEV_ALL = [...ELEV_DN.map(v => -v).reverse(), ...ELEV];
   // значки: viewBox 0 0 100 100, цвет — currentColor и вторая краска var(--mm2)
   const SPR = SPR_FILE;
 
@@ -1037,6 +1041,23 @@ const Maps = (() => {
     const G = groups(L.elev),
       s = step(m);
     let out = '';
+    // ниже земли: уровень −N включает клетки с высотой ≤ −N, тень у верхнего и левого края внутрь (яма)
+    for (const lv of ELEV_DN) {
+      const cells = Object.entries(G)
+        .filter(([v]) => Number(v) <= -lv)
+        .flatMap(([, c]) => c);
+      if (!cells.length) continue;
+      const P = loops(cells, s),
+        d = P.map(p => polyD(p, true)).join(' '),
+        sh = 3 + lv * 2,
+        id = `mm-pit-${L.id}-${lv}`;
+      out += `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="#04080c" fill-opacity="${0.08 + lv * 0.05}"/><path d="${d}" clip-path="url(#${id})" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="${sh * 2}" transform="translate(${sh / 2} ${sh / 2})"/><path d="${d}" fill="none" stroke="#0e1a20" stroke-opacity=".7" stroke-width="${1.5 + lv * 0.6}" stroke-linejoin="round"/>`;
+      for (const p of P) {
+        const x = Math.min(...p.map(q => q[0])),
+          y = Math.min(...p.map(q => q[1]));
+        out += `<text x="${x + 6}" y="${y + 14}" font-family="Roboto, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#eef6f9" stroke="#0e1a20" stroke-width="3" paint-order="stroke">−${lv}</text>`;
+      }
+    }
     for (const lv of ELEV) {
       // уровень N включает все клетки с высотой ≥ N: плато лежат друг на друге
       const cells = Object.entries(G)
@@ -1854,9 +1875,9 @@ const Maps = (() => {
     if (tool === 'floor')
       h += `${matSelect()}${pm}${opt.pmode === 'brush' ? br() : ''}${colIn(key, 'Оттенок', 'fill')}${swatches()}${reset}${hint('С Alt — стирать')}`;
     if (tool === 'height')
-      h += `<select data-mmo="elev">${ELEV.map(v => `<option value="${v}"${opt.elev === v ? ' selected' : ''}>Уровень +${v}</option>`).join('')}</select>${pm}${
+      h += `<select data-mmo="elev">${ELEV_ALL.map(v => `<option value="${v}"${opt.elev === v ? ' selected' : ''}>Уровень ${v > 0 ? '+' + v : '−' + -v}</option>`).join('')}</select>${pm}${
         opt.pmode === 'brush' ? br() : ''
-      }${hint('Каждый следующий уровень выше предыдущего, тень и обрыв растут. С Alt — стирать')}`;
+      }${hint('Каждый следующий уровень выше предыдущего, тень и обрыв растут; уровни ниже нуля — ямы и овраги. С Alt — стирать')}`;
     if (tool === 'room')
       h += `<select data-mmo="furn" title="Обставить новую комнату значками по теме"><option value="">Без обстановки</option><optgroup label="Картинки по назначению">${Object.entries(
         G$.HouseGen ? G$.HouseGen.TYPES : {}
@@ -2022,6 +2043,11 @@ const Maps = (() => {
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
       <label class="f" title="Размер узоров леса, гор и воды на всей карте">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
       <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
+      <label class="chk" title="Сцена на столе получит рельеф: высота земли из гор, холмов, воды и уровней «Высоты». Холмы закрывают обзор и свет, 3D-вид — в настоящем масштабе. Выключено — сцена плоская"><input type="checkbox" data-mmm="ter3d"${M.ter3d ? ' checked' : ''}><span>Рельеф у сцены</span></label>${
+        M.ter3d
+          ? `<label class="f" title="Сколько метров в одном уровне инструмента «Высота»; холмы, горы и вода считаются в тех же уровнях">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
+          : ''
+      }
       <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" title="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
       ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
@@ -3775,7 +3801,8 @@ const Maps = (() => {
       H = Math.ceil(M.h / s),
       lv = new Map();
     for (const L of M.layers)
-      if (L.visible !== false) for (const [k, v] of Object.entries(L.elev || {})) lv.set(k, Math.max(lv.get(k) || 0, Number(v) || 0));
+      if (L.visible !== false)
+        for (const [k, v] of Object.entries(L.elev || {})) lv.set(k, lv.has(k) ? Math.max(lv.get(k), Number(v) || 0) : Number(v) || 0);
     const start = [Math.max(0, Math.min(W - 1, Math.floor(p[0] / s))), Math.max(0, Math.min(H - 1, Math.floor(p[1] / s)))],
       { path, end } = riverPath((i, j) => lv.get(ck(i, j)) || 0, W, H, start, uid());
     if (path.length < 3) return toast('Отсюда реке некуда течь: щелкни выше или дальше от края', 'bad');
@@ -4661,6 +4688,18 @@ const Maps = (() => {
           else M[ds.mmm] = Number(t.value);
         }
         if (ds.mmm === 'unitName') M.unitName = t.value.trim();
+        // рельеф у сцены и высота уровня (terrain.js): по умолчанию сцена плоская, уровень — 1,5 м
+        if (ds.mmm === 'ter3d') {
+          if (t.checked) M.ter3d = true;
+          else delete M.ter3d;
+          // поле высоты уровня показывается только с флажком
+          setTimeout(side);
+        }
+        if (ds.mmm === 'lvM') {
+          const v = Number(t.value);
+          if (v > 0 && v !== 1.5) M.lvM = Math.min(100, v);
+          else delete M.lvM;
+        }
         paint();
         // эти поля есть и справа, и в строке пути по гексам: перерисовывается другая панель, фокус в этой не теряется
         if (['unit', 'unitName', 'pace'].includes(ds.mmm)) {
@@ -4905,6 +4944,11 @@ const Maps = (() => {
       // сетка высот для 3D-вида (map-3d-height.js): игрок получает рельеф вместе со сценой
       hgt: heightOf(M, areaD),
     };
+    // рельеф у сцены (флажок карты): высота земли в метрах через полклетки стола (terrain.js)
+    if (M.ter3d) {
+      const f = metersOf(M, areaD, M.lvM);
+      Terrain.put(sc, f ? Terrain.fromFn(sc, (x, y) => f(x / k, y / k)) : Terrain.blank(sc));
+    }
     return sc;
   }
 

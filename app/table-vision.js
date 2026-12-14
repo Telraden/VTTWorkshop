@@ -3,6 +3,8 @@ import { TS, onSceneLeave } from './table-state.js';
 import { HTM, esc, imgX, numRu, toast } from './util.js';
 import { Facing } from './table-facing.js';
 import { GLight } from './gurps-light.js';
+import { Terrain } from './terrain.js';
+import { TerrainTable } from './terrain-table.js';
 // Стол: геометрия фигур, стены как отрезки, линия видимости, зрение и свет токенов, туман войны.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeVision(T) {
@@ -66,11 +68,25 @@ function makeVision(T) {
   // высота стен и препятствий (по мотивам модуля Wall Height): низ b и верх t в единицах сцены, пусто — без предела.
   // Обзор: стена закрывает, если глаза на высоте z между ее низом и верхом; z == null — закрывают все стены.
   const num = (v, d) => (v === '' || v == null || isNaN(Number(v)) ? d : Number(v));
-  const span = o => [num(o.b, -Infinity), num(o.t, Infinity)];
+  // с рельефом сцены (terrain.js) низ и верх стены отсчитываются от земли под ее серединой
+  const span = o => {
+    const b = num(o.b, -Infinity),
+      t = num(o.t, Infinity);
+    if (!Terrain.on(TS.sc) || (b === -Infinity && t === Infinity)) return [b, t];
+    const g = o.x1 != null ? Terrain.at(TS.sc, (o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2) : groundOfShape(o);
+    return [b + g, t + g];
+  };
+  const groundOfShape = d => {
+    const B = T.bbox(d);
+    return B ? Terrain.at(TS.sc, (B[0] + B[2]) / 2, (B[1] + B[3]) / 2) : 0;
+  };
   const unit = () => Number(TS.sc.grid.unit) || 1;
-  // рост токена: свой или по размеру (клетка в единицах сцены × размер); глаза — над полом + рост
+  // земля под токеном (0 без рельефа); ноги — земля + «над полом»; глаза — ноги + рост
+  const ground = t => (Terrain.on(TS.sc) ? Terrain.at(TS.sc, ...tc(t)) : 0);
+  const feet = t => ground(t) + num(t.elev, 0);
+  // рост токена: свой или по размеру (клетка в единицах сцены × размер)
   const tokH = t => num(t.h, (Number(t.size) || 1) * unit());
-  const eyes = t => num(t.elev, 0) + tokH(t);
+  const eyes = t => feet(t) + tokH(t);
   // обзор закрывают стены и закрытые двери (тайная дверь — тоже дверь); окно и невидимая стена (w.kind) обзор не закрывают
   function blockers(z) {
     const on = o => {
@@ -85,7 +101,7 @@ function makeVision(T) {
   // проход: мешает стена, перекрывающая токен по высоте (от ног до макушки); через низкую стену
   // (не выше половины роста над ногами) можно перелезть, если сцена это разрешает. Окно и невидимая стена проход закрывают
   function moveBlockers(t) {
-    const f = num(t.elev, 0),
+    const f = feet(t),
       h = tokH(t),
       vault = TS.sc.vault !== false,
       on = o => {
@@ -135,7 +151,7 @@ function makeVision(T) {
         num(w.t, 0) * 13;
     for (const d of TS.sc.drawings || [])
       if (d.blocks) for (const p of d.pts || []) a += p[0] * 1.7 + p[1] * 2.3 + num(d.b, 0) * 5 + num(d.t, 0) * 9;
-    return `${TS.sc.id}:${TS.sc.walls.length}:${TS.sc.w}x${TS.sc.h}:${a.toFixed(2)}`;
+    return `${TS.sc.id}:${TS.sc.walls.length}:${TS.sc.w}x${TS.sc.h}:${a.toFixed(2)}:${Terrain.sig(TS.sc)}`;
   }
   // кэш линии видимости сбрасывается, когда стены или двери поменялись
   function losFresh() {
@@ -368,10 +384,14 @@ function makeVision(T) {
             Math.max(Number(l.dim) || 0, Number(l.bright) || 0) * cell(),
             (Number(l.bright) || 0) * cell()
           );
+        // с рельефом высота источника — над землей; для тени от холмов источник без высоты висит на высоте клетки
+        const g0 = Terrain.on(TS.sc) ? Terrain.at(TS.sc, l.x, l.y) : 0,
+          ev = l.elev === '' || l.elev == null ? null : Number(l.elev);
         return {
           x: l.x,
           y: l.y,
-          z: l.elev === '' || l.elev == null ? null : Number(l.elev),
+          z: ev == null ? null : ev + g0,
+          zt: (ev == null ? unit() : ev) + g0,
           r,
           b,
           rr,
@@ -391,6 +411,7 @@ function makeVision(T) {
             x,
             y,
             z: eyes(t),
+            zt: eyes(t),
             r,
             b,
             rr,
@@ -412,6 +433,11 @@ function makeVision(T) {
     const h = cast(x1, y1, dx, dy, blockers(z));
     return !h || Math.hypot(h[0] - x1, h[1] - y1) >= len - 0.5;
   }
+  // свет источника s доходит до точки (x, y) на высоте z (пусто — земля) над рельефом сцены
+  function terLit(s, x, y, z) {
+    if (!Terrain.on(TS.sc)) return true;
+    return Terrain.clear(TS.sc, s.x, s.y, s.zt, x, y, z == null ? Terrain.at(TS.sc, x, y) : z);
+  }
   // сцена влияет на броски: настройка сцены «Освещение влияет на броски» (по умолчанию да) и есть темнота
   const lightFxOn = (sc = TS.sc) => sc.lightFx !== false && (GLight.mode(sc) === 'b574' ? ambPen(sc) < 0 : T.sceneDark(sc) > 0.0001);
   // общий штраф сцены GURPS по таблице с. 574 (схема 'b574'); не задан — по темноте сцены (100% = −10)
@@ -431,7 +457,7 @@ function makeVision(T) {
         src = false;
       for (const s of lightSources()) {
         const d = Math.hypot(s.x - x, s.y - y);
-        if (d > s.rr || !lineClear(s.x, s.y, x, y, z == null ? s.z : z)) continue;
+        if (d > s.rr || !lineClear(s.x, s.y, x, y, z == null ? s.z : z) || !terLit(s, x, y, z)) continue;
         const p = s.gp != null ? GLight.srcPen(s.gp, (d / cell()) * ypc, s.flk) : d <= s.b ? 0 : -3;
         if (p > pen) {
           pen = p;
@@ -447,7 +473,7 @@ function makeVision(T) {
       src = null;
     for (const s of lightSources()) {
       const d = Math.hypot(s.x - x, s.y - y);
-      if (d > s.r || !lineClear(s.x, s.y, x, y, z == null ? s.z : z)) continue;
+      if (d > s.r || !lineClear(s.x, s.y, x, y, z == null ? s.z : z) || !terLit(s, x, y, z)) continue;
       const q = d <= s.b ? 2 : 1;
       if (q > v) {
         v = q;
@@ -524,16 +550,26 @@ function makeVision(T) {
     if (LIT && LIT.width === W && LIT.height === H && LIT.key === key) return LIT;
     LIT = fresh(LIT, W, H);
     const c = LIT.getContext('2d'),
-      k = TS.FK;
+      k = TS.FK,
+      ter = Terrain.on(TS.sc);
     for (const s of L) {
-      c.save();
-      polyPath(c, lightPoly(s), k);
-      c.clip();
-      c.fillStyle = lightGrad(c, s, k);
-      c.beginPath();
-      c.arc(s.x * k, s.y * k, s.r * k, 0, 7);
-      c.fill();
-      c.restore();
+      // рельеф: за холмом от источника тень (маска узлов, где земля видна с высоты источника)
+      const m = ter ? Terrain.maskOf(TS.sc, s.x, s.y, s.zt, 0, s.r) : null,
+        x = m ? scratch(6, W, H).getContext('2d') : c;
+      x.save();
+      polyPath(x, lightPoly(s), k);
+      x.clip();
+      x.fillStyle = lightGrad(x, s, k);
+      x.beginPath();
+      x.arc(s.x * k, s.y * k, s.r * k, 0, 7);
+      x.fill();
+      x.restore();
+      if (m) {
+        x.globalCompositeOperation = 'destination-in';
+        Terrain.drawMask(x, m.g, m.c, k);
+        x.globalCompositeOperation = 'source-over';
+        c.drawImage(x.canvas, 0, 0);
+      }
     }
     LIT.key = key;
     return LIT;
@@ -560,6 +596,7 @@ function makeVision(T) {
         lit.key,
         t.size,
         fh < 180 ? Math.round(t.face) + '/' + fh : '',
+        Terrain.sig(TS.sc),
       ].join('|');
     let e = SEER.get(t.id);
     if (e && e.key === key) return e;
@@ -610,6 +647,18 @@ function makeVision(T) {
       cc.globalCompositeOperation = 'source-over';
     };
     clip(c);
+    // рельеф: что видно без холмов (e.v0 — для токенов: их видно, если видна макушка, см. seesTok),
+    // и маска земли, которую не закрывают холмы
+    const tm = Terrain.on(TS.sc) ? Terrain.maskOf(TS.sc, x, y, z, 0, S.range > 0 ? S.range * cell() : Infinity) : null;
+    e.at = [x, y, z];
+    if (tm) {
+      e.v0 = fresh(e.v0, W, H);
+      e.v0.getContext('2d').drawImage(e.v, 0, 0);
+      e.v0A = null;
+      c.globalCompositeOperation = 'destination-in';
+      Terrain.drawMask(c, tm.g, tm.c, k);
+      c.globalCompositeOperation = 'source-over';
+    } else e.v0 = e.v0A = null;
     e.hasD = amb < 1 && S.dark > 0;
     if (e.hasD) {
       e.d = fresh(e.d, W, H);
@@ -622,8 +671,42 @@ function makeVision(T) {
         dc.fillRect(0, 0, W, H);
       }
       clip(dc);
+      if (tm) {
+        dc.globalCompositeOperation = 'destination-in';
+        Terrain.drawMask(dc, tm.g, tm.c, k);
+        dc.globalCompositeOperation = 'source-over';
+      }
     }
     return e;
+  }
+  // виден ли токен при рельефе: хоть один зрячий видит его клетку без учета холмов (стены, свет, дальность — e.v0)
+  // и линия от его глаз до макушки токена не уходит в землю. Без рельефа — null (решает обычная карта видимости)
+  function seesTok(t) {
+    if (!Terrain.on(TS.sc) || !TS.sc.fog) return null;
+    const [x, y] = tc(t),
+      top = eyes(t),
+      px = Math.floor(x * TS.FK),
+      py = Math.floor(y * TS.FK);
+    for (const s of seers()) {
+      const e = SEER.get(s.id);
+      if (!e || !e.at) continue;
+      if (s === t) return true;
+      const src = e.v0 || e.v;
+      if (!src || px < 0 || py < 0 || px >= src.width || py >= src.height) continue;
+      if (!e.v0A || e.v0A.src !== src || e.v0A.k !== e.key)
+        e.v0A = { src, k: e.key, d: src.getContext('2d').getImageData(0, 0, src.width, src.height).data };
+      if (e.v0A.d[(py * src.width + px) * 4 + 3] <= 40) continue;
+      if (Terrain.clear(TS.sc, e.at[0], e.at[1], e.at[2], x, y, top)) return true;
+    }
+    // открытое ведущим вручную видно и так
+    const man = TS.sc.fogMan && T.manMask();
+    if (man) {
+      const d = man
+        .getContext('2d')
+        .getImageData(Math.min(man.width - 1, Math.max(0, px)), Math.min(man.height - 1, Math.max(0, py)), 1, 1).data;
+      if (d[3] > 40) return true;
+    }
+    return false;
   }
   // разведанное у каждого токена свое (режим 'self'): канва токена читается из сцены (sc.expTok — сжатая запись, см. packExp);
   // у старых сцен записи нет — канва начинается с общего разведанного
@@ -966,6 +1049,9 @@ function makeVision(T) {
     blockers,
     moveBlockers,
     eyes,
+    feet,
+    ground,
+    seesTok,
     tokH,
     span,
     cast,
@@ -1151,6 +1237,7 @@ const TableVision = {
       }</div>\
       <label class="chk" title="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
       <label class="chk" title="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
+      ${TerrainTable.settingsHtml(sc)}\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="reset">Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
       <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;
     const light = HTM`<h4>Темнота и свет</h4>\
@@ -1192,6 +1279,8 @@ const TableVision = {
   onSettings(t, sc = TS.sc) {
     const k = t && t.dataset && t.dataset.tvis;
     if (!k) return false;
+    // рельеф сцены (terrain-table.js): включение, из карты, выровнять — сохраняет и перерисовывает сам
+    if (k === 'ter' || k === 'terMap' || k === 'terFlat') return TerrainTable.onSettings(t, sc, VIS && VIS.T);
     const n = () => (t.value === '' ? null : Math.max(0, Number(t.value) || 0)),
       out = v => {
         const o = t.closest('label') && t.closest('label').querySelector('output');

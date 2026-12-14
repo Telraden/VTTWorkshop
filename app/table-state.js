@@ -204,6 +204,7 @@ const KEYS = [
   ['L', 'свет', 'tool:light'],
   ['S', 'звуки на карте', 'tool:sound'],
   ['F', 'туман', 'tool:fog'],
+  ['H', 'рельеф', 'tool:ter'],
   ['N', 'заметка', 'tool:note'],
   ['P', 'метка', 'tool:ping'],
   ['X', 'эффекты', 'tool:vfx'],

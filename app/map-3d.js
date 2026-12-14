@@ -1,7 +1,8 @@
 import { G$, reg } from './reg.js';
 import { esc, toast } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
-import { heightOf, heightArr } from './map-3d-height.js';
+import { heightOf, heightArr, metersOf } from './map-3d-height.js';
+import { Terrain } from './terrain.js';
 // 3D-вид карты (решение автора 13.12.2026): картинка карты ложится на рельеф из сетки высот (map-3d-height.js),
 // камера наклоняется, вращается и приближается. Метки (токены) и маршрут путешествия — поверх рельефа.
 // Сначала только вид: без света по времени суток и теней. Библиотека three.js (MIT) лежит в vendor/three
@@ -69,7 +70,13 @@ function markCanvas(name, col) {
   return c;
 }
 
-// o: { title, img, w, h, hgt, fog, marks: [{ x, y, name, pc }], routes: [[[x, y]…]], note }
+// сетка высот рельефа → высоты в узлах плоскости gw × gh, растянутой ровно на W × H (узлы сетки идут через s и выходят за край)
+function terNodes(g, W, H) {
+  const a = new Float32Array(g.w * g.h);
+  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) a[j * g.w + i] = Terrain.hAt(g, (i * W) / (g.w - 1), (j * H) / (g.h - 1));
+  return a;
+}
+// o: { title, img, w, h, hgt, ter: { g, pxu }, fog, marks: [{ x, y, z, name, pc }], routes: [[[x, y]…]], note }
 async function open(o) {
   close();
   const ov = document.createElement('div');
@@ -157,10 +164,13 @@ async function open(o) {
     S = 1000 / Math.max(W, H), // карта — 1000 единиц по длинной стороне
     PW = W * S,
     PH = H * S,
-    hs = heightArr(o.hgt),
-    gw = hs ? o.hgt.w : 2,
-    gh = hs ? o.hgt.h : 2,
-    HMAX = 80; // высота рельефа при «Рельеф ×1»: 8% длинной стороны
+    // рельеф сцены в настоящем масштабе (terrain.js): o.ter = { g — сетка высот в единицах сцены, pxu — px на единицу };
+    // иначе — условная сетка 0…1 (map-3d-height.js)
+    tg = o.ter && o.ter.g,
+    hs = tg ? terNodes(tg, W, H) : heightArr(o.hgt),
+    gw = tg ? tg.w : hs ? o.hgt.w : 2,
+    gh = tg ? tg.h : hs ? o.hgt.h : 2,
+    HMAX = tg ? o.ter.pxu * S : 80; // высота рельефа при «Рельеф ×1»: условная — 8% длинной стороны, сцены — как есть
   let ex = 1;
   const scene = new T.Scene();
   scene.fog = new T.Fog(0x0d1418, 1800, 4200);
@@ -231,7 +241,7 @@ async function open(o) {
       t.colorSpace = T.SRGBColorSpace;
       const sp = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
       const hgt = 18,
-        p = P3(m.x, m.y, 26);
+        p = P3(m.x, m.y, 26 + (tg && m.z ? m.z * HMAX * ex : 0));
       sp.scale.set((hgt * c.width) / c.height, hgt, 1);
       sp.center.set(24 / c.width, 0);
       sp.position.copy(p);
@@ -420,13 +430,24 @@ async function fromMap(M, png) {
     return toast('Не удалось собрать картинку карты: ' + (e.message || e), 'bad');
   }
   const hgt = heightOf(M, G$.Maps.areaD);
+  // рельеф у сцены включен (флажок карты): настоящий масштаб — клетка стола 1,5 м, уровень — M.lvM метров
+  let ter = null;
+  if (M.ter3d) {
+    const f = metersOf(M, G$.Maps.areaD, M.lvM),
+      pseudo = { w: M.w, h: M.h, grid: { size: M.cell } };
+    ter = { g: f ? Terrain.fromFn(pseudo, f) : Terrain.blank(pseudo), pxu: M.cell / 1.5 };
+  }
   return open({
     title: M.name,
     img,
     w: M.w,
     h: M.h,
     hgt,
-    note: hgt ? '' : 'Рельефа на этой карте нет: добавь области «Горы», «Холмы» или «Вода», и они поднимутся или опустятся.',
+    ter,
+    note:
+      hgt || (ter && !ter.g.flat)
+        ? ''
+        : 'Рельефа на этой карте нет: добавь области «Горы», «Холмы» или «Вода», и они поднимутся или опустятся.',
   });
 }
 

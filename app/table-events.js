@@ -1613,6 +1613,8 @@ function makeEvents(T) {
       TS.sel.lootWho = t.value;
       return save();
     }
+    // строка кисти «Рельеф» (terrain-table.js)
+    if ((t.dataset.tterv || t.dataset.tsel === 'termode') && T.ter && T.ter.onBar(t)) return;
     if (t.dataset.tfogr) {
       TS.fogBrush.r = Math.max(0.5, Number(t.value) || 1);
       return draw();
