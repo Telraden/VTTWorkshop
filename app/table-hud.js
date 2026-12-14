@@ -135,7 +135,7 @@ function makeHud(T) {
   function palHTML(t) {
     if (pal === 'conds') {
       const H = holder(t),
-        L = Conds.list(eng(t));
+        L = Conds.listWith(eng(t), H);
       return HTM`<div class="hud-pal hud-cnd" role="group" aria-label="Состояния">${L.map(c => {
         const on = (H.conds || []).find(x => x.id === c.id),
           // D&D и PF2e: текст книги из перевода (tr-view.js), иначе свое описание

@@ -314,6 +314,16 @@ const Conds = (() => {
       { mind: -1 },
     ],
     ['unconscious', 'Без сознания', 'БС', '#ef4a5f', 0, 'Выбыл из боя.', {}],
+    // черта Regeneration (B80) уровней Very Fast (1 ЕЖ в секунду) и Extreme (10 ЕЖ в секунду): стол лечит сам в начале хода (turn.js)
+    [
+      'regen',
+      'Регенерация',
+      'Рг',
+      '#4cc98a',
+      99,
+      'Черта «Регенерация» (Regeneration, B80) уровней Very Fast (1 ЕЖ в секунду) и Extreme (10 ЕЖ в секунду): в начале своего хода восстанавливает N ЕЖ (значение — сколько).',
+      {},
+    ],
   ];
   // PF2e: fx.pen — [тип, метки, на единицу значения или число]; метки: all, check, dc, ac, save, fortitude, reflex, will, perception,
   // skill, attack, melee, ranged, spell, str…cha
@@ -552,7 +562,24 @@ const Conds = (() => {
     ['hidden', 'Спрятан', 'Сп', '#7ad1ff', 0, 'Противники знают, где он, но не видят; атака по нему — чистая проверка КС 11.', {}],
     ['concealed', 'Размыт', 'Рз', '#7ad1ff', 0, 'Атака по нему — чистая проверка КС 5.', {}],
     ['invisible', 'Невидим', 'Нв', '#7ad1ff', 0, 'Необнаружим для тех, кто его не видит.', {}],
-    ['persistent', 'Продолжительный урон', 'ПУ', '#ef4a5f', 0, 'Урон в конце хода, затем чистая проверка КС 15, чтобы прекратить.', {}],
+    [
+      'persistent',
+      'Продолжительный урон',
+      'ПУ',
+      '#ef4a5f',
+      0,
+      'Урон в конце хода, затем чистая проверка КС 15, чтобы прекратить. Кубики и вид урона (огонь, кровотечение, яд…) — в окне срока, видны в строке состояния.',
+      {},
+    ],
+    [
+      'affliction',
+      'Недуг',
+      'Нд',
+      '#4cc98a',
+      9,
+      'Яд, болезнь или проклятие со стадиями: значение — текущая стадия. Спасбросок в конце каждого интервала меняет стадию; что делает стадия — по описанию недуга.',
+      {},
+    ],
     ['encumbered', 'Перегружен', 'Пг', '#9fb3bf', 0, 'Неуклюж 1 и скорость −10 фт.', { pen: [['status', ['dex'], -1]] }],
   ];
   const GEN = [
@@ -580,18 +607,42 @@ const Conds = (() => {
   ].map(x => x.slice());
   const mk = a => a.map(([id, name, sym, color, max, desc, fx]) => ({ id, name, sym, color, max, desc, fx }));
   const BY = { dnd2024: mk(DND), gurps4: mk(GURPS), pf2e: mk(PF) };
+  // общие состояния, которых нет в списке выбора системы (14.12.2026, замечание автора): в GURPS и АвПП «Ранен»,
+  // «Регенерация» и «Быстрое лечение» — не состояния книги (Регенерация и Быстрое заживление там — черты), «Оглушен»
+  // и «Ослеплен» — повтор своих stun и blind; «Быстрое лечение» (fast healing) есть только в PF2e.
+  // Общий «Без сознания» (down) и любое общее с тем же названием, что у своего, — в список не идут (был дубль).
+  // Словарь def() помнит все общие: у кого такое уже стоит, видит значок и название и может снять.
+  // Решения автора 14.12.2026 (ответ на спорные пункты): GURPS и АвПП — без «Скрыт» (есть «Крадется», B222) и «Концентрации»
+  // (в GURPS это маневр), «Регенерация» — своя, по черте (B80); D&D — без «Ранен», «Горит», «Кровотечение» (в SRD 5.2 их нет);
+  // PF2e — без «Отравлен», «Горит», «Кровотечение» (это недуг и продолжительный урон с видом урона) и «Концентрации» (признак действий).
+  const GEN_OFF = {
+    gurps4: ['wounded', 'fheal', 'stunned', 'blinded', 'hidden', 'concentration'],
+    dnd2024: ['fheal', 'wounded', 'burning', 'bleeding'],
+    pf2e: ['poisoned', 'burning', 'bleeding', 'concentration'],
+  };
   // список и словарь состояний считаются один раз на систему: def() зовется для каждого значка каждого токена в каждом кадре
   const LC = new Map();
   const cache = eng => {
     let c = LC.get(eng);
     if (!c) {
       const own = BY[eng] || [],
-        L = [...own, ...mk(GEN).filter(g => !own.some(x => x.id === g.id))];
-      LC.set(eng, (c = { L, by: new Map(L.map(x => [x.id, x])) }));
+        off = new Set(GEN_OFF[eng] || []),
+        gen = mk(GEN).filter(g => !own.some(x => x.id === g.id)),
+        // старое общее «Без сознания» (down) у системы со своим unconscious показывается своим (название, значок, описание)
+        un = own.find(x => x.id === 'unconscious'),
+        L = [...own, ...gen.filter(g => !(g.id === 'down' && un) && !off.has(g.id) && !own.some(x => x.name === g.name))],
+        old = gen.map(g => (g.id === 'down' && un ? { ...un, id: 'down' } : g));
+      LC.set(eng, (c = { L, by: new Map([...old, ...L].map(x => [x.id, x])) }));
     }
     return c;
   };
   const list = eng => cache(eng).L;
+  // список выбора и то, что уже стоит у носителя h, но в списке системы больше нет (чтобы снять)
+  const listWith = (eng, h) => {
+    const L = list(eng),
+      ex = get(h).filter(c => !L.some(x => x.id === c.id));
+    return ex.length ? [...L, ...ex.map(c => def(eng, c.id))] : L;
+  };
   const def = (eng, id) => cache(eng).by.get(id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
   const get = h => (h && (h.conds = h.conds || [])) || [];
   // приостановленное состояние (off) не действует, но остается со своим сроком и ступенью
@@ -806,7 +857,7 @@ const Conds = (() => {
     const L = get(h);
     return HTM`<div class="cnd">${L.map(c => {
       const d = def(eng, c.id);
-      return HTM`<span class="cnd-c" style="--cc:${d.color}" data-tip="${esc(bookTip(eng, d) || d.name)}">${symHtml(d)}${esc(d.name)}${
+      return HTM`<span class="cnd-c" style="--cc:${d.color}" data-tip="${esc(bookTip(eng, d) || d.name)}">${symHtml(d)}${esc(d.name)}${c.dmg || c.dtype ? HTM`<small class="cnd-dt">${esc([c.dmg, c.dtype].filter(Boolean).join(' '))}</small>` : ''}${
         d.max
           ? HTM`<span class="cnd-n"><button type="button" data-cnd="${c.id}|n|-1">−</button>${c.n || 1}<button type="button" data-cnd="${c.id}|n|1">+</button>\
             </span>`
@@ -1171,6 +1222,7 @@ const Conds = (() => {
   const eng = sysId => (!sysId ? '' : BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId);
   return {
     list,
+    listWith,
     def,
     get,
     has,
