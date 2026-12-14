@@ -111,9 +111,9 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   ok('пустой поиск — снова одна группа', (await p.$$eval('.set-panel:not([hidden])', l => l.length)) === 1);
   // поле в блоке работает (Qol)
   await p.click('[data-setg="look"]');
-  await p.selectOption('select[data-qset="uiMode"]', 'tab');
-  ok('поле в блоке работает (вид меню «Б»)', (await p.evaluate(() => VTT.Qol.get('uiMode'))) === 'tab');
-  await p.evaluate(() => VTT.Qol.set('uiMode', 'bar'));
+  await p.selectOption('select[data-qset="uiMode"]', 'bar');
+  ok('поле в блоке работает (вид меню «Б»)', (await p.evaluate(() => VTT.Qol.get('uiMode'))) === 'bar');
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
   // снимки: 1440 и 390, две темы, три вида
   for (const [w, h] of [
     [1440, 900],

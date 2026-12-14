@@ -57,9 +57,11 @@ const DEF = {
   // цвет выбранного раздела общего меню (app-menu.js): бирюза темы или золото, как в «Ведьмаке 3» (решение автора 13.12.2026)
   // без модуля оформления (ui-look.js) и в «Старом интерфейсе»; иначе цвет — акцент оформления (vtt:lookAcc)
   menuColor: 'gold',
-  // вид меню (app-menu.js, решения автора 13.12.2026): 'bar' — «А», постоянная полоса разделов вместо шапки (по умолчанию),
-  // 'tab' — «Б», меню поверх экрана по Tab и кнопке «Меню». Меню поверх экрана по Tab открывается и при «А»
-  uiMode: 'bar',
+  // вид меню (app-menu.js; решения автора 13–14.12.2026): 'tab' — «А», меню поверх экрана по Tab и кнопке «Меню» (по умолчанию),
+  // 'bar' — «Б», постоянная полоса разделов вместо шапки. Меню поверх экрана по Tab открывается и при «Б».
+  // uiModePick — вид выбран самим пользователем (до 14.12.2026 по умолчанию была полоса: невыбравшим ставится «А»)
+  uiMode: 'tab',
+  uiModePick: false,
   // «Старый интерфейс»: прежняя главная (блоки «Главное» и «Инструменты»), без общего меню; сильнее вида меню
   oldUi: false,
 };
@@ -100,7 +102,7 @@ function apply() {
   if (tex) document.body.dataset.tex = tex;
   else delete document.body.dataset.tex;
   document.body.classList.toggle('old-ui', !!Q.oldUi);
-  document.body.classList.toggle('ui-bar', !Q.oldUi && Q.uiMode !== 'tab');
+  document.body.classList.toggle('ui-bar', !Q.oldUi && Q.uiMode === 'bar');
   // цвет меню и полосы — акцент оформления (window.uiLook, золото по умолчанию); без модуля оформления — прежний «Цвет меню»
   const acc = !Q.oldUi && window.uiLook && window.uiLook.getAcc ? window.uiLook.getAcc() : Q.menuColor;
   if (acc === 'gold') document.body.dataset.mnuc = 'gold';
@@ -112,6 +114,7 @@ function apply() {
 const save = () => api.kvSet(KEY, { ...Q });
 function set(k, v) {
   Q[k] = v;
+  if (k === 'uiMode') Q.uiModePick = true;
   save();
   if (k === 'scale') applyScale();
   apply();
@@ -138,8 +141,10 @@ const ready = api
     // пробная сборка до 14.12.2026 хранила «Старый интерфейс» как вид меню 'old'
     if (Q.uiMode === 'old') {
       Q.oldUi = true;
-      Q.uiMode = 'bar';
+      Q.uiMode = 'tab';
     }
+    // буквы поменялись местами (решение автора 14.12.2026): кто вид меню сам не выбирал, получает новый вид по умолчанию
+    if (!Q.uiModePick) Q.uiMode = 'tab';
     apply();
     if (Q.scale !== 100) applyScale();
   })
@@ -279,11 +284,11 @@ function settingsHtml() {
     `<label class="f" title="Еле заметный рисунок под стеклом окон и блоков; текст поверх читается">Фактура под стеклом<select data-qset="tex">${TEX.map(
       ([v, n]) => `<option value="${v}"${(Q.tex || (Q.slate ? 'slate' : '')) === v ? ' selected' : ''}>${n}</option>`
     ).join('')}</select></label>` +
-    `<label class="f" title="А — полоса разделов: разделы и подразделы всегда видны в шапке, на телефоне — кнопки внизу. Б — меню поверх экрана: разделы открываются клавишей Tab или кнопкой «Меню». Клавиша Tab открывает меню поверх экрана при обоих видах">Вид меню<select data-qset="uiMode">${[
-      ['bar', 'А — полоса разделов'],
-      ['tab', 'Б — меню поверх экрана'],
+    `<label class="f" title="А — меню поверх экрана: разделы открываются клавишей Tab или кнопкой «Меню». Б — полоса разделов: разделы и подразделы всегда видны в шапке, на телефоне — кнопки внизу. Клавиша Tab открывает меню поверх экрана при обоих видах">Вид меню<select data-qset="uiMode">${[
+      ['tab', 'А — меню поверх экрана'],
+      ['bar', 'Б — полоса разделов'],
     ]
-      .map(([v, n]) => `<option value="${v}"${(Q.uiMode === 'tab' ? 'tab' : 'bar') === v ? ' selected' : ''}>${n}</option>`)
+      .map(([v, n]) => `<option value="${v}"${(Q.uiMode === 'bar' ? 'bar' : 'tab') === v ? ' selected' : ''}>${n}</option>`)
       .join('')}</select></label>` +
     chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню: вид меню не действует') +
     lookHtml() +

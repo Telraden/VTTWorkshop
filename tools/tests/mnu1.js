@@ -1,5 +1,5 @@
-// Общее меню в духе «Ведьмака 3» (app-menu.js, решения автора 13.12.2026). Вид меню «А» — полоса разделов (по умолчанию),
-// «Б» — меню поверх экрана по Tab и кнопке «Меню»; «Старый интерфейс» — отдельный флажок. Проверки: главная как открытое
+// Общее меню в духе «Ведьмака 3» (app-menu.js, решения автора 13.12.2026). Вид меню «А» — меню поверх экрана по Tab и кнопке «Меню» (по умолчанию с 14.12.2026),
+// «Б» — полоса разделов; «Старый интерфейс» — отдельный флажок. Проверки: главная как открытое
 // меню, меню поверх экрана, сводка персонажа, переходы подразделов, цвет «бирюза / золото», меню игрока, полоса разделов, 390 px.
 // Снимки 1440 и 390 в темной и светлой теме — notes/menu-witcher/impl/.
 // Запуск (нужен сервер на 8765): node tools/tests/mnu1.js
@@ -23,16 +23,24 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.goto('http://localhost:8765/index.html');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
-  await p.waitForSelector('#mnuBar .mnu-bsec');
+  await p.waitForSelector('.mnu-h');
   await p.waitForTimeout(600);
   ok(
-    'по умолчанию вид «А»: полоса разделов в шапке, кнопки «Меню» нет',
-    (await p.evaluate(() => VTT.Qol.get('uiMode'))) === 'bar' &&
-      (await p.evaluate(() => document.body.classList.contains('ui-bar'))) &&
-      !(await p.isVisible('#menuBtn')) &&
-      !(await p.isVisible('.mnu-h'))
+    'по умолчанию вид «А»: меню поверх экрана, кнопка «Меню», полосы разделов нет',
+    (await p.evaluate(() => VTT.Qol.get('uiMode'))) === 'tab' &&
+      !(await p.evaluate(() => document.body.classList.contains('ui-bar'))) &&
+      (await p.isVisible('#menuBtn'))
   );
-  // дальше — вид «Б» (меню поверх экрана и строка разделов на главной), полоса — своим разделом ниже
+  // прежняя сборка сохранила полосу по умолчанию (без uiModePick) — новый вид «А»; выбравший полосу сам — остается на ней
+  const pick = [];
+  for (const saved of [{ uiMode: 'bar' }, { uiMode: 'bar', uiModePick: true }]) {
+    await p.evaluate(v => api.kvSet('qol', v), saved);
+    await p.reload();
+    await p.waitForTimeout(900);
+    pick.push(await p.evaluate(() => VTT.Qol.get('uiMode')));
+  }
+  ok('кто вид меню не выбирал — «А», кто выбрал полосу — «Б»', pick.join(',') === 'tab,bar', pick.join(','));
+  // дальше — вид «А» (меню поверх экрана и строка разделов на главной), полоса — своим разделом ниже
   await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
   await p.waitForSelector('.mnu-h');
   const blur = () => p.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -307,8 +315,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   // ---------- вид меню и «Старый интерфейс» ----------
   const modes = await p.$$eval('select[data-qset="uiMode"] option', l => l.map(o => o.value + ':' + o.textContent));
   ok(
-    'в настройках «Вид меню»: А — полоса разделов, Б — меню поверх экрана',
-    modes.join(',') === 'bar:А — полоса разделов,tab:Б — меню поверх экрана',
+    'в настройках «Вид меню»: А — меню поверх экрана, Б — полоса разделов',
+    modes.join(',') === 'tab:А — меню поверх экрана,bar:Б — полоса разделов',
     modes.join(',')
   );
   ok('в настройках отдельный флажок «Старый интерфейс»', await p.$('input[data-qset="oldUi"]'));
@@ -342,7 +350,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.waitForTimeout(1000);
     leg.push(await p.evaluate(() => [VTT.Qol.get('oldUi'), VTT.Qol.get('uiMode'), document.body.classList.contains('old-ui')].join('/')));
   }
-  ok('сохраненный «Старый интерфейс» прежних сборок остается старым', leg.join(',') === 'true/bar/true,true/bar/true', leg.join(','));
+  ok('сохраненный «Старый интерфейс» прежних сборок остается старым', leg.join(',') === 'true/tab/true,true/tab/true', leg.join(','));
   await p.evaluate(() => {
     VTT.Qol.set('oldUi', false);
     VTT.Qol.set('uiMode', 'tab');
@@ -428,7 +436,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
   await p.waitForTimeout(300);
   ok(
-    'вид «Б»: полосы нет, кнопки экрана снова в шапке, кнопка «Меню» на месте',
+    'вид «А»: полосы нет, кнопки экрана снова в шапке, кнопка «Меню» на месте',
     !(await p.isVisible('#mnuBar')) &&
       (await p.$eval('#topAct', x => x.parentNode.classList.contains('top'))) &&
       (await p.isVisible('#menuBtn'))
@@ -495,7 +503,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       ok(`390 ${theme}: кнопка закрытия меню`, await q.$('.mnu-x:visible'));
     }
     await q.keyboard.press('Escape');
-    // вид «А»
+    // вид «Б»
     await q.evaluate(() => VTT.Qol.set('uiMode', 'bar'));
     await q.waitForTimeout(500);
     if (!(w === 1440 && theme === 'dark')) await q.screenshot({ path: path.join(SHOTS, `bar-${sfx}.png`) });
@@ -571,7 +579,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await q.waitForTimeout(600);
     if (w === 390)
       ok(
-        `390 ${theme}: вид «А» на главной — сетка разделов главной, в шапке разделов нет`,
+        `390 ${theme}: вид «Б» на главной — сетка разделов главной, в шапке разделов нет`,
         (await q.isVisible('.mnu-h')) && !(await q.$('#mnuBar .mnu-bsec'))
       );
     await q.screenshot({ path: path.join(SHOTS, `bar-home-${sfx}.png`) });
@@ -602,7 +610,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await p.click(mode === 'bar' && w > 700 ? '#mnuBar [data-mnuhsec="net"]' : '.mnu-h [data-mnuhsec="net"]');
       await p.waitForTimeout(800);
       const tag = `${w} ${mode === 'tab' ? 'Б' : 'А'}`;
-      // «Сеть» с главной (вид «Б», узкий «А») или из полосы (широкий «А»)
+      // «Сеть» с главной (вид «А», узкий «А») или из полосы (широкий «А»)
       const nt = await p.evaluate(() => ({
         v: VTT.state.view,
         tabs: [...document.querySelectorAll('.net-parts [role="tab"]')].map(x => x.textContent),
@@ -714,7 +722,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await p.waitForTimeout(300);
       ok('лист: в поле ввода стрелки разделы не листают', (await p.textContent('.wv-cur')) === t0);
     }
-    ok('лист: подсказка у стрелок — «← или [»', /← или \[/.test(await p.getAttribute('.wv-arr.prev', 'title')));
+    // всплывающей подсказки у стрелок нет (решение автора 14.12.2026, аудит 5) — только aria-label
+    ok('лист: у стрелок есть aria-label', /Предыдущий раздел/.test(await p.getAttribute('.wv-arr.prev', 'aria-label')));
   } else ok('лист «Инвентарь» открылся', false);
   await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
 
