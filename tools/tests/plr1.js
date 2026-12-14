@@ -80,7 +80,7 @@ const check = (name, cond, extra) => {
       };
     });
   const G = await ui(h);
-  check('ведущий: все 11 инструментов карты', G.rail.length === 11, G.rail);
+  check('ведущий: все 12 инструментов карты (с «Рельефом»)', G.rail.length === 12, G.rail);
   check('ведущий: 4 слоя, «Пауза», кнопки ведущего наверху', G.layers === 4 && G.pause && G.top === 7, G);
   check('ведущий: в подсказке есть W и Ctrl+Z', /W — стены/.test(G.hint) && /Ctrl\+Z/.test(G.hint));
   // стол для игрока — как forPlayers в net-main.js
