@@ -462,7 +462,7 @@ const GSheet = (() => {
     }"><span class="sh-pts-ar" aria-hidden="true">▸</span><span class="sh-pts-t">Очки</span>${n('Потрачено', p.spent)}${n('Не потрачено', p.left, ' sh-pts-left' + bad)}${n(
       'Стартовых',
       p.start
-    )}${n('Заработано', p.earned)}</button>${needPts(p).replace('class="btn sm g-need"', 'class="btn sm g-need" data-fw="1"')}<button type="button" class="btn ghost sm" data-fw="1" data-gpts="1" title="Выдать заработанные очки">+ очки</button>\
+    )}${n('Заработано', p.earned)}</button>${needPts(p).replace('class="btn sm g-need"', 'class="btn sm g-need" data-fw="1"')}<button type="button" class="btn ghost sm" data-fw="1" data-gpts="1">+ очки</button>\
       <button type="button" class="sh-pts-x" data-ptsv="min" title="Свернуть полосу очков в значок" aria-label="Свернуть полосу очков">×</button></div>${
         full
           ? `<div class="sh-pts-d">${ptsRows(p)

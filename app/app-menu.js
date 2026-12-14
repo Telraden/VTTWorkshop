@@ -102,7 +102,7 @@ function pickDlg(L) {
         )
         .join(
           ''
-        )}</div><div class="row gap ask-act"><span class="sp"></span><button type="button" class="btn ghost sm" data-pick="all">Все персонажи</button><button type="button" class="btn ghost sm" data-pick="no" title="Esc">Отмена</button></div></div></div>`
+        )}</div><div class="row gap ask-act"><span class="sp"></span><button type="button" class="btn ghost sm" data-pick="all">Все персонажи</button><button type="button" class="btn ghost sm" data-pick="no">Отмена</button></div></div></div>`
     );
     document.body.appendChild(o);
     dlgOpen(o, o.firstElementChild, { label: 'Выбор персонажа' });

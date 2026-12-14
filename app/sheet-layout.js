@@ -539,7 +539,7 @@ const Tpl = (() => {
   function rail(extra = '') {
     const U = G$.UI || {};
     return U.cid
-      ? `<nav class="srail" aria-label="Токен, лавка и окна персонажа"><button type="button" class="srail-shop" data-tokgo="1" title="Сделать и поставить токен персонажу">${icon('u-builder-token')}<span>Токен</span></button>${U.shop ? `<button type="button" class="srail-shop" data-shopgo="1" title="Купить или добавить снаряжение">${icon('u-merchant')}<span>Лавка</span></button>` : ''}${extra || ''}</nav>`
+      ? `<nav class="srail" aria-label="Токен, лавка и окна персонажа"><button type="button" class="srail-shop" data-tokgo="1">${icon('u-builder-token')}<span>Токен</span></button>${U.shop ? `<button type="button" class="srail-shop" data-shopgo="1">${icon('u-merchant')}<span>Лавка</span></button>` : ''}${extra || ''}</nav>`
       : '';
   }
   // игровой вид: вкладки или все страницы подряд (печать)

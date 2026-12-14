@@ -229,7 +229,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.waitForTimeout(700);
     ok(`${vw}: ] и [ листают разделы (${nx})`, nx !== 'Инвентарь' && (await p.$eval('.wv-cur', x => x.textContent)) === 'Инвентарь');
     // точки: каждая открывает свой раздел, «Снаряжения» среди них нет
-    await p.click('.wv-dot[title="Бой"]');
+    // точка раздела — по подписи для чтения с экрана (title значка ui-tip.js переводит в data-tip)
+    const dotTab = nm => p.$$eval('.wv-dot', (l, nm) => (l.find(x => x.textContent.trim() === nm) || {}).dataset.ptab, nm);
+    await p.click(`.wv-dot[data-ptab="${await dotTab('Бой')}"]`);
     await p.waitForTimeout(700);
     ok(
       `${vw}: точка «Бой» открывает «Бой», шапка в новом виде`,
@@ -263,7 +265,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     ok(`${vw}: у стрелок нет всплывающей подсказки, есть aria-label`, nav.title === '' && nav.aria, nav.title);
     const mt = await p.$$eval('.wv-nav .stabs-l [data-ptabh]', x => x.map(i => i.closest('label').textContent.trim()));
     ok(`${vw}: в «⋯» разделы макета, «Снаряжения» нет`, mt.length > 3 && !mt.some(t => /снаряж/i.test(t)), mt.join(','));
-    await p.click('.wv-dot[title="Инвентарь"]');
+    await p.click(`.wv-dot[data-ptab="${await dotTab('Инвентарь')}"]`);
     await p.waitForTimeout(700);
     r = await rail();
     ok(

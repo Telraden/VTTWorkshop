@@ -1016,9 +1016,9 @@ async function charView0(v) {
       .join('') +
       (state.tab === 'sheet' && ['fate-fom2', 'gurps4'].includes(S.engine)
         ? Sheet.editing()
-          ? HTM`<button type="button" class="btn" data-act="editsave" title="Сохранить изменения">${icon('check')}Сохранить</button>\
+          ? HTM`<button type="button" class="btn" data-act="editsave">${icon('check')}Сохранить</button>\
             <button type="button" class="btn ghost" data-act="editcancel">Отмена</button>`
-          : `<button type="button" class="btn ghost" data-act="edit" title="Изменить прямо на листе: имя, поля шапки и числа">${icon('wizard')}Изменить</button>`
+          : `<button type="button" class="btn ghost" data-act="edit">${icon('wizard')}Изменить</button>`
         : '') +
       // счетчик опыта у систем, где его нет на листе (FoM2, PF2e); в GURPS опыт — очки персонажа, в D&D — поле листа
       ((['fate-fom2', 'pf2e'].includes(S.engine)

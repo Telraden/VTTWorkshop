@@ -193,7 +193,7 @@ const Quick = (() => {
         )
         .join('')}\
       <button \
-      type="button" data-qr="" title="Навык на +0">\
+      type="button" data-qr="">\
       <span>Другой навык</span><b>+0</b></button></div>
       <h4>Трюки</h4><ul class="q-st">${
         FOM2.allStunts(S, D)
@@ -464,9 +464,9 @@ const Quick = (() => {
       S0.engine === 'fate-fom2'
         ? '<button type="button" class="btn ghost sm" data-fw="1" data-act="rest">Передышка</button>'
         : E === G$.DND
-          ? '<button type="button" class="btn ghost sm" data-fw="1" data-drest="short" title="Короткий отдых">Короткий</button><button type="button" class="btn ghost sm" data-fw="1" data-drest="long" title="Долгий отдых">Долгий</button>'
+          ? '<button type="button" class="btn ghost sm" data-fw="1" data-drest="short">Короткий</button><button type="button" class="btn ghost sm" data-fw="1" data-drest="long">Долгий</button>'
           : E === G$.PF2
-            ? '<button type="button" class="btn ghost sm" data-fw="1" data-prest="1" title="Отдых (ночь)">Отдых</button>'
+            ? '<button type="button" class="btn ghost sm" data-fw="1" data-prest="1">Отдых</button>'
             : '';
     return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" title="Панель персонажа: оформление, токен, лавка, разделы">${c0.portrait ? `<img src="${c0.portrait}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}${man ? `<span class="q-man">${man}</span>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
   }

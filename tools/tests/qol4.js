@@ -296,8 +296,11 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await closeMdl();
     await p.evaluate(() => go('home'));
     await wait(900);
-    ok('таблицы: плитка на главной', await p.$('.home [data-qol="tables"]'));
-    await p.click('.home [data-qol="tables"]');
+    // «Таблицы» — в разделе «Компендиум» новой главной (меню app-menu.js): плитка раздела
+    await p.click('[data-mnuhsec="comp"]');
+    await wait(300);
+    ok('таблицы: плитка в разделе «Компендиум» главной', await p.$('#mmhPane [data-mnusub="comp|tables"]'));
+    await p.click('#mmhPane [data-mnusub="comp|tables"]');
     await wait(400);
     ok('таблицы: с главной открываются в одно нажатие', await p.$('#mdl .rt'));
     await closeMdl();
