@@ -117,11 +117,19 @@ const { chromium } = require('playwright');
     return { x: r.left, y: r.top };
   });
   ok('окно переносится за шапку', Math.abs(box1.x - box0.x - 60) < 6 && Math.abs(box1.y - box0.y - 40) < 6, JSON.stringify([box0, box1]));
-  await p.evaluate(() => {
-    const w = document.querySelector('.jr-win');
-    w.style.width = '700px';
-    w.style.height = '500px';
+  // размер — ручкой в углу (окно на общем механизме win-float.js; он помнит размер, заданный мышью)
+  const gr = await p.evaluate(() => {
+    const w = document.querySelector('.jr-win'),
+      g = [...document.querySelectorAll('.wf-grip')].find(x => x._wfFor === w),
+      r = w.getBoundingClientRect(),
+      q = g && g.getBoundingClientRect();
+    return { w: r.width, h: r.height, x: q ? q.left + q.width / 2 : r.right - 4, y: q ? q.top + q.height / 2 : r.bottom - 4 };
   });
+  await p.mouse.move(gr.x, gr.y);
+  await p.mouse.down();
+  await p.mouse.move(gr.x + (700 - gr.w) / 2, gr.y + (500 - gr.h) / 2, { steps: 4 });
+  await p.mouse.move(gr.x + 700 - gr.w, gr.y + 500 - gr.h, { steps: 4 });
+  await p.mouse.up();
   await W(p, 700);
   const saved = await p.evaluate(async () => await api.kvGet('journal-win', null));
   ok(

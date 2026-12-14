@@ -178,7 +178,8 @@ const PRINT = process.argv.includes('--print'),
       await api.charSave(c);
     }, id);
     await open('Воин Лэй');
-    ok(`воин, ${id}: блока заклинаний нет на листе`, !(await p.$('.w-gurps\\.spells')) && !(await p.$('.w-gurps\\.techniques')));
+    // техники у воина есть всегда: доступные от навыков и «Общие приемы» (gurps-tech-auto.js, 14.12.2026)
+    ok(`воин, ${id}: блока заклинаний нет на листе`, !(await p.$('.w-gurps\\.spells')));
   }
   // ---------- снимки макетов: 1440 и 390, светлая и темная ----------
   const LAY = [

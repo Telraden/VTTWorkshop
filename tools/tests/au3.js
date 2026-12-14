@@ -259,8 +259,9 @@ const { chromium } = require('playwright');
     return { pts: it.some(i => i.type === 'gurps.points'), hero: it.find(i => i.type === 'gurps.hero').w, rev: S.tplRev };
   });
   ok(
-    '«Одна страница»: имя во всю ширину, отдельного блока «Очки» нет (очки в шапке)',
-    !one.pts && one.hero === 12 && one.rev >= 2,
+    // с 2e1453f9 (решение автора 14.12.2026) блок «Очки» снова в готовых макетах — под атрибутами
+    '«Одна страница»: имя во всю ширину, блок «Очки» под атрибутами',
+    one.pts && one.hero === 12 && one.rev >= 3,
     JSON.stringify(one)
   );
   // ---------- узкий экран: шапка свернута, «▾» разворачивает, выбор помнится; имя на «Основе» один раз ----------
@@ -321,7 +322,7 @@ const { chromium } = require('playwright');
     const c = VTT.state.char;
     return { rev: c.tplRev, pts: c.tpl.screen.pages[0].items.some(i => i.type === 'gurps.points') };
   });
-  ok('нетронутая копия прежней «Одной страницы» получила новый вид', mig.rev >= 2 && !mig.pts, JSON.stringify(mig));
+  ok('нетронутая копия прежней «Одной страницы» получила новый вид', mig.rev >= 3 && mig.pts, JSON.stringify(mig));
   await pn.click('.shead .sh-fold');
   await pn.waitForTimeout(300);
   await pn.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'sheet' }));

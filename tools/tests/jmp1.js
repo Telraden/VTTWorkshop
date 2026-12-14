@@ -137,7 +137,15 @@ const W = Number(process.argv.find(a => /^(1440|390)$/.test(a))) || 1440,
       report.push(`ERR  ${name}: ${String(e.message).split('\n')[0].slice(0, 120)}`);
     }
   };
+  // окна, открытые кнопками на прошлом экране («Своя черта», «Свой навык» — формы добавления), закрыть по Esc
+  const closeDlgs = async () => {
+    for (let i = 0; i < 8 && (await p.$('.mdl.ask:not([hidden])')); i++) {
+      await p.keyboard.press('Escape');
+      await T(150);
+    }
+  };
   const newChar = async sys => {
+    await closeDlgs();
     await p.evaluate(() => VTT.go('home'));
     await T(500);
     await p.evaluate(() => document.querySelectorAll('#wnCard, .gx-ov').forEach(x => x.remove()));

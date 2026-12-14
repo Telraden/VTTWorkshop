@@ -114,8 +114,8 @@ const { chromium } = require('playwright');
   }
   ok(
     'АвПП: в инвентаре у зелий есть кнопка «Использовать» с подсказкой',
-    hasBtn && /лечит 1d6/.test((await p.$eval('[data-use="0"]', x => x.title).catch(() => '')) || ''),
-    await p.$eval('[data-use="0"]', x => x.title).catch(() => '')
+    hasBtn && /лечит 1d6/.test((await p.$eval('[data-use="0"]', x => x.dataset.tip || x.title || '').catch(() => '')) || ''),
+    await p.$eval('[data-use="0"]', x => x.dataset.tip || x.title || '').catch(() => '')
   );
   const st = () =>
     A(() => ({
