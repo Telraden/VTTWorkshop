@@ -442,8 +442,34 @@ function register(r) {
   R.push(r);
   scan(document.body);
 }
+// окно больше не плавает (чат ушел во вкладку стола): снять механизм, ручку угла и свои стили места и размера.
+// Снова плавать оно начнет, когда его опять вставят на страницу и подойдет match
+function detach(el) {
+  if (!el || !el._wf) return;
+  if (el._wfGrip) el._wfGrip.remove();
+  delete el._wfGrip;
+  delete el._wf;
+  delete el._wfPinned;
+  el.classList.remove('wf', 'wf-modal', 'wf-dock');
+  for (const k of [
+    'position',
+    'left',
+    'top',
+    'right',
+    'bottom',
+    'width',
+    'height',
+    'maxWidth',
+    'maxHeight',
+    'margin',
+    'transform',
+    'zIndex',
+  ])
+    el.style[k] = '';
+}
 const WinFloat = {
   register,
+  detach,
   clamp,
   clampAll,
   reset,

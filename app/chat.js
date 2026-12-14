@@ -3,6 +3,7 @@ import { HTM, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './uti
 import { partsHTML, LOC_SHORT } from './util-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 import { Chars, Net } from './data-io.js';
+import { WinFloat } from './win-float.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (util-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -945,6 +946,8 @@ document.addEventListener('keydown', e => {
 // встроить чат в чужую панель (вкладка «Чат» на столе) и вернуть обратно
 async function dock(host) {
   const el = panel();
+  // во вкладке стола чат не плавает: место и размер задает панель
+  WinFloat.detach(el);
   if (el.parentElement !== host) host.appendChild(el);
   el.classList.add('ch-dock');
   el.hidden = false;
@@ -991,6 +994,16 @@ document.addEventListener('dragstart', e => {
   e.dataTransfer.setData('text/vtt-hot', JSON.stringify(o));
   e.dataTransfer.setData('text/plain', o.text);
   e.dataTransfer.effectAllowed = 'copy';
+});
+// плавающий чат (не во вкладке стола) — общий механизм окон: тянуть за заголовок, размер за любой край и угол,
+// место и размер помнятся (win-float.js). Ручка над режимами — высота поля ввода, она своя
+WinFloat.register({
+  name: 'chat',
+  sel: '#chat',
+  head: '.ch-top',
+  key: 'chat',
+  min: [300, 320],
+  match: el => !el.classList.contains('ch-dock'),
 });
 // режим по умолчанию — с прошлого раза
 api.kvGet('chat-vis', 'open').then(v => (Dice.vis = Dice.vis || v || 'open'));

@@ -135,6 +135,8 @@ body:not(.no-rollfx) .chat .ch-new { border-color: var(--roll-new) !important; c
 .chat .ch-netroll { margin-left: 0.4em; padding: 0 0.35em; border: 1px solid var(--line); border-radius: 0.6em; color: var(--mu); font-size: 0.8em; }
 .chat .ch-netbad { display: inline-flex; gap: 0.25em; align-items: center; margin-left: 0.4em; color: var(--roll-neg); font-size: 0.85em; font-weight: 600; }
 .chat .ch-netbad svg { width: 1em; height: 1em; }
+/* плавающий чат: высота задана сама, а не парой top/bottom — после перетаскивания (win-float.js) окно не схлопывается */
+.chat:not(.ch-dock) { height: calc(100vh - 58px); }
 /* Чат: нижняя часть (14.12.2026) — ручка высоты сверху, режимы значками, команда режима, кубики набором */
 .chat .ch-log { min-height: 4rem; }
 .chat .ch-foot { flex: 0 0 auto; display: flex; flex-direction: column; border-top: 1px solid var(--ln); }

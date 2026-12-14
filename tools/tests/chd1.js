@@ -117,6 +117,41 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       return a.bottom <= d.top + 1 && d.bottom <= t.top + 1;
     });
     ok('режимы, кубики и поле ввода не перекрываются', over);
+    // плавающий чат — общий механизм окон (win-float.js): перетаскивание за заголовок, размер за левый край, память
+    ok(
+      'чат подключен к общим плавающим окнам',
+      await p.evaluate(() =>
+        VTT.G$ && VTT.G$.WinFloat
+          ? VTT.G$.WinFloat.of(document.getElementById('chat')) === 'chat'
+          : document.getElementById('chat').classList.contains('wf')
+      )
+    );
+    let R0 = await p.$eval('#chat', x => x.getBoundingClientRect().toJSON());
+    await p.mouse.move(R0.left + 60, R0.top + 18);
+    await p.mouse.down();
+    await p.mouse.move(R0.left - 200, R0.top + 60, { steps: 6 });
+    await p.mouse.up();
+    let R1 = await p.$eval('#chat', x => x.getBoundingClientRect().toJSON());
+    ok(
+      `чат тянется за заголовок (${Math.round(R0.left)} → ${Math.round(R1.left)}), высота не схлопнулась (${Math.round(R1.height)})`,
+      R1.left < R0.left - 150 && R1.height > 400
+    );
+    await p.mouse.move(R1.left + 2, R1.top + 200);
+    await p.mouse.down();
+    await p.mouse.move(R1.left - 98, R1.top + 200, { steps: 5 });
+    await p.mouse.up();
+    const R2 = await p.$eval('#chat', x => x.getBoundingClientRect().toJSON());
+    ok(`ширина за левый край (${Math.round(R1.width)} → ${Math.round(R2.width)})`, R2.width > R1.width + 80);
+    await p.waitForTimeout(300);
+    await p.reload();
+    await p.waitForTimeout(900);
+    await p.click('#chatBtn');
+    await p.waitForTimeout(400);
+    const R3 = await p.$eval('#chat', x => x.getBoundingClientRect().toJSON());
+    ok(
+      `место и размер чата запомнены (${Math.round(R3.left)}, ${Math.round(R3.width)})`,
+      Math.abs(R3.left - R2.left) < 3 && Math.abs(R3.width - R2.width) < 3
+    );
     // чат закрыт — карточка всплывает; настройка «всегда/никогда»
     await p.click('#chatBtn');
     await p.waitForTimeout(200);
