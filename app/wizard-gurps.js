@@ -635,7 +635,7 @@ async function wizard(root, S, c, save, rerender) {
       }${hint ? `<p class="small muted">Обычно у этой расы: ${esc(hint.replace(/^[^:]*:\s*/, ''))}.</p>` : ''}        <button type="button" class="btn sm" data-wkit="1">${given ? 'Выдать заново' : 'Выдать снаряжение'}</button></section>`;
     })();
     body = HTM`<h2>Снаряжение</h2><p>Вес ${GURPS4.wf(S, d, C.wt)} при базовом грузе ${GURPS4.wf(S, d, C.bl)}: нагрузка ${
-      ['нет', 'легкая', 'средняя', 'тяжелая', 'очень тяжелая'][C.enc]
+      ['нет', 'легкая', 'средняя', 'тяжелая', 'сверхтяжелая'][C.enc]
     }, ход ${GURPS4.lf(S, d, C.move)}, уклонение ${C.dodge}.</p>\
       ${kitHtml}<div class="g-two"><section><h3>У персонажа</h3>${
         mine.length

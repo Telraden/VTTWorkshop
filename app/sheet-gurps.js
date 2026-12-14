@@ -913,7 +913,7 @@ const GSheet = (() => {
     spells: blkSpells,
     defense: blkDefense,
     enc: () => {
-      const names = ['Нет', 'Легкая', 'Средняя', 'Тяжелая', 'Оч. тяжелая'];
+      const names = ['Нет', 'Легкая', 'Средняя', 'Тяжелая', 'Сверхтяжелая'];
       if (blank)
         return HTM`<section class="blk"><h3>Нагрузка</h3><table class="g-sk"><tr><th>Уровень</th><th>Вес</th><th>Ход</th><th>Уклон.</th>\
           </tr>${names
