@@ -826,6 +826,34 @@ async function sceneOf(e) {
     tk = sc && sc.tokens.find(t => t.id === e.tokenId);
   return { T, open, st, sc, tk, onTable: open && T.now().sc === sc };
 }
+// токен персонажа charId на сцене sc рядом с дверью w: от края токена до отрезка двери — меньше половины клетки
+// (стоит в клетке у двери, в том числе по диагонали)
+function doorNear(sc, charId, w) {
+  const g = (sc && sc.grid && Number(sc.grid.size)) || 70;
+  const dSeg = (px, py) => {
+    const vx = w.x2 - w.x1,
+      vy = w.y2 - w.y1,
+      L = vx * vx + vy * vy,
+      k = L ? Math.max(0, Math.min(1, ((px - w.x1) * vx + (py - w.y1) * vy) / L)) : 0;
+    return Math.hypot(px - (w.x1 + k * vx), py - (w.y1 + k * vy));
+  };
+  return (sc.tokens || []).some(t => {
+    if (!charId || t.charId !== charId || t.hidden) return false;
+    const s = (Number(t.size) || 1) * g,
+      x0 = Number(t.x) || 0,
+      y0 = Number(t.y) || 0;
+    // ближайшая к двери точка токена: проверка по краю квадрата токена с шагом в четверть клетки
+    for (let i = 0; i <= 4 * (Number(t.size) || 1); i++)
+      for (const [px, py] of [
+        [x0 + (i * g) / 4, y0],
+        [x0 + (i * g) / 4, y0 + s],
+        [x0, y0 + (i * g) / 4],
+        [x0 + s, y0 + (i * g) / 4],
+      ])
+        if (dSeg(px, py) < g / 2) return true;
+    return false;
+  });
+}
 async function applyPatch(e) {
   const { T, open, st, sc, tk, onTable } = await sceneOf(e);
   if (!tk) return;
@@ -1130,6 +1158,9 @@ if (has())
               q => q.door && (at ? Math.abs((q.x1 + q.x2) / 2 - at[1]) <= 1 && Math.abs((q.y1 + q.y2) / 2 - at[2]) <= 1 : q.id === key)
             );
         if (!w || w.secret) return;
+        // дверь — только рядом: токен персонажа игрока касается двери или стоит в соседней клетке (решение автора
+        // 14.12.2026, аудит 5, п. 10: «только в 1 клетке»)
+        if (!doorNear(sc, e.charId, w)) return toast(`${e.name || 'Игрок'} тянется к двери издалека: нужно подойти к ней вплотную`);
         if (w.locked) return toast(`${e.name || 'Игрок'} дергает запертую дверь`);
         w.open = !w.open;
         if (K && K.save) {
