@@ -77,8 +77,12 @@ function stateOf(S, D, p, x) {
   const K = C(),
     tierOk = !!p && p.tier >= x.r.tier && !K.tierOff(x.r.tier),
     n = canCount(D, x.r),
-    mats = n == null ? true : n > 0;
-  return { learned: x.i >= 0, tierOk, n, mats, can: x.i >= 0 && tierOk && (mats || K.st.buy) };
+    mats = n == null ? true : n > 0,
+    it = K.libItem(S, x.r),
+    // покупные материалы — только если хватает денег (в долг не делаем)
+    buy = n == null || K.st.buy,
+    cash = !buy || !it || !K.moneyLack(D, K.costOf(S, x.r, it, K.gradable(it) ? K.st.q : ''));
+  return { learned: x.i >= 0, tierOk, n, mats, cash, can: x.i >= 0 && tierOk && (mats || K.st.buy) && cash };
 }
 
 function overview(S, D, P) {
@@ -319,7 +323,7 @@ function detailHtml(S, D, p) {
   const noIngs =
     r.ings && r.ings.length
       ? ''
-      : `<p class="small muted pw-noing">Ингредиенты не заданы: материалы покупаются на ${K.coinTxt(K.buyOf(cost))} (половина цены вещи${K.pctTxt() ? ',' + K.pctTxt().slice(2, -1) : ''}).</p>`;
+      : `<p class="small muted pw-noing">Ингредиенты не заданы: материалы покупаются на ${K.coinTxt(K.buyOf(cost))} (половина цены вещи${K.pctTxt() ? ', ' + K.pctTxt().slice(2, -1) : ''}).</p>`;
   const why = !s.learned
     ? 'Сначала выучи рецепт'
     : !s.tierOk
@@ -328,7 +332,9 @@ function detailHtml(S, D, p) {
         : 'Ступень профессии ниже ступени рецепта'
       : !s.mats && !K.st.buy
         ? 'Не хватает материалов (или отметь «Материалы покупаю»)'
-        : '';
+        : (K.st.buy || !(r.ings && r.ings.length)) && K.moneyLack(D, cost)
+          ? K.lackTxt(K.moneyLack(D, cost))
+          : '';
   return `<div class="pw-mid">${ringHtml(S, D, r, it, s)}${noIngs}
     <dl class="pw-facts"><dt>Выход</dt><dd>${K.outOf(r)} шт.</dd><dt>Время</dt><dd>${K.timeTxt(cost, mats)}</dd><dt>Цена вещи</dt><dd>${K.coinTxt(cost)}</dd><dt>Материалы</dt><dd>${K.coinTxt(
       mats

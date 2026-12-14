@@ -46,7 +46,15 @@ const st = { q: '', tools: 'auto', buy: false, pct: 0, add: '', addm: '' };
 // покупные материалы: половина цены вещи (11.3) с наценкой или скидкой торговца в процентах (st.pct: +20 — дороже, −15 — дешевле);
 // одна формула для строки рецепта, окна профессий и списания денег
 const pctOf = () => Math.max(-100, Math.min(1000, Number(st.pct) || 0));
-const buyOf = s => Math.max(0, (s / 2) * (1 + pctOf() / 100));
+// оплата целыми медяками (округление вверх): та же сумма в строке рецепта, в окне профессий и при списании
+const buyOf = s => Math.ceil(Math.max(0, (s / 2) * (1 + pctOf() / 100)) * 100 - 1e-6) / 100;
+// денег не хватает на покупные материалы: { need, have } или null (в долг не делаем)
+const moneyLack = (D, s) => {
+  const need = buyOf(s),
+    have = Number(D && D.money) || 0;
+  return have + 1e-9 < need ? { need, have } : null;
+};
+const lackTxt = L => `Не хватает денег: нужно ${coinTxt(L.need)}, есть ${coinTxt(L.have)}`;
 const pctTxt = () => (pctOf() ? ` (${pctOf() > 0 ? 'наценка +' : 'скидка −'}${Math.abs(pctOf())}%)` : '');
 // поле процента рядом с «Материалы покупаю» (лист и окно профессий; data-атрибут у каждого свой)
 const pctHtml = attr =>
@@ -398,11 +406,14 @@ async function make(S, D, i) {
           QUAL.findIndex(x => x[0] === st.q)
         )
       : 0,
-    tk = toolKey(S, D, P.en, it.name),
+    // цена с качеством: материалы, время и цена готовой вещи (11.2–11.3)
+    s = costOf(S, r, it, QUAL[qi][0]);
+  // покупные материалы («Материалы покупаю» или рецепт без ингредиентов): без денег не делаем
+  const lack = (!ings || st.buy) && moneyLack(D, s);
+  if (lack) return toast(lackTxt(lack), 'bad');
+  const tk = toolKey(S, D, P.en, it.name),
     tm = TOOLS.find(x => x[0] === tk)[2],
     qm = QUAL[qi][2],
-    // цена с качеством: материалы, время и цена готовой вещи (11.2–11.3)
-    s = costOf(S, r, it, QUAL[qi][0]),
     eff = P.lvl + tm + qm,
     // итог броска GURPS приходит строкой «выпало/цель»
     raw = parseInt(
@@ -609,6 +620,8 @@ const Craft = {
   profIco,
   make,
   buyOf,
+  moneyLack,
+  lackTxt,
   pctTxt,
   pctHtml,
 };
