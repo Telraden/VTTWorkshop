@@ -18,9 +18,9 @@ const ROOT = path.join(__dirname, '..', 'app');
 const LIST = path.join(__dirname, 'titles.json');
 
 // не трогать: файлы других тредов (меню, главная, быстрый лист, шапка листа, макет, экран ведущего)
-const SKIP_FILES = new Set(['app-menu.js', 'home.js', 'quick.js', 'quick-side.js', 'quick-more.js', 'app.js', 'gmscreen.js', 'ui-tip.js']);
+const SKIP_FILES = new Set(['ui-tip.js']);
 const ARG_SKIP = new Set(process.argv.filter(a => a.startsWith('--skip=')).flatMap(a => a.slice(7).split(',')));
-const skipFile = f => SKIP_FILES.has(f) || ARG_SKIP.has(f) || /^sheet-layout/.test(f);
+const skipFile = f => SKIP_FILES.has(f) || ARG_SKIP.has(f);
 // не трогать места: счетчики ресурсов листа и мини-листа (тред меню), описания черт и навыков в строках (тред описаний)
 const SKIP_ATTR = /data-(?:gres|gresbar|qhp|mres|mhp|mns-r|res)\b/;
 const SKIP_TITLE = /desc|notes|\.d\b|descOf|tipOf|rowTip|Полоса на токене|Запас сил/;

@@ -106,7 +106,7 @@ function makeInfo(state) {
           .map(p => `<p>${esc(p)}</p>`)
           .join('');
     return HTM`<div class="ipop-h"><div><b>${esc(e.name)}</b>${alt ? `<small${enLang(alt)}>${esc(alt)}</small>` : ''}</div>\
-      <button type="button" class="x" data-ipx="1" title="Закрыть">${icon('close')}</button></div>\
+      <button type="button" class="x" data-ipx="1" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>\
       <div class="ipop-b"><p class="ipop-k">${esc(Rules.TYPES[e.type] || e.type || '')}${e.packName ? ' · ' + esc(e.packName) : ''}</p>${
         props.length
           ? `<table class="ipop-t">${props.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(Rules.catRu ? (k === 'Категория' ? String(v).split(' | ').map(Rules.catRu).join(', ') : v) : v)}</td></tr>`).join('')}</table>`
@@ -125,7 +125,7 @@ function makeInfo(state) {
   };
   const tipHTML = (title, sub, text) =>
     HTM`<div class="ipop-h"><div><b>${esc(title)}</b>${sub ? `<small${enLang(sub)}>${esc(sub)}</small>` : ''}</div>\
-      <button type="button" class="x" data-ipx="1" title="Закрыть">${icon('close')}</button></div>\
+      <button type="button" class="x" data-ipx="1" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>\
       <div class="ipop-b">${String(text || '')
         .split('\n')
         .filter(p => p.trim())

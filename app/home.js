@@ -786,7 +786,7 @@ async function home(v) {
       return parts.join(' · ');
     };
     const card = c =>
-      HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
+      HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" data-tip="Перетащи на вкладку кампании, чтобы привязать">\
         <label class="csel" data-tip="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
         aria-label="Выбрать ${esc(c.name || 'Без имени')}"></label><span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
         <small>${GURPS4.avClassIco(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" data-tip="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${

@@ -197,7 +197,7 @@ function controls(S, c, s, idx) {
       .filter(Boolean)
       .join('. '),
     cut = costCut(lvl);
-  return HTM`<span class="sp-ctl" data-sprow="${idx}">${ens}<button type="button" class="roll" data-wroll='${jq(cast)}' data-tip="3d6 под ${cast.target}. Сотворить${cut ? '; цена снижена на ' + cut : ''}">${cast.target}</button>${
+  return HTM`<span class="sp-ctl" data-sprow="${idx}">${ens}<button type="button" class="roll" data-wroll='${jq(cast)}' ${cut ? ` data-tip="Цена снижена на ${cut} за высокий уровень заклинания"` : ''} aria-label="Сотворить: 3d6 под ${cast.target}">${cast.target}</button>${
     atk ? `<button type="button" class="roll sp-atk" data-wroll='${jq(atk)}' data-tip="${esc(note)}">${icon2()}${atk.target}</button>` : ''
   }<button type="button" class="ib sp-res${ro.res !== 'fp' || ro.n != null ? ' on' : ''}" data-gspend="${idx}" data-cid="${esc(c.id)}" data-tip="Ресурс: ${esc(resName(c.data, ro.res))}${ro.pool ? ' (пул «' + esc(ro.pool.name) + '»)' : ''}${ro.n != null ? ', ' + ro.n : ''}. Нажми, чтобы выбрать, что тратить" aria-label="Ресурс: ${esc(resName(c.data, ro.res))}${ro.pool ? ' (пул «' + esc(ro.pool.name) + '»)' : ''}${ro.n != null ? ', ' + ro.n : ''}. Нажми, чтобы выбрать, что тратить">⚡</button></span>`;
 }

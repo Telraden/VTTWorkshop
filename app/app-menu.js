@@ -1057,7 +1057,7 @@ async function barPaint() {
   Bar.subs.innerHTML = L.map(
     x =>
       // у вкладок листа — и data-tab, как у прежних вкладок в шапке (они в «А» спрятаны): щелчок по [data-tab=…] попадает сюда
-      `<button type="button" class="mnu-bsub${x.k === sub ? ' on' : ''}" data-mnusub="${esc(sec + '|' + x.k)}"${x.tab ? ` data-tab="${x.tab}"` : ''} title="${esc(x.d)}"${
+      `<button type="button" class="mnu-bsub${x.k === sub ? ' on' : ''}" data-mnusub="${esc(sec + '|' + x.k)}"${x.tab ? ` data-tab="${x.tab}"` : ''} data-tip="${esc(x.d)}"${
         x.k === sub ? ' aria-current="page"' : ''
       }>${esc(x.n)}${cntHtml(cntOf(sec, x.k))}</button>`
   ).join('');
