@@ -129,10 +129,35 @@
 .wv-dot.on {
   background: var(--wv-gold);
 }
+/* «⋯» (какие разделы показывать) — справа в ряду точек, под стрелкой «▶», а не поверх нее (аудит 5); размер — как у стрелок */
 .wv-nav .stabs-m {
-  position: absolute;
-  right: 0;
-  top: 0;
+  position: relative;
+  grid-column: -2;
+  grid-row: 2;
+  justify-self: end;
+  margin: 0;
+}
+.wv-nav.has-m .wv-dots {
+  grid-column: 2 / -2;
+  grid-row: 2;
+}
+.wv-nav .stabs-m > summary {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 0.4rem;
+  border-radius: 18px;
+  border: 1px solid var(--wv-gold-dim);
+  background: var(--wv-cell);
+  color: var(--wv-gold-2);
+  line-height: 1;
+}
+.wv-nav .stabs-m > summary:hover,
+.wv-nav .stabs-m[open] > summary {
+  background: var(--wv-cell-hi);
+  border-color: var(--wv-gold);
 }
 
 /* верхняя строка: деньги, вес и нагрузка, очки, переключатель вида */

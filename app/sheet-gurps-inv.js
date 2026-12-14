@@ -597,13 +597,12 @@ function makeGInv(X) {
       ),
       prev = pages[(k - 1 + n) % n],
       next = pages[(k + 1) % n];
-    return HTM`<nav class="wv-nav" aria-label="Разделы листа"><button type="button" class="wv-arr prev" data-ptab="${prev.id}" title="Предыдущий раздел: ${esc(
-      prev.title
-    )} (клавиши ← или [)" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
+    // у стрелок нет всплывающей подсказки (решение автора 14.12.2026, аудит 5): только aria-label; «⋯» — в ряду точек (класс has-m)
+    return HTM`<nav class="wv-nav${extra ? ' has-m' : ''}" aria-label="Разделы листа"><button type="button" class="wv-arr prev" data-ptab="${prev.id}" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
       prev.title
     )}</button><h2 class="wv-cur">${esc(pages[k].title)}</h2><button type="button" class="wv-nt" data-ptab="${next.id}" tabindex="-1" aria-hidden="true">${esc(
       next.title
-    )}</button><button type="button" class="wv-arr next" data-ptab="${next.id}" title="Следующий раздел: ${esc(next.title)} (клавиши → или ])" aria-label="Следующий раздел: ${esc(
+    )}</button><button type="button" class="wv-arr next" data-ptab="${next.id}" aria-label="Следующий раздел: ${esc(
       next.title
     )}">▶</button><div class="wv-dots" role="tablist" aria-label="Все разделы">${pages
       .map(
@@ -633,6 +632,12 @@ function makeGInv(X) {
         sh.classList.add('wv');
         const st = sh.querySelector('nav.stabs'),
           menu = st && st.querySelector('.stabs-m');
+        // в «⋯» (какие разделы показывать) нет вкладки «Снаряжение»: в этом виде ее нет (аудит 5)
+        if (menu)
+          t.pages.filter(gearPage).forEach(g => {
+            const i = menu.querySelector(`[data-ptabh="${g.id}"]`);
+            if (i && i.closest('label')) i.closest('label').remove();
+          });
         if (st) st.outerHTML = navHtml(pages, id, menu ? menu.outerHTML : '');
         else sh.insertAdjacentHTML('afterbegin', navHtml(pages, id));
       }
