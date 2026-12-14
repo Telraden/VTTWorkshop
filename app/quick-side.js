@@ -131,7 +131,7 @@ const secHtml = (L, sub) => L.map(s => (sub ? `<h5>${esc(s.t)}</h5>` : '') + s.h
 // X: { S, c, E, atk() — атаки окна персонажа (quick.js atkHTML), loc — часть тела для атак }
 const gurpsRoll = (D, t, n0, k = '', a = '') => {
   const n = n0 + (G$.Conds ? G$.Conds.gurps(D, k, a) : 0);
-  return `<button type="button" data-qg="${esc(t)}|${n}" title="3d6 под ${n}${n !== n0 ? ` (было ${n0}: ${esc(G$.Conds.gurpsWhy(D, k, a))})` : ''}"><span>${esc(t)}</span><b>${n}</b></button>`;
+  return `<button type="button" data-qg="${esc(t)}|${n}" ${n !== n0 ? ` data-tip="было ${n0}: ${esc(G$.Conds.gurpsWhy(D, k, a))}"` : ''}><span>${esc(t)}</span><b>${n}</b></button>`;
 };
 const step = (lbl, cur, max, minus, plus) =>
   `<div class="q-tr"><span>${lbl}</span><span class="stepper"><button type="button" ${minus} aria-label="${lbl}: меньше">−</button><b>${cur}</b>${
@@ -236,7 +236,7 @@ const R = {
       .sort((a, b) => b.pin - a.pin || b.lvl - a.lvl || a.nm.localeCompare(b.nm, 'ru'));
     if (!L.length) return fav + '<p class="muted small">Навыков нет.</p>';
     const row = x =>
-      `<div class="qm-sk qs-sk${x.pin ? ' pin' : ''}" data-qmn="${esc(x.nm.toLowerCase())}"><button type="button" class="qs-pin" data-qspin="${esc(x.nm)}" title="${
+      `<div class="qm-sk qs-sk${x.pin ? ' pin' : ''}" data-qmn="${esc(x.nm.toLowerCase())}"><button type="button" class="qs-pin" data-qspin="${esc(x.nm)}" data-tip="${
         x.pin ? 'Открепить' : 'Закрепить сверху'
       }" aria-label="${x.pin ? 'Открепить' : 'Закрепить'}: ${esc(x.nm)}" aria-pressed="${x.pin}">★</button>${gurpsRoll(D, x.nm, x.lvl, 'skill', x.attr)}</div>`;
     return `${fav}<input type="search" class="qm-find" data-qmfind placeholder="Найти навык (${L.length})" aria-label="Найти навык"><div class="qs-skl">${L.map(row).join('')}</div>`;
@@ -258,7 +258,7 @@ const R = {
       D = X.c.data,
       K = X.K,
       P = G$.QuickMore ? G$.QuickMore.parts(X.S, X.c, { head: true }) : null;
-    return `<div class="qs-gear"><span class="wv-tb" title="Деньги">${icon('u-coins')}<b>${esc(wvMoney(G, X.S, D))}</b></span>${wvLoad(G, X.S, D, K)}</div>${
+    return `<div class="qs-gear"><span class="wv-tb" data-tip="Деньги">${icon('u-coins')}<b>${esc(wvMoney(G, X.S, D))}</b></span>${wvLoad(G, X.S, D, K)}</div>${
       P && P.eq ? `<h5>Заряды и количество</h5>${P.eq}` : ''
     }`;
   },
@@ -321,9 +321,9 @@ function cfgHtml() {
     (k, i) =>
       `<div class="qs-cr"><label class="chk"><input type="checkbox" data-qson="${k}"${isOff(k) ? '' : ' checked'}><span>${esc(NAME[k])}</span></label><button type="button" class="x" data-qsmv="${k}|-1"${
         i ? '' : ' disabled'
-      } title="Выше" aria-label="${esc(NAME[k])}: выше">↑</button><button type="button" class="x" data-qsmv="${k}|1"${
+      } data-tip="Выше" aria-label="${esc(NAME[k])}: выше">↑</button><button type="button" class="x" data-qsmv="${k}|1"${
         i < L.length - 1 ? '' : ' disabled'
-      } title="Ниже" aria-label="${esc(NAME[k])}: ниже">↓</button></div>`
+      } data-tip="Ниже" aria-label="${esc(NAME[k])}: ниже">↓</button></div>`
   ).join(
     ''
   )}<div class="row gap"><button type="button" class="btn ghost sm" data-qsreset="1">Как было</button><button type="button" class="btn sm" data-qscfg="1">Готово</button></div></div>`;
@@ -340,7 +340,7 @@ function html(X) {
     .join('');
   return `<div class="qs-bar"><b class="q-n">${esc(X.c.name || 'Без имени')}</b>${X.g ? `<small class="muted">Ход ${esc(String(X.K.move))}</small>` : ''}<button type="button" class="x qs-cfgb${
     cfgOpen ? ' on' : ''
-  }" data-qscfg="1" title="Блоки: какие показывать и в каком порядке" aria-expanded="${cfgOpen}">${icon('u-settings')}</button></div>${cfgOpen ? cfgHtml() : ''}<div class="qs-list">${blocks}</div>`;
+  }" data-qscfg="1" data-tip="Блоки: какие показывать и в каком порядке" aria-label="Блоки: какие показывать и в каком порядке" aria-expanded="${cfgOpen}">${icon('u-settings')}</button></div>${cfgOpen ? cfgHtml() : ''}<div class="qs-list">${blocks}</div>`;
 }
 // после правки: заменить только изменившиеся блоки; false — нужен полный html (изменился набор блоков)
 function patch(root, X) {

@@ -8,7 +8,7 @@ import { BookView } from './book-view.js';
 import { gurpsy } from './sys-ui.js';
 
 const roll = (c, title, target, tags = ['skill'], extra = {}) =>
-  `<button type="button" class="roll" data-wroll='${esc(JSON.stringify({ kind: 'gurps', title: `${title}`, target, tags, cid: c.id, who: c.name, ...extra }))}' title="3d6 под ${target}">${target}</button>`;
+  `<button type="button" class="roll" data-wroll='${esc(JSON.stringify({ kind: 'gurps', title: `${title}`, target, tags, cid: c.id, who: c.name, ...extra }))}' aria-label="${esc(title)}: бросок 3d6 под ${target}">${target}</button>`;
 // название предмета в строке: русское по словарю, иначе свое; у записей без name (из gmentor, слитые стопки) — запасные поля, но не пустая строка
 const itemName = (G, S, it) =>
   (G.ruName && S ? G.ruName(S, 'e', it) : '') ||

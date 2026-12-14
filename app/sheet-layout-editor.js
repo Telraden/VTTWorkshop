@@ -46,7 +46,7 @@ function makeEditor(X) {
         if (pp.t === 'color')
           return HTM`<label class="f">${pp.l}<span class="row gap"><input type="color" ${attr} value="${esc(v || '#000000')}"><button type="button" class="x" data-clr="${attr.match(/data-\w+="([^"]+)"/)[1]}\
             " \
-            title="Сбросить">×</button>\
+            data-tip="Сбросить" aria-label="Сбросить">×</button>\
             </span></label>`;
         if (pp.t === 'image')
           return HTM`<label class="f">${pp.l}<span class="row gap"><button type="button" class="btn ghost" data-pimg="${pp.k}">Выбрать…</button>${
@@ -196,7 +196,7 @@ function makeEditor(X) {
           ]
             .map(
               ([k, n, ti]) =>
-                `<button type="button" data-tview="${k}" aria-pressed="${vw === k}" title="${ti}"${vw === k ? ' class="on"' : ''}>${n}</button>`
+                `<button type="button" data-tview="${k}" aria-pressed="${vw === k}" data-tip="${ti}"${vw === k ? ' class="on"' : ''}>${n}</button>`
             )
             .join('')}</div><p class="muted small">Новый вид — для листа на экране; раскладка блоков ниже — для старого.</p>`
         : '';
@@ -237,11 +237,11 @@ function makeEditor(X) {
       const mine = libList.filter(x => !x.builtin),
         orig = libList.filter(x => x.builtin);
       const row = x =>
-        HTM`<li class="lib-row"><button type="button" class="tx-sec lib-b" data-apply="${x.id}" title="${esc(libHint(x))}">${libPrev(x)}\
+        HTM`<li class="lib-row"><button type="button" class="tx-sec lib-b" data-apply="${x.id}" data-tip="${esc(libHint(x))}">${libPrev(x)}\
           <span class="lib-t">${esc(x.name)}${libShort(x) ? `<small>${esc(libShort(x))}</small>` : ''}</span></button>${
             x.builtin
               ? ''
-              : HTM`<span class="tx-ord"><button type="button" data-texp="${x.id}" title="В файл">⇩</button><button type="button" data-trm="${x.id}" title="Удалить">×</button>\
+              : HTM`<span class="tx-ord"><button type="button" data-texp="${x.id}" data-tip="В файл" aria-label="В файл">⇩</button><button type="button" data-trm="${x.id}" data-tip="Удалить" aria-label="Удалить">×</button>\
                 </span>`
           }\
           </li>`;
@@ -252,7 +252,7 @@ function makeEditor(X) {
         <button type="button" class="btn" data-lib="save">Сохранить текущий</button><button type="button" class="btn ghost" data-lib="import">Из файла</button>\
         </div>${
           opts.library.reset
-            ? `<div class="row gap ted-reset"><button type="button" class="btn ghost" data-lib="reset" title="Вернуть исходный макет. Данные персонажа не меняются">Сбросить макет к новому виду</button></div>`
+            ? `<div class="row gap ted-reset"><button type="button" class="btn ghost" data-lib="reset" data-tip="Данные персонажа не меняются">Сбросить макет к новому виду</button></div>`
             : ''
         }`;
     }
@@ -269,7 +269,8 @@ function makeEditor(X) {
           return l.length
             ? HTM`<details class="pal-g"${TED_OPEN[key] ? ' open' : ''} data-tedk="${key}"><summary>${g} <small>${l.length}</small></summary><div class="pal">${l
                 .map(
-                  w => `<button type="button" class="pal-i" data-add="${w.type}" title="Нажми или перетащи на лист">${esc(w.name)}</button>`
+                  w =>
+                    `<button type="button" class="pal-i" data-add="${w.type}" data-tip="Нажми или перетащи на лист">${esc(w.name)}</button>`
                 )
                 .join('')}\
               </div></details>`
@@ -288,15 +289,15 @@ function makeEditor(X) {
           .map(p => `<button type="button" class="stab${p === pg ? ' on' : ''}" data-pgsel="${p.id}">${esc(p.title)}</button>`)
           .join('')}\
         <button \
-        type="button" class="stab add" data-pgadd="1" title="Новая вкладка">+</button>\
+        type="button" class="stab add" data-pgadd="1" data-tip="Новая вкладка" aria-label="Новая вкладка">+</button>\
         </nav>
-          <span class="row gap"><button type="button" class="x" data-undo="1" title="Отменить (Ctrl+Z)"${hpos ? '' : ' disabled'}>${icon('undo')}\
+          <span class="row gap"><button type="button" class="x" data-undo="1" data-tip="Отменить (Ctrl+Z)" aria-label="Отменить"${hpos ? '' : ' disabled'}>${icon('undo')}\
         </button>\
-        <button type="button" class="x" data-redo="1" title="Повторить (Ctrl+Y)"${hpos < hist.length - 1 ? '' : ' disabled'}>${icon('redo')}</button>
+        <button type="button" class="x" data-redo="1" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить"${hpos < hist.length - 1 ? '' : ' disabled'}>${icon('redo')}</button>
           \
         <span class="muted small">Вкладка:</span>\
-        <button type="button" class="x" data-pgl="-1" title="Вкладку левее">←</button><button type="button" class="x" data-pgl="1" title="Вкладку правее">→</button>\
-        <button type="button" class="x" data-pgdel="1" title="Удалить вкладку">${icon('delete')}</button></span></div>
+        <button type="button" class="x" data-pgl="-1" data-tip="Вкладку левее" aria-label="Вкладку левее">←</button><button type="button" class="x" data-pgl="1" data-tip="Вкладку правее" aria-label="Вкладку правее">→</button>\
+        <button type="button" class="x" data-pgdel="1" data-tip="Удалить вкладку" aria-label="Удалить вкладку">${icon('delete')}</button></span></div>
           ${
             t.mode === 'canvas'
               ? HTM`<div class="ted-zoom"><span class="muted small">Вид:</span>${[

@@ -512,9 +512,9 @@ async function topHtml() {
   const r = await sumData(c),
     chips = [];
   let lvl = '';
-  if (r.money) chips.push(`<span class="mnu-chip" title="Деньги">${uiIcon('u-coins')}<b>${esc(r.money)}</b></span>`);
+  if (r.money) chips.push(`<span class="mnu-chip" data-tip="Деньги">${uiIcon('u-coins')}<b>${esc(r.money)}</b></span>`);
   if (r.load) chips.push(`<span class="mnu-chip mnu-load">${r.load}</span>`);
-  else if (r.wt) chips.push(`<span class="mnu-chip" title="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`);
+  else if (r.wt) chips.push(`<span class="mnu-chip" data-tip="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`);
   if (r.pts) {
     const { tot, left } = r.pts;
     lvl = `<div class="mnu-lvl"><span>Очки</span><big>${tot}</big><div><div class="mnu-bar" role="img" aria-label="Потрачено ${tot - left} из ${tot}"><i style="width:${
@@ -522,7 +522,7 @@ async function topHtml() {
     }%"></i></div><small>${left < 0 ? `перерасход ${-left}` : `осталось ${left}`}</small></div></div>`;
   } else if (r.lvl)
     lvl = `<div class="mnu-lvl"><span>Уровень</span><big>${r.lvl.lv}</big><div><small>опыт: ${r.lvl.xp}</small></div></div>`;
-  if (r.date) chips.push(`<span class="mnu-chip mnu-date" title="Дата в игре">${uiIcon('u-calendar')}${esc(r.date)}</span>`);
+  if (r.date) chips.push(`<span class="mnu-chip mnu-date" data-tip="Дата в игре">${uiIcon('u-calendar')}${esc(r.date)}</span>`);
   return h + chips.join('') + '<span class="sp"></span>' + lvl;
 }
 // ---------- счетчики ----------
@@ -588,13 +588,13 @@ function secCnt(sec) {
   return null;
 }
 const cntHtml = x =>
-  x ? `<small class="mnu-cnt${x.bad ? ' bad' : ''}"${x.bad ? ' title="Замечаний по правилам"' : ''}>${x.n}</small>` : '';
+  x ? `<small class="mnu-cnt${x.bad ? ' bad' : ''}"${x.bad ? ' data-tip="Замечаний по правилам"' : ''}>${x.n}</small>` : '';
 // ---------- разметка ----------
 const secBtn = (k, n, ic, on, cls, hm) => {
   const off = secOff(k);
   return `<button type="button" class="${cls}${on ? ' on' : ''}${off ? ' off' : ''}" role="tab" aria-selected="${on}" ${
     hm ? 'data-mnuhsec' : 'data-mnusec'
-  }="${k}" tabindex="${on ? 0 : -1}"${off ? ` aria-disabled="true" title="${esc(off)}"` : ''}>${uiIcon(ic)}<span>${n}</span>${cntHtml(secCnt(k))}</button>`;
+  }="${k}" tabindex="${on ? 0 : -1}"${off ? ` aria-disabled="true" data-tip="${esc(off)}"` : ''}>${uiIcon(ic)}<span>${n}</span>${cntHtml(secCnt(k))}</button>`;
 };
 const KEYS = `<div class="mnu-keys" aria-hidden="true"><span><kbd>Tab</kbd>Меню</span><span><kbd>←</kbd><kbd>→</kbd>Разделы</span><span><kbd>[</kbd><kbd>]</kbd>Подразделы</span><span><kbd>Enter</kbd>Открыть</span><span><kbd>Esc</kbd>Назад</span></div>`;
 // ---------- меню поверх экрана ----------
@@ -641,9 +641,9 @@ async function open() {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Меню');
   el.innerHTML = `<div class="mnu-bg" data-mnuclose="1"></div><div class="mnu-in"><div class="mnu-top">${await topHtml()}</div>\
-<div class="mnu-mid"><div class="mnu-head"><h2>Меню</h2><span class="sp"></span><button type="button" class="x mnu-x mnu-help" data-mnuhelp="helpBtn" aria-label="Справка и горячие клавиши" title="Справка и горячие клавиши">?</button><button type="button" class="x mnu-x mnu-set" data-mnuhelp="setBtn" aria-label="Настройки" title="Настройки">${uiIcon(
+<div class="mnu-mid"><div class="mnu-head"><h2>Меню</h2><span class="sp"></span><button type="button" class="x mnu-x mnu-help" data-mnuhelp="helpBtn" aria-label="Справка и горячие клавиши" data-tip="Справка и горячие клавиши">?</button><button type="button" class="x mnu-x mnu-set" data-mnuhelp="setBtn" aria-label="Настройки" data-tip="Настройки">${uiIcon(
     'u-settings'
-  )}</button><button type="button" class="x mnu-x" data-mnuclose="1" aria-label="Закрыть меню" title="Закрыть меню (Esc)">${uiIcon(
+  )}</button><button type="button" class="x mnu-x" data-mnuclose="1" aria-label="Закрыть меню" data-tip="Закрыть меню (Esc)">${uiIcon(
     'u-close'
   )}</button></div><div class="mnu-secs" role="tablist" aria-label="Разделы"></div><div class="mnu-subs" role="group"></div><p class="mnu-desc" aria-live="polite"></p></div>${KEYS}</div>`;
   if (isOpen()) return;
@@ -1047,7 +1047,7 @@ async function barPaint() {
         const off = secOff(k),
           cur = k === sec;
         return `<button type="button" class="mnu-bsec${cur ? ' on' : ''}${off ? ' off' : ''}" data-mnuhsec="${k}" aria-label="${n}"${cur ? ' aria-current="page"' : ''}${
-          off ? ` aria-disabled="true" title="${esc(off)}"` : ''
+          off ? ` aria-disabled="true" data-tip="${esc(off)}"` : ''
         }>${uiIcon(ic)}<span>${n}</span>${cntHtml(secCnt(k))}</button>`;
       }).join('');
   // на главной у «Персонажей» подразделы — вкладки кампаний прямо под шапкой (#ctabs): здесь не повторяются
@@ -1074,24 +1074,24 @@ async function barPaint() {
           )}</button>`
       )
       .join('') +
-    `<button type="button" class="mnu-bn" data-mnumore="1" aria-haspopup="dialog" title="Все разделы (Tab)">${uiIcon('u-menu')}<span>Еще</span></button>`;
+    `<button type="button" class="mnu-bn" data-mnumore="1" aria-haspopup="dialog" data-tip="Все разделы (Tab)" aria-label="Все разделы (Tab)">${uiIcon('u-menu')}<span>Еще</span></button>`;
   // сводка: деньги, нагрузка, очки или уровень (перерисовка только при смене чисел — строка не мигает)
   let sumH = '';
   if (c) {
     const r = await sumData(c);
     sumH =
-      (r.money ? `<span class="mnu-chip" title="Деньги">${uiIcon('u-coins')}<b>${esc(r.money)}</b></span>` : '') +
+      (r.money ? `<span class="mnu-chip" data-tip="Деньги">${uiIcon('u-coins')}<b>${esc(r.money)}</b></span>` : '') +
       (r.load
         ? `<span class="mnu-chip mnu-load">${r.load}</span>`
         : r.wt
-          ? `<span class="mnu-chip" title="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`
+          ? `<span class="mnu-chip" data-tip="Вес с собой">${uiIcon('u-weight')}<b>${esc(r.wt)}</b></span>`
           : '') +
       (r.pts
-        ? `<span class="mnu-chip" title="${r.pts.left < 0 ? 'Перерасход очков: ' + -r.pts.left : 'Не потрачено очков: ' + r.pts.left}">${uiIcon('u-points')}<span class="mnu-wd">очки </span><b>${
+        ? `<span class="mnu-chip" data-tip="${r.pts.left < 0 ? 'Перерасход очков: ' + -r.pts.left : 'Не потрачено очков: ' + r.pts.left}">${uiIcon('u-points')}<span class="mnu-wd">очки </span><b>${
             r.pts.tot
           }</b></span>`
         : r.lvl
-          ? `<span class="mnu-chip" title="Уровень (опыт: ${r.lvl.xp})"><span class="mnu-wd">уровень </span><b>${r.lvl.lv}</b></span>`
+          ? `<span class="mnu-chip" data-tip="Уровень (опыт: ${r.lvl.xp})"><span class="mnu-wd">уровень </span><b>${r.lvl.lv}</b></span>`
           : '');
   }
   if (sumH !== Bar.sumKey) {
@@ -1123,7 +1123,7 @@ function barFit() {
     more = Bar.more = document.createElement('span');
     more.className = 'mnu-bmore';
     more.innerHTML =
-      '<button type="button" class="btn ghost mnu-bmb" data-mnuovf="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще действия экрана" title="Еще действия экрана">⋯</button><span class="mnu-bmenu" role="menu" hidden></span>';
+      '<button type="button" class="btn ghost mnu-bmb" data-mnuovf="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще действия экрана" data-tip="Еще действия экрана">⋯</button><span class="mnu-bmenu" role="menu" hidden></span>';
   }
   // «⋯» — сразу за кнопками экрана, где бы они ни стояли (вторая строка полосы или шапка)
   if (t.nextElementSibling !== more) t.after(more);

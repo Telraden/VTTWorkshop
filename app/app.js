@@ -167,7 +167,7 @@ function crumbs(items) {
 const xpTail = (S, c) => {
   const i = G$.XpLevel && G$.XpLevel.info(S, c);
   return i && i.next
-    ? ` <small class="${i.ready ? 'ok' : 'muted'}" title="Опыта на следующий уровень: ${i.next}">${i.ready ? 'хватает на уровень' : 'до уровня ' + i.need}</small>`
+    ? ` <small class="${i.ready ? 'ok' : 'muted'}" data-tip="Опыта на следующий уровень: ${i.next}">${i.ready ? 'хватает на уровень' : 'до уровня ' + i.need}</small>`
     : '';
 };
 const xpReady = (S, c) => !!(G$.XpLevel && (G$.XpLevel.info(S, c) || {}).ready);
@@ -997,7 +997,7 @@ async function charView0(v) {
     // Надпись «Этап: …» — чтобы не повторять название вкладки «Создание» рядом
     phaseChip =
       S.engine === 'gurps4'
-        ? HTM`<button type="button" class="g-phase ${quiet ? 'play' : 'create'}" data-act="phase" title="${
+        ? HTM`<button type="button" class="g-phase ${quiet ? 'play' : 'create'}" data-act="phase" data-tip="${
             quiet
               ? 'Этап: игра. Стартовые лимиты не действуют, повышения тратят заработанные очки. Щелчок — подробнее'
               : 'Этап: создание. Действуют стартовые лимиты. Щелчок — подробнее и «Начать игру»'
@@ -1024,30 +1024,30 @@ async function charView0(v) {
         : '') +
       // счетчик опыта у систем, где его нет на листе (FoM2, PF2e); в GURPS опыт — очки персонажа, в D&D — поле листа
       ((['fate-fom2', 'pf2e'].includes(S.engine)
-        ? HTM`<label class="xp-chip" title="Опыт персонажа: правится здесь и кнопкой «Раздать опыт» на столе">Опыт<input type="number" data-cxp="1" value="${Number(c.xp) || 0}\
+        ? HTM`<label class="xp-chip">Опыт<input type="number" data-cxp="1" value="${Number(c.xp) || 0}\
           ">${xpTail(S, c)}\
           </label>`
         : '') +
-        HTM`${phaseChip}<button type="button" class="btn ghost${(P.bad.length || bad) && !quiet ? ' warn' : ''}" data-act="choices" title="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
+        HTM`${phaseChip}<button type="button" class="btn ghost${(P.bad.length || bad) && !quiet ? ' warn' : ''}" data-act="choices" data-tip="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
           Проверка правил${todo ? ` <span class="badge bad">${todo}</span>` : ''}</button>${
             S.engine === 'fate-fom2'
-              ? `<button type="button" class="x" data-act="grow" title="Развитие персонажа: вехи и прорывы">${icon('levelup')}</button>`
+              ? `<button type="button" class="x" data-act="grow" data-tip="Развитие персонажа: вехи и прорывы" aria-label="Развитие персонажа: вехи и прорывы">${icon('levelup')}</button>`
               : ''
           }\
           ${
             ['dnd2024', 'pf2e'].includes(S.engine)
-              ? HTM`<button type="button" class="btn ghost" data-act="dlevel" data-ready="${xpReady(S, c) ? 1 : 0}" title="Новый уровень, мультикласс, подкласс, увеличение характеристик или черта; отмена последнего \
+              ? HTM`<button type="button" class="btn ghost" data-act="dlevel" data-ready="${xpReady(S, c) ? 1 : 0}" data-tip="Новый уровень, мультикласс, подкласс, увеличение характеристик или черта; отмена последнего \
                 уровня">${icon('levelup')}Уровень</button>`
               : ''
           }\
-          ${todo ? `<button type="button" class="x" data-act="next" title="К следующему невыполненному выбору">${icon('chevron')}</button>` : ''}`) +
-      HTM`<button type="button" class="x" data-act="undo" title="Отменить (Ctrl+Z)">${icon('undo')}</button>\
-        <button type="button" class="x" data-act="redo" title="Повторить (Ctrl+Y)">${icon('redo')}</button>` +
-      `<button type="button" class="x" data-qol="versions" title="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
+          ${todo ? `<button type="button" class="x" data-act="next" data-tip="К следующему невыполненному выбору" aria-label="К следующему невыполненному выбору">${icon('chevron')}</button>` : ''}`) +
+      HTM`<button type="button" class="x" data-act="undo" data-tip="Отменить (Ctrl+Z)" aria-label="Отменить">${icon('undo')}</button>\
+        <button type="button" class="x" data-act="redo" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить">${icon('redo')}</button>` +
+      `<button type="button" class="x" data-qol="versions" data-tip="История версий персонажа: сохранить, посмотреть, вернуть" aria-label="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
       (charOwn(c)
-        ? `<button type="button" class="x" data-act="charimp" title="Импорт: обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
+        ? `<button type="button" class="x" data-act="charimp" data-tip="Импорт: обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
         : '') +
-      `<button type="button" class="x" data-qol="cheat" title="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
+      `<button type="button" class="x" data-qol="cheat" data-tip="Шпаргалка боя по системе персонажа" aria-label="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
       // окно профессий АвПП (prof-win.js): кнопка, только если у персонажа есть профессия
       (state.tab === 'sheet' &&
       S.engine === 'gurps4' &&
@@ -1055,7 +1055,7 @@ async function charView0(v) {
       S.lib &&
       ((S.lib.setting || {}).profs || []).length &&
       G$.Craft.profsOf(S, c.data).length
-        ? `<button type="button" class="x" data-qol="profs" title="Профессии: рецепты и изготовление">${icon('u-alchemy')}</button>`
+        ? `<button type="button" class="x" data-qol="profs" data-tip="Профессии: рецепты и изготовление" aria-label="Профессии: рецепты и изготовление">${icon('u-alchemy')}</button>`
         : '') +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
@@ -1135,10 +1135,10 @@ async function charView0(v) {
       const pins = UI.pins[c.id] || [];
       el.insertAdjacentHTML(
         'beforeend',
-        `<span class="sh-pins" title="Сюда можно перетащить любую кнопку листа">${pins
+        `<span class="sh-pins" data-tip="Сюда можно перетащить любую кнопку листа">${pins
           .map(
             (x, i) =>
-              `<button type="button" draggable="true" data-pin="${i}" title="${esc(x.label)} — ярлык. Правый щелчок или перетаскивание из шапки убирает его"><span>${esc(x.text)}</span>${x.val ? `<b>${esc(x.val)}</b>` : ''}</button>`
+              `<button type="button" draggable="true" data-pin="${i}" data-tip="${esc(x.label)} — ярлык. Правый щелчок или перетаскивание из шапки убирает его"><span>${esc(x.text)}</span>${x.val ? `<b>${esc(x.val)}</b>` : ''}</button>`
           )
           .join('')}${pins.length ? '' : '<small class="muted">+ ярлык: перетащи кнопку листа</small>'}</span>`
       );
@@ -1147,7 +1147,7 @@ async function charView0(v) {
       if (nm)
         nm.insertAdjacentHTML(
           'afterend',
-          `<button type="button" class="sh-fold" aria-expanded="${!headMin()}" title="${headMin() ? 'Показать ресурсы и броски' : 'Свернуть шапку'}">${headMin() ? '▾' : '▴'}</button>`
+          `<button type="button" class="sh-fold" aria-expanded="${!headMin()}" data-tip="${headMin() ? 'Показать ресурсы и броски' : 'Свернуть шапку'}">${headMin() ? '▾' : '▴'}</button>`
         );
       el.classList.toggle('sh-min', headMin());
       // полоса очков GURPS и АвПП — в шапке, на всех вкладках листа
@@ -1216,7 +1216,7 @@ async function charView0(v) {
         const old = b.querySelector('.wz-cnt');
         if (old) old.remove();
         const n = fails.filter(x => x.step === b.dataset.step).length;
-        if (n) b.insertAdjacentHTML('beforeend', `<b class="wz-cnt" title="Не выполнено: ${n}">${n}</b>`);
+        if (n) b.insertAdjacentHTML('beforeend', `<b class="wz-cnt" data-tip="Не выполнено: ${n}">${n}</b>`);
       });
       const body = $('.wz-body', root),
         on = $('.wz-s.on', root),
@@ -1573,8 +1573,8 @@ async function systems(v) {
   v.innerHTML = HTM`<section class="blk"><h2>Системы</h2><div class="clist">${l
     .map(
       s =>
-        HTM`<article class="citem"><div class="copen"><b>${esc(s.name)}</b><small title="${esc(`Системное имя: ${s.id} · версия ${s.version} · правила: ${s.engine}`)}">${s.base ? 'сеттинг для ' + esc((l.find(y => y.id === s.base) || {}).name || s.base) + ' · ' : ''}${s.builtin ? 'встроенная' : 'установлена из пакета'}${ENGINES[s.engine] ? '' : ' · не работает в этой версии'}</small>\
-          </div>${s.builtin ? '' : `<button type="button" class="x" data-rm="${s.id}" title="Удалить систему">×</button>`}</article>`
+        HTM`<article class="citem"><div class="copen"><b>${esc(s.name)}</b><small data-tip="${esc(`Системное имя: ${s.id} · версия ${s.version} · правила: ${s.engine}`)}">${s.base ? 'сеттинг для ' + esc((l.find(y => y.id === s.base) || {}).name || s.base) + ' · ' : ''}${s.builtin ? 'встроенная' : 'установлена из пакета'}${ENGINES[s.engine] ? '' : ' · не работает в этой версии'}</small>\
+          </div>${s.builtin ? '' : `<button type="button" class="x" data-rm="${s.id}" data-tip="Удалить систему" aria-label="Удалить систему">×</button>`}</article>`
     )
     .join('')}\
     </div>
@@ -1844,8 +1844,10 @@ if (
     document.querySelectorAll('button:not([title]):not([aria-label])').forEach(b => {
       const n = label(b);
       if (!n) return;
-      b.title = n;
       b.setAttribute('aria-label', n);
+      // у «−» и «+» — только имя для читалки (всплывающее «Меньше» не нужно, решение автора 14.12.2026); у остальных значков —
+      // подсказка ui-tip.js
+      if (n !== 'Меньше' && n !== 'Больше' && !b.dataset.tip) b.dataset.tip = n;
     });
     document.querySelectorAll('button[title]:not([aria-label]):not([aria-labelledby])').forEach(b => {
       if (!short(b)) return;
@@ -1853,41 +1855,7 @@ if (
       if (n) b.setAttribute('aria-label', n);
     });
   };
-  // подсказка кнопки-значка при фокусе с клавиатуры: title показывается только мыши, а здесь — та же надпись под кнопкой
-  let tip = null;
-  const tipOff = () => {
-    if (tip) tip.remove();
-    tip = null;
-  };
-  document.addEventListener('focusin', e => {
-    tipOff();
-    const b = e.target;
-    if (!b || !b.matches || !b.matches('button[title], a[title], [role="button"][title]') || !short(b)) return;
-    let kb = false;
-    try {
-      kb = b.matches(':focus-visible');
-    } catch (err) {
-      kb = false;
-    }
-    const txt = (b.title || '').trim();
-    if (!kb || !txt) return;
-    tip = document.createElement('div');
-    tip.className = 'kb-tip';
-    tip.setAttribute('aria-hidden', 'true');
-    tip.textContent = txt;
-    document.body.appendChild(tip);
-    const r = b.getBoundingClientRect(),
-      w = tip.offsetWidth,
-      hh = tip.offsetHeight;
-    let y = r.bottom + 6;
-    if (y + hh > innerHeight - 8) y = Math.max(8, r.top - hh - 6);
-    tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))) + 'px';
-    tip.style.top = Math.round(y) + 'px';
-  });
-  document.addEventListener('focusout', tipOff);
-  document.addEventListener('pointerdown', tipOff, true);
-  document.addEventListener('keydown', e => e.key === 'Escape' && tipOff(), true);
-  addEventListener('scroll', tipOff, true);
+  // подсказка при фокусе с клавиатуры — общая ui-tip.js (значки с data-tip; title значков она переводит в data-tip сама)
   if (typeof MutationObserver !== 'undefined')
     new MutationObserver(() => {
       if (!timer) timer = setTimeout(sweep, 120);

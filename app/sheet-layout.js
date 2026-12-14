@@ -494,7 +494,7 @@ const Tpl = (() => {
       .join(' ');
     return HTM`<div class="${cls}" data-wid="${it.id}" style="${st.join(';')}">${
       edit
-        ? HTM`<div class="w-ov"><span class="w-name">${esc(def ? def.name : it.type)}</span><button type="button" class="w-del" data-wdel="${it.id}" title="Убрать">×</button>\
+        ? HTM`<div class="w-ov"><span class="w-name">${esc(def ? def.name : it.type)}</span><button type="button" class="w-del" data-wdel="${it.id}" data-tip="Убрать" aria-label="Убрать">×</button>\
           <span class="w-rs" data-rs="${it.id}"></span></div>`
         : ''
     }\
@@ -569,7 +569,7 @@ const Tpl = (() => {
             )
             .join('')}${
             U.cid
-              ? `<details class="stabs-m"><summary title="Какие вкладки показывать">⋯${hid.length ? `<small>${hid.length}</small>` : ''}</summary><div class="stabs-l">${t.pages
+              ? `<details class="stabs-m"><summary data-tip="Какие вкладки показывать">⋯${hid.length ? `<small>${hid.length}</small>` : ''}</summary><div class="stabs-l">${t.pages
                   .map(
                     p =>
                       `<label class="chk"><input type="checkbox" data-ptabh="${p.id}"${hid.includes(p.id) ? '' : ' checked'}><span>${esc(p.title)}</span></label>`

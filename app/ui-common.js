@@ -489,7 +489,8 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       tm = setTimeout(() => {
         if (!el.isConnected || INFO.open()) return;
         tip = document.createElement('div');
-        tip.className = 'tip';
+        // вид — общий с ui-tip.js (одна плашка подсказки во всем приложении); описание — сразу, значки — через 2 с
+        tip.className = 'kb-tip ui-tip';
         tip.setAttribute('role', 'tooltip');
         tip.textContent = el.dataset.tip;
         document.body.append(tip);

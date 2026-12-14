@@ -735,11 +735,11 @@ async function home(v) {
           ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost sm" data-htable="${B.id}\
             ">${icon('map')}Стол \
             кампании</button>\
-            <button type="button" class="btn ghost sm" data-hnet="${B.id}" title="Провести кампанию по сети: игроки подключаются из своего приложения">${icon('u-party')}По сети</button>\
+            <button type="button" class="btn ghost sm" data-hnet="${B.id}" data-tip="Провести кампанию по сети: игроки подключаются из своего приложения">${icon('u-party')}По сети</button>\
             <button type="button" class="btn ghost sm" data-hchron="${B.id}">${icon('journal')}Хроника</button><button type="button" class="btn ghost sm" data-hlore="${B.id}\
             ">${icon('spellbook')}Лор</button><span class="sp"></span>\
             <button type="button" class="btn ghost sm" data-hren="${B.id}">${icon('wizard')}Переименовать</button>\
-            <button type="button" class="btn ghost sm danger-t" data-hdel="${B.id}" title="Удалить кампанию: книгу лора и хронику; персонажи останутся без кампании">${icon('delete')}Удалить кампанию</button>`
+            <button type="button" class="btn ghost sm danger-t" data-hdel="${B.id}" data-tip="Удалить кампанию: книгу лора и хронику; персонажи останутся без кампании">${icon('delete')}Удалить кампанию</button>`
           : HTM`<button type="button" class="btn sm" data-hmk="${esc(k)}">${icon('plus')}Завести книгу кампании</button><span class="muted small">Книга дает кампании \
             систему, свой стол, хронику и лор.</span>`
       }\
@@ -787,17 +787,17 @@ async function home(v) {
     };
     const card = c =>
       HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" title="Перетащи на вкладку кампании, чтобы привязать">\
-        <label class="csel" title="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
+        <label class="csel" data-tip="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
         aria-label="Выбрать ${esc(c.name || 'Без имени')}"></label><span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
-        <small>${GURPS4.avClassIco(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" title="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
+        <small>${GURPS4.avClassIco(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" data-tip="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
-      <details class="camp-m${c.campaign ? '' : ' empty'}"><summary${c.campaign && c.campaign.length > 18 ? ` title="${esc(c.campaign)}"` : ''}>${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
-        <select class="camp" data-camp="${c.id}" title="Кампания персонажа">${campOpts(c)}</select></details>\
-        <span class="row"><button type="button" class="x" data-dup="${c.id}" title="Сделать копию персонажа">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
+      <details class="camp-m${c.campaign ? '' : ' empty'}"><summary${c.campaign && c.campaign.length > 18 ? ` data-tip="${esc(c.campaign)}"` : ''}>${icon('u-campaign')}<span>${esc(c.campaign || 'Кампания')}</span></summary>\
+        <select class="camp" data-camp="${c.id}" data-tip="Кампания персонажа" aria-label="Кампания персонажа">${campOpts(c)}</select></details>\
+        <span class="row"><button type="button" class="x" data-dup="${c.id}" data-tip="Сделать копию персонажа" aria-label="Сделать копию персонажа">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
         " \
-        title="Удалить (можно вернуть из корзины)">${icon('delete')}</button>\
+        data-tip="Удалить (можно вернуть из корзины)" aria-label="Удалить (можно вернуть из корзины)">${icon('delete')}</button>\
         </span></article>`;
     // создание не закончено — отдельной группой сверху, чтобы черновики не терялись среди готовых персонажей
     const drafts = l.filter(c => c.wiz),
@@ -824,13 +824,13 @@ async function home(v) {
             }</button>`
         )
         .join('') +
-      `<button type="button" class="ctab add" data-cnew="1" title="Новая кампания" aria-label="Новая кампания">${icon('plus')}</button>` +
+      `<button type="button" class="ctab add" data-cnew="1" data-tip="Новая кампания" aria-label="Новая кампания">${icon('plus')}</button>` +
       (trash.length && !oldUi
         ? `<button type="button" class="ctab ctrash" id="hTrash">${icon('delete')}Корзина <small>${trash.length}</small></button>`
         : '');
     $('#chub').innerHTML = hub();
     $('#cbatch').innerHTML = sel.size
-      ? HTM`<div class="hbatch row gap"><b>Выбрано: ${sel.size}</b><select data-bcamp="1" title="Привязать выбранных к кампании">\
+      ? HTM`<div class="hbatch row gap"><b>Выбрано: ${sel.size}</b><select data-bcamp="1" data-tip="Привязать выбранных к кампании" aria-label="Привязать выбранных к кампании">\
         <option value="">В кампанию…</option>${camps
           .map(k => `<option value="${esc(k)}">${esc(k)}</option>`)
           .join('')}<option value="-">Убрать из кампании</option><option value="__new">+ Новая кампания…</option></select>\
@@ -893,14 +893,14 @@ async function home(v) {
     v.innerHTML = HTM`<div class="home">
       <h1 class="sr-only">VTT Workshop: главная</h1>
       <section class="blk"><div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
-      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
-      этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" title="Загрузить сразу \
+      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+      этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
       много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
       <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button>${
         trash.length
           ? `<button type="button" class="btn ghost" id="hTrash">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
           : ''
-      }<span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" title="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
+      }<span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
       <div class="hfilter">\
       <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
       <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
@@ -956,10 +956,10 @@ async function home(v) {
       <h1 class="sr-only">VTT Workshop: главная</h1>${mmHtml}
       <section class="blk h-roster" id="hRoster"${rosterOn ? '' : ' hidden'}><div class="ctabs mnu-subs" id="ctabs" role="tablist" aria-label="Кампании"></div>\
       <div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
-      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" title="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
-      этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" title="Загрузить сразу \
+      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+      этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
       много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
-      <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button><span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" title="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
+      <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button><span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
       <div class="hfilter">\
       <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
       <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\

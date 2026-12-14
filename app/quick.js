@@ -57,7 +57,7 @@ const Quick = (() => {
     return Array.from(
       { length: max },
       (_, i) =>
-        `<button type="button" class="q-b${mana ? ' mana' : ''}${i < lit ? ' on' : ''}" data-qt="${k}|${i}" data-qmax="${max}" title="${i + 1}"></button>`
+        `<button type="button" class="q-b${mana ? ' mana' : ''}${i < lit ? ' on' : ''}" data-qt="${k}|${i}" data-qmax="${max}" data-tip="${i + 1}" aria-label="${i + 1}"></button>`
     ).join('');
   };
   async function pick() {
@@ -120,7 +120,7 @@ const Quick = (() => {
       .map(x => `<option value="${x.id}"${c && x.id === c.id ? ' selected' : ''}>${esc(x.name || 'Без имени')}</option>`)
       .join('')}\
       </select>\
-      <button type="button" class="x" data-qx="1" title="Закрыть (Ctrl+B)">${icon('close')}</button></div>`;
+      <button type="button" class="x" data-qx="1" data-tip="Закрыть (Ctrl+B)" aria-label="Закрыть">${icon('close')}</button></div>`;
     if (!c) {
       el.innerHTML = head + '<p class="muted">Нет персонажей.</p>';
       return;
@@ -188,7 +188,7 @@ const Quick = (() => {
       <div class="q-sk">${sk
         .map(
           ([k, n]) =>
-            HTM`<button type="button" data-qr="${esc(k)}" title="Бросок 4dF ${sign(n)}"><span>${esc(k)}</span><b>${sign(n)}</b>\
+            HTM`<button type="button" data-qr="${esc(k)}"><span>${esc(k)}</span><b>${sign(n)}</b>\
               </button>`
         )
         .join('')}\
@@ -197,7 +197,9 @@ const Quick = (() => {
       <span>Другой навык</span><b>+0</b></button></div>
       <h4>Трюки</h4><ul class="q-st">${
         FOM2.allStunts(S, D)
-          .map(s => `<li title="${esc(s.text || '')}">${esc(s.name)}${s.skill ? ` <small class="muted">${esc(s.skill)}</small>` : ''}</li>`)
+          .map(
+            s => `<li data-tip="${esc(s.text || '')}">${esc(s.name)}${s.skill ? ` <small class="muted">${esc(s.skill)}</small>` : ''}</li>`
+          )
           .join('') || '<li class="muted">—</li>'
       }\
       </ul>
@@ -403,17 +405,14 @@ const Quick = (() => {
         .filter(([, n]) => n > 0)
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'))
         .slice(0, 6)
-        .map(
-          ([k, n]) =>
-            `<button type="button" data-qr="${esc(k)}" title="Бросок 4dF ${sign(n)}"><span>${esc(k)}</span><b>${sign(n)}</b></button>`
-        )
+        .map(([k, n]) => `<button type="button" data-qr="${esc(k)}"><span>${esc(k)}</span><b>${sign(n)}</b></button>`)
         .join('');
     } else if (E === G$.GURPS4) {
       const K = E.calc(D),
         bn = k => Number((K.B.attr || {})[k]) || 0,
         R = (t, n0, k = '', a = '') => {
           const n = n0 + G$.Conds.gurps(D, k, a);
-          return `<button type="button" data-qg="${esc(t)}|${n}" title="3d6 под ${n}${n !== n0 ? ` (было ${n0}: ${esc(G$.Conds.gurpsWhy(D, k, a))})` : ''}"><span>${esc(t)}</span><b>${n}</b></button>`;
+          return `<button type="button" data-qg="${esc(t)}|${n}" ${n !== n0 ? ` data-tip="было ${n0}: ${esc(G$.Conds.gurpsWhy(D, k, a))}"` : ''}><span>${esc(t)}</span><b>${n}</b></button>`;
         };
       res =
         st('ЕЖ', K.hp - (D.hpLost || 0), K.hp, 'data-qhp="hpLost|1"', 'data-qhp="hpLost|-1"') +
@@ -440,7 +439,7 @@ const Quick = (() => {
     } else if (E === G$.DND) {
       const K = E.calc(S0, D),
         R = (t, n, k = 'chk', a = '') =>
-          `<button type="button" data-qd="${esc(t)}|${n}|${k}|${a}" title="d20 ${E.sg(n)}"><span>${esc(t)}</span><b>${E.sg(n)}</b></button>`,
+          `<button type="button" data-qd="${esc(t)}|${n}|${k}|${a}" data-tip="d20 ${E.sg(n)}"><span>${esc(t)}</span><b>${E.sg(n)}</b></button>`,
         per = (K.skills || []).find(x => x.id === 'perception' || /perception/i.test(x.name || ''));
       res = st('Хиты', K.hp - ((D.hp || {}).lost || 0), K.hp, 'data-qdhp="1"', 'data-qdhp="-1"');
       rolls =
@@ -450,7 +449,7 @@ const Quick = (() => {
       info = `КД ${K.ac}`;
     } else if (E === G$.PF2) {
       const K = E.calc(S0, D),
-        R = (t, k, v) => `<button type="button" data-qp="${esc(k)}" title="${esc(t)}"><span>${esc(t)}</span><b>${E.sg(v)}</b></button>`;
+        R = (t, k, v) => `<button type="button" data-qp="${esc(k)}" data-tip="${esc(t)}"><span>${esc(t)}</span><b>${E.sg(v)}</b></button>`;
       res = st('ОЗ', K.hpMax - ((D.hp || {}).lost || 0), K.hpMax, 'data-qdhp="1"', 'data-qdhp="-1"');
       rolls =
         R('Восприятие', 'per', K.per.v) +
@@ -468,7 +467,7 @@ const Quick = (() => {
           : E === G$.PF2
             ? '<button type="button" class="btn ghost sm" data-fw="1" data-prest="1">Отдых</button>'
             : '';
-    return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" title="Панель персонажа: оформление, токен, лавка, разделы">${c0.portrait ? `<img src="${c0.portrait}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}${man ? `<span class="q-man">${man}</span>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
+    return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" data-tip="Панель персонажа: оформление, токен, лавка, разделы">${c0.portrait ? `<img src="${c0.portrait}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}${man ? `<span class="q-man">${man}</span>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
   }
   // нажатие в шапке листа: тот же разбор, что у быстрого листа, но для открытого персонажа
   function headClick(e) {
@@ -564,7 +563,7 @@ const Quick = (() => {
       // часть тела для атак GURPS (как выбор места удара в GURPS Game Aid): поправка к попаданию, урон из чата пойдет туда же
       LC = LOC_SHORT.find(x => x[0] === X.loc) || LOC_SHORT[0];
     const locSel = gurps
-      ? `<label class="qw-loc" title="Куда бьет: поправка к попаданию; урон из чата снимется по СП этой части тела"><span>Куда</span><select data-qwloc="1">${LOC_SHORT.map(
+      ? `<label class="qw-loc" data-tip="Куда бьет: поправка к попаданию; урон из чата снимется по СП этой части тела"><span>Куда</span><select data-qwloc="1">${LOC_SHORT.map(
           ([k, n, p]) => `<option value="${k}"${k === LC[0] ? ' selected' : ''}>${n}${p ? ' ' + p : ''}</option>`
         ).join('')}</select></label>`
       : '';
@@ -602,13 +601,13 @@ const Quick = (() => {
             : null;
         // название и урон по-русски (как на столе: attack-util.js atkRu, dmgRuShort); английское — в подсказке
         const N = atkRu(a, X.S, G$.GURPS4 && G$.GURPS4.ruName);
-        return HTM`<div class="qw-arow"><span title="${esc(N.en || a.name)}">${esc(N.ru || a.name)}</span>${
+        return HTM`<div class="qw-arow"><span data-tip="${esc(N.en || a.name)}">${esc(N.ru || a.name)}</span>${
           g && a.ranged && a.rof > 1
-            ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${a.rof}" value="1" title="Выстрелов (скорострельность ${a.rof}, отдача ${a.rcl || 1})" aria-label="Выстрелов">`
+            ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${a.rof}" value="1" data-tip="Выстрелов (скорострельность ${a.rof}, отдача ${a.rcl || 1})" aria-label="Выстрелов">`
             : ''
-        }<button type="button" class="roll" data-wroll='${w(hit)}' title="Бросок атаки">${
+        }<button type="button" class="roll" data-wroll='${w(hit)}' aria-label="Бросок атаки: ${esc(N.ru || a.name)}">${
           a.kind === 'gurps' ? esc(String(a.hit)) : sign(Number(a.hit) || 0)
-        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' title="Бросок урона: ${esc(a.raw || a.dmg)}">${esc(g ? dmgRuShort(a.raw || a.dmg) : a.raw || a.dmg)}</button>` : ''}</div>`;
+        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' aria-label="Бросок урона: ${esc(N.ru || a.name)}">${esc(g ? dmgRuShort(a.raw || a.dmg) : a.raw || a.dmg)}</button>` : ''}</div>`;
       })
       .join('')}</div>`;
   }
@@ -639,10 +638,10 @@ const Quick = (() => {
     const box = h(
       HTM`<section class="qwin" data-qcid="${esc(id)}" role="dialog" aria-label="Окно персонажа" style="left:${x}px;top:${y}px;z-index:${++zTop}">\
         <header class="qw-h"><span class="qw-pic"></span><b class="qw-nm"></b><span class="sp"></span>\
-        <button type="button" class="x" data-qwopen="tab" title="Открыть полный лист вкладкой (стол остается на месте; Ctrl+Shift — сразу перейти)">${icon('sheet')}</button>\
-        <button type="button" class="x" data-qwopen="win" title="Открыть полный лист в отдельном окне">${icon('u-window-detach')}</button>\
-        ${TS.player || !G$.TokCfg ? '' : `<button type="button" class="x" data-qwopen="tok" title="Настройки токена этого персонажа на сцене">${icon('u-settings')}</button>`}\
-        <button type="button" class="x" data-qwx="1" title="Закрыть окно (Esc)">${icon('close')}</button></header><div class="qw-b q-body"></div></section>`
+        <button type="button" class="x" data-qwopen="tab" data-tip="Открыть полный лист вкладкой (стол остается на месте; Ctrl+Shift — сразу перейти)" aria-label="Открыть полный лист вкладкой (стол остается на месте; Ctrl+Shift — сразу перейти)">${icon('sheet')}</button>\
+        <button type="button" class="x" data-qwopen="win" data-tip="Открыть полный лист в отдельном окне" aria-label="Открыть полный лист в отдельном окне">${icon('u-window-detach')}</button>\
+        ${TS.player || !G$.TokCfg ? '' : `<button type="button" class="x" data-qwopen="tok" data-tip="Настройки токена этого персонажа на сцене" aria-label="Настройки токена этого персонажа на сцене">${icon('u-settings')}</button>`}\
+        <button type="button" class="x" data-qwx="1" data-tip="Закрыть окно (Esc)" aria-label="Закрыть окно">${icon('close')}</button></header><div class="qw-b q-body"></div></section>`
     );
     document.body.appendChild(box);
     const X = { id, c: ch, S: S0, el: box, draw: () => winDraw(X) };
