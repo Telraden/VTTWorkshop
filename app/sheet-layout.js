@@ -18,7 +18,8 @@ const Tpl = (() => {
   const reg = (type, def) => {
     W[type] = { props: [], ...def, type };
   };
-  const GROUPS = ['Блоки', 'Части', 'Оформление', 'Свои поля'];
+  // «Текст и картинки» — прежде «Оформление»: так теперь называется часть «Макета» с темой и цветами (14.12.2026)
+  const GROUPS = ['Блоки', 'Части', 'Текст и картинки', 'Свои поля'];
 
   // ---------- формулы: [Драка] + 2, max([Воля], [Знание]) ----------
   function formula(src, vals) {
@@ -130,7 +131,7 @@ const Tpl = (() => {
   const FFA = (k, n, v = '') => ` data-ff="${k}" data-fn="${esc(n)}" data-fv="${esc(v)}"`;
   const F = (ctx, id, d) => ((ctx.c.fields = ctx.c.fields || {}), id in ctx.c.fields ? ctx.c.fields[id] : d);
   reg('heading', {
-    group: 'Оформление',
+    group: 'Текст и картинки',
     name: 'Заголовок',
     size: { w: 12, h: 1 },
     csize: { w: 190, h: 10 },
@@ -152,7 +153,7 @@ const Tpl = (() => {
     render: it => `<${it.p.lvl || 'h2'} class="w-head">${esc(it.p.text ?? 'Заголовок')}</${it.p.lvl || 'h2'}>`,
   });
   reg('text', {
-    group: 'Оформление',
+    group: 'Текст и картинки',
     name: 'Свой текст',
     size: { w: 6, h: 2 },
     csize: { w: 90, h: 30 },
@@ -164,7 +165,7 @@ const Tpl = (() => {
         .join('')}</div>`,
   });
   reg('image', {
-    group: 'Оформление',
+    group: 'Текст и картинки',
     name: 'Картинка',
     size: { w: 3, h: 4 },
     csize: { w: 50, h: 50 },
@@ -188,7 +189,7 @@ const Tpl = (() => {
         : `<div class="w-empty">Картинка не выбрана</div>`,
   });
   reg('divider', {
-    group: 'Оформление',
+    group: 'Текст и картинки',
     name: 'Разделитель',
     size: { w: 12, h: 1 },
     csize: { w: 190, h: 4 },
@@ -196,7 +197,7 @@ const Tpl = (() => {
     render: () => `<hr class="w-hr">`,
   });
   reg('frame', {
-    group: 'Оформление',
+    group: 'Текст и картинки',
     name: 'Рамка',
     size: { w: 6, h: 4 },
     csize: { w: 90, h: 60 },
@@ -204,7 +205,7 @@ const Tpl = (() => {
     props: [{ k: 'label', l: 'Подпись', t: 'text' }],
   });
   reg('spacer', {
-    group: 'Оформление',
+    group: 'Текст и картинки',
     name: 'Пустое место',
     size: { w: 12, h: 1 },
     csize: { w: 190, h: 10 },
@@ -509,7 +510,7 @@ const Tpl = (() => {
       .filter(Boolean)
       .join(';');
     if (t.mode === 'grid')
-      return HTM`<div class="tg${edit ? ' editing' : ''}" data-pg="${pg.id}" style="--cols:${t.cols};--row:${t.row}px;${bg}">${gridHTML(pg, ctx, t, edit)}\
+      return HTM`<div class="tg${edit ? ' editing' : ''}" data-pg="${pg.id}"${pg.wide ? ' data-wide="1"' : ''} style="--cols:${t.cols};--row:${t.row}px;${bg}">${gridHTML(pg, ctx, t, edit)}\
         </div>`;
     return HTM`<div class="cvp${edit ? ' editing' : ''}" data-pg="${pg.id}"${t.kind === 'print' ? ' data-sheet="light"' : ''} data-autofit="${t.autofit === false ? 0 : 1}\
       " \

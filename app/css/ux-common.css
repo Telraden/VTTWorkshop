@@ -1007,3 +1007,57 @@ body.chat-on[data-view='char'] header.top #bskBtn {
   margin: 0;
   min-height: 1.3em;
 }
+
+/* «Макет» → «Оформление» (14.12.2026): вкладка «Оформление» стала частью «Макета»; переключатель Экран / Печать / Оформление —
+   два ряда (третья кнопка во всю ширину), справа — разделы оформления на всю ширину в две колонки */
+.ted-seg > [data-kind='look'] {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--ln);
+}
+.ted-look {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.ted-look-c.ex-tab {
+  columns: 1;
+}
+.ted-look-c.ex-tab > section.blk {
+  columns: 2 320px;
+  column-gap: 1.5rem;
+}
+.ted-look-c.ex-tab > section.blk > h2 {
+  column-span: all;
+}
+.ted-look-c.ex-tab > section.blk h3 {
+  break-after: avoid;
+}
+.ted-look-c.ex-tab > section.blk > * {
+  break-inside: avoid;
+}
+@media (max-width: 760px) {
+  .ted-look {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* меньше пустых полей по бокам (решение автора 14.12.2026): на широком экране все экраны шире 1180 px — до 1720 px;
+   лист персонажа задает свою ширину (style.css, место под эмблемы), «Макет» и стол — во всю ширину (.cv.wide);
+   настройки — не шире 1100 px справа от списка групп, чтобы строки читались */
+@media (min-width: 1500px) {
+  :root {
+    --cw: min(1720px, calc(100vw - 4rem));
+  }
+  main {
+    max-width: var(--cw);
+  }
+  .set-wrap {
+    max-width: calc(1100px + 15rem);
+    margin-inline: auto;
+  }
+}
+/* вкладка листа «На всю ширину» (Макет → Вкладка): без полей по бокам и без эмблем в поле (ui-flags.js f-pgwide) */
+body.f-pgwide main {
+  max-width: none;
+}
+body.f-pgwide .side-art {
+  display: none;
+}

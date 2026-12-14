@@ -147,7 +147,8 @@ const DEFAULT_TEXTS = () => [
   { id: uid(), title: 'Близкие', html: '' },
 ];
 
-const state = { view: 'home', charId: null, tab: 'sheet', sys: null, char: null, tplKind: 'screen', bt: null, btSaved: false };
+// layPart: часть вкладки «Макет» — '' (блоки листа, вид по tplKind) или 'look' («Оформление», прежде отдельная вкладка; 14.12.2026)
+const state = { view: 'home', charId: null, tab: 'sheet', sys: null, char: null, tplKind: 'screen', layPart: '', bt: null, btSaved: false };
 let saveT;
 
 // шапка не переписывается, если ее разметка та же: иначе при каждом «+» на листе она мигает
@@ -292,6 +293,11 @@ async function go(view, extra = {}) {
   navPush();
   Object.assign(state, { view }, extra);
   // неизвестная вкладка персонажа (старая ссылка, опечатка) — лист, а не пустой экран
+  // прежняя вкладка «Оформление» — теперь часть «Макета» (14.12.2026)
+  if (state.view === 'char' && state.tab === 'look') {
+    state.tab = 'layout';
+    state.layPart = 'look';
+  }
   if (state.view === 'char' && !TABS.some(([id]) => id === state.tab)) state.tab = 'sheet';
   await render();
   if (Side) Side.sync();
@@ -517,6 +523,27 @@ function tplMigrateBuiltin(c, S) {
   c.tplRev = rev;
 }
 const PAGE_RENAME = { Основа: 'Карточка', 'Журнал и время': 'Журнал' };
+// Блок «Очки» GURPS и АвПП — сразу под атрибутами, а не в самом низу листа (решение автора 14.12.2026). Разово: в своем
+// экранном макете персонажа блок, стоящий последним на вкладке (так он встает, когда его добавляют или он остался от прежнего
+// вида), переносится под атрибуты; блок, который поставили выше конца вкладки, остается на месте. Нетронутые встроенные макеты
+// обновляет tplMigrateBuiltin (system.json, tplRev 3).
+function ptsMigrate(c) {
+  const t = c.tpl && c.tpl.screen;
+  if (c.migPts || !t || t.mode !== 'grid') return;
+  c.migPts = true;
+  for (const pg of t.pages || []) {
+    const L = pg.items || [],
+      a = L.find(i => i.type === 'gurps.attrs'),
+      pt = L.find(i => i.type === 'gurps.points');
+    if (!a || !pt) continue;
+    const y = a.y + a.h;
+    if (pt.y <= y || L.some(i => i !== pt && i.y >= pt.y)) continue;
+    L.forEach(i => {
+      if (i !== pt && i.y >= y) i.y += pt.h;
+    });
+    Object.assign(pt, { x: 0, y, w: t.cols || 12 });
+  }
+}
 function ensureTpl(c, S) {
   c.tpl = c.tpl || {};
   for (const k of ['screen', 'print']) if (!c.tpl[k]) c.tpl[k] = defaultTpl(S, k);
@@ -526,6 +553,7 @@ function ensureTpl(c, S) {
   // названия разделов листа (решение автора 14.12.2026): «Основа» → «Карточка», «Журнал и время» → «Журнал».
   // После сверки с прежними макетами — подписи прежних видов (S.prevTemplates) остаются со старыми названиями
   for (const k of ['screen', 'print']) for (const p of (c.tpl[k] && c.tpl[k].pages) || []) p.title = PAGE_RENAME[p.title] || p.title;
+  ptsMigrate(c);
   // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
   const t = c.tpl.screen;
   if (t && !c.mig04) {
@@ -756,7 +784,6 @@ const TABS = [
   ['texts', 'БИО', 'texts'],
   ['chron', 'Хроника', 'journal'],
   ['layout', 'Макет', 'template'],
-  ['look', 'Оформление', 'u-draw'],
   ['export', 'Экспорт', 'export'],
 ];
 // имена для модулей, подключенных раньше (settings.js)
@@ -823,6 +850,11 @@ async function charView0(v) {
     setTimeout(() => charView(v), 0);
     return;
   } // вызов из blur во время перерисовки — откладываем
+  // «Оформление» — часть «Макета» (решение автора 14.12.2026): прежняя вкладка 'look' (история, меню, сохраненные вкладки) ведет туда
+  if (state.tab === 'look') {
+    state.tab = 'layout';
+    state.layPart = 'look';
+  }
   if (!state.char || state.char.id !== state.charId) {
     state.char = cleanChar(await api.charLoad(state.charId));
     if (!state.char) return go('home');
@@ -1189,9 +1221,36 @@ async function charView0(v) {
     });
   } else v.style.minHeight = '';
   if (state.tab === 'texts') await Texts.render(root, c, () => save(false));
-  if (state.tab === 'layout') layoutTab(root, c, S, persist, v);
-  if (state.tab === 'export' || state.tab === 'look') exportTab(root, c, S, E, save, state.tab);
+  if (state.tab === 'layout') {
+    if (state.layPart === 'look') lookPart(root, c, S, E, save, v);
+    else layoutTab(root, c, S, persist, v);
+  }
+  if (state.tab === 'export') exportTab(root, c, S, E, save, 'export');
 }
+// переключатель частей «Макета»: Экран, Печать, Оформление (общий с редактором, sheet-layout-editor.js .ted-seg)
+function layoutSwitch(k, v) {
+  if (k === 'look') state.layPart = 'look';
+  else {
+    state.layPart = '';
+    state.tplKind = k;
+  }
+  charView(v);
+}
+// «Макет» → «Оформление»: тема, свои цвета, шрифты и картинки листа (разметка — exportTab в режиме 'look')
+function lookPart(root, c, S, E, save, v) {
+  root.innerHTML = HTML_LOOK;
+  const seg = root.querySelector('.ted-seg');
+  seg.onclick = e => {
+    const b = e.target.closest('[data-kind]');
+    if (b && b.dataset.kind !== 'look') layoutSwitch(b.dataset.kind, v);
+  };
+  exportTab(root.querySelector('.ted-look-c'), c, S, E, save, 'look');
+}
+const HTML_LOOK = `<div class="ted ted-look"><aside class="ted-l"><div class="ted-seg" role="group" aria-label="Часть макета">\
+<button type="button" data-kind="screen">Экран</button><button type="button" data-kind="print">Печать</button>\
+<button type="button" class="on" data-kind="look" aria-pressed="true">Оформление</button></div>\
+<p class="muted small">Тема листа, свои цвета, шрифты и картинки. Блоки и вкладки листа — в «Экран», бумажный лист — в «Печать».</p></aside>\
+<section class="ted-c ted-look-c"></section></div>`;
 function layoutTab(root, c, S, persist, v) {
   const kind = state.tplKind;
   SH(S).bind(
@@ -1212,10 +1271,8 @@ function layoutTab(root, c, S, persist, v) {
     },
     {
       kind,
-      switchKind: k => {
-        state.tplKind = k;
-        charView(v);
-      },
+      switchKind: k => layoutSwitch(k, v),
+      look: true,
       onTheme: th => {
         if (th) setTheme(th, c.colors);
         else setTheme(c.theme, c.colors);

@@ -102,7 +102,7 @@ function initSide({ state, go, render, TABS }) {
             g[0]
           )}
           <div class="chs-cards">${g[1].map(card).join('')}</div>
-          <p class="small muted">Свои цвета и шрифты — во вкладке «Экспорт», раздел «Оформление».</p></div>`;
+          <p class="small muted">Свои цвета и шрифты — во вкладке «Макет», часть «Оформление».</p></div>`;
       }
       const sets = [['base', 'Основные']].concat(
           ['Классы', 'Народы'].filter(x => SHEET_ART.some(a => a.group === x)).map(x => [x, x === 'Классы' ? 'АвПП: классы' : 'АвПП: расы'])

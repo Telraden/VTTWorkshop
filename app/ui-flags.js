@@ -28,6 +28,8 @@ const PAGE = [
   ['b', 'f-tbr', () => q('.tb2:not(.no-r)')],
   ['b', 'f-nor', () => q('.tb2.no-r')],
   ['m', 'f-wide', m => !!m.querySelector('.cv.wide')],
+  // вкладка листа с признаком «На всю ширину» (Макет → Вкладка, 14.12.2026)
+  ['b', 'f-pgwide', () => q('main .tg[data-wide]:not(.editing)')],
   ['m', 'f-tbw', m => !!m.querySelector('.tbwrap')],
   ['m', 'f-home', m => !!m.querySelector('.home')],
   ['m', 'f-about', m => !!m.querySelector(':scope > section.blk.about')],

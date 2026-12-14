@@ -64,8 +64,9 @@ function makeEditor(X) {
           .join('');
       const copyTo = () =>
         t.pages.length > 1
-          ? HTM`<div class="row gap copyto"><select id="copyPg">${tabOpts()}</select><button type="button" class="btn ghost sm" data-copyto="1">Копировать на вкладку</button>\
-            <button type="button" class="btn ghost sm" data-moveto="1">Перенести</button></div>`
+          ? HTM`<div class="row gap copyto"><label class="f">Вкладка<select id="copyPg">${tabOpts()}</select></label>\
+            <button type="button" class="btn ghost sm" data-copyto="1">Скопировать туда</button>\
+            <button type="button" class="btn ghost sm" data-moveto="1">Перенести туда</button></div>`
           : '';
       if (multi.size > 1)
         return HTM`<h3>Выбрано блоков: ${multi.size}</h3><p class="muted">Shift+щелчок добавляет или убирает блок. Выбранные блоки двигаются вместе.</p>
@@ -79,7 +80,7 @@ function makeEditor(X) {
           }\
           
         \
-          ${copyTo()}<button type="button" class="btn danger sm" data-mdel="1">Убрать выбранные</button>`;
+          ${copyTo()}<button type="button" class="btn danger sm" data-mdel="1">Убрать выбранные с листа</button>`;
       if (it) {
         const def = X.W[it.type] || { props: [], name: it.type };
         const common = [
@@ -136,12 +137,14 @@ function makeEditor(X) {
               ? '<div class="row gap"><button type="button" class="btn ghost sm" data-z="up">Выше слоем</button><button type="button" class="btn ghost sm" data-z="down">Ниже слоем</button></div>'
               : ''
           }</details>
-          ${t.pages.length > 1 ? `<details class="pickbox"${TED_OPEN.move ? ' open' : ''} data-tedk="move"><summary>На другую вкладку</summary>${copyTo()}</details>` : ''}
-          <div class="row gap ted-act"><button type="button" class="btn ghost sm" data-dup="1">Копировать</button>\
-          <button type="button" class="btn ghost sm" data-wdel="${it.id}">Убрать</button></div>`;
+          ${t.pages.length > 1 ? `<details class="pickbox"${TED_OPEN.move ? ' open' : ''} data-tedk="move"><summary>Блок на другой вкладке</summary>${copyTo()}</details>` : ''}
+          <div class="row gap ted-act"><button type="button" class="btn ghost sm" data-dup="1">Дублировать здесь</button>\
+          <button type="button" class="btn ghost sm" data-wdel="${it.id}">Убрать с листа</button></div>`;
       }
       const pg = page();
       return HTM`<h3>Вкладка</h3><label class="f">Название<input data-pgk="title" value="${esc(pg.title)}"></label>
+        <label class="chk"><input type="checkbox" data-pgk="wide"${pg.wide ? ' checked' : ''}><span>На всю ширину</span></label>
+        <p class="muted small">Вкладка листа займет всю ширину окна, без полей по бокам.</p>
         ${field({ k: 'bg', l: 'Цвет фона', t: 'color' }, pg.bg, 'data-pgk="bg"')}
         <label class="f">Фоновая картинка<span class="row gap">\
         <button type="button" class="btn ghost" data-pgimg="1">Выбрать…</button>${
@@ -237,7 +240,9 @@ function makeEditor(X) {
         }).join('');
       root.innerHTML = HTM`<div class="ted">
         <aside class="ted-l"><div class="ted-seg"><button type="button" class="${opts.kind === 'screen' ? 'on' : ''}" data-kind="screen">Экран</button>\
-        <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button></div>${viewPanel()}
+        <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button>${
+          opts.look ? '<button type="button" data-kind="look">Оформление</button>' : ''
+        }</div>${viewPanel()}
           <details${TED_OPEN.lib ? ' open' : ''} data-tedk="lib">\
         <summary>Готовые макеты</summary>${libPanel()}</details>
           <details${TED_OPEN.add ? ' open' : ''} data-tedk="add"><summary>Добавить на лист</summary>${groups}</details>\
@@ -619,10 +624,10 @@ function makeEditor(X) {
           p = it.p || {},
           def = X.W[it.type],
           fr = p.frame ?? (def ? def.frame !== false : true);
-        html = HTM`<button type="button" data-dup="1">Копировать</button>\
+        html = HTM`<button type="button" data-dup="1">Дублировать здесь</button>\
           <button type="button" data-ctxp="hideTitle">${p.hideTitle ? 'Показать заголовок' : 'Скрыть заголовок'}</button>\
           <button type="button" data-ctxp="frame" data-ctxv="${fr ? 0 : 1}">${fr ? 'Убрать рамку' : 'Вернуть рамку'}</button>\
-          <button type="button" class="bad" data-wdel="${it.id}">Убрать блок</button>`;
+          <button type="button" class="bad" data-wdel="${it.id}">Убрать с листа</button>`;
         $$('.w.sel', root).forEach(x => x.classList.remove('sel'));
         w.classList.add('sel');
         const pr = $('.ted-r', root);

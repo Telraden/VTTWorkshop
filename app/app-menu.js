@@ -163,7 +163,7 @@ function subsOf(sec) {
         run: () => charTab(c, 'texts'),
       },
       { k: 'layout', n: 'Макет', d: 'Какие блоки стоят на листе и в каком порядке.', tab: 'layout', run: () => charTab(c, 'layout') },
-      { k: 'look', n: 'Оформление', d: 'Тема, фон, шрифты и картинки листа.', tab: 'look', run: () => charTab(c, 'look') },
+      { k: 'look', n: 'Оформление', d: 'Макет → Оформление: тема, фон, шрифты и картинки листа.', run: () => charTab(c, 'look') },
       {
         k: 'export',
         n: 'Экспорт',
