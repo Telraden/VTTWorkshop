@@ -241,16 +241,42 @@ body.mat .jp {
 }
 
 /* значки АвПП: малый значок класса рядом с именем и монеты фракции (art/classes/s*, art/money) */
-.ico.av-cls { width: 1.1rem; height: 1.1rem; margin-right: .3rem; vertical-align: -.2em; flex: none; image-rendering: auto; }
-.ico.av-cls-h { width: 1.5rem; height: 1.5rem; vertical-align: -.2em; }
-.tb-ct-i .ico.av-cls { margin-right: .15rem; }
-.mns-cls { display: inline-flex; align-items: center; flex: none; margin-left: .35rem; }
-.mns-cls:empty { display: none; }
-.mns-cls .ico.av-cls { margin: 0; width: 1.25rem; height: 1.25rem; }
+.ico.av-cls {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.3rem;
+  vertical-align: -0.2em;
+  flex: none;
+  image-rendering: auto;
+}
+.ico.av-cls-h {
+  width: 1.5rem;
+  height: 1.5rem;
+  vertical-align: -0.2em;
+}
+.tb-ct-i .ico.av-cls {
+  margin-right: 0.15rem;
+}
+.mns-cls {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-left: 0.35rem;
+}
+.mns-cls:empty {
+  display: none;
+}
+.mns-cls .ico.av-cls {
+  margin: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+}
 
 /* ---------- из файлов ревизий 0.039 и 0.043 (аудит 4, п. 5) ---------- */
 /* 0.039d: ползунки — тонкая полоска с заливкой до значения, маленький бегунок, проценты и деления 0–100 */
 .rng {
+  /* цвет полоски и бегунка — акцент оформления (Кованый, Строгий, Мягкий: золото или бирюза), без него — бирюза */
+  --rng-ac: var(--ac, var(--c-turquoise));
   position: relative;
   display: inline-grid;
   grid-template-columns: 1fr auto;
@@ -278,7 +304,7 @@ body.mat .jp {
 .rng > input[type='range']::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--c-turquoise) var(--rng-p, 50%), var(--c-line-strong, var(--c-line)) var(--rng-p, 50%));
+  background: linear-gradient(90deg, var(--rng-ac) var(--rng-p, 50%), var(--c-line-strong, var(--c-line)) var(--rng-p, 50%));
 }
 .rng > input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -287,7 +313,7 @@ body.mat .jp {
   margin-top: -4px;
   border-radius: 50%;
   background: var(--c-text);
-  border: 2px solid var(--c-turquoise);
+  border: 2px solid var(--rng-ac);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-bg) 60%, transparent);
   transition: transform 0.12s;
 }
@@ -299,7 +325,7 @@ body.mat .jp {
   outline: none;
 }
 .rng > input[type='range']:focus-visible::-webkit-slider-runnable-track {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-turquoise) 40%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rng-ac) 40%, transparent);
 }
 .rng > input[type='range']:disabled {
   opacity: 0.45;
@@ -427,69 +453,305 @@ body.mat .jp {
   font-size: var(--fs-ui-sm, 12px);
 }
 /* значок синхронизации (util-base.js syncMark): маленький, в левом верхнем углу шапки; зеленый — записано, красный — ошибка */
-.sync-dot { order: -1; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; display: inline-grid; place-items: center; color: var(--c-text-3); cursor: pointer; margin-right: -.4rem; }
-.sync-dot .i { width: 13px; height: 13px; }
-.sync-dot.ok { color: var(--ok); }
-.sync-dot.busy { color: var(--c-accent, #2fb8ff); }
-.sync-dot.busy .i { animation: syncSpin 1s linear infinite; }
-.sync-dot.bad { color: var(--bad); }
-.sync-dot.pulse { animation: syncPulse .6s ease-out; }
-@keyframes syncSpin { to { transform: rotate(360deg); } }
-@keyframes syncPulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 6px transparent; } }
-@media (prefers-reduced-motion: reduce) { .sync-dot.busy .i, .sync-dot.pulse { animation: none; } }
-body > .sync-dot { position: fixed; top: 4px; left: 4px; z-index: 70; }
-#saved, #netNotes { display: none !important; }
+.sync-dot {
+  order: -1;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  display: inline-grid;
+  place-items: center;
+  color: var(--c-text-3);
+  cursor: pointer;
+  margin-right: -0.4rem;
+}
+.sync-dot .i {
+  width: 13px;
+  height: 13px;
+}
+.sync-dot.ok {
+  color: var(--ok);
+}
+.sync-dot.busy {
+  color: var(--c-accent, #2fb8ff);
+}
+.sync-dot.busy .i {
+  animation: syncSpin 1s linear infinite;
+}
+.sync-dot.bad {
+  color: var(--bad);
+}
+.sync-dot.pulse {
+  animation: syncPulse 0.6s ease-out;
+}
+@keyframes syncSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes syncPulse {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-dot.busy .i,
+  .sync-dot.pulse {
+    animation: none;
+  }
+}
+body > .sync-dot {
+  position: fixed;
+  top: 4px;
+  left: 4px;
+  z-index: 70;
+}
+#saved,
+#netNotes {
+  display: none !important;
+}
 /* надписи в списках и полях не режутся при другом шрифте и масштабе Windows: своя высота строки и нижний предел высоты */
-select { line-height: 1.4; text-overflow: ellipsis; }
-.small select, select.small, .row.small select { line-height: 1.4; height: var(--ctl-h-sm); font-size: var(--fs-ui-sm, .85rem); }
-select option { line-height: 1.4; }
-.tb-scrm { color: var(--bad); }
-.tb-scrm:hover { background: rgba(255, 90, 105, .15); }
+select {
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.small select,
+select.small,
+.row.small select {
+  line-height: 1.4;
+  height: var(--ctl-h-sm);
+  font-size: var(--fs-ui-sm, 0.85rem);
+}
+select option {
+  line-height: 1.4;
+}
+.tb-scrm {
+  color: var(--bad);
+}
+.tb-scrm:hover {
+  background: rgba(255, 90, 105, 0.15);
+}
 /* окно → вкладка: строка вкладок подсвечивается, пока окно тащат к ней */
-#tabs.wd-hot { outline: 2px dashed var(--c-accent, #2fb8ff); outline-offset: -2px; background: color-mix(in srgb, var(--c-accent, #2fb8ff) 14%, transparent); }
-.wd-hint { position: fixed; z-index: 3000; padding: .35rem .7rem; border-radius: 8px; background: var(--c-accent, #2fb8ff); color: #04202b; font-weight: 600; font-size: .85rem; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
-.qw-h [data-wdtab] { flex: none; }
+#tabs.wd-hot {
+  outline: 2px dashed var(--c-accent, #2fb8ff);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--c-accent, #2fb8ff) 14%, transparent);
+}
+.wd-hint {
+  position: fixed;
+  z-index: 3000;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  background: var(--c-accent, #2fb8ff);
+  color: #04202b;
+  font-weight: 600;
+  font-size: 0.85rem;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.qw-h [data-wdtab] {
+  flex: none;
+}
 /* окно не прыгает по ширине, когда появляется или пропадает полоса прокрутки страницы (открыли окно, раскрыли блок); у стола страница не листается */
-html:not(.h-tb) { scrollbar-gutter: stable; }
+html:not(.h-tb) {
+  scrollbar-gutter: stable;
+}
 /* кнопки, которые по правилам «не положены», остаются доступными: только приглушены */
-[data-off="1"], [data-offrace="1"] { opacity: .6; }
+[data-off='1'],
+[data-offrace='1'] {
+  opacity: 0.6;
+}
 /* «Оформление листа» (0.043b): вкладки «Фон» и «Цвета», набор — списком, схемы — карточками с превью */
-.chs-tabs { display: flex; gap: .25rem; margin: 0 0 .6rem; border-bottom: 1px solid var(--ln, #2a3a4d); }
-.chs-tabs button { flex: 1; padding: .4rem .5rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mu, #8aa); font: inherit; font-weight: 600; cursor: pointer; }
-.chs-tabs button.on { color: var(--tx, #e6f4fa); border-bottom-color: var(--ac, #2fb8ff); }
-.chs-set { display: block; margin: 0 0 .6rem; } .chs-set select { width: 100%; margin-top: .2rem; }
-.chs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .45rem; }
+.chs-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 0 0.6rem;
+  border-bottom: 1px solid var(--ln, #2a3a4d);
+}
+.chs-tabs button {
+  flex: 1;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--mu, #8aa);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chs-tabs button.on {
+  color: var(--tx, #e6f4fa);
+  border-bottom-color: var(--ac, #2fb8ff);
+}
+.chs-set {
+  display: block;
+  margin: 0 0 0.6rem;
+}
+.chs-set select {
+  width: 100%;
+  margin-top: 0.2rem;
+}
+.chs-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.45rem;
+}
 /* подпись карточки — цветом окна, а не показываемой схемы: у карточки листа есть data-sheet, и --tx на ней — цвет текста схемы */
-.chs-card { display: flex; flex-direction: column; gap: .3rem; padding: .35rem; border-radius: 10px; border: 1px solid var(--ln, #2a3a4d); background: transparent; color: inherit; font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
-.chs-card:hover { border-color: var(--ac, #2fb8ff); }
-.chs-card.on { border-color: var(--ac, #2fb8ff); box-shadow: 0 0 0 1px var(--ac, #2fb8ff); }
-.chs-card .tp { position: relative; display: block; height: 58px; border-radius: 7px; background: var(--sh-bg); border: 1px solid var(--sh-line, transparent); overflow: hidden; }
-.chs-card .tp-b { position: absolute; left: 8px; top: 8px; right: 30px; bottom: 8px; border-radius: 5px; background: var(--sh-panel); border: 1px solid var(--sh-frame, var(--sh-line, transparent)); }
-.chs-card .tp-h { position: absolute; left: 6px; top: 6px; width: 55%; height: 6px; border-radius: 3px; background: var(--sh-title, var(--sh-text)); }
-.chs-card .tp-t { position: absolute; left: 6px; top: 18px; width: 70%; height: 4px; border-radius: 2px; background: var(--sh-text); opacity: .85; }
-.chs-card .tp-t.s { top: 27px; width: 45%; background: var(--sh-text-2, var(--sh-text)); }
-.chs-card .tp-a { position: absolute; right: 8px; top: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--sh-accent); }
-.chs-card .tn { line-height: 1.25; }
+.chs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border-radius: 10px;
+  border: 1px solid var(--ln, #2a3a4d);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+.chs-card:hover {
+  border-color: var(--ac, #2fb8ff);
+}
+.chs-card.on {
+  border-color: var(--ac, #2fb8ff);
+  box-shadow: 0 0 0 1px var(--ac, #2fb8ff);
+}
+.chs-card .tp {
+  position: relative;
+  display: block;
+  height: 58px;
+  border-radius: 7px;
+  background: var(--sh-bg);
+  border: 1px solid var(--sh-line, transparent);
+  overflow: hidden;
+}
+.chs-card .tp-b {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  right: 30px;
+  bottom: 8px;
+  border-radius: 5px;
+  background: var(--sh-panel);
+  border: 1px solid var(--sh-frame, var(--sh-line, transparent));
+}
+.chs-card .tp-h {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 55%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--sh-title, var(--sh-text));
+}
+.chs-card .tp-t {
+  position: absolute;
+  left: 6px;
+  top: 18px;
+  width: 70%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sh-text);
+  opacity: 0.85;
+}
+.chs-card .tp-t.s {
+  top: 27px;
+  width: 45%;
+  background: var(--sh-text-2, var(--sh-text));
+}
+.chs-card .tp-a {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sh-accent);
+}
+.chs-card .tn {
+  line-height: 1.25;
+}
 /* раскраска интерфейса в настройках — те же карточки (themeCard); крестик своей темы в углу карточки */
-.ui-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-width: 980px; margin: 0 0 .6rem; }
-.ui-cards .chs-card { position: relative; }
-.ui-cards .chs-card .x { position: absolute; right: .3rem; bottom: .25rem; padding: 0 .3rem; border-radius: 5px; color: var(--mu, #8aa); line-height: 1.2; }
-.ui-cards .chs-card .x:hover { color: var(--bad, #f27f8d); background: var(--pan2, transparent); }
-.ui-cards-h { margin: .4rem 0 .35rem; font-size: .85rem; color: var(--mu, #8aa); }
+.ui-cards {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  max-width: 980px;
+  margin: 0 0 0.6rem;
+}
+.ui-cards .chs-card {
+  position: relative;
+}
+.ui-cards .chs-card .x {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.25rem;
+  padding: 0 0.3rem;
+  border-radius: 5px;
+  color: var(--mu, #8aa);
+  line-height: 1.2;
+}
+.ui-cards .chs-card .x:hover {
+  color: var(--bad, #f27f8d);
+  background: var(--pan2, transparent);
+}
+.ui-cards-h {
+  margin: 0.4rem 0 0.35rem;
+  font-size: 0.85rem;
+  color: var(--mu, #8aa);
+}
 /* шпаргалка: разделы раскрываются по заголовку (свернутые — только заголовок); при поиске и выбранном разделе раскрыто все */
-.cs-win .cs-s > h3.cs-hd { cursor: pointer; display: flex; align-items: baseline; gap: .4rem; user-select: none; }
-.cs-win .cs-s > h3.cs-hd::before { content: '▾'; color: var(--mu, #8aa); font-size: .85em; transition: transform .15s; }
-.cs-win:not(.cs-all) .cs-s.cs-fold > h3.cs-hd::before { transform: rotate(-90deg); }
-.cs-win:not(.cs-all) .cs-s.cs-fold > :not(h3) { display: none; }
-.cs-win:not(.cs-all) .cs-s.cs-fold > h3 { margin-bottom: 0; }
-.cs-win .cs-s > h3.cs-hd:hover { color: var(--ac, #2fb8ff); }
-.cs-win .cs-s > h3.cs-hd:focus-visible { outline: 2px solid var(--ac, #2fb8ff); outline-offset: 2px; border-radius: 4px; }
+.cs-win .cs-s > h3.cs-hd {
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  user-select: none;
+}
+.cs-win .cs-s > h3.cs-hd::before {
+  content: '▾';
+  color: var(--mu, #8aa);
+  font-size: 0.85em;
+  transition: transform 0.15s;
+}
+.cs-win:not(.cs-all) .cs-s.cs-fold > h3.cs-hd::before {
+  transform: rotate(-90deg);
+}
+.cs-win:not(.cs-all) .cs-s.cs-fold > :not(h3) {
+  display: none;
+}
+.cs-win:not(.cs-all) .cs-s.cs-fold > h3 {
+  margin-bottom: 0;
+}
+.cs-win .cs-s > h3.cs-hd:hover {
+  color: var(--ac, #2fb8ff);
+}
+.cs-win .cs-s > h3.cs-hd:focus-visible {
+  outline: 2px solid var(--ac, #2fb8ff);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 /* шпаргалка: окно не пересчитывает раскладку страницы; во время перетаскивания — сдвиг слоем */
-.cs-win { contain: layout paint; }
-.cs-win.cs-drag { will-change: transform; user-select: none; }
+.cs-win {
+  contain: layout paint;
+}
+.cs-win.cs-drag {
+  will-change: transform;
+  user-select: none;
+}
 /* шпаргалка на узком экране: у маневров карточкой подпись столбца перед значением (заголовок таблицы скрыт) */
 @media (max-width: 520px) {
-  .cs-t[data-cs="man"] td:not(:first-child)::before { content: attr(data-l) ': '; color: var(--mu); font-size: 0.72rem; }
+  .cs-t[data-cs='man'] td:not(:first-child)::before {
+    content: attr(data-l) ': ';
+    color: var(--mu);
+    font-size: 0.72rem;
+  }
 }
 /* сообщение внизу (например, «Тур пропущен»): не закрывает заголовок окна, открытого следом */
 .toast.low {
@@ -503,7 +765,20 @@ html:not(.h-tb) { scrollbar-gutter: stable; }
 /* 0.043b: одна высота однострочных полей на всех экранах — переменные из assets/tokens/layout.css:
    --ctl-h (обычные поля и кнопки), --ctl-h-sm (плотные таблицы и панели листа и стола), --ctl-h-xs (мелкие поля поверх карты).
    Вес правила — как у простого «input»: правила экранов с классами его перекрывают и задают плотную высоту той же переменной */
-input:where(:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset'], [type='hidden'])),
+input:where(
+  :not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='color'],
+    [type='file'],
+    [type='image'],
+    [type='button'],
+    [type='submit'],
+    [type='reset'],
+    [type='hidden']
+  )
+),
 select:where(:not([multiple], [size])) {
   height: var(--ctl-h);
   min-height: 0;
@@ -577,8 +852,8 @@ select:where(:not([multiple], [size])) {
   pointer-events: none;
   white-space: normal;
 }
-/* «Настройки» — значок в верхней строке; на главной вместо него кнопка с подписью в той же строке */
-body[data-view='home'] #setBtn {
+/* «Настройки» — значок в верхней строке; на главной старого интерфейса вместо него кнопка с подписью в той же строке */
+body.old-ui[data-view='home'] #setBtn {
   display: none;
 }
 /* «±0 к броску»: в верхней строке рядом с кубами, а не поверх листа и панелей слева */
@@ -644,4 +919,91 @@ body.chat-on[data-view='char'] header.top #bskBtn {
   .top {
     position: static;
   }
+}
+
+/* ползунок со своим числом (data-rngt: настройки, громкость): деления с настоящими значениями, число стоит рядом */
+.rng.rng-own {
+  grid-template-columns: minmax(0, 1fr);
+}
+.qol-rng {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  max-width: 640px;
+}
+.qol-rng-b {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.4rem;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+.qol-rng-b output,
+.snd-pc {
+  cursor: text;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.qol-rng-b output:hover,
+.snd-pc:hover {
+  background: var(--c-panel-2, rgba(255, 255, 255, 0.06));
+}
+.qol-rng-b output:focus-visible,
+.snd-pc:focus-visible {
+  outline: 2px solid var(--ac, var(--c-turquoise));
+  outline-offset: 1px;
+}
+@media (max-width: 700px) {
+  .qol-rng {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+}
+/* выбор карточками (qol.js choice): подпись, ряд кнопок одной высоты, строка пояснения под рядом */
+.qch {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.5rem 0;
+}
+.qch-l {
+  font-size: 0.85rem;
+  color: var(--c-text-2, var(--mu));
+}
+.qch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.qch-o {
+  min-height: var(--ctl-h-sm, 32px);
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--c-line, var(--ln));
+  border-radius: var(--r-sm, 6px);
+  background: var(--c-panel-1, var(--pan));
+  color: var(--c-text, var(--tx));
+  font: inherit;
+  cursor: pointer;
+}
+.qch-o:hover {
+  border-color: color-mix(in srgb, var(--ac, var(--c-turquoise)) 55%, var(--c-line, var(--ln)));
+}
+.qch-o.on {
+  border-color: var(--ac, var(--c-turquoise));
+  box-shadow: inset 0 0 0 1px var(--ac, var(--c-turquoise));
+  font-weight: 600;
+}
+.qch-o:focus-visible {
+  outline: 2px solid var(--ac, var(--c-turquoise));
+  outline-offset: 2px;
+}
+.qch-o:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.qch-h {
+  margin: 0;
+  min-height: 1.3em;
 }

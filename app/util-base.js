@@ -1263,16 +1263,42 @@ const rngPct = r => {
     v = Number(r.value);
   return hi > lo ? Math.round(((v - lo) / (hi - lo)) * 100) : 0;
 };
+// data-rngt — деления со своими числами при своей подписи значения (data-nopct): «pct» — 0…100 %, иначе — значения
+// min…max (масштаб 80…140); полоска и бегунок — как у остальных ползунков, своего числа обертка не добавляет
+const rngTicks = r => {
+  const lo = Number(r.min || 0),
+    hi = Number(r.max || 100),
+    pc = r.dataset.rngt === 'pct';
+  return [0, 0.25, 0.5, 0.75, 1].map(f => `<i>${pc ? Math.round(f * 100) : Math.round(lo + f * (hi - lo))}</i>`).join('');
+};
 const rngWrap = r => {
-  if (r.closest('.rng') || r.dataset.nopct !== undefined) return;
+  const own = r.dataset.rngt !== undefined;
+  if (r.closest('.rng') || (r.dataset.nopct !== undefined && !own)) return;
   const w = document.createElement('span');
-  w.className = 'rng';
+  w.className = own ? 'rng rng-own' : 'rng';
   r.before(w);
   w.append(r);
   w.insertAdjacentHTML(
     'beforeend',
-    '<span class="rng-v"></span><span class="rng-t" aria-hidden="true"><i>0</i><i>25</i><i>50</i><i>75</i><i>100</i></span>'
+    own
+      ? `<span class="rng-t" aria-hidden="true">${rngTicks(r)}</span>`
+      : '<span class="rng-v"></span><span class="rng-t" aria-hidden="true"><i>0</i><i>25</i><i>50</i><i>75</i><i>100</i></span>'
   );
+  if (own) {
+    const paint = () => r.style.setProperty('--rng-p', rngPct(r) + '%');
+    paint();
+    r.addEventListener('input', paint);
+    const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    Object.defineProperty(r, 'value', {
+      configurable: true,
+      get: () => d.get.call(r),
+      set: v => {
+        d.set.call(r, v);
+        paint();
+      },
+    });
+    return;
+  }
   const show = () => {
     const p = rngPct(r);
     w.querySelector('.rng-v').textContent = p + '%';

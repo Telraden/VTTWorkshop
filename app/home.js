@@ -614,9 +614,12 @@ async function home(v) {
   } catch (e) {
     /* хранилище сессии недоступно: сообщение не покажется, данные уже восстановлены */
   }
+  // «Системы и пакеты» — в настройках, «Настройки» — шестерня в шапке (решения автора 14.12.2026): в старом интерфейсе кнопки прежние
   topAct(
-    HTM`<button type="button" class="btn ghost" data-go="systems">${icon('package')}Системы и пакеты</button><button type="button" class="btn ghost" data-go="about">${icon('settings')}\
+    G$.Qol && G$.Qol.get('oldUi')
+      ? HTM`<button type="button" class="btn ghost" data-go="systems">${icon('package')}Системы и пакеты</button><button type="button" class="btn ghost" data-go="about">${icon('settings')}\
       Настройки</button>`
+      : ''
   );
   if (G$.Qol && G$.Qol.ready) await G$.Qol.ready;
   const oldUi = !!(G$.Qol && G$.Qol.get('oldUi'));

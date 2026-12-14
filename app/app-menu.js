@@ -252,7 +252,9 @@ function subsOf(sec) {
         run: async () => {
           if (st().view !== 'about') await go('about');
           const s = await waitEl('#booksSet');
-          if (s) s.scrollIntoView({ block: 'start' });
+          // настройки по группам (settings-ui.js): сначала показать группу и раскрыть блок
+          if (s && G$.SetUi) G$.SetUi.reveal(s);
+          else if (s) s.scrollIntoView({ block: 'start' });
         },
       },
       { k: 'spells', n: 'Заклинания', d: 'Заклинания системы в компендиуме.', run: () => R().compendium('', 'spell') },
@@ -311,13 +313,7 @@ function subsOf(sec) {
         run: () => G$.Sound && G$.Sound.panel && G$.Sound.panel(),
       },
       { k: 'mass', n: 'Массовый бой', d: 'Армии, отряды и раунды боя по GURPS Mass Combat.', go2: 'mass', run: () => go('mass') },
-      {
-        k: 'systems',
-        n: 'Системы и пакеты',
-        d: 'Установленные системы, пакеты и папка своих правил.',
-        go2: 'systems',
-        run: () => go('systems'),
-      },
+      // «Системы и пакеты» — в настройках (решение автора 14.12.2026): группа «Системы и пакеты» в settings-ui.js
     ];
   }
   if (sec === 'net') {
@@ -349,8 +345,8 @@ function hereOf() {
   if (v === 'lore') return ['world', 'lib'];
   if (v === 'chron') return ['world', 'chron'];
   if (v === 'net') return ['net', s.netPart || (isPlayer() ? 'conn' : '')];
-  if (v === 'about') return ['comp', ''];
-  const T = { maps: 'maps', tokens: 'tokens', gurps: 'gurps', mass: 'mass', systems: 'systems', builder: 'blank' };
+  if (v === 'about' || v === 'systems') return ['comp', ''];
+  const T = { maps: 'maps', tokens: 'tokens', gurps: 'gurps', mass: 'mass', builder: 'blank' };
   if (T[v]) return ['tools', T[v]];
   return [curChar() ? 'hero' : 'roster', ''];
 }

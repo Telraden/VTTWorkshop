@@ -48,11 +48,17 @@ function unlink(rec) {
   rec.tplOwn = true;
   return true;
 }
+// подписи вариантов — как в настройках («Листы и броски» → «Правила»): что именно происходит
+const LONG = {
+  soft: 'Мягко — сделать и сказать',
+  strict: 'Строго — сначала спросить',
+  off: 'Выкл — не проверять',
+};
 const select = (c, attr = 'data-rmode') =>
-  `<label class="f" title="Мягко: только предупредить. Строго: спросить перед нарушением. Выкл: не проверять.">Строгость<select ${attr}="1">${Object.entries(
+  `<label class="f" title="Мягко: изменение проходит, приложение сообщает «не по правилам». Строго: сначала спрашивает «Продолжить?». Выкл: не проверяет">Проверка правил<select ${attr}="1">${Object.keys(
     MODES
   )
-    .map(([k, n]) => `<option value="${k}"${mode(c) === k ? ' selected' : ''}>${n}</option>`)
+    .map(k => `<option value="${k}"${mode(c) === k ? ' selected' : ''}>${LONG[k]}</option>`)
     .join('')}</select></label>`;
 const Soft = { MODES, mode, ok, note, filter, set, unlink, select };
 reg({ Soft: () => Soft });

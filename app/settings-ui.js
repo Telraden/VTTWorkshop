@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { esc } from './util.js';
+import { esc, icon } from './util.js';
 // Экран «Настройки» в новом интерфейсе: группы слева (на узком экране — строкой сверху), внутри группы — сворачиваемые блоки,
 // поиск по всем группам. Разметку блоков рисуют прежние места (settings.js, qol.js, books.js, updates.js): здесь готовая
 // страница только раскладывается по группам — поля, их обработчики и подгружаемые разделы остаются те же.
@@ -11,6 +11,7 @@ const GROUPS = [
   ['sound', 'Звук'],
   ['sheet', 'Листы и броски'],
   ['table', 'Стол'],
+  ['systems', 'Системы и пакеты'],
   ['data', 'Данные'],
   ['help', 'Помощь'],
   ['about', 'О программе'],
@@ -22,7 +23,7 @@ const MAP = [
   ['Масштаб и размер текста', 'look', 'Масштаб и размер текста', 1],
   ['Шрифты приложения', 'look', 'Шрифты', 1],
   ['Раскраска интерфейса', 'look', 'Раскраска интерфейса', 1],
-  ['Свои цвета интерфейса', 'look', 'Свои цвета интерфейса', 0],
+  ['Свои цвета (поверх раскраски)', 'look', 'Свои цвета (поверх раскраски)', 0],
   ['Вид и вкладки', 'look', 'Компактный вид и вкладки персонажа', 0],
   ['Иконки', 'look', 'Иконки', 0],
   ['Доступность', 'look', 'Доступность', 0],
@@ -35,6 +36,7 @@ const MAP = [
   ['Случайные имена', 'sheet', 'Случайные имена', 0],
   ['Ход в бою', 'table', 'Ход в бою', 1],
   ['Вкладки', 'table', 'Вкладки в фоне', 1],
+  ['sysSet', 'systems', 'Системы и пакеты', 1],
   ['saveDirs', 'data', 'Сохранения на компьютер', 1],
   ['Автокопии', 'data', 'Автокопии', 1],
   ['dataDir', 'data', 'Папка данных', 1],
@@ -44,7 +46,7 @@ const MAP = [
   ['updBox', 'about', 'Обновления', 1],
 ];
 // разделы, которые перерисовываются сами (подгрузка): переносятся целиком, их заголовок прячется стилем
-const WHOLE = ['saveDirs', 'booksSet', 'updBox'];
+const WHOLE = ['saveDirs', 'booksSet', 'updBox', 'sysSet'];
 // пустые заголовки-обертки (только название раздела): содержимого нет
 const SKIP = ['Удобства'];
 
@@ -103,8 +105,12 @@ function chunks(v) {
   return out.filter(c => !SKIP.includes(c.key) && c.nodes.some(n => n.nodeType === 1 || n.textContent.trim()));
 }
 
+// «Системы и пакеты» — группа настроек (решение автора 14.12.2026): ведет на прежний экран систем (view 'systems')
+const sysBlock = () =>
+  `<section class="blk" id="sysSet"><h2>Системы и пакеты</h2><p class="muted">Установленные системы, пакеты правил и папка своих правил: поставить, обновить, убрать.</p><button type="button" class="btn" data-go="systems">${icon('package')}Открыть «Системы и пакеты»</button></section>`;
 function layout(v) {
   if (G$.Qol && G$.Qol.get('oldUi')) return;
+  v.insertAdjacentHTML('beforeend', sysBlock());
   const C = chunks(v),
     open = rd(KO, {}),
     by = {};
@@ -261,8 +267,17 @@ function revealAll() {
       d.dataset.qopen = '1';
     }
 }
+// показать группу и раскрыть блок, где лежит элемент (переходы из меню: «Компендиум» → «Книги»)
+function reveal(el) {
+  const p = el && el.closest('[data-setp]'),
+    d = el && el.closest('.set-d');
+  if (p) show(p.dataset.setp);
+  if (d) d.open = true;
+  if (el) el.scrollIntoView({ block: 'start' });
+}
 const SetUi = {
   layout,
+  reveal,
   show,
   revealAll,
   groups: () => GROUPS.filter(([k]) => !document.querySelector(`#setT-${k}[hidden]`)),

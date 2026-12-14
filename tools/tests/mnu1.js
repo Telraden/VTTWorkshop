@@ -263,7 +263,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     txt: [...document.querySelectorAll('label.f')].some(l => /Цвет меню/.test(l.textContent)),
   }));
   ok('в настройках одна строка «Акцент», «Цвета меню» нет', accRow.acc && !accRow.old && !accRow.txt, JSON.stringify(accRow));
-  await p.selectOption('select[data-qacc]', 'teal');
+  await p.click('select[data-qacc] ~ .qch-row [data-qch="teal"]');
   await p.evaluate(() => VTT.MainMenu.open());
   await p.waitForSelector('#mainMenu');
   const col2 = await p.evaluate(() => [
@@ -306,10 +306,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
   );
   if (look.has) {
     const other = await p.evaluate(() => window.uiLook.LOOKS.map(l => l.id).find(id => id !== 'forged'));
-    await p.selectOption('select[data-qlook]', other);
+    await p.click(`select[data-qlook] ~ .qch-row [data-qch="${other}"]`);
     const st2 = await p.evaluate(() => [window.uiLook.get(), document.querySelector('input[data-qlookdeco]').disabled]);
     ok('другой вид оформления: применен, детали выключены', st2[0] === other && st2[1], st2.join(','));
-    await p.selectOption('select[data-qlook]', 'forged');
+    await p.click('select[data-qlook] ~ .qch-row [data-qch="forged"]');
   }
 
   // ---------- вид меню и «Старый интерфейс» ----------

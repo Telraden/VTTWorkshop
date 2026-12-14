@@ -74,14 +74,14 @@ function about(v) {
             extra: `<span class="x" data-uidel="${esc(t.id)}" title="Удалить" aria-label="Удалить тему ${esc(t.name)}">×</span>`,
           })
         ).join('');
-      return HTM`${P ? '' : '<p class="muted small">Сейчас свои цвета: они заданы ниже.</p>'}<div class="chs-cards ui-cards" role="group" aria-label="Готовые раскраски">${Object.keys(
-        UI_PRESETS
-      )
+      // основные первыми: по умолчанию и АвПП, потом остальные встроенные (решение автора 14.12.2026)
+      const order = ['base', 'avpp', ...Object.keys(UI_PRESETS).filter(k => k !== 'base' && k !== 'avpp')];
+      return HTM`${P ? '' : '<p class="muted small">Сейчас свои цвета: они заданы ниже.</p>'}<div class="chs-cards ui-cards" role="group" aria-label="Готовые раскраски">${order
         .map(k =>
           themeCard({
             name: UI_PRESETS[k].name,
             on: P === k,
-            attrs: `data-uipreset="${k}"`,
+            attrs: `data-uipreset="${k}" title="${esc(UI_PRESETS[k].hint || '')}"`,
             vars: uiCardVars(k === 'fav' ? null : presetCols(k)),
           })
         )
@@ -91,8 +91,8 @@ function about(v) {
           : ''
       }`;
     })()}
-    <h3>Свои цвета интерфейса</h3>\
-    <p class="muted">Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки подбираются сами. Цвета листа задаются у персонажа: «Макет» → «Оформление».</p>
+    <h3>Свои цвета (поверх раскраски)</h3>\
+    <p class="muted">Свой цвет заменяет цвет выбранной раскраски, остальные цвета остаются ее. Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки подбираются сами. Цвета листа задаются у персонажа: «Макет» → «Оформление».</p>
     <div class="colgrid">${UI_KEYS.map(
       ([k, n]) =>
         HTM`<label class="colf${cur[k] ? ' set' : ''}"><input type="color" data-uic="${k}" value="${cur[k] || vals[k] || '#000000'}">\

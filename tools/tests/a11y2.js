@@ -61,8 +61,9 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       await p.evaluate(() => !document.querySelector('#syncDot[aria-live]') && !!document.querySelector('#syncLive[aria-live]'))
     );
     ok(
-      'на главной «Настройки» — кнопка с подписью в верхней строке',
-      await p.evaluate(() => !!document.querySelector('header.top [data-go="about"]') && !document.querySelector('#setBtn').offsetWidth)
+      // решение автора 14.12.2026: «Настройки» — только значком (шестерня), второй кнопки с подписью на главной нет
+      'на главной «Настройки» — одна шестерня в шапке, без кнопки с подписью',
+      await p.evaluate(() => !document.querySelector('header.top [data-go="about"]') && !!document.querySelector('#setBtn').offsetWidth)
     );
     // подсказка при фокусе с клавиатуры
     await p.focus('#compBtn');

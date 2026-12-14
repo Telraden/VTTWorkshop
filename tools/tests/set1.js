@@ -23,7 +23,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   const fields = () =>
     p.evaluate(() =>
       [...document.querySelectorAll('#view input, #view select, #view textarea, #view button')]
-        .filter(x => !x.closest('.set-nav'))
+        .filter(x => !x.closest('.set-nav') && !x.closest('#sysSet'))
         .map(x => x.dataset && Object.keys(x.dataset).join('+').replace('qacc', 'qset') + ':' + (x.id || x.type || x.tagName))
         .sort()
     );
@@ -46,8 +46,8 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   );
   const tabs = await p.$$eval('.set-tabs [role="tab"]:not([hidden])', l => l.map(x => x.textContent));
   ok(
-    'группы: Вид, Звук, Листы и броски, Стол, Данные, Помощь, О программе',
-    tabs.join(',') === 'Вид,Звук,Листы и броски,Стол,Данные,Помощь,О программе',
+    'группы: Вид, Звук, Листы и броски, Стол, Системы и пакеты, Данные, Помощь, О программе',
+    tabs.join(',') === 'Вид,Звук,Листы и броски,Стол,Системы и пакеты,Данные,Помощь,О программе',
     tabs.join(',')
   );
   ok(
@@ -65,7 +65,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
     ['Вид меню и оформление', 'Тема', 'Масштаб и размер текста', 'Шрифты', 'Раскраска интерфейса'].every(x => lookT.includes(x)),
     lookT.join(',')
   );
-  ok('редкие блоки свернуты: «Свои цвета»', await p.$('[data-setk="Свои цвета интерфейса"]:not([open])'));
+  ok('редкие блоки свернуты: «Свои цвета»', await p.$('[data-setk="Свои цвета (поверх раскраски)"]:not([open])'));
   await p.click('[data-setg="about"]');
   const ab = await p.textContent('[data-setp="about"]');
   ok(
@@ -111,7 +111,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   ok('пустой поиск — снова одна группа', (await p.$$eval('.set-panel:not([hidden])', l => l.length)) === 1);
   // поле в блоке работает (Qol)
   await p.click('[data-setg="look"]');
-  await p.selectOption('select[data-qset="uiMode"]', 'bar');
+  await p.click('.qch-o[data-qch="bar"]');
   ok('поле в блоке работает (вид меню «Б»)', (await p.evaluate(() => VTT.Qol.get('uiMode'))) === 'bar');
   await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
   // снимки: 1440 и 390, две темы, три вида

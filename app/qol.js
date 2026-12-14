@@ -76,6 +76,16 @@ const TEX = [
   ['linen', 'Холст'],
   ['mist', 'Туман'],
 ];
+// пояснения к фактурам (что видно под стеклом)
+const TEX_H = {
+  '': '',
+  slate: 'Темный камень с тонкими прожилками',
+  frost: 'Морозные узоры по краям',
+  leather: 'Тиснение старой кожи',
+  metal: 'Тонкие полосы шлифовки',
+  linen: 'Плетение грубой ткани',
+  mist: 'Мягкие пятна тумана',
+};
 const acts = {},
   subs = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
@@ -160,24 +170,34 @@ function accHtml() {
   const L = window.uiLook,
     look = !Q.oldUi && L && L.setAcc,
     cur = look ? L.getAcc() : Q.menuColor || 'gold';
-  return `<label class="f" title="Цвет выбранного раздела в меню и полосе разделов, главных кнопок и выделения">Акцент<select ${
-    look ? 'data-qacc="1"' : 'data-qset="menuColor"'
-  }>${[
-    ['gold', 'Золото'],
-    ['teal', 'Бирюза'],
-  ]
-    .map(([v, n]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${n}</option>`)
-    .join('')}</select></label>`;
+  return choice(
+    look ? 'data-qacc="1"' : 'data-qset="menuColor"',
+    'Акцент',
+    [
+      ['gold', 'Золото (по умолчанию)', 'Выбранный раздел меню, главные кнопки, выделение и ползунки — золотом'],
+      ['teal', 'Бирюза', 'То же бирюзой: спокойнее, в тон холодной основе'],
+    ],
+    cur
+  );
 }
 // «Вид оформления» — только когда модуль оформления (app/ui-look.js) загружен; детали — только у «Кованого»
 function lookHtml() {
   const L = window.uiLook;
   if (!L || !Array.isArray(L.LOOKS) || !L.LOOKS.length) return '';
   const cur = L.get();
+  // подписи и пояснения — свои (модуль оформления дает только ключи и короткие имена)
+  const TXT = {
+    forged: ['Кованый (по умолчанию)', 'Рамки с уголками и потертостями, как в старой книге'],
+    quiet: ['Строгий', 'Тонкие линии, без украшений'],
+    soft: ['Мягкий', 'Скругленные углы, мягкие тени'],
+  };
   return (
-    `<label class="f" title="Как выглядят окна, кнопки и рамки: Кованый — объемно, с фактурой; Тихий — плоско и строго; Мягкий — плавно, со скруглениями">Вид оформления<select data-qlook="1">${L.LOOKS.map(
-      l => `<option value="${esc(l.id)}"${l.id === cur ? ' selected' : ''}>${esc(l.label)}</option>`
-    ).join('')}</select></label>` +
+    choice(
+      'data-qlook="1"',
+      'Вид оформления',
+      L.LOOKS.map(l => [l.id, (TXT[l.id] || [l.label])[0], (TXT[l.id] || [])[1] || '']),
+      cur
+    ) +
     `<label class="chk" title="Уголки, царапины и чернильные следы на окнах. Есть только у вида «Кованый»"><input type="checkbox" data-qlookdeco="1"${L.getDeco() ? ' checked' : ''}${
       cur === 'forged' ? '' : ' disabled'
     }><span>Детали оформления (уголки, царапины, чернила)</span></label>`
@@ -186,7 +206,76 @@ function lookHtml() {
 const chk = (k, text, tip = '') =>
   `<label class="chk"${tip ? ` title="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
 const rng = (k, text, tip = '') =>
-  `<label class="f qol-rng"${tip ? ` title="${esc(tip)}"` : ''}>${text} <output data-qout="${k}">${Q[k]}%</output><input type="range" min="80" max="140" step="5" data-nopct data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"></label>`;
+  // ползунок как на столе (util-base.js rngWrap, data-rngt): деления 80…140; число справа — щелчком ввести свое (numEdit)
+  `<div class="f qol-rng"${tip ? ` title="${esc(tip)}"` : ''}><span class="qol-rng-l">${text}</span><span class="qol-rng-b" data-numbox><input type="range" min="80" max="140" step="5" data-nopct data-rngt data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"><output data-qout="${k}" data-numed tabindex="0" role="button" title="Щелчок — ввести число: 110, +10 или −10">${Q[k]}%</output></span></div>`;
+// Выбор карточками (решение автора 14.12.2026: «при наведении должно писаться, в чем разница»): ряд кнопок role=radio,
+// у каждой подсказка (title и строка пояснения под рядом: наведенная или в фокусе, иначе выбранная). Значение хранит
+// скрытый <select> с прежним атрибутом — обработчики полей и набор полей страницы те же. items: [[значение, имя, пояснение]]
+function choice(attr, label, items, cur, tip = '') {
+  const sel = items.find(x => x[0] === cur) || items[0],
+    hid = 'qch-' + attr.replace(/[^a-z0-9]/gi, '');
+  return (
+    `<div class="f qch"${tip ? ` title="${esc(tip)}"` : ''}><span class="qch-l" id="${hid}-l">${esc(label)}</span>` +
+    `<select ${attr} hidden aria-hidden="true" tabindex="-1">${items
+      .map(([v, n]) => `<option value="${esc(v)}"${v === sel[0] ? ' selected' : ''}>${esc(n)}</option>`)
+      .join('')}</select>` +
+    `<div class="qch-row" role="radiogroup" aria-labelledby="${hid}-l" aria-describedby="${hid}-h">${items
+      .map(
+        ([v, n, h]) =>
+          `<button type="button" class="qch-o${v === sel[0] ? ' on' : ''}" role="radio" aria-checked="${v === sel[0]}" tabindex="${
+            v === sel[0] ? 0 : -1
+          }" data-qch="${esc(v)}" data-qh="${esc(h || '')}" title="${esc(h || '')}">${esc(n)}</button>`
+      )
+      .join('')}</div><p class="qch-h muted small" id="${hid}-h" aria-live="polite">${esc(sel[2] || '')}</p></div>`
+  );
+}
+const qchPick = b => {
+  const box = b.closest('.qch'),
+    sel = box && box.querySelector('select');
+  if (!sel) return;
+  for (const o of box.querySelectorAll('.qch-o')) {
+    const on = o === b;
+    o.classList.toggle('on', on);
+    o.setAttribute('aria-checked', String(on));
+    o.tabIndex = on ? 0 : -1;
+  }
+  box.querySelector('.qch-h').textContent = b.dataset.qh || '';
+  if (sel.value === b.dataset.qch) return;
+  sel.value = b.dataset.qch;
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+};
+const qchHint = (b, on) => {
+  const box = b.closest('.qch');
+  if (!box) return;
+  const cur = box.querySelector('.qch-o.on');
+  box.querySelector('.qch-h').textContent = ((on ? b : cur) || b).dataset.qh || '';
+};
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.qch-o');
+    if (b && !b.disabled) qchPick(b);
+  });
+  document.addEventListener('keydown', e => {
+    const b = e.target.closest && e.target.closest('.qch-o');
+    if (!b || !/^Arrow(Left|Right|Up|Down)$|^Home$|^End$/.test(e.key)) return;
+    const L = [...b.parentElement.querySelectorAll('.qch-o:not(:disabled)')],
+      i = L.indexOf(b),
+      n = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + (/Left|Up/.test(e.key) ? -1 : 1) + L.length) % L.length;
+    e.preventDefault();
+    L[n].focus();
+    qchPick(L[n]);
+  });
+  for (const [ev, on] of [
+    ['mouseover', true],
+    ['focusin', true],
+    ['mouseout', false],
+    ['focusout', false],
+  ])
+    document.addEventListener(ev, e => {
+      const b = e.target.closest && e.target.closest('.qch-o');
+      if (b) qchHint(b, on);
+    });
+}
 // настройки хода: общие для экрана настроек и вкладки «Настройки стола»
 // gm = false (игрок на столе): напоминания и окно после боя работают только у ведущего — у игрока их нет
 function turnHtml(gm = true) {
@@ -250,13 +339,26 @@ function settingsHtml() {
       'Успех зеленым, провал красным, критические — золотым и малиновым, со значком и словом; на столе над токеном всплывает итог цветом исхода'
     ) +
     '<h3>Правила</h3>' +
-    `<label class="f" title="Мягко: только предупредить. Строго: спросить перед нарушением. Выкл: не проверять. У персонажа можно задать свою в «Проверке правил»."><span>Строгость правил</span><select data-qset="rulesMode">${[
-      ['soft', 'Мягко'],
-      ['strict', 'Строго'],
-      ['off', 'Выкл'],
-    ]
-      .map(([v, n]) => `<option value="${v}"${Q.rulesMode === v ? ' selected' : ''}>${n}</option>`)
-      .join('')}</select></label>` +
+    // по soft-rules.js: «Мягко» делает и сообщает, «Строго» спрашивает «Продолжить?», «Выкл» молчит; запретов нет ни в одном
+    choice(
+      'data-qset="rulesMode"',
+      'Проверка правил в листе и при создании',
+      [
+        [
+          'soft',
+          'Мягко — сделать и сказать',
+          'Изменение проходит сразу, приложение коротко сообщает «не по правилам»; замечания видны в листе',
+        ],
+        [
+          'strict',
+          'Строго — сначала спросить',
+          'Перед изменением не по правилам приложение спрашивает «Продолжить?»; откажешься — ничего не меняется',
+        ],
+        ['off', 'Выкл — не проверять', 'Правила не проверяются: ни сообщений, ни замечаний в листе'],
+      ],
+      Q.rulesMode,
+      'У персонажа можно задать свою проверку в окне «Проверка правил»'
+    ) +
     '<h3>Вкладки</h3>' +
     chk(
       'bgTabs',
@@ -281,15 +383,26 @@ function settingsHtml() {
     '<p class="muted small">Состояния различаются рисунком значка, а не только цветом.</p>' +
     '<h3>Оформление</h3>' +
     chk('flat', 'Плоское оформление', 'Без стекла, граней и теней у окон и кнопок: проще и легче для слабого компьютера') +
-    `<label class="f" title="Еле заметный рисунок под стеклом окон и блоков; текст поверх читается">Фактура под стеклом<select data-qset="tex">${TEX.map(
-      ([v, n]) => `<option value="${v}"${(Q.tex || (Q.slate ? 'slate' : '')) === v ? ' selected' : ''}>${n}</option>`
-    ).join('')}</select></label>` +
-    `<label class="f" title="А — меню поверх экрана: разделы открываются клавишей Tab или кнопкой «Меню». Б — полоса разделов: разделы и подразделы всегда видны в шапке, на телефоне — кнопки внизу. Клавиша Tab открывает меню поверх экрана при обоих видах">Вид меню<select data-qset="uiMode">${[
-      ['tab', 'А — меню поверх экрана'],
-      ['bar', 'Б — полоса разделов'],
-    ]
-      .map(([v, n]) => `<option value="${v}"${(Q.uiMode === 'bar' ? 'bar' : 'tab') === v ? ' selected' : ''}>${n}</option>`)
-      .join('')}</select></label>` +
+    choice(
+      'data-qset="tex"',
+      'Фактура под стеклом окон',
+      TEX.map(([v, n]) => [v, n, TEX_H[v] || '']),
+      Q.tex || (Q.slate ? 'slate' : ''),
+      'Еле заметный рисунок под стеклом окон и блоков; текст поверх читается'
+    ) +
+    choice(
+      'data-qset="uiMode"',
+      'Вид меню',
+      [
+        ['tab', 'А — меню поверх экрана', 'Разделы открываются клавишей Tab или кнопкой «Меню»; экрану остается больше места'],
+        [
+          'bar',
+          'Б — полоса разделов',
+          'Разделы и подразделы всегда видны в шапке; на телефоне — кнопки внизу. Tab все равно открывает меню',
+        ],
+      ],
+      Q.uiMode === 'bar' ? 'bar' : 'tab'
+    ) +
     chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню: вид меню не действует') +
     lookHtml() +
     accHtml() +

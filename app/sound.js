@@ -671,7 +671,7 @@ const Sound = (() => {
   // ползунок громкости с процентом справа (шаг 1%). data-nopct — без общей подписи ползунков (util-base.js): число одно, справа;
   // щелчок по числу — ввод числом (numEdit в util-base.js)
   const range = (sv, v, id = '', id2 = '') =>
-    `<span class="snd-r" data-numbox><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-nopct data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc" data-numed="pct" tabindex="0" role="button" title="Щелчок — ввести число: 45, +10 или −10">${pct(v)}%</output></span>`;
+    `<span class="snd-r" data-numbox><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-nopct data-rngt="pct" data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc" data-numed="pct" tabindex="0" role="button" title="Щелчок — ввести число: 45, +10 или −10">${pct(v)}%</output></span>`;
   // строка громкости: подпись слева, ползунок, процент — у всех одинаковой ширины
   const volRow = (name, sv, v, id = '', id2 = '', tip = '') =>
     `<label class="snd-vol snd-line"${tip ? ` title="${esc(tip)}"` : ''}><small>${name}</small>${range(sv, v, id, id2)}</label>`;
