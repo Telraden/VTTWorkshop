@@ -79,7 +79,9 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
       mpc = LG.find(x => x.lib.name === 'Motion-Picture Camera'),
       pvk = LG.find(x => x.lib.name === 'Pole-Vault Kick'),
       // общие техники с подстановкой навыка (@Unarmed or Melee Weapon Skill@ и др.) — по меткам навыков GCS
-      ph = n => LG.filter(x => x.lib.name === n).map(x => x.par && x.par.name),
+      LW = TechAuto.list(SG, G.data, GURPS4.calc(G.data), { gen: 'with' }),
+      GEN = TechAuto.general(SG, G.data),
+      ph = n => LW.filter(x => x.lib.name === n).map(x => x.par && x.par.name),
       kick = LG.find(x => x.lib.name === 'Kicking' && x.attr),
       acr = LA.filter(x => x.lib.en === 'Acrobatic Stand' || x.lib.name === 'Acrobatic Stand'),
       ev = LA.filter(x => (x.lib.en || x.lib.name) === 'Evade'),
@@ -88,7 +90,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     return {
       n: LG.length,
       nKar: LG.filter(x => x.par && x.par.name === 'Karate').length,
-      anyAt: LG.some(x => /@/.test(x.rec.name + x.rec.default.name + JSON.stringify(x.rec.prereqs || ''))),
+      anyAt: LW.some(x => /@/.test(x.rec.name + x.rec.default.name + JSON.stringify(x.rec.prereqs || ''))),
       parry: LG.some(x => ['parry', 'block'].includes((x.lib.default || {}).type)),
       kar,
       bk: bk && { lvl: bk.lvl, mod: bk.mod, limit: bk.limit, why: bk.why },
@@ -98,11 +100,15 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
       feint: ph('Feint'),
       counter: ph('Counterattack'),
       ground: ph('Ground Fighting'),
-      mounted: LG.filter(x => x.lib.name === 'Mounted Shooting').map(x => ({ p: x.par.name, miss: x.miss })),
+      mounted: LW.filter(x => x.lib.name === 'Mounted Shooting').map(x => ({ p: x.par.name, miss: x.miss })),
       back: ph('Back Strike'),
-      tgtd: LG.some(x => /Targeted Attack/.test(x.lib.name)),
+      genInList: LG.some(x => x.gen),
+      genFeint: (GEN.find(g => g.lib.name === 'Feint') || { items: [] }).items.map(a => a.par.name),
+      genN: GEN.length,
+      genOne: GEN.filter(g => g.lib.name === 'Feint').length,
+      tgtd: LW.some(x => /Targeted Attack/.test(x.lib.name)),
       featRec: (() => {
-        const f = LG.find(x => x.lib.name === 'Feint' && x.par.name === 'Rapier');
+        const f = LW.find(x => x.lib.name === 'Feint' && x.par.name === 'Rapier');
         const r = f && TechAuto.toBought(SG, G.data, f.key);
         return r && { d: r.default.name, pre: JSON.stringify(r.prereqs || {}).includes('@') };
       })(),
@@ -153,6 +159,12 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     'общие: Стрельба верхом от Лука — требования «или» не выполнены, видно чего нет',
     calc.mounted.length === 1 && calc.mounted[0].p === 'Bow' && calc.mounted[0].miss.length === 1 && / или /.test(calc.mounted[0].miss[0]),
     JSON.stringify(calc.mounted)
+  );
+  ok('в листе общие не раскрываются под каждый навык (группы «Доступно от …» — только свои записи)', !calc.genInList);
+  ok(
+    '«Общие приемы»: одна строка Финта, в ней только Рапира (у Каратэ и Палаша — свои записи)',
+    calc.genOne === 1 && calc.genFeint.join() === 'Rapier',
+    calc.genFeint.join(', ') + ' / строк ' + calc.genN
   );
   ok('не раскрываются: «@Melee Weapon Skill@» (Удар назад) и прицельная атака «@Skill@»', !calc.back.length && !calc.tgtd);
   ok(
@@ -207,6 +219,74 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     pv && /нужно/.test(pv.miss || '') && pv.dis && /нельзя/.test(pv.lab),
     JSON.stringify(pv)
   );
+  // снимок группы «Общие приемы» с заголовком блока (по рамке tbody)
+  const genShot = async name => {
+    const el = p.locator('.g-tq-gen:visible').first();
+    if (!(await el.count())) return console.log('нет видимой группы «Общие приемы» для снимка ' + name);
+    await el.scrollIntoViewIfNeeded();
+    await W(300);
+    await el.screenshot({ path: path.join(OUT, name) });
+  };
+  // «Общие приемы»: одна свернутая группа, строка на технику с уровнями от навыков
+  await p.click('.g-tech [data-gskfold="tq:*общие"]');
+  await W(600);
+  const gen = await p.evaluate(() => {
+    const r = [...document.querySelectorAll('.g-tech tr.g-tq-g')].find(x => /Feint/.test(x.textContent));
+    const m = [...document.querySelectorAll('.g-tech tr.g-tq-g')].find(x => /Mounted Shooting/.test(x.textContent));
+    return {
+      n: document.querySelectorAll('.g-tech tr.g-tq-g').length,
+      feint: r && r.textContent.replace(/\s+/g, ' '),
+      chips: r ? [...r.querySelectorAll('.g-tq-one')].map(x => x.textContent.replace(/\s+/g, ' ').trim()) : [],
+      roll: !!(r && r.querySelector('.g-tq-one [data-wroll]')),
+      m: !!m,
+    };
+  });
+  ok(
+    'группа «Общие приемы»: Финт — «навык ближнего боя ±0», уровень от Рапиры кнопкой броска',
+    gen.n > 3 && /навык ближнего боя ±0/.test(gen.feint || '') && gen.chips.length === 1 && /Рапира/.test(gen.chips[0]) && gen.roll,
+    JSON.stringify(gen)
+  );
+  if (SHOTS) {
+    await genShot('tqa-general-1440.png');
+  }
+  // «+» у Стрельбы верхом: выбор навыка, Лук — требования не выполнены
+  await p.evaluate(() => {
+    const m = [...document.querySelectorAll('.g-tech tr.g-tq-g')].find(x => /Mounted Shooting/.test(x.textContent));
+    m.querySelector('[data-gtqgen]').click();
+  });
+  await W(500);
+  const ms = await p.evaluate(() => {
+    const b = document.querySelector('#mdl [data-gtqadd]');
+    return b && { dis: b.disabled, txt: document.querySelector('#mdl').textContent.replace(/\s+/g, ' ') };
+  });
+  ok(
+    '«+» в общей строке — выбор навыка; требования не выполнены — нельзя',
+    ms && ms.dis && /нужно/.test(ms.txt) && /Лук/.test(ms.txt),
+    ms && ms.txt.slice(0, 200)
+  );
+  await p.keyboard.press('Escape');
+  await W(300);
+  // «+» у Финта: от Рапиры — покупка
+  await p.evaluate(() => {
+    const m = [...document.querySelectorAll('.g-tech tr.g-tq-g')].find(x => /Feint/.test(x.textContent));
+    m.querySelector('[data-gtqgen]').click();
+  });
+  await W(500);
+  await p.click('#mdl [data-gtqadd]');
+  await W(800);
+  const fb = await p.evaluate(() => {
+    const t = VTT.state.char.data.skills.filter(s => s.tech && s.name === 'Feint');
+    return {
+      t: t.map(s => s.default.name + ':' + s.points),
+      mdl: !!document.querySelector('#mdl'),
+      gone: ![...document.querySelectorAll('.g-tech tr.g-tq-g')].some(x => /Feint/.test(x.textContent)),
+    };
+  });
+  ok(
+    'Финт от Рапиры куплен (трудная — 2 очка), общая строка Финта ушла',
+    fb.t.join() === 'Rapier:2' && !fb.mdl && fb.gone,
+    JSON.stringify(fb)
+  );
   // бросок доступной техники
   const rl = await p.evaluate(async () => {
     const r = [...document.querySelectorAll('.g-tech tr.g-tq-r')].find(x => /Back Kick/.test(x.textContent));
@@ -240,12 +320,12 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
   ok('«Вложить очки» (значок с подписью aria-label)', buy.b && /Вложить очки/.test(buy.lab || ''), JSON.stringify(buy));
   ok(
     'купленная: в персонаже 2 очка (трудная), доступной больше нет, строка вверху',
-    after.t.length === 1 && /Back Kick:2:Karate/.test(after.t[0]) && !after.auto && after.own.some(x => /Back Kick/.test(x)),
+    after.t.length === 2 && after.t.some(x => /Back Kick:2:Karate/.test(x)) && !after.auto && after.own.some(x => /Back Kick/.test(x)),
     JSON.stringify(after)
   );
   const lv2 = await p.evaluate(() => {
     const c = VTT.state.char.data,
-      t = c.skills.find(s => s.tech);
+      t = c.skills.find(s => s.tech && s.name === 'Back Kick');
     return t ? GURPS4.skillLevel(c, t, GURPS4.calc(c)).lvl : null;
   });
   ok('уровень купленной — Каратэ −3 (2 очка), не выше Каратэ', lv2 === calc.kar - 3, lv2);
@@ -326,7 +406,13 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     const el = await p.$('.g-tech');
     if (el) {
       await el.scrollIntoViewIfNeeded();
+      // на узком экране блок свернут до заголовка — раскрыть
+      if (await p.$('.g-tech.folded')) {
+        await p.evaluate(() => document.querySelector('.g-tech.folded > h3').click());
+        await W(600);
+      }
       await el.screenshot({ path: path.join(OUT, 'tqa-sheet-390.png') });
+      await genShot('tqa-general-390.png');
     }
     for (const t of tabs) {
       if (await p.$('.g-skt tr[data-grec^="s|"]')) break;

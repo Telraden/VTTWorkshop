@@ -215,3 +215,65 @@
   word-break: break-all;
   opacity: 0.8;
 }
+/* «Техники», строка «Общие приемы» (gurps-tech-auto.js): уровни от подходящих навыков в одной ячейке, переносятся по ширине */
+.g-tech .g-tq-lv {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem 0.6rem;
+}
+.g-tech .g-tq-one {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.g-tech .g-tq-one small,
+.g-tech .g-tq-miss {
+  opacity: 0.8;
+}
+/* узкий экран: строки «Техник» — сеткой (название и «от чего» слева, очки и уровень справа; уровни общих приемов — строкой ниже) */
+@media (max-width: 760px) {
+  .g-tech table.g-tq-t,
+  .g-tech table.g-tq-t > tbody {
+    display: block;
+  }
+  .g-tech table.g-tq-t > thead {
+    display: none;
+  }
+  .g-tech table.g-tq-t tr:not(.g-grp-h) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.5rem;
+    align-items: center;
+    border-bottom: 1px solid var(--sh-line, var(--c-line));
+  }
+  .g-tech table.g-tq-t tr.g-grp-h {
+    display: block;
+  }
+  .g-tech table.g-tq-t tr:not(.g-grp-h) > td {
+    border-bottom: 0;
+  }
+  .g-tech table.g-tq-t tr:not(.g-grp-h) > td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .g-tech table.g-tq-t tr:not(.g-grp-h) > td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    padding-top: 0;
+  }
+  .g-tech table.g-tq-t tr:not(.g-grp-h) > td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .g-tech table.g-tq-t tr:not(.g-grp-h) > td:nth-child(4) {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .g-tech table.g-tq-t tr.g-tq-g > td.g-tq-lv {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+  }
+}

@@ -82,8 +82,10 @@ function makeGSkills(X) {
   const autoOf = c => (X.blank || !G$.TechAuto ? [] : G$.TechAuto.list(X.S, X.D, c));
   const blkTechniques = it => {
     const c = X.blank ? null : X.calc(),
-      A = autoOf(c);
-    if (!X.blank && ((it && it.p) || {}).hideEmpty && !(X.D.skills || []).some(s => s.tech) && !A.length) return '';
+      A = autoOf(c),
+      // общие приемы с подстановкой навыка (Финт от любого навыка ближнего боя): одна строка на технику, уровни от подходящих навыков
+      GN = X.blank || !G$.TechAuto ? [] : G$.TechAuto.general(X.S, X.D, c);
+    if (!X.blank && ((it && it.p) || {}).hideEmpty && !(X.D.skills || []).some(s => s.tech) && !A.length && !GN.length) return '';
     // по алфавиту, как навыки (аудит 4, п. 30); номер записи для кнопок — по-прежнему indexOf в D.skills
     const L = X.blank
       ? []
@@ -108,16 +110,25 @@ function makeGSkills(X) {
           (i == null
             ? ''
             : `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${i}" data-cid="${esc(X.C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`);
+    // «+» у техники на 0 очков (доступной или добавленной общей): требования не выполнены — выключена, видно чего нет
+    const buyBtn = (pre, attr, ru) => {
+      const miss = G$.TechAuto ? G$.TechAuto.prereqMiss(X.S, X.D, pre) : [];
+      return miss.length
+        ? `<button type="button" class="ib g-tqbuy" disabled aria-label="Вложить очки нельзя: нужно ${esc(miss.join(', '))}" title="Вложить очки нельзя: нужно ${esc(miss.join(', '))}">${icon('plus')}</button>`
+        : `<button type="button" class="ib g-tqbuy" ${attr} aria-label="Вложить очки: ${esc(ru)}" title="Вложить очки: техника станет купленной">${icon('plus')}</button>`;
+    };
     const ownRows = L.map(s => {
       const r = X.G.skillLevel(X.D, s, c),
         i = X.D.skills.indexOf(s),
         df = s.default || {};
+      const miss = !(Number(s.points) > 0) && G$.TechAuto ? G$.TechAuto.prereqMiss(X.S, X.D, s.prereqs) : [];
       return HTM`<tr data-grec="s|${i}"><td data-tip="${esc(X.tipOf(s))}">${X.G.nameHtml(X.S, 's', s)}</td><td class="muted">${esc((df.name && X.G.ruName(X.S, df.of === 'spell' ? 'p' : 's', df.name)) || df.name || '')}${
         df.modifier ? ' ' + sg(Number(df.modifier)) : ''
-      }</td><td class="muted">${
+      }${miss.length ? `<small class="g-tq-miss"> · для очков нужно: ${esc(miss.join(', '))}</small>` : ''}</td><td class="muted">${
         X.ED()
           ? HTM`<span class="stepper"><button type="button" data-ges="${i}|-1" aria-label="Меньше очков">−</button><b>${s.points || 0}</b><button type="button" data-ges="${i}|1" aria-label="Больше очков">+</button></span>`
-          : s.points || 0
+          : (s.points || 0) +
+            (Number(s.points) > 0 || X.blank ? '' : buyBtn(s.prereqs, `data-ges="${i}|1"`, X.G.ruName(X.S, 's', s) || s.name))
       }</td><td class="g-skl">${rollBtn(s, r, i)}</td></tr>`;
     }).join('');
     // доступные — группами по навыку (атрибуту, заклинанию); группа свернута, пока ее не раскрыли (помнит приложение)
@@ -134,27 +145,41 @@ function makeGSkills(X) {
                   }${
                     // требования техники не выполнены: пользоваться можно по умолчанию, вложить очки — нет (решение автора 14.12.2026)
                     a.miss.length ? `<small class="g-tq-miss"> · для очков нужно: ${esc(a.miss.join(', '))}</small>` : ''
-                  }</td><td class="muted">0${
-                    !X.blank && a.miss.length
-                      ? `<button type="button" class="ib g-tqbuy" disabled aria-label="Вложить очки нельзя: нужно ${esc(a.miss.join(', '))}" title="Вложить очки нельзя: нужно ${esc(a.miss.join(', '))}">${icon('plus')}</button>`
-                      : !X.blank
-                        ? `<button type="button" class="ib g-tqbuy" data-gtqbuy="${esc(a.key)}" aria-label="Вложить очки: ${esc(a.ru)}" title="Вложить очки: техника станет купленной">${icon('plus')}</button>`
-                        : ''
-                  }</td><td class="g-skl">${rollBtn(a.rec, { lvl: a.lvl, attr: a.attr ? a.rec.default.type : a.par.name })}</td></tr>`
+                  }</td><td class="muted">0${X.blank ? '' : buyBtn(a.lib.prereqs, `data-gtqbuy="${esc(a.key)}"`, a.ru)}</td><td class="g-skl">${rollBtn(a.rec, { lvl: a.lvl, attr: a.attr ? a.rec.default.type : a.par.name })}</td></tr>`
               ).join('')
             : ''
         }</tbody>`;
       }).join('');
+    const go = 'tq:*общие',
+      genRows = GN.length
+        ? `<tbody class="g-tq g-tq-gen${X.skFold().has(go) ? '' : ' fold'}"><tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${go}" aria-expanded="${X.skFold().has(go)}">${icon('u-chevron-down')}Общие приемы <small>${GN.length}</small></button></th></tr>${
+            X.skFold().has(go)
+              ? GN.map(
+                  g =>
+                    HTM`<tr class="g-tq-r g-tq-g" data-tqgen="${esc(g.id)}"><td data-tip="${esc(X.tipOf(g.rec))}">${X.G.nameHtml(X.S, 's', g.rec)}</td><td class="muted g-tq-w">${esc(g.phRu)} ${sg(g.mod)}${
+                      g.limit != null ? `<small> · не выше навыка ${sg(g.limit)}</small>` : ''
+                    }</td><td class="muted">0<button type="button" class="ib g-tqbuy" data-gtqgen="${esc(g.id)}" aria-label="Вложить очки: ${esc(g.ru)} — выбрать навык" title="Вложить очки: выбрать навык">${icon('plus')}</button></td><td class="g-skl g-tq-lv">${g.items
+                      .map(
+                        a =>
+                          `<span class="g-tq-one"><small>${esc(a.parRu)}</small>${rollBtn({ ...a.rec, name: a.rec.name + ' (' + a.parRu + ')' }, { lvl: a.lvl, attr: a.par.name })}</span>`
+                      )
+                      .join('')}</td></tr>`
+                ).join('')
+              : ''
+          }</tbody>`
+        : '';
     const head = `<thead><tr><th>Техника</th><th>От чего</th><th title="Вложено очков">Оч.</th><th title="Уровень техники">Ур.</th></tr></thead>`;
-    return HTM`<section class="blk g-tech${!X.blank && !L.length && !A.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
+    return HTM`<section class="blk g-tech${!X.blank && !L.length && !A.length && !GN.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${''}${
       X.blank
         ? Array.from(
             { length: X.rowsOf(it, 6) },
             (_, i) => `<div class="row between">${X.line('te_' + i)}${X.line('tel_' + i, 'num')}</div>`
           ).join('')
-        : L.length || A.length
-          ? `<table class="g-sk g-tq-t">${head}${L.length ? `<tbody>${ownRows}</tbody>` : ''}${autoRows}</table>${
-              A.length ? '<p class="muted small g-tq-n">Доступные без очков — по умолчанию от навыка, штраф виден рядом.</p>' : ''
+        : L.length || A.length || GN.length
+          ? `<table class="g-sk g-tq-t">${head}${L.length ? `<tbody>${ownRows}</tbody>` : ''}${autoRows}${genRows}</table>${
+              A.length || GN.length
+                ? '<p class="muted small g-tq-n">Доступные без очков — по умолчанию от навыка, штраф виден рядом.</p>'
+                : ''
             }`
           : '<p class="muted empty">Техник пока нет. <button type="button" class="btn ghost sm" data-wzgo="skills">Добавить в «Создании»</button></p>'
     }\

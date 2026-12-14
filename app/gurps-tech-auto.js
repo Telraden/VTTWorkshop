@@ -160,18 +160,22 @@ const parName = (S, c) =>
       : c.par.ru || GURPS4.ruName(S, 's', c.par) || GURPS4.sName(c.par);
 const ruOf = (S, x) => x.ru || GURPS4.ruName(S, 's', x) || x.name;
 const sgn = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
-// доступные (не купленные) техники персонажа: запись-образец rec (не в D.skills), уровень, штраф, от чего
-function list(S, D, C = GURPS4.calc(D)) {
+// доступные (не купленные) техники персонажа: запись-образец rec (не в D.skills), уровень, штраф, от чего.
+// Общие записи с подстановкой навыка (Финт от любого навыка ближнего боя) в листе сами не раскрываются (решение автора 14.12.2026):
+// лист показывает их одной группой «Общие приемы» (general, gen: 'only'), окно броска — под навык атаки (gen: 'with').
+// Навык, у которого есть своя запись GCS (Финт от Каратэ), в общей строке не повторяется.
+function list(S, D, C = GURPS4.calc(D), opt = {}) {
   if (!S || !D) return [];
   const out = [],
     seen = new Set();
   for (const c of cands(S, D)) {
     // требования не выполнены — техника все равно видна (по умолчанию ею пользуются), но купить ее нельзя: miss — чего не хватает
     if (bought(S, D, c)) continue;
-    // одна и та же техника в GCS и в данных сеттинга (Evade) — один раз
+    // одна и та же техника в GCS и в данных сеттинга (Evade) — один раз; своя запись под навык — раньше общей
     const key = (c.lib.en || c.lib.name) + '|' + (c.par ? c.par.name : c.def.type);
     if (seen.has(key)) continue;
     seen.add(key);
+    if (c.ph ? !opt.gen : opt.gen === 'only') continue;
     const L = levelOf(S, D, c, C);
     if (!L) continue;
     out.push({
@@ -188,6 +192,8 @@ function list(S, D, C = GURPS4.calc(D)) {
       mod: L.mod,
       limit: c.limit,
       miss: prereqMiss(S, D, c.lib.prereqs),
+      gen: !!c.ph,
+      ph: c.ph || '',
       why: `${parName(S, c)} ${sgn(L.mod)}${c.limit != null ? `, предел ${parName(S, c)} ${sgn(c.limit)}` : ''}`,
     });
   }
@@ -195,12 +201,30 @@ function list(S, D, C = GURPS4.calc(D)) {
 }
 // запись купленной техники из доступной: 1 очко (средняя) или 2 (трудная) — первый шаг +1 к уровню (Basic Set, с. 230)
 function toBought(S, D, key) {
-  const a = list(S, D).find(x => x.key === key);
+  const a = list(S, D, GURPS4.calc(D), { gen: 'with' }).find(x => x.key === key);
   if (!a || a.miss.length) return null;
   const r = JSON.parse(JSON.stringify(a.rec));
   r.points = String(r.difficulty || 'a').toLowerCase() === 'h' ? 2 : 1;
   if (r.src === 'S' && a.limit != null && r.limit == null) r.limit = a.limit;
   return r;
+}
+// подстановка по-русски — для строки «Общие приемы»
+const PH_RU = {
+  '@Unarmed or Melee Weapon Skill@': 'навык ближнего боя',
+  '@Combat Skill@': 'боевой навык',
+  '@Unarrmed or Weapon Skill@': 'навык оружия или без оружия',
+  '@Ranged Weapon Skill@': 'навык дальнего боя',
+};
+// «Общие приемы»: одна строка на технику (запись GCS с подстановкой), в ней — подходящие навыки персонажа с уровнями
+function general(S, D, C = GURPS4.calc(D)) {
+  const G = new Map();
+  for (const a of list(S, D, C, { gen: 'only' })) {
+    const id = (a.lib.en || a.lib.name) + '|' + a.ph;
+    if (!G.has(id))
+      G.set(id, { id, ru: a.ru, lib: a.lib, rec: a.rec, ph: a.ph, phRu: PH_RU[a.ph] || a.ph, mod: a.mod, limit: a.limit, items: [] });
+    G.get(id).items.push(a);
+  }
+  return [...G.values()].sort((a, b) => a.ru.localeCompare(b.ru, 'ru'));
 }
 // техники к броску навыка или атаки этим навыком: купленные и доступные; d — поправка к цели вместо навыка
 // (уровень техники минус уровень навыка: штраф по умолчанию, вложенные очки, предел)
@@ -220,7 +244,7 @@ function forSkill(S, D, skn, C = GURPS4.calc(D)) {
         : { key: 'own|' + D.skills.indexOf(t), ru: ruOf(S, t), lvl: l, d: l - pl, mod: Number(t.default.modifier) || 0, own: 1 };
     })
     .filter(Boolean);
-  const auto = list(S, D, C)
+  const auto = list(S, D, C, { gen: 'with' })
     .filter(a => a.par === par)
     .map(a => ({ key: a.key, ru: a.ru, lvl: a.lvl, d: a.lvl - pl, mod: a.mod }));
   return [...own, ...auto].sort((a, b) => a.ru.localeCompare(b.ru, 'ru'));
@@ -260,6 +284,6 @@ function forRoll(sp) {
     return [];
   }
 }
-const TechAuto = { list, toBought, prereqMiss, forSkill, forRoll, limOfTxt };
+const TechAuto = { list, general, toBought, prereqMiss, forSkill, forRoll, limOfTxt };
 reg({ TechAuto: () => TechAuto });
 export { TechAuto };
