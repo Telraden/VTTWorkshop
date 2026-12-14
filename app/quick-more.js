@@ -74,7 +74,7 @@ function parts(S, c, O = {}) {
     res = (D.res || [])
       .map(
         (r, i) =>
-          `<div class="qm-res"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-qres="${esc(c.id)}|${i}|-1">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-qres="${esc(c.id)}|${i}|1">+</button></span></div>`
+          `<div class="qm-res"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-qres="${esc(c.id)}|${i}|-1" aria-label="${esc(r.name)}: меньше">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-qres="${esc(c.id)}|${i}|1" aria-label="${esc(r.name)}: больше">+</button></span></div>`
       )
       .join(''),
     eq = (D.equip || [])

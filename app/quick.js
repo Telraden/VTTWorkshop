@@ -382,9 +382,9 @@ const Quick = (() => {
     const D = c0.data || {},
       E = Sys.eng(S0),
       st = (lbl, cur, max, minus, plus) =>
-        `<span class="sh-res">${RIC[lbl] ? icon(RIC[lbl]) : ''}<small>${lbl}</small><span class="stepper"><button type="button" ${minus} title="${lbl}: меньше">−</button><b>${cur}</b>${
+        `<span class="sh-res">${RIC[lbl] ? icon(RIC[lbl]) : ''}<small>${lbl}</small><span class="stepper"><button type="button" ${minus} aria-label="${lbl}: меньше">−</button><b>${cur}</b>${
           max != null ? `<small>/ ${max}</small>` : ''
-        }<button type="button" ${plus} title="${lbl}: больше">+</button></span></span>`;
+        }<button type="button" ${plus} aria-label="${lbl}: больше">+</button></span></span>`;
     let res = '',
       rolls = '',
       info = '',

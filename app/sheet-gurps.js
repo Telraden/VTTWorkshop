@@ -175,7 +175,7 @@ const GSheet = (() => {
     )
       .map(
         (r, i) =>
-          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label>${r.rsv ? '<small class="muted" title="Размер — уровень черты «Запас сил»; чтобы изменить, поправь черту">от черты</small>' : `<button type="button" class="x" data-gresdel="${i}" title="Убрать">×</button>`}</div>`
+          `<div class="g-res-r"><b>${esc(r.name)}</b><span class="stepper"><button type="button" data-gres="${i}|-1" aria-label="${esc(r.name)}: меньше">−</button><b>${Number(r.v) || 0}</b>${r.max != null && r.max !== '' ? `<small>/ ${esc(String(r.max))}</small>` : ''}<button type="button" data-gres="${i}|1" aria-label="${esc(r.name)}: больше">+</button></span>${resLabel(r) ? `<small class="muted">${esc(resLabel(r))}</small>` : ''}<label class="chk sm" title="Полоса на токене"><input type="checkbox" data-gresbar="${i}"${r.bar ? ' checked' : ''}><span>на токене</span></label>${r.rsv ? '<small class="muted" title="Размер — уровень черты «Запас сил»; чтобы изменить, поправь черту">от черты</small>' : `<button type="button" class="x" data-gresdel="${i}" title="Убрать">×</button>`}</div>`
       )
       .join(
         ''
@@ -835,16 +835,16 @@ const GSheet = (() => {
       const c = calc();
       const track = (k, n, max) => {
         const lost = Number(D[k]) || 0;
-        return HTM`<div class="g-trk"><small>${n}</small><span class="stepper"><button type="button" data-glost="${k}|1">−</button>\
+        return HTM`<div class="g-trk"><small>${n}</small><span class="stepper"><button type="button" data-glost="${k}|1" aria-label="${n}: меньше">−</button>\
           ${lim(k === 'hpLost' ? 'hpNow' : 'fpNow', `<b class="${max - lost <= 0 ? 'bad' : ''}" data-ff="t" data-fn="${k}_now" data-fv="${max - lost}">${max - lost}</b>`)}\
-          <small>/ ${lim(k === 'hpLost' ? 'hp' : 'fp', String(max))}</small><button type="button" data-glost="${k}|-1">+</button></span></div>`;
+          <small>/ ${lim(k === 'hpLost' ? 'hp' : 'fp', String(max))}</small><button type="button" data-glost="${k}|-1" aria-label="${n}: больше">+</button></span></div>`;
       };
       // запасы сил (мана, Ярость…) — отдельные счетчики рядом с ЕЖ и ЕУ, с шагом ± и своим цветом; в ЕУ не входят
       const resTracks = () =>
         (D.res || [])
           .map((r, i) =>
             r.rsv
-              ? `<div class="g-trk g-trk-res" style="--rc:${G.resColor ? G.resColor(r.name) : '#7aa7ff'}" title="Запас сил «${esc(r.name)}»: отдельный счетчик, в ЕУ не входит (Basic Set, с. 326)"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1">+</button></span></div>`
+              ? `<div class="g-trk g-trk-res" style="--rc:${G.resColor ? G.resColor(r.name) : '#7aa7ff'}"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1" aria-label="${esc(r.name)}: меньше">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1" aria-label="${esc(r.name)}: больше">+</button></span></div>`
               : ''
           )
           .join('');

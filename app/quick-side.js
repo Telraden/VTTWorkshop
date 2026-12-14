@@ -134,9 +134,9 @@ const gurpsRoll = (D, t, n0, k = '', a = '') => {
   return `<button type="button" data-qg="${esc(t)}|${n}" title="3d6 под ${n}${n !== n0 ? ` (было ${n0}: ${esc(G$.Conds.gurpsWhy(D, k, a))})` : ''}"><span>${esc(t)}</span><b>${n}</b></button>`;
 };
 const step = (lbl, cur, max, minus, plus) =>
-  `<div class="q-tr"><span>${lbl}</span><span class="stepper"><button type="button" ${minus} title="${lbl}: меньше">−</button><b>${cur}</b>${
+  `<div class="q-tr"><span>${lbl}</span><span class="stepper"><button type="button" ${minus} aria-label="${lbl}: меньше">−</button><b>${cur}</b>${
     max != null && max !== '' ? `<small>/ ${max}</small>` : ''
-  }<button type="button" ${plus} title="${lbl}: больше">+</button></span></div>`;
+  }<button type="button" ${plus} aria-label="${lbl}: больше">+</button></span></div>`;
 
 const R = {
   res(X) {

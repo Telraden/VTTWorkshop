@@ -921,7 +921,7 @@ function qMount(top) {
     }
   }
   Bar.q.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && e.target.value === '') e.target.blur();
+    if (e.key === 'Escape' && e.target.id === 'hdrQ' && e.target.value === '') e.target.blur();
   });
 }
 // кнопкам экрана в шапке (#topAct) место нужнее: не помещаются — строка сжимается до лупы, освободилось — снова строка

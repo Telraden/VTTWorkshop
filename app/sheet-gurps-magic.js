@@ -75,7 +75,7 @@ function makeGMagic(X) {
       .filter(([r]) => r.rsv)
       .map(
         ([r, i]) =>
-          `<div class="g-trk g-trk-res" style="--rc:${X.G.resColor ? X.G.resColor(r.name) : '#7aa7ff'}" title="Запас сил «${esc(r.name)}»: отдельный счетчик, в ЕУ не входит (Basic Set, с. 326)"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1">+</button></span></div>`
+          `<div class="g-trk g-trk-res" style="--rc:${X.G.resColor ? X.G.resColor(r.name) : '#7aa7ff'}"><small>${esc(r.name)}</small><span class="stepper"><button type="button" data-gres="${i}|-1" aria-label="${esc(r.name)}: меньше">−</button><b>${Number(r.v) || 0}</b><small>/ ${esc(String(r.max))}</small><button type="button" data-gres="${i}|1" aria-label="${esc(r.name)}: больше">+</button></span></div>`
       )
       .join('');
     const spFp =
@@ -84,7 +84,7 @@ function makeGMagic(X) {
         : (() => {
             const mx = c.fp,
               now = mx - (Number(X.D.fpLost) || 0);
-            return `<div class="g-trk" title="Обычные ЕУ: отдельно от запасов сил"><small>ЕУ</small><span class="stepper"><button type="button" data-glost="fpLost|1">−</button><b class="${now <= 0 ? 'bad' : ''}">${now}</b><small>/ ${mx}</small><button type="button" data-glost="fpLost|-1">+</button></span></div>`;
+            return `<div class="g-trk"><small>ЕУ</small><span class="stepper"><button type="button" data-glost="fpLost|1" aria-label="ЕУ: меньше">−</button><b class="${now <= 0 ? 'bad' : ''}">${now}</b><small>/ ${mx}</small><button type="button" data-glost="fpLost|-1" aria-label="ЕУ: больше">+</button></span></div>`;
           })();
 
     const bar =
