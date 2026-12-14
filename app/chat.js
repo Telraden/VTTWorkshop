@@ -75,6 +75,15 @@ const head = (m, extra = '') =>
     m.net && m.net !== '@gm' && m.net !== 'ведущий' && m.net !== m.who
       ? `<small class="ch-net" title="Запись пришла по сети от этого игрока"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
       : ''
+  }${
+    // бросок игрока по сети: кубики бросало его приложение (аудит 5, п. 21)
+    m.kind === 'roll' && m.net && m.net !== '@gm' && m.net !== 'ведущий'
+      ? `<small class="ch-netroll" title="Кубики бросило приложение игрока, а не ведущего">по сети</small>${
+          m.diceBad !== undefined
+            ? `<small class="ch-netbad" title="Итог броска не равен сумме граней">${icon('u-warning')}итог не сходится с кубиками (по граням ${esc(String(m.diceBad))})</small>`
+            : ''
+        }`
+      : ''
   }${extra}<span class="ch-t" title="${esc(full(m.t))}" data-t="${esc(String(m.t))}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" title="Удалить запись" aria-label="Удалить запись">×</button></div>`;
 // все окна приложения (стол, лист в отдельном окне, окно игроков) видят одну ленту: запись расходится по каналу,
 // сохраняет ее только окно, где она появилась
@@ -139,8 +148,43 @@ function fromNet(m) {
   if (m.reveal) x.reveal = 1;
   if (m.total !== undefined) x.total = s(m.total).slice(0, 40);
   if (m.parts) x.parts = safeParts(m.parts);
+  // бросок игрока: кубики бросило его приложение — итог сверяется с гранями (решение автора 14.12.2026, аудит 5, п. 21)
+  if (x.kind === 'roll' && x.parts && x.total !== undefined) {
+    const sum = diceSum(x.parts, x.expr);
+    if (sum !== null && Number(String(x.total).replace(',', '.').replace('−', '-')) !== sum) x.diceBad = sum;
+  }
   if (!x.id) delete x.id;
   return x;
+}
+// сумма по граням броска (partsHTML в util-dice.js): кубики группы, «−» перед группой, ×N после нее, +N и −N.
+// Только где итог — сумма граней: GURPS «3d6 против N» и бросок по выражению; d20 с поправкой листа не сверяется
+// (поправки в гранях нет). null — не сверять
+function diceSum(html, expr) {
+  const e = String(expr || '');
+  if (!e || e === 'd20' || (/против/.test(e) && !/^3d6 против/.test(e))) return null;
+  const tp = document.createElement('template');
+  tp.innerHTML = String(html || '');
+  let total = 0,
+    grp = 0,
+    sg = 1,
+    any = false;
+  const end = () => ((total += sg * grp), (grp = 0), (sg = 1));
+  for (const n of tp.content.querySelectorAll('span')) {
+    const tx = (n.textContent || '').trim().replace('−', '-');
+    if (n.classList.contains('face')) {
+      if (n.classList.contains('drop')) continue;
+      any = true;
+      if (n.classList.contains('num')) grp += Number(tx) || 0;
+      else grp += n.classList.contains('p') ? 1 : n.classList.contains('m') ? -1 : 0;
+    } else if (n.classList.contains('dmod')) {
+      if (tx === '-') (end(), (sg = -1));
+      else if (/^×\d+$/.test(tx)) ((grp *= Number(tx.slice(1))), end());
+      else if (/^[+-]\d+$/.test(tx)) (end(), (total += Number(tx)));
+      else return null;
+    }
+  }
+  end();
+  return any ? total : null;
 }
 // скрытые имена НИП (отметка «Имя скрыто» на столе): в записи, уходящей игрокам, настоящее имя заменяется подставным
 function anonize(x) {

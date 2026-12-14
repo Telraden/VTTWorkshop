@@ -131,3 +131,7 @@ body:not(.no-rollfx) .chat .ch-roll.ch-k-dmg .ch-title { color: var(--roll-dmg);
 body:not(.no-rollfx) .chat .ch-mod.pos { border-color: var(--roll-pos); color: var(--roll-pos); background: color-mix(in srgb, var(--roll-pos) 12%, transparent); }
 body:not(.no-rollfx) .chat .ch-mod.neg { border-color: var(--roll-neg); color: var(--roll-neg); background: color-mix(in srgb, var(--roll-neg) 14%, transparent); }
 body:not(.no-rollfx) .chat .ch-new { border-color: var(--roll-new) !important; color: var(--roll-new); background: color-mix(in srgb, var(--roll-new) 12%, transparent); }
+/* бросок игрока по сети и итог, не равный сумме граней (аудит 5, п. 21) */
+.chat .ch-netroll { margin-left: 0.4em; padding: 0 0.35em; border: 1px solid var(--line); border-radius: 0.6em; color: var(--mu); font-size: 0.8em; }
+.chat .ch-netbad { display: inline-flex; gap: 0.25em; align-items: center; margin-left: 0.4em; color: var(--roll-neg); font-size: 0.85em; font-weight: 600; }
+.chat .ch-netbad svg { width: 1em; height: 1em; }
