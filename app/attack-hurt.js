@@ -6,6 +6,8 @@ import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { ok3, roll3d6 } from './util.js';
 import { Chars } from './data-io.js';
+// яд на оружии срабатывает по attackLanded (coat-hit.js)
+import './coat-hit.js';
 
 // молния (M26, Lightning; spell-dmg.js stun): раненая цель — бросок ЗД с −1 за каждые 2 ЕЖ раны, иначе оглушена
 // (как «Нанести» из чата, dmg-apply.js); h — данные персонажа или статист, ht — его ЗД
@@ -23,8 +25,8 @@ export async function applyStrikeHurt(c, st, rec) {
   const { t, g, a, gch, GE, GS, L, nm, h } = c;
   const { dmg, track, pfCrit, dndCrit, gInj, kbFall } = st;
   const { T } = h;
-  // атака прошла защиту и нанесла урон (ресурсы классов АвПП)
-  bus.emit('attackLanded', { att: t, tgt: g, dmg, kind: a.kind });
+  // атака прошла защиту и нанесла урон (ресурсы классов АвПП; яд на оружии — coat-hit.js: a — атака, L — журнал атаки)
+  bus.emit('attackLanded', { att: t, tgt: g, dmg, kind: a.kind, a, L });
   if (gch && GE && GE.hurt) {
     rec.before = JSON.stringify(gch.data);
     const left =

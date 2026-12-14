@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, Inv, esc, rollExpr, toast } from './util.js';
 import { TS } from './table-state.js';
 import { hurtTargets } from './dmg-apply.js';
+import { isThrowBomb } from './gurps-throw.js';
 // Использование расходников (зелья, эликсиры, настои, бинты, мази, порошки, масла, свитки): кнопка «Использовать» в инвентаре листов
 // GURPS, АвПП, D&D, PF2e, в мини-листе и в панели токена на столе. Эффект берется из ДАННЫХ предмета (поля notes, desc, description,
 // local_notes, effect и запись библиотеки с тем же названием): числа и кубы — только из текста. Распознается:
@@ -147,7 +148,8 @@ function parse(text, name = '') {
 const effectsOf = (S, e) => {
   if (e && e.use && e.use.list) return e.use.list;
   const t = fullText(S, e);
-  if (COAT.test(t)) return [{ k: 'coat', text: gist(t, 160, true), poison: POISON.test(`${(e && e.name) || ''} ${t}`) }];
+  // rule — полный текст предмета: по нему удар оружием считает яд (coat-hit.js)
+  if (COAT.test(t)) return [{ k: 'coat', text: gist(t, 160, true), poison: POISON.test(`${(e && e.name) || ''} ${t}`), rule: t }];
   const out = parse(t, e && e.name);
   if (!out.length && isFood(e))
     return [{ k: 'eat', drink: /Напит|drink/i.test(`${e.grp || ''} ${(e.tags || []).join(' ')}`), text: gist(t) }];
@@ -158,7 +160,7 @@ const effectsOf = (S, e) => {
 // предмет — расходник: по названию, группе, виду или по тому, что в тексте нашелся эффект
 function usable(S, e) {
   if (!e || (e.weapons || []).length || e.mag || e.box) return false;
-  if (e.use) return true;
+  if (e.use || isThrowBomb(e)) return true;
   if (isMatl(e)) return false;
   const kind = kindOf(e);
   if (WEAPONISH.test(String(e.type || '')) && !/potion|зель/i.test(kind)) return false;
@@ -319,7 +321,8 @@ function wipe(ch, w) {
   if (G$.SpellCast) G$.SpellCast.persist(ch);
 }
 // строка «Нанесено» для карточки оружия
-const coatLine = w => (w && w.coat ? `${w.coat.name}${w.coat.text ? ': ' + w.coat.text : ''}` : '');
+const coatLine = w =>
+  w && w.coat ? `${w.coat.name}${w.coat.left ? ` (ударов осталось: ${w.coat.left})` : ''}${w.coat.text ? ': ' + w.coat.text : ''}` : '';
 // ---------- применение ----------
 const gname = (S, d) => (S && S.engine === 'gurps4' ? 'gurps' : '');
 const tokenOfChar = ch => TS.sc && (TS.sc.tokens || []).find(t => t.charId === ch.id);
@@ -398,7 +401,16 @@ async function applyOn(S, ch, tok, ef, it) {
       const w = await pickWeapon(ch, it);
       if (!w) return null;
       const was = w.coat && w.coat.name;
-      w.coat = { name: it.name, text: x.text || '', poison: !!x.poison, t: Date.now() };
+      // left — сколько ударов хватит («хватает на 10 ударов», АвПП): coat-hit.js уменьшает при каждом сработавшем ударе
+      const left = Number((String(x.rule || '').match(/хватает на (\d+) удар/i) || [])[1]) || 0;
+      w.coat = {
+        name: it.name,
+        text: x.text || '',
+        poison: !!x.poison,
+        t: Date.now(),
+        ...(x.rule ? { rule: x.rule } : {}),
+        ...(left ? { left } : {}),
+      };
       lines.push(`на «${w.name}»${was ? ` (прежнее «${was}» стерто)` : ''}${x.text ? `. ${x.text}` : ''}`);
     } else if (x.k === 'text') lines.push(x.text);
   }
@@ -413,6 +425,22 @@ const refresh = () => {
   }
 };
 let last = null; // { ch, snap, tok, tsnap, name } — последнее применение, для отмены
+// граната, бомба, динамит АвПП (gurps-throw.js): «Бросить» — та же атака, что в списке атак стола; бросок тратит штуку
+function throwIt(ch, S, i) {
+  const e = ch.data.equip[i],
+    K = G$.Table && G$.Table.kit,
+    t = K && TS.sc && TS.root && TS.root.isConnected ? tokenOfChar(ch) : null;
+  if (!t) return toast(`«${e.name}» бросается атакой на столе: открой стол с токеном персонажа и выбери цель`, 'bad');
+  const E = G$.Sys.eng(S),
+    k = E && E.strikeList ? E.strikeList(S, ch.data, ch).findIndex(a => a.eqi === i) : -1;
+  if (k < 0) return toast(`«${e.name}» нельзя бросить: вещь в сумке или нет навыка броска. Достань ее — на пояс или в руку`, 'bad');
+  const g = t.tgt && (TS.sc.tokens || []).find(x => x.id === t.tgt);
+  if (!g) {
+    if (K.menus && K.menus.attack) K.menus.attack(t);
+    return toast('Выбери цель броска в окне атаки', 'info');
+  }
+  return K.attack(t, k);
+}
 async function use(cid, i, tid) {
   const ch = await chOf(cid);
   if (!ch) return toast('Персонаж не найден', 'bad');
@@ -420,6 +448,7 @@ async function use(cid, i, tid) {
     e = (ch.data.equip || [])[Number(i)];
   if (!e) return;
   if (Inv.qty(e) < 1) return toast('Предмет закончился', 'bad');
+  if (isThrowBomb(e)) return throwIt(ch, S, Number(i));
   let ef = effectsOf(S, e);
   if (!ef.length) {
     ef = await manual(ch, e, fullText(S, e));
@@ -492,6 +521,7 @@ function bar(text) {
 // html кнопки для строки инвентаря; cid — id персонажа (пусто: открытый лист), tid — токен на столе
 // эффект предмета одной строкой (подсказка значка, строка «Действие» в карточке)
 function effText(S, e) {
+  if (isThrowBomb(e)) return 'атака броском по цели на столе, бросок тратит одну штуку';
   return effectsOf(S, e)
     .map(x =>
       x.k === 'hp'
@@ -514,28 +544,30 @@ function effText(S, e) {
     )
     .join('; ');
 }
-const verbOf = (S, e) => (effectsOf(S, e).some(x => x.k === 'coat') ? 'Нанести' : 'Применить');
+const verbOf = (S, e) => (isThrowBomb(e) ? 'Бросить' : effectsOf(S, e).some(x => x.k === 'coat') ? 'Нанести' : 'Применить');
 // o.label — кнопка с подписью («Применить», у яда и масла «Нанести») для карточки предмета
 function btn(S, e, i, cid = '', tid = '', o = {}) {
   if (!usable(S, e)) return '';
   const ef = effectsOf(S, e),
-    tip = ef.length
-      ? ef
-          .map(x =>
-            x.k === 'hp'
-              ? `лечит ${x.expr}`
-              : x.k === 'fp'
-                ? `ЕУ ${x.expr}`
-                : x.k === 'res'
-                  ? `${x.name || 'ресурс'} ${x.expr}`
-                  : x.k === 'cure'
-                    ? 'снимает яд'
-                    : x.k === 'cond'
-                      ? 'невидимость'
-                      : x.text
-          )
-          .join('; ')
-      : 'эффект не распознан: окно спросит, что дает предмет';
+    tip = isThrowBomb(e)
+      ? effText(S, e)
+      : ef.length
+        ? ef
+            .map(x =>
+              x.k === 'hp'
+                ? `лечит ${x.expr}`
+                : x.k === 'fp'
+                  ? `ЕУ ${x.expr}`
+                  : x.k === 'res'
+                    ? `${x.name || 'ресурс'} ${x.expr}`
+                    : x.k === 'cure'
+                      ? 'снимает яд'
+                      : x.k === 'cond'
+                        ? 'невидимость'
+                        : x.text
+            )
+            .join('; ')
+        : 'эффект не распознан: окно спросит, что дает предмет';
   const no = Inv.qty(e) < 1;
   if (o.label)
     return `<button type="button" class="btn sm use-b" data-use="${i}" data-ucid="${esc(cid)}" data-utid="${esc(tid)}"${no ? ' disabled' : ''}>${verbOf(S, e)}</button>`;

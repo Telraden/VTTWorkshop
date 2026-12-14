@@ -129,6 +129,12 @@ function poisonCycle(t, A, c) {
   if (res) {
     const tg = htOf(A) + num(c.pres),
       r = roll3d6();
+    // pkeep — яд АвПП «каждый раз бросок ЗД, успех — урона нет» (coat-hit.js): успех только отменяет урон этого цикла
+    if (ok3(r, tg) && c.pkeep) {
+      out.push(`Яд: ЗД ${tg}, 3d6 = ${r} — устоял, в этот раз урона нет`);
+      const end = cycleLeft(A, c, out);
+      return { s: out.join(', '), end };
+    }
     if (ok3(r, tg)) {
       G$.Conds.remove(A.h, 'poisoned');
       return {
@@ -154,16 +160,20 @@ function poisonCycle(t, A, c) {
       }
     }
   } else out.push('урона в цикле не вписано — симптомы по описанию яда');
-  let end = false;
-  if (Number(c.pcyc) > 0) {
-    c.pcyc = Number(c.pcyc) - 1;
-    if (!c.pcyc) {
-      G$.Conds.remove(A.h, 'poisoned');
-      out.push('последний цикл — действие яда закончилось');
-      end = true;
-    } else out.push(`осталось циклов: ${c.pcyc}`);
-  }
+  const end = cycleLeft(A, c, out);
   return { s: out.join(', '), hurt, end };
+}
+// цикл яда прошел: счетчик циклов вниз, последний — состояние снимается; true — яд кончился
+function cycleLeft(A, c, out) {
+  if (!(Number(c.pcyc) > 0)) return false;
+  c.pcyc = Number(c.pcyc) - 1;
+  if (c.pcyc) {
+    out.push(`осталось циклов: ${c.pcyc}`);
+    return false;
+  }
+  G$.Conds.remove(A.h, 'poisoned');
+  out.push('последний цикл — действие яда закончилось');
+  return true;
 }
 // одна проверка сейчас (команды /bleed и /poison): не ждет часов сцены
 // проверки по кнопке из чата или команде /bleed и /poison: все накопленные (c.due) или одна сейчас; skip — пропустить накопленные

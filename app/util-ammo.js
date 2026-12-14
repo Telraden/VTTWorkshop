@@ -1,4 +1,5 @@
 import { HTM, esc, sfxShare as sfx, toast, uid } from './util-base.js';
+import { isThrowBomb } from './gurps-throw.js';
 // Боезапас: магазины, зарядка, расход выстрелов, типы боеприпасов
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // ---------- боезапас ----------
@@ -203,6 +204,8 @@ const Ammo = {
     return null;
   },
   loose(eq, w) {
+    // граната, бомба, динамит АвПП (gurps-throw.js): снаряд — сама вещь
+    if (isThrowBomb(w)) return w;
     const re = Ammo.looseRe(w);
     if (!re) return null;
     const L = (eq || []).filter(x => x !== w && !x.mag && re.test(x.name || ''));
@@ -214,7 +217,8 @@ const Ammo = {
     n = Math.max(1, Number(n) || 1);
     const it = Ammo.loose(eq, w);
     if (!it) return null;
-    const q = Number(it.qty) || 0;
+    // у вещи без поля «количество» — одна штука
+    const q = it === w && (it.qty === undefined || it.qty === null || it.qty === '') ? 1 : Number(it.qty) || 0;
     if (q < n) return { ok: false, why: q ? `${it.name}: осталось ${q}` : `${it.name}: не осталось ни одного`, item: it };
     it.qty = q - n;
     return { ok: true, left: it.qty, item: it };
