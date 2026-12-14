@@ -1124,3 +1124,33 @@ body.f-pgwide .side-art {
 .ted-top .chk span {
   overflow-wrap: anywhere;
 }
+/* «Готовые макеты» в редакторе: мини-схема первой вкладки и строка пояснения под названием */
+.lib-row .lib-b {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+}
+.lib-pv {
+  width: 2.4rem;
+  height: 3rem;
+  display: block;
+}
+.lib-pv rect {
+  fill: color-mix(in srgb, var(--ac) 22%, transparent);
+  stroke: var(--ac);
+  stroke-width: 0.12;
+  vector-effect: non-scaling-stroke;
+}
+.lib-t {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lib-t small {
+  display: block;
+  color: var(--mu);
+  font-size: 0.75rem;
+  margin-top: 0.1rem;
+}

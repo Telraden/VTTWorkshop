@@ -167,6 +167,26 @@ const ok = (name, v, x = '') => {
     w: Math.round(document.querySelector('main').getBoundingClientRect().width),
   }));
   ok('лист с вкладкой «На всю ширину» — во всю ширину окна', ww.f && ww.w >= 1880, JSON.stringify(ww));
+  // ---- готовые макеты: схема, пояснение в подсказке, без пометки «сетка» ----
+  await p.evaluate(id => VTT.go('char', { charId: id, tab: 'layout' }), id);
+  await W(1500);
+  if (!(await p.$('[data-tedk="lib"][open]'))) await p.click('[data-tedk="lib"] > summary');
+  await W(800);
+  const lib = await p.evaluate(() => {
+    const L = [...document.querySelectorAll('.lib-row .lib-b')];
+    return {
+      n: L.length,
+      pv: L.filter(b => b.querySelector('svg.lib-pv rect')).length,
+      grid: L.filter(b => /сетка|· A4/.test(b.textContent)).length,
+      tips: L.filter(b => (b.title || b.dataset.tip || '').length > 10).length,
+      def: L.filter(b => /По умолчанию/.test(b.textContent)).length,
+    };
+  });
+  ok(
+    'готовые макеты: у каждого схема и подсказка, «сетка» не пишется, один «По умолчанию»',
+    lib.n >= 7 && lib.pv === lib.n && !lib.grid && lib.tips === lib.n && lib.def === 1,
+    JSON.stringify(lib)
+  );
   // ---- кнопки шапки персонажа: порядок, скрытие, «Сбросить к стандартному» ----
   await p.evaluate(id => VTT.go('char', { charId: id, tab: 'layout' }), id);
   await W(1500);

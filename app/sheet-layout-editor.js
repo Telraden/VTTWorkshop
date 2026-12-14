@@ -201,19 +201,51 @@ function makeEditor(X) {
             .join('')}</div><p class="muted small">Новый вид — для листа на экране; раскладка блоков ниже — для старого.</p>`
         : '';
     }
+    // готовые макеты: одна строка пояснения по виду макета (окончание id встроенного: gurps-tabs, dnd-fight…) и мини-схема
+    // первой вкладки; пометка «сетка / A4» убрана (решение автора 14.12.2026)
+    const LIB_H = {
+      tabs: 'Лист по вкладкам, вид по умолчанию',
+      'tabs-prev': 'Как было до версии 0.036h: вкладок больше, блоки мельче',
+      one: 'Все блоки подряд на одной странице, без вкладок',
+      short: 'Главное для игры на одном экране',
+      fight: 'Для боя: защита, атаки, модификаторы',
+      inv: 'Только снаряжение и нагрузка',
+      mini: 'Маленькая карточка для НИП',
+      print: 'Заполненный лист для печати на A4',
+      blank: 'Пустой бланк для печати, заполняется от руки',
+    };
+    const libKind = x => (x.builtin ? (String(x.id).match(/-(tabs-prev|tabs|one|short|fight|inv|mini|print|blank)$/) || [])[1] : '');
+    // под названием — только то, чего в названии нет: «По умолчанию» и «Свой макет»; пояснение вида — в подсказке
+    const libShort = x => (!x.builtin ? 'Свой макет' : libKind(x) === 'tabs' ? 'По умолчанию' : '');
+    const libHint = x => {
+      const P = (x.pages || []).map(p => p.title).filter(Boolean);
+      return [LIB_H[libKind(x)] || '', P.length > 1 ? 'Вкладки: ' + P.join(', ') : P.length ? 'Вкладка: ' + P[0] : '']
+        .filter(Boolean)
+        .join('. ');
+    };
+    const libPrev = x => {
+      const pg = (x.pages || [])[0];
+      if (!pg || !(pg.items || []).length) return '<span class="lib-pv" aria-hidden="true"></span>';
+      const grid = x.mode === 'grid',
+        W = grid ? x.cols || 12 : (x.page && x.page.w) || 210,
+        H = grid ? Math.max(...pg.items.map(i => i.y + i.h)) : (x.page && x.page.h) || 297;
+      return `<svg class="lib-pv" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${pg.items
+        .map(i => `<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" rx="${grid ? 0.25 : 2}"/>`)
+        .join('')}</svg>`;
+    };
     function libPanel() {
       const mine = libList.filter(x => !x.builtin),
         orig = libList.filter(x => x.builtin);
       const row = x =>
-        HTM`<li><button type="button" class="tx-sec" data-apply="${x.id}">${esc(x.name)}<small> · ${x.mode === 'grid' ? 'сетка' : 'A4'}</small>\
-          </button>${
+        HTM`<li class="lib-row"><button type="button" class="tx-sec lib-b" data-apply="${x.id}" title="${esc(libHint(x))}">${libPrev(x)}\
+          <span class="lib-t">${esc(x.name)}${libShort(x) ? `<small>${esc(libShort(x))}</small>` : ''}</span></button>${
             x.builtin
               ? ''
               : HTM`<span class="tx-ord"><button type="button" data-texp="${x.id}" title="В файл">⇩</button><button type="button" data-trm="${x.id}" title="Удалить">×</button>\
                 </span>`
           }\
           </li>`;
-      return HTM`<h3>Оригинальные</h3><ul class="tx-list">${orig.map(row).join('') || '<li class="muted">Нет</li>'}</ul>
+      return HTM`<h3>Готовые</h3><ul class="tx-list">${orig.map(row).join('') || '<li class="muted">Нет</li>'}</ul>
         <h3>Мои</h3>\
         <ul class="tx-list">${mine.map(row).join('') || '<li class="muted">Пока нет. Сохрани текущий.</li>'}</ul>
         <div class="row gap">\
