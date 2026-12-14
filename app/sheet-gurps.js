@@ -28,7 +28,7 @@ import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
 import { sheetBg, coinsRead } from './gurps-view.js';
 import { Books } from './books.js';
-import { SysUi } from './sys-ui.js';
+import { SysUi, sysCap } from './sys-ui.js';
 import { makeGEquip } from './sheet-gurps-equip.js';
 import { makeGDefense } from './sheet-gurps-defense.js';
 import { makeGMagic } from './sheet-gurps-magic.js';
@@ -1330,6 +1330,21 @@ const GSheet = (() => {
       blk = f.closest('.blk');
     if (blk) blk.querySelectorAll('tr[data-grec]').forEach(r => (r.hidden = !!q && !r.textContent.toLowerCase().includes(q)));
   });
+  // кнопки окон персонажа в боковой колонке листа (Tpl.rail, рядом с «Токен» и «Лавка»; аудит 5, 14.12.2026), в обоих видах:
+  // книга профессий — у систем с ремеслом (caps crafts, АвПП; как «Ремесло» в меню), книга заклинаний — когда у персонажа есть
+  // заклинания (как кнопка data-sbook во вкладке «Магия»)
+  function railX() {
+    if (!C || !C.id) return '';
+    const cid = esc(C.id);
+    return (
+      (sysCap(S, 'crafts') && G$.ProfWin
+        ? `<button type="button" class="srail-shop" data-qol="profs" data-cid="${cid}" title="Профессии: рецепты, материалы и изготовление">${icon('u-alchemy')}<span>Профессии</span></button>`
+        : '') +
+      ((D.spells || []).length
+        ? `<button type="button" class="srail-shop" data-sbook="${cid}" title="Книга заклинаний: школы закладками, значки по страницам, поиск и сотворение">${icon('u-spellbook')}<span>Книга заклинаний</span></button>`
+        : '')
+    );
+  }
   function render(root, sys, c, saveFn, rer) {
     bind(sys, c, saveFn, rer, false);
     Dice.fate = null;
@@ -1343,7 +1358,8 @@ const GSheet = (() => {
     onScreen = true;
     try {
       // вид «Инвентарь» (C.view = 'witcher'): своя вкладка и листание разделов; в режиме правки — обычный лист
-      curTab = WInv.on() && !ED() ? WInv.render(root, t, ctx(), curTab, Tpl) : Tpl.render(root, t, ctx(), { tab: curTab });
+      const rx = railX();
+      curTab = WInv.on() && !ED() ? WInv.render(root, t, ctx(), curTab, Tpl, rx) : Tpl.render(root, t, ctx(), { tab: curTab, rail: rx });
     } finally {
       onScreen = false;
     }

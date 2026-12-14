@@ -532,6 +532,15 @@ const Tpl = (() => {
     [/текст|биограф|истори/i, 'u-biography'],
   ];
   const tabIcon = title => (TAB_ICONS.find(([re]) => re.test(title || '')) || [0, 'sheet'])[1];
+  // боковая колонка листа (справа на широком окне). 0.043: разделы листа — только вкладками сверху, здесь токен и лавка;
+  // аудит 5 (14.12.2026): и кнопки окон персонажа от листа системы (extra — готовые кнопки .srail-shop: «Профессии»,
+  // «Книга заклинаний» у GURPS и АвПП), на всех макетах, и с одной страницей
+  function rail(extra = '') {
+    const U = G$.UI || {};
+    return U.cid
+      ? `<nav class="srail" aria-label="Токен, лавка и окна персонажа"><button type="button" class="srail-shop" data-tokgo="1" title="Сделать и поставить токен персонажу">${icon('u-builder-token')}<span>Токен</span></button>${U.shop ? `<button type="button" class="srail-shop" data-shopgo="1" title="Купить или добавить снаряжение">${icon('u-merchant')}<span>Лавка</span></button>` : ''}${extra || ''}</nav>`
+      : '';
+  }
   // игровой вид: вкладки или все страницы подряд (печать)
   function render(root, t, ctx, opt = {}) {
     if (t.font) document.documentElement.style.setProperty('--fs', t.font + 'px');
@@ -567,14 +576,9 @@ const Tpl = (() => {
                   .join('')}</div></details>`
               : ''
           }\
-          </nav>${
-            U.cid
-              ? // 0.043: разделы листа — только вкладками сверху; в боковой колонке остались токен и лавка (без повтора вкладок)
-                `<nav class="srail" aria-label="Токен и лавка"><button type="button" class="srail-shop" data-tokgo="1" title="Сделать и поставить токен персонажу">${icon('u-builder-token')}<span>Токен</span></button>${U.shop ? `<button type="button" class="srail-shop" data-shopgo="1" title="Купить или добавить снаряжение">${icon('u-merchant')}<span>Лавка</span></button>` : ''}</nav>`
-              : ''
-          }`
+          </nav>`
         : ''
-    }\
+    }${rail(opt.rail)}\
       ${pageHTML(t, cur, ctx, false)}</div>`;
     return cur.id;
   }
@@ -668,7 +672,7 @@ const Tpl = (() => {
     },
   };
   const { editor } = makeEditor($Editor);
-  return { markOver, W, reg, formula, blank, render, editor, toGrid, toCanvas, settle, pageHTML };
+  return { markOver, W, reg, formula, blank, render, rail, editor, toGrid, toCanvas, settle, pageHTML };
 })();
 
 export { Tpl };

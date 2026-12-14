@@ -285,9 +285,14 @@ escLayer(win, e => {
 const refind = el => {
   const d = Object.entries(el.dataset || {})[0];
   if (!d) return null;
-  return document.querySelector(
-    `${el.tagName.toLowerCase()}[data-${d[0].replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(d[1])}"]`
-  );
+  // та же кнопка может быть в двух местах (вкладка «Магия» и боковая колонка листа): сначала с тем же классом, потом видимая
+  const L = [
+      ...document.querySelectorAll(
+        `${el.tagName.toLowerCase()}[data-${d[0].replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(d[1])}"]`
+      ),
+    ],
+    vis = x => x.getClientRects().length > 0;
+  return L.find(x => x.className === el.className && vis(x)) || L.find(vis) || L[0] || null;
 };
 function close() {
   const w = win();

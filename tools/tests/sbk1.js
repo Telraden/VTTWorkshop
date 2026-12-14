@@ -58,7 +58,8 @@ const { chromium } = require('playwright');
     for (const t of ['', ...tabs]) {
       if (t) await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
       await W(250);
-      if (await p.$('[data-sbook]')) {
+      // кнопка во вкладке «Магия» (не в боковой колонке листа: там своя «Книга заклинаний», аудит 5)
+      if (await p.$('#cv [data-sbook]:not(.srail-shop)')) {
         found = true;
         break;
       }
@@ -67,7 +68,7 @@ const { chromium } = require('playwright');
       `${vw}: на вкладке «Заклинания» есть «Книга заклинаний», старый список на месте`,
       found && (await p.$$eval('.g-sk tr[data-grec]', x => x.length)) === names.length
     );
-    await p.click('[data-sbook]');
+    await p.click('#cv [data-sbook]:not(.srail-shop)');
     await W(700);
     const w = await p.$('.bf-win');
     ok(`${vw}: окно открылось`, !!w);

@@ -615,7 +615,8 @@ function makeGInv(X) {
 
   // ---------- вывод ----------
   // t — экранный макет листа, ctx — контекст виджетов, tab — текущая вкладка; ответ — вкладка, которая показана
-  function render(root, t, ctx, tab, Tpl) {
+  // rail — кнопки окон персонажа для боковой колонки листа (Tpl.rail: «Профессии», «Книга заклинаний»)
+  function render(root, t, ctx, tab, Tpl, rail = '') {
     const U = G$.UI || {},
       hid = ((U.sheetTabs || {})[U.cid] || []).filter(id => t.pages.some(p => p.id === id)),
       vis = t.pages.filter(p => !hid.includes(p.id)),
@@ -626,7 +627,7 @@ function makeGInv(X) {
     pages.splice(at >= 0 ? at : Math.min(1, pages.length), 0, { id: INV, title: 'Инвентарь' });
     if (tab == null || !pages.some(p => p.id === tab)) tab = INV;
     if (tab !== INV) {
-      const id = Tpl.render(root, t, ctx, { tab }),
+      const id = Tpl.render(root, t, ctx, { tab, rail }),
         sh = root.querySelector('.sheet');
       if (sh) {
         sh.classList.add('wv');
@@ -647,7 +648,7 @@ function makeGInv(X) {
     }
     if (sel >= K.L.length) sel = -1;
     const cr = craftHtml();
-    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
+    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
       K,
       F
     )}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div>${
