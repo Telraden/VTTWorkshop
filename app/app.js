@@ -698,7 +698,8 @@ function sideArt(v, c, S) {
     if (k) add(`assets/emblems/class-${k.id}.webp`, 'Класс', ru ? ru(k.id, k.name) : k.name);
     if (r) add(`assets/emblems/race-${r.id}.webp`, 'Народ', ru ? ru(r.id, r.name) : r.name);
   }
-  if (!items.length || !['sheet', 'texts', 'chron'].includes(state.tab)) return;
+  // эмблемы класса и расы — только на «Листе» и в «Хронике» (решение автора 14.12.2026)
+  if (!items.length || !['sheet', 'chron'].includes(state.tab)) return;
   // те же эмблемы — прежний блок возвращается на место, картинки не перезагружаются
   const key = JSON.stringify(items);
   if (v._sideBox && v._sideKey === key) {
