@@ -454,7 +454,8 @@ function makeSide(T) {
             who = [...box.querySelectorAll('[data-taccwho]:checked')].map(x => x.dataset.taccwho),
             extra = String((box.querySelector('[data-taccnew]') || {}).value || '').trim();
           if (extra) who.push(extra.slice(0, 40));
-          ch.netAccess = mode === 'all' ? undefined : { mode, who: [...new Set(who)] };
+          // ники самого хозяина (self, net-main.js) остаются: по ним без ключа приложения персонажа не взять
+          ch.netAccess = mode === 'all' ? undefined : { mode, who: [...new Set(who)], ...(A.self ? { self: A.self } : {}) };
           if (!ch.netAccess) delete ch.netAccess;
           await Chars.save(ch);
           const r = (TS.roster || []).find(x => x.id === ch.id);

@@ -42,7 +42,39 @@ function sniff(b) {
   if (b.length > 6 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) return 'gif';
   return '';
 }
-function fetchImg(url, hops = 0) {
+// Адреса домашней и служебной сети (аудит 5, п. 1): ссылки, пришедшие по сети, по ним не скачиваются — иначе игрок
+// заставил бы приложение ведущего обращаться к его роутеру или к сервисам на его компьютере
+function privIp(a) {
+  a = String(a || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  const m4 = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(a);
+  if (m4) {
+    const [p, q] = [Number(m4[1]), Number(m4[2])];
+    return (
+      p === 0 ||
+      p === 10 ||
+      p === 127 ||
+      (p === 169 && q === 254) ||
+      (p === 172 && q >= 16 && q <= 31) ||
+      (p === 192 && q === 168) ||
+      (p === 100 && q >= 64 && q <= 127) ||
+      p >= 224
+    );
+  }
+  if (!a.includes(':')) return false;
+  return a === '::' || a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a) || /^ff/.test(a) || /^::ffff:/.test(a);
+}
+// o.pub — только общедоступные адреса: имя проверяется после разрешения DNS, соединение идет на проверенный адрес
+// (и после каждой переадресации)
+function pubLookup(host, opts, cb) {
+  require('dns').lookup(host, { ...(typeof opts === 'object' ? opts : {}), all: false }, (e, addr, fam) => {
+    if (e) return cb(e);
+    if (privIp(addr)) return cb(new Error('адрес из домашней сети: по ссылке из сети не скачивается'));
+    cb(null, addr, fam);
+  });
+}
+function fetchImg(url, hops = 0, o = {}) {
   return new Promise(res => {
     let u;
     try {
@@ -51,13 +83,17 @@ function fetchImg(url, hops = 0) {
       return res({ err: 'это не адрес картинки' });
     }
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return res({ err: 'картинка грузится только по адресу http или https' });
+    if (o.pub && (privIp(u.hostname) || /^localhost$|\.localhost$/i.test(u.hostname)))
+      return res({ err: 'адрес из домашней сети: по ссылке из сети не скачивается' });
     const mod = u.protocol === 'https:' ? require('https') : require('http');
-    const rq = mod.get(u, { timeout: 20000, headers: { 'user-agent': 'VTT-Workshop', accept: 'image/*' } }, r => {
+    const opt = { timeout: 20000, headers: { 'user-agent': 'VTT-Workshop', accept: 'image/*' } };
+    if (o.pub) opt.lookup = pubLookup;
+    const rq = mod.get(u, opt, r => {
       const st = r.statusCode || 0;
       if (st >= 300 && st < 400 && r.headers.location) {
         r.resume();
         if (hops >= 3) return res({ err: 'слишком много переадресаций' });
-        return fetchImg(new URL(r.headers.location, u).href, hops + 1).then(res);
+        return fetchImg(new URL(r.headers.location, u).href, hops + 1, o).then(res);
       }
       if (st !== 200) return (r.resume(), res({ err: 'сервер ответил ' + st }));
       if (Number(r.headers['content-length']) > IMG_MAX) return (r.destroy(), res({ err: 'картинка больше 20 МБ' }));
@@ -99,11 +135,11 @@ const IMG_KEY = /^(portrait|token|img|image|images|art|icon|pic|avatar|bg|backgr
   URL_RE = /^\s*https?:\/\//i,
   okUrl = new Map(),
   badUrl = new Map();
-async function urlRef(dir, u) {
+async function urlRef(dir, u, o = {}) {
   u = String(u).trim();
   if (okUrl.has(u)) return okUrl.get(u);
   if (badUrl.has(u) && Date.now() - badUrl.get(u) < 10 * 60 * 1000) return '';
-  const r = await fetchImg(u);
+  const r = await fetchImg(u, 0, o);
   if (r.err) return (badUrl.set(u, Date.now()), '');
   let ref = '';
   try {
@@ -119,6 +155,7 @@ const hasUrl = (o, d = 0) =>
   typeof o === 'object' &&
   d < 40 &&
   Object.keys(o).some(k => (typeof o[k] === 'string' ? IMG_KEY.test(k) && URL_RE.test(o[k]) : hasUrl(o[k], d + 1)));
+const BAD_KEY = new Set(['__proto__', 'constructor', 'prototype']);
 async function ownImgs(c, dir, o = {}) {
   if (!c || typeof c !== 'object' || !dir) return 0;
   let n = 0;
@@ -140,12 +177,14 @@ async function ownImgs(c, dir, o = {}) {
     const at = c.extAt && typeof c.extAt === 'object' ? c.extAt : {},
       left = [];
     for (const u of c.extImg) {
-      const p = String(at[u] || 'portrait').split('.');
+      // путь поля — только по своим полям объекта (аудит 5, п. 1: «__proto__.x» дописал бы свойство всем объектам)
+      const p = String((Object.hasOwn(at, u) && at[u]) || 'portrait').split('.');
       let t = c;
-      for (const s of p.slice(0, -1)) t = t && typeof t === 'object' ? t[s] : null;
+      for (const s of p.slice(0, -1)) t = t && typeof t === 'object' && !BAD_KEY.has(s) && Object.hasOwn(t, s) ? t[s] : null;
       const last = p[p.length - 1],
-        free = t && typeof t === 'object' && !(t[last] && String(t[last]).trim());
-      const ref = free && URL_RE.test(u) ? await urlRef(dir, u) : '';
+        free = t && typeof t === 'object' && !BAD_KEY.has(last) && !(Object.hasOwn(t, last) && t[last] && String(t[last]).trim());
+      // адреса в extImg всегда пришли по сети — только общедоступные
+      const ref = free && URL_RE.test(u) ? await urlRef(dir, u, { pub: true }) : '';
       if (ref) ((t[last] = ref), n++, delete at[u]);
       else if (free) left.push(u);
       else delete at[u];
@@ -155,4 +194,4 @@ async function ownImgs(c, dir, o = {}) {
   }
   return n;
 }
-module.exports = { extImages, fetchImg, sniff, saveB64, ownImgs, hasUrl };
+module.exports = { extImages, fetchImg, sniff, saveB64, ownImgs, hasUrl, privIp };

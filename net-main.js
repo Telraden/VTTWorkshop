@@ -32,7 +32,7 @@ const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
 const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
 
-const { stOf, kbpsOf, textOf, sendRaw, noExtImg, CHAR_MSG, cpOut, cpIn, cpFull } = require('./net-wire');
+const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
 const { makeClient } = require('./net-client');
 const { makeTable } = require('./net-table');
@@ -89,6 +89,7 @@ module.exports = function initNet(ctx) {
         campId: c.campId || '',
         acc: c.netAccess || null,
         byKey: c.netByKey || '',
+        by: c.netBy || '',
         look: lookOf(c),
         pic: String(c.portrait || '').length < 400 * 1024 ? c.portrait || '' : '',
       }));
@@ -116,14 +117,22 @@ module.exports = function initNet(ctx) {
     const n = String(name || '')
       .trim()
       .toLowerCase();
+    // аудит 5, п. 5: принесенный игроком персонаж (с ключом приложения) по нику хозяина не берется — ник мог занять
+    // другой, пока хозяина нет; другим игрокам, которых ведущий вписал по нику, доступ остается
+    const own = [x.by, ...((A && A.self) || [])].map(w =>
+      String(w || '')
+        .trim()
+        .toLowerCase()
+    );
+    if (x.byKey && own.includes(n)) return false;
     return (A.who || []).some(w => String(w).trim().toLowerCase() === n);
   };
   // свои и общие — целиком; закрепленные за другими — только портрет и внешность (взять нельзя); скрытые — не видны
   const charsFor = c =>
     listChars(H.campId, H.campName)
       .filter(x => !x.acc || x.acc.mode !== 'hidden')
-      .map(({ acc, byKey, look, pic, ...x }) =>
-        accOk({ acc, byKey }, c.name, c.key)
+      .map(({ acc, byKey, by, look, pic, ...x }) =>
+        accOk({ acc, byKey, by }, c.name, c.key)
           ? { ...x, taken: takenBy(x.id, c.id, c.key), own: !!(acc && acc.mode === 'owners') }
           : { id: x.id, name: x.name, system: x.system, limited: true, look, pic }
       );
@@ -267,10 +276,28 @@ module.exports = function initNet(ctx) {
   // ключ разрешений игрока: персонаж (имя игрок вводит сам — по имени права можно было бы получить чужие); до выбора — имя
   const pkey = c => (c.charId ? 'c:' + c.charId : 'n:' + c.name);
   // ники не повторяются (по нику ведущий раздает разрешения до выбора персонажа); у ведущего ник свой
+  // аудит 5, п. 4 и 20: без учета регистра и «е/ё», не как имя ведущего и не «ведущий» (иначе шепот ушел бы двоим,
+  // а в чате пропала бы пометка «игрок»)
+  const nKey = s =>
+    String(s || '')
+      .trim()
+      .toLowerCase()
+      .replace(/ё/g, 'е');
+  const RESERVED = new Set(['ведущий', '@gm']);
   const freeName = (base, self) => {
     let nm = base;
-    for (let k = 2; [...H.clients.values()].some(o => o !== self && o.name === nm) || nm === H.name; k++) nm = `${base} (${k})`;
+    const busy = x =>
+      RESERVED.has(nKey(x)) || nKey(x) === nKey(H.name) || [...H.clients.values()].some(o => o !== self && nKey(o.name) === nKey(x));
+    for (let k = 2; busy(nm); k++) nm = `${base} (${k})`;
     return nm;
+  };
+  // адресаты шепота: сначала по нику (ники не повторяются), только если такого ника нет — по имени персонажа
+  const whisperTo = (to, self) => {
+    const L = [...H.clients.values()].filter(o => o !== self && o.ok);
+    const t = nKey(to);
+    if (!t) return [];
+    const byNick = L.filter(o => nKey(o.name) === t);
+    return byNick.length ? byNick : L.filter(o => nKey(o.charName) === t);
   };
   // цвет: свой — какой выбран (совпадения допускаются: выбирает сам игрок); не задан — первый свободный из вариантов
   const freeColor = (want, self) => {
@@ -434,7 +461,7 @@ module.exports = function initNet(ctx) {
       if (c.ok) {
         m = cpIn(ws, m, q => send(ws, q));
         if (!m) return;
-        if (CHAR_MSG.includes(m.t) && m.c) noExtImg(m.c);
+        if (CHAR_MSG.includes(m.t) && m.c) noExtImgNet(m.c);
         if (m.t === 'cpfull') {
           const r = cpFull(ws, m);
           return r && send(ws, r);
@@ -579,7 +606,9 @@ module.exports = function initNet(ctx) {
           ex &&
           // свой по постоянному ключу приложения; по нику — только если ключа у персонажа нет (ник отсутствующего игрока можно занять)
           ((ex.netByKey ? c.key && ex.netByKey === c.key : ex.netBy === c.name) ||
-            (ex.netAccess && ex.netAccess.mode === 'owners' && accOk({ acc: ex.netAccess, byKey: ex.netByKey }, c.name, c.key)));
+            (ex.netAccess &&
+              ex.netAccess.mode === 'owners' &&
+              accOk({ acc: ex.netAccess, byKey: ex.netByKey, by: ex.netBy }, c.name, c.key)));
         // своего персонажа сейчас ведет другой подключенный игрок (или он переподключается): его игра не перезаписывается —
         // принесенный ложится отдельной копией с новым номером
         const busyBy = ex && ownsEx ? takenBy(id, c.id, c.key) : '';
@@ -604,7 +633,12 @@ module.exports = function initNet(ctx) {
           netBy: c.name,
           netByKey: c.key || '',
           // ник мог смениться: прежние имена в списке остаются, новое добавляется
-          netAccess: { mode: 'owners', who: [...new Set([...((prev && prev.netAccess && prev.netAccess.who) || []), c.name])] },
+          netAccess: {
+            mode: 'owners',
+            who: [...new Set([...((prev && prev.netAccess && prev.netAccess.who) || []), c.name])],
+            // ники самого хозяина (их вписала программа, а не ведущий): по ним без ключа персонажа не взять
+            self: [...new Set([...((prev && prev.netAccess && prev.netAccess.self) || []), c.name])],
+          },
           rev: ((prev && Number(prev.rev)) || 0) + 1,
         };
         for (const k of ['netHost', 'netDirty', 'netKey', 'netMine', 'netRun']) delete ch[k];
@@ -648,6 +682,18 @@ module.exports = function initNet(ctx) {
           if (cur[k] !== undefined) ch[k] = cur[k];
           else delete ch[k];
         }
+        // ссылки, которые ведущий еще не скачал, — из его листа, а не от игрока (аудит 5, п. 1)
+        const ext = [...new Set([...(Array.isArray(cur.extImg) ? cur.extImg : []), ...(ch.extImg || [])])].filter(
+          u => typeof u === 'string'
+        );
+        if (ext.length) {
+          const at = {};
+          for (const u of ext) {
+            const v = (ch.extAt && Object.hasOwn(ch.extAt, u) && ch.extAt[u]) || (cur.extAt && Object.hasOwn(cur.extAt, u) && cur.extAt[u]);
+            if (typeof v === 'string') at[u] = v;
+          }
+          ((ch.extImg = ext), (ch.extAt = at));
+        } else (delete ch.extImg, delete ch.extAt);
         // правка без изменений (повторная запись того же) — версия не растет, у ведущего ничего не меняется
         if (bare(ch) === bare(cur)) return send(ws, { t: 'ack', id: ch.id, rev });
         ch.rev = rev + 1;
@@ -678,10 +724,7 @@ module.exports = function initNet(ctx) {
         logChat(msg);
         // шепот: адресату (по нику или имени персонажа) и ведущему
         if (msg.kind === 'w') {
-          const to = String(msg.to || '').toLowerCase();
-          for (const o of H.clients.values())
-            if (o !== c && o.ok && to && (String(o.name).toLowerCase() === to || String(o.charName || '').toLowerCase() === to))
-              send(o.ws, { t: 'chat', m: msg });
+          for (const o of whisperTo(msg.to, c)) send(o.ws, { t: 'chat', m: msg });
           return ev('chat', { m: msg });
         }
         // скрытые броски игрока (только ведущему, вслепую) другим игрокам не уходят
@@ -794,6 +837,9 @@ module.exports = function initNet(ctx) {
       if (m.t === 'zone' && typeof m.id === 'string') {
         if (now - (c.zoneT || 0) < 500) return;
         c.zoneT = now;
+        // вещи на карте — только с разрешением «Брать вещи» и своим персонажем; поставить токен — только своим (аудит 5, п. 10)
+        if (/^(take|stash):/.test(m.id) && (!permsOf(c).loot || !c.charId)) return;
+        if (/^place:/.test(m.id) && !c.charId) return;
         return evOne('zone', { id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40), charId: c.charId || '', name: c.name });
       }
       // цели игрока (клавиша T): видны ведущему и другим игрокам его цветом
@@ -1048,6 +1094,8 @@ module.exports = function initNet(ctx) {
   // стол для игроков по сети: без скрытых токенов, заметок «только ведущему», заготовленных встреч, тайных дверей
   // (для игроков это стены) и листов персонажей под скрытыми токенами. Окно игроков у ведущего получает полный стол
   // (оно на его экране), по сети уходит только это
+  // поля зоны-ловушки, которые игроку не нужны: текст, урон, куда переносит, таблица, звук, сцена
+  const TRAP_KEYS = ['tmsg', 'thurt', 'tdc', 'tsave', 'tscn', 'tto', 'ttab', 'tsnd', 'tsec', 'tshow', 'tdelay', 'tlast'];
   function forPlayers(d) {
     const o = { ...d };
     delete o.big;
@@ -1058,7 +1106,8 @@ module.exports = function initNet(ctx) {
       const s = { ...o.scene };
       // игрокам не уходят: скрытые токены и слой ведущего, рисунки и зоны «только ведущему», ауры для ведущего;
       // у тайных и безымянных токенов имя подменяется и в листе
-      const secret = new Map();
+      const secret = new Map(),
+        gone = new Set((s.tokens || []).filter(t => t && (t.hidden || t.layer === 'gm' || t.gm)).map(t => t.id));
       s.tokens = (s.tokens || [])
         .filter(t => t && !t.hidden && t.layer !== 'gm' && !t.gm)
         .map(t => {
@@ -1068,7 +1117,23 @@ module.exports = function initNet(ctx) {
           }
           return Array.isArray(t.auras) ? { ...t, auras: t.auras.filter(a => a && a.who !== 'gm') } : t;
         });
-      if (Array.isArray(s.drawings)) s.drawings = s.drawings.filter(d => d && !d.gm && d.layer !== 'gm');
+      // зоны-ловушки: игроку — только что зона срабатывает (щелчок, вход), без того, что она сделает (аудит 5, п. 10)
+      if (Array.isArray(s.drawings))
+        s.drawings = s.drawings
+          .filter(d => d && !d.gm && d.layer !== 'gm')
+          .map(d => {
+            if (!d.trig) return d;
+            const z = { ...d };
+            for (const k of TRAP_KEYS) delete z[k];
+            return z;
+          });
+      // бой: скрытые токены не видны ни в порядке ходов, ни как текущий ход
+      if (s.combat && typeof s.combat === 'object' && gone.size) {
+        const C = { ...s.combat };
+        if (Array.isArray(C.list)) C.list = C.list.filter(x => !(x && gone.has(x.tid)));
+        if (gone.has(C.active)) C.active = '';
+        s.combat = C;
+      }
       if (Array.isArray(s.notes)) s.notes = s.notes.filter(n => n && !n.gm);
       if (Array.isArray(s.walls)) s.walls = s.walls.map(w => (w && w.secret ? { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 } : w));
       delete s.encs;
@@ -1324,10 +1389,7 @@ module.exports = function initNet(ctx) {
     const hid = SECRET.has(m.vis) ? stub(m) : m;
     // шепот ведущего — только адресату
     if (H.server && m.kind === 'w') {
-      const to = String(m.to || '').toLowerCase();
-      for (const c of H.clients.values())
-        if (c.ok && to && (String(c.name).toLowerCase() === to || String(c.charName || '').toLowerCase() === to))
-          send(c.ws, { t: 'chat', m });
+      for (const c of whisperTo(m.to, null)) send(c.ws, { t: 'chat', m });
     } else if (H.server && hid) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: hid });
     if (C.ws) send(C.ws, { t: 'chat', m });
   });

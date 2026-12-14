@@ -1,6 +1,6 @@
 import { Secrets } from './lore-secrets.js';
 import { Names } from './lore-names.js';
-import { bstPlayers } from './bestiary-net.js';
+import { bstPlayers, Bst } from './bestiary-net.js';
 // Сетевая игра: лор и хроника кампании для игроков. Ведущий отмечает, какие разделы уходят (SHARE); записи и страницы
 // «только ведущему», закрытые секреты, заметки ведущего, доска ведущего, генераторы и оракул не уходят никогда.
 // Состав каждой записи — белый список полей: новое поле в данных само к игрокам не попадет.
@@ -61,17 +61,30 @@ function playersBook(B, sh, pcs = [], S = null) {
   if (B.sys) out.sys = B.sys;
   if (sh.lore) {
     // записки партии (поле own) идут игрокам своим путем, каждому — видимые ему (party-notes.js, net-main.js)
-    const ok = new Set((B.pages || []).filter(p => !p.gm && !p.own).map(p => p.id));
+    // запись бестиария (поле bst) в «Лоре» — по правилам бестиария (аудит 5, п. 3): не открыта игрокам или ее группа
+    // скрыта — страницы нет; открыта — без того, что ведущий не показал (название, картинка, описание)
+    const bstOff = p => !!p.bst && (!p.bst.pub || !Bst.grpPub(B, Bst.grpOf(p)));
+    const ok = new Set((B.pages || []).filter(p => !p.gm && !p.own && !bstOff(p)).map(p => p.id));
+    const bstCut = (p, o) => {
+      if (!p.bst) return o;
+      const sh = Bst.showOf(p);
+      if (!sh.name) o.title = Bst.kindOf(p) === 'npc' ? 'Незнакомец' : 'Неизвестное существо';
+      if (!sh.img) delete o.img;
+      if (!sh.desc) ((o.html = ''), delete o.files);
+      return o;
+    };
     out.pages = (B.pages || [])
       .filter(p => ok.has(p.id))
-      .map(p => ({
-        ...pick(p, ['id', 'title', 'cat', 'ptype', 'tags', 'img', 'updated']),
-        // страница внутри скрытой — без родителя (иначе выдала бы, что скрытая есть)
-        ...(p.parent && ok.has(p.parent) ? { parent: p.parent } : {}),
-        html: realLinks(B, ok, Secrets.expand(p, 'players')),
-        // вложения видимой страницы (0.046): только имя, ссылка и размер; файл игрок берет у ведущего по праву
-        ...(Array.isArray(p.files) && p.files.length ? { files: filesOut(p.files) } : {}),
-      }));
+      .map(p =>
+        bstCut(p, {
+          ...pick(p, ['id', 'title', 'cat', 'ptype', 'tags', 'img', 'updated']),
+          // страница внутри скрытой — без родителя (иначе выдала бы, что скрытая есть)
+          ...(p.parent && ok.has(p.parent) ? { parent: p.parent } : {}),
+          html: realLinks(B, ok, Secrets.expand(p, 'players')),
+          // вложения видимой страницы (0.046): только имя, ссылка и размер; файл игрок берет у ведущего по праву
+          ...(Array.isArray(p.files) && p.files.length ? { files: filesOut(p.files) } : {}),
+        })
+      );
   }
   const d = B.chron || {},
     npcs = sh.cast ? (d.npcs || []).filter(n => !n.gm) : [],

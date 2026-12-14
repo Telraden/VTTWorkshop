@@ -83,6 +83,12 @@ function noExtImg(o, d = 0, ext = [], at = {}, pre = '') {
   }
   return o;
 }
+// лист от игрока (аудит 5, п. 1): присланным спискам extImg и extAt не верим — адреса и пути полей берутся только из
+// самого листа; прежние списки ведущего возвращает обработчик 'char' (net-main.js)
+function noExtImgNet(o) {
+  if (o && typeof o === 'object') (delete o.extImg, delete o.extAt);
+  return noExtImg(o);
+}
 const CHAR_MSG = ['char', 'upload', 'offline'];
 // Лист персонажа по сети: первый раз в соединении — целиком, дальше — только поля верхнего уровня, которые поменялись
 // (cp: { set, del }). Обе стороны помнят последнюю версию каждого персонажа в этом соединении; новое соединение — снова целиком.
@@ -132,4 +138,4 @@ function cpFull(ws, m) {
   return e.msg;
 }
 
-module.exports = { stOf, note, kbpsOf, textOf, sendRaw, noExtImg, CHAR_MSG, cpOut, cpIn, cpFull };
+module.exports = { stOf, note, kbpsOf, textOf, sendRaw, noExtImg, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull };

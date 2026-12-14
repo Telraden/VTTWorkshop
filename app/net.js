@@ -1113,6 +1113,9 @@ if (has())
       if (tm) {
         if (!G$.TableItems) return;
         if (tm[1] === 'take') return G$.TableItems.netTake(tm[2], Number(tm[3]), e.charId, e.name, tm[4]);
+        // контейнер — тоже не скрытый и не на слое ведущего (аудит 5, п. 10)
+        const box = sc.tokens.find(q => q.id === tm[3]);
+        if (!e.charId || !box || box.hidden || box.layer === 'gm' || box.gm) return;
         return G$.TableItems.stash((t => (t && !t.hidden && t.layer !== 'gm' ? t : null))(sc.tokens.find(q => q.id === tm[2])), tm[3]);
       }
       // щелчок игрока по значку двери: незапертая и не тайная дверь открывается или закрывается (не во время паузы)
