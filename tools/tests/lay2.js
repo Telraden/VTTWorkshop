@@ -97,7 +97,7 @@ const ok = (name, v, x = '') => {
   ok('перенос: «Очки», поставленные выше конца, остаются на месте', !mg[1][0] && mg[1][2], JSON.stringify(mg));
   // ---- вкладки персонажа: «Оформление» — в «Макете» ----
   const tabs = await p.evaluate(() => [...document.querySelectorAll('[data-tab]')].map(x => x.dataset.tab).join(','));
-  ok('вкладки: Лист, Создание, БИО, Хроника, Макет, Экспорт', tabs === 'sheet,wizard,texts,chron,layout,export', tabs);
+  ok('вкладки: Лист, Создание, Backstory, Хроника, Макет, Экспорт', tabs === 'sheet,wizard,texts,chron,layout,export', tabs);
   await p.evaluate(id => VTT.go('char', { charId: id, tab: 'look' }), id);
   await W(1500);
   const lk = await p.evaluate(() => ({

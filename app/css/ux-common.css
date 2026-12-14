@@ -1154,6 +1154,10 @@ body.f-pgwide .side-art {
   font-size: 0.75rem;
   margin-top: 0.1rem;
 }
+/* «Старые» готовые макеты — свернутой строкой под списком (решение автора 14.12.2026) */
+.lib-old { margin-top: 0.4rem; }
+.lib-old > summary { cursor: pointer; color: var(--mu); font-size: 0.85rem; padding: 0.2rem 0; }
+.lib-old > summary small { margin-left: 0.3rem; }
 
 /* Форма добавления в окне (askForm в util-base.js, 14.12.2026): на странице — кнопка «Добавить …», поля — здесь */
 .mdl.ask.ask-form .mdl-b { width: min(420px, 100%); }

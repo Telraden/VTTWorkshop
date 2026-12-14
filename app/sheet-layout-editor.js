@@ -209,12 +209,15 @@ function makeEditor(X) {
       one: 'Все блоки подряд на одной странице, без вкладок',
       short: 'Главное для игры на одном экране',
       fight: 'Для боя: защита, атаки, модификаторы',
+      play: 'Главное для игры на одном экране: атрибуты, защита, атаки, навыки, заклинания',
+      wide: 'Вкладки на всю ширину экрана, блоки в 2–3 колонки',
       inv: 'Только снаряжение и нагрузка',
-      mini: 'Маленькая карточка для НИП',
+      mini: 'Маленькая карточка: главное, атаки, защита и состояния — для ведущего рядом со столом',
       print: 'Заполненный лист для печати на A4',
       blank: 'Пустой бланк для печати, заполняется от руки',
     };
-    const libKind = x => (x.builtin ? (String(x.id).match(/-(tabs-prev|tabs|one|short|fight|inv|mini|print|blank)$/) || [])[1] : '');
+    const libKind = x =>
+      x.builtin ? (String(x.id).match(/-(tabs-prev|tabs|one|short|fight|play|wide|inv|mini|print|blank)$/) || [])[1] : '';
     // под названием — только то, чего в названии нет: «По умолчанию» и «Свой макет»; пояснение вида — в подсказке
     const libShort = x => (!x.builtin ? 'Свой макет' : libKind(x) === 'tabs' ? 'По умолчанию' : '');
     const libHint = x => {
@@ -235,7 +238,10 @@ function makeEditor(X) {
     };
     function libPanel() {
       const mine = libList.filter(x => !x.builtin),
-        orig = libList.filter(x => x.builtin);
+        orig = libList.filter(x => x.builtin && !x.old),
+        // «Старые» (решение автора 14.12.2026): прежний вид, «Краткий» и «Боевой» (их заменил «Игровой»), у GURPS и АвПП —
+        // «Инвентарь»; в списке не удалены — свернутой строкой, у кого выбран, работает как был
+        olds = libList.filter(x => x.builtin && x.old);
       const row = x =>
         HTM`<li class="lib-row"><button type="button" class="tx-sec lib-b" data-apply="${x.id}" data-tip="${esc(libHint(x))}">${libPrev(x)}\
           <span class="lib-t">${esc(x.name)}${libShort(x) ? `<small>${esc(libShort(x))}</small>` : ''}</span></button>${
@@ -245,7 +251,11 @@ function makeEditor(X) {
                 </span>`
           }\
           </li>`;
-      return HTM`<h3>Готовые</h3><ul class="tx-list">${orig.map(row).join('') || '<li class="muted">Нет</li>'}</ul>
+      return HTM`<h3>Готовые</h3><ul class="tx-list">${orig.map(row).join('') || '<li class="muted">Нет</li>'}</ul>${
+        olds.length
+          ? HTM`<details class="lib-old"${TED_OPEN.libOld ? ' open' : ''} data-tedk="libOld"><summary>Старые <small>${olds.length}</small></summary><ul class="tx-list">${olds.map(row).join('')}</ul></details>`
+          : ''
+      }
         <h3>Мои</h3>\
         <ul class="tx-list">${mine.map(row).join('') || '<li class="muted">Пока нет. Сохрани текущий.</li>'}</ul>
         <div class="row gap">\

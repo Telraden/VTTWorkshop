@@ -97,7 +97,7 @@ const RU = {
   fpLost: 'Потеряно ЕУ',
   conds: 'Состояния',
   coins: 'Монеты',
-  texts: 'БИО',
+  texts: 'Backstory',
   journal: 'Журнал',
   campaign: 'Кампания',
 };

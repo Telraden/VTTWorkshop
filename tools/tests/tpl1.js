@@ -207,19 +207,23 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
           T = S.templates || [],
           prev = T.find(t => /-tabs-prev$/.test(t.id)),
           def = T.find(t => t.id === S.defaultTemplates.screen);
-        const d = document.querySelector('details[data-tedk="lib"]');
-        if (d) d.open = true;
+        // прежний вид — в свернутой строке «Старые» (решение автора 14.12.2026)
+        for (const k of ['lib', 'libOld']) {
+          const d = document.querySelector(`details[data-tedk="${k}"]`);
+          if (d) d.open = true;
+        }
         return {
-          prev: prev && { id: prev.id, name: prev.name, v: prev.v, titles: prev.pages.map(x => x.title) },
+          prev: prev && { id: prev.id, name: prev.name, v: prev.v, old: prev.old, titles: prev.pages.map(x => x.title) },
           def: def && { id: def.id, titles: def.pages.map(x => x.title) },
           cur: VTT.state.char.tpl.screen.pages.map(x => x.title),
         };
       }, sys);
       ok(
-        `${sys}: в «Готовых макетах» есть «Прежний вид (до 0.036h)», новый персонаж — на новом макете`,
+        `${sys}: в «Готовых макетах» в строке «Старые» есть «Прежний вид (до 0.036h)», новый персонаж — на новом макете`,
         !!info.prev &&
           info.prev.name === 'Прежний вид (до 0.036h)' &&
           info.prev.v === 2 &&
+          info.prev.old === true &&
           JSON.stringify(info.cur) === JSON.stringify(info.def.titles)
       );
       if (!info.prev) continue;
@@ -241,8 +245,11 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       const t2 = await p.evaluate(() => VTT.state.char.tpl.screen.pages.map(x => x.title));
       ok(`${sys}: прежний вид держится после перехода по вкладкам`, JSON.stringify(t2) === JSON.stringify(info.prev.titles));
       await p.evaluate(() => {
-        const d = document.querySelector('details[data-tedk="lib"]');
-        if (d) d.open = true;
+        // прежний вид — в свернутой строке «Старые» (решение автора 14.12.2026)
+        for (const k of ['lib', 'libOld']) {
+          const d = document.querySelector(`details[data-tedk="${k}"]`);
+          if (d) d.open = true;
+        }
       });
       await p.click(`[data-apply="${info.def.id}"]`);
       await p.waitForTimeout(500);

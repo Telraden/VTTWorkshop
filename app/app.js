@@ -452,6 +452,7 @@ const sysTpl = (S, kind) => (S.templates || []).filter(t => t.kind === kind);
 function tplCopy(t) {
   const n = clone(t);
   delete n.builtin;
+  delete n.old;
   n.id = uid();
   return n;
 }
@@ -850,7 +851,7 @@ function sideArt(v, c, S) {
 const TABS = [
   ['sheet', 'Лист', 'sheet'],
   ['wizard', 'Создание', 'wizard'],
-  ['texts', 'БИО', 'texts'],
+  ['texts', 'Backstory', 'texts'],
   ['chron', 'Хроника', 'journal'],
   ['layout', 'Макет', 'template'],
   ['export', 'Экспорт', 'export'],
