@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { esc, icon, toast, uid, clone, cleanHTML, askOk, escLayer } from './util.js';
+import { Morph } from './ui-morph.js';
 import { Secrets } from './lore-secrets.js';
 import { PNotes } from './party-notes.js';
 import { Chars, Net } from './data-io.js';
@@ -225,7 +226,9 @@ function draw() {
     : st.mode === 'net'
       ? `<button type="button" class="btn sm" data-bstnew="beast" title="Своя запись: ее видят все игроки, править можешь ты">${icon('plus')}Запись</button>`
       : '';
-  body.innerHTML = `<div class="row gap wrap bst-tool"><input type="search" data-bstq="1" value="${esc(st.q)}" placeholder="Найти существо или НПС" aria-label="Найти в бестиарии">${tools}</div>
+  Morph.html(
+    body,
+    `<div class="row gap wrap bst-tool"><input type="search" data-bstq="1" value="${esc(st.q)}" placeholder="Найти существо или НПС" aria-label="Найти в бестиарии">${tools}</div>
     <div class="bst-main"><nav class="bst-l" aria-label="Группы бестиария">${st.grpEdit && gm ? grpEditor(B, E) : ''}${
       G.map(g => {
         const L = vis.filter(e => e.grp === g).sort((a, b) => a.title.localeCompare(b.title, 'ru')),
@@ -244,7 +247,8 @@ function draw() {
     }</nav>${card(
       E.find(e => e.id === st.sel),
       B
-    )}</div>`;
+    )}</div>`
+  );
   // черновик новой записи игрока переживает любую перерисовку (новые данные от ведущего, поиск)
   const r = st.draft && !st.draft.id && body.querySelector('.bst-r');
   if (r) r.innerHTML = `<h3>Новая запись</h3>${draftForm()}`;

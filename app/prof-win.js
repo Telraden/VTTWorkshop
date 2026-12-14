@@ -9,6 +9,7 @@
 // слева рецепты, в центре круг ингредиентов с вещью посередине, цена и «Создать», справа профессия, ступень и карточка вещи.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { esc, icon, smartHit, toast, toastUndo } from './util.js';
 import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
@@ -582,8 +583,9 @@ function input(ev, bc) {
         .profsOf(c.S, c.D)
         .find(x => x.ru === bc.st.tab);
   if (!p) return;
-  bc.view.querySelector('.pw-list').innerHTML = listHtml(c.S, c.D, p);
-  bc.view.querySelector('.pw-right').innerHTML = detailHtml(c.S, c.D, p);
+  // точечно (ui-morph.js): список и карточка не пересоздаются целиком
+  Morph.html(bc.view.querySelector('.pw-list'), listHtml(c.S, c.D, p));
+  Morph.html(bc.view.querySelector('.pw-right'), detailHtml(c.S, c.D, p));
 }
 function onKey(ev, bc) {
   // [ и ] — прежняя и следующая закладка (не в полях ввода)

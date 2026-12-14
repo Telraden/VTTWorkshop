@@ -1,5 +1,6 @@
 import { TS, keysText } from './table-state.js';
 import { G$ } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { HTM, $, $$, esc, icon, toast, uiIcon } from './util.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { CalEdit } from './cal-edit.js';
@@ -331,10 +332,11 @@ function makeSide(T) {
     const P = pane(k);
     if (!P || P.hidden) return;
     if (k !== 'comp' && P.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
-    if (k === 'actors') P.innerHTML = actorsHTML();
-    if (k === 'journal') P.innerHTML = journalHTML();
-    if (k === 'comp') P.innerHTML = compHTML();
-    if (k === 'settings') P.innerHTML = settingsHTML();
+    // точечно (ui-morph.js): прежние узлы остаются, меняется только изменившееся
+    if (k === 'actors') Morph.html(P, actorsHTML());
+    if (k === 'journal') Morph.html(P, journalHTML());
+    if (k === 'comp') Morph.html(P, compHTML());
+    if (k === 'settings') Morph.html(P, settingsHTML());
   }
   // телефон: ручка нижней шторки — потянуть меняет высоту (25–85% экрана стола), щелчок — 40% или 75%
   document.addEventListener('pointerdown', e => {

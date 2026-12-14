@@ -1,5 +1,6 @@
 import { TS, netOwn, can, charOwn } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { HTM, cleanHTML, esc, extBtn, icon, escLayer } from './util.js';
 // Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
 // его двигают за шапку и растягивают за угол; место (после перетаскивания) и размер помнятся у пользователя (localStorage).
@@ -177,7 +178,7 @@ function makeMini(T) {
     if (!W || W.el !== el || seq !== W.seq) return;
     const B = el.querySelector('.mns-b'),
       top = B.scrollTop;
-    B.innerHTML = html;
+    Morph.html(B, html); // точечно (ui-morph.js)
     B.scrollTop = top;
     el.querySelector('.mns-f').innerHTML = `${
       ch && own

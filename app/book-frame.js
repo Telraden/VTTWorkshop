@@ -17,6 +17,7 @@
 // листать можно стрелками, колесом и клавишами PageUp/PageDown.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { esc, escLayer, icon } from './util.js';
 
 const BOOKS = [];
@@ -147,9 +148,9 @@ function redraw() {
     keepScroll = v.scrollTop,
     foc = document.activeElement && w.contains(document.activeElement) ? focusKey(document.activeElement) : null;
   const sized = !!v.querySelector('.bf-gw');
-  v.innerHTML = B.view(c);
+  Morph.html(v, B.view(c)); // точечно (ui-morph.js)
   // сетке нужен размер своего места: в первый раз его еще нет — нарисовать второй раз уже по месту
-  if (!sized && v.querySelector('.bf-gw')) v.innerHTML = B.view(c);
+  if (!sized && v.querySelector('.bf-gw')) Morph.html(v, B.view(c));
   if (B.mount) B.mount(c);
   v.scrollTop = keepScroll;
   if (foc) refocus(v, foc);

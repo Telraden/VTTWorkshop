@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { $, HTM, esc, icon, syncMark, toast, toastUndo, askOk, askText } from './util.js';
+import { Morph } from './ui-morph.js';
 import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
 import { Parts } from './util.js';
@@ -538,7 +539,9 @@ function draw() {
               `<button type="button" class="tab${k === part ? ' on' : ''}" role="tab" data-netgo="${k}" aria-selected="${k === part}" tabindex="${k === part ? 0 : -1}">${n}</button>`
           ).join('')}</div>`
         : '';
-  root.innerHTML = HTM`${tabs}<div class="net"${part ? ` data-part="${part}"` : ''}>${cards}${miss}
+  Morph.html(
+    root,
+    HTM`${tabs}<div class="net"${part ? ` data-part="${part}"` : ''}>${cards}${miss}
     <section class="blk net-help"><h3>Как это работает</h3><ul class="small">
       <li>Ведущий выбирает кампанию и запускает игру. Персонажи кампании и партия хранятся у него.</li>
       <li>Игрок подключается по ссылке, выбирает своего персонажа и играет в своем приложении: лист, броски, чат — все как обычно.</li>
@@ -546,7 +549,8 @@ function draw() {
       <li>Связь пропала — приложение переподключается само, правки игрока уходят после восстановления.</li>
       <li>Партия: игроки сами вступают в нее, кладут и берут общий лут, передают вещи друг другу. Что можно — решает ведущий галочками у игрока.</li>
       <li>Без белого IP — «Cloudflare» или «localtunnel». Программа Cloudflare (cloudflared) скачивается один раз с официальной страницы Cloudflare на GitHub по кнопке.</li>
-    </ul></section></div>`;
+    </ul></section></div>`
+  );
   for (const d of root.querySelectorAll('details')) if (open.has((d.querySelector(':scope > summary') || {}).textContent)) d.open = true;
 }
 const val = k => ($(`[data-netf="${k}"]`, root) || {}).value || '';

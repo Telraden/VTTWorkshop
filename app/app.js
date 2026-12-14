@@ -974,6 +974,18 @@ async function charView0(v) {
   if (keep.same) v.style.minHeight = v.offsetHeight + 'px';
   // прежний лист и шапка: после сборки неизменившиеся куски возвращаются на место (ui-morph.js), экран не мигает
   const prev = keep.same && state.tab === 'sheet' ? { cv: oldCv, head: $('.shead', v) } : null;
+  // фокус и выделение в поле: прежний узел уходит из документа на время сборки (фокус теряется), после сверки он на месте
+  const fa = prev && document.activeElement && document.activeElement !== document.body ? document.activeElement : null,
+    sel =
+      fa && 'selectionStart' in fa
+        ? (() => {
+            try {
+              return [fa.selectionStart, fa.selectionEnd];
+            } catch (e) {
+              return null;
+            }
+          })()
+        : null;
   charView._busy = true;
   try {
     v.innerHTML = `<div class="cv${state.tab === 'layout' ? ' wide' : ''}" id="cv"></div>`;
@@ -1160,6 +1172,15 @@ async function charView0(v) {
   if (prev) {
     Morph.reuse(prev.cv, root);
     Morph.reuse(prev.head, $('.shead', v));
+    if (fa && fa.isConnected && document.activeElement !== fa) {
+      fa.focus({ preventScroll: true });
+      if (sel && sel[0] != null)
+        try {
+          fa.setSelectionRange(sel[0], sel[1]);
+        } catch (e) {
+          /* у поля нет выделения (число, флажок) */
+        }
+    }
   }
   if (keep.same) {
     lists().forEach((x, i) => (x.scrollTop = keep.l[i] || 0));
