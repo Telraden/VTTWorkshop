@@ -43,7 +43,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   const hs = await p.$$eval('.mnu-h .mnu-hsec', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
   ok('главная: 7 разделов', hs.join(',') === 'Персонаж,Персонажи,Стол,Мир,Компендиум,Инструменты,Сеть', hs.join(','));
   ok('выбран раздел «Персонажи»', await p.$('.mnu-hsec.on[data-mnuhsec="roster"]'));
-  ok('«Персонаж» приглушен, пока персонаж не открыт', await p.$('.mnu-hsec.off[data-mnuhsec="hero"][aria-disabled="true"]'));
+  ok('«Персонаж» не приглушен и без открытого листа', !(await p.$('.mnu-hsec.off[data-mnuhsec="hero"]')));
   ok('под разделами вкладки кампаний как подразделы', await p.$('#hRoster > #ctabs.mnu-subs'));
   ok(
     'кнопки списка на месте',
@@ -111,8 +111,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(900);
   let np = await netPart();
   ok(
-    'главная: «Сеть» сразу открывает только «Провести игру» и «Как это работает»',
-    (await view()) === 'net' && np.data === 'host' && np.vis.join(',') === 'host' && np.help,
+    'главная: «Сеть» открывает весь экран: «Провести игру», «Подключиться» и «Как это работает»',
+    (await view()) === 'net' && !np.data && np.vis.join(',') === 'host,join' && np.help,
     JSON.stringify(np)
   );
   await blur();
@@ -413,8 +413,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.click('#mnuBar [data-mnuhsec="net"]');
   await p.waitForTimeout(800);
   ok(
-    'полоса: «Сеть» — «Провести игру», подразделы во второй строке',
-    (await view()) === 'net' && (await p.$('.mnu-bsub.on[data-mnusub="net|host"]')) && (await p.$('.net[data-part="host"]'))
+    'полоса: «Сеть» — весь экран (и «Провести игру», и «Подключиться»), подразделы во второй строке',
+    (await view()) === 'net' &&
+      (await p.$('.mnu-bsub[data-mnusub="net|host"]')) &&
+      (await p.isVisible('.net-card[data-netpart="host"]')) &&
+      (await p.isVisible('.net-card[data-netpart="join"]'))
   );
   await p.click('.mnu-bsub[data-mnusub="net|join"]');
   await p.waitForTimeout(600);
@@ -581,6 +584,139 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await shoot(1280, 800, 'light');
   await shoot(390, 844, 'dark');
   await shoot(390, 844, 'light');
+
+  // ---------- «Сеть»: вкладки частей на самом экране, в обоих видах меню; 1440 и 390 ----------
+  for (const [w, hh] of [
+    [1440, 900],
+    [390, 844],
+  ])
+    for (const mode of ['tab', 'bar']) {
+      await p.setViewportSize({ width: w, height: hh });
+      await p.evaluate(m => VTT.Qol.set('uiMode', m), mode);
+      await p.evaluate(() => {
+        api.netHostStart = async () => ({});
+        api.netStatus = async () => ({ host: { on: false, players: [] }, client: { on: false } });
+      });
+      await p.evaluate(() => VTT.go('home'));
+      await p.waitForTimeout(500);
+      await p.click(mode === 'bar' && w > 700 ? '#mnuBar [data-mnuhsec="net"]' : '.mnu-h [data-mnuhsec="net"]');
+      await p.waitForTimeout(800);
+      const tag = `${w} ${mode === 'tab' ? 'Б' : 'А'}`;
+      // «Сеть» с главной (вид «Б», узкий «А») или из полосы (широкий «А»)
+      const nt = await p.evaluate(() => ({
+        v: VTT.state.view,
+        tabs: [...document.querySelectorAll('.net-parts [role="tab"]')].map(x => x.textContent),
+        host: !!document.querySelector('.net-card[data-netpart="host"]')?.offsetParent,
+        join: !!document.querySelector('.net-card[data-netpart="join"]')?.offsetParent,
+      }));
+      ok(
+        `${tag}: «Сеть» — весь экран: «Провести игру», «Подключиться» и вкладки частей`,
+        nt.v === 'net' && nt.host && nt.join && nt.tabs.join(',') === 'Все,Провести игру,Подключиться,Игроки',
+        JSON.stringify(nt)
+      );
+      await p.click('.net-parts [data-netgo="join"]');
+      await p.waitForTimeout(600);
+      ok(
+        `${tag}: вкладка «Подключиться» — только панель подключения`,
+        (await p.isVisible('.net-card[data-netpart="join"]')) &&
+          !(await p.isVisible('.net-card[data-netpart="host"]')) &&
+          (await p.getAttribute('.net-parts [data-netgo="join"]', 'aria-selected')) === 'true'
+      );
+      await p.keyboard.press('ArrowLeft');
+      await p.waitForTimeout(600);
+      ok(
+        `${tag}: стрелка во вкладках — «Провести игру»`,
+        (await p.isVisible('.net-card[data-netpart="host"]')) && !(await p.isVisible('.net-card[data-netpart="join"]'))
+      );
+      await p.click('.net-parts [data-netgo="players"]');
+      await p.waitForTimeout(500);
+      ok(`${tag}: «Игроки» без игры — пояснение`, /запустишь игру/.test(await p.textContent('.net')));
+    }
+  await p.setViewportSize({ width: 1440, height: 900 });
+  // меню поверх экрана: у «Сети» три подраздела, щелчок по разделу их показывает, а не уводит
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForTimeout(400);
+  await p.evaluate(() => VTT.MainMenu.open());
+  await p.waitForSelector('#mainMenu');
+  await p.click('#mainMenu [data-mnusec="net"]');
+  await p.waitForTimeout(300);
+  const ns = await p.$$eval('#mainMenu .mnu-sub[data-mnusub^="net|"]', l => l.map(x => x.firstChild.textContent.trim()));
+  ok(
+    'меню: «Сеть» показывает «Провести игру», «Подключиться», «Игроки» и не уводит с экрана',
+    ns.join(',') === 'Провести игру,Подключиться,Игроки' && (await view()) === 'home' && (await p.$('#mainMenu')),
+    ns.join(',')
+  );
+  await p.click('#mainMenu [data-mnusub="net|join"]');
+  await p.waitForTimeout(600);
+  ok(
+    'меню: «Сеть» → «Подключиться» — панель подключения',
+    (await view()) === 'net' && (await p.isVisible('.net-card[data-netpart="join"]'))
+  );
+
+  // ---------- «Персонаж» без открытого листа: последний открытый, иначе выбор ----------
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'bar'));
+  const ids = await p.evaluate(async () => (await api.charList()).map(x => x.id));
+  const lastC = await p.evaluate(() => localStorage.getItem('vtt:lastChar'));
+  ok('последний открытый персонаж запоминается', !!lastC && ids.includes(lastC), lastC);
+  await p.evaluate(() => {
+    VTT.go('home');
+    VTT.state.char = null;
+    VTT.state.charId = null;
+  });
+  await p.waitForTimeout(600);
+  ok('без открытого листа «Персонаж» не приглушен', !(await p.$('#mnuBar [data-mnuhsec="hero"].off')));
+  await p.click('#mnuBar [data-mnuhsec="hero"]');
+  await p.waitForTimeout(1200);
+  ok(
+    '«Персонаж» без открытого листа открывает последнего персонажа',
+    await p.evaluate(id => VTT.state.view === 'char' && VTT.state.charId === id, lastC)
+  );
+  if (ids.length > 1) {
+    await p.evaluate(() => {
+      localStorage.removeItem('vtt:lastChar');
+      VTT.go('home');
+    });
+    await p.waitForTimeout(400);
+    await p.evaluate(() => {
+      VTT.state.char = null;
+      VTT.state.charId = null;
+      localStorage.removeItem('vtt:lastChar');
+    });
+    await p.click('#mnuBar [data-mnuhsec="hero"]');
+    await p.waitForSelector('.mnu-pick', { timeout: 3000 }).catch(() => null);
+    const pk = await p.$$eval('.mnu-pick [data-pick]', l => l.length).catch(() => 0);
+    ok('несколько персонажей и нет последнего — короткий список выбора', pk >= 3, String(pk));
+    await p.click('.mnu-pick [data-pick="0"]');
+    await p.waitForTimeout(1200);
+    ok('выбор из списка открывает лист', (await view()) === 'char' && !(await p.$('.mnu-pick')));
+  }
+
+  // ---------- лист «Инвентарь»: стрелки ← → листают разделы, в полях — нет ----------
+  await p.click('.mnu-bsub[data-mnusub="hero|inv"]');
+  await p.waitForSelector('.sheet.wv .wv-cur', { timeout: 5000 }).catch(() => null);
+  if (await p.$('.sheet.wv .wv-cur')) {
+    await blur();
+    const t0 = await p.textContent('.wv-cur');
+    await p.keyboard.press('ArrowRight');
+    await p.waitForTimeout(500);
+    const t1 = await p.textContent('.wv-cur');
+    await p.keyboard.press('ArrowLeft');
+    await p.waitForTimeout(500);
+    const t2 = await p.textContent('.wv-cur');
+    ok('лист: → и ← листают разделы', t1 !== t0 && t2 === t0, [t0, t1, t2].join(' / '));
+    await p.keyboard.press('Alt+ArrowRight');
+    await p.waitForTimeout(300);
+    ok('лист: Alt+→ разделы не листает', (await p.textContent('.wv-cur')) === t0);
+    const inp = await p.$('.sheet input[type="text"], .sheet input:not([type]), .sheet input[type="search"]');
+    if (inp) {
+      await inp.focus();
+      await p.keyboard.press('ArrowRight');
+      await p.waitForTimeout(300);
+      ok('лист: в поле ввода стрелки разделы не листают', (await p.textContent('.wv-cur')) === t0);
+    }
+    ok('лист: подсказка у стрелок — «← или [»', /← или \[/.test(await p.getAttribute('.wv-arr.prev', 'title')));
+  } else ok('лист «Инвентарь» открылся', false);
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
 
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   const n = res.filter(Boolean).length;

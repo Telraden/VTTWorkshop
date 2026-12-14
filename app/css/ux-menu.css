@@ -887,3 +887,15 @@ body.ui-bar .top > .brand {
     display: none;
   }
 }
+/* вкладки частей экрана «Сетевая игра» (net.js): переход к другой части без меню и полосы */
+.net-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 0.8rem;
+}
+.net-parts .tab.on {
+  background: var(--mnu-ac);
+  border-color: var(--mnu-ac);
+  color: var(--mnu-on);
+}

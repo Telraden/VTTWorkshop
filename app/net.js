@@ -524,7 +524,21 @@ function draw() {
             : '';
   // раскрытые разделы остаются раскрытыми после перерисовки (события сети перерисовывают экран)
   const open = new Set([...root.querySelectorAll('details[open] > summary')].map(x => x.textContent));
-  root.innerHTML = HTM`<div class="net"${part ? ` data-part="${part}"` : ''}>${cards}${miss}
+  // переключатель частей экрана — на самом экране (в виде «Б» и без полосы разделов иначе не перейти к другой части)
+  const PARTS = [
+      ['', 'Все'],
+      ['host', 'Провести игру'],
+      ['join', 'Подключиться'],
+      ['players', 'Игроки'],
+    ],
+    tabs =
+      S && S.view === 'net' && G$.Qol && !G$.Qol.get('oldUi') && !(C.on && !H.on && !part)
+        ? `<div class="net-parts" role="tablist" aria-label="Части экрана сетевой игры">${PARTS.map(
+            ([k, n]) =>
+              `<button type="button" class="tab${k === part ? ' on' : ''}" role="tab" data-netgo="${k}" aria-selected="${k === part}" tabindex="${k === part ? 0 : -1}">${n}</button>`
+          ).join('')}</div>`
+        : '';
+  root.innerHTML = HTM`${tabs}<div class="net"${part ? ` data-part="${part}"` : ''}>${cards}${miss}
     <section class="blk net-help"><h3>Как это работает</h3><ul class="small">
       <li>Ведущий выбирает кампанию и запускает игру. Персонажи кампании и партия хранятся у него.</li>
       <li>Игрок подключается по ссылке, выбирает своего персонажа и играет в своем приложении: лист, броски, чат — все как обычно.</li>
@@ -942,8 +956,10 @@ async function applyPatch(e) {
         else if (X.tk.hp) X.tk.hp.v = Math.max(0, Math.min(Number(X.tk.hp.max) || Infinity, (Number(X.tk.hp.v) || 0) + e.hp));
         if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Стол', text: `${e.name || 'Игрок'}: ${what} — применено` });
       });
-    if (P.dmg) await apply();
-    else toastUndo(`${e.name || 'Игрок'}: ${what}`, apply, 'Применить');
+    // est — игрок считал без СП, защит и хитов цели (их он не получает, аудит 5, п. 2): только просьба, даже с «Урон по целям»
+    const est = !!(e.f && e.f.est);
+    if (P.dmg && !est) await apply();
+    else toastUndo(`${e.name || 'Игрок'}: ${what}${est ? ' (посчитано без СП и защит цели)' : ''}`, apply, 'Применить');
   }
   if (changed) await done();
 }
@@ -1235,3 +1251,21 @@ const Net = {
   COLORS,
 };
 export { Net };
+// вкладки частей экрана (Все, Провести игру, Подключиться, Игроки): щелчок и стрелки
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('.net-parts [data-netgo]');
+  if (!t) return;
+  void G$.go('net', { netPart: t.dataset.netgo }).then(() => {
+    const b = document.querySelector(`.net-parts [data-netgo="${t.dataset.netgo}"]`);
+    if (b) b.focus();
+  });
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (!t || !t.closest || !t.closest('.net-parts') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  e.preventDefault();
+  const L = [...t.closest('.net-parts').querySelectorAll('[data-netgo]')],
+    i = L.indexOf(t),
+    n = L[(i + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length];
+  if (n) n.click();
+});
