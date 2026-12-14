@@ -41,6 +41,8 @@ GURPS4.strikeList = (S, d) => {
         maxR: w.ranged ? yd(RG[RG.length - 1]) : 0,
         kind: 'gurps',
         hit: w.skill,
+        // навык атаки (английское имя, как в умолчаниях): техники этого навыка на столе (gurps-tech-auto.js)
+        skn: w.skillName || '',
         dmg: m ? `${m[1]}d6${m[2] || ''}` : '',
         // тип урона ищется по списку: в строках вида «6dx2(10) cr ex» после кубиков идут множитель и делитель
         type: ((String(w.damage || '').match(/(pi\+\+|pi\+|pi-|pi|cut|imp|burn|cor|tox|fat|cr)(?![a-z])/i) || [])[1] || 'cr').toLowerCase(),

@@ -114,7 +114,16 @@ export function gurpsRoll(c) {
     [fx, fy] = tc(t),
     [gx, gy] = tc(g),
     fo = Facing.on() ? Facing.offense(t, fx, fy, gx, gy, !!a.ranged) : { mod: 0, cap: null, note: '' },
-    raw = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM + lk.mod + visFix,
+    // техника, выбранная в панели (attack-tbox.js): действует на атаку этим навыком — уровень техники вместо навыка
+    tqA = (() => {
+      if (!t.ttech || !G$.TechAuto || !ch) return null;
+      const [n, k] = String(t.ttech).split('§');
+      if (n !== a.skn) return null;
+      const S = G$.Sys.now(ch.system);
+      return (G$.TechAuto.forSkill(S, ch.data, n) || []).find(x => x.key === k) || null;
+    })(),
+    tqM = tqA ? tqA.d : 0,
+    raw = a.hit + bs + auto + manMod + aimB + evalB + rofB + covM + fo.mod + cndA + rapidM + lk.mod + visFix + tqM,
     // предел итога: движение и атака в ближнем бою, «*» видимости — 9; подавление — 6 + бонус очереди; направление взгляда
     caps = [
       am === 'move_attack' && !a.ranged && [9, 'движение и атака'],
@@ -141,6 +150,7 @@ export function gurpsRoll(c) {
       rofB && `очередь ${sign(rofB)}`,
       cndA && `состояния ${sign(cndA)} (${Conds.gurpsWhy(ch.data, a.ranged ? 'ratk' : 'atk', 'dx')})`,
       rapidM && `быстрый удар ${sign(rapidM)}`,
+      tqA && `техника «${tqA.ru}» ${sign(tqM)} (уровень ${tqA.lvl}${tqA.own ? '' : ', без очков'})`,
       decN && `обманная атака ${sign(-2 * decN)}, защита цели −${decN}`,
     ]
       .filter(Boolean)

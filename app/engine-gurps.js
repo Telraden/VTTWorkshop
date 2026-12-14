@@ -674,7 +674,9 @@ const GURPS4 = (() => {
       par =
         df.of === 'spell'
           ? (d.spells || []).find(x => x.name === df.name || x.en === df.name)
-          : (d.skills || []).find(x => !x.tech && x.name === df.name && (!df.specialization || x.specialization === df.specialization));
+          : (d.skills || []).find(
+              x => !x.tech && (x.name === df.name || x.en === df.name) && (!df.specialization || x.specialization === df.specialization)
+            );
     const pl = par ? skillLevel(d, df.of === 'spell' ? { ...par, _spell: true } : par, C, depth + 1).lvl : null;
     if (pl == null) return { lvl: null, rel: null, attr: 'dx' };
     const p = Number(s.points) || 0,

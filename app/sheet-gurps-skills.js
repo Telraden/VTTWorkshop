@@ -1,5 +1,6 @@
 import { HTM, esc, icon } from './util.js';
 import { G$ } from './reg.js';
+import './gurps-tech-auto.js';
 // Лист GURPS и АвПП, блоки «Навыки» и «Техники»: группы навыков по видам, уровни, техники от навыка
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из sheet-gurps.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeGSkills(X) {
@@ -77,42 +78,84 @@ function makeGSkills(X) {
       </section>`;
   };
   // hideEmpty (свойство блока в макете): пока у персонажа нет техник или заклинаний, блок пуст и сетка его убирает
+  // доступные техники (gurps-tech-auto.js): от навыков персонажа, 0 очков, уровень по умолчанию; не записываются в персонажа
+  const autoOf = c => (X.blank || !G$.TechAuto ? [] : G$.TechAuto.list(X.S, X.D, c));
   const blkTechniques = it => {
-    if (!X.blank && ((it && it.p) || {}).hideEmpty && !(X.D.skills || []).some(s => s.tech)) return '';
     const c = X.blank ? null : X.calc(),
-      // по алфавиту, как навыки (аудит 4, п. 30); номер записи для кнопок — по-прежнему indexOf в D.skills
-      L = X.blank
-        ? []
-        : (X.D.skills || []).filter(s => s.tech).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ru'));
-    return HTM`<section class="blk g-tech${!X.blank && !L.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
+      A = autoOf(c);
+    if (!X.blank && ((it && it.p) || {}).hideEmpty && !(X.D.skills || []).some(s => s.tech) && !A.length) return '';
+    // по алфавиту, как навыки (аудит 4, п. 30); номер записи для кнопок — по-прежнему indexOf в D.skills
+    const L = X.blank
+      ? []
+      : (X.D.skills || []).filter(s => s.tech).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ru'));
+    const sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
+    // кнопка броска техники: купленной и доступной одинаково (техника заклинания — с ценой и ресурсом)
+    const rollBtn = (s, r, i) =>
+      r.lvl == null
+        ? '—'
+        : X.R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase(), '', '', {
+            ...(X.spFx(s) || {}),
+            spell: 1,
+            sk: s.name,
+            tech: 1,
+            pay: {
+              res: (s.spend || {}).res || 'fp',
+              fixed: null,
+              n: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(X.D, s),
+              full: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(X.D, s) || 0,
+            },
+          }) +
+          (i == null
+            ? ''
+            : `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${i}" data-cid="${esc(X.C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`);
+    const ownRows = L.map(s => {
+      const r = X.G.skillLevel(X.D, s, c),
+        i = X.D.skills.indexOf(s),
+        df = s.default || {};
+      return HTM`<tr data-grec="s|${i}"><td data-tip="${esc(X.tipOf(s))}">${X.G.nameHtml(X.S, 's', s)}</td><td class="muted">${esc((df.name && X.G.ruName(X.S, df.of === 'spell' ? 'p' : 's', df.name)) || df.name || '')}${
+        df.modifier ? ' ' + sg(Number(df.modifier)) : ''
+      }</td><td class="muted">${
+        X.ED()
+          ? HTM`<span class="stepper"><button type="button" data-ges="${i}|-1" aria-label="Меньше очков">−</button><b>${s.points || 0}</b><button type="button" data-ges="${i}|1" aria-label="Больше очков">+</button></span>`
+          : s.points || 0
+      }</td><td class="g-skl">${rollBtn(s, r, i)}</td></tr>`;
+    }).join('');
+    // доступные — группами по навыку (атрибуту, заклинанию); группа свернута, пока ее не раскрыли (помнит приложение)
+    const P = [...new Set(A.map(a => a.parRu))],
+      open = g => X.skFold().has('tq:' + g),
+      autoRows = P.map(g => {
+        const R = A.filter(a => a.parRu === g);
+        return `<tbody class="g-tq${open(g) ? '' : ' fold'}"><tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc('tq:' + g)}" aria-expanded="${open(g)}">${icon('u-chevron-down')}Доступно от «${esc(g)}» <small>${R.length}</small></button></th></tr>${
+          open(g)
+            ? R.map(
+                a =>
+                  HTM`<tr class="g-tq-r" data-tqkey="${esc(a.key)}"><td data-tip="${esc(X.tipOf(a.rec))}">${X.G.nameHtml(X.S, 's', a.rec)}</td><td class="muted g-tq-w">${esc(a.parRu)} ${sg(a.mod)}${
+                    a.limit != null ? `<small> · не выше ${esc(a.parRu)} ${sg(a.limit)}</small>` : ''
+                  }${
+                    // требования техники не выполнены: пользоваться можно по умолчанию, вложить очки — нет (решение автора 14.12.2026)
+                    a.miss.length ? `<small class="g-tq-miss"> · для очков нужно: ${esc(a.miss.join(', '))}</small>` : ''
+                  }</td><td class="muted">0${
+                    !X.blank && a.miss.length
+                      ? `<button type="button" class="ib g-tqbuy" disabled aria-label="Вложить очки нельзя: нужно ${esc(a.miss.join(', '))}" title="Вложить очки нельзя: нужно ${esc(a.miss.join(', '))}">${icon('plus')}</button>`
+                      : !X.blank
+                        ? `<button type="button" class="ib g-tqbuy" data-gtqbuy="${esc(a.key)}" aria-label="Вложить очки: ${esc(a.ru)}" title="Вложить очки: техника станет купленной">${icon('plus')}</button>`
+                        : ''
+                  }</td><td class="g-skl">${rollBtn(a.rec, { lvl: a.lvl, attr: a.attr ? a.rec.default.type : a.par.name })}</td></tr>`
+              ).join('')
+            : ''
+        }</tbody>`;
+      }).join('');
+    const head = `<thead><tr><th>Техника</th><th>От чего</th><th title="Вложено очков">Оч.</th><th title="Уровень техники">Ур.</th></tr></thead>`;
+    return HTM`<section class="blk g-tech${!X.blank && !L.length && !A.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${
       X.blank
         ? Array.from(
             { length: X.rowsOf(it, 6) },
             (_, i) => `<div class="row between">${X.line('te_' + i)}${X.line('tel_' + i, 'num')}</div>`
           ).join('')
-        : L.length
-          ? HTM`<table class="g-sk">${L.map(s => {
-              const r = X.G.skillLevel(X.D, s, c);
-              return HTM`<tr><td>${esc(s.name)}</td><td class="muted">${esc((s.default || {}).name || '')}</td><td>${
-                r.lvl == null
-                  ? '—'
-                  : X.R(s.name, r.lvl, 'skill', String(r.attr || 'iq').toLowerCase(), '', '', {
-                      ...(X.spFx(s) || {}),
-                      spell: 1,
-                      sk: s.name,
-                      tech: 1,
-                      pay: {
-                        res: (s.spend || {}).res || 'fp',
-                        fixed: null,
-                        n: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(X.D, s),
-                        full: (s.spend || {}).n != null ? Number(s.spend.n) : G$.SpellCast.techCost(X.D, s) || 0,
-                      },
-                    }) +
-                    `<button type="button" class="ib sp-res${s.spend ? ' on' : ''}" data-gspend="t|${X.D.skills.indexOf(s)}" data-cid="${esc(X.C.id)}" title="Ресурс: что тратить при успехе">⚡</button>`
-              }</td>\
-                </tr>`;
-            }).join('')}\
-            </table>`
+        : L.length || A.length
+          ? `<table class="g-sk g-tq-t">${head}${L.length ? `<tbody>${ownRows}</tbody>` : ''}${autoRows}</table>${
+              A.length ? '<p class="muted small g-tq-n">Доступные без очков — по умолчанию от навыка, штраф виден рядом.</p>' : ''
+            }`
           : '<p class="muted empty">Техник пока нет. <button type="button" class="btn ghost sm" data-wzgo="skills">Добавить в «Создании»</button></p>'
     }\
       </section>`;

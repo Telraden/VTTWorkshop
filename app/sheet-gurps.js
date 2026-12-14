@@ -1534,6 +1534,17 @@ const GSheet = (() => {
         D.attrs[k] = (Number(D.attrs[k]) || 0) + Number(n);
         return save(true);
       }
+      // доступная техника (gurps-tech-auto.js) → купленная: запись в навыки персонажа с первым шагом очков
+      if (b.dataset.gtqbuy) {
+        const r = G$.TechAuto && G$.TechAuto.toBought(S, D, b.dataset.gtqbuy);
+        if (!r) {
+          const a = G$.TechAuto && G$.TechAuto.list(S, D).find(x => x.key === b.dataset.gtqbuy);
+          return toast(a && a.miss.length ? `Вложить очки нельзя: нужно ${a.miss.join(', ')}` : 'Техника уже недоступна', 'bad');
+        }
+        (D.skills = D.skills || []).push(r);
+        toast(`Техника «${G.ruName(S, 's', r) || r.name}»: ${r.points} оч.`);
+        return save(true);
+      }
       if (b.dataset.ges) {
         const [i, n] = b.dataset.ges.split('|'),
           sk = D.skills[i],

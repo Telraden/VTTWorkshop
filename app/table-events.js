@@ -1533,6 +1533,12 @@ function makeEvents(T) {
       else delete TS.sel.tdec;
       return save();
     }
+    // техника к атаке (attack-tbox.js): «навык§ключ»; пусто — без техники
+    if (t.dataset.tttech && TS.sel) {
+      if (t.value) TS.sel.ttech = t.value;
+      else delete TS.sel.ttech;
+      return save();
+    }
     if (t.dataset.ttrapid && TS.sel) {
       if (t.checked) TS.sel.trapid = true;
       else delete TS.sel.trapid;

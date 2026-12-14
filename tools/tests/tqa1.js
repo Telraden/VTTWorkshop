@@ -1,0 +1,329 @@
+// tqa1: доступные техники GURPS и АвПП (gurps-tech-auto.js, просьба автора 14.12.2026): в блоке «Техники» сами появляются техники
+// от навыков персонажа с 0 очков, уровень по умолчанию и штраф видны, в персонажа не записываются; купленная заменяет доступную;
+// «Вложить очки» делает ее купленной. Окно подтверждения броска (util-dice.js rollConfirm): выбор техники к атаке и навыку,
+// цель и запись в чате. Стол: техника в панели «Цель и атака» (attack-tbox.js) и навык атаки в strikeList.
+// Запуск (нужен сервер на 8765): node tools/tests/tqa1.js [--shots]
+// VTT Workshop © Sardor Isakhodjaev
+const { chromium } = require('playwright');
+const path = require('path');
+const SHOTS = process.argv.includes('--shots');
+const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push('PE ' + e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' ')));
+  let n = 0,
+    bad = 0;
+  const ok = (name, c, info = '') => {
+    n++;
+    if (!c) bad++;
+    console.log((c ? 'OK   ' : 'FAIL ') + name + ' ' + (info === '' ? '' : String(info).slice(0, 400)));
+  };
+  const W = (ms = 400) => p.waitForTimeout(ms);
+  await p.goto('http://localhost:8765/index.html');
+  await p.evaluate(() => localStorage.clear());
+  await p.reload();
+  await W(1500);
+  // персонажи: GURPS с Каратэ, Палашом и Фотографией; АвПП с Акробатикой и Дракой
+  await p.evaluate(async () => {
+    const mk = async (sys, id, name, sk, eq) => {
+      const S = await VTT.Sys.get(sys),
+        L = await GURPS4.lib(S);
+      S.lib = S.lib || L;
+      const one = (n, pts) => Object.assign(JSON.parse(JSON.stringify(L.skills.find(x => x.name === n && !x.tech))), { points: pts });
+      const d = { total: 150, tl: 3, attrs: {}, traits: [], skills: sk.map(([n, pts]) => one(n, pts)), spells: [], equip: [], conds: [] };
+      for (const e of eq) d.equip.push(JSON.parse(JSON.stringify(L.equipment.find(x => x.name === e))));
+      await api.charSave({ id, name, system: sys, data: d, updated: Date.now() });
+    };
+    await mk(
+      'gurps4',
+      'tqa-g',
+      'Техник',
+      [
+        ['Karate', 4],
+        ['Broadsword', 4],
+        ['Photography', 1],
+      ],
+      ['Broadsword']
+    );
+    await mk(
+      'avpp',
+      'tqa-a',
+      'Акробат',
+      [
+        ['Acrobatics', 4],
+        ['Brawling', 2],
+      ],
+      []
+    );
+  });
+  await p.reload();
+  await W(1500);
+  // ---------- расчет ----------
+  const calc = await p.evaluate(async () => {
+    const { TechAuto } = await import('./gurps-tech-auto.js');
+    const G = await api.charLoad('tqa-g'),
+      A = await api.charLoad('tqa-a'),
+      SG = await VTT.Sys.get('gurps4'),
+      SA = await VTT.Sys.get('avpp');
+    SG.lib = SG.lib || (await GURPS4.lib(SG));
+    SA.lib = SA.lib || (await GURPS4.lib(SA));
+    const LG = TechAuto.list(SG, G.data),
+      LA = TechAuto.list(SA, A.data),
+      C = GURPS4.calc(G.data),
+      kar = GURPS4.skillLevel(G.data, G.data.skills[0], C).lvl,
+      bk = LG.find(x => x.lib.name === 'Back Kick'),
+      mpc = LG.find(x => x.lib.name === 'Motion-Picture Camera'),
+      pvk = LG.find(x => x.lib.name === 'Pole-Vault Kick'),
+      kick = LG.find(x => x.lib.name === 'Kicking' && x.attr),
+      acr = LA.filter(x => x.lib.en === 'Acrobatic Stand' || x.lib.name === 'Acrobatic Stand'),
+      ev = LA.filter(x => (x.lib.en || x.lib.name) === 'Evade'),
+      hb = LA.filter(x => (x.lib.en || x.lib.name) === 'Head Butt'),
+      fs = TechAuto.forSkill(SG, G.data, 'Broadsword');
+    return {
+      n: LG.length,
+      nKar: LG.filter(x => x.par && x.par.name === 'Karate').length,
+      anyAt: LG.some(x => /@/.test(x.lib.name + (x.lib.default || {}).name)),
+      parry: LG.some(x => ['parry', 'block'].includes((x.lib.default || {}).type)),
+      kar,
+      bk: bk && { lvl: bk.lvl, mod: bk.mod, limit: bk.limit, why: bk.why },
+      mpc: mpc && { lvl: mpc.lvl, limit: mpc.limit },
+      pvk: pvk && { miss: pvk.miss, buy: !!TechAuto.toBought(SG, G.data, pvk.key) },
+      bkMiss: bk && bk.miss,
+      kick: kick && { lvl: kick.lvl, dx: C.dx, attr: kick.attr },
+      acr: acr.map(x => ({ ru: x.ru, mod: x.mod, limit: x.limit })),
+      ev: ev.map(x => ({ ru: x.ru, limit: x.limit, par: x.parRu })),
+      hb: hb.map(x => ({ ru: x.ru, par: x.parRu, mod: x.mod })),
+      fs: fs.map(x => x.ru + ':' + x.d),
+      stored: G.data.skills.filter(s => s.tech).length,
+      skn: GURPS4.strikeList(SG, G.data).map(x => x.skn),
+    };
+  });
+  ok('GURPS: доступные техники есть, от Каратэ — группой', calc.n > 10 && calc.nKar > 10, `${calc.n}, от Каратэ ${calc.nKar}`);
+  ok('без подстановок «@…@» и без умолчаний от парирования и блока', !calc.anyAt && !calc.parry);
+  ok(
+    'Удар ногой назад (Back Kick): Каратэ −4, не выше Каратэ',
+    calc.bk && calc.bk.lvl === calc.kar - 4 && calc.bk.mod === -4 && calc.bk.limit === 0,
+    JSON.stringify(calc.bk) + ' Каратэ ' + calc.kar
+  );
+  ok(
+    'техника без предела в данных (Motion-Picture Camera) — по умолчанию, без предела',
+    calc.mpc && calc.mpc.limit == null,
+    JSON.stringify(calc.mpc)
+  );
+  ok(
+    'требования: Pole-Vault Kick без Прыжков — видна, купить нельзя, видно, чего не хватает',
+    calc.pvk && calc.pvk.miss.length === 1 && /Прыж/.test(calc.pvk.miss[0]) && !calc.pvk.buy && calc.bkMiss.length === 0,
+    JSON.stringify(calc.pvk)
+  );
+  ok('от атрибута (Kicking, ЛВ −2)', calc.kick && calc.kick.attr && calc.kick.lvl === calc.kick.dx - 2, JSON.stringify(calc.kick));
+  ok('в персонажа не записаны', calc.stored === 0);
+  ok(
+    'АвПП: Акробатический подъем — Акробатика −6, не выше Акробатики',
+    calc.acr.length === 1 && calc.acr[0].mod === -6 && calc.acr[0].limit === 0,
+    JSON.stringify(calc.acr)
+  );
+  ok('АвПП: Уклонение от встречи один раз, предел +5 из текста', calc.ev.length === 1 && calc.ev[0].limit === 5, JSON.stringify(calc.ev));
+  ok('АвПП: «Драка или Каратэ» — от Драки', calc.hb.length === 1 && /Драк/.test(calc.hb[0].par), JSON.stringify(calc.hb));
+  ok('техники к атаке Палашом', calc.fs.length > 0, calc.fs.join(', '));
+  ok('strikeList: навык атаки (skn)', calc.skn.includes('Broadsword'), calc.skn.join(', '));
+  // ---------- лист ----------
+  await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
+  await p.evaluate(() => VTT.go('char', { charId: 'tqa-g', tab: 'sheet' }));
+  await W(1500);
+  const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab).filter(Boolean));
+  for (const t of tabs) {
+    if (await p.$('.g-tech')) break;
+    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await W(300);
+  }
+  const blk = await p.evaluate(() => {
+    const s = document.querySelector('.g-tech');
+    return (
+      s && { txt: s.textContent, grp: s.querySelectorAll('[data-gskfold^="tq:"]').length, empty: /Техник пока нет/.test(s.textContent) }
+    );
+  });
+  ok('блок «Техники»: группы «Доступно от …», не пустой', blk && blk.grp >= 2 && !blk.empty, blk && blk.grp);
+  // раскрыть группу Каратэ
+  await p.click('.g-tech [data-gskfold="tq:Каратэ"]');
+  await W(600);
+  const rows = await p.evaluate(() => {
+    const L = [...document.querySelectorAll('.g-tech tr.g-tq-r')];
+    const r = L.find(x => /Back Kick/.test(x.textContent));
+    return { n: L.length, bk: r && r.textContent.replace(/\s+/g, ' '), roll: !!(r && r.querySelector('[data-wroll]')) };
+  });
+  ok('группа раскрыта: строки с уровнем и штрафом', rows.n > 10 && rows.bk && /Каратэ −4/.test(rows.bk) && rows.roll, rows.bk);
+  const pv = await p.evaluate(() => {
+    const r = [...document.querySelectorAll('.g-tech tr.g-tq-r')].find(x => /Pole-Vault Kick/.test(x.textContent));
+    const b = r && r.querySelector('.g-tqbuy');
+    return r && { miss: (r.querySelector('.g-tq-miss') || {}).textContent, dis: b && b.disabled, lab: b && b.getAttribute('aria-label') };
+  });
+  ok(
+    'в листе: «для очков нужно: …», кнопка выключена',
+    pv && /нужно/.test(pv.miss || '') && pv.dis && /нельзя/.test(pv.lab),
+    JSON.stringify(pv)
+  );
+  // бросок доступной техники
+  const rl = await p.evaluate(async () => {
+    const r = [...document.querySelectorAll('.g-tech tr.g-tq-r')].find(x => /Back Kick/.test(x.textContent));
+    const sp = JSON.parse(r.querySelector('[data-wroll]').dataset.wroll);
+    return sp;
+  });
+  ok('бросок доступной техники — под ее уровень', rl.target === calc.bk.lvl && rl.tech, rl.target);
+  if (SHOTS) {
+    require('fs').mkdirSync(OUT, { recursive: true });
+    const el = await p.$('.g-tech');
+    await el.scrollIntoViewIfNeeded();
+    await el.screenshot({ path: path.join(OUT, 'tqa-sheet-1440.png') });
+  }
+  // «Вложить очки»: и в игре, и в режиме правки
+  const buy = await p.evaluate(() => {
+    const r = [...document.querySelectorAll('.g-tech tr.g-tq-r')].find(x => /Back Kick/.test(x.textContent));
+    const b = r && r.querySelector('[data-gtqbuy]');
+    if (!b) return { b: false };
+    const lab = b.getAttribute('aria-label');
+    b.click();
+    return { b: true, lab };
+  });
+  await W(900);
+  const after = await p.evaluate(async () => {
+    const c = VTT.state.char.data,
+      t = c.skills.filter(s => s.tech);
+    const own = [...document.querySelectorAll('.g-tech tbody:not(.g-tq) tr')].map(x => x.textContent.replace(/\s+/g, ' '));
+    const auto = [...document.querySelectorAll('.g-tech tr.g-tq-r')].some(x => /Back Kick/.test(x.textContent));
+    return { t: t.map(s => s.name + ':' + s.points + ':' + (s.default || {}).name), own, auto };
+  });
+  ok('«Вложить очки» (значок с подписью aria-label)', buy.b && /Вложить очки/.test(buy.lab || ''), JSON.stringify(buy));
+  ok(
+    'купленная: в персонаже 2 очка (трудная), доступной больше нет, строка вверху',
+    after.t.length === 1 && /Back Kick:2:Karate/.test(after.t[0]) && !after.auto && after.own.some(x => /Back Kick/.test(x)),
+    JSON.stringify(after)
+  );
+  const lv2 = await p.evaluate(() => {
+    const c = VTT.state.char.data,
+      t = c.skills.find(s => s.tech);
+    return t ? GURPS4.skillLevel(c, t, GURPS4.calc(c)).lvl : null;
+  });
+  ok('уровень купленной — Каратэ −3 (2 очка), не выше Каратэ', lv2 === calc.kar - 3, lv2);
+  // ---------- окно подтверждения броска ----------
+  await p.evaluate(() => (VTT.ROLL_CONFIRM = true));
+  const atkBtn = await p.$('.g-ws [data-wroll]');
+  ok('кнопка атаки Палашом на листе', !!atkBtn);
+  if (atkBtn) {
+    await atkBtn.scrollIntoViewIfNeeded();
+    await atkBtn.click();
+    await W(500);
+    const w = await p.evaluate(() => {
+      const s = document.querySelector('#rcWin #rcTech');
+      return s && { opts: [...s.options].map(o => o.textContent), tot: document.querySelector('#rcTot').textContent };
+    });
+    ok(
+      'в окне броска — список «Техника», по умолчанию «Без техники»',
+      w && w.opts[0] === 'Без техники' && w.opts.length > 1,
+      w && w.opts.join(' | ')
+    );
+    const pick = await p.evaluate(async () => {
+      const s = document.querySelector('#rcTech');
+      const i = [...s.options].findIndex((o, k) => k > 0 && /\(−\d+\)/.test(o.textContent));
+      s.selectedIndex = i > 0 ? i : 1;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 50));
+      return { o: s.options[s.selectedIndex].textContent, tot: document.querySelector('#rcTot').textContent };
+    });
+    const d = Number((pick.o.match(/\(([−+]\d+|±0)\)/) || [])[1].replace('−', '-').replace('±', '')) || 0;
+    ok('выбор техники меняет итог', Number(pick.tot) === Number(w.tot) + d, `${w.tot} → ${pick.tot} (${pick.o})`);
+    if (SHOTS) await (await p.$('#rcWin')).screenshot({ path: path.join(OUT, 'tqa-roll-1440.png') });
+    await p.click('#rcGo');
+    await W(700);
+    const m = await p.evaluate(async () => {
+      const { Chat } = await import('./chat.js');
+      const m = Chat.msgs.filter(x => x.kind === 'roll').at(-1),
+        li = m && document.querySelector(`[data-chmsg="${m.id}"]`);
+      return { title: m && (m.title || m.label || ''), txt: (li && li.textContent) || JSON.stringify(m).slice(0, 600) };
+    });
+    const tn = pick.o.split(':')[0];
+    ok('в чате — название техники и поправка', m.txt.includes(tn) && /техника/.test(m.txt), m.txt.replace(/\s+/g, ' '));
+  }
+  // бросок навыка: техники Каратэ (навыки могут быть на другой вкладке листа)
+  for (const t of tabs) {
+    if (await p.$('.g-skt tr[data-grec^="s|"]')) break;
+    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await W(300);
+  }
+  const skBtn = await p.evaluate(() => {
+    const r = [...document.querySelectorAll('tr[data-grec^="s|"]')].find(
+      x => !x.closest('.g-tech') && /Karate|Каратэ/.test(x.textContent) && x.querySelector('.g-skl [data-wroll]')
+    );
+    if (!r) return false;
+    r.querySelector('.g-skl [data-wroll]').click();
+    return true;
+  });
+  await W(500);
+  const sw = await p.evaluate(() => {
+    const s = document.querySelector('#rcWin #rcTech');
+    return s ? [...s.options].map(o => o.textContent) : null;
+  });
+  ok(
+    'бросок навыка Каратэ — техники Каратэ (и купленная)',
+    skBtn && sw && sw.some(x => /Back Kick|Удар ногой назад/.test(x)) && sw.length > 5,
+    sw && sw.length
+  );
+  await p.keyboard.press('Escape');
+  await W(300);
+  // ---------- 390 ----------
+  if (SHOTS) {
+    await p.setViewportSize({ width: 390, height: 844 });
+    await W(900);
+    for (const t of tabs) {
+      if (await p.$('.g-tech')) break;
+      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      await W(300);
+    }
+    const el = await p.$('.g-tech');
+    if (el) {
+      await el.scrollIntoViewIfNeeded();
+      await el.screenshot({ path: path.join(OUT, 'tqa-sheet-390.png') });
+    }
+    for (const t of tabs) {
+      if (await p.$('.g-skt tr[data-grec^="s|"]')) break;
+      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      await W(300);
+    }
+    const ab = await p.evaluateHandle(() =>
+      [...document.querySelectorAll('.g-skt tr[data-grec^="s|"]')]
+        .find(x => /Каратэ/.test(x.textContent))
+        .querySelector('.g-skl [data-wroll]')
+    );
+    if (ab) {
+      await ab.scrollIntoViewIfNeeded();
+      await ab.click();
+      await W(500);
+      const wb = await p.$('#rcWin');
+      const bx = wb && (await wb.boundingBox());
+      ok('390: окно броска в пределах экрана', bx && bx.x >= 0 && bx.x + bx.width <= 391, JSON.stringify(bx));
+      if (wb) await wb.screenshot({ path: path.join(OUT, 'tqa-roll-390.png') });
+      await p.keyboard.press('Escape');
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+  }
+  await p.evaluate(() => (VTT.ROLL_CONFIRM = false));
+  // ---------- стол: панель «Цель и атака» ----------
+  const tb = await p.evaluate(async () => {
+    const { TechAuto } = await import('./gurps-tech-auto.js');
+    const c = VTT.state.char,
+      S = VTT.Sys.now(c.system),
+      L = GURPS4.strikeList(S, c.data),
+      T = TechAuto.forSkill(S, c.data, 'Karate');
+    return { kar: T.map(x => x.key), own: T.filter(x => x.own).length, L: L.length };
+  });
+  ok(
+    'стол: техники навыка атаки для панели (купленная первой среди своих)',
+    tb.kar.length > 5 && tb.own === 1,
+    JSON.stringify(tb).slice(0, 200)
+  );
+  ok('ошибок страницы нет', !errs.length, errs.join(' | '));
+  console.log(`${n - bad}/${n}`);
+  await b.close();
+  process.exit(bad ? 1 : 0);
+})();
