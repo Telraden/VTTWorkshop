@@ -230,12 +230,15 @@ const ok = (name, cond, info = '') => {
   await check('сцена добавлена в другом месте: стол ее видит, своя не тронута', false);
   // 5б) другое окно (второе окно ведущего, правка из сети при закрытом столе) дописало сцену прямо на диск, пока стол
   // открыт здесь: следующее сохранение стола не должно выкинуть ее из оглавления
+  // у каждой кампании свое хранилище (table-store.js): другое окно пишет в хранилище кампании
   await p.evaluate(async () => {
-    const ix = await api.kvGet('table', null),
+    const R = await api.kvGet('tables', null),
+      K = 'table-c-' + (R.camp || 'none'),
+      ix = await api.kvGet(K, null),
       sc = {
         id: 'other1',
         name: 'Сцена из другого окна',
-        camp: ix.camp,
+        camp: R.camp,
         w: 700,
         h: 700,
         tokens: [],
@@ -244,8 +247,8 @@ const ok = (name, cond, info = '') => {
         drawings: [],
         grid: { size: 70, type: 'square' },
       };
-    await api.kvSet('table-other1', sc);
-    await api.kvSet('table', { ...ix, parts: [...ix.parts, 'other1'] });
+    await api.kvSet(K + '-other1', sc);
+    await api.kvSet(K, { ...ix, parts: [...ix.parts, 'other1'] });
   });
   expectEdit(await lastEdit());
   await W(1200);
@@ -290,7 +293,10 @@ const ok = (name, cond, info = '') => {
   const tw = Object.entries(io.by).filter(([k]) => /^w:store-table/.test(k));
   ok(
     'правка токена: одна запись сцены, оглавление и другие сцены не переписаны',
-    tw.length === 1 && tw[0][1] === 1 && tw[0][0] !== 'w:store-table.json',
+    tw.length === 1 &&
+      tw[0][1] === 1 &&
+      /^w:store-table-c-[^.]+-[^.]+\.json$/.test(tw[0][0]) &&
+      !/^w:store-table-c-[^-.]+\.json$/.test(tw[0][0]),
     JSON.stringify(io.by)
   );
   await p.evaluate(() => VTT.Table.kit.save(true));

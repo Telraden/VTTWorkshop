@@ -1130,3 +1130,41 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .lw-top > .f:not(.grow) { flex: 0 1 200px; }
 .lw-top input { width: 100%; }
 .lw-b code, .lr-ed ~ p.muted code { font: inherit; padding: 0 3px; border-radius: 4px; background: var(--c-panel-2, rgba(255, 255, 255, .06)); }
+
+/* «Взять из другой кампании» (table-copy.js): список сцен с превью карты */
+.tcp .mdl-b {
+  width: min(34rem, 94vw);
+}
+.tcp-list {
+  display: grid;
+  gap: 0.35rem;
+  max-height: min(50vh, 26rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0.5rem 0;
+}
+.tcp-row {
+  display: grid;
+  grid-template-columns: 4rem auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tcp-row:focus-within {
+  outline: 2px solid var(--c-turquoise);
+}
+.tcp-row small {
+  display: block;
+  color: var(--c-text-3);
+}
+.tcp-th {
+  width: 4rem;
+  height: 2.6rem;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--c-panel-2);
+  display: block;
+}

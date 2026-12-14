@@ -75,7 +75,9 @@ function makePanels(T) {
     }${Dir.html('scenes', {
       items: TS.store.scenes.filter(inCampScene).map(card),
       create: `<button type="button" class="btn sm" data-tsnew="1">${icon('plus')}Сцена</button>`,
-      extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt) со стенами, дверями и светом. Окна станут дверями">${icon('u-map-import-uvtt')}UVTT</button>`,
+      extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt) со стенами, дверями и светом. Окна станут дверями">${icon('u-map-import-uvtt')}UVTT</button>${
+        TS.netp || TS.player ? '' : `<button type="button" class="btn ghost sm" data-tscopy="1">${icon('copy')}Взять из другой кампании</button>`
+      }`,
       q: ui.scQ || '',
       ph: 'Найти сцену',
       empty: 'Сцен нет',

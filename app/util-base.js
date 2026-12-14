@@ -986,12 +986,15 @@ const PSEEN = new WeakMap(),
   };
 const Parts = {
   seenOf,
+  // ключи с подменой хранения: Parts.virt[key] = { load(), save(obj) } (стол — table-store.js, свое хранилище у кампании)
+  virt: {},
   async load(key, list) {
     // последнее сохранение не прошло (сбой записи): на диске старое — отдается то, что в памяти, иначе возврат на стол
     // молча откатил бы карту и токены (0.046a: ошибка kv:set с большой картой). Запишется при следующем сохранении
     if (Parts.bad[key] && Parts.last[key]) return Parts.last[key];
     // запись этого ключа еще идет — читать после нее, иначе прочитали бы прежнее
     if (Parts.chain[key]) await Parts.chain[key].catch(() => {});
+    if (Parts.virt[key]) return Parts.virt[key].load();
     const ix = await api.kvGet(key, null);
     if (!ix) return null;
     if (!Array.isArray(ix.parts)) return ix;
@@ -1036,6 +1039,7 @@ const Parts = {
     return (Parts.chain[key] = (Parts.chain[key] || Promise.resolve()).then(run, run));
   },
   async saveNow(key, list, obj) {
+    if (Parts.virt[key]) return Parts.virt[key].save(obj);
     const seen = seenOf(obj),
       items = obj[list] || [],
       ids = new Set(items.map(x => x.id)),

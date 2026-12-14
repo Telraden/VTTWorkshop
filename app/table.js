@@ -42,6 +42,7 @@ import { Net } from './data-io.js';
 import { Terrain } from './terrain.js';
 import { makeTerrainTool } from './terrain-table.js';
 import { gurpsy } from './sys-ui.js';
+import { TableStore } from './table-store.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Table: () => Table });
 // Стол (VTT): сцены с картой и сеткой, токены, линейка, стены и двери, свет, зрение и туман войны, бой и инициатива, окно для игроков.
@@ -1251,7 +1252,8 @@ const Table = (() => {
   // ---------- открыть стол ----------
   const useCamp = id => {
     const was = JSON.stringify([TS.store.camp || '', TS.store.active || '', TS.store.scenes.length]);
-    TS.store.camp = id || '';
+    // у каждой кампании свои последняя сцена, «Занавес» и сцена игроков (table-store.js)
+    TableStore.switchCamp(TS.store, id);
     let s = TS.store.scenes.find(x => x.id === TS.store.active && inCampScene(x)) || TS.store.scenes.find(inCampScene);
     if (!s) {
       s = blankScene('Первая сцена', TS.store.camp);
@@ -1309,7 +1311,7 @@ const Table = (() => {
     TS.tvList = null;
     TS.tvDate = '';
     if (typeof G$.Lore !== 'undefined') await G$.Lore.ensure();
-    if (TS.store.camp && !G$.Lore.book(TS.store.camp)) TS.store.camp = '';
+    if (TS.store.camp && !G$.Lore.book(TS.store.camp)) TableStore.switchCamp(TS.store, '');
     if (camp !== undefined) useCamp(camp);
     else if (!inCampScene(TS.sc)) useCamp(TS.store.camp);
   }
