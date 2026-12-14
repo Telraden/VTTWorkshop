@@ -237,7 +237,7 @@ const { chromium } = require('playwright');
     await api.charSave(state.char);
   });
   await p.click('#goHome');
-  await p.click('[data-mnuhsec="table"]');
+  await p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]'));
   await p.waitForTimeout(900);
   ok('Стол открылся', await p.$('.tb-cv'));
   await p.click('[data-tui="left"]');

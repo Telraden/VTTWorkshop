@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
       }, nm);
     }
     await step('home', () => p.click('#goHome'));
-    await step('table', () => p.click('[data-mnuhsec="table"]'));
+    await step('table', () => p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]')));
     await p.waitForTimeout(900);
     if (sys === 'pf2e') {
       await step('scenes', () => p.click('[data-ttab="scenes"]'));

@@ -24,7 +24,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
   await p.waitForTimeout(1500);
   try {
     // ---------- окно «Звук» с кнопки стола ----------
-    await p.click('[data-mnuhsec="table"]');
+    await p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]'));
     await p.waitForTimeout(900);
     // 0.037: звук — вкладка «Музыка» боковой панели, оттуда — все настройки
     await p.click('[data-ttab="music"]');
@@ -158,7 +158,11 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     // 14.12.2026: панели и карточки экрана подробно проверяет gms2.js; здесь — звук из карточки панели «Звук»
     const kinds = () => p.$$eval('#gmscreen .gms-card', L => L.map(x => x.dataset.kind));
     ok('Ctrl+G открывает экран ведущего', await p.isVisible('#gmscreen'));
-    ok('по умолчанию панель «Сессия»: заметки сессии, личные, генератор', (await kinds()).join() === 'snote,own,gen', (await kinds()).join());
+    ok(
+      'по умолчанию панель «Сессия»: заметки сессии, личные, генератор',
+      (await kinds()).join() === 'snote,own,gen',
+      (await kinds()).join()
+    );
     await p.click('#gmscreen [data-gtab="sound"]');
     await p.waitForTimeout(300);
     await p.click('#gmscreen [data-kind="sound"] [data-sk="fx"]');

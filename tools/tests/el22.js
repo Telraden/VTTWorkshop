@@ -18,7 +18,7 @@ const { elLaunch } = require('./el-launch');
     }
   };
   console.log('electron', await app.evaluate(() => process.versions.electron));
-  await step('table', () => p.click('[data-mnuhsec="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]')));
   await p.waitForTimeout(1500);
   console.log('scenes', await p.evaluate(() => Table._dbg().sc.name));
   await step('left', () => p.click('[data-tui="left"]'));

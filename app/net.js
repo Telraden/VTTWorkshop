@@ -129,7 +129,8 @@ function hostHtml() {
       <div class="f"><span>Твой цвет — подпись в чате, метки на карте. Выбери любой в палитре</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
       <details class="net-more"><summary>Порт</summary><label class="f">Порт<input data-netf="port" type="number" min="1024" max="65535" value="${esc(P.port || 30777)}"></label>\
       <p class="muted small">Обычно менять не нужно. Для прямого подключения через интернет этот порт пробрасывают на роутере.</p></details>
-      <div class="row gap"><button type="button" class="btn" data-net="host"${busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button></div></section>`;
+      <div class="row gap"><button type="button" class="btn" data-net="host"${busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button>\
+      <button type="button" class="btn ghost" data-net="prep" title="Открыть стол выбранной кампании без игроков и без сервера: расставить сцены, токены и заметки до игры">Подготовка</button></div></section>`;
   const t = H.tunnel,
     camp = H.campId && camps().find(b => b.id === H.campId),
     def = (H.perms && H.perms.def) || {},
@@ -678,6 +679,11 @@ async function onClick(e) {
       return;
     }
     if (ds.net === 'table') return G$.go('table', st.host.campId ? { tableCamp: st.host.campId } : {});
+    // «Подготовка» (prep.js): стол кампании из списка выше, сервер не запускается
+    if (ds.net === 'prep') {
+      const s = document.querySelector('[data-netf="campId"]');
+      return G$.Prep && G$.Prep.start(s ? s.value : '');
+    }
     if (ds.net === 'join') {
       remember({ url: val('url'), name: val('name'), color: colVal('color') });
       if (!val('name').trim()) return toast('Напиши свое имя — его увидит ведущий', 'bad');

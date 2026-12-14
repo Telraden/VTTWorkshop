@@ -21,11 +21,11 @@ import { Chars } from './data-io.js';
 const SECS = [
   ['hero', 'Персонаж', 'character'],
   ['roster', 'Персонажи', 'u-characters'],
-  ['table', 'Стол', 'u-table'],
+  // «Играть» = прежние «Стол» и «Сеть» (решение автора 14.12.2026): подразделы стола, потом сетевой игры
+  ['play', 'Играть', 'u-table'],
   ['world', 'Мир', 'u-lore'],
   ['comp', 'Компендиум', 'u-compendium'],
   ['tools', 'Инструменты', 'u-builder-item'],
-  ['net', 'Сеть', 'u-party'],
 ];
 // «Старый интерфейс» в «Удобствах»: меню выключено, главная прежняя (home.js)
 const oldUi = () => !!Qol.get('oldUi');
@@ -295,9 +295,10 @@ function subsOf(sec) {
       },
     ].filter(Boolean);
   }
-  if (sec === 'table') {
-    return [
-      { k: 'open', n: 'Открыть стол', d: 'Стол в том виде, в каком ты его оставил.', go2: 'table', run: () => go('table') },
+  if (sec === 'play') {
+    const part = k => () => go('net', { netPart: k });
+    const tbl = [
+      { k: 'open', n: 'Стол', d: 'Стол в том виде, в каком ты его оставил.', go2: 'table', run: () => go('table') },
       !P && { k: 'scenes', n: 'Сцены', d: 'Список сцен, что видят игроки, настройки сцены.', run: () => tableTab('scenes') },
       { k: 'combat', n: 'Бой', d: 'Очередь хода и инициатива.', run: () => tableTab('combat') },
       { k: 'actors', n: 'Персонажи', d: 'Окно персонажа; персонажа можно перетащить на карту.', run: () => tableTab('actors') },
@@ -309,6 +310,20 @@ function subsOf(sec) {
       },
       { k: 'music', n: 'Музыка', d: P ? 'Громкость музыки ведущего.' : 'Плейлисты и громкость.', run: () => tableTab('music') },
     ].filter(Boolean);
+    // сетевая игра: каждый подраздел открывает свою часть экрана (state.netPart, net.js)
+    if (P) return [...tbl, { k: 'conn', n: 'Подключение', d: 'Подключиться к ведущему или отключиться.', run: part('') }];
+    return [
+      ...tbl,
+      { k: 'host', n: 'Провести игру', d: 'Открыть игру для игроков: пароль, кампания, туннель.', run: part('host') },
+      {
+        k: 'prep',
+        n: 'Подготовка',
+        d: 'Стол кампании без игроков и без сервера: сцены, токены, заметки до игры.',
+        run: () => G$.Prep && G$.Prep.pick(),
+      },
+      { k: 'join', n: 'Подключиться', d: 'Подключиться к игре другого ведущего.', run: part('join') },
+      { k: 'players', n: 'Игроки', d: 'Кто за столом и что им открыто.', run: part('players') },
+    ];
   }
   if (sec === 'world') {
     const cat = (k, n, d) => ({ k, n, d, run: () => worldCat(k === 'beast' ? 'Существа' : n) });
@@ -418,21 +433,6 @@ function subsOf(sec) {
       // «Системы и пакеты» — в настройках (решение автора 14.12.2026): группа «Системы и пакеты» в settings-ui.js
     ];
   }
-  if (sec === 'net') {
-    // каждый подраздел открывает только свою часть экрана сетевой игры (state.netPart, net.js), без общей страницы
-    const part = k => () => go('net', { netPart: k });
-    if (P) return [{ k: 'conn', n: 'Подключение', d: 'Подключиться к ведущему или отключиться.', run: part('') }];
-    return [
-      {
-        k: 'host',
-        n: 'Провести игру',
-        d: 'Открыть игру для игроков: пароль, кампания, туннель.',
-        run: part('host'),
-      },
-      { k: 'join', n: 'Подключиться', d: 'Подключиться к игре другого ведущего.', run: part('join') },
-      { k: 'players', n: 'Игроки', d: 'Кто за столом и что им открыто.', run: part('players') },
-    ];
-  }
   return [];
 }
 // раздел недоступен — пояснение; «Персонаж» доступен всегда: без открытого листа он откроет последнего персонажа (heroPick)
@@ -444,10 +444,10 @@ function hereOf() {
   if (v === 'char') return ['hero', s.tab === 'sheet' && curChar() && curChar().view === 'witcher' ? 'inv' : s.tab];
   if (v === 'home' && homeSec !== 'roster') return [homeSec, ''];
   if (v === 'home') return ['roster', G$.homeState.camp === '-' ? '-' : G$.homeState.camp ? 'c:' + G$.homeState.camp : 'all'];
-  if (v === 'table') return ['table', 'open'];
+  if (v === 'table') return ['play', 'open'];
   if (v === 'lore') return ['world', 'lib'];
   if (v === 'chron') return ['world', 'chron'];
-  if (v === 'net') return ['net', s.netPart || (isPlayer() ? 'conn' : '')];
+  if (v === 'net') return ['play', s.netPart || (isPlayer() ? 'conn' : 'host')];
   if (v === 'about' || v === 'systems') return ['comp', ''];
   const T = { maps: 'maps', tokens: 'tokens', gurps: 'gurps', mass: 'mass', builder: 'blank' };
   if (T[v]) return ['tools', T[v]];
@@ -836,13 +836,13 @@ function tilesHtml(sec) {
 // у разделов со своими экранами (Персонаж, Стол, Мир, Сеть) плиток-посредников нет: щелчок сразу открывает первый
 // подраздел, дальше подразделы переключаются в меню (Tab) или во второй строке полосы (решение автора 13.12.2026).
 // Плитки остаются у «Компендиума» и «Инструментов»: их подразделы — отдельные окна и инструменты без общего экрана
-const DIRECT = ['hero', 'table', 'world', 'net'];
+// «Играть» — плитки выбора (стол, подготовка, сетевая игра): решение автора 14.12.2026
+const DIRECT = ['hero', 'world'];
 function homeShow(sec, focus) {
   if (secOff(sec)) {
     toast(secOff(sec));
     return;
   }
-  if (sec === 'net') return void go('net', { netPart: '' });
   if (DIRECT.includes(sec)) {
     const L = subsOf(sec);
     if (L[0]) return void runSub(sec, L[0].k);
@@ -889,7 +889,7 @@ const barOn = () => !oldUi() && Qol.get('uiMode') !== 'tab';
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
 const BN = [
   ['hero', 'Персонаж', 'character'],
-  ['table', 'Стол', 'u-table'],
+  ['play', 'Играть', 'u-table'],
   ['world', 'Мир', 'u-lore'],
   ['comp', 'Компендиум', 'u-compendium'],
 ];
@@ -1087,11 +1087,8 @@ async function barGo(sec) {
     const id = await heroPick();
     return id && go('char', { charId: id, tab: 'sheet' });
   }
-  if (sec === 'table') return go('table');
   if (sec === 'world') return go('lore');
-  // «Сеть» — весь экран сетевой игры (обе панели: «Провести игру» и «Подключиться»), части — подразделами и вкладками на экране
-  if (sec === 'net') return go('net', { netPart: '' });
-  // «Персонажи», «Компендиум», «Инструменты» — главная с этим разделом
+  // «Персонажи», «Играть», «Компендиум», «Инструменты» — главная с этим разделом (у «Играть» — плитки выбора)
   if (st().view === 'home') return homeShow(sec);
   homeSec = sec;
   keepSec();

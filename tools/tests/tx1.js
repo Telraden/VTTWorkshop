@@ -67,7 +67,7 @@ const { chromium } = require('playwright');
   await p.evaluate(c => {
     state.tableCamp = c;
   }, camp);
-  await step('table', () => p.click('[data-mnuhsec="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]')));
   await p.waitForTimeout(900);
   if (await p.$('[data-tcamp]')) await step('camp', () => p.selectOption('[data-tcamp]', camp).catch(() => {}));
   await step('left', () => p.click('[data-tui="left"]'));

@@ -49,7 +49,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
   // ---------- главная ----------
   const hs = await p.$$eval('.mnu-h .mnu-hsec', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
-  ok('главная: 7 разделов', hs.join(',') === 'Персонаж,Персонажи,Стол,Мир,Компендиум,Инструменты,Сеть', hs.join(','));
+  ok(
+    'главная: 6 разделов («Играть» вместо «Стол» и «Сеть»)',
+    hs.join(',') === 'Персонаж,Персонажи,Играть,Мир,Компендиум,Инструменты',
+    hs.join(',')
+  );
   ok('выбран раздел «Персонажи»', await p.$('.mnu-hsec.on[data-mnuhsec="roster"]'));
   ok('«Персонаж» не приглушен и без открытого листа', !(await p.$('.mnu-hsec.off[data-mnuhsec="hero"]')));
   ok('под разделами вкладки кампаний как подразделы', await p.$('#hRoster > #ctabs.mnu-subs'));
@@ -78,8 +82,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   );
   await p.keyboard.press('ArrowRight');
   ok(
-    'стрелка → на строке разделов главной: фокус на «Сети», раздел не открыт',
-    (await p.evaluate(() => document.activeElement.dataset.mnuhsec)) === 'net' && (await view()) === 'home'
+    'стрелка → на строке разделов главной: по кругу на «Персонаж», раздел не открыт',
+    (await p.evaluate(() => document.activeElement.dataset.mnuhsec)) === 'hero' && (await view()) === 'home'
   );
   await p.click('[data-mnuhsec="tools"]');
   await p.click('#mmhPane [data-go2="maps"]');
@@ -93,9 +97,58 @@ fs.mkdirSync(SHOTS, { recursive: true });
   );
 
   // ---------- разделы со своими экранами — сразу экран, без плиток ----------
-  await p.click('[data-mnuhsec="table"]');
+  await p.click('[data-mnuhsec="play"]');
+  await p.waitForTimeout(300);
+  const playT = await p.$$eval('#mmhPane .mnu-tile b', l => l.map(x => x.firstChild.textContent.trim()));
+  ok(
+    'главная: «Играть» — плитки выбора: стол, его части, сетевая игра и «Подготовка»',
+    (await view()) === 'home' && playT.join(',') === 'Стол,Сцены,Бой,Персонажи,Журналы,Музыка,Провести игру,Подготовка,Подключиться,Игроки',
+    playT.join(',')
+  );
+  await p.click('#mmhPane [data-go2="table"]');
   await p.waitForTimeout(1200);
-  ok('главная: «Стол» сразу открывает стол', (await view()) === 'table');
+  ok('главная: плитка «Стол» открывает стол', (await view()) === 'table');
+  ok('шапка стола: название кампании', /Стол.*(Без кампании|\S)/.test(await p.textContent('#crumbs')), await p.textContent('#crumbs'));
+  // «Подготовка»: стол кампании без сервера, Prep.on(), событие prep-camp
+  await p.evaluate(async () => {
+    await VTT.Lore.ensure();
+    if (!VTT.Lore.books().some(b => b.name === 'Подготовка-тест')) VTT.Lore.newCampaign('Подготовка-тест');
+    await VTT.Lore.flush();
+    window._prepEv = null;
+    document.addEventListener('prep-camp', e => (window._prepEv = e.detail), { once: true });
+    api.netHostStart = async () => {
+      window._hostStarted = 1;
+      return {};
+    };
+  });
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForSelector('.mnu-h');
+  await p.click('[data-mnuhsec="play"]');
+  await p.click('#mmhPane [data-mnusub="play|prep"]');
+  await p.waitForTimeout(500);
+  if (await p.$('.prep-pick')) await p.click('.prep-pick [data-prep]:not([data-prep="-"]):not([data-prep="no"])');
+  await p.waitForTimeout(1500);
+  const prep = await p.evaluate(() => ({
+    v: VTT.state.view,
+    on: VTT.Prep.on(),
+    camp: VTT.Prep.camp(),
+    ev: window._prepEv,
+    host: !!window._hostStarted,
+    store: VTT.Table.now().store.camp,
+    crumbs: document.getElementById('crumbs').textContent,
+  }));
+  ok(
+    '«Подготовка»: стол кампании, сервер не запущен, Prep.on() и событие prep-camp, в шапке — кампания и «Подготовка»',
+    prep.v === 'table' &&
+      prep.on &&
+      prep.camp &&
+      prep.camp === prep.store &&
+      prep.ev &&
+      prep.ev.camp === prep.camp &&
+      !prep.host &&
+      /Подготовка/.test(prep.crumbs),
+    JSON.stringify(prep)
+  );
   await p.evaluate(() => VTT.go('home'));
   await p.waitForSelector('.mnu-h');
   await p.click('[data-mnuhsec="world"]');
@@ -113,28 +166,27 @@ fs.mkdirSync(SHOTS, { recursive: true });
       vis: [...document.querySelectorAll('.net > .net-card')].filter(x => x.offsetParent).map(x => x.dataset.netpart),
       help: !!(document.querySelector('.net-help') || {}).offsetParent,
     }));
-  await p.evaluate(() => VTT.go('home'));
-  await p.waitForSelector('.mnu-h');
-  await p.click('[data-mnuhsec="net"]');
+  await p.evaluate(() => VTT.go('net', { netPart: '' }));
   await p.waitForTimeout(900);
+  ok('после «Подготовки» ушли со стола — Prep.on() выключен', !(await p.evaluate(() => VTT.Prep.on())));
   let np = await netPart();
   ok(
-    'главная: «Сеть» открывает весь экран: «Провести игру», «Подключиться» и «Как это работает»',
+    'экран сети целиком: «Провести игру», «Подключиться» и «Как это работает»',
     (await view()) === 'net' && !np.data && np.vis.join(',') === 'host,join' && np.help,
     JSON.stringify(np)
   );
   await blur();
   await p.keyboard.press('Tab');
   await p.waitForSelector('#mainMenu');
-  ok('меню на экране сети: выбран подраздел «Провести игру»', await p.$('.mnu-sub.on[data-mnusub="net|host"]'));
-  await p.click('[data-mnusub="net|join"]');
+  ok('меню на экране сети: выбран подраздел «Провести игру»', await p.$('.mnu-sub.on[data-mnusub="play|host"]'));
+  await p.click('[data-mnusub="play|join"]');
   await p.waitForTimeout(700);
   np = await netPart();
   ok('Сеть → Подключиться: только панель игрока', np.data === 'join' && np.vis.join(',') === 'join' && np.help, JSON.stringify(np));
   await blur();
   await p.keyboard.press('Tab');
   await p.waitForSelector('#mainMenu');
-  await p.click('[data-mnusub="net|players"]');
+  await p.click('[data-mnusub="play|players"]');
   await p.waitForTimeout(700);
   np = await netPart();
   ok(
@@ -220,8 +272,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await blur();
   await p.keyboard.press('Tab');
   await p.waitForSelector('#mainMenu');
-  await p.click('[data-mnusec="table"]');
-  await p.click('[data-mnusub="table|combat"]');
+  await p.click('[data-mnusec="play"]');
+  await p.click('[data-mnusub="play|combat"]');
   await p.waitForTimeout(1500);
   ok('Стол → Бой: стол с открытой вкладкой «Бой»', (await view()) === 'table' && (await p.$('[data-ttab="combat"].on')));
   // мир → места (книга кампании; без книг меню открывает библиотеку лора)
@@ -361,7 +413,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.evaluate(() => VTT.go('char', { charId: 'mnu-1', tab: 'sheet' }));
   await p.waitForTimeout(1200);
   const bs = await p.$$eval('#mnuBar .mnu-bsec', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
-  ok('полоса: 7 разделов в шапке', bs.join(',') === 'Персонаж,Персонажи,Стол,Мир,Компендиум,Инструменты,Сеть', bs.join(','));
+  ok('полоса: 6 разделов в шапке', bs.join(',') === 'Персонаж,Персонажи,Играть,Мир,Компендиум,Инструменты', bs.join(','));
   ok('полоса: кнопки «Меню» и пути нет', !(await p.isVisible('#menuBtn')) && !(await p.isVisible('#crumbs')));
   ok('полоса: на листе выбран «Персонаж»', await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="hero"][aria-current="page"]'));
   const bsub = await p.$$eval('.mnu-bsubs .mnu-bsub', l => l.map(x => x.firstChild.textContent));
@@ -400,10 +452,13 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForSelector('#mainMenu', { timeout: 3000 }).catch(() => null);
   ok('полоса: меню по Tab работает', await menu());
   await p.keyboard.press('Escape');
-  await p.click('#mnuBar [data-mnuhsec="table"]');
+  await p.click('#mnuBar [data-mnuhsec="play"]');
+  await p.waitForTimeout(1000);
+  ok('полоса: «Играть» — главная с плитками выбора', (await view()) === 'home' && (await p.$('#mmhPane [data-mnusub="play|prep"]')));
+  await p.click('#mmhPane [data-go2="table"]');
   await p.waitForTimeout(1500);
-  ok('полоса: «Стол» открывает стол', (await view()) === 'table' && (await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="table"]')));
-  await p.click('.mnu-bsub[data-mnusub="table|combat"]');
+  ok('полоса: «Стол» открывает стол', (await view()) === 'table' && (await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="play"]')));
+  await p.click('.mnu-bsub[data-mnusub="play|combat"]');
   await p.waitForTimeout(700);
   ok('полоса: подраздел «Бой» открывает вкладку «Бой»', await p.$('[data-ttab="combat"].on'));
   await p.click('#mnuBar [data-mnuhsec="tools"]');
@@ -418,16 +473,16 @@ fs.mkdirSync(SHOTS, { recursive: true });
     api.netHostStart = async () => ({});
     api.netStatus = async () => ({ host: { on: false, players: [] }, client: { on: false } });
   });
-  await p.click('#mnuBar [data-mnuhsec="net"]');
+  await p.evaluate(() => VTT.go('net', { netPart: '' }));
   await p.waitForTimeout(800);
   ok(
-    'полоса: «Сеть» — весь экран (и «Провести игру», и «Подключиться»), подразделы во второй строке',
+    'полоса: экран сети целиком (и «Провести игру», и «Подключиться»), подразделы «Играть» во второй строке',
     (await view()) === 'net' &&
-      (await p.$('.mnu-bsub[data-mnusub="net|host"]')) &&
+      (await p.$('.mnu-bsub[data-mnusub="play|host"]')) &&
       (await p.isVisible('.net-card[data-netpart="host"]')) &&
       (await p.isVisible('.net-card[data-netpart="join"]'))
   );
-  await p.click('.mnu-bsub[data-mnusub="net|join"]');
+  await p.click('.mnu-bsub[data-mnusub="play|join"]');
   await p.waitForTimeout(600);
   ok('полоса: подраздел «Подключиться» — только панель игрока', await p.$('.net[data-part="join"]'));
   await p.click('#mnuBar [data-mnuhsec="roster"]');
@@ -450,9 +505,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
     const M = VTT.MainMenu,
       r = {
         player: M.isPlayer(),
-        table: M.subsOf('table').map(x => x.k),
+        table: M.subsOf('play').map(x => x.k),
         tools: M.subsOf('tools').map(x => x.k),
-        net: M.subsOf('net').map(x => x.k),
         comp: M.subsOf('comp').map(x => x.k),
       };
     N.status = was;
@@ -460,7 +514,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
   });
   ok('игрок: стол без «Сцен»', pl.player && !pl.table.includes('scenes') && pl.table.includes('combat'), JSON.stringify(pl));
   ok('игрок: инструменты — токены и пустой бланк', pl.tools.join(',') === 'tokens,blank', pl.tools.join(','));
-  ok('игрок: сеть — подключение', pl.net.join(',') === 'conn');
+  ok(
+    'игрок: «Играть» — стол и подключение, без «Провести игру» и «Подготовки»',
+    pl.table.includes('conn') && !pl.table.includes('host') && !pl.table.includes('prep'),
+    pl.table.join(',')
+  );
   ok('игрок: компендиум целиком', pl.comp.length === 5);
 
   // ---------- снимки главной и 390 ----------
@@ -552,7 +610,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       const bn = await q.$$eval('#mnuBnav .mnu-bn', l => l.map(x => x.querySelector(':scope > span:not(.i)').textContent));
       ok(
         `390 ${theme}: полоса — 5 кнопок внизу`,
-        bn.join(',') === 'Персонаж,Стол,Мир,Компендиум,Еще' && (await q.isVisible('#mnuBnav')),
+        bn.join(',') === 'Персонаж,Играть,Мир,Компендиум,Еще' && (await q.isVisible('#mnuBnav')),
         bn.join(',')
       );
       ok(
@@ -607,10 +665,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
       });
       await p.evaluate(() => VTT.go('home'));
       await p.waitForTimeout(500);
-      await p.click(mode === 'bar' && w > 700 ? '#mnuBar [data-mnuhsec="net"]' : '.mnu-h [data-mnuhsec="net"]');
+      await p.click(mode === 'bar' && w > 700 ? '#mnuBar [data-mnuhsec="play"]' : '.mnu-h [data-mnuhsec="play"]');
+      await p.waitForTimeout(500);
+      await p.click('#mmhPane [data-mnusub="play|host"]');
+      await p.waitForTimeout(500);
+      await p.click('.net-parts [data-netgo=""]');
       await p.waitForTimeout(800);
       const tag = `${w} ${mode === 'tab' ? 'Б' : 'А'}`;
-      // «Сеть» с главной (вид «А», узкий «А») или из полосы (широкий «А»)
+      // «Играть» → «Провести игру», затем вкладка «Все» на экране
       const nt = await p.evaluate(() => ({
         v: VTT.state.view,
         tabs: [...document.querySelectorAll('.net-parts [role="tab"]')].map(x => x.textContent),
@@ -646,15 +708,17 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(400);
   await p.evaluate(() => VTT.MainMenu.open());
   await p.waitForSelector('#mainMenu');
-  await p.click('#mainMenu [data-mnusec="net"]');
+  await p.click('#mainMenu [data-mnusec="play"]');
   await p.waitForTimeout(300);
-  const ns = await p.$$eval('#mainMenu .mnu-sub[data-mnusub^="net|"]', l => l.map(x => x.firstChild.textContent.trim()));
+  const ns = await p.$$eval('#mainMenu .mnu-sub[data-mnusub^="play|"]', l => l.map(x => x.firstChild.textContent.trim()));
   ok(
-    'меню: «Сеть» показывает «Провести игру», «Подключиться», «Игроки» и не уводит с экрана',
-    ns.join(',') === 'Провести игру,Подключиться,Игроки' && (await view()) === 'home' && (await p.$('#mainMenu')),
+    'меню: «Играть» показывает стол и сетевую игру и не уводит с экрана',
+    ns.join(',') === 'Стол,Сцены,Бой,Персонажи,Журналы,Музыка,Провести игру,Подготовка,Подключиться,Игроки' &&
+      (await view()) === 'home' &&
+      (await p.$('#mainMenu')),
     ns.join(',')
   );
-  await p.click('#mainMenu [data-mnusub="net|join"]');
+  await p.click('#mainMenu [data-mnusub="play|join"]');
   await p.waitForTimeout(600);
   ok(
     'меню: «Сеть» → «Подключиться» — панель подключения',

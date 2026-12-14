@@ -42,7 +42,7 @@ require('fs').mkdirSync(O, { recursive: true });
   await p.waitForTimeout(600);
   await p.screenshot({ path: O + 'tokens.png' });
   await step('home', () => p.click('#goHome'));
-  await step('table', () => p.click('[data-mnuhsec="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]')));
   await p.waitForTimeout(800);
   await step('home', () => p.click('#goHome'));
   await step('settings', () => p.click('[data-go="about"]'));

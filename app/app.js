@@ -54,6 +54,7 @@ import { Tabs } from './tabs.js';
 import { Chars } from './data-io.js';
 import { SysUi, gurpsy } from './sys-ui.js';
 import './ui-tip.js';
+import './prep.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -317,6 +318,7 @@ async function render() {
   if (state.view === 'about') return about(v);
   if (state.view === 'char') return charView(v);
   if (state.view === 'builder') return builder(v);
+  if (state.view !== 'table' && G$.Prep) G$.Prep.end();
   if (state.view === 'table') {
     setTheme(null);
     crumbs(['Стол']);
@@ -331,7 +333,7 @@ async function render() {
     state.tableCamp = undefined;
     if (tc !== undefined) lastTableCamp = tc;
     if (ns && ns.client && ns.client.on && !(ns.host && ns.host.on) && Table.openNet) return Table.openNet($('#cv'));
-    return Table.open($('#cv'), tc);
+    return Table.open($('#cv'), tc).then(r => (tableCrumbs(), r));
   }
   if (state.view === 'lore') {
     setTheme(null);
@@ -1890,6 +1892,15 @@ if (
 }
 window.VTT = G$;
 
+// шапка стола: название открытой кампании и «Подготовка» (столы у кампаний свои: сцены хранят s.camp)
+function tableCrumbs() {
+  if (state.view !== 'table' || !Table.now) return;
+  const st0 = Table.now().store || {},
+    B = st0.camp && G$.Lore && G$.Lore.book(st0.camp);
+  crumbs(['Стол', B ? B.name : 'Без кампании', ...(G$.Prep && G$.Prep.on() ? ['Подготовка'] : [])]);
+}
+// кампания сменилась на самом столе (список «Кампания» во вкладке «Сцены»)
+document.addEventListener('change', e => e.target.matches && e.target.matches('[data-tcamp]') && setTimeout(tableCrumbs, 50));
 // кнопка «Home» справа в шапке экранов — только в «Старом интерфейсе»: в новом на Home ведут логотип и меню (решение автора 14.12.2026: без дублей)
 function homeBtn() {
   return G$.Qol && G$.Qol.get('oldUi') ? '<button type="button" class="btn ghost" data-go="home">Home</button>' : '';

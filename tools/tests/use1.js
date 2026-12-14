@@ -251,7 +251,10 @@ const { chromium } = require('playwright');
   });
   await p.evaluate(() => VTT.go('home'));
   await W(500);
-  await p.click('[data-mnuhsec="table"]').catch(() => {});
+  await p
+    .click('[data-mnuhsec="play"]')
+    .then(() => p.click('#mmhPane [data-go2="table"]'))
+    .catch(() => {});
   await W(900);
   await p.click('[data-tui="left"]').catch(() => {});
   await p.click('[data-taddc] >> text=Алхимик').catch(() => {});

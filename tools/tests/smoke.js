@@ -64,8 +64,8 @@ require('fs').mkdirSync(O, { recursive: true });
       await step('home', () => p.click('#goHome'));
       await step('go ' + g, () =>
         p
-          .click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`)
-          .then(() => (g === 'lore' || g === 'table' ? null : p.click(`[data-go2="${g}"]`)))
+          .click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'play' : 'tools'}"]`)
+          .then(() => (g === 'lore' ? null : p.click(`#mmhPane [data-go2="${g}"]`)))
       );
       await shot('v_' + g);
     }

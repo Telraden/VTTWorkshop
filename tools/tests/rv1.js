@@ -66,7 +66,7 @@ const { chromium } = require('playwright');
     await api.charSave(c);
   });
   await step('home', () => p.click('#goHome'));
-  await step('table', () => p.click('[data-mnuhsec="table"]'));
+  await step('table', () => p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]')));
   await p.waitForTimeout(900);
   await step('left', () => p.click('[data-tui="left"]'));
   await step('add', () => p.click('[data-taddc] >> text=Стрелок'));
