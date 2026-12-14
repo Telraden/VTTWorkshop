@@ -516,7 +516,7 @@ const GSheet = (() => {
       V = P.view,
       part = (n, v) => `<span>${n}: <b>${v}</b></span>`;
     return HTM`<div class="fact g-pts"><b>Очки</b><span class="g-pts-m">Стартовых: <b>${P.start}</b> · Заработано: <b>${P.earned}</b> ·       Осталось: <b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b>${needPts(P)}${
-      ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1" title="Выдать заработанные очки">+ очки</button>`
+      ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1">+ очки</button>`
     }</span><small class="g-pts-d">${[
       part('Атрибуты', V.attrs),
       part('Преимущества', V.adv),
@@ -898,7 +898,7 @@ const GSheet = (() => {
         .join('')}\
         </table>\
         <div class="g-pts-x">Стартовых: <b>${p.start}</b> · Заработано: <b>${p.earned}</b>${needPts(p)}${
-          ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1" title="Выдать заработанные очки">+ очки</button>`
+          ED() ? '' : ` <button type="button" class="btn ghost sm" data-gpts="1">+ очки</button>`
         }</div>\
         </section>`;
     },
@@ -1339,10 +1339,10 @@ const GSheet = (() => {
     const cid = esc(C.id);
     return (
       (sysCap(S, 'crafts') && G$.ProfWin
-        ? `<button type="button" class="srail-shop" data-qol="profs" data-cid="${cid}" title="Профессии: рецепты, материалы и изготовление">${icon('u-alchemy')}<span>Профессии</span></button>`
+        ? `<button type="button" class="srail-shop" data-qol="profs" data-cid="${cid}">${icon('u-alchemy')}<span>Профессии</span></button>`
         : '') +
       ((D.spells || []).length
-        ? `<button type="button" class="srail-shop" data-sbook="${cid}" title="Книга заклинаний: школы закладками, значки по страницам, поиск и сотворение">${icon('u-spellbook')}<span>Книга заклинаний</span></button>`
+        ? `<button type="button" class="srail-shop" data-sbook="${cid}">${icon('u-spellbook')}<span>Книга заклинаний</span></button>`
         : '')
     );
   }

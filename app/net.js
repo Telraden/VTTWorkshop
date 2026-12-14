@@ -104,8 +104,7 @@ async function refresh() {
 }
 const copyBtn = v => `<button type="button" class="btn ghost sm" data-netcopy="${esc(v)}">${icon('copy')}Копировать</button>`;
 // приглашение одним текстом: что открыть, адрес и пароль
-const invBtn = v =>
-  `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}" title="Скопировать адрес и пароль для игроков">${icon('copy')}Приглашение</button>`;
+const invBtn = v => `<button type="button" class="btn ghost sm" data-netinv="${esc(v)}">${icon('copy')}Приглашение</button>`;
 const camps = () => (G$.Lore ? G$.Lore.books().filter(b => b.kind === 'campaign') : []);
 
 // ---------- ведущий ----------

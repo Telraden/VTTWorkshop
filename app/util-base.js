@@ -467,7 +467,7 @@ function askText(title, def = '') {
   return new Promise(res => {
     const o = h(
       HTM`<div class="mdl ask"><div class="mdl-b" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><input class="ask-in" value="${esc(def)}" aria-label="${esc(title)}"><div class="row gap ask-act">\
-        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0" title="Esc">Отмена</button><button type="button" class="btn sm" data-ask="1" title="Enter">Применить</button>\
+        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm" data-ask="1">Применить</button>\
         </div></div></div>`
     );
     const prev = document.activeElement;
@@ -524,7 +524,7 @@ function askOk(text, okText = '', opt = {}) {
   return new Promise(res => {
     const o = h(
       HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-modal="true" aria-label="Подтверждение" aria-describedby="askq${++dlgN}"><p class="ask-q" id="askq${dlgN}">${esc(text)}</p><div class="row gap ask-act">\
-        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0" title="Esc">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" title="Enter">${esc(yes)}</button>\
+        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" title="Enter">${esc(yes)}</button>\
         </div></div></div>`
     );
     const prev = document.activeElement;

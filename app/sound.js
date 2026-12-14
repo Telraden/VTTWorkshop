@@ -832,7 +832,7 @@ const Sound = (() => {
               S.lsort === 'name'
                 ? ''
                 : `<button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="-1" title="Плейлист выше" aria-label="Плейлист выше">${icon('u-arrow-up')}</button><button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="1" title="Плейлист ниже" aria-label="Плейлист ниже">${icon('u-arrow-down')}</button>`
-            }<button type="button" class="btn ghost sm" data-sk="ltrsort" data-id="${l.id}" title="Расставить дорожки по названию файла">${icon('u-sort')}Дорожки по названию</button></div>\
+            }<button type="button" class="btn ghost sm" data-sk="ltrsort" data-id="${l.id}">${icon('u-sort')}Дорожки по названию</button></div>\
             <ol class="snd-trs">${
               l.tracks
                 .map(t => {
@@ -882,7 +882,7 @@ const Sound = (() => {
             .join('')}</select></label>`
         : ''
     }<label class="f" title="Набор зацикленных дорожек (дождь, таверна), который включается вместе со сценой">Обстановка сцены${setSel('scn', (S.scn || {})[sc.id], '— не менять —')}</label>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-scmplay="1"${l ? '' : ' disabled'} title="Включить плейлист сцены сейчас">${icon('u-play')}Включить сейчас</button>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-scmplay="1"${l ? '' : ' disabled'}>${icon('u-play')}Включить сейчас</button>\
       <button type="button" class="btn ghost sm" data-ttab="music">${icon('u-music')}Плейлисты</button></div>${
         (S.lists || []).length ? '' : '<p class="small muted">Плейлистов пока нет: создай их во вкладке «Музыка».</p>'
       }</div>`;
@@ -892,7 +892,7 @@ const Sound = (() => {
       tr = l && l.tracks.find(t => t.id === mus.tid),
       f = tr && file(tr.fid);
     return HTM`<h3>${icon('u-music')} Музыка и звук</h3>${chans()}${btns()}\
-      <p><button type="button" class="btn ghost sm" data-sndopen="1" title="Все настройки звука: файлы, обстановка, эффекты, звук в бою и у сцены">${icon('settings')}Все настройки звука</button></p>\
+      <p><button type="button" class="btn ghost sm" data-sndopen="1">${icon('settings')}Все настройки звука</button></p>\
       <div class="snd-row"><input type="search" data-sv="lfind" value="${esc(lfind)}" placeholder="Найти плейлист" aria-label="Найти плейлист">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>\
       <div class="snd-row snd-opts"><select data-sv="lsort" title="Порядок плейлистов и папок" aria-label="Порядок плейлистов"><option value="">Порядок: как расставлены</option><option value="name"${S.lsort === 'name' ? ' selected' : ''}>Порядок: по названию</option></select>\
       <label class="chk small" title="Играющий плейлист виден внизу вкладки, пока листаешь список"><input type="checkbox" data-sv="lpin"${S.lpin ? ' checked' : ''}><span>Закрепить играющий внизу</span></label></div>\

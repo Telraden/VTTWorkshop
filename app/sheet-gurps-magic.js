@@ -103,7 +103,7 @@ function makeGMagic(X) {
     return HTM`<section class="blk"><h3>Заклинания</h3>${spRes ? `<div class="g-trks g-sp-res">${spFp}${spRes}</div>` : ''}${bar}${
       X.blank
         ? ''
-        : HTM`<div class="row gap g-addrow">${X.G.customBtn ? X.G.customBtn('p') : ''}<button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(X.C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>${L0.length ? HTM`<button type="button" class="btn ghost sm" data-sbook="${X.C.id}" title="Книга заклинаний: школы закладками, значки по страницам, поиск и сотворение">${icon('u-spellbook')}Книга заклинаний</button>` : ''}\
+        : HTM`<div class="row gap g-addrow">${X.G.customBtn ? X.G.customBtn('p') : ''}<button type="button" class="btn ghost sm" data-gadd="spell">${icon('plus')}Добавить заклинание</button><button type="button" class="btn ghost sm" data-gpnew="1" data-cid="${esc(X.C.id)}" title="Отдельный список заклинаний со своим ресурсом: мана, ЕУ, Сила Света…">${icon('plus')}Новый список</button>${L0.length ? HTM`<button type="button" class="btn ghost sm" data-sbook="${X.C.id}">${icon('u-spellbook')}Книга заклинаний</button>` : ''}\
           </div>`
     }\
       ${body}\

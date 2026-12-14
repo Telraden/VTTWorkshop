@@ -222,7 +222,7 @@ export function makeLog(h) {
   }
   const atkLogHTML = () =>
     (TS.sc.atkLog || []).length
-      ? HTM`<h3>Журнал атак</h3>${(TS.sc.atkLog || []).some(undoable) ? `<button type="button" class="btn ghost sm" data-tundolast="1" title="Вернуть урон, выстрелы и место цели после самой свежей атаки (как Ctrl+Z)">Отменить последнюю атаку</button>` : ''}<ul class="tb-alog">${TS.sc.atkLog
+      ? HTM`<h3>Журнал атак</h3>${(TS.sc.atkLog || []).some(undoable) ? `<button type="button" class="btn ghost sm" data-tundolast="1">Отменить последнюю атаку</button>` : ''}<ul class="tb-alog">${TS.sc.atkLog
           .slice(0, 6)
           .map(
             x =>

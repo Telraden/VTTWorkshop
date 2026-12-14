@@ -686,7 +686,7 @@ function makeCompendium(X) {
         
         \
         ${(e.tags || []).length && !(vProps || []).length ? `<p class="muted">Категории: ${e.tags.map(t => esc(X.catRu(t))).join(', ')}</p>` : ''}
-        ${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1" title="Положить в корзину: потом купить несколько предметов сразу">${icon('u-cart')}В корзину</button></div>` : ''}\
+        ${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1">${icon('u-cart')}В корзину</button></div>` : ''}\
         
         \
         <div class="row gap cp-acts">${

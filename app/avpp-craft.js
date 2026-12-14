@@ -384,7 +384,7 @@ function addHtml(S, cat) {
     .sort((a, b) => a[0].localeCompare(b[0], 'ru'))
     .map(([k, L]) => `<optgroup label="${esc(k)} (${L.length})">${L.map(opt).join('')}</optgroup>`)
     .join('');
-  return `<select data-cfadd="1" aria-label="Рецепт">${groups}</select>${mt}<button type="button" class="btn ghost sm" data-cfaddgo="1">Выучить рецепт</button><button type="button" class="btn ghost sm" data-qol="profs" data-pwlearn-mode="1" data-prof="${esc(g.L[0].prof)}" title="Окно профессий: неизученные рецепты по разделам, поиск и фильтры">Выбрать в окне профессий</button>`;
+  return `<select data-cfadd="1" aria-label="Рецепт">${groups}</select>${mt}<button type="button" class="btn ghost sm" data-cfaddgo="1">Выучить рецепт</button><button type="button" class="btn ghost sm" data-qol="profs" data-pwlearn-mode="1" data-prof="${esc(g.L[0].prof)}">Выбрать в окне профессий</button>`;
 }
 
 // изготовление: бросок профессии с поправками; итог по таблице «Итоги бросков» (10.6)

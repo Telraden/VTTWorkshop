@@ -88,7 +88,7 @@ function makeViews(X) {
         </label><label class="f">Время за столом, ч<input type="number" min="0" step="0.25" data-sf="min" value="${Math.round((x.min || 0) / 15) / 4}">\
         </label><label class="f">Дата в мире игры<span class="row gap"><input data-sf="world" value="${esc(x.world || '')}" placeholder="например, 17 Первого \
         зерна 3Э 427">\
-        <button type="button" class="btn ghost sm" data-sworld="1" title="Взять текущую дату из общего календаря кампании">${icon('initiative')}Из календаря</button>\
+        <button type="button" class="btn ghost sm" data-sworld="1">${icon('initiative')}Из календаря</button>\
         </span></label></div>
         <h3>Итоги сессии</h3><p><button type="button" class="btn ghost sm" data-qol="recap" data-book="${esc(X.B.id)}" data-sess="${esc(x.id)}" title="Черновик из чата и боев на столе с начала сессии; сам не сохраняется">${icon('texts')}Собрать итоги сессии</button></p>${RichEdit.bar({ h: 'h3' })}\
         <div class="ch-ed tx-ed rx" data-rx="at" data-rx-book="${esc(X.B.id)}" contenteditable="true" spellcheck="true" lang="ru">${x.html || '<p></p>'}</div><p class="muted small rx-hint">${RichEdit.HINT}</p>
@@ -301,12 +301,12 @@ function makeViews(X) {
         )} · ${X.NS[n.status || 'alive']}${n.gm ? ' · скрыт от игроков' : ''}</p>\
         <div class="row gap"><button type="button" class="btn ghost sm" data-nedit="1">${icon('wizard')}Изменить</button>\
         <button type="button" class="btn ghost sm" data-ndeck="${X.st.cur}">${n.deck ? 'Убрать из «На подходе»' : 'На подходе'}</button>\
-        <button type="button" class="btn ghost sm" data-ntable="1" title="Статист с этим именем и обликом на активной сцене стола">${icon('token')}На стол</button>\
+        <button type="button" class="btn ghost sm" data-ntable="1">${icon('token')}На стол</button>\
         <button type="button" class="btn ghost sm" data-nlore="1" title="Страница с таким же названием в книге кампании">${icon('journal')}${
           X.B.pages.some(p => p.title.toLowerCase() === n.name.toLowerCase()) ? 'Страница в лоре' : 'Создать страницу в лоре'
         }\
         </button>\
-        <button type="button" class="btn ghost sm" data-nshow="1" title="Карточка НИП в окне игроков: только открытые поля">${icon('vision')}Игрокам</button>\
+        <button type="button" class="btn ghost sm" data-nshow="1">${icon('vision')}Игрокам</button>\
         <button type="button" class="btn danger sm" data-ndel="1">${icon('delete')}</button></div></div></div>
         ${
           ed
@@ -383,7 +383,7 @@ function makeViews(X) {
       .map(c => `<option${f === c ? ' selected' : ''}>${c}</option>`)
       .join('')}\
       </select>\
-      ${X.st.view === 'list' ? '' : `<label class="chk small" title="НИП одной фракции и ее команда — в общей рамке"><input type="checkbox" data-rgframes${X.st.gframes !== false ? ' checked' : ''}><span>Рамки фракций</span></label><button type="button" class="btn ghost sm" data-rshare="1" title="Картинка карты без скрытых связей и НИП — в окно игроков">${icon('u-show')}Показать игрокам</button>`}\
+      ${X.st.view === 'list' ? '' : `<label class="chk small" title="НИП одной фракции и ее команда — в общей рамке"><input type="checkbox" data-rgframes${X.st.gframes !== false ? ' checked' : ''}><span>Рамки фракций</span></label><button type="button" class="btn ghost sm" data-rshare="1">${icon('u-show')}Показать игрокам</button>`}\
       <button type="button" class="btn ghost sm" data-rview="${X.st.view === 'list' ? 'map' : 'list'}">${X.st.view === 'list' ? 'Карта' : 'Список'}</button>\
       <button type="button" class="btn" data-rnew="1">${icon('plus')}Связь</button></span></div>
       ${

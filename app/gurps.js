@@ -687,11 +687,7 @@ const Gurps = (() => {
         \
       <div class="row gap">\
       <input id="gq" placeholder="Поиск" aria-label="Поиск" value="${esc(q)}"><button type="button" class="btn sm" data-gnew="1">${icon('plus')}${ONE[kind]}\
-      </button>${
-        PACK.has(kind)
-          ? ''
-          : `<button type="button" class="btn ghost sm" data-gtpl="1" title="Взять готовую запись из библиотеки как основу">${icon('copy')}Из библиотеки…</button>`
-      }\
+      </button>${PACK.has(kind) ? '' : `<button type="button" class="btn ghost sm" data-gtpl="1">${icon('copy')}Из библиотеки…</button>`}\
       </div>
         <ul class="gu-list">${
           list

@@ -189,7 +189,7 @@ const Campaign = (() => {
     const opt = (arr, v) => arr.map((x, i) => `<option value="${i}"${i === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
     return HTM`<h3>Календарь кампании</h3>
       <div class="cal-now"><div class="cal-date">${fest(t.m) ? '' : esc(wd(t)) + ', '}<b>${t.d} ${esc(CAL.months[t.m][0])}</b>${CAL.era ? ' ' + esc(CAL.era) : ''} \
-      ${t.y} <button type="button" class="btn ghost sm" data-calopen="1" title="Задать дату и время">${icon('wizard')}Задать дату</button>\
+      ${t.y} <button type="button" class="btn ghost sm" data-calopen="1">${icon('wizard')}Задать дату</button>\
       </div><div class="cal-time"><span class="cal-h">${CC.hm(t)}</span> <span class="badge">${part(t.h)}</span>\
       </div></div>
       <div class="cal-sun"><span style="left:${(t.h / 24) * 100}%"></span></div>
@@ -399,9 +399,7 @@ const Campaign = (() => {
           x =>
             `<div class="jstep" data-jsid="${x.id}"><div class="jp-meta"><input class="jsd" data-js="game" value="${esc(x.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input class="jsd jdd muted" data-js="date" value="${esc(x.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button type="button" class="x" data-jsstamp="${x.id}" title="Поставить текущую дату кампании">⌚</button><button type="button" class="x" data-jsdel="${x.id}" title="Удалить эту точку">×</button></div>${jEd(x, 'data-js="text"', 'Что случилось дальше…')}</div>`
         )
-        .join(
-          ''
-        )}<button type="button" class="btn ghost sm jstep-add" data-jsadd="${n.id}" title="Добавить в эту запись новую точку со своей датой">${icon('plus')}Дописать (новая дата)</button>\
+        .join('')}<button type="button" class="btn ghost sm jstep-add" data-jsadd="${n.id}">${icon('plus')}Дописать (новая дата)</button>\
         </article>`;
     return HTM`<div class="jhead"><h3>Журналы</h3><nav class="stabs">${B.map(
       b => `<button type="button" class="stab${b === book ? ' on' : ''}" data-jbook="${esc(b)}">${esc(b)}</button>`
@@ -410,7 +408,7 @@ const Campaign = (() => {
       type="button" class="stab add" data-jbookadd="1" title="Новый журнал">+</button>\
       </nav></div>
       <div class="jtools"><input class="jq" id="jq" placeholder="Поиск по записям" value="${esc(q)}">\
-      <button type="button" class="btn sm" data-jadd="1">${icon('plus')}Новая запись</button><button type="button" class="btn ghost sm" data-jadd="main" title="Новый основной квест">+ основной квест</button><button type="button" class="btn ghost sm" data-jadd="side" title="Новый побочный квест">+ побочный квест</button>${
+      <button type="button" class="btn sm" data-jadd="1">${icon('plus')}Новая запись</button><button type="button" class="btn ghost sm" data-jadd="main">+ основной квест</button><button type="button" class="btn ghost sm" data-jadd="side">+ побочный квест</button>${
         B.length > 1
           ? HTM`<button type="button" class="btn ghost sm" data-jbookren="1">Переименовать</button><button type="button" class="btn ghost sm" data-jbookdel="1">Удалить \
             журнал</button>`

@@ -138,7 +138,7 @@ function makeSide(T) {
     if (miss.length)
       Promise.all(miss.map(c => api.charLoad(c.id).then(x => pics.set(c.id, (x && x.portrait) || '')))).then(() => render('actors'));
     const name = id => (all.find(c => c.id === id) || TS.chars[id] || {}).name || 'Персонаж';
-    const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем — в центр карты">${icon('u-party-stash')}Токен</button></span></div>${
+    const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1">${icon('u-party-stash')}Токен</button></span></div>${
       P.members.length
         ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(all.find(c => c.id === id) || TS.chars[id]) : ''}${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" title="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
         : '<p class="small muted">В партии никого: «+ в партию» у персонажа ниже.</p>'
@@ -152,7 +152,7 @@ function makeSide(T) {
           html: HTML_ACTOR(c, pic, on.has(c.id), sn(c.system), initials, P.members.includes(c.id)).replace(/^<li>|<\/li>$/g, ''),
         };
       }),
-      create: `<button type="button" class="btn sm" data-tactnew="1" title="Новый персонаж (откроется главная)">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1" title="Файл персонажа: .json, .gcs, .xml GMentor, Pathbuilder">${icon('import')}Импорт</button>`,
+      create: `<button type="button" class="btn sm" data-tactnew="1">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1">${icon('import')}Импорт</button>`,
       extra: B
         ? `<label class="chk small" title="Только персонажи выбранной кампании"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
         : '',
@@ -241,7 +241,7 @@ function makeSide(T) {
         if (k !== pnKey) ((pnKey = k), render('journal'));
       });
     // бестиарий (bestiary.js): существа и НПС кампании, игроку — открытое ведущим и записи игроков
-    const bst = `<p><button type="button" class="btn ghost sm" data-bstopen="1" title="Существа и НПС: группы, картинки, уязвимости">${icon('u-builder-npc')}Бестиарий</button></p>`;
+    const bst = `<p><button type="button" class="btn ghost sm" data-bstopen="1">${icon('u-builder-npc')}Бестиарий</button></p>`;
     if (TS.netp) return HTM`<h3>Журналы</h3>${bst}${PNotes.panel('', true)}`;
     return journalHTML0() + PNotes.panel(TS.store.camp, false) + (TS.store.camp ? '' : PNotes.copyPanel());
   }
@@ -257,13 +257,13 @@ function makeSide(T) {
               html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре. Перетащи на карту — заметка со ссылкой на нее">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
             })),
             create: `<button type="button" class="btn sm" data-tjnew="1" title="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
-            extra: `<button type="button" class="btn ghost sm" data-tjchron="1">${icon('u-chronicle')}Хроника</button><button type="button" class="btn ghost sm" data-bstopen="1" title="Бестиарий: существа и НПС кампании и ее мира, что открыто игрокам, «На стол»">${icon('u-builder-npc')}Бестиарий</button>`,
+            extra: `<button type="button" class="btn ghost sm" data-tjchron="1">${icon('u-chronicle')}Хроника</button><button type="button" class="btn ghost sm" data-bstopen="1">${icon('u-builder-npc')}Бестиарий</button>`,
             q: ui.jrQ || '',
             ph: 'Найти запись',
             empty: 'Записей нет',
           })
         : `<p class="muted small">Выбери кампанию в списке сцен, чтобы видеть ее записи и хронику.</p><button type="button" class="btn ghost sm" data-tjlore="1">${icon('u-lore')}Открыть лор</button>`
-    }<div class="row gap wrap tb-qol"><button type="button" class="btn ghost sm" data-qol="tables" title="Случайные таблицы: бросок уходит в чат">${icon('dice')}Таблицы</button><button type="button" class="btn ghost sm" data-qol="recap" title="Черновик итогов из чата и боев с начала сессии">${icon('texts')}Итоги сессии</button></div><div data-tjextra="1">${T.questsHTML ? T.questsHTML() + T.clocksHTML() : ''}</div>`;
+    }<div class="row gap wrap tb-qol"><button type="button" class="btn ghost sm" data-qol="tables">${icon('dice')}Таблицы</button><button type="button" class="btn ghost sm" data-qol="recap">${icon('texts')}Итоги сессии</button></div><div data-tjextra="1">${T.questsHTML ? T.questsHTML() + T.clocksHTML() : ''}</div>`;
   }
   function compHTML() {
     return HTM`<h3>Справочник</h3><p class="small muted">Поиск по правилам системы сцены: навыки, черты, снаряжение, заклинания, состояния.</p>\

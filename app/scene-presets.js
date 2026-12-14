@@ -198,13 +198,13 @@ function html() {
     `<ul class="sp-l">${L.map(
       p =>
         `<li><span><b>${esc(p.name)}</b>${p.note ? `<small class="muted">${esc(p.note)}</small>` : '<small class="muted">своя</small>'}</span>` +
-        `<button type="button" class="btn ghost sm" data-qol="spApply" data-id="${esc(p.id)}" title="Применить к этой сцене">Применить</button>` +
+        `<button type="button" class="btn ghost sm" data-qol="spApply" data-id="${esc(p.id)}">Применить</button>` +
         (p.id.startsWith('b-')
           ? ''
           : `<button type="button" class="x" data-qol="spDel" data-id="${esc(p.id)}" title="Удалить заготовку" aria-label="Удалить заготовку">×</button>`) +
         '</li>'
     ).join('')}</ul>` +
-    `<button type="button" class="btn sm" data-qol="spSave" title="Запомнить нынешние настройки этой сцены под своим названием">${icon('plus')}Сохранить текущие как заготовку</button>` +
+    `<button type="button" class="btn sm" data-qol="spSave">${icon('plus')}Сохранить текущие как заготовку</button>` +
     ((own || []).length ? '' : '<p class="small muted sp-empty">Своих заготовок пока нет: настрой сцену и сохрани ее настройки.</p>') +
     '</div>'
   );

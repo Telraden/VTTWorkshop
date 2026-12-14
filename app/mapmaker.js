@@ -1887,7 +1887,7 @@ const Maps = (() => {
         .map(([k, v]) => `<option value="${k}"${opt.furn === k ? ' selected' : ''}>${v[0]}</option>`)
         .join(
           ''
-        )}</optgroup></select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1" title="Расставить обстановку последней комнаты заново">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${
+        )}</optgroup></select>${lastFurn ? '<button type="button" class="btn ghost sm" data-mmrefurn="1">Перегенерировать</button>' : ''}<select data-mmo="rshape"><option value="rect"${opt.rshape === 'rect' ? ' selected' : ''}>Прямоугольная</option><option value="ellipse"${opt.rshape === 'ellipse' ? ' selected' : ''}>Круглая</option></select>${
         opt.rshape === 'rect'
           ? num('rrad', 'Скругление углов, кл.', ' min="0" max="10" step="0.5" title="Радиус скругления углов комнаты"')
           : ''
@@ -1999,9 +1999,7 @@ const Maps = (() => {
         : ''
     }<div class="row gap wrap"><select data-mmnestkind="1" aria-label="Вид новой карты">${Object.entries(KINDS)
       .map(([k, K]) => `<option value="${k}"${k === (MapNest.KIND_NEXT[M.kind] || 'battle') ? ' selected' : ''}>${esc(K.name)}</option>`)
-      .join(
-        ''
-      )}</select><button type="button" class="btn sm" data-mmnest="new" title="Создать карту и привязать к этому предмету">Создать вложенную</button></div></div>`;
+      .join('')}</select><button type="button" class="btn sm" data-mmnest="new">Создать вложенную</button></div></div>`;
   }
   // отметка связанных предметов на карте: пунктирное кольцо и значок «⤵» (только в редакторе, в выгрузку не попадает)
   function nestMarks() {
@@ -2025,10 +2023,8 @@ const Maps = (() => {
     const el = $('.mm-side', root);
     if (!el) return;
     const it = sel && findItem(sel);
-    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1" title="Назад к списку карт">${icon('u-chevron-left')}Все карты</button>${
-      M.parent && MapNest.byId(store.maps, M.parent)
-        ? `<button type="button" class="btn ghost sm" data-mmnestup="1" title="К родительской карте: ${esc(MapNest.byId(store.maps, M.parent).name)}">↑ Вверх</button>`
-        : ''
+    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('u-chevron-left')}Все карты</button>${
+      M.parent && MapNest.byId(store.maps, M.parent) ? `<button type="button" class="btn ghost sm" data-mmnestup="1">↑ Вверх</button>` : ''
     }</div>${crumbsHTML()}</div>${genBlock()}<div class="mm-blk">
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
       <div class="grid2 small"><label class="f">Ширина, кл.<input type="number" min="4" max="2000" data-mmm="cw" value="${Math.round(M.w / M.cell)}"></label><label class="f">Высота, кл.<input type="number" min="4" max="2000" data-mmm="ch" value="${Math.round(M.h / M.cell)}"></label></div>
@@ -2048,7 +2044,7 @@ const Maps = (() => {
           ? `<label class="f" title="Сколько метров в одном уровне инструмента «Высота»; холмы, горы и вода считаются в тех же уровнях">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
           : ''
       }
-      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print" title="Печать в настоящем масштабе: клетка — дюйм или 25 мм, на нескольких листах">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" title="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
+      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" title="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
       ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
@@ -2062,9 +2058,7 @@ const Maps = (() => {
       ${
         it
           ? `<div class="mm-blk"><h4>Выбрано: ${esc(itemName(it))}</h4>${props(it)}${['area', 'pin', 'sprite', 'asset', 'label'].includes(it.t) ? nestBlock(it) : ''}<div class="row gap"><button type="button" class="btn ghost sm" data-mmdup="1">Копия</button><button type="button" class="btn ghost sm" data-mmup="1">Выше</button><button type="button" class="btn ghost sm" data-mmdn="1">Ниже</button><button type="button" class="btn danger sm" data-mmdelit="1">Убрать</button></div>${
-              it.t !== 'door'
-                ? `<button type="button" class="btn ghost sm" data-mmtplit="1" title="Сделать из этого предмета свой значок или узор">Сохранить как значок или узор</button>`
-                : ''
+              it.t !== 'door' ? `<button type="button" class="btn ghost sm" data-mmtplit="1">Сохранить как значок или узор</button>` : ''
             }</div>`
           : ''
       }
@@ -2102,7 +2096,7 @@ const Maps = (() => {
       sprKey = key;
       sprNode = document.createElement('div');
       sprNode.className = 'mm-blk mm-sprblk';
-      sprNode.innerHTML = `<div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab" title="Обвести рамкой нарисованное и сохранить своим значком или узором">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="">${sprCats()
+      sprNode.innerHTML = `<div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="">${sprCats()
         .map(
           c =>
             `<div class="mm-sprh muted small">${esc(c)}</div><div class="mm-sprs">${sprIn(c)
@@ -3395,10 +3389,8 @@ const Maps = (() => {
       g.seed
     )}" placeholder="случайное"></label></div>
       <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">${icon('u-dungeon-generate')}Создать</button>${
-        genLast
-          ? '<button type="button" class="btn ghost sm" data-mmgen="again" title="Та же генерация с новым зерном">Еще раз</button>'
-          : ''
-      }${genLast ? '<button type="button" class="btn ghost sm" data-mmgen="undo" title="Вернуть карту к виду до генерации">Отменить</button>' : ''}${genLast ? `<span class="muted small">зерно ${esc(genLast.seed)}</span>` : ''}</div>
+        genLast ? '<button type="button" class="btn ghost sm" data-mmgen="again">Еще раз</button>' : ''
+      }${genLast ? '<button type="button" class="btn ghost sm" data-mmgen="undo">Отменить</button>' : ''}${genLast ? `<span class="muted small">зерно ${esc(genLast.seed)}</span>` : ''}</div>
       <p class="muted small">Получатся обычные комнаты, коридоры и двери на слое подземелья: их можно править всеми инструментами. Ctrl+Z убирает все сразу.</p></div>`;
   }
   // слой для генерации: текущий, если он подземелья или свой; иначе слой подземелья карты (layerFor); нет — null

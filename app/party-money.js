@@ -54,7 +54,7 @@ function html() {
     c = cashOf(P),
     unit = c.unit || who().map(unitOf).find(Boolean) || '';
   return HTM`<h4>Казна <small class="muted">${esc(String(r2(c.amount)))} ${esc(unit)}</small></h4>
-    <div class="row gap"><input type="number" step="0.01" min="0" data-tpcv="1" placeholder="сумма" style="width:6.5rem"><button type="button" class="btn ghost sm" data-tpc="add">В казну</button><button type="button" class="btn ghost sm" data-tpc="give" title="Выдать выбранному ниже">Выдать из казны</button><button type="button" class="btn sm" data-tpc="share" title="Поровну между персонажами на сцене; остаток в казне">Поделить</button></div>
+    <div class="row gap"><input type="number" step="0.01" min="0" data-tpcv="1" placeholder="сумма" style="width:6.5rem"><button type="button" class="btn ghost sm" data-tpc="add">В казну</button><button type="button" class="btn ghost sm" data-tpc="give">Выдать из казны</button><button type="button" class="btn sm" data-tpc="share" title="Поровну между персонажами на сцене; остаток в казне">Поделить</button></div>
     <div class="grid2 small"><label class="f" title="Налог партии: доля, что остается в казне">Налог при делении, %<input type="number" min="0" max="100" data-tpcs="tax" value="${c.tax}"></label>
     <label class="f" title="Доля цены за вещь из общего инвентаря">Продажа, % цены<input type="number" min="0" data-tpcs="sell" value="${c.sell}"></label></div>`;
 }

@@ -151,7 +151,7 @@ function makeHud(T) {
           ([k, m]) =>
             `<button type="button" class="hud-m${t.man === k ? ' on' : ''}" data-hman="${k}" title="${esc(manText(k) || m[0])}">${esc(m[0])}</button>`
         )
-        .join('')}<button type="button" class="hud-m" data-hman="" title="Снять маневр">— без маневра —</button></div>`;
+        .join('')}<button type="button" class="hud-m" data-hman="">— без маневра —</button></div>`;
     if (pal === 'more') {
       const ch = charOf(t),
         F = T.floors();

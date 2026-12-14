@@ -1461,7 +1461,7 @@ const TableVision = {
       <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;
     const light = HTM`<h4>Темнота и свет</h4>\
       <label class="f">${sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'} <output data-tvo="darkness">${pct(sc.darkness)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkness" value="${Number(sc.darkness) || 0}"></label>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day" title="Плавно убрать темноту">День</button><button type="button" class="btn ghost sm" data-tvis="night" title="Плавно сделать полную темноту">Ночь</button></div>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day">День</button><button type="button" class="btn ghost sm" data-tvis="night">Ночь</button></div>\
       <div class="grid2 small"><label class="f" title="Цвет темноты: только холодные тона">Оттенок темноты<select data-tvis="darkHue">${opt(DARK_TINTS, String(sc.darkHue || ''))}${
         sc.darkHue && !DARK_TINTS.some(x => x[0] === String(sc.darkHue))
           ? `<option value="${esc(String(sc.darkHue))}" selected>свой тон</option>`

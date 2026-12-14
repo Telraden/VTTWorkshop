@@ -1073,7 +1073,7 @@ const Table = (() => {
     if (TS.tool === 'sound') return amb.subBar(tip);
     if (TS.tool === 'light' && G$.TableVision)
       return (
-        HTM`<div class="tb-nl"><small>Освещение сцены</small><button type="button" class="tb-ib wide" data-tvis="day" title="Плавно убрать темноту">${tbIcon('u-day', 'u-day-night')}День</button><button type="button" class="tb-ib wide" data-tvis="night" title="Плавно сделать полную темноту">${tbIcon('u-night', 'u-day-night')}Ночь</button><button type="button" class="tb-ib wide" data-tvis="doors" title="Закрыть все двери сцены">${tbIcon('u-lock-doors', 'u-door')}Закрыть двери</button><button type="button" class="tb-ib wide" data-tvis="reset" title="Сбросить разведанное: туман снова закроет все, что не видно сейчас">${uiIcon('u-fog-brush')}Сбросить разведанное</button></div>` +
+        HTM`<div class="tb-nl"><small>Освещение сцены</small><button type="button" class="tb-ib wide" data-tvis="day">${tbIcon('u-day', 'u-day-night')}День</button><button type="button" class="tb-ib wide" data-tvis="night">${tbIcon('u-night', 'u-day-night')}Ночь</button><button type="button" class="tb-ib wide" data-tvis="doors">${tbIcon('u-lock-doors', 'u-door')}Закрыть двери</button><button type="button" class="tb-ib wide" data-tvis="reset" title="Сбросить разведанное: туман снова закроет все, что не видно сейчас">${uiIcon('u-fog-brush')}Сбросить разведанное</button></div>` +
         tip(
           'Щелчок по карте ставит источник света, щелчок по источнику — выбрать и перетащить. Настройки выбранного — во вкладке «Токен» справа.'
         )
@@ -1168,7 +1168,7 @@ const Table = (() => {
         HTM`<input type="color" data-tst="color" value="${TS.style.color}" title="Цвет"><label class="tb-dd" title="Толщина линии">\
           <small>Толщина</small><input type="number" min="1" max="40" data-tst="width" value="${TS.style.width}"></label>
       <details class="tb-menu">\
-          <summary title="Свойства рисунка">Свойства</summary><div><label class="chk small"><input type="checkbox" data-tst="fill"${TS.style.fill ? ' checked' : ''}\
+          <summary>Свойства</summary><div><label class="chk small"><input type="checkbox" data-tst="fill"${TS.style.fill ? ' checked' : ''}\
           >\
           <span>Заливка</span></label><label class="chk small"><input type="checkbox" data-tst="blocks"${TS.style.blocks ? ' checked' : ''}>\
           <span>Перекрывает обзор</span></label><label class="chk small"><input type="checkbox" data-tst="gm"${TS.style.gm ? ' checked' : ''}>\
@@ -1347,7 +1347,7 @@ const Table = (() => {
       ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
         <span class="tb-fl row gap"></span>
         <span class="sp"></span>
-        ${GM ? HTM`<button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" title="Добавить на сцену: персонажа, статистов или токен партии" aria-label="Добавить на сцену">${icon('u-add')}<span>Добавить на сцену</span></button>` : ''}
+        ${GM ? HTM`<button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" aria-label="Добавить на сцену">${icon('u-add')}<span>Добавить на сцену</span></button>` : ''}
         ${
           GM
             ? HTM`<label class="tb-ib wide tg" title="Туман для меня: ведущий видит карту под туманом войны, как игроки">\
@@ -1364,8 +1364,8 @@ const Table = (() => {
         ${GM ? HTM`<button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>` : ''}
         <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" title="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
         ${can('pause') ? HTM`<button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" title="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>` : ''}
-        ${GM ? HTM`<button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" title="Занавес: закрыть окно игроков картинкой или экраном с названием сцены" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>` : ''}
-        ${GM ? HTM`<button type="button" class="tb-ib wide" data-tplayer="1" title="Окно игроков: открыть на втором экране" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>` : ''}\
+        ${GM ? HTM`<button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>` : ''}
+        ${GM ? HTM`<button type="button" class="tb-ib wide" data-tplayer="1" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>` : ''}\
       </div>
       <div class="tb-rail" role="toolbar" aria-label="Инструменты карты">${TL.filter(([id]) => can('tool:' + id))
         .map(
@@ -1394,8 +1394,8 @@ const Table = (() => {
       <li>Колесо — масштаб. ${keysText()}</li></ul></div></div>\
       <div class="tb-first" hidden><b>Пустая сцена</b><p class="muted">С чего начать:</p><div class="tb-first-b">\
       <button type="button" class="btn sm" data-tmap="1" title="Картинка карты с диска: размер сцены станет как у картинки">${icon('map')}Загрузить карту</button>\
-      <button type="button" class="btn ghost sm" data-tfirst="add" title="Открыть «Добавить на сцену»: персонажи, статисты, токен партии">${icon('u-add')}Добавить токены</button>\
-      <button type="button" class="btn ghost sm" data-ttool="draw" title="Рисунки и зоны (D)">${uiIcon('u-draw')}Нарисовать</button></div></div>\
+      <button type="button" class="btn ghost sm" data-tfirst="add">${icon('u-add')}Добавить токены</button>\
+      <button type="button" class="btn ghost sm" data-ttool="draw">${uiIcon('u-draw')}Нарисовать</button></div></div>\
       </section>${side.html()}</div>`;
     TS.cv = $('.tb-cv', TS.root);
     TS.ctx = TS.cv.getContext('2d');
@@ -2025,7 +2025,7 @@ const Table = (() => {
     bar.className = 'pl-bar';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Управление столом');
-    bar.innerHTML = HTM`<button type="button" data-plb="fit" title="Показать всю карту">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me" title="Показать свой токен">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" title="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" title="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark" title="Поставить метку на карте: ее увидят все">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" title="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
+    bar.innerHTML = HTM`<button type="button" data-plb="fit">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" title="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" title="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" title="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
     el.appendChild(bar);
     const zoom = k => {
       if (!TS.cv) return;

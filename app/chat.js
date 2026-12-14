@@ -79,7 +79,7 @@ function poolHtml() {
     }
   ).join(
     ''
-  )}</span><span class="ch-dact"><span class="ch-dmod" role="group" aria-label="Модификатор"><button type="button" data-chdmod="-1" data-tip="Модификатор −1" aria-label="Модификатор минус 1">−</button><output aria-label="Модификатор">${m > 0 ? '+' + m : m < 0 ? '−' + -m : '±0'}</output><button type="button" data-chdmod="1" data-tip="Модификатор +1" aria-label="Модификатор плюс 1">+</button></span><button type="button" class="ch-dx" data-chdpool="clear" data-tip="Убрать все кубики" aria-label="Убрать все кубики"${any || m ? '' : ' disabled'}>×</button><button type="button" class="btn sm ch-droll" data-chdpool="roll" data-tip="Бросить набор с выбранной видимостью"${any ? '' : ' disabled'}>${icon('dice')}Бросить</button></span></div>`;
+  )}</span><span class="ch-dact"><span class="ch-dmod" role="group" aria-label="Модификатор"><button type="button" data-chdmod="-1" data-tip="Модификатор −1" aria-label="Модификатор минус 1">−</button><output aria-label="Модификатор">${m > 0 ? '+' + m : m < 0 ? '−' + -m : '±0'}</output><button type="button" data-chdmod="1" data-tip="Модификатор +1" aria-label="Модификатор плюс 1">+</button></span><button type="button" class="ch-dx" data-chdpool="clear" data-tip="Убрать все кубики" aria-label="Убрать все кубики"${any || m ? '' : ' disabled'}>×</button><button type="button" class="btn sm ch-droll" data-chdpool="roll"${any ? '' : ' disabled'}>${icon('dice')}Бросить</button></span></div>`;
 }
 // набор изменился: панель и команда в поле (подпись после команды, набранная вручную, сохраняется)
 function poolSync() {
@@ -324,9 +324,7 @@ function hurtRow(m) {
   const auto =
     Array.isArray(m.auto) && m.auto.length && !m.net
       ? `<div class="ch-act ch-auto"><small class="muted">${m.reverted ? 'Урон возвращен' : 'Урон нанесен сам'}</small>${
-          m.reverted
-            ? ''
-            : `<button type="button" class="btn ghost sm" data-chrev="${esc(m.id)}" title="Вернуть цели снятые хиты">Вернуть</button>`
+          m.reverted ? '' : `<button type="button" class="btn ghost sm" data-chrev="${esc(m.id)}">Вернуть</button>`
         }</div>`
       : '';
   const g = m.hurt && m.hurt.g && m.hurt.type,
@@ -337,7 +335,7 @@ function hurtRow(m) {
           ([k, n]) => `<option value="${k}"${k === loc ? ' selected' : ''}>${n}</option>`
         ).join('')}</select>`
       : ''
-  }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal" title="Вылечить на это число">Лечить</button></div>${auto}`;
+  }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal">Лечить</button></div>${auto}`;
 }
 // поправки броска плашками (как в логе GURPS Game Aid): исходный навык, каждая поправка, новая цель
 const sgn = v => (v > 0 ? '+' : '−') + Math.abs(v);

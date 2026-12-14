@@ -232,7 +232,6 @@ function addCustom(S, c, k, save) {
     },
   });
 }
-const customBtn = k =>
-  `<button type="button" class="btn ghost sm" data-gnew="${k}" title="Создать свою запись с нуля: все поля правятся, как в GMentor">Своя запись</button>`;
+const customBtn = k => `<button type="button" class="btn ghost sm" data-gnew="${k}">Своя запись</button>`;
 Object.assign(G, { addCustom, customBtn });
 export { html, attach, addCustom, customBtn, drRows, set as setPath };

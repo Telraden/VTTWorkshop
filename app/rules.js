@@ -818,7 +818,7 @@ const Rules = (() => {
       \
       <div class="row gap">\
       <button type="button" class="btn" data-pimp="1">Установить из файла</button><button type="button" class="btn ghost" data-purl="1">Установить по ссылке</button>\
-      <button type="button" class="btn ghost" data-phb="1" title="Папка с файлами своих правил (.json)">Папка своих правил</button><button type="button" class="btn ghost" data-pcomp="1">Компендиум (Ctrl+Q)</button>\
+      <button type="button" class="btn ghost" data-phb="1">Папка своих правил</button><button type="button" class="btn ghost" data-pcomp="1">Компендиум (Ctrl+Q)</button>\
       </div>
       <p class="muted">Укажи ссылку на пакет или на список пакетов.${all().some(p => p.url) ? ' «Обновить» скачивает пакет заново.' : ''}</p>\
       </section>`;

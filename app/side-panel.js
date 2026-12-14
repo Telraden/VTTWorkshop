@@ -119,7 +119,7 @@ function initSide({ state, go, render, TABS }) {
                 `<button type="button" class="chs-bg${ch.bg === 'g:' + b.id ? ' on' : ''}" data-sdbg="g:${b.id}" style="background:${b.css}" title="${esc(b.name)}"><span>${esc(b.name)}</span></button>`
             ).join('') +
             (ch.bg && !String(ch.bg).startsWith('g:') && !SHEET_ART.some(a => a.src === ch.bg)
-              ? `<button type="button" class="chs-bg on" style="background:${esc(bgCss(ch.bg))}" title="Своя картинка"><span>Своя</span></button>`
+              ? `<button type="button" class="chs-bg on" style="background:${esc(bgCss(ch.bg))}"><span>Своя</span></button>`
               : '')
           : SHEET_ART.filter(a => a.group === curSet)
               .map(

@@ -269,7 +269,7 @@ function makeTableCal(T) {
     W.el.querySelector('.tcal-f').innerHTML = !data
       ? ''
       : GM()
-        ? `<button type="button" class="btn ghost sm" data-tcalundo="1"${undo.length ? '' : ' disabled'} title="Отменить последнюю правку календаря (Ctrl+Z в окне)">Вернуть</button><span class="sp"></span><small class="muted">Щелчок по дню — события этого дня</small>`
+        ? `<button type="button" class="btn ghost sm" data-tcalundo="1"${undo.length ? '' : ' disabled'}>Вернуть</button><span class="sp"></span><small class="muted">Щелчок по дню — события этого дня</small>`
         : '<small class="muted">Календарь ведет ведущий</small>';
   }
   // ---------- события окна ----------

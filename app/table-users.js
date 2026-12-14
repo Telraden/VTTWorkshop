@@ -116,7 +116,7 @@ function menu(r, at) {
             `<button type="button" class="tu-col${c === r.color ? ' on' : ''}" data-tucol="${c}" style="background:${c}" title="${esc(n)}" aria-label="${esc(n)}"></button>`
         )
         .join('')}</div></div>
-      <div class="row gap wrap"><button type="button" class="btn sm" data-tusave="1">Сохранить</button><button type="button" class="btn ghost sm" data-tupick="1" title="Выбрать другого персонажа из списка ведущего">Сменить персонажа</button></div>`;
+      <div class="row gap wrap"><button type="button" class="btn sm" data-tusave="1">Сохранить</button><button type="button" class="btn ghost sm" data-tupick="1">Сменить персонажа</button></div>`;
   } else if (host && !r.gm) {
     // ведущий об игроке: разрешения, персонаж, отключить
     const P = r.perms || {};

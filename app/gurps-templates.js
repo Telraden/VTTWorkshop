@@ -117,11 +117,9 @@ function body(S, c, L, ptsBar) {
       return HTM`<li class="tp-row${on ? ' on' : ''}" data-tpid="${T.id}"><div class="row between gap"><div><b>${esc(T.name)}</b> <small class="muted">${KINDS[T.kind] || ''} · ${costOf(
         T
       )} оч.</small>${on ? ' <span class="tp-on">у персонажа</span>' : ''}</div><span class="row gap">\
-        ${T.kind === 'npc' ? '<button type="button" class="btn sm" data-tpa="npc" title="Новый персонаж ведущего сразу с этим шаблоном">Создать НИП</button>' : ''}<button type="button" class="btn sm${on || T.kind === 'npc' ? ' ghost' : ''}" data-tpa="take" title="Добавить шаблон этому персонажу">${on ? 'Обновить у персонажа' : 'Применить'}</button>${
-          on
-            ? '<button type="button" class="btn ghost sm" data-tpa="off" title="Убрать записи шаблона у этого персонажа">Снять</button>'
-            : ''
-        }<button type="button" class="btn ghost sm" data-tpa="edit">Изменить</button><button type="button" class="btn ghost sm" data-tpa="export" title="Сохранить шаблон в файл: его можно отдать другому ведущему или игроку">Сохранить в файл</button><button type="button" class="ib x" data-tpa="del" title="Удалить шаблон из списка (у персонажей останется)">×</button></span></div>\
+        ${T.kind === 'npc' ? '<button type="button" class="btn sm" data-tpa="npc">Создать НИП</button>' : ''}<button type="button" class="btn sm${on || T.kind === 'npc' ? ' ghost' : ''}" data-tpa="take" title="Добавить шаблон этому персонажу">${on ? 'Обновить у персонажа' : 'Применить'}</button>${
+          on ? '<button type="button" class="btn ghost sm" data-tpa="off">Снять</button>' : ''
+        }<button type="button" class="btn ghost sm" data-tpa="edit">Изменить</button><button type="button" class="btn ghost sm" data-tpa="export">Сохранить в файл</button><button type="button" class="ib x" data-tpa="del" title="Удалить шаблон из списка (у персонажей останется)">×</button></span></div>\
         <small class="muted tp-in">${[
           A.length ? A.map(([k, v]) => `${(ATTRS.find(a => a[0] === k) || [k, k])[1]} ${v > 0 ? '+' : ''}${v}`).join(', ') : '',
           (T.traits || []).length ? 'черты: ' + T.traits.map(t => esc(nm(S, 't', t))).join(', ') : '',
@@ -135,7 +133,7 @@ function body(S, c, L, ptsBar) {
     <b>Раса</b> — недостатки расы не входят в пределы персонажа (Basic Set, с. 11). \
     <b>Роль</b> — профессия: наемник, сыщик, жрец (с. 258). \
     <b>НИП</b> — шаблон для персонажей ведущего.</p>\
-    <div class="row gap tp-act"><button type="button" class="btn sm" data-tpa="blank">Новый шаблон</button><button type="button" class="btn ghost sm" data-tpa="new" title="Собрать шаблон из того, что уже есть у этого персонажа">Собрать из этого персонажа</button><button type="button" class="btn ghost sm" data-tpa="import" title="Свой шаблон (.json) или шаблон GCS (.gct)">Импорт из файла</button></div>${
+    <div class="row gap tp-act"><button type="button" class="btn sm" data-tpa="blank">Новый шаблон</button><button type="button" class="btn ghost sm" data-tpa="new">Собрать из этого персонажа</button><button type="button" class="btn ghost sm" data-tpa="import" title="Свой шаблон (.json) или шаблон GCS (.gct)">Импорт из файла</button></div>${
       L.length
         ? `<ul class="tp-list">${rows}</ul>`
         : '<p class="muted">Шаблонов пока нет. Создай новый, собери из этого персонажа или загрузи из файла.</p>'

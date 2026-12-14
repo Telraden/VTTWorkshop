@@ -535,12 +535,12 @@ function makePanels(T) {
       .map(f => `<option value="${esc(f.id)}"${t.snd === f.id ? ' selected' : ''}>${esc(f.name || 'Эффект')}</option>`)
       .join('')}</select></label>`;
     P.att = `<div class="row gap wrap small" title="Свет и рисунки рядом с токеном двигаются вместе с ним"><span class="muted">Привязано: ${(t.att || []).length}</span><button type="button" class="btn ghost sm" data-tatt="add">Привязать соседнее</button>${(t.att || []).length ? '<button type="button" class="btn ghost sm" data-tatt="clear">Отвязать</button>' : ''}</div>`;
-    P.img = `<div class="row gap wrap"><button type="button" class="btn ghost sm" data-timglib="1">Картинка из библиотеки</button><button type="button" class="btn ghost sm" data-timg="1">Картинка с диска…</button><button type="button" class="btn ghost sm" data-ttok="1" title="Собрать токен: форма, рамка, цвета, подпись">Мастерская токенов</button></div>`;
+    P.img = `<div class="row gap wrap"><button type="button" class="btn ghost sm" data-timglib="1">Картинка из библиотеки</button><button type="button" class="btn ghost sm" data-timg="1">Картинка с диска…</button><button type="button" class="btn ghost sm" data-ttok="1">Мастерская токенов</button></div>`;
     P.more = `${P.boss}${P.anon}${P.xp}${P.tags}${P.snd}${P.att}${P.img}`;
     // заготовки статистов: сохранить токен и обновить из заготовки
     P.mook = ch
       ? ''
-      : '<button type="button" class="btn ghost sm" data-tmooksave="1" title="Сохранить токен как заготовку для «Добавить на сцену»">Сохранить заготовкой</button>' +
+      : '<button type="button" class="btn ghost sm" data-tmooksave="1">Сохранить заготовкой</button>' +
         (t.from && (TS.mooks || []).some(m => m.id === t.from)
           ? '<button type="button" class="btn ghost sm" data-tmooksync="1" title="Пересчитать защиты, уязвимости и теги из заготовки, по которой сделан статист: хиты и состояния не меняются">Обновить из заготовки</button>'
           : '');
@@ -782,14 +782,14 @@ function makePanels(T) {
     const C = TS.sc.combat;
     // игрок сетевой игры: бой начинает и ведет ведущий — у игрока только шпаргалка
     if (!C.on && TS.netp)
-      return HTM`<h3>Бой</h3><p class="muted small tb-empty">Бой еще не начат: его начинает ведущий. Когда начнется, здесь будет очередь хода и кнопка «Закончить ход».</p>        <div class="row gap"><button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div>`;
+      return HTM`<h3>Бой</h3><p class="muted small tb-empty">Бой еще не начат: его начинает ведущий. Когда начнется, здесь будет очередь хода и кнопка «Закончить ход».</p>        <div class="row gap"><button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div>`;
     if (!C.on)
       return HTM`${Enc.barHTML()}<h3>Бой</h3><p class="muted small tb-empty">Начни бой, и все токены сцены встанут в очередь. Добавить один токен: правый щелчок по нему → «В бой».</p>\
         <div class="row gap"><button type="button" class="btn" data-tcstart="1">${tbIcon('u-initiative', 'initiative')}Начать бой</button>\
-        <button type="button" class="btn ghost sm" data-tcaddsel="1" title="Начать бой только с выбранными токенами">${tbIcon('u-to-combat', 'plus')}Бой с выбранными</button></div>\
+        <button type="button" class="btn ghost sm" data-tcaddsel="1">${tbIcon('u-to-combat', 'plus')}Бой с выбранными</button></div>\
         <div class="row gap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button>\
         <button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button>\
-        <button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div>`;
+        <button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div>`;
     // состояния участника — значками-масками (цвет состояния), подсказка — название
     const cnds = t => {
       const ch = t.charId && chars[t.charId],
@@ -926,7 +926,7 @@ function makePanels(T) {
           : ''
       }
       <label class="chk small" title="Сторона и модификатор броска в каждой строке"><input type="checkbox" data-tinitfull="1"${full ? ' checked' : ''}><span>Сторона и модификатор в строках</span></label>
-      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button><button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
+      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button><button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
   }
   // расстановка обстановки в комнате-области
   // обставить область по типу комнаты или построить в ней дом (house-gen.js)
@@ -1132,7 +1132,7 @@ function makePanels(T) {
         ? HTM`<ul class="tb-loot">${M.map(
             id =>
               HTM`<li><span>${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(chars[id]) : ''}${esc((chars[id] && chars[id].name) || 'Персонаж не на этой сцене')}</span>\
-                <button type="button" class="btn ghost sm" data-tpmdel="${esc(id)}" title="Убрать из партии">Убрать</button></li>`
+                <button type="button" class="btn ghost sm" data-tpmdel="${esc(id)}">Убрать</button></li>`
           ).join('')}</ul>`
         : '<p class="muted small">В партии пока никого. Игроки добавляют персонажей на экране «Сетевая игра», ведущий — здесь.</p>'
     }${

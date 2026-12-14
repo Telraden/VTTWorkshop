@@ -97,7 +97,7 @@ function makeAttack(T) {
     }
     const btn =
       ch.system === 'pf2e' && A.acts !== undefined
-        ? ' <button type="button" class="btn ghost sm" data-tact="-1" title="Потрачено действие (шаг, взаимодействие, заклинание…)">−1 действие</button><button type="button" class="btn ghost sm" data-tact="1" title="Вернуть действие">+1</button><button type="button" class="btn ghost sm" data-tact="react" title="Реакция потрачена или возвращена">Реакция</button>'
+        ? ' <button type="button" class="btn ghost sm" data-tact="-1">−1 действие</button><button type="button" class="btn ghost sm" data-tact="1" title="Вернуть действие">+1</button><button type="button" class="btn ghost sm" data-tact="react">Реакция</button>'
         : '';
     return P.length
       ? `<p class="small tb-turnrem" title="Учет хода: сбрасывается в начале хода токена"><b>Ход:</b> ${esc(P.join('; '))}.${btn}</p>`

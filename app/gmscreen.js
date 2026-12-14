@@ -206,10 +206,8 @@ const GmScreen = (() => {
     return HTM`<div class="gms-row"><select data-gc="page" aria-label="Страница">${L2.map(
       x =>
         `<option value="${x.p.id}"${x === cur ? ' selected' : ''}>${esc(x.p.title || 'Без названия')}${x.b !== book() ? ' (сеттинг)' : ''}</option>`
-    ).join(
-      ''
-    )}</select><button type="button" class="btn ghost sm" data-gk="lopen" title="Открыть страницу окном для правки">${icon('u-edit')}Открыть</button>\
-      <button type="button" class="btn ghost sm" data-gk="lshow" title="Окно игроков: без закрытых секретов">${icon('u-show')}Показать игрокам</button></div><div class="gms-page">${
+    ).join('')}</select><button type="button" class="btn ghost sm" data-gk="lopen">${icon('u-edit')}Открыть</button>\
+      <button type="button" class="btn ghost sm" data-gk="lshow">${icon('u-show')}Показать игрокам</button></div><div class="gms-page">${
         // экран видит только ведущий: секреты показаны с подписью, без кнопок открытия
         cleanHTML(Secrets.expand(cur.p, 'gmview')) || '<p class="muted">Страница пуста.</p>'
       }</div>`;
@@ -355,9 +353,7 @@ const GmScreen = (() => {
       ['fate-fom2', 'FoM2'],
     ]
       .map(([k, n]) => `<option value="${k}"${k === eng ? ' selected' : ''}>${n}</option>`)
-      .join(
-        ''
-      )}</select><button type="button" class="btn ghost sm" data-gk="cheat" title="Окно шпаргалки: булавка у строки закрепляет ее здесь">${icon('shield')}Шпаргалка</button></div>${
+      .join('')}</select><button type="button" class="btn ghost sm" data-gk="cheat">${icon('shield')}Шпаргалка</button></div>${
       P.n
         ? `<div class="gms-pins cs-body">${P.html}</div>`
         : '<p class="muted small">Ничего не закреплено. В окне шпаргалки булавка у строки добавит ее сюда.</p>'
@@ -411,13 +407,9 @@ const GmScreen = (() => {
       if (!x) return '<small class="muted">нет в кампании</small>';
       const b = [];
       if (i.t === 'scene' || i.t === 'enc' || i.t === 'bst')
-        b.push(
-          `<button type="button" class="btn sm" data-gk="ptable" title="${i.t === 'bst' ? 'Поставить на текущую сцену стола' : 'Открыть на столе'}">${icon('u-table')}На стол</button>`
-        );
+        b.push(`<button type="button" class="btn sm" data-gk="ptable">${icon('u-table')}На стол</button>`);
       if (i.t === 'bst' || i.t === 'page' || i.t === 'ho')
-        b.push(
-          `<button type="button" class="btn ghost sm" data-gk="pshow" title="Окно игроков: без закрытых секретов">${icon('u-show')}Показать игрокам</button>`
-        );
+        b.push(`<button type="button" class="btn ghost sm" data-gk="pshow">${icon('u-show')}Показать игрокам</button>`);
       if (i.t === 'page' || i.t === 'ho' || i.t === 'bst')
         b.push(
           `<button type="button" class="x" data-gk="popen" title="Открыть запись окном" aria-label="Открыть ${esc(x.name)}">${icon('u-edit')}</button>`

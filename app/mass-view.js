@@ -587,13 +587,13 @@ export function draw() {
           <button \
           type="button" class="btn ghost" data-mreset="1">Новый бой</button>${
             B.after && !B.pursued && /Победа/.test(B.over || '')
-              ? HTM`<button type="button" class="btn ghost" data-mpurs="0" title="Командир не удержал войска: бросок 1d">Преследование: бросок 1d</button>\
+              ? HTM`<button type="button" class="btn ghost" data-mpurs="0">Преследование: бросок 1d</button>\
                 <button type="button" class="btn ghost" data-mpurs="1">Преследовать</button><button type="button" class="btn ghost" data-mpurs="4">Остаться на поле</button>`
               : ''
           }\
           ${
             B.over
-              ? HTM`<button type="button" class="btn ghost" data-mcamp="chron" title="Записать итог события на таймлайн хроники кампании и в итоги сессии">В хронику</button><button type="button" class="btn ghost" data-mcamp="loot" title="Добыча победителя ($, Mass Combat с. 59) уходит в казну партии кампании">Трофеи в казну</button>`
+              ? HTM`<button type="button" class="btn ghost" data-mcamp="chron">В хронику</button><button type="button" class="btn ghost" data-mcamp="loot" title="Добыча победителя ($, Mass Combat с. 59) уходит в казну партии кампании">Трофеи в казну</button>`
               : ''
           }\
           ${

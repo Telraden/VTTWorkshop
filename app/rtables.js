@@ -220,8 +220,8 @@ function html() {
   const tools =
     `<div class="row gap wrap rt-tools"><button type="button" class="btn sm" data-rt="new">${icon('plus')}Таблица</button>` +
     `<button type="button" class="btn ghost sm" data-rt="imp" title="Файл .json с таблицами или .csv: «вес;текст» либо «1-3;текст»">${icon('import')}Импорт</button>` +
-    `<button type="button" class="btn ghost sm" data-rt="expall" title="Все таблицы одним файлом JSON"${D.tables.length ? '' : ' disabled'}>${icon('export')}Экспорт всех</button>` +
-    `<button type="button" class="btn ghost sm" data-rt="chron" title="Скопировать таблицы из раздела «Генераторы» хроники кампаний">Из хроники</button></div>` +
+    `<button type="button" class="btn ghost sm" data-rt="expall"${D.tables.length ? '' : ' disabled'}>${icon('export')}Экспорт всех</button>` +
+    `<button type="button" class="btn ghost sm" data-rt="chron">Из хроники</button></div>` +
     `<p class="muted small">Заготовки (пустые, со строками-примерами): ${STARTERS.map(
       n => `<button type="button" class="btn ghost sm" data-rt="starter" data-n="${n}">${n}</button>`
     ).join(' ')}</p>`;

@@ -583,7 +583,7 @@ const Lore = (() => {
           class="row gap">\
           <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
           Мир</button>\
-          <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lmd="1" title="Заметки Obsidian, выгрузка Notion или файлы .md">${icon('import')}Из Obsidian или Notion</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
+          <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lmd="1">${icon('import')}Из Obsidian или Notion</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
           Готовые \
           справочники миров</button>\
           </div></section>`;
@@ -638,8 +638,8 @@ const Lore = (() => {
           fr = db.books.filter(x => x.kind !== 'setting' && !parentOf(x));
         root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap">\
           <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Мир</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
-          <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lmd="1" title="Заметки Obsidian, выгрузка Notion или файлы .md">${icon('import')}Из Obsidian или Notion</button>\
-          <button type="button" class="btn ghost sm" data-lzip="all" title="Все книги лора — архивом Markdown по папкам">${icon('export')}Весь лор в .zip</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
+          <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lmd="1">${icon('import')}Из Obsidian или Notion</button>\
+          <button type="button" class="btn ghost sm" data-lzip="all">${icon('export')}Весь лор в .zip</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
           ${SS.length ? `<h3>Миры</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
           <h3 data-bdrop="">Кампании без мира</h3>${
             fr.length
@@ -694,10 +694,10 @@ const Lore = (() => {
             .map(x => row(x, 0))
             .join('');
       root.innerHTML = HTM`<div class="lr lr3${p || st.graph || st.tbl.on ? ' lr-open' : ''}">
-        <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1" title="К списку миров и кампаний">← Библиотека</button>\
+        <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1">← Библиотека</button>\
         <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
-        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}" title="Связи страниц: страницы узлами, [[ссылки]] линиями">${icon('u-lore-graph')}Связи</button>\
-        <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}" title="Страницы раздела таблицей: поля типа, метки, дата правки; сортировка, фильтр, правка в ячейке">${icon('u-table')}Таблица</button>\
+        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}">${icon('u-lore-graph')}Связи</button>\
+        <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}">${icon('u-table')}Таблица</button>\
         <nav class="lr-tabs" aria-label="Разделы">\
         <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
           .map(

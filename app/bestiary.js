@@ -222,9 +222,9 @@ function draw() {
   if (!E.some(e => e.id === st.sel)) st.sel = (vis[0] || E[0] || {}).id || '';
   const G = groups(E).filter(g => !q || vis.some(e => e.grp === g));
   const tools = gm
-    ? `<button type="button" class="btn sm" data-bstnew="beast">${icon('plus')}Существо</button><button type="button" class="btn ghost sm" data-bstnew="npc">${icon('plus')}НПС</button><button type="button" class="btn ghost sm${st.grpEdit ? ' on' : ''}" data-bstgrp="1" aria-pressed="${st.grpEdit}">${icon('u-folder')}Группы</button><button type="button" class="btn ghost sm" data-bstexp="1" title="Файл JSON: все записи, группы, картинки и что открыто игрокам. Его удобно читать и заполнять, импорт вернет без потерь">${icon('u-export')}Экспорт</button><button type="button" class="btn ghost sm" data-bstimp="1" title="Загрузить файл бестиария: новые записи добавятся, записи с тем же номером обновятся">${icon('u-import')}Импорт</button>`
+    ? `<button type="button" class="btn sm" data-bstnew="beast">${icon('plus')}Существо</button><button type="button" class="btn ghost sm" data-bstnew="npc">${icon('plus')}НПС</button><button type="button" class="btn ghost sm${st.grpEdit ? ' on' : ''}" data-bstgrp="1" aria-pressed="${st.grpEdit}">${icon('u-folder')}Группы</button><button type="button" class="btn ghost sm" data-bstexp="1">${icon('u-export')}Экспорт</button><button type="button" class="btn ghost sm" data-bstimp="1">${icon('u-import')}Импорт</button>`
     : st.mode === 'net'
-      ? `<button type="button" class="btn sm" data-bstnew="beast" title="Своя запись: ее видят все игроки, править можешь ты">${icon('plus')}Запись</button>`
+      ? `<button type="button" class="btn sm" data-bstnew="beast">${icon('plus')}Запись</button>`
       : '';
   Morph.html(
     body,
@@ -278,7 +278,7 @@ function card(e, B) {
     vl.length || gm
       ? `<div class="bst-vl"><h4>Уязвим к</h4><div class="row gap wrap">${vl.map((v, i) => vulnChip(v, i, gm)).join('') || '<span class="muted small">не указано</span>'}</div></div>`
       : ''
-  }${gm ? `<div class="row gap wrap bst-spawn"><button type="button" class="btn sm" data-bstspawn="1" title="${e.kind === 'npc' ? 'Токен листа НПС: один на игру' : 'Новая копия на сцене'} (или перетащи картинку на карту)">${icon('u-table')}На стол</button><small class="muted">${esc(srcWord(e))}</small></div>` : ''}</div>`;
+  }${gm ? `<div class="row gap wrap bst-spawn"><button type="button" class="btn sm" data-bstspawn="1">${icon('u-table')}На стол</button><small class="muted">${esc(srcWord(e))}</small></div>` : ''}</div>`;
   let html;
   if (gm) html = e.p ? Secrets.expand(e.p, 'gm') : '';
   else html = cleanHTML(e.html || '');
@@ -339,10 +339,8 @@ function gmTools(e, B) {
     </div><datalist id="bst-gl">${groups(entries())
       .map(g => `<option value="${esc(g)}">`)
       .join('')}</datalist>
-    <div class="row gap wrap"><button type="button" class="btn ghost sm" data-bstimg="1">${icon('u-image')}Картинка…</button>${p.img ? `<button type="button" class="btn ghost sm" data-bstimgx="1">Убрать картинку</button>` : ''}<button type="button" class="btn ghost sm" data-bstedit="1" title="Текст с секретами — окном записи лора">${icon('u-edit')}Править описание</button>${
-      b.src && b.src.k === 'char'
-        ? `<button type="button" class="btn ghost sm" data-bstvtr="1" title="Уязвимости из черт Vulnerability листа GURPS и АвПП">Уязвимости из листа</button>`
-        : ''
+    <div class="row gap wrap"><button type="button" class="btn ghost sm" data-bstimg="1">${icon('u-image')}Картинка…</button>${p.img ? `<button type="button" class="btn ghost sm" data-bstimgx="1">Убрать картинку</button>` : ''}<button type="button" class="btn ghost sm" data-bstedit="1">${icon('u-edit')}Править описание</button>${
+      b.src && b.src.k === 'char' ? `<button type="button" class="btn ghost sm" data-bstvtr="1">Уязвимости из листа</button>` : ''
     }</div>
     <div class="row gap bst-vadd"><input data-bstvin="1" list="bst-items" placeholder="Уязвим к: серебро, масло против призраков…" aria-label="Новая уязвимость"><button type="button" class="btn ghost sm" data-bstvadd="1">${icon('plus')}Добавить</button></div><datalist id="bst-items"></datalist>
     </details>

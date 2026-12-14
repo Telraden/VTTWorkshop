@@ -174,9 +174,7 @@ const Cut = (() => {
     if (!b) return;
     b.innerHTML = HTM`<div class="row gap">${TOOLS.map(
       ([k, n, tip]) => `<button type="button" class="pal-i${S.tool === k ? ' on' : ''}" data-tkc="${k}" title="${tip}">${n}</button>`
-    ).join(
-      ''
-    )}<span class="sp"></span><button type="button" class="btn ghost sm" data-tkca="undo"${S.undo.length ? '' : ' disabled'} title="Отменить шаг (Ctrl+Z)">\
+    ).join('')}<span class="sp"></span><button type="button" class="btn ghost sm" data-tkca="undo"${S.undo.length ? '' : ' disabled'}>\
       ${icon('undo')}Отменить</button></div>
       <div class="tk-g">${
         S.tool === 'wand'

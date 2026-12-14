@@ -165,7 +165,7 @@ function open(o) {
         return `<li class="sb-trow${ok ? '' : ' off'}${have.has(t.name) ? ' kn' : ''}"><div class="sb-nm"><b>${esc(t.ru || t.name)}</b> <small class="muted">${esc(t.ru ? t.name : '')}</small><br><small class="${ok ? 'muted' : 'bad'}">От заклинания: ${esc(pn)}${ok ? '' : ' — его пока нет у персонажа'}</small></div>${
           have.has(t.name)
             ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
-            : `<button type="button" class="btn ghost sm" data-sbtech="${esc(t.id)}"${ok ? '' : ' disabled'} title="Добавить технику">+ Добавить</button>`
+            : `<button type="button" class="btn ghost sm" data-sbtech="${esc(t.id)}"${ok ? '' : ' disabled'}>+ Добавить</button>`
         }</li>`;
       }).join('') +
       '</ul>';
@@ -195,7 +195,7 @@ function open(o) {
           ? `<button type="button" class="btn ghost sm" data-sbv="${esc(s.id)}"${bad ? ' disabled' : ''}>${o.cur === s.id ? 'Выбрано' : 'Выбрать'}</button>`
           : isKnown
             ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
-            : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}"${bad && st.av === 'mine' ? '' : ''} title="Добавить персонажу${o.pool ? ' в этот список' : ''}">+ Добавить</button>`;
+            : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}"${bad && st.av === 'mine' ? '' : ''}>+ Добавить</button>`;
       html += `<li class="sb-row${bad ? ' off' : ''}${isKnown ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? '' : s.name)}</small><br><small class="muted">${esc(r.cols.map(c => COL_RU[c] || c).join(' и ') || '—')} · ${esc(SCL_RU[r.scl] || r.scl || '—')} · цена ${esc(spRu(s.casting_cost) || '—')} · время ${esc(spRu(s.casting_time) || '—')}${s.duration && s.duration !== '-' ? ' · ' + esc(spRu(s.duration)) : ''}</small>${
         m.pre.txt ? `<br><small class="${bad ? 'bad' : 'muted'}">Нужно: ${esc(m.pre.txt)}${bad ? ' — не выполнено' : ''}</small>` : ''
       }<details class="sb-d"><summary class="small">Описание</summary>${BookView.block(

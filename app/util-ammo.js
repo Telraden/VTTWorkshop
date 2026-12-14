@@ -243,8 +243,8 @@ const Ammo = {
     }</span>${
       m
         ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" title="Сколько выстрелов">\
-          <button type="button" class="ib" data-am="shot|${Ammo.id(w)}" title="Выстрел: тратит из магазина">Выстрел</button>\
-          <button type="button" class="ib" data-am="unload|${Ammo.id(w)}" title="Вынуть магазин">Вынуть</button>`
+          <button type="button" class="ib" data-am="shot|${Ammo.id(w)}">Выстрел</button>\
+          <button type="button" class="ib" data-am="unload|${Ammo.id(w)}">Вынуть</button>`
         : ''
     }${
       F.length
@@ -274,7 +274,7 @@ const Ammo = {
                 ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" style="width:4.5rem" title="Сколько выстрелов (стрел, пуль)">\
                   <button type="button" class="btn ghost sm" data-am="shot|${Ammo.id(w)}">Выстрел</button><button type="button" class="btn ghost sm" data-am="unload|${Ammo.id(w)}\
                   " \
-                  title="Вынуть магазин из оружия">Вынуть</button>`
+                 >Вынуть</button>`
                 : ''
             }\
             ${

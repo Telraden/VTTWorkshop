@@ -445,7 +445,7 @@ function showRoll() {
         <button \
         type="button" class="btn ghost sm" data-dice="invoke"${f ? '' : ' disabled'}>Аспект +2</button>\
         <button type="button" class="btn ghost sm" data-dice="reroll"${f ? '' : ' disabled'}>Переброс</button><span class="muted">жетонов: ${f}</span>`
-      : '') + `<button type="button" class="btn ghost sm" data-dice="log" title="Все броски сессии с разбивкой">Журнал</button>`;
+      : '') + `<button type="button" class="btn ghost sm" data-dice="log">Журнал</button>`;
   r.log.total = k === 'gurps' ? `${raw}/${sp.target}` : total;
   r.log.v = verdict;
   // разбивка для журнала (как в журнале бросков D&D Beyond): кости и откуда взялись модификаторы
@@ -713,7 +713,7 @@ const Basket = {
     \
       <div class="row gap">\
       <input id="bskName" placeholder="За что (укрытие, спешка…)" maxlength="60"><input id="bskVal" type="number" step="1" value="-2" style="width:5em">\
-      <button type="button" class="btn sm" data-bsk="add">Добавить</button><button type="button" class="btn ghost sm" data-bsk="save" title="Сохранить в список ниже, чтобы потом добавлять одним щелчком">Сохранить</button>\
+      <button type="button" class="btn sm" data-bsk="add">Добавить</button><button type="button" class="btn ghost sm" data-bsk="save">Сохранить</button>\
       </div>
     <div class="bsk-o"><small class="muted">Постоянные эффекты: действуют на каждый подходящий бросок, пока их не уберешь</small>${
       this.effects
@@ -728,10 +728,8 @@ const Basket = {
     }\
       <div \
       class="row gap"><select id="bskTag">${ROLL_TAGS.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('')}</select>\
-      <button type="button" class="btn ghost sm" data-bsk="fadd" title="Общий для всех бросков">Сделать постоянным</button>${
-        this.charFor()
-          ? '<button type="button" class="btn ghost sm" data-bsk="cadd" title="Только для этого персонажа">Персонажу</button>'
-          : ''
+      <button type="button" class="btn ghost sm" data-bsk="fadd">Сделать постоянным</button>${
+        this.charFor() ? '<button type="button" class="btn ghost sm" data-bsk="cadd">Персонажу</button>' : ''
       }</div>${(() => {
         const ch = this.charFor();
         return ch && (ch.data.bfx || []).length

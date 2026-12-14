@@ -48,8 +48,8 @@ async function tourStart() {
   el.className = 'tour';
   el.innerHTML =
     '<div class="tour-hole"></div><div class="tour-card" role="dialog" aria-label="Тур по программе"><small class="tour-n"></small><h3></h3><p></p>' +
-    '<div class="tour-x"></div><div class="row gap"><button type="button" class="btn ghost sm" data-tour="skip" title="Esc">Пропустить</button><span class="sp"></span>' +
-    '<button type="button" class="btn ghost sm" data-tour="prev">Назад</button><button type="button" class="btn sm" data-tour="next" title="Enter">Дальше</button></div></div>';
+    '<div class="tour-x"></div><div class="row gap"><button type="button" class="btn ghost sm" data-tour="skip">Пропустить</button><span class="sp"></span>' +
+    '<button type="button" class="btn ghost sm" data-tour="prev">Назад</button><button type="button" class="btn sm" data-tour="next">Дальше</button></div></div>';
   document.body.appendChild(el);
   const T = {
     el,

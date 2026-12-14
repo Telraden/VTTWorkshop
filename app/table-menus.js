@@ -78,8 +78,8 @@ function makeMenus(T) {
       opt = (L, cur) => L.map(([k, n]) => `<option value="${k}"${(cur || '') === k ? ' selected' : ''}>${n}</option>`).join(''),
       pct = v => Math.round((Number(v) || 0) * 100) + '%';
     const html = HTM`<label class="f">${sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'} <output>${pct(sc.darkness)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkness" value="${Number(sc.darkness) || 0}"></label>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day" title="Плавно убрать темноту">День</button><button type="button" class="btn ghost sm" data-tvis="night" title="Плавно сделать полную темноту">Ночь</button>\
-      <button type="button" class="btn ghost sm" data-tvis="doors" title="Закрыть все двери сцены">Закрыть двери</button></div>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day">День</button><button type="button" class="btn ghost sm" data-tvis="night">Ночь</button>\
+      <button type="button" class="btn ghost sm" data-tvis="doors">Закрыть двери</button></div>\
       <label class="chk" title="Игроки видят только то, что видят их токены"><input type="checkbox" data-tvis="fog"${sc.fog ? ' checked' : ''}><span>Зрение токенов</span></label>\
       <label class="chk" title="Ведущий сам открывает и закрывает области инструментом «Туман вручную» (F)"><input type="checkbox" data-tvis="fogMan"${sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label>\
       <label class="f">Движение токенов<select data-ts="moveRule">${opt(

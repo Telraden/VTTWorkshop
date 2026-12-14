@@ -93,8 +93,7 @@ async function loadTr(sysId, L) {
 }
 
 const P = t => `<p>${esc(t)}</p>`;
-const BTN = () =>
-  `<button type="button" class="tr-btn" aria-pressed="${isOrig()}" title="Показать английский текст книги или перевод">Оригинал</button>`;
+const BTN = () => `<button type="button" class="tr-btn" aria-pressed="${isOrig()}">Оригинал</button>`;
 // описание с переключателем: ru — перевод, en — оригинал, fmt — как показывать текст (по умолчанию абзац)
 // без перевода — только fmt(en), как было
 function trHtml(ru, en, fmt = P, opt = {}) {

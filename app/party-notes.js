@@ -360,9 +360,9 @@ function panel(campId, netp) {
   }
   return HTM`<section class="pn-box" aria-label="Записки партии"><h4>${icon('u-party')}Записки партии</h4>${note ? `<p class="small muted">${esc(note)}</p>` : ''}${
     canNew
-      ? `<div class="row gap"><button type="button" class="btn sm" data-pnnew="note" title="Записка: кто видит и кто правит — на выбор">${icon('plus')}Записка</button><button type="button" class="btn ghost sm" data-pnnew="journal" title="Журнал: папка для записок">${icon('plus')}Журнал</button>${
+      ? `<div class="row gap"><button type="button" class="btn sm" data-pnnew="note">${icon('plus')}Записка</button><button type="button" class="btn ghost sm" data-pnnew="journal">${icon('plus')}Журнал</button>${
           gm && trashOf(book(campId)).length
-            ? `<span class="sp"></span><button type="button" class="btn ghost sm" data-pntrash="1" title="Удаленные записки: вернуть или удалить насовсем">${icon('delete')}Корзина (${trashOf(book(campId)).length})</button>`
+            ? `<span class="sp"></span><button type="button" class="btn ghost sm" data-pntrash="1">${icon('delete')}Корзина (${trashOf(book(campId)).length})</button>`
             : ''
         }</div>`
       : ''
@@ -416,7 +416,7 @@ function fill(w, n) {
       <p class="small muted pn-meta">${icon(n.nk === 'journal' ? 'journal' : 'u-file')}${esc(n.nk === 'journal' ? 'Журнал' : 'Записка')} · владелец: ${esc(byWord(n.own))} · ${esc(seeWord(n.own))} · ${esc(editWord(n.own))}</p>\
       <div class="row gap wrap pn-act">${own ? `<button type="button" class="btn ghost sm" data-pnown="1">${icon('u-lock')}Кто видит и правит</button>` : ''}${
         own ? `<button type="button" class="btn ghost sm danger" data-pndel="1">${icon('delete')}Удалить</button>` : ''
-      }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnhist="1" title="Прежние версии записки: кто и когда правил, вернуть">${icon('u-history')}История</button>` : ''}${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" title="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
+      }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnhist="1">${icon('u-history')}История</button>` : ''}${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" title="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
       ${ed ? RichEdit.bar({ keys: ['ol', 'chk', 'table', 'tog'] }) : ''}<div class="rx pn-ed tx-ed${ed ? '' : ' rx-view'}" data-rx="at" contenteditable="${ed ? 'true' : 'false'}" spellcheck="true" lang="ru" role="textbox" aria-multiline="true" aria-label="Текст записки"${ed ? '' : ' aria-readonly="true"'}>${cleanHTML(n.html || '') || (ed ? '<p></p>' : '')}</div>\
       ${filesLine(n)}<p class="muted small">${ed ? RichEdit.HINT + ' Сохраняется само.' : live ? 'Править эту записку можно только с правом от владельца.' : 'Нет связи с ведущим: только чтение.'}</p>`;
   dirty = false;

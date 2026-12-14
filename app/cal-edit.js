@@ -154,7 +154,7 @@ function form(K, P) {
       )}</select></label><label class="f">каждые, лет<input type="number" min="0" data-ce="leape" value="${K.leap ? K.leap.every : ''}" style="width:5rem"></label><label class="f">дней<input type="number" min="1" data-ce="leapd" value="${K.leap ? K.leap.d || 1 : 1}" style="width:4rem"></label><label class="f">Год начала<input type="number" data-ce="y" value="${(K.start || {}).y || 1}" style="width:6rem"></label></div>
     <label class="f">Луны: «название | цикл, дней | сдвиг, дней», по строке<textarea data-ce="moons" rows="3" placeholder="Массер | 24 | 7">${esc(moonsText(K))}</textarea><small class="muted">Сдвиг подгоняет фазу под счет дней календаря. Луны, заданные на листе персонажа, главнее.</small></label>
     <p class="small muted" data-ce-sum></p>
-    <div class="row gap"><button type="button" class="btn" data-ce-save="1">Сохранить</button><button type="button" class="btn ghost" data-ce-reset="1" title="Вернуть календарь системы кампании">Календарь системы</button></div>`;
+    <div class="row gap"><button type="button" class="btn" data-ce-save="1">Сохранить</button><button type="button" class="btn ghost" data-ce-reset="1">Календарь системы</button></div>`;
 }
 async function open(campId) {
   const B = campId && G$.Lore && G$.Lore.book(campId);

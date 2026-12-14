@@ -118,13 +118,13 @@ function makeViews(X) {
         </label><label class="f">Шаблон<select data-ltpl="1"><option value="">— вставить шаблон —</option>${Object.entries(X.TPL)
           .map(([k, v]) => `<option value="std:${k}">${esc(v[0])}</option>`)
           .join('')}${(b.tpls || []).map(t => `<option value="my:${t.id}">${esc(t.name)} (свой)</option>`).join('')}</select>\
-        </label><button type="button" class="btn ghost sm lr-tpls" data-ltplsave="1" title="Текст этой страницы станет шаблоном книги">${icon('copy')}Сохранить как шаблон</button></div>
+        </label><button type="button" class="btn ghost sm lr-tpls" data-ltplsave="1">${icon('copy')}Сохранить как шаблон</button></div>
       ${RichEdit.bar({ h: 'h3', quote: 1, link: 1, img: 1, sec: 1, clear: 1 })}
       \
         <div class="lr-ed tx-ed rx" data-rx="sec img link at" data-rx-book="${esc(b.id)}" contenteditable="true" spellcheck="true" lang="ru">${Secrets.expand(p, 'edit') || '<p></p>'}</div>
       ${filesHTML(p, true)}<p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац, ячейку таблицы или пункт списка от игроков. ${RichEdit.HINT} «@» — упоминание персонажа, сцены или страницы.</p>
       <div class="row gap">\
-        <button type="button" class="btn ghost sm" data-lfadd="1" title="Документ, таблица, PDF: копия ляжет в папку данных приложения">${icon('import')}Прикрепить файл</button>\
+        <button type="button" class="btn ghost sm" data-lfadd="1">${icon('import')}Прикрепить файл</button>\
         <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''
         }\
@@ -146,7 +146,7 @@ function makeViews(X) {
       </button>\
       <button type="button" class="btn ghost sm${X.st.pview ? ' on' : ''}" data-lpview="${X.st.pview ? 0 : 1}" title="Страница глазами игрока: без закрытых секретов, полей типа и страниц ведущему">${icon('u-show-players')}${X.st.pview ? 'Как видит ведущий' : 'Как видит игрок'}</button>\
       <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Изменить</button><button type="button" class="btn ghost sm" data-lshow="1" \
-      title="Показать в окне игроков">${icon('vision')}Игрокам</button>\
+     >${icon('vision')}Игрокам</button>\
       ${b.net ? '' : `<button type="button" class="x" data-lhist0="1" title="История версий: кто и когда правил, вернуть прежнюю">${icon('u-history')}</button>`}<button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
       ${(() => {
         const ch = [],
@@ -206,9 +206,9 @@ function makeViews(X) {
       
       \
       <div class="row gap wrap lr-pgx"><button type="button" class="btn ghost sm" data-lnpin="${p.id}">${icon('plus')}Вложенная страница</button>\
-      <button type="button" class="btn ghost sm" data-lexp="mdpg" title="Эта страница в файл Markdown (для ведущего: секреты помечены)">${icon('export')}Страница в Markdown</button>${
+      <button type="button" class="btn ghost sm" data-lexp="mdpg">${icon('export')}Страница в Markdown</button>${
         b.pages.some(x => x.parent === p.id)
-          ? `<button type="button" class="btn ghost sm" data-lexp="mdbr" title="Страница со всеми вложенными в один файл Markdown">${icon('export')}Ветка в Markdown</button>`
+          ? `<button type="button" class="btn ghost sm" data-lexp="mdbr">${icon('export')}Ветка в Markdown</button>`
           : ''
       }</div>
       ${
@@ -318,8 +318,8 @@ function makeViews(X) {
       <button type="button" class="btn ghost sm" data-lexp="json">${icon('export')}Файл книги (.json)</button><button type="button" class="btn ghost sm" data-lexp="md">Markdown \
       (.md)</button>\
       <button type="button" class="btn ghost sm" data-lexp="mdp" title="Без страниц «только ведущему» и без закрытых секретов">Markdown для игроков</button>\
-      <button type="button" class="btn ghost sm" data-lzip="book" title="Каждая страница — файл Markdown, папки — разделы и вложенность; открывается в Obsidian">${icon('export')}Архив .zip</button>\
-      <button type="button" class="btn ghost sm" data-lmd="1" title="Заметки Obsidian, выгрузка Notion или файлы .md — в эту книгу или в новую">${icon('import')}Из Obsidian или Notion</button>\
+      <button type="button" class="btn ghost sm" data-lzip="book">${icon('export')}Архив .zip</button>\
+      <button type="button" class="btn ghost sm" data-lmd="1">${icon('import')}Из Obsidian или Notion</button>\
       <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Книга из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}\
       Готовые \
       справки</button>\

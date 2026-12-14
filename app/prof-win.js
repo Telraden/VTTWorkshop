@@ -356,7 +356,7 @@ function detailHtml(S, D, p) {
     )}</select></label><label class="chk small"><input type="checkbox" data-pwbuy="1"${K.st.buy ? ' checked' : ''}><span>Материалы покупаю</span></label>${K.pctHtml('data-pwpct')}</div>
     <div class="row gap pw-act">${
       s.learned
-        ? `<button type="button" class="btn ghost sm" data-pwdel="${x.i}" title="Убрать рецепт из изученных">Забыть</button>`
+        ? `<button type="button" class="btn ghost sm" data-pwdel="${x.i}">Забыть</button>`
         : `<button type="button" class="btn ghost sm" data-pwlearn="${esc(K.rkey(r))}">Выучить рецепт</button>`
     }<span class="sp"></span><button type="button" class="btn" data-pwmake="${x.i}"${
       why ? ` data-pwwhy="${esc(why)}" aria-describedby="pwWhy"` : ''
@@ -399,7 +399,7 @@ function profHtml(S, D, p) {
       <div class="pw-flt" role="group" aria-label="Фильтры">
         <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" title="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
         <button type="button" class="cs-chip" data-pwf="mats" aria-pressed="${W.mats}" title="Своих материалов хватает хотя бы на раз">Есть материалы</button>
-        <button type="button" class="cs-chip" data-pwf="learn" aria-pressed="${W.learn}" title="Показать и рецепты, которых персонаж еще не знает">Неизученные</button>
+        <button type="button" class="cs-chip" data-pwf="learn" aria-pressed="${W.learn}">Неизученные</button>
         <select data-pwtier="1" aria-label="Ступень рецепта"><option value="">Все ступени</option>${C()
           .TIERS.map((t, i) => (C().tierOff(i) ? '' : `<option value="${i}"${W.tier === String(i) ? ' selected' : ''}>${t[0]}</option>`))
           .join('')}</select>

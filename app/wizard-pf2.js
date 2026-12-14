@@ -199,7 +199,7 @@ async function wizard(root, S, c, save, rerender) {
       \
       ${
         c0
-          ? HTM`<p class="row gap"><button type="button" class="btn ghost sm" data-pdist="1" title="Ключевая характеристика класса — первой, затем Телосложение, Ловкость, Мудрость; повышения не повторяются внутри одного шага">Распределить по классу (ключевая: ${esc(ABR[b.cls || c0.key[0]] || '')})</button></p>`
+          ? HTM`<p class="row gap"><button type="button" class="btn ghost sm" data-pdist="1">Распределить по классу (ключевая: ${esc(ABR[b.cls || c0.key[0]] || '')})</button></p>`
           : ''
       }
       <div class="pb-wrap">\
@@ -452,7 +452,7 @@ async function wizard(root, S, c, save, rerender) {
       HTM`<li><button type="button" data-pspadd="${s.id}"${(d.spells || []).includes(s.id) ? ' disabled' : ''}><b>${esc(s.name)}</b>\
         <span>${rk(s)}${s.focus ? ' · фокус' : ''}</span><small>${traitsHTML(s.traits)} · ${esc(s.time || '')} · ${esc(s.range || '')}</small>\
         </button></li>`;
-    const mine = HTM`<section><h3>Выбраны (${(d.spells || []).length})</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1" title="Окно подбора: ранги, традиции, время, известные">Подбор заклинаний…</button></div><ul class="g-mine">${
+    const mine = HTM`<section><h3>Выбраны (${(d.spells || []).length})</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1">Подбор заклинаний…</button></div><ul class="g-mine">${
       (d.spells || [])
         .map((id, i) => {
           const s = L.spells.find(x => x.id === id);

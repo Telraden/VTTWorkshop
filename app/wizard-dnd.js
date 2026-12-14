@@ -307,7 +307,7 @@ async function wizard(root, S, c, save, rerender) {
         cnt.prep > cnt.maxP ? 'bad' : ''
       }">${cnt.prep}/${cnt.maxP}</b>${cnt.cantr > cnt.maxC || cnt.prep > cnt.maxP ? ' — <span class="bad">больше, чем позволяет класс</span>' : ''}</p>
       <div class="g-two">\
-          <section><h3>Выбраны (${(d.spells || []).length})</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1" title="Окно подбора: круги, школы, время, концентрация, доступность по классу">Подбор заклинаний…</button></div><ul class="g-mine">${
+          <section><h3>Выбраны (${(d.spells || []).length})</h3><div class="row gap"><button type="button" class="btn sm" data-spb="1">Подбор заклинаний…</button></div><ul class="g-mine">${
             (d.spells || [])
               .map((id, i) => {
                 const s = L.spells.find(x => x.id === id);
@@ -391,7 +391,7 @@ async function wizard(root, S, c, save, rerender) {
                 e.dmg ? e.dmg + ' ' + DND.dmgRu(e.dt) : e.ac ? 'КД ' + e.ac.base : esc(e.cat || (e.cats || []).join(', '))
               }\
               </small>\
-              </button><button type="button" class="btn ghost sm g-buy" data-debuy="${e.id}" title="Купить: списать монеты">Купить</button>\
+              </button><button type="button" class="btn ghost sm g-buy" data-debuy="${e.id}">Купить</button>\
               <button type="button" class="btn ghost sm g-buy" data-decart="${e.id}" title="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`
         )
         .join('')}\

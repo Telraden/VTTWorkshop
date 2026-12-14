@@ -61,9 +61,7 @@ function html(rerender) {
   return HTM`<h4>Справочник мира</h4>\
     <div class="row gap trf-top"><select data-trfb aria-label="Книга">${books()
       .map(b => `<option value="${esc(b.id)}"${b.id === st.book ? ' selected' : ''}>${esc(b.name)}</option>`)
-      .join(
-        ''
-      )}</select><button type="button" class="btn ghost sm" data-trfj="1" title="Справочник целиком: папки слева, страница справа">${icon('u-lore')}Журнал</button></div>\
+      .join('')}</select><button type="button" class="btn ghost sm" data-trfj="1">${icon('u-lore')}Журнал</button></div>\
     <input type="search" data-trfq value="${esc(st.q)}" placeholder="Найти страницу, раздел или метку" aria-label="Поиск по справочнику мира">\
     <p class="small muted">Страниц: ${pg.length}${q ? '' : ' · папки — разделы книги'}</p>\
     <div class="trf-tree">${

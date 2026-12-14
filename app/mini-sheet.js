@@ -181,12 +181,10 @@ function makeMini(T) {
     Morph.html(B, html); // точечно (ui-morph.js)
     B.scrollTop = top;
     el.querySelector('.mns-f').innerHTML = `${
-      ch && own
-        ? `<button type="button" class="btn ghost sm" data-mnsfull="tab" title="Полный лист вкладкой рядом со столом">${icon('sheet')}Полный лист</button>`
-        : ''
+      ch && own ? `<button type="button" class="btn ghost sm" data-mnsfull="tab">${icon('sheet')}Полный лист</button>` : ''
     }${
       own && T.tokCfg && can('look', t)
-        ? `<button type="button" class="btn ghost sm" data-mnscfg="1" title="Имя, вид, зрение, свет, полоски">${icon('u-settings')}Настройки токена</button>`
+        ? `<button type="button" class="btn ghost sm" data-mnscfg="1">${icon('u-settings')}Настройки токена</button>`
         : ''
     }${
       ch && own && charOwn(ch)

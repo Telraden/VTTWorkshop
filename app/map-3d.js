@@ -86,15 +86,15 @@ async function open(o) {
     <div class="m3d-b" role="group" aria-label="Камера">
       <button type="button" class="btn ghost sm" data-m3="left" title="Повернуть карту влево (стрелка влево)">⟲</button>
       <button type="button" class="btn ghost sm" data-m3="right" title="Повернуть карту вправо (стрелка вправо)">⟳</button>
-      <button type="button" class="btn ghost sm" data-m3="down" title="Наклонить сильнее, ближе к горизонту (стрелка вниз)">Наклон +</button>
-      <button type="button" class="btn ghost sm" data-m3="up" title="Наклонить меньше, ближе к виду сверху (стрелка вверх)">Наклон −</button>
+      <button type="button" class="btn ghost sm" data-m3="down">Наклон +</button>
+      <button type="button" class="btn ghost sm" data-m3="up">Наклон −</button>
       <button type="button" class="btn ghost sm" data-m3="in" title="Приблизить (+ или колесо мыши)">+</button>
       <button type="button" class="btn ghost sm" data-m3="out" title="Отдалить (− или колесо мыши)">−</button>
-      <button type="button" class="btn ghost sm" data-m3="top" title="Смотреть сверху, север наверху">Сверху</button>
-      <button type="button" class="btn ghost sm" data-m3="reset" title="Вернуть вид, с которым окно открылось (Home)">Сбросить</button>
+      <button type="button" class="btn ghost sm" data-m3="top">Сверху</button>
+      <button type="button" class="btn ghost sm" data-m3="reset">Сбросить</button>
       <label class="m3d-ex" title="Во сколько раз поднять рельеф">Рельеф <input type="range" min="0" max="3" step="0.1" value="1" data-m3ex data-nopct aria-label="Высота рельефа" aria-valuetext="×1"><output data-m3exv>×1</output></label>
     </div>
-    <button type="button" class="btn sm" data-m3="close" title="Закрыть 3D и вернуться к обычному виду (Esc)">Обычный вид</button>
+    <button type="button" class="btn sm" data-m3="close">Обычный вид</button>
   </div>
   <div class="m3d-c" tabindex="0" aria-label="Трехмерный вид карты: стрелки поворачивают и наклоняют, плюс и минус меняют масштаб"><p class="m3d-wait">Готовлю 3D-вид…</p></div>
   <p class="m3d-f small muted">Тяни мышью, чтобы повернуть и наклонить карту. Правой кнопкой или с Shift карта сдвигается, колесо меняет масштаб.${
