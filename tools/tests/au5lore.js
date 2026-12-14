@@ -71,6 +71,16 @@ const ok = (name, v, info = '') => {
       (pg('p-lore') || {}).html
     );
     ok('страница «Существа» без бестиария видна, как раньше', !!pg('p-old'));
+    // п. 27: картинка file: на чужом компьютере (UNC) в листе не показывается и в интерфейсе
+    const unc = await p.evaluate(async () => {
+      const { cleanChar } = await import('./util-base.js');
+      return ['file:////evil/x.png', 'file:/\\\\evil\\x.png'].map(u => cleanChar({ id: 'u', portrait: u }).portrait);
+    });
+    ok(
+      'file:////хост и file:/\\\\хост не остаются картинкой листа',
+      unc.every(v => !v),
+      JSON.stringify(unc)
+    );
     ok('без ошибок страницы', !errs.length, errs.join(' | '));
   } catch (e) {
     ok('без исключений', false, e.stack);

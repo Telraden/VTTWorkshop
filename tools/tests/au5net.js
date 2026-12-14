@@ -41,6 +41,13 @@ const PNG = Buffer.from(
       !c2.portrait && (c2.extImg || [])[0] === 'https://example.com/p.png' && c2.extAt['https://example.com/p.png'] === 'portrait',
       JSON.stringify(c2)
     );
+    // п. 27: ссылки на чужой компьютер (UNC) в любом виде file: уходят из листа; путь с буквой диска остается
+    for (const u of ['file:////evil/share/x.png', 'file:/\\\\evil\\x.png', 'file://evil/x.png', '\\\\evil\\x.png']) {
+      const cu = fn({ id: 'u', portrait: u });
+      ok('ссылка ' + u + ' не остается в листе', !cu.portrait, String(cu.portrait));
+    }
+    const cl = fn({ id: 'l', portrait: 'file:///C:/img/x.png' });
+    ok('путь с буквой диска не считается чужим', cl.portrait === 'file:///C:/img/x.png', String(cl.portrait));
     // 2) путь поля «__proto__.x» не дописывает свойство всем объектам
     const ch = { id: 'z', extImg: [U + 'p.png'], extAt: { [U + 'p.png']: '__proto__.polluted' } };
     await img.ownImgs(ch, dir, { ext: true });

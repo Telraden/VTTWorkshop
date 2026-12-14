@@ -59,7 +59,8 @@ function sendRaw(ws, s, type) {
 // ссылкой становится ссылкой-текстом (как cleanHTML), url(…) в стилях — none. Чужой адрес — http, https, //…, \\хост\… и
 // file://хост/… (на Windows — сетевая папка чужого компьютера).
 const IMG_KEY = /^(portrait|token|img|image|images|art|icon|pic|avatar|bg|background|src|cover|photo)$/i;
-const EXT_P = String.raw`(?:(?:https?:)?[\\/]{2}|file:[\\/]{2}(?![\\/]))`;
+// file: — внешний, если после косых нет буквы диска (file://хост, file:////хост, file:/\\хост — путь UNC, аудит 5, п. 27)
+const EXT_P = String.raw`(?:(?:https?:)?[\\/]{2}|file:(?![\\/]*[a-z]:))`;
 const EXT = new RegExp('^\\s*' + EXT_P, 'i'),
   EXT_TAG = new RegExp(String.raw`<img\b[^>]*\bsrc\s*=\s*(["']?)\s*(` + EXT_P + String.raw`[^"'\s>]*)\1[^>]*>`, 'gi'),
   EXT_URL = new RegExp(String.raw`url\(\s*["']?\s*` + EXT_P + String.raw`[^)]*\)`, 'gi');

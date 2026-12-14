@@ -434,9 +434,23 @@ module.exports = function initNet(ctx) {
     return f[f.length - 1].trim() || a;
   };
   // подбор пароля: после 5 неверных попыток с одного адреса — минута отказа
-  const fails = new Map();
+  const fails = new Map(),
+    failAll = { n: 0, t: 0, until: 0 };
+  // соединения без входа с одного адреса (аудит 5, п. 22): не больше 16 сразу
+  const pend = new Map();
   function onConn(ws, req) {
     const c = { id: crypto.randomBytes(6).toString('hex'), ws, ok: false, name: '', charId: '', ip: ipOf(req), alive: true };
+    const pn = (pend.get(c.ip) || 0) + 1;
+    if (pn > 16) return ws.terminate();
+    pend.set(c.ip, pn);
+    let pendOn = true;
+    const unpend = () => {
+      if (!pendOn) return;
+      pendOn = false;
+      const v = (pend.get(c.ip) || 1) - 1;
+      if (v > 0) pend.set(c.ip, v);
+      else pend.delete(c.ip);
+    };
     ws.on('pong', () => {
       c.alive = true;
       // задержка связи для панели игроков
@@ -449,8 +463,9 @@ module.exports = function initNet(ctx) {
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
     ws.on('message', (raw0, isBin) => {
       let m, raw;
-      // до входа — только короткое текстовое приветствие: двоичный (сжатый) кадр не распаковывается
-      if (!c.ok && isBin) return ws.close();
+      // до входа — только короткое текстовое приветствие: двоичный (сжатый) кадр не распаковывается, длинный не
+      // разбирается (аудит 5, п. 22: размер — до JSON.parse)
+      if (!c.ok && (isBin || (raw0 && raw0.length > 4096))) return ws.close();
       try {
         raw = textOf(ws, raw0, isBin);
         m = JSON.parse(raw);
@@ -475,13 +490,19 @@ module.exports = function initNet(ctx) {
         const now = Date.now(),
           fl = fails.get(c.ip);
         if (fl && fl.until > now) return no('Слишком много неверных паролей: подожди минуту');
+        // общий предел (аудит 5, п. 23): адрес можно менять (IPv6, туннель без настоящего адреса), поэтому после 30
+        // неверных паролей за минуту от всех вместе пароль минуту не проверяется
+        if (failAll.until > now) return no('Слишком много неверных паролей: подожди минуту');
         // пароль сравнивается постоянным по времени способом
         const a = Buffer.from(String(m.pw || '')),
           b = Buffer.from(H.pw || '');
         if (H.pw && (a.length !== b.length || !crypto.timingSafeEqual(a, b))) {
           const k = ((fl && fl.n) || 0) + 1;
-          if (fails.size > 5000) fails.clear();
+          // много адресов: уходят самые старые записи, а не все сразу (иначе сброс открывал бы подбор заново)
+          if (fails.size > 5000) for (const key of [...fails.keys()].slice(0, 1000)) fails.delete(key);
           fails.set(c.ip, k >= 5 ? { n: 0, until: now + 60000 } : { n: k, until: 0 });
+          if (now - failAll.t > 60000) ((failAll.t = now), (failAll.n = 0));
+          if (++failAll.n >= 30) ((failAll.until = now + 60000), (failAll.n = 0), (failAll.t = now));
           return no('Неверный пароль');
         }
         fails.delete(c.ip);
@@ -490,6 +511,7 @@ module.exports = function initNet(ctx) {
           return no('Ведущий отключил тебя от этой игры');
         c.ok = true;
         clearTimeout(wait);
+        unpend();
         // переподключение: прежнее соединение того же приложения (тот же ключ) могло еще не закрыться — оно уступает место
         c.key = String(m.key || '').slice(0, 40);
         for (const o of [...H.clients.values()])
@@ -597,6 +619,10 @@ module.exports = function initNet(ctx) {
       if (m.t === 'upload') {
         const src = m.c,
           no = text => send(ws, { t: 'err', text });
+        // не больше 20 персонажей за 10 минут с одного соединения (аудит 5, п. 22: по 32 МБ заполнили бы диск ведущего)
+        c.upL = (c.upL || []).filter(t => now - t < 600000);
+        if (c.upL.length >= 20) return no('Слишком много персонажей подряд: подожди несколько минут');
+        c.upL.push(now);
         if (!src || typeof src !== 'object' || !src.system || !src.data || typeof src.data !== 'object') return no('Это не персонаж');
         // с картинками персонажа внутри (первая отправка за соединение, net-client.js imgsOut) — как у правки персонажа
         if (String(raw).length > 32 * 1024 * 1024) return no('Персонаж слишком большой (больше 32 МБ)');
@@ -867,6 +893,7 @@ module.exports = function initNet(ctx) {
     });
     ws.on('close', () => {
       clearTimeout(wait);
+      unpend();
       // персонаж ждет своего игрока минуту: за время переподключения его не займет другой
       if (c.charId && c.key && !c.kicked) H.hold.set(c.charId, { key: c.key, name: c.name, until: Date.now() + 60000 });
       if (H.clients.delete(c.id) && c.ok) {
@@ -923,6 +950,8 @@ module.exports = function initNet(ctx) {
     H.done = new Map();
     H.running = new Map();
     fails.clear();
+    pend.clear();
+    Object.assign(failAll, { n: 0, t: 0, until: 0 });
     loadPerms();
     return new Promise((res, rej) => {
       const srv = http.createServer(onHttp);

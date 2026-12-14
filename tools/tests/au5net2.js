@@ -61,8 +61,8 @@ const NET = require(path.join(ROOT, 'net-main.js'))({
 });
 const VER = 2;
 // игрок: соединение, приветствие, полученные сообщения
-async function player(name, key) {
-  const ws = new WS('ws://127.0.0.1:' + PORT + '/vtt');
+async function player(name, key, o = {}) {
+  const ws = new WS('ws://127.0.0.1:' + PORT + '/vtt', o.ip ? { headers: { 'x-forwarded-for': o.ip } } : {});
   const got = [];
   ws.on('message', b => {
     try {
@@ -72,10 +72,17 @@ async function player(name, key) {
     }
   });
   await new Promise((r, j) => (ws.on('open', r), ws.on('error', j)));
-  ws.send(JSON.stringify({ t: 'hello', v: VER, pw: '', name, key }));
+  ws.send(JSON.stringify({ t: 'hello', v: VER, pw: o.pw || '', name, key }));
   await wait(() => got.some(m => m.t === 'welcome' || m.t === 'err'));
   const w = got.find(m => m.t === 'welcome') || {};
-  return { ws, got, name: w.name, send: m => ws.send(JSON.stringify(m)), close: () => ws.close() };
+  return {
+    ws,
+    got,
+    name: w.name,
+    err: (got.find(m => m.t === 'err') || {}).text || '',
+    send: m => ws.send(JSON.stringify(m)),
+    close: () => ws.close(),
+  };
 }
 (async () => {
   const E = { sender: win };
@@ -170,6 +177,39 @@ async function player(name, key) {
       JSON.stringify(sc.combat)
     );
     ok('ход скрытого токена не выдает его id', sc.combat && sc.combat.active !== 'hid', JSON.stringify(sc.combat));
+    // п. 22: не больше 20 персонажей за 10 минут с одного соединения
+    for (let k = 0; k < 21; k++)
+      evil.send({ t: 'upload', c: { id: 'up' + k, name: 'Копия ' + k, system: 'gurps4', data: { total: 1 }, fields: {} } });
+    ok(
+      '21-й персонаж подряд не принят',
+      await wait(() => evil.got.some(m => m.t === 'err' && /Слишком много персонажей/.test(m.text || '')))
+    );
+    // п. 22: не больше 16 соединений без входа с одного адреса
+    const idle = [];
+    for (let k = 0; k < 17; k++) {
+      const s = new WS('ws://127.0.0.1:' + PORT + '/vtt', { headers: { 'x-forwarded-for': '203.0.113.7' } });
+      s.on('error', () => 0);
+      idle.push(s);
+    }
+    await sleep(800);
+    const open = idle.filter(s => s.readyState === WS.OPEN).length;
+    ok('17-е соединение без входа с того же адреса закрыто', open <= 16, 'открыто ' + open);
+    for (const s of idle) s.terminate();
+    // п. 23: общий предел неверных паролей — с разных адресов
+    await H.handle['net:hostStop']({});
+    await sleep(200);
+    await H.handle['net:hostStart'](E, { port: PORT, pw: 'верный', name: 'Мастер' });
+    for (let k = 0; k < 30; k++) {
+      const q = await player('П' + k, 'k-pw' + k, { pw: 'неверный', ip: '198.51.100.' + (k + 1) });
+      q.close();
+    }
+    const late = await player('Поздний', 'k-late', { pw: 'верный', ip: '192.0.2.200' });
+    all.push(late);
+    ok(
+      'после 30 неверных паролей с разных адресов вход минуту закрыт',
+      !late.name && /Слишком много/.test(late.err),
+      late.name + ' ' + late.err
+    );
   } catch (e) {
     ok('без исключений', false, e.stack);
   } finally {
