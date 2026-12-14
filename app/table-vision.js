@@ -421,7 +421,190 @@ function makeVision(T) {
           };
         })
         .filter(l => l.rr > 0),
+      ...dayLights(),
     ];
+  }
+  // ---------- помещения: замкнутые стены и потолки (решение автора 14.12.2026) ----------
+  // Внутри помещения нет дневного и лунного света и погоды. Помещение — то, куда с края сцены нельзя пройти, не пересекая
+  // стену, окно или дверь (открытую тоже: она — часть контура комнаты), если у сцены включено «Замкнутые стены — помещения»
+  // (sc.rooms, по умолчанию да), и все под рисунками с флажком «Потолок» (d.roof). Маска — в масштабе канвы тумана (TS.FK).
+  // Дневной свет действует только у «Сцены на улице»: снаружи темнота по часу календаря, внутри — «Темнота в помещениях»
+  // (sc.inDark, пусто — как ночью на улице), свет дня заходит в открытые двери, окна и открытые края потолка.
+  const roofs = (sc = TS.sc) => (sc.drawings || []).filter(d => d.roof && d.type !== 'text');
+  let IN = null;
+  function inMask(W, H) {
+    const sc = TS.sc,
+      R = roofs(sc),
+      useW = sc.rooms !== false && sc.walls.some(w => w.kind !== 'invis');
+    if (!useW && !R.length) return null;
+    losFresh();
+    const key = `${W}x${H}|${losSig}|${useW ? 1 : 0}|${R.map(d => `${d.id}:${JSON.stringify(d.pts || d.r || '')}`).join(';')}`;
+    if (IN && IN.key === key) return IN.c ? IN : null;
+    const c = mk(W, H),
+      x = c.getContext('2d', { willReadFrequently: true }),
+      k = TS.FK;
+    let any = false;
+    if (useW) {
+      const wc = mk(W, H),
+        g = wc.getContext('2d', { willReadFrequently: true });
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.lineCap = 'round';
+      g.beginPath();
+      for (const w of sc.walls) {
+        if (w.kind === 'invis') continue;
+        g.moveTo(w.x1 * k, w.y1 * k);
+        g.lineTo(w.x2 * k, w.y2 * k);
+      }
+      g.stroke();
+      const wd = g.getImageData(0, 0, W, H).data,
+        N = W * H,
+        wall = i => wd[i * 4 + 3] > 100,
+        seen = new Uint8Array(N),
+        q = new Int32Array(N);
+      let qh = 0,
+        qt = 0;
+      const add = i => {
+        if (!seen[i] && !wall(i)) {
+          seen[i] = 1;
+          q[qt++] = i;
+        }
+      };
+      for (let i = 0; i < W; i++) (add(i), add((H - 1) * W + i));
+      for (let j = 0; j < H; j++) (add(j * W), add(j * W + W - 1));
+      while (qh < qt) {
+        const i = q[qh++],
+          cx = i % W;
+        if (cx > 0) add(i - 1);
+        if (cx < W - 1) add(i + 1);
+        if (i >= W) add(i - W);
+        if (i < N - W) add(i + W);
+      }
+      const im = x.createImageData(W, H),
+        o = im.data;
+      for (let i = 0; i < N; i++) {
+        // внутри — не достигнутое с края; стена — внутри, если рядом есть внутреннее
+        let v = !seen[i] && !wall(i);
+        if (!v && wall(i)) {
+          const cx = i % W;
+          v =
+            (cx > 0 && !seen[i - 1] && !wall(i - 1)) ||
+            (cx < W - 1 && !seen[i + 1] && !wall(i + 1)) ||
+            (i >= W && !seen[i - W] && !wall(i - W)) ||
+            (i < N - W && !seen[i + W] && !wall(i + W));
+        }
+        if (v) {
+          o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = o[i * 4 + 3] = 255;
+          any = true;
+        }
+      }
+      x.putImageData(im, 0, 0);
+    }
+    for (const d of R) {
+      const { pts, closed } = shapePts(d);
+      if (!closed || pts.length < 3) continue;
+      x.fillStyle = '#fff';
+      polyPath(x, pts, k);
+      x.fill();
+      any = true;
+    }
+    IN = { key, c: any ? c : null, W, H, a: null };
+    return any ? IN : null;
+  }
+  // внутри ли точка сцены (по маске помещений)
+  function isIn(px, py) {
+    const W = Math.ceil(TS.sc.w * TS.FK),
+      H = Math.ceil(TS.sc.h * TS.FK),
+      M = inMask(W, H);
+    if (!M) return false;
+    if (!M.a) M.a = M.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const i = Math.floor(px * TS.FK),
+      j = Math.floor(py * TS.FK);
+    return i >= 0 && j >= 0 && i < W && j < H && M.a[(j * W + i) * 4 + 3] > 127;
+  }
+  // темнота в помещениях: своя у сцены или как ночью; null — помещения не отличаются от улицы (не «Сцена на улице»)
+  function inDark(sc = TS.sc) {
+    if (!sc.outdoor) return null;
+    const v = sc.inDark === '' || sc.inDark == null ? Number(sc.darkness) || 0 : Number(sc.inDark) || 0;
+    return Math.max(v, T.sceneDark(sc));
+  }
+  // помещения действуют: сцена на улице, внутри темнее, чем снаружи, и есть что считать помещением
+  function indoor(W, H) {
+    const d = inDark();
+    if (d == null || d <= T.sceneDark() + 0.001) return null;
+    const M = inMask(W, H);
+    return M ? { c: M.c, key: M.key + '|' + d, d } : null;
+  }
+  // свет дня в проемах: открытые двери и окна на границе помещения, открытые края потолков; сила — по разнице темноты
+  let DL = { key: '', v: [] };
+  function dayLights() {
+    const sc = TS.sc,
+      d = inDark(sc),
+      out = T.sceneDark(sc);
+    if (d == null || d - out < 0.05) return [];
+    const W = Math.ceil(sc.w * TS.FK),
+      H = Math.ceil(sc.h * TS.FK),
+      M = inMask(W, H);
+    if (!M) return [];
+    const f = Math.min(1, (d - out) / Math.max(0.05, d)),
+      key = `${M.key}|${f.toFixed(2)}|${sc.walls.map(w => (w.door && w.open ? 1 : 0)).join('')}`;
+    if (DL.key === key) return DL.v;
+    const C = cell(),
+      pts = [],
+      side = (x, y, nx, ny) => {
+        const a = isIn(x + nx * C * 0.35, y + ny * C * 0.35),
+          b = isIn(x - nx * C * 0.35, y - ny * C * 0.35);
+        return a !== b;
+      };
+    for (const w of sc.walls) {
+      if (!((w.door && w.open) || w.kind === 'window')) continue;
+      const mx = (w.x1 + w.x2) / 2,
+        my = (w.y1 + w.y2) / 2,
+        L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+      if (side(mx, my, -(w.y2 - w.y1) / L, (w.x2 - w.x1) / L)) pts.push([mx, my]);
+    }
+    // края потолков без стен: точки через клетку, где снаружи улица и путь внутрь не закрыт стеной
+    for (const r of roofs(sc)) {
+      const { pts: P, closed } = shapePts(r);
+      if (!closed || P.length < 3) continue;
+      let run = 0;
+      for (let i = 0; i < P.length; i++) {
+        const [ax, ay] = P[i],
+          [bx, by] = P[(i + 1) % P.length],
+          L = Math.hypot(bx - ax, by - ay);
+        if (!L) continue;
+        const nx = -(by - ay) / L,
+          ny = (bx - ax) / L;
+        for (let s = C / 2; s < L; s += C) {
+          const x = ax + ((bx - ax) * s) / L,
+            y = ay + ((by - ay) * s) / L,
+            o1 = [x + nx * C * 0.35, y + ny * C * 0.35],
+            o2 = [x - nx * C * 0.35, y - ny * C * 0.35];
+          if (isIn(...o1) !== isIn(...o2) && lineClear(o1[0], o1[1], o2[0], o2[1], null)) {
+            if (run++ % 3 === 0) pts.push([x, y]);
+          } else run = 0;
+        }
+      }
+    }
+    const b = 1.5 * C * f,
+      r = 5 * C * f;
+    DL = {
+      key,
+      v: pts.map(([x, y]) => ({
+        x,
+        y,
+        z: null,
+        zt: (Terrain.on(sc) ? Terrain.at(sc, x, y) : 0) + unit() * 2,
+        r,
+        b,
+        rr: r,
+        gp: null,
+        flk: 0,
+        l: null,
+        day: true,
+      })),
+    };
+    return DL.v;
   }
   // ---------- освещенность в точке и видимость цели для расчета атаки ----------
   // свободна ли прямая между точками (стены, закрытые двери; окна и невидимые стены не мешают свету)
@@ -439,7 +622,9 @@ function makeVision(T) {
     return Terrain.clear(TS.sc, s.x, s.y, s.zt, x, y, z == null ? Terrain.at(TS.sc, x, y) : z);
   }
   // сцена влияет на броски: настройка сцены «Освещение влияет на броски» (по умолчанию да) и есть темнота
-  const lightFxOn = (sc = TS.sc) => sc.lightFx !== false && (GLight.mode(sc) === 'b574' ? ambPen(sc) < 0 : T.sceneDark(sc) > 0.0001);
+  const lightFxOn = (sc = TS.sc) =>
+    sc.lightFx !== false &&
+    (GLight.mode(sc) === 'b574' ? ambPen(sc) < 0 || (inDark(sc) || 0) > 0.0001 : T.sceneDark(sc) > 0.0001 || (inDark(sc) || 0) > 0.0001);
   // общий штраф сцены GURPS по таблице с. 574 (схема 'b574'); не задан — по темноте сцены (100% = −10)
   function ambPen(sc = TS.sc) {
     if (sc.gAmb !== '' && sc.gAmb != null && !isNaN(Number(sc.gAmb))) return Math.max(-10, Math.min(0, Math.round(Number(sc.gAmb))));
@@ -447,13 +632,16 @@ function makeVision(T) {
   }
   // уровень света в точке: 'bright' (яркий радиус или общий свет), 'dim' (сумрак источника), 'dark' (нет света)
   function lightLvl(x, y, z = null) {
-    const dark = T.sceneDark();
+    // в помещении у «Сцены на улице» — своя темнота, без дневного света (inDark)
+    const dIn = inDark(),
+      inside = dIn != null && dIn > T.sceneDark() + 0.001 && isIn(x, y),
+      dark = inside ? dIn : T.sceneDark();
     if (!lightFxOn()) return { on: false, level: 'bright', dark };
     // GURPS по таблице с. 574: лучший штраф из общего освещения и видимых источников (каждый слабеет с расстоянием)
     if (GLight.mode(TS.sc) === 'b574') {
       losFresh();
       const ypc = GLight.ydPerCell(TS.sc.grid);
-      let pen = ambPen(),
+      let pen = inside ? Math.min(ambPen(), -Math.round(10 * dark)) : ambPen(),
         src = false;
       for (const s of lightSources()) {
         const d = Math.hypot(s.x - x, s.y - y);
@@ -465,9 +653,9 @@ function makeVision(T) {
         }
       }
       pen = Math.max(-10, pen);
-      return { on: true, level: pen >= 0 ? 'bright' : pen <= -10 ? 'dark' : 'dim', dark, src, pen, b574: true };
+      return { on: true, level: pen >= 0 ? 'bright' : pen <= -10 ? 'dark' : 'dim', dark, src, pen, b574: true, inside };
     }
-    if (ambient(dark)) return { on: true, level: 'bright', amb: true, dark };
+    if (ambient(dark)) return { on: true, level: 'bright', amb: true, dark, inside };
     losFresh();
     let v = 0,
       src = null;
@@ -480,7 +668,7 @@ function makeVision(T) {
         src = s;
       }
     }
-    return { on: true, level: v === 2 ? 'bright' : v === 1 ? 'dim' : 'dark', dark, src: !!src };
+    return { on: true, level: v === 2 ? 'bright' : v === 1 ? 'dim' : 'dark', dark, src: !!src, inside };
   }
   // видит ли атакующий t цель g: свет в точке цели и зрение атакующего (темное зрение: дальность в клетках, Infinity — без предела;
   // ночное зрение GURPS — уровни, снижающие штраф за неполную темноту)
@@ -584,6 +772,9 @@ function makeVision(T) {
       // зрение по направлению взгляда (сцена, «Зрение по направлению»): видна только дуга зрения, свой гекс и соседние — всегда
       // дуга зрения — только у токена, которого явно повернули (круг обзора без поворота зрение не сужает)
       fh = Facing.visOn(t) && Number.isFinite(Number(t.face)) ? Facing.visHalf(t) : 180,
+      // помещения: общий свет улицы внутрь не заходит, если внутри темнее порога
+      IM = amb > 0 ? indoor(W, H) : null,
+      ambIn = IM ? ambient(IM.d) : amb,
       key = [
         W,
         H,
@@ -597,6 +788,7 @@ function makeVision(T) {
         t.size,
         fh < 180 ? Math.round(t.face) + '/' + fh : '',
         Terrain.sig(TS.sc),
+        IM ? IM.key + ambIn : '',
       ].join('|');
     let e = SEER.get(t.id);
     if (e && e.key === key) return e;
@@ -612,8 +804,13 @@ function makeVision(T) {
     if (amb > 0) {
       c.fillStyle = `rgba(255,255,255,${amb})`;
       c.fillRect(0, 0, W, H);
+      if (IM && ambIn < amb) {
+        c.globalCompositeOperation = 'destination-out';
+        c.drawImage(IM.c, 0, 0);
+        c.globalCompositeOperation = 'source-over';
+      }
     }
-    if (amb < 1) {
+    if (amb < 1 || ambIn < 1) {
       c.drawImage(lit, 0, 0);
       if (S.dark === Infinity) {
         c.fillStyle = '#fff';
@@ -659,7 +856,7 @@ function makeVision(T) {
       Terrain.drawMask(c, tm.g, tm.c, k);
       c.globalCompositeOperation = 'source-over';
     } else e.v0 = e.v0A = null;
-    e.hasD = amb < 1 && S.dark > 0;
+    e.hasD = (amb < 1 || ambIn < 1) && S.dark > 0;
     if (e.hasD) {
       e.d = fresh(e.d, W, H);
       const dc = e.d.getContext('2d');
@@ -802,9 +999,24 @@ function makeVision(T) {
   // затемнение сцены: темнота минус свет (и минус темное зрение персонажей)
   function darkLayer(W, H, dark, lit, dv) {
     const d = scratch(2, W, H),
-      dc = d.getContext('2d');
+      dc = d.getContext('2d'),
+      IM = indoor(W, H);
     dc.fillStyle = tintOf(TS.sc, Math.min(1, dark) * 0.82);
     dc.fillRect(0, 0, W, H);
+    // помещения: внутри своя темнота (без дневного света)
+    if (IM) {
+      dc.globalCompositeOperation = 'destination-out';
+      dc.drawImage(IM.c, 0, 0);
+      dc.globalCompositeOperation = 'source-over';
+      const m = scratch(7, W, H),
+        mc = m.getContext('2d');
+      mc.fillStyle = tintOf(TS.sc, Math.min(1, IM.d) * 0.82);
+      mc.fillRect(0, 0, W, H);
+      mc.globalCompositeOperation = 'destination-in';
+      mc.drawImage(IM.c, 0, 0);
+      mc.globalCompositeOperation = 'source-over';
+      dc.drawImage(m, 0, 0);
+    }
     dc.globalCompositeOperation = 'destination-out';
     dc.drawImage(lit, 0, 0);
     if (dv) dc.drawImage(dv, 0, 0);
@@ -815,13 +1027,14 @@ function makeVision(T) {
   let DK = null;
   function darkOnly() {
     if (!TS.sc) return null;
-    const dark = T.sceneDark();
-    if (!(dark > 0)) return null;
-    const W = Math.ceil(TS.sc.w * TS.FK),
-      H = Math.ceil(TS.sc.h * TS.FK);
+    const dark = T.sceneDark(),
+      W = Math.ceil(TS.sc.w * TS.FK),
+      H = Math.ceil(TS.sc.h * TS.FK),
+      IM = indoor(W, H);
+    if (!(dark > 0) && !IM) return null;
     losFresh();
     const lit = litMap(W, H),
-      key = `${lit.key}|${dark}|${TS.sc.darkHue || ''}|${TS.sc.darkSat ?? ''}`;
+      key = `${lit.key}|${dark}|${TS.sc.darkHue || ''}|${TS.sc.darkSat ?? ''}|${IM ? IM.key : ''}`;
     if (DK && DK.width === W && DK.height === H && DK.key === key) return DK;
     DK = fresh(DK, W, H);
     DK.getContext('2d').drawImage(darkLayer(W, H, dark, lit, null), 0, 0);
@@ -942,7 +1155,7 @@ function makeVision(T) {
     f.globalCompositeOperation = 'source-over';
     // темнота сцены поверх, свет и темное зрение ее снимают
     // (только на видимом: память и так притушена, ночью она не должна пропадать совсем)
-    if (dark > 0) {
+    if (dark > 0 || indoor(W, H)) {
       const dl = darkLayer(W, H, dark, lit, anyDv ? dvU : null),
         dc = dl.getContext('2d');
       dc.globalCompositeOperation = 'destination-in';
@@ -1052,6 +1265,12 @@ function makeVision(T) {
     feet,
     ground,
     seesTok,
+    isIn,
+    // маска помещений (замкнутые стены и потолки) в масштабе канвы тумана или null
+    indoorMask: () => {
+      const M = TS.sc && inMask(Math.ceil(TS.sc.w * TS.FK), Math.ceil(TS.sc.h * TS.FK));
+      return M ? M.c : null;
+    },
     tokH,
     span,
     cast,
@@ -1250,6 +1469,19 @@ const TableVision = {
       }</select></label>\
       <label class="f" title="Тон цвета темноты: от бирюзового до синего">Тон <output data-tvo="darkHueN">${sc.darkHue ? esc(String(sc.darkHue)) + '°' : '—'}</output><input type="range" min="170" max="250" step="1" data-tvis="darkHueN" value="${Number(sc.darkHue) || 215}"${sc.darkHue ? '' : ' disabled'}></label>\
       <label class="f tb-span" title="Насколько оттенок заметен">Насыщенность оттенка <output data-tvo="darkSat">${pct(sc.darkSat ?? 0.6)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkSat" value="${sc.darkSat ?? 0.6}"${sc.darkHue ? '' : ' disabled'}></label></div>\
+      <label class="chk" title="Куда с края сцены нельзя пройти, не пересекая стену, окно или дверь, — помещение: дневной и лунный свет «Сцены на улице» и погода туда не заходят, свет дня — только через открытые двери и окна. Пещеру с открытым входом закрой рисунком с флажком «Потолок»"><input type="checkbox" data-tvis="rooms"${sc.rooms !== false ? ' checked' : ''}><span>Замкнутые стены — помещения</span></label>${
+        sc.outdoor
+          ? HTM`<label class="f" title="Внутри помещений и под потолками у сцены на улице; свет дня внутрь не заходит">Темнота в помещениях<select data-tvis="inDark">${opt(
+              [
+                ['', 'как ночью на улице'],
+                ['0.5', 'сумрак'],
+                ['0.85', 'темно'],
+                ['1', 'полная тьма'],
+              ],
+              sc.inDark == null ? '' : String(sc.inDark)
+            )}</select></label>`
+          : ''
+      }\
       <label class="chk" title="Пока темнота ниже порога, в поле зрения видно все и без источников света"><input type="checkbox" data-tvis="globalLight"${sc.globalLight !== false ? ' checked' : ''}><span>Общий свет</span></label>\
       <label class="chk" title="Темнота и свет сцены меняют броски атаки: штраф GURPS за темноту, помеха D&D, скрытая цель PF2e. Без темноты на сцене ничего не меняется"><input type="checkbox" data-tvis="lightFx"${sc.lightFx !== false ? ' checked' : ''}><span>Освещение влияет на броски атаки</span></label>
       <label class="chk" title="У токенов с темным зрением область, которую видно только благодаря ему, показывается серой; у ночного и сумеречного зрения — приглушенно, с холодным оттенком. При ярком свете фильтра нет"><input type="checkbox" data-tvis="colorVis"${sc.colorVis !== false ? ' checked' : ''}><span>Цветовое зрение (серая картинка в темноте у темного зрения)</span></label>
@@ -1310,7 +1542,13 @@ const TableVision = {
       return true;
     }
     if (k === 'fog' || k === 'fogMan' || k === 'globalLight' || k === 'doorMarks' || k === 'lightFx' || k === 'colorVis') sc[k] = t.checked;
-    else if (k === 'gLight') {
+    else if (k === 'rooms') {
+      if (t.checked) delete sc.rooms;
+      else sc.rooms = false;
+    } else if (k === 'inDark') {
+      if (t.value === '') delete sc.inDark;
+      else sc.inDark = Number(t.value);
+    } else if (k === 'gLight') {
       if (t.value === 'b574') {
         sc.gLight = 'b574';
         // начальный штраф сцены — по текущей темноте (100% = −10)

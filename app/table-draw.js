@@ -521,11 +521,29 @@ function makeDraw(T) {
     return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
   }
   // рисунки слоя карты и ведущего (передний план — отдельно, над токенами); слой ведущего у ведущего — полупрозрачным
+  // потолок (рисунок с флажком «Потолок»): у игрока пропадает, когда под ним стоит его токен или токен партии;
+  // у ведущего — полупрозрачный, чтобы видеть комнату под ним
+  const underRoof = d => {
+    const S = T.shapePts(d);
+    if (!S.closed || S.pts.length < 3) return false;
+    return TS.sc.tokens.some(t => {
+      if (t.hidden || !(t.pc || t.party || (t.charId && (!TS.netp || t.charId === TS.netChar)))) return false;
+      return T.inShape(d, ...T.tc(t));
+    });
+  };
   function drawDrawings(fore = false) {
     for (const d of TS.sc.drawings || []) {
       const L = layerOf(d, false);
       if ((L === 'fore') !== fore) continue;
       if (L === 'gm' && TS.player) continue;
+      if (d.roof && d.type !== 'text' && (TS.player ? underRoof(d) : true)) {
+        if (TS.player) continue;
+        TS.ctx.save();
+        TS.ctx.globalAlpha = TS.preview && !underRoof(d) ? 1 : 0.45;
+        drawShape(d);
+        TS.ctx.restore();
+        continue;
+      }
       if (L === 'gm') {
         TS.ctx.save();
         TS.ctx.globalAlpha = 0.55;

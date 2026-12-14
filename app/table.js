@@ -127,6 +127,12 @@ const Table = (() => {
     get seesTok() {
       return seesTok;
     },
+    get isIn() {
+      return isIn;
+    },
+    get indoorMask() {
+      return indoorMask;
+    },
     get tokH() {
       return tokH;
     },
@@ -915,6 +921,8 @@ const Table = (() => {
     feet,
     ground,
     seesTok,
+    isIn,
+    indoorMask,
     tokH,
     span,
     cast,
@@ -2275,6 +2283,7 @@ const Table = (() => {
       ground,
       seesTok,
       lightLvl,
+      isIn,
       pathCells,
       fx,
       fog,

@@ -213,9 +213,11 @@ function makeFx(T) {
     const w = TS.sc.weather;
     if (!w || !CAP[w.kind]) return;
     seed();
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0,
+    // помещения (замкнутые стены и потолки, table-vision.js): погода рисуется на отдельной канве и вырезается по их маске
+    const IM = T.indoorMask && T.indoorMask(),
+      dt = last ? Math.min(0.1, (now - last) / 1000) : 0,
       { d, b } = zone(),
-      c = TS.ctx;
+      c = IM ? wxCanvas() : TS.ctx;
     last = now;
     step(w.kind, b, dt, w);
     c.save();
@@ -326,6 +328,33 @@ function makeFx(T) {
       }
     }
     c.restore();
+    if (IM) {
+      c.save();
+      c.globalCompositeOperation = 'destination-out';
+      c.drawImage(IM, 0, 0, TS.sc.w, TS.sc.h);
+      c.restore();
+      TS.ctx.save();
+      TS.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      TS.ctx.drawImage(c.canvas, 0, 0);
+      TS.ctx.restore();
+    }
+  }
+  // отдельная канва погоды под размер полотна стола, с тем же видом карты
+  let WXC = null;
+  function wxCanvas() {
+    const cv = TS.ctx.canvas;
+    if (!WXC || WXC.width !== cv.width || WXC.height !== cv.height) {
+      WXC = document.createElement('canvas');
+      WXC.width = cv.width;
+      WXC.height = cv.height;
+    }
+    const x = WXC.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-over';
+    x.globalAlpha = 1;
+    x.clearRect(0, 0, WXC.width, WXC.height);
+    x.setTransform(TS.ctx.getTransform());
+    return x;
   }
   // ---------- кадры ----------
   let tick = 0;
