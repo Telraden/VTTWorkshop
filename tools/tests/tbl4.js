@@ -106,7 +106,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       'у кнопок только со значком есть подсказка',
       await p.evaluate(() =>
         [...document.querySelectorAll('.tb-top button, .tb-rail button, .tb-tabs button')].every(
-          x => x.title || x.textContent.trim().length > 1
+          // подсказка — title или data-tip (ui-tip.js переводит title кнопок-значков в data-tip)
+          x => x.title || x.dataset.tip || x.textContent.trim().length > 1
         )
       )
     );
@@ -299,7 +300,11 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
 
     // ---------- чат: «Только себе» ----------
     await tab('chat');
-    ok('в чате есть режим «Только себе»', /Только себе/.test(await p.textContent('#chat [data-chvis="self"]')));
+    // режимы — значки без надписей: имя в aria-label, подсказка в data-tip (14.12.2026)
+    ok(
+      'в чате есть режим «Только себе»',
+      await p.$eval('#chat [data-chvis="self"]', x => /Только себе/.test(x.getAttribute('aria-label') + ' ' + (x.dataset.tip || '')))
+    );
     const got = await p.evaluate(async () => {
       const seen = [],
         bc = new BroadcastChannel('vtt-chat');
