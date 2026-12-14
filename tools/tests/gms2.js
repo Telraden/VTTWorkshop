@@ -37,9 +37,16 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
       c.pages.push({ id: 'pg2', title: 'Письмо', cat: 'Раздаточные', html: '<p>Приходи в полночь</p>' });
       c.chron = { gens: [{ name: 'Погода', rows: 'Дождь\nСолнце' }], sess: [{ id: 's1', n: 1, title: 'Начало', html: '<p>итог</p>' }] };
       VTT.Lore.save();
-      await api.kvSet('gm:' + c.id, { cards: [{ id: 'old1', kind: 'notes', html: '<p>Старый текст ведущего</p>', text: 'Старый текст ведущего' }, { id: 'old2', kind: 'party' }] });
+      await api.kvSet('gm:' + c.id, {
+        cards: [
+          { id: 'old1', kind: 'notes', html: '<p>Старый текст ведущего</p>', text: 'Старый текст ведущего' },
+          { id: 'old2', kind: 'party' },
+        ],
+      });
       await api.kvSet('gmscreen', { camp: c.id });
-      await api.kvSet('rtables', { tables: [{ id: 'rt1', name: 'Встречи в лесу', mode: 'weight', dice: '1d100', rows: 'Волки\nМедведь' }] });
+      await api.kvSet('rtables', {
+        tables: [{ id: 'rt1', name: 'Встречи в лесу', mode: 'weight', dice: '1d100', rows: 'Волки\nМедведь' }],
+      });
       return c.id;
     });
     await W(500);
@@ -49,10 +56,16 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     const tabs = await p.$$eval('#gmscreen [data-gtab]', L => L.map(x => x.textContent.replace(/\d+/g, '').trim()).join());
     ok('шесть панелей', tabs === 'Сессия,Отряд,Бой,Звук,Справка,Заготовки', tabs);
     // окно под шапкой, без наложения
-    const geo = await p.evaluate(() => [document.querySelector('.top').getBoundingClientRect().bottom, document.querySelector('#gmscreen').getBoundingClientRect().top]);
+    const geo = await p.evaluate(() => [
+      document.querySelector('.top').getBoundingClientRect().bottom,
+      document.querySelector('#gmscreen').getBoundingClientRect().top,
+    ]);
     ok('экран не заходит под шапку', geo[1] >= geo[0] - 1, geo.join());
     // окно экрана — общий механизм плавающих окон: тащится за верхнюю строку, место помнится
-    ok('окно на общем механизме окон (win-float)', await p.evaluate(() => VTT.WinFloat.of(document.querySelector('#gmscreen')) === 'gmscreen'));
+    ok(
+      'окно на общем механизме окон (win-float)',
+      await p.evaluate(() => VTT.WinFloat.of(document.querySelector('#gmscreen')) === 'gmscreen')
+    );
     {
       // по умолчанию окно почти во весь экран: сначала уже за левый край, потом сдвинуть
       const bA = await (await p.$('#gmscreen')).boundingBox();
@@ -100,7 +113,10 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     const own = await p.evaluate(id => (VTT.Lore.book(id).chron.notes || []).find(x => x.gms === 'own'), cid);
     ok('личные заметки — в книге кампании', own && /Тайна ikjyp/.test(own.text), own && own.text);
     ok('буквы I K J Y P из поля не уходят горячим клавишам', !(await p.evaluate(() => window.__keys.some(k => /^[ikjyp]$/i.test(k)))));
-    ok('правка поля не перерисовывает экран', await p.evaluate(() => !!document.querySelector('#gmscreen [data-kind="own"][data-mark="1"]')));
+    ok(
+      'правка поля не перерисовывает экран',
+      await p.evaluate(() => !!document.querySelector('#gmscreen [data-kind="own"][data-mark="1"]'))
+    );
     // личное игрокам не уходит: копия книги со всеми разделами
     const leak = await p.evaluate(async id => {
       const { playersBook, SHARE } = await import('./net-lore.js');
@@ -110,12 +126,18 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     ok('личные заметки и заметки сессии не уходят игрокам по сети', !/Тайна|Старый текст ведущего/.test(leak), leak.slice(0, 80));
     // сессия у заметки
     await p.selectOption('#gmscreen [data-kind="snote"] [data-gc="sess"]', 's1');
-    ok('заметка привязана к сессии', await p.evaluate(id => (VTT.Lore.book(id).chron.notes || []).find(x => x.gms === 'sess').sess === 's1', cid));
+    ok(
+      'заметка привязана к сессии',
+      await p.evaluate(id => (VTT.Lore.book(id).chron.notes || []).find(x => x.gms === 'sess').sess === 's1', cid)
+    );
 
     // генератор: кнопка перерисовывает только свою карточку
     await p.click('#gmscreen [data-kind="gen"] [data-gk="roll"][data-n="1"]');
     ok('генератор бросает', /Дождь|Солнце/.test(await p.textContent('#gmscreen [data-kind="gen"] .ch-gres')));
-    ok('остальные карточки не перерисованы', await p.evaluate(() => !!document.querySelector('#gmscreen [data-kind="own"][data-mark="1"]')));
+    ok(
+      'остальные карточки не перерисованы',
+      await p.evaluate(() => !!document.querySelector('#gmscreen [data-kind="own"][data-mark="1"]'))
+    );
 
     // сворачивание
     await p.click('#gmscreen [data-kind="gen"] [data-gk="fold"]');
@@ -161,7 +183,10 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     ok('панель «Бой»: встречи стола и бюджет', (await kinds()) === 'tenc,enc', await kinds());
     ok('встречи без стола — подсказка открыть стол', /Открой стол/.test(await p.textContent('#gmscreen [data-kind="tenc"]')));
     await p.click('#gmscreen [data-gtab="sound"]');
-    ok('панель «Звук»', (await kinds()) === 'sound' && !!(await p.$('#gmscreen [data-kind="sound"] .snd, #gmscreen [data-kind="sound"] [data-sk]')));
+    ok(
+      'панель «Звук»',
+      (await kinds()) === 'sound' && !!(await p.$('#gmscreen [data-kind="sound"] .snd, #gmscreen [data-kind="sound"] [data-sk]'))
+    );
 
     // справка: шпаргалка и таблица ведущего
     await p.evaluate(() => api.kvSet('cheat-pins', {}));
@@ -187,8 +212,16 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await p.click('#gmscreen [data-gtab="prep"]');
     await p.click('#gmscreen [data-gtab="ref"]');
     await W(1500);
-    ok('закрепленное в шпаргалке видно в карточке', pinName && (await p.textContent('#gmscreen [data-kind="cheat"] .gms-pins')).includes(pinName.slice(0, 12)), pinName);
-    ok('страница лора с кнопкой «Показать игрокам»', /Тихая таверна/.test(await p.textContent('#gmscreen [data-kind="lore"]')) && !!(await p.$('#gmscreen [data-kind="lore"] [data-gk="lshow"]')));
+    ok(
+      'закрепленное в шпаргалке видно в карточке',
+      pinName && (await p.textContent('#gmscreen [data-kind="cheat"] .gms-pins')).includes(pinName.slice(0, 12)),
+      pinName
+    );
+    ok(
+      'страница лора с кнопкой «Показать игрокам»',
+      /Тихая таверна/.test(await p.textContent('#gmscreen [data-kind="lore"]')) &&
+        !!(await p.$('#gmscreen [data-kind="lore"] [data-gk="lshow"]'))
+    );
 
     // заготовки: раздатка и сцена
     await p.click('#gmscreen [data-gtab="prep"]');
@@ -235,7 +268,10 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await W(1500);
     await p.keyboard.press('Control+g');
     await W(900);
-    ok('кампания берется со стола', /Проверка экрана/.test(await p.textContent('#gmscreen .gms-camp')) && !(await p.$('#gmscreen [data-gs="camp"]')));
+    ok(
+      'кампания берется со стола',
+      /Проверка экрана/.test(await p.textContent('#gmscreen .gms-camp')) && !(await p.$('#gmscreen [data-gs="camp"]'))
+    );
     await p.click('#gmscreen [data-gtab="fight"]');
     await W(400);
     ok('встречи стола видны', /Встреча 1/.test(await p.textContent('#gmscreen [data-kind="tenc"]')));
