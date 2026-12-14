@@ -46,3 +46,6 @@ W({
     document.body.style.setProperty('--cpside-w', Math.round(el.getBoundingClientRect().width) + 'px');
   },
 });
+// шпаргалка (cheat.js) и календарь стола (table-cal.js)
+W({ name: 'cheat', sel: '.cs-win', head: '.qw-h', key: 'cheat', min: [340, 280] });
+W({ name: 'calendar', sel: '.tcal', head: '.tcal-h', key: 'calendar', camp: true, min: [300, 240] });

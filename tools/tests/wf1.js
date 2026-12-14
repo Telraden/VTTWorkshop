@@ -47,7 +47,7 @@ const { chromium } = require('playwright');
   ok(
     'окна подключены',
     await p.evaluate(() =>
-      ['quick', 'book', 'mini', 'lore', 'party-notes', 'journal', 'roll', 'tray', 'comp', 'music', 'shop'].every(n =>
+      ['quick', 'book', 'mini', 'lore', 'party-notes', 'journal', 'roll', 'tray', 'comp', 'music', 'shop', 'cheat', 'calendar'].every(n =>
         VTT.WinFloat.names().includes(n)
       )
     ),
@@ -247,6 +247,16 @@ const { chromium } = require('playwright');
       JSON.stringify([s0, s1, mr])
     );
   } else ok('лавка открывается с листа', false);
+  // шпаргалка
+  await p.evaluate(() => VTT.Cheat && VTT.Cheat.open && VTT.Cheat.open());
+  await p.waitForSelector('.cs-win.wf', { timeout: 4000 }).catch(() => null);
+  ok('шпаргалка — плавающее окно', !!(await p.$('.cs-win.wf')));
+  if (await p.$('.cs-win.wf')) {
+    const h0 = await box('.cs-win');
+    await dragBy(h0.x + 3, h0.y + h0.h / 2, -40, 0);
+    const h1 = await box('.cs-win');
+    ok('шпаргалка: левый край тянется', h1.w === h0.w + 40 && h1.r === h0.r, JSON.stringify([h0, h1]));
+  }
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   console.log(`\nwf1: ${n - bad} из ${n}`);
   await b.close();
