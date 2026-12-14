@@ -41,8 +41,9 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await home();
     const empty = await p.textContent('#clist');
     ok('пусто: подсказка называет .gcs и .xml', /\.gcs/.test(empty) && /\.xml/.test(empty), empty.trim().slice(0, 90));
-    const bt = await p.getAttribute('#bkMake', 'title');
-    ok('резервная копия: в подсказке лор, хроника, столы', /лор/.test(bt) && /хроник/.test(bt) && /стол/.test(bt), bt.slice(0, 80));
+    // подсказки у понятной кнопки нет (решение автора 14.12.2026): проверяем подпись или имя для читалки
+    const bt = await p.$eval('#bkMake', b => (b.getAttribute('aria-label') || b.textContent || '').trim());
+    ok('резервная копия: кнопка с подписью «Резервная копия»', /Резервная копия/.test(bt), bt.slice(0, 80));
 
     // ---------- ошибки импорта по-русски ----------
     await imp('broken.json', '{"name": "А", ');
