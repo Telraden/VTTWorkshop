@@ -237,6 +237,32 @@ fs.mkdirSync(SHOTS, { recursive: true });
     );
     r = await rail();
     ok(`${vw}: новый вид (Бой) — в колонке те же 4 кнопки`, r.txt.join('|') === 'Токен|Лавка|Профессии|Книга заклинаний', r.txt.join('|'));
+    // задачи 5 и 6: «⋯» (какие разделы показывать) не наложен на стрелки, стрелки без всплывающей подсказки
+    const nav = await p.evaluate(() => {
+      const R = s => {
+          const e = document.querySelector(s);
+          return e ? e.getBoundingClientRect().toJSON() : null;
+        },
+        cross = (a, b) => !!(a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+      const prev = R('.wv-nav .wv-arr.prev'),
+        next = R('.wv-nav .wv-arr.next'),
+        m = R('.wv-nav .stabs-m > summary'),
+        cur = R('.wv-nav .wv-cur'),
+        dots = [...document.querySelectorAll('.wv-nav .wv-dot')].map(d => d.getBoundingClientRect().toJSON());
+      return {
+        m: !!m,
+        hit: cross(m, next) || cross(m, prev) || cross(m, cur) || dots.some(d => cross(m, d)),
+        size: m && next ? [Math.round(m.height), Math.round(next.height)] : null,
+        inView: m ? m.right <= innerWidth + 0.5 && m.left >= 0 : false,
+        title: [...document.querySelectorAll('.wv-nav .wv-arr')].map(b => b.getAttribute('title') || '').join(''),
+        aria: [...document.querySelectorAll('.wv-nav .wv-arr')].every(b => /раздел/.test(b.getAttribute('aria-label') || '')),
+      };
+    });
+    ok(`${vw}: «⋯» не перекрывает стрелки, заголовок и точки`, nav.m && !nav.hit && nav.inView, JSON.stringify(nav));
+    ok(`${vw}: «⋯» той же высоты, что стрелки`, nav.size && Math.abs(nav.size[0] - nav.size[1]) <= 1, JSON.stringify(nav.size));
+    ok(`${vw}: у стрелок нет всплывающей подсказки, есть aria-label`, nav.title === '' && nav.aria, nav.title);
+    const mt = await p.$$eval('.wv-nav .stabs-l [data-ptabh]', x => x.map(i => i.closest('label').textContent.trim()));
+    ok(`${vw}: в «⋯» разделы макета, «Снаряжения» нет`, mt.length > 3 && !mt.some(t => /снаряж/i.test(t)), mt.join(','));
     await p.click('.wv-dot[title="Инвентарь"]');
     await p.waitForTimeout(700);
     r = await rail();
@@ -264,6 +290,62 @@ fs.mkdirSync(SHOTS, { recursive: true });
       `${vw}: «Старый» — «Снаряжение» с прежним списком и ремеслом`,
       (await p.$('.g-inv .g-addrow [data-gadd="item"]')) && (await p.$('.g-inv .craft'))
     );
+
+    // задача 4: акценты листа — из цветовой схемы персонажа (c.theme), золото — только без своей схемы
+    const acc = () =>
+      p.evaluate(() => {
+        const wv = document.querySelector('.sheet.wv'),
+          h = document.querySelector('.shead'),
+          ti = document.querySelector('.sheet .blk > h3, .sheet .wv-cur'),
+          v = (e, k) => (e ? getComputedStyle(e).getPropertyValue(k).trim() : '');
+        return {
+          sh: getComputedStyle(document.body).getPropertyValue('--sh-accent').trim(),
+          wv: v(wv, '--wv-gold'),
+          hd: v(h, '--wv-gold'),
+          ac: v(wv, '--ac'),
+          tc: ti ? getComputedStyle(ti).color : '',
+        };
+      });
+    const setTh = th =>
+      p.evaluate(
+        async ([i, th]) => {
+          const c = await api.charLoad(i);
+          if (th) {
+            c.theme = th;
+            c.themeSet = 1;
+          } else {
+            delete c.theme;
+            delete c.themeSet;
+          }
+          c.view = 'witcher';
+          await api.charSave(c);
+        },
+        [id, th]
+      );
+    await setTh('depth');
+    await open(id);
+    let A = await acc();
+    ok(
+      `${vw}: схема «Глубина», новый вид — акцент листа и шапки = акцент схемы`,
+      A.sh === '#2bb3c9' && A.wv === A.sh && A.hd === A.sh && A.ac === A.sh,
+      JSON.stringify(A)
+    );
+    ok(
+      `${vw}: схема «Глубина» — заголовок раздела не золотой (синий канал выше красного)`,
+      (() => {
+        const n = (A.tc.match(/[\d.]+/g) || []).map(Number),
+          [r, , b] = /^color\(/.test(A.tc) ? n.map(x => x * 255) : n;
+        return b > r;
+      })(),
+      A.tc
+    );
+    await setView('');
+    A = await acc();
+    ok(`${vw}: схема «Глубина», старый вид — акцент схемы`, A.sh === '#2bb3c9' && !(await look()).on, JSON.stringify(A));
+    await setTh('');
+    await open(id);
+    A = await acc();
+    ok(`${vw}: без своей схемы новый вид — золото`, /^#c8a55e$|^#d6b24c$/.test(A.wv), JSON.stringify(A));
 
     // GURPS без заклинаний и ремесла: в колонке только «Токен» и «Лавка»
     await open(gid);

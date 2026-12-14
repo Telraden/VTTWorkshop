@@ -13,6 +13,8 @@
   --wv-line: #313a46;
   --wv-line-2: #4a5563;
   --wv-gold: #c8a55e;
+  /* золото по умолчанию: акцент нового вида, когда у листа нет своей схемы (css/sheet-witcher.css) */
+  --wv-gold-def: #c8a55e;
   --wv-gold-2: #e9d39a;
   --wv-gold-dim: #8a7444;
   --wv-text: #e7e9ec;

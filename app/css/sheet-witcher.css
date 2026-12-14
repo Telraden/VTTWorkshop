@@ -850,10 +850,7 @@ button.wv-tb:hover {
   --sh-line: var(--wv-line);
   --sh-text: var(--wv-text);
   --sh-text-2: var(--wv-text-2);
-  --sh-title: var(--wv-gold);
-  --sh-frame: var(--wv-gold-dim);
-  --sh-accent: var(--wv-gold);
-  --sh-accent-2: var(--wv-gold-2);
+  /* --sh-accent, --sh-title, --sh-frame не переопределяются: от них берется сам акцент (--wv-gold, ниже) */
   --sh-on-accent: var(--wv-bg);
   --sh-danger: var(--wv-red);
   --sh-success: var(--wv-green);
@@ -1079,4 +1076,15 @@ button.wv-tb:hover {
     max-width: none;
     flex-basis: 100%;
   }
+}
+
+/* акцент нового вида — из цветовой схемы листа персонажа (c.theme, c.colors → --sh-accent на body, util-themes.js setTheme),
+   а не всегда золото (решение автора 14.12.2026, аудит 5). Персонаж без своей схемы при «Кованом» и золотом акценте
+   получает тему листа 'forged' (lookSheet) — то же золото, что и раньше. Окно профессий остается в своих цветах */
+.sheet.wv,
+#view.sh-wv .shead,
+#view.sh-wv .fav-box {
+  --wv-gold: var(--sh-accent, var(--wv-gold-def));
+  --wv-gold-2: color-mix(in srgb, var(--wv-gold) 62%, white);
+  --wv-gold-dim: color-mix(in srgb, var(--wv-gold) 62%, var(--wv-bg));
 }
