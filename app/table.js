@@ -1366,7 +1366,7 @@ const Table = (() => {
         )
         .join(
           ''
-        )}${GM ? HTM`<span class="tb-rsep"></span><button type="button" class="tb-ib" data-ttab="music" title="Звук и музыка (вкладка «Музыка» справа)" aria-label="Звук и музыка">${uiIcon('u-music')}</button>` : '<span class="tb-rsep"></span>'}<button type="button" class="tb-ib${tcal.isOpen ? ' on' : ''}" data-tcalopen="1" title="Календарь кампании: дата и время, луны, события" aria-label="Календарь">${uiIcon('u-calendar')}</button>\
+        )}<span class="tb-rsep"></span><button type="button" class="tb-ib${tcal.isOpen ? ' on' : ''}" data-tcalopen="1" title="Календарь кампании: дата и время, луны, события" aria-label="Календарь">${uiIcon('u-calendar')}</button>\
       ${can('layer') ? HTM`<span class="tb-rsep"></span><small class="tb-rlab">Слои</small>` : ''}${LAYERS.filter(() => can('layer'))
         .map(
           ([id, n, ic]) =>
