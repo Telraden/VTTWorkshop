@@ -386,7 +386,7 @@ const GURPS4 = (() => {
     if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
     if (d.coinMig !== 1 && sysCap(GURPS4._S, 'coins')) GURPS4.migrateCoins(GURPS4._S, d);
     // разовая поправка веса вещей АвПП, у которых в данных был вес 0 (решение автора 14.12.2026): только нетронутый вес
-    if (d.wtMig !== 1 && sysCap(GURPS4._S, 'classes')) GURPS4.migrateWeights(d);
+    if ((d.wtMig || 0) < WT_VER && sysCap(GURPS4._S, 'classes')) GURPS4.migrateWeights(d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -1300,9 +1300,38 @@ GURPS4.renameList = (S, L) => {
   return n;
 };
 // вес вещей, исправленный в данных АвПП: английское название → [прежние значения, новое]. Вес, который правили вручную, остается
-const WT_FIX = { Hearthstone: [['', '0', '0 kg'], '0.5 kg'] };
+// 1 — «Камень возвращения» 0,5 кг; 2 — нитки, тотемы, кольца, подвески, перчатки, пыль и субстанция (решение автора 14.12.2026,
+// вес по аналогии — notes/avpp-zero-weight.md). Номер растет — прежние персонажи проверяются еще раз
+const WT_VER = 2;
+const Z = ['', '0', '0 kg', '0 lb'];
+const WT_FIX = {
+  Hearthstone: [Z, '0.5 kg'],
+  'Coarse Thread': [Z, '0.05 kg'],
+  'Fine Thread': [Z, '0.05 kg'],
+  'Silken Thread': [Z, '0.05 kg'],
+  'Heavy Silken Thread': [Z, '0.05 kg'],
+  'Rune Thread': [Z, '0.05 kg'],
+  'Strange Dust': [Z, '0.1 kg'],
+  'Lesser Magic Essence': [Z, '0.1 kg'],
+  'Braided Copper Ring': [Z, '0.05 kg'],
+  'Earth Totem': [Z, '0.5 kg'],
+  'Fire Totem': [Z, '0.5 kg'],
+  'Water Totem': [Z, '0.5 kg'],
+  'Air Totem': [Z, '0.5 kg'],
+  'Malachite Pendant': [Z, '0.1 kg'],
+  'Tigerseye Band': [Z, '0.05 kg'],
+  'Ring of Silver Might': [Z, '0.05 kg'],
+  'Pendant of the Agate Shield': [Z, '0.1 kg'],
+  'Heavy Jade Ring': [Z, '0.05 kg'],
+  'Golden Dragon Ring': [Z, '0.05 kg'],
+  'Engraved Truesilver Ring': [Z, '0.05 kg'],
+  'Ruby Pendant of Fire': [Z, '0.1 kg'],
+  'Simple Opal Ring': [Z, '0.05 kg'],
+  "Hillman's Leather Gloves": [Z, '0.1 kg'],
+  'Heavy Linen Gloves': [Z, '0.1 kg'],
+};
 GURPS4.migrateWeights = d => {
-  d.wtMig = 1;
+  d.wtMig = WT_VER;
   let n = 0;
   for (const it of d.equip || []) {
     const f = it && !it.gcs && WT_FIX[it.en];
