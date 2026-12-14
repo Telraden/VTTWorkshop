@@ -618,7 +618,7 @@ async function home(v) {
   topAct(
     G$.Qol && G$.Qol.get('oldUi')
       ? HTM`<button type="button" class="btn ghost" data-go="systems">${icon('package')}Системы и пакеты</button><button type="button" class="btn ghost" data-go="about">${icon('settings')}\
-      Настройки</button>`
+        Настройки</button>`
       : ''
   );
   if (G$.Qol && G$.Qol.ready) await G$.Qol.ready;

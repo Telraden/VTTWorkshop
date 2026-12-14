@@ -1366,8 +1366,8 @@ function topUiPanel(c) {
         const k = topKey(e),
           n = topName(e);
         return HTM`<li><label class="chk"><input type="checkbox" data-tbv="${k}"${(u.hide || []).includes(k) ? '' : ' checked'}${topFixed(k) ? ' disabled' : ''}>\
-        <span>${esc(n)}</span></label><button type="button" class="x" data-tbm="${k}" data-d="-1" aria-label="${esc('Выше: ' + n)}"${i ? '' : ' disabled'}>↑</button>\
-        <button type="button" class="x" data-tbm="${k}" data-d="1" aria-label="${esc('Ниже: ' + n)}"${i < L.length - 1 ? '' : ' disabled'}>↓</button></li>`;
+          <span>${esc(n)}</span></label><button type="button" class="x" data-tbm="${k}" data-d="-1" aria-label="${esc('Выше: ' + n)}"${i ? '' : ' disabled'}>↑</button>\
+          <button type="button" class="x" data-tbm="${k}" data-d="1" aria-label="${esc('Ниже: ' + n)}"${i < L.length - 1 ? '' : ' disabled'}>↓</button></li>`;
       }
     ).join(
       ''
