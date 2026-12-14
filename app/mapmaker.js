@@ -2128,7 +2128,7 @@ const Maps = (() => {
         cat = (h ? h.textContent : '').toLowerCase();
       let n = 0;
       for (const b of box.querySelectorAll('.mm-spr')) {
-        const hit = !q || b.title.toLowerCase().includes(q) || cat.includes(q);
+        const hit = !q || (b.dataset.tip || b.title || '').toLowerCase().includes(q) || cat.includes(q);
         b.hidden = !hit;
         if (hit) n++;
       }

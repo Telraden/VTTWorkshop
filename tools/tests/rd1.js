@@ -114,7 +114,7 @@ const { chromium } = require('playwright');
     await p.click('[data-mmt="sprite"]');
     await p.fill('[data-mmsq]', 'башн');
     await p.waitForTimeout(150);
-    const vis = await p.$$eval('.mm-spr[data-mmspr]', x => x.filter(y => !y.hidden).map(y => y.title));
+    const vis = await p.$$eval('.mm-spr[data-mmspr]', x => x.filter(y => !y.hidden).map(y => y.dataset.tip || y.title));
     ok('карты: поиск значка по названию', vis.length >= 1 && vis.every(t => /башн/i.test(t)), vis.join(', '));
     await p.fill('[data-mmsq]', '');
     await p.selectOption('[data-mmo="smode"]', 'path');

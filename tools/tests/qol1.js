@@ -154,7 +154,7 @@ const { chromium } = require('playwright');
   });
   await step('man', () => p.selectOption('[data-ttman="a"]', 'aoa_det'));
   await step('mang', () => p.selectOption('[data-ttman="g"]', 'aoa_strong'));
-  const bow = await p.$$eval('[data-tatk]', x => x.findIndex(y => /Longbow/.test(y.textContent + ' ' + y.title)));
+  const bow = await p.$$eval('[data-tatk]', x => x.findIndex(y => /Longbow/.test(y.textContent + ' ' + (y.dataset.tip || y.title))));
   for (let k = 0; k < 3; k++) {
     await step('atk', () => p.click(`[data-tatk="${bow}"]`));
     await p.waitForTimeout(300);

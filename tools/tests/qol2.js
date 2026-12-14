@@ -144,7 +144,8 @@ const { chromium } = require('playwright');
     sc.combat.round = 1;
   });
   const am = async () => p.$$eval('.tb-ammo', x => x.map(y => y.innerText.replace(/\s+/g, ' ')).join(' ; '));
-  const idx = async re => p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent + ' ' + y.title)), re);
+  const idx = async re =>
+    p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent + ' ' + (y.dataset.tip || y.title))), re);
   const atk = async re => {
     const i = await idx(re);
     await step('atk', () => p.click(`[data-tatk="${i}"]`));

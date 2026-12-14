@@ -99,7 +99,8 @@ const { chromium } = require('playwright');
   }
   await step('tgt', () => p.selectOption('[data-ttgt]', { label: 'Ст1' }));
   await p.waitForTimeout(400);
-  const idx = async re => p.$$eval('[data-tatk]', (x, re) => x.findIndex(y => new RegExp(re).test(y.textContent + ' ' + y.title)), re);
+  const idx = async re =>
+    p.$$eval('[data-tatk]', (x, re) => x.findIndex(y => new RegExp(re).test(y.textContent + ' ' + (y.dataset.tip || y.title))), re);
   const last = async (n = 1) =>
     await p.$$eval(
       '.tb-alog li',

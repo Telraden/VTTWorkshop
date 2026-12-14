@@ -74,7 +74,11 @@ const { chromium } = require('playwright');
   }
   const ix = await p.evaluate(() => state.char.data.equip.map(e => e.name));
   const sel = n => `[data-gesell="${ix.indexOf(n)}"]`;
-  const tip = await p.evaluate(q => (document.querySelector(q) || {}).title || '', sel('Черствая краюха хлеба'));
+  // подсказка — data-tip (ui-tip.js) или прежний title
+  const tip = await p.evaluate(
+    q => (b => (b ? b.dataset.tip || b.title || '' : ''))(document.querySelector(q)),
+    sel('Черствая краюха хлеба')
+  );
   ok('подсказка «½»: вещь за 3м продается за 1м', /за полцены: 1м$/.test(tip), tip);
   if (await p.$(sel('Черствая краюха хлеба'))) {
     await p.click(sel('Черствая краюха хлеба'));

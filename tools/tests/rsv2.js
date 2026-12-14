@@ -206,12 +206,12 @@ const { chromium } = require('playwright');
   await W(500);
   ok(
     'меню токена открылось, вторая полоска — ЕУ',
-    !!(await p.$('.tb-hud')) && /^ЕУ/.test(await p.$eval('.hud-top', x => x.getAttribute('title')))
+    !!(await p.$('.tb-hud')) && /^ЕУ/.test(await p.$eval('.hud-top', x => x.dataset.tip || x.getAttribute('title') || ''))
   );
   ok('у названия второй полоски есть переключатель', !!(await p.$('.hud-top [data-hcyc]')));
   await p.click('.hud-top [data-hcyc]');
   await W(400);
-  ok('после щелчка вторая полоска — «Мана»', /^Мана/.test(await p.$eval('.hud-top', x => x.getAttribute('title'))));
+  ok('после щелчка вторая полоска — «Мана»', /^Мана/.test(await p.$eval('.hud-top', x => x.dataset.tip || x.getAttribute('title') || '')));
   const fBefore = await p.evaluate(async () => (await api.charLoad('rv-sp')).data.fpLost || 0);
   await p.fill('.hud-top input', '3');
   await p.keyboard.press('Enter');

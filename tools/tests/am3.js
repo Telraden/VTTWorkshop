@@ -123,7 +123,7 @@ const { chromium } = require('playwright');
     await p.fill('[data-ttshots]', '20');
     await p.dispatchEvent('[data-ttshots]', 'change');
   });
-  const rf = await p.$$eval('[data-tatk]', x => x.findIndex(y => /Rifle/.test(y.textContent + ' ' + y.title)));
+  const rf = await p.$$eval('[data-tatk]', x => x.findIndex(y => /Rifle/.test(y.textContent + ' ' + (y.dataset.tip || y.title))));
   console.log('атаки:', await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim()).join(' | ')));
   for (let k = 0; k < 2; k++) {
     await step('atk', () => p.click(`[data-tatk="${rf}"]`));

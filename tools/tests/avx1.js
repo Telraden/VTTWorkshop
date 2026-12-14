@@ -262,7 +262,7 @@ const { chromium } = require('playwright');
   await findCraft();
   const mst = await p.evaluate(() => {
     const b = document.querySelector('[data-cfmake="1"]');
-    return { dis: !!(b && b.disabled), title: b ? b.title : '', txt: document.querySelector('.craft').innerText };
+    return { dis: !!(b && b.disabled), title: b ? b.dataset.tip || b.title : '', txt: document.querySelector('.craft').innerText };
   });
   ok('рецепт ступени Мастер: кнопка недоступна', mst.dis && /Мастер пока недоступна/.test(mst.title), mst.title);
   ok('в списке: «Мастер (пока недоступна)»', /Мастер \(пока недоступна\)/.test(mst.txt), '');

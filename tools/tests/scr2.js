@@ -144,7 +144,8 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await W(p, 700);
     const tx = await p.evaluate(() => ({
       v: (document.querySelector('[data-act="hist"]') || {}).textContent || '',
-      c: (document.querySelector('[data-act="check"]') || { title: '' }).title,
+      // подсказка — data-tip (ui-tip.js) или прежний title
+      c: (b => (b ? b.dataset.tip || b.title || '' : ''))(document.querySelector('[data-act="check"]')),
     }));
     ok('«Тексты»: «Версии» и подсказка у «Проверить»', /^Версии/.test(tx.v.trim()) && tx.c.length > 10, JSON.stringify(tx));
     // ---------- конструктор врагов ----------

@@ -103,7 +103,7 @@ const fs = require('fs');
     y: document.querySelectorAll('.lim-y').length,
     r: document.querySelectorAll('.lim-r').length,
     cur: [...document.querySelectorAll('.g-wnd-t tr.cur td:last-child')].map(x => x.textContent),
-    tip: (document.querySelector('.lim-r') || {}).title || '',
+    tip: (x => (x ? x.dataset.tip || x.title || '' : ''))(document.querySelector('.lim-r')),
   }));
   ok(
     'в листе есть желтые и красные значения с подсказкой',

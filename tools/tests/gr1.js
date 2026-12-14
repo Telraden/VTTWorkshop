@@ -90,8 +90,12 @@ const { chromium } = require('playwright');
   }
   await step('tgt', () => p.selectOption('[data-ttgt]', { label: 'Цель' }));
   await p.waitForTimeout(400);
-  console.log('атаки:', await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim() + ' [' + y.title + ']').join(' | ')));
-  const idx = async re => p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent + ' ' + y.title)), re);
+  console.log(
+    'атаки:',
+    await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim() + ' [' + (y.dataset.tip || y.title) + ']').join(' | '))
+  );
+  const idx = async re =>
+    p.$$eval('[data-tatk]', (x, s) => x.findIndex(y => new RegExp(s).test(y.textContent + ' ' + (y.dataset.tip || y.title))), re);
   await step('mang', () => p.selectOption('[data-ttman="g"]', 'aoa_strong'));
   let i = await idx('Grenade');
   for (let k = 0; k < 4; k++) {
