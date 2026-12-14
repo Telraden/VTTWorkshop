@@ -1029,3 +1029,78 @@ body.ui-bar .top > .brand {
     flex: none;
   }
 }
+/* строка поиска в шапке (оба вида меню, 14.12.2026): поле и лупа #compBtn внутри одной рамки; где тесно — только лупа */
+.mnu-q {
+  display: none;
+}
+body .mnu-q:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 4 1 0; /* свободное место шапки — сначала строке поиска (до 360 точек) */
+  max-width: 360px;
+  min-width: 32px; /* как отдельная лупа: шапка не теснее прежнего */
+  box-sizing: border-box;
+  border: 1px solid var(--ln2);
+  border-radius: 6px;
+  background: var(--pan2);
+}
+.mnu-q:focus-within {
+  border-color: var(--mnu-ac);
+}
+.mnu-q input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  font: 13px var(--font-ui);
+}
+.mnu-q input::placeholder {
+  color: var(--mu);
+}
+.mnu-q input:focus-visible {
+  outline: none; /* рамка всей строки — :focus-within выше */
+}
+.mnu-q kbd {
+  flex: none;
+  margin-right: 4px;
+  pointer-events: none;
+  color: var(--mu);
+  font-size: 11px;
+}
+.mnu-q input:focus + kbd,
+.mnu-q input:not(:placeholder-shown) + kbd {
+  display: none;
+}
+.mnu-q #compBtn {
+  flex: none;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--ln2);
+  border-radius: 0 5px 5px 0;
+}
+/* кнопки экрана не помещаются (app-menu.js qFit) — только лупа */
+body .mnu-q.ic:not([hidden]) {
+  flex: none;
+  width: 32px;
+}
+.mnu-q.ic input,
+.mnu-q.ic kbd {
+  display: none;
+}
+.mnu-q.ic #compBtn {
+  border-left: 0;
+  border-radius: 5px;
+}
+/* строка уже 300 точек — без подсказки клавиш (подпись короче — app-menu.js qFit) */
+.mnu-q.sm kbd {
+  display: none;
+}
+/* на узком экране строки нет: в виде «А» — лупа в шапке, в виде «Б» — «Компендиум» в нижней панели (шапка в одну строку) */

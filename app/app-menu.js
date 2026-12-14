@@ -893,7 +893,72 @@ const BN = [
   ['world', 'Мир', 'u-lore'],
   ['comp', 'Компендиум', 'u-compendium'],
 ];
-const Bar = { secs: null, row2: null, subs: null, act: null, sum: null, bnav: null, sumKey: '' };
+const Bar = { secs: null, row2: null, subs: null, act: null, sum: null, bnav: null, q: null, sumKey: '' };
+// строка поиска в шапке (оба вида меню, 14.12.2026): Enter, кнопка-лупа рядом (#compBtn) или Ctrl+Q — компендиум с набранным текстом;
+// на узком экране строки нет, остается лупа
+function qMount(top) {
+  const cb = $('#compBtn', top);
+  if (!cb) return;
+  Bar.q = document.createElement('form');
+  Bar.q.className = 'mnu-q';
+  Bar.q.id = 'hdrSearch';
+  Bar.q.setAttribute('role', 'search');
+  Bar.q.innerHTML =
+    '<input type="search" id="hdrQ" placeholder="Поиск по правилам и справочнику…" aria-label="Поиск по правилам и справочнику" aria-keyshortcuts="Control+Q" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd aria-hidden="true">Ctrl+Q</kbd>';
+  cb.before(Bar.q);
+  Bar.q.addEventListener('submit', e => {
+    e.preventDefault();
+    if (G$.Rules) G$.Rules.compendium(hdrQ());
+  });
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(qFitSoon);
+    ro.observe(top);
+    ro.observe(Bar.q);
+    const ta = $('#topAct');
+    if (ta) {
+      ro.observe(ta);
+      new MutationObserver(qFitSoon).observe(ta, { childList: true });
+    }
+  }
+  Bar.q.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && e.target.value === '') e.target.blur();
+  });
+}
+// кнопкам экрана в шапке (#topAct) место нужнее: не помещаются — строка сжимается до лупы, освободилось — снова строка
+function qFit() {
+  const q = Bar.q,
+    ta = $('#topAct');
+  if (!q || q.hidden) return;
+  if (!ta || !ta.isConnected || ta.parentNode !== q.parentNode) q.classList.remove('ic');
+  else {
+    const kids = [...ta.children].filter(x => x.getClientRects().length),
+      gap = parseFloat(getComputedStyle(ta).columnGap) || 0,
+      need = kids.reduce((n, x) => n + x.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1),
+      have = ta.clientWidth;
+    if (!q.classList.contains('ic') && have + 1 < need) q.classList.add('ic');
+    else if (q.classList.contains('ic') && have - need > 330) q.classList.remove('ic');
+  }
+  // подпись по ширине строки: целиком, короче, совсем коротко
+  const w = q.getBoundingClientRect().width,
+    i = $('input', q);
+  q.classList.toggle('sm', w < 300);
+  const ph = w >= 300 ? 'Поиск по правилам и справочнику…' : w >= 190 ? 'Поиск по правилам…' : 'Поиск…';
+  if (i && i.placeholder !== ph) i.placeholder = ph;
+}
+let qFitT = 0;
+const qFitSoon = () => {
+  cancelAnimationFrame(qFitT);
+  qFitT = requestAnimationFrame(qFit);
+};
+// набранное в строке поиска шапки; забирается (строка очищается), когда открывается компендиум
+function hdrQ() {
+  const i = $('#hdrQ');
+  if (!i || i.closest('[hidden]')) return '';
+  const v = i.value.trim();
+  i.value = '';
+  if (document.activeElement === i) i.blur();
+  return v;
+}
 function barMount() {
   const top = $('.top');
   if (Bar.secs || !top) return;
@@ -910,6 +975,7 @@ function barMount() {
   Bar.row2.innerHTML =
     '<nav class="mnu-bsubs" aria-label="Подразделы"></nav><div class="mnu-bact"></div><div class="mnu-bsum" aria-label="Сводка персонажа"></div>';
   top.append(Bar.row2);
+  qMount(top);
   Bar.subs = $('.mnu-bsubs', Bar.row2);
   Bar.act = $('.mnu-bact', Bar.row2);
   Bar.sum = $('.mnu-bsum', Bar.row2);
@@ -925,7 +991,8 @@ function barAct(on) {
   if (!t || !Bar.act) return;
   if (on && t.parentNode !== Bar.act) Bar.act.append(t);
   if (!on && t.parentNode === Bar.act) {
-    const ref = $('#compBtn');
+    // перед строкой поиска (лупа может быть внутри нее)
+    const ref = Bar.q || $('#compBtn');
     if (ref) ref.before(t);
     else $('.top').append(t);
   }
@@ -945,7 +1012,18 @@ async function barPaint() {
   barMount();
   const on = barOn();
   barAct(on);
+  // строка поиска — в обоих видах меню; в «Старом интерфейсе» и на узком экране — только лупа. Строка занимает
+  // только свободное место шапки: где его мало, остается лупа в рамке (ux-menu.css, @container)
+  if (Bar.q) {
+    Bar.q.hidden = oldUi() || narrow();
+    // лупа #compBtn — частью строки, пока строка видна; иначе — снова отдельной кнопкой на прежнем месте
+    const cb = $('#compBtn');
+    if (cb && !Bar.q.hidden && cb.parentNode !== Bar.q) Bar.q.append(cb);
+    if (cb && Bar.q.hidden && cb.parentNode === Bar.q) Bar.q.after(cb);
+    qFitSoon();
+  }
   if (!Bar.secs) return;
+
   // в другом виде полосы нет совсем: разделы с отметками data-mnuhsec остаются только на главной
   if (!on) {
     Bar.secs.innerHTML = Bar.subs.innerHTML = Bar.bnav.innerHTML = Bar.sum.innerHTML = Bar.sumKey = '';
@@ -1154,6 +1232,7 @@ const MainMenu = {
   isOpen,
   // кого открыть, если лист не открыт (горячие клавиши I K J Y P — hotkeys.js)
   heroPick,
+  hdrQ,
   homeHtml,
   homeShow,
   get homeSec() {

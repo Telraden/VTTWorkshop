@@ -326,12 +326,14 @@ const Rules = (() => {
     }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ')) {
       e.preventDefault();
-      compendium();
+      compendium(hdrQ());
     }
   });
+  // строка поиска в шапке (вид «А», app-menu.js): Ctrl+Q и лупа открывают компендиум с набранным там текстом
+  const hdrQ = () => (G$.MainMenu && G$.MainMenu.hdrQ ? G$.MainMenu.hdrQ() : '');
   document.addEventListener('click', e => {
     if (e.target.closest('[data-mclose]')) close();
-    if (e.target.closest('#compBtn')) compendium();
+    if (e.target.closest('#compBtn')) compendium(hdrQ());
   });
 
   // ---------- компендиум ----------
