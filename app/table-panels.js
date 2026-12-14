@@ -20,6 +20,7 @@ import { actorOf } from './actor.js';
 import { ENC } from './encounter-rules.js';
 import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
+import { PtsGrant } from './pts-grant.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
 // квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
@@ -641,7 +642,8 @@ function makePanels(T) {
               .map(([k, n]) => `<option value="${k}"${String(d.zdark || '') === k ? ' selected' : ''}>${n}</option>`)
               .join(
                 ''
-              )}</select></label><label class="chk sm" title="Под крышей: дождь, снег и туман сцены здесь не идут"><input type="checkbox" data-td="znowx"${d.znowx ? ' checked' : ''}><span>Без погоды</span></label></div>`
+              )}</select></label><label class="chk sm" title="Под крышей: дождь, снег и туман сцены здесь не идут"><input type="checkbox" data-td="znowx"${d.znowx ? ' checked' : ''}><span>Без погоды</span></label></div>\
+            <label class="chk" title="Под потолком — помещение: нет дневного и лунного света и погоды, свет дня заходит только через открытые края. Игроки видят потолок сверху, пока их токен не войдет под него. Лучше рисовать на слое «Передний план»"><input type="checkbox" data-td="roof"${d.roof ? ' checked' : ''}><span>Потолок (помещение)</span></label>`
           : ''
       }
       <details class="tb-menu"${d.trig ? ' open' : ''}>\
@@ -785,7 +787,7 @@ function makePanels(T) {
         <div class="row gap"><button type="button" class="btn" data-tcstart="1">${tbIcon('u-initiative', 'initiative')}Начать бой</button>\
         <button type="button" class="btn ghost sm" data-tcaddsel="1" title="Начать бой только с выбранными токенами">${tbIcon('u-to-combat', 'plus')}Бой с выбранными</button></div>\
         <div class="row gap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button>\
-        <button type="button" class="btn ghost sm" data-txp="1" title="Раздать опыт персонажам сцены">${icon('plus')}Раздать опыт</button>\
+        <button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button>\
         <button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div>`;
     // состояния участника — значками-масками (цвет состояния), подсказка — название
     const cnds = t => {
@@ -923,7 +925,7 @@ function makePanels(T) {
           : ''
       }
       <label class="chk small" title="Сторона и модификатор броска в каждой строке"><input type="checkbox" data-tinitfull="1"${full ? ' checked' : ''}><span>Сторона и модификатор в строках</span></label>
-      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1" title="Раздать опыт персонажам сцены">${icon('plus')}Раздать опыт</button><button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
+      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button><button type="button" class="btn ghost sm" data-qol="cheat" title="Маневры, модификаторы и состояния системы на одном экране">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
   }
   // расстановка обстановки в комнате-области
   // обставить область по типу комнаты или построить в ней дом (house-gen.js)
@@ -1305,61 +1307,64 @@ function makePanels(T) {
         item: e.it.name,
       });
   }
-  // раздача опыта персонажам сцены (по мотивам Monk's TokenBar): GURPS — очки персонажа, D&D — опыт на листе, остальные — счетчик опыта у персонажа
-  // компактное окно у кнопки: сколько и «Раздать»; кому именно — под «Подробнее»
+  // раздача опыта (по мотивам Monk's TokenBar): GURPS и АвПП — очки персонажа в журнал выдач, D&D — опыт на листе, остальные — счетчик опыта
+  // сколько — вписывает ведущий (поле пустое, если число не пришло из «После боя»); кому — персонажи сцены и партии кампании:
+  // один, выбранные или все; до записи — подтверждение «кому и сколько» (pts-grant.js)
   function xpDialog(anchor, preset = {}) {
-    const P = [...new Set(TS.sc.tokens.filter(t => t.charId && chars[t.charId]).map(t => chars[t.charId]))];
-    if (!P.length) return toast('На сцене нет персонажей', 'bad');
+    const scene = onScene(),
+      P = [
+        ...new Set([
+          ...scene,
+          ...partyOf()
+            .members.map(id => chars[id])
+            .filter(Boolean),
+        ]),
+      ];
+    if (!P.length) return toast('На сцене и в партии нет персонажей', 'bad');
+    const on = new Set((preset.ids || scene.map(c => c.id)).filter(id => P.some(c => c.id === id)));
+    if (!on.size) P.forEach(c => on.add(c.id));
     const cur = c => {
-        const S = G$.Sys.now(c.system),
-          e = S && S.engine;
-        return e === 'gurps4'
-          ? ['очков персонажа', Number(c.data.total) || 0]
-          : e === 'dnd2024'
-            ? ['опыта', Number(c.data.xp) || 0]
-            : ['опыта', Number(c.xp) || 0];
+        const K = PtsGrant.kindOf(c);
+        return K.have + ' ' + (K.k === 'pts' ? 'очков персонажа' : 'опыта');
       },
       box = Pop.open(
         anchor,
-        HTM`<div class="row gap"><label class="f">Сколько<input type="number" id="xpN" value="${Number(preset.n) || 1}" style="width:5.5rem"></label><button type="button" class="btn" id="xpGo">Раздать</button></div>\
-          <label class="chk small"><input type="checkbox" id="xpSplit"${preset.split ? ' checked' : ''}><span>поделить поровну (иначе каждому столько)</span></label>\
-          <p class="small muted">Получат персонажи сцены: ${P.length}. Убрать кого-то — в «Подробнее».</p>${Pop.more(
-            HTM`<table class="g-sk">${P.map(
-              c =>
-                HTM`<tr><td><label class="chk small"><input type="checkbox" data-xpc="${c.id}" checked><span>${esc(c.name)}</span></label></td><td class="muted">${cur(c)[1]} ${cur(c)[0]}</td></tr>`
-            ).join('')}</table>`
-          )}`,
-        { title: 'Раздать опыт', id: 'xp' }
+        HTM`<div class="row gap"><label class="f">Сколько<input type="number" step="1" id="xpN" value="${Number(preset.n) || ''}" placeholder="впиши число" style="width:7rem"></label>          <label class="f" style="flex:1">За что<input id="xpWhy" value="${esc(preset.why ? 'Опыт ' + preset.why : 'Заработано')}" maxlength="80"></label></div>          <label class="chk small"><input type="checkbox" id="xpSplit"${preset.split ? ' checked' : ''}><span>поделить поровну (иначе каждому столько)</span></label>          <p class="small muted">Кому: <button type="button" class="btn ghost sm" data-xpall="1">всем</button> <button type="button" class="btn ghost sm" data-xpall="0">никому</button> · отмечено <b id="xpCnt">${on.size}</b> из ${P.length}</p>          <table class="g-sk">${P.map(
+          c =>
+            HTM`<tr><td><label class="chk small"><input type="checkbox" data-xpc="${c.id}"${on.has(c.id) ? ' checked' : ''}><span>${esc(c.name || 'Без имени')}</span></label></td><td class="muted">${cur(c)}${scene.includes(c) ? '' : ' · не на сцене'}</td></tr>`
+        ).join(
+          ''
+        )}</table>          <div class="row gap pop-act"><button type="button" class="btn" id="xpGo">Выдать…</button><span class="small muted">перед записью спросит, кому и сколько</span></div>`,
+        { title: 'Выдать очки и опыт', id: 'xp' }
       );
     if (!box) return;
-    box.querySelector('#xpGo').onclick = async () => {
-      const ids = [...box.querySelectorAll('[data-xpc]:checked')].map(x => x.dataset.xpc),
-        total = Number(box.querySelector('#xpN').value) || 0;
-      if (!ids.length || !total) return;
-      const each = box.querySelector('#xpSplit').checked ? Math.floor(total / ids.length) : total;
-      const names = [];
-      for (const id of ids) {
-        const c = chars[id],
-          S = await G$.Sys.get(c.system);
-        names.push(c.name || 'Персонаж');
-        if (S.engine === 'gurps4') {
-          c.data.total = (Number(c.data.total) || 0) + each;
-          // в журнал заработанных очков: лист показывает стартовые и заработанные отдельно
-          (c.data.ptsLog = Array.isArray(c.data.ptsLog) ? c.data.ptsLog : []).push({
-            when: new Date().toISOString().replace(/\.\d+Z/, 'Z'),
-            pts: each,
-            why: 'Раздача опыта на столе',
-          });
-        } else if (S.engine === 'dnd2024') c.data.xp = (Number(c.data.xp) || 0) + each;
-        else c.xp = (Number(c.xp) || 0) + each;
-        await Chars.save(c);
-      }
+    const cnt = () => (box.querySelector('#xpCnt').textContent = box.querySelectorAll('[data-xpc]:checked').length);
+    box.addEventListener('change', cnt);
+    box.addEventListener('click', e => {
+      const a = e.target.closest('[data-xpall]');
+      if (!a) return;
+      box.querySelectorAll('[data-xpc]').forEach(x => (x.checked = a.dataset.xpall === '1'));
+      cnt();
+    });
+    const go = async () => {
+      const list = [...box.querySelectorAll('[data-xpc]:checked')].map(x => chars[x.dataset.xpc]).filter(Boolean),
+        total = PtsGrant.num(box.querySelector('#xpN').value);
+      if (!total) return toast('Впиши, сколько выдать (не ноль)', 'bad');
+      if (!list.length) return toast('Отметь, кому выдать', 'bad');
+      const n = PtsGrant.each(total, list.length, box.querySelector('#xpSplit').checked);
+      if (!n) return toast(`Поровну на ${list.length} не выходит и по 1`, 'bad');
+      const why = box.querySelector('#xpWhy').value.trim() || 'Заработано';
+      if (!(await PtsGrant.give(list, n, why))) return;
       Pop.close();
-      toast(`Опыт роздан: по ${each} — ${ids.length} персонажам`);
-      // в чат и в журнал кампании (итоги сессии берут оттуда)
-      if (G$.CampLog)
-        G$.CampLog.add('xp', `Опыт${preset.why ? ' ' + preset.why : ''}: по ${each} — ${names.join(', ')}`, { each, who: names });
+      toast(`Выдано: по ${n > 0 ? '+' : ''}${n} — ${list.length} персонажам`);
     };
+    box.querySelector('#xpGo').onclick = go;
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+        e.preventDefault();
+        go();
+      }
+    });
   }
   // ауры токена (по мотивам модуля Token Auras): до двух кругов или квадратов вокруг токена; радиус — от края токена, в единицах сцены
   function auraHTML(t) {

@@ -202,14 +202,16 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.waitForTimeout(300);
     let B = await popBox();
     ok(
-      '«Раздать опыт» — компактное окно у кнопки, в пределах экрана',
+      '«Выдать очки» — компактное окно у кнопки, в пределах экрана',
       B && B.id === 'xp' && B.in && !(await p.$('#mdl')),
       JSON.stringify(B)
     );
-    await p.click('.tb-pop .tb-pop-more > summary');
-    await p.waitForTimeout(200);
-    B = await popBox();
-    ok('«Подробнее» раскрыто: окно все еще в пределах экрана', B && B.in && !!(await p.$('.tb-pop [data-xpc]')), JSON.stringify(B));
+    // 14.12.2026: кому выдать — список виден сразу (не под «Подробнее»), число не вписано заранее
+    ok(
+      '«Выдать очки»: список «кому» виден сразу, поле «Сколько» пустое',
+      !!(await p.$('.tb-pop [data-xpc]')) && (await p.$eval('#xpN', x => x.value)) === '',
+      JSON.stringify(B)
+    );
     await p.keyboard.press('Escape');
     await p.waitForTimeout(150);
     ok('Esc закрывает компактное окно', !(await p.$('.tb-pop')));

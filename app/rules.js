@@ -1072,7 +1072,7 @@ const Rules = (() => {
         return draw();
       }
     };
-    box.onclick = e => {
+    box.onclick = async e => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.erm) {
@@ -1084,6 +1084,7 @@ const Rules = (() => {
       if (b.dataset.gpneed) {
         // игра: не хватает очков на повышение — выдать их в «Заработано» (журнал выдач, как кнопка «+ очки» на листе)
         const n = Number(b.dataset.gpneed) || 0;
+        if (!n || !(await askOk(`Выдать ${(c && c.name) || 'персонажу'} +${n} оч. в «Заработано»?`, 'Выдать'))) return;
         G$.GURPS4.grantPts(d, n, 'Прокачка: не хватало очков');
         toast(`В «Заработано» добавлено ${n} оч.`);
         save();

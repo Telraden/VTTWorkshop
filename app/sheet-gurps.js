@@ -35,6 +35,7 @@ import { makeGMagic } from './sheet-gurps-magic.js';
 import { makeGSkills } from './sheet-gurps-skills.js';
 import { Wear } from './gurps-wear.js';
 import { makeGInv } from './sheet-gurps-inv.js';
+import { PtsGrant } from './pts-grant.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -1723,7 +1724,7 @@ const GSheet = (() => {
         // малое окно у кнопки: число и причина в одном месте; журнал выдач — под «Подробнее»
         const log = Array.isArray(D.ptsLog) ? D.ptsLog : [],
           box = G$.Rules.pop(
-            HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f" title="Можно со знаком минус">Сколько<input type="number" step="1" data-gpn value="5"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
+            HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f" title="Сколько выдать — вписываешь сам; можно со знаком минус">Сколько<input type="number" step="1" data-gpn value="" placeholder="впиши число"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
             <div class="row gap pop-act"><button type="button" class="btn" data-gpok="1">${icon('check')}Выдать</button><span class="small muted">сейчас осталось ${calc().pts.left}</span></div>${G$.Improve ? G$.Improve.html(D, (C && C.name) || '') : ''}${
               log.length
                 ? `<details class="pop-more"><summary>Подробнее: журнал выдач (${log.length})</summary><ul class="pop-log">${log
@@ -1737,14 +1738,18 @@ const GSheet = (() => {
                 : ''
             }`
           );
-        box.addEventListener('click', ev => {
+        // число не вписано заранее: пустое поле — ничего не выдается; до записи — подтверждение «кому и сколько»
+        box.addEventListener('click', async ev => {
           if (!ev.target.closest('[data-gpok]')) return;
-          const n = Number(String($('[data-gpn]', box).value || '').replace(',', '.')),
+          const n = PtsGrant.num($('[data-gpn]', box).value),
             why = $('[data-gpw]', box).value.trim() || 'Заработано';
-          if (!Number.isFinite(n) || !n) return toast('Укажи число очков, не ноль', 'bad');
+          if (!n) return toast('Впиши, сколько очков выдать (не ноль)', 'bad');
+          const who = { name: (C && C.name) || 'Персонаж', system: (C && C.system) || 'gurps4', data: D };
+          if (!(await askOk(PtsGrant.confirmText([who], n, why), 'Выдать'))) return;
           G$.Rules.close();
           G.grantPts(D, n, why);
           toast(`Очки: ${n > 0 ? '+' : ''}${n} — ${why}`);
+          if (G$.CampLog) G$.CampLog.add('xp', `${why}: ${n > 0 ? '+' : ''}${n} — ${who.name}`, { each: n, who: [who.name] });
           save(true);
         });
         return;
