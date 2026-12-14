@@ -11,7 +11,8 @@
 // без модуля оформления и в «Старом интерфейсе» — Qol menuColor; body[data-mnuc], токены — assets/tokens/menu.css.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg, bus } from './reg.js';
-import { $, $$, esc, toast, uiIcon } from './util.js';
+import { $, $$, esc, toast, uiIcon, h, HTM } from './util.js';
+import { dlgOpen, dlgClose } from './util-base.js';
 import { gurpsy, sysCap } from './sys-ui.js';
 import { Qol } from './qol.js';
 import { Chars } from './data-io.js';
@@ -52,6 +53,90 @@ const curChar = () => {
   const s = st();
   return s && s.char && s.char.id ? s.char : null;
 };
+// последний открытый персонаж (переживает перезапуск): «Персонаж» без открытого персонажа открывает его
+const LAST = 'vtt:lastChar';
+const lastId = () => {
+  try {
+    return localStorage.getItem(LAST) || '';
+  } catch (e) {
+    return '';
+  }
+};
+function keepLast() {
+  const c = curChar();
+  if (!c || c.id === lastId()) return;
+  try {
+    localStorage.setItem(LAST, c.id);
+  } catch (e) {
+    /* нет хранилища: последний персонаж не запоминается */
+  }
+}
+// кого открыть по «Персонажу», если лист не открыт: последнего открытого, единственного или выбор из списка;
+// персонажей нет — «Персонажи» на главной с кнопкой «Новый персонаж»
+async function heroPick() {
+  const c = curChar();
+  if (c) return c.id;
+  const L = (await loadRoster()) || [];
+  if (!L.length) {
+    homeSec = 'roster';
+    keepSec();
+    await toHome();
+    if (st().view === 'home') homeShow('roster');
+    toast('Персонажей пока нет: создай первого кнопкой «Новый персонаж».');
+    return '';
+  }
+  const id = lastId();
+  if (id && L.some(x => x.id === id)) return id;
+  if (L.length === 1) return L[0].id;
+  return pickDlg(L);
+}
+// короткий список выбора персонажа (сначала недавно измененные)
+function pickDlg(L) {
+  return new Promise(res => {
+    const top = L.slice(0, 8);
+    const o = h(
+      HTM`<div class="mdl ask mnu-pick"><div class="mdl-b"><h3>Какого персонажа открыть?</h3><div class="mnu-pickl">${top
+        .map(
+          (x, i) =>
+            `<button type="button" class="btn ghost" data-pick="${i}"><b>${esc(x.name || 'Без имени')}</b>${x.system ? `<small>${esc(x.sysName || x.system)}</small>` : ''}</button>`
+        )
+        .join(
+          ''
+        )}</div><div class="row gap ask-act"><span class="sp"></span><button type="button" class="btn ghost sm" data-pick="all">Все персонажи</button><button type="button" class="btn ghost sm" data-pick="no" title="Esc">Отмена</button></div></div></div>`
+    );
+    document.body.appendChild(o);
+    dlgOpen(o, o.firstElementChild, { label: 'Выбор персонажа' });
+    const done = v => {
+      document.removeEventListener('keydown', key, true);
+      dlgClose(o);
+      o.remove();
+      res(v);
+    };
+    const key = e => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      e.preventDefault();
+      done('');
+    };
+    document.addEventListener('keydown', key, true);
+    o.addEventListener('click', async e => {
+      const b = e.target.closest('[data-pick]');
+      if (!b && e.target !== o) return;
+      const v = b ? b.dataset.pick : 'no';
+      if (v === 'all') {
+        done('');
+        homeSec = 'roster';
+        keepSec();
+        await toHome();
+        if (st().view === 'home') homeShow('roster');
+        return;
+      }
+      done(v === 'no' ? '' : top[+v].id);
+    });
+    const f = o.querySelector('[data-pick="0"]');
+    if (f) f.focus();
+  });
+}
 // ---------- переходы ----------
 async function charTab(c, tab) {
   if (st().view !== 'char' || st().tab !== tab || st().char !== c) await go('char', { charId: c.id, tab });
@@ -110,7 +195,24 @@ function subsOf(sec) {
     c = curChar(),
     S = st().sys;
   if (sec === 'hero') {
-    if (!c) return [];
+    // лист не открыт: те же вкладки, сначала откроется последний открытый персонаж (heroPick)
+    if (!c)
+      return [
+        ['sheet', 'Лист', 'Лист персонажа'],
+        ['chron', 'Хроника', 'Хроника персонажа'],
+        ['wizard', 'Создание', 'Создание и проверка правил'],
+        ['texts', 'БИО', 'Биография, внешность и заметки персонажа'],
+        ['layout', 'Макет', 'Макет листа и оформление'],
+        ['export', 'Экспорт', 'Экспорт персонажа'],
+      ].map(([k, n, d]) => ({
+        k,
+        n,
+        d: d + ': откроется последний открытый персонаж.',
+        run: async () => {
+          const id = await heroPick();
+          if (id) await go('char', { charId: id, tab: k });
+        },
+      }));
     const nm = c.name || 'без имени',
       g = gurpsy(c.system),
       T = id => (G$.TABS || []).some(t => t[0] === id);
@@ -333,7 +435,8 @@ function subsOf(sec) {
   }
   return [];
 }
-const secOff = k => (k === 'hero' && !curChar() ? 'Персонаж не открыт: выбери его в разделе «Персонажи».' : '');
+// раздел недоступен — пояснение; «Персонаж» доступен всегда: без открытого листа он откроет последнего персонажа (heroPick)
+const secOff = () => '';
 // раздел и подраздел по текущему экрану
 function hereOf() {
   const s = st(),
@@ -739,6 +842,7 @@ function homeShow(sec, focus) {
     toast(secOff(sec));
     return;
   }
+  if (sec === 'net') return void go('net', { netPart: '' });
   if (DIRECT.includes(sec)) {
     const L = subsOf(sec);
     if (L[0]) return void runSub(sec, L[0].k);
@@ -830,6 +934,7 @@ let barT = 0,
   barView = '',
   barChar = '';
 function barSync() {
+  keepLast();
   if (barT) return;
   barT = requestAnimationFrame(() => {
     barT = 0;
@@ -881,7 +986,7 @@ async function barPaint() {
   Bar.subs.hidden = !L.length;
   Bar.subs.setAttribute('aria-label', 'Подразделы: ' + (SECS.find(x => x[0] === sec) || [])[1]);
   const c = curChar(),
-    first = c ? BN[0] : ['roster', 'Персонажи', 'u-characters'];
+    first = c || (roster && roster.length) ? BN[0] : ['roster', 'Персонажи', 'u-characters'];
   Bar.bnav.innerHTML =
     [first, ...BN.slice(1)]
       .map(
@@ -977,10 +1082,15 @@ function barMenu(open) {
 async function barGo(sec) {
   if (secOff(sec)) return toast(secOff(sec));
   const c = curChar();
-  if (sec === 'hero') return c && charTab(c, st().view === 'char' ? st().tab : 'sheet');
+  if (sec === 'hero') {
+    if (c) return charTab(c, st().view === 'char' ? st().tab : 'sheet');
+    const id = await heroPick();
+    return id && go('char', { charId: id, tab: 'sheet' });
+  }
   if (sec === 'table') return go('table');
   if (sec === 'world') return go('lore');
-  if (sec === 'net') return subsOf('net')[0].run();
+  // «Сеть» — весь экран сетевой игры (обе панели: «Провести игру» и «Подключиться»), части — подразделами и вкладками на экране
+  if (sec === 'net') return go('net', { netPart: '' });
   // «Персонажи», «Компендиум», «Инструменты» — главная с этим разделом
   if (st().view === 'home') return homeShow(sec);
   homeSec = sec;
