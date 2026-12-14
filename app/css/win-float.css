@@ -1,0 +1,52 @@
+/* Плавающие окна: общий механизм win-float.js (14.12.2026) — края и углы тянут размер, ручка в правом нижнем углу */
+.wf {
+  resize: none !important; /* размер — за края и ручку, не родным уголком */
+}
+html.wf-busy,
+html.wf-busy * {
+  user-select: none !important;
+}
+html.wf-cur-n *,
+html.wf-cur-s * {
+  cursor: ns-resize !important;
+}
+html.wf-cur-e *,
+html.wf-cur-w * {
+  cursor: ew-resize !important;
+}
+html.wf-cur-ne *,
+html.wf-cur-sw * {
+  cursor: nesw-resize !important;
+}
+html.wf-cur-nw *,
+html.wf-cur-se * {
+  cursor: nwse-resize !important;
+}
+.wf-grip {
+  position: fixed;
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 0 46%,
+    var(--mu, currentColor) 46% 56%,
+    transparent 56% 70%,
+    var(--mu, currentColor) 70% 80%,
+    transparent 80%
+  );
+  opacity: 0.8;
+}
+.wf-grip:hover {
+  opacity: 1;
+}
+.wf-grip[hidden] {
+  display: none;
+}
+/* боковая панель «Добавить» и лавка: ширина тянется за левый край, страница сдвигается на нее */
+@media (min-width: 1100px) {
+  body.has-cpside.wf-cpw #view,
+  body.has-cpside.wf-cpw header {
+    margin-right: var(--cpside-w, 400px);
+  }
+}
