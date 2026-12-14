@@ -250,8 +250,12 @@ function rollAny(spec) {
   if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk'))
     Ammo.attackSfx({ name: spec.item || String(spec.title || '').split(':')[0] }, Number(spec.shots) || 1);
   else Ammo.spellSfx(spec.title);
-  $('#dice').hidden = false;
-  diceFade();
+  // всплывающая карточка итога: при видимом чате бросок и так в ленте — карточку не дублируем (решение автора 14.12.2026).
+  // Fate-бросок карточку показывает всегда: на ней «Аспект +2» и «Переброс»
+  if (k === 'fate' || popWanted()) {
+    $('#dice').hidden = false;
+    diceFade();
+  } else $('#dice').hidden = true;
   trayLog();
   // бросок — в чат и окно игроков: кто видит — spec.vis или режим чата (открыто, только мастеру, вслепую)
   const vis = spec.vis || Dice.vis || 'open';
@@ -307,6 +311,31 @@ function rollAny(spec) {
   if (spec.pay && spec.spell && G$.SpellCast) G$.SpellCast.after(spec, r.log.v || '');
   return r.log.total;
 }
+// «Всплывающий результат броска» в настройках: auto — только когда чата не видно (по умолчанию), always — всегда, never — никогда
+const chatSeen = () => {
+  const ch = document.getElementById('chat');
+  // offsetParent у плавающего чата (position: fixed) всегда null — видимость по прямоугольникам
+  return !!(ch && !ch.hidden && ch.getClientRects().length);
+};
+const popWanted = () => (G$.ROLL_POP === 'always' ? true : G$.ROLL_POP === 'never' ? false : !chatSeen());
+const POP_OPTS = [
+  ['auto', 'когда чат не виден'],
+  ['always', 'всегда'],
+  ['never', 'никогда'],
+];
+// строка настройки (settings.js, раздел «Броски»); выбор сохраняется здесь же
+G$.RollPop = {
+  html: () =>
+    `<label class="f" style="margin-top:.5rem">Всплывающий результат броска<select data-rollpop="1" title="Карточка итога броска внизу слева. Когда чат открыт и виден, бросок и так в его ленте">${POP_OPTS.map(
+      ([v, n]) => `<option value="${v}"${(G$.ROLL_POP || 'auto') === v ? ' selected' : ''}>${n}</option>`
+    ).join('')}</select></label>`,
+};
+document.addEventListener('change', e => {
+  if (!(e.target.dataset && e.target.dataset.rollpop)) return;
+  G$.ROLL_POP = e.target.value;
+  api.kvSet('rollPop', G$.ROLL_POP);
+  toast('Всплывающий результат броска: ' + (POP_OPTS.find(x => x[0] === G$.ROLL_POP) || POP_OPTS[0])[1]);
+});
 // когда открыт чат, бросок и так виден в ленте: карточка итога сама уходит через 6 с (пока на ней мышь — ждет)
 let fadeT = 0;
 function diceFade() {
@@ -1219,6 +1248,9 @@ api.kvGet('basketFx', []).then(v => {
 });
 api.kvGet('rollConfirm', false).then(v => {
   G$.ROLL_CONFIRM = !!v;
+});
+api.kvGet('rollPop', 'auto').then(v => {
+  G$.ROLL_POP = ['auto', 'always', 'never'].includes(v) ? v : 'auto';
 });
 export {
   LOC_SHORT,

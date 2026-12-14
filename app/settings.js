@@ -133,7 +133,7 @@ function about(v) {
     <section class="blk">\
     <h2>Броски</h2><label class="chk"><input type="checkbox" id="rcOn"${G$.ROLL_CONFIRM ? ' checked' : ''}><span>Подтверждать бросок: перед броском с листа \
     показывать цель, добавленные модификаторы и поле для еще одного. Shift+щелчок бросает сразу.</span>\
-    </label></section>
+    </label>${G$.RollPop ? G$.RollPop.html() : ''}</section>
     <section class="blk" id="saveDirs"><h2>Сохранения на компьютер</h2><p class="muted small">Загрузка…</p></section>
     ${Books.settingsHtml()}
     <section class="blk" id="sndSet"><h2>Звук</h2><p class="muted small">Громкость та же, что в окне «Звук» и во вкладке «Музыка» на столе. Щелчок по числу — ввести значение: 45, +10 или −10.</p><div class="snd" id="sndApp"></div>${

@@ -135,3 +135,38 @@ body:not(.no-rollfx) .chat .ch-new { border-color: var(--roll-new) !important; c
 .chat .ch-netroll { margin-left: 0.4em; padding: 0 0.35em; border: 1px solid var(--line); border-radius: 0.6em; color: var(--mu); font-size: 0.8em; }
 .chat .ch-netbad { display: inline-flex; gap: 0.25em; align-items: center; margin-left: 0.4em; color: var(--roll-neg); font-size: 0.85em; font-weight: 600; }
 .chat .ch-netbad svg { width: 1em; height: 1em; }
+/* Чат: нижняя часть (14.12.2026) — ручка высоты сверху, режимы значками, команда режима, кубики набором */
+.chat .ch-log { min-height: 4rem; }
+.chat .ch-foot { flex: 0 0 auto; display: flex; flex-direction: column; border-top: 1px solid var(--ln); }
+.chat .ch-grip { height: 9px; margin-top: -5px; cursor: ns-resize; touch-action: none; position: relative; }
+.chat .ch-grip::after { content: ''; position: absolute; left: 50%; top: 3px; width: 2.6rem; height: 3px; margin-left: -1.3rem; border-radius: 2px; background: var(--c-line-strong, var(--ln)); }
+.chat .ch-grip:hover::after, .chat .ch-grip.on::after, .chat .ch-grip:focus-visible::after { background: var(--c-turquoise); }
+.chat .ch-grip:focus-visible { outline: none; }
+.chat .ch-mode { display: flex; flex-wrap: nowrap; align-items: center; gap: .35rem; padding: .2rem .5rem .3rem; border-top: 0; }
+.chat .ch-mgrp { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+.chat .ch-mb { flex: 0 0 auto; width: 2rem; height: 2rem; padding: 0; white-space: nowrap; }
+.chat .ch-mb svg.i { width: 1.15rem; height: 1.15rem; }
+.chat .ch-cmd { flex: 0 0 auto; font-size: .75rem; padding: .1rem .35rem; border-radius: 4px; color: var(--c-turquoise); background: color-mix(in srgb, var(--c-turquoise) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c-turquoise) 35%, transparent); }
+.chat .ch-mode select { flex: 1 1 auto; min-width: 0; }
+.chat .ch-dice { display: grid; gap: .3rem; padding: 0 .5rem .35rem; }
+.chat .ch-dset { display: flex; justify-content: space-between; gap: 2px; }
+.chat .ch-dact { display: flex; align-items: center; gap: .3rem; }
+.chat .ch-dact .ch-droll { margin-left: auto; }
+.chat .ch-die { position: relative; flex: 0 0 auto; display: inline-flex; flex-direction: column; align-items: center; width: 2.4rem; padding: .15rem 0 .1rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--c-text-2); cursor: pointer; }
+.chat .ch-die:hover { border-color: var(--ln); color: var(--c-text); }
+.chat .ch-die.on { color: var(--c-turquoise); border-color: color-mix(in srgb, var(--c-turquoise) 55%, transparent); background: color-mix(in srgb, var(--c-turquoise) 10%, transparent); }
+.chat .ch-dsvg { width: 1.6rem; height: 1.6rem; fill: color-mix(in srgb, currentColor 14%, transparent); stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.chat .ch-dsvg .dl { fill: none; stroke-width: 1; opacity: .55; }
+.chat .ch-dl { font-size: .7rem; line-height: 1.1; font-weight: 600; }
+.chat .ch-dn { position: absolute; top: -4px; right: -3px; min-width: 1.05rem; height: 1.05rem; padding: 0 .2rem; border-radius: 999px; font-size: .68rem; line-height: 1.05rem; text-align: center; color: var(--c-panel-1); background: var(--c-turquoise); }
+.chat .ch-dmod { display: inline-flex; align-items: center; border: 1px solid var(--ln); border-radius: 6px; }
+.chat .ch-dmod button { width: 1.5rem; height: 1.9rem; border: 0; background: transparent; color: var(--c-text-2); cursor: pointer; font-size: .95rem; }
+.chat .ch-dmod button:hover { color: var(--c-turquoise); }
+.chat .ch-dmod output { min-width: 1.9rem; text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.chat .ch-dx { width: 1.7rem; height: 1.9rem; border: 1px solid var(--ln); border-radius: 6px; background: transparent; color: var(--c-text-2); cursor: pointer; }
+.chat .ch-dx:disabled, .chat .ch-droll:disabled { opacity: .45; cursor: default; }
+.chat .ch-droll { min-height: 1.9rem; gap: .25rem; }
+.chat .ch-die:focus-visible, .chat .ch-dmod button:focus-visible, .chat .ch-dx:focus-visible { outline: 2px solid var(--c-turquoise); outline-offset: 1px; }
+.chat .ch-in { padding-top: 0; }
+.chat .ch-in textarea { resize: none; height: var(--ch-in-h, 64px); min-height: 0; }
+.ch-tip { position: fixed; z-index: 9000; max-width: 18rem; padding: .3rem .5rem; border-radius: 6px; font-size: .78rem; color: var(--c-text); background: var(--c-panel-2); border: 1px solid var(--c-line-strong, var(--ln)); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; }

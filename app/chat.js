@@ -24,13 +24,21 @@ const VIS = [
     'Бросок видите только вы и только в этом окне: игрокам и другим окнам он не уходит, на диск не пишется',
   ],
 ];
+// значки режимов без надписей (решение автора 14.12.2026): глаз, ширма ведущего, закрытый глаз, замок; название — подсказкой через 2 с
+const VIS_IC = {
+  open: icon('u-show'),
+  gm: icon('u-gm-screen'),
+  blind:
+    '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s4 6 10 6 10-6 10-6" style="fill: var(--icon-accent, currentColor); fill-opacity: var(--icon-accent-opacity, 0.35)"/><path d="M4.5 13l-2 2.5M9 15.5l-1 3M15 15.5l1 3M19.5 13l2 2.5"/></svg>',
+  self: icon('u-lock'),
+};
 const VIS_NAME = Object.fromEntries(VIS.map(v => [v[0], v[1]]));
 // команды: /r формула [подпись] и русские синонимы
 const CMDS = [
   ['/r, /roll, /б', 'бросок с текущей видимостью: /r 2d6+1 атака'],
-  ['/gr, /мр', 'бросок только ведущему: /gr 1d20+5 внимательность'],
-  ['/br, /сл', 'бросок вслепую: /br 3d6 восприятие'],
-  ['/sr, /себе', 'бросок только себе: /sr 1d20+3 проверка'],
+  ['/gr, /gmroll, /мр', 'бросок только ведущему: /gr 1d20+5 внимательность'],
+  ['/br, /broll, /сл', 'бросок вслепую: /br 3d6 восприятие'],
+  ['/sr, /sroll, /себе', 'бросок только себе: /sr 1d20+3 проверка'],
   ['/g, /гурпс', 'GURPS: 3d6 против числа: /g 12 Скрытность'],
   ['/me, /д', 'действие от имени говорящего: /me осматривает дверь'],
   ['/ooc, /вне', 'реплика вне игры'],
@@ -38,6 +46,73 @@ const CMDS = [
   ['/clear, /очистить', 'очистить ленту'],
   ['/help, /помощь', 'список команд'],
 ];
+// панель кубиков над полем ввода: щелчок добавляет кубик в набор, правый щелчок убирает один, «×» — все.
+// В поле сразу собирается команда по режиму видимости (/roll, /gmroll, /broll, /sroll), бросает ее обычный разбор send()
+const DICE = [4, 6, 8, 10, 12, 20, 100];
+const VIS_CMD = { open: '/roll', gm: '/gmroll', blind: '/broll', self: '/sroll' };
+const pool = { n: {}, mod: 0, cmd: '' };
+const poolExpr = () => {
+  const s = DICE.filter(d => pool.n[d] > 0)
+    .map(d => pool.n[d] + 'd' + d)
+    .join('+');
+  return s && s + (pool.mod ? (pool.mod > 0 ? '+' : '-') + Math.abs(pool.mod) : '');
+};
+const poolCmd = () => (poolExpr() ? `${VIS_CMD[Dice.vis] || VIS_CMD.open} ${poolExpr()}` : '');
+// грани кубиков (свои рисунки): контур по форме кубика, число граней внутри
+const DIE_SHAPE = {
+  4: '<polygon points="16,3 29.5,27.5 2.5,27.5"/>',
+  6: '<rect x="4.5" y="4.5" width="23" height="23" rx="3.5"/>',
+  8: '<polygon points="16,2 29.5,16 16,30 2.5,16"/><path class="dl" d="M2.5 16h27"/>',
+  10: '<polygon points="16,2 29.5,13 16,30 2.5,13"/><path class="dl" d="M2.5 13l13.5 6 13.5-6M16 19v11"/>',
+  12: '<polygon points="16,2 29.8,11.9 24.5,28.2 7.5,28.2 2.2,11.9"/><polygon class="dl" points="16,8.5 23.3,13.8 20.5,22.4 11.5,22.4 8.7,13.8"/>',
+  20: '<polygon points="16,2 28.5,9 28.5,23 16,30 3.5,23 3.5,9"/><polygon class="dl" points="16,8.5 23,20.5 9,20.5"/>',
+  100: '<polygon points="11,3 19.5,11.5 11,29 2.5,11.5"/><polygon points="21,3 29.5,11.5 21,29 12.5,11.5"/>',
+};
+const dieSvg = d => `<svg class="ch-dsvg" viewBox="0 0 32 32" aria-hidden="true">${DIE_SHAPE[d]}</svg>`;
+function poolHtml() {
+  const any = !!poolExpr(),
+    m = pool.mod;
+  return `<div class="ch-dice" role="group" aria-label="Кубики: щелчок добавляет, правый щелчок убирает"><span class="ch-dset">${DICE.map(
+    d => {
+      const n = pool.n[d] || 0;
+      return `<button type="button" class="ch-die${n ? ' on' : ''}" data-chdie="${d}" data-tip="d${d}: щелчок — добавить, правый щелчок — убрать" aria-label="d${d}${n ? ', в наборе ' + n : ''}">${dieSvg(d)}<span class="ch-dl">d${d}</span>${n ? `<b class="ch-dn">${n}</b>` : ''}</button>`;
+    }
+  ).join(
+    ''
+  )}</span><span class="ch-dact"><span class="ch-dmod" role="group" aria-label="Модификатор"><button type="button" data-chdmod="-1" data-tip="Модификатор −1" aria-label="Модификатор минус 1">−</button><output aria-label="Модификатор">${m > 0 ? '+' + m : m < 0 ? '−' + -m : '±0'}</output><button type="button" data-chdmod="1" data-tip="Модификатор +1" aria-label="Модификатор плюс 1">+</button></span><button type="button" class="ch-dx" data-chdpool="clear" data-tip="Убрать все кубики" aria-label="Убрать все кубики"${any || m ? '' : ' disabled'}>×</button><button type="button" class="btn sm ch-droll" data-chdpool="roll" data-tip="Бросить набор с выбранной видимостью"${any ? '' : ' disabled'}>${icon('dice')}Бросить</button></span></div>`;
+}
+// набор изменился: панель и команда в поле (подпись после команды, набранная вручную, сохраняется)
+function poolSync() {
+  const el = document.getElementById('chat');
+  if (!el) return;
+  const box = el.querySelector('.ch-dice'),
+    f = document.activeElement,
+    fk =
+      f &&
+      f.closest &&
+      f.closest('.ch-dice') &&
+      (f.dataset.chdie ? `[data-chdie="${f.dataset.chdie}"]` : f.dataset.chdmod ? `[data-chdmod="${f.dataset.chdmod}"]` : '');
+  if (box) box.outerHTML = poolHtml();
+  if (fk) {
+    const b = el.querySelector(fk);
+    if (b) b.focus();
+  }
+  const ta = el.querySelector('[data-chin]'),
+    next = poolCmd();
+  if (ta) {
+    const v = ta.value,
+      tail = pool.cmd && v.startsWith(pool.cmd) ? v.slice(pool.cmd.length) : '';
+    ta.value = next ? next + tail : tail.trim() ? tail.trim() : pool.cmd && v.startsWith(pool.cmd) ? '' : v;
+    if (next && !(pool.cmd && v.startsWith(pool.cmd)) && v.trim() && v.trim() !== next) ta.value = next;
+  }
+  pool.cmd = next;
+}
+function poolReset() {
+  pool.n = {};
+  pool.mod = 0;
+  poolSync();
+  pool.cmd = '';
+}
 let msgs = null,
   speaker = 'Ведущий',
   open = false;
@@ -395,6 +470,11 @@ async function speakers() {
   return ['Ведущий', ...[...new Set(L)].sort((a, b) => a.localeCompare(b, 'ru'))];
 }
 let SPK = ['Ведущий'];
+// высота поля ввода в точках (ручка над режимами видимости)
+const IN_MIN = 44,
+  IN_MAX = 420,
+  IN_DEF = 64;
+let inH = IN_DEF;
 function panel() {
   let el = document.getElementById('chat');
   if (!el) {
@@ -413,8 +493,13 @@ function panel() {
 function draw(keepInput) {
   const el = panel(),
     ta = el.querySelector('[data-chin]'),
-    val = keepInput && ta ? ta.value : '',
     had = keepInput && ta && document.activeElement === ta;
+  let val = keepInput && ta ? ta.value : '';
+  // режим видимости сменился: команда набора в поле меняется вместе с ним
+  const pc = poolCmd();
+  if (pool.cmd && val.startsWith(pool.cmd)) val = pc + val.slice(pool.cmd.length);
+  pool.cmd = pc;
+  if (!keepInput && pc) val = pc;
   const vis = Dice.vis || 'open',
     docked = el.classList.contains('ch-dock');
   el.innerHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
@@ -422,12 +507,13 @@ function draw(keepInput) {
     <button type="button" class="x" data-chact="clear" title="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
     ${docked ? '' : '<button type="button" class="x" data-chact="close" title="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
     <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Набери /помощь, чтобы увидеть команды.</li>'}</ul>\
-    <div class="ch-mode" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
-      ([k, n, ic, t]) =>
-        `<button type="button" role="radio" aria-checked="${vis === k}" class="ch-mb${vis === k ? ' on' : ''}" data-chvis="${k}" title="${esc(t)}">${icon(ic)}<span>${n}</span></button>`
-    ).join('')}</div>\
-    <div class="ch-in"><select data-chspk="1" title="От чьего имени сообщение" aria-label="От чьего имени">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>\
-    <textarea data-chin="1" rows="2" aria-label="Сообщение или команда" placeholder="Сообщение или команда: /r 2d6+1, /gr 1d20, /помощь. Enter — отправить, Shift+Enter — новая строка">${esc(val)}</textarea></div>`;
+    <div class="ch-foot" style="--ch-in-h:${inH}px"><div class="ch-grip" role="separator" aria-orientation="horizontal" tabindex="0" aria-valuenow="${inH}" aria-valuemin="${IN_MIN}" aria-valuemax="${IN_MAX}" aria-label="Высота поля ввода: тяни вверх или вниз, стрелки ↑ ↓" title="Потяни вверх — поле ввода выше, вниз — ниже. Двойной щелчок — как было"></div>\
+    <div class="ch-mode"><span class="ch-mgrp" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
+      ([k, n, , t]) =>
+        `<button type="button" role="radio" aria-checked="${vis === k}" class="ch-mb${vis === k ? ' on' : ''}" data-chvis="${k}" aria-label="${n}" data-tip="${esc(n + ': ' + t[0].toLowerCase() + t.slice(1))}">${VIS_IC[k]}</button>`
+    ).join('')}</span><code class="ch-cmd" data-tip="Команда броска в этом режиме">${VIS_CMD[vis] || VIS_CMD.open}</code>\
+    <select data-chspk="1" title="От чьего имени сообщение" aria-label="От чьего имени">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${poolHtml()}\
+    <div class="ch-in"><textarea data-chin="1" rows="2" aria-label="Сообщение или команда" placeholder="Сообщение или команда: /r 2d6+1, /gr 1d20, /помощь. Enter — отправить, Shift+Enter — новая строка">${esc(val)}</textarea></div></div>`;
   const log = el.querySelector('.ch-log');
   log.scrollTop = log.scrollHeight;
   if (had) {
@@ -488,8 +574,8 @@ async function send(line, who) {
   };
   if (['r', 'roll', 'б', 'бросок'].includes(c)) return rollCmd(Dice.vis || 'open');
   if (['gr', 'gmr', 'gmroll', 'pr', 'мр'].includes(c)) return rollCmd('gm');
-  if (['br', 'blind', 'blindroll', 'сл'].includes(c)) return rollCmd('blind');
-  if (['sr', 'self', 'selfroll', 'себе'].includes(c)) return rollCmd('self');
+  if (['br', 'broll', 'blind', 'blindroll', 'сл'].includes(c)) return rollCmd('blind');
+  if (['sr', 'sroll', 'self', 'selfroll', 'себе'].includes(c)) return rollCmd('self');
   if (['g', 'гурпс'].includes(c)) {
     const [, n, label] = rest.match(/^(-?\d+)\s*(.*)$/) || [];
     if (!n) return toast('Нужно число: /g 12 Скрытность', 'bad');
@@ -781,10 +867,111 @@ document.addEventListener('keydown', e => {
   if (!t.dataset || !t.dataset.chin) return;
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    const v = t.value;
+    const v = t.value,
+      fromPool = pool.cmd && v.startsWith(pool.cmd);
     t.value = '';
     send(v);
+    if (fromPool) poolReset();
   }
+});
+// кубики: щелчок — еще один, правый щелчок — на один меньше; модификатор, «×» и «Бросить»
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-chdie], [data-chdmod], [data-chdpool]');
+  if (!b || !b.closest('#chat')) return;
+  if (b.dataset.chdie) {
+    const d = b.dataset.chdie;
+    pool.n[d] = Math.min(50, (pool.n[d] || 0) + 1);
+  } else if (b.dataset.chdmod) pool.mod = Math.max(-99, Math.min(99, pool.mod + Number(b.dataset.chdmod)));
+  else if (b.dataset.chdpool === 'clear') {
+    poolReset();
+    const ta = document.querySelector('#chat [data-chin]');
+    if (ta) ta.focus();
+    return;
+  } else if (b.dataset.chdpool === 'roll') {
+    const ta = document.querySelector('#chat [data-chin]'),
+      v = ta && pool.cmd && ta.value.startsWith(pool.cmd) ? ta.value : pool.cmd;
+    if (!v) return;
+    if (ta) ta.value = '';
+    send(v);
+    return poolReset();
+  }
+  poolSync();
+});
+document.addEventListener('contextmenu', e => {
+  const b = e.target.closest && e.target.closest('#chat [data-chdie]');
+  if (!b) return;
+  e.preventDefault();
+  const d = b.dataset.chdie;
+  if (pool.n[d] > 0) pool.n[d]--;
+  poolSync();
+});
+// подсказка у значков чата (data-tip): только если курсор держится на значке 2 с (решение автора 14.12.2026)
+let tipT = 0,
+  tipEl = null,
+  tipFor = null;
+function tipHide() {
+  clearTimeout(tipT);
+  if (tipEl) tipEl.remove();
+  tipEl = null;
+}
+document.addEventListener('pointerover', e => {
+  const b = (e.target.closest && e.target.closest('#chat [data-tip]')) || null;
+  if (b === tipFor) return;
+  tipHide();
+  tipFor = b;
+  if (!b) return;
+  tipT = setTimeout(() => {
+    if (!b.isConnected || tipFor !== b) return;
+    tipEl = document.createElement('div');
+    tipEl.className = 'ch-tip';
+    tipEl.setAttribute('role', 'tooltip');
+    tipEl.textContent = b.dataset.tip;
+    document.body.appendChild(tipEl);
+    const r = b.getBoundingClientRect(),
+      w = tipEl.offsetWidth,
+      h = tipEl.offsetHeight;
+    tipEl.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
+    tipEl.style.top = (r.top - h - 6 < 4 ? r.bottom + 6 : r.top - h - 6) + 'px';
+  }, 2000);
+});
+document.addEventListener('pointerdown', () => ((tipFor = null), tipHide()), true);
+// высота поля ввода: ручка над режимами видимости тянется вверх и вниз, высота запоминается
+function inSet(h, save) {
+  inH = Math.round(Math.max(IN_MIN, Math.min(IN_MAX, h)));
+  const f = document.querySelector('#chat .ch-foot'),
+    g = f && f.querySelector('.ch-grip');
+  if (f) f.style.setProperty('--ch-in-h', inH + 'px');
+  if (g) g.setAttribute('aria-valuenow', inH);
+  if (save) api.kvSet('chat-in-h', inH);
+}
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest && e.target.closest('#chat .ch-grip');
+  if (!g || e.button) return;
+  e.preventDefault();
+  const y0 = e.clientY,
+    h0 = inH;
+  g.setPointerCapture(e.pointerId);
+  g.classList.add('on');
+  const mv = ev => inSet(h0 + (y0 - ev.clientY));
+  const up = () => {
+    g.removeEventListener('pointermove', mv);
+    g.removeEventListener('pointerup', up);
+    g.removeEventListener('pointercancel', up);
+    g.classList.remove('on');
+    inSet(inH, true);
+  };
+  g.addEventListener('pointermove', mv);
+  g.addEventListener('pointerup', up);
+  g.addEventListener('pointercancel', up);
+});
+document.addEventListener('dblclick', e => {
+  if (e.target.closest && e.target.closest('#chat .ch-grip')) inSet(IN_DEF, true);
+});
+document.addEventListener('keydown', e => {
+  if (!(e.target.classList && e.target.classList.contains('ch-grip'))) return;
+  const k = { ArrowUp: 16, ArrowDown: -16, PageUp: 64, PageDown: -64 }[e.key];
+  if (k) (e.preventDefault(), inSet(inH + k, true));
+  else if (e.key === 'Home') (e.preventDefault(), inSet(IN_DEF, true));
 });
 // встроить чат в чужую панель (вкладка «Чат» на столе) и вернуть обратно
 async function dock(host) {
@@ -838,6 +1025,7 @@ document.addEventListener('dragstart', e => {
 });
 // режим по умолчанию — с прошлого раза
 api.kvGet('chat-vis', 'open').then(v => (Dice.vis = Dice.vis || v || 'open'));
+api.kvGet('chat-in-h', IN_DEF).then(v => Number(v) > 0 && inSet(Number(v)));
 const Chat = {
   toggle,
   flush,
