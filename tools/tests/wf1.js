@@ -257,6 +257,27 @@ const { chromium } = require('playwright');
     const h1 = await box('.cs-win');
     ok('шпаргалка: левый край тянется', h1.w === h0.w + 40 && h1.r === h0.r, JSON.stringify([h0, h1]));
   }
+  // окно с размером через right/bottom (как экран ведущего): после перетаскивания размер прежний
+  await p.evaluate(() => {
+    const w = document.createElement('div');
+    w.id = 'wfRB';
+    w.style.cssText = 'position:fixed;left:120px;top:140px;right:120px;bottom:60px;background:#123;z-index:80';
+    w.innerHTML = '<div class="wfrb-h" style="height:28px">Окно</div><p>мало текста</p>';
+    VTT.WinFloat.register({ name: 'wftest', sel: '#wfRB', head: '.wfrb-h', key: 'wftest', min: [200, 150] });
+    document.body.append(w);
+  });
+  await p.waitForSelector('#wfRB.wf', { timeout: 3000 }).catch(() => null);
+  {
+    const b0 = await box('#wfRB');
+    await dragBy(b0.x + 40, b0.y + 12, -30, -20);
+    const b1 = await box('#wfRB');
+    ok(
+      'окно с right/bottom: после перетаскивания размер прежний, место сдвинуто',
+      b1.w === b0.w && b1.h === b0.h && b1.x === b0.x - 30 && b1.y === b0.y - 20,
+      JSON.stringify([b0, b1])
+    );
+    await p.evaluate(() => document.getElementById('wfRB').remove());
+  }
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   console.log(`\nwf1: ${n - bad} из ${n}`);
   await b.close();

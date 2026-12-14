@@ -83,6 +83,11 @@ function pin(el) {
   s.position = 'fixed';
   s.left = Math.round(r.left) + 'px';
   s.top = Math.round(r.top) + 'px';
+  // размер, заданный через right/bottom (или растянутый по экрану), держим как был: иначе после снятия right/bottom
+  // окно сожмется по содержимому
+  const m = (el._wf && el._wf.min) || [0, 0];
+  s.width = Math.round(Math.max(m[0], Math.min(r.width, innerWidth))) + 'px';
+  s.height = Math.round(Math.max(m[1], Math.min(r.height, innerHeight))) + 'px';
   s.right = 'auto';
   s.bottom = 'auto';
   s.margin = '0';
