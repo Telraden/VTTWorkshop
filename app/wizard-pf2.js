@@ -65,7 +65,7 @@ async function wizard(root, S, c, save, rerender) {
           'data-pcls',
           k.id,
           d.cls === k.id,
-          `<span title="${esc(k.name)}">${esc(ru1(k.id, k.name))}</span>`,
+          `<span data-tip="${esc(k.name)}">${esc(ru1(k.id, k.name))}</span>`,
           `ОЗ ${k.hp} + ТЕЛ за уровень · ключевая ${k.key.map(a => ABR[a]).join(' или ')}${k.spellcasting ? ' · заклинания' : ''} · ${k.src}`
         )
       )
@@ -79,7 +79,7 @@ async function wizard(root, S, c, save, rerender) {
               cl.desc ? `<details class="pickbox"><summary>О классе</summary>${trDesc(cl)}</details>` : ''
             }<details class="pickbox" open><summary>${esc(ru1(cl.id, cl.name))}: особенности 1 уровня</summary>${cl.features
               .filter(f => f.level === 1)
-              .map(f => trHtml(f.ruDesc, f.desc, t => `<p><b title="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(t)}</p>`))
+              .map(f => trHtml(f.ruDesc, f.desc, t => `<p><b data-tip="${esc(f.name)}">${esc(featRu(f.name))}.</b> ${esc(t)}</p>`))
               .join('')}\
             </details>`
           : ''
@@ -94,21 +94,21 @@ async function wizard(root, S, c, save, rerender) {
           'data-panc',
           x.id,
           d.anc === x.id,
-          `<span title="${esc(x.name)}">${esc(ru1(x.id, x.name))}</span>`,
-          `ОЗ ${x.hp} · ${SIZE[x.size] || x.size} · скорость ${x.speed} фт. · ${x.src}${(x.feats || []).length ? ' · ' + x.feats.map(n => `<span title="${esc(n)}">${esc(featRu(n))}</span>`).join(', ') : ''}`
+          `<span data-tip="${esc(x.name)}">${esc(ru1(x.id, x.name))}</span>`,
+          `ОЗ ${x.hp} · ${SIZE[x.size] || x.size} · скорость ${x.speed} фт. · ${x.src}${(x.feats || []).length ? ' · ' + x.feats.map(n => `<span data-tip="${esc(n)}">${esc(featRu(n))}</span>`).join(', ') : ''}`
         )
       )
       .join('')}</div>
       \
       ${
         an
-          ? HTM`${(an.feats || []).length ? `<p class="small">Особенности народа: ${an.feats.map(n => `<b title="${esc(n)}">${esc(featRu(n))}</b>`).join(', ')}</p>` : ''}<details class="pickbox"><summary>О народе</summary>${trHtml(an.ruDesc, ancDesc(an), t => `<p>${esc(t).replace(/\n/g, '<br>')}</p>`)}</details><h3>Наследие</h3>\
+          ? HTM`${(an.feats || []).length ? `<p class="small">Особенности народа: ${an.feats.map(n => `<b data-tip="${esc(n)}">${esc(featRu(n))}</b>`).join(', ')}</p>` : ''}<details class="pickbox"><summary>О народе</summary>${trHtml(an.ruDesc, ancDesc(an), t => `<p>${esc(t).replace(/\n/g, '<br>')}</p>`)}</details><h3>Наследие</h3>\
             <div class="sgrid her">${H.map(h =>
               card(
                 'data-pher',
                 h.id,
                 d.her === h.id,
-                `<span title="${esc(h.name)}">${esc(herRu(h))}</span>` + (h.anc ? '' : ' <small>(универсальное)</small>'),
+                `<span data-tip="${esc(h.name)}">${esc(herRu(h))}</span>` + (h.anc ? '' : ' <small>(универсальное)</small>'),
                 trSpan(h.ruDesc, herDesc(h))
               )
             ).join('')}</div>`
@@ -118,7 +118,7 @@ async function wizard(root, S, c, save, rerender) {
   // «Концепция»: слева — кто это (имя, пол, уровень), справа — вкладки «Класс | Народ»: список и полное описание
   if (step === 'class') {
     const tab = wst.otab === 'anc' ? 'anc' : 'class';
-    body = HTM`<h2>Концепция</h2><div class="wz-cc"><section class="wz-cc-l"><h3>Кто это</h3><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для случайного имени"><option value=""${c.gender ? '' : ' selected'}>не указан</option><option value="m"${c.gender === 'm' ? ' selected' : ''}>Мужчина</option><option value="f"${c.gender === 'f' ? ' selected' : ''}>Женщина</option></select></label>${levelSel}<h3>Выбрано</h3><p>${cl ? '<b>' + esc(ru1(cl.id, cl.name)) + '</b>' : '<span class="muted">класс не выбран</span>'} · ${an ? '<b>' + esc(ru1(an.id, an.name)) + '</b>' : '<span class="muted">народ не выбран</span>'}</p></section><section class="wz-cc-r"><div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${cl ? ': ' + esc(ru1(cl.id, cl.name)) : ''}</button><button type="button" role="tab" data-wotab="anc" aria-selected="${tab === 'anc'}" class="${tab === 'anc' ? 'on' : ''}">Народ${an ? ': ' + esc(ru1(an.id, an.name)) : ''}</button></div>${tab === 'anc' ? HTM`<input class="gq" data-gq="1" placeholder="Поиск народа" value="${esc(wst.q)}">` : ''}<div class="wz-or">${tab === 'class' ? classPart : ancPart}${(tab === 'class' ? cl : an) ? '' : '<p class="muted wz-or-hint">Выбери в списке: здесь появится полное описание.</p>'}</div></section></div>`;
+    body = HTM`<h2>Концепция</h2><div class="wz-cc"><section class="wz-cc-l"><h3>Кто это</h3><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" data-tip="Для случайного имени" aria-label="Для случайного имени"><option value=""${c.gender ? '' : ' selected'}>не указан</option><option value="m"${c.gender === 'm' ? ' selected' : ''}>Мужчина</option><option value="f"${c.gender === 'f' ? ' selected' : ''}>Женщина</option></select></label>${levelSel}<h3>Выбрано</h3><p>${cl ? '<b>' + esc(ru1(cl.id, cl.name)) + '</b>' : '<span class="muted">класс не выбран</span>'} · ${an ? '<b>' + esc(ru1(an.id, an.name)) + '</b>' : '<span class="muted">народ не выбран</span>'}</p></section><section class="wz-cc-r"><div class="wz-otabs" role="tablist"><button type="button" role="tab" data-wotab="class" aria-selected="${tab === 'class'}" class="${tab === 'class' ? 'on' : ''}">Класс${cl ? ': ' + esc(ru1(cl.id, cl.name)) : ''}</button><button type="button" role="tab" data-wotab="anc" aria-selected="${tab === 'anc'}" class="${tab === 'anc' ? 'on' : ''}">Народ${an ? ': ' + esc(ru1(an.id, an.name)) : ''}</button></div>${tab === 'anc' ? HTM`<input class="gq" data-gq="1" placeholder="Поиск народа" value="${esc(wst.q)}">` : ''}<div class="wz-or">${tab === 'class' ? classPart : ancPart}${(tab === 'class' ? cl : an) ? '' : '<p class="muted wz-or-hint">Выбери в списке: здесь появится полное описание.</p>'}</div></section></div>`;
   }
   if (step === 'bg')
     body = HTM`<h2>Предыстория</h2><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}"><div class="sgrid">${L.backgrounds
@@ -128,7 +128,7 @@ async function wizard(root, S, c, save, rerender) {
           'data-pbg',
           b.id,
           d.bg === b.id,
-          `<span title="${esc(b.name)}">${esc(bgRu(b))}</span>`,
+          `<span data-tip="${esc(b.name)}">${esc(bgRu(b))}</span>`,
           HTM`Повышения: ${b.boosts[0].map(a => ABR[a]).join(' или ')} + свободное · навыки: ${esc(b.skills.map(s => (SK[s] || [s])[0]).join(', ') || '—')}${
             b.lore.length ? ' · ' + esc(b.lore.map(loreRu).join(', ')) : ''
           } \
@@ -240,7 +240,7 @@ async function wizard(root, S, c, save, rerender) {
       
       \
       <tr class="pb-tot">\
-      <th>Итог</th>${AB.map(a => `<td title="${esc(C.A.log[a].join(', '))}"><b>${sg(C.M[a])}</b></td>`).join('')}</tr>\
+      <th>Итог</th>${AB.map(a => `<td data-tip="${esc(C.A.log[a].join(', '))}"><b>${sg(C.M[a])}</b></td>`).join('')}</tr>\
       </table></div>`;
   }
   if (step === 'skills') {
@@ -315,10 +315,10 @@ async function wizard(root, S, c, save, rerender) {
         )
         .join('')}\
       <div class="p2-scroll"><table class="sk-t p2-skt">\
-      <tr><th>Навык</th><th title="Характеристика навыка">Хар.</th><th>Обучен</th><th>Ранг</th><th>Итог</th></tr>${C.skills
+      <tr><th>Навык</th><th data-tip="Характеристика навыка" aria-label="Характеристика навыка">Хар.</th><th>Обучен</th><th>Ранг</th><th>Итог</th></tr>${C.skills
         .map(
           s =>
-            HTM`<tr class="${(d.skills || []).includes(s.id) && !src[s.id] && over ? 'p2-over' : ''}"><td title="${esc(s.id)}">${s.name}</td><td>${ABR[s.attr]}</td><td>${
+            HTM`<tr class="${(d.skills || []).includes(s.id) && !src[s.id] && over ? 'p2-over' : ''}"><td data-tip="${esc(s.id)}">${s.name}</td><td>${ABR[s.attr]}</td><td>${
               src[s.id]
                 ? `<span class="p2-src">${esc(src[s.id])}</span>`
                 : HTM`<label class="chk small"><input type="checkbox" data-psk="${s.id}"${(d.skills || []).includes(s.id) ? ' checked' : ''}><span>выбрать</span>\
@@ -331,16 +331,18 @@ async function wizard(root, S, c, save, rerender) {
       </table></div>
       \
       <h3>Знания (Lore)</h3>${bgLore(L, d)
-        .map(n => HTM`<p class="row gap"><b title="${esc(n)}">${esc(loreRu(n))}</b> <span class="p2-src">от предыстории, обучен</span></p>`)
+        .map(
+          n => HTM`<p class="row gap"><b data-tip="${esc(n)}">${esc(loreRu(n))}</b> <span class="p2-src">от предыстории, обучен</span></p>`
+        )
         .join('')}${(d.lore || [])
         .map(
           (l, i) =>
             HTM`<div class="row gap"><input data-plore="${i}" value="${esc(l.name)}" placeholder="например, Знания: кузнечное дело">\
-              <select data-plr="${i}" title="Ранг знания">${[1, 2, 3, 4]
+              <select data-plr="${i}" data-tip="Ранг знания" aria-label="Ранг знания">${[1, 2, 3, 4]
                 .map(r => `<option value="${r}"${Number(l.rank) === r ? ' selected' : ''}>${RANK[r]}</option>`)
                 .join('')}\
               </select>\
-              <button type="button" class="x" data-plx="${i}" title="Убрать знание">${icon('delete')}</button></div>`
+              <button type="button" class="x" data-plx="${i}" data-tip="Убрать знание" aria-label="Убрать знание">${icon('delete')}</button></div>`
         )
         .join('')}\
       <button \
@@ -364,7 +366,7 @@ async function wizard(root, S, c, save, rerender) {
             r =>
               HTM`<section class="pp-r${r.lv > d.level ? ' fut' : ''}"><b class="pp-l">${r.lv}</b><div>${
                 r.feats.length
-                  ? `<small class="muted">Особенности класса: ${r.feats.map(n => `<span title="${esc(n)}">${esc(featRu(n))}</span>`).join(', ')}</small>`
+                  ? `<small class="muted">Особенности класса: ${r.feats.map(n => `<span data-tip="${esc(n)}">${esc(featRu(n))}</span>`).join(', ')}</small>`
                   : ''
               }\
                 <div \
@@ -402,7 +404,7 @@ async function wizard(root, S, c, save, rerender) {
                       .filter(f => !wst.ok || !f.pre || !preChk(L, d, f.pre, Number(lv), wst.slot).bad.length)
                       .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name));
                   return HTM`<div class="pp-pick"><h3>${SLN[cat]} ${lv} уровня</h3><input class="gq" data-gq="1" placeholder="Поиск по названию и признакам" value="${esc(wst.q)}">\
-                    <label class="chk" title="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button>${pool.length > 300 ? `<p class="muted small">Показаны первые 300 из ${pool.length}: уточни поиск.</p>` : ''}<ul class="g-lib">${pool
+                    <label class="chk" data-tip="Спрятать черты, требования которых персонаж пока не выполняет"><input type="checkbox" data-pfok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label><button type="button" class="btn ghost sm" data-pfclr="${wst.slot}">Очистить слот</button>${pool.length > 300 ? `<p class="muted small">Показаны первые 300 из ${pool.length}: уточни поиск.</p>` : ''}<ul class="g-lib">${pool
                       .slice(0, 300)
                       .map(
                         f =>
@@ -458,7 +460,7 @@ async function wizard(root, S, c, save, rerender) {
           const s = L.spells.find(x => x.id === id);
           return s
             ? HTM`<li><div class="row between"><b>${esc(s.name)}</b><span class="row gap"><small class="muted">${rk(s)}${s.focus ? ' · фокус' : ''}</small>\
-              <button type="button" class="x" data-pspdel="${i}" title="Убрать заклинание">${icon('delete')}</button></span></div></li>`
+              <button type="button" class="x" data-pspdel="${i}" data-tip="Убрать заклинание" aria-label="Убрать заклинание">${icon('delete')}</button></span></div></li>`
             : '';
         })
         .join('') || '<li class="muted">Заклинаний пока нет. Выбери их в списке справа.</li>'
@@ -521,7 +523,7 @@ async function wizard(root, S, c, save, rerender) {
       <section><h3>Библиотека</h3><div class="row gap"><input class="gq" data-gq="1" placeholder="Поиск" value="${esc(wst.q)}">\
       ${
         cats.length > 1
-          ? HTM`<select data-wcat="1" title="Категория"><option value="">Любая категория</option>${cats
+          ? HTM`<select data-wcat="1" data-tip="Категория" aria-label="Категория"><option value="">Любая категория</option>${cats
               .map(t => `<option value="${esc(t)}"${wst.cat === t ? ' selected' : ''}>${esc(G$.Rules.catRu(t))} (${cnt[t]})</option>`)
               .join('')}\
             </select>`
@@ -532,7 +534,7 @@ async function wizard(root, S, c, save, rerender) {
         .slice(0, 200)
         .map(
           e =>
-            HTM`<li class="g-buyrow"><button type="button" data-peadd="${e.id}" title="Взять бесплатно"><b>${esc(e.name)}</b>\
+            HTM`<li class="g-buyrow"><button type="button" data-peadd="${e.id}" data-tip="Взять бесплатно"><b>${esc(e.name)}</b>\
               <span>${priceTxt(e.price)}</span><small>${
                 e.type === 'weapon'
                   ? `${e.dmg.dice}${e.dmg.die} ${esc(dtRu(e.dmg.damageType))} · ${esc(catRu(e.cat))}`
@@ -542,7 +544,7 @@ async function wizard(root, S, c, save, rerender) {
                       ? `КД +${e.ac}, прочность ${e.hardness}`
                       : e.type
               } · ${e.lvl} ур. · массивность ${e.bulk === 0.1 ? 'L' : e.bulk}</small>\
-              </button><button type="button" class="btn ghost sm g-buy" data-pebuy="${e.id}">Купить</button><button type="button" class="btn ghost sm g-buy" data-pecart="${e.id}" title="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`
+              </button><button type="button" class="btn ghost sm g-buy" data-pebuy="${e.id}">Купить</button><button type="button" class="btn ghost sm g-buy" data-pecart="${e.id}" data-tip="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`
         )
         .join('')}\
       </ul>${G$.Cart ? G$.Cart.html(S, c, () => save(true)) : ''}\

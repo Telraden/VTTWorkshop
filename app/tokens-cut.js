@@ -173,7 +173,7 @@ const Cut = (() => {
     const b = S.box.querySelector('.tkc-bar');
     if (!b) return;
     b.innerHTML = HTM`<div class="row gap">${TOOLS.map(
-      ([k, n, tip]) => `<button type="button" class="pal-i${S.tool === k ? ' on' : ''}" data-tkc="${k}" title="${tip}">${n}</button>`
+      ([k, n, tip]) => `<button type="button" class="pal-i${S.tool === k ? ' on' : ''}" data-tkc="${k}" data-tip="${tip}">${n}</button>`
     ).join('')}<span class="sp"></span><button type="button" class="btn ghost sm" data-tkca="undo"${S.undo.length ? '' : ' disabled'}>\
       ${icon('undo')}Отменить</button></div>
       <div class="tk-g">${

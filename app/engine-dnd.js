@@ -936,7 +936,7 @@ const DND = (() => {
                       k.levels[nl - 1].f
                         .map(f => L.features[f])
                         .filter(Boolean)
-                        .map(f => `<span title="${esc(f.name)}">${esc(featRu(f.name))}</span>`)
+                        .map(f => `<span data-tip="${esc(f.name)}">${esc(featRu(f.name))}</span>`)
                         .join(', ') || 'Новых особенностей нет'
                     }</p>
         ${
@@ -971,7 +971,7 @@ const DND = (() => {
             ? HTM`<label class="f">Подкласс<select data-lc="sub">${k.subs
                 .map(
                   s =>
-                    `<option value="${s.id}"${st.sub === s.id ? ' selected' : ''} title="${esc(s.name + ' — ' + s.summary)}">${esc(s.ruName || s.name)} — ${esc(s.ruSummary || s.summary)}</option>`
+                    `<option value="${s.id}"${st.sub === s.id ? ' selected' : ''} data-tip="${esc(s.name + ' — ' + s.summary)}">${esc(s.ruName || s.name)} — ${esc(s.ruSummary || s.summary)}</option>`
                 )
                 .join('')}\
               </select>\
@@ -1450,7 +1450,7 @@ DND.quick = (S, c, head) => {
     K = DND.calc(S, D),
     cur = K.hp - ((D.hp || {}).lost || 0),
     R = (t, n, k = 'chk', a = '') =>
-      HTM`<button type="button" data-qd="${esc(t)}|${n}|${k}|${a}" title="d20 ${DND.sg(n)}"><span>${esc(t)}</span><b>${DND.sg(n)}</b>\
+      HTM`<button type="button" data-qd="${esc(t)}|${n}|${k}|${a}" data-tip="d20 ${DND.sg(n)}"><span>${esc(t)}</span><b>${DND.sg(n)}</b>\
         </button>`;
   return (
     head +

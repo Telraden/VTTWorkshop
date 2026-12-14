@@ -95,7 +95,7 @@ async function open(o = {}) {
       X = Math.max(0, Math.min(innerWidth - Math.min(W, 120), g.x != null ? g.x : Math.round((innerWidth - W) / 2))),
       Y = Math.max(0, Math.min(innerHeight - 60, g.y != null ? g.y : 80));
     w.style.cssText = `left:${X}px;top:${Y}px;width:${W}px;height:${H}px;z-index:75`;
-    w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-lwgo="1" title="Открыть в «Лоре» (отдельное окно)">${icon('u-lore')}</button><button type="button" class="x" data-lwx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body lw-b"></div>`;
+    w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-lwgo="1" data-tip="Открыть в «Лоре» (отдельное окно)" aria-label="Открыть в «Лоре» (отдельное окно)">${icon('u-lore')}</button><button type="button" class="x" data-lwx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body lw-b"></div>`;
     document.body.appendChild(w);
     w.addEventListener('pointerdown', () => (w.style.zIndex = '76'));
     w.querySelector('.qw-h').addEventListener('pointerdown', e => {

@@ -84,15 +84,15 @@ async function open(o) {
   ov.innerHTML = `<div class="m3d">
   <div class="m3d-h"><h2>3D: ${esc(o.title || 'карта')}</h2><span class="sp"></span>
     <div class="m3d-b" role="group" aria-label="Камера">
-      <button type="button" class="btn ghost sm" data-m3="left" title="Повернуть карту влево (стрелка влево)">⟲</button>
-      <button type="button" class="btn ghost sm" data-m3="right" title="Повернуть карту вправо (стрелка вправо)">⟳</button>
+      <button type="button" class="btn ghost sm" data-m3="left" data-tip="Повернуть карту влево (стрелка влево)" aria-label="Повернуть карту влево (стрелка влево)">⟲</button>
+      <button type="button" class="btn ghost sm" data-m3="right" data-tip="Повернуть карту вправо (стрелка вправо)" aria-label="Повернуть карту вправо (стрелка вправо)">⟳</button>
       <button type="button" class="btn ghost sm" data-m3="down">Наклон +</button>
       <button type="button" class="btn ghost sm" data-m3="up">Наклон −</button>
-      <button type="button" class="btn ghost sm" data-m3="in" title="Приблизить (+ или колесо мыши)">+</button>
-      <button type="button" class="btn ghost sm" data-m3="out" title="Отдалить (− или колесо мыши)">−</button>
+      <button type="button" class="btn ghost sm" data-m3="in" data-tip="Приблизить (+ или колесо мыши)" aria-label="Приблизить (+ или колесо мыши)">+</button>
+      <button type="button" class="btn ghost sm" data-m3="out" data-tip="Отдалить (− или колесо мыши)" aria-label="Отдалить (− или колесо мыши)">−</button>
       <button type="button" class="btn ghost sm" data-m3="top">Сверху</button>
       <button type="button" class="btn ghost sm" data-m3="reset">Сбросить</button>
-      <label class="m3d-ex" title="Во сколько раз поднять рельеф">Рельеф <input type="range" min="0" max="3" step="0.1" value="1" data-m3ex data-nopct aria-label="Высота рельефа" aria-valuetext="×1"><output data-m3exv>×1</output></label>
+      <label class="m3d-ex">Рельеф <input type="range" min="0" max="3" step="0.1" value="1" data-m3ex data-nopct aria-label="Высота рельефа" aria-valuetext="×1"><output data-m3exv>×1</output></label>
     </div>
     <button type="button" class="btn sm" data-m3="close">Обычный вид</button>
   </div>

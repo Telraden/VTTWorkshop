@@ -52,7 +52,7 @@ const DSheet = (() => {
       m = mod + f.mod,
       mark = f.fail ? ' ✕' : adv > 0 ? ' ▲' : adv < 0 ? ' ▼' : '';
     if (f.fail)
-      return HTM`<button type="button" class="roll cnd-fail" title="Автоматический провал: ${esc(f.why.join(', '))}" data-toast="Автоматический провал: ${esc(f.why.join(', '))}\
+      return HTM`<button type="button" class="roll cnd-fail" data-tip="Автоматический провал: ${esc(f.why.join(', '))}" data-toast="Автоматический провал: ${esc(f.why.join(', '))}\
         ">провал</button>`;
     return HTM`<button type="button" class="roll${adv ? (adv > 0 ? ' cnd-adv' : ' cnd-dis') : ''}" data-wroll='${esc(
       JSON.stringify({
@@ -66,7 +66,7 @@ const DSheet = (() => {
         ...rest,
       })
     )}' \
-      title="d20 ${sg(m)}${adv > 0 ? ', преимущество' : adv < 0 ? ', помеха' : ''}${why.length ? ' (' + why.join(', ') + ')' : ''}. Alt+щелчок — с преимуществом, Ctrl+щелчок — с помехой">${
+      data-tip="d20 ${sg(m)}${adv > 0 ? ', преимущество' : adv < 0 ? ', помеха' : ''}${why.length ? ' (' + why.join(', ') + ')' : ''}. Alt+щелчок — с преимуществом, Ctrl+щелчок — с помехой">${
         label === sg(mod) ? sg(m) : label
       }\
       ${mark}</button>`;
@@ -114,16 +114,16 @@ const DSheet = (() => {
     return HTM`<h4>Ресурсы класса</h4><div class="d-cres">${rs
       .map(
         r =>
-          HTM`<div class="d-cr" title="${esc(restTxt(r))}"><b>${esc(r.name)}</b>${r.die ? ` <small class="muted">к${r.die}</small>` : ''}\
-            <span class="stepper"><button type="button" data-dres="${r.id}|1" title="Потратить одно">−</button><b>${r.max - r.used}</b><small>/ ${r.max}</small>\
-            <button type="button" data-dres="${r.id}|-1" title="Вернуть одно">+</button></span></div>`
+          HTM`<div class="d-cr" data-tip="${esc(restTxt(r))}"><b>${esc(r.name)}</b>${r.die ? ` <small class="muted">к${r.die}</small>` : ''}\
+            <span class="stepper"><button type="button" data-dres="${r.id}|1" data-tip="Потратить одно" aria-label="Потратить одно">−</button><b>${r.max - r.used}</b><small>/ ${r.max}</small>\
+            <button type="button" data-dres="${r.id}|-1" data-tip="Вернуть одно" aria-label="Вернуть одно">+</button></span></div>`
       )
       .join('')}${
       rage
         ? HTM`<div class="d-cr"><b>Ярость</b> ${
             D.rage
               ? HTM`<span class="badge ok">идет</span> <button type="button" class="btn ghost sm" data-drage="0">Закончить</button>`
-              : HTM`<button type="button" class="btn sm" data-drage="1" title="Бонусное действие: тратит одно использование Ярости; урон Силой +${cn.rageDmg || 0}">Войти в Ярость</button>`
+              : HTM`<button type="button" class="btn sm" data-drage="1" data-tip="Бонусное действие: тратит одно использование Ярости; урон Силой +${cn.rageDmg || 0}">Войти в Ярость</button>`
           }</div>`
         : ''
     }</div>${info.length ? HTM`<p class="muted small">${esc(info.join(' · '))}</p>` : ''}`;
@@ -137,7 +137,7 @@ const DSheet = (() => {
       const miss = X.untrained(e, k.profs);
       if (miss)
         out.push(
-          HTM`<p class="bad d-warn" data-dwarn="train" title="${esc(X.ARMOR_TRAIN_RULE)}">«${esc(e.name)}»: нет владения (${esc(X.ARMOR_RU[miss])}). ${esc(X.ARMOR_TRAIN_RULE)}</p>`
+          HTM`<p class="bad d-warn" data-dwarn="train" data-tip="${esc(X.ARMOR_TRAIN_RULE)}">«${esc(e.name)}»: нет владения (${esc(X.ARMOR_RU[miss])}). ${esc(X.ARMOR_TRAIN_RULE)}</p>`
         );
     }
     const info = [...((k.fx && k.fx.notes) || []), ...((k.mg && k.mg.list) || []), ...((k.mg && k.mg.notes) || [])];
@@ -156,7 +156,7 @@ const DSheet = (() => {
     if (!X || !(e.magic || e.rarity)) return '';
     const m = X.magicEntry(L(), e),
       b = X.bonusOf(e, m.lib);
-    return HTM` ${m.attune ? HTM`<label class="chk small" title="Предмет требует настройки (не больше ${X.MAX_ATTUNE}); бонус действует только у настроенного"><input type="checkbox" data-dattune="${i}"${e.attuned ? ' checked' : ''}><span>настроен</span></label>` : ''}<label class="small muted" title="Бонус +N: к КД, атаке и урону, если предмет это дает (правится вручную)"><input type="number" min="0" max="9" data-dmb="${i}" value="${b || ''}" style="width:3rem" placeholder="+N"></label>`;
+    return HTM` ${m.attune ? HTM`<label class="chk small" data-tip="Предмет требует настройки (не больше ${X.MAX_ATTUNE}); бонус действует только у настроенного"><input type="checkbox" data-dattune="${i}"${e.attuned ? ' checked' : ''}><span>настроен</span></label>` : ''}<label class="small muted" data-tip="Бонус +N: к КД, атаке и урону, если предмет это дает (правится вручную)"><input type="number" min="0" max="9" data-dmb="${i}" value="${b || ''}" style="width:3rem" placeholder="+N"></label>`;
   };
   // черта «Умелый» (Skilled): три навыка на выбор — владение засчитывается в проверках (инструменты в списке навыков не отмечаются)
   const skilledBox = () => {
@@ -236,9 +236,9 @@ const DSheet = (() => {
           .join('')}</div>\
           </section>`;
       const k = K();
-      return HTM`<section class="blk"><div class="d-cb"><div title="Класс доспеха (AC): ${esc(k.acSrc)}"><small>КД</small><b class="big">${k.ac}</b>\
+      return HTM`<section class="blk"><div class="d-cb"><div data-tip="Класс доспеха (AC): ${esc(k.acSrc)}"><small>КД</small><b class="big">${k.ac}</b>\
         </div><div><small>Инициатива</small>${R('Инициатива', k.init, undefined, 'init')}</div><div><small>Скорость</small>\
-        <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small title="Пассивная внимательность">Пасс. внима&shy;тельность</small>\
+        <b>${k.speed} фт.</b></div><div><small>Бонус мастерства</small><b>${sg(k.pb)}</b></div><div><small>Пасс. внима&shy;тельность</small>\
         <b>${k.passive}</b></div><div><small>Размер</small><b>${esc((DND.SIZE_RU || {})[k.size] || k.size)}</b></div></div>${
           k.strShort
             ? HTM`<p class="bad d-warn" data-dwarn="str">Сила ${k.sc.str} ниже требования доспеха «${esc(k.armorName)}» (${k.strShort}): скорость −10 фт. (таблица доспехов SRD 5.2).</p>`
@@ -273,27 +273,27 @@ const DSheet = (() => {
           .map(([id, l]) => {
             const hd = ((L().classes || []).find(x => x.id === id) || {}).hd;
             return hd
-              ? HTM`<button type="button" class="btn ghost sm" data-dhdroll="${id}"${left <= 0 || (by[id] || 0) >= l ? ' data-off="1"' : ''} title="Бросить d${hd} + Телосложение и вылечить столько хитов">\
+              ? HTM`<button type="button" class="btn ghost sm" data-dhdroll="${id}"${left <= 0 || (by[id] || 0) >= l ? ' data-off="1"' : ''}>\
                 Потратить кость хитов d${hd}</button>`
               : '';
           })
           .join('');
       // короткий и долгий отдых — в общей шапке листа (quick.js, data-fw передает нажатие сюда), в блоке их не повторяем
-      return HTM`<section class="blk d-hpb"><h3>Хиты</h3><div class="d-hp"><span class="stepper"><button type="button" data-dhp="1" title="Урон 1">−</button>\
+      return HTM`<section class="blk d-hpb"><h3>Хиты</h3><div class="d-hp"><span class="stepper"><button type="button" data-dhp="1" data-tip="Урон 1" aria-label="Урон 1">−</button>\
         <b class="big${cur === 0 ? ' bad' : ''}" data-ff="t" data-fn="hp_now" data-fv="${cur}">${cur}</b><small>/ ${k.hp}</small>\
-        <button type="button" data-dhp="-1" title="Лечение 1">+</button></span>
-        <div class="hp-io" title="Enter — урон, Shift+Enter — лечение"><small>Урон или лечение</small><div class="hp-in"><input type="number" min="0" data-dhpn="1" placeholder="число" aria-label="Урон или лечение">\
+        <button type="button" data-dhp="-1" data-tip="Лечение 1" aria-label="Лечение 1">+</button></span>
+        <div class="hp-io" data-tip="Enter — урон, Shift+Enter — лечение"><small>Урон или лечение</small><div class="hp-in"><input type="number" min="0" data-dhpn="1" placeholder="число" aria-label="Урон или лечение">\
         <span class="hp-btns"><button type="button" class="btn sm" data-hpbtn="heal">Лечение</button><button type="button" class="btn sm danger" data-hpbtn="dmg">Урон</button></span></div></div>\
         <label class="hp-io hp-tmp"><small>Временные</small><input type="number" min="0" data-dtmp="1" value="${hp.temp || 0}"></label></div>
         <h4>Состояния</h4>${Conds.chips('dnd2024', D)}
         <div class="row gap d-hdrow"><span>Кости хитов: ${dice || '—'}, потрачено ${D.hdUsed || 0}</span>\
-        <span class="stepper"><button type="button" data-dhd="-1" title="Вернуть кость">−</button><button type="button" data-dhd="1" title="Отметить потраченной">+</button>\
+        <span class="stepper"><button type="button" data-dhd="-1" data-tip="Вернуть кость" aria-label="Вернуть кость">−</button><button type="button" data-dhd="1" data-tip="Отметить потраченной" aria-label="Отметить потраченной">+</button>\
         </span>${hdBtns}\
         </div>
         ${resBlock(k)}
         ${
           cur === 0
-            ? HTM`<div class="row gap d-death"><span>Спасброски от смерти:</span><span class="d-dpair"><span>успехи ${pips('s', (D.death || {}).s || 0)}</span><span>провалы ${pips('f', (D.death || {}).f || 0)}</span></span><button type="button" class="btn sm" data-ddsave="1" title="d20: 10 и выше — успех, ниже — провал; 1 — два провала; 20 — 1 хит">\
+            ? HTM`<div class="row gap d-death"><span>Спасброски от смерти:</span><span class="d-dpair"><span>успехи ${pips('s', (D.death || {}).s || 0)}</span><span>провалы ${pips('f', (D.death || {}).f || 0)}</span></span><button type="button" class="btn sm" data-ddsave="1" data-tip="d20: 10 и выше — успех, ниже — провал; 1 — два провала; 20 — 1 хит">\
               Бросить спасбросок от смерти</button></div>`
             : ''
         }\
@@ -329,7 +329,7 @@ const DSheet = (() => {
       return HTM`<section class="blk"><h3>Навыки</h3><table class="g-sk">${k.skills
         .map(
           s =>
-            HTM`<tr><td title="${s.exp ? 'Экспертиза' : s.prof ? 'Владение' : ''}">${s.exp ? '◆' : s.prof ? '●' : '○'}</td><td>${E.RU[s.id] || s.name} <small class="muted">${E.ABR[s.abil]}\
+            HTM`<tr><td data-tip="${s.exp ? 'Экспертиза' : s.prof ? 'Владение' : ''}">${s.exp ? '◆' : s.prof ? '●' : '○'}</td><td>${E.RU[s.id] || s.name} <small class="muted">${E.ABR[s.abil]}\
               </small>\
               </td><td>${R(E.RU[s.id] || s.name, s.v, undefined, 'skill', '', s.id === 'stealth' && k.stealthDis ? { dis: 'доспех: помеха Скрытности' } : {})}</td></tr>`
         )
@@ -357,24 +357,25 @@ const DSheet = (() => {
             sp = atkSpec(a.base, a.mod, a.type, a.crit, um ? 1 : undefined),
             sp2 = a.base2 ? atkSpec(a.base2, a.mod, a.type, a.crit) : null;
           const sn = a.sneak ? atkSpec(a.sneak, 0, a.type, a.crit) : null;
-          return HTM`<tr><td>${esc(a.name)}${a.plus ? HTM` <small class="ok" title="Магический бонус оружия">+${a.plus}</small>` : ''}${a.rage ? ' <small class="ok" title="Урон Ярости включен в урон">Ярость</small>' : ''}${a.savage ? ' <small class="muted" title="Дикий атакующий: раз за ход кости урона бросаются дважды, берется лучший">★</small>' : ''}</td><td>${R('Атака: ' + a.name, a.hit, undefined, 'atk', '', sp)}</td><td><button type="button" class="roll" data-wroll='${esc(
+          return HTM`<tr><td>${esc(a.name)}${a.plus ? HTM` <small class="ok" data-tip="Магический бонус оружия">+${a.plus}</small>` : ''}${a.rage ? ' <small class="ok" data-tip="Урон Ярости включен в урон">Ярость</small>' : ''}${a.savage ? ' <small class="muted" data-tip="Дикий атакующий: раз за ход кости урона бросаются дважды, берется лучший" aria-label="Дикий атакующий: раз за ход кости урона бросаются дважды, берется лучший">★</small>' : ''}</td><td>${R('Атака: ' + a.name, a.hit, undefined, 'atk', '', sp)}</td><td><button type="button" class="roll" data-wroll='${esc(
             dmgRoll('Урон: ' + a.name, sp.dmgx)
           )}\
-            ' title="Бросить урон">${esc(a.dmg)}</button>${
+            '>${esc(a.dmg)}</button>${
               sp2
-                ? HTM` <button type="button" class="roll" data-wroll='${esc(dmgRoll('Урон двумя руками: ' + a.name, sp2.dmgx))}' title="Урон двумя руками">двумя: ${esc(a.dmg2)}</button>`
+                ? HTM` <button type="button" class="roll" data-wroll='${esc(dmgRoll('Урон двумя руками: ' + a.name, sp2.dmgx))}'>двумя: ${esc(a.dmg2)}</button>`
                 : ''
             } \
-            <small class="muted" title="${esc(a.type || '')}">${esc(E.dmgRu(a.type))}</small>${
+            <small class="muted" data-tip="${esc(a.type || '')}">${esc(E.dmgRu(a.type))}</small>${
               sn
-                ? HTM` <button type="button" class="roll" data-wroll='${esc(dmgRoll('Скрытая атака: ' + a.name, sn.dmgx))}' title="Скрытая атака: раз за ход, оружие с Фехтованием или дальнее при преимуществе или союзнике рядом с целью">+ ${esc(a.sneak)} скрытая</button>`
+                ? HTM` <button type="button" class="roll" data-wroll='${esc(dmgRoll('Скрытая атака: ' + a.name, sn.dmgx))}' data-tip="Скрытая атака: раз за ход, оружие с Фехтованием или дальнее при преимуществе или союзнике рядом с целью">+ ${esc(a.sneak)} скрытая</button>`
                 : ''
-            }${a.crit < 20 ? ` <small class="muted" title="Критическое попадание с ${a.crit} на d20">крит ${a.crit}–20</small>` : ''}\
-            </td><td class="muted"${a.thrown ? ' title="Метательное оружие: обычная и предельная дальность броска"' : ''}>${
+            }${a.crit < 20 ? ` <small class="muted" data-tip="Критическое попадание с ${a.crit} на d20">крит ${a.crit}–20</small>` : ''}\
+            </td><td class="muted"${a.thrown ? ' data-tip="Метательное оружие: обычная и предельная дальность броска"' : ''}>${
               a.range ? esc(a.range) + ' фт.' : ''
-            }${a.thrown ? ' ' + R('Атака (метание): ' + a.name, a.hit, 'метнуть', 'atk', '', sp) : ''}</td><td class="muted" title="${esc(a.props)}">${esc(E.propsRu(a.propsList))}</td><td class="muted" title="${esc(
+            }${a.thrown ? ' ' + R('Атака (метание): ' + a.name, a.hit, 'метнуть', 'atk', '', sp) : ''}</td><td class="muted" data-tip="${esc(a.props)}">${esc(E.propsRu(a.propsList))}</td><td class="muted" data-tip="${esc(
               [a.mastery, trTip(M.find(m => m.name === a.mastery))].filter(Boolean).join(': ')
             )}\
+            " aria-label="${esc([a.mastery, trTip(M.find(m => m.name === a.mastery))].filter(Boolean).join(': '))}\
             ">${esc(E.masteryRu(a.mastery || ''))}</td>\
             </tr>`;
         }).join('')}\
@@ -417,7 +418,7 @@ const DSheet = (() => {
           (_, j) =>
             HTM`<button type="button" class="pip${
               j < (key === 'p' ? D.pactUsed || 0 : used[i] || 0) ? ' on' : ''
-            }" data-dslot="${key}|${i}|${j + 1}" title="Потрачено">\
+            }" data-dslot="${key}|${i}|${j + 1}" data-tip="Потрачено" aria-label="Потрачено">\
               </button>`
         ).join('')}</span>`;
       return HTM`<section class="blk"><h3>Заклинания</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-dadd="spell">${icon('plus')}Добавить \
@@ -464,7 +465,7 @@ const DSheet = (() => {
             : ''
         }\
         <div class="d-scroll"><table class="g-sk d-spt">\
-        <tr>${showPrep ? '<th title="Подготовлено">Подг.</th>' : ''}<th>Заклинание</th><th>Круг</th><th>Время</th><th>Дистанция</th><th title="Длительность">Длит.</th><th></th></tr>${SP.filter(
+        <tr>${showPrep ? '<th>Подг.</th>' : ''}<th>Заклинание</th><th>Круг</th><th>Время</th><th>Дистанция</th><th>Длит.</th><th></th></tr>${SP.filter(
           s => !prepOnly || !s.level || !un.has(s.id)
         )
           .map(s => {
@@ -474,12 +475,12 @@ const DSheet = (() => {
               dx = x ? { expr: x, mod: 0, type: s.dmg.type } : null;
             return HTM`<tr data-lv="${s.level}"${!spOk(s) ? ' hidden' : ''} data-fk="${/bonus/i.test(s.time) ? 'bonus' : /reaction/i.test(s.time) ? 'react' : /^1? ?action$/i.test(String(s.time).trim()) ? 'act' : 'long'}">${
               showPrep
-                ? `<td>${s.level ? `<input type="checkbox" data-dprep="${s.id}"${un.has(s.id) ? '' : ' checked'} title="Подготовлено">` : '<small class="muted" title="Заговоры всегда готовы">—</small>'}</td>`
+                ? `<td>${s.level ? `<input type="checkbox" data-dprep="${s.id}"${un.has(s.id) ? '' : ' checked'} data-tip="Подготовлено" aria-label="Подготовлено">` : '<small class="muted" data-tip="Заговоры всегда готовы" aria-label="Заговоры всегда готовы">—</small>'}</td>`
                 : ''
-            }<td><details><summary>${esc(E.nm(S, 'spells', s))}${s.conc ? ' <small class="muted" title="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" title="Ритуал">Р</small>' : ''}</summary>\
+            }<td><details><summary>${esc(E.nm(S, 'spells', s))}${s.conc ? ' <small class="muted" data-tip="Концентрация" aria-label="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" data-tip="Ритуал" aria-label="Ритуал">Р</small>' : ''}</summary>\
               ${trDesc(s, t => `<p class="small">${esc(t)}</p>`)}${trHigher(s, t => `<p class="small muted">${esc(t)}</p>`)}</details>\
               </td>\
-              <td>${s.level || 'заг.'}</td><td class="muted" title="${esc(s.time)}">${esc(E.timeRu(s.time))}</td><td class="muted" title="${esc(s.range)}">${esc(E.rangeRu(s.range))}</td><td class="muted" title="${esc(s.dur)}">${esc(E.durRu(s.dur))}</td>\
+              <td>${s.level || 'заг.'}</td><td class="muted" data-tip="${esc(s.time)}">${esc(E.timeRu(s.time))}</td><td class="muted" data-tip="${esc(s.range)}">${esc(E.rangeRu(s.range))}</td><td class="muted" data-tip="${esc(s.dur)}">${esc(E.durRu(s.dur))}</td>\
               <td>${
                 s.atk && cs
                   ? R(
@@ -493,8 +494,8 @@ const DSheet = (() => {
                   : ''
               }${
                 x
-                  ? `<button type="button" class="roll" data-wroll='${esc(dmgRoll(E.nm(S, 'spells', s), dx))}' title="Бросить урон">${esc(x)}</button> <small class="muted" title="${esc(s.dmg.type || '')}">${esc(E.dmgRu(s.dmg.type || ''))}</small>${
-                      beams > 1 ? ` <small class="muted" title="Каждый луч — отдельная атака">лучей: ${beams}</small>` : ''
+                  ? `<button type="button" class="roll" data-wroll='${esc(dmgRoll(E.nm(S, 'spells', s), dx))}'>${esc(x)}</button> <small class="muted" data-tip="${esc(s.dmg.type || '')}">${esc(E.dmgRu(s.dmg.type || ''))}</small>${
+                      beams > 1 ? ` <small class="muted">лучей: ${beams}</small>` : ''
                     }`
                   : ''
               }</td>\
@@ -520,7 +521,7 @@ const DSheet = (() => {
         m = D.coins || {};
       return HTM`<section class="blk"><h3>Снаряжение</h3>${Inv.render(eq, {
         p: 'd',
-        head: '<tr><th>Предмет</th><th title="Количество">Кол.</th><th>Вес</th><th>Надето</th><th>Где</th></tr>',
+        head: '<tr><th>Предмет</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th>Вес</th><th>Надето</th><th>Где</th></tr>',
         info: b => `внутри ${Math.round(wIn(b) * 10) / 10} фнт.`,
         empty: '<p class="muted">Здесь появятся вещи. Добавь их из компендиума или во вкладке «Создание».</p>',
         row: e => {
@@ -529,8 +530,8 @@ const DSheet = (() => {
             e.magic ? ` <small class="muted">${esc(e.rarity || '')}</small>` : ''
           }${G$.ItemUse ? ' ' + G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}${magicCtl(e, i)}</td>\
             <td>${Inv.qty(e)}</td><td class="muted">${e.wt || ''}</td><td><input type="checkbox" data-geon="${i}"${e.equipped !== false && !Inv.inBox(eq, e) ? ' checked' : ''}\
-            ${Inv.inBox(eq, e) ? ' disabled title="Лежит в контейнере"' : ''}>\
-            </td><td>${Inv.select(eq, e, `data-din="${i}"`)} <label class="chk small" title="Сделать контейнером"><input type="checkbox" data-dbox="${i}"${e.box ? ' checked' : ''}\
+            ${Inv.inBox(eq, e) ? ' disabled data-tip="Лежит в контейнере" aria-label="Лежит в контейнере"' : ''}>\
+            </td><td>${Inv.select(eq, e, `data-din="${i}"`)} <label class="chk small"><input type="checkbox" data-dbox="${i}"${e.box ? ' checked' : ''}\
             >\
             <span>конт.</span></label></td></tr>`;
         },
@@ -648,7 +649,7 @@ const DSheet = (() => {
     if (nat >= (Number(sp.crit) || 20))
       box.insertAdjacentHTML(
         'beforeend',
-        HTM`<button type="button" class="btn sm d-critbtn" data-dcrit="1" title="Критическое попадание: кости урона бросаются дважды, модификатор один раз">${icon(
+        HTM`<button type="button" class="btn sm d-critbtn" data-dcrit="1" data-tip="Критическое попадание: кости урона бросаются дважды, модификатор один раз">${icon(
           'dice'
         )}Урон крита ${esc(dLabel(sp.critx))}</button>`
       );

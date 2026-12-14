@@ -121,9 +121,9 @@ function html() {
     { s, e } = cfg(P),
     tbs = (G$.RTables && G$.RTables.data && G$.RTables.data.tables) || [];
   return HTM`<h4>Припасы и встречи в пути</h4>
-    <label class="chk small" title="Рационы из сумки, потом из общего инвентаря"><input type="checkbox" data-tsup="on"${s.on ? ' checked' : ''}><span>Списывать рационы на привале</span></label>
-    <label class="f small" title="Пусто: GURPS и АвПП 3 приема пищи, D&D и PF2e 1 рацион">Рационов в сутки<input type="number" min="0" step="1" data-tsup="perDay" value="${s.perDay ?? ''}" placeholder="по системе"></label>
-    <label class="chk small" title="Бросок по таблице раз в N часов пути"><input type="checkbox" data-tsup="encOn"${e.on ? ' checked' : ''}><span>Случайные встречи в пути</span></label>
+    <label class="chk small"><input type="checkbox" data-tsup="on"${s.on ? ' checked' : ''}><span>Списывать рационы на привале</span></label>
+    <label class="f small">Рационов в сутки<input type="number" min="0" step="1" data-tsup="perDay" value="${s.perDay ?? ''}" placeholder="по системе"></label>
+    <label class="chk small" data-tip="Бросок по таблице раз в N часов пути"><input type="checkbox" data-tsup="encOn"${e.on ? ' checked' : ''}><span>Случайные встречи в пути</span></label>
     <div class="grid2 small"><label class="f">Проверка раз в, часов<input type="number" min="0.5" step="0.5" data-tsup="every" value="${e.every}"></label>
     <label class="f">Таблица<select data-tsup="table">${(tbs.some(x => x.name === e.table) ? [] : [{ name: e.table }])
       .concat(tbs)

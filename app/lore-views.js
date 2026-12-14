@@ -12,9 +12,9 @@ const filesHTML = (p, edit) =>
     ? HTM`<h4 class="lr-grp">Вложения</h4><ul class="lr-files-l">${p.files
         .map(
           (f, i) =>
-            HTM`<li><button type="button" class="btn ghost sm" data-lfopen="${esc(f.ref)}" title="Открыть программой Windows">${icon('u-file')}${esc(f.n)}</button> <small class="muted">${kb(Number(f.size) || 0)}</small>${
+            HTM`<li><button type="button" class="btn ghost sm" data-lfopen="${esc(f.ref)}" data-tip="Открыть программой Windows">${icon('u-file')}${esc(f.n)}</button> <small class="muted">${kb(Number(f.size) || 0)}</small>${
               edit
-                ? `<button type="button" class="x" data-lfdel="${i}" title="Убрать вложение" aria-label="Убрать вложение ${esc(f.n)}">${icon('close')}</button>`
+                ? `<button type="button" class="x" data-lfdel="${i}" data-tip="Убрать вложение" aria-label="Убрать вложение ${esc(f.n)}">${icon('close')}</button>`
                 : ''
             }</li>`
         )
@@ -63,7 +63,7 @@ function playerView(b, p) {
     /^\s*\/(r|б)\s/i.test(t)
       ? m
       : titles && !titles.has(t.trim().toLowerCase())
-        ? `<span class="lk miss" title="У игроков такой страницы нет">${esc(txt || t)}</span>`
+        ? `<span class="lk miss" data-tip="У игроков такой страницы нет">${esc(txt || t)}</span>`
         : `<a href="#" class="lk" data-lk="${esc(t)}">${esc(txt || t)}</a>`
   );
   return box(
@@ -91,7 +91,7 @@ function makeViews(X) {
           .map(c => `<option${c === p.cat ? ' selected' : ''}>${esc(c)}</option>`)
           .join('')}</select>\
         </label><label class="f">Метки через запятую<input data-lf="tags" value="${esc((p.tags || []).join(', '))}"></label>\
-        <label class="f" title="По другим именам и их падежам находятся ссылки [[…]] и упоминания в тексте">Другие имена через запятую<input data-lf="aliases" value="${esc((p.aliases || []).join(', '))}" placeholder="например, Порт Кабестан, Город-на-Скале"></label>\
+        <label class="f">Другие имена через запятую<input data-lf="aliases" value="${esc((p.aliases || []).join(', '))}" placeholder="например, Порт Кабестан, Город-на-Скале"></label>\
         <label class="f">Внутри страницы<select data-lf="parent"><option value="">— на верхнем уровне —</option>${(() => {
           const bad = (() => {
             const o = new Set([p.id]);
@@ -137,17 +137,17 @@ function makeViews(X) {
       H = X.st.hist || [],
       hi = X.st.hi ?? -1,
       pf = (X.PT[p.ptype || ''] || X.PT[''])[1].map((f, i) => [f, ((p.pf || {})[p.ptype] || [])[i]]).filter(x => x[1]);
-    return HTM`<div class="lr-h"><h2><button type="button" class="x" data-lhist="-1" title="Назад"${hi > 0 ? '' : ' disabled'}>←</button>\
-      <button type="button" class="x" data-lhist="1" title="Вперед"${hi < H.length - 1 ? '' : ' disabled'}>→</button> ${esc(p.title)}${
+    return HTM`<div class="lr-h"><h2><button type="button" class="x" data-lhist="-1" data-tip="Назад" aria-label="Назад"${hi > 0 ? '' : ' disabled'}>←</button>\
+      <button type="button" class="x" data-lhist="1" data-tip="Вперед" aria-label="Вперед"${hi < H.length - 1 ? '' : ' disabled'}>→</button> ${esc(p.title)}${
         p.ptype && X.PT[p.ptype] ? ` <small class="muted">${X.PT[p.ptype][0]}</small>` : ''
       }\
       </h2>\
-      <span class="row gap"><button type="button" class="btn ghost sm${mk ? ' on' : ''}" data-lmark="1" title="Закладка: страница всегда под рукой вверху списка">${mk ? '★ В закладках' : '☆ В закладки'}\
+      <span class="row gap"><button type="button" class="btn ghost sm${mk ? ' on' : ''}" data-lmark="1" data-tip="Закладка: страница всегда под рукой вверху списка">${mk ? '★ В закладках' : '☆ В закладки'}\
       </button>\
-      <button type="button" class="btn ghost sm${X.st.pview ? ' on' : ''}" data-lpview="${X.st.pview ? 0 : 1}" title="Страница глазами игрока: без закрытых секретов, полей типа и страниц ведущему">${icon('u-show-players')}${X.st.pview ? 'Как видит ведущий' : 'Как видит игрок'}</button>\
+      <button type="button" class="btn ghost sm${X.st.pview ? ' on' : ''}" data-lpview="${X.st.pview ? 0 : 1}" data-tip="Страница глазами игрока: без закрытых секретов, полей типа и страниц ведущему">${icon('u-show-players')}${X.st.pview ? 'Как видит ведущий' : 'Как видит игрок'}</button>\
       <button type="button" class="btn ghost sm" data-ledit="1">${icon('wizard')}Изменить</button><button type="button" class="btn ghost sm" data-lshow="1" \
-     >${icon('vision')}Игрокам</button>\
-      ${b.net ? '' : `<button type="button" class="x" data-lhist0="1" title="История версий: кто и когда правил, вернуть прежнюю">${icon('u-history')}</button>`}<button type="button" class="x" data-ldup="1" title="Копия">${icon('copy')}</button></span></div>
+      >${icon('vision')}Игрокам</button>\
+      ${b.net ? '' : `<button type="button" class="x" data-lhist0="1" data-tip="История версий: кто и когда правил, вернуть прежнюю" aria-label="История версий: кто и когда правил, вернуть прежнюю">${icon('u-history')}</button>`}<button type="button" class="x" data-ldup="1" data-tip="Копия" aria-label="Копия">${icon('copy')}</button></span></div>
       ${(() => {
         const ch = [],
           seen = new Set();
@@ -214,7 +214,7 @@ function makeViews(X) {
       ${
         soft.length
           ? HTM`<p class="small lr-soft">${icon('u-lore')}Упоминаний других страниц без ссылки: ${soft.length} (подчеркнуты пунктиром). \
-            <button type="button" class="btn ghost sm" data-lsoft="1" title="Каждое упоминание станет ссылкой [[…]] на свою страницу">Сделать ссылками</button></p>`
+            <button type="button" class="btn ghost sm" data-lsoft="1">Сделать ссылками</button></p>`
           : ''
       }${
         ment
@@ -222,11 +222,11 @@ function makeViews(X) {
             ? HTM`<h4>Упоминают без ссылки</h4><ul class="lr-ment">${ment
                 .map(
                   x =>
-                    HTM`<li><a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a> <button type="button" class="btn ghost sm" data-lment="${x.id}" title="Упоминания «${esc(p.title)}» на этой странице станут ссылками">Сделать ссылками</button></li>`
+                    HTM`<li><a href="#" class="lk" data-lk="${esc(x.title)}">${esc(x.title)}</a> <button type="button" class="btn ghost sm" data-lment="${x.id}" data-tip="Упоминания «${esc(p.title)}» на этой странице станут ссылками">Сделать ссылками</button></li>`
                 )
                 .join('')}</ul>`
             : '<p class="muted small">Другие страницы книги не упоминают эту страницу без ссылки.</p>'
-          : `<p class="small"><button type="button" class="btn ghost sm" data-lmentq="1" title="Найти страницы, где эта упомянута простым текстом, в любом падеже и по другим именам">${icon('search')}Найти упоминания без ссылки</button></p>`
+          : `<p class="small"><button type="button" class="btn ghost sm" data-lmentq="1">${icon('search')}Найти упоминания без ссылки</button></p>`
       }${
         bl.length
           ? `<h4>Ссылаются сюда</h4><p>${bl
@@ -317,7 +317,7 @@ function makeViews(X) {
       <h4 class="lr-grp">Файлы книги</h4><div class="row gap lr-files">\
       <button type="button" class="btn ghost sm" data-lexp="json">${icon('export')}Файл книги (.json)</button><button type="button" class="btn ghost sm" data-lexp="md">Markdown \
       (.md)</button>\
-      <button type="button" class="btn ghost sm" data-lexp="mdp" title="Без страниц «только ведущему» и без закрытых секретов">Markdown для игроков</button>\
+      <button type="button" class="btn ghost sm" data-lexp="mdp">Markdown для игроков</button>\
       <button type="button" class="btn ghost sm" data-lzip="book">${icon('export')}Архив .zip</button>\
       <button type="button" class="btn ghost sm" data-lmd="1">${icon('import')}Из Obsidian или Notion</button>\
       <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Книга из файла</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}\

@@ -144,7 +144,7 @@ function parse(box) {
 function form(K, P) {
   return HTM`<h2>Календарь кампании</h2>
     <div class="row gap wrap"><label class="f">Взять за основу<select data-ce="pre"><option value="">—</option>${P.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label></div>
-    <div class="grid2"><label class="f">Название<input data-ce="name" value="${esc(K.name || '')}" placeholder="например, Календарь Харптоса"></label><label class="f" title="Пишется после числа года: «1491 DR»">Эра<input data-ce="era" value="${esc(K.era || '')}" placeholder="DR, AR, 3Э…"></label></div>
+    <div class="grid2"><label class="f">Название<input data-ce="name" value="${esc(K.name || '')}" placeholder="например, Календарь Харптоса"></label><label class="f" data-tip="Пишется после числа года: «1491 DR»">Эра<input data-ce="era" value="${esc(K.era || '')}" placeholder="DR, AR, 3Э…"></label></div>
     <div class="grid2"><label class="f">Месяцы: «название | дней», по строке<textarea data-ce="months" rows="10">${esc(monthsText(K))}</textarea><small class="muted">Звездочка в начале — праздник вне месяцев (пишется без числа).</small></label>
     <label class="f">Дни недели, по строке<textarea data-ce="week" rows="10">${esc(K.week.join('\n'))}</textarea></label></div>
     <div class="row gap wrap"><label class="f">Високосный день в<select data-ce="leapm"><option value="-1">нет</option>${K.months

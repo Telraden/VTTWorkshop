@@ -117,9 +117,9 @@ function body(S, c, L, ptsBar) {
       return HTM`<li class="tp-row${on ? ' on' : ''}" data-tpid="${T.id}"><div class="row between gap"><div><b>${esc(T.name)}</b> <small class="muted">${KINDS[T.kind] || ''} · ${costOf(
         T
       )} оч.</small>${on ? ' <span class="tp-on">у персонажа</span>' : ''}</div><span class="row gap">\
-        ${T.kind === 'npc' ? '<button type="button" class="btn sm" data-tpa="npc">Создать НИП</button>' : ''}<button type="button" class="btn sm${on || T.kind === 'npc' ? ' ghost' : ''}" data-tpa="take" title="Добавить шаблон этому персонажу">${on ? 'Обновить у персонажа' : 'Применить'}</button>${
+        ${T.kind === 'npc' ? '<button type="button" class="btn sm" data-tpa="npc">Создать НИП</button>' : ''}<button type="button" class="btn sm${on || T.kind === 'npc' ? ' ghost' : ''}" data-tpa="take" data-tip="Добавить шаблон этому персонажу">${on ? 'Обновить у персонажа' : 'Применить'}</button>${
           on ? '<button type="button" class="btn ghost sm" data-tpa="off">Снять</button>' : ''
-        }<button type="button" class="btn ghost sm" data-tpa="edit">Изменить</button><button type="button" class="btn ghost sm" data-tpa="export">Сохранить в файл</button><button type="button" class="ib x" data-tpa="del" title="Удалить шаблон из списка (у персонажей останется)">×</button></span></div>\
+        }<button type="button" class="btn ghost sm" data-tpa="edit">Изменить</button><button type="button" class="btn ghost sm" data-tpa="export">Сохранить в файл</button><button type="button" class="ib x" data-tpa="del" data-tip="Удалить шаблон из списка (у персонажей останется)" aria-label="Удалить шаблон из списка (у персонажей останется)">×</button></span></div>\
         <small class="muted tp-in">${[
           A.length ? A.map(([k, v]) => `${(ATTRS.find(a => a[0] === k) || [k, k])[1]} ${v > 0 ? '+' : ''}${v}`).join(', ') : '',
           (T.traits || []).length ? 'черты: ' + T.traits.map(t => esc(nm(S, 't', t))).join(', ') : '',
@@ -133,7 +133,7 @@ function body(S, c, L, ptsBar) {
     <b>Раса</b> — недостатки расы не входят в пределы персонажа (Basic Set, с. 11). \
     <b>Роль</b> — профессия: наемник, сыщик, жрец (с. 258). \
     <b>НИП</b> — шаблон для персонажей ведущего.</p>\
-    <div class="row gap tp-act"><button type="button" class="btn sm" data-tpa="blank">Новый шаблон</button><button type="button" class="btn ghost sm" data-tpa="new">Собрать из этого персонажа</button><button type="button" class="btn ghost sm" data-tpa="import" title="Свой шаблон (.json) или шаблон GCS (.gct)">Импорт из файла</button></div>${
+    <div class="row gap tp-act"><button type="button" class="btn sm" data-tpa="blank">Новый шаблон</button><button type="button" class="btn ghost sm" data-tpa="new">Собрать из этого персонажа</button><button type="button" class="btn ghost sm" data-tpa="import" data-tip="Свой шаблон (.json) или шаблон GCS (.gct)">Импорт из файла</button></div>${
       L.length
         ? `<ul class="tp-list">${rows}</ul>`
         : '<p class="muted">Шаблонов пока нет. Создай новый, собери из этого персонажа или загрузи из файла.</p>'
@@ -249,8 +249,8 @@ async function editor(S, T0, done) {
                             ? `<span class="stepper"><button type="button" data-tpl="${i}|-1">−</button><small>ур. ${G.lv(x)}</small><button type="button" data-tpl="${i}|1">+</button></span>`
                             : ''
                         }<b class="${G.traitCost(x) < 0 ? 'bad' : ''}">${G.traitCost(x)}</b>`
-                      : `<label class="tp-pts" title="Очки в ${k === 's' ? 'навыке' : 'заклинании'}"><input type="number" min="0" step="1" data-tpp="${k}|${i}" value="${Number(x.points) || 1}"> оч.</label>`
-                  }<button type="button" class="ib x" data-tpx="${k}|${i}" title="Убрать из шаблона">×</button></li>`
+                      : `<label class="tp-pts" data-tip="Очки в ${k === 's' ? 'навыке' : 'заклинании'}"><input type="number" min="0" step="1" data-tpp="${k}|${i}" value="${Number(x.points) || 1}"> оч.</label>`
+                  }<button type="button" class="ib x" data-tpx="${k}|${i}" data-tip="Убрать из шаблона" aria-label="Убрать из шаблона">×</button></li>`
               )
               .join('')}</ul>`
           : ''
@@ -262,7 +262,7 @@ async function editor(S, T0, done) {
     return L.length
       ? L.map(
           x =>
-            `<li><button type="button" class="ib tp-add" data-tpadd="${st.f}|${esc(x.id || x.name)}" title="Добавить в шаблон">+</button><span>${esc(nm(S, st.f, x))}</span><small class="muted">${
+            `<li><button type="button" class="ib tp-add" data-tpadd="${st.f}|${esc(x.id || x.name)}" data-tip="Добавить в шаблон" aria-label="Добавить в шаблон">+</button><span>${esc(nm(S, st.f, x))}</span><small class="muted">${
               st.f === 't'
                 ? G.traitCost({ ...x, levels: x.can_level || x.points_per_level ? 1 : undefined }) + ' оч.'
                 : esc(String(x.difficulty || '').toUpperCase())

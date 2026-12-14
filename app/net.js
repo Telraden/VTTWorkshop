@@ -68,12 +68,12 @@ const Q_HINT = {
 };
 const qBadge = p =>
   p && (p.rtt != null || p.kbps)
-    ? `<span class="net-q ${esc(p.q || 'good')}" title="${esc(Q_HINT[p.q] || Q_HINT.good)}"><i aria-hidden="true"></i>${p.rtt == null ? '…' : p.rtt + ' мс'}${p.kbps != null ? ' · ' + p.kbps + ' КБ/с' : ''} · ${Q_WORD[p.q] || Q_WORD.good}</span>`
+    ? `<span class="net-q ${esc(p.q || 'good')}" data-tip="${esc(Q_HINT[p.q] || Q_HINT.good)}"><i aria-hidden="true"></i>${p.rtt == null ? '…' : p.rtt + ' мс'}${p.kbps != null ? ' · ' + p.kbps + ' КБ/с' : ''} · ${Q_WORD[p.q] || Q_WORD.good}</span>`
     : '';
 // выбор цвета: палитра (любой цвет) и готовые варианты кружками — щелчок по кружку ставит его в палитру; name — поле формы
 // цвет игрока: одна палитра (выбор любого цвета), без набора готовых кружков
 const colorPick = (name, cur) =>
-  `<div class="net-cols"><label class="net-cpick" title="Выбрать цвет в палитре"><input type="color" data-netcol="${name}" value="${okCol(cur) || COLORS[0][0]}" aria-label="Твой цвет"><span>Палитра</span></label></div>`;
+  `<div class="net-cols"><label class="net-cpick"><input type="color" data-netcol="${name}" value="${okCol(cur) || COLORS[0][0]}" aria-label="Твой цвет"><span>Палитра</span></label></div>`;
 const colVal = name => {
   const r = root && root.querySelector(`input[data-netcol="${name}"]`);
   return r ? okCol(r.value) : '';
@@ -111,7 +111,7 @@ const camps = () => (G$.Lore ? G$.Lore.books().filter(b => b.kind === 'campaign'
 function permChips(p, name) {
   return `<span class="net-perm">${PERMS.map(
     ([k, label, tip]) =>
-      `<label class="chk small" title="${esc(tip)}"><input type="checkbox" data-netperm="${k}" data-netpk="${esc(name)}"${p && p[k] ? ' checked' : ''}><span>${esc(label)}</span></label>`
+      `<label class="chk small" data-tip="${esc(tip)}"><input type="checkbox" data-netperm="${k}" data-netpk="${esc(name)}"${p && p[k] ? ' checked' : ''}><span>${esc(label)}</span></label>`
   ).join('')}</span>`;
 }
 function hostHtml() {
@@ -129,7 +129,7 @@ function hostHtml() {
       <details class="net-more"><summary>Порт</summary><label class="f">Порт<input data-netf="port" type="number" min="1024" max="65535" value="${esc(P.port || 30777)}"></label>\
       <p class="muted small">Обычно менять не нужно. Для прямого подключения через интернет этот порт пробрасывают на роутере.</p></details>
       <div class="row gap"><button type="button" class="btn" data-net="host"${busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button>\
-      <button type="button" class="btn ghost" data-net="prep" title="Открыть стол выбранной кампании без игроков и без сервера: расставить сцены, токены и заметки до игры">Подготовка</button></div></section>`;
+      <button type="button" class="btn ghost" data-net="prep">Подготовка</button></div></section>`;
   const t = H.tunnel,
     camp = H.campId && camps().find(b => b.id === H.campId),
     def = (H.perms && H.perms.def) || {},
@@ -144,9 +144,9 @@ function hostHtml() {
         ? HTM`<div class="net-addr"><code>${esc(t.url)}</code>${copyBtn(t.url)}${invBtn(t.url)}<button type="button" class="btn ghost sm" data-net="tunoff">Выключить</button></div>\
           <p class="muted small">Ссылка работает, пока игра идет. При следующем запуске она будет новой.</p>`
         : HTM`<div class="row gap wrap">\
-          <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''} title="Бесплатно, без регистрации">Cloudflare (рекомендую)</button>\
-          <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''} title="Запасной вариант, без установки">localtunnel (запасной)</button>\
-          <button type="button" class="btn ghost sm" data-nettun="ngrok"${busy ? ' disabled' : ''} title="Нужен установленный ngrok с входом в аккаунт">ngrok</button></div>\
+          <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''}>Cloudflare (рекомендую)</button>\
+          <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''}>localtunnel (запасной)</button>\
+          <button type="button" class="btn ghost sm" data-nettun="ngrok"${busy ? ' disabled' : ''}>ngrok</button></div>\
           ${busy ? `<p class="muted small">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает за любым роутером: игроки подключаются по ссылке.</p>'}`
     }
     <h3>Способ 2. Напрямую — локальная сеть, VPN или белый IP</h3>
@@ -161,8 +161,8 @@ function hostHtml() {
             .map(
               p =>
                 HTM`<li><div class="net-pl-h">${dot(p.color)}<b>${esc(p.name)}</b><span class="muted">${p.charName ? esc(p.charName) : 'выбирает персонажа'}</span>${qBadge(p)}\
-                  ${p.own ? `<button type="button" class="btn ghost sm" data-netpreset="${esc(p.pkey || p.name)}" title="Вернуть этому игроку общие разрешения">Как у всех</button>` : ''}\
-                  <button type="button" class="x" data-netkick="${esc(p.id)}" title="Отключить игрока" aria-label="Отключить игрока">×</button></div>${permChips(p.perms, p.pkey || p.name)}</li>`
+                  ${p.own ? `<button type="button" class="btn ghost sm" data-netpreset="${esc(p.pkey || p.name)}">Как у всех</button>` : ''}\
+                  <button type="button" class="x" data-netkick="${esc(p.id)}" data-tip="Отключить игрока" aria-label="Отключить игрока">×</button></div>${permChips(p.perms, p.pkey || p.name)}</li>`
             )
             .join('')}</ul>`
         : '<p class="muted small">Пока никто не подключился.</p>'
@@ -408,7 +408,7 @@ function journalHtml(C) {
   const giveForm = id =>
     HTM`<div class="net-give">${
       bag.length
-        ? HTM`<select data-netgi="1">${items}</select><input type="number" min="1" value="1" data-netgn="1" title="Сколько" aria-label="Сколько">\
+        ? HTM`<select data-netgi="1">${items}</select><input type="number" min="1" value="1" data-netgn="1" data-tip="Сколько" aria-label="Сколько">\
           <button type="button" class="btn sm" data-netgive="${esc(id)}">Передать</button>`
         : '<span class="muted small">У тебя нет вещей.</span>'
     }<button type="button" class="btn ghost sm" data-netgto="">Отмена</button></div>`;
@@ -420,7 +420,7 @@ function journalHtml(C) {
         ? HTM`<ul class="net-jr">${[...others.values()]
             .map(
               o =>
-                HTM`<li${giveTo === o.id ? ' class="on"' : ''}><button type="button" class="net-jr-n" data-netgto="${esc(o.id)}"${P.give ? '' : ' disabled'} title="${P.give ? 'Передать предмет' : 'Ведущий не разрешил передачу'}">\
+                HTM`<li${giveTo === o.id ? ' class="on"' : ''}><button type="button" class="net-jr-n" data-netgto="${esc(o.id)}"${P.give ? '' : ' disabled'} data-tip="${P.give ? 'Передать предмет' : 'Ведущий не разрешил передачу'}">\
                   <b>${dot(o.color)}${esc(o.name)}</b><small class="muted">${o.player ? 'игрок ' + esc(o.player) : 'без игрока'}${o.member ? ' · в партии' : ''}</small></button>${giveTo === o.id ? giveForm(o.id) : ''}</li>`
             )
             .join('')}</ul><p class="muted small">Щелчок по персонажу — передать ему предмет.</p>`
@@ -440,7 +440,7 @@ function journalHtml(C) {
     }
     ${
       P.loot && bag.length
-        ? HTM`<div class="row gap net-put"><select data-netpi="1">${items}</select><input type="number" min="1" value="1" data-netpn="1" title="Сколько" aria-label="Сколько">\
+        ? HTM`<div class="row gap net-put"><select data-netpi="1">${items}</select><input type="number" min="1" value="1" data-netpn="1" data-tip="Сколько" aria-label="Сколько">\
           <button type="button" class="btn ghost sm" data-netput="1">Положить</button></div>`
         : ''
     }

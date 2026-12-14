@@ -52,8 +52,7 @@ function handsOf(D, S) {
   const extra = (D.traits || [])
     .filter(t => /extra arms?|дополнительные руки/i.test(`${t.en || ''} ${t.name || ''}`) && !t.disabled)
     .reduce((s, t) => s + (Number(t.levels) || 1), 0);
-  // искалеченная или отсутствующая рука или кисть не держит (Basic Set, с. 147, 421; gurps-limbs.js, вместе с чертами One Arm и One Hand)
-  const arms = Math.max(0, 2 + extra - (G$.Limbs ? G$.Limbs.armsOut(D) : 0)),
+  const arms = 2 + extra,
     total = used.reduce((s, u) => s + u.n, 0);
   return { used, total, arms, over: total > arms, free: Math.max(0, arms - total) };
 }
@@ -68,7 +67,7 @@ function chip(D, S) {
   }
   if (!h.used.length) return '';
   const lines = h.used.map(u => `${u.name} — ${u.n} ${u.n === 1 ? 'рука' : 'руки'}${u.note ? ' (' + u.note + ')' : ''}`).join('; ');
-  return HTM`<span class="hd-chip${h.over ? ' bad' : ''}" data-hands="${h.over ? 'over' : 'ok'}" title="${esc(lines + '. Базовые правила: две руки; сверх — только «Дополнительные руки».')}">${h.over ? `Рук не хватает: в руках ${h.total} из ${h.arms}. Сними что-то из: ${esc(h.used.map(u => u.name).join(', '))}` : `Руки заняты: ${h.total} из ${h.arms}`}</span>`;
+  return HTM`<span class="hd-chip${h.over ? ' bad' : ''}" data-hands="${h.over ? 'over' : 'ok'}" data-tip="${esc(lines + '. Базовые правила: две руки; сверх — только «Дополнительные руки».')}">${h.over ? `Рук не хватает: в руках ${h.total} из ${h.arms}. Сними что-то из: ${esc(h.used.map(u => u.name).join(', '))}` : `Руки заняты: ${h.total} из ${h.arms}`}</span>`;
 }
 const Hands = { handsOf, chip, weaponHands };
 reg({ Hands: () => Hands });

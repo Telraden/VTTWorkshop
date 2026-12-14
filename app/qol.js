@@ -198,16 +198,16 @@ function lookHtml() {
       L.LOOKS.map(l => [l.id, (TXT[l.id] || [l.label])[0], (TXT[l.id] || [])[1] || '']),
       cur
     ) +
-    `<label class="chk" title="Уголки, царапины и чернильные следы на окнах. Есть только у вида «Кованый»"><input type="checkbox" data-qlookdeco="1"${L.getDeco() ? ' checked' : ''}${
+    `<label class="chk"><input type="checkbox" data-qlookdeco="1"${L.getDeco() ? ' checked' : ''}${
       cur === 'forged' ? '' : ' disabled'
     }><span>Детали оформления (уголки, царапины, чернила)</span></label>`
   );
 }
 const chk = (k, text, tip = '') =>
-  `<label class="chk"${tip ? ` title="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
+  `<label class="chk"${tip ? ` data-tip="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
 const rng = (k, text, tip = '') =>
   // ползунок как на столе (util-base.js rngWrap, data-rngt): деления 80…140; число справа — щелчком ввести свое (numEdit)
-  `<div class="f qol-rng"${tip ? ` title="${esc(tip)}"` : ''}><span class="qol-rng-l">${text}</span><span class="qol-rng-b" data-numbox><input type="range" min="80" max="140" step="5" data-nopct data-rngt data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"><output data-qout="${k}" data-numed tabindex="0" role="button" title="Щелчок — ввести число: 110, +10 или −10">${Q[k]}%</output></span></div>`;
+  `<div class="f qol-rng"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="qol-rng-l">${text}</span><span class="qol-rng-b" data-numbox><input type="range" min="80" max="140" step="5" data-nopct data-rngt data-qset="${k}" value="${Q[k]}" aria-label="${esc(text)}"><output data-qout="${k}" data-numed tabindex="0" role="button" data-tip="Щелчок — ввести число: 110, +10 или −10">${Q[k]}%</output></span></div>`;
 // Выбор карточками (решение автора 14.12.2026: «при наведении должно писаться, в чем разница»): ряд кнопок role=radio,
 // у каждой подсказка (title и строка пояснения под рядом: наведенная или в фокусе, иначе выбранная). Значение хранит
 // скрытый <select> с прежним атрибутом — обработчики полей и набор полей страницы те же. items: [[значение, имя, пояснение]]
@@ -215,7 +215,7 @@ function choice(attr, label, items, cur, tip = '') {
   const sel = items.find(x => x[0] === cur) || items[0],
     hid = 'qch-' + attr.replace(/[^a-z0-9]/gi, '');
   return (
-    `<div class="f qch"${tip ? ` title="${esc(tip)}"` : ''}><span class="qch-l" id="${hid}-l">${esc(label)}</span>` +
+    `<div class="f qch"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="qch-l" id="${hid}-l">${esc(label)}</span>` +
     `<select ${attr} hidden aria-hidden="true" tabindex="-1">${items
       .map(([v, n]) => `<option value="${esc(v)}"${v === sel[0] ? ' selected' : ''}>${esc(n)}</option>`)
       .join('')}</select>` +
@@ -224,7 +224,7 @@ function choice(attr, label, items, cur, tip = '') {
         ([v, n, h]) =>
           `<button type="button" class="qch-o${v === sel[0] ? ' on' : ''}" role="radio" aria-checked="${v === sel[0]}" tabindex="${
             v === sel[0] ? 0 : -1
-          }" data-qch="${esc(v)}" data-qh="${esc(h || '')}" title="${esc(h || '')}">${esc(n)}</button>`
+          }" data-qch="${esc(v)}" data-qh="${esc(h || '')}" data-tip="${esc(h || '')}">${esc(n)}</button>`
       )
       .join('')}</div><p class="qch-h muted small" id="${hid}-h" aria-live="polite">${esc(sel[2] || '')}</p></div>`
   );
@@ -296,7 +296,7 @@ function turnHtml(gm = true) {
     ) +
     chk('timer', 'Таймер хода', 'Отсчет времени на ход во вкладке «Бой». Ход сам не заканчивается: это только подсказка') +
     `<div class="row gap qol-tm"><label class="f">Секунд на ход<input type="number" min="10" max="900" step="5" data-qset="timerSec" value="${Number(Q.timerSec) || 60}"></label>` +
-    `<label class="f" title="Короткий звук, когда время вышло: эффект из окна «Звук»">Звук в конце<select data-qset="timerSnd"><option value="">без звука</option>${fx
+    `<label class="f">Звук в конце<select data-qset="timerSnd"><option value="">без звука</option>${fx
       .map(f => `<option value="${esc(f.id)}"${Q.timerSnd === f.id ? ' selected' : ''}>${esc(f.name || 'Эффект')}</option>`)
       .join('')}</select></label></div>` +
     (fx.length ? '' : '<p class="small muted">Звук выбирается из эффектов окна «Звук»: пока их нет.</p>')

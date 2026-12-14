@@ -73,8 +73,8 @@ function open(o) {
           .map(c => `<option value="${esc(c)}">${esc(SCL_RU[c] || c)} (${sclCnt[c]})</option>`)
           .join('')}</select></label>\
         <label class="sb-l">Сложность<select class="sb-df"><option value="">Любая</option><option value="h">Трудное</option><option value="vh">Очень трудное</option></select></label>\
-        <label class="sb-l" title="Класс и магические черты персонажа: Магичность, Дарованная сила, Magery">Доступность<select class="sb-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>\
-        <label class="sb-l" title="По требованиям персонажа: выученные заклинания и черты">Требования<select class="sb-pre"><option value="">Любые</option><option value="ok">Выполнены</option><option value="no">Не выполнены</option></select></label>\
+        <label class="sb-l">Доступность<select class="sb-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>\
+        <label class="sb-l">Требования<select class="sb-pre"><option value="">Любые</option><option value="ok">Выполнены</option><option value="no">Не выполнены</option></select></label>\
         ${o.mode === 'pick' ? '' : '<label class="sb-l">Известные<select class="sb-kn"><option value="">Все</option><option value="only">Только известные</option><option value="hide">Скрыть известные</option></select></label>'}\
         </div>\
         <p class="small muted sb-note"></p>\
@@ -164,7 +164,7 @@ function open(o) {
           pn = pr ? nameOf(pr) : par;
         return `<li class="sb-trow${ok ? '' : ' off'}${have.has(t.name) ? ' kn' : ''}"><div class="sb-nm"><b>${esc(t.ru || t.name)}</b> <small class="muted">${esc(t.ru ? t.name : '')}</small><br><small class="${ok ? 'muted' : 'bad'}">От заклинания: ${esc(pn)}${ok ? '' : ' — его пока нет у персонажа'}</small></div>${
           have.has(t.name)
-            ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
+            ? '<span class="sb-known">✓ известно</span>'
             : `<button type="button" class="btn ghost sm" data-sbtech="${esc(t.id)}"${ok ? '' : ' disabled'}>+ Добавить</button>`
         }</li>`;
       }).join('') +
@@ -194,14 +194,14 @@ function open(o) {
         o.mode === 'pick'
           ? `<button type="button" class="btn ghost sm" data-sbv="${esc(s.id)}"${bad ? ' disabled' : ''}>${o.cur === s.id ? 'Выбрано' : 'Выбрать'}</button>`
           : isKnown
-            ? '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>'
+            ? '<span class="sb-known">✓ известно</span>'
             : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}"${bad && st.av === 'mine' ? '' : ''}>+ Добавить</button>`;
       html += `<li class="sb-row${bad ? ' off' : ''}${isKnown ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? '' : s.name)}</small><br><small class="muted">${esc(r.cols.map(c => COL_RU[c] || c).join(' и ') || '—')} · ${esc(SCL_RU[r.scl] || r.scl || '—')} · цена ${esc(spRu(s.casting_cost) || '—')} · время ${esc(spRu(s.casting_time) || '—')}${s.duration && s.duration !== '-' ? ' · ' + esc(spRu(s.duration)) : ''}</small>${
         m.pre.txt ? `<br><small class="${bad ? 'bad' : 'muted'}">Нужно: ${esc(m.pre.txt)}${bad ? ' — не выполнено' : ''}</small>` : ''
       }<details class="sb-d"><summary class="small">Описание</summary>${BookView.block(
         { ref: s.reference, en: s.name, ru: r.ru, spell: true },
         `<p class="small">${esc((G.descOf && G.descOf(S, s)) || '')}</p>`
-      )}</details></div><span class="sb-chip" title="${DF[r.df]}">${r.df === 'vh' ? 'ОТ' : 'Т'}</span><span class="sb-chip lv" title="Уровень при ${(o.set && o.set.pts) || 1} оч.">${m.lv != null ? m.lv : '—'}</span>${act}</li>`;
+      )}</details></div><span class="sb-chip" data-tip="${DF[r.df]}">${r.df === 'vh' ? 'ОТ' : 'Т'}</span><span class="sb-chip lv" data-tip="Уровень при ${(o.set && o.set.pts) || 1} оч.">${m.lv != null ? m.lv : '—'}</span>${act}</li>`;
     }
     Morph.html(list, html || '<li class="muted sb-empty">Ничего не найдено. Измени поиск или фильтры.</li>');
     $('.sb-more').hidden = P.length <= st.n;
@@ -240,7 +240,7 @@ function open(o) {
     if (!li) return draw();
     if (st.kn === 'hide') return li.remove();
     li.classList.add('kn');
-    a.outerHTML = '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>';
+    a.outerHTML = '<span class="sb-known">✓ известно</span>';
   };
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-sbt]');

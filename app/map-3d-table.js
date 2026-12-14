@@ -123,7 +123,7 @@ function mount() {
   const el = document.createElement('div');
   el.className = 'tb-3d';
   el.innerHTML =
-    '<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" title="Трехмерный вид карты: наклон, поворот и масштаб. Обычный вид остается по умолчанию.">3D</button>';
+    '<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="Трехмерный вид карты: наклон, поворот и масштаб. Обычный вид остается по умолчанию." aria-label="Трехмерный вид карты: наклон, поворот и масштаб. Обычный вид остается по умолчанию.">3D</button>';
   el.addEventListener('pointerdown', e => e.stopPropagation());
   el.addEventListener('click', e => e.target.closest('[data-m3d]') && show());
   holder.appendChild(el);

@@ -40,7 +40,7 @@ function html() {
       : `<p class="muted small">В браузере обновлять нечего: обновляется только установленное приложение.</p>`
   }<div class="row gap wrap"><button type="button" class="btn sm" data-upd="check">Проверить обновления</button>\
 <label class="chk"><input type="checkbox" data-updauto="1"${S.auto ? ' checked' : ''}><span>Проверять при запуске (раз в сутки)</span></label></div>\
-<label class="f small" title="Где лежат выпуски: владелец/репозиторий на GitHub" style="max-width:20rem">Выпуски на GitHub<input data-updrepo="1" value="${esc(S.repo)}" placeholder="владелец/репозиторий"></label>\
+<label class="f small" style="max-width:20rem">Выпуски на GitHub<input data-updrepo="1" value="${esc(S.repo)}" placeholder="владелец/репозиторий"></label>\
 <div id="updRes" class="upd-res" aria-live="polite"></div></section>`;
 }
 function show(h) {

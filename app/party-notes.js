@@ -321,9 +321,9 @@ function listHTML(L, who, canNew) {
   const row = (n, lvl) => {
     const ed = canEdit(n, who),
       ch = kids(n.id);
-    return HTM`<li style="--lvl:${lvl}"><button type="button" class="pn-row" data-pnopen="${esc(n.id)}" title="${esc(`${byWord(n.own)} · ${seeWord(n.own)} · ${editWord(n.own)}`)}">${icon(n.nk === 'journal' ? 'journal' : 'u-file')}<span>${esc(n.title || 'Без названия')}</span><small class="muted">${esc(byWord(n.own))}${ed ? '' : ' · только чтение'}</small></button>${
+    return HTM`<li style="--lvl:${lvl}"><button type="button" class="pn-row" data-pnopen="${esc(n.id)}" data-tip="${esc(`${byWord(n.own)} · ${seeWord(n.own)} · ${editWord(n.own)}`)}">${icon(n.nk === 'journal' ? 'journal' : 'u-file')}<span>${esc(n.title || 'Без названия')}</span><small class="muted">${esc(byWord(n.own))}${ed ? '' : ' · только чтение'}</small></button>${
       canNew && n.nk === 'journal' && ed
-        ? `<button type="button" class="x" data-pnnew="note" data-pnpar="${esc(n.id)}" title="Записка в этот журнал" aria-label="Записка в журнал «${esc(n.title || '')}»">${icon('plus')}</button>`
+        ? `<button type="button" class="x" data-pnnew="note" data-pnpar="${esc(n.id)}" data-tip="Записка в этот журнал" aria-label="Записка в журнал «${esc(n.title || '')}»">${icon('plus')}</button>`
         : ''
     }</li>${ch.map(x => row(x, lvl + 1)).join('')}`;
   };
@@ -397,7 +397,7 @@ const filesLine = n =>
     ? `<div class="row gap wrap pn-files"><span class="small muted">Вложения:</span>${n.files
         .map(
           f =>
-            `<button type="button" class="btn ghost sm" data-pnfile="${esc(f.ref)}" title="Открыть программой Windows">${icon('u-file')}${esc(f.n)} <small class="muted">${kb(Number(f.size) || 0)}</small></button>`
+            `<button type="button" class="btn ghost sm" data-pnfile="${esc(f.ref)}" data-tip="Открыть программой Windows">${icon('u-file')}${esc(f.n)} <small class="muted">${kb(Number(f.size) || 0)}</small></button>`
         )
         .join('')}</div>`
     : '';
@@ -416,7 +416,7 @@ function fill(w, n) {
       <p class="small muted pn-meta">${icon(n.nk === 'journal' ? 'journal' : 'u-file')}${esc(n.nk === 'journal' ? 'Журнал' : 'Записка')} · владелец: ${esc(byWord(n.own))} · ${esc(seeWord(n.own))} · ${esc(editWord(n.own))}</p>\
       <div class="row gap wrap pn-act">${own ? `<button type="button" class="btn ghost sm" data-pnown="1">${icon('u-lock')}Кто видит и правит</button>` : ''}${
         own ? `<button type="button" class="btn ghost sm danger" data-pndel="1">${icon('delete')}Удалить</button>` : ''
-      }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnhist="1">${icon('u-history')}История</button>` : ''}${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" title="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
+      }${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnhist="1">${icon('u-history')}История</button>` : ''}${ctx.mode === 'gm' ? `<button type="button" class="btn ghost sm" data-pnlore="1" data-tip="Сделать обычной страницей лора кампании (игроки ее больше не видят как записку)">${icon('u-lore')}В лор кампании</button>` : ''}</div>\
       ${ed ? RichEdit.bar({ keys: ['ol', 'chk', 'table', 'tog'] }) : ''}<div class="rx pn-ed tx-ed${ed ? '' : ' rx-view'}" data-rx="at" contenteditable="${ed ? 'true' : 'false'}" spellcheck="true" lang="ru" role="textbox" aria-multiline="true" aria-label="Текст записки"${ed ? '' : ' aria-readonly="true"'}>${cleanHTML(n.html || '') || (ed ? '<p></p>' : '')}</div>\
       ${filesLine(n)}<p class="muted small">${ed ? RichEdit.HINT + ' Сохраняется само.' : live ? 'Править эту записку можно только с правом от владельца.' : 'Нет связи с ведущим: только чтение.'}</p>`;
   dirty = false;
@@ -435,7 +435,7 @@ function openNote(id) {
     const W = Math.min(600, innerWidth - 16),
       H = Math.min(560, innerHeight - 16);
     w.style.cssText = `left:${Math.max(0, Math.round((innerWidth - W) / 2))}px;top:${Math.min(80, Math.max(0, innerHeight - H))}px;width:${W}px;height:${H}px;z-index:75`;
-    w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-pnx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body pn-b"></div>`;
+    w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-pnx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body pn-b"></div>`;
     document.body.appendChild(w);
     w.querySelector('.qw-h').addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.target.closest('button')) return;

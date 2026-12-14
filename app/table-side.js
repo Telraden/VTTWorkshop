@@ -36,16 +36,16 @@ function makeSide(T) {
   // портреты для списка персонажей: список с диска их не несет — читаются один раз
   const pics = new Map();
   function html() {
-    return HTM`<aside class="tb-side" aria-label="Боковая панель стола"><button type="button" class="tb-grip" data-tgrip="1" title="Потяни, чтобы поменять высоту панели; щелчок — ниже или выше" aria-label="Высота нижней панели"><span></span></button><nav class="tb-tabs" role="tablist">${TABS.filter(
+    return HTM`<aside class="tb-side" aria-label="Боковая панель стола"><button type="button" class="tb-grip" data-tgrip="1" data-tip="Потяни, чтобы поменять высоту панели; щелчок — ниже или выше" aria-label="Высота нижней панели"><span></span></button><nav class="tb-tabs" role="tablist">${TABS.filter(
       ([k]) => (TS.netp ? NETP_TABS.has(k) : !TS.player || PLAYER_TABS.has(k))
     )
       .map(
         ([k, n, ic]) =>
-          `<button type="button" role="tab" class="tb-tab${ui.tab === k ? ' on' : ''}" data-ttab="${k}" title="${esc(n)}" aria-label="${esc(n)}" aria-selected="${ui.tab === k}">${uiIcon(ic)}</button>`
+          `<button type="button" role="tab" class="tb-tab${ui.tab === k ? ' on' : ''}" data-ttab="${k}" data-tip="${esc(n)}" aria-label="${esc(n)}" aria-selected="${ui.tab === k}">${uiIcon(ic)}</button>`
       )
       .join(
         ''
-      )}<span class="sp"></span><button type="button" class="tb-tab tb-fold${ui.right ? ' on' : ''}" data-tui="right" title="Свернуть или развернуть боковую панель" aria-label="Свернуть или развернуть боковую панель">${icon(
+      )}<span class="sp"></span><button type="button" class="tb-tab tb-fold${ui.right ? ' on' : ''}" data-tui="right" data-tip="Свернуть или развернуть боковую панель" aria-label="Свернуть или развернуть боковую панель">${icon(
       'u-collapse'
     )}</button></nav>\
       <div class="tb-panes">\
@@ -140,7 +140,7 @@ function makeSide(T) {
     const name = id => (all.find(c => c.id === id) || TS.chars[id] || {}).name || 'Персонаж';
     const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1">${icon('u-party-stash')}Токен</button></span></div>${
       P.members.length
-        ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(all.find(c => c.id === id) || TS.chars[id]) : ''}${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" title="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
+        ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(all.find(c => c.id === id) || TS.chars[id]) : ''}${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" data-tip="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
         : '<p class="small muted">В партии никого: «+ в партию» у персонажа ниже.</p>'
     }<small class="muted">Общий инвентарь: ${P.stash.length} ${P.stash.length === 1 ? 'вещь' : 'вещей'} (открывается с токена партии)</small></div>`;
     return HTM`<h3>Персонажи</h3>${party}${Dir.html('actors', {
@@ -154,7 +154,7 @@ function makeSide(T) {
       }),
       create: `<button type="button" class="btn sm" data-tactnew="1">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1">${icon('import')}Импорт</button>`,
       extra: B
-        ? `<label class="chk small" title="Только персонажи выбранной кампании"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
+        ? `<label class="chk small"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
         : '',
       q: ui.actQ || '',
       ph: 'Найти по имени',
@@ -201,20 +201,20 @@ function makeSide(T) {
         ? HTM`<ul class="tb-plist">${mine
             .map(
               c =>
-                `<li><span>${esc(c.name || 'Без имени')}</span><button type="button" class="btn ghost sm" data-tactup="${esc(c.id)}" title="Отдать ведущему: персонаж ляжет в кампанию игры и станет твоим">Принести в игру</button></li>`
+                `<li><span>${esc(c.name || 'Без имени')}</span><button type="button" class="btn ghost sm" data-tactup="${esc(c.id)}" data-tip="Отдать ведущему: персонаж ляжет в кампанию игры и станет твоим">Принести в игру</button></li>`
             )
             .join('')}</ul>`
         : '<p class="small muted">В этом приложении своих персонажей нет — создай на главной или импортируй файл.</p>'
     }`;
   }
   const HTML_ACTOR = (c, pic, here, sys, ini, inParty) =>
-    HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" title="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
+    HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" data-tip="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
       <span class="ava">${pic ? `<img src="${esc(pic)}" alt="">` : ini(c.name)}</span><span class="tb-an"><b>${esc(c.name || 'Без имени')}</b><small class="muted">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(c) : ''}${esc(sys)}${
         here ? ' · на сцене' : ''
       }</small></span></button>\
-      <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" title="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\
-      <button type="button" class="x" data-tactadd="${c.id}" title="Поставить токен в центр карты" aria-label="Поставить токен">${icon('plus')}</button>\
-      <button type="button" class="x${c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'all' ? ' on' : ''}" data-tactacc="${c.id}" title="${esc(accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" title="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
+      <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" data-tip="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\
+      <button type="button" class="x" data-tactadd="${c.id}" data-tip="Поставить токен в центр карты" aria-label="Поставить токен">${icon('plus')}</button>\
+      <button type="button" class="x${c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'all' ? ' on' : ''}" data-tactacc="${c.id}" data-tip="${esc(accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" data-tip="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
   // доступ игроков сетевой игры к персонажу (c.netAccess): все видят и берут / только выбранные по нику / скрыт
   const accTitle = c => {
     const A = c.netAccess || {};
@@ -254,9 +254,9 @@ function makeSide(T) {
             items: P.map(p => ({
               id: p.id,
               name: p.title || '',
-              html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" title="Открыть запись в лоре. Перетащи на карту — заметка со ссылкой на нее">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
+              html: HTM`<button type="button" class="tb-jp" data-tjopen="${esc(p.id)}" draggable="true" data-tip="Открыть запись в лоре. Перетащи на карту — заметка со ссылкой на нее">${icon(p.gm ? 'u-lore-secret' : 'u-file')}<span>${esc(p.title || 'Без названия')}</span></button>`,
             })),
-            create: `<button type="button" class="btn sm" data-tjnew="1" title="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
+            create: `<button type="button" class="btn sm" data-tjnew="1" data-tip="Новая запись кампании (только ведущему, пока не откроете)">${icon('plus')}Запись</button>`,
             extra: `<button type="button" class="btn ghost sm" data-tjchron="1">${icon('u-chronicle')}Хроника</button><button type="button" class="btn ghost sm" data-bstopen="1">${icon('u-builder-npc')}Бестиарий</button>`,
             q: ui.jrQ || '',
             ph: 'Найти запись',
@@ -276,7 +276,7 @@ function makeSide(T) {
     const GL = G$.GLight;
     if (TS.player || TS.netp || !GL || !TS.sc || !GL.gurpsCamp(TS.sc)) return '';
     const v = GL.mode(TS.sc) === 'b574' ? 'b574' : '';
-    return HTM`<h4>Свет GURPS</h4><label class="f" title="Простое (с. 394): свет в виду дает −3. По таблице (с. 574): штраф зависит от освещения и расстояния до источника">Как темнота меняет броски атаки<select data-tglight="1">${[
+    return HTM`<h4>Свет GURPS</h4><label class="f" data-tip="Простое (с. 394): свет в виду дает −3. По таблице (с. 574): штраф зависит от освещения и расстояния до источника">Как темнота меняет броски атаки<select data-tglight="1">${[
       ['', 'Простое правило (с. 394)'],
       ['b574', 'По таблице освещенности (с. 574)'],
     ]
@@ -294,18 +294,18 @@ function makeSide(T) {
     return HTM`<h4>Мини-лист</h4>${
       TS.player || TS.netp
         ? ''
-        : `<label class="f" title="Каким мини-лист открывается у всех, пока пользователь не выбрал свой вид">Вид по умолчанию${
+        : `<label class="f">Вид по умолчанию${
             TS.sc && TS.sc.camp ? ' у кампании' : ''
           }<select data-tmns="camp">${opt(M.campMode())}</select></label>`
-    }<label class="f" title="Только у тебя; «как у кампании» — вид, заданный ведущим">Мой вид<select data-tmns="me"><option value="">как у кампании (${esc(cn)})</option>${opt(
+    }<label class="f">Мой вид<select data-tmns="me"><option value="">как у кампании (${esc(cn)})</option>${opt(
       M.userMode()
     )}</select></label>`;
   }
   function settingsHTML() {
     const ch = (k, n, t, def = true) =>
-      `<label class="chk" title="${esc(t)}"><input type="checkbox" data-tset="${k}"${(ui[k] ?? def) ? ' checked' : ''}><span>${n}</span></label>`;
+      `<label class="chk" data-tip="${esc(t)}"><input type="checkbox" data-tset="${k}"${(ui[k] ?? def) ? ' checked' : ''}><span>${n}</span></label>`;
     // меню ведущего (как в Foundry): все частые окна в одном месте
-    const gb = (k, ic, n, t) => `<button type="button" class="btn ghost sm" data-tgmm="${k}" title="${esc(t)}">${icon(ic)}${n}</button>`;
+    const gb = (k, ic, n, t) => `<button type="button" class="btn ghost sm" data-tgmm="${k}" data-tip="${esc(t)}">${icon(ic)}${n}</button>`;
     const gm = TS.player
       ? ''
       : HTM`<div class="tb-gmm"><div class="tb-gmv"><b>VTT Workshop</b><small class="muted">версия ${esc((G$.APP && G$.APP.version) || '')}</small></div>

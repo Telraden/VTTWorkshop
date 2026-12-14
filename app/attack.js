@@ -97,11 +97,9 @@ function makeAttack(T) {
     }
     const btn =
       ch.system === 'pf2e' && A.acts !== undefined
-        ? ' <button type="button" class="btn ghost sm" data-tact="-1">−1 действие</button><button type="button" class="btn ghost sm" data-tact="1" title="Вернуть действие">+1</button><button type="button" class="btn ghost sm" data-tact="react">Реакция</button>'
+        ? ' <button type="button" class="btn ghost sm" data-tact="-1">−1 действие</button><button type="button" class="btn ghost sm" data-tact="1" data-tip="Вернуть действие" aria-label="Вернуть действие">+1</button><button type="button" class="btn ghost sm" data-tact="react">Реакция</button>'
         : '';
-    return P.length
-      ? `<p class="small tb-turnrem" title="Учет хода: сбрасывается в начале хода токена"><b>Ход:</b> ${esc(P.join('; '))}.${btn}</p>`
-      : '';
+    return P.length ? `<p class="small tb-turnrem"><b>Ход:</b> ${esc(P.join('; '))}.${btn}</p>` : '';
   }
   const { ammoLines, reloadDone, fastDraw, swapMag } = makeAmmo({ gurpsTok, panel, save, draw });
   const { targetBox, markedTargets } = makeTargetBox({
@@ -131,7 +129,7 @@ function makeAttack(T) {
     } catch (e) {
       /* сбой не мешает работе: список атак остается пустым */
     }
-    return HTM`<div class="tb-apop"><label class="f" title="Быстрее: наведи мышь на токен и нажми T (Shift+T — еще одна цель)">Цель<select data-ttgt="1"><option value="">— выбери цель —</option>${others
+    return HTM`<div class="tb-apop"><label class="f" data-tip="Быстрее: наведи мышь на токен и нажми T (Shift+T — еще одна цель)">Цель<select data-ttgt="1"><option value="">— выбери цель —</option>${others
       .map(q => `<option value="${q.id}"${t.tgt === q.id ? ' selected' : ''}>${esc(q.name || 'Токен')}</option>`)
       .join('')}</select></label>${
       marked.length > 1
@@ -143,12 +141,12 @@ function makeAttack(T) {
           <div class="tb-atk">${
             L.map((a, i) => {
               const N = atkName(a, S);
-              return `<button type="button" class="btn sm" data-tatk="${i}" title="${esc(N.en ? N.en + ': ' : '')}${esc(a.dmg)} ${esc(dmgRu(a.type))}">${esc(N.ru)} <b>${a.kind === 'gurps' ? a.hit : sign(a.hit)}</b></button>`;
+              return `<button type="button" class="btn sm" data-tatk="${i}" data-tip="${esc(N.en ? N.en + ': ' : '')}${esc(a.dmg)} ${esc(dmgRu(a.type))}">${esc(N.ru)} <b>${a.kind === 'gurps' ? a.hit : sign(a.hit)}</b></button>`;
             }).join('') || '<span class="muted small">Атак нет: дай персонажу оружие.</span>'
           }</div>${
             // стрельба очередью: число выстрелов прямо в окне атаки (до скорострельности оружия)
             L.some(a => a.kind === 'gurps' && a.ranged && a.rof > 1)
-              ? `<label class="f sm tb-shots" title="Очередь: бонус к попаданию, попадания по запасу успеха и отдаче (Basic Set, с. 373)">Выстрелов (до ${Math.max(...L.filter(a => a.ranged).map(a => a.rof || 1))})<input type="number" min="1" data-ttshots="1" value="${Number(t.tshots) || 1}"></label>`
+              ? `<label class="f sm tb-shots" data-tip="Очередь: бонус к попаданию, попадания по запасу успеха и отдаче (Basic Set, с. 373)">Выстрелов (до ${Math.max(...L.filter(a => a.ranged).map(a => a.rof || 1))})<input type="number" min="1" data-ttshots="1" value="${Number(t.tshots) || 1}"></label>`
               : ''
           }`
         : '<p class="small muted">Выбери цель в списке или нажми T над ее токеном — появятся кнопки атак.</p>'

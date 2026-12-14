@@ -74,7 +74,7 @@ const { chromium } = require('playwright');
     ok(`${vw}: окно открылось`, !!w);
     const box = await w.boundingBox();
     ok(`${vw}: окно в пределах экрана`, box.x >= 0 && box.y >= 0 && box.x + box.width <= vw + 1, JSON.stringify(box));
-    const tabN = await p.$$eval('.bf-tab', x => x.map(y => y.title));
+    const tabN = await p.$$eval('.bf-tab', x => x.map(y => y.title || y.dataset.tip || ''));
     ok(`${vw}: закладки «Все» и школы`, tabN.length >= 3 && /^Все/.test(tabN[0]), tabN.slice(0, 5).join(' | '));
     // закладки и их счетчики видны по ширине целиком: правый край каждой закладки в видимой части колонки — под точкой
     // сама закладка, а не край экрана или полоса прокрутки страницы (аудит 12.12.2026: окно шириной 100vw уходило под полосу)

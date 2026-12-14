@@ -158,7 +158,7 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await clickTok('Гурпс');
     await p.selectOption('[data-ttgt]', { label: 'Статист 2' });
     await p.waitForTimeout(300);
-    const btns = await p.$$eval('[data-tatk]', x => x.map(y => [y.textContent.trim(), y.title]));
+    const btns = await p.$$eval('[data-tatk]', x => x.map(y => [y.textContent.trim(), y.title || y.dataset.tip || '']));
     ok(
       'атаки GURPS на столе по-русски, английское — в подсказке',
       btns.some(([t, ti]) => /Палаш \(замах\)/.test(t) && /Broadsword/.test(ti)),

@@ -129,7 +129,7 @@ async function render() {
       : `<button type="button" class="tb-nest-c" data-nsgo="${esc(x.id)}">${esc(x.name)}</button>`
   ).join(
     '<span class="muted"> › </span>'
-  )}</div><div class="tb-nest-b"><button type="button" class="tb-ib" data-nsout="1" title="Наружу: к родительской карте"${m.parent && MapNest.byId(all, m.parent) ? '' : ' disabled'}>−</button><button type="button" class="tb-ib" data-nsin="1" title="Вглубь: в карту, привязанную к месту под курсором или в центре экрана"${kids.length ? '' : ' disabled'}>+</button></div>${
+  )}</div><div class="tb-nest-b"><button type="button" class="tb-ib" data-nsout="1" data-tip="Наружу: к родительской карте" aria-label="Наружу: к родительской карте"${m.parent && MapNest.byId(all, m.parent) ? '' : ' disabled'}>−</button><button type="button" class="tb-ib" data-nsin="1" data-tip="Вглубь: в карту, привязанную к месту под курсором или в центре экрана" aria-label="Вглубь: в карту, привязанную к месту под курсором или в центре экрана"${kids.length ? '' : ' disabled'}>+</button></div>${
     pop && kids.length
       ? `<ul class="tb-nest-l">${kids.map(k => `<li><button type="button" class="tb-nest-c" data-nsgo="${esc(k.id)}">${esc(k.name)}</button></li>`).join('')}</ul>`
       : ''

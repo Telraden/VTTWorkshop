@@ -33,10 +33,10 @@ export function makeAmmo(h) {
           </span> \
           ${
             rl
-              ? HTM`<button type="button" class="btn ghost sm" data-tmagnow="1" title="Решение ведущего: закончить перезарядку сейчас (например, Быстрое выхватывание)">Готово \
+              ? HTM`<button type="button" class="btn ghost sm" data-tmagnow="1">Готово \
                 сейчас</button>`
               : nx
-                ? HTM`<button type="button" class="btn ghost sm" data-tmag="${esc(Ammo.id(w))}" title="Зарядить: ${esc(nx.name || 'магазин')} (${nx.mag.cur} из ${nx.mag.cap}\
+                ? HTM`<button type="button" class="btn ghost sm" data-tmag="${esc(Ammo.id(w))}" data-tip="Зарядить: ${esc(nx.name || 'магазин')} (${nx.mag.cur} из ${nx.mag.cap}\
                   ${Ammo.kindName(nx) ? ', ' + esc(Ammo.kindName(nx)) : ''})${
                     R.n && TS.sc.combat.on ? `. В бою займет ходов: ${R.n * (R.each ? nx.mag.cur : 1)}` : ''
                   }\

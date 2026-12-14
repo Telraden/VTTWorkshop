@@ -491,7 +491,7 @@ function makeZones(T) {
     const box = Pop.open(
       anchor,
       HTM`<div class="row gap"><label class="f">Проверка<select data-gr="name">${names.map(n => `<option>${esc(n)}</option>`).join('')}</select></label>\
-        <label class="f" title="Класс сложности (d20) или сложность (Fate); в GURPS не нужна">КС или сложность<input type="number" data-gr="dc" placeholder="нет" style="width:5.5rem"></label>\
+        <label class="f" data-tip="Класс сложности (d20) или сложность (Fate); в GURPS не нужна">КС или сложность<input type="number" data-gr="dc" placeholder="нет" style="width:5.5rem"></label>\
         <button type="button" class="btn" data-grgo="1">${icon('dice')}Бросить</button></div><div class="gr-out"></div>${Pop.more(
           HTM`<label class="f">Модификатор всем<input type="number" data-gr="mod" value="0" style="width:6rem"></label>\
             <p class="small muted">Fate: 4dF + навык против сложности. d20: бросок + модификатор против КС. GURPS: 3d6 под значение.</p>`

@@ -174,7 +174,7 @@ function open(o = {}) {
     const ww = Math.min(1120, innerWidth - 16),
       hh = Math.min(720, innerHeight - 16);
     w.style.cssText = `left:${Math.max(0, Math.round((innerWidth - ww) / 2))}px;top:${Math.max(0, Math.min(60, innerHeight - hh))}px;width:${ww}px;height:${hh}px;z-index:74`;
-    w.innerHTML = `<header class="qw-h"><b class="qw-nm">${icon('u-builder-npc')}Бестиарий</b><small class="muted bst-sub"></small><span class="sp"></span><button type="button" class="x" data-bstx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b bst-b"></div>`;
+    w.innerHTML = `<header class="qw-h"><b class="qw-nm">${icon('u-builder-npc')}Бестиарий</b><small class="muted bst-sub"></small><span class="sp"></span><button type="button" class="x" data-bstx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b bst-b"></div>`;
     document.body.appendChild(w);
     w.querySelector('.qw-h').addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.target.closest('button') || innerWidth < 700) return;
@@ -234,12 +234,14 @@ function draw() {
         const L = vis.filter(e => e.grp === g).sort((a, b) => a.title.localeCompare(b.title, 'ru')),
           shut = st.fold[g] === true;
         return `<details class="bst-g" data-bstgf="${esc(g)}"${shut ? '' : ' open'}><summary>${esc(g)} <small class="muted">${L.length}</small>${
-          gm && !Bst.grpPub(B, g) ? `<span class="bst-hid" title="Группа скрыта от игроков">${icon('u-hide')}</span>` : ''
+          gm && !Bst.grpPub(B, g)
+            ? `<span class="bst-hid" data-tip="Группа скрыта от игроков" aria-label="Группа скрыта от игроков">${icon('u-hide')}</span>`
+            : ''
         }</summary><ul>${
           L.map(
             e =>
               `<li><button type="button" class="bst-row${e.id === st.sel ? ' on' : ''}" data-bstsel="${esc(e.id)}"${gm ? ' draggable="true"' : ''} aria-current="${e.id === st.sel}">${thumb(e.img)}<span>${esc(e.title)}</span>${
-                gm && !e.pub ? `<i class="bst-hid" title="Игроки не видят">${icon('u-hide')}</i>` : ''
+                gm && !e.pub ? `<i class="bst-hid" data-tip="Игроки не видят" aria-label="Игроки не видят">${icon('u-hide')}</i>` : ''
               }${e.by != null ? `<small class="muted">${esc(e.by || 'ведущий')}</small>` : ''}</button></li>`
           ).join('') || '<li class="muted small">В группе нет записей</li>'
         }</ul></details>`;
@@ -257,7 +259,7 @@ function grpEditor(B, E) {
   const G = groups(E);
   return `<section class="bst-ge" aria-label="Группы"><p class="small muted">Переименование меняет группу у всех ее записей. Скрытая группа не уходит игрокам целиком.</p>${G.map(
     g =>
-      `<div class="row gap bst-ger"><input value="${esc(g)}" data-bstgren="${esc(g)}" aria-label="Название группы ${esc(g)}"><label class="chk small" title="Открыть группу игрокам"><input type="checkbox" data-bstgpub="${esc(g)}"${Bst.grpPub(B, g) ? ' checked' : ''}><span>игрокам</span></label></div>`
+      `<div class="row gap bst-ger"><input value="${esc(g)}" data-bstgren="${esc(g)}" aria-label="Название группы ${esc(g)}"><label class="chk small"><input type="checkbox" data-bstgpub="${esc(g)}"${Bst.grpPub(B, g) ? ' checked' : ''}><span>игрокам</span></label></div>`
   ).join(
     ''
   )}<div class="row gap"><input data-bstgnew="1" placeholder="Новая группа" aria-label="Новая группа"><button type="button" class="btn ghost sm" data-bstgadd="1">${icon('plus')}Добавить</button></div></section>`;
@@ -266,15 +268,15 @@ function grpEditor(B, E) {
 const vulnChip = (v, i, gm) =>
   `<span class="bst-v">${
     v.item
-      ? `<button type="button" class="bst-vi" data-bstitem="${i}" title="Карточка предмета «${esc(v.item.name)}»">${icon('u-potion')}${esc(v.t)}</button>`
+      ? `<button type="button" class="bst-vi" data-bstitem="${i}" data-tip="Карточка предмета «${esc(v.item.name)}»">${icon('u-potion')}${esc(v.t)}</button>`
       : `<span class="bst-vi">${icon('u-damage')}${esc(v.t)}</span>`
-  }${gm ? `<button type="button" class="x" data-bstvx="${i}" title="Убрать" aria-label="Убрать уязвимость ${esc(v.t)}">×</button>` : ''}</span>`;
+  }${gm ? `<button type="button" class="x" data-bstvx="${i}" data-tip="Убрать" aria-label="Убрать уязвимость ${esc(v.t)}">×</button>` : ''}</span>`;
 function card(e, B) {
   if (!e)
     return `<div class="bst-c"></div><article class="bst-r"><p class="muted">Выбери запись слева${st.mode === 'gm' ? ' или создай новую' : ''}.</p></article>`;
   const gm = st.mode === 'gm',
     vl = e.vuln || [];
-  const center = `<div class="bst-c"><div class="bst-art"${gm ? ' draggable="true" data-bstdrag="1" title="Перетащи на карту стола"' : ''}>${thumb(e.img, 'bst-big')}</div>${
+  const center = `<div class="bst-c"><div class="bst-art"${gm ? ' draggable="true" data-bstdrag="1" data-tip="Перетащи на карту стола" aria-label="Перетащи на карту стола"' : ''}>${thumb(e.img, 'bst-big')}</div>${
     vl.length || gm
       ? `<div class="bst-vl"><h4>Уязвим к</h4><div class="row gap wrap">${vl.map((v, i) => vulnChip(v, i, gm)).join('') || '<span class="muted small">не указано</span>'}</div></div>`
       : ''

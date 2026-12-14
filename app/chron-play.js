@@ -73,10 +73,10 @@ function makePlay(X) {
     HTM`<div class="ck-card${c.fill >= c.seg ? ' full' : ''}" data-ckid="${esc(c.id)}">${clockSVG(c, 96, true)}<input data-ckf="${esc(c.id)}|name" value="${esc(c.name)}">\
       <span class="row gap"><select data-ckf="${esc(c.id)}|seg">${SEGS.map(n => `<option${n === c.seg ? ' selected' : ''}>${n}</option>`).join('')}</select>\
       <small class="muted">${c.fill || 0} из ${c.seg}</small></span><span class="row gap">\
-      <button type="button" class="btn ghost sm" data-pl="cminus|${esc(c.id)}" title="Снять долю">−</button>\
-      <button type="button" class="btn ghost sm" data-pl="cplus|${esc(c.id)}" title="Закрасить долю">+</button>\
-      <button type="button" class="btn ghost sm" data-pl="cshow|${esc(c.id)}" title="Показать в окне игроков">${icon('vision')}</button>\
-      <button type="button" class="x" data-pl="cdel|${esc(c.id)}" title="Удалить часы">${icon('delete')}</button></span></div>`;
+      <button type="button" class="btn ghost sm" data-pl="cminus|${esc(c.id)}" data-tip="Снять долю" aria-label="Снять долю">−</button>\
+      <button type="button" class="btn ghost sm" data-pl="cplus|${esc(c.id)}" data-tip="Закрасить долю" aria-label="Закрасить долю">+</button>\
+      <button type="button" class="btn ghost sm" data-pl="cshow|${esc(c.id)}" data-tip="Показать в окне игроков" aria-label="Показать в окне игроков">${icon('vision')}</button>\
+      <button type="button" class="x" data-pl="cdel|${esc(c.id)}" data-tip="Удалить часы" aria-label="Удалить часы">${icon('delete')}</button></span></div>`;
   // бросок оракула: кубы приложения (окно броска и журнал), ответ — в журнал хроники
   function ask(d) {
     const k = lk(),

@@ -314,16 +314,6 @@ const Conds = (() => {
       { mind: -1 },
     ],
     ['unconscious', 'Без сознания', 'БС', '#ef4a5f', 0, 'Выбыл из боя.', {}],
-    // черта Regeneration (B80) уровней Very Fast (1 ЕЖ в секунду) и Extreme (10 ЕЖ в секунду): стол лечит сам в начале хода (turn.js)
-    [
-      'regen',
-      'Регенерация',
-      'Рг',
-      '#4cc98a',
-      99,
-      'Черта «Регенерация» (Regeneration, B80) уровней Very Fast (1 ЕЖ в секунду) и Extreme (10 ЕЖ в секунду): в начале своего хода восстанавливает N ЕЖ (значение — сколько).',
-      {},
-    ],
   ];
   // PF2e: fx.pen — [тип, метки, на единицу значения или число]; метки: all, check, dc, ac, save, fortitude, reflex, will, perception,
   // skill, attack, melee, ranged, spell, str…cha
@@ -562,24 +552,7 @@ const Conds = (() => {
     ['hidden', 'Спрятан', 'Сп', '#7ad1ff', 0, 'Противники знают, где он, но не видят; атака по нему — чистая проверка КС 11.', {}],
     ['concealed', 'Размыт', 'Рз', '#7ad1ff', 0, 'Атака по нему — чистая проверка КС 5.', {}],
     ['invisible', 'Невидим', 'Нв', '#7ad1ff', 0, 'Необнаружим для тех, кто его не видит.', {}],
-    [
-      'persistent',
-      'Продолжительный урон',
-      'ПУ',
-      '#ef4a5f',
-      0,
-      'Урон в конце хода, затем чистая проверка КС 15, чтобы прекратить. Кубики и вид урона (огонь, кровотечение, яд…) — в окне срока, видны в строке состояния.',
-      {},
-    ],
-    [
-      'affliction',
-      'Недуг',
-      'Нд',
-      '#4cc98a',
-      9,
-      'Яд, болезнь или проклятие со стадиями: значение — текущая стадия. Спасбросок в конце каждого интервала меняет стадию; что делает стадия — по описанию недуга.',
-      {},
-    ],
+    ['persistent', 'Продолжительный урон', 'ПУ', '#ef4a5f', 0, 'Урон в конце хода, затем чистая проверка КС 15, чтобы прекратить.', {}],
     ['encumbered', 'Перегружен', 'Пг', '#9fb3bf', 0, 'Неуклюж 1 и скорость −10 фт.', { pen: [['status', ['dex'], -1]] }],
   ];
   const GEN = [
@@ -607,42 +580,18 @@ const Conds = (() => {
   ].map(x => x.slice());
   const mk = a => a.map(([id, name, sym, color, max, desc, fx]) => ({ id, name, sym, color, max, desc, fx }));
   const BY = { dnd2024: mk(DND), gurps4: mk(GURPS), pf2e: mk(PF) };
-  // общие состояния, которых нет в списке выбора системы (14.12.2026, замечание автора): в GURPS и АвПП «Ранен»,
-  // «Регенерация» и «Быстрое лечение» — не состояния книги (Регенерация и Быстрое заживление там — черты), «Оглушен»
-  // и «Ослеплен» — повтор своих stun и blind; «Быстрое лечение» (fast healing) есть только в PF2e.
-  // Общий «Без сознания» (down) и любое общее с тем же названием, что у своего, — в список не идут (был дубль).
-  // Словарь def() помнит все общие: у кого такое уже стоит, видит значок и название и может снять.
-  // Решения автора 14.12.2026 (ответ на спорные пункты): GURPS и АвПП — без «Скрыт» (есть «Крадется», B222) и «Концентрации»
-  // (в GURPS это маневр), «Регенерация» — своя, по черте (B80); D&D — без «Ранен», «Горит», «Кровотечение» (в SRD 5.2 их нет);
-  // PF2e — без «Отравлен», «Горит», «Кровотечение» (это недуг и продолжительный урон с видом урона) и «Концентрации» (признак действий).
-  const GEN_OFF = {
-    gurps4: ['wounded', 'fheal', 'stunned', 'blinded', 'hidden', 'concentration'],
-    dnd2024: ['fheal', 'wounded', 'burning', 'bleeding'],
-    pf2e: ['poisoned', 'burning', 'bleeding', 'concentration'],
-  };
   // список и словарь состояний считаются один раз на систему: def() зовется для каждого значка каждого токена в каждом кадре
   const LC = new Map();
   const cache = eng => {
     let c = LC.get(eng);
     if (!c) {
       const own = BY[eng] || [],
-        off = new Set(GEN_OFF[eng] || []),
-        gen = mk(GEN).filter(g => !own.some(x => x.id === g.id)),
-        // старое общее «Без сознания» (down) у системы со своим unconscious показывается своим (название, значок, описание)
-        un = own.find(x => x.id === 'unconscious'),
-        L = [...own, ...gen.filter(g => !(g.id === 'down' && un) && !off.has(g.id) && !own.some(x => x.name === g.name))],
-        old = gen.map(g => (g.id === 'down' && un ? { ...un, id: 'down' } : g));
-      LC.set(eng, (c = { L, by: new Map([...old, ...L].map(x => [x.id, x])) }));
+        L = [...own, ...mk(GEN).filter(g => !own.some(x => x.id === g.id))];
+      LC.set(eng, (c = { L, by: new Map(L.map(x => [x.id, x])) }));
     }
     return c;
   };
   const list = eng => cache(eng).L;
-  // список выбора и то, что уже стоит у носителя h, но в списке системы больше нет (чтобы снять)
-  const listWith = (eng, h) => {
-    const L = list(eng),
-      ex = get(h).filter(c => !L.some(x => x.id === c.id));
-    return ex.length ? [...L, ...ex.map(c => def(eng, c.id))] : L;
-  };
   const def = (eng, id) => cache(eng).by.get(id) || { id, name: id, sym: '?', color: '#9fb3bf', max: 0, desc: '', fx: {} };
   const get = h => (h && (h.conds = h.conds || [])) || [];
   // приостановленное состояние (off) не действует, но остается со своим сроком и ступенью
@@ -769,8 +718,6 @@ const Conds = (() => {
     if (attr === 'dx') m += o.dx;
     if (attr === 'iq') m += o.iq;
     m += o.all;
-    // части тела (gurps-limbs.js): хромота и один глаз — к атакам (Basic Set, с. 141, 147)
-    if (G$.Limbs && h) m += G$.Limbs.rollMod(h, kind);
     return m;
   }
   // GURPS: что именно дает поправку — «Лежа −4, Шок −2» (для строки «Состояния» в окне броска)
@@ -780,7 +727,6 @@ const Conds = (() => {
       .map(c => [def('gurps4', c.id).name, gurps({ conds: [c] }, kind, attr)])
       .filter(x => x[1])
       .map(x => `${x[0]} ${x[1] > 0 ? '+' : '−'}${Math.abs(x[1])}`)
-      .concat(G$.Limbs ? [G$.Limbs.rollWhy(h, kind)].filter(Boolean) : [])
       .join(', ');
   }
   // PF2e: типизированные модификаторы от состояний
@@ -857,7 +803,7 @@ const Conds = (() => {
     const L = get(h);
     return HTM`<div class="cnd">${L.map(c => {
       const d = def(eng, c.id);
-      return HTM`<span class="cnd-c" style="--cc:${d.color}" title="${esc(bookTip(eng, d) || d.name)}">${symHtml(d)}${esc(d.name)}${c.dmg || c.dtype ? HTM`<small class="cnd-dt">${esc([c.dmg, c.dtype].filter(Boolean).join(' '))}</small>` : ''}${
+      return HTM`<span class="cnd-c" style="--cc:${d.color}" data-tip="${esc(bookTip(eng, d) || d.name)}">${symHtml(d)}${esc(d.name)}${
         d.max
           ? HTM`<span class="cnd-n"><button type="button" data-cnd="${c.id}|n|-1">−</button>${c.n || 1}<button type="button" data-cnd="${c.id}|n|1">+</button>\
             </span>`
@@ -865,11 +811,11 @@ const Conds = (() => {
       }\
         ${
           opt.rounds
-            ? `<button type="button" class="cnd-r" data-cnd="${c.id}|dur" title="Срок: до начала или конца хода (своего или источника), раунды, минуты, часы, до конца боя">${esc(durText(c) || '∞')}</button><button type="button" class="cnd-off${c.off ? ' on' : ''}" data-cnd="${c.id}|off" title="${c.off ? 'Включить снова' : 'Приостановить: не действует, срок и ступень сохраняются'}">${c.off ? '▶' : '⏸'}</button>`
+            ? `<button type="button" class="cnd-r" data-cnd="${c.id}|dur" data-tip="Срок: до начала или конца хода (своего или источника), раунды, минуты, часы, до конца боя">${esc(durText(c) || '∞')}</button><button type="button" class="cnd-off${c.off ? ' on' : ''}" data-cnd="${c.id}|off" data-tip="${c.off ? 'Включить снова' : 'Приостановить: не действует, срок и ступень сохраняются'}">${c.off ? '▶' : '⏸'}</button>`
             : ''
         }\
         <button \
-        type="button" class="cnd-x" data-cnd="${c.id}|x" title="Снять">×</button>\
+        type="button" class="cnd-x" data-cnd="${c.id}|x" data-tip="Снять" aria-label="Снять">×</button>\
         </span>`;
     }).join('')}\
       <button \
@@ -930,7 +876,7 @@ const Conds = (() => {
   function poisonFields(c) {
     const [dn, du] = puSplit(c.pdel),
       [inN, inU] = puSplit(c.pint);
-    return `<p class="small muted">Яд по Basic Set (с. 437–439): цифры — из описания яда; задержка — для МР 0, размер носителя учитывается сам (+1 МР — вдвое дольше). С интервалом цикл идет по часам сцены: бросок ЗД с поправкой (успех — яд сброшен), провал или яд без броска — урон цикла.</p><div class="row gap"><label class="f">Задержка<input type="number" min="0" data-dpdel value="${dn}" placeholder="0"></label>${puSel('data-dpdelu aria-label="Единица задержки"', du)}</div><div class="row gap"><label class="f">Интервал цикла<input type="number" min="0" data-dpint value="${inN}" placeholder="нет — каждый ход"></label>${puSel('data-dpintu aria-label="Единица интервала"', inU)}</div><label class="f" title="Пусто — пока яд не снимут">Циклов<input type="number" min="0" data-dpcyc value="${esc(String(c.pcyc ?? ''))}"></label><label class="f" title="Пусто — яд без броска сопротивления; число — поправка к ЗД (обычно от 0 до −4)">Сопротивление: ЗД +<input type="number" data-dpres value="${esc(String(c.pres ?? ''))}" placeholder="без броска"></label>`;
+    return `<p class="small muted">Яд по Basic Set (с. 437–439): цифры — из описания яда; задержка — для МР 0, размер носителя учитывается сам (+1 МР — вдвое дольше). С интервалом цикл идет по часам сцены: бросок ЗД с поправкой (успех — яд сброшен), провал или яд без броска — урон цикла.</p><div class="row gap"><label class="f">Задержка<input type="number" min="0" data-dpdel value="${dn}" placeholder="0"></label>${puSel('data-dpdelu aria-label="Единица задержки"', du)}</div><div class="row gap"><label class="f">Интервал цикла<input type="number" min="0" data-dpint value="${inN}" placeholder="нет — каждый ход"></label>${puSel('data-dpintu aria-label="Единица интервала"', inU)}</div><label class="f">Циклов<input type="number" min="0" data-dpcyc value="${esc(String(c.pcyc ?? ''))}"></label><label class="f" data-tip="Пусто — яд без броска сопротивления; число — поправка к ЗД (обычно от 0 до −4)">Сопротивление: ЗД +<input type="number" data-dpres value="${esc(String(c.pres ?? ''))}" placeholder="без броска"></label>`;
   }
   function poisonRead(box, c, now, h) {
     const v = s => $(s, box) && $(s, box).value.trim(),
@@ -984,7 +930,7 @@ const Conds = (() => {
         ''
       )}</select></label><label class="f">Сколько<input type="number" min="1" data-durn value="${Number(d.n || c.rounds) || 1}"></label>${
         ongoing(c.id)
-          ? `<label class="f" title="Бросается сам в начале хода носителя (PF2 — в конце хода) и проходит как урон; пусто — только напоминание${gp && c.id === 'bleeding' ? '. GURPS: пусто — правило книги, бросок ЗД раз в минуту (с. 420)' : ''}${gp && c.id === 'poisoned' ? '. GURPS: с интервалом цикла — урон одного цикла' : ''}">${gp && c.id === 'poisoned' ? 'Урон цикла' : 'Урон каждый ход'}<input data-durd value="${esc(c.dmg || '')}" placeholder="например, 1d6"></label><label class="f"${gp && c.id === 'poisoned' ? ' title="«ЕУ» — урон по усталости, иначе по ЕЖ; СП не действует (Basic Set, с. 438)"' : ''}>Вид урона<input data-durt value="${esc(c.dtype || '')}" placeholder="${gp && c.id === 'poisoned' ? 'токсичный или ЕУ' : 'огонь, яд…'}"></label>${gp && c.id === 'poisoned' ? poisonFields(c) : ''}`
+          ? `<label class="f" data-tip="Бросается сам в начале хода носителя (PF2 — в конце хода) и проходит как урон; пусто — только напоминание${gp && c.id === 'bleeding' ? '. GURPS: пусто — правило книги, бросок ЗД раз в минуту (с. 420)' : ''}${gp && c.id === 'poisoned' ? '. GURPS: с интервалом цикла — урон одного цикла' : ''}">${gp && c.id === 'poisoned' ? 'Урон цикла' : 'Урон каждый ход'}<input data-durd value="${esc(c.dmg || '')}" placeholder="например, 1d6"></label><label class="f"${gp && c.id === 'poisoned' ? ' data-tip="«ЕУ» — урон по усталости, иначе по ЕЖ; СП не действует (Basic Set, с. 438)"' : ''}>Вид урона<input data-durt value="${esc(c.dtype || '')}" placeholder="${gp && c.id === 'poisoned' ? 'токсичный или ЕУ' : 'огонь, яд…'}"></label>${gp && c.id === 'poisoned' ? poisonFields(c) : ''}`
           : ''
       }<div class="row gap"><button type="button" class="btn" data-durok>Готово</button></div>`,
       'pop-w'
@@ -1029,7 +975,7 @@ const Conds = (() => {
         .filter(d => !q || smartHit(d.name, q) || (d.name + ' ' + d.desc).toLowerCase().includes(q))
         .map(
           d =>
-            HTM`<button type="button" class="cnd-pi" data-cpk="${d.id}" style="--cc:${d.color}" title="${esc(bookTip(eng, d))}">${symHtml(d)}<span><strong>${esc(d.name)}</strong>${bookTip(eng, d) ? `<small>${esc(bookTip(eng, d))}</small>` : ''}\
+            HTM`<button type="button" class="cnd-pi" data-cpk="${d.id}" style="--cc:${d.color}" data-tip="${esc(bookTip(eng, d))}">${symHtml(d)}<span><strong>${esc(d.name)}</strong>${bookTip(eng, d) ? `<small>${esc(bookTip(eng, d))}</small>` : ''}\
               </span>\
               </button>`
         )
@@ -1222,7 +1168,6 @@ const Conds = (() => {
   const eng = sysId => (!sysId ? '' : BY[sysId] ? sysId : ((G$.Sys && G$.Sys.now(sysId)) || {}).engine || sysId);
   return {
     list,
-    listWith,
     def,
     get,
     has,

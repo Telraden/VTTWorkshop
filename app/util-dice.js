@@ -326,7 +326,7 @@ const POP_OPTS = [
 // строка настройки (settings.js, раздел «Броски»); выбор сохраняется здесь же
 G$.RollPop = {
   html: () =>
-    `<label class="f" style="margin-top:.5rem">Всплывающий результат броска<select data-rollpop="1" title="Карточка итога броска внизу слева. Когда чат открыт и виден, бросок и так в его ленте">${POP_OPTS.map(
+    `<label class="f" style="margin-top:.5rem">Всплывающий результат броска<select data-rollpop="1" data-tip="Карточка итога броска внизу слева. Когда чат открыт и виден, бросок и так в его ленте" aria-label="Карточка итога броска внизу слева. Когда чат открыт и виден, бросок и так в его ленте">${POP_OPTS.map(
       ([v, n]) => `<option value="${v}"${(G$.ROLL_POP || 'auto') === v ? ' selected' : ''}>${n}</option>`
     ).join('')}</select></label>`,
 };
@@ -390,7 +390,7 @@ function showRoll() {
       !mod && !r.bonus && total === sum && k !== 'fate'
         ? HTM`<b>${total}</b>`
         : HTM`${k === 'fate' ? sign(raw) : raw}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${r.bonus ? ` + ${r.bonus}` : ''} = <b>${k === 'fate' ? sign(total) : total}\
-          </b>${total !== sum ? ` <small title="${esc(sp.minNote || '')}">(${sum}, но не меньше ${total})</small>` : ''}`;
+          </b>${total !== sum ? ` <small data-tip="${esc(sp.minNote || '')}">(${sum}, но не меньше ${total})</small>` : ''}`;
     if (k === 'fate') {
       const lad = Dice.ladder && Dice.ladder[Math.max(-2, Math.min(8, total))];
       if (lad) line += ` <small>${esc(lad)}</small>`;
@@ -439,7 +439,7 @@ function showRoll() {
     (f !== null
       ? HTM`${
           (Dice.aspects || []).length
-            ? `<select class="d-asp" title="Какой аспект призвать"><option value="">Аспект…</option>${Dice.aspects.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
+            ? `<select class="d-asp" data-tip="Какой аспект призвать" aria-label="Какой аспект призвать"><option value="">Аспект…</option>${Dice.aspects.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
             : ''
         }\
         <button \
@@ -687,7 +687,7 @@ const Basket = {
     if (p) p.innerHTML = this.html();
   },
   html() {
-    return HTM`<div class="bsk-h"><b>Модификаторы к броску</b><button type="button" class="x" data-bsk="close" title="Закрыть">×</button>\
+    return HTM`<div class="bsk-h"><b>Модификаторы к броску</b><button type="button" class="x" data-bsk="close" data-tip="Закрыть" aria-label="Закрыть">×</button>\
       </div>
     <p class="small muted">Все модификаторы ниже прибавятся к следующему броску проверки и потом уберутся. На урон не влияют.</p>
     ${
@@ -695,7 +695,7 @@ const Basket = {
         ? HTM`<ul class="bsk-l">${this.items
             .map(
               (x, i) =>
-                HTM`<li><span>${esc(x.name)}</span><b>${sign(x.v)}</b><button type="button" class="x" data-bsk="del" data-i="${i}" title="Убрать">×</button>\
+                HTM`<li><span>${esc(x.name)}</span><b>${sign(x.v)}</b><button type="button" class="x" data-bsk="del" data-i="${i}" data-tip="Убрать" aria-label="Убрать">×</button>\
                   </li>`
             )
             .join('')}\
@@ -722,7 +722,7 @@ const Basket = {
             HTM`<span class="bsk-c"><span class="chip">${esc(x.name)} ${sign(x.v)} · ${esc(
               (ROLL_TAGS.find(t => t[0] === x.tag) || ROLL_TAGS[0])[1]
             )}</span>\
-              <button type="button" class="x" data-bsk="fdel" data-i="${i}" title="Убрать эффект">×</button></span>`
+              <button type="button" class="x" data-bsk="fdel" data-i="${i}" data-tip="Убрать эффект" aria-label="Убрать эффект">×</button></span>`
         )
         .join('') || ''
     }\
@@ -736,7 +736,7 @@ const Basket = {
           ? `<div class="bsk-c-l"><small class="muted">У персонажа «${esc(ch.name || '')}»</small>${(ch.data.bfx || [])
               .map(
                 (x, i) =>
-                  `<span class="bsk-c"><span class="chip">${esc(x.name)} ${sign(x.v)} · ${esc((ROLL_TAGS.find(t => t[0] === x.tag) || ROLL_TAGS[0])[1])}</span><button type="button" class="x" data-bsk="cdel" data-i="${i}" title="Убрать эффект">×</button></span>`
+                  `<span class="bsk-c"><span class="chip">${esc(x.name)} ${sign(x.v)} · ${esc((ROLL_TAGS.find(t => t[0] === x.tag) || ROLL_TAGS[0])[1])}</span><button type="button" class="x" data-bsk="cdel" data-i="${i}" data-tip="Убрать эффект" aria-label="Убрать эффект">×</button></span>`
               )
               .join('')}</div>`
           : '';
@@ -747,7 +747,7 @@ const Basket = {
         `<div class="bsk-o"><small class="muted">${hd}</small><div class="bsk-n">${L.map(([n, v]) => `<button type="button" class="btn ghost sm" data-bskadd="${esc(n)}|${v}">${esc(n)} ${sign(v)}</button>`).join('')}</div></div>`
     ).join('')}</details>${
       G$.Net && G$.Net.isHost && G$.Net.isHost() && Net.has('mod')
-        ? '<div class="row gap"><button type="button" class="btn ghost sm" data-bsk="send" title="Название и число из полей выше уходят в корзины всех игроков к следующему броску">Всем игрокам</button></div>'
+        ? '<div class="row gap"><button type="button" class="btn ghost sm" data-bsk="send" data-tip="Название и число из полей выше уходят в корзины всех игроков к следующему броску">Всем игрокам</button></div>'
         : ''
     }
     ${
@@ -756,7 +756,7 @@ const Basket = {
             .map(
               (x, i) =>
                 HTM`<span class="bsk-c"><button type="button" class="btn ghost sm" data-bsk="own" data-i="${i}">${esc(x.name)} ${sign(x.v)}</button>\
-                  <button type="button" class="x" data-bsk="odel" data-i="${i}" title="Убрать из сохраненных">×</button></span>`
+                  <button type="button" class="x" data-bsk="odel" data-i="${i}" data-tip="Убрать из сохраненных" aria-label="Убрать из сохраненных">×</button></span>`
             )
             .join('')}\
           </div>`
@@ -978,13 +978,13 @@ function rollDmgBtn(b, suf) {
         .replace(
           RE,
           (m, ex, lb) =>
-            HTM`<button type="button" class="rl" data-rl="${esc(ex.trim())}" data-rlt="${esc((lb || '').trim())}" title="Бросить ${esc(ex.trim())}">${esc((lb || ex).trim())}\
+            HTM`<button type="button" class="rl" data-rl="${esc(ex.trim())}" data-rlt="${esc((lb || '').trim())}">${esc((lb || ex).trim())}\
               </button>`
         )
         .replace(OTF, (m, q) => {
           const x = q.trim(),
             md = /^[+\-−]\d/.test(x);
-          return `<button type="button" class="rl rl-otf" data-otf="${x}" title="${md ? 'В корзину модификаторов' : 'Бросок выбранного персонажа: лист или токен'}">${x}</button>`;
+          return `<button type="button" class="rl rl-otf" data-otf="${x}" data-tip="${md ? 'В корзину модификаторов' : 'Бросок выбранного персонажа: лист или токен'}">${x}</button>`;
         });
       n.replaceWith(...span.childNodes);
     }
@@ -1104,15 +1104,11 @@ function rollConfirm(sp) {
   // атака GURPS: выбор части тела прямо здесь (поправка к цели, урон из чата пойдет туда же)
   const atkG = k === 'gurps' && (sp.tags || []).some(x => x === 'atk' || x === 'ratk'),
     locOf = () => LOC_SHORT.find(x => x[0] === ((box.querySelector('#rcLoc') || {}).value || sp.dloc || 'torso')) || LOC_SHORT[0];
-  // GURPS: техники навыка этого броска (купленные и доступные без очков, gurps-tech-auto.js); выбор заменяет навык уровнем техники
-  const TQ = k === 'gurps' && G$.TechAuto ? G$.TechAuto.forRoll(sp) : [],
-    tqOf = () => TQ.find(x => x.key === ((box.querySelector('#rcTech') || {}).value || '')) || null,
-    sgn0 = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0');
   // малое окно без затемнения: стол и чат остаются доступны, окно двигается за заголовок; Esc закрывает
   const old = $('#rcWin');
   if (old) old.remove();
   const box = h(
-    HTM`<section class="rc-win" id="rcWin" role="dialog" aria-label="${esc(sp.title || 'Бросок')}"><header class="rc-h" title="Перетащи, чтобы сдвинуть"><b>${esc(sp.title || 'Бросок')}</b><button type="button" class="x" data-rcx="1" title="Закрыть (Esc)" aria-label="Закрыть">×</button></header>\
+    HTM`<section class="rc-win" id="rcWin" role="dialog" aria-label="${esc(sp.title || 'Бросок')}"><header class="rc-h" data-tip="Перетащи, чтобы сдвинуть"><b>${esc(sp.title || 'Бросок')}</b><button type="button" class="x" data-rcx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">×</button></header>\
       <p class="rc-l">${
         k === 'gurps' ? `Цель <b>${base}</b>` : k === 'expr' ? `Бросок <b>${esc(sp.expr || '')}</b>` : `Модификатор <b>${sign(base)}</b>`
       }${Basket.items.length && k !== 'expr' ? ` <span class="muted">· модификаторы ${sign(bs)}</span>` : ''}${
@@ -1127,23 +1123,17 @@ function rollConfirm(sp) {
       }${
         k === 'expr'
           ? ''
-          : `<label class="f rc-f">Модификатор<span class="stepper"><button type="button" data-rcd="-1" title="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" title="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
-      }${
-        TQ.length
-          ? `<label class="f rc-f">Техника<select id="rcTech"><option value="">Без техники</option>${TQ.map(
-              x => `<option value="${esc(x.key)}">${esc(x.ru)}: ур. ${x.lvl} (${sgn0(x.d)})${x.own ? '' : ', 0 оч.'}</option>`
-            ).join('')}</select></label>`
-          : ''
+          : `<label class="f rc-f">Модификатор<span class="stepper"><button type="button" data-rcd="-1" data-tip="Меньше на 1" aria-label="Меньше на 1">−</button><input type="number" id="rcMod" value="0"><button type="button" data-rcd="1" data-tip="Больше на 1" aria-label="Больше на 1">+</button></span></label>`
       }<button type="button" class="btn" id="rcGo">Бросить</button></div>${
         // ближний бой GURPS: обманная атака (−2 к навыку за −1 к защитам цели, навык не ниже 10) и быстрый удар (две атаки по −6)
         atkG && !sp.ranged
-          ? `<div class="rc-row rc-opts"><label class="f rc-f" title="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select id="rcDec">${[
+          ? `<div class="rc-row rc-opts"><label class="f rc-f" data-tip="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select id="rcDec">${[
               0, 1, 2, 3, 4,
             ]
               .map(n => `<option value="${n}">${n ? '−' + n + ' к защите (−' + 2 * n + ')' : 'нет'}</option>`)
               .join(
                 ''
-              )}</select></label><label class="chk sm" title="Basic Set, с. 370: две атаки, обе −6"><input type="checkbox" id="rcRapid"><span>Быстрый удар</span></label></div>`
+              )}</select></label><label class="chk sm" data-tip="Basic Set, с. 370: две атаки, обе −6"><input type="checkbox" id="rcRapid"><span>Быстрый удар</span></label></div>`
           : ''
       }\
       <details class="pop-more"><summary>Подробнее</summary>${more.map(x => `<p class="small muted">${x}</p>`).join('')}</details></section>`
@@ -1159,7 +1149,7 @@ function rollConfirm(sp) {
   const m = $('#rcMod', box),
     upd = () => {
       if (!m) return;
-      const t = base + bs + (Number(m.value) || 0) + (atkG ? locOf()[2] : 0) + ((tqOf() || {}).d || 0);
+      const t = base + bs + (Number(m.value) || 0) + (atkG ? locOf()[2] : 0);
       $('#rcTot', box).textContent = k === 'gurps' ? t : sign(t);
     };
   upd();
@@ -1167,7 +1157,7 @@ function rollConfirm(sp) {
     m.oninput = upd;
     setTimeout(() => m.select(), 30);
   }
-  box.addEventListener('change', e => (e.target.id === 'rcLoc' || e.target.id === 'rcTech') && upd());
+  box.addEventListener('change', e => e.target.id === 'rcLoc' && upd());
   box.addEventListener('click', e => {
     if (e.target.closest('[data-rcx]')) return box.remove();
     const b = e.target.closest('[data-rcd]');
@@ -1199,15 +1189,9 @@ function rollConfirm(sp) {
       rapid = !!($('#rcRapid', box) || {}).checked;
     box.remove();
     const M = [...(sp.mods || []), ...(x ? [{ n: 'модификатор', v: x }] : [])];
-    // техника: поправка к цели (уровень техники минус навык) и название в заголовке броска и в чате
-    const tq = tqOf();
-    if (tq) {
-      M.push({ n: `техника «${tq.ru}» (уровень ${tq.lvl}${tq.own ? '' : ', без очков'})`, v: tq.d, tq: 1 });
-      sp = { ...sp, title: `${sp.title || 'Бросок'} — ${tq.ru}`, techUsed: tq.ru };
-    }
     if (dec) {
       // обманная атака не опускает итог ниже 10
-      const eff = base + bs + x + (L ? L[2] : 0) + (rapid ? -6 : 0) + (tq ? tq.d : 0),
+      const eff = base + bs + x + (L ? L[2] : 0) + (rapid ? -6 : 0),
         d2 = Math.max(0, Math.min(dec, Math.floor((eff - 10) / 2)));
       if (d2 < dec) toast(`Обманная атака: навык не ниже 10 — только −${d2} к защите`, d2 ? '' : 'bad');
       if (d2) {

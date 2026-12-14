@@ -181,7 +181,7 @@ const Maps = (() => {
   }
   const ARTV = { art: 'Рисунок (3/4)', top: 'Сверху' };
   const viewSeg = (cur, attr, title) =>
-    `<div class="mm-seg" role="group" aria-label="Ракурс" title="${esc(title)}">${['art', 'top'].map(v => `<button type="button" class="${cur === v ? 'on' : ''}" ${attr}="${v}">${ARTV[v]}</button>`).join('')}</div>`;
+    `<div class="mm-seg" role="group" aria-label="Ракурс" data-tip="${esc(title)}">${['art', 'top'].map(v => `<button type="button" class="${cur === v ? 'on' : ''}" ${attr}="${v}">${ARTV[v]}</button>`).join('')}</div>`;
   // группа «Наборы»: выбор набора, ракурса и раздела
   function kitsBlock() {
     const L = ASSETS.kits || [],
@@ -210,7 +210,7 @@ const Maps = (() => {
     )}</div><div class="mm-sprs mm-assets">${shown
       .map(
         p =>
-          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
       )
       .join('')}</div></div>`;
   }
@@ -236,13 +236,13 @@ const Maps = (() => {
           : KIT_OF[opt.astyle] && kits.includes(KIT_OF[opt.astyle])
             ? KIT_OF[opt.astyle]
             : kits[0] || '';
-      return `${gsel}</div>${viewSeg('top', 'data-mmpv', 'Как предмет выглядит на карте: рисунок (3/4) или вид сверху')}<div class="row gap wrap"><select data-mmpk="1" aria-label="Набор">${kits.map(k => `<option value="${esc(k)}"${k === kit ? ' selected' : ''}>${esc(kitName(k))}</option>`).join('')}</select><label class="f small" title="Размер при установке, клеток">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4.5rem"></label></div><div class="mm-sprs mm-assets">${topList(
+      return `${gsel}</div>${viewSeg('top', 'data-mmpv', 'Как предмет выглядит на карте: рисунок (3/4) или вид сверху')}<div class="row gap wrap"><select data-mmpk="1" aria-label="Набор">${kits.map(k => `<option value="${esc(k)}"${k === kit ? ' selected' : ''}>${esc(kitName(k))}</option>`).join('')}</select><label class="f small">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4.5rem"></label></div><div class="mm-sprs mm-assets">${topList(
         g,
         kit
       )
         .map(
           p =>
-            `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+            `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
         )
         .join('')}</div></div>`;
     }
@@ -250,10 +250,10 @@ const Maps = (() => {
       styles.length > 1
         ? `<select data-mmas="1" aria-label="Стиль">${styles.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(ASTYLE[k] || k)}</option>`).join('')}</select>`
         : ''
-    }<label class="f small" title="Размер при установке, клеток">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4rem"></label></div><div class="mm-sprs mm-assets">${shown
+    }<label class="f small">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4rem"></label></div><div class="mm-sprs mm-assets">${shown
       .map(
         p =>
-          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
       )
       .join('')}</div></div>`;
   }
@@ -1634,11 +1634,11 @@ const Maps = (() => {
       ${
         L.length
           ? `<h3>Мои карты</h3><div class="mm-cards">${L.map(
-              m => `<article class="mm-card"><button type="button" class="mm-th" data-mmopen="${m.id}" title="Открыть">${thumb(m)}</button>
+              m => `<article class="mm-card"><button type="button" class="mm-th" data-mmopen="${m.id}" data-tip="Открыть" aria-label="Открыть">${thumb(m)}</button>
         <div class="mm-cap"><b>${esc(m.name)}</b><small class="muted">${KINDS[m.kind].name} · ${Math.round(m.w / m.cell)}×${Math.round(m.h / m.cell)} кл.${
           m.parent && MapNest.byId(store.maps, m.parent) ? ' · в «' + esc(MapNest.byId(store.maps, m.parent).name) + '»' : ''
         }</small></div>
-        <div class="row gap"><button type="button" class="x" data-mmcopy="${m.id}" title="Копия">${icon('copy')}</button><button type="button" class="x" data-mmdel="${m.id}" title="Удалить">${icon('delete')}</button></div></article>`
+        <div class="row gap"><button type="button" class="x" data-mmcopy="${m.id}" data-tip="Копия" aria-label="Копия">${icon('copy')}</button><button type="button" class="x" data-mmdel="${m.id}" data-tip="Удалить" aria-label="Удалить">${icon('delete')}</button></div></article>`
             ).join('')}</div>`
           : ''
       }
@@ -1700,10 +1700,11 @@ const Maps = (() => {
     // размер значка по умолчанию — в масштабе клетки (на карте мира значки крупнее, чем на батлмапе)
     opt.spriteSize = Math.round(M.cell * (M.kind === 'world' || M.kind === 'region' ? 1.2 : 0.9));
     root.innerHTML = `<div class="mm"><aside class="mm-tools">${TOOLS.map(
-      ([k, t, ic, key]) => `<button type="button" class="mm-tool" data-mmt="${k}" title="${esc(t)} (${key})">${icon(ic)}</button>`
+      ([k, t, ic, key]) =>
+        `<button type="button" class="mm-tool" data-mmt="${k}" data-tip="${esc(t)} (${key})" aria-label="${esc(t)} (${key})">${icon(ic)}</button>`
     ).join(
       ''
-    )}<span class="sp"></span><button type="button" class="mm-tool" data-mmundo="1" title="Отменить (Ctrl+Z)">${icon('undo')}</button><button type="button" class="mm-tool" data-mmredo="1" title="Повторить (Ctrl+Y)">${icon('redo')}</button><button type="button" class="mm-tool" data-mmfit="1" title="Вся карта">${icon('search')}</button></aside>
+    )}<span class="sp"></span><button type="button" class="mm-tool" data-mmundo="1" data-tip="Отменить (Ctrl+Z)" aria-label="Отменить">${icon('undo')}</button><button type="button" class="mm-tool" data-mmredo="1" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить">${icon('redo')}</button><button type="button" class="mm-tool" data-mmfit="1" data-tip="Вся карта" aria-label="Вся карта">${icon('search')}</button></aside>
       <section class="mm-stage"><div class="mm-opts"></div><div class="mm-cv"><svg class="mm-svg"></svg><div class="mm-hint"></div></div></section>
       <aside class="mm-side"></aside></div>`;
     const cv = $('.mm-cv', root);
@@ -1813,7 +1814,7 @@ const Maps = (() => {
   // главный цвет предмета: его меняют быстрые цвета
   const mainOf = t => (t === 'line' || t === 'label' || t === 'text' ? 'color' : 'fill');
   const swatches = () =>
-    `<span class="mm-sw" title="Быстрые цвета">${SWATCH.map(c => `<button type="button" data-mmsw="${c}" style="background:${c}" title="${c}"></button>`).join('')}</span>`;
+    `<span class="mm-sw" data-tip="Быстрые цвета">${SWATCH.map(c => `<button type="button" data-mmsw="${c}" style="background:${c}" data-tip="${c}" aria-label="${c}"></button>`).join('')}</span>`;
   const colIn = (k, label, key) =>
     `<label class="f inl">${label}<input type="color" data-mmc="${key}" value="${colNow(k)[key] || '#000000'}"></label>`;
   // параметры текущего инструмента — строка над картой
@@ -1834,7 +1835,7 @@ const Maps = (() => {
       // кнопка-значок есть всегда (пока цвета вида не меняли — неактивна): строка не переносится посреди рисования
       // и карта под мышью не сдвигается; узкая — строка инструмента на 1440 помещается в одну линию
       reset = key
-        ? `<button type="button" class="x" data-mmcreset="1" title="Цвета по умолчанию: вернуть цвета этого вида" aria-label="Цвета по умолчанию"${opt.col[key] ? '' : ' disabled'}>${icon('undo')}</button>`
+        ? `<button type="button" class="x" data-mmcreset="1" data-tip="Цвета по умолчанию: вернуть цвета этого вида" aria-label="Цвета по умолчанию"${opt.col[key] ? '' : ' disabled'}>${icon('undo')}</button>`
         : '';
     const T = TOOLS.find(t => t[0] === tool);
     let h = `<b>${esc(T[1].split(':')[0])}</b>`,
@@ -1848,7 +1849,7 @@ const Maps = (() => {
       if (tool === 'area') {
         if (opt.shape === 'brush')
           s += `<label class="f inl">Ширина, кл.<input type="number" min="0.5" max="40" step="0.5" data-mmo="abw" value="${opt.abw}"></label>`;
-        s += `<select data-mmo="amode" title="Что делать, если новая область касается такой же"><option value="join"${opt.amode !== 'over' ? ' selected' : ''}>Продолжать кусок</option><option value="over"${opt.amode === 'over' ? ' selected' : ''}>Поверх отдельно</option></select>`;
+        s += `<select data-mmo="amode" data-tip="Что делать, если новая область касается такой же" aria-label="Что делать, если новая область касается такой же"><option value="join"${opt.amode !== 'over' ? ' selected' : ''}>Продолжать кусок</option><option value="over"${opt.amode === 'over' ? ' selected' : ''}>Поверх отдельно</option></select>`;
       }
       if (opt.shape === 'poly' || opt.shape === 'star')
         s += num('sides', opt.shape === 'star' ? 'Лучей' : 'Углов', ' min="3" max="24" step="1"');
@@ -1879,7 +1880,7 @@ const Maps = (() => {
         opt.pmode === 'brush' ? br() : ''
       }${hint('Каждый следующий уровень выше предыдущего, тень и обрыв растут; уровни ниже нуля — ямы и овраги. С Alt — стирать')}`;
     if (tool === 'room')
-      h += `<select data-mmo="furn" title="Обставить новую комнату значками по теме"><option value="">Без обстановки</option><optgroup label="Картинки по назначению">${Object.entries(
+      h += `<select data-mmo="furn" data-tip="Обставить новую комнату значками по теме" aria-label="Обставить новую комнату значками по теме"><option value="">Без обстановки</option><optgroup label="Картинки по назначению">${Object.entries(
         G$.HouseGen ? G$.HouseGen.TYPES : {}
       )
         .map(([k, v]) => `<option value="purpose:${k}"${opt.furn === 'purpose:' + k ? ' selected' : ''}>${v[0]}</option>`)
@@ -1916,7 +1917,7 @@ const Maps = (() => {
     if (tool === 'brush') h += `${br(6)}${dstyle()}${hint('С Alt — стирать')}`;
     if (tool === 'door') h += hint('Щелкни у стены комнаты — появится дверь, щелкни еще раз — уберется. На столе ее можно будет открыть.');
     if (tool === 'sprite')
-      h += `<label class="f inl">Размер<input type="number" min="12" max="4000" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><select data-mmo="smode" title="Как ставить значки, если тянуть мышь"><option value="scatter"${opt.smode !== 'path' ? ' selected' : ''}>Россыпью</option><option value="path"${opt.smode === 'path' ? ' selected' : ''}>Цепочкой вдоль линии</option></select><label class="f inl" title="Каждый значок повернется на случайный угол в этих пределах">Поворот ±<input type="number" min="0" max="180" step="15" data-mmo="srot" value="${opt.srot || 0}"></label><label class="f inl" title="Насколько значки в россыпи различаются по размеру">Размер ±%<input type="number" min="0" max="60" step="5" data-mmo="svar" value="${opt.svar ?? 20}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint(opt.smode === 'path' ? 'Значок выбери справа. Веди мышью — значки встанут цепочкой по линии: забор, деревья вдоль дороги, камни берега' : 'Значок выбери справа. Щелчок ставит один, если вести мышью — рассыплются несколько')}`;
+      h += `<label class="f inl">Размер<input type="number" min="12" max="4000" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><select data-mmo="smode" data-tip="Как ставить значки, если тянуть мышь" aria-label="Как ставить значки, если тянуть мышь"><option value="scatter"${opt.smode !== 'path' ? ' selected' : ''}>Россыпью</option><option value="path"${opt.smode === 'path' ? ' selected' : ''}>Цепочкой вдоль линии</option></select><label class="f inl">Поворот ±<input type="number" min="0" max="180" step="15" data-mmo="srot" value="${opt.srot || 0}"></label><label class="f inl">Размер ±%<input type="number" min="0" max="60" step="5" data-mmo="svar" value="${opt.svar ?? 20}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint(opt.smode === 'path' ? 'Значок выбери справа. Веди мышью — значки встанут цепочкой по линии: забор, деревья вдоль дороги, камни берега' : 'Значок выбери справа. Щелчок ставит один, если вести мышью — рассыплются несколько')}`;
     if (tool === 'asset')
       h += hint(
         opt.asset
@@ -1947,7 +1948,7 @@ const Maps = (() => {
   function routeOpts(hint) {
     if (M.grid.type !== 'hex') return hint('Путь по гексам — для карты с сеткой шестиугольников: сетку можно поменять справа');
     const u = unitOf(M);
-    return `<label class="f inl">Гекс =<input type="number" min="0" step="any" data-mmm="unit" value="${u.v || ''}" placeholder="?"></label><input class="mm-un" data-mmm="unitName" value="${esc(u.n)}" title="Единица расстояния"><label class="f inl" title="Сколько отряд проходит за день — по правилам твоей игры">В день, ${u.v ? esc(u.n) : 'гексов'}<input type="number" min="0" step="any" data-mmm="pace" value="${M.pace || ''}" placeholder="?"></label><b class="mm-route" data-mmroute="1">${draft && draft.route ? routeInfo(draft.pts) : ''}</b>${hint(
+    return `<label class="f inl">Гекс =<input type="number" min="0" step="any" data-mmm="unit" value="${u.v || ''}" placeholder="?"></label><input class="mm-un" data-mmm="unitName" value="${esc(u.n)}" data-tip="Единица расстояния" aria-label="Единица расстояния"><label class="f inl" data-tip="Сколько отряд проходит за день — по правилам твоей игры">В день, ${u.v ? esc(u.n) : 'гексов'}<input type="number" min="0" step="any" data-mmm="pace" value="${M.pace || ''}" placeholder="?"></label><b class="mm-route" data-mmroute="1">${draft && draft.route ? routeInfo(draft.pts) : ''}</b>${hint(
       'Щелкай по гексам пути; двойной щелчок или Enter — готово. Выбранная линия на этой карте тоже показывает гексы и дни'
     )}`;
   }
@@ -1991,7 +1992,7 @@ const Maps = (() => {
   function nestBlock(it) {
     const cur = it.child && MapNest.byId(store.maps, it.child);
     if (cur)
-      return `<div class="mm-blk-in mm-nest"><label class="small muted">Вложенная карта</label><div class="row gap"><b>${esc(cur.name)}</b></div><div class="row gap wrap"><button type="button" class="btn sm" data-mmnest="open">Открыть</button><button type="button" class="btn ghost sm" data-mmnest="unlink" title="Связь снимется, карты останутся">Убрать связь</button></div><p class="small muted">Двойной щелчок по этому предмету тоже открывает карту.</p></div>`;
+      return `<div class="mm-blk-in mm-nest"><label class="small muted">Вложенная карта</label><div class="row gap"><b>${esc(cur.name)}</b></div><div class="row gap wrap"><button type="button" class="btn sm" data-mmnest="open">Открыть</button><button type="button" class="btn ghost sm" data-mmnest="unlink" data-tip="Связь снимется, карты останутся">Убрать связь</button></div><p class="small muted">Двойной щелчок по этому предмету тоже открывает карту.</p></div>`;
     const free = store.maps.filter(m => MapNest.canLink(store.maps, M.id, m.id).ok);
     return `<div class="mm-blk-in mm-nest"><label class="small muted">Вложенная карта</label>${
       free.length
@@ -2037,22 +2038,22 @@ const Maps = (() => {
         .join('')}</select></label>
       ${M.kind === 'dungeon' ? '' : `<label class="f">Фон<input type="color" data-mmm="bg" value="${M.bg}"></label>`}</div>
       <label class="f">Фактура бумаги<input type="range" min="0" max="1" step="0.1" data-mmm="tex" value="${M.tex || 0}"></label>
-      <label class="f" title="Размер узоров леса, гор и воды на всей карте">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
-      <div class="grid2 small"><label class="f" title="Сколько в одной клетке: по этому числу линейка масштаба и путь по гексам считают расстояние">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
-      <label class="chk" title="Сцена на столе получит рельеф: высота земли из гор, холмов, воды и уровней «Высоты». Холмы закрывают обзор и свет, 3D-вид — в настоящем масштабе. Выключено — сцена плоская"><input type="checkbox" data-mmm="ter3d"${M.ter3d ? ' checked' : ''}><span>Рельеф у сцены</span></label>${
+      <label class="f">Масштаб узоров<input type="number" min="0.1" max="100" step="0.1" data-mmm="patK" value="${M.patK || 1}"></label>
+      <div class="grid2 small"><label class="f">Размер клетки<input type="number" min="0" step="any" data-mmm="unit" value="${unitOf(M).v || ''}" placeholder="не задано"></label><label class="f">Единица<input data-mmm="unitName" value="${esc(unitOf(M).n)}"></label></div>
+      <label class="chk"><input type="checkbox" data-mmm="ter3d"${M.ter3d ? ' checked' : ''}><span>Рельеф у сцены</span></label>${
         M.ter3d
-          ? `<label class="f" title="Сколько метров в одном уровне инструмента «Высота»; холмы, горы и вода считаются в тех же уровнях">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
+          ? `<label class="f">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
           : ''
       }
-      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" title="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
+      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" data-tip="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)" aria-label="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
       ${lookBlock()}${keyBlock()}
-      <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" title="Новый слой">${icon('plus')}</button></div>
+      <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" data-tip="Новый слой" aria-label="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
         .reverse()
         .map(
-          L => `<li class="${L.id === M.active ? 'on' : ''}" data-mml="${L.id}" draggable="true" title="Перетащи, чтобы поменять порядок слоев"><button type="button" class="x" data-mmlvis="${L.id}" title="${L.visible === false ? 'Показать' : 'Скрыть'}">${icon(L.visible === false ? 'close' : 'vision')}</button>\
-<button type="button" class="mm-ln" data-mmlact="${L.id}" title="Сделать текущим; двойной щелчок — переименовать">${esc(L.name)}<small>${L.items.length + (L.cells || []).length + Object.keys(L.mat || {}).length + Object.keys(L.elev || {}).length ? ` · ${L.items.length}${(L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length ? ' + участки' : ''}` : ''}</small></button>\
-<button type="button" class="x" data-mmlup="${L.id}" title="Выше">▲</button><button type="button" class="x" data-mmldn="${L.id}" title="Ниже">▼</button><button type="button" class="x" data-mmllock="${L.id}" title="${L.locked ? 'Слой закрыт от правки: нажми, чтобы открыть' : 'Слой открыт: нажми, чтобы закрыть от правки'}">${icon(L.locked ? 'u-lock' : 'u-unlock')}</button><button type="button" class="x" data-mmldel="${L.id}" title="Удалить слой">${icon('delete')}</button></li>`
+          L => `<li class="${L.id === M.active ? 'on' : ''}" data-mml="${L.id}" draggable="true" data-tip="Перетащи, чтобы поменять порядок слоев"><button type="button" class="x" data-mmlvis="${L.id}" data-tip="${L.visible === false ? 'Показать' : 'Скрыть'}" aria-label="${L.visible === false ? 'Показать' : 'Скрыть'}">${icon(L.visible === false ? 'close' : 'vision')}</button>\
+<button type="button" class="mm-ln" data-mmlact="${L.id}" data-tip="Сделать текущим; двойной щелчок — переименовать">${esc(L.name)}<small>${L.items.length + (L.cells || []).length + Object.keys(L.mat || {}).length + Object.keys(L.elev || {}).length ? ` · ${L.items.length}${(L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length ? ' + участки' : ''}` : ''}</small></button>\
+<button type="button" class="x" data-mmlup="${L.id}" data-tip="Выше" aria-label="Выше">▲</button><button type="button" class="x" data-mmldn="${L.id}" data-tip="Ниже" aria-label="Ниже">▼</button><button type="button" class="x" data-mmllock="${L.id}" data-tip="${L.locked ? 'Слой закрыт от правки: нажми, чтобы открыть' : 'Слой открыт: нажми, чтобы закрыть от правки'}" aria-label="${L.locked ? 'Слой закрыт от правки: нажми, чтобы открыть' : 'Слой открыт: нажми, чтобы закрыть от правки'}">${icon(L.locked ? 'u-lock' : 'u-unlock')}</button><button type="button" class="x" data-mmldel="${L.id}" data-tip="Удалить слой" aria-label="Удалить слой">${icon('delete')}</button></li>`
         )
         .join('')}</ul></div>
       ${
@@ -2075,7 +2076,7 @@ const Maps = (() => {
                     const v = lib().pat[k],
                       w = v.vb[2] * 2,
                       hh = v.vb[3] * 2;
-                    return `<button type="button" class="mm-spr own${opt.mat === k && tool === 'floor' ? ' on' : ''}" data-mmupat="${k}" title="${esc(n)}"><svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${hh}" fill="${v.fill || '#a9bcc4'}"/><rect width="${w}" height="${hh}" fill="url(#mm-p-${k})"/></svg></button>`;
+                    return `<button type="button" class="mm-spr own${opt.mat === k && tool === 'floor' ? ' on' : ''}" data-mmupat="${k}" data-tip="${esc(n)}" aria-label="${esc(n)}"><svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${hh}" fill="${v.fill || '#a9bcc4'}"/><rect width="${w}" height="${hh}" fill="url(#mm-p-${k})"/></svg></button>`;
                   }).join('')}</div>`
               )
               .join('')}</div>`
@@ -2102,7 +2103,7 @@ const Maps = (() => {
             `<div class="mm-sprh muted small">${esc(c)}</div><div class="mm-sprs">${sprIn(c)
               .map(
                 ([k, name, svg, own]) =>
-                  `<button type="button" class="mm-spr${own ? ' own' : ''}" data-mmspr="${k}" title="${esc(name)}${own ? ' (свой; правый щелчок — удалить)' : ''}">${svg}</button>`
+                  `<button type="button" class="mm-spr${own ? ' own' : ''}" data-mmspr="${k}" data-tip="${esc(name)}${own ? ' (свой; правый щелчок — удалить)' : ''}">${svg}</button>`
               )
               .join('')}</div>`
         )
@@ -2185,7 +2186,7 @@ const Maps = (() => {
         ['fh', '⇋', 'Отразить слева направо'],
         ...(it.pts ? [['fv', '⇅', 'Отразить сверху вниз']] : []),
       ]
-        .map(([k, l, t]) => `<button type="button" class="btn ghost sm" data-mmtf="${k}" title="${t}">${l}</button>`)
+        .map(([k, l, t]) => `<button type="button" class="btn ghost sm" data-mmtf="${k}" data-tip="${t}">${l}</button>`)
         .join('')}</div></div>`,
       grid2 = (...x) => `<div class="grid2 small">${x.join('')}</div>`;
     if (it.t === 'area') {
@@ -2196,7 +2197,7 @@ const Maps = (() => {
       )}${grid2(
         f('sw', 'Толщина обводки', it.sw ?? (A.stroke === 'none' ? 0 : 1.6), 'number', ' min="0" max="40" step="0.5"'),
         f('elev', 'Высота (тень), 0–5', it.elev || 0, 'number', ' min="0" max="5" step="1"')
-      )}${opac(it.op ?? A.op)}${rough()}${chk('smooth', 'Сглаживать углы', it.smooth !== false)}<p class="muted small">Точек: ${it.pts.length}${it.rings ? `, еще контуров: ${it.rings.length}` : ''}. Тяни точки на карте, «+» добавляет новую.</p>${tf}<div class="mm-tf"><span class="muted small">С другой областью</span><div class="row gap"><button type="button" class="btn ghost sm" data-mmbool="add" title="Слить с другой областью в одну: щелкни по ней после этой кнопки">Объединить</button><button type="button" class="btn ghost sm" data-mmbool="cut" title="Вырезать из этой области другую: щелкни по ней после этой кнопки (озеро в острове, поляна в лесу)">Вычесть</button></div></div>`;
+      )}${opac(it.op ?? A.op)}${rough()}${chk('smooth', 'Сглаживать углы', it.smooth !== false)}<p class="muted small">Точек: ${it.pts.length}${it.rings ? `, еще контуров: ${it.rings.length}` : ''}. Тяни точки на карте, «+» добавляет новую.</p>${tf}<div class="mm-tf"><span class="muted small">С другой областью</span><div class="row gap"><button type="button" class="btn ghost sm" data-mmbool="add" data-tip="Слить с другой областью в одну: щелкни по ней после этой кнопки">Объединить</button><button type="button" class="btn ghost sm" data-mmbool="cut" data-tip="Вырезать из этой области другую: щелкни по ней после этой кнопки (озеро в острове, поляна в лесу)">Вычесть</button></div></div>`;
     }
     if (it.t === 'line') {
       const Ln = LINES[it.kind] || LINES.road;
@@ -2235,7 +2236,7 @@ const Maps = (() => {
           ? `<div class="mm-blk-in"><label class="small muted">Ракурс</label>${other ? viewSeg(cv, 'data-mmiv', 'Показать этот предмет в другом ракурсе') : groupOf(it.src) === 'rubble' ? '<p class="small muted">У обломков нет вида сверху: картинки одни для всех ракурсов.</p>' : ''}<div class="mm-sprs mm-assets">${alts
               .map(
                 p =>
-                  `<button type="button" class="mm-spr${it.src === p ? ' on' : ''}" data-mmswap="${esc(p)}" title="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+                  `<button type="button" class="mm-spr${it.src === p ? ' on' : ''}" data-mmswap="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
               )
               .join('')}</div></div>`
           : ''
@@ -3349,7 +3350,7 @@ const Maps = (() => {
     const g = opt.gen,
       cave = g.kind === 'cave',
       outdoor = g.kind === 'forest' || g.kind === 'town',
-      head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать карту</h4><button type="button" class="x" data-mmgenfold="1" title="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
+      head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать карту</h4><button type="button" class="x" data-mmgenfold="1" data-tip="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
     if (!opt.genOpen) return `<div class="mm-blk mm-gen">${head}</div>`;
     const field = (k, [label, vals, onlyRooms]) =>
         (onlyRooms && (cave || outdoor)) || (outdoor && ['rough', 'ruin', 'light', 'level'].includes(k))
@@ -3375,7 +3376,7 @@ const Maps = (() => {
             .join('')}</div>`
     }${
       outdoor
-        ? `<div class="grid2 small"><label class="f" title="Одно и то же зерно с теми же настройками дает ту же карту">Зерно<input data-mmg="seed" value="${esc(g.seed)}" placeholder="случайное"></label></div>`
+        ? `<div class="grid2 small"><label class="f">Зерно<input data-mmg="seed" value="${esc(g.seed)}" placeholder="случайное"></label></div>`
         : ''
     }<div class="grid2 small"${outdoor ? ' style="display:none"' : ''}><label class="f">Обстановка<select data-mmg="furn"><option value="">Без обстановки</option><option value="purpose"${
       g.furn === 'purpose' ? ' selected' : ''
@@ -3385,7 +3386,7 @@ const Maps = (() => {
       .map(k => `<option value="art:${k}"${g.furn === 'art:' + k ? ' selected' : ''}>Мебель: ${esc(ASTYLE[k])}</option>`)
       .join(
         ''
-      )}</optgroup><optgroup label="Значки">${themes}</optgroup></select></label><label class="f" title="Одно и то же зерно с теми же настройками дает ту же карту">Зерно<input data-mmg="seed" value="${esc(
+      )}</optgroup><optgroup label="Значки">${themes}</optgroup></select></label><label class="f">Зерно<input data-mmg="seed" value="${esc(
       g.seed
     )}" placeholder="случайное"></label></div>
       <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">${icon('u-dungeon-generate')}Создать</button>${
@@ -3689,7 +3690,7 @@ const Maps = (() => {
       lk.round ? ' checked' : ''
     }><span>Скруглять углы</span></label></div>${
       (L.cells || []).length
-        ? `<label class="chk" title="Иначе вид общий для всей карты"><input type="checkbox" data-mmdlown="1"${L.dlook ? ' checked' : ''}><span>Свой вид у слоя «${esc(L.name)}»</span></label>`
+        ? `<label class="chk"><input type="checkbox" data-mmdlown="1"${L.dlook ? ' checked' : ''}><span>Свой вид у слоя «${esc(L.name)}»</span></label>`
         : ''
     }</div>`;
   }
@@ -3719,16 +3720,16 @@ const Maps = (() => {
       R.length
         ? `<ol class="mm-keyl">${R.map(
             (it, i) =>
-              `<li${it.id === sel ? ' class="on"' : ''}><button type="button" class="mm-kn" data-mmrsel="${it.id}" title="Выбрать на карте">${i + 1}</button><input data-mmrn="${it.id}" value="${esc(
+              `<li${it.id === sel ? ' class="on"' : ''}><button type="button" class="mm-kn" data-mmrsel="${it.id}" data-tip="Выбрать на карте">${i + 1}</button><input data-mmrn="${it.id}" value="${esc(
                 it.note || ''
-              )}" placeholder="Что здесь"><button type="button" class="x" data-mmrlink="${it.id}" title="${it.page ? 'Другая страница лора' : 'Связать со страницей лора'}">${icon('u-link')}</button>${
+              )}" placeholder="Что здесь"><button type="button" class="x" data-mmrlink="${it.id}" data-tip="${it.page ? 'Другая страница лора' : 'Связать со страницей лора'}" aria-label="${it.page ? 'Другая страница лора' : 'Связать со страницей лора'}">${icon('u-link')}</button>${
                 it.page
-                  ? `<button type="button" class="mm-klink" data-mmropen="${it.id}" title="Открыть страницу лора">${esc(loreOf(it).title)}</button>`
+                  ? `<button type="button" class="mm-klink" data-mmropen="${it.id}" data-tip="Открыть страницу лора">${esc(loreOf(it).title)}</button>`
                   : ''
               }</li>`
           ).join(
             ''
-          )}</ol><div class="row gap"><button type="button" class="btn ghost sm" data-mmrenum="1" title="Номера по порядку чтения: сверху вниз, слева направо">Перенумеровать по порядку</button></div>`
+          )}</ol><div class="row gap"><button type="button" class="btn ghost sm" data-mmrenum="1">Перенумеровать по порядку</button></div>`
         : M.nums
           ? '<p class="muted small">Новые комнаты получат номера сами.</p>'
           : ''
@@ -4032,7 +4033,7 @@ const Maps = (() => {
       .join('')}</select><div class="mm-sprs mm-texs">${TEXS.filter(t => t.cat === cat)
       .map(
         t =>
-          `<button type="button" class="mm-spr${cur === t.id ? ' on' : ''}" data-mmtex="${t.id}" data-mmtexk="${kind}" title="${esc(t.name)}"><img src="assets/${esc(t.src)}" alt="${esc(t.name)}" loading="lazy"></button>`
+          `<button type="button" class="mm-spr${cur === t.id ? ' on' : ''}" data-mmtex="${t.id}" data-mmtexk="${kind}" data-tip="${esc(t.name)}" aria-label="${esc(t.name)}"><img src="assets/${esc(t.src)}" alt="${esc(t.name)}" loading="lazy"></button>`
       )
       .join('')}</div></details>`;
   }

@@ -82,11 +82,11 @@ function row(S, c, x, s) {
     tip = trTip(s).slice(0, 220),
     // русское имя подписью, если в названии его нет
     ruN = s.ruName && !nm.includes(esc(s.ruName)) ? ` <small class="muted" lang="ru">${esc(s.ruName)}</small>` : '';
-  return `<div class="sp-row" data-sc5row="${esc(s.id)}"><span class="sp-n" title="${esc(tip)}">${nm}${ruN}<small class="muted"> ${
+  return `<div class="sp-row" data-sc5row="${esc(s.id)}"><span class="sp-n" data-tip="${esc(tip)}">${nm}${ruN}<small class="muted"> ${
     lvl ? lvl + (kind === 'dnd' ? ' кр.' : ' р.') : 'заговор'
   }${foc ? ' · фокус' : ''}${s.conc ? ' · К' : ''}</small></span><span class="sp-ctl">${sel}<button type="button" class="btn sm" data-sc5="cast" data-sid="${esc(s.id)}" data-cid="${esc(
     c.id
-  )}"${can ? '' : ' disabled'} title="${can ? 'Сотворить: ячейка спишется сама, атака заклинанием бросится' : esc(why)}">Сотворить</button></span></div>`;
+  )}"${can ? '' : ' disabled'} data-tip="${can ? 'Сотворить: ячейка спишется сама, атака заклинанием бросится' : esc(why)}">Сотворить</button></span></div>`;
 }
 function head(x) {
   const { kind, D, K } = x;

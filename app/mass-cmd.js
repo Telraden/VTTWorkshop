@@ -74,12 +74,12 @@ function html(A, esc) {
       .map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`)
       .join('');
   const heroes = A.heroes || [];
-  return `<div class="row gap wrap ms-cmd"><label class="f" title="Уровни Стратегии и Лидерства берутся из листа (GURPS и АвПП); навыков в листе нет — значение по умолчанию">Командир из кампании<select data-macmd="${esc(A.id)}"><option value="">— вписать числами —</option>${opt(A.cmd)}</select></label>${
+  return `<div class="row gap wrap ms-cmd"><label class="f">Командир из кампании<select data-macmd="${esc(A.id)}"><option value="">— вписать числами —</option>${opt(A.cmd)}</select></label>${
     A.cmdInfo ? `<small class="muted">${esc(A.cmdInfo)}</small>` : ''
-  }<label class="f" title="Герои бросают «превратности войны» вместе с командиром (с. 56–57)">Герои<select data-mahero="${esc(A.id)}"><option value="">+ герой…</option>${opt('', heroes.concat(A.cmd ? [A.cmd] : []))}</select></label>${heroes
+  }<label class="f" data-tip="Герои бросают «превратности войны» вместе с командиром (с. 56–57)">Герои<select data-mahero="${esc(A.id)}"><option value="">+ герой…</option>${opt('', heroes.concat(A.cmd ? [A.cmd] : []))}</select></label>${heroes
     .map(
       h =>
-        `<span class="chip">${esc((CHARS.find(c => c.id === h) || {}).name || 'Герой')}<button type="button" class="x" data-maherodel="${esc(A.id)}|${esc(h)}" title="Убрать героя">×</button></span>`
+        `<span class="chip">${esc((CHARS.find(c => c.id === h) || {}).name || 'Герой')}<button type="button" class="x" data-maherodel="${esc(A.id)}|${esc(h)}" data-tip="Убрать героя" aria-label="Убрать героя">×</button></span>`
     )
     .join('')}</div>`;
 }

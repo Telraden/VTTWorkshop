@@ -1,5 +1,5 @@
 import { G$, bus, reg } from './reg.js';
-import { HTM, $, esc, icon, normQ, toast, uid, askOk, askForm, cleanHTML } from './util.js';
+import { HTM, $, esc, icon, normQ, toast, uid, askOk, cleanHTML } from './util.js';
 import { RichEdit } from './rich-edit.js';
 import { Tpl } from './sheet-layout.js';
 import * as CC from './cal-calc.js';
@@ -257,7 +257,7 @@ const Campaign = (() => {
                     x =>
                       HTM`<li>${x.ev.d} ${esc(CAL.months[x.ev.m][0])}${x.ev.y ? ' ' + x.ev.y : ' (каждый год)'} — <b>${esc(x.ev.text)}</b> <small class="muted">${x.n ? 'через ' + x.n + ' дн.' : 'сегодня'}\
                         </small> \
-                        <button type="button" class="x" data-calevdel="${x.i}" title="Убрать">×</button>\
+                        <button type="button" class="x" data-calevdel="${x.i}" data-tip="Убрать" aria-label="Убрать">×</button>\
                         </li>`
                   )
                   .join('')}\
@@ -266,17 +266,24 @@ const Campaign = (() => {
           }\
           
           \
-          <div class="row gap"><button type="button" class="btn ghost sm" data-calevadd="1">${icon('plus')}Добавить событие</button></div>
+          <div class="row gap">\
+          <input type="number" id="cevD" min="1" value="${t.d}" style="width:4.5rem" data-tip="День" aria-label="День"><select id="cevM">${opt(
+            CAL.months.map(m => m[0]),
+            t.m
+          )}\
+          </select>\
+          <input type="number" id="cevY" placeholder="год (пусто — каждый год)" style="width:11rem"><input id="cevT" placeholder="Что произойдет">\
+          <button type="button" class="btn ghost sm" data-calevadd="1">Добавить событие</button></div>
           <h4>Луны</h4>${
             moons(t)
               .map(
                 (m, i) =>
                   HTM`<div class="row gap small"><b>${esc(m.name)}</b><span class="muted">цикл ${m.cycle} дн., сдвиг ${m.shift || 0}</span>\
-                    <button type="button" class="x" data-calmdel="${i}" title="Убрать">×</button></div>`
+                    <button type="button" class="x" data-calmdel="${i}" data-tip="Убрать" aria-label="Убрать">×</button></div>`
               )
               .join('') ||
             '<p class="muted small">Лун пока нет. Добавь луну: название и сколько дней длится ее цикл. «Сдвиг» подгоняет фазу под сегодняшний день.</p>'
-          }<div class="row gap"><button type="button" class="btn ghost sm" data-calmadd="1">${icon('plus')}Добавить луну</button></div>\
+          }\
           
           \
           <h4>Времена года</h4>${
@@ -285,14 +292,24 @@ const Campaign = (() => {
                 (s, i) =>
                   HTM`<div class="row gap small"><b>${esc(s.name)}</b><span class="muted">с месяца «${esc((CAL.months[s.from] || [''])[0])}», восход ${s.rise}:00, закат ${s.set}\
                     :00</span>\
-                    <button type="button" class="x" data-calsdel="${i}" title="Убрать">×</button></div>`
+                    <button type="button" class="x" data-calsdel="${i}" data-tip="Убрать" aria-label="Убрать">×</button></div>`
               )
               .join('') ||
             '<p class="muted small">Времен года пока нет. Добавь: название, месяц начала, час восхода и заката — тогда календарь покажет, день сейчас или ночь.</p>'
           }\
           
           \
-          <div class="row gap"><button type="button" class="btn ghost sm" data-calsadd="1">${icon('plus')}Добавить время года</button></div></details>`;
+          <div class="row gap">\
+          <input id="csN" placeholder="Название времени года"><select id="csM">${CAL.months
+            .map((m, i) => `<option value="${i}">${esc(m[0])}</option>`)
+            .join('')}</select>\
+          <input type="number" id="csR" min="0" max="23" value="6" style="width:5rem" data-tip="Час восхода" aria-label="Час восхода"><input type="number" id="csS" min="0" max="23" value="20" \
+          style="width:5rem" data-tip="Час заката" aria-label="Час заката">\
+          <button type="button" class="btn ghost sm" data-calsadd="1">Добавить</button></div>
+          <div class="row gap">\
+          <input id="cmN" placeholder="Название луны"><input type="number" id="cmC" min="1" value="28" style="width:5rem" data-tip="Цикл, дней" aria-label="Цикл, дней">\
+          <input type="number" id="cmS" value="0" style="width:5rem" data-tip="Сдвиг, дней" aria-label="Сдвиг, дней"><button type="button" class="btn ghost sm" data-calmadd="1">Добавить луну</button>\
+          </div></details>`;
       })()}\
       
       \
@@ -358,11 +375,13 @@ const Campaign = (() => {
     const shown = all.slice(pageIx * per, pageIx * per + per);
     const entry = (n, i) =>
       HTM`<article class="jpage" data-jid="${n.id}"><div class="jp-num">${pageIx * per + i + 1}</div>
-      <div class="jq-row${isQ(n) ? ' q ' + (n.status || 'active') : ''}"><select data-j="kind" title="Вид записи">${Object.entries(QK)
+      <div class="jq-row${isQ(n) ? ' q ' + (n.status || 'active') : ''}"><select data-j="kind" data-tip="Вид записи" aria-label="Вид записи">${Object.entries(
+        QK
+      )
         .map(([k, v]) => `<option value="${k}"${(n.kind || 'note') === k ? ' selected' : ''}>${v}</option>`)
         .join('')}</select>${
         isQ(n)
-          ? `<select data-j="status" title="Статус квеста">${Object.entries(QS)
+          ? `<select data-j="status" data-tip="Статус квеста" aria-label="Статус квеста">${Object.entries(QS)
               .map(([k, v]) => `<option value="${k}"${(n.status || 'active') === k ? ' selected' : ''}>${v}</option>`)
               .join('')}</select>`
           : ''
@@ -373,14 +392,14 @@ const Campaign = (() => {
           : ''
       }
       <div class="jp-meta">\
-        ${icon('journal')}<input class="jsd" data-j="game" value="${esc(n.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input \
-        class="jsd jdd muted" data-j="date" value="${esc(n.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button \
-        type="button" class="x" data-jstamp="${n.id}" title="Поставить текущую дату кампании">⌚</button>\
-        <button type="button" class="x" data-jdel="${n.id}" title="Удалить запись">×</button></div>
+        ${icon('journal')}<input class="jsd" data-j="game" value="${esc(n.game || '')}" placeholder="Дата в игре" data-tip="Дата в игре — можно исправить вручную" aria-label="Дата в игре — можно исправить вручную"><input \
+        class="jsd jdd muted" data-j="date" value="${esc(n.date || '')}" placeholder="Дата за столом" data-tip="Дата за столом — можно исправить вручную" aria-label="Дата за столом — можно исправить вручную"><button \
+        type="button" class="x" data-jstamp="${n.id}" data-tip="Поставить текущую дату кампании" aria-label="Поставить текущую дату кампании">⌚</button>\
+        <button type="button" class="x" data-jdel="${n.id}" data-tip="Удалить запись" aria-label="Удалить запись">×</button></div>
       ${jEd(n, 'data-j="text"', 'Что случилось…', 'journal_' + n.id)}${(n.steps || [])
         .map(
           x =>
-            `<div class="jstep" data-jsid="${x.id}"><div class="jp-meta"><input class="jsd" data-js="game" value="${esc(x.game || '')}" placeholder="Дата в игре" title="Дата в игре — можно исправить вручную"><input class="jsd jdd muted" data-js="date" value="${esc(x.date || '')}" placeholder="Дата за столом" title="Дата за столом — можно исправить вручную"><button type="button" class="x" data-jsstamp="${x.id}" title="Поставить текущую дату кампании">⌚</button><button type="button" class="x" data-jsdel="${x.id}" title="Удалить эту точку">×</button></div>${jEd(x, 'data-js="text"', 'Что случилось дальше…')}</div>`
+            `<div class="jstep" data-jsid="${x.id}"><div class="jp-meta"><input class="jsd" data-js="game" value="${esc(x.game || '')}" placeholder="Дата в игре" data-tip="Дата в игре — можно исправить вручную" aria-label="Дата в игре — можно исправить вручную"><input class="jsd jdd muted" data-js="date" value="${esc(x.date || '')}" placeholder="Дата за столом" data-tip="Дата за столом — можно исправить вручную" aria-label="Дата за столом — можно исправить вручную"><button type="button" class="x" data-jsstamp="${x.id}" data-tip="Поставить текущую дату кампании" aria-label="Поставить текущую дату кампании">⌚</button><button type="button" class="x" data-jsdel="${x.id}" data-tip="Удалить эту точку" aria-label="Удалить эту точку">×</button></div>${jEd(x, 'data-js="text"', 'Что случилось дальше…')}</div>`
         )
         .join('')}<button type="button" class="btn ghost sm jstep-add" data-jsadd="${n.id}">${icon('plus')}Дописать (новая дата)</button>\
         </article>`;
@@ -388,7 +407,7 @@ const Campaign = (() => {
       b => `<button type="button" class="stab${b === book ? ' on' : ''}" data-jbook="${esc(b)}">${esc(b)}</button>`
     ).join('')}\
       <button \
-      type="button" class="stab add" data-jbookadd="1" title="Новый журнал">+</button>\
+      type="button" class="stab add" data-jbookadd="1" data-tip="Новый журнал" aria-label="Новый журнал">+</button>\
       </nav></div>
       <div class="jtools"><input class="jq" id="jq" placeholder="Поиск по записям" value="${esc(q)}">\
       <button type="button" class="btn sm" data-jadd="1">${icon('plus')}Новая запись</button><button type="button" class="btn ghost sm" data-jadd="main">+ основной квест</button><button type="button" class="btn ghost sm" data-jadd="side">+ побочный квест</button>${
@@ -439,36 +458,18 @@ const Campaign = (() => {
       } else skip(Number(v), '');
       return true;
     }
-    // поля добавления — в окне, на листе только кнопки (решение автора 14.12.2026)
     if (b.dataset.calevadd) {
-      const t = cal();
-      askForm(
-        'Новое событие',
-        [
-          {
-            k: 'text',
-            label: 'Что произойдет',
-            ph: 'Например, ярмарка в столице',
-            req: true,
-            maxlength: 120,
-            reqMsg: 'Впиши, что произойдет.',
-          },
-          { k: 'd', label: 'День', type: 'number', value: t.d, min: 1, int: true, req: true, reqMsg: 'Впиши день месяца.' },
-          { k: 'm', label: 'Месяц', type: 'select', value: t.m, opts: CAL.months.map((m, i) => [i, m[0]]) },
-          { k: 'y', label: 'Год', type: 'number', int: true, hint: 'Пусто — событие повторяется каждый год.' },
-        ],
-        {
-          check: v => {
-            const dm = (CAL.months[Number(v.m)] || [])[1];
-            return dm && v.d > dm ? { d: `В этом месяце ${dm} дн.` } : {};
-          },
-        }
-      ).then(v => {
-        if (!v) return;
-        (t.events = t.events || []).push({ d: v.d, m: Number(v.m) || 0, y: v.y || 0, text: v.text });
-        touched();
-        save(true);
+      const t = cal(),
+        txt = ($('#cevT').value || '').trim();
+      if (!txt) return true;
+      (t.events = t.events || []).push({
+        d: Math.max(1, Number($('#cevD').value) || 1),
+        m: Number($('#cevM').value) || 0,
+        y: Number($('#cevY').value) || 0,
+        text: txt,
       });
+      touched();
+      save(true);
       return true;
     }
     if (b.dataset.calevdel !== undefined) {
@@ -478,39 +479,17 @@ const Campaign = (() => {
       return true;
     }
     if (b.dataset.calsadd) {
-      const t = cal();
-      askForm('Новое время года', [
-        { k: 'name', label: 'Название', ph: 'Например, Лето', req: true, maxlength: 40, reqMsg: 'Впиши название времени года.' },
-        { k: 'from', label: 'С какого месяца', type: 'select', value: 0, opts: CAL.months.map((m, i) => [i, m[0]]) },
-        {
-          k: 'rise',
-          label: 'Час восхода',
-          type: 'number',
-          value: 6,
-          min: 0,
-          max: 23,
-          int: true,
-          req: true,
-          reqMsg: 'Впиши час от 0 до 23.',
-        },
-        {
-          k: 'set',
-          label: 'Час заката',
-          type: 'number',
-          value: 20,
-          min: 0,
-          max: 23,
-          int: true,
-          req: true,
-          reqMsg: 'Впиши час от 0 до 23.',
-          hint: 'По восходу и закату календарь покажет, день сейчас или ночь.',
-        },
-      ]).then(v => {
-        if (!v) return;
-        (t.seasons = t.seasons || []).push({ name: v.name, from: Number(v.from) || 0, rise: v.rise, set: v.set });
-        touched();
-        save(true);
+      const t = cal(),
+        n = ($('#csN').value || '').trim();
+      if (!n) return true;
+      (t.seasons = t.seasons || []).push({
+        name: n,
+        from: Number($('#csM').value) || 0,
+        rise: Math.max(0, Math.min(23, Number($('#csR').value) || 0)),
+        set: Math.max(0, Math.min(23, Number($('#csS').value) || 0)),
       });
+      touched();
+      save(true);
       return true;
     }
     if (b.dataset.calsdel !== undefined) {
@@ -520,27 +499,12 @@ const Campaign = (() => {
       return true;
     }
     if (b.dataset.calmadd) {
-      const t = cal();
-      askForm('Новая луна', [
-        { k: 'name', label: 'Название', ph: 'Например, Массер', req: true, maxlength: 40, reqMsg: 'Впиши название луны.' },
-        {
-          k: 'cycle',
-          label: 'Цикл, дней',
-          type: 'number',
-          value: 28,
-          min: 1,
-          int: true,
-          req: true,
-          reqMsg: 'Впиши, сколько дней длится цикл.',
-          hint: 'Сколько дней проходит от полнолуния до полнолуния.',
-        },
-        { k: 'shift', label: 'Сдвиг, дней', type: 'number', value: 0, int: true, hint: 'Подгоняет фазу под сегодняшний день.' },
-      ]).then(v => {
-        if (!v) return;
-        (t.moons = ownMoons(t)).push({ name: v.name, cycle: v.cycle, shift: v.shift || 0 });
-        touched();
-        save(true);
-      });
+      const t = cal(),
+        n = ($('#cmN').value || '').trim();
+      if (!n) return true;
+      (t.moons = ownMoons(t)).push({ name: n, cycle: Math.max(1, Number($('#cmC').value) || 28), shift: Number($('#cmS').value) || 0 });
+      touched();
+      save(true);
       return true;
     }
     if (b.dataset.calmdel !== undefined) {

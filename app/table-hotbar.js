@@ -246,12 +246,12 @@ const ICO = s =>
 function html() {
   const cells = KEYS.map((k, i) => {
     const s = slotOf(i);
-    return HTM`<button type="button" class="hot-s${s ? ' on' : ''}" data-hslot="${i}" title="${esc(s ? s.name + ' (' + k + '). Правый щелчок — изменить' : 'Ячейка ' + k + ': перетащите бросок с листа или правый щелчок — макрос')}">\
+    return HTM`<button type="button" class="hot-s${s ? ' on' : ''}" data-hslot="${i}" data-tip="${esc(s ? s.name + ' (' + k + '). Правый щелчок — изменить' : 'Ячейка ' + k + ': перетащите бросок с листа или правый щелчок — макрос')}">\
       <kbd>${k}</kbd>${s ? icon(ICO(s)) : ''}<span>${esc(s ? s.name : '')}</span></button>`;
   }).join('');
-  return HTM`<button type="button" class="hot-bsk" data-thbsk="1" title="Модификаторы к следующему броску">${esc(($('#bskBtn') || {}).textContent || '±0')}</button>\
+  return HTM`<button type="button" class="hot-bsk" data-thbsk="1" data-tip="Модификаторы к следующему броску">${esc(($('#bskBtn') || {}).textContent || '±0')}</button>\
     <div class="hot-cells">${cells}</div>\
-    <div class="hot-set"><button type="button" class="x" data-hset="-1" title="Предыдущий набор (колесо мыши, Shift+цифра — набор по номеру)" aria-label="Предыдущий набор">${icon('u-chevron-up')}</button><b title="Набор ячеек (Shift+цифра)">${H.set + 1}</b><button type="button" class="x" data-hset="1" title="Следующий набор (колесо мыши, Shift+цифра — набор по номеру)" aria-label="Следующий набор">${icon('u-chevron-down')}</button></div>`;
+    <div class="hot-set"><button type="button" class="x" data-hset="-1" data-tip="Предыдущий набор (колесо мыши, Shift+цифра — набор по номеру)" aria-label="Предыдущий набор">${icon('u-chevron-up')}</button><b data-tip="Набор ячеек (Shift+цифра)">${H.set + 1}</b><button type="button" class="x" data-hset="1" data-tip="Следующий набор (колесо мыши, Shift+цифра — набор по номеру)" aria-label="Следующий набор">${icon('u-chevron-down')}</button></div>`;
 }
 let host = null;
 function paint() {

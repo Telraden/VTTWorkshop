@@ -93,8 +93,8 @@ const Texts = (() => {
       <aside class="tx-side"><h3>Разделы</h3><ul class="tx-list">${C.texts
         .map(
           (x, i) =>
-            HTM`<li data-ti="${i}"><span class="tx-grip" data-grip="${i}" title="Перетащить раздел" aria-hidden="true">⠿</span><button type="button" class="tx-sec${x.id === cur ? ' on' : ''}" data-sec="${x.id}" title="Alt+↑ / Alt+↓ — переставить, Ctrl+Z — отменить перестановку" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(x.title)}</button>\
-              <span class="tx-ord"><button type="button" data-up="${i}" title="Выше">↑</button><button type="button" data-down="${i}" title="Ниже">↓</button>\
+            HTM`<li data-ti="${i}"><span class="tx-grip" data-grip="${i}" data-tip="Перетащить раздел" aria-label="Перетащить раздел" aria-hidden="true">⠿</span><button type="button" class="tx-sec${x.id === cur ? ' on' : ''}" data-sec="${x.id}" data-tip="Alt+↑ / Alt+↓ — переставить, Ctrl+Z — отменить перестановку" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${esc(x.title)}</button>\
+              <span class="tx-ord"><button type="button" data-up="${i}" data-tip="Выше" aria-label="Выше">↑</button><button type="button" data-down="${i}" data-tip="Ниже" aria-label="Ниже">↓</button>\
               </span></li>`
         )
         .join('')}\
@@ -108,7 +108,7 @@ const Texts = (() => {
             .map(
               f =>
                 HTM`<li data-fid="${f.id}"><b>${esc(f.title)}</b><small>${esc(Checks.plain(f.html).slice(0, 90))}</small><span class="row">\
-                  <button type="button" data-fins="${f.id}">Вставить</button><button type="button" data-fdel="${f.id}" title="Удалить">×</button>\
+                  <button type="button" data-fins="${f.id}">Вставить</button><button type="button" data-fdel="${f.id}" data-tip="Удалить" aria-label="Удалить">×</button>\
                   </span></li>`
             )
             .join('') || '<li class="muted">Выдели текст и нажми «Сохранить фрагмент» — его можно будет вставлять в другие тексты.</li>'
@@ -119,8 +119,8 @@ const Texts = (() => {
         <div class="tx-head"><input class="tx-title" data-title value="${esc(t.title)}">\
       <button type="button" class="btn ghost" data-act="delsec">Удалить раздел</button></div>
         <div class="tx-tools rx-bar">${RichEdit.full({ h: 'h3', quote: 1, clear: 1, keys: ['ol', 'chk', 'table', 'tog', 'call', 'hr'] })}<span class="sp">\
-      </span><button type="button" data-act="hist" title="Прежние версии раздела: посмотреть и вернуть">Версии${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
-      <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check" title="Проверить текст раздела: двойные пробелы, дефис вместо тире, латиница в русских словах, повторы слов и предложений, слова-паразиты, годы и возрасты">Проверить</button>\
+      </span><button type="button" data-act="hist">Версии${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
+      <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check" data-tip="Проверить текст раздела: двойные пробелы, дефис вместо тире, латиница в русских словах, повторы слов и предложений, слова-паразиты, годы и возрасты">Проверить</button>\
       </div>
         <div class="tx-ed rx" data-rx="" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
         <div class="tx-stat muted">\

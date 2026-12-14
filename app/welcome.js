@@ -188,7 +188,7 @@ async function newsCard() {
   el.className = 'wn-card';
   el.setAttribute('aria-label', 'Что нового');
   el.innerHTML =
-    `<button type="button" class="x wn-x" data-wn="x" title="Закрыть" aria-label="Закрыть">×</button>${newsHtml(ver, L.slice(0, 4))}` +
+    `<button type="button" class="x wn-x" data-wn="x" data-tip="Закрыть" aria-label="Закрыть">×</button>${newsHtml(ver, L.slice(0, 4))}` +
     `<div class="row gap"><button type="button" class="btn ghost sm" data-wn="all">Весь список и прошлые версии</button><button type="button" class="btn sm" data-wn="x">Понятно</button></div>`;
   document.body.appendChild(el);
   el.onclick = e => {

@@ -150,7 +150,7 @@ function html(S, D) {
   const stage = j =>
     j.stage === 'setup'
       ? `<td class="small"><progress max="${j.setup}" value="${j.days}"></progress> подготовка ${C.dayTxt(j.days)} из ${C.dayTxt(j.setup)}</td>\
-<td><button type="button" class="btn sm" data-p2day="${j.id}">${j.days >= j.setup ? 'Проверка Ремесла' : 'День подготовки'}</button><button type="button" class="x" data-p2del="${j.id}" title="Бросить работу: материалы спасаются">×</button></td>`
+<td><button type="button" class="btn sm" data-p2day="${j.id}">${j.days >= j.setup ? 'Проверка Ремесла' : 'День подготовки'}</button><button type="button" class="x" data-p2del="${j.id}" data-tip="Бросить работу: материалы спасаются" aria-label="Бросить работу: материалы спасаются">×</button></td>`
       : `<td class="small">${DEG[j.deg]} · остаток ${C.coinTxt(j.rem)} · за день −${C.coinTxt(j.per)} · дней ${j.days - j.setup}</td>\
 <td><button type="button" class="btn sm" data-p2day="${j.id}">День работы</button><button type="button" class="btn ghost sm" data-p2fin="${j.id}">Доплатить ${C.coinTxt(j.rem)}</button></td>`;
   return HTM`<details class="craft p2c" data-p2sec="1"${B.open === false ? '' : ' open'}><summary>Ремесло</summary>
@@ -167,7 +167,7 @@ function html(S, D) {
       )
       .join('')}</select></label>${
       e && batchMax(e) > 1
-        ? `<label class="f sm" title="Расходуемые — партией до 4 за одну проверку">Партия<input type="number" min="1" max="4" step="1" data-p2n="1" value="${p.n}" style="width:4rem"></label>`
+        ? `<label class="f sm" data-tip="Расходуемые — партией до 4 за одну проверку">Партия<input type="number" min="1" max="4" step="1" data-p2n="1" value="${p.n}" style="width:4rem"></label>`
         : ''
     }</div>
     ${

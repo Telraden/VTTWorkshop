@@ -223,7 +223,7 @@ function tableUi() {
   if (!tadd) {
     tadd = document.createElement('div');
     tadd.className = 'rx-tadd';
-    tadd.innerHTML = `<button type="button" class="rx-ta-c" data-rxt="col" title="Добавить столбец справа" aria-label="Добавить столбец справа">+</button><button type="button" class="rx-ta-r" data-rxt="row" title="Добавить строку ниже" aria-label="Добавить строку ниже">+</button>`;
+    tadd.innerHTML = `<button type="button" class="rx-ta-c" data-rxt="col" data-tip="Добавить столбец справа" aria-label="Добавить столбец справа">+</button><button type="button" class="rx-ta-r" data-rxt="row" data-tip="Добавить строку ниже" aria-label="Добавить строку ниже">+</button>`;
     tadd.addEventListener('mousedown', e => e.preventDefault());
     tadd.addEventListener('click', e => {
       const b = e.target.closest('[data-rxt]');
@@ -973,7 +973,7 @@ const BAR = [
 ];
 const btns = (keys = BAR.map(b => b[0])) =>
   BAR.filter(b => keys.includes(b[0]))
-    .map(([k, l, t]) => `<button type="button" class="btn ghost sm" data-rxc="${k}" title="${esc(t)}">${l}</button>`)
+    .map(([k, l, t]) => `<button type="button" class="btn ghost sm" data-rxc="${k}" data-tip="${esc(t)}">${l}</button>`)
     .join('');
 // полная панель для редактора без своей (окно записи, итоги, журнал)
 const FULL = [
@@ -984,7 +984,7 @@ const FULL = [
 ];
 // o.h — уровень заголовка (h2 или h3), o.quote, o.img, o.link, o.sec, o.clear — дополнительные кнопки, o.keys — кнопки блоков
 const full = (o = {}) => {
-  const B = (k, l, t) => `<button type="button" class="btn ghost sm" data-rxc="${k}" title="${esc(t)}">${l}</button>`;
+  const B = (k, l, t) => `<button type="button" class="btn ghost sm" data-rxc="${k}" data-tip="${esc(t)}">${l}</button>`;
   return [
     ...FULL.map(([k, l, t]) => (k === 'h2' && o.h ? B(o.h, l, t.replace('## ', o.h === 'h3' ? '### ' : '## ')) : B(k, l, t))),
     o.quote ? B('quote', 'Цитата', 'Цитата: абзац с отступом') : '',

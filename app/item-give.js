@@ -7,7 +7,7 @@ import { Chars } from './data-io.js';
 // количеству и цене (движок получателя `addItem`). Сначала пишется получатель, потом отправитель: при сбое вещь не пропадет.
 // VTT Workshop © Sardor Isakhodjaev
 const btn = i =>
-  `<button type="button" class="ib" data-itgive="${i}" title="Передать другому персонажу" aria-label="Передать">${icon('u-party')}</button>`;
+  `<button type="button" class="ib" data-itgive="${i}" data-tip="Передать другому персонажу" aria-label="Передать">${icon('u-party')}</button>`;
 async function open(i) {
   const st = G$.state,
     ch = st && st.char;

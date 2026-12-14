@@ -94,7 +94,7 @@ function open(anchor, html, opt = {}) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', opt.title || 'Окно');
   if (opt.id) el.dataset.pop = opt.id;
-  el.innerHTML = `<div class="tb-pop-h"><b>${esc(opt.title || '')}</b><button type="button" class="x" data-popx="1" title="Закрыть (Esc)" aria-label="Закрыть">×</button></div><div class="tb-pop-b">${html}</div>`;
+  el.innerHTML = `<div class="tb-pop-h"><b>${esc(opt.title || '')}</b><button type="button" class="x" data-popx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">×</button></div><div class="tb-pop-b">${html}</div>`;
   document.body.appendChild(el);
   cur = { el, anchor, opt, rect: r0 };
   el.addEventListener('click', e => e.target.closest('[data-popx]') && close());

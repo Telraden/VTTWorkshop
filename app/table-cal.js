@@ -178,7 +178,7 @@ function makeTableCal(T) {
       evs = t.events || [];
     const head = fest(K, vm)
       ? ''
-      : K.week.map(w => `<span class="tcal-wd" title="${esc(w)}">${esc(w.length > 3 ? w.slice(0, 2) : w)}</span>`).join('');
+      : K.week.map(w => `<span class="tcal-wd" data-tip="${esc(w)}">${esc(w.length > 3 ? w.slice(0, 2) : w)}</span>`).join('');
     let cells = '';
     for (let i = 0; i < (fest(K, vm) ? 0 : first); i++) cells += '<span class="tcal-c tcal-e"></span>';
     for (let d = 1; d <= n; d++) {
@@ -194,11 +194,11 @@ function makeTableCal(T) {
           full.length ? 'Полнолуние: ' + full.join(', ') : '',
           nw.length ? 'Новолуние: ' + nw.join(', ') : '',
         ].filter(Boolean);
-      cells += `<button type="button" class="tcal-c${today ? ' now' : ''}${E.length ? ' ev' : ''}${sel ? ' sel' : ''}" data-tcalday="${d}" title="${esc(tip.join('\n'))}"${GM() ? '' : ' tabindex="-1"'}><b>${d}</b>${
+      cells += `<button type="button" class="tcal-c${today ? ' now' : ''}${E.length ? ' ev' : ''}${sel ? ' sel' : ''}" data-tcalday="${d}" data-tip="${esc(tip.join('\n'))}"${GM() ? '' : ' tabindex="-1"'}><b>${d}</b>${
         full.length ? moonSvg(4, 10) : nw.length ? moonSvg(0, 10) : ''
       }${E.length ? '<i class="tcal-dot"></i>' : ''}</button>`;
     }
-    return `<div class="tcal-nav"><button type="button" class="x" data-tcalm="-1" title="Предыдущий месяц" aria-label="Предыдущий месяц">${icon('u-chevron-left')}</button><b>${esc(K.months[vm][0])} · ${K.era ? esc(K.era) + ' ' : ''}${vy}</b><button type="button" class="x" data-tcalm="1" title="Следующий месяц" aria-label="Следующий месяц">${icon('u-chevron-right')}</button>${
+    return `<div class="tcal-nav"><button type="button" class="x" data-tcalm="-1" data-tip="Предыдущий месяц" aria-label="Предыдущий месяц">${icon('u-chevron-left')}</button><b>${esc(K.months[vm][0])} · ${K.era ? esc(K.era) + ' ' : ''}${vy}</b><button type="button" class="x" data-tcalm="1" data-tip="Следующий месяц" aria-label="Следующий месяц">${icon('u-chevron-right')}</button>${
       vy !== t.y || vm !== t.m ? '<button type="button" class="btn ghost sm" data-tcalm="0">Сегодня</button>' : ''
     }</div><div class="tcal-g" style="--n:${fest(K, vm) ? 1 : L}">${head}${cells}</div>`;
   }
@@ -211,7 +211,7 @@ function makeTableCal(T) {
       L = (t.events || []).map((ev, i) => ({ ev, i })).filter(x => evOn(K, [x.ev], vy, vm, d).length);
     return HTM`<div class="tcal-day"><h4>${d} ${esc(K.months[vm][0])} ${vy}</h4>${L.map(
       ({ ev, i }) =>
-        HTM`<div class="tcal-evr"><input data-tcalevt="${i}" value="${esc(ev.text)}" aria-label="Событие"><label class="chk small" title="Повторяется каждый год"><input type="checkbox" data-tcalevy="${i}"${ev.y ? '' : ' checked'}><span>Каждый год</span></label><label class="chk small"><input type="checkbox" data-tcalevh="${i}"${ev.hid ? ' checked' : ''}><span>Скрыто от игроков</span></label><button type="button" class="x" data-tcalevdel="${i}" title="Убрать событие" aria-label="Убрать событие">${icon('delete')}</button></div>`
+        HTM`<div class="tcal-evr"><input data-tcalevt="${i}" value="${esc(ev.text)}" aria-label="Событие"><label class="chk small"><input type="checkbox" data-tcalevy="${i}"${ev.y ? '' : ' checked'}><span>Каждый год</span></label><label class="chk small"><input type="checkbox" data-tcalevh="${i}"${ev.hid ? ' checked' : ''}><span>Скрыто от игроков</span></label><button type="button" class="x" data-tcalevdel="${i}" data-tip="Убрать событие" aria-label="Убрать событие">${icon('delete')}</button></div>`
     ).join(
       ''
     )}<div class="tcal-evr"><input data-tcalnew="1" placeholder="Новое событие в этот день" aria-label="Новое событие"><label class="chk small"><input type="checkbox" data-tcalnewy="1"><span>Каждый год</span></label><label class="chk small"><input type="checkbox" data-tcalnewh="1"><span>Скрыто от игроков</span></label><button type="button" class="btn ghost sm" data-tcalevadd="1">Добавить</button></div></div>`;
@@ -237,12 +237,12 @@ function makeTableCal(T) {
       M.length
         ? `<div class="tcal-moons">${M.map(m => {
             const ix = phaseIx(K, t, m);
-            return `<span class="tcal-mn" title="${esc(m.name)}: ${PH[ix]} (цикл ${m.cycle} дн.)">${moonSvg(ix)}<b>${esc(m.name)}</b> ${PH[ix]}</span>`;
+            return `<span class="tcal-mn" data-tip="${esc(m.name)}: ${PH[ix]} (цикл ${m.cycle} дн.)">${moonSvg(ix)}<b>${esc(m.name)}</b> ${PH[ix]}</span>`;
           }).join('')}</div>`
         : ''
     }${
       GM()
-        ? `<div class="tcal-skip">${SKIPS.map(([h, n]) => `<button type="button" class="btn ghost sm" data-tcalskip="${h}">${n}</button>`).join('')}<span class="tcal-cus"><button type="button" class="btn ghost sm" data-tcalask="1" title="Свое время: число и единица рядом">Другое…</button><select data-tcalu="1" aria-label="Единица времени"><option value="1">мин</option><option value="60" selected>ч</option><option value="1440">дн.</option></select></span></div>`
+        ? `<div class="tcal-skip">${SKIPS.map(([h, n]) => `<button type="button" class="btn ghost sm" data-tcalskip="${h}">${n}</button>`).join('')}<span class="tcal-cus"><button type="button" class="btn ghost sm" data-tcalask="1">Другое…</button><select data-tcalu="1" aria-label="Единица времени"><option value="1">мин</option><option value="60" selected>ч</option><option value="1440">дн.</option></select></span></div>`
         : ''
     }${grid(K, t)}${dayBox(K, t)}<h4>Ближайшие события</h4>${
       E.length
@@ -427,7 +427,7 @@ function makeTableCal(T) {
       el.style.left = Math.max(8, Math.min(innerWidth - w - 8, M.x ?? 96)) + 'px';
       el.style.top = Math.max(8, Math.min(innerHeight - h - 8, M.y ?? 90)) + 'px';
       el.innerHTML = HTM`<header class="tcal-h">${icon('u-calendar')}<b class="tcal-nm">Календарь</b><span class="sp"></span>\
-        <button type="button" class="x" data-tcalx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
+        <button type="button" class="x" data-tcalx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <div class="tcal-b"></div><footer class="tcal-f row gap"></footer>`;
       document.body.appendChild(el);
       W = { el, vy: null, vm: null, day: 0 };

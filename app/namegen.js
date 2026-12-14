@@ -145,10 +145,10 @@ document.addEventListener(
 async function open() {
   await load();
   const row = s =>
-    `<section class="ng-s" data-ngs="${s.id}"><div class="row gap wrap"><label class="chk" title="Этим стилем пользуется кнопка у полей имени"><input type="radio" name="ngcur" data-ngcur="${s.id}"${
+    `<section class="ng-s" data-ngs="${s.id}"><div class="row gap wrap"><label class="chk"><input type="radio" name="ngcur" data-ngcur="${s.id}"${
       N.style === s.id ? ' checked' : ''
     }><span>основной</span></label><label class="f grow">Название стиля<input data-ngf="name" value="${esc(s.name)}"></label>` +
-    `<button type="button" class="x" data-ngx="${s.id}" title="Удалить стиль" aria-label="Удалить стиль">×</button></div>` +
+    `<button type="button" class="x" data-ngx="${s.id}" data-tip="Удалить стиль" aria-label="Удалить стиль">×</button></div>` +
     `<div class="grid3"><label class="f">Начала<textarea rows="2" data-ngf="a">${esc(s.a)}</textarea></label>` +
     `<label class="f">Середины (не всегда)<textarea rows="2" data-ngf="b">${esc(s.b)}</textarea></label>` +
     `<label class="f">Концы<textarea rows="2" data-ngf="c">${esc(s.c)}</textarea></label></div>` +
@@ -156,7 +156,7 @@ async function open() {
   const sample = id => Array.from({ length: 5 }, () => make(id)).join(', ');
   const libRow = () => {
     const G = (LIB && LIB.groups) || {};
-    return `<section class="ng-s"><div class="row gap wrap"><label class="chk" title="Этим способом пользуется кнопка у полей имени"><input type="radio" name="ngcur" data-ngcur="lib"${
+    return `<section class="ng-s"><div class="row gap wrap"><label class="chk"><input type="radio" name="ngcur" data-ngcur="lib"${
       N.style === 'lib' ? ' checked' : ''
     }><span>основной</span></label><b>Библиотека имен — по полу и расе</b></div><p class="small muted">Группы: ${Object.values(G)
       .map(g => esc(g.name) + ' (' + ((g.m || []).length + (g.f || []).length) + ')')

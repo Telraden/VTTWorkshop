@@ -17,7 +17,7 @@ export const ICON = x => {
   const v = x && ((C && C.iconMap && C.iconMap['skill:' + x.name]) || x.icon);
   const img = v ? icoTag(icoSrc(v)) : '';
   return editing && !blank && x && x.name
-    ? `<button type="button" class="ico-pick" data-icop="skill|${esc(x.name)}" title="Сменить иконку">${img || '+'}</button>`
+    ? `<button type="button" class="ico-pick" data-icop="skill|${esc(x.name)}" data-tip="Сменить иконку">${img || '+'}</button>`
     : img;
 };
 // значок по умолчанию: если своего нет, подбирается по словам в названии, виде и эффекте (подсказки — в пакете системы, iconHints);
@@ -40,7 +40,7 @@ export const hintIcon = x => {
 export const IMG = (v, kind, id, cls = 'ico') => {
   const img = v ? `<img class="${cls}" src="${icoSrc(v)}" alt="">` : '';
   return editing && !blank && kind
-    ? `<button type="button" class="ico-pick" data-icop="${kind}|${id}" title="Сменить иконку">${img || '+'}</button>`
+    ? `<button type="button" class="ico-pick" data-icop="${kind}|${id}" data-tip="Сменить иконку">${img || '+'}</button>`
     : img;
 };
 export const CATS = ['Оружие', 'Доспехи', 'Одежда', 'Инструменты', 'Зелья и свитки', 'Прочее'];
@@ -110,7 +110,7 @@ export const P = {
             .map(
               (f, i) =>
                 HTM`<div class="fact"><input class="ed-in ed-k" data-edfk="${i}" value="${esc(f.k)}"><input class="ed-in" data-edfv="${i}" value="${esc(f.v || '')}">\
-                  <button type="button" class="x" data-edfdel="${i}" title="Убрать поле">×</button></div>`
+                  <button type="button" class="x" data-edfdel="${i}" data-tip="Убрать поле" aria-label="Убрать поле">×</button></div>`
             )
             .join('')}\
           <button \
@@ -132,8 +132,8 @@ export const P = {
           </div>`
         : HTM`<div class="aspect"><div class="k">${esc(a.slot)}</div><div class="v">${esc(a.name || '—')}${a.note ? `<span class="n">${esc(a.note)}</span>` : ''}</div>${
             a.name
-              ? HTM`<div class="asp-act"><button type="button" class="btn ghost sm" data-ainv="${i}" title="Потратить жетон: +2 к последнему броску или переброс">Призвать</button>\
-                <button type="button" class="btn ghost sm" data-acomp="${i}" title="Аспект создал осложнение: получить жетон">Навязать +1</button>\
+              ? HTM`<div class="asp-act"><button type="button" class="btn ghost sm" data-ainv="${i}" data-tip="Потратить жетон: +2 к последнему броску или переброс">Призвать</button>\
+                <button type="button" class="btn ghost sm" data-acomp="${i}">Навязать +1</button>\
                 </div>`
               : ''
           }\
@@ -217,7 +217,7 @@ export const P = {
         v
           ? HTM`<div class="cons-act"><label class="chk"><input type="checkbox" data-heal="${q.id}"${heal ? ' checked' : ''}>\
             <span>Лечится</span></label>
-        <select data-healsk="${q.id}" title="Чем лечить">${S.skills
+        <select data-healsk="${q.id}" data-tip="Чем лечить" aria-label="Чем лечить">${S.skills
           .map(s => `<option${s.name === ((D.consSkill || {})[q.id] || 'Восстановление') ? ' selected' : ''}>${esc(s.name)}</option>`)
           .join('')}\
             </select>
@@ -226,7 +226,7 @@ export const P = {
             <input type="checkbox" data-healself="${q.id}"${(D.consSelf || {})[q.id] ? ' checked' : ''}><span>на себя</span>\
             </label>
         <button type="button" class="btn ghost sm" data-healroll="${q.id}">Бросок лечения</button>\
-            <button type="button" class="x" data-consclear="${q.id}" title="Снять последствие">×</button>\
+            <button type="button" class="x" data-consclear="${q.id}" data-tip="Снять последствие" aria-label="Снять последствие">×</button>\
             </div>`
           : ''
       }\
@@ -457,7 +457,7 @@ export const B = {
             .map(
               n =>
                 HTM`<article class="jentry" data-jid="${n.id}"><header><input class="jt" data-j="title" value="${esc(n.title)}" placeholder="Заголовок">\
-                  <input class="jd" data-j="date" value="${esc(n.date)}" placeholder="Дата"><button type="button" class="x" data-jdel="${n.id}" title="Вырвать страницу">×</button>\
+                  <input class="jd" data-j="date" value="${esc(n.date)}" placeholder="Дата"><button type="button" class="x" data-jdel="${n.id}" data-tip="Вырвать страницу" aria-label="Вырвать страницу">×</button>\
                   </header>${Campaign.jEd(n, 'data-j="text"', 'Что случилось…', 'journal_' + n.id)}</article>`
             )
             .join('') || '<p class="muted">Чистые страницы.</p>'

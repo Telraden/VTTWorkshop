@@ -90,7 +90,7 @@ async function open(b) {
   const box = G$.Rules.modal(
     '<h2>Итоги сессии: черновик</h2>' +
       `<div class="row gap wrap"><label class="f">Собирать с<input type="datetime-local" data-rcf="since" value="${local(since)}"></label>` +
-      `<button type="button" class="btn ghost sm" data-rc="again" title="Собрать заново с этого времени: правки в тексте пропадут">${icon('update')}Собрать заново</button></div>` +
+      `<button type="button" class="btn ghost sm" data-rc="again" data-tip="Собрать заново с этого времени: правки в тексте пропадут">${icon('update')}Собрать заново</button></div>` +
       `<p class="muted small">${t0 ? 'Отметка — время «Начать сессию» в хронике.' : 'Идущей сессии в хронике нет: взято начало сегодняшнего дня.'} Текст можно править, сам он не сохраняется.</p>` +
       `<textarea class="rc-t" rows="16" aria-label="Черновик итогов">${esc(text)}</textarea>` +
       '<div class="row gap wrap">' +

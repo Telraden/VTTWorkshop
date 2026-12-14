@@ -560,10 +560,10 @@ function makeTravel(T) {
     if (!TS.tvList) loadList(t);
     const actSel = id =>
       R.acts && R.acts.length
-        ? HTM`<select data-tvf="act|${id}" title="Активность в пути"><option value="">без активности</option>${R.acts
+        ? HTM`<select data-tvf="act|${id}" data-tip="Активность в пути" aria-label="Активность в пути"><option value="">без активности</option>${R.acts
             .map(
               a =>
-                `<option value="${a.id}"${(v.acts || {})[id] === a.id ? ' selected' : ''} title="${esc(a.note || '')}">${esc(a.ru)}</option>`
+                `<option value="${a.id}"${(v.acts || {})[id] === a.id ? ' selected' : ''} data-tip="${esc(a.note || '')}">${esc(a.ru)}</option>`
             )
             .join('')}</select>`
         : '';
@@ -573,7 +573,7 @@ function makeTravel(T) {
         v.members
           .map(id => {
             const ch = TS.chars[id] || all.find(c => c.id === id);
-            return HTM`<li><span>${esc((ch && ch.name) || 'Персонаж')}</span>${actSel(id)}<button type="button" class="x" data-tv="rm|${id}" title="Убрать из партии">✕</button></li>`;
+            return HTM`<li><span>${esc((ch && ch.name) || 'Персонаж')}</span>${actSel(id)}<button type="button" class="x" data-tv="rm|${id}" data-tip="Убрать из партии" aria-label="Убрать из партии">✕</button></li>`;
           })
           .join('') || '<li class="muted small">Пока никого. Добавь персонажей кампании.</li>'
       }</ul>${
@@ -631,7 +631,7 @@ function makeTravel(T) {
           ? `<button type="button" class="btn sm" data-tv="end">${icon('check')}Готово</button>`
           : `<button type="button" class="btn ghost sm" data-tv="route">${icon('u-hex-path')}Проложить маршрут</button>`
       }${v.route.length ? `<button type="button" class="btn ghost sm" data-tv="clear">Очистить</button>` : ''}\
-      <label class="f small" title="Каким транспортом идут новые отрезки маршрута">Новые отрезки<select data-tvf="mode">${MODES.map(
+      <label class="f small">Новые отрезки<select data-tvf="mode">${MODES.map(
         ([k, n]) => `<option value="${k}"${(TS.tvMode || '') === k ? ' selected' : ''}>${esc(n)}</option>`
       ).join('')}</select></label></div>${legsHTML(t)}\
       <p class="muted small" data-tvleft="1">${esc(leftText(t))}</p>\
@@ -639,11 +639,11 @@ function makeTravel(T) {
         v.on
           ? `<button type="button" class="btn sm" data-tv="stop">${icon('u-pause')}Стоп</button>`
           : `<button type="button" class="btn sm" data-tv="go">${icon('u-play')}В путь</button>`
-      }<select data-tvf="rate" title="Сколько часов игры проходит за секунду">${[0.25, 0.5, 1, 2, 4, 8]
+      }<select data-tvf="rate" data-tip="Сколько часов игры проходит за секунду" aria-label="Сколько часов игры проходит за секунду">${[
+        0.25, 0.5, 1, 2, 4, 8,
+      ]
         .map(r => `<option value="${r}"${Number(v.rate || 1) === r ? ' selected' : ''}>${String(r).replace('.', ',')} ч/с</option>`)
-        .join(
-          ''
-        )}</select><button type="button" class="btn ghost sm" data-tv="camp" title="Время до утра, дневной переход заново">Привал до утра</button></div>\
+        .join('')}</select><button type="button" class="btn ghost sm" data-tv="camp">Привал до утра</button></div>\
       <p class="small" data-tvtime="1">${esc(timeText(t))}</p>\
       <p class="muted small">Чтобы вкинуть встречу, нажми «Стоп»: время встанет, токен останется на месте.</p></div></details>`;
   }

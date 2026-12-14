@@ -71,7 +71,7 @@ function about(v) {
             name: t.name,
             attrs: `data-uiload="${esc(t.id)}" title="${esc(t.name)}${t.mode ? (t.mode === 'light' ? ' (светлая тема)' : ' (темная тема)') : ''}"`,
             vars: uiCardVars(t.colors, t.mode),
-            extra: `<span class="x" data-uidel="${esc(t.id)}" title="Удалить" aria-label="Удалить тему ${esc(t.name)}">×</span>`,
+            extra: `<span class="x" data-uidel="${esc(t.id)}" data-tip="Удалить" aria-label="Удалить тему ${esc(t.name)}">×</span>`,
           })
         ).join('');
       // основные первыми: по умолчанию и АвПП, потом остальные встроенные (решение автора 14.12.2026)
@@ -96,7 +96,7 @@ function about(v) {
     <div class="colgrid">${UI_KEYS.map(
       ([k, n]) =>
         HTM`<label class="colf${cur[k] ? ' set' : ''}"><input type="color" data-uic="${k}" value="${cur[k] || vals[k] || '#000000'}">\
-          <span>${n}</span>${cur[k] ? `<button type="button" class="x" data-uicx="${k}" title="Как было">×</button>` : ''}</label>`
+          <span>${n}</span>${cur[k] ? `<button type="button" class="x" data-uicx="${k}" data-tip="Как было" aria-label="Как было">×</button>` : ''}</label>`
     ).join('')}\
     </div>
     \

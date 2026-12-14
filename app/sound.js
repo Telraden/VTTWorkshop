@@ -671,10 +671,10 @@ const Sound = (() => {
   // ползунок громкости с процентом справа (шаг 1%). data-nopct — без общей подписи ползунков (util-base.js): число одно, справа;
   // щелчок по числу — ввод числом (numEdit в util-base.js)
   const range = (sv, v, id = '', id2 = '') =>
-    `<span class="snd-r" data-numbox><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-nopct data-rngt="pct" data-sv="${sv}" data-id="${id}" data-id2="${id2}" title="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc" data-numed="pct" tabindex="0" role="button" title="Щелчок — ввести число: 45, +10 или −10">${pct(v)}%</output></span>`;
+    `<span class="snd-r" data-numbox><input type="range" min="0" max="1" step="0.01" value="${clamp(v)}" data-nopct data-rngt="pct" data-sv="${sv}" data-id="${id}" data-id2="${id2}" data-tip="${pct(v)}%" aria-label="${pct(v)}%" aria-valuetext="${pct(v)}%"><output class="snd-pc" data-numed="pct" tabindex="0" role="button" data-tip="Щелчок — ввести число: 45, +10 или −10">${pct(v)}%</output></span>`;
   // строка громкости: подпись слева, ползунок, процент — у всех одинаковой ширины
   const volRow = (name, sv, v, id = '', id2 = '', tip = '') =>
-    `<label class="snd-vol snd-line"${tip ? ` title="${esc(tip)}"` : ''}><small>${name}</small>${range(sv, v, id, id2)}</label>`;
+    `<label class="snd-vol snd-line"${tip ? ` data-tip="${esc(tip)}"` : ''}><small>${name}</small>${range(sv, v, id, id2)}</label>`;
   const fileSel = (sv, cur, id, id2 = '') =>
     `<select data-sv="${sv}" data-id="${id}" data-id2="${id2}"><option value="">— файл —</option>${S.files
       .map(f => `<option value="${f.id}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`)
@@ -736,7 +736,7 @@ const Sound = (() => {
     ['magic', 'spell-dark.mp3', 'Темная магия, тень, бездна'],
   ];
   const groupSel = (cur, id) =>
-    `<select data-sv="fxcat" data-id="${id}" title="Группа в саундпаде">${GROUPS.map(([k, n]) => `<option value="${k}"${(cur || 'misc') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    `<select data-sv="fxcat" data-id="${id}" data-tip="Группа в саундпаде" aria-label="Группа в саундпаде">${GROUPS.map(([k, n]) => `<option value="${k}"${(cur || 'misc') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
   // наборы обстановки (эмбиент) — в первой группе; в каждой группе — встроенные и свои вместе
   const pad = () =>
     HTM`<details class="snd-pad" open><summary>Саундпад</summary>${GROUPS.map(([k, n]) => {
@@ -781,7 +781,7 @@ const Sound = (() => {
         .join('')}${btn('addtr', s.id, icon('plus') + 'Дорожка')}</section>`;
   const fxRow = f =>
     HTM`<div class="snd-row"><input data-sv="fxname" data-id="${f.id}" value="${esc(f.name)}">${fileSel('fxfile', f.fid, f.id)}\
-      ${range('fxvol', f.vol ?? 1, f.id)}<select data-sv="fxkey" data-id="${f.id}" title="Клавиша"><option value="">без клавиши</option>${KEYS.map(
+      ${range('fxvol', f.vol ?? 1, f.id)}<select data-sv="fxkey" data-id="${f.id}" data-tip="Клавиша" aria-label="Клавиша"><option value="">без клавиши</option>${KEYS.map(
         k => `<option value="${k}"${f.key === k ? ' selected' : ''}>Alt+${k}</option>`
       ).join('')}\
       </select>${groupSel(f.cat, f.id)}${btn('fx', f.id, icon('u-play'))}${btn('delfx', f.id, icon('delete'))}</div>`;
@@ -813,32 +813,32 @@ const Sound = (() => {
   const listBlock = l => {
     const on = mus.lid === l.id && mus.a;
     return HTM`<section class="snd-set snd-list${on ? ' on' : ''}" data-lrow="${esc(l.name)}"${lfind && !l.name.toLowerCase().includes(lfind) ? ' hidden' : ''}>\
-      <div class="snd-row"><button type="button" class="x" data-sk="lfold" data-id="${l.id}" title="${l.fold ? 'Развернуть' : 'Свернуть'}">${icon(l.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>\
+      <div class="snd-row"><button type="button" class="x" data-sk="lfold" data-id="${l.id}" data-tip="${l.fold ? 'Развернуть' : 'Свернуть'}" aria-label="${l.fold ? 'Развернуть' : 'Свернуть'}">${icon(l.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>\
       <input data-sv="lname" data-id="${l.id}" value="${esc(l.name)}" aria-label="Название плейлиста">\
       ${btn('lplay', l.id, on ? icon('u-stop') + 'Стоп' : icon('u-play') + 'Играть', on ? 'on' : '')}</div>${
         l.fold
           ? ''
-          : HTM`<div class="snd-row"><select data-sv="lmode" data-id="${l.id}" title="Порядок дорожек">${MODES.map(
+          : HTM`<div class="snd-row"><select data-sv="lmode" data-id="${l.id}" data-tip="Порядок дорожек" aria-label="Порядок дорожек">${MODES.map(
               ([k, n]) => `<option value="${k}"${(l.mode || 'seq') === k ? ' selected' : ''}>${n}</option>`
             ).join(
               ''
             )}</select><label class="chk small"><input type="checkbox" data-sv="lloop" data-id="${l.id}"${l.loop !== false ? ' checked' : ''}><span>По кругу</span></label>\
-            <label class="snd-vol" title="Громкость плейлиста">${icon('u-volume')}${range('lvol', l.vol ?? 0.8, l.id)}</label></div>\
-            <div class="snd-row snd-lopt"><select data-sv="lfolder" data-id="${l.id}" title="Папка плейлиста" aria-label="Папка плейлиста"><option value="">Без папки</option>${(
+            <label class="snd-vol" data-tip="Громкость плейлиста">${icon('u-volume')}${range('lvol', l.vol ?? 0.8, l.id)}</label></div>\
+            <div class="snd-row snd-lopt"><select data-sv="lfolder" data-id="${l.id}" data-tip="Папка плейлиста" aria-label="Папка плейлиста"><option value="">Без папки</option>${(
               S.lfolders || []
             )
               .map(f => `<option value="${f.id}"${l.folder === f.id ? ' selected' : ''}>${esc(f.name)}</option>`)
               .join('')}</select>${
               S.lsort === 'name'
                 ? ''
-                : `<button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="-1" title="Плейлист выше" aria-label="Плейлист выше">${icon('u-arrow-up')}</button><button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="1" title="Плейлист ниже" aria-label="Плейлист ниже">${icon('u-arrow-down')}</button>`
+                : `<button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="-1" data-tip="Плейлист выше" aria-label="Плейлист выше">${icon('u-arrow-up')}</button><button type="button" class="x" data-sk="lmove" data-id="${l.id}" data-id2="1" data-tip="Плейлист ниже" aria-label="Плейлист ниже">${icon('u-arrow-down')}</button>`
             }<button type="button" class="btn ghost sm" data-sk="ltrsort" data-id="${l.id}">${icon('u-sort')}Дорожки по названию</button></div>\
             <ol class="snd-trs">${
               l.tracks
                 .map(t => {
                   const f = file(t.fid);
-                  return HTM`<li class="${mus.tid === t.id ? 'on' : ''}"><button type="button" class="x" data-sk="lplay" data-id="${l.id}" data-id2="${t.id}" title="Играть с этой дорожки">${icon(mus.tid === t.id ? 'u-music' : 'u-play')}</button>\
-                    <span class="snd-n">${esc(f ? f.name : 'файл убран')}</span><button type="button" class="x" data-sk="ltrdel" data-id="${l.id}" data-id2="${t.id}" title="Убрать из плейлиста">×</button></li>`;
+                  return HTM`<li class="${mus.tid === t.id ? 'on' : ''}"><button type="button" class="x" data-sk="lplay" data-id="${l.id}" data-id2="${t.id}" data-tip="Играть с этой дорожки" aria-label="Играть с этой дорожки">${icon(mus.tid === t.id ? 'u-music' : 'u-play')}</button>\
+                    <span class="snd-n">${esc(f ? f.name : 'файл убран')}</span><button type="button" class="x" data-sk="ltrdel" data-id="${l.id}" data-id2="${t.id}" data-tip="Убрать из плейлиста" aria-label="Убрать из плейлиста">×</button></li>`;
                 })
                 .join('') || '<li class="muted small">Дорожек нет</li>'
             }</ol>\
@@ -850,9 +850,9 @@ const Sound = (() => {
   const sorted = L => (S.lsort === 'name' ? [...L].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ru', { numeric: true })) : L);
   const folderBlock = f => {
     const L = sorted((S.lists || []).filter(l => l.folder === f.id));
-    return HTM`<section class="snd-folder" data-frow="${esc(f.id)}"><div class="snd-row"><button type="button" class="x" data-sk="ffold" data-id="${f.id}" title="${f.fold ? 'Развернуть папку' : 'Свернуть папку'}" aria-label="${f.fold ? 'Развернуть папку' : 'Свернуть папку'}">${icon(f.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>${icon('u-folder')}\
+    return HTM`<section class="snd-folder" data-frow="${esc(f.id)}"><div class="snd-row"><button type="button" class="x" data-sk="ffold" data-id="${f.id}" data-tip="${f.fold ? 'Развернуть папку' : 'Свернуть папку'}" aria-label="${f.fold ? 'Развернуть папку' : 'Свернуть папку'}">${icon(f.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>${icon('u-folder')}\
       <input data-sv="fname" data-id="${f.id}" value="${esc(f.name)}" aria-label="Название папки"><small class="muted">${L.length}</small>\
-      <button type="button" class="x" data-sk="delfolder" data-id="${f.id}" title="Убрать папку (плейлисты останутся)" aria-label="Убрать папку">${icon('delete')}</button></div>${
+      <button type="button" class="x" data-sk="delfolder" data-id="${f.id}" data-tip="Убрать папку (плейлисты останутся)" aria-label="Убрать папку">${icon('delete')}</button></div>${
         f.fold
           ? ''
           : L.map(listBlock).join('') || '<p class="muted small">Папка пуста. Перенеси сюда плейлист: список «Папка» в его настройках.</p>'
@@ -869,19 +869,19 @@ const Sound = (() => {
   function sceneMusicHtml(sc) {
     const m = (S.scm || {})[sc.id] || {},
       l = listOf(m.list);
-    return HTM`<div class="tb-scmus"><label class="f" title="Плейлист включается, когда ведущий переходит на эту сцену">Плейлист сцены<select data-sv="scml"><option value="">— не менять музыку —</option>${(
+    return HTM`<div class="tb-scmus"><label class="f">Плейлист сцены<select data-sv="scml"><option value="">— не менять музыку —</option>${(
       S.lists || []
     )
       .map(x => `<option value="${x.id}"${x.id === m.list ? ' selected' : ''}>${esc(x.name)}</option>`)
       .join('')}</select></label>${
       l
-        ? HTM`<label class="f" title="С какой дорожки начинать">Начать с дорожки<select data-sv="scmt"><option value="">с первой (или как задано порядком плейлиста)</option>${l.tracks
+        ? HTM`<label class="f">Начать с дорожки<select data-sv="scmt"><option value="">с первой (или как задано порядком плейлиста)</option>${l.tracks
             .map(
               t => `<option value="${t.id}"${t.id === m.track ? ' selected' : ''}>${esc((file(t.fid) || {}).name || 'файл убран')}</option>`
             )
             .join('')}</select></label>`
         : ''
-    }<label class="f" title="Набор зацикленных дорожек (дождь, таверна), который включается вместе со сценой">Обстановка сцены${setSel('scn', (S.scn || {})[sc.id], '— не менять —')}</label>\
+    }<label class="f">Обстановка сцены${setSel('scn', (S.scn || {})[sc.id], '— не менять —')}</label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-scmplay="1"${l ? '' : ' disabled'}>${icon('u-play')}Включить сейчас</button>\
       <button type="button" class="btn ghost sm" data-ttab="music">${icon('u-music')}Плейлисты</button></div>${
         (S.lists || []).length ? '' : '<p class="small muted">Плейлистов пока нет: создай их во вкладке «Музыка».</p>'
@@ -894,11 +894,11 @@ const Sound = (() => {
     return HTM`<h3>${icon('u-music')} Музыка и звук</h3>${chans()}${btns()}\
       <p><button type="button" class="btn ghost sm" data-sndopen="1">${icon('settings')}Все настройки звука</button></p>\
       <div class="snd-row"><input type="search" data-sv="lfind" value="${esc(lfind)}" placeholder="Найти плейлист" aria-label="Найти плейлист">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>\
-      <div class="snd-row snd-opts"><select data-sv="lsort" title="Порядок плейлистов и папок" aria-label="Порядок плейлистов"><option value="">Порядок: как расставлены</option><option value="name"${S.lsort === 'name' ? ' selected' : ''}>Порядок: по названию</option></select>\
-      <label class="chk small" title="Играющий плейлист виден внизу вкладки, пока листаешь список"><input type="checkbox" data-sv="lpin"${S.lpin ? ' checked' : ''}><span>Закрепить играющий внизу</span></label></div>\
+      <div class="snd-row snd-opts"><select data-sv="lsort" data-tip="Порядок плейлистов и папок" aria-label="Порядок плейлистов"><option value="">Порядок: как расставлены</option><option value="name"${S.lsort === 'name' ? ' selected' : ''}>Порядок: по названию</option></select>\
+      <label class="chk small"><input type="checkbox" data-sv="lpin"${S.lpin ? ' checked' : ''}><span>Закрепить играющий внизу</span></label></div>\
       ${listsHTML() || '<p class="muted small">Плейлистов пока нет. Создай плейлист и добавь в него свои файлы: mp3, ogg, wav, flac, m4a.</p>'}\
       <div class="snd-now${S.lpin ? ' pin' : ''}"${f ? '' : ' hidden'}>${icon('u-music')}<span class="snd-n">${S.lpin && l ? `<b>${esc(l.name)}</b> ` : ''}${esc(f ? f.name : '')}</span>${
-        S.lpin && l ? `<label class="snd-vol" title="Громкость плейлиста">${range('lvol', l.vol ?? 0.8, l.id)}</label>` : ''
+        S.lpin && l ? `<label class="snd-vol" data-tip="Громкость плейлиста">${range('lvol', l.vol ?? 0.8, l.id)}</label>` : ''
       }${btn('lnext', '', icon('u-chevron-right') + 'Дальше')}${btn('lstop', '', icon('u-stop'))}</div>\
       <details class="tb-menu"><summary>Обстановка и эффекты</summary><div>${compact(true)}</div></details>`;
   }

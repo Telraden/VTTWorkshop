@@ -198,9 +198,9 @@ function panel(ch) {
   return `<details class="bsk-sec" id="inflSec"><summary>Влияние и реакция <small class="muted">${sign(r.sum - r.gpen)}</small></summary>
     <p class="small muted">Модификаторы реакции к навыкам влияния (B359). Ситуационные выключены.</p>
     ${rows || '<p class="muted small">У персонажа нет черт с модификатором реакции.</p>'}
-    <div class="row gap"><label class="f sm" title="Групповое запугивание, до 25 человек: −1 за каждые пять или неполные пять (Basic Set, с. 202)">Целей<input type="number" min="0" max="25" step="1" value="${St.group || ''}" data-infl="grp" style="width:4.5em"></label>
-    <label class="chk sm" title="Basic Set, с. 202: на Неустрашимых Запугивание не действует"><input type="checkbox" data-infl="unf"${St.unfaz ? ' checked' : ''}><span>Цель Неустрашима</span></label>
-    <label class="chk sm" title="Basic Set, с. 359: против Неподатливых влияние проигрывается само"><input type="checkbox" data-infl="ind"${St.indom ? ' checked' : ''}><span>Цель Неподатлива</span></label></div></details>`;
+    <div class="row gap"><label class="f sm" data-tip="Групповое запугивание, до 25 человек: −1 за каждые пять или неполные пять (Basic Set, с. 202)">Целей<input type="number" min="0" max="25" step="1" value="${St.group || ''}" data-infl="grp" style="width:4.5em"></label>
+    <label class="chk sm" data-tip="Basic Set, с. 202: на Неустрашимых Запугивание не действует"><input type="checkbox" data-infl="unf"${St.unfaz ? ' checked' : ''}><span>Цель Неустрашима</span></label>
+    <label class="chk sm" data-tip="Basic Set, с. 359: против Неподатливых влияние проигрывается само"><input type="checkbox" data-infl="ind"${St.indom ? ' checked' : ''}><span>Цель Неподатлива</span></label></div></details>`;
 }
 document.addEventListener('change', e => {
   const t = e.target;

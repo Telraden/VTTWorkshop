@@ -212,14 +212,14 @@ function html() {
     ? `<ul class="rt-l">${D.tables
         .map(
           t =>
-            `<li class="${t.id === sel ? 'on' : ''}"><button type="button" class="rt-n" data-rt="sel" data-id="${t.id}" title="Открыть таблицу">${esc(t.name)}</button>` +
-            `<button type="button" class="x" data-rt="roll" data-id="${t.id}" title="Бросить по таблице «${esc(t.name)}»: итог уйдет в чат" aria-label="Бросить: ${esc(t.name)}">${icon('dice')}</button></li>`
+            `<li class="${t.id === sel ? 'on' : ''}"><button type="button" class="rt-n" data-rt="sel" data-id="${t.id}" data-tip="Открыть таблицу">${esc(t.name)}</button>` +
+            `<button type="button" class="x" data-rt="roll" data-id="${t.id}" data-tip="Бросить по таблице «${esc(t.name)}»: итог уйдет в чат" aria-label="Бросить: ${esc(t.name)}">${icon('dice')}</button></li>`
         )
         .join('')}</ul>`
     : '<p class="muted small rt-empty">Таблиц пока нет. Создай свою или возьми заготовку ниже.</p>';
   const tools =
     `<div class="row gap wrap rt-tools"><button type="button" class="btn sm" data-rt="new">${icon('plus')}Таблица</button>` +
-    `<button type="button" class="btn ghost sm" data-rt="imp" title="Файл .json с таблицами или .csv: «вес;текст» либо «1-3;текст»">${icon('import')}Импорт</button>` +
+    `<button type="button" class="btn ghost sm" data-rt="imp" data-tip="Файл .json с таблицами или .csv: «вес;текст» либо «1-3;текст»">${icon('import')}Импорт</button>` +
     `<button type="button" class="btn ghost sm" data-rt="expall"${D.tables.length ? '' : ' disabled'}>${icon('export')}Экспорт всех</button>` +
     `<button type="button" class="btn ghost sm" data-rt="chron">Из хроники</button></div>` +
     `<p class="muted small">Заготовки (пустые, со строками-примерами): ${STARTERS.map(
@@ -232,7 +232,7 @@ function html() {
         tb.mode === 'range' ? ' selected' : ''
       }>по диапазонам кубов</option></select></label>` +
       (tb.mode === 'range'
-        ? `<label class="f" title="Например, 1d100, 2d6 или 1d20">Кубы<input data-rtf="dice" value="${esc(tb.dice || '1d100')}" size="6"></label>`
+        ? `<label class="f" data-tip="Например, 1d100, 2d6 или 1d20">Кубы<input data-rtf="dice" value="${esc(tb.dice || '1d100')}" size="6"></label>`
         : '') +
       '</div>' +
       `<label class="f">Строки: по одной на вариант<textarea rows="9" data-rtf="rows" spellcheck="false" placeholder="${
@@ -240,7 +240,7 @@ function html() {
       }">${esc(tb.rows || '')}</textarea></label>` +
       `<p class="muted small" data-rtinfo="1">${info(tb, P)}</p>` +
       `<div class="row gap wrap"><button type="button" class="btn" data-rt="roll" data-id="${tb.id}">${icon('dice')}Бросить</button>` +
-      `<button type="button" class="btn ghost sm" data-rt="roll3" data-id="${tb.id}" title="Три броска подряд">×3</button><span class="sp"></span>` +
+      `<button type="button" class="btn ghost sm" data-rt="roll3" data-id="${tb.id}" data-tip="Три броска подряд" aria-label="Три броска подряд">×3</button><span class="sp"></span>` +
       `<button type="button" class="btn ghost sm" data-rt="expjson">${icon('export')}JSON</button><button type="button" class="btn ghost sm" data-rt="expcsv">${icon('export')}CSV</button>` +
       `<button type="button" class="btn ghost sm danger" data-rt="del">${icon('delete')}Удалить</button></div>` +
       `<div class="rt-res" aria-live="polite">${

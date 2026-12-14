@@ -89,7 +89,7 @@ function set(w, path, v) {
 }
 // поле: подпись слева, значение справа, как в GMentor; ty — text | num | tags
 const fld = (path, label, val, ty = 'text', o = {}) =>
-  `<label class="gy-f${o.wide ? ' wide' : ''}"${o.hint ? ` title="${esc(o.hint)}"` : ''}><span>${esc(label)}</span><input data-gxx="${esc(path)}" data-gxt="${ty}"${
+  `<label class="gy-f${o.wide ? ' wide' : ''}"${o.hint ? ` data-tip="${esc(o.hint)}"` : ''}><span>${esc(label)}</span><input data-gxx="${esc(path)}" data-gxt="${ty}"${
     ty === 'num' ? ' type="number" step="any"' : ''
   }${o.list ? ` list="${o.list}"` : ''}${o.ph ? ` placeholder="${esc(o.ph)}"` : ''} value="${esc(val == null ? '' : val)}"></label>`;
 // список: data-gys — путь; ty bool — «1»/«»
@@ -105,7 +105,7 @@ const sel = (path, label, val, opts, ty = 'text') =>
 const chk = (path, label, on) =>
   `<label class="chk gy-c"><input type="checkbox" data-gyb="${esc(path)}"${on ? ' checked' : ''}><span>${esc(label)}</span></label>`;
 const del = (path, i, what) =>
-  `<button type="button" class="x gy-x" data-gydel="${esc(path)}|${i}" title="Убрать ${esc(what)}" aria-label="Убрать ${esc(what)}">×</button>`;
+  `<button type="button" class="x gy-x" data-gydel="${esc(path)}|${i}" data-tip="Убрать ${esc(what)}" aria-label="Убрать ${esc(what)}">×</button>`;
 const add = (path, kind, label) => `<button type="button" class="btn ghost sm" data-gyadd="${esc(path)}|${kind}">+ ${esc(label)}</button>`;
 const sec = (id, title, body, foot = '') =>
   `<section class="gy-s" data-gysec="${id}"><h4>${esc(title)}</h4>${body}${foot ? `<div class="row gap gy-add">${foot}</div>` : ''}</section>`;
@@ -134,7 +134,7 @@ function featHtml(L) {
       const p = `features.${i}`;
       const known = FT.some(([t]) => t === f.type);
       if (!known)
-        return `<div class="gy-r"><span class="gy-raw" title="${esc(JSON.stringify(f))}">${esc(raw(f))}</span>${note('Этот бонус правится в режиме «Текст».')}${del('features', i, 'бонус')}</div>`;
+        return `<div class="gy-r"><span class="gy-raw" data-tip="${esc(JSON.stringify(f))}">${esc(raw(f))}</span>${note('Этот бонус правится в режиме «Текст».')}${del('features', i, 'бонус')}</div>`;
       let mid = '';
       if (f.type === 'skill_bonus') {
         mid = sel(`${p}.selection_type`, 'Кому', f.selection_type || 'skills_with_name', SEL_T);
@@ -197,7 +197,7 @@ function preHtml(w) {
         get(r, 'qualifier.qualifier'),
         'num'
       )}${del('prereqs.prereqs', i, 'требование')}</div>`;
-    return `<div class="gy-r"><span class="gy-raw" title="${esc(JSON.stringify(r))}">${esc(r.type === 'prereq_list' ? 'Вложенный список требований' : raw(r))}</span>${note(
+    return `<div class="gy-r"><span class="gy-raw" data-tip="${esc(JSON.stringify(r))}">${esc(r.type === 'prereq_list' ? 'Вложенный список требований' : raw(r))}</span>${note(
       'Правится в режиме «Текст».'
     )}${del('prereqs.prereqs', i, 'требование')}</div>`;
   }).join('');

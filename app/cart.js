@@ -65,20 +65,20 @@ function inner(S, c) {
     wt = wFmt(S, c, T.w);
   const rows = s.lines
     .map(
-      l => `<li class="cart-row" data-cartkey="${esc(l.key)}"><span class="cart-n" title="${esc(l.name)}">${esc(l.name)}</span>\
+      l => `<li class="cart-row" data-cartkey="${esc(l.key)}"><span class="cart-n" data-tip="${esc(l.name)}">${esc(l.name)}</span>\
 <span class="stepper"><button type="button" data-cart="q|${esc(l.key)}|-1" aria-label="Меньше"${l.qty <= 1 ? ' disabled' : ''}>−</button><small>×${l.qty}</small><button type="button" data-cart="q|${esc(l.key)}|1" aria-label="Больше">+</button></span>\
 <span class="cart-p">${Shop.fmt(r2(l.price * l.qty))} ${esc(u)}</span>\
-<button type="button" class="x" data-cart="del|${esc(l.key)}" title="Убрать из корзины" aria-label="Убрать из корзины">${icon('close')}</button></li>`
+<button type="button" class="x" data-cart="del|${esc(l.key)}" data-tip="Убрать из корзины" aria-label="Убрать из корзины">${icon('close')}</button></li>`
     )
     .join('');
   return `<div class="cart${s.open === false ? ' min' : ''}" role="region" aria-label="Корзина">\
 <div class="cart-h"><b>${icon('u-cart')}Корзина</b><small class="muted">${s.lines.length} поз., ${T.n} шт.</small><span class="sp"></span>\
-<button type="button" class="x" data-cart="fold" title="${s.open === false ? 'Развернуть' : 'Свернуть'}" aria-label="Свернуть или развернуть корзину">${s.open === false ? '▴' : '▾'}</button></div>\
+<button type="button" class="x" data-cart="fold" data-tip="${s.open === false ? 'Развернуть' : 'Свернуть'}" aria-label="Свернуть или развернуть корзину">${s.open === false ? '▴' : '▾'}</button></div>\
 <ul class="cart-l">${rows}</ul>\
 <p class="cart-t small">Итого: <b>${Shop.fmt(T.sum)} ${esc(u)}</b>${wt ? ` · ${/^массив/.test(wt) ? '' : 'вес '}${esc(wt)}` : ''} · в кошельке: ${esc(Shop.wallet(S, c.data))}</p>\
 ${pay.ok ? '' : `<p class="cart-bad small bad" role="alert">${esc(pay.text)}: купить все не получится. Убери часть или добавь без оплаты.</p>`}\
 <div class="row gap cart-a"><button type="button" class="btn sm" data-cart="buy"${pay.ok ? '' : ' disabled'}>${icon('check')}Купить все</button>\
-<button type="button" class="btn ghost sm" data-cart="free" title="Выдал ведущий, трофей">Добавить без оплаты</button>\
+<button type="button" class="btn ghost sm" data-cart="free">Добавить без оплаты</button>\
 <button type="button" class="btn ghost sm" data-cart="clear">Очистить</button></div></div>`;
 }
 // узел панели: вставляется в разметку лавки; after — что сделать после покупки (сохранить, перерисовать)

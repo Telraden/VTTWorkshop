@@ -15,10 +15,10 @@ const manOf = (charId, tokId) => {
 function manPickHTML(charId, tokId = '', cls = '') {
   const cur = manOf(charId, tokId);
   if (cur === null) return '';
-  return `<select class="man-pick ${cls}" data-cman="${esc(tokId ? 't:' + tokId : 'c:' + charId)}" title="Текущий маневр (Basic Set, с. 363–366)" aria-label="Маневр">${Object.entries(
+  return `<select class="man-pick ${cls}" data-cman="${esc(tokId ? 't:' + tokId : 'c:' + charId)}" data-tip="Текущий маневр (Basic Set, с. 363–366)" aria-label="Маневр">${Object.entries(
     MAN
   )
-    .map(([k, v]) => `<option value="${k}"${cur === k ? ' selected' : ''} title="${esc(manText(k))}">${esc(v[0])}</option>`)
+    .map(([k, v]) => `<option value="${k}"${cur === k ? ' selected' : ''} data-tip="${esc(manText(k))}">${esc(v[0])}</option>`)
     .join('')}</select>`;
 }
 function setMan(key, v) {

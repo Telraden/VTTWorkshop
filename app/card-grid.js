@@ -18,7 +18,7 @@ const colW = grid => {
   return { n, w: (grid.clientWidth - gap * (n - 1)) / n, gap };
 };
 const handle = (label = 'Размер карточки') =>
-  `<button type="button" class="cg-rs" tabindex="0" title="${label}: потяни; двойной щелчок — как было" aria-label="${label}. Стрелки меняют размер"></button>`;
+  `<button type="button" class="cg-rs" tabindex="0" data-tip="${label}: потяни; двойной щелчок — как было" aria-label="${label}. Стрелки меняют размер"></button>`;
 
 function bind(grid, o = {}) {
   let drag = null;

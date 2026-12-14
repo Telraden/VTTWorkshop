@@ -190,7 +190,7 @@ function makeFog(T) {
         B.shape,
         'Форма'
       ) +
-      HTM`<label class="tb-dd" title="Радиус кисти в клетках"><small>Радиус</small><input type="number" min="0.5" max="20" step="0.5" data-tfogr="1" value="${B.r}" style="width:4.5rem"></label>\
+      HTM`<label class="tb-dd" data-tip="Радиус кисти в клетках"><small>Радиус</small><input type="number" min="0.5" max="20" step="0.5" data-tfogr="1" value="${B.r}" style="width:4.5rem"></label>\
         <button type="button" class="tb-ib wide" data-tfogall="1">Открыть все</button>\
         <button type="button" class="tb-ib wide" data-tfogall="0">Закрыть все</button>` +
       tip(

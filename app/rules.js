@@ -219,7 +219,7 @@ const Rules = (() => {
       back = old ? dlgBack(old) : undefined;
     close(true);
     const m = h('<div class="mdl" id="mdl"></div>');
-    m.innerHTML = `<div class="mdl-b ${cls}"><button type="button" class="x mdl-x" data-mclose="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button>${html}</div>`;
+    m.innerHTML = `<div class="mdl-b ${cls}"><button type="button" class="x mdl-x" data-mclose="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button>${html}</div>`;
     document.body.appendChild(m);
     const box = m.firstElementChild;
     dlgOpen(m, box, back ? { back } : {});
@@ -662,7 +662,7 @@ const Rules = (() => {
         }\
         
         \
-        <button type="button" class="x" data-rdel="${i}" title="Убрать правило">${icon('delete')}</button>\
+        <button type="button" class="x" data-rdel="${i}" data-tip="Убрать правило" aria-label="Убрать правило">${icon('delete')}</button>\
         </div>`;
     };
     const draw = () => {
@@ -808,9 +808,9 @@ const Rules = (() => {
         \
               ${p.url ? `<button type="button" class="btn ghost sm" data-pupd="${esc(p.id)}">Обновить</button>` : ''}
         <button type="button" class="x" data-pexp="${esc(p.id)}" \
-              title="Сохранить файлом">${icon('export')}</button>${
+              data-tip="Сохранить файлом" aria-label="Сохранить файлом">${icon('export')}</button>${
                 p.id !== MINE && !p.folder
-                  ? `<button type="button" class="x" data-pdel="${esc(p.id)}" title="Удалить пакет">${icon('delete')}</button>`
+                  ? `<button type="button" class="x" data-pdel="${esc(p.id)}" data-tip="Удалить пакет" aria-label="Удалить пакет">${icon('delete')}</button>`
                   : ''
               }\
               </article>`
@@ -1036,7 +1036,7 @@ const Rules = (() => {
                             </span>${
                               i.from
                                 ? ''
-                                : `<button type="button" class="x" data-erm="${i.uid}" title="Убрать вместе с тем, что он дал">${icon('delete')}</button>`
+                                : `<button type="button" class="x" data-erm="${i.uid}" data-tip="Убрать вместе с тем, что он дал" aria-label="Убрать вместе с тем, что он дал">${icon('delete')}</button>`
                             }\
                             </li>`
                       )

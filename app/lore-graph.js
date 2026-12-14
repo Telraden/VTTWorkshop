@@ -65,7 +65,7 @@ function makeLoreGraph(X) {
         f.book
       )}</select></label>\
       <label class="f">Тип<select data-lgf="type">${opts([['', 'Все типы'], ...Object.entries(X.PT).map(([k, v]) => [k || NOTE, v[0]])], f.type)}</select></label>\
-      <label class="f">Метка<select data-lgf="tag">${opts([['', 'Все метки'], ...tags.map(t => [t, t])], f.tag)}</select></label>      <label class="lg-near"${M.cur ? '' : ' title="Сначала открой страницу: граф покажет ее и страницы, связанные с ней"'}><input type="checkbox" data-lgf="near"${
+      <label class="f">Метка<select data-lgf="tag">${opts([['', 'Все метки'], ...tags.map(t => [t, t])], f.tag)}</select></label>      <label class="lg-near"${M.cur ? '' : ''}><input type="checkbox" data-lgf="near"${
         f.near && M.cur ? ' checked' : ''
       }${M.cur ? '' : ' disabled'}> Только соседи открытой страницы</label>      <button type="button" class="btn ghost sm" data-lgfit="1">Показать весь граф</button></div>
       ${M.q ? HTM`<p class="small muted">Поиск «${esc(X.st.q.trim())}»: на графе только найденные страницы.</p>` : ''}

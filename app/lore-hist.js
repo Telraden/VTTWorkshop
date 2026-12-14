@@ -75,7 +75,7 @@ async function open(b, p, done) {
       <span class="small">автор: ${esc(who(v.by))}</span>${v.note ? ` <span class="muted small">${esc(v.note)}</span>` : ''}</span>\
       <span class="row gap"><button type="button" class="btn ghost sm" data-lh="view">Посмотреть</button>\
       <button type="button" class="btn ghost sm" data-lh="back">Вернуть эту версию</button>\
-      <button type="button" class="x" data-lh="del" title="Удалить версию" aria-label="Удалить версию">×</button></span></li>`;
+      <button type="button" class="x" data-lh="del" data-tip="Удалить версию" aria-label="Удалить версию">×</button></span></li>`;
   const box = G$.Rules.modal(
     HTM`<h2>История версий: ${esc(p.title || 'Без названия')}</h2>\
       <div class="row gap ver-new"><input id="lhNote" placeholder="Заметка к версии (необязательно)" aria-label="Заметка к версии">\

@@ -114,13 +114,13 @@ document.addEventListener('focusin', e => {
 });
 // ---------- блок «Избранное» над листом ----------
 const chip = (x, i, del) =>
-  `<span class="fav-c"><button type="button" class="fav-run" data-favrun="${i}" title="${esc(x.name)}${x.val ? ' ' + esc(x.val) : ''} — бросить">${esc(x.name)}${
+  `<span class="fav-c"><button type="button" class="fav-run" data-favrun="${i}" data-tip="${esc(x.name)}${x.val ? ' ' + esc(x.val) : ''} — бросить">${esc(x.name)}${
     x.val ? ` <b>${esc(x.val)}</b>` : ''
-  }</button>${del ? `<button type="button" class="fav-x" data-favdel="${i}" title="Убрать из избранного" aria-label="Убрать из избранного: ${esc(x.name)}">×</button>` : ''}</span>`;
+  }</button>${del ? `<button type="button" class="fav-x" data-favdel="${i}" data-tip="Убрать из избранного" aria-label="Убрать из избранного: ${esc(x.name)}">×</button>` : ''}</span>`;
 function boxHtml(id) {
   const L = list(id);
   return (
-    '<b class="fav-h" title="Избранные броски этого персонажа">★ Избранное</b>' +
+    '<b class="fav-h" data-tip="Избранные броски этого персонажа">★ Избранное</b>' +
     (L.length
       ? L.map((x, i) => chip(x, i, true)).join('')
       : '<span class="fav-empty small muted">Здесь соберутся любимые броски: наведи на бросок листа и нажми звезду рядом с ним.</span>')

@@ -113,7 +113,7 @@ function makeMinis(box, libOf) {
         S.length
           ? S.map(
               s =>
-                `<label class="mn-it${on.has(s.id) ? ' on' : ''}" title="${esc(s.name)}"><input type="checkbox" data-mnid="${esc(s.id)}"${on.has(s.id) ? ' checked' : ''}><img src="${esc(s.thumb)}" alt=""><span>${esc(s.name || 'Без имени')}</span></label>`
+                `<label class="mn-it${on.has(s.id) ? ' on' : ''}" data-tip="${esc(s.name)}"><input type="checkbox" data-mnid="${esc(s.id)}"${on.has(s.id) ? ' checked' : ''}><img src="${esc(s.thumb)}" alt=""><span>${esc(s.name || 'Без имени')}</span></label>`
             ).join('')
           : '<p class="muted">Нет картинок: добавь токены в библиотеку или портреты персонажам.</p>'
       }</div>

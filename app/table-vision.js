@@ -1439,8 +1439,8 @@ const TableVision = {
       mode = TableVision.expMode(sc),
       u = esc(sc.grid.unitName || '');
     const vis = HTM`<h4>Зрение и туман</h4>\
-      <label class="chk" title="Игроки видят только то, что видят их токены: стены и закрытые двери закрывают обзор"><input type="checkbox" data-tvis="fog"${sc.fog ? ' checked' : ''}><span>Зрение токенов</span></label>\
-      <label class="f" title="Как туман ведет себя там, где токены уже побывали">Туман войны<select data-tvis="fogExplore">${opt(
+      <label class="chk" data-tip="Игроки видят только то, что видят их токены: стены и закрытые двери закрывают обзор"><input type="checkbox" data-tvis="fog"${sc.fog ? ' checked' : ''}><span>Зрение токенов</span></label>\
+      <label class="f">Туман войны<select data-tvis="fogExplore">${opt(
         [
           ['shared', 'разведанное остается открытым (общее для отряда)'],
           ['self', 'разведанное остается открытым (у каждого токена свое)'],
@@ -1448,30 +1448,30 @@ const TableVision = {
         ],
         mode
       )}</select></label>\
-      <label class="chk" title="Ведущий сам открывает и закрывает области инструментом «Туман вручную» (F)"><input type="checkbox" data-tvis="fogMan"${sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label>\
+      <label class="chk"><input type="checkbox" data-tvis="fogMan"${sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label>\
       <div class="grid2 small"><label class="f">Неразведанное<select data-tvis="fogColor">${opt(FOG_COLORS, sc.fogColor || '#05080a')}</select></label>\
       <label class="f">Разведанное<select data-tvis="expColor">${opt(FOG_COLORS, sc.expColor || sc.fogColor || '#05080a')}</select></label></div>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="fogImg" title="Картинка поверх цвета там, где еще не были: старая карта, облака, узор">Картинка неразведанного…</button>${
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="fogImg">Картинка неразведанного…</button>${
         sc.fogImg ? '<button type="button" class="btn ghost sm" data-tvis="fogImgX">Без картинки</button>' : ''
       }</div>\
-      <label class="chk" title="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
-      <label class="chk" title="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
+      <label class="chk" data-tip="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
+      <label class="chk" data-tip="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
       ${TerrainTable.settingsHtml(sc)}\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="reset">Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
       <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;
     const light = HTM`<h4>Темнота и свет</h4>\
       <label class="f">${sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'} <output data-tvo="darkness">${pct(sc.darkness)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkness" value="${Number(sc.darkness) || 0}"></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day">День</button><button type="button" class="btn ghost sm" data-tvis="night">Ночь</button></div>\
-      <div class="grid2 small"><label class="f" title="Цвет темноты: только холодные тона">Оттенок темноты<select data-tvis="darkHue">${opt(DARK_TINTS, String(sc.darkHue || ''))}${
+      <div class="grid2 small"><label class="f">Оттенок темноты<select data-tvis="darkHue">${opt(DARK_TINTS, String(sc.darkHue || ''))}${
         sc.darkHue && !DARK_TINTS.some(x => x[0] === String(sc.darkHue))
           ? `<option value="${esc(String(sc.darkHue))}" selected>свой тон</option>`
           : ''
       }</select></label>\
-      <label class="f" title="Тон цвета темноты: от бирюзового до синего">Тон <output data-tvo="darkHueN">${sc.darkHue ? esc(String(sc.darkHue)) + '°' : '—'}</output><input type="range" min="170" max="250" step="1" data-tvis="darkHueN" value="${Number(sc.darkHue) || 215}"${sc.darkHue ? '' : ' disabled'}></label>\
-      <label class="f tb-span" title="Насколько оттенок заметен">Насыщенность оттенка <output data-tvo="darkSat">${pct(sc.darkSat ?? 0.6)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkSat" value="${sc.darkSat ?? 0.6}"${sc.darkHue ? '' : ' disabled'}></label></div>\
-      <label class="chk" title="Куда с края сцены нельзя пройти, не пересекая стену, окно или дверь, — помещение: дневной и лунный свет «Сцены на улице» и погода туда не заходят, свет дня — только через открытые двери и окна. Пещеру с открытым входом закрой рисунком с флажком «Потолок»"><input type="checkbox" data-tvis="rooms"${sc.rooms !== false ? ' checked' : ''}><span>Замкнутые стены — помещения</span></label>${
+      <label class="f">Тон <output data-tvo="darkHueN">${sc.darkHue ? esc(String(sc.darkHue)) + '°' : '—'}</output><input type="range" min="170" max="250" step="1" data-tvis="darkHueN" value="${Number(sc.darkHue) || 215}"${sc.darkHue ? '' : ' disabled'}></label>\
+      <label class="f tb-span">Насыщенность оттенка <output data-tvo="darkSat">${pct(sc.darkSat ?? 0.6)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkSat" value="${sc.darkSat ?? 0.6}"${sc.darkHue ? '' : ' disabled'}></label></div>\
+      <label class="chk" data-tip="Куда с края сцены нельзя пройти, не пересекая стену, окно или дверь, — помещение: дневной и лунный свет «Сцены на улице» и погода туда не заходят, свет дня — только через открытые двери и окна. Пещеру с открытым входом закрой рисунком с флажком «Потолок»"><input type="checkbox" data-tvis="rooms"${sc.rooms !== false ? ' checked' : ''}><span>Замкнутые стены — помещения</span></label>${
         sc.outdoor
-          ? HTM`<label class="f" title="Внутри помещений и под потолками у сцены на улице; свет дня внутрь не заходит">Темнота в помещениях<select data-tvis="inDark">${opt(
+          ? HTM`<label class="f">Темнота в помещениях<select data-tvis="inDark">${opt(
               [
                 ['', 'как ночью на улице'],
                 ['0.5', 'сумрак'],
@@ -1482,19 +1482,19 @@ const TableVision = {
             )}</select></label>`
           : ''
       }\
-      <label class="chk" title="Пока темнота ниже порога, в поле зрения видно все и без источников света"><input type="checkbox" data-tvis="globalLight"${sc.globalLight !== false ? ' checked' : ''}><span>Общий свет</span></label>\
-      <label class="chk" title="Темнота и свет сцены меняют броски атаки: штраф GURPS за темноту, помеха D&D, скрытая цель PF2e. Без темноты на сцене ничего не меняется"><input type="checkbox" data-tvis="lightFx"${sc.lightFx !== false ? ' checked' : ''}><span>Освещение влияет на броски атаки</span></label>
-      <label class="chk" title="У токенов с темным зрением область, которую видно только благодаря ему, показывается серой; у ночного и сумеречного зрения — приглушенно, с холодным оттенком. При ярком свете фильтра нет"><input type="checkbox" data-tvis="colorVis"${sc.colorVis !== false ? ' checked' : ''}><span>Цветовое зрение (серая картинка в темноте у темного зрения)</span></label>
+      <label class="chk"><input type="checkbox" data-tvis="globalLight"${sc.globalLight !== false ? ' checked' : ''}><span>Общий свет</span></label>\
+      <label class="chk" data-tip="Темнота и свет сцены меняют броски атаки: штраф GURPS за темноту, помеха D&D, скрытая цель PF2e. Без темноты на сцене ничего не меняется"><input type="checkbox" data-tvis="lightFx"${sc.lightFx !== false ? ' checked' : ''}><span>Освещение влияет на броски атаки</span></label>
+      <label class="chk"><input type="checkbox" data-tvis="colorVis"${sc.colorVis !== false ? ' checked' : ''}><span>Цветовое зрение (серая картинка в темноте у темного зрения)</span></label>
       ${
         GLight.mode(sc) === 'b574'
-          ? HTM`<label class="f" title="Общий штраф сцены по примерам с. 574; при сильной облачности ночью — еще −1. Затемнение на экране следует за ним">Освещение сцены (GURPS)<select data-tvis="gAmb">${opt(
+          ? HTM`<label class="f" data-tip="Общий штраф сцены по примерам с. 574; при сильной облачности ночью — еще −1. Затемнение на экране следует за ним">Освещение сцены (GURPS)<select data-tvis="gAmb">${opt(
               GLight.AMB.map(([v, n]) => [String(v), n]),
               String(TableVision.ambPen(sc))
             )}</select></label>`
           : ''
       }\
       <label class="f">Общий свет, пока темнота ниже <output data-tvo="glThr">${pct(sc.glThr ?? 0.5)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="glThr" value="${sc.glThr ?? 0.5}"${sc.globalLight === false ? ' disabled' : ''}></label>\
-      <div class="grid2 small"><label class="f" title="Свет у токенов, у которых своего нет">Свет по умолчанию: ярко, клеток<input type="number" min="0" step="0.5" data-tvis="dlBright" value="${numOr(D.bright)}" placeholder="0"></label>\
+      <div class="grid2 small"><label class="f">Свет по умолчанию: ярко, клеток<input type="number" min="0" step="0.5" data-tvis="dlBright" value="${numOr(D.bright)}" placeholder="0"></label>\
       <label class="f">Сумрак, клеток<input type="number" min="0" step="0.5" data-tvis="dlDim" value="${numOr(D.dim)}" placeholder="0"></label>\
       <label class="f">У кого<select data-tvis="dlWho">${opt(
         [
@@ -1503,7 +1503,7 @@ const TableVision = {
         ],
         D.who
       )}</select></label>\
-      <label class="f" title="Дальше токены не видят, даже при свете. Пусто — без предела">Дальность зрения, клеток<input type="number" min="0" step="1" data-tvis="defSight" value="${numOr(sc.defSight)}" placeholder="без предела"></label></div>\
+      <label class="f" data-tip="Дальше токены не видят, даже при свете. Пусто — без предела">Дальность зрения, клеток<input type="number" min="0" step="1" data-tvis="defSight" value="${numOr(sc.defSight)}" placeholder="без предела"></label></div>\
       <p class="small muted">Клетка — ${esc(String(sc.grid.unit))} ${u}. Свет: яркий круг, за ним сумрак. Темное зрение берется из листа.</p>`;
     return `<div class="tv-set">${part === 'vis' ? vis : part === 'light' ? light : vis + light}</div>`;
   },
@@ -1601,18 +1601,18 @@ const TableVision = {
       A = S && S.auto,
       ds = Number(TS.sc && TS.sc.defSight) || 0;
     const sight = HTM`\
-      <label class="f" title="Дальше токен не видит, даже при свете">Видит, кл.<input type="number" min="0" step="1" data-tvt="range" value="${V.range || ''}" placeholder="${ds ? ds : 'без предела'}"></label>\
-      <label class="f" title="Видит без света на это расстояние, с мягким краем">Темное зрение, кл.<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>`,
+      <label class="f" data-tip="Дальше токен не видит, даже при свете">Видит, кл.<input type="number" min="0" step="1" data-tvt="range" value="${V.range || ''}" placeholder="${ds ? ds : 'без предела'}"></label>\
+      <label class="f" data-tip="Видит без света на это расстояние, с мягким краем">Темное зрение, кл.<input type="number" min="0" step="0.5" data-tvt="dark" value="${V.dark || ''}" placeholder="${A && A.cells ? (A.cells === Infinity ? 'без предела' : A.cells) : 0}"></label>`,
       light = HTM`\
         <label class="f">Свет ярко, кл.<input type="number" min="0" step="0.5" data-tvt="lBright" value="${L.bright || ''}" placeholder="0"></label>\
         <label class="f">Свет сумрак, кл.<input type="number" min="0" step="0.5" data-tvt="lDim" value="${L.dim || ''}" placeholder="0"></label>\
         <label class="f tb-span">Свечение света<select data-tvt="lColor">${opt(LIGHT_COLORS, L.color)}</select></label>${
           GLight.mode(TS.sc) === 'b574'
-            ? HTM`<label class="f" title="Штраф на 1 ярде по таблице Basic Set, с. 574; дальше он растет с расстоянием. Задан — радиусы света считаются из него">Свет GURPS<select data-tvt="lgp">${opt(
+            ? HTM`<label class="f" data-tip="Штраф на 1 ярде по таблице Basic Set, с. 574; дальше он растет с расстоянием. Задан — радиусы света считаются из него">Свет GURPS<select data-tvt="lgp">${opt(
                 [['', 'нет'], ...GLight.SRC],
                 L.gp == null ? '' : String(L.gp)
               )}</select></label>\
-              <label class="f" title="Мерцающий свет и тени: еще −1…−3 (с. 574)">Мерцание<select data-tvt="lflk">${opt(
+              <label class="f" data-tip="Мерцающий свет и тени: еще −1…−3 (с. 574)">Мерцание<select data-tvt="lflk">${opt(
                 [
                   ['', 'нет'],
                   ['1', '−1'],
@@ -1625,7 +1625,7 @@ const TableVision = {
         }`,
       own = HTM`${
         ch
-          ? HTM`<label class="chk" title="Темное зрение из данных персонажа, если оно там есть"><input type="checkbox" data-tvt="auto"${V.auto ? ' checked' : ''}><span>Темное зрение из листа</span></label>`
+          ? HTM`<label class="chk"><input type="checkbox" data-tvt="auto"${V.auto ? ' checked' : ''}><span>Темное зрение из листа</span></label>`
           : ''
       }${A ? HTM`<p class="small muted" data-tvauto="1">${esc(A.label)}</p>` : ''}`;
     if (part === 'vis') return `<div class="tv-tok"><div class="grid2 small">${sight}</div>${own}</div>`;

@@ -66,11 +66,13 @@ function makeClues(X) {
     )
       .map(
         c => HTM`<div class="cl-c"><div class="row gap"><input data-clf="${x.id}|${c.id}" value="${esc(c.t)}" placeholder="Вывод, например: аптекарь — отравитель">\
-          <button type="button" class="x" data-cl="x|${x.id}|${c.id}" title="Убрать вывод">×</button></div>${warn(c)}${KS(c)
+          <button type="button" class="x" data-cl="x|${x.id}|${c.id}" data-tip="Убрать вывод" aria-label="Убрать вывод">×</button></div>${warn(c)}${KS(
+            c
+          )
             .map(
               k => HTM`<div class="cl-k"><input data-cuf="${x.id}|${c.id}|${k.id}|t" value="${esc(k.t)}" placeholder="Улика">\
                 ${refSel(`data-cuf="${x.id}|${c.id}|${k.id}|ref"`, k.ref)}<label class="chk small"><input type="checkbox" data-cuf="${x.id}|${c.id}|${k.id}|found"${k.found ? ' checked' : ''}><span>найдена</span></label>\
-                <button type="button" class="x" data-cl="kx|${x.id}|${c.id}|${k.id}" title="Убрать улику">×</button></div>`
+                <button type="button" class="x" data-cl="kx|${x.id}|${c.id}|${k.id}" data-tip="Убрать улику" aria-label="Убрать улику">×</button></div>`
             )
             .join('')}\
           <button type="button" class="btn ghost sm" data-cl="kadd|${x.id}|${c.id}">${icon('plus')}Улика</button></div>`

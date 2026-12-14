@@ -985,7 +985,7 @@ function pinBtns(box) {
     r.dataset.cskey = k;
     c.insertAdjacentHTML(
       'afterbegin',
-      `<button type="button" class="cs-pin" data-cspin="1" title="Закрепить наверху" aria-label="Закрепить: ${esc(rowName(r))}" aria-pressed="false">${PIN}</button>`
+      `<button type="button" class="cs-pin" data-cspin="1" data-tip="Закрепить наверху" aria-label="Закрепить: ${esc(rowName(r))}" aria-pressed="false">${PIN}</button>`
     );
   }
 }
@@ -1246,7 +1246,7 @@ async function open(b, e, eng) {
   w.dataset.cssec = '';
   w.innerHTML =
     `<header class="qw-h"><b class="qw-nm">${icon('shield')}Шпаргалка</b><span class="sp"></span>` +
-    `<button type="button" class="x" data-csx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
+    `<button type="button" class="x" data-csx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
     `<div class="cs-top"><span class="cs-tabs" role="tablist" aria-label="Система">${SYS.map(
       ([k, n]) =>
         `<button type="button" role="tab" class="btn sm${k === cur ? '' : ' ghost'}" data-cssys="${k}" aria-selected="${k === cur}">${n}</button>`

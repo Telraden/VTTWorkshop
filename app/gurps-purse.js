@@ -22,23 +22,23 @@ function html(S, d, label) {
   const P = d.purse || [],
     v = Number(d.money) || 0,
     ci = coinItems(d);
-  return HTM`<div class="f g-money g-purse"><div class="row gap gp-main"><label class="f">${label}, $<input type="number" min="0" step="0.01" data-gmoney value="${v}" title="Основные деньги: с них списываются покупки"></label>\
-    <span class="gp-tot" title="Наличные и все валюты по курсу">Всего: <b>${usd(v + sum(d))}</b></span></div>${
+  return HTM`<div class="f g-money g-purse"><div class="row gap gp-main"><label class="f">${label}, $<input type="number" min="0" step="0.01" data-gmoney value="${v}" data-tip="Основные деньги: с них списываются покупки" aria-label="Основные деньги: с них списываются покупки"></label>\
+    <span class="gp-tot">Всего: <b>${usd(v + sum(d))}</b></span></div>${
       P.length
         ? `<table class="gp-t"><tr><th>Валюта</th><th>Курс, $</th><th>Сколько</th><th>Это</th><th></th></tr>${P.map(
             (x, i) =>
               `<tr><td><input data-gpf="${i}|name" value="${esc(x.name)}" aria-label="Название валюты"></td><td><input type="number" min="0" step="0.01" data-gpf="${i}|rate" value="${Number(x.rate) || 0}" aria-label="Курс"></td>\
 <td><span class="stepper"><button type="button" data-gpn="${i}|-1">−</button><input type="number" min="0" step="1" data-gpf="${i}|n" value="${Number(x.n) || 0}" aria-label="Количество"><button type="button" data-gpn="${i}|1">+</button></span></td>\
-<td class="muted">${usd((Number(x.n) || 0) * (Number(x.rate) || 0))}</td><td class="gp-a"><button type="button" class="ib" data-gpx="${i}" title="Разменять все в $ по курсу">в $</button><button type="button" class="ib x" data-gpdel="${i}" title="Убрать валюту (если монет нет)">×</button></td></tr>`
+<td class="muted">${usd((Number(x.n) || 0) * (Number(x.rate) || 0))}</td><td class="gp-a"><button type="button" class="ib" data-gpx="${i}" data-tip="Разменять все в $ по курсу" aria-label="Разменять все в $ по курсу">в $</button><button type="button" class="ib x" data-gpdel="${i}" data-tip="Убрать валюту (если монет нет)" aria-label="Убрать валюту (если монет нет)">×</button></td></tr>`
           ).join('')}</table>`
         : ''
-    }<div class="row gap gp-btns"><select data-gpadd="1" title="Добавить валюту в кошелек"><option value="">+ валюта…</option>${PRESET.filter(
+    }<div class="row gap gp-btns"><select data-gpadd="1" data-tip="Добавить валюту в кошелек" aria-label="Добавить валюту в кошелек"><option value="">+ валюта…</option>${PRESET.filter(
       ([n]) => !P.some(x => x.name === n)
     )
       .map(([n, r]) => `<option value="${esc(n)}">${n} ($${r})</option>`)
       .join('')}<option value="__own">Своя валюта…</option></select>${
       ci.length
-        ? `<button type="button" class="btn ghost sm" data-gpmove="1" title="Монеты из инвентаря (${ci.map(e => esc(G.ruName(S, 'e', e) || e.name)).join(', ')}) — в кошелек, с их весом">Монеты из инвентаря в кошелек</button>`
+        ? `<button type="button" class="btn ghost sm" data-gpmove="1" data-tip="Монеты из инвентаря (${ci.map(e => esc(G.ruName(S, 'e', e) || e.name)).join(', ')}) — в кошелек, с их весом">Монеты из инвентаря в кошелек</button>`
         : ''
     }</div></div>`;
 }

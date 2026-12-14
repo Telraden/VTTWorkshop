@@ -14,8 +14,10 @@ function html() {
     P = plScene();
   return HTM`<ul class="tb-snl">${L.map(
     s =>
-      `<li><button type="button" class="tb-sn${s === TS.sc ? ' on' : ''}" data-snav="${esc(s.id)}" title="Перейти. Правый щелчок — меню сцены">${s === P ? `<i class="tb-snp" title="Эту сцену видят игроки">${icon('u-show-players')}</i>` : ''}<span>${esc(s.name)}</span>${
-        s.plVis ? '' : `<i class="tb-snh" title="Игроки не могут выбрать ее сами">${icon('u-hide')}</i>`
+      `<li><button type="button" class="tb-sn${s === TS.sc ? ' on' : ''}" data-snav="${esc(s.id)}" data-tip="Перейти. Правый щелчок — меню сцены">${s === P ? `<i class="tb-snp" data-tip="Эту сцену видят игроки" aria-label="Эту сцену видят игроки">${icon('u-show-players')}</i>` : ''}<span>${esc(s.name)}</span>${
+        s.plVis
+          ? ''
+          : `<i class="tb-snh" data-tip="Игроки не могут выбрать ее сами" aria-label="Игроки не могут выбрать ее сами">${icon('u-hide')}</i>`
       }</button></li>`
   ).join('')}</ul>`;
 }

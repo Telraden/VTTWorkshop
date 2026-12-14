@@ -70,11 +70,11 @@ function settingsHtml(sc) {
   let lo = '',
     g = on && Terrain.grid(sc);
   if (g) lo = g.flat ? `земля ровная, ${fmt(g.lo)} ${u}` : `от ${fmt(g.lo)} до ${fmt(g.hi)} ${u}`;
-  return HTM`<label class="chk" title="Высота земли сцены: холмы закрывают обзор и свет, токены стоят на земле, 3D-вид — в настоящем масштабе. Выключено — сцена плоская, как раньше"><input type="checkbox" data-tvis="ter"${on ? ' checked' : ''}><span>Рельеф (3D)</span></label>${
+  return HTM`<label class="chk"><input type="checkbox" data-tvis="ter"${on ? ' checked' : ''}><span>Рельеф (3D)</span></label>${
     on
       ? HTM`<p class="small muted" data-terinfo="1">Высоты: ${lo}. Правка — кисть «Рельеф» (H).</p><div class="row gap">${
           sc.mapId
-            ? '<button type="button" class="btn ghost sm" data-tvis="terMap" title="Заново из областей и уровней «Высоты» Картографа; ручные правки пропадут">Из карты</button>'
+            ? '<button type="button" class="btn ghost sm" data-tvis="terMap" data-tip="Заново из областей и уровней «Высоты» Картографа; ручные правки пропадут">Из карты</button>'
             : ''
         }<button type="button" class="btn ghost sm" data-tvis="terFlat">Выровнять все</button></div>`
       : ''
@@ -205,7 +205,7 @@ function makeTerrainTool(T) {
   }
   function subBar(sel, tip) {
     const num = (key, title, v, min, max, step) =>
-      HTM`<label class="tb-dd" title="${title}"><small>${title}</small><input type="number" min="${min}" max="${max}" step="${step}" data-tterv="${key}" value="${v}" style="width:4.5rem"></label>`;
+      HTM`<label class="tb-dd" data-tip="${title}"><small>${title}</small><input type="number" min="${min}" max="${max}" step="${step}" data-tterv="${key}" value="${v}" style="width:4.5rem"></label>`;
     const u = (TS.sc && TS.sc.grid && TS.sc.grid.unitName) || '';
     return (
       sel('termode', MODES, B.mode, 'Кисть') +

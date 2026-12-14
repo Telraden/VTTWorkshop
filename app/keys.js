@@ -97,9 +97,9 @@ function open() {
     bar.innerHTML =
       '<input type="search" placeholder="Найти на экране" aria-label="Найти на экране">' +
       '<small class="fb-n" aria-live="polite"></small>' +
-      '<button type="button" class="x" data-fb="-1" title="Предыдущее (Shift+Enter, Shift+F3)">▲</button>' +
-      '<button type="button" class="x" data-fb="1" title="Следующее (Enter, F3)">▼</button>' +
-      '<button type="button" class="x" data-fb="x" title="Закрыть (Esc)">✕</button>';
+      '<button type="button" class="x" data-fb="-1" data-tip="Предыдущее (Shift+Enter, Shift+F3)" aria-label="Предыдущее">▲</button>' +
+      '<button type="button" class="x" data-fb="1" data-tip="Следующее (Enter, F3)" aria-label="Следующее">▼</button>' +
+      '<button type="button" class="x" data-fb="x" data-tip="Закрыть (Esc)" aria-label="Закрыть">✕</button>';
     document.body.appendChild(bar);
     const q = bar.querySelector('input');
     q.oninput = () => {

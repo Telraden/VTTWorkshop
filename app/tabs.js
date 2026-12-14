@@ -105,18 +105,17 @@ function paint() {
   for (const t of tabs) {
     const g = t.g && grp(t.g);
     if (g && g.id !== lastG)
-      h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" \
-title="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать">${esc(g.name || 'Группа')}${
+      h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" \ data-tip="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать">${esc(g.name || 'Группа')}${
         g.fold ? ` <small>${tabs.filter(x => x.g === g.id).length}</small>` : ''
       }</button>`;
     lastG = g ? g.id : null;
     if (g && g.fold && t.id !== act) continue;
-    h += `<div class="tab${t.id === act ? ' on' : ''}${g ? ' in-g' : ''}" draggable="true" data-tabid="${t.id}" title="${esc(t.title)}"${
+    h += `<div class="tab${t.id === act ? ' on' : ''}${g ? ' in-g' : ''}" draggable="true" data-tabid="${t.id}" data-tip="${esc(t.title)}"${
       g ? ` style="--g:${g.color}"` : ''
     }><button type="button" class="tab-b" data-tabgo="${t.id}">${esc(t.title)}</button>\
-<button type="button" class="tab-x" data-tabx="${t.id}" title="Закрыть вкладку (Ctrl+W)" aria-label="Закрыть вкладку">✕</button></div>`;
+<button type="button" class="tab-x" data-tabx="${t.id}" data-tip="Закрыть вкладку (Ctrl+W)" aria-label="Закрыть вкладку">✕</button></div>`;
   }
-  h += '<button type="button" class="tab-add" data-tabnew="1" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
+  h += '<button type="button" class="tab-add" data-tabnew="1" data-tip="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">+</button>';
   // те же вкладки — строка не переписывается (не мигает при каждой перерисовке листа)
   if (bar._h === h && bar.childNodes.length) return;
   bar._h = h;

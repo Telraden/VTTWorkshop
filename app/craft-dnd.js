@@ -394,7 +394,7 @@ function html(S, D) {
     .filter(id => libItem(S, id))
     .map(
       id =>
-        `<label class="chk small c5-t${hasTool(S, D, id) ? ' has' : ''}" title="${auto.has(id) ? 'Владение от класса или предыстории' : 'Владение от черты, расы или другого класса — отметь вручную'}${
+        `<label class="chk small c5-t${hasTool(S, D, id) ? ' has' : ''}" data-tip="${auto.has(id) ? 'Владение от класса или предыстории' : 'Владение от черты, расы или другого класса — отметь вручную'}${
           hasTool(S, D, id) ? '; есть в снаряжении' : '; в снаряжении нет'
         }"><input type="checkbox" data-c5tool="${id}"${P.has(id) ? ' checked' : ''}${auto.has(id) ? ' disabled' : ''}><span>${esc(toolName(S, id))}</span></label>`
     )
@@ -404,7 +404,7 @@ function html(S, D) {
     <p class="small muted">По SRD 5.2.1: нужен инструмент из списка «Craft» с владением, материалы на половину цены, день работы — 8 часов. Броска нет: вещь готова, когда отработаны все дни; дни не обязательно подряд. Помощник с тем же владением делит время (обычно один, больше — с разрешения ведущего).</p>
     <details class="c5-own"><summary class="small">Владение инструментами (${[...P].filter(id => libItem(S, id)).length})</summary><div class="c5-tools">${chips}</div></details>
     <div class="row gap cf-opts c5-opts"><label class="f sm">Что делать<select data-c5kind="1">${KINDS.map(([k, n]) => C.opt(k, n, st.kind === k)).join('')}</select></label>${pickHtml(S, D)}\
-    <label class="f sm" title="Помощники с тем же владением: время делится на число работающих">Помощников<input type="number" min="0" max="9" step="1" data-c5help="1" value="${st.help}" style="width:4.5rem"></label></div>
+    <label class="f sm">Помощников<input type="number" min="0" max="9" step="1" data-c5help="1" value="${st.help}" style="width:4.5rem"></label></div>
     ${
       p
         ? `<p class="small c5-info"><b>${esc(p.name)}</b>: материалы ${C.coinTxt(p.mat)}, время ${C.dayTxt(p.need / (1 + st.help))}${st.help ? ` (${C.dayTxt(p.need)} на одного)` : ''} <span class="muted">(${esc(p.note)}).</span>${
@@ -419,7 +419,7 @@ function html(S, D) {
               j => `<tr><td><b>${esc(j.name)}</b>${j.qty > 1 ? ' ×' + j.qty : ''}<small class="muted"> материалы ${C.coinTxt(j.mat)}${j.help ? ` · помощников ${j.help}` : ''}</small></td>\
 <td class="small"><progress max="${j.need}" value="${Math.min(j.done, j.need)}"></progress> ${C.dayTxt(j.done)} из ${C.dayTxt(j.need)}</td>\
 <td class="small">осталось ${C.dayTxt(left(j) / (1 + (j.help || 0)))}</td>\
-<td><button type="button" class="btn sm" data-c5day="${j.id}" title="8 часов работы: ${1 + (j.help || 0)} чел.-дн.">День работы</button><button type="button" class="x" data-c5del="${j.id}" title="Бросить работу">×</button></td></tr>`
+<td><button type="button" class="btn sm" data-c5day="${j.id}" data-tip="8 часов работы: ${1 + (j.help || 0)} чел.-дн.">День работы</button><button type="button" class="x" data-c5del="${j.id}" data-tip="Бросить работу" aria-label="Бросить работу">×</button></td></tr>`
             )
             .join('')}</tbody></table>`
         : ''

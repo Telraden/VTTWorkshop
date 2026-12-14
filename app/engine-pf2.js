@@ -142,7 +142,7 @@ const PF2 = (() => {
     if (m) return `${T.versatile || 'versatile'}: ${VERS[m[1]]}`;
     return s;
   }
-  const traitsHTML = arr => (arr || []).map(t => `<span title="${esc(t)}">${esc(trait(t))}</span>`).join(', ');
+  const traitsHTML = arr => (arr || []).map(t => `<span data-tip="${esc(t)}">${esc(trait(t))}</span>`).join(', ');
   const ruOf = (sec, en) => (RUD()[sec] || {})[en] || en || '';
   const featRu = n => ruOf('features', n),
     bgRu = b => (b ? ruOf('backgrounds', b.name) : ''),
@@ -1136,7 +1136,7 @@ const PF2 = (() => {
     box.insertAdjacentHTML(
       'beforeend',
       HTM`<button type="button" class="btn ghost sm" data-p2dmg="${esc(opt.crit)}" data-p2dmgt="${esc('Критический урон: ' + (opt.dmgTitle || ''))}" \
-        title="${esc(opt.critNote || '')}">${icon('dice')}Урон крита ${esc(opt.crit)}</button>`
+        data-tip="${esc(opt.critNote || '')}">${icon('dice')}Урон крита ${esc(opt.crit)}</button>`
     );
   }
 
@@ -1522,7 +1522,7 @@ PF2.quick = (S, c, head) => {
   const D = c.data,
     K = PF2.calc(S, D),
     cur = K.hpMax - ((D.hp || {}).lost || 0),
-    R = (t, k, v) => `<button type="button" data-qp="${esc(k)}" title="${esc(t)}"><span>${esc(t)}</span><b>${PF2.sg(v)}</b></button>`;
+    R = (t, k, v) => `<button type="button" data-qp="${esc(k)}" data-tip="${esc(t)}"><span>${esc(t)}</span><b>${PF2.sg(v)}</b></button>`;
   return (
     head +
     HTM`<div class="q-body"><div class="q-row"><b class="q-n">${esc(c.name || 'Без имени')}</b><span>КД ${K.AC.v}</span>\

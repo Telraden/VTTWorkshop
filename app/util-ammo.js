@@ -238,20 +238,20 @@ const Ammo = {
       F = Ammo.fits(eq, w).filter(x => x !== m),
       nm = x => esc(x.name || 'Предмет'),
       rl = Ammo.reload(w);
-    return HTM`<div class="am-in"><span class="am-c${m && !m.mag.cur ? ' bad' : ''}" title="${m ? esc(nm(m)) : 'Оружие не заряжено'}">${
+    return HTM`<div class="am-in"><span class="am-c${m && !m.mag.cur ? ' bad' : ''}" data-tip="${m ? esc(nm(m)) : 'Оружие не заряжено'}">${
       m ? `<b>${m.mag.cur}</b>/${m.mag.cap}${Ammo.kindName(m) ? ' · ' + esc(Ammo.kindName(m)) : ''}` : 'не заряжено'
     }</span>${
       m
-        ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" title="Сколько выстрелов">\
+        ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" data-tip="Сколько выстрелов" aria-label="Сколько выстрелов">\
           <button type="button" class="ib" data-am="shot|${Ammo.id(w)}">Выстрел</button>\
           <button type="button" class="ib" data-am="unload|${Ammo.id(w)}">Вынуть</button>`
         : ''
     }${
       F.length
-        ? HTM`<select data-am-sel="${Ammo.id(w)}" title="Магазин">${F.map(x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`).join('')}</select>\
+        ? HTM`<select data-am-sel="${Ammo.id(w)}" data-tip="Магазин" aria-label="Магазин">${F.map(x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`).join('')}</select>\
           <button type="button" class="ib" data-am="load|${Ammo.id(w)}">${m ? 'Сменить' : 'Зарядить'}</button>`
         : ''
-    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}" title="Новый полный магазин к этому оружию; вместимость — из характеристики «Выстрелы»">+ магазин${
+    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}">+ магазин${
       Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''
     }</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
   },
@@ -271,10 +271,10 @@ const Ammo = {
             ${Ammo.reload(w).n ? ` · перезарядка ${Ammo.reload(w).n} ход.${Ammo.reload(w).each ? ' на выстрел' : ''}` : ''}</span>\
             <div class="row gap">${
               m
-                ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" style="width:4.5rem" title="Сколько выстрелов (стрел, пуль)">\
+                ? HTM`<input type="number" min="1" value="1" data-am-n="${Ammo.id(w)}" style="width:4.5rem" data-tip="Сколько выстрелов (стрел, пуль)" aria-label="Сколько выстрелов (стрел, пуль)">\
                   <button type="button" class="btn ghost sm" data-am="shot|${Ammo.id(w)}">Выстрел</button><button type="button" class="btn ghost sm" data-am="unload|${Ammo.id(w)}\
                   " \
-                 >Вынуть</button>`
+                  >Вынуть</button>`
                 : ''
             }\
             ${
@@ -288,8 +288,7 @@ const Ammo = {
                   : '<span class="muted small">нет подходящих магазинов</span>'
             }\
             <button \
-            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}" title="Новый полный магазин к этому оружию; вместимость берется из его характеристики \
-            «Выстрелы»">+ магазин${Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''}</button>${''}</div></div>`;
+            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}">+ магазин${Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''}</button>${''}</div></div>`;
         })
         .join('')}\
       ${
@@ -305,12 +304,12 @@ const Ammo = {
                       ? HTM`<select data-am-f="${Ammo.id(m)}|kind">${Object.entries(Ammo.KINDS)
                           .map(
                             ([k, v]) =>
-                              `<option value="${k}"${(m.mag.kind || '') === k ? ' selected' : ''} title="${esc(v[4])}">${v[0]}</option>`
+                              `<option value="${k}"${(m.mag.kind || '') === k ? ' selected' : ''} data-tip="${esc(v[4])}">${v[0]}</option>`
                           )
                           .join('')}\
                         </select>${
                           ['aphc', 'apds'].includes(m.mag.kind)
-                            ? `<label class="chk small" title="Калибр 20 мм и больше: у бронебойных тип урона не снижается (Basic Set, с. 279)"><input type="checkbox" data-am-f="${Ammo.id(m)}|big"${m.mag.big ? ' checked' : ''}><span>от 20 мм</span></label>`
+                            ? `<label class="chk small" data-tip="Калибр 20 мм и больше: у бронебойных тип урона не снижается (Basic Set, с. 279)"><input type="checkbox" data-am-f="${Ammo.id(m)}|big"${m.mag.big ? ' checked' : ''}><span>от 20 мм</span></label>`
                             : ''
                         }`
                       : `<input data-am-f="${Ammo.id(m)}|kind" value="${esc(m.mag.kind || '')}" placeholder="обычные" style="width:7rem">`
@@ -321,7 +320,7 @@ const Ammo = {
                   ).join('')}\
                   </select>\
                   </td>\
-                  <td><button type="button" class="x" data-am="unmag|${Ammo.id(m)}" title="Больше не магазин">×</button></td></tr>`
+                  <td><button type="button" class="x" data-am="unmag|${Ammo.id(m)}" data-tip="Больше не магазин" aria-label="Больше не магазин">×</button></td></tr>`
             ).join('')}\
             </table>`
           : ''
@@ -344,7 +343,7 @@ const Ammo = {
           ? HTM`<div class="row gap"><span class="small">Сделать магазином</span><select id="amNewI">${others
               .map(x => `<option value="${Ammo.id(x)}">${nm(x)}</option>`)
               .join('')}</select>\
-            <input type="number" min="1" value="30" id="amNewC" style="width:4.5rem" title="Вместимость"><button type="button" class="btn ghost sm" data-am="mk|">Сделать</button>\
+            <input type="number" min="1" value="30" id="amNewC" style="width:4.5rem" data-tip="Вместимость" aria-label="Вместимость"><button type="button" class="btn ghost sm" data-am="mk|">Сделать</button>\
             </div>`
           : ''
       }\

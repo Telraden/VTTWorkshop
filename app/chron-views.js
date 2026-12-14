@@ -90,7 +90,7 @@ function makeViews(X) {
         зерна 3Э 427">\
         <button type="button" class="btn ghost sm" data-sworld="1">${icon('initiative')}Из календаря</button>\
         </span></label></div>
-        <h3>Итоги сессии</h3><p><button type="button" class="btn ghost sm" data-qol="recap" data-book="${esc(X.B.id)}" data-sess="${esc(x.id)}" title="Черновик из чата и боев на столе с начала сессии; сам не сохраняется">${icon('texts')}Собрать итоги сессии</button></p>${RichEdit.bar({ h: 'h3' })}\
+        <h3>Итоги сессии</h3><p><button type="button" class="btn ghost sm" data-qol="recap" data-book="${esc(X.B.id)}" data-sess="${esc(x.id)}" data-tip="Черновик из чата и боев на столе с начала сессии; сам не сохраняется">${icon('texts')}Собрать итоги сессии</button></p>${RichEdit.bar({ h: 'h3' })}\
         <div class="ch-ed tx-ed rx" data-rx="at" data-rx-book="${esc(X.B.id)}" contenteditable="true" spellcheck="true" lang="ru">${x.html || '<p></p>'}</div><p class="muted small rx-hint">${RichEdit.HINT}</p>
         <label class="f">Заметки ведущего \
         (игрокам не показываются)<textarea rows="3" data-sf="gm">${esc(x.gm || '')}</textarea>\
@@ -191,8 +191,8 @@ function makeViews(X) {
     return HTM`<h3>Облики</h3><p class="muted small">Разные арты одного персонажа: маскировка, превращение, возраст. Выбранный облик идет в портрет и на стол.</p>\
       <div class="ch-looks">${L.map(
         l =>
-          HTM`<figure class="${(o.look || (L[0] || {}).id) === l.id ? 'on' : ''}"><button type="button" data-lkset="${ref}|${l.id}" title="Сделать текущим">\
-            <img src="${l.img}" alt=""></button><figcaption>${esc(l.name)}</figcaption><button type="button" class="x" data-lkdel="${ref}|${l.id}" title="Убрать">×</button>\
+          HTM`<figure class="${(o.look || (L[0] || {}).id) === l.id ? 'on' : ''}"><button type="button" data-lkset="${ref}|${l.id}" data-tip="Сделать текущим" aria-label="Сделать текущим">\
+            <img src="${l.img}" alt=""></button><figcaption>${esc(l.name)}</figcaption><button type="button" class="x" data-lkdel="${ref}|${l.id}" data-tip="Убрать" aria-label="Убрать">×</button>\
             </figure>`
       ).join('')}\
       <button \
@@ -302,7 +302,7 @@ function makeViews(X) {
         <div class="row gap"><button type="button" class="btn ghost sm" data-nedit="1">${icon('wizard')}Изменить</button>\
         <button type="button" class="btn ghost sm" data-ndeck="${X.st.cur}">${n.deck ? 'Убрать из «На подходе»' : 'На подходе'}</button>\
         <button type="button" class="btn ghost sm" data-ntable="1">${icon('token')}На стол</button>\
-        <button type="button" class="btn ghost sm" data-nlore="1" title="Страница с таким же названием в книге кампании">${icon('journal')}${
+        <button type="button" class="btn ghost sm" data-nlore="1" data-tip="Страница с таким же названием в книге кампании">${icon('journal')}${
           X.B.pages.some(p => p.title.toLowerCase() === n.name.toLowerCase()) ? 'Страница в лоре' : 'Создать страницу в лоре'
         }\
         </button>\
@@ -383,7 +383,7 @@ function makeViews(X) {
       .map(c => `<option${f === c ? ' selected' : ''}>${c}</option>`)
       .join('')}\
       </select>\
-      ${X.st.view === 'list' ? '' : `<label class="chk small" title="НИП одной фракции и ее команда — в общей рамке"><input type="checkbox" data-rgframes${X.st.gframes !== false ? ' checked' : ''}><span>Рамки фракций</span></label><button type="button" class="btn ghost sm" data-rshare="1">${icon('u-show')}Показать игрокам</button>`}\
+      ${X.st.view === 'list' ? '' : `<label class="chk small"><input type="checkbox" data-rgframes${X.st.gframes !== false ? ' checked' : ''}><span>Рамки фракций</span></label><button type="button" class="btn ghost sm" data-rshare="1">${icon('u-show')}Показать игрокам</button>`}\
       <button type="button" class="btn ghost sm" data-rview="${X.st.view === 'list' ? 'map' : 'list'}">${X.st.view === 'list' ? 'Карта' : 'Список'}</button>\
       <button type="button" class="btn" data-rnew="1">${icon('plus')}Связь</button></span></div>
       ${
@@ -434,8 +434,8 @@ function makeViews(X) {
                     e ? `<a href="#" class="lk" data-cgo="${e.ref}">${esc(e.name)}</a>` : '<i class="muted">не занято</i>'
                   }\
                   </b>${n.hidden ? '<small class="muted">для игроков: неизвестно</small>' : ''}</span>\
-                  <span class="row"><button type="button" class="x" data-oedit="${n.id}" title="Изменить">${icon('wizard')}</button>\
-                  <button type="button" class="x" data-okid="${o.id}|${n.id}" title="Подчиненный">${icon('plus')}</button></span>`
+                  <span class="row"><button type="button" class="x" data-oedit="${n.id}" data-tip="Изменить" aria-label="Изменить">${icon('wizard')}</button>\
+                  <button type="button" class="x" data-okid="${o.id}|${n.id}" data-tip="Подчиненный" aria-label="Подчиненный">${icon('plus')}</button></span>`
             }\
               </div>${tree(o, n.id)}</li>`;
           }).join('')}\
@@ -537,7 +537,7 @@ function makeViews(X) {
                       </div></div>`
                     : HTM`<div class="ch-th" draggable="true" data-thdrag="${x.id}"><b>${esc(x.title)}</b>${
                         x.tension
-                          ? `<span class="ch-tn" title="Напряжение">${'▮'.repeat(x.tension)}${'▯'.repeat(5 - x.tension)}</span>`
+                          ? `<span class="ch-tn" data-tip="Напряжение">${'▮'.repeat(x.tension)}${'▯'.repeat(5 - x.tension)}</span>`
                           : ''
                       }\
                       <p>${esc((x.text || '').slice(0, 160))}</p>${
@@ -574,7 +574,7 @@ function makeViews(X) {
             (x, i) =>
               HTM`<div class="ch-note" style="--nc:${x.color || '#34d6c8'}">${
                 x.gms
-                  ? `<small class="muted" title="Заметка с экрана ведущего (Ctrl+G); правка здесь снимет оформление">${esc(GMS_NOTE[x.gms] || 'Экран ведущего')}</small>`
+                  ? `<small class="muted" data-tip="Заметка с экрана ведущего (Ctrl+G); правка здесь снимет оформление">${esc(GMS_NOTE[x.gms] || 'Экран ведущего')}</small>`
                   : ''
               }<textarea rows="4" data-sn="${i}" aria-label="${esc(x.gms ? GMS_NOTE[x.gms] || 'Заметка' : 'Заметка')}">${esc(x.text || '')}</textarea>\
                 <span class="row gap">${['#34d6c8', '#7ad1ff', '#9b8cff', '#4cc98a', '#8fb8ff']

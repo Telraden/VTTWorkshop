@@ -192,7 +192,7 @@ async function open() {
       v.note ? ` <span>${esc(v.note)}</span>` : ''
     }</span><span class="row gap"><button type="button" class="btn ghost sm" data-ver="view">Посмотреть</button>` +
     `<button type="button" class="btn ghost sm" data-ver="back">Вернуть эту версию</button>` +
-    `<button type="button" class="x" data-ver="del" title="Удалить версию" aria-label="Удалить версию">×</button></span></li>`;
+    `<button type="button" class="x" data-ver="del" data-tip="Удалить версию" aria-label="Удалить версию">×</button></span></li>`;
   const box = G$.Rules.modal(
     `<h2>История версий: ${esc(c.name || 'Без имени')}</h2>` +
       '<div class="row gap ver-new"><input id="verNote" placeholder="Заметка к версии (необязательно)" aria-label="Заметка к версии">' +

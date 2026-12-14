@@ -170,9 +170,9 @@ const Chron = (() => {
         HTM`<div class="ch"><nav class="ch-nav blk"><b class="lr-bt">${esc(B.name)}</b><small class="muted">${B.net ? 'хроника кампании · копия от ведущего' + (B.net.gm ? ' ' + esc(B.net.gm) : '') : 'хроника кампании'}</small>${SECS.map(
           ([k, n, ic]) => `<button type="button" data-cs="${k}" class="${sec === k ? 'on' : ''}">${icon(ic)}${n}</button>`
         ).join('')}\
-        </nav>\
-        <section class="ch-m blk">${{ over, sess, time, cast, rels, hier, crews, favs, plan, lines, gen, play: Play.view }[sec]()}</section>\
-        </div>`
+          </nav>\
+          <section class="ch-m blk">${{ over, sess, time, cast, rels, hier, crews, favs, plan, lines, gen, play: Play.view }[sec]()}</section>\
+          </div>`
       );
       if (sec === 'rels' && st.view !== 'list') graph($('.ch-g', root));
       const ed = $('.ch-ed', root);
@@ -447,7 +447,7 @@ const Chron = (() => {
       return HTM`<h3>Облики</h3><p class="muted small">Разные образы персонажа. Выбранный становится портретом и токеном.</p>\
         <div class="ch-looks">${L.map(
           l =>
-            HTM`<figure class="${(c.look || (L[0] || {}).id) === l.id ? 'on' : ''}"><button type="button" data-lkset="${l.id}" title="Сделать текущим">\
+            HTM`<figure class="${(c.look || (L[0] || {}).id) === l.id ? 'on' : ''}"><button type="button" data-lkset="${l.id}" data-tip="Сделать текущим" aria-label="Сделать текущим">\
               <img src="${l.img}" alt=""></button><figcaption>${esc(l.name)}</figcaption><button type="button" class="x" data-lkdel="${l.id}">×</button>\
               </figure>`
         ).join('')}\

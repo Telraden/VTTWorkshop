@@ -112,16 +112,16 @@ function makeHud(T) {
       nc = (H.conds || []).length,
       bar = (b, cls) =>
         b
-          ? HTM`<label class="hud-bar ${cls}"${b.col ? ` style="--bc:${b.col}"` : ''} title="${esc(b.n)}${b.ro ? ' (с листа)' : ': число, или +3 / −2'}${b.cyc ? '. Щелчок по названию — другая полоска (ЕУ, запасы)' : ''}"><small${b.cyc ? ' class="hud-cyc" data-hcyc="1"' : ''}>${esc(b.n)}</small><input data-hbar="${b.k}" value="${esc(String(b.v ?? ''))}"${b.ro ? ' readonly' : ''} inputmode="numeric" aria-label="${esc(b.n)}">${
+          ? HTM`<label class="hud-bar ${cls}"${b.col ? ` style="--bc:${b.col}"` : ''} data-tip="${esc(b.n)}${b.ro ? ' (с листа)' : ': число, или +3 / −2'}${b.cyc ? '. Щелчок по названию — другая полоска (ЕУ, запасы)' : ''}"><small${b.cyc ? ' class="hud-cyc" data-hcyc="1"' : ''}>${esc(b.n)}</small><input data-hbar="${b.k}" value="${esc(String(b.v ?? ''))}"${b.ro ? ' readonly' : ''} inputmode="numeric" aria-label="${esc(b.n)}">${
               b.max !== undefined && b.max !== '' ? `<small class="hud-mx">/ ${esc(String(b.max))}</small>` : ''
             }</label>`
           : '',
       btn = (k, ic, title, on) =>
-        `<button type="button" class="hud-b${on ? ' on' : ''}" data-hud="${k}" title="${esc(title)}" aria-label="${esc(title)}">${tbIcon(ic, FB[ic])}</button>`,
+        `<button type="button" class="hud-b${on ? ' on' : ''}" data-hud="${k}" data-tip="${esc(title)}" aria-label="${esc(title)}">${tbIcon(ic, FB[ic])}</button>`,
       ch = charOf(t),
       canAtk = !!(ch && T.engOf(t) && T.engOf(t).strikeList);
     return HTM`<div class="hud-col hud-l">\
-      <div class="hud-elev" title="Высота над полом, ${esc(unit())}">${btn('up', 'u-chevron-up', 'Выше')}<label class="hud-elw">${tbIcon('u-elevation', FB['u-elevation'])}<input data-hel="1" value="${esc(String(t.elev ?? 0))}" aria-label="Высота над полом"></label>${btn('down', 'u-chevron-down', 'Ниже')}</div>\
+      <div class="hud-elev" data-tip="Высота над полом, ${esc(unit())}">${btn('up', 'u-chevron-up', 'Выше')}<label class="hud-elw">${tbIcon('u-elevation', FB['u-elevation'])}<input data-hel="1" value="${esc(String(t.elev ?? 0))}" aria-label="Высота над полом"></label>${btn('down', 'u-chevron-down', 'Ниже')}</div>\
       ${btn('front', 'u-arrow-up', 'На передний план')}${btn('back', 'u-arrow-down', 'На задний план')}${btn('cfg', 'u-settings', 'Настройки токена: имя, размер, сторона, зрение')}</div>\
       ${bar(b2, 'hud-top')}${bar(hp, 'hud-bot')}\
       <div class="hud-col hud-r">${btn('hide', t.hidden ? 'u-hide' : 'u-show', t.hidden ? 'Показать игрокам' : 'Спрятать от игроков', t.hidden)}\
@@ -135,13 +135,13 @@ function makeHud(T) {
   function palHTML(t) {
     if (pal === 'conds') {
       const H = holder(t),
-        L = Conds.listWith(eng(t), H);
+        L = Conds.list(eng(t));
       return HTM`<div class="hud-pal hud-cnd" role="group" aria-label="Состояния">${L.map(c => {
         const on = (H.conds || []).find(x => x.id === c.id),
           // D&D и PF2e: текст книги из перевода (tr-view.js), иначе свое описание
           r = trRec(eng(t), 'conditions', c.id),
           ds = (r && r.ruDesc && trTip(r)) || c.desc;
-        return `<button type="button" class="hud-c${on ? ' on' : ''}" data-hcnd="${esc(c.id)}" title="${esc(c.name + (ds ? ' — ' + ds : ''))}" aria-pressed="${!!on}" style="--cc:${esc(c.color)}">${G$.Conds.symHtml(c)}<small>${esc(c.name)}</small>${on && on.n ? `<i>${on.n}</i>` : ''}</button>`;
+        return `<button type="button" class="hud-c${on ? ' on' : ''}" data-hcnd="${esc(c.id)}" data-tip="${esc(c.name + (ds ? ' — ' + ds : ''))}" aria-pressed="${!!on}" style="--cc:${esc(c.color)}">${G$.Conds.symHtml(c)}<small>${esc(c.name)}</small>${on && on.n ? `<i>${on.n}</i>` : ''}</button>`;
       }).join('')}</div>`;
     }
     if (pal === 'man')
@@ -149,7 +149,7 @@ function makeHud(T) {
         .filter(([k]) => k)
         .map(
           ([k, m]) =>
-            `<button type="button" class="hud-m${t.man === k ? ' on' : ''}" data-hman="${k}" title="${esc(manText(k) || m[0])}">${esc(m[0])}</button>`
+            `<button type="button" class="hud-m${t.man === k ? ' on' : ''}" data-hman="${k}" data-tip="${esc(manText(k) || m[0])}">${esc(m[0])}</button>`
         )
         .join('')}<button type="button" class="hud-m" data-hman="">— без маневра —</button></div>`;
     if (pal === 'more') {

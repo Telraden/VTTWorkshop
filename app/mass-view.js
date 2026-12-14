@@ -28,12 +28,12 @@ import { MassCmd } from './mass-cmd.js';
 // VTT Workshop © Sardor Isakhodjaev
 
 const chk = (A, i, u, k, t, title = '') =>
-  `<label class="chk small"${title ? ` title="${esc(title)}"` : ''}><input type="checkbox" data-mf="${A.id}|${i}|${k}"${(u.f || {})[k] ? ' checked' : ''}><span>${t}</span></label>`;
+  `<label class="chk small"${title ? ` data-tip="${esc(title)}"` : ''}><input type="checkbox" data-mf="${A.id}|${i}|${k}"${(u.f || {})[k] ? ' checked' : ''}><span>${t}</span></label>`;
 // редкие особенности (с. 10–14, 34): под «Еще»
 function moreFx(A, u, i) {
   const f = u.f || {},
     sel = (k, t, opts, title) =>
-      HTM`<label class="f small" title="${esc(title)}">${t}<select data-mfs="${A.id}|${i}|${k}"><option value="">нет</option>${opts
+      HTM`<label class="f small" data-tip="${esc(title)}">${t}<select data-mfs="${A.id}|${i}|${k}"><option value="">нет</option>${opts
         .map(([v, n]) => `<option value="${v}"${f[k] === v ? ' selected' : ''}>${n}</option>`)
         .join('')}</select></label>`,
     on = ['imp', 'fan', 'disl', 'hover', 'flag', 'mil', 'merc'].filter(k => f[k]).length + (u.late5 ? 1 : 0);
@@ -43,7 +43,7 @@ function moreFx(A, u, i) {
     ${chk(A, i, u, 'disl', 'нелояльные', 'Больше 10% СО войска — перед боем проверка мятежа: 3d против (процент СО / 10) + 2 (с. 10–11). Цену назначает ведущий')}\
     ${canHover(u) ? chk(A, i, u, 'hover', 'ховеркрафт', 'ТУ7+, прибрежная или моторизованная мобильность: ходит как тот и другой, болото и пустыня для него как равнина; цена +80% (с. 12)') : ''}\
     ${isWaterU(u) ? chk(A, i, u, 'flag', 'флагман', 'Корабль командующего: элемент УВ в водном бою и при десанте; один на войско (с. 11)') : ''}\
-    ${u.t5 ? `<label class="chk small" title="Вариант конца ТУ5: половина СО (с. 34)"><input type="checkbox" data-mf="${A.id}|${i}|late5"${u.late5 ? ' checked' : ''}><span>конец ТУ5 (СО ½)</span></label>` : ''}\
+    ${u.t5 ? `<label class="chk small" data-tip="Вариант конца ТУ5: половина СО (с. 34)"><input type="checkbox" data-mf="${A.id}|${i}|late5"${u.late5 ? ' checked' : ''}><span>конец ТУ5 (СО ½)</span></label>` : ''}\
     ${sel(
       'mil',
       'Ополчение',
@@ -67,9 +67,10 @@ function moreFx(A, u, i) {
 const unitRow = (A, u, i) =>
   HTM`<tr><td>${
     u.own
-      ? HTM`<input data-mu="${A.id}|${i}|n" value="${esc(u.n)}" title="Название"><input data-mu="${A.id}|${i}|ts" type="number" step="0.5" value="${u.ts}" style="width:5rem" \
-        title="СО одного элемента">\
-        <input data-mu="${A.id}|${i}|clsTxt" value="${esc((u.cls || []).join(', '))}" placeholder="Классы: Кав, Стр…" title="Воз, Брн, Арт, УВ, Кав, Стр, Инж, \
+      ? HTM`<input data-mu="${A.id}|${i}|n" value="${esc(u.n)}" data-tip="Название" aria-label="Название"><input data-mu="${A.id}|${i}|ts" type="number" step="0.5" value="${u.ts}" style="width:5rem" \
+        data-tip="СО одного элемента" aria-label="СО одного элемента">\
+        <input data-mu="${A.id}|${i}|clsTxt" value="${esc((u.cls || []).join(', '))}" placeholder="Классы: Кав, Стр…" data-tip="Воз, Брн, Арт, УВ, Кав, Стр, Инж, \
+        Вод, Разв" aria-label="Воз, Брн, Арт, УВ, Кав, Стр, Инж, \
         Вод, Разв">\
         <label class="chk small"><input type="checkbox" data-mf="${A.id}|${i}|supf"${u.sup ? ' checked' : ''}><span>поддержка (СО в скобках)</span>\
         </label>`
@@ -88,7 +89,8 @@ const unitRow = (A, u, i) =>
     </td>
   <td><input type="number" min="0" data-mu="${A.id}|${i}|qty" value="${u.qty}" style="width:4.5rem"></td>
   <td>\
-    <input type="number" min="0" max="12" data-mu="${A.id}|${i}|tlNow" value="${u.tlNow ?? u.tl}" style="width:4rem" title="ТУ войска. У отмеченных элементов \
+    <input type="number" min="0" max="12" data-mu="${A.id}|${i}|tlNow" value="${u.tlNow ?? u.tl}" style="width:4rem" data-tip="ТУ войска. У отмеченных элементов \
+    СО удваивается за каждый ТУ после появления (ТУ ${u.tl})" aria-label="ТУ войска. У отмеченных элементов \
     СО удваивается за каждый ТУ после появления (ТУ ${u.tl})"${u.dbl ? '' : ' disabled'}>\
     </td>
   <td><select data-mu="${A.id}|${i}|qe">${Object.entries(QE)
@@ -102,29 +104,29 @@ const unitRow = (A, u, i) =>
   <td>${chk(A, i, u, 'night', 'ночные')}${chk(A, i, u, 'amph', 'десант', 'Водный или воздушный десант')}\
     ${chk(A, i, u, 'herm', 'герметичный', 'Герметичный: защищен от химического оружия, при ядерном ударе теряет 40%')}${chk(A, i, u, 'allw', 'всепогодные')}\
     ${chk(A, i, u, 'nightc', 'ночные существа', 'Ночные существа: ночь для них как день, а день как ночь; вместе с «ночными» — без штрафа в любое время (с. 14)')}\
-    ${chk(A, i, u, 'super', 'суперсолдаты', 'Суперсолдаты: базовая СО ×2, цена +200% (с. 14)')}<select data-mft="${A.id}|${i}" title="Приспособлены к ландшафту: СО ×2 в нем, создание +20%, содержание без надбавки (с. 14)">\
+    ${chk(A, i, u, 'super', 'суперсолдаты', 'Суперсолдаты: базовая СО ×2, цена +200% (с. 14)')}<select data-mft="${A.id}|${i}" data-tip="Приспособлены к ландшафту: СО ×2 в нем, создание +20%, содержание без надбавки (с. 14)" aria-label="Приспособлены к ландшафту: СО ×2 в нем, создание +20%, содержание без надбавки (с. 14)">\
     <option value="">ландшафт —</option>${ADT.map(t => `<option${(u.f || {}).terr === t ? ' selected' : ''}>${t}</option>`).join('')}</select>${moreFx(A, u, i)}\
     </td>
   <td><input type="number" step="0.5" data-mu="${A.id}|${i}|tsOwn" value="${u.tsOwn ?? ''}" placeholder="${fmt(unitTS(u, null))}" style="width:5rem" \
-    title="Своя СО одного элемента вместо расчетной">\
+    data-tip="Своя СО одного элемента вместо расчетной" aria-label="Своя СО одного элемента вместо расчетной">\
     </td>
-  <td><b>${fmt(unitTS(u, null) * (Number(u.qty) || 0))}</b></td><td><button type="button" class="x" data-mudis="${A.id}|${i}" title="Распустить (с. 20)">${icon('minus')}</button>\
-    <button type="button" class="x" data-mudel="${A.id}|${i}" title="Убрать">×</button>\
+  <td><b>${fmt(unitTS(u, null) * (Number(u.qty) || 0))}</b></td><td><button type="button" class="x" data-mudis="${A.id}|${i}" data-tip="Распустить (с. 20)" aria-label="Распустить (с. 20)">${icon('minus')}</button>\
+    <button type="button" class="x" data-mudel="${A.id}|${i}" data-tip="Убрать" aria-label="Убрать">×</button>\
     </td></tr>`;
 export function armyHTML(A) {
   const s = sum(A, null),
     groups = [...new Set(M.EL.map(e => e.g))];
   return HTM`<section class="blk"><div class="row gap between"><input class="ms-n" data-ma="${A.id}|name" value="${esc(A.name)}">\
     <span class="row gap"><label class="f">Стратегия командира<input type="number" data-ma="${A.id}|skill" value="${A.skill}" style="width:5rem">\
-    </label><label class="f" title="Лидерство командира: броски за несдержанных и фанатиков (с. 11–12). Пусто — как Стратегия">Лидерство<input type="number" data-ma="${A.id}|lead" \
+    </label><label class="f" data-tip="Лидерство командира: броски за несдержанных и фанатиков (с. 11–12). Пусто — как Стратегия">Лидерство<input type="number" data-ma="${A.id}|lead" \
     value="${A.lead ?? ''}" placeholder="${A.skill}" style="width:5rem"></label><button type="button" class="btn ghost sm" data-madup="${A.id}">Копировать</button><button \
     type="button" class="btn danger sm" data-madel="${A.id}">Удалить</button>\
     </span></div>
     ${MassCmd.html(A, esc)}
     ${
       A.units.length
-        ? HTM`<div class="ms-tw"><table class="g-sk ms-t"><tr><th>Элемент</th><th title="Количество">Кол.</th><th title="Технологический уровень">ТУ</th><th>Снаряжение</th><th>Солдаты</th>\
-          <th title="Десант, всепогодные, ночные, герметичные, приспособленные: +20% к цене; суперсолдаты +200%, ховеркрафт +80% (с. 69)">Особенности</th><th title="Своя сила отряда одного элемента вместо расчетной">Своя СО</th><th title="Сила отряда (Troop Strength)">СО</th><th></th></tr>${A.units.map((u, i) => unitRow(A, u, i)).join('')}</table>\
+        ? HTM`<div class="ms-tw"><table class="g-sk ms-t"><tr><th>Элемент</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th data-tip="Технологический уровень" aria-label="Технологический уровень">ТУ</th><th>Снаряжение</th><th>Солдаты</th>\
+          <th data-tip="Десант, всепогодные, ночные, герметичные, приспособленные: +20% к цене; суперсолдаты +200%, ховеркрафт +80% (с. 69)">Особенности</th><th>Своя СО</th><th data-tip="Сила отряда (Troop Strength)" aria-label="Сила отряда (Troop Strength)">СО</th><th></th></tr>${A.units.map((u, i) => unitRow(A, u, i)).join('')}</table>\
           </div>`
         : '<p class="muted">Элементов нет. Добавь из списка ниже.</p>'
     }\
@@ -206,10 +208,14 @@ function sideHTML(k, A, bs, B) {
     <p class="small muted">${ST[s.st][3]}. Модификатор сейчас: ${sign(sm)}.</p>
     <div class="row gap ms-f">\
     <label class="f">Риск −3…+3<input type="number" min="-3" max="3" data-ms="${k}|risk" value="${s.risk}"></label>\
-    <label class="f">Действия героев<input type="number" data-ms="${k}|hero" value="${s.hero}" title="Бросок Героизма 3d против 5 + риск героя, +1 за навык 15+ или полезную способность, \
+    <label class="f">Действия героев<input type="number" data-ms="${k}|hero" value="${s.hero}" data-tip="Бросок Героизма 3d против 5 + риск героя, +1 за навык 15+ или полезную способность, \
+    +1 если командует элементом, +1 с Фанатичным или Несдержанным элементом, −1 с элементом поддержки или в тылу (с. 49). Успех +1 (+2 при критическом), \
+    критический провал −1" aria-label="Бросок Героизма 3d против 5 + риск героя, +1 за навык 15+ или полезную способность, \
     +1 если командует элементом, +1 с Фанатичным или Несдержанным элементом, −1 с элементом поддержки или в тылу (с. 49). Успех +1 (+2 при критическом), \
     критический провал −1">\
-    </label><label class="f">Бонус защиты<input type="number" min="0" data-ms="${k}|db" value="${s.db}" title="Действует только при защитной стратегии. В \
+    </label><label class="f">Бонус защиты<input type="number" min="0" data-ms="${k}|db" value="${s.db}" data-tip="Действует только при защитной стратегии. В \
+    спланированном бою — у стороны с инициативой, во встречном — только у укрепленного лагеря. Обычно +1 на равнине или 1d/2 (вверх) в другой местности; еще +1 \
+    в холмах, +2 в горах и застроенных районах (с. 48)" aria-label="Действует только при защитной стратегии. В \
     спланированном бою — у стороны с инициативой, во встречном — только у укрепленного лагеря. Обычно +1 на равнине или 1d/2 (вверх) в другой местности; еще +1 \
     в холмах, +2 в горах и застроенных районах (с. 48)">\
     </label><label class="f">Особое −3…+3<input type="number" min="-3" max="3" data-ms="${k}|spec" value="${s.spec}">\
@@ -222,7 +228,7 @@ function sideHTML(k, A, bs, B) {
     }\
     ${(B.rear || {})[k] ? `<p class="small bad">Потери тыла: ${B.rear[k]}%</p>` : ''}
     <label class="f">Раздел командования (три враждебные стороны), штраф 0…4<input type="number" min="0" max="4" data-ms="${k}|split" value="${Math.abs(Number(s.split) || 0)}" \
-    title="Командир, ведущий два сражения сразу, делит штраф −4 между ними: 0 и −4, −1 и −3 или −2 и −2">\
+    data-tip="Командир, ведущий два сражения сразу, делит штраф −4 между ними: 0 и −4, −1 и −3 или −2 и −2" aria-label="Командир, ведущий два сражения сразу, делит штраф −4 между ними: 0 и −4, −1 и −3 или −2 и −2">\
     </label>${B.chem && B.chem[k] ? '<p class="small bad">Войска в защитных костюмах: −2 к Стратегии.</p>' : ''}${
       A && A.allied
         ? HTM`<p class="small muted">Союзники как одна армия: Стратегия ${A.skill} (среднее, вниз, −1). При разных стратегиях действует стратегия большей армии — «${esc(A.big)}\
@@ -372,7 +378,7 @@ function logiHTML(A) {
     </select>\
     </label>
     <label class="f">Пополнение, % войска<input type="number" min="0" max="100" data-ml="${A.id}|repl" value="${L.repl || 0}" style="width:5rem">\
-    </label><label class="f" title="Магия, суперетехнологии, нанотехнологии: бесплатный бюджет только на восстановление потерь. Пример книги: \
+    </label><label class="f" data-tip="Магия, суперетехнологии, нанотехнологии: бесплатный бюджет только на восстановление потерь. Пример книги: \
     клирик-целитель — $10К в день, $300К в месяц (с. 20)">Суперлечение, $ в месяц<input type="number" min="0" step="1000" data-ml="${A.id}|heal" value="${L.heal || 0}" \
     style="width:7rem"></label>${A.ready === 'none' ? `<button type="button" class="btn ghost sm" data-mlloss="${A.id}">Применить 5% потерь</button>` : ''}</div>
     <table class="g-sk">\
@@ -425,7 +431,7 @@ function prisHTML(B, bs, nm) {
     r = prisoners(B, bs, lk, P.n, P.men);
   return HTM`<details class="ms-logi"${P.open ? ' open' : ''} data-mpopen="1"><summary>Пленные и выкуп${r.men ? ` · ${fmt(r.men)} чел.` : ''}</summary>
     <div class="row gap ms-f"><label class="f">Сдалось элементов (${esc(nm[lk])})<input type="number" min="0" data-mpr="n" value="${P.n}" style="width:5rem"></label>\
-    <label class="f" title="Обычно 10; у корабля — сотни, у героя или пилота — один">Людей в элементе<input type="number" min="1" data-mpr="men" value="${P.men}" style="width:5rem"></label></div>
+    <label class="f">Людей в элементе<input type="number" min="1" data-mpr="men" value="${P.men}" style="width:5rem"></label></div>
     <p class="small">Пленных: <b>${fmt(r.men)}</b> (сдавшиеся × людей в элементе за вычетом потерь ${r.cas}%). Добыча с их снаряжения: еще около $${money(r.loot)} \
     (сдавшийся элемент для добычи считается потерянным целиком).</p>
     <p class="small muted">По книге (с. 59): доход от выкупа и продажи пленных не зависит от цены элемента. Выкуп — сотни или тысячи за рыцаря или дворянина; \
@@ -548,9 +554,13 @@ export function draw() {
         ? HTM`<div class="row gap ms-f">${['a', 'b']
             .map(k => {
               const rc = (B.recon || {})[k] || { sk: 12, mod: 0 };
-              return HTM`<label class="f">Разведка, ${esc((k === 'a' ? A : E).name)}<input type="number" data-mrc="${k}|sk" value="${rc.sk}" title="Среднее из Анализа разведданных \
+              return HTM`<label class="f">Разведка, ${esc((k === 'a' ? A : E).name)}<input type="number" data-mrc="${k}|sk" value="${rc.sk}" data-tip="Среднее из Анализа разведданных \
+                главы разведки и Стратегии командира, округление вниз" aria-label="Среднее из Анализа разведданных \
                 главы разведки и Стратегии командира, округление вниз">\
-                </label><label class="f">модификаторы<input type="number" data-mrc="${k}|mod" value="${rc.mod}" title="Сумма модификаторов из книги (с. 41–42, 70): \
+                </label><label class="f">модификаторы<input type="number" data-mrc="${k}|mod" value="${rc.mod}" data-tip="Сумма модификаторов из книги (с. 41–42, 70): \
+                полет −1; провал марш-броска −1 или −2; нет безопасности −5; нет разведки −1, вся армия — разведка +2; местные жители ±1 (в лагере ±2); дороги −1 или −3; \
+                быстрее врага в 1,5 раза +1; приспособленные к ландшафту +1 (все +4); укрепленный лагерь +3, но победа считается ничьей. Превосходство разведки и в \
+                воздухе приложение добавит само" aria-label="Сумма модификаторов из книги (с. 41–42, 70): \
                 полет −1; провал марш-броска −1 или −2; нет безопасности −5; нет разведки −1, вся армия — разведка +2; местные жители ±1 (в лагере ±2); дороги −1 или −3; \
                 быстрее врага в 1,5 раза +1; приспособленные к ландшафту +1 (все +4); укрепленный лагерь +3, но победа считается ничьей. Превосходство разведки и в \
                 воздухе приложение добавит само">\
@@ -560,7 +570,7 @@ export function draw() {
           <button \
           type="button" class="btn ghost sm" data-mrecon="1">Состязание разведки</button>${
             dislA && !B.round
-              ? HTM`<button type="button" class="btn ghost sm" data-mrevolt="1" title="Нелояльных больше 10% СО: перед боем 3d против (процент СО / 10) + 2 (с. 11)">\
+              ? HTM`<button type="button" class="btn ghost sm" data-mrevolt="1" data-tip="Нелояльных больше 10% СО: перед боем 3d против (процент СО / 10) + 2 (с. 11)">\
                 Проверка мятежа${B.revoltDone ? ' (еще раз)' : ''}</button>`
               : ''
           }\
@@ -593,15 +603,10 @@ export function draw() {
           }\
           ${
             B.over
-              ? HTM`<button type="button" class="btn ghost" data-mcamp="chron">В хронику</button><button type="button" class="btn ghost" data-mcamp="loot" title="Добыча победителя ($, Mass Combat с. 59) уходит в казну партии кампании">Трофеи в казну</button>`
+              ? HTM`<button type="button" class="btn ghost" data-mcamp="chron">В хронику</button><button type="button" class="btn ghost" data-mcamp="loot" data-tip="Добыча победителя ($, Mass Combat с. 59) уходит в казну партии кампании">Трофеи в казну</button>`
               : ''
           }\
-          ${
-            B.after
-              ? HTM`<button type="button" class="btn ghost" data-mapply="1" title="Уменьшить количество элементов в армиях на итоговый процент потерь (округление потерь \
-                вверх)">Применить потери к армиям</button>`
-              : ''
-          }\
+          ${B.after ? HTM`<button type="button" class="btn ghost" data-mapply="1">Применить потери к армиям</button>` : ''}\
           </div>${prisHTML(B, bs, { a: A.name, b: E.name })}
           <h3>Журнал боя</h3>${
             B.log.length

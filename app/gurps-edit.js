@@ -195,7 +195,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       G.ruName(S, LK[k], w) ? `<small class="muted"> ${esc(w.name)}</small>` : ''
     }<small class="muted">${w.reference ? ' · ' + Books.refHtml(w.reference) : ''}</small></div>${
       k === 't'
-        ? `<span class="gx-cost${cost() < 0 ? ' bad' : ''}" title="Цена с модификаторами">${cost()} оч.</span>`
+        ? `<span class="gx-cost${cost() < 0 ? ' bad' : ''}" data-tip="Цена с модификаторами">${cost()} оч.</span>`
         : lvlTxt()
           ? `<span class="gx-cost">${esc(lvlTxt())}</span>`
           : ''
@@ -204,10 +204,12 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     HTM`<label class="gx-m${m.on ? ' on' : ''}"><input type="${radio ? 'radio' : 'checkbox'}" ${radio ? `name="gxr-${esc(key)}"` : ''} data-gxm="${j}"${m.on ? ' checked' : ''}>\
       <span>${esc(m.name)}${m.notes || m.note ? `<small class="muted"> · ${esc(m.notes || m.note)}</small>` : ''}</span>${
         m.per
-          ? `<input type="number" class="gx-n" data-gxn="${j}" min="1" max="${m.max || 99}" value="${Math.max(1, Number(m.n) || 1)}" title="Сколько раз: цена модификатора умножается на это число">`
+          ? `<input type="number" class="gx-n" data-gxn="${j}" min="1" max="${m.max || 99}" value="${Math.max(1, Number(m.n) || 1)}" data-tip="Сколько раз: цена модификатора умножается на это число" aria-label="Сколько раз: цена модификатора умножается на это число">`
           : ''
       }<b>${esc(adjTxt(m.adj))}${m.per ? ' за каждый' : ''}</b>${
-        m.custom ? `<button type="button" class="x" data-gxmdel="${j}" title="Убрать модификатор">×</button>` : ''
+        m.custom
+          ? `<button type="button" class="x" data-gxmdel="${j}" data-tip="Убрать модификатор" aria-label="Убрать модификатор">×</button>`
+          : ''
       }</label>`;
   const modsHtml = () => {
     const M = w.mods || [];
@@ -242,7 +244,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       <label class="f">ЕЖ предмета<input type="number" min="1" data-gxn="hpMax" value="${esc(w.hpMax || '')}" placeholder="${st.H} по весу"></label>\
       <label class="f">ЗД<input type="number" min="1" data-gxn="ht" value="${esc(w.ht || '')}" placeholder="${G.objHT(w)}"></label>\
       <label class="f">Урон<input type="number" min="1" data-gxdmg="1" placeholder="0"></label><button type="button" class="btn ghost sm" data-gxhit="1">Нанести</button>\
-      <button type="button" class="btn ghost sm" data-gxht="1" title="3d6 под ЗД предмета: при провале он выведен из строя (0 ЕЖ и ниже) или уничтожен (−ЕЖ и ниже)">Бросок ЗД</button>\
+      <button type="button" class="btn ghost sm" data-gxht="1" data-tip="3d6 под ЗД предмета: при провале он выведен из строя (0 ЕЖ и ниже) или уничтожен (−ЕЖ и ниже)">Бросок ЗД</button>\
       <button type="button" class="btn ghost sm" data-gxfix="1">Починить</button></div>`;
   };
   // куски окна, общие для малого и полного вида
@@ -268,7 +270,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     lock
       ? `<div class="gx-row gy-lock muted">Черта расы или класса: цена, модификаторы и метка шаблона не меняются; уровень — только выше выданного (${floor})</div>`
       : k === 't'
-        ? `<div class="gx-row"><label class="chk" title="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
+        ? `<div class="gx-row"><label class="chk" data-tip="Недостатки и причуды расы не входят в предел недостатков и причуд (Basic Set, с. 11)"><input type="checkbox" data-gxrace="1"${w.tpl === 'race' ? ' checked' : ''}><span>Черта расы (входит в расовый шаблон)</span></label></div>`
         : '';
   const modsBlock = () =>
     HTM`<h4>Модификаторы</h4><div class="gx-mods">${modsHtml()}</div>\
@@ -554,8 +556,6 @@ function closeMenu() {
 }
 document.addEventListener('pointerdown', e => MENU && !MENU.contains(e.target) && closeMenu(), true);
 document.addEventListener('scroll', () => closeMenu(), true);
-// Esc закрывает меню записи (и только его: окно или панель под ним остаются)
-document.addEventListener('keydown', e => e.key === 'Escape' && MENU && (closeMenu(), e.stopPropagation()), true);
 // копия записи: свой номер для вложений и магазина (uid важнее id) — иначе содержимое, обвесы и магазин делились бы
 // с оригиналом; заряженное оружие копируется незаряженным: магазин один, он остается у оригинала
 function dupRec(rec) {

@@ -79,7 +79,9 @@ const Inv = {
   // список «положить в…» для режима правки
   select(L, e, attr, nm = x => x.name) {
     const up = (y, n = 0) => y && n < 8 && (y === e || up(Inv.parent(L, y), n + 1));
-    return HTM`<select ${attr} title="Где лежит предмет"><option value="">на себе</option>${L.filter(x => x !== e && !up(x))
+    return HTM`<select ${attr} data-tip="Где лежит предмет" aria-label="Где лежит предмет"><option value="">на себе</option>${L.filter(
+      x => x !== e && !up(x)
+    )
       .filter(x => Inv.isBox(L, x) || Inv.looksBox(x))
       .map(x => `<option value="${Inv.id(x)}"${e.inside === Inv.id(x) ? ' selected' : ''}>в: ${esc(nm(x))}</option>`)
       .join('')}\

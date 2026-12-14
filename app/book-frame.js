@@ -98,9 +98,9 @@ function pager(items, cell, opt = {}) {
     (pages > 1
       ? `<div class="bf-pg"><span>Страница ${st.page + 1} из ${pages}</span><button type="button" class="bf-pgb" data-bfpg="-1"${
           st.page ? '' : ' disabled'
-        } title="Предыдущая (PageUp)" aria-label="Предыдущая страница">${icon('u-chevron-left')}</button><button type="button" class="bf-pgb" data-bfpg="1"${
+        } data-tip="Предыдущая (PageUp)" aria-label="Предыдущая страница">${icon('u-chevron-left')}</button><button type="button" class="bf-pgb" data-bfpg="1"${
           st.page < pages - 1 ? '' : ' disabled'
-        } title="Следующая (PageDown)" aria-label="Следующая страница">${icon('u-chevron-right')}</button></div>`
+        } data-tip="Следующая (PageDown)" aria-label="Следующая страница">${icon('u-chevron-right')}</button></div>`
       : '') +
     '</div>'
   );
@@ -131,7 +131,7 @@ function redraw() {
   side.hidden = !T.length;
   side.innerHTML = T.map(
     t =>
-      `<button type="button" class="bf-tab${t.k === c.st.tab ? ' on' : ''}" data-bft="${esc(t.k)}" aria-pressed="${t.k === c.st.tab}" title="${esc(t.label)}${
+      `<button type="button" class="bf-tab${t.k === c.st.tab ? ' on' : ''}" data-bft="${esc(t.k)}" aria-pressed="${t.k === c.st.tab}" data-tip="${esc(t.label)}${
         t.n != null ? ' · ' + t.n : ''
       }">${t.ic || ''}<span class="bf-tl">${esc(t.label)}</span>${t.n != null ? `<small>${t.n}</small>` : ''}</button>`
   ).join('');
@@ -182,7 +182,7 @@ function mkWin() {
   w.style.cssText = `left:${X}px;top:${Y}px;width:${Wd}px;height:${H}px;z-index:75`;
   w.innerHTML =
     `<header class="qw-h"><b class="qw-nm bf-nm"></b><span class="sp"></span>` +
-    `<button type="button" class="x" data-bfx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
+    `<button type="button" class="x" data-bfx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
     `<div class="bf-main"><div class="bf-page"><div class="bf-view"></div></div><nav class="bf-side" aria-label="Разделы"></nav></div>` +
     `<nav class="bf-books" aria-label="Книги"></nav>`;
   document.body.appendChild(w);

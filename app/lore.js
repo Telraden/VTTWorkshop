@@ -21,7 +21,7 @@ reg({ Lore: () => Lore });
 // копия книги кампании из сетевой игры: пометка с ведущим и временем; правки в ней заменятся при следующей игре
 const netTag = b =>
   b && b.net
-    ? `<span class="lr-net" title="Копия от ведущего${b.net.gm ? ' «' + esc(b.net.gm) + '»' : ''}, обновлена ${new Date(b.net.t || Date.now()).toLocaleString('ru-RU')}. Своя правка здесь заменится его версией при следующей игре.">копия от ведущего${b.net.gm ? ' ' + esc(b.net.gm) : ''}</span>`
+    ? `<span class="lr-net" data-tip="Копия от ведущего${b.net.gm ? ' «' + esc(b.net.gm) + '»' : ''}, обновлена ${new Date(b.net.t || Date.now()).toLocaleString('ru-RU')}. Своя правка здесь заменится его версией при следующей игре.">копия от ведущего${b.net.gm ? ' ' + esc(b.net.gm) : ''}</span>`
     : '';
 const Lore = (() => {
   let db = { books: [] },
@@ -618,8 +618,8 @@ const Lore = (() => {
           }</small></button>`;
       if (st.home === 'set' && b.kind === 'setting') {
         const K = kids(b);
-        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" title="Ко всем мирам">←</button> ${esc(b.name)}</h2>\
-          <button type="button" class="x" data-lbook="1" title="Книга: название, описание, файл">${icon('settings')}</button></div>
+        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" data-tip="Ко всем мирам" aria-label="Ко всем мирам">←</button> ${esc(b.name)}</h2>\
+          <button type="button" class="x" data-lbook="1" data-tip="Книга: название, описание, файл" aria-label="Книга: название, описание, файл">${icon('settings')}</button></div>
           <div class="lr-tiles lr-two"><button type="button" class="lr-tile big" data-lopen="camps">${icon('u-campaigns')}${icon('u-campaigns', 'lr-bg')}<b>Кампании</b><small>${
             K.length ? 'всего: ' + K.length : 'пока нет'
           } · сессии, НИП, раздаточные материалы</small></button>\
@@ -677,7 +677,7 @@ const Lore = (() => {
           ${x.img ? `<img src="${x.img}" alt="">` : ''}<span>\
           <b>${esc(x.title)}</b><small>${x.ptype && PT[x.ptype] ? esc(PT[x.ptype][0]) + ' · ' : ''}${(b.marks || []).includes(x.id) ? '★ ' : ''}${esc(x.cat)}${x.gm ? ' · ведущему' : ''}\
           ${ch.length ? ' · ' + ch.length + ' влож.' : ''}</small>\
-          </span></button><button type="button" class="lr-add" data-lnpin="${x.id}" title="Новая страница внутри «${esc(x.title)}»" aria-label="Новая страница внутри «${esc(x.title)}»">+</button></li>${
+          </span></button><button type="button" class="lr-add" data-lnpin="${x.id}" data-tip="Новая страница внутри «${esc(x.title)}»" aria-label="Новая страница внутри «${esc(x.title)}»">+</button></li>${
             open
               ? ch
                   .sort(sorter)
@@ -695,7 +695,7 @@ const Lore = (() => {
             .join('');
       root.innerHTML = HTM`<div class="lr lr3${p || st.graph || st.tbl.on ? ' lr-open' : ''}">
         <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1">← Библиотека</button>\
-        <button type="button" class="lr-icb" data-lico="1" title="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
+        <button type="button" class="lr-icb" data-lico="1" data-tip="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
         <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}">${icon('u-lore-graph')}Связи</button>\
         <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}">${icon('u-table')}Таблица</button>\
         <nav class="lr-tabs" aria-label="Разделы">\
@@ -711,7 +711,8 @@ const Lore = (() => {
                 .join('')}</span>`
             : ''
         }</div>
-        <aside class="lr-l blk"><div class="row between"><b class="lr-bt">${esc(b.name)}</b><button type="button" class="x" data-lbook="1" title="Книга: \
+        <aside class="lr-l blk"><div class="row between"><b class="lr-bt">${esc(b.name)}</b><button type="button" class="x" data-lbook="1" data-tip="Книга: \
+        название, мир, описание, файл" aria-label="Книга: \
         название, мир, описание, файл">${icon('settings')}</button>\
         </div>
           ${
@@ -727,12 +728,12 @@ const Lore = (() => {
           \
         <div class="row gap">\
         <button type="button" class="btn sm" data-lnp="1">${icon('plus')}Страница${st.cat ? ': ' + esc(st.cat) : ''}</button>\
-        <select class="lr-sort" title="Порядок"><option value="az"${st.sort === 'az' ? ' selected' : ''}>А–Я</option>\
+        <select class="lr-sort" data-tip="Порядок" aria-label="Порядок"><option value="az"${st.sort === 'az' ? ' selected' : ''}>А–Я</option>\
         <option value="new"${st.sort === 'new' ? ' selected' : ''}>Сначала новые</option>\
         <option value="manual"${st.sort === 'manual' ? ' selected' : ''}>Вручную</option></select></div>
           ${
             st.sort === 'manual'
-              ? '<p class="muted small lr-hint" title="Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.">Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.</p>'
+              ? '<p class="muted small lr-hint">Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.</p>'
               : '<p class="muted small lr-hint">Страницу можно перетащить на раздел.</p>'
           }\
         
@@ -788,7 +789,7 @@ const Lore = (() => {
         ['upd', 'Изменено'],
       ];
       const th = ([k, n]) =>
-        `<th scope="col" aria-sort="${T.sort === k ? (T.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ltsort="${k}" title="Сортировать">${esc(n)}${T.sort === k ? (T.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
+        `<th scope="col" aria-sort="${T.sort === k ? (T.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ltsort="${k}" data-tip="Сортировать">${esc(n)}${T.sort === k ? (T.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
       const td = (x, [k]) =>
         k === 'title'
           ? `<td><a href="#" class="lk" data-lp2="${x.id}">${esc(x.title || 'Без названия')}</a>${x.gm ? ' <small class="muted">ведущему</small>' : ''}</td>`

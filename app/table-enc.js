@@ -82,15 +82,15 @@ function barHTML(sc = TS.sc) {
   const L = list(sc),
     many = L.length > 1;
   return HTM`<div class="tb-enc" role="group" aria-label="Боевые встречи">\
-    <button type="button" class="x" data-tenc="prev" title="Предыдущая встреча"${many ? '' : ' disabled'} aria-label="Предыдущая встреча">${icon('u-chevron-left')}</button>\
-    <select data-tencsel="1" title="Боевая встреча: у каждой своя очередь хода и свой раунд" aria-label="Боевая встреча">${L.map(
+    <button type="button" class="x" data-tenc="prev" data-tip="Предыдущая встреча"${many ? '' : ' disabled'} aria-label="Предыдущая встреча">${icon('u-chevron-left')}</button>\
+    <select data-tencsel="1" data-tip="Боевая встреча: у каждой своя очередь хода и свой раунд" aria-label="Боевая встреча">${L.map(
       e =>
         `<option value="${esc(e.id)}"${e.cur ? ' selected' : ''}>${esc(e.name)} — ${stateOf(e.combat)}${(e.combat.list || []).length ? ', участников ' + e.combat.list.length : ''}</option>`
     ).join('')}</select>\
-    <button type="button" class="x" data-tenc="next" title="Следующая встреча"${many ? '' : ' disabled'} aria-label="Следующая встреча">${icon('u-chevron-right')}</button>\
-    <button type="button" class="x" data-tenc="add" title="Новая встреча: текущая остается как есть, к ней можно вернуться" aria-label="Новая встреча">${icon('plus')}</button>\
-    <button type="button" class="x" data-tenc="ren" title="Переименовать встречу" aria-label="Переименовать встречу">${icon('u-edit')}</button>\
-    <button type="button" class="x" data-tenc="del" title="${many ? 'Убрать эту встречу' : 'Очистить встречу'}" aria-label="Убрать встречу">${icon('delete')}</button></div>`;
+    <button type="button" class="x" data-tenc="next" data-tip="Следующая встреча"${many ? '' : ' disabled'} aria-label="Следующая встреча">${icon('u-chevron-right')}</button>\
+    <button type="button" class="x" data-tenc="add" data-tip="Новая встреча: текущая остается как есть, к ней можно вернуться" aria-label="Новая встреча">${icon('plus')}</button>\
+    <button type="button" class="x" data-tenc="ren" data-tip="Переименовать встречу" aria-label="Переименовать встречу">${icon('u-edit')}</button>\
+    <button type="button" class="x" data-tenc="del" data-tip="${many ? 'Убрать эту встречу' : 'Очистить встречу'}" aria-label="Убрать встречу">${icon('delete')}</button></div>`;
 }
 const Enc = { list, ensure, go, add, cycle, rename, remove, barHTML, blank };
 export { Enc };

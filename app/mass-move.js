@@ -129,7 +129,7 @@ export function moveHTML(A, adm) {
   const v = { ...blankMove(), ...(A.move || {}) },
     s = armySpeed(A, v),
     ck = (k, t, title = '') =>
-      `<label class="chk small"${title ? ` title="${esc(title)}"` : ''}><input type="checkbox" data-mvc="${A.id}|${k}"${v[k] ? ' checked' : ''}><span>${t}</span></label>`;
+      `<label class="chk small"${title ? ` data-tip="${esc(title)}"` : ''}><input type="checkbox" data-mvc="${A.id}|${k}"${v[k] ? ' checked' : ''}><span>${t}</span></label>`;
   const sumTxt =
     [s.land ? `по суше ${fmt(s.land)} миль в день` : '', s.water ? `по воде ${fmt(s.water)}` : ''].filter(Boolean).join(', ') ||
     'скорость не задана';
@@ -150,8 +150,8 @@ export function moveHTML(A, adm) {
     }${s.why.length ? ` · ${s.why.join(', ')}` : ''}.${s.radius ? ` Медленные воздушные вступают в бой в радиусе ${fmt(s.radius)} миль.` : ''}${
       s.sv.length ? ` Скоростные воздушные (${esc(s.sv.join(', '))}) поддерживают армию в любом месте театра.` : ''
     }${s.carried.length ? ` Без своего хода, их нужно везти: ${esc(s.carried.join(', '))}.` : ''}</p>
-    <div class="row gap ms-f"><button type="button" class="btn ghost sm" data-mvday="${A.id}" title="Бросок Администрации интенданта (${adm}): в первый день +3, потом на 1 меньше за каждый день">День марш-броска</button>\
-    <button type="button" class="btn ghost sm" data-mvstop="${A.id}" title="Обычная скорость или стоянка снимают накопленный штраф">Обычный ход или стоянка</button>${
+    <div class="row gap ms-f"><button type="button" class="btn ghost sm" data-mvday="${A.id}" data-tip="Бросок Администрации интенданта (${adm}): в первый день +3, потом на 1 меньше за каждый день">День марш-броска</button>\
+    <button type="button" class="btn ghost sm" data-mvstop="${A.id}" data-tip="Обычная скорость или стоянка снимают накопленный штраф">Обычный ход или стоянка</button>${
       v.loss ? HTM`<button type="button" class="btn ghost sm" data-mvloss="${A.id}">Применить потери марша (${v.loss}%)</button>` : ''
     }</div>${(v.log || []).length ? `<p class="small muted">${v.log.map(esc).join('<br>')}</p>` : ''}
     <p class="small muted">Скорости — с. 39–40 и таблица с. 69: пешие 20 миль в день по дорогам и 10 без дорог, ездовые 30 и 15, механизированные 80 и 60, \

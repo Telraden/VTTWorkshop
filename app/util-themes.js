@@ -639,7 +639,9 @@ const sheetThemeMenu = (curId, attr, del = false) => {
             .join(';')}"`
         : ''
     }><span class="sw"></span>${String(t.name).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])}${
-      pick && del && t.colors && !t.preset ? `<span class="x" data-utdel="${t.id}" title="Удалить тему">×</span>` : ''
+      pick && del && t.colors && !t.preset
+        ? `<span class="x" data-utdel="${t.id}" data-tip="Удалить тему" aria-label="Удалить тему">×</span>`
+        : ''
     }</${pick ? 'button' : 'span'}>`;
   const L = allThemes(),
     cur = L.find(t => t.id === (curId || 'sea-night')) || L[0];
@@ -658,7 +660,7 @@ const themeMenu = (cur, items, title = 'Раскраска') => {
     if (!g) G.push((g = [it.group, []]));
     g[1].push(it.html);
   }
-  return `<details class="thm-menu"><summary title="${title}: выбрать из списка">${cur}<span class="thm-caret" aria-hidden="true">▾</span></summary><div class="thm-pop">${G.map(
+  return `<details class="thm-menu"><summary data-tip="${title}: выбрать из списка">${cur}<span class="thm-caret" aria-hidden="true">▾</span></summary><div class="thm-pop">${G.map(
     ([g, L]) => `<div class="thm-g"><b>${g}</b><div class="themes">${L.join('')}</div></div>`
   ).join('')}</div></details>`;
 };

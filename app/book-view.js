@@ -62,7 +62,7 @@ const artHtml = (A, k, page, lang) =>
     .map(a => (a.k === 'c' ? `<p class="bkv-c"><i>${a.r.map(r => esc(r[0])).join('')}</i></p>` : `<p>${a.r.map(runHtml).join('')}</p>`))
     .join(
       ''
-    )}<p class="bkv-src small muted" data-nobk>Из книги: ${esc(Books.BY[k].full)}, <button type="button" class="bk-ref" data-bkref="${esc(k)}" data-bkpg="${page}" title="Открыть книгу на этой странице">с. ${page}</button></p></div>`;
+    )}<p class="bkv-src small muted" data-nobk>Из книги: ${esc(Books.BY[k].full)}, <button type="button" class="bk-ref" data-bkref="${esc(k)}" data-bkpg="${page}" data-tip="Открыть книгу на этой странице">с. ${page}</button></p></div>`;
 
 // статьи записи: { ru, en } — { A, k, page } или null
 async function both(q) {

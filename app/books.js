@@ -92,7 +92,7 @@ const tip = (k, page) =>
     ? `Открыть ${BY[k].full}, с. ${page}`
     : `${BY[k].full}, с. ${page}. Свой PDF книги можно указать в «Настройках» → «Книги GURPS»`;
 const btn = (k, page, text) =>
-  `<button type="button" class="bk-ref" data-bkref="${esc(k)}" data-bkpg="${page}" title="${esc(tip(k, page))}">${esc(text)}</button>`;
+  `<button type="button" class="bk-ref" data-bkref="${esc(k)}" data-bkpg="${page}" data-tip="${esc(tip(k, page))}">${esc(text)}</button>`;
 
 // ссылки в тексте узла → кнопки; поля ввода, код, кнопки и ссылки не трогаются
 const SKIP = 'input, textarea, select, code, pre, button, a, script, style, [contenteditable="true"], [data-nobk]';
@@ -216,7 +216,7 @@ async function settingsMount(v) {
           b.path || ''
         )}" placeholder="Файл не указан" aria-label="Путь к файлу: ${esc(B.full)}" spellcheck="false"><label class="f bk-off">Сдвиг<input type="text" data-bkoff="${B.k}" value="${esc(
           b.off != null && b.off !== '' ? b.off : B.off
-        )}" aria-label="Сдвиг страниц: ${esc(B.full)}"></label><button type="button" class="btn ghost sm" data-bkfile="${B.k}"${D ? '' : ' disabled'}>Файл…</button><button type="button" class="btn ghost sm" data-bktest="${B.k}" title="Открыть с. ${B.chk}"${b.path ? '' : ' disabled'}>Проверить</button><button type="button" class="x" data-bkdel="${B.k}" title="Забыть файл" aria-label="Забыть файл: ${esc(B.full)}"${b.path ? '' : ' disabled'}>×</button></div>`;
+        )}" aria-label="Сдвиг страниц: ${esc(B.full)}"></label><button type="button" class="btn ghost sm" data-bkfile="${B.k}"${D ? '' : ' disabled'}>Файл…</button><button type="button" class="btn ghost sm" data-bktest="${B.k}" data-tip="Открыть с. ${B.chk}"${b.path ? '' : ' disabled'}>Проверить</button><button type="button" class="x" data-bkdel="${B.k}" data-tip="Забыть файл" aria-label="Забыть файл: ${esc(B.full)}"${b.path ? '' : ' disabled'}>×</button></div>`;
       }
     ).join('')}</div>`;
   };

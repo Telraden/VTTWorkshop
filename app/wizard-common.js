@@ -41,7 +41,7 @@ function sumItem(x, goStep) {
   if (x.ok) return `<li class="ok">${icon('check')} ${esc(x.text)}</li>`;
   const st = goStep ? goStep(x.step) : x.step;
   return st
-    ? `<li class="bad"><button type="button" class="wz-fix" data-step="${esc(st)}" title="Перейти к шагу и исправить">${icon('close')} ${esc(failText(x))}<span class="wz-fix-go" aria-hidden="true">→</span></button></li>`
+    ? `<li class="bad"><button type="button" class="wz-fix" data-step="${esc(st)}" data-tip="Перейти к шагу и исправить">${icon('close')} ${esc(failText(x))}<span class="wz-fix-go" aria-hidden="true">→</span></button></li>`
     : `<li class="bad">${icon('close')} ${esc(failText(x))}</li>`;
 }
 // список итога: сначала то, что надо исправить, затем «не начато», затем выполненное

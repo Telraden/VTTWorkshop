@@ -61,11 +61,13 @@ function makePanels(T) {
       return {
         id: s.id,
         name: s.name,
-        html: HTM`<div class="tb-sc${s === TS.sc ? ' on' : ''}${pl ? ' pl' : ''}"${th ? ` style="--th:url('${th}')"` : ''}><button type="button" class="tb-scgo" data-tscene="${s.id}" title="Перейти на сцену">${esc(s.name)}${
-          pl ? ` <small class="tb-plnow" title="Эту сцену сейчас видят игроки">${icon('u-show-players')}у игроков</small>` : ''
-        }</button><span class="tb-scx"><button type="button" class="x" data-tsvis="${s.id}" aria-pressed="${!!s.plVis}" title="${
+        html: HTM`<div class="tb-sc${s === TS.sc ? ' on' : ''}${pl ? ' pl' : ''}"${th ? ` style="--th:url('${th}')"` : ''}><button type="button" class="tb-scgo" data-tscene="${s.id}" data-tip="Перейти на сцену">${esc(s.name)}${
+          pl ? ` <small class="tb-plnow" data-tip="Эту сцену сейчас видят игроки">${icon('u-show-players')}у игроков</small>` : ''
+        }</button><span class="tb-scx"><button type="button" class="x" data-tsvis="${s.id}" aria-pressed="${!!s.plVis}" data-tip="${
           s.plVis ? 'Игроки могут выбрать эту сцену сами. Щелчок — скрыть' : 'Игроки не могут выбрать эту сцену сами. Щелчок — разрешить'
-        }">${tbIcon(vis ? 'u-show' : 'u-hide')}</button><button type="button" class="x" data-tspull="${s.id}" title="Позвать всех сюда: игроки переходят на эту сцену">${icon('u-teleport')}</button><button type="button" class="x" data-tsset="${s.id}" title="Настройки сцены">${icon('u-settings')}</button><button type="button" class="x tb-scrm" data-tsrm="${s.id}" title="Удалить сцену">${icon('u-delete')}</button></span></div>`,
+        }" aria-label="${
+          s.plVis ? 'Игроки могут выбрать эту сцену сами. Щелчок — скрыть' : 'Игроки не могут выбрать эту сцену сами. Щелчок — разрешить'
+        }">${tbIcon(vis ? 'u-show' : 'u-hide')}</button><button type="button" class="x" data-tspull="${s.id}" data-tip="Позвать всех сюда: игроки переходят на эту сцену" aria-label="Позвать всех сюда: игроки переходят на эту сцену">${icon('u-teleport')}</button><button type="button" class="x" data-tsset="${s.id}" data-tip="Настройки сцены" aria-label="Настройки сцены">${icon('u-settings')}</button><button type="button" class="x tb-scrm" data-tsrm="${s.id}" data-tip="Удалить сцену" aria-label="Удалить сцену">${icon('u-delete')}</button></span></div>`,
       };
     };
     return HTM`${
@@ -75,8 +77,10 @@ function makePanels(T) {
     }${Dir.html('scenes', {
       items: TS.store.scenes.filter(inCampScene).map(card),
       create: `<button type="button" class="btn sm" data-tsnew="1">${icon('plus')}Сцена</button>`,
-      extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" title="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt) со стенами, дверями и светом. Окна станут дверями">${icon('u-map-import-uvtt')}UVTT</button>${
-        TS.netp || TS.player ? '' : `<button type="button" class="btn ghost sm" data-tscopy="1">${icon('copy')}Взять из другой кампании</button>`
+      extra: `<button type="button" class="btn ghost sm" data-tuvtt="1" data-tip="Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt) со стенами, дверями и светом. Окна станут дверями">${icon('u-map-import-uvtt')}UVTT</button>${
+        TS.netp || TS.player
+          ? ''
+          : `<button type="button" class="btn ghost sm" data-tscopy="1">${icon('copy')}Взять из другой кампании</button>`
       }`,
       q: ui.scQ || '',
       ph: 'Найти сцену',
@@ -103,13 +107,13 @@ function makePanels(T) {
       M && M[3].length
         ? `<label class="f">Толщина<select data-twm="thick">${M[3].map(x => `<option value="${x[1]}"${Number(w.thick) === x[1] ? ' selected' : ''}>${x[0]}</option>`).join('')}</select></label>`
         : M
-          ? `<label class="f" title="Толщина в дюймах (для рисунка стены)">Толщина, ″<input type="number" min="0" step="0.5" data-twm="thick" value="${esc(w.thick ?? '')}"></label>`
+          ? `<label class="f">Толщина, ″<input type="number" min="0" step="0.5" data-twm="thick" value="${esc(w.thick ?? '')}"></label>`
           : ''
     }</div>${
       M
         ? S.book
           ? `<p class="small tb-wst">СП <b>${S.dr}</b>, ЕЖ <b>${S.hp}</b> <span class="muted">· Basic Set, с. 558</span></p>`
-          : `<div class="grid2 small"><label class="f" title="Этого материала нет в таблице книги: СП задает ведущий">СП<input type="number" min="0" data-twm="dr" value="${esc(w.dr ?? '')}" placeholder="ведущий"></label><label class="f">ЕЖ<input type="number" min="0" data-twm="hp" value="${esc(w.hp ?? '')}" placeholder="ведущий"></label></div>`
+          : `<div class="grid2 small"><label class="f" data-tip="Этого материала нет в таблице книги: СП задает ведущий">СП<input type="number" min="0" data-twm="dr" value="${esc(w.dr ?? '')}" placeholder="ведущий"></label><label class="f">ЕЖ<input type="number" min="0" data-twm="hp" value="${esc(w.hp ?? '')}" placeholder="ведущий"></label></div>`
         : ''
     }`;
   }
@@ -121,7 +125,7 @@ function makePanels(T) {
       ph = phaseOf(sc),
       wn = (T.fx.WEATHER.find(x => x[0] === (w.kind || '')) || ['', 'нет'])[1],
       rng = (k, n, def, t) =>
-        `<label class="f" title="${t}">${n}<input type="range" min="0" max="1" step="0.05" data-twx="${k}" value="${w[k] ?? def}"${w.kind ? '' : ' disabled'}></label>`;
+        `<label class="f" data-tip="${t}">${n}<input type="range" min="0" max="1" step="0.05" data-twx="${k}" value="${w[k] ?? def}"${w.kind ? '' : ' disabled'}></label>`;
     return HTM`<details class="tb-menu tb-fold tb-atmo" data-fold="atmo"${
       // на узком экране по умолчанию свернута, чтобы список сцен был виден
       (TS.ui.fold || {}).atmo === false || ((TS.ui.fold || {}).atmo === undefined && innerWidth < 700) ? '' : ' open'
@@ -166,7 +170,7 @@ function makePanels(T) {
     const P = plScene();
     return HTM`<p class="small tb-plsc">${icon('u-show-players')}Окно игроков: <b>${esc(P ? P.name : '—')}</b>${
       TS.store.plScene && P !== TS.sc
-        ? ' <button type="button" class="btn ghost sm" data-tsfollow="1" title="Окно игроков снова показывает ту сцену, где ведущий">Следовать за мной</button>'
+        ? ' <button type="button" class="btn ghost sm" data-tsfollow="1">Следовать за мной</button>'
         : ' <small class="muted">(следует за ведущим)</small>'
     }</p>`;
   }
@@ -193,7 +197,7 @@ function makePanels(T) {
         ],
         TS.sc.moveRule
       )}</select></label>\
-      <label class="f" title="Какой набор состояний у токенов без листа">Состояния статистов<select data-tcsys="1">${opts(
+      <label class="f" data-tip="Какой набор состояний у токенов без листа">Состояния статистов<select data-tcsys="1">${opts(
         [
           ['', 'Общие'],
           ['dnd2024', 'D&D 5.5e'],
@@ -202,13 +206,13 @@ function makePanels(T) {
         ],
         TS.sc.csys
       )}</select></label>\
-      <label class="chk" title="При хитах 0 и ниже токен получает состояние «Без сознания» и пропускает ход"><input type="checkbox" data-ts="autoDown"${TS.sc.autoDown ? ' checked' : ''}><span>Повержен автоматически</span></label>\
-      <label class="chk" title="Имена под токенами крупнее"><input type="checkbox" data-ts="bigLabels"${TS.sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
-      <label class="chk" title="Токен проходит через стену или препятствие не выше половины своего роста"><input type="checkbox" data-ts="vault"${TS.sc.vault !== false ? ' checked' : ''}><span>Перелезать через низкие стены</span></label>\
+      <label class="chk" data-tip="При хитах 0 и ниже токен получает состояние «Без сознания» и пропускает ход"><input type="checkbox" data-ts="autoDown"${TS.sc.autoDown ? ' checked' : ''}><span>Повержен автоматически</span></label>\
+      <label class="chk"><input type="checkbox" data-ts="bigLabels"${TS.sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
+      <label class="chk"><input type="checkbox" data-ts="vault"${TS.sc.vault !== false ? ' checked' : ''}><span>Перелезать через низкие стены</span></label>\
       <details class="tb-face-set"><summary>Направление взгляда</summary>\
       <p class="muted small">Поворот: Ctrl+колесо над токеном или перетаскивание.</p>\
-      <label class="chk" title="GURPS и АвПП: атака из бокового гекса — защита −2, из заднего — защиты нет; удар вбок или назад — Wild Swing (Basic Set, с. 388–391)"><input type="checkbox" data-ts="facing"${TS.sc.facing !== false ? ' checked' : ''}><span>Правила направления в атаке</span></label>\
-      <label class="f" title="Токен видит только то, что перед ним. С Peripheral Vision обзор шире, с 360° Vision — во все стороны">Зрение по направлению<select data-ts="faceVis">${[
+      <label class="chk" data-tip="GURPS и АвПП: атака из бокового гекса — защита −2, из заднего — защиты нет; удар вбок или назад — Wild Swing (Basic Set, с. 388–391)"><input type="checkbox" data-ts="facing"${TS.sc.facing !== false ? ' checked' : ''}><span>Правила направления в атаке</span></label>\
+      <label class="f" data-tip="Токен видит только то, что перед ним. С Peripheral Vision обзор шире, с 360° Vision — во все стороны">Зрение по направлению<select data-ts="faceVis">${[
         ['gurps', 'у GURPS и АвПП'],
         ['all', 'у всех систем'],
         ['off', 'выключено'],
@@ -218,8 +222,8 @@ function makePanels(T) {
             `<option value="${k}"${(TS.sc.faceVis === true ? 'all' : TS.sc.faceVis === false ? 'off' : TS.sc.faceVis || 'gurps') === k ? ' selected' : ''}>${n}</option>`
         )
         .join('')}</select></label>\
-      <label class="f sm" title="Как показывать обстановку на сцене: рисунками или схемой сверху">Обстановка<select data-ts="propView"><option value=""${TS.sc.propView === 'top' ? '' : ' selected'}>рисунки</option><option value="top"${TS.sc.propView === 'top' ? ' selected' : ''}>сверху (схема)</option></select></label>      <label class="chk" title="Перетаскивание токена поворачивает его по ходу движения"><input type="checkbox" data-ts="faceMove"${TS.sc.faceMove !== false ? ' checked' : ''}><span>Поворот по ходу</span></label>\
-      <label class="f" title="Кольцо вокруг токена: зеленое — видит, желтое — защита со штрафом, красное — слепая зона">Круг обзора<select data-ts="faceRing">${opts(
+      <label class="f sm">Обстановка<select data-ts="propView"><option value=""${TS.sc.propView === 'top' ? '' : ' selected'}>рисунки</option><option value="top"${TS.sc.propView === 'top' ? ' selected' : ''}>сверху (схема)</option></select></label>      <label class="chk"><input type="checkbox" data-ts="faceMove"${TS.sc.faceMove !== false ? ' checked' : ''}><span>Поворот по ходу</span></label>\
+      <label class="f" data-tip="Кольцо вокруг токена: зеленое — видит, желтое — защита со штрафом, красное — слепая зона">Круг обзора<select data-ts="faceRing">${opts(
         [
           ['', 'у GURPS и АвПП'],
           ['all', 'у всех систем'],
@@ -227,12 +231,12 @@ function makePanels(T) {
         ],
         TS.sc.faceRing || ''
       )}</select></label>\
-      <label class="chk" title="Показывать досягаемость оружия ближнего боя у выбранного токена"><input type="checkbox" data-ts="reach"${TS.sc.reach !== false ? ' checked' : ''}><span>Досягаемость оружия у выбранного</span></label></details>\
+      <label class="chk"><input type="checkbox" data-ts="reach"${TS.sc.reach !== false ? ' checked' : ''}><span>Досягаемость оружия у выбранного</span></label></details>\
       <details class="tb-face-set"><summary>Подсказки и метки боя</summary>\
       \
-      <label class="chk" title="Имя, здоровье, состояния, высота и расстояние до выбранного при наведении мыши"><input type="checkbox" data-ts="tips"${TS.sc.tips !== false ? ' checked' : ''}><span>Подсказка у токена при наведении</span></label>\
-      <label class="chk" title="Пунктирный круг там, где ходящий начал ход, и линия до него"><input type="checkbox" data-ts="turnStart"${TS.sc.turnStart !== false ? ' checked' : ''}><span>Метка начала хода</span></label>\
-      <label class="f" title="Пятна под токеном, когда у него падают хиты">Пятна под ранеными<select data-ts="splat">${opts(
+      <label class="chk" data-tip="Имя, здоровье, состояния, высота и расстояние до выбранного при наведении мыши"><input type="checkbox" data-ts="tips"${TS.sc.tips !== false ? ' checked' : ''}><span>Подсказка у токена при наведении</span></label>\
+      <label class="chk"><input type="checkbox" data-ts="turnStart"${TS.sc.turnStart !== false ? ' checked' : ''}><span>Метка начала хода</span></label>\
+      <label class="f">Пятна под ранеными<select data-ts="splat">${opts(
         [
           ['', 'нет'],
           ['on', 'синие'],
@@ -240,7 +244,7 @@ function makePanels(T) {
           ['frost', 'иней'],
         ],
         TS.sc.splat || ''
-      )}</select></label>${(TS.sc.splats || []).length ? `<button type="button" class="btn ghost sm" data-tsplatclr="1">Убрать пятна (${TS.sc.splats.length})</button>` : ''}<div class="row gap small tb-tagsel" title="Выделить все токены сцены с этим тегом"><input data-tseltagq placeholder="тег" list="tbTags" style="max-width:9rem"><datalist id="tbTags">${[
+      )}</select></label>${(TS.sc.splats || []).length ? `<button type="button" class="btn ghost sm" data-tsplatclr="1">Убрать пятна (${TS.sc.splats.length})</button>` : ''}<div class="row gap small tb-tagsel"><input data-tseltagq placeholder="тег" list="tbTags" style="max-width:9rem"><datalist id="tbTags">${[
         ...new Set(
           TS.sc.tokens.flatMap(q =>
             String(q.tags || '')
@@ -252,10 +256,10 @@ function makePanels(T) {
       ]
         .map(s => `<option value="${esc(s)}">`)
         .join('')}</datalist><button type="button" class="btn ghost sm" data-tseltag="1">Выбрать по тегу</button></div></details>\
-      <div class="grid2 small"><label class="f" title="Сцены с одним названием здания — этажи одного места">Здание (для этажей)<input data-ts="stack" value="${esc(TS.sc.stack || '')}" placeholder="например, Башня"></label>\
+      <div class="grid2 small"><label class="f">Здание (для этажей)<input data-ts="stack" value="${esc(TS.sc.stack || '')}" placeholder="например, Башня"></label>\
       <label class="f">Этаж<input type="number" data-tfloor="1" value="${Number(TS.sc.floor) || 0}"></label></div>\
       <details class="tb-menu"${gurps ? ' open' : ''}><summary>Правила GURPS</summary><div>\
-      <label class="f" title="Какой таблицей считать штраф за дальность">Таблица дальности<select data-ts="rangeTable">${opts(
+      <label class="f" data-tip="Какой таблицей считать штраф за дальность">Таблица дальности<select data-ts="rangeTable">${opts(
         [
           ['', 'Basic Set, с. 550'],
           ['mh2', 'полосы: до 5 — 0, до 20 — −3, до 100 — −7, до 500 — −11, дальше −15'],
@@ -263,8 +267,8 @@ function makePanels(T) {
         ],
         TS.sc.rangeTable
       )}</select></label>\
-      <label class="chk" title="В ближнем бою к попаданию учитывается разница размеров цели и атакующего, а не размер цели"><input type="checkbox" data-ts="relSM"${TS.sc.relSM ? ' checked' : ''}><span>Ближний бой: разница размеров</span></label>\
-      <label class="f" title="Подпись маневра и перезарядки под токеном в окне игроков">Маневр видят<select data-ts="manVis">${opts(
+      <label class="chk"><input type="checkbox" data-ts="relSM"${TS.sc.relSM ? ' checked' : ''}><span>Ближний бой: разница размеров</span></label>\
+      <label class="f">Маневр видят<select data-ts="manVis">${opts(
         [
           ['', 'все, подробно'],
           ['general', 'все, без вида тотальной атаки и защиты'],
@@ -279,7 +283,7 @@ function makePanels(T) {
     return HTM`<div class="grid2 small">\
       <label class="f">Ширина, клеток<input type="number" min="5" data-tsz="w" value="${Math.round(TS.sc.w / g.size)}"></label>\
       <label class="f">Высота, клеток<input type="number" min="5" data-tsz="h" value="${Math.round(TS.sc.h / g.size)}"></label>\
-      <label class="f" title="Подгони под сетку на картинке карты">Клетка, px<input type="number" min="20" data-tg="size" value="${g.size}"></label>\
+      <label class="f">Клетка, px<input type="number" min="20" data-tg="size" value="${g.size}"></label>\
       <label class="f">Сетка<select data-tg="type">${opts(
         [
           ['square', 'Квадраты'],
@@ -288,9 +292,9 @@ function makePanels(T) {
         ],
         g.type
       )}</select></label>\
-      <label class="f" title="Сдвиг сетки вправо под клетки на картинке карты; сетка видна сразу">Сдвиг сетки X, px<input type="number" step="1" data-tg="ox" value="${Number(g.ox) || 0}"></label>\
-      <label class="f" title="Сдвиг сетки вниз под клетки на картинке карты">Сдвиг сетки Y, px<input type="number" step="1" data-tg="oy" value="${Number(g.oy) || 0}"></label>\
-      <label class="f" title="Куда встает токен после перетаскивания. Shift при перетаскивании — без привязки">Привязка токенов<select data-tg="snap">${opts(
+      <label class="f">Сдвиг сетки X, px<input type="number" step="1" data-tg="ox" value="${Number(g.ox) || 0}"></label>\
+      <label class="f">Сдвиг сетки Y, px<input type="number" step="1" data-tg="oy" value="${Number(g.oy) || 0}"></label>\
+      <label class="f" data-tip="Куда встает токен после перетаскивания. Shift при перетаскивании — без привязки">Привязка токенов<select data-tg="snap">${opts(
         [
           ['center', g.type === 'hex' ? 'В центр гекса' : 'В центр клетки'],
           ...(g.type === 'hex' ? [] : [['both', 'В центр или на угол']]),
@@ -298,10 +302,10 @@ function makePanels(T) {
         ],
         g.snap || 'center'
       )}</select></label>\
-      <label class="f" title="Сколько единиц расстояния в одной клетке">Клетка =<input type="number" step="0.5" data-tg="unit" value="${g.unit}"></label>\
-      <label class="f" title="м, фт, ярд — как подписывать расстояния">Единица<input data-tg="unitName" value="${esc(g.unitName)}"></label></div>\
+      <label class="f">Клетка =<input type="number" step="0.5" data-tg="unit" value="${g.unit}"></label>\
+      <label class="f">Единица<input data-tg="unitName" value="${esc(g.unitName)}"></label></div>\
       <label class="f">Видимость сетки<input type="range" min="0" max="0.6" step="0.02" data-tg="alpha" value="${g.alpha}"></label>\
-      <label class="f" title="Как линейка считает ход по диагонали">Диагонали<select data-tdiag="1">${opts(
+      <label class="f">Диагонали<select data-tdiag="1">${opts(
         [
           ['cheb', 'Каждая клетка — 1 (D&D 5.5e)'],
           ['alt', '1-2-1 (Pathfinder)'],
@@ -315,7 +319,7 @@ function makePanels(T) {
       ? G$.TableVision.settingsHtml(TS.sc, 'vis')
       : `<label class="chk"><input type="checkbox" data-ts="fog"${TS.sc.fog ? ' checked' : ''}><span>Туман войны</span></label><label class="chk"><input type="checkbox" data-ts="fogMan"${TS.sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label><button type="button" class="btn ghost sm" data-tfogreset="1">Сбросить разведанное</button>`;
   const scLight = () =>
-    HTM`<label class="chk" title="Освещение меняется по часу в календаре кампании: днем светло, ночью темно"><input type="checkbox" data-ts="outdoor"${TS.sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>${
+    HTM`<label class="chk"><input type="checkbox" data-ts="outdoor"${TS.sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>${
       TS.sc.outdoor ? `<p class="small muted" data-tsun="1">${esc(T.sunLine())}</p>` : ''
     }${
       G$.TableVision
@@ -335,7 +339,7 @@ function makePanels(T) {
     return HTM`<details class="pickbox tb-scset" open><summary>Настройки сцены</summary>\
       <div class="tb-sctabs" role="tablist" aria-label="Разделы настроек сцены">${SC_TABS.map(
         ([k, n, t]) =>
-          `<button type="button" role="tab" class="tb-sctab${k === tab ? ' on' : ''}" data-tsctab="${k}" aria-selected="${k === tab}" title="${esc(t)}">${n}</button>`
+          `<button type="button" role="tab" class="tb-sctab${k === tab ? ' on' : ''}" data-tsctab="${k}" aria-selected="${k === tab}" data-tip="${esc(t)}">${n}</button>`
       ).join('')}</div><div class="tb-scbody" data-scbody="${tab}" role="tabpanel">${body}</div></details>`;
   }
   // выпадающий список из пар [значение, подпись]
@@ -343,7 +347,7 @@ function makePanels(T) {
   // свечение и живой свет: цвет, мерцание или пульс, скорость и сила
   function lightFxHTML(l) {
     const F = T.fx;
-    return HTM`<div class="grid2 small"><label class="f" title="Свечение на карте; холодные оттенки">Свечение<select data-tlx="color">${opts(F.GLOW, l.color)}</select></label>\
+    return HTM`<div class="grid2 small"><label class="f">Свечение<select data-tlx="color">${opts(F.GLOW, l.color)}</select></label>\
       <label class="f">Свет<select data-tlx="anim">${opts(F.ANIM, l.anim)}</select></label>${
         l.anim
           ? HTM`<label class="f">Скорость<input type="range" min="0.2" max="3" step="0.1" data-tl="aSpeed" value="${l.aSpeed ?? 1}"></label>\
@@ -356,11 +360,11 @@ function makePanels(T) {
     const GL = G$.GLight;
     if (!GL || GL.mode(TS.sc) !== 'b574') return '';
     const cur = l.gp === '' || l.gp == null ? '' : String(l.gp);
-    return HTM`<div class="grid2 small"><label class="f" title="Штраф на 1 ярде по таблице с. 574; дальше он растет с расстоянием. Задан — радиусы света считаются из него">Свет GURPS<select data-tlx="gp">${opts(
+    return HTM`<div class="grid2 small"><label class="f" data-tip="Штраф на 1 ярде по таблице с. 574; дальше он растет с расстоянием. Задан — радиусы света считаются из него">Свет GURPS<select data-tlx="gp">${opts(
       [['', 'нет'], ...GL.SRC],
       cur
     )}</select></label>\
-      <label class="f" title="Мерцающий свет и тени: еще −1…−3 (с. 574)">Мерцание<select data-tlx="flk">${opts(
+      <label class="f" data-tip="Мерцающий свет и тени: еще −1…−3 (с. 574)">Мерцание<select data-tlx="flk">${opts(
         [
           ['', 'нет'],
           ['1', '−1'],
@@ -373,9 +377,9 @@ function makePanels(T) {
   // трудная местность и «пока внутри» у рисунка
   function roughHTML(d) {
     const L = Conds.list(Conds.eng(TS.sc.csys));
-    return HTM`<label class="chk" title="Линейка при перемещении токена считает клетки внутри вдвое (с правилом диагоналей сцены)"><input type="checkbox" data-td="rough"${d.rough ? ' checked' : ''}><span>Трудная местность</span></label>\
-      <label class="chk" title="Для путешествия по правилам, где она есть (PF2e: путь втрое медленнее вместо вдвое)"><input type="checkbox" data-td="rough2"${d.rough2 ? ' checked' : ''}><span>Очень трудная (в пути)</span></label>\
-      <label class="f" title="Токен, вошедший в рисунок, получает состояние; вышел — оно снимается">Пока внутри — состояние<select data-tdstay="1"><option value="">нет</option>${L.map(
+    return HTM`<label class="chk"><input type="checkbox" data-td="rough"${d.rough ? ' checked' : ''}><span>Трудная местность</span></label>\
+      <label class="chk" data-tip="Для путешествия по правилам, где она есть (PF2e: путь втрое медленнее вместо вдвое)"><input type="checkbox" data-td="rough2"${d.rough2 ? ' checked' : ''}><span>Очень трудная (в пути)</span></label>\
+      <label class="f" data-tip="Токен, вошедший в рисунок, получает состояние; вышел — оно снимается">Пока внутри — состояние<select data-tdstay="1"><option value="">нет</option>${L.map(
         c => `<option value="${esc(c.id)}"${d.stay === c.id ? ' selected' : ''}>${esc(c.name)}</option>`
       ).join('')}</select></label>`;
   }
@@ -386,13 +390,11 @@ function makePanels(T) {
     return HTM`<details class="tb-menu"${w.kind ? ' open' : ''}><summary>Погода</summary><div><div class="grid2 small">\
       <label class="f">Погода<select data-twx="kind">${opts(T.fx.WEATHER, w.kind)}</select></label>\
       <label class="f">Сила<input type="range" min="0.1" max="1" step="0.05" data-twx="n" value="${w.n ?? 0.5}"></label>\
-      <label class="f" title="Насколько ветер сносит частицы вбок">Ветер<input type="range" min="0" max="1" step="0.05" data-twx="wind" value="${w.wind ?? 0}"></label>\
-      <label class="f" title="Как часто порывы ветра и молнии">Частота<input type="range" min="0" max="1" step="0.05" data-twx="freq" value="${w.freq ?? 0.5}"></label></div>\
+      <label class="f">Ветер<input type="range" min="0" max="1" step="0.05" data-twx="wind" value="${w.wind ?? 0}"></label>\
+      <label class="f">Частота<input type="range" min="0" max="1" step="0.05" data-twx="freq" value="${w.freq ?? 0.5}"></label></div>\
       <label class="f">Где<select data-twx="area"><option value="">вся сцена</option>${D.map(
         (d, i) => `<option value="${d.id}"${w.area === d.id ? ' selected' : ''}>${esc(d.name || `Рисунок ${i + 1}`)}</option>`
-      ).join(
-        ''
-      )}</select></label><label class="f" title="Каждый новый день календаря кампании погода выбирается по времени года и климату">По календарю<select data-ts="autoWx">${opts(
+      ).join('')}</select></label><label class="f">По календарю<select data-ts="autoWx">${opts(
         [
           ['', 'нет, вручную'],
           ['temperate', 'умеренный климат'],
@@ -411,7 +413,7 @@ function makePanels(T) {
             ]
               .map(
                 ([h, n]) =>
-                  `<button type="button" class="btn ghost sm" data-tskip="${h}" title="Сдвинуть календарь кампании для всех">${n}</button>`
+                  `<button type="button" class="btn ghost sm" data-tskip="${h}" data-tip="Сдвинуть календарь кампании для всех">${n}</button>`
               )
               .join('')}</div>`
           : ''
@@ -421,7 +423,7 @@ function makePanels(T) {
   function playersHTML() {
     const cu = TS.store.curtain || {};
     return HTM`<details class="tb-menu"><summary>Окно игроков</summary><div>\
-      <label class="f" title="Что игроки видят о здоровье противников: по умолчанию ничего, только арт. Словами — цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opts(
+      <label class="f" data-tip="Что игроки видят о здоровье противников: по умолчанию ничего, только арт. Словами — цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opts(
         [
           ['', 'не показывать, только арт'],
           ['bars', 'полосками без чисел'],
@@ -432,7 +434,7 @@ function makePanels(T) {
         ],
         TS.sc.hpWords
       )}</select></label>\
-      <label class="f" title="Окно игроков у телевизора держит токен в центре экрана">Окно игроков следит<select data-ts="follow">${opts(
+      <label class="f">Окно игроков следит<select data-ts="follow">${opts(
         [
           ['', 'ни за кем'],
           ['active', 'за ходящим в бою'],
@@ -456,7 +458,7 @@ function makePanels(T) {
       gurps = (ch && gurpsy(ch.system)) || (!ch && gurpsy(TS.sc.csys)),
       P = {};
     P.name = HTM`<label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>`;
-    P.side = HTM`<label class="f" title="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side" aria-label="Сторона"><option value="" title="По умолчанию: персонаж — союзник, остальные — враг">Авто: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(
+    P.side = HTM`<label class="f" data-tip="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side" aria-label="Сторона"><option value="">Авто: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(
       ([k, n]) => `<option value="${k}"${t.side === k ? ' selected' : ''}>${n}</option>`
     ).join('')}</select></label>`;
     P.hp = ch
@@ -469,9 +471,9 @@ function makePanels(T) {
     P.conds = `<h4>Состояния</h4>${Conds.chips(Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, { rounds: true })}`;
     P.main = `<div class="grid2 small">${P.name}${P.side}${P.hp}</div>${P.hidden}${P.layer}${P.conds}`;
     P.size = HTM`<div class="grid2 small">
-      <label class="f" title="0,5 — крошечное существо (меньше клетки)">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" value="${t.size}"></label>
-      <label class="f" title="Насколько токен выше пола: летит, стоит на ящике, на балконе">Над полом, ${unit}<input type="number" step="0.5" data-th="elev" value="${t.elev ?? ''}" placeholder="0"></label>
-      <label class="f" title="Пусто — по размеру. Глаза — на этой высоте над полом">Рост, ${unit}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label></div>`;
+      <label class="f">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" value="${t.size}"></label>
+      <label class="f">Над полом, ${unit}<input type="number" step="0.5" data-th="elev" value="${t.elev ?? ''}" placeholder="0"></label>
+      <label class="f">Рост, ${unit}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label></div>`;
     const TV = G$.TableVision;
     P.pc = ch
       ? ''
@@ -491,9 +493,9 @@ function makePanels(T) {
       P.pc;
     P.bars = ch
       ? ''
-      : HTM`<div class="grid2 small"><label class="f" title="Полоска 2: мана, броня — что нужно">Синяя<input type="number" data-tb2="v" value="${t.b2 ? t.b2.v : ''}"></label><label class="f">Макс.<input type="number" data-tb2="max" value="${t.b2 ? t.b2.max : ''}"></label><label class="f" title="Полоска 3: что нужно">Зеленая<input type="number" data-tb3="v" value="${t.b3 ? t.b3.v : ''}"></label><label class="f">Макс.<input type="number" data-tb3="max" value="${t.b3 ? t.b3.max : ''}"></label></div>`;
+      : HTM`<div class="grid2 small"><label class="f">Синяя<input type="number" data-tb2="v" value="${t.b2 ? t.b2.v : ''}"></label><label class="f">Макс.<input type="number" data-tb2="max" value="${t.b2 ? t.b2.max : ''}"></label><label class="f">Зеленая<input type="number" data-tb3="v" value="${t.b3 ? t.b3.v : ''}"></label><label class="f">Макс.<input type="number" data-tb3="max" value="${t.b3 ? t.b3.max : ''}"></label></div>`;
     P.fcov = gurps
-      ? HTM`<label class="f" title="GURPS, осколки: случайная часть тела за укрытием — осколок попадает в укрытие (Basic Set, с. 414)">Укрытие<select data-tt="fcov">${[
+      ? HTM`<label class="f" data-tip="GURPS, осколки: случайная часть тела за укрытием — осколок попадает в укрытие (Basic Set, с. 414)">Укрытие<select data-tt="fcov">${[
           ['', 'нет'],
           ['low', 'низкое: ноги, пах, торс наполовину'],
           ['high', 'по грудь: еще и торс'],
@@ -501,7 +503,7 @@ function makePanels(T) {
           .map(([k, n]) => `<option value="${k}"${(t.fcov || '') === k ? ' selected' : ''}>${n}</option>`)
           .join(
             ''
-          )}</select></label><label class="f" title="СП преграды плюс четверть ее ЕЖ (Basic Set, с. 408, 559). Пусто — осколок в закрытую часть тела остановлен">СП укрытия<input type="number" min="0" data-tt="fcovdr" value="${esc(t.fcovdr ?? '')}" placeholder="останавливает"></label>`
+          )}</select></label><label class="f" data-tip="СП преграды плюс четверть ее ЕЖ (Basic Set, с. 408, 559). Пусто — осколок в закрытую часть тела остановлен">СП укрытия<input type="number" min="0" data-tt="fcovdr" value="${esc(t.fcovdr ?? '')}" placeholder="останавливает"></label>`
       : '';
     P.loot = ch
       ? ''
@@ -517,26 +519,24 @@ function makePanels(T) {
               }</select></label><ul class="tb-loot">${t.loot
                 .map(
                   (x, i) =>
-                    HTM`<li><span>${esc(x.name)} <small class="muted">×${x.qty}${x.price ? ' · ' + x.price : ''}</small></span><span class="row"><button type="button" class="btn ghost sm" data-tlgive="${i}|0" title="Отдать бесплатно">Отдать</button>${
-                      x.price
-                        ? `<button type="button" class="btn ghost sm" data-tlgive="${i}|1" title="Списать цену с денег персонажа">Продать</button>`
-                        : ''
+                    HTM`<li><span>${esc(x.name)} <small class="muted">×${x.qty}${x.price ? ' · ' + x.price : ''}</small></span><span class="row"><button type="button" class="btn ghost sm" data-tlgive="${i}|0">Отдать</button>${
+                      x.price ? `<button type="button" class="btn ghost sm" data-tlgive="${i}|1">Продать</button>` : ''
                     }</span></li>`
                 )
                 .join('')}</ul>`
             : ''
         }`;
-    P.boss = `<label class="chk" title="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>`;
-    P.anon = HTM`<label class="chk" title="Игроки видят подставное имя (по умолчанию «Неизвестный»); настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}`;
+    P.boss = `<label class="chk" data-tip="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>`;
+    P.anon = HTM`<label class="chk" data-tip="Игроки видят подставное имя (по умолчанию «Неизвестный»); настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}`;
     P.xp = xpField(t, ch);
-    P.tags = HTM`<label class="f" title="Метки через запятую: по ним можно выбрать все такие токены (настройки сцены)">Теги<input data-tt="tags" value="${esc(t.tags || '')}" placeholder="стража, второй этаж"></label>`;
-    P.snd = HTM`<label class="f" title="Эффект из окна «Звук»: играет в начале хода этого токена (и у игроков)">Звук в его ход<select data-tt="snd"><option value="">без звука</option>${(
+    P.tags = HTM`<label class="f">Теги<input data-tt="tags" value="${esc(t.tags || '')}" placeholder="стража, второй этаж"></label>`;
+    P.snd = HTM`<label class="f">Звук в его ход<select data-tt="snd"><option value="">без звука</option>${(
       (G$.Sound && G$.Sound.data && G$.Sound.data.fx) ||
       []
     )
       .map(f => `<option value="${esc(f.id)}"${t.snd === f.id ? ' selected' : ''}>${esc(f.name || 'Эффект')}</option>`)
       .join('')}</select></label>`;
-    P.att = `<div class="row gap wrap small" title="Свет и рисунки рядом с токеном двигаются вместе с ним"><span class="muted">Привязано: ${(t.att || []).length}</span><button type="button" class="btn ghost sm" data-tatt="add">Привязать соседнее</button>${(t.att || []).length ? '<button type="button" class="btn ghost sm" data-tatt="clear">Отвязать</button>' : ''}</div>`;
+    P.att = `<div class="row gap wrap small"><span class="muted">Привязано: ${(t.att || []).length}</span><button type="button" class="btn ghost sm" data-tatt="add">Привязать соседнее</button>${(t.att || []).length ? '<button type="button" class="btn ghost sm" data-tatt="clear">Отвязать</button>' : ''}</div>`;
     P.img = `<div class="row gap wrap"><button type="button" class="btn ghost sm" data-timglib="1">Картинка из библиотеки</button><button type="button" class="btn ghost sm" data-timg="1">Картинка с диска…</button><button type="button" class="btn ghost sm" data-ttok="1">Мастерская токенов</button></div>`;
     P.more = `${P.boss}${P.anon}${P.xp}${P.tags}${P.snd}${P.att}${P.img}`;
     // заготовки статистов: сохранить токен и обновить из заготовки
@@ -544,7 +544,7 @@ function makePanels(T) {
       ? ''
       : '<button type="button" class="btn ghost sm" data-tmooksave="1">Сохранить заготовкой</button>' +
         (t.from && (TS.mooks || []).some(m => m.id === t.from)
-          ? '<button type="button" class="btn ghost sm" data-tmooksync="1" title="Пересчитать защиты, уязвимости и теги из заготовки, по которой сделан статист: хиты и состояния не меняются">Обновить из заготовки</button>'
+          ? '<button type="button" class="btn ghost sm" data-tmooksync="1" data-tip="Пересчитать защиты, уязвимости и теги из заготовки, по которой сделан статист: хиты и состояния не меняются">Обновить из заготовки</button>'
           : '');
     // игровое: цель и атака, предметы в руках, передача вещей, стресс и мана FoM2 (мини-лист и боковая панель)
     P.tgt = ch && engOf(t) && engOf(t).strikeList ? targetBox(t) : '';
@@ -563,7 +563,7 @@ function makePanels(T) {
     if (!L.length) return '';
     return HTM`<details class="tb-menu tb-fold tb-toks" data-fold="toks"${(TS.ui.fold || {}).toks === false ? '' : ' open'}><summary>Токены сцены <small class="muted">${L.length}</small></summary><p class="small muted">Enter — выбрать, стрелки — сдвинуть выбранный, Shift+F10 — меню токена.</p><ul class="tb-toklist" role="list">${L.map(
       t =>
-        `<li><button type="button" class="tb-tokpick" data-ttokpick="${esc(t.id)}" aria-keyshortcuts="Shift+F10"${t.hidden ? ' title="Скрыт от игроков"' : ''}>${esc((T.shownName ? T.shownName(t) : t.name) || 'Токен')}${t.hidden ? ' <small class="muted">(скрыт)</small>' : ''}</button></li>`
+        `<li><button type="button" class="tb-tokpick" data-ttokpick="${esc(t.id)}" aria-keyshortcuts="Shift+F10"${t.hidden ? ' data-tip="Скрыт от игроков"' : ''}>${esc((T.shownName ? T.shownName(t) : t.name) || 'Токен')}${t.hidden ? ' <small class="muted">(скрыт)</small>' : ''}</button></li>`
     ).join('')}</ul></details>`;
   }
   function tokenPanel() {
@@ -576,7 +576,7 @@ function makePanels(T) {
     if (TS.selLight)
       return HTM`<h3>Свет</h3><div class="grid2 small"><label class="f">Ярко, клеток<input type="number" min="0" data-tl="bright" value="${TS.selLight.bright}">\
         </label><label class="f">Сумрак, клеток<input type="number" min="0" data-tl="dim" value="${TS.selLight.dim}"></label>\
-        <label class="f" title="Пусто — свет не зависит от высоты стен">Высота, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${TS.selLight.elev ?? ''}" placeholder="любая"></label>\
+        <label class="f">Высота, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${TS.selLight.elev ?? ''}" placeholder="любая"></label>\
         </div>${gLightHTML(TS.selLight)}${lightFxHTML(TS.selLight)}<button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
     if (TS.selWall && !TS.sc.walls.includes(TS.selWall)) TS.selWall = null;
     // звук на карте (инструмент «Звуки»)
@@ -596,12 +596,12 @@ function makePanels(T) {
           kd[2] ? `<p class="muted small" data-twdesc="1">${esc(kd[1])}: ${esc(kd[2])}.</p>` : ''
         }${w.door ? `<label class="chk"><input type="checkbox" data-tw="open"${w.open ? ' checked' : ''}><span>Открыта</span></label>` : ''}${
           w.secret
-            ? `<div class="row gap"><button type="button" class="btn ghost sm" data-twreveal="1" title="Дверь станет обычной: игроки увидят ее значок и то, что за ней, когда она открыта">${tbIcon('u-show')}Показать игрокам</button></div>`
+            ? `<div class="row gap"><button type="button" class="btn ghost sm" data-twreveal="1" data-tip="Дверь станет обычной: игроки увидят ее значок и то, что за ней, когда она открыта">${tbIcon('u-show')}Показать игрокам</button></div>`
             : ''
         }\
         <div class="grid2 small">\
-        <label class="f" title="Пусто — от самого низа">Низ, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="b" value="${w.b ?? ''}" placeholder="пол"></label>\
-        <label class="f" title="Пусто — до самого верха">Верх, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="t" value="${w.t ?? ''}" placeholder="потолок"></label></div>\
+        <label class="f">Низ, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="b" value="${w.b ?? ''}" placeholder="пол"></label>\
+        <label class="f">Верх, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="t" value="${w.t ?? ''}" placeholder="потолок"></label></div>\
         ${wallMatHTML(w)}\
         <div class="row gap"><button type="button" class="btn danger sm" data-twdel="1">${icon('delete')}Убрать</button></div>`;
     }
@@ -622,11 +622,11 @@ function makePanels(T) {
         </label></div>
       ${
         d.type !== 'text'
-          ? HTM`<label class="chk"><input type="checkbox" data-td="fill"${d.fill ? ' checked' : ''}><span>Заливка</span></label><label class="f small" title="Покрытие пола в этой области">Покрытие<select data-td="pat">${FLOORS.map(([k, n]) => `<option value="${k}"${(d.pat || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
+          ? HTM`<label class="chk"><input type="checkbox" data-td="fill"${d.fill ? ' checked' : ''}><span>Заливка</span></label><label class="f small">Покрытие<select data-td="pat">${FLOORS.map(([k, n]) => `<option value="${k}"${(d.pat || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
             <label class="chk"><input type="checkbox" data-td="blocks"${d.blocks ? ' checked' : ''}><span>Перекрывает обзор и проход</span>\
             </label>${
               d.blocks
-                ? `<div class="grid2 small"><label class="f" title="Пусто — от пола">Низ, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="b" value="${d.b ?? ''}" placeholder="пол"></label><label class="f" title="Пусто — до потолка: закрывает все">Высота предмета (верх), ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="t" value="${d.t ?? ''}" placeholder="потолок"></label></div>`
+                ? `<div class="grid2 small"><label class="f">Низ, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="b" value="${d.b ?? ''}" placeholder="пол"></label><label class="f">Высота предмета (верх), ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="t" value="${d.t ?? ''}" placeholder="потолок"></label></div>`
                 : ''
             }`
           : ''
@@ -636,7 +636,7 @@ function makePanels(T) {
         <input type="checkbox" data-td="gm"${d.gm ? ' checked' : ''}><span>Только ведущему</span></label>${d.type !== 'text' ? roughHTML(d) : ''}${d.type !== 'text' && d.type !== 'free' && d.type !== 'line' ? furnHTML() : ''}
       ${
         d.type !== 'text'
-          ? `<div class="row gap tb-zarea"><label class="f sm" title="Темнее внутри области: пещера или подвал на открытой карте">Затемнение внутри<select data-td="zdark">${[
+          ? `<div class="row gap tb-zarea"><label class="f sm">Затемнение внутри<select data-td="zdark">${[
               ['', 'нет'],
               ['0.35', 'сумрак'],
               ['0.6', 'темно'],
@@ -645,13 +645,13 @@ function makePanels(T) {
               .map(([k, n]) => `<option value="${k}"${String(d.zdark || '') === k ? ' selected' : ''}>${n}</option>`)
               .join(
                 ''
-              )}</select></label><label class="chk sm" title="Под крышей: дождь, снег и туман сцены здесь не идут"><input type="checkbox" data-td="znowx"${d.znowx ? ' checked' : ''}><span>Без погоды</span></label></div>\
-            <label class="chk" title="Под потолком — помещение: нет дневного и лунного света и погоды, свет дня заходит только через открытые края. Игроки видят потолок сверху, пока их токен не войдет под него. Лучше рисовать на слое «Передний план»"><input type="checkbox" data-td="roof"${d.roof ? ' checked' : ''}><span>Потолок (помещение)</span></label>`
+              )}</select></label><label class="chk sm"><input type="checkbox" data-td="znowx"${d.znowx ? ' checked' : ''}><span>Без погоды</span></label></div>\
+            <label class="chk" data-tip="Под потолком — помещение: нет дневного и лунного света и погоды, свет дня заходит только через открытые края. Игроки видят потолок сверху, пока их токен не войдет под него. Лучше рисовать на слое «Передний план»"><input type="checkbox" data-td="roof"${d.roof ? ' checked' : ''}><span>Потолок (помещение)</span></label>`
           : ''
       }
       <details class="tb-menu"${d.trig ? ' open' : ''}>\
         <summary>Зона-триггер</summary><div><label class="f">Название зоны<input data-td="name" value="${esc(d.name || '')}">\
-        </label><label class="f" title="Повод: вход токена, начало его хода внутри, каждый новый раунд, таймер или щелчок игрока по зоне">Когда<select data-td="when">${[
+        </label><label class="f">Когда<select data-td="when">${[
           ['', 'токен входит'],
           ['exit', 'токен выходит'],
           ['turn', 'начинается ход токена внутри'],
@@ -665,7 +665,7 @@ function makePanels(T) {
           d.when === 'timer'
             ? `<label class="f">Каждые, секунд<input type="number" min="5" step="5" data-td="tsec" value="${esc(d.tsec || 60)}"></label>`
             : ''
-        }<label class="f" title="Пауза перед действием, секунд">Задержка, с<input type="number" min="0" step="1" data-td="tdelay" value="${esc(d.tdelay || '')}" placeholder="сразу"></label><label class="f">Действие<select data-td="trig">${[
+        }<label class="f">Задержка, с<input type="number" min="0" step="1" data-td="tdelay" value="${esc(d.tdelay || '')}" placeholder="сразу"></label><label class="f">Действие<select data-td="trig">${[
           ['', 'ничего'],
           ['msg', 'показать сообщение'],
           ['tp', 'перенести в другую зону'],
@@ -758,7 +758,7 @@ function makePanels(T) {
       }${ch && (!TS.player || ch.id === TS.netChar) ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Полный лист</button>` : ''}${
         TS.player
           ? ''
-          : `<button type="button" class="btn ghost sm" data-bstfrom="1" title="Занести в бестиарий кампании: статист — заготовкой, персонаж — его листом (bestiary.js)">${icon('u-builder-npc')}В бестиарий</button><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button>`
+          : `<button type="button" class="btn ghost sm" data-bstfrom="1">${icon('u-builder-npc')}В бестиарий</button><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button>`
       }</div>`;
   }
   // участники боя одной группы: при «Общая инициатива одинаковым» статисты с одним именем (без номера) и стороной идут одной строкой,
@@ -789,8 +789,8 @@ function makePanels(T) {
       return HTM`${Enc.barHTML()}<h3>Бой</h3><p class="muted small tb-empty">Начни бой, и все токены сцены встанут в очередь. Добавить один токен: правый щелчок по нему → «В бой».</p>\
         <div class="row gap"><button type="button" class="btn" data-tcstart="1">${tbIcon('u-initiative', 'initiative')}Начать бой</button>\
         <button type="button" class="btn ghost sm" data-tcaddsel="1">${tbIcon('u-to-combat', 'plus')}Бой с выбранными</button></div>\
-        <div class="row gap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button>\
-        <button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button>\
+        <div class="row gap"><button type="button" class="btn ghost sm" data-tgroup="1" data-tip="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button>\
+        <button type="button" class="btn ghost sm" data-txp="1">${icon('plus')}Выдать очки</button>\
         <button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div>`;
     // состояния участника — значками-масками (цвет состояния), подсказка — название
     const cnds = t => {
@@ -801,7 +801,7 @@ function makePanels(T) {
         .map(c => {
           const d = Conds.def(eng, c.id);
           return d && d.name
-            ? `<span class="tb-cnd" style="--cc:${esc(d.color || '')}" title="${esc(d.name + (d.max ? ' ' + (c.n || 1) : ''))}">${Conds.symHtml(d)}</span>`
+            ? `<span class="tb-cnd" style="--cc:${esc(d.color || '')}" data-tip="${esc(d.name + (d.max ? ' ' + (c.n || 1) : ''))}">${Conds.symHtml(d)}</span>`
             : '';
         })
         .join('');
@@ -843,10 +843,10 @@ function makePanels(T) {
         const b = (T.tokenBars ? T.tokenBars(t) : [])[0];
         if (!b || !(Number(b.max) > 0)) return '';
         const p = Math.max(0, Math.min(100, Math.round(((Number(b.v) || 0) / Number(b.max)) * 100)));
-        return `<span class="tb-ct-hp" title="${esc(String(b.v))} из ${esc(String(b.max))}" aria-hidden="true"><i style="width:${p}%"></i></span>`;
+        return `<span class="tb-ct-hp" data-tip="${esc(String(b.v))} из ${esc(String(b.max))}" aria-label="${esc(String(b.v))} из ${esc(String(b.max))}" aria-hidden="true"><i style="width:${p}%"></i></span>`;
       },
       ib = (k, id, ic, title, on = false) =>
-        `<button type="button" class="x${on ? ' on' : ''}" data-${k}="${id}" title="${title}" aria-label="${title}">${ic}</button>`;
+        `<button type="button" class="x${on ? ' on' : ''}" data-${k}="${id}" data-tip="${title}">${ic}</button>`;
     // как трекер Foundry: сверху раунд и броски, строка — портрет, имя, значки и инициатива, внизу — ходы и раунды
     // у игрока в сетевой игре — трекер без кнопок ведущего: свои строки (бросок, инициатива) и «Закончить ход» в свой ход
     const NP = !!TS.netp,
@@ -861,33 +861,33 @@ function makePanels(T) {
             act = r.mem.some(m => m.tid === C.active),
             my = mineRow(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${down(r) ? ' down' : ''}${my ? ' mine' : ''}"${act ? ' aria-current="true"' : ''}><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><span class="tb-ct-nm">${esc(nm)}</span>${my && !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div></div><div class="tb-ct-v">${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${down(r) ? ' down' : ''}${my ? ' mine' : ''}"${act ? ' aria-current="true"' : ''}><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" data-tip="Показать токен на карте" aria-label="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><span class="tb-ct-nm">${esc(nm)}</span>${my && !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${r.t ? `<span class="tb-cnds">${cnds(r.t)}</span>` : ''}</div></div><div class="tb-ct-v">${
             r.init == null || r.init === ''
               ? my
                 ? ib('tcroll', r.tid, icon('dice'), 'Бросок инициативы')
                 : '<span class="muted">—</span>'
               : my
-                ? `<input type="number" step="any" data-tcinit="${r.tid}" value="${esc(initShow(r))}" title="${r.gk ? 'Базовая скорость (при равенстве ходит тот, у кого выше ЛВ)' : 'Инициатива'}" aria-label="Инициатива">`
+                ? `<input type="number" step="any" data-tcinit="${r.tid}" value="${esc(initShow(r))}" data-tip="${r.gk ? 'Базовая скорость (при равенстве ходит тот, у кого выше ЛВ)' : 'Инициатива'}" aria-label="Инициатива">`
                 : `<b>${esc(initShow(r))}</b>`
           }</div></li>`;
         })
         .join('')}</ul>${
         actT && netMine(actT)
-          ? '<div class="tb-ct-nav"><button type="button" class="btn sm" data-tcnext="1" title="Отметить ход сделанным: ведущий передаст его дальше">Закончить ход</button></div>'
+          ? '<div class="tb-ct-nav"><button type="button" class="btn sm" data-tcnext="1">Закончить ход</button></div>'
           : `<p class="muted small">${actT ? 'Сейчас ходит: ' + esc(actT.hidden ? 'кто-то' : actT.name || 'токен') : 'Ход еще не передан'}</p>`
       }`;
-    return HTM`${Enc.barHTML()}<div class="tb-ct-h"><button type="button" class="x" data-tcprevr="1" title="Раунд назад" aria-label="Раунд назад">${icon('u-chevron-left')}</button><h3>Раунд ${C.round}</h3><button type="button" class="x" data-tcround="1" title="Следующий раунд: счетчики состояний уменьшаются" aria-label="Следующий раунд">${icon('u-chevron-right')}</button><span class="sp"></span>${
+    return HTM`${Enc.barHTML()}<div class="tb-ct-h"><button type="button" class="x" data-tcprevr="1" data-tip="Раунд назад" aria-label="Раунд назад">${icon('u-chevron-left')}</button><h3>Раунд ${C.round}</h3><button type="button" class="x" data-tcround="1" data-tip="Следующий раунд: счетчики состояний уменьшаются" aria-label="Следующий раунд">${icon('u-chevron-right')}</button><span class="sp"></span>${
       C.mode === 'init'
-        ? `<button type="button" class="x" data-tcrollall="1" title="Бросить инициативу всем, у кого ее нет" aria-label="Бросить всем">${icon('dice')}</button><button type="button" class="x" data-tcrollnpc="1" title="Бросить инициативу статистам" aria-label="Бросить статистам">${tbIcon('u-token', 'dice')}</button>`
+        ? `<button type="button" class="x" data-tcrollall="1" data-tip="Бросить инициативу всем, у кого ее нет" aria-label="Бросить всем">${icon('dice')}</button><button type="button" class="x" data-tcrollnpc="1" data-tip="Бросить инициативу статистам" aria-label="Бросить статистам">${tbIcon('u-token', 'dice')}</button>`
         : ''
-    }<button type="button" class="x" data-tcaddsel="1" title="Добавить в бой выбранные токены" aria-label="Добавить выбранных">${tbIcon('u-to-combat', 'plus')}</button></div>${G$.Turn ? G$.Turn.timerHtml() : ''}
+    }<button type="button" class="x" data-tcaddsel="1" data-tip="Добавить в бой выбранные токены" aria-label="Добавить выбранных">${tbIcon('u-to-combat', 'plus')}</button></div>${G$.Turn ? G$.Turn.timerHtml() : ''}
       <ul class="tb-init tb-ct${full ? '' : ' cmp'}" aria-label="Очередь хода">${rows
         .map(r => {
           const many = r.mem.length > 1,
             act = r.mem.some(m => m.tid === C.active),
             dn = down(r),
             nm = many ? `${T.multi.baseName(r.t.name)} ×${r.mem.length}` : r.t.name || 'Токен';
-          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"${act ? ' aria-current="true"' : ''}><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" title="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" title="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button>${full ? '' : hpLine(r.t)}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
+          return HTM`<li data-tcrow="${r.tid}" class="${act ? 'on' : ''}${r.mem.every(m => m.acted) ? ' done' : ''}${dn ? ' down' : ''}${r.t.hidden ? ' hid' : ''}"${act ? ' aria-current="true"' : ''}><button type="button" class="tb-ct-pic" data-tcgo="${r.tid}" data-tip="Показать токен на карте" aria-label="Показать токен на карте">${pic(r.t)}</button><div class="tb-ct-n"><button type="button" class="tb-ct-nm" data-tcact="${r.tid}" data-tip="${esc((many ? r.mem.map(m => m.t.name).join(', ') + '. ' : '') + (act ? 'Сейчас его ход' : 'Передать ход'))}">${esc(nm)}</button>${full ? '' : hpLine(r.t)}<div class="tb-ct-i">${many ? '' : ci(r.t)}${ib('tchide', r.tid, tbIcon(r.t.hidden ? 'u-hide' : 'u-show'), r.t.hidden ? 'Скрыт от игроков — показать' : 'Спрятать от игроков', r.t.hidden)}${ib('tcdown', r.tid, '<b class="tb-ct-sk">☠</b>', dn ? 'Повержен — вернуть в бой' : 'Отметить поверженным', dn)}${ib('tcping', r.tid, tbIcon('u-ping'), 'Показать всем: метка на токене')}${
             C.mode === 'init' && act && !r.delayed
               ? ib('tcdelay', r.tid, '⏸', 'Отложить ход: ход переходит дальше, этот участник вступит, когда захочет')
               : ''
@@ -895,40 +895,40 @@ function makePanels(T) {
             !many && T.gurpsTok(r.t) ? `<div class="tb-ct-man">${(G$.ManPick ? G$.ManPick.html : () => '')('', r.tid, 'sm')}</div>` : ''
           }${
             full
-              ? `<div class="tb-ct-f"><select data-tcside="${r.tid}" title="Сторона в бою" aria-label="Сторона">${SIDE_RU.map(([v, n]) => `<option value="${v}"${r.side === v ? ' selected' : ''}>${n}</option>`).join('')}</select>${
+              ? `<div class="tb-ct-f"><select data-tcside="${r.tid}" data-tip="Сторона в бою" aria-label="Сторона">${SIDE_RU.map(([v, n]) => `<option value="${v}"${r.side === v ? ' selected' : ''}>${n}</option>`).join('')}</select>${
                   r.t.charId && sys && (TS.chars[r.t.charId] || {}).system === 'fom2'
                     ? `<select data-tcsk="${r.tid}">${sys.skills.map(s => `<option${(r.skill || 'Внимательность') === s.name ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`
-                    : `<input type="number" class="tb-mod" data-tcmod="${r.tid}" value="${r.mod ?? ''}" placeholder="±" title="${r.t.charId ? 'Модификатор к броску инициативы (сверх числа с листа)' : 'Модификатор к броску инициативы; у статиста GURPS — его базовая скорость'}">`
+                    : `<input type="number" class="tb-mod" data-tcmod="${r.tid}" value="${r.mod ?? ''}" placeholder="±" data-tip="${r.t.charId ? 'Модификатор к броску инициативы (сверх числа с листа)' : 'Модификатор к броску инициативы; у статиста GURPS — его базовая скорость'}" aria-label="${r.t.charId ? 'Модификатор к броску инициативы (сверх числа с листа)' : 'Модификатор к броску инициативы; у статиста GURPS — его базовая скорость'}">`
                 }</div>`
               : ''
           }${
             many
-              ? `<details class="tb-gmem"><summary>Состав</summary><div>${r.mem.map(m => `<button type="button" class="btn ghost sm" data-tcpick="${m.tid}" title="Выбрать токен">${esc(m.t.name || 'Токен')}</button>`).join('')}</div></details>`
+              ? `<details class="tb-gmem"><summary>Состав</summary><div>${r.mem.map(m => `<button type="button" class="btn ghost sm" data-tcpick="${m.tid}" data-tip="Выбрать токен">${esc(m.t.name || 'Токен')}</button>`).join('')}</div></details>`
               : ''
           }</div><div class="tb-ct-v">${
             r.init == null || r.init === ''
               ? ib('tcroll', r.tid, icon('dice'), 'Бросок инициативы' + (many ? ' (один на группу)' : ''))
-              : `<input type="number" data-tcinit="${r.tid}" value="${esc(initShow(r))}" step="any" title="${r.gk ? 'Базовая скорость' : 'Инициатива'}: впиши сам или очисти и брось кубиком" aria-label="Инициатива">`
+              : `<input type="number" data-tcinit="${r.tid}" value="${esc(initShow(r))}" step="any" data-tip="${r.gk ? 'Базовая скорость' : 'Инициатива'}: впиши сам или очисти и брось кубиком" aria-label="Инициатива">`
           }</div></li>`;
         })
         .join('')}</ul>
-      <div class="tb-ct-nav"><button type="button" class="x" data-tcprev="1" title="Вернуть ход предыдущему (PageUp)" aria-label="Ход назад">${icon('u-chevron-left')}</button><button type="button" class="btn sm" data-tcnext="1" title="${C.active ? 'Отметить ход сделанным и передать следующему (PageDown)' : 'Ход еще никому не передан: начать с первого в очереди (PageDown)'}">${
+      <div class="tb-ct-nav"><button type="button" class="x" data-tcprev="1" data-tip="Вернуть ход предыдущему (PageUp)" aria-label="Ход назад">${icon('u-chevron-left')}</button><button type="button" class="btn sm" data-tcnext="1" data-tip="${C.active ? 'Отметить ход сделанным и передать следующему (PageDown)' : 'Ход еще никому не передан: начать с первого в очереди (PageDown)'}">${
         !C.active ? 'Начать с первого' : C.mode === 'init' ? 'Следующий' : 'Завершить ход'
-      }</button><button type="button" class="btn ghost sm" data-tcend="1" title="Закончить бой: очередь и раунды сбросятся">${icon('close')}Закончить бой</button></div>
+      }</button><button type="button" class="btn ghost sm" data-tcend="1" data-tip="Закончить бой: очередь и раунды сбросятся">${icon('close')}Закончить бой</button></div>
       <details class="tb-menu tb-fold tb-ct-set" data-fold="ctset"${(TS.ui.fold || {}).ctset ? ' open' : ''}><summary>Настройки боя и общие броски</summary><div>
       <label class="f">Порядок<select data-tcmode="1"><option value="pass"${C.mode === 'pass' ? ' selected' : ''}>Передача хода</option><option value="init"${C.mode === 'init' ? ' selected' : ''}>По инициативе</option></select></label>
-      <label class="chk small" title="Статисты с одним именем ходят вместе: одна строка и один бросок на всех"><input type="checkbox" data-ts="sharedInit"${TS.sc.sharedInit ? ' checked' : ''}><span>Общая инициатива одинаковым</span></label>
-      <label class="chk small" title="В начале хода ходящий токен выбирается сам (свойства и атаки — справа)"><input type="checkbox" data-ts="selTurn"${TS.sc.selTurn !== false ? ' checked' : ''}><span>Выбирать ходящего</span></label>
-      <label class="chk small" title="Цели (T) запоминаются у токена в конце его хода и возвращаются в его следующий ход"><input type="checkbox" data-ts="keepTgt"${TS.sc.keepTgt !== false ? ' checked' : ''}><span>Цели по ходам</span></label>
+      <label class="chk small" data-tip="Статисты с одним именем ходят вместе: одна строка и один бросок на всех"><input type="checkbox" data-ts="sharedInit"${TS.sc.sharedInit ? ' checked' : ''}><span>Общая инициатива одинаковым</span></label>
+      <label class="chk small"><input type="checkbox" data-ts="selTurn"${TS.sc.selTurn !== false ? ' checked' : ''}><span>Выбирать ходящего</span></label>
+      <label class="chk small"><input type="checkbox" data-ts="keepTgt"${TS.sc.keepTgt !== false ? ' checked' : ''}><span>Цели по ходам</span></label>
       ${
         G$.Sound && G$.Sound.sets
-          ? `<label class="f sm" title="Обстановка из окна «Звук» включается, когда начинается бой">Музыка боя<select data-ts="cmus"><option value="">без музыки</option>${G$.Sound.sets()
+          ? `<label class="f sm">Музыка боя<select data-ts="cmus"><option value="">без музыки</option>${G$.Sound.sets()
               .map(s => `<option value="${esc(s.id)}"${TS.sc.cmus === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
               .join('')}</select></label>`
           : ''
       }
-      <label class="chk small" title="Сторона и модификатор броска в каждой строке"><input type="checkbox" data-tinitfull="1"${full ? ' checked' : ''}><span>Сторона и модификатор в строках</span></label>
-      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" title="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1" title="Выдать очки или опыт персонажам сцены и партии: сколько — впишешь сам">${icon('plus')}Выдать очки</button><button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
+      <label class="chk small" data-tip="Сторона и модификатор броска в каждой строке"><input type="checkbox" data-tinitfull="1"${full ? ' checked' : ''}><span>Сторона и модификатор в строках</span></label>
+      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-tgroup="1" data-tip="Одна проверка сразу всем персонажам сцены">${icon('dice')}Групповой бросок</button><button type="button" class="btn ghost sm" data-txp="1">${icon('plus')}Выдать очки</button><button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div></div></details>`;
   }
   // расстановка обстановки в комнате-области
   // обставить область по типу комнаты или построить в ней дом (house-gen.js)
@@ -948,7 +948,7 @@ function makePanels(T) {
       )}</select><select data-thousew="1" aria-label="Стены">${opt2(
         T.wallMats.MATS.map(m => [m[0], m[1]]),
         TS.houseW || 'wood'
-      )}</select><button type="button" class="btn sm" data-thouse="1" title="Область станет домом: комнаты, стены, двери, полы и мебель по комнатам">Построить дом</button></div>
+      )}</select><button type="button" class="btn sm" data-thouse="1">Построить дом</button></div>
       <p class="small muted">Кровать — изголовьем к стене, стулья — вокруг стола, проходы у дверей свободны. Ctrl+Z — отменить.</p></div></details>`;
   // предмет обстановки: материал (меняет картинку), перевернуть, открывается ли, содержимое
   function propHTML(t) {
@@ -963,9 +963,9 @@ function makePanels(T) {
         .join('')}</select></label></div>
       <div class="row gap wrap">${
         P && P[4].flip
-          ? `<button type="button" class="btn ghost sm" data-tflip="1" title="Перевернутый — низкое укрытие вдоль него">${t.prop.flip ? 'Поставить' : 'Перевернуть'}</button>`
+          ? `<button type="button" class="btn ghost sm" data-tflip="1" data-tip="Перевернутый — низкое укрытие вдоль него">${t.prop.flip ? 'Поставить' : 'Перевернуть'}</button>`
           : ''
-      }<label class="chk" title="Щелчок по предмету открывает его содержимое: можно взять вещи (лут)"><input type="checkbox" data-tt="cont"${t.cont ? ' checked' : ''}><span>Открывается</span></label><label class="f sm" title="Рисунок предмета или схема для вида сверху">Вид<select data-tpview="1"><option value=""${t.prop.view ? '' : ' selected'}>как на сцене</option><option value="art"${t.prop.view === 'art' ? ' selected' : ''}>рисунок</option><option value="top"${t.prop.view === 'top' ? ' selected' : ''}>сверху</option></select></label><label class="chk" title="Если снять, предмет ставится точно туда, где его отпустили. Разово — Shift при перетаскивании"><input type="checkbox" data-tt="snapg"${t.free ? '' : ' checked'}><span>Привязка к сетке</span></label></div>
+      }<label class="chk"><input type="checkbox" data-tt="cont"${t.cont ? ' checked' : ''}><span>Открывается</span></label><label class="f sm">Вид<select data-tpview="1"><option value=""${t.prop.view ? '' : ' selected'}>как на сцене</option><option value="art"${t.prop.view === 'art' ? ' selected' : ''}>рисунок</option><option value="top"${t.prop.view === 'top' ? ' selected' : ''}>сверху</option></select></label><label class="chk" data-tip="Если снять, предмет ставится точно туда, где его отпустили. Разово — Shift при перетаскивании"><input type="checkbox" data-tt="snapg"${t.free ? '' : ' checked'}><span>Привязка к сетке</span></label></div>
       ${t.cont ? contHTML(t) : ''}${topPick(t)}
       <p class="small muted">Повернуть — Ctrl+колесо над предметом.</p>
       <div class="row gap tb-tokbtn"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button></div>`;
@@ -979,9 +979,9 @@ function makePanels(T) {
       L = kitTops(kit);
     return `<details class="tb-fold tb-tops"${p.top ? '' : ' open'}><summary>Картинка сверху${p.top ? '' : ' (сейчас схема)'}</summary><div>
       <label class="f sm">Набор<select data-tptopkit="1">${kits.map(k => `<option${k === kit ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
-      <div class="tb-topg"><button type="button" class="tb-topi${p.top ? '' : ' on'}" data-tptop="" title="Схема (без картинки)">схема</button>${L.map(
+      <div class="tb-topg"><button type="button" class="tb-topi${p.top ? '' : ' on'}" data-tptop="">схема</button>${L.map(
         s =>
-          `<button type="button" class="tb-topi${p.top === s ? ' on' : ''}" data-tptop="${esc(s)}" title="${esc(s.split('/').slice(2).join(' / '))}"><img src="${esc(s)}" alt="" loading="lazy"></button>`
+          `<button type="button" class="tb-topi${p.top === s ? ' on' : ''}" data-tptop="${esc(s)}" data-tip="${esc(s.split('/').slice(2).join(' / '))}" aria-label="${esc(s.split('/').slice(2).join(' / '))}"><img src="${esc(s)}" alt="" loading="lazy"></button>`
       ).join('')}</div></div></details>`;
   }
   // содержимое контейнера: вещи целиком и строки «название | кол-во | цена»
@@ -989,7 +989,7 @@ function makePanels(T) {
     const I = t.items || [];
     return HTM`<div class="tb-cont"><h4>Внутри</h4>${
       I.length
-        ? `<ul class="ti-l">${I.map((x, i) => `<li><span>${esc(x.it.name || 'Предмет')}${Number(x.it.qty) > 1 ? ' <small class="muted">×' + x.it.qty + '</small>' : ''}</span><button type="button" class="x" data-tcontx="${i}" title="Убрать из контейнера" aria-label="Убрать">×</button></li>`).join('')}</ul>`
+        ? `<ul class="ti-l">${I.map((x, i) => `<li><span>${esc(x.it.name || 'Предмет')}${Number(x.it.qty) > 1 ? ' <small class="muted">×' + x.it.qty + '</small>' : ''}</span><button type="button" class="x" data-tcontx="${i}" data-tip="Убрать из контейнера" aria-label="Убрать">×</button></li>`).join('')}</ul>`
         : ''
     }<label class="f small">Еще вещи: «название | кол-во | цена» по строке<textarea rows="3" data-tloot="1" placeholder="Зелье лечения | 2 | 50">${esc(
       (t.loot || []).map(x => [x.name, x.qty, x.price].join(' | ')).join('\n')
@@ -1014,7 +1014,7 @@ function makePanels(T) {
         list
           .map(
             c =>
-              `<li><button type="button" draggable="true" data-taddc="${c.id}" title="Щелкни или перетащи на карту"><span class="ava">${esc(
+              `<li><button type="button" draggable="true" data-taddc="${c.id}" data-tip="Щелкни или перетащи на карту"><span class="ava">${esc(
                 (c.name || '?')
                   .split(/\s+/)
                   .map(w => w[0])
@@ -1026,13 +1026,13 @@ function makePanels(T) {
           .join('') || '<li class="muted">Нет персонажей</li>'
       }\
       </ul>\
-      <div class="row gap tb-addn"><button type="button" class="btn ghost sm" data-taddn="1" title="Добавить статистов: сколько — в поле справа">${icon('plus')}Статист</button>\
-      <label class="tb-n" title="Сколько статистов добавить за раз">×<input type="number" min="1" max="50" data-taddnn="1" value="${esc(String(TS.addN || 1))}" aria-label="Сколько статистов"></label>\
-      <button type="button" class="btn ghost sm" data-taddp="1" title="Токен партии с общим инвентарем кампании">${icon('u-party-stash')}Партия</button><button type="button" class="btn ghost sm" data-tfoe="1" title="Конструктор врагов GURPS и АвПП">${icon('shield')}Враг</button></div>\n      <details class="tb-menu tb-fold" data-fold="props"${(TS.ui.fold || {}).props ? ' open' : ''}><summary>Обстановка</summary><div class="tb-props">${T.props.PROPS.map(p => `<button type="button" class="btn ghost sm" data-tpropadd="${p[0]}" title="Поставить на слой карты">${esc(p[1])}</button>`).join('')}</div></details>\
+      <div class="row gap tb-addn"><button type="button" class="btn ghost sm" data-taddn="1">${icon('plus')}Статист</button>\
+      <label class="tb-n" data-tip="Сколько статистов добавить за раз">×<input type="number" min="1" max="50" data-taddnn="1" value="${esc(String(TS.addN || 1))}" aria-label="Сколько статистов"></label>\
+      <button type="button" class="btn ghost sm" data-taddp="1">${icon('u-party-stash')}Партия</button><button type="button" class="btn ghost sm" data-tfoe="1">${icon('shield')}Враг</button></div>\n      <details class="tb-menu tb-fold" data-fold="props"${(TS.ui.fold || {}).props ? ' open' : ''}><summary>Обстановка</summary><div class="tb-props">${T.props.PROPS.map(p => `<button type="button" class="btn ghost sm" data-tpropadd="${p[0]}" data-tip="Поставить на слой карты">${esc(p[1])}</button>`).join('')}</div></details>\
       <details class="tb-menu"><summary>Новые статисты этой сцены</summary><div class="grid2 small">\
       <label class="f">Имя<input data-tmd="name" value="${esc(D.name || '')}" placeholder="Статист"></label>\
       <label class="f">${hpName()}<input type="number" min="1" data-tmd="hp" value="${esc(String(D.hp ?? ''))}" placeholder="3"></label>\
-      <label class="f" title="Записывается статисту в поле «${DEF[1]}»">${DEF[1]}<input type="number" data-tmd="def" value="${esc(String(D.def ?? ''))}" placeholder="нет"></label>${
+      <label class="f" data-tip="Записывается статисту в поле «${DEF[1]}»">${DEF[1]}<input type="number" data-tmd="def" value="${esc(String(D.def ?? ''))}" placeholder="нет"></label>${
         ARM
           ? `<label class="f">${ARM[1]}<input type="number" min="0" data-tmd="dr" value="${esc(String(D.dr ?? ''))}" placeholder="0"></label>`
           : ''
@@ -1040,9 +1040,9 @@ function makePanels(T) {
         M.length
           ? HTM`<h4>Заготовки статистов</h4><ul class="tb-chars tb-mooks">${M.map(
               m =>
-                HTM`<li><button type="button" draggable="true" data-tmook="${m.id}" title="Добавить (сколько — поле «×» выше) или перетащить на карту">${esc(m.name)}${
+                HTM`<li><button type="button" draggable="true" data-tmook="${m.id}" data-tip="Добавить (сколько — поле «×» выше) или перетащить на карту">${esc(m.name)}${
                   m.tok.hp ? ` <small class="muted">хиты ${m.tok.hp.max}</small>` : ''
-                }</button><button type="button" class="x" data-tmookx="${m.id}" title="Удалить заготовку" aria-label="Удалить заготовку">×</button></li>`
+                }</button><button type="button" class="x" data-tmookx="${m.id}" data-tip="Удалить заготовку" aria-label="Удалить заготовку">×</button></li>`
             ).join('')}</ul>`
           : ''
       }`;
@@ -1075,10 +1075,11 @@ function makePanels(T) {
     const F = floors();
     el.innerHTML =
       F.length > 1
-        ? HTM`<button type="button" class="tb-ib" data-tflgo="1" title="Этаж выше"${floorNext(1) ? '' : ' disabled'}>▲</button>\
-          <span class="small" title="${esc(TS.sc.stack)}">этаж ${Number(TS.sc.floor) || 0}</span><button type="button" class="tb-ib" data-tflgo="-1" title="Этаж \
+        ? HTM`<button type="button" class="tb-ib" data-tflgo="1" data-tip="Этаж выше" aria-label="Этаж выше"${floorNext(1) ? '' : ' disabled'}>▲</button>\
+          <span class="small" data-tip="${esc(TS.sc.stack)}">этаж ${Number(TS.sc.floor) || 0}</span><button type="button" class="tb-ib" data-tflgo="-1" data-tip="Этаж \
+          ниже" aria-label="Этаж \
           ниже"${floorNext(-1) ? '' : ' disabled'}>▼</button>\
-          <label class="chk small" title="Показывать бледными токены этажа ниже"><input type="checkbox" data-tbelow="1"${ui.below ? ' checked' : ''}>\
+          <label class="chk small"><input type="checkbox" data-tbelow="1"${ui.below ? ' checked' : ''}>\
           <span>ниже</span></label>`
         : '';
   }
@@ -1093,7 +1094,7 @@ function makePanels(T) {
       .map((x, i) => `<option value="${i}">${esc(x.name || 'Предмет')}${Number(x.qty) > 1 ? ' ×' + x.qty : ''}</option>`)
       .join('')}\
       </select></label>\
-      <div class="row gap"><label class="f">Сколько<input type="number" min="1" value="1" data-tgvn="1" style="width:5rem" title="Сколько"></label>\
+      <div class="row gap"><label class="f">Сколько<input type="number" min="1" value="1" data-tgvn="1" style="width:5rem" data-tip="Сколько" aria-label="Сколько"></label>\
       <label class="f">Кому<select data-tgvw="1" aria-label="Кому передать">${others
         .map(q => `<option value="${q.charId}">${esc(q.name || chars[q.charId].name)}</option>`)
         .join(
@@ -1195,7 +1196,7 @@ function makePanels(T) {
             : '<td colspan="5" class="muted">другая система</td>'
         }</tr>`
     ).join('');
-    return `<h4>${icon('u-party-overview')}Сводка</h4><table class="tb-psum small"><thead><tr><th>Персонаж</th><th title="Единицы жизни">ЕЖ</th><th title="Единицы усталости">ЕУ</th><th title="Ход с учетом нагрузки">Ход</th><th title="Базовый груз, фунты">БГ</th><th title="Несет сам, фунты">Груз</th></tr></thead><tbody>${rows}</tbody></table>${
+    return `<h4>${icon('u-party-overview')}Сводка</h4><table class="tb-psum small"><thead><tr><th>Персонаж</th><th data-tip="Единицы жизни" aria-label="Единицы жизни">ЕЖ</th><th data-tip="Единицы усталости" aria-label="Единицы усталости">ЕУ</th><th data-tip="Ход с учетом нагрузки" aria-label="Ход с учетом нагрузки">Ход</th><th data-tip="Базовый груз, фунты" aria-label="Базовый груз, фунты">БГ</th><th>Груз</th></tr></thead><tbody>${rows}</tbody></table>${
       GR.length
         ? `<p class="small">Скорость партии: <b>${slow}</b> (самый медленный). Общий БГ: <b>${f(bl)}</b> фнт.; несут сами: ${f(own)} фнт.; в общем инвентаре: <b>${f(stash)}</b> фнт.</p><p class="small muted">Сколько партия унесет вместе (сумма БГ): ${LV.map(([n, k]) => `${n} — до ${f(bl * k)}`).join('; ')} фнт.</p>`
         : ''
@@ -1215,7 +1216,7 @@ function makePanels(T) {
           ? HTM`<ul class="tb-loot">${L.map(
               (e, i) =>
                 HTM`<li><span>${esc(e.it.name || 'Предмет')} <small class="muted">×${qtyOf(e.it)}${e.by ? ' · положил ' + esc(e.by) : ''}</small></span>\
-                  <span class="row"><button type="button" class="btn ghost sm" data-tpc="sell|${i}" title="Продать по цене из данных (доля цены — в настройках казны): деньги идут в казну">Продать</button><button type="button" class="btn ghost sm" data-tptake="${i}" title="Отдать выбранному ниже персонажу">Взять</button></span></li>`
+                  <span class="row"><button type="button" class="btn ghost sm" data-tpc="sell|${i}">Продать</button><button type="button" class="btn ghost sm" data-tptake="${i}">Взять</button></span></li>`
             ).join('')}</ul>`
           : '<p class="muted small">Пока пусто.</p>'
       }\
@@ -1243,7 +1244,7 @@ function makePanels(T) {
   function xpField(t, ch) {
     const R = !ch && ENC[TS.sc.csys];
     if (!R) return '';
-    return HTM`<label class="f" title="${esc(R.src)}. Нужно для строки «Опыт за побежденных» после боя">${R.unitRu} (опыт за него)<select data-tt="xpv"><option value="">нет</option>${R.opts
+    return HTM`<label class="f" data-tip="${esc(R.src)}. Нужно для строки «Опыт за побежденных» после боя">${R.unitRu} (опыт за него)<select data-tt="xpv"><option value="">нет</option>${R.opts
       .map(
         o =>
           `<option value="${esc(o)}"${String(t.xpv ?? '') === o ? ' selected' : ''}>${esc(o)}${R.xp(o, 0) != null && R.unit === 'cr' ? ' · ' + R.xp(o, 0) + ' опыта' : ''}</option>`
@@ -1598,7 +1599,7 @@ function makePanels(T) {
     if (!C.length) return '';
     return HTM`<section class="tb-box"><details class="tb-menu"${ui.clocks ? ' open' : ''} data-tckopen="1"><summary>${icon('u-progress-clock')}Часы прогресса (${C.length})</summary>      <div class="tb-cks">${C.map(
       c =>
-        HTM`<div class="tb-ck">${G$.Chron.clockSVG(c, 40)}<span><b>${esc(c.name)}</b><small class="muted">${c.fill || 0} из ${c.seg}</small></span>            <span class="row"><button type="button" class="x" data-tck="${esc(c.id)}|-1" title="Стереть долю">−</button><button type="button" class="x" data-tck="${esc(c.id)}|1" title="Закрасить долю">+</button>            <button type="button" class="x" data-tckshow="${esc(c.id)}" title="Показать игрокам">${icon('vision')}</button></span></div>`
+        HTM`<div class="tb-ck">${G$.Chron.clockSVG(c, 40)}<span><b>${esc(c.name)}</b><small class="muted">${c.fill || 0} из ${c.seg}</small></span>            <span class="row"><button type="button" class="x" data-tck="${esc(c.id)}|-1" data-tip="Стереть долю" aria-label="Стереть долю">−</button><button type="button" class="x" data-tck="${esc(c.id)}|1" data-tip="Закрасить долю" aria-label="Закрасить долю">+</button>            <button type="button" class="x" data-tckshow="${esc(c.id)}" data-tip="Показать игрокам" aria-label="Показать игрокам">${icon('vision')}</button></span></div>`
     ).join('')}</div></details></section>`;
   }
   function questsHTML() {
@@ -1695,8 +1696,8 @@ function makePanels(T) {
     // ходит скрытый (у игрока его нет на сцене) — «ход ведущего», а не пустое место
     const who = a ? esc(a.name || 'токен') : C.active ? 'ход ведущего' : '';
     return HTM`<div class="tb-cstrip">${icon('u-initiative')}<span>Раунд ${C.round}${who ? ` · ${a ? 'ходит ' : ''}<b>${who}</b>` : ''}</span>\
-      <button type="button" class="btn ghost sm" data-tcnext2="1" title="Передать ход следующему">${C.active ? 'Следующий' : 'Начать с первого'}</button>\
-      <button type="button" class="x" data-ttab="combat" title="Очередь хода (вкладка «Бой»)">${icon('u-turn-ribbon')}</button></div>`;
+      <button type="button" class="btn ghost sm" data-tcnext2="1" data-tip="Передать ход следующему">${C.active ? 'Следующий' : 'Начать с первого'}</button>\
+      <button type="button" class="x" data-ttab="combat" data-tip="Очередь хода (вкладка «Бой»)" aria-label="Очередь хода (вкладка «Бой»)">${icon('u-turn-ribbon')}</button></div>`;
   }
   function panel() {
     // поле с недописанным значением при пересборке теряет фокус и шлет change: пусть это случится до пересборки,
@@ -1716,7 +1717,7 @@ function makePanels(T) {
     fill(
       $('.tb-r', TS.root),
       HTM`${combatStrip()}<section class="tb-box">${tokenPanel()}</section><section class="tb-box">${atkLogHTML()}</section>\
-        <section class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5 · /help" title="Команда и Enter. /help — список команд" aria-label="Команда стола"></section>`
+        <section class="tb-box"><input data-tcmd="1" placeholder="/r 2d6+3 · /hp -5 · /help" data-tip="Команда и Enter. /help — список команд" aria-label="Команда стола"></section>`
     );
     // вкладка «Бой»
     // журнал атак — и во вкладке «Бой» (свернут; «Отменить последнюю атаку» без выбранного токена)

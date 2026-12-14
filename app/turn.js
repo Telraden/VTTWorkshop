@@ -156,10 +156,10 @@ function timerHtml() {
   if (!G$.Qol.get('timer') || !C || !C.on) return '';
   const idle = !C.active;
   return (
-    `<div class="tb-timer${idle ? ' idle' : ''}" data-ttimer="1" role="timer" aria-label="Таймер хода" title="Время на ход. Ход сам не заканчивается">` +
+    `<div class="tb-timer${idle ? ' idle' : ''}" data-ttimer="1" role="timer" aria-label="Таймер хода" data-tip="Время на ход. Ход сам не заканчивается">` +
     `${icon('u-initiative')}<span class="tt-bar"><i></i></span><b class="tt-n">${idle ? '—' : mmss(tmLeft())}</b>` +
-    `<button type="button" class="x" data-qol="timerPause" title="Пауза или продолжить" aria-label="Пауза таймера">${tm.paused ? '▶' : 'II'}</button>` +
-    `<button type="button" class="x" data-qol="timerReset" title="Начать отсчет заново" aria-label="Начать отсчет заново">↺</button></div>`
+    `<button type="button" class="x" data-qol="timerPause" data-tip="Пауза или продолжить" aria-label="Пауза таймера">${tm.paused ? '▶' : 'II'}</button>` +
+    `<button type="button" class="x" data-qol="timerReset" data-tip="Начать отсчет заново" aria-label="Начать отсчет заново">↺</button></div>`
   );
 }
 function timerPaint() {

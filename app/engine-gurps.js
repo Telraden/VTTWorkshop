@@ -5,7 +5,6 @@ import { sysCap, chCap } from './sys-ui.js';
 import * as GNames from './gurps-names.js';
 import { makeArt } from './gurps-art.js';
 import { makeLib } from './gurps-lib.js';
-import { Limbs } from './gurps-limbs.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -126,7 +125,7 @@ const GURPS4 = (() => {
     ]
       .map(
         ([k, n, sh], i) =>
-          `<label class="g-coin" title="${n}"><span class="coin ${k}" aria-hidden="true"></span><input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
+          `<label class="g-coin" data-tip="${n}"><span class="coin ${k}" aria-hidden="true"></span><input type="number" min="0" step="1" data-gcoin="${k}" value="${part[i]}" aria-label="${n}"><small>${sh}</small></label>`
       )
       .join('')}</div><small class="muted">1з = 100с, 1с = 100м; при покупке монеты пересчитываются сами</small></div>`;
   };
@@ -405,11 +404,7 @@ const GURPS4 = (() => {
       per = ov(iq + (A.per || 0) + ab('per'), 'per'),
       fp = ov(ht + (A.fp || 0) + ab('fp'), 'fp');
     const bs = ov((dx + ht) / 4 + (A.bs || 0) * 0.25 + ab('basic_speed'), 'bs'),
-      bm0 = ov(Math.floor(bs) + (A.bm || 0) + ab('basic_move'), 'bm'),
-      // хромота от черты Lame или искалеченной ноги и ступни (gurps-limbs.js; Basic Set, с. 141, 421): Базовый ход 0, 2 или
-      // не больше половины Базовой скорости
-      bm = Limbs.basicMove(d, bm0, bs),
-      legless = bm === 0 && bm0 > 0;
+      bm = ov(Math.floor(bs) + (A.bm || 0) + ab('basic_move'), 'bm');
     const stL = st + ab('st_lift'),
       bl = (stL * stL) / 5 >= 10 ? Math.round((stL * stL) / 5) : Math.round(((stL * stL) / 5) * 10) / 10;
     const row = stRow(st + ab('st_strike'));
@@ -427,7 +422,7 @@ const GURPS4 = (() => {
     );
     // нагрузка не снижает уклонение ниже 1 (Basic Set, с. 17)
     const dodge0 = Math.max(1, Math.floor(bs) + 3 + ab('dodge') - enc + db),
-      move0 = legless ? 0 : Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc]));
+      move0 = Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc]));
     // раны и усталость (Basic Set, с. 419, 426): меньше 1/3 ЕЖ — «Шатается», ход и уклонение вдвое; меньше 1/3 ЕУ — «Вымотан»,
     // ход, уклонение и СЛ вдвое (СЛ — без влияния на урон и ЕЖ); эффекты складываются, округление вверх.
     // Действует состояние: рана ставит его сама (GURPS4.afterHurt), снять можно в меню состояний
@@ -447,7 +442,6 @@ const GURPS4 = (() => {
       // (с. 364, «Movement: None!»). Всегда можно пройти хотя бы один гекс, кроме сидя и оглушения
       movePost = (m => {
         if (hasC('unconscious')) return { v: 0, why: 'без сознания' };
-        if (legless && !hasC('flying')) return { v: 0, why: 'ног нет: стоять и ходить нельзя (с. 141)' };
         if (hasC('stun') || hasC('mstun')) return { v: 0, why: 'оглушен: «Ничего не делать»' };
         if (hasC('sit')) return { v: 0, why: 'сидя двигаться нельзя' };
         // прижатый беспомощен и не делает маневров, требующих движения (с. 370)
@@ -560,7 +554,6 @@ const GURPS4 = (() => {
       fp,
       bs,
       bm,
-      bmLame: bm !== bm0 ? bm0 : null,
       over: ovKeys,
       bl,
       thr: row[1],
@@ -681,9 +674,7 @@ const GURPS4 = (() => {
       par =
         df.of === 'spell'
           ? (d.spells || []).find(x => x.name === df.name || x.en === df.name)
-          : (d.skills || []).find(
-              x => !x.tech && (x.name === df.name || x.en === df.name) && (!df.specialization || x.specialization === df.specialization)
-            );
+          : (d.skills || []).find(x => !x.tech && x.name === df.name && (!df.specialization || x.specialization === df.specialization));
     const pl = par ? skillLevel(d, df.of === 'spell' ? { ...par, _spell: true } : par, C, depth + 1).lvl : null;
     if (pl == null) return { lvl: null, rel: null, attr: 'dx' };
     const p = Number(s.points) || 0,
@@ -1441,7 +1432,7 @@ GURPS4.quick = (S, c, head) => {
     K = G.calc(D),
     R = (t, n0, k = '', a = '') => {
       const n = n0 + G$.Conds.gurps(D, k, a);
-      return `<button type="button" data-qg="${esc(t)}|${n}" title="3d6 под ${n}"><span>${esc(t)}</span><b>${n}</b></button>`;
+      return `<button type="button" data-qg="${esc(t)}|${n}"><span>${esc(t)}</span><b>${n}</b></button>`;
     };
   const sk = (D.skills || [])
     .map(s => {
@@ -1625,7 +1616,7 @@ GURPS4.DOLL_FORMS = Object.entries(GURPS4.DOLL_RACE)
   .map(([k, v]) => [v, k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' ')]);
 GURPS4.dollFormHtml = c =>
   GURPS4.isDragon(c)
-    ? `<label class="f doll-form">Облик дракона<select data-gform="1" title="В облике какой расы ходит дракон: от этого зависит кукла брони"><option value="">— выбери облик —</option>${GURPS4.DOLL_FORMS.map(
+    ? `<label class="f doll-form">Облик дракона<select data-gform="1" data-tip="В облике какой расы ходит дракон: от этого зависит кукла брони" aria-label="В облике какой расы ходит дракон: от этого зависит кукла брони"><option value="">— выбери облик —</option>${GURPS4.DOLL_FORMS.map(
         ([v, n]) => `<option value="${v}"${c.data.dollForm === v ? ' selected' : ''}>${n}</option>`
       ).join('')}</select></label>`
     : '';

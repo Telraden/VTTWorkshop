@@ -55,8 +55,8 @@ function makeMenus(T) {
       u = esc(TS.sc.grid.unitName || ''),
       hpN = G$.Sys && G$.Sys.engineOf(TS.sc.csys) === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты';
     const html = HTM`<div class="grid2 small"><label class="f">Имя<input data-tt="name" value="${esc(t.name || '')}"></label>\
-      <label class="f" title="0,5 — крошечное существо (меньше клетки)">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" value="${t.size}"></label>\
-      <label class="f tb-span" title="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side"><option value="">Авто: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(
+      <label class="f">Размер, клеток<input type="number" min="0.5" step="0.5" max="6" data-tt="size" value="${t.size}"></label>\
+      <label class="f tb-span" data-tip="Цвет кольца на карте. Скрытого игроки видят как нейтрала">Сторона<select data-tt="side"><option value="">Авто: ${sideName(sideDef(t)).toLowerCase()}</option>${SIDES.map(
         ([k, n]) => `<option value="${k}"${t.side === k ? ' selected' : ''}>${n}</option>`
       ).join('')}</select></label>${
         ch
@@ -64,10 +64,10 @@ function makeMenus(T) {
           : HTM`<label class="f">${hpN}<input type="number" data-thp="v" value="${t.hp ? t.hp.v : ''}"></label><label class="f">Макс.<input type="number" data-thp="max" value="${t.hp ? t.hp.max : ''}"></label>`
       }</div>\
       <label class="chk"><input type="checkbox" data-tt="hidden"${t.hidden ? ' checked' : ''}><span>Скрыт от игроков</span></label>${Pop.more(
-        HTM`<div class="grid2 small"><label class="f" title="Насколько токен выше пола: летит, стоит на ящике, на балконе">Над полом, ${u}<input type="number" step="0.5" data-th="elev" value="${esc(String(t.elev ?? ''))}" placeholder="0"></label>\
-          <label class="f" title="Пусто — по размеру. Глаза — на этой высоте над полом">Рост, ${u}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label></div>\
+        HTM`<div class="grid2 small"><label class="f">Над полом, ${u}<input type="number" step="0.5" data-th="elev" value="${esc(String(t.elev ?? ''))}" placeholder="0"></label>\
+          <label class="f">Рост, ${u}<input type="number" step="0.5" min="0" data-th="h" value="${t.h ?? ''}" placeholder="${T.tokH({ size: t.size })}"></label></div>\
           ${G$.TableVision ? G$.TableVision.tokenVisionHtml(t) : ''}\
-          <div class="row gap"><button type="button" class="btn ghost sm" data-popgo="token" title="Ауры, состояния, сундук, картинка — во вкладке «Выбранное» справа">${icon('settings')}Все свойства токена</button></div>`
+          <div class="row gap"><button type="button" class="btn ghost sm" data-popgo="token" data-tip="Ауры, состояния, сундук, картинка — во вкладке «Выбранное» справа">${icon('settings')}Все свойства токена</button></div>`
       )}`;
     const box = Pop.open(anchor || tokRect(t), html, { title: 'Токен: ' + (t.name || 'без имени'), id: 'tok', cls: 'tb-pop-tok' });
     return wire(box, () => {});
@@ -80,8 +80,8 @@ function makeMenus(T) {
     const html = HTM`<label class="f">${sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'} <output>${pct(sc.darkness)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkness" value="${Number(sc.darkness) || 0}"></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="day">День</button><button type="button" class="btn ghost sm" data-tvis="night">Ночь</button>\
       <button type="button" class="btn ghost sm" data-tvis="doors">Закрыть двери</button></div>\
-      <label class="chk" title="Игроки видят только то, что видят их токены"><input type="checkbox" data-tvis="fog"${sc.fog ? ' checked' : ''}><span>Зрение токенов</span></label>\
-      <label class="chk" title="Ведущий сам открывает и закрывает области инструментом «Туман вручную» (F)"><input type="checkbox" data-tvis="fogMan"${sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label>\
+      <label class="chk" data-tip="Игроки видят только то, что видят их токены"><input type="checkbox" data-tvis="fog"${sc.fog ? ' checked' : ''}><span>Зрение токенов</span></label>\
+      <label class="chk"><input type="checkbox" data-tvis="fogMan"${sc.fogMan ? ' checked' : ''}><span>Туман вручную</span></label>\
       <label class="f">Движение токенов<select data-ts="moveRule">${opt(
         [
           ['', 'свободно'],
@@ -92,9 +92,9 @@ function makeMenus(T) {
         sc.moveRule
       )}</select></label>${Pop.more(
         HTM`<label class="f">Видимость сетки<input type="range" min="0" max="0.6" step="0.02" data-tg="alpha" value="${sc.grid.alpha}"></label>\
-          <label class="chk" title="Темнота идет за часом календаря кампании"><input type="checkbox" data-ts="outdoor"${sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>\
-          <label class="chk" title="Имена под токенами крупнее"><input type="checkbox" data-ts="bigLabels"${sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
-          <label class="f" title="Что игроки видят о здоровье противников: по умолчанию ничего, только арт">Здоровье противников<select data-ts="hpWords">${opt(
+          <label class="chk"><input type="checkbox" data-ts="outdoor"${sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>\
+          <label class="chk"><input type="checkbox" data-ts="bigLabels"${sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
+          <label class="f" data-tip="Что игроки видят о здоровье противников: по умолчанию ничего, только арт">Здоровье противников<select data-ts="hpWords">${opt(
             [
               ['', 'не показывать, только арт'],
               ['bars', 'полосками без чисел'],

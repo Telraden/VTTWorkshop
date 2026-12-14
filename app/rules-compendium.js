@@ -93,7 +93,7 @@ function makeCompendium(X) {
     if (opt.side) {
       X.close();
       box = h(
-        HTM`<aside id="cpSide" class="cp-side"><button type="button" class="x cp-x" data-cpx="1" title="Закрыть панель">${icon('close')}</button>${cpHTML.replace('<h2>Компендиум</h2>', '<h2>Добавить</h2>')}\
+        HTM`<aside id="cpSide" class="cp-side"><button type="button" class="x cp-x" data-cpx="1" data-tip="Закрыть панель" aria-label="Закрыть панель">${icon('close')}</button>${cpHTML.replace('<h2>Компендиум</h2>', '<h2>Добавить</h2>')}\
           </aside>`
       );
       document.body.appendChild(box);
@@ -291,9 +291,9 @@ function makeCompendium(X) {
               .join('')}</select></label>` +
             `<label class="cp-lbl">Сложность<select class="cp-df"><option value="">Любая</option><option value="h">Трудное (${sd.h})</option><option value="vh">Очень трудное (${sd.vh})</option></select></label>` +
             (C0 && C0.sys.id === S.id
-              ? `<label class="cp-lbl" title="Класс и магические черты персонажа: Магичность, Дарованная сила, Magery">Доступность<select class="cp-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>`
+              ? `<label class="cp-lbl">Доступность<select class="cp-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>`
               : '') +
-            `<label class="cp-lbl" title="По требованиям открытого персонажа">Требования<select class="cp-pre"><option value="">Любые</option><option value="none">Без требований</option>${
+            `<label class="cp-lbl">Требования<select class="cp-pre"><option value="">Любые</option><option value="none">Без требований</option>${
               C0 && C0.sys.id === S.id
                 ? '<option value="ok">Выполнены у персонажа</option><option value="no">Пока не выполнены</option>'
                 : ''
@@ -529,10 +529,9 @@ function makeCompendium(X) {
       };
       // строка: название и английское имя слева, тип и категория справа; источник — в карточке записи
       const row = e =>
-        HTM`<li class="cp-li"><button type="button" draggable="true" data-cpe="${esc(e.ref)}" class="${st.cur === e.ref ? 'on' : ''}" title="Можно перетащить на \
-          лист персонажа">\
+        HTM`<li class="cp-li"><button type="button" draggable="true" data-cpe="${esc(e.ref)}" class="${st.cur === e.ref ? 'on' : ''}">\
           ${cpIc(e)}<span class="cp-nm"><b>${esc(e.name)}</b>${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}${
-            hv(e) ? ` <i class="cp-have" title="Уже есть у персонажа">есть${hv(e) > 1 ? ' ×' + hv(e) : ''}</i>` : ''
+            hv(e) ? ` <i class="cp-have">есть${hv(e) > 1 ? ' ×' + hv(e) : ''}</i>` : ''
           }</span>\
           <small class="cp-mt">${meta(e).lvl !== null ? `<span class="cp-lvn">${meta(e).lvl}</span>` : ''}${esc(
             e.sub ||
@@ -542,7 +541,9 @@ function makeCompendium(X) {
             ((e.raw || {}).default || {}).name && e.type !== 'spell' ? esc(' · от ' + e.raw.default.name) : ''
           }</small>\
           </button>${
-            canQuick(e) ? `<button type="button" class="cp-add" data-cpq="${esc(e.ref)}" title="Добавить персонажу сразу">+</button>` : ''
+            canQuick(e)
+              ? `<button type="button" class="cp-add" data-cpq="${esc(e.ref)}" data-tip="Добавить персонажу сразу" aria-label="Добавить персонажу сразу">+</button>`
+              : ''
           }\
           </li>`;
       const CH = 300,
@@ -663,13 +664,10 @@ function makeCompendium(X) {
         ${
           bref.length
             ? HTM`<p class="row gap cp-bk">${bref
-                .map(
-                  x =>
-                    `<button type="button" class="btn ghost sm" data-cpbk="${esc(x)}" title="Открыть свой PDF книги на этой странице">${icon('journal')}Открыть ${esc(x)}</button>`
-                )
+                .map(x => `<button type="button" class="btn ghost sm" data-cpbk="${esc(x)}">${icon('journal')}Открыть ${esc(x)}</button>`)
                 .join(
                   ''
-                )}<button type="button" class="x" data-cpbkset="${esc(bref[0])}" title="Указать другой файл книги или сдвиг страниц">${icon('wizard')}</button></p>`
+                )}<button type="button" class="x" data-cpbkset="${esc(bref[0])}" data-tip="Указать другой файл книги или сдвиг страниц" aria-label="Указать другой файл книги или сдвиг страниц">${icon('wizard')}</button></p>`
             : ''
         }
         ${

@@ -187,7 +187,7 @@ function controls(S, c, s, idx) {
   const { cast, atk, info, rg, lvl, ro } = R,
     ens =
       info && rg && rg.max != null
-        ? `<input type="number" class="qw-shots sp-en" data-en="1" min="${rg.min}" max="${rg.max}" value="${R.energy}" title="Энергии вложить: от ${rg.min} до ${rg.max}${rg.sec ? ` (до ${rg.sec} за секунду, 1–3 секунды)` : ''}${info.per > 1 ? '; 1 кость за каждые ' + info.per : ''}" aria-label="Энергия">`
+        ? `<input type="number" class="qw-shots sp-en" data-en="1" min="${rg.min}" max="${rg.max}" value="${R.energy}" data-tip="Энергии вложить: от ${rg.min} до ${rg.max}${rg.sec ? ` (до ${rg.sec} за секунду, 1–3 секунды)` : ''}${info.per > 1 ? '; 1 кость за каждые ' + info.per : ''}" aria-label="Энергия">`
         : '',
     note = [
       info ? `${info.d} ${TN[info.t] || ''}${info.per > 1 ? ' за ' + info.per : ''} за энергию`.replace(/\s+/g, ' ') : '',
@@ -197,9 +197,9 @@ function controls(S, c, s, idx) {
       .filter(Boolean)
       .join('. '),
     cut = costCut(lvl);
-  return HTM`<span class="sp-ctl" data-sprow="${idx}">${ens}<button type="button" class="roll" data-wroll='${jq(cast)}' title="3d6 под ${cast.target}. Сотворить${cut ? '; цена снижена на ' + cut : ''}">${cast.target}</button>${
-    atk ? `<button type="button" class="roll sp-atk" data-wroll='${jq(atk)}' title="${esc(note)}">${icon2()}${atk.target}</button>` : ''
-  }<button type="button" class="ib sp-res${ro.res !== 'fp' || ro.n != null ? ' on' : ''}" data-gspend="${idx}" data-cid="${esc(c.id)}" title="Ресурс: ${esc(resName(c.data, ro.res))}${ro.pool ? ' (пул «' + esc(ro.pool.name) + '»)' : ''}${ro.n != null ? ', ' + ro.n : ''}. Нажми, чтобы выбрать, что тратить">⚡</button></span>`;
+  return HTM`<span class="sp-ctl" data-sprow="${idx}">${ens}<button type="button" class="roll" data-wroll='${jq(cast)}' data-tip="3d6 под ${cast.target}. Сотворить${cut ? '; цена снижена на ' + cut : ''}">${cast.target}</button>${
+    atk ? `<button type="button" class="roll sp-atk" data-wroll='${jq(atk)}' data-tip="${esc(note)}">${icon2()}${atk.target}</button>` : ''
+  }<button type="button" class="ib sp-res${ro.res !== 'fp' || ro.n != null ? ' on' : ''}" data-gspend="${idx}" data-cid="${esc(c.id)}" data-tip="Ресурс: ${esc(resName(c.data, ro.res))}${ro.pool ? ' (пул «' + esc(ro.pool.name) + '»)' : ''}${ro.n != null ? ', ' + ro.n : ''}. Нажми, чтобы выбрать, что тратить" aria-label="Ресурс: ${esc(resName(c.data, ro.res))}${ro.pool ? ' (пул «' + esc(ro.pool.name) + '»)' : ''}${ro.n != null ? ', ' + ro.n : ''}. Нажми, чтобы выбрать, что тратить">⚡</button></span>`;
 }
 const icon2 = () => '<svg class="i" aria-hidden="true"><use href="#i-u-dice-roller"/></svg>';
 // ---------- перед броском: энергия из поля, урон и цена ----------
@@ -412,7 +412,7 @@ function poolsDialog(c, done) {
       ? list
           .map(
             (p, i) =>
-              `<div class="row gap sp-pool-r" data-pi="${i}"><input data-pn value="${esc(p.name)}" maxlength="40" aria-label="Название пула"><select data-pr aria-label="Ресурс пула">${opts(p.res)}</select><button type="button" class="x" data-pdel="${i}" title="Убрать пул">×</button></div>`
+              `<div class="row gap sp-pool-r" data-pi="${i}"><input data-pn value="${esc(p.name)}" maxlength="40" aria-label="Название пула"><select data-pr aria-label="Ресурс пула">${opts(p.res)}</select><button type="button" class="x" data-pdel="${i}" data-tip="Убрать пул" aria-label="Убрать пул">×</button></div>`
           )
           .join('')
       : '<p class="muted small">Пулов пока нет: все заклинания платятся по умолчанию — запасом сил класса, а без него ЕУ.</p>';
@@ -483,7 +483,7 @@ document.addEventListener(
 );
 const poolSel = (c, s, idx) =>
   (c.data.pools || []).length
-    ? `<select class="sp-pool" data-gpool="${idx}" data-cid="${esc(c.id)}" title="Пул заклинаний: откуда платится энергия" aria-label="Пул"><option value="">— без пула —</option>${c.data.pools.map(p => `<option value="${esc(p.id)}"${s.pool === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`
+    ? `<select class="sp-pool" data-gpool="${idx}" data-cid="${esc(c.id)}" data-tip="Пул заклинаний: откуда платится энергия" aria-label="Пул"><option value="">— без пула —</option>${c.data.pools.map(p => `<option value="${esc(p.id)}"${s.pool === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`
     : '';
 // шапка списка заклинаний на листе: название, ресурс и его остаток, «Добавить сюда», удаление
 function groupHead(c, pl, K) {
@@ -509,7 +509,7 @@ function groupHead(c, pl, K) {
       : '';
     return `<div class="row gap sp-gh"><b>${esc(pl.name)}</b>${pick}<small class="muted">${pick ? esc(String(cur)) : 'платится: ' + esc(resName(D, res)) + ' ' + esc(String(cur)) + ' — запас класса, а без него ЕУ'}</small></div>`;
   }
-  return `<div class="row gap sp-gh"><input data-gpname="${esc(pl.id)}" data-cid="${esc(c.id)}" value="${esc(pl.name)}" maxlength="40" aria-label="Название списка"><label class="chk sm">платится<select data-gpres="${esc(pl.id)}" data-cid="${esc(c.id)}" aria-label="Ресурс списка">${opts}</select></label><small class="muted">${esc(String(cur))}</small><button type="button" class="btn ghost sm" data-gpadd="${esc(pl.id)}" data-cid="${esc(c.id)}">Добавить сюда</button><button type="button" class="x" data-gpdel="${esc(pl.id)}" data-cid="${esc(c.id)}" title="Убрать список: заклинания вернутся в общий">×</button></div>`;
+  return `<div class="row gap sp-gh"><input data-gpname="${esc(pl.id)}" data-cid="${esc(c.id)}" value="${esc(pl.name)}" maxlength="40" aria-label="Название списка"><label class="chk sm">платится<select data-gpres="${esc(pl.id)}" data-cid="${esc(c.id)}" aria-label="Ресурс списка">${opts}</select></label><small class="muted">${esc(String(cur))}</small><button type="button" class="btn ghost sm" data-gpadd="${esc(pl.id)}" data-cid="${esc(c.id)}">Добавить сюда</button><button type="button" class="x" data-gpdel="${esc(pl.id)}" data-cid="${esc(c.id)}" data-tip="Убрать список: заклинания вернутся в общий" aria-label="Убрать список: заклинания вернутся в общий">×</button></div>`;
 }
 // новый список, смена названия и ресурса, удаление, «добавить сюда»
 document.addEventListener(
@@ -582,7 +582,7 @@ function winHtml(S, c) {
       .map((s, i) => {
         const idx = D.spells.indexOf(s),
           nm = G.ruName && S ? G.ruName(S, 'p', s) : s.name;
-        return `<div class="sp-row"><span class="sp-n" title="${esc((s.college || []).join(', '))} · цена ${esc(s.casting_cost || '—')}">${esc(nm)}</span>${poolSel(c, s, idx)}${controls(S, c, s, idx)}</div>`;
+        return `<div class="sp-row"><span class="sp-n" data-tip="${esc((s.college || []).join(', '))} · цена ${esc(s.casting_cost || '—')}">${esc(nm)}</span>${poolSel(c, s, idx)}${controls(S, c, s, idx)}</div>`;
       })
       .join(''),
     trows = tech
@@ -603,10 +603,10 @@ function winHtml(S, c) {
             tech: 1,
             pay: { res: ro.res, fixed: null, n: ro.n != null ? ro.n : techCost(D, s), full: (ro.n != null ? ro.n : techCost(D, s)) || 0 },
           };
-        return `<div class="sp-row"><span class="sp-n">${esc(s.name)}</span><span class="sp-ctl"><button type="button" class="roll" data-wroll='${jq(spec)}'>${r.lvl + m}</button><button type="button" class="ib sp-res${ro.n != null ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(c.id)}" title="Ресурс: ${esc(resName(D, ro.res))}${ro.n != null ? ', ' + ro.n : ''}">⚡</button></span></div>`;
+        return `<div class="sp-row"><span class="sp-n">${esc(s.name)}</span><span class="sp-ctl"><button type="button" class="roll" data-wroll='${jq(spec)}'>${r.lvl + m}</button><button type="button" class="ib sp-res${ro.n != null ? ' on' : ''}" data-gspend="t|${D.skills.indexOf(s)}" data-cid="${esc(c.id)}" data-tip="Ресурс: ${esc(resName(D, ro.res))}${ro.n != null ? ', ' + ro.n : ''}" aria-label="Ресурс: ${esc(resName(D, ro.res))}${ro.n != null ? ', ' + ro.n : ''}">⚡</button></span></div>`;
       })
       .join('');
-  return `<details class="qw-sp" open><summary><b>Заклинания и техники</b><small class="muted"> · ${sp.length + tech.length}</small></summary><div class="row gap"><button type="button" class="btn ghost sm" data-gpools="1" data-cid="${esc(c.id)}" title="Пулы заклинаний: общий ресурс для группы заклинаний">Пулы…</button>${sp.length ? `<button type="button" class="btn ghost sm" data-sbook="${esc(c.id)}">Книга заклинаний</button>` : ''}</div>${rows}${trows ? '<h5>Техники</h5>' + trows : ''}</details>`;
+  return `<details class="qw-sp" open><summary><b>Заклинания и техники</b><small class="muted"> · ${sp.length + tech.length}</small></summary><div class="row gap"><button type="button" class="btn ghost sm" data-gpools="1" data-cid="${esc(c.id)}">Пулы…</button>${sp.length ? `<button type="button" class="btn ghost sm" data-sbook="${esc(c.id)}">Книга заклинаний</button>` : ''}</div>${rows}${trows ? '<h5>Техники</h5>' + trows : ''}</details>`;
 }
 // кнопка «⚡»: выбор ресурса и цены (лист и мини-лист)
 document.addEventListener(

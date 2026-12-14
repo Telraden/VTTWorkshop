@@ -148,18 +148,18 @@ const netCol = m => (/^#[0-9a-f]{6}$/i.test(m.netColor || '') ? m.netColor : '')
 const head = (m, extra = '') =>
   `<div class="ch-h">${netCol(m) ? `<i class="ch-dot" style="background:${netCol(m)}"></i>` : ''}<b>${esc(m.who || 'Бросок')}</b>${
     m.net && m.net !== '@gm' && m.net !== 'ведущий' && m.net !== m.who
-      ? `<small class="ch-net" title="Запись пришла по сети от этого игрока"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
+      ? `<small class="ch-net" data-tip="Запись пришла по сети от этого игрока"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
       : ''
   }${
     // бросок игрока по сети: кубики бросало его приложение (аудит 5, п. 21)
     m.kind === 'roll' && m.net && m.net !== '@gm' && m.net !== 'ведущий'
-      ? `<small class="ch-netroll" title="Кубики бросило приложение игрока, а не ведущего">по сети</small>${
+      ? `<small class="ch-netroll" data-tip="Кубики бросило приложение игрока, а не ведущего">по сети</small>${
           m.diceBad !== undefined
-            ? `<small class="ch-netbad" title="Итог броска не равен сумме граней">${icon('u-warning')}итог не сходится с кубиками (по граням ${esc(String(m.diceBad))})</small>`
+            ? `<small class="ch-netbad" data-tip="Итог броска не равен сумме граней">${icon('u-warning')}итог не сходится с кубиками (по граням ${esc(String(m.diceBad))})</small>`
             : ''
         }`
       : ''
-  }${extra}<span class="ch-t" title="${esc(full(m.t))}" data-t="${esc(String(m.t))}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" title="Удалить запись" aria-label="Удалить запись">×</button></div>`;
+  }${extra}<span class="ch-t" data-tip="${esc(full(m.t))}" data-t="${esc(String(m.t))}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" data-tip="Удалить запись" aria-label="Удалить запись">×</button></div>`;
 // все окна приложения (стол, лист в отдельном окне, окно игроков) видят одну ленту: запись расходится по каналу,
 // сохраняет ее только окно, где она появилась
 const BC = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vtt-chat') : null;
@@ -331,11 +331,11 @@ function hurtRow(m) {
     loc = (m.hurt && m.hurt.loc) || 'torso';
   return `<div class="ch-act ch-hurt" data-chhurt="${esc(m.id)}">${
     g
-      ? `<select data-chloc="1" title="Куда попал урон: СП и множитель травмы считаются по этой части тела" aria-label="Часть тела">${LOC_SHORT.map(
+      ? `<select data-chloc="1" data-tip="Куда попал урон: СП и множитель травмы считаются по этой части тела" aria-label="Часть тела">${LOC_SHORT.map(
           ([k, n]) => `<option value="${k}"${k === loc ? ' selected' : ''}>${n}</option>`
         ).join('')}</select>`
       : ''
-  }<button type="button" class="btn sm" data-chap="dmg" title="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" title="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal">Лечить</button></div>${auto}`;
+  }<button type="button" class="btn sm" data-chap="dmg" data-tip="${g ? 'Снять с цели травму: урон минус СП, умноженный по типу и части тела' : 'Снять с цели столько хитов'}. Цель — отмеченная клавишей T, иначе выбранный токен">Нанести</button><button type="button" class="btn ghost sm" data-chap="half" data-tip="Половина урона (до расчета СП)" aria-label="Половина урона (до расчета СП)">½</button><button type="button" class="btn ghost sm" data-chap="heal">Лечить</button></div>${auto}`;
 }
 // поправки броска плашками (как в логе GURPS Game Aid): исходный навык, каждая поправка, новая цель
 const sgn = v => (v > 0 ? '+' : '−') + Math.abs(v);
@@ -361,19 +361,19 @@ function defRow(m) {
     acro = o.ch && (o.ch.data.skills || []).some(s => /^acrobatics/i.test(s.en || s.name) && (Number(s.points) || 0) > 0),
     opt = [
       !m.rng && !rq
-        ? `<label class="chk sm" title="+3 к уклонению, +1 к парированию и блоку (фехтование, Бокс, Дзюдо, Каратэ — +3 к парированию); раз за ход"><input type="checkbox" data-chopt="retreat"><span>Отступить</span></label>`
+        ? `<label class="chk sm" data-tip="+3 к уклонению, +1 к парированию и блоку (фехтование, Бокс, Дзюдо, Каратэ — +3 к парированию); раз за ход"><input type="checkbox" data-chopt="retreat"><span>Отступить</span></label>`
         : '',
       m.rng
-        ? `<label class="chk sm" title="+3 к уклонению от дальней атаки, после — лежит"><input type="checkbox" data-chopt="drop"><span>Нырнуть</span></label>`
+        ? `<label class="chk sm" data-tip="+3 к уклонению от дальней атаки, после — лежит"><input type="checkbox" data-chopt="drop"><span>Нырнуть</span></label>`
         : '',
       acro && !(TA && TA.ta(o.g).acro)
-        ? `<label class="chk sm" title="Сначала бросок Акробатики: успех +2 к уклонению, провал −2; раз за ход"><input type="checkbox" data-chopt="acro"><span>Акробатика</span></label>`
+        ? `<label class="chk sm" data-tip="Сначала бросок Акробатики: успех +2 к уклонению, провал −2; раз за ход"><input type="checkbox" data-chopt="acro"><span>Акробатика</span></label>`
         : '',
     ].join('');
   return `<div class="ch-act ch-def" data-chdefm="${esc(m.id)}"><small class="muted">Защита: ${esc(o.name)}</small>${Object.keys(DEFN)
     .map(k => {
       const off = o.why[k] || o.D[k] == null;
-      return `<button type="button" class="btn ghost sm" data-chdef="${k}"${off ? ` disabled title="${esc(o.why[k] || 'нет')}"` : ` title="3d6 против ${o.D[k]}"`}>${DEFN[k]}${off ? '' : ' ' + o.D[k]}</button>`;
+      return `<button type="button" class="btn ghost sm" data-chdef="${k}"${off ? ` disabled data-tip="${esc(o.why[k] || 'нет')}"` : ` data-tip="3d6 против ${o.D[k]}"`}>${DEFN[k]}${off ? '' : ' ' + o.D[k]}</button>`;
     })
     .join('')}${opt}${o.note ? `<small class="muted ch-defn">${esc(o.note)}</small>` : ''}</div>`;
 }
@@ -394,15 +394,15 @@ const verHtml = m => {
 function card(m) {
   const vb =
     m.vis && m.vis !== 'open' && VIS_NAME[m.vis]
-      ? `<span class="ch-vis ${esc(m.vis)}" title="${esc(VIS.find(v => v[0] === m.vis)[3])}">${esc(VIS_NAME[m.vis])}</span>`
+      ? `<span class="ch-vis ${esc(m.vis)}" data-tip="${esc(VIS.find(v => v[0] === m.vis)[3])}">${esc(VIS_NAME[m.vis])}</span>`
       : '';
   // скрытый бросок другого участника: был, но без чисел
   if (m.kind === 'roll' && m.hidden)
     return HTM`<li class="ch-m ch-roll sec" data-chmsg="${esc(m.id)}">${head(m, vb)}<div class="ch-title">Скрытый бросок</div><div class="ch-res"><b class="ch-total">???</b></div><small class="muted">Результат видит ${m.vis === 'blind' ? 'только ведущий' : 'ведущий'}</small></li>`;
   if (m.kind === 'roll')
-    return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}${rollCls(m)}" draggable="true" data-chmsg="${esc(m.id)}" title="Перетащи на панель быстрых действий внизу стола, чтобы повторять">${head(m, vb)}\
+    return HTM`<li class="ch-m ch-roll${m.vis !== 'open' ? ' sec' : ''}${rollCls(m)}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, vb)}\
       <div class="ch-title">${esc(m.title || '')}${
-        m.tgt && (m.tgtN || tgtName(m.tgt)) ? `<span class="ch-tgt" title="Цель">→ ${esc(m.tgtN || tgtName(m.tgt))}</span>` : ''
+        m.tgt && (m.tgtN || tgtName(m.tgt)) ? `<span class="ch-tgt" data-tip="Цель">→ ${esc(m.tgtN || tgtName(m.tgt))}</span>` : ''
       }</div>${modsRow(m)}\
       <div class="ch-box ch-fx ch-row">${m.expr ? `<span class="ch-expr">${esc(m.expr)}</span>` : ''}<span class="ch-faces">${m.parts || ''}</span><b class="ch-total">${esc(String(m.total))}</b></div>${verHtml(
         m
@@ -501,16 +501,16 @@ function draw(keepInput) {
   const vis = Dice.vis || 'open',
     docked = el.classList.contains('ch-dock');
   el.innerHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
-    <button type="button" class="x" data-chact="save" title="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
-    <button type="button" class="x" data-chact="clear" title="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
-    ${docked ? '' : '<button type="button" class="x" data-chact="close" title="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
+    <button type="button" class="x" data-chact="save" data-tip="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
+    <button type="button" class="x" data-chact="clear" data-tip="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
+    ${docked ? '' : '<button type="button" class="x" data-chact="close" data-tip="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
     <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Набери /помощь, чтобы увидеть команды.</li>'}</ul>\
-    <div class="ch-foot" style="--ch-in-h:${inH}px"><div class="ch-grip" role="separator" aria-orientation="horizontal" tabindex="0" aria-valuenow="${inH}" aria-valuemin="${IN_MIN}" aria-valuemax="${IN_MAX}" aria-label="Высота поля ввода: тяни вверх или вниз, стрелки ↑ ↓" title="Потяни вверх — поле ввода выше, вниз — ниже. Двойной щелчок — как было"></div>\
+    <div class="ch-foot" style="--ch-in-h:${inH}px"><div class="ch-grip" role="separator" aria-orientation="horizontal" tabindex="0" aria-valuenow="${inH}" aria-valuemin="${IN_MIN}" aria-valuemax="${IN_MAX}" aria-label="Высота поля ввода: тяни вверх или вниз, стрелки ↑ ↓" data-tip="Потяни вверх — поле ввода выше, вниз — ниже. Двойной щелчок — как было"></div>\
     <div class="ch-mode"><span class="ch-mgrp" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
       ([k, n, , t]) =>
         `<button type="button" role="radio" aria-checked="${vis === k}" class="ch-mb${vis === k ? ' on' : ''}" data-chvis="${k}" aria-label="${n}" data-tip="${esc(n + ': ' + t[0].toLowerCase() + t.slice(1))}">${VIS_IC[k]}</button>`
     ).join('')}</span><code class="ch-cmd" data-tip="Команда броска в этом режиме">${VIS_CMD[vis] || VIS_CMD.open}</code>\
-    <select data-chspk="1" title="От чьего имени сообщение" aria-label="От чьего имени">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${poolHtml()}\
+    <select data-chspk="1" data-tip="От чьего имени сообщение" aria-label="От чьего имени">${SPK.map(n => `<option${n === speaker ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${poolHtml()}\
     <div class="ch-in"><textarea data-chin="1" rows="2" aria-label="Сообщение или команда" placeholder="Сообщение или команда: /r 2d6+1, /gr 1d20, /помощь. Enter — отправить, Shift+Enter — новая строка">${esc(val)}</textarea></div></div>`;
   const log = el.querySelector('.ch-log');
   log.scrollTop = log.scrollHeight;

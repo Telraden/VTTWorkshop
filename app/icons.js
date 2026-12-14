@@ -54,7 +54,7 @@ const Icons = (() => {
         <div class="ip-grid">${L.slice(0, 600)
           .map(
             i =>
-              HTM`<button type="button" class="ip-i${st.sel === i.id ? ' on' : ''}" data-ipi="${i.id}" title="${esc(i.name)} · ${esc(i.cat)}">\
+              HTM`<button type="button" class="ip-i${st.sel === i.id ? ' on' : ''}" data-ipi="${i.id}" data-tip="${esc(i.name)} · ${esc(i.cat)}" aria-label="${esc(i.name)} · ${esc(i.cat)}">\
                 <img loading="lazy" src="${icoSrc('ico:' + i.id)}" alt=""></button>`
           )
           .join('')}\
@@ -62,7 +62,7 @@ const Icons = (() => {
           </div>
         <div class="row gap ip-foot">${
           opt.manage && sel
-            ? HTM`<img class="ip-big" src="${icoSrc('ico:' + sel.id)}" alt=""><input data-ipname value="${esc(sel.name)}" title="Название">\
+            ? HTM`<img class="ip-big" src="${icoSrc('ico:' + sel.id)}" alt=""><input data-ipname value="${esc(sel.name)}" data-tip="Название" aria-label="Название">\
               <select data-ipmove>${C.map(([c]) => `<option${c === sel.cat ? ' selected' : ''}>${esc(c)}</option>`).join(
                 ''
               )}<option value="__new">Новый раздел…</option>\

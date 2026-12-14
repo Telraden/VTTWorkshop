@@ -64,7 +64,7 @@ const rofBonus = n => {
 };
 const manSel = (q, attr) =>
   HTM`<select ${attr}>${Object.entries(MAN)
-    .map(([k, v]) => `<option value="${k}"${(q.man || '') === k ? ' selected' : ''} title="${esc(manText(k))}">${v[0]}</option>`)
+    .map(([k, v]) => `<option value="${k}"${(q.man || '') === k ? ' selected' : ''} data-tip="${esc(manText(k))}">${v[0]}</option>`)
     .join('')}\
     </select>`;
 // маневры, при которых атаковать нельзя: приложение предупреждает, но не запрещает (как настройка «Warn» в GURPS Game Aid)

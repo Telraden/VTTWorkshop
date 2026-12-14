@@ -127,7 +127,7 @@ const Tokens = (() => {
             return R.length
               ? HTM`<details class="tk-frd" data-tfd="${esc(g)}"${q || !frClosed.has(g) ? ' open' : ''}><summary>${esc(g)} <small>${R.length}</small></summary><div class="tk-frg">${R.map(
                   f =>
-                    `<button type="button" class="tk-fri${st.frame === frameUrl(f[0]) ? ' on' : ''}" data-tfr="${f[0]}" title="${esc(f[1])}"><img src="${frameUrl(f[0]).replace('assets/frames/', 'assets/frames/thumb/')}" alt="" loading="lazy"><span>${esc(f[1])}</span></button>`
+                    `<button type="button" class="tk-fri${st.frame === frameUrl(f[0]) ? ' on' : ''}" data-tfr="${f[0]}" data-tip="${esc(f[1])}"><img src="${frameUrl(f[0]).replace('assets/frames/', 'assets/frames/thumb/')}" alt="" loading="lazy"><span>${esc(f[1])}</span></button>`
                 ).join('')}</div></details>`
               : '';
           })
@@ -452,7 +452,7 @@ const Tokens = (() => {
   const rng = (k, n, min, max, step = 1) =>
     // ползунок с полем для точного значения и возвратом к исходному: случайный сдвиг легко исправить
     HTM`<div class="f tk-rng"><span class="row gap"><span>${n}</span><input type="number" class="tk-num" data-tkn="${k}" min="${min}" max="${max}" step="${step}" \
-      value="${st[k]}"><button type="button" class="x" data-tkr="${k}" title="Вернуть исходное значение: ${def()[k]}">${icon('undo')}</button></span>\
+      value="${st[k]}"><button type="button" class="x" data-tkr="${k}" data-tip="Вернуть исходное значение: ${def()[k]}" aria-label="Вернуть исходное значение: ${def()[k]}">${icon('undo')}</button></span>\
       <input type="range" data-tk="${k}" min="${min}" max="${max}" step="${step}" value="${st[k]}"></div>`;
   const col = (k, n) => `<label class="colf"><input type="color" data-tk="${k}" value="${st[k]}"><span>${n}</span></label>`;
   async function open(el, opt = {}) {
@@ -479,7 +479,7 @@ const Tokens = (() => {
         .map(c => `<option value="${c.id}">${esc(c.name || 'Без имени')}</option>`)
         .join('')}</select>\
       <button type="button" class="btn ghost sm" data-tka="fit">По размеру</button><button type="button" class="btn ghost sm" data-tka="reset">Сбросить</button>\
-      <button type="button" class="btn ghost sm" data-tka="cut" title="Убрать фон у картинки: палочка, ластик, вернуть">${icon('u-magic-wand-bg')}Убрать фон</button>\
+      <button type="button" class="btn ghost sm" data-tka="cut">${icon('u-magic-wand-bg')}Убрать фон</button>\
       </div></section>
       <section class="blk tk-r"><div class="tk-opts"></div>
       <h3>Итоговый токен</h3><div class="row gap">\
@@ -879,7 +879,7 @@ const Tokens = (() => {
         !['none', 'custom'].includes(st.ring)
           ? HTM`<div class="tk-pre">${PRESETS.map(
               ([a, b]) =>
-                HTM`<button type="button" data-tkp="${a}|${b}" title="Набор цветов" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)">\
+                HTM`<button type="button" data-tkp="${a}|${b}" data-tip="Набор цветов" aria-label="Набор цветов" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)">\
                   </button>`
             ).join('')}\
             </div>`
@@ -903,9 +903,9 @@ const Tokens = (() => {
       ? lib
           .map(
             t =>
-              HTM`<figure class="tk-it"><button type="button" data-tkl="${t.id}" title="Править"><img src="${t.png}" alt="">\
-                </button><figcaption>${esc(t.name)}</figcaption><button type="button" class="x" data-tkx="${t.id}" title="Сохранить PNG в файл">${icon('export')}</button>\
-                <button type="button" class="x" data-tkd="${t.id}" title="Удалить">×</button></figure>`
+              HTM`<figure class="tk-it"><button type="button" data-tkl="${t.id}" data-tip="Править" aria-label="Править"><img src="${t.png}" alt="">\
+                </button><figcaption>${esc(t.name)}</figcaption><button type="button" class="x" data-tkx="${t.id}" data-tip="Сохранить PNG в файл" aria-label="Сохранить PNG в файл">${icon('export')}</button>\
+                <button type="button" class="x" data-tkd="${t.id}" data-tip="Удалить" aria-label="Удалить">×</button></figure>`
           )
           .join('')
       : '<p class="muted">Здесь появятся твои токены: собери токен и нажми «В библиотеку».</p>';

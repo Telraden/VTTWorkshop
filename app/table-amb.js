@@ -175,10 +175,10 @@ function makeAmb(T) {
       <label class="f">Файл<select data-tsn="fid"><option value="">— выбрать файл —</option>${F.map(
         f => `<option value="${f.id}"${f.id === s.fid ? ' selected' : ''}>${esc(f.name)}</option>`
       ).join('')}</select></label>\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tsnd="file" title="Добавить свои файлы: mp3, ogg, wav, flac, m4a">${icon('u-upload')}Добавить файл…</button></div>\
-      <div class="grid2 small"><label class="f" title="Дальше этого расстояния звук не слышен">Радиус, клеток<input type="number" min="0.5" step="0.5" data-tsn="r" value="${Number(s.r) || 0}"></label>\
-      <label class="f" title="Громкость у самого источника; к краю радиуса звук затихает до нуля">Громкость <output>${Math.round(clamp(s.vol ?? 0.8) * 100)}%</output><input type="range" min="0" max="1" step="0.05" data-tsn="vol" value="${clamp(s.vol ?? 0.8)}"></label></div>\
-      <label class="chk" title="За стеной, окном или закрытой дверью звук не слышен. Без галочки стены звуку не мешают"><input type="checkbox" data-tsn="walls"${s.walls !== false ? ' checked' : ''}><span>Стены глушат звук</span></label>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tsnd="file">${icon('u-upload')}Добавить файл…</button></div>\
+      <div class="grid2 small"><label class="f">Радиус, клеток<input type="number" min="0.5" step="0.5" data-tsn="r" value="${Number(s.r) || 0}"></label>\
+      <label class="f">Громкость <output>${Math.round(clamp(s.vol ?? 0.8) * 100)}%</output><input type="range" min="0" max="1" step="0.05" data-tsn="vol" value="${clamp(s.vol ?? 0.8)}"></label></div>\
+      <label class="chk"><input type="checkbox" data-tsn="walls"${s.walls !== false ? ' checked' : ''}><span>Стены глушат звук</span></label>\
       <label class="chk"><input type="checkbox" data-tsn="off"${s.off ? ' checked' : ''}><span>Выключен</span></label>\
       <p class="small muted" data-tsnow="1">Сейчас слышно: ${Math.round(v * 100)}%. Слушает выбранный токен; без него — персонажи на сцене.</p>\
       <div class="row gap"><button type="button" class="btn danger sm" data-tsnd="del">${icon('delete')}Убрать</button></div>`;
@@ -226,7 +226,7 @@ function makeAmb(T) {
     return true;
   }
   const subBar = tip =>
-    HTM`<button type="button" class="tb-ib wide${TS.ambMute ? ' on' : ''}" data-tsnd="mute" title="Звуки карты: выключить или включить у себя">${icon(TS.ambMute ? 'u-sound-off' : 'u-sound-on')}<span>${TS.ambMute ? 'Звуки карты выключены' : 'Звуки карты включены'}</span></button>` +
+    HTM`<button type="button" class="tb-ib wide${TS.ambMute ? ' on' : ''}" data-tsnd="mute" data-tip="Звуки карты: выключить или включить у себя">${icon(TS.ambMute ? 'u-sound-off' : 'u-sound-on')}<span>${TS.ambMute ? 'Звуки карты выключены' : 'Звуки карты включены'}</span></button>` +
     tip(
       'Щелчок по карте ставит звук, щелчок по значку — выбрать и перетащить, Delete — убрать. Файл, радиус и громкость — во вкладке «Выбранное» справа. Чем дальше слушатель, тем тише; стены могут глушить звук.'
     );

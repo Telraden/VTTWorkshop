@@ -56,9 +56,9 @@ function initSide({ state, go, render, TABS }) {
       ),
     });
   const head = (title, back) =>
-    HTM`<div class="chs-top">${back ? `<button type="button" class="x" data-sdgo="char" title="Назад к панели персонажа">${icon('u-chevron-left')}</button>` : ''}<b>${esc(
+    HTM`<div class="chs-top">${back ? `<button type="button" class="x" data-sdgo="char" data-tip="Назад к панели персонажа" aria-label="Назад к панели персонажа">${icon('u-chevron-left')}</button>` : ''}<b>${esc(
       title
-    )}</b><span class="sp"></span><button type="button" class="x" data-sdx="1" title="Закрыть панель">${icon('close')}</button></div>`;
+    )}</b><span class="sp"></span><button type="button" class="x" data-sdx="1" data-tip="Закрыть панель" aria-label="Закрыть панель">${icon('close')}</button></div>`;
   function html() {
     const ch = c();
     if (mode === 'info' && info)
@@ -111,12 +111,12 @@ function initSide({ state, go, render, TABS }) {
       const tiles =
         curSet === 'base'
           ? (auto
-              ? `<button type="button" class="chs-bg${!ch.bg && !ch.bgOff ? ' on' : ''}" data-sdbg="auto" title="Картина по классу и расе персонажа"><span>Авто</span></button>`
+              ? `<button type="button" class="chs-bg${!ch.bg && !ch.bgOff ? ' on' : ''}" data-sdbg="auto"><span>Авто</span></button>`
               : '') +
-            `<button type="button" class="chs-bg${!ch.bg && (ch.bgOff || !auto) ? ' on' : ''}" data-sdbg="" title="Без фона"><span>Нет</span></button>` +
+            `<button type="button" class="chs-bg${!ch.bg && (ch.bgOff || !auto) ? ' on' : ''}" data-sdbg="" data-tip="Без фона" aria-label="Без фона"><span>Нет</span></button>` +
             BACKDROPS.map(
               b =>
-                `<button type="button" class="chs-bg${ch.bg === 'g:' + b.id ? ' on' : ''}" data-sdbg="g:${b.id}" style="background:${b.css}" title="${esc(b.name)}"><span>${esc(b.name)}</span></button>`
+                `<button type="button" class="chs-bg${ch.bg === 'g:' + b.id ? ' on' : ''}" data-sdbg="g:${b.id}" style="background:${b.css}" data-tip="${esc(b.name)}"><span>${esc(b.name)}</span></button>`
             ).join('') +
             (ch.bg && !String(ch.bg).startsWith('g:') && !SHEET_ART.some(a => a.src === ch.bg)
               ? `<button type="button" class="chs-bg on" style="background:${esc(bgCss(ch.bg))}"><span>Своя</span></button>`
@@ -124,7 +124,7 @@ function initSide({ state, go, render, TABS }) {
           : SHEET_ART.filter(a => a.group === curSet)
               .map(
                 a =>
-                  `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.thumb || a.src}') center / cover" title="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
+                  `<button type="button" class="chs-bg${ch.bg === a.src ? ' on' : ''}" data-sdbg="${a.src}" style="background:url('${a.thumb || a.src}') center / cover" data-tip="${esc(a.name)}"><span>${esc(a.name)}</span></button>`
               )
               .join('');
       return HTM`${head('Оформление листа', true)}<div class="chs-body">${tabsHtml}
@@ -140,7 +140,7 @@ function initSide({ state, go, render, TABS }) {
     }
     const tabs = TABS.filter(t => t[0] !== 'sheet');
     return HTM`${head('Персонаж', false)}<div class="chs-body">
-      <button type="button" class="chs-pic" data-sdpic="1" title="Сменить портрет">${ch.portrait ? `<img src="${ch.portrait}" alt="">` : icon('character')}</button>${extBtn(ch, '*')}
+      <button type="button" class="chs-pic" data-sdpic="1" data-tip="Сменить портрет">${ch.portrait ? `<img src="${ch.portrait}" alt="">` : icon('character')}</button>${extBtn(ch, '*')}
       <h3 class="chs-name">${esc(ch.name || 'Без имени')}</h3>
       <button type="button" class="btn chs-look" data-sdgo="look">${icon('template')}Оформление: схема и фон</button>
       <h4>Персонаж</h4><div class="chs-list">${tabs

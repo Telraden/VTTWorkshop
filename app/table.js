@@ -1018,11 +1018,11 @@ const Table = (() => {
     const sbEl = TS.root && $('.tb-sub', TS.root);
     if (sbEl) sbEl.classList.toggle('tb-sub-row', TS.tool === 'walls');
     const sel = (key, list, cur, title) =>
-      HTM`<label class="tb-dd" title="${title}"><small>${title}</small><select data-tsel="${key}">${list
+      HTM`<label class="tb-dd" data-tip="${title}"><small>${title}</small><select data-tsel="${key}">${list
         .map(([id, n]) => `<option value="${id}"${cur === id ? ' selected' : ''}>${n}</option>`)
         .join('')}</select>\
         </label>`;
-    const tip = t => `<button type="button" class="tb-ib" data-ttip="1" title="${esc(t)}" aria-label="Подсказка: ${esc(t)}">?</button>`;
+    const tip = t => `<button type="button" class="tb-ib" data-ttip="1" data-tip="${esc(t)}" aria-label="Подсказка: ${esc(t)}">?</button>`;
     if (TS.tool === 'walls')
       return (
         sel(
@@ -1044,10 +1044,10 @@ const Table = (() => {
               'Вид'
             )
           : '') +
-        HTM`<label class="tb-dd" title="Низ новых стен; пусто — от пола"><small>Низ</small><input type="number" step="0.5" data-twdef="b" value="${(TS.wallDef || {}).b ?? ''}" placeholder="пол" style="width:4.5rem"></label>\
-          <label class="tb-dd" title="Верх новых стен; пусто — до потолка (закрывает все)"><small>Верх</small><input type="number" step="0.5" data-twdef="t" value="${(TS.wallDef || {}).t ?? ''}" placeholder="потолок" style="width:4.5rem"></label>` +
+        HTM`<label class="tb-dd" data-tip="Низ новых стен; пусто — от пола"><small>Низ</small><input type="number" step="0.5" data-twdef="b" value="${(TS.wallDef || {}).b ?? ''}" placeholder="пол" style="width:4.5rem"></label>\
+          <label class="tb-dd" data-tip="Верх новых стен; пусто — до потолка (закрывает все)"><small>Верх</small><input type="number" step="0.5" data-twdef="t" value="${(TS.wallDef || {}).t ?? ''}" placeholder="потолок" style="width:4.5rem"></label>` +
         (TS.sc
-          ? `<button type="button" class="tb-ib ico" data-twclear="1" title="Удалить все стены, окна и двери этой сцены (Ctrl+Z возвращает)" aria-label="Удалить все стены">${uiIcon('u-delete')}<span>Удалить все</span></button>`
+          ? `<button type="button" class="tb-ib ico" data-twclear="1" data-tip="Удалить все стены, окна и двери этой сцены (Ctrl+Z возвращает)" aria-label="Удалить все стены">${uiIcon('u-delete')}<span>Удалить все</span></button>`
           : '') +
         tip(
           'Щелкай, чтобы ставить точки стены. «Вид» — что ставится: стена, окно (проход закрыт, обзор открыт), невидимая стена (только проход), дверь или тайная дверь (игроки видят стену, пока ее не открыть). С Ctrl — дверь, с Shift — без привязки к сетке, Esc — закончить. Правый щелчок по стене удаляет ее. Низ и верх задают высоту новых стен. Вид и высоту готовой стены меняют, выбрав ее щелчком в режиме выбора.'
@@ -1058,7 +1058,7 @@ const Table = (() => {
     // подрежимы группы «Токены»: выбор, цель, линейка
     // у значка без подписи — title с клавишей, если она есть
     const sub = (id, n, ic, on, k, key) =>
-      `<button type="button" class="tb-ib ico${on ? ' on' : ''}" data-ttool="${id}" data-tsubm="${k || ''}" title="${esc(n + (key ? ` (${key})` : ''))}" aria-label="${esc(n)}">${uiIcon(ic)}<span>${esc(n)}</span></button>`;
+      `<button type="button" class="tb-ib ico${on ? ' on' : ''}" data-ttool="${id}" data-tsubm="${k || ''}" data-tip="${esc(n + (key ? ` (${key})` : ''))}" aria-label="${esc(n)}">${uiIcon(ic)}<span>${esc(n)}</span></button>`;
     if (TS.tool === 'select' || TS.tool === 'target')
       return (
         sub('select', 'Выбор и перемещение', 'u-select', TS.tool === 'select', '', 'V') +
@@ -1074,7 +1074,7 @@ const Table = (() => {
     if (TS.tool === 'sound') return amb.subBar(tip);
     if (TS.tool === 'light' && G$.TableVision)
       return (
-        HTM`<div class="tb-nl"><small>Освещение сцены</small><button type="button" class="tb-ib wide" data-tvis="day">${tbIcon('u-day', 'u-day-night')}День</button><button type="button" class="tb-ib wide" data-tvis="night">${tbIcon('u-night', 'u-day-night')}Ночь</button><button type="button" class="tb-ib wide" data-tvis="doors">${tbIcon('u-lock-doors', 'u-door')}Закрыть двери</button><button type="button" class="tb-ib wide" data-tvis="reset" title="Сбросить разведанное: туман снова закроет все, что не видно сейчас">${uiIcon('u-fog-brush')}Сбросить разведанное</button></div>` +
+        HTM`<div class="tb-nl"><small>Освещение сцены</small><button type="button" class="tb-ib wide" data-tvis="day">${tbIcon('u-day', 'u-day-night')}День</button><button type="button" class="tb-ib wide" data-tvis="night">${tbIcon('u-night', 'u-day-night')}Ночь</button><button type="button" class="tb-ib wide" data-tvis="doors">${tbIcon('u-lock-doors', 'u-door')}Закрыть двери</button><button type="button" class="tb-ib wide" data-tvis="reset" data-tip="Сбросить разведанное: туман снова закроет все, что не видно сейчас">${uiIcon('u-fog-brush')}Сбросить разведанное</button></div>` +
         tip(
           'Щелчок по карте ставит источник света, щелчок по источнику — выбрать и перетащить. Настройки выбранного — во вкладке «Токен» справа.'
         )
@@ -1092,7 +1092,7 @@ const Table = (() => {
           .join('')}</div>` +
         (Vfx.ranged(V.k) || Vfx.hold(V.k)
           ? ''
-          : HTM`<label class="tb-dd" title="Радиус в клетках"><small>Радиус</small><input type="number" min="0.5" max="12" step="0.5" data-tvfxr="1" value="${V.r}"></label>`) +
+          : HTM`<label class="tb-dd" data-tip="Радиус в клетках"><small>Радиус</small><input type="number" min="0.5" max="12" step="0.5" data-tvfxr="1" value="${V.r}"></label>`) +
         tip(
           Vfx.ranged(V.k)
             ? 'Протяни от источника до цели. Эффект видят все.'
@@ -1105,7 +1105,7 @@ const Table = (() => {
     if (TS.tool === 'break') {
       TS.breakR = TS.breakR || 0.75;
       return (
-        HTM`<label class="tb-dd" title="Ширина пролома в клетках"><small>Пролом</small><input type="number" min="0.25" max="6" step="0.25" data-tbreakr="1" value="${TS.breakR}"></label>` +
+        HTM`<label class="tb-dd" data-tip="Ширина пролома в клетках"><small>Пролом</small><input type="number" min="0.25" max="6" step="0.25" data-tbreakr="1" value="${TS.breakR}"></label>` +
         tip('Щелчок по стене пробивает в ней проем; объект карты, закрывающий обзор, разбивается. Ctrl+Z — вернуть.')
       );
     }
@@ -1133,7 +1133,7 @@ const Table = (() => {
           TS.mSnap,
           'Привязка'
         ) +
-        HTM`<select data-tmlinger="1" title="Сколько держится линейка после отпускания">${[
+        HTM`<select data-tmlinger="1" data-tip="Сколько держится линейка после отпускания" aria-label="Сколько держится линейка после отпускания">${[
           [0, 'гаснет сразу'],
           [1500, 'держится 1,5 с'],
           [5000, 'держится 5 с'],
@@ -1143,11 +1143,11 @@ const Table = (() => {
           .join('')}\
           </select>` +
         (TS.mShape !== 'line'
-          ? HTM`<label class="chk small" title="Шаблон области остается на карте, его видят и игроки"><input type="checkbox" data-tmk${TS.mKeep ? ' checked' : ''}>\
-            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" title="Цвет шаблона области">`
+          ? HTM`<label class="chk small" data-tip="Шаблон области остается на карте, его видят и игроки"><input type="checkbox" data-tmk${TS.mKeep ? ' checked' : ''}>\
+            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" data-tip="Цвет шаблона области" aria-label="Цвет шаблона области">`
           : '') +
         ((TS.sc.templates || []).length
-          ? `<button type="button" class="tb-ib wide" data-tmclr="1" title="Убрать шаблоны областей с карты">× ${TS.sc.templates.length}</button><button type="button" class="tb-ib wide" data-tmtgt="1" title="Все, кого задевает последний шаблон области, — в цели (T): дальше «Нанести» и групповой бросок идут по ним">Цели</button>`
+          ? `<button type="button" class="tb-ib wide" data-tmclr="1" data-tip="Убрать шаблоны областей с карты">× ${TS.sc.templates.length}</button><button type="button" class="tb-ib wide" data-tmtgt="1" data-tip="Все, кого задевает последний шаблон области, — в цели (T): дальше «Нанести» и групповой бросок идут по ним">Цели</button>`
           : '') +
         tip('Shift — без привязки. Токены в области подсвечиваются.')
       );
@@ -1166,7 +1166,7 @@ const Table = (() => {
           TS.drawMode,
           'Рисунок'
         ) +
-        HTM`<input type="color" data-tst="color" value="${TS.style.color}" title="Цвет"><label class="tb-dd" title="Толщина линии">\
+        HTM`<input type="color" data-tst="color" value="${TS.style.color}" data-tip="Цвет" aria-label="Цвет"><label class="tb-dd" data-tip="Толщина линии">\
           <small>Толщина</small><input type="number" min="1" max="40" data-tst="width" value="${TS.style.width}"></label>
       <details class="tb-menu">\
           <summary>Свойства</summary><div><label class="chk small"><input type="checkbox" data-tst="fill"${TS.style.fill ? ' checked' : ''}\
@@ -1345,49 +1345,49 @@ const Table = (() => {
     const GM = !TS.player;
     TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}${TS.ui.left ? ' l-open' : ''}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
-      <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" title="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
-      ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" title="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
+      <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" data-tip="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню" aria-label="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
+      ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" data-tip="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
         <span class="tb-fl row gap"></span>
         <span class="sp"></span>
         ${GM ? HTM`<button type="button" class="tb-ib wide${TS.ui.left ? ' on' : ''}" data-tui="left" aria-label="Добавить на сцену">${icon('u-add')}<span>Добавить на сцену</span></button>` : ''}
         ${
           GM
-            ? HTM`<label class="tb-ib wide tg" title="Туман для меня: ведущий видит карту под туманом войны, как игроки">\
+            ? HTM`<label class="tb-ib wide tg" data-tip="Туман для меня: ведущий видит карту под туманом войны, как игроки">\
               <input type="checkbox" id="tbFog"${TS.gmFog ? ' checked' : ''} aria-label="Туман для меня">${icon('fog')}<span>Туман для меня</span></label>`
             : ''
         }
         ${
           GM
-            ? HTM`<label class="tb-ib wide tg" title="Глазами игроков: показать карту так, как ее видят игроки">\
+            ? HTM`<label class="tb-ib wide tg" data-tip="Глазами игроков: показать карту так, как ее видят игроки">\
               <input type="checkbox" id="tbPrev"${TS.preview ? ' checked' : ''} aria-label="Глазами игроков">${icon('vision')}<span>Глазами игроков</span></label>`
             : ''
         }
-        <button type="button" class="tb-ib" data-tfit="1" title="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
-        ${GM ? HTM`<button type="button" class="tb-ib" data-tov="1" title="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>` : ''}
-        <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" title="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
-        ${can('pause') ? HTM`<button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" title="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>` : ''}
+        <button type="button" class="tb-ib" data-tfit="1" data-tip="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
+        ${GM ? HTM`<button type="button" class="tb-ib" data-tov="1" data-tip="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>` : ''}
+        <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" data-tip="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
+        ${can('pause') ? HTM`<button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" data-tip="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>` : ''}
         ${GM ? HTM`<button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>` : ''}
         ${GM ? HTM`<button type="button" class="tb-ib wide" data-tplayer="1" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>` : ''}\
       </div>
       <div class="tb-rail" role="toolbar" aria-label="Инструменты карты">${TL.filter(([id]) => can('tool:' + id))
         .map(
           ([id, n, ic, k]) =>
-            `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" title="${n} (${k})" aria-label="${n}">${uiIcon(ic)}</button>`
+            `<button type="button" class="tb-ib${TS.tool === id ? ' on' : ''}" data-ttool="${id}" data-tip="${n} (${k})" aria-label="${n}">${uiIcon(ic)}</button>`
         )
         .join(
           ''
-        )}<span class="tb-rsep"></span><button type="button" class="tb-ib${tcal.isOpen ? ' on' : ''}" data-tcalopen="1" title="Календарь кампании: дата и время, луны, события" aria-label="Календарь">${uiIcon('u-calendar')}</button>\
+        )}<span class="tb-rsep"></span><button type="button" class="tb-ib${tcal.isOpen ? ' on' : ''}" data-tcalopen="1" data-tip="Календарь кампании: дата и время, луны, события" aria-label="Календарь">${uiIcon('u-calendar')}</button>\
       ${can('layer') ? HTM`<span class="tb-rsep"></span><small class="tb-rlab">Слои</small>` : ''}${LAYERS.filter(() => can('layer'))
         .map(
           ([id, n, ic]) =>
-            `<button type="button" class="tb-ib tb-lay${(TS.layer || 'tok') === id ? ' on' : ''}" data-tlayer="${id}" title="${n}" aria-label="${n}" aria-pressed="${(TS.layer || 'tok') === id}">${uiIcon(ic)}</button>`
+            `<button type="button" class="tb-ib tb-lay${(TS.layer || 'tok') === id ? ' on' : ''}" data-tlayer="${id}" data-tip="${n}" aria-label="${n}" aria-pressed="${(TS.layer || 'tok') === id}">${uiIcon(ic)}</button>`
         )
         .join('')}\
       </div>
       <div class="tb-sub"></div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}${TS.ui.lpos ? ` style="left:${TS.ui.lpos[0]}px;top:${TS.ui.lpos[1]}px"` : ''}></aside>
       <div class="tb-hot" role="toolbar" aria-label="Панель быстрых действий"></div>
-      <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" title="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">${
+      <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" data-tip="Подсказка по мыши и клавишам" aria-label="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">${
         GM ? 'Колесо — масштаб, правая кнопка — карта и меню токена' : 'Колесо — масштаб, правая кнопка — карта и меню своего токена'
       }</span>\
       <div class="tb-hf" id="tbHintFull" role="tooltip"><b>Мышь и клавиши</b><ul>\
@@ -1395,7 +1395,7 @@ const Table = (() => {
       <li>Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по ${GM ? 'токену' : 'своему токену'} — его меню.</li>\
       <li>Колесо — масштаб. ${keysText()}</li></ul></div></div>\
       <div class="tb-first" hidden><b>Пустая сцена</b><p class="muted">С чего начать:</p><div class="tb-first-b">\
-      <button type="button" class="btn sm" data-tmap="1" title="Картинка карты с диска: размер сцены станет как у картинки">${icon('map')}Загрузить карту</button>\
+      <button type="button" class="btn sm" data-tmap="1">${icon('map')}Загрузить карту</button>\
       <button type="button" class="btn ghost sm" data-tfirst="add">${icon('u-add')}Добавить токены</button>\
       <button type="button" class="btn ghost sm" data-ttool="draw">${uiIcon('u-draw')}Нарисовать</button></div></div>\
       </section>${side.html()}</div>`;
@@ -2027,7 +2027,7 @@ const Table = (() => {
     bar.className = 'pl-bar';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Управление столом');
-    bar.innerHTML = HTM`<button type="button" data-plb="fit">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" title="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" title="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" title="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
+    bar.innerHTML = HTM`<button type="button" data-plb="fit">${icon('u-fit')}<span>Весь стол</span></button><button type="button" data-plb="me">${icon('character')}<span>Мой токен</span></button><button type="button" data-plb="out" data-tip="Мельче (колесо мыши)" aria-label="Мельче">−</button><button type="button" data-plb="in" data-tip="Крупнее (колесо мыши)" aria-label="Крупнее">+</button><button type="button" data-plb="mark">${icon('u-ping')}<span>Метка</span></button><button type="button" data-plb="help" data-tip="Как пользоваться" aria-label="Как пользоваться">?</button><div class="pl-help" hidden><b>Стол ведущего</b><ul><li>Колесо мыши — масштаб, перетаскивание пустого места — сдвиг карты.</li><li>Свой токен перетаскивается мышью, если ведущий это разрешил; сквозь стены не пройти.</li><li>Метка — кнопка «Метка» и щелчок по карте, или двойной щелчок, или Ctrl+щелчок.</li><li>Лист, броски и чат — в главном окне приложения.</li></ul></div>`;
     el.appendChild(bar);
     const zoom = k => {
       if (!TS.cv) return;
@@ -2070,7 +2070,7 @@ const Table = (() => {
     o = document.createElement('div');
     o.id = 'handout';
     o.className = 'handout';
-    o.innerHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" title="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${esc(h.img)}" alt="">` : ''}\
+    o.innerHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${esc(h.img)}" alt="">` : ''}\
       <div \
       class="ho-t">${cleanHTML(h.html || '')}</div>\
       </div>`;

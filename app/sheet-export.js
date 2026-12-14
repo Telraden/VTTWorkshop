@@ -260,7 +260,7 @@ async function sheetHtml(c, S) {
       R.addEventListener('click', function (e) {
         var r = e.target.closest ? e.target.closest('.roll') : null;
         if (r) {
-          var t = r.textContent.trim().replace('−', '-'), row = r.closest('tr, li, .skc, div'), nm = (r.getAttribute('title') || '').trim(),
+          var t = r.textContent.trim().replace('−', '-'), row = r.closest('tr, li, .skc, div'), nm = (r.getAttribute('title') || r.getAttribute('data-tip') || r.getAttribute('aria-label') || '').trim(),
             fc = row && row.firstElementChild && row.firstElementChild !== r ? row.firstElementChild : null, ru = fc ? fc.querySelector('.nm2 span') : null,
             name = ((ru || fc || {}).textContent || nm || 'Бросок').trim().slice(0, 60),
             m = t.match(/^(\\d*)d(\\d*)\\s*([+-]\\s*\\d+)?/i), i, a = [], sum = 0;

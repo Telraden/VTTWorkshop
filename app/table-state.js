@@ -134,7 +134,7 @@ const LAY_NAMES = [
 const layRow = cur =>
   `<div class="tb-layrow" role="group" aria-label="Слой"><small>Слой</small>${LAY_NAMES.map(
     ([k, n]) =>
-      `<button type="button" class="btn ghost sm${cur === k ? ' on' : ''}" data-tmovelay="${k}" aria-pressed="${cur === k}" title="${cur === k ? 'Сейчас здесь' : 'Перенести на этот слой'}">${n}</button>`
+      `<button type="button" class="btn ghost sm${cur === k ? ' on' : ''}" data-tmovelay="${k}" aria-pressed="${cur === k}" data-tip="${cur === k ? 'Сейчас здесь' : 'Перенести на этот слой'}">${n}</button>`
   ).join('')}</div>`;
 // пределы масштаба стола: отдалить — вчетверо мельче «весь стол» (большая карта мира целиком), приблизить — до ×12
 const zoomLim = () => {

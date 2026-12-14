@@ -231,7 +231,7 @@ export function makeLog(h) {
                   x.undone
                     ? '<small class="muted">отменено</small>'
                     : (x.f && x === TS.sc.atkLog[0]
-                        ? HTM`<div class="row gap tb-fadj" title="Призыв аспекта — жетон судьбы и +2; пункт брони — +2 к защите или −2 урона. Итог пересчитается">\
+                        ? HTM`<div class="row gap tb-fadj" data-tip="Призыв аспекта — жетон судьбы и +2; пункт брони — +2 к защите или −2 урона. Итог пересчитается">\
                           ${[
                             ['ainv', 'Атакующий: аспект +2'],
                             ['ginv', 'Цель: аспект +2'],

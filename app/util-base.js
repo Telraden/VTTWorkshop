@@ -524,7 +524,7 @@ function askOk(text, okText = '', opt = {}) {
   return new Promise(res => {
     const o = h(
       HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-modal="true" aria-label="Подтверждение" aria-describedby="askq${++dlgN}"><p class="ask-q" id="askq${dlgN}">${esc(text)}</p><div class="row gap ask-act">\
-        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" title="Enter">${esc(yes)}</button>\
+        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" data-tip="Enter">${esc(yes)}</button>\
         </div></div></div>`
     );
     const prev = document.activeElement;
@@ -564,133 +564,6 @@ function askOk(text, okText = '', opt = {}) {
       const b = e.target.closest('[data-ask]');
       if (b) done(b.dataset.ask === '1');
     });
-  });
-}
-// Форма добавления своим окном (решение автора 14.12.2026: на странице — только кнопка «Добавить …», поля — в окне).
-// fields — [{ k, label, type: 'text' | 'number' | 'select' | 'textarea', value, ph, hint, req, min, max, int, maxlength,
-// opts: [[значение, подпись]] }]. opt.ok — подпись главной кнопки (по умолчанию «Добавить»), opt.check(v) — своя проверка:
-// { ключ: 'сообщение' }. Enter — подтвердить (в многострочном поле — Ctrl+Enter), Esc и щелчок мимо — отмена.
-// Ошибка показывается под полем, фокус — на первое поле с ошибкой. Возвращает Promise<{ ключ: значение } | null>;
-// число — Number или null, если поле пустое.
-function askForm(title, fields, opt = {}) {
-  const n = ++dlgN;
-  const fid = f => `askf${n}-${f.k}`;
-  const fld = f => {
-    const id = fid(f),
-      ph = f.ph != null ? ` placeholder="${esc(f.ph)}"` : '',
-      desc = `${f.hint ? `${id}-h ` : ''}${id}-e`,
-      v = f.value != null ? String(f.value) : '';
-    const inp =
-      f.type === 'select'
-        ? `<select id="${id}" data-askf="${esc(f.k)}" aria-describedby="${desc}">${(f.opts || [])
-            .map(([ov, ol]) => `<option value="${esc(String(ov))}"${String(ov) === v ? ' selected' : ''}>${esc(ol)}</option>`)
-            .join('')}</select>`
-        : f.type === 'textarea'
-          ? `<textarea id="${id}" data-askf="${esc(f.k)}" rows="${f.rows || 3}"${ph}${f.maxlength ? ` maxlength="${f.maxlength}"` : ''} aria-describedby="${desc}">${esc(v)}</textarea>`
-          : `<input id="${id}" data-askf="${esc(f.k)}"${f.type === 'number' ? ` type="number" inputmode="decimal"${f.int ? ' step="1"' : ' step="any"'}${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}` : ''} value="${esc(v)}"${ph}${f.maxlength ? ` maxlength="${f.maxlength}"` : ''} aria-describedby="${desc}">`;
-    return `<div class="ask-f"><label for="${id}">${esc(f.label)}${f.req ? '' : ' <small class="muted">· необязательно</small>'}</label>${inp}${
-      f.hint ? `<small class="muted ask-hint" id="${id}-h">${esc(f.hint)}</small>` : ''
-    }<small class="ask-err" id="${id}-e" role="alert" hidden></small></div>`;
-  };
-  return new Promise(res => {
-    const o = h(
-      `<div class="mdl ask ask-form"><div class="mdl-b" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${opt.intro ? `<p class="small muted ask-intro">${esc(opt.intro)}</p>` : ''}<div class="ask-fs">${fields
-        .map(fld)
-        .join(
-          ''
-        )}</div><div class="row gap ask-act"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm" data-ask="1">${esc(
-        opt.ok || 'Добавить'
-      )}</button></div></div></div>`
-    );
-    const prev = document.activeElement;
-    document.body.appendChild(o);
-    const box = o.firstElementChild;
-    const back = askPlace(o, box);
-    dlgOpen(o, box, { back: prev && prev !== document.body && prev.isConnected ? prev : back });
-    const el = k => box.querySelector(`[data-askf="${k}"]`);
-    const setErr = (f, msg) => {
-      const i = el(f.k),
-        e = $(`#${fid(f)}-e`, box);
-      e.textContent = msg || '';
-      e.hidden = !msg;
-      if (msg) i.setAttribute('aria-invalid', 'true');
-      else i.removeAttribute('aria-invalid');
-    };
-    const read = () => {
-      const v = {},
-        bad = {};
-      for (const f of fields) {
-        const i = el(f.k),
-          raw = f.type === 'select' ? i.value : String(i.value || '').trim();
-        if (f.type === 'number') {
-          // поле type=number отдает пустую строку и на неверный ввод: тогда смотрим badInput
-          if (i.validity && i.validity.badInput) bad[f.k] = 'Впиши число, например 10.';
-          else if (raw === '') {
-            v[f.k] = null;
-            if (f.req) bad[f.k] = f.reqMsg || 'Впиши число.';
-          } else {
-            const x = Number(raw.replace(',', '.'));
-            if (!Number.isFinite(x)) bad[f.k] = 'Впиши число, например 10.';
-            else if (f.int && !Number.isInteger(x)) bad[f.k] = 'Нужно целое число.';
-            else if (f.min != null && x < f.min) bad[f.k] = `Число не меньше ${f.min}.`;
-            else if (f.max != null && x > f.max) bad[f.k] = `Число не больше ${f.max}.`;
-            else v[f.k] = x;
-          }
-        } else {
-          v[f.k] = raw;
-          if (f.req && !raw) bad[f.k] = f.reqMsg || `Впиши ${String(f.label).toLowerCase()}.`;
-        }
-      }
-      if (opt.check && !Object.keys(bad).length) Object.assign(bad, opt.check(v) || {});
-      return { v, bad };
-    };
-    const submit = () => {
-      const { v, bad } = read();
-      fields.forEach(f => setErr(f, bad[f.k]));
-      const first = fields.find(f => bad[f.k]);
-      if (first) return void el(first.k).focus();
-      done(v);
-    };
-    const key = e => {
-      if (DLG.length && DLG[DLG.length - 1].o !== o) return;
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        e.preventDefault();
-        done(null);
-      } else if (e.key === 'Enter' && !e.repeat && box.contains(e.target)) {
-        const t = e.target;
-        if (t.tagName === 'TEXTAREA' && !(e.ctrlKey || e.metaKey)) return;
-        if (t.dataset && t.dataset.ask === '0') return;
-        if (t.tagName === 'SELECT' || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || (t.dataset && t.dataset.ask === '1')) {
-          e.stopPropagation();
-          e.preventDefault();
-          submit();
-        }
-      }
-    };
-    const done = v => {
-      o.remove();
-      document.removeEventListener('keydown', key, true);
-      dlgClose(o);
-      res(v);
-    };
-    document.addEventListener('keydown', key, true);
-    // ошибка уходит, как только поле поправили
-    box.addEventListener('input', e => {
-      const f = fields.find(x => el(x.k) === e.target);
-      if (f) setErr(f, '');
-    });
-    o.addEventListener('pointerdown', e => {
-      if (e.target === o) done(null);
-    });
-    o.addEventListener('click', e => {
-      const b = e.target.closest('[data-ask]');
-      if (!b) return;
-      if (b.dataset.ask === '1') submit();
-      else done(null);
-    });
-    const f0 = fields.length && el(fields[0].k);
-    if (f0) f0.focus();
   });
 }
 // Сообщение с кнопкой отмены действия («Удалено · Вернуть»): для обратимых действий вместо вопроса заранее.
@@ -901,13 +774,13 @@ function extBtn(C, slot = 'portrait', label = 'Загрузить по ссыл�
         )
       ),
     ].join(', ');
-    return `<button type="button" class="btn small" data-extload="*"${cid} title="Скачать с ${esc(hosts)}: сайт увидит адрес твоего компьютера">${esc(
+    return `<button type="button" class="btn small" data-extload="*"${cid} data-tip="Скачать с ${esc(hosts)}: сайт увидит адрес твоего компьютера">${esc(
       L.length > 1 ? `Загрузить картинки по ссылке (${L.length})` : 'Загрузить картинку по ссылке'
     )}</button>`;
   }
   const u = !(slot === 'portrait' && C && C.portrait) && L.find(x => (at[x] || 'portrait') === slot);
   return u
-    ? `<button type="button" class="btn small" data-extload="${esc(u)}"${cid} title="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">${esc(label)}</button>`
+    ? `<button type="button" class="btn small" data-extload="${esc(u)}"${cid} data-tip="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">${esc(label)}</button>`
     : '';
 }
 // портрет листа: картинка, кнопка «Загрузить по ссылке» (чужой персонаж с портретом по ссылке) или «выбрать»
@@ -916,7 +789,7 @@ function portraitHtml(C, alt = '') {
   const at = (C && C.extAt) || {},
     u = C && Array.isArray(C.extImg) && C.extImg.find(x => (at[x] || 'portrait') === 'portrait');
   if (u)
-    return `<span class="ext-stub">Портрет по ссылке<small>${esc(u.replace(/^\w+:\/\//, '').slice(0, 40))}</small><button type="button" class="btn small" data-extload="${esc(u)}" title="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">Загрузить по ссылке</button></span>`;
+    return `<span class="ext-stub">Портрет по ссылке<small>${esc(u.replace(/^\w+:\/\//, '').slice(0, 40))}</small><button type="button" class="btn small" data-extload="${esc(u)}" data-tip="Загрузить картинку с ${esc(u)}: сайт увидит адрес твоего компьютера">Загрузить по ссылке</button></span>`;
   return '<span>Портрет<small>щелчок — выбрать</small></span>';
 }
 // щелчок по «Загрузить по ссылке»: картинка открытого персонажа скачивается файлом и персонаж сохраняется
@@ -1357,7 +1230,6 @@ export {
   Parts,
   askText,
   askOk,
-  askForm,
   dlgOpen,
   dlgClose,
   dlgBack,

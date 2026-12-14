@@ -52,7 +52,7 @@ function makeNotes(T) {
       L._key = key;
       L.innerHTML = N.map(
         n =>
-          HTM`<button type="button" class="tb-pin${n.gm ? ' gm' : ''}${n.lore ? ' lore' : ''}" data-tnote="${esc(n.id)}"${n.lore ? '' : ` title="${esc(n.title || 'Заметка')}${n.gm ? ' (видит только ведущий)' : ''}"`}>${icon(n.lore ? 'u-lore' : 'u-pin')}<span>${esc(n.title || 'Заметка')}</span></button>`
+          HTM`<button type="button" class="tb-pin${n.gm ? ' gm' : ''}${n.lore ? ' lore' : ''}" data-tnote="${esc(n.id)}"${n.lore ? '' : ` data-tip="${esc(n.title || 'Заметка')}${n.gm ? ' (видит только ведущий)' : ''}"`}>${icon(n.lore ? 'u-lore' : 'u-pin')}<span>${esc(n.title || 'Заметка')}</span></button>`
       ).join('');
     }
     for (const n of N) {
@@ -91,8 +91,8 @@ function makeNotes(T) {
     box.dataset.tnotebox = n.id;
     const lp = n.lore ? pageOf(n) : { p: null };
     box.innerHTML = TS.player
-      ? HTM`<header><b>${esc(n.title || 'Заметка')}</b><button type="button" class="x" data-tnx="1" title="Закрыть">${icon('close')}</button></header><div class="tb-nt">${esc(n.text || '').replace(/\n/g, '<br>')}</div>${n.lore ? '<div class="tb-nlore rx-view"></div>' : ''}`
-      : HTM`<header><b>Заметка на карте</b><button type="button" class="x" data-tnx="1" title="Закрыть (Esc)">${icon('close')}</button></header>\
+      ? HTM`<header><b>${esc(n.title || 'Заметка')}</b><button type="button" class="x" data-tnx="1" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button></header><div class="tb-nt">${esc(n.text || '').replace(/\n/g, '<br>')}</div>${n.lore ? '<div class="tb-nlore rx-view"></div>' : ''}`
+      : HTM`<header><b>Заметка на карте</b><button type="button" class="x" data-tnx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <label class="f">Название<input data-tnf="title" value="${esc(n.title || '')}"></label>\
         <label class="f">Текст<textarea rows="5" data-tnf="text">${esc(n.text || '')}</textarea></label>\
         <label class="chk"><input type="checkbox" data-tnf="gm"${n.gm ? ' checked' : ''}><span>Видит только ведущий</span></label>\
@@ -102,7 +102,7 @@ function makeNotes(T) {
               ? HTM`${icon('u-lore')}<b>${esc(lp.p.title)}</b>${lp.p.gm ? ' <span class="muted">(только ведущему: игроки увидят только заметку)</span>' : ''}\
                 <span class="row gap"><button type="button" class="btn ghost sm" data-tnlore="open">Открыть</button><button type="button" class="btn ghost sm" data-tnlore="pick">Другая страница</button><button type="button" class="btn ghost sm" data-tnlore="off">Отвязать</button></span>`
               : HTM`<span class="muted">Страница лора не найдена: возможно, ее удалили.</span> <button type="button" class="btn ghost sm" data-tnlore="pick">Другая страница</button><button type="button" class="btn ghost sm" data-tnlore="off">Отвязать</button>`
-            : HTM`<button type="button" class="btn ghost sm" data-tnlore="pick" title="Наведение на булавку покажет начало страницы, игроки прочтут видимую им часть">${icon('u-lore')}Связать со страницей лора</button>`
+            : HTM`<button type="button" class="btn ghost sm" data-tnlore="pick">${icon('u-lore')}Связать со страницей лора</button>`
         }</div>\
         <div class="row gap"><button type="button" class="btn sm" data-tnx="1">Готово</button><button type="button" class="btn danger sm" data-tndel="${esc(n.id)}">${icon('delete')}Убрать</button></div>`;
     (L ? L.parentElement : TS.root).appendChild(box);
@@ -178,10 +178,10 @@ function makeNotes(T) {
     return (
       HTM`<div class="tb-nl"><small>Заметки сцены: ${N.length}</small>${N.map(
         n =>
-          `<button type="button" class="tb-ib wide" data-tnotego="${esc(n.id)}" title="Показать на карте">${icon(n.gm ? 'u-hide' : 'u-show')}${esc(n.title || 'Заметка')}</button>`
+          `<button type="button" class="tb-ib wide" data-tnotego="${esc(n.id)}" data-tip="Показать на карте">${icon(n.gm ? 'u-hide' : 'u-show')}${esc(n.title || 'Заметка')}</button>`
       ).join('')}${
         N.length
-          ? `<button type="button" class="tb-ib wide" data-tnoteall="1" title="Всем заметкам: видят все или только ведущий">${icon('u-show-players')}Видимость всех</button>`
+          ? `<button type="button" class="tb-ib wide" data-tnoteall="1" data-tip="Всем заметкам: видят все или только ведущий">${icon('u-show-players')}Видимость всех</button>`
           : ''
       }</div>` + tip('Щелчок по карте — новая заметка. Щелчок по булавке — открыть. Заметки «только ведущему» игроки не видят.')
     );

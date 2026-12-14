@@ -1,6 +1,6 @@
 import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
-import { HTM, askForm, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
+import { $, HTM, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { coinsRead } from './gurps-view.js';
 import './gurps-rules.js'; // требования, шаблоны расы и класса, проверка персонажа — части движка
@@ -51,7 +51,7 @@ const nameHtml = (S, k, x, en) => {
     : nameHtml0(S, k, x, en);
 };
 // кнопка «i» в строке библиотеки: описание без правого щелчка (то же окно, что по правому щелчку)
-const INFO_BTN = '<button type="button" class="g-info" data-ginfo="1" title="Описание" aria-label="Описание">i</button>';
+const INFO_BTN = '<button type="button" class="g-info" data-ginfo="1" data-tip="Описание" aria-label="Описание">i</button>';
 const withInfo = h => (/^<li class="g-buyrow" data-tip="[^"]+"/.test(h) ? h.replace(/<\/li>\s*$/, INFO_BTN + '</li>') : h);
 // заготовки мастера: шаги, фильтры черт, кнопка «i», состояние поиска в библиотеке
 const STEPS0 = [
@@ -161,7 +161,7 @@ async function wizard(root, S, c, save, rerender) {
   const needTxt = x => (q => (q.txt ? ` · <span class="${q.ok ? '' : 'bad'}">нужно: ${esc(q.txt)}</span>` : ''))(spellPre(S, d, C, x));
   // сводка очков: остаток крупно, разбивка — подписанными числами (а не строкой через точки)
   const pt = (label, v, bad, title) =>
-    `<span class="gp-it${bad ? ' bad' : ''}"${title ? ` title="${esc(title)}"` : ''}><small>${label}</small><b>${v}</b></span>`;
+    `<span class="gp-it${bad ? ' bad' : ''}"${title ? ` data-tip="${esc(title)}"` : ''}><small>${label}</small><b>${v}</b></span>`;
   const ptsBar = HTM`<div class="gp-bar"><div class="gp-left${C.pts.left < 0 ? ' bad' : ''}"><b>${C.pts.left}</b><small>осталось из ${d.total}</small></div>\
     <div class="gp-parts">${pt('Атрибуты', C.pts.view.attrs)}${
       C.pts.view.race || (d.traits || []).some(t => t.tpl === 'race')
@@ -238,13 +238,13 @@ async function wizard(root, S, c, save, rerender) {
       </select>\
       ${
         cats.length > 1
-          ? HTM`<select data-wcat="1" title="Категория"><option value="">Любая категория</option>${cats
+          ? HTM`<select data-wcat="1" data-tip="Категория" aria-label="Категория"><option value="">Любая категория</option>${cats
               .map(t => `<option value="${esc(t)}"${wst.cat === t ? ' selected' : ''}>${esc(G$.Rules.catRu(t))} (${cnt[t]})</option>`)
               .join('')}\
             </select>`
           : ''
       }\
-      <label class="chk" title="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Описание — кнопка «i» в строке или правый щелчок</span></div>${
+      <label class="chk" data-tip="Спрятать то, чьи требования персонаж пока не выполняет"><input type="checkbox" data-gok="1"${wst.ok ? ' checked' : ''}><span>Только доступные</span></label>\n      <span class="muted small">Найдено: ${l.length}. Описание — кнопка «i» в строке или правый щелчок</span></div>${
         tlOk
           ? `<div class="row gap g-tl"><label class="f sm">Технологический уровень: ${wst.tl === undefined || wst.tl === '' ? 'любой' : 'до ' + wst.tl}<input type="range" min="0" max="12" step="1" data-nopct data-gtl="1" value="${wst.tl === undefined || wst.tl === '' ? 12 : wst.tl}" aria-label="Технологический уровень, не выше"></label><button type="button" class="btn ghost sm" data-gtlset="">Любой</button><button type="button" class="btn ghost sm" data-gtlset="${esc(String(d.tl ?? ''))}">Как у персонажа</button></div>`
           : ''
@@ -254,7 +254,7 @@ async function wizard(root, S, c, save, rerender) {
   };
   let body = '';
   if (step === 'name') {
-    body = HTM`<div class="row gap"><label class="f grow">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" title="Для куклы брони и поля «Пол»">${[
+    body = HTM`<div class="row gap"><label class="f grow">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label><label class="f">Пол<select data-gsex="1" data-tip="Для куклы брони и поля «Пол»" aria-label="Для куклы брони и поля «Пол»">${[
       ['m', 'Мужчина'],
       ['f', 'Женщина'],
     ]
@@ -343,7 +343,7 @@ async function wizard(root, S, c, save, rerender) {
             ([t, i]) =>
               HTM`<li data-grec="t|${i}"><div class="row between"><b data-tip="${esc(descOf(S, t))}">${nameHtml(S, 't', t)}</b><span class="row gap">${
                 t.can_level || t.points_per_level
-                  ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1"${lv(t) <= (t.lv0 ?? lv(t)) ? ' disabled title="Ниже уровня, выданного расой или классом, нельзя"' : ''}>−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button></span>`
+                  ? HTM`<span class="stepper"><button type="button" data-tl="${i}|-1"${lv(t) <= (t.lv0 ?? lv(t)) ? ' disabled data-tip="Ниже уровня, выданного расой или классом, нельзя" aria-label="Ниже уровня, выданного расой или классом, нельзя"' : ''}>−</button><small>ур. ${lv(t)}</small><button type="button" data-tl="${i}|1">+</button></span>`
                   : ''
               }<b class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b></span></div>${t.local_notes ? HTM`<p class="small muted g-tdesc">${esc(t.local_notes)}</p>` : ''}</li>`
           ).join('')}</ul></details>`;
@@ -353,10 +353,10 @@ async function wizard(root, S, c, save, rerender) {
       const R = mine.filter(t => t.tpl === 'race'),
         plus = R.filter(t => traitCost(t) > 0).reduce((n, t) => n + traitCost(t), 0),
         minus = R.filter(t => traitCost(t) < 0).reduce((n, t) => n + traitCost(t), 0);
-      return HTM`<section class="g-racebox${wst.race ? ' on' : ''}"><div class="row between gap"><h3>Расовый шаблон</h3><label class="chk small" title="Пока включено, черты из библиотеки добавляются в расовый шаблон"><input type="checkbox" data-wrace="1"${
+      return HTM`<section class="g-racebox${wst.race ? ' on' : ''}"><div class="row between gap"><h3>Расовый шаблон</h3><label class="chk small"><input type="checkbox" data-wrace="1"${
         wst.race ? ' checked' : ''
       }><span>Брать черты в шаблон</span></label></div>\
-        <p class="small"><button type="button" class="btn ghost sm" data-tpa="new" title="Сохранить расу с ее чертами и прибавками к атрибутам, чтобы брать ее и другим персонажам (шаг «Шаблоны»)">Сохранить как шаблон</button></p>\
+        <p class="small"><button type="button" class="btn ghost sm" data-tpa="new">Сохранить как шаблон</button></p>\
         <div class="row gap g-race-h"><label class="f">Раса<input data-graname="1" value="${esc(d.raceName || '')}" placeholder="Название расы"></label>\
         <p class="small"><b>${plus + minus}</b> оч. за шаблон: преимущества ${plus ? '+' + plus : 0}, недостатки и причуды ${minus}. \
         Недостатки шаблона снижают его цену и в предел недостатков персонажа не входят (Basic Set, с. 11).</p></div>${
@@ -390,8 +390,8 @@ async function wizard(root, S, c, save, rerender) {
                     }\
                     <b \
                     class="${traitCost(t) < 0 ? 'bad' : ''}">${traitCost(t)}</b>\
-                    <button type="button" class="ib g-race${t.tpl === 'race' ? ' on' : ''}" data-trace="${i}" aria-pressed="${t.tpl === 'race'}" title="Черта расового шаблона: недостатки и причуды расы не входят в предел (Basic Set, с. 11)">раса</button>\
-                    <button type="button" class="x" data-tdel="${i}" title="Убрать">${icon('delete')}</button></span></div>
+                    <button type="button" class="ib g-race${t.tpl === 'race' ? ' on' : ''}" data-trace="${i}" aria-pressed="${t.tpl === 'race'}" data-tip="Черта расового шаблона: недостатки и причуды расы не входят в предел (Basic Set, с. 11)">раса</button>\
+                    <button type="button" class="x" data-tdel="${i}" data-tip="Убрать" aria-label="Убрать">${icon('delete')}</button></span></div>
       <small class="muted">${esc(kindName(t))} \
                     · ${esc(t.reference || '')}${t.cr ? ` · самоконтроль ${t.cr}` : ''}</small>${
                       t.cr
@@ -417,7 +417,7 @@ async function wizard(root, S, c, save, rerender) {
       \
                     ${
                       /@/.test(t.name)
-                        ? `<input class="small" data-tname="${i}" placeholder="Уточни название" value="${esc(t.name)}" title="Замени текст между @ на свой">`
+                        ? `<input class="small" data-tname="${i}" placeholder="Уточни название" value="${esc(t.name)}" data-tip="Замени текст между @ на свой" aria-label="Замени текст между @ на свой">`
                         : ''
                     }\
                     <input \
@@ -430,7 +430,9 @@ async function wizard(root, S, c, save, rerender) {
       }\
       
       \
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tcustom="1">${icon('plus')}Добавить свою черту</button></div></section>
+      <details class="pickbox">\
+      <summary>Своя черта</summary><div class="row gap"><input id="ctN" placeholder="Название"><input id="ctP" type="number" value="5" style="width:5rem" data-tip="Цена" aria-label="Цена">\
+      <button type="button" class="btn ghost sm" data-tcustom="1">Добавить</button></div></details></section>
       <section>\
       <h3>Библиотека</h3><div class="row gap">${TFILT.map(
         ([k, n]) => `<button type="button" class="pal-i${wst.f === k ? ' on' : ''}" data-tf="${k}">${n}</button>`
@@ -469,7 +471,7 @@ async function wizard(root, S, c, save, rerender) {
     return HTM`<div class="g-wild-ed"><small class="muted">Покрывает:</small>${cov
       .map(
         n =>
-          `<span class="chip" title="${esc(n)}">${esc(ruName(S, 's', n) || n)}<button type="button" class="x" data-wun="${i}|${esc(n)}" title="Отвязать">×</button></span>`
+          `<span class="chip" data-tip="${esc(n)}">${esc(ruName(S, 's', n) || n)}<button type="button" class="x" data-wun="${i}|${esc(n)}" data-tip="Отвязать" aria-label="Отвязать">×</button></span>`
       )
       .join('')}${cov.length ? '' : '<small class="muted">пока ничего</small>'}${
       free.length
@@ -477,7 +479,7 @@ async function wizard(root, S, c, save, rerender) {
             .map(x => `<option value="${esc(sName(x))}">${esc(ruName(S, 's', x) || sName(x))}</option>`)
             .join('')}</select>`
         : ''
-    }<input class="small" list="gwlib${i}" data-wlink="${i}" placeholder="или любой навык из библиотеки (Naturalist…)" title="Навык засчитывается в требованиях других записей и не ниже уровня универсала">\
+    }<input class="small" list="gwlib${i}" data-wlink="${i}" placeholder="или любой навык из библиотеки (Naturalist…)" data-tip="Навык засчитывается в требованиях других записей и не ниже уровня универсала" aria-label="Навык засчитывается в требованиях других записей и не ниже уровня универсала">\
       <datalist id="gwlib${i}">${libNames.map(n => `<option value="${esc(n)}">${esc(ruName(S, 's', n) || '')}</option>`).join('')}</datalist></div>`;
   };
   if (step === 'skills') {
@@ -519,7 +521,21 @@ async function wizard(root, S, c, save, rerender) {
           </ul>`
         : '<p class="muted">Пока нет навыков. Щелкни по строке в библиотеке справа, чтобы добавить; правый щелчок покажет описание.</p>'
     }\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-scustom="1">${icon('plus')}Добавить свой навык</button></div>\
+      <details class="pickbox"><summary>Свой или универсальный навык</summary>\
+      <p class="small muted">Универсальный навык пишется с «!» в конце («Наука!»). Привязанные к нему навыки не ниже его уровня.</p>\
+      <div class="row gap"><input id="csN" placeholder="Например, Наука!"><select id="csA" data-tip="Атрибут" aria-label="Атрибут">${[
+        'iq',
+        'dx',
+        'ht',
+        'st',
+        'per',
+        'will',
+      ]
+        .map(a => `<option value="${a}">${esc(ANAME[a] || a)}</option>`)
+        .join('')}</select><select id="csD" data-tip="Сложность" aria-label="Сложность">${['e', 'a', 'h', 'vh', 'w']
+        .map(k => `<option value="${k}"${k === 'a' ? ' selected' : ''}>${esc(DNAME[k])}</option>`)
+        .join('')}</select>\
+      <button type="button" class="btn ghost sm" data-scustom="1">Добавить</button></div></details>\
       </section>
       \
       <section>\
@@ -529,7 +545,7 @@ async function wizard(root, S, c, save, rerender) {
           HTM`<li class="g-buyrow" data-tip="${esc(descOf(S, s))}"><button type="button" data-sadd="${s.id}"><b>${iconOf(S, 's', s)}${nameHtml(S, 's', s)}${
             s.specialization ? ' (' + esc(nice(s.specialization)) + ')' : ''
           }</b>\
-            <span${s.tech && ((s.default || {}).name || '').length > 24 ? ` title="${esc(s.default.name)}"` : ''}>${
+            <span${s.tech && ((s.default || {}).name || '').length > 24 ? ` data-tip="${esc(s.default.name)}"` : ''}>${
               s.tech ? 'тех. от ' + esc(techFrom(s.default || {})) : esc(GURPS4.diffRu(s))
             }</span>\
             <small>${esc(s.reference || '')}${s.grp ? ' · ' + esc(s.grp) : ''}${needTxt(s)}</small></button></li>`,
@@ -639,15 +655,18 @@ async function wizard(root, S, c, save, rerender) {
       }\
       
       \
-      <div class="row gap"><button type="button" class="btn ghost sm" data-ecustom="1">${icon('plus')}Добавить свой предмет</button></div></section>
-      <section><h3>Библиотека</h3>${moneyHtml(S, d, 'Деньги персонажа')}<label class="chk small" title="Предмет выдал ведущий: деньги не списываются"><input type="checkbox" data-wfree="1"${wst.free ? ' checked' : ''}><span>Бесплатно: выдал ведущий</span></label>${GURPS4.Grade.bar(S)}${search(
+      <details class="pickbox">\
+      <summary>Свой предмет</summary><div class="row gap"><input id="ceN" placeholder="Название"><input id="ceW" placeholder="Вес, ${GURPS4.wName(S, d)}" style="width:6rem">\
+      <input id="ceV" placeholder="Цена" style="width:6rem"><button type="button" class="btn ghost sm" data-ecustom="1">Добавить</button>\
+      </div></details></section>
+      <section><h3>Библиотека</h3>${moneyHtml(S, d, 'Деньги персонажа')}<label class="chk small"><input type="checkbox" data-wfree="1"${wst.free ? ' checked' : ''}><span>Бесплатно: выдал ведущий</span></label>${GURPS4.Grade.bar(S)}${search(
         L.equipment,
         e0 => {
           const e = GURPS4.Grade.make(S, e0);
-          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" title="${wst.free ? 'Взять бесплатно' : 'Купить: списать деньги'}"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}${GURPS4.Grade.miss(S, e0)}</b><span>${pf(S, e)}</span>\
+          return HTM`<li class="g-buyrow"><button type="button" data-eadd="${e.id}" data-tip="${wst.free ? 'Взять бесплатно' : 'Купить: списать деньги'}"><b>${iconOf(S, 'e', e)}${nameHtml(S, 'e', e)}${GURPS4.Grade.tag(S, e)}${GURPS4.Grade.miss(S, e0)}</b><span>${pf(S, e)}</span>\
             <small>${GURPS4.wf(S, d, e.weight)} · ТУ${esc(e.tl || '?')} · ${esc(e.reference || '')}</small></button><button type="button" class="btn ghost sm g-buy" data-ebuy="${e.id}\
             " \
-            title="Купить: списать деньги" aria-label="Купить">+</button><button type="button" class="btn ghost sm g-buy" data-ecart="${e.id}" title="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`;
+            data-tip="Купить: списать деньги" aria-label="Купить">+</button><button type="button" class="btn ghost sm g-buy" data-ecart="${e.id}" data-tip="Положить в корзину: потом купить несколько предметов сразу" aria-label="В корзину">${icon('u-cart')}</button></li>`;
         },
         'Поиск предмета',
         true
@@ -760,7 +779,7 @@ async function wizard(root, S, c, save, rerender) {
         : HTM`<div class="sgrid tiles av-r">${X.classes
             .map(
               k =>
-                HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' title="Обычно эта раса таким классом не играет, но выбрать можно" data-offrace="1"'}>\
+                HTM`<button type="button" class="sys${o.cls === k.id ? ' on' : ''}" data-avcls="${k.id}"${kOk(k) ? '' : ' data-tip="Обычно эта раса таким классом не играет, но выбрать можно" data-offrace="1"'}>\
                   ${k.icon ? icoTag(k.icon, 'av-ic') : ''}<b>${esc(k.name)}</b><small>${esc(k.epi || '')} · ${k.cost} оч.</small></button>`
             )
             .join('')}\
@@ -810,7 +829,7 @@ async function wizard(root, S, c, save, rerender) {
                 const cur = (o.pick || {})[i] || '';
                 return HTM`<div class="f"><span>${
                   x.choose === 'totem' ? 'Тотем посвящения (стихия и эффект)' : 'Заклинание на выбор (весь список класса, по школам)'
-                }</span><button type="button" class="btn ghost av-pickbtn" data-avpickopen="${i}" title="Открыть окно выбора">${esc(
+                }</span><button type="button" class="btn ghost av-pickbtn" data-avpickopen="${i}" data-tip="Открыть окно выбора">${esc(
                   G$.AvPick ? G$.AvPick.label(S, x, cur) : cur || 'Выбрать…'
                 )}</button></div>${
                   x.choose === 'totem'
@@ -846,7 +865,7 @@ async function wizard(root, S, c, save, rerender) {
     ${
       next
         ? `<button type="button" class="btn" data-step="${next[0]}">${next[1]} →</button>`
-        : '<span class="wz-end"><button type="button" class="btn ghost" data-step="open-sheet" title="Лист откроется, персонаж останется на этапе «Создание»: стартовые лимиты действуют">Открыть лист</button> <button type="button" class="btn" data-wzfinish="1" title="Создание закончено: стартовые лимиты больше не действуют, дальше очки тратятся из заработанных">Начать игру</button></span>'
+        : '<span class="wz-end"><button type="button" class="btn ghost" data-step="open-sheet" data-tip="Лист откроется, персонаж останется на этапе «Создание»: стартовые лимиты действуют">Открыть лист</button> <button type="button" class="btn" data-wzfinish="1" data-tip="Создание закончено: стартовые лимиты больше не действуют, дальше очки тратятся из заработанных">Начать игру</button></span>'
     }\
     </div>\
     </section></div>`;
@@ -1094,23 +1113,10 @@ async function wizard(root, S, c, save, rerender) {
       d.traits.splice(Number(ds.tdel), 1);
       return save(true);
     }
-    // свои черта, навык, предмет: поля — в окне, на странице только кнопки (решение автора 14.12.2026)
     if (ds.tcustom) {
-      const v = await askForm('Своя черта', [
-        { k: 'name', label: 'Название', ph: 'Например, Чутье на ловушки', req: true, maxlength: 80, reqMsg: 'Впиши название черты.' },
-        {
-          k: 'pts',
-          label: 'Цена, очков',
-          type: 'number',
-          value: 5,
-          int: true,
-          req: true,
-          reqMsg: 'Впиши цену в очках.',
-          hint: 'Минус — недостаток, плюс — преимущество.',
-        },
-      ]);
-      if (!v) return;
-      d.traits.push({ id: uid(), name: v.name, base_points: v.pts, tags: [], reference: '' });
+      const n = $('#ctN', root).value.trim();
+      if (!n) return;
+      d.traits.push({ id: uid(), name: n, base_points: Number($('#ctP', root).value) || 0, tags: [], reference: '' });
       return save(true);
     }
     if (ds.sadd) {
@@ -1132,24 +1138,17 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.scustom) {
-      const v = await askForm(
-        'Свой или универсальный навык',
-        [
-          { k: 'name', label: 'Название', ph: 'Например, Наука!', req: true, maxlength: 80, reqMsg: 'Впиши название навыка.' },
-          {
-            k: 'a',
-            label: 'Атрибут',
-            type: 'select',
-            value: 'iq',
-            opts: ['iq', 'dx', 'ht', 'st', 'per', 'will'].map(a => [a, ANAME[a] || a]),
-          },
-          { k: 'df', label: 'Сложность', type: 'select', value: 'a', opts: ['e', 'a', 'h', 'vh', 'w'].map(k => [k, DNAME[k]]) },
-        ],
-        { intro: 'Универсальный навык пишется с «!» в конце («Наука!»). Привязанные к нему навыки не ниже его уровня.' }
-      );
-      if (!v) return;
-      d.skills.push({ id: uid(), name: v.name, difficulty: `${v.a}/${v.df}`, points: 1, tags: [], reference: '' });
-      toast('Добавлено: ' + v.name);
+      const n = $('#csN', root).value.trim();
+      if (!n) return;
+      d.skills.push({
+        id: uid(),
+        name: n,
+        difficulty: `${$('#csA', root).value}/${$('#csD', root).value}`,
+        points: 1,
+        tags: [],
+        reference: '',
+      });
+      toast('Добавлено: ' + n);
       return save(true);
     }
     if (ds.wun) {
@@ -1276,17 +1275,13 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.ecustom) {
-      const v = await askForm('Свой предмет', [
-        { k: 'name', label: 'Название', ph: 'Например, Фляга', req: true, maxlength: 80, reqMsg: 'Впиши название предмета.' },
-        { k: 'w', label: `Вес, ${GURPS4.wName(S, d)}`, type: 'number', min: 0, hint: 'Пусто — без веса.' },
-        { k: 'cost', label: 'Цена', type: 'number', min: 0, hint: 'Пусто — бесплатно. Деньги не списываются.' },
-      ]);
-      if (!v) return;
+      const n = $('#ceN', root).value.trim();
+      if (!n) return;
       d.equip.push({
         id: uid(),
-        name: v.name,
-        weight: GURPS4.wStore(S, d, v.w == null ? '' : String(v.w)),
-        value: v.cost == null ? '0' : String(v.cost),
+        name: n,
+        weight: GURPS4.wStore(S, d, $('#ceW', root).value),
+        value: $('#ceV', root).value || '0',
         qty: 1,
         equipped: true,
         tags: [],

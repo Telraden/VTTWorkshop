@@ -485,7 +485,7 @@ const Gurps = (() => {
       <div class="gu-secs">${(it.secs || [])
         .map(
           (x, i) =>
-            `<div class="gu-sec"><input data-gs="${i}" data-k="0" value="${esc(x[0] || '')}" placeholder="Заголовок, например «Облик»"><button type="button" class="x" data-gsdel="${i}" title="Убрать раздел">×</button><textarea data-gs="${i}" data-k="1" rows="3">${esc(x[1] || '')}</textarea></div>`
+            `<div class="gu-sec"><input data-gs="${i}" data-k="0" value="${esc(x[0] || '')}" placeholder="Заголовок, например «Облик»"><button type="button" class="x" data-gsdel="${i}" data-tip="Убрать раздел" aria-label="Убрать раздел">×</button><textarea data-gs="${i}" data-k="1" rows="3">${esc(x[1] || '')}</textarea></div>`
         )
         .join('')}</div>
       <button type="button" class="btn ghost sm" data-gsadd="1">${icon('plus')}Раздел</button>
@@ -494,7 +494,7 @@ const Gurps = (() => {
         (it.parts || [])
           .map(
             (x, i) =>
-              `<li><span><b>${esc(x.name)}</b> <small class="muted">${KL[x.kind] || ''}${x.src === 'b' ? ' · библиотека' : ' · мастерская'}</small></span><label class="f sm">Очков<input type="number" data-gp="${i}" data-k="pts" value="${esc(x.pts ?? '')}"></label><input data-gp="${i}" data-k="note" value="${esc(x.note || '')}" placeholder="Пояснение одной строкой"><button type="button" class="x" data-gwdel="${i}" title="Убрать из состава">×</button></li>`
+              `<li><span><b>${esc(x.name)}</b> <small class="muted">${KL[x.kind] || ''}${x.src === 'b' ? ' · библиотека' : ' · мастерская'}</small></span><label class="f sm">Очков<input type="number" data-gp="${i}" data-k="pts" value="${esc(x.pts ?? '')}"></label><input data-gp="${i}" data-k="note" value="${esc(x.note || '')}" placeholder="Пояснение одной строкой"><button type="button" class="x" data-gwdel="${i}" data-tip="Убрать из состава" aria-label="Убрать из состава">×</button></li>`
           )
           .join('') || '<li class="muted">Состав пуст. Добавь черты, навыки, заклинания или снаряжение.</li>'
       }</ul>
@@ -661,7 +661,7 @@ const Gurps = (() => {
         }\
         </div>`;
     return HTM`<div class="gu-head"><h3>${esc(it.name)}</h3><span class="gu-cost">${costLabel(it)}</span></div>${body}
-      <label class="f" title="Название записи из библиотеки, которую эта заменяет. Если она есть у персонажа, при добавлении этой прежняя убирается, а очки переходят. Требования, где названа прежняя, засчитывают и эту.">Заменяет<input data-g="replaces" list="gu-rep" value="${esc(it.replaces || '')}" placeholder="например, Natural Attack или Stealth"></label>\
+      <label class="f">Заменяет<input data-g="replaces" list="gu-rep" value="${esc(it.replaces || '')}" placeholder="например, Natural Attack или Stealth"></label>\
       <datalist id="gu-rep">${(BASE[it.kind] || [])
         .slice(0, 1500)
         .map(x => `<option value="${esc(baseName(x))}">`)
@@ -693,7 +693,7 @@ const Gurps = (() => {
           list
             .map(
               x =>
-                HTM`<li class="${x.id === cur ? 'on' : ''}"><label class="chk" title="Отметить для экспорта"><input type="checkbox" data-gpick="${x.id}"${x.pick ? ' checked' : ''}\
+                HTM`<li class="${x.id === cur ? 'on' : ''}"><label class="chk" data-tip="Отметить для экспорта"><input type="checkbox" data-gpick="${x.id}"${x.pick ? ' checked' : ''}\
                   >\
                   <span></span></label><button type="button" data-gsel="${x.id}"><b>${esc(x.name)}</b><small>${costLabel(x)}${
                     x.kind === 'trait' && x.tags

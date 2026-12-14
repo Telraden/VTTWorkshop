@@ -169,7 +169,7 @@ function makeMini(T) {
     // вид листа — маленький переключатель в шапке окна (одна строка вкладок вместо двух)
     el.querySelector('.mns-hm').innerHTML =
       own && W.tab === 'sheet' && ch
-        ? `<select class="mns-msel" data-mnsmodesel="1" aria-label="Вид листа" title="${esc(MODES.find(x => x[0] === m)[2])}">${MODES.map(
+        ? `<select class="mns-msel" data-mnsmodesel="1" aria-label="Вид листа" data-tip="${esc(MODES.find(x => x[0] === m)[2])}">${MODES.map(
             ([k, n]) => `<option value="${k}"${m === k ? ' selected' : ''}>${n}</option>`
           ).join('')}</select>`
         : '';
@@ -188,7 +188,7 @@ function makeMini(T) {
         : ''
     }${
       ch && own && charOwn(ch)
-        ? `<button type="button" class="btn ghost sm" data-mnsimp="1" title="Обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder): раны, состояния и траты остаются">${icon('u-import')}Импорт</button>`
+        ? `<button type="button" class="btn ghost sm" data-mnsimp="1" data-tip="Обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder): раны, состояния и траты остаются">${icon('u-import')}Импорт</button>`
         : ''
     }`;
     W.done = seq;
@@ -401,7 +401,7 @@ function makeMini(T) {
       el.style.width = Math.min(innerWidth - 16, Math.max(280, M.w || 380)) + 'px';
       el.style.height = Math.min(innerHeight - 16, Math.max(220, M.h || 520)) + 'px';
       el.innerHTML = HTM`<header class="mns-h"><span class="qw-pic mns-pic"></span><b class="mns-nm"></b><span class="mns-cls"></span><span class="sp"></span><span class="mns-hm"></span>\
-        <button type="button" class="x" data-mnsx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
+        <button type="button" class="x" data-mnsx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <div class="mns-tabs tkc-tabs" role="tablist" aria-label="Мини-лист"></div><div class="mns-b"></div><footer class="mns-f row gap"></footer>`;
       document.body.appendChild(el);
       W = { el, tid: t.id, tab: 'sheet', moved: !!M.moved, seq: 0 };

@@ -1,5 +1,5 @@
 import { G$, reg } from './reg.js';
-import { HTM, Ammo, Dice, Inv, askForm, esc, icon, portraitHtml, setTheme, sign, toast } from './util.js';
+import { HTM, $, Ammo, Dice, Inv, esc, icon, portraitHtml, setTheme, sign, toast } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
@@ -30,7 +30,7 @@ const PSheet = (() => {
   const R = (key, v, label = sg(v)) =>
     blank
       ? ''
-      : HTM`<button type="button" class="roll${last && hasCond(key) ? ' cnd-dis' : ''}" data-pr="${esc(key)}" title="d20 ${sg(v)} — открыть модификаторы">${label}\
+      : HTM`<button type="button" class="roll${last && hasCond(key) ? ' cnd-dis' : ''}" data-pr="${esc(key)}" data-tip="d20 ${sg(v)} — открыть модификаторы">${label}\
         </button>`;
   // отметка на кнопке броска — только если состояние (или свой бафф) дает этому броску штраф, а не при любом состоянии
   const hasCond = key => {
@@ -40,7 +40,7 @@ const PSheet = (() => {
       return false;
     }
   };
-  const rk = r => `<span class="pr-rk r${r}" title="${P.RANK[r]}">${P.RK1[r]}</span>`;
+  const rk = r => `<span class="pr-rk r${r}" data-tip="${P.RANK[r]}">${P.RK1[r]}</span>`;
   function bind(sys, c, saveFn, rer, isBlank) {
     S = sys;
     C = c;
@@ -65,7 +65,7 @@ const PSheet = (() => {
   // руны предмета: оружие — потенция (+N к атаке) и «Разящий удар» (кости урона), доспех — потенция (+N к КД) и «Устойчивость» (+N к спасброскам)
   const runeCtl = (e, i, t) => {
     const sel = (key, ttl, lab) =>
-      HTM`<label class="small muted" title="${esc(ttl)}">${lab} <select data-prune="${i}|${key}">${[0, 1, 2, 3]
+      HTM`<label class="small muted" data-tip="${esc(ttl)}">${lab} <select data-prune="${i}|${key}">${[0, 1, 2, 3]
         .map(n => `<option value="${n}"${(Number(e[key]) || 0) === n ? ' selected' : ''}>${n ? '+' + n : '—'}</option>`)
         .join('')}</select></label>`;
     if (t === 'weapon')
@@ -88,9 +88,9 @@ const PSheet = (() => {
         bg = (L().backgrounds || []).find(b => b.id === D.bg);
       return HTM`<section class="blk hero"><div class="portrait" data-act="portrait">${portraitHtml(C)}</div>\
         <div><h1 class="w-h1">${esc(C.name || 'Без имени')}</h1>
-        <div class="facts"><div class="fact"><b>Класс</b>${k.c ? `<span title="${esc(k.c.name)}">${P.ru1(k.c.id, k.c.name)}</span>` : '—'} ${k.lv}</div>\
-        <div class="fact"><b>Народ</b>${an ? `<span title="${esc(an.name)}">${P.ru1(an.id, an.name)}</span>` : '—'}${her ? ' · ' + `<span title="${esc(her.name)}">${esc(P.herRu(her))}</span>` : ''}</div><div class="fact">\
-        <b>Предыстория</b>${bg ? `<span title="${esc(bg.name)}">${esc(P.bgRu(bg))}</span>` : '—'}</div><div class="fact"><b>Ключевая</b>${P.ABN[k.key] || '—'}</div>${(
+        <div class="facts"><div class="fact"><b>Класс</b>${k.c ? `<span data-tip="${esc(k.c.name)}">${P.ru1(k.c.id, k.c.name)}</span>` : '—'} ${k.lv}</div>\
+        <div class="fact"><b>Народ</b>${an ? `<span data-tip="${esc(an.name)}">${P.ru1(an.id, an.name)}</span>` : '—'}${her ? ' · ' + `<span data-tip="${esc(her.name)}">${esc(P.herRu(her))}</span>` : ''}</div><div class="fact">\
+        <b>Предыстория</b>${bg ? `<span data-tip="${esc(bg.name)}">${esc(P.bgRu(bg))}</span>` : '—'}</div><div class="fact"><b>Ключевая</b>${P.ABN[k.key] || '—'}</div>${(
           C.facts || []
         )
           .filter(f => f.v)
@@ -109,7 +109,7 @@ const PSheet = (() => {
           HTM`<div class="d-a"><small>${P.ABN[a]}</small>${
             blank
               ? line('ab_' + a, 'num big')
-              : `<b class="pr-am" title="${esc(k.A.log[a].join(', ') || 'без повышений')}">${sg(k.M[a])}</b>`
+              : `<b class="pr-am" data-tip="${esc(k.A.log[a].join(', ') || 'без повышений')}">${sg(k.M[a])}</b>`
           }\
             </div>`
       ).join('')}\
@@ -140,7 +140,7 @@ const PSheet = (() => {
             (_, i) => `<button type="button" class="pip${i < n ? ' on' : ''}" data-ppip="${key}|${i + 1}"></button>`
           ).join('');
       // ночной отдых — в общей шапке листа (quick.js, data-fw передает нажатие сюда), в блоке его не повторяем
-      return HTM`<section class="blk"><div class="d-cb"><div><small title="Класс доспеха (AC)">КД</small><button type="button" class="roll big" data-pr="ac" title="Разбор КД">${k.AC.v}</button>${
+      return HTM`<section class="blk"><div class="d-cb"><div><small data-tip="Класс доспеха (AC)" aria-label="Класс доспеха (AC)">КД</small><button type="button" class="roll big" data-pr="ac" data-tip="Разбор КД">${k.AC.v}</button>${
         k.shield
           ? HTM`<label class="chk small"><input type="checkbox" data-pshield="1"${D.shieldUp ? ' checked' : ''}><span>щит поднят (+${k.shield.ac})</span>\
             </label>`
@@ -156,7 +156,7 @@ const PSheet = (() => {
         <input type="number" min="0" data-ptmp="1" value="${hp.temp || 0}" style="width:5rem" aria-label="Временные ОЗ"></div>
         <div><small>Восприятие ${rk(k.per.rank)}</small>${R('per', k.per.v)}</div>\
         <div><small>Инициатива</small>${R('init', k.per.v)}</div><div><small>КС класса ${rk(k.R.classdc)}</small><button type="button" class="roll" data-pr="cdc" \
-        title="Разбор">${k.classDC.v}</button>\
+        data-tip="Разбор">${k.classDC.v}</button>\
         </div><div><small>Скорость</small><b>${k.speed} фт.</b></div></div>
         <div class="row gap p-dw"><span class="p-pips"><span>При смерти</span>${pips('dying', D.dying || 0, 4)}</span>\
         <span class="p-pips"><span>Ранен</span>${pips('wounded', D.wounded || 0, 3)}</span></div>${
@@ -172,7 +172,7 @@ const PSheet = (() => {
                     HTM`<li><label class="chk small"><input type="checkbox" data-pbon="${i}"${b.on !== false ? ' checked' : ''}><span>${esc(b.name || 'Бонус')} <b>${sign(Number(b.v) || 0)}\
                       </b> \
                       <small class="muted">${BT[b.type || 'untyped']} · ${BS[b.sel || 'all']}</small>\
-                      </span></label><button type="button" class="x" data-pbdel="${i}" title="Убрать">×</button></li>`
+                      </span></label><button type="button" class="x" data-pbdel="${i}" data-tip="Убрать" aria-label="Убрать">×</button></li>`
                 )
                 .join('')}\
               </ul>`
@@ -180,7 +180,15 @@ const PSheet = (() => {
         }\
         
         \
-        <div class="row gap pbf-n"><button type="button" class="btn ghost sm" data-pbadd="1">${icon('plus')}Добавить бонус или штраф</button></div></section>`;
+        <div class="row gap pbf-n">\
+        <input data-pbn="name" placeholder="Название (Благословение…)" maxlength="40" aria-label="Название бонуса"><input data-pbn="v" type="number" value="1" style="width:4.5rem" aria-label="Величина бонуса">\
+        <select data-pbn="type" aria-label="Вид бонуса">${Object.entries(BT)
+          .map(([k, n]) => `<option value="${k}">${n}</option>`)
+          .join('')}</select>\
+        <select data-pbn="sel" aria-label="К чему бонус">${Object.entries(BS)
+          .map(([k, n]) => `<option value="${k}">${n}</option>`)
+          .join('')}</select>\
+        <button type="button" class="btn ghost sm" data-pbadd="1">Добавить</button></div></section>`;
     },
     saves: () => {
       const k = blank ? null : K();
@@ -214,7 +222,7 @@ const PSheet = (() => {
       return HTM`<section class="blk"><h3>Навыки</h3><table class="g-sk">${[...k.skills, ...k.lore]
         .map(s => {
           const from = s.lore ? s.src : src[s.id] && s.rank ? src[s.id] : '';
-          return HTM`<tr><td>${rk(s.rank)}</td><td><span title="${esc(s.en || s.id)}">${esc(s.name)}</span> <small class="muted">${P.ABR[s.attr]}</small>${
+          return HTM`<tr><td>${rk(s.rank)}</td><td><span data-tip="${esc(s.en || s.id)}">${esc(s.name)}</span> <small class="muted">${P.ABR[s.attr]}</small>${
             from && from !== 'свой выбор' ? ` <small class="p2-src">${esc(from)}</small>` : ''
           }</td><td>${R('sk:' + s.id, s.v)}</td>\
             </tr>`;
@@ -244,15 +252,15 @@ const PSheet = (() => {
               <td><span class="row gap">${a.map
                 .map(
                   (m, j) =>
-                    `<button type="button" class="roll" data-pstr="${i}|${j}" title="Атака ${j + 1}${m ? ', штраф ' + m : ''}">${sg(a.hit + m)}</button>`
+                    `<button type="button" class="roll" data-pstr="${i}|${j}" data-tip="Атака ${j + 1}${m ? ', штраф ' + m : ''}">${sg(a.hit + m)}</button>`
                 )
                 .join('')}\
               </span>\
               </td><td><button type="button" class="roll" data-wroll='${esc(
                 JSON.stringify({ kind: 'expr', title: 'Урон: ' + a.name, expr: a.dmg })
-              )}' title="Обычный урон">${esc(a.dmg)}</button> <button type="button" class="roll" data-pcrit="${i}" data-wroll='${esc(
+              )}' data-tip="Обычный урон">${esc(a.dmg)}</button> <button type="button" class="roll" data-pcrit="${i}" data-wroll='${esc(
                 JSON.stringify({ kind: 'expr', title: 'Критический урон: ' + a.name, expr: a.crit })
-              )}' title="${esc(P.critNote(a) + ': ' + a.crit)}">Урон крита</button> <small class="muted">${esc(a.dtype)}</small>\
+              )}' data-tip="${esc(P.critNote(a) + ': ' + a.crit)}">Урон крита</button> <small class="muted">${esc(a.dtype)}</small>\
               </td><td class="muted small">${P.traitsHTML(a.traits)}</td></tr>`
         ).join('')}\
         </table></div>\
@@ -261,7 +269,7 @@ const PSheet = (() => {
     spells: () => {
       if (blank)
         return HTM`<section class="blk"><h3>Заклинания</h3><div class="d-cb"><div><small>Традиция</small>${line('sp_tr')}</div><div>\
-          <small>Атака</small>${line('sp_atk', 'num')}</div><div><small title="Класс сложности заклинаний (DC)">КС</small>${line('sp_dc', 'num')}</div><div><small>Фокус</small>${line('sp_f', 'num')}</div>\
+          <small>Атака</small>${line('sp_atk', 'num')}</div><div><small data-tip="Класс сложности заклинаний (DC)" aria-label="Класс сложности заклинаний (DC)">КС</small>${line('sp_dc', 'num')}</div><div><small>Фокус</small>${line('sp_f', 'num')}</div>\
           </div>${Array.from({ length: 12 }, (_, i) => `<div class="row gap">${line('spn_' + i)}${line('spr_' + i, 'num')}</div>`).join(
             ''
           )}\
@@ -281,7 +289,7 @@ const PSheet = (() => {
         maxR = Math.min(10, Math.ceil(k.lv / 2));
       return HTM`<section class="blk"><h3>Заклинания</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-padd="spell">${icon('plus')}Добавить \
         заклинание</button></div><div class="d-cb"><div><small>Традиция</small><b>${P.TRN[D.trad || P.TRAD[D.cls]] || '—'}</b>\
-        </div><div><small>Атака ${rk(k.R.spell)}</small>${R('spatk', k.spAtk.v)}</div><div><small title="Класс сложности заклинаний (DC)">КС</small><button type="button" class="roll" data-pr="spdc">${k.spDC.v}\
+        </div><div><small>Атака ${rk(k.R.spell)}</small>${R('spatk', k.spAtk.v)}</div><div><small data-tip="Класс сложности заклинаний (DC)" aria-label="Класс сложности заклинаний (DC)">КС</small><button type="button" class="roll" data-pr="spdc">${k.spDC.v}\
         </button>\
         </div><div><small>Очки фокуса</small><span class="stepper"><button type="button" data-pfoc="-1">−</button><b>${(D.focus || {}).max - ((D.focus || {}).used || 0) || 0}\
         </b>\
@@ -290,10 +298,10 @@ const PSheet = (() => {
         <div class="pr-slots">${Array.from({ length: maxR }, (_, i) => i + 1)
           .map(
             r =>
-              HTM`<span class="d-sl"><small>${r} ранг</small><input type="number" min="0" max="9" data-pslot="${r}" value="${slots[r] || 0}" title="Ячеек всего" style="width:3rem">${Array.from(
+              HTM`<span class="d-sl"><small>${r} ранг</small><input type="number" min="0" max="9" data-pslot="${r}" value="${slots[r] || 0}" data-tip="Ячеек всего" aria-label="Ячеек всего" style="width:3rem">${Array.from(
                 { length: Number(slots[r]) || 0 },
                 (_, j) =>
-                  HTM`<button type="button" class="pip${j < (used[r] || 0) ? ' on' : ''}" data-pused="${r}|${j + 1}" title="Потрачено">\
+                  HTM`<button type="button" class="pip${j < (used[r] || 0) ? ' on' : ''}" data-pused="${r}|${j + 1}" data-tip="Потрачено" aria-label="Потрачено">\
                     </button>`
               ).join('')}\
                 </span>`
@@ -364,11 +372,11 @@ const PSheet = (() => {
               an
                 ? HTM`<li><b>От народа (${esc(P.ru1(an.id, an.name))}):</b> ОЗ ${an.hp}, размер ${esc(P.SIZE[an.size] || an.size)}, скорость ${an.speed} фт.${
                     an.vision && an.vision !== 'normal' ? ', ' + esc(VIS[an.vision] || an.vision) : ''
-                  }${(an.feats || []).length ? '; особенности: ' + an.feats.map(n => `<span title="${esc(n)}">${esc(P.featRu(n))}</span>`).join(', ') : ''}</li>`
+                  }${(an.feats || []).length ? '; особенности: ' + an.feats.map(n => `<span data-tip="${esc(n)}">${esc(P.featRu(n))}</span>`).join(', ') : ''}</li>`
                 : ''
             }${
               her
-                ? HTM`<li><details class="d-ft"><summary><b>От народа, наследие:</b> <span title="${esc(her.name)}">${esc(P.herRu(her))}</span></summary>\
+                ? HTM`<li><details class="d-ft"><summary><b>От народа, наследие:</b> <span data-tip="${esc(her.name)}">${esc(P.herRu(her))}</span></summary>\
                   ${trHtml(her.ruDesc, P.herDesc(her), t => `<p class="small">${esc(t)}</p>`)}</details></li>`
                 : ''
             }${
@@ -399,7 +407,7 @@ const PSheet = (() => {
         <h3>Особенности класса</h3>${cf
           .map(
             f =>
-              HTM`<details class="d-ft"><summary><b title="${esc(f.name)}">${esc(P.featRu(f.name))}</b> <small class="p2-src">от класса</small> <small class="muted">${f.level} ур.</small></summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}\
+              HTM`<details class="d-ft"><summary><b data-tip="${esc(f.name)}">${esc(P.featRu(f.name))}</b> <small class="p2-src">от класса</small> <small class="muted">${f.level} ур.</small></summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}\
                 </details>`
           )
           .join('')}\
@@ -432,7 +440,7 @@ const PSheet = (() => {
           E,
           {
             p: 'p',
-            head: '<tr><th>Предмет</th><th>Вид</th><th title="Количество">Кол.</th><th title="Масса (Bulk)">Масс.</th><th>Надето</th><th>Где</th></tr>',
+            head: '<tr><th>Предмет</th><th>Вид</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th>Масс.</th><th>Надето</th><th>Где</th></tr>',
             info: b => {
               const bl = Inv.kids(E, b).reduce(
                 (n, x) => n + (x.bulk === 'L' || x.bulk === 0.1 ? 0.1 : Number(x.bulk) || 0) * Inv.qty(x),
@@ -458,7 +466,7 @@ const PSheet = (() => {
                     : ''
                 }\
                 </td>\
-                <td>${Inv.select(E, e, `data-pin="${i}"`)} <label class="chk small" title="Сделать контейнером"><input type="checkbox" data-pbox="${i}"${e.box || t === 'backpack' ? ' checked' : ''}\
+                <td>${Inv.select(E, e, `data-pin="${i}"`)} <label class="chk small"><input type="checkbox" data-pbox="${i}"${e.box || t === 'backpack' ? ' checked' : ''}\
                 >\
                 <span>конт.</span></label></td></tr>`;
             },
@@ -657,31 +665,11 @@ const PSheet = (() => {
         return save(true);
       }
       if (ds.pbadd) {
-        // поля — в окне, на листе только кнопка (решение автора 14.12.2026)
-        askForm(
-          'Свой бонус или штраф',
-          [
-            { k: 'name', label: 'Название', ph: 'Например, Благословение', maxlength: 40, hint: 'Пусто — будет «Бонус».' },
-            {
-              k: 'v',
-              label: 'Величина',
-              type: 'number',
-              value: 1,
-              int: true,
-              req: true,
-              reqMsg: 'Впиши число: плюс — бонус, минус — штраф.',
-              hint: 'Плюс — бонус, минус — штраф.',
-            },
-            { k: 'type', label: 'Вид', type: 'select', value: 'circumstance', opts: Object.entries(BT) },
-            { k: 'sel', label: 'К чему', type: 'select', value: 'all', opts: Object.entries(BS) },
-          ],
-          { check: v => (v.v === 0 ? { v: 'Ноль ничего не меняет: впиши бонус или штраф.' } : {}) }
-        ).then(v => {
-          if (!v) return;
-          (D.buffs = D.buffs || []).push({ name: v.name || 'Бонус', v: v.v, type: v.type, sel: v.sel, on: true });
-          save(true);
-        });
-        return;
+        const g = k2 => ($(`[data-pbn="${k2}"]`, root) || {}).value,
+          v = Number(g('v')) || 0;
+        if (!v) return toast('Укажи число бонуса или штрафа', 'bad');
+        (D.buffs = D.buffs || []).push({ name: (g('name') || '').trim() || 'Бонус', v, type: g('type'), sel: g('sel'), on: true });
+        return save(true);
       }
       if (ds.php) {
         hurt(Number(ds.php));

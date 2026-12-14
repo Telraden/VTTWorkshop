@@ -74,7 +74,7 @@ function html(rerender) {
                   .sort((a, b) => String(a.title).localeCompare(String(b.title), 'ru'))
                   .map(
                     p =>
-                      `<li><button type="button" class="trf-p" data-trfp="${esc(p.id)}"${p.gm ? ' title="Только для ведущего"' : ''}>${esc(p.title)}${p.gm ? ' ' + icon('u-hidden') : ''}</button></li>`
+                      `<li><button type="button" class="trf-p" data-trfp="${esc(p.id)}"${p.gm ? ' data-tip="Только для ведущего"' : ''}>${esc(p.title)}${p.gm ? ' ' + icon('u-hidden') : ''}</button></li>`
                   )
                   .join('')}</ul></details>`
             )
@@ -133,7 +133,7 @@ function jrTree(w) {
               .get(c)
               .map(
                 p =>
-                  `<li><button type="button" class="trf-p jr-p${p.id === jr.pid ? ' on' : ''}" data-jrp="${esc(p.id)}"${p.gm ? ' title="Только для ведущего"' : ''}>${esc(p.title)}${p.gm ? ' ' + icon('u-hidden') : ''}</button></li>`
+                  `<li><button type="button" class="trf-p jr-p${p.id === jr.pid ? ' on' : ''}" data-jrp="${esc(p.id)}"${p.gm ? ' data-tip="Только для ведущего"' : ''}>${esc(p.title)}${p.gm ? ' ' + icon('u-hidden') : ''}</button></li>`
               )
               .join('')}</ul></details>`
         )
@@ -199,9 +199,11 @@ function read(pid) {
       X = Math.max(0, Math.min(innerWidth - Math.min(W, 120), g.x != null ? g.x : Math.round((innerWidth - W) / 2))),
       Y = Math.max(0, Math.min(innerHeight - 60, g.y != null ? g.y : 70));
     w.style.cssText = `left:${X}px;top:${Y}px;width:${W}px;height:${H}px;z-index:70`;
-    w.innerHTML = `<header class="qw-h"><button type="button" class="x" data-jrback title="Назад к прочитанному" aria-label="Назад">‹</button><button type="button" class="x" data-jrfwd title="Вперед" aria-label="Вперед">›</button><b class="qw-nm"></b><small class="muted jr-cat"></small><span class="sp"></span><button type="button" class="x jr-tg" data-jrlist="1" title="Список страниц" aria-label="Список страниц">${icon('u-compendium')}</button>${
-      TS.player ? '' : `<button type="button" class="x" data-trfgo="" title="Открыть в «Лоре»">${icon('u-lore')}</button>`
-    }<button type="button" class="x" data-trfx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="jr-g"><aside class="jr-l"><select data-jrb aria-label="Книга">${books()
+    w.innerHTML = `<header class="qw-h"><button type="button" class="x" data-jrback data-tip="Назад к прочитанному" aria-label="Назад">‹</button><button type="button" class="x" data-jrfwd data-tip="Вперед" aria-label="Вперед">›</button><b class="qw-nm"></b><small class="muted jr-cat"></small><span class="sp"></span><button type="button" class="x jr-tg" data-jrlist="1" data-tip="Список страниц" aria-label="Список страниц">${icon('u-compendium')}</button>${
+      TS.player
+        ? ''
+        : `<button type="button" class="x" data-trfgo="" data-tip="Открыть в «Лоре»" aria-label="Открыть в «Лоре»">${icon('u-lore')}</button>`
+    }<button type="button" class="x" data-trfx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="jr-g"><aside class="jr-l"><select data-jrb aria-label="Книга">${books()
       .map(b => `<option value="${esc(b.id)}"${b.id === st.book ? ' selected' : ''}>${esc(b.name)}</option>`)
       .join(
         ''

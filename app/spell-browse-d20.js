@@ -95,7 +95,7 @@ function open(o) {
       ${pf ? '' : `<label class="sb-l">Школа<select class="sb-sch"><option value="">Любая</option>${schools.map(x => `<option value="${esc(x)}">${esc(SCHOOLS[x] || x)}</option>`).join('')}</select></label>`}\
       <label class="sb-l">Время<select class="sb-tm"><option value="">Любое</option>${times.map(x => `<option value="${esc(x)}">${esc(ruT(E, pf, x))}</option>`).join('')}</select></label>\
       ${pf ? '' : '<label class="sb-l">Концентрация и ритуал<select class="sb-cr"><option value="">Любые</option><option value="c">Концентрация</option><option value="r">Ритуал</option><option value="n">Без концентрации</option></select></label>'}\
-      ${pf ? '' : `<label class="sb-l" title="Заклинания классов персонажа и кругов, которые у него уже есть">Доступность<select class="sb-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>`}\
+      ${pf ? '' : `<label class="sb-l">Доступность<select class="sb-av"><option value="mine"${st.av === 'mine' ? ' selected' : ''}>Доступные персонажу</option><option value=""${st.av === 'mine' ? '' : ' selected'}>Все заклинания</option></select></label>`}\
       <label class="sb-l">Известные<select class="sb-kn"><option value="">Все</option><option value="only">Только известные</option><option value="hide">Скрыть известные</option></select></label>\
       </div>\
       <p class="small muted sb-note"></p>\
@@ -161,12 +161,12 @@ function open(o) {
         html += `<li class="sb-h">${r.lv === 0 ? 'Заговоры' : pf ? 'Ранг ' + r.lv : r.lv + ' круг'}</li>`;
       }
       const fx = fxOf(E, pf, s);
-      html += `<li class="sb-row${k ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? s.ruName || '' : s.name)}</small>${s.conc ? ' <small class="muted" title="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" title="Ритуал">Р</small>' : ''}<br><small class="muted">${esc(
+      html += `<li class="sb-row${k ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? s.ruName || '' : s.name)}</small>${s.conc ? ' <small class="muted" data-tip="Концентрация" aria-label="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" data-tip="Ритуал" aria-label="Ритуал">Р</small>' : ''}<br><small class="muted">${esc(
         pf ? (s.trad || []).map(x => TRAD[x] || x).join(', ') || (s.focus ? 'фокус' : '—') : SCHOOLS[s.school] || s.school || '—'
       )} · время ${esc(ruT(E, pf, s.time))} · дистанция ${esc(ruR(E, pf, s.range))} · ${esc(ruD(E, pf, s.dur))}</small>${
         // описание: перевод книги (lib/tr) с кнопкой «Оригинал», без перевода — английский текст
         s.desc ? `<details class="sb-ds"><summary class="small muted">Описание</summary>${trDesc(s)}${trHigher(s)}</details>` : ''
-      }</div><span class="sb-chip lv" title="${pf ? 'Ранг' : 'Круг'}">${r.lv === 0 ? '0' : r.lv}</span><span class="sb-chip fx">${esc(fx || '—')}</span>${
+      }</div><span class="sb-chip lv" data-tip="${pf ? 'Ранг' : 'Круг'}">${r.lv === 0 ? '0' : r.lv}</span><span class="sb-chip fx">${esc(fx || '—')}</span>${
         k
           ? '<span class="sb-known">✓ известно</span>'
           : `<button type="button" class="btn ghost sm" data-sba="${esc(s.id)}">+ Добавить</button>`
@@ -205,7 +205,7 @@ function open(o) {
     if (!li) return draw();
     if (st.kn === 'hide') return li.remove();
     li.classList.add('kn');
-    a.outerHTML = '<span class="sb-known" title="Уже есть у персонажа">✓ известно</span>';
+    a.outerHTML = '<span class="sb-known">✓ известно</span>';
   };
   box.addEventListener('click', e => {
     const l = e.target.closest('[data-sbl]');

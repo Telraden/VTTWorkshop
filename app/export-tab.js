@@ -118,7 +118,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     <div class="colgrid">${SH_KEYS.map(([k, n]) => {
       const v = (c.colors || {})[k];
       return HTM`<label class="colf${v ? ' set' : ''}"><input type="color" data-col="${k}" value="${v || shVars(c.theme, c.colors)[k] || '#000000'}">\
-        <span>${n}</span>${v ? `<button type="button" class="x" data-colx="${k}" title="Как в теме">×</button>` : ''}</label>`;
+        <span>${n}</span>${v ? `<button type="button" class="x" data-colx="${k}" data-tip="Как в теме" aria-label="Как в теме">×</button>` : ''}</label>`;
     }).join('')}\
     </div>
     \

@@ -136,16 +136,16 @@ function listHtml(S, D, p) {
     `<li><button type="button" class="pw-r ${x.s.can ? 'can' : !x.s.learned ? 'new' : !x.s.tierOk ? 'hi' : 'lack'}${key(x) === W.sel ? ' on' : ''}" data-pwsel="${esc(key(x))}" aria-current="${
       key(x) === W.sel
     }">${art(x.it && x.it.icon, 'sm')}<span>${esc(x.r.name)}${C().outOf(x.r) > 1 ? ' ×' + C().outOf(x.r) : ''}</span>${
-      x.s.learned && x.s.n ? `<em title="Хватит материалов на столько раз">[${x.s.n}]</em>` : ''
+      x.s.learned && x.s.n ? `<em data-tip="Хватит материалов на столько раз">[${x.s.n}]</em>` : ''
     }<small>${x.s.learned ? esc(C().TIERS[x.r.tier][0]) : 'не изучен'}</small></button></li>`;
   const cnt = R => {
     const k = R.filter(x => x.s.learned).length;
     return W.learn ? `${k} из ${R.length}` : String(R.length);
   };
   const head = (fk, name, R, open, sub) =>
-    `<button type="button" class="pw-gh${sub ? ' pw-sh' : ''}" data-pwfold="${esc(fk)}" aria-expanded="${open}"><span>${esc(name)}</span><small title="${
+    `<button type="button" class="pw-gh${sub ? ' pw-sh' : ''}" data-pwfold="${esc(fk)}" aria-expanded="${open}"><span>${esc(name)}</span><small data-tip="${
       W.learn ? 'Изучено из всех' : 'Рецептов'
-    }">${cnt(R)}</small><b aria-hidden="true">${open ? '−' : '+'}</b></button>`;
+    }" aria-label="${W.learn ? 'Изучено из всех' : 'Рецептов'}">${cnt(R)}</small><b aria-hidden="true">${open ? '−' : '+'}</b></button>`;
   return T.map(([sec, subs], si) => {
     const all = subs.flatMap(([, R]) => R),
       fk = sec,
@@ -256,7 +256,7 @@ function ringHtml(S, D, r, it, s) {
     const h = K.have(D, nm),
       li = byName(S, nm),
       ok = h >= need;
-    return `<div class="pw-ing ${ok ? 'ok' : 'bad'}" role="listitem" style="left:${f(P[i][0])}%;top:${f(P[i][1])}%" title="${esc(nm)}: есть ${h}, нужно ${need}" aria-label="${esc(
+    return `<div class="pw-ing ${ok ? 'ok' : 'bad'}" role="listitem" style="left:${f(P[i][0])}%;top:${f(P[i][1])}%" data-tip="${esc(nm)}: есть ${h}, нужно ${need}" aria-label="${esc(
       nm
     )}: есть ${h} из ${need}${ok ? '' : ', не хватает'}">${art(li && li.icon, 'md')}<b>${h}/${need}</b><span>${esc(nm)}</span></div>`;
   }).join('');
@@ -397,8 +397,8 @@ function profHtml(S, D, p) {
   return `<div class="pw-cols"><div class="pw-left">
       <input type="search" class="pw-q" data-pwsearch="1" placeholder="Рецепт или ингредиент" aria-label="Найти рецепт или ингредиент" value="${esc(W.q)}">
       <div class="pw-flt" role="group" aria-label="Фильтры">
-        <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" title="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
-        <button type="button" class="cs-chip" data-pwf="mats" aria-pressed="${W.mats}" title="Своих материалов хватает хотя бы на раз">Есть материалы</button>
+        <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" data-tip="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
+        <button type="button" class="cs-chip" data-pwf="mats" aria-pressed="${W.mats}">Есть материалы</button>
         <button type="button" class="cs-chip" data-pwf="learn" aria-pressed="${W.learn}">Неизученные</button>
         <select data-pwtier="1" aria-label="Ступень рецепта"><option value="">Все ступени</option>${C()
           .TIERS.map((t, i) => (C().tierOff(i) ? '' : `<option value="${i}"${W.tier === String(i) ? ' selected' : ''}>${t[0]}</option>`))
@@ -442,20 +442,20 @@ function headHtml(bc, c) {
     G = G$.GURPS4;
   const nav =
     n > 1
-      ? `<nav class="wv-nav pw-nav" aria-label="Разделы окна"><button type="button" class="wv-arr prev" data-pwprof="${esc(pv.k)}" title="Предыдущий раздел: ${esc(
+      ? `<nav class="wv-nav pw-nav" aria-label="Разделы окна"><button type="button" class="wv-arr prev" data-pwprof="${esc(pv.k)}" data-tip="Предыдущий раздел: ${esc(
           pv.label
         )} (клавиша [)" aria-label="Предыдущий раздел: ${esc(pv.label)}">◀</button><button type="button" class="wv-nt" data-pwprof="${esc(pv.k)}" tabindex="-1" aria-hidden="true">${esc(
           pv.label
         )}</button><h2 class="wv-cur">${esc(T[k].label)}</h2><button type="button" class="wv-nt" data-pwprof="${esc(nx.k)}" tabindex="-1" aria-hidden="true">${esc(
           nx.label
-        )}</button><button type="button" class="wv-arr next" data-pwprof="${esc(nx.k)}" title="Следующий раздел: ${esc(nx.label)} (клавиша ])" aria-label="Следующий раздел: ${esc(
+        )}</button><button type="button" class="wv-arr next" data-pwprof="${esc(nx.k)}" data-tip="Следующий раздел: ${esc(nx.label)} (клавиша ])" aria-label="Следующий раздел: ${esc(
           nx.label
         )}">▶</button></nav>`
       : '';
   let top = '';
   try {
     if (G)
-      top = `<div class="wv-top pw-wtop"><span class="wv-tb" title="Деньги персонажа">${icon('u-coins')}<b>${esc(wvMoney(G, c.S, c.D))}</b></span>${wvLoad(G, c.S, c.D, G.calc(c.D))}</div>`;
+      top = `<div class="wv-top pw-wtop"><span class="wv-tb" data-tip="Деньги персонажа">${icon('u-coins')}<b>${esc(wvMoney(G, c.S, c.D))}</b></span>${wvLoad(G, c.S, c.D, G.calc(c.D))}</div>`;
   } catch (err) {
     console.error(err);
   }

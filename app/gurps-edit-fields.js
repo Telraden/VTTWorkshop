@@ -40,7 +40,7 @@ const tagsOf = v =>
     .map(x => x.trim())
     .filter(Boolean);
 const field = (path, label, val, type = 'text', hint = '') =>
-  `<label class="f"${hint ? ` title="${esc(hint)}"` : ''}>${esc(label)}<input data-gxx="${esc(path)}" data-gxt="${type}" ${type === 'num' ? 'type="number" step="any"' : ''} value="${esc(val == null ? '' : val)}"></label>`;
+  `<label class="f"${hint ? ` data-tip="${esc(hint)}"` : ''}>${esc(label)}<input data-gxx="${esc(path)}" data-gxt="${type}" ${type === 'num' ? 'type="number" step="any"' : ''} value="${esc(val == null ? '' : val)}"></label>`;
 const get = (w, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), w);
 function set(w, path, v) {
   const P = path.split('.'),
@@ -60,17 +60,17 @@ const drRows = w =>
       (r, i) =>
         `<div class="gx-dr"><span class="gx-drp">${PARTS.map(
           ([c, n]) =>
-            `<button type="button" class="gx-chip${(r.loc || []).includes(c) ? ' on' : ''}" data-gxdrloc="${i}|${c}" title="${n}">${n}</button>`
+            `<button type="button" class="gx-chip${(r.loc || []).includes(c) ? ' on' : ''}" data-gxdrloc="${i}|${c}" data-tip="${n}">${n}</button>`
         ).join(
           ''
-        )}</span><label class="f">СП<input type="number" data-gxdrn="${i}" value="${esc(r.n ?? 0)}"></label><label class="f">Вид<input data-gxdrs="${i}" value="${esc(r.spec || '')}" placeholder="любой"></label><button type="button" class="x" data-gxdrdel="${i}" title="Убрать строку">×</button></div>`
+        )}</span><label class="f">СП<input type="number" data-gxdrn="${i}" value="${esc(r.n ?? 0)}"></label><label class="f">Вид<input data-gxdrs="${i}" value="${esc(r.spec || '')}" placeholder="любой"></label><button type="button" class="x" data-gxdrdel="${i}" data-tip="Убрать строку" aria-label="Убрать строку">×</button></div>`
     )
     .join('');
 const weaponRows = w =>
   (w.weapons || [])
     .map(
       (r, i) =>
-        `<fieldset class="gx-wp"><legend>${esc(r.usage || 'Режим ' + (i + 1))} ${r.ranged ? '(дальний)' : '(ближний)'}<button type="button" class="x" data-gxwdel="${i}" title="Убрать режим">×</button></legend><div class="gx-row">${WFIELDS.filter(
+        `<fieldset class="gx-wp"><legend>${esc(r.usage || 'Режим ' + (i + 1))} ${r.ranged ? '(дальний)' : '(ближний)'}<button type="button" class="x" data-gxwdel="${i}" data-tip="Убрать режим" aria-label="Убрать режим">×</button></legend><div class="gx-row">${WFIELDS.filter(
           ([k]) => r.ranged || !['accuracy', 'range', 'rate_of_fire', 'shots', 'bulk', 'recoil'].includes(k)
         )
           .map(([k, n]) => field(`weapons.${i}.${k}`, n, r[k]))

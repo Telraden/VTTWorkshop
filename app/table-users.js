@@ -46,12 +46,12 @@ function html() {
   const R = rows();
   if (!R.length) return '';
   const fold = !!TS.ui.usersFold;
-  return HTM`<div class="tu-h"><b>В игре: ${R.length}</b><button type="button" class="x" data-tufold="1" title="${fold ? 'Развернуть' : 'Свернуть'}" aria-label="${fold ? 'Развернуть' : 'Свернуть'}">${fold ? '▴' : '▾'}</button></div>${
+  return HTM`<div class="tu-h"><b>В игре: ${R.length}</b><button type="button" class="x" data-tufold="1" data-tip="${fold ? 'Развернуть' : 'Свернуть'}">${fold ? '▴' : '▾'}</button></div>${
     fold
       ? ''
       : `<ul class="tu-l">${R.map(
           (r, i) =>
-            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" title="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(вы)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
+            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" data-tip="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(вы)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
         ).join('')}</ul>`
   }`;
 }
@@ -113,7 +113,7 @@ function menu(r, at) {
       <div class="f"><span>Цвет</span><div class="tu-cols">${((Net && Net.COLORS) || [])
         .map(
           ([c, n]) =>
-            `<button type="button" class="tu-col${c === r.color ? ' on' : ''}" data-tucol="${c}" style="background:${c}" title="${esc(n)}" aria-label="${esc(n)}"></button>`
+            `<button type="button" class="tu-col${c === r.color ? ' on' : ''}" data-tucol="${c}" style="background:${c}" data-tip="${esc(n)}" aria-label="${esc(n)}"></button>`
         )
         .join('')}</div></div>
       <div class="row gap wrap"><button type="button" class="btn sm" data-tusave="1">Сохранить</button><button type="button" class="btn ghost sm" data-tupick="1">Сменить персонажа</button></div>`;
@@ -124,7 +124,7 @@ function menu(r, at) {
       <div class="tu-perm">${((Net && Net.PERMS) || [])
         .map(
           ([k, n, t]) =>
-            `<label class="chk small" title="${esc(t)}"><input type="checkbox" data-tuperm="${k}"${P[k] !== false && (P[k] || k === 'sheet' || k === 'move') ? ' checked' : ''}><span>${esc(n)}</span></label>`
+            `<label class="chk small" data-tip="${esc(t)}"><input type="checkbox" data-tuperm="${k}"${P[k] !== false && (P[k] || k === 'sheet' || k === 'move') ? ' checked' : ''}><span>${esc(n)}</span></label>`
         )
         .join('')}</div>
       <div class="row gap wrap">${r.charId ? '<button type="button" class="btn ghost sm" data-tugo="1">Показать персонажа</button>' : ''}<button type="button" class="btn danger sm" data-tukick="1">Отключить</button></div>`;

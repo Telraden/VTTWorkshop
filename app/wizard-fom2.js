@@ -1,4 +1,4 @@
-import { HTM, askForm, esc, icoTag, icon, sign, toast } from './util.js';
+import { $, HTM, esc, icoTag, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
@@ -133,9 +133,9 @@ function wizard(root, sys, c, save, rerender) {
           s =>
             HTM`<tr class="${v[s.name] > cap(sys, d) ? 'bad' : ''}"><td>${s.icon ? icoTag(s.icon) : ''}${esc(s.name)}</td>\
               <td>${d.racePts[s.name] ? '+' + d.racePts[s.name] : ''}</td>
-      <td><span class="seg"><button type="button" title="Главный навык" data-role="main" \
+      <td><span class="seg"><button type="button" data-tip="Главный навык" data-role="main" \
               data-sk="${esc(s.name)}" class="${role(s.name) === 'main' ? 'on' : ''}">+${sys.budget.main.value}</button>\
-              <button type="button" title="Важный навык" data-role="imp" data-sk="${esc(s.name)}" class="${role(s.name) === 'imp' ? 'on' : ''}">+${sys.budget.important.value}\
+              <button type="button" data-tip="Важный навык" data-role="imp" data-sk="${esc(s.name)}" class="${role(s.name) === 'imp' ? 'on' : ''}">+${sys.budget.important.value}\
               </button>\
               </span></td><td><b>${sign(v[s.name])}</b></td></tr>`
         )
@@ -156,7 +156,7 @@ function wizard(root, sys, c, save, rerender) {
             HTM`<div class="stunt-row"><b>${esc(s.name)}</b>${
               s.source === 'race'
                 ? ' <span class="badge">народ</span>'
-                : ` <button type="button" class="x" data-delstunt="${esc(s.name)}" title="Убрать">×</button>`
+                : ` <button type="button" class="x" data-delstunt="${esc(s.name)}" data-tip="Убрать" aria-label="Убрать">×</button>`
             }\
               <div>${esc(s.text)}</div>\
               </div>`
@@ -189,7 +189,9 @@ function wizard(root, sys, c, save, rerender) {
         .join('')}\
       </details>
     \
-      <div class="row gap"><button class="btn ghost sm" type="button" id="nsAdd">${icon('plus')}Добавить свой трюк</button></div>${hint('stunts')}`;
+      <details class="pickbox">\
+      <summary>Свой трюк</summary><label class="f">Название<input id="nsName"></label><label class="f">Текст<textarea id="nsText" rows="3">\
+      </textarea></label><button class="btn" type="button" id="nsAdd">Добавить</button></details>${hint('stunts')}`;
   }
   if (step === 'gear') {
     const w = wealth(sys, d);
@@ -302,23 +304,11 @@ function wizard(root, sys, c, save, rerender) {
       return save(true);
     }
     if (b.id === 'nsAdd') {
-      // поля — в окне, на странице только кнопка (решение автора 14.12.2026)
-      askForm(
-        'Свой трюк',
-        [
-          { k: 'name', label: 'Название', req: true, maxlength: 80, reqMsg: 'Впиши название трюка.' },
-          { k: 'text', label: 'Текст', type: 'textarea', rows: 3, hint: 'Что трюк дает. Ctrl+Enter — добавить.' },
-        ],
-        {
-          check: v =>
-            d.stunts.some(x => x.name.toLowerCase() === v.name.toLowerCase()) ? { name: 'Трюк с таким названием уже есть.' } : {},
-        }
-      ).then(v => {
-        if (!v) return;
-        d.stunts.push({ name: v.name, text: v.text, source: 'custom' });
-        save(true);
-      });
-      return;
+      const n = $('#nsName').value.trim(),
+        t = $('#nsText').value.trim();
+      if (!n) return;
+      d.stunts.push({ name: n, text: t, source: 'custom' });
+      return save(true);
     }
   };
   root.onchange = e => {

@@ -2,7 +2,7 @@
 // Раздел появляется в блоке «Снаряжение» листа GURPS, только когда у персонажа есть профессия.
 // Рецепты — из avpp.json → crafts (у вещей сеттинга main: 1; прежде — из описаний «Профессия: …, ступень …. Ингредиенты: …») или свои на любой предмет.
 import { G$, reg } from './reg.js';
-import { HTM, askForm, esc, icon, uid, toast, clone, rollAny, crit3, cfail3, ok3 } from './util.js';
+import { HTM, esc, uid, toast, clone, rollAny, crit3, cfail3, ok3 } from './util.js';
 
 const TIERS = [
   ['Ученик', 1],
@@ -58,7 +58,7 @@ const lackTxt = L => `Не хватает денег: нужно ${coinTxt(L.nee
 const pctTxt = () => (pctOf() ? ` (${pctOf() > 0 ? 'наценка +' : 'скидка −'}${Math.abs(pctOf())}%)` : '');
 // поле процента рядом с «Материалы покупаю» (лист и окно профессий; data-атрибут у каждого свой)
 const pctHtml = attr =>
-  `<label class="f sm cf-pct" title="Плюс — наценка, минус — скидка. Меняет цену покупных материалов"><span>Наценка, %</span><input type="number" ${attr}="1" step="5" min="-100" max="1000" value="${pctOf()}"></label>`;
+  `<label class="f sm cf-pct"><span>Наценка, %</span><input type="number" ${attr}="1" step="5" min="-100" max="1000" value="${pctOf()}"></label>`;
 let ctx = null;
 
 // профессии сеттинга (и второстепенные), которые есть у персонажа
@@ -297,7 +297,8 @@ function html(S, D, c) {
   const P = profsOf(S, D);
   if (!P.length) return '';
   const R = (D.recipes || []).map(r => fresh(S, r)),
-    cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => rkey(x) === rkey(r)));
+    cat = catalog(S).filter(r => P.some(p => p.ru === r.prof) && !R.some(x => rkey(x) === rkey(r))),
+    mine = new Set(P.map(p => p.ru));
   const row = (r, i) => {
     const p = P.find(x => x.ru === r.prof),
       it = libItem(S, r),
@@ -312,10 +313,10 @@ function html(S, D, c) {
             })
             .join(', ') + (st.buy ? ` <span>— купить на ${coinTxt(buyOf(s))}${pctTxt()}</span>` : '')
         : `<span>материалы на ${coinTxt(buyOf(s))}${pctTxt()}</span>`;
-    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}${r.key !== undefined || r.vname ? ' · ' + esc(mlabel(S, r).toLowerCase()) : ''}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s, matsOf(S, r, s))}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ` disabled title="${tierOff(r.tier) ? 'Ступень Мастер пока недоступна' : 'Ступень профессии ниже ступени рецепта'}"`}>Сделать</button><button type="button" class="x" data-cfdel="${i}" title="Убрать рецепт">×</button></td></tr>`;
+    return HTM`<tr><td><b>${esc(r.name)}${outOf(r) > 1 ? ' ×' + outOf(r) : ''}</b><small class="muted"> ${esc(r.prof)} · ${tierName(r.tier)}${r.key !== undefined || r.vname ? ' · ' + esc(mlabel(S, r).toLowerCase()) : ''}</small></td><td class="small">${need}</td><td class="small">${timeTxt(s, matsOf(S, r, s))}</td><td><button type="button" class="btn sm" data-cfmake="${i}"${ok ? '' : ` disabled data-tip="${tierOff(r.tier) ? 'Ступень Мастер пока недоступна' : 'Ступень профессии ниже ступени рецепта'}"`}>Сделать</button><button type="button" class="x" data-cfdel="${i}" data-tip="Убрать рецепт" aria-label="Убрать рецепт">×</button></td></tr>`;
   };
   const items = ((S.lib || {}).equipment || []).filter(x => x.src === 'S');
-  return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло <button type="button" class="btn ghost sm cf-win" data-qol="profs" title="Окно профессий: рецепты по группам, поиск, фильтры и изготовление">${profIco(P[0].ru)}Окно профессий</button></summary>
+  return HTM`<details class="craft"${D.craftOpen === false ? '' : ' open'} data-cfsec="1"><summary>Ремесло <button type="button" class="btn ghost sm cf-win" data-qol="profs">${profIco(P[0].ru)}Окно профессий</button></summary>
     <p class="small muted">Вещь делают по рецепту. Нужны ступень профессии не ниже ступени рецепта, инструменты и материалы.</p>
     <p class="small ${P.some(p => toolsOf(S, p.en).length && !toolsOf(S, p.en).some(n => have(D, n) > 0)) ? 'bad' : 'muted'}">${P.filter(
       p => toolsOf(S, p.en).length
@@ -326,7 +327,7 @@ function html(S, D, c) {
       )
       .join('; ')}</p>
     <div class="cf-profs">${P.map(p => `<span class="cf-p">${profIco(p.ru)}<b>${esc(p.ru)}</b> ${tierName(p.tier)} · ${p.lvl}</span>`).join('')}</div>
-    <div class="row gap cf-opts"><label class="f sm" title="Качество есть только у оружия, доспехов и щитов; у зелий и материалов оно не выбирается">Качество<select data-cfq="1">${QUAL.map(
+    <div class="row gap cf-opts"><label class="f sm">Качество<select data-cfq="1">${QUAL.map(
       ([k, n, m]) => `<option value="${k}"${st.q === k ? ' selected' : ''}>${n}${m ? ' (' + m + ')' : ''}</option>`
     ).join('')}</select></label><label class="f sm">Инструменты<select data-cft="1">${TOOLS.map(
       ([k, n, m]) => `<option value="${k}"${st.tools === k ? ' selected' : ''}>${n}${m ? ' (' + (m > 0 ? '+' : '') + m + ')' : ''}</option>`
@@ -335,7 +336,14 @@ function html(S, D, c) {
     )}</select></label><label class="chk small"><input type="checkbox" data-cfbuy="1"${st.buy ? ' checked' : ''}><span>Материалы покупаю</span></label>${pctHtml('data-cfpct')}</div>
     ${R.length ? `<table class="cf-list"><tbody>${R.map(row).join('')}</tbody></table>` : '<p class="small muted">Рецептов пока нет.</p>'}
     <div class="row gap cf-add">${addHtml(S, cat)}</div>
-    ${items.length ? `<div class="row gap cf-own"><button type="button" class="btn ghost sm" data-cfown="1">${icon('plus')}Добавить свой рецепт</button></div>` : ''}
+    <details class="cf-own"><summary>Свой рецепт</summary><div class="row gap">
+      <select data-cfoi="1">${items.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
+      <select data-cfop="1">${[...mine].map(n => `<option>${esc(n)}</option>`).join('')}</select>
+      <select data-cfot="1">${TIERS.slice(0, 4)
+        .map(([n], i) => `<option value="${i}">${n}</option>`)
+        .join('')}</select>
+      <button type="button" class="btn ghost sm" data-cfown="1">Добавить</button></div>
+      <p class="small muted">Материалы для своего рецепта — на половину цены вещи.</p></details>
   </details>`;
 }
 
@@ -504,22 +512,12 @@ async function onClick(b) {
     if (!r) return true;
     D.recipes = [...(D.recipes || []), { id: uid(), ...clone(r) }];
   } else if (b.dataset.cfown !== undefined) {
-    // поля — в окне, в листе только кнопка (решение автора 14.12.2026)
-    const L = ((S.lib || {}).equipment || []).filter(x => x.src === 'S'),
-      v = await askForm(
-        'Свой рецепт',
-        [
-          { k: 'item', label: 'Вещь', type: 'select', value: L[0] && L[0].id, opts: L.map(x => [x.id, x.name]) },
-          { k: 'prof', label: 'Профессия', type: 'select', opts: profsOf(S, D).map(p => [p.ru, p.ru]) },
-          { k: 'tier', label: 'Ступень рецепта', type: 'select', value: 0, opts: TIERS.slice(0, 4).map(([n], i) => [i, n]) },
-        ],
-        { intro: 'Материалы для своего рецепта стоят половину цены вещи.' }
-      ),
-      it = v && L.find(x => x.id === v.item);
+    const v = s => (document.querySelector(s) || {}).value,
+      it = ((S.lib || {}).equipment || []).find(x => x.id === v('[data-cfoi]'));
     if (!it) return true;
     D.recipes = [
       ...(D.recipes || []),
-      { id: uid(), item: it.id, name: it.name, prof: v.prof, tier: Number(v.tier) || 0, ings: [], own: true },
+      { id: uid(), item: it.id, name: it.name, prof: v('[data-cfop]'), tier: Number(v('[data-cfot]')) || 0, ings: [], own: true },
     ];
   } else if (b.dataset.cfdel !== undefined) D.recipes.splice(Number(b.dataset.cfdel), 1);
   else if (b.dataset.cfmake !== undefined) await make(S, D, Number(b.dataset.cfmake));

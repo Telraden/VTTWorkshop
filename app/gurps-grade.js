@@ -231,12 +231,12 @@ const GR = {
   miss(S, it) {
     if (it.fixQ && SEL.q !== it.fixQ) {
       const Q = tables(S).quality.find(x => x.id === it.fixQ);
-      return `<small class="gr-tag gr-no" title="Качество этого предмета не выбирается: оно всегда такое">всегда ${esc(((Q && Q.name) || '').toLowerCase())}</small>`;
+      return `<small class="gr-tag gr-no">всегда ${esc(((Q && Q.name) || '').toLowerCase())}</small>`;
     }
     if (!SEL.m) return '';
     if (it.fixM && setting(S) && SEL.m !== it.fixM) {
       const M0 = tables(S).materials.find(x => x.id === it.fixM);
-      return `<small class="gr-tag gr-no" title="Металл этого предмета не выбирается: он уже учтен в цене и свойствах">всегда ${esc(((M0 && M0.name) || '').toLowerCase())}</small>`;
+      return `<small class="gr-tag gr-no">всегда ${esc(((M0 && M0.name) || '').toLowerCase())}</small>`;
     }
     const f = effect(S, it);
     if (f.m) return '';
@@ -247,7 +247,7 @@ const GR = {
         ? 'только для металлического оружия'
         : 'только для металлического оружия, доспехов и щитов'
       : 'только для оружия ближнего боя';
-    return ` <small class="gr-tag gr-no" title="Материал меняет цену и свойства ${esc(why)} — у этого предмета цена обычная">${esc(M.name.toLowerCase())} не подходит</small>`;
+    return ` <small class="gr-tag gr-no" data-tip="Материал меняет цену и свойства ${esc(why)} — у этого предмета цена обычная">${esc(M.name.toLowerCase())} не подходит</small>`;
   },
   tag(S, it) {
     const l = GR.label(S, it);
@@ -290,11 +290,11 @@ const GR = {
   // панель выбора над списком лавки
   bar(S) {
     const T = tables(S);
-    return HTM`<div class="gr-bar" title="${esc(T.src || '')}"><span class="gr-l">Качество</span><span class="gr-q">${T.quality
+    return HTM`<div class="gr-bar" data-tip="${esc(T.src || '')}"><span class="gr-l">Качество</span><span class="gr-q">${T.quality
       .filter(x => !x.nosale)
       .map(
         x =>
-          `<button type="button" class="gr-c${SEL.q === x.id ? ' on' : ''}" data-grq="${x.id}" ${x.color ? ` style="--gr:${x.color}"` : ''} title="${esc(
+          `<button type="button" class="gr-c${SEL.q === x.id ? ' on' : ''}" data-grq="${x.id}" ${x.color ? ` style="--gr:${x.color}"` : ''} data-tip="${esc(
             (x.full || x.name) + (x.for ? ' — ' + x.for : '') + (x.mult ? ' · цена ×' + String(x.mult).replace('.', ',') : '')
           )}">${esc(x.name)}</button>`
       )

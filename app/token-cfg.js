@@ -60,7 +60,7 @@ function makeTokCfg(T) {
           .join('')}</div>`
       : '<p class="small muted">Полосок пока нет: у статиста задай хиты или полоски ниже.</p>';
     return HTM`<h4>Полоски на токене</h4>${list}\
-      <label class="f" title="Чьи экраны показывают «сейчас/всего» в полосках; полоса видна всем">Числа на полосках видят<select data-tknums="1">${NUMS.map(
+      <label class="f">Числа на полосках видят<select data-tknums="1">${NUMS.map(
         ([k, n]) => `<option value="${k}"${(t.barNums || '') === k ? ' selected' : ''}>${n}</option>`
       ).join('')}</select></label>${
         P.hp || P.bars ? `<h4>Хиты и полоски статиста</h4><div class="grid2 small">${P.hp}</div>${P.bars}` : ''
@@ -209,7 +209,7 @@ function makeTokCfg(T) {
       el.style.left = Math.max(8, Math.min(innerWidth - w - 8, M.x ?? innerWidth - w - 380)) + 'px';
       el.style.top = Math.max(8, Math.min(innerHeight - h - 8, M.y ?? 90)) + 'px';
       el.innerHTML = HTM`<header class="tkc-h">${icon('u-settings')}<b><span class="muted">Настройки токена:</span> <span class="tkc-nm"></span></b><span class="sp"></span>\
-        <button type="button" class="x" data-tkcx="1" title="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
+        <button type="button" class="x" data-tkcx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <div class="tkc-tabs" role="tablist" aria-label="Разделы настроек токена">${TABS.map(([k, n]) => `<button type="button" role="tab" class="tkc-tab" data-tkctab="${k}">${n}</button>`).join('')}</div>\
         <div class="tkc-b"></div><footer class="tkc-f row gap"></footer>`;
       document.body.appendChild(el);

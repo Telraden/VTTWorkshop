@@ -75,7 +75,7 @@ function tabs(c) {
 function pools(c) {
   const { D } = c,
     K = G().calc(D),
-    fp = `<span class="sb-res" title="Единицы усталости"><small>ЕУ</small> <b>${K.fpCur != null ? K.fpCur : K.fp}</b>/${K.fp}</span>`,
+    fp = `<span class="sb-res" data-tip="Единицы усталости"><small>ЕУ</small> <b>${K.fpCur != null ? K.fpCur : K.fp}</b>/${K.fp}</span>`,
     rs = (D.res || [])
       .filter(r => r.rsv)
       .map(
@@ -125,7 +125,7 @@ function cell(c, x) {
     sc.k
   )}" aria-pressed="${st.sel === x.ix}"><span class="bf-ic">${G().iconOf(S, 'p', s)}</span><span class="bf-tx"><b data-tip="${esc(descText(S, s))}">${esc(ruOf(S, s))}</b><small>${esc(
     sub
-  )}</small></span><em class="bf-lv" title="${lv == null ? 'Не выучено: нет нужного уровня или требований' : 'Бросок сотворения'}">${lv == null ? '—' : lv}</em></button>`;
+  )}</small></span><em class="bf-lv" data-tip="${lv == null ? 'Не выучено: нет нужного уровня или требований' : 'Бросок сотворения'}">${lv == null ? '—' : lv}</em></button>`;
 }
 // карточка выбранного заклинания: свойства, кнопки сотворения (общий код листа) и описание с текстом книги
 function card(c) {

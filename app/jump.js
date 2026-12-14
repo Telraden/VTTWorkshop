@@ -108,7 +108,7 @@ function paint(q) {
     hits
       .map(
         (x, i) =>
-          HTM`<li><button type="button" class="${i === cur ? 'on' : ''}" data-jp="${i}"${x.drag ? ` draggable="true" title="Перетащи на стол, чтобы поставить токен"` : ''}><b>${esc(x.name)}</b>\
+          HTM`<li><button type="button" class="${i === cur ? 'on' : ''}" data-jp="${i}"${x.drag ? ` draggable="true" data-tip="Перетащи на стол, чтобы поставить токен"` : ''}><b>${esc(x.name)}</b>\
             <small>${esc(x.kind)}${x.sub ? ' · ' + esc(x.sub) : ''}</small>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button></li>`
       )
       .join('') || '<li class="muted">Ничего не нашлось.</li>';

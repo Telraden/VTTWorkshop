@@ -310,7 +310,7 @@ function makeMulti(T) {
     return HTM`<h3>Выбрано: ${G.length}</h3><p class="small muted">${G.map(t => esc(t.name || 'Токен')).join(', ')}</p>${layRow('')}\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tgm="hide">Скрыть от игроков</button>\
       <button type="button" class="btn ghost sm" data-tgm="show">Показать игрокам</button></div>\
-      <div class="row gap tb-gm"><input type="number" min="1" value="${esc(String(TS.gmN || 1))}" data-tgmn="1" title="Сколько" aria-label="Сколько хитов">\
+      <div class="row gap tb-gm"><input type="number" min="1" value="${esc(String(TS.gmN || 1))}" data-tgmn="1" data-tip="Сколько" aria-label="Сколько хитов">\
       <button type="button" class="btn ghost sm" data-tgm="dmg">Урон всем</button><button type="button" class="btn ghost sm" data-tgm="heal">Лечение всем</button></div>\
       <div class="row gap tb-gm"><select data-tgmc="1" aria-label="Состояние">${L.map(
         c => `<option value="${esc(c.id)}"${TS.gmC === c.id ? ' selected' : ''}>${esc(c.name)}</option>`

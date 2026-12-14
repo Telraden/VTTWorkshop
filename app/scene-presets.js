@@ -201,7 +201,7 @@ function html() {
         `<button type="button" class="btn ghost sm" data-qol="spApply" data-id="${esc(p.id)}">Применить</button>` +
         (p.id.startsWith('b-')
           ? ''
-          : `<button type="button" class="x" data-qol="spDel" data-id="${esc(p.id)}" title="Удалить заготовку" aria-label="Удалить заготовку">×</button>`) +
+          : `<button type="button" class="x" data-qol="spDel" data-id="${esc(p.id)}" data-tip="Удалить заготовку" aria-label="Удалить заготовку">×</button>`) +
         '</li>'
     ).join('')}</ul>` +
     `<button type="button" class="btn sm" data-qol="spSave">${icon('plus')}Сохранить текущие как заготовку</button>` +
