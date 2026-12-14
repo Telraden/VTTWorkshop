@@ -495,7 +495,7 @@ const secBtn = (k, n, ic, on, cls, hm) => {
 };
 const KEYS = `<div class="mnu-keys" aria-hidden="true"><span><kbd>Tab</kbd>Меню</span><span><kbd>←</kbd><kbd>→</kbd>Разделы</span><span><kbd>[</kbd><kbd>]</kbd>Подразделы</span><span><kbd>Enter</kbd>Открыть</span><span><kbd>Esc</kbd>Назад</span></div>`;
 // ---------- меню поверх экрана ----------
-const M = { el: null, sec: 'roster', sub: '', back: null, inert: [] };
+const M = { el: null, sec: 'roster', sub: '', back: null, inert: [], main: null, key: false };
 const isOpen = () => !!(M.el && M.el.isConnected);
 function draw(focus) {
   if (!isOpen()) return;
@@ -575,7 +575,21 @@ async function runSub(sec, k) {
     console.error(e);
     toast('Не получилось открыть: ' + (e && e.message ? e.message : e), 'bad');
   }
+  toMain();
 }
+// после выбора подраздела фокус — на главной области экрана (если подраздел сам не поставил фокус, например в открытое окно).
+// Выбран с клавиатуры — следующий Tab идет по кнопкам экрана, а не открывает меню снова; щелчок мышью снимает эту отметку,
+// дальше Tab открывает меню, как задумано
+function toMain() {
+  const a = document.activeElement;
+  if (a && a !== document.body) return;
+  const v = document.getElementById('view');
+  if (!v) return;
+  v.focus({ preventScroll: true });
+  M.main = M.key && document.activeElement === v ? v : null;
+}
+addEventListener('pointerdown', () => ((M.main = null), (M.key = false)), true);
+addEventListener('keydown', e => (e.key === 'Enter' || e.key === ' ' ? (M.key = true) : null), true);
 const stepSec = d => {
   const L = SECS.map(x => x[0]).filter(k => !secOff(k));
   let i = L.indexOf(M.sec);
@@ -599,6 +613,8 @@ function tabBlocked() {
   if (editable(a)) return true;
   if (document.querySelector('[aria-modal="true"], .mdl, .modal, #jump, #findBar, dialog[open]')) return true;
   if (a && a.closest && a.closest('[role="dialog"], .qwin, .bf-win, .tb-side, .h-menu, [role="menu"]')) return true;
+  // фокус поставлен на экран после выбора подраздела: Tab — к первой кнопке экрана
+  if (a && a === M.main) return true;
   // обход кнопок с клавиатуры (видимый фокус): Tab идет к следующей кнопке, как обычно
   try {
     if (a && a !== document.body && a.matches(':focus-visible')) return true;
@@ -615,7 +631,9 @@ addEventListener(
       const a = document.activeElement,
         k = e.key;
       let used = true;
-      if ((k === 'Tab' && !mod && !e.shiftKey) || k === 'Escape') close();
+      // кнопки заголовка («?», «Настройки», «Закрыть») и сводки: Tab ходит по ним как обычно (попасть к ним — Shift+Tab)
+      if (k === 'Tab' && !mod && a && a.closest && a.closest('.mnu-head, .mnu-top')) used = false;
+      else if ((k === 'Tab' && !mod && !e.shiftKey) || k === 'Escape') close();
       else if (k === 'ArrowLeft' && !mod) stepSec(-1);
       else if (k === 'ArrowRight' && !mod) stepSec(1);
       else if ((e.code === 'BracketLeft' || k === 'ArrowUp') && !mod) stepSub(-1);
