@@ -385,6 +385,8 @@ const GURPS4 = (() => {
     if (d.skMig !== 1 && GURPS4.fixClassSkills && sysCap(GURPS4._S, 'classes')) GURPS4.fixClassSkills(GURPS4._S, d);
     if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
     if (d.coinMig !== 1 && sysCap(GURPS4._S, 'coins')) GURPS4.migrateCoins(GURPS4._S, d);
+    // разовая поправка веса вещей АвПП, у которых в данных был вес 0 (решение автора 14.12.2026): только нетронутый вес
+    if (d.wtMig !== 1 && sysCap(GURPS4._S, 'classes')) GURPS4.migrateWeights(d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -1292,6 +1294,20 @@ GURPS4.renameList = (S, L) => {
     const nm = GURPS4.renamed(S, it);
     if (nm) {
       it.name = nm;
+      n++;
+    }
+  }
+  return n;
+};
+// вес вещей, исправленный в данных АвПП: английское название → [прежние значения, новое]. Вес, который правили вручную, остается
+const WT_FIX = { Hearthstone: [['', '0', '0 kg'], '0.5 kg'] };
+GURPS4.migrateWeights = d => {
+  d.wtMig = 1;
+  let n = 0;
+  for (const it of d.equip || []) {
+    const f = it && !it.gcs && WT_FIX[it.en];
+    if (f && f[0].includes(it.weight == null ? '' : String(it.weight).trim())) {
+      it.weight = f[1];
       n++;
     }
   }
