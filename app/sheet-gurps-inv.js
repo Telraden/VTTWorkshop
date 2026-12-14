@@ -5,8 +5,8 @@ import { gearOf, MATS, PARTS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
-// в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher'),
-// по умолчанию обычный. Новых данных у предметов нет: надеть и снять — прежние поля worn, equipped, stored и inside
+// в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher')
+// во вкладке «Макет» («Вид листа»: «Старый / Новый», GSheet.setView), по умолчанию старый. Новых данных у предметов нет: надеть и снять — прежние поля worn, equipped, stored и inside
 // (броня — общим Wear.wear из gurps-wear.js, как кукла брони).
 // VTT Workshop © Sardor Isakhodjaev
 
@@ -532,16 +532,7 @@ function makeGInv(X) {
       wvMoney(G, S, D)
     )}</b></button>${wvLoad(G, S, D, c)}<span class="wv-tb" title="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
       P.start + P.earned
-    }</small></span><span class="sp"></span>${switchHtml(true)}</div>${
-      moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''
-    }`;
-  }
-  // переключатель вида: в шапке листа (data-fw — нажатие отдается листу) и в верхней строке вида
-  function switchHtml(inner) {
-    const w = on();
-    return `<span class="wv-sw" role="group" aria-label="Вид листа"><button type="button"${inner ? '' : ' data-fw="1"'} data-wview="" aria-pressed="${!w}" class="${w ? '' : 'on'}" title="Обычный лист с вкладками">Обычный</button><button type="button"${
-      inner ? '' : ' data-fw="1"'
-    } data-wview="witcher" data-ptab="${INV}" aria-pressed="${w}" class="${w ? 'on' : ''}" title="Инвентарь: манекен, слоты и сетка вещей">Инвентарь</button></span>`;
+    }</small></span></div>${moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''}`;
   }
   // листание разделов: «◀ прежний · текущий · следующий ▶», точки — все разделы
   function navHtml(pages, cur, extra) {
@@ -554,11 +545,11 @@ function makeGInv(X) {
       next = pages[(k + 1) % n];
     return HTM`<nav class="wv-nav" aria-label="Разделы листа"><button type="button" class="wv-arr prev" data-ptab="${prev.id}" title="Предыдущий раздел: ${esc(
       prev.title
-    )} (клавиша [)" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
+    )} (клавиши ← или [)" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
       prev.title
     )}</button><h2 class="wv-cur">${esc(pages[k].title)}</h2><button type="button" class="wv-nt" data-ptab="${next.id}" tabindex="-1" aria-hidden="true">${esc(
       next.title
-    )}</button><button type="button" class="wv-arr next" data-ptab="${next.id}" title="Следующий раздел: ${esc(next.title)} (клавиша ])" aria-label="Следующий раздел: ${esc(
+    )}</button><button type="button" class="wv-arr next" data-ptab="${next.id}" title="Следующий раздел: ${esc(next.title)} (клавиши → или ])" aria-label="Следующий раздел: ${esc(
       next.title
     )}">▶</button><div class="wv-dots" role="tablist" aria-label="Все разделы">${pages
       .map(
@@ -852,37 +843,6 @@ function makeGInv(X) {
       const x = document.querySelector('.wv-page ' + sel0);
       if (x) x.focus({ preventScroll: true });
     }, 30);
-  // переключатель вида в шапке листа (app.js → GSheet.ptsHead); выбор вида ловится до обработчика листа
-  function headSwitch(el) {
-    if (!el || el.querySelector('.wv-sw')) return;
-    el.insertAdjacentHTML('beforeend', switchHtml(false));
-  }
-  function hook(root) {
-    if (root._wvHook) return;
-    root._wvHook = true;
-    root.addEventListener(
-      'click',
-      e => {
-        const b = e.target.closest && e.target.closest('[data-wview]');
-        if (!b || !X.C) return;
-        const v = b.dataset.wview || '';
-        if ((X.C.view || '') === v) return;
-        if (v) X.C.view = v;
-        else delete X.C.view;
-        popK = '';
-        // в обычный вид — на прежнюю вкладку листа (вкладки «Инвентарь» там нет)
-        if (!v) {
-          if (X.C.lastTab === INV) delete X.C.lastTab;
-          toast('Вид листа: обычный');
-          X.save(true);
-          return;
-        }
-        toast('Вид листа: инвентарь');
-        // data-ptab="__inv" дальше обработает лист: вкладка и сохранение
-      },
-      true
-    );
-  }
   // Esc закрывает окно слота; [ и ] листают разделы (раскладка не важна — по коду клавиши)
   escLayer(
     () => document.querySelector('.wv-page .wv-pop'),
@@ -895,22 +855,36 @@ function makeGInv(X) {
   );
   if (typeof document !== 'undefined')
     document.addEventListener('keydown', e => {
-      if (e.code !== 'BracketLeft' && e.code !== 'BracketRight') return;
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      // [ и ], а также стрелки ← → (решение автора 14.12.2026) — там, где стрелки не нужны самому элементу
+      const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      if (e.code !== 'BracketLeft' && e.code !== 'BracketRight' && !arrow) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || (arrow && (e.shiftKey || e.defaultPrevented))) return;
       const a = document.activeElement;
       if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
       if (document.querySelector('.mdl:not([hidden]) , dialog[open]')) return;
+      if (
+        arrow &&
+        ((a &&
+          a.closest &&
+          a.closest(
+            '[role="tablist"], [role="listbox"], [role="menu"], [role="menubar"], [role="grid"], [role="slider"], [role="radiogroup"], .wv-cell, .mnu-bsecs, .mnu-bsubs, .mnu-bmore, .h-menu'
+          )) ||
+          (G$.MainMenu && G$.MainMenu.isOpen()) ||
+          document.querySelector('.mnu-bmenu:not([hidden]), .h-menu:not([hidden]), .pop:not([hidden]), [role="menu"]:not([hidden])'))
+      )
+        return;
+      const left = e.code === 'BracketLeft' || e.key === 'ArrowLeft';
       // в плавающем окне (книга профессий и др.) — у окна свои [ и ]
       if (a && a.closest && a.closest('.qwin')) return;
-      const b = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${e.code === 'BracketLeft' ? 'prev' : 'next'}`);
+      const b = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${left ? 'prev' : 'next'}`);
       if (!b) return;
       e.preventDefault();
       b.click();
       setTimeout(() => {
-        const n = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${e.code === 'BracketLeft' ? 'prev' : 'next'}`);
+        const n = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${left ? 'prev' : 'next'}`);
         if (n) n.focus({ preventScroll: true });
       }, 30);
     });
-  return { on, render, headSwitch, hook, INV, SLOTS, kit };
+  return { on, render, INV, SLOTS, kit };
 }
 export { makeGInv, INV as WV_INV, wvMoney, wvLoad, locRu };

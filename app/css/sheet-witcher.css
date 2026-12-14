@@ -187,36 +187,6 @@ button.wv-tb:hover {
   border: 1px solid var(--wv-line);
   border-radius: 8px;
 }
-.wv-sw {
-  display: inline-flex;
-  border: 1px solid var(--wv-gold-dim);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.wv-sw button {
-  background: transparent;
-  color: var(--mu, var(--wv-text-2));
-  border: 0;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.85rem;
-  cursor: pointer;
-  min-height: 30px;
-}
-.wv-sw button.on {
-  background: var(--wv-gold);
-  color: var(--wv-bg);
-  font-weight: 600;
-}
-/* в шапке листа (тема приложения) — свои цвета шапки */
-.shead .wv-sw {
-  border-color: var(--ln2);
-  margin-left: 0.4rem;
-}
-.shead .wv-sw button.on {
-  background: var(--ac);
-  color: var(--on-ac);
-}
-
 /* три колонки: вещи · персонаж · подсказка и числа */
 .wv-main {
   display: grid;

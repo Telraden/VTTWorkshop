@@ -1,5 +1,5 @@
 // Вид листа «Инвентарь» в духе «Ведьмака 3» (sheet-gurps-inv.js, решение автора 13.12.2026), GURPS и АвПП:
-// переключатель в шапке и выбор у персонажа (C.view), манекен по расе и полу и свой арт в полный рост, слоты (щелчок и
+// выбор во вкладке «Макет» («Старый / Новый», C.view), манекен по расе и полу и свой арт в полный рост, слоты (щелчок и
 // перетаскивание пишут прежние поля worn, equipped, inside), фильтры сетки, подсказка предмета, ЕЖ вводом, клавиатура,
 // листание разделов и темные остальные вкладки, обычный вид без изменений. Снимки — notes/witcher-shots/.
 // Запуск (нужен сервер на 8765): node tools/tests/wv1.js
@@ -79,11 +79,24 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.waitForTimeout(900);
   };
   const load = () => p.evaluate(i => api.charLoad(i), id);
+  // вид листа «Старый / Новый» — только во вкладке «Макет» над «Готовыми макетами» (решения автора 14.12.2026)
+  const lookView = async v => {
+    await p.click('#topAct [data-tab="layout"], [data-tab="layout"]');
+    await p.waitForTimeout(700);
+    const names = await p.$$eval('[data-tview]', b => b.map(x => x.textContent.trim()).join(' / '));
+    ok('«Вид листа»: «Старый / Новый»', names === 'Старый / Новый', names);
+    await p.click(`[data-tview="${v}"]`);
+    await p.waitForTimeout(300);
+    ok('«Макет»: выбран вид «' + (v ? 'Новый' : 'Старый') + '»', (await p.getAttribute(`[data-tview="${v}"]`, 'aria-pressed')) === 'true');
+    await p.click('#topAct [data-tab="sheet"], [data-tab="sheet"]');
+    await p.waitForTimeout(800);
+  };
   await open();
   ok('обычный вид по умолчанию: вкладки листа, без .wv', (await p.$('.sheet nav.stabs')) && !(await p.$('.sheet.wv')));
-  ok('переключатель вида в шапке листа', await p.$('.shead .wv-sw [data-wview="witcher"]'));
-  await p.click('.shead .wv-sw [data-wview="witcher"]');
-  await p.waitForTimeout(700);
+  // вид листа выбирается только в «Оформлении листа» (решение автора 14.12.2026, аудит 5): на листе переключателя нет
+  ok('на листе нет переключателя вида', !(await p.$('.wv-sw, [data-wview]')));
+  await lookView('witcher');
+  ok('на листе «Инвентарь» тоже нет переключателя вида', !(await p.$('.wv-sw, [data-wview]')));
   ok('вид «Инвентарь»: страница с сеткой, манекеном и подсказкой', await p.$('.sheet.wv.wv-page .wv-inv .wv-grid'));
   ok('выбор вида хранится у персонажа (C.view)', (await load()).view === 'witcher');
   const pic = await p.$eval('.wv-pic', x => x.getAttribute('src'));
@@ -304,8 +317,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(400);
 
   // назад в обычный вид
-  await p.click('.shead .wv-sw [data-wview=""]');
-  await p.waitForTimeout(700);
+  await lookView('');
   ok('обычный вид: прежние вкладки, без .wv', (await p.$('.sheet nav.stabs')) && !(await p.$('.sheet.wv')));
   c = await load();
   ok('выбор «Обычный» снят у персонажа', !c.view && c.lastTab !== '__inv');

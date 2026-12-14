@@ -14,6 +14,7 @@ import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, toast, uiIcon } from './util.js';
 import { gurpsy, sysCap } from './sys-ui.js';
 import { Qol } from './qol.js';
+import { Chars } from './data-io.js';
 
 // разделы: ключ, название, значок
 const SECS = [
@@ -118,11 +119,14 @@ function subsOf(sec) {
       g && {
         k: 'inv',
         n: 'Инвентарь',
-        d: `Манекен со слотами, сетка вещей, вес и деньги: лист «${nm}» в виде «Инвентарь».`,
+        d: `Манекен со слотами, сетка вещей, вес и деньги: лист «${nm}» в новом виде.`,
+        // вид листа меняется без переключателя на листе (он только в «Макете»)
         run: async () => {
-          await charTab(c, 'sheet');
-          const b = await waitEl('[data-wview="witcher"]');
-          if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+          if (c.view !== 'witcher' && G$.GSheet) {
+            G$.GSheet.setView(c, 'witcher');
+            await Chars.save(c);
+          }
+          await go('char', { charId: c.id, tab: 'sheet' });
         },
       },
       g && {

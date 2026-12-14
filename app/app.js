@@ -52,7 +52,7 @@ import './jump.js';
 import './keys.js';
 import { Tabs } from './tabs.js';
 import { Chars } from './data-io.js';
-import { SysUi } from './sys-ui.js';
+import { SysUi, gurpsy } from './sys-ui.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -1196,6 +1196,17 @@ function layoutTab(root, c, S, persist, v) {
         persist();
       }),
       extraProps: it => factsEditor(c, it),
+      // вид листа GURPS и АвПП «Старый / Новый» — в «Готовых макетах» (решение автора 14.12.2026): переключает лист целиком
+      view:
+        kind === 'screen' && gurpsy(c.system) && G$.GSheet
+          ? {
+              get: () => (c.view === 'witcher' ? 'witcher' : ''),
+              set: w => {
+                G$.GSheet.setView(c, w);
+                persist();
+              },
+            }
+          : null,
     }
   );
   bindFacts(root, c, () => {

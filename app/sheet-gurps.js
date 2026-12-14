@@ -496,8 +496,6 @@ const GSheet = (() => {
     });
     el.classList.add('sh-haspts');
     el.append(w);
-    // переключатель вида листа: обычный или «Инвентарь» (sheet-gurps-inv.js)
-    WInv.headSwitch(el);
   }
   // Esc сворачивает раскладку очков — только если ни одно окно Esc не взяло и фокус не в поле листа (там Esc — отмена ввода)
   escLayer(
@@ -1343,7 +1341,6 @@ const GSheet = (() => {
       curFor = c.id;
     }
     onScreen = true;
-    WInv.hook(root);
     try {
       // вид «Инвентарь» (C.view = 'witcher'): своя вкладка и листание разделов; в режиме правки — обычный лист
       curTab = WInv.on() && !ED() ? WInv.render(root, t, ctx(), curTab, Tpl) : Tpl.render(root, t, ctx(), { tab: curTab });
@@ -1980,7 +1977,20 @@ const GSheet = (() => {
   // макет, который рисуется сейчас вне экрана листа (печать, файл): «Атрибуты» и «Вторичные» сводятся в один блок по нему,
   // а не по экранному (печать с отдельным блоком «Атрибуты» печатала атрибуты дважды)
   const forTpl = t => (tplNow = t || null);
-  return { render, bind, ctx, B, ptsHead, forTpl, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
+  // вид листа «Старый» (с вкладками) или «Новый» (C.view = 'witcher'). Выбирается только во вкладке «Макет» (app.js → layoutTab,
+  // «Вид листа» над «Готовыми макетами») и из меню («Персонаж» → «Инвентарь»); на листе переключателя нет (решения автора 14.12.2026)
+  function setView(c, v) {
+    if (!c) return;
+    if (v) {
+      c.view = v;
+      c.lastTab = WInv.INV;
+    } else {
+      delete c.view;
+      if (c.lastTab === WInv.INV) delete c.lastTab;
+    }
+    if (curFor === c.id) curTab = c.lastTab || null;
+  }
+  return { render, bind, ctx, B, ptsHead, forTpl, setView, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
 SysUi.register('gurps4', { sheet: GSheet });

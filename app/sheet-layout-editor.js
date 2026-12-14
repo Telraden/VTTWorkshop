@@ -176,6 +176,23 @@ function makeEditor(X) {
         </label></details>
         <p class="muted small">Правый щелчок по блоку или вкладке — быстрые действия. </p><p class="muted">Выдели блок на листе, чтобы настроить его. Перетаскивай за любое место, размер меняй за правый нижний угол.</p>`;
     }
+    // вид листа «Старый / Новый» (GURPS и АвПП) — над «Готовыми макетами», всегда на виду
+    function viewPanel() {
+      // вид листа «Старый / Новый» (GURPS и АвПП): весь лист — тело, шапка, очки, «Избранное»; другого переключателя нет
+      const V = opts.view,
+        vw = V ? V.get() : '';
+      return V
+        ? `<h3>Вид листа</h3><div class="ted-seg ted-view" role="group" aria-label="Вид листа">${[
+            ['', 'Старый', 'Старый вид: лист с вкладками'],
+            ['witcher', 'Новый', 'Новый вид: манекен, слоты, сетка вещей, листание разделов'],
+          ]
+            .map(
+              ([k, n, ti]) =>
+                `<button type="button" data-tview="${k}" aria-pressed="${vw === k}" title="${ti}"${vw === k ? ' class="on"' : ''}>${n}</button>`
+            )
+            .join('')}</div><p class="muted small">Новый вид — для листа на экране; раскладка блоков ниже — для старого.</p>`
+        : '';
+    }
     function libPanel() {
       const mine = libList.filter(x => !x.builtin),
         orig = libList.filter(x => x.builtin);
@@ -220,7 +237,7 @@ function makeEditor(X) {
         }).join('');
       root.innerHTML = HTM`<div class="ted">
         <aside class="ted-l"><div class="ted-seg"><button type="button" class="${opts.kind === 'screen' ? 'on' : ''}" data-kind="screen">Экран</button>\
-        <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button></div>
+        <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button></div>${viewPanel()}
           <details${TED_OPEN.lib ? ' open' : ''} data-tedk="lib">\
         <summary>Готовые макеты</summary>${libPanel()}</details>
           <details${TED_OPEN.add ? ' open' : ''} data-tedk="add"><summary>Добавить на лист</summary>${groups}</details>\
@@ -789,6 +806,15 @@ function makeEditor(X) {
         sel = null;
         toast('Макет применен');
         return draw();
+      }
+      if (b.dataset.tview != null && opts.view) {
+        const w = b.dataset.tview || '';
+        if (opts.view.get() === w) return;
+        opts.view.set(w);
+        toast(w ? 'Вид листа: новый' : 'Вид листа: старый');
+        draw();
+        const f = root.querySelector(`[data-tview="${w}"]`);
+        return f && f.focus();
       }
       if (b.dataset.lib === 'reset') {
         if (
