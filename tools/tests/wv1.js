@@ -270,17 +270,17 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(600);
   ok('«Убрать арт» — снова манекен', /orc-f\.webp$/.test(await p.$eval('.wv-pic', x => x.getAttribute('src'))) && !(await load()).fullArt);
 
-  // листание: следующий раздел — обычная вкладка листа в темном виде, клавиша [ — назад
-  await p.click('.wv-nav .wv-arr.next');
+  // листание: предыдущий раздел («Бой»; «Снаряжения» в этом виде нет, аудит 5) — обычная вкладка листа в темном виде, клавиша ] — назад
+  await p.click('.wv-nav .wv-arr.prev');
   await p.waitForTimeout(600);
   ok(
     'другая вкладка в этом виде: .sheet.wv, листание вместо вкладок',
     (await p.$('.sheet.wv .wv-nav')) && !(await p.$('.sheet.wv nav.stabs')) && (await p.$('.sheet.wv .blk'))
   );
   await p.screenshot({ path: path.join(SHOTS, 'wv-1440-tab.png') });
-  await p.keyboard.press('BracketLeft');
+  await p.keyboard.press('BracketRight');
   await p.waitForTimeout(600);
-  ok('клавиша [ — предыдущий раздел («Инвентарь»)', (await p.$eval('.wv-nav .wv-cur', x => x.textContent)) === 'Инвентарь');
+  ok('клавиша ] — следующий раздел («Инвентарь»)', (await p.$eval('.wv-nav .wv-cur', x => x.textContent)) === 'Инвентарь');
 
   // светлая тема приложения: вид остается темным
   await p.evaluate(async () => {

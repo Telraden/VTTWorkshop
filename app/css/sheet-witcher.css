@@ -992,3 +992,66 @@ button.wv-tb:hover {
 :root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .sheet.wv .blk .blk {
   background-image: var(--deco-scratch);
 }
+
+/* части бывшей вкладки «Снаряжение» в «Инвентаре» (аудит 5): своя запись, добавить или купить, поиск и порядок; ремесло */
+.wv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: -0.3rem 0 0.8rem;
+}
+.wv-tools .wv-find {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+  max-width: 22rem;
+  min-height: 32px;
+}
+.wv-sort {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.wv-sort small {
+  color: var(--wv-text-2);
+}
+.sheet.wv .wv-tools .btn {
+  border-color: var(--wv-line-2);
+  color: var(--wv-text);
+}
+.sheet.wv .wv-tools .btn:hover {
+  border-color: var(--wv-gold-dim);
+  color: var(--wv-gold-2);
+}
+.wv-craft {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+.wv-craft > .craft > summary {
+  color: var(--wv-gold);
+  font-family: var(--serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wv-craft > .craft > summary .btn {
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--font);
+}
+.wv-ta2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+.wv-ta2 .stepper {
+  margin-right: auto;
+}
+@media (max-width: 900px) {
+  .wv-tools .wv-find {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}

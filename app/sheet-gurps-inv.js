@@ -12,6 +12,13 @@ import { Wear } from './gurps-wear.js';
 
 // вкладка вида «Инвентарь» среди вкладок листа
 const INV = '__inv';
+// вкладка макета «Снаряжение» (только блок снаряжения, с нагрузкой и героем) — дубль «Инвентаря»: в этом виде ее нет.
+// Страница «одним листом» со всеми блоками остается
+const GEAR_ONLY = new Set(['gurps.equip', 'gurps.enc', 'gurps.hero']);
+const gearPage = p => {
+  const T = (p.items || []).map(x => x.type);
+  return T.includes('gurps.equip') && T.every(x => GEAR_ONLY.has(x));
+};
 // слоты: сторона (l — слева от манекена, r — справа, b — под ним), вид предметов, части тела брони (ключи СП GURPS)
 const SLOTS = [
   { k: 'rh', n: 'Правая рука', side: 'l', kind: 'melee', ic: 'u-attack-melee' },
@@ -319,7 +326,12 @@ function makeGInv(X) {
     const { L } = K,
       V = X.invView(),
       f = FILTERS.some(([k]) => k === V.wvf) ? V.wvf : '',
-      shown = e => !Inv.isAtt(L, e) && (!f || K.catOf(e) === f),
+      // поиск по названию и заметкам (то же поле V.q, что у прежнего списка «Снаряжение»)
+      q = String(V.q || '')
+        .trim()
+        .toLowerCase(),
+      inQ = e => !q || `${K.nm(e)} ${e.name || ''} ${e.notes || ''}`.toLowerCase().includes(q),
+      shown = e => !Inv.isAtt(L, e) && (!f || K.catOf(e) === f) && inQ(e),
       topL = L.filter(e => !Inv.inBox(L, e) && !Inv.isAtt(L, e)),
       self = topL.filter(e => !K.isBox(e) && e.equipped !== false && !e.stored),
       away = topL.filter(e => !K.isBox(e) && (e.equipped === false || e.stored)),
@@ -329,7 +341,7 @@ function makeGInv(X) {
     let first = true;
     const blk = (zone, title, info, items, cls = '') => {
       const vis = items.filter(shown);
-      if (f && !vis.length) return '';
+      if ((f || q) && !vis.length) return '';
       return HTM`<section class="wv-blk${cls}" data-wvzone="${esc(zone)}" aria-label="${esc(title)}"><h4><span>${esc(title)}</span>${info ? `<small>${info}</small>` : ''}</h4>\
         <div class="wv-grid">${
           vis.length
@@ -368,7 +380,13 @@ function makeGInv(X) {
         )
       ),
       away.length ? blk('away', 'Не с собой', 'не идет в нагрузку', away, ' away') : '',
-    ].join('')}${L.length ? '' : '<p class="wv-empty">Вещей пока нет. Добавь их из компендиума (Ctrl+Q) или в лавке.</p>'}</div></section>`;
+    ].join('')}${
+      !L.length
+        ? '<p class="wv-empty">Вещей пока нет. Добавь их из компендиума (Ctrl+Q) или в лавке.</p>'
+        : q && !L.some(shown)
+          ? '<p class="wv-empty">Ничего не найдено.</p>'
+          : ''
+    }</div></section>`;
   }
   function slotHtml(K, F, s) {
     const it = F[s.k] || [],
@@ -486,7 +504,12 @@ function makeGInv(X) {
         : to
           ? `<button type="button" class="btn sm" data-wvon="${to.k}|${i}">${to.kind === 'belt' ? 'На пояс' : to.kind === 'bag' ? 'Поднять' : 'Надеть'}: ${esc(to.n.toLowerCase())}</button>`
           : ''
-    }</div></div>`;
+    }</div><div class="wv-ta wv-ta2">${
+      // действия строки прежнего списка «Снаряжение»: количество, применить, передать, продать за полцены, убрать
+      K.isBox(e)
+        ? ''
+        : `<span class="stepper"><button type="button" data-geq="${i}|-1" aria-label="Меньше">−</button><b>${q}</b><button type="button" data-geq="${i}|1" aria-label="Больше">+</button></span>`
+    }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></div></div>`;
   }
   // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
   function statsHtml(K) {
@@ -534,6 +557,37 @@ function makeGInv(X) {
       P.start + P.earned
     }</small></span></div>${moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''}`;
   }
+  // то, что было во вкладке «Снаряжение» (в этом виде ее нет, аудит 5): своя запись, добавить или купить, поиск и порядок
+  function toolsHtml(K) {
+    const V = X.invView();
+    return HTM`<div class="wv-tools" role="toolbar" aria-label="Вещи: добавить, найти, порядок">${
+      K.G.customBtn ? K.G.customBtn('e') : ''
+    }<button type="button" class="btn ghost sm" data-gadd="item">${icon('plus')}Добавить или купить предмет</button><input type="search" class="wv-find" data-gefind="1" value="${esc(
+      V.q || ''
+    )}" placeholder="Найти предмет" aria-label="Найти предмет">${
+      K.L.length > 1
+        ? `<span class="wv-sort"><small>Порядок:</small>${[
+            ['name', 'А–Я'],
+            ['cat', 'Категория'],
+            ['price', 'Цена'],
+            ['weight', 'Вес'],
+          ]
+            .map(([k, n]) => `<button type="button" class="btn ghost sm" data-gesort="${k}">${n}</button>`)
+            .join('')}</span>`
+        : ''
+    }</div>`;
+  }
+  // ремесло АвПП (профессии, рецепты, «Окно профессий») — тот же блок, что был во вкладке «Снаряжение»
+  const craftHtml = () =>
+    G$.Craft && X.C
+      ? G$.Craft.html(
+          X.S,
+          X.D,
+          X.C,
+          () => X.save(),
+          () => X.rerender()
+        )
+      : '';
   // листание разделов: «◀ прежний · текущий · следующий ▶», точки — все разделы
   function navHtml(pages, cur, extra) {
     const n = pages.length,
@@ -565,9 +619,10 @@ function makeGInv(X) {
     const U = G$.UI || {},
       hid = ((U.sheetTabs || {})[U.cid] || []).filter(id => t.pages.some(p => p.id === id)),
       vis = t.pages.filter(p => !hid.includes(p.id)),
-      pages = [...(vis.length ? vis : t.pages)],
-      at = pages.findIndex(p => /снаряж|инвент/i.test(p.title || ''));
-    // «Инвентарь» — перед вкладкой «Снаряжение» (ее нет — вторым)
+      pages = [...(vis.length ? vis : t.pages)].filter(p => !gearPage(p)),
+      at = (vis.length ? vis : t.pages).findIndex(gearPage);
+    // «Инвентарь» — на месте вкладки «Снаряжение»: в этом виде ее нет, все ее части — в «Инвентаре» (аудит 5, решение автора
+    // 14.12.2026); нет такой вкладки — «Инвентарь» вторым. Сохраненная вкладка «Снаряжение» (C.lastTab) открывает «Инвентарь»
     pages.splice(at >= 0 ? at : Math.min(1, pages.length), 0, { id: INV, title: 'Инвентарь' });
     if (tab == null || !pages.some(p => p.id === tab)) tab = INV;
     if (tab !== INV) {
@@ -591,10 +646,13 @@ function makeGInv(X) {
       popK = '';
     }
     if (sel >= K.L.length) sel = -1;
-    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${topHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
+    const cr = craftHtml();
+    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
       K,
       F
-    )}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div></div>`;
+    )}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div>${
+      cr ? `<section class="blk wv-craft" aria-label="Ремесло">${cr}</section>` : ''
+    }</div>`;
     wire(root.querySelector('.wv-page'));
     return INV;
   }
