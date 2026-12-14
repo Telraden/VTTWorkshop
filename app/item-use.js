@@ -15,6 +15,33 @@ import { hurtTargets } from './dmg-apply.js';
 const CONSUMABLE =
   /potion|elixir|antidote|bandage|ointment|salve|balm|tincture|draught|philter|scroll|oil of|healing|зель|эликсир|настой|настойк|бинт|мазь|порошок|противояд|масло|свиток|снадоб|отвар/i;
 const WEAPONISH = /weapon|armor|shield|оружие|доспех|щит/i;
+// еда и питье (метка, конец группы или название): тратится и пишет в чат строку описания (сытость и бонусы — из текста)
+const FOOD_TAG = /^(Еда|Напитки|Food|Drink)$/i;
+const isFood = e =>
+  !!e &&
+  ((e.tags || []).some(t => FOOD_TAG.test(t)) ||
+    /\/\s*(Еда|Напитки)\s*$/i.test(e.grp || '') ||
+    /\b(food|ration|drink)\b|(^|[^а-яё])(еда|паек)|напит|пищ/i.test(`${e.name || ''} ${e.en || ''}`));
+// сырье, ингредиенты рецептов и услуги не применяются («Масло черноротика», «Малая ядовитая железа», «Ночлег»)
+const isMatl = e => /Сырье и ремесло|Ингредиент|Ресурсы:|Наложение чар|Услуги/i.test([e.grp || '', ...(e.tags || [])].join(' '));
+// яд или масло на оружие: в описании «Наносится на…» или «одно нанесение» (АвПП: флакон одноразовый)
+const COAT = /наносится на|одно нанесение|нанесение на клинок|applied to (?:a |one )?(?:weapon|blade)/i;
+const POISON = /(^|[^а-яё])яд(?![а-яё])|ядовит|poison/i;
+// описание для чата: без служебных «Профессия: …», ссылок на книгу и «Флакон одноразовый»
+const gist = (t, n = 200, one = false) => {
+  const s = String(t || '')
+    .split(/(?<=[.!?])\s+/)
+    .map(x => x.trim())
+    .filter(
+      x =>
+        x &&
+        !/^(Профессия|Флакон одноразовый|Наносится на|Дорожный паек|Бонус не суммиру|Яд ложится|Ингредиент)/i.test(x) &&
+        !/^[A-Za-zА-Яа-я ]*,?\s*B\d+\.?$/.test(x)
+    )
+    .slice(0, one ? 1 : 99)
+    .join(' ');
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+};
 // какие поля предмета читаются как описание
 const TEXT_KEYS = ['notes', 'desc', 'description', 'local_notes', 'effect', 'text'];
 const textOf = e => {
@@ -101,17 +128,33 @@ function parse(text, name = '') {
   const dur = d ? (d[1] ? `${d[1]} ${d[2]}` : `${d[3]} ${d[4]}`) : '';
   return out.filter(x => (x.k !== 'hp' && x.k !== 'fp' && x.k !== 'res' ? true : !!x.expr)).map(x => ({ ...x, dur }));
 }
-// какие эффекты у предмета: сохраненный выбор игрока, иначе по тексту
+// какие эффекты у предмета: сохраненный выбор игрока, иначе по тексту. Яд и масло «на клинок» — только нанесение на оружие
+// («нейтрализует», «лечение» в их тексте — про цель удара); еда без распознанного эффекта — «съесть», строка описания в чат
 const effectsOf = (S, e) => {
   if (e && e.use && e.use.list) return e.use.list;
-  return parse(fullText(S, e), e && e.name);
+  const t = fullText(S, e);
+  if (COAT.test(t)) return [{ k: 'coat', text: gist(t, 160, true), poison: POISON.test(`${(e && e.name) || ''} ${t}`) }];
+  const out = parse(t, e && e.name);
+  if (!out.length && isFood(e))
+    return [{ k: 'eat', drink: /Напит|drink/i.test(`${e.grp || ''} ${(e.tags || []).join(' ')}`), text: gist(t) }];
+  // описание есть, но эффекта в нем нет («На 24 часа», «Взрыв вокруг себя…») — тратится, описание в чат
+  if (!out.length && e && !isMatl(e) && gist(t).length > 3 && CONSUMABLE.test([e.name, e.ru, e.grp, ...(e.tags || [])].join(' ')))
+    return [{ k: 'text', text: gist(t), raw: 1 }];
+  return out;
 };
 // предмет — расходник: по названию, группе, виду или по тому, что в тексте нашелся эффект
 function usable(S, e) {
-  if (!e || (e.weapons || []).length || e.mag) return false;
+  if (!e || (e.weapons || []).length || e.mag || e.box) return false;
+  if (e.use) return true;
+  if (isMatl(e)) return false;
   const kind = [e.name, e.ru, e.grp, e.cat, e.type, ...(e.tags || [])].filter(Boolean).join(' ');
   if (WEAPONISH.test(String(e.type || '')) && !/potion|зель/i.test(kind)) return false;
-  return !!(e.use || CONSUMABLE.test(kind) || effectsOf(S, e).some(x => x.k !== 'text'));
+  return !!(
+    isFood(e) ||
+    CONSUMABLE.test(kind) ||
+    POISON.test(`${e.name || ''} ${e.ru || ''}`) ||
+    effectsOf(S, e).some(x => x.k !== 'text')
+  );
 }
 const chOf = async cid => {
   if (cid) return (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Quick.charOf && G$.Quick.charOf(cid)) || api.charLoad(cid);
@@ -236,6 +279,34 @@ async function pickTarget(ch, tid) {
   if (v === 'self') return { self: true, tok: me || null };
   return { self: false, tok: other.find(t => t.id === v) };
 }
+// на какое оружие нанести яд или масло: одно надетое оружие ближнего боя — без вопроса, иначе выбор из оружия с собой
+async function pickWeapon(ch, it) {
+  const L = (ch.data.equip || []).filter(w => (w.weapons || []).length && !w.destroyed && w.equipped !== false && !w.stored),
+    melee = w => (w.weapons || []).some(m => !(m.ranged || (m.range && !m.reach))),
+    worn = L.filter(w => w.worn && melee(w)),
+    cands = worn.length === 1 ? worn : L;
+  if (!cands.length) {
+    toast(`Нет оружия, на которое можно нанести «${it.name}». Возьми оружие с собой.`, 'bad');
+    return null;
+  }
+  if (cands.length === 1) return cands[0];
+  const v = await ask(
+    HTM`<h2>На какое оружие нанести?</h2><p class="small muted">${esc(it.name)}</p><div class="row gap wrap">${cands
+      .map((w, j) => HTM`<button type="button" class="btn${w.worn ? '' : ' ghost'}" data-uv="${j}">${esc(w.name)}</button>`)
+      .join('')}<button type="button" class="btn ghost" data-ucancel="1">Отмена</button></div>`
+  );
+  return v == null ? null : cands[Number(v)] || null;
+}
+// стереть яд или масло с оружия (кнопка в карточке оружия)
+function wipe(ch, w) {
+  if (!ch || !w || !w.coat) return;
+  const n = w.coat.name;
+  delete w.coat;
+  say(ch, `${ch.name}: с «${w.name}» стерто «${n}»`);
+  if (G$.SpellCast) G$.SpellCast.persist(ch);
+}
+// строка «Нанесено» для карточки оружия
+const coatLine = w => (w && w.coat ? `${w.coat.name}${w.coat.text ? ': ' + w.coat.text : ''}` : '');
 // ---------- применение ----------
 const gname = (S, d) => (S && S.engine === 'gurps4' ? 'gurps' : '');
 const tokenOfChar = ch => TS.sc && (TS.sc.tokens || []).find(t => t.charId === ch.id);
@@ -308,9 +379,16 @@ async function applyOn(S, ch, tok, ef, it) {
         cond.has(h, x.cond) || cond.add(condEng(S), h, x.cond);
         lines.push(`${x.cond === 'invisible' ? 'невидимость' : x.cond}${x.dur ? ' на ' + x.dur + ' (срок отслеживай сам)' : ''}`);
       }
+    } else if (x.k === 'eat') lines.push((x.drink ? 'выпито' : 'съедено') + (x.text ? `. ${x.text}` : ''));
+    else if (x.k === 'coat') {
+      if (!D) continue;
+      const w = await pickWeapon(ch, it);
+      if (!w) return null;
+      const was = w.coat && w.coat.name;
+      w.coat = { name: it.name, text: x.text || '', poison: !!x.poison, t: Date.now() };
+      lines.push(`на «${w.name}»${was ? ` (прежнее «${was}» стерто)` : ''}${x.text ? `. ${x.text}` : ''}`);
     } else if (x.k === 'text') lines.push(x.text);
   }
-  void it;
   return lines;
 }
 // перерисовать стол после правки токена или персонажа
@@ -334,7 +412,8 @@ async function use(cid, i, tid) {
     ef = await manual(ch, e, fullText(S, e));
     if (!ef) return;
   }
-  const tg = await pickTarget(ch, tid);
+  const selfOnly = ef.every(x => x.k === 'coat' || x.k === 'eat' || (x.k === 'text' && x.raw));
+  const tg = selfOnly ? { self: true, tok: null } : await pickTarget(ch, tid);
   if (!tg) return;
   const tch = tg.self ? ch : tg.tok && tg.tok.charId ? (await chOf(tg.tok.charId)) || null : null,
     // снимок для отмены: данные персонажа (и цели), хиты и состояния токенов-статистов
@@ -355,7 +434,11 @@ async function use(cid, i, tid) {
   const k = e.qty != null || e.quantity == null ? 'qty' : 'quantity';
   e[k] = Math.max(0, Inv.qty(e) - 1);
   const target = tg.self ? '' : ` → ${(tg.tok && tg.tok.name) || (tch && tch.name) || 'цель'}`;
-  say(ch, `${ch.name} использует «${e.name}»${target}: ${lines.join('; ') || 'эффект в описании предмета'}`);
+  const verb = ef.some(x => x.k === 'coat') ? 'наносит' : 'использует',
+    line = `${ch.name} ${verb} «${e.name}»${target}: ${lines.join('; ') || 'эффект в описании предмета'}`;
+  say(ch, line);
+  // журнал кампании (итоги сессии): кто и что применил
+  if (G$.CampLog) G$.CampLog.add('use', line, { who: ch.name, item: e.name });
   last = { ...snap, name: e.name };
   if (G$.SpellCast) G$.SpellCast.persist(ch);
   if (tch && tch !== ch && G$.SpellCast) G$.SpellCast.persist(tch);
@@ -394,7 +477,33 @@ function bar(text) {
 }
 // ---------- кнопка ----------
 // html кнопки для строки инвентаря; cid — id персонажа (пусто: открытый лист), tid — токен на столе
-function btn(S, e, i, cid = '', tid = '') {
+// эффект предмета одной строкой (подсказка значка, строка «Действие» в карточке)
+function effText(S, e) {
+  return effectsOf(S, e)
+    .map(x =>
+      x.k === 'hp'
+        ? `лечит ${x.expr}`
+        : x.k === 'fp'
+          ? `ЕУ ${x.expr}`
+          : x.k === 'res'
+            ? `${x.name || 'ресурс'} ${x.expr}`
+            : x.k === 'cure'
+              ? 'снимает яд'
+              : x.k === 'cond'
+                ? 'невидимость'
+                : x.k === 'coat'
+                  ? 'наносится на оружие'
+                  : x.k === 'eat'
+                    ? x.drink
+                      ? 'выпить'
+                      : 'съесть'
+                    : x.text
+    )
+    .join('; ');
+}
+const verbOf = (S, e) => (effectsOf(S, e).some(x => x.k === 'coat') ? 'Нанести' : 'Применить');
+// o.label — кнопка с подписью («Применить», у яда и масла «Нанести») для карточки предмета
+function btn(S, e, i, cid = '', tid = '', o = {}) {
   if (!usable(S, e)) return '';
   const ef = effectsOf(S, e),
     tip = ef.length
@@ -415,6 +524,8 @@ function btn(S, e, i, cid = '', tid = '') {
           .join('; ')
       : 'эффект не распознан: окно спросит, что дает предмет';
   const no = Inv.qty(e) < 1;
+  if (o.label)
+    return `<button type="button" class="btn sm use-b" data-use="${i}" data-ucid="${esc(cid)}" data-utid="${esc(tid)}"${no ? ' disabled' : ''}>${verbOf(S, e)}</button>`;
   return `<button type="button" class="ib use-b" data-use="${i}" data-ucid="${esc(cid)}" data-utid="${esc(tid)}"${no ? ' disabled' : ''} title="Использовать: ${esc(tip)}">⚗</button>`;
 }
 document.addEventListener(
@@ -451,7 +562,7 @@ function tokenList(t, ch) {
     ? `<details class="tb-use"><summary>Расходники <small class="muted">· ${rows.length}</small></summary>${rows.join('')}</details>`
     : '';
 }
-const ItemUse = { tokenList, btn, usable, parse, effectsOf, use, undo, diceOf, fullText };
+const ItemUse = { tokenList, btn, usable, parse, effectsOf, effText, verbOf, use, undo, diceOf, fullText, wipe, coatLine, isFood };
 void gname;
 reg({ ItemUse: () => ItemUse });
 export { ItemUse };

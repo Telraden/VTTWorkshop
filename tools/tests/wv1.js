@@ -215,9 +215,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
     'меч из левой в правую: hand = r',
     (await load()).data.equip[iSw].hand === 'r' && (await p.$(`[data-wvslot="rh"] [data-wvi="${iSw}"]`))
   );
-  // двойной щелчок по зелью — на пояс; зелье из рюкзака выходит из него
+  // зелье — на пояс кнопкой «На пояс» в карточке (двойной щелчок по расходнику теперь применяет его, проверка use2);
+  // зелье из рюкзака выходит из него
   const iPot = idx(/^Лечебное зелье/);
-  await p.dblclick(`.wv-inv [data-wvi="${iPot}"]`);
+  await p.click(`.wv-inv [data-wvi="${iPot}"]`);
+  await p.waitForTimeout(300);
+  await p.click(`.wv-tip [data-wvon="belt|${iPot}"]`);
   await p.waitForTimeout(600);
   c = await load();
   const belt = await p.$$eval('[data-wvslot="belt"] [data-wvi]', x => x.map(y => y.getAttribute('aria-label')));
@@ -227,7 +230,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     JSON.stringify(belt)
   );
   ok(
-    'двойной щелчок: зелье из рюкзака на пояс (inside пусто)',
+    '«На пояс»: зелье из рюкзака на пояс (inside пусто)',
     !c.data.equip[iPot].inside && (await p.$(`[data-wvslot="belt"] [data-wvi="${iPot}"]`))
   );
 

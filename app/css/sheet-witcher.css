@@ -730,6 +730,129 @@ button.wv-tb:hover {
   color: var(--wv-text-2);
 }
 
+/* ровная раскладка персонажа (замечания автора 14.12.2026 «неровно», «персонаж парит высоко»): по 7 слотов в колонке,
+   колонки на всю высоту ряда с равными промежутками, фигура стоит внизу ряда (по низу картинки), под ней имя, ниже —
+   пояс и сумки по центру; подписи слотов одной высоты */
+.wv-hero {
+  align-items: stretch;
+}
+.wv-col {
+  align-content: space-between;
+  grid-auto-rows: max-content;
+}
+.wv-slot .wv-sl {
+  min-height: 1.1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wv-doll {
+  min-height: 0;
+  justify-content: flex-end;
+}
+.wv-pic {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  max-height: 560px;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+/* площадка под ногами */
+.wv-doll figcaption::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  width: 62%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, var(--wv-shadow), transparent 70%);
+  pointer-events: none;
+}
+.wv-doll figcaption {
+  margin-top: 2px;
+}
+/* кнопки окон персонажа поверх фигуры: токен, лавка, профессии, книга заклинаний */
+.wv-acts {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wv-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--wv-gold-dim);
+  background: color-mix(in srgb, var(--wv-bg) 82%, transparent);
+  color: var(--wv-gold-2);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.wv-act:hover,
+.wv-act:focus-visible {
+  background: var(--wv-cell-hi);
+}
+.wv-act svg {
+  width: 18px;
+  height: 18px;
+}
+/* вес и число предметов у вкладок фильтра: подпись сверху, вес под ней; вкладки — сеткой по 3 (по 2 на узкой колонке) */
+.wv-filt {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.wv-f {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.35rem;
+  align-items: center;
+  padding: 0.2rem 0.45rem;
+  text-align: left;
+}
+.wv-f svg {
+  grid-row: 1 / 3;
+}
+.wv-f > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wv-fw {
+  line-height: 1.1;
+  color: var(--wv-text-2);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.wv-fw b {
+  font-weight: 600;
+}
+.wv-fw i {
+  font-style: normal;
+}
+.wv-f.on .wv-fw {
+  color: var(--wv-gold-2);
+}
+.wv-f svg,
+.wv-slot .wv-cell.empty svg {
+  --icon-accent: var(--wv-gold);
+}
+/* яд или масло на оружии — в карточке предмета */
+.wv-coat span {
+  color: var(--wv-teal);
+  text-align: left;
+}
+
 /* средняя ширина: подсказка и числа — под сеткой и персонажем */
 @media (max-width: 1250px) {
   .wv-main {
@@ -770,7 +893,22 @@ button.wv-tb:hover {
   .wv-art {
     opacity: 1;
   }
+  .wv-acts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    right: 6px;
+    top: auto;
+    bottom: 3.2rem;
+    justify-content: center;
+  }
+  .wv-act span {
+    display: none;
+  }
+  .wv-fw i {
+    display: none;
+  }
   .wv-col {
+    align-content: start;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     justify-items: center;
   }

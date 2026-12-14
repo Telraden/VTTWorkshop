@@ -576,8 +576,8 @@ function addPen(el) {
   b.className = 'gy-pen';
   // с клавиатуры: Tab доходит до карандаша (виден при фокусе, .gy-pen:focus-visible)
   b.dataset.gypen = '1';
-  b.title = 'Изменить запись: все поля, как в GMentor';
-  b.setAttribute('aria-label', 'Изменить запись');
+  b.title = 'Редактировать: все поля, как в GMentor';
+  b.setAttribute('aria-label', 'Редактировать');
   b.innerHTML = icon('u-edit');
   // строка таблицы — у правого края ячейки с названием; черта — перед ценой; остальное — в конце
   if (el.tagName === 'TR') {

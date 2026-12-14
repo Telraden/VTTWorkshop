@@ -149,7 +149,7 @@ function makeGEquip(X) {
           const st = X.G.objState ? X.G.objState(e) : { k: 'ok' };
           return st.k === 'ok'
             ? ''
-            : ` <span class="inv-dur ${st.k}" title="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Изменить» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
+            : ` <span class="inv-dur ${st.k}" title="${esc(st.txt)} (Basic Set, с. 483); правая кнопка → «Редактировать» — урон, бросок ЗД, починка">${st.k === 'off' || st.k === 'gone' ? esc(st.txt) : `ЕЖ ${st.cur}/${st.H}`}</span>`;
         })()}${e.notes ? `<small class="muted inv-note"> · ${esc(X.G.codesRu(e.notes).slice(0, 60))}</small>` : ''}${
           X.ED()
             ? HTM` ${Inv.select(L, e, `data-gein="${i}"`, ruE)} <label class="chk small" title="Показывать этот предмет отдельным разделом-контейнером">\

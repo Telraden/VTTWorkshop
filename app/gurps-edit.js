@@ -147,7 +147,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   OV.className = big ? 'gx-ov gx-full' : 'gx-ov gx-pop';
   OV._big = big;
   document.body.appendChild(OV);
-  if (big) dlgOpen(OV, OV, { label: 'Изменить: ' + (Y.KNAME[k] || 'запись').toLowerCase() });
+  if (big) dlgOpen(OV, OV, { label: 'Редактировать: ' + (Y.KNAME[k] || 'запись').toLowerCase() });
   const place = () => R && OV && G$.Rules.popPlace(OV.firstElementChild, R);
   OV.addEventListener(
     'toggle',
@@ -583,9 +583,12 @@ function recMenu(ev, el, S, c, save) {
   MENU.setAttribute('role', 'menu');
   // в строке атаки подсказки — у парирования и навыка, не описание записи
   const tip = el.dataset.gatk != null ? null : el.querySelector('[data-tip]') || (el.matches('[data-tip]') ? el : null);
+  // расходник (зелье, еда, яд, масло, свиток) — «Применить» первым пунктом (item-use.js; у яда и масла — «Нанести»)
+  const use = k === 'e' && el.dataset.gatk == null && G$.ItemUse && G$.ItemUse.usable(S, rec);
   MENU.innerHTML = [
+    use ? ['use', G$.ItemUse.verbOf(S, rec)] : null,
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
-    ['edit', el.dataset.gatk != null ? 'Изменить атаку…' : 'Изменить: все поля…'],
+    ['edit', 'Редактировать'],
     ['dup', 'Дублировать'],
     rec.tpl && !rec.tplOwn && !fix ? ['unlink', 'Отвязать от шаблона (сделать своей)'] : null,
     k === 't' && !fix
@@ -613,6 +616,7 @@ function recMenu(ev, el, S, c, save) {
     if (!b) return;
     const a = b.dataset.gxa;
     closeMenu();
+    if (a === 'use') return G$.ItemUse.use(G$.state && G$.state.char === c ? '' : c.id, i).catch(err => toast('Применение: ' + err, 'bad'));
     if (a === 'desc') return G$.InfoPop && G$.InfoPop.showFor(tip, x0, y0);
     if (a === 'edit')
       return recEdit(S, c, k, rec, { onSave: save, big: true, sec: el.dataset.gatk != null && (rec.weapons || []).length ? 'atk' : '' });

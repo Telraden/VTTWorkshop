@@ -3,6 +3,7 @@ import { G$ } from './reg.js';
 import { icoSrc } from './icons.js';
 import { gearOf, MATS, PARTS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
+import './wv-icons.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher')
@@ -21,32 +22,32 @@ const gearPage = p => {
 };
 // слоты: сторона (l — слева от манекена, r — справа, b — под ним), вид предметов, части тела брони (ключи СП GURPS)
 const SLOTS = [
-  { k: 'rh', n: 'Правая рука', side: 'l', kind: 'melee', ic: 'u-attack-melee' },
-  { k: 'lh', n: 'Левая рука', side: 'l', kind: 'off', ic: 'shield' },
-  { k: 'rng', n: 'Дальнобойное', side: 'l', kind: 'rng', ic: 'u-attack-ranged' },
-  { k: 'ammo', n: 'Боеприпасы', side: 'l', kind: 'ammo', ic: 'u-ammo' },
-  { k: 'neck', n: 'Шея', side: 'l', kind: 'neck', P: ['neck'], ic: 'u-aura' },
-  { k: 'cloak', n: 'Плащ', side: 'l', kind: 'cloak', ic: 'u-armor' },
-  { k: 'ring1', n: 'Кольцо 1', side: 'l', kind: 'ring', ic: 'u-rune' },
-  { k: 'ring2', n: 'Кольцо 2', side: 'l', kind: 'ring', ic: 'u-rune' },
-  { k: 'head', n: 'Голова', side: 'r', kind: 'armor', P: ['skull', 'face', 'eye'], ic: 'u-hit-location' },
-  { k: 'body', n: 'Тело', side: 'r', kind: 'armor', P: ['torso', 'vitals', 'groin'], ic: 'u-armor' },
-  { k: 'arms', n: 'Руки', side: 'r', kind: 'armor', P: ['arm'], ic: 'u-armor-dr' },
-  { k: 'hands', n: 'Кисти', side: 'r', kind: 'armor', P: ['hand'], ic: 'u-grapple' },
-  { k: 'legs', n: 'Ноги', side: 'r', kind: 'armor', P: ['leg'], ic: 'u-armor-dr' },
-  { k: 'feet', n: 'Ступни', side: 'r', kind: 'armor', P: ['foot'], ic: 'u-move' },
-  { k: 'belt', n: 'Пояс', side: 'b', kind: 'belt', ic: 'u-potion' },
-  { k: 'bags', n: 'Сумки', side: 'b', kind: 'bag', ic: 'u-container' },
+  { k: 'rh', n: 'Правая рука', side: 'l', kind: 'melee', ic: 'wv-sword' },
+  { k: 'lh', n: 'Левая рука', side: 'l', kind: 'off', ic: 'wv-shield' },
+  { k: 'rng', n: 'Дальнобойное', side: 'l', kind: 'rng', ic: 'wv-bow' },
+  { k: 'ammo', n: 'Боеприпасы', side: 'l', kind: 'ammo', ic: 'wv-quiver' },
+  { k: 'neck', n: 'Шея', side: 'l', kind: 'neck', P: ['neck'], ic: 'wv-neck' },
+  { k: 'ring1', n: 'Кольцо 1', side: 'l', kind: 'ring', ic: 'wv-ring' },
+  { k: 'ring2', n: 'Кольцо 2', side: 'l', kind: 'ring', ic: 'wv-ring' },
+  { k: 'head', n: 'Голова', side: 'r', kind: 'armor', P: ['skull', 'face', 'eye'], ic: 'wv-head' },
+  { k: 'body', n: 'Тело', side: 'r', kind: 'armor', P: ['torso', 'vitals', 'groin'], ic: 'wv-body' },
+  { k: 'cloak', n: 'Плащ', side: 'r', kind: 'cloak', ic: 'wv-cloak' },
+  { k: 'arms', n: 'Руки', side: 'r', kind: 'armor', P: ['arm'], ic: 'wv-arms' },
+  { k: 'hands', n: 'Кисти', side: 'r', kind: 'armor', P: ['hand'], ic: 'wv-hands' },
+  { k: 'legs', n: 'Ноги', side: 'r', kind: 'armor', P: ['leg'], ic: 'wv-legs' },
+  { k: 'feet', n: 'Ступни', side: 'r', kind: 'armor', P: ['foot'], ic: 'wv-feet' },
+  { k: 'belt', n: 'Пояс', side: 'b', kind: 'belt', ic: 'wv-belt' },
+  { k: 'bags', n: 'Сумки', side: 'b', kind: 'bag', ic: 'wv-bag' },
 ];
 const SLOT = Object.fromEntries(SLOTS.map(s => [s.k, s]));
 // фильтры сетки
 const FILTERS = [
-  ['', 'Все', 'u-inventory'],
-  ['weap', 'Оружие', 'u-weapon'],
-  ['armor', 'Броня', 'u-armor'],
-  ['cons', 'Расходники', 'u-potion'],
-  ['mat', 'Материалы', 'u-alchemy'],
-  ['misc', 'Прочее', 'u-container'],
+  ['', 'Все', 'wv-all'],
+  ['weap', 'Оружие', 'wv-sword'],
+  ['armor', 'Броня', 'wv-body'],
+  ['cons', 'Расходники', 'wv-potion'],
+  ['mat', 'Материалы', 'wv-mat'],
+  ['misc', 'Прочее', 'wv-misc'],
 ];
 const BELT = 4;
 // уровни нагрузки — по русскому изданию «GURPS 4е», с. 17 (таблица «Базового груза и Нагрузки»; «Сверхтяжелая» — как в тексте, с. 355)
@@ -355,10 +356,18 @@ function makeGInv(X) {
             : '<p class="wv-empty">Пусто: перетащи сюда предмет</p>'
         }</div></section>`;
     };
-    const filt = HTM`<div class="wv-filt" role="toolbar" aria-label="Фильтр вещей">${FILTERS.map(
-      ([k, n, ic]) =>
-        `<button type="button" class="wv-f${f === k ? ' on' : ''}" data-wvf="${k}" aria-pressed="${f === k}" title="${n}">${icon(ic)}<span>${n}</span></button>`
-    ).join('')}</div>`;
+    // у каждой вкладки — вес и число того, что идет в нагрузку (с собой и в несомых контейнерах, с количеством; сами
+    // контейнеры — в «Прочем»); у «Все» — общий вес
+    const carried = L.filter(e => !Inv.isAtt(L, e) && K.live(e)),
+      tw = k => carried.filter(e => !k || K.catOf(e) === k),
+      wSum = A => A.reduce((n, e) => n + wOf(e), 0);
+    const filt = HTM`<div class="wv-filt" role="toolbar" aria-label="Фильтр вещей">${FILTERS.map(([k, n, ic]) => {
+      const A = tw(k),
+        w = K.G.wf(K.S, K.D, wSum(A));
+      return `<button type="button" class="wv-f${f === k ? ' on' : ''}" data-wvf="${k}" data-wvfw="${k}" aria-pressed="${f === k}" aria-label="${esc(
+        `${n}: ${w}, предметов ${A.length}`
+      )}">${icon(ic)}<span>${n}</span><small class="wv-fw"><b>${esc(w)}</b><i> · ${A.length}</i></small></button>`;
+    }).join('')}</div>`;
     return HTM`<section class="wv-inv" aria-label="Вещи персонажа">${filt}<div class="wv-blks">${[
       blk(
         'self',
@@ -442,7 +451,20 @@ function makeGInv(X) {
         ''
       )}${cur.length || cand.length ? '' : '<p class="wv-empty">В инвентаре нет ничего для этого места</p>'}<button type="button" role="menuitem" class="wv-x" data-wvclose="1">Закрыть</button></div>`;
   }
-  function heroHtml(K, F) {
+  // кнопки окон персонажа в самом виде (решение автора 14.12.2026: «это в инвентаре тоже быть должно»): токен, лавка, а
+  // профессии и книга заклинаний — там же, где их показывает боковая колонка листа (rail из sheet-gurps.js railX)
+  function actsHtml(rail = '') {
+    const U = G$.UI || {},
+      cid = esc((X.C && X.C.id) || ''),
+      b = (attr, ic, n) => `<button type="button" class="wv-act" ${attr}>${icon(ic)}<span>${n}</span></button>`;
+    if (!cid) return '';
+    return `<nav class="wv-acts" aria-label="Окна персонажа">${b('data-tokgo="1"', 'wv-token', 'Токен')}${
+      U.shop ? b('data-shopgo="1"', 'wv-shop', 'Лавка') : ''
+    }${/data-qol="profs"/.test(rail) ? b(`data-qol="profs" data-cid="${cid}"`, 'wv-craft', 'Профессии') : ''}${
+      /data-sbook=/.test(rail) ? b(`data-sbook="${cid}"`, 'wv-book', 'Книга заклинаний') : ''
+    }</nav>`;
+  }
+  function heroHtml(K, F, rail = '') {
     const C = X.C,
       own = okArt(C.fullArt),
       art = own ? C.fullArt : K.G.dollArt(C),
@@ -457,7 +479,7 @@ function makeGInv(X) {
         own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
       )}" draggable="false">\
       <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}</figcaption>\
-      <div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" title="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
+      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" title="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
         own ? 'Заменить арт' : 'Загрузить арт'
       }</span></button>${own ? `<button type="button" class="wv-ab" data-wvart="off">${icon('u-close')}<span>Убрать арт</span></button>` : ''}</div></figure>\
       <div class="wv-col r">${side('r')}</div>\
@@ -488,7 +510,10 @@ function makeGInv(X) {
         }</div>`;
       })
       .join('');
-    const grade = G.Grade && G.Grade.tag ? G.Grade.tag(S, e) : '';
+    const grade = G.Grade && G.Grade.tag ? G.Grade.tag(S, e) : '',
+      IU = G$.ItemUse,
+      use = IU && IU.usable(S, e),
+      coat = IU && IU.coatLine ? IU.coatLine(e) : '';
     return HTM`<div class="wv-tip" id="wv-tip" data-grec="e|${i}" aria-live="polite"><div class="wv-th">${pic(K, e)}<div><h3>${esc(K.nm(e))}</h3><small>${esc(
       [kind, s ? s.n : ''].filter(Boolean).join(' · ')
     )}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
@@ -498,18 +523,22 @@ function makeGInv(X) {
     }${row('Вес', esc(G.wf(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : ''))}${row('Цена', esc(G.pf(S, e)))}${row('Количество', q !== 1 ? q : '')}${row(
       'Качество',
       grade
-    )}${row('Материал', mat ? esc(mat) : '')}${desc ? `<p class="wv-desc">${esc(desc.length > 420 ? desc.slice(0, 420) + '…' : desc)}</p>` : ''}<div class="wv-ta">${
+    )}${row('Материал', mat ? esc(mat) : '')}${use ? row('Действие', esc(IU.effText(S, e) || 'эффект не распознан: окно спросит, что дает предмет')) : ''}${
+      coat ? `<div class="wv-kv wv-coat"><small>Нанесено</small><span>${esc(coat)}</span></div>` : ''
+    }${desc ? `<p class="wv-desc">${esc(desc.length > 420 ? desc.slice(0, 420) + '…' : desc)}</p>` : ''}<div class="wv-ta">${
       s
         ? `<button type="button" class="btn sm" data-wvoff="${s.k}|${i}">${s.kind === 'belt' || s.kind === 'ammo' ? 'Убрать в сумку' : s.kind === 'bag' ? 'Сбросить' : 'Снять'}</button>`
         : to
           ? `<button type="button" class="btn sm" data-wvon="${to.k}|${i}">${to.kind === 'belt' ? 'На пояс' : to.kind === 'bag' ? 'Поднять' : 'Надеть'}: ${esc(to.n.toLowerCase())}</button>`
           : ''
+    }${use ? IU.btn(S, e, i, '', '', { label: true }) : ''}${
+      coat ? `<button type="button" class="btn sm ghost" data-wvwipe="${i}">Стереть</button>` : ''
     }</div><div class="wv-ta wv-ta2">${
       // действия строки прежнего списка «Снаряжение»: количество, применить, передать, продать за полцены, убрать
       K.isBox(e)
         ? ''
         : `<span class="stepper"><button type="button" data-geq="${i}|-1" aria-label="Меньше">−</button><b>${q}</b><button type="button" data-geq="${i}|1" aria-label="Больше">+</button></span>`
-    }${G$.ItemUse ? G$.ItemUse.btn(S, e, i) : ''}${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></div></div>`;
+    }${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" title="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" title="Убрать предмет">×</button></div></div>`;
   }
   // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
   function statsHtml(K) {
@@ -653,10 +682,7 @@ function makeGInv(X) {
     }
     if (sel >= K.L.length) sel = -1;
     const cr = craftHtml();
-    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(
-      K,
-      F
-    )}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div>${
+    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div>${
       cr ? `<section class="blk wv-craft" aria-label="Ремесло">${cr}</section>` : ''
     }</div>`;
     wire(root.querySelector('.wv-page'));
@@ -717,6 +743,12 @@ function makeGInv(X) {
           X.save(true);
         });
       }
+      if (ds.wvwipe) {
+        stop();
+        const x = K.L[Number(ds.wvwipe)];
+        if (x && G$.ItemUse) G$.ItemUse.wipe(G$.state && G$.state.char, x);
+        return;
+      }
       if (ds.wvclose) {
         stop();
         const k = popK;
@@ -764,9 +796,10 @@ function makeGInv(X) {
         }
       }
     });
-    // двойной щелчок по вещи: надеть в подходящий слот или снять (переименование в этом виде — через меню правой кнопки)
+    // двойной щелчок по вещи: расходник — применить, остальное — надеть в подходящий слот или снять (переименование в этом виде —
+    // через меню правой кнопки); на поясе — тоже применить
     el.addEventListener('dblclick', e => {
-      const t = e.target.closest('.wv-inv [data-wvi]');
+      const t = e.target.closest('.wv-inv [data-wvi], [data-wvslot="belt"] [data-wvi]');
       if (!t) return;
       e.stopPropagation();
       e.preventDefault();
@@ -779,6 +812,11 @@ function makeGInv(X) {
         s = x && inSlot(F, x),
         to = x && !s && slotFor(K, F, x);
       if (!x) return;
+      // расходник (зелье, еда, яд, масло, свиток) — применить; надеть на пояс — перетаскиванием или кнопкой «На пояс» в карточке
+      if (G$.ItemUse && G$.ItemUse.usable(K.S, x)) {
+        sel = i;
+        return G$.ItemUse.use('', i).catch(err => toast('Применение: ' + err, 'bad'));
+      }
       if (!s && !to) return toast('Этот предмет некуда надеть', 'bad');
       sel = i;
       if (s ? unequip(K, s, x) : equip(K, to, x)) commit();
