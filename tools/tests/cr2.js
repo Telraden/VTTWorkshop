@@ -188,9 +188,10 @@ const { chromium } = require('playwright');
   ok('материалы куплены (деньги списаны) или вещь получена', n1.m < n0.m || n1.e > n0.e, JSON.stringify([n0, n1]));
   // свой рецепт
   if (await p.$('[data-cfown]')) {
-    await p.click('.cf-own > summary');
-    await W(200);
+    // поля своего рецепта — в окне (askForm)
     await p.click('[data-cfown]');
+    await W(200);
+    await p.click('.ask-form [data-ask="1"]');
     await W(400);
   }
   const rec2 = await p.evaluate(() => (state.char.data.recipes || []).length);

@@ -17,6 +17,7 @@ import {
   toast,
   toastUndo,
   askOk,
+  askForm,
   ok3,
   escLayer,
   portraitHtml,
@@ -179,7 +180,7 @@ const GSheet = (() => {
       )
       .join(
         ''
-      )}<div class="row gap g-res-add"><label class="f sm">Название<input data-gresn placeholder="Например, Мана" maxlength="30"></label><label class="f sm g-res-m">Максимум<input type="number" data-gresm placeholder="20"></label><label class="f sm g-res-th">Пороги<input data-gresth placeholder="0: нет сил; 3: мало"></label><button type="button" class="btn ghost sm" data-gresadd="1">Добавить</button></div></details>`;
+      )}<div class="row gap g-res-add"><button type="button" class="btn ghost sm" data-gresadd="1">${icon('plus')}Добавить ресурс</button></div></details>`;
   // направленное заклинание: эффект на столе при успешном броске (spell-fx.js)
   const spFx = s => {
     const AS = G$.AvSchools,
@@ -1287,33 +1288,6 @@ const GSheet = (() => {
       save(true);
     });
   }
-  // «+» в строке «Общие приемы» (gurps-tech-auto.js): выбор навыка, от которого вложить очки; только подходящие навыки персонажа,
-  // требования техники проверяются (не выполнены — кнопка выключена, видно чего нет)
-  function techGen(id) {
-    const sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0'),
-      g = (G$.TechAuto ? G$.TechAuto.general(S, D, calc()) : []).find(x => x.id === id);
-    if (!g) return toast('Техника уже недоступна', 'bad');
-    const box = G$.Rules.modal(
-      HTM`<h2>${esc(g.ru)}: вложить очки</h2><p class="muted small">${esc(g.phRu)} ${sg(g.mod)}${g.limit != null ? `, не выше навыка ${sg(g.limit)}` : ''}. От какого навыка покупать технику?</p><div class="g-defl">${g.items
-        .map(
-          a =>
-            HTM`<div class="g-defr"><span><b>${esc(a.parRu)}</b> <small class="muted">ур. ${a.lvl}${a.miss.length ? ` · нужно: ${esc(a.miss.join(', '))}` : ''}</small></span><button type="button" class="btn ghost sm" data-gtqadd="${esc(a.key)}"${a.miss.length ? ' disabled' : ''}>Вложить очки</button></div>`
-        )
-        .join('')}</div>`
-    );
-    box.addEventListener('click', e => {
-      const b = e.target.closest('[data-gtqadd]');
-      if (!b) return;
-      const r = G$.TechAuto.toBought(S, D, b.dataset.gtqadd);
-      if (!r) return toast('Вложить очки нельзя', 'bad');
-      (D.skills = D.skills || []).push(r);
-      G$.Rules.close();
-      toast(`Техника «${G.ruName(S, 's', r) || r.name}» от «${G.ruName(S, 's', r.default.name) || r.default.name}»: ${r.points} оч.`);
-      save(true);
-    });
-    const f = box.querySelector('[data-gtqadd]:not([disabled])');
-    if (f) f.focus();
-  }
   // бросок навыка по умолчанию (по мотивам gurps-instant-defaults): навыки библиотеки, которых нет на листе,
   // уровень — лучший из умолчаний (атрибут или навык на листе с поправкой, B173); нет умолчания — бросить нельзя
   function defRoll() {
@@ -1476,18 +1450,43 @@ const GSheet = (() => {
         return save(true);
       }
       if (b.dataset.gresadd) {
-        const box = b.closest('.g-res'),
-          nm = (box.querySelector('[data-gresn]').value || '').trim(),
-          mx = box.querySelector('[data-gresm]').value;
-        if (!nm) return toast('Название ресурса', 'bad');
-        (D.res = D.res || []).push({
-          name: nm,
-          v: mx !== '' ? Number(mx) : 0,
-          max: mx !== '' ? Number(mx) : null,
-          min: 0,
-          th: box.querySelector('[data-gresth]').value || '',
+        // поля — в окне, на листе только кнопка (решение автора 14.12.2026)
+        askForm(
+          'Новый ресурс',
+          [
+            { k: 'name', label: 'Название', ph: 'Например, Мана', req: true, maxlength: 30, reqMsg: 'Впиши название ресурса.' },
+            {
+              k: 'max',
+              label: 'Максимум',
+              type: 'number',
+              ph: '20',
+              min: 0,
+              int: true,
+              hint: 'Ресурс начнется полным. Пусто — без предела, начнется с 0.',
+            },
+            {
+              k: 'th',
+              label: 'Пороги',
+              ph: '0: нет сил; 3: мало',
+              hint: 'Подпись рядом со счетчиком: число и слово через двоеточие, пороги через точку с запятой.',
+            },
+          ],
+          {
+            check: v => {
+              const bad = {};
+              if ((D.res || []).some(r => String(r.name).trim().toLowerCase() === v.name.toLowerCase()))
+                bad.name = 'Ресурс с таким названием уже есть.';
+              if (v.th && v.th.split(';').some(p => p.trim() && !/^-?\d+(?:\.\d+)?\s*:\s*\S/.test(p.trim())))
+                bad.th = 'Каждый порог пиши так: число, двоеточие, подпись. Например: 0: нет сил; 3: мало.';
+              return bad;
+            },
+          }
+        ).then(v => {
+          if (!v) return;
+          (D.res = D.res || []).push({ name: v.name, v: v.max ?? 0, max: v.max, min: 0, th: v.th });
+          save(true);
         });
-        return save(true);
+        return;
       }
       if (b.dataset.glost) {
         const [k, n] = b.dataset.glost.split('|');
@@ -1579,8 +1578,6 @@ const GSheet = (() => {
         D.attrs[k] = (Number(D.attrs[k]) || 0) + Number(n);
         return save(true);
       }
-      // общая техника (Финт от любого навыка ближнего боя): выбор навыка для очков
-      if (b.dataset.gtqgen) return techGen(b.dataset.gtqgen);
       // доступная техника (gurps-tech-auto.js) → купленная: запись в навыки персонажа с первым шагом очков
       if (b.dataset.gtqbuy) {
         const r = G$.TechAuto && G$.TechAuto.toBought(S, D, b.dataset.gtqbuy);
@@ -1596,9 +1593,6 @@ const GSheet = (() => {
         const [i, n] = b.dataset.ges.split('|'),
           sk = D.skills[i],
           p = Number(sk.points) || 0;
-        // техника: вложить очки можно, только если выполнены ее требования из данных (решение автора 14.12.2026)
-        const miss = sk.tech && Number(n) > 0 && G$.TechAuto ? G$.TechAuto.prereqMiss(S, D, sk.prereqs) : [];
-        if (miss.length) return toast(`Вложить очки нельзя: нужно ${miss.join(', ')}`, 'bad');
         sk.points = sk.tech ? Math.max(0, p + Number(n)) : G.skillStep(sk, Number(n) > 0);
         return save(true);
       }

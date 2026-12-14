@@ -1154,3 +1154,17 @@ body.f-pgwide .side-art {
   font-size: 0.75rem;
   margin-top: 0.1rem;
 }
+
+/* Форма добавления в окне (askForm в util-base.js, 14.12.2026): на странице — кнопка «Добавить …», поля — здесь */
+.mdl.ask.ask-form .mdl-b { width: min(420px, 100%); }
+.mdl.ask.ask-form.ask-pop .mdl-b { width: min(400px, calc(100vw - 16px)); }
+.ask-form .ask-intro { margin: 0 0 0.5rem; }
+.ask-form .ask-fs { display: grid; gap: 0.55rem; margin: 0 0 0.75rem; }
+.ask-form .ask-f { display: grid; gap: 0.2rem; min-width: 0; }
+.ask-form .ask-f > label { font-size: 0.85rem; font-weight: 600; }
+.ask-form .ask-f > input,
+.ask-form .ask-f > select,
+.ask-form .ask-f > textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.ask-form .ask-hint { font-size: 0.78rem; line-height: 1.3; }
+.ask-form .ask-err { color: var(--bad); font-size: 0.8rem; line-height: 1.3; }
+.ask-form [aria-invalid='true'] { border-color: var(--bad); }

@@ -41,10 +41,12 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
   await p.waitForTimeout(800);
   const per0 = await p.evaluate(() => PF2.calc(state.sys, state.char.data).per.v);
-  await step('bn', () => p.fill('[data-pbn="name"]', 'Благословение'));
-  await step('bs', () => p.selectOption('[data-pbn="sel"]', 'perception'));
-  await step('bt', () => p.selectOption('[data-pbn="type"]', 'status'));
+  // поля бонуса — в окне (askForm)
   await step('badd', () => p.click('[data-pbadd]'));
+  await step('bn', () => p.fill('.ask-form [data-askf="name"]', 'Благословение'));
+  await step('bs', () => p.selectOption('.ask-form [data-askf="sel"]', 'perception'));
+  await step('bt', () => p.selectOption('.ask-form [data-askf="type"]', 'status'));
+  await step('bok', () => p.click('.ask-form [data-ask="1"]'));
   console.log(
     'per',
     per0,

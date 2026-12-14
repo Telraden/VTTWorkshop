@@ -1,6 +1,6 @@
 import { failText, stepCls, seen, sumList } from './wizard-common.js';
 import { G$ } from './reg.js';
-import { $, HTM, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
+import { HTM, askForm, askOk, clone, esc, icoTag, icon, smartHit, toast, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { coinsRead } from './gurps-view.js';
 import './gurps-rules.js'; // требования, шаблоны расы и класса, проверка персонажа — части движка
@@ -430,9 +430,7 @@ async function wizard(root, S, c, save, rerender) {
       }\
       
       \
-      <details class="pickbox">\
-      <summary>Своя черта</summary><div class="row gap"><input id="ctN" placeholder="Название"><input id="ctP" type="number" value="5" style="width:5rem" title="Цена">\
-      <button type="button" class="btn ghost sm" data-tcustom="1">Добавить</button></div></details></section>
+      <div class="row gap"><button type="button" class="btn ghost sm" data-tcustom="1">${icon('plus')}Добавить свою черту</button></div></section>
       <section>\
       <h3>Библиотека</h3><div class="row gap">${TFILT.map(
         ([k, n]) => `<button type="button" class="pal-i${wst.f === k ? ' on' : ''}" data-tf="${k}">${n}</button>`
@@ -521,21 +519,7 @@ async function wizard(root, S, c, save, rerender) {
           </ul>`
         : '<p class="muted">Пока нет навыков. Щелкни по строке в библиотеке справа, чтобы добавить; правый щелчок покажет описание.</p>'
     }\
-      <details class="pickbox"><summary>Свой или универсальный навык</summary>\
-      <p class="small muted">Универсальный навык пишется с «!» в конце («Наука!»). Привязанные к нему навыки не ниже его уровня.</p>\
-      <div class="row gap"><input id="csN" placeholder="Например, Наука!"><select id="csA" title="Атрибут">${[
-        'iq',
-        'dx',
-        'ht',
-        'st',
-        'per',
-        'will',
-      ]
-        .map(a => `<option value="${a}">${esc(ANAME[a] || a)}</option>`)
-        .join('')}</select><select id="csD" title="Сложность">${['e', 'a', 'h', 'vh', 'w']
-        .map(k => `<option value="${k}"${k === 'a' ? ' selected' : ''}>${esc(DNAME[k])}</option>`)
-        .join('')}</select>\
-      <button type="button" class="btn ghost sm" data-scustom="1">Добавить</button></div></details>\
+      <div class="row gap"><button type="button" class="btn ghost sm" data-scustom="1">${icon('plus')}Добавить свой навык</button></div>\
       </section>
       \
       <section>\
@@ -655,10 +639,7 @@ async function wizard(root, S, c, save, rerender) {
       }\
       
       \
-      <details class="pickbox">\
-      <summary>Свой предмет</summary><div class="row gap"><input id="ceN" placeholder="Название"><input id="ceW" placeholder="Вес, ${GURPS4.wName(S, d)}" style="width:6rem">\
-      <input id="ceV" placeholder="Цена" style="width:6rem"><button type="button" class="btn ghost sm" data-ecustom="1">Добавить</button>\
-      </div></details></section>
+      <div class="row gap"><button type="button" class="btn ghost sm" data-ecustom="1">${icon('plus')}Добавить свой предмет</button></div></section>
       <section><h3>Библиотека</h3>${moneyHtml(S, d, 'Деньги персонажа')}<label class="chk small" title="Предмет выдал ведущий: деньги не списываются"><input type="checkbox" data-wfree="1"${wst.free ? ' checked' : ''}><span>Бесплатно: выдал ведущий</span></label>${GURPS4.Grade.bar(S)}${search(
         L.equipment,
         e0 => {
@@ -1113,10 +1094,23 @@ async function wizard(root, S, c, save, rerender) {
       d.traits.splice(Number(ds.tdel), 1);
       return save(true);
     }
+    // свои черта, навык, предмет: поля — в окне, на странице только кнопки (решение автора 14.12.2026)
     if (ds.tcustom) {
-      const n = $('#ctN', root).value.trim();
-      if (!n) return;
-      d.traits.push({ id: uid(), name: n, base_points: Number($('#ctP', root).value) || 0, tags: [], reference: '' });
+      const v = await askForm('Своя черта', [
+        { k: 'name', label: 'Название', ph: 'Например, Чутье на ловушки', req: true, maxlength: 80, reqMsg: 'Впиши название черты.' },
+        {
+          k: 'pts',
+          label: 'Цена, очков',
+          type: 'number',
+          value: 5,
+          int: true,
+          req: true,
+          reqMsg: 'Впиши цену в очках.',
+          hint: 'Минус — недостаток, плюс — преимущество.',
+        },
+      ]);
+      if (!v) return;
+      d.traits.push({ id: uid(), name: v.name, base_points: v.pts, tags: [], reference: '' });
       return save(true);
     }
     if (ds.sadd) {
@@ -1138,17 +1132,24 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.scustom) {
-      const n = $('#csN', root).value.trim();
-      if (!n) return;
-      d.skills.push({
-        id: uid(),
-        name: n,
-        difficulty: `${$('#csA', root).value}/${$('#csD', root).value}`,
-        points: 1,
-        tags: [],
-        reference: '',
-      });
-      toast('Добавлено: ' + n);
+      const v = await askForm(
+        'Свой или универсальный навык',
+        [
+          { k: 'name', label: 'Название', ph: 'Например, Наука!', req: true, maxlength: 80, reqMsg: 'Впиши название навыка.' },
+          {
+            k: 'a',
+            label: 'Атрибут',
+            type: 'select',
+            value: 'iq',
+            opts: ['iq', 'dx', 'ht', 'st', 'per', 'will'].map(a => [a, ANAME[a] || a]),
+          },
+          { k: 'df', label: 'Сложность', type: 'select', value: 'a', opts: ['e', 'a', 'h', 'vh', 'w'].map(k => [k, DNAME[k]]) },
+        ],
+        { intro: 'Универсальный навык пишется с «!» в конце («Наука!»). Привязанные к нему навыки не ниже его уровня.' }
+      );
+      if (!v) return;
+      d.skills.push({ id: uid(), name: v.name, difficulty: `${v.a}/${v.df}`, points: 1, tags: [], reference: '' });
+      toast('Добавлено: ' + v.name);
       return save(true);
     }
     if (ds.wun) {
@@ -1275,13 +1276,17 @@ async function wizard(root, S, c, save, rerender) {
       return save(true);
     }
     if (ds.ecustom) {
-      const n = $('#ceN', root).value.trim();
-      if (!n) return;
+      const v = await askForm('Свой предмет', [
+        { k: 'name', label: 'Название', ph: 'Например, Фляга', req: true, maxlength: 80, reqMsg: 'Впиши название предмета.' },
+        { k: 'w', label: `Вес, ${GURPS4.wName(S, d)}`, type: 'number', min: 0, hint: 'Пусто — без веса.' },
+        { k: 'cost', label: 'Цена', type: 'number', min: 0, hint: 'Пусто — бесплатно. Деньги не списываются.' },
+      ]);
+      if (!v) return;
       d.equip.push({
         id: uid(),
-        name: n,
-        weight: GURPS4.wStore(S, d, $('#ceW', root).value),
-        value: $('#ceV', root).value || '0',
+        name: v.name,
+        weight: GURPS4.wStore(S, d, v.w == null ? '' : String(v.w)),
+        value: v.cost == null ? '0' : String(v.cost),
         qty: 1,
         equipped: true,
         tags: [],

@@ -34,8 +34,10 @@ const { chromium } = require('playwright');
     if (await p.$('summary:has-text("События и луны")')) break;
   }
   await step('open', () => p.click('summary:has-text("События и луны")'));
-  await step('n', () => p.fill('#csN', 'Лето'));
+  // поля времени года — в окне (askForm)
   await step('add', () => p.click('[data-calsadd]'));
+  await step('n', () => p.fill('.ask-form [data-askf="name"]', 'Лето'));
+  await step('ok', () => p.click('.ask-form [data-ask="1"]'));
   await p.waitForTimeout(400);
   console.log(
     await p.evaluate(() => JSON.stringify(state.char.calendar.seasons)),

@@ -166,20 +166,28 @@ require('fs').mkdirSync(O, { recursive: true });
   for (const t of tabs) {
     await p.click(`.stabs >> text=${t}`).catch(() => {});
     await p.waitForTimeout(150);
-    if (await p.$('#cevT')) break;
+    if (await p.$('[data-calevadd]')) break;
   }
   if (await p.$('summary:has-text("События и луны")')) {
     await step('evo', () => p.click('summary:has-text("События и луны")'));
-    await step('evt', () => p.fill('#cevT', 'Ярмарка'));
+    // поля события и луны — в окне (askForm)
+    await step('eva', () => p.click('[data-calevadd]'));
+    await step('evt', () => p.fill('.ask-form [data-askf="text"]', 'Ярмарка'));
     await p.evaluate(() => {
-      const d = document.querySelector('#cevD');
+      const d = document.querySelector('.ask-form [data-askf="d"]');
       d.value = Number(d.value) + 1;
     });
-    await step('eva', () => p.click('[data-calevadd]'));
+    await step('evok', () => p.click('.ask-form [data-ask="1"]'));
     await p.waitForTimeout(400);
-    await step('evo', () => p.click('summary:has-text("События и луны")'));
-    await step('mn', () => p.fill('#cmN', 'Массер'));
+    // блок остается раскрытым после добавления (точечное обновление): раскрыть, только если закрыт
+    await p.evaluate(() =>
+      [...document.querySelectorAll('details')]
+        .filter(x => /События и луны/.test((x.querySelector('summary') || {}).textContent || ''))
+        .forEach(x => (x.open = true))
+    );
     await step('ma', () => p.click('[data-calmadd]'));
+    await step('mn', () => p.fill('.ask-form [data-askf="name"]', 'Массер'));
+    await step('mok', () => p.click('.ask-form [data-ask="1"]'));
     await p.waitForTimeout(400);
     await step('+8', () => p.click('[data-cal="8"]'));
     await step('+8', () => p.click('[data-cal="8"]'));
