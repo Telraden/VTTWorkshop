@@ -254,6 +254,21 @@
   right: 0.75rem;
   transform: none;
 }
+/* полка быстрых действий на столе: вместо рисованной рамки с ромбами (frame-button.webp) и холодного свечения —
+   рамка вида: одна линия; у «Мягкого» — скругление и мягкая тень; у «Кованого» с деталями — кованые уголки ниже */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .tb-hot,
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .tb-hot {
+  border: var(--hot-b, 1px) solid var(--ln2);
+  border-image: none;
+  border-radius: var(--lk-r-pop);
+  background-color: color-mix(in srgb, var(--pan) 94%, transparent);
+  background-image: none;
+  box-shadow: var(--lk-sh-box);
+  padding: 6px;
+}
+:root:not([data-skin]) body.look-soft:not(.old-ui) .tb-hot {
+  box-shadow: var(--lk-sh-pop);
+}
 :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) :is(.tab-menu, .ted-ctx, .h-menu) button {
   border-radius: calc(var(--lk-r-pop) - 3px);
   transition: background-color var(--lk-dur) var(--lk-ease), color var(--lk-dur) var(--lk-ease);
@@ -735,6 +750,13 @@
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
   background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px;
 }
+/* полка быстрых действий: уголки поменьше (полка низкая), без металла и царапин */
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .tb-hot {
+  background-image: var(--deco-corners);
+  background-position: left top, right top, left bottom, right bottom;
+  background-repeat: no-repeat;
+  background-size: 18px 18px;
+}
 /* вложенный блок — без уголков, только царапины */
 :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray) :is(.blk, .card),
 :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .card,
@@ -761,7 +783,7 @@
   background: var(--deco-div) center / 100% 12px no-repeat;
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side, .card, .citem) {
+  :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side, .card, .citem, .tb-hot) {
     background-image: none;
   }
 }
