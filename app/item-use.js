@@ -27,6 +27,20 @@ const isMatl = e => /Сырье и ремесло|Ингредиент|Ресу�
 // яд или масло на оружие: в описании «Наносится на…» или «одно нанесение» (АвПП: флакон одноразовый)
 const COAT = /наносится на|одно нанесение|нанесение на клинок|applied to (?:a |one )?(?:weapon|blade)/i;
 const POISON = /(^|[^а-яё])яд(?![а-яё])|ядовит|poison/i;
+// вид предмета для CONSUMABLE: название, конец группы и свои метки; общий раздел «Снаряжение и зелья» (кирки, нитки, прицелы) не в счет
+const kindOf = e =>
+  [
+    e.name,
+    e.ru,
+    String(e.grp || '')
+      .split('/')
+      .pop(),
+    e.cat,
+    e.type,
+    ...(e.tags || []).filter(t => !/Снаряжение и зелья/i.test(t)),
+  ]
+    .filter(Boolean)
+    .join(' ');
 // описание для чата: без служебных «Профессия: …», ссылок на книгу и «Флакон одноразовый»
 const gist = (t, n = 200, one = false) => {
   const s = String(t || '')
@@ -138,8 +152,7 @@ const effectsOf = (S, e) => {
   if (!out.length && isFood(e))
     return [{ k: 'eat', drink: /Напит|drink/i.test(`${e.grp || ''} ${(e.tags || []).join(' ')}`), text: gist(t) }];
   // описание есть, но эффекта в нем нет («На 24 часа», «Взрыв вокруг себя…») — тратится, описание в чат
-  if (!out.length && e && !isMatl(e) && gist(t).length > 3 && CONSUMABLE.test([e.name, e.ru, e.grp, ...(e.tags || [])].join(' ')))
-    return [{ k: 'text', text: gist(t), raw: 1 }];
+  if (!out.length && e && !isMatl(e) && gist(t).length > 3 && CONSUMABLE.test(kindOf(e))) return [{ k: 'text', text: gist(t), raw: 1 }];
   return out;
 };
 // предмет — расходник: по названию, группе, виду или по тому, что в тексте нашелся эффект
@@ -147,7 +160,7 @@ function usable(S, e) {
   if (!e || (e.weapons || []).length || e.mag || e.box) return false;
   if (e.use) return true;
   if (isMatl(e)) return false;
-  const kind = [e.name, e.ru, e.grp, e.cat, e.type, ...(e.tags || [])].filter(Boolean).join(' ');
+  const kind = kindOf(e);
   if (WEAPONISH.test(String(e.type || '')) && !/potion|зель/i.test(kind)) return false;
   return !!(
     isFood(e) ||
@@ -526,7 +539,7 @@ function btn(S, e, i, cid = '', tid = '', o = {}) {
   const no = Inv.qty(e) < 1;
   if (o.label)
     return `<button type="button" class="btn sm use-b" data-use="${i}" data-ucid="${esc(cid)}" data-utid="${esc(tid)}"${no ? ' disabled' : ''}>${verbOf(S, e)}</button>`;
-  return `<button type="button" class="ib use-b" data-use="${i}" data-ucid="${esc(cid)}" data-utid="${esc(tid)}"${no ? ' disabled' : ''} title="Использовать: ${esc(tip)}">⚗</button>`;
+  return `<button type="button" class="ib use-b" data-use="${i}" data-ucid="${esc(cid)}" data-utid="${esc(tid)}"${no ? ' disabled' : ''} data-tip="Использовать: ${esc(tip)}" aria-label="Использовать: ${esc(tip)}">⚗</button>`;
 }
 document.addEventListener(
   'click',
