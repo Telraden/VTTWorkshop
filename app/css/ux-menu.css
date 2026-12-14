@@ -682,8 +682,31 @@ body.ui-bar .mnu-row2 {
   overflow: hidden;
 }
 /* вторая строка в одну линию: не влезшие кнопки экрана — в «⋯» (app-menu.js, barFit) */
-body.ui-bar #topAct > .mnu-ovh {
+body.ui-fit #topAct > .mnu-ovh {
   display: none;
+}
+/* кнопкам экрана тесно (barFit): вкладки и кнопки с подписью — одними значками, как на средней ширине */
+body.ui-fit #topAct.ta-ic > .tab,
+body.ui-fit #topAct.ta-ic > .btn.f-ic {
+  font-size: 0;
+  gap: 0;
+  padding: 0.4rem 0.55rem;
+}
+body.ui-fit #topAct.ta-ic > .tab .i,
+body.ui-fit #topAct.ta-ic > .btn.f-ic .i {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+}
+body.ui-fit #topAct.ta-ic > .tab .badge,
+body.ui-fit #topAct.ta-ic > .btn.f-ic .badge {
+  font-size: 0.8rem;
+}
+/* вид «А» (меню поверх экрана): кнопки экрана в шапке — одной строкой, лишние в «⋯» (barFit) */
+body.ui-fit:not(.ui-bar) #topAct {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  min-width: 0;
 }
 .mnu-bmore {
   position: relative;

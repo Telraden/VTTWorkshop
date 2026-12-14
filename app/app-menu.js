@@ -893,7 +893,7 @@ const BN = [
   ['world', 'Мир', 'u-lore'],
   ['comp', 'Компендиум', 'u-compendium'],
 ];
-const Bar = { secs: null, row2: null, subs: null, act: null, sum: null, bnav: null, q: null, sumKey: '' };
+const Bar = { secs: null, row2: null, subs: null, act: null, sum: null, bnav: null, q: null, more: null, sumKey: '' };
 // строка поиска в шапке (оба вида меню, 14.12.2026): Enter, кнопка-лупа рядом (#compBtn) или Ctrl+Q — компендиум с набранным текстом;
 // на узком экране строки нет, остается лупа
 function qMount(top) {
@@ -936,7 +936,7 @@ function qFit() {
       need = kids.reduce((n, x) => n + x.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1),
       have = ta.clientWidth;
     if (!q.classList.contains('ic') && have + 1 < need) q.classList.add('ic');
-    else if (q.classList.contains('ic') && have - need > 330) q.classList.remove('ic');
+    else if (q.classList.contains('ic') && have - need > 330 && !ta.querySelector(':scope > .mnu-ovh')) q.classList.remove('ic');
   }
   // подпись по ширине строки: целиком, короче, совсем коротко
   const w = q.getBoundingClientRect().width,
@@ -948,7 +948,7 @@ function qFit() {
 let qFitT = 0;
 const qFitSoon = () => {
   cancelAnimationFrame(qFitT);
-  qFitT = requestAnimationFrame(qFit);
+  qFitT = requestAnimationFrame(() => barFit());
 };
 // набранное в строке поиска шапки; забирается (строка очищается), когда открывается компендиум
 function hdrQ() {
@@ -1027,7 +1027,7 @@ async function barPaint() {
   // в другом виде полосы нет совсем: разделы с отметками data-mnuhsec остаются только на главной
   if (!on) {
     Bar.secs.innerHTML = Bar.subs.innerHTML = Bar.bnav.innerHTML = Bar.sum.innerHTML = Bar.sumKey = '';
-    return;
+    return barFit();
   }
   const s = st();
   if (!s) return;
@@ -1103,29 +1103,40 @@ async function barPaint() {
 }
 // вторая строка — в одну линию: кнопки экрана, которым не хватило места, уходят в «⋯» этой строки (с конца);
 // в меню «⋯» — их копии-ссылки, щелчок нажимает настоящую кнопку (обработчики экрана остаются на #topAct)
+// Так же — шапка экрана в виде «А» (меню поверх экрана, 14.12.2026): кнопки экрана в первой строке шапки в одну линию,
+// не влезшие — в «⋯» сразу за ними (body.ui-fit); строка поиска уступает им место первой (qFit).
 function barFit() {
   const t = $('#topAct');
   if (!Bar.act || !t) return;
-  let more = $('.mnu-bmore', Bar.act);
-  const kids = [...t.children];
+  let more = Bar.more;
+  const kids = [...t.children],
+    fit = !oldUi() && !narrow();
   kids.forEach(k => k.classList.remove('mnu-ovh'));
-  if (!barOn() || narrow()) {
+  t.classList.remove('ta-ic');
+  document.body.classList.toggle('ui-fit', fit);
+  if (!fit) {
     if (more) more.hidden = true;
+    qFit();
     return barMenu(false);
   }
   if (!more) {
-    more = document.createElement('span');
+    more = Bar.more = document.createElement('span');
     more.className = 'mnu-bmore';
     more.innerHTML =
       '<button type="button" class="btn ghost mnu-bmb" data-mnuovf="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще действия экрана" title="Еще действия экрана">⋯</button><span class="mnu-bmenu" role="menu" hidden></span>';
-    Bar.act.append(more);
   }
+  // «⋯» — сразу за кнопками экрана, где бы они ни стояли (вторая строка полосы или шапка)
+  if (t.nextElementSibling !== more) t.after(more);
   more.hidden = true;
+  // строка поиска сжимается до лупы раньше, чем кнопки уходят в «⋯»
+  qFit();
   const vis = kids.filter(k => k.offsetWidth > 0);
   const over = () => t.scrollWidth > t.clientWidth + 1;
   // сначала сводка сокращается до значков с числами, потом лишние кнопки уходят в «⋯»
   Bar.sum.classList.remove('mnu-bsum-c');
-  if (over()) Bar.sum.classList.add('mnu-bsum-c');
+  if (barOn() && over()) Bar.sum.classList.add('mnu-bsum-c');
+  // потом вкладки и кнопки с подписью — одними значками (как на средней ширине)
+  if (over()) t.classList.add('ta-ic');
   // место для «⋯» оставляется, только когда что-то уже не влезло
   if (over()) {
     more.hidden = false;
@@ -1134,7 +1145,7 @@ function barFit() {
   if (more.hidden) barMenu(false);
 }
 function barMenu(open) {
-  const more = Bar.act && $('.mnu-bmore', Bar.act);
+  const more = Bar.more;
   if (!more) return;
   const b = $('.mnu-bmb', more),
     m = $('.mnu-bmenu', more);
@@ -1174,14 +1185,14 @@ async function barGo(sec) {
 }
 document.addEventListener('click', e => {
   const o = e.target.closest && e.target.closest('[data-mnuovf], [data-mnuovi]');
-  const m = Bar.act && $('.mnu-bmenu', Bar.act);
+  const m = Bar.more && $('.mnu-bmenu', Bar.more);
   if (!o) {
     if (m && !m.hidden && !e.target.closest('.mnu-bmore')) barMenu(false);
   } else if (o.dataset.mnuovf) return void barMenu(m.hidden);
   else {
     const src = (m._src || [])[+o.dataset.mnuovi];
     barMenu(false);
-    $('.mnu-bmb', Bar.act).focus();
+    $('.mnu-bmb', Bar.more).focus();
     return void (src && src.click());
   }
   const t = e.target.closest && e.target.closest('[data-mnubar], [data-mnumore]');
@@ -1205,13 +1216,13 @@ document.addEventListener('click', e => {
   document.addEventListener(
     'keydown',
     e => {
-      const m = Bar.act && $('.mnu-bmenu', Bar.act);
-      if (!m || m.hidden || (!m.contains(document.activeElement) && document.activeElement !== $('.mnu-bmb', Bar.act))) return;
+      const m = Bar.more && $('.mnu-bmenu', Bar.more);
+      if (!m || m.hidden || (!m.contains(document.activeElement) && document.activeElement !== $('.mnu-bmb', Bar.more))) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         barMenu(false);
-        $('.mnu-bmb', Bar.act).focus();
+        $('.mnu-bmb', Bar.more).focus();
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const l = [...m.querySelectorAll('button')],
