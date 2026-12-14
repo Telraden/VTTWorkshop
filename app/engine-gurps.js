@@ -5,6 +5,7 @@ import { sysCap, chCap } from './sys-ui.js';
 import * as GNames from './gurps-names.js';
 import { makeArt } from './gurps-art.js';
 import { makeLib } from './gurps-lib.js';
+import { Limbs } from './gurps-limbs.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -404,7 +405,11 @@ const GURPS4 = (() => {
       per = ov(iq + (A.per || 0) + ab('per'), 'per'),
       fp = ov(ht + (A.fp || 0) + ab('fp'), 'fp');
     const bs = ov((dx + ht) / 4 + (A.bs || 0) * 0.25 + ab('basic_speed'), 'bs'),
-      bm = ov(Math.floor(bs) + (A.bm || 0) + ab('basic_move'), 'bm');
+      bm0 = ov(Math.floor(bs) + (A.bm || 0) + ab('basic_move'), 'bm'),
+      // хромота от черты Lame или искалеченной ноги и ступни (gurps-limbs.js; Basic Set, с. 141, 421): Базовый ход 0, 2 или
+      // не больше половины Базовой скорости
+      bm = Limbs.basicMove(d, bm0, bs),
+      legless = bm === 0 && bm0 > 0;
     const stL = st + ab('st_lift'),
       bl = (stL * stL) / 5 >= 10 ? Math.round((stL * stL) / 5) : Math.round(((stL * stL) / 5) * 10) / 10;
     const row = stRow(st + ab('st_strike'));
@@ -422,7 +427,7 @@ const GURPS4 = (() => {
     );
     // нагрузка не снижает уклонение ниже 1 (Basic Set, с. 17)
     const dodge0 = Math.max(1, Math.floor(bs) + 3 + ab('dodge') - enc + db),
-      move0 = Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc]));
+      move0 = legless ? 0 : Math.max(1, Math.floor(bm * [1, 0.8, 0.6, 0.4, 0.2][enc]));
     // раны и усталость (Basic Set, с. 419, 426): меньше 1/3 ЕЖ — «Шатается», ход и уклонение вдвое; меньше 1/3 ЕУ — «Вымотан»,
     // ход, уклонение и СЛ вдвое (СЛ — без влияния на урон и ЕЖ); эффекты складываются, округление вверх.
     // Действует состояние: рана ставит его сама (GURPS4.afterHurt), снять можно в меню состояний
@@ -442,6 +447,7 @@ const GURPS4 = (() => {
       // (с. 364, «Movement: None!»). Всегда можно пройти хотя бы один гекс, кроме сидя и оглушения
       movePost = (m => {
         if (hasC('unconscious')) return { v: 0, why: 'без сознания' };
+        if (legless && !hasC('flying')) return { v: 0, why: 'ног нет: стоять и ходить нельзя (с. 141)' };
         if (hasC('stun') || hasC('mstun')) return { v: 0, why: 'оглушен: «Ничего не делать»' };
         if (hasC('sit')) return { v: 0, why: 'сидя двигаться нельзя' };
         // прижатый беспомощен и не делает маневров, требующих движения (с. 370)
@@ -554,6 +560,7 @@ const GURPS4 = (() => {
       fp,
       bs,
       bm,
+      bmLame: bm !== bm0 ? bm0 : null,
       over: ovKeys,
       bl,
       thr: row[1],

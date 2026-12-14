@@ -52,8 +52,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
     body.one.join()
   );
   ok(
-    'Lame (Missing Legs): ног и ступней нет',
-    ['leg-r:lost', 'leg-l:lost', 'foot-r:lost', 'foot-l:lost'].every(k => body.legless.includes(k)),
+    'Lame (Missing Legs): нет одной (левой) ноги и ступни (с. 141)',
+    ['leg-l:lost', 'foot-l:lost', 'leg-r', 'foot-r'].every(k => body.legless.includes(k)),
     body.legless.join()
   );
   ok(
@@ -132,12 +132,76 @@ fs.mkdirSync(SHOTS, { recursive: true });
   c = await load();
   ok('«цела» снимает отметку', !c.data.limbs || !c.data.limbs['arm-l'], JSON.stringify(c.data.limbs));
   ok('правая выбита осталась', c.data.limbs && c.data.limbs['arm-r'] === 'out');
+  // ---------- последствия по Basic Set ----------
+  const fx = () =>
+    p.evaluate(() => {
+      const D = VTT.state.char.data,
+        K = VTT.GURPS4.calc(D);
+      return {
+        bm: K.bm,
+        bs: K.bs,
+        move: K.move,
+        atk: VTT.Conds.gurps(D, 'atk', 'dx'),
+        ratk: VTT.Conds.gurps(D, 'ratk', 'dx'),
+        lmb: VTT.Limbs.rollMod(D, 'atk'),
+        why: VTT.Conds.gurpsWhy(D, 'atk', 'dx'),
+        arms: VTT.Hands ? VTT.Hands.handsOf(D).arms : null,
+        prone: VTT.Conds.has(D, 'prone'),
+      };
+    });
+  let f = await fx();
+  ok('один глаз (черта): −1 к ближней атаке, −3 к дистанционной (с. 147)', f.atk === -1 && f.ratk === -3, JSON.stringify(f));
+  ok('в окне броска видно «Один глаз −1»', /Один глаз −1/.test(f.why), f.why);
+  ok('Базовый ход без хромоты — как был', f.bm === Math.floor(f.bs), JSON.stringify(f));
+  // ступня искалечена: Lame (Crippled Legs) — Базовый ход не больше половины Базовой скорости, −3 к ближнему бою, падает
+  await p.click('.wv-lpop [data-wvlclose]').catch(() => {});
+  await p.click('.wv-drs [data-wvlimb="foot"]');
+  await W(300);
+  await p.click('.wv-lpop [data-wvls="foot-l|crip"]');
+  await W(500);
+  f = await fx();
+  ok(
+    'ступня искалечена: Базовый ход ⌊Базовой скорости / 2⌋, −3 и −1 к ближней атаке',
+    f.bm === Math.floor(f.bs / 2) && f.lmb === -4,
+    JSON.stringify(f)
+  );
+  ok('падает: состояние «Лежа» (с. 421)', f.prone, JSON.stringify(f));
+  ok(
+    'в чате «падает (с. 421)»',
+    await p.evaluate(() => VTT.Chat.msgs.some(m => /ступня — искалечена; падает \(с\. 421\)/.test(m.text || '')))
+  );
+  ok('в окне — «Учтено в листе: …»', /Учтено в листе: искалечена ступня/.test(await p.textContent('.wv-lpop')));
+  // нога отсутствует: Lame (Missing Legs) — Базовый ход 2, −6
+  await p.click('.wv-lpop [data-wvlclose]');
+  await p.click('.wv-drs [data-wvlimb="leg"]');
+  await W(300);
+  await p.click('.wv-lpop [data-wvls="leg-l|lost"]');
+  await W(500);
+  f = await fx();
+  ok('нет ноги: Базовый ход 2, −6 и −1 к ближней атаке', f.bm === Math.min(2, Math.floor(f.bs)) && f.lmb === -7, JSON.stringify(f));
+  await p.click('.wv-lpop [data-wvls="leg-r|crip"]');
+  await W(500);
+  f = await fx();
+  ok('все ноги: Базовый ход 0, Ход 0 (Legless)', f.bm === 0 && f.move === 0, JSON.stringify(f));
+  // рука искалечена — держит одна рука (с. 421)
+  await p.click('.wv-lpop [data-wvlclose]');
+  await p.click('.wv-drs [data-wvlimb="arm"]');
+  await W(300);
+  await p.click('.wv-lpop [data-wvls="arm-l|crip"]');
+  await W(500);
+  f = await fx();
+  ok('рука искалечена: свободных рук для оружия 1', f.arms === 1, JSON.stringify(f));
+  ok(
+    'в чате «роняет то, что было в этой руке»',
+    await p.evaluate(() => VTT.Chat.msgs.some(m => /роняет то, что было в этой руке/.test(m.text || '')))
+  );
+  await p.screenshot({ path: path.join(SHOTS, 'limbs-fx-1440.png') });
   // 390
   await p.setViewportSize({ width: 390, height: 844 });
   await W(700);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok('390: ничего не выходит за край', over <= 1, String(over));
-  await p.$eval('.wv-lpop', x => x.scrollIntoView({ block: 'center' }));
+  await p.$eval('.wv-lpop, .wv-drs', x => x.scrollIntoView({ block: 'center' }));
   await p.screenshot({ path: path.join(SHOTS, 'limbs-390.png') });
   ok('без ошибок страницы', !errs.length, errs.join('; '));
   const n = res.filter(Boolean).length;

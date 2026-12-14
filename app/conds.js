@@ -769,6 +769,8 @@ const Conds = (() => {
     if (attr === 'dx') m += o.dx;
     if (attr === 'iq') m += o.iq;
     m += o.all;
+    // части тела (gurps-limbs.js): хромота и один глаз — к атакам (Basic Set, с. 141, 147)
+    if (G$.Limbs && h) m += G$.Limbs.rollMod(h, kind);
     return m;
   }
   // GURPS: что именно дает поправку — «Лежа −4, Шок −2» (для строки «Состояния» в окне броска)
@@ -778,6 +780,7 @@ const Conds = (() => {
       .map(c => [def('gurps4', c.id).name, gurps({ conds: [c] }, kind, attr)])
       .filter(x => x[1])
       .map(x => `${x[0]} ${x[1] > 0 ? '+' : '−'}${Math.abs(x[1])}`)
+      .concat(G$.Limbs ? [G$.Limbs.rollWhy(h, kind)].filter(Boolean) : [])
       .join(', ');
   }
   // PF2e: типизированные модификаторы от состояний

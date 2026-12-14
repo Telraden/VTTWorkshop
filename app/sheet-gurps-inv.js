@@ -562,6 +562,15 @@ function makeGInv(X) {
       ? `<small class="wv-hurt">${H.map(p => `<span class="st-${p.st}">${esc(p.n)}: ${Limbs.stName(p.st)}</span>`).join('')}</small>`
       : '';
   }
+  // последствия по Basic Set (gurps-limbs.js fx): что лист уже учел в Ходе, атаках и руках
+  function limbNotes(K) {
+    const N = Limbs.fx(K.D).notes;
+    return `<p class="wv-lnote">${
+      N.length
+        ? 'Учтено в листе: ' + esc(N.join('; ')) + '.'
+        : 'Выбита — отметка без правил; искалеченная и отсутствующая часть меняют Ход, атаки и руки по Basic Set.'
+    }</p>`;
+  }
   // окно зоны: каждая часть — четыре состояния; закрепленное чертой — подписью, без кнопок
   function limbPop(K) {
     if (!limbK) return '';
@@ -580,9 +589,7 @@ function makeGInv(X) {
               ).join('')}</span>`
         }</div>`;
       })
-      .join(
-        ''
-      )}<p class="wv-lnote">Последствия по Basic Set лист не считает: отметка и строка в чат.</p><button type="button" class="btn sm ghost" data-wvlclose="1">Закрыть</button></div>`;
+      .join('')}${limbNotes(K)}<button type="button" class="btn sm ghost" data-wvlclose="1">Закрыть</button></div>`;
   }
   function statsHtml(K) {
     const { G, D } = K,
@@ -813,11 +820,19 @@ function makeGInv(X) {
           part = Limbs.bodyOf(K.D).find(p => p.key === key);
         if (!part || Limbs.stateOf(K.D, part) === st) return;
         if (!Limbs.setState(K.D, key, st)) return;
+        // Basic Set, с. 421: искалеченная нога или ступня — падает; кисть или рука — роняет то, что держала
+        const bad = st === 'crip' || st === 'lost',
+          fall = bad && (part.zone === 'leg' || part.zone === 'foot') && G$.Conds && !G$.Conds.has(K.D, 'prone'),
+          drop = bad && (part.zone === 'hand' || part.zone === 'arm');
+        if (fall) G$.Conds.add('gurps4', K.D, 'prone');
+        const F = Limbs.fx(K.D);
         if (G$.Chat)
           G$.Chat.add({
             kind: 'sys',
             who: X.C.name || 'Персонаж',
-            text: `${X.C.name || 'Персонаж'}: ${part.n.toLowerCase()} — ${st ? Limbs.stName(st) : 'снова цела'}`,
+            text: `${X.C.name || 'Персонаж'}: ${part.n.toLowerCase()} — ${st ? Limbs.stName(st) : 'снова цела'}${
+              fall ? '; падает (с. 421)' : ''
+            }${drop ? '; роняет то, что было в этой руке (с. 421)' : ''}${F.notes.length ? '. ' + F.notes.join('; ') : ''}`,
             vis: 'open',
           });
         commit();
