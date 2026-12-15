@@ -835,6 +835,26 @@ b`,
         TH.filter(e => rk(baseOf(e).id).length).map(e => (JSON.stringify(rk(e.id)) === JSON.stringify(rk(baseOf(e).id)) ? 'ok' : e.name)),
         ['ok', 'ok']
       );
+      // оружие АвПП с числами Basic Set: режимы — те же, что у вещи GURPS (копье — бросок B273, щиты — удар щитом B287;
+      // tools/avpp-book-modes.js, просьба автора 15.12.2026 «оставшиеся штуки добить»)
+      const AI = AS.lib.setting.items,
+        BM = [
+          ['avg-22', 'Spear', 'Thrown'],
+          ['avg-72', 'Light Shield', 'Shield Bash'],
+          ['avg-70', 'Small Shield', 'Shield Bash'],
+          ['avg-75', 'Medium Shield', 'Shield Bash'],
+          ['avg-73', 'Large Shield', 'Shield Bash'],
+        ],
+        mk = w => [w.damage, w.reach || '', w.block || '', w.strength || '', w.accuracy || '', w.range || '', w.bulk || ''].join('/');
+      eq(
+        'АвПП: бросок «Копья» и удар щитом — те же числа, что у вещи GURPS',
+        BM.filter(([id, g, u]) => {
+          const w = ((AI.find(x => x.id === id) || {}).weapons || []).find(x => x.usage === u),
+            gw = ((LG.find(x => x.name === g) || {}).weapons || []).find(x => (u === 'Thrown' ? x.usage === 'Thrown' : x.block != null));
+          return !w || !gw || mk(w) !== mk(gw);
+        }).map(x => x[0]),
+        []
+      );
     }
     return out;
   });
