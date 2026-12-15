@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge: статусы вещей и сумки в виде «Инвентарь» (макеты)</title>
+<!-- Только макет (15.12.2026). Код приложения не меняется. Варианты: ?v=1 вкладки-контейнеры, ?v=2 полка сумок слева,
+     ?v=3 группы в одной сетке. Доп.: &tab=all|eq|inv|bp|qv|pb|away, &drop=ask|done -->
+<script src="icons.js"></script>
+<style>
+@font-face{font-family:Inter;src:url(assets/inter-cyrillic-400-normal.woff2) format('woff2');font-weight:400;unicode-range:U+0400-045F}
+@font-face{font-family:Inter;src:url(assets/inter-cyrillic-600-normal.woff2) format('woff2');font-weight:600;unicode-range:U+0400-045F}
+@font-face{font-family:Inter;src:url(assets/inter-cyrillic-700-normal.woff2) format('woff2');font-weight:700;unicode-range:U+0400-045F}
+@font-face{font-family:Inter;src:url(assets/inter-latin-400-normal.woff2) format('woff2');font-weight:400}
+@font-face{font-family:Inter;src:url(assets/inter-latin-600-normal.woff2) format('woff2');font-weight:600 700}
+@font-face{font-family:Corm;src:url(assets/cormorant-unicase-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-045F}
+@font-face{font-family:Corm;src:url(assets/cormorant-unicase-latin-700-normal.woff2) format('woff2')}
+:root{--bg:#0f1013;--pan:#15191f;--cell:#1a1f26;--cellhi:#252b34;--ln:#2a313b;--ln2:#39424e;--tx:#e6e1d6;--mu:#9aa0a8;
+--gold:#d6b24c;--golddim:#8a7536;--teal:#3fcfbf;--red:#e0665a;--green:#6cc070}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#1c222b,var(--bg) 70%) fixed;color:var(--tx);font:14px/1.35 Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit}
+svg.i{width:18px;height:18px;flex:none}
+.cap{max-width:1340px;margin:0 auto;padding:10px 20px 0;display:flex;gap:14px;align-items:baseline;color:var(--mu);font-size:13px}
+.cap b{color:var(--gold);font-family:Corm,serif;font-size:20px;letter-spacing:.04em}
+.sheet{max-width:1340px;margin:8px auto 30px;padding:0 20px}
+.frame{border:1px solid var(--ln2);border-radius:6px;background:linear-gradient(#171b21,#12151a);position:relative}
+.frame::before,.frame::after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--golddim)}
+.frame::before{top:-1px;left:-1px;border-right:0;border-bottom:0}.frame::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.top{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.top .nm{font-weight:700;font-size:16px}.top .nm small{display:block;font-weight:400;color:var(--mu);font-size:12px}
+.pill{display:flex;gap:6px;align-items:center;color:var(--mu)}.pill b{color:var(--tx);font-size:17px}
+.ttl{display:flex;align-items:center;justify-content:center;gap:22px;padding:14px 16px 4px}
+.ttl .arr{width:36px;height:36px;border-radius:50%;border:1px solid var(--golddim);display:grid;place-items:center;color:var(--gold);background:none}
+.ttl h2{margin:0;font-family:Corm,serif;font-size:28px;letter-spacing:.08em;color:var(--gold);font-weight:700}
+.ttl .sib{color:var(--mu);font-size:14px;letter-spacing:.06em}
+.stat{display:flex;gap:24px;align-items:center;flex-wrap:wrap;padding:8px 16px 12px;border-bottom:1px solid var(--ln);color:var(--mu)}
+.stat b{color:var(--tx);font-size:16px}.stat .warn b{color:#e7a54a}
+.stat .bar{width:120px;height:6px;border-radius:3px;background:var(--cell);overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+.stat .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#e7a54a)}
+.cols{display:grid;grid-template-columns:540px minmax(0,1fr) 280px;gap:18px;padding:16px}
+/* сетка */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,58px);gap:5px}
+.c{position:relative;width:58px;height:58px;border:1px solid var(--ln);border-radius:4px;background:radial-gradient(circle at 50% 40%,var(--cellhi),var(--cell));display:grid;place-items:center}
+.c img{width:44px;height:44px;object-fit:contain}
+.c .q{position:absolute;right:3px;bottom:1px;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
+.c.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 12px #d6b24c55}
+.c.free{background:transparent;border-style:dashed;border-color:#262c35}
+.c.away{opacity:.5;border-style:dashed}
+.c .eq{position:absolute;left:4px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 2px #0f1013}
+.c .bg{position:absolute;left:2px;bottom:2px;width:14px;height:14px;color:var(--mu)}
+.c .bg svg{width:14px;height:14px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;color:var(--mu);font-size:12px;margin-top:10px}
+.leg span{display:flex;align-items:center;gap:5px}.leg .d{width:8px;height:8px;border-radius:50%;background:var(--teal)}
+.leg .dd{width:12px;height:12px;border:1px dashed var(--mu);border-radius:2px;opacity:.6}
+/* фильтр по виду */
+.cats{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+.cat{display:flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--ln);border-radius:4px;background:var(--cell);font-size:12px;color:var(--mu)}
+.cat.on{border-color:var(--gold);color:var(--tx)}.cat svg{width:14px;height:14px}
+/* вкладки-контейнеры (вариант 1) */
+.tabs{display:flex;gap:3px;border-bottom:1px solid var(--ln2);align-items:stretch}
+.tab{position:relative;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:6px 3px 9px;height:66px;justify-content:flex-start;border:1px solid var(--ln);border-bottom:0;border-radius:5px 5px 0 0;background:var(--cell);color:var(--mu);font-size:12.5px;min-width:0}
+.tab img{width:24px;height:24px}.tab>svg{width:22px;height:22px;margin:1px 0}
+.tab small{display:block;white-space:nowrap;font-size:10.5px;color:var(--mu);font-weight:400}
+.tab .t{line-height:1.15;font-size:11.5px}.tab .t>span{display:block;white-space:nowrap}.tab .t>span{color:var(--tx);font-weight:600}
+.tab .fill{position:absolute;left:6px;right:6px;bottom:3px;height:3px;border-radius:2px;background:#0c0e11;overflow:hidden}
+.tab .fill i{display:block;height:100%;background:var(--teal)}
+.tab.on{background:var(--cellhi);border-color:var(--gold);color:var(--tx);margin-bottom:-1px;height:67px}
+.tab .x{position:absolute;right:2px;top:2px;width:17px;height:17px;border-radius:3px;display:grid;place-items:center;font-size:11px;color:var(--mu);border:1px solid var(--ln);background:#12151a}
+.tab.on .t>span{color:var(--gold)}
+.tab.dropped{opacity:.6;border-style:dashed}
+.tab.away{margin-left:8px}.tab.b1{margin-left:8px}
+.pane{border:1px solid var(--ln2);border-top:0;border-radius:0 0 6px 6px;padding:10px;background:#171b21}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ph h4{margin:0;font-size:13px;letter-spacing:.06em;color:var(--teal);text-transform:uppercase}
+.ph .w{color:var(--mu);font-size:12px}.ph .sp{flex:1}
+.cap2{height:6px;border-radius:3px;background:#0c0e11;overflow:hidden;margin:-4px 0 10px}.cap2 i{display:block;height:100%;background:var(--teal)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--ln2);border-radius:4px;background:var(--cell);font-size:12.5px;cursor:pointer}
+.btn svg{width:15px;height:15px}.btn.gold{border-color:var(--gold);color:var(--gold)}.btn.pri{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+.btn.bad{border-color:#7d3c36;color:#f0a59c}
+.pop{position:absolute;z-index:5;width:300px;padding:12px;border:1px solid var(--gold);border-radius:6px;background:#1b2028;box-shadow:0 12px 30px #000a}
+.pop h5{margin:0 0 6px;font-size:14px}.pop p{margin:4px 0;color:var(--mu);font-size:12.5px}.pop p b{color:var(--tx)}
+.pop .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:10px 14px;border:1px solid var(--ln2);border-left:3px solid var(--teal);border-radius:5px;background:#1b2028;box-shadow:0 10px 24px #000a;font-size:13px;z-index:9}
+/* полка сумок (вариант 2) */
+.shelf{display:flex;gap:10px}
+.rail{display:flex;flex-direction:column;gap:6px;width:76px;flex:none}
+.rt{position:relative;width:76px;padding:6px 4px 9px;border:1px solid var(--ln);border-radius:5px;background:var(--cell);text-align:center;font-size:11px;color:var(--mu)}
+.rt img{width:36px;height:36px;display:block;margin:0 auto 2px}.rt svg{width:28px;height:28px;display:block;margin:4px auto 6px;color:var(--tx)}
+.rt b{display:block;color:var(--tx);font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .fill{position:absolute;left:6px;right:6px;bottom:3px;height:3px;border-radius:2px;background:#0c0e11;overflow:hidden}.rt .fill i{display:block;height:100%;background:var(--teal)}
+.rt.on{border-color:var(--gold);background:var(--cellhi);box-shadow:inset 3px 0 0 var(--gold)}.rt.on b{color:var(--gold)}
+.rt.sep{margin-top:8px}
+.rt .x{position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:3px;display:grid;place-items:center;color:var(--mu);border:1px solid var(--ln);background:#12151a;font-size:11px}
+.shelf .pane{border-top:1px solid var(--ln2);border-radius:6px;flex:1}
+.r4{max-height:600px;position:sticky;top:8px}.r4 .rfix{display:flex;flex-direction:column;gap:6px}.r4 .rfix:last-child{margin-top:6px}
+.r4 .rscroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:6px 0;border-top:1px solid var(--ln);border-bottom:1px solid var(--ln);scrollbar-width:thin;scrollbar-color:var(--golddim) transparent}
+.r4 .rt{padding:4px 3px 8px}.r4 .rt img{width:30px;height:30px}.r4 .rt svg{width:22px;height:22px;margin:2px auto 3px}.r4 .rt.sep{margin-top:0}
+.r4 .rmore{text-align:center;font-size:10.5px;color:var(--gold);margin-top:-4px}
+.r4{width:62px}.r4 .rt{width:62px;padding:4px 2px 7px;font-size:9.5px;line-height:1.15}.r4 .rt img{width:24px;height:24px;margin-bottom:1px}.r4 .rt svg{width:18px;height:18px;margin:2px auto 2px}
+.r4 .rt b{font-size:10px}.r4 .rt .x{width:14px;height:14px;font-size:9px;right:1px;top:1px}.r4 .rt .fill{left:5px;right:5px;bottom:2px;height:2px}
+/* группы (вариант 3) */
+.grp{border:1px solid var(--ln);border-radius:6px;margin-bottom:8px;background:#161a20}
+.gh{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px}
+.gh .ch{width:14px;color:var(--mu)}.gh img{width:24px;height:24px}.gh svg{width:18px;height:18px}
+.gh h4{margin:0;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal)}
+.gh .w{color:var(--mu)}.gh .sp{flex:1}
+.gh .mini{width:70px;height:4px;border-radius:2px;background:#0c0e11;overflow:hidden}.gh .mini i{display:block;height:100%;background:var(--teal)}
+.gh .ib{width:26px;height:26px;border:1px solid var(--ln);border-radius:4px;display:grid;place-items:center;color:var(--mu);background:#12151a}
+.gh .ib svg{width:15px;height:15px}
+.glist{flex:1;min-width:0}.grp.cur{border-color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}.grp .gb{padding:0 10px 10px}.grp.closed .gh{opacity:.85}.grp.dropped{border-style:dashed;opacity:.7}
+.peek{display:flex;gap:3px;margin-left:4px}.peek img{width:20px;height:20px;opacity:.75}
+/* фигура */
+.mid{display:grid;grid-template-columns:62px 1fr 62px;gap:8px;align-items:start}
+.slots{display:flex;flex-direction:column;gap:4px}
+.sl{text-align:center;font-size:10.5px;color:var(--mu);height:88px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.sl>span{height:26px;display:flex;align-items:flex-start;justify-content:center}
+.sl .c{width:58px;height:58px;margin:0 auto 2px}.sl .c svg{width:26px;height:26px;opacity:.35}
+.sl .c.on{border-color:#3d4652}
+.fig{text-align:center;position:relative}
+.mid,.fig{min-width:0}.fig img{width:100%;height:440px;object-fit:contain;filter:drop-shadow(0 10px 30px #0008)}
+.fig .n{font-family:Corm,serif;font-size:20px;color:var(--tx);margin-top:4px}.fig .r{color:var(--mu);font-size:12px}
+.belt{margin-top:12px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.belt .grpb{text-align:center;font-size:11px;color:var(--mu)}.belt .grpb .row{display:flex;gap:4px;margin-top:4px}
+.belt .c{width:48px;height:48px}.belt .c img{width:36px;height:36px}.belt .c svg{width:20px;height:20px;opacity:.35}
+.belt .c.lk{border-color:var(--gold)}
+/* правая колонка */
+.card{border:1px solid var(--golddim);border-radius:6px;padding:12px;background:#171b21;margin-bottom:12px}
+.card .hd{display:flex;gap:10px;align-items:center}.card .hd img{width:46px;height:46px}
+.card .hd b{font-size:15px;display:block}.card .hd small{color:var(--mu)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:10px 0;font-size:13px}.kv span{color:var(--mu)}
+.card p{color:var(--mu);font-size:12.5px;margin:6px 0 10px}
+.where{margin-top:8px}.where>small{display:block;color:var(--mu);font-size:11.5px;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.seg button{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--ln);border-radius:4px;background:var(--cell);font-size:12.5px;text-align:left}
+.seg button svg{width:15px;height:15px}
+.seg button.on{border-color:var(--teal);color:var(--teal);background:#16312f}
+.seg button.dis{opacity:.4}
+.sel2{margin-top:6px;display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid var(--ln2);border-radius:4px;background:#12151a;font-size:12.5px}
+.hint{color:var(--mu);font-size:11.5px;margin-top:6px}
+.def{border:1px solid var(--ln);border-radius:6px;padding:10px 12px;background:#161a20;font-size:12.5px;color:var(--mu)}
+.def .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.def b{color:var(--tx);font-size:18px;display:block}
+.def .box{border:1px solid var(--gold);border-radius:4px;text-align:center;padding:3px;color:var(--tx);font-weight:700;margin-top:3px}
+/* узкий экран */
+@media (max-width:700px){
+ .cap{padding:8px 10px 0;flex-direction:column;gap:2px}.cap b{font-size:18px}
+ .sheet{padding:0 8px}.top{flex-wrap:wrap;gap:10px;padding:10px}
+ .ttl h2{font-size:22px}.ttl .sib{display:none}.stat{gap:10px 16px;padding:8px 10px}
+ .cols{display:flex;flex-direction:column;padding:10px;gap:14px}
+ .mid{grid-template-columns:1fr;gap:8px}.mid .slots{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:4px}
+ .mid .slots.l{order:2}.mid .slots.r{order:3}.fig{order:1}.fig img{height:230px}
+ .sl{width:47px;font-size:9.5px;height:72px}.sl>span{height:24px}.sl .c{width:44px;height:44px}.sl .c img{width:34px;height:34px}.mid .slots{gap:3px}
+ .grid{grid-template-columns:repeat(6,1fr);gap:4px}.c{width:auto;height:auto;aspect-ratio:1}.c img{width:78%;height:78%}
+ .tabs{flex-wrap:nowrap;overflow-x:auto}.tab{flex:none}.tab.away{margin-left:0}
+ .shelf{flex-direction:column}.rail{flex-direction:row;width:auto;overflow-x:auto}.rt{flex:none;width:72px}.rt.sep{margin:0 0 0 8px}
+ .pop{left:10px!important;right:10px;width:auto!important;top:auto!important}
+ .right{order:9}.r4{width:auto}.r4 .rt{width:60px;flex:none}.r4{height:auto;flex-direction:row}.r4 .rfix{flex-direction:row}.r4 .rscroll{flex-direction:row;overflow-x:auto;overflow-y:hidden;border:0;border-left:1px solid var(--ln);border-right:1px solid var(--ln);padding:0 6px;flex:none;max-width:none}.r4 .rmore{display:none}.r4 .rfix:last-child{margin:0}.shelf .rail{position:sticky;top:0;z-index:2;background:#12151a;padding:4px 0}.peek,.gh .mini{display:none}.gh .w{white-space:nowrap}.toast{width:calc(100% - 20px);justify-content:space-between}.cols>.mid{order:1}.cols>div:first-child{order:2}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const P=new URLSearchParams(location.search), V=+(P.get('v')||1), NARROW=innerWidth<700;
+const I=(k,c='i')=>`<svg class="${c}" ${WVA}>${WVI[k]}</svg>`;
+const A=n=>`assets/${n}.webp`;
+// предметы. where: eq — экипировано (слот), inv — в инвентаре (на себе, не в сумке), bp/qv/pb — в сумке, away — не с собой
+const IT=[
+ ['blade-broad','Палаш','eq',1,1.4],['shield-heater','Средний щит','eq',1,7],['bow-long','Длинный лук','eq',1,1.4],
+ ['head-nasal','Шлем с наносником','eq',1,2.5],['body-mail','Кольчуга','eq',1,11],['bracers-leather','Кожаные наручи','eq',1,0.5],
+ ['gloves-leather','Кожаные перчатки','eq',1,0.25],['legs-mail','Кольчужные поножи','eq',1,4],['boots-leather','Сапоги','eq',1,1.5],
+ ['cloak-hooded','Плащ с капюшоном','eq',1,2],['ring','Кольцо','eq',1,0],['pendant','Подвеска','eq',1,0],
+ ['potion-health-2','Зелье лечения','eq',3,0.25],['blade-dagger','Кинжал','eq',1,0.25],
+ ['backpack','Рюкзак','eq',1,1.5],['quiver','Колчан','eq',1,0.5],['belt-pouches','Подсумок','eq',1,0.5],
+ ['torch','Факел','inv',2,0.5],['waterskin','Бурдюк','inv',1,0.5],['coin-purse','Кошель','inv',1,0.1],['map','Карта','inv',1,0],
+ ['rations','Пайки','bp',5,0.25],['rope','Веревка, 10 м','bp',1,2.5],['tinderbox','Огниво','bp',1,0.5],['bandages','Бинты','bp',4,0.1],
+ ['healing-kit','Набор лекаря','bp',1,5],['whetstone','Точильный камень','bp',1,0.5],['bedroll','Скатка','bp',1,3.5],['herbs','Травы','bp',6,0.05],['scroll','Свиток','bp',1,0],
+ ['arrows','Стрелы, 20 шт','qv',1,1],
+ ['lockpicks','Отмычки','pb',1,0.1],['potion-mana-1','Зелье маны','pb',2,0.25],['mat-gem-3','Самоцвет','pb',1,0],
+ ['tent','Палатка','away',1,9],['ore-iron','Железная руда','away',4,2]
+];
+const W=k=>IT.filter(x=>x[2]===k).reduce((n,x)=>n+x[3]*x[4],0);
+const f=n=>n.toFixed(n%1?(n*10%1?2:1):0).replace('.',',');
+const DROP=P.get('drop')||'';
+const BAGS={bp:['backpack','Рюкзак',20],qv:['quiver','Колчан',null],pb:['belt-pouches','Подсумок',3]};
+const MANY=P.get('many')?[['b4','pouch','Кошель трав',1,0.4],['b5','backpack','Второй рюкзак',20,6.5],['b6','pouch','Мешочек реагентов',1,0.7],['b7','belt-pouches','Сумка лекаря',5,3.1],['b8','pouch','Мешок добычи',10,4.2]]:[];
+const bagOwn={bp:1.5,qv:0.5,pb:0.5};
+let carried=W('eq')+W('inv')+W('bp')+W('qv')+W('pb');
+const dropped=DROP==='done'?'bp':'';
+const nowW=dropped?carried-W('bp')-bagOwn.bp:carried;
+// ячейка
+function cell(x,o={}){const [ic,n,w,q]=x;const bag=BAGS[w];
+ return `<div class="c${o.sel?' sel':''}${w==='away'||(dropped&&w===dropped)?' away':''}" title="${n}"><img src="${A(ic)}" alt="">${q>1?`<b class="q">${q}</b>`:''}${o.marks&&w==='eq'?'<i class="eq"></i>':''}${o.marks&&bag?`<span class="bg">${I('bag','')}</span>`:''}</div>`}
+const free=n=>Array.from({length:n},()=>'<div class="c free"></div>').join('');
+const items=k=>IT.filter(x=>x[2]===k&&!(k==='eq'&&BAGS[Object.keys(BAGS).find(b=>BAGS[b][0]===x[0])]));
+const grid=(arr,o={})=>`<div class="grid">${arr.map(x=>cell(x,{...o,sel:x[0]===o.selIc})).join('')}${free(o.free||0)}</div>`;
+const legend=`<div class="leg"><span><i class="d"></i>надето (на фигуре)</span><span>${I('bag','i')}в сумке</span><span><i class="dd"></i>не с собой</span></div>`;
+const cats=`<div class="cats">${[['all','Все',1],['sword','Оружие'],['shield','Броня'],['potion','Расходники'],['mat','Материалы'],['misc','Прочее']].map(([i,n,on])=>`<span class="cat${on?' on':''}">${I(i,'')}${n}</span>`).join('')}</div>`;
+// места (статусы + сумки)
+const PLACES=[
+ {k:'all',n:'Все',svg:'all',w:carried,cnt:IT.filter(x=>x[2]!=='away').length},
+ {k:'eq',n:'Надето',svg:'body',w:W('eq')},
+ {k:'inv',n:'Инвентарь',svg:'hands',w:W('inv')},
+ {k:'bp',n:'Рюкзак',img:'backpack',w:W('bp'),cap:20},
+ {k:'qv',n:'Колчан',img:'quiver',w:W('qv'),txt:'20 / 30 стрел',pct:66},
+ {k:'pb',n:'Подсумок',img:'belt-pouches',w:W('pb'),cap:3},
+ ...MANY.map(([k,img,n,cap,w])=>({k,n,img,w,cap})),
+ {k:'away',n:'Не с собой',svg:'misc',w:W('away'),txt:f(W('away')+(DROP==='done'?W('bp')+1.5:0))+' кг'}
+];
+const capTxt=p=>p.txt?p.txt:p.cap?`${f(p.w)} / ${p.cap} кг`:`${f(p.w)} кг`;
+const pct=p=>p.pct!=null?p.pct:p.cap?Math.round(p.w/p.cap*100):null;
+// шапка листа
+function head(){return `<div class="top"><div class="nm">Гаррошка<small>Орк, ход 2</small></div>
+ <div class="pill">ЕЖ <b>10</b>/10</div><div class="pill">ЕУ <b>10</b>/10</div><span style="flex:1"></span>
+ ${NARROW?'':`<div class="pill">Вид листа: <b style="font-size:14px;color:var(--gold)">Новый</b></div>`}</div>
+ <div class="ttl"><button class="arr">◀</button><span class="sib">БОЙ</span><h2>ИНВЕНТАРЬ</h2><span class="sib">ЖУРНАЛ</span><button class="arr">▶</button></div>
+ <div class="stat"><span>${I('shop')} <b>124</b> монет</span>
+ <span class="${nowW>40?'warn':''}">С собой <b>${f(nowW)} кг</b> · нагрузка ${nowW>40?'средняя (2), ход ×0,6':'легкая (1), ход ×0,8'}<span class="bar"><i style="width:${Math.min(100,nowW/80*100)}%"></i></span></span>
+ <span>Не с собой <b>${f(W('away')+(dropped?W('bp')+bagOwn.bp:0))} кг</b> <small>(не в нагрузке)</small></span></div>`}
+// фигура
+function figure(){const S=(n,ic,img)=>`<div class="sl"><div class="c${img?' on':''}">${img?`<img src="${A(img)}" alt="">`:I(ic,'')}</div><span>${n}</span></div>`;
+ const bagsOn=Object.entries(BAGS).map(([k,[img,n]])=>`<div class="c${(V===1&&TAB===k)||(V===2&&TAB===k)?' lk':''}${dropped===k?' away':''}" title="${n}"><img src="${A(img)}" alt=""></div>`).join('');
+ return `<div class="mid"><div class="slots l">${S('Правая рука','sword','blade-broad')}${S('Левая рука','shield','shield-heater')}${S('Дально&shy;бойное','bow','bow-long')}${S('Боепри&shy;пасы','quiver','arrows')}${S('Шея','neck','pendant')}${S('Плащ','cloak','cloak-hooded')}${S('Кольцо 1','ring','ring')}</div>
+ <div class="fig"><img src="assets/orc-f.webp" alt=""><div class="n">Гаррошка</div><div class="r">Орк</div>
+ <div class="belt"><div class="grpb">Пояс<div class="row"><div class="c"><img src="${A('potion-health-2')}"><b class="q">3</b></div><div class="c"><img src="${A('blade-dagger')}"></div><div class="c">${I('potion','')}</div><div class="c">${I('potion','')}</div></div></div>
+ <div class="grpb">Сумки${V!==3?' <small style="color:var(--teal)">= вкладки</small>':''}<div class="row">${bagsOn}</div></div></div></div>
+ <div class="slots r">${S('Голова','head','head-nasal')}${S('Тело','body','body-mail')}${S('Руки','arms','bracers-leather')}${S('Кисти','hands','gloves-leather')}${S('Ноги','legs','legs-mail')}${S('Ступни','feet','boots-leather')}${S('Кольцо 2','ring')}</div></div>`}
+// карточка вещи с полем «Где лежит» (то же поле в окне правки вещи)
+function card(sel){const x=IT.find(y=>y[0]===sel);const w=x[2];const bag=BAGS[w];
+ const opt=(k,ic,n,dis)=>`<button class="${(k===w||(k==='bag'&&bag))?'on':''}${dis?' dis':''}">${I(ic,'')}${n}</button>`;
+ return `<div class="card"><div class="hd"><img src="${A(x[0])}"><div><b>${x[1]}</b><small>Снаряжение · ${f(x[4]*x[3])} кг</small></div></div>
+ <div class="kv"><span>Вес</span><b>${f(x[4])} кг${x[3]>1?' × '+x[3]:''}</b><span>Цена</span><b>2 м 40 с</b></div>
+ <div class="where"><small>Где лежит</small><div class="seg">${opt('eq','body','Надето',x[0]==='rope')}${opt('inv','hands','В инвентаре')}${opt('bag','bag','В сумке')}${opt('away','misc','Не с собой')}</div>
+ ${bag?`<div class="sel2"><span>${I('bag','i')} ${bag[1]}</span><span style="color:var(--mu)">${capTxt(PLACES.find(p=>p.k===w))} ▾</span></div>`:''}
+ <div class="hint">${x[0]==='rope'?'«Надето» только для вещей, у которых есть место на фигуре.':''} Это же поле есть в окне «Редактировать».</div></div></div>
+ <div class="def"><div class="r2"><div>Уклонение<div class="box">5</div></div><div>Парирование<div class="box">8</div></div></div>
+ <div style="margin-top:8px">СП: голова 4 · тело 4 · руки 1 · ноги 4</div></div>`}
+// подтверждение сброса и «Вернуть»
+function dropAsk(k,style){const p=PLACES.find(x=>x.k===k);const after=carried-p.w-bagOwn[k];
+ return `<div class="pop" style="${style}"><h5>Сбросить «${p.n}»?</h5><p>Сумка и ${IT.filter(x=>x[2]===k).length} вещей в ней останутся у персонажа со статусом «Не с собой → Сброшено», их можно поднять обратно.</p>
+ <p>Вес с собой: <b>${f(carried)} кг → ${f(after)} кг</b></p><p>Нагрузка: <b>средняя (2) → легкая (1)</b>, ход ×0,6 → ×0,8</p>
+ <div class="row"><button class="btn">Отмена</button><button class="btn pri">Сбросить рюкзак</button></div></div>`}
+const toast=dropped?`<div class="toast">Рюкзак сброшен: вес ${f(carried)} → ${f(nowW)} кг <button class="btn gold">Вернуть</button></div>`:'';
+let TAB=P.get('tab')||(V===4?'all':V===1?'bp':V===2?'pb':'');
+// ---------- вариант 1: вкладки-контейнеры
+function v1(){
+ const tabs=PLACES.map(p=>{const pc=pct(p);const isD=dropped===p.k;
+  return `<button class="tab${p.k==='bp'?' b1':''}${TAB===p.k?' on':''}${isD?' dropped':''}${p.k==='away'?' away':''}">${p.img?`<img src="${A(p.img)}" alt="">`:I(p.svg,'')}<span class="t"><span>${p.n}</span><small>${isD?'сброшен':p.k==='all'?IT.length+' вещей':capTxt(p)}</small></span>${BAGS[p.k]?'<span class="x" title="Сбросить">⤓</span>':''}${pc!=null&&!isD?`<span class="fill"><i style="width:${pc}%"></i></span>`:''}</button>`}).join('');
+ const p=PLACES.find(x=>x.k===TAB);let body;
+ if(TAB==='all'){body=`<div class="ph"><h4>Все вещи</h4><span class="w">с собой ${f(nowW)} кг</span></div>${grid(IT.filter(x=>!['backpack','quiver','belt-pouches'].includes(x[0])),{marks:1,selIc:'rope'})}${legend}`}
+ else{const arr=items(TAB);const isBag=!!BAGS[TAB];
+  body=`<div class="ph"><h4>${p.n}</h4><span class="w">${arr.length} вещей · ${capTxt(p)}</span><span class="sp"></span>
+  ${isBag?(dropped===TAB?`<button class="btn gold">${I('bag','')}Поднять</button>`:`<button class="btn bad">${I('bag','')}Сбросить</button>`):''}</div>
+  ${pct(p)!=null?`<div class="cap2"><i style="width:${pct(p)}%"></i></div>`:''}
+  ${grid(arr,{selIc:'rope',free:Math.max(0,(TAB==='bp'?14:6)-arr.length)})}
+  <div class="hint">Перетащи вещь на вкладку, чтобы переложить. Вкладки сумок берутся из слота «Сумки» на фигуре.</div>`}
+ return `<div style="position:relative">${cats}<div class="tabs">${tabs}</div><div class="pane">${body}</div>
+  ${DROP==='ask'?dropAsk('bp',NARROW?'top:150px':'top:96px;left:330px'):''}</div>`}
+// ---------- вариант 2: полка сумок слева от сетки
+function v2(){
+ const tile=p=>{const pc=pct(p);return `<div class="rt${TAB===p.k?' on':''}${p.k==='away'?' sep':''}">${p.img?`<img src="${A(p.img)}" alt="">`:I(p.svg,'')}<b>${p.n}</b>${p.k==='all'?f(p.w)+' кг':capTxt(p)}${pc!=null?`<span class="fill"><i style="width:${pc}%"></i></span>`:''}${BAGS[p.k]?'<span class="x" title="Сбросить">⤓</span>':''}</div>`};
+ const p=PLACES.find(x=>x.k===TAB);const arr=TAB==='all'?IT.filter(x=>x[2]!=='away'):items(TAB);
+ return `${cats}<div class="shelf"><div class="rail">${PLACES.map(tile).join('')}</div><div class="pane">
+ <div class="ph"><img src="${A(p.img||'pouch')}" style="width:30px;height:30px"><h4>${p.n}</h4><span class="w">${capTxt(p)}</span><span class="sp"></span><button class="btn bad">${I('bag','')}Сбросить</button></div>
+ ${pct(p)!=null?`<div class="cap2"><i style="width:${pct(p)}%"></i></div>`:''}
+ ${grid(arr,{selIc:'lockpicks',free:9-arr.length})}
+ <div class="hint">Слева все места, где могут лежать вещи: что надето, что в руках и карманах, каждая сумка и то, что оставлено. «⤓» у сумки сбрасывает ее.</div></div></div>`}
+// ---------- вариант 3: группы в одной сетке
+const G=(k,open,o={})=>{const p=PLACES.find(x=>x.k===k);const cur=V===4&&TAB===k;const arr=items(k);const pc=pct(p);const isBag=!!BAGS[k];
+  return `<div class="grp${open?'':' closed'}${cur?' cur':''}"><div class="gh"><span class="ch">${open?'▾':'▸'}</span>${p.img?`<img src="${A(p.img)}">`:I(p.svg,'')}<h4>${p.n}</h4><span class="w">${arr.length} · ${capTxt(p)}</span>
+  ${pc!=null?`<span class="mini"><i style="width:${pc}%"></i></span>`:''}${open?'':`<span class="peek">${arr.slice(0,5).map(x=>`<img src="${A(x[0])}">`).join('')}</span>`}<span class="sp"></span>
+  ${isBag?`<span class="ib" title="Сбросить">⤓</span>`:''}</div>${open?`<div class="gb">${grid(arr,{selIc:'rope',free:o.free||0})}</div>`:''}</div>`};
+ function v3(){
+ return `${cats}${G('eq',false)}${G('inv',true)}${G('bp',true,{free:3})}${G('qv',false)}${G('pb',false)}${G('away',false)}
+ <div class="hint">Свернутое запоминается. «Надето» по умолчанию свернуто: все это и так видно на фигуре.</div>`}
+// ---------- вариант 4: полка мест слева + группы справа
+function v4(){
+ const tile=p=>{const pc=pct(p);return `<div class="rt${TAB===p.k?' on':''}${p.k==='away'?' sep':''}">${p.img?`<img src="${A(p.img)}" alt="">`:I(p.svg,'')}<b>${p.n}</b>${p.k==='all'?f(p.w):capTxt(p).replace(' кг','').replace(' стрел','')}${pc!=null?`<span class="fill"><i style="width:${pc}%"></i></span>`:''}${BAGS[p.k]||p.k.length===2&&p.k[0]==='b'?'<span class="x" title="Сбросить">⤓</span>':''}</div>`};
+ const top=PLACES.filter(p=>['all','eq','inv'].includes(p.k)),bags=PLACES.filter(p=>BAGS[p.k]||p.k[0]==='b'&&p.k.length===2),aw=PLACES.filter(p=>p.k==='away');
+ return `${cats}<div class="shelf"><div class="rail r4"><div class="rfix">${top.map(tile).join('')}</div><div class="rscroll">${bags.map(tile).join('')}</div>${bags.length>5?`<div class="rmore">▾ еще ${bags.length-5}</div>`:''}<div class="rfix">${aw.map(tile).join('')}</div></div><div class="glist">${TAB==='all'?`
+ ${G('eq',false)}${G('inv',true)}${G('bp',true,{free:4})}${G('qv',false)}${G('pb',false)}${G('away',false)}
+ <div class="hint">В «Все» вещи разложены по группам, группы сворачиваются. Плитка слева открывает только свое место.</div>`:(()=>{const p=PLACES.find(x=>x.k===TAB);const arr=items(TAB);const isBag=!!BAGS[TAB];
+ return `<div class="pane" style="border-top:1px solid var(--ln2);border-radius:6px"><div class="ph">${p.img?`<img src="${A(p.img)}" style="width:30px;height:30px">`:I(p.svg,'')}<h4>${p.n}</h4><span class="w">${arr.length} вещей · ${capTxt(p)}</span><span class="sp"></span>${isBag?`<button class="btn bad">${I('bag','')}Сбросить</button>`:''}</div>
+ ${pct(p)!=null?`<div class="cap2"><i style="width:${pct(p)}%"></i></div>`:''}${grid(arr,{selIc:'rope',free:Math.max(0,14-arr.length)})}
+ <div class="hint">Только содержимое «${p.n}». Перетащи вещь на плитку слева, чтобы переложить.</div></div>`})()}</div></div>`}
+const CAPT={1:['Вариант 1','Вкладки-контейнеры над сеткой (рекомендую)'],2:['Вариант 2','Полка мест слева от сетки, как в «Ведьмаке»'],3:['Вариант 3','Группы-заголовки в одной сетке'],4:['Вариант 4','Полка мест слева; группы только во «Все» (2 + 3)']};
+document.getElementById('app').innerHTML=`<div class="cap"><b>${CAPT[V][0]}</b><span>${CAPT[V][1]}</span></div>
+<div class="sheet"><div class="frame">${head()}<div class="cols"><div>${V===1?v1():V===2?v2():V===4?v4():v3()}</div>${figure()}<div class="right">${card(V===2?'lockpicks':'rope')}</div></div></div></div>${toast}`;
+</script>
+</body>
+</html>
