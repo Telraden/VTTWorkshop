@@ -8,6 +8,7 @@ import { Fresh, normQ } from './util-base.js';
 import { PF2PB } from './pf2-pathbuilder.js';
 import { Chars } from './data-io.js';
 import { gurpsy, capOf, sysWith } from './sys-ui.js';
+import { Sel } from './ui-select.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
@@ -69,7 +70,9 @@ const trashGet = async () => {
 const trashPut = async l => api.kvSet('home:trash', l.length ? l.slice(0, TRASH_MAX) : null);
 // поиск, порядок и вкладка кампании помнятся между запусками (kv home:ui)
 let uiLoaded = false,
-  hMenuBound = false;
+  hMenuBound = false,
+  // снятие выбора карточек (ui-select.js) — одно подключение на открытую главную
+  homeSelOff = null;
 const saveHomeUi = hs => api.kvSet('home:ui', { q: hs.q || '', sort: hs.sort || 'date', camp: hs.camp || '' });
 // имя копии: «Имя (копия)», дальше «Имя (копия 2)», «Имя (копия 3)»; хвосты «(копия) (копия)» снимаются
 function copyName(name, names) {
@@ -625,8 +628,19 @@ async function home(v) {
   const oldUi = !!(G$.Qol && G$.Qol.get('oldUi'));
   const [list0, sys, trash] = await Promise.all([api.charList(), api.sysList(), trashGet()]);
   const list = await dropFresh(list0);
-  // выбранные карточки для действий сразу над несколькими персонажами
+  // выбранные карточки для действий сразу над несколькими персонажами; щелчок по пустому месту списка и Esc снимают выбор
+  // (ui-select.js, решение автора 15.12.2026; повторное нажатие — тот же флажок)
   const sel = new Set();
+  if (homeSelOff) homeSelOff();
+  homeSelOff = Sel.on({
+    root: () => document.getElementById('clist'),
+    item: '.citem',
+    has: () => sel.size > 0,
+    clear: () => {
+      sel.clear();
+      draw();
+    },
+  });
   G$.SYSLIST = sys;
   await Lore.ensure();
   const cbooks = Lore.books().filter(b => b.kind === 'campaign'),

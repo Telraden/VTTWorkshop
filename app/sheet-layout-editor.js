@@ -1,4 +1,5 @@
 import { $, $$, HTM, THEMES, clone, esc, fontChoices, h, icon, toast, uid, askOk } from './util.js';
+import { Sel } from './ui-select.js';
 // Визуальный редактор шаблона листа: палитра, холст и сетка, перетаскивание и размер блоков, свойства, вкладки, меню правого щелчка, библиотека шаблонов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из sheet-layout.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeEditor(X) {
@@ -536,6 +537,11 @@ function makeEditor(X) {
       if (!d) return;
       if (!d.moved) {
         if (d.newType) addItem(d.newType);
+        if (d.again) {
+          sel = null;
+          multi = new Set();
+          draw();
+        }
         return;
       }
       if (!d.tgt) return draw();
@@ -605,7 +611,9 @@ function makeEditor(X) {
       const w = e.target.closest('.ted-stage [data-wid]');
       if (w && !e.target.closest('[data-wdel]')) {
         e.preventDefault();
-        const id = w.dataset.wid;
+        const id = w.dataset.wid,
+          // повторный щелчок по единственному выбранному блоку без сдвига — снять выбор (ui-select.js, 15.12.2026)
+          again = !e.shiftKey && !e.ctrlKey && !e.metaKey && sel === id && multi.size <= 1;
         if (e.shiftKey || e.ctrlKey || e.metaKey) {
           if (multi.has(id)) multi.delete(id);
           else multi.add(id);
@@ -622,7 +630,9 @@ function makeEditor(X) {
         });
         $('.ted-r', root).innerHTML = propsPanel();
         if (e.shiftKey || e.ctrlKey || e.metaKey) return;
-        return startDrag(e, 'move', id);
+        startDrag(e, 'move', id);
+        if (drag) drag.again = again;
+        return;
       }
       if (e.target.closest('.ted-stage') && !e.target.closest('[data-wid]')) {
         if (sel || multi.size) {
@@ -971,8 +981,22 @@ function makeEditor(X) {
     };
     root.oninput = e => !e.target.closest('[data-tedx]') && onField(e, false);
     root.onchange = e => (e.target.closest('[data-tedx]') ? opts.onLeft && opts.onLeft(e, e.target) : onField(e, true));
+    // Esc снимает выбор блоков (ui-select.js; пустое место холста — выше, в pointerdown)
+    const selOff = Sel.on({
+      root: () => $('.ted-stage', root),
+      has: () => !!(sel || multi.size) && !drag && !$('.ted-ctx', root),
+      clear: () => {
+        sel = null;
+        multi = new Set();
+        draw();
+      },
+      blank: false,
+    });
     const onKey = e => {
-      if (!root.isConnected) return document.removeEventListener('keydown', onKey);
+      if (!root.isConnected) {
+        selOff();
+        return document.removeEventListener('keydown', onKey);
+      }
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         e.preventDefault();

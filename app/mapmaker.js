@@ -9,6 +9,7 @@ import { KINDS, DSTYLE, AREAS, SHAPES, SWATCH, LINES, MATS, AGROUP, ASTYLE, LABE
 import { heightOf, metersOf } from './map-3d-height.js';
 import { Terrain } from './terrain.js';
 import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
+import { Sel } from './ui-select.js';
 // символы Картографа (тела SVG значков game-icons): app/assets/mapmaker/sprites.json — { id: [название, раздел, тело] },
 // viewBox 0 0 100 100; собирает tools/icon-open.js. Без файла Картограф работает, но без встроенных символов
 const SPR_P = 'assets/mapmaker/sprites.json';
@@ -2696,13 +2697,16 @@ const Maps = (() => {
           }
           toast('Нужно щелкнуть по другой области', 'bad');
         }
+        // повторный щелчок по выбранному без сдвига снимает выбор — на отпускании (ui-select.js, решение автора 15.12.2026)
+        // второй щелчок двойного (ожидание снятия еще идет) — не «повторный»: двойной щелчок по контуру добавляет точку
+        const again = !Sel.wait() && !!hitId && sel === hitId;
         sel = hitId || null;
         if (sel) {
           const L = layerOf(sel);
           if (L && L.locked) {
             sel = null;
             toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-          } else drag = { move: true, from: p, moved: false };
+          } else drag = { move: true, from: p, moved: false, again };
         }
         tools();
         side();
@@ -2993,6 +2997,17 @@ const Maps = (() => {
         tmp();
         return side();
       }
+      if (d.move && d.again && !d.moved) {
+        const id = sel;
+        Sel.soon(() => {
+          if (sel !== id) return;
+          sel = null;
+          selBox();
+          tools();
+          side();
+        });
+        return side();
+      }
       if (d.move || d.vtx !== undefined || d.vh !== undefined) {
         if (d.moved) persist();
         side();
@@ -3055,6 +3070,8 @@ const Maps = (() => {
       }
     };
     cv.ondblclick = e => {
+      // двойной щелчок по выбранному — свое действие, выбор не снимается
+      Sel.wait();
       if (draft && (draft.t === 'area' || draft.t === 'line')) {
         if (!draft.route) draft.pts.pop(); // второй щелчок двойного добавил лишнюю точку (в пути по гексам — нет: тот же гекс)
         draft.hover = null;

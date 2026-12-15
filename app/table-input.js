@@ -8,9 +8,32 @@ import { Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { snapTok } from './grid-snap.js';
 import { Terrain } from './terrain.js';
+import { Sel } from './ui-select.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
+// Esc снимает выбор токенов, группы и рисунка (ui-select.js): последним — после окон, меню токена, HUD и заметок
+let selT = null;
+Sel.on({
+  root: () => TS.root,
+  has: () =>
+    !!selT &&
+    !!(TS.sel || (TS.multi || []).length || TS.selDraw) &&
+    !TS.drag &&
+    !TS.wallStart &&
+    !$('#tkm') &&
+    !(selT.hud && selT.hud.cur) &&
+    !(selT.notes && $('.tb-note', TS.root)),
+  clear: () => {
+    TS.sel = TS.selDraw = null;
+    TS.multi = [];
+    selT.panel();
+    selT.draw();
+  },
+  // пустое место полотна стол разбирает сам (щелчок мимо токена снимает выбор)
+  blank: false,
+});
 function makeInput(T) {
+  selT = T;
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
   // предел движения за ход в единицах сцены: GURPS — по маневру (Basic Set, с. 363), D&D и PF2 — скорость персонажа
   const moveLimit = t => {
@@ -483,6 +506,8 @@ function makeInput(T) {
     }
     // щелчок по токену вне группы снимает выделение группы
     if (!t || !T.multi.inMulti(t)) TS.multi = [];
+    // повторный щелчок по выбранному токену (без сдвига) снимает выбор — на отпускании, иначе не перетащить (ui-select.js)
+    const selAgain = !!(t && TS.sel === t && !(TS.multi || []).length);
     TS.sel = t || null;
     // двойной щелчок по токену персонажа — его окно (мини-лист: заклинания, техники, атаки, состояния); у игрока — только свой
     // (pointerdown не считает щелчки — своя отметка времени и токена)
@@ -584,7 +609,7 @@ function makeInput(T) {
       return toast('Токен закреплен. Правая кнопка — меню токена');
     }
     if (t) {
-      TS.drag = { tok: t, ox: x - t.x, oy: y - t.y, sx: t.x, sy: t.y };
+      TS.drag = { tok: t, ox: x - t.x, oy: y - t.y, sx: t.x, sy: t.y, again: selAgain && !dbl2, cx: e.clientX, cy: e.clientY };
       // выбранная группа идет вместе с токеном, за который тянут
       if (T.multi.inMulti(t)) TS.drag.group = TS.multi.filter(q => q !== t && !q.locked).map(q => ({ q, sx: q.x, sy: q.y }));
     } else {
@@ -994,6 +1019,13 @@ function makeInput(T) {
         }, lg);
       return;
     }
+    // повторный щелчок по выбранному токену без сдвига — снять выбор (решение автора 15.12.2026)
+    if (d.tok && d.again && d.tok.x === d.sx && d.tok.y === d.sy && Math.hypot(e.clientX - d.cx, e.clientY - d.cy) < 4) {
+      TS.drag = null;
+      TS.sel = null;
+      panel();
+      return draw();
+    }
     if (d.tok) {
       const t = d.tok;
       // без привязки к сетке (флажок у предмета обстановки или токена) — где отпустили, там и стоит
@@ -1242,7 +1274,7 @@ function makeInput(T) {
       if (T.hud && T.hud.cur) return T.hud.close();
       if (T.notes && $('.tb-note', TS.root)) return T.notes.shut();
       if (TS.drag && TS.drag.poly) return finishPoly(false);
-      // выбранные свет и стены — снять выбор
+      // выбранные свет и стены — снять выбор (токены, группу и рисунок снимает ui-select.js — после окон и меню)
       if (!TS.wallStart && !TS.drag && (TS.selLight || TS.selWall)) {
         TS.selLight = TS.selWall = null;
         TS.selLights = [];

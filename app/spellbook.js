@@ -12,6 +12,7 @@ import { BookFrame } from './book-frame.js';
 import { COL_RU, SCL_RU, sclRu, spRu, resRu } from './spell-cols.js';
 import { BookView } from './book-view.js';
 import { gurpsy, chCap } from './sys-ui.js';
+import { Sel } from './ui-select.js';
 
 const G = () => G$.GURPS4;
 const SC = () => G$.SpellCast;
@@ -178,7 +179,7 @@ function view(c) {
 // выбрать без перерисовки страницы (двойной щелчок попадает в ту же кнопку)
 // тот же выбор карточку не перерисовывает: вложенная энергия в поле остается до сотворения
 function pick(c, ix) {
-  if (c.st.sel === ix && c.view.querySelector(`.sb-card[data-grec="p|${ix}"]`)) return;
+  if (ix != null && c.st.sel === ix && c.view.querySelector(`.sb-card[data-grec="p|${ix}"]`)) return;
   c.st.sel = ix;
   c.view.querySelectorAll('.sb-cell').forEach(b => {
     const on = Number(b.dataset.sbsel) === ix;
@@ -199,10 +200,20 @@ BookFrame.register({
   view,
   click(e, c) {
     const b = e.target.closest('[data-sbsel]');
-    if (b) return (pick(c, Number(b.dataset.sbsel)), true);
+    // повторный щелчок мышью по выбранному (не второй щелчок двойного, не Enter) и щелчок по пустому месту страницы —
+    // снять выбор (ui-select.js, решение автора 15.12.2026)
+    if (b) {
+      const ix = Number(b.dataset.sbsel);
+      // второй щелчок двойного отменяет снятие (двойной щелчок — сотворить)
+      if (Sel.wait() || e.detail !== 1 || c.st.sel !== ix) return (pick(c, ix), true);
+      Sel.soon(() => c.st.sel === ix && c.view.isConnected && pick(c, null));
+      return true;
+    }
+    if (c.st.sel != null && e.target.closest('.bf-grid') && Sel.blank(e, '.sb-cell')) return (pick(c, null), true);
     return false;
   },
   dbl(e, c) {
+    Sel.wait();
     const b = e.target.closest('[data-sbsel]');
     if (!b) return;
     pick(c, Number(b.dataset.sbsel));

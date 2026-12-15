@@ -637,6 +637,12 @@ function makeEvents(T) {
     if (b.dataset.tcpick) {
       const q = TS.sc.tokens.find(x => x.id === b.dataset.tcpick);
       if (!q) return;
+      // строка выбранного токена повторно — снять выбор (ui-select.js, решение автора 15.12.2026)
+      if (TS.sel === q && !(TS.multi || []).length) {
+        TS.sel = null;
+        draw();
+        return panel();
+      }
       TS.sel = q;
       TS.multi = [];
       centerOn(q);

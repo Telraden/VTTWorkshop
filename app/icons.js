@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, askText, esc, icon, toast, askOk } from './util.js';
+import { Sel } from './ui-select.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ ICO_LIB: () => ICO_LIB, icoSrc: () => icoSrc, Icons: () => Icons }, { ICO_LIB: v => (ICO_LIB = v) });
 // Библиотека иконок: импорт (архив, папка, картинки), разделы, поиск, выбор иконки для любого элемента листа.
@@ -119,6 +120,11 @@ const Icons = (() => {
     };
     box.onclick = async e => {
       const b = e.target.closest('button');
+      // библиотека: щелчок по пустому месту сетки снимает выбор (ui-select.js, решение автора 15.12.2026)
+      if (!b && opt.manage && st.sel && e.target.closest('.ip-grid') && Sel.blank(e, '.ip-i')) {
+        st.sel = null;
+        return draw();
+      }
       if (!b) return;
       if (b.dataset.ipc !== undefined) {
         st.cat = b.dataset.ipc;
@@ -126,7 +132,8 @@ const Icons = (() => {
       }
       if (b.dataset.ipi) {
         if (opt.manage) {
-          st.sel = b.dataset.ipi;
+          // повторное нажатие на выбранную — снять выбор
+          st.sel = Sel.again(st.sel, b.dataset.ipi);
           return draw();
         }
         $('#mdl').remove();
