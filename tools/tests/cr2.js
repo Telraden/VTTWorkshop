@@ -1,4 +1,4 @@
-// АвПП: стартовое снаряжение по расе и классу, фильтр ТУ в лавке, ремесло в листе (только с профессией): рецепт, изготовление.
+// АвПП: стартовое снаряжение по расе и классу, фильтр ТУ в лавке, ремесло в книге профессий (в листе раздела нет): рецепт, изготовление, свой рецепт, инструменты.
 // Запуск (нужен сервер на 8765): node tools/tests/cr2.js
 const { chromium } = require('playwright');
 (async () => {
@@ -126,16 +126,42 @@ const { chromium } = require('playwright');
   });
   await p.click('[data-tab="sheet"]');
   await W(1200);
-  const findCraft = async () => {
+  // ремесло — в книге профессий (клавиша K, «Профессии» справа); раздела «Ремесло» в листе нет (замечание автора 15.12.2026)
+  const noCraft = async () => {
     const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
     for (const t of tabs) {
       await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
       await W(200);
-      if (await p.$('.craft')) return true;
+      if (await p.$('.sheet .craft, [data-cfmake], [data-cfadd]')) return false;
     }
-    return false;
+    return true;
   };
-  ok('без профессии раздела «Ремесло» нет', !(await findCraft()));
+  const pwOpen = async prof => {
+    await p.evaluate(pr => VTT.ProfWin.open(null, null, pr), prof);
+    await W(500);
+  };
+  const pwTxt = () => p.$eval('.bf-win', x => x.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  // выбрать изученный рецепт по названию (поиск раскрывает все разделы списка)
+  const pwSel = async name => {
+    await p.fill('.pw-q', name);
+    await p.dispatchEvent('.pw-q', 'input');
+    await W(300);
+    const i = await p.evaluate(n => state.char.data.recipes.findIndex(r => r.name === n), name);
+    await p.click(`[data-pwsel="i:${i}"]`).catch(() => {});
+    await W(250);
+  };
+  const pwMake = async () => {
+    const btn = await p.$('[data-pwmake]:not([disabled]):not([data-pwwhy])');
+    if (!btn) return null;
+    await btn.click();
+    await W(700);
+    return p.textContent('#toast').catch(() => '');
+  };
+  ok('без профессии в листе раздела «Ремесло» нет', await noCraft());
+  await pwOpen();
+  ok('без профессии книга профессий говорит, что их нет', /нет профессий/.test(await pwTxt()), (await pwTxt()).slice(0, 120));
+  await p.evaluate(() => VTT.ProfWin.close());
+  await W(300);
   await p.evaluate(async () => {
     const L = state.sys.lib.skills,
       x = L.find(s => s.name === 'Кузнечное дело' || s.en === 'Blacksmithing' || s.name === 'Blacksmithing');
@@ -153,9 +179,12 @@ const { chromium } = require('playwright');
   await W(300);
   await p.click('[data-tab="sheet"]');
   await W(1200);
-  ok('с профессией раздел «Ремесло» появился', await findCraft());
-  const cf = await p.$eval('.craft', x => x.innerText).catch(() => '');
-  ok('ступень видна (8 очков — Умелец)', /Умелец/.test(cf), cf.slice(0, 200).replace(/\n/g, ' / '));
+  ok('и с профессией в листе раздела «Ремесло» нет', await noCraft());
+  ok('справа кнопка «Профессии»', !!(await p.$('.srail [data-qol="profs"]')));
+  await p.click('.srail [data-qol="profs"]');
+  await W(600);
+  const cf = await pwTxt();
+  ok('книга профессий: ступень видна (8 очков — Умелец)', /Умелец/.test(cf), cf.slice(0, 200));
   // стартовые рецепты профессии выдаются сами (startRecipes): у кузнеца — Грубое точило и Грубое грузило
   const st0 = await p.evaluate(() => (state.char.data.recipes || []).map(r => r.name));
   ok(
@@ -163,80 +192,86 @@ const { chromium } = require('playwright');
     st0.includes('Грубое точило') && st0.includes('Грубое грузило') && st0.length === 2,
     st0.join(', ')
   );
-  // выучить рецепт из каталога и сделать с покупкой материалов
-  if (await p.$('[data-cfadd]')) {
-    await p.click('[data-cfaddgo]');
+  // выучить рецепт из неизученных и сделать с покупкой материалов
+  await p.click('.pw-card[data-pwprof="Кузнечное дело"]');
+  await W(400);
+  await p.click('[data-pwf="learn"]');
+  await W(300);
+  const nr = await p.$('.pw-r.new');
+  if (nr) {
+    await nr.click();
+    await W(250);
+    await p.click('[data-pwlearn]');
     await W(500);
   }
+  await p.click('[data-pwf="learn"]');
+  await W(300);
   const rec = await p.evaluate(() => (state.char.data.recipes || []).map(r => r.name + ' (' + r.prof + ')'));
   ok('рецепт выучен', rec.length === 3, rec.join(', '));
-  await p.check('[data-cfbuy]').catch(() => {});
+  await pwSel(await p.evaluate(() => state.char.data.recipes[0].name));
+  await p.check('[data-pwbuy]').catch(() => {});
   await W(200);
   const n0 = await p.evaluate(() => ({ e: state.char.data.equip.length, m: state.char.data.money }));
   let made = false,
     txt = '';
   for (let k = 0; k < 8 && !made; k++) {
-    const btn = await p.$('[data-cfmake="0"]:not([disabled])');
-    if (!btn) break;
-    await btn.click();
-    await W(700);
-    txt = await p.textContent('#toast').catch(() => '');
+    txt = (await pwMake()) || '';
     made = /Успех|Критический успех|Провал|Критический провал/.test(txt);
+    if (!txt) break;
   }
   const n1 = await p.evaluate(() => ({ e: state.char.data.equip.length, m: state.char.data.money }));
-  ok('«Сделать»: бросок, итог и время в сообщении', made && /Время:/.test(txt), txt);
+  ok('«Создать»: бросок, итог и время в сообщении', made && /Время:/.test(txt), txt);
   ok('материалы куплены (деньги списаны) или вещь получена', n1.m < n0.m || n1.e > n0.e, JSON.stringify([n0, n1]));
-  // свой рецепт
-  if (await p.$('[data-cfown]')) {
-    // поля своего рецепта — в окне (askForm)
-    await p.click('[data-cfown]');
-    await W(200);
-    await p.click('.ask-form [data-ask="1"]');
-    await W(400);
-  }
-  const rec2 = await p.evaluate(() => (state.char.data.recipes || []).length);
-  ok('свой рецепт добавлен', rec2 === 4, rec2);
-  await p.click('[data-cfdel="1"]').catch(() => {});
+  // свой рецепт — кнопка в книге профессий, поля в окне (askForm)
+  ok('кнопка «Свой рецепт» в книге профессий', !!(await p.$('[data-pwown]')));
+  await p.click('[data-pwown]').catch(() => {});
   await W(300);
-  ok('рецепт убран', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 3);
+  await p.click('.ask-form [data-ask="1"]').catch(() => {});
+  await W(500);
+  const own = await p.evaluate(() => (state.char.data.recipes || []).slice(-1)[0] || {});
+  ok('свой рецепт добавлен (профессия — открытая)', own.own && own.prof === 'Кузнечное дело', JSON.stringify(own).slice(0, 120));
+  ok('свой рецепт выбран в книге', /Свои рецепты/.test(await pwTxt()), (await pwTxt()).slice(0, 300));
+  await p.click('[data-pwdel]').catch(() => {});
+  await W(400);
+  ok('«Забыть» убирает рецепт', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 3);
   // убранный стартовый рецепт не возвращается при перерисовке
-  await p.click('[data-cfdel="0"]').catch(() => {});
-  await W(300);
-  await p.evaluate(() => window.G$ && G$.render && G$.render());
+  await pwSel('Грубое точило');
+  await p.click('[data-pwdel]').catch(() => {});
+  await W(400);
+  await p.evaluate(() => VTT.render && VTT.render());
   await W(600);
-  ok('убранный стартовый рецепт не выдается снова', (await p.evaluate(() => (state.char.data.recipes || []).length)) === 2);
-  // качество набора инструментов: хорошие +1, отличные +2 (Basic Set, с. 345; зеленое и синее в АвПП)
-  const panel = async () => {
-    await p.evaluate(() => window.G$ && G$.render && G$.render());
+  ok(
+    'убранный стартовый рецепт не выдается снова',
+    (await p.evaluate(() => (state.char.data.recipes || []).length)) === 2,
+    await p.evaluate(() => state.char.data.recipes.map(r => r.name).join(', '))
+  );
+  // качество набора инструментов: хорошие +1, отличные +2 (Basic Set, с. 345; зеленое и синее в АвПП) — в карточке рецепта
+  const panel = async name => {
+    await p.evaluate(() => VTT.render && VTT.render());
     await W(600);
-    await findCraft();
-    return (await p.$eval('.craft', x => x.innerText).catch(() => '')).replace(/\n/g, ' ');
+    if (name) await pwSel(name);
+    return pwTxt();
   };
-  const t0 = await panel();
-  ok('без набора кузнеца: «нет (…) — −5»', /нет \(Набор кузнеца\) — −5/.test(t0), t0.slice(0, 160));
+  const t0 = await panel('Грубое грузило');
+  ok('без набора кузнеца: «нет, −5»', /Набор кузнеца — нет, −5/.test(t0), t0.slice(0, 160));
   await p.evaluate(async () => {
     const d = state.char.data;
     d.equip.push({ id: 'kit1', name: 'Набор кузнеца', qty: 1, grade: { q: '', m: '' } });
     await api.charSave(state.char);
   });
-  const t1 = await panel();
-  ok(
-    'обычный набор: «инструменты есть» без бонуса',
-    /Кузнечное дело: инструменты есть;|Кузнечное дело: инструменты есть\s*$/.test(t1) ||
-      (/инструменты есть/.test(t1) && !/хорошие|отличные/.test(t1)),
-    t1.slice(0, 200)
-  );
+  const t1 = await panel('Грубое грузило');
+  ok('обычный набор: «есть» без бонуса', /Набор кузнеца — есть/.test(t1) && !/хорошие|отличные/.test(t1), '');
   await p.evaluate(async () => {
     state.char.data.equip.find(e => e.id === 'kit1').grade = { q: 'green', m: '' };
     await api.charSave(state.char);
   });
-  ok('зеленый набор: «хорошие +1»', /инструменты есть \(хорошие \+1\)/.test(await panel()));
+  ok('зеленый набор: «хорошие +1»', /есть \(хорошие \+1\)/.test(await panel('Грубое грузило')));
   await p.evaluate(async () => {
     state.char.data.equip.find(e => e.id === 'kit1').grade = { q: 'blue', m: '' };
     await api.charSave(state.char);
   });
-  ok('синий набор: «отличные +2»', /инструменты есть \(отличные \+2\)/.test(await panel()));
-  // алхимик: стартовые рецепты, «Сделать» тратит ингредиенты из снаряжения, готовое зелье ложится в одну стопку
+  ok('синий набор: «отличные +2»', /есть \(отличные \+2\)/.test(await panel('Грубое грузило')));
+  // алхимик: стартовые рецепты, «Создать» тратит ингредиенты из снаряжения, готовое зелье ложится в одну стопку
   await p.evaluate(async () => {
     const L = state.sys.lib.skills,
       x = L.find(s => s.name === 'Алхимия' || s.en === 'Alchemy');
@@ -254,7 +289,10 @@ const { chromium } = require('playwright');
   await panel();
   const alc = await p.evaluate(() => (state.char.data.recipes || []).map(r => r.name));
   ok('стартовые рецепты алхимика выданы', alc.includes('Слабое лечебное зелье') && alc.includes('Слабое зелье маны'), alc.join(', '));
-  await p.uncheck('[data-cfbuy]').catch(() => {});
+  await p.evaluate(() => VTT.ProfWin.open(null, null, 'Алхимия'));
+  await W(500);
+  await pwSel('Слабое лечебное зелье');
+  await p.uncheck('[data-pwbuy]').catch(() => {});
   await W(200);
   const cnt = () =>
     p.evaluate(() => {
@@ -269,12 +307,9 @@ const { chromium } = require('playwright');
   let wins = 0,
     last = '';
   for (let k = 0; k < 6; k++) {
-    const i = await p.evaluate(() => state.char.data.recipes.findIndex(r => r.name === 'Слабое лечебное зелье'));
-    const btn = await p.$(`[data-cfmake="${i}"]:not([disabled])`);
-    if (!btn) break;
-    await btn.click();
-    await W(700);
-    last = await p.textContent('#toast').catch(() => '');
+    const t = await pwMake();
+    if (t == null) break;
+    last = t;
     if (/^Успех|^Критический успех/.test(last)) wins++;
   }
   const c1 = await cnt();
@@ -294,7 +329,10 @@ const { chromium } = require('playwright');
     await api.charSave(state.char);
   });
   await panel();
-  ok('в списке рецептов видна партия «×8»', /Горсть медных винтов ×8/.test(await panel()), '');
+  await p.evaluate(() => VTT.ProfWin.open(null, null, 'Инженерное дело'));
+  await W(500);
+  await pwSel('Горсть медных винтов');
+  ok('в списке рецептов видна партия «×8»', /Горсть медных винтов ×8/.test(await pwTxt()), '');
   const sc = () =>
     p.evaluate(() => {
       const q = n => state.char.data.equip.filter(e => e.name === n).reduce((s, e) => s + (Number(e.qty ?? e.quantity ?? 1) || 1), 0);
@@ -303,12 +341,9 @@ const { chromium } = require('playwright');
   const s0 = await sc();
   let bw = 0;
   for (let k = 0; k < 4; k++) {
-    const i = await p.evaluate(() => state.char.data.recipes.findIndex(r => r.name === 'Горсть медных винтов'));
-    const btn = await p.$(`[data-cfmake="${i}"]:not([disabled])`);
-    if (!btn) break;
-    await btn.click();
-    await W(700);
-    if (/^Успех|^Критический успех/.test(await p.textContent('#toast').catch(() => ''))) bw++;
+    const t = await pwMake();
+    if (t == null) break;
+    if (/^Успех|^Критический успех/.test(t)) bw++;
   }
   const s1 = await sc();
   ok('слитки списаны', s1.bar < s0.bar, JSON.stringify([s0, s1]));

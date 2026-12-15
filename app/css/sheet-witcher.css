@@ -1318,21 +1318,6 @@ button.wv-tb:hover {
   border-color: var(--wv-gold-dim);
   color: var(--wv-gold-2);
 }
-.wv-craft {
-  margin-top: 1rem;
-  overflow-x: auto;
-}
-.wv-craft > .craft > summary {
-  color: var(--wv-gold);
-  font-family: var(--serif);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.wv-craft > .craft > summary .btn {
-  text-transform: none;
-  letter-spacing: normal;
-  font-family: var(--font);
-}
 .wv-ta2 {
   display: flex;
   flex-wrap: wrap;

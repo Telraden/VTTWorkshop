@@ -296,11 +296,15 @@ function cardHtml(S, D, p, x, s, it) {
     tools.length
       ? row(
           'Инструменты',
-          `<span class="${hasT || selfT ? '' : 'bad'}">${esc(tools.join(' или '))}${hasT ? ' — есть' : selfT ? ' — не нужны' : ' — нет, −5'}</span>`
+          `<span class="${hasT || selfT ? '' : 'bad'}">${esc(tools.join(' или '))}${hasT ? ' — есть' + gradeTxt(K.toolKey(S, D, p.en, it && it.name)) : selfT ? ' — не нужны' : ' — нет, −5'}</span>`
         )
       : ''
   }${s.learned ? '' : row('Рецепт', '<span class="warn">не изучен</span>')}${descOf(it) ? `<p class="wv-desc pw-desc">${esc(descOf(it))}</p>` : ''}</div>`;
 }
+// качество своего набора инструментов (выбор «По набору в инвентаре»): хорошие +1, отличные +2 (Basic Set, с. 345) — как было в разделе
+// «Ремесло» вкладки «Инвентарь» (убран 15.12.2026)
+const gradeTxt = k =>
+  C().st.tools === 'auto' && (k === 'good' || k === 'fine') ? (k === 'good' ? ' (хорошие +1)' : ' (отличные +2)') : '';
 // профессия справа сверху: значок, навык и полоска ступени
 const profTop = p =>
   `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>`;
@@ -406,6 +410,11 @@ function profHtml(S, D, p) {
         ${secSel(S, D, p)}${matSel(S, D, p)}
       </div>
       <div class="pw-list">${listHtml(S, D, p)}</div>
+      ${
+        ((S.lib || {}).equipment || []).some(x => x.src === 'S')
+          ? `<div class="row gap pw-own"><button type="button" class="btn ghost sm" data-pwown="1">${icon('plus')}Свой рецепт</button></div>`
+          : ''
+      }
     </div><div class="pw-right">${detailHtml(S, D, p)}</div></div>`;
 }
 
@@ -521,6 +530,16 @@ function click(ev, bc) {
     D.recipes = [...(D.recipes || []), { id: Math.random().toString(36).slice(2, 10), ...JSON.parse(JSON.stringify(r)) }];
     W.sel = 'i:' + (D.recipes.length - 1);
     commit(bc);
+    return true;
+  }
+  // свой рецепт (раньше — в разделе «Ремесло» вкладки «Инвентарь», убран оттуда 15.12.2026): окно с полями, профессия — текущая
+  if (t.closest('[data-pwown]')) {
+    K.addOwn(S, D, bc.st.tab).then(i => {
+      if (i < 0) return;
+      // новый рецепт виден сразу: поиск и фильтры списка снимаются
+      Object.assign(W, { sel: 'i:' + i, q: '', can: false, mats: false, tier: '', sec: '', mat: '' });
+      commit(bc);
+    });
     return true;
   }
   const db = t.closest('[data-pwdel]');

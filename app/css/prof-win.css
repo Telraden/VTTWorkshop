@@ -75,8 +75,6 @@
 .pw-why { margin: 0; text-align: right; }
 .pw-right .bad { color: var(--c-crimson, #e0566a); }
 .pw-right .warn { color: var(--c-warning, #e0b44b); }
-.craft > summary .cf-win { margin-left: .6rem; vertical-align: middle; }
-.craft > summary .cf-win .g-ic { width: 18px; height: 18px; margin: 0 .3rem 0 0; }
 
 @media (max-width: 560px) {
   .pw-cols { grid-template-columns: 1fr; overflow-y: auto; }

@@ -101,8 +101,46 @@ const { chromium } = require('playwright');
   await W(1500);
   await key('KeyK', 1500);
   ok('K у персонажа АвПП — книга профессий', await p.evaluate(() => !!(VTT.ProfWin && document.querySelector('.bf-win'))));
-  await p.keyboard.press('Escape');
-  await W(400);
+  // повторное нажатие той же клавиши закрывает книгу, без ошибки (замечание автора 15.12.2026: падало на contains)
+  await blur();
+  await key('KeyK', 900);
+  const k2 = await toastTxt();
+  ok('K еще раз — книга профессий закрыта, без ошибки', !(await p.$('.bf-win')) && !/Failed|contains|Node/.test(k2), k2);
+  await key('KeyK', 900);
+  ok('K в третий раз — снова открыта', !!(await p.$('.bf-win')));
+  await key('KeyK', 900);
+  ok('K в четвертый раз — закрыта', !(await p.$('.bf-win')));
+  // P у персонажа GURPS с заклинанием: открыть, еще раз — закрыть
+  await p.evaluate(async id => {
+    const c = await api.charLoad(id),
+      S = await Sys.get('gurps4'),
+      sp = JSON.parse(JSON.stringify((await GURPS4.lib(S)).spells.find(x => x.name === 'Light' || x.en === 'Light')));
+    delete sp.src;
+    sp.points = 1;
+    c.data.spells.push(sp);
+    await api.charSave(c);
+    await VTT.go('char', { charId: id, tab: 'sheet' });
+  }, gid);
+  await W(1500);
+  await blur();
+  await key('KeyP', 1200);
+  ok('P у персонажа с заклинанием — книга заклинаний', !!(await p.$('.bf-win')));
+  await blur();
+  await key('KeyP', 900);
+  const p2 = await toastTxt();
+  ok('P еще раз — книга заклинаний закрыта, без ошибки', !(await p.$('.bf-win')) && !/Failed|contains|Node/.test(p2), p2);
+  // J и Y еще раз: вкладка остается, ошибок нет
+  for (const [k, t] of [
+    ['KeyJ', 'chron'],
+    ['KeyY', 'sheet'],
+  ]) {
+    await key(k, 900);
+    await key(k, 900);
+    const tt = await toastTxt();
+    ok(`${k.slice(3)} дважды — без ошибки`, (await p.evaluate(() => VTT.state.tab)) === t && !/Failed|contains|Node/.test(tt), tt);
+  }
+  await p.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet' }), avp);
+  await W(1000);
   // стол: J — «Журналы», G — метка, P — уже не метка
   await p.evaluate(() => VTT.go('table'));
   await W(1500);

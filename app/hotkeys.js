@@ -83,6 +83,13 @@ async function sheetPage(id, re) {
   }
   return false;
 }
+// книга (профессий, заклинаний) этого персонажа уже открыта: та же клавиша ее закрывает (просьба автора 15.12.2026)
+const bookShut = (book, id) => {
+  const B = G$.BookFrame;
+  if (!B || !B.win() || B.cur().id !== book || B.cur().cid !== id) return false;
+  B.close();
+  return true;
+};
 const ACT = {
   async inv(id) {
     const s = st();
@@ -106,6 +113,7 @@ const ACT = {
       M = c && SysMeta.get(c.system);
     if (!M || !M.caps.includes('crafts') || !G$.ProfWin)
       return toast(`У ${c && c.name ? '«' + c.name + '»' : 'этого персонажа'} нет ремесла: книга профессий есть у персонажей АвПП.`);
+    if (bookShut('prof', id)) return;
     return G$.ProfWin.open({ dataset: { cid: id } });
   },
   async journal(id) {
@@ -128,6 +136,7 @@ const ACT = {
     if (gurpsy(c.system)) {
       const n = ((c.data && c.data.spells) || []).length;
       if (!n) return toast(`У «${c.name || 'персонажа'}» нет заклинаний.`);
+      if (bookShut('spells', id)) return;
       return G$.SpellBook && G$.SpellBook.open(id);
     }
     // D&D и PF2e: заклинания — на листе

@@ -468,17 +468,6 @@ function makeGEquip(X) {
             ? `<div class="inv-cols" style="--cols:${V.cols}">${secs.join('')}</div>`
             : '<p class="muted">Ничего не найдено.</p>'
           : '<p class="muted">Здесь появятся вещи персонажа. Добавь их из компендиума (Ctrl+Q).</p>'
-      }\
-      ${
-        G$.Craft && X.C
-          ? G$.Craft.html(
-              X.S,
-              X.D,
-              X.C,
-              () => X.save(),
-              () => X.rerender()
-            )
-          : ''
       }</section>`;
   };
   return { blkEquip };

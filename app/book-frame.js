@@ -311,7 +311,8 @@ function close() {
 async function open(id, o = {}) {
   const B = bookOf(id);
   if (!B) return null;
-  const ae = o.opener || document.activeElement,
+  // opener — только узел страницы (клавиши K и P передают вместо кнопки { dataset: { cid } }: contains на нем падал, 15.12.2026)
+  const ae = o.opener instanceof Node ? o.opener : document.activeElement,
     had = win();
   if (ae && ae !== document.body && !(had && had.contains(ae))) opener = ae;
   const cid = o.cid || (o.ch && o.ch.id) || cur.cid;

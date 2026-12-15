@@ -664,17 +664,7 @@ function makeGInv(X) {
         : ''
     }</div>`;
   }
-  // ремесло АвПП (профессии, рецепты, «Окно профессий») — тот же блок, что был во вкладке «Снаряжение»
-  const craftHtml = () =>
-    G$.Craft && X.C
-      ? G$.Craft.html(
-          X.S,
-          X.D,
-          X.C,
-          () => X.save(),
-          () => X.rerender()
-        )
-      : '';
+  // ремесло АвПП — в книге профессий (клавиша K, «Профессии» справа), раздела «Ремесло» в инвентаре нет (замечание автора 15.12.2026)
   // листание разделов: «◀ прежний · текущий · следующий ▶», точки — все разделы
   function navHtml(pages, cur, extra) {
     const n = pages.length,
@@ -740,10 +730,7 @@ function makeGInv(X) {
       limbK = '';
     }
     if (sel >= K.L.length) sel = -1;
-    const cr = craftHtml();
-    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div>${
-      cr ? `<section class="blk wv-craft" aria-label="Ремесло">${cr}</section>` : ''
-    }</div>`;
+    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Предмет и главные числа">${tipHtml(K, F, K.L[sel])}${statsHtml(K)}</aside></div></div>`;
     wire(root.querySelector('.wv-page'));
     return INV;
   }

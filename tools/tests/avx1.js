@@ -158,29 +158,28 @@ const { chromium } = require('playwright');
   });
   await p.click('[data-tab="sheet"]');
   await W(1200);
-  const findCraft = async () => {
-    const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
-    for (const t of tabs) {
-      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
-      await W(200);
-      if (await p.$('.craft')) return true;
+  // ремесло — в книге профессий (раздела «Ремесло» в листе нет с 15.12.2026): профессия и рецепт номер i в D.recipes
+  let curProf = '';
+  const findCraft = async (prof = curProf, i = 0) => {
+    curProf = prof;
+    if (!(await p.$('.bf-win .pw-cols'))) {
+      await p.evaluate(pr => VTT.ProfWin.open(null, null, pr), prof);
+      await W(500);
     }
-    return false;
+    await p.click(`[data-pwsel="i:${i}"]`).catch(() => {});
+    await W(250);
+    return !!(await p.$('[data-pwmake]'));
   };
-  ok('раздел «Ремесло» есть', await findCraft());
-  await p.check('[data-cfbuy]');
-  await p.selectOption('[data-cft]', 'basic');
+  ok('книга профессий: рецепт кузнеца с «Создать»', await findCraft('Кузнечное дело'));
+  await p.check('[data-pwbuy]');
+  await p.selectOption('[data-pwt]', 'basic');
   await W(200);
-  const rowTxt = () => p.$eval('.cf-list tr', x => x.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const rowTxt = () => p.$eval('.pw-facts', x => x.innerText.replace(/\s+/g, ' ')).catch(() => '');
   const w0 = await rowTxt();
-  await p.selectOption('[data-cfq]', 'green');
-  await W(200);
-  // перерисовка, чтобы строка взяла новое качество
-  await p.evaluate(() => VTT.render && VTT.render());
-  await W(600);
-  await findCraft();
+  await p.selectOption('[data-pwq]', 'green');
+  await W(400);
   const w1 = await rowTxt();
-  ok('строка рецепта: материалы и время растут с качеством', w0 && w1 && w0 !== w1, w0 + ' → ' + w1);
+  ok('карточка рецепта: материалы и время растут с качеством', w0 && w1 && w0 !== w1, w0 + ' → ' + w1);
   const cost = await p.evaluate(() => {
     const S = state.sys,
       D = state.char.data,
@@ -200,7 +199,10 @@ const { chromium } = require('playwright');
   );
   // броски с заданными кубиками: dice — значения трех кубиков
   const makeWith = async (q, dice) => {
-    await p.selectOption('[data-cfq]', q);
+    await findCraft();
+    // у зелья выбора качества нет — выбранное раньше качество все равно стоит (проверка, что оно не действует)
+    if (await p.$('[data-pwq]')) await p.selectOption('[data-pwq]', q);
+    else await p.evaluate(v => (VTT.Craft.st.q = v), q);
     await W(100);
     const before = await p.evaluate(() => ({ m: state.char.data.money, n: state.char.data.equip.length }));
     await p.evaluate(d => {
@@ -208,7 +210,7 @@ const { chromium } = require('playwright');
       let i = 0;
       Math.random = () => (i < d.length ? (d[i++] - 0.5) / 6 : window.__rnd());
     }, dice);
-    await p.click('[data-cfmake="0"]');
+    await p.click('[data-pwmake]');
     await W(800);
     await p.evaluate(() => (Math.random = window.__rnd));
     const txt = await p.textContent('#toast').catch(() => '');
@@ -257,15 +259,13 @@ const { chromium } = require('playwright');
     spentF
   );
   // рецепт ступени Мастер: «Сделать» недоступна
-  await p.evaluate(() => VTT.render && VTT.render());
-  await W(600);
-  await findCraft();
+  await findCraft('Кузнечное дело', 1);
   const mst = await p.evaluate(() => {
-    const b = document.querySelector('[data-cfmake="1"]');
-    return { dis: !!(b && b.disabled), title: b ? b.dataset.tip || b.title : '', txt: document.querySelector('.craft').innerText };
+    const b = document.querySelector('[data-pwmake]');
+    return { why: b ? b.dataset.pwwhy || '' : '', txt: document.querySelector('.pw-right').innerText };
   });
-  ok('рецепт ступени Мастер: кнопка недоступна', mst.dis && /Мастер пока недоступна/.test(mst.title), mst.title);
-  ok('в списке: «Мастер (пока недоступна)»', /Мастер \(пока недоступна\)/.test(mst.txt), '');
+  ok('рецепт ступени Мастер: «Создать» объясняет, почему нельзя', /Мастер пока недоступна/.test(mst.why), mst.why);
+  ok('в карточке: «Мастер (пока недоступна)»', /Мастер \(пока недоступна\)/.test(mst.txt), '');
   // зелье (без качества): провал — пропадает половина материалов
   await p.evaluate(async () => {
     const d = state.char.data,
@@ -280,9 +280,11 @@ const { chromium } = require('playwright');
   });
   await p.evaluate(() => VTT.render && VTT.render());
   await W(600);
-  await findCraft();
-  await p.check('[data-cfbuy]');
-  await p.selectOption('[data-cft]', 'basic');
+  await p.evaluate(() => VTT.ProfWin.close());
+  await W(300);
+  await findCraft('Алхимия', 0);
+  await p.check('[data-pwbuy]');
+  await p.selectOption('[data-pwt]', 'basic');
   const lvA = await p.evaluate(() => VTT.Craft.profsOf(state.sys, state.char.data).find(x => x.ru === 'Алхимия').lvl);
   const pc = await p.evaluate(() => {
     const S = state.sys,

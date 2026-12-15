@@ -1,6 +1,6 @@
 // Окно профессий АвПП, рецепты к изучению (аудит 4, просьба автора 12.12.2026 «порядок и структура»): кузнечное дело с «Неизученными» —
 // разделы и подразделы (вид оружия, часть тела доспеха), свернуты кроме первого, счетчики «изучено из всех», фильтры «Раздел» и «Металл»,
-// поиск раскрывает все; в листе «Выучить рецепт» — список по профессиям и разделам. Снимки 1440 и 390, светлая и темная тема.
+// поиск раскрывает все. Снимки 1440 и 390, светлая и темная тема.
 // Запуск (нужен сервер на 8765): node tools/tests/pw2.js [папка снимков] [--shots-only]
 const fs = require('fs'),
   path = require('path');
@@ -51,14 +51,7 @@ fs.mkdirSync(OUT, { recursive: true });
       await p.click('[data-tab="sheet"]');
       await W(1500);
       const tag = `${vw}-${theme}`;
-      // лист: «Выучить рецепт»
-      for (const t of await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab))) {
-        if (await p.$('.craft')) break;
-        await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
-        await W(200);
-      }
-      const og = await p.$$eval('select[data-cfadd] optgroup', L => L.map(x => x.label)).catch(() => []);
-      if (!SHOTS) ok(tag + ' лист: «Выучить рецепт» по разделам (optgroup)', og.length >= 3, og.slice(0, 4).join(' | '));
+      // раздела «Ремесло» в листе нет (замечание автора 15.12.2026): рецепты учат только в книге профессий
       await p.$eval('[data-qol="profs"]', b => b.click()); // на 1440 кнопка может уйти в «⋯» полосы
       await W(500);
       await p.click('.pw-card[data-pwprof="Кузнечное дело"]').catch(() => {});
