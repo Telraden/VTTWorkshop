@@ -417,3 +417,25 @@ body.dense .mdl-b.syspick .tiles .sys > svg.i {
     flex: 1 1 auto;
   }
 }
+
+/* карточка «Что нового» (замечание автора 15.12.2026: длинный текст не влезал, кнопки уходили за край):
+   не выше окна под шапкой, список прокручивается, кнопки внизу всегда видны */
+.wn-card {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--wn-max, calc(100dvh - 7rem));
+}
+.wn-card .wn-cb {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-right: -0.4rem;
+  padding-right: 0.4rem;
+}
+.wn-card .wn-ft {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line, rgba(120, 170, 220, 0.25));
+}

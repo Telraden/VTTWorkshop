@@ -188,9 +188,18 @@ async function newsCard() {
   el.className = 'wn-card';
   el.setAttribute('aria-label', 'Что нового');
   el.innerHTML =
-    `<button type="button" class="x wn-x" data-wn="x" data-tip="Закрыть" aria-label="Закрыть">×</button>${newsHtml(ver, L.slice(0, 4))}` +
-    `<div class="row gap"><button type="button" class="btn ghost sm" data-wn="all">Весь список и прошлые версии</button><button type="button" class="btn sm" data-wn="x">Понятно</button></div>`;
+    `<button type="button" class="x wn-x" data-wn="x" data-tip="Закрыть" aria-label="Закрыть">×</button><div class="wn-cb" tabindex="0" aria-label="Список изменений">${newsHtml(ver, L.slice(0, 4))}</div>` +
+    `<div class="row gap wn-ft"><button type="button" class="btn ghost sm" data-wn="all">Весь список и прошлые версии</button><button type="button" class="btn sm" data-wn="x">Понятно</button></div>`;
   document.body.appendChild(el);
+  // не выше места под шапкой (на узком экране шапка в две строки): высоту задает --wn-max, список прокручивается внутри
+  const fit = () => {
+    if (!el.isConnected) return removeEventListener('resize', fit);
+    const hd = document.querySelector('header, .topbar, #top'),
+      top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
+    el.style.setProperty('--wn-max', Math.max(200, innerHeight - top - 28) + 'px');
+  };
+  fit();
+  addEventListener('resize', fit);
   el.onclick = e => {
     const b = e.target.closest('[data-wn]');
     if (!b) return;
