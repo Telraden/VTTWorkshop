@@ -2182,3 +2182,52 @@ button.wv-tb:hover {
   border-color: var(--wv-gold-dim);
   color: var(--wv-gold-2);
 }
+
+/* АвПП: руки, кисти, ноги и ступни по сторонам (решение автора 15.12.2026) — две ячейки рядом под общей подписью;
+   пара ложится в обе, одна сторона — в свою; буква стороны вверху справа (СП — вверху слева, состояние — внизу слева, количество — внизу справа) */
+.wv-hero.sides {
+  grid-template-columns: 80px minmax(0, 1fr) 132px;
+}
+.wv-twin {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+}
+.wv-pair {
+  display: flex;
+  gap: 4px;
+}
+.wv-twin > .wv-sl {
+  font-size: 0.68rem;
+  color: var(--wv-text-2);
+  text-align: center;
+  line-height: 1.1;
+  min-height: 1.1em;
+  white-space: nowrap;
+}
+.wv-twin.on > .wv-sl {
+  color: var(--wv-gold-2);
+}
+.wv-sd {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  font-style: normal;
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--wv-text-2);
+  pointer-events: none;
+}
+.wv-drs .wv-dsd {
+  font-size: 0.85em;
+}
+@media (max-width: 900px) {
+  .wv-hero.sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* на телефоне слот пары — на две клетки ряда */
+  .wv-col > .wv-twin {
+    grid-column: span 2;
+  }
+}

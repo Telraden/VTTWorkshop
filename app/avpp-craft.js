@@ -273,12 +273,48 @@ const coinTxt = v => {
   return G && G.coins ? G.coins(v) : Math.round(v * 100) / 100 + 'с';
 };
 
-// изготовление: бросок профессии с поправками; итог по таблице «Итоги бросков» (10.6)
-async function make(S, D, i) {
-  const r = fresh(S, (D.recipes || [])[i]),
-    P = r && profsOf(S, D).find(x => x.ru === r.prof),
+// часть комплекта по рецепту комплекта (решение автора 15.12.2026: рецепт дает весь комплект, в нем же — кнопка изготовления части).
+// Ингредиенты части — доля ингредиентов комплекта по весу части (округление вверх, не меньше 1); цена вещи и время — по цене части;
+// ступень рецепта и бросок — как у комплекта. У пары (рукавицы, обувь) — еще правая или левая сторона отдельно.
+// [{ id (id части в библиотеке), side ('' | 'r' | 'l'), it (вещь), share (доля веса), ings }]
+const kg = it =>
+  Number(
+    String((it && it.weight) ?? '')
+      .replace(',', '.')
+      .replace(/[^\d.]/g, '')
+  ) || 0;
+function partsPlan(S, r) {
+  const set = r && libItem(S, r),
+    P = G$.GURPS4 && G$.GURPS4.Parts,
+    L = (S.lib || {}).equipment || [];
+  if (!set || !Array.isArray(set.set) || !set.set.length || !P) return [];
+  const W = kg(set),
+    out = [];
+  for (const id of set.set) {
+    const pit = L.find(x => x.id === id);
+    if (!pit) continue;
+    const vars = [[pit, '']];
+    if (P.isPair(pit)) vars.push([P.sideOf(pit, 'r'), 'r'], [P.sideOf(pit, 'l'), 'l']);
+    for (const [it, side] of vars) {
+      const share = W ? kg(it) / W : 1 / set.set.length;
+      out.push({ id, side, it, share, ings: (r.ings || []).map(([n, q]) => [n, Math.max(1, Math.ceil(q * share - 1e-9))]) });
+    }
+  }
+  return out;
+}
+// изготовление: бросок профессии с поправками; итог по таблице «Итоги бросков» (10.6).
+// opt.part, opt.side — часть комплекта (partsPlan)
+async function make(S, D, i, opt = {}) {
+  let r = fresh(S, (D.recipes || [])[i]),
     it = r && libItem(S, r);
+  const P = r && profsOf(S, D).find(x => x.ru === r.prof);
   if (!r || !P || !it) return toast('Нет профессии или предмета', 'bad');
+  if (opt.part) {
+    const pl = partsPlan(S, r).find(x => x.id === opt.part && x.side === (opt.side || ''));
+    if (!pl) return toast('Нет такой части комплекта', 'bad');
+    r = { ...r, name: pl.it.name, ings: pl.ings, out: 1 };
+    it = pl.it;
+  }
   const ings = r.ings && r.ings.length ? r.ings : null;
   if (ings && !st.buy) {
     const miss = ings.filter(([n, q]) => have(D, n) < q);
@@ -472,6 +508,7 @@ const Craft = {
   toolKey,
   profIco,
   make,
+  partsPlan,
   addOwn,
   buyOf,
   moneyLack,

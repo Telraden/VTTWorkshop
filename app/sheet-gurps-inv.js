@@ -6,6 +6,7 @@ import { gearOf, MATS, PARTS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
 import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
+import { sysCap } from './sys-ui.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher')
@@ -43,7 +44,23 @@ const SLOTS = [
   { k: 'belt', n: 'Пояс', side: 'b', kind: 'belt', ic: 'wv-belt' },
   { k: 'bags', n: 'Сумки', side: 'b', kind: 'bag', ic: 'wv-bag' },
 ];
-const SLOT = Object.fromEntries(SLOTS.map(s => [s.k, s]));
+// АвПП: руки, кисти, ноги и ступни — по сторонам, у каждой стороны своя ячейка (решение автора 15.12.2026; в GURPS — как прежде).
+// Пара (перчатки, сапоги) ложится в обе ячейки сразу, одна сторона — в свою. tw — общий слот, sd — сторона (r — правая, l — левая)
+const SIDED = SLOTS.filter(s => /^(arms|hands|legs|feet)$/.test(s.k)).flatMap(s =>
+  ['r', 'l'].map(sd => ({
+    ...s,
+    k: `${s.k}-${sd}`,
+    n: `${s.n}: ${sd === 'r' ? 'правая' : 'левая'}`,
+    sl: '',
+    P: [sd + s.P[0]],
+    tw: s.k,
+    sd,
+  }))
+);
+const SLOT = Object.fromEntries([...SLOTS, ...SIDED].map(s => [s.k, s]));
+// слоты фигуры для системы листа
+const slotsOf = S =>
+  sysCap(S, 'classes') ? SLOTS.flatMap(s => (SIDED.some(x => x.tw === s.k) ? SIDED.filter(x => x.tw === s.k) : [s])) : SLOTS;
 // фильтры сетки
 const FILTERS = [
   ['', 'Все', 'wv-all'],
@@ -97,7 +114,8 @@ function makeGInv(X) {
     const G = X.G,
       S = X.S,
       D = X.D,
-      L = (D.equip = D.equip || []);
+      L = (D.equip = D.equip || []),
+      SL = slotsOf(S);
     const nm = e => G.ruName(S, 'e', e) || e.name || 'предмет',
       txt = e => [...(e.tags || []), e.grp || '', e.name || '', e.ru || '', e.en || ''].join(' '),
       W = e => e.weapons || [],
@@ -183,7 +201,7 @@ function makeGInv(X) {
       m.ring1 = rings.slice(0, 1);
       m.ring2 = rings.slice(1, 2);
       const arm = Wear.wornArmor(G, L).filter(e => !e.destroyed && !e.disabled && !e.stored && !isShield(e) && !isCloak(e));
-      SLOTS.filter(s => s.kind === 'armor').forEach(s => (m[s.k] = arm.filter(e => Wear.covers(G, e, s.P))));
+      SL.filter(s => s.kind === 'armor').forEach(s => (m[s.k] = arm.filter(e => Wear.covers(G, e, s.P))));
       m.belt = all.filter(e => atHand(e) && isCons(e));
       m.bags = all.filter(e => isBox(e) && !Inv.inBox(L, e) && !isQuiver(e) && e.equipped !== false);
       // в руках сверх слотов (третий меч): видно подсказкой у рук
@@ -216,14 +234,14 @@ function makeGInv(X) {
       }
       return false;
     };
-    return { G, S, D, L, nm, W, hasDR, isShield, isRanged, isBox, isAmmo, isQuiver, isCons, catOf, live, worn, atHand, fill, fits };
+    return { G, S, D, L, SL, nm, W, hasDR, isShield, isRanged, isBox, isAmmo, isQuiver, isCons, catOf, live, worn, atHand, fill, fits };
   }
   // слот, куда предмет встает по двойному щелчку или «Надеть» в подсказке: сначала свободный подходящий
   const slotFor = (K, F, e) => {
-    const ok = SLOTS.filter(s => K.fits(s, e));
+    const ok = K.SL.filter(s => K.fits(s, e));
     return ok.find(s => !(F[s.k] || []).length) || ok[0] || null;
   };
-  const inSlot = (F, e) => SLOTS.find(s => (F[s.k] || []).includes(e)) || null;
+  const inSlot = (F, e) => [...SLOTS, ...SIDED].find(s => (F[s.k] || []).includes(e)) || null;
 
   // ---------- где лежит вещь (решение автора 15.12.2026, макет notes/inventory-status-mockups, вариант 4) ----------
   // Четыре места: «Надето» (слот фигуры, пояс, в руках), «В инвентаре» (при себе, не в сумке), «В сумке» (id сумки) и «Не с собой»
@@ -789,6 +807,22 @@ function makeGInv(X) {
       st = K.G.objState ? K.G.objState(e) : { k: 'ok' };
     return (q ? ' wv-qf q-' + q : '') + (st.k !== 'ok' ? ' brk st-' + st.k : '');
   };
+  // состояние части тела под слотом; у слота стороны — только части этой стороны
+  function sideZone(K, s) {
+    const z = Limbs.zoneState(K.D, s.sd ? s.P[0].slice(1) : s.P[0]);
+    if (!s.sd) return z;
+    const P = z.parts.filter(p => p.side === s.sd),
+      S = P.map(p => Limbs.stateOf(K.D, p)).filter(Boolean),
+      R = { '': 0, out: 1, crip: 2, lost: 3 };
+    return { parts: P, st: S.reduce((a, b) => (R[b] > R[a] ? b : a), ''), n: S.length };
+  }
+  // слот пары по сторонам: две ячейки рядом, общая подпись («Руки»), буква стороны в углу ячейки
+  const twinHtml = (K, F, r, l) =>
+    HTM`<div class="wv-slot wv-twin${(F[r.k] || []).length || (F[l.k] || []).length ? ' on' : ''}" data-wvtwin="${r.tw}"><div class="wv-pair">${slotHtml(K, F, r)}${slotHtml(
+      K,
+      F,
+      l
+    )}</div><span class="wv-sl">${SLOT[r.tw].n}</span></div>`;
   function slotHtml(K, F, s) {
     const it = F[s.k] || [],
       open = popK === s.k;
@@ -804,7 +838,7 @@ function makeGInv(X) {
     }
     const e = it[0],
       dr = s.kind === 'armor' ? drv(K, s.P[0]) : null,
-      lz = s.kind === 'armor' ? Limbs.zoneState(K.D, s.P[0]) : null,
+      lz = s.kind === 'armor' ? sideZone(K, s) : null,
       lb =
         lz && lz.st
           ? `<i class="wv-lb st-${lz.st}" aria-hidden="true">${s.P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(lz.st)}</i>`
@@ -814,9 +848,17 @@ function makeGInv(X) {
       e ? ` data-wvi="${K.L.indexOf(e)}" data-wvfrom="${s.k}" draggable="true"` : ''
     } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(
       `${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
-    )}">${e ? pic(K, e) : icon(s.ic)}${e && K.G.objState && K.G.objState(e).k !== 'ok' ? `<i class="wv-brk" aria-hidden="true">${icon('wv-crack')}</i>` : ''}${lb}${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" data-tip="СП">${dr}</b>` : ''}</button><span class="wv-sl">${s.sl || s.n}${
-      more.length ? ` <small class="wv-warn" data-tip="${esc('Еще в руках: ' + more.map(K.nm).join(', '))}">+${more.length}</small>` : ''
-    }</span>${open ? popHtml(K, F, s) : ''}</div>`;
+    )}">${e ? pic(K, e) : icon(s.ic)}${e && K.G.objState && K.G.objState(e).k !== 'ok' ? `<i class="wv-brk" aria-hidden="true">${icon('wv-crack')}</i>` : ''}${lb}${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" data-tip="СП">${dr}</b>` : ''}${
+      s.sd ? `<i class="wv-sd" aria-hidden="true">${s.sd === 'r' ? 'П' : 'Л'}</i>` : ''
+    }</button>${
+      s.sd
+        ? ''
+        : `<span class="wv-sl">${s.sl || s.n}${
+            more.length
+              ? ` <small class="wv-warn" data-tip="${esc('Еще в руках: ' + more.map(K.nm).join(', '))}">+${more.length}</small>`
+              : ''
+          }</span>`
+    }${open ? popHtml(K, F, s) : ''}</div>`;
   }
   function popHtml(K, F, s) {
     const cur = F[s.k] || [],
@@ -883,10 +925,10 @@ function makeGInv(X) {
       art = own ? C.fullArt : K.G.dollArt(C),
       g = K.G.genderOf(C),
       side = sd =>
-        SLOTS.filter(s => s.side === sd)
-          .map(s => slotHtml(K, F, s))
+        K.SL.filter(s => s.side === sd && s.sd !== 'l')
+          .map(s => (s.sd ? twinHtml(K, F, s, SLOT[s.tw + '-l']) : slotHtml(K, F, s)))
           .join('');
-    return HTM`<section class="wv-hero" aria-label="Надетое">\
+    return HTM`<section class="wv-hero${K.SL.length > SLOTS.length ? ' sides' : ''}" aria-label="Надетое">\
       <div class="wv-col l">${side('l')}</div>\
       <figure class="wv-doll${own ? ' own' : ''}"><img class="wv-pic" src="${esc(art)}" data-fb="assets/doll/human-${g}.webp" alt="${esc(
         own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
@@ -1274,11 +1316,14 @@ function makeGInv(X) {
     )}${def('Блок', best('block'))}</div><h4>СП по частям тела</h4><div class="wv-drs">${X.DOLL_ZONES.map(([P, n]) => {
       // плитка с конечностями — кнопка: выбита, искалечена, отсутствует (gurps-limbs.js)
       const z = Limbs.zoneState(K.D, P[0]),
-        cls = `${drv(K, P[0]) ? 'on' : ''}${z.st ? ' st-' + z.st : ''}`;
+        cls = `${drv(K, P[0]) ? 'on' : ''}${z.st ? ' st-' + z.st : ''}`,
+        // АвПП: у сторон разное СП — обе числом «правая/левая»
+        sd = K.SL.length > SLOTS.length ? K.G.drSidesTxt(K.D, P[0], '') : '',
+        sdv = sd ? K.G.drSides(K.D, P[0], '') : [];
       // каждая плитка — кнопка: броня подробно (против видов урона, что дает СП); у конечностей — еще состояние
       return `<button type="button" class="${cls}${limbK === P[0] ? ' open' : ''}" data-wvlimb="${P[0]}" aria-expanded="${limbK === P[0]}" aria-label="${esc(
-        `${n}: СП ${drv(K, P[0])}${z.st ? ', ' + limbSay(K, z) : ''}. Подробно${z.parts.length ? ' и состояние' : ''}`
-      )}"><small>${n}</small><b>${drv(K, P[0])}</b>${z.st ? `<i class="wv-lb st-${z.st}">${P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(z.st)}${z.n > 1 ? ' ×' + z.n : ''}</i>` : ''}</button>`;
+        `${n}: СП ${drv(K, P[0])}${sd ? ' (' + sd + ')' : ''}${z.st ? ', ' + limbSay(K, z) : ''}. Подробно${z.parts.length ? ' и состояние' : ''}`
+      )}"><small>${n}</small><b${sd ? ` class="wv-dsd"` : ''}>${sd ? sdv.join('/') : drv(K, P[0])}</b>${z.st ? `<i class="wv-lb st-${z.st}">${P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(z.st)}${z.n > 1 ? ' ×' + z.n : ''}</i>` : ''}</button>`;
     }).join('')}</div>${limbPop(K)}<h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
   }
   function topHtml(K) {

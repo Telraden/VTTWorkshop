@@ -10,7 +10,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { Morph } from './ui-morph.js';
-import { esc, icon, smartHit, toast, toastUndo } from './util.js';
+import { askForm, esc, icon, smartHit, toast, toastUndo } from './util.js';
 import { Qol } from './qol.js';
 import { BookFrame } from './book-frame.js';
 import { gearOf, WCLS, PARTS } from './gurps-gear-kind.js';
@@ -309,6 +309,48 @@ const gradeTxt = k =>
 const profTop = p =>
   `<div class="pw-top">${C().profIco(p.ru)}<b>${esc(p.ru)}</b><small class="muted">навык ${p.lvl}</small>${bar(p)}</div>`;
 
+// часть комплекта (решение автора 15.12.2026): рецепт комплекта остается, кнопка рядом с «Создать» делает одну часть;
+// выбор части и ее ингредиенты — в окне до изготовления (Craft.partsPlan)
+const partBtn = (S, r, x, s) => {
+  if (!C().partsPlan(S, r).length) return '';
+  const why = !s.learned ? 'Сначала выучи рецепт' : !s.tierOk ? 'Ступень профессии ниже ступени рецепта' : '';
+  return `<button type="button" class="btn ghost sm" data-pwpart="${x.i}"${why ? ` data-pwwhy="${esc(why)}"` : ''}>Часть комплекта</button>`;
+};
+const SIDE_RU = { r: ', только правая', l: ', только левая' };
+async function makePart(S, D, i) {
+  const K = C(),
+    r = K.fresh ? K.fresh(S, D.recipes[i]) : D.recipes[i],
+    plan = K.partsPlan(S, r),
+    set = K.libItem(S, r),
+    short = n =>
+      String(n || '')
+        .replace(set ? set.name + ': ' : '', '')
+        .replace(/ — (правая|левая) сторона$/, ''),
+    v = await askForm(
+      'Часть комплекта',
+      [
+        {
+          k: 'p',
+          label: 'Часть',
+          type: 'select',
+          req: true,
+          value: '0',
+          opts: plan.map((x, j) => [
+            String(j),
+            `${short(x.it.name)}${SIDE_RU[x.side] || ''}: ${x.ings.length ? x.ings.map(([n, q]) => n + ' ' + q).join(', ') : 'материалы покупаются'}`,
+          ]),
+        },
+      ],
+      {
+        intro: `${set ? set.name + '. ' : ''}Ингредиенты части — доля комплекта по ее весу (с округлением вверх, не меньше одного). Цена и время — по цене части, бросок — как у комплекта.`,
+        ok: 'Создать',
+      }
+    ),
+    x = v && plan[Number(v.p)];
+  if (!x) return false;
+  await K.make(S, D, i, { part: x.id, side: x.side });
+  return true;
+}
 function detailHtml(S, D, p) {
   const K = C(),
     x = recipes(S, D, p.ru).find(y => key(y) === W.sel);
@@ -362,7 +404,7 @@ function detailHtml(S, D, p) {
       s.learned
         ? `<button type="button" class="btn ghost sm" data-pwdel="${x.i}">Забыть</button>`
         : `<button type="button" class="btn ghost sm" data-pwlearn="${esc(K.rkey(r))}">Выучить рецепт</button>`
-    }<span class="sp"></span><button type="button" class="btn" data-pwmake="${x.i}"${
+    }<span class="sp"></span>${partBtn(S, r, x, s)}<button type="button" class="btn" data-pwmake="${x.i}"${
       why ? ` data-pwwhy="${esc(why)}" aria-describedby="pwWhy"` : ''
     }>${icon('dice')}Создать</button></div>
     ${why ? `<p class="small muted pw-why" id="pwWhy">${esc(why)}.</p>` : ''}</div><aside class="pw-side" aria-label="Профессия и вещь">${profTop(p)}${cardHtml(S, D, p, x, s, it)}</aside>`;
@@ -554,6 +596,20 @@ function click(ev, bc) {
         D.recipes.splice(Math.min(at, D.recipes.length), 0, gone);
         W.sel = 'i:' + Math.min(at, D.recipes.length - 1);
         commit(bc);
+      });
+    return true;
+  }
+  const partB = t.closest('[data-pwpart]');
+  if (partB && partB.dataset.pwwhy) {
+    toast(partB.dataset.pwwhy + '.', 'bad');
+    return true;
+  }
+  if (partB) {
+    makePart(S, D, Number(partB.dataset.pwpart))
+      .then(done => done && commit(bc))
+      .catch(err => {
+        console.error(err);
+        toast('Изготовить не получилось: ' + ((err && err.message) || 'ошибка') + '. Попробуй еще раз.', 'err');
       });
     return true;
   }

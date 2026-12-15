@@ -9,7 +9,7 @@ import { trAlt, trEntry, trFind, trHtml } from './tr-view.js';
 import { BookView } from './book-view.js';
 import { gearOf, WCLS, HANDS, MATS, PARTS } from './gurps-gear-kind.js';
 import { Chars } from './data-io.js';
-import { SysUi, gurpsy } from './sys-ui.js';
+import { SysUi, gurpsy, sysCap } from './sys-ui.js';
 // Компендиум (Ctrl+Q) и боковая панель добавления: поиск, фильтры, карточка записи, «взять персонажу», свои описания и книги
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из rules.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 // текст записи: строка — абзац, «## заголовок» — подзаголовок, подряд идущие «- пункт» — список
@@ -621,7 +621,8 @@ function makeCompendium(X) {
             : null,
         num = v => Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0,
         buyIt = setP && setP.length ? { ...graded, value: Math.round(setP.reduce((n, p) => n + num(p.value), 0) * 100) / 100 } : graded,
-        pairOk = !!(PT && e.raw && !(setP && setP.length) && PT.isPair(e.raw)),
+        // одна сторона пары — только в АвПП (решение автора 15.12.2026: «гурпс оставляем, только в авпп разбивка такая»)
+        pairOk = !!(PT && e.raw && sysCap(C.sys, 'classes') && !(setP && setP.length) && PT.isPair(e.raw)),
         buyLbl = setP && setP.length ? 'Купить весь комплект' : pairOk ? 'Купить пару' : 'Купить',
         giveAll = (c2, q) => {
           for (const p of setP && setP.length ? setP : [graded]) {
