@@ -110,11 +110,21 @@ const bowOut = (e, w) => {
   const tail = String(w.strength || '').replace(/^\s*\d+/, '');
   return { ...w, strength: st + tail };
 };
+// правая или левая сторона парной части тела (GURPS4.SIDE_OF): rarm, lhand, rleg, lfoot…
+const SIDED = /^[rl](arm|hand|leg|foot)$/;
+const sideBase = l => (SIDED.test(l) ? l.slice(1) : l);
 function bowTP(e, o) {
   const st = bowOf(e),
     gr = e.grade && (e.grade.q || e.grade.m) ? { q: e.grade.q || '', m: e.grade.m || '' } : null,
     tp = o.third_party ? cl(o.third_party) : {};
-  if (!st && !gr && !tp.vtt && e.hand !== 'r' && e.hand !== 'l') return;
+  // СП на одну сторону (левый наруч, правый сапог): в GCS сторон нет — там общая часть, а точная запись — в third_party.vtt.dr
+  const sd = (e.dr || []).some(z => (z.loc || []).some(l => SIDED.test(l)));
+  if (!st && !gr && !tp.vtt && !sd && e.hand !== 'r' && e.hand !== 'l' && e.worn !== false) return;
+  if (sd) tp.vtt = { ...(tp.vtt || {}), dr: cl(e.dr) };
+  else if (tp.vtt) {
+    delete tp.vtt.dr;
+    if (!Object.keys(tp.vtt).length) delete tp.vtt;
+  }
   if (st && (e.weapons || []).some(bowLike)) tp.vtt = { ...(tp.vtt || {}), bowST: st };
   else if (tp.vtt) {
     delete tp.vtt.bowST;
@@ -130,6 +140,12 @@ function bowTP(e, o) {
   if (e.hand === 'r' || e.hand === 'l') tp.vtt = { ...(tp.vtt || {}), hand: e.hand };
   else if (tp.vtt) {
     delete tp.vtt.hand;
+    if (!Object.keys(tp.vtt).length) delete tp.vtt;
+  }
+  // «В инвентаре», а не надето (вид «Инвентарь», 15.12.2026): в GCS такого поля нет, без отметки оружие и броня вернутся надетыми
+  if (e.worn === false) tp.vtt = { ...(tp.vtt || {}), worn: false };
+  else if (tp.vtt) {
+    delete tp.vtt.worn;
     if (!Object.keys(tp.vtt).length) delete tp.vtt;
   }
   if (Object.keys(tp).length) o.third_party = tp;
@@ -515,7 +531,13 @@ function gcsCalc(out, d, C) {
     // СП доспеха в виде, понятном GCS
     const X = eqx(x);
     if (X.dr)
-      o.features = X.dr.map(z => ({ type: 'dr_bonus', locations: z.loc, amount: z.n, ...(z.spec ? { specialization: z.spec } : {}) }));
+      o.features = X.dr.map(z => ({
+        type: 'dr_bonus',
+        // сторона (левый наруч) в GCS не пишется: там часть общая, точное СП — в third_party.vtt.dr (bowTP)
+        locations: [...new Set((z.loc || []).map(sideBase))],
+        amount: z.n,
+        ...(z.spec ? { specialization: z.spec } : {}),
+      }));
     (o.weapons || []).forEach(w => {
       const m = W.find(y => y.item === x.name && y.usage === w.usage);
       w.calc = {
@@ -874,6 +896,8 @@ function fromGCS(S, j) {
       ...(/^[rl]$/.test(((e.third_party || {}).vtt || {}).hand || '') ? { hand: e.third_party.vtt.hand } : {}),
       gcs: raw(e),
     };
+    // СП по сторонам, записанное приложением (bowTP): точнее общей части из свойств GCS
+    if (Array.isArray(((e.third_party || {}).vtt || {}).dr)) o.dr = cl(e.third_party.vtt.dr);
     o.dr0 = J(o.dr);
     o.feat0 = J(o.features);
     o.wsk0 = wsk;
@@ -890,6 +914,8 @@ function fromGCS(S, j) {
         // оружие в кобуре и доспех (противогаз) в разгрузке, отмеченные в GCS как надетые, остаются в атаках и СП
         if (!it.att && !stored && ((e.weapons || []).length || it.dr) && e.equipped !== false) it.worn = true;
       }
+      // отметка приложения «не надето» (bowTP) сильнее догадки
+      if (((e.third_party || {}).vtt || {}).worn === false && !it.att) it.worn = false;
       // контейнер из GCS (id с заглавной E или есть вложения) остается контейнером, даже пустой; оружие с обвесами — нет
       if (Array.isArray(e.children) && !(e.weapons || []).length && (/^E/.test(e.id || '') || e.children.length)) it.box = true;
       d.equip.push(it);

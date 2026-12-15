@@ -22,16 +22,16 @@ export const WCLS = [
   ['throw', 'Метательное', /^(Thrown Weapon|Throwing|Bolas|Lasso|Net|Sling)/i],
   ['wand', 'Жезлы', /^Жезл/i],
 ];
-// части тела — как на кукле брони (ключи СП GURPS)
+// части тела — как на кукле брони (ключи СП GURPS; правая и левая сторона — в той же части)
 export const PARTS = [
   ['head', 'Голова', ['skull', 'face', 'eye', 'eyes']],
   ['neck', 'Шея', ['neck']],
   ['torso', 'Торс', ['torso', 'vitals', 'chest', 'abdomen']],
-  ['arm', 'Руки', ['arm', 'arms']],
-  ['hand', 'Кисти', ['hand', 'hands']],
+  ['arm', 'Руки', ['arm', 'arms', 'rarm', 'larm']],
+  ['hand', 'Кисти', ['hand', 'hands', 'rhand', 'lhand']],
   ['groin', 'Пах', ['groin']],
-  ['leg', 'Ноги', ['leg', 'legs']],
-  ['foot', 'Ступни', ['foot', 'feet']],
+  ['leg', 'Ноги', ['leg', 'legs', 'rleg', 'lleg']],
+  ['foot', 'Ступни', ['foot', 'feet', 'rfoot', 'lfoot']],
 ];
 export const MATS = [
   ['cloth', 'Ткань'],

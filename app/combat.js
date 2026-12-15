@@ -92,54 +92,44 @@ const collisionDice = (hp, v) => {
   if (x < 1) return x <= 0.25 ? '1d-3' : x <= 0.5 ? '1d-2' : '1d-1';
   return (x - Math.floor(x) >= 0.5 ? Math.ceil(x) : Math.floor(x)) + 'd';
 };
-// случайная часть тела человека (Basic Set, с. 552), в ключах GURPS4.LOC
-const randLoc = r =>
+// случайная часть тела человека (Basic Set, с. 552), в ключах GURPS4.LOC: правая и левая рука и нога — по таблице
+// (6–7 правая нога, 8 правая рука, 12 левая рука, 13–14 левая нога); у кисти (15) и ступни (16) сторона в таблице не указана —
+// бросается 1d: 1–3 правая, 4–6 левая (наше решение; side — готовый бросок 1d для проверок)
+const sideOf = side => ((side || 1 + Math.floor(Math.random() * 6)) <= 3 ? 'r' : 'l');
+const randPart = (r, side) =>
   r <= 4
     ? 'skull'
     : r === 5
       ? 'face'
       : r <= 7
-        ? 'limb'
+        ? 'rleg'
         : r === 8
-          ? 'limb'
-          : r <= 10
-            ? 'torso'
-            : r === 11
-              ? 'groin'
-              : r <= 14
-                ? 'limb'
-                : r <= 16
-                  ? 'ext'
-                  : 'neck';
-// та же таблица с различием рук и ног, кистей и стоп — для укрытия от осколков: «если часть тела за укрытием, осколок попадает в укрытие» (с. 414)
-const randPart = r =>
-  r <= 4
-    ? 'skull'
-    : r === 5
-      ? 'face'
-      : r <= 7
-        ? 'leg'
-        : r === 8
-          ? 'arm'
+          ? 'rarm'
           : r <= 10
             ? 'torso'
             : r === 11
               ? 'groin'
               : r === 12
-                ? 'arm'
+                ? 'larm'
                 : r <= 14
-                  ? 'leg'
+                  ? 'lleg'
                   : r === 15
-                    ? 'hand'
+                    ? sideOf(side) + 'hand'
                     : r === 16
-                      ? 'foot'
+                      ? sideOf(side) + 'foot'
                       : 'neck';
+// прежнее имя: та же таблица (часть тела со стороной — ключ GURPS4.LOC)
+const randLoc = randPart;
+// части без стороны (прежние записи) → ключи GURPS4.LOC
 const PART_LOC = { leg: 'limb', arm: 'limb', hand: 'ext', foot: 'ext' };
 // поза цели (лежит, на коленях, сидит): лишние −2 стрелку только по торсу, паху и ногам (Basic Set, с. 548, 551);
 // выбранная часть «рука или нога» (limb) считается ногой, из случайной таблицы (randPart) — только нога
-const postOn = loc => ['torso', 'vitals', 'groin', 'limb', 'leg'].includes(loc || 'torso');
+const postOn = loc => ['torso', 'vitals', 'groin', 'limb', 'leg', 'rleg', 'lleg'].includes(loc || 'torso');
 // что закрывает укрытие токена: низкое — ноги, стопы и пах закрыты, торс наполовину (Basic Set, с. 407: попадание в торс на 4–6 по 1d уходит в укрытие, расчет в attack.js); по грудь — торс закрыт целиком (это деление наше)
-const FRAG_COVER = { low: ['leg', 'foot', 'groin'], high: ['leg', 'foot', 'groin', 'torso'] };
+const FRAG_COVER = {
+  low: ['leg', 'foot', 'rleg', 'lleg', 'rfoot', 'lfoot', 'groin'],
+  high: ['leg', 'foot', 'rleg', 'lleg', 'rfoot', 'lfoot', 'groin', 'torso'],
+};
 // осколки (Basic Set, с. 414): «4d cr ex [2d cut]» → кубики осколочного урона; радиус поражения — 5 ярдов на кубик
 const fragOf = dmg => {
   const m = String(dmg || '').match(/\[\s*(\d+)d([+-]\d+)?[^\]]*\]/i);

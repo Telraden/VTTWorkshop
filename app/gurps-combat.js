@@ -119,7 +119,19 @@ GURPS4.LOC = {
   groin: ['Пах', -3],
   limb: ['Рука или нога', -2],
   ext: ['Кисть или стопа', -4],
+  // стороны: своя броня у правой и левой (gurps: DRLOC, engine-gurps.js); правила раны — как у руки или ноги, кисти или стопы
+  rarm: ['Правая рука', -2],
+  larm: ['Левая рука', -2],
+  rleg: ['Правая нога', -2],
+  lleg: ['Левая нога', -2],
+  rhand: ['Правая кисть', -4],
+  lhand: ['Левая кисть', -4],
+  rfoot: ['Правая ступня', -4],
+  lfoot: ['Левая ступня', -4],
 };
+// вид части тела для правил раны: правая и левая рука или нога — «конечность» (limb), кисть или ступня — «кисть или стопа» (ext)
+GURPS4.locKind = loc =>
+  ({ rarm: 'limb', larm: 'limb', rleg: 'limb', lleg: 'limb', rhand: 'ext', lhand: 'ext', rfoot: 'ext', lfoot: 'ext' })[loc] || loc;
 
 // Единый расчет травмы (Basic Set: делитель брони и усиленное СП — с. 378 и 47; гибкая броня и тупая травма — с. 379;
 // множители типа урона и устойчивость к травмам — с. 379–380; части тела — с. 398–399; взрыв — с. 414; шок и тяжелая рана — с. 419–420).
@@ -205,7 +217,7 @@ GURPS4.injury = o => {
     else if (locOk && loc === 'face' && type === 'cor') m = 1.5;
     if (!locOk && loc !== 'torso') note.push('однородный или рассеянный: часть тела не меняет рану и бросок от падения (с. 400)');
     // imp, pi+ и pi++ по конечности и кисти или стопе — не больше ×1 (с. 399), у любых целей
-    if ((loc === 'limb' || loc === 'ext') && ['imp', 'pi+', 'pi++'].includes(type)) m = Math.min(m, 1);
+    if (['limb', 'ext'].includes(GURPS4.locKind(loc)) && ['imp', 'pi+', 'pi++'].includes(type)) m = Math.min(m, 1);
   }
   const vuln = Math.max(1, Number(o.vuln) || 1);
   if (vuln > 1) {
@@ -251,8 +263,8 @@ GURPS4.injury = o => {
   }
   if (loc === 'face' && type === 'cor' && inj > hp / 2)
     note.push(`коррозия в лицо, тяжелая рана: ослеплен ${inj > hp ? 'на оба глаза' : 'один глаз'}`);
-  if (loc === 'limb' || loc === 'ext') {
-    const cap = Math.floor(hp / (loc === 'limb' ? 2 : 3)) + 1;
+  if (['limb', 'ext'].includes(GURPS4.locKind(loc))) {
+    const cap = Math.floor(hp / (GURPS4.locKind(loc) === 'limb' ? 2 : 3)) + 1;
     if (inj >= cap) {
       crip = true;
       if (inj > cap) {
@@ -296,7 +308,7 @@ GURPS4.targetProps = (d, loc) => {
         X.dr &&
         x.equipped !== false &&
         /flexible/i.test(x.notes || x.local_notes || X.notes || X.local_notes || '') &&
-        X.dr.some(q => (q.loc || []).some(l => locs.includes(l)))
+        X.dr.some(q => locs.some(gl => (GURPS4.locHit ? GURPS4.locHit(q.loc, gl) : (q.loc || []).includes(gl))))
       );
     }),
     it = (d.traits || []).find(t => /^Injury Tolerance/i.test(t.name || '')),

@@ -325,18 +325,11 @@ const { chromium } = require('playwright');
     eq('Столкновение: ЕЖ 10, скорость 8 → 0,8 → 1d-1', CB.collisionDice(10, 8), '1d-1');
     eq('Столкновение: ЕЖ 15, скорость 10 → 1,5 → 2d', CB.collisionDice(15, 10), '2d');
     eq('Столкновение: ЕЖ 14, скорость 10 → 1,4 → 1d', CB.collisionDice(14, 10), '1d');
-    eq('Случайная часть тела: 3, 5, 7, 8, 10, 11, 14, 15, 16, 18', [3, 5, 7, 8, 10, 11, 14, 15, 16, 18].map(CB.randLoc), [
-      'skull',
-      'face',
-      'limb',
-      'limb',
-      'torso',
-      'groin',
-      'limb',
-      'ext',
-      'ext',
-      'neck',
-    ]);
+    eq(
+      'Случайная часть тела со стороной: 3, 5, 7, 8, 10, 11, 14, 15, 16, 18 (1d = 1 — правая кисть и ступня)',
+      [3, 5, 7, 8, 10, 11, 14, 15, 16, 18].map(r => CB.randLoc(r, 1)),
+      ['skull', 'face', 'rleg', 'rarm', 'torso', 'groin', 'lleg', 'rhand', 'rfoot', 'neck']
+    );
     eq(
       'Дальность: обычная таблица, 5 / 20 / 100 ярдов',
       [5, 20, 100].map(y => CB.rangeModBy(y, '')),
@@ -352,14 +345,11 @@ const { chromium } = require('playwright');
       [10, 11, 20, 35].map(y => CB.rangeModBy(y, 'ten')),
       [0, -1, -1, -3]
     );
-    eq('Часть тела с руками и ногами: 6, 8, 12, 13, 15, 16', [6, 8, 12, 13, 15, 16].map(CB.randPart), [
-      'leg',
-      'arm',
-      'arm',
-      'leg',
-      'hand',
-      'foot',
-    ]);
+    eq(
+      'Часть тела с руками и ногами: 6, 8, 12, 13, 15, 16 (1d = 6 — левая кисть и ступня)',
+      [6, 8, 12, 13, 15, 16].map(r => CB.randPart(r, 6)),
+      ['rleg', 'rarm', 'larm', 'lleg', 'lhand', 'lfoot']
+    );
     eq(
       'Низкое укрытие закрывает ноги, не торс',
       [CB.FRAG_COVER.low.includes('leg'), CB.FRAG_COVER.low.includes('torso'), CB.FRAG_COVER.high.includes('torso')],

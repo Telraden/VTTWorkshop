@@ -40,7 +40,7 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(250);
     tx = await p.evaluate(() => {
       const e = [...document.querySelectorAll('*')].find(
-        x => x.children.length < 8 && /Броня по частям тела/.test(x.innerText || '') && x.innerText.length < 700
+        x => x.children.length < 8 && /Броня по частям тела/.test(x.innerText || '') && x.innerText.length < 1500
       );
       return e ? e.innerText.replace(/\n+/g, ' | ') : '';
     });

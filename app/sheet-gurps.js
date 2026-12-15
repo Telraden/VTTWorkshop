@@ -386,8 +386,8 @@ const GSheet = (() => {
         src = [
           ...worn.flatMap(x =>
             G.eqx(x)
-              .dr.filter(z => (z.loc || []).includes(gl))
-              .map(z => ({ name: ruE(x), n: Number(z.n) || 0, ty: typesOf(z.spec) }))
+              .dr.filter(z => G.locAny(z.loc, gl))
+              .map(z => ({ name: ruE(x) + G.locSideTxt(z.loc, gl), n: Number(z.n) || 0, ty: typesOf(z.spec) }))
           ),
           ...(D.traits || []).flatMap(t =>
             (t.features || [])
@@ -415,10 +415,15 @@ const GSheet = (() => {
       // крупно — итоговое СП (против любого урона), ниже — каждый вид урона отдельно, если где-то отличается
       const byT = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + sk]),
         // лицо и глаза — против брони черепа без его собственных +2 (иначе «лицо 0, глаза 0» у всех без шлема)
-        sub = P.slice(1)
-          .map(g => [SUB[g] || g, drOf(g)])
-          .filter(([, x]) => x !== v - sk)
-          .map(([nm, x]) => nm + ' ' + x)
+        sub = [
+          // правая и левая сторона с разным СП (отдельные части брони)
+          G.drSidesTxt(D, gl, ''),
+          ...P.slice(1)
+            .map(g => [SUB[g] || g, drOf(g)])
+            .filter(([, x]) => x !== v - sk)
+            .map(([nm, x]) => nm + ' ' + x),
+        ]
+          .filter(Boolean)
           .join(', ');
       return HTM`<div class="g-drt-i${v || alt || sub ? ' on' : ''}" data-tip="${esc(sub ? tip + '\n' + sub : tip)}" tabindex="0"><small>${n}</small><b>${v}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${
         alt

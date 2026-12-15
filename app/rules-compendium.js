@@ -610,6 +610,26 @@ function makeCompendium(X) {
       const GE = can && e.type === 'item' && e.raw ? Sys.eng(C.sys) : null,
         GRD = GE && GE.Grade ? GE.Grade : null,
         graded = GRD ? GRD.make(C.sys, e.raw) : e.raw || e;
+      // части доспеха (gurps-armor-parts.js): комплект покупается всеми частями сразу, парная вещь — парой или одной стороной
+      const PT = GE && GE.Parts,
+        setP =
+          PT && e.raw && (e.raw.set || []).length
+            ? e.raw.set
+                .map(id => ((C.sys.lib || {}).equipment || []).find(x => x.id === id))
+                .filter(Boolean)
+                .map(p => (GRD ? GRD.make(C.sys, p) : p))
+            : null,
+        num = v => Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0,
+        buyIt = setP && setP.length ? { ...graded, value: Math.round(setP.reduce((n, p) => n + num(p.value), 0) * 100) / 100 } : graded,
+        pairOk = !!(PT && e.raw && !(setP && setP.length) && PT.isPair(e.raw)),
+        buyLbl = setP && setP.length ? 'Купить весь комплект' : pairOk ? 'Купить пару' : 'Купить',
+        giveAll = (c2, q) => {
+          for (const p of setP && setP.length ? setP : [graded]) {
+            take(C.sys, c2, GRD || setP ? { ...e, raw: p } : e);
+            const L2 = c2.data.equip || [];
+            if (L2.length) L2[L2.length - 1].qty = q;
+          }
+        };
       // у вещи с выбранным качеством или материалом цена, вес, урон, СП и заметки показаны по готовой записи, как в итоге покупки
       const view = GE && GE.itemView && graded !== e.raw && e.raw ? GE.itemView(C.sys, graded) : null,
         vProps = (view || e).props,
@@ -686,7 +706,19 @@ function makeCompendium(X) {
         
         \
         ${(e.tags || []).length && !(vProps || []).length ? `<p class="muted">Категории: ${e.tags.map(t => esc(X.catRu(t))).join(', ')}</p>` : ''}
-        ${can && e.type === 'item' && Shop.can(C.sys) ? `<div class="buywrap">${Shop.form(C.sys, C.char, graded)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1">${icon('u-cart')}В корзину</button></div>` : ''}\
+        ${
+          can && e.type === 'item' && Shop.can(C.sys)
+            ? `<div class="buywrap">${
+                setP && setP.length
+                  ? `<p class="small buy-set">В комплекте ${setP.length} ${setP.length < 5 ? 'части' : 'частей'}: ${esc(setP.map(p => String(p.name).split(': ').pop()).join(', '))}. Каждую часть можно купить и отдельно: она есть в лавке под своим названием.</p>`
+                  : ''
+              }${Shop.form(C.sys, C.char, buyIt, buyLbl)}<button type="button" class="btn ghost sm cp-tocart" data-cptocart="1">${icon('u-cart')}${setP && setP.length ? 'Весь комплект в корзину' : 'В корзину'}</button>${
+                pairOk
+                  ? `<div class="row gap buy-side"><button type="button" class="btn ghost sm" data-buyside="r">Только правую сторону</button><button type="button" class="btn ghost sm" data-buyside="l">Только левую сторону</button><small class="muted">Одна сторона стоит и весит вдвое меньше пары и закрывает только свою руку, кисть, ногу или ступню.</small></div>`
+                  : ''
+              }</div>`
+            : ''
+        }\
         
         \
         <div class="row gap cp-acts">${
@@ -728,27 +760,35 @@ function makeCompendium(X) {
             g = (graded && graded.grade) || {};
           G$.Cart.add(C2.sys, C2.char, {
             key: e.ref + '~' + (g.q || '') + '~' + (g.m || ''),
-            item: graded,
+            item: buyIt,
             name: Shop.shown(C2.sys, graded) + (GRD && GRD.tag ? ' ' + String(GRD.tag(C2.sys, graded)).replace(/<[^>]*>/g, '') : ''),
             price: P,
             qty: Q,
-            give: (c2, q) => {
-              take(C2.sys, c2, GRD ? { ...e, raw: graded } : e);
-              const L2 = c2.data.equip || [];
-              if (L2.length) L2[L2.length - 1].qty = q;
-            },
+            give: giveAll,
           });
+        });
+        // одна сторона парной вещи: половина цены и веса, СП только на свою сторону
+        bw.addEventListener('click', async ev => {
+          const b = ev.target.closest('[data-buyside]');
+          if (!b || !pairOk) return;
+          const it = PT.sideOf(graded, b.dataset.buyside),
+            Q = Math.max(1, Math.floor(Number(($('[data-buyq]', bw) || {}).value) || 1)),
+            cost = Shop.cost(C2.sys, C2.char, it) * Q,
+            r2 = Shop.pay(C2.sys, C2.char.data, cost);
+          if (!r2.ok) return toast(r2.text, 'bad');
+          take(C2.sys, C2.char, { ...e, raw: it });
+          const L = C2.char.data.equip || [];
+          if (L.length) L[L.length - 1].qty = Q;
+          toast(`Куплено: ${it.name} ×${Q}, списано ${r2.text}. Осталось: ${Shop.wallet(C2.sys, C2.char.data)}`);
+          await afterChar();
+          detail();
         });
         Shop.bind(
           bw,
           C2.sys,
           C2.char,
-          graded,
-          q => {
-            take(C2.sys, C2.char, GRD ? { ...e, raw: graded } : e);
-            const L = C2.char.data.equip || [];
-            if (L.length) L[L.length - 1].qty = q;
-          },
+          buyIt,
+          q => giveAll(C2.char, q),
           async () => {
             await afterChar();
             detail();

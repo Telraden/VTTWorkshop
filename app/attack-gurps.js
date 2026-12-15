@@ -7,7 +7,7 @@ import { GURPS4 } from './engine-gurps.js';
 import { Conds } from './conds.js';
 import { Facing } from './table-facing.js';
 import { LightFx } from './light-fx.js';
-import { MAN, collisionDice, postOn, rofBonus, xr } from './combat.js';
+import { MAN, collisionDice, postOn, randPart, rofBonus, xr } from './combat.js';
 import { dmgRu } from './attack-util.js';
 import { spellDmg } from './spell-dmg.js';
 import { gurpsDefenses } from './gurps-def.js';
@@ -43,21 +43,9 @@ export function gurpsRoll(c) {
   const { T, tc, mapCover } = h;
   // слепой бьет наугад: часть тела случайная по таблице людей и гуманоидов (Basic Set, с. 394, 400, 552), без штрафа за часть
   const blindA = !!(ch && (Conds.has(ch.data, 'blind') || Conds.has(ch.data, 'blindness'))),
-    rnd3 = blindA ? roll3d6() : 0,
-    locRnd =
-      rnd3 <= 4
-        ? 'skull'
-        : rnd3 === 5
-          ? 'face'
-          : rnd3 === 11
-            ? 'groin'
-            : rnd3 >= 17
-              ? 'neck'
-              : rnd3 >= 15
-                ? 'ext'
-                : [9, 10].includes(rnd3)
-                  ? 'torso'
-                  : 'limb',
+    rnd3 = blindA || ((t.man || '') === 'aoa_supp' && !!a.ranged) ? roll3d6() : 0,
+    // правая и левая рука и нога — по таблице, у кисти и ступни сторона по 1d (combat.js randPart)
+    locRnd = randPart(rnd3),
     // огонь на подавление: часть тела всегда случайная, выбирать нельзя (Basic Set, с. 410)
     suppLoc = (t.man || '') === 'aoa_supp' && !!a.ranged,
     loc = blindA || suppLoc ? locRnd : t.tloc || 'torso',

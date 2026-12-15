@@ -59,8 +59,9 @@ const Shop = (() => {
     const f = fitOf(S, c, it);
     return f ? Math.round(price(S, it) * f.k * 100) / 100 : price(S, it);
   };
-  const form = (S, c, it) =>
-    HTM`<div class="buy"><b>Купить</b><label class="f">Цена за шт., ${unit(S)}<input type="number" min="0" step="0.01" data-buyp value="${cost(S, c, it)}">\
+  // lbl — подпись кнопки и заголовка («Купить весь комплект», «Купить пару»)
+  const form = (S, c, it, lbl = 'Купить') =>
+    HTM`<div class="buy"><b>${esc(lbl)}</b><label class="f">Цена за шт., ${unit(S)}<input type="number" min="0" step="0.01" data-buyp value="${cost(S, c, it)}">\
       </label><label class="f">Кол-во<input type="number" min="1" step="1" data-buyq value="1"></label>
     ${
       fitOf(S, c, it)
@@ -68,7 +69,7 @@ const Shop = (() => {
         : ''
     }<span class="buy-t">Итого: <b data-buyt>${fmt(cost(S, c, it))}</b> \
       ${unit(S)} · в кошельке: <span data-buyw>${esc(wallet(S, c.data))}</span>\
-      </span><button type="button" class="btn sm" data-buy="1">${icon('check')}Купить</button></div>`;
+      </span><button type="button" class="btn sm" data-buy="1">${icon('check')}${esc(lbl)}</button></div>`;
   // имя для показа: у системы может быть свой перевод (D&D: «Русское (English)»), в данных остается как было
   const shown = (S, it) => {
     const E = S && Sys.eng(S);

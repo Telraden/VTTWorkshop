@@ -800,7 +800,15 @@ function equipOut(D, e, d, box) {
   if (!r._gmx || J(e.dr) !== e.dr0 || J(e.features) !== e.feat0) {
     const F = [
       ...(e.features || []).filter(f => f.selection_type !== 'this_weapon'),
-      ...(e.dr || []).flatMap(z => (z.loc || []).map(l => ({ type: 'dr_bonus', locations: [l], amount: z.n, specialization: z.spec }))),
+      // правая или левая сторона (левый наруч) в GMentor не пишется: там часть общая (arm), сторона теряется
+      ...(e.dr || []).flatMap(z =>
+        [...new Set((z.loc || []).map(l => l.replace(/^[rl](arm|hand|leg|foot)$/, '$1')))].map(l => ({
+          type: 'dr_bonus',
+          locations: [l],
+          amount: z.n,
+          specialization: z.spec,
+        }))
+      ),
     ];
     featuresOut(D, el, F);
   }

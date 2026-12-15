@@ -160,7 +160,25 @@ const GURPS4 = (() => {
     groin: ['groin'],
     limb: ['arm', 'leg'],
     ext: ['hand', 'foot'],
+    // правая и левая рука, кисть, нога, ступня — отдельные части тела (Basic Set, с. 552: правая и левая рука и нога в таблице)
+    rarm: ['rarm'],
+    larm: ['larm'],
+    rhand: ['rhand'],
+    lhand: ['lhand'],
+    rleg: ['rleg'],
+    lleg: ['lleg'],
+    rfoot: ['rfoot'],
+    lfoot: ['lfoot'],
   };
+  // стороны парных частей тела (просьба автора 15.12.2026: левая и правая рука и нога — отдельные части со своей броней).
+  // Запись СП на общую часть (arm — «руки», как в GCS) закрывает обе стороны; rarm или larm — только свою.
+  // СП общей части без стороны — меньшее из двух сторон (как у «руки или ноги»: меньшее из рук и ног)
+  const SIDE_OF = { rarm: 'arm', larm: 'arm', rhand: 'hand', lhand: 'hand', rleg: 'leg', lleg: 'leg', rfoot: 'foot', lfoot: 'foot' };
+  const PAIR = { arm: ['rarm', 'larm'], hand: ['rhand', 'lhand'], leg: ['rleg', 'lleg'], foot: ['rfoot', 'lfoot'] };
+  // действует ли запись СП с частями тела L на часть gl: та же часть; общая часть пары — и на правую, и на левую
+  const locHit = (L, gl) => (L || []).includes(gl) || (!!SIDE_OF[gl] && (L || []).includes(SIDE_OF[gl]));
+  // общая часть для записи в GCS и GMentor (там стороны нет): rarm → arm
+  const locBase = l => SIDE_OF[l] || l;
   const DRSPEC = { crushing: ['cr'], 'burning or corrosion': ['burn', 'cor'] };
   // СП против отдельных видов урона: специализация свойства GCS — склеенные коды (picut — pi и cut, crimpburn — cr, imp, burn)
   // или слова из DRSPEC. Такая СП не входит в обычную ('' — против всего) и считается только против своих видов.
@@ -178,12 +196,13 @@ const GURPS4 = (() => {
   };
   // СП одной части тела по данным GCS (id части: torso, arm, leg…) против типа урона ('' — обычное)
   function drGcs(d, gl, type) {
+    if (PAIR[gl]) return Math.min(...PAIR[gl].map(g => drGcs(d, g, type)));
     let n = 0;
     for (const x of d.equip || []) {
       const X = eqx(x);
       if (!X.dr || x.disabled || x.destroyed || !Inv.carried(d.equip, x, 'equipped') || !Inv.worn(d.equip, x)) continue;
       for (const q of X.dr) {
-        if (!(q.loc || []).includes(gl)) continue;
+        if (!locHit(q.loc, gl)) continue;
         if (!specOk(q.spec, type)) continue;
         n += Number(q.n) || 0;
       }
@@ -194,7 +213,7 @@ const GURPS4 = (() => {
       if (F.length) {
         for (const f of F) {
           const L = f.locations || (f.location ? [f.location] : []);
-          if (!L.includes(gl) && !L.includes('all')) continue;
+          if (!locHit(L, gl) && !L.includes('all')) continue;
           if (!specOk(f.specialization, type)) continue;
           n += (Number(f.amount) || 0) * (f.per_level ? lv(t) : 1);
         }
@@ -203,6 +222,22 @@ const GURPS4 = (() => {
     return Math.max(0, n);
   }
   const drAt = (d, loc, type) => Math.min(...(DRLOC[loc] || ['torso']).map(gl => drGcs(d, gl, type)));
+  // СП правой и левой стороны парной части тела: [правая, левая]; у непарной части — null
+  const drSides = (d, gl, type) => (PAIR[gl] ? PAIR[gl].map(g => drGcs(d, g, type)) : null);
+  // подпись, если у сторон разное СП: «правая 3, левая 1» (пусто — одинаковое или часть непарная)
+  const drSidesTxt = (d, gl, type) => {
+    const v = drSides(d, gl, type);
+    return v && v[0] !== v[1] ? `правая ${v[0]}, левая ${v[1]}` : '';
+  };
+  // запись СП касается части gl хотя бы одной стороной (список «что дает» у общей части «руки»)
+  const locAny = (L, gl) => locHit(L, gl) || (!!PAIR[gl] && PAIR[gl].some(g => (L || []).includes(g)));
+  // у парной части: запись закрывает только одну сторону — « (правая)» или « (левая)»
+  const locSideTxt = (L, gl) => {
+    if (!PAIR[gl] || (L || []).includes(gl)) return '';
+    const r = (L || []).includes(PAIR[gl][0]),
+      l = (L || []).includes(PAIR[gl][1]);
+    return r && !l ? ' (правая)' : l && !r ? ' (левая)' : '';
+  };
   // множитель модификатора: «x2», «x0.5» и дроби «x2/3», «x1/3» (Reputation B27, Maintenance B143)
   const multOf = v => {
     const m = String(v).match(/^x\s*([\d.]+)(?:\s*\/\s*([\d.]+))?/i);
@@ -389,6 +424,9 @@ const GURPS4 = (() => {
     if (d.coinMig !== 1 && sysCap(GURPS4._S, 'coins')) GURPS4.migrateCoins(GURPS4._S, d);
     // разовая поправка веса вещей АвПП, у которых в данных был вес 0 (решение автора 14.12.2026): только нетронутый вес
     if ((d.wtMig || 0) < WT_VER && sysCap(GURPS4._S, 'classes')) GURPS4.migrateWeights(d);
+    // комплекты доспехов АвПП — частями по слотам фигуры (gurps-armor-parts.js; решение автора 15.12.2026). Без флага:
+    // проверка дешевая, а комплект может прийти и позже (стартовый набор, ремесло, старая копия из сети)
+    if (GURPS4.Parts && GURPS4._S && GURPS4._S.lib && sysCap(GURPS4._S, 'classes')) GURPS4.Parts.splitAll(GURPS4._S, d);
     syncReserves(d);
     const A = d.attrs || {},
       B = bonuses(d),
@@ -1182,7 +1220,15 @@ const GURPS4 = (() => {
     values,
     drAt,
     drGcs,
+    drSides,
+    drSidesTxt,
+    locAny,
+    locSideTxt,
     DRLOC,
+    SIDE_OF,
+    PAIR,
+    locHit,
+    locBase,
     sName,
     wildOf,
     attrOf,

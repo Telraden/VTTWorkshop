@@ -13,6 +13,7 @@ import './gurps-book.js';
 import './gurps-combat.js';
 import './gurps-units.js';
 import './gurps-grade.js';
+import './gurps-armor-parts.js';
 import { DND } from './engine-dnd.js';
 import { PF2 } from './engine-pf2.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше

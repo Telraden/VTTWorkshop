@@ -306,8 +306,8 @@ function makeGEquip(X) {
         const src = [
           ...worn.flatMap(x =>
             X.G.eqx(x)
-              .dr.filter(z => (z.loc || []).includes(gl))
-              .map(z => `${esc(ruE(x))} ${z.n}${esc(specTxt(z.spec))}`)
+              .dr.filter(z => X.G.locAny(z.loc, gl))
+              .map(z => `${esc(ruE(x))}${esc(X.G.locSideTxt(z.loc, gl))} ${z.n}${esc(specTxt(z.spec))}`)
           ),
           ...(X.D.traits || []).flatMap(t =>
             (t.features || [])
@@ -323,7 +323,9 @@ function makeGEquip(X) {
         const vs = Object.entries(grp)
           .map(([x, L2]) => `${L2.join(', ')} — ${x}`)
           .join('; ');
-        return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${vs ? `<small class="ar-vs" data-tip="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
+        // правая и левая сторона с разным СП (отдельные части брони): крупно — меньшее, мелко — обе стороны
+        const sd = X.G.drSidesTxt(X.D, gl, '');
+        return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${sd ? `<small class="ar-vs ar-sd">${esc(sd)}</small>` : ''}${vs ? `<small class="ar-vs" data-tip="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
       }).join('');
       // слоты куклы — общий список частей тела DOLL_ZONES (конец файла)
       const SLOTS = X.DOLL_ZONES,
@@ -351,7 +353,7 @@ function makeGEquip(X) {
             NM = { face: 'лицо', eye: 'глаза', vitals: 'органы', skull: 'череп' };
           return HTM`<div class="ar-slot${items.length ? ' on' : ''}${open ? ' open' : ''}" data-act="arslot" data-arslot="${k}" data-tip="Нажми: снять или надеть другое" tabindex="0"><div class="ar-sh"><span>${n}</span><b data-tip="СП">${main}</b></div>${
             other.length ? `<small class="muted">${other.map(([gl, v]) => `${NM[gl] || gl} ${v}`).join(', ')}</small>` : ''
-          }${altTxt(P[0]) ? `<small class="ar-alt">${esc(altTxt(P[0]))}</small>` : ''}<div class="ar-it">${
+          }${X.G.drSidesTxt(X.D, P[0], '') ? `<small class="ar-alt ar-sd">${esc(X.G.drSidesTxt(X.D, P[0], ''))}</small>` : ''}${altTxt(P[0]) ? `<small class="ar-alt">${esc(altTxt(P[0]))}</small>` : ''}<div class="ar-it">${
             items.length ? items.map(x => `<span>${esc(ruE(x))}</span>`).join('') : '<span class="muted">Нажми, чтобы надеть</span>'
           }</div>${
             open

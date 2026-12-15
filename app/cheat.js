@@ -226,7 +226,7 @@ const locs = () =>
   `<section class="cs-s" data-csl="Части тела" data-csen="Hit Locations"><h3>Части тела <small class="muted">Basic Set, с. 398–399</small></h3>` +
   tbl(
     ['Куда', 'К попаданию'],
-    LOC_SHORT.map(([id, n, v]) => [esc(n) + enSm(LOC_EN[id]), sg(v)])
+    LOC_SHORT.filter(x => !x[3]).map(([id, n, v]) => [esc(n) + enSm(LOC_EN[id]), sg(v)])
   ) +
   '</section>';
 // GURPS Martial Arts (глава 4 «Бой», техники) — опциональные правила. Приоритет — Basic Set Revised: что вошло в его
