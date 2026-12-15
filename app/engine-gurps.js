@@ -1487,14 +1487,17 @@ GURPS4.quick = (S, c, head) => {
   const D = c.data,
     G = GURPS4,
     K = G.calc(D),
-    R = (t, n0, k = '', a = '') => {
+    // en — английское название навыка: подсказкой, если на кнопке русское
+    R = (t, n0, k = '', a = '', en = '') => {
       const n = n0 + G$.Conds.gurps(D, k, a);
-      return `<button type="button" data-qg="${esc(t)}|${n}"><span>${esc(t)}</span><b>${n}</b></button>`;
+      return `<button type="button" data-qg="${esc(t)}|${n}"${en && en !== t ? ` data-tip="${esc(en)}"` : ''}><span>${esc(t)}</span><b>${n}</b></button>`;
     };
+  // названия навыков — по русским книгам (names.json, как в листе), без перевода — английское
   const sk = (D.skills || [])
     .map(s => {
-      const r = G.skillLevel(D, s, K);
-      return [G.sName(s), r.lvl, String(r.attr || '').toLowerCase()];
+      const r = G.skillLevel(D, s, K),
+        en = G.sName(s);
+      return [s.ru || (G.ruName && G.ruName(S, 's', en)) || en, r.lvl, String(r.attr || '').toLowerCase(), en];
     })
     .filter(x => x[1] != null)
     .sort((a, b) => b[1] - a[1]);
@@ -1511,7 +1514,7 @@ GURPS4.quick = (S, c, head) => {
       </div>
         \
       <h4>Навыки</h4>\
-      <div class="q-sk">${sk.map(([n, l, a]) => R(n, l, 'skill', a)).join('') || '<span class="muted">Нет</span>'}</div>
+      <div class="q-sk">${sk.map(([n, l, a, en]) => R(n, l, 'skill', a, en)).join('') || '<span class="muted">Нет</span>'}</div>
         <div class="row gap">\
       <button type="button" class="btn ghost sm" data-qopen="1">${icon('sheet')}Полный лист</button></div></div>`
   );

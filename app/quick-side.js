@@ -229,7 +229,7 @@ const R = {
           r = null;
         }
         if (!r || r.lvl == null) return null;
-        const nm = (G.ruName ? G.ruName(X.S, 's', s) : '') || s.name || s.en || 'Навык';
+        const nm = (G.ruName ? s.ru || G.ruName(X.S, 's', G.sName(s)) : '') || G.sName(s) || s.en || 'Навык';
         return { nm, lvl: r.lvl, attr: String(r.attr || 'dx').toLowerCase(), pin: pins.includes(nm) };
       })
       .filter(Boolean)

@@ -72,6 +72,7 @@ const USAGE_RU = [
   [/\bswung\b|\bswing\b/gi, 'замах'],
   [/\bthrust\b/gi, 'укол'],
   [/\bthrown\b/gi, 'бросок'],
+  [/\bshield bash\b/gi, 'удар щитом'],
   [/\bshooting\b/gi, 'выстрел'],
   [/\b2-handed\b|\btwo-handed\b/gi, 'двуручн.'],
   [/\bone hand\b/gi, 'одной рукой'],

@@ -68,7 +68,7 @@ function parts(S, c, O = {}) {
     skRows = sk
       .map(
         ({ s, lvl, attr }) =>
-          `<div class="qm-sk" data-qmn="${esc(((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык').toLowerCase())}"><span data-tip="${esc((G.descOf && S && G.descOf(S, s)) || '')}"${BookView.tipAttr({ ref: s.reference, en: s.name, ru: G.ruName && S ? G.ruName(S, 's', s) : '' })}>${esc((G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык')}</span>${roll(c, (G.ruName && S ? G.ruName(S, 's', s) : '') || s.name || s.en || 'Навык', lvl + cm('skill', attr), ['skill', attr])}</div>`
+          `<div class="qm-sk" data-qmn="${esc(((G.ruName && S ? s.ru || G.ruName(S, 's', G.sName(s)) : '') || s.name || s.en || 'Навык').toLowerCase())}"><span data-tip="${esc((G.descOf && S && G.descOf(S, s)) || '')}"${BookView.tipAttr({ ref: s.reference, en: s.name, ru: G.ruName && S ? s.ru || G.ruName(S, 's', G.sName(s)) : '' })}>${esc((G.ruName && S ? s.ru || G.ruName(S, 's', G.sName(s)) : '') || s.name || s.en || 'Навык')}</span>${roll(c, (G.ruName && S ? s.ru || G.ruName(S, 's', G.sName(s)) : '') || s.name || s.en || 'Навык', lvl + cm('skill', attr), ['skill', attr])}</div>`
       )
       .join(''),
     res = (D.res || [])

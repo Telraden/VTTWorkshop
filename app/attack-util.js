@@ -23,7 +23,15 @@ const DMG_RU = {
 };
 export const dmgRu = t => DMG_RU[String(t || '').toLowerCase()] || t || '';
 // способ атаки GURPS в скобках у названия: «Broadsword (Swung)»
-const USE_RU = { swung: 'замах', swing: 'замах', thrust: 'укол', thrown: 'бросок', shooting: 'выстрел', shot: 'выстрел' };
+const USE_RU = {
+  swung: 'замах',
+  swing: 'замах',
+  thrust: 'укол',
+  thrown: 'бросок',
+  shooting: 'выстрел',
+  shot: 'выстрел',
+  'shield bash': 'удар щитом',
+};
 // русское название атаки для стола, мини-листа и окна персонажа; английское остается в подсказке (en).
 // GURPS и АвПП — словарь системы (names.json, ruName движка GURPS: предмет, затем навык); D&D и PF2e — как в данных.
 export function atkRu(a, S, ruName) {
