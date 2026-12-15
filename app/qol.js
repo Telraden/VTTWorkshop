@@ -180,6 +180,32 @@ function accHtml() {
     cur
   );
 }
+// окно выбора вида с превью (pick-win.js): снимки главной в каждом виде и текущей теме (tools/look-previews.js);
+// карточка нажимает кнопку вида в ряду выше — сохраняет и применяет модуль оформления, как и прежде
+function lookPick(L, cur, TXT) {
+  if (!G$.PickWin) return '';
+  const th = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
+    img = (id, cls) =>
+      `<img class="${cls}" src="assets/ui/look/${esc(id)}-${th}.webp" width="320" height="200" alt="" loading="lazy" decoding="async">`,
+    nm = l => (TXT[l.id] || [l.label])[0],
+    c = L.LOOKS.find(l => l.id === cur) || L.LOOKS[0];
+  return G$.PickWin.html({
+    title: 'Вид оформления',
+    cur: `<span class="pkw-cur">${img(c.id, 'pkw-thumb')}<span>${esc(nm(c))}</span></span>`,
+    groups: [
+      {
+        name: 'Виды оформления',
+        cls: 'pkw-shots',
+        items: L.LOOKS.map(
+          l =>
+            `<button type="button" class="chs-card pkw-it${l.id === cur ? ' on' : ''}" data-qlookpick="${esc(l.id)}" aria-pressed="${
+              l.id === cur
+            }">${img(l.id, 'pkw-img')}<b>${esc(nm(l))}</b><span class="muted small">${esc((TXT[l.id] || [])[1] || '')}</span></button>`
+        ),
+      },
+    ],
+  });
+}
 // «Вид оформления» — только когда модуль оформления (app/ui-look.js) загружен; детали — только у «Кованого»
 function lookHtml() {
   const L = window.uiLook;
@@ -198,6 +224,7 @@ function lookHtml() {
       L.LOOKS.map(l => [l.id, (TXT[l.id] || [l.label])[0], (TXT[l.id] || [])[1] || '']),
       cur
     ) +
+    lookPick(L, cur, TXT) +
     `<label class="chk"><input type="checkbox" data-qlookdeco="1"${L.getDeco() ? ' checked' : ''}${
       cur === 'forged' ? '' : ' disabled'
     }><span>Детали оформления (уголки, царапины, чернила)</span></label>`
@@ -251,6 +278,24 @@ const qchHint = (b, on) => {
   box.querySelector('.qch-h').textContent = ((on ? b : cur) || b).dataset.qh || '';
 };
 if (typeof document !== 'undefined') {
+  // карточка окна выбора вида: нажать кнопку того же вида в ряду «Вид оформления»
+  document.addEventListener('click', e => {
+    const k = e.target.closest && e.target.closest('[data-qlookpick]');
+    if (!k) return;
+    const sel = document.querySelector('select[data-qlook]'),
+      o = sel && sel.closest('.qch').querySelector(`.qch-o[data-qch="${k.dataset.qlookpick}"]`);
+    if (o) qchPick(o);
+    // кнопка окна показывает новый вид: превью и название из выбранной карточки
+    const w = k.closest('.pkw');
+    if (!w) return;
+    for (const x of w.querySelectorAll('[data-qlookpick]')) {
+      x.classList.toggle('on', x === k);
+      x.setAttribute('aria-pressed', String(x === k));
+    }
+    const cur = w.querySelector('.pkw-btn .pkw-cur');
+    if (cur)
+      cur.innerHTML = `<img class="pkw-thumb" src="${k.querySelector('img').getAttribute('src')}" width="320" height="200" alt=""><span>${esc(k.querySelector('b').textContent)}</span>`;
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.qch-o');
     if (b && !b.disabled) qchPick(b);

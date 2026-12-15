@@ -531,12 +531,29 @@ function trayLog() {
         )
         .join('') || '<li class="muted">Бросков еще не было.</li>';
 }
+// кубы «Свободного броска» (15.12.2026): свои простые очертания граней, цветом текста; щелчок — 1dN с модификатором окна
+const D_SHAPES = {
+  4: '<path d="M12 3 21.5 20h-19z"/><path d="M12 3v17" opacity=".45"/>',
+  6: '<rect x="4" y="4" width="16" height="16" rx="2.5"/>',
+  8: '<path d="M12 2.5 21 12l-9 9.5L3 12z"/><path d="M3 12h18" opacity=".45"/>',
+  10: '<path d="M12 2.5 21 10.5 12 21.5 3 10.5z"/><path d="M3 10.5 12 14l9-3.5M12 14v7.5" opacity=".45"/>',
+  12: '<path d="M12 2.5l9 6.5-3.4 10.5H6.4L3 9z"/><path d="M12 7l4.3 3.2-1.6 5H9.3l-1.6-5z" opacity=".45"/>',
+  20: '<path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4z"/><path d="M12 6.5l5 8.5H7zM12 2.5v4M3.5 16.6 7 15m10 0 3.5 1.6" opacity=".45"/>',
+  100: '<path d="M8 3.5l5.5 5L8 15.5 2.5 8.5z"/><path d="M16 8.5l5.5 5-5.5 7-5.5-7z"/>',
+};
+const dieSvg = n =>
+  `<svg class="tr-die-i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${D_SHAPES[n]}</svg>`;
+const TRAY_DICE = [4, 6, 8, 10, 12, 20, 100];
+// значок кнопки модификаторов к броску в шапке (#bskBtn): «±» в рамке куба; тот же — в index.html
+const BSK_SVG =
+  '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M12 7v6M9 10h6M9 16.5h6"/></svg>';
 function trayOpen() {
   let t = $('#tray');
   if (!t) {
     t = h(
-      HTM`<aside class="tray" id="tray" hidden><div class="row between"><h3>${icon('dice')} Свободный бросок</h3><button type="button" class="x" data-tray="close">×</button>\
+      HTM`<aside class="tray" id="tray" hidden><div class="row between"><h3>${icon('dice')} Свободный бросок</h3><button type="button" class="x" data-tray="close" aria-label="Закрыть" data-tip="Закрыть">×</button>\
         </div>
+    <div class="tr-dice" role="group" aria-label="Один куб">${TRAY_DICE.map(n => `<button type="button" class="tr-die" data-trd="${n}">${dieSvg(n)}<span>d${n}</span></button>`).join('')}</div>
     <div class="pal">${TRAY_QUICK.map(([id, l]) => `<button type="button" class="pal-i" data-tq="${id}">${l}</button>`).join('')}</div>
     <div \
         class="grid2 small">\
@@ -558,7 +575,7 @@ function trayOpen() {
   trayLog();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-tq],[data-tray],#trayBtn');
+  const b = e.target.closest('[data-tq],[data-trd],[data-tray],#trayBtn');
   if (!b) return;
   if (b.id === 'trayBtn') return trayOpen();
   if (b.dataset.tray === 'close') {
@@ -568,6 +585,10 @@ document.addEventListener('click', e => {
   const mod = Number($('#trMod').value) || 0,
     dc = $('#trDc').value,
     pf2 = $('#trPf2').checked;
+  if (b.dataset.trd) {
+    const n = b.dataset.trd;
+    return rollAny({ kind: 'expr', expr: '1d' + n + (mod ? (mod > 0 ? '+' : '') + mod : ''), title: 'd' + n });
+  }
   if (b.dataset.tq) {
     const q = TRAY_QUICK.find(x => x[0] === b.dataset.tq);
     return rollAny({ ...q[2], title: q[1], mod, dc: q[2].kind === 'd20' ? dc : undefined, system: pf2 ? 'pf2' : '' });
@@ -677,10 +698,17 @@ const Basket = {
     const b = $('#bskBtn');
     if (b) {
       const n = this.sum();
-      b.textContent = (this.items.length ? sign(n) : '±0') + (this.effects.length ? ' ●' : '');
-      b.title = this.effects.length
-        ? 'Модификаторы к броску. Постоянных эффектов: ' + this.effects.length
-        : 'Модификаторы к следующему броску';
+      // значок «±» и число рядом, только когда модификаторы есть (15.12.2026: кнопки шапки — значками); textContent — число
+      // или пусто: его читает быстрая панель стола
+      b.innerHTML =
+        BSK_SVG + (this.items.length ? `<b class="bsk-n">${sign(n)}</b>` : '') + (this.effects.length ? '<b class="bsk-fx"> ●</b>' : '');
+      const lab =
+        'Модификаторы к следующему броску' +
+        (this.items.length ? ': ' + sign(n) : '') +
+        (this.effects.length ? '. Постоянных эффектов: ' + this.effects.length : '');
+      b.setAttribute('aria-label', lab);
+      b.dataset.tip = lab;
+      b.removeAttribute('title');
       b.classList.toggle('on', !!this.items.length);
     }
     const p = $('#bsk');

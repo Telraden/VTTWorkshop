@@ -952,9 +952,11 @@ async function home(v) {
     const MM = G$.MainMenu,
       mmHtml = MM ? MM.homeHtml() : '',
       rosterOn = !MM || MM.homeSec === 'roster';
+    // порядок блоков списка (15.12.2026): вкладки кампаний → сведения о выбранной кампании → «Персонажи» и действия →
+    // поиск и порядок → действия над выбранными → список (поиск — сразу над списком, сведения — под своей вкладкой)
     v.innerHTML = HTM`<div class="home mnuh">
       <h1 class="sr-only">VTT Workshop: главная</h1>${mmHtml}
-      <section class="blk h-roster" id="hRoster"${rosterOn ? '' : ' hidden'}><div class="ctabs mnu-subs" id="ctabs" role="tablist" aria-label="Кампании"></div>\
+      <section class="blk h-roster" id="hRoster"${rosterOn ? '' : ' hidden'}><div class="ctabs mnu-subs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div>\
       <div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
       </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
       этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
@@ -963,7 +965,7 @@ async function home(v) {
       <div class="hfilter frow">\
       <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
       <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-      </select></div><div id="chub"></div><div id="cbatch"></div>
+      </select></div><div id="cbatch"></div>
       <div class="clist" id="clist">\
       </div></section></div>`;
   }

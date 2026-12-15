@@ -1,5 +1,6 @@
 // Окно выбора с превью (app/pick-win.js, 15.12.2026): тема листа во вкладке «Экспорт» и на первом шаге создания —
 // кнопка с текущей темой, по щелчку окно карточек по группам с поиском; выбор ставит тему, Esc закрывает без выбора.
+// Настройки: «Вид оформления» — окно со снимками, выбор через window.uiLook.
 // 1440 и 390: окно на экране, карточки не вылезают за окно. Запуск: node tools/tests/pkw1.js (сервер на 8765).
 // Снимки — tools/tests/pkw1/ (не в git).
 const { chromium } = require('playwright');
@@ -137,6 +138,45 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
       const t = await p.evaluate(() => VTT.state.char && VTT.state.char.theme);
       ok(`${w} создание: выбор в окне ставит схему персонажу`, t === id, JSON.stringify([id, t]));
       await p.screenshot({ path: path.join(SHOTS, `wizard-${w}.png`) });
+    }
+    // ---------- настройки: вид оформления — окно со снимками (ui-look.js через window.uiLook) ----------
+    await p.evaluate(() => VTT.go('about'));
+    await p.waitForTimeout(1200);
+    await p.evaluate(() => VTT.SetUi && VTT.SetUi.revealAll && VTT.SetUi.revealAll());
+    await p.waitForTimeout(300);
+    const lb = await p.$('.pkw[data-pkw-title="Вид оформления"] .pkw-btn');
+    ok(`${w} настройки: «Вид оформления» — кнопка с окном превью`, !!lb);
+    if (lb) {
+      await lb.scrollIntoViewIfNeeded();
+      await lb.click();
+      await p.waitForTimeout(800);
+      const lw = await p.evaluate(() =>
+        [...document.querySelectorAll('#mdl [data-qlookpick]')].map(x => ({
+          id: x.dataset.qlookpick,
+          img: (x.querySelector('img') || {}).naturalWidth || 0,
+          on: x.classList.contains('on'),
+        }))
+      );
+      ok(
+        `${w} окно вида: три снимка загружены, текущий отмечен`,
+        lw.length === 3 && lw.every(x => x.img > 0) && lw.some(x => x.on && x.id === 'forged'),
+        JSON.stringify(lw)
+      );
+      await p.screenshot({ path: path.join(SHOTS, `look-${w}.png`) });
+      await p.click('#mdl [data-qlookpick="quiet"]');
+      await p.waitForTimeout(500);
+      const lk = await p.evaluate(() => ({
+        look: window.uiLook.get(),
+        body: document.body.classList.contains('look-quiet'),
+        btn: document.querySelector('.pkw[data-pkw-title="Вид оформления"] .pkw-btn').textContent.trim(),
+        radio: (document.querySelector('select[data-qlook] ~ .qch-row .qch-o.on') || {}).dataset?.qch,
+      }));
+      ok(
+        `${w} выбор в окне ставит вид через uiLook, ряд и кнопка обновлены`,
+        lk.look === 'quiet' && lk.body && lk.radio === 'quiet' && /Строгий/.test(lk.btn),
+        JSON.stringify(lk)
+      );
+      await p.evaluate(() => window.uiLook.set('forged'));
     }
     await p.close();
   }

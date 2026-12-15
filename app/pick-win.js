@@ -61,6 +61,8 @@ function show(title, src, pick) {
     for (const g of copy.querySelectorAll('.pkw-g')) g.hidden = !g.querySelector('.chs-card:not([hidden]), .pkw-it:not([hidden])');
     none.hidden = n > 0;
   });
+  // мало карточек — поиск не нужен
+  if (copy.querySelectorAll('.chs-card, .pkw-it').length <= 6) q.hidden = true;
   // фокус — на выбранной карточке (или на поиске)
   const on = copy.querySelector('.chs-card.on, .pkw-it.on');
   (on || q).focus({ preventScroll: true });
@@ -97,7 +99,8 @@ function html({ title, cur, groups }) {
     title
   )}: выбрать с превью">${cur}<span class="thm-caret" aria-hidden="true">▾</span></button><div class="pkw-src" hidden>${groups
     .map(
-      g => `<div class="pkw-g" data-pkw-group="${esc(g.name)}"><b>${esc(g.name)}</b><div class="chs-cards">${g.items.join('')}</div></div>`
+      g =>
+        `<div class="pkw-g" data-pkw-group="${esc(g.name)}"><b>${esc(g.name)}</b><div class="chs-cards${g.cls ? ' ' + esc(g.cls) : ''}">${g.items.join('')}</div></div>`
     )
     .join('')}</div></div>`;
 }

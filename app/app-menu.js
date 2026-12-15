@@ -1105,6 +1105,33 @@ async function barPaint() {
 // в меню «⋯» — их копии-ссылки, щелчок нажимает настоящую кнопку (обработчики экрана остаются на #topAct)
 // Так же — шапка экрана в виде «А» (меню поверх экрана, 14.12.2026): кнопки экрана в первой строке шапки в одну линию,
 // не влезшие — в «⋯» сразу за ними (body.ui-fit); строка поиска уступает им место первой (qFit).
+// подпись вкладки или кнопки без чисел значка
+const barLab = k =>
+  [...k.childNodes]
+    .filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('svg, .i, .badge')))
+    .map(n => n.textContent)
+    .join('')
+    .trim();
+function barIcons(kids, on) {
+  for (const k of kids) {
+    if (!k.matches('.tab, .btn.f-ic')) continue;
+    if (!on) {
+      if (k.dataset.tipAuto) {
+        delete k.dataset.tip;
+        delete k.dataset.tipAuto;
+        k.removeAttribute('aria-label');
+      }
+      continue;
+    }
+    const lab = barLab(k);
+    if (!lab || k.getAttribute('aria-label')) continue;
+    k.setAttribute('aria-label', lab);
+    if (!k.dataset.tip) {
+      k.dataset.tip = lab;
+      k.dataset.tipAuto = '1';
+    }
+  }
+}
 function barFit() {
   const t = $('#topAct');
   if (!Bar.act || !t) return;
@@ -1114,6 +1141,10 @@ function barFit() {
   kids.forEach(k => k.classList.remove('mnu-ovh'));
   t.classList.remove('ta-ic');
   document.body.classList.toggle('ui-fit', fit);
+  // кнопки экрана в шапке — значками всегда (решение автора 15.12.2026): подпись уходит в aria-label и подсказку ui-tip;
+  // в «Старом интерфейсе» и на узком экране подпись видна — подсказка ее не повторяет
+  barIcons(kids, fit);
+  if (fit) t.classList.add('ta-ic');
   if (!fit) {
     if (more) more.hidden = true;
     qFit();
@@ -1135,8 +1166,6 @@ function barFit() {
   // сначала сводка сокращается до значков с числами, потом лишние кнопки уходят в «⋯»
   Bar.sum.classList.remove('mnu-bsum-c');
   if (barOn() && over()) Bar.sum.classList.add('mnu-bsum-c');
-  // потом вкладки и кнопки с подписью — одними значками (как на средней ширине)
-  if (over()) t.classList.add('ta-ic');
   // место для «⋯» оставляется, только когда что-то уже не влезло
   if (over()) {
     more.hidden = false;
