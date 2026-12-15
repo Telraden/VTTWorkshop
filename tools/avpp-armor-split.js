@@ -17,6 +17,53 @@ const EQ = path.join(__dirname, '..', 'app', 'systems', 'gurps4', 'lib', 'equipm
 const DRY = process.argv.includes('--dry');
 const MD = process.argv.includes('--md');
 const J = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+// рисунок части по ее виду и материалу комплекта (замечание 15.12.2026: у рукавов, рукавиц, поножей и обуви стояла картинка
+// всего комплекта) — из app/assets/items; где подходящего рисунка нет (тканевые и кожаные поножи, торс), остается рисунок комплекта
+const MATK = {
+  'avg-50': 'cloth',
+  'avg-51': 'cloth',
+  'avg-52': 'leather',
+  'avg-53': 'leather',
+  'avg-54': 'leather',
+  'avg-55': 'leather',
+  'avg-56': 'scale',
+  'avg-57': 'scale',
+  'avg-58': 'mail',
+  'avg-59': 'brig',
+  'avg-60': 'plate',
+};
+const PART_ART = {
+  arm: {
+    cloth: 'sleeves-cloth',
+    leather: 'bracers-leather',
+    scale: 'bracers-steel',
+    mail: 'sleeves-mail',
+    brig: 'bracers-steel',
+    plate: 'bracers-steel',
+  },
+  hand: {
+    cloth: 'gloves-cloth',
+    leather: 'gloves-leather',
+    scale: 'gauntlets-scale',
+    mail: 'gloves-mail',
+    brig: 'gloves-studded',
+    plate: 'gauntlets-plate',
+  },
+  leg: { scale: 'legs-greaves', mail: 'legs-greaves', brig: 'legs-greaves', plate: 'legs-greaves' },
+  foot: {
+    cloth: 'boots-padded',
+    leather: 'boots-leather',
+    scale: 'boots-studded',
+    mail: 'boots-mail',
+    brig: 'boots-studded',
+    plate: 'boots-plate',
+  },
+};
+const partIcon = (sid, k) => {
+  const n = (PART_ART[k] || {})[MATK[sid]];
+  if (n && !fs.existsSync(path.join(__dirname, '..', 'app', 'assets', 'items', n + '.webp'))) throw new Error('нет рисунка ' + n);
+  return n ? `assets/items/${n}.webp` : '';
+};
 const eqAll = JSON.parse(fs.readFileSync(EQ, 'utf8'));
 const LIB = new Map();
 (function walk(a) {
@@ -122,7 +169,7 @@ for (const [sid, kit] of Object.entries(KIT)) {
       src: S.src,
       reference: S.reference,
       kind: 'armor',
-      icon: S.icon,
+      icon: partIcon(sid, b.k) || S.icon,
       dr,
       mat: S.mat,
       part: { of: sid, k: b.k },

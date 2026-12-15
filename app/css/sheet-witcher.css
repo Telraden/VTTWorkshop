@@ -2359,3 +2359,39 @@ button.wv-tb:hover {
     grid-column: span 2;
   }
 }
+
+/* ячейки фигуры (замечание автора 15.12.2026: «плитки огромные, а иконки мелкие — можно плитки уменьшить и чуть увеличить
+   иконки»): плитка 54 px вместо 64, картинка вещи — 42 px (была ~27), значок пустого места — 28 px; одна мера у одиночных
+   ячеек и у каждой половины пары П/Л */
+.wv-hero {
+  --wv-fc: 54px;
+}
+.wv-col .wv-cell {
+  width: var(--wv-fc);
+  height: var(--wv-fc);
+}
+.wv-col .wv-cell :is(img, .g-ic, svg.g-ic) {
+  width: calc(var(--wv-fc) - 12px);
+  height: calc(var(--wv-fc) - 12px);
+}
+.wv-col .wv-cell.empty > svg {
+  width: calc(var(--wv-fc) * 0.52);
+  height: calc(var(--wv-fc) * 0.52);
+}
+.wv-hero.sides {
+  grid-template-columns: 72px minmax(0, 1fr) calc(var(--wv-fc) * 2 + 8px);
+}
+.wv-hero:not(.sides) {
+  grid-template-columns: 72px minmax(0, 1fr) 72px;
+}
+.wv-col .wv-sd,
+.wv-col .wv-q,
+.wv-col .wv-dr {
+  font-size: 0.58rem;
+}
+@media (max-width: 900px) {
+  .wv-hero.sides,
+  .wv-hero:not(.sides) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
