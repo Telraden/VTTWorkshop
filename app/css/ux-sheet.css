@@ -195,6 +195,66 @@
   .shead.sh-min > .sh-pins {
     display: none;
   }
+  /* 15.12.2026: раскрытая шапка — не больше 45% высоты экрана, лишнее прокручивается внутри нее */
+  .shead:not(.sh-min):not(.sh-auto) {
+    max-height: 45vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* сжатая при прокрутке вниз (sheet-head-fold.js): одна строка — имя, ЕЖ и ЕУ числами, «▾» */
+  .shead.sh-auto {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding-block: 0.2rem;
+  }
+  .shead.sh-auto > :is(.sh-pic, .sh-rl, .sh-pins, .sh-ptsw),
+  .shead.sh-auto > .sh-nm > :not(b),
+  .shead.sh-auto .sh-res > .i,
+  .shead.sh-auto .sh-rs > :is(.sh-rest, .sh-res:nth-child(n + 3)),
+  .shead.sh-auto .sh-res .stepper > button {
+    display: none;
+  }
+  .shead.sh-auto > .sh-nm {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .shead.sh-auto > .sh-nm b {
+    max-width: 100%;
+  }
+  .shead.sh-auto > .sh-rs {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 0.6rem;
+  }
+  .shead.sh-auto .sh-res {
+    gap: 0.2rem;
+    white-space: nowrap;
+  }
+  .shead.sh-auto .sh-res .stepper {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.15rem;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .shead.sh-auto > .sh-fold {
+    order: 1;
+    margin-left: 0;
+    flex: none;
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .shead.sh-auto {
+    animation: sh-auto-in 0.16s ease-out;
+  }
+  @keyframes sh-auto-in {
+    from {
+      opacity: 0.7;
+      transform: translateY(-4px);
+    }
+  }
 }
 /* 0.043b: приглушенный текст на листе — от подписей темы листа, а не от темы приложения
    (темный --c-text-3 на светлом листе давал 2,2:1) */

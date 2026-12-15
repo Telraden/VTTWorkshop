@@ -26,6 +26,7 @@ import { Icons } from './icons.js';
 import { Morph } from './ui-morph.js';
 import { Tpl } from './sheet-layout.js';
 import { Sheet } from './sheet.js';
+import { headFoldWatch, headFoldOpen, foldSync } from './sheet-head-fold.js'; // сжатие шапки листа при прокрутке (телефон)
 import './engine-gurps.js';
 import { Texts } from './texts.js';
 import { Gurps } from './gurps.js';
@@ -1176,16 +1177,16 @@ async function charView0(v) {
         // кнопка листа, вынесенная в шапку: нажатие отдается обработчику самого листа
         const fold = ev.target.closest('.sh-fold');
         if (fold) {
-          const m = !el.classList.contains('sh-min');
+          // сжатая при прокрутке шапка раскрывается полностью; иначе — обычное «свернуть / развернуть»
+          const m = el.classList.contains('sh-auto') ? false : !el.classList.contains('sh-min');
+          if (el.classList.contains('sh-auto')) headFoldOpen(el);
           try {
             localStorage.setItem(HEAD_MIN, m ? '1' : '0');
           } catch (e) {
             /* не запомнилось — вид останется до перерисовки */
           }
           el.classList.toggle('sh-min', m);
-          fold.textContent = m ? '▾' : '▴';
-          fold.title = m ? 'Показать ресурсы и броски' : 'Свернуть шапку';
-          fold.setAttribute('aria-expanded', String(!m));
+          foldSync(el);
           return;
         }
         const fw = ev.target.closest('[data-fw]');
@@ -1199,6 +1200,7 @@ async function charView0(v) {
         t.remove();
       });
       root.before(el);
+      headFoldWatch(el);
     }
   }
   if (state.tab === 'chron')
